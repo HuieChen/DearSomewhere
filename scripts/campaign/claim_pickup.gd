@@ -1,5 +1,5 @@
 extends Control
-## Reunite the three tags with the actual pieces. Only the bag commits the pickup.
+## Reunite loose tags with the actual pieces. Only the bag commits the pickup.
 const Book=preload("res://scripts/campaign/claim_book.gd")
 const Carton=preload("res://scripts/campaign/claim_carton.gd")
 const UI=preload("res://scripts/ui/paper_ui.gd")
@@ -8,6 +8,90 @@ const Mail=preload("res://scripts/campaign/authored_mail.gd")
 const OpenBag=preload("res://assets/authoring/backpack_20261205/mailbag_clear.png")
 const Desk=preload("res://scripts/campaign/daily_mail_desk.gd")
 const Shelves=[Rect2(1375,475,142,132),Rect2(1264,64,153,107),Rect2(1351,707,152,132)]
+# The register and the pieces are reciprocal drag targets. Keys and ordinary
+# clicks still use the same assignment and persistence path as dragging.
+class TagRow extends Transfer.Destination:
+    var index:int
+    func _get_drag_data(at:Vector2)->Variant:
+        return station._lift_tag(self,at)
+
+    func _can_drop_data(at:Vector2,data:Variant)->bool:
+        if data is TagRow:
+            return data.station==station and not station.pair[data.index].is_empty()
+        return super._can_drop_data(at,data)
+
+    func _drop_data(at:Vector2,data:Variant)->void:
+        if data is TagRow:
+            if _can_drop_data(at,data):station._retag(data.index,index)
+        else:super._drop_data(at,data)
+
+class Piece extends Transfer.Source:
+    func _can_drop_data(_point:Vector2,data:Variant)->bool:
+        return data is TagRow and station==data.station and not station.paper.locked
+
+    func _drop_data(point:Vector2,data:Variant)->void:
+        if _can_drop_data(point,data):
+            station._land_tag(data.index,self)
+
+    func _get_drag_data(at:Vector2)->Variant:
+        if station.register!=null:
+            if station.register.pencilling:station.register._toggle_pencil()
+            var tag:=get_node("Face/ClaimTag") as Control
+            if tag.visible and tag.get_global_rect().grow(3.0).has_point(get_global_transform()*at):
+                var row:int=station.pair.find(get_meta("claim"))
+                if row>=0:return station._lift_tag(station.tabs[row],at,self)
+        return super._get_drag_data(at)
+
+# On a small window a held ticket must stay legible without hiding the address.
+# Its paper, ink, punch and contact shadow are children so the preview keeps them.
+class Ticket extends Label:
+    const Fibre=preload("res://scripts/ui/paper_fibre.gd")
+    func _init()->void:
+        mouse_filter=Control.MOUSE_FILTER_IGNORE
+        horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+        vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+        add_theme_font_override("font",preload("res://scripts/campaign/envelope_trace.gd").HAND)
+        add_theme_color_override("font_color",Color("513625"))
+        add_theme_font_size_override("font_size",19)
+        var support:=StyleBoxEmpty.new()
+        support.content_margin_left=13
+        add_theme_stylebox_override("normal",support)
+        var leaf:=Polygon2D.new()
+        leaf.name="TicketStock"
+        leaf.antialiased=true
+        leaf.color=Color("ffe2a7")
+        leaf.show_behind_parent=true
+        add_child(leaf)
+        var shadow:=Polygon2D.new()
+        shadow.name="Shadow"
+        shadow.color=Color("4f291936")
+        shadow.position=Vector2(0,2)
+        shadow.antialiased=true
+        shadow.show_behind_parent=true
+        leaf.add_child(shadow)
+        var grain:=Polygon2D.new()
+        grain.name="Grain"
+        grain.texture=Fibre.MASK
+        leaf.add_child(grain)
+        var hole:=Polygon2D.new()
+        hole.name="Punch"
+        hole.antialiased=true
+        hole.color=Color("aa7847")
+        var path:=PackedVector2Array()
+        for i in 16:path.append(Vector2.from_angle(TAU*i/16)*3.1)
+        hole.polygon=path
+        leaf.add_child(hole)
+        resized.connect(_shape)
+    func _shape()->void:
+        if size.x<32 or size.y<16:return
+        var cut:=PackedVector2Array([Vector2(0,9),Vector2(10,0),Vector2(size.x,0),size,Vector2(10,size.y),Vector2(0,size.y-9)])
+        var leaf:=get_node("TicketStock") as Polygon2D
+        leaf.polygon=cut
+        leaf.get_node("Shadow").polygon=cut
+        leaf.get_node("Grain").polygon=cut
+        leaf.get_node("Grain").uv=cut
+        leaf.get_node("Punch").position=Vector2(11,size.y*.5)
+
 var paper:Control
 var chosen:Transfer.Source
 var bag:Transfer.Destination
@@ -26,6 +110,11 @@ var active_tag:=-1
 var tabs:Array[Button]=[]
 var face_tags:Array[Label]=[]
 var clue_tags:Array[Label]=[]
+var loose:Array[Label]=[]
+var dragging_tag:=-1
+var looking:=-1
+var holding_piece:=false
+var pressed_by_mouse:=false
 
 func configure(owner_paper:Control,ledger:Control=null)->void:
     paper=owner_paper
@@ -43,6 +132,7 @@ func configure(owner_paper:Control,ledger:Control=null)->void:
         entries=entries.duplicate(true)
         entries.append(["东 A–17　唱片","East A–17    Records","唱片该留在东区，等人来取。","The records stay in the east wing for collection."])
     mouse_filter=MOUSE_FILTER_IGNORE
+    set_process_input(register!=null)
     if register!=null:
         caption=register.ledger_margin
         caption.name="ClaimFeedback"
@@ -125,7 +215,7 @@ func _lift_on_focus(button:Button,art:Control)->void:
 
 func _item(i:int)->void:
     var option:Dictionary=order.options[i]
-    var source:=Transfer.Source.new();source.station=self
+    var source:=Piece.new();source.station=self
     source.name="Choice_"+str(option.id)
     source.set_meta("claim",option.id)
     var row:int=i if envelopes else [1,0,2,3][i]
@@ -148,10 +238,16 @@ func _item(i:int)->void:
     UI.place(face,source,Rect2(Vector2.ZERO,box.size))
     if register==null:_lift_on_focus(source,face)
     else:
-        source.focus_entered.connect(_reveal.bind(row))
-        source.mouse_entered.connect(_reveal.bind(row))
+        source.focus_entered.connect(func():
+            if chosen==null and active_tag<0:_reveal(row))
+        source.focus_exited.connect(func():
+            if chosen==null and not source.is_hovered() and highlighted==row:_reveal(-1))
+        source.mouse_entered.connect(func():
+            _reveal(row)
+            _look(pair.find(option.id)))
         source.mouse_exited.connect(func():
-            if chosen==null and not source.has_focus() and highlighted==row:_reveal(-1))
+            _look(-1)
+            if highlighted==row:_reveal(int(chosen.get_meta("row")) if is_instance_valid(chosen) else -1))
     if envelopes:
         var art:=Mail.place(face,"ordinary_closed",Rect2(Vector2.ZERO,box.size))
         # The colour and name belong to the index. Preserve the original seal and creases.
@@ -176,13 +272,14 @@ func _item(i:int)->void:
         source.set_meta("shelf",shelf)
         source.accessibility_name=shelf+" · "+(wing if turned else paper._tr("转过来","Turn the box"))
     if register!=null:
-        var tag:=_ink(face,"",Rect2(69,-14,box.size.x-138,36),18)
+        var tag:=Ticket.new()
         tag.name="ClaimTag"
-        tag.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-        tag.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-        tag.add_theme_stylebox_override("normal",UI.label_stock(Color("f9e6bf"),Vector2(3,1)))
+        UI.place(tag,face,Rect2(149,16,112,38) if envelopes else Rect2(62,150,106,38))
+        tag.rotation=-.035 if envelopes else .026
+        tag.hide()
         face_tags.append(tag)
     source.pressed.connect(func():
+        if register!=null and register.pencilling:register._toggle_pencil()
         if register!=null and active_tag>=0:
             _tie(active_tag,source)
             return
@@ -196,11 +293,15 @@ func _item(i:int)->void:
             else:turned.erase(option.id)
             paper.answer.turned=turned
         _select(source)
-        if source.has_focus():
+        if source.has_focus() and not pressed_by_mouse:
             if register!=null and "" in pair:tabs[pair.find("")].grab_focus()
             else:bag.grab_focus())
-    source.picked.connect(_select.bind(source))
+    source.picked.connect(func():
+        holding_piece=true
+        _select(source))
     source.returned.connect(func():
+        # Godot notifies every source when ANY drag fails.
+        if chosen!=source or not holding_piece:return
         chosen=null
         caption.text=""
         if register!=null:
@@ -247,6 +348,9 @@ func _stroke(parent:Node2D,path:PackedVector2Array,ink:Color,width:float)->void:
 func _select(item:Transfer.Source)->void:
     chosen=item
     if register!=null:
+        active_tag=-1
+        _refresh()
+        _look(pair.find(item.get_meta("claim")))
         _reveal(int(item.get_meta("row")))
         _idle_caption()
     else:caption.text=entries[int(item.get_meta("row"))][locale]
@@ -255,7 +359,10 @@ func _select(item:Transfer.Source)->void:
 
 func _put_away(item:Transfer.Source)->void:
     if not is_instance_valid(item) or paper.locked:return
-    if register!=null:active_tag=-1
+    if register!=null:
+        active_tag=-1
+        _look(-1)
+        _refresh()
     var id:String=str(item.get_meta("claim"))
     if register!=null:
         var conflict:=Book.conflict(paper.event_id,pair,locale)
@@ -282,18 +389,19 @@ func _put_away(item:Transfer.Source)->void:
         paper._submit()
 
 func _row(i:int)->void:
-    var row:=Transfer.Destination.new()
+    var row:=TagRow.new()
+    row.index=i
     row.station=self
     row.name="LedgerMatch%d"%i
     _object_button(row)
     var ink:Label=register.find_child("LedgerInk%d"%i,true,false)
-    var r:=Rect2(ink.global_position-global_position,Vector2(620,56 if envelopes else 49))
+    var r:=Rect2(get_global_transform().affine_inverse()*ink.global_position,Vector2(620,60 if envelopes else 50))
     var base:=r.size.y-2.0
     UI.place(row,self,r)
     row.accessibility_name=ink.text
     row.mouse_default_cursor_shape=CURSOR_POINTING_HAND
     row.draw.connect(func():
-        var active:bool=row.is_hovered() or row.has_focus() or active_tag==i
+        var active:bool=row.is_hovered() or (row.has_focus() and active_tag<0 and chosen==null) or active_tag==i or looking==i
         row.draw_line(Vector2(0,base),Vector2(615,base),Color("a06c41") if active else Color("cfad8266"),2 if active else 1,true))
     for sig:Signal in [row.focus_entered,row.focus_exited,row.mouse_entered,row.mouse_exited]:
         sig.connect(row.queue_redraw)
@@ -305,22 +413,31 @@ func _row(i:int)->void:
             active_tag=i if active_tag!=i else -1
             _refresh()
             _idle_caption()
-            if active_tag>=0:pieces[1].grab_focus())
-    var mark:=_ink(row,"",Rect2(517,0,99,49),18)
+            # Do not lift an arbitrary piece while Anne is still deciding.
+            _look(-1)
+            _reveal(-1))
+    var slip:=Ticket.new()
+    slip.name="LooseTag%d"%i
+    UI.place(slip,row,Rect2(515,2,102,38))
+    slip.text=Book.NAMES[paper.event_id][i][locale]
+    loose.append(slip)
+    var mark:=_ink(row,"",Rect2(517,0,99,45),18)
     mark.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
     mark.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
     clue_tags.append(mark)
     tabs.append(row)
     # Escape and L also put the pencil away, without pressing its button.
     register.pencil_mode_changed.connect(func(enabled:bool):
+        if enabled and i==0:_drop_selection()
         row.mouse_filter=MOUSE_FILTER_IGNORE if enabled else MOUSE_FILTER_STOP
         row.focus_mode=FOCUS_NONE if enabled else FOCUS_ALL)
 
 func _idle_caption()->void:
     if active_tag>=0:caption.text=paper._tr("哪一件？","Which piece?")
     elif "" not in pair:caption.text=paper._tr("替谁取的？把那件装进邮袋。","Which one did you come for? Put it in the mailbag.")
-    elif envelopes:caption.text=paper._tr("把信拖到对应的登记行。","Drag each letter onto its entry.")
-    else:caption.text=paper._tr("点箱子转面，拖到登记行配签。","Tap a box to turn it. Drag it onto its entry.")
+    elif pair.count("")!=pair.size():caption.text=""
+    elif envelopes:caption.text=paper._tr("把取件签拖到信上。","Drag a tag onto a letter.")
+    else:caption.text=paper._tr("点箱子转面，拖取件签贴上。","Click to turn a box. Drag a tag onto it.")
 
 func _locate_tag(i:int)->void:
     var id:String=pair[i]
@@ -346,26 +463,134 @@ func _tie(i:int,piece:Transfer.Source)->void:
         caption.text=paper.notice.text
         paper.notice.text=""
         return
+    var old:=pair
     pair=next
     chosen=null
     active_tag=-1
     paper.sound.play("paper")
     _refresh()
     _idle_caption()
+    _look(-1)
     _reveal(-1)
     piece.grab_focus()
+    for index in pieces.size():
+        var key:String=pieces[index].get_meta("claim")
+        if pair.find(key)!=old.find(key):
+            var label:=face_tags[index] if key in pair else loose[old.find(key)]
+            _settle_ticket(label)
 
 func _refresh()->void:
     for index in pieces.size():
         var selected:int=pair.find(pieces[index].get_meta("claim"))
         var tag:=face_tags[index]
         tag.visible=selected!=-1
+        tag.modulate.a=.32 if selected>=0 and dragging_tag==selected else 1.0
         if tag.visible:tag.text=Book.NAMES[paper.event_id][selected][locale]
     for i in tabs.size():
         tabs[i].queue_redraw()
+        loose[i].visible=pair[i]==""
+        loose[i].modulate=Color("ffffff47") if dragging_tag==i else Color.WHITE
+        loose[i].position.x=501.0 if i==active_tag else 515.0
         clue_tags[i].text=""
         for index in pieces.size():
             if pieces[index].get_meta("claim")==pair[i]:
                 var col:int=pieces[index].get_meta("slot")
                 clue_tags[i].text=[["左","Left"],["中","Middle"],["右","Right"]][col][locale] if envelopes else [["左","Left"],["左中","Mid-L"],["右中","Mid-R"],["右","Right"]][col][locale]
         tabs[i].accessibility_description=clue_tags[i].text
+
+func _settle_ticket(tag:Control)->void:
+    # A quick second swap must start from the resting position, not the
+    # preceding animation's offset.
+    var old:Tween=tag.get_meta("fall") if tag.has_meta("fall") else null
+    if old and old.is_valid():old.kill()
+    if not tag.has_meta("rest_y"):tag.set_meta("rest_y",tag.position.y)
+    var rest:float=tag.get_meta("rest_y")
+    tag.position.y=rest-8.0
+    var motion:=tag.create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+    motion.tween_property(tag,"position:y",rest,.13)
+    tag.set_meta("fall",motion)
+
+func _look(i:int)->void:
+    if looking==i:return
+    looking=i
+    for tab in tabs:tab.queue_redraw()
+
+func _lift_tag(row:TagRow,_at:Vector2,from_piece:Control=null)->Variant:
+    if paper.locked or register.pencilling or register.lens.visible:return null
+    active_tag=-1
+    chosen=null
+    dragging_tag=row.index
+    _look(dragging_tag)
+    _reveal(-1)
+    _idle_caption()
+    var preview:=Control.new()
+    preview.mouse_filter=MOUSE_FILTER_IGNORE
+    var ticket:=Ticket.new()
+    UI.place(ticket,preview,Rect2(-54,-31,110,39))
+    ticket.rotation=-.055
+    ticket.text=loose[dragging_tag].text
+    if is_instance_valid(from_piece):from_piece.set_drag_preview(preview)
+    else:row.set_drag_preview(preview)
+    paper.sound.play("paper",-5.0)
+    _refresh()
+    return row
+
+func _land_tag(i:int,piece:Transfer.Source)->void:
+    if pair[i]!=piece.get_meta("claim"):_tie(i,piece)
+
+func _drop_selection()->void:
+    active_tag=-1
+    chosen=null
+    _look(-1)
+    _reveal(-1)
+    _refresh()
+    _idle_caption()
+
+func _notification(what:int)->void:
+    if what!=NOTIFICATION_DRAG_END or not is_inside_tree():return
+    if dragging_tag>=0:
+        dragging_tag=-1
+        _look(-1)
+        _refresh()
+    if holding_piece and is_instance_valid(chosen) and not is_drag_successful():
+        if register!=null:_drop_selection()
+        else:
+            chosen=null
+            caption.text=""
+    holding_piece=false
+
+func _retag(old:int,replacement:int)->void:
+    # Return a detached ticket to its own line or exchange it for another.
+    for piece in pieces:
+        if piece.get_meta("claim")==pair[old]:
+            _tie(replacement,piece)
+            break
+
+func _input(event:InputEvent)->void:
+    if register==null or not is_visible_in_tree() or paper.locked or register.lens.visible or register.pencilling:return
+    if event is InputEventMouseButton:pressed_by_mouse=true
+    elif event is InputEventKey:pressed_by_mouse=false
+    var right:bool=event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_RIGHT and event.pressed
+    var undo:bool=event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_BACKSPACE,KEY_DELETE]
+    if not right and not undo and not event.is_action_pressed("ui_cancel"):return
+    var viewport:=get_viewport()
+    if viewport.gui_is_dragging():
+        if undo:return
+        viewport.gui_cancel_drag()
+        viewport.set_input_as_handled()
+        return
+    if right and (chosen!=null or active_tag>=0):
+        _drop_selection()
+        viewport.set_input_as_handled()
+        return
+    if right or undo:
+        var target:=viewport.gui_get_focus_owner() if undo else viewport.gui_get_hovered_control()
+        for i in pieces.size():
+            var row:=pair.find(pieces[i].get_meta("claim"))
+            if row>=0 and (target==pieces[i] or target==tabs[row]):
+                _tie(row,pieces[i])
+                viewport.set_input_as_handled()
+                return
+    if chosen!=null or active_tag>=0:
+        _drop_selection()
+        viewport.set_input_as_handled()

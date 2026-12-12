@@ -1,0 +1,207 @@
+extends "res://tests/working_mail_input.gd"
+## GPU user-path simulations, isolated saves. This is not a human playtest.
+var baseline:=false
+
+func run()->void:
+    root.unfocusable=true
+    var args:=OS.get_cmdline_user_args()
+    english="--english" in args
+    baseline="--before" in args
+    root.mode=Window.MODE_WINDOWED
+    root.size=Vector2i(960,540) if not english else Vector2i(1024,576)
+    root.content_scale_size=Vector2i(1600,900)
+    host=Host.new()
+    host.allow_display_changes=false
+    root.add_child(host)
+    host.size=Vector2(1600,900)
+    j=host.campaign.journey
+    var path:="user://qa/tag-touch/%s/"%Time.get_ticks_usec()
+    host.core.save_path=path+"world.json"
+    j.path=path+"mail.json"
+    host.preferences.path=path+"prefs.json"
+    host.preferences.values.text_speed="instant"
+    host.preferences.values.language="en" if english else "zh"
+    host.core.new_game()
+    verify(j.new_journey(),"isolated new save")
+    initial=j.state.duplicate(true)
+    await _trial("theo")
+    await _trial("radio")
+    await _map_trial()
+    print("HANDLING_WINDOW ",root.size," before=",baseline," simulated=1")
+    print("TAG_HANDLING checks=%d failures=%d"%[checks,errors.size()])
+    host.sound.shutdown()
+    host.queue_free()
+    await process_frame
+    quit(int(not errors.is_empty()))
+
+func _mouse(at:Vector2,down:bool,button:=MOUSE_BUTTON_LEFT)->void:
+    var event:=InputEventMouseButton.new()
+    event.position=root.get_final_transform()*at
+    event.global_position=event.position
+    event.button_index=button
+    event.pressed=down
+    Input.parse_input_event(event)
+    await process_frame
+
+func _motion(at:Vector2,delta:Vector2=Vector2.ZERO)->void:
+    var event:=InputEventMouseMotion.new()
+    event.position=root.get_final_transform()*at
+    event.global_position=event.position
+    if delta!=Vector2.ZERO:
+        event.relative=root.get_final_transform().basis_xform(delta)
+        event.button_mask=MOUSE_BUTTON_MASK_LEFT
+    Input.parse_input_event(event)
+    await process_frame
+
+func _hold(a:Vector2,b:Vector2)->void:
+    await _motion(a)
+    await _mouse(a,true)
+    var delta:=(b-a)/7
+    for tick in 7:await _motion(a+delta*(tick+1),delta)
+    await settle(.19)
+
+func _right(at:Vector2)->void:
+    await _motion(at)
+    await _mouse(at,true,MOUSE_BUTTON_RIGHT)
+    await _mouse(at,false,MOUSE_BUTTON_RIGHT)
+    await settle(.18)
+
+func _mid(id:String)->Vector2:
+    return node(id).get_global_rect().get_center()
+
+func _trial(id:String)->void:
+    await _at_counter(id,1)
+    host.campaign.open_current()
+    await settle(.42)
+    var desk=node("ClaimPickup")
+    if not verify(is_instance_valid(desk),"counter desk "+id):return
+    var keys:Array=Claims.LINK[id]
+    var first:="Choice_"+str(keys[0])
+    var second:="Choice_"+str(keys[1])
+    var row:="LedgerMatch0"
+    var row_point:=_mid(row)+Vector2(253,-3)
+    var a:=_mid(first)
+    var b:=_mid(second)
+    var old:=FileAccess.get_file_as_bytes(j.path)
+    # New player reads a single clue first. A rising box would suggest an answer.
+    await click(row)
+    print("EARLY_SUGGESTION ",id," ",desk.highlighted)
+    await shot(id+"-row-first")
+    if not baseline:verify(desk.active_tag==0 and desk.highlighted<0,"only my chosen blank row is indicated")
+    await click(row)
+    await _hold(row_point,a)
+    await shot(id+"-tag-in-hand")
+    await _mouse(a,false)
+    await settle(.28)
+    print("TAG_TO_PIECE ",id," ",desk.pair)
+    await shot(id+"-attached")
+    if baseline:
+        verify(desk.highlighted<0 or desk.pair[0]=="","record the previous row behaviour")
+        return
+    if not verify(desk.pair[0]==keys[0],"tag landed on the actual piece "+id):return
+    var label:=node(first).get_node("Face/ClaimTag") as Label
+    verify(label.is_visible_in_tree() and label.text==Claims.NAMES[id][0][int(english)],"assigned name travels with the item")
+    verify(label.size.x>=label.get_minimum_size().x and label.get_line_count()==1,"printed name fits")
+    verify(not node("LooseTag0").visible and not node(first).get_global_rect().intersects(node("PickupBag").get_global_rect()),"no double ticket or bag overlap")
+    verify(old!=FileAccess.get_file_as_bytes(j.path),"assignment persisted")
+    old=FileAccess.get_file_as_bytes(j.path)
+    # Dragging the attached tag to a different piece moves it. Missing entirely
+    # and cancelling in flight must leave the old work (including its ink) alone.
+    await slide_on_desk(label.get_global_rect().get_center(),Vector2(1090,484))
+    verify(desk.pair[0]==keys[0] and old==FileAccess.get_file_as_bytes(j.path),"missed ticket keeps old match")
+    await _hold(label.get_global_rect().get_center(),b)
+    await key(KEY_ESCAPE)
+    await _mouse(b,false)
+    await settle(.18)
+    if not verify(is_instance_valid(desk) and not root.gui_is_dragging() and old==FileAccess.get_file_as_bytes(j.path),"Escape cancels a held tag before closing"):return
+    await slide_on_desk(label.get_global_rect().get_center(),b)
+    verify(desk.pair[0]==keys[1],"transfer tag without moving box")
+    var moved:=node(second).get_node("Face/ClaimTag") as Label
+    await slide_on_desk(moved.get_global_rect().get_center(),row_point)
+    verify(desk.pair[0]=="" and node("LooseTag0").visible,"drag ticket back to its line")
+    # Mouse-only, click/click and click/right-click, without using the pointer keys.
+    await click(row)
+    await click(first)
+    verify(desk.pair[0]==keys[0],"row then object")
+    await _right(a)
+    verify(desk.pair[0]=="" and not label.visible,"undo one match with the mouse")
+    await click(first)
+    await key(KEY_ESCAPE)
+    if not verify(is_instance_valid(desk) and desk.chosen==null and desk.active_tag==-1,"cancel selection without leaving desk"):return
+    await click("LedgerPencil")
+    await click_at(_mid(row))
+    verify(0 in node("EvidenceDesk").crossed_rows and desk.pair[0]=="","pencil mark is not a ticket")
+    await key(KEY_ESCAPE)
+    if not verify(is_instance_valid(desk) and not node("EvidenceDesk").pencilling,"pencil away first"):return
+    var path:String=j.path
+    j.path=path+"/blocked"
+    await slide_on_desk(row_point,a)
+    verify(desk.pair[0]=="" and node("LooseTag0").visible and not node("ClaimFeedback").text.is_empty(),"failed write leaves the tag and feedback")
+    j.path=path
+    # Fast and exploratory: turn during a replayed click, reassign, undo by key.
+    if id=="radio":
+        for k in 3:
+            await _motion(a)
+            await _mouse(a,true)
+            await _mouse(a,false)
+        await settle(.4)
+        var box=node(first).get_node("Face/Parcel")
+        verify(is_equal_approx(box.angle,1.02 if box.turned else -.37),"interrupted rotations settle on the correct face")
+        await shot("carton-repeated-click")
+    await slide_on_desk(row_point,a)
+    node(first).grab_focus()
+    await key(KEY_DELETE)
+    verify(desk.pair[0]=="","keyboard can remove the same ticket")
+    for i in keys.size()-1:
+        var spot:=_mid("LedgerMatch%d"%i)+Vector2(252,0)
+        if i==1:await slide_on_desk(_mid("Choice_"+str(keys[i])),spot)
+        else:await slide_on_desk(spot,_mid("Choice_"+str(keys[i])))
+    verify(desk.pair==keys,"alternate both drag directions including the last-by-elimination")
+    await shot(id+"-ready")
+    var last:=_mid("Choice_"+str(keys.back()))
+    await _right(last)
+    verify(desk.pair.back()=="" and desk.pair[0]==keys[0],"undo the inferred row without losing the first")
+    await slide_on_desk(_mid("LedgerMatch%d"%(keys.size()-1))+Vector2(253,0),last)
+    verify(desk.pair==keys and j.token()==id+":1","retry without a hidden advance")
+    await click("CampaignClose")
+    verify(j.load_journey(),"reload after swaps")
+    host.campaign.open_current()
+    await settle(.45)
+    desk=node("ClaimPickup")
+    if not verify(is_instance_valid(desk) and desk.pair==keys,"reopen with the full mapping"):return
+    await slide_on_desk(_mid("Choice_"+str(j.event(id).steps[2].correct)),_mid("PickupBag"))
+    await settle(.32)
+    verify(j.load_journey() and j.token()==id+":3","same final bag and handoff")
+
+func _map_trial()->void:
+    await _at_counter("anonymous",0)
+    host.campaign.open_current()
+    await settle(.5)
+    if not verify(node("MapEnvelope1")!=null,"three unsigned letters"):return
+    var old:=FileAccess.get_file_as_bytes(j.path)
+    var a:=_mid("MapEnvelope1")
+    var b:=_mid("Map_bookstore")
+    await _hold(a,b)
+    await shot("preview-wrong-shop")
+    var trace:=node("WorkingMail").get("trial") as Line2D if not baseline else null
+    if not baseline:verify(is_instance_valid(trace) and trace.visible,"possible destination is readable even for wrong guess")
+    verify(old==FileAccess.get_file_as_bytes(j.path),"preview alone leaves no guess")
+    if baseline:
+        await _mouse(b,false)
+        return
+    await key(KEY_ESCAPE)
+    await _mouse(b,false)
+    await settle(.25)
+    if not verify(node("MapEnvelope1")!=null and old==FileAccess.get_file_as_bytes(j.path),"cancel a map drag"):return
+    await slide_on_desk(a,b)
+    await settle(.4)
+    verify(host.campaign.current_hunch()=="bookstore" and host.view=="post_office_room","no teleport or auto-correction")
+    await click("MapHunch")
+    await key(KEY_ESCAPE)
+    if not verify(node("MapEnvelope1")!=null and not host.modal.get_meta("pinning_hunch",false),"cancel only the pending pencil stroke"):return
+    await _hold(_mid("MapEnvelope1"),_mid("Map_lookout"))
+    await shot("preview-lookout")
+    await _mouse(_mid("Map_lookout"),false)
+    await settle(.5)
+    verify(host.campaign.current_hunch()=="lookout" and j.load_journey() and j.work("anonymous").hypothesis=="lookout","only the last drop survives reload")
+    await shot("saved-lookout")
