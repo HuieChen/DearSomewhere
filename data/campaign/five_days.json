@@ -1973,9 +1973,7 @@
         }
       ],
       "memory": "同一个凭号，前后换过门牌。还好信封上有寄出的日子。",
-      "after": [
-        "war_letter"
-      ],
+      "after": [],
       "minute": 660,
       "title_en": "A letter returned more than once",
       "memory_en": "One reference number, two addresses. Good thing the posting date was still on the envelope."
@@ -2015,6 +2013,7 @@
       ],
       "memory": "我把三张纸照原来的折痕叠回去，一起放进了那只信封。",
       "after": [
+        "war_letter",
         "cici_forward"
       ],
       "minute": 780,
@@ -2775,9 +2774,7 @@
         }
       ],
       "memory": "cici 收下 Visible 的报名表了。音乐交流组会照表上的地址回信。",
-      "after": [
-        "maya_private"
-      ],
+      "after": [],
       "minute": 840,
       "title_en": "Visible's request",
       "memory_en": "Cici took Visible’s application. The music group will write to the address on the form."
@@ -2956,6 +2953,7 @@
       ],
       "memory": "《致 Solmere》在镇上转了一圈。现在，谁都能在邮局的公开栏上读到它。",
       "after": [
+        "maya_private",
         "visible"
       ],
       "minute": 930,

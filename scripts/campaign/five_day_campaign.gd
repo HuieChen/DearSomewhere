@@ -258,9 +258,9 @@ func _counter_exchange(day:int)->Array:
         2:
             return [{"speaker":"Mossner","zh":"昨天的信又回来了。回执搁在旁边。那件压坏的包裹，等收件人来一起拆。","en":"Yesterday’s letter came back. I’ve put the receipt beside it. Save the dented parcel for its owner to open with you."}]
         3:
-            return [{"speaker":"Mossner","zh":"这封转寄了好几回。把纸角迎着光抬一抬。楼上「给将来的我」那封，你外婆说你可以拆。","en":"This one’s been forwarded a few times. Lift a corner towards the light. Your grandma said you could open the envelope upstairs marked ‘For my future self’."}]
+            return [{"speaker":"Mossner","zh":"桌上两封，一封走的是旧地址，一封转寄了好几回。你先拿顺手的那封。纸角迎着光，压痕还看得见。楼上「给将来的我」那封，你外婆说你可以拆。","en":"Two letters. One has an old address, the other’s been forwarded a few times. Take whichever’s closer. Lift a corner to the light and you can still see the indent. Your grandma said you could open the envelope upstairs marked ‘For my future self’."}]
         4:
-            return [{"speaker":"Mossner","zh":"你看，这张邮戳都褪了。见着写信的人，问问他还想不想寄。","en":"That postmark’s faded. If you see the writer, ask whether they still want it sent."}]
+            return [{"speaker":"Mossner","zh":"你看，这张邮戳都褪了。见着写信的人，问问他还想不想寄。台角那封写着音乐交流，是给社区中心的。","en":"That postmark’s faded. If you see the writer, ask whether they still want it sent. The one at the corner says music exchange. That goes to the community centre."}]
         5:
             return [{"speaker":"Mossner","zh":"待认领格里还有一张贺卡。掀开听听？","en":"There’s a card left in the unclaimed tray. Open it and have a listen?"}]
     return []
@@ -376,8 +376,12 @@ func resident_foot(id:String)->Vector2:
 func _news_key(id:String,words:String)->String:
     return id+"/"+words.sha256_text().left(16)
 
+func _can_resume_maya_interview()->bool:
+    return int(journey.state.day)==4 and _morning_seen() and journey.current_id()=="visible" and journey.current_step("maya_truth").get("place")=="bookstore"
+
 func resident_cue(id:String)->String:
     if not active():return ""
+    if id=="bookseller" and _can_resume_maya_interview():return "news"
     var current:Dictionary=journey.current_step()
     var speaker:String=ACTORS.get(id,"")
     if has_mail_to_present() and not speaker.is_empty():
@@ -1054,6 +1058,10 @@ func interact_here()->bool:
 
 func intercept_actor(id:String, from_dialogue_cue:=false)->bool:
     if active() and not resident_present(id):return true
+    if active() and from_dialogue_cue and id=="bookseller" and at("bookstore") and _can_resume_maya_interview():
+        if journey.select("maya_truth"):open_current(false,true)
+        else:host._show_save_problem(localized_error(journey.last_error))
+        return true
     if active() and has_mail_to_present() and ACTORS.has(id):
         var current:Dictionary=journey.current_step()
         if journey.token()=="blank:1" and id=="FoodTruckGuest" and at("food_truck"):
