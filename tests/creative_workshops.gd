@@ -123,6 +123,7 @@ func keep_sound(id:String)->void:
 	check(audible,id+" reaches the mixed sound-effects bus")
 
 func shot(id:String) -> void:
+	print("WORKSHOP_FRAME ",Engine.get_process_frames()," ",id)
 	if out.is_empty() or DisplayServer.get_name()=="headless":return
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png(out.path_join(id+".png"))
@@ -324,6 +325,9 @@ func run() -> void:
 	check(w.in_pocket and w.letter_pos.x+w.HALF_PAPER.x<=w.POCKET_RIGHT,"pushing sideways inside the mouth meets the paper sidewall")
 	if not check(w.inserted and w.flap==0 and packing.stage=="ENVELOPE","sheet enters between the back and front pocket, flap stays open"):finish();return
 	await shot("03-open-pocket")
+	w.input(w.stamp,true)
+	w.input(w.stamp,false)
+	check(w.drag=="" and not w.impressed and packing.stage=="ENVELOPE","a tool cannot bypass the flap")
 	await drag_path([Vector2(640,284)*fit,Vector2(720,535)*fit])
 	check(packing.stage=="ENVELOPE" and w.flap==0,"bare wood beside the triangle cannot close the flap")
 	await drag_path([Vector2(720,300)*fit,Vector2(720,410)*fit])
@@ -360,6 +364,14 @@ func run() -> void:
 	if not check(w.phase=="POUR","wax is liquid before the pour"):finish();return
 	await shot("04-molten-wax")
 	var pouring_position:Vector2=w.SEAM-w.pour_offset()
+	await drag_at(w.spoon*fit,Vector2(1060,618)*fit)
+	check(w.phase=="POUR" and not w.pour_committed and w.pellets,"releasing above bare wood keeps the wax in the spoon")
+	var saved_spoon=w.get_script().new(packing)
+	saved_spoon.restore(w.serialize())
+	check(saved_spoon.phase=="POUR" and saved_spoon.spoon==w.spoon and not saved_spoon.pour_committed,"a missed pour survives reloading")
+	var retry_label:Label=packing.get_node("FoldingCue")
+	check(("spout" if english else "勺口") in retry_label.text,"miss updates the existing cue in place")
+	await shot("04-retry")
 	await drag_at(w.spoon*fit,pouring_position*fit);await wait_for(.28)
 	check(w.phase=="POURING" and w.pour_good,"wax falls from the lip onto the closed seam")
 	await shot("05-pouring")
@@ -368,6 +380,19 @@ func run() -> void:
 	check(w.phase=="STAMP" and not w.impressed,"a press on the bare envelope leaves the wax untouched")
 	await wait_for(.48)
 	check(w.stamp.distance_to(w.STAMP_REST)<1,"the missed stamp returns to its place")
+	w.input(w.stamp,true)
+	w.mouse_move(w.pool)
+	w.tick(.04)
+	w.input(w.pool,false)
+	check(w.phase=="STAMP" and not w.impressed and w.returning_stamp,"a jolt is not a seal")
+	await wait_for(.55)
+	packing.key_action(true)
+	w.tick(.25)
+	check(w.drag=="stamp" and w.press_time>=w.MIN_CONTACT,"keyboard pressure reaches the wax")
+	packing.notification(Node.NOTIFICATION_WM_WINDOW_FOCUS_OUT)
+	packing.key_action(false)
+	check(w.phase=="STAMP" and w.drag=="" and not w.impressed,"focus loss never signs a letter")
+	await wait_for(.55)
 	var contact:Vector2=w.pool+Vector2(5,-2)
 	await drag_hold(w.stamp*fit,contact*fit,1.15)
 	await wait_for(.10)

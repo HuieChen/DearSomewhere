@@ -2,6 +2,7 @@ extends Node2D
 ## All vertices share a single orthographic pose, including the tape and
 ## the two handwritten labels. The post office backdrop remains untouched.
 const Hand=preload("res://scripts/campaign/envelope_trace.gd").HAND
+const Fibre=preload("res://scripts/ui/paper_fibre.gd")
 const HALF_W:=83.0
 const HALF_D:=63.0
 const HEIGHT:=112.0
@@ -41,6 +42,11 @@ func setup(parent:Control,aisle:String,wing:String,bands:int,flipped:bool)->void
         _strip(front,Rect2(pos,0,26,33),Color("ffe6a1"))
     for panel:Node2D in [left,side]:
         _strip(panel,Rect2(48,0,30,33),Color("cca369"))
+    # A little room between the cut and the gummed paper. These narrow
+    # shadows and the fibre travel on the same planes as the cardboard.
+    _strip(front,Rect2(1,HEIGHT-4,164,4),Color("96572433"))
+    for face in [side,left]:
+        _strip(face,Rect2(1,HEIGHT-4,124,4),Color("79432336"))
     _sticker(front,aisle,Rect2(29,40,108,50),30)
     _sticker(side,wing,Rect2(14,40,98,50),26)
     turned=flipped
@@ -57,11 +63,28 @@ func _face(title:String,width:float,height:float,base:Color)->Node2D:
     var plane:=Node2D.new()
     plane.name=title
     add_child(plane)
-    _strip(plane,Rect2(0,0,width,height),base)
+    var board:=Rect2(0,0,width,height)
+    _strip(plane,board,base)
+    _grain(plane,board,.72)
     return plane
 
+func _grain(panel:Node2D,box:Rect2,strength:float)->void:
+    var paper:=Polygon2D.new()
+    paper.texture=Fibre.MASK
+    paper.texture_repeat=CanvasItem.TEXTURE_REPEAT_ENABLED
+    paper.polygon=PackedVector2Array([box.position,Vector2(box.end.x,box.position.y),box.end,Vector2(box.position.x,box.end.y)])
+    paper.uv=paper.polygon
+    paper.color=Color(1,1,1,strength)
+    panel.add_child(paper)
+
 func _sticker(panel:Node2D,words:String,box:Rect2,points:int)->void:
+    _strip(panel,Rect2(box.position+Vector2(-1,2),box.size),Color("6e46283b"))
     _strip(panel,box,Color("ffedc7"))
+    _grain(panel,box,.96)
+    if words.begins_with("·"):
+        # Only the chipped end of the sticker is frayed.
+        for cut in [8,15,25,29]:
+            _strip(panel,Rect2(box.position+Vector2(-1,cut),Vector2(4+cut%6,1.5)),Color("c19967b8"))
     var ink:=Label.new()
     ink.position=box.position
     ink.size=box.size

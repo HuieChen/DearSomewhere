@@ -116,6 +116,8 @@ func _valid_chapter(day:int)->bool:
 func _snapshot()->Dictionary:
     var snapshot:=state.duplicate()
     snapshot.erase("chapter_saves")
+    # One sheet belongs to the journey. Chapter replay must not revive erased drafts.
+    snapshot.erase("private_sheet")
     return snapshot.duplicate(true)
 
 func select_chapter(day:int)->bool:
@@ -129,6 +131,8 @@ func select_chapter(day:int)->bool:
     state=slots[str(day)].duplicate(true) if _valid_chapter(day) else _first_morning()
     _restore_last_draft()
     state["chapter_saves"]=slots
+    if previous.has("private_sheet"):state.private_sheet=previous.private_sheet
+    else:state.erase("private_sheet")
     _restore_entrusted_mail()
     if save():return true
     state=previous
@@ -148,6 +152,9 @@ func journal_note(id:String,english:bool,fallback:String="")->String:
     var flags:Dictionary=state.get("flags",{})
     var line:Array=[]
     match id:
+        "war_letter":
+            if flags.get("war_sealed",false):
+                line=["门牌换了，旧职务还在。Arthur 收到信时，封口是好的。","The number had changed, but the old job title was still there. I gave Arthur the letter unopened."]
         "returned_mayor":
             match flags.get("mayor_reply",""):
                 "ask":line=["替南星问了一句，狗也能报名吗？","I asked if dogs could sign up too."]
@@ -221,6 +228,8 @@ func current_step(id:String="")->Dictionary:
             if row.size()==2:
                 turn.zh=row[0]
                 turn.en=row[1]
+    if current.get("kind")=="talk" and current.has("turns"):
+        preload("res://scripts/campaign/conversation_direction.gd").prepare(current,id+":"+str(index))
     if id == "maya_truth" and index == 1:
         if not state.flags.get("maya_letter_permission",false):return item.steps[0].duplicate(true)
         if not state.flags.get("maya_letter_read",false):return item.desk_reading.duplicate(true)
@@ -457,6 +466,8 @@ func submit(expected_token:String,answer:Dictionary,place:String)->String:
         progress.choices["2"]={"choice":answer.claim_piece}
         progress.step=2
     if expected_token=="maya_private:0":progress.collected=true
+    if step.kind=="talk" and progress.work.has(str(int(progress.step))):
+        progress.work[str(int(progress.step))].erase("bookmark")
     if expected_token=="radio:3" and work(id).get("radio_tuned",false):
         progress.choices[str(int(progress.step))].radio_tuned = true
     if step.kind=="talk" and answer.has("heard_mail"):
@@ -464,6 +475,8 @@ func submit(expected_token:String,answer:Dictionary,place:String)->String:
         for detail:String in answer.heard_mail:news["mail/"+detail]=true
         state.heard_town_news=news
     for key:String in step.get("gives",{}):state.evidence[key]=step.gives[key]
+    if expected_token=="war_letter:1" and not sealed_check:
+        state.flags.war_opened=true
     if sealed_check:
         state.flags.war_sealed=true
         state.evidence.war_identity=PublicRoute.NOTE[0]

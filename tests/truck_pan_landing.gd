@@ -144,8 +144,10 @@ func carry(label: String, target: Vector2, in_sink: bool, parts: Array) -> void:
 
 func tap_knob() -> void:
 	# Open and close the live faucet at the painted left knob.
-	var tap: Rect2 = pan.faucet_art.TRUCK_TAP
-	var p := tap.position + tap.size * Vector2(.1,.92)
+	# The back strip is above the food. The old lower target now points
+	# into the middle of the loaded vessel, where a slice has priority.
+	var p: Vector2 = pan.faucet_art.TAP_LEFT
+	check(not pan.contains(p) and pan.faucet_art.hits_handle(p), "handle remains clear of a loaded pan")
 	mouse(p,true)
 	mouse(p,false)
 

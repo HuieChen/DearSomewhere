@@ -61,6 +61,8 @@ var _follow_center := Vector2.ZERO
 var _carry_speed := 0.0
 var _lift_speed := 0.0
 var _loaded := false
+var _light_carry := 0.0
+const LOADED_ACCEL := 3100.0
 var medium = preload("res://modules/restaurant/domain/broth_appearance.gd").new()
 var tap_aeration := 0.0
 var tap_surface_point := Vector2(810, 590)
@@ -142,7 +144,20 @@ func _build_rigid_pan() -> void:
 	rigid.physics_material_override.friction = 0.65
 	rigid.physics_material_override.bounce = 0.025
 	world.add_child(rigid)
-	for segment in [[Vector2(695,566),Vector2(732,599)],[Vector2(732,599),Vector2(884,599)],[Vector2(884,599),Vector2(925,566)]]:
+	var segments := [
+		[Vector2(695,566), Vector2(732,599)],
+		[Vector2(732,599), Vector2(884,599)],
+		[Vector2(884,599), Vector2(925,566)],
+	]
+	if world.backdrop_context.get("food_truck", false):
+		# Continue the two bevels up to the painted opening. The old floor
+		# ended 28 units below it, so a spatula could push a slice through
+		# the open side. Keep the entire top open for pouring and scooping.
+		const Mouth = preload("res://modules/restaurant/world/pan_geometry.gd")
+		var rim_y := Mouth.CENTER.y - Mouth.RADIUS.y
+		segments.append([Vector2(695,566), Vector2(691,rim_y)])
+		segments.append([Vector2(925,566), Vector2(929,rim_y)])
+	for segment in segments:
 		var a: Vector2 = (segment[0] - PIVOT) * ART_SCALE
 		var b: Vector2 = (segment[1] - PIVOT) * ART_SCALE
 		var shape := CollisionShape2D.new()
@@ -341,7 +356,12 @@ func grab(p: Vector2) -> void:
 	_follow_center = rigid.position
 	_carry_speed = rigid.linear_velocity.x
 	_lift_speed = rigid.linear_velocity.y
-	_loaded = world.backdrop_context.get("food_truck", false) and (not is_empty_for_cleaning() or water_ml > 5.0)
+	# The extra braking for loose pieces matters on the return journey too.
+	# Plain water adds weight progressively, without a sudden lag at 5 ml.
+	var truck: bool = world.backdrop_context.get("food_truck", false)
+	var has_food := truck and not is_empty_for_cleaning()
+	_loaded = has_food or (truck and water_ml > 5.0)
+	_light_carry = 0.0 if has_food else 1.0 - smoothstep(0.0, 750.0, water_ml)
 	_grab_point = local_point(p)
 	grip.begin(rigid, world.to_global(p))
 	world.held_changed.emit("平底锅")
@@ -445,23 +465,34 @@ func _follow_hand(delta: float) -> void:
 	if leaving_sink or crossing_grate or moving_out:
 		var height := grate.y - 42.0 if crossing_grate or moving_out else PIVOT.y + HOME.y - 44.0
 		aim.y = minf(aim.y, height)
-		if rigid.position.y > height + 26.0: aim.x = rigid.position.x
+		if leaving_sink and _loaded and _light_carry == 0.0:
+			# The feet are 160 units from the centre. Move within the free
+			# width of the basin as the wrist rises. The higher, distant grate
+			# need not delay horizontal travel after clearing the counter.
+			if rigid.position.y > PIVOT.y + HOME.y - 8.0:
+				aim.x = clampf(aim.x, basin.position.x + 166.0, basin.end.x - 166.0)
+		elif rigid.position.y > height + 26.0:
+			aim.x = rigid.position.x
 	elif aim.x >= basin.position.x and aim.x <= basin.end.x and absf(rigid.position.x - aim.x) > 65.0:
 		aim.y = minf(aim.y, PIVOT.y + HOME.y - 42.0)
 	# Follow normal hand motion directly. Spread a large jump across physics
 	# ticks so a sparse stream of mouse events cannot hit the load like a bat.
 	# Accelerate and brake the horizontal carry, allowing the actual floor
-	# contacts to move the load. Vertical flicks remain under the player's hand.
+	# contacts to move the load. An intentional tilt still uses the free grip.
 	var dx := aim.x - _follow_center.x
-	var accel := 695.0 if _loaded else 1500.0
-	var brake := minf(600.0 if _loaded else 760.0, sqrt(1.85 * accel * absf(dx)))
+	# A level, lightly filled pan can track a sweep across the full counter.
+	# Keep the same contact solver and the slower limits when food can roll.
+	var accel := lerpf(LOADED_ACCEL, 8300.0, _light_carry)
+	var top_speed := lerpf(1240.0, 1680.0, _light_carry)
+	var brake := minf(top_speed, sqrt(1.85 * accel * absf(dx)))
 	_carry_speed = move_toward(_carry_speed, signf(dx) * brake, accel * delta)
 	_follow_center.x += _carry_speed * delta
-	if _loaded and (placing or moving_out or leaving_sink or crossing_grate):
-		# Keep downward acceleration below gravity on an ordinary transfer.
+	if _loaded and (_light_carry == 0.0 or placing or moving_out or leaving_sink or crossing_grate):
+		# Limit both lift and braking for food even before the hand leaves the grate.
 		var dy := aim.y - _follow_center.y
-		var wanted := signf(dy) * minf(270.0, sqrt(1380.0 * absf(dy)))
-		_lift_speed = move_toward(_lift_speed, wanted, 780.0 * delta)
+		var lift := lerpf(780.0, 4200.0, _light_carry)
+		var wanted := signf(dy) * minf(lerpf(270.0, 750.0, _light_carry), sqrt(1.77 * lift * absf(dy)))
+		_lift_speed = move_toward(_lift_speed, wanted, lift * delta)
 		_follow_center.y += _lift_speed * delta
 	else:
 		_lift_speed = rigid.linear_velocity.y
@@ -469,6 +500,15 @@ func _follow_hand(delta: float) -> void:
 	grip.target = world.to_global(_follow_center + arm)
 	grip.apply(rigid, delta)
 	grip.target = requested
+	if absf(rigid.rotation) < .12 and rigid.linear_velocity.y > 0:
+		# At the last step, limit descent against the nearest end of the bottom
+		# edge. The physics solver handles contact, rotation and resting friction.
+		var floor_y := PIVOT.y + support_height(rigid.position.x)
+		var corners := absf(sin(rigid.rotation)) * 101.0
+		var clearance := maxf(0.0, floor_y - rigid.position.y - corners)
+		if clearance < 16.0 and delta > 0.0:
+			var allowed := maxf(0.0, clearance * .48 / delta)
+			rigid.linear_velocity.y = minf(rigid.linear_velocity.y, allowed)
 
 func _physics_process(delta: float) -> void:
 	if not world.simulation_running:
@@ -510,7 +550,7 @@ func _physics_process(delta: float) -> void:
 		_placing_time += delta
 		_follow_hand(delta)
 		var anchor: Vector2 = rigid.to_global(grip.local_anchor)
-		if (anchor.distance_to(grip.target) < 7.0 and rigid.linear_velocity.length() < 35.0) or _placing_time > (3.15 if _loaded else 2.2):
+		if (anchor.distance_to(grip.target) < 7.0 and rigid.linear_velocity.length() < 12.0 and absf(rigid.angular_velocity) < .12) or _placing_time > (3.15 if _loaded else 2.2):
 			placing = false
 			grip.release()
 	if active:
@@ -562,7 +602,11 @@ func _carry_contact(food: RigidBody2D) -> void:
 	var floor_speed := rigid.linear_velocity.x
 	var slip := floor_speed - food.linear_velocity.x
 	var drag_correction := food.linear_damp * floor_speed
-	var friction := clampf(slip * 22.0, -820.0, 820.0)
+	# Model static friction before the floor starts sliding away. Pass only
+	# the bounded horizontal acceleration through an existing contact. The
+	# food remains a free body as soon as it loses support, lifts or tips.
+	var drive := clampf(grip.last_force.x / rigid.mass, -LOADED_ACCEL, LOADED_ACCEL)
+	var friction := clampf(drive + slip * 28.0, -LOADED_ACCEL * 1.2, LOADED_ACCEL * 1.2)
 	food.apply_central_force(Vector2((drag_correction + friction) * food.mass, 0.0))
 
 func _rest_on_curved_side(food: RigidBody2D) -> void:
@@ -572,9 +616,15 @@ func _rest_on_curved_side(food: RigidBody2D) -> void:
 	var distance := absf(x)
 	# The bowl bottom is flat to x=732/884. On its rising side gravity
 	# rolls a resting slice back down and friction brakes an outward slide.
-	if distance<=77 or distance>119 or local.y<553 or local.y>606: return
-	var outward := Vector2.RIGHT.rotated(angle)*signf(x)
-	var speed := (food.linear_velocity-rigid.linear_velocity).dot(outward)
+	if distance <= 77 or distance > 119 or local.y > 606: return
+	var outward := Vector2.RIGHT.rotated(angle) * signf(x)
+	var speed := (food.linear_velocity - rigid.linear_velocity).dot(outward)
+	if local.y < 553:
+		# Only damp the outward part of real side contact. A deliberately
+		# lifted piece keeps all its vertical velocity and can clear the rim.
+		if world.backdrop_context.get("food_truck", false) and speed > 0.0 and food.contact_monitor and food.get_colliding_bodies().has(rigid):
+			food.apply_central_force(-outward * food.mass * minf(speed * 26.0, 2600.0))
+		return
 	var incline := smoothstep(77.0,111.0,distance)
 	var down_slope := 650.0*incline + maxf(0.0,speed)*12.0*incline
 	food.apply_central_force(-outward*food.mass*down_slope)

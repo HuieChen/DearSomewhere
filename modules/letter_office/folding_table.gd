@@ -66,6 +66,12 @@ func say(_hint:String)->void:
 	var phase:String=working.phase if stage=="WAX_SEAL" else stage
 	if phase=="ENVELOPE" and working.inserted:phase="FLAP"
 	var row:Array=cues.get(phase,["",""])
+	if working.retry_key==phase:
+		row={
+			"MELT":["把勺底移回火尖，等蜡化开。","Hold the bowl over the flame until the wax melts."],
+			"POUR":["勺口对准翻盖尖端，再松手。","Line up the spout with the flap tip, then let go."],
+			"STAMP":["章底贴住蜡面，停一秒再提起。","Hold the stamp in the wax for one second."]
+		}.get(phase,row)
 	accessibility_description=row[int(english)]
 	var line:=get_node_or_null("FoldingCue") as Label
 	if not line:
@@ -126,7 +132,12 @@ func _fold_frame(value:float)->void:
 	queue_redraw()
 
 func postage_rect(i:int)->Rect2:
-	return Rect2(1020+i*94,356,76,58)
+	return Rect2(1020+i*94,108,76,58)
+
+func _notification(what:int)->void:
+	if what!=NOTIFICATION_WM_WINDOW_FOCUS_OUT or not working or not is_inside_tree():return
+	if pressing_edge:_fold_to(0.0)
+	working.cancel_drag()
 
 func _gui_input(e:InputEvent)->void:
 	if not working:return
@@ -281,8 +292,8 @@ func draw_turning_page()->void:
 
 func _draw()->void:
 	if not working:return
+	working.draw()
 	if stage=="FOLDING":draw_turning_page()
-	else:working.draw()
 	if stage in ["FOLDING","ENVELOPE"]:
 		for i in NAMES.size():
 			var r:=postage_rect(i)

@@ -24,6 +24,16 @@ func _draw() -> void:
 	var paint := Art.texture("room")
 	for area in [Rect2(0,0,242,485),Rect2(1398,0,202,827)]:
 		draw_texture_rect_region(paint,area,Rect2(area.position*1.6,area.size*1.6))
+	# Carry the metal lid rest on a shelf cantilevered from the left cabinet.
+	var shelf := lid_shelf()
+	draw_colored_polygon(PackedVector2Array([Vector2(shelf.position.x,shelf.end.y),
+		Vector2(shelf.position.x+100,shelf.end.y),Vector2(shelf.position.x,shelf.end.y+62)]),Color("af7d52"))
+	draw_texture_rect(wood,shelf,false)
+	draw_rect(Rect2(shelf.position.x,shelf.end.y-3,shelf.size.x,4),rim)
+	draw_rect(Rect2(shelf.position.x,shelf.end.y,shelf.size.x,12),edge)
+	draw_set_transform(VIEW*room.kitchen.world.lid._stand.position+Vector2(6,10),0,Vector2(1.0,0.16))
+	draw_circle(Vector2.ZERO,78,shade)
+	draw_set_transform(Vector2.ZERO)
 	draw_rect(Rect2(0,420,1423,421),edge)
 	draw_texture_rect(wood,Rect2(0,426,1423,401),false)
 	draw_rect(Rect2(0,420,1423,6),rim)
@@ -38,3 +48,7 @@ func _draw() -> void:
 	draw_texture_rect(Art.texture("basin"),VIEW*Sink.BASIN_RECT,false)
 	draw_rect(Rect2(board.position+Vector2(12,14),board.size-Vector2(21,12)),shade)
 	draw_texture_rect(Art.texture("board"),board,false)
+
+func lid_shelf() -> Rect2:
+	var foot:Vector2=VIEW*room.kitchen.world.lid._stand.position
+	return Rect2(226,foot.y-16,foot.x+102-226,37)

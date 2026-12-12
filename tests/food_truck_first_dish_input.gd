@@ -2,7 +2,7 @@ extends "res://tests/food_truck_cooking_input.gd"
 
 func run() -> void:
 	var en := "--english" in OS.get_cmdline_user_args()
-	var hot := "--hot" in OS.get_cmdline_user_args()
+	var hot := "--hot" in OS.get_cmdline_user_args() or "--scorch" in OS.get_cmdline_user_args()
 	DirAccess.make_dir_recursive_absolute(out)
 	root.size = Vector2i(960,540) if "--small" in OS.get_cmdline_user_args() else Vector2i(1280,720)
 	root.content_scale_size = Vector2i(1600,900)
@@ -119,6 +119,10 @@ func run() -> void:
 			await physics_frame
 		check(dish_body_ids(game)==ids,"returning to the stove keeps the same food bodies")
 		var knob: Control = game._stove_knob
+		if "--scorch" in OS.get_cmdline_user_args():
+			await test_overcook(view, knob, en)
+			finish()
+			return
 		var point: Vector2 = knob.get_global_transform_with_canvas()*(knob.CENTER+Vector2.UP.rotated(knob.DETENTS[2])*32.0)
 		for gesture in ["move","down","up"]: await pointer(view,point,gesture)
 		await create_timer(.35).timeout
@@ -168,7 +172,10 @@ func run() -> void:
 	if game._pending_serve_result.is_empty():finish();return
 	var food_result: String = game._pending_serve_result.feedback
 	print("FIRST_DISH_RESULT ",str(en)," ",str(hot)," ",game._pending_serve_result.score," ",food_result)
-	check(("热" in food_result or "warm" in food_result or "hot" in food_result) if hot else ("清" in food_result or "light" in food_result),"the review responds to heat or the ingredient mix")
+	if hot:
+		check(food_result == ("Still warm when it got here. Let me have a bite." if en else "端来的时候还热乎。先给我来一口。"), "hot plate earns the warm reply, not a wish for warmer food")
+	else:
+		check("清" in food_result or "light" in food_result,"the review responds to the ingredient mix")
 	await capture_pan("served")
 	if not await hit_action(view,"看看客人的反馈  ▶"):finish();return
 	var dialogue := game.modal.get_node_or_null("GuestConversation") as Control
@@ -206,6 +213,29 @@ func run() -> void:
 	if check_entry_view(view):
 		check(view.kitchen._first_orders.is_empty(),"a served meal prevents repeat guidance on reentry")
 	finish()
+
+# A slow first order can pass both the earlier cooked point and the first
+# browning cue. Check the real knob and footer at both ends of that mistake.
+func test_overcook(view: Control, knob: Control, en: bool) -> void:
+	var kitchen = view.kitchen
+	for detent in [3,0]:
+		var point: Vector2 = knob.get_global_transform_with_canvas() * (knob.CENTER + Vector2.UP.rotated(knob.DETENTS[detent]) * 32.0)
+		for gesture in ["move","down","up"]: await pointer(view,point,gesture)
+		await create_timer(.35).timeout
+		if detent == 3:
+			check(kitchen.session.heating and kitchen.session.heat_level=="high","high flame reproduces an overcooked pan")
+			for step in 320:
+				if kitchen.session.plate().burnt: break
+				await create_timer(.25).timeout
+			# The physical collision can also emit a timed toast as each piece chars.
+			await create_timer(2.0).timeout
+			check(kitchen.session.plate().burnt, "the real char threshold was crossed")
+			check(kitchen.hint_label.is_visible_in_tree() and ("charring" in kitchen.hint_label.text if en else "先关火" in kitchen.hint_label.text), "the active burner gets a stop cue, not plating advice")
+			await capture_pan("charred-on")
+		else:
+			check(not kitchen.session.heating and ("Burnt" in kitchen.hint_label.text if en else "已经焦了" in kitchen.hint_label.text),"never recommend reheating burnt food")
+			check(kitchen.session.served==0 and not kitchen.session.dish.is_empty(),"the player keeps the order and decides whether to start over")
+			await capture_pan("charred-off")
 
 func check_prep_steps(game: Node2D, en: bool) -> void:
 	var sample := RigidBody2D.new()
@@ -265,18 +295,27 @@ func pick_first_stock(view: Control, id: String, grip: Vector2) -> void:
 	print("FIRST_DISH_FRIDGE_READY_MS ", Time.get_ticks_msec()-started)
 	check(room.stock_name.is_visible_in_tree() and room.stock_name.text == slot.accessibility_name, "the name appears under the pointer parked on the original ingredient as the fridge opens")
 	await capture_pan("fridge")
-	var shelf_art := load("res://modules/restaurant/assets/truck_art.gd") as GDScript
-	var shelf_parts: Dictionary = shelf_art.parts()
-	for stock_id in ["carrot","mushroom","zucchini","potato","onion"]:
-		var part_size: Array = shelf_parts[stock_id].rect
-		var margin := Vector2(part_size[2],part_size[3])*.625
+	# Read the three shelves used by the open fridge. The source artwork
+	# rect only locates the cropped sprite, not the interactive slot.
+	var slots: Dictionary = room.get_script()._fridge_slots()
+	check(slots.size()==13, "all three shelves have their thirteen slots")
+	var occupied: Array[Rect2] = []
+	for stock_id: String in slots:
+		var cell: Rect2 = slots[stock_id]
 		var stock: Control = room.buttons[stock_id]
-		var cosine := absf(cos(stock.rotation))
-		var sine := absf(sin(stock.rotation))
-		var painted := Vector2(cosine*stock.size.x+sine*stock.size.y,sine*stock.size.x+cosine*stock.size.y)
-		var fill := painted/margin
+		var bounds: Rect2 = stock.get_transform() * Rect2(Vector2.ZERO,stock.size)
+		var fill := bounds.size/cell.size
 		check(maxf(fill.x,fill.y)>=.90 and maxf(fill.x,fill.y)<=.95,
 			"the original "+stock_id+" painting fits its authored slot with a small gap")
+		check(stock.is_visible_in_tree() and cell.grow(.1).encloses(bounds) and absf(bounds.end.y-cell.end.y)<.1,
+			stock_id+" rests on the shelf inside its own slot")
+		var separated := true
+		for neighbor: Rect2 in occupied:
+			if bounds.grow(8.0).intersects(neighbor):
+				separated = false
+				break
+		check(separated, stock_id+" keeps clearance from neighboring ingredients")
+		occupied.append(bounds)
 	for control: Control in [room.stock_entry,room.stock_name,room.back]:
 		check(control.get_theme_font_size("font_size") == 30 and control.position.y+control.size.y <= room.size.y-10,
 			"storage footer text is larger and stays above the bottom edge")
