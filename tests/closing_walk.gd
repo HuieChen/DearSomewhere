@@ -72,7 +72,25 @@ func run()->void:
 	verify(night.modulate.a>.08 and night.modulate.a<.65,"twilight between paintings")
 	verify((actor.get_global_transform()*actor.foot).x>810.0,"walk clear of the titles")
 	await shot("02-twilight")
-	await settle(4.1)
+	# Watch the actual moving roll, including photographs and pairs of names.
+	var clear_edges:=true
+	var fades_in:=false
+	var fades_out:=false
+	var legible:=false
+	var watch:=create_timer(4.1)
+	while watch.time_left>0:
+		await process_frame
+		for item:Control in roll.get_children():
+			var rect:=item.get_global_rect()
+			if rect.position.y<Closing.MATTE or rect.end.y>900-Closing.MATTE:
+				if item.modulate.a>.001:clear_edges=false
+			elif item.modulate.a>.99:
+				legible=true
+			elif item.modulate.a>.1 and item.modulate.a<.9:
+				if rect.get_center().y>450:fades_in=true
+				else:fades_out=true
+	verify(clear_edges and legible,"unbroken text and photographs inside the widescreen frame")
+	verify(fades_in and fades_out,"whole credits fade at both edges")
 	await shot("03-signatures")
 	await settle(1.7)
 	await shot("03-dedication")
