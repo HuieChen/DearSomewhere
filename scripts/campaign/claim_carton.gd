@@ -16,12 +16,12 @@ var rotation_tween:Tween
 var angle:float
 var body:Color
 
-func setup(parent:Control,aisle:String,wing:String,variant_index:int,flipped:bool)->void:
+func setup(parent:Control,aisle:String,wing:String,bands:int,flipped:bool)->void:
     name="Parcel"
     parent.add_child(self)
     position=parent.size*.5+Vector2(0,-HEIGHT*.5)*minf(parent.size.x/218.0,parent.size.y/184.0)
     scale=Vector2.ONE*minf(parent.size.x/218.0,parent.size.y/184.0)
-    body=[Color("ddb880"),Color("dbb681"),Color("dbb780")][variant_index]
+    body=Color("ddb880")
     shadow=Polygon2D.new()
     shadow.color=Color("341b164f")
     shadow.antialiased=true
@@ -36,8 +36,9 @@ func setup(parent:Control,aisle:String,wing:String,variant_index:int,flipped:boo
         _strip(face,Rect2(0,10,width,2),Color("74492965"))
     _strip(lid,Rect2(0,62,166,2),Color("a07b506b"))
     _strip(lid,Rect2(0,48,166,30),Color("ffe9a8ac"))
-    _strip(lid,Rect2(70,0,26,126),Color("ffe5a1bc"))
-    _strip(front,Rect2(70,0,26,33),Color("f3cd81"))
+    for pos in ([70] if bands==1 else [25,115]):
+        _strip(lid,Rect2(pos,0,26,126),Color("ffedaf"))
+        _strip(front,Rect2(pos,0,26,33),Color("ffe6a1"))
     for panel:Node2D in [left,side]:
         _strip(panel,Rect2(48,0,30,33),Color("cca369"))
     _sticker(front,aisle,Rect2(29,40,108,50),30)

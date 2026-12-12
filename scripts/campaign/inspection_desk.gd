@@ -578,11 +578,14 @@ func _ledger(sheet: Control, record: Dictionary) -> void:
         var box := Rect2(55, 106 + index * 64, 620, 59)
         if lookup:
             box = Rect2(298,76 + index * 65,409,60)
-        elif at_shelf:box.size.x=512
+        elif at_shelf:
+            box.size.x=512
+            if record.rows.size()==4:box=Rect2(55,91+index*50,512,47)
         # Set width and typeface before wrapping. Measuring at zero width
         # creates a column one character wide and an oversized click target.
         var line := UI.label(sheet, "", box, (19 if english else 22) if at_shelf else (22 if lookup else 25), INK)
         line.add_theme_font_override("font", Trace.HAND)
+        if at_shelf:line.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
         line.text=row[int(english)]
         line.size=box.size
         line.name="LedgerInk%d"%index

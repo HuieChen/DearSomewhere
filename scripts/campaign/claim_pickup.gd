@@ -20,7 +20,8 @@ var register:Control
 var order:Dictionary
 var pieces:Array[Transfer.Source]=[]
 var highlighted:int=-1
-var pair:Array=Book.BLANK.duplicate()
+var pair:Array=[]
+var lanes:Array=[]
 var active_tag:=-1
 var tabs:Array[Button]=[]
 var face_tags:Array[Label]=[]
@@ -34,6 +35,13 @@ func configure(owner_paper:Control,ledger:Control=null)->void:
     locale=1 if paper.controller.host.preferences.values.language=="en" else 0
     var index:Dictionary=paper.InspectionPages.data[("theo:1" if envelopes else "radio:1")].pages[0]
     entries=index.rows
+    if register!=null and not envelopes:
+        # A fourth carton belongs to another customer. Keep it out of the
+        # authored :2 options, which are still needed by interrupted saves.
+        order=order.duplicate(true)
+        order.options.append({"id":"ea17"})
+        entries=entries.duplicate(true)
+        entries.append(["东 A–17　唱片","East A–17    Records","唱片该留在东区，等人来取。","The records stay in the east wing for collection."])
     mouse_filter=MOUSE_FILTER_IGNORE
     if register!=null:
         caption=register.ledger_margin
@@ -41,8 +49,17 @@ func configure(owner_paper:Control,ledger:Control=null)->void:
         caption.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
         caption.add_theme_font_size_override("font_size",20)
         var saved:Variant=paper.answer.get("ties",[])
-        if saved is Array and saved.size()==3:
-            for i in 3:
+        pair.resize(order.options.size())
+        pair.fill("")
+        lanes=range(pair.size())
+        var previous:Variant=paper.answer.get("slots",[])
+        if previous is Array:previous=previous.map(func(i):return int(i))
+        if previous is Array and previous.size()==pair.size() and lanes.all(func(i):return i in previous):
+            lanes=previous.duplicate()
+        else:
+            lanes.shuffle()
+        if saved is Array and saved.size()==pair.size():
+            for i in pair.size():
                 if saved[i] in Book.LINK[paper.event_id] and saved[i] not in pair:pair[i]=saved[i]
         register.reading_row.connect(_locate_tag)
         register.comparison_tab.text=paper._tr("收起取件条","Fold slip")
@@ -64,7 +81,7 @@ func configure(owner_paper:Control,ledger:Control=null)->void:
     bag.pressed.connect(func():_put_away(chosen))
     bag.received.connect(_put_away)
     if register!=null:
-        for index_row in 3:_row(index_row)
+        for index_row in pair.size():_row(index_row)
         _refresh()
         _idle_caption()
 
@@ -110,17 +127,20 @@ func _item(i:int)->void:
     var source:=Transfer.Source.new();source.station=self
     source.name="Choice_"+str(option.id)
     source.set_meta("claim",option.id)
-    var row:int=i if envelopes else [1,0,2][i]
+    var row:int=i if envelopes else [1,0,2,3][i]
     source.set_meta("row",row)
     source.accessibility_name=entries[row][locale]
     source.mouse_default_cursor_shape=CURSOR_POINTING_HAND
     _object_button(source)
-    var box:Rect2=[Rect2(562,122,365,212),Rect2(824,368,320,185),Rect2(460,525,348,196)][i] if envelopes else Shelves[i]
+    var box:Rect2
     if register!=null:
-        var slot:int=([2,0,1] if envelopes else [1,2,0])[i]
-        var center:=Vector2(250+335*slot,704)
+        var slot:int=lanes[i]
+        source.set_meta("slot",slot)
+        var center:=Vector2(250+335*slot if envelopes else 179+262*slot,704)
         var extent:=Vector2(304,174) if envelopes else Vector2(230,189)
         box=Rect2(center-extent*.5,extent)
+    else:
+        box=[Rect2(562,122,365,212),Rect2(824,368,320,185),Rect2(460,525,348,196)][i] if envelopes else Shelves[i]
     pieces.append(source)
     UI.place(source,self,box)
     var face:=Control.new();face.name="Face";face.mouse_filter=MOUSE_FILTER_IGNORE
@@ -138,21 +158,19 @@ func _item(i:int)->void:
         ink.shader=preload("res://scripts/campaign/claim_envelope.gdshader")
         ink.set_shader_parameter("paper_colour",Color("bbb9bb") if i==1 else Color("f2d99c"))
         art.get_child(0).material=ink
-        var name_ink:String=["Theo","↩","Théo"][i]
         if register!=null:
-            # A port and week survive on different pieces. The missing half
-            # follows from the entries on the page, not from the seal colour.
-            name_ink=[["…   上周","…   last week"],["北岸  月初","North · early mo."],["南港  …","South Harbour …"]][i][locale]
-            source.accessibility_name=name_ink
-        var stamp:=_ink(face,name_ink,Rect2(38,box.size.y*.68,box.size.x-76,42),21 if locale==0 else 19)
-        stamp.add_theme_font_override("font",preload("res://scripts/campaign/envelope_trace.gd").HAND)
-        stamp.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+            _postmark(face,source,i)
+        else:
+            var stamp:=_ink(face,["Theo","↩","Théo"][i],Rect2(38,box.size.y*.68,box.size.x-76,42),21 if locale==0 else 19)
+            stamp.add_theme_font_override("font",preload("res://scripts/campaign/envelope_trace.gd").HAND)
+            stamp.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
     else:
         var parcel:=Carton.new()
-        var wing:String=paper._tr("东区","East") if option.id=="eb17" else paper._tr("西区","West")
-        var shelf:="A–17" if option.id=="wa17" else "B–17"
+        var wing:String=paper._tr("东区","East") if str(option.id).begins_with("e") else paper._tr("西区","West")
+        var shelf:String=Book.RACK[option.id] if register!=null else ("A–17" if option.id=="wa17" else "B–17")
         var turned:bool=register==null or option.id in paper.answer.get("turned",[])
-        parcel.setup(face,shelf,wing,i,turned)
+        parcel.setup(face,shelf,wing,Book.BANDS[option.id],turned)
+        source.accessibility_description=paper._tr("横封条 %d 条","Tape bands · %d")%Book.BANDS[option.id]
         source.set_meta("wing",wing)
         source.set_meta("shelf",shelf)
         source.accessibility_name=shelf+" · "+(wing if turned else paper._tr("转过来","Turn the box"))
@@ -187,6 +205,43 @@ func _item(i:int)->void:
         if register!=null:
             _reveal(-1)
             _idle_caption())
+
+# Use scene nodes for the cancellation so the print travels with a drag preview.
+func _postmark(face:Control,source:Transfer.Source,index:int)->void:
+    var ring:=Node2D.new()
+    ring.name="Postmark"
+    ring.position=Vector2(86,119)
+    ring.rotation=-.09
+    face.add_child(ring)
+    var colour:=Color("51342da8")
+    var edge:=PackedVector2Array()
+    for i in 49:edge.append(Vector2.from_angle(i*TAU/48)*38)
+    _stroke(ring,edge,colour,2.0)
+    for offset in ([0] if index==1 else [-5,5]):
+        _stroke(ring,PackedVector2Array([Vector2(38,offset),Vector2(104,offset)]),colour,2.5)
+    var port:String=[["···","···"],["北岸","North"],["南港","South"]][index][locale]
+    var date:String=[["上周","last week"],["月初","early mo."],["···","···"]][index][locale]
+    for i in 2:
+        var text:=Label.new()
+        text.mouse_filter=MOUSE_FILTER_IGNORE
+        text.position=Vector2(-39,-26+23*i)
+        text.size=Vector2(78,27)
+        text.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+        text.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+        text.add_theme_color_override("font_color",Color("41291f"))
+        text.add_theme_font_override("font",preload("res://scripts/campaign/envelope_trace.gd").HAND)
+        text.add_theme_font_size_override("font_size",18 if locale==0 else 15)
+        text.text=port if i==0 else date
+        ring.add_child(text)
+    source.accessibility_name=port+" · "+date+paper._tr(" · 横线 %d 条"," · bars %d")%(1 if index==1 else 2)
+
+func _stroke(parent:Node2D,path:PackedVector2Array,ink:Color,width:float)->void:
+    var line:=Line2D.new()
+    line.points=path
+    line.default_color=ink
+    line.width=width
+    line.antialiased=true
+    parent.add_child(line)
 
 func _select(item:Transfer.Source)->void:
     chosen=item
@@ -231,13 +286,14 @@ func _row(i:int)->void:
     row.name="LedgerMatch%d"%i
     _object_button(row)
     var ink:Label=register.find_child("LedgerInk%d"%i,true,false)
-    var r:=Rect2(ink.global_position-global_position,Vector2(620,56))
+    var r:=Rect2(ink.global_position-global_position,Vector2(620,56 if envelopes else 49))
+    var base:=r.size.y-2.0
     UI.place(row,self,r)
     row.accessibility_name=ink.text
     row.mouse_default_cursor_shape=CURSOR_POINTING_HAND
     row.draw.connect(func():
         var active:bool=row.is_hovered() or row.has_focus() or active_tag==i
-        row.draw_line(Vector2(0,54),Vector2(615,54),Color("a06c41") if active else Color("cfad8266"),2 if active else 1,true))
+        row.draw_line(Vector2(0,base),Vector2(615,base),Color("a06c41") if active else Color("cfad8266"),2 if active else 1,true))
     for sig:Signal in [row.focus_entered,row.focus_exited,row.mouse_entered,row.mouse_exited]:
         sig.connect(row.queue_redraw)
     row.received.connect(func(source):_tie(i,source))
@@ -282,6 +338,7 @@ func _tie(i:int,piece:Transfer.Source)->void:
                 next[next.find("")]=id
                 break
     var before:Dictionary=paper.answer.duplicate(true)
+    paper.answer.slots=lanes.duplicate()
     paper.answer.ties=next
     if not paper._persist():
         paper.answer=before
@@ -308,6 +365,6 @@ func _refresh()->void:
         clue_tags[i].text=""
         for index in pieces.size():
             if pieces[index].get_meta("claim")==pair[i]:
-                var col:=roundi((pieces[index].get_rect().get_center().x-250.0)/335.0)
-                clue_tags[i].text=[["左","Left"],["中","Middle"],["右","Right"]][col][locale]
+                var col:int=pieces[index].get_meta("slot")
+                clue_tags[i].text=[["左","Left"],["中","Middle"],["右","Right"]][col][locale] if envelopes else [["左","Left"],["左中","Mid-L"],["右中","Mid-R"],["右","Right"]][col][locale]
         tabs[i].accessibility_description=clue_tags[i].text

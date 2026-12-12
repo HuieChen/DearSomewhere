@@ -661,9 +661,9 @@ func run()->void:
                     if not letters:
                         await click("Choice_eb17")
                         await settle(.45)
-                    var matches:=["Choice_c","Choice_a"] if letters else ["Choice_eb17","Choice_wa17"]
-                    for row_index in 2:
-                        await slide_on_desk(node(matches[row_index]).get_global_rect().get_center(),node("LedgerMatch"+str(row_index)).get_global_rect().get_center())
+                    var matches:=["Choice_c","Choice_a"] if letters else ["Choice_eb17","Choice_wa17","Choice_ea17"]
+                    for row_index in matches.size():
+                        await slide_on_desk(node(matches[row_index]).get_global_rect().get_center(),node("LedgerMatch"+str(3 if row_index==2 else row_index)).get_global_rect().get_center())
                     await click("Choice_a" if letters else "Choice_wb17")
                     await click("PickupBag")
                     await settle(.45)
