@@ -13,7 +13,12 @@ def origin_blob(path):
 def test():
     events = json.loads((ROOT / "data/campaign/five_days.json").read_text(encoding="utf-8-sig"))["events"]
     assert [sum(e["day"] == i for e in events) for i in range(1, 6)] == [6, 6, 6, 7, 6]
-    assert origin_blob("data/campaign/five_days.json") == "232eca77e1ad042f682554e531ffae9498e69ef8"
+    # The second reviewed catalogue adds five round_line and five relay flags.
+    # Both preserve all letter IDs, permissions, route steps and content.
+    assert origin_blob("data/campaign/five_days.json") in {
+        "232eca77e1ad042f682554e531ffae9498e69ef8",
+        "4783e6f4c8f5fb28f1e93e60b1f55523fd07728f",
+    }
     assert origin_blob("scripts/campaign/heirloom_words.gd") == "12ab06e59cc40ff7adc93f546dacdca3d5d77157"
     assert origin_blob("assets/authoring/heirloom/lock_top.png") == "8192b1cdc74d2dd10e79bc01720efef3c8a0eb84"
     asset_root = ROOT / "assets/authoring/campaign_mail_20261204"
