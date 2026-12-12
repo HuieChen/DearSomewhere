@@ -68,10 +68,47 @@ func _claims(id:String)->void:
         verify(not source.get_global_rect().intersects(desk.reference_paper.get_global_rect()),"clear of claim slip")
     await shot(id+"-counter")
     for row in desk.pickup_rows:
+        await click("LoupeDock")
         await click_at(desk.get_global_transform()*row.rect.get_center())
         await settle(.55)
         verify(not desk.found and host.modal.answer.seen.is_empty() and j.token()==token,"no register line reveals the answer")
         if desk.lens.visible:await key(KEY_ESCAPE)
+    var station:=node("ClaimPickup")
+    if id=="radio":
+        var box=node("Choice_wb17").get_node("Face/Parcel")
+        verify(not box.side.visible,"district is on the hidden side")
+        await click("Choice_wb17")
+        await settle(.4)
+        verify(box.side.visible and box.turned and box.lid.visible and box.front.visible,"turn a complete box, not an atlas fragment")
+        await shot("radio-turned")
+    await slide_on_desk(node(right).get_global_rect().get_center(),bag.get_global_rect().get_center())
+    verify(j.token()==token and not j.state.events[id].choices.has("1"),"the correct piece alone is insufficient")
+    var first:String=wrong[1]
+    var second:String=right if id=="theo" else wrong[0]
+    for pos in 2:
+        var source:=node([second,first][pos])
+        var tag:=node("LedgerMatch%d"%pos)
+        if english:
+            source.grab_focus()
+            await key(KEY_ENTER)
+            tag.grab_focus()
+            await key(KEY_ENTER)
+        else:await slide_on_desk(source.get_global_rect().get_center(),tag.get_global_rect().get_center())
+    verify("" not in station.pair and station.pair!=station.Book.LINK[id],"last tag assigned by elimination, including a bad hypothesis")
+    await slide_on_desk(node(right).get_global_rect().get_center(),bag.get_global_rect().get_center())
+    verify(j.token()==token and not node("ClaimFeedback").text.is_empty(),"the actual contradiction stays in view")
+    await shot(id+"-contradiction")
+    await click("CampaignClose")
+    verify(j.load_journey(),"resume unfinished classification")
+    host.campaign.open_current()
+    await settle(.4)
+    station=node("ClaimPickup")
+    if not verify(is_instance_valid(station),"restore loose tags"):return
+    verify(station.pair[1]==node(first).get_meta("claim"),"a guess is saved without committing the answer")
+    bag=node("PickupBag")
+    await slide_on_desk(node(first).get_global_rect().get_center(),node("LedgerMatch0").get_global_rect().get_center())
+    verify(station.pair==station.Book.LINK[id],"swap two mistaken labels without a reset")
+    original=FileAccess.get_file_as_bytes(j.path)
     for item in wrong:
         await slide_on_desk(node(item).get_global_rect().get_center(),bag.get_global_rect().get_center())
         var feed:=node("ClaimFeedback") as Label
@@ -106,6 +143,14 @@ func _drop_mail(index:int,destination:String)->bool:
 
 func _map_check()->void:
     await _at_counter("anonymous",0)
+    for route in [[1,2,3],[1,3,2],[2,1,3],[2,3,1],[3,1,2],[3,2,1]]:
+        var fresh:Dictionary=j.state.duplicate(true)
+        for number:int in route:
+            verify(j.sort_unsigned(number),"select order "+str(route))
+            verify(j.submit(j.token(),{"heard":true},j.current_step().place)=="" and j.load_journey(),"resume order "+str(route))
+        verify(j.state.events.anonymous.done,"three and only three signed letters")
+        j.state=fresh
+        j.save()
     var before:=FileAccess.get_file_as_bytes(j.path)
     host.campaign.open_current()
     await settle(.5)

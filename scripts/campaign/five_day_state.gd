@@ -404,6 +404,8 @@ func submit(expected_token:String,answer:Dictionary,place:String)->String:
     # counter. A legacy save already standing at the shelf still uses :2.
     var joint_pickup:bool=expected_token in ["theo:1","radio:1"] and answer.has("claim_piece")
     if joint_pickup:
+        if not preload("res://scripts/campaign/claim_book.gd").complete(id,answer.get("ties",[])):
+            return "记录还对不上，再看看信封上的信息。"
         var mismatch:=validate(event(id).steps[2],{"choice":answer.claim_piece})
         if not mismatch.is_empty():return mismatch
     var personal_pickup:bool=expected_token=="grandmother:1" and answer.get("addressed_pickup")==true and state.events[id].get("collected")==true

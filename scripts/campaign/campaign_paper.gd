@@ -88,7 +88,6 @@ var last_save_notice := ""
 var manuscript_page := -1
 var facsimile_page := -1
 var card_player: AudioStreamPlayer
-var card_choices:Array[Button]=[]
 var animate_card_turn := false
 
 func configure(owner_node:Node,data:Dictionary,kept:bool=false)->void:
@@ -949,6 +948,8 @@ func _inspection() -> void:
             record.has_forepaw=controller.journey.state.events.mayor.choices.get("4",{}).get("choice")=="paw"
         if expected_token in ["theo:1","radio:1"]:
             record.at_shelf=true
+            record.rows=preload("res://scripts/campaign/claim_book.gd").LINES[event_id]
+            record.header=["散落的取件签","Loose claim tags"]
         if record.has("rows"):
             var saved_rows:Dictionary=answer.get("pencil_rows",{})
             record.pencil_rows=saved_rows.get(str(page),[])

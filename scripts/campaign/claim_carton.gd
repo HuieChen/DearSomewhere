@@ -1,0 +1,97 @@
+extends Node2D
+## All vertices share a single orthographic pose, including the tape and
+## the two handwritten labels. The post office backdrop remains untouched.
+const Hand=preload("res://scripts/campaign/envelope_trace.gd").HAND
+const HALF_W:=83.0
+const HALF_D:=63.0
+const HEIGHT:=112.0
+const DOWN:=.31
+var front:Node2D
+var side:Node2D
+var left:Node2D
+var lid:Node2D
+var shadow:Polygon2D
+var turned:=false
+var rotation_tween:Tween
+var angle:float
+var body:Color
+
+func setup(parent:Control,aisle:String,wing:String,variant_index:int,flipped:bool)->void:
+    name="Parcel"
+    parent.add_child(self)
+    position=parent.size*.5+Vector2(0,-HEIGHT*.5)*minf(parent.size.x/218.0,parent.size.y/184.0)
+    scale=Vector2.ONE*minf(parent.size.x/218.0,parent.size.y/184.0)
+    body=[Color("ddb880"),Color("dbb681"),Color("dbb780")][variant_index]
+    shadow=Polygon2D.new()
+    shadow.color=Color("341b164f")
+    shadow.antialiased=true
+    add_child(shadow)
+    front=_face("Shelf",166,112,body)
+    side=_face("District",126,112,Color("b28c60"))
+    left=_face("Side",126,112,Color("b28c60"))
+    lid=_face("Lid",166,126,Color("f1d29b"))
+    for face:Node2D in [front,left,side]:
+        var width:=166.0 if face==front else 126.0
+        _strip(face,Rect2(0,0,width,10),Color("72472833"))
+        _strip(face,Rect2(0,10,width,2),Color("74492965"))
+    _strip(lid,Rect2(0,62,166,2),Color("a07b506b"))
+    _strip(lid,Rect2(0,48,166,30),Color("ffe9a8ac"))
+    _strip(lid,Rect2(70,0,26,126),Color("ffe5a1bc"))
+    _strip(front,Rect2(70,0,26,33),Color("f3cd81"))
+    for panel:Node2D in [left,side]:
+        _strip(panel,Rect2(48,0,30,33),Color("cca369"))
+    _sticker(front,aisle,Rect2(29,40,108,50),30)
+    _sticker(side,wing,Rect2(14,40,98,50),26)
+    turned=flipped
+    _pose(1.02 if turned else -.37)
+
+func _strip(parent:Node2D,r:Rect2,ink:Color)->void:
+    var face:=Polygon2D.new()
+    face.antialiased=true
+    face.color=ink
+    face.polygon=PackedVector2Array([r.position,Vector2(r.end.x,r.position.y),r.end,Vector2(r.position.x,r.end.y)])
+    parent.add_child(face)
+
+func _face(title:String,width:float,height:float,base:Color)->Node2D:
+    var plane:=Node2D.new()
+    plane.name=title
+    add_child(plane)
+    _strip(plane,Rect2(0,0,width,height),base)
+    return plane
+
+func _sticker(panel:Node2D,words:String,box:Rect2,points:int)->void:
+    _strip(panel,box,Color("ffedc7"))
+    var ink:=Label.new()
+    ink.position=box.position
+    ink.size=box.size
+    ink.text=words
+    ink.mouse_filter=Control.MOUSE_FILTER_IGNORE
+    ink.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+    ink.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+    ink.add_theme_font_override("font",Hand)
+    ink.add_theme_font_size_override("font_size",points)
+    ink.add_theme_color_override("font_color",Color("503826"))
+    panel.add_child(ink)
+
+func _pose(a:float)->void:
+    angle=a
+    var across:=Vector2(cos(a),sin(a)*DOWN)
+    var towards:=Vector2(-sin(a),cos(a)*DOWN)
+    var ll:=-HALF_W*across+HALF_D*towards
+    var lr:=HALF_W*across+HALF_D*towards
+    var ul:=-lr
+    var ur:=-ll
+    var shift:=Vector2(-3,HEIGHT+5)
+    shadow.polygon=PackedVector2Array([ll+shift,lr+shift,ur+shift,ul+shift])
+    front.transform=Transform2D(across,Vector2.DOWN,ll)
+    lid.transform=Transform2D(across,towards,ul)
+    side.visible=sin(a)>.001
+    left.visible=sin(a)<-.001
+    if side.visible:side.transform=Transform2D(-towards,Vector2.DOWN,lr)
+    if left.visible:left.transform=Transform2D(towards,Vector2.DOWN,ul)
+
+func turn()->void:
+    turned=not turned
+    if rotation_tween and rotation_tween.is_valid():rotation_tween.kill()
+    rotation_tween=create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+    rotation_tween.tween_method(_pose,angle,1.02 if turned else -.37,.32)

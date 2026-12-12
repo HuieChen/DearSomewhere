@@ -3,6 +3,7 @@ extends Control
 signal spread_examined(index: int)
 signal reading_row(index: int)
 var pickup_rows:Array=[]
+signal pencil_mode_changed(enabled:bool)
 signal pencil_changed
 signal examined
 signal tool_lifted
@@ -325,6 +326,7 @@ func _toggle_pencil()->void:
     else:pencil_tag.grab_focus()
 
 func _pencil_state()->void:
+    pencil_mode_changed.emit(pencilling)
     pencil_tag.text=("Put pencil back" if english else "放回铅笔") if pencilling else ("Mark a row" if english else "铅笔排除")
     pencil_tag.accessibility_description="Mark or unmark a possible match." if english else "点一行做排除记号，再点一次擦除。"
     for i in ledger_hits.size():
@@ -576,9 +578,10 @@ func _ledger(sheet: Control, record: Dictionary) -> void:
         var box := Rect2(55, 106 + index * 64, 620, 59)
         if lookup:
             box = Rect2(298,76 + index * 65,409,60)
+        elif at_shelf:box.size.x=512
         # Set width and typeface before wrapping. Measuring at zero width
         # creates a column one character wide and an oversized click target.
-        var line := UI.label(sheet, "", box, 22 if lookup else 25, INK)
+        var line := UI.label(sheet, "", box, (19 if english else 22) if at_shelf else (22 if lookup else 25), INK)
         line.add_theme_font_override("font", Trace.HAND)
         line.text=row[int(english)]
         line.size=box.size

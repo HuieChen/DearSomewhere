@@ -2862,9 +2862,10 @@ func _map(return_to_paper:Callable=Callable(),from_bag:=true,restore_source:Stri
 	var mail=preload("res://scripts/campaign/map_mail.gd").new()
 	if sorting:
 		bounds=Rect2(458,80,1090,740)
-		if not investigating:
-			var entry:Dictionary=preload("res://data/campaign/inspection_pages.json").data["anonymous:0"]
-			field_notes=[_tr(entry.question[0],entry.question[1])]
+		if not investigating:field_notes.clear()
+		for slip:Array in mail.SLIPS:
+			var clue:String=_tr(slip[0],slip[1])
+			if clue not in field_notes:field_notes.append(clue)
 	elif not facts.is_empty():
 		bounds=Rect2(458,80,1090,740)
 		_place_map_letter(root,held_id,facts)

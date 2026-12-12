@@ -174,7 +174,7 @@ func run() -> void:
     await click("MusicCardFold")
     verify(street.finish_button.disabled and not street.answer.has("card_listened"),"closing early leaves the sound unrecorded")
     await click("MusicCardFold")
-    await settle(2.45)
+    await wait_for_card_cue("CampaignFinish")
     verify(street.finish_button.visible and not street.finish_button.disabled and street.answer.get("card_listened",false),"the heard roar unlocks the pickup")
     verify(is_equal_approx(mechanism.opening,1.0),"first lift reaches its open pose")
     verify(node("CardEcho")!=null and node("EchoHole0")==null and street.notice.text.is_empty(),
@@ -290,13 +290,15 @@ func run() -> void:
     verify(is_equal_approx(claim.card_player.volume_db,-11.0),"final sound comparison uses the same gain as the counter")
     await inspect_detail()
     verify(0 in claim.answer.seen and claim.finish_button.disabled,"seeing the chip is not proof of a matching sound")
-    await settle(2.45)
+    await wait_for_card_cue("EchoHole0")
     var audio_save: String=FileAccess.get_sha256(saved)
     verify(node("CardMatch_single_roar")==null and node("CardMatch_roars_with_pauses")==null,
         "no written answers remain on the desk")
-    var echo := node("CardEcho")
+    var echo := claim.find_child("CardEcho",true,false)
     if not verify(is_instance_valid(echo) and echo.starts==[0,3] and echo.holes.size()==5,
-            "the original two onsets line up with the five holes"):return
+            "the original two onsets line up with the five holes"):
+        await report("MUSICAL_CARD ")
+        return
     await click("EchoHole0")
     await click("EchoHole1")
     verify(claim.finish_button.disabled and not claim.answer.has("card_match") and FileAccess.get_sha256(saved)==audio_save,

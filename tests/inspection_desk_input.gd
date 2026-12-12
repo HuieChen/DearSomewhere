@@ -104,7 +104,7 @@ func run() -> void:
                     if desk.pickup_rows.is_empty():
                         verify(desk.ledger_margin.is_visible_in_tree() and desk.ledger_margin.text==desk.other_rows[0].note,"the handwritten comparison is visible on the ledger")
                     else:
-                        verify(node("ClaimPickup").highlighted>=0 and desk.ledger_margin.text.is_empty(),"a row locates the object without grading the guess")
+                        verify(node("ClaimPickup").highlighted==-1 and not desk.last_comparison.is_empty(),"the unpaired entry exposes no solution")
                     verify(not desk.ledger_margin.get_global_rect().intersects(node("InspectMark").get_global_rect()),"the margin leaves the original entry readable")
                     if not evidence.is_empty():await shot(str(story.id)+"-wrong-row")
                     var cancel := InputEventMouseButton.new()
@@ -148,7 +148,7 @@ func run() -> void:
                 else:
                     await inspect_detail()
                 if not desk.pickup_rows.is_empty():
-                    verify(not desk.found and paper.answer.seen.is_empty() and node("ClaimPickup").highlighted>=0,"no register line can complete the physical pickup")
+                    verify(not desk.found and paper.answer.seen.is_empty() and node("ClaimPickup").highlighted==-1,"no register line can complete the physical pickup")
                     if capture:await shot(tag+"-compared")
                     continue
                 if is_instance_valid(trace):

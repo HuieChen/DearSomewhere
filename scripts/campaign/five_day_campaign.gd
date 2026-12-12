@@ -627,8 +627,10 @@ func place_carried_exterior(parent:Control,id:String,box:Rect2)->Control:
             Reconciliation.carry_forwarding_label(face,offset,native_size,ratio,routing,host.preferences.values.language=="en")
     if id=="anonymous":
         var address:Array=journey.current_step(id).get("outside",[])
+        if journey.state.events[id].choices.get("0",{}).has("first"):
+            address=preload("res://scripts/campaign/map_mail.gd").ADDRESS[int(journey.state.events[id].step)-1]
         if address.size()==2:
-            var ink:=UI.label(face,"",Rect2(offset+Vector2(40,127)*ratio,Vector2(336,84)),20,DailyDesk.INK)
+            var ink:=UI.label(face,"",Rect2(offset+Vector2(60,145)*ratio,Vector2(296,82)),19,Color("302017"))
             ink.name="OutsideAddress"
             ink.scale=Vector2.ONE*ratio
             ink.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
@@ -1561,6 +1563,9 @@ func round_question()->String:
         return WEDNESDAY_NOTICE[en]
     var informed:=_last_informed_witness(token,heard)
     if not informed.is_empty():return _referral_words(token,informed)[en]
+    if token.begins_with("anonymous:") and journey.state.events.anonymous.choices.get("0",{}).has("first"):
+        var clues:Array=preload("res://scripts/campaign/map_mail.gd").SLIPS
+        return clues[int(token.get_slice(":",1))-1][en]
     if token=="blank:1":
         var inspection:Dictionary=journey.state.events.blank.choices.get("0",{})
         if 0 not in inspection.get("trace_marks",[0,1]):
@@ -2232,7 +2237,7 @@ func _resume_inspection(token:String,work:Dictionary,brief:bool)->String:
     var first:=0 in seen or 0.0 in seen
     var second:=1 in seen or 1.0 in seen
     if token in ["theo:1","radio:1"]:
-        return host._tr("按取件条装袋","Match the slip") if brief else host._tr("对照取件条和登记簿，把相符的那件装进邮袋。","Compare the claim slip with the register and pack the matching piece.")
+        return host._tr("按取件条装袋","Match the slip") if brief else host._tr("照登记簿把取件签配回去，再替人取件。","Match the loose tags to the mail before packing the requested piece.")
     if token=="returned_mayor:0":
         if not first:
             if page==1:return host._tr("翻回退件看外封","Check the envelope") if brief else host._tr("翻回退件，用镜片看看收件栏旁边。","Turn back to the envelope and examine the address area.")

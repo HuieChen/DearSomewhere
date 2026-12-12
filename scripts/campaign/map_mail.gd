@@ -1,5 +1,19 @@
 extends Control
 ## A map is a working surface. A drag tests a route, never a delivery.
+# Fragmentary outside inscriptions. Witnesses and the Wednesday notice add
+# the precise habits only after Anne has actually asked or looked.
+const ADDRESS=[
+    ["给总替她空出一截的人","For the one who leaves a space for her"],
+    ["我又要晚了。还给我留一份吗？","I’ll be late again. Save me some?"],
+    ["换桌子那天，一张也别落下。","When you change tables, don’t leave a single one behind."]]
+const SLIPS=[
+    ["两个人都用布。一块缠着铁栏杆，省得录音时碰响。另一块要摊开了用。",
+     "Two use cloth. One wraps a railing to keep it quiet during recordings. The other lays it flat."],
+    ["收摊时，一位把东西收进蓝布，另一位却把那一份留在柜台下面。",
+     "At closing time one packs things in blue cloth. Another leaves a portion under the counter."],
+    ["铺蓝布的那位，周三下午会换个地方。平常坐的那张桌上，兴许留了话。",
+     "The one with the blue cloth moves on Wednesdays. There might be word on the usual table."]]
+
 const Transfer=preload("res://scripts/campaign/postal_object_transfer.gd")
 const Mail=preload("res://scripts/campaign/authored_mail.gd")
 const UI=preload("res://scripts/ui/paper_ui.gd")
@@ -56,6 +70,7 @@ func _source(index:int,box:Rect2)->Transfer.Source:
     item.set_meta("owns_interaction_feedback",true)
     item.mouse_default_cursor_shape=CURSOR_DRAG
     Desk.bare(item)
+    item.add_theme_stylebox_override("focus",StyleBoxEmpty.new())
     UI.place(item,self,box)
     var face:=Control.new()
     face.name="Face"
@@ -78,11 +93,13 @@ func _habit(index:int,slot:int,total:int)->void:
     var item:=_source(index,box)
     var face:Control=item.get_node("Face")
     var sheet:=Mail.place(face,Mail.sealed_for("anonymous"),Rect2(Vector2.ZERO,box.size))
-    var step:Dictionary=journey.event("anonymous").steps[0]
-    var lines:=str(host._tr(step.pages[0],step.pages_en[0])).split("\n")
-    var habit:String=lines[index-1]
+    var paper:=ShaderMaterial.new()
+    paper.shader=preload("res://scripts/campaign/claim_envelope.gdshader")
+    paper.set_shader_parameter("paper_colour",Color("ffe4b4"))
+    sheet.get_child(0).material=paper
+    var habit:String=host._tr(ADDRESS[index-1][0],ADDRESS[index-1][1])
     item.accessibility_name=habit
-    var ink:=UI.label(sheet,"",Rect2(29,105,310,75),20,Desk.INK)
+    var ink:=UI.label(sheet,"",Rect2(50,125,268,77),19,Color("35251d"))
     ink.name="Habit"
     ink.add_theme_font_override("font",HAND)
     ink.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
@@ -112,7 +129,7 @@ func _pencil(sheet:Control,item:Button,hunch:String)->void:
         var words:Array=map.DESTINATION_NAMES[hunch]
         var remark:String=host._tr(words[0],words[1])+" ?"
         item.accessibility_description=remark
-        var pencil:=UI.label(sheet,remark,Rect2(17,8,325,40),19,Color("73554b"))
+        var pencil:=UI.label(sheet,remark,Rect2(53,17,262,41),20,Color("503228"))
         pencil.name="PlaceInPencil"
         pencil.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
         pencil.add_theme_font_override("font",HAND)

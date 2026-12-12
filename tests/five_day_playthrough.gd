@@ -657,7 +657,14 @@ func run()->void:
             "read","inspect":
                 if token in ["theo:1","radio:1"]:
                     if not verify(node("PickupBag")!=null,"the register opens with all three claims"):return
-                    await click("Choice_a" if token=="theo:1" else "Choice_wb17")
+                    var letters:=token=="theo:1"
+                    if not letters:
+                        await click("Choice_eb17")
+                        await settle(.45)
+                    var matches:=["Choice_c","Choice_a"] if letters else ["Choice_eb17","Choice_wa17"]
+                    for row_index in 2:
+                        await slide_on_desk(node(matches[row_index]).get_global_rect().get_center(),node("LedgerMatch"+str(row_index)).get_global_rect().get_center())
+                    await click("Choice_a" if letters else "Choice_wb17")
                     await click("PickupBag")
                     await settle(.45)
                     if not verify(journey.token()==token.get_slice(":",0)+":3","one deposit settles the index and physical pickup"):return
