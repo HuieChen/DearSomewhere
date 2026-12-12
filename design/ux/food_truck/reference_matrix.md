@@ -39,3 +39,10 @@
 
 [Little Chef 的官方演示](https://store.steampowered.com/app/3376500/Little_Chef_Cozy_Cooking/)显示玩家把牛奶、香蕉和鸡蛋投入同一口锅。结合前面的网页试玩，餐车遇到少一道工序时应当留下原物。没熟的菜可以带回锅边，已经改变的熟度、两面的焦色与摆盘去向都随同一块食材保留。顾客是否收到这道菜，以玩家最后的交付为准。本轮未取用上述游戏的美术、声音或台词。
 
+## 出餐前可以再看一眼
+
+[TapBlaze 的第一天实机教程](https://www.youtube.com/watch?v=zoFP_ZGftt4&t=46s)将 00:46 标为在厨房核对订单小票，01:00 标为拖刀切比萨。这是作者给出的章节时间。餐车里的点单夹在窗口，备菜时仍能翻回客人的要求。是否需要加热取决于手上的食材和这份订单。
+
+[Flipline Studios 的 Papa’s Burgeria 演示](https://www.youtube.com/watch?v=bQX5UWDlgm0)介绍了烤肉、翻面和装配。[开发者 FAQ](https://i.flipline.com/games/papasburgeria/faq.html)写明要把肉饼翻过来，让两面均匀受热。我们取的是两面能够分别熟透这个判断；煎蛋怎样翻，由本作的铲面和手势决定。此处未引用镜头时间。
+
+[SayGames 的 The Cook](https://apps.apple.com/us/app/the-cook-3d-cooking-game/id1503886368)用餐车旅行、发现菜谱、给客人做菜串起短时游玩。已核对商店产品媒体中的[官方预告播放清单](https://apptrailers.itunes.apple.com/itunes-assets/PurpleVideo113/v4/63/b1/78/63b1784a-ea34-c4db-44a4-ea0a558e3dd9/P65428925_default.m3u8)。本轮没有逐帧检验该预告，没有据此推断翻炒、回锅或音效。
