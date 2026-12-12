@@ -2470,7 +2470,16 @@ func _letter_cutouts(sidebar:Control,width:float,top:float)->void:
         button.accessibility_name=_tr(name_pair[1],name_pair[2])
         _draw_cutout(button,Rect2(7,6,82,72),id).name="CutoutSample"
         x+=106.0
+    # Use the actual writable rect. The address can occupy its own line
+    # above it. A scrolled TextEdit may draw through its stylebox margins.
+    var paper:=editor.get_theme_stylebox("normal")
+    draft_bounds=editor.get_rect().grow_individual(0,-maxf(12.0,paper.content_margin_top),0,0)
+    paper.content_margin_top=0
+    paper.content_margin_bottom=0
+    editor.position=draft_bounds.position
     _refresh_cutout(sidebar)
+
+var draft_bounds:Rect2
 
 func _refresh_cutout(sidebar: Control) -> void:
     var chosen := str(answer.get("cutout", ""))
@@ -2483,10 +2492,12 @@ func _refresh_cutout(sidebar: Control) -> void:
         control.get_node("CutoutSample").modulate.a = .46 if id==chosen else 1.0
         control.accessibility_description = _tr("揭下","Lift off") if id == chosen else ""
     var attached := LETTER_CUTOUTS.has(chosen)
-    var paper := editor.get_theme_stylebox("normal")
-    paper.content_margin_bottom = 92 if attached else 24
+    var available:=draft_bounds.size.y-(102.0 if attached else 22.0)
+    var line_height:=maxi(1,editor.get_line_height())
+    editor.size.y=floorf(available/line_height)*line_height
+    editor.adjust_viewport_to_caret()
     if attached:
-        var corner:=editor.get_rect().end-Vector2(114,86)
+        var corner:=draft_bounds.end-Vector2(114,86)
         var piece:=_draw_cutout(area,Rect2(corner,Vector2(82,72)),chosen)
         var lift:=_action(piece,"",Rect2(Vector2.ZERO,piece.size),func():
             _change_cutout(sidebar,chosen)
@@ -2494,8 +2505,13 @@ func _refresh_cutout(sidebar: Control) -> void:
         lift.name="LiftCutout"
         lift.accessibility_name=_tr("揭下剪纸","Lift off the cutout")
         lift.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
-        lift.mouse_entered.connect(func():piece.position.y=corner.y-4)
-        lift.mouse_exited.connect(func():piece.position.y=corner.y)
+        # Raise the print without moving the pointer target out from under the mouse.
+        lift.mouse_entered.connect(func():
+            piece.position.y=corner.y-4
+            lift.position.y=4)
+        lift.mouse_exited.connect(func():
+            piece.position.y=corner.y
+            lift.position.y=0)
 
 func _anne_hand()->Font:
     return LetterInk.Hand.LATIN if controller.host.preferences.values.language=="en" else LetterInk.Hand.MARKER
