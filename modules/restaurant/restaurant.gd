@@ -812,6 +812,7 @@ func make_truck_note(parent: Control, bounds: Rect2, visible_lines: int) -> Cont
 	note.size = bounds.size
 	parent.add_child(note)
 	note.opened.connect(_choose_first_order)
+	note.page_turned.connect(func(): world.audio.play_effect("paper", .45))
 	note.ask_guest.connect(func():
 		_interact("talk")
 		if _modal_kind == "guest_talk":
