@@ -28,6 +28,10 @@ The capable audio review window listened at the original mix level to the corres
 Reproduce the isolated native session with `python tools/qa/run_native_response.py --pack <exact delivered DearSomewhere.pck> --name <fresh run name>`; add `--english --start residential` for the second scenario. The fixture only observes input, captures actual output and permits named still captures through its run-local `capture.txt`. Write run-local `stop.txt` to retire audio and exit. It does not automate user input or claim acceptance automatically. A global lease and process guard prevent concurrent game tests. All screenshots and audio are local; no video was recorded.
 
 
+## Size provenance correction
+
+The `render_size` field in these old fixtures is the value returned by `root.get_texture().get_size()`, not a decoded PNG dimension. The two canonical original PNGs (`native-plating.png` and `native-bowl.png`) were re-read on 12 December: both are **1120×630**, while the native fixture queried **784×441**, and Sky's window capture has separate logical bounds. Retain all three measurements. Do not relabel the texture query as verified captured-image dimensions. New visual fixtures record the captured image's own size separately; the original receipts and PNGs remain unchanged.
+
 ## Canonical queued-input fix: repeated native review
 
 The final `DearSomewhere-Mailround-f7e51185` / PCK `70c8bb0f866bd66ce584eab99cc20a4bd6b212a05d438b07fec656dfe149ec16` was then checked in fresh, separately selected native windows. `native-f7e51185-controlled-zh` and `native-f7e51185-controlled-en` both exited 0, with unchanged EXE/PCK hashes, no script/shader errors and normal WASAPI output. Their process lifetimes were 171.547 and 214.281 seconds. The QA observer no longer pins itself over the desktop.
