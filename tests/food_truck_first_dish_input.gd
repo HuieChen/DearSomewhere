@@ -295,18 +295,27 @@ func pick_first_stock(view: Control, id: String, grip: Vector2) -> void:
 	print("FIRST_DISH_FRIDGE_READY_MS ", Time.get_ticks_msec()-started)
 	check(room.stock_name.is_visible_in_tree() and room.stock_name.text == slot.accessibility_name, "the name appears under the pointer parked on the original ingredient as the fridge opens")
 	await capture_pan("fridge")
-	var shelf_art := load("res://modules/restaurant/assets/truck_art.gd") as GDScript
-	var shelf_parts: Dictionary = shelf_art.parts()
-	for stock_id in ["carrot","mushroom","zucchini","potato","onion"]:
-		var part_size: Array = shelf_parts[stock_id].rect
-		var margin := Vector2(part_size[2],part_size[3])*.625
+	# Read the three shelves used by the open fridge. The source artwork
+	# rect only locates the cropped sprite, not the interactive slot.
+	var slots: Dictionary = room.get_script()._fridge_slots()
+	check(slots.size()==13, "all three shelves have their thirteen slots")
+	var occupied: Array[Rect2] = []
+	for stock_id: String in slots:
+		var cell: Rect2 = slots[stock_id]
 		var stock: Control = room.buttons[stock_id]
-		var cosine := absf(cos(stock.rotation))
-		var sine := absf(sin(stock.rotation))
-		var painted := Vector2(cosine*stock.size.x+sine*stock.size.y,sine*stock.size.x+cosine*stock.size.y)
-		var fill := painted/margin
+		var bounds: Rect2 = stock.get_transform() * Rect2(Vector2.ZERO,stock.size)
+		var fill := bounds.size/cell.size
 		check(maxf(fill.x,fill.y)>=.90 and maxf(fill.x,fill.y)<=.95,
 			"the original "+stock_id+" painting fits its authored slot with a small gap")
+		check(stock.is_visible_in_tree() and cell.grow(.1).encloses(bounds) and absf(bounds.end.y-cell.end.y)<.1,
+			stock_id+" rests on the shelf inside its own slot")
+		var separated := true
+		for neighbor: Rect2 in occupied:
+			if bounds.grow(8.0).intersects(neighbor):
+				separated = false
+				break
+		check(separated, stock_id+" keeps clearance from neighboring ingredients")
+		occupied.append(bounds)
 	for control: Control in [room.stock_entry,room.stock_name,room.back]:
 		check(control.get_theme_font_size("font_size") == 30 and control.position.y+control.size.y <= room.size.y-10,
 			"storage footer text is larger and stays above the bottom edge")
