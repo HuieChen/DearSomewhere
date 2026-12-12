@@ -74,6 +74,12 @@ func _source(index:int,box:Rect2)->Transfer.Source:
     item.picked.connect(func():host.sound.play("paper",-6.0))
     return item
 
+static func tint_outside(sheet:Control)->void:
+    var paper:=ShaderMaterial.new()
+    paper.shader=preload("res://scripts/campaign/claim_envelope.gdshader")
+    paper.set_shader_parameter("paper_colour",Color("ffe4b4"))
+    sheet.get_child(0).material=paper
+
 func _habit(index:int,slot:int,total:int)->void:
     var journey=host.campaign.journey
     var front:bool=journey.token()=="anonymous:"+str(index)
@@ -81,10 +87,7 @@ func _habit(index:int,slot:int,total:int)->void:
     var item:=_source(index,box)
     var face:Control=item.get_node("Face")
     var sheet:=Mail.place(face,Mail.sealed_for("anonymous"),Rect2(Vector2.ZERO,box.size))
-    var paper:=ShaderMaterial.new()
-    paper.shader=preload("res://scripts/campaign/claim_envelope.gdshader")
-    paper.set_shader_parameter("paper_colour",Color("ffe4b4"))
-    sheet.get_child(0).material=paper
+    tint_outside(sheet)
     var habit:String=host._tr(ADDRESS[index-1][0],ADDRESS[index-1][1])
     item.accessibility_name=habit
     var ink:=UI.label(sheet,"",Rect2(50,125,268,77),19,Color("35251d"))

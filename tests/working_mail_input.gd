@@ -226,6 +226,7 @@ func _map_check()->void:
     verify(node("TraceLetter")!=null and node("MapEnvelope1")==null,"compare one")
     var carried:=node("OutsideAddress") as Label
     verify(carried!=null and carried.get_line_count()*carried.get_line_height()<=carried.size.y and carried.size.x<299,"ink stays on the selected envelope")
+    verify(carried.get_parent().get_child(0).material.get_shader_parameter("paper_colour")==Color("ffe4b4"),"same envelope in the bag and on both maps")
     await shot("trace-one")
     await click("MapSpread")
     verify(node("MapEnvelope1")!=null and node("TraceLetter")==null,"lay the three back out")

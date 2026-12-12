@@ -58,6 +58,7 @@ func configure(owner_paper:Control,ledger:Control=null)->void:
             lanes=previous.duplicate()
         else:
             lanes.shuffle()
+            paper.answer.slots=lanes.duplicate()
         if saved is Array and saved.size()==pair.size():
             for i in pair.size():
                 if saved[i] in Book.LINK[paper.event_id] and saved[i] not in pair:pair[i]=saved[i]

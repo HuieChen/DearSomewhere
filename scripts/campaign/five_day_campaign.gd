@@ -628,7 +628,9 @@ func place_carried_exterior(parent:Control,id:String,box:Rect2)->Control:
     if id=="anonymous":
         var address:Array=journey.current_step(id).get("outside",[])
         if journey.state.events[id].choices.get("0",{}).has("first"):
-            address=preload("res://scripts/campaign/map_mail.gd").ADDRESS[int(journey.state.events[id].step)-1]
+            const MapMail=preload("res://scripts/campaign/map_mail.gd")
+            MapMail.tint_outside(face)
+            address=MapMail.ADDRESS[int(journey.state.events[id].step)-1]
         if address.size()==2:
             var ink:=UI.label(face,"",Rect2(offset+Vector2(60,145)*ratio,Vector2(296,82)),19,Color("302017"))
             ink.name="OutsideAddress"
