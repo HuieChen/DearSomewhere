@@ -11,7 +11,6 @@ const Archive = preload("res://modules/restaurant/storage/kitchen_archive.gd")
 const KitchenWorld = preload("res://modules/restaurant/world/kitchen_world.gd")
 const PosterCanvas = preload("res://modules/restaurant/ui/poster_canvas.gd")
 const PosterStore = preload("res://modules/restaurant/ui/poster_store.gd")
-const StorageDisplay = preload("res://modules/restaurant/ui/storage_display.gd")
 const MoodIcon = preload("res://modules/restaurant/ui/mood_icon.gd")
 const RecipeMethod = preload("res://modules/restaurant/domain/recipe_method.gd")
 const PaperAction = preload("res://modules/restaurant/ui/paper_action.gd")
@@ -317,7 +316,7 @@ func _build_ui() -> void :
 	# The truck has its own painted shelves and return slots. Constructing
 	# the hidden legacy cabinet also decodes all of its unused ingredients.
 	if not context.get("food_truck", false):
-		storage_display = StorageDisplay.new()
+		storage_display = load("res://modules/restaurant/ui/storage_display.gd").new()
 		hud.add_child(storage_display)
 		storage_display.setup(session.active_ingredients())
 		storage_display.ingredient_chosen.connect(_take_ingredient)

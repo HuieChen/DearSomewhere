@@ -13,7 +13,7 @@ func _draw() -> void:
 		for pt in points:uv.append(pt/Vector2(1600,900))
 		draw_colored_polygon(points,Color.WHITE,uv,room)
 		return
-	var room = preload("res://modules/restaurant/assets/kitchen_reference_playable.png")
+	var room: Texture2D = load("res://modules/restaurant/assets/kitchen_reference_playable.png")
 	var destination := Rect2(550, 552, 78, 91)
 	var ratio := room.get_size() / Vector2(1600, 900)
 	draw_texture_rect_region(room, destination, Rect2(destination.position * ratio, destination.size * ratio))

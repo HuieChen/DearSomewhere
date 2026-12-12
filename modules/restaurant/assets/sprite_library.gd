@@ -402,6 +402,33 @@ static func alpha_at(id: String, art_point: Vector2) -> float:
 
 const TruckArt = preload("res://modules/restaurant/assets/truck_art.gd")
 
+# The same 23 cupboard images are re-used across shifts. Sample the alpha
+# once, off the mounting frame, with the exact texture used for the button.
+static var _truck_masks: Dictionary = {}
+
+static func truck_mask(art: Texture2D) -> BitMap:
+	if not _truck_masks.has(art):
+		var mask := BitMap.new()
+		mask.create_from_image_alpha(art.get_image(), .10)
+		_truck_masks[art] = mask
+	return _truck_masks[art]
+
+static func prepare_truck_stock(tree: SceneTree) -> void:
+	var started := Time.get_ticks_usec()
+	for id: String in TruckArt.parts():
+		var art := food(id)
+		if art == null: art = TruckArt.texture(id)
+		truck_mask(art)
+		if Time.get_ticks_usec() - started >= 4000:
+			await tree.process_frame
+			started = Time.get_ticks_usec()
+	# Plate, wooden turner and spoon are cropped from the shared prop sheet.
+	for index in [1, 4, 5]:
+		gear(index)
+		if Time.get_ticks_usec() - started >= 4000:
+			await tree.process_frame
+			started = Time.get_ticks_usec()
+
 static func food(id: String) -> Texture2D:
 	if id.begins_with("truck/"): return TruckArt.texture(id.trim_prefix("truck/"))
 	if id == "tennis_ball": return TruckArt.texture(id)

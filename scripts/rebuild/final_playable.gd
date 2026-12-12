@@ -51,6 +51,7 @@ const STREET_SCENE_SCRIPT := "res://scripts/rebuild/coastal_road.gd"
 var _street_scene_script:Script
 const TRUCK_SCRIPT := "res://scripts/campaign/food_truck_cooking.gd"
 var _truck_script:GDScript
+var _truck_loading := false
 var _truck_opening := false
 var _truck_cancelled := false
 const ChessVisitor:=preload("res://scripts/chess_corner/visitor.gd")
@@ -941,6 +942,7 @@ func _approach_shop_door(place: String) -> void:
 		if campaign.at(place):_serve_bone_order()
 		else:walker.walk_to(Vector2(float(_shop_fronts[place].arrival),872),_serve_bone_order)
 	elif _shop_door_ready(place):
+		if place=="food_truck":_request_truck_script()
 		var x: float = _shop_fronts[place].x
 		walker.walk_to(Vector2(x,872),_enter_shop.bind(place))
 
@@ -1041,6 +1043,7 @@ func _begin_shop_escort(place: String) -> void:
 	var keeper: Node = _street_road.world.get_node_or_null("Resident_" + SHOP_KEEPERS[place])
 	if not is_instance_valid(keeper):
 		return
+	if place=="food_truck":_request_truck_script()
 	front.admission = "escorting"
 	var arrived := func():
 		if view == "world" and _shop_fronts.get(place, {}) == front:
@@ -3290,6 +3293,17 @@ func _food_truck_offer()->void:
 		elif id == "chat": _after_shop_conversation(dialogue, _chef_conversation.bind(0, false, true))
 		else: dialogue.finish())
 
+func _request_truck_script()->void:
+	# Walking over to the door or accepting the cook’s invitation gives
+	# the loader a head start. Merely visiting the street does not.
+	if _truck_script!=null or _truck_loading:return
+	_truck_loading=ResourceLoader.load_threaded_request(TRUCK_SCRIPT,"Script")==OK
+	if not _truck_loading:return
+	while ResourceLoader.load_threaded_get_status(TRUCK_SCRIPT)==ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+		await get_tree().process_frame
+	_truck_script=ResourceLoader.load_threaded_get(TRUCK_SCRIPT) as GDScript
+	_truck_loading=false
+
 func _open_food_truck_kitchen(invited_after_service:=false)->void:
 	if busy or view!="world" or not is_instance_valid(_street_road) or _street_road.family!="community":return
 	if not invited_after_service and (not _shop_door_ready("food_truck") or not campaign.can_enter_shop("food_truck")):return
@@ -3301,12 +3315,11 @@ func _open_food_truck_kitchen(invited_after_service:=false)->void:
 	_refresh_shop_fronts()
 	# Start only on a valid entrance. Keep the street live for feedback and
 	# cancellation while the scene and painted layers load in parallel.
-	var loading := _truck_script==null and ResourceLoader.load_threaded_request(TRUCK_SCRIPT,"Script")==OK
+	_request_truck_script()
 	await preload("res://modules/restaurant/assets/truck_art.gd").prepare_entry(get_tree(),int(core.state.minute))
-	if loading:
-		while ResourceLoader.load_threaded_get_status(TRUCK_SCRIPT)==ResourceLoader.THREAD_LOAD_IN_PROGRESS:
-			await get_tree().process_frame
-		_truck_script=ResourceLoader.load_threaded_get(TRUCK_SCRIPT) as GDScript
+	await preload("res://modules/restaurant/assets/sprite_library.gd").prepare_truck_stock(get_tree())
+	while _truck_loading:
+		await get_tree().process_frame
 	if not is_inside_tree():return
 	_truck_opening=false
 	busy=false

@@ -21,7 +21,7 @@ static func parts() -> Dictionary:
 # Keep textures and the cache on the main thread, just like the town.
 static func prepare_entry(tree: SceneTree, minute: int) -> void:
 	var blend := Atmosphere.time_pair(minute)
-	var ids := ["room", "fridge_open", "skillet", "burner", "spatula",
+	var ids := ["room", "fridge_open", "skillet", "burner", "spatula", "knife", "tap", "tennis_ball",
 		"window_" + Atmosphere.PERIODS[int(blend.x)], "window_" + Atmosphere.PERIODS[int(blend.y)]]
 	var pending: Array[String] = []
 	for id: String in ids:
