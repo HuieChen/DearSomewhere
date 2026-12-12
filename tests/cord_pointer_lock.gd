@@ -26,6 +26,24 @@ func follow(sample: int, radius: float, factor: float, offset: Vector2) -> void:
     await create_timer(.22).timeout
     check(seal.BODY.has_point(seal.end_point), "tip rests on the paper after release")
 
+func follow_at_full_reach(direction: float) -> void:
+    await fresh()
+    await mouse(Seal.STRING_END, true)
+    var radius := Seal.STRING_END - Seal.WINDING_CENTER
+    var original_length: float = Seal.Cord.wrapped_length + Seal.Cord.free_length
+    var maximum_stretch := 0.0
+    for degree in range(5, 720, 5):
+        await move(Seal.WINDING_CENTER + radius.rotated(direction * deg_to_rad(degree)))
+        var remaining := Seal.Cord.fastened_path(seal.unwound)
+        var exposed: PackedVector2Array = seal._paid_strand(remaining)
+        var combined: float = Seal.Cord.path_length(remaining) + Seal.Cord.path_length(exposed)
+        maximum_stretch = maxf(maximum_stretch, combined - original_length)
+    check(maximum_stretch <= 2.0, "the visible and wrapped cord keep their length with a taut grip, direction %s, excess %.2f px" % [direction, maximum_stretch])
+    check(seal.pulling and not seal.opening, "the taut grip keeps the flap closed before the second turn ends")
+    await move(Seal.WINDING_CENTER + radius)
+    check(seal.opening, "the taut cord comes off the buttons after two turns")
+    await mouse(last_pointer,false)
+
 func check_fastening_contact() -> void:
     await RenderingServer.frame_post_draw
     var painted_frame := root.get_texture().get_image()
@@ -133,6 +151,8 @@ func run() -> void:
     await move(next)
     check(screen(seal.end_point).distance_to(screen(next)) < 1.0, "the next movement follows immediately")
     await mouse(next,false)
+    for direction in [-1.0, 1.0]:
+        await follow_at_full_reach(direction)
     if DisplayServer.get_name() != "headless":
         await check_released_paper()
     if not out.is_empty():

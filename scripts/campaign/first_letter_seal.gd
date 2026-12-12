@@ -75,7 +75,7 @@ var tail_bias:=0.0:
         tail_bias=value
         queue_redraw()
 var end_point:Vector2:
-    get:return loose_grip_path()[-1]
+    get:return _paid_strand(Cord.fastened_path(unwound))[-1]
 var armed:bool:
     get:return unwound>=UNWIND_ANGLE and Cord.fastened_path(unwound).size()==1
 
@@ -116,7 +116,6 @@ func _has_point(point:Vector2)->bool:
     if moving_strand.is_empty() and ((pixel-LOWER_BUTTON)/Vector2(66,59)).length_squared()<=1.0:return false
     var scale_factor:float=(get_global_transform_with_canvas().x*size.x/BODY.size.x).length()
     var tolerance:=maxf(18.0,13.0/maxf(scale_factor,.1))
-    if pixel.distance_to(end_point)<=tolerance:return true
     var path:=_paid_strand(Cord.fastened_path(unwound))
     for i in range(1,path.size()):
         var nearest:=Geometry2D.get_closest_point_to_segment(pixel,path[i-1],path[i])
