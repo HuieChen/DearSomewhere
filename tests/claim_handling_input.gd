@@ -83,6 +83,30 @@ func _trial(id:String)->void:
     var a:=_mid(first)
     var b:=_mid(second)
     var old:=FileAccess.get_file_as_bytes(j.path)
+    # The original physical loupe, grabbed at its centre. Its resting
+    # position, photographed through the live shader, must match the ink.
+    var lens=node("InspectionLoupe")
+    var dock=node("LoupeDock")
+    var optical:=preload("res://scripts/ui/inspection_loupe.gd").CENTER
+    var target:=a+Vector2(-66,32) if id=="theo" else a+Vector2(24,16)
+    await slide_on_desk(dock.get_global_transform()*(dock.size*optical),target)
+    var gap:=target.distance_to(lens.get_global_transform()*(lens.size*optical))
+    print("LOUPE_TO_PIECE ",id," visible=",lens.visible," distance=",gap)
+    await shot(id+"-through-glass")
+    if not baseline:
+        verify(lens.visible and gap<3.0,"lens rests on the actual outside detail")
+        verify(desk.chosen==null and desk.active_tag<0 and not host.modal.answer.has("turned"),"reading does not turn a box")
+        verify(old==FileAccess.get_file_as_bytes(j.path),"glass has no side effects")
+    if lens.visible:await key(KEY_ESCAPE)
+    if baseline and desk.chosen!=null:
+        await _mouse(Vector2(1025,398),true)
+        await _mouse(Vector2(1025,398),false)
+        host._close()
+        host.campaign.open_current()
+        await settle(.4)
+        desk=node("ClaimPickup")
+        row_point=_mid(row)+Vector2(253,-3)
+        a=_mid(first)
     # New player reads a single clue first. A rising box would suggest an answer.
     await click(row)
     print("EARLY_SUGGESTION ",id," ",desk.highlighted)

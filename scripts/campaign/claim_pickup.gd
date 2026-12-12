@@ -36,6 +36,7 @@ class Piece extends Transfer.Source:
     func _get_drag_data(at:Vector2)->Variant:
         if station.register!=null:
             if station.register.pencilling:station.register._toggle_pencil()
+            if station.register.lens.visible:station.register._return_lens()
             var tag:=get_node("Face/ClaimTag") as Control
             if tag.visible and tag.get_global_rect().grow(3.0).has_point(get_global_transform()*at):
                 var row:int=station.pair.find(get_meta("claim"))
@@ -173,8 +174,27 @@ func configure(owner_paper:Control,ledger:Control=null)->void:
     bag.received.connect(_put_away)
     if register!=null:
         for index_row in pair.size():_row(index_row)
+        _extend_glass()
         _refresh()
         _idle_caption()
+
+# The register and the pieces are siblings. The screen copy must happen
+# after the cartons and cancellations draw, including when the glass rests.
+func _extend_glass()->void:
+    var old_reading:Rect2=register.inspect_rect
+    var reachable:=old_reading
+    var local:Transform2D=register.get_global_transform().affine_inverse()
+    for item in pieces:
+        reachable=reachable.merge(local*item.get_global_rect())
+    register.move_rect=register.move_rect.merge(reachable)
+    register.key_rect=register.key_rect.merge(reachable)
+    register.lens.z_index=6
+    register.lens.visibility_changed.connect(func():
+        if not is_inside_tree() or not is_instance_valid(register):return
+        # Restore the home point for a fresh keyboard pickup. No new hit
+        # records are installed on the mail, so looking cannot commit a tag.
+        register.inspect_rect=reachable if register.lens.visible else old_reading
+        if register.lens.visible:_drop_selection())
 
 func _reveal(row:int)->void:
     if row==highlighted:return
@@ -239,10 +259,11 @@ func _item(i:int)->void:
     if register==null:_lift_on_focus(source,face)
     else:
         source.focus_entered.connect(func():
-            if chosen==null and active_tag<0:_reveal(row))
+            if chosen==null and active_tag<0 and not register.lens.visible:_reveal(row))
         source.focus_exited.connect(func():
             if chosen==null and not source.is_hovered() and highlighted==row:_reveal(-1))
         source.mouse_entered.connect(func():
+            if register.lens.visible:return
             _reveal(row)
             _look(pair.find(option.id)))
         source.mouse_exited.connect(func():
@@ -280,6 +301,7 @@ func _item(i:int)->void:
         face_tags.append(tag)
     source.pressed.connect(func():
         if register!=null and register.pencilling:register._toggle_pencil()
+        if register!=null and register.lens.visible:register._return_lens()
         if register!=null and active_tag>=0:
             _tie(active_tag,source)
             return
