@@ -4,6 +4,7 @@ extends SceneTree
 var host:Control
 var output:=""
 var seconds:=3600.0
+var pointer_only:=false
 var started:=0
 var phase:="startup"
 var checks:=0
@@ -43,6 +44,7 @@ func _initialize()->void:
         if argument.begins_with("--qa-out="):output=argument.trim_prefix("--qa-out=")
         if argument.begins_with("--qa-duration="):seconds=float(argument.trim_prefix("--qa-duration="))
         if argument=="--qa-capture":capture_frames=true
+        if argument=="--qa-pointer-only":pointer_only=true
     run.call_deferred()
 func check(ok:bool,label:String)->void:
     checks+=1
@@ -151,7 +153,7 @@ func exercise()->void:
     var origin:Vector2=walker.foot
     var sign_x:float=-1.0 if origin.x>walker.walk_bounds.get_center().x else 1.0
     var code:Key=KEY_D if sign_x>0 else KEY_A
-    phase="keyboard-walk"
+    phase="pointer-arrival-walk" if pointer_only else "keyboard-walk"
     var command_at:=Time.get_ticks_usec()
     var stamps:=[0,0]
     var movement:=func(at:Vector2)->void:
@@ -159,11 +161,17 @@ func exercise()->void:
             stamps[0]=Time.get_ticks_usec()
             RenderingServer.frame_post_draw.connect(func():stamps[1]=Time.get_ticks_usec(),CONNECT_ONE_SHOT)
     walker.foot_position_changed.connect(movement)
-    await key(code,true);await settle(1.5);await key(code,false);await settle(.4)
+    if pointer_only:
+        var onward:Vector2=origin+Vector2(sign_x*280,0)
+        onward.x=clampf(onward.x,walker.walk_bounds.position.x+20,walker.walk_bounds.end.x-20)
+        await click(host._street_road.world.get_global_transform()*onward)
+        await settle(1.9)
+    else:
+        await key(code,true);await settle(1.5);await key(code,false);await settle(.4)
     walker.foot_position_changed.disconnect(movement)
-    check(absf(walker.foot.x-origin.x)>50,"fresh key moves after map arrival")
-    check(stamps[0]>0 and stamps[1]>0,"fresh key renders its first world pixel")
-    input_samples.append({"visit":visits,"event_us":command_at,"first_pixel_update_ms":(stamps[0]-command_at)/1000.0,"first_pixel_draw_ms":(stamps[1]-command_at)/1000.0,"method":"routed engine key to first world pixel and GPU post-draw"})
+    check(absf(walker.foot.x-origin.x)>50,"pointer destination moves after map arrival" if pointer_only else "fresh key moves after map arrival")
+    check(stamps[0]>0 and stamps[1]>0,"new movement renders its first world pixel")
+    input_samples.append({"visit":visits,"event_us":command_at,"first_pixel_update_ms":(stamps[0]-command_at)/1000.0,"first_pixel_draw_ms":(stamps[1]-command_at)/1000.0,"method":"routed engine pointer to first world pixel and GPU post-draw" if pointer_only else "routed engine key to first world pixel and GPU post-draw"})
     phase="pointer-walk"
     var target:Vector2=walker.foot+Vector2(-sign_x*260,0)
     target.x=clampf(target.x,walker.walk_bounds.position.x+20,walker.walk_bounds.end.x-20)
@@ -174,10 +182,15 @@ func exercise()->void:
     check(is_instance_valid(host.modal),"satchel opens")
     await tap(KEY_ESCAPE)
     check(not is_instance_valid(host.modal),"satchel closes")
-    phase="resume-short-tap"
+    phase="resume-pointer" if pointer_only else "resume-short-tap"
     var before:Vector2=walker.foot
-    await tap(code)
-    check(walker.foot.distance_to(before)>.01,"short input resumes after paper closes")
+    if pointer_only:
+        var onward:Vector2=before+Vector2(sign_x*50,0)
+        onward.x=clampf(onward.x,walker.walk_bounds.position.x+20,walker.walk_bounds.end.x-20)
+        await click(host._street_road.world.get_global_transform()*onward)
+        await settle(.45)
+    else:await tap(code)
+    check(walker.foot.distance_to(before)>.01,"pointer input resumes after paper closes" if pointer_only else "short input resumes after paper closes")
     monitor.note("resume-checked")
     if walker.foot.distance_to(before)<=.01:
         FileAccess.open(output+"/resume-failure.json",FileAccess.WRITE).store_string(JSON.stringify(debug_state("failure"),"  "))
@@ -308,6 +321,8 @@ func run()->void:
         "checks":checks,"failures":failures,"elapsed_seconds":elapsed,"requested_seconds":seconds,
         "visits":visits,"kitchen_visits":kitchen_visits,"trail_visits":trail_visits,"days":days,"day_languages":day_languages,"time_scale":Engine.time_scale,"renderer":RenderingServer.get_video_adapter_name(),
         "method":"Real wall-time GPU soak, staged chapters, routed engine inputs; separate from native input and new-save story replay",
+        "movement_input":"background pointer only" if pointer_only else "keyboard and pointer",
+        "foreground_keyboard_acceptance":false,
         "framebuffer_readbacks_enabled":capture_frames or failure_capture_taken,"failure_capture_taken":failure_capture_taken,
         "window_size":str(root.size),"render_target_size":str(root.get_texture().get_size()),
         "qa_user_data_dir":OS.get_user_data_dir(),"qa_save_path":host.core.save_path,
