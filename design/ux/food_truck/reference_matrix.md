@@ -46,3 +46,7 @@
 [Flipline Studios 的 Papa’s Burgeria 演示](https://www.youtube.com/watch?v=bQX5UWDlgm0)介绍了烤肉、翻面和装配。[开发者 FAQ](https://i.flipline.com/games/papasburgeria/faq.html)写明要把肉饼翻过来，让两面均匀受热。我们取的是两面能够分别熟透这个判断；煎蛋怎样翻，由本作的铲面和手势决定。此处未引用镜头时间。
 
 [SayGames 的 The Cook](https://apps.apple.com/us/app/the-cook-3d-cooking-game/id1503886368)用餐车旅行、发现菜谱、给客人做菜串起短时游玩。已核对商店产品媒体中的[官方预告播放清单](https://apptrailers.itunes.apple.com/itunes-assets/PurpleVideo113/v4/63/b1/78/63b1784a-ea34-c4db-44a4-ea0a558e3dd9/P65428925_default.m3u8)。本轮没有逐帧检验该预告，没有据此推断翻炒、回锅或音效。
+
+## 2026-12-12 · 新一轮餐车操作复查
+
+[五款游戏的操作、出错和恢复](cookery_playtest_20261212.md)对照开发者资料、已有实测及本作代码，附[六类操作习惯的复测表](cookery_playtest_log_20261212.csv)。记录区分首次尝试、修后重走和换习惯复测。这一页新增的是研究与测试设计，保留上文实际玩过的原型记录。
