@@ -493,6 +493,8 @@ func _physics_process(_delta: float) -> void :
 			_on_pan_entered(body)
 	for body in _foods.get_children():
 		if body.is_queued_for_deletion() or body == _held or body.get_meta("plated", false): continue
+		if backdrop_context.get("food_truck", false) and not body.get_meta("enrolled", false) and _on_top_of_pan_food(body):
+			_on_pan_entered(body)
 		if body.has_meta("blade_drop"):
 			var over_plate: bool = absf(body.position.x-plate.center.x) <= 123 and not pan.contains(body.position)
 			var reached_surface: bool = body.position.y >= plate.center.y - 7.0 or body.get_colliding_bodies().has(plate.platform)
@@ -506,6 +508,21 @@ func _physics_process(_delta: float) -> void :
 			_land_on_plate(body)
 		elif body.get_meta("enrolled", false) and not pan.contains(body.position):
 			_on_pan_exited(body)
+
+# The low interior sensor sees the first layer. A whole mushroom can come
+# to rest on cut pieces above it. Require actual support inside this pan, so
+# passing over the pile, carrying a spoonful and serving remain distinct.
+func _on_top_of_pan_food(body: RigidBody2D) -> bool:
+	if body.freeze or not body.contact_monitor or body.get_contact_count() == 0: return false
+	if not pan.contains(body.position) or utensil_holds(body): return false
+	if body.get_meta("batch_carried", false) or body.get_meta("is_container", false): return false
+	var here: Vector2 = pan.local_point(body.position)
+	for lower in body.get_colliding_bodies():
+		if not is_instance_valid(lower) or lower.get_parent() != _foods or lower.is_queued_for_deletion(): continue
+		if not lower.get_meta("enrolled", false) or lower.get_meta("container_location", "") != "pan": continue
+		if pan.contains(lower.position) and pan.local_point(lower.position).y > here.y + 2.0:
+			return true
+	return false
 
 func _land_on_plate(body: RigidBody2D) -> void :
 	leave_pan_residue(body)
@@ -1308,6 +1325,9 @@ func chop_held() -> void :
 
 func _on_pan_entered(body: Node2D) -> void :
 	if body.is_queued_for_deletion(): return
+	# The leading edge of a falling slice may brush the sensor a tick before
+	# its centre crosses the rim. The overlap loop admits it once inside.
+	if backdrop_context.get("food_truck", false) and not pan.contains(body.position): return
 	if body.get_meta("batch_carried", false) or body.get_meta("egg_cracking", false): return
 	if body.get_meta("overflow", false): return
 	if body is RigidBody2D and body != _held and bool(body.get_meta("is_container", false)):
