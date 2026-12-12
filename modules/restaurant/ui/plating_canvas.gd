@@ -53,7 +53,7 @@ func presentation_data() -> Dictionary:
 	if render_only and game._modal_kind == "dish_showcase":
 		return game._last_dish.get("presentation", {})
 	return game.session.presentation
-func _piece_outline(body: RigidBody2D, art: Node2D) -> PackedVector2Array:
+func _piece_outline(body: RigidBody2D) -> PackedVector2Array:
 	var bounds: Rect2
 	if body.has_meta("liquid_state"):
 		var fill: Dictionary = body.get_meta("liquid_state")
@@ -62,8 +62,15 @@ func _piece_outline(body: RigidBody2D, art: Node2D) -> PackedVector2Array:
 	else:
 		var cut: PackedVector2Array = body.get_meta("fragment_polygon",PackedVector2Array())
 		if body.get_meta("cut",false) and not cut.is_empty():return cut
-		var definition: Dictionary = art.get("definition")
-		bounds = Sprites.support_rect(Sprites.art_id(definition))
+		var definition: Dictionary = body.get_meta("definition",{})
+		var id := Sprites.art_id(definition)
+		var outline := Sprites.body_outline(id).duplicate()
+		if not outline.is_empty():
+			# Body outlines include their nominal kitchen scale.
+			var kitchen_scale := Sprites.physical_art_scale(id)
+			for i in outline.size():outline[i] /= kitchen_scale
+			return outline
+		bounds = Sprites.support_rect(id)
 	return PackedVector2Array([bounds.position,Vector2(bounds.end.x,bounds.position.y),
 		bounds.end,Vector2(bounds.position.x,bounds.end.y)])
 
@@ -104,7 +111,7 @@ func refresh_foods() -> void :
 			var is_sauce: bool = body.has_meta("liquid_state")
 			art.z_index = 0 if is_sauce else 1
 			add_child(art)
-			_visuals[id] = {"body": body, "art": art, "outline":_piece_outline(body,art),
+			_visuals[id] = {"body": body, "art": art, "outline":_piece_outline(body),
 				"base_scale":source.scale*(1.25 if is_sauce else 2.8)}
 	for id in _visuals.keys():
 		var record: Dictionary = _visuals[id]
