@@ -37,7 +37,7 @@ func run()->void:
 		verify(first.text==campaign.task_hud_checks.front() and node("TaskPreview1").text.is_empty(),"one short action stays next to one check, day %d"%day)
 		var extent:=first.get_theme_font("font").get_string_size(first.text,HORIZONTAL_ALIGNMENT_LEFT,-1,first.get_theme_font_size("font_size"))
 		verify(extent.x<=first.size.x and first.get_rect().end.x+3.0<=tick.position.x,"text and tick have separate columns, day %d"%day)
-		verify(node("TaskCaption").get_rect().end.y<=first.position.y,"heading clears current action, day %d"%day)
+		verify(node("TaskCaption").get_rect().end.y+1.0<=first.position.y,"heading clears current action, day %d"%day)
 		if day==1:await shot("ink")
 		verify(j.save_with_mark(mark) and campaign.task_hud_checks.size()==1,"no repeat for same action on day %d"%day)
 		await settle(.88)
@@ -93,7 +93,7 @@ func run()->void:
 		var nameplate:=page.paper.get_node("DeliveryRecipient") as Label
 		var pen:=nameplate.get_theme_font("font")
 		var width:=pen.get_string_size(nameplate.text,HORIZONTAL_ALIGNMENT_LEFT,-1,nameplate.get_theme_font_size("font_size")).x
-		verify(width<=nameplate.size.x and nameplate.get_rect().end.y<field.position.y,"signature fits "+token)
+		verify(width<=nameplate.size.x and nameplate.get_rect().end.y+6<=field.position.y,"signature fits "+token)
 		verify(field.get_content_height()<=field.size.y and not field.scroll_active,"proof fits "+token)
 		if token=="offer:1" and not english:
 			verify(field.get_line_count()==1,"keep the last word of Xiaoliu’s receipt together")

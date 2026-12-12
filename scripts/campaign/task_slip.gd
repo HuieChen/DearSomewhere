@@ -188,7 +188,7 @@ static func mount(bar:Control,campaign:Node)->void:
     button.stretch_mode=TextureButton.STRETCH_KEEP_ASPECT_CENTERED
     button.texture_click_mask=clipped_mask
     UI.place(button,bar,Rect2(Vector2(36,124),art.get_size()*HUD_SCALE))
-    var row:=Rect2((Vector2(789,334)-REGIONS.clipped.position)*HUD_SCALE,Vector2(372,54)*HUD_SCALE)
+    var row:=Rect2((Vector2(808,322)-REGIONS.clipped.position)*HUD_SCALE,Vector2(353,54)*HUD_SCALE)
     var caption:=UI.paper_heading(button,"",row,HUD_HEADING)
     caption.name="TaskCaption"
     UI.contain_caption(caption)
@@ -233,6 +233,9 @@ static func refresh(button:TaskPreview,campaign:Node)->void:
     var heading:=button.get_node("TaskCaption") as Label
     var day:=int(campaign.journey.state.get("day",0))
     heading.text=campaign.host._tr("第 %d 天 · 任务","Day %d · Tasks")%day if campaign.active() else title
+    # Reserve the entire first shaded row, including the font's descenders.
+    var title_height:=maxf(heading.size.y,heading.get_combined_minimum_size().y)
+    heading.position.y=button.rows[0].position.y-title_height-2.0
     if campaign.task_hud_day!=day:
         campaign.task_hud_checks.clear()
         campaign.task_hud_day=day
