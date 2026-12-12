@@ -4,6 +4,7 @@ const Art = preload("res://modules/restaurant/assets/truck_art.gd")
 const DESIGN := Vector2(1600,900)
 const Cast = preload("res://scripts/rebuild/authored_cast.gd")
 const Sprites = preload("res://modules/restaurant/assets/sprite_library.gd")
+const UI = preload("res://scripts/ui/paper_ui.gd")
 const FRIDGE_DOOR := [Vector2(1427,380),Vector2(1470,343),Vector2(1597,310),Vector2(1597,826),Vector2(1470,817),Vector2(1427,758)]
 const CUPBOARD_FACE := [Vector2(3,8),Vector2(165,8),Vector2(165,471),Vector2(3,471)]
 const BURNER_RECT := Rect2(1017, 681, 354, 142)
@@ -13,6 +14,7 @@ const BURNER_DIAL_RADII_UV := Vector2(36.0 / 470.0, 37.0 / 273.0)
 const PAN_BOWL_X := 1223.0
 const PAN_WIDTH := 248.0
 const OPEN_FRIDGE_X := 575.0
+const STORAGE_FOOTER_Y := 872.0
 var kitchen: Node
 var canvas: Control
 var window_note: Control
@@ -25,6 +27,9 @@ var window_guest_id := ""
 var back: Button
 var open_service: Button
 var fridge: Control
+var fridge_name: Label
+var stock_name: Label
+var stock_entry: Button
 var station := "room"
 var motion: Tween
 var moving := false
@@ -79,8 +84,11 @@ class ObjectButton extends Button:
 		handle_hint.modulate.a = 0.0
 
 class PartButton extends TextureButton:
+	const HIT_DIRECTIONS := [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN,
+		Vector2(-0.707, -0.707), Vector2(0.707, -0.707), Vector2(-0.707, 0.707), Vector2(0.707, 0.707)]
 	var mask: BitMap
 	var art: Texture2D
+	var hit_slop := 0.0
 	var moving_art: TextureRect
 	var cue: Tween
 	func _ready() -> void:
@@ -92,14 +100,25 @@ class PartButton extends TextureButton:
 		add_child(moving_art)
 		mouse_entered.connect(_nudge)
 		focus_entered.connect(_nudge)
+		mouse_exited.connect(_clear_tint)
+		focus_exited.connect(_clear_tint)
 	func owns_interaction_feedback() -> bool:
 		return true
 	func _nudge() -> void:
+		if hit_slop > 0.0: moving_art.modulate = Color(1.14, 1.11, 1.07)
 		if cue and cue.is_running(): return
 		cue = create_tween().set_trans(Tween.TRANS_SINE)
-		cue.tween_property(moving_art, "position", Vector2(0,-4), .10)
+		cue.tween_property(moving_art, "position", Vector2(0, -6 if hit_slop > 0.0 else -4), .10)
 		cue.tween_property(moving_art, "position", Vector2.ZERO, .20)
+	func _clear_tint() -> void:
+		if not is_hovered() and not has_focus(): moving_art.modulate = Color.WHITE
 	func _has_point(point: Vector2) -> bool:
+		if hits_ink(point): return true
+		if hit_slop <= 0.0 or not Rect2(Vector2.ZERO, size).grow(hit_slop).has_point(point): return false
+		for direction: Vector2 in HIT_DIRECTIONS:
+			if hits_ink(point + direction * hit_slop): return true
+		return false
+	func hits_ink(point: Vector2) -> bool:
 		# Keep the resting silhouette reachable while the paint lifts under the pointer.
 		if _paint_at(point): return true
 		return is_instance_valid(moving_art) and _paint_at(point - moving_art.position)
@@ -120,6 +139,26 @@ func picture(parent: Control, art: Texture2D, rect: Rect2) -> TextureRect:
 	img.size=rect.size
 	parent.add_child(img)
 	return img
+
+func object_caption(parent: Control, text: String, rect: Rect2, font_size := 26) -> Label:
+	var label := UI.label(parent, text, rect, font_size, Color("382e25"))
+	label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.mouse_filter = MOUSE_FILTER_IGNORE
+	label.add_theme_stylebox_override("normal", UI.label_stock(Color("f5e8ce"), Vector2(9, 4)))
+	label.size = rect.size
+	return label
+
+func show_stock_name(slot: PartButton) -> void:
+	if station == "room" or moving or kitchen.modal.visible:
+		return
+	stock_name.text = slot.accessibility_name
+	stock_name.show()
+
+func clear_stock_name(slot: PartButton) -> void:
+	if stock_name.text == slot.accessibility_name and not slot.is_hovered() and not slot.has_focus():
+		stock_name.hide()
 
 func area(parent: Control,id: String,title: String,rect: Rect2,action: Callable) -> Button:
 	var b:=ObjectButton.new()
@@ -184,6 +223,8 @@ func _ready()->void:
 	cupboard_entry.set_hint(room, CUPBOARD_FACE, Rect2(163,50,5,170))
 	fridge_entry = area(canvas,"OpenFridge",words("打开冰箱","Open the fridge"),Rect2(1420,298,180,551),zoom.bind("fridge"))
 	fridge_entry.set_hint(room, FRIDGE_DOOR, Rect2(1564,419,12,120))
+	fridge_name = object_caption(fridge_entry, words("冰箱", "Fridge"), Rect2(32, 119, 101, 40))
+	fridge_name.name = "FridgeName"
 	area(canvas,"UtensilCup",words("拿锅铲","Pick up the spatula"),Rect2(68,585,106,76),prep.bind("spatula"))
 	var burner := picture(canvas, Art.texture("burner"), BURNER_RECT)
 	burner.name="GasRange"
@@ -219,6 +260,7 @@ func _ready()->void:
 		if id == "confetti":
 			slot = Rect2(37, 703, 72, 58)
 		b.size = Sprites.fit(b.art, Vector2.ZERO, Vector2(78, 78)).size * Sprites.physical_art_scale(id)
+		if inside and minf(b.size.x, b.size.y) < 58.0: b.hit_slop = 7.0
 		b.rotation_degrees = float(part.get("shelf_rotation_degrees", 0))
 		b.pivot_offset = b.size * .5
 		var anchor := slot.get_center()
@@ -234,17 +276,27 @@ func _ready()->void:
 		captions[id]=title
 		b.accessibility_name=title
 		b.tooltip_text=title
+		b.mouse_entered.connect(show_stock_name.bind(b))
+		b.focus_entered.connect(show_stock_name.bind(b))
+		b.mouse_exited.connect(clear_stock_name.bind(b))
+		b.focus_exited.connect(clear_stock_name.bind(b))
 		b.pressed.connect(select.bind(id))
 		(fridge if inside else canvas).add_child(b)
 		buttons[id]=b
 	fridge.hide()
-	back=kitchen._dock_button(self,words("回到餐车","Back to truck"),func():zoom("room"),158)
-	back.position=Vector2(1396,905)
+	back=kitchen._dock_button(self,words("回到餐车","Back to truck"),func():zoom("room"),178,30)
+	back.custom_minimum_size.y = 46.0
+	back.position=Vector2(1562.0-back.get_combined_minimum_size().x,STORAGE_FOOTER_Y)
 	back.hide()
+	stock_name = object_caption(self, "", Rect2(554, STORAGE_FOOTER_Y, 492, 46), 30)
+	stock_name.name = "StockName"
+	stock_name.hide()
 	open_service = kitchen._dock_button(kitchen.hud.get_node("KitchenActionDock"), words("开门营业", "Open for orders"), kitchen._start_shift, 194)
 	open_service.name = "TruckOpenService"
-	var supplies:Button=kitchen._dock_button(self,words("其余库存","More stock"),other_stock,138)
-	supplies.position=Vector2(39,905)
+	stock_entry=kitchen._dock_button(self,words("其余库存","More stock"),other_stock,160,30)
+	stock_entry.custom_minimum_size.y = 46.0
+	stock_entry.position=Vector2(39,STORAGE_FOOTER_Y)
+	stock_entry.hide()
 	refresh()
 
 func introduce_storage() -> void:
@@ -310,6 +362,9 @@ func reveal()->void:
 	canvas.position=Vector2.ZERO
 	back.hide()
 	fridge.hide()
+	fridge_name.show()
+	stock_name.hide()
+	stock_entry.hide()
 	modulate.a=1
 	kitchen.hud.show()
 	kitchen.set_truck_storage_view(false)
@@ -330,17 +385,20 @@ func zoom(next:String)->void:
 	kitchen.world.audio.play_effect(cue)
 	moving=true
 	station=next
+	fridge_name.visible = not opening
+	stock_name.hide()
 	var k:=1.65 if next=="shelf" else 1.0
 	if motion:motion.kill()
 	motion=create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	motion.tween_method(_set_room_zoom, canvas.scale.x, k, .28)
+	motion.tween_method(_set_room_zoom, canvas.scale.x, k, .22)
 	if next=="fridge":
 		fridge.show()
 		fridge.modulate.a=0
-		motion.tween_property(fridge,"modulate:a",1.0,.21).set_delay(.12)
+		motion.tween_property(fridge,"modulate:a",1.0,.22)
 	elif fridge.visible:
 		motion.tween_property(fridge,"modulate:a",0.0,.17)
 	back.visible=next!="room"
+	stock_entry.visible = opening
 	open_service.visible = false
 	motion.chain().tween_callback(func():
 		fridge.visible=station=="fridge"
@@ -397,6 +455,19 @@ func activate(which:String)->void:
 		spatula.take(kitchen.world.to_local(spatula.to_global(grip_point)),true)
 	elif which=="plate":kitchen._show_plating()
 
+func _storage_slot_at(storage: Control, pointer: Vector2) -> PartButton:
+	var nearest: PartButton
+	var nearest_distance := INF
+	for index in range(storage.get_child_count()-1, -1, -1):
+		var slot := storage.get_child(index) as PartButton
+		if not is_instance_valid(slot) or not slot.visible or slot.mouse_filter == Control.MOUSE_FILTER_IGNORE: continue
+		var point: Vector2 = slot.get_global_transform_with_canvas().affine_inverse() * pointer
+		if slot.hits_ink(point): return slot
+		var distance: float = point.distance_squared_to(slot.size * .5)
+		if distance < nearest_distance and slot._has_point(point):
+			nearest = slot
+			nearest_distance = distance
+	return nearest
 
 
 
@@ -438,13 +509,8 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	var slot := get_viewport().gui_get_hovered_control() as PartButton
-	if station != "room" and (not is_instance_valid(slot) or not slot._has_point(slot.get_global_transform_with_canvas().affine_inverse() * event.position)):
-		var storage := fridge if station == "fridge" else canvas
-		for index in range(storage.get_child_count()-1, -1, -1):
-			var painted := storage.get_child(index) as PartButton
-			if is_instance_valid(painted) and painted.visible and painted.mouse_filter != Control.MOUSE_FILTER_IGNORE and painted._has_point(painted.get_global_transform_with_canvas().affine_inverse() * event.position):
-				slot = painted
-				break
+	if station != "room":
+		slot = _storage_slot_at(fridge if station == "fridge" else canvas, event.position)
 	if station == "room" and not is_instance_valid(slot):
 		# The front rim overlaps the ribbon and the return outline on the counter.
 		var held: RigidBody2D = kitchen.world._held

@@ -5,6 +5,8 @@ const SINK_X: = 211.0
 const HOME: = Vector2(-25, 110)
 const ART_SCALE := preload("res://modules/restaurant/world/pan_geometry.gd").ART_SCALE
 const PIVOT: = Vector2(809, 599)
+# A tap starts a gentle stream. Dragging the handle can still use its full range.
+const FAUCET_TAP_OPENING := 0.42
 var world: Node2D
 var active: = false
 var offset: = Vector2.ZERO
@@ -16,8 +18,9 @@ var faucet_on: bool:
 	get: return faucet_amount > 0.005
 	set(value): faucet_amount = 1.0 if value else 0.0
 var faucet_dragging: = false
-var _faucet_drag_start_y: = 0.0
+var _faucet_drag_start := Vector2.ZERO
 var _faucet_drag_start_amount: = 0.0
+var _faucet_drag_moved := false
 var _grab_point: = Vector2.ZERO
 var _pointer: = Vector2.ZERO
 var angle: = 0.0
@@ -218,6 +221,9 @@ func _input(event: InputEvent) -> void :
 		return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed and faucet_dragging:
 		_turn_faucet(event.position)
+		var point: Vector2 = world.get_global_transform_with_canvas().affine_inverse() * event.position
+		if not _faucet_drag_moved and faucet_art.hits_handle(point):
+			faucet_amount = 0.0 if _faucet_drag_start_amount > 0.005 else FAUCET_TAP_OPENING
 		faucet_dragging = false
 		world.audio.play_effect("tap")
 		world.interaction.emit("notice", "水龙头已转开，把锅放在水流下接水。" if faucet_on else "水龙头已回转关闭。")
@@ -245,9 +251,9 @@ func _input(event: InputEvent) -> void :
 		elif event.pressed and world.controls_enabled and not is_instance_valid(world._held) and not world._knife_held and not world.has_active_utensil():
 			if faucet_art.hits_handle(p):
 				faucet_dragging = true
-				_faucet_drag_start_y = p.y
+				_faucet_drag_start = p
 				_faucet_drag_start_amount = faucet_amount
-				world.interaction.emit("notice", "按住把手向下转开，向上回转关闭。")
+				_faucet_drag_moved = false
 				get_viewport().set_input_as_handled()
 			elif under_tap() and (Geometry2D.is_point_in_polygon(p, faucet_art.water_shape(1.0)) if world.backdrop_context.get("food_truck",false) else Rect2(80, 748, 270, 32).has_point(p)):
 				draining = not draining
@@ -272,7 +278,9 @@ func _input(event: InputEvent) -> void :
 
 func _turn_faucet(viewport_point: Vector2) -> void:
 	var local: Vector2 = world.get_global_transform_with_canvas().affine_inverse() * viewport_point
-	faucet_amount = clampf(_faucet_drag_start_amount + (local.y - _faucet_drag_start_y) / 62.0, 0.0, 1.0)
+	_faucet_drag_moved = _faucet_drag_moved or local.distance_to(_faucet_drag_start) > 7.0
+	if _faucet_drag_moved:
+		faucet_amount = clampf(_faucet_drag_start_amount + (local.y - _faucet_drag_start.y) / 62.0, 0.0, 1.0)
 
 func transform_pan() -> Transform2D:
 	var basis: = Transform2D(angle, ART_SCALE, 0, Vector2.ZERO)
@@ -533,17 +541,17 @@ func is_carrying(body: Node) -> bool:
 func transporting() -> bool:
 	return active or falling or placing
 
-func suspend() -> void:
-	var was_placing := placing
+func suspend(cancel_placement := true) -> void:
 	release_pan(false)
-	placing = false
-	# A return action has no live mouse grasp. Keep its bounded force controller;
-	# releasing it here leaves recovering=true with no force to finish the return.
-	if was_placing and not recovering: grip.release()
+	# A released pan can finish its assisted placement once the pause ends.
+	# Keep the return-to-stove controller intact even on explicit cancellation.
+	if cancel_placement and placing:
+		placing = false
+		if not recovering: grip.release()
 	faucet_dragging = false
 	# Pause preserves water and velocities; no instantaneous landing/emptying.
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_WINDOW_FOCUS_OUT and is_instance_valid(world):
-		suspend()
+		suspend(false)
 		faucet_on = false

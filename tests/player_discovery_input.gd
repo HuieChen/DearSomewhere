@@ -47,6 +47,9 @@ func run()->void:
         finish_run()
         return
     verify(not desk.lens.visible and not desk.found,"a player chooses when to take the lens")
+    for index in desk.ledger_hits.size():
+        var ink_line:=node("LedgerInk%d"%index) as Label
+        verify(ink_line!=null and ink_line.get_line_count()*ink_line.get_line_height()<=ink_line.size.y and ink_line.get_theme_font("font")==desk.Trace.HAND,"complete legible register entry "+str(index))
     var pencil=node("LedgerPencil")
     var tag=node("MagnifierRestTag")
     verify(not tag.get_global_rect().intersects(pencil.get_global_rect()),"the two wood-mounted controls have separate targets")

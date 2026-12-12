@@ -92,20 +92,118 @@ static func held_path(original:PackedVector2Array,grip_index:int,target:Vector2,
         path.append(held+(original[i]-original[grip_index]).rotated(turn))
     return path
 
-static func draw_on(canvas:Control,atlas:Texture2D,paper:Texture2D,free:PackedVector2Array,slip:float,opacity:float)->void:
-    if not atlas or opacity<=0.0:return
+# Trace the two dark legs on the supplied photograph. They meet underneath
+# the lower stud, so the free end can peel one leg and then the other.
+static func _bridge(left:bool)->PackedVector2Array:
+    var leg:=PackedVector2Array()
+    var start:=Vector2(737,798) if left else Vector2(805,939)
+    var middle:=Vector2(732,872) if left else Vector2(816,869)
+    var end:=Vector2(738,939) if left else Vector2(800,798)
+    leg.append(Vector2(738,757) if left else LOWER_STUD)
+    for i in 21:
+        var t:=i/20.0
+        leg.append(start.lerp(middle,t).lerp(middle.lerp(end,t),t))
+    if not left:leg.append(Vector2(807,767))
+    leg.append(LOWER_STUD if left else TAIL_START)
+    return leg
+
+static func path_length(path:PackedVector2Array)->float:
+    var length:=0.0
+    for i in range(1,path.size()):length+=path[i].distance_to(path[i-1])
+    return length
+
+static func _remaining_leg(leg:PackedVector2Array,fraction:float)->PackedVector2Array:
+    var kept:=PackedVector2Array([leg[0]])
+    var remaining:=path_length(leg)*fraction
+    for i in range(1,leg.size()):
+        var span:=leg[i-1].distance_to(leg[i])
+        if remaining>=span:
+            kept.append(leg[i])
+            remaining-=span
+        else:
+            if remaining>.001:kept.append(leg[i-1].lerp(leg[i],remaining/span))
+            break
+    return kept
+
+static var inner_leg:=_bridge(true)
+static var outer_leg:=_bridge(false)
+static var wrapped_length:=path_length(inner_leg)+path_length(outer_leg)
+
+static func fastened_path(unwound:float)->PackedVector2Array:
+    var path:=_remaining_leg(inner_leg,wound_angle(1,unwound)/TAU)
+    if unwound<TAU:
+        var outer:=_remaining_leg(outer_leg,wound_angle(0,unwound)/TAU)
+        outer.remove_at(0)
+        path.append_array(outer)
+    return path
+
+static func _loose_bend(start:Vector2,end:Vector2,length:float)->PackedVector2Array:
+    var normal:=Vector2(.86,.51)
+    var middle:=(start+end)*.5
+    var arc:=Curve2D.new()
+    arc.add_point(start)
+    arc.add_point(end)
+    var low:=0.0
+    var high:=length
+    for iteration in 10:
+        var bend:=normal*(low+high)*.5
+        arc.set_point_out(0,(middle-start)*.66+bend)
+        arc.set_point_in(1,(middle-end)*.66+bend)
+        if arc.get_baked_length()<length:low=(low+high)*.5
+        else:high=(low+high)*.5
+    return arc.get_baked_points()
+
+static func draw_fastening(canvas:Control,atlas:Texture2D,paper:Texture2D,fastened:PackedVector2Array,opacity:float)->void:
     var tint:=Color(1,1,1,opacity)
     _restore(canvas,paper,TAIL_START-Vector2(4,1),TAIL_CONTROL,TAIL_END,Vector2(0,-24),tint)
-    tint.a*=1.0-slip
-    # The remaining cord length sits underneath the solid paper cap. The
-    # stock art already shows both fixed strands between the fastenings.
-    if free.is_empty():return
-    var painted:=free.duplicate()
-    # The cap is narrower vertically than the winding radius. Start the ink
-    # behind the cap so its edge always meets the strand as the exit rotates.
-    painted.insert(0,PIVOT+(free[0]-PIVOT).normalized()*48.0)
-    _ribbon(canvas,atlas,painted,tint)
+    _restore(canvas,paper,Vector2(737,795),Vector2(731,873),Vector2(738,942),Vector2(-19,0),tint)
+    _restore(canvas,paper,Vector2(800,795),Vector2(817,870),Vector2(805,942),Vector2(21,0),tint)
+    if fastened.size()>1:_ribbon(canvas,atlas,fastened,tint)
 
+static var free_length:=path_length(loose_path(0.0))
+
+static func paid_strand(fastened:PackedVector2Array,free:PackedVector2Array,grip:int,slip:float)->PackedVector2Array:
+    var paid:=maxf(0.0,wrapped_length-path_length(fastened))
+    if paid<.01:return free
+    var distal:=free.slice(grip)
+    var start:=fastened[-1]
+    var held:=free[grip]
+    var length:=maxf(start.distance_to(held),paid+free_length-path_length(distal))
+    var fibres:=_loose_bend(start,held,length)
+    for i in range(1,distal.size()):fibres.append(distal[i])
+    if slip>0.0:
+        var away:=(free[-1]-PIVOT).normalized()
+        for i in fibres.size():
+            fibres[i]+=away*slip*lerpf(105,38,i/float(maxi(1,fibres.size()-1)))
+    # Only the attachment is behind the paper button. The lifted end may
+    # pass over either button while the player is holding it.
+    for stud:Vector2 in [PIVOT,LOWER_STUD]:
+        var radius:=Vector2(61,56)
+        if ((fibres[0]-stud)/radius).length_squared()>=1.0:continue
+        var outer:=1
+        while outer<fibres.size() and ((fibres[outer]-stud)/radius).length_squared()<1.0:outer+=1
+        if outer<fibres.size():
+            var inside:=fibres[outer-1]
+            var outside:=fibres[outer]
+            for _iteration in 7:
+                var mid:=(inside+outside)*.5
+                if ((mid-stud)/radius).length_squared()<1.0:inside=mid
+                else:outside=mid
+            fibres=fibres.slice(outer)
+            fibres.insert(0,outside)
+        break
+    return fibres
+
+static func resample_grip(fibres:PackedVector2Array)->PackedVector2Array:
+    var curve:=Curve2D.new()
+    for point:Vector2 in fibres:curve.add_point(point)
+    var points:=PackedVector2Array()
+    var length:=curve.get_baked_length()
+    for i in SAMPLES+1:points.append(curve.sample_baked(length*i/SAMPLES))
+    return points
+
+static func draw_loose(canvas:Control,atlas:Texture2D,fibres:PackedVector2Array,opacity:float)->void:
+    if opacity>0.0:_ribbon(canvas,atlas,fibres,Color(1,1,1,opacity))
 
 static func _restore(canvas:Control,paper:Texture2D,a:Vector2,b:Vector2,c:Vector2,offset:Vector2,tint:Color)->void:
     var points:=PackedVector2Array()
@@ -121,6 +219,7 @@ static func _restore(canvas:Control,paper:Texture2D,a:Vector2,b:Vector2,c:Vector
     canvas.draw_polygon(points,PackedColorArray([tint]),uvs,paper)
 
 static func _ribbon(canvas:Control,atlas:Texture2D,path:PackedVector2Array,tint:Color)->void:
+    if path.size()<2:return
     var mesh:=ribbon_mesh(path,atlas.get_size())
     var vertices:PackedVector2Array=mesh.vertices
     var uv:PackedVector2Array=mesh.uv

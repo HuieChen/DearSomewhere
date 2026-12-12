@@ -25,11 +25,23 @@ func run()->void:
 	var exposure:Dictionary={}
 	var layout:Dictionary={}
 	var lens:Dictionary={}
+	var moving:Dictionary={}
+	var page_order:Array[String]=[]
+	var address_clears_scroll:=true
+	var held_seconds:=0.0
+	var film_seconds:=0.0
+	var previous_source_paused:=false
 	var previous_text:=""
+	var page_clearance:=true
+	var right_paper_min:=1.0
+	var desk_visible_alone:=0.0
 	var previous_stamp:=Time.get_ticks_usec()
 	var expected:Array=[]
 	var film_script=preload("res://scripts/ui/opening_cinematic.gd")
-	for group:Array in (film_script.EN_LINES if english else film_script.ZH_LINES):
+	var scenes:Array=film_script.EN_LINES if english else film_script.ZH_LINES
+	var quoted:String="I’ll be waiting for you." if english else "等你来。"
+	expected.append(quoted)
+	for group:Array in scenes:
 		expected.append_array(group)
 	var misplaced:=false
 	var deadline:=Time.get_ticks_msec()+150000
@@ -38,7 +50,13 @@ func run()->void:
 		var film=host.get_node_or_null("OpeningCinematic")
 		if not is_instance_valid(film):break
 		var now:=Time.get_ticks_usec()
+		var wall_seconds:=(now-previous_stamp)/1000000.0
+		film_seconds+=wall_seconds
+		if previous_source_paused:held_seconds+=wall_seconds
+		previous_source_paused=film._video.paused
 		var clear_text:String=film._copy.text if film.modulate.a*film._copy.modulate.a*film._copy.self_modulate.a>=.95 and not film._closing_title else ""
+		if not clear_text.is_empty() and (page_order.is_empty() or page_order[-1]!=clear_text):
+			page_order.append(clear_text)
 		if not clear_text.is_empty() and clear_text==previous_text:
 			exposure[clear_text]=float(exposure.get(clear_text,0.0))+(now-previous_stamp)/1000000.0
 		previous_text=clear_text
@@ -60,23 +78,55 @@ func run()->void:
 		if film._loft_scene.modulate.a>.99:
 			lens["loft_from"]=lens.get("loft_from",film._loft_scene.scale.x)
 			lens["loft_to"]=film._loft_scene.scale.x
-		if seconds>12.0 and not film._video.scale.is_equal_approx(Vector2.ONE):misplaced=true
+		if seconds>=14.0 and not film._video.scale.is_equal_approx(Vector2.ONE):misplaced=true
+		if clear_text==scenes[1][0]:
+			lens["lamp_start"]=lens.get("lamp_start",film._video.scale.x)
+			lens["lamp_end"]=film._video.scale.x
+		if clear_text==scenes[5][0] or page>=0 and not clear_text.is_empty():
+			# At the middle of the supplied parchment its top edge is 15% down.
+			var paper_rect:Rect2=film._roll.get_global_rect()
+			var nib:Vector2=film._video.get_global_transform()*Vector2(904,688)
+			page_clearance=page_clearance and nib.y+4.0<paper_rect.position.y+paper_rect.size.y*.15
+			if page!=2:
+				lens["desk_peak"]=maxf(lens.get("desk_peak",1.0),film._video.scale.x)
+				lens["desk_end"]=film._video.scale.x
+		if seconds>=12.45 and seconds<13.37:
+			right_paper_min=minf(right_paper_min,film._roll.modulate.a)
+		if film._desk_hold.visible and film._roll.modulate.a<.01 and not film._closing_title:
+			desk_visible_alone+=wall_seconds
+		if clear_text in scenes[0] or clear_text in scenes[3] or clear_text in scenes[4]:
+			if not moving.has(clear_text):
+				moving[clear_text]={"from":seconds,"to":seconds,"playing":0,"paused":0}
+			var progress:Dictionary=moving[clear_text]
+			progress.to=seconds
+			var state:String="paused" if film._video.paused else "playing"
+			progress[state]+=1
 		var ink:float=film._copy.modulate.a
 		var label:=""
+		if clear_text==quoted and film._envelope.is_visible_in_tree() and film._envelope.modulate.a>.95:
+			var address:=film._envelope.find_child("OutsideAddress",true,false) as Control
+			var collection:=film._envelope.find_child("HoldForCollection",true,false) as Control
+			if is_instance_valid(address) and is_instance_valid(collection) and address.is_visible_in_tree() and collection.is_visible_in_tree():
+				var clear_area:=Rect2(Vector2.ZERO,Vector2(1600,film._roll.get_global_rect().position.y))
+				address_clears_scroll=address_clears_scroll and clear_area.encloses(address.get_global_rect()) and clear_area.encloses(collection.get_global_rect())
+				label="annes-envelope"
+		elif clear_text==scenes[0][0] and film._envelope.modulate.a<.05:
+			label="bookshop-after-letter"
 		if page>=0 and page<2 and ink>.01:
-			misplaced=misplaced or not film._video.paused or seconds>=14.0 or film._desk_hold.visible
+			misplaced=misplaced or seconds>=14.0 or film._desk_hold.visible
 			if ink>.95:label="right-room-%d"%(page+1)
 		elif page==2 and ink>.01 and not film._closing_title:
 			misplaced=misplaced or (seconds<film.COUNTER_REVEALED and not film._desk_hold.visible)
 			label="left-counter-held" if film._desk_hold.visible else "left-counter-first-ink"
 		elif film._copy.text.is_empty() and seconds>=14.17 and seconds<14.50:label="original-wipe"
+		elif desk_visible_alone>.10 and not film._closing_title:label="first-line"
 		if film._closing_title and film._end_title.modulate.a>.98:label="blue-title"
 		if not label.is_empty() and not observed.has(label):
 			observed[label]={"source_seconds":seconds,"page":page,"ink_opacity":ink}
 			var error:=root.get_texture().get_image().save_png(evidence+label+".png")
 			verify(error==OK,"record "+label)
 	verify(not misplaced,"the first two pages stay on the right and the final page stays at the counter")
-	for label:String in ["right-room-1","right-room-2","original-wipe","left-counter-first-ink","left-counter-held","blue-title"]:
+	for label:String in ["annes-envelope","bookshop-after-letter","right-room-1","right-room-2","original-wipe","left-counter-first-ink","left-counter-held","blue-title"]:
 		verify(observed.has(label),"saw "+label)
 	verify(is_instance_valid(node("OpeningMossnerBubble")),"natural finish reaches Mossner's invitation")
 	if is_instance_valid(node("OpeningMossnerBubble")):
@@ -87,8 +137,18 @@ func run()->void:
 		var minimum:=maxf(2.1, units/(3.0 if english else 7.2))
 		verify(float(exposure.get(words,0.0))+.22>=minimum,"full-contrast reading time: "+words)
 	verify(exposure.size()==expected.size(),"every page belongs to the selected language")
-	verify(layout.size()==expected.size() and float(lens.get("loft_to",0))-float(lens.get("loft_from",0))>.024,"one continuous loft shot across both captions")
-	var receipt={"readable_seconds":exposure,"line_widths":layout,"camera":lens,"language":"en" if english else "zh","checks":checks,"failures":errors,"frames":observed}
+	verify(page_order==expected,"the addressed letter leads into the memories in the selected language")
+	verify(address_clears_scroll,"both address lines stay above the scroll while Grandma's invitation is readable")
+	for index:int in [0,3,4]:
+		for words:String in scenes[index]:
+			var movement:Dictionary=moving.get(words,{})
+			verify(not movement.is_empty() and float(movement.to)-float(movement.from)>.08 and movement.playing>movement.paused*3,"movie advances underneath this readable memory: "+words)
+	verify(layout.size()==expected.size() and float(lens.get("loft_from",0))-float(lens.get("loft_to",0))>.06,"the loft pulls back from the book towards the window across both captions")
+	verify(lens.get("lamp_start",0.0)-lens.get("lamp_end",0.0)>.045,"the second bookstore shot opens back out into the lamplight")
+	verify(lens.get("desk_peak",0.0)-lens.get("desk_end",0.0)>.085,"the hand and pen lead out to the window and chair before the original wipe")
+	verify(right_paper_min>.94 and page_clearance,"the parchment stays below the pen without a blink between the three right-room pages")
+	verify(desk_visible_alone>.20 and observed.has("first-line"),"the written line is uncovered before the blue title")
+	var receipt={"readable_seconds":exposure,"line_widths":layout,"camera":lens,"source_motion":moving,"page_order":page_order,"wall_seconds":film_seconds,"source_paused_seconds":held_seconds,"language":"en" if english else "zh","checks":checks,"failures":errors,"frames":observed}
 	FileAccess.open(evidence+"postal-rooms.json",FileAccess.WRITE).store_string(JSON.stringify(receipt,"  "))
 	print("OPENING_POSTAL_ROOMS checks=%d failures=%d"%[checks,errors.size()])
 	quit(1 if errors.size() else 0)

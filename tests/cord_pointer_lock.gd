@@ -18,7 +18,7 @@ func follow(sample: int, radius: float, factor: float, offset: Vector2) -> void:
         if sample == -1 and factor == 1.0 and i in [12, 36]:
             await shot("held-%d-%d" % [radius, i])
             if i == 12 and DisplayServer.get_name() != "headless":
-                await check_upper_contact()
+                await check_fastening_contact()
     measurements.append({"scale":factor, "sample":sample, "radius":radius, "max_error_px":worst})
     check(worst < 1.0, "held fibre drift in pixels: " + str(measurements.back()))
     check(seal.pulling and not seal.opening, "first turn stays held and sealed")
@@ -26,16 +26,51 @@ func follow(sample: int, radius: float, factor: float, offset: Vector2) -> void:
     await create_timer(.22).timeout
     check(seal.BODY.has_point(seal.end_point), "tip rests on the paper after release")
 
-func check_upper_contact() -> void:
+func check_fastening_contact() -> void:
     await RenderingServer.frame_post_draw
     var painted_frame := root.get_texture().get_image()
-    var winding_start: Vector2 = seal.loose_grip_path()[0]
-    var direction := (winding_start - Seal.WINDING_CENTER).normalized()
-    var seam := Vector2i(screen(Seal.WINDING_CENTER + direction * 60.0).round())
-    var nearest_ink := 1.0
-    for x in range(seam.x - 2, seam.x + 3):
-        nearest_ink = minf(nearest_ink, painted_frame.get_pixel(x, seam.y).get_luminance())
-    check(nearest_ink < .39, "the turning loose cord touches the upper cap at %s" % seam)
+    var remaining := Seal.Cord.fastened_path(seal.unwound)
+    var exposed: PackedVector2Array = seal._paid_strand(remaining)
+    # At a quarter turn the loose end joins the remaining outer wrap. Its
+    # point of contact travels along that wrap as more length is paid out.
+    for point: Vector2 in [exposed[0], exposed[0].lerp(exposed[1], .5)]:
+        var seam := Vector2i(screen(point).round())
+        var nearest_ink := 1.0
+        for x in range(seam.x - 2, seam.x + 3):
+            for y in range(seam.y - 2, seam.y + 3):
+                nearest_ink = minf(nearest_ink, painted_frame.get_pixel(x, y).get_luminance())
+        check(nearest_ink < .39, "the moving strand has visible ink at its fastening %s" % seam)
+
+func check_cord_lanes(left_tied: bool, right_tied: bool, stage: String) -> void:
+    # These two coordinates are measured directly on the supplied photograph.
+    # Inspect the real frame independently of the calculated winding geometry.
+    await RenderingServer.frame_post_draw
+    var frame := root.get_texture().get_image()
+    for lane in [736, 806]:
+        var center := Vector2i(screen(Vector2(lane, 908)).round())
+        var paper := frame.get_pixel(center.x - 9, center.y).get_luminance()
+        var darkest := paper
+        for x in range(center.x - 3, center.x + 4):
+            darkest = minf(darkest, frame.get_pixel(x, center.y).get_luminance())
+        var tied := left_tied if lane == 736 else right_tied
+        var matches := paper - darkest > .18 if tied else paper - darkest < .045
+        check(matches, "cord at lane %d during %s, contrast %.3f" % [lane, stage, paper - darkest])
+
+func check_released_paper() -> void:
+    await fresh(1.0)
+    await check_cord_lanes(true, true, "sealed")
+    await mouse(Seal.STRING_END, true)
+    await arc(TAU, 32)
+    await check_cord_lanes(true, false, "one turn")
+    await arc(TAU, 32)
+    check(seal.opening and is_zero_approx(seal.flap), "the cord starts slipping before the flap rises")
+    seal._stop_motion()
+    seal.slip = 1.0
+    # Inspect intermediate frames too. A faded repair can reveal the
+    # original ink behind the opening flap even if both endpoints are clear.
+    for phase in [0.0, .35, .55, .8]:
+        seal.flap = phase
+        await check_cord_lanes(false, false, "flap lift %.2f" % phase)
 
 func regrip_folded_end(factor: float) -> void:
     await fresh(factor)
@@ -98,6 +133,8 @@ func run() -> void:
     await move(next)
     check(screen(seal.end_point).distance_to(screen(next)) < 1.0, "the next movement follows immediately")
     await mouse(next,false)
+    if DisplayServer.get_name() != "headless":
+        await check_released_paper()
     if not out.is_empty():
         var receipt := {"checks":checks, "errors":errors, "samples":measurements}
         FileAccess.open(out+"/receipt.json",FileAccess.WRITE).store_string(JSON.stringify(receipt,"  "))

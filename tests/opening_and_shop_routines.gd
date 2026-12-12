@@ -52,9 +52,10 @@ func run()->void:
     var heard:=PackedStringArray()
     for page in 35:
         if node("ReadDialogue")==null:break
-        heard.append(host.modal._spoken.get_parsed_text())
+        var spoken:String=host.modal._spoken.get_parsed_text()
+        if not spoken.is_empty() and not spoken in heard:heard.append(spoken)
         await click(host.modal.advance_name)
-    verify(("magnifier" if english else "放大镜") in "\n".join(heard),"Mossner mentions the glass during the handover")
+    verify(heard.size()==1 and ("grandma" if english else "外婆") in heard[0],"Mossner hands over the letter in a single spoken turn")
     await settle(.65)
     if not verify(node("DailyMailDesk")!=null and not j.state.events.grandmother.get("collected",false),"Mossner lays down the batch before Anne takes anything"):quit(1);return
     var letter:=host.modal.get_node("DeskLetter_grandmother") as Control
@@ -78,7 +79,7 @@ func run()->void:
     Input.parse_input_event(release)
     await settle(.7)
     if not verify(node("FirstLetterSeal")!=null and node("LoupeDock")!=null,"taking Anne’s letter leaves the cord and the glass within reach"):quit(1);return
-    verify(host.campaign._task_summary()==("Look at Grandma’s envelope." if english else "看看外婆的信封。") and not host.modal.title_label.visible,"the task slip names the next action while the envelope stays clear")
+    verify(host.campaign._task_summary()==("Unwind the cord around the top button." if english else "拿住绳头，绕开上面的纸扣。") and not host.modal.title_label.visible,"the task slip names the next action while the envelope stays clear")
     var fine:=node("FirstLetterSeal").get_node("HoldForCollection") as Label
     verify(fine.text==("Hold for collection" if english else "邮局留交"),"the same fine writing is on the sealed original")
     var dock:=node("LoupeDock")

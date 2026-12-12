@@ -61,7 +61,10 @@ func _ready() -> void:
 	kitchen = Kitchen.instantiate()
 	kitchen.name = "RecoveredPhysicalKitchen"
 	var campaign=host.get("campaign")
-	var entry := {"player_id":"Anne", "display_name":"Anne", "shift_seconds":720.0,
+	var past := Archive.read(storage_folder+"/shifts.json", TYPE_DICTIONARY)
+	var shifts: Dictionary = past.value if past.value is Dictionary else {}
+	var first_dish := not shifts.values().any(func(shift: Variant):return shift is Dictionary and int(shift.get("served",0))>0)
+	var entry := {"player_id":"Anne", "display_name":"Anne", "shift_seconds":720.0, "first_dish":first_dish,
 		"repository_path":storage_folder+"/cookbook.json", "letters_path":storage_folder+"/letters.json",
 		"food_truck":true, "host_handles_escape":true, "locale":host.preferences.values.language,
 		"campaign_day":int(campaign.journey.state.day) if is_instance_valid(campaign) else 1,
@@ -70,24 +73,34 @@ func _ready() -> void:
 	kitchen.shift_completed.connect(func(value: Dictionary):result = value.duplicate(true))
 	kitchen.exit_requested.connect(_leave)
 	viewport.add_child(kitchen)
-	var close := UI.paper_close(self, Rect2(1524,12,64,60), func():
-		if kitchen.session.phase == "service":kitchen._settle()
-		else:kitchen._request_exit())
+	var close := UI.paper_close(self, Rect2(1524,12,64,60), _press_close_button)
 	close.name = "CloseCooking"
 	UI.apply_button_style(close)
 	close.clip_text = false
-	close.accessibility_name = host._tr("收起围裙","Leave the kitchen")
-	close.tooltip_text = host._tr("收起围裙", "Leave the kitchen")
+	close.accessibility_name = host._tr("暂停或离开厨房", "Pause or leave the kitchen")
+	close.tooltip_text = close.accessibility_name
 
 	get_viewport().size_changed.connect(_fit)
 	resized.connect(_fit)
 	_fit()
+
+func _press_close_button() -> void:
+	if kitchen._modal_kind in ["intro", "result"]:
+		kitchen._request_exit()
+	else:
+		request_close()
 
 func _input(event:InputEvent) -> void:
 	if not is_instance_valid(viewport) or not is_instance_valid(kitchen):return
 	if event is InputEventKey and event.pressed and not event.echo and kitchen.world.key_is(event,KEY_ESCAPE):
 		request_close()
 		get_viewport().set_input_as_handled()
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
+		var pointer: Vector2 = container.get_global_transform_with_canvas().affine_inverse() * event.position
+		if not Rect2(Vector2.ZERO, container.size).has_point(pointer) and kitchen.release_pointer_gesture(true):
+			# The window margin is outside the worktop. End an active grip
+			# without treating that pointer position as another worktop action.
+			get_viewport().set_input_as_handled()
 
 func _fit() -> void:
 	if not is_instance_valid(container) or not is_instance_valid(viewport) or size.x<=0 or size.y<=0:return

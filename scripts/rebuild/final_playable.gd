@@ -326,6 +326,11 @@ func _input(event:InputEvent)->void:
 			preferences.save_settings()
 			get_viewport().set_input_as_handled()
 			return
+	# While walking, arrows steer the courier. Tab still enters the toolbar.
+	if view=="world" and not busy and not is_instance_valid(modal) and is_instance_valid(walker) and walker.manual_enabled:
+		if event is InputEventKey and event.keycode in [KEY_UP,KEY_DOWN,KEY_LEFT,KEY_RIGHT] and not event.is_command_or_control_pressed():
+			get_viewport().set_input_as_handled()
+			return
 	if view=="ending_still":
 		if not busy and event.is_action_pressed("ui_cancel"):
 			_change_scene(_title)
@@ -378,6 +383,9 @@ func _tool_shortcut(code:Key)->bool:
 		if not in_bag and modal.name not in ["MapInspection","CampaignTasks"]:return false
 		var focused:=get_viewport().gui_get_focus_owner()
 		if focused is LineEdit or focused is TextEdit:return false
+		if modal.name=="MapInspection" and action=="book" and modal.has_node("BookFromMap"):
+			modal.get_node("BookFromMap").pressed.emit()
+			return true
 		var fold_map:bool=modal.name=="MapInspection" and (action=="map" or (action=="bag" and modal.get_meta("returns_to_bag",false)))
 		if fold_map or (in_bag and action=="bag") or (modal.name=="CampaignTasks" and action=="tasks"):
 			_dismiss_modal(true)
@@ -905,6 +913,13 @@ func _install_shop_doors(road: Control) -> void:
 		UI.place(door,road.world,Rect2(x-76,door_y,176,226))
 		door.pressed.connect(_approach_shop_door.bind(place))
 		_shop_fronts[place]={"door":door, "x":x, "arrival":arrival, "admission":"waiting"}
+		if place=="food_truck":
+			var sign := UI.label(door,"",Rect2(-10,-57,196,39),23,Color("573f2c"))
+			sign.name = "TruckDoorSign"
+			sign.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			sign.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			sign.add_theme_stylebox_override("normal",UI.label_stock(Color("efddbd"),Vector2(12,5)))
+			sign.hide()
 		if is_instance_valid(road.field_sound):
 			road.field_sound.add_shop(place,Vector2(x,door_y+110.0),campaign.shop_open.bind(place))
 	_refresh_shop_fronts()
@@ -914,7 +929,7 @@ func _approach_shop_door(place: String) -> void:
 	if not campaign.can_enter_shop(place):
 		_show_closed_hours(place)
 	elif place=="food_truck" and _bone_order_due():
-		if campaign.at(place):campaign.open_current()
+		if campaign.at(place):_serve_bone_order()
 		else:walker.walk_to(Vector2(float(_shop_fronts[place].arrival),872),_serve_bone_order)
 	elif _shop_door_ready(place):
 		var x: float = _shop_fronts[place].x
@@ -933,8 +948,15 @@ func _refresh_shop_fronts()->void:
 		var door: Button = front.door
 		var available := not busy and not is_instance_valid(modal)
 		door.disabled = not available or (open and not _shop_door_ready(place) and not (place=="food_truck" and _bone_order_due()))
+		if place=="food_truck":
+			var sign := door.get_node("TruckDoorSign") as Label
+			sign.visible = available and absf(walker.foot.x - float(front.x)) < 570.0
+			if not open:sign.text = _tr("休息中", "Closed")
+			elif _bone_order_due():sign.text = _tr("取骨头", "Pick up a bone")
+			elif campaign.active() and campaign.journey.token()=="recipe:2":sign.text = _tr("进来试菜", "Come cook")
+			else:sign.text = _tr("进餐车", "Enter kitchen")
 		if open:
-			door.accessibility_description = _tr("E 进店", "E Enter")
+			door.accessibility_description = _tr("点击或按 E 进店", "Click or press E")
 		else:
 			var rest := not ShopHours.opens_today(place,int(campaign.journey.state.get("day",1)))
 			var closed := _tr("今日休息","Closed today") if rest else _tr("已关门","Closed")
@@ -990,7 +1012,7 @@ func _use_nearby_shop()->bool:
 
 func _shop_door_ready(place:String)->bool:
 	if not _shop_fronts.has(place) or _shop_fronts[place].admission=="escorting":return false
-	return place in SHOP_INTERIORS or _shop_invited(place)
+	return place=="food_truck" or place in SHOP_INTERIORS or _shop_invited(place)
 
 func _shop_invited(place: String) -> bool:
 	return _shop_fronts.has(place) and _shop_fronts[place].admission == "ready"
@@ -1793,7 +1815,7 @@ func _workshop_target(id:String,caption:String,bounds:Rect2,kind:String) -> Butt
 		overlay.name="CreativeWorkshop"
 		overlay.set_script(preload("res://modules/letter_office/workshop_host.gd"))
 		overlay.closed.connect(_close.bind(true))
-		overlay.open(kind,preferences.values.language,int(campaign.journey.state.day),bool(campaign.journey.state.finished))
+		overlay.open(kind,preferences.values.language,int(campaign.journey.state.day),bool(campaign.journey.state.finished),campaign.round_postmarks() if kind=="seated" else [])
 		overlay.desk.keepsake_action.connect(func(word:String,source:String):preload("res://scripts/campaign/heirloom_words.gd").earn(campaign,word,source))
 	var hit:=_surface_hotspot(stage,id,caption,bounds,action)
 	hit.accessibility_name=caption
@@ -2790,7 +2812,7 @@ func _nearest_landmark()->String:
 		if d<distance:distance=d;nearest=id
 	return nearest
 
-func _map(return_to_paper:Callable=Callable(),from_bag:=true) -> void:
+func _map(return_to_paper:Callable=Callable(),from_bag:=true,restore_source:String="") -> void:
 	if busy:return
 	var root:=_overlay()
 	root.name="MapInspection"
@@ -2803,25 +2825,41 @@ func _map(return_to_paper:Callable=Callable(),from_bag:=true) -> void:
 	var facts:Array=campaign.carried_observations(held_id) if not held_id.is_empty() else []
 	var investigating:bool=not held_id.is_empty() and campaign.has_mail_to_present(held_id)
 	var bounds:=Rect2(175,80,1250,740)
+	var field_notes:Array[String]=[]
+	var excerpt:Dictionary={}
+	if campaign.active():
+		field_notes=campaign.map_letter_notes()
+		if investigating:excerpt=campaign.current_excerpt()
+		if not excerpt.is_empty():field_notes.push_front(campaign.excerpt_line(excerpt))
 	if not facts.is_empty():
 		bounds=Rect2(458,80,1090,740)
 		_place_map_letter(root,held_id,facts)
 	elif investigating:
 		bounds=Rect2(458,80,1090,740)
 		campaign.place_carried_exterior(root,held_id,Rect2(72,308,325,184))
+	if not field_notes.is_empty():bounds.position.y=39
 	UI.place(map,root,bounds)
 	var hunch_button:Button
 	if investigating:
+		var pin_rect:=Rect2(46,704,386,62)
+		if campaign.can_excerpt():
+			pin_rect=Rect2(242,704,190,62)
+			var book:=UI.tool_action(root,campaign.book_caption(),Rect2(46,704,184,62),func():
+				var source:=root.get_node_or_null("MapSourcePaper/MapLetterLead") as Label
+				var before:=source.text if source!=null else ""
+				var resume:=func():
+					_map(return_to_paper,from_bag,before if campaign.current_excerpt()==excerpt else "")
+				preload("res://scripts/campaign/grandma_notebook.gd").show_book(self,resume,true))
+			book.name="BookFromMap"
 		var hunch_caption:=func()->String:
-			return _tr("圈个地方","Circle a place") if campaign.current_hunch().is_empty() else _tr("换个地方","Move the circle")
-		hunch_button=UI.paper_action(root,hunch_caption.call(),Rect2(72,728,320,62),func():
+			return _tr("圈个地方","Circle a place") if campaign.current_hunch().is_empty() else _tr("换个地方","Move circle")
+		hunch_button=UI.tool_action(root,hunch_caption.call(),pin_rect,func():
 			var selecting:bool=not root.get_meta("pinning_hunch",false)
 			root.set_meta("pinning_hunch",selecting)
 			var pin:=root.get_node("MapHunch") as Button
-			pin.text=_tr("圈在哪儿？","Where on the map?") if selecting else hunch_caption.call())
+			pin.text=_tr("标在哪里？","Where?") if selecting else hunch_caption.call())
 		hunch_button.name="MapHunch"
-		hunch_button.add_theme_font_size_override("font_size",25)
-	var close:=UI.button(root,"×",Rect2(1460,35,65,64),_dismiss_modal.bind(true))
+	var close:=UI.tool_close(root,Vector2(1484,30),_dismiss_modal.bind(true))
 	close.name="ClosePaperMap"
 	close.accessibility_name=_tr("收起地图","Fold the map")
 	var art:=PaperMap.map_texture()
@@ -2836,7 +2874,7 @@ func _map(return_to_paper:Callable=Callable(),from_bag:=true) -> void:
 				if campaign.journey.current_id()!=held_id or not campaign.remember_map_guess(destination):return
 				map.mark_letter_destination(destination)
 				root.set_meta("pinning_hunch",false)
-				hunch_button.text=_tr("换个地方","Move the circle")
+				hunch_button.text=_tr("换个地方","Move circle")
 				sound.play("paper")
 				return
 			_visit_map_destination(destination))
@@ -2847,27 +2885,29 @@ func _map(return_to_paper:Callable=Callable(),from_bag:=true) -> void:
 	if campaign.active():
 		map.mark_letter_destination(campaign.current_hunch())
 	map.install_pet_regions()
-	var field_notes:Array[String]=[]
-	if campaign.active():field_notes=campaign.map_letter_notes()
 	if not field_notes.is_empty():
-		var note_bounds:=Rect2(185,817,1230,76)
-		if field_notes.size()>1:note_bounds=Rect2(100,810,1145,82)
-		var thought:=UI.label(root,"",note_bounds,27,Color("fff2d8"))
-		thought.name="MapLetterLead"
+		var paper:=UI.stationery(root,Rect2(46,782,1508,108))
+		paper.name="MapSourcePaper"
+		paper.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		var note_bounds:=Rect2(24,5,1460,98)
+		if field_notes.size()>1:note_bounds.size.x=1211
+		var thought:=UI.label(paper,"",note_bounds,27,UI.INK)
 		thought.add_theme_font_override("font",UI.ACTION_FONT)
-		thought.add_theme_font_size_override("font_size",24)
+		thought.add_theme_constant_override("line_spacing",-2)
+		if field_notes.size()>1:field_notes=PaperMap.source_pages(field_notes,thought)
+		thought.name="MapLetterLead"
 		thought.mouse_filter=Control.MOUSE_FILTER_IGNORE
 		thought.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		thought.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 		thought.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-		thought.add_theme_color_override("font_outline_color",Color("483729"))
-		thought.add_theme_constant_override("outline_size",6)
 		thought.text=field_notes[0]
 		if field_notes.size()>1:
-			var turn:=UI.paper_action(root,"",Rect2(1260,827,225,54),map.turn_source.bind(1))
+			var turn:=UI.tool_action(paper,"",Rect2(1260,24,222,60),map.turn_source.bind(1))
 			turn.name="TurnMapTestimony"
-			turn.tooltip_text=_tr("翻看口信（Page Up / Page Down）","Read earlier messages (Page Up / Page Down)")
-			map.bind_sources(field_notes,thought,turn,_tr("口信","Accounts"))
+			turn.tooltip_text=_tr("翻看线索（Page Up / Page Down）","Browse clues (Page Up / Page Down)")
+			map.bind_sources(field_notes,thought,turn,_tr("线索","Clues"))
+			var prior:=field_notes.find(restore_source)
+			if prior>0:map.turn_source(prior)
 	sound.play("map")
 	preload("res://scripts/ui/paper_presentation.gd").enter(map)
 	# A quick selection joins this same courier job on arrival.
@@ -2885,12 +2925,10 @@ func _place_map_letter(root:Control,id:String,facts:Array)->void:
 	ink.text="\n".join(facts)
 	ink.size.y=ink.get_minimum_size().y
 	slip.size.y=ink.size.y+50
-	# Use a short piece of the same blank writing stock as the desk.
-	var paper:=BagMail.place(slip,BagMail.COMMON_SHEET,Rect2(0,0,388,492))
-	paper.scale.y=slip.size.y/492.0
+	var paper:=UI.paper_leaf(slip,Rect2(Vector2.ZERO,slip.size))
 	slip.move_child(paper,0)
 	# Keep the ink and the sealed piece together on the margin of the map.
-	slip.position.y=clampf(475-slip.size.y*.35,298,440)
+	slip.position.y=minf(clampf(475-slip.size.y*.35,298,440),684-slip.size.y)
 	var letter:Control=campaign.place_carried_exterior(root,id,Rect2(72,slip.position.y-178,325,184))
 	letter.pivot_offset=letter.size*.5
 	letter.rotation=-.055
@@ -3203,10 +3241,14 @@ func _supplied_conversation(actor_id:String,via_cue:=false)->bool:
 
 # Optional cooking never consumes a letter, advances the day or bypasses a story task.
 func _bone_order_due()->bool:
-	return campaign.active() and campaign.journey.token()=="mayor:3"
+	return campaign.active() and campaign.journey.current_step("mayor").get("kind","")=="purchase" and campaign.journey.token("mayor")=="mayor:3"
 
 func _serve_bone_order()->void:
-	if not busy and _bone_order_due() and campaign.at("food_truck"):campaign.open_current()
+	if busy or not _bone_order_due() or not campaign.at("food_truck"):return
+	if campaign.journey.current_id()!="mayor" and not campaign.journey.select("mayor"):
+		_show_save_problem(campaign.localized_error(campaign.journey.last_error))
+		return
+	campaign.open_current()
 
 func _food_truck_offer()->void:
 	if _bone_order_due() and view=="world" and _shop_fronts.has("food_truck"):
@@ -3237,7 +3279,7 @@ func _food_truck_offer()->void:
 
 func _open_food_truck_kitchen(invited_after_service:=false)->void:
 	if busy or view!="world" or not is_instance_valid(_street_road) or _street_road.family!="community":return
-	if not invited_after_service and (not _shop_invited("food_truck") or not campaign.can_enter_shop("food_truck")):return
+	if not invited_after_service and (not _shop_door_ready("food_truck") or not campaign.can_enter_shop("food_truck")):return
 	# Defer the physical room and its textures until the player enters the truck.
 	var cooking := load("res://scripts/campaign/food_truck_cooking.gd") as GDScript
 	if cooking==null or not cooking.can_instantiate():

@@ -26,7 +26,7 @@ def add(day, id, title, steps, memory, **kw):
     events.append(dict(id=id,day=day,title=title,steps=steps,memory=memory,after=[previous[-1]['id']] if previous else [],**kw))
 
 add(1,'grandmother','外婆留给 Anne 的信',[
-    talk('post_office','Mossner','柜台右边是工作桌。今天先从写给你的这封信开始。','遇到地址不清的信，先看信封，再去问人。拿不准就带回来，不必急着作决定。'),
+    talk('post_office','Mossner','Anne，这封信是你外婆托我留给你的。'),
     inspect('post_office','信封正反面','收件人：Anne。收件地址：Solmere 邮局。','背面写着外婆的名字。封口完整；这是留给 Anne 本人的信。'),
     sort('post_office','拆开外婆留给我的信',[('anne','Anne，本人拆阅'),('return','按旧信退回')],'anne'),
     read('post_office','第一封信',

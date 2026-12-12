@@ -57,6 +57,17 @@ func run()->void:
         await mouse(Seal.STRING_END,true);await mouse(Seal.STRING_END,false)
         check(not seal.opening and is_zero_approx(seal.unwound),"click keeps knot tied "+str(factor))
         await mouse(Seal.STRING_END,true)
+        var packet:=InputEventMouseMotion.new()
+        var first_arc:=Seal.WINDING_CENTER+(Seal.STRING_END-Seal.WINDING_CENTER).rotated(.3)
+        packet.position=screen(first_arc)
+        packet.global_position=packet.position
+        root.push_input(packet,true)
+        await process_frame
+        check(seal.pulling and absf(seal.unwound-.3)<.01,"a motion packet without a mask keeps the captured grip")
+        await mouse(first_arc,false)
+        check(not seal.pulling,"explicit release ends the captured grip")
+        await fresh(factor)
+        await mouse(Seal.STRING_END,true)
         var straight:=Seal.WINDING_CENTER+(Seal.STRING_END-Seal.WINDING_CENTER)*2.5
         await move(straight)
         check(seal.end_point.distance_to(Seal.WINDING_CENTER)<=Seal.STRING_END.distance_to(Seal.WINDING_CENTER)+1,"rope keeps its reach during a long pull "+str(factor))
@@ -75,7 +86,10 @@ func run()->void:
         await mouse(last_pointer,false)
         await fresh(factor)
         await mouse(Seal.STRING_END,true);await arc(-TAU)
-        check(is_zero_approx(seal.unwound) and not seal.armed,"wrong direction never releases "+str(factor))
+        check(absf(seal.unwound-TAU)<.002 and not seal.armed,"one clockwise turn stays closed "+str(factor))
+        await arc(-TAU)
+        check(seal.opening,"clockwise second turn opens before release "+str(factor))
+        await create_timer(.40).timeout
         await mouse(last_pointer,false)
         await fresh(factor)
         await mouse(Seal.STRING_END,true)
@@ -103,7 +117,24 @@ func run()->void:
         await mouse(last_pointer,false)
         await create_timer(.6).timeout
         check(seal.opening and seal.flap==1.0,"completed loop opens flap "+str(factor))
-    check(opened==3,"exactly one completion per physical winding")
+    check(opened==6,"exactly one completion per two turns in either direction")
+    await fresh()
+    for sign_value:float in [-1.0,1.0]:
+        await fresh()
+        var start_tip:=Seal.STRING_END-Seal.WINDING_CENTER
+        var basis:=start_tip.normalized()
+        await mouse(Seal.STRING_END,true)
+        for lap in 2:
+            for i in range(1,38):
+                var angle:=sign_value*TAU*i/37.0
+                var horizontal:=start_tip.length()*.5+13.0
+                var x:=start_tip.length()-horizontal+horizontal*cos(angle)
+                var y:=94.0*sin(angle)
+                await move(Seal.WINDING_CENTER+basis*x+basis.orthogonal()*y)
+            check(seal.opening==(lap==1),"eccentric lap "+str(lap+1)+" direction "+str(sign_value))
+            check((Seal.Cord.fastened_path(seal.unwound).size()==1)==seal.opening,"the last visible wrap and the release agree")
+        await mouse(last_pointer,false)
+        await create_timer(.4).timeout
     await fresh()
     var pivot:=Seal.WINDING_CENTER
     var ray:Vector2=(Seal.STRING_END-pivot).normalized()
@@ -124,7 +155,7 @@ func run()->void:
     await mouse(seal.end_point,true)
     await arc(Seal.UNWIND_ANGLE-seal.unwound+.02)
     await mouse(last_pointer,false);await create_timer(.6).timeout
-    check(seal.flap==1.0 and opened==4,"upper-left route opens only after the entire winding")
+    check(seal.flap==1.0 and opened==9,"upper-left route opens only after the entire winding")
     for missing in [.40,.08,.01]:
         await fresh()
         await mouse(Seal.STRING_END,true)
@@ -162,7 +193,7 @@ func run()->void:
     check(seal.unwound<before,"keyboard reverse winds back")
     for i in 44:await key(KEY_LEFT)
     await create_timer(.6).timeout
-    check(seal.flap==1.0 and opened==11,"keyboard follows the same complete winding")
+    check(seal.flap==1.0 and opened==16,"keyboard follows the same complete winding")
     for factor in [.7,1.0,1.25]:
         await fresh(factor)
         # The supplied screenshot has the tip above both buttons, outside the envelope.

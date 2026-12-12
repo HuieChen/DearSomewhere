@@ -13,6 +13,7 @@ var on_window := false
 var english := false
 var page_lines := 6
 var can_ask_guest := false
+var first_dish_offer := false
 var press_on_note := false
 var window_page_limit := 0
 var oil_warning: Label
@@ -59,19 +60,26 @@ func _setup_window_ink() -> void:
 func _cancel_press() -> void:
 	press_on_note = false
 
-func update_window_note(npc: Dictionary, preference: String) -> void:
+func update_window_note(npc: Dictionary, preference: String, offer_first := false) -> void:
 	var title := "Kitchen" if english else "厨房须知"
-	var words := "Heat off.\nTools away." if english else "用完关火。\n刀具放回原处。"
+	var words := "After use,\nturn heat off.\nStow tools." if english else "用完关火。\n刀具放回原处。"
+	if offer_first:
+		title = "First dish" if english else "第一道菜"
+		words = "Choose an order.\nNo rush." if english else "挑一份订单。\n慢慢做。"
 	if npc.has("ordered_recipe"):
 		var dish := str(npc.ordered_recipe.get("title", ""))
 		words += ("\n\nOrder: %s" if english else "\n\n本单：《%s》") % dish
 	if npc.get("preferences_known", false) and not preference.strip_edges().is_empty():
 		words += "\n\n" + preference.strip_edges()
 	var can_ask: bool = not npc.is_empty() and not npc.get("preferences_known",false)
-	if full_text == title + "\n\n" + words and can_ask_guest == can_ask:
+	if full_text == title + "\n\n" + words and can_ask_guest == can_ask and first_dish_offer == offer_first:
 		return
 	_cancel_press()
 	can_ask_guest = can_ask
+	first_dish_offer = offer_first
+	oil_warning.visible = not offer_first
+	body.position.y = 43 if offer_first else 85
+	body.size.y = footer.position.y - body.position.y - 8.0
 	full_text = title + "\n\n" + words
 	heading.text = title
 	body.text = words
@@ -89,11 +97,15 @@ func _fit_window_lines() -> void:
 
 func _update_window_footer() -> void:
 	var pages := maxi(1, ceili(float(body.get_line_count()) / page_lines))
-	focus_mode = Control.FOCUS_ALL if pages > 1 or can_ask_guest else Control.FOCUS_NONE
-	mouse_filter = Control.MOUSE_FILTER_STOP if pages > 1 or can_ask_guest else Control.MOUSE_FILTER_IGNORE
+	var active := first_dish_offer or pages > 1 or can_ask_guest
+	focus_mode = Control.FOCUS_ALL if active else Control.FOCUS_NONE
+	mouse_filter = Control.MOUSE_FILTER_STOP if active else Control.MOUSE_FILTER_IGNORE
 	footer.text = ""
 	accessibility_description = ""
-	if can_ask_guest and body.lines_skipped + page_lines >= body.get_line_count():
+	if first_dish_offer:
+		footer.text = "Read orders  ›" if english else "看看订单  ›"
+		accessibility_description = footer.text
+	elif can_ask_guest and body.lines_skipped + page_lines >= body.get_line_count():
 		footer.text = "Ask about tastes" if english else "问问客人的口味"
 		accessibility_description = footer.text
 	elif pages > 1:
@@ -213,6 +225,9 @@ func _turn_page(direction: int) -> void:
 	_update_window_footer()
 
 func _activate_window_note() -> void:
+	if first_dish_offer:
+		opened.emit()
+		return
 	if body.lines_skipped + page_lines < body.get_line_count():
 		_turn_page(1)
 		return

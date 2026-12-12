@@ -6,8 +6,9 @@ const INGREDIENT_PATH: = "res://modules/restaurant/data/ingredients.json"
 const CUSTOMER_PATH: = "res://modules/restaurant/data/customers.json"
 const CAPACITY: = 6
 const PHYSICAL_PIECE_CAPACITY := 48
-const COOKED_AT: = 6.0
-const BURNT_AFTER: = 14.0
+const Thermal = preload("res://modules/restaurant/domain/food_thermal.gd")
+const COOKED_AT := Thermal.LEGACY_COOKED_AT
+const BURNT_AFTER := Thermal.LEGACY_BURNT_AFTER
 const DEFAULT_CUSTOMER_WAIT: = 120.0
 const MIN_CUSTOMER_WAIT: = 120.0
 const MAX_CUSTOMER_WAIT: = 120.0
@@ -23,6 +24,7 @@ var served: int = 0
 var missed: int = 0
 var current_customer: Dictionary = {}
 var customer_wait: float = 0.0
+var first_dish_pending := false
 var poster_bonus: bool = false
 var heating: bool = false
 var heat_contact: bool = true
@@ -63,6 +65,7 @@ func setup() -> void :
 	missed = 0
 	current_customer = {}
 	customer_wait = 0.0
+	first_dish_pending = false
 	heating = false
 	heat_contact = true
 	water_ml = 0
@@ -78,10 +81,14 @@ func setup() -> void :
 	last_notice = "先认识食材，再开始今天的营业。"
 	_rebuild_queue()
 
-func start_shift() -> void :
+func start_shift(first_guest: Dictionary = {}) -> void :
 	if phase != "prep":
 		return
 	_rebuild_queue()
+	first_dish_pending = not first_guest.is_empty()
+	if first_dish_pending:
+		_queue = _queue.filter(func(guest: Dictionary):return guest.id != first_guest.id)
+		_queue.push_front(first_guest.duplicate(true))
 	phase = "service"
 	elapsed = 0.0
 	last_notice = "开始营业！先和客人聊聊，再自由搭配一道菜。"
@@ -148,8 +155,9 @@ func tick(delta: float) -> void :
 			var hydration: = clampf(float(item.get("hydration", 0.0)) + step * 0.11 * boil_factor, 0.0, 1.0)
 			item["hydration"] = hydration
 			item["softness"] = smoothstep(0.08, 0.88, hydration)
-	if phase != "service":
+	if phase != "service" or first_dish_pending and served == 0:
 		return
+	first_dish_pending = false
 	elapsed += step
 	if not current_customer.is_empty():
 		customer_wait = maxf(0.0, customer_wait - step)
@@ -250,8 +258,8 @@ func plate() -> Dictionary:
 		var cut: bool = bool(item.get("cut", false))
 		var ingredient_quality: float = 0.86
 		var thermal: Dictionary = item.get("thermal",{})
-		var underdone := heat < COOKED_AT if thermal.is_empty() else float(thermal.get("cooked",0.0)) < 0.99
-		var scorched := heat > BURNT_AFTER if thermal.is_empty() else maxf(float(thermal.get("char",[0,0])[0]),float(thermal.get("char",[0,0])[1])) > 0.15
+		var underdone := not Thermal.is_cooked(item)
+		var scorched := Thermal.is_scorched(item)
 		if needs_cook:
 			if underdone:
 				var internal_done := heat / COOKED_AT if thermal.is_empty() else float(thermal.get("cooked",0.0))
@@ -316,6 +324,7 @@ func serve() -> Dictionary:
 	var evaluation: Dictionary = _evaluate(snapshot, current_customer)
 	served += 1
 	var result: Dictionary = {
+		"first_dish": first_dish_pending and served == 1,
 		"score": evaluation["score"],
 		"feedback": evaluation["feedback"],
 		"detail": evaluation.get("detail", ""),
@@ -461,7 +470,7 @@ func _arrive() -> void :
 	if _queue.is_empty() or not current_customer.is_empty():
 		return
 	current_customer = _queue.pop_front()
-	current_customer["preferences_known"] = false
+	current_customer["preferences_known"] = first_dish_pending and served == 0
 	_talk_turn = 0
 	var seed: int = absi(str(current_customer.get("id", "guest")).hash())
 	current_customer["mood_before"] = clampi(int(current_customer.get("mood_base", 48)) + seed % 17 - 8, 15, 88)
