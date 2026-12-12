@@ -2,8 +2,12 @@ extends Control
 signal changed
 signal status(message: String)
 signal bottle_used(id: String, remaining_ml: float)
+const Sprites := preload("res://modules/restaurant/assets/sprite_library.gd")
 const MAX_STROKES := 24
 const POINTS_PER_STROKE := 24
+const PLATE_WORLD_RADII := Vector2(100, 20)
+const PLATE_RIM := .96
+const CERAMIC_WELL := Vector2(.42,.40)
 var game: Node
 var render_only: = false
 var mode := "move":
@@ -22,8 +26,10 @@ var _visuals: Dictionary = {}
 var _stroke: Dictionary = {}
 var squeeze_pressure: = 0.0
 var _bottle_preview: Sprite2D
+var _ceramic: Texture2D
 
 func _ready() -> void :
+	_ceramic = Sprites.gear(1)
 	custom_minimum_size = Vector2(680, 360)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	clip_contents = true
@@ -37,13 +43,50 @@ func _ready() -> void :
 	refresh_foods()
 
 func center() -> Vector2: return size * 0.5
-func radius() -> Vector2: return size * Vector2(0.41, 0.39)
+func _ceramic_rect() -> Rect2:
+	var space := size.max(Vector2.ONE)*Vector2(.94,.89)
+	if _ceramic == null:return Rect2(center()-space*.5,space)
+	return Sprites.fit(_ceramic,center(),space)
+
+func radius() -> Vector2: return _ceramic_rect().size*CERAMIC_WELL
 func presentation_data() -> Dictionary:
 	if render_only and game._modal_kind == "dish_showcase":
 		return game._last_dish.get("presentation", {})
 	return game.session.presentation
-func normalized(p: Vector2) -> Vector2:
-	return ((p - center()) / radius()).limit_length(0.86)
+func _piece_outline(body: RigidBody2D, art: Node2D) -> PackedVector2Array:
+	var bounds: Rect2
+	if body.has_meta("liquid_state"):
+		var fill: Dictionary = body.get_meta("liquid_state")
+		var spread := clampf(sqrt(float(fill.get("volume_ml",3.0))/3.0),.55,2.25)
+		bounds = Rect2(-13*spread,-11*spread,26*spread,22*spread)
+	else:
+		var cut: PackedVector2Array = body.get_meta("fragment_polygon",PackedVector2Array())
+		if body.get_meta("cut",false) and not cut.is_empty():return cut
+		var definition: Dictionary = art.get("definition")
+		bounds = Sprites.support_rect(Sprites.art_id(definition))
+	return PackedVector2Array([bounds.position,Vector2(bounds.end.x,bounds.position.y),
+		bounds.end,Vector2(bounds.position.x,bounds.end.y)])
+
+func _fit_piece(record: Dictionary, target: Vector2) -> Vector2:
+	# Solve how far the piece may travel along this radius before any point of
+	# its painted footprint reaches the lip.
+	var well := radius().max(Vector2.ONE)
+	var desired := (target-center())/well
+	var direction := desired.normalized()
+	var limit := PLATE_RIM
+	var transform: Transform2D = record.art.transform
+	for vertex: Vector2 in record.outline:
+		var point := transform.basis_xform(vertex)/well
+		var parallel := point.dot(direction)
+		var room := PLATE_RIM*PLATE_RIM-point.length_squared()+parallel*parallel
+		limit = minf(limit,sqrt(maxf(room,0.0))-parallel)
+	return center()+direction*well*clampf(desired.length(),0.0,maxf(limit,0.0))
+
+func _commit_piece_position(record: Dictionary, point: Vector2) -> void:
+	var body: RigidBody2D = record.body
+	var pose: Vector2 = game.world.plate.center + (point-center())/radius().max(Vector2.ONE)*PLATE_WORLD_RADII
+	body.position = pose
+	body.set_deferred("position",pose)
 
 func refresh_foods() -> void :
 	for body in game.world._foods.get_children():
@@ -59,19 +102,20 @@ func refresh_foods() -> void :
 				if str(property.name) in ["definition", "cut", "heat", "softness", "thermal", "coating", "shadows", "polygon", "art_offset", "dispense_mode", "liquid_state", "cut_style", "cut_variant", "source_fraction"]:
 					art.set(property.name, source.get(property.name))
 			var is_sauce: bool = body.has_meta("liquid_state")
-			art.scale = source.scale * (1.25 if is_sauce else 2.8)
 			art.z_index = 0 if is_sauce else 1
 			add_child(art)
-			_visuals[id] = {"body": body, "art": art}
+			_visuals[id] = {"body": body, "art": art, "outline":_piece_outline(body,art),
+				"base_scale":source.scale*(1.25 if is_sauce else 2.8)}
 	for id in _visuals.keys():
 		var record: Dictionary = _visuals[id]
 		if not is_instance_valid(record.body) or not record.body.get_meta("plated", false):
 			record.art.queue_free()
 			_visuals.erase(id)
 		else:
-			var p: Vector2 = (record.body.position - game.world.plate.center) / Vector2(100, 20)
-			record.art.position = center() + p * radius()
+			var p: Vector2 = (record.body.position - game.world.plate.center) / PLATE_WORLD_RADII
+			record.art.scale = record.base_scale*maxf(radius().x/320.0,.001)
 			record.art.rotation = record.body.rotation
+			record.art.position = _fit_piece(record,center()+p*radius())
 	# Match the kitchen's depth order instead of creation order in the editor/photo.
 	var ordered := _visuals.values()
 	ordered.sort_custom(func(a, b): return a.art.position.y < b.art.position.y or (is_equal_approx(a.art.position.y, b.art.position.y) and a.body.get_instance_id() < b.body.get_instance_id()))
@@ -80,7 +124,8 @@ func refresh_foods() -> void :
 
 func add_to_plate(body: RigidBody2D) -> void :
 	if not is_instance_valid(body) or not body.get_meta("enrolled", false): return
-	if not body.get_meta("plated", false):
+	var added := not bool(body.get_meta("plated",false))
+	if added:
 		game.world.leave_pan_residue(body)
 		var is_sauce: bool = body.has_meta("liquid_state")
 		var index := 0
@@ -94,12 +139,14 @@ func add_to_plate(body: RigidBody2D) -> void :
 		var places: Array = sauce_places if is_sauce else solid_places
 		var placement: Vector2 = places[index % places.size()]
 		if index >= places.size(): placement += Vector2((index / places.size()) % 3 - 1, (index / places.size()) % 2) * 3.0
-		body.position = game.world.plate.center + (placement / Vector2(100, 20)).limit_length(0.72) * Vector2(100, 20)
-		body.set_deferred("position", body.position)
+		body.position = game.world.plate.center + (placement / PLATE_WORLD_RADII).limit_length(0.72) * PLATE_WORLD_RADII
 		game.world._update_plated_flag()
 		game.world.audio.play_effect("drop")
 	selected = body
 	refresh_foods()
+	if added and _visuals.has(body.get_instance_id()):
+		var record: Dictionary = _visuals[body.get_instance_id()]
+		_commit_piece_position(record,record.art.position)
 	_commit_layout()
 
 func _gui_input(event: InputEvent) -> void :
@@ -150,11 +197,11 @@ func _input(event: InputEvent) -> void :
 				_stroke = {}
 				game.world.audio.ui_dispense_mode = ""
 		if dragging and is_instance_valid(selected):
-			var p: = normalized(_pointer + _grab_offset)
-			selected.position = game.world.plate.center + p * Vector2(100, 20)
-			selected.set_deferred("position", selected.position)
-			refresh_foods()
-			_commit_layout()
+			var record: Dictionary = _visuals.get(selected.get_instance_id(),{})
+			if not record.is_empty():
+				_commit_piece_position(record,_fit_piece(record,_pointer+_grab_offset))
+				refresh_foods()
+				_commit_layout()
 		get_viewport().set_input_as_handled()
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed and (dragging or drawing):
 		stop_gesture()
@@ -230,13 +277,15 @@ func rotate_selected(by: float) -> void :
 	if is_instance_valid(selected):
 		selected.rotation += by
 		refresh_foods()
+		var record: Dictionary = _visuals.get(selected.get_instance_id(),{})
+		if not record.is_empty():_commit_piece_position(record,record.art.position)
 		_commit_layout()
 
 func _commit_layout() -> void :
 	for item in game.session.dish:
 		var record: Dictionary = _visuals.get(int(item.get("physics_id", 0)), {})
 		if not record.is_empty():
-			var p: Vector2 = (record.body.position - game.world.plate.center) / Vector2(100, 20)
+			var p: Vector2 = (record.body.position - game.world.plate.center) / PLATE_WORLD_RADII
 			item["plate_position"] = [snappedf(p.x, 0.001), snappedf(p.y, 0.001)]
 			item["plate_rotation"] = snappedf(record.body.rotation, 0.001)
 	changed.emit()
@@ -275,18 +324,23 @@ func _draw() -> void :
 			var broth := preload("res://modules/restaurant/domain/broth_appearance.gd").colour(presentation.get("broth_appearance", {}), broth_ml)
 			_ellipse(center() + Vector2(0, 3), (radius() - Vector2(19, 15)) * lerpf(0.82, 0.99, fill), broth)
 	else:
-		var painted := preload("res://modules/restaurant/assets/sprite_library.gd").gear(1)
-		var outer := radius()+Vector2(20,12)
+		var ceramic := _ceramic_rect()
+		var outer := ceramic.size*.5
 		_ellipse(center()+Vector2(0,9),outer*.96,Color(0.28,0.20,0.11,0.20))
-		draw_texture_rect(painted,Rect2(center()-outer,outer*2.0),false)
+		if _ceramic:draw_texture_rect(_ceramic,ceramic,false)
+		else:_ellipse(center(),outer,Color("f4e9d0"))
 	# Read from the plated bodies. Shadows move with the player's arrangement
 	# and don't invent any pieces for the receipt photo.
 	for record in _visuals.values():
 		if not is_instance_valid(record.body) or record.body.has_meta("liquid_state"):continue
-		var span := clampf(sqrt(record.body.mass)*54.0,8.0,34.0)
-		_ellipse(record.art.position+Vector2(3,span*.39),Vector2(span,span*.25),Color(0.25,0.16,0.09,0.15))
-	if mode == "move" and not render_only and is_instance_valid(selected) and _visuals.has(selected.get_instance_id()):
-		draw_arc(_visuals[selected.get_instance_id()].art.position, 62, 0, TAU, 48, Color("987642"), 2, true)
+		var footprint: PackedVector2Array = record.outline
+		var trans: Transform2D = record.art.transform
+		var bounds := Rect2(trans*footprint[0],Vector2.ZERO)
+		for vertex in footprint: bounds = bounds.expand(trans*vertex)
+		var emphasis := .23 if selected==record.body and not render_only and mode=="move" else .14
+		var shade := Vector2(maxf(2.0,bounds.size.x*.43),maxf(1.5,bounds.size.y*.17))
+		var contact := bounds.get_center()+Vector2(2,bounds.size.y*.31)
+		_ellipse(contact,shade,Color(.25,.16,.09,emphasis))
 
 func _ellipse(at: Vector2, r: Vector2, color: Color) -> void :
 	var points: = PackedVector2Array()
