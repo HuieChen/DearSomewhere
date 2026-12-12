@@ -43,9 +43,15 @@ func run() -> void:
 		await process_frame
 	var view = host.modal
 	if not check_entry_view(view): finish();return
-	await create_timer(.45).timeout
 	var game = view.kitchen
 	var note: Control = game.truck_room.window_note
+	check(note.first_dish_offer and not note.footer.text.is_empty() and note.mouse_filter == Control.MOUSE_FILTER_STOP, "the order is actionable on the first kitchen frame")
+	check(game._stove_caption.text == ("Stove off" if en else "炉火已关"), "no blank dial caption during entrance")
+	check(not game._clear_action.visible and not game._serve_action.visible and not game._recipe_action.visible, "no one-frame flash of inactive actions")
+	check(not is_instance_valid(game._recipe_stand.viewport), "no hidden recipe viewport on the first order")
+	var initial_taps: int = game.truck_room.fridge_entry.taps
+	await create_timer(.60).timeout
+	check(note._order_stroke > .99 and game.truck_room.fridge_entry.taps == initial_taps, "the window order gets the first cue without competing with the fridge")
 	check(note.first_dish_offer,"the existing clipped paper offers a first order")
 	check(not game._serve_action.visible and not game._clear_action.visible and not game._recipe_action.visible,
 		"the empty first-visit counter leaves only relevant shortcuts")
@@ -68,7 +74,9 @@ func run() -> void:
 		check(has_localized_return,"the English order paper localizes the return action")
 	var button := game.modal_body.get_node_or_null("FirstWarmOrder" if hot else "FirstFreshOrder") as Button
 	if button==null: finish();return
+	var before_order: int = game.truck_room.fridge_entry.taps
 	await press_control(view,button)
+	check(note._order_stroke == 0 and game.truck_room.fridge_entry.taps > before_order, "accepting an order moves the cue from the paper to the handle")
 	check(game.session.first_dish_pending and game.session.current_customer.brief_kind==("comfort" if hot else "fresh"),"the chosen guest and request reach the physical kitchen")
 	await create_timer(1).timeout
 	check(is_zero_approx(game.session.elapsed) and is_equal_approx(game.session.customer_wait,120.0),"the first order has no service or customer countdown")
