@@ -1,0 +1,428 @@
+{
+  "runtime": "b54896316fec6ec0881a30264d27fa7f895f5c55",
+  "archive": "8eab5ca4cbf8d28ce4d2bda1915f9389c25c6bf6",
+  "sha256": {
+    "DearSomewhere.pck": "3b4e92537a017cb39e5e97ae697d97639a4e87773adf53c68aadf221719a9ea0",
+    "DearSomewhere.exe": "d34d36f3be1a6c49c56525ae86469b92e4f417ddf0b43cf00dd80c385c4b0562",
+    "DearSomewhereUpdate.zip": "bc95f8d9c4cd9226d0d4cf0979813960ab2cd02bb034aa3794863b96469ac1ec",
+    "override.cfg": "c5e43ca593c2f34f85954f0b293fbc49079b6a810b79a7e8f7a46dfc6ae5691f",
+    "dear_update_mount.gd": "c906c38560f24d61aa883c2f2402ddf967edcb98ce1ea9a14f0c3501660bfb24"
+  },
+  "workflow": "Separate local new games driven through viewport input inside the shipping executable using a QA-only autoload. No independent human participants. No recorded video.",
+  "journeys": {
+    "zh": {
+      "daily": [
+        [
+          20,
+          [
+            "offer:0"
+          ]
+        ],
+        [
+          24,
+          [
+            "food_application:0"
+          ]
+        ],
+        [
+          13,
+          [
+            "war_letter:1",
+            "cici_forward:0",
+            "maya_fracture:0"
+          ]
+        ],
+        [
+          28,
+          [
+            "maya_truth:1"
+          ]
+        ],
+        [
+          18,
+          []
+        ]
+      ],
+      "asked": 0,
+      "commands": [
+        "--windowed"
+      ],
+      "observed": [
+        "END_OBSERVED captions=32 shots=29 duration=219.0"
+      ],
+      "result": "FIVE_DAY_INPUT checks=2016 failures=0",
+      "log_sha256": "f63fcc6f3dcf0d08b4087697f086070c9e1f2175fd10b1ff21aeeda220242649",
+      "frames_sha256": "8df483deb8216b995a7b59344f2adc5690fe7df9c05de59d9a08bfc83a5b2b22",
+      "save_sha256": "666ae4e312bf5c061000013b20ce388a1a3987723366c5b862cfabbea977564f",
+      "elapsed_seconds": 1138.7829008102417,
+      "screens": 154,
+      "streets": 65
+    },
+    "en": {
+      "daily": [
+        [
+          20,
+          [
+            "offer:0"
+          ]
+        ],
+        [
+          24,
+          [
+            "food_application:0"
+          ]
+        ],
+        [
+          13,
+          [
+            "war_letter:1",
+            "cici_forward:0",
+            "maya_fracture:0"
+          ]
+        ],
+        [
+          27,
+          [
+            "maya_truth:1"
+          ]
+        ],
+        [
+          18,
+          []
+        ]
+      ],
+      "asked": 9,
+      "commands": [
+        "--windowed"
+      ],
+      "observed": [
+        "END_OBSERVED captions=37 shots=29 duration=228.5"
+      ],
+      "result": "FIVE_DAY_INPUT checks=2056 failures=0",
+      "log_sha256": "b4a72faedbd9f769eb2101063b909acff6868df64873e971fcfc818864aeffa1",
+      "frames_sha256": "506ef982e8ff5460818f6279812c100f09d05bbf9fca972b78acb4bfb110a503",
+      "save_sha256": "d4c2c47dbb3a98ef55d073ce1cc308e93dfba1254198733e8476b6f91d299b89",
+      "elapsed_seconds": 1212.3761532306671,
+      "screens": 159,
+      "streets": 65
+    }
+  },
+  "suites": {
+    "five_day_playthrough-en": {
+      "result": [
+        "FIVE_DAY_INPUT checks=1742 failures=0"
+      ],
+      "warning_count": 606,
+      "other_warnings": [],
+      "log_sha256": "579aca3cf29f5e547098430b2c04189953eef514caf87965c5dfb8367704cb92",
+      "console_sha256": "21c4a490504cf6161c5d8b6761408ac4f42433f4f68812dcd5e41c9766f031ba"
+    },
+    "five_day_playthrough-zh": {
+      "result": [
+        "FIVE_DAY_INPUT checks=1694 failures=0"
+      ],
+      "warning_count": 606,
+      "other_warnings": [],
+      "log_sha256": "82c5d3c6a0712f5327035d138b67a5d2730e1287c90a2acce4ea2e66885a4454",
+      "console_sha256": "632050f1c50898db02b41c2f629d81cadbdda7fc59774765c022fc555392e23e"
+    },
+    "recipe_trial_input-en": {
+      "result": [
+        "RECIPE_TRIAL_INPUT checks=92 failures=0"
+      ],
+      "warning_count": 0,
+      "other_warnings": [],
+      "log_sha256": "529d713c6a73ceb127dac10d7f6bf55453752dfd845487fbaad497c3831b5eca",
+      "console_sha256": "953cced1268a3df5d419098fa151411fb7883dfd7da8310f07f44e91f483df27"
+    },
+    "recipe_trial_input-zh": {
+      "result": [
+        "RECIPE_TRIAL_INPUT checks=92 failures=0"
+      ],
+      "warning_count": 0,
+      "other_warnings": [],
+      "log_sha256": "529d713c6a73ceb127dac10d7f6bf55453752dfd845487fbaad497c3831b5eca",
+      "console_sha256": "953cced1268a3df5d419098fa151411fb7883dfd7da8310f07f44e91f483df27"
+    },
+    "truck_worktop_input-en": {
+      "result": [
+        "WORKTOP 28 failures 0"
+      ],
+      "warning_count": 0,
+      "other_warnings": [],
+      "log_sha256": "71b7e69e0a49d1ca1a7545f51f924f024789a9f839aee8381ae530708a949e9c",
+      "console_sha256": "2c2a9188065a254d131c68d98bd858965f7380afd908d652327f9dfce4419fc0"
+    },
+    "truck_worktop_input-zh": {
+      "result": [
+        "WORKTOP 28 failures 0"
+      ],
+      "warning_count": 0,
+      "other_warnings": [],
+      "log_sha256": "71b7e69e0a49d1ca1a7545f51f924f024789a9f839aee8381ae530708a949e9c",
+      "console_sha256": "2c2a9188065a254d131c68d98bd858965f7380afd908d652327f9dfce4419fc0"
+    },
+    "v5_complete-en": {
+      "result": [
+        "FIVE_DAY_INPUT checks=2056 failures=0"
+      ],
+      "warning_count": 0,
+      "other_warnings": [],
+      "log_sha256": "b4a72faedbd9f769eb2101063b909acff6868df64873e971fcfc818864aeffa1",
+      "console_sha256": "6b38ef84dc5baa924bfcc24ae0a9b5cefc51d4f47622d9024ff90fe7f0e46c21"
+    },
+    "v5_complete-zh": {
+      "result": [
+        "FIVE_DAY_INPUT checks=2016 failures=0"
+      ],
+      "warning_count": 0,
+      "other_warnings": [],
+      "log_sha256": "f63fcc6f3dcf0d08b4087697f086070c9e1f2175fd10b1ff21aeeda220242649",
+      "console_sha256": "8fb9f0bce47e2cbb27d80229520b543ae5608f7d37e29a5fefbd79596e1f7d60"
+    }
+  },
+  "extras": [
+    {
+      "label": "final-committed-zh",
+      "checks": 15,
+      "failures": 0,
+      "elapsed_seconds": 6.56,
+      "log_sha256": "ac52b7d18c100be736a08b20b8a05029a1ce929536a78af370f082d781bc62ff",
+      "warnings": 6,
+      "other_warnings": [],
+      "windows_exe": false
+    },
+    {
+      "label": "final-sign-zh",
+      "checks": 16,
+      "failures": 0,
+      "elapsed_seconds": 16.58,
+      "log_sha256": "7b49d74283e826167e400929bd54653bebc99ce3d30379ab9c92d07b19e6a593",
+      "warnings": 0,
+      "other_warnings": [],
+      "windows_exe": true
+    },
+    {
+      "label": "final-sign-en",
+      "checks": 16,
+      "failures": 0,
+      "elapsed_seconds": 16.35,
+      "log_sha256": "62449b9edf66cd8fcdb8e9d84cdc28fbb5dd25b95471ef097b8a7d32a568eb4a",
+      "warnings": 0,
+      "other_warnings": [],
+      "windows_exe": true
+    },
+    {
+      "label": "final-first-zh",
+      "checks": 152,
+      "failures": 0,
+      "elapsed_seconds": 35.54,
+      "log_sha256": "58a6b0cf0385eff892d598b08a3b49fd52b42c786d9f2cf690bbfa78d26d4126",
+      "warnings": 0,
+      "other_warnings": [],
+      "windows_exe": true
+    },
+    {
+      "label": "final-first-en",
+      "checks": 153,
+      "failures": 0,
+      "elapsed_seconds": 35.35,
+      "log_sha256": "e2adf5b368af16871e1183eda1bb870ef0630727cdb02e34c9ae71ff3a71fe4d",
+      "warnings": 0,
+      "other_warnings": [],
+      "windows_exe": true
+    },
+    {
+      "label": "final-flick-zh",
+      "checks": 89,
+      "failures": 0,
+      "elapsed_seconds": 68.36,
+      "log_sha256": "90ad0a646f0596b11236e9154d4ce53391327b7c2cdb20e01080bdf0efc39713",
+      "warnings": 0,
+      "other_warnings": [],
+      "windows_exe": true
+    },
+    {
+      "label": "final-flick-en",
+      "checks": 89,
+      "failures": 0,
+      "elapsed_seconds": 67.32,
+      "log_sha256": "85e55f7ce0fe752da4216a2c675e536d91c47b413958339a76c14f554c6798a7",
+      "warnings": 0,
+      "other_warnings": [],
+      "windows_exe": true
+    },
+    {
+      "label": "redo-edge-zh",
+      "checks": 97,
+      "failures": 0,
+      "elapsed_seconds": 29.89,
+      "log_sha256": "9f28c33eef2ecf5de785edc1273026c0dc2bc38e239a7caa33869e531c45d5f9",
+      "warnings": 0,
+      "other_warnings": [],
+      "windows_exe": true
+    },
+    {
+      "label": "redo-unwind-zh",
+      "checks": 94,
+      "failures": 0,
+      "elapsed_seconds": 42.06,
+      "log_sha256": "cf782b3dc0ff6187e2542a4da73244bcbac39f1de68850f60ed0e96b31c68692",
+      "warnings": 0,
+      "other_warnings": [],
+      "windows_exe": false
+    },
+    {
+      "label": "redo-clear-zh",
+      "checks": 41,
+      "failures": 0,
+      "elapsed_seconds": 28.72,
+      "log_sha256": "f11213a7bc75c2132b15dde1e478c230039876c139709c6afc4a001c137adc8f",
+      "warnings": 0,
+      "other_warnings": [],
+      "windows_exe": true
+    },
+    {
+      "label": "redo-long-en",
+      "checks": 111,
+      "failures": 0,
+      "elapsed_seconds": 78.28,
+      "log_sha256": "179f98651bf68d32869b947df0c7728c3f932fcd6d749d35fabcf2a934302cb4",
+      "warnings": 0,
+      "other_warnings": [],
+      "windows_exe": true
+    },
+    {
+      "label": "redo-hold-en",
+      "checks": 1880,
+      "failures": 0,
+      "elapsed_seconds": 100.59,
+      "log_sha256": "5bfd3eefb4c6ee75ba12c3a5da17d5a8680467fc27c9e4cd4cb242e2f4f056a4",
+      "warnings": 396,
+      "other_warnings": [],
+      "windows_exe": false
+    },
+    {
+      "label": "redo-intact-zh",
+      "checks": 1814,
+      "failures": 0,
+      "elapsed_seconds": 98.86,
+      "log_sha256": "ab437fa4f6db09afcd188b3d00e20130646ddda30dfc05f7f9b44d2d6b0dc7c0",
+      "warnings": 396,
+      "other_warnings": [],
+      "windows_exe": false
+    },
+    {
+      "label": "redo-routes-zh",
+      "checks": 85,
+      "failures": 0,
+      "elapsed_seconds": 40.47,
+      "log_sha256": "6ef369d36a9670f5c804888b06fbcf9e14ead91c1a975f784ddcedd0fe3efc6a",
+      "warnings": 56,
+      "other_warnings": [],
+      "windows_exe": false
+    },
+    {
+      "label": "redo-routes-en",
+      "checks": 85,
+      "failures": 0,
+      "elapsed_seconds": 40.58,
+      "log_sha256": "f3038b855168580307a87a317be5e8d96605e0027ad8a45006538be7f8487305",
+      "warnings": 56,
+      "other_warnings": [],
+      "windows_exe": false
+    },
+    {
+      "label": "redo-pan-zh",
+      "checks": 58,
+      "failures": 0,
+      "elapsed_seconds": 25.77,
+      "log_sha256": "bec14dc45e7552420454dabf4fc4f6e191cafc0dfab852e1158abe52c954ba59",
+      "warnings": 17,
+      "other_warnings": [],
+      "windows_exe": false
+    },
+    {
+      "label": "redo-pan-en",
+      "checks": 58,
+      "failures": 0,
+      "elapsed_seconds": 26.01,
+      "log_sha256": "4bb07e578923706276061716e5f995307fa95b59aa92e51e1f90ce059723d351",
+      "warnings": 17,
+      "other_warnings": [],
+      "windows_exe": false
+    },
+    {
+      "label": "redo-claim-zh",
+      "checks": 204,
+      "failures": 0,
+      "elapsed_seconds": 41.68,
+      "log_sha256": "9f6c32fcb8deeea150857211289a6cb7b1e8ca93600c55935add4af1c037038e",
+      "warnings": 36,
+      "other_warnings": [],
+      "windows_exe": false
+    },
+    {
+      "label": "redo-claim-en",
+      "checks": 204,
+      "failures": 0,
+      "elapsed_seconds": 41.66,
+      "log_sha256": "9ed9d0586288f74fb7d903b8d22afe689e46e63d2490fbfaf363aa8eda6a24ac",
+      "warnings": 36,
+      "other_warnings": [],
+      "windows_exe": false
+    },
+    {
+      "label": "redo-transfer-zh",
+      "checks": 2,
+      "failures": 0,
+      "elapsed_seconds": 8.66,
+      "log_sha256": "35530079839586be69ed3a8a1fcd374762b3f8aba19998ef416921e28f793751",
+      "warnings": 0,
+      "other_warnings": [],
+      "windows_exe": false
+    },
+    {
+      "label": "redo-heat-zh",
+      "checks": 103,
+      "failures": 0,
+      "elapsed_seconds": 160.49,
+      "log_sha256": "625444c37e7e3cd29ee1525086bf77e31b0c0f34b00b499de47f90dc551fdc3f",
+      "warnings": 0,
+      "other_warnings": [],
+      "windows_exe": true
+    },
+    {
+      "label": "redo-cold-en",
+      "checks": 90,
+      "failures": 0,
+      "elapsed_seconds": 134.36,
+      "log_sha256": "74d61466f88cf3d1f10c9938165826bf0736ff279000be9ffddfb88271e1dbea",
+      "warnings": 0,
+      "other_warnings": [],
+      "windows_exe": true
+    },
+    {
+      "label": "receipt-resume-en",
+      "checks": 77,
+      "failures": 0,
+      "elapsed_seconds": 45.04,
+      "log_sha256": "63a82fe1684e5c54cb1b933bd571df6b69c2c14223b4b0bd78be970a0ba7ba85",
+      "warnings": 0,
+      "other_warnings": [],
+      "windows_exe": true
+    }
+  ],
+  "checkpoint_recovery": {
+    "ok": true,
+    "source_sha256": "20ab3f0bc5e6d8c45892c0278f706e103f02dc9c4b7b080a14a710ba0a13bc00",
+    "attempt_log_sha256": "9d93bbf7d4fd42ad73680bf299bff83604e9d8a791a53c2acd89ae8d12e8d472",
+    "driver_sha256": "4c16f1a350fe2b07a74ad67e973225efb09fb62eb89f8fa7f79b1cf19ec98e13",
+    "stopped_at": "food_application:1",
+    "first_result": "575 checks, six premature end assertions. Cause not established.",
+    "resumed_to": "food_application:3",
+    "resume_checks": 77,
+    "resume_log_sha256": "63a82fe1684e5c54cb1b933bd571df6b69c2c14223b4b0bd78be970a0ba7ba85",
+    "fresh_replay": "FIVE_DAY_INPUT checks=2056 failures=0"
+  }
+}
