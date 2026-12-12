@@ -85,6 +85,8 @@ func run() -> void:
     journey.path = live_path
     await slide_on_desk(center("Ingredient_0"),center("CookAction"))
     verify(action_count()==2 and filled_vessel("pan") and not filled_vessel("bowl"),"dragging the pieces into the pan adds the actual serving")
+    verify(node("TrialBurner")!=null and node("TrialBoard")==null and node("TrialNote")==null and node("Ingredient_0")==null,
+        "the stove stage keeps the active heat source and clears prep materials and hit targets")
     await shot("ingredients-in-pan")
     await click("CampaignClose")
     await settle(.35)
@@ -94,7 +96,7 @@ func run() -> void:
     await open_trial()
     verify(action_count()==2 and filled_vessel("pan"),"returning restores the stage ready to stir")
     var spoon := center("StirSpoon")
-    var outside := local_on_counter(Vector2(720,114))
+    var outside := local_on_counter(Vector2(1040,47))
     await slide_on_desk(spoon,outside)
     verify(action_count()==2,"a stroke outside the pan puts the spoon back")
     await test_stir(true)
@@ -111,6 +113,9 @@ func run() -> void:
     var button := node("CampaignFinish").get_global_rect()
     verify(not button.intersects(node("TasteBowl").get_global_rect()) and not button.intersects(node("CookReset").get_global_rect()),"the tasting tag leaves the meal uncovered")
     verify(is_equal_approx(button.position.y,node("CookReset").get_global_rect().position.y),"both actions share a baseline")
+    verify(node("TrialPlate").get_global_rect().size.x >= 560 and node("TrialBurner")==null
+        and node("TrialSkillet")==null and node("TrialBoard")==null and node("TrialNote")==null and node("Ingredient_0")==null,
+        "the tasting view centers a full-sized plate and drops the finished station controls")
     await shot("served-to-bowl")
     verify(foley == Array(KitchenPiece.SOUNDS),"the original action sounds play once for each committed action")
     await click("CookReset")
@@ -130,6 +135,7 @@ func run() -> void:
     verify(host.modal.tasted_batch.size()==3 and host.modal.tasted_batch.has("土豆"),"taste remembers this batch only")
     verify(node("RecipeClue_0").get_theme_color("font_color")==node("RecipeClue_1").get_theme_color("font_color") and node("RecipeClue_0").get_theme_color("font_color")!=node("RecipeClue_2").get_theme_color("font_color"),"only the two matches are marked")
     await shot("taste-and-correct")
+    await click("CookReset")
     await click("Ingredient_3")
     await click("Ingredient_2")
     verify(action_count()==0 and host.modal.answer.ingredients.size()==3,"the player can swap food without leaving")
@@ -181,16 +187,20 @@ func test_stir(cancel: bool) -> void:
     await mouse(start,MOUSE_BUTTON_LEFT,true)
     verify(not tool.has_focus() and tool.get_theme_stylebox("hover") is StyleBoxEmpty,
         "the held spoon leaves no rectangular focus or hover tint behind")
-    var points := [Vector2(707,248),Vector2(676,225),Vector2(642,238),Vector2(631,267),Vector2(682,281)]
-    var pan := node("StirSpoon").pan as KitchenPiece
+    var stir := node("StirSpoon")
+    var mouth: Rect2 = stir.pan_mouth
+    var pan := stir.pan as KitchenPiece
+    var anchor: Vector2 = stir.size*.5-stir.spoon.spoon_bowl()
+    var pointer := stir.get_global_transform_with_canvas()
+    var points := [Vector2(.60,.49),Vector2(.52,.34),Vector2(.40,.50),Vector2(.42,.68),Vector2(.55,.64)]
     for point: Vector2 in points:
-        await motion(local_on_counter(point),MOUSE_BUTTON_MASK_LEFT)
+        await motion(pointer*(mouth.position+mouth.size*point+anchor),MOUSE_BUTTON_MASK_LEFT)
     var movement := pan.stirred_offsets
     verify(movement.size()==3 and movement[0].length()>0.2,
         "the cut portions move beneath the spoon during contact")
     verify(movement.size()==3 and not movement[0].is_equal_approx(movement[1]),
         "the firm root and the porous mushroom move by different amounts")
-    var last := local_on_counter(points.back())
+    var last := pointer*(mouth.position+mouth.size*points[-1]+anchor)
     if cancel:
         await mouse(last,MOUSE_BUTTON_RIGHT,true)
         await mouse(last,MOUSE_BUTTON_RIGHT,false)

@@ -8,19 +8,43 @@ const STOCK := ["carrot","mushroom","zucchini","potato","onion"]
 const COUNTER_INK := Color("533e30")
 const SOUNDS := [
     preload("res://modules/restaurant/assets/audio/recorded/chop_02.wav"),
-    preload("res://modules/restaurant/assets/audio/recorded/drop_dry_01.wav"),
+    preload("res://modules/restaurant/assets/audio/recorded/hot_drop_01.wav"),
     preload("res://modules/restaurant/assets/audio/recorded/stir_wood_02.wav"),
     preload("res://modules/restaurant/assets/audio/recorded/serve_01.wav")
 ]
 var role: String
 var resting := false
 var chopped := false
-var filled := false
+var filled := false:
+    set(value):
+        filled = value
+        if role == "burner":set_process(value)
 var stirred := false
 var dish_ingredients: Array[String] = []
 var stirred_offsets: Array[Vector2] = []
 var slide_friction := PackedFloat32Array()
 var settling: Tween
+var flame_time := 0.0
+
+func _ready() -> void:
+    set_process(role == "burner" and filled)
+
+func _process(delta: float) -> void:
+    flame_time += delta
+    queue_redraw()
+
+func pan_opening() -> Rect2:
+    var fitted := FoodArt.fit(TruckArt.texture("skillet"),size*.5,size)
+    return Rect2(fitted.position+fitted.size*Vector2(.073,.238),fitted.size*Vector2(.585,.386))
+
+static func touches_round_surface(footprint: Rect2, point: Vector2) -> bool:
+    return ((point-footprint.get_center())/(footprint.size*.5)).length_squared() <= 1.0
+
+func plate_surface() -> Rect2:
+    var fitted := FoodArt.fit(FoodArt.gear(1),size*.5,size)
+    fitted.size.y *= .60
+    fitted.position.y = (size.y-fitted.size.y)*.5
+    return fitted
 
 func spoon_bowl() -> Vector2:
     var fitted := FoodArt.fit(FoodArt.gear(5),size*.5,size)
@@ -74,14 +98,17 @@ func _draw() -> void:
         "board": texture = TruckArt.texture("board")
         "knife": texture = TruckArt.texture("knife")
         "pan": texture = TruckArt.texture("skillet")
+        "burner": texture = TruckArt.texture("burner")
         "bowl": texture = FoodArt.gear(1)
         "spoon": texture = FoodArt.gear(5)
     if texture == null: return
-    var fitted := FoodArt.fit(texture, size * .5, size)
+    var fitted := plate_surface() if role == "bowl" else FoodArt.fit(texture,size*.5,size)
     if resting:
         match role:
             "board":
                 draw_texture_rect(texture,Rect2(fitted.position+Vector2(2,5),fitted.size),false,Color(.40,.29,.19,.18))
+            "burner":
+                _contact_shadow(fitted.position+fitted.size*Vector2(.50,.98),fitted.size*Vector2(.46,.08))
             "pan":
                 _contact_shadow(fitted.position+fitted.size*Vector2(.37,.78),fitted.size*Vector2(.30,.14))
             "bowl":
@@ -89,11 +116,12 @@ func _draw() -> void:
             "knife":
                 draw_texture_rect(texture,Rect2(fitted.position+Vector2(2,3),fitted.size),false,Color(.36,.26,.19,.32))
     draw_texture_rect(texture,fitted,false)
+    if filled and role == "burner":_draw_burner_flame(fitted)
     if filled and role in ["pan","bowl"]:
         var center := fitted.position + fitted.size * (Vector2(.37,.44) if role == "pan" else Vector2(.5,.46))
         # Keep the same portion easy to recognise when served in the smaller bowl.
-        var span := fitted.size.x * (.40 if role == "pan" else .62)
-        var spacing := span / maxf(3.5,dish_ingredients.size()+.5)
+        var spacing := minf(fitted.size.x*.37/maxf(3.5,dish_ingredients.size()+.5),56.0)
+        var meal_tint := Color("f1daba") if stirred else Color.WHITE
         for layer in 2:
             for index in dish_ingredients.size():
                 var ingredient := Cuts.texture(dish_ingredients[index],"slice",0)
@@ -103,10 +131,25 @@ func _draw() -> void:
                 var angle := (index-1)*(.41 if stirred else .16)+layer*.36
                 var displacement := stirred_offsets[index] if index < stirred_offsets.size() else Vector2.ZERO
                 draw_set_transform(center+offset*spacing+displacement,angle+displacement.x*.026)
-                var box := FoodArt.fit(ingredient,Vector2.ZERO,Vector2.ONE*spacing*1.1)
-                draw_texture_rect(ingredient,box,false)
+                var scale := .86+float(posmod(layer+index*2,4))*.07
+                var box := FoodArt.fit(ingredient,Vector2.ZERO,Vector2(spacing,spacing*.74)*scale)
+                draw_texture_rect(ingredient,box,false,meal_tint)
         draw_set_transform(Vector2.ZERO)
 
+
+func _draw_burner_flame(fitted: Rect2) -> void:
+    # The pan is painted afterward and hides the far side of the ring.
+    var center := fitted.position+fitted.size*Vector2(.50,.434)
+    for band in 2:
+        var ribbon := PackedVector2Array()
+        for index in 25:
+            var u := index/24.0
+            var taper := sin(u*PI)
+            var tip := 5.0+sin(u*41.0+flame_time*10.0)*2.5
+            ribbon.append(center+Vector2((u-.5)*fitted.size.x*.61,-taper*tip*(1.0 if band==0 else .42)))
+        ribbon.append(center+Vector2(fitted.size.x*.305,2))
+        ribbon.append(center+Vector2(-fitted.size.x*.305,2))
+        draw_colored_polygon(ribbon,Color("4894bb") if band==0 else Color("b0d6da"))
 
 func _contact_shadow(center: Vector2, radii: Vector2) -> void:
     draw_set_transform(center+Vector2(1,1),0.0,radii)
