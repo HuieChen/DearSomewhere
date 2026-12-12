@@ -67,8 +67,12 @@ func run()->void:
             var field_sources:Array=host.campaign._presentation_sources()
             var excerpt:String=host.campaign.excerpt_line(host.campaign.current_excerpt())
             verify(excerpt in field_sources and host.campaign.round_question() not in field_sources,"only a real passage, never a suggested route "+j.token())
+            if j.token()=="war_letter:2":
+                verify(("old house number" if english else "旧门牌") in host.campaign.round_question(),"the question can be asked with the letter sealed")
             var before_read:=FileAccess.get_file_as_bytes(j.path)
-            host.campaign._present_letter(j.current_step(),"Theo")
+            # Use each actual speaker, and a possible witness on sorting steps.
+            var person:String=j.current_step().get("speaker","Theo")
+            host.campaign._present_letter(j.current_step(),person)
             await settle(.25)
             verify(not node("CarriedObservationSlip").visible,"no automatic reading on approach "+j.token())
             await click("ReadCarriedObservations")
@@ -77,14 +81,32 @@ func run()->void:
             var field_paper:=node("CarriedObservationSlip")
             verify(field_paper.is_visible_in_tree() and Rect2(0,0,1600,900).encloses(field_paper.get_global_rect()),"field paper is on screen "+j.token())
             verify(first_line.get_line_count()<=3 and first_line.get_line_count()==first_line.get_visible_line_count() and field_paper.get_global_rect().encloses(first_line.get_global_rect()),"field observation fits "+j.token())
+            var note_bounds:=field_paper.get_global_rect()
+            var artwork:=node("PresentEnvelope").get_node("Face").get_child(0) as Control
+            var outside:=artwork.get_global_rect()
+            verify(node("PresentEnvelope").get_global_rect().grow(1).encloses(outside),"whole paper inside the grip "+j.token())
+            verify(outside.end.y+10<=node("LetterAction").get_global_rect().position.y,"clearance below the real artwork "+j.token())
+            verify(note_bounds.end.y<=510 and note_bounds.position.y>=24,"paper clears the lower street "+j.token())
+            for control_name in ["PresentEnvelope","ClosePresentEnvelope","ReadCarriedObservations"]:
+                var button:=node(control_name)
+                verify(not button.get_global_rect().intersects(note_bounds),"notes keep "+control_name+" clear "+j.token())
+            if event.id in ["returned_mayor","cici_forward","music_home"]:await shot("aside-"+event.id)
             var read_text:=first_line.text
             if second_line!=null:
                 var count:int=node("FieldNotes").pages.size()
                 for page_index in count:
-                    verify(second_line.get_line_count()<=3 and second_line.get_line_count()==second_line.get_visible_line_count() and field_paper.get_global_rect().encloses(second_line.get_global_rect()),"each field source fits "+j.token())
+                    verify(second_line.get_line_count()<=4 and second_line.get_line_count()==second_line.get_visible_line_count() and field_paper.get_global_rect().encloses(second_line.get_global_rect()),"each field source fits "+j.token())
                     read_text+=second_line.text
                     if page_index+1<count:await key(KEY_PAGEDOWN)
             verify(read_text.replace(" ","")=="".join(field_sources).replace(" ",""),"every word can be recovered "+j.token())
+            verify(field_paper.get_global_rect()==note_bounds,"paging keeps the same paper bounds "+j.token())
+            await click("PresentEnvelope")
+            var caption:=node("ReceiveLabel") as Label
+            verify(node("OfferToResident").get_global_rect().encloses(caption.get_global_rect()) and Rect2(0,0,1600,900).encloses(caption.get_global_rect()),"tap or drop on the whole label "+j.token())
+            var ink_width:=caption.get_theme_font("font").get_string_size(caption.text,HORIZONTAL_ALIGNMENT_LEFT,-1,caption.get_theme_font_size("font_size")).x
+            verify(ink_width<=caption.size.x-12,"name is not truncated "+j.token())
+            await click("PresentEnvelope")
+            verify(field_paper.is_visible_in_tree() and not node("OfferToResident").visible,"put down restores the paper "+j.token())
             await click("ClosePresentEnvelope")
             await settle(.25)
             verify(not is_instance_valid(host.modal) and FileAccess.get_file_as_bytes(j.path)==before_read,"close without asking or signing "+j.token())
@@ -283,6 +305,14 @@ func run()->void:
     if not await travel("record_store"):quit(1);return
     if not await enter_story_shop("record_store"):quit(1);return
     host.campaign.intercept_actor("record_clerk",true)
+    if not await click("ReadCarriedObservations"):quit(1);return
+    var portrait:=node("ShopResident")
+    var shop_note:=node("CarriedObservationSlip")
+    if not verify(portrait!=null and shop_note!=null and shop_note.is_visible_in_tree(),"compare in front of Xanni"):quit(1);return
+    var shop_face:=portrait.get_global_rect()
+    shop_face.size.y*=.36
+    verify(not shop_face.intersects(shop_note.get_global_rect()) and not shop_face.intersects(node("PresentEnvelope").get_global_rect()),"keep the record seller in view")
+    await shot("record-counter-note")
     if not await click("PresentEnvelope") or not await click("OfferToResident"):quit(1);return
     await settle(.45)
     if not verify(node("ReadDialogue")!=null,"Xanni answers without taking the flyer"):quit(1);return
@@ -454,6 +484,26 @@ func run()->void:
         news[key_id]=true
         j.state.heard_town_news=news
         verify(host.campaign._resident_after_work(actor).is_empty(),"a finished conversation retires "+actor)
+    j.state.day=5
+    j.state.selected="music_home"
+    j.state.events.dog_gift.done=true
+    j.state.events.music_home.collected=true
+    j.state.events.music_home.step=2
+    host.core.state.location="chess_stall"
+    host._world("chess_stall")
+    host.walker.foot.x=host.campaign._anchor("chess_stall")
+    await settle(.7)
+    if not verify(host.campaign.at("chess_stall") and is_instance_valid(host.campaign.supplied_actor),"the actual chess street and raccoon have loaded"):quit(1);return
+    host.campaign.open_current()
+    await settle(.4)
+    var cover:=node("Authored_music_folded")
+    if not verify(cover!=null and node("LetterAction")!=null and j.token()=="music_home:2","card beside the raccoon"):quit(1);return
+    verify(cover.size.y>=370 and (node("LetterAction") as Label).text==("Pick up the card" if english else "拿起贺卡"),"portrait card stays large with its own label")
+    await shot("chess-card")
+    await click("PresentEnvelope")
+    await shot("chess-held")
+    await key(KEY_ESCAPE)
+    verify(not is_instance_valid(host.modal) and j.token()=="music_home:2","putting the card away cannot sign for the raccoon")
     print("LETTER_WAYFINDING ",checks," checks / ",errors.size()," failures")
     host.sound.shutdown()
     host.queue_free()

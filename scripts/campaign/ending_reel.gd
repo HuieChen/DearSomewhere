@@ -1,0 +1,578 @@
+extends Control
+## One transport for paper, memories, subtitles and credits.
+const UI=preload("res://scripts/ui/paper_ui.gd")
+const Closing=preload("res://scripts/campaign/closing_memories.gd")
+const Flight=preload("res://scripts/campaign/ending_flight.gd")
+const Timeline=preload("res://scripts/campaign/ending_timeline.gd")
+const Hand=preload("res://scripts/rebuild/character_handwriting.gd")
+const ROOT:="res://assets/authoring/"
+const FILM:=ROOT+"ending_20261212/"
+const LOFT:=ROOT+"postal_loft_20261205/loft.png"
+const SLEEP:=ROOT+"opening_cover_20261205/loft_bedroom.png"
+const STREET:=ROOT+"streets_20261101/"
+const OFFICE:=ROOT+"post_office_20261120/post_office_base_no_clock.png"
+const PAGE:=ROOT+"opening_20261204/desk_last_frame.webp"
+const MORNING:=STREET+"residential_morning.png"
+const NOON:=STREET+"community_noon.png"
+const PRINTS:=ROOT+"grandma_photos_20261206/"
+const SKY=preload("res://scripts/rebuild/street_clouds.gdshader")
+const Birds=preload("res://scripts/rebuild/street_bird_motion.gd")
+const TABLE:=ROOT+"postal_sorting_20261208/sorting_counter_closeup.png"
+const BOOK:=ROOT+"grandma_notebook_20261205/closed.png"
+const SCREEN:=Rect2(0,0,1600,900)
+var game
+var paused:=false
+var slow:=false
+var away:=false
+var skipped:=false
+var phase:="lift"
+var clock:=0.0
+var index:=-1
+var line:=-1
+var plan:Array=[]
+var words:Array=[]
+var starts:Dictionary={}
+var duration:=0.0
+var desk:Control
+var scenery:Control
+var flight:Flight
+var cards:Control
+var current:Control
+var previous:Control
+var caption:Label
+var fade:TextureRect
+var cover:TextureRect
+var controls:Control
+var pace:Button
+var proceed:Button
+var title:Label
+var comma:Label
+var prepared:Dictionary={}
+var marks:Array=[]
+var primed_credits:=false
+var sound_mark:=0
+var book:Control
+var breezes:Dictionary={}
+var credits_prints:Array[Texture2D]=[]
+var pending_prints:Array[String]=[]
+var pending_masks:Dictionary={}
+var done_masks:Dictionary={}
+const Bitmap=preload("res://scripts/rebuild/authored_bitmap.gd")
+
+func _print_step()->void:
+    if pending_prints.is_empty():return
+    var path:=pending_prints.front() as String
+    if not Bitmap.queued(path):
+        Bitmap.prepare_image(path,false)
+        return
+    if not Bitmap.ready_to_upload(path):return
+    var pixels:=Bitmap.take_image(path,false)
+    pending_prints.pop_front()
+    if not pixels or pixels.is_empty():return
+    if pixels.get_width()>900:
+        pixels.resize(900,maxi(1,roundi(900.0*pixels.get_height()/pixels.get_width())),Image.INTERPOLATE_BILINEAR)
+    credits_prints.append(ImageTexture.create_from_image(pixels))
+
+var detaching:=false
+var opening_stills:Array[String]=[]
+
+# Keep the two opening images with this sheet. Queue them one at a time,
+# never block typing and hand the same node to the player on confirmation.
+func prepare_at_desk(state:Dictionary)->void:
+    mouse_filter=MOUSE_FILTER_IGNORE
+    opening_stills=[LOFT,PRINTS+"childhood_photo.png" if "childhood_photo" in state.evidence else SLEEP]
+    _queue(LOFT)
+    set_process(true)
+
+func _process(_delta:float)->void:
+    if opening_stills.is_empty():
+        set_process(false)
+        return
+    var file:=opening_stills[0]
+    _queue(file)
+    _collect(file)
+    if file not in loading:opening_stills.pop_front()
+
+func leave_desk()->void:
+    detaching=true
+    get_parent().remove_child(self)
+    detaching=false
+
+func _exit_tree()->void:
+    if detaching:return
+    for path in pending_prints:
+        if Bitmap.queued(path):Bitmap.take_image(path,false)
+    for path in pending_masks:
+        if Bitmap.queued(path):Bitmap.take_image(path,false)
+    for key in loading.keys():
+        if ResourceLoader.load_threaded_get_status(key)!=ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+            ResourceLoader.load_threaded_get(key)
+        loading.erase(key)
+var loading:Dictionary={}
+
+func _queue(file:String)->void:
+    if file in prepared or file in loading or file.is_empty() or not ResourceLoader.exists(file):return
+    if ResourceLoader.load_threaded_request(file,"Texture2D")==OK:loading[file]=true
+
+func _collect(file:String)->void:
+    if file not in loading:return
+    var status:=ResourceLoader.load_threaded_get_status(file)
+    if status==ResourceLoader.THREAD_LOAD_IN_PROGRESS:return
+    if status!=ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+        var image:=ResourceLoader.load_threaded_get(file) as Texture2D
+        if image:prepared[file]=image
+    loading.erase(file)
+
+# paragraph, offset within the thought, painting, camera anchor,
+# starting and ending lens, physical print (only when actually collected).
+func _cut(n:int,offset:float,file:String,x:float,z:float,end:float,print_id:="")->void:
+    var at:=float(starts[n])+offset
+    var prop:=""
+    var key:=print_id+"_photo"
+    if key in game.campaign.journey.state.evidence:
+        if print_id=="theo":prop=PRINTS+key+".png"
+        else:
+            file=PRINTS+key+".png"
+            # Fit the actual print, holding enough air above the hairline.
+            z=1.24 if print_id in ["rae","childhood","departure"] else 1.31
+            end=z+.047 if print_id in ["childhood","maya","food_truck"] else z-.041
+            x=.48 if print_id=="childhood" else .52
+    elif print_id=="notebook" and "notebook" in game.campaign.journey.state.evidence:
+        prop=BOOK
+    if not prop.is_empty():
+        file=TABLE
+        x=.5
+        z=1.33
+        end=1.36
+    plan.append([at,file,x,z,end,prop])
+
+func _edit()->void:
+    var locale:String="en" if game.preferences.values.language=="en" else "zh"
+    words=Timeline.CUTS[locale]
+    duration=Timeline.duration(locale)
+    for row:Array in words:
+        if not starts.has(row[0]):starts[row[0]]=row[1]
+    _cut(1,-starts[1],LOFT,.58,1.19,1.04)
+    _cut(2,-.25,SLEEP,.46,1.04,1.10,"childhood")
+    _cut(3,-.76,LOFT,.7,1.48,1.34,"departure")
+    _cut(3,7.0,FILM+"desk.webp",.45,1.02,1.08)
+    _cut(4,-.75,FILM+"shop.webp",.40,1.11,1.04)
+    _cut(5,-1.0,FILM+"dusk.webp",.52,1.03,1.09)
+    _cut(5,6.4,FILM+"night.webp",.52,1.09,1.12)
+    _cut(5,11.05,Closing.NIGHT,.609,1.33,1.33)
+    _cut(6,-1.45,SLEEP,.45,1.0,1.04)
+    _cut(7,-.68,LOFT,.34,1.3,1.14,"young")
+    _cut(7,6.0,PAGE,.49,1.05,1.18)
+    _cut(7,12.7,Closing.NIGHT,.609,1.22,1.31,"rae")
+    _cut(8,-.83,FILM+"shop_light.webp",.39,1.34,1.28)
+    _cut(9,-.8,OFFICE,.25,1.14,1.02)
+    _cut(9,5.3,MORNING,.865,1.15,1.05)
+    _cut(10,-1.0,FILM+"desk.webp",.52,1.16,1.29)
+    _cut(11,-.9,PAGE,.48,1.24,1.04)
+    _cut(12,-1.1,LOFT,.68,1.56,1.51,"notebook")
+    _cut(13,-.8,FILM+"shop_light.webp",.55,1.10,1.01,"maya")
+    _cut(13,6.1,LOFT,.64,1.49,1.35,"theo")
+    _cut(14,-1.2,OFFICE,.753,1.04,1.12)
+    _cut(14,5.1,NOON,.89,1.24,1.03)
+    _cut(15,-.9,MORNING,.306,1.18,1.05)
+    _cut(16,-1.0,NOON,.46,1.1,1.18)
+    _cut(16,5.0,NOON,.891,1.12,1.23,"food_truck")
+    _cut(16,11.3,FILM+"shop.webp",.38,1.22,1.05)
+    _cut(17,-.56,FILM+"shop_light.webp",.41,1.05,1.09)
+    _cut(17,5.8,FILM+"dusk.webp",.53,1.12,1.18)
+    _cut(18,-1.42,Closing.DUSK,.609,1.28,1.0)
+
+func _prepare(i:int)->void:
+    if i>=plan.size():return
+    for column in [1,5]:
+        var file:String=plan[i][column]
+        if file.is_empty() or prepared.has(file):continue
+        _queue(file)
+        _collect(file)
+
+# Use the same painted sky, bird anchors, exclusion masks and motion
+# as the player's walk. The film clock also holds the clouds on pause.
+func _sky(file:String,tex:Texture2D)->void:
+    var family:="community" if file==NOON else "residential"
+    var path:=Birds.MASK_ROOT+family+"_cloud_clearance.png"
+    if not FileAccess.file_exists(path):return
+    if path not in done_masks:
+        if path not in pending_masks:
+            Bitmap.prepare_image(path,false)
+            pending_masks[path]=true
+            return
+        if not Bitmap.ready_to_upload(path):return
+        var pixels:=Bitmap.take_image(path,false)
+        pending_masks.erase(path)
+        if not pixels or pixels.is_empty():return
+        done_masks[path]=ImageTexture.create_from_image(pixels)
+    var material:=ShaderMaterial.new()
+    material.shader=SKY
+    material.set_shader_parameter("next_art",tex)
+    material.set_shader_parameter("community_sky",family=="community")
+    material.set_shader_parameter("clearance",done_masks[path])
+    var period:=1 if file==NOON else (2 if file==Closing.DUSK else 0)
+    Birds.apply(material,family,period,period)
+    material.set_shader_parameter("motion_strength",.83)
+    breezes[file]=material
+
+func _open_diary()->void:
+    # Reuse the read-only leaf compositor without tab, button, unlock
+    # or excerpt state. No unrevealed text is rendered for a closed clasp.
+    var state:Dictionary=game.campaign.journey.state
+    if not state.evidence.has("notebook") or not state.flags.get("journal_clasp_released",false):return
+    var reader=load("res://scripts/campaign/grandma_notebook.gd").new()
+    reader._host=game
+    reader.process_mode=PROCESS_MODE_DISABLED
+    reader.mouse_filter=MOUSE_FILTER_IGNORE
+    reader.name="ReadNotebook"
+    UI.place(reader,self,SCREEN)
+    reader.hide()
+    var size_on_table:=Vector2(1200.0,1200.0*reader.OPEN.get_height()/reader.OPEN.get_width())
+    reader._art=UI.texture(reader,"",Rect2((SCREEN.size-size_on_table)*.5,size_on_table))
+    reader._leaf=Closing.layer(reader,"JournalLeafContent")
+    reader._render_page()
+    reader.pivot_offset=SCREEN.get_center()
+    reader.position=Vector2(0,-60)
+    reader.rotation=-.038
+    book=reader
+
+func _change(i:int)->void:
+    var row:Array=plan[i]
+    if previous:previous.queue_free()
+    previous=current
+    current=Closing.layer(scenery,"View%d"%i)
+    var tex:Texture2D=prepared.get(row[1],prepared.get(LOFT))
+    if tex==null:tex=Flight.BACK
+    current.set_meta("planned_texture",tex==prepared.get(row[1]))
+    var photo:=Closing.photo(current,tex)
+    photo.size=tex.get_size()*maxf(1600.0/tex.get_width(),900.0/tex.get_height())
+    photo.stretch_mode=TextureRect.STRETCH_SCALE
+    photo.texture_filter=TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+    if breezes.has(row[1]):
+        var sky:=Closing.photo(photo,tex,Rect2(Vector2.ZERO,photo.size))
+        sky.name="Tide"
+        sky.stretch_mode=TextureRect.STRETCH_SCALE
+        sky.material=breezes[row[1]]
+    if row[1]==TABLE:photo.self_modulate=Color(.92,.87,.79)
+    var prop:Texture2D=prepared.get(row[5])
+    if row[5]==BOOK and book:
+        book.reparent(current,false)
+        book.show()
+    elif prop:
+        photo.self_modulate=Color(.98,.96,.94)
+        var card:=Closing.photo(current,prop,Rect2(310,64,980,622))
+        card.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+        card.pivot_offset=card.size*.5
+        card.rotation=-.047
+        var shadow:=card.duplicate() as TextureRect
+        shadow.self_modulate=Color(.13,.09,.055,.32)
+        shadow.position+=Vector2(3,9)
+        current.add_child(shadow)
+        current.move_child(shadow,1)
+    for file in prepared.keys():
+        if file!=LOFT and file not in row and (i+1==plan.size() or file not in plan[i+1]):prepared.erase(file)
+    index=i
+
+func _pan(item:Control,i:int,t:float)->void:
+    var row:Array=plan[i]
+    var end:float=plan[i+1][0]+1.2 if i+1<plan.size() else duration
+    var u:=smoothstep(row[0],end,t)
+    var frame:TextureRect=item.get_child(0)
+    frame.scale=Vector2.ONE*lerpf(row[3],row[4],u)
+    var extent:=frame.size*frame.scale
+    var height_bias:=.48
+    if str(row[1]).begins_with(PRINTS):
+        height_bias=.39 if row[1]!=PRINTS+"food_truck_photo.png" else .57
+    elif row[1]==PAGE:height_bias=.98
+    frame.position=Vector2(clampf(800.0-extent.x*float(row[2]),1600.0-extent.x,0.0),(900.0-extent.y)*height_bias)
+    if frame.has_node("Tide"):frame.get_node("Tide").material.set_shader_parameter("weather_time",t)
+    if item.has_node("ReadNotebook"):
+        item.get_node("ReadNotebook").scale=Vector2.ONE*(.80+.026*u)
+    elif item.get_child_count()==3:
+        for k in [1,2]:item.get_child(k).scale=Vector2.ONE*(1.0+.034*u)
+
+func _image(t:float)->void:
+    if index+1<plan.size() and t>=plan[index+1][0]:
+        _prepare(index+1)
+        _change(index+1)
+    if index+1<plan.size() and t>=plan[index+1][0]-5.0:_prepare(index+1)
+    if index+1<plan.size():
+        var upcoming:String=plan[index+1][1]
+        if upcoming in [MORNING,NOON,Closing.DUSK] and not breezes.has(upcoming) and prepared.has(upcoming):
+            _sky(upcoming,prepared[upcoming])
+    _pan(current,index,t)
+    if previous:
+        var age:float=t-plan[index][0]
+        var span:=1.15
+        var old:String=plan[index-1][1]
+        if (old==FILM+"night.webp" and plan[index][1]==Closing.NIGHT) or (old==FILM+"shop.webp" and plan[index][1]==FILM+"shop_light.webp"):
+            span=1.39
+        elif plan[index][1]==TABLE:span=.8
+        elif old==TABLE:span=.91
+        current.modulate.a=smoothstep(0,span,age)
+        if age<span:_pan(previous,index-1,t)
+        else:
+            previous.queue_free()
+            previous=null
+
+func _titles()->void:
+    var grad:=Gradient.new()
+    grad.offsets=PackedFloat32Array([0,.42,.79,1])
+    grad.colors=PackedColorArray([Color("1c141400"),Color("20171b22"),Color("18131a98"),Color("170f188a")])
+    var mask:=GradientTexture2D.new()
+    mask.gradient=grad
+    mask.width=2
+    mask.height=384
+    mask.fill_to=Vector2.DOWN
+    fade=Closing.photo(cards,mask,Rect2(0,450,1600,450))
+    fade.stretch_mode=TextureRect.STRETCH_SCALE
+    caption=Closing.ink(cards,"AnnesVoice","",Rect2(128,707,1344,128),35,true)
+    caption.add_theme_color_override("font_color",Color("fff9ea"))
+    caption.add_theme_constant_override("line_spacing",4)
+    var stock:=AtlasTexture.new()
+    stock.atlas=Flight.BACK
+    stock.region=Rect2(246,158,572,410)
+    cover=Closing.photo(cards,stock)
+    cover.modulate.a=0
+    title=Closing.ink(cover,"Salutation","Dear Somewhere",Rect2(0,355,1600,180),114)
+    comma=Closing.ink(cover,"Comma",",",Rect2(0,355,70,180),114)
+    for item:Label in [title,comma]:
+        item.add_theme_font_override("font",Hand.LATIN)
+        item.add_theme_color_override("font_color",Color("594338"))
+        item.add_theme_color_override("font_shadow_color",Color.TRANSPARENT)
+    comma.position.x=800+Hand.LATIN.get_string_size(title.text,HORIZONTAL_ALIGNMENT_LEFT,-1,114).x*.5-25
+    title.modulate.a=0
+    comma.modulate.a=0
+
+func _subtitle(t:float)->void:
+    if line+1<words.size() and t>=words[line+1][1]:
+        line+=1
+        caption.text=words[line][3]
+        var widest:=0.0
+        for fragment in caption.text.split("\n"):
+            widest=maxf(widest,UI.ACTION_FONT.get_string_size(fragment,HORIZONTAL_ALIGNMENT_LEFT,-1,35).x)
+        caption.add_theme_font_size_override("font_size",mini(35,floori(35.0*1328/maxf(widest,1.0))))
+        caption.size=Vector2(1344,128)
+    if line<0:return
+    var row:Array=words[line]
+    caption.modulate.a=smoothstep(row[1],row[1]+.57,t)*(1-smoothstep(row[2]-.46,row[2],t))
+    fade.modulate.a=1.0-smoothstep(duration-3.68,duration-2.7,t)
+    if t>=starts[18]-.65:
+        flight.visible=true
+        flight.recede(clampf(inverse_lerp(starts[18]-.65,duration-1.56,t),0.0,1.0))
+
+func _mix(t:float)->void:
+    var weight:=.66+.21*smoothstep(starts[13]-1.0,starts[13]+5.2,t)
+    for id in [6,12]:
+        weight-=.35*(smoothstep(starts[id]-2.8,starts[id],t)-smoothstep(starts[id+1]-.4,starts[id+1]+2.7,t))
+    weight*=smoothstep(-3.6,3.0,t)*(1-smoothstep(starts[19],duration-3.2,t))
+    # Leave a breath between the two familiar motifs. Their natural loops
+    # and level controls stay on the original Music bus.
+    var guitar:float=(smoothstep(starts[7],starts[7]+4.6,t)-smoothstep(starts[10]-4.4,starts[10],t))
+    guitar+=smoothstep(starts[14]-.8,starts[14]+4,t)-smoothstep(starts[18]-3.8,starts[18],t)
+    weight*=1.0-(smoothstep(starts[7]-4,starts[7],t)-smoothstep(starts[10],starts[10]+3.3,t))
+    weight*=1.0-(smoothstep(starts[14]-4.8,starts[14]-.8,t)-smoothstep(starts[18],starts[18]+4.2,t))
+    game.stage.set_meta("score_gain",weight)
+    var coast:bool=(t>=starts[5]-.85 and t<starts[6]) or (t>=starts[8]-.8 and t<starts[9]) or t>starts[18]-1.2
+    var town:bool=t>=starts[14]-.72 and t<starts[18]-1.2
+    game.sound.score_beds(-24 if coast else -37,-29 if coast and t<duration-4 else -76,-74 if coast or town else -34,-32 if town else -78,guitar*.78)
+
+func _menu()->void:
+    controls=Closing.layer(self,"PauseReading")
+    var paper=UI.paper_leaf(controls,Rect2(585,293,430,303))
+    paper.mouse_filter=MOUSE_FILTER_STOP
+    proceed=UI.paper_action(controls,game._tr("继续","Resume"),Rect2(617,323,366,70),_pause.bind(false))
+    proceed.name="ResumeReading"
+    pace=UI.paper_action(controls,"",Rect2(617,410,366,70),_pace)
+    pace.name="ReadingPace"
+    var button:=UI.paper_action(controls,game._tr("跳过动画（信已保存）","Skip animation · Letter saved"),Rect2(617,497,366,70),_skip)
+    button.name="SkipFilm"
+    for b in [button,proceed]:UI.fit_action(b,23)
+    _update_pace()
+    controls.hide()
+
+func _update_pace()->void:
+    pace.text=game._tr("恢复正常速度","Normal reading speed") if slow else game._tr("慢些读","Read more slowly")
+    UI.fit_action(pace,23)
+
+func _pace()->void:
+    slow=not slow
+    _update_pace()
+
+func _pause(value:bool)->void:
+    paused=value
+    controls.visible=paused
+    if paused:proceed.grab_focus()
+    game.sound.hold_ending(value or away)
+
+func _skip()->void:
+    skipped=true
+    game.stage.set_meta("skip_closing",true)
+    _pause(false)
+
+func _notification(what:int)->void:
+    if not is_instance_valid(controls):return
+    if what==NOTIFICATION_WM_WINDOW_FOCUS_OUT or what==NOTIFICATION_WM_WINDOW_FOCUS_IN:
+        away=what==NOTIFICATION_WM_WINDOW_FOCUS_OUT
+        game.sound.hold_ending(paused or away)
+
+func accept_input(e:InputEvent)->bool:
+    if skipped or not is_instance_valid(controls) or away:return true
+    if e is InputEventKey and e.pressed and not e.echo:
+        if e.keycode in [KEY_ESCAPE,KEY_SPACE]:
+            _pause(not paused)
+            return true
+        if paused and e.keycode==KEY_S:
+            _skip()
+            return true
+    if e is InputEventMouseButton and e.pressed and e.button_index==MOUSE_BUTTON_LEFT and not paused and (phase!="lift" or clock>.68):
+        _pause(true)
+        return true
+    return not paused
+
+func _dt()->float:
+    return 0.0 if paused or away else minf(get_process_delta_time(),.1)
+
+func _launch()->void:
+    for field in [desk.editor,desk.address]:
+        field.release_focus()
+        field.deselect()
+        field.placeholder_text=""
+    var tools:Array=[desk.title_label,desk.notice,desk.finish_button,desk.surface.get_node("CampaignClose"),desk.area.get_node("WritingTools")]
+    if is_instance_valid(desk.recording):tools.append(desk.recording)
+    if desk.has_node("BesideLetter"):
+        for button in desk.get_node("BesideLetter").find_children("*","Button",true,false):
+            if button.name!="TurnDeskPhoto":tools.append(button)
+    marks=[[.77,"letter_lift"],[1.48,"letter_fold"],[2.20,"sheet_turn"],[3.07,"letter_fold"],[4.42,"letter_slide"]]
+    var captured:=false
+    while clock<7.5 and not skipped:
+        await get_tree().process_frame
+        clock+=_dt()
+        _prepare(0)
+        _prepare(1)
+        if not captured:
+            for tool in tools:
+                if is_instance_valid(tool):tool.modulate.a=1-smoothstep(0.0,.58,clock)
+            if clock>=.62 and not paused and not away:
+                if DisplayServer.get_name()!="headless":await RenderingServer.frame_post_draw
+                flight.take_paper(desk)
+                desk.surface.hide()
+                flight.show()
+                captured=true
+        if captured:flight.pose(clock)
+        if sound_mark<marks.size() and clock>=marks[sound_mark][0]:
+            game.sound.play(marks[sound_mark][1],-7.0)
+            sound_mark+=1
+        if clock>3.8:
+            game.sound.score_beds(-24,-55,-37,-70)
+            game.stage.set_meta("score_gain",.28*smoothstep(3.9,7.5,clock))
+        if clock>=5.75:
+            cover.modulate.a=smoothstep(5.75,6.56,clock)*(1-smoothstep(6.62,7.5,clock))
+            if clock>=6.57:
+                if LOFT in loading:
+                    clock=6.57
+                    continue
+                if index<0:_image(0.0)
+                flight.hide()
+                scenery.show()
+                desk.hide()
+    if skipped:return
+    desk.queue_free()
+    desk=null
+
+func uncover(_from_dark:bool,_delay:float,span:float)->void:
+    var age:=0.0
+    while age<span:
+        await get_tree().process_frame
+        age+=_dt()
+        cards.modulate.a=1-smoothstep(0,span,age)
+        scenery.modulate.a=cards.modulate.a
+        flight.modulate.a=cards.modulate.a
+    cards.hide()
+    scenery.hide()
+    flight.hide()
+
+func play(owner_node,letter:Control)->void:
+    game=owner_node
+    desk=letter
+    clip_contents=true
+    mouse_filter=MOUSE_FILTER_IGNORE
+    _edit()
+    pending_prints=Closing.print_files(game)
+    _prepare(0)
+    _prepare(1)
+    scenery=Closing.layer(self,"MemoryViews")
+    scenery.hide()
+    flight=Flight.new()
+    flight.name="FoldedPage"
+    add_child(flight)
+    flight.hide()
+    cards=Closing.layer(self,"CaptionLayer")
+    _titles()
+    fade.modulate.a=0
+    _menu()
+    var replay:=desk==null
+    if not replay:
+        await _launch()
+    else:
+        cover.modulate.a=1
+        while LOFT in loading and not skipped:
+            _prepare(0)
+            await get_tree().process_frame
+    if not skipped:
+        if index<0:_image(0)
+        fade.modulate.a=1
+        scenery.show()
+        phase="memories"
+        clock=0
+        while clock<duration and not skipped:
+            await get_tree().process_frame
+            clock+=_dt()*(.75 if slow else 1.0)
+            if not is_instance_valid(book) and clock>starts[11] and clock<starts[11]+.3 and not has_meta("book_prepared"):
+                set_meta("book_prepared",true)
+                _open_diary()
+            if clock>2.5:_print_step()
+            if clock>=duration-8 and not primed_credits:
+                Closing.prepare()
+                primed_credits=true
+            _image(clock)
+            _subtitle(clock)
+            _mix(clock)
+            if replay:cover.modulate.a=1-smoothstep(0,.92,clock)
+    if not skipped:
+        phase="title"
+        clock=0
+        while clock<6.08 and not skipped:
+            await get_tree().process_frame
+            clock+=_dt()
+            cover.modulate.a=smoothstep(0,1.18,clock)
+            title.modulate.a=smoothstep(1.15,2.07,clock)
+            comma.modulate.a=smoothstep(1.56,2.48,clock)
+            game.stage.set_meta("score_gain",.84*smoothstep(.5,5.8,clock))
+    phase="credits"
+    if skipped:
+        if primed_credits:Closing.cancel_preparation()
+        # Fade the actual, paused frame. Do not briefly flash a second scene
+        # when the user has chosen to skip both the reel and credits.
+        var veil:=ColorRect.new()
+        veil.color=Color.BLACK
+        veil.name="ClosingBlack"
+        veil.modulate.a=0
+        UI.place(veil,game.stage,SCREEN)
+        var gain:float=game.stage.get_meta("score_gain",0.0)
+        var age:=0.0
+        game.sound.score_beds(-42,-68,-80,-80)
+        while age<.68:
+            await get_tree().process_frame
+            age+=_dt()
+            veil.modulate.a=smoothstep(0,.68,age)
+            game.stage.set_meta("score_gain",gain*(1-veil.modulate.a))
+        if is_instance_valid(desk):desk.queue_free()
+        game.stage.set_meta("closing_finished",true)
+        game.stage.set_meta("closing_score",false)
+        return
+    game.sound.score_beds(-31,-28,-80,-80)
+    _pause(false)
+    prepared.clear()
+    await Closing.play(game,self)

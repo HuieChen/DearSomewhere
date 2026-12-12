@@ -483,7 +483,7 @@ func verify_counter_cleanup(view: Control, locale: String) -> void:
 	if carrot.get_parent() != world._foods: return
 	await pointer(view, carrot.position, "move")
 	await pointer(view, carrot.position, "down")
-	check(world._dragging and world._held == carrot, "board carrot can be carried to the return tab")
+	check(world._pressed_food == carrot and world._held == null and carrot.get_meta("on_board", false), "pressing the board carrot reserves it without lifting")
 	await pointer(view, tab.get_global_rect().position + Vector2(16, 12), "up")
 	check(world._held == null and game._stock_bodies.get("carrot") == carrot, "a fast release near the left edge uses the visible paper tab")
 	await create_timer(.1).timeout
@@ -523,11 +523,12 @@ func verify_pan_transfer(view: Control, locale: String) -> void:
 	check(found_edge, "a press just outside a cut edge can still catch the slice")
 	await pointer(view, grip, "move")
 	await pointer(view, grip, "down")
+	check(world._held == null and world._drag_group.is_empty(), "pressing a cut piece does not move the batch")
+	await pointer(view, grip - Vector2(0, 160), "move")
 	check(pieces.has(world._held) and world._drag_group.size() == 1, "a real board pickup carries both cut pieces")
 	if not pieces.has(world._held): return
 	var pan = world.pan
 	var raised: Vector2 = pan.point(Vector2(810, 498))
-	await pointer(view, grip - Vector2(0, 160), "move")
 	await create_timer(.4).timeout
 	await pointer(view, raised, "move")
 	await create_timer(.75).timeout

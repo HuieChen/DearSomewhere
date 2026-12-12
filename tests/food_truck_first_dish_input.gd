@@ -324,12 +324,15 @@ func chop_and_transfer(view: Control) -> bool:
 	if not pickup.is_finite():return false
 	await pointer(view,pickup,"move")
 	await pointer(view,pickup,"down")
+	await pointer(view,pickup+Vector2(3,-3),"up")
+	check(w._held == null and w._drag_group.is_empty() and pieces.all(func(p): return p.get_meta("on_board",false) and not p.get_meta("batch_carried",false)), "a tap leaves both slices on the board")
+	await pointer(view,pickup,"down")
+	await pointer(view,pickup-Vector2(0,160),"move")
 	check(pieces.has(w._held) and w._drag_group.size()==1,"the visible cut piece picks up the batch")
 	if not pieces.has(w._held):return false
 	check(view.kitchen._first_dish_step() == view.kitchen._word("把切好的菜带进锅，或再拿一种。"),"picked-up slices prompt a transfer rather than another cut")
 	var raised: Vector2 = w.pan.point(Vector2(810,498))
 	var opening: Vector2 = w.pan.point(Vector2(810,597))
-	await pointer(view,pickup-Vector2(0,160),"move")
 	await create_timer(.4).timeout
 	await pointer(view,raised,"move")
 	check(view.kitchen._first_dish_hint == view.kitchen._word("把切好的菜带进锅，或再拿一种。"),"the updated footer follows the cut food in transit")

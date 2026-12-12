@@ -181,6 +181,24 @@ func _ready() -> void:
 		var leaves:=AudioStreamOggVorbis.load_from_file(ROOT+"leaves_soft_cc0.ogg")
 		leaves.loop=true;leaf_player.stream=leaves;leaf_player.volume_db=-80;leaf_player.play()
 
+# Distant beds are the same gain-smoothed players used throughout Solmere.
+var _closing_guitar:=0.0
+var _closing_paused:=false
+
+func hold_ending(held:bool)->void:
+	if location_id!="ending_still":return
+	_closing_paused=held
+	if is_instance_valid(emotional_music):emotional_music.stream_paused=held
+	if is_instance_valid(music):music.stream_paused=held
+
+func score_beds(wind:float,sea:float,room:float,town:float,guitar:=0.0)->void:
+	if location_id!="ending_still":return
+	_closing_guitar=guitar
+	_targets["wind_bed.ogg"]=db_to_linear(wind)
+	_targets["sea_bed.ogg"]=db_to_linear(sea)
+	_targets["room_bed.ogg"]=db_to_linear(room)
+	_targets["town_bed.ogg"]=db_to_linear(town)
+
 func set_weather(wind:float,swell:float,foliage:float)->void:
 	_weather_wind=clampf(wind,0.0,1.0)
 	_weather_swell=clampf(swell,0.0,1.0)
@@ -227,11 +245,13 @@ func _mix_emotional(delta: float, listening: bool) -> float:
 	var owner := _emotional_owner.get_ref() as Node if _emotional_owner else null
 	var active:bool = is_instance_valid(owner) and not owner.get_meta("closing_finished",false) and owner.is_inside_tree() and not owner.is_queued_for_deletion() and not _opening_active
 	_emotional_mix = move_toward(_emotional_mix, 1.0 if active else 0.0, delta / (1.8 if active else 2.4))
-	var remaining := 4.0 if _closing_score_active() else emotional_music.stream.get_length() - emotional_music.get_playback_position()
+	var playing_at:=emotional_music.get_playback_position()
+	var remaining:=emotional_music.stream.get_length()-playing_at
 	var weight := smoothstep(0.0, 1.0, _emotional_mix) * smoothstep(0.0, 3.0, remaining)
+	if _closing_score_active():weight*=smoothstep(0.0,1.1,playing_at)
 	var duck := 0.0 if recorder_focus or recorder_playback else (0.06 if listening else 1.0)
 	_emotional_duck = lerpf(_emotional_duck, duck, 1.0 - exp(-delta * 7.0))
-	emotional_music.volume_db = linear_to_db(maxf(0.0001, db_to_linear(-13.0) * weight * _emotional_duck))
+	emotional_music.volume_db = linear_to_db(maxf(0.0001, db_to_linear(-13.0) * weight * _emotional_duck * float(owner.get_meta("score_gain",1.0) if is_instance_valid(owner) else 1.0)))
 	if not active and is_zero_approx(_emotional_mix):emotional_music.stop()
 	return weight
 
@@ -248,6 +268,9 @@ func _sync_score() -> void:
 func set_location(id: String, at_minute: int = 540, inside: bool = false) -> void:
 	var entering_cover := _configured and location_id != "title" and id == "title"
 	var changed: bool = not _configured or id != location_id or inside != indoors
+	if changed and location_id=="ending_still":
+		hold_ending(false)
+		_closing_guitar=0.0
 	location_id = id
 	_sync_score()
 	indoors = inside
@@ -638,14 +661,15 @@ func _process(delta: float) -> void:
 		_bed_gains[file] = current
 		(_beds[file] as AudioStreamPlayer).volume_db = linear_to_db(maxf(current, 0.0001))
 	if is_instance_valid(leaf_player):
-		var leaf_gain:=db_to_linear(-32.0)*_weather_foliage*lerpf(.10,1.0,_weather_wind) if not indoors and location_id!="title" else 0.0
+		var leaf_gain:=db_to_linear(-32.0)*_weather_foliage*lerpf(.10,1.0,_weather_wind) if not indoors and location_id not in ["title","ending_still"] else 0.0
 		leaf_gain *= bed_level
 		if recorder_focus:leaf_gain*=.16
 		var now:=db_to_linear(leaf_player.volume_db)
 		leaf_player.volume_db=linear_to_db(maxf(.0001,lerpf(now,leaf_gain,1.0-exp(-delta*4.0))))
 	var target_music: float = db_to_linear(-18.0 if _quiet or focused else -12.0)
 	target_music *= 1.0 - _mix_emotional(delta, story_listening)
-	if _opening_active or location_id in ["title", "ending_still"]:target_music=0.0
+	if location_id=="ending_still":target_music=db_to_linear(-16.0)*_closing_guitar
+	if _opening_active or location_id=="title":target_music=0.0
 	if story_listening:target_music*=0.06
 	if recorder_focus:target_music=0.0
 	var ambient_index:=AudioServer.get_bus_index(AMBIENT_BUS)
@@ -654,7 +678,7 @@ func _process(delta: float) -> void:
 	if ambient_index>=0:AudioServer.set_bus_volume_db(ambient_index,linear_to_db(maxf(.0001,_ambience_volume*_playback_duck)))
 	_music_gain = move_toward(_music_gain,0.0,delta*db_to_linear(-12.0)/.35) if recorder_focus else lerpf(_music_gain, target_music, 1.0 - exp(-delta * (8.0 if story_listening else 1.3)))
 	if music:
-		music.stream_paused=recorder_focus and _music_gain<=0.0
+		music.stream_paused=_closing_paused or (recorder_focus and _music_gain<=0.0)
 		music.volume_db=linear_to_db(maxf(_music_gain,0.0001))
 	_menu_gain=lerpf(_menu_gain,db_to_linear(-15.0) if _settings_mode else 0.0,1.0-exp(-delta*3.0))
 	if is_instance_valid(menu_music):

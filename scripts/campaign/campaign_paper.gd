@@ -83,7 +83,9 @@ var draft_save:Timer
 var draft_fade:Tween
 const DeskPhoto=preload("res://scripts/ui/letter_side_photo.gd")
 var editor:TextEdit
-var recipient:OptionButton
+var address:LineEdit
+var stock_rect:Rect2
+var addressee_buttons:Array[Button]=[]
 var locked:=false
 var unfolded_music_card := true
 var last_save_notice := ""
@@ -2599,39 +2601,54 @@ func _anne_hand()->Font:
     return LetterInk.Hand.LATIN if controller.host.preferences.values.language=="en" else LetterInk.Hand.MARKER
 
 func _writing()->void:
+    if not has_node("ReadyToFold"):
+        var reel:=preload("res://scripts/campaign/ending_reel.gd").new()
+        reel.name="ReadyToFold"
+        add_child(reel)
+        reel.prepare_at_desk(controller.journey.state)
     if is_instance_valid(draft_save):
         draft_save.stop()
         draft_save.queue_free()
-    title_label.hide()
+    title_label.text=_tr("今天，你想给谁写一封信？","Who would you like to write to today?")
+    title_label.show()
+    title_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+    title_label.add_theme_font_size_override("font_size",28)
+    title_label.size=Vector2(area.size.x-284,56)
+    title_label.position=Vector2(area.position.x,28)
+    title_label.add_theme_stylebox_override("normal",UI.label_stock(Color("f6ead4"),Vector2(14,4)))
+    title_label.add_theme_color_override("font_color",Color("534739"))
+    title_label.add_theme_constant_override("outline_size",0)
+    title_label.add_theme_color_override("font_shadow_color",Color.TRANSPARENT)
     var main_width:=area.size.x-284
     var sidebar_x:=main_width+22.0
     var sidebar_width:=area.size.x-sidebar_x
     var sidebar:=Control.new()
     UI.place(sidebar,area,Rect2(sidebar_x,4,sidebar_width,area.size.y-8))
-    AuthoredMail.place(sidebar,"zhou_address",Rect2(0,0,sidebar_width,150))
-    _caption(sidebar,controller.host._tr("收件人","To"),Rect2(65,23,sidebar_width-83,36),22,Color("634f3a")).name="RecipientCaption"
-    recipient=OptionButton.new()
-    recipient.name="LetterRecipient"
-    UI.place(recipient,sidebar,Rect2(16,65,sidebar_width-32,50))
-    UI.apply_button_style(recipient)
-    UI.apply_stationery_action(recipient,false)
-    var popup:=recipient.get_popup()
-    popup.add_theme_constant_override("v_separation",9)
-    for i:int in step.recipients.size():
-        recipient.add_item(_recipient_label(step,i))
-    var previous:String=str(answer.get("recipient",step.recipients[0]))
-    recipient.select(maxi(0,step.recipients.find(previous)))
-    answer.recipient=step.recipients[recipient.selected]
-    recipient.item_selected.connect(func(index:int):
-        answer.recipient=step.recipients[index]
-        sound.play("paper")
-        _draft_changed())
+    sidebar.name="WritingTools"
+    addressee_buttons.clear()
+    var old:=str(answer.get("recipient",""))
+    if not answer.has("address"):
+        var legacy_index:int=step.recipients.find(old)
+        answer.address=_recipient_label(step,legacy_index) if legacy_index>=0 else old
+        answer.self_addressed=false
+    UI.paper_leaf(sidebar,Rect2(12,5,sidebar_width-24,148)).name="AddressStock"
+    for i in 2:
+        var button:=UI.paper_action(sidebar,_tr("写给自己","Myself") if i==0 else _tr("写给其他人","Someone else"),Rect2(24,17+65*i,sidebar_width-48,56),_choose_address.bind(i==0))
+        button.name="ForMyself" if i==0 else "ForSomeone"
+        UI.fit_action(button,23)
+        addressee_buttons.append(button)
 
     editor=TextEdit.new()
     editor.name="LetterText"
     editor.accessibility_name=title_label.text
     editor.wrap_mode=TextEdit.LINE_WRAPPING_BOUNDARY
-    editor.add_theme_font_override("font",_anne_hand())
+    var face:=FontVariation.new()
+    face.base_font=_anne_hand()
+    face.fallbacks=[LetterInk.Hand.PEN,LetterInk.Hand.FALLBACK]
+    editor.add_theme_font_override("font",face)
+    editor.caret_blink=true
+    editor.scroll_fit_content_height=false
+    editor.context_menu_enabled=true
     editor.add_theme_font_size_override("font_size",26)
     editor.add_theme_color_override("font_color",Color("534739"))
     editor.add_theme_color_override("font_placeholder_color",Color("887863"))
@@ -2645,11 +2662,33 @@ func _writing()->void:
     var stationery:=StyleBoxEmpty.new()
     stationery.content_margin_left=41
     stationery.content_margin_right=41
-    stationery.content_margin_top=32
+    stationery.content_margin_top=5
     stationery.content_margin_bottom=24
     editor.add_theme_stylebox_override("normal",stationery)
     editor.add_theme_stylebox_override("focus",stationery)
-    editor.placeholder_text=controller.host._tr("写给……","Dear…")
+    stock_rect=letter_bounds
+    address=LineEdit.new()
+    address.name="LetterAddressee"
+    address.accessibility_name=_tr("称呼","Addressee")
+    address.placeholder_text=_tr("写给……","To…")
+    address.text=str(answer.address)
+    for state_name:String in ["normal","focus","read_only"]:
+        address.add_theme_stylebox_override(state_name,StyleBoxEmpty.new())
+    address.add_theme_font_override("font",face)
+    address.add_theme_font_size_override("font_size",27)
+    address.add_theme_color_override("font_color",Color("534739"))
+    address.add_theme_color_override("font_placeholder_color",Color("887863"))
+    address.add_theme_color_override("font_uneditable_color",Color("534739"))
+    address.add_theme_color_override("caret_color",Color("534739"))
+    editor.add_theme_color_override("caret_color",Color("534739"))
+    UI.place(address,area,Rect2(letter_bounds.position+Vector2(41,16),Vector2(letter_bounds.size.x-82,48)))
+    address.text_changed.connect(func(value:String):
+        answer.address=value
+        _draft_changed())
+    address.text_submitted.connect(func(_value:String):editor.grab_focus())
+    letter_bounds.position.y+=66
+    letter_bounds.size.y-=66
+    editor.placeholder_text=""
     editor.text=str(answer.get("text",""))
     UI.place(editor,area,letter_bounds)
     draft_save=Timer.new()
@@ -2660,16 +2699,17 @@ func _writing()->void:
     editor.text_changed.connect(func():
         answer.text=editor.text
         _draft_changed())
+    _address_state()
     # Keep the lower edge of the sheet clear of the fixed photograph and the tools.
     var edge:=area.position+letter_bounds.position+Vector2(0,letter_bounds.size.y+16)
-    finish_button.text=_tr("折信","Fold letter")
-    finish_button.position=edge+Vector2(letter_bounds.size.x-168,0)
-    finish_button.size=Vector2(168,54)
+    finish_button.text=_tr("写好了","Finish writing")
+    finish_button.position=edge+Vector2(letter_bounds.size.x-220,0)
+    finish_button.size=Vector2(220,54)
     finish_button.pivot_offset=finish_button.size*.5
     UI.apply_button_style(finish_button,false,true)
     UI.fit_action(finish_button,23)
     notice.position=edge
-    notice.size=Vector2(letter_bounds.size.x-182,62)
+    notice.size=Vector2(letter_bounds.size.x-231,62)
     notice.add_theme_stylebox_override("normal",UI.label_stock(Color("f6ead4"),Vector2(14,4)))
     notice.add_theme_font_size_override("font_size",20)
     notice.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
@@ -2697,24 +2737,42 @@ func _writing()->void:
         UI.place(rule,sidebar,Rect2(28,289,sidebar_width-56,2))
     _letter_cutouts(sidebar,sidebar_width,cutout_top)
 
+func _address_state()->void:
+    var myself:bool=answer.get("self_addressed",false)
+    address.editable=not myself
+    address.text=_tr("自己","Myself") if myself else str(answer.get("address",""))
+    for i in 2:
+        addressee_buttons[i].modulate=Color("e5c8a0") if (i==0)==myself and answer.get("picked",false) else Color.WHITE
+
+func _choose_address(myself:bool)->void:
+    if locked:return
+    answer.self_addressed=myself
+    answer.picked=true
+    _address_state()
+    if myself:editor.grab_focus()
+    else:address.grab_focus()
+    sound.play("paper",-7.0)
+    _draft_changed()
+
 func _draft_changed()->void:
+    if locked:return
     _refresh_draft_controls(false)
     draft_save.start()
 
 func _refresh_draft_controls(saved:bool)->void:
     var too_long := editor.text.length()>2000
-    finish_button.disabled=editor.text.strip_edges().is_empty() or too_long
-    finish_button.visible=not finish_button.disabled
-    if too_long:
+    var long_address:=address.text.length()>80
+    finish_button.disabled=too_long or long_address
+    finish_button.show()
+    if too_long or long_address:
         _stop_draft_fade()
-        notice.text=_tr("这张信纸最多能写两千字。","This page can hold up to 2,000 characters.")
+        notice.text=_tr("正文最多 2000 字。","Up to 2,000 characters.") if too_long else _tr("称呼最多 80 字。","Name up to 80 characters.")
         notice.add_theme_color_override("font_color",Color("a34c48"))
     else:
         _show_draft_status(saved)
 
 func _save_draft()->void:
-    if _persist() and editor.text.length()<=2000:
-        _show_draft_status(true)
+    if not locked and _persist():_refresh_draft_controls(true)
 
 func _stop_draft_fade()->void:
     if draft_fade: draft_fade.kill()
@@ -2793,6 +2851,8 @@ func _show_repair_reaction()->void:
 
 func _remember_writing_position()->void:
     if expected_token=="somewhere:0" and is_instance_valid(editor):
+        if address.editable:answer.address=address.text
+        answer.recipient="Myself" if answer.get("self_addressed",false) else answer.get("address","")
         answer.text=editor.text
         answer.caret_line=editor.get_caret_line()
         answer.caret_column=editor.get_caret_column()
@@ -2840,10 +2900,20 @@ func _submit()->void:
     locked=true
     if expected_token=="dog_gift:2":
         await _steady_gift_box()
-    if is_instance_valid(recording):await recording.silence()
+    if expected_token=="somewhere:0":
+        # Never discard an in-progress IME composition by closing the editor.
+        if editor.has_ime_text() or address.has_ime_text():
+            locked=false
+            return
     if is_instance_valid(draft_save):draft_save.stop()
+    if is_instance_valid(recording):await recording.silence()
     _remember_writing_position()
-    var error:String=controller.complete(expected_token,answer,str(step.place))
+    var submitted:=answer
+    if expected_token=="somewhere:0":
+        submitted=answer.duplicate(true)
+        submitted.paper_flight=true
+        if submitted.get("self_addressed",false):submitted.address=""
+    var error:String=controller.complete(expected_token,submitted,str(step.place))
     if not error.is_empty():
         if expected_token=="somewhere:0":_stop_draft_fade()
         if step.kind=="cook":notice.show()

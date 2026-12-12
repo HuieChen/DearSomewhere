@@ -1,5 +1,19 @@
 extends "res://tests/five_day_playthrough.gd"
 ## Trace a real private delivery, including a mistaken hunch and a second morning.
+# A second press can arrive before the 140 ms lift has completed.
+func tap_twice(point:Vector2)->void:
+    var screen:Vector2=root.get_final_transform()*point
+    for i in 4:
+        var input:=InputEventMouseButton.new()
+        input.button_index=MOUSE_BUTTON_LEFT
+        input.position=screen
+        input.global_position=screen
+        input.pressed=i%2==0
+        Input.parse_input_event(input)
+        await process_frame
+        if i==1:verify(node("OfferToResident").visible,"first quick tap lifts the letter")
+    await settle(.22)
+
 func run()->void:
     root.unfocusable=true
     var english := "--english" in OS.get_cmdline_user_args()
@@ -111,7 +125,15 @@ func run()->void:
     var picked:=root.gui_get_hovered_control()
     verify(picked==chef_bubble,"the visible conversation bubble receives input ahead of the food truck door")
     await click_at(chef_bubble.get_global_rect().get_center())
-    await click("PresentEnvelope");await click("OfferToResident");await settle()
+    await click("PresentEnvelope")
+    var chef_label:=node("ReceiveLabel")
+    if not verify(chef_label!=null and chef_label.is_visible_in_tree(),"chef's paper is visible"):quit(1);return
+    verify((chef_label as Label).text==("Show to Xianyu" if english else "给咸鱼看"),"a witness sees the outside without promising a transfer")
+    var point_on_label:=chef_label.get_global_rect().end-Vector2(22,22)
+    verify(node("OfferToResident").get_global_rect().has_point(point_on_label),"the far side of the caption receives mail")
+    if not evidence.is_empty():await shot("ask-chef")
+    await click_at(point_on_label)
+    await settle(.48)
     verify(node("TalkPrompt")==null and node("ReadDialogue")!=null,"showing the envelope after choosing the chef bubble gets a direct answer")
     verify(j.work("offer").get("asked","")=="咸鱼" and node("ReadDialogue")!=null,"showing mail to another person records whom Anne asked")
     verify(j.work("offer").get("heard_referrals",[]).is_empty(),"a reply in progress is not a journal entry")
@@ -217,6 +239,20 @@ func run()->void:
     await click("ReadCarriedObservations")
     var saved_before:=FileAccess.get_file_as_bytes(j.path)
     var held_at:=envelope_button.get_global_rect().get_center()
+    var reading_position:=slip.get_global_rect()
+    var hand_label:=node("ReceiveLabel")
+    verify((hand_label as Label).text==("Show to Xiaoliu" if english else "给周晓六看"),"asking the recipient does not give away the answer")
+    await click("PresentEnvelope")
+    verify(hand_label.is_visible_in_tree() and hand_target.encloses(hand_label.get_global_rect()),"the receiving caption is fully clickable")
+    verify(not slip.is_visible_in_tree() and node("LetterAction").text==("Put down" if english else "放回"),"a second click can put the letter back")
+    if not evidence.is_empty():await shot("held")
+    await click("PresentEnvelope")
+    verify(slip.is_visible_in_tree() and recalled.text==testimony and slip.get_global_rect()==reading_position and not node("OfferToResident").visible,"a second click restores the same place in the notes")
+    verify(FileAccess.get_file_as_bytes(j.path)==saved_before,"putting down before offering records no attempt")
+    await tap_twice(held_at)
+    var returned_face:=envelope_button.get_node("Face") as Control
+    verify(not node("OfferToResident").visible and returned_face.position.y>=-5.0 and is_zero_approx(returned_face.rotation),"rapid cancellation stops the lift")
+    verify(slip.is_visible_in_tree() and recalled.text==testimony and FileAccess.get_file_as_bytes(j.path)==saved_before,"rapid cancellation keeps the same quote without writing")
     await slide_on_desk(held_at,Vector2(80,805))
     verify(slip.is_visible_in_tree() and recalled.is_visible_in_tree() and recalled.text==testimony,"a missed drop brings back the comparison")
     verify(not node("OfferToResident").visible and j.token()=="offer:1" and FileAccess.get_file_as_bytes(j.path)==saved_before,"putting the envelope down in the street does not sign or save a delivery")
@@ -226,7 +262,7 @@ func run()->void:
         verify(node("OfferToResident").visible and root.gui_get_focus_owner()==node("OfferToResident"),"the resident is reachable by keyboard while holding the original")
         await key(KEY_ENTER)
     else:
-        await slide_on_desk(held_at,hand_target.get_center())
+        await slide_on_desk(held_at,hand_label.get_global_rect().position+Vector2(20,28))
     await settle(.20) # Allow the receiving animation to hand control to the resident.
     verify(node("TalkPrompt")==null and node("ReadDialogue")!=null and j.token()=="offer:1","physically offering the item starts the receiving resident's reply")
     for page in 64:
