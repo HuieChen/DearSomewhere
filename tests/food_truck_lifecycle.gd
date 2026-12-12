@@ -1,7 +1,5 @@
 extends SceneTree
 
-const Host = preload("res://scripts/rebuild/final_playable.gd")
-
 var window: Control
 var checks := 0
 var errors: Array[String] = []
@@ -12,6 +10,10 @@ func _initialize() -> void:
 	if not args.has("--final-save=user://qa/truck-lifecycle.json"):
 		quit(2)
 		return
+	var patch := OS.get_environment("SHOP_QA_PATCH")
+	if not patch.is_empty() and not ProjectSettings.load_resource_pack(patch,true):
+		quit(3)
+		return
 	for arg in args:
 		if arg.begins_with("--visits="): visits = maxi(1, int(arg.trim_prefix("--visits=")))
 	verify_visits.call_deferred()
@@ -21,7 +23,7 @@ func verify_visits() -> void:
 	root.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
 	root.size = Vector2i(1280, 720)
 	root.grab_focus()
-	window = Host.new()
+	window = load("res://scripts/rebuild/final_playable.gd").new()
 	window.allow_display_changes = false
 	root.add_child(window)
 	window.core.new_game()
@@ -53,9 +55,14 @@ func verify_visits() -> void:
 			key.pressed = down
 			Input.parse_input_event(key)
 			await process_frame
+		# Wait for both the cold script request and the live GPU doorway.
+		var deadline := Time.get_ticks_msec() + 8000
+		while (window.busy or window.has_node("SceneTransition")) and Time.get_ticks_msec() < deadline:
+			await process_frame
 		var adapter: Control = window.modal
-		check(is_instance_valid(adapter), "visit %d enters through the production host" % (visit + 1))
-		if not is_instance_valid(adapter): break
+		var entered := is_instance_valid(adapter) and adapter.name == "FoodTruckKitchen" and not window.has_node("SceneTransition")
+		check(entered, "visit %d enters through the production host" % (visit + 1))
+		if not entered: break
 		folder = adapter.storage_folder
 		var indoor_weather: float = road.weather_time
 		var minute: int = window.core.state.minute
@@ -78,7 +85,7 @@ func verify_visits() -> void:
 		if visit == 1: stable_nodes = nodes
 		if visit > 1: check(nodes <= stable_nodes + 4, "kitchen nodes do not accumulate after visit %d" % (visit + 1))
 		print("TRUCK_VISIT ", visit + 1, " nodes=", nodes, " orphan_nodes=", int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)))
-	var saved: Variant = JSON.parse_string(FileAccess.get_file_as_string(folder + "/shifts.json"))
+	var saved: Variant = JSON.parse_string(FileAccess.get_file_as_string(folder + "/shifts.json")) if not folder.is_empty() else null
 	check(saved is Dictionary and saved.size() == successful_shifts and successful_shifts == visits, "each visit writes exactly one receipt")
 	window.queue_free()
 	await process_frame

@@ -68,6 +68,23 @@ func settle()->void:
 	await create_timer(.12).timeout
 	verify(not host.busy and not host.has_node("SceneTransition"),"no remaining input guard")
 
+func read_foley(direction:String)->void:
+	var peak:=0.0
+	var frames:=capture.get_buffer(capture.get_frames_available())
+	for v:Vector2 in frames:
+		peak=maxf(peak,maxf(absf(v.x),absf(v.y)))
+	print("FOLEY ",tag," ",direction," ",peak)
+	if tag.begins_with("1-food") and not frames.is_empty():
+		var samples:=PackedByteArray()
+		samples.resize(frames.size()*2)
+		for i in frames.size():
+			samples.encode_s16(i*2,clampi(roundi((frames[i].x+frames[i].y)*16383),-32768,32767))
+		var clip:=AudioStreamWAV.new()
+		clip.format=AudioStreamWAV.FORMAT_16_BITS
+		clip.mix_rate=int(AudioServer.get_mix_rate())
+		clip.data=samples
+		verify(clip.save_to_wav(out+"/"+direction+".wav")==OK,"capture "+direction)
+
 func visit(day:int,place:String,minute:int)->void:
 	tag="%d-%s-%d"%[day,place,minute]
 	print("AT ",tag)
@@ -91,7 +108,13 @@ func visit(day:int,place:String,minute:int)->void:
 		await snap("cancel")
 	cues.clear()
 	capture.clear_buffer()
-	key(KEY_E)
+	if day==4:
+		await click(host._shop_fronts[place].door)
+		var arrival_deadline:=Time.get_ticks_msec()+3000
+		while not host.busy and host.view=="world" and not is_instance_valid(host.modal) and Time.get_ticks_msec()<arrival_deadline:
+			await process_frame
+	else:
+		key(KEY_E)
 	if day<=2:
 		var deadline:=Time.get_ticks_msec()+9000
 		while host.busy and not is_instance_valid(host.modal) and host.view=="world" and Time.get_ticks_msec()<deadline:
@@ -101,10 +124,7 @@ func visit(day:int,place:String,minute:int)->void:
 	await settle()
 	print("ENTRY ",tag," ",cues)
 	verify(cues.count("door")==1 and "flip" not in cues,"single opening cue without page flip")
-	var peak:=0.0
-	for v:Vector2 in capture.get_buffer(capture.get_frames_available()):
-		peak=maxf(peak,maxf(absf(v.x),absf(v.y)))
-	print("FOLEY ",tag," ",peak)
+	read_foley("enter")
 	if truck:
 		var view:Control=host.modal
 		if not verify(is_instance_valid(view) and view.name=="FoodTruckKitchen","kitchen mounted"):return
@@ -132,6 +152,7 @@ func visit(day:int,place:String,minute:int)->void:
 			await snap("pause")
 			return
 		cues.clear()
+		capture.clear_buffer()
 		await click(exit_button,view)
 	else:
 		if not verify(host.view==place,"inside painted room"):return
@@ -144,14 +165,18 @@ func visit(day:int,place:String,minute:int)->void:
 		if place=="tarot_shop" and day==2:
 			await click(host.stage.get_node("ShopConversation"))
 			await create_timer(.43).timeout
-			verify(is_instance_valid(host.modal) and person.self_modulate.a<.02,"speaker replaces seated figure")
+			if not verify(is_instance_valid(host.modal) and person.self_modulate.a<.02,"speaker replaces seated figure"):return
+			var light:Color=host.modal.ambient_light
+			verify(light.b<.90 and light.r<.75 and host.modal._right_portrait.modulate.is_equal_approx(light) and host.modal._left_portrait.modulate.is_equal_approx(light),"both speakers retain the shop light at night")
 			await snap("conversation")
 			key(KEY_ESCAPE)
 			await create_timer(.48).timeout
 			if not verify(not is_instance_valid(host.modal) and person.self_modulate.a>.98,"cancel restores one resident"):return
 		cues.clear()
+		capture.clear_buffer()
 		await click(host.stage.get_node("LeaveShop"))
 	await settle()
+	read_foley("leave")
 	print("EXIT ",tag," ",cues)
 	verify(cues.count("door_close")==1 and "flip" not in cues,"single closing cue without page flip")
 	verify(host.view=="world" and not is_instance_valid(host.modal) and host.walker.manual_enabled,"street control restored")
