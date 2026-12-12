@@ -9,8 +9,33 @@ var _prefix:=""
 var _lang:=""
 var _steps:int
 
+var continuous:=false
+var inspected:Dictionary={}
+
+func before_extract()->bool:
+    return continuous and host.campaign.journey.token()=="war_letter:1"
+
+func inspect_insert(token:String)->bool:
+    if not continuous or token not in Folio.CASES or inspected.has(token):return true
+    _prefix=_lang+"-"+Folio.CASES[token][0]
+    await shot(_prefix+"-entry")
+    if not await solve_insert(token):return false
+    inspected[token]=true
+    print("FILED_INSERT ",token," ",_prefix," ",host.campaign.journey.path)
+    return true
+
+func check_inserts()->void:
+    if continuous:
+        for token:String in Folio.CASES:
+            verify(inspected.has(token),"filed during continuous journey "+token)
+
 func run()->void:
     var args:=OS.get_cmdline_user_args()
+    if "--qa-v5" in args:
+        continuous=true
+        _lang="en" if "--english" in args else "zh"
+        await super.run()
+        return
     root.mode=Window.MODE_WINDOWED
     root.unfocusable="--native" not in args
     root.content_scale_size=Vector2i(1600,900)
@@ -108,6 +133,12 @@ func route(token:String)->bool:
     await shot(_prefix+"-entry")
     if "--native" in OS.get_cmdline_user_args():
         return await native_forwarding()
+    return await solve_insert(token)
+
+func solve_insert(token:String)->bool:
+    var j=host.campaign.journey
+    var id:=token.get_slice(":",0)
+    var code:String=Folio.CASES[token][0]
     if not await click("ObjectTab"+code):return false
     _leaf=node("Object"+code)
     if not verify(is_instance_valid(_leaf),"open "+code):return false
@@ -190,11 +221,12 @@ func route(token:String)->bool:
     if not verify(not saved.is_empty(),"has a checkpoint "+code):return false
     await key(KEY_ESCAPE)
     if not verify(node("EvidenceFolio")==null and node("CampaignPaper")!=null,"Esc only closes the insert "+code):return false
-    await key(KEY_ESCAPE)
-    await wait_ready()
-    if not verify(j.load_journey() and j.token()==token,"resume same event "+token):return false
-    host.campaign._open_paper(j.current_step())
-    await settle(.3)
+    if not continuous:
+        await key(KEY_ESCAPE)
+        await wait_ready()
+        if not verify(j.load_journey() and j.token()==token,"resume same event "+token):return false
+        host.campaign._open_paper(j.current_step())
+        await settle(.3)
     if not await click("ObjectTab"+code):return false
     _leaf=node("Object"+code)
     if not verify(is_instance_valid(_leaf),"reopen "+code):return false
@@ -208,7 +240,9 @@ func route(token:String)->bool:
         "H1":await move_keys(["tray1"])
         "R1":await move_keys(["peel","open","left","voucher","l","slot_l","r","slot_r","carry","unfold","unfold","late","file","seal"])
         "G1":
-            await move_keys(["mail","mail","tag","pouch","stamp"])
+            await move_keys(["mail"])
+            await turn_emerging_tag()
+            await move_keys(["pouch","stamp"])
         "S1":
             await move_keys(["key","frame1","g","frame1","night","frame2","r","frame2","g","frame2","post","frame3","r","frame3","g","frame3"])
             await shot(_prefix+"-boss")
@@ -235,7 +269,9 @@ func route(token:String)->bool:
     if code=="W":
         await wait_ready()
         verify(j.token()=="war_letter:2" and j.state.flags.get("war_sealed",false),"take the sealed envelope to Arthur")
-        verify(j.load_journey() and j.PublicRoute.proven(j.state.events[id].choices.get("1",{})),"reload after sealed submit")
+        var receipt:=State.new()
+        receipt.path=j.path
+        verify(receipt.load_journey() and j.PublicRoute.proven(receipt.state.events[id].choices.get("1",{})),"reload after sealed submit")
         verify("nineteen" not in JSON.stringify(j.state.evidence) and "十九" not in JSON.stringify(j.state.evidence),"no private evidence")
         verify("拆开" not in JSON.stringify(j.current_step().turns) and "opened it" not in JSON.stringify(j.current_step().turns),"sealed conversation")
         await shot(_prefix+"-back")
@@ -248,6 +284,7 @@ func route(token:String)->bool:
     verify(copy.load_journey() and copy.work(id).get("answer",{}).get("case_verified",false),"disk proof "+code)
     verify(Folio.finding(token,host.modal.answer,_lang=="en") in host.campaign._observed_facts(id,_lang=="en"),"recorded fact "+code)
     await shot(_prefix+"-back")
+    if continuous:return true
     await key(KEY_ESCAPE)
     await wait_ready()
     return true
@@ -292,6 +329,45 @@ func check_resizing(folio:Control)->void:
     root.size=original
     await process_frame
     await process_frame
+
+# Tap the leading edge as soon as the card is painted, before it settles.
+# This covers both the right-hand edge and the absence of a ghost hit box
+# to the left. No direct writes to the album state.
+func turn_emerging_tag()->void:
+    var index:int=_leaf._index("mail")
+    if not verify(index>=0,"moving envelope visible"):return
+    await click_at(_leaf.get_global_transform_with_canvas()*_leaf._hits[index].rect.get_center())
+    for i in 90:
+        await process_frame
+        if _leaf._index("tag")>=0:break
+    index=_leaf._index("tag")
+    if not verify(index>=0,"route card appears without another pointer motion"):return
+    var bounds:Rect2=_leaf._hits[index].rect
+    var free_edge:=bounds.get_center()+Vector2(bounds.size.x*.39,0)
+    var center:Vector2=_leaf._tag_center()
+    if bounds.get_center().x>center.x+36:
+        verify(_leaf.target(center-Vector2(bounds.size.x*.45,0))!="tag","no invisible hit at the resting edge")
+    var point:Vector2=root.get_final_transform()*(_leaf.get_global_transform_with_canvas()*free_edge)
+    var move:=InputEventMouseMotion.new()
+    move.position=point
+    move.global_position=point
+    Input.parse_input_event(move)
+    var button:=InputEventMouseButton.new()
+    button.position=point
+    button.global_position=point
+    button.pressed=true
+    button.button_index=MOUSE_BUTTON_LEFT
+    Input.parse_input_event(button)
+    await settle(.33)
+    var now:int=_leaf._index("tag")
+    verify(now>=0 and _leaf._hits[now].rect.has_point(free_edge),"pressed paper stays under the pointer")
+    await shot(_prefix+"-press")
+    var up:=button.duplicate() as InputEventMouseButton
+    up.pressed=false
+    Input.parse_input_event(up)
+    await settle(.45)
+    verify(_leaf.d.get("back",false),"turn the card from its exposed moving edge")
+    print("ALBUM_EDGE ",_prefix," dx=",bounds.get_center().x-center.x," back=",_leaf.d.get("back",false))
 
 func move_keys(keys:Array)->void:
     for tag:String in keys:

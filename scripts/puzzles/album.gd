@@ -26,7 +26,10 @@ var glide_from:=0.0
 var flip_at:=-1000
 var card_at:=-1000
 var hover_at:=-1
-var route_tween:Tween
+# One clock drives both the motion and its last redraw. While a moving
+# card is pressed its paper coordinate stays under the same fingertip.
+var motion_ms:=0.0
+var redraw_until:=0.0
 
 func shadow_enabled()->bool:return false
 
@@ -38,6 +41,7 @@ func reset_transient()->void:
     bump_at=-1000
 
 func _ready()->void:
+    set_process(false)
     for id in 2:
         var carrier:=Node2D.new()
         carrier.name="PostRail" if id==0 else "WindowRail"
@@ -48,12 +52,17 @@ func _ready()->void:
     carriers[0].add_child(letter)
 
 func _animate(seconds:=0.39)->void:
-    if is_instance_valid(route_tween):route_tween.kill()
-    route_tween=create_tween()
-    route_tween.tween_method(func(_v:float):queue_redraw(),0.0,1.0,seconds)
+    redraw_until=maxf(redraw_until,motion_ms+seconds*1000.0)
+    set_process(true)
+
+func _process(delta:float)->void:
+    if _down=="tag" or _down=="mail":return
+    motion_ms+=delta*1000.0
+    queue_redraw()
+    if motion_ms>=redraw_until:set_process(false)
 
 func _fraction(start:int,duration:=260)->float:
-    return smoothstep(0.0,float(duration),float(Time.get_ticks_msec()-start))
+    return smoothstep(0.0,float(duration),float(floori(motion_ms)-start))
 
 func _progress()->float:
     return Rail.travel(d,float(d.get("slide",Rail.START)))
@@ -105,7 +114,7 @@ func paint()->void:
             3:_archive(r)
         if id==(1 if d.get("lifted",false) else 2) and not d.get("detail",false) and held!="frame":_frame()
         if lifted:draw_rect(r.grow(1),PEN,false,3.0,true)
-    if not Rail.at_slot(d) or (Time.get_ticks_msec()<card_at and not d.get("back",false)):
+    if not Rail.at_slot(d) or (floori(motion_ms)<card_at and not d.get("back",false)):
         _carried_mail()
     elif not d.get("filed",false):
         _route_tag()
@@ -224,9 +233,10 @@ func _frame()->void:
         draw_line(Vector2(x-11,aim.y),Vector2(x+11,aim.y),IVORY,4)
     var curl:=outline.position+Vector2(outline.size.x,0)
     if not raised and outline.has_point(get_local_mouse_position()):
-        if hover_at<0:hover_at=Time.get_ticks_msec()
+        if hover_at<0:
+            hover_at=floori(motion_ms)
+            _animate(.31)
         curl.y-=2.0*_fraction(hover_at,300)
-        if Time.get_ticks_msec()-hover_at<300:queue_redraw.call_deferred()
     else:hover_at=-1
     draw_colored_polygon([curl-Vector2(24,0),curl+Vector2(-3,21),curl+Vector2(-19,19)],Color("c6b285"))
     hot("frame",outline,true)
@@ -293,15 +303,19 @@ func _route_tag()->void:
     c=c.clamp(LABEL/2,Vector2(1400,610)-LABEL/2)
     var f:=_fraction(flip_at,230)
     var back:bool=d.get("back",false)
-    draw_set_transform(c,0,Vector2(maxf(0.04,absf(1.0-2.0*f)),1.0))
+    var projection:=Vector2(maxf(0.04,absf(1.0-2.0*f)),1.0)
+    draw_set_transform(c,0,projection)
     _draw_tag(Rect2(-LABEL/2,LABEL),back if f>=0.5 else not back)
     draw_set_transform(Vector2.ZERO)
-    hot("tag",Rect2(_tag_center()-LABEL/2,LABEL),true)
+    var face:=LABEL*projection
+    hot("tag",Rect2(c-face/2,face),true)
+
+func _visible_distance()->float:
+    return lerpf(glide_from,_progress(),_fraction(glide_at,300))
 
 func _carried_mail()->void:
-    var dist:=_progress()
+    var dist:=_visible_distance()
     if held=="mail":dist=Rail.travel(d,dist+(pointer.x-grab.x)/Rail.SIZE.x)
-    elif _fraction(glide_at,300)<1.0:dist=lerpf(glide_from,dist,_fraction(glide_at,300))
     var id:=Rail.carrier(dist)
     for i in 2:carriers[i].position=_tile(i).position
     if letter.get_parent()!=carriers[id]:
@@ -358,22 +372,22 @@ func _move_tile(id:int,at:Vector2,drag:bool)->void:
 func _focus_window()->void:
     d.detail=true
     d.lifted=true
-    zoom_at=Time.get_ticks_msec()
+    zoom_at=floori(motion_ms)
     _animate()
     note(tr2("投信口露出来了。","The slot comes into view."),"tool")
 
 func _push(desired:float,drag:bool)->void:
-    var before:=_progress()
+    var before:=_visible_distance()
     d.slide=Rail.travel(d,desired)
-    glide_at=-1000 if drag else Time.get_ticks_msec()
+    glide_at=-1000 if drag else floori(motion_ms)
     glide_from=before
     if Rail.at_slot(d):
-        card_at=Time.get_ticks_msec() if drag else glide_at+300
+        card_at=floori(motion_ms) if drag else glide_at+300
         _animate(0.6)
         note(tr2("纸袋里弹出一张小卡。","A little card slips out of the pocket."),"flip")
     else:
         if not Rail.can_cross(d) and desired>=Rail.EDGE:
-            bump_at=Time.get_ticks_msec()+(0 if drag else 220)
+            bump_at=floori(motion_ms)+(0 if drag else 220)
             note(tr2("到纸边了。另一段槽在哪儿？","The rail stops here. Where is the next section?"),"wood")
         else:note(prompt())
         _animate()
@@ -407,14 +421,14 @@ func act(key:String,at:Vector2,drag:bool)->void:
             d.lifted=false
             note(tr2("纸框已取回。","Frame lifted."))
         "mail":
-            var desired:=_progress()+(at.x-grab.x)/Rail.SIZE.x
+            var desired:=_visible_distance()+(at.x-grab.x)/Rail.SIZE.x
             if not drag:desired=minf(1.035,_progress()+0.89) if _progress()<1.0 else Rail.STOP
             _push(desired,drag)
         "tag":
             if not Rail.at_slot(d):return
             if not drag:
                 d.back=not d.get("back",false)
-                flip_at=Time.get_ticks_msec()
+                flip_at=floori(motion_ms)
                 _animate()
                 note(prompt(),"flip")
             elif _pocket().grow(36).has_point(at):
