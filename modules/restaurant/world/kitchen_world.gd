@@ -2216,8 +2216,11 @@ func _board_cut_candidate(body: RigidBody2D) -> bool:
 # enters the piece, grazes a vertex or passes through empty board has no chord.
 func _knife_chord(body: RigidBody2D, start: Vector2, end: Vector2) -> PackedVector2Array:
 	var polygon: PackedVector2Array = body.get_meta("fragment_polygon", PackedVector2Array())
-	var local_start := body.to_local(start)
-	var local_end := body.to_local(end)
+	# The stored outline is the source artwork. Cooked food meets the
+	# blade in the resized collision shape, so trace in that same frame.
+	var deform: Vector2 = body.get_meta("thermal_shape",Vector2.ONE)
+	var local_start := body.to_local(start) / deform
+	var local_end := body.to_local(end) / deform
 	var near := Vector2.INF
 	var far := Vector2.INF
 	var min_distance := INF
@@ -2234,7 +2237,7 @@ func _knife_chord(body: RigidBody2D, start: Vector2, end: Vector2) -> PackedVect
 			max_distance = distance
 	if not near.is_finite() or near.distance_squared_to(far) <= 4.0:
 		return PackedVector2Array()
-	return PackedVector2Array([body.to_global(near), body.to_global(far)])
+	return PackedVector2Array([body.to_global(near*deform), body.to_global(far*deform)])
 
 func _update_knife_guide() -> void:
 	var edge := _knife_visual.to_global(KNIFE_BLADE_MID)
@@ -2249,8 +2252,9 @@ func _update_knife_guide() -> void:
 			var approach := (chord[0]-edge).dot(forward)
 			if approach > 36.0 or (chord[1]-edge).dot(forward) < 0.0 or maxf(approach,0.0) >= nearest: continue
 			var polygon: PackedVector2Array = body.get_meta("fragment_polygon")
-			var normal := forward.orthogonal().rotated(-body.rotation)
-			var offset: float = body.to_local(edge).dot(normal)
+			var deform: Vector2 = body.get_meta("thermal_shape",Vector2.ONE)
+			var normal := (forward.orthogonal().rotated(-body.rotation)*deform).normalized()
+			var offset := (body.to_local(edge)/deform).dot(normal)
 			if _polygon_area(_clip_half(polygon,normal,offset)) < 20 or _polygon_area(_clip_half(polygon,-normal,-offset)) < 20: continue
 			nearest = maxf(approach,0.0)
 			marks = PackedVector2Array([_knife_visual.to_local(chord[0]), _knife_visual.to_local(chord[1])])
@@ -2287,8 +2291,9 @@ func split_food(body: RigidBody2D, normal: = Vector2.RIGHT, world_cut: = Vector2
 	if polygon.is_empty():
 		for i in range(32):
 			polygon.append(Vector2.from_angle(i * TAU / 32.0) * 24.0)
-	var local_normal: = normal.normalized().rotated( - body.rotation)
-	var cut_origin: = _polygon_centroid(polygon) if world_cut == Vector2.INF else body.to_local(world_cut)
+	var deform: Vector2 = body.get_meta("thermal_shape",Vector2.ONE)
+	var local_normal := (normal.normalized().rotated(-body.rotation)*deform).normalized()
+	var cut_origin := _polygon_centroid(polygon) if world_cut == Vector2.INF else body.to_local(world_cut)/deform
 	var first: = _clip_half(polygon, local_normal, cut_origin.dot(local_normal))
 	var second: = _clip_half(polygon, - local_normal, - cut_origin.dot(local_normal))
 	if first.size() < 3 or second.size() < 3 or _polygon_area(first) < 20 or _polygon_area(second) < 20:
@@ -2367,8 +2372,10 @@ func split_food(body: RigidBody2D, normal: = Vector2.RIGHT, world_cut: = Vector2
 		# can otherwise be rejected by the native convex-shape validator.
 		var support := Geometry2D.convex_hull(centered)
 		if support.size()>1 and support[0].is_equal_approx(support[-1]): support.remove_at(support.size()-1)
+		for vertex in support.size():support[vertex] *= deform
 		shape.points = support
 		collision.shape = shape
+		fragment.set_meta("thermal_shape",deform)
 		fragment.add_child(collision)
 		var visual: = preload("res://modules/restaurant/world/food_fragment.gd").new()
 		visual.name = "FoodArt"
@@ -2387,7 +2394,7 @@ func split_food(body: RigidBody2D, normal: = Vector2.RIGHT, world_cut: = Vector2
 		_foods.add_child(fragment)
 		# Keep the source silhouette continuous at the instant of the cut. The
 		# two pieces separate through motion, rather than a seven-pixel jump.
-		fragment.global_position = body.global_position + center.rotated(body.rotation)
+		fragment.global_position = body.to_global(center*deform)
 		fragment.rotation = body.rotation
 		fragment.linear_velocity = body.linear_velocity + normal.normalized() * (12.0 if index == 0 else -12.0)
 		if body.get_meta("on_board", false):
