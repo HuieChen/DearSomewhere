@@ -30,9 +30,9 @@ func run()->void:
 	check(root.size==Vector2i(960,540),"small window")
 	const PanShape=preload("res://modules/restaurant/world/pan_geometry.gd")
 	var back_lip:Vector2=frame*w.pan.point(PanShape.CENTER-Vector2(0,PanShape.RADIUS.y))
-	check(room.canvas.get_node("OrderStationery").get_global_rect().end.y+8.0<=back_lip.y,"the entire paper clears the painted rear lip by at least eight pixels")
+	check(room.window_note.get_global_rect().end.y+8.0<=back_lip.y,"the order text clears the painted rear lip by at least eight pixels")
 	check(w.lid.HOME.x<600 and w.lid.HOME.y<570,"lid rack is well clear of the grip")
-	check(room.table.slots.size()==6,"six ingredients in reach")
+	check(room.window_guest.size.y==610 and room.window_note.size==Vector2(159,208),"original guest and painted order")
 	check(room.window_note.first_dish_offer,"orders available without blocking practice")
 	await shot_worktop("prep")
 	await press_at(view,frame*Vector2(395,731))
@@ -54,9 +54,11 @@ func run()->void:
 	w.pan.offset=home
 	w.pan.active=false
 	w.pan.water_ml=0
-	var rail:Rect2=room.table.cell(0)
-	await press_at(view,rail.position+Vector2(5,5))
-	check(is_instance_valid(w._held) and w._held.get_meta("id","")=="carrot","edge of the cell takes one carrot")
+	await press_control(view,room.fridge_entry)
+	if room.moving:await room.motion.finished
+	await shot_worktop("stock")
+	await press_control(view,room.buttons.carrot,Vector2(.62,.60))
+	check(is_instance_valid(w._held) and w._held.get_meta("id","")=="carrot","the painted fridge supplies one carrot")
 	check(not game._stock.get("carrot",true) and not room.buttons.carrot.moving_art.visible,"counter and fridge share stock")
 	if is_instance_valid(w._held):
 		var landing:=board.get_center()+Vector2(36,3)

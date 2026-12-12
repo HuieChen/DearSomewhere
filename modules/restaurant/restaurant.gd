@@ -1017,7 +1017,7 @@ func _first_dish_step() -> String:
 				return step
 	if truck and session.phase=="prep":
 		if not _first_orders.is_empty():
-			return "Pick an ingredient to practise or tap the order slip to serve." if english else "拿食材随便做，或点右上角的点单纸接第一单。"
+			return "Open the fridge to practise or tap the order slip to serve." if english else "打开右边冰箱随便做，或点右上角的单子接第一单。"
 		return "Pick an ingredient to practise or open for orders." if english else "拿食材随便做，或点「开门营业」招待客人。"
 	return _word("打开右边的冰箱，挑你想用的菜。")
 
