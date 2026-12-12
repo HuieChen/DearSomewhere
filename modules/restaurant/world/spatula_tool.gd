@@ -179,7 +179,7 @@ func _draw() -> void :
 func paint(target: Node2D) -> void :
 	var tex: = preload("res://modules/restaurant/assets/sprite_library.gd").gear({"black": 3, "wooden": 4, "spoon": 5}[kind])
 	var bounds:=art_rect()
-	if kind=="black" and world.backdrop_context.get("food_truck",false) and active:
+	if kind=="black" and world.backdrop_context.get("food_truck",false) and (active or releasing):
 		var turn:=maxf(stir_feedback,clampf(absf(angle_difference(rotation,cooking_angle()))/.9,0,1))
 		if turn>.30:
 			tex=_metal_turn_texture()
@@ -335,7 +335,10 @@ func set_paused(value: bool) -> void:
 
 func stir_sweep(from: Vector2, to: Vector2) -> int:
 	if world.lid.covered: return 0
-	if not active or not world.controls_enabled or from.distance_to(to) < 0.2:
+	# A released drag still drives the physical head to its committed target.
+	# Its real contact must count until that motion settles; idle drift,
+	# storage and cancelled drags remain excluded.
+	if (not active and not releasing) or storing or not world.controls_enabled or from.distance_to(to) < 0.2:
 		return 0
 	var count: = 0
 	var now := _clock
@@ -412,13 +415,14 @@ func bowl_contents() -> Array:
 func _physics_process(_delta: float) -> void:
 	stir_feedback = move_toward(stir_feedback, 0.0, _delta * 4.0)
 	if docked or not world.simulation_running: return
+	var finish_release: bool = false
 	if storing: _advance_storage(_delta)
 	elif active: _apply_hand(_delta)
 	elif releasing:
 		_release_elapsed += _delta
 		_apply_hand(_delta)
 		if rigid.to_global(grip.local_anchor).distance_to(grip.target) < 14.0 or _release_elapsed > 1.5:
-			_finish_release()
+			finish_release = true
 	position = rigid.position
 	rotation = rigid.rotation
 	_spoon_velocity = rigid.linear_velocity
@@ -426,6 +430,8 @@ func _physics_process(_delta: float) -> void:
 	if kind != "spoon": blade.step(self, _delta)
 	stir_sweep(_last_head, position)
 	_last_head = position
+	# Finish after checking the terminal segment, not before it.
+	if finish_release: _finish_release()
 	if kind != "spoon": return
 	var center: = to_global(Vector2(-25, 1))
 	for body in world._foods.get_children():
