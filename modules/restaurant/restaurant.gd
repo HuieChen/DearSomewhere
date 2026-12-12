@@ -2203,8 +2203,8 @@ func _show_plating(review_undercooked := false) -> void :
 		control.pressed.connect(sync)
 		_plating_canvas.changed.connect(sync)
 		sync.call()
-	_tool_button(broth_row, "从锅盛汤（100 ml）", _pour_broth_action, 350)
-	_tool_button(broth_row, "汤倒回锅", _return_broth_action, 206)
+	_tool_button(broth_row, "从锅盛汤（100 ml）", _pour_broth_action, 272)
+	_tool_button(broth_row, "汤倒回锅", _return_broth_action, 272)
 
 	var all_food: Array = []
 	var batches: Dictionary = {}
