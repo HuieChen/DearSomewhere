@@ -77,6 +77,30 @@ func run() -> void:
     before = work(food)
     tool._physics_process(1.0/60.0)
     check(work(food) == before, "settled utensil does not repeat terminal contact")
+    # Exercise the same per-shape signals separately from the two real
+    # loaded-pan throws. Only an active face contact may bridge the gap.
+    tool.release_tool()
+    var metal = world._spatula
+    metal.set_physics_process(false)
+    metal.position = center + Vector2(14, -42)
+    metal.rigid.position = metal.position
+    metal.take(metal.position)
+    metal.rotation = 0.0
+    var start: Vector2 = metal.position - Vector2(6, 0)
+    var rid := food.get_rid()
+    before = work(food)
+    metal.rigid.body_shape_entered.emit(rid, food, 0, 1)
+    check(metal.stir_sweep(start,metal.position)==0 and work(food)==before, "shaft alone cannot extend reach")
+    metal.rigid.body_shape_entered.emit(rid, food, 0, 0)
+    metal.rigid.body_shape_entered.emit(rid, food, 1, 0)
+    metal.rigid.body_shape_exited.emit(rid, food, 0, 1)
+    metal.rigid.body_shape_exited.emit(rid, food, 0, 0)
+    check(metal.stir_sweep(start,metal.position)==1 and work(food)>before, "the remaining face contact is effective")
+    metal.rigid.body_shape_exited.emit(rid, food, 1, 0)
+    metal._contacts.clear()
+    before = work(food)
+    check(metal.stir_sweep(start,metal.position)==0 and work(food)==before, "lifting the face removes its contact")
+    metal.release_tool()
     print("COMMITTED_STIR ",checks,"/",failures.size()," ",JSON.stringify(failures))
     game.queue_free()
     await process_frame

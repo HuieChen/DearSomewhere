@@ -47,8 +47,33 @@ var modal: Control:
 			modal.z_index=maxi(100,modal.z_index)
 var status: Label
 var _street_road:Control
+# On Godot 4.7.2, native dependencies first opened recursively by a
+# threaded GDScript load leave zero-reference objects at shutdown. Keep
+# these small shared resources in the main-thread host. The two large
+# script trees are still compiled on demand, off the input path.
+const _STREET_MATERIALS := [
+	preload("res://scripts/rebuild/street_atmosphere.gdshader"),
+	preload("res://scripts/rebuild/fountain_water_only.gdshader"),
+]
+const _KITCHEN_MATERIALS := [
+	preload("res://modules/restaurant/assets/paper/ivory_fibers.png"),
+	preload("res://modules/restaurant/assets/supplementary/faucet.png"),
+	preload("res://modules/restaurant/assets/cooking_surface.gdshader"),
+	preload("res://modules/restaurant/assets/oil_fire.gdshader"),
+	preload("res://modules/restaurant/assets/pan_front.gdshader"),
+	preload("res://modules/restaurant/assets/room_light.gdshader"),
+	preload("res://modules/restaurant/world/gas_jets.gdshader"),
+	preload("res://modules/restaurant/assets/charred_truck.gdshader"),
+	preload("res://assets/audio/foley/door_open_soft.wav"),
+	preload("res://assets/audio/foley/wood_piece.wav"),
+	preload("res://assets/audio/foley/door_open.wav"),
+	preload("res://assets/audio/foley/door_close_soft.wav"),
+	preload("res://assets/audio/foley/tool_metal.wav"),
+]
 const STREET_SCENE_SCRIPT := "res://scripts/rebuild/coastal_road.gd"
 var _street_scene_script:Script
+var _street_loading := false
+const TRUCK_IMPL := "res://modules/restaurant/restaurant.gd"
 const TRUCK_SCRIPT := "res://scripts/campaign/food_truck_cooking.gd"
 var _truck_script:GDScript
 var _truck_loading := false
@@ -161,8 +186,11 @@ func _warm_arrival_art()->void:
 	if is_inside_tree():PaperMap.prepare_map(self)
 
 func _exit_tree()->void:
+	if _street_loading:
+		ResourceLoader.load_threaded_get(STREET_SCENE_SCRIPT)
+		_street_loading=false
 	if _truck_loading:
-		ResourceLoader.load_threaded_get(TRUCK_SCRIPT)
+		ResourceLoader.load_threaded_get(TRUCK_IMPL)
 		_truck_loading=false
 	preload("res://scripts/ui/scene_passage.gd").finish_preparation()
 	Walker.finish_preparation()
@@ -3107,18 +3135,19 @@ func _change_scene(build:Callable, overnight:=false, arrival_family:="")->void:
 	var fade:=_make_scene_passage(false)
 	fade.blackout=overnight
 	if not arrival_family.is_empty():
-		var loading_street:=_street_scene_script==null and ResourceLoader.load_threaded_request(STREET_SCENE_SCRIPT,"Script")==OK
+		_street_loading=_street_scene_script==null and ResourceLoader.load_threaded_request(STREET_SCENE_SCRIPT,"Script")==OK
 		if arrival_family=="postal":preload("res://scripts/rebuild/authored_quickbar.gd").queue_entry_sign()
 		var visiting: String = campaign.chess_guest() if arrival_family=="postal" else ""
 		var cast_jobs := AuthoredCast.queue_street_cast(arrival_family,visiting)
 		await preload("res://scripts/rebuild/street_texture_cache.gd").prepare_arrival(get_tree(),arrival_family)
 		if not is_inside_tree():return
 		await AuthoredCast.finish_street_cast(get_tree(),cast_jobs)
-		if loading_street:
+		if _street_loading:
 			while ResourceLoader.load_threaded_get_status(STREET_SCENE_SCRIPT)==ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 				await get_tree().process_frame
-			if ResourceLoader.load_threaded_get_status(STREET_SCENE_SCRIPT)==ResourceLoader.THREAD_LOAD_LOADED:
-				_street_scene_script=ResourceLoader.load_threaded_get(STREET_SCENE_SCRIPT)
+				if not is_inside_tree() or not _street_loading:return
+			_street_scene_script=ResourceLoader.load_threaded_get(STREET_SCENE_SCRIPT) as Script
+			_street_loading=false
 	await fade.cover(false)
 	if not is_inside_tree():
 		busy=false
@@ -3438,12 +3467,16 @@ func _request_truck_script()->void:
 	# Walking over to the door or accepting the cook’s invitation gives
 	# the loader a head start. Merely visiting the street does not.
 	if _truck_script!=null or _truck_loading:return
-	_truck_loading=ResourceLoader.load_threaded_request(TRUCK_SCRIPT,"Script")==OK
+	_truck_loading=ResourceLoader.load_threaded_request(TRUCK_IMPL,"Script")==OK
 	if not _truck_loading:return
-	while ResourceLoader.load_threaded_get_status(TRUCK_SCRIPT)==ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+	while ResourceLoader.load_threaded_get_status(TRUCK_IMPL)==ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 		await get_tree().process_frame
 		if not is_inside_tree() or not _truck_loading:return
-	_truck_script=ResourceLoader.load_threaded_get(TRUCK_SCRIPT) as GDScript
+	# Resolve the tiny scene and adapter here while the worker's script
+	# is still referenced. The PackedScene uses that exact cached script.
+	var kitchen:=ResourceLoader.load_threaded_get(TRUCK_IMPL) as GDScript
+	if kitchen!=null and kitchen.can_instantiate():
+		_truck_script=load(TRUCK_SCRIPT) as GDScript
 	_truck_loading=false
 
 func _release_truck_door()->void:
