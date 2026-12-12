@@ -4,6 +4,9 @@ func run()->void:
     root.unfocusable=true
     var english := "--english" in OS.get_cmdline_user_args()
     root.size=Vector2i(1280,720) if english else Vector2i(1600,900)
+    if "--small" in OS.get_cmdline_user_args():
+        root.mode=Window.MODE_WINDOWED
+        root.size=Vector2i(960,540)
     root.content_scale_size=Vector2i(1600,900)
     evidence=OS.get_environment("MAIL_EVIDENCE")
     if not evidence.is_empty():DirAccess.make_dir_recursive_absolute(evidence)
@@ -71,6 +74,7 @@ func run()->void:
         j.state.events[id].done=true
         j.state.events[id].step=j.event(id).steps.size()
     host._close()
+    j.state.evidence.notebook="外婆的本子"
     if not verify(j.select("offer") and j.token()=="offer:0","the carried letter becomes available in story order"):quit(1);return
     host.campaign.open_desk()
     await settle()
@@ -85,6 +89,10 @@ func run()->void:
     await click("MapHunch")
     await click("Map_bookstore")
     verify(node("MapHunch")!=null and host.view=="post_office_room" and j.work("offer").get("hypothesis","")=="bookstore","marking a hunch keeps the map and does not travel")
+    await click("MapHunch")
+    await click("Map_bookstore")
+    verify(host.campaign.current_hunch().is_empty() and host.modal.find_child("LetterPencilMark",true,false)==null and node("Map_bookstore").accessibility_description=="" and host.view=="post_office_room","second pencil stroke clears a guess without travelling")
+    verify(j.load_journey() and host.campaign.current_hunch().is_empty() and j.token()=="offer:1","only the pencil mark is removed on disk")
     await click("MapHunch")
     await click("Map_food_truck")
     verify(node("Map_bookstore").accessibility_description=="" and node("Map_food_truck").accessibility_description!="","revising marks one spot on the open map")
@@ -177,6 +185,7 @@ func run()->void:
     await click("MapHunch")
     await click("Map_residential")
     verify(j.work("offer").get("hypothesis","")=="residential","Anne can revise her hunch deliberately")
+    verify(host.campaign.toggle_excerpt("offer:1",1,4),"carry the same passage to the house")
     verify(node("Map_residential").accessibility_description!="" and node("Map_food_truck").accessibility_description=="","revising the destination moves the single pencil mark")
     await key(KEY_ESCAPE)
     await key(KEY_E);await settle()
@@ -188,17 +197,32 @@ func run()->void:
     var hand_target:=node("OfferToResident").get_global_rect()
     verify(Rect2(0,0,1600,900).encloses(envelope_button.get_global_rect()) and not envelope_button.get_global_rect().has_point(hand_target.get_center()),"both the letter and the resident's receiving point remain reachable")
     verify(host.walker.visible,"Anne remains in the street while showing the letter")
+    verify(not node("CarriedObservationSlip").is_visible_in_tree(),"the player decides whether to review evidence")
     await click("ReadCarriedObservations")
     var slip:=node("CarriedObservationSlip")
     verify(slip!=null and slip.visible,"the red flyer can be checked against its observation in front of Xiaoliu")
+    var recalled:=node("FieldComparison") as Label
+    if not verify(recalled!=null and host.campaign.current_excerpt().text in recalled.text,"the chosen passage is alongside the mark"):quit(1);return
+    if not evidence.is_empty():await shot("present-with-excerpt")
+    await click("NextFieldSource")
+    verify(("Xianyu" if english else "咸鱼") in recalled.text,"the chef's actual reply follows the passage in the street")
+    var testimony:=recalled.text
+    await key(KEY_PAGEUP)
+    verify(host.campaign.current_excerpt().text in recalled.text,"keyboard can revisit the quote")
+    await key(KEY_PAGEDOWN)
+    verify(testimony==recalled.text,"keyboard can compare the testimony again")
     if not evidence.is_empty():await shot("present-with-notes")
+    await click("ReadCarriedObservations")
     if not evidence.is_empty():await shot("present")
+    await click("ReadCarriedObservations")
     var saved_before:=FileAccess.get_file_as_bytes(j.path)
     var held_at:=envelope_button.get_global_rect().get_center()
     await slide_on_desk(held_at,Vector2(80,805))
+    verify(slip.is_visible_in_tree() and recalled.is_visible_in_tree() and recalled.text==testimony,"a missed drop brings back the comparison")
     verify(not node("OfferToResident").visible and j.token()=="offer:1" and FileAccess.get_file_as_bytes(j.path)==saved_before,"putting the envelope down in the street does not sign or save a delivery")
     if english:
         envelope_button.grab_focus();await key(KEY_ENTER)
+        verify(not slip.is_visible_in_tree() and not node("ReadCarriedObservations").is_visible_in_tree(),"notes leave the receiving area clear")
         verify(node("OfferToResident").visible and root.gui_get_focus_owner()==node("OfferToResident"),"the resident is reachable by keyboard while holding the original")
         await key(KEY_ENTER)
     else:

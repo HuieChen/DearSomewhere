@@ -100,18 +100,18 @@ var _source_title:String
 
 # Long passages use the same page turn as witness accounts. Measure the live
 # typeface and keep the full text available without reducing the reading size.
-static func source_pages(sources:Array[String],label:Label)->Array[String]:
+static func source_pages(sources:Array[String],label:Label,max_lines:int=2)->Array[String]:
 	var pages:Array[String]=[]
 	for source in sources:
 		var rest:=source
 		label.text=rest
-		while label.get_line_count()>2:
+		while label.get_line_count()>max_lines:
 			var low:=1
 			var high:=rest.length()
 			while low<high:
 				var pivot:=(low+high+1)>>1
 				label.text=rest.left(pivot)
-				if label.get_line_count()<=2:low=pivot
+				if label.get_line_count()<=max_lines:low=pivot
 				else:high=pivot-1
 			var cut:=low
 			for i in range(low-1,low/2,-1):
@@ -428,11 +428,13 @@ const MAP_PATH := "res://assets/authoring/map_20261105/scroll_map_v2.png"
 const Bitmap = preload("res://scripts/rebuild/authored_bitmap.gd")
 
 static func prepare_map(host: Node) -> void:
-	if _town_texture != null:return
+	if _town_texture != null or not is_instance_valid(host) or not host.is_inside_tree():return
 	Bitmap.prepare_image(MAP_PATH, false)
 	while _town_texture == null and not Bitmap.ready_to_upload(MAP_PATH):
 		await host.get_tree().process_frame
-		if not host.is_inside_tree():return
+		# A static coroutine outlives a scene that closes during the decode.
+		# Leave the pending image for the next owner instead of uploading here.
+		if not is_instance_valid(host) or not host.is_inside_tree():return
 	map_texture()
 
 static func map_texture()->Texture2D:

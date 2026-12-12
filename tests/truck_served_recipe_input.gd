@@ -18,7 +18,7 @@ func run() -> void:
 	# The regular test follows the town entrance. A focused shutter run can
 	# prepare the counter directly without depending on camera arrival time.
 	if "--counter-fixture" in OS.get_cmdline_user_args():
-		host._open_food_truck_kitchen(true)
+		await host._open_food_truck_kitchen(true)
 	else:
 		if not await accept_invitation("food_truck"):
 			conclude()
