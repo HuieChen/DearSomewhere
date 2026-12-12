@@ -229,14 +229,16 @@ func configure(owner_node:Node,data:Dictionary,kept:bool=false)->void:
         notice.position=Vector2(35,bounds.size.y-90)
         notice.size=Vector2(bounds.size.x-335,72)
         if str(step.kind) == "cook":
+            area.position = Vector2(-125,125)
+            area.size = Vector2(1390,565)
             title_label.hide()
             UI.apply_button_style(close)
             close.position = Vector2(1220,144)
             close.size = Vector2(68,64)
             close.pivot_offset = close.size*.5
             close.add_theme_font_size_override("font_size",38)
-            notice.position = Vector2(266,610)
-            notice.size = Vector2(608,78)
+            notice.position = Vector2(266,718)
+            notice.size = Vector2(608,60)
             notice.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
             notice.add_theme_font_size_override("font_size",25)
             notice.add_theme_stylebox_override("normal",UI.label_stock(Color("f4e9d4"),Vector2(16,6)))
@@ -2088,7 +2090,7 @@ func _rotate() -> void:
     var pos: Array = answer.positions.get(selected_item, [-1, -1, false])
     _set_piece([pos[0], pos[1], not bool(pos[2])], int(pos[0]) < 0)
 
-func _kitchen_art(parent: Control, role: String, rect: Rect2) -> Control:
+func _kitchen_art(parent: Control, role: String, rect: Rect2) -> KitchenPiece:
     var art := KitchenPiece.new()
     art.role = role
     art.mouse_filter = MOUSE_FILTER_IGNORE
@@ -2099,6 +2101,7 @@ func _kitchen_tool(label_text: String, rect: Rect2, callback: Callable) -> Butto
     var tool := Button.new()
     MailDesk.bare(tool)
     tool.accessibility_name = label_text
+    tool.set_meta("owns_interaction_feedback",true)
     tool.mouse_default_cursor_shape = CURSOR_POINTING_HAND
     UI.place(tool,area,rect)
     tool.pressed.connect(callback)
@@ -2111,6 +2114,9 @@ func _change_ingredient(ingredient: String) -> void:
     else:selected.append(ingredient)
     answer.ingredients = selected
     answer.actions = []
+    var prepared: Array = answer.get("trial_cuts",[]).duplicate()
+    prepared.erase(ingredient)
+    answer.trial_cuts = prepared
     notice.text = _tr("食材已换","Ingredients changed") if not previous.get("actions",[]).is_empty() else ""
     if _persist():sound.play("tool")
     else:answer = previous
@@ -2119,15 +2125,29 @@ func _change_ingredient(ingredient: String) -> void:
 const CUT_FOOD_DRAG := &"trial_cut_food"
 const COOKED_FOOD_DRAG := &"trial_cooked_food"
 
-class TrialStir extends Control:
-    var spoon: Control
+class TrialStroke extends Control:
+    var utensil: KitchenPiece
+    var pan: KitchenPiece
     var pan_mouth: Rect2
-    var finish_stir: Callable
+    var cut_targets: Array[Rect2]
+    var cut_ingredients: Array[String]
+    var cut_distance := PackedFloat32Array()
+    var finish_stroke: Callable
+    var finish_cuts: Callable
+    var keyboard_focus := false
     var held := false
     var moved := false
     var start := Vector2.ZERO
-    var previous := Vector2.ZERO
+    var contact_offset := Vector2.ZERO
     var distance := 0.0
+
+    func _ready() -> void:
+        get_parent().focus_entered.connect(queue_redraw)
+        get_parent().focus_exited.connect(queue_redraw)
+
+    func _draw() -> void:
+        if keyboard_focus and not held and get_parent().has_focus():
+            draw_rect(Rect2(Vector2.ZERO,size).grow(-2.0),Color("7555379c"),false,2.0,true)
 
     func _gui_input(event: InputEvent) -> void:
         if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
@@ -2135,23 +2155,38 @@ class TrialStir extends Control:
                 held = true
                 moved = false
                 distance = 0.0
+                cut_distance.resize(cut_targets.size())
+                cut_distance.fill(0.0)
                 start = event.position
-                previous = start
-                get_parent().grab_focus()
+                contact_offset = utensil.spoon_bowl() if pan else utensil.knife_tip()
+                utensil.resting = false
+                utensil.queue_redraw()
+                get_parent().release_focus()
                 accept_event()
             elif held:
                 _follow(event.position)
-                var stirring := moved and distance >= 54.0 and pan_mouth.has_point(event.position)
+                var stirred := pan != null and moved and distance >= 54.0
+                if stirred:stirred = KitchenPiece.touches_round_surface(pan_mouth,contact_offset+utensil.position)
+                var cuts: Array[String] = []
+                for index in cut_ingredients.size():
+                    if cut_distance[index]>=24.0:cuts.append(cut_ingredients[index])
                 var clicked := not moved and Rect2(Vector2.ZERO, size).has_point(event.position)
                 _put_back()
                 accept_event()
-                if stirring or clicked: finish_stir.call(clicked)
+                if stirred or clicked:finish_stroke.call()
+                elif not cuts.is_empty():finish_cuts.call(cuts)
         elif held and event is InputEventMouseMotion:
             _follow(event.position)
             accept_event()
 
     func _input(event: InputEvent) -> void:
-        if not held: return
+        var using_keyboard := keyboard_focus
+        if event is InputEventMouse:using_keyboard = false
+        elif event is InputEventKey or event is InputEventJoypadButton:using_keyboard = true
+        if using_keyboard != keyboard_focus:
+            keyboard_focus = using_keyboard
+            queue_redraw()
+        if not held:return
         var put_back: bool = event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT and event.pressed
         if put_back or event.is_action_pressed("ui_cancel"):
             _put_back()
@@ -2162,15 +2197,26 @@ class TrialStir extends Control:
 
     func _follow(point: Vector2) -> void:
         moved = moved or start.distance_squared_to(point) > 64.0
-        if moved:
-            if pan_mouth.has_point(previous) and pan_mouth.has_point(point):
-                distance += previous.distance_to(point)
-            spoon.position = (point - start).limit_length(155.0)
-        previous = point
+        if not moved:return
+        var shift := (point - start).limit_length(155.0 if pan else 620.0)
+        var from := contact_offset+utensil.position
+        var to := contact_offset+shift
+        if from.is_equal_approx(to):return
+        if pan:
+            var pan_origin: Vector2 = pan.position-get_parent().position
+            distance += pan.push_portions(from-pan_origin,to-pan_origin)
+        else:
+            for index in cut_targets.size():
+                cut_distance[index] += KitchenPiece.elliptic_contact(cut_targets[index],from,to)
+        utensil.position = shift
 
     func _put_back() -> void:
         held = false
-        spoon.position = Vector2.ZERO
+        utensil.position = Vector2.ZERO
+        if pan:pan.settle_portions()
+        else:
+            utensil.resting = true
+            utensil.queue_redraw()
 
 # Keep the clues from the market on the counter. A tick records a match
 # in a batch Anne actually tasted, never a guess from hovering over food.
@@ -2182,15 +2228,16 @@ func _trial_names() -> void:
         if item is Button:
             var tag := item.get_node_or_null("StockName") as Label
             if tag:
-                tag.visible = item.has_focus() if trial_keys else item.is_hovered()
+                var icon := item.get_child(0) as KitchenPiece
+                tag.visible = icon.visible and (item.has_focus() if trial_keys else item.is_hovered())
                 if item.has_focus():
                     item.add_theme_stylebox_override("focus",UI.ink_focus(Color("fff0d72c")) if trial_keys else StyleBoxEmpty.new())
 
-func _trial_note(selected: Array) -> void:
-    var slip := UI.paper_leaf(area,Rect2(865,26,268,170))
+func _trial_note(selected: Array, tasting: bool) -> void:
+    var slip := UI.paper_leaf(area,Rect2(1050,26,268,170))
     slip.name = "TrialNote"
-    var heading := _tr("挑三样","Pick three")
-    if not selected.is_empty():heading += "  %d / %d" % [selected.size(),step.correct.size()]
+    var heading := _tr("这次尝到了","In this batch") if tasting else _tr("挑三样","Pick three")
+    if not tasting and not selected.is_empty():heading += "  %d / %d" % [selected.size(),step.correct.size()]
     var title := _caption(slip,heading,Rect2(10,7,248,38),25,KitchenPiece.COUNTER_INK,true)
     title.add_theme_font_override("font",UI.ACTION_FONT)
     var hints := [_tr("橙色的根","Orange root"),_tr("带伞的","Little cap"),_tr("绿皮瓜","Green squash")]
@@ -2204,51 +2251,169 @@ func _trial_note(selected: Array) -> void:
             if matched:UI.draw_check(row,Vector2(-19,18),1.42)
             else:row.draw_circle(Vector2(-19,18),4.0,KitchenPiece.COUNTER_INK,true,-1.0,true))
 
+const TRIAL_BOARD := Rect2(56,192,656,162)
+const TRIAL_KNIFE := Rect2(474,266,228,144)
+const TRIAL_PANS := [Rect2(726,48,600,300),Rect2(343,56,700,350),Rect2(115,74,660,330)]
+const TRIAL_SERVING_PLATE := Rect2(812,158,414,276)
+const TRIAL_TASTING_PLATE := Rect2(388,42,608,405)
+const TRIAL_ACTION_Y := 500.0
+
 func _cooking() -> void:
     var selected: Array = answer.get("ingredients",[])
-    var actions: Array = answer.get("actions",[])
-    var count := actions.size()
+    var count: int = answer.get("actions",[]).size()
+    var served: bool = count == step.actions.size()
     notice.visible = not notice.text.is_empty()
-    _trial_note(selected)
-    var roles := KitchenPiece.STOCK
-    var board := _kitchen_art(area,"board",Rect2(80,164,470,236))
-    board.mouse_filter = MOUSE_FILTER_PASS
-    board.set_drag_forwarding(Callable(),func(_at: Vector2, item: Variant):return item is String and item in step.ingredients and item not in selected,
-        func(_at: Vector2, item: Variant):_change_ingredient(item))
-    var pan := _kitchen_art(area,"pan",Rect2(510,168,280,213)) as KitchenPiece
-    pan.filled = count in [2,3]
-    pan.stirred = count == 3
-    var bowl := _kitchen_art(area,"bowl",Rect2(809,228,152,123)) as KitchenPiece
-    bowl.filled = count >= 4
-    bowl.stirred = bowl.filled
+    if count == 0 or (served and tasted_batch == selected and not notice.text.is_empty()):
+        _trial_note(selected,served)
+
+    var cut_targets: Dictionary = {}
+    if count < 2:
+        var board := _kitchen_art(area,"board",TRIAL_BOARD)
+        board.name = "TrialBoard"
+        board.resting = true
+        if count == 0:
+            board.mouse_filter = MOUSE_FILTER_PASS
+            board.set_drag_forwarding(Callable(),
+                func(_at: Vector2, item: Variant):return item is String and item in step.ingredients and item not in selected,
+                func(_at: Vector2, item: Variant):_change_ingredient(item))
+        cut_targets = _trial_stock(selected,count)
+
+    var portions: Array[String] = []
     for ingredient in selected:
-        var ingredient_index: int = step.ingredients.find(ingredient)
-        if ingredient_index >= 0 and ingredient_index < roles.size():
-            pan.dish_ingredients.append(roles[ingredient_index])
-            bowl.dish_ingredients.append(roles[ingredient_index])
-    var cut_pieces: Array[KitchenPiece] = []
+        var index: int = step.ingredients.find(ingredient)
+        if index >= 0:portions.append(KitchenPiece.STOCK[index])
+    var pan: KitchenPiece
+    var opening := Rect2()
+    if count in [1,2,3]:
+        pan = _trial_pan(TRIAL_PANS[count-1],portions,count)
+        opening = pan.pan_opening()
+        opening.position += pan.position
+    var bowl: KitchenPiece
+    if count >= 3:
+        bowl = _kitchen_art(area,"bowl",TRIAL_TASTING_PLATE if served else TRIAL_SERVING_PLATE)
+        bowl.name = "TrialPlate"
+        bowl.resting = true
+        bowl.filled = served
+        bowl.stirred = served
+        bowl.dish_ingredients = portions
+
+    if not served:
+        var bounds: Rect2 = TRIAL_KNIFE
+        if count == 1:
+            bounds = Rect2(opening.position+opening.size*.15,opening.size*.70)
+        elif count == 2: bounds = _trial_spoon_rest(opening)
+        elif count == 3:
+            var rim := bowl.plate_surface()
+            bounds = Rect2(bowl.position+rim.position+rim.size*.15,rim.size*.70)
+        var tool := _kitchen_tool(str(_labels("actions")[count]),bounds,_advance_cooking.bind(count))
+        tool.name = "CookAction"
+        tool.disabled = selected.is_empty()
+        if tool.disabled and count == 0:
+            var knife := _kitchen_art(tool,"knife",Rect2(Vector2.ZERO,tool.size))
+            knife.resting = true
+        if not tool.disabled:
+            match count:
+                0:
+                    var chop := _trial_stroke(tool,"knife",count)
+                    chop.name = "TrialKnife"
+                    for ingredient: String in cut_targets:
+                        var target: Rect2 = cut_targets[ingredient]
+                        chop.cut_ingredients.append(ingredient)
+                        chop.cut_targets.append(Rect2(target.position-tool.position,target.size))
+                    chop.finish_cuts = _mark_trial_cuts
+                1: _trial_cooking_target(tool,CUT_FOOD_DRAG,count)
+                2:
+                    var stir := _trial_stroke(tool,"spoon",count)
+                    stir.name = "StirSpoon"
+                    stir.pan = pan
+                    stir.pan_mouth = Rect2(opening.position-tool.position,opening.size)
+                3:
+                    _trial_ladle(pan,opening)
+                    _trial_cooking_target(tool,COOKED_FOOD_DRAG,count)
+            var tag_x := tool.get_rect().get_center().x-128.0
+            var tag := UI.paper_action(area,tool.accessibility_name,Rect2(tag_x,TRIAL_ACTION_Y,256,60),
+                _advance_cooking.bind(count),true)
+            tag.name = "CookActionTag"
+            tag.focus_mode = FOCUS_NONE
+            UI.fit_action(tag,26)
+
+    if count > 0:
+        var reset := UI.paper_action(area,_tr("重新备菜","Prep again"),Rect2(64,TRIAL_ACTION_Y,218,60),func():
+            var previous := answer.duplicate(true)
+            answer.actions=[]
+            answer.erase("trial_cuts")
+            if not _persist():answer=previous
+            else:notice.text=""
+            _build())
+        reset.name="CookReset"
+        UI.fit_action(reset,25)
+
+    finish_button.visible = served
+    if served:
+        finish_button.text = _tr("尝一口","Taste it")
+        finish_button.position = area.position+Vector2(bowl.get_rect().get_center().x-128,TRIAL_ACTION_Y)
+        finish_button.size = Vector2(256,60)
+        finish_button.pivot_offset = finish_button.size*.5
+        UI.apply_button_style(finish_button,false,true)
+        var footprint := bowl.plate_surface()
+        footprint.position += bowl.position
+        var taste := _kitchen_tool(finish_button.text,footprint,_submit)
+        taste.name = "TasteBowl"
+        taste.focus_mode = FOCUS_NONE
+        taste.add_theme_stylebox_override("hover",StyleBoxEmpty.new())
+
+func _trial_stroke(tool: Button, role: String, count: int) -> TrialStroke:
+    # Keep the focusable target separate from the original utensil drawing.
+    tool.self_modulate.a = 0.0
+    var stroke := TrialStroke.new()
+    stroke.utensil = _kitchen_art(stroke,role,Rect2(Vector2.ZERO,tool.size))
+    stroke.utensil.resting = role == "knife"
+    stroke.finish_stroke = _advance_cooking.bind(count)
+    stroke.keyboard_focus = trial_keys
+    stroke.mouse_default_cursor_shape = CURSOR_POINTING_HAND
+    UI.place(stroke,tool,Rect2(Vector2.ZERO,tool.size))
+    return stroke
+
+func _trial_stock(selected: Array, count: int) -> Dictionary:
+    var cut_targets := {}
+    var prepared: Array = answer.get("trial_cuts",[])
+    var depths := [30,24,35,28,22]
+    var stock_size := [1.30,.76,1.27,.96,.94]
     for i: int in step.ingredients.size():
         var ingredient: String = step.ingredients[i]
-        var label_text: String = _labels("ingredients")[i]
         var chosen := ingredient in selected
-        var rect := Rect2(26+i*169,20,135,113)
-        if chosen and count < 2: rect = Rect2(108+selected.find(ingredient)*70,231,85,78)
+        if count == 1 and not chosen:continue
+        var label_text: String = _labels("ingredients")[i]
+        var rect := Rect2(84+i*165,depths[i],136,116)
+        if chosen:
+            var x := 88+selected.find(ingredient)*113
+            rect = Rect2(x,213,106,91) if count == 1 else Rect2(x,176,136,116)
         var item := _kitchen_tool(label_text,rect,_change_ingredient.bind(ingredient))
         item.name = "Ingredient_"+str(i)
-        var icon := _kitchen_art(item,roles[i],Rect2(Vector2.ZERO,rect.size)) as KitchenPiece
-        icon.chopped = chosen and count == 1
-        if icon.chopped:cut_pieces.append(icon)
-        if chosen and count >= 2: icon.modulate.a = .45
+        var food_size: Vector2 = rect.size if count == 1 else rect.size*stock_size[i]
+        var rest := Vector2((rect.size.x-food_size.x)*.5,rect.size.y-food_size.y)
+        var icon := _kitchen_art(item,KitchenPiece.STOCK[i],Rect2(rest,food_size))
+        icon.resting = true
+        icon.chopped = count == 1 or (chosen and ingredient in prepared)
+        if chosen and count == 0 and not icon.chopped:
+            var footprint := icon.food_surface()
+            footprint.position += item.position+icon.position
+            cut_targets[ingredient] = footprint
         item.set_drag_forwarding(func(at: Vector2):
-            if chosen:
-                if count == 1:return _lift_trial_ingredients(item,at,cut_pieces)
-                return null
+            if count == 1:return _lift_trial_ingredients(item,at)
+            if chosen:return null
             var ghost := KitchenPiece.new()
-            ghost.role = roles[i]
-            ghost.custom_minimum_size = Vector2(85,72)
+            ghost.role = icon.role
+            ghost.custom_minimum_size = icon.size
+            icon.hide()
+            _trial_names()
+            ghost.tree_exiting.connect(func():
+                if is_instance_valid(icon) and icon.is_inside_tree():
+                    icon.show()
+                    _trial_names())
             item.set_drag_preview(ghost)
             return ingredient, Callable(), Callable())
-        if not chosen or count >= 2:
+        if not chosen:
             var label := _caption(item,label_text,Rect2(-13,rect.size.y-1,rect.size.x+26,41),24,KitchenPiece.COUNTER_INK,true)
             label.add_theme_font_override("font",UI.ACTION_FONT)
             label.add_theme_stylebox_override("normal",UI.label_stock(Color("eee0c7"),Vector2(4,2)))
@@ -2257,78 +2422,70 @@ func _cooking() -> void:
             for event:Signal in [item.mouse_entered,item.mouse_exited,item.focus_entered,item.focus_exited]:
                 event.connect(_trial_names)
     _trial_names()
-    if count < step.actions.size():
-        var bounds: Array[Rect2] = [Rect2(339,278,153,94),Rect2(515,169,256,194),Rect2(604,180,160,131),Rect2(808,227,156,123)]
-        var tool := _kitchen_tool(str(_labels("actions")[count]),bounds[count],_advance_cooking.bind(count,true))
-        tool.name = "CookAction"
-        tool.disabled = selected.is_empty()
-        if count == 0:_kitchen_art(tool,"knife",Rect2(Vector2.ZERO,tool.size))
-        if not tool.disabled:
-            match count:
-                1: _trial_cooking_target(tool,CUT_FOOD_DRAG,count)
-                2:
-                    var stir := TrialStir.new()
-                    stir.name = "StirSpoon"
-                    stir.spoon = _kitchen_art(tool,"spoon",Rect2(Vector2.ZERO,tool.size))
-                    stir.pan_mouth = Rect2(Vector2(540,207)-tool.position,Vector2(162,101))
-                    stir.finish_stir = func(clicked: bool):_advance_cooking(count,clicked)
-                    stir.mouse_default_cursor_shape = CURSOR_POINTING_HAND
-                    UI.place(stir,tool,Rect2(Vector2.ZERO,tool.size))
-                3:
-                    _trial_ladle(pan)
-                    _trial_cooking_target(tool,COOKED_FOOD_DRAG,count)
-            # The tag and the object perform the same step. Tab visits the
-            # physical tool only, so a second keypress cannot hit a duplicate.
-            var tag_x := (tool.get_rect().get_center().x if count != 2 else pan.get_rect().get_center().x) - 128.0
-            var tag := UI.paper_action(area,tool.accessibility_name,Rect2(tag_x,416,256,60),
-                _advance_cooking.bind(count,true),true)
-            tag.name = "CookActionTag"
-            tag.focus_mode = FOCUS_NONE
-            UI.fit_action(tag,26)
-    if count > 0:
-        var reset := UI.paper_action(area,_tr("重新备菜","Prep again"),Rect2(88,416,218,60),func():
-            var previous := answer.duplicate(true)
-            answer.actions=[]
-            if not _persist():answer=previous
-            else:notice.text=""
-            _build())
-        reset.name="CookReset"
-        UI.fit_action(reset,25)
-    finish_button.visible = count == step.actions.size()
-    if finish_button.visible:
-        finish_button.text = _tr("尝一口","Taste it")
-        finish_button.position = area.position+Vector2(bowl.get_rect().get_center().x-128,416)
-        finish_button.size = Vector2(256,60)
-        finish_button.pivot_offset = finish_button.size*.5
-        UI.apply_button_style(finish_button,false,true)
-        var taste := _kitchen_tool(finish_button.text,bowl.get_rect(),_submit)
-        taste.name = "TasteBowl"
-        taste.focus_mode = FOCUS_NONE
-        taste.set_meta("owns_interaction_feedback",true)
+    return cut_targets
 
-func _advance_cooking(count: int, animate: bool) -> void:
+func _mark_trial_cuts(cuts: Array[String]) -> void:
+    var prepared: Array = answer.get("trial_cuts",[]).duplicate()
+    var selected: Array = answer.get("ingredients",[])
+    for ingredient in cuts:
+        if ingredient in selected and ingredient not in prepared:prepared.append(ingredient)
+    if prepared.size()==selected.size():
+        _advance_cooking(0)
+        return
+    var previous := answer.duplicate(true)
+    answer.trial_cuts = prepared
+    if _persist():KitchenPiece.play_action(self,0)
+    else:answer = previous
+    _build()
+
+func _trial_pan(bounds: Rect2, portions: Array[String], count: int) -> KitchenPiece:
+    var ring := bounds.position + bounds.size*Vector2(.365,.745)
+    var burner_width := bounds.size.x*.57
+    var burner_height := burner_width*273.0/470.0
+    var burner := _kitchen_art(area,"burner",Rect2(ring-Vector2(burner_width*.5,burner_height*.39),Vector2(burner_width,burner_height)))
+    burner.name = "TrialBurner"
+    burner.filled = true
+    burner.resting = true
+    var pan := _kitchen_art(area,"pan",bounds)
+    pan.name = "TrialSkillet"
+    pan.filled = count >= 2
+    pan.stirred = count == 3
+    pan.dish_ingredients = portions
+    return pan
+
+func _trial_spoon_rest(opening: Rect2) -> Rect2:
+    return Rect2(opening.get_center()-Vector2(46,49),Vector2(228,98))
+
+func _advance_cooking(count: int) -> void:
     var actions: Array = answer.get("actions",[])
     var selected: Array = answer.get("ingredients",[])
     if locked or selected.is_empty() or count != actions.size() or count >= step.actions.size():return
+    var previous := answer.duplicate(true)
     var updated := actions.duplicate()
     updated.append(step.actions[count])
     answer.actions = updated
+    if count==0:answer.erase("trial_cuts")
     if not _persist():
-        answer.actions = actions
+        answer = previous
         _build()
         return
     notice.text = ""
     _build()
     KitchenPiece.play_action(self,count)
-    if animate:_show_cooking_motion(count,selected)
 
 func _trial_cooking_target(tool: Button, payload: StringName, count: int) -> void:
     tool.set_drag_forwarding(Callable(),func(_at: Vector2, item: Variant):return item == payload,
-        func(_at: Vector2, _item: Variant):_advance_cooking(count,false))
+        func(_at: Vector2, _item: Variant):_advance_cooking(count))
 
-func _lift_trial_ingredients(source: Control, at: Vector2, pieces: Array[KitchenPiece]) -> StringName:
+func _lift_trial_ingredients(source: Control, at: Vector2) -> StringName:
     var carried := Control.new()
     var origin := source.position + at
+    var pieces: Array[KitchenPiece] = []
+    for index in step.ingredients.size():
+        var button := area.get_node_or_null("Ingredient_"+str(index))
+        if not button:continue
+        var food := button.get_child(0) as KitchenPiece
+        if food.chopped:pieces.append(food)
     for piece in pieces:
         var ghost := _kitchen_art(carried,piece.role,Rect2(piece.get_parent().position-origin,piece.size)) as KitchenPiece
         ghost.chopped = true
@@ -2339,17 +2496,19 @@ func _lift_trial_ingredients(source: Control, at: Vector2, pieces: Array[Kitchen
     source.set_drag_preview(carried)
     return CUT_FOOD_DRAG
 
-func _trial_ladle(pan: KitchenPiece) -> void:
+func _trial_ladle(pan: KitchenPiece, opening: Rect2) -> void:
     var grip := Control.new()
     grip.name = "CookLadle"
     grip.mouse_default_cursor_shape = CURSOR_POINTING_HAND
-    UI.place(grip,area,Rect2(589,186,151,112))
+    UI.place(grip,area,_trial_spoon_rest(opening))
     var spoon := _kitchen_art(grip,"spoon",Rect2(Vector2.ZERO,grip.size))
     grip.set_drag_forwarding(func(at: Vector2):
         var carried := Control.new()
         _kitchen_art(carried,"spoon",Rect2(-at,grip.size))
+        var scoop := spoon.spoon_bowl()-at
         for index in pan.dish_ingredients.size():
-            var portion := _kitchen_art(carried,pan.dish_ingredients[index],Rect2(Vector2(14+index*10,56)-at,Vector2(26,22))) as KitchenPiece
+            var portion := _kitchen_art(carried,pan.dish_ingredients[index],
+                Rect2(scoop+Vector2((index-1)*11-12,-10),Vector2(26,22)))
             portion.chopped = true
         spoon.hide()
         pan.filled = false
@@ -2362,36 +2521,6 @@ func _trial_ladle(pan: KitchenPiece) -> void:
         grip.set_drag_preview(carried)
         return COOKED_FOOD_DRAG, Callable(), Callable())
 
-
-func _show_cooking_motion(action: int, selected: Array) -> void:
-    if action == 1:
-        for i in selected.size():
-            var food_index: int = step.ingredients.find(selected[i])
-            if food_index < 0: continue
-            var piece := _kitchen_art(area,KitchenPiece.STOCK[food_index],Rect2(108+i*70,231,85,78)) as KitchenPiece
-            piece.chopped = true
-            var lift := piece.create_tween().set_trans(Tween.TRANS_SINE)
-            lift.tween_property(piece,"position",Vector2(485,185-i*4),.16)
-            lift.tween_property(piece,"position",Vector2(580+i*8,247),.14)
-            lift.parallel().tween_property(piece,"scale",Vector2(.30,.30),.14)
-            lift.tween_callback(piece.queue_free)
-        return
-    var showing_knife := action == 0
-    var start := Vector2(117,160) if showing_knife else Vector2(597,197)
-    var utensil := _kitchen_art(area,"knife" if showing_knife else "spoon",Rect2(start,Vector2(131,87)))
-    utensil.pivot_offset = utensil.size * .65
-    var motion := utensil.create_tween().set_trans(Tween.TRANS_SINE)
-    if showing_knife:
-        motion.tween_property(utensil,"position",start+Vector2(-9,39),.10)
-        motion.tween_property(utensil,"position",start+Vector2(30,9),.13)
-    elif action == 2:
-        utensil.rotation = -.20
-        motion.tween_property(utensil,"rotation",.36,.14)
-        motion.tween_property(utensil,"rotation",-.08,.15)
-    else:
-        motion.tween_property(utensil,"position",Vector2(820,215),.27)
-    motion.tween_property(utensil,"modulate:a",0.0,.09)
-    motion.tween_callback(utensil.queue_free)
 
 var preview_cover:=false
 

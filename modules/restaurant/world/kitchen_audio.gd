@@ -11,8 +11,9 @@ const TRUCK_FOLEY := {
 	"pan": preload("res://assets/audio/foley/tool_metal.wav"),
 	"knife_lift": preload("res://assets/audio/foley/tool_metal.wav"),
 	"knife_rest": preload("res://assets/audio/foley/wood_piece.wav"),
+	"board_contact": preload("res://assets/audio/foley/wood_piece.wav"),
 }
-const TRUCK_FOLEY_LEVELS := {"shelf_open": -17.0, "shelf_close": -11.0, "fridge_open": -17.0, "fridge_close": -21.0, "pan": -10.0, "knife_lift": -21.0, "knife_rest": -17.0}
+const TRUCK_FOLEY_LEVELS := {"shelf_open": -17.0, "shelf_close": -11.0, "fridge_open": -17.0, "fridge_close": -21.0, "pan": -10.0, "knife_lift": -21.0, "knife_rest": -17.0, "board_contact": -15.0}
 const TRUCK_EFFECT_TRIM := {"drop_water": -8.0, "serve": -7.0, "bell": -3.0, "ignite": -3.0, "tap": -3.0}
 # Skip the quiet lead-in so contact sounds coincide with the hands-on action.
 const TRUCK_CUE_START := {"shelf_open": .075, "serve": .065}
@@ -203,7 +204,7 @@ func active_loop_count() -> int:
 		if player.playing: count += 1
 	return count
 
-func play_effect(id: String, strength: float = 1.0) -> void:
+func play_effect(id: String, strength: float = 1.0, pitch: float = 1.0) -> void:
 	if muted or not focused or not effects.has(id): return
 	var now := Time.get_ticks_msec()
 	var cooldown := 320 if id in ["oil_contact", "wet_drop"] else (180 if id.begins_with("stir") else (160 if id.begins_with("drop") else 85))
@@ -214,7 +215,7 @@ func play_effect(id: String, strength: float = 1.0) -> void:
 	_last_effect[id] = now
 	if truck_mix and TRUCK_FOLEY.has(id):
 		player.stream = TRUCK_FOLEY[id]
-		player.pitch_scale = 1.08 if id == "shelf_open" else 1.0
+		player.pitch_scale = pitch * (1.08 if id == "shelf_open" else 1.0)
 		player.volume_db = float(TRUCK_FOLEY_LEVELS[id]) + linear_to_db(clampf(strength, .2, 1.0))
 		player.play(float(TRUCK_CUE_START.get(id, 0.0)))
 		return
@@ -299,7 +300,7 @@ func chop_profile(definition: Dictionary, state: Dictionary = {}) -> String:
 func play_chop(definition: Dictionary, strength := 1.0, state: Dictionary = {}) -> void:
 	play_effect(chop_profile(definition, state), strength)
 
-func play_food_drop(body: RigidBody2D) -> void:
+func play_food_drop(body: RigidBody2D, on_wood := false) -> void:
 	if not is_instance_valid(body): return
 	var world = get_parent()
 	# The waterline has already played this impact with its visible ripple.
@@ -309,6 +310,13 @@ func play_food_drop(body: RigidBody2D) -> void:
 	var speed := maxf(body.linear_velocity.length(), float(body.get("impact_speed")))
 	# px/s converted to a relative energy proxy; recordings remain CC0 samples.
 	var energy := 0.5 * body.mass * pow(speed / 100.0, 2.0)
+	if truck_mix and on_wood:
+		# The support plane supplies the contact and its speed. A porous
+		# mushroom or a small cut settles more quietly than a firm whole root.
+		var cushion := clampf(float(body.response.get("compliance", 0.0)) * 8.0, 0.0, 1.0)
+		var strength := clampf(0.18 + sqrt(energy) * 0.78, 0.20, 0.72) * lerpf(1.0, 0.65, cushion)
+		play_effect("board_contact", strength, lerpf(1.06, 0.90, cushion))
+		return
 	var bank := str(p.impact_bank)
 	if body.get_meta("dispensed", false):
 		bank = "drop_dry" if body.get_meta("dispense_mode", "") == "powder" else "drop"

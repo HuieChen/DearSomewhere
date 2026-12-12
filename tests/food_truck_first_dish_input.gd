@@ -93,6 +93,12 @@ func run() -> void:
 	check(note.heading.text == game._word(str(game.session.current_customer.name)), "the paper belongs to the chosen guest")
 	await capture_pan("before-prep")
 	if not await put_stock(view,"carrot",Vector2(.62,.60),true): finish();return
+	var board_audio = game.world.audio
+	if board_audio.focused and not board_audio.muted:
+		var contact: AudioStreamPlayer = board_audio.effects.board_contact
+		check(contact.stream != null and contact.stream.resource_path.ends_with("/wood_piece.wav"),
+			"carrot landing on the actual board plays a wood contact")
+		check(not board_audio._last_effect.has("drop_dry"), "a board landing does not also play a ceramic bowl impact")
 	check(game._clear_action.visible and game._recipe_action.visible and not game._serve_action.visible,
 		"the borrowed ingredient restores cleanup and recipes, while serving waits for the plate")
 	if not await chop_and_transfer(view):finish();return
@@ -101,6 +107,7 @@ func run() -> void:
 
 	if hot:
 		if not await plate_dish(view):finish();return
+		await capture_pan("raw-plating")
 		var ids: Array = dish_body_ids(game)
 		if not await hit_action(view,"拍照并交给顾客"):finish();return
 		check(game.session.served==0 and game._modal_kind=="plating","an uncooked order leaves the same plate and waiting guest")
@@ -125,6 +132,14 @@ func run() -> void:
 		if int(game.session.plate().raw_count)!=0:finish();return
 
 	if not await plate_dish(view):finish();return
+	if hot:
+		await capture_pan("cooked-plating")
+		var cooked_mushroom := false
+		for record: Dictionary in game._plating_canvas._visuals.values():
+			if record.body.get_meta("id","")!="mushroom":continue
+			var state: Dictionary = record.body.get_meta("thermal",{})
+			cooked_mushroom = float(state.get("cooked",0.0))>=.99 and state==record.art.thermal
+		check(cooked_mushroom,"the mushroom on the finished plate uses the same cooked state as the one lifted from the pan")
 	check(game._serve_action.visible,"plating the actual food restores the serving shortcut")
 	if not await hit_action(view,"完成摆盘，回厨房"):finish();return
 	await press_control(view,game._serve_action)
@@ -250,6 +265,18 @@ func pick_first_stock(view: Control, id: String, grip: Vector2) -> void:
 	print("FIRST_DISH_FRIDGE_READY_MS ", Time.get_ticks_msec()-started)
 	check(room.stock_name.is_visible_in_tree() and room.stock_name.text == slot.accessibility_name, "the name appears under the pointer parked on the original ingredient as the fridge opens")
 	await capture_pan("fridge")
+	var shelf_art := load("res://modules/restaurant/assets/truck_art.gd") as GDScript
+	var shelf_parts: Dictionary = shelf_art.parts()
+	for stock_id in ["carrot","mushroom","zucchini","potato","onion"]:
+		var part_size: Array = shelf_parts[stock_id].rect
+		var margin := Vector2(part_size[2],part_size[3])*.625
+		var stock: Control = room.buttons[stock_id]
+		var cosine := absf(cos(stock.rotation))
+		var sine := absf(sin(stock.rotation))
+		var painted := Vector2(cosine*stock.size.x+sine*stock.size.y,sine*stock.size.x+cosine*stock.size.y)
+		var fill := painted/margin
+		check(maxf(fill.x,fill.y)>=.90 and maxf(fill.x,fill.y)<=.95,
+			"the original "+stock_id+" painting fits its authored slot with a small gap")
 	for control: Control in [room.stock_entry,room.stock_name,room.back]:
 		check(control.get_theme_font_size("font_size") == 30 and control.position.y+control.size.y <= room.size.y-10,
 			"storage footer text is larger and stays above the bottom edge")
@@ -264,8 +291,13 @@ func pick_small_stock(view: Control, id: String) -> bool:
 	for y in range(2, int(slot.size.y)-2):
 		for x in range(2, int(slot.size.x)-2):
 			var point := Vector2(x,y)
-			if not slot.hits_ink(point) and slot._has_point(point) and room._storage_slot_at(room.fridge,transform*point)==slot:
-				pickup = transform * point
+			if slot.hits_ink(point) or not slot._has_point(point) or room._storage_slot_at(room.fridge,transform*point)!=slot:
+				continue
+			# Probe the usable margin after Windows rounds to a client pixel,
+			# rather than selecting the very first mathematical boundary point.
+			var around := [Vector2(-2,0),Vector2(2,0),Vector2(0,-2),Vector2(0,2)]
+			if around.all(func(shift: Vector2):return slot._has_point(point+shift)):
+				pickup = transform*point
 				break
 		if pickup.is_finite(): break
 	check(pickup.is_finite(),"the small mushroom has a reachable margin beyond its painted outline")
@@ -401,5 +433,8 @@ func plate_dish(view: Control) -> bool:
 
 func finish() -> void:
 	print("FIRST_DISH_INPUT checks=",checks," failures=",failures)
-	if is_instance_valid(host):host.sound.shutdown()
-	quit(0 if failures.is_empty() else 1)
+	if failures.is_empty() and is_instance_valid(host):
+		host._close_window_after_save.call_deferred()
+	else:
+		if is_instance_valid(host):host.sound.shutdown()
+		quit(1)
