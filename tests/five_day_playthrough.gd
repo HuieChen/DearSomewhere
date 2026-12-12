@@ -207,6 +207,20 @@ func open_current()->bool:
         var handling:=node("LetterHandling")
         if handling!=null and handling.is_ancestor_of(pocket):
             if not verify(pocket.mouse_filter==Control.MOUSE_FILTER_IGNORE and pocket.focus_mode==Control.FOCUS_NONE,"a displayed packing envelope leaves input to the handoff controls"):return false
+        elif host.campaign.journey.token()=="war_letter:1" and "--qa-sealed" in OS.get_cmdline_user_args():
+            if not await click("ObjectTabW"):return false
+            var folio:=node("EvidenceFolio")
+            if not verify(folio!=null,"the old register is available without lifting the flap"):return false
+            var leaf=folio.leaf
+            for point in [Vector2(248,430),Vector2(248,508),Vector2(840,193),Vector2(840,312)]:
+                await click_at(leaf.get_global_transform_with_canvas()*point)
+            await settle(.5)
+            await shot("sealed-address")
+            if not await click("FileFinding"):return false
+            await wait_ready()
+            var j=host.campaign.journey
+            verify(j.state.flags.get("war_sealed",false) and not j.state.flags.has("war_opened"),"forward without breaking the seal")
+            verify(not str(j.state.evidence).contains("十九") and not str(j.state.evidence).contains("nineteen"),"no private observation")
         else:await extract_sheet()
     return true
 
@@ -538,6 +552,7 @@ func run()->void:
         if token in host.campaign.ROUND_VISITS:
             verify(token not in host.campaign.round_postmarks(),"no souvenir before the signature "+token)
         print("ROUTE "+token+" "+str(current.kind)+" "+str(current.place))
+        print("ROUTE_MS ",token," ",Time.get_ticks_msec())
         if token=="somewhere:0" or token=="maya_truth:letter":
             verify(not host.campaign.map_letter_note().is_empty() and host.campaign.current_hunch().is_empty(),"the return to the post office has a direction without circling a recipient "+token)
         if token=="solmere:3":
@@ -578,6 +593,8 @@ func run()->void:
         if not screenshot_events.has(kind):await shot("mode_"+kind);screenshot_events[kind]=true
         match kind:
             "talk":
+                if token=="war_letter:2" and "--qa-sealed" in OS.get_cmdline_user_args():
+                    verify(not JSON.stringify(current.turns).contains("拆开确认"),"Anne never confesses to an unopened letter")
                 if token=="radio:3" and node("ArthurRadioTuner")!=null:
                     var radio := node("ArthurRadioTuner")
                     var dial:Rect2=radio.get_global_transform()*radio.SCALE

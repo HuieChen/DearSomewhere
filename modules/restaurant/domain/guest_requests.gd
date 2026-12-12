@@ -153,6 +153,21 @@ static func plating_hint(guest: Dictionary) -> String:
 		"sweet": return "用本身带甜味的食材，酱汁少一点。"
 	return ""
 
+# Taste only what will be served. Water still in the pan does not warm a dry plate.
+static func warm_serving(foods: Array, catalog: Dictionary, broth_ml: float, broth_c: float) -> bool:
+	if broth_ml >= SOUP_TASTE_ML:
+		return broth_c >= WARM_C
+	var total_kg := 0.0
+	var weighted_c := 0.0
+	for item: Dictionary in foods:
+		var definition: Dictionary = catalog.get(str(item.get("id", "")), {})
+		if definition.is_empty() or definition.get("category", "") == "seasoning" or not str(definition.get("dispense_mode", "")).is_empty():
+			continue
+		var mass := maxf(0.0, float(item.get("mass_kg", 0.15)))
+		total_kg += mass
+		weighted_c += mass * float(item.get("thermal", {}).get("core_c", 22.0))
+	return total_kg > 0.0 and weighted_c / total_kg >= WARM_C
+
 ## Returns whether the plate met a request with a gameplay bonus.
 static func review(snapshot: Dictionary, guest: Dictionary, catalog: Dictionary, result: Dictionary) -> bool:
 	var en: bool = guest.get("brief_en", false)
@@ -176,7 +191,6 @@ static func review(snapshot: Dictionary, guest: Dictionary, catalog: Dictionary,
 	var food_mass := 0.0
 	var fresh_mass := 0.0
 	var sweet_mass := 0.0
-	var mass_temperature := 0.0
 	for item: Dictionary in snapshot.get("ingredients", []):
 		var id := str(item.get("id", ""))
 		var definition: Dictionary = catalog.get(id, {})
@@ -189,7 +203,6 @@ static func review(snapshot: Dictionary, guest: Dictionary, catalog: Dictionary,
 			fresh_mass += mass
 		if "sweet" in tags:
 			sweet_mass += mass
-		mass_temperature += mass * float(item.get("thermal", {}).get("core_c", 22.0))
 		ids[id] = true
 		var colour := Color(str(definition.get("color", "cccccc")))
 		colours[roundi(colour.h * 8.0)] = true
@@ -203,11 +216,10 @@ static func review(snapshot: Dictionary, guest: Dictionary, catalog: Dictionary,
 	elif kind == "comfort":
 		var broth := float(snapshot.get("water_ml", 0.0))
 		var broth_temperature := float(snapshot.get("presentation", {}).get("broth_c", 22.0))
-		if broth >= SOUP_TASTE_ML and broth_temperature >= WARM_C:
-			matched = true
+		matched = warm_serving(snapshot.get("ingredients", []), catalog, broth, broth_temperature)
+		if matched and broth >= SOUP_TASTE_ML:
 			words = ["这一勺热汤喝下去，手也暖回来了。", "That warm spoonful even warmed my hands."]
-		elif broth < SOUP_TASTE_ML and food_mass > 0.0 and mass_temperature / food_mass >= WARM_C:
-			matched = true
+		elif matched:
 			words = ["端来的时候还热乎。先给我来一口。", "Still warm when it got here. Let me have a bite."]
 		else:
 			words = ["我还是想吃口热的。下次锅里热了再端。", "I was hoping for something warm. Bring it over hot next time."]

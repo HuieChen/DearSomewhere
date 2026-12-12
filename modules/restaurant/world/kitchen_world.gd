@@ -477,15 +477,19 @@ func _apply_carry_grip(hand: RefCounted, body: RigidBody2D, dt: float, landing: 
 		# Clear the side before moving inward. A release below the visible rim
 		# must not keep pressing either the pan floor or the previous portion.
 		var here: Vector2 = pan.local_point(body.position)
-		if absf(here.x - 810.0) > 94.0:
+		if absf(here.x - 810.0) > 94.0 or here.y > 601.0:
 			var goal: Vector2 = pan.local_point(landing)
 			goal.y = minf(goal.y, 488.0)
 			if here.y > 516.0:
-				var side := signf(here.x - 810.0)
+				var side := -1.0 if here.x <= 810.0 else 1.0
 				# A diagonal approach can arrive below the sloped outer wall.
 				# First back the wrist clear, then lift, then cross the lip.
 				goal.x = 810.0 + side * maxf(170.0, absf(here.x - 810.0))
-				if here.y > 563.0 and absf(here.x - 810.0) < 152.0:
+				if here.y > 601.0 and absf(here.x - 810.0) < 145.0:
+					# A short diagonal can bring a slice underneath the vessel.
+					# Draw it clear sideways before lifting, with collisions on.
+					goal.y = maxf(here.y, 630.0)
+				elif here.y > 563.0 and absf(here.x - 810.0) < 152.0:
 					goal.y = here.y - 18.0
 			landing = pan.point(goal)
 		hand.target = to_global(landing) + hand.local_anchor.rotated(body.rotation)
@@ -500,7 +504,7 @@ func _apply_carry_grip(hand: RefCounted, body: RigidBody2D, dt: float, landing: 
 		# The visible near half of the bowl is a valid drop target too. First
 		# lift above the wall, then cross at that height, then lower the food.
 		# A diagonal chase toward the near rim used to shove the whole pan.
-		if target_local.x > 700 and target_local.x < 920 and target_local.y < 620 and (body_local.x < 745 or body_local.x > 875):
+		if target_local.x > 700 and target_local.x < 920 and target_local.y < 631 and (body_local.x < 745 or body_local.x > 875):
 			var crossing_x := body_local.x if body_local.y > 520 else clampf(target_local.x,755,865)
 			hand.target = to_global(pan.point(Vector2(crossing_x,480)))
 	hand.apply(body, dt)
@@ -543,6 +547,8 @@ func _physics_process(_delta: float) -> void :
 			_on_pan_entered(body)
 	for body in _foods.get_children():
 		if body.is_queued_for_deletion() or body == _held or body.get_meta("plated", false): continue
+		if backdrop_context.get("food_truck", false) and not body.get_meta("enrolled", false) and _on_top_of_pan_food(body):
+			_on_pan_entered(body)
 		if body.has_meta("blade_drop"):
 			var over_plate: bool = absf(body.position.x-plate.center.x) <= 123 and not pan.contains(body.position)
 			var reached_surface: bool = body.position.y >= plate.center.y - 7.0 or body.get_colliding_bodies().has(plate.platform)
@@ -554,8 +560,26 @@ func _physics_process(_delta: float) -> void :
 			body.remove_meta("blade_drop")
 		if body.get_meta("poured", false) and not utensil_holds(body) and not pan.contains(body.position) and plate.hits(body.position):
 			_land_on_plate(body)
-		elif body.get_meta("enrolled", false) and not pan.contains(body.position):
-			_on_pan_exited(body)
+		elif body.get_meta("enrolled", false):
+			if not pan.contains(body.position):
+				_on_pan_exited(body)
+			elif body.has_meta("rim_departure"):
+				body.remove_meta("rim_departure")
+
+# The low interior sensor sees the first layer. A whole mushroom can come
+# to rest on cut pieces above it. Require actual support inside this pan, so
+# passing over the pile, carrying a spoonful and serving remain distinct.
+func _on_top_of_pan_food(body: RigidBody2D) -> bool:
+	if body.freeze or not body.contact_monitor or body.get_contact_count() == 0: return false
+	if not pan.contains(body.position) or utensil_holds(body): return false
+	if body.get_meta("batch_carried", false) or body.get_meta("is_container", false): return false
+	var here: Vector2 = pan.local_point(body.position)
+	for lower in body.get_colliding_bodies():
+		if not is_instance_valid(lower) or lower.get_parent() != _foods or lower.is_queued_for_deletion(): continue
+		if not lower.get_meta("enrolled", false) or lower.get_meta("container_location", "") != "pan": continue
+		if pan.contains(lower.position) and pan.local_point(lower.position).y > here.y + 2.0:
+			return true
+	return false
 
 func _land_on_plate(body: RigidBody2D) -> void :
 	leave_pan_residue(body)
@@ -1379,6 +1403,9 @@ func chop_held() -> void :
 
 func _on_pan_entered(body: Node2D) -> void :
 	if body.is_queued_for_deletion(): return
+	# The leading edge of a falling slice may brush the sensor a tick before
+	# its centre crosses the rim. The overlap loop admits it once inside.
+	if backdrop_context.get("food_truck", false) and not pan.contains(body.position): return
 	if body.get_meta("batch_carried", false) or body.get_meta("egg_cracking", false): return
 	if body.get_meta("overflow", false): return
 	if body is RigidBody2D and body != _held and bool(body.get_meta("is_container", false)):
@@ -1402,6 +1429,28 @@ func _on_pan_exited(body: Node2D) -> void :
 	if body is RigidBody2D and utensil_holds(body):
 		body.set_meta("container_location", "spatula" if blade_supports(body) else "spoon")
 		return
+	# Entry is by centre, but a slice rotating during a stir may straddle
+	# the rim. Let its actual lower edge clear the bowl before removing it.
+	if (backdrop_context.get("food_truck", false) and absf(pan.angle) < .2
+			and body != _held and body.get_meta("enrolled", false)
+			and not body.get_meta("poured", false) and not body.get_meta("plated", false)):
+		const Mouth = preload("res://modules/restaurant/world/pan_geometry.gd")
+		var local: Vector2 = pan.local_point(body.position)
+		var lip := Mouth.CENTER.y - Mouth.RADIUS.y
+		if absf(local.x - Mouth.CENTER.x) < 116.0 and local.y < 546.0:
+			if local.y >= lip: return
+			var outline: PackedVector2Array = body.get_meta("fragment_polygon", PackedVector2Array())
+			var deform: Vector2 = body.get_meta("thermal_shape", Vector2.ONE)
+			var pose: Transform2D = pan.transform_pan().affine_inverse() * body.transform
+			for vertex in outline:
+				var edge := pose * (vertex * deform)
+				if edge.y >= lip and absf(edge.x - Mouth.CENTER.x) < 116.0: return
+			# A neighbouring piece can be nudged up by a stir without being
+			# hit by the blade itself. Allow one short arc above the opening.
+			# Crossing the side wall or being picked up still ends it immediately.
+			if local.y >= lip - Mouth.RADIUS.y and body.get_meta("container_location", "") == "pan":
+				if not body.has_meta("rim_departure"): body.set_meta("rim_departure", _time)
+				if _time - float(body.get_meta("rim_departure")) < .24: return
 	if float(body.get_meta("stir_until", 0)) > _time and absf(body.position.x - pan.point(Vector2(809, 599)).x) < 135: return
 	if body is RigidBody2D and bool(body.get_meta("enrolled", false)) and not bool(body.get_meta("plated", false)):
 		body.set_meta("enrolled", false)
