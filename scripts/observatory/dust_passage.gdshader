@@ -6,6 +6,7 @@ render_mode unshaded, blend_disabled;
 uniform sampler3D grain : filter_linear, repeat_enable;
 uniform vec3 eye;
 uniform float flow_angle;
+uniform int samples = 26;
 uniform float entrance_z;
 uniform sampler2D survey : source_color, filter_linear_mipmap, repeat_disable;
 uniform vec3 view_right;
@@ -39,10 +40,11 @@ vec4 measured_cloud(vec3 ray,vec3 wind) {
     float near_t=max(0.0,max(entrance.x,max(entrance.y,entrance.z)));
     float far_t=min(exit.x,min(exit.y,exit.z));
     if (far_t<=near_t) return vec4(0.0);
-    float step_distance=(far_t-near_t)/42.0;
+    int count = samples + 6;
+    float step_distance=(far_t-near_t)/float(count);
     vec3 result=vec3(0.0);
     float transmit=1.0;
-    for (int i=0;i<42;i++) {
+    for (int i=0;i<count;i++) {
         vec3 p=origin+ray*((near_t+(float(i)+.5)*step_distance)/volume_width);
         float shape=texture(measured_density,p).r;
         if (shape>.008) {
@@ -66,15 +68,22 @@ vec4 measured_cloud(vec3 ray,vec3 wind) {
             if(transmit<.035)break;
         }
     }
-    return vec4(result/max(1.0-transmit,.001),(1.0-transmit)*measured_gain);
+    return vec4(result/max(1.0-transmit,.001),(1.0-transmit));
 }
 
 void fragment() {
     vec2 screen = vec2(UV.x * 2.0 - 1.0, 1.0 - UV.y * 2.0);
     vec3 ray = normalize(view_forward + lens * (view_right * screen.x * aspect + view_up * screen.y));
     vec3 wind=vec3(sin(flow_angle),cos(flow_angle)-1.,sin(2.*flow_angle))*.22;
-    if (measured_gain>0.0) {
-        COLOR=measured_cloud(ray,wind);
+    vec4 cloud = vec4(0.);
+    if (measured_gain > 0.) {
+        cloud = measured_cloud(ray,wind);
+        cloud.a *= measured_gain;
+    }
+    // Fade the outer banks through the edge of a measured volume.
+    // Only trace both fields in the narrow overlap.
+    if (measured_gain >= .24) {
+        COLOR=cloud;
     } else {
     // Intersect a finite cylinder containing the meandering luminous bank.
     float a = max(dot(ray.xy, ray.xy), 0.00001);
@@ -86,8 +95,8 @@ void fragment() {
     vec3 sum = vec3(0.0);
     float transmit = 1.0;
     if (disc > 0.0 && far_t > near_t) {
-        float stride = (far_t-near_t)/48.0;
-        for (int i=0; i<48; i++) {
+        float stride = (far_t-near_t)/float(samples);
+        for (int i=0; i<samples; i++) {
             vec3 p = eye + ray * (near_t + (float(i)+0.5)*stride);
             float entry=entrance_z+(p.z-eye.z);
             float cycle=p.z/512.;
@@ -114,21 +123,22 @@ void fragment() {
                     *(.50+.82*detail);
                 float ribbon=noise_at(vec3((radius+coarse*4.9+cross_section.x*.25-cross_section.y*.20)*.112+cycle*6., cycle*10., coarse*.63+phase)+wind*.56);
                 float thread=smoothstep(.25,.88,ribbon)*(1.-smoothstep(.12,.31,abs(filament-.52)));
-                float opacity=1.0-exp(-density*stride*(.028+.131*ridges)*(.46+thread));
+                float opacity=1.0-exp(-density*stride*(.044+.155*ridges)*(.46+thread));
                 float edge=exp(-abs(bank+1.8)*.24);
                 float lit=clamp(.40+cross_section.x*.022+cross_section.y*.013+.32*coarse,0.0,1.0);
                 vec3 tint=mix(cool_ink,warm_ink,smoothstep(-.72,.8,ridge_angle+.9*(coarse-.5)));
                 vec2 survey_uv=.5+.43*sin(vec2(along,p.z*TAU*4./512.)+cross_section*.045+wind.xy);
                 vec3 sampled=textureLod(survey,survey_uv,4.).rgb;
                 tint=mix(tint,sqrt(max(sampled,vec3(0.0))),.46);
-                vec3 light=tint*(.25+.61*lit+.68*thread)+vec3(.37,.39,.48)*edge*(.2+.8*lit)*thread;
+                vec3 light=tint*(.21+.83*lit+.94*thread)+vec3(.61,.68,.83)*edge*(.2+.8*lit)*thread;
                 sum+=transmit*opacity*light;
                 transmit*=1.0-opacity;
                 if (transmit<.025) {break;}
             }
         }
     }
-    // Store straight colour; it will be composited once over the 4K sky.
-    COLOR=vec4(sum/max(1.0-transmit,.001),1.0-transmit);
+    float banks = (1. - cloud.a) * (1. - smoothstep(0.,.24,measured_gain));
+    float opacity = cloud.a + banks * (1. - transmit);
+    COLOR=vec4((cloud.rgb * cloud.a + banks * sum)/max(opacity,.001),opacity);
     }
 }
