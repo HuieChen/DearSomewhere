@@ -346,6 +346,9 @@ func keeper_location(place:String)->String:
     if host._shop_invited(place):return "inside"
     if active() and journey.state.get("keeper_entered",{}).get(place,[])==[int(journey.state.day),int(host.core.state.minute)]:return "inside"
     if active() and journey.current_step().get("place")==place:return "inside"
+    # At 12:30 Maya normally airs books outside. Her appointment still stands
+    # if Anne picks up the music application on her way back to the shop.
+    if place=="bookstore" and active() and not _pending_maya_visit().is_empty():return "inside"
     var minute:=int(host.core.state.minute)
     var day:=int(journey.state.get("day",1))
     match place:
