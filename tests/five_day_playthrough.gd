@@ -109,7 +109,7 @@ func wait_for_card_cue(id:String)->void:
 
 func wait_ready()->void:
     var opening_active:=is_instance_valid(node("OpeningCinematic"))
-    var limit:=Time.get_ticks_msec()+(55000 if opening_active or host.view=="ending_still" or host.campaign.journey.state.get("finished",false) else 35000)
+    var limit:=Time.get_ticks_msec()+(400000 if host.view=="ending_still" else (135000 if opening_active else 35000))
     while (host.busy or host.campaign.opening) and Time.get_ticks_msec()<limit:await process_frame
     await settle(.4)
 func shot(label:String)->void:
@@ -861,6 +861,10 @@ func run()->void:
                 for character:String in "Dear Somewhere, I will keep walking.":
                     var event:=InputEventKey.new();event.pressed=true;event.unicode=character.unicode_at(0);Input.parse_input_event(event)
                     await process_frame
+                if "--qa-revise-letter" in OS.get_cmdline_user_args():
+                    await click("ForSomeone")
+                    await click("ForMyself")
+                    verify(node("LetterText").text=="Dear Somewhere, I will keep walking.","revise on the writing desk")
                 await click("CampaignFinish")
         await settle(.4)
         if node("DeliveryContinue")!=null:

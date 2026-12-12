@@ -723,6 +723,7 @@ func at(place:String)->bool:
     return host._street_road.family==FAMILIES.get(place,"") and absf(host.walker.foot.x-_anchor(place))<420.0
 
 func _task_hud_completed(key:String)->void:
+    if key=="step:somewhere:0":return
     var completed:=task_hud_text if key==task_hud_mark else TaskSlip.Marks.describe(self,key)
     if not completed.is_empty():task_hud_checks.append(completed)
     _refresh_task_caption()
@@ -1328,7 +1329,7 @@ func _open_paper(current:Dictionary)->void:
         return
     var paper:=Paper.new();host.modal=paper
     UI.place(paper,host,Rect2(0,0,1600,900));paper.configure(self,current)
-    if journey.token() in ["grandmother:3","war_letter:1","last_letter:1","somewhere:0","somewhere:1"]:
+    if journey.token() in ["grandmother:3","war_letter:1","last_letter:1"]:
         host.sound.play_emotional(paper)
 
 func _show_manuscript(id:String)->void:
@@ -2033,7 +2034,7 @@ func _after_committed_step(expected:String)->void:
         host._close()
         mount()
         _show_pile(false,"grandmother")
-    elif expected=="somewhere:2":
+    elif expected=="somewhere:0":
         host._close_last_shift()
     else:
         _after_step_photo(expected,next)
@@ -2340,7 +2341,7 @@ func _short_task(full:String)->String:
 
 func _task_summary()->String:
     if journey.state.get("finished",false) and journey.current_id().is_empty():
-        return host._tr("最后一封信寄出去了。","Your letter has been posted.")
+        return host._tr("最后一封信写好了。","Your letter is finished.")
     if int(journey.state.day)<5 and journey.current_id().is_empty() and journey.day_complete():
         if host.view=="postal_loft":
             return evening_lead(host.preferences.values.language=="en")

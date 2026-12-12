@@ -3,24 +3,14 @@ extends "res://tests/five_day_playthrough.gd"
 ## thereafter uses the mounted game's input path, with real saves and reloads.
 const Journey=preload("res://scripts/campaign/five_day_state.gd")
 
-func handle(count:int)->bool:
-    var work:=node("LetterHandling")
-    await click("SequenceAction")
-    if not verify(work.held and not work.tracking,"paper is held before operation "+str(count)):return false
-    await click("SequenceTarget")
-    for frame in 150:
-        if not is_instance_valid(work) or not work.is_inside_tree():break
-        await process_frame
-    await settle(.15)
-    return verify(is_instance_valid(host.modal) and host.modal.answer.get("actions",[]).size()==count,"hand operation %d"%count)
-
 func run()->void:
     var en:bool="--english" in OS.get_cmdline_user_args()
     root.unfocusable=true
     root.mode=Window.MODE_WINDOWED
     root.content_scale_size=Vector2i(1600,900)
     root.content_scale_mode=Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
-    root.size=Vector2i(960,540) if en else Vector2i(1600,900)
+    var initial:=root.size
+    root.size=initial
     for arg:String in OS.get_cmdline_user_args():
         if arg.begins_with("--proof-width="):
             var wide:=int(arg.get_slice("=",1))
@@ -39,112 +29,197 @@ func run()->void:
         j.state.events[prior].done=true
         j.state.events[prior].step=j.event(prior).steps.size()
     j.state.events.somewhere.collected=true
+    for id in ["childhood","departure","young","theo","rae","food_truck","maya"]:j.state.evidence[id+"_photo"]="test"
+    j.state.evidence.performance=true
+    j.state.evidence.notebook=true
+    j.state.flags.journal_clasp_released=true
+    var legacy=Journey.new()
+    legacy.path="user://qa/earlier.json"
+    for at in [1,2]:
+        legacy.state=j.state.duplicate(true)
+        var old:Dictionary=legacy.state.events.somewhere
+        old.step=at
+        old.choices["0"]={"text":"曾经\nonce","recipient":"未来的自己","cutout":"star"}
+        verify(legacy.save() and legacy.load_journey() and legacy.token()=="somewhere:0" and legacy.work("somewhere").answer==old.choices["0"],"unfinished v1 retains original choice and text")
+    legacy.state=j.state.duplicate(true)
+    legacy.path="user://qa/earlier.json/no-write.json"
+    var blank:Dictionary={"text":"","recipient":"Myself","self_addressed":true}
+    verify(not legacy.submit("somewhere:0",blank,"post_office").is_empty() and not legacy.state.finished and not legacy.state.has("flight_pending"),"save failure keeps the page editable")
+    legacy.path="user://qa/retry.json"
+    verify(legacy.submit("somewhere:0",blank,"post_office").is_empty() and legacy.load_journey() and legacy.state.finished and legacy.state.flight_pending,"local retry saves a blank letter to myself before playing")
+    verify(not legacy.submit("somewhere:0",blank,"post_office").is_empty() and legacy.state.task_marks["5"].count("step:somewhere:0")==1,"duplicate submit rejected")
     host._post_office_room(0)
     await settle(.45)
     host.campaign._open_paper(j.current_step())
     await settle(.35)
     var editor:=node("LetterText") as TextEdit
-    if not verify(editor!=null and editor.has_focus(),"write with Anne"):quit(1);return
-    var message:="Dear Grandma,\n" if en else "外婆，\n"
-    message+=("I took the long way home. The windows were open. " if en else "今天绕了远路回家。路过你的窗下，才发现这棵柠檬树长得这么高了。").repeat(8)
-    message+="\n\n[Anne]  End." if en else "\n\n[Anne] 写在末尾。"
-    editor.insert_text_at_caret(message)
-    await click("Cutout_leaf")
-    verify(editor.has_focus() and node("LetterCutout")!=null,"a cutout does not steal the writing position")
-    editor.set_caret_line(1)
-    editor.set_caret_column(3)
-    editor.insert_text_at_caret("!")
-    message=editor.text
-    await click("CampaignFinish");await settle(.55)
-    var proof:=node("OwnLetterProof")
-    if not verify(is_instance_valid(proof) and proof.pages>=2,"a full letter has more than one readable page"):quit(1);return
-    print("LAYOUT ",proof.ink.get_rect()," page lines ",proof.lines," total ",proof.ink.get_line_count()," page count ",proof.pages," actual ",proof.ink.get_visible_line_count())
-    verify(proof.ink.text==message and not node("LetterCutout").visible,"all literal text retained, no art over first page")
-    verify(proof.ink.get_parent().get_rect().size.x>proof.ink.size.x and proof.ink.get_visible_line_count()==proof.lines,"ink fits the real stock")
-    verify(not node("ReviseLetter").get_global_rect().intersects(node("TurnDeskPhoto").get_global_rect()),"the pencil is clear of the print")
-    verify(node("ReviseLetter").get_global_rect().encloses(node("PencilCaption").get_global_rect()),"caption stays inside the pencil hit area")
-    await shot("first-page")
-    await click("SequenceTarget");await settle(.3)
-    await click("ProofNext")
-    verify(proof.page==1 and not node("LetterHandling").held,"page after a missed fold")
-    for label:Label in node("LetterHandling").find_children("OwnLetterInk","Label",true,false):
-        verify(label.lines_skipped==proof.lines,"the two halves show the same lines")
-    await key(KEY_PAGEUP)
-    verify(proof.page==0,"keyboard back")
-    var wheel:=InputEventMouseButton.new()
-    wheel.pressed=true
-    wheel.button_index=MOUSE_BUTTON_WHEEL_DOWN
-    wheel.position=root.get_final_transform()*proof.get_global_transform_with_canvas()*proof.paper_rect.get_center()
-    wheel.global_position=wheel.position
-    Input.parse_input_event(wheel);await settle(.28)
-    verify(proof.page==1,"scroll on the paper itself")
-    await click("ProofPrevious")
-    verify(proof.page==0,"the previous paper is reachable again")
-    var limit:int=proof.pages
-    for index in range(1,limit):
-        await key(KEY_PAGEDOWN)
-        verify(proof.ink.lines_skipped==proof.lines*index and proof.ink.get_visible_line_count()==mini(proof.lines,proof.ink.get_line_count()-proof.ink.lines_skipped),"no clipped or skipped lines on page "+str(index+1))
-    verify(node("LetterCutout").visible and node("ProofNext").disabled,"the little leaf stays on the last page")
-    await shot("last-page")
-    await key(KEY_ESCAPE);await settle(.35)
-    verify(not is_instance_valid(host.modal) and j.load_journey(),"close and reload before folding")
-    host.campaign.open_current();await settle(.55)
-    if not verify(node("OwnLetterProof")!=null,"same letter returns"):quit(1);return
-    verify(node("OwnLetterProof").page==limit-1,"last viewed sheet is still on top")
-    await click("ReviseLetter");await settle(.55)
-    editor=node("LetterText")
-    if not verify(editor!=null and editor.has_focus(),"pencil puts the letter under the caret again"):quit(1);return
-    verify(editor.text==message and editor.get_caret_line()==1 and editor.get_caret_column()==4,"the last keystroke and cursor beat the autosave delay")
-    verify(node("LetterCutout")!=null and node("BesideLetter").photo_id=="childhood_photo","the cutout and personal print stay")
-    await shot("writing-again")
-    editor.select_all()
-    editor.insert_text_at_caret("I remember the window." if en else "我还记得那扇窗。")
-    message=editor.text
-    await click("CampaignFinish");await settle(.55)
-    var short_page:=node("OwnLetterInk") as Label
-    if not verify(short_page!=null and node("ProofNext")==null and short_page.text==message,"short letters take no extra step"):
-        await shot("short-letter-interrupted")
-        quit(1);return
-    await shot("one-page")
-    if not await handle(1):quit(1);return
-    await shot("folded")
-    node("ReviseLetter").grab_focus()
-    await key(KEY_ENTER);await settle(.5)
-    if not verify(node("LetterText")!=null and node("LetterText").text==message,"keyboard unfolds for revision"):quit(1);return
-    await click("CampaignFinish");await settle(.6)
-    if not await handle(1) or not await handle(2):quit(1);return
-    await shot("in-pocket")
-    var path:String=j.path
-    j.path=path.path_join("blocked.json")
-    await click("ReviseLetter")
-    verify(node("LetterHandling")!=null and host.modal.answer.actions.size()==2 and not host.modal.notice.text.is_empty(),"a failed revision leaves the letter inside the open pocket")
-    verify(saved.load_journey() and saved.work("somewhere").answer.actions.size()==2 and saved.state.events.somewhere.choices["0"].text==message,"committed envelope never changed on disk")
-    j.path=path
-    var edge:=node("UnsealedPaperEdge")
-    if not verify(edge!=null,"the real top edge remains visible"):quit(1);return
-    var start:=edge.get_global_transform_with_canvas()*(edge.size*.5)
-    await slide_on_desk(start,start+Vector2(0,-16))
-    if not verify(j.token()=="somewhere:1" and (edge.get_global_transform_with_canvas()*(edge.size*.5)).is_equal_approx(start),"a hesitant tug settles back"):quit(1);return
-    await slide_on_desk(start,start+Vector2(0,-110));await settle(.6)
-    if not verify(node("LetterText")!=null and saved.load_journey() and saved.token()=="somewhere:0" and saved.work("somewhere").answer.text==message,"retry takes the same sheet out"):quit(1);return
-    verify(not saved.state.events.somewhere.work.has("1") and not saved.state.events.somewhere.choices.has("0"),"no stale fold or recipient choice")
-    await click("Cutout_star")
-    editor=node("LetterText")
-    editor.insert_text_at_caret("  [*]")
-    message=editor.text
-    await click("CampaignFinish");await settle(.55)
-    for i in 3:
-        if not await handle(i+1):quit(1);return
-    verify(node("ReviseLetter")==null and not j.revise_unsealed_letter(),"sealing is final")
-    verify(j.state.events.somewhere.choices["0"].text==message and j.state.events.somewhere.choices["0"].cutout=="star","only the revised original is inside")
-    verify(j.state.task_marks["5"].count("step:somewhere:0")==1,"one task mark despite repeated edits")
-    verify(not node("SequenceTarget").get_global_rect().intersects(node("LoupeDock").get_global_rect()),"the address is clear of the magnifier")
-    await shot("sealed")
-    if not await handle(4):quit(1);return
-    verify(node("UnsealedPaperEdge")==null and node("ReviseLetter")==null,"the addressed letter cannot be revised")
-    await shot("addressed")
-    await click("CampaignClose");await settle(.45)
-    verify(j.load_journey() and not j.revise_unsealed_letter(),"the seal also holds after reload")
-    print("LETTER_REVISION checks=%d failures=%d "%[checks,errors.size()],errors)
-    if errors.is_empty():root.propagate_notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
-    else:quit(1)
+    if not verify(editor!=null,"stationery appears"):quit(1);return
+    await click("ForMyself")
+    verify(editor.has_focus(),"myself moves directly to writing")
+    await click("ForSomeone")
+    var address:=node("LetterAddressee") as LineEdit
+    var message:="The sea was calm this morning.\nI came home the long way.\n\nAnne" if en else "今早的海面很平静。\n回来的时候，我绕了远路。\n\n安妮"
+    if "--empty" not in OS.get_cmdline_user_args():
+        address.insert_text_at_caret("Dear Lin," if en else "小林，")
+        await key(KEY_ENTER)
+        editor.insert_text_at_caret("木".repeat(2001))
+        await settle(.2)
+        verify(node("CampaignFinish").disabled and editor.text.length()==2001,"no silent truncation")
+        editor.set_caret_column(2001)
+        editor.backspace()
+        await settle(.1)
+        verify(not node("CampaignFinish").disabled and editor.text.length()==2000,"deleting one character allows 2000")
+        editor.clear()
+        editor.insert_text_at_caret(message)
+        await settle(.83)
+        verify(saved.load_journey() and saved.work("somewhere").get("answer",{}).get("text","")==message,"local draft reload")
+        await click("ForMyself")
+        await click("ForSomeone")
+        verify(not address.text.is_empty() and editor.text==message,"recipient change does not erase writing")
+    await settle(.3)
+    if "--myself" in OS.get_cmdline_user_args():await click("ForMyself")
+    await shot("writing")
+    var selected:Texture2D=node("BesideLetter").art.texture
+    var recording:AudioEffectRecord
+    var tap:=AudioServer.get_bus_effect_count(0)
+    if "--record-mix" in OS.get_cmdline_user_args():
+        recording=AudioEffectRecord.new()
+        recording.format=AudioStreamWAV.FORMAT_16_BITS
+        AudioServer.add_bus_effect(0,recording)
+        recording.set_recording_active(true)
+    await click("CampaignFinish")
+    await settle(.12)
+    var film=node("EndingReel")
+    if not verify(film!=null and host.busy and j.state.finished,"flight committed"):quit(1);return
+    var quick:bool="--quick" in OS.get_cmdline_user_args()
+    var normal:bool="--normal" in OS.get_cmdline_user_args()
+    var skip:bool="--skip" in OS.get_cmdline_user_args()
+    if skip:
+        film._notification(Node.NOTIFICATION_WM_WINDOW_FOCUS_OUT)
+        var held:float=film.clock
+        await settle(.26)
+        verify(film.away and film.clock==held,"window focus loss holds flight")
+        film._notification(Node.NOTIFICATION_WM_WINDOW_FOCUS_IN)
+        await settle(.21)
+        verify(not film.away and film.clock>held,"flight continues on return")
+    var snaps:=[1.25,1.87,2.32,2.82,3.47,4.1,5.49,6.31,7.22]
+    var seen:={}
+    var last:=Time.get_ticks_usec()
+    var frames:=[]
+    var since_readback:=0
+    var opened:=false
+    var before:=Time.get_ticks_msec()
+    var cuts:=[]
+    var last_index:=-1
+    var closing_age:=0.0
+    var next_credit:=6.0
+    var whole:bool=false
+    var air:bool=false
+    var open_book:=false
+    var final_line:=false
+    var silent:=false
+    var last_stage:=""
+    while is_instance_valid(film) and host.busy and Time.get_ticks_msec()-before<370000:
+        await process_frame
+        if not is_instance_valid(film) or not film.is_inside_tree():break
+        var now:=Time.get_ticks_usec()
+        frames.append([film.phase,snappedf(film.clock,.01),float(now-last)*.001,since_readback])
+        last=now
+        since_readback+=1
+        var snap:=""
+        if last_stage!=film.phase:
+            print("PHASE ",film.phase," ",Time.get_ticks_msec()-before)
+            last_stage=film.phase
+        if film.phase=="lift" and film.clock>=1.0 and not whole:
+            whole=true
+            verify(is_instance_valid(node("BesideLetter")) and node("BesideLetter").art.texture==selected and node("TurnDeskPhoto").modulate.a==1.0,"no change of photograph")
+            verify(film.flight.visible and film.flight.sheet!=null and not film.desk.surface.visible,"captured letter rises")
+        if film.phase=="memories":
+            if film.index!=last_index:
+                last_index=film.index
+                cuts.append([film.index,film.clock,film.plan[film.index][1],film.current.get_meta("planned_texture",false)])
+                verify(film.current.get_meta("planned_texture",false),"art ready for shot "+str(film.index))
+            if film.index==17 and not open_book:
+                open_book=true
+                verify(film.current.has_node("ReadNotebook"),"unlocked diary without puzzle controls")
+            if film.clock>film.duration-3.15 and not final_line:
+                final_line=true
+                verify(film.flight.visible and film.flight.travel<1 and film.caption.modulate.a==0,"last subtitle clears before departure")
+            if film.clock>film.duration-1.36 and not air:
+                air=true
+                verify(film.flight.travel==1 and host.stage.get_meta("score_gain")==0,"wind alone after departure")
+                snap="quiet"
+            if film.clock>film.duration-6 and film.clock<film.duration-4 and not silent:
+                silent=true
+                snap="last"
+        if film.phase=="credits":
+            closing_age+=minf(film.get_process_delta_time(),.1)
+            if closing_age>=next_credit:
+                snap="walk-%02d"%int(next_credit)
+                next_credit+=9
+        if film.phase=="lift":
+            if snaps and film.clock>=snaps.front():snap="fold-%02d"%(10-snaps.size());snaps.pop_front()
+        elif film.phase=="memories":
+            if not opened and film.clock>1.4 and not normal:
+                opened=true
+                await key(KEY_ESCAPE)
+                var stop:float=film.clock
+                await settle(.22)
+                verify(film.paused and stop==film.clock and host.sound.emotional_music.stream_paused and host.sound.music.stream_paused,"pause holds film and music")
+                await shot("paused")
+                await click("ReadingPace")
+                verify(film.slow,"slower transport")
+                await click("ReadingPace")
+                if skip:
+                    await click("SkipFilm")
+                else:await click("ResumeReading")
+                since_readback=0
+            if quick:Engine.time_scale=5
+            if film.line>=0 and film.caption.modulate.a>.96 and not seen.has(film.line):
+                seen[film.line]=true
+                verify(film.caption.get_line_count()<=2 and film.caption.size.x<=1344 and film.caption.get_global_rect().end.y<=837,"caption safe "+str(film.line))
+                if not quick or film.line in [0,1,15,17,19,30,31]:snap="line-%02d"%film.line
+                if film.line==0:print("Rect ",film.caption.get_global_rect())
+        elif film.phase=="title" and film.clock>3 and not seen.has("title"):
+            verify(film.title.text+film.comma.text=="Dear Somewhere," and film.comma.modulate.a==1.0,"complete salutation")
+            seen.title=true
+            snap="title"
+        elif film.phase=="credits" and not seen.has("credits") and film.cards.modulate.a<.01:
+            seen.credits=true
+            snap="credits"
+        if snap!="":
+            print("SHOT ",snap," ",film.phase," ",film.clock)
+            await shot(snap)
+            since_readback=0
+    if recording:
+        recording.set_recording_active(false)
+        var waveform=recording.get_recording()
+        AudioServer.remove_bus_effect(0,tap)
+        verify(waveform!=null and waveform.save_to_wav(evidence+"ending-mix.wav")==OK,"local game mix")
+    Engine.time_scale=1
+    var edit:=FileAccess.open(evidence+"shots.json",FileAccess.WRITE)
+    edit.store_string(JSON.stringify(cuts))
+    edit.close()
+    var trace:=FileAccess.open(evidence+"frames.json",FileAccess.WRITE)
+    trace.store_string(JSON.stringify(frames))
+    trace.close()
+    verify(not host.busy and host.stage.get_meta("closing_finished",false),"single return from credits")
+    verify(saved.load_journey() and saved.state.finished and not saved.state.has("flight_pending"),"completion saved")
+    if not skip:verify(seen.has("title") and seen.size()==(39 if en else 34) and cuts.size()==29 and final_line and air and open_book,"all subtitle cards and title")
+    if skip:
+        var preserved:Dictionary=saved.state.events.somewhere.choices.duplicate(true)
+        await key(KEY_ESCAPE)
+        await wait_ready()
+        await click("ContinueShift")
+        await shot("chapter-menu")
+        await click("ReplayEnding")
+        await settle(.61)
+        verify(node("EndingReel")!=null and node("LetterText")==null,"replay does not redisplay player text")
+        await key(KEY_ESCAPE)
+        await click("SkipFilm")
+        await wait_ready()
+        verify(saved.load_journey() and saved.state.events.somewhere.choices==preserved and saved.state.task_marks["5"].count("step:somewhere:0")==1,"replay is read-only")
+    print("FINAL LETTER ",checks," checks ",errors.size()," errors ",root.size)
+    host.queue_free()
+    await process_frame
+    quit(0 if errors.is_empty() else 1)

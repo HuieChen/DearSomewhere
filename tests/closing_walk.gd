@@ -46,7 +46,7 @@ func run()->void:
 	var before:Dictionary=j.state.duplicate(true)
 	if quick:Engine.time_scale=3.0
 	host._close_last_shift()
-	var until:=Time.get_ticks_msec()+15000
+	var until:=Time.get_ticks_msec()+300000
 	while not node("ClosingCredits") and Time.get_ticks_msec()<until:await process_frame
 	if not verify(node("ClosingCredits")!=null,"reaches promenade"):quit(1);return
 	var road:=node("Coast")
@@ -77,7 +77,7 @@ func run()->void:
 	await settle(1.7)
 	await shot("03-dedication")
 	await settle(8.1)
-	verify(node("ClosingTitle").modulate.a>.99 and node("StudioCredit").modulate.a>.99 and roll.modulate.a<.01,"painted title and credit take over the same frame")
+	verify(node("ClosingTitle")==null and node("StudioCredit").modulate.a>.99 and roll.modulate.a<.01,"standalone studio credit take over the same frame")
 	verify(night.modulate.a>.99 and not actor.walking and is_instance_valid(actor),"Anne stops at the lookout")
 	verify(actor.foot.x>=road.size.x*.609-2,"reaches the intended bench")
 	await shot("04-title")
@@ -90,9 +90,10 @@ func run()->void:
 	verify(host.view=="title" and node("NewShift")!=null,"automatic and manual return restore focus")
 	host._close_last_shift()
 	await settle(2.3)
-	if verify(node("LastWalk")!=null,"can return on replay"):
+	if verify(node("EndingReel")!=null and node("LetterText")==null,"can return on replay without displaying text"):
 		await key(KEY_ESCAPE)
-		await settle(1.0)
+		await click("SkipFilm")
+		await settle(1.75)
 		verify(node("LastWalk")==null and node("ClosingBlack")!=null and not host.busy,"skip fades without pressing through")
 		await key(KEY_ESCAPE)
 		await wait_ready()
