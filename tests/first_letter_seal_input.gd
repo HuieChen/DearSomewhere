@@ -183,7 +183,10 @@ func run()->void:
     await click("CampaignFinish")
     verify(journey.state.evidence.has("notebook"),"finished letter grants Grandma’s notebook")
     print("FIRST_LETTER_SEAL %s checks=%d failures=%d"%[host.preferences.values.language,checks,errors.size()])
-    host.sound.shutdown();host.queue_free();await process_frame;await process_frame
+    await settle(.65)
+    host.sound.shutdown()
+    host.queue_free()
+    for frame in range(8): await process_frame
     quit(0 if errors.is_empty() else 1)
 
 func verify_saved_handling(journey:RefCounted,handling:String)->void:

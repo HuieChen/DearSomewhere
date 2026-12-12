@@ -62,7 +62,7 @@ func _cancel_press() -> void:
 
 func update_window_note(npc: Dictionary, preference: String, offer_first := false) -> void:
 	var title := "Kitchen" if english else "厨房须知"
-	var words := "Heat off.\nTools away." if english else "用完关火。\n刀具放回原处。"
+	var words := "After use,\nturn heat off.\nStow tools." if english else "用完关火。\n刀具放回原处。"
 	if offer_first:
 		title = "First dish" if english else "第一道菜"
 		words = "Choose an order.\nNo rush." if english else "挑一份订单。\n慢慢做。"
