@@ -168,7 +168,10 @@ func run() -> void:
 	if game._pending_serve_result.is_empty():finish();return
 	var food_result: String = game._pending_serve_result.feedback
 	print("FIRST_DISH_RESULT ",str(en)," ",str(hot)," ",game._pending_serve_result.score," ",food_result)
-	check(("热" in food_result or "warm" in food_result or "hot" in food_result) if hot else ("清" in food_result or "light" in food_result),"the review responds to heat or the ingredient mix")
+	if hot:
+		check(food_result == ("Still warm when it got here. Let me have a bite." if en else "端来的时候还热乎。先给我来一口。"), "hot plate earns the warm reply, not a wish for warmer food")
+	else:
+		check("清" in food_result or "light" in food_result,"the review responds to the ingredient mix")
 	await capture_pan("served")
 	if not await hit_action(view,"看看客人的反馈  ▶"):finish();return
 	var dialogue := game.modal.get_node_or_null("GuestConversation") as Control
