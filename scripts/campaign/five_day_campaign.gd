@@ -1381,7 +1381,7 @@ func _present_letter(current:Dictionary,other_person:String="")->void:
     if is_instance_valid(target) and target.visible:
         host._closeup_hidden_residents.append(weakref(target))
         target.hide()
-    var item:=preload("res://scripts/campaign/postal_object_transfer.gd").Source.new()
+    var item:=preload("res://scripts/campaign/postal_object_transfer.gd").OfferedLetter.new()
     item.station=root
     item.name="PresentEnvelope";item.flat=true
     DailyDesk.bare(item)
@@ -1389,20 +1389,25 @@ func _present_letter(current:Dictionary,other_person:String="")->void:
     item.add_theme_stylebox_override("focus",StyleBoxEmpty.new())
     item.accessibility_name=host._tr("出示信封","Show the envelope")
     item.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
-    var receive_at:=Rect2(Vector2(clampf(recipient_anchor.x-88,24,1400),clampf(recipient_anchor.y-50,80,740)),Vector2(176,100))
-    var item_rect:=Rect2(570,186,460,303)
-    if item_rect.grow_individual(30,30,30,164).intersects(receive_at):
-        item_rect.position.x=907.0 if recipient_anchor.x<800.0 else 233.0
+    # The resident and the paper label form one button and one drop target.
+    var receive_at:=Rect2(clampf(recipient_anchor.x-150,16,1284),clampf(recipient_anchor.y-50,64,722),300,162)
+    # Leave the street and both faces clear. Opening notes never moves a hit target.
+    var role:=AuthoredMail.sealed_for(journey.current_id())
+    var native:=AuthoredMail.envelope_size(role)
+    var upright:=native.y>native.x
+    # Keep a portrait card tall, with its own strip of space below the art.
+    var area:=Vector2(330,376) if upright else Vector2(460,270)
+    var dimensions:=native*minf(1.15,minf(area.x/native.x,area.y/native.y))
+    var middle:=1250 if recipient_anchor.x<800 else 292
+    var item_rect:=Rect2(middle-area.x*.5,30 if upright else 72,area.x,area.y+60)
     UI.place(item,root,item_rect)
     var face:=Control.new()
     face.name="Face"
     face.mouse_filter=Control.MOUSE_FILTER_IGNORE
     UI.place(face,item,Rect2(Vector2.ZERO,item_rect.size))
-    var role := AuthoredMail.sealed_for(journey.current_id())
     if role=="cloth_closed":
         item.accessibility_name=host._tr("出示布面信封","Show the cloth envelope")
-    var dimensions := AuthoredMail.envelope_size(role)*1.15
-    place_carried_exterior(face,journey.current_id(),Rect2(Vector2((item_rect.size.x-dimensions.x)*.5, (247.0-dimensions.y)*.5),dimensions))
+    place_carried_exterior(face,journey.current_id(),Rect2((area-dimensions)*.5,dimensions))
     if journey.current_id() in ["rae","blank"]:
         var outside:=UI.label(face,host._tr("收件人亲启","For the recipient only"),Rect2(50,160,360,42),22,Color("48392f"))
         outside.name="RecipientOnly"
@@ -1416,22 +1421,30 @@ func _present_letter(current:Dictionary,other_person:String="")->void:
     recipient.set_meta("owns_interaction_feedback",true)
     recipient.add_theme_stylebox_override("focus",StyleBoxEmpty.new())
     var addressee:String=host._tr(person,EN_SPEAKERS.get(person,person))
-    recipient.accessibility_name=host._tr("递给%s","Offer to %s")%addressee
+    # A witness and the eventual recipient have the same affordance. Only
+    # their reply tells Anne whether this letter belongs here.
+    recipient.accessibility_name=host._tr("给%s看","Show to %s")%addressee
     recipient.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
     UI.place(recipient,root,receive_at)
     recipient.enable_receiving_mark()
     recipient.hide()
     var is_flyer:bool=journey.current_id()=="offer"
-    var instruction:=UI.label(face,host._tr("拿起广告单","Pick up the flyer") if is_flyer else host._tr("拿起信件","Pick up the letter"),Rect2(65,252,330,48),28,UI.ACTION_INK)
+    var action:String=host._tr("拿起广告单","Pick up the flyer") if is_flyer else host._tr("拿起信件","Pick up the letter")
+    if role=="music_folded":action=host._tr("拿起贺卡","Pick up the card")
+    var instruction:=UI.label(face,action,Rect2((area.x-330)*.5,area.y+12,330,48),28,UI.ACTION_INK)
+    instruction.name="LetterAction"
+    var pick_up_text:=instruction.text
+    var original_action:=item.accessibility_name
     instruction.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
     UI.contain_caption(instruction)
     instruction.size=Vector2(330,48)
     instruction.add_theme_stylebox_override("normal",UI.label_stock(Color("f4ead7"),Vector2(6,2)))
-    var caption_x:=clampf(receive_at.get_center().x-142,8,1308)-receive_at.position.x
-    var destination_label:=UI.label(recipient,recipient.accessibility_name,Rect2(caption_x,102,284,52),26,UI.ACTION_INK)
+    var destination_label:=UI.label(recipient,recipient.accessibility_name,Rect2(0,102,300,60),26,UI.ACTION_INK)
+    destination_label.name="ReceiveLabel"
+    destination_label.add_theme_font_override("font",UI.ACTION_FONT)
     destination_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
     UI.contain_caption(destination_label)
-    destination_label.size=Vector2(284,52)
+    destination_label.size=Vector2(300,60)
     destination_label.add_theme_stylebox_override("normal",UI.label_stock(Color("f4ead7"),Vector2(6,2)))
     face.pivot_offset=item_rect.size*.5
     face.position.y=29.0
@@ -1441,13 +1454,15 @@ func _present_letter(current:Dictionary,other_person:String="")->void:
     arrive.tween_property(face,"modulate:a",1.0,.22)
     var notes:=preload("res://scripts/campaign/postal_object_transfer.gd").FieldNotes.new()
     UI.place(notes,root,Rect2(0,0,1600,900))
-    notes.setup(_presentation_sources(),item_rect,host.preferences.values.language=="en")
+    var inside_shop:=is_instance_valid(actor) and actor.name=="ShopResident"
+    notes.setup(_presentation_sources(),item_rect,host.preferences.values.language=="en",inside_shop)
     var lift:=func():
-        if recipient.visible:return
+        if recipient.visible or root.get_meta("offering",false):return
         notes.hide()
         arrive.kill()
         face.modulate.a=1.0
-        instruction.hide()
+        instruction.text=host._tr("放回","Put down")
+        item.accessibility_name=instruction.text
         recipient.show()
         host.sound.play("paper")
     item.focus_entered.connect(func():face.position.y=-5.0)
@@ -1457,22 +1472,37 @@ func _present_letter(current:Dictionary,other_person:String="")->void:
     recipient.focus_entered.connect(func():face.rotation=hand_tilt)
     recipient.focus_exited.connect(func():face.rotation=0.0)
     item.picked.connect(lift)
-    item.returned.connect(func():
-        notes.show()
-        instruction.show()
+    var put_back:=func():
+        if root.get_meta("offering",false):return
+        if item.lift_motion!=null:item.lift_motion.kill()
         recipient.hide()
-        face.position.y=-5.0 if item.has_focus() else 0.0
-        face.rotation=0.0)
+        notes.show()
+        instruction.text=pick_up_text
+        item.accessibility_name=original_action
+        instruction.show()
+        face.position=Vector2(0,-5.0 if item.has_focus() else 0.0)
+        face.rotation=0.0
+    item.returned.connect(put_back)
     item.pressed.connect(func():
+        if root.get_meta("offering",false):return
+        if recipient.visible:
+            put_back.call()
+            item.grab_focus()
+            host.sound.play("paper")
+            return
         lift.call()
-        item.create_tween().tween_property(face,"position:y",-10.0,.14).set_trans(Tween.TRANS_SINE)
+        item.lift_motion=item.create_tween()
+        item.lift_motion.tween_property(face,"position:y",-10.0,.14).set_trans(Tween.TRANS_SINE)
         recipient.grab_focus())
     var presented_token:String=journey.token()
     var offer:=func():
         if host.modal!=root or journey.token()!=presented_token or root.get_meta("offering",false):return
+        if not recipient.visible:return
         if not journey.remember(journey.current_id(),"asked",person):
+            put_back.call()
             host._show_save_problem(localized_error(journey.last_error));return
         root.set_meta("offering",true)
+        if item.lift_motion!=null:item.lift_motion.kill()
         recipient.hide()
         instruction.hide()
         item.mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -1496,8 +1526,7 @@ func _present_letter(current:Dictionary,other_person:String="")->void:
                 face.scale=Vector2.ONE
                 face.rotation=0.0
                 item.mouse_filter=Control.MOUSE_FILTER_STOP
-                instruction.show()
-                notes.show()
+                put_back.call()
                 host._show_save_problem(localized_error(error))
             else:
                 _start_conversation(journey.current_step())
