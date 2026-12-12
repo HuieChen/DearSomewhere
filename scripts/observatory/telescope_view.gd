@@ -102,7 +102,7 @@ func _ready()->void:
 	travel_hint.mouse_filter=MOUSE_FILTER_IGNORE
 	travel_hint.add_theme_color_override("font_shadow_color",Color.BLACK)
 	travel_hint.add_theme_constant_override("shadow_offset_y",1)
-	restore_hint=UI.label(self,t("按 E 恢复界面","Press E to restore the interface"),Rect2(400,818,800,48),24,Color("eee6d6"))
+	restore_hint=UI.label(self,t("右键或 E 恢复界面","Right-click or press E to restore"),Rect2(400,818,800,48),24,Color("eee6d6"))
 	restore_hint.name="RestoreObservationHint";restore_hint.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	restore_hint.add_theme_color_override("font_shadow_color",Color.BLACK);restore_hint.add_theme_constant_override("shadow_offset_y",2)
 	restore_hint.hide()
@@ -179,7 +179,17 @@ func reset_view()->void:
 	yaw=aim.x;pitch=aim.y;distance=49;station=0;station_goal=0;route_offset=Vector3.ZERO;dirty=true;_camera()
 
 func _input(event:InputEvent)->void:
-	if not event is InputEventKey or not is_node_ready():return
+	if not is_node_ready():return
+	if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_RIGHT:
+		if not _enabled():return
+		if ui_hidden or is_instance_valid(selector) or is_instance_valid(explanation):
+			request_close()
+		elif gliding or dragging or forward_held or back_held:
+			_stop_travel()
+		else:return
+		get_viewport().set_input_as_handled()
+		return
+	if not event is InputEventKey:return
 	# Accept logical W/S even when the desktop supplies an unrelated scan code;
 	# retain physical-key access for players using a different keyboard layout.
 	var code:Key=event.keycode if event.keycode in [KEY_W,KEY_S] else event.physical_keycode
@@ -454,7 +464,7 @@ func refresh_language(language:String)->void:
 	chrome.get_node("FindStarChart").text=t("寻找星图","Find a nebula")
 	chrome.get_node("HideObservationUI").text=t("隐藏界面","Hide interface")
 	chrome.get_node("ExplainNebula").text=t("讲解与图源","Notes & credits")
-	restore_hint.text=t("按 E 恢复界面","Press E to restore the interface")
+	restore_hint.text=t("右键或 E 恢复界面","Right-click or press E to restore")
 	if is_instance_valid(selector):_fold_selector()
 	if is_instance_valid(explanation):_fold_explanation()
 func photo_metadata()->Dictionary:

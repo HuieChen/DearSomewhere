@@ -105,25 +105,50 @@ func run()->void:
 		view.reset_view()
 		var press:=InputEventMouseButton.new()
 		press.button_index=MOUSE_BUTTON_LEFT
+		press.position=Vector2(540,320)
 		press.pressed=true
 		var drag:=InputEventMouseMotion.new()
 		drag.relative=Vector2(46,7)
+		drag.position=press.position+drag.relative
 		drag.button_mask=MOUSE_BUTTON_MASK_LEFT
-		view._sky_input(press)
-		view._sky_input(drag)
+		var release:=press.duplicate() as InputEventMouseButton
+		release.pressed=false
+		var start_angle:float=view.yaw
+		root.push_input(press)
+		root.push_input(drag)
 		for i in 60:view._glide(1.0/60)
-		if view.station!=0.0:failures.append("drag started drive")
-		view._sky_input(press)
+		if view.station!=0.0 or view.yaw==start_angle:failures.append("look without drive")
+		root.push_input(release)
+		root.push_input(press)
 		for i in 150:view._glide(1.0/60)
-		view._sky_input(drag)
+		root.push_input(drag)
 		for i in 25:view._glide(1.0/60)
 		if view.station_velocity<48.0:failures.append("steer during cruise")
-		press.pressed=false
-		view._sky_input(press)
+		root.push_input(release)
 		for i in 60:view._glide(1.0/60)
 		var path:Vector3=view.space.starfield.material_override.get_shader_parameter("exposure_path")
 		if path!=Vector3.ZERO or view.gliding:failures.append("trail at rest")
 		view.reset_view()
+		var cancel:=InputEventMouseButton.new()
+		cancel.position=Vector2(540,320)
+		cancel.button_index=MOUSE_BUTTON_RIGHT
+		cancel.pressed=true
+		root.push_input(press)
+		for i in 150:view._glide(1.0/60)
+		root.push_input(cancel)
+		root.push_input(release)
+		var stopped:float=view.station
+		for i in 60:view._glide(1.0/60)
+		if stopped<30 or view.station!=stopped:failures.append("right-click brake")
+		view.reset_view()
+		for action in [view.hide_interface,view.toggle_selector,view.toggle_explanation]:
+			action.call()
+			root.push_input(cancel)
+			var up:=cancel.duplicate() as InputEventMouseButton
+			up.pressed=false
+			root.push_input(up)
+			if view.ui_hidden or is_instance_valid(view.selector) or is_instance_valid(view.explanation):
+				failures.append("mouse recovery "+str(action))
 		root.size=Vector2i(960,540)
 		view.set_process(true)
 		for language in ["zh","en"]:
