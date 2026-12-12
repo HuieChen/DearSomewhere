@@ -7,11 +7,17 @@ static func get_binding(key:String,fallback:Variant="")->Variant:
         var parsed:Variant=JSON.parse_string(FileAccess.get_file_as_string(PATH))
         if parsed is Dictionary:bindings=parsed
     return bindings.get(key,fallback)
+const Bitmap=preload("res://scripts/rebuild/authored_bitmap.gd")
+static func prepare_first_letter()->void:
+    var path:=str(get_binding("grandmother_closed"))
+    if not path.is_empty() and not textures.has(path):
+        Bitmap.prepare_image(path,false)
+
 static func texture(key:String)->Texture2D:
     var path:String=str(get_binding(key))
     if path.is_empty():return null
     if textures.has(path):return textures[path]
-    var pixels:=Image.load_from_file(path)
+    var pixels:=Bitmap.take_image(path,false) if key=="grandmother_closed" else Image.load_from_file(path)
     if pixels==null or pixels.is_empty():return null
     textures[path]=ImageTexture.create_from_image(pixels)
     return textures[path]

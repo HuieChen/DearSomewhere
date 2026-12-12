@@ -58,7 +58,11 @@ const SCORE_RELEASE := 1.40
 var _skip_requested := false
 var _revealed := false
 var _envelope: TextureRect
+var _letter: TextureRect
+var _letter_shadow: TextureRect
 var _opening_insert: Tween
+var _reading_task: int = -1
+var _bed: AudioStreamWAV
 var _scene_cut: Tween
 var _source_limit := -1.0
 var _shot_rate := 1.0
@@ -111,11 +115,8 @@ func _ready() -> void:
 	add_child(_music)
 	_reading_music=AudioStreamPlayer.new()
 	_reading_music.name="OpeningReadingMusic"
-	var bed:=AudioStreamWAV.load_from_file(AudioFeedback.EMOTIONAL_TRACK)
-	if bed!=null:
-		bed.loop_mode=AudioStreamWAV.LOOP_FORWARD
-		bed.loop_end=roundi(bed.get_length()*bed.mix_rate)
-		_reading_music.stream=bed
+	# This independent looping cue isn't needed until the original score's tail.
+	_reading_task=WorkerThreadPool.add_task(_prepare_bed)
 	_reading_music.bus=_music.bus
 	_reading_music.volume_linear=0.0
 	add_child(_reading_music)
@@ -191,18 +192,49 @@ func _build_letter_insert() -> void:
 	_envelope.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_envelope.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	UI.place(_envelope, self, Rect2(0, 0, 1600, 900))
-	var face := TextureRect.new()
+	_letter_shadow = TextureRect.new()
+	_letter_shadow.name = "EnvelopeContact"
+	_letter_shadow.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_letter_shadow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	UI.place(_letter_shadow,_envelope,Rect2(0,0,1500,1500))
+	_letter = TextureRect.new()
+	var face := _letter
 	face.name = "SealedLetter"
 	face.texture = preload("res://scripts/campaign/campaign_art.gd").texture("grandmother_closed")
 	face.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	UI.place(face, _envelope, Rect2(270, -242, 1500, 1500))
 	face.scale = Vector2.ONE * .71
+	face.pivot_offset=Vector2(750,750)
+	_letter_shadow.pivot_offset=face.pivot_offset
+	_letter_shadow.scale=face.scale
+	_letter_shadow.texture=face.texture
+	_set_letter_down(0.0)
 	var seal_script = preload("res://scripts/campaign/first_letter_seal.gd")
 	seal_script.add_address(face, seal_script.BODY, locale == "en")
 	_envelope.pivot_offset = Vector2(560, 460)
 	_envelope.scale = Vector2.ONE * 1.34
 
+
+func _set_letter_down(t:float)->void:
+	# The shadow closes the gap as the letter makes contact with the wood.
+	_letter.position=Vector2(-12,-210).lerp(Vector2(52.5,-459.5),t)
+	_letter.rotation=lerpf(-.17,-.017,t)
+	_letter_shadow.position=_letter.position+Vector2(21,50).lerp(Vector2(3,6),t)
+	_letter_shadow.rotation=_letter.rotation
+	_letter_shadow.modulate=Color(.10,.036,.008,lerpf(.11,.30,t))
+
+func _prepare_bed()->void:
+	_bed=AudioStreamWAV.load_from_file(AudioFeedback.EMOTIONAL_TRACK)
+
+func _attach_bed()->void:
+	if _reading_task<0:return
+	WorkerThreadPool.wait_for_task_completion(_reading_task)
+	_reading_task=-1
+	if _bed:
+		_bed.loop_mode=AudioStreamWAV.LOOP_FORWARD
+		_bed.loop_end=roundi(_bed.get_length()*_bed.mix_rate)
+		_reading_music.stream=_bed
 
 func _input(event:InputEvent) -> void:
 	if not is_visible_in_tree():return
@@ -238,6 +270,7 @@ func start_sequence(handoff_cover:Control=null, prepare_arrival:Callable=Callabl
 	_video.paused = true
 	_opening_insert = create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	_opening_insert.tween_property(_envelope, "scale", Vector2.ONE, 3.5)
+	_opening_insert.tween_method(_set_letter_down,0.0,1.0,.86).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	_roll.pivot_offset = _roll.size * .5
 	_roll.scale = Vector2.ONE * .66
 	await _wait_or_skip(.65)
@@ -340,6 +373,11 @@ func _show_film_memory(scene: int, pages: Array) -> void:
 		var outgoing := _envelope if scene == 0 else _loft_scene
 		_scene_cut = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 		_scene_cut.tween_property(outgoing, "modulate:a", 0.0, .55 if scene == 0 else LOFT_EXIT)
+		if scene==0:
+			# Lift the letter out towards Anne, revealing the first bookshop shot.
+			_scene_cut.parallel().tween_property(_letter,"position",_letter.position+Vector2(76,348),.55).set_ease(Tween.EASE_IN)
+			_scene_cut.parallel().tween_property(_letter,"rotation",.085,.55)
+			_scene_cut.parallel().tween_property(_letter_shadow,"modulate:a",0.0,.18)
 		_scene_cut.tween_callback(outgoing.hide)
 		await _wait_for_motion(_scene_cut)
 	elif scene == 4:
@@ -385,7 +423,9 @@ func _process(_delta: float) -> void:
 
 
 func _start_reading_music()->void:
-	if _revealed or _skip_requested or _reading_music.playing or not _reading_music.stream:return
+	if _revealed or _skip_requested:return
+	_attach_bed()
+	if _reading_music.playing or not _reading_music.stream:return
 	_reading_music.play()
 	_reading_fade=create_tween()
 	_reading_fade.tween_property(_reading_music,"volume_linear",0.40,1.65).set_trans(Tween.TRANS_SINE)
@@ -571,4 +611,7 @@ func _reveal_and_finish(prepare_arrival: Callable) -> void:
 	completed.emit()
 
 func _exit_tree()->void:
+	if _reading_task>=0:
+		WorkerThreadPool.wait_for_task_completion(_reading_task)
+		_reading_task=-1
 	if is_instance_valid(feedback):feedback.set_opening_active(false)

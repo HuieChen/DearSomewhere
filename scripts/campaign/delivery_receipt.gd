@@ -98,6 +98,11 @@ func configure(value: Control, record: Dictionary) -> void:
     paper.position.y += 14
     var arrival := create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
     arrival.tween_property(paper, "position:y", CARD.position.y, .19)
+    if event!="mayor":
+        # Reveal the signature before the existing stamp lands. The paw has
+        # its own impression and must remain a single distinct sound.
+        recipient.visible_ratio=0.0
+        arrival.parallel().tween_property(recipient,"visible_ratio",1.0,.17).set_trans(Tween.TRANS_LINEAR)
     arrival.tween_callback(_stamp)
 
 func _stamp() -> void:
