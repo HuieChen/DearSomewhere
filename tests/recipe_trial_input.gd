@@ -97,6 +97,11 @@ func run() -> void:
         await settle(.22)
         verify(action_count()==index+1,"keyboard performs stage %d exactly once"%(index+1))
     verify(filled_vessel("bowl"),"the keyboard route reaches the same plated result")
+    await click("CookReset")
+    for index in range(4):
+        await click("CookAction")
+        verify(action_count()==index+1,"clicking performs stage %d exactly once"%(index+1))
+    verify(filled_vessel("bowl"),"the click route reaches the same plated result")
     await click("CampaignFinish")
     verify(journey.token()=="recipe:3","tasting advances the original second-day dialogue")
     report()
