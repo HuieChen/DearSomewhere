@@ -232,7 +232,7 @@ func test_empty_pan_side() -> void:
     var offset: Vector2 = stir.size*.5-stir.utensil.spoon_bowl()
     var transform := stir.get_global_transform_with_canvas()
     var left: Vector2 = transform*(opening.position+opening.size*Vector2(.18,.31)+offset)
-    var right: Vector2 = transform*(opening.position+opening.size*Vector2(.23,.70)+offset)
+    var right: Vector2 = transform*(opening.position+opening.size*Vector2(.19,.70)+offset)
     await motion(origin,0)
     await mouse(origin,MOUSE_BUTTON_LEFT,true)
     await motion(left,MOUSE_BUTTON_MASK_LEFT)
@@ -242,6 +242,8 @@ func test_empty_pan_side() -> void:
         await motion(point,MOUSE_BUTTON_MASK_LEFT)
     verify(is_equal_approx(stir.distance,before) and stir.pan.stirred_offsets==previous,
         "the spoon can cross unoccupied skillet surface without moving the food")
+    await mouse(left,MOUSE_BUTTON_RIGHT,true)
+    await mouse(left,MOUSE_BUTTON_RIGHT,false)
     await mouse(left,MOUSE_BUTTON_LEFT,false)
     await settle(.25)
 
