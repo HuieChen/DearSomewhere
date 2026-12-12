@@ -132,6 +132,49 @@ func exercise_grip(view: Control) -> void:
 	await capture_pan("pan-touch")
 	await press_control(view,knob,(knob.CENTER+Vector2.UP.rotated(knob.DETENTS[0])*32)/knob.size)
 	check(not game.session.heating,"the knob can still switch off deliberately")
+	await exercise_fridge(view)
+
+func exercise_fridge(view: Control) -> void:
+	var game = view.kitchen
+	var room = game.truck_room
+	var world = game.world
+	await press_control(view,room.canvas.get_node("OpenFridge"))
+	var slot: Control = room.buttons.zucchini
+	var start := slot.get_global_transform_with_canvas() * (slot.size * Vector2(.53,.57))
+	var count: int = world._foods.get_child_count()
+	await pointer(view,start,"move")
+	await pointer(view,start,"down")
+	await pointer(view,start+Vector2(5,0),"move")
+	room.notification(Node.NOTIFICATION_WM_WINDOW_FOCUS_OUT)
+	await pointer(view,start,"up")
+	check(room.station=="fridge" and world._held==null and game._stock.get("zucchini",true), "simulated loss of focus cancels the shelf press")
+	await pointer(view,start,"down")
+	for dx in [5,6,7]:
+		await pointer(view,start+Vector2(dx,0),"move")
+		print("SHELF_TRAVEL ",dx," ",room.station," ",world._dragging)
+		check(room.pending_slot==slot and world._held==null and room.station=="fridge","shelf stays open at "+str(dx))
+	await pointer(view,start+Vector2(7,0),"up")
+	await create_timer(.23).timeout
+	var veg: RigidBody2D = world._held
+	check(is_instance_valid(veg) and veg.get_meta("id")=="zucchini" and not world._dragging and not world._pending_drop, "a short shelf click carries the zucchini without dropping it")
+	if not is_instance_valid(veg): return
+	check(world._foods.get_child_count()==count+1 and not game._stock.zucchini, "only one physical vegetable leaves stock")
+	await press_control(view,game._clear_action)
+	check(game._stock_bodies.get("zucchini")==veg and world._held==null, "the paper tab returns that same vegetable")
+	await press_control(view,room.canvas.get_node("OpenFridge"))
+	await pointer(view,start,"down")
+	await pointer(view,start+Vector2(12,0),"move")
+	check(world._dragging and world._held==veg and room.station=="room", "a longer pull transfers the original vegetable to the hand")
+	await create_timer(.2).timeout
+	await pointer(view,game._clear_action.get_global_rect().get_center(),"up")
+	check(game._stock_bodies.get("zucchini")==veg and world._held==null, "fast release over the paper returns the original")
+	await press_control(view,room.canvas.get_node("OpenFridge"))
+	var board: Vector2 = world.cutting_board.rect().get_center()
+	await pointer(view,start,"down")
+	await pointer(view,board,"up")
+	await create_timer(1.3).timeout
+	check(veg.get_meta("on_board",false) and world._held==null and not game._stock.zucchini and world._foods.get_child_count()==count+1, "no-motion fast drag from the fridge places one original on the board")
+	await capture_pan("quick-shelf-drop")
 
 func exposed_point(world, body: RigidBody2D) -> Vector2:
 	for radius in [12,8,5,3,0]:

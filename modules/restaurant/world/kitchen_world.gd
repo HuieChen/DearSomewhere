@@ -556,11 +556,14 @@ func _press_food(food: RigidBody2D, pointer: Vector2, single: bool) -> void:
 	_pressed_color = food.modulate
 	food.modulate = _pressed_color * Color("ffebce")
 
+func is_food_drag(travel: Vector2) -> bool:
+	# Stock, board and pan share one threshold. Allow for roundoff when
+	# projecting a seven-unit movement through the scaled kitchen viewport.
+	if not backdrop_context.get("food_truck", false): return travel.length() > 6.0
+	return travel.length() > 7.001 and get_viewport().get_final_transform().basis_xform(travel).length() > 5.001
+
 func _try_lift_food(pointer: Vector2) -> void:
-	# Match plate/faucet slop, with a five-pixel floor in a small window.
-	var travel := pointer - _food_drag_origin
-	if travel.length() <= 7.0 or get_viewport().get_final_transform().basis_xform(travel).length() <= 5.0:
-		return
+	if not is_food_drag(pointer - _food_drag_origin): return
 	var food := _pressed_food
 	_cancel_food_press()
 	if not controls_enabled or food.is_queued_for_deletion() or food.get_parent() != _foods: return
@@ -979,7 +982,7 @@ func _reachable_grip(point: Vector2) -> Vector2:
 
 func _move_dragged_food(pointer: Vector2) -> void :
 	if not _dragging or not is_instance_valid(_held): return
-	if pointer.distance_to(_food_drag_origin) > 6: _food_drag_moved = true
+	if not _food_drag_moved and is_food_drag(pointer - _food_drag_origin): _food_drag_moved = true
 	held_grip.target = _reachable_grip(to_global(pointer))
 	_sync_held_foreground()
 
