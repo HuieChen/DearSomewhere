@@ -62,7 +62,7 @@ var _carry_speed := 0.0
 var _lift_speed := 0.0
 var _loaded := false
 var _light_carry := 0.0
-const LOADED_ACCEL := 4700.0
+const LOADED_ACCEL := 3100.0
 var medium = preload("res://modules/restaurant/domain/broth_appearance.gd").new()
 var tap_aeration := 0.0
 var tap_surface_point := Vector2(810, 590)
@@ -452,7 +452,14 @@ func _follow_hand(delta: float) -> void:
 	if leaving_sink or crossing_grate or moving_out:
 		var height := grate.y - 42.0 if crossing_grate or moving_out else PIVOT.y + HOME.y - 44.0
 		aim.y = minf(aim.y, height)
-		if rigid.position.y > height + 26.0: aim.x = rigid.position.x
+		if leaving_sink and _loaded and _light_carry == 0.0:
+			# The feet are 160 units from the centre. Move within the free
+			# width of the basin as the wrist rises. The higher, distant grate
+			# need not delay horizontal travel after clearing the counter.
+			if rigid.position.y > PIVOT.y + HOME.y - 8.0:
+				aim.x = clampf(aim.x, basin.position.x + 166.0, basin.end.x - 166.0)
+		elif rigid.position.y > height + 26.0:
+			aim.x = rigid.position.x
 	elif aim.x >= basin.position.x and aim.x <= basin.end.x and absf(rigid.position.x - aim.x) > 65.0:
 		aim.y = minf(aim.y, PIVOT.y + HOME.y - 42.0)
 	# Follow normal hand motion directly. Spread a large jump across physics
@@ -463,21 +470,16 @@ func _follow_hand(delta: float) -> void:
 	# A level, lightly filled pan can track a sweep across the full counter.
 	# Keep the same contact solver and the slower limits when food can roll.
 	var accel := lerpf(LOADED_ACCEL, 8300.0, _light_carry)
-	var top_speed := lerpf(1480.0, 1680.0, _light_carry)
+	var top_speed := lerpf(1240.0, 1680.0, _light_carry)
 	var brake := minf(top_speed, sqrt(1.85 * accel * absf(dx)))
 	_carry_speed = move_toward(_carry_speed, signf(dx) * brake, accel * delta)
 	_follow_center.x += _carry_speed * delta
 	if _loaded and (_light_carry == 0.0 or placing or moving_out or leaving_sink or crossing_grate):
 		# Limit both lift and braking for food even before the hand leaves the grate.
 		var dy := aim.y - _follow_center.y
-		# The base can push upwards on a slice but cannot pull it down.
-		# Brake a rise gently enough to keep food on its support. Use the
-		# stronger upward response for leaving the basin and stopping a descent.
-		var down := lerpf(780.0, 4200.0, _light_carry)
-		var up := lerpf(2900.0, 4200.0, _light_carry)
-		var stopping := down if dy < 0.0 else up
-		var wanted := signf(dy) * minf(lerpf(510.0, 750.0, _light_carry), sqrt(1.77 * stopping * absf(dy)))
-		_lift_speed = move_toward(_lift_speed, wanted, (up if wanted < _lift_speed else down) * delta)
+		var lift := lerpf(780.0, 4200.0, _light_carry)
+		var wanted := signf(dy) * minf(lerpf(270.0, 750.0, _light_carry), sqrt(1.77 * lift * absf(dy)))
+		_lift_speed = move_toward(_lift_speed, wanted, lift * delta)
 		_follow_center.y += _lift_speed * delta
 	else:
 		_lift_speed = rigid.linear_velocity.y

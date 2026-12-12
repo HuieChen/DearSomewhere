@@ -560,8 +560,11 @@ func _physics_process(_delta: float) -> void :
 			body.remove_meta("blade_drop")
 		if body.get_meta("poured", false) and not utensil_holds(body) and not pan.contains(body.position) and plate.hits(body.position):
 			_land_on_plate(body)
-		elif body.get_meta("enrolled", false) and not pan.contains(body.position):
-			_on_pan_exited(body)
+		elif body.get_meta("enrolled", false):
+			if not pan.contains(body.position):
+				_on_pan_exited(body)
+			elif body.has_meta("rim_departure"):
+				body.remove_meta("rim_departure")
 
 # The low interior sensor sees the first layer. A whole mushroom can come
 # to rest on cut pieces above it. Require actual support inside this pan, so
@@ -1428,7 +1431,9 @@ func _on_pan_exited(body: Node2D) -> void :
 		return
 	# Entry is by centre, but a slice rotating during a stir may straddle
 	# the rim. Let its actual lower edge clear the bowl before removing it.
-	if backdrop_context.get("food_truck", false) and body.get_meta("enrolled", false) and absf(pan.angle) < .2:
+	if (backdrop_context.get("food_truck", false) and absf(pan.angle) < .2
+			and body != _held and body.get_meta("enrolled", false)
+			and not body.get_meta("poured", false) and not body.get_meta("plated", false)):
 		const Mouth = preload("res://modules/restaurant/world/pan_geometry.gd")
 		var local: Vector2 = pan.local_point(body.position)
 		var lip := Mouth.CENTER.y - Mouth.RADIUS.y
@@ -1440,6 +1445,12 @@ func _on_pan_exited(body: Node2D) -> void :
 			for vertex in outline:
 				var edge := pose * (vertex * deform)
 				if edge.y >= lip and absf(edge.x - Mouth.CENTER.x) < 116.0: return
+			# A neighbouring piece can be nudged up by a stir without being
+			# hit by the blade itself. Allow one short arc above the opening.
+			# Crossing the side wall or being picked up still ends it immediately.
+			if local.y >= lip - Mouth.RADIUS.y and body.get_meta("container_location", "") == "pan":
+				if not body.has_meta("rim_departure"): body.set_meta("rim_departure", _time)
+				if _time - float(body.get_meta("rim_departure")) < .24: return
 	if float(body.get_meta("stir_until", 0)) > _time and absf(body.position.x - pan.point(Vector2(809, 599)).x) < 135: return
 	if body is RigidBody2D and bool(body.get_meta("enrolled", false)) and not bool(body.get_meta("plated", false)):
 		body.set_meta("enrolled", false)
