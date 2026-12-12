@@ -348,7 +348,12 @@ func keeper_location(place:String)->String:
     if active() and journey.current_step().get("place")==place:return "inside"
     # At 12:30 Maya normally airs books outside. Her appointment still stands
     # if Anne picks up the music application on her way back to the shop.
-    if place=="bookstore" and active() and not _pending_maya_visit().is_empty():return "inside"
+    if place=="bookstore" and active() and int(journey.state.day)==4:
+        if not _pending_maya_visit().is_empty():return "inside"
+        # Keep the same room until Anne walks out. Once she is on the street,
+        # Maya is free to resume her errand instead of vanishing on the last line.
+        if host.view==place and host.stage.get_meta("keeper_location","")=="inside" and journey.token()=="maya_private:1":
+            return "inside"
     var minute:=int(host.core.state.minute)
     var day:=int(journey.state.get("day",1))
     match place:
