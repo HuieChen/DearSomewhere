@@ -1150,10 +1150,7 @@ func _track_conversation_actors(dialogue: SceneDialogue, actor_id: String) -> vo
 		# Close-ups have no walker to sample once the street is unmounted.
 		# Carry the painted room's light onto both figures, leaving paper alone.
 		var wall:=stage.get_node_or_null("AuthoredShopInterior") as TextureRect
-		if wall and wall.material is ShaderMaterial:
-			var tint:Color=wall.material.get_shader_parameter("room_tint")
-			var lamps:float=wall.material.get_shader_parameter("lamps")
-			dialogue.ambient_light=tint.lerp(Color("ffdeb3"),lamps*(.16 if view=="tarot_shop" else .08))
+		if wall:dialogue.ambient_light=RoomLight.dialogue_tint(wall,view)
 		for id:String in ["ShopConversation","TalkToMaya","TalkToShopKeeper","LeaveShop"]:
 			var scenery:=stage.get_node_or_null(id) as Control
 			if scenery!=null and scenery.visible:

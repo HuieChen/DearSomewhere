@@ -23,6 +23,11 @@ static func color_at(minute:float,colors:Array)->Color:
     var blend:=Atmosphere.time_pair(minute)
     return colors[int(blend.x)].lerp(colors[int(blend.y)],blend.z)
 
+static func dialogue_tint(surface:CanvasItem,room:String)->Color:
+    var minute:=float(surface.get_meta("light_minute",720.0))
+    var tint:=color_at(minute,surface.get_meta("room_palette",ROOM_COLORS))
+    return tint.lerp(Color("ffdeb3"),lamp_level(minute)*(.16 if room=="tarot_shop" else .08))
+
 static func seat(figure:TextureRect,room:String,minute:int,counter_y:float)->void:
     # Furniture and person share the hour, but the painted lamp belongs to
     # the room alone. Its spill is relative to the person, not the room UVs.

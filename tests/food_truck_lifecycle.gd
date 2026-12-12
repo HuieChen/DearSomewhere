@@ -68,6 +68,24 @@ func verify_visits() -> void:
 		var minute: int = window.core.state.minute
 		var game: Node = adapter.kitchen
 		game._start_shift()
+		# Exercise the underlying conversation renderer independently of the
+		# order note. A kitchen shift still uses its usual service controls.
+		if visit == 0:
+			await process_frame
+			var guest:TextureRect = game.truck_room.window_guest
+			game._ask_guest()
+			await create_timer(.43).timeout
+			var talk := game.modal.get_node_or_null("GuestConversation") as Control
+			check(is_instance_valid(talk) and guest.self_modulate.a<.02, "one guest during the close-up")
+			if is_instance_valid(talk):
+				check(talk.ambient_light!=Color.WHITE and talk._right_portrait.modulate.is_equal_approx(talk.ambient_light),"window light carries into the conversation")
+				var out:=OS.get_environment("SHOP_QA_DIR")
+				if not out.is_empty() and DisplayServer.get_name()!="headless":
+					await RenderingServer.frame_post_draw
+					root.get_texture().get_image().save_png(out+"/guest-conversation.png")
+				talk.finish()
+				await create_timer(.45).timeout
+				check(guest.self_modulate.a>.98 and not game.modal.visible,"close-up restores the waiting guest")
 		game._take_ingredient(game._definition("carrot" if visit % 2 == 0 else "potato"))
 		game.world.drop_into_pan()
 		await create_timer(.15).timeout

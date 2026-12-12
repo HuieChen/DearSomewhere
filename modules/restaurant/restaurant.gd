@@ -694,6 +694,11 @@ func _open_guest_dialogue(kind: String, guest_id: String, speaker: String, line:
 	var conversation := Talk.new()
 	conversation.name = "GuestConversation"
 	conversation.locale = str(context.get("locale", "zh"))
+	if is_instance_valid(truck_room):
+		var guest:TextureRect = truck_room.window_guest
+		conversation.ambient_light = preload("res://scripts/rebuild/room_light.gd").dialogue_tint(guest,"food_truck")
+		if guest.visible and truck_room.window_guest_id == guest_id:
+			conversation.track_scene_actors(null,guest)
 	conversation.authored_text_enabled = true
 	UI.place(conversation, modal, Rect2(0, 24, 1600, 900))
 	conversation.configure(_word(speaker), _word(line), choices, "courier_source.jpg", preload("res://modules/restaurant/domain/truck_guests.gd").portrait(guest_id))
