@@ -1013,6 +1013,13 @@ func _first_dish_step() -> String:
 		if truck and session.dish.all(func(item):return float(item.get("heat",0))>=1.0) and bool(preload("res://modules/restaurant/domain/heat_feedback.gd").evaluate(session.dish,session.ingredients,{"water_ml":world.pan.water_ml}).ready):
 			if session.heating:return "Cooked. Turn off the heat." if english else "熟了，转动炉灶旋钮关火。"
 			return "Click the plate on the left." if english else "点左边的餐盘装菜。"
+		if truck:
+			if not world.pan.on_stove():
+				return "Put the pan back on the burner." if english else "把锅放回炉架。"
+			if not session.heating:
+				return "Turn the knob below the burner to low." if english else "转动炉灶下方的旋钮，开小火。"
+			if world.pan.water_ml>0:
+				return "Let it simmer." if english else "让菜在锅里煮一会儿。"
 		if not session.heating:
 			return _word("把锅放稳在灶上，转到小火。也可以接水做汤。")
 		return _word("等食材熟了，关火，点左边的餐盘。")
