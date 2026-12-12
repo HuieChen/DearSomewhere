@@ -1606,11 +1606,11 @@ func _referral_words(token:String,person:String)->Array:
 # An optional next stop, never filed as something Anne has witnessed.
 func route_suggestion()->String:
     var token:String=journey.token()
-    if not ROUND_LEADS.has(token) or not has_mail_to_present() or _awaiting_pickup():return ""
+    if not ROUND_LEADS.has(token) or not _morning_seen() or not has_mail_to_present() or _awaiting_pickup():return ""
     var work:Dictionary=journey.work(journey.current_id())
     var heard:=_heard_referrals(token,work)
     if work.get("read_shop_note",false) or not _last_informed_witness(token,heard).is_empty():
-        return host._tr("按刚才听到的地点去找人，给对方看信封。","Try the place you just heard about. Show the envelope there.")
+        return "" # The task already quotes the witness or shop note.
     if token=="blank:1":return host._tr("带上信封，去餐车问问常客。","Ask about the regulars at the food truck.")
     return ROUND_LEADS[token][2+int(host.preferences.values.language=="en")]
 

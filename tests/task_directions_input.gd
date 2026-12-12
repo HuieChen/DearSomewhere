@@ -23,6 +23,7 @@ func run()->void:
         j.state=fresh.duplicate(true)
         j.state.day=int(event.day)
         j.state.selected=event.id
+        j.state.briefings={str(int(event.day)):true}
         for predecessor:String in event.get("after",[]):j.state.events[predecessor].done=true
         j.state.events[event.id].collected=true
         for i:int in event.steps.size():
@@ -37,6 +38,9 @@ func run()->void:
             verify(hint not in host.campaign._presentation_sources(),"not filed as a witness for "+token)
             days[event.day]=int(days.get(event.day,0))+1
             if int(days[event.day])>1:continue
+            var task:String=host.campaign._task_summary()
+            verify(task==host.campaign.round_question(),"keep the current question for "+token)
+            verify(("Tap for a hint" if host.preferences.values.language=="en" else "点任务单问路") in host.campaign._short_task(task),"hint is discoverable on the HUD "+token)
             var saved:Dictionary=j.state.duplicate(true)
             host.campaign.TaskSlip.open(host.campaign)
             await settle(.32)
