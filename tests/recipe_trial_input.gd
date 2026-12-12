@@ -80,7 +80,9 @@ func run() -> void:
     verify(action_count()==0 and node("Ingredient_1").get_child(0).chopped
         and not node("Ingredient_2").get_child(0).chopped,"chopping the second ingredient keeps the last one whole")
     await chop_trial(true)
-    verify(action_count()==1,"cutting the whole batch starts transfer to the pan")
+    if not verify(action_count()==1,"cutting the whole batch starts transfer to the pan"):
+        report()
+        return
     var slices := node("Ingredient_0").get_child(0) as KitchenPiece
     verify(slices.chopped,"the selected food shows cut pieces on the board")
     await shot("cut-on-board")
@@ -92,7 +94,9 @@ func run() -> void:
     verify(action_count()==1 and node("Ingredient_0").get_child(0).visible,"a failed save leaves the chopped portion on the board")
     journey.path = live_path
     await slide_on_desk(center("Ingredient_0"),center("CookAction"))
-    verify(action_count()==2 and filled_vessel("pan") and not filled_vessel("bowl"),"dragging the pieces into the pan adds the actual serving")
+    if not verify(action_count()==2 and filled_vessel("pan") and not filled_vessel("bowl"),"dragging the pieces into the pan adds the actual serving"):
+        report()
+        return
     verify(node("TrialBurner")!=null and node("TrialBoard")==null and node("TrialNote")==null and node("Ingredient_0")==null,
         "the stove stage keeps the active heat source and clears prep materials and hit targets")
     verify(not node("StirSpoon").keyboard_focus,
@@ -204,6 +208,13 @@ func chop_trial(over_food: bool) -> void:
     var center_of_cut: Vector2 = footprint.get_center() if over_food else footprint.get_center()+Vector2(0,140)
     await motion(origin,0)
     await mouse(origin,MOUSE_BUTTON_LEFT,true)
+    var clear_y := footprint.position.y-36.0 if over_food else center_of_cut.y-45.0
+    if over_food:
+        for target: Rect2 in knife.cut_targets:
+            clear_y = minf(clear_y,target.position.y-28.0)
+    var tip: Vector2 = knife.utensil.knife_tip()
+    await motion(pointer*(Vector2(tip.x,clear_y)+grip_offset),MOUSE_BUTTON_MASK_LEFT)
+    await motion(pointer*(Vector2(center_of_cut.x,clear_y)+grip_offset),MOUSE_BUTTON_MASK_LEFT)
     for y in [-45.0,-23.0,0.0,23.0,45.0]:
         var position: Vector2 = pointer*(center_of_cut+Vector2(0,y)+grip_offset)
         await motion(position,MOUSE_BUTTON_MASK_LEFT)
