@@ -1,0 +1,6 @@
+﻿day,mandatory_events,potential_turns,literal_zh,literal_en,step_location_changes_in_catalog_order,longest_turns_in_one_step,actual_forced_text,actual_clicks,actual_wait,player_hints
+1,6,53,1406,4677,9,20,NOT TESTED,NOT TESTED,NOT TESTED,NOT TESTED
+2,6,48,1165,3906,14,18,NOT TESTED,NOT TESTED,NOT TESTED,NOT TESTED
+3,5,41,742,2521,7,28,NOT TESTED,NOT TESTED,NOT TESTED,NOT TESTED
+4,7,56,1306,4247,20,17,NOT TESTED,NOT TESTED,NOT TESTED,NOT TESTED
+5,6,28,690,2278,9,7,NOT TESTED,NOT TESTED,NOT TESTED,NOT TESTED
