@@ -145,7 +145,7 @@ func run() -> void:
             road._follow_courier(road.courier.foot)
             check(absf(road.world.position.x+span*i/n)<1.0,road.family+" frame "+str(i))
             await snap(road.family+"-%02d"%i)
-    host._open_food_truck_kitchen(true)
+    await host._open_food_truck_kitchen(true)
     await get_tree().create_timer(.5).timeout
     var game=host.modal.kitchen
     for choice:Button in game.modal_body.find_children("*","Button",true,false):
