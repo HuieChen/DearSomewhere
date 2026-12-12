@@ -250,6 +250,15 @@ func _refresh_word_ledger(force:=false)->void:
 	_update_word_ledger()
 	_link_focus()
 
+func _word_ledger_resting_position()->Vector2:
+	# The loft's notebook and departure photograph are real targets on the left
+	# desk. Keep both the resting badge and the unfolded paper in the upper gap
+	# between toolbar tools, clear of all five nights' room objects.
+	if is_instance_valid(get_parent()) and get_parent().has_node("PostalSecondFloor"):
+		return Vector2(560,24)
+	var tasks:=get_node_or_null("OpenTasks") as Control
+	return Vector2(36,tasks.position.y+tasks.size.y+12 if tasks!=null else 374)
+
 func _update_word_ledger()->void:
 	if not is_instance_valid(word_toggle):return
 	if shown_words.is_empty():
@@ -257,8 +266,7 @@ func _update_word_ledger()->void:
 		_words_auto_until=0
 		word_toggle.release_focus()
 		word_close.release_focus()
-	var tasks:=get_node_or_null("OpenTasks") as Control
-	word_ledger.position=Vector2(36,tasks.position.y+tasks.size.y+12 if tasks!=null else 374)
+	word_ledger.position=_word_ledger_resting_position()
 	word_rows.position=Vector2(208,0)
 	word_rows.size=Vector2(256,12+shown_words.size()*34)
 	word_rows.visible=_words_expanded
@@ -299,8 +307,7 @@ func _process(_delta:float)->void:
 	if _words_auto_until>0 and Time.get_ticks_msec()>=_words_auto_until:
 		_set_words_expanded(false,false)
 	if is_instance_valid(word_ledger):
-		var tasks:=get_node_or_null("OpenTasks") as Control
-		var resting:=Vector2(36,tasks.position.y+tasks.size.y+12 if tasks!=null else 374)
+		var resting:=_word_ledger_resting_position()
 		if word_ledger.position!=resting:word_ledger.position=resting
 
 	if is_instance_valid(keepsakes) and buttons.has("heirloom"):
