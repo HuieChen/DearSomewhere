@@ -3,7 +3,7 @@ extends "res://tests/five_day_playthrough.gd"
 class LongAssignment extends "res://scripts/campaign/five_day_campaign.gd":
     func _task_summary()->String:
         return host._tr("等南星在社区中心签收后，再把有爪印的回执带回邮局。把回执留在书桌边，顺便看看外婆留在阁楼里的信。",
-            "Wait for Nanxing at the community centre, then carry his paw-signed receipt back to the post office. Leave it by the writing desk, then look for Grandma’s letter upstairs.")
+            "Wait for Star South at the community centre, then carry his paw-signed receipt back to the post office. Leave it by the writing desk, then look for Grandma’s letter upstairs.")
 
 func run()->void:
     var locale:="en" if OS.get_cmdline_user_args().has("--english") else "zh"
@@ -125,6 +125,9 @@ func run()->void:
         if not verify(sheet!=null,"open task slip on day %d"%day):quit(1);return
         var next_action:=node("TasksToMap") if node("TasksToMap")!=null else node("TasksToBag")
         verify(sheet.texture==artwork and sheet.get_global_rect()==page_bounds and next_action!=null and next_action.get_global_rect()==footer,"day %d keeps the original geometry"%day)
+        await settle(.32)
+        await shot("before-handoff-%d-%s"%[day,locale])
+        verify(node("CurrentTask").text.contains("Mossner"),"before handoff the slip names the person to talk to on day %d"%day)
         verify(node("TaskSlipHeading").text.contains(str(day)) and node("CurrentTask").size.y<=72 and not node("CurrentTask").text.is_empty(),"day %d has its own heading and task"%day)
         await key(KEY_ESCAPE)
         var old_ink:=preview.text
@@ -137,6 +140,16 @@ func run()->void:
         verify(tick.visible and preview.text==old_ink,"day %d checks the old assignment first"%day)
         await settle(1.15)
         verify(not tick.visible and preview.text!=old_ink and not preview.text.is_empty(),"day %d shows the new assignment in the same slip"%day)
+        await key(KEY_T)
+        await settle(.32)
+        var after:=node("CurrentTask") as Label
+        if verify(after!=null,"reopen updated task after day %d handoff"%day):
+            verify(not after.text.contains("Mossner") and not after.text.is_empty(),"new task replaces briefing on day %d"%day)
+            verify(after.get_line_count()==after.get_visible_line_count(),"next instruction is fully visible on day %d"%day)
+            if day==5 and locale=="en":
+                verify(after.text.replace("\n"," ")=="Check on Star South at the community centre.","day 5 keeps Star South and the destination in one task row")
+            await shot("after-handoff-%d-%s"%[day,locale])
+        await key(KEY_ESCAPE)
         if day==1:
             var anne_task:String=hud.get_meta("current_task")
             verify(journey.collect_mail("offer",["offer"]),"another envelope can be collected first")

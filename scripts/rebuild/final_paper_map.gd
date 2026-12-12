@@ -428,11 +428,13 @@ const MAP_PATH := "res://assets/authoring/map_20261105/scroll_map_v2.png"
 const Bitmap = preload("res://scripts/rebuild/authored_bitmap.gd")
 
 static func prepare_map(host: Node) -> void:
-	if _town_texture != null:return
+	if _town_texture != null or not is_instance_valid(host) or not host.is_inside_tree():return
 	Bitmap.prepare_image(MAP_PATH, false)
 	while _town_texture == null and not Bitmap.ready_to_upload(MAP_PATH):
 		await host.get_tree().process_frame
-		if not host.is_inside_tree():return
+		# A static coroutine outlives a scene that closes during the decode.
+		# Leave the pending image for the next owner instead of uploading here.
+		if not is_instance_valid(host) or not host.is_inside_tree():return
 	map_texture()
 
 static func map_texture()->Texture2D:

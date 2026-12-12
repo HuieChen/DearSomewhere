@@ -1,8 +1,40 @@
 extends "res://tests/five_day_playthrough.gd"
 
+# Capture rendered ink, independently of the arrays used by the archive.
+# Adjacent pages of one speech may have split mid-sentence.
+var shown:Array[String]=[]
+var last_speaker:=""
+var page_separator:=""
+
+func capture_turn(who:String,words:String)->void:
+    if who!=last_speaker:
+        shown.append(who+"\n"+words)
+        last_speaker=who
+    else:
+        shown[-1]+=page_separator+words
+
+func capture_page()->void:
+    var speaker:=node("Speaker") as Label
+    var line:=node("SpokenLine") as RichTextLabel
+    if not verify(speaker!=null and line!=null and not line.get_parsed_text().is_empty(),"rendered speaker and line"):return
+    capture_turn(speaker.text,line.get_parsed_text())
+
+func compare_record(body:RichTextLabel,heading:String,before:String,day:int)->void:
+    var full:=body.get_parsed_text()
+    var tail:="" if before.is_empty() else "\n\n"+before
+    verify(full.ends_with(tail),"earlier mornings stay in order "+str(day))
+    var entry:=full.trim_suffix(tail)
+    var actual:=heading+"\n\n"+"\n\n".join(shown)
+    verify(entry==actual,"record equals the visible exchange on day "+str(day))
+    var proof:=FileAccess.open(evidence+"day-%d.json"%day,FileAccess.WRITE)
+    if verify(proof!=null,"save comparison for day "+str(day)):
+        proof.store_string(JSON.stringify({"screen":actual,"journal":entry},"  "))
+        proof.close()
+
 func run()->void:
     var en:bool="--english" in OS.get_cmdline_user_args()
     var lang:="en" if en else "zh"
+    page_separator=" " if en else ""
     var ask_more:bool="--ask-mossner" in OS.get_cmdline_user_args()
     root.unfocusable=true
     root.content_scale_size=Vector2i(1600,900)
@@ -29,6 +61,7 @@ func run()->void:
     for day in range(1,6):
         host._close()
         j.state.day=day
+        if ask_more:verify(j.save(),"save before talking on day "+str(day))
         host._post_office_room(0)
         await wait_ready()
         var before:String=campaign._morning_transcript(en)
@@ -39,6 +72,8 @@ func run()->void:
             await key(KEY_ESCAPE)
             verify(j.token()=="grandmother:0" and campaign._morning_transcript(en).is_empty(),"leaving a handoff does not collect or advance")
             await click("OpeningMossnerBubble")
+        shown.clear()
+        last_speaker=""
         var reply:Array=campaign._counter_reply(day)
         if ask_more:
             await settle(.4)
@@ -55,10 +90,12 @@ func run()->void:
             verify(not question.visible and campaign._morning_transcript(en)==before,"asking alone creates no journal entry")
             await shot("reply-"+str(day))
             await key(KEY_ESCAPE)
+            verify(j.load_journey(),"reload after interrupted answer")
             verify(campaign._morning_transcript(en)==before and not campaign._morning_seen(),"interrupted answer is retryable")
             if not await click("OpeningMossnerBubble"):break
             await settle(.35)
-            if not await reach_question():break
+            if not await reach_question(day>1):break
+            if day>1:capture_turn("Anne",node("AskResident").text)
             if not await click("AskResident"):break
         var pages:int=0
         while node("CampaignConversation")!=null and pages<10:
@@ -67,6 +104,7 @@ func run()->void:
             if not is_instance_valid(spoken):break
             verify(spoken.get_theme_font_size("normal_font_size")*root.get_final_transform().get_scale().x>=19.5,"counter ink at 960 "+str(day))
             verify(spoken.get_content_height()<=spoken.size.y+1,"current handoff fits the actual paper "+str(day))
+            if day>1:capture_page()
             if pages==0:await shot("morning-"+str(day))
             await click(host.modal.advance_name)
             pages+=1
@@ -80,7 +118,8 @@ func run()->void:
         var normal:String=node("CampaignJournalText").text
         if not await click("MorningChat"):break
         var body=node("CampaignJournalText")
-        for line:Dictionary in campaign._morning_words(day):verify(line[lang] in body.text,"every archived turn is present")
+        if day>1:compare_record(body,heading,before,day)
+        for line:Dictionary in campaign._counter_exchange(day):verify(line[lang] in body.text,"the handoff is present")
         for line:Dictionary in reply:
             verify((line[lang] in body.text)==ask_more,"only the completed optional conversation is archived")
         verify(heading in body.text,"the latest public discussion is present")
@@ -88,6 +127,7 @@ func run()->void:
             verify(("Day %d"%(day+1) if en else "第 %d 天"%(day+1)) not in body.text,"tomorrow remains private")
         await shot("counter-notes-"+str(day))
         if await click("MorningChat"):verify(body.text==normal,"return to the same field notes")
+    verify(j.state.day==5 and j.state.briefings.get("5",false),"all five morning handoffs completed")
     if ask_more and errors.is_empty():
         host._close()
         j.new_journey()
@@ -109,9 +149,10 @@ func run()->void:
     await process_frame
     quit(0 if errors.is_empty() else 1)
 
-func reach_question()->Button:
+func reach_question(record_pages:=false)->Button:
     var question:=node("AskResident") as Button
     for page in 3:
+        if record_pages:capture_page()
         if question==null or question.visible:break
         await click(host.modal.advance_name)
         await settle(.3)
