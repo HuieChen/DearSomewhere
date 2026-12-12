@@ -26,7 +26,16 @@ func conversation() -> Control:
 func take_dialogue_cue() -> void:
     if not is_instance_valid(host.modal): return
     var bubble := host.modal.get_node_or_null("TalkPrompt") as BaseButton
-    if bubble: bubble.pressed.emit()
+    if not bubble: return
+    # Let the newly mounted prompt receive its deferred focus before activation.
+    await process_frame
+    check(bubble.has_focus(), "the dialogue cue receives keyboard focus")
+    for pressed in [true, false]:
+        var event := InputEventKey.new()
+        event.keycode = KEY_ENTER
+        event.pressed = pressed
+        Input.parse_input_event(event)
+        await process_frame
 
 func capture(filename: String) -> void:
     if output.is_empty() or DisplayServer.get_name() == "headless": return
@@ -90,7 +99,7 @@ func run() -> void:
                 host._open_mossner_guide()
             else:
                 host.campaign.open_desk()
-                take_dialogue_cue()
+                await take_dialogue_cue()
             check(conversation() != null, lang + " morning briefing " + str(day))
             check(await hear_until_end(cues[day-1],lang+"-day-"+str(day)), lang+" spoken method "+str(day))
         # Follow the shared letter from reader to reader, up to the real posting step.
@@ -102,7 +111,7 @@ func run() -> void:
         journey.state.events.solmere.collected = true
         journey.state.events.solmere.step = 1
         journey.state.evidence.merge(journey.event("solmere").steps[0].get("gives",{}))
-        var readers := ["唱片店","书店","餐车","Arthur","公开栏"] if lang == "zh" else ["record shop","bookshop","food truck","Arthur","noticeboard"]
+        var readers := ["唱片店","书店","餐车","Arthur","公开栏"] if lang == "zh" else ["record shop","bookshop","get to the truck","Arthur","noticeboard"]
         for offset in readers.size():
             var step: Dictionary = journey.current_step()
             host.core.state.location = step.place
@@ -113,7 +122,7 @@ func run() -> void:
                 host.walker.foot.x = host.campaign._anchor(step.place)
             check(host.campaign.at(step.place),"fixture reaches "+str(step.place))
             host.campaign._talk(step)
-            take_dialogue_cue()
+            await take_dialogue_cue()
             check(await hear_until_end(readers[offset],lang+"-reader-"+str(offset)),lang+" resident passes on the letter")
             check(journey.token()=="solmere:"+str(offset+2),lang+" the spoken handoff advances one reader")
             host._close()
@@ -134,7 +143,9 @@ func run() -> void:
         check(root.find_child("TutorialCard",true,false)==null, "scene has no floating tutorial")
         host._close()
     print("RESIDENT_GUIDANCE checks=%d failures=%d" % [checks,failures.size()])
+    await process_frame
     host.sound.shutdown()
     host.queue_free()
+    await process_frame
     await process_frame
     quit(0 if failures.is_empty() else 1)
