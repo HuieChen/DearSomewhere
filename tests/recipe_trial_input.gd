@@ -1,0 +1,161 @@
+extends "res://tests/five_day_playthrough.gd"
+
+const Journey = preload("res://scripts/campaign/five_day_state.gd")
+const KitchenPiece = preload("res://scripts/campaign/kitchen_piece.gd")
+
+var foley: Array[AudioStream] = []
+
+func run() -> void:
+    if evidence.is_empty():
+        quit(2)
+        return
+    var english := "--english" in OS.get_cmdline_user_args()
+    root.size = Vector2i(960,540) if english else Vector2i(1280,720)
+    root.content_scale_size = Vector2i(1600,900)
+    root.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+    DirAccess.make_dir_recursive_absolute(evidence)
+    host = Host.new()
+    host.allow_display_changes = false
+    root.add_child(host)
+    host.size = Vector2(1600,900)
+    host.preferences.values.language = "en" if english else "zh"
+    var folder := "user://qa/trial-kitchen-%d/" % Time.get_ticks_usec()
+    host.core.save_path = folder + "world.json"
+    host.core.new_game()
+    var journey = host.campaign.journey
+    journey.path = folder + "journey.json"
+    verify(journey.new_journey(),"trial has an isolated save")
+    journey.state.intro_seen = true
+    journey.state.day = 2
+    journey.state.selected = "recipe"
+    for earlier: String in journey.event("recipe").get("after",[]):
+        journey.state.events[earlier].step = journey.event(earlier).steps.size()
+        journey.state.events[earlier].done = true
+    journey.state.events.recipe.step = 2
+    journey.state.events.recipe.collected = true
+    journey.state.evidence.ingredients = true
+    journey.state.minute = 740
+    host.core.state.minute = 740
+    host.core.state.location = "food_truck"
+    host._world("food_truck")
+    await open_trial()
+    if not verify(journey.token()=="recipe:2" and node("CookAction")!=null,"the second-day trial opens at the actual counter"):
+        report()
+        return
+    verify((node("CookAction") as Button).disabled,"knife stays inactive until an ingredient is chosen")
+    await slide_on_desk(center("Ingredient_0"),local_on_counter(Vector2(191,290)))
+    await click("Ingredient_1")
+    await click("Ingredient_2")
+    verify(host.modal.answer.ingredients.size()==3,"the real board accepts food and the original selection still works by click")
+    await click("CookAction")
+    verify(action_count()==1,"the original knife action chops the chosen food")
+    var slices := node("Ingredient_0").get_child(0) as KitchenPiece
+    verify(slices.chopped,"the selected food shows cut pieces on the board")
+    await slide_on_desk(center("Ingredient_0"),local_on_counter(Vector2(443,135)))
+    verify(action_count()==1 and slices.visible,"dropping outside the pan restores the same pieces")
+    var live_path: String = journey.path
+    journey.path = live_path.path_join("blocked.json")
+    await slide_on_desk(center("Ingredient_0"),center("CookAction"))
+    verify(action_count()==1 and node("Ingredient_0").get_child(0).visible,"a failed save leaves the chopped portion on the board")
+    journey.path = live_path
+    await slide_on_desk(center("Ingredient_0"),center("CookAction"))
+    verify(action_count()==2 and filled_vessel("pan") and not filled_vessel("bowl"),"dragging the pieces into the pan adds the actual serving")
+    await shot("ingredients-in-pan")
+    await click("CampaignClose")
+    await settle(.35)
+    var saved := Journey.new()
+    saved.path = live_path
+    verify(saved.load_journey() and saved.work("recipe").get("answer",{}).get("actions",[]).size()==2,"the same pan contents persist through closing")
+    await open_trial()
+    verify(action_count()==2 and filled_vessel("pan"),"returning restores the stage ready to stir")
+    var spoon := center("StirSpoon")
+    var outside := local_on_counter(Vector2(720,114))
+    await slide_on_desk(spoon,outside)
+    verify(action_count()==2,"a stroke outside the pan puts the spoon back")
+    await test_stir(true)
+    verify(action_count()==2,"a cancelled stir does not advance")
+    await test_stir(false)
+    verify(action_count()==3 and filled_vessel("pan"),"moving the spoon around the pan stirs the dish")
+    if not verify(node("CookLadle")!=null,"the same ladle is available to serve"):
+        report()
+        return
+    await slide_on_desk(center("CookLadle"),outside)
+    verify(action_count()==3 and filled_vessel("pan"),"putting the ladle back keeps the serving in the pan")
+    await slide_on_desk(center("CookLadle"),center("CookAction"))
+    verify(action_count()==4 and filled_vessel("bowl") and not filled_vessel("pan"),"moving the ladle from pan to bowl serves the food")
+    await shot("served-to-bowl")
+    verify(foley == Array(KitchenPiece.SOUNDS),"the original action sounds play once for each committed action")
+    await click("CookReset")
+    verify(action_count()==0 and host.modal.answer.ingredients.size()==3,"preparing again keeps the selected vegetables")
+    for index in range(4):
+        var tool := node("CookAction") as Button
+        if not verify(is_instance_valid(tool),"keyboard action remains present"):
+            report()
+            return
+        tool.grab_focus()
+        await key(KEY_SPACE)
+        await settle(.22)
+        verify(action_count()==index+1,"keyboard performs stage %d exactly once"%(index+1))
+    verify(filled_vessel("bowl"),"the keyboard route reaches the same plated result")
+    await click("CampaignFinish")
+    verify(journey.token()=="recipe:3","tasting advances the original second-day dialogue")
+    report()
+
+func open_trial() -> void:
+    host.campaign._open_paper(host.campaign.journey.current_step())
+    host.modal.child_entered_tree.connect(func(child: Node):
+        if child is AudioStreamPlayer:foley.append(child.stream))
+    await settle(.40)
+
+func action_count() -> int:
+    return host.modal.answer.get("actions",[]).size()
+
+func filled_vessel(role: String) -> bool:
+    for piece: Node in host.modal.area.get_children():
+        if piece is KitchenPiece and piece.role==role:
+            return piece.filled
+    return false
+
+func center(id: String) -> Vector2:
+    return node(id).get_global_rect().get_center()
+
+func local_on_counter(point: Vector2) -> Vector2:
+    return host.modal.area.get_global_transform_with_canvas()*point
+
+func test_stir(cancel: bool) -> void:
+    var start := center("StirSpoon")
+    await motion(start,0)
+    await mouse(start,MOUSE_BUTTON_LEFT,true)
+    var points := [Vector2(662,251),Vector2(620,225),Vector2(575,237),Vector2(566,271),Vector2(615,281)]
+    for point: Vector2 in points:
+        await motion(local_on_counter(point),MOUSE_BUTTON_MASK_LEFT)
+    var last := local_on_counter(points.back())
+    if cancel:
+        await mouse(last,MOUSE_BUTTON_RIGHT,true)
+        await mouse(last,MOUSE_BUTTON_RIGHT,false)
+    else:
+        await shot("spoon-stroke")
+    await mouse(last,MOUSE_BUTTON_LEFT,false)
+    await settle(.32)
+
+func motion(point: Vector2, mask: int) -> void:
+    var event := InputEventMouseMotion.new()
+    event.position = root.get_final_transform()*point
+    event.global_position = event.position
+    event.button_mask = mask
+    Input.parse_input_event(event)
+    await process_frame
+
+func mouse(point: Vector2, button: MouseButton, down: bool) -> void:
+    var event := InputEventMouseButton.new()
+    event.position = root.get_final_transform()*point
+    event.global_position = event.position
+    event.button_index = button
+    event.pressed = down
+    Input.parse_input_event(event)
+    await process_frame
+
+func report() -> void:
+    print("RECIPE_TRIAL_INPUT checks=%d failures=%d"%[checks,errors.size()])
+    if is_instance_valid(host):host.sound.shutdown()
+    quit(0 if errors.is_empty() else 1)
