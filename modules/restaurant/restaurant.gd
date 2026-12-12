@@ -444,8 +444,8 @@ func _build_ui() -> void :
 		UI.contain_caption(caption)
 		if context.get("food_truck",false):
 			caption.add_theme_font_size_override("font_size",31)
-			caption.position.y=749
-			instruction_bar.position.y=749
+			caption.position.y=779
+			instruction_bar.position.y=caption.position.y
 			caption.size.y=53
 			instruction_bar.size.y=53
 			caption.position.x=240
@@ -862,7 +862,7 @@ func _sync_footer() -> void:
 func _notify(message: String, while_held := false) -> void :
 	if is_instance_valid(toast_label):
 		var truck := is_instance_valid(truck_room)
-		if truck and (message.begins_with("加入了") or message.begins_with("手中：") or message=="点台面放下。"):
+		if truck and (message.begins_with("加入了") or message.begins_with("手中：") or message.begins_with("水龙头已") or message in ["点台面放下。","已关火"]):
 			_next_step()
 			return
 		var line := _word(message)
@@ -983,7 +983,15 @@ func _first_dish_step() -> String:
 	if not truck and (not session.first_dish_pending or session.served>0):
 		return ""
 	if truck and session.phase=="closed":return ""
+	if truck and world.pan.under_tap():
+		if world.pan.faucet_on:
+			return "Tap the handle again to stop filling." if english else "正在接水。够了就再点一下龙头关水。"
+		if world.pan.water_ml>0:
+			return "Carry the pan back to the burner." if english else "接好水了，握住锅柄放回炉架。"
+		return "Tap either handle to fill the pan." if english else "点龙头两边任一把手接水。"
 	if truck and world.pan.active:
+		if world.pan.water_ml>0:
+			return "Set the pan on the burner." if english else "锅里有水了，放回炉架。"
 		return "Move the pan to the sink or the burner." if english else "把锅放到水槽里接水，或放回炉架。"
 	if truck and world.pan.faucet_on and not is_instance_valid(world._held):
 		return "Tap the handle again to stop the water." if english else "再点一下龙头两边的把手关水。"
@@ -1901,15 +1909,15 @@ func _build_recipe_guide() -> void:
 	_guide_bar.position = Vector2(0, 900)
 	_guide_bar.size = Vector2(1600, 46)
 	if context.get("food_truck",false):
-		_guide_bar.position = Vector2(200,900)
-		_guide_bar.size = Vector2(1170,46)
+		_guide_bar.position = Vector2(178,779)
+		_guide_bar.size = Vector2(1244,53)
 	var skin := PaperPanel.new()
 	skin.content_margin_top = 3
 	skin.content_margin_bottom = 3
 	_guide_bar.add_theme_stylebox_override("panel", skin)
 	hud.add_child(_guide_bar)
 	var row := _row(_guide_bar)
-	_guide_text = _label(row, "", Vector2.ZERO, 15, DARK)
+	_guide_text = _label(row, "", Vector2.ZERO, 24 if context.get("food_truck",false) else 15, DARK)
 	_guide_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_guide_text.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_guide_text.clip_text = true
@@ -1920,7 +1928,7 @@ func _build_recipe_guide() -> void:
 		var flat := StyleBoxEmpty.new()
 		flat.set_content_margin_all(4)
 		button.add_theme_stylebox_override("normal", flat)
-		button.add_theme_font_size_override("font_size", 15)
+		button.add_theme_font_size_override("font_size", 23 if context.get("food_truck",false) else 15)
 	_guide_bar.visible = false
 
 func _recipe_has_retired_ingredient(record: Dictionary) -> bool:

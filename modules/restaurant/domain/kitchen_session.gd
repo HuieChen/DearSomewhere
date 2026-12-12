@@ -225,7 +225,7 @@ func set_heating(enabled: bool, allow_preheat := false) -> void :
 	if allow_preheat:
 		last_notice = {"low":"小火", "medium":"中火", "high":"大火"}.get(heat_level, "中火") if heating else "已关火"
 	else:
-		last_notice = "正在加热：注意食材熟度；火力越大，熟得越快，也越容易焦。" if heating else "已经关火，可以装盘出餐。"
+		last_notice = "正在加热：注意食材熟度；火力越大，熟得越快，也越容易焦。" if heating else "已关火"
 
 func set_heat_level(level: String) -> bool:
 	if phase == "closed" or not HEAT_RATES.has(level): return false

@@ -39,6 +39,19 @@ func run()->void:
 	await shot_worktop("water")
 	await press_at(view,frame*Vector2(470,728))
 	check(not w.pan.faucet_on,"right handle closes water")
+	var home:Vector2=w.pan.offset
+	w.pan.offset=w.pan.sink_offset()
+	w.pan.active=true
+	w.pan.water_ml=100
+	w.pan.faucet_on=true
+	game.session.set_heating(false)
+	game._notify(game.session.last_notice)
+	check(not game.toast_label.visible and game.hint_label.text.contains("stop filling" if en else "关水"),"turning off an empty stove cannot cover running water with a plating prompt")
+	w.pan.faucet_on=false
+	check(game._first_dish_step().contains("burner" if en else "炉架"),"a filled pan in hand goes back to the burner")
+	w.pan.offset=home
+	w.pan.active=false
+	w.pan.water_ml=0
 	var rail:Rect2=room.table.cell(0)
 	await press_at(view,rail.position+Vector2(5,5))
 	check(is_instance_valid(w._held) and w._held.get_meta("id","")=="carrot","edge of the cell takes one carrot")
