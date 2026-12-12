@@ -261,7 +261,14 @@ func _map_trial()->void:
         var next_point:=_mid(target)
         await _motion(next_point,next_point-last_point)
         await settle(.16)
-        verify(node("WorkingMail").get("hovered")==node(name_on_map),"preview the stop under "+target)
+        var expected:=node(name_on_map)
+        var preview:Button=node("WorkingMail").get("hovered")
+        if preview!=expected:
+            print("LANDMARK_MISS ",target," point=",next_point," hover=",root.gui_get_hovered_control()," preview=",preview)
+        verify(preview==expected,"preview the stop under "+target)
+        if target=="Map_statue":
+            var plate:=node("DestinationNameHit").get_global_rect().grow(10)
+            verify(not plate.has_point(_mid("Map_community_center")),"fountain strip leaves the community roof exposed")
         _check_grip(next_point)
         if target in ["Map_community_center","Pet_FountainDog","PostalBadgeHit"]:await shot("held-"+target)
         last_point=next_point

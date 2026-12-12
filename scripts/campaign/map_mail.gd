@@ -46,6 +46,7 @@ func configure(game,chart:Control,surface:Control,refresh:Callable)->void:
     set_process(false)
     host=game
     map=chart
+    map.spread_mail=true
     page=surface
     token=host.campaign.journey.token()
     rebuild=refresh
@@ -253,28 +254,8 @@ func _notification(what:int)->void:
         set_process(false)
         _clear_trial()
 
-# A long strip can cover the next roof (fountain to community centre).
-# Keep both targets usable. Inside the overlap the nearer centre wins.
-# Update the real map before Godot dispatches the drop, so the drawing
-# and the destination never use two different hit tests.
-func _aim_through_strip(point:Vector2)->void:
-    var label:Button=map._name_hit
-    if not is_instance_valid(label) or not label.visible:return
-    var strip:=label.get_global_rect()
-    if not strip.has_point(point):return
-    for building:Button in drop_targets:
-        if drop_targets[building]!=building or building==map._caption_target:continue
-        var roof:=building.get_global_rect()
-        if not roof.has_point(point):continue
-        if point.distance_squared_to(roof.get_center())<point.distance_squared_to(strip.get_center()):
-            label.hide()
-            map._sync_pointer_hover(point)
-            return
-
 func _input(event:InputEvent)->void:
     if not _live():return
-    if in_hand and (event is InputEventMouseMotion or event is InputEventMouseButton):
-        _aim_through_strip(event.position)
     var right:bool=event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_RIGHT
     if not (right or event.is_action_pressed("ui_cancel")):return
     var viewport:=get_viewport()
