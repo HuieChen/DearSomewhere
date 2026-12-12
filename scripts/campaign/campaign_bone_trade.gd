@@ -53,7 +53,7 @@ func _render(bone_given:bool)->void:
         _figure("Chef","chef_source.jpg",Dialogue.resident_bounds("chef_source.jpg"))
         _purchase_controls()
     else:
-        var pose := "supplied/nanxing_happy" if bone_given else "supplied/nanxing_smile"
+        var pose := "supplied/nanxing_happy" if bone_given else "supplied/nanxing_neutral"
         resident = _figure("Nanxing",pose,Dialogue.resident_bounds(pose))
         if bone_given:
             _bone_given_controls()
@@ -133,6 +133,7 @@ func _handle_bone(event:InputEvent)->void:
     if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
         if event.pressed and not event.canceled:
             if is_instance_valid(carried):return
+            resident.texture=Portrait.texture("supplied/nanxing_smile")
             carried = _bone(sheet,Rect2(Vector2.ZERO,Vector2(106,44)))
             carried.name = "CarriedBone"
             carried.mouse_filter = MOUSE_FILTER_IGNORE
@@ -157,6 +158,7 @@ func _move_bone(local_pointer:Vector2)->void:
 
 func _put_back()->void:
     if not is_instance_valid(carried):return
+    resident.texture=Portrait.texture("supplied/nanxing_neutral")
     carried.hide()
     carried.queue_free()
     carried = null

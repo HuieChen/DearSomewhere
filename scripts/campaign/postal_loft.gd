@@ -104,6 +104,20 @@ func configure(value: Node) -> void:
                     controller.persist()))
     down.name = "LoftDownstairs"
 
+    # Leave the painted striped envelope, anonymous bundle and photographs accessible.
+    if not controller.journey.state.events.somewhere.done:
+        var corners:=PackedVector2Array([Vector2(1075,396),Vector2(1120,393),Vector2(1124,413),Vector2(1081,416)])
+        var stationery:=Polygon2D.new()
+        var stock:=preload("res://scripts/campaign/task_slip.gd").texture("plain")
+        stationery.texture=stock
+        stationery.polygon=corners
+        var extent:=stock.get_size()
+        stationery.uv=PackedVector2Array([Vector2.ZERO,Vector2(extent.x,0),extent,Vector2(0,extent.y)])
+        add_child(stationery)
+        var label:String=controller.host._tr("Anne 的信纸","Anne’s stationery")
+        var target:=_hotspot("PersonalStationery",label,_bounds(corners).grow(4),
+            func():preload("res://scripts/campaign/personal_sheet.gd").open(controller),stationery)
+        target.tooltip_text=label
     # The striped envelope and the pale papers beside it are part of the original desk painting.
     if controller.journey.state.evidence.has("notebook"):
         _hotspot("AtticFirstLetter",controller.host._tr("给 Anne · 外婆","For Anne · Grandma"),Rect2(1018,348,91,46),
