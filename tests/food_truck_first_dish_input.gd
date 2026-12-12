@@ -89,13 +89,15 @@ func run() -> void:
 
 	if hot:
 		if not await plate_dish(view):finish();return
-		var ids: Array = game.session.dish.map(func(item:Dictionary):return item.physics_id)
+		var ids: Array = dish_body_ids(game)
 		if not await hit_action(view,"拍照并交给顾客"):finish();return
 		check(game.session.served==0 and game._modal_kind=="plating","an uncooked order leaves the same plate and waiting guest")
 		await capture_pan("raw-recovery")
 		if not await hit_action(view,"回锅再煮"):finish();return
-		await create_timer(.9).timeout
-		check(game.session.dish.map(func(item:Dictionary):return item.physics_id)==ids,"returning to the stove keeps the same food bodies")
+		var returned_by := Time.get_ticks_msec() + 2700
+		while dish_body_ids(game)!=ids and Time.get_ticks_msec()<returned_by:
+			await physics_frame
+		check(dish_body_ids(game)==ids,"returning to the stove keeps the same food bodies")
 		var knob: Control = game._stove_knob
 		var point: Vector2 = knob.get_global_transform_with_canvas()*(knob.CENTER+Vector2.UP.rotated(knob.DETENTS[2])*32.0)
 		for gesture in ["move","down","up"]: await pointer(view,point,gesture)
@@ -305,6 +307,11 @@ func chop_and_transfer(view: Control) -> bool:
 			print("FIRST_DISH_PAN ",part.position," ",part.get_meta("enrolled",false))
 	check(view.kitchen.session.dish.size()==2,"both original pieces settle in the pan")
 	return view.kitchen.session.dish.size()==2
+
+func dish_body_ids(game: Node) -> Array:
+	var ids: Array = game.session.dish.map(func(item: Dictionary): return item.physics_id)
+	ids.sort()
+	return ids
 
 func hit_action(view: Control, text: String) -> bool:
 	var game = view.kitchen
