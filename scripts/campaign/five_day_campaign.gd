@@ -2133,6 +2133,40 @@ func can_inspect_here()->bool:
         and host.view=="post_office_room" and host.post_office_room_index==0
         and _morning_seen() and not _awaiting_pickup())
 
+# Resume from the physical work on the desk. A pencil mark is a guess,
+# never a finding. Give the next action without naming the matching row.
+func _resume_inspection(token:String,work:Dictionary,brief:bool)->String:
+    var seen:Array=work.get("seen",[])
+    var page:=int(work.get("page",0))
+    var first:=0 in seen or 0.0 in seen
+    var second:=1 in seen or 1.0 in seen
+    if token=="returned_mayor:0":
+        if not first:
+            if page==1:return host._tr("翻回退件看外封","Check the envelope") if brief else host._tr("翻回退件，用镜片看看收件栏旁边。","Turn back to the envelope and examine the address area.")
+            return ""
+        if not second:
+            return host._tr("对照昨日签收簿","Check the register") if brief else host._tr("对照退件和昨天的签收簿，点选相符的那一行。","Compare the envelope with yesterday’s register. Pick the matching entry.")
+        if not work.has("return_disposition"):
+            return host._tr("选一张归档签","Pick a filing slip") if brief else host._tr("翻到签收簿，选一张归档签说明退件原因。","Choose a filing slip beside the register to explain the return.")
+        return host._tr("确认退件处理","File the return") if brief else host._tr("核对选好的归档签，收好退件。","Check your filing slip and put the returned letter away.")
+    if token=="music_home:1":
+        if not work.get("card_listened",false):return host._tr("打开贺卡听一听","Open the card and listen")
+        if not work.has("card_match"):return host._tr("选刚听到的声音","Match the sound")
+    if token=="rae:0" and work.get("exterior_restored",false) and not work.get("enclosure_returned",false) and seen.is_empty():
+        return host._tr("把信装回信封","Put the letter back")
+    if seen.is_empty():return ""
+    var sheets:int=journey.current_step().get("pages",[]).size()
+    if sheets==2 and first!=second:
+        if token=="music_found:1":
+            return host._tr("合上贺卡看外页","Check the outside") if first else host._tr("打开贺卡看内页","Look inside the card")
+        if token=="rae:0":
+            return host._tr("核对借听登记","Check the register") if first else host._tr("核对外婆的手记","Check the notebook")
+        return host._tr("查看另一面","Check the other side") if page==int(second) else ""
+    if sheets>0 and seen.size()>=sheets:
+        if token=="rae:0":return host._tr("记下查到的事","Keep these notes")
+        return host._tr("收好查过的邮件","Put the mail away")
+    return ""
+
 # On the clipped three-line slip lead with the place, person or object.
 # Its opened sheet and accessible description retain the complete instruction.
 func _short_task(full:String)->String:
@@ -2156,6 +2190,8 @@ func _short_task(full:String)->String:
                 "mask":return host._tr("对齐孔纸圆点","Align the paper dots")
                 "flap":return host._tr("沿折痕翻回外角","Fold the corner back")
                 "pieces":return host._tr("按断边拼合信封","Match the torn edges")
+        var next:=_resume_inspection(token,work,true)
+        if not next.is_empty():return next
         return host._tr("对照两份文字","Compare both texts") if journey.current_step().get("folio","")=="comparison" else host._tr("用放大镜细看","Inspect with the lens")
     if full.is_empty() or full!=map_letter_note():return full
     match token:
@@ -2220,6 +2256,8 @@ func _task_summary()->String:
         if token in exterior.KINDS and not work.get("exterior_restored",false) and work.get("seen",[]).is_empty():
             var directions:Array=exterior.CUES[exterior.KINDS[token]]
             return host._tr(directions[0],directions[1])
+        var next:=_resume_inspection(token,work,false)
+        if not next.is_empty():return next
         if current.get("folio","")=="comparison":
             return host._tr("对照两份文字，分别用镜片细看。","Compare both passages under the lens.")
         return host._tr("拿起放大镜，沿纸面找痕迹。","Move the magnifier over the paper to find a detail.")

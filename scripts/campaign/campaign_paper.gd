@@ -212,8 +212,9 @@ func configure(owner_node:Node,data:Dictionary,kept:bool=false)->void:
         title_label.add_theme_color_override("font_color",MailDesk.INK)
         notice.add_theme_color_override("font_color",MailDesk.INK)
         if str(step.kind)=="inspect" and not at_letter_desk:
-            finish_button.position=area.position+Vector2(805,440)
-            finish_button.size=Vector2(220,58)
+            var wide:=step.has("folio")
+            finish_button.position=area.position+Vector2(760 if wide else 805,440)
+            finish_button.size=Vector2(310 if wide else 220,58)
             finish_button.pivot_offset=finish_button.size*.5
             finish_button.alignment=HORIZONTAL_ALIGNMENT_CENTER
             close.position.y=finish_button.position.y
@@ -1012,9 +1013,10 @@ func _inspection() -> void:
         if expected_token=="music_home:1" and not unfolded_music_card and desk.found and page not in seen:
             notice.text=_tr("先把贺卡打开听一听。","Open the card and listen first.")
             return
-        var observed:=page in seen if folio!="comparison" else not seen.is_empty()
         notice.text=""
-        if observed and not is_instance_valid(desk.ledger_margin):
+        # The two marked-up passages already show the comparison on the sheets.
+        if folio=="comparison":return
+        if page in seen and not is_instance_valid(desk.ledger_margin):
             var fact:String=desk.finding
             if fact.is_empty():fact=pages[page].get("field_note",["",""])[int(english)]
             notice.text=fact
@@ -1039,7 +1041,7 @@ func _return_work() -> void:
     var docket := Reconciliation.new()
     docket.name = "ReturnDocket"
     docket.mouse_filter = Control.MOUSE_FILTER_IGNORE
-    UI.place(docket,area,Rect2(800,225,250,193))
+    UI.place(docket,area,Rect2(773,236,250,193))
     docket.docket_return(answer,controller.host.preferences.values.language=="en")
     docket.revised.connect(func(changes:Dictionary,cue:String,node_name:String):
         var previous := answer.duplicate(true)
@@ -2432,7 +2434,10 @@ func request_close()->void:
     if not checkpoint_for_quit():return
     locked=true
     if is_instance_valid(recording):await recording.silence()
-    if controller.host.modal==self:controller.host._close(true)
+    if controller.host.modal==self:
+        controller.host._close(true)
+        if not kept_letter and step.kind in ["inspect","sort"]:
+            controller._refresh_task_caption()
 
 func _submit()->void:
     if locked:return

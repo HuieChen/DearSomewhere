@@ -64,6 +64,7 @@ var steady_target := -1
 var steady_reported := false
 var steady_seconds := 0.0
 var last_comparison := ""
+var reserve_docket:=false
 var ledger_margin: Label
 var ledger_hits:Array[Button]=[]
 var crossed_rows:Array=[]
@@ -80,6 +81,7 @@ func configure(record: Dictionary, observed: bool, en: bool) -> void:
     finding = record.note[1 if en else 0]
     mouse_filter = MOUSE_FILTER_IGNORE
     reference = record.get("reference", [])
+    reserve_docket=record.get("direct_lookup",false)
     crossed_rows=_row_indices(record.get("pencil_rows",[]),record.get("rows",[]).size())
     _paper(record)
     if record.has("trace_notes"):
@@ -130,8 +132,19 @@ func configure_comparison(texts: Array, records: Array, seen: Array, en: bool) -
         var ink := UI.body(paper,str(texts[i]),Rect2(22,69,316,390),23)
         ink.name = "ComparisonText"+str(i)
         ink.scroll_active = false
+        ink.add_theme_constant_override("line_separation",5)
+        # This is printed ink. Pass clicks through to the same lens pickup as
+        # the rest of the sheet, including the first line on either side.
+        ink.selection_enabled = false
+        ink.mouse_filter = MOUSE_FILTER_IGNORE
+        # Only actual lines of type are evidence, not the empty half of a page.
+        var height:=ink.get_content_height()
+        if height>0:ink.size.y=minf(ink.size.y,height)
         var region := Rect2(paper.position + ink.position, ink.size)
-        spread.append({"rect":region,"note":records[i].note[1 if en else 0]})
+        inspect_rect=inspect_rect.merge(region)
+        var quotes:Array=records[i].get("pencil_quotes",[])
+        spread.append({"rect":region,"note":records[i].note[int(en)],"ink":ink,"quotes":quotes})
+        if i in seen:_underline_passage(i)
     _add_tool()
     inspecting_evidence=true
     if not seen.is_empty():
@@ -140,6 +153,28 @@ func configure_comparison(texts: Array, records: Array, seen: Array, en: bool) -
     read_spots=_row_indices(seen,spread.size())
     _mount_search()
     _refresh_note()
+
+# Keep both original passages. Mark only the copy the player just read.
+# Quotes come from the authorised text, without interpreting it as markup.
+func _underline_passage(index:int)->void:
+    var part:=spread[index]
+    if not part.has("ink"):return
+    var ink:RichTextLabel=part.ink
+    var passage:=ink.get_parsed_text()
+    var cursor:=0
+    ink.clear()
+    for pair:Array in part.quotes:
+        var quote:=str(pair[int(english)])
+        var at:=passage.find(quote,cursor)
+        if at<0 or quote.is_empty():continue
+        ink.add_text(passage.substr(cursor,at-cursor))
+        ink.push_color(Color("28564c"))
+        ink.push_underline()
+        ink.add_text(quote)
+        ink.pop()
+        ink.pop()
+        cursor=at+quote.length()
+    ink.add_text(passage.substr(cursor))
 
 func configure_reader(en:bool, paper_bounds:Rect2=INSPECTION, tool_bounds:Rect2=TRAY)->void:
     inspect_rect=paper_bounds
@@ -209,7 +244,7 @@ func _mount_search()->void:
     else:
         for part:Dictionary in spread:search_regions.append(part.rect)
     for row:Dictionary in other_rows:search_regions.append(row.rect)
-    if not spread.is_empty():
+    if not spread.is_empty() and not spread[0].has("ink"):
         pencil_marks=Control.new()
         pencil_marks.name="ReadPassages"
         pencil_marks.mouse_filter=MOUSE_FILTER_IGNORE
@@ -236,7 +271,7 @@ func _mount_search()->void:
         UI.place(touch,self,area)
         move_child(touch,0)
         touch.gui_input.connect(func(event:InputEvent):
-            if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.pressed and not lens.visible and not pencilling:
+            if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.pressed and not carrying and not pencilling:
                 var local_point:Vector2=touch.position+event.position
                 read_print_at(local_point)
                 pointer_down=false
@@ -263,6 +298,9 @@ func _mount_search()->void:
 func _position_tool_tag()->void:
     # The tab stays on the wood immediately under the resting tool.
     tool_tag.position=tray_rect.position+Vector2(0,tray_rect.size.y+3)
+    # Leave the filing choices a full column beside the returned letter.
+    # Reserve it before the last clue is found so no controls jump on reveal.
+    if reserve_docket:tool_tag.position.x=1044
     tool_tag.size=Vector2(tray_rect.size.x,42)
     if is_instance_valid(pencil_tag):
         pencil_tag.size=tool_tag.size
@@ -389,6 +427,10 @@ func _paper(record: Dictionary) -> void:
     else:
         var heading := UI.label(sheet, record.header[1 if english else 0], Rect2(side,40 if kind=="programme" else 52,580,74 if kind=="programme" else 64), 24 if kind=="programme" else 20, Color("71675c"))
         heading.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+        if record.get("direct_lookup",false):
+            heading.position.y=31
+            heading.size=Vector2(407,39)
+            heading.add_theme_color_override("font_color",INK)
         if record.has("rows"):
             _ledger(sheet, record)
         elif record.has("display_goods"):
@@ -512,20 +554,23 @@ func _authored_paper(sheet: Control, record: Dictionary, role: String) -> void:
 
 func _ledger(sheet: Control, record: Dictionary) -> void:
     # Keep the player's reading beside the register, below the last printed row.
-    var inset := 298 if record.get("direct_lookup", false) else 55
-    ledger_margin = UI.label(sheet, "", Rect2(inset, 294, 713-inset, 68), 22, INK)
+    var lookup:bool=record.get("direct_lookup",false)
+    var inset := 298 if lookup else 55
+    ledger_margin = UI.label(sheet, "", Rect2(inset, 270 if lookup else 294, 713-inset, 68), 22, INK)
     ledger_margin.name = "LedgerMargin"
     ledger_margin.add_theme_font_override("font", Trace.HAND)
     ledger_margin.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
     for index in record.rows.size():
         var row: Array = record.rows[index]
         var box := Rect2(55, 106 + index * 64, 620, 59)
-        var lookup: bool = record.get("direct_lookup", false)
         if lookup:
-            box = Rect2(298,100 + index * 65,409,60)
-        var line := UI.label(sheet, row[1 if english else 0], box, 22 if lookup else 25, INK)
-        # Open counters on a, e and o keep similar names distinct on a small desk.
+            box = Rect2(298,76 + index * 65,409,60)
+        # Set width and typeface before wrapping. Measuring at zero width
+        # creates a column one character wide and an oversized click target.
+        var line := UI.label(sheet, "", box, 22 if lookup else 25, INK)
         line.add_theme_font_override("font", Trace.HAND)
+        line.text=row[int(english)]
+        line.size=box.size
         line.name="LedgerInk%d"%index
         line.vertical_alignment = VERTICAL_ALIGNMENT_TOP
         var hit := _printed_area(line)
@@ -665,7 +710,11 @@ func _carry(point: Vector2) -> void:
 
 # The sheet can move under the glass without recording a finding on the new sheet.
 func rest_loupe(point:Vector2)->void:
+    lifted_once=true
+    if loupe_hint:loupe_hint.kill()
+    lift_preview=0.0
     lens.show()
+    _update_tool_tag()
     dock.modulate.a=0.0
     _move_lens(point.clamp(move_rect.position,move_rect.end))
     set_process_input(true)
@@ -733,6 +782,7 @@ func _observe_at(point: Vector2) -> void:
             finding = spread[index].note
             if index not in read_spots:
                 read_spots.append(index)
+                _underline_passage(index)
                 if is_instance_valid(pencil_marks):pencil_marks.queue_redraw()
                 lens.confirm_reading()
             _refresh_note()

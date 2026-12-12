@@ -605,6 +605,10 @@
           "我当然想过离开，我连去巴黎的车票要多少钱都打听过了，可老板还欠着我两个月的工钱，家里又等着这笔钱买药。我现在走了，下个月怎么办？",
           "Of course I’ve thought about leaving. I even found out what a train ticket to Paris would cost. But my boss still owes me two months’ pay, and my family’s counting on that money for medicine. If I leave now, what do we live on next month?"
         ],
+        "pencil_quotes": [
+          ["还欠着我两个月的工钱", "still owes me two months’ pay"],
+          ["等着这笔钱买药", "counting on that money for medicine"]
+        ],
         "note": [
           "原稿里提到了车票、工钱和药。",
           "The transcript mentions a train fare, back pay and medicine."
@@ -619,6 +623,9 @@
         "ink": [
           "她曾经梦想去巴黎生活，却始终没有鼓起离开的勇气，在熟悉的生活与遥远的梦想之间，她最终选择了前者。",
           "She once dreamed of a life in Paris but never found the courage to leave. Faced with a choice between the life she knew and a distant dream, she chose the former."
+        ],
+        "pencil_quotes": [
+          ["没有鼓起离开的勇气", "never found the courage to leave"]
         ],
         "note": [
           "刊印本说她没有鼓起离开的勇气。",

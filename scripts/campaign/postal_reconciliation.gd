@@ -180,18 +180,23 @@ static func carry_forwarding_label(face:Control,offset:Vector2,native_size:Vecto
 func docket_return(state: Dictionary, english: bool) -> void:
     en = english
     draft = state
-    var header := sheet(self,Rect2(0,0,241,39),Color("ead7b8"),true)
-    ink(header,tr2("退件归档签","Return docket"),Rect2(19,3,203,29),19)
+    var header:=UI.paper_leaf(self,Rect2(0,0,250,38),Color("edd8b5"))
+    var title:=UI.paper_heading(header,tr2("退件归档签","Return docket"),Rect2(9,0,232,38),22)
+    title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
     var selected := str(draft.get("return_disposition",""))
     var i := 0
     for key:String in Rules.RETURN_DISPOSITIONS:
         var words:String=Rules.RETURN_DISPOSITIONS[key][int(en)]
-        var tag := sheet(self,Rect2(4+(i%2)*8,47+i*48,232,43),Color("f1ddb9"),true)
+        var tag:=UI.paper_leaf(self,Rect2(0,45+i*50,250,43),Color("dce9d8") if key==selected else UI.STOCK_TINT)
         var id := "ReturnDisposition_"+key
-        tag.rotation = -.022 if i%2==0 else .017
-        ink(tag,words,Rect2(30,3,196,34),17)
+        var label:=ink(tag,words,Rect2(29,1,215,41),22,Color("273e37"))
+        label.name="FilingText_"+key
+        var points:=22
+        while points>18 and HAND.get_string_size(words,HORIZONTAL_ALIGNMENT_LEFT,-1,points).x>label.size.x:
+            points-=1
+        label.add_theme_font_size_override("font_size",points)
         if key==selected:
-            rule(tag,[Vector2(7,25),Vector2(13,30),Vector2(23,17)],PENCIL,2.0)
+            rule(tag,[Vector2(7,23),Vector2(13,28),Vector2(23,15)],UI.ACTION_INK,3.0)
         hit(tag,id,words,Rect2(Vector2.ZERO,tag.size),func():revised.emit({"return_disposition":key},"paper",id))
         i += 1
 
