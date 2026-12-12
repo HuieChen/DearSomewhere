@@ -2335,6 +2335,13 @@ func _short_task(full:String)->String:
         return host._tr("对照两份文字","Compare both texts") if journey.current_step().get("folio","")=="comparison" else host._tr("用放大镜细看","Inspect with the lens")
     if full.is_empty() or full!=map_letter_note():return full
     match token:
+        # Only the small preview needs a two-line form. The expanded
+        # checklist and the map retain the complete spoken words.
+        "solmere:2":return host._tr("唱片店\n给 Xanni 看","Record shop\nShow Xanni")
+        "solmere:3":return host._tr("书店\n给 Maya 看","Bookshop\nShow Maya")
+        "solmere:4":return host._tr("餐车\n给咸鱼看","Food truck\nShow Xianyu")
+        "solmere:5":return host._tr("树下找 Arthur","Find Arthur\nby the tree")
+        "solmere:6":return host._tr("贴到邮局公开栏","Post office\nNoticeboard")
         "dog_gift:0":return host._tr("社区中心看南星","Community centre\nSee Star South")
         "recipe:0":return host._tr("餐车找咸鱼","Food truck\nMeet Xianyu")
         "recipe:1":return host._tr("到菜摊找食材","Market stall\nFind ingredients")

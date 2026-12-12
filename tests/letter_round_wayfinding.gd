@@ -418,6 +418,7 @@ func run()->void:
     verify(host.modal==null and j.token()=="offer:1" and FileAccess.get_file_as_bytes(j.path)==proof_before,"leaving with the flyer signs nothing")
     j.state.day=4
     j.state.selected="solmere"
+    j.state["briefings"]={"4":true}
     for predecessor:String in j.event("solmere").get("after",[]):j.state.events[predecessor].done=true
     j.state.events.solmere.collected=true
     j.state.events.solmere.step=1
@@ -436,6 +437,9 @@ func run()->void:
         if not verify(recalled.size()==index,"one lead per completed stop plus cici's closing remark at step %d"%index):quit(1);return
         var expected:String=anne_route if index==2 else relay[index-1].turns.back()[locale_key]
         verify(host.campaign.map_letter_note()==expected and expected in recalled[0],"latest handoff comes first at step %d"%index)
+        var short_route:String=host.campaign._short_task(expected)
+        var reminders:Array=["Record shop","Bookshop","Food truck","Arthur","Noticeboard"] if english else ["唱片店","书店","餐车","Arthur","公开栏"]
+        verify(reminders[index-2] in short_route and (index!=2 or "Xanni" in short_route),"the small preview identifies the spoken handoff at step %d"%index)
         verify(recalled[-2]==anne_route and aside in recalled[-1],"Anne's plan and the separate note about the dog stay together")
         for k in range(index-2):
             var last:Dictionary=relay[index-1-k].turns.back()
