@@ -1,5 +1,17 @@
 # 片头，从外婆写给 Anne 的信开始
 
+## 写信镜头的第二轮调整
+
+试玩目录为 `D:/CodexDeliveries/DearSomewhere-Opening-4f51e0a6/`。实测运行时 `4f51e0a643cd2f1be5e252464d6e56e29f2cff0b` 已随 `b8fe7e2d` 推上主线。PCK 的 SHA-256 为 `7575122663a87ba62b78b65a36eef95579e1fdac923f2a80bf670355c97c09cf`。
+
+回看上一轮录像时，英文约第 61–74 秒一直停在右屋，几乎只能看出字幕在换，纸面也挡住了笔。新版书店第二段沿灯光稍稍拉远。右屋先靠近写信的手，再跟着「窗边、柜台、门边的椅子」慢慢带出空椅子。三段话共用同一张卷轴，纸张下移，字号沿用原值。原片擦拭开始前恢复原构图。左侧柜台写下开头时，先让开卷轴，露出手和信纸，再转入片名。最后一句压低后段伴奏，让海声和纸声透出来。
+
+从 Start 实际走到点击 Mossner 气泡，中英文各 71 项通过。12 段字幕完全显露的时间分别为中文 2.75–4.83 秒、英文 2.74–9.06 秒。两种语言均看过右屋两页、换房、左侧柜台和写出的第一行。右屋取景最靠近时为原画约 113%，擦拭时恢复到 100%。片源 626 帧逐帧回读，孤立色跳为零。同期有其他程序在做验收，这组结果只计入构图、阅读与功能检查。
+
+截图在 `QA/opening-film/{zh,en}-rooms/` 的 `right-room-1.png`、`right-room-2.png`、`original-wipe.png`、`left-counter-held.png` 和 `first-line.png`。同目录的 `postal-rooms.json` 记录每句的测量值，`QA/opening-film/suites.json` 对应实际运行的 PCK。开场只在新旅程进入第一天时出现。
+
+## 首轮开场验收
+
 Windows 试玩包的运行时为 `b3dc7b30`，PCK 的 SHA-256 为 `f652e772a1ded30eb4b4de47935216f867f7d296a33aa7fa486cc7967a9596c5`。成品位于 `D:/CodexDeliveries/DearSomewhere-Opening-b3dc7b30/`。截图、连续画面和测量记录位于成品的 `QA/opening-film/`。
 
 ## 取材与剪辑
