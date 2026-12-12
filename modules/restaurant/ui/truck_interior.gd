@@ -115,8 +115,11 @@ class PartButton extends TextureButton:
 	func _has_point(point: Vector2) -> bool:
 		if hits_ink(point): return true
 		if hit_slop <= 0.0 or not Rect2(Vector2.ZERO, size).grow(hit_slop).has_point(point): return false
+		# A single ring skips fine strokes between the paint and its outer
+		# grab margin. Sample both distances without sharing a neighbour's ink.
 		for direction: Vector2 in HIT_DIRECTIONS:
-			if hits_ink(point + direction * hit_slop): return true
+			var reach := direction*hit_slop
+			if hits_ink(point+reach*.5) or hits_ink(point+reach):return true
 		return false
 	func hits_ink(point: Vector2) -> bool:
 		# Keep the resting silhouette reachable while the paint lifts under the pointer.

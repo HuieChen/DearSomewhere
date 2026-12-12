@@ -89,6 +89,8 @@ func run() -> void:
     verify(action_count()==2 and filled_vessel("pan") and not filled_vessel("bowl"),"dragging the pieces into the pan adds the actual serving")
     verify(node("TrialBurner")!=null and node("TrialBoard")==null and node("TrialNote")==null and node("Ingredient_0")==null,
         "the stove stage keeps the active heat source and clears prep materials and hit targets")
+    verify(not node("StirSpoon").keyboard_focus,
+        "after a mouse drop the spoon target carries no keyboard outline")
     await shot("ingredients-in-pan")
     await click("CampaignClose")
     await settle(.35)

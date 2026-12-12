@@ -2030,6 +2030,7 @@ class TrialStroke extends Control:
     var pan_mouth: Rect2
     var cut_targets: Array[Rect2]
     var finish_stroke: Callable
+    var keyboard_focus := false
     var held := false
     var moved := false
     var start := Vector2.ZERO
@@ -2041,7 +2042,7 @@ class TrialStroke extends Control:
         get_parent().focus_exited.connect(queue_redraw)
 
     func _draw() -> void:
-        if not held and get_parent().has_focus():
+        if keyboard_focus and not held and get_parent().has_focus():
             draw_rect(Rect2(Vector2.ZERO,size).grow(-2.0),Color("7555379c"),false,2.0,true)
 
     func _gui_input(event: InputEvent) -> void:
@@ -2069,7 +2070,13 @@ class TrialStroke extends Control:
             accept_event()
 
     func _input(event: InputEvent) -> void:
-        if not held: return
+        var using_keyboard := keyboard_focus
+        if event is InputEventMouse:using_keyboard = false
+        elif event is InputEventKey or event is InputEventJoypadButton:using_keyboard = true
+        if using_keyboard != keyboard_focus:
+            keyboard_focus = using_keyboard
+            queue_redraw()
+        if not held:return
         var put_back: bool = event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT and event.pressed
         if put_back or event.is_action_pressed("ui_cancel"):
             _put_back()
@@ -2252,6 +2259,7 @@ func _trial_stroke(tool: Button, role: String, count: int) -> TrialStroke:
     stroke.utensil = _kitchen_art(stroke,role,Rect2(Vector2.ZERO,tool.size))
     stroke.utensil.resting = role == "knife"
     stroke.finish_stroke = _advance_cooking.bind(count)
+    stroke.keyboard_focus = trial_keys
     stroke.mouse_default_cursor_shape = CURSOR_POINTING_HAND
     UI.place(stroke,tool,Rect2(Vector2.ZERO,tool.size))
     return stroke

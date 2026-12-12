@@ -270,8 +270,13 @@ func pick_small_stock(view: Control, id: String) -> bool:
 	for y in range(2, int(slot.size.y)-2):
 		for x in range(2, int(slot.size.x)-2):
 			var point := Vector2(x,y)
-			if not slot.hits_ink(point) and slot._has_point(point) and room._storage_slot_at(room.fridge,transform*point)==slot:
-				pickup = transform * point
+			if slot.hits_ink(point) or not slot._has_point(point) or room._storage_slot_at(room.fridge,transform*point)!=slot:
+				continue
+			# Probe the usable margin after Windows rounds to a client pixel,
+			# rather than selecting the very first mathematical boundary point.
+			var around := [Vector2(-2,0),Vector2(2,0),Vector2(0,-2),Vector2(0,2)]
+			if around.all(func(shift: Vector2):return slot._has_point(point+shift)):
+				pickup = transform*point
 				break
 		if pickup.is_finite(): break
 	check(pickup.is_finite(),"the small mushroom has a reachable margin beyond its painted outline")
