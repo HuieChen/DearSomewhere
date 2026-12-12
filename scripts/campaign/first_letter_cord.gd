@@ -140,9 +140,11 @@ static func fastened_path(unwound:float)->PackedVector2Array:
 static func _loose_bend(start:Vector2,end:Vector2,length:float)->PackedVector2Array:
     var low:=0.0
     var high:=length
-    var best:=PackedVector2Array([start,end])
-    var samples:=PackedVector2Array()
-    samples.resize(SAMPLES+1)
+    var best:=PackedVector2Array()
+    for i in range(SAMPLES+1):
+        best.append(start.lerp(end,float(i)/SAMPLES))
+    if length<=start.distance_to(end)+.01:return best
+    var samples:=best.duplicate()
     # Measure the same vertices that are painted, including when the bend doubles back.
     for iteration in 14:
         var amount:=(low+high)*.5
@@ -182,7 +184,7 @@ static func paid_strand(fastened:PackedVector2Array,free:PackedVector2Array,grip
     var held:=start+hand.limit_length(reach)
     # Once the exposed fibre is taut, the pointer can still turn the knot.
     # Keep the tail's shape and move it with the held point instead of stretching it.
-    var fibres:=PackedVector2Array([start,held]) if hand.length()>=reach else _loose_bend(start,held,reach)
+    var fibres:=_loose_bend(start,held,reach)
     var shift:=held-distal[0]
     for i in range(1,distal.size()):fibres.append(distal[i]+shift)
     if slip>0.0:
