@@ -61,7 +61,7 @@ func run() -> void:
     var outside_board := local_on_counter(Vector2(49,145))
     await motion(origin,0)
     await mouse(origin,MOUSE_BUTTON_LEFT,true)
-    await motion(outside_board,MOUSE_BUTTON_MASK_LEFT)
+    await motion(outside_board,MOUSE_BUTTON_MASK_LEFT,outside_board-origin)
     verify(not raw.visible,"a carried ingredient leaves its original spot on the counter")
     await mouse(outside_board,MOUSE_BUTTON_LEFT,false)
     await settle(.2)
@@ -198,10 +198,11 @@ func test_stir(cancel: bool) -> void:
         verify(pan.stirred_offsets.all(func(offset: Vector2):return offset.is_zero_approx()),
             "cancelling a stroke settles the same portion back in the pan")
 
-func motion(point: Vector2, mask: int) -> void:
+func motion(point: Vector2, mask: int, delta := Vector2.ZERO) -> void:
     var event := InputEventMouseMotion.new()
     event.position = root.get_final_transform()*point
     event.global_position = event.position
+    event.relative = event.position - root.get_final_transform()*(point-delta)
     event.button_mask = mask
     Input.parse_input_event(event)
     await process_frame
