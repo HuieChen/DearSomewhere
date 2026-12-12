@@ -98,7 +98,7 @@ func _caption()->void:
     if not place.is_empty():
         var names:Array=Map.DESTINATION_NAMES[place]
         hint=host._tr(names[0],names[1])
-        if held:hint+=host._tr(" · 点按出发"," · Click to visit") if latched else host._tr(" · 松手出发"," · Release to visit")
+        if held:hint+=host._tr(" · 点按出发"," · Click") if latched else host._tr(" · 松手出发"," · Let go")
     caption.text=hint
     lift.accessibility_name=hint
     strip.queue_redraw()
@@ -136,7 +136,7 @@ func _input(event:InputEvent)->void:
             _caption()
             return
         var chosen:=place
-        var depart:=moving and not chosen.is_empty() and not host.busy and token==host.campaign.journey.token()
+        var depart:bool=moving and not chosen.is_empty() and not host.busy and token==host.campaign.journey.token()
         _return_home(depart)
         if depart:
             if not host.campaign.remember_map_guess(chosen):return
