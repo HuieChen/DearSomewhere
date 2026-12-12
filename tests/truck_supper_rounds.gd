@@ -91,7 +91,7 @@ func run() -> void:
 	for shape in pan.rigid.get_children():
 		if shape is CollisionShape2D and shape.shape is RectangleShape2D:
 			pan_shapes.append(shape)
-	if not require(pan_shapes.size() >= 5 and supports.size() >= 4,"all wall, foot and worktop contact surfaces in the test"):finish();return
+	if not require(pan_shapes.size() >= 7 and supports.size() >= 4,"all wall, foot and worktop contact surfaces in the test"):finish();return
 	physics_frame.connect(sample_food)
 	if not await prepare_carrot(): finish(); return
 	if not await fill_and_return(): finish(); return
@@ -284,7 +284,10 @@ func transfer_pan(to_sink: bool) -> bool:
 	report[stage_name+"-setdown"] = {"ticks":ticks, "grip_ticks":path_ticks,"peak_lag":max_grip_lag, "game_ms":1000.0*ticks/Engine.physics_ticks_per_second,"gap_at_release":gap_at_up, "wall_ms":Time.get_ticks_msec()-drop,"offset":str(pan.offset),"angle":pan.angle}
 	if stage_name in ["stove","faucet"]:
 		check(ticks < Engine.physics_ticks_per_second * (1.25 if variant_id == 1 else .65), "light pan settles promptly after release")
-	await capture_pan("06-sink" if to_sink else "09-stove")
+	else:
+		check(ticks < Engine.physics_ticks_per_second * 1.1, "a full transfer finishes without a long wait")
+		check(gap_at_up < absi(int(pan.home_offset().x - pan.sink_offset().x)) * .8, "loaded pan follows before release")
+	await capture_pan(("06-sink" if to_sink else "09-stove") + ("-loaded" if stage_name.begins_with("loaded-") else ""))
 	if not require(not pan.active and not pan.placing and not pan.falling and (pan.under_tap() if to_sink else pan.on_stove()),"pan landed on intended support"):return false
 	await pause(.18)
 	return true

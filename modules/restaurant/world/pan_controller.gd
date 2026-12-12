@@ -144,7 +144,20 @@ func _build_rigid_pan() -> void:
 	rigid.physics_material_override.friction = 0.65
 	rigid.physics_material_override.bounce = 0.025
 	world.add_child(rigid)
-	for segment in [[Vector2(695,566),Vector2(732,599)],[Vector2(732,599),Vector2(884,599)],[Vector2(884,599),Vector2(925,566)]]:
+	var segments := [
+		[Vector2(695,566), Vector2(732,599)],
+		[Vector2(732,599), Vector2(884,599)],
+		[Vector2(884,599), Vector2(925,566)],
+	]
+	if world.backdrop_context.get("food_truck", false):
+		# Continue the two bevels up to the painted opening. The old floor
+		# ended 28 units below it, so a spatula could push a slice through
+		# the open side. Keep the entire top open for pouring and scooping.
+		const Mouth = preload("res://modules/restaurant/world/pan_geometry.gd")
+		var rim_y := Mouth.CENTER.y - Mouth.RADIUS.y
+		segments.append([Vector2(695,566), Vector2(691,rim_y)])
+		segments.append([Vector2(925,566), Vector2(929,rim_y)])
+	for segment in segments:
 		var a: Vector2 = (segment[0] - PIVOT) * ART_SCALE
 		var b: Vector2 = (segment[1] - PIVOT) * ART_SCALE
 		var shape := CollisionShape2D.new()
@@ -603,9 +616,15 @@ func _rest_on_curved_side(food: RigidBody2D) -> void:
 	var distance := absf(x)
 	# The bowl bottom is flat to x=732/884. On its rising side gravity
 	# rolls a resting slice back down and friction brakes an outward slide.
-	if distance<=77 or distance>119 or local.y<553 or local.y>606: return
-	var outward := Vector2.RIGHT.rotated(angle)*signf(x)
-	var speed := (food.linear_velocity-rigid.linear_velocity).dot(outward)
+	if distance <= 77 or distance > 119 or local.y > 606: return
+	var outward := Vector2.RIGHT.rotated(angle) * signf(x)
+	var speed := (food.linear_velocity - rigid.linear_velocity).dot(outward)
+	if local.y < 553:
+		# Only damp the outward part of real side contact. A deliberately
+		# lifted piece keeps all its vertical velocity and can clear the rim.
+		if world.backdrop_context.get("food_truck", false) and speed > 0.0 and food.contact_monitor and food.get_colliding_bodies().has(rigid):
+			food.apply_central_force(-outward * food.mass * minf(speed * 26.0, 2600.0))
+		return
 	var incline := smoothstep(77.0,111.0,distance)
 	var down_slope := 650.0*incline + maxf(0.0,speed)*12.0*incline
 	food.apply_central_force(-outward*food.mass*down_slope)
