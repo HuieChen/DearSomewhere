@@ -5,6 +5,7 @@ const CATALOG = "res://data/campaign/five_days.json"
 const FORMAT = "dear-somewhere-five-days"
 const Photos = preload("res://scripts/campaign/grandma_photos.gd")
 const MAX_BONE_QUANTITY := 9
+const TRIAL_MISMATCH := "味道还没对上，再看看菜摊记录，可以重新试做。"
 const OLD_RECIPE_STOCK := {"甜菜":"胡萝卜","柠檬":"蘑菇","罗勒":"西葫芦","盐":"土豆","面包":"洋葱"}
 # Explicit recipient acknowledgements. Buying/giving supplies and filing a
 # receipt are separate operations and must never imply delivery.
@@ -213,6 +214,12 @@ func current_step(id:String="")->Dictionary:
     if id == "maya_truth" and index == 1:
         if not state.flags.get("maya_letter_permission",false):return item.steps[0].duplicate(true)
         if not state.flags.get("maya_letter_read",false):return item.desk_reading.duplicate(true)
+    if id=="anonymous" and index==1 and state.events[id].choices.has("2") and state.events[id].choices.has("3"):
+        # Last stop. Do not ask Anne to check letters that have already been received.
+        var turns:Array=current.turns
+        turns=turns.filter(func(turn:Dictionary):return not str(turn.zh).contains("剩下的请继续核对") and turn.get("source_id","")!="c16_0462")
+        turns.insert(2,{"speaker":"宇星晴","zh":"给我呀？那天我在旁边笑，Rae 说回头能剪掉。","en":"For me? I was laughing right next to the mic. Rae said she could cut it out."})
+        current.turns=turns
     if id == "anonymous" and index == 3 and int(state.day) != 3:
         current.place = "tarot_shop"
     return current
@@ -273,6 +280,32 @@ func collect_mail(id:String,batch:Array)->bool:
         state=before
         return false
     if (save() if before.events[id].get("collected",false) else save_with_mark("pickup:"+id)):return true
+    state=before
+    return false
+
+# The numbers on the three envelopes are stable identities, not a queue.
+# Older saves already store completed handoffs in choices under the same keys.
+func unsigned_remaining()->Array[int]:
+    var result:Array[int]=[]
+    if current_id()!="anonymous":return result
+    for index in range(1,event("anonymous").steps.size()):
+        if not state.events.anonymous.choices.has(str(index)):result.append(index)
+    return result
+
+func sort_unsigned(index:int,destination:String="")->bool:
+    if index not in unsigned_remaining():return false
+    var progress:Dictionary=state.events.anonymous
+    var first:=int(progress.step)==0
+    if not first and int(progress.step)==index and destination.is_empty():return true
+    var before:=state.duplicate(true)
+    if first:
+        progress.choices["0"]={"seen":[0],"first":index}
+    progress.step=index
+    if not destination.is_empty():
+        var notes:Dictionary=progress.work.get(str(index),{})
+        notes.hypothesis=destination
+        progress.work[str(index)]=notes
+    if (save_with_mark("step:anonymous:0") if first else save()):return true
     state=before
     return false
 
@@ -381,6 +414,14 @@ func submit(expected_token:String,answer:Dictionary,place:String)->String:
         const ReconciliationRules = preload("res://scripts/campaign/postal_reconciliation_rules.gd")
         if not ReconciliationRules.return_discrepancy(answer).is_empty():
             return "归档签与签收记录对不上。"
+    # Compare a real piece with its slip and put it in the bag on the same
+    # counter. A legacy save already standing at the shelf still uses :2.
+    var joint_pickup:bool=expected_token in ["theo:1","radio:1"]
+    if joint_pickup:
+        if not answer.has("claim_piece") or not preload("res://scripts/campaign/claim_book.gd").complete(id,answer.get("ties",[])):
+            return "记录还对不上，再看看信封上的信息。"
+        var mismatch:=validate(event(id).steps[2],{"choice":answer.claim_piece})
+        if not mismatch.is_empty():return mismatch
     var personal_pickup:bool=expected_token=="grandmother:1" and answer.get("addressed_pickup")==true and state.events[id].get("collected")==true
     var error:="" if personal_pickup else validate(step,answer)
     if not error.is_empty():return error
@@ -395,6 +436,11 @@ func submit(expected_token:String,answer:Dictionary,place:String)->String:
         return last_error
     var progress:Dictionary=state.events[id]
     progress.choices[str(int(progress.step))]=answer.duplicate(true)
+    if joint_pickup:
+        # Both snapshots travel in a single disk transaction. A failed save
+        # must not leave a completed register and an empty bag.
+        progress.choices["2"]={"choice":answer.claim_piece}
+        progress.step=2
     if expected_token=="maya_private:0":progress.collected=true
     if expected_token=="radio:3" and work(id).get("radio_tuned",false):
         progress.choices[str(int(progress.step))].radio_tuned = true
@@ -406,6 +452,9 @@ func submit(expected_token:String,answer:Dictionary,place:String)->String:
     if step.has("flag"):state.flags[step.flag]=answer.get("choice",answer.get("strikes",true))
     progress.step=int(progress.step)+1
     var item:=event(id)
+    if id=="anonymous":
+        var pending:=unsigned_remaining()
+        progress.step=item.steps.size() if pending.is_empty() else pending[0]
     while int(progress.step)<item.steps.size():
         var next:Dictionary=item.steps[int(progress.step)]
         if not next.has("when") or state.flags.get(str(next.when.key),null)==next.when.value:break
@@ -531,7 +580,7 @@ func validate(step:Dictionary,answer:Dictionary)->String:
             var selected:Array=answer.get("ingredients",[]).duplicate()
             var expected:Array=step.correct.duplicate()
             selected.sort();expected.sort()
-            if selected!=expected:return "味道还没对上，再看看菜摊记录，可以重新试做。"
+            if selected!=expected:return TRIAL_MISMATCH
             if answer.get("actions",[])!=step.actions:return "这一份还没有完成。"
         "listen":
             if not (step.get("can_keep",false) and answer.get("kept",false)==true):

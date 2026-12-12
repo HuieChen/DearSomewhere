@@ -2875,9 +2875,9 @@ func _hunch_caption(selecting:bool)->String:
 		return _tr("标在哪里？","Where?") if selecting else _tr("圈个地方","Circle a place")
 	return _tr("移动或擦掉","Move / erase") if selecting else _tr("改动标记","Edit circle")
 
-func _map(return_to_paper:Callable=Callable(),from_bag:=true,restore_source:String="") -> void:
+func _map(return_to_paper:Callable=Callable(),from_bag:=true,restore_source:String="",replacing:=false,spread:int=-1) -> void:
 	if busy:return
-	var root:=_overlay()
+	var root:=_overlay(not replacing)
 	root.name="MapInspection"
 	if return_to_paper.is_valid():
 		root.set_meta("on_dismiss",return_to_paper)
@@ -2895,7 +2895,20 @@ func _map(return_to_paper:Callable=Callable(),from_bag:=true,restore_source:Stri
 		field_notes=campaign.map_letter_notes()
 		if investigating:excerpt=campaign.current_excerpt()
 		if not excerpt.is_empty():field_notes.push_front(campaign.excerpt_line(excerpt))
-	if not facts.is_empty():
+	var unsigned_mail:=held_id=="anonymous"
+	var at_counter:bool=unsigned_mail and campaign.at("post_office")
+	var planning:bool=at_counter and campaign.journey.token()=="anonymous:0"
+	var can_spread:bool=unsigned_mail and investigating and campaign.journey.unsigned_remaining().size()>1
+	var sorted_here:bool=can_spread and at_counter and campaign.journey.state.events.anonymous.choices.get("0",{}).has("first")
+	var sorting:bool=planning or (can_spread and (spread==1 or (spread==-1 and sorted_here)))
+	var mail=preload("res://scripts/campaign/map_mail.gd").new() if sorting else null
+	if sorting:
+		bounds=Rect2(458,80,1090,740)
+		if not investigating:field_notes.clear()
+		for slip:Array in mail.SLIPS:
+			var clue:String=_tr(slip[0],slip[1])
+			if clue not in field_notes:field_notes.append(clue)
+	elif not facts.is_empty():
 		bounds=Rect2(458,80,1090,740)
 		map_letter=_place_map_letter(root,held_id,facts)
 	elif investigating:
@@ -2906,7 +2919,12 @@ func _map(return_to_paper:Callable=Callable(),from_bag:=true,restore_source:Stri
 	var hunch_button:Button
 	if investigating:
 		var pin_rect:=Rect2(46,704,386,62)
-		if campaign.can_excerpt():
+		if can_spread:
+			pin_rect=Rect2(242,704,190,62)
+			var toggle:=UI.tool_action(root,_tr("单封比对","Trace one") if sorting else _tr("摊开信","Spread mail"),Rect2(46,704,184,62),
+				_map.bind(return_to_paper,from_bag,"",true,0 if sorting else 1))
+			toggle.name="MapSpread"
+		elif campaign.can_excerpt():
 			pin_rect=Rect2(242,704,190,62)
 			var book:=UI.tool_action(root,campaign.book_caption(),Rect2(46,704,184,62),func():
 				var source:=root.get_node_or_null("MapSourcePaper/MapLetterLead") as Label
@@ -2939,8 +2957,10 @@ func _map(return_to_paper:Callable=Callable(),from_bag:=true,restore_source:Stri
 				map.mark_letter_destination(next_mark)
 				root.set_meta("pinning_hunch",false)
 				hunch_button.text=_hunch_caption(false)
+				if sorting:mail.refresh_pencil(next_mark)
 				sound.play("paper")
 				return
+			if sorting and not mail.before_travel(destination):return
 			_visit_map_destination(destination))
 		button.name="Map_"+destination
 		var names:Array=PaperMap.DESTINATION_NAMES[destination]
@@ -2949,6 +2969,9 @@ func _map(return_to_paper:Callable=Callable(),from_bag:=true,restore_source:Stri
 	if campaign.active():
 		map.mark_letter_destination(campaign.current_hunch())
 	map.install_pet_regions()
+	if sorting:
+		root.add_child(mail)
+		mail.configure(self,map,root,_map.bind(return_to_paper,from_bag,"",true,1))
 	if investigating and map_letter!=null:
 		preload("res://scripts/campaign/letter_trail.gd").new().install(map,map_letter)
 	if not field_notes.is_empty():
@@ -2974,8 +2997,9 @@ func _map(return_to_paper:Callable=Callable(),from_bag:=true,restore_source:Stri
 			map.bind_sources(field_notes,thought,turn,_tr("线索","Clues"))
 			var prior:=field_notes.find(restore_source)
 			if prior>0:map.turn_source(prior)
-	sound.play("map")
-	preload("res://scripts/ui/paper_presentation.gd").enter(map)
+	if not replacing:
+		sound.play("map")
+		preload("res://scripts/ui/paper_presentation.gd").enter(map)
 	# A quick selection joins this same courier job on arrival.
 	Walker.prepare_street(get_tree())
 

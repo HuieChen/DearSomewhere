@@ -88,7 +88,6 @@ var last_save_notice := ""
 var manuscript_page := -1
 var facsimile_page := -1
 var card_player: AudioStreamPlayer
-var card_choices:Array[Button]=[]
 var animate_card_turn := false
 
 func configure(owner_node:Node,data:Dictionary,kept:bool=false)->void:
@@ -227,7 +226,18 @@ func configure(owner_node:Node,data:Dictionary,kept:bool=false)->void:
         notice.size=Vector2(bounds.size.x-335,72)
         if str(step.kind) == "cook":
             title_label.hide()
-            _kitchen_ink(close)
+            UI.apply_button_style(close)
+            close.position = Vector2(1220,144)
+            close.size = Vector2(68,64)
+            close.pivot_offset = close.size*.5
+            close.add_theme_font_size_override("font_size",38)
+            notice.position = Vector2(266,610)
+            notice.size = Vector2(608,78)
+            notice.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+            notice.add_theme_font_size_override("font_size",25)
+            notice.add_theme_stylebox_override("normal",UI.label_stock(Color("f4e9d4"),Vector2(16,6)))
+            notice.hide()
+            notice.mouse_filter = MOUSE_FILTER_IGNORE
             notice.add_theme_color_override("font_color",KitchenPiece.COUNTER_INK)
     if step.has("desk_work"):
         surface.position = Vector2(155,52)
@@ -348,7 +358,8 @@ func _clear_area()->void:
 func _build()->void:
     _clear_area()
     _build_contents()
-    if finish_button.visible and not finish_button.text.is_empty():UI.fit_action(finish_button,23)
+    if finish_button.visible and not finish_button.text.is_empty():
+        UI.fit_action(finish_button,26 if step.kind=="cook" else 23)
     # Only Anne's own correspondence shares the photograph. Never put a
     # private print among a customer's papers, or on an unopened envelope.
     if has_node("BesideLetter") and expected_token=="somewhere:0":
@@ -742,6 +753,12 @@ func _update_card_tune() -> void:
         card_player.volume_db=-13.0+controller.MUSIC_CARD_BOOST_DB
         add_child(card_player)
         if step.has("card_cue_seconds"):set_process(true)
+    if step.kind=="sound" and area.has_node("MusicCardFold"):
+        var leaf:=area.get_node("MusicCardFold").get_child(0) as CardEcho.PopUp
+        if is_instance_valid(leaf) and not leaf.has_node("CardEcho"):
+            var trace:=CardEcho.new()
+            trace.mount(leaf,card_player,float(step.card_cue_seconds),
+                controller.host.preferences.values.language=="en",true)
     if unfolded_music_card:
         if not card_player.playing:
             card_player.play()
@@ -764,30 +781,46 @@ func _process(_delta:float)->void:
         return
     _refresh_card_evidence()
 
-func _card_match_actions()->void:
-    card_choices.clear()
-    for i in step.card_options.size():
-        var option:Dictionary=step.card_options[i]
-        var claim:=_action(area,str(option.en if controller.host.preferences.values.language=="en" else option.zh),
-            Rect2(711,236.0+i*51.0,330,46),_choose_card_match.bind(str(option.id)))
-        claim.name="CardMatch_"+str(option.id)
-        claim.add_theme_font_size_override("font_size",20)
-        claim.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-        claim.alignment=HORIZONTAL_ALIGNMENT_LEFT
-        card_choices.append(claim)
+const CardEcho = preload("res://scripts/campaign/card_echo.gd")
+var _card_echo: CardEcho
 
-func _choose_card_match(claim:String)->void:
-    if not answer.get("card_listened",false):return
-    if claim!=step.card_match:
-        notice.text=controller.localized_error("声音没对上，再打开听一次。")
-        return
+func _card_match_actions()->void:
+    _card_echo = null
+    if not unfolded_music_card:return
+    var desk := area.get_node("EvidenceDesk") as Desk
+    var leaf := desk.find_child("Authored_music_open",true,false) as CardEcho.PopUp
+    _card_echo = CardEcho.new()
+    _card_echo.mount(leaf,card_player,float(step.card_cue_seconds),
+        controller.host.preferences.values.language=="en",false)
+    _card_echo.touched.connect(func():sound.play("paper",-6.0))
+    _card_echo.echoed.connect(_save_card_echo)
+    _card_echo.replay.connect(_play_card_again)
+    _card_echo.retry.connect(func(reason:String):
+        _play_card_again()
+        if not last_save_notice.is_empty():return
+        if reason=="start":notice.text=_tr("第一声从哪儿起的？","Where did that first roar start?")
+        elif reason=="early":notice.text=_tr("第二声挤得太近了。","The second roar came too soon.")
+        else:notice.text=_tr("第二声来晚了。","The second roar came too late."))
+    # After the magnifier reads the chip, keep its two playable notes available.
+    desk.examined.connect(_refresh_card_evidence)
+
+func _play_card_again()->void:
+    if locked or not unfolded_music_card:return
+    card_player.play(0.0)
+    sound.focus_story_recording(card_player)
+    _refresh_card_evidence()
+
+func _save_card_echo()->void:
+    if locked or not unfolded_music_card or not answer.get("card_listened",false):return
     var before:Variant=answer.get("card_match")
-    answer.card_match=claim
+    answer.card_match=step.card_match
     if not _persist():
         if before==null:answer.erase("card_match")
         else:answer.card_match=before
         return
-    sound.play("paper")
+    # A single voice answers the second tap, using the original card recording.
+    card_player.play(CardEcho.CALLS[1].x)
+    sound.focus_story_recording(card_player)
     _refresh_card_evidence()
 
 func _refresh_card_evidence()->void:
@@ -795,15 +828,20 @@ func _refresh_card_evidence()->void:
     if step.kind=="sound":
         finish_button.disabled=not listened
         finish_button.visible=listened
-        if listened:
-            notice.text=_tr("怪兽吼了一声，歇了口气，又吼起来了。","The monster roars, takes a breath, then starts up again.")
-        else:
-            notice.text=""
+        notice.text=""
     elif step.has("card_match"):
         var matched:bool=answer.get("card_match")==step.card_match
-        for claim:Button in card_choices:claim.disabled=not listened or matched
-        finish_button.disabled=not (0 in answer.get("seen",[]) and listened and matched)
-        notice.text=_tr("声音对上了。","The sounds match.") if matched else (_tr("哪一句和卡里的声音对得上？","Which line matches the card?") if listened else _tr("听完开头，再对声音。","Listen to the opening first."))
+        if is_instance_valid(_card_echo):_card_echo.sync(listened,matched)
+        var examined:bool=0 in answer.get("seen",[])
+        finish_button.disabled=not (examined and listened and matched)
+        notice.text=""
+        if unfolded_music_card and listened:
+            if not matched:
+                notice.text=_tr("每声吼从哪儿起？照顺序敲小孔。","Tap the holes where the two roars start, in order.")
+            elif examined:
+                notice.text=_tr("这下我也会学了。","Now I can do it too.")
+            else:
+                notice.text=_tr("声音是从哪儿冒出来的？","Where’s that sound coming from?")
     if not last_save_notice.is_empty():notice.text=last_save_notice
 
 func _inspection() -> void:
@@ -919,6 +957,12 @@ func _inspection() -> void:
                 record.ink = [sections[1],sections[1]]
             else:
                 record.ink = [printed[page],printed[page]]
+        if expected_token=="returned_mayor:0" and record.get("direct_lookup",false):
+            record.has_forepaw=controller.journey.state.events.mayor.choices.get("4",{}).get("choice")=="paw"
+        if expected_token in ["theo:1","radio:1"]:
+            record.at_shelf=true
+            record.rows=preload("res://scripts/campaign/claim_book.gd").LINES[event_id]
+            record.header=["散落的取件签","Loose claim tags"]
         if record.has("rows"):
             var saved_rows:Dictionary=answer.get("pencil_rows",{})
             record.pencil_rows=saved_rows.get(str(page),[])
@@ -934,6 +978,14 @@ func _inspection() -> void:
                     desk._pencil_state()
                 else:sound.play("paper",-6.0))
         desk.configure(record, page in seen, english)
+        if record.get("at_shelf",false):
+            desk.tool_lifted.connect(func():sound.play("tool"))
+            desk.showing_reference=true
+            desk.reference_paper.show()
+            finish_button.hide()
+            finish_button.disabled=true
+            _parcel_shelf(desk)
+            return
     desk.tool_lifted.connect(func(): sound.play("tool"))
     desk.examined.connect(func():
         if page in seen:return
@@ -1217,12 +1269,16 @@ func _signature_choices()->void:
         button.accessibility_name = _localized(option,"label")
         button.pressed.connect(func():answer.choice=option.id;_submit())
 
-func _parcel_shelf() -> void:
+func _parcel_shelf(register:Control=null) -> void:
     title_label.hide()
     var station:=preload("res://scripts/campaign/claim_pickup.gd").new()
     station.name="ClaimPickup"
     UI.place(station,area,Rect2(-area.global_position,Vector2(1600,900)))
-    station.configure(self)
+    station.configure(self,register)
+    if register!=null:
+        notice.position=Vector2(74,746)
+        notice.size=Vector2(832,50)
+        return
     notice.position=Vector2(-126,530)
     notice.size=Vector2(720,84)
     surface.get_node("CampaignClose").position=Vector2(1250,-55)
@@ -1814,6 +1870,13 @@ func _cancel_packing_drag() -> void:
 
 func _input(input: InputEvent) -> void:
     if is_instance_valid(repair_dialogue):return
+    if step.get("kind")=="cook":
+        var keys := trial_keys
+        if input is InputEventMouse:keys = false
+        elif input is InputEventKey or input is InputEventJoypadButton:keys = true
+        if keys != trial_keys:
+            trial_keys = keys
+            _trial_names()
     if turn_scan.is_valid():
         var turn := 0
         if input.is_action_pressed("ui_left"):
@@ -2011,10 +2074,44 @@ class TrialStir extends Control:
         held = false
         spoon.position = Vector2.ZERO
 
+# Keep the clues from the market on the counter. A tick records a match
+# in a batch Anne actually tasted, never a guess from hovering over food.
+var tasted_batch: Array = []
+var trial_keys := false
+
+func _trial_names() -> void:
+    for item in area.get_children():
+        if item is Button:
+            var tag := item.get_node_or_null("StockName") as Label
+            if tag:
+                tag.visible = item.has_focus() if trial_keys else item.is_hovered()
+                if item.has_focus():
+                    item.add_theme_stylebox_override("focus",UI.ink_focus(Color("fff0d72c")) if trial_keys else StyleBoxEmpty.new())
+
+func _trial_note(selected: Array) -> void:
+    var slip := UI.paper_leaf(area,Rect2(865,26,268,170))
+    slip.name = "TrialNote"
+    var heading := _tr("挑三样","Pick three")
+    if not selected.is_empty():heading += "  %d / %d" % [selected.size(),step.correct.size()]
+    var title := _caption(slip,heading,Rect2(10,7,248,38),25,KitchenPiece.COUNTER_INK,true)
+    title.add_theme_font_override("font",UI.ACTION_FONT)
+    var hints := [_tr("橙色的根","Orange root"),_tr("带伞的","Little cap"),_tr("绿皮瓜","Green squash")]
+    for i in hints.size():
+        var matched: bool = step.correct[i] in tasted_batch and step.correct[i] in selected
+        var row := _caption(slip,hints[i],Rect2(46,47+i*36,210,36),24,
+            Color("315b49") if matched else KitchenPiece.COUNTER_INK)
+        row.name = "RecipeClue_"+str(i)
+        row.add_theme_font_override("font",UI.ACTION_FONT)
+        row.draw.connect(func():
+            if matched:UI.draw_check(row,Vector2(-19,18),1.42)
+            else:row.draw_circle(Vector2(-19,18),4.0,KitchenPiece.COUNTER_INK,true,-1.0,true))
+
 func _cooking() -> void:
     var selected: Array = answer.get("ingredients",[])
     var actions: Array = answer.get("actions",[])
     var count := actions.size()
+    notice.visible = not notice.text.is_empty()
+    _trial_note(selected)
     var roles := KitchenPiece.STOCK
     var board := _kitchen_art(area,"board",Rect2(80,164,470,236))
     board.mouse_filter = MOUSE_FILTER_PASS
@@ -2054,12 +2151,14 @@ func _cooking() -> void:
             item.set_drag_preview(ghost)
             return ingredient, Callable(), Callable())
         if not chosen or count >= 2:
-            var label := _caption(item,label_text,Rect2(-12,rect.size.y-9,rect.size.x+24,32),18,KitchenPiece.COUNTER_INK,true)
+            var label := _caption(item,label_text,Rect2(-13,rect.size.y-1,rect.size.x+26,41),24,KitchenPiece.COUNTER_INK,true)
+            label.add_theme_font_override("font",UI.ACTION_FONT)
             label.add_theme_stylebox_override("normal",UI.label_stock(Color("eee0c7"),Vector2(4,2)))
-            var show_name:=func(): label.visible=item.is_hovered() or item.has_focus()
+            label.name = "StockName"
+            label.hide()
             for event:Signal in [item.mouse_entered,item.mouse_exited,item.focus_entered,item.focus_exited]:
-                event.connect(show_name)
-            show_name.call()
+                event.connect(_trial_names)
+    _trial_names()
     if count < step.actions.size():
         var bounds: Array[Rect2] = [Rect2(339,278,153,94),Rect2(515,169,256,194),Rect2(604,180,160,131),Rect2(808,227,156,123)]
         var tool := _kitchen_tool(str(_labels("actions")[count]),bounds[count],_advance_cooking.bind(count,true))
@@ -2080,23 +2179,34 @@ func _cooking() -> void:
                 3:
                     _trial_ladle(pan)
                     _trial_cooking_target(tool,COOKED_FOOD_DRAG,count)
-        var label := _caption(tool,str(_labels("actions")[count]),Rect2(-18,tool.size.y-5,tool.size.x+36,34),20,KitchenPiece.COUNTER_INK,true)
-        label.visible=not tool.disabled
-        label.add_theme_stylebox_override("normal",UI.label_stock(Color("eee0c7"),Vector2(6,2)))
-    var reset := _action(area,_tr("重新备菜","Prep again"),Rect2(22,430,180,49),func():
-        var previous := answer.duplicate(true)
-        answer.actions=[]
-        if not _persist():answer=previous
-        _build())
-    _kitchen_ink(reset)
-    _kitchen_ink(finish_button)
-    reset.name="CookReset"
-    reset.visible=count>0
+            # The tag and the object perform the same step. Tab visits the
+            # physical tool only, so a second keypress cannot hit a duplicate.
+            var tag_x := (tool.get_rect().get_center().x if count != 2 else pan.get_rect().get_center().x) - 128.0
+            var tag := UI.paper_action(area,tool.accessibility_name,Rect2(tag_x,416,256,60),
+                _advance_cooking.bind(count,true),true)
+            tag.name = "CookActionTag"
+            tag.focus_mode = FOCUS_NONE
+            UI.fit_action(tag,26)
+    if count > 0:
+        var reset := UI.paper_action(area,_tr("重新备菜","Prep again"),Rect2(88,416,218,60),func():
+            var previous := answer.duplicate(true)
+            answer.actions=[]
+            if not _persist():answer=previous
+            else:notice.text=""
+            _build())
+        reset.name="CookReset"
+        UI.fit_action(reset,25)
     finish_button.visible = count == step.actions.size()
-    finish_button.text = _tr("尝一口","Taste it")
-    finish_button.position = area.position+Vector2(795,239)
-    finish_button.size = Vector2(175,143)
-    finish_button.add_theme_constant_override("outline_size",4)
+    if finish_button.visible:
+        finish_button.text = _tr("尝一口","Taste it")
+        finish_button.position = area.position+Vector2(bowl.get_rect().get_center().x-128,416)
+        finish_button.size = Vector2(256,60)
+        finish_button.pivot_offset = finish_button.size*.5
+        UI.apply_button_style(finish_button,false,true)
+        var taste := _kitchen_tool(finish_button.text,bowl.get_rect(),_submit)
+        taste.name = "TasteBowl"
+        taste.focus_mode = FOCUS_NONE
+        taste.set_meta("owns_interaction_feedback",true)
 
 func _advance_cooking(count: int, animate: bool) -> void:
     var actions: Array = answer.get("actions",[])
@@ -2154,12 +2264,6 @@ func _trial_ladle(pan: KitchenPiece) -> void:
         grip.set_drag_preview(carried)
         return COOKED_FOOD_DRAG, Callable(), Callable())
 
-
-func _kitchen_ink(button: Button) -> void:
-    for key in ["font_color","font_hover_color","font_focus_color","font_pressed_color"]:
-        button.add_theme_color_override(key,KitchenPiece.COUNTER_INK)
-    button.add_theme_color_override("font_outline_color",Color("f1d9ae"))
-    button.add_theme_constant_override("outline_size",2)
 
 func _show_cooking_motion(action: int, selected: Array) -> void:
     if action == 1:
@@ -2541,6 +2645,7 @@ func _persist()->bool:
         if expected_token=="somewhere:0":_stop_draft_fade()
         last_save_notice=controller.localized_error(controller.journey.last_error)
         notice.text=last_save_notice
+        if step.kind=="cook":notice.show()
         notice.add_theme_color_override("font_color",Color("a34c48"))
     elif not last_save_notice.is_empty():
         if notice.text==last_save_notice:notice.text=""
@@ -2581,7 +2686,12 @@ func _submit()->void:
     var error:String=controller.complete(expected_token,answer,str(step.place))
     if not error.is_empty():
         if expected_token=="somewhere:0":_stop_draft_fade()
-        if State.DELIVERY_MILESTONES.has(expected_token) and error==controller.journey.last_error:
+        if step.kind=="cook":notice.show()
+        if step.kind=="cook" and error==State.TRIAL_MISMATCH:
+            tasted_batch = answer.ingredients.duplicate()
+            notice.text = _tr("换一换食材，再尝一口。","Swap an ingredient and taste again.")
+            _build()
+        elif State.DELIVERY_MILESTONES.has(expected_token) and error==controller.journey.last_error:
             notice.text=controller.host._tr("回执没存好，再试一次。","Couldn’t save the receipt. Try again.")
         else:
             notice.text = _localized(step,"retry",controller.localized_error(error)) if error==step.get("retry","") else controller.localized_error(error)

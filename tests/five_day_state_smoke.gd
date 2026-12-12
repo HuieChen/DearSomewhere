@@ -7,6 +7,11 @@ func check(value:bool,label:String)->void:
     checks+=1
     if not value:failures.append(label);push_error(label)
 static func solve(step:Dictionary,variant:int=0)->Dictionary:
+    # :1 writes the claim index and bag together. Legacy saves already on
+    # :2 continue to solve the original shelf options below.
+    match str(step.get("title_en","")):
+        "Unclaimed mail index":return {"seen":[0],"ties":["c","a","b"],"claim_piece":"a"}
+        "Parcel shelf index":return {"seen":[0],"ties":["eb17","wa17","wb17","ea17"],"claim_piece":"wb17"}
     if step.has("card_match"):return {"seen":range(step.pages.size()),"card_listened":true,"card_match":step.card_match}
     if step.get("desk_work","")=="inventory":return {"cards":["c4","","c6","c7","m4","m5","m6","m7"],"gap":1,"choice":"box"}
     if step.get("desk_work","")=="forward":return {"entry":2,"boundary":3,"door":2,"stub_seen":true,"actions":step.actions.duplicate()}
@@ -155,6 +160,12 @@ func run()->void:
             if expected=="food_application:2":
                 check(not resumed.submit(expected,answer,current.place).is_empty(),"the bag must be found before speaking with Arthur")
                 check(resumed.remember("food_application","stash_recovered",true),"remember the recovered bag")
+            if expected in ["theo:1","radio:1"]:
+                var forged:=answer.duplicate(true)
+                forged.ties.reverse()
+                var saved:=FileAccess.get_file_as_bytes(resumed.path)
+                check(not resumed.submit(expected,forged,current.place).is_empty(),"mixed up claim slips do not advance")
+                check(saved==FileAccess.get_file_as_bytes(resumed.path) and resumed.token()==expected,"a rejected claim leaves the bag and the register untouched")
             if expected in State.DELIVERY_MILESTONES:
                 check(resumed.delivery_record(expected).is_empty(),"no delivery before recipient acknowledgement "+expected)
             var result:String=resumed.submit(expected,answer,current.place)

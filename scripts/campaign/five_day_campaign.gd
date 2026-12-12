@@ -638,9 +638,16 @@ func place_carried_exterior(parent:Control,id:String,box:Rect2)->Control:
             Reconciliation.carry_forwarding_label(face,offset,native_size,ratio,routing,host.preferences.values.language=="en")
     if id=="anonymous":
         var address:Array=journey.current_step(id).get("outside",[])
+        if journey.state.events[id].choices.get("0",{}).has("first"):
+            const MapMail=preload("res://scripts/campaign/map_mail.gd")
+            MapMail.tint_outside(face)
+            address=MapMail.ADDRESS[int(journey.state.events[id].step)-1]
         if address.size()==2:
-            var ink:=UI.label(face,"",Rect2(offset+Vector2(40,127)*ratio,Vector2(336,84)),20,DailyDesk.INK)
+            var ink:=UI.label(face,"",Rect2(offset+Vector2(60,145)*ratio,Vector2(296,82)),19,Color("302017"))
             ink.name="OutsideAddress"
+            ink.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+            ink.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+            ink.mouse_filter=Control.MOUSE_FILTER_IGNORE
             ink.scale=Vector2.ONE*ratio
             ink.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
             ink.add_theme_font_override("font",preload("res://scripts/campaign/envelope_trace.gd").HAND)
@@ -1316,6 +1323,9 @@ func open_current(during_passage:bool=false, from_dialogue_cue := false)->void:
     _open_paper(current)
 
 func _open_paper(current:Dictionary)->void:
+    if journey.token()=="anonymous:0":
+        host._map()
+        return
     var paper:=Paper.new();host.modal=paper
     UI.place(paper,host,Rect2(0,0,1600,900));paper.configure(self,current)
     if journey.token() in ["grandmother:3","war_letter:1","last_letter:1","somewhere:0","somewhere:1"]:
@@ -1571,6 +1581,9 @@ func round_question()->String:
         return WEDNESDAY_NOTICE[en]
     var informed:=_last_informed_witness(token,heard)
     if not informed.is_empty():return _referral_words(token,informed)[en]
+    if token.begins_with("anonymous:") and journey.state.events.anonymous.choices.get("0",{}).has("first"):
+        var clues:Array=preload("res://scripts/campaign/map_mail.gd").SLIPS
+        return clues[int(token.get_slice(":",1))-1][en]
     if token=="blank:1":
         var inspection:Dictionary=journey.state.events.blank.choices.get("0",{})
         if 0 not in inspection.get("trace_marks",[0,1]):
@@ -1599,12 +1612,23 @@ func map_letter_notes()->Array[String]:
     return notes
 
 # Map prompts are questions. Only something Anne heard or read belongs on the letter.
+func _cook_memory(english:bool)->String:
+    # A real line from the completed food-truck visit. Turning the
+    # envelope over or marking the truck on the map isn't enough.
+    var progress:Dictionary=journey.state.events.anonymous
+    if not progress.choices.has("2") or not progress.choices.get("0",{}).has("first"):return ""
+    var turn:Dictionary=journey.event("anonymous").steps[2].turns.back()
+    return _map_quote(turn.speaker,turn.en if english else turn.zh)
+
 func _heard_letter_notes()->Array[String]:
     var notes:Array[String]=[]
     var token:String=journey.token()
     var work:Dictionary=journey.work(journey.current_id())
     if token=="anonymous:3" and journey.current_step().place=="community_center" and work.get("read_shop_note",false):
         notes.append(host._tr("塔罗店的便条：「%s」","Tarot shop note: “%s”") % round_question())
+    if token=="anonymous:3":
+        var memory:=_cook_memory(host.preferences.values.language=="en")
+        if not memory.is_empty():notes.append(memory)
     var heard:=_heard_referrals(token,work)
     for i in range(heard.size()-1,-1,-1):
         var person:String=heard[i]
@@ -2243,6 +2267,8 @@ func _resume_inspection(token:String,work:Dictionary,brief:bool)->String:
     var page:=int(work.get("page",0))
     var first:=0 in seen or 0.0 in seen
     var second:=1 in seen or 1.0 in seen
+    if token in ["theo:1","radio:1"]:
+        return host._tr("按取件条装袋","Match the slip") if brief else host._tr("照登记簿把取件签配回去，再替人取件。","Match the loose tags to the mail before packing the requested piece.")
     if token=="returned_mayor:0":
         if not first:
             if page==1:return host._tr("翻回退件看外封","Check the envelope") if brief else host._tr("翻回退件，用镜片看看收件栏旁边。","Turn back to the envelope and examine the address area.")
@@ -2254,7 +2280,7 @@ func _resume_inspection(token:String,work:Dictionary,brief:bool)->String:
         return host._tr("确认退件处理","File the return") if brief else host._tr("核对选好的归档签，收好退件。","Check your filing slip and put the returned letter away.")
     if token=="music_home:1":
         if not work.get("card_listened",false):return host._tr("打开贺卡听一听","Open the card and listen")
-        if not work.has("card_match"):return host._tr("选刚听到的声音","Match the sound")
+        if not work.has("card_match"):return host._tr("照着吼声敲卡上的小孔","Tap the holes to echo the roars")
     if token=="rae:0" and work.get("exterior_restored",false) and not work.get("enclosure_returned",false) and seen.is_empty():
         return host._tr("把信装回信封","Put the letter back")
     if seen.is_empty():return ""
@@ -2398,8 +2424,10 @@ func _letter_history(english:bool,marks:Dictionary={})->String:
         if id in State.PERSONAL_LETTERS:continue
         var progress:Dictionary=journey.state.events[id]
         var saved:Dictionary=progress.work.get(token.get_slice(":",1),{})
-        if saved.is_empty():continue
+        var memory:=_cook_memory(english) if token=="anonymous:3" else ""
+        if saved.is_empty() and memory.is_empty():continue
         var lines:Array[String]=[]
+        if not memory.is_empty():lines.append(memory)
         var mark:=_excerpt(saved)
         if not mark.is_empty():lines.append(excerpt_line(mark))
         if token=="anonymous:3" and saved.get("read_shop_note",false):
@@ -2414,6 +2442,9 @@ func _letter_history(english:bool,marks:Dictionary={})->String:
         if places.has(guess):
             lines.append(host._tr("我在地图上圈了%s。","On the map I marked %s.")%str(places[guess][int(english)]))
         if lines.is_empty():continue
+        if id=="anonymous" and progress.choices.get("0",{}).has("first"):
+            var index:=int(token.get_slice(":",1))-1
+            lines.push_front(preload("res://scripts/campaign/map_mail.gd").ADDRESS[index][int(english)])
         if not sections.has(id):sections[id]=[]
         sections[id].append_array(lines)
     for token:String in State.DELIVERY_MILESTONES:

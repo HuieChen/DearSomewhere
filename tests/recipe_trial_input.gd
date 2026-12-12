@@ -43,6 +43,19 @@ func run() -> void:
         report()
         return
     verify((node("CookAction") as Button).disabled,"knife stays inactive until an ingredient is chosen")
+    verify(node("CookActionTag")==null and not node("CampaignNotice").visible,"there is no empty banner or unavailable action")
+    var note := node("TrialNote").get_global_rect()
+    verify(not note.intersects(node("CampaignClose").get_global_rect()) and not note.intersects(node("Ingredient_4").get_global_rect()),"the recipe leaves the close tab and all food clear")
+    await motion(center("Ingredient_1"),0)
+    await settle(.14)
+    verify(node("Ingredient_1").get_node("StockName").visible and not node("Ingredient_0").get_node("StockName").visible,"only the hovered food carries a name")
+    await shot("pick-three")
+    node("Ingredient_0").grab_focus()
+    await key(KEY_SHIFT)
+    verify(node("Ingredient_0").get_node("StockName").visible and not node("Ingredient_1").get_node("StockName").visible,"keyboard focus replaces the hover name")
+    await motion(local_on_counter(Vector2(520,410)),0)
+    await settle(.14)
+    verify(not node("Ingredient_0").get_node("StockName").visible,"returning to the pointer clears the stale keyboard name")
     await slide_on_desk(center("Ingredient_0"),local_on_counter(Vector2(191,290)))
     await click("Ingredient_1")
     await click("Ingredient_2")
@@ -51,6 +64,7 @@ func run() -> void:
     verify(action_count()==1,"the original knife action chops the chosen food")
     var slices := node("Ingredient_0").get_child(0) as KitchenPiece
     verify(slices.chopped,"the selected food shows cut pieces on the board")
+    await shot("cut-on-board")
     await slide_on_desk(center("Ingredient_0"),local_on_counter(Vector2(443,135)))
     verify(action_count()==1 and slices.visible,"dropping outside the pan restores the same pieces")
     var live_path: String = journey.path
@@ -83,10 +97,31 @@ func run() -> void:
     verify(action_count()==3 and filled_vessel("pan"),"putting the ladle back keeps the serving in the pan")
     await slide_on_desk(center("CookLadle"),center("CookAction"))
     verify(action_count()==4 and filled_vessel("bowl") and not filled_vessel("pan"),"moving the ladle from pan to bowl serves the food")
+    var button := node("CampaignFinish").get_global_rect()
+    verify(not button.intersects(node("TasteBowl").get_global_rect()) and not button.intersects(node("CookReset").get_global_rect()),"the tasting tag leaves the meal uncovered")
+    verify(is_equal_approx(button.position.y,node("CookReset").get_global_rect().position.y),"both actions share a baseline")
     await shot("served-to-bowl")
     verify(foley == Array(KitchenPiece.SOUNDS),"the original action sounds play once for each committed action")
     await click("CookReset")
     verify(action_count()==0 and host.modal.answer.ingredients.size()==3,"preparing again keeps the selected vegetables")
+    # Make a different batch from the market clues. The stove itself must not
+    # tell the player the answer before the taste, or advance on a bad batch.
+    await click("Ingredient_2")
+    await click("Ingredient_3")
+    for index in range(4):
+        var tag := node("CookActionTag") as Button
+        verify(tag!=null and not tag.get_global_rect().intersects(node("CookAction").get_global_rect()),"paper action leaves its object clear")
+        await click("CookActionTag")
+        verify(action_count()==index+1,"the paper tag advances just one step")
+    verify(host.modal.tasted_batch.is_empty(),"no matching clues are disclosed while preparing")
+    await click("TasteBowl")
+    verify(journey.token()=="recipe:2" and filled_vessel("bowl") and node("CampaignNotice").visible,"tasting a wrong batch leaves it available to change")
+    verify(host.modal.tasted_batch.size()==3 and host.modal.tasted_batch.has("土豆"),"taste remembers this batch only")
+    verify(node("RecipeClue_0").get_theme_color("font_color")==node("RecipeClue_1").get_theme_color("font_color") and node("RecipeClue_0").get_theme_color("font_color")!=node("RecipeClue_2").get_theme_color("font_color"),"only the two matches are marked")
+    await shot("taste-and-correct")
+    await click("Ingredient_3")
+    await click("Ingredient_2")
+    verify(action_count()==0 and host.modal.answer.ingredients.size()==3,"the player can swap food without leaving")
     for index in range(4):
         var tool := node("CookAction") as Button
         if not verify(is_instance_valid(tool),"keyboard action remains present"):
@@ -102,7 +137,7 @@ func run() -> void:
         await click("CookAction")
         verify(action_count()==index+1,"clicking performs stage %d exactly once"%(index+1))
     verify(filled_vessel("bowl"),"the click route reaches the same plated result")
-    await click("CampaignFinish")
+    await click("TasteBowl" if english else "CampaignFinish")
     verify(journey.token()=="recipe:3","tasting advances the original second-day dialogue")
     report()
 

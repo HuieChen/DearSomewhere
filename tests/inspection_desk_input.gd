@@ -51,8 +51,9 @@ func run() -> void:
             await settle(.3)
             if journey.token()=="music_home:1":
                 if not paper.unfolded_music_card:await click("DayFiveMusicCardFold")
-                await wait_for_card_cue("CardMatch_roars_with_pauses")
-                await click("CardMatch_roars_with_pauses")
+                await wait_for_card_cue("EchoHole0")
+                await click("EchoHole0")
+                await click("EchoHole3")
             if node("DrawOutLetter")!=null:await extract_sheet()
             await solve_address()
             var counter := paper.find_child("PostalCounter", true, false) as TextureRect
@@ -95,12 +96,15 @@ func run() -> void:
                     await click("LoupeDock")
                     await click_at(desk.get_global_transform() * margin)
                     verify(not desk.found and not page_index in paper.answer.seen, "blank margin next to register entry")
-                    await click("ComparisonSlip")
+                    if not desk.showing_reference:await click("ComparisonSlip")
                     verify(desk.showing_reference and desk.reference_paper.visible and not desk.reference_paper.get_global_rect().intersects(node("InspectMark").get_global_rect()), "claim slip opens beside the register")
                     await click("LoupeDock")
                     await click_at(desk.get_global_transform() * desk.other_rows[0].rect.get_center())
                     verify(not desk.found and desk.reference_paper.visible and desk.dock.accessibility_description.ends_with(desk.other_rows[0].note), "a nonmatching row and the original slip remain readable together")
-                    verify(desk.ledger_margin.is_visible_in_tree() and desk.ledger_margin.text==desk.other_rows[0].note,"the handwritten comparison is visible on the ledger")
+                    if desk.pickup_rows.is_empty():
+                        verify(desk.ledger_margin.is_visible_in_tree() and desk.ledger_margin.text==desk.other_rows[0].note,"the handwritten comparison is visible on the ledger")
+                    else:
+                        verify(node("ClaimPickup").highlighted==-1 and not desk.last_comparison.is_empty(),"the unpaired entry exposes no solution")
                     verify(not desk.ledger_margin.get_global_rect().intersects(node("InspectMark").get_global_rect()),"the margin leaves the original entry readable")
                     if not evidence.is_empty():await shot(str(story.id)+"-wrong-row")
                     var cancel := InputEventMouseButton.new()
@@ -143,6 +147,10 @@ func run() -> void:
                     verify(desk.carrying and page_index in paper.answer.seen,"holding the glass over the printed pencil records the observation before release")
                 else:
                     await inspect_detail()
+                if not desk.pickup_rows.is_empty():
+                    verify(not desk.found and paper.answer.seen.is_empty() and node("ClaimPickup").highlighted==-1,"no register line can complete the physical pickup")
+                    if capture:await shot(tag+"-compared")
+                    continue
                 if is_instance_valid(trace):
                     verify(foley.any(func(s:String):return s.begins_with("tool:")) and foley.any(func(s:String):return s.begins_with("paper:")),"the glass and note have their own sounds")
                     if trace.kind == "raking":
@@ -161,7 +169,9 @@ func run() -> void:
             if journey.token()=="returned_mayor:0":
                 verify(paper.finish_button.disabled,"reading both records leaves the filing decision to the player")
                 await click("ReturnDisposition_signed_return")
-            verify(not paper.finish_button.disabled, "all examined "+str(story.id))
+            if story.id in ["theo","radio"]:
+                verify(not paper.finish_button.visible and node("PickupBag")!=null,"the bag replaces the inspection confirm button")
+            else:verify(not paper.finish_button.disabled, "all examined "+str(story.id))
             paper.request_close()
     verify(count == Paper.InspectionPages.data.size(), "every catalog entry has exactly one material treatment")
     print("INSPECTION_DESK ",count," stations · checks=",checks," failures=",errors.size())

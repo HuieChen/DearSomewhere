@@ -1,6 +1,9 @@
 extends Control
 ## The physical inspection page is shared by every five-day observation.
 signal spread_examined(index: int)
+signal reading_row(index: int)
+var pickup_rows:Array=[]
+signal pencil_mode_changed(enabled:bool)
 signal pencil_changed
 signal examined
 signal tool_lifted
@@ -323,6 +326,7 @@ func _toggle_pencil()->void:
     else:pencil_tag.grab_focus()
 
 func _pencil_state()->void:
+    pencil_mode_changed.emit(pencilling)
     pencil_tag.text=("Put pencil back" if english else "放回铅笔") if pencilling else ("Mark a row" if english else "铅笔排除")
     pencil_tag.accessibility_description="Mark or unmark a possible match." if english else "点一行做排除记号，再点一次擦除。"
     for i in ledger_hits.size():
@@ -382,6 +386,14 @@ func _paper(record: Dictionary) -> void:
         UI.place(marks, sheet, Rect2(55,105,185,105))
         marks.configure("returned", true, envelope, english)
         marks.name = "ReturnedEnvelopeInk"
+        if record.get("has_forepaw",false):
+            # Pull yesterday's actual signature back out with the book.
+            var stub:=UI.paper_leaf(sheet,Rect2(32,265,216,82))
+            stub.rotation=-.04
+            var receipt:=UI.label(stub,"07",Rect2(35,16,59,46),31,INK)
+            receipt.add_theme_font_override("font",Trace.HAND)
+            var print_node:=preload("res://scripts/campaign/delivery_receipt.gd").paw_art(stub,Rect2(110,10,70,60))
+            print_node.name="YesterdayForepaw"
         _image(sheet, UI.NOTEBOOK_PAPER, Rect2(274,13,454,337), UI.NOTEBOOK_GRAIN)
     elif kind != "object":
         UI.paper_leaf(sheet,Rect2(8,0,714,365),Color("f3deba") if kind=="programme" else Color.WHITE)
@@ -555,6 +567,7 @@ func _authored_paper(sheet: Control, record: Dictionary, role: String) -> void:
 func _ledger(sheet: Control, record: Dictionary) -> void:
     # Keep the player's reading beside the register, below the last printed row.
     var lookup:bool=record.get("direct_lookup",false)
+    var at_shelf:bool=record.get("at_shelf",false)
     var inset := 298 if lookup else 55
     ledger_margin = UI.label(sheet, "", Rect2(inset, 270 if lookup else 294, 713-inset, 68), 22, INK)
     ledger_margin.name = "LedgerMargin"
@@ -565,10 +578,14 @@ func _ledger(sheet: Control, record: Dictionary) -> void:
         var box := Rect2(55, 106 + index * 64, 620, 59)
         if lookup:
             box = Rect2(298,76 + index * 65,409,60)
+        elif at_shelf:
+            box.size.x=512
+            if record.rows.size()==4:box=Rect2(55,91+index*50,512,47)
         # Set width and typeface before wrapping. Measuring at zero width
         # creates a column one character wide and an oversized click target.
-        var line := UI.label(sheet, "", box, 22 if lookup else 25, INK)
+        var line := UI.label(sheet, "", box, (19 if english else 22) if at_shelf else (22 if lookup else 25), INK)
         line.add_theme_font_override("font", Trace.HAND)
+        if at_shelf:line.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
         line.text=row[int(english)]
         line.size=box.size
         line.name="LedgerInk%d"%index
@@ -600,10 +617,12 @@ func _ledger(sheet: Control, record: Dictionary) -> void:
             else:crossed_rows.append(index)
             pencil_hit.queue_redraw()
             pencil_changed.emit())
+        if at_shelf:
+            pickup_rows.append({"rect":hit,"ink":row[int(english)]})
         if index == int(record.match):
             mark = hit
         else:
-            other_rows.append({"rect":hit,"note":row[3 if english else 2]})
+            other_rows.append({"rect":hit,"note":row[int(english)] if at_shelf else row[3 if english else 2]})
 
 func _printed_area(line: Label) -> Rect2:
     var font := line.get_theme_font("font")
@@ -770,6 +789,16 @@ func _place_lens(point: Vector2) -> void:
     _observe_at(point)
 
 func _observe_at(point: Vector2) -> void:
+    if not pickup_rows.is_empty():
+        # The glass reads every line equally. Only the actual deposit tests
+        # the player's inference, even when the glass rests on the right line.
+        for index in pickup_rows.size():
+            if pickup_rows[index].rect.has_point(point):
+                last_comparison=pickup_rows[index].ink
+                dock.accessibility_description=tool_directions+" "+last_comparison
+                reading_row.emit(index)
+                return
+        return
     for index in spread.size():
         if spread[index].rect.has_point(point):
             if spread[index].get("raking",false) and not trace.ready_to_read:

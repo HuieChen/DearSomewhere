@@ -174,9 +174,11 @@ func run() -> void:
     await click("MusicCardFold")
     verify(street.finish_button.disabled and not street.answer.has("card_listened"),"closing early leaves the sound unrecorded")
     await click("MusicCardFold")
-    await settle(2.45)
+    await wait_for_card_cue("CampaignFinish")
     verify(street.finish_button.visible and not street.finish_button.disabled and street.answer.get("card_listened",false),"the heard roar unlocks the pickup")
     verify(is_equal_approx(mechanism.opening,1.0),"first lift reaches its open pose")
+    verify(node("CardEcho")!=null and node("EchoHole0")==null and street.notice.text.is_empty(),
+        "day one plays the same contours, with no answer text or test")
     await shot("roadside-open")
     await click("MusicCardFold")
     verify(not street.unfolded_music_card and not street.card_player.playing,"closing the original card stops playback")
@@ -288,14 +290,54 @@ func run() -> void:
     verify(is_equal_approx(claim.card_player.volume_db,-11.0),"final sound comparison uses the same gain as the counter")
     await inspect_detail()
     verify(0 in claim.answer.seen and claim.finish_button.disabled,"seeing the chip is not proof of a matching sound")
-    await settle(2.45)
+    await wait_for_card_cue("EchoHole0")
     var audio_save: String=FileAccess.get_sha256(saved)
-    await click("CardMatch_single_roar")
+    verify(node("CardMatch_single_roar")==null and node("CardMatch_roars_with_pauses")==null,
+        "no written answers remain on the desk")
+    var echo := claim.find_child("CardEcho",true,false)
+    if not verify(is_instance_valid(echo) and echo.starts==[0,3] and echo.holes.size()==5,
+            "the original two onsets line up with the five holes"):
+        await report("MUSICAL_CARD ")
+        return
+    await click("EchoHole0")
+    await click("EchoHole1")
     verify(claim.finish_button.disabled and not claim.answer.has("card_match") and FileAccess.get_sha256(saved)==audio_save,
-        "choosing a single roar leaves the match unresolved and the save untouched")
-    await click("CardMatch_roars_with_pauses")
-    verify(claim.answer.get("card_match")=="roars_with_pauses" and not claim.finish_button.disabled,
-        "the separate roars match what the sender described")
+        "ignoring the breath replays the recording without changing the save")
+    await click("EchoHole2")
+    await click("EchoHole3")
+    verify(echo.first==-1 and claim.finish_button.disabled and FileAccess.get_sha256(saved)==audio_save,
+        "the second onset alone cannot solve the card")
+    await click("EchoHole0")
+    await click("EchoListen")
+    verify(echo.first==-1 and claim.card_player.playing and FileAccess.get_sha256(saved)==audio_save,
+        "the original printed notes replay the same voice and reset a partial attempt")
+    journey.path=saved.get_base_dir()+"/block/campaign.json"
+    await click("EchoHole0")
+    await click("EchoHole3")
+    verify(claim.finish_button.disabled and not claim.answer.has("card_match") and not claim.notice.text.is_empty()
+        and not node("EchoHole0").disabled and FileAccess.get_sha256(saved)==audio_save,
+        "a failed save leaves the holes playable without writing a match")
+    journey.path=saved
+    var previous_gain:float=claim.card_player.volume_db
+    claim.card_player.volume_db=-80.0
+    node("EchoHole0").grab_focus()
+    await key(KEY_ENTER)
+    verify(echo.first==0 and claim.finish_button.disabled,"a single keyboard tap cannot pass")
+    await settle(1.6)
+    verify(echo.first==0,"the heard interval is spatial and has no time limit")
+    node("EchoHole3").grab_focus()
+    await key(KEY_ENTER)
+    claim.card_player.volume_db=previous_gain
+    verify(claim.answer.get("card_match")=="roars_with_pauses" and not claim.finish_button.disabled
+        and journey.work("music_home").answer.get("card_match")=="roars_with_pauses",
+        "keyboard-only replay survives a long pause, with the card silent")
+    await click("DayFiveMusicCardFold")
+    verify(node("EchoHole0")==null and not claim.card_player.playing and not claim.finish_button.disabled,
+        "folding removes every hole and keeps the match")
+    await click("DayFiveMusicCardFold")
+    await settle(.76)
+    verify(node("EchoHole0").disabled and not claim.finish_button.disabled,
+        "reopening keeps the player's echo without requiring another performance")
     await shot("day-five-card")
     claim.request_close()
     await settle()

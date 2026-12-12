@@ -18,12 +18,22 @@ func run()->void:
     for id:String in ["theo","radio"]:
         state.state.selected=id
         state.state.day=2 if id=="theo" else 4
+        # Simulate the interrupted old route: the previous customer has
+        # been served and the index was already confirmed on the old desk.
+        state.state.intro_seen=true
+        state.state.briefings={str(state.state.day):true}
+        for dep in state.event(id).get("after",[]):
+            state.state.events[dep].done=true
+            state.state.events[dep].step=state.event(dep).steps.size()
+        state.state.events[id].choices["0"]={"heard":true}
+        state.state.events[id].choices["1"]={"seen":[0]}
         state.state.events[id].step=2
         state.state.events[id].collected=true
         host._post_office_room(1)
         await settle(.25)
         host._close()
-        if not verify(state.save(),"write isolated pickup checkpoint"):break
+        if not verify(state.save() and state.load_journey(),"reload an old pickup checkpoint"):break
+        if not verify(state.token()==id+":2","the intended old claim is actually current"):break
         var paper:=preload("res://scripts/campaign/campaign_paper.gd").new()
         host.add_child(paper);host.modal=paper;paper.size=Vector2(1600,900)
         paper.configure(host.campaign,state.current_step())
@@ -66,5 +76,6 @@ func run()->void:
         verify(resumed.load_journey() and resumed.token()==id+":3","the collected item survives a restart")
         host._close()
     print("CLAIM_PICKUP checks=%d failures=%d"%[checks,errors.size()])
+    host.sound.shutdown()
     host.queue_free();await process_frame
     quit(0 if errors.is_empty() else 1)
