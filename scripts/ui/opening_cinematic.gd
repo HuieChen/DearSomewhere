@@ -31,6 +31,7 @@ const SOURCE_SHOTS := [
 	Vector2(6.07, 7.74), Vector2(8.78, 10.95), Vector2(11.87, 12.83)
 ]
 const LAST_SCENE := 6
+const WRITING_SCENE := LAST_SCENE - 1
 const DESK_HOLD_FROM := 17.0
 const DESK_FRAME := preload("res://assets/authoring/opening_20261204/desk_last_frame.webp")
 const TITLE_ART := preload("res://assets/authoring/opening_cover_20261204/elements/logo.png")
@@ -271,8 +272,6 @@ func _page_budget(pages: Array) -> float:
 
 func _frame_memory(scene: int, duration: float) -> void:
 	var image: Control = _loft_scene if scene == LOFT_SCENE_INDEX else _video
-	if scene not in [0, LOFT_SCENE_INDEX, 3, 4]:
-		return
 	if _camera:
 		_camera.kill()
 	_camera = create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
@@ -282,6 +281,9 @@ func _frame_memory(scene: int, duration: float) -> void:
 			image.pivot_offset = Vector2(380, 370)
 			image.scale = Vector2.ONE
 			_camera.tween_property(image, "scale", Vector2.ONE * 1.105, duration)
+		1:
+			# Open the frame back out from the reader to the pool of lamplight.
+			_camera.tween_property(image, "scale", Vector2.ONE * 1.022, duration)
 		LOFT_SCENE_INDEX:
 			# Follow her glance from the book in her hands to the high window.
 			image.pivot_offset = Vector2.ZERO
@@ -295,6 +297,13 @@ func _frame_memory(scene: int, duration: float) -> void:
 			image.scale = Vector2.ONE * 1.18
 			_camera.tween_property(image, "scale", Vector2.ONE * 1.045, duration)
 		4:
+			_camera.tween_property(image, "scale", Vector2.ONE, duration)
+		WRITING_SCENE:
+			# Bring the nib into view above the paper. The framing stays on the
+			# same axis through the next two memories of this room.
+			image.pivot_offset = Vector2(1150, 900)
+			_camera.tween_property(image, "scale", Vector2.ONE * 1.13, duration)
+		LAST_SCENE:
 			_camera.tween_property(image, "scale", Vector2.ONE, duration)
 
 
@@ -319,6 +328,12 @@ func _show_film_memory(scene: int, pages: Array) -> void:
 	if _skip_requested:
 		return
 	var duration := _page_budget(pages)
+	if scene == WRITING_SCENE:
+		# In both postal shots the letters are on the near edge of the desk.
+		# Lower the parchment while it is invisible, leaving the type at full size.
+		_roll.scale = Vector2(.97, .79)
+		_roll.position.y += 40.0
+		_copy.position.y += 40.0
 	_frame_memory(scene, duration + .55)
 	_pace_source(shot.y, duration + .55)
 	if scene == 0 or scene == LOFT_SCENE_INDEX + 1:
@@ -333,7 +348,7 @@ func _show_film_memory(scene: int, pages: Array) -> void:
 		if _skip_requested:
 			return
 		await _read_page(pages[index], index == 0)
-	if not _skip_requested:
+	if not _skip_requested and scene != WRITING_SCENE:
 		await _clear_paper()
 
 
@@ -361,8 +376,6 @@ func _process(_delta: float) -> void:
 	var visibility := 1.0
 	if position_seconds >= 11.0 and position_seconds < 11.85:
 		visibility = 1.0 - smoothstep(11.0, 11.33, position_seconds) + smoothstep(11.42, 11.85, position_seconds)
-	if position_seconds >= 11.33 and _video.scale != Vector2.ONE:
-		_video.scale = Vector2.ONE
 	_roll.self_modulate.a = visibility
 	_copy.self_modulate.a = visibility
 	# The last live frame is followed by black at frame 518. Keep its exact desk
@@ -465,9 +478,11 @@ func _set_caption(copy:String)->void:
 
 
 func _read_at_desk(pages: Array) -> void:
-	await _run_to_source(SOURCE_SHOTS[5].y)
+	await _run_to_source(SOURCE_SHOTS[WRITING_SCENE].y)
 	if _skip_requested: return
-	_pace_source(RIGHT_ROOM_HOLD, _page_budget(pages.slice(0, -1)))
+	var right_room_time := _page_budget(pages.slice(0, -1))
+	_frame_memory(LAST_SCENE, right_room_time)
+	_pace_source(RIGHT_ROOM_HOLD, right_room_time)
 	var last_page := pages.size() - 1
 	for index in range(last_page):
 		await _read_page(pages[index], index == 0)
@@ -476,10 +491,19 @@ func _read_at_desk(pages: Array) -> void:
 	# supplied wipe once, then bring up the final words over the writing hand.
 	await _clear_paper()
 	if _skip_requested: return
+	_camera.kill()
+	_video.scale = Vector2.ONE
 	_reading_at_desk = true
 	await _run_to_source(COUNTER_REVEALED)
 	if _skip_requested:return
+	# Give the sound of the paper and sea room before the title and the guitar.
+	if _reading_music.playing:
+		_reading_fade = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		_reading_fade.tween_property(_reading_music, "volume_linear", .12, _reading_seconds(pages[last_page]))
 	await _read_page(pages[last_page], false)
+	if _skip_requested:return
+	await _clear_paper()
+	await _wait_or_skip(.32)
 	if _skip_requested:return
 	_closing_title = true
 	# The last live desk is already covered by its exact held frame. Remove
@@ -490,17 +514,16 @@ func _read_at_desk(pages: Array) -> void:
 	var dissolve := create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	dissolve.tween_property(_desk_hold, "modulate:a", 0.0, 0.85)
 	dissolve.tween_property(_video, "modulate:a", 0.0, 0.85)
-	dissolve.tween_property(_roll, "modulate:a", 0.0, 0.85)
-	dissolve.tween_property(_copy, "modulate:a", 0.0, 0.70)
 	dissolve.tween_property(_end_title, "modulate:a", 1.0, 0.85).set_delay(0.25)
 	await _wait_for_motion(dissolve)
 	await _wait_or_skip(1.10)
 
 
 func _wait_or_skip(seconds:float) -> void:
-	var started := Time.get_ticks_msec()
-	while not _skip_requested and float(Time.get_ticks_msec() - started) / 1000.0 < seconds:
+	# Use the same clock as the image tweens, including during fixed-rate capture.
+	while not _skip_requested and seconds > 0.0:
 		await get_tree().process_frame
+		seconds -= get_process_delta_time()
 
 func _wait_for_motion(motion:Tween)->void:
 	while motion.is_running() and not _skip_requested:
