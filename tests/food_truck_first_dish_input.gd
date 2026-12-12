@@ -93,6 +93,12 @@ func run() -> void:
 	check(note.heading.text == game._word(str(game.session.current_customer.name)), "the paper belongs to the chosen guest")
 	await capture_pan("before-prep")
 	if not await put_stock(view,"carrot",Vector2(.62,.60),true): finish();return
+	var board_audio = game.world.audio
+	if board_audio.focused and not board_audio.muted:
+		var contact: AudioStreamPlayer = board_audio.effects.board_contact
+		check(contact.stream != null and contact.stream.resource_path.ends_with("/wood_piece.wav"),
+			"carrot landing on the actual board plays a wood contact")
+		check(not board_audio._last_effect.has("drop_dry"), "a board landing does not also play a ceramic bowl impact")
 	check(game._clear_action.visible and game._recipe_action.visible and not game._serve_action.visible,
 		"the borrowed ingredient restores cleanup and recipes, while serving waits for the plate")
 	if not await chop_and_transfer(view):finish();return

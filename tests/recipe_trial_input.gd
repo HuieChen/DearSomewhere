@@ -56,6 +56,17 @@ func run() -> void:
     await motion(local_on_counter(Vector2(520,410)),0)
     await settle(.14)
     verify(not node("Ingredient_0").get_node("StockName").visible,"returning to the pointer clears the stale keyboard name")
+    var raw := node("Ingredient_0").get_child(0) as Control
+    var origin := center("Ingredient_0")
+    var outside_board := local_on_counter(Vector2(49,145))
+    await motion(origin,0)
+    await mouse(origin,MOUSE_BUTTON_LEFT,true)
+    await motion(outside_board,MOUSE_BUTTON_MASK_LEFT)
+    verify(not raw.visible,"a carried ingredient leaves its original spot on the counter")
+    await mouse(outside_board,MOUSE_BUTTON_LEFT,false)
+    await settle(.2)
+    verify(raw.visible and host.modal.answer.get("ingredients",[]).is_empty(),
+        "an unaccepted drop returns the same ingredient to the counter")
     await slide_on_desk(center("Ingredient_0"),local_on_counter(Vector2(191,290)))
     await click("Ingredient_1")
     await click("Ingredient_2")
@@ -166,9 +177,15 @@ func test_stir(cancel: bool) -> void:
     var start := center("StirSpoon")
     await motion(start,0)
     await mouse(start,MOUSE_BUTTON_LEFT,true)
-    var points := [Vector2(662,251),Vector2(620,225),Vector2(575,237),Vector2(566,271),Vector2(615,281)]
+    var points := [Vector2(707,248),Vector2(676,225),Vector2(642,238),Vector2(631,267),Vector2(682,281)]
+    var pan := node("StirSpoon").pan as KitchenPiece
     for point: Vector2 in points:
         await motion(local_on_counter(point),MOUSE_BUTTON_MASK_LEFT)
+    var movement := pan.stirred_offsets
+    verify(movement.size()==3 and movement[0].length()>0.2,
+        "the cut portions move beneath the spoon during contact")
+    verify(movement.size()==3 and not movement[0].is_equal_approx(movement[1]),
+        "the firm root and the porous mushroom move by different amounts")
     var last := local_on_counter(points.back())
     if cancel:
         await mouse(last,MOUSE_BUTTON_RIGHT,true)
@@ -177,6 +194,9 @@ func test_stir(cancel: bool) -> void:
         await shot("spoon-stroke")
     await mouse(last,MOUSE_BUTTON_LEFT,false)
     await settle(.32)
+    if cancel:
+        verify(pan.stirred_offsets.all(func(offset: Vector2):return offset.is_zero_approx()),
+            "cancelling a stroke settles the same portion back in the pan")
 
 func motion(point: Vector2, mask: int) -> void:
     var event := InputEventMouseMotion.new()

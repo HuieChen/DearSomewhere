@@ -3,6 +3,7 @@ extends Control
 const TruckArt := preload("res://modules/restaurant/assets/truck_art.gd")
 const FoodArt := preload("res://modules/restaurant/assets/sprite_library.gd")
 const Cuts := preload("res://modules/restaurant/assets/cut_state_library.gd")
+const MaterialResponse := preload("res://modules/restaurant/domain/material_response.gd")
 const STOCK := ["carrot","mushroom","zucchini","potato","onion"]
 const COUNTER_INK := Color("533e30")
 const SOUNDS := [
@@ -12,10 +13,41 @@ const SOUNDS := [
     preload("res://modules/restaurant/assets/audio/recorded/serve_01.wav")
 ]
 var role: String
+var resting := false
 var chopped := false
 var filled := false
 var stirred := false
 var dish_ingredients: Array[String] = []
+var stirred_offsets: Array[Vector2] = []
+var slide_friction := PackedFloat32Array()
+var settling: Tween
+
+func spoon_bowl() -> Vector2:
+    var fitted := FoodArt.fit(FoodArt.gear(5),size*.5,size)
+    return fitted.position + fitted.size * Vector2(.17,.51)
+
+func push_portions(stroke: Vector2) -> void:
+    if settling and settling.is_running():settling.kill()
+    if stirred_offsets.is_empty():
+        for ingredient in dish_ingredients:
+            stirred_offsets.append(Vector2.ZERO)
+            slide_friction.append(MaterialResponse.profile({"id":ingredient}).friction)
+    for index in stirred_offsets.size():
+        # The same material profiles used at the stove govern how much
+        # a slice moves under the spoon on this smaller counter.
+        var shift := stroke.limit_length(16.0) * (1.0 - slide_friction[index]) * .68
+        stirred_offsets[index] = (stirred_offsets[index] + shift).limit_length(11.0)
+    queue_redraw()
+
+func settle_portions() -> void:
+    if stirred_offsets.is_empty():return
+    if settling and settling.is_running():settling.kill()
+    var initial_offsets := stirred_offsets.duplicate()
+    settling = create_tween()
+    settling.tween_method(func(progress: float):
+        for index in stirred_offsets.size():
+            stirred_offsets[index] = initial_offsets[index].lerp(Vector2.ZERO, progress)
+        queue_redraw(),0.0,1.0,.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 func _draw() -> void:
     if role in STOCK:
@@ -24,6 +56,8 @@ func _draw() -> void:
         var image_size := texture.get_size()
         var drawn := image_size * minf(size.x / image_size.x, size.y / image_size.y) * .86
         if not chopped:
+            var footprint := (size-drawn)*.5 + drawn * Vector2(.49,.93)
+            if resting:_contact_shadow(footprint,Vector2(drawn.x*.29,maxf(2.0,drawn.y*.058)))
             draw_texture_rect(texture,Rect2((size-drawn)*.5,drawn),false)
         else:
             # Use the same cut faces as the full kitchen, on the board,
@@ -32,6 +66,7 @@ func _draw() -> void:
                 var piece := Cuts.texture(role,"slice",0)
                 var offset := Vector2((i-1)*size.x*.17,absf(i-1)*size.y*.09)
                 var box := FoodArt.fit(piece,size*.5+offset,size*.49)
+                if resting:_contact_shadow(box.position+box.size*Vector2(.5,.9),box.size*Vector2(.30,.11))
                 draw_texture_rect(piece,box,false)
         return
     var texture: Texture2D
@@ -43,8 +78,16 @@ func _draw() -> void:
         "spoon": texture = FoodArt.gear(5)
     if texture == null: return
     var fitted := FoodArt.fit(texture, size * .5, size)
-    if role == "knife":
-        draw_texture_rect(texture,Rect2(fitted.position + Vector2(1,2),fitted.size),false,Color(.36,.26,.19,.38))
+    if resting:
+        match role:
+            "board":
+                draw_texture_rect(texture,Rect2(fitted.position+Vector2(2,5),fitted.size),false,Color(.40,.29,.19,.18))
+            "pan":
+                _contact_shadow(fitted.position+fitted.size*Vector2(.37,.78),fitted.size*Vector2(.30,.14))
+            "bowl":
+                _contact_shadow(fitted.position+fitted.size*Vector2(.51,.86),fitted.size*Vector2(.40,.12))
+            "knife":
+                draw_texture_rect(texture,Rect2(fitted.position+Vector2(2,3),fitted.size),false,Color(.36,.26,.19,.32))
     draw_texture_rect(texture,fitted,false)
     if filled and role in ["pan","bowl"]:
         var center := fitted.position + fitted.size * (Vector2(.37,.44) if role == "pan" else Vector2(.5,.46))
@@ -58,11 +101,18 @@ func _draw() -> void:
                 offset.x += (.12 if layer else -.12)
                 offset.y += sin(index*2+.7)*.12
                 var angle := (index-1)*(.41 if stirred else .16)+layer*.36
-                draw_set_transform(center+offset*spacing,angle)
+                var displacement := stirred_offsets[index] if index < stirred_offsets.size() else Vector2.ZERO
+                draw_set_transform(center+offset*spacing+displacement,angle+displacement.x*.026)
                 var box := FoodArt.fit(ingredient,Vector2.ZERO,Vector2.ONE*spacing*1.1)
                 draw_texture_rect(ingredient,box,false)
         draw_set_transform(Vector2.ZERO)
 
+
+func _contact_shadow(center: Vector2, radii: Vector2) -> void:
+    draw_set_transform(center+Vector2(1,1),0.0,radii)
+    draw_circle(Vector2.ZERO,1.0,Color(.30,.20,.10,.13),true,-1.0,true)
+    draw_circle(Vector2.ZERO,.68,Color(.30,.20,.10,.10),true,-1.0,true)
+    draw_set_transform(Vector2.ZERO)
 
 static func place_counter(parent: Control, minute: int) -> void:
     # Looking down from the serving window reveals the same painted worktop as the simulator.

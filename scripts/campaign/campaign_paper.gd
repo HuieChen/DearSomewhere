@@ -1990,7 +1990,7 @@ func _rotate() -> void:
     var pos: Array = answer.positions.get(selected_item, [-1, -1, false])
     _set_piece([pos[0], pos[1], not bool(pos[2])], int(pos[0]) < 0)
 
-func _kitchen_art(parent: Control, role: String, rect: Rect2) -> Control:
+func _kitchen_art(parent: Control, role: String, rect: Rect2) -> KitchenPiece:
     var art := KitchenPiece.new()
     art.role = role
     art.mouse_filter = MOUSE_FILTER_IGNORE
@@ -2022,13 +2022,14 @@ const CUT_FOOD_DRAG := &"trial_cut_food"
 const COOKED_FOOD_DRAG := &"trial_cooked_food"
 
 class TrialStir extends Control:
-    var spoon: Control
+    var spoon: KitchenPiece
+    var pan: KitchenPiece
     var pan_mouth: Rect2
     var finish_stir: Callable
     var held := false
     var moved := false
     var start := Vector2.ZERO
-    var previous := Vector2.ZERO
+    var spoon_bowl := Vector2.ZERO
     var distance := 0.0
 
     func _gui_input(event: InputEvent) -> void:
@@ -2038,12 +2039,12 @@ class TrialStir extends Control:
                 moved = false
                 distance = 0.0
                 start = event.position
-                previous = start
+                spoon_bowl = spoon.spoon_bowl()
                 get_parent().grab_focus()
                 accept_event()
             elif held:
                 _follow(event.position)
-                var stirring := moved and distance >= 54.0 and pan_mouth.has_point(event.position)
+                var stirring := moved and distance >= 54.0 and pan_mouth.has_point(spoon_bowl + spoon.position)
                 var clicked := not moved and Rect2(Vector2.ZERO, size).has_point(event.position)
                 _put_back()
                 accept_event()
@@ -2064,15 +2065,18 @@ class TrialStir extends Control:
 
     func _follow(point: Vector2) -> void:
         moved = moved or start.distance_squared_to(point) > 64.0
-        if moved:
-            if pan_mouth.has_point(previous) and pan_mouth.has_point(point):
-                distance += previous.distance_to(point)
-            spoon.position = (point - start).limit_length(155.0)
-        previous = point
+        if not moved:return
+        var shift := (point - start).limit_length(155.0)
+        if pan_mouth.has_point(spoon_bowl + spoon.position) and pan_mouth.has_point(spoon_bowl + shift):
+            var stroke := shift - spoon.position
+            distance += stroke.length()
+            pan.push_portions(stroke)
+        spoon.position = shift
 
     func _put_back() -> void:
         held = false
         spoon.position = Vector2.ZERO
+        pan.settle_portions()
 
 # Keep the clues from the market on the counter. A tick records a match
 # in a batch Anne actually tasted, never a guess from hovering over food.
@@ -2084,7 +2088,8 @@ func _trial_names() -> void:
         if item is Button:
             var tag := item.get_node_or_null("StockName") as Label
             if tag:
-                tag.visible = item.has_focus() if trial_keys else item.is_hovered()
+                var icon := item.get_child(0) as KitchenPiece
+                tag.visible = icon.visible and (item.has_focus() if trial_keys else item.is_hovered())
                 if item.has_focus():
                     item.add_theme_stylebox_override("focus",UI.ink_focus(Color("fff0d72c")) if trial_keys else StyleBoxEmpty.new())
 
@@ -2114,13 +2119,16 @@ func _cooking() -> void:
     _trial_note(selected)
     var roles := KitchenPiece.STOCK
     var board := _kitchen_art(area,"board",Rect2(80,164,470,236))
+    board.resting = true
     board.mouse_filter = MOUSE_FILTER_PASS
     board.set_drag_forwarding(Callable(),func(_at: Vector2, item: Variant):return item is String and item in step.ingredients and item not in selected,
         func(_at: Vector2, item: Variant):_change_ingredient(item))
-    var pan := _kitchen_art(area,"pan",Rect2(510,168,280,213)) as KitchenPiece
+    var pan := _kitchen_art(area,"pan",Rect2(510,168,280,213))
+    pan.resting = true
     pan.filled = count in [2,3]
     pan.stirred = count == 3
-    var bowl := _kitchen_art(area,"bowl",Rect2(809,228,152,123)) as KitchenPiece
+    var bowl := _kitchen_art(area,"bowl",Rect2(809,228,152,123))
+    bowl.resting = true
     bowl.filled = count >= 4
     bowl.stirred = bowl.filled
     for ingredient in selected:
@@ -2129,15 +2137,17 @@ func _cooking() -> void:
             pan.dish_ingredients.append(roles[ingredient_index])
             bowl.dish_ingredients.append(roles[ingredient_index])
     var cut_pieces: Array[KitchenPiece] = []
+    var rest_depth := [32,24,35,28,22]
     for i: int in step.ingredients.size():
         var ingredient: String = step.ingredients[i]
         var label_text: String = _labels("ingredients")[i]
         var chosen := ingredient in selected
-        var rect := Rect2(26+i*169,20,135,113)
+        var rect := Rect2(26+i*169,rest_depth[i],135,113)
         if chosen and count < 2: rect = Rect2(108+selected.find(ingredient)*70,231,85,78)
         var item := _kitchen_tool(label_text,rect,_change_ingredient.bind(ingredient))
         item.name = "Ingredient_"+str(i)
-        var icon := _kitchen_art(item,roles[i],Rect2(Vector2.ZERO,rect.size)) as KitchenPiece
+        var icon := _kitchen_art(item,roles[i],Rect2(Vector2.ZERO,rect.size))
+        icon.resting = true
         icon.chopped = chosen and count == 1
         if icon.chopped:cut_pieces.append(icon)
         if chosen and count >= 2: icon.modulate.a = .45
@@ -2148,6 +2158,12 @@ func _cooking() -> void:
             var ghost := KitchenPiece.new()
             ghost.role = roles[i]
             ghost.custom_minimum_size = Vector2(85,72)
+            icon.hide()
+            _trial_names()
+            ghost.tree_exiting.connect(func():
+                if is_instance_valid(icon) and icon.is_inside_tree():
+                    icon.show()
+                    _trial_names())
             item.set_drag_preview(ghost)
             return ingredient, Callable(), Callable())
         if not chosen or count >= 2:
@@ -2164,13 +2180,16 @@ func _cooking() -> void:
         var tool := _kitchen_tool(str(_labels("actions")[count]),bounds[count],_advance_cooking.bind(count,true))
         tool.name = "CookAction"
         tool.disabled = selected.is_empty()
-        if count == 0:_kitchen_art(tool,"knife",Rect2(Vector2.ZERO,tool.size))
+        if count == 0:
+            var knife := _kitchen_art(tool,"knife",Rect2(Vector2.ZERO,tool.size))
+            knife.resting = true
         if not tool.disabled:
             match count:
                 1: _trial_cooking_target(tool,CUT_FOOD_DRAG,count)
                 2:
                     var stir := TrialStir.new()
                     stir.name = "StirSpoon"
+                    stir.pan = pan
                     stir.spoon = _kitchen_art(tool,"spoon",Rect2(Vector2.ZERO,tool.size))
                     stir.pan_mouth = Rect2(Vector2(540,207)-tool.position,Vector2(162,101))
                     stir.finish_stir = func(clicked: bool):_advance_cooking(count,clicked)

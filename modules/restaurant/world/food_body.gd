@@ -106,7 +106,7 @@ func reset_motion_sample() -> void:
 	_slosh.vel = 0.0
 	feedback_angle = 0.0
 
-func impact(speed: float) -> void:
+func impact(speed: float, on_wood := false) -> void:
 	if _impact_cooldown > 0.0 or speed < 18.0: return
 	_impact_cooldown = 0.12
 	impact_speed = speed
@@ -115,7 +115,7 @@ func impact(speed: float) -> void:
 	if not is_instance_valid(world) or world.get("_held") != self:
 		_compression.vel += minf(speed / 160.0, 1.5) * float(response.get("compliance", 0.0)) * 22.0
 	if is_instance_valid(world) and world.get("audio") != null and world.controls_enabled:
-		world.audio.play_food_drop(self)
+		world.audio.play_food_drop(self, on_wood)
 		world.material_play.food_contact(self)
 
 func begin_board_settle(bounds: Rect2, velocity: Vector2, spin: float, height := 5.0) -> void:
@@ -200,7 +200,7 @@ func _physics_process(delta: float) -> void:
 	if board_height <= 0.0:
 		board_height = 0.0
 		if board_vertical_speed > 20.0:
-			impact(board_vertical_speed)
+			impact(board_vertical_speed, true)
 			board_vertical_speed = -board_vertical_speed * float(response.bounce)
 		else: board_vertical_speed = 0.0
 	position += board_velocity * dt
