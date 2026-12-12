@@ -209,6 +209,8 @@ static func play(game,outgoing)->void:
 	var prints:=photographs(game)
 	var roll:=credits(game,shot,prints)
 	roll.position.y=838
+	var entries:=roll.get_children()
+	var travel:=float(roll.get_meta("roll_extent"))+836.0
 	var frames:Array[String]=["Promenade"]
 	for i in prints.size():frames.append("Memory%d"%i)
 	frames.append("Lookout")
@@ -255,8 +257,13 @@ static func play(game,outgoing)->void:
 		road.scale=Vector2.ONE*(1.0+.075*settle)
 		road.position.x=923.0+164.0*lead-anne.foot.x*road.scale.x
 		road.position.y=-4.0-650.0*(road.scale.y-1.0)
-		roll.position.y=838.0-(float(roll.get_meta("roll_extent"))+836.0)*clampf((seconds-.65)/20.0,0.0,1.0)
+		roll.position.y=838.0-travel*clampf((seconds-.65)/20.0,0.0,1.0)
 		roll.modulate.a=smoothstep(.45,1.65,seconds)*(1.0-smoothstep(19.1,20.65,seconds))
+		# Let a whole name or photograph leave before the matte cuts through it.
+		for entry:Control in entries:
+			var top:=roll.position.y+entry.position.y
+			var clearance:=minf(top-MATTE,Screen.size.y-MATTE-top-entry.size.y)
+			entry.modulate.a=smoothstep(0.0,72.0,clearance)
 		logo.modulate.a=smoothstep(20.4,22.2,seconds)
 		studio.modulate.a=smoothstep(21.8,23.2,seconds)
 		black.modulate.a=maxf(smoothstep(26.2,LAST_LIGHT,seconds),smoothstep(0.0,.68,seconds-skip_time) if skipping else 0.0)
