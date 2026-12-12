@@ -9,7 +9,7 @@ func run()->void:
     var locale:="en" if OS.get_cmdline_user_args().has("--english") else "zh"
     root.unfocusable=true
     root.content_scale_size=Vector2i(1600,900)
-    root.size=Vector2i(960,540) if locale=="en" else Vector2i(1280,720)
+    root.size=Vector2i(960,540)
     host=Host.new()
     host.allow_display_changes=false
     root.add_child(host)
@@ -54,6 +54,8 @@ func run()->void:
     await click("OpenTasks")
     if not verify(node("TaskPageNumber")!=null,"overflow mail has pages"):quit(1);return
     verify(node("TaskPageNumber").text=="1 / 3" and node("PreviousTaskPage").disabled,"first page and start boundary")
+    await click_at(node("PreviousTaskPage").get_global_rect().get_center())
+    verify(node("TaskPageNumber").text=="1 / 3","a click past the start does not close or turn the page")
     var seen:Array[String]=[]
     for index in 3:
         var sheet:=node("TaskSlip")
@@ -61,6 +63,11 @@ func run()->void:
         verify(sheet.get_global_rect().encloses(node("TasksToBag").get_global_rect()),"footer fits page %d"%index)
         verify(not node("TaskPageNumber").get_global_rect().intersects(node("TasksToBag").get_global_rect()),"page count clears bag link")
         var counter:=node("TaskPageNumber")
+        var header:=[node("TaskSlipHeading"),node("PreviousTaskPage"),counter,node("NextTaskPage"),node("CloseTaskSlip")]
+        for column in range(1,header.size()):
+            var left:Rect2=header[column-1].get_global_rect()
+            var right:Rect2=header[column].get_global_rect()
+            verify(left.end.x+3.0<=right.position.x,"header gap on page %d between %s and %s"%[index+1,header[column-1].name,header[column].name])
         verify(absf(counter.get_global_rect().get_center().y-node("NextTaskPage").get_global_rect().get_center().y)<4.0,"page number shares the arrows’ baseline")
         for line in sheet.find_children("*","Label",false,false):
             if line.name=="LastTaskMark" or line.name=="CurrentTask" or str(line.name).begins_with("PendingTask"):
@@ -79,6 +86,11 @@ func run()->void:
     await shot("tasks-last-"+locale)
     await key(KEY_PAGEUP)
     verify(node("TaskPageNumber").text=="2 / 3","keyboard goes back one page")
+    await click("CloseTaskSlip")
+    await wait_ready()
+    verify(not is_instance_valid(host.modal) and JSON.stringify(journey.state)==snapshot,"mouse close from a later page preserves the original state")
+    await click("OpenTasks")
+    verify(node("TaskPageNumber").text=="1 / 3","reopening after exploration shows the current assignment")
     await key(KEY_ESCAPE)
     verify(not is_instance_valid(host.modal) and JSON.stringify(journey.state)==snapshot,"closing restores room with all progress intact")
     var long_task:=LongAssignment.new()

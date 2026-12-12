@@ -126,6 +126,7 @@ func select_chapter(day:int)->bool:
     slots[str(state.day)]=_snapshot()
     # Old saves have no earlier chapters. Day one is always reconstructible.
     state=slots[str(day)].duplicate(true) if _valid_chapter(day) else _first_morning()
+    _restore_last_draft()
     state["chapter_saves"]=slots
     _restore_entrusted_mail()
     if save():return true
@@ -140,6 +141,8 @@ func event(id:String)->Dictionary:
 # These are Anne’s printed notes. Resolve them from the committed choice so an
 # older save and a language change describe the same journey, without rewriting it.
 func journal_note(id:String,english:bool,fallback:String="")->String:
+    if id=="somewhere" and state.events.somewhere.choices.get("0",{}).get("paper_flight",false):
+        return "My last sheet of paper." if english else "我的最后一张信纸。"
     var item:=event(id)
     var flags:Dictionary=state.get("flags",{})
     var line:Array=[]
@@ -456,6 +459,13 @@ func submit(expected_token:String,answer:Dictionary,place:String)->String:
     if step.has("flag"):state.flags[step.flag]=answer.get("choice",answer.get("strikes",true))
     progress.step=int(progress.step)+1
     var item:=event(id)
+    # v1 encodes the old envelope and farewell as two extra steps. Retain
+    # that slot count so old completed chapters and their backups still load.
+    if expected_token=="somewhere:0":
+        progress.choices["0"]["paper_flight"]=true
+        progress.step=item.steps.size()
+        progress.work.erase("0")
+        state["flight_pending"]=true
     if id=="anonymous":
         var pending:=unsigned_remaining()
         progress.step=item.steps.size() if pending.is_empty() else pending[0]
@@ -593,9 +603,11 @@ func validate(step:Dictionary,answer:Dictionary)->String:
             for index:Variant in answer.get("strikes",[]):
                 if not (index is int or index is float) or float(index)!=float(int(index)) or int(index)<0 or int(index)>=step.sentences.size():return "划改位置无效。"
         "write":
-            if str(answer.get("text","")).strip_edges().is_empty():return "写下一句话就好。"
-            if str(answer.text).length()>2000:return "这张纸最多容纳两千字。"
-            if str(answer.get("recipient","")).strip_edges().is_empty():return "先写上收件人。"
+            if step.get("kind")=="write" and token()!="somewhere:0":
+                if str(answer.get("text","")).strip_edges().is_empty():return "写下一句话就好。"
+                if str(answer.get("recipient","")).strip_edges().is_empty():return "先写上收件人。"
+            if str(answer.get("text","")).length()>2000:return "这张纸最多容纳两千字。"
+            if str(answer.get("address","")).length()>80:return "称呼最多八十字。"
         "sound":
             if not answer.get("found",false):return "走近声音的来源，再拿起贺卡。"
         _:
@@ -683,6 +695,14 @@ func _valid_save(parsed:Variant)->bool:
     if not parsed.get("attic") is Dictionary or not parsed.get("journal") is Array:return false
     return true
 
+func _restore_last_draft()->void:
+    var progress:Dictionary=state.events.somewhere
+    if progress.done or int(progress.step) not in [1,2]:return
+    var work_page:Dictionary=progress.work.get("0",{})
+    work_page.answer=progress.choices.get("0",work_page.get("answer",{})).duplicate(true)
+    progress.work["0"]=work_page
+    progress.step=0
+
 func load_journey()->bool:
     last_error=""
     for candidate:String in [path,path+".bak"]:
@@ -724,6 +744,7 @@ func load_journey()->bool:
                     if answer.has(key):answer[key]=answer[key].map(func(value:Variant):return int(value))
         if state.evidence.has("ingredients"):
             state.evidence.ingredients=event("recipe").steps[1].gives.ingredients
+        _restore_last_draft()
         _restore_mail_decisions()
         _restore_entrusted_mail()
         for day:String in state.attic:state.attic[day]=state.attic[day].map(func(value:Variant):return int(value))

@@ -16,6 +16,13 @@ var locale:="zh"
 var _last_locale:=""
 var word_ledger:Control
 var shown_words:Array=[]
+var word_toggle:Button
+var word_close:Button
+var word_rows:Control
+var _words_expanded:=false
+var _words_auto_until:=0
+const WORD_MEANINGS={"Wander":"漫游","Eat":"品尝","Hear":"聆听","Observe":"观察","Make":"创作","Exchange":"交换","Sit":"坐下","Rest":"休憩","Exhale":"呼气"}
+const WordNavigation=preload("res://scripts/ui/navigation_mark.gd")
 static var _nameplate:Texture2D
 static var _entry_nameplate:Texture2D
 static var _icon_textures:Dictionary={}
@@ -153,6 +160,19 @@ func add_heirloom(controller:Node)->void:
 	word_ledger.name="EarnedWords"
 	word_ledger.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	add_child(word_ledger)
+	var ui=preload("res://scripts/ui/paper_ui.gd")
+	word_rows=Control.new()
+	word_rows.name="WordRows"
+	word_rows.mouse_filter=Control.MOUSE_FILTER_STOP
+	word_ledger.add_child(word_rows)
+	word_toggle=ui.paper_action(word_ledger,"",Rect2(0,0,196,52),_toggle_word_ledger,false)
+	word_toggle.name="ToggleWords"
+	word_toggle.add_theme_font_size_override("font_size",22)
+	word_toggle.size=Vector2(196,52)
+	word_close=ui.paper_action(word_ledger,"×",Rect2(472,0,52,52),func():_set_words_expanded(false,false))
+	word_close.name="CloseWords"
+	word_close.add_theme_font_size_override("font_size",24)
+	word_close.size=Vector2(52,52)
 	_refresh_word_ledger()
 	_localize()
 
@@ -195,32 +215,101 @@ func _refresh_word_ledger(force:=false)->void:
 	var earned:Array=preload("res://scripts/campaign/heirloom_words.gd").read(keepsakes.journey).words
 	if not force and earned==shown_words:return
 	shown_words=earned.duplicate()
-	for old in word_ledger.get_children():
-		word_ledger.remove_child(old)
+	for old in word_rows.get_children():
+		word_rows.remove_child(old)
 		old.queue_free()
 	word_ledger.visible=not earned.is_empty()
-	var tasks:=get_node_or_null("OpenTasks") as Control
-	word_ledger.position=Vector2(36,tasks.position.y+tasks.size.y+12 if tasks!=null else 374)
-	word_ledger.size=Vector2(196,32+earned.size()*32)
 	var ui=preload("res://scripts/ui/paper_ui.gd")
-	var heading=ui.label(word_ledger,("Found words" if locale=="en" else "拾到的词")+"  %d/9"%earned.size(),Rect2(4,0,190,27),17,Color("fff2d6"))
-	heading.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	heading.add_theme_color_override("font_shadow_color",Color("493c32"))
-	heading.add_theme_constant_override("shadow_offset_y",1)
+	ui.paper_leaf(word_rows,Rect2(0,0,256,12+earned.size()*34))
 	for i in earned.size():
-		ui.paper_leaf(word_ledger,Rect2(0,30+i*32,178,30),Color("efe0c4"))
+		var word:String=str(earned[i])
 		var row:=Label.new()
-		row.name="EarnedWord"+str(earned[i])
-		row.text=str(earned[i])
-		row.add_theme_font_size_override("font_size",19)
-		row.add_theme_color_override("font_color",Color("544439"))
+		row.name="EarnedWord"+word
+		row.text=word
+		row.add_theme_font_override("font",ui.ACTION_FONT)
+		row.add_theme_font_size_override("font_size",22)
+		row.add_theme_color_override("font_color",Color("493c32"))
 		row.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		row.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 		row.autowrap_mode=TextServer.AUTOWRAP_OFF
-		row.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		row.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
-		ui.place(row,word_ledger,Rect2(0,30+i*32,178,30))
+		ui.place(row,word_rows,Rect2(18,6+i*34,218 if locale=="en" else 130,33))
+		if locale!="en":
+			var meaning:=Label.new()
+			meaning.name="WordMeaning"+word
+			meaning.text=WORD_MEANINGS.get(word,"")
+			meaning.add_theme_font_override("font",ui.ACTION_FONT)
+			meaning.add_theme_font_size_override("font_size",21)
+			meaning.add_theme_color_override("font_color",Color("493c32"))
+			meaning.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
+			meaning.autowrap_mode=TextServer.AUTOWRAP_OFF
+			meaning.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+			meaning.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+			meaning.mouse_filter=Control.MOUSE_FILTER_IGNORE
+			ui.place(meaning,word_rows,Rect2(150,6+i*34,92,33))
+	_update_word_ledger()
+	_link_focus()
+
+func _word_ledger_resting_position()->Vector2:
+	# The loft's notebook and departure photograph are real targets on the left
+	# desk. Keep both the resting badge and the unfolded paper in the upper gap
+	# between toolbar tools, clear of all five nights' room objects.
+	if is_instance_valid(get_parent()) and get_parent().has_node("PostalSecondFloor"):
+		return Vector2(560,24)
+	var tasks:=get_node_or_null("OpenTasks") as Control
+	return Vector2(36,tasks.position.y+tasks.size.y+12 if tasks!=null else 374)
+
+func _update_word_ledger()->void:
+	if not is_instance_valid(word_toggle):return
+	if shown_words.is_empty():
+		_words_expanded=false
+		_words_auto_until=0
+		word_toggle.release_focus()
+		word_close.release_focus()
+	word_ledger.position=_word_ledger_resting_position()
+	word_rows.position=Vector2(208,0)
+	word_rows.size=Vector2(256,12+shown_words.size()*34)
+	word_rows.visible=_words_expanded
+	word_close.visible=_words_expanded
+	word_close.focus_mode=Control.FOCUS_ALL if _words_expanded else Control.FOCUS_NONE
+	word_close.accessibility_name="Close found words" if locale=="en" else "收起拾词"
+	word_ledger.size=Vector2(524,maxf(52,word_rows.size.y)) if _words_expanded else Vector2(196,52)
+	var title:String=("Words %d/9" if locale=="en" else "拾词 %d/9")%shown_words.size()
+	WordNavigation.caption(word_toggle,title+(" ▲" if _words_expanded else " ▼"))
+	word_toggle.accessibility_name=title+(" · Close" if _words_expanded else " · Open") if locale=="en" else title+(" · 收起" if _words_expanded else " · 展开")
+
+func _toggle_word_ledger()->void:
+	_set_words_expanded(not _words_expanded,false)
+
+func _set_words_expanded(value:bool,feedback:=true)->void:
+	_words_auto_until=0
+	_words_expanded=value and not shown_words.is_empty()
+	if not _words_expanded:
+		if is_instance_valid(word_toggle):word_toggle.release_focus()
+		if is_instance_valid(word_close):word_close.release_focus()
+	if feedback:cue.emit("paper")
+	_update_word_ledger()
+	_link_focus()
+
+func _input(event:InputEvent)->void:
+	if not _words_expanded or not is_visible_in_tree():return
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_ESCAPE:
+		_set_words_expanded(false)
+		get_viewport().set_input_as_handled()
+	elif event is InputEventMouseButton and event.pressed:
+		var point:=get_global_mouse_position()
+		if not word_toggle.get_global_rect().has_point(point) and not word_close.get_global_rect().has_point(point) and not word_rows.get_global_rect().has_point(point):
+			_set_words_expanded(false,false)
+
 func _process(_delta:float)->void:
 	if available.is_valid():visible=available.call()
+	if not visible and _words_expanded:_set_words_expanded(false,false)
+	if _words_auto_until>0 and Time.get_ticks_msec()>=_words_auto_until:
+		_set_words_expanded(false,false)
+	if is_instance_valid(word_ledger):
+		var resting:=_word_ledger_resting_position()
+		if word_ledger.position!=resting:word_ledger.position=resting
+
 	if is_instance_valid(keepsakes) and buttons.has("heirloom"):
 		_refresh_word_ledger()
 		var carried:bool=preload("res://scripts/campaign/heirloom_words.gd").collected(keepsakes.journey)
@@ -240,14 +329,15 @@ func _process(_delta:float)->void:
 		_has_notebook=obtained
 		_localize()
 func tuck_word(word:String,_box:Control)->void:
-	# The earned word remains below the task slip after its arrival, including
-	# after Continue. It is not silently hidden inside the suitcase icon.
 	_refresh_word_ledger()
-	var earned:=word_ledger.get_node_or_null("EarnedWord"+word) if is_instance_valid(word_ledger) else null
+	# A fresh physical slip is seen on arrival; the resting HUD remains compact.
+	if not _words_expanded or _words_auto_until>0:
+		_set_words_expanded(true,false)
+		_words_auto_until=Time.get_ticks_msec()+2800
+	var earned:=word_rows.get_node_or_null("EarnedWord"+word) if is_instance_valid(word_rows) else null
 	if is_instance_valid(earned):
 		earned.modulate.a=0.0
 		earned.create_tween().tween_property(earned,"modulate:a",1.0,.35)
-	return
 
 func preference_changed(key:String,value:Variant)->void:
 	if key=="language":locale=str(value)
@@ -261,6 +351,8 @@ func _link_focus()->void:
 		if buttons.has(id) and buttons[id].visible and not buttons[id].disabled:active.append(buttons[id])
 	var tasks:=get_node_or_null("OpenTasks")
 	if tasks!=null:active.append(tasks)
+	if is_instance_valid(word_toggle) and word_toggle.is_visible_in_tree():active.append(word_toggle)
+	if is_instance_valid(word_close) and word_close.is_visible_in_tree():active.append(word_close)
 	for i in range(active.size()):
 		active[i].focus_neighbor_left=active[i].get_path_to(active[(i+active.size()-1)%active.size()])
 		active[i].focus_neighbor_right=active[i].get_path_to(active[(i+1)%active.size()])
