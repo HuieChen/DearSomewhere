@@ -65,9 +65,10 @@ func run()->void:
         AudioServer.remove_bus_effect(bus,AudioServer.get_bus_effect_count(bus)-1)
     print("FOLIO_VIEWPORT ",root.size," / memory ",OS.get_static_memory_usage()," / resources ",Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT))
     print("FOLIO_ROUTE ",_lang," ",checks," checks ",errors.size()," failures ",errors)
-    host.queue_free()
-    await process_frame
-    quit(0 if errors.is_empty() else 1)
+    if errors.is_empty():
+        root.propagate_notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+    else:
+        quit(1)
 
 func route(token:String)->bool:
     var j=host.campaign.journey
