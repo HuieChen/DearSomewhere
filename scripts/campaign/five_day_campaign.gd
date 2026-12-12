@@ -303,10 +303,11 @@ func _morning_words(day:int)->Array:
         turns.append({"speaker":"Anne","zh":"我记着那段调子。先去社区中心看看吧，南星那封回信也寄出去好几天了。","en":"I remember the tune. I’ll stop by the community centre first. It’s been a few days since we posted Star South’s reply."})
     return turns
 
-func _morning_transcript(english:bool)->String:
+func _morning_transcript(english:bool,marks:Dictionary={})->String:
     var lines:Array[String]=[]
     for day in range(int(journey.state.day),0,-1):
         if not journey.state.get("briefings",{}).get(str(day),false) and not (day==1 and int(journey.state.events.grandmother.step)>0):continue
+        marks[day]=0 if lines.is_empty() else "\n\n".join(lines).count("\n")+2
         lines.append(host._tr("第 %d 天","Day %d")%day)
         for turn:Dictionary in _morning_words(day):
             lines.append(str(turn.speaker)+"\n"+str(turn.en if english else turn.zh))
@@ -2243,7 +2244,7 @@ func show_tasks()->void:
 
 # Rebuild the notebook from committed play, grouping each observation,
 # conversation and receipt with its own piece of mail. No new diary save.
-func _letter_history(english:bool)->String:
+func _letter_history(english:bool,marks:Dictionary={})->String:
     var selected:String=journey.current_id()
     var sections:Dictionary={}
     var places:Dictionary=preload("res://scripts/rebuild/final_paper_map.gd").DESTINATION_NAMES
@@ -2265,6 +2266,7 @@ func _letter_history(english:bool)->String:
         var heard:=_heard_referrals(token,saved)
         heard.reverse()
         for person:String in heard:
+            if not _recognizes_letter(token,person):continue
             var words:=_referral_words(token,person)
             lines.append("%s\n%s" %[EN_SPEAKERS.get(person,person) if english else person,words[int(english)]])
         var guess:String=saved.get("hypothesis","")
@@ -2282,6 +2284,7 @@ func _letter_history(english:bool)->String:
         sections[id].append(host._tr("投递回执 · %s\n%s","Delivered · %s\n%s")%[receipt.recipient_en if english else receipt.recipient,receipt.proof_en if english else receipt.proof])
     var text:=""
     if sections.has(selected):
+        marks[0]=0
         text=host._tr("手上这封信","The letter in hand")+" · "+host._bag_mail_label(selected,journey.event(selected))+"\n"+"\n\n".join(sections[selected])+"\n\n"
         sections.erase(selected)
     for index in range(journey.state.journal.size()-1,-1,-1):
@@ -2291,7 +2294,8 @@ func _letter_history(english:bool)->String:
         var item:Dictionary=journey.event(id)
         var title:String=str(item.get("title_en","Mail record")) if english else str(entry.title)
         var note:String=journey.journal_note(id,english,"" if english else str(entry.text))
-        text+=host._tr("第 %d 日 · %s\n%s\n\n","Day %d · %s\n%s\n\n")%[int(entry.day),title,note]
+        if not marks.has(int(entry.day)):marks[int(entry.day)]=text.count("\n")
+        text+=host._tr("第 %d 天 · %s\n%s\n\n","Day %d · %s\n%s\n\n")%[int(entry.day),title,note]
         if sections.has(id):
             text+="\n\n".join(sections[id])+"\n\n"
             sections.erase(id)
@@ -2299,7 +2303,7 @@ func _letter_history(english:bool)->String:
         text+=host._bag_mail_label(id,journey.event(id))+"\n"+"\n\n".join(sections[id])+"\n\n"
     return text
 
-func show_mail_records(scroll_position:=0.0)->void:
+func show_mail_records(scroll_position:=0.0,reading_chat:=false,chat_position:=0.0)->void:
     var root:Control=host._overlay(false,.20,true);root.name="MailRecords"
     var paper:=UI.stationery(root,Rect2(490,135,620,630))
     paper.name="DeliveryRecordsPaper"
@@ -2307,7 +2311,8 @@ func show_mail_records(scroll_position:=0.0)->void:
     UI.paper_heading(paper,host._tr("随信手记","Field notes"),Rect2(65,41,449,47)).name="MailRecordsHeading"
     UI.tool_close(paper,Vector2(530,22),host._dismiss_modal.bind(true)).name="CloseMailRecords"
     var english:bool=host.preferences.values.language=="en"
-    var text:=_letter_history(english)
+    var marks:Dictionary={}
+    var text:=_letter_history(english,marks)
     var translated:Dictionary={}
     if english:
         for item:Dictionary in journey.catalog.events:
@@ -2318,6 +2323,7 @@ func show_mail_records(scroll_position:=0.0)->void:
             if index<0 or index>=objects.size():continue
             var keepsake:Dictionary=objects[index]
             if keepsake.has("photo") or keepsake.has("manuscript"):continue
+            if not marks.has(-1):marks[-1]=0 if text.is_empty() else text.count("\n")+1
             text+="\n"+host._tr("第 %d 晚 · %s","Night %d · %s")%[night,host._tr(keepsake.title,keepsake.title_en)]+"\n"+host._tr(keepsake.text,keepsake.text_en)+"\n"
     for key:String in journey.state.evidence:
         var record:String=Photos.text(key,"note",english) if Photos.has(key) else (str(translated.get(key,"")) if english else str(journey.state.evidence[key]))
@@ -2332,35 +2338,29 @@ func show_mail_records(scroll_position:=0.0)->void:
     body.focus_mode=Control.FOCUS_ALL
     body.grab_focus()
     UI.page_edges(paper,body,Rect2(20,550,580,54),english)
-    var transcript:=_morning_transcript(english)
-    if not transcript.is_empty():
-        var swap:=UI.tool_action(paper,host._tr("交班对话","Morning chat"),Rect2(308,31,203,52),func():
-            var tab:=paper.get_node("MorningChat") as Button
-            var reading:=not bool(tab.get_meta("reading",false))
-            if reading:tab.set_meta("notes_offset",body.get_v_scroll_bar().value)
-            tab.set_meta("reading",reading)
-            body.text=transcript if reading else text.strip_edges()
-            tab.text=host._tr("回到手记","Field notes") if reading else host._tr("交班对话","Morning chat")
-            paper.get_node("MailRecordsHeading").text=host._tr("交班对话","Morning chat") if reading else host._tr("随信手记","Field notes")
-            body.get_v_scroll_bar().set_deferred("value",0.0 if reading else float(tab.get_meta("notes_offset",0.0)))
-            body.grab_focus())
-        swap.name="MorningChat"
-        paper.get_node("MailRecordsHeading").size.x=228
-    if scroll_position>0:
-        body.get_v_scroll_bar().set_deferred("value",scroll_position)
-    if host.view in host.SHOP_INTERIORS or host.view in ["world","counter","post_office_room"]:
-        var open_map:=UI.tool_action(paper,host._tr("地图","Map"),Rect2(83,550,124,54),func():
-            host._map(show_mail_records.bind(body.get_v_scroll_bar().value),false))
+    var chat_marks:Dictionary={}
+    var transcript:=_morning_transcript(english,chat_marks)
+    var index:=preload("res://scripts/ui/mail_record_index.gd").new()
+    index.mount(paper,body,marks,transcript,chat_marks,english,scroll_position,reading_chat,chat_position)
+    var has_map:bool=host.view in host.SHOP_INTERIORS or host.view in ["world","counter","post_office_room"]
+    var has_book:=can_excerpt()
+    var two_actions:=has_map!=has_book
+    if has_map:
+        var open_map:=UI.tool_action(paper,host._tr("地图","Map"),Rect2(83,550,222 if two_actions else 124,54),func():
+            host._map(index.return_to(show_mail_records),false))
         open_map.name="MapFromMailRecords"
         var map_key:=InputEventKey.new()
         map_key.keycode=KEY_M
         open_map.shortcut=Shortcut.new()
         open_map.shortcut.events=[map_key]
-    if can_excerpt():
-        var book:=UI.tool_action(paper,book_caption(),Rect2(214,550,188,54),func():
-            FieldBook.show_book(host,show_mail_records.bind(body.get_v_scroll_bar().value),true))
+    if has_book:
+        var book:=UI.tool_action(paper,book_caption(),Rect2(83,550,222,54) if two_actions else Rect2(214,550,188,54),func():
+            FieldBook.show_book(host,index.return_to(show_mail_records),true))
         book.name="BookFromMailRecords"
-    var tasks:=UI.tool_action(paper,host._tr("任务单","Tasks"),Rect2(409,550,128,54),show_tasks)
+    var task_box:=Rect2(409,550,128,54)
+    if two_actions:task_box=Rect2(315,550,222,54)
+    elif not has_map:task_box=Rect2(199,550,222,54)
+    var tasks:=UI.tool_action(paper,host._tr("任务单","Tasks"),task_box,show_tasks)
     tasks.name="BackToTasks"
     preload("res://scripts/ui/paper_presentation.gd").enter(paper)
 
