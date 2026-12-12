@@ -492,7 +492,7 @@ func _input(event: InputEvent) -> void:
 		var id := str(pending_slot.name).trim_prefix("Pick_")
 		if not (event.button_mask & MOUSE_BUTTON_MASK_LEFT):
 			pending_slot = null
-		elif event.position.distance_to(slot_press_position) >= 6 and kitchen._stock.get(id, true):
+		elif kitchen.world.is_food_drag(event.position - slot_press_position) and kitchen._stock.get(id, true):
 			pending_slot = null
 			select(id, slot_press_position)
 		return
@@ -509,7 +509,7 @@ func _input(event: InputEvent) -> void:
 		var id := str(slot.name).trim_prefix("Pick_")
 		if slot.is_visible_in_tree() and slot._has_point(slot.get_global_transform_with_canvas().affine_inverse() * event.position):
 			select(id)
-		elif slot_press_position.distance_to(event.position) >= 6 and kitchen._stock.get(id, true):
+		elif kitchen.world.is_food_drag(event.position - slot_press_position) and kitchen._stock.get(id, true):
 			# Some devices deliver only press and release for a very quick drag.
 			select(id, slot_press_position)
 			var world = kitchen.world

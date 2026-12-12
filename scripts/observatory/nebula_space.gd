@@ -23,7 +23,7 @@ const LIVE_DUST:=Vector2i(640,360)
 const PHOTO_DUST:=Vector2i(960,540)
 const FIELD_PERIOD:=512.0
 const RETREAT:=-18.0
-const STRUCTURE_START:=126.0
+const STRUCTURE_START:=101.0
 const INTERIOR_START:=168.0
 const SCIENCE_CENTER:=Vector3(0,0,204)
 const SCIENCE_MODELS:={
@@ -34,12 +34,12 @@ const SCIENCE_MODELS:={
 # World axes for the target's corridor. Unlike a camera-relative effect this
 # frame stays put when the observer turns to look across or behind it.
 func route_local(station:float)->Vector3:
-	var entrance:=smoothstep(0.0,14.0,station)
-	var angle:=TAU*fposmod(station,FIELD_PERIOD)/FIELD_PERIOD
-	var position:=Vector3(5.5*sin(3.0*angle)*entrance,2.8*sin(5.0*angle)*entrance,station)
-	var bank:=smoothstep(127.0,197.0,station)*(1.0-smoothstep(240.0,329.0,station))
-	if loaded_id=="pillars":position.x+=12.0*bank
-	if loaded_id=="crab":position+=Vector3(-9,12,0)*bank
+	# One shallow approach, then a straight sightline. Only the two
+	# published volumes need clearance to see their illuminated faces.
+	var position:=Vector3(3.0*tanh(station*.024),0.0,station)
+	var bank:=smoothstep(42,200,station)*(1.0-smoothstep(230,372,station))
+	if loaded_id=="pillars":position.x+=11.0*bank
+	if loaded_id=="crab":position+=Vector3(-7,10,0)*bank
 	return position
 
 func route_position(station:float)->Vector3:
@@ -355,8 +355,8 @@ func exposure_quality(full:bool)->void:
 	dust_view.render_target_update_mode=SubViewport.UPDATE_ONCE
 
 func expose_motion(tangent:Vector3,speed:float)->void:
-	var shutter:=lerpf(.006,.036,smoothstep(9.0,48.0,absf(speed)))
-	starfield.material_override.set_shader_parameter("exposure_path",tangent*clampf(speed,-60,60)*shutter)
+	var shutter:=.014*smoothstep(2.0,19.0,absf(speed))
+	starfield.material_override.set_shader_parameter("exposure_path",tangent*clampf(speed,-21,21)*shutter)
 
 func flow(seconds:float)->void:
 	dust_ink.set_shader_parameter("flow_angle",TAU*fposmod(seconds,180.0)/180.0)
@@ -377,19 +377,19 @@ func pose(yaw:float,pitch:float,zoom:float,station:float,offset:Vector3)->void:
 			paint.set_shader_parameter("approach_alpha",reveal)
 	# Atmosphere is secondary to the real survey and, where available, its
 	# reconstructed structure. Never obscure the approach with the old tunnel.
-	var measured:=reveal*(1.0-smoothstep(271,342,station)) if scientific_density else 0.0
+	var measured:=reveal*(1.0-smoothstep(205,290,station)) if scientific_density else 0.0
 	dust_ink.set_shader_parameter("measured_gain",measured)
-	var veil:=.06+.16*smoothstep(0,108,station)+.68*reveal
+	var veil:=.04+.11*smoothstep(0,108,station)+.54*reveal
 	if structure:veil*=1.0-.62*reveal*(1.0-smoothstep(221,286,station))
 	dust_screen.material_override.set_shader_parameter("veil",lerpf(veil,1.0,measured))
 	dust_ink.set_shader_parameter("entrance_z",clampf(station,-128,160))
 	# The local origin wraps, but the colour and spacing of distant banks
 	# continue to change. Retracing the route restores the same folds.
 	var drift:=maxf(station-260.0,0.0)
-	dust_ink.set_shader_parameter("phase",phase+.004*drift*smoothstep(0.0,140.0,drift))
+	dust_ink.set_shader_parameter("phase",phase+.00075*drift*smoothstep(0.0,140.0,drift))
 
 	camera.fov=clampf(zoom,MIN_FOV,MAX_FOV)
-	camera.look_at(camera.position+Vector3(sin(yaw)*cos(pitch),sin(pitch),-cos(yaw)*cos(pitch)),Vector3.UP)
+	camera.rotation=Vector3(pitch,-yaw,0.0)
 	var local:=target_frame.inverse()
 	dust_ink.set_shader_parameter("eye",local*camera.position)
 	dust_ink.set_shader_parameter("view_right",local*camera.basis.x)

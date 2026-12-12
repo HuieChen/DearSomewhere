@@ -24,7 +24,7 @@ uniform vec3 volume_pigment;
 uniform float measured_gain = 0.0;
 
 vec2 center(float z, float entry) {
-    return vec2(5.5 * sin(z * TAU * 3.0 / 512.0), 2.8 * sin(z * TAU * 5.0 / 512.0)) * smoothstep(0.0, 14.0, entry);
+    return vec2(3.0 + 4.0 * sin(z * TAU / 512.0), 2.0 * cos(z * TAU / 512.0)) * smoothstep(0.0, 25.0, entry);
 }
 float noise_at(vec3 p) {
     return texture(grain, p).r;
@@ -82,7 +82,7 @@ void fragment() {
     }
     // Fade the outer banks through the edge of a measured volume.
     // Only trace both fields in the narrow overlap.
-    if (measured_gain >= .24) {
+    if (measured_gain >= .48) {
         COLOR=cloud;
     } else {
     // Intersect a finite cylinder containing the meandering luminous bank.
@@ -105,15 +105,15 @@ void fragment() {
             float cycle=p.z/512.;
             vec2 cross_section = p.xy - center(p.z,entry);
             cross_section.y *= 1.22;
-            // Two broken banks spiral slowly through the bend. The breaks let
+            // The banks change inclination without rotating around the eye. Gaps let
             // distant stars show through, even when looking into a wall.
             float radius = length(cross_section);
             vec2 axis = cross_section/max(radius,0.01);
-            float along = cycle*TAU*3.+phase;
+            float along = phase + .29 * sin(cycle*TAU);
             float ridge_angle = dot(axis,vec2(cos(along),sin(along)));
             float ridges = smoothstep(.28,.91,abs(ridge_angle+.17));
             float open_end = .5-.5*cos(cycle*TAU*4.);
-            float inner = 10.9 + 2.8*ridge_angle + 2.4*cos(cycle*TAU*7.+phase) + 9.5*open_end;
+            float inner = 14.0 + 3.2*ridge_angle + 2.1*cos(cycle*TAU*3.+phase) + 6.0*open_end;
             float coarse = noise_at(vec3(p.xy*.013,cycle*7.)+vec3(0.27,0.41,phase)+wind*.48);
             float knot = noise_at(vec3(p.xy*.006,cycle*3.)+vec3(phase,.18,.73));
             float bank = radius-inner-(coarse-.5)*16.0-(knot-.5)*18.;
@@ -123,7 +123,7 @@ void fragment() {
                 vec3 grain_pos=vec3(p.x*.050+cycle*5.,p.y*.057,cycle*18.);
                 float filament=noise_at(grain_pos+vec3(coarse*.31,phase,coarse*.16)+wind);
                 float detail=noise_at(grain_pos*3.+vec3(phase,.24,.81)-wind*1.4);
-                float density=envelope*smoothstep(.28,.76,filament*.62+coarse*.38)*smoothstep(.26,.67,knot+.08*ridges)
+                float density=envelope*smoothstep(6.,24.,length(p-eye))*smoothstep(.28,.76,filament*.62+coarse*.38)*smoothstep(.26,.67,knot+.08*ridges)
                     *(.50+.82*detail);
                 float ribbon=noise_at(vec3(.027*p.x+.014*p.y+cycle*3.,.028*p.y+coarse*.24,cycle*8.+phase)+wind*.56);
                 float thread=smoothstep(.25,.88,ribbon)*(1.-smoothstep(.12,.31,abs(filament-.52)));
@@ -141,7 +141,7 @@ void fragment() {
             }
         }
     }
-    float banks = (1. - cloud.a) * (1. - smoothstep(0.,.24,measured_gain));
+    float banks = (1. - cloud.a) * (1. - smoothstep(0.,.48,measured_gain));
     float opacity = cloud.a + banks * (1. - transmit);
     COLOR=vec4((cloud.rgb * cloud.a + banks * sum)/max(opacity,.001),opacity);
     }
