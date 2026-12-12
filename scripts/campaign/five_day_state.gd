@@ -127,6 +127,7 @@ func select_chapter(day:int)->bool:
     # Old saves have no earlier chapters. Day one is always reconstructible.
     state=slots[str(day)].duplicate(true) if _valid_chapter(day) else _first_morning()
     state["chapter_saves"]=slots
+    _restore_entrusted_mail()
     if save():return true
     state=previous
     return false
@@ -237,6 +238,12 @@ func may_extract(expected_token:String)->bool:
     if not step.has("when"):return true
     var choice:Dictionary=state.events[current_id()].choices.get("2",{})
     return choice.get("choice",state.flags.get(step.when.key,""))==step.when.value
+
+# Older saves only tracked the handoff as a conversation step. The envelope
+# stays in Anne's bag even when another piece of mail is in her hand.
+func _restore_entrusted_mail()->void:
+    var letter:Dictionary=state.events.maya_private
+    if int(letter.step)==1 and not letter.done:letter.collected=true
 
 func _restore_mail_decisions()->void:
     for id:String in ["cat_letter","old_quarrel"]:
@@ -389,6 +396,7 @@ func submit(expected_token:String,answer:Dictionary,place:String)->String:
         return last_error
     var progress:Dictionary=state.events[id]
     progress.choices[str(int(progress.step))]=answer.duplicate(true)
+    if expected_token=="maya_private:0":progress.collected=true
     if expected_token=="radio:3" and work(id).get("radio_tuned",false):
         progress.choices[str(int(progress.step))].radio_tuned = true
     if step.kind=="talk" and answer.has("heard_mail"):
@@ -665,6 +673,7 @@ func load_journey()->bool:
         if state.evidence.has("ingredients"):
             state.evidence.ingredients=event("recipe").steps[1].gives.ingredients
         _restore_mail_decisions()
+        _restore_entrusted_mail()
         for day:String in state.attic:state.attic[day]=state.attic[day].map(func(value:Variant):return int(value))
         Photos.restore_earned(state)
         state["location"]=str(state.get("location","post_office"));state["room"]=clampi(int(state.get("room",0)),0,1)
