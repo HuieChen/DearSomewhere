@@ -138,20 +138,27 @@ static func fastened_path(unwound:float)->PackedVector2Array:
     return path
 
 static func _loose_bend(start:Vector2,end:Vector2,length:float)->PackedVector2Array:
-    var normal:=Vector2(.86,.51)
-    var middle:=(start+end)*.5
-    var arc:=Curve2D.new()
-    arc.add_point(start)
-    arc.add_point(end)
     var low:=0.0
     var high:=length
-    for iteration in 10:
-        var bend:=normal*(low+high)*.5
-        arc.set_point_out(0,(middle-start)*.66+bend)
-        arc.set_point_in(1,(middle-end)*.66+bend)
-        if arc.get_baked_length()<length:low=(low+high)*.5
-        else:high=(low+high)*.5
-    return arc.get_baked_points()
+    var best:=PackedVector2Array()
+    for i in range(SAMPLES+1):
+        best.append(start.lerp(end,float(i)/SAMPLES))
+    if length<=start.distance_to(end)+.01:return best
+    var samples:=best.duplicate()
+    # Measure the same vertices that are painted, including when the bend doubles back.
+    for iteration in 14:
+        var amount:=(low+high)*.5
+        var bend:=Vector2(.86,.51)*amount
+        var first:=start.lerp(end,.33)+bend
+        var second:=end.lerp(start,.33)+bend
+        for i in range(SAMPLES+1):
+            var t:=float(i)/SAMPLES
+            samples[i]=start.bezier_interpolate(first,second,end,t)
+        if path_length(samples)<=length:
+            low=amount
+            best=samples.duplicate()
+        else:high=amount
+    return best
 
 static func draw_fastening(canvas:Control,atlas:Texture2D,paper:Texture2D,fastened:PackedVector2Array,opacity:float)->void:
     var tint:=Color(1,1,1,opacity)
@@ -166,11 +173,20 @@ static func paid_strand(fastened:PackedVector2Array,free:PackedVector2Array,grip
     var paid:=maxf(0.0,wrapped_length-path_length(fastened))
     if paid<.01:return free
     var distal:=free.slice(grip)
+    var total:=paid+free_length
+    var distal_length:=path_length(distal)
+    if distal_length>total:
+        distal=_remaining_leg(distal,total/distal_length)
+        distal_length=path_length(distal)
     var start:=fastened[-1]
-    var held:=free[grip]
-    var length:=maxf(start.distance_to(held),paid+free_length-path_length(distal))
-    var fibres:=_loose_bend(start,held,length)
-    for i in range(1,distal.size()):fibres.append(distal[i])
+    var reach:=maxf(0.0,total-distal_length)
+    var hand:=distal[0]-start
+    var held:=start+hand.limit_length(reach)
+    # Once the exposed fibre is taut, the pointer can still turn the knot.
+    # Keep the tail's shape and move it with the held point instead of stretching it.
+    var fibres:=_loose_bend(start,held,reach)
+    var shift:=held-distal[0]
+    for i in range(1,distal.size()):fibres.append(distal[i]+shift)
     if slip>0.0:
         var away:=(free[-1]-PIVOT).normalized()
         for i in fibres.size():

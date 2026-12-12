@@ -153,20 +153,23 @@ func _draw_supported_texture(texture: Texture2D, rect: Rect2, tint := Color.WHIT
 func _fried_egg() -> void:
 	var cooked: float = clampf(float(thermal.get("egg_white_set", thermal.get("cooked", 0.0))), 0.0, 1.0)
 	var yolk_set: float = clampf(float(thermal.get("egg_yolk_set",0.0)),0,1)
-	var brown: float = maxf(float(thermal.get("brown", [0.0, 0.0])[0]), float(thermal.get("brown", [0.0, 0.0])[1]))
-	var burnt: float = maxf(float(thermal.get("char", [0.0,0.0])[0]),float(thermal.get("char", [0.0,0.0])[1]))
+	var face := CookingAppearance.surface(definition,heat,thermal,coating)
+	var brown: float = face.browned
+	var burnt: float = face.charred
 	var outline := Color("e0cb8f",0.22 + cooked*0.6).lerp(Color("ae6a35"),brown).lerp(Color("342820"),burnt)
 	var white := Color("e4ddbc",0.24 + cooked*0.76).lerp(Color("fff0d4"),cooked).lerp(Color("e0bb7a"),brown*0.48).lerp(Color("66513a"),burnt*0.75)
-	var edge := PackedVector2Array([
-		Vector2(-36, -3), Vector2(-32, -14), Vector2(-19, -17), Vector2(-13, -23),
-		Vector2(1, -19), Vector2(12, -22), Vector2(25, -14), Vector2(35, -8),
-		Vector2(31, 5), Vector2(36, 12), Vector2(20, 17), Vector2(7, 15),
-		Vector2(-5, 20), Vector2(-18, 14), Vector2(-31, 13)
-	])
-	draw_colored_polygon(edge, outline)
-	var inside := PackedVector2Array()
-	for point in edge: inside.append(point * 0.92 + Vector2(0, -1))
-	draw_colored_polygon(inside, white)
+	if _white_edge.is_empty(): _build_egg_outline()
+	_egg_layer(_white_edge,outline)
+	_egg_layer(_white_inner,white)
+	if int(thermal.get("contact_face",0)) == 1:
+		# The yolk shows faintly through unset albumen on the reverse.
+		_egg_oval(Vector2(3,-2),Vector2(14,10),Color("e2ac51",lerpf(.55,.1,cooked)))
+		var crust := Color("a45b2c", brown*.66).lerp(Color("483423"),burnt)
+		_egg_oval(Vector2(-22,-6),Vector2(5,2.5),crust)
+		_egg_oval(Vector2(-14,-10),Vector2(1.7,1.3),crust)
+		_egg_oval(Vector2(21,7),Vector2(3.5,1.8),crust)
+		_egg_oval(Vector2(15,10),Vector2(1.4,1.1),crust)
+		return
 	_egg_oval(Vector2(4, -1), Vector2(15, 11), Color("ad7334", 0.42))
 	_egg_oval(Vector2(3, -4), Vector2(13, 11 - yolk_set*1.5), Color("eaa331").lerp(Color("eec966"),yolk_set).lerp(Color("79532e"),burnt*0.6))
 	_egg_oval(Vector2(-1, -8), Vector2(4, 2), Color("fff0ae", 0.7-yolk_set*0.5))
@@ -176,12 +179,31 @@ func _fried_egg() -> void:
 			if p.distance_to(Vector2(3,-4)) > 16:
 				_egg_oval(p,Vector2(2.4,1.4),Color(1,0.96,0.8,cooked*0.4))
 
+static var _white_edge := PackedVector2Array()
+static var _white_inner := PackedVector2Array()
+
+static func _build_egg_outline() -> void:
+	# Smooth the original lobes once. The front and reverse use the same rim.
+	var rim := PackedVector2Array([
+		Vector2(-36,-3), Vector2(-32,-13), Vector2(-19,-16), Vector2(-11,-21),
+		Vector2(3,-19), Vector2(13,-20), Vector2(25,-14), Vector2(35,-7),
+		Vector2(33,3), Vector2(29,12), Vector2(18,16), Vector2(8,15),
+		Vector2(-5,19), Vector2(-19,15), Vector2(-31,11)
+	])
+	for i in rim.size():
+		for j in 5:
+			var p := rim[i].cubic_interpolate(rim[(i+1)%rim.size()],rim[i-1],rim[(i+2)%rim.size()],j/5.0)
+			_white_edge.append(p)
+			_white_inner.append(p*.938+Vector2(0,-.85))
+
+func _egg_layer(points: PackedVector2Array, color: Color) -> void:
+	draw_colored_polygon(points,color)
+	draw_polyline(points+PackedVector2Array([points[0]]),color,.68,true)
+
 func _egg_oval(center: Vector2, radii: Vector2, color: Color) -> void:
 	var points := PackedVector2Array()
-	for index in 24:
-		var angle := TAU * index / 24.0
-		points.append(center + Vector2(cos(angle) * radii.x, sin(angle) * radii.y))
-	draw_colored_polygon(points, color)
+	for i in 28: points.append(center + Vector2.from_angle(TAU*i/28.0)*radii)
+	_egg_layer(points,color)
 
 func _draw_egg_fissure(rect: Rect2) -> void:
 	var c := rect.get_center()

@@ -265,42 +265,49 @@ func _counter_exchange(day:int)->Array:
             return [{"speaker":"Mossner","zh":"待认领格里还有一张贺卡。掀开听听？","en":"There’s a card left in the unclaimed tray. Open it and have a listen?"}]
     return []
 
-func _morning_words(day:int)->Array:
-    var turns:Array
+# The question on the paper is Anne's first line. Only a completed exchange
+# goes in the journal, in the same save as the handoff.
+const COUNTER_QUESTIONS := {
+    1:["外婆也坐这儿吗？","Was this her seat?"],
+    2:["缺了一件呢？","What if one’s missing?"],
+    3:["搬过两次呢？","Moved twice?"],
+    4:["要是改主意了呢？","Second thoughts?"],
+    5:["你还记得曲子吗？","Remember the tune?"]
+}
+
+func _counter_reply(day:int)->Array:
     match day:
-        2:
-            turns=[
-                {"speaker":"Mossner","zh":"这封怎么又回来了？昨天的回执还在，签名倒是叫人一眼就能认出来。还有，压坏的包裹先别拆。","en":"Back already? I still have yesterday’s receipt. I’d know that signature anywhere. Oh, and leave any dented parcels sealed."},
-                {"speaker":"Anne","zh":"等收件人来了，一起看？","en":"Wait till the person it’s for can look with me?"},
-                {"speaker":"Mossner","zh":"对，先问人家一声。照清单一件件摆，缺哪件，那格就空着。","en":"Yes. Ask them first. Lay the pieces out against the list. If something’s missing, leave that space empty."}]
-        3:
-            turns=[
-                {"speaker":"Mossner","zh":"要转寄的这封，你看，旧签底下还压着存根。你外婆说，它跟迁址簿里的号码是一对，丢不得。","en":"See the stub under the old label on this one? Your grandma always saved those. She said every number had a twin in the change-of-address book."},
-                {"speaker":"Anne","zh":"要是同一个人搬过两回呢？","en":"What if they moved twice?"},
-                {"speaker":"Mossner","zh":"上回我也碰上过。两个地址都没错，就差了一个星期。幸亏我又看了一眼重投的日子。","en":"Happened to me once. Both addresses were right, just a week apart. Good thing I checked the date it went back out."}]
-        4:
-            turns=[
-                {"speaker":"Mossner","zh":"你瞧这封退件，邮戳都快褪了。","en":"Look at the postmark on this old letter. It’s nearly faded away."},
-                {"speaker":"Anne","zh":"隔了这么久，写信的人还想寄吗？","en":"After all this time, do you think they still want it sent?"},
-                {"speaker":"Mossner","zh":"先搁我这儿吧。等你见着写信的人，问问他还想不想寄。","en":"Leave it here with me. When you see the person who wrote it, ask if they still want to send it."}]
-        5:
-            turns=[
-                {"speaker":"Mossner","zh":"待认领格里那张卡，一打开就有音乐。你还记得那段调子吗？","en":"Remember the card that plays a tune when you open it? It’s still in the unclaimed tray."},
-                {"speaker":"Anne","zh":"要是有人认得那首曲子呢？","en":"What if I meet someone who knows the tune?"},
-                {"speaker":"Mossner","zh":"让人家哼两句，你回来听听像不像。要真是做卡的人，再问问这卡是送谁的。","en":"Ask them to hum a bit. You can listen to the card again here. If they made it, find out who it was for."}]
         1:
-            return journey.event("grandmother").steps[0].turns
-        _:
-            return []
-    if day==3:
-        turns.push_front({"speaker":"Mossner","zh":"先瞧瞧艾琳这封。地址早不用了，信封上还留着一行小字。","en":"Look at Irene’s first. That address is long gone, but there’s still a line of writing on the envelope."})
-        turns.append({"speaker":"Mossner","zh":"转寄的事办妥了，你上阁楼看看。那只写着「给将来的我」的信封，你外婆留了话，说你可以拆。","en":"After you’ve taken care of the forwarding, have a look upstairs. The envelope marked ‘For my future self’ — your grandma left word you could open it."})
-        turns.append({"speaker":"Anne","zh":"有些信封上，墨都掉光了。那还能看出什么吗？","en":"What about an envelope where the ink’s worn away? Is there anything left to see?"})
-        turns.append({"speaker":"Mossner","zh":"把纸角迎着光抬一抬。墨会掉，笔尖压下去的印子还在。","en":"Lift a corner towards the light. The ink can go, but the marks the pen pressed into the paper stay."})
-    elif day==4:
-        turns.append({"speaker":"Anne","zh":"我先去趟书店吧。昨天 Maya 把节目单收起来的时候，我还有句话没问出口。","en":"I’ll stop by the bookshop first. There was something I didn’t get to ask Maya before she put the programme away yesterday."})
-    elif day==5:
-        turns.append({"speaker":"Anne","zh":"我记着那段调子。先去社区中心看看吧，南星那封回信也寄出去好几天了。","en":"I remember the tune. I’ll stop by the community centre first. It’s been a few days since we posted Star South’s reply."})
+            return [
+                {"speaker":"Mossner","zh":"嗯。刚替她看店那阵，谁推门进来都要问我一句：「她今天不在啊？」","en":"Yes. For weeks, everyone asked, ‘Is she off today?’"},
+                {"speaker":"Anne","zh":"我今年休学，本来想来收拾她的东西。现在倒想背上她的邮袋，走一趟她走过的路。","en":"I took a year off school. I came to sort her things. Now I want to walk her route."},
+                {"speaker":"Mossner","zh":"那你可得多带支笔。她出门带一支，回来也带一支。十回有九回，带回来的是别人的。","en":"Take a spare pen. She’d leave with one and come home with someone else’s."}]
+        2:
+            return [
+                {"speaker":"Mossner","zh":"那格就空着。上回我挪了一件去补，数到最后，倒像是少了只箱子。","en":"Leave its space empty. I shifted everything along once. By the end it looked as though we’d lost a whole crate."}]
+        3:
+            return [
+                {"speaker":"Mossner","zh":"上回我也碰上过。两个地址都没错，就差了一个星期。幸亏我又看了一眼存根上重投的日子。","en":"Both were right, a week apart. The date on the stub settled it."}]
+        4:
+            return [
+                {"speaker":"Mossner","zh":"那就把信还回去。有人写完信，往邮筒里一塞，心里就好受了。","en":"Then we give it back. Sometimes just dropping a letter in the box is enough."},
+                {"speaker":"Anne","zh":"走到下一个街口，又想追回来？","en":"And by the next corner you want it back?"},
+                {"speaker":"Mossner","zh":"嗯。你外婆走头一段路，特意走得慢。","en":"Mm. Your grandma always took that first block nice and slow."}]
+        5:
+            return [
+                {"speaker":"Mossner","zh":"前半段会。后半段我一哼，就拐到邮局门铃上去了。","en":"The first half. Somewhere in the middle I always end up humming the post office doorbell."},
+                {"speaker":"Anne","zh":"那我找人接着哼。听听从哪儿开始跑调的。","en":"I’ll get someone to finish it. Let’s see where you go off key."}]
+    return []
+
+func _morning_words(day:int)->Array:
+    var turns:=_counter_exchange(day).duplicate()
+    var asked:bool=journey.state.flags.get("counter_question_%d"%day,false)
+    if day==1:
+        asked=journey.state.events.grandmother.choices.get("0",{}).get("asked_mossner",false)
+    if asked:
+        var question:Array=COUNTER_QUESTIONS[day]
+        turns.append({"speaker":"Anne","zh":question[0],"en":question[1]})
+        turns.append_array(_counter_reply(day))
     return turns
 
 func _morning_transcript(english:bool,marks:Dictionary={})->String:
@@ -313,13 +320,17 @@ func _morning_transcript(english:bool,marks:Dictionary={})->String:
             lines.append(str(turn.speaker)+"\n"+str(turn.en if english else turn.zh))
     return "\n\n".join(lines)
 
-func _finish_briefing()->bool:
+func _finish_briefing(asked:bool=false)->bool:
     var had_briefings:bool=journey.state.has("briefings")
     var previous:Dictionary=journey.state.get("briefings",{}).duplicate()
     var marks:=previous.duplicate()
     marks[str(int(journey.state.day))]=true
     journey.state.briefings=marks
+    var question_key:="counter_question_%d"%int(journey.state.day)
+    var flags:Dictionary=journey.state.flags.duplicate()
+    if asked:journey.state.flags[question_key]=true
     if not journey.save_with_mark("briefing"):
+        journey.state.flags=flags
         if had_briefings:journey.state.briefings=previous
         else:journey.state.erase("briefings")
         return false
@@ -1192,6 +1203,11 @@ func _round_conversation(id:String)->Array:
 func _resident_after_work(id: String) -> Array:
     var local_news:=_round_conversation(id)
     if not local_news.is_empty():return local_news
+    var story:=_after_work_story(id)
+    if story.is_empty() or journey.state.get("heard_town_news",{}).has(_news_key(id,story[0].zh)):return []
+    return story
+
+func _after_work_story(id:String)->Array:
     var events: Dictionary = journey.state.events
     match id:
         "chef":
@@ -1482,6 +1498,42 @@ func _last_informed_witness(token:String,heard:Array)->String:
         if _recognizes_letter(token,str(heard[i])):return str(heard[i])
     return ""
 
+# A first miss draws attention to something already on the outside.
+# Only LETTER_REFERRALS are eyewitness accounts that belong on the map.
+const SECOND_LOOK := {
+    "mayor:1":["这爪子可真够大的。戳上那行小字，你念念看？","That’s quite a paw! Can you read the little words on the stamp?"],
+    "offer:1":["这么大的‘恭喜你’，差点把角落里那支笔给看漏了。谁会先注意到它呀？","That big ‘Congratulations’ nearly made me miss the pen in the corner. Who’d spot that first?"],
+    "returned_mayor:1":["名字涂掉了，爪印倒清楚。昨天签收那张，还在你手上吗？","The name’s gone, but the paw’s clear. Still got yesterday’s receipt?"],
+    "cat_letter:1":["别拿袖子蹭。蜡里那根毛要是掉了，就只剩个爪印啦。","Careful with your sleeve. Lose that hair in the wax and all you’ve got is a paw print."],
+    "food_application:1":["这纸角可把我看饿了。撕下来以前，旁边还排着什么菜呀？","That scrap’s making me hungry. What else was on the menu before it tore?"],
+    "cici_forward:2":["这回贴了新门牌。你上次见她，是去给谁送信来着？","A fresh address label. Who were you delivering to the last time you saw her?"],
+    "war_letter:2":["这门牌是老的。得找个还记得街上没换号那会儿的人。","That number’s from the old days. Who was around before they renumbered the street?"],
+    "blank:1":["‘老地方’……我也常这么写。得是每星期都碰头的人才看得懂。","‘The usual place’… I write that too. Only makes sense to someone I see every week."],
+    "anonymous:1":["在巷子里看晚霞，屋檐总把云切成一条条的。哪儿能看见一整片呢？","In the lanes the rooftops cut the clouds into strips. Where could you see the whole sky?"],
+    "anonymous:2":["留一份饭不稀奇。都要收摊了还给留着，那得有多熟呀。","Saving a meal is one thing. Keeping it till closing? They must know each other well."],
+    "anonymous:3":["擦牌还得铺块布？我们打完牌，在裤腿上蹭两下就收了。","A cloth just for the cards? We wipe ours on our trousers and put them away."],
+    "old_quarrel:1":["两个字母挤在邮戳边上。光认出一个，恐怕还得问另一个。","Two initials beside the postmark. If you find one of them, ask about the other."],
+    "visible:1":["办音乐交流也得填申请呀？我还以为带上琴就能去呢。","You have to apply for the music exchange? I thought you just turned up with an instrument."],
+    "solmere:1":["全镇都能看？那得找张谁路过都能停下来读两行的桌子。","For the whole town? You’d need a table where anyone passing could stop and read a line or two."],
+    "rae:1":["节目单上写的都是上台的人。那天在底下听的人呢？","The programme lists the performers. What about the people who came to listen?"],
+    "music_home:2":["找小浣熊？面包边一响，它耳朵就竖起来。还记得那袋面包在哪儿找着的吗？","Looking for Raccoon? His ears perk up at a bread bag. Remember where you found that bag?"]
+}
+
+const LOCAL_REPLIES := {
+    "闹闹":["我跟人下棋，认得出谁爱走哪一步。这封可猜不着。","I can tell who I’m playing by their opening move. This one beats me."],
+    "尘缘":["哎，先别搁这儿，杯底有水。认不出来，还是你收好吧。","Oh, mind the wet ring under my cup. I can’t place this one."],
+    "BEETMAN":["我手上全是泥，就这么看吧。唔，没见过。","Dirt all over my hands. Hold it there… No, I haven’t seen it."],
+    "Maya":["我这儿只有借书人的字迹。光凭这点儿，我可不敢替人认。","I know the handwriting on my loan slips. I wouldn’t risk a guess from this."],
+    "咸鱼":["唔，认不出。你拿高点，我手上全是油。","Can’t place it. Hold it up a bit, I’ve got grease on my hands."],
+    "cici":["等一下，我翻过来瞧瞧。唔……还给你，边角我可一点都没折哦。","Let me see the back. Hmm… Here you go. Look, I didn’t bend a single corner!"],
+    "Xanni":["我连唱片翻个面都认得。这封嘛，正反两面都难住我了。","I can tell a record by its B-side. This one’s got me stumped on both sides."],
+    "Arthur":["猜错一步棋还能悔。信可不敢替人乱收。","I can take back a bad move. Can’t do that with somebody else’s mail."],
+    "冥冥":["先收好，菜筐底下漏水呢。这里头可没我的信。","Keep that clear of the dripping crates. No mail for me there."],
+    "Rae":["风大，捏紧点。这封我认不出。","Hold tight, the wind’s picking up. I don’t know this one."],
+    "Theo":["能哼出来的我倒记得住。这个……我帮不上忙了。","If I can hum it, I remember it. This one’s beyond me."],
+    "夏透明":["我可不敢靠抽牌给人送信。你还是留着它吧。","I wouldn’t trust a card draw with someone’s post. Better hang on to it."]
+}
+
 func _referral_words(token:String,person:String)->Array:
     if token=="blank:1" and person=="咸鱼":
         var inspection:Dictionary=journey.state.events.blank.choices.get("0",{})
@@ -1490,7 +1542,11 @@ func _referral_words(token:String,person:String)->Array:
         return ["环镇线的票呀。周三有个熟客总是下车就往我这儿走。","The town loop. One of my regulars comes straight here from that stop on Wednesdays."]
     var local:Array=LETTER_REFERRALS.get(token,{}).get(person,[])
     if not local.is_empty():return local
-    return ["这个我没见过。信封能再给我看一下吗？……还是认不出来。","I haven’t seen that one. Let me look again. … No, I don’t recognise it."]
+    if person=="Siri":return ["Siri 嗅了嗅信封，把它推回 Anne 手边。","Siri sniffs the envelope and nudges it back into Anne’s hand."]
+    var saved:Dictionary=journey.work(token.get_slice(":",0))
+    if _heard_referrals(token,saved).is_empty() and SECOND_LOOK.has(token):
+        return SECOND_LOOK[token]
+    return LOCAL_REPLIES.get(person,["这封我认不出。别拆，留给收信的人吧。","I can’t place it. Let’s leave it sealed for whoever it’s for."])
 
 func round_question()->String:
     var token:String=journey.token()
@@ -1526,6 +1582,7 @@ func map_letter_notes()->Array[String]:
         var heard:Array=_heard_referrals(journey.token(),journey.work(journey.current_id()))
         for i in range(heard.size()-1,-1,-1):
             var person:String=heard[i]
+            if not _recognizes_letter(token,person):continue
             var words:Array=_referral_words(token,person)
             var line:=_map_quote(person,host._tr(words[0],words[1]))
             if line not in notes:notes.append(line)
@@ -1683,7 +1740,13 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
         turns=variant.turns
     var question:Array=current.get("optional_question",[])
     var extra:Array=[]
-    if not question.is_empty():
+    var first_handoff:bool=journey.token()=="grandmother:0" and current.speaker=="Mossner" and not current.get("ambient",false)
+    var counter:bool=first_handoff or current.get("briefing",false)
+    if counter:
+        var day:=int(journey.state.day)
+        question=COUNTER_QUESTIONS[day]
+        extra=_counter_reply(day)
+    elif not question.is_empty():
         extra=turns.filter(func(turn:Dictionary):return turn.get("asked_line",false))
         turns=turns.filter(func(turn:Dictionary):return turn.get("round_line",false))
     var new_details:Array[String]=[]
@@ -1716,7 +1779,7 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
     # Keep Anne and the resident visible through replies and language changes.
     dialogue.configure(first.speaker,first.text,[],"courier_source.jpg",portrait)
     dialogue.set_text_rate(host.preferences.text_rate())
-    if journey.token()=="grandmother:0" and not current.get("ambient",false) and current.speaker=="Mossner":
+    if first_handoff:
         var handoff:=DailyDesk.new()
         handoff.name="PersonalLetterHandoff"
         UI.place(handoff,dialogue,Rect2(0,0,1600,900))
@@ -1740,7 +1803,7 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
         card_sound.play()
         host.sound.focus_story_recording(card_sound)
     dialogue.set_meta("campaign_page",0)
-    var cursor:Dictionary={"language":dialogue.locale,"group":0,"part":0}
+    var cursor:Dictionary={"language":dialogue.locale,"group":0,"part":0,"asked":false}
     var ask:Button
     if not extra.is_empty():
         # The existing advance arrow always continues the delivery. Asking is
@@ -1750,6 +1813,8 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
             if dialogue._locked or dialogue._closing or button.disabled:return
             button.disabled=true
             button.hide()
+            cursor.asked=true
+            if first_handoff:dialogue.get_node("PersonalLetterHandoff").hide()
             for language:String in ["zh","en"]:
                 pages[language]=_dialogue_pages(extra,language)
             var first_extra:Dictionary=pages[dialogue.locale][0]
@@ -1794,8 +1859,9 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
         var localized:Array=pages[cursor.language]
         if index>=localized.size():
             var error:=""
+            var asked_mossner:bool=counter and cursor.asked
             if current.get("briefing",false):
-                if _finish_briefing():return
+                if _finish_briefing(asked_mossner):return
                 error=journey.last_error
             elif current.has("revisit"):
                 if journey.finish_rae_memory(int(current.revisit)):
@@ -1838,6 +1904,7 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
             elif current.get("ambient",false):dialogue.finish();return
             else:
                 var answer:={"heard":true}
+                if asked_mossner:answer["asked_mossner"]=true
                 if not new_details.is_empty():answer["heard_mail"]=new_details
                 error=complete(expected,answer,str(current.place))
                 if error.is_empty():return
@@ -1872,6 +1939,9 @@ func _dialogue_pages(turns:Array,language:String)->Array:
         var who:String=entry.speaker_en if language=="en" else entry.speaker
         var parts:Array=supply.paginate([{"speaker":who,"text":entry.text}],language)
         for part:int in parts.size():
+            # A separator between consecutive turns can land on a page edge.
+            # It must not consume a third line in a two-line dialogue box.
+            parts[part].text=str(parts[part].text).strip_edges()
             parts[part].group=group
             parts[part].part=part
         result.append_array(parts)

@@ -20,6 +20,51 @@ var _sampled := false
 var _impact_cooldown := 0.0
 var _base_art_scale := Vector2.ZERO
 var _response_elapsed := 0.0
+var turning := false
+var _flight := 0.0
+var _flight_time := 0.0
+var _turned := false
+var _launch_y := 0.0
+var _roll_scale := 1.0
+var _apex := 0.0
+
+func turn_over(world, speed: float) -> void:
+	if turning or freeze or not world.pan.contains(position): return
+	# Launch the actual piece. Its weight and damping affect the arc.
+	var rise := clampf(248.0+speed*.16-mass*38.0,220.0,320.0)
+	var cross_speed := clampf((world.pan.point(Vector2(810,580)).x-position.x)*.35,-32,32)
+	var launch := Vector2(cross_speed,-rise)
+	turning = true
+	_turned = false
+	_flight = 0.0
+	_launch_y = position.y
+	_apex = 0.0
+	_flight_time = clampf(2.0*rise/(980.0+rise*linear_damp*.55),.31,.58)
+	sleeping = false
+	apply_central_impulse((launch-linear_velocity)*mass)
+	apply_torque_impulse(mass*410.0*signf(cross_speed+0.001))
+
+func _roll(world, dt: float) -> float:
+	if not turning: return 1.0
+	_flight += dt
+	_apex = maxf(_apex,_launch_y-position.y)
+	var progress := minf(_flight / _flight_time,1.0)
+	if world._held == self or get_meta("plated",false) or get_meta("on_board",false):
+		turning = false
+		return 1.0
+	if not _turned and progress >= .5:
+		if _apex < 5.0:
+			# A stack or a lid can block the actual toss.
+			turning = false
+			return 1.0
+		_turned = true
+		world.reactions.stir(self,0.0,true)
+	if progress >= 1.0 or (_turned and linear_velocity.y >= -1 and get_colliding_bodies().has(world.pan.rigid)):
+		turning = false
+		return 1.0
+	# Orthographic view of a rolling slice. Preserve the original thickness
+	# and the collision shape even at the instant the other side is revealed.
+	return sqrt(1.0-.94*pow(sin(PI*progress),2))
 
 func set_pickup_scale(value: Vector2) -> void:
 	_base_art_scale = value
@@ -130,7 +175,7 @@ func advance_feedback(dt: float, velocity: Vector2, pressure: float) -> void:
 		else:
 			var deform := Vector2.ONE
 			if has_meta("thermal"): deform = preload("res://modules/restaurant/domain/food_thermal.gd").shape(get_meta("thermal"),definition)
-			art.scale = _base_art_scale * deform
+			art.scale = _base_art_scale * deform * Vector2(1.0, _roll_scale)
 
 func _physics_process(delta: float) -> void:
 	var world = get_parent().get_parent() if get_parent() else null
@@ -144,6 +189,7 @@ func _physics_process(delta: float) -> void:
 		velocity = ((global_position - _previous_position) / dt).limit_length(900.0) if _sampled else Vector2.ZERO
 	_previous_position = global_position
 	_sampled = true
+	_roll_scale = _roll(world,dt)
 	advance_feedback(dt, velocity, float(world.squeeze_pressure) if held and world._squeezing else 0.0)
 	if not board_settling: return
 	if not get_meta("on_board", false):

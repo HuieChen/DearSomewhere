@@ -192,7 +192,7 @@ func _run() -> void:
 	_mouse(overlap_point, "up")
 	game.world.audio.muted = true
 	await create_timer(0.14).timeout
-	game.queue_free()
+	if not await preload("res://tests/kitchen_legacy/truck_test_teardown.gd").retire(game,self): failures.append("sound device still holds a kitchen voice")
 	await process_frame
 	for failure in failures: push_error(failure)
 	print("%s: spatula input and physics, %d checks" % ["PASS" if failures.is_empty() else "FAIL", checks])

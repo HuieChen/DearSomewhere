@@ -66,6 +66,7 @@ func run() -> void:
 			fails.append("tool or pot identity "+str(index+1))
 			break
 		cycles+=1
+	if not await preload("res://tests/kitchen_legacy/truck_test_teardown.gd").retire(kitchen,self): fails.append("sound device still holds a kitchen voice")
 	var result:={"completed":cycles,"target":100,"failures":fails,"elapsed_seconds":(Time.get_ticks_usec()-start)*.000001,"physics_hz":Engine.physics_ticks_per_second}
 	print("SPATULA_CYCLES "+JSON.stringify(result))
 	FileAccess.open(out.path_join("cycles.json"),FileAccess.WRITE).store_string(JSON.stringify(result))

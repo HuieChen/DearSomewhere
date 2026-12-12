@@ -15,6 +15,11 @@ func _run() -> void:
 	root.add_child(audio)
 	audio.set_process(false)
 	audio.cue_played.connect(func(kind: String, file: String) -> void: events.append({"kind":kind,"file":file}))
+	for surface:String in ["wood","grass","concrete"]:
+		for take:int in range(1,4):
+			var contact:="step_grass_%d.wav"%take if surface=="grass" else "soft_step_%s_%d.wav"%[surface,take]
+			check(audio._streams.has(contact) and audio._streams[contact]!=null,"first movement has its contact decoded: "+contact)
+	check(audio._shots.is_empty(),"warming contacts does not play a footstep")
 	for filename: String in Sound.BEDS:
 		var stream: AudioStream = audio._stream(filename)
 		check(stream != null and stream.get_length() > 25.0, "recorded ambience decodes: " + filename)

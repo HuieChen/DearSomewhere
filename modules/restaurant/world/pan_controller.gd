@@ -472,7 +472,7 @@ func _physics_process(delta: float) -> void:
 		if food.get_meta("enrolled",false) and not contains(food.position) and absf(angle)>0.3: food.set_meta("poured",true)
 
 func _rest_on_curved_side(food: RigidBody2D) -> void:
-	if food.freeze or food==world._held or food.get_meta("plated",false) or food.get_meta("container_location","")=="spoon": return
+	if food.freeze or food==world._held or food.get_meta("plated",false) or food.get_meta("container_location","") in ["spoon","spatula"] or food.get("turning") == true: return
 	var local := local_point(food.position)
 	var x := local.x-809.0
 	var distance := absf(x)
