@@ -2035,6 +2035,14 @@ class TrialStir extends Control:
     var spoon_bowl := Vector2.ZERO
     var distance := 0.0
 
+    func _ready() -> void:
+        get_parent().focus_entered.connect(queue_redraw)
+        get_parent().focus_exited.connect(queue_redraw)
+
+    func _draw() -> void:
+        if not held and get_parent().has_focus():
+            draw_rect(Rect2(Vector2.ZERO,size).grow(-2.0),Color("7555379c"),false,2.0,true)
+
     func _gui_input(event: InputEvent) -> void:
         if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
             if event.pressed:
@@ -2178,11 +2186,13 @@ func _cooking() -> void:
             match count:
                 1: _trial_cooking_target(tool,CUT_FOOD_DRAG,count)
                 2:
-                    tool.add_theme_stylebox_override("hover",StyleBoxEmpty.new())
+                    # The registered keyboard target stays available, but its
+                    # rectangular button paint must not sit behind a moving tool.
+                    tool.self_modulate.a = 0.0
                     var stir := TrialStir.new()
                     stir.name = "StirSpoon"
                     stir.pan = pan
-                    stir.spoon = _kitchen_art(tool,"spoon",Rect2(Vector2.ZERO,tool.size))
+                    stir.spoon = _kitchen_art(stir,"spoon",Rect2(Vector2.ZERO,tool.size))
                     stir.pan_mouth = Rect2(opening.position-tool.position,opening.size)
                     stir.finish_stir = _advance_cooking.bind(count)
                     stir.mouse_default_cursor_shape = CURSOR_POINTING_HAND
