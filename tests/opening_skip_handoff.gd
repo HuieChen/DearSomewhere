@@ -1,5 +1,5 @@
 extends "res://tests/five_day_playthrough.gd"
-## Skip while the first caption is fading out, before the pending text swap.
+## Skip during the address or, with --bookshop, between the two reading pages.
 func run()->void:
     var english:="--english" in OS.get_cmdline_user_args()
     root.unfocusable=true
@@ -16,11 +16,13 @@ func run()->void:
     var deadline:=Time.get_ticks_msec()+22000
     var film:Control
     var first:=""
+    var shop_turn:="--bookshop" in OS.get_cmdline_user_args()
     while Time.get_ticks_msec()<deadline:
         await process_frame
         film=node("OpeningCinematic")
         if not is_instance_valid(film):continue
-        if film._copy.modulate.a>.98 and not film._copy.text.is_empty():first=film._copy.text
+        if shop_turn and film._copy.text!=(film.EN_LINES if english else film.ZH_LINES)[0][0]:continue
+        if film._copy.modulate.a>=.99 and not film._copy.text.is_empty():first=film._copy.text
         if first!="" and film._copy.text==first and film._copy.modulate.a<.99:break
     if not verify(first!="" and Time.get_ticks_msec()<deadline,"first caption started to dissolve"):quit(1);return
     var count:=[0]

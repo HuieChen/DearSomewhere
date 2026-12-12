@@ -72,12 +72,41 @@ func run()->void:
 	verify(night.modulate.a>.08 and night.modulate.a<.65,"twilight between paintings")
 	verify((actor.get_global_transform()*actor.foot).x>810.0,"walk clear of the titles")
 	await shot("02-twilight")
-	await settle(4.1)
+	# Watch the actual moving roll, including photographs and pairs of names.
+	var clear_edges:=true
+	var fades_in:=false
+	var fades_out:=false
+	var legible:=false
+	var watch:=create_timer(4.1)
+	while watch.time_left>0:
+		await process_frame
+		for item:Control in roll.get_children():
+			var rect:=item.get_global_rect()
+			if rect.position.y<Closing.MATTE or rect.end.y>900-Closing.MATTE:
+				if item.modulate.a>.001:clear_edges=false
+			elif item.modulate.a>.99:
+				legible=true
+			elif item.modulate.a>.1 and item.modulate.a<.9:
+				if rect.get_center().y>450:fades_in=true
+				else:fades_out=true
+	verify(clear_edges and legible,"unbroken text and photographs inside the widescreen frame")
+	verify(fades_in and fades_out,"whole credits fade at both edges")
 	await shot("03-signatures")
 	await settle(1.7)
 	await shot("03-dedication")
-	await settle(8.1)
-	verify(node("ClosingTitle")==null and node("StudioCredit").modulate.a>.99 and roll.modulate.a<.01,"standalone studio credit take over the same frame")
+	var held:=0.0
+	var studio:=node("StudioCredit")
+	var fade:=node("ClosingBlack")
+	var limit:=Time.get_ticks_msec()+18000
+	while is_instance_valid(studio) and Time.get_ticks_msec()<limit and held<1.75:
+		await process_frame
+		if not is_instance_valid(studio) or fade.modulate.a>.001:break
+		if studio.modulate.a>.99 and roll.modulate.a<.01:
+			held+=minf(host.stage.get_process_delta_time(),.1)
+		else:held=0.0
+	if not verify(node("ClosingTitle")==null and held>=1.75,"studio appears alone for at least 1.75 s before fade"):
+		quit(1)
+		return
 	verify(night.modulate.a>.99 and not actor.walking and is_instance_valid(actor),"Anne stops at the lookout")
 	verify(actor.foot.x>=road.size.x*.609-2,"reaches the intended bench")
 	await shot("04-title")

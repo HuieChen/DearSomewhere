@@ -5,7 +5,7 @@ extends "res://tests/five_day_playthrough.gd"
 func run()->void:
 	var english:="--qa-language=en" in OS.get_cmdline_user_args()
 	root.unfocusable=true
-	root.size=Vector2i(1280,720)
+	root.size=Vector2i(960,540) if "--compact" in OS.get_cmdline_user_args() else Vector2i(1280,720)
 	root.content_scale_size=Vector2i(1600,900)
 	evidence=evidence.trim_suffix("/")+"/"
 	DirAccess.make_dir_recursive_absolute(evidence)
@@ -44,6 +44,9 @@ func run()->void:
 	var expected:Array=[]
 	var film_script=preload("res://scripts/ui/opening_cinematic.gd")
 	var scenes:Array=film_script.EN_LINES if english else film_script.ZH_LINES
+	var shop:Array=scenes[0]
+	if not verify(shop.size()==2,"two bookshop pages before Solmere"):quit(1);return
+	verify(shop[0].contains("Grandma" if english else "外婆") and shop[1].contains("mayflies" if english else "蜉蝣"),"Anne remembers Grandma’s books before the mayflies")
 	var quoted:String="I’ll be waiting for you." if english else "等你来。"
 	expected.append(quoted)
 	for group:Array in scenes:
@@ -84,8 +87,12 @@ func run()->void:
 			layout[clear_text]=widths
 			verify(copy.get_line_count()==widths.size() and widths.size()<=2 and copy.get_visible_line_count()==widths.size(),"no extra wrapped line: "+clear_text)
 			verify(widths.min()>=widths.max()*.40 and widths.max()<=copy.size.x,"readable line balance: "+clear_text)
-			if layout.size() in [1,2,4,5,6,7,8,9]:
+			if layout.size()<=10:
 				root.get_texture().get_image().save_png(evidence+"caption-%02d.png"%layout.size())
+		if clear_text in shop:
+			var key_prefix:="shop%d_"%shop.find(clear_text)
+			lens[key_prefix+"from"]=lens.get(key_prefix+"from",film._video.scale.x)
+			lens[key_prefix+"to"]=film._video.scale.x
 		if film._loft_scene.modulate.a>.99:
 			lens["loft_from"]=lens.get("loft_from",film._loft_scene.scale.x)
 			lens["loft_to"]=film._loft_scene.scale.x
@@ -154,6 +161,9 @@ func run()->void:
 		verify(float(exposure.get(words,0.0))+.22>=minimum,"full-contrast reading time: "+words)
 	verify(exposure.size()==expected.size(),"every page belongs to the selected language")
 	verify(page_order==expected,"the addressed letter leads into the memories in the selected language")
+	for index in shop.size():
+		var key_prefix:="shop%d_"%index
+		verify(float(lens.get(key_prefix+"to",0))-float(lens.get(key_prefix+"from",0))>.035,"bookshop camera advances during page %d"%(index+1))
 	verify(address_clears_scroll,"both address lines stay above the scroll while Grandma's invitation is readable")
 	for index:int in [0,3,4]:
 		for words:String in scenes[index]:
