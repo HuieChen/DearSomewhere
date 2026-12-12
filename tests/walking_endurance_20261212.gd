@@ -18,7 +18,26 @@ var monitor:FrameMonitor
 var capture_frames:=false
 var kitchen_pressed:=false
 var pointer_pressed:=false
+var failure_capture_taken:=false
 var trail_visits:=0
+func debug_state(label:String)->Dictionary:
+    var w=host.walker if is_instance_valid(host) else null
+    var focused:Control=root.gui_get_focus_owner()
+    var data:Dictionary={"label":label,"phase":phase,"ticks_us":Time.get_ticks_usec(),"visit":visits,"window_focus":root.has_focus(),"unfocusable":root.unfocusable,"view":host.view if is_instance_valid(host) else "none","modal":str(host.modal.name) if is_instance_valid(host) and is_instance_valid(host.modal) else "none","busy":host.busy if is_instance_valid(host) else false,"dismissing":host.get("_modal_dismissing_id") if is_instance_valid(host) else -1,"gui_focus":str(focused.get_path()) if is_instance_valid(focused) else "none","walker":w.get_instance_id() if is_instance_valid(w) else 0,"foot":str(w.foot) if is_instance_valid(w) else "none","target":str(w.target) if is_instance_valid(w) else "none","bounds":str(w.walk_bounds) if is_instance_valid(w) else "none","velocity":str(w.velocity) if is_instance_valid(w) else "none","manual":w.manual_enabled if is_instance_valid(w) else false,"walker_focus":w.get("_window_focused") if is_instance_valid(w) else false,"fresh":w.get("_fresh_movement_keys").duplicate() if is_instance_valid(w) else {},"blocked":w.get("_blocked_movement_keys").duplicate() if is_instance_valid(w) else {},"tool":w.get("_tool_movement_keys").duplicate() if is_instance_valid(w) else {},"A":Input.is_physical_key_pressed(KEY_A),"D":Input.is_physical_key_pressed(KEY_D),"delta":w.get_process_delta_time() if is_instance_valid(w) else 0.0}
+
+    data["process_frames"]=Engine.get_process_frames()
+    data["processing"]=w.is_processing() if is_instance_valid(w) else false
+    data["command"]=w.get("_command") if is_instance_valid(w) else -1
+    var held:Dictionary={}
+    var active:Dictionary={}
+    for code:Key in [KEY_W,KEY_A,KEY_S,KEY_D,KEY_UP,KEY_LEFT,KEY_DOWN,KEY_RIGHT]:
+        held[code]=Input.is_physical_key_pressed(code) if code in [KEY_W,KEY_A,KEY_S,KEY_D] else Input.is_key_pressed(code)
+        var blocked:bool=data.blocked.has(code) and held[code]
+        active[code]=(held[code] or data.fresh.has(code) or data.tool.has(code)) and not blocked
+    data["held"]=held
+    data["raw_axes"]=str(Vector2(float(active[KEY_D] or active[KEY_RIGHT])-float(active[KEY_A] or active[KEY_LEFT]),float(active[KEY_S] or active[KEY_DOWN])-float(active[KEY_W] or active[KEY_UP])))
+    return data
+
 func _initialize()->void:
     for argument:String in OS.get_cmdline_user_args():
         if argument.begins_with("--qa-out="):output=argument.trim_prefix("--qa-out=")
@@ -36,8 +55,10 @@ func ready()->bool:
     return not host.busy
 func key(code:Key,down:bool)->void:
     var event:=InputEventKey.new()
-    event.keycode=code;event.physical_keycode=code;event.pressed=down
+    event.keycode=code;event.physical_keycode=code;event.pressed=down;event.set_meta("qa_synthetic",true)
+    if phase=="resume-short-tap":monitor.note("before-key-%s-%s"%[code,down])
     Input.parse_input_event(event)
+    if phase=="resume-short-tap":monitor.note("parsed-key-%s-%s"%[code,down])
     await process_frame
 func tap(code:Key)->void:
     await key(code,true);await key(code,false);await settle(.45)
@@ -157,6 +178,13 @@ func exercise()->void:
     var before:Vector2=walker.foot
     await tap(code)
     check(walker.foot.distance_to(before)>.01,"short input resumes after paper closes")
+    monitor.note("resume-checked")
+    if walker.foot.distance_to(before)<=.01:
+        FileAccess.open(output+"/resume-failure.json",FileAccess.WRITE).store_string(JSON.stringify(debug_state("failure"),"  "))
+        failure_capture_taken=true
+        phase="failure-capture"
+        await RenderingServer.frame_post_draw
+        root.get_texture().get_image().save_png(output+"/resume-failure.png")
     phase="save"
     host._save()
     check(host.campaign.journey.has_save() and host.campaign.journey.last_error.is_empty(),"isolated campaign persists without a save error")
@@ -247,9 +275,12 @@ func run()->void:
     root.unfocusable=true;Engine.max_fps=60
     monitor=FrameMonitor.new();monitor.owner_tree=self;root.add_child(monitor)
     monitor.open_files(output)
+    root.focus_entered.connect(func():monitor.note("window-signal-focus-entered"))
+    root.focus_exited.connect(func():monitor.note("window-signal-focus-exited"))
     host=load("res://scripts/rebuild/final_playable.gd").new()
     host.allow_display_changes=false;root.add_child(host);host.size=Vector2(1600,900)
     current_scene=host
+    var auditor:=InputAudit.new();auditor.monitor=monitor;root.add_child(auditor)
     await settle(.5)
     root.mode=Window.MODE_WINDOWED;root.size=Vector2i(1920,1080);root.position=Vector2i(-12000,-12000)
     await RenderingServer.frame_post_draw
@@ -277,7 +308,7 @@ func run()->void:
         "checks":checks,"failures":failures,"elapsed_seconds":elapsed,"requested_seconds":seconds,
         "visits":visits,"kitchen_visits":kitchen_visits,"trail_visits":trail_visits,"days":days,"day_languages":day_languages,"time_scale":Engine.time_scale,"renderer":RenderingServer.get_video_adapter_name(),
         "method":"Real wall-time GPU soak, staged chapters, routed engine inputs; separate from native input and new-save story replay",
-        "framebuffer_readbacks_enabled":capture_frames,
+        "framebuffer_readbacks_enabled":capture_frames or failure_capture_taken,"failure_capture_taken":failure_capture_taken,
         "window_size":str(root.size),"render_target_size":str(root.get_texture().get_size()),
         "qa_user_data_dir":OS.get_user_data_dir(),"qa_save_path":host.core.save_path,
         "audio_driver":AudioServer.get_driver_name(),
@@ -288,6 +319,7 @@ func run()->void:
     quit(0 if failures.is_empty() else 1)
 class FrameMonitor extends Node:
     var owner_tree:SceneTree
+    var inputs:FileAccess
     var frames:FileAccess
     var slow:FileAccess
     var log:FileAccess
@@ -296,6 +328,7 @@ class FrameMonitor extends Node:
     var last_phase:="startup"
     var summary:Dictionary={}
     func open_files(folder:String)->void:
+        inputs=FileAccess.open(folder+"/resume-trace.jsonl",FileAccess.WRITE)
         frames=FileAccess.open(folder+"/frames.csv",FileAccess.WRITE)
         slow=FileAccess.open(folder+"/slow-frames.jsonl",FileAccess.WRITE)
         log=FileAccess.open(folder+"/progress.jsonl",FileAccess.WRITE)
@@ -305,6 +338,9 @@ class FrameMonitor extends Node:
         if frames==null:return
         var now:=Time.get_ticks_usec()
         var ms:float=(now-last)/1000.0;last=now
+        if owner_tree.phase=="resume-short-tap":
+            note("process-before-walker")
+            RenderingServer.frame_post_draw.connect(func():note("postdraw-after-walker"),CONNECT_ONE_SHOT)
         var phase:String=owner_tree.phase
         var row:Dictionary=summary.get(phase,{"count":0,"total_ms":0.0,"max_ms":0.0,"over_33ms":0,"over_100ms":0})
         row.count+=1;row.total_ms+=ms;row.max_ms=maxf(row.max_ms,ms)
@@ -319,3 +355,17 @@ class FrameMonitor extends Node:
         log.store_line(JSON.stringify(value));log.flush()
     func finish()->void:
         frames.flush();slow.flush();log.flush();set_process(false)
+
+    func note(label:String)->void:
+        if inputs==null:return
+        inputs.store_line(JSON.stringify(owner_tree.debug_state(label)))
+        if label=="resume-checked":inputs.flush()
+
+    func _notification(what:int)->void:
+        if what in [NOTIFICATION_WM_WINDOW_FOCUS_IN,NOTIFICATION_WM_WINDOW_FOCUS_OUT]:note("focus-notification-"+str(what))
+
+class InputAudit extends Node:
+    var monitor:Node
+    func _input(event:InputEvent)->void:
+        if event is InputEventKey and event.keycode in [KEY_A,KEY_D,KEY_W,KEY_S,KEY_UP,KEY_DOWN,KEY_LEFT,KEY_RIGHT] and not event.echo:
+            monitor.note("event-%s-%s-synthetic=%s"%[event.keycode,event.pressed,event.get_meta("qa_synthetic",false)])
