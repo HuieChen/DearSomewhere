@@ -11,6 +11,11 @@ static func place(surface:Control,art:Control,origin:Vector2)->Control:
     grip.add_child(art)
     return grip
 
+const CARRY_SCALE:=.52
+
+static func offset_for(dimensions:Vector2)->Vector2:
+    return Vector2(8,-9)-dimensions*CARRY_SCALE
+
 static func lift(source:Control,at:Vector2,clear_tip:bool)->void:
     var sheet:Control=source.get_node("Face")
     var print_copy:=sheet.duplicate(0) as Control
@@ -19,8 +24,8 @@ static func lift(source:Control,at:Vector2,clear_tip:bool)->void:
     if clear_tip:
         # Leave the pencil point free so the player can see the destination.
         var rise:=grip.create_tween().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-        rise.tween_property(print_copy,"scale",Vector2.ONE*.52,.12)
-        rise.tween_property(print_copy,"position",Vector2(-print_copy.size.x*.52+8,-print_copy.size.y*.52-9),.12)
+        rise.tween_property(print_copy,"scale",Vector2.ONE*CARRY_SCALE,.12)
+        rise.tween_property(print_copy,"position",offset_for(print_copy.size),.12)
     sheet.modulate.a=.32
 
 func _input(event:InputEvent)->void:

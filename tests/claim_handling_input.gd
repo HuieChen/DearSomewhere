@@ -68,6 +68,10 @@ func _check_grip(point:Vector2)->void:
     print("GRIP_DISTANCE ",gap)
     verify(gap<2.5,"the held art follows the routed pointer")
     verify(ink.mouse_filter==Control.MOUSE_FILTER_IGNORE and ink.get_child_count()==1,"one copy which cannot cover the drop target")
+    if ink.get_parent().name==&"WorkingMail":
+        var caption:=node("MapDestinationCaption")
+        var held:=ink.get_child(0) as Control
+        verify(caption.modulate.a>.1 and not held.get_global_rect().intersects(caption.get_global_rect().grow(5)),"read the whole destination while holding the letter")
 
 func _right(at:Vector2)->void:
     await _motion(at)
@@ -252,7 +256,15 @@ func _map_trial()->void:
     await _hold(_mid("MapEnvelope1"),_mid("Map_lookout"))
     _check_grip(_mid("Map_lookout"))
     await shot("preview-lookout")
-    await _mouse(_mid("Map_lookout"),false)
+    # A second common gesture is to aim for the printed name itself.
+    # Both the drawing and the transparent input strip must agree.
+    var sign:=_mid("MapDestinationCaption")
+    await _motion(sign,sign-_mid("Map_lookout"))
+    await settle(.18)
+    _check_grip(sign)
+    verify(node("WorkingMail").get("hovered")==node("Map_lookout"),"crossing onto the name preserves the same pencil stroke")
+    await shot("preview-name")
+    await _mouse(sign,false)
     await settle(.5)
     verify(host.campaign.current_hunch()=="lookout" and j.load_journey() and j.work("anonymous").hypothesis=="lookout","only the last drop survives reload")
     await shot("saved-lookout")

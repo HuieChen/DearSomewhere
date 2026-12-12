@@ -183,7 +183,26 @@ func _lift(face:Control,y:float)->void:
     motion.tween_property(face,"position:y",y,.11)
     face.set_meta("lift",motion)
 
-func _process(_delta:float)->void:
+# Keep the input point on the building. Only the paper in Anne's hand
+# yields to a name strip, including when the pointer is over the strip.
+func _clear_sightline(delta:float)->void:
+    var grip:=get_node_or_null("HeldPost") as Control
+    if grip==null or not grip.is_visible_in_tree():return
+    var paper:=grip.get_child(0) as Control
+    if not is_equal_approx(paper.scale.x,Held.CARRY_SCALE):return
+    var offset:=Held.offset_for(paper.size)
+    var caption:Label=map._caption
+    if is_instance_valid(caption) and caption.modulate.a>.1:
+        var local:=grip.get_global_transform().affine_inverse()
+        var strip:Rect2=local*caption.get_global_rect().grow(10)
+        var hand:=Rect2(offset,paper.size*Held.CARRY_SCALE)
+        if strip.intersects(hand):
+            offset.x=strip.position.x-hand.size.x
+    # The grip follows each event exactly. Ease the small clearance movement
+    # independently so the envelope will not jump on entering a landmark.
+    paper.position=paper.position.move_toward(offset,3200.0*delta)
+
+func _process(delta:float)->void:
     if not in_hand or not _live():return
     var viewport:=get_viewport()
     var hit:=viewport.gui_get_hovered_control()
@@ -192,6 +211,7 @@ func _process(_delta:float)->void:
         if hit.get_parent()==map and String(hit.name).begins_with("Map_"):landmark=hit as Button
         elif hit==map._name_hit:landmark=map._caption_target
         elif hit==map._postal_hit:landmark=map.get_node_or_null("Map_post_office") as Button
+    _clear_sightline(delta)
     if landmark==hovered:return
     _clear_trial()
     if landmark==null:return
