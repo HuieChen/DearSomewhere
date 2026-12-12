@@ -110,6 +110,9 @@ func run()->void:
 			verify(journey.chapter_available(5) and int(journey.state.day)==1,"old journey survives opening day one")
 	print("CHAPTER_ENVELOPES checks=",checks," failures=",errors.size())
 	host.sound.shutdown()
+	var until:=Time.get_ticks_msec()+1500
+	while host.sound.has_pending_playbacks() and Time.get_ticks_msec()<until:await process_frame
+	verify(not host.sound.has_pending_playbacks(),"retire chapter audio before teardown")
 	host.queue_free()
 	await process_frame
 	quit(0 if errors.is_empty() else 1)

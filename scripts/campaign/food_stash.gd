@@ -76,9 +76,12 @@ func configure(owner_campaign) -> void:
                 history.push_front(saved[i].map(func(cell):return int(cell)))
     var host = campaign.host
     var english:bool = host.preferences.values.language == "en"
-    var title := UI.label(self,host._tr("树下的面包边","The hidden bread bag"),Rect2(520,64,560,52),32,Color("554436"))
+    # Set the final width and face before shaping the title. An auto-wrapped
+    # zero-width label otherwise retains its tall minimum size on small windows.
+    var title := UI.paper_heading(self,host._tr("树下的面包边","The hidden bread bag"),Rect2(605,66,390,56),30)
+    title.name = "StashTitle"
+    title.autowrap_mode = TextServer.AUTOWRAP_OFF
     title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
     note = UI.paper_leaf(self,Rect2(478,770,644,96))
     note.name = "StashNote"
     goal_text = host._tr("让面包袋从下方的缺口滑出来","Slide the bread bag through the gap below")
@@ -123,6 +126,9 @@ func configure(owner_campaign) -> void:
     undo.accessibility_name = host._tr("撤销上一步","Undo last move")
     reset = UI.paper_action(self,host._tr("重新摆放","Start over"),Rect2(1088,654,160,56),_reset)
     reset.name = "StashReset"
+    for action:Button in [undo,reset]:
+        action.add_theme_stylebox_override("disabled",UI.label_stock(Color("e2d6c5df"),UI.ACTION_INSET))
+        action.add_theme_color_override("font_disabled_color",Color("736957"))
     var close := UI.paper_close(self,Rect2(995,65,54,53),host._dismiss_modal.bind(true))
     close.name = "StashClose"
     close.accessibility_name = host._tr("离开藏食处","Leave the hiding place")
@@ -156,6 +162,8 @@ func _draw() -> void:
 func _refresh() -> void:
     undo.disabled = history.is_empty() or finished
     reset.disabled = positions == START or finished
+    for action:Button in [undo,reset]:
+        action.mouse_default_cursor_shape = CURSOR_ARROW if action.disabled else CURSOR_POINTING_HAND
     _deselect()
 
 func _deselect() -> void:

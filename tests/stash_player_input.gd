@@ -53,8 +53,30 @@ func check_note(board)->void:
         verify(label.get_line_count()==1 and board.note.get_global_rect().encloses(label.get_global_rect()),"the paper holds "+label.text)
     verify(not board.note.get_global_rect().intersects(board.GAP),"paper stays clear of the exit")
 
+func open_stash_carton()->bool:
+    if not await super.open_stash_carton():return false
+    if "--before" in OS.get_cmdline_user_args():return true
+    await process_frame
+    var title:=node("StashTitle") as Label
+    var board=node("StashBoard")
+    if not verify(title!=null and title.get_line_count()==1 and title.get_rect().end.y<=board.ORIGIN.y,"single line of ink stays above the first row"):return false
+    verify(not title.get_rect().intersects(node("StashClose").get_rect()),"the close tab is clear of the title")
+    verify(title.get_minimum_size().x<=title.size.x and title.position.x>=538,"the full heading fits the tray")
+    return true
+
 func stash_route()->void:
     root.size=Vector2i(960,540) if english else Vector2i(1024,576)
+    if "--full" in OS.get_cmdline_user_args():await super.stash_route()
+    else:await play_stash()
+    if is_instance_valid(host._street_road) and is_instance_valid(host._street_road.field_sound):
+        host._street_road.field_sound.shutdown()
+    host.sound.shutdown()
+    var until:=Time.get_ticks_msec()+1500
+    while host.sound.has_pending_playbacks() and Time.get_ticks_msec()<until:await process_frame
+    verify(not host.sound.has_pending_playbacks(),"retire game audio before the fixture frees its host")
+    await settle(.15)
+
+func play_stash()->void:
     await start_route("food_application",2,2)
     if "--observe" in OS.get_cmdline_user_args():
         root.unfocusable=false
@@ -103,7 +125,10 @@ func stash_route()->void:
     verify(board.positions==board.START and board.history.is_empty(),"a small shake never commits a move")
     var path:String=journey.path
     var before:Dictionary=journey.work("food_application")
-    journey.path=path.path_join("not-a-folder/board.json")
+    # Occupy the temporary file path with an isolated directory. The real
+    # atomic writer must fail to open it without touching the existing save.
+    journey.path=path+".blocked"
+    verify(DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(journey.path+".tmp"))==OK,"create write-failure fixture")
     await slide_on_desk(center,vacancy)
     check_note(board)
     verify(journey.work("food_application")==before and board.history.is_empty() and board.positions==board.START and board.goal.text!=board.goal_text,"failed write restores board, history and work")
