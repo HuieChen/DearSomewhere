@@ -1389,7 +1389,8 @@ func _seat_shop_resident(place: String, actor: String, art: TextureRect) -> Text
 	elif place=="bookstore":
 		cover = PackedVector2Array([Vector2(350,540),Vector2(743,540),Vector2(754,485),Vector2(755,446),Vector2(907,446),Vector2(930,485),Vector2(930,757),Vector2(350,757)])
 	portrait.name="ShopResident"
-	RoomLight.attach(portrait,"person",int(core.state.minute))
+	var edge_y:float={"record_store":582.0,"tarot_shop":641.0,"bookstore":540.0}[place]
+	RoomLight.seat(portrait,place,int(core.state.minute),edge_y)
 	portrait.set_meta("speaker", campaign.ACTORS[actor])
 	if not cover.is_empty():
 		var front:=Foreground.foreground(stage,art.texture,painted_rect,cover)
@@ -3096,6 +3097,7 @@ func _visit_map_destination(destination:String)->void:
 
 func _change_scene(build:Callable, overnight:=false, arrival_family:="")->void:
 	if busy or not build.is_valid():return
+	var leaving_shop:bool=view in SHOP_INTERIORS or (is_instance_valid(modal) and modal.name==&"FoodTruckKitchen")
 	busy=true
 	if is_instance_valid(walker):walker.cancel();walker.manual_enabled=false
 	var fade:=_make_scene_passage(false)
@@ -3120,13 +3122,22 @@ func _change_scene(build:Callable, overnight:=false, arrival_family:="")->void:
 	_close()
 	build.call()
 	fade.move_to_front()
-	await fade.uncover(false)
+	if not overnight and (leaving_shop or view in SHOP_INTERIORS):
+		await _reveal_doorway(fade,not leaving_shop)
+	else:
+		await fade.uncover(false)
 	if is_instance_valid(fade):remove_child(fade);fade.queue_free()
 	busy=false
 	if is_instance_valid(walker):walker.manual_enabled=view=="world"
 	if view=="title":_focus_title_default()
 	set_meta("completed_scene_changes",int(get_meta("completed_scene_changes",0))+1)
 	if _window_close_deferred:_close_window_after_save.call_deferred()
+
+func _reveal_doorway(fade:Control,entering:bool)->void:
+	# The painted doorway leads straight to the counter. No page or tool cue.
+	fade.sound=null
+	sound.play("door" if entering else "door_close")
+	await fade.uncover(false,0.0,.24 if entering else .18)
 
 func _make_scene_passage(show_loading:bool,guard_input:bool=true)->Control:
 	var fade:=preload("res://scripts/ui/scene_passage.gd").new()
@@ -3441,7 +3452,6 @@ func _open_food_truck_kitchen(invited_after_service:=false)->void:
 	if busy or view!="world" or not is_instance_valid(_street_road) or _street_road.family!="community":return
 	if not invited_after_service and (not _shop_door_ready("food_truck") or not campaign.can_enter_shop("food_truck")):return
 	_close()
-	sound.play("tool")
 	busy=true
 	_truck_opening=true
 	_truck_entry_id+=1
@@ -3456,14 +3466,30 @@ func _open_food_truck_kitchen(invited_after_service:=false)->void:
 	while _truck_loading and entry_id==_truck_entry_id:
 		await get_tree().process_frame
 	if not is_inside_tree() or entry_id!=_truck_entry_id:return
-	_release_truck_door()
-	if _window_close_deferred or view!="world" or is_instance_valid(modal):return
+	if _window_close_deferred or view!="world" or is_instance_valid(modal):
+		_release_truck_door()
+		return
 	if _truck_script==null or not _truck_script.can_instantiate():
+		_release_truck_door()
 		_truck_script=null
 		_sheet(_tr("餐车", "Food truck"),_tr("备菜间还没打开，等一下再试。", "The kitchen hasn’t opened. Try again in a moment."),[])
+		return
+	# Capture only when ready. Escape still cancels during the last draw.
+	var fade:=_make_scene_passage(false,false)
+	fade.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	await fade.cover(false)
+	if not is_inside_tree() or entry_id!=_truck_entry_id:
+		if is_instance_valid(fade):fade.queue_free()
+		return
+	_release_truck_door()
+	if _window_close_deferred or view!="world" or is_instance_valid(modal):
+		fade.queue_free()
 		return
 	_hide_courier_for_closeup()
 	var kitchen_view:Control=_truck_script.new()
 	kitchen_view.host=self
 	modal=kitchen_view
 	UI.place(kitchen_view,self,Rect2(0,0,1600,900))
+	fade.move_to_front()
+	await _reveal_doorway(fade,true)
+	if is_instance_valid(fade):fade.queue_free()

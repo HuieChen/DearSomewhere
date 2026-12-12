@@ -23,6 +23,19 @@ static func color_at(minute:float,colors:Array)->Color:
     var blend:=Atmosphere.time_pair(minute)
     return colors[int(blend.x)].lerp(colors[int(blend.y)],blend.z)
 
+static func seat(figure:TextureRect,room:String,minute:int,counter_y:float)->void:
+    # Furniture and person share the hour, but the painted lamp belongs to
+    # the room alone. Its spill is relative to the person, not the room UVs.
+    attach(figure,"person",minute)
+    if room=="tarot_shop":
+        figure.set_meta("room_palette",TAROT_COLORS)
+        set_minute(figure,minute,false)
+    var material:=figure.material as ShaderMaterial
+    material.set_shader_parameter("figure_size",figure.size)
+    material.set_shader_parameter("counter_y",clampf((counter_y-figure.position.y)/figure.size.y,0.0,1.0))
+    material.set_shader_parameter("candle_at_right",room=="tarot_shop")
+    material.set_shader_parameter("window_backlight",room=="food_truck")
+
 static func attach(node:CanvasItem,room:String,minute:int)->void:
     var mat:=ShaderMaterial.new()
     mat.shader=PAINT
