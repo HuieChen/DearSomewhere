@@ -1,0 +1,102 @@
+extends "res://tests/five_day_playthrough.gd"
+## Render the actual end sequence. Only the final save state and optional print
+## are set up here. The actions that lead here are in five_day_playthrough.gd.
+const Closing=preload("res://scripts/campaign/closing_memories.gd")
+
+func run()->void:
+	var english:="--english" in OS.get_cmdline_user_args()
+	var quick:="--quick" in OS.get_cmdline_user_args()
+	root.unfocusable=true
+	root.size=Vector2i(960,540) if english else Vector2i(1600,900)
+	root.content_scale_size=Vector2i(1600,900)
+	DirAccess.make_dir_recursive_absolute(evidence)
+	host=Host.new()
+	host.allow_display_changes=false
+	root.add_child(host)
+	host.size=Vector2(1600,900)
+	host.core.save_path="user://qa/credits/legacy.json"
+	host.preferences.path="user://qa/credits/prefs.json"
+	host.preferences.values.language="en" if english else "zh"
+	var j=host.campaign.journey
+	j.path="user://qa/credits/campaign.json"
+	if not verify(j.new_journey(),"isolated save"):quit(1);return
+	j.state.intro_seen=true
+	host._post_office_room(1)
+	await settle(.7)
+	j.state.day=5
+	j.state.finished=true
+	j.state.events.somewhere={"choices":{"0":{"recipient":"未来的自己","text":"PRIVATE_BODY_483"}}}
+	j.state.closing_photos=["../DearSomewhere_old.png","DearSomewhere_deleted.png"]
+	if english:
+		var folder:String=host._photo_directory()
+		DirAccess.make_dir_recursive_absolute(folder)
+		var file:="DearSomewhere_qa.png"
+		await RenderingServer.frame_post_draw
+		var pixels:=root.get_texture().get_image()
+		verify(pixels.save_png(folder.path_join(file))==OK,"one local photograph")
+		j.state.closing_photos.append_array([file,file])
+	var total:=0
+	for token:String in j.DELIVERY_MILESTONES:
+		var id:=token.get_slice(":",0)
+		var step:=token.get_slice(":",1)
+		j.state.events[id].step=int(step)+1
+		if not english and id=="radio":continue
+		j.state.events[id].choices[step]={"accepted":true}
+		total+=1
+	var before:Dictionary=j.state.duplicate(true)
+	if quick:Engine.time_scale=3.0
+	host._close_last_shift()
+	var until:=Time.get_ticks_msec()+15000
+	while not node("ClosingCredits") and Time.get_ticks_msec()<until:await process_frame
+	if not verify(node("ClosingCredits")!=null,"reaches promenade"):quit(1);return
+	var road:=node("Coast")
+	var actor:=node("AnneOnThePromenade")
+	var roll:=node("ClosingCredits")
+	var night:=node("Night")
+	if not verify(road!=null and actor!=null and night!=null,"registered sunset, night and Anne"):quit(1);return
+	verify(node("Sunset").size==night.size and night.size.x>7000,"both paintings share the same horizon")
+	verify(roll.get_node("Dedication").text==("For my future self" if english else "写给未来的自己"),"recipient in the current language")
+	verify(roll.has_node("Memory0")==english and not roll.has_node("Memory1"),"only a valid unique print, no stale placeholders")
+	verify(roll.find_children("Signer*","Label",false,false).size()==total,"only committed signatures")
+	verify(roll.get_node("Signer0").text==("Star South" if english else "南星"),"paw signature name localized")
+	for text in roll.find_children("*","Label",true,false):
+		verify(not "PRIVATE_BODY" in text.text and text.get_line_count()==1 and text.get_combined_minimum_size().x<=520.0,"private body stays private, unbroken credit "+text.name)
+	var initial:=road.position
+	var original_y:=roll.position.y
+	await settle(5.2)
+	verify(road.position.x<initial.x-200 and actor.walking and not actor.manual_enabled,"camera follows authored steps")
+	verify(roll.position.y<original_y-200 and night.modulate.a<.08,"opening credits rise over dusk")
+	verify(host.stage.get_meta("closing_score",false) and host.sound.emotional_music.playing,"end music active")
+	await shot("01-sunset")
+	await settle(5.4)
+	verify(night.modulate.a>.08 and night.modulate.a<.65,"twilight between paintings")
+	verify((actor.get_global_transform()*actor.foot).x>810.0,"walk clear of the titles")
+	await shot("02-twilight")
+	await settle(4.1)
+	await shot("03-signatures")
+	await settle(1.7)
+	await shot("03-dedication")
+	await settle(8.1)
+	verify(node("ClosingTitle").modulate.a>.99 and node("StudioCredit").modulate.a>.99 and roll.modulate.a<.01,"painted title and credit take over the same frame")
+	verify(night.modulate.a>.99 and not actor.walking and is_instance_valid(actor),"Anne stops at the lookout")
+	verify(actor.foot.x>=road.size.x*.609-2,"reaches the intended bench")
+	await shot("04-title")
+	await wait_ready()
+	verify(host.view=="ending_still" and host.stage.get_child_count()==1 and node("ClosingBlack")!=null,"fade completes before any menu")
+	verify(j.state==before and not host.stage.get_meta("closing_score"),"no save changes and score released")
+	if english:await settle(4.5)
+	else:await key(KEY_ESCAPE)
+	await wait_ready()
+	verify(host.view=="title" and node("NewShift")!=null,"automatic and manual return restore focus")
+	host._close_last_shift()
+	await settle(2.3)
+	if verify(node("LastWalk")!=null,"can return on replay"):
+		await key(KEY_ESCAPE)
+		await settle(1.0)
+		verify(node("LastWalk")==null and node("ClosingBlack")!=null and not host.busy,"skip fades without pressing through")
+		await key(KEY_ESCAPE)
+		await wait_ready()
+		verify(host.view=="title" and node("NewShift")!=null,"skip restores the title")
+	Engine.time_scale=1.0
+	print("CLOSING_WALK checks=%d failures=%d"%[checks,errors.size()])
+	quit(1 if errors.size() else 0)

@@ -35,6 +35,11 @@ func run()->void:
 	var page_clearance:=true
 	var right_paper_min:=1.0
 	var desk_visible_alone:=0.0
+	var first_y:float=NAN
+	var music_frames:=0
+	var reading_frames:=0
+	var crossfade:=false
+	var bus_peak:=-100.0
 	var previous_stamp:=Time.get_ticks_usec()
 	var expected:Array=[]
 	var film_script=preload("res://scripts/ui/opening_cinematic.gd")
@@ -49,6 +54,12 @@ func run()->void:
 		await RenderingServer.frame_post_draw
 		var film=host.get_node_or_null("OpeningCinematic")
 		if not is_instance_valid(film):break
+		if film._music.playing and film._music.volume_linear>.005:
+			music_frames+=1
+			if film._reading_music.playing and film._reading_music.volume_linear>.005:crossfade=true
+		if film._reading_music.playing and film._reading_music.volume_linear>.005:reading_frames+=1
+		bus_peak=maxf(bus_peak,AudioServer.get_bus_peak_volume_left_db(0,0))
+		if is_nan(first_y) and film._envelope.visible:first_y=film._letter.position.y
 		var now:=Time.get_ticks_usec()
 		var wall_seconds:=(now-previous_stamp)/1000000.0
 		film_seconds+=wall_seconds
@@ -109,6 +120,7 @@ func run()->void:
 			if is_instance_valid(address) and is_instance_valid(collection) and address.is_visible_in_tree() and collection.is_visible_in_tree():
 				var clear_area:=Rect2(Vector2.ZERO,Vector2(1600,film._roll.get_global_rect().position.y))
 				address_clears_scroll=address_clears_scroll and clear_area.encloses(address.get_global_rect()) and clear_area.encloses(collection.get_global_rect())
+				lens["letter_drop"]=first_y-film._letter.position.y
 				label="annes-envelope"
 		elif clear_text==scenes[0][0] and film._envelope.modulate.a<.05:
 			label="bookshop-after-letter"
@@ -125,6 +137,10 @@ func run()->void:
 			observed[label]={"source_seconds":seconds,"page":page,"ink_opacity":ink}
 			var error:=root.get_texture().get_image().save_png(evidence+label+".png")
 			verify(error==OK,"record "+label)
+	verify(float(lens.get("letter_drop",0.0))>100.0,"the envelope settles before reading")
+	verify(music_frames>0 and crossfade and reading_frames>0,"source music crosses into the reading track")
+	verify(host.sound.music.playing,"office guitar after normal playback")
+	lens["peak_left_db"]=bus_peak
 	verify(not misplaced,"the first two pages stay on the right and the final page stays at the counter")
 	for label:String in ["annes-envelope","bookshop-after-letter","right-room-1","right-room-2","original-wipe","left-counter-first-ink","left-counter-held","blue-title"]:
 		verify(observed.has(label),"saw "+label)
