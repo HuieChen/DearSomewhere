@@ -5,6 +5,10 @@ const Restaurant = preload("res://modules/restaurant/restaurant.tscn")
 
 class KitchenNotes extends Node:
 	var writable := true
+	var achievements_writable := true
+
+	func _persist_achievements(_unlock := false) -> bool:
+		return achievements_writable
 
 	func _persist_letters() -> bool:
 		return writable
@@ -28,6 +32,14 @@ func run() -> void:
 	var original := JSON.stringify({"first":first})
 	write(backup, original)
 	truck.result = second
+	kitchen.achievements_writable = false
+	check(truck._save_receipt() == "achievements", "a pending achievement blocks an incomplete receipt")
+	check(not FileAccess.file_exists(path) and FileAccess.get_file_as_string(backup) == original, "an achievement retry leaves the ledger intact")
+	kitchen.achievements_writable = true
+	kitchen.writable = false
+	check(truck._save_receipt() == "guest_notes", "a guest note must also save before the receipt")
+	check(not FileAccess.file_exists(path) and FileAccess.get_file_as_string(backup) == original, "a note retry keeps the prior receipt")
+	kitchen.writable = true
 	check(truck._save_receipt().is_empty(), "a receipt can be added after an interrupted replacement")
 	var after_recovery: Variant = read(path)
 	check(after_recovery is Dictionary and after_recovery.get("first", {}).get("legacy_note") == first.legacy_note, "missing primary retains every receipt field from backup")
