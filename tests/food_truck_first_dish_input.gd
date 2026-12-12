@@ -409,5 +409,8 @@ func plate_dish(view: Control) -> bool:
 
 func finish() -> void:
 	print("FIRST_DISH_INPUT checks=",checks," failures=",failures)
-	if is_instance_valid(host):host.sound.shutdown()
-	quit(0 if failures.is_empty() else 1)
+	if failures.is_empty() and is_instance_valid(host):
+		host._close_window_after_save.call_deferred()
+	else:
+		if is_instance_valid(host):host.sound.shutdown()
+		quit(1)
