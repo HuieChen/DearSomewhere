@@ -53,7 +53,7 @@ const TRUCK_SCRIPT := "res://scripts/campaign/food_truck_cooking.gd"
 var _truck_script:GDScript
 var _truck_loading := false
 var _truck_opening := false
-var _truck_cancelled := false
+var _truck_entry_id := 0
 const ChessVisitor:=preload("res://scripts/chess_corner/visitor.gd")
 var corner_practice:Dictionary={}
 var _shop_fronts:Dictionary={}
@@ -155,6 +155,9 @@ func _warm_arrival_art()->void:
 	if is_inside_tree():PaperMap.prepare_map(self)
 
 func _exit_tree()->void:
+	if _truck_loading:
+		ResourceLoader.load_threaded_get(TRUCK_SCRIPT)
+		_truck_loading=false
 	preload("res://scripts/ui/scene_passage.gd").finish_preparation()
 	Walker.finish_preparation()
 	preload("res://scripts/ui/street_sea_recording.gd").finish()
@@ -333,7 +336,10 @@ func _input(event:InputEvent)->void:
 			return
 	if _truck_opening:
 		if event.is_action_pressed("ui_cancel"):
-			_truck_cancelled=true
+			# A cancelled draw can finish warming the cache, but cannot
+			# mount over the street or dismiss a subsequent visit.
+			_truck_entry_id+=1
+			_release_truck_door()
 		get_viewport().set_input_as_handled()
 		return
 	# While walking, arrows steer the courier. Tab still enters the toolbar.
@@ -3301,8 +3307,15 @@ func _request_truck_script()->void:
 	if not _truck_loading:return
 	while ResourceLoader.load_threaded_get_status(TRUCK_SCRIPT)==ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 		await get_tree().process_frame
+		if not is_inside_tree() or not _truck_loading:return
 	_truck_script=ResourceLoader.load_threaded_get(TRUCK_SCRIPT) as GDScript
 	_truck_loading=false
+
+func _release_truck_door()->void:
+	_truck_opening=false
+	busy=false
+	_refresh_shop_fronts()
+	if _window_close_deferred:_close_window_after_save.call_deferred()
 
 func _open_food_truck_kitchen(invited_after_service:=false)->void:
 	if busy or view!="world" or not is_instance_valid(_street_road) or _street_road.family!="community":return
@@ -3311,23 +3324,20 @@ func _open_food_truck_kitchen(invited_after_service:=false)->void:
 	sound.play("tool")
 	busy=true
 	_truck_opening=true
-	_truck_cancelled=false
+	_truck_entry_id+=1
+	var entry_id:=_truck_entry_id
 	_refresh_shop_fronts()
 	# Start only on a valid entrance. Keep the street live for feedback and
 	# cancellation while the scene and painted layers load in parallel.
 	_request_truck_script()
 	await preload("res://modules/restaurant/assets/truck_art.gd").prepare_entry(get_tree(),int(core.state.minute))
+	if not is_inside_tree() or entry_id!=_truck_entry_id:return
 	await preload("res://modules/restaurant/assets/sprite_library.gd").prepare_truck_stock(get_tree())
-	while _truck_loading:
+	while _truck_loading and entry_id==_truck_entry_id:
 		await get_tree().process_frame
-	if not is_inside_tree():return
-	_truck_opening=false
-	busy=false
-	_refresh_shop_fronts()
-	if _window_close_deferred:
-		_close_window_after_save.call_deferred()
-		return
-	if _truck_cancelled or view!="world" or is_instance_valid(modal):return
+	if not is_inside_tree() or entry_id!=_truck_entry_id:return
+	_release_truck_door()
+	if _window_close_deferred or view!="world" or is_instance_valid(modal):return
 	if _truck_script==null or not _truck_script.can_instantiate():
 		_truck_script=null
 		_sheet(_tr("餐车", "Food truck"),_tr("备菜间还没打开，等一下再试。", "The kitchen hasn’t opened. Try again in a moment."),[])

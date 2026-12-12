@@ -316,8 +316,6 @@ func check_cold_entry() -> void:
 			cancel.keycode = KEY_ESCAPE
 			cancel.pressed = down
 			root.push_input(cancel)
-		var deadline := Time.get_ticks_msec() + 6000
-		while host.busy and Time.get_ticks_msec() < deadline: await process_frame
 		check(not host.busy and not is_instance_valid(host.modal) and not door.disabled and sign.text == original, "Escape leaves the same door ready to try again")
 	for down: bool in [true, false]:
 		var event := InputEventKey.new()
