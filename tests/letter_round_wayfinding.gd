@@ -70,7 +70,12 @@ func run()->void:
             verify(not host.campaign.round_question().is_empty(),"readable before asking "+j.token())
             verify(host.campaign.current_hunch().is_empty(),"a new inquiry starts with a clean map "+j.token())
             verify(j.record_guess("bookstore") and host.campaign.current_hunch()=="bookstore","the mark belongs to this letter and step "+j.token())
-            verify(not host.campaign._referral_words(j.token(),"Maya")[int(english)].is_empty(),"a wrong stop has a next move "+j.token())
+            var hint:Array=host.campaign._referral_words(j.token(),"Theo")
+            verify(hint==host.campaign.SECOND_LOOK[j.token()] and not hint[int(english)].is_empty(),"a first miss returns to this object "+j.token())
+            verify(not host.campaign._recognizes_letter(j.token(),"Theo"),"a suggestion is not testimony "+j.token())
+            var original:Array=host.campaign.map_letter_notes()
+            verify(j.remember(event.id,"heard_referrals",["Theo"]) and host.campaign.map_letter_notes()==original,"no invented testimony on old saves "+j.token())
+            verify(host.campaign._referral_words(j.token(),"Maya")!=hint,"second stop does not repeat the first "+j.token())
     verify(routes.size()==host.campaign.ROUND_LEADS.size(),"every authored lead belongs to a playable presentation")
     j.state=fresh.duplicate(true)
     j.state.day=3
@@ -178,20 +183,32 @@ func run()->void:
     await click("Map_food_truck")
     await wait_ready()
     verify(not is_instance_valid(host.modal) and host.campaign.at("food_truck"),"choosing the current stop from a bag map returns to the resident")
+    if not await travel("grocery"):quit(1);return
+    host.campaign.intercept_actor("grocer",true)
+    if not await click("PresentEnvelope") or not await click("OfferToResident"):quit(1);return
+    await settle(.45)
+    if not verify(node("ReadDialogue")!=null,"the grocer can notice the outside without identifying the addressee"):quit(1);return
+    verify(("little words" if english else "小字") in node("SpokenLine").get_parsed_text(),"the question refers to the stamp")
+    await shot("first-miss")
+    for i in 6:
+        if node("ReadDialogue")==null:break
+        await click(host.modal.advance_name)
+    verify(j.load_journey() and j.token()=="mayor:1" and host.campaign.map_letter_notes()==[host.campaign.round_question()],"the stamp remains an open question")
+    if not await travel("food_truck"):quit(1);return
     if not verify(host.campaign.intercept_actor("chef",true),"chef accepts the wrong-stop conversation at the food truck"):quit(1);return
     await click("PresentEnvelope")
     await click("OfferToResident")
     verify(node("ReadDialogue")!=null and node("TalkPrompt")==null,"the resident answers when shown the stamp")
     await shot("ask-about-stamp")
     await key(KEY_ESCAPE)
-    verify(j.token()=="mayor:1" and j.work("mayor").get("heard_referrals",[]).is_empty(),"interrupting a witness leaves their account available")
+    verify(j.token()=="mayor:1" and j.work("mayor").get("heard_referrals",[])==["冥冥"],"interrupting a witness leaves their account available")
     host.campaign.intercept_actor("chef",true)
     await click("PresentEnvelope")
     await click("OfferToResident")
     for i in 6:
         if node("ReadDialogue")==null:break
         await click(host.modal.advance_name)
-    verify(j.load_journey() and j.work("mayor").get("heard_referrals",[])==["咸鱼"],"heard directions survive reload separately from delivery")
+    verify(j.load_journey() and j.work("mayor").get("heard_referrals",[])==["冥冥","咸鱼"],"heard directions survive reload separately from delivery")
     await key(KEY_M)
     var direction:=node("MapLetterLead") as Label
     verify(direction!=null and ("food truck papers" if english else "餐车的手续") in direction.text,"the map now recalls the witness")
@@ -237,11 +254,26 @@ func run()->void:
             if node("ReadDialogue")==null:break
             await click(host.modal.advance_name)
     verify(j.load_journey() and j.work("offer").get("heard_referrals",[])==["Maya","咸鱼"],"the two heard sources survive reload in order")
+    var sources:Array=host.campaign.map_letter_notes()
+    if not await travel("record_store"):quit(1);return
+    if not await enter_story_shop("record_store"):quit(1);return
+    host.campaign.intercept_actor("record_clerk",true)
+    if not await click("PresentEnvelope") or not await click("OfferToResident"):quit(1);return
+    await settle(.45)
+    if not verify(node("ReadDialogue")!=null,"Xanni answers without taking the flyer"):quit(1);return
+    await shot("flyer-at-records")
+    for page in 8:
+        if node("ReadDialogue")==null:break
+        await click(host.modal.advance_name)
+    verify(j.load_journey() and j.token()=="offer:1" and host.campaign.map_letter_notes()==sources,"a third stop keeps both useful accounts in order")
+    verify("Xanni" in j.work("offer").get("heard_referrals",[]),"the same miss need not be played again")
     var chosen_stop:String=host.campaign.current_hunch()
     host.campaign.show_mail_records()
+    await settle(.4) # The index restores the active leaf after text layout.
     var record:=node("CampaignJournalText") as RichTextLabel
     record.get_v_scroll_bar().value=60
     var offset:=record.get_v_scroll_bar().value
+    print("MAP_SCROLL before=",offset)
     await key(KEY_M)
     var flyer_note:=node("MapLetterLead") as Label
     var pager:=node("TurnMapTestimony") as Button
@@ -257,6 +289,7 @@ func run()->void:
     verify("1 / 2" in pager.text and j.token()=="offer:1" and host.campaign.current_hunch()==chosen_stop,"paging returns to the latest source without changing the chosen destination")
     await key(KEY_ESCAPE)
     record=node("CampaignJournalText") as RichTextLabel
+    print("MAP_SCROLL after=",record.get_v_scroll_bar().value if record else -1)
     if not verify(record!=null and is_equal_approx(record.get_v_scroll_bar().value,offset),"folding the map restores the field notes at their reading position"):quit(1);return
     await key(KEY_ESCAPE)
     await key(KEY_M)
@@ -348,6 +381,16 @@ func run()->void:
         for k in recalled.size():
             var last:Dictionary=relay[index-1-k].turns.back()
             verify(str(last.en if english else last.zh) in recalled[k],"the relay preserves the actual speaker's last line")
+    for pair:Array in [["chef","solmere"],["bookseller","maya_private"],["guitarist","theo"],["lookout","performance"]]:
+        var actor:String=pair[0]
+        j.state.events[pair[1]].done=true
+        var story:Array=host.campaign._resident_after_work(actor)
+        if not verify(not story.is_empty(),"story available on first visit "+actor):continue
+        var key_id:String=host.campaign._news_key(actor,story[0].zh)
+        var news:Dictionary=j.state.get("heard_town_news",{})
+        news[key_id]=true
+        j.state.heard_town_news=news
+        verify(host.campaign._resident_after_work(actor).is_empty(),"a finished conversation retires "+actor)
     print("LETTER_WAYFINDING ",checks," checks / ",errors.size()," failures")
     host.sound.shutdown()
     host.queue_free()

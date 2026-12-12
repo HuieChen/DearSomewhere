@@ -46,8 +46,8 @@ func run()->void:
                 walker._process(frame_delta)
                 if reverse<0 and walker.foot.x<previous-.0001:reverse=(i+1)*frame_delta
                 previous=walker.foot.x
-            check(first>0 and first<=.15,"starts within 150ms at "+str(frame_rate)+"fps via "+kind)
-            check(first_pixel>0 and first_pixel<=.20,"moves a pixel within 200ms at "+str(frame_rate)+"fps via "+kind)
+            check(first>0 and first<=frame_delta+.00001,"starts on the input frame at "+str(frame_rate)+"fps via "+kind)
+            check(first_pixel>0 and first_pixel<=.10,"moves a pixel within 100ms at "+str(frame_rate)+"fps via "+kind)
             check(reverse>0 and reverse<=.12,"opposite travel within 120ms at "+str(frame_rate)+"fps via "+kind)
             results.append({"fps":frame_rate,"input":kind,"first_motion_ms":first*1000,"first_pixel_ms":first_pixel*1000,"reversal_ms":reverse*1000})
         for distance:float in [1,3,8,24,100]:
@@ -68,6 +68,32 @@ func run()->void:
         check(calls.size()==1 and not walker.walking,"nearby interaction answers in one frame "+str(distance))
         walker._process(.3)
         check(calls.size()==1,"nearby callback never repeats "+str(distance))
+    for code:Key in [KEY_D,KEY_RIGHT,KEY_A,KEY_LEFT,KEY_W,KEY_UP,KEY_S,KEY_DOWN]:
+        reset()
+        var tap_origin:Vector2=walker.foot
+        key(code,true)
+        key(code,false)
+        walker._process(1.0/60.0)
+        var direction:Vector2={KEY_D:Vector2.RIGHT,KEY_RIGHT:Vector2.RIGHT,KEY_A:Vector2.LEFT,KEY_LEFT:Vector2.LEFT,KEY_W:Vector2.UP,KEY_UP:Vector2.UP,KEY_S:Vector2.DOWN,KEY_DOWN:Vector2.DOWN}[code]
+        check((walker.foot-tap_origin).dot(direction)>0,"a press and release between frames still moves "+OS.get_keycode_string(code))
+        for frame in 30:walker._process(1.0/60.0)
+        var resting:Vector2=walker.foot
+        walker._process(.2)
+        check(walker.foot.is_equal_approx(resting) and not walker._manual_active,"a short tap stops without latching "+OS.get_keycode_string(code))
+    reset()
+    key(KEY_D,true)
+    key(KEY_D,false)
+    walker.walk_to(walker.foot-Vector2(300,0))
+    walker.set_process(false)
+    var selected_origin:Vector2=walker.foot
+    walker._process(1.0/60.0)
+    check(walker.walking and not walker._manual_active and walker.foot.x<selected_origin.x,"a newer mouse destination owns an earlier buffered tap")
+    reset()
+    key(KEY_D,true)
+    key(KEY_D,false)
+    walker.cancel()
+    walker._process(.1)
+    check(walker.velocity.is_zero_approx(),"cancel discards a direction buffered on the same frame")
     reset()
     var stale:Array=[]
     walker.walk_to(walker.foot+Vector2(600,0),func():stale.append("old"))

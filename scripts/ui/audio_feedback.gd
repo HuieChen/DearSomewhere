@@ -168,6 +168,11 @@ func _ready() -> void:
 	ambience = _beds["sea_bed.ogg"]
 	set_volumes(_music_volume, _sfx_volume, _ambience_volume)
 	set_location(location_id, minute, indoors)
+	# Decode the nine original contacts during initialization, before movement
+	# owns the frame. First contact must not synchronously read a random take.
+	for surface:String in ["wood","grass","concrete"]:
+		for index:int in range(1,4):
+			_stream(("step_grass_%d.wav"%index) if surface=="grass" else ("soft_step_%s_%d.wav"%[surface,index]))
 	menu_music=AudioStreamPlayer.new();menu_music.bus=MUSIC_BUS;add_child(menu_music)
 	var menu_track:=load("res://assets/audio/settings_vaporware.ogg") as AudioStreamOggVorbis
 	menu_track=menu_track.duplicate();menu_track.loop=true;menu_music.stream=menu_track;menu_music.volume_db=-80
