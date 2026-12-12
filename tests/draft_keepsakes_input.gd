@@ -21,6 +21,33 @@ func run()->void:
     verify(j.new_journey(),"isolated slot")
     j.state.intro_seen=true
     j.state.day=5
+    if not "--no-recording" in OS.get_cmdline_user_args():
+        for dependency:String in j.event("performance").after:
+            j.state.events[dependency].done=true
+            j.state.events[dependency].step=j.event(dependency).steps.size()
+        j.state.evidence.recording_promised=true
+        j.state.selected="performance"
+        j.state.events.performance.step=1
+        j.state.events.performance.collected=true
+        j.state.minute=1050
+        host.core.state.minute=1050
+        host.core.state.location="lookout"
+        host._world("lookout")
+        await settle(.5)
+        host.campaign._open_paper(j.current_step())
+        await settle(.5)
+        var sleeve:=node("CampaignStationery")
+        if not verify(sleeve!=null and node("TouchRecording")!=null,"the tape is on the rail"):quit(1);return
+        verify(sleeve.get_global_rect().end.y<475,"leave the residents in view")
+        verify(sleeve.get_global_rect().encloses(node("CampaignFinish").get_global_rect()),"keep button stays on the sleeve")
+        await click("TouchRecording")
+        verify(host.modal.recording.wants_playback,"play through the artwork")
+        await shot("lookout")
+        await click("ListenToggle")
+        verify(not host.modal.recording.wants_playback,"pause through the words")
+        await key(KEY_ESCAPE)
+        await settle(.55)
+        if not verify(not is_instance_valid(host.modal),"return to Rae"):quit(1);return
     j.state.selected="somewhere"
     for prior in j.event("somewhere").after:
         j.state.events[prior].done=true

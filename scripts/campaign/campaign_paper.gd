@@ -20,7 +20,7 @@ const AuthoredMail = preload("res://scripts/campaign/authored_mail.gd")
 const Desk = preload("res://scripts/campaign/inspection_desk.gd")
 const InspectionPages = preload("res://data/campaign/inspection_pages.json")
 const STORY_PAPER_SIZES:={
-    "performance:1":Vector2(704,402),
+    "performance:1":Vector2(704,312),
     "somewhere:0":Vector2(1056,637)
 }
 const MailDesk=preload("res://scripts/campaign/daily_mail_desk.gd")
@@ -2660,12 +2660,26 @@ func _add_recording(rect:Rect2)->void:
     recording.configure(sound,controller.host.preferences.values.language)
 
 func _listening()->void:
-    var width:=minf(560.0,area.size.x-38)
+    # Leave the people at the rail visible below the recording sleeve.
+    surface.position.y=112
+    var width:=minf(600.0,area.size.x-38)
     recording=StoryRecording.new()
     recording.name="StoryRecording"
     UI.place(recording,area,Rect2((area.size.x-width)*.5,7,width,158))
     recording.configure_copy(sound,controller.host.preferences.values.language,
         _tr("Rae 留给 Anne 的一份","A copy for Anne, from Rae"),_tr("吉他演奏","Guitar recording"))
+    var art:=recording.get_node("RecordingArtwork") as TextureRect
+    var touch:=Button.new()
+    UI.place(touch,recording,art.get_rect())
+    touch.pressed.connect(func():recording.button.pressed.emit())
+    touch.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+    touch.name="TouchRecording"
+    MailDesk.bare(touch)
+    touch.mouse_entered.connect(func():art.position.y=touch.position.y-3)
+    touch.mouse_exited.connect(func():art.position.y=touch.position.y)
+    touch.focus_mode=Control.FOCUS_NONE
+    touch.disabled=recording.button.disabled
+    touch.accessibility_name=_tr("播放或暂停录音","Play or pause the recording")
     answer.kept=true
     finish_button.text=controller.host._tr("收进本子","Keep the recording")
 
