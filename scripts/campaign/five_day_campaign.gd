@@ -1659,7 +1659,7 @@ func map_letter_note()->String:
         "tarot_damage:0":return host._tr("到塔罗店，当面看看包裹。","Stop by the tarot shop to check the parcel together.")
         "maya_fracture:0","maya_truth:0","maya_private:0":return host._tr("到书店找 Maya。","Call on Maya at the bookshop.")
         "radio:0":return host._tr("树下棋摊也在今天的路线上。","The chess corner is on today’s round.")
-        "dog_gift:0":return host._tr("早班先去社区中心，看看南星。","Start the round by checking on Star South at the community centre.")
+        "dog_gift:0":return host._tr("早班先去社区中心，看看南星。","Check on Star South at the community centre.")
         "cover_letter:0":return host._tr("去居民楼看看周晓六的求职信。","Check on Xiaoliu’s application at the residences.")
     return ""
 
