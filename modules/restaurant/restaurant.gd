@@ -2182,6 +2182,10 @@ func _show_plating(review_undercooked := false) -> void :
 		_close_modal()
 		_interact("cook"), 145)
 	var serve_anyway := _button(check_row, "照样端上去", Callable(), 150)
+	# Let the two choices claim their full translated width. The note can wrap.
+	for choice: Button in [return_to_stove, serve_anyway]:
+		choice.clip_text = false
+		choice.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
 	return_to_stove.hide()
 	serve_anyway.hide()
 	serve_anyway.pressed.connect(func():

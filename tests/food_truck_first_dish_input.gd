@@ -81,6 +81,7 @@ func run() -> void:
 		if not await hit_action(view,"拍照并交给顾客"):finish();return
 		check(game.session.served==0 and game._modal_kind=="plating","an uncooked order leaves the same plate and waiting guest")
 		await capture_pan("raw-recovery")
+		check_raw_choices(game)
 		if not await hit_action(view,"回锅再煮"):finish();return
 		await create_timer(.9).timeout
 		check(game.session.dish.map(func(item:Dictionary):return item.physics_id)==ids,"returning to the stove keeps the same food bodies")
@@ -245,6 +246,19 @@ func chop_and_transfer(view: Control) -> bool:
 			print("FIRST_DISH_PAN ",part.position," ",part.get_meta("enrolled",false))
 	check(view.kitchen.session.dish.size()==2,"both original pieces settle in the pan")
 	return view.kitchen.session.dish.size()==2
+
+func check_raw_choices(game: Node2D) -> void:
+	var choices: Array[Rect2] = []
+	for button: Button in game.modal_body.find_children("*", "Button", true, false):
+		if not button.is_visible_in_tree() or button.text not in [game._word("回锅再煮"), game._word("照样端上去")]:
+			continue
+		var face := button.get_theme_font("font")
+		var printed := face.get_string_size(button.text, HORIZONTAL_ALIGNMENT_LEFT, -1, button.get_theme_font_size("font_size"))
+		var margins := button.get_theme_stylebox("normal").get_minimum_size()
+		check(button.size.x >= ceilf(printed.x + margins.x), "the complete choice fits on the paper: " + button.text)
+		check(game.modal_panel.get_global_rect().encloses(button.get_global_rect()), "the choice stays on the plate page: " + button.text)
+		choices.append(button.get_global_rect())
+	check(choices.size() == 2 and not choices[0].intersects(choices[1]), "return to stove and serve anyway are two distinct visible choices")
 
 func hit_action(view: Control, text: String) -> bool:
 	var game = view.kitchen
