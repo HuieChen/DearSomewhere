@@ -150,10 +150,13 @@ func check_kept_letters()->void:
     if not await take_from_bag("BagKept_last_letter"):return
     if not await read_kept_last():return
     verify(journey.state==before,"the last letter in the bag does not change the active job")
+    if not verify(node("CampaignSatchel")!=null and node("BagKept_last_letter")!=null,"closing the kept letter returns to the original bag"):return
+    await key(KEY_ESCAPE)
+    await wait_ready()
     journey.state.flags.last_letter_place="attic"
     await key(KEY_B)
     await settle(.35)
-    verify(node("BagKept_last_letter")==null,"the attic copy is absent from the mailbag")
+    verify(node("CampaignSatchel")!=null and node("BagKept_last_letter")==null,"the attic copy is absent from the mailbag")
     await key(KEY_ESCAPE)
     await wait_ready()
     await click("LoftDownstairs")

@@ -1080,7 +1080,7 @@ func _track_conversation_actors(dialogue: SceneDialogue, actor_id: String) -> vo
 		if is_instance_valid(actor): resident = actor.portrait
 	elif view in SHOP_INTERIORS:
 		resident = stage.get_node_or_null("ShopResident") as TextureRect
-		for id:String in ["ShopConversation","TalkToMaya","TalkToShopKeeper"]:
+		for id:String in ["ShopConversation","TalkToMaya","TalkToShopKeeper","LeaveShop"]:
 			var scenery:=stage.get_node_or_null(id) as Control
 			if scenery!=null and scenery.visible:
 				_closeup_hidden_residents.append(weakref(scenery))
@@ -2150,7 +2150,7 @@ func _bag(focus_letter:String="",feedback:bool=true,campaign_mode:bool=false) ->
 	var scroll:=ScrollContainer.new();scroll.name="BagItemScroll"
 	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.vertical_scroll_mode=ScrollContainer.SCROLL_MODE_AUTO
-	scroll.follow_focus=true;scroll.mouse_filter=Control.MOUSE_FILTER_STOP
+	scroll.follow_focus=false;scroll.mouse_filter=Control.MOUSE_FILTER_STOP
 	var rail:=scroll.get_v_scroll_bar();rail.custom_minimum_size.x=7
 	rail.add_theme_stylebox_override("scroll",StyleBoxEmpty.new())
 	for state:String in ["grabber","grabber_highlight","grabber_pressed"]:
@@ -2212,6 +2212,7 @@ func _bag(focus_letter:String="",feedback:bool=true,campaign_mode:bool=false) ->
 		slot.pressed.connect(func():_bag_select_entry(index,false);_bag_open_selected())
 		slot.mouse_entered.connect(_bag_select_entry.bind(index,false))
 		slot.focus_entered.connect(_bag_select_entry.bind(index,false))
+		slot.focus_entered.connect(_reveal_bag_slot.bind(scroll,slot),CONNECT_DEFERRED)
 	_bag_title_label=UI.label(contents,"",Rect2(392,575,520,38),27,Color("624c37"));_bag_title_label.name="BagItemTitle"
 	_bag_title_label.add_theme_font_override("font",UI.ACTION_FONT)
 	_bag_title_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
@@ -2234,13 +2235,23 @@ func _bag(focus_letter:String="",feedback:bool=true,campaign_mode:bool=false) ->
 		if _bag_selected_index<_bag_slots.size():
 			var slot_button: Button = _bag_slots[_bag_selected_index]
 			_restore_inventory_focus.call_deferred(root.get_instance_id(),slot_button.get_instance_id())
-			scroll.ensure_control_visible.call_deferred(slot_button)
 	else:
 		_restore_inventory_focus.call_deferred(root.get_instance_id(),root.find_child("CloseBag",true,false).get_instance_id())
 		_bag_title_label.position.y=516-_bag_title_label.size.y*.5
 		_bag_title_label.text=_tr("背包里还没有物品","Your backpack is empty")
 		_bag_note_label.text=""
 	if feedback:sound.play("paper")
+
+func _reveal_bag_slot(scroll:ScrollContainer,slot:Button)->void:
+	# The bag lining is scaled. Screen-pixel deltas and an additional automatic
+	# reveal can skip the requested row. Use positions in the grid's own units.
+	if not is_instance_valid(slot) or not is_instance_valid(scroll) or not slot.has_focus():return
+	var grid:=slot.get_parent() as GridContainer
+	if grid==null or not is_instance_valid(modal) or not modal.is_ancestor_of(scroll):return
+	var top:=roundi(grid.position.y+slot.position.y)
+	var bottom:=top+ceili(slot.size.y)
+	if top<scroll.scroll_vertical or bottom>scroll.scroll_vertical+roundi(scroll.size.y):
+		scroll.scroll_vertical=top
 
 func _restore_inventory_focus(bag_id: int, item_id: int) -> void:
 	if not is_instance_valid(modal) or modal.get_instance_id() != bag_id:
