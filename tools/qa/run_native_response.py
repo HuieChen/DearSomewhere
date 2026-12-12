@@ -2,7 +2,7 @@ from pathlib import Path
 import argparse,hashlib,json,os,subprocess,sys,time
 sys.path.insert(0,str(Path.cwd()/'tools/qa'))
 from export_harness import stage,qa_root,serial_slot
-p=argparse.ArgumentParser();p.add_argument('--pack',required=True);p.add_argument('--script',default='tests/native_response_20261212.gd');p.add_argument('--output-root');p.add_argument('--verified-manager-pid',type=int,action='append',default=[]);p.add_argument('--name',required=True);p.add_argument('--english',action='store_true');p.add_argument('--engine-host');p.add_argument('--overlay');p.add_argument('--start',choices=['post_office','residential'],default='post_office');args=p.parse_args()
+p=argparse.ArgumentParser();p.add_argument('--pack',required=True);p.add_argument('--script',default='tests/native_response_20261212.gd');p.add_argument('--output-root');p.add_argument('--verified-manager-pid',type=int,action='append',default=[]);p.add_argument('--name',required=True);p.add_argument('--english',action='store_true');p.add_argument('--engine-host');p.add_argument('--overlay');p.add_argument('--fixture-arg',action='append',default=[]);p.add_argument('--start',choices=['post_office','residential'],default='post_office');args=p.parse_args()
 if args.overlay and not args.engine_host:raise SystemExit('An overlay requires the explicitly labelled SDK-host route')
 repo=Path.cwd();q=qa_root('native-response',args.output_root)/args.name
 ignored_managers=serial_slot(args.verified_manager_pid)
@@ -24,6 +24,7 @@ else:
 cmd=[str(staged_executable),*prefix,'--windowed','--position','30,40','--resolution','1120x630','--rendering-method','gl_compatibility','--max-fps','60','--log-file',str(q/'engine.log'),'--','--qa-out='+str(q),'--final-save=user://qa/'+args.name+'/slot.json']
 if args.english:cmd.append('--english')
 cmd.append('--start='+args.start)
+cmd.extend(args.fixture_arg)
 with pack.open('rb') as f:sha=hashlib.file_digest(f,'sha256').hexdigest()
 with executable.open('rb') as f:exe_sha=hashlib.file_digest(f,'sha256').hexdigest()
 (q/'fixture.gd').write_bytes(fixture.read_bytes())

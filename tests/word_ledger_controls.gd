@@ -8,6 +8,7 @@ var checks:=0
 var paper_cues:=0
 var failures:Array[String]=[]
 var native_monitor:Node
+var photo_receivers:Array=[]
 class NativeMonitor extends Node:
     var host:Control
     var entries:Array=[]
@@ -49,6 +50,17 @@ func scene_ready()->void:
     var ceiling:=Time.get_ticks_msec()+15000
     while host.busy and Time.get_ticks_msec()<ceiling:await process_frame
     check(not host.busy,"staged scene becomes ready")
+func check_loft_targets_clear(label:String)->void:
+    var loft:=node("PostalSecondFloor")
+    var surfaces:Array[Control]=[node("ToggleWords")]
+    if node("WordRows").is_visible_in_tree():surfaces.append(node("WordRows"));surfaces.append(node("CloseWords"))
+    var targets:Array=loft.find_children("*","BaseButton",true,false)
+    targets.append_array(node("AuthoredQuickbar").buttons.values())
+    targets.append(node("OpenTasks"))
+    for target in targets:
+        if not target.is_visible_in_tree() or target.disabled:continue
+        for surface in surfaces:
+            check(not surface.get_global_rect().grow(4).intersects(target.get_global_rect()),label+" leaves "+str(target.name)+" visible and clickable")
 func snapshot(label:String)->void:
     await RenderingServer.frame_post_draw
     var pixels:=root.get_texture().get_image()
@@ -76,6 +88,7 @@ func run()->void:
     var journey=host.campaign.journey
     journey.state.day=5;journey.state.intro_seen=true;journey.state.briefings={"5":true}
     journey.state.evidence.attic_key="key"
+    journey.state.evidence.notebook="UI-only setup: received Grandma's notebook"
     host.preferences.values.language="en" if english else "zh"
     check(Words.write(journey,{"collected":true,"words":Words.WORDS.duplicate(),"order":Words.WORDS.duplicate()}),"staged word save succeeds")
     host._world("post_office")
@@ -135,8 +148,14 @@ func run()->void:
     await settle(.2)
     for day in range(1,6):
         journey.state.day=day;journey.state.briefings={str(day):true}
+        # UI staging must include tonight's actual affordances; an incomplete
+        # day only spawns earlier keepsakes and hid the original photo blocker.
+        for event:Dictionary in journey.catalog.events:
+            if int(event.day)==day and not event.get("optional",false):journey.state.events[event.id].done=true
         var count:=mini(9,day*2)
         var gathered:Array=Words.WORDS.slice(0,count)
+        if day==4:gathered.erase("Rest");count=gathered.size()
+        if day==5:journey.state.flags.last_letter_place="attic"
         check(Words.write(journey,{"collected":true,"words":gathered,"order":gathered.duplicate()}),"staged day keeps the original word IDs")
         host._world("post_office");await scene_ready();await settle(.2)
         check(node("ToggleWords").text.ends_with("%d/9"%count),"day %d count follows the saved words"%day)
@@ -144,9 +163,44 @@ func run()->void:
         await click("ToggleWords");await snapshot("day-%d-street"%day);await key(KEY_ESCAPE)
         host._post_office_room(1);await scene_ready();host.campaign.open_attic();await scene_ready();await settle(.2)
         check(node("ToggleWords").text.ends_with("%d/9"%count),"day %d loft shows the same saved count"%day)
-        await click("ToggleWords");await snapshot("day-%d-loft"%day);await click("CloseWords")
+        check_loft_targets_clear("day %d collapsed count"%day)
+        await click("ToggleWords");check_loft_targets_clear("day %d opened paper"%day)
+        await snapshot("day-%d-loft"%day);await click("CloseWords")
         check(not node("WordRows").is_visible_in_tree(),"day %d loft closes normally"%day)
+        if day==2:
+            var photo_id:=""
+            for index in journey.catalog.nights[1].objects.size():
+                if journey.catalog.nights[1].objects[index].get("photo","")=="departure_photo":photo_id="AtticObject_"+str(index)
+            check(not photo_id.is_empty(),"departure photograph has its real nightly target")
+            var received:={"photo":0,"word_count":0}
+            node(photo_id).pressed.connect(func():received.photo+=1)
+            node("ToggleWords").pressed.connect(func():received.word_count+=1)
+            for opened:bool in [false,true]:
+                if opened:await click("ToggleWords")
+                var before_photo:int=received.photo
+                var before_words:int=received.word_count
+                await click(photo_id);await settle(.5)
+                photo_receivers.append({"expanded_before":opened,"photo_received":received.photo-before_photo,"word_count_received":received.word_count-before_words,"view":host.view,"modal":str(host.modal.name) if is_instance_valid(host.modal) else "none"})
+                FileAccess.open(output+"/photo-input.json",FileAccess.WRITE).store_string(JSON.stringify(photo_receivers,"  "))
+                check(received.photo==before_photo+1 and received.word_count==before_words,"D2 click is actually received by the photograph, not the word count")
+                if not check(node("PhotoTurn")!=null,"D2 actual photo click opens the photograph with count "+("expanded" if opened else "collapsed")):
+                    await snapshot("blocked-departure");finish();return
+                await click("PhotoTurn");await settle(.3)
+                check(node("KeepBesideLetter")!=null,"the photograph really turned to its back")
+                if journey.state.flags.get("writing_photo","")!="departure_photo":await click("KeepBesideLetter")
+                await snapshot("departure-reachable-"+str(opened))
+                await click("SheetAction_0");await settle(.3)
+                check(node("PostalSecondFloor")!=null and not is_instance_valid(host.modal),"putting the photograph back returns to the same loft")
+                check(journey.state.flags.get("writing_photo","")=="departure_photo","the photo stays saved beside the letter after either HUD state")
+        if day==4:
+            await click("ToggleWords")
+            await click("PillowSlip");await settle(.3)
+            check("Rest" in Words.read(journey).words and node("PillowSlip")==null,"D4 original pillow slip can be taken with the word paper open")
+            check_loft_targets_clear("D4 after collecting the real slip")
+            await snapshot("pillow-reachable")
+            if node("WordRows").is_visible_in_tree():await click("CloseWords")
     if not failures.is_empty():finish();return
+    if "--qa-ui-only" in OS.get_cmdline_user_args():finish();return
     host._world("post_office");await scene_ready();await settle(.2)
     native_monitor=NativeMonitor.new();native_monitor.host=host;root.add_child(native_monitor)
     root.size=Vector2i(1120,630);root.position=Vector2i(30,40);root.unfocusable=false
