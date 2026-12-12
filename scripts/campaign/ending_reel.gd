@@ -73,7 +73,33 @@ func _print_step()->void:
         pixels.resize(900,maxi(1,roundi(900.0*pixels.get_height()/pixels.get_width())),Image.INTERPOLATE_BILINEAR)
     credits_prints.append(ImageTexture.create_from_image(pixels))
 
+var detaching:=false
+var opening_stills:Array[String]=[]
+
+# Keep the two opening images with this sheet. Queue them one at a time,
+# never block typing and hand the same node to the player on confirmation.
+func prepare_at_desk(state:Dictionary)->void:
+    mouse_filter=MOUSE_FILTER_IGNORE
+    opening_stills=[LOFT,PRINTS+"childhood_photo.png" if "childhood_photo" in state.evidence else SLEEP]
+    _queue(LOFT)
+    set_process(true)
+
+func _process(_delta:float)->void:
+    if opening_stills.is_empty():
+        set_process(false)
+        return
+    var file:=opening_stills[0]
+    _queue(file)
+    _collect(file)
+    if file not in loading:opening_stills.pop_front()
+
+func leave_desk()->void:
+    detaching=true
+    get_parent().remove_child(self)
+    detaching=false
+
 func _exit_tree()->void:
+    if detaching:return
     for path in pending_prints:
         if Bitmap.queued(path):Bitmap.take_image(path,false)
     for path in pending_masks:
@@ -85,12 +111,17 @@ func _exit_tree()->void:
 var loading:Dictionary={}
 
 func _queue(file:String)->void:
-    if file in loading or file.is_empty() or not ResourceLoader.exists(file):return
+    if file in prepared or file in loading or file.is_empty() or not ResourceLoader.exists(file):return
     if ResourceLoader.load_threaded_request(file,"Texture2D")==OK:loading[file]=true
 
-func warm()->void:
-    _queue(LOFT)
-    _queue(SLEEP)
+func _collect(file:String)->void:
+    if file not in loading:return
+    var status:=ResourceLoader.load_threaded_get_status(file)
+    if status==ResourceLoader.THREAD_LOAD_IN_PROGRESS:return
+    if status!=ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+        var image:=ResourceLoader.load_threaded_get(file) as Texture2D
+        if image:prepared[file]=image
+    loading.erase(file)
 
 # paragraph, offset within the thought, painting, camera anchor,
 # starting and ending lens, physical print (only when actually collected).
@@ -157,10 +188,7 @@ func _prepare(i:int)->void:
         var file:String=plan[i][column]
         if file.is_empty() or prepared.has(file):continue
         _queue(file)
-        if file in loading and ResourceLoader.load_threaded_get_status(file)!=ResourceLoader.THREAD_LOAD_IN_PROGRESS:
-            if ResourceLoader.load_threaded_get_status(file)==ResourceLoader.THREAD_LOAD_LOADED:
-                prepared[file]=ResourceLoader.load_threaded_get(file)
-            loading.erase(file)
+        _collect(file)
 
 # Use the same painted sky, bird anchors, exclusion masks and motion
 # as the player's walk. The film clock also holds the clouds on pause.
@@ -422,6 +450,7 @@ func _launch()->void:
         await get_tree().process_frame
         clock+=_dt()
         _prepare(0)
+        _prepare(1)
         if not captured:
             for tool in tools:
                 if is_instance_valid(tool):tool.modulate.a=1-smoothstep(0.0,.58,clock)
@@ -441,6 +470,9 @@ func _launch()->void:
         if clock>=5.75:
             cover.modulate.a=smoothstep(5.75,6.56,clock)*(1-smoothstep(6.62,7.5,clock))
             if clock>=6.57:
+                if LOFT in loading:
+                    clock=6.57
+                    continue
                 if index<0:_image(0.0)
                 flight.hide()
                 scenery.show()
@@ -468,7 +500,8 @@ func play(owner_node,letter:Control)->void:
     mouse_filter=MOUSE_FILTER_IGNORE
     _edit()
     pending_prints=Closing.print_files(game)
-    warm()
+    _prepare(0)
+    _prepare(1)
     scenery=Closing.layer(self,"MemoryViews")
     scenery.hide()
     flight=Flight.new()

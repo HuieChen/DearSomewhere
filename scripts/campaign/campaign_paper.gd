@@ -2601,6 +2601,11 @@ func _anne_hand()->Font:
     return LetterInk.Hand.LATIN if controller.host.preferences.values.language=="en" else LetterInk.Hand.MARKER
 
 func _writing()->void:
+    if not has_node("ReadyToFold"):
+        var reel:=preload("res://scripts/campaign/ending_reel.gd").new()
+        reel.name="ReadyToFold"
+        add_child(reel)
+        reel.prepare_at_desk(controller.journey.state)
     if is_instance_valid(draft_save):
         draft_save.stop()
         draft_save.queue_free()

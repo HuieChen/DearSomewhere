@@ -3,6 +3,13 @@ extends "res://tests/five_day_playthrough.gd"
 ## thereafter uses the mounted game's input path, with real saves and reloads.
 const Journey=preload("res://scripts/campaign/five_day_state.gd")
 
+func commit_characters(value:String)->void:
+    for ch:String in value:
+        var key_event:=InputEventKey.new()
+        key_event.pressed=true
+        key_event.unicode=ch.unicode_at(0)
+        root.push_input(key_event,true)
+
 func run()->void:
     var en:bool="--english" in OS.get_cmdline_user_args()
     root.unfocusable=true
@@ -55,13 +62,29 @@ func run()->void:
     var editor:=node("LetterText") as TextEdit
     if not verify(editor!=null,"stationery appears"):quit(1);return
     verify(editor.has_focus(),"can type immediately on a blank page")
+    commit_characters("木舟 Café")
+    await process_frame
+    verify(editor.text=="木舟 Café","committed multi-script text reaches the active sheet")
+    editor.select_all()
+    commit_characters("水")
+    await process_frame
+    verify(editor.text=="水","committed text replaces selection")
+    editor.clear()
     await click("ForMyself")
     verify(editor.has_focus(),"myself moves directly to writing")
     await click("ForSomeone")
     var address:=node("LetterAddressee") as LineEdit
     var message:="The sea was calm this morning.\nI came home the long way.\n\nAnne" if en else "今早的海面很平静。\n回来的时候，我绕了远路。\n\n安妮"
     if "--empty" not in OS.get_cmdline_user_args():
-        address.insert_text_at_caret("Dear Lin," if en else "小林，")
+        commit_characters("木".repeat(81))
+        await settle(.11)
+        verify(address.text.length()==81 and node("CampaignFinish").disabled,"overlong address remains editable")
+        await key(KEY_BACKSPACE)
+        verify(address.text.length()==80 and not node("CampaignFinish").disabled,"boundary at eighty characters")
+        address.select_all()
+        commit_characters("Dear Lin," if en else "小林，")
+        await settle(.12)
+        verify(address.text==("Dear Lin," if en else "小林，"),"new addressee after overwrite")
         await key(KEY_ENTER)
         editor.insert_text_at_caret("木".repeat(2001))
         await settle(.2)
@@ -79,6 +102,10 @@ func run()->void:
         verify(not address.text.is_empty() and editor.text==message,"recipient change does not erase writing")
     await settle(.3)
     if "--myself" in OS.get_cmdline_user_args():await click("ForMyself")
+    var ready=node("ReadyToFold")
+    if not verify(ready!=null and ready.prepared.has(ready.LOFT) and ready.prepared.has(ready.PRINTS+"childhood_photo.png"),"both first views ready while editing"):
+        quit(1)
+        return
     await shot("writing")
     var selected:Texture2D=node("BesideLetter").art.texture
     var recording:AudioEffectRecord
@@ -96,6 +123,7 @@ func run()->void:
     else:await settle(.12)
     var film=node("EndingReel")
     if not verify(film!=null and host.busy and j.state.finished,"flight committed"):quit(1);return
+    verify(film==ready,"same assets retained through submission")
     var quick:bool="--quick" in OS.get_cmdline_user_args()
     var normal:bool="--normal" in OS.get_cmdline_user_args()
     var skip:bool="--skip" in OS.get_cmdline_user_args()
@@ -216,6 +244,12 @@ func run()->void:
     verify(not host.busy and host.stage.get_meta("closing_finished",false),"single return from credits")
     verify(saved.load_journey() and saved.state.finished and not saved.state.has("flight_pending"),"completion saved")
     if not skip:verify(seen.has("title") and seen.size()==(39 if en else 34) and cuts.size()==29 and final_line and air and open_book,"all subtitle cards and title")
+    var filed:Dictionary=saved.state.events.somewhere.choices["0"]
+    verify(filed.get("text","@")==("" if skip else message),"exact body on disk")
+    if "--myself" in OS.get_cmdline_user_args():
+        verify(filed.get("self_addressed",false) and filed.get("address","@")=="","private alternate address not retained")
+    else:
+        verify(filed.get("recipient","@")==("" if skip else ("Dear Lin," if en else "小林，")),"address exactly as written")
     if skip:
         var preserved:Dictionary=saved.state.events.somewhere.choices.duplicate(true)
         await key(KEY_ESCAPE)

@@ -544,7 +544,11 @@ func _close_last_shift() -> void:
 	if is_instance_valid(modal) and modal.name=="CampaignPaper" and modal.expected_token=="somewhere:0":
 		letter=modal
 		modal=null
-	var cinema=preload("res://scripts/campaign/ending_reel.gd").new()
+	var cinema=letter.get_node_or_null("ReadyToFold") if letter else null
+	if cinema:
+		cinema.leave_desk()
+	else:
+		cinema=preload("res://scripts/campaign/ending_reel.gd").new()
 	cinema.name="EndingReel"
 	_ending_still()
 	if letter:
