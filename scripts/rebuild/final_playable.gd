@@ -2829,6 +2829,7 @@ func _map(return_to_paper:Callable=Callable(),from_bag:=true,restore_source:Stri
 	var held_id:String=campaign.journey.current_id() if campaign.active() else ""
 	var facts:Array=campaign.carried_observations(held_id) if not held_id.is_empty() else []
 	var investigating:bool=not held_id.is_empty() and campaign.has_mail_to_present(held_id)
+	var map_letter:Control
 	var bounds:=Rect2(175,80,1250,740)
 	var field_notes:Array[String]=[]
 	var excerpt:Dictionary={}
@@ -2838,10 +2839,10 @@ func _map(return_to_paper:Callable=Callable(),from_bag:=true,restore_source:Stri
 		if not excerpt.is_empty():field_notes.push_front(campaign.excerpt_line(excerpt))
 	if not facts.is_empty():
 		bounds=Rect2(458,80,1090,740)
-		_place_map_letter(root,held_id,facts)
+		map_letter=_place_map_letter(root,held_id,facts)
 	elif investigating:
 		bounds=Rect2(458,80,1090,740)
-		campaign.place_carried_exterior(root,held_id,Rect2(72,308,325,184))
+		map_letter=campaign.place_carried_exterior(root,held_id,Rect2(72,308,325,184))
 	if not field_notes.is_empty():bounds.position.y=39
 	UI.place(map,root,bounds)
 	var hunch_button:Button
@@ -2890,6 +2891,8 @@ func _map(return_to_paper:Callable=Callable(),from_bag:=true,restore_source:Stri
 	if campaign.active():
 		map.mark_letter_destination(campaign.current_hunch())
 	map.install_pet_regions()
+	if investigating and map_letter!=null:
+		preload("res://scripts/campaign/letter_trail.gd").new().install(map,map_letter)
 	if not field_notes.is_empty():
 		var paper:=UI.stationery(root,Rect2(46,782,1508,108))
 		paper.name="MapSourcePaper"
@@ -2918,7 +2921,7 @@ func _map(return_to_paper:Callable=Callable(),from_bag:=true,restore_source:Stri
 	# A quick selection joins this same courier job on arrival.
 	Walker.prepare_street(get_tree())
 
-func _place_map_letter(root:Control,id:String,facts:Array)->void:
+func _place_map_letter(root:Control,id:String,facts:Array)->Control:
 	var hand:=preload("res://scripts/rebuild/character_handwriting.gd").font_for("Anne",preferences.values.language=="en")
 	var slip:=Control.new()
 	slip.mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -2937,6 +2940,7 @@ func _place_map_letter(root:Control,id:String,facts:Array)->void:
 	var letter:Control=campaign.place_carried_exterior(root,id,Rect2(72,slip.position.y-178,325,184))
 	letter.pivot_offset=letter.size*.5
 	letter.rotation=-.055
+	return letter
 
 func _visit_map_destination(destination:String)->void:
 	if busy:return
