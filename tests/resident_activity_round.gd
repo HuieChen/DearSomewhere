@@ -93,7 +93,9 @@ func run()->void:
     if not verify(node("KeptPhotoViewer")!=null,"taste, conversation and the original photograph come first"):quit(1);return
     await click("SheetAction_0")
     await answer_invitation("accept")
-    verify(node("FoodTruckKitchen")!=null and j.state.events.recipe.done,"post-shift invitation opens the migrated kitchen after saving the recipe")
+    # Entry now streams the kitchen. Do not change streets while it owns input.
+    await wait_ready()
+    if not verify(node("FoodTruckKitchen")!=null and j.state.events.recipe.done,"post-shift invitation opens the migrated kitchen after saving the recipe"):quit(1);return
     host._close()
     j.state.minute=720
     host.core.state.minute=720
@@ -129,8 +131,9 @@ func run()->void:
     await click("ShopConversation")
     for turn in 35:
         if node("ResidentInvitation")!=null:break
-        if node("PresentEnvelope")!=null:await click("PresentEnvelope")
-        elif node("OfferToResident")!=null:await click("OfferToResident")
+        var receiving:=node("OfferToResident")
+        if receiving!=null and receiving.is_visible_in_tree():await click("OfferToResident")
+        elif node("PresentEnvelope")!=null:await click("PresentEnvelope")
         elif node("TalkPrompt")!=null:await click("TalkPrompt")
         elif node("DeliveryContinue")!=null:await click("DeliveryContinue")
         elif node("AdvanceDialogue")!=null:await key(KEY_SPACE)
