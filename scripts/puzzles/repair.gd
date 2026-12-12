@@ -226,7 +226,7 @@ func act(key:String,at:Vector2,drag:bool)->void:
     else:note(prompt())
 
 func prompt()->String:
-    if d.get("fixed",false):return tr2("沿断口看看，哪件东西接完整了？","What is whole again across the tear?")
+    if d.get("fixed",false):return tr2("沿着胶带看，把金色的图案认出来。","Follow the tape and identify the gold shape.")
     if not d.get("clean",false):return tr2("红单的断边上粘着纸屑。用镊子夹住它。","Use the tweezers on the flake stuck to the torn edge.")
     if not d.get("dry",false):return tr2("用吸水纸轻压碎片半秒，或点纸再点碎片。","Hold the blotter for half a second or tap it, then the corner.")
     if not d.get("joined",false):return tr2("把碎片放回原处，看看笔杆和下边的印记。","Fit the corner back. Follow the pencil and the mark below.")

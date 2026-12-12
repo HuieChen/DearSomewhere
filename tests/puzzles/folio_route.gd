@@ -176,6 +176,8 @@ func route(token:String)->bool:
         await move_keys(["photo","frame","slot","tile1","tile0"])
     else:
         await move_keys(["hire","frame0","g","frame0"])
+    if "--layouts" in OS.get_cmdline_user_args():
+        await check_resizing(folio)
     await shot(_prefix+"-mid")
     verify(folio.detail.get_line_count()<=3,"feedback fits "+code)
     var saved:Dictionary=_leaf.d.duplicate(true)
@@ -249,6 +251,47 @@ func route(token:String)->bool:
     await key(KEY_ESCAPE)
     await wait_ready()
     return true
+
+func check_resizing(folio:Control)->void:
+    var original:=root.size
+    var state:Dictionary=_leaf.d.duplicate(true)
+    for pixels:Vector2i in [Vector2i(1920,1080),Vector2i(1600,900),Vector2i(1366,768),Vector2i(960,540)]:
+        root.size=pixels
+        await process_frame
+        await process_frame
+        await RenderingServer.frame_post_draw
+        var label:=_prefix+" "+str(pixels)
+        # ViewportTexture reports logical coordinates with canvas scaling.
+        # Read the actual rendered pixels, including the 16:9 inset at 1366.
+        var rendered:=root.get_texture().get_image().get_size()
+        var expected:=Vector2i(1365,768) if pixels.x==1366 else pixels
+        print("FOLIO_LAYOUT ",label," window=",root.size," image=",rendered)
+        verify(root.size==pixels and rendered in [pixels,expected],"window matches "+label)
+        var frames:Array[Rect2]=[]
+        var clear:=true
+        var bounds:=Rect2(Vector2.ZERO,Vector2(pixels)).grow(1)
+        for control:Control in [folio.heading,folio.exit_tab,folio.zoom,folio.viewing,folio.detail,folio.undo,folio.reset,folio.guide]:
+            var area:Rect2=root.get_final_transform()*control.get_global_rect()
+            clear=clear and bounds.encloses(area)
+            for other:Rect2 in frames:
+                if other.intersects(area):clear=false
+            frames.append(area)
+        verify(clear,"paper and buttons clear "+label)
+        verify(state==_leaf.d and folio.detail.get_line_count()<=3,"state and detail "+label)
+        await shot(_prefix+"-width-"+str(pixels.x))
+        var alternate:="zh" if _lang=="en" else "en"
+        host.preferences.values.language=alternate
+        host.modal.refresh_language()
+        await process_frame
+        await RenderingServer.frame_post_draw
+        verify(_leaf.english==(alternate=="en") and state==_leaf.d,"language stays on current move "+label)
+        verify(folio.heading.get_minimum_size().x<=folio.heading.size.x and folio.detail.get_line_count()<=3,"other language fits "+label)
+        await shot(_prefix+"-width-"+str(pixels.x)+"-"+alternate)
+        host.preferences.values.language=_lang
+        host.modal.refresh_language()
+    root.size=original
+    await process_frame
+    await process_frame
 
 func move_keys(keys:Array)->void:
     for tag:String in keys:
