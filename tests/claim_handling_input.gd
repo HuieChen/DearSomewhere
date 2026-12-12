@@ -24,8 +24,9 @@ func run()->void:
     host.core.new_game()
     verify(j.new_journey(),"isolated new save")
     initial=j.state.duplicate(true)
-    await _trial("theo")
-    await _trial("radio")
+    if "--map-only" not in args:
+        await _trial("theo")
+        await _trial("radio")
     await _map_trial()
     print("HANDLING_WINDOW ",root.size," before=",baseline," simulated=1")
     print("TAG_HANDLING checks=%d failures=%d"%[checks,errors.size()])
@@ -270,7 +271,19 @@ func _map_trial()->void:
     await settle(.25)
     if not verify(node("MapEnvelope1")!=null and old==FileAccess.get_file_as_bytes(j.path),"cancel a map drag"):return
     verify(node("HeldPost")==null,"no letter left on the map after cancel")
-    await slide_on_desk(a,_mid("Pet_BookCat"))
+    # The fountain name overlaps the community roof. Repeat the exact
+    # transition with a release, then return in the opposite direction.
+    for route in [["Map_statue","Map_community_center"],["Map_community_center","Map_statue"]]:
+        var first_stop:=_mid(route[0])
+        var second_stop:=_mid(route[1])
+        await _hold(_mid("MapEnvelope1"),first_stop)
+        await _motion(second_stop,second_stop-first_stop)
+        await settle(.16)
+        _check_grip(second_stop)
+        await _mouse(second_stop,false)
+        await settle(.36)
+        verify(host.campaign.current_hunch()==route[1].trim_prefix("Map_"),"release on the neighbouring building "+route[1])
+    await slide_on_desk(_mid("MapEnvelope1"),_mid("Pet_BookCat"))
     await settle(.4)
     verify(host.campaign.current_hunch()=="bookstore" and host.view=="post_office_room","no teleport or auto-correction")
     await click("MapHunch")
