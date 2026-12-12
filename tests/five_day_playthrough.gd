@@ -969,6 +969,9 @@ func walk_round(day:int)->bool:
 
 func observe_end()->void:
     var seen:={}
+    var captions:={}
+    var images:={}
+    var complete:=false
     var limit:=Time.get_ticks_msec()+400000
     while Time.get_ticks_msec()<limit and is_instance_valid(host) and not host.stage.get_meta("closing_finished",false):
         await process_frame
@@ -982,13 +985,28 @@ func observe_end()->void:
             "lift":
                 if film.clock>4:mark="paper-flight"
             "memories":
-                if film.clock>film.duration-1.1:mark="last-sky"
+                if film.index>=0 and not images.has(film.index):
+                    images[film.index]=true
+                    verify(film.current.get_meta("planned_texture",false),"rendered memory "+str(film.index))
+                if film.line>=0 and film.caption.modulate.a>.95 and not captions.has(film.line):
+                    var cue:Array=film.words[film.line]
+                    verify(film.caption.is_visible_in_tree() and film.caption.text==cue[3],"legible cue "+str(film.line))
+                    verify(film.line==captions.size(),"caption order "+str(film.line))
+                    verify(film.caption.get_line_count()*film.caption.get_line_height()<=film.caption.size.y,"caption height "+str(film.line))
+                    captions[film.line]=true
+                if film.clock>film.duration-1.1 and not complete:
+                    verify(captions.size()==film.words.size() and captions.size()>=20,"complete monologue")
+                    verify(images.size()==film.plan.size(),"complete memory sequence")
+                    verify(film.caption.modulate.a==0 and host.stage.get_meta("score_gain",1)==0,"quiet sky after the last line")
+                    print("END_OBSERVED captions=",captions.size()," shots=",images.size()," duration=",film.duration)
+                    complete=true
+                    mark="last-sky"
                 elif film.clock>5:mark="story-%02d"%int(film.clock/15)
             "title":
                 if film.clock>3:mark="title"
             "credits":
                 if node("StudioCredit")!=null and node("StudioCredit").modulate.a>.99:mark="studio"
-                elif node("ClosingCredits")!=null:mark="walk"
+                elif node("ClosingCredits")!=null and node("ClosingCredits").position.y<320:mark="walk"
         if mark!="" and not seen.has(mark):
             seen[mark]=true
             print("WATCH_END ",mark," ",film.clock)
