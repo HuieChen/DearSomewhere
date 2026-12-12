@@ -477,15 +477,19 @@ func _apply_carry_grip(hand: RefCounted, body: RigidBody2D, dt: float, landing: 
 		# Clear the side before moving inward. A release below the visible rim
 		# must not keep pressing either the pan floor or the previous portion.
 		var here: Vector2 = pan.local_point(body.position)
-		if absf(here.x - 810.0) > 94.0:
+		if absf(here.x - 810.0) > 94.0 or here.y > 601.0:
 			var goal: Vector2 = pan.local_point(landing)
 			goal.y = minf(goal.y, 488.0)
 			if here.y > 516.0:
-				var side := signf(here.x - 810.0)
+				var side := -1.0 if here.x <= 810.0 else 1.0
 				# A diagonal approach can arrive below the sloped outer wall.
 				# First back the wrist clear, then lift, then cross the lip.
 				goal.x = 810.0 + side * maxf(170.0, absf(here.x - 810.0))
-				if here.y > 563.0 and absf(here.x - 810.0) < 152.0:
+				if here.y > 601.0 and absf(here.x - 810.0) < 145.0:
+					# A short diagonal can bring a slice underneath the vessel.
+					# Draw it clear sideways before lifting, with collisions on.
+					goal.y = maxf(here.y, 630.0)
+				elif here.y > 563.0 and absf(here.x - 810.0) < 152.0:
 					goal.y = here.y - 18.0
 			landing = pan.point(goal)
 		hand.target = to_global(landing) + hand.local_anchor.rotated(body.rotation)
@@ -500,7 +504,7 @@ func _apply_carry_grip(hand: RefCounted, body: RigidBody2D, dt: float, landing: 
 		# The visible near half of the bowl is a valid drop target too. First
 		# lift above the wall, then cross at that height, then lower the food.
 		# A diagonal chase toward the near rim used to shove the whole pan.
-		if target_local.x > 700 and target_local.x < 920 and target_local.y < 620 and (body_local.x < 745 or body_local.x > 875):
+		if target_local.x > 700 and target_local.x < 920 and target_local.y < 631 and (body_local.x < 745 or body_local.x > 875):
 			var crossing_x := body_local.x if body_local.y > 520 else clampf(target_local.x,755,865)
 			hand.target = to_global(pan.point(Vector2(crossing_x,480)))
 	hand.apply(body, dt)
@@ -1422,6 +1426,11 @@ func _on_pan_exited(body: Node2D) -> void :
 	if body is RigidBody2D and utensil_holds(body):
 		body.set_meta("container_location", "spatula" if blade_supports(body) else "spoon")
 		return
+	# A slice riding on another slice can bob above the entry line. Only
+	# clear the serving once its centre clears the inner lip, not on each stir.
+	if backdrop_context.get("food_truck", false) and body.get_meta("enrolled", false) and absf(pan.angle) < .2:
+		var local: Vector2 = pan.local_point(body.position)
+		if absf(local.x - 810.0) < 116.0 and local.y >= 538.0 and local.y < 546.0: return
 	if float(body.get_meta("stir_until", 0)) > _time and absf(body.position.x - pan.point(Vector2(809, 599)).x) < 135: return
 	if body is RigidBody2D and bool(body.get_meta("enrolled", false)) and not bool(body.get_meta("plated", false)):
 		body.set_meta("enrolled", false)
