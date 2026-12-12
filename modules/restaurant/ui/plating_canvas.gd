@@ -89,7 +89,7 @@ func add_to_plate(body: RigidBody2D) -> void :
 				index += 1
 		body.set_meta("plated", true)
 		body.freeze = true
-		var solid_places := [Vector2(-36, -5), Vector2(18, -6), Vector2(-2, 6), Vector2(46, 4), Vector2(-52, 5), Vector2(25, 7), Vector2(-22, -11), Vector2(7, -11)]
+		var solid_places := [Vector2(-27, -5), Vector2(13, -6), Vector2(-3, 6), Vector2(36, 4), Vector2(-43, 5), Vector2(24, 7), Vector2(-19, -11), Vector2(6, -11)]
 		var sauce_places := [Vector2(-48, 10), Vector2(-27, 10), Vector2(-6, 11), Vector2(16, 10), Vector2(38, 9), Vector2(53, 6), Vector2(-57, 2), Vector2(56, -3)]
 		var places: Array = sauce_places if is_sauce else solid_places
 		var placement: Vector2 = places[index % places.size()]
@@ -274,13 +274,17 @@ func _draw() -> void :
 			var fill := clampf(broth_ml / 750.0, 0.0, 1.0)
 			var broth := preload("res://modules/restaurant/domain/broth_appearance.gd").colour(presentation.get("broth_appearance", {}), broth_ml)
 			_ellipse(center() + Vector2(0, 3), (radius() - Vector2(19, 15)) * lerpf(0.82, 0.99, fill), broth)
-		if mode == "move" and not render_only and is_instance_valid(selected) and _visuals.has(selected.get_instance_id()):
-			draw_arc(_visuals[selected.get_instance_id()].art.position, 62, 0, TAU, 48, Color("987642"), 2, true)
-		return
-	_ellipse(center() + Vector2(0, 10), radius() + Vector2(22, 13), Color("8c7e61"))
-	_ellipse(center(), radius() + Vector2(20, 12), Color("f7eed8"))
-	_ellipse(center(), radius(), Color("e6dcc0"))
-	_ellipse(center(), radius() - Vector2(15, 10), Color("f7f0dc"))
+	else:
+		var painted := preload("res://modules/restaurant/assets/sprite_library.gd").gear(1)
+		var outer := radius()+Vector2(20,12)
+		_ellipse(center()+Vector2(0,9),outer*.96,Color(0.28,0.20,0.11,0.20))
+		draw_texture_rect(painted,Rect2(center()-outer,outer*2.0),false)
+	# Read from the plated bodies. Shadows move with the player's arrangement
+	# and don't invent any pieces for the receipt photo.
+	for record in _visuals.values():
+		if not is_instance_valid(record.body) or record.body.has_meta("liquid_state"):continue
+		var span := clampf(sqrt(record.body.mass)*54.0,8.0,34.0)
+		_ellipse(record.art.position+Vector2(3,span*.39),Vector2(span,span*.25),Color(0.25,0.16,0.09,0.15))
 	if mode == "move" and not render_only and is_instance_valid(selected) and _visuals.has(selected.get_instance_id()):
 		draw_arc(_visuals[selected.get_instance_id()].art.position, 62, 0, TAU, 48, Color("987642"), 2, true)
 

@@ -33,6 +33,7 @@ func run() -> void:
 	game._start_shift()
 	var world = game.world
 	world.audio.muted = true
+	await verify_heated_cut(world)
 	world.spawn_ingredient(game._definition("chicken"))
 	var whole: RigidBody2D = world._held
 	var mass: float = whole.mass
@@ -107,6 +108,49 @@ func run() -> void:
 	for failure in failures: push_error(failure)
 	print("%s: slice cooking continuity, %d checks" % ["PASS" if failures.is_empty() else "FAIL", checks])
 	quit(0 if failures.is_empty() else 1)
+
+func verify_heated_cut(world: Node2D) -> void:
+	if not world.spawn_ingredient(game._definition("mushroom")):
+		expect(false, "the mushroom can be moved to the cutting board")
+		return
+	var food: RigidBody2D = world._held
+	food.position = world.cutting_board.rect().get_center()
+	world.drop_held()
+	food.stop_board_settle()
+	var initial_mass := food.mass
+	var polygon: PackedVector2Array = food.get_meta("fragment_polygon")
+	var bounds := Rect2(polygon[0],Vector2.ZERO)
+	for vertex in polygon:bounds=bounds.expand(vertex)
+	var height := bounds.position.y if absf(bounds.position.y) > absf(bounds.end.y) else bounds.end.y
+	var from := food.to_global(Vector2(bounds.position.x-12.0,height*.87))
+	var to := food.to_global(Vector2(bounds.end.x+12.0,height*.87))
+	expect(not world._knife_chord(food,from,to).is_empty(), "a blade stroke near the raw mushroom edge meets the body")
+	var thermal: Dictionary = world.reactions.ensure_state(food)
+	thermal.softness = 1.0
+	thermal.cooked = 1.0
+	thermal.dose = 6.0
+	world.reactions._apply(food,thermal)
+	await process_frame
+	var deform: Vector2 = food.get_meta("thermal_shape",Vector2.ONE)
+	expect(deform.y < .8 and world._knife_chord(food,from,to).is_empty(),
+		"a blade stroke misses the empty margin after the cooked mushroom shrinks")
+	var center := food.to_global(bounds.get_center()*deform)
+	var chord: PackedVector2Array = world._knife_chord(food,center-Vector2(0,100),center+Vector2(0,100))
+	expect(chord.size()==2,"the blade still meets the cooked center")
+	var cut: Array = world.split_food(food,Vector2.RIGHT,center)
+	var mass_after := 0.0
+	for piece: RigidBody2D in cut:
+		mass_after += piece.mass
+		var collider := piece.get_node("CollisionShape2D") as CollisionShape2D
+		for vertex: Vector2 in collider.shape.points:
+			var parent_point := food.to_local(piece.to_global(vertex))
+			expect(bounds.grow(.01).has_point(parent_point/deform),
+				"the cut keeps every corner within the original heated footprint")
+		expect(is_equal_approx(piece.get_meta("thermal").cooked,1.0),"every cut piece keeps the cooked state")
+		piece.queue_free()
+	expect(cut.size()==2 and is_equal_approx(initial_mass,mass_after),"the heated cut conserves material")
+	if is_instance_valid(food) and not food.is_queued_for_deletion():food.queue_free()
+	await process_frame
 
 func expect(value: bool, message: String) -> void:
 	checks += 1
