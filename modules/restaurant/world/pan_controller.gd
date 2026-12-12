@@ -55,6 +55,10 @@ var recovering := false
 var _return_lifted := false
 var placing := false
 var _placing_time := 0.0
+var _hand_start := Vector2.ZERO
+var _hand_moved := false
+var _follow_center := Vector2.ZERO
+var _carry_speed := 0.0
 var medium = preload("res://modules/restaurant/domain/broth_appearance.gd").new()
 var tap_aeration := 0.0
 var tap_surface_point := Vector2(810, 590)
@@ -198,7 +202,13 @@ func tap_impact() -> Vector2:
 	if is_instance_valid(lid) and lid.covered:
 		return Vector2(spout.x, maxf(spout.y + 1, height - 7))
 	var surface := pose * geometry.water_center(world.pan_fill_ratio())
-	return Vector2(spout.x, maxf(spout.y + 1, height + surface.y - center.y))
+	var drop_y := height + surface.y - center.y
+	if world.backdrop_context.get("food_truck", false):
+		# Where a vertical stream grazes the sloping side, the available depth
+		# shrinks with the actual projected opening, including a tilted pan.
+		var depth := absf(axis_x.cross(axis_y)) * sqrt(maxf(0.0, span_squared - dx * dx)) / span_squared
+		drop_y = minf(drop_y, height + depth * .76)
+	return Vector2(spout.x, maxf(spout.y + 1, drop_y))
 
 func under_tap() -> bool:
 	return (not is_instance_valid(lid) or not lid.covered) and tap_impact().is_finite()
@@ -322,6 +332,10 @@ func grab(p: Vector2) -> void:
 	falling = false
 	_tipping = false
 	_pointer = p
+	_hand_start = p
+	_hand_moved = false
+	_follow_center = rigid.position
+	_carry_speed = rigid.linear_velocity.x
 	_grab_point = local_point(p)
 	grip.begin(rigid, world.to_global(p))
 	world.held_changed.emit("平底锅")
@@ -329,7 +343,12 @@ func grab(p: Vector2) -> void:
 
 func move_pointer(p: Vector2) -> void:
 	_pointer = p
-	var bounded := p.clamp(Vector2(80,180), Vector2(1480,755))
+	var truck: bool = world.backdrop_context.get("food_truck", false)
+	if truck and not _hand_moved:
+		if p.distance_to(_hand_start) <= 7.0 and not _tipping and absf(grip.target_angle - angle) < .02: return
+		_hand_moved = true
+	# The far end of the actual truck handle extends beyond the old x=1480 cap.
+	var bounded := p.clamp(Vector2(80,180), Vector2(1590 if truck else 1480,755))
 	# Bound the vessel centre as well as the cursor, including handle grabs.
 	var arm: Vector2 = grip.local_anchor.rotated(grip.target_angle)
 	var requested := bounded - arm
@@ -380,8 +399,16 @@ func release_pan(assist_placement := true) -> void:
 	var destination_y := PIVOT.y+support_height(intended.x)
 	var across_surface := absf(intended.y-rigid.position.y)<30.0 and absf(intended.y-destination_y)<145.0
 	placing = assist_placement and (absf(intended.y-destination_y)<45.0 or across_surface) and absf(grip.target_angle) < 0.20 and intended.distance_to(rigid.position) > 45.0
-	if placing and world.backdrop_context.get("food_truck",false) and absf(intended.x-(PIVOT.x+sink_offset().x))<70:
-		grip.target = world.to_global(PIVOT+sink_offset()+arm)
+	if assist_placement and world.backdrop_context.get("food_truck", false) and absf(grip.target_angle) < .20 and _hand_moved:
+		var sink := PIVOT + sink_offset()
+		var stove := PIVOT + home_offset()
+		var near_sink := absf(intended.x - sink.x) < 90.0 and absf(intended.y - sink.y) < 155.0
+		var near_grate := absf(intended.x - stove.x) < 96.0 and absf(intended.y - stove.y) < 96.0
+		if near_grate or near_sink:
+			var seat := stove if near_grate else sink
+			grip.target_angle = 0.0
+			grip.target = world.to_global(seat + grip.local_anchor)
+			placing = rigid.position.distance_to(seat) > 5.0 or rigid.linear_velocity.length() > 35.0
 	_placing_time = 0.0
 	if not placing:
 		grip.release()
@@ -391,6 +418,42 @@ func release_pan(assist_placement := true) -> void:
 			rigid.angular_velocity=clampf(rigid.angular_velocity,-2.0,2.0)
 	falling = rigid.linear_velocity.length() > 8 or offset.y < support_height(rigid.position.x) - 8
 	world.held_changed.emit("")
+
+func _follow_hand(delta: float) -> void:
+	if not world.backdrop_context.get("food_truck", false) or absf(grip.target_angle) > .20:
+		_follow_center = rigid.position
+		_carry_speed = rigid.linear_velocity.x
+		grip.apply(rigid, delta)
+		return
+	# Carry the vessel by the point that was grabbed. Lift clear of a raised
+	# grate / sink edge before crossing, then lower it onto real support.
+	var arm: Vector2 = grip.local_anchor.rotated(grip.target_angle)
+	var requested: Vector2 = grip.target
+	var aim := world.to_local(requested) - arm
+	var basin: Rect2 = faucet_art.BASIN_RECT
+	var grate := PIVOT + home_offset()
+	var in_sink := rigid.position.x > basin.position.x and rigid.position.x < basin.end.x
+	var leaving_sink := in_sink and (aim.x < basin.position.x or aim.x > basin.end.x)
+	var crossing_grate := absf(rigid.position.x - grate.x) > 85.0 and absf(aim.x - grate.x) < 150.0
+	var moving_out := absf(rigid.position.x - grate.x) < 123.0 and absf(aim.x - grate.x) > 190.0
+	if leaving_sink or crossing_grate or moving_out:
+		var height := grate.y - 42.0 if crossing_grate or moving_out else PIVOT.y + HOME.y - 44.0
+		aim.y = minf(aim.y, height)
+		if rigid.position.y > height + 26.0: aim.x = rigid.position.x
+	elif aim.x >= basin.position.x and aim.x <= basin.end.x and absf(rigid.position.x - aim.x) > 65.0:
+		aim.y = minf(aim.y, PIVOT.y + HOME.y - 42.0)
+	# Follow normal hand motion directly. Spread a large jump across physics
+	# ticks so a sparse stream of mouse events cannot hit the load like a bat.
+	# Accelerate and brake the horizontal carry, allowing the actual floor
+	# contacts to move the load. Vertical flicks remain under the player's hand.
+	var dx := aim.x - _follow_center.x
+	var brake := minf(760.0, sqrt(2.0 * 1350.0 * absf(dx)))
+	_carry_speed = move_toward(_carry_speed, signf(dx) * brake, 1500.0 * delta)
+	_follow_center.x += _carry_speed * delta
+	_follow_center.y = move_toward(_follow_center.y, aim.y, (340.0 if placing else 840.0) * delta)
+	grip.target = world.to_global(_follow_center + arm)
+	grip.apply(rigid, delta)
+	grip.target = requested
 
 func _physics_process(delta: float) -> void:
 	if not world.simulation_running:
@@ -430,14 +493,14 @@ func _physics_process(delta: float) -> void:
 			grip.release()
 	if placing:
 		_placing_time += delta
-		grip.apply(rigid, delta)
+		_follow_hand(delta)
 		var anchor: Vector2 = rigid.to_global(grip.local_anchor)
 		if (anchor.distance_to(grip.target) < 7.0 and rigid.linear_velocity.length() < 35.0) or _placing_time > 2.2:
 			placing = false
 			grip.release()
 	if active:
 		if _tipping: set_angle(move_toward(grip.target_angle, deg_to_rad(110), delta * 0.85))
-		grip.apply(rigid, delta)
+		_follow_hand(delta)
 	offset = rigid.position - PIVOT
 	angle = rigid.rotation
 	var was_falling := falling

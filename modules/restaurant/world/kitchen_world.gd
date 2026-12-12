@@ -441,8 +441,46 @@ func _process(delta: float) -> void :
 	audio.update_kitchen(self)
 	queue_redraw()
 
-func _apply_carry_grip(hand: RefCounted, body: RigidBody2D, dt: float) -> void:
+# The hand aims at the painted opening, not the bottom collider. Move a
+# handful together so two pieces never get steered to the same rim point.
+func _pan_release_center() -> Vector2:
+	if not backdrop_context.get("food_truck", false) or not is_instance_valid(_held):
+		return Vector2.INF
+	if lid.covered or pan.active or pan.falling or absf(pan.angle) > .2 or _held.get_meta("is_container", false) or _is_whole_egg(_held):
+		return Vector2.INF
+	var aim: Vector2 = pan.local_point(to_local(held_grip.target))
+	const mouth = preload("res://modules/restaurant/world/pan_geometry.gd")
+	var within_rim: bool = ((aim - mouth.CENTER) / (mouth.RADIUS + Vector2(5, 4))).length_squared() <= 1.0
+	var above_rim := aim.y >= 494.0 and aim.y < 582.0 and absf(aim.x - 810.0) <= 107.0
+	if not (within_rim or above_rim): return Vector2.INF
+	var left := 0.0
+	var right := 0.0
+	var below := 0.0
+	for part in _drag_group:
+		var shift: Vector2 = part.offset.rotated(-pan.angle) / mouth.ART_SCALE
+		left = minf(left, shift.x)
+		right = maxf(right, shift.x)
+		below = maxf(below, shift.y)
+	var center: Vector2 = pan.local_point(to_local(held_grip.target - held_grip.local_anchor.rotated(_held.rotation)))
+	center.x = clampf(center.x, 750.0 - left, 870.0 - right)
+	center.y = minf(aim.y, 543.0 - below)
+	return pan.point(center)
+
+func _apply_carry_grip(hand: RefCounted, body: RigidBody2D, dt: float, landing: Vector2 = Vector2.INF) -> void:
 	var requested: Vector2 = hand.target
+	if landing.is_finite():
+		# Clear the side before moving inward. A release below the visible rim
+		# must not keep pressing either the pan floor or the previous portion.
+		var here: Vector2 = pan.local_point(body.position)
+		if absf(here.x - 810.0) > 94.0:
+			var goal: Vector2 = pan.local_point(landing)
+			if here.y > 516.0: goal.x = here.x
+			goal.y = minf(goal.y, 488.0)
+			landing = pan.point(goal)
+		hand.target = to_global(landing) + hand.local_anchor.rotated(body.rotation)
+		hand.apply(body, dt)
+		hand.target = requested
+		return
 	# Lift a handful over the near wall before crossing it horizontally. The
 	# user still chooses the destination; collisions remain enabled throughout.
 	if not body.get_meta("is_container",false):
@@ -464,19 +502,25 @@ func _physics_process(_delta: float) -> void :
 		else:
 			squeeze_pressure = move_toward(squeeze_pressure, 0.0, _delta * 5.0)
 		_update_held_motion(_delta, hand_pointer())
-	if controls_enabled and is_instance_valid(_held): _apply_carry_grip(held_grip, _held, _delta)
+	var landing := Vector2.INF
 	if controls_enabled and is_instance_valid(_held):
+		landing = _pan_release_center()
+		_apply_carry_grip(held_grip, _held, _delta, landing)
 		for member in _drag_group:
 			if not is_instance_valid(member.body): continue
 			member.grip.target = held_grip.target - held_grip.local_anchor.rotated(_held.rotation) + member.offset
-			_apply_carry_grip(member.grip, member.body, _delta)
+			_apply_carry_grip(member.grip, member.body, _delta, landing + member.offset)
 	if _pending_drop and controls_enabled and is_instance_valid(_held):
 		_pending_drop_elapsed += _delta
 		var grip_point := _held.to_global(held_grip.local_anchor)
 		var settled := grip_point.distance_to(held_grip.target) < 14.0 and _held.linear_velocity.length() < 90
 		for member in _drag_group:
 			if is_instance_valid(member.body) and (member.body.global_position.distance_to(member.grip.target) > 18 or member.body.linear_velocity.length() > 90): settled = false
-		if settled or _pending_drop_elapsed > 2.2 or _handful_reached_pan():
+		if landing.is_finite():
+			settled = _ready_above_pan(landing)
+		elif not settled:
+			settled = _handful_reached_pan()
+		if settled or _pending_drop_elapsed > 2.2:
 			_pending_drop = false
 			_finish_food_drag(_pending_drop_elapsed > 2.2)
 	if not simulation_running or not is_instance_valid(_pan_area):
@@ -948,6 +992,21 @@ func _handful_reached_pan() -> bool:
 			return false
 	return true
 
+func _ready_above_pan(center: Vector2) -> bool:
+	if _held.position.distance_to(center) > 22.0 or _held.linear_velocity.length() > 155.0: return false
+	for member in _drag_group:
+		var part: RigidBody2D = member.body
+		if is_instance_valid(part) and (part.position.distance_to(center + member.offset) > 22.0 or part.linear_velocity.length() > 155.0):
+			return false
+	return true
+
+func _soften_pan_release(body: RigidBody2D) -> void:
+	# Keep contact, gravity and the existing spin. Only brake the last wrist
+	# movement on an intended set-down, never an open-air throw or a pan toss.
+	var v: Vector2 = body.linear_velocity - pan.rigid.linear_velocity
+	body.linear_velocity = pan.rigid.linear_velocity + Vector2(clampf(v.x, -38, 38), clampf(v.y, 0, 72))
+	body.angular_velocity = clampf(body.angular_velocity, -1.25, 1.25)
+
 func _finish_food_drag(force: = false) -> void :
 	var keep_carried: = _food_drag_from_storage and not _food_drag_moved and not force
 	_dragging = false
@@ -967,7 +1026,9 @@ func _finish_food_drag(force: = false) -> void :
 		var part: RigidBody2D = member.body
 		if is_instance_valid(part) and (part.global_position.distance_to(member.grip.target) > 18.0 or part.linear_velocity.length() > 90.0):
 			hand_unsettled = true
-	if not force and hand_unsettled and not _handful_reached_pan():
+	var landing := _pan_release_center()
+	var wait_for_hand := not _ready_above_pan(landing) if landing.is_finite() else hand_unsettled and not _handful_reached_pan()
+	if not force and wait_for_hand:
 		# A fast queued drag may reach its end before the heavy body catches up.
 		# Finish the bounded physical hand motion, never teleport or drop halfway.
 		_pending_drop = true
@@ -995,9 +1056,11 @@ func _finish_food_drag(force: = false) -> void :
 		_drag_group.clear()
 		return
 
-	# Release the touched fragment at its contact pose and velocity.
+	if landing.is_finite():
+		_soften_pan_release(_held)
+		for member in _drag_group:
+			if is_instance_valid(member.body): _soften_pan_release(member.body)
 	drop_held(false, false)
-	_release_drag_group()
 
 func _release_drag_group() -> void :
 	for member in _drag_group:
@@ -1118,6 +1181,8 @@ func drop_into_pan() -> void :
 		_finish_food_drag()
 		return
 	_held.global_position = pan.point(Vector2(drop_x, 521))
+	if backdrop_context.get("food_truck", false) and not _held.get_meta("is_container", false) and not _is_whole_egg(_held):
+		_soften_pan_release(_held)
 	drop_held(false)
 
 func _is_whole_egg(body: RigidBody2D) -> bool:
