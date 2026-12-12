@@ -17,7 +17,7 @@ func begin()->void:
     root.content_scale_size=Vector2i(1600,900)
     root.position=Vector2i(30,40)
     root.unfocusable=false
-    root.always_on_top=true
+    root.always_on_top=false
     Engine.max_fps=60
     DirAccess.make_dir_recursive_absolute(output)
     host=load("res://scripts/rebuild/final_playable.gd").new()
@@ -40,7 +40,7 @@ func begin()->void:
     await load("res://scripts/rebuild/street_texture_cache.gd").prepare_arrival(self,"postal")
     host._world(start_place)
     root.title="Dear Somewhere - Native response check"
-    root.always_on_top=true
+    root.always_on_top=false
     monitor=InputMonitor.new()
     monitor.host=host
     monitor.output=output
