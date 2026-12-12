@@ -105,6 +105,7 @@ class ObjectButton extends Button:
 		handle_hint.modulate.a = 0.0
 
 class PartButton extends TextureButton:
+	var counter_anchor := Vector2.INF
 	const HIT_DIRECTIONS := [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN,
 		Vector2(-0.707, -0.707), Vector2(0.707, -0.707), Vector2(-0.707, 0.707), Vector2(0.707, 0.707)]
 	var mask: BitMap
@@ -322,7 +323,7 @@ func _ready()->void:
 			anchor.y = slot.end.y
 		b.position = anchor - b.pivot_offset
 		if id in ["soap_smooth","confetti"]:
-			b.position.y=(Table.VIEW*anchor).y-b.pivot_offset.y
+			b.counter_anchor=anchor
 		b.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		b.mouse_default_cursor_shape=CURSOR_POINTING_HAND
 		var title: String = words("拿起盘里的彩带", "Pick up the ribbon") if id == "confetti" else kitchen.ingredient_label(id)
@@ -375,10 +376,16 @@ func refresh()->void:
 	refresh_guest()
 	if is_instance_valid(open_service):
 		open_service.visible = station == "room" and kitchen.session.phase == "prep"
+	table.visible=station=="room" and not moving
 	for id:String in buttons:
 		var stocked:=bool(kitchen._stock.get(id,true))
 		var held:bool=is_instance_valid(kitchen.world._held) and kitchen.world._held.get_meta("id","")==id
 		var b:PartButton=buttons[id]
+		# Only tabletop items follow the change of view. The button carries
+		# both the painted item and its hit mask; always use the original anchor.
+		if b.counter_anchor.is_finite():
+			var foot:=Table.VIEW*b.counter_anchor if table.visible else b.counter_anchor
+			b.position=foot-b.pivot_offset
 		b.visible=(stocked or held) and (station!="room" or b.get_parent()!=canvas or b.position.y<240 or id in ["soap_smooth","confetti"])
 		# An adjacent bottle cannot take a return click meant for the item in hand.
 		var selectable := held or not is_instance_valid(kitchen.world._held)
@@ -389,7 +396,6 @@ func refresh()->void:
 		b.accessibility_name = b.tooltip_text
 
 	cupboard_entry.size.y=240 if station=="room" else 478
-	table.visible=station=="room" and not moving
 	canvas.get_node("TruckWindowPainting").position.y=-Table.WINDOW_LIFT if table.visible else 0
 	window_guest.position.y=GUEST_CENTER.y + (0 if table.visible else Table.WINDOW_LIFT)
 	for item in counter_only:item.visible=table.visible

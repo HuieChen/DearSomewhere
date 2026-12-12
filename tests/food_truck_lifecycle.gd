@@ -34,8 +34,23 @@ func verify_visits() -> void:
 	window.core.state.location = "food_truck"
 	window._world("food_truck")
 	await create_timer(.55).timeout
+	var keeper:Control=window._street_road.world.get_node("Resident_chef")
+	var contact:=keeper.portrait.get_node("KeeperContact") as Node2D
+	var start:Vector2=keeper.foot
+	var finish:=Vector2(window._shop_fronts.food_truck.x,848)
 	window._begin_shop_escort("food_truck")
-	await create_timer(1.45).timeout
+	var until:=Time.get_ticks_msec()+1650
+	var samples:=0
+	var drift:=0.0
+	while Time.get_ticks_msec()<until and not window._shop_invited("food_truck"):
+		await process_frame
+		if contact.is_visible_in_tree() and keeper.portrait.self_modulate.a>.999:
+			var ground:Vector2=keeper.portrait.position+contact.position
+			drift=maxf(drift,ground.distance_to(Geometry2D.get_closest_point_to_segment(ground,start,finish)))
+			samples+=1
+	check(samples>0 and drift<.2,"shadow follows the ground through the walk, independently of foot lift")
+	check(not contact.is_visible_in_tree(),"no shadow left after the chef enters")
+	print("CONTACT_SAMPLES ",samples," max_drift=",drift)
 	check(window._shop_invited("food_truck"), "the chef has opened the truck for the route")
 	var street: Control = window.stage
 	var road: Control = window._street_road

@@ -74,6 +74,7 @@ func read_foley(direction:String)->void:
 	for v:Vector2 in frames:
 		peak=maxf(peak,maxf(absf(v.x),absf(v.y)))
 	print("FOLEY ",tag," ",direction," ",peak)
+	verify(peak>.0001,"audible "+direction+" on the foley bus")
 	if tag.begins_with("1-food") and not frames.is_empty():
 		var samples:=PackedByteArray()
 		samples.resize(frames.size()*2)
@@ -91,7 +92,7 @@ func visit(day:int,place:String,minute:int)->void:
 	host.campaign.journey.state.day=day
 	host.campaign.journey.state.minute=minute
 	host.core.state.minute=minute
-	host.core.state.location=place
+	host.core.state.location=host.campaign._district(place)
 	host._world(place)
 	await create_timer(.30).timeout
 	host.walker.foot=Vector2(float(host._shop_fronts[place].x),872)
@@ -142,13 +143,25 @@ func visit(day:int,place:String,minute:int)->void:
 		verify(guest.material.get_shader_parameter("room_tint")==painting.material.get_shader_parameter("room_tint"),"guest and window use the same hour")
 		await snap("counter")
 		if day==1:
+			var soap:Control=room.buttons.soap_smooth
+			var ribbon:Control=room.buttons.confetti
+			var worktop_soap:=soap.position
+			var worktop_ribbon:=ribbon.position
 			await click(room.fridge_entry,view)
 			await create_timer(.65).timeout
 			verify(room.station=="fridge" and is_equal_approx(guest.position.y-painting.position.y,offset),"guest stays at the sill when the fridge opens")
+			verify(is_equal_approx(soap.position.y+soap.pivot_offset.y,1181.0*.625),"soap rests at the original basin in storage")
+			verify(is_equal_approx(ribbon.position.y+ribbon.pivot_offset.y,732.0),"ribbon rests in the tray in storage")
 			await snap("storage")
 			key(KEY_ESCAPE)
 			await create_timer(.65).timeout
 			verify(room.station=="room" and is_equal_approx(guest.position.y-painting.position.y,offset),"back from storage at the same window")
+			verify(soap.position.is_equal_approx(worktop_soap) and ribbon.position.is_equal_approx(worktop_ribbon),"both targets return to worktop coordinates")
+			await click(soap,view)
+			var held:RigidBody2D=view.kitchen.world._held
+			if verify(is_instance_valid(held) and held.get_meta("id","")=="soap_smooth","pick the visible soap after a camera change"):
+				await click(soap,view)
+				verify(not is_instance_valid(view.kitchen.world._held) and view.kitchen._stock.soap_smooth,"one click returns soap to the same spot")
 		if not view.kitchen.modal.visible:await click(view.get_node("CloseCooking"))
 		await create_timer(.32).timeout
 		var exit_button:Button
@@ -202,6 +215,8 @@ func run()->void:
 	host.campaign.journey.state.intro_seen=true
 	host.sound.cue_played.connect(func(kind,file):
 		if kind in ["door","door_close","flip"]:
+			# The first cold load can outlast the capture ring.
+			if kind!="flip":capture.clear_buffer()
 			cues.append(kind)
 			print("CUE ",kind," ",file))
 	capture.buffer_length=1.0
