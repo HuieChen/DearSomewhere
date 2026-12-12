@@ -226,7 +226,18 @@ func configure(owner_node:Node,data:Dictionary,kept:bool=false)->void:
         notice.size=Vector2(bounds.size.x-335,72)
         if str(step.kind) == "cook":
             title_label.hide()
-            _kitchen_ink(close)
+            UI.apply_button_style(close)
+            close.position = Vector2(1220,144)
+            close.size = Vector2(68,64)
+            close.pivot_offset = close.size*.5
+            close.add_theme_font_size_override("font_size",38)
+            notice.position = Vector2(266,610)
+            notice.size = Vector2(608,78)
+            notice.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+            notice.add_theme_font_size_override("font_size",25)
+            notice.add_theme_stylebox_override("normal",UI.label_stock(Color("f4e9d4"),Vector2(16,6)))
+            notice.hide()
+            notice.mouse_filter = MOUSE_FILTER_IGNORE
             notice.add_theme_color_override("font_color",KitchenPiece.COUNTER_INK)
     if step.has("desk_work"):
         surface.position = Vector2(155,52)
@@ -347,7 +358,8 @@ func _clear_area()->void:
 func _build()->void:
     _clear_area()
     _build_contents()
-    if finish_button.visible and not finish_button.text.is_empty():UI.fit_action(finish_button,23)
+    if finish_button.visible and not finish_button.text.is_empty():
+        UI.fit_action(finish_button,26 if step.kind=="cook" else 23)
     # Only Anne's own correspondence shares the photograph. Never put a
     # private print among a customer's papers, or on an unopened envelope.
     if has_node("BesideLetter") and expected_token=="somewhere:0":
@@ -1858,6 +1870,13 @@ func _cancel_packing_drag() -> void:
 
 func _input(input: InputEvent) -> void:
     if is_instance_valid(repair_dialogue):return
+    if step.get("kind")=="cook":
+        var keys := trial_keys
+        if input is InputEventMouse:keys = false
+        elif input is InputEventKey or input is InputEventJoypadButton:keys = true
+        if keys != trial_keys:
+            trial_keys = keys
+            _trial_names()
     if turn_scan.is_valid():
         var turn := 0
         if input.is_action_pressed("ui_left"):
@@ -2055,10 +2074,44 @@ class TrialStir extends Control:
         held = false
         spoon.position = Vector2.ZERO
 
+# Keep the clues from the market on the counter. A tick records a match
+# in a batch Anne actually tasted, never a guess from hovering over food.
+var tasted_batch: Array = []
+var trial_keys := false
+
+func _trial_names() -> void:
+    for item in area.get_children():
+        if item is Button:
+            var tag := item.get_node_or_null("StockName") as Label
+            if tag:
+                tag.visible = item.has_focus() if trial_keys else item.is_hovered()
+                if item.has_focus():
+                    item.add_theme_stylebox_override("focus",UI.ink_focus(Color("fff0d72c")) if trial_keys else StyleBoxEmpty.new())
+
+func _trial_note(selected: Array) -> void:
+    var slip := UI.paper_leaf(area,Rect2(865,26,268,170))
+    slip.name = "TrialNote"
+    var heading := _tr("挑三样","Pick three")
+    if not selected.is_empty():heading += "  %d / %d" % [selected.size(),step.correct.size()]
+    var title := _caption(slip,heading,Rect2(10,7,248,38),25,KitchenPiece.COUNTER_INK,true)
+    title.add_theme_font_override("font",UI.ACTION_FONT)
+    var hints := [_tr("橙色的根","Orange root"),_tr("带伞的","Little cap"),_tr("绿皮瓜","Green squash")]
+    for i in hints.size():
+        var matched: bool = step.correct[i] in tasted_batch and step.correct[i] in selected
+        var row := _caption(slip,hints[i],Rect2(46,47+i*36,210,36),24,
+            Color("315b49") if matched else KitchenPiece.COUNTER_INK)
+        row.name = "RecipeClue_"+str(i)
+        row.add_theme_font_override("font",UI.ACTION_FONT)
+        row.draw.connect(func():
+            if matched:UI.draw_check(row,Vector2(-19,18),1.42)
+            else:row.draw_circle(Vector2(-19,18),4.0,KitchenPiece.COUNTER_INK,true,-1.0,true))
+
 func _cooking() -> void:
     var selected: Array = answer.get("ingredients",[])
     var actions: Array = answer.get("actions",[])
     var count := actions.size()
+    notice.visible = not notice.text.is_empty()
+    _trial_note(selected)
     var roles := KitchenPiece.STOCK
     var board := _kitchen_art(area,"board",Rect2(80,164,470,236))
     board.mouse_filter = MOUSE_FILTER_PASS
@@ -2098,12 +2151,14 @@ func _cooking() -> void:
             item.set_drag_preview(ghost)
             return ingredient, Callable(), Callable())
         if not chosen or count >= 2:
-            var label := _caption(item,label_text,Rect2(-12,rect.size.y-9,rect.size.x+24,32),18,KitchenPiece.COUNTER_INK,true)
+            var label := _caption(item,label_text,Rect2(-13,rect.size.y-1,rect.size.x+26,41),24,KitchenPiece.COUNTER_INK,true)
+            label.add_theme_font_override("font",UI.ACTION_FONT)
             label.add_theme_stylebox_override("normal",UI.label_stock(Color("eee0c7"),Vector2(4,2)))
-            var show_name:=func(): label.visible=item.is_hovered() or item.has_focus()
+            label.name = "StockName"
+            label.hide()
             for event:Signal in [item.mouse_entered,item.mouse_exited,item.focus_entered,item.focus_exited]:
-                event.connect(show_name)
-            show_name.call()
+                event.connect(_trial_names)
+    _trial_names()
     if count < step.actions.size():
         var bounds: Array[Rect2] = [Rect2(339,278,153,94),Rect2(515,169,256,194),Rect2(604,180,160,131),Rect2(808,227,156,123)]
         var tool := _kitchen_tool(str(_labels("actions")[count]),bounds[count],_advance_cooking.bind(count,true))
@@ -2124,23 +2179,34 @@ func _cooking() -> void:
                 3:
                     _trial_ladle(pan)
                     _trial_cooking_target(tool,COOKED_FOOD_DRAG,count)
-        var label := _caption(tool,str(_labels("actions")[count]),Rect2(-18,tool.size.y-5,tool.size.x+36,34),20,KitchenPiece.COUNTER_INK,true)
-        label.visible=not tool.disabled
-        label.add_theme_stylebox_override("normal",UI.label_stock(Color("eee0c7"),Vector2(6,2)))
-    var reset := _action(area,_tr("重新备菜","Prep again"),Rect2(22,430,180,49),func():
-        var previous := answer.duplicate(true)
-        answer.actions=[]
-        if not _persist():answer=previous
-        _build())
-    _kitchen_ink(reset)
-    _kitchen_ink(finish_button)
-    reset.name="CookReset"
-    reset.visible=count>0
+            # The tag and the object perform the same step. Tab visits the
+            # physical tool only, so a second keypress cannot hit a duplicate.
+            var tag_x := (tool.get_rect().get_center().x if count != 2 else pan.get_rect().get_center().x) - 128.0
+            var tag := UI.paper_action(area,tool.accessibility_name,Rect2(tag_x,416,256,60),
+                _advance_cooking.bind(count,true),true)
+            tag.name = "CookActionTag"
+            tag.focus_mode = FOCUS_NONE
+            UI.fit_action(tag,26)
+    if count > 0:
+        var reset := UI.paper_action(area,_tr("重新备菜","Prep again"),Rect2(88,416,218,60),func():
+            var previous := answer.duplicate(true)
+            answer.actions=[]
+            if not _persist():answer=previous
+            else:notice.text=""
+            _build())
+        reset.name="CookReset"
+        UI.fit_action(reset,25)
     finish_button.visible = count == step.actions.size()
-    finish_button.text = _tr("尝一口","Taste it")
-    finish_button.position = area.position+Vector2(795,239)
-    finish_button.size = Vector2(175,143)
-    finish_button.add_theme_constant_override("outline_size",4)
+    if finish_button.visible:
+        finish_button.text = _tr("尝一口","Taste it")
+        finish_button.position = area.position+Vector2(bowl.get_rect().get_center().x-128,416)
+        finish_button.size = Vector2(256,60)
+        finish_button.pivot_offset = finish_button.size*.5
+        UI.apply_button_style(finish_button,false,true)
+        var taste := _kitchen_tool(finish_button.text,bowl.get_rect(),_submit)
+        taste.name = "TasteBowl"
+        taste.focus_mode = FOCUS_NONE
+        taste.set_meta("owns_interaction_feedback",true)
 
 func _advance_cooking(count: int, animate: bool) -> void:
     var actions: Array = answer.get("actions",[])
@@ -2198,12 +2264,6 @@ func _trial_ladle(pan: KitchenPiece) -> void:
         grip.set_drag_preview(carried)
         return COOKED_FOOD_DRAG, Callable(), Callable())
 
-
-func _kitchen_ink(button: Button) -> void:
-    for key in ["font_color","font_hover_color","font_focus_color","font_pressed_color"]:
-        button.add_theme_color_override(key,KitchenPiece.COUNTER_INK)
-    button.add_theme_color_override("font_outline_color",Color("f1d9ae"))
-    button.add_theme_constant_override("outline_size",2)
 
 func _show_cooking_motion(action: int, selected: Array) -> void:
     if action == 1:
@@ -2585,6 +2645,7 @@ func _persist()->bool:
         if expected_token=="somewhere:0":_stop_draft_fade()
         last_save_notice=controller.localized_error(controller.journey.last_error)
         notice.text=last_save_notice
+        if step.kind=="cook":notice.show()
         notice.add_theme_color_override("font_color",Color("a34c48"))
     elif not last_save_notice.is_empty():
         if notice.text==last_save_notice:notice.text=""
@@ -2625,7 +2686,12 @@ func _submit()->void:
     var error:String=controller.complete(expected_token,answer,str(step.place))
     if not error.is_empty():
         if expected_token=="somewhere:0":_stop_draft_fade()
-        if State.DELIVERY_MILESTONES.has(expected_token) and error==controller.journey.last_error:
+        if step.kind=="cook":notice.show()
+        if step.kind=="cook" and error==State.TRIAL_MISMATCH:
+            tasted_batch = answer.ingredients.duplicate()
+            notice.text = _tr("换一换食材，再尝一口。","Swap an ingredient and taste again.")
+            _build()
+        elif State.DELIVERY_MILESTONES.has(expected_token) and error==controller.journey.last_error:
             notice.text=controller.host._tr("回执没存好，再试一次。","Couldn’t save the receipt. Try again.")
         else:
             notice.text = _localized(step,"retry",controller.localized_error(error)) if error==step.get("retry","") else controller.localized_error(error)

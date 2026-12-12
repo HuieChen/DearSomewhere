@@ -2,6 +2,7 @@ extends Control
 ## Small interactive objects on the chopping board. Their geometry follows the food state.
 const TruckArt := preload("res://modules/restaurant/assets/truck_art.gd")
 const FoodArt := preload("res://modules/restaurant/assets/sprite_library.gd")
+const Cuts := preload("res://modules/restaurant/assets/cut_state_library.gd")
 const STOCK := ["carrot","mushroom","zucchini","potato","onion"]
 const COUNTER_INK := Color("533e30")
 const SOUNDS := [
@@ -25,11 +26,13 @@ func _draw() -> void:
         if not chopped:
             draw_texture_rect(texture,Rect2((size-drawn)*.5,drawn),false)
         else:
-            # Separate slices of the same ingredient illustration on the board.
+            # Use the same cut faces as the full kitchen, on the board,
+            # in the player's hand and in the final serving.
             for i in 3:
-                var source := Rect2(image_size.x*i/3.0,0,image_size.x/3.0,image_size.y)
-                var shift := Vector2(i*(drawn.x/3.0+3.0),-2.0 if i==1 else 2.0)
-                draw_texture_rect_region(texture,Rect2((size-drawn)*.5+shift,Vector2(drawn.x/3.0,drawn.y)),source)
+                var piece := Cuts.texture(role,"slice",0)
+                var offset := Vector2((i-1)*size.x*.17,absf(i-1)*size.y*.09)
+                var box := FoodArt.fit(piece,size*.5+offset,size*.49)
+                draw_texture_rect(piece,box,false)
         return
     var texture: Texture2D
     match role:
@@ -45,16 +48,19 @@ func _draw() -> void:
     draw_texture_rect(texture,fitted,false)
     if filled and role in ["pan","bowl"]:
         var center := fitted.position + fitted.size * (Vector2(.37,.44) if role == "pan" else Vector2(.5,.46))
-        var spacing := fitted.size.x * (.065 if role == "pan" else .09)
-        for index in dish_ingredients.size():
-            var ingredient := FoodArt.food(dish_ingredients[index])
-            if ingredient == null: continue
-            var point := center + Vector2((index - (dish_ingredients.size()-1)*.5)*spacing, sin(index*2+.7)*spacing*.16)
-            var section := Rect2(ingredient.get_size()*.27, ingredient.get_size()*.45)
-            var piece_size := section.size*(spacing*1.3/maxf(section.size.x,section.size.y))
-            var angle := (index-1)*(.41 if stirred else .16)
-            draw_set_transform(point,angle)
-            draw_texture_rect_region(ingredient,Rect2(-piece_size*.5,piece_size),section)
+        # Keep the same portion easy to recognise when served in the smaller bowl.
+        var span := fitted.size.x * (.40 if role == "pan" else .62)
+        var spacing := span / maxf(3.5,dish_ingredients.size()+.5)
+        for layer in 2:
+            for index in dish_ingredients.size():
+                var ingredient := Cuts.texture(dish_ingredients[index],"slice",0)
+                var offset := Vector2(index-(dish_ingredients.size()-1)*.5,layer*.55-.28)
+                offset.x += (.12 if layer else -.12)
+                offset.y += sin(index*2+.7)*.12
+                var angle := (index-1)*(.41 if stirred else .16)+layer*.36
+                draw_set_transform(center+offset*spacing,angle)
+                var box := FoodArt.fit(ingredient,Vector2.ZERO,Vector2.ONE*spacing*1.1)
+                draw_texture_rect(ingredient,box,false)
         draw_set_transform(Vector2.ZERO)
 
 
