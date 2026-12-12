@@ -164,6 +164,16 @@ func configure(owner_paper:Control,ledger:Control=null)->void:
         if saved is Array and saved.size()==pair.size():
             for i in pair.size():
                 if saved[i] in Book.LINK[paper.event_id] and saved[i] not in pair:pair[i]=saved[i]
+        # On the narrow Chinese slip keep Theo's port/date together and
+        # Arthur's full stop with its sentence. Only the typesetting changes.
+        if locale==0:
+            var slip:=register.reference_paper.get_node("ClaimText") as RichTextLabel
+            if envelopes:
+                slip.text=slip.text.replace("」","」\n")
+            else:
+                slip.position.x=15
+                slip.size.x=224
+                slip.text=slip.text.replace("，","，\n")
         register.reading_row.connect(_locate_tag)
         register.comparison_tab.text=paper._tr("收起取件条","Fold slip")
         register.comparison_tab.pressed.connect(func():

@@ -89,6 +89,9 @@ func _trial(id:String)->void:
     await settle(.42)
     var desk=node("ClaimPickup")
     if not verify(is_instance_valid(desk),"counter desk "+id):return
+    var slip:=node("ClaimText") as RichTextLabel
+    verify(slip.text.replace("\n","")==desk.register.reference[2+int(english)],"claim preserves the authored words")
+    verify(slip.get_content_height()<=slip.size.y,"read the whole slip at once")
     var keys:Array=Claims.LINK[id]
     var first:="Choice_"+str(keys[0])
     var second:="Choice_"+str(keys[1])
