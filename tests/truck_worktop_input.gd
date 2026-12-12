@@ -32,6 +32,10 @@ func run()->void:
 	var back_lip:Vector2=frame*w.pan.point(PanShape.CENTER-Vector2(0,PanShape.RADIUS.y))
 	check(room.window_note.get_global_rect().end.y+8.0<=back_lip.y,"the order text clears the painted rear lip by at least eight pixels")
 	check(w.lid.HOME.x<600 and w.lid.HOME.y<570,"lid rack is well clear of the grip")
+	var shelf:Rect2=room.table.lid_shelf()
+	var foot:Rect2=frame*Rect2(w.lid._stand.position-Vector2(59,8),Vector2(118,15))
+	check(shelf.position.x<242 and shelf.encloses(foot),"the lid rest sits on a shelf anchored to the left cabinet")
+	check(shelf.end.y+74<420 and shelf.end.x<board.position.x,"the bracket stays above the sink and clear of the board")
 	check(room.window_guest.size.y==610 and room.window_note.size==Vector2(159,208),"original guest and painted order")
 	check(room.window_note.first_dish_offer,"orders available without blocking practice")
 	await shot_worktop("prep")
@@ -51,9 +55,19 @@ func run()->void:
 	check(not game.toast_label.visible and game.hint_label.text.contains("stop filling" if en else "关水"),"turning off an empty stove cannot cover running water with a plating prompt")
 	w.pan.faucet_on=false
 	check(game._first_dish_step().contains("burner" if en else "炉架"),"a filled pan in hand goes back to the burner")
-	w.pan.offset=home
 	w.pan.active=false
+	game.session.dish.append({"id":"carrot","heat":0.0})
+	w.pan.offset=w.pan.home_offset()+Vector2(-110,0)
+	check(game._first_dish_step().contains("back on the burner" if en else "放回炉架"),"a pan off the heat must be seated first")
+	w.pan.offset=w.pan.home_offset()
+	check(game._first_dish_step().contains("knob" if en else "旋钮"),"food already in water on the stove only needs the dial")
+	game.session.heating=true
+	check(game._first_dish_step().contains("simmer" if en else "煮一会儿"),"simmering does not suggest refilling the pan or serving")
+	game.session.heating=false
 	w.pan.water_ml=0
+	check(game._first_dish_step().contains("knob" if en else "旋钮"),"dry pan can go straight to low heat as well")
+	game.session.dish.clear()
+	w.pan.offset=home
 	await press_control(view,room.fridge_entry)
 	if room.moving:await room.motion.finished
 	await shot_worktop("stock")
