@@ -143,8 +143,14 @@ func _ready() -> void:
 	add_child(preload("res://scripts/ui/background_frame_budget.gd").new())
 
 func _warm_arrival_art()->void:
+	preload("res://scripts/campaign/campaign_art.gd").prepare_first_letter()
+	preload("res://scripts/campaign/task_slip.gd").prepare_clipped()
 	await AuthoredQuickbar.prepare_first_room(self)
 	if not is_inside_tree():return
+	await get_tree().process_frame
+	if not is_inside_tree():return
+	if preferences.values.language=="zh":
+		preload("res://scripts/rebuild/character_handwriting.gd").font_for("外婆",false)
 	# Resolve one original at a time while the title or movie is on screen.
 	var art=preload("res://scripts/rebuild/authored_dialogue_art.gd")
 	for file:String in ["cat_bubble.png","paper_dialogue.png","courier_source.jpg","supplied/mossner_portrait"]:
@@ -348,7 +354,11 @@ func _input(event:InputEvent)->void:
 			get_viewport().set_input_as_handled()
 			return
 	if view=="ending_still":
-		if not busy and event.is_action_pressed("ui_cancel"):
+		var cancel:=event.is_action_pressed("ui_cancel")
+		var click:bool=event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.pressed
+		if busy and cancel:
+			stage.set_meta("skip_closing",true)
+		elif not busy and (cancel or click or event.is_action_pressed("ui_accept")):
 			_change_scene(_title)
 		get_viewport().set_input_as_handled()
 		return
@@ -526,19 +536,26 @@ func _place_cover_art() -> void:
 func _close_last_shift() -> void:
 	if busy:return
 	busy = true
+	preload("res://scripts/campaign/closing_memories.gd").prepare()
 	var outgoing := _make_scene_passage(false)
 	outgoing.sound = null
 	await outgoing.cover(false)
 	_ending_still()
 	await preload("res://scripts/campaign/closing_memories.gd").play(self,outgoing)
 	busy = false
-	if _window_close_deferred:_close_window_after_save.call_deferred()
+	if _window_close_deferred:
+		_close_window_after_save.call_deferred()
+		return
+	# A short breathing space for the last chord. Return even without a keypress.
+	var finished_stage:=stage
+	await get_tree().create_timer(3.0).timeout
+	if not busy and is_instance_valid(finished_stage) and stage==finished_stage and view=="ending_still":
+		_change_scene(_title)
 
 func _ending_still() -> void:
 	_new_stage("ending_still")
 	_update_preference_save_notice()
-	_place_cover_art()
-	sound.set_location("ending_still", 1080, true)
+	sound.set_location("ending_still", 1080, false)
 	sound.play_emotional(stage)
 	stage.set_meta("closing_score",true)
 

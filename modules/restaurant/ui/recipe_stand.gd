@@ -4,14 +4,22 @@ var viewport: SubViewport
 var record: Dictionary = {}
 var locale := "zh"
 
+# The truck has no countertop stand. Allocate the shared page only when
+# the player actually opens it, and stop drawing it behind the counter.
+var defer_preview := false
+
 func _ready() -> void:
+	if not defer_preview: ensure_preview()
+
+func ensure_preview() -> void:
+	if is_instance_valid(viewport): return
 	viewport = SubViewport.new()
 	viewport.size = Vector2i(560, 760)
 	viewport.transparent_bg = true
 	viewport.disable_3d = true
 	viewport.gui_disable_input = true
 	viewport.handle_input_locally = false
-	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE if defer_preview else SubViewport.UPDATE_ALWAYS
 	add_child(viewport)
 	page = preload("res://modules/restaurant/ui/recipe_page.gd").new()
 	page.size = Vector2(560, 760)

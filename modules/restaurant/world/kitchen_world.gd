@@ -39,7 +39,6 @@ var audio: Node
 var reactions: Node2D
 var _customer: Dictionary = {}
 var _backdrop: Node2D
-var _font: Font
 var _time: = 0.0
 var _focus: = ""
 var _dragging: = false
@@ -195,10 +194,6 @@ func _ready() -> void :
 		_backdrop.locale = str(backdrop_context.get("locale","zh"))
 	_backdrop.z_index = -5
 	add_child(_backdrop)
-	var bundled_font: = FontVariation.new()
-	bundled_font.base_font = preload("res://modules/restaurant/assets/fonts/noto_sans_sc.ttf")
-	bundled_font.variation_opentype = {2003265652: 500.0}
-	_font = bundled_font
 	if ResourceLoader.exists("res://modules/restaurant/assets/food_art.gd"):
 		_food_art = load("res://modules/restaurant/assets/food_art.gd")
 	_foods = Node2D.new()

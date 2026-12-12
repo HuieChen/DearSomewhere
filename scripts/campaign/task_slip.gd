@@ -25,6 +25,12 @@ const ROW_TEXT_HEIGHT := 72.0
 const LINES_PER_ROW := 2
 static var stock:Dictionary={}
 static var clipped_mask:BitMap
+const Bitmap=preload("res://scripts/rebuild/authored_bitmap.gd")
+
+static func prepare_clipped()->void:
+    if not stock.has("clipped"):
+        Bitmap.prepare_image(STOCK+"clipped.png",false,Rect2i(REGIONS.clipped))
+
 
 class TaskPreview extends TextureButton:
     var campaign:Node
@@ -45,7 +51,10 @@ class TaskPreview extends TextureButton:
             return
         _print(campaign.task_hud_checks.front(),true)
         transition=create_tween()
-        transition.tween_interval(.72)
+        # Write the two strokes on the printed circle only after a saved action.
+        _trace(.0)
+        transition.tween_method(_trace,0.0,1.0,.23).set_trans(Tween.TRANS_SINE)
+        transition.tween_interval(.49)
         transition.tween_method(_ink_opacity,1.0,0.0,.16)
         transition.tween_callback(func():
             campaign.task_hud_checks.pop_front()
@@ -67,6 +76,10 @@ class TaskPreview extends TextureButton:
             transition.play()
         elif not can_see_slip and transition.is_running():
             transition.pause()
+
+    func _trace(amount:float)->void:
+        tick.set_meta("ink_fraction",amount)
+        tick.queue_redraw()
 
     func _ink_opacity(opacity:float)->void:
         for label:Label in rows:label.modulate.a=opacity
@@ -118,9 +131,14 @@ class TaskPreview extends TextureButton:
 
 static func texture(kind:String)->Texture2D:
     if stock.has(kind):return stock[kind]
-    var image:=Image.new()
-    if image.load_png_from_buffer(FileAccess.get_file_as_bytes(STOCK+kind+".png"))!=OK:return null
-    var cut:=image.get_region(Rect2i(REGIONS[kind]))
+    var cut:Image
+    if kind=="clipped":
+        cut=Bitmap.take_image(STOCK+"clipped.png",false,Rect2i(REGIONS.clipped))
+        if cut==null or cut.is_empty():return null
+    else:
+        var image:=Image.new()
+        if image.load_png_from_buffer(FileAccess.get_file_as_bytes(STOCK+kind+".png"))!=OK:return null
+        cut=image.get_region(Rect2i(REGIONS[kind]))
     if kind=="clipped":
         clipped_mask=BitMap.new()
         clipped_mask.create_from_image_alpha(cut,.45)
@@ -183,6 +201,13 @@ static func mount(bar:Control,campaign:Node)->void:
     refresh(button,campaign)
 
 static func refresh(button:TaskPreview,campaign:Node)->void:
+    var locale:String=campaign.host.preferences.values.language
+    if campaign.get_meta("task_preview_language",locale)!=locale:
+        campaign.task_hud_checks.clear()
+        if button.transition:button.transition.kill()
+        button.transition=null
+        button.set_process(false)
+    campaign.set_meta("task_preview_language",locale)
     var title:String=campaign.host._tr("任务单","Task slip")
     var task:String=campaign._task_summary() if campaign.active() else ""
     button.accessibility_name=title+" · T"
@@ -207,7 +232,10 @@ static func _check_mark(parent:Control,row:int,scale:float,mark_name:String)->Co
     var center:=(Vector2(ROW_CHECK_X,ROW_CHECK_Y[row])-REGIONS.clipped.position)*scale
     var extent:=Vector2(26,26)*scale
     UI.place(tick,parent,Rect2(center-extent*.5,extent))
-    tick.draw.connect(func():UI.draw_check(tick,tick.size*.5,scale))
+    if mark_name=="TaskHudCompletionTick":
+        tick.draw.connect(func():UI.draw_check(tick,tick.size*.5,scale*1.65,float(tick.get_meta("ink_fraction",1.0))))
+    else:
+        tick.draw.connect(func():UI.draw_check(tick,tick.size*.5,scale))
     return tick
 
 static func open(campaign:Node)->void:
