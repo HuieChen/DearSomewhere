@@ -1821,6 +1821,8 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
         card_sound.play()
         host.sound.focus_story_recording(card_sound)
     dialogue.set_meta("campaign_page",0)
+    var skim:=preload("res://scripts/campaign/dialogue_skim.gd").new()
+    skim.install(dialogue,pages)
     var cursor:Dictionary={"language":dialogue.locale,"group":0,"part":0,"asked":false}
     var ask:Button
     if not extra.is_empty():
@@ -1864,6 +1866,7 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
                 index=i
                 if localized[i].part>=cursor.part:break
         cursor.language=dialogue.locale
+        skim.refresh_hint()
         update_question.call(index)
         dialogue.set_meta("campaign_page",index)
         dialogue.set_line_immediately(localized[index].speaker,localized[index].text)

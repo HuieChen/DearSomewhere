@@ -89,7 +89,9 @@ func run() -> void:
 	if game.modal.visible: game._close_modal()
 	game._take_ingredient(game._definition("carrot"))
 	var moving_food: RigidBody2D = world._held
-	world.begin_food_drag(moving_food.position, true)
+	# Give this synthetic pickup an exposed press point. With no source event
+	# the window cursor can seed the carrot underneath the working stove knob.
+	world.begin_food_drag(Vector2(625, 430), true)
 	var target := Vector2(766, 571)
 	mouse(target, false)
 	check(world._pending_drop, "releasing far from the food leaves a committed placement")

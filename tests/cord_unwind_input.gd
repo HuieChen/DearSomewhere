@@ -191,7 +191,9 @@ func run()->void:
     var before:float=seal.unwound
     for i in 4:await key(KEY_RIGHT)
     check(seal.unwound<before,"keyboard reverse winds back")
-    for i in 44:await key(KEY_LEFT)
+    for i in 7:await key(KEY_LEFT)
+    check(not seal.opening,"eleven net taps cannot skip the last turn")
+    await key(KEY_LEFT)
     await create_timer(.6).timeout
     check(seal.flap==1.0 and opened==16,"keyboard follows the same complete winding")
     for factor in [.7,1.0,1.25]:
