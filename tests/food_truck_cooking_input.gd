@@ -82,6 +82,11 @@ func run():
 		check(players.size()>20,"recorded material audio retained")
 		for player:AudioStreamPlayer in players:check(player.bus=="SolmereFoley","sound follows game SFX bus")
 		check(not game.modal.visible and game.truck_room.station=="room","the physical truck opens ready to cook")
+		await verify_release_outside_counter(view)
+		await click_root_control(view.get_node("CloseCooking"))
+		check(is_instance_valid(view) and game._modal_kind == "pause", "the corner close mark opens a safe pause from the counter")
+		await click_root_control(view.get_node("CloseCooking"))
+		check(is_instance_valid(view) and not game.modal.visible, "closing Pause returns to the same kitchen")
 		await verify_rack_and_hob(view,locale)
 		if day_focus>0:
 			check(host.campaign.journey.state.day == day_focus, "kitchen stayed on campaign day "+str(day_focus))
@@ -383,6 +388,18 @@ func press_control(view:Control,control:Control,fraction:=Vector2(.5,.5)):
 	await pointer(view,point,"down")
 	await pointer(view,point,"up")
 	await create_timer(.50).timeout
+
+func verify_release_outside_counter(view: Control) -> void:
+	var plate = view.kitchen.world.plate
+	var original: Vector2 = plate.center
+	await pointer(view, original, "down")
+	check(plate.active, "the physical plate takes a grip through the normal viewport")
+	var last_pose: Vector2 = plate.center
+	await pointer(view, Vector2(-12, original.y), "up")
+	await process_frame
+	check(not plate.active and plate.center == last_pose and not view.kitchen.modal.visible,
+		"releasing in the window margin clears the grip without dragging the plate or opening plating")
+	plate.move_to(original)
 
 func verify_pan_transfer(view: Control, locale: String) -> void:
 	var world = view.kitchen.world

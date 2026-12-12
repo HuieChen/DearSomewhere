@@ -260,14 +260,14 @@ func _unhandled_input(event: InputEvent) -> void :
 				KEY_F1: _show_help()
 				KEY_P: _show_poster()
 
-func release_pointer_gesture() -> bool:
+func release_pointer_gesture(keep_placement := false) -> bool:
 	if modal.visible: return false
 	if is_instance_valid(truck_room) and is_instance_valid(truck_room.pending_slot):
 		truck_room.pending_slot = null
 		return true
 	if is_instance_valid(_stove_knob) and _stove_knob.finish_turn():
 		return true
-	return world.release_pointer_gesture()
+	return world.release_pointer_gesture(keep_placement)
 
 func _build_ui() -> void :
 	layer = CanvasLayer.new()
@@ -345,6 +345,7 @@ func _build_ui() -> void :
 	_recipe_stand.visible = false # Keep the shared page renderer for the open cookbook.
 	_refresh_recipe_stand()
 	var trash: = _dock_button(hud, "丢弃 / 清理台面", func():
+		if world._pending_drop: return
 		if is_instance_valid(world._held): world.discard_held()
 		else: _interact("trash"), 208)
 	trash.position = Vector2(1352, 832)

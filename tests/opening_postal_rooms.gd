@@ -32,6 +32,9 @@ func run()->void:
 	var film_seconds:=0.0
 	var previous_source_paused:=false
 	var previous_text:=""
+	var page_clearance:=true
+	var right_paper_min:=1.0
+	var desk_visible_alone:=0.0
 	var previous_stamp:=Time.get_ticks_usec()
 	var expected:Array=[]
 	var film_script=preload("res://scripts/ui/opening_cinematic.gd")
@@ -75,7 +78,22 @@ func run()->void:
 		if film._loft_scene.modulate.a>.99:
 			lens["loft_from"]=lens.get("loft_from",film._loft_scene.scale.x)
 			lens["loft_to"]=film._loft_scene.scale.x
-		if seconds>12.0 and not film._video.scale.is_equal_approx(Vector2.ONE):misplaced=true
+		if seconds>=14.0 and not film._video.scale.is_equal_approx(Vector2.ONE):misplaced=true
+		if clear_text==scenes[1][0]:
+			lens["lamp_start"]=lens.get("lamp_start",film._video.scale.x)
+			lens["lamp_end"]=film._video.scale.x
+		if clear_text==scenes[5][0] or page>=0 and not clear_text.is_empty():
+			# At the middle of the supplied parchment its top edge is 15% down.
+			var paper_rect:Rect2=film._roll.get_global_rect()
+			var nib:Vector2=film._video.get_global_transform()*Vector2(904,688)
+			page_clearance=page_clearance and nib.y+4.0<paper_rect.position.y+paper_rect.size.y*.15
+			if page!=2:
+				lens["desk_peak"]=maxf(lens.get("desk_peak",1.0),film._video.scale.x)
+				lens["desk_end"]=film._video.scale.x
+		if seconds>=12.45 and seconds<13.37:
+			right_paper_min=minf(right_paper_min,film._roll.modulate.a)
+		if film._desk_hold.visible and film._roll.modulate.a<.01 and not film._closing_title:
+			desk_visible_alone+=wall_seconds
 		if clear_text in scenes[0] or clear_text in scenes[3] or clear_text in scenes[4]:
 			if not moving.has(clear_text):
 				moving[clear_text]={"from":seconds,"to":seconds,"playing":0,"paused":0}
@@ -101,6 +119,7 @@ func run()->void:
 			misplaced=misplaced or (seconds<film.COUNTER_REVEALED and not film._desk_hold.visible)
 			label="left-counter-held" if film._desk_hold.visible else "left-counter-first-ink"
 		elif film._copy.text.is_empty() and seconds>=14.17 and seconds<14.50:label="original-wipe"
+		elif desk_visible_alone>.10 and not film._closing_title:label="first-line"
 		if film._closing_title and film._end_title.modulate.a>.98:label="blue-title"
 		if not label.is_empty() and not observed.has(label):
 			observed[label]={"source_seconds":seconds,"page":page,"ink_opacity":ink}
@@ -125,6 +144,10 @@ func run()->void:
 			var movement:Dictionary=moving.get(words,{})
 			verify(not movement.is_empty() and float(movement.to)-float(movement.from)>.08 and movement.playing>movement.paused*3,"movie advances underneath this readable memory: "+words)
 	verify(layout.size()==expected.size() and float(lens.get("loft_from",0))-float(lens.get("loft_to",0))>.06,"the loft pulls back from the book towards the window across both captions")
+	verify(lens.get("lamp_start",0.0)-lens.get("lamp_end",0.0)>.045,"the second bookstore shot opens back out into the lamplight")
+	verify(lens.get("desk_peak",0.0)-lens.get("desk_end",0.0)>.085,"the hand and pen lead out to the window and chair before the original wipe")
+	verify(right_paper_min>.94 and page_clearance,"the parchment stays below the pen without a blink between the three right-room pages")
+	verify(desk_visible_alone>.20 and observed.has("first-line"),"the written line is uncovered before the blue title")
 	var receipt={"readable_seconds":exposure,"line_widths":layout,"camera":lens,"source_motion":moving,"page_order":page_order,"wall_seconds":film_seconds,"source_paused_seconds":held_seconds,"language":"en" if english else "zh","checks":checks,"failures":errors,"frames":observed}
 	FileAccess.open(evidence+"postal-rooms.json",FileAccess.WRITE).store_string(JSON.stringify(receipt,"  "))
 	print("OPENING_POSTAL_ROOMS checks=%d failures=%d"%[checks,errors.size()])

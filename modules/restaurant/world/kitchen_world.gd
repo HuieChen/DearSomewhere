@@ -416,8 +416,11 @@ func _process(delta: float) -> void :
 	if controls_enabled:
 		var local_hand:=to_local(mouse)
 		var next := _station_at(local_hand)
-		if backdrop_context.get("food_truck",false) and not is_instance_valid(_held) and not _knife_held and not has_active_utensil() and Rect2(925,561,173,35).has_point(pan.local_point(local_hand)) and pan.can_grab(local_hand):
-			next="pan_handle"
+		if not is_instance_valid(_held) and not _knife_held and not has_active_utensil() and not pan.active:
+			if pan.faucet_art.hits_handle(local_hand):
+				next = "faucet_handle"
+			elif backdrop_context.get("food_truck", false) and Rect2(925,561,173,35).has_point(pan.local_point(local_hand)) and pan.can_grab(local_hand):
+				next = "pan_handle"
 		if next != _focus:
 			_focus = next
 			if is_instance_valid(_spatula) and has_active_utensil():
@@ -427,6 +430,8 @@ func _process(delta: float) -> void :
 						break
 			elif next=="pan_handle":
 				focus_changed.emit("锅柄","握住锅柄移动，松手放下。")
+			elif next == "faucet_handle":
+				focus_changed.emit("水龙头", "点一下开关，拖动把手调水量。")
 			elif _knife_held:
 				focus_changed.emit("主厨刀", "顺箭头划完整刀线；R 转刀 90°，滚轮微调角度，松手放刀")
 			elif _held_is_sauce_bottle():
@@ -595,16 +600,17 @@ func _unhandled_input(event: InputEvent) -> void :
 			if is_instance_valid(_held):
 				if _held.get_meta("egg_opening", false): return
 				var held_pointer: Vector2 = get_global_transform_with_canvas().affine_inverse() * event.position
-				if _pending_drop and food_hit(_held,held_pointer):
-					# A release in transit is still the player's object. Regrip the
-					# actual pose, retaining all sibling bodies and their hand forces.
-					_pending_drop = false
-					_pending_drop_elapsed = 0.0
-					_dragging = true
-					_food_drag_origin = held_pointer
-					_food_drag_from_storage = false
-					_food_drag_moved = false
-					held_grip.begin(_held,to_global(held_pointer))
+				if _pending_drop:
+					# Only a hit on the moving food can change its committed destination.
+					# Clicking ahead for the next task must never redirect or discard it.
+					if food_hit(_held, held_pointer):
+						_pending_drop = false
+						_pending_drop_elapsed = 0.0
+						_dragging = true
+						_food_drag_origin = held_pointer
+						_food_drag_from_storage = false
+						_food_drag_moved = false
+						held_grip.begin(_held, to_global(held_pointer))
 					get_viewport().set_input_as_handled()
 					return
 				if _is_whole_egg(_held) and _egg_tap_target(held_pointer):
@@ -679,16 +685,16 @@ func set_poster(_data: Dictionary) -> void :
 		_poster_canvas = null
 
 # A cancelled gesture stops at the current pose. Completed cuts, wipes and heat settings stay.
-func release_pointer_gesture() -> bool:
+func release_pointer_gesture(keep_placement := false) -> bool:
 	if not controls_enabled: return false
 	if _squeezing:
 		_stop_squeezing()
-	elif _dragging or _pending_drop:
+	elif _dragging or (_pending_drop and not keep_placement):
 		_finish_food_drag(true)
 	elif _knife_held:
 		_release_knife()
-	elif pan.active or pan.placing or pan.faucet_dragging:
-		pan.suspend()
+	elif pan.active or pan.faucet_dragging or (pan.placing and not keep_placement):
+		pan.suspend(not keep_placement)
 	elif lid.active:
 		lid.suspend()
 	elif plate.active:
@@ -707,9 +713,11 @@ func release_pointer_gesture() -> bool:
 
 func set_controls_enabled(value: bool, browsing_stock := false) -> void :
 	if not value and is_instance_valid(lid): lid.suspend()
-	if not value and is_instance_valid(pan): pan.suspend()
+	if not value and is_instance_valid(pan): pan.suspend(false)
 	if not value and is_instance_valid(plate): plate.finish(false)
-	if not value and (_dragging or _pending_drop): _finish_food_drag(true)
+	# A drag still in the hand ends here. A completed release resumes its
+	# placement when the counter is available again.
+	if not value and _dragging: _finish_food_drag(true)
 	controls_enabled = value
 	simulation_running = value or browsing_stock
 	_egg_actions.process_mode = PROCESS_MODE_INHERIT if simulation_running else PROCESS_MODE_DISABLED
@@ -965,6 +973,12 @@ func _finish_food_drag(force: = false) -> void :
 		return
 	var point: = to_local(_held.global_position)
 	if lid.covered and (pan.contains(point) or lid.blocks(point)):
+		if force:
+			# Leave the food in hand, clear of the lid. Keep a carried batch
+			# together until the player explicitly chooses another destination.
+			held_grip.target = to_global(pan.point(Vector2(810, 480)))
+			_event_pointer = held_grip.target
+			return
 		interaction.emit("notice", "先揭开锅盖，再放入食材或调味。")
 		return
 	if not force and _held_is_sauce_bottle() and _can_dispense_at(point):
@@ -2177,7 +2191,7 @@ func _knife_handle_rect() -> Rect2:
 func _notification(what: int) -> void :
 	if what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
 		_event_pointer = Vector2.INF
-		if _dragging or _pending_drop: _finish_food_drag(true)
+		if _dragging: _finish_food_drag(true)
 		_stop_squeezing()
 		if _knife_held and is_instance_valid(_knife_visual):
 			_release_knife()
