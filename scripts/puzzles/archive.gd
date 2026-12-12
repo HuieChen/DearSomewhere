@@ -1,0 +1,632 @@
+extends "res://scripts/puzzles/leaf.gd"
+## Maya's bookshop. The page, the book jacket and the two torn halves can
+## be investigated in any order. Only filing requires all three proofs.
+const Bitmap = preload("res://scripts/rebuild/authored_bitmap.gd")
+const Fibres = preload("res://scripts/ui/paper_fibre.gd")
+const RECORDS = preload("res://data/campaign/inspection_pages.json")
+const ROOM := "res://assets/authoring/coastal_shop_interiors_20261206/bookstore.webp"
+const VIEWS := ["counter", "shelf", "bind"]
+const CROP := [Rect2(10,682,531,325), Rect2(1478,295,531,325), Rect2(1105,533,531,325)]
+const CODES := ["B-21", "B-27", "B-72", "D-27", "B-17"]
+const CLOTH := [Color("aa5140"), Color("d9ac73"), Color("67827a"), Color("936d51"), Color("737a46")]
+const SEAL := Color("993e29")
+const TEAL := Color("31544d")
+const FOIL := Color("f1c472")
+const RULE := Color("79573e72")
+const EDGE := Color("4e2c2266")
+const DARK := Color("402c21")
+const TICKET := Vector2(174,142)
+const RELIEF := [
+    [0,62, 2,1, 21,1, 31,5, 34,13, 32,21, 22,28, 3,29, 26,29, 36,35, 38,47, 33,56, 22,61, 0,62],
+    [54,33, 82,32],
+    [102,15, 108,5, 117,1, 131,2, 138,9, 138,19, 132,30, 101,60, 140,59],
+    [158,3, 199,1, 184,27, 171,62],
+    [167,33, 193,31]
+]
+var _preview_angle := -1.0
+var _held_half := ""
+var _offset := Vector2.ZERO
+var _motion := ""
+var _from := 0.0
+var _ease := 1.0
+var _tween:Tween
+
+func _animate(key:String,from:float=0.0) -> void:
+    if is_instance_valid(_tween):_tween.kill()
+    _motion=key
+    _from=from
+    _ease=0.0
+    _tween=create_tween()
+    _tween.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+    _tween.tween_method(_progress,0.0,1.0,.29 if key in ["peel","unfold"] else .18)
+
+func _progress(value:float) -> void:
+    _ease=value
+    queue_redraw()
+
+func _drag_point(key:String,origin:Vector2,span:Vector2) -> Vector2:
+    if held!=key:return origin
+    return (origin+_offset).clamp(Vector2(10,10),Vector2(1390,600)-span)
+
+
+func _view() -> String:
+    return d.get("view","counter")
+
+func _book() -> int:
+    return clampi(int(d.get("book",-1)),-1,4)
+
+func _joined() -> bool:
+    return d.get("l",false) and d.get("r",false) and d.get("set_l",false) and d.get("set_r",false) and not _back("l") and not _back("r")
+
+func _record() -> String:
+    var printed: Array = RECORDS.data["maya_fracture:0"].pages[0].ink
+    return tr2(printed[0],printed[1])
+
+func _next_move() -> String:
+    if not d.get("read",false):return "lamp"
+    if not d.get("r",false):return "stub"
+    if not d.get("l",false) or not d.get("voucher",false):
+        if _book()!=1:return "book1"
+        if not d.get("peeled",false):return "peel"
+        if not d.get("open",false):return "open"
+        if not d.get("l",false):return "left"
+        return "voucher"
+    for half:String in ["l","r"]:
+        if not d.get("set_"+half,false):
+            return "turn_"+half if _back(half) else half
+    if int(d.get("fold",0))<2:return "unfold"
+    if d.get("show","")!="late":return "late"
+    if not d.get("filed",false):return "file"
+    return "seal"
+
+func prompt() -> String:
+    match _next_move():
+        "lamp":return tr2("书店的入库卡不见了，账页上还留着压痕。","The index card is gone. Something dented the paper underneath.")
+        "stub":return tr2("账页上夹着半张回执。","Half a receipt is still clipped to the ledger.")
+        "book1","peel","open":return tr2("照着入库编号，找出重包过的书。","Which rewrapped book matches the ledger number?")
+        "left","voucher":return tr2("看看封底里夹着什么。","Check the pockets inside the back cover.")
+        "turn_l","turn_r","l","r":return tr2("在装订台翻正两张残票，沿着齿口拼好。","At the bench, turn the stubs face up and match their torn edges.")
+        "unfold":return tr2("回到柜台，把折好的凭单展开。","Unfold the slip by the lamp at the counter.")
+        "late":return tr2("那天有两场演出。凭单对应账本上的哪一行？","Two shows that night. Which ledger entry matches the slip?")
+        "file":return tr2("把展开的凭单和回执收进资料袋。","Slip the ticket into the pocket with the receipt.")
+    return tr2("压下核验章，收好节目单。","Stamp the file to check out the programme.")
+
+func hints() -> Array:
+    var move := _next_move()
+    if move=="lamp":
+        return [prompt(),tr2("让光斜着落在压痕上。","Cast the light across the grooves."),tr2("把绿灯罩向左拉一小段，或轻点两次。","Pull the green shade left a little, or tap twice from upright.")]
+    if move in ["book1","peel","open"]:
+        return [tr2("缺了一角的书皮比下面的标签新。","One jacket is newer than its label."),tr2("核对字母和数字的顺序，有个数字被盖住了。","Check the letter and digit order. A digit is covered."),tr2("取出左起第二本，掀开纸角，核对 B-27 再翻开。","Take the second book, lift the corner, check B-27 and open it.")]
+    if move in ["turn_l","turn_r","l","r"]:
+        return [tr2("两半红章应该拼成一个圆。","Both red arcs make one circle."),tr2("点印有背面字样的残票翻面，纸齿要相对。","Tap a stub to turn it. The torn edges face each other."),tr2("把带编号的放左边，另一半放右边。也能先点票，再点下方夹角。","Number on the left, return mark on the right. Tap a stub and its slot.")]
+    if move=="late":
+        return [prompt(),tr2("凭单下面一折写着场次。","Check the bottom fold for the show."),tr2("在账本左页选周四晚场。","Mark Thursday’s late show on the left page.")]
+    var detail := {
+        "stub":tr2("取下柜台账本右页的残票。","Take the torn slip from the right page."),
+        "left":tr2("在装订台抽出封底露出齿口的残票。","At the bench, lift the jagged scrap inside the book."),
+        "voucher":tr2("在装订台取出封底印有 SOLMERE 的折页。","Take the folded SOLMERE slip from the back pocket."),
+        "unfold":tr2("点灯座旁的纸两次，展开两道折痕。","Tap the paper next to the lamp to open both folds."),
+        "file":tr2("把凭单拖到右页的袋口，或点袋口。","Drag the slip to the right pocket, or tap its lip."),
+        "seal":tr2("点资料袋下方的核验章。","Press the stamp below the pocket.")
+    }
+    return [prompt(),tr2("柜台负责入库，装订台收着取下的书和残票。","File at the counter. The bench holds the book and torn halves."),detail[move]]
+
+func assist() -> void:
+    var move := _next_move()
+    var where := "counter"
+    if move=="book1":where="shelf"
+    elif move in ["peel","open","left","voucher","turn_l","turn_r","l","r"]:where="bind"
+    if _view()!=where:act(where,Vector2.ZERO,false)
+    elif move=="lamp":_light(50)
+    elif move in ["l","r"]:_place_half(move,move)
+    elif move.begins_with("turn_"):_turn_half(move.right(1))
+    else:act(move,Vector2.ZERO,false)
+
+func paint() -> void:
+    var image := Bitmap.texture(ROOM)
+    var labels := [tr2("柜台","Counter"),tr2("书架","Shelves"),tr2("装订台","Binding bench")]
+    for i:int in 3:
+        var rect := Rect2(23,15+i*196,239,177)
+        sheet(rect,Color("efdbab") if _view()==VIEWS[i] else Color("fff5dc"))
+        draw_texture_rect_region(image,Rect2(rect.position+Vector2(8,8),Vector2(223,128)),CROP[i])
+        ink(Rect2(rect.position+Vector2(8,135),Vector2(223,39)),labels[i],23,TEAL)
+        if _view()==VIEWS[i]:
+            draw_colored_polygon(PackedVector2Array([rect.position+Vector2(-6,129),rect.position+Vector2(24,151),rect.position+Vector2(-6,173)]),SEAL)
+        hot(VIEWS[i],rect)
+    match _view():
+        "shelf":_shelf()
+        "bind":_bench()
+        _:_counter()
+
+func _tag(key:String,box:Rect2,caption:String,tint:Color=TEAL) -> void:
+    sheet(box,Color("fff0cd"))
+    ink(box.grow(-5),caption,23,tint)
+    hot(key,box)
+
+func _brass(a:Vector2,b:Vector2) -> void:
+    draw_line(a,b,Color("795339"),18,true)
+    draw_line(a,b,Color("d59b4c"),13,true)
+    draw_line(a+Vector2(0,-4),b+Vector2(0,-4),FOIL,4,true)
+    for p:Vector2 in [a,b]:
+        draw_circle(p,18,Color("815534"))
+        draw_circle(p-Vector2(1,3),15,FOIL)
+        draw_circle(p,9,Color("956738"))
+        draw_line(p+Vector2(-4,4),p+Vector2(4,-4),FOIL,3,true)
+
+# A pair of hinged brass arms of equal, fixed length. The joint is the upper
+# intersection of the two circles, not a stretch of the bottom arm.
+static func elbow(foot:Vector2,shade:Vector2) -> Vector2:
+    var span := shade-foot
+    return (foot+shade)*0.5+span.orthogonal().normalized()*sqrt(maxf(0,249.0*249.0-span.length_squared()*0.25))
+
+func _lamp(angle:float) -> void:
+    var root := Vector2(426,350)
+    var pivot := Vector2(799-2.85*angle,87+.52*angle)
+    var knee := elbow(root,pivot)
+    draw_set_transform(Vector2(423,371),0,Vector2(1,.25))
+    draw_circle(Vector2(6,14),108,EDGE)
+    draw_circle(Vector2.ZERO,108,Color("8a5531"))
+    draw_circle(Vector2(0,-21),101,Color("c8914d"))
+    draw_circle(Vector2(0,-43),73,FOIL)
+    draw_set_transform(Vector2.ZERO)
+    _brass(root,knee)
+    _brass(knee,pivot)
+    draw_colored_polygon(PackedVector2Array([pivot+Vector2(-86,30),pivot+Vector2(86,30),Vector2(967,399),Vector2(630,399)]),Color("fff5ab4f"))
+    draw_set_transform(pivot,-deg_to_rad(angle)*.65,Vector2(1,.43))
+    draw_circle(Vector2(0,56),93,Color("fff4b5"))
+    draw_set_transform(pivot,-deg_to_rad(angle)*.65)
+    draw_colored_polygon(PackedVector2Array([Vector2(-97,28),Vector2(-89,-17),Vector2(-60,-42),Vector2(58,-42),Vector2(86,-21),Vector2(98,28)]),Color("36583d"))
+    draw_colored_polygon(PackedVector2Array([Vector2(-63,-25),Vector2(-51,-38),Vector2(52,-38),Vector2(76,-19),Vector2(79,18),Vector2(46,18),Vector2(39,-22)]),Color("567742"))
+    draw_line(Vector2(-94,27),Vector2(97,27),FOIL,5,true)
+    draw_circle(Vector2(-75,0),12,FOIL)
+    draw_set_transform(Vector2.ZERO)
+    var pull := Rect2(pivot-Vector2(112,72),Vector2(224,144))
+    hot("lamp",pull,true)
+    if not d.get("rehearsal_archive_found",false):
+        sheet(Rect2(292,9,232,52),Color("edd8ae"))
+        ink(Rect2(292,9,232,52),tr2("调整灯臂","Tilt lamp"),23,TEAL)
+    hot("handle",Rect2(292,9,232,52),true)
+
+static func strength(angle:float) -> float:
+    return smoothstep(5.0,35.0,angle)*(1-smoothstep(65.0,80.0,angle))
+
+func _imprint(angle:float) -> void:
+    var depth := strength(angle)
+    for path:Array in RELIEF:
+        var line := PackedVector2Array()
+        for i:int in range(0,path.size(),2):
+            line.append(Vector2(695+path[i],295+path[i+1]))
+        var offset := Vector2(1.3+3*depth,1.2+depth)
+        draw_set_transform(offset)
+        draw_polyline(line,Color(1,.98,.86,.5+.48*depth),6,true)
+        draw_set_transform(Vector2.ZERO)
+        draw_polyline(line,Color(.24,.14,.10,.07+.81*depth),5,true)
+    if depth<.15:draw_line(Vector2(696,298),Vector2(697,318),Color("9f835c"),3,true)
+
+func _counter() -> void:
+    _spread(Rect2(585,177,767,399),Color("835040"))
+    var angle := _preview_angle if _preview_angle>=0 else float(d.get("angle",0))
+    if _motion=="lamp" and _preview_angle<0:angle=lerpf(_from,angle,_ease)
+    _lamp(angle)
+    ink(Rect2(616,203,326,40),tr2("演出资料   /   重新装订","Programmes   /   Rebound"),22,TEAL)
+    var mark := Rect2(633,258,286,138)
+    draw_rect(mark,Color("fff3ce80"))
+    draw_rect(mark,RULE,false,2)
+    _imprint(angle)
+    hot("dent",mark)
+    for row:int in 2:
+        var key := "early" if row==0 else "late"
+        var slot := Rect2(618,418+row*60,314,56)
+        draw_line(slot.position,slot.position+Vector2(314,0),RULE,2)
+        var checked:bool=d.get("show","")==key
+        draw_rect(Rect2(slot.position+Vector2(4,14),Vector2(27,27)),TEAL,false,2)
+        if checked:
+            draw_polyline(PackedVector2Array([slot.position+Vector2(8,23),slot.position+Vector2(18,35),slot.position+Vector2(34,11)]),SEAL,4,true)
+        ink(slot.grow_individual(-44,0,0,0),tr2("周四 · 首场","Thursday · first show") if row==0 else tr2("周四 · 晚场","Thursday · late show"),23)
+        if not d.get("filed",false):hot(key,slot)
+    ink(Rect2(997,208,319,35),tr2("书店  /  入库回执","Bookshop   /   Returns"),23,TEAL)
+    _pocket()
+    if d.get("voucher",false) and not d.get("filed",false):
+        _ticket()
+    if held=="stub":_piece(_drag_point("stub",Vector2(1126,262),TICKET),"r",false)
+
+func _spread(box:Rect2,cloth:Color) -> void:
+    draw_rect(Rect2(box.position+Vector2(4,8),box.size),EDGE)
+    draw_rect(box,cloth)
+    Fibres.rect(self,box)
+    var center := box.get_center().x
+    for i:int in 2:
+        var leaf := Rect2(box.position+Vector2(12+(box.size.x*.5-11)*i,9),Vector2(box.size.x*.5-13,box.size.y-26))
+        for n:int in range(3,0,-1):
+            draw_rect(Rect2(leaf.position+Vector2(0,n*3),leaf.size),Color("c49d68") if n==2 else Color("e6c393"))
+        sheet(leaf,Color("f6e6bf"))
+        for n:int in 12:
+            var x := center+(n*2+1)*(-1 if i==0 else 1)
+            draw_line(Vector2(x,box.position.y+13),Vector2(x,box.end.y-21),Color(.24,.13,.06,(12-n)*.019),2)
+    for i:int in 6:
+        var y := box.position.y+32+(box.size.y-64)*i/5
+        draw_line(Vector2(center-4,y),Vector2(center+4,y+6),Color("79593d"),3,true)
+
+func _pocket() -> void:
+    var slot := Rect2(990,257,337,181)
+    draw_rect(slot,Color("c0a76e74"))
+    for i:int in 2:
+        var x := slot.position.x+i*slot.size.x
+        var dir := 1-2*i
+        draw_polyline(PackedVector2Array([Vector2(x+dir*52,259),Vector2(x,259),Vector2(x,307)]),TEAL,4)
+    if _joined():
+        draw_set_transform(Vector2(1002,267),0,Vector2(.90,.90))
+        _piece(Vector2.ZERO,"l",false)
+        _piece(Vector2(174,0),"r",false)
+        draw_set_transform(Vector2.ZERO)
+    elif d.get("r",false):
+        ink(Rect2(998,278,319,82),tr2("还缺完整回执","Missing receipt"),22)
+    if d.get("filed",false):
+        sheet(Rect2(1009,343,299,70))
+        ink(Rect2(1021,353,275,38),_record(),20)
+    draw_rect(Rect2(990,389,337,55),Color("dcb778ca"))
+    draw_line(Vector2(990,389),Vector2(1327,389),Color("ffefce"),4)
+    Fibres.rect(self,Rect2(990,389,337,55))
+    ink(Rect2(1004,391,309,50),tr2("已收凭单","Filed") if d.get("filed",false) else tr2("放入凭单","File slip"),22)
+    hot("file",Rect2(991,254,335,190))
+    if not d.get("r",false):
+        if held!="stub":_piece(Vector2(1126,262),"r",false)
+        hot("stub",Rect2(1114,251,202,156),true)
+    _clip(Vector2(1310,249))
+    if d.get("rehearsal_archive_found",false):
+        draw_set_transform(Vector2(1168,495),-.09)
+        draw_rect(Rect2(-90,-30,180,60),SEAL,false,3)
+        draw_rect(Rect2(-85,-25,170,50),SEAL,false,1)
+        ink(Rect2(-81,-19,162,38),tr2("已核验","VERIFIED"),27,SEAL)
+        draw_set_transform(Vector2.ZERO)
+    else:
+        _tag("seal",Rect2(1076,461,181,70),tr2("盖章核验","Stamp file"),SEAL)
+        draw_rect(Rect2(1084,469,165,54),SEAL,false,2)
+    sheet(Rect2(958,46,374,54),Color("ebd6aa"))
+    if not d.get("read",false) or (_motion=="lamp" and _ease<.85):
+        ink(Rect2(946,41,400,64),tr2("入库编号待核","Ledger number missing"),24,TEAL)
+    else:
+        ink(Rect2(946,41,400,64),tr2("入库  /  ","Index   /   ")+CODES[1],27,TEAL)
+
+func _ticket() -> void:
+    var fold := int(d.get("fold",0))
+    var slip := Rect2(292,419,290,157)
+    if fold==0:slip=Rect2(344,439,193,106)
+    elif fold==1:slip=Rect2(292,439,290,106)
+    var factor := Vector2.ONE
+    if _motion=="unfold" and _ease<1.0:
+        if fold==1:factor.x=lerpf(.66,1.0,_ease)
+        if fold==2:factor.y=lerpf(.67,1.0,_ease)
+    var home := slip.get_center()*(Vector2.ONE-factor)
+    var delta := _drag_point("unfold",slip.position,slip.size)-slip.position
+    draw_set_transform(home+delta,0,factor)
+    sheet(slip,Color("ffefc4"))
+    ink(Rect2(slip.position+Vector2(8,9),Vector2(slip.size.x-16,34)),"SOLMERE",25,TEAL)
+    ink(Rect2(slip.position+Vector2(8,43),Vector2(slip.size.x-16,32)),tr2("演出留档","Show archive"),21,SEAL)
+    if fold>0:
+        draw_line(Vector2(438,slip.position.y+6),Vector2(438,slip.end.y-8),Color("9a694137"),3)
+    if fold==2:
+        draw_line(Vector2(299,495),Vector2(574,495),RULE,2)
+        var items := _record().split(tr2("／","·"),true,1)
+        ink(Rect2(302,499,270,34),items[0].strip_edges(),22,TEAL)
+        if items.size()>1:ink(Rect2(302,533,270,33),items[1].strip_edges(),21,TEAL)
+    else:
+        draw_colored_polygon(PackedVector2Array([slip.end-Vector2(54,5),slip.end-Vector2(5,52),slip.end-Vector2(5,5)]),Color("c99256"))
+        ink(Rect2(slip.position.x+4,slip.end.y-35,slip.size.x-42,34),tr2("展开","Unfold"),20)
+    draw_set_transform(Vector2.ZERO)
+    hot("unfold",slip,true)
+
+func _clip(p:Vector2) -> void:
+    draw_polyline(PackedVector2Array([p+Vector2(-12,34),p+Vector2(-12,8),p+Vector2(-6,0),p+Vector2(6,0),p+Vector2(11,9),p+Vector2(11,54),p+Vector2(3,65),p+Vector2(-6,57),p+Vector2(-6,17)]),Color("805a35"),5,true)
+    draw_line(p+Vector2(10,11),p+Vector2(10,52),FOIL,2,true)
+
+func _shelf() -> void:
+    var rack := Rect2(308,57,1034,503)
+    draw_rect(rack,Color("a86c42"))
+    draw_rect(rack.grow(-16),Color("523324"))
+    draw_rect(Rect2(328,80,995,421),Color("39231c"))
+    draw_line(Vector2(310,550),Vector2(1341,550),FOIL,5)
+    Fibres.rect(self,rack)
+    for i:int in 5:
+        var rect := Rect2(337+i*196,[126,105,142,122,98][i],184,1)
+        rect.size.y=524-rect.position.y
+        var jacket:bool = i==1 and not d.get("peeled",false)
+        var color:Color=CLOTH[i] if i!=1 or jacket else Color("5b7466")
+        draw_rect(rect,color)
+        Fibres.rect(self,rect)
+        draw_rect(rect.grow(-17),Color("63482c99") if jacket else Color("ffdd8c7d"),false,2)
+        draw_line(rect.position+Vector2(17,4),rect.position+Vector2(rect.size.x-17,4),Color("fff1b979"),4,true)
+        draw_rect(Rect2(rect.position,Vector2(14,rect.size.y)),Color("5029114f"))
+        draw_rect(Rect2(rect.end-Vector2(8,rect.size.y),Vector2(8,rect.size.y)),Color("ffdfa43b"))
+        for y:float in [rect.position.y+28,rect.position.y+37,rect.end.y-43,rect.end.y-34]:
+            draw_line(Vector2(rect.position.x+10,y),Vector2(rect.end.x-12,y),FOIL if not jacket else EDGE,4)
+        var x := rect.get_center().x
+        for j:int in range(i+1):
+            var mark := Vector2(x+(j-i*.5)*24,256)
+            draw_colored_polygon(PackedVector2Array([mark+Vector2(-8,0),mark+Vector2(0,-17),mark+Vector2(8,0),mark+Vector2(0,17)]),FOIL if not jacket else EDGE)
+        var crest := Vector2(x,256)
+        for scale_x:int in [-1,1]:
+            var vine := PackedVector2Array()
+            for n:int in 17:
+                var theta := .18+float(n)*.17
+                vine.append(crest+Vector2(scale_x*58*sin(theta),55*cos(theta)))
+            draw_polyline(vine,EDGE if jacket else FOIL,2.5,true)
+            for n:int in [2,5,10,13]:
+                var a := vine[n]
+                var b := vine[n+1]
+                var tip := a+Vector2(scale_x*11,-8)
+                draw_colored_polygon(PackedVector2Array([a,b,tip]),EDGE if jacket else FOIL)
+        var sign_box := Rect2(x-71,339,142,81)
+        sheet(sign_box,Color("f9e5b8"))
+        ink(sign_box,"B-2" if jacket else CODES[i],38,DARK)
+        if jacket:
+            draw_colored_polygon(PackedVector2Array([Vector2(x+29,332),Vector2(x+76,332),Vector2(x+76,431),Vector2(x+31,405)]),color)
+            _corner(Vector2(rect.end.x,rect.end.y),54)
+        hot("book"+str(i),rect)
+    if d.get("read",false):
+        ink(Rect2(488,4,670,46),tr2("账页压痕   /   ","Ledger impression   /   ")+CODES[1],24,TEAL)
+
+func _corner(end:Vector2,width:float) -> void:
+    draw_colored_polygon(PackedVector2Array([end-Vector2(width,0),end-Vector2(0,width),end]),Color("537260"))
+    draw_colored_polygon(PackedVector2Array([end-Vector2(width,0),end-Vector2(width-8,width-8),end-Vector2(0,width)]),Color("efd7a0"))
+    draw_line(end-Vector2(width,0),end-Vector2(0,width),EDGE,3,true)
+
+func _bench() -> void:
+    var i := _book()
+    if i==-1:
+        _tag("shelf_take",Rect2(413,216,391,120),tr2("去书架取书","Take a book from the shelf"))
+    elif i==1 and not d.get("open",false):
+        var cover := Rect2(397,42,401,511)
+        draw_rect(Rect2(cover.position+Vector2(3,10),cover.size),EDGE)
+        draw_rect(cover,Color("557164"))
+        var peeled := bool(d.get("peeled",false))
+        if not peeled:
+            draw_rect(cover,CLOTH[1])
+            _corner(cover.end,clampf(123-(_offset.x+_offset.y)*.5,90,390) if held=="peel" else 123)
+        else:
+            var stamp_box := Rect2(596,390,157,94)
+            sheet(stamp_box)
+            ink(stamp_box,CODES[1],34,SEAL)
+            var width := lerpf(_from,397.0,_ease) if _motion=="peel" else 397.0
+            var tip := cover.end-Vector2(0,width)
+            var base := cover.end-Vector2(width,0)
+            draw_colored_polygon(PackedVector2Array([cover.position,Vector2(798,42),tip,base,Vector2(397,553)]),CLOTH[1])
+            draw_line(tip,base,EDGE,7,true)
+            draw_line(tip-Vector2(0,6),base-Vector2(0,6),Color("f1d49b"),5,true)
+        Fibres.rect(self,cover)
+        draw_line(Vector2(420,44),Vector2(420,550),EDGE,6)
+        var label := Rect2(448,112,289,83)
+        sheet(label)
+        ink(label,tr2("书店  /  合订本","Bookshop  /  Bound"),25)
+        hot("open" if peeled else "peel",cover,not peeled)
+        if peeled:_tag("wrap",Rect2(425,213,157,54),tr2("包回去","Rewrap"))
+        ink(Rect2(404,555,414,52),tr2("翻开封底","Open back cover") if peeled else tr2("掀起纸角","Lift the corner"),23,TEAL)
+        hot("cover_tab",Rect2(404,551,414,54))
+    else:
+        _spread(Rect2(292,60,624,460),CLOTH[i])
+        ink(Rect2(329,151,240,83),CODES[i],48,SEAL)
+        var titles := [tr2("剧场散文","Theatre essays"),tr2("演出合订本","Show archive"),tr2("书店旧藏","Old collection"),tr2("旧书目录","Catalogue"),tr2("活动传单","Flyers")]
+        ink(Rect2(324,264,255,56),titles[i],26,TEAL)
+        draw_line(Vector2(346,343),Vector2(562,343),RULE,2)
+        if i==1:
+            if not d.get("l",false):
+                if held!="left":_piece(Vector2(665,95),"l",true)
+                hot("left",Rect2(658,85,196,166),true)
+            if not d.get("voucher",false):
+                if held!="voucher":_folded(Vector2(655,267))
+                hot("voucher",Rect2(650,259,227,119),true)
+            sheet(Rect2(636,356,250,119),Color("d6b682"))
+            ink(Rect2(646,383,230,58),tr2("演出凭单","Show slip"),23)
+            _tag("close_book",Rect2(337,370,214,65),tr2("合上书","Close book"))
+        else:
+            if i==4:
+                sheet(Rect2(643,94,223,371),Color("f0c07c"))
+                for j:int in 3:
+                    draw_line(Vector2(665,117+j*13),Vector2(839,117+j*13),TEAL,4,true)
+                draw_line(Vector2(659,361),Vector2(842,361),SEAL,3,true)
+            draw_arc(Vector2(755,260),84,0,TAU,52,SEAL,4,true)
+            draw_arc(Vector2(755,260),75,0,TAU,52,SEAL,1.6,true)
+            ink(Rect2(695,216,120,40),"SOLMERE",21,SEAL)
+            ink(Rect2(701,258,108,54),CODES[i],27,SEAL)
+            ink(Rect2(638,381,234,70),tr2("原装书皮","Original cover"),23,TEAL)
+        _tag("shelf_return",Rect2(483,529,263,61),tr2("放回书架","Return to shelf"))
+    _assembly()
+    if held=="left":_piece(_drag_point("left",Vector2(665,95),TICKET),"l",true)
+    if held=="voucher":_folded(_drag_point("voucher",Vector2(655,267),Vector2(213,149)))
+
+func _folded(origin:Vector2) -> void:
+    sheet(Rect2(origin,Vector2(213,149)),Color("ffe6a5"))
+    ink(Rect2(origin+Vector2(8,17),Vector2(197,50)),"SOLMERE",23,TEAL)
+    draw_line(origin+Vector2(6,67),origin+Vector2(207,67),RULE,2)
+
+func _back(half:String) -> bool:
+    return d.get("back_"+half,half=="l")
+
+func _base(half:String,placed:bool) -> Vector2:
+    return Vector2(978 if half=="l" else 1152,364 if placed else 118)
+
+func _assembly() -> void:
+    ink(Rect2(943,21,417,63),tr2("借阅回执","Borrowing receipt"),28,TEAL)
+    var plate := Rect2(946,322,412,223)
+    draw_rect(plate,Color("84684e"))
+    draw_rect(plate.grow(-9),Color("adc1a2"))
+    Fibres.rect(self,plate)
+    for half:String in ["l","r"]:
+        var pos := _base(half,true)
+        draw_rect(Rect2(pos,TICKET),RULE,false,2)
+        if not d.get("set_"+half,false):hot("slot_"+half,Rect2(pos,TICKET).grow(4))
+        if not d.get(half,false):
+            var source := tr2("查封底","Back cover") if _book()==1 else tr2("查书架","Shelves")
+            ink(Rect2(_base(half,false),TICKET),source if half=="l" else tr2("查账页","Ledger"),23,TEAL)
+            hot("find_"+half,Rect2(_base(half,false),TICKET))
+            continue
+        var placed := bool(d.get("set_"+half,false))
+        var paper := _base(half,placed)
+        if _held_half!=half:_piece(paper,half,_back(half))
+        if not placed:
+            hot(half,Rect2(paper,TICKET),true)
+            if d.get("picked","")==half:draw_rect(Rect2(paper,TICKET).grow(6),TEAL,false,3)
+    _clip(Vector2(1001,333))
+    _clip(Vector2(1301,333))
+    if _joined():
+        _tag("carry",Rect2(1015,548,268,56),tr2("带回柜台","Back to counter"))
+    else:
+        ink(Rect2(949,269,399,48),tr2("轻点翻面  ·  拖至纸夹","Tap to turn  ·  Drag to clips"),22,TEAL)
+    if _held_half!="":_piece(_drag_point(_held_half,_base(_held_half,false),TICKET),_held_half,_back(_held_half))
+
+# Both halves use the same torn contour, crease and stamp centre. The edge
+# shifts from side to side when a piece is turned over.
+func _piece(p:Vector2,half:String,back:bool) -> void:
+    var left := (half=="l")!=back
+    var h := TICKET.y
+    var x := TICKET.x if left else 0.0
+    var outside := 0.0 if left else TICKET.x
+    var contour := PackedVector2Array([p+Vector2(outside,0)])
+    for j:int in 13:
+        contour.append(p+Vector2(x+[0,-5,7,-2,9,-8,1,-6,5,-9,2,7,0][j],h*j/12))
+    contour.append(p+Vector2(outside,h))
+    var tex := PackedVector2Array()
+    for point:Vector2 in contour:
+        tex.append((point-p+Vector2(10,0))/Vector2(204,142))
+    draw_colored_polygon(Transform2D(0,Vector2(3,5))*contour,Color("3418092b"))
+    draw_colored_polygon(contour,Color("ffe7b6"))
+    Fibres.polygon(self,contour,tex)
+    draw_polyline(contour,Color("8b6747"),1.6,true)
+    draw_line(p+Vector2(8,102),p+Vector2(166,102),RULE,2)
+    if back:
+        ink(Rect2(p+Vector2(0,8),Vector2(174,63)),tr2("翻面","Turn over"),23,TEAL)
+        var mid := p+Vector2(87,82)
+        draw_arc(mid,15,-PI,0,16,TEAL,3,true)
+        draw_polyline(PackedVector2Array([mid+Vector2(7,-5),mid+Vector2(15,4),mid+Vector2(21,-6)]),TEAL,3,true)
+        return
+    var origin := p+Vector2(x,52)
+    var start := PI*.5 if left else -PI*.5
+    draw_arc(origin,39,start,start+PI,32,SEAL,4,true)
+    draw_arc(origin,33,start,start+PI,32,SEAL,2,true)
+    ink(Rect2(p+Vector2(6 if left else 48,23),Vector2(121,61)),CODES[1] if left else tr2("还书","Return"),25,TEAL)
+    ink(Rect2(p+Vector2(7,106),Vector2(159,35)),tr2("旧活动资料","Show records") if left else tr2("交还柜台","To counter"),20)
+
+func shadow_enabled() -> bool:
+    return false
+
+func _tilt(at:Vector2) -> float:
+    return clampf(float(d.get("angle",0))+(grab.x-at.x)/2.85,0,80)
+
+func preview(key:String,at:Vector2) -> void:
+    _preview_angle=_tilt(at) if key in ["lamp","handle"] else -1.0
+    _held_half=key if key in ["l","r"] else ""
+    _offset=at-grab
+    queue_redraw()
+
+func _light(angle:float) -> void:
+    d.angle=angle
+    if strength(angle)>.86:
+        d.read=true
+        note(tr2("旧卡片的笔迹压在下一页上。","The old card left a clear impression."),"tool")
+    else:
+        note(tr2("斜光掠过纸面时，压痕最深。","Skim the page with light to see the grooves."),"tool")
+
+func _turn_half(half:String) -> void:
+    d["back_"+half]=not _back(half)
+    d.picked=half
+    note(tr2("看看红章能不能合上。","Can you make a complete red seal?"),"flip")
+
+func _place_half(half:String,slot:String) -> void:
+    if not d.get(half,false) or d.get("set_"+half,false):return
+    if slot!=half or _back(half):
+        note(tr2("齿口和半枚印章都要朝里。","The teeth and the half-seal should face inward."))
+        return
+    d["set_"+half]=true
+    d.erase("picked")
+    note(tr2("章合拢了。把票夹回柜台核对。","The seal is whole. Check it against the ledger.") if _joined() else prompt(),"tool")
+
+func _missing() -> String:
+    if not d.get("read",false):return tr2("还没看清入库号。试试灯臂。","The number is faint. Try tilting the lamp.")
+    if not _joined():return tr2("资料袋里还缺完整回执。","The file needs a whole receipt.")
+    if not d.get("voucher",false):return tr2("书里还有一张折好的凭单。","A folded slip is still inside the book.")
+    if int(d.get("fold",0))<2:return tr2("凭单还没完全展开。","One more fold to open.")
+    if d.get("show","")!="late":return tr2("核对账本上的场次。","Check the show against the ledger.")
+    return ""
+
+func act(key:String,at:Vector2,drag:bool) -> void:
+    preview("",Vector2.ZERO)
+    if key in VIEWS:
+        d.view=key
+        note(prompt(),"flip")
+        return
+    if key.begins_with("book") and _view()=="shelf":
+        d.book=clampi(int(key.right(1)),0,4)
+        d.view="bind"
+        note(prompt() if _book()==1 else tr2("这本是原装书皮。","This book still has its original cover."),"wood")
+        return
+    match key:
+        "lamp","handle":
+            if not drag:_animate("lamp",float(d.get("angle",0)))
+            else:_motion=""
+            _light(_tilt(at) if drag else fmod(floorf(float(d.get("angle",0))/25)*25+25,100))
+        "dent":
+            note(tr2("用灯光从侧面照。","Try the lamp from the side.") if not d.get("read",false) else tr2("入库  /  ","Ledger   /   ")+CODES[1])
+        "stub","left","voucher":
+            if key!="stub" and (_book()!=1 or not d.get("open",false)):return
+            d[{"stub":"r","left":"l","voucher":"voucher"}[key]]=true
+            note(tr2("凭单先放在灯座旁。","The folded slip is beside the lamp.") if key=="voucher" else tr2("残票放在装订台上了。","The stub is on the binding bench."))
+        "carry","find_r":
+            act("counter",at,false)
+        "shelf_return","shelf_take":
+            act("shelf",at,false)
+        "find_l":
+            if _book()!=1:act("shelf",at,false)
+            else:note(tr2("翻开书，在封底里找齿口。","Look for the tear inside the back cover."))
+        "cover_tab":
+            act("open" if d.get("peeled",false) else "peel",at,false)
+        "peel","wrap":
+            if _book()!=1 or d.get("open",false):return
+            if key=="peel":_animate("peel",clampf(123-(at-grab).dot(Vector2(.5,.5)),90,390) if drag else 123)
+            d.peeled=key=="peel"
+            note(tr2("纸皮底下有旧标签。","There’s an older label under the paper.") if d.peeled else prompt(),"flip")
+        "open","close_book":
+            if _book()!=1 or not d.get("peeled",false):return
+            d.open=key=="open"
+            note(prompt(),"flip")
+        "l","r":
+            if not d.get(key,false) or d.get("set_"+key,false):return
+            if drag:
+                var center := at
+                if Rect2(_base(key,false),TICKET).has_point(grab):center=_base(key,false)+TICKET*.5+at-grab
+                var side := ""
+                if Rect2(930,295,444,266).has_point(center):
+                    side="l" if center.x<1152 else "r"
+                _place_half(key,side)
+            elif d.get("picked","")!=key and not _back(key):
+                d.picked=key
+                note(tr2("点纸夹下方的空位，再点残票可翻面。","Tap a slot to place it, or tap the stub again to turn."))
+            else:_turn_half(key)
+        "slot_l","slot_r":
+            if d.get("picked","") in ["l","r"]:_place_half(d.picked,key.right(1))
+            elif not _joined():note(tr2("先点一张残票。","Choose a stub first."))
+        "unfold":
+            if not d.get("voucher",false):return
+            if int(d.get("fold",0))<2:
+                _animate("unfold")
+                d.fold=int(d.get("fold",0))+1
+                note(prompt(),"flip")
+            elif drag and Rect2(964,224,395,247).has_point(at):act("file",at,false)
+            else:note(_record())
+        "late","early":
+            if d.get("filed",false):return
+            if int(d.get("fold",0))<2:
+                note(tr2("先找出凭单上的场次。","Find the show on the folded slip first."))
+                return
+            d.show=key
+            note(tr2("首场对不上凭单底下的场次。","First show doesn’t match the bottom fold.") if key=="early" else prompt())
+        "file","seal":
+            var why := _missing()
+            if not why.is_empty():note(why)
+            elif key=="file":
+                d.filed=true
+                note(prompt())
+            elif not d.get("filed",false):note(prompt())
+            else:
+                d.book=-1
+                d.rehearsal_archive_found=true
+                solve(_record())

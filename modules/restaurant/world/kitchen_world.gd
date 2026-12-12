@@ -93,6 +93,11 @@ var _food_drag_offset: = Vector2.ZERO
 var _food_drag_origin: = Vector2.ZERO
 var _food_drag_moved: = false
 var _food_drag_from_storage: = false
+# Touching food must not yet unplate it, take a whole batch or stop the heat.
+var _pressed_food: RigidBody2D
+var _pressed_anchor := Vector2.ZERO
+var _pressed_color := Color.WHITE
+var _pressed_single := false
 var _drag_group: Array[Dictionary] = []
 var _food_art: Script
 var _held_foreground: Node2D
@@ -538,6 +543,39 @@ func cancel_active_gesture() -> bool:
 	# physical plate and faucet. Keep this entry for tools and existing callers.
 	return release_pointer_gesture()
 
+func _cancel_food_press() -> void:
+	if is_instance_valid(_pressed_food):
+		_pressed_food.modulate = _pressed_color
+	_pressed_food = null
+
+func _press_food(food: RigidBody2D, pointer: Vector2, single: bool) -> void:
+	_pressed_food = food
+	_food_drag_origin = pointer
+	_pressed_anchor = food.to_local(to_global(pointer))
+	_pressed_single = single or not food.get_meta("on_board", false)
+	_pressed_color = food.modulate
+	food.modulate = _pressed_color * Color("ffebce")
+
+func is_food_drag(travel: Vector2) -> bool:
+	# Stock, board and pan share one threshold. Allow for roundoff when
+	# projecting a seven-unit movement through the scaled kitchen viewport.
+	if not backdrop_context.get("food_truck", false): return travel.length() > 6.0
+	return travel.length() > 7.001 and get_viewport().get_final_transform().basis_xform(travel).length() > 5.001
+
+func _try_lift_food(pointer: Vector2) -> void:
+	if not is_food_drag(pointer - _food_drag_origin): return
+	var food := _pressed_food
+	_cancel_food_press()
+	if not controls_enabled or food.is_queued_for_deletion() or food.get_parent() != _foods: return
+	# The pan keeps simulating while pressed. Never reach across it after a
+	# rolling piece, or substitute a neighbour that slid under the cursor.
+	var anchor := to_local(food.to_global(_pressed_anchor))
+	if anchor.distance_to(_food_drag_origin) > 14.0 or lid.blocks(anchor): return
+	_pickup(food)
+	if _held == food:
+		begin_food_drag(anchor, false, _pressed_single)
+		_food_drag_moved = true
+
 func _input(event: InputEvent) -> void :
 	if controls_enabled and event is InputEventKey and event.pressed and not event.echo and not event.ctrl_pressed and not event.alt_pressed and not event.meta_pressed:
 		if key_is(event,KEY_P) and _held_is_sauce_bottle():
@@ -555,6 +593,20 @@ func _input(event: InputEvent) -> void :
 			return
 	if event is InputEventMouse:
 		_event_pointer = get_canvas_transform().affine_inverse() * event.position
+		if is_instance_valid(_pressed_food):
+			if event is InputEventMouseMotion:
+				if event.button_mask & MOUSE_BUTTON_MASK_LEFT:
+					_try_lift_food(to_local(_event_pointer))
+				else:
+					_cancel_food_press()
+			elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+				# The release may be the only event after a fast press.
+				if not event.pressed and not event.canceled:
+					_try_lift_food(to_local(_event_pointer))
+				_cancel_food_press()
+				if not event.pressed and not _dragging:
+					get_viewport().set_input_as_handled()
+					return
 
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
 		if _knife_held:
@@ -646,8 +698,11 @@ func _unhandled_input(event: InputEvent) -> void :
 					pickup_knife(pointer)
 					get_viewport().set_input_as_handled()
 				elif food:
-					_pickup(food)
-					begin_food_drag(pointer)
+					if backdrop_context.get("food_truck", false) and not food.get_meta("is_container", false):
+						_press_food(food, pointer, event.shift_pressed)
+					else:
+						_pickup(food)
+						begin_food_drag(pointer)
 					get_viewport().set_input_as_handled()
 				elif knife_visible and _knife_visual.hits(_knife_visual.to_local(to_global(pointer))):
 					pickup_knife(pointer)
@@ -693,7 +748,9 @@ func set_poster(_data: Dictionary) -> void :
 # A cancelled gesture stops at the current pose. Completed cuts, wipes and heat settings stay.
 func release_pointer_gesture(keep_placement := false) -> bool:
 	if not controls_enabled: return false
-	if _squeezing:
+	if is_instance_valid(_pressed_food):
+		_cancel_food_press()
+	elif _squeezing:
 		_stop_squeezing()
 	elif _dragging or (_pending_drop and not keep_placement):
 		_finish_food_drag(true)
@@ -718,6 +775,7 @@ func release_pointer_gesture(keep_placement := false) -> bool:
 	return true
 
 func set_controls_enabled(value: bool, browsing_stock := false) -> void :
+	if not value: _cancel_food_press()
 	if not value and is_instance_valid(lid): lid.suspend()
 	if not value and is_instance_valid(pan): pan.suspend(false)
 	if not value and is_instance_valid(plate): plate.finish(false)
@@ -880,7 +938,7 @@ func _update_food_depth() -> void:
 		elif pan.contains(body.position): body.z_index = 0 if body.has_meta("liquid_state") else 1
 		else: body.z_index = 6 if body.position.y > pan.point(Vector2(810, 617)).y else 1
 
-func begin_food_drag(pointer: Vector2, from_storage: = false) -> void :
+func begin_food_drag(pointer: Vector2, from_storage: = false, single_slice: bool = Input.is_key_pressed(KEY_SHIFT)) -> void :
 	_pending_drop = false
 	if not controls_enabled or not is_instance_valid(_held): return
 	_drag_group.clear()
@@ -894,7 +952,7 @@ func begin_food_drag(pointer: Vector2, from_storage: = false) -> void :
 		_held.reset_physics_interpolation()
 	# Carry the cut portion as a handful, retaining every fragment's own mass,
 	# coating and collider. Shift deliberately selects a single slice.
-	if not from_storage and bool(_held.get_meta("cut", false)) and _stations.chop.grow(12).has_point(_held.position) and not Input.is_key_pressed(KEY_SHIFT):
+	if not from_storage and bool(_held.get_meta("cut", false)) and _stations.chop.grow(12).has_point(_held.position) and not single_slice:
 		var batch: String = str(_held.get_meta("batch_uid", ""))
 		for part in _foods.get_children():
 			if part == _held or part.is_queued_for_deletion() or not part.get_meta("on_board", false): continue
@@ -924,7 +982,7 @@ func _reachable_grip(point: Vector2) -> Vector2:
 
 func _move_dragged_food(pointer: Vector2) -> void :
 	if not _dragging or not is_instance_valid(_held): return
-	if pointer.distance_to(_food_drag_origin) > 6: _food_drag_moved = true
+	if not _food_drag_moved and is_food_drag(pointer - _food_drag_origin): _food_drag_moved = true
 	held_grip.target = _reachable_grip(to_global(pointer))
 	_sync_held_foreground()
 
@@ -1025,6 +1083,7 @@ func _release_drag_group() -> void :
 	_drag_group.clear()
 
 func _pickup(body: RigidBody2D) -> void :
+	_cancel_food_press()
 	if is_instance_valid(_held) or _knife_held or has_active_utensil() or pan.active:
 		return
 	if body.has_meta("blade_drop"): body.remove_meta("blade_drop")
@@ -1484,6 +1543,7 @@ func clear_food() -> void :
 	plated = false
 
 func clear_workspace() -> void:
+	_cancel_food_press()
 	_pending_drop = false
 	_dragging = false
 	held_grip.release()
@@ -2196,6 +2256,7 @@ func _knife_handle_rect() -> Rect2:
 
 func _notification(what: int) -> void :
 	if what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+		_cancel_food_press()
 		_event_pointer = Vector2.INF
 		if _dragging: _finish_food_drag(true)
 		_stop_squeezing()

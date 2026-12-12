@@ -51,10 +51,15 @@ static func prepare() -> void:
 		ResourceLoader.load_threaded_request(file,"Texture2D")
 	Walker.queue_walk()
 
+static func cancel_preparation() -> void:
+	for file in [DUSK,NIGHT]:
+		if ResourceLoader.load_threaded_get_status(file)!=ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+			ResourceLoader.load_threaded_get(file)
+
 # Only prints taken on this journey can enter the credits. Never open arbitrary
 # paths or put the player's message, save file or file names on screen.
-static func photographs(game) -> Array[Texture2D]:
-	var chosen: Array[Texture2D] = []
+static func print_files(game) -> Array[String]:
+	var chosen: Array[String] = []
 	var files: Array = game.campaign.journey.state.get("closing_photos",[]).duplicate()
 	if files.is_empty():return chosen
 	var directory:String = game._photo_directory()
@@ -71,11 +76,7 @@ static func photographs(game) -> Array[Texture2D]:
 		if key.is_empty():key=str(info.get("location",file))
 		if key.is_empty():key=file
 		if key in places:continue
-		var pixels:=Image.load_from_file(path)
-		if pixels==null or pixels.is_empty():continue
-		if pixels.get_width()>900:
-			pixels.resize(900,maxi(1,roundi(900.0*pixels.get_height()/pixels.get_width())),Image.INTERPOLATE_BILINEAR)
-		chosen.push_front(ImageTexture.create_from_image(pixels))
+		chosen.push_front(path)
 		places[key]=true
 		if chosen.size()==4:break
 	return chosen
@@ -166,7 +167,7 @@ static func credits(game,shot:Control,prints:Array[Texture2D])->Control:
 				still.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 				y+=243.0
 			y+=28.0
-	ink(roll,"Dedication",dedication(game),Rect2(LEFT,y-55,width,50),27,true)
+	if not game.campaign.journey.state.events.get("somewhere",{}).get("choices",{}).get("0",{}).get("paper_flight",false):ink(roll,"Dedication",dedication(game),Rect2(LEFT,y-55,width,50),27,true)
 	roll.set_meta("roll_extent",y)
 	return roll
 
@@ -206,18 +207,16 @@ static func play(game,outgoing)->void:
 	anne.footstep.connect(func():game.sound.play("step",-9.0))
 	road.position=Vector2(923.0-from_x,-4)
 	vignette(shot)
-	var prints:=photographs(game)
+	var prints:Array[Texture2D]=outgoing.credits_prints
 	var roll:=credits(game,shot,prints)
 	roll.position.y=838
+	var entries:=roll.get_children()
+	var travel:=float(roll.get_meta("roll_extent"))+836.0
 	var frames:Array[String]=["Promenade"]
 	for i in prints.size():frames.append("Memory%d"%i)
 	frames.append("Lookout")
 	stage.set_meta("closing_frames",frames)
-	var logo:=photo(shot,LOGO,Rect2(86,304,518,232))
-	logo.name="ClosingTitle"
-	logo.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	logo.modulate.a=0
-	var studio:=ink(shot,"StudioCredit",game._tr("100 Game 制作","A 100 Game Production"),Rect2(68,552,554,65),29,true)
+	var studio:=ink(shot,"StudioCredit",game._tr("100 Game 制作","A 100 Game Production"),Rect2(68,415,554,65),29,true)
 	studio.modulate.a=0
 	for bottom in [false,true]:
 		var bar:=ColorRect.new()
@@ -232,8 +231,8 @@ static func play(game,outgoing)->void:
 	black.modulate.a=0
 	outgoing.move_to_front()
 	await outgoing.uncover(false,0.0,.8)
-	outgoing.queue_free()
 	anne.walk_to(Vector2(destination,752))
+	var gain_on_entry:float=stage.get_meta("score_gain",.84)
 	var seconds:=0.0
 	var skipping:=false
 	var skip_time:=0.0
@@ -241,6 +240,10 @@ static func play(game,outgoing)->void:
 		await tree.process_frame
 		if not is_instance_valid(stage) or stage!=game.stage:return
 		var dt:=minf(stage.get_process_delta_time(),.1)
+		if is_instance_valid(outgoing):
+			var waiting:bool=outgoing.paused or outgoing.away
+			anne.set_process(not waiting)
+			if waiting:continue
 		seconds+=dt
 		# Losing window focus cancels ordinary trips. Complete this authored walk on return.
 		if not anne.walking and anne.foot.x<destination-1.0:anne.walk_to(Vector2(destination,752))
@@ -255,11 +258,16 @@ static func play(game,outgoing)->void:
 		road.scale=Vector2.ONE*(1.0+.075*settle)
 		road.position.x=923.0+164.0*lead-anne.foot.x*road.scale.x
 		road.position.y=-4.0-650.0*(road.scale.y-1.0)
-		roll.position.y=838.0-(float(roll.get_meta("roll_extent"))+836.0)*clampf((seconds-.65)/20.0,0.0,1.0)
+		roll.position.y=838.0-travel*clampf((seconds-.65)/20.0,0.0,1.0)
 		roll.modulate.a=smoothstep(.45,1.65,seconds)*(1.0-smoothstep(19.1,20.65,seconds))
-		logo.modulate.a=smoothstep(20.4,22.2,seconds)
+		# Let a whole name or photograph leave before the matte cuts through it.
+		for entry:Control in entries:
+			var top:=roll.position.y+entry.position.y
+			var clearance:=minf(top-MATTE,Screen.size.y-MATTE-top-entry.size.y)
+			entry.modulate.a=smoothstep(0.0,72.0,clearance)
 		studio.modulate.a=smoothstep(21.8,23.2,seconds)
 		black.modulate.a=maxf(smoothstep(26.2,LAST_LIGHT,seconds),smoothstep(0.0,.68,seconds-skip_time) if skipping else 0.0)
+		stage.set_meta("score_gain",(1.0-black.modulate.a)*gain_on_entry)
 		if black.modulate.a>=.9999:break
 	black.modulate.a=1
 	stage.remove_child(shot)

@@ -257,7 +257,7 @@ func _close_window_after_save()->void:
 	if is_instance_valid(modal) and modal.has_method("wait_for_pending_save"):
 		await modal.wait_for_pending_save()
 		if not is_inside_tree() or _window_close_pending:return
-	if busy:
+	if busy and view!="ending_still":
 		_window_close_deferred=true
 		return
 	_window_close_deferred=false
@@ -356,8 +356,12 @@ func _input(event:InputEvent)->void:
 	if view=="ending_still":
 		var cancel:=event.is_action_pressed("ui_cancel")
 		var click:bool=event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.pressed
-		if busy and cancel:
-			stage.set_meta("skip_closing",true)
+		if busy:
+			var film:=stage.get_node_or_null("EndingReel")
+			if is_instance_valid(film):
+				if film.accept_input(event):get_viewport().set_input_as_handled()
+				return
+			if cancel:stage.set_meta("skip_closing",true)
 		elif not busy and (cancel or click or event.is_action_pressed("ui_accept")):
 			_change_scene(_title)
 		get_viewport().set_input_as_handled()
@@ -535,13 +539,31 @@ func _place_cover_art() -> void:
 
 func _close_last_shift() -> void:
 	if busy:return
-	busy = true
-	preload("res://scripts/campaign/closing_memories.gd").prepare()
-	var outgoing := _make_scene_passage(false)
-	outgoing.sound = null
-	await outgoing.cover(false)
+	busy=true
+	var letter:Control=null
+	if is_instance_valid(modal) and modal.name=="CampaignPaper" and modal.expected_token=="somewhere:0":
+		letter=modal
+		modal=null
+	var cinema=letter.get_node_or_null("ReadyToFold") if letter else null
+	if cinema:
+		cinema.leave_desk()
+	else:
+		cinema=preload("res://scripts/campaign/ending_reel.gd").new()
+	cinema.name="EndingReel"
 	_ending_still()
-	await preload("res://scripts/campaign/closing_memories.gd").play(self,outgoing)
+	if letter:
+		letter.reparent(stage,false)
+		letter.z_index=0
+		letter.process_mode=Node.PROCESS_MODE_DISABLED
+	UI.place(cinema,stage,Rect2(0,0,1600,900))
+	await cinema.play(self,letter)
+	if is_instance_valid(cinema):
+		cinema.get_parent().remove_child(cinema)
+		cinema.queue_free()
+	if not is_inside_tree() or view!="ending_still":return
+	if campaign.journey.state.get("flight_pending",false):
+		campaign.journey.state.erase("flight_pending")
+		if not campaign.journey.save():campaign.journey.state.flight_pending=true
 	busy = false
 	if _window_close_deferred:
 		_close_window_after_save.call_deferred()
@@ -556,8 +578,9 @@ func _ending_still() -> void:
 	_new_stage("ending_still")
 	_update_preference_save_notice()
 	sound.set_location("ending_still", 1080, false)
-	sound.play_emotional(stage)
 	stage.set_meta("closing_score",true)
+	stage.set_meta("score_gain",0.0)
+	sound.play_emotional(stage)
 
 func _title() -> void:
 	_tarot_session.clear()
@@ -655,6 +678,23 @@ func _chapter_select()->void:
 	modal=board
 	UI.place(board,self,Rect2(0,0,1600,900))
 	board.configure(journey,preferences.values.language,core.has_save() and not journey.has_save())
+	if journey.active() and journey.state.finished:
+		var again:=UI.paper_action(board,_tr("重看片尾","Replay ending"),Rect2(38,810,236,62),_close_last_shift)
+		again.name="ReplayEnding"
+		var close:=board.get_node("CloseChapters") as Button
+		var last=close.get_node(close.focus_previous)
+		last.focus_next=last.get_path_to(again)
+		again.focus_previous=again.get_path_to(last)
+		again.focus_next=again.get_path_to(close)
+		close.focus_previous=close.get_path_to(again)
+		last.focus_neighbor_right=last.focus_next
+		last.focus_neighbor_bottom=last.focus_next
+		again.focus_neighbor_left=again.focus_previous
+		again.focus_neighbor_top=again.focus_previous
+		again.focus_neighbor_right=again.focus_next
+		again.focus_neighbor_bottom=again.focus_next
+		close.focus_neighbor_left=close.focus_previous
+		close.focus_neighbor_top=close.focus_previous
 	board.paper_sound.connect(func(cue:String):sound.play(cue))
 	board.closed.connect(func():
 		_close(true)
@@ -2293,7 +2333,7 @@ const BAG_NOTE_TITLES := {
 	"receipt":["归档回执","Filed receipt"], "xanni_photo":["Xanni 的合照","Xanni’s photograph"],
 	"music_card":["音乐贺卡","Musical card"], "attic_key":["阁楼钥匙","Loft key"],
 	"arthur_thursday":["星期四的棋摊","The Thursday chess table"], "theo_photo":["Theo 的照片","Theo’s photograph"],
-	"ingredients":["食材清单","Ingredients"], "war_identity":["信里的旧称呼","A name in an old letter"],
+	"ingredients":["食材清单","Ingredients"], "war_identity":["旧址核对","Old address check"],
 	"rae_photo":["Rae 和外婆的合影","Rae and Grandma’s photograph"], "recording_promised":["Rae 的约定","Rae’s promise"],
 	"radio_repaired":["收音机修理记录","Radio repair record"], "music_delivered":["音乐贺卡送达记录","Music card delivery record"],
 	"performance":["演出录音","The concert recording"]
@@ -2335,6 +2375,7 @@ func _collect_bag_entries()->Array[Dictionary]:
 		if preferences.values.language=="en":
 			for event:Dictionary in campaign.journey.catalog.events:
 				for step:Dictionary in event.steps:english_notes.merge(step.get("gives_en",{}),true)
+			if campaign.journey.state.flags.get("war_sealed",false):english_notes.war_identity=campaign.journey.PublicRoute.NOTE[1]
 		for key:Variant in campaign.journey.state.get("evidence",{}):
 			var id:=str(key)
 			if id=="bone" or (id=="music_card" and campaign.journey.state.events.music_home.done):continue
