@@ -2748,7 +2748,7 @@ func _writing()->void:
         var reel:=preload("res://scripts/campaign/ending_reel.gd").new()
         reel.name="ReadyToFold"
         add_child(reel)
-        reel.prepare_at_desk(controller.journey.state)
+        reel.prepare_at_desk(controller.journey.state,controller.host.sound)
     if is_instance_valid(draft_save):
         draft_save.stop()
         draft_save.queue_free()
@@ -2756,9 +2756,13 @@ func _writing()->void:
     title_label.show()
     title_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
     title_label.add_theme_font_size_override("font_size",28)
-    title_label.size=Vector2(area.size.x-284,56)
-    title_label.position=Vector2(area.position.x,28)
+    title_label.autowrap_mode=TextServer.AUTOWRAP_OFF
+    title_label.max_lines_visible=1
     title_label.add_theme_stylebox_override("normal",UI.label_stock(Color("f6ead4"),Vector2(14,4)))
+    var ink_width:=title_label.get_theme_font("font").get_string_size(title_label.text,HORIZONTAL_ALIGNMENT_LEFT,-1,28).x
+    var tag_width:=minf(area.size.x-284,ceilf(ink_width)+68.0)
+    title_label.size=Vector2(tag_width,56)
+    title_label.position=Vector2(area.position.x+roundf((area.size.x-284-tag_width)*.5),28)
     title_label.add_theme_color_override("font_color",Color("534739"))
     title_label.add_theme_constant_override("outline_size",0)
     title_label.add_theme_color_override("font_shadow_color",Color.TRANSPARENT)
@@ -2774,9 +2778,8 @@ func _writing()->void:
         var legacy_index:int=step.recipients.find(old)
         answer.address=_recipient_label(step,legacy_index) if legacy_index>=0 else old
         answer.self_addressed=false
-    UI.paper_leaf(sidebar,Rect2(12,5,sidebar_width-24,148)).name="AddressStock"
     for i in 2:
-        var button:=UI.paper_action(sidebar,_tr("写给自己","Myself") if i==0 else _tr("写给其他人","Someone else"),Rect2(24,17+65*i,sidebar_width-48,56),_choose_address.bind(i==0))
+        var button:=UI.paper_action(sidebar,_tr("写给自己","Myself") if i==0 else _tr("写给其他人","Someone else"),Rect2(12,6+75*i,sidebar_width-24,60),_choose_address.bind(i==0))
         button.name="ForMyself" if i==0 else "ForSomeone"
         UI.fit_action(button,23)
         addressee_buttons.append(button)
@@ -2810,6 +2813,8 @@ func _writing()->void:
     editor.add_theme_stylebox_override("normal",stationery)
     editor.add_theme_stylebox_override("focus",stationery)
     stock_rect=letter_bounds
+    const Fold=preload("res://scripts/campaign/ending_flight.gd")
+    Fold.on_table(stock,Rect2(letter_bounds.position-stock.position,letter_bounds.size))
     address=LineEdit.new()
     address.name="LetterAddressee"
     address.accessibility_name=_tr("称呼","Addressee")
@@ -2869,7 +2874,14 @@ func _writing()->void:
     editor.set_caret_column(clampi(int(answer.get("caret_column",editor.get_line(line).length())),0,editor.get_line(line).length()))
     var has_recording:bool=controller.journey.state.evidence.has("performance")
     var cutout_top:=302.0 if has_recording else 184.0
-    UI.paper_leaf(sidebar,Rect2(12,166,sidebar_width-24,cutout_top-166+148)).name="LetterKeepsakes"
+    var keepsakes:=Control.new()
+    keepsakes.name="LetterKeepsakes"
+    keepsakes.mouse_filter=Control.MOUSE_FILTER_IGNORE
+    UI.place(keepsakes,sidebar,Rect2(12,166,sidebar_width-24,cutout_top-166+148))
+    var pad:=Rect2(Vector2.ZERO,keepsakes.size)
+    Fold.on_table(keepsakes,pad)
+    keepsakes.draw.connect(func():
+        keepsakes.draw_texture_rect_region(Fold.BACK,pad,Rect2(248,128,564,676),Color("ead7ba")))
     if has_recording:
         UI.paper_heading(sidebar,_tr("Rae 的录音","Rae’s recording"),Rect2(28,184,sidebar_width-56,36),23).name="RecordingHeading"
         _add_recording(Rect2(sidebar_x+26,sidebar.position.y+226,sidebar_width-52,48))

@@ -2070,6 +2070,20 @@ func _after_committed_step(expected:String)->void:
     if not quiet_story and expected!="grandmother:2":
         host.sound.play("paper")
     sync_time()
+    if expected=="somewhere:0":
+        # submit() has saved the exact words and the pending flight. Keep
+        # the second exploration checkpoint and stage teardown on their
+        # own frames while the same letter is still visible and locked.
+        host.busy=true
+        if is_instance_valid(host.modal):host.modal.process_mode=Node.PROCESS_MODE_DISABLED
+        var tree:=get_tree()
+        if DisplayServer.get_name()!="headless":await RenderingServer.frame_post_draw
+        await tree.process_frame
+        host._save()
+        await tree.process_frame
+        host.busy=false
+        host._close_last_shift()
+        return
     host._save()
     var next:Dictionary=journey.current_step() if journey.current_id()==finished_event else {}
     var delivery:Dictionary=journey.delivery_record(expected)
@@ -2085,8 +2099,6 @@ func _after_committed_step(expected:String)->void:
         host._close()
         mount()
         _show_pile(false,"grandmother")
-    elif expected=="somewhere:0":
-        host._close_last_shift()
     else:
         _after_step_photo(expected,next)
 
