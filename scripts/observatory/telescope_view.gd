@@ -16,7 +16,7 @@ var space:Node3D
 var plane:TextureRect
 var selector:Control
 var status:Label
-var credit:Label
+var object_title:Label
 var chrome:Control
 var restore_hint:Label
 var hint_tween:Tween
@@ -27,7 +27,11 @@ var dragging:=false
 var yaw:=0.0
 var pitch:=.12
 var distance:=49.0
-const TRAVEL_SPEED:=16.5
+const TRAVEL_SPEED:=17.5
+const CRUISE_SPEED:=52.0
+const EXPOSURE_SIZE:=Vector2i(3840,2160)
+var powered_time:=0.0
+var drive_direction:=0
 const EDGE_BRAKING_DISTANCE:=12.0
 const TRAVEL_RESPONSE:=12.0
 var travel:=Vector3.ZERO
@@ -44,6 +48,7 @@ var gliding:=false
 var flow_seconds:=0.0
 var since_flow_frame:=0.0
 var transition:TextureRect
+var finder_frame:SubViewport
 var fade:Tween
 var travel_hint:Label
 var dirty:=false
@@ -57,7 +62,7 @@ func _ready()->void:
 	if not state.get("orbits",{}) is Dictionary:state.orbits={}
 	state.get_or_add("orbits",{})
 	selected=clampi(int(state.get("selected",0)),0,entries.size()-1)
-	render=SubViewport.new();render.name="Nebula4K";render.size=Vector2i(3840,2160)
+	render=SubViewport.new();render.name="Nebula4K";render.size=_preview_size()
 	render.own_world_3d=true;render.msaa_3d=Viewport.MSAA_DISABLED
 	render.render_target_update_mode=SubViewport.UPDATE_ONCE;add_child(render)
 	space=Space.new();render.add_child(space)
@@ -70,26 +75,45 @@ func _ready()->void:
 	UI.place(chrome,self,Rect2(0,0,1600,900))
 	var hide_ui:=UI.paper_action(chrome,t("隐藏界面","Hide interface"),Rect2(1250,665,280,52),hide_interface)
 	hide_ui.name="HideObservationUI"
-	var explain:=UI.paper_action(chrome,t("查看讲解","Read about this sky"),Rect2(1250,730,280,52),toggle_explanation)
+	var explain:=UI.paper_action(chrome,t("讲解与图源","Notes & credits"),Rect2(1250,730,280,52),toggle_explanation)
 	explain.name="ExplainNebula"
 	var find:=UI.paper_action(chrome,t("寻找星图","Find a nebula"),Rect2(1250,795,280,58),toggle_selector)
 	find.name="FindStarChart"
-	var back:=UI.ink_action(chrome,"×",Rect2(1536,150,48,48),request_close);back.name="LeaveTelescope"
-	back.add_theme_color_override("font_color",Color("ede5ce"))
-	status=UI.label(chrome,"",Rect2(350,803,850,48),22,Color("ece7d9"))
-	status.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	credit=UI.label(chrome,"",Rect2(54,808,1130,88),14,Color("d5d9dc"))
-	credit.name="ObservationCredit";credit.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-	credit.add_theme_color_override("font_shadow_color",Color.BLACK);credit.add_theme_constant_override("shadow_offset_x",1);credit.add_theme_constant_override("shadow_offset_y",1)
-	travel_hint=UI.label(chrome,t("拖动环顾 · 长按前行 · 滚轮或 W / S 往返","Drag to look · Hold to travel · Wheel or W / S to move"),Rect2(54,768,860,34),19,Color("ece7d9"))
+	var back:=UI.tool_close(chrome,Vector2(1462,150),request_close)
+	back.name="LeaveTelescope"
+	# Feather the lower corner under the name. The shade belongs to chrome,
+	# never to the optical viewport or a saved exposure.
+	var gradient:=GradientTexture2D.new()
+	gradient.fill=GradientTexture2D.FILL_RADIAL
+	gradient.fill_from=Vector2(0,.98)
+	gradient.fill_to=Vector2(.98,.98)
+	gradient.gradient=Gradient.new()
+	gradient.gradient.offsets=PackedFloat32Array([0,.48,1])
+	gradient.gradient.colors=PackedColorArray([Color("070e20df"),Color("070e20b7"),Color("070e2000")])
+	var shade:=TextureRect.new()
+	shade.texture=gradient
+	shade.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	shade.mouse_filter=MOUSE_FILTER_IGNORE
+	UI.place(shade,chrome,Rect2(0,538,960,362))
+	status=UI.label(chrome,"",Rect2(54,718,820,40),22,Color("ece7d9"))
+	object_title=UI.label(chrome,"",Rect2(54,762,820,50),31,Color("ffe5b6"))
+	object_title.name="ObservationTitle"
+	travel_hint=UI.label(chrome,"",Rect2(54,819,830,42),21,Color("ece7d9"))
 	travel_hint.mouse_filter=MOUSE_FILTER_IGNORE
 	travel_hint.add_theme_color_override("font_shadow_color",Color.BLACK)
 	travel_hint.add_theme_constant_override("shadow_offset_y",1)
-	restore_hint=UI.label(self,t("按 E 恢复界面","Press E to restore the interface"),Rect2(400,818,800,48),24,Color("eee6d6"))
+	restore_hint=UI.label(self,t("右键或 E 恢复界面","Right-click or press E to restore"),Rect2(400,818,800,48),24,Color("eee6d6"))
 	restore_hint.name="RestoreObservationHint";restore_hint.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	restore_hint.add_theme_color_override("font_shadow_color",Color.BLACK);restore_hint.add_theme_constant_override("shadow_offset_y",2)
 	restore_hint.hide()
 	_load_target();plane.grab_focus()
+
+# Use the actual display density while steering. Allocate full resolution
+# only for an exposure, never on a press or release of a flight control.
+func _preview_size()->Vector2i:
+	var pixels:=get_window().size
+	var units:=clampi(mini(pixels.x/16,pixels.y/9),72,120)
+	return Vector2i(16,9)*units
 
 func _load_target()->void:
 	dragging=false
@@ -112,9 +136,11 @@ func _load_target()->void:
 			route_offset=Vector3(saved_offset[0],saved_offset[1],saved_offset[2])
 	station_goal=station
 	station_velocity=0.0
+	powered_time=0.0
+	drive_direction=0
 	gliding=false
 	_camera()
-	_update_credit()
+	_update_title()
 
 func _camera()->void:
 	travel=space.route_position(station)+route_offset
@@ -129,13 +155,13 @@ func _camera()->void:
 	var steer:=Basis(space.target_frame.y,-atan2(tangent.x,tangent.z)*lean)*Basis(space.target_frame.x,atan2(tangent.y,tangent.z)*lean)
 	var gaze:=steer*local_gaze
 	space.pose(atan2(gaze.x,-gaze.z),asin(clampf(gaze.y,-1,1)),distance,station,route_offset)
+	space.expose_motion(space.target_frame*tangent,station_velocity)
 	_request_render()
 func _request_render()->void:
 	render.render_target_update_mode=SubViewport.UPDATE_ONCE
-func _update_credit()->void:
-	if is_instance_valid(credit):
-		var e:Dictionary=entries[selected]
-		credit.text=t("图源：","Image: ")+str(e["en" if locale=="en" else "zh"])+" · "+str(e.credit)+" · "+str(e.license)+"\n"+t("全景底图：NASA/GSFC/SVS · Ernie Wright；云气与纵深为艺术重建","Sky: NASA/GSFC/SVS · Ernie Wright; cloud surround and depth reconstructed")
+func _update_title()->void:
+	object_title.text=str(entries[selected]["en" if locale=="en" else "zh"])
+	travel_hint.text=t("拖动环顾 · 长按前行 · 滚轮或 W / S 往返","Drag to look · Hold to fly · Wheel or W / S to move")
 func _enabled()->bool:return not snapshot_busy and (not available.is_valid() or available.call())
 func pan(delta:Vector2)->void:
 	yaw=wrapf(yaw-delta.x*.003,-PI,PI);pitch=clampf(pitch+delta.y*.003,-1.48,1.48)
@@ -153,7 +179,17 @@ func reset_view()->void:
 	yaw=aim.x;pitch=aim.y;distance=49;station=0;station_goal=0;route_offset=Vector3.ZERO;dirty=true;_camera()
 
 func _input(event:InputEvent)->void:
-	if not event is InputEventKey or not is_node_ready():return
+	if not is_node_ready():return
+	if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_RIGHT:
+		if not _enabled():return
+		if ui_hidden or is_instance_valid(selector) or is_instance_valid(explanation):
+			request_close()
+		elif gliding or dragging or forward_held or back_held:
+			_stop_travel()
+		else:return
+		get_viewport().set_input_as_handled()
+		return
+	if not event is InputEventKey:return
 	# Accept logical W/S even when the desktop supplies an unrelated scan code;
 	# retain physical-key access for players using a different keyboard layout.
 	var code:Key=event.keycode if event.keycode in [KEY_W,KEY_S] else event.physical_keycode
@@ -183,22 +219,33 @@ func _glide(delta:float)->void:
 		pointer_travel=press_seconds>=.32
 	var axis:=int(forward_held or pointer_travel)-int(back_held)
 	if axis==0 and not gliding:return
+	if drive_direction!=axis:
+		if drive_direction!=0 and absf(station_velocity)>19.0:
+			station_goal=station+clampf(station_goal-station,-2.85,2.85)
+		drive_direction=axis
+		powered_time=0.0
 	var elapsed:=minf(delta,.12)
-	var steps:=maxi(1,ceili(elapsed*90.0))
+	var steps:=maxi(1,ceili(elapsed*120.0))
 	var dt:=elapsed/steps
-	var decay:=exp(-TRAVEL_RESPONSE*dt)
+	# Smooth acceleration on a sustained press. A stronger brake preserves
+	# precision after cruising, without jumping the camera on a release.
+	var response:=TRAVEL_RESPONSE if axis!=0 else 20.0
+	var decay:=exp(-response*dt)
 	var before:=station
 	for i in steps:
-		if axis!=0:_advance_goal(TRAVEL_SPEED*axis*dt)
+		if axis!=0:
+			var throttle:=smoothstep(.38,1.85,powered_time+dt*.5)
+			powered_time+=dt
+			_advance_goal(lerpf(TRAVEL_SPEED,CRUISE_SPEED,throttle)*axis*dt)
 		var offset:=station-station_goal
-		var slope:=station_velocity+TRAVEL_RESPONSE*offset
+		var slope:=station_velocity+response*offset
 		station=station_goal+(offset+slope*dt)*decay
-		station_velocity=(station_velocity-TRAVEL_RESPONSE*slope*dt)*decay
+		station_velocity=(station_velocity-response*slope*dt)*decay
 	var settled:=absf(station-station_goal)<.006 and absf(station_velocity)<.07
 	if settled:
 		station=station_goal
 		station_velocity=0.0
-	if station!=before:
+	if station!=before or (settled and gliding):
 		dirty=true
 		_camera()
 	if settled and axis==0 and gliding:
@@ -213,7 +260,10 @@ func _stop_travel()->bool:
 	back_held=false
 	station_goal=station
 	station_velocity=0.0
+	drive_direction=0
+	powered_time=0.0
 	gliding=false
+	_camera()
 	return persist()
 func _sky_input(event:InputEvent)->void:
 	if not _enabled() or is_instance_valid(selector) or is_instance_valid(explanation):dragging=false;return
@@ -222,7 +272,7 @@ func _sky_input(event:InputEvent)->void:
 			dragging=event.pressed
 			pointer_travel=false;press_seconds=0.0;drag_span=0.0
 			if dragging:plane.grab_focus()
-			else:persist()
+			elif not gliding:persist()
 		elif event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
 			var amount:float=event.factor if event.factor>0 else 1.0
 			_advance_goal(amount*(4.0 if event.button_index==MOUSE_BUTTON_WHEEL_UP else -4.0))
@@ -230,9 +280,9 @@ func _sky_input(event:InputEvent)->void:
 	elif event is InputEventMouseMotion and dragging:
 		if not event.button_mask&MOUSE_BUTTON_MASK_LEFT:dragging=false;pointer_travel=false;return
 		drag_span+=event.relative.length()
-		if drag_span>=5:
-			pointer_travel=false
-			pan(event.relative)
+		# Starting with a drag only turns the scope. Once a deliberate hold
+		# starts travel, keep it powered while the player looks around.
+		if drag_span>=5:pan(event.relative)
 		accept_event()
 	elif event is InputEventKey and event.pressed and event.keycode in [KEY_LEFT,KEY_RIGHT,KEY_UP,KEY_DOWN]:
 		pan({KEY_LEFT:Vector2(-22,0),KEY_RIGHT:Vector2(22,0),KEY_UP:Vector2(0,-22),KEY_DOWN:Vector2(0,22)}[event.keycode])
@@ -253,9 +303,9 @@ func _process(delta:float)->void:
 				since_flow_frame=fmod(since_flow_frame,1.0/24.0)
 				space.flow(flow_seconds)
 				_request_render()
-	# Keep the simple 3D scene at native 4K during dragging as well as still capture.
-	if render.size!=Vector2i(3840,2160):
-		render.size=Vector2i(3840,2160);_request_render()
+	if not snapshot_busy and render.size!=_preview_size():
+		render.size=_preview_size()
+		_request_render()
 func persist()->bool:
 	if not dirty:return true
 	state.selected=selected
@@ -284,6 +334,18 @@ func toggle_selector()->void:
 	_stop_travel()
 	if is_instance_valid(selector):_fold_selector();return
 	_fold_explanation();catalog_page=selected/5;_show_catalog_page()
+	# Freeze the last view on the GPU while choosing the next object.
+	if not finder_frame:
+		finder_frame=SubViewport.new()
+		finder_frame.size=Vector2i(960,540)
+		finder_frame.disable_3d=true
+		add_child(finder_frame)
+		var copy:=TextureRect.new()
+		copy.texture=render.get_texture()
+		copy.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+		copy.size=Vector2(finder_frame.size)
+		finder_frame.add_child(copy)
+	finder_frame.render_target_update_mode=SubViewport.UPDATE_ONCE
 func _show_catalog_page()->void:
 	_fold_selector();dragging=false
 	selector=Control.new();selector.name="StarChartSelection";UI.place(selector,chrome,Rect2(900,186,624,580))
@@ -294,6 +356,8 @@ func _show_catalog_page()->void:
 		var row:Dictionary=entries[i]
 		var b:=UI.ink_action(selector,str(row["en" if locale=="en" else "zh"]),Rect2(34,80+(i%5)*76,556,60),select_target.bind(i))
 		b.name="ChooseNebula_"+str(row.id)
+		b.mouse_entered.connect(space.anticipate.bind(row))
+		b.focus_entered.connect(space.anticipate.bind(row))
 		if i==selected:b.grab_focus()
 	var count:int=ceili(entries.size()/5.0)
 	var page:=OptionButton.new()
@@ -353,17 +417,16 @@ func select_target(index:int)->void:
 	_fold_selector()
 
 func _dissolve_target()->void:
-	var frame:=render.get_texture().get_image()
-	if frame==null or frame.is_empty():return
 	if is_instance_valid(fade):fade.kill()
+	if is_instance_valid(transition):transition.hide()
+	if not is_instance_valid(selector) or not finder_frame:return
 	if not is_instance_valid(transition):
 		transition=TextureRect.new()
 		transition.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 		transition.mouse_filter=MOUSE_FILTER_IGNORE
 		plane.add_child(transition)
 		transition.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	frame.resize(960,540,Image.INTERPOLATE_BILINEAR)
-	transition.texture=ImageTexture.create_from_image(frame)
+	transition.texture=finder_frame.get_texture()
 	transition.modulate.a=1.0
 	transition.show()
 	fade=create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
@@ -384,26 +447,29 @@ func capture_image()->Image:
 	if snapshot_busy:return null
 	_stop_travel()
 	snapshot_busy=true;dragging=false
-	render.size=Vector2i(3840,2160)
+	render.size=EXPOSURE_SIZE
+	space.exposure_quality(true)
 	await get_tree().process_frame
 	_request_render()
 	await RenderingServer.frame_post_draw
 	var pixels:Image=render.get_texture().get_image()
+	space.exposure_quality(false)
+	render.size=_preview_size()
+	_request_render()
 	snapshot_busy=false
 	return pixels
 func refresh_language(language:String)->void:
 	locale=language
-	travel_hint.text=t("拖动环顾 · 长按前行 · 滚轮或 W / S 往返","Drag to look · Hold to travel · Wheel or W / S to move")
-	_update_credit()
+	_update_title()
 	chrome.get_node("FindStarChart").text=t("寻找星图","Find a nebula")
 	chrome.get_node("HideObservationUI").text=t("隐藏界面","Hide interface")
-	chrome.get_node("ExplainNebula").text=t("查看讲解","Read about this sky")
-	restore_hint.text=t("按 E 恢复界面","Press E to restore the interface")
+	chrome.get_node("ExplainNebula").text=t("讲解与图源","Notes & credits")
+	restore_hint.text=t("右键或 E 恢复界面","Right-click or press E to restore")
 	if is_instance_valid(selector):_fold_selector()
 	if is_instance_valid(explanation):_fold_explanation()
 func photo_metadata()->Dictionary:
 	var e:Dictionary=entries[selected]
-	return {"sources":entries.duplicate(true),"source":e.source,"credit":e.credit,"license":e.license,"background_source":"https://svs.gsfc.nasa.gov/3895/","background_credit":"NASA/Goddard Space Flight Center Scientific Visualization Studio; Ernie Wright","treatment":"Unaltered survey photographs in a continuous sky with selected published scientific models. Render scale, travel paths, cloud lighting and areas without a published mesh are artistic reconstructions.","structure_source":space.structure_source,"telescope":true,"object":e.id,"yaw":yaw,"pitch":pitch,"distance":distance,"travel":[travel.x,travel.y,travel.z],"station":station,"render_size":[render.size.x,render.size.y]}
+	return {"sources":entries.duplicate(true),"source":e.source,"credit":e.credit,"license":e.license,"background_source":"https://svs.gsfc.nasa.gov/3895/","background_credit":"NASA/Goddard Space Flight Center Scientific Visualization Studio; Ernie Wright","treatment":"Unaltered survey photographs in a continuous sky with selected published scientific models. Render scale, travel paths, cloud lighting and areas without a published mesh are artistic reconstructions.","structure_source":space.structure_source,"telescope":true,"object":e.id,"yaw":yaw,"pitch":pitch,"distance":distance,"travel":[travel.x,travel.y,travel.z],"station":station,"render_size":[EXPOSURE_SIZE.x,EXPOSURE_SIZE.y]}
 
 func _notification(what:int)->void:
 	if what==NOTIFICATION_APPLICATION_FOCUS_OUT:

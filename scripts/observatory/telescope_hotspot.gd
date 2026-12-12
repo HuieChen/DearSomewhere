@@ -1,5 +1,6 @@
 extends Control
 signal requested
+const Space=preload("res://scripts/observatory/nebula_space.gd")
 const UI=preload("res://scripts/ui/paper_ui.gd")
 const FOOT:=Vector2(7080,872)
 const RECT:=Rect2(6996,450,180,255)
@@ -44,5 +45,9 @@ func enter()->void:
 
 func approach()->void:
 	if not is_instance_valid(road) or not road.can_interact.call():return
+	Space.prepare_sky()
 	road.courier.walk_to(FOOT,func():
 		if is_inside_tree():enter())
+
+func _exit_tree()->void:
+	Space.release_sky()
