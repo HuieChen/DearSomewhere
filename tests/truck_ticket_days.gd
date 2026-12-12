@@ -42,13 +42,14 @@ func run() -> void:
 				ids.append(guest.id)
 				var name: String = Words.english(str(guest.name)) if en else str(guest.name)
 				var request := str(guest.quote)
-				var tip := Requests.conversation(guest, 1)
 				var recipe := "Sunday soup" if en else "星期天的汤"
 				guest.preferences_known = false
 				if guest.brief_kind == "recipe": guest.ordered_recipe = {"title": recipe}
+				var tip := Requests.conversation(guest, 1)
 				note.update_window_note(guest, tip, false, name)
 				await process_frame
 				check(note.can_ask_guest and not note.body.text.contains(request) and not note.body.text.contains(recipe), "no early answer")
+				check(note.body.text.is_empty() and note.oil_warning.visible and note.footer.text == ("Ask about tastes" if en else "问问客人的口味"), "the very first click is the question")
 				check(note.heading.text == name and fits(note.heading), "guest fits")
 				guest.preferences_known = true
 				note.update_window_note(guest, tip, false, name)
@@ -56,6 +57,8 @@ func run() -> void:
 				check(not note.can_ask_guest and note.body.lines_skipped == 0 and note.body.text.begins_with(request), "spoken request appears first")
 				check(note.body.text.contains(tip) and note.body.text.contains(note.oil_warning.text), "advice is still available")
 				check(not guest.has("ordered_recipe") or note.body.text.contains(recipe), "requested recipe can be checked")
+				if guest.has("ordered_recipe"):
+					check(note.body.text.count(recipe) == 1, "a remembered dish is named only once")
 				var pages := ceili(float(note.body.get_line_count()) / note.page_lines)
 				check(pages >= 2 and pages <= 12, "bounded paper")
 				for page in pages:

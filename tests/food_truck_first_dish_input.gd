@@ -74,6 +74,7 @@ func run() -> void:
 	check(is_zero_approx(game.session.elapsed) and is_equal_approx(game.session.customer_wait,120.0),"the first order has no service or customer countdown")
 	check(not game._first_dish_hint.is_empty(),"there is one next action in the existing footer")
 	check(game.hint_label.is_visible_in_tree(), "an arrival toast does not cover the first prep instruction")
+	check_prep_steps(game, en)
 	check(game._stove_caption.text == ("Stove off" if en else "炉火已关"), "the dial starts with a readable local heat setting")
 	check(not game._serve_action.visible and not game._clear_action.visible and not game._recipe_action.visible,
 		"accepting a first order does not show actions for an empty worktop")
@@ -172,6 +173,22 @@ func run() -> void:
 		check(view.kitchen._first_orders.is_empty(),"a served meal prevents repeat guidance on reentry")
 	finish()
 
+func check_prep_steps(game: Node2D, en: bool) -> void:
+	var sample := RigidBody2D.new()
+	sample.set_meta("id","egg")
+	check(game._prep_step(sample,true) == ("Tap the egg on the rim of the pan." if en else "拿鸡蛋在锅沿磕一下。"),"whole eggs go to the rim, never to the knife")
+	sample.set_meta("id","ketchup")
+	sample.set_meta("is_container",true)
+	check(game._prep_step(sample,true) == ("Hold over the pan to season. Release to stop." if en else "移到锅上方，按住调味，松手停。"),"a held condiment has a seasoning gesture")
+	check(game._prep_step(sample,false).is_empty(),"a bottle left on the board does not invite cutting")
+	sample.set_meta("is_container",false)
+	sample.set_meta("dispensed",true)
+	check(game._prep_step(sample,false).is_empty(),"a drop on the board is not a target for the knife")
+	sample.set_meta("dispensed",false)
+	sample.set_meta("definition",{"cuttable":false})
+	check(game._prep_step(sample,true) == ("Put it straight into the pan, whole." if en else "不用切，直接放进锅里。"),"an uncuttable item can be added whole")
+	sample.free()
+
 func put_stock(view: Control, id: String, grip: Vector2, board: bool) -> bool:
 	if board:
 		await pick_first_stock(view,id,grip)
@@ -183,6 +200,8 @@ func put_stock(view: Control, id: String, grip: Vector2, board: bool) -> bool:
 	if not is_instance_valid(world._held) or world._held.get_meta("id","")!=id:
 		check(false,"the painted fridge supplies "+id)
 		return false
+	if board:
+		check(view.kitchen._first_dish_step() == view.kitchen._word("把食材放到砧板上，再拿刀切。"), "a whole carrot can go on the board")
 	var dest: Vector2 = world.cutting_board.rect().get_center() if board else world.pan.point(Vector2(825,575))
 	await pointer(view,dest-Vector2(0,55),"move")
 	await create_timer(.25).timeout
@@ -288,11 +307,13 @@ func chop_and_transfer(view: Control) -> bool:
 	await pointer(view,pickup,"down")
 	check(pieces.has(w._held) and w._drag_group.size()==1,"the visible cut piece picks up the batch")
 	if not pieces.has(w._held):return false
+	check(view.kitchen._first_dish_step() == view.kitchen._word("把切好的菜带进锅，或再拿一种。"),"picked-up slices prompt a transfer rather than another cut")
 	var raised: Vector2 = w.pan.point(Vector2(810,498))
 	var opening: Vector2 = w.pan.point(Vector2(810,597))
 	await pointer(view,pickup-Vector2(0,160),"move")
 	await create_timer(.4).timeout
 	await pointer(view,raised,"move")
+	check(view.kitchen._first_dish_hint == view.kitchen._word("把切好的菜带进锅，或再拿一种。"),"the updated footer follows the cut food in transit")
 	await create_timer(.75).timeout
 	for i in range(1,22):
 		await pointer(view,raised.lerp(opening,i/21.0),"move")

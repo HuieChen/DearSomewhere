@@ -46,6 +46,7 @@ func run() -> void:
     check(width <= note.size.x, "the complete heading fits on the painted paper")
     check(not note.body.text.contains(str(guest.quote)), "the paper cannot tell Anne the request before she asks")
     var initial_pages := ceili(float(note.body.get_line_count()) / note.page_lines)
+    check(initial_pages <= 1 and note.footer.text == ("Ask about tastes" if lang == "en" else "问问客人的口味"), "one click reaches the question in either language")
     for page in range(1, initial_pages):
         await press_control(view, note)
     check(not guest.is_empty() and not guest.get("preferences_known", false), "service starts with a guest who has not been asked")
@@ -61,6 +62,7 @@ func run() -> void:
     check(game._modal_kind == "guest_talk" and guest.get("preferences_known", false), "asking on the actual note opens the guest's reply")
     await send_key(KEY_ESCAPE)
     check(not game.modal.visible and room.station == "room" and game.world.controls_enabled, "Escape returns to the same kitchen")
+    check(game.toast_time == 0.0 and not game.toast_label.visible, "answering retires the invitation to ask, even on a quick return")
     check(note.body.text.begins_with(str(guest.quote)), "the next glance at the note shows the guest’s own words first")
     check(note.heading.text == game._word(str(guest.name)), "the resident’s name stays on their own ticket")
     check(note.has_focus(), "keyboard focus returns to the order note")

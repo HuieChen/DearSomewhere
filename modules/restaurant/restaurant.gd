@@ -643,8 +643,12 @@ func _ask_guest() -> void:
 	if session.current_customer.is_empty():
 		_notify(reply)
 		return
+	# A quick conversation may finish before the arrival notice times out.
+	# Once the guest has answered, the window note takes its place.
+	toast_time = 0.0
 	last_model_notice = session.last_notice
 	_update_hud()
+	_sync_footer()
 	var npc: Dictionary = session.current_customer
 	var conversation := _open_guest_dialogue("guest_talk", str(npc.id), str(npc.name), str(npc.last_chat))
 	conversation.advanced.connect(conversation.finish)
@@ -895,22 +899,37 @@ func _food_removed(body: RigidBody2D) -> void :
 	if session.dish.is_empty() and not body.get_meta("poured", false):
 		session.set_heating(false)
 
+func _prep_step(food: RigidBody2D, held: bool) -> String:
+	if food.get_meta("is_container", false):
+		return _word("移到锅上方，按住调味，松手停。") if held else ""
+	if food.get_meta("dispensed", false):
+		return ""
+	if world._is_whole_egg(food):
+		return _word("拿鸡蛋在锅沿磕一下。")
+	if food.get_meta("cut", false):
+		return _word("把切好的菜带进锅，或再拿一种。")
+	if food.get_meta("id", "") == "egg" or not food.get_meta("definition", {}).get("cuttable", true):
+		return _word("不用切，直接放进锅里。")
+	return _word("把食材放到砧板上，再拿刀切。") if held else _word("握住刀柄压切，松手就放下。")
+
 func _first_dish_step() -> String:
 	if not session.first_dish_pending or session.served > 0:
 		return ""
 	if world.plated:
 		return _word("菜装好后，拍照交给客人。")
 	if is_instance_valid(world._held):
-		return _word("把食材放到砧板上，再拿刀切。")
+		return _prep_step(world._held, true)
 	if not session.dish.is_empty():
 		if session.current_customer.get("brief_kind") == "fresh":
 			return _word("能生吃的菜可直接摆盘，少放酱。需要煮熟的先开火。")
 		if not session.heating:
 			return _word("把锅放稳在灶上，转到小火。也可以接水做汤。")
 		return _word("等食材熟了，关火，点左边的餐盘。")
-	for food: Node2D in world._foods.get_children():
+	for food: RigidBody2D in world._foods.get_children():
 		if not food.is_queued_for_deletion() and world.cutting_board.rect().has_point(food.position):
-			return _word("把切好的菜带进锅，或再拿一种。") if food.get_meta("cut",false) else _word("握住刀柄压切，松手就放下。")
+			var step := _prep_step(food, false)
+			if not step.is_empty():
+				return step
 	return _word("打开右边的冰箱，挑你想用的菜。")
 
 func _update_hud() -> void :

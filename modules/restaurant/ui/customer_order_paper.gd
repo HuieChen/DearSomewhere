@@ -63,7 +63,7 @@ func _cancel_press() -> void:
 func update_window_note(npc: Dictionary, preference: String, offer_first := false, guest_name := "") -> void:
 	var title := "Kitchen" if english else "厨房须知"
 	var closing := "After use,\nturn heat off.\nStow tools." if english else "用完关火。\n刀具放回原处。"
-	var words := closing
+	var words := "Heat off.\nTools away." if english else closing
 	var known := bool(npc.get("preferences_known", false))
 	var has_guest := not offer_first and not npc.is_empty()
 	var show_order := has_guest and known and npc.has("brief_kind")
@@ -74,11 +74,17 @@ func update_window_note(npc: Dictionary, preference: String, offer_first := fals
 		title = guest_name if not guest_name.is_empty() else str(npc.get("name", title))
 		# Use what the resident actually said. Until Anne asks, leave their request
 		# off the paper, including any remembered recipe the kitchen has selected.
-		words = str(npc.get("quote", "")) if show_order else closing
-	if known and npc.has("ordered_recipe"):
+		if show_order:
+			words = str(npc.get("quote", ""))
+		elif not known:
+			# Leave the order area blank until the guest answers. The safety
+			# line and the question both fit without a preliminary page turn.
+			words = ""
+	if has_guest and known and npc.has("ordered_recipe"):
 		var dish := str(npc.ordered_recipe.get("title", ""))
-		words += ("\nOrder: %s" if english else "\n本单：《%s》") % dish
-	if known and not preference.strip_edges().is_empty() and preference.strip_edges() != words:
+		if not dish.is_empty() and not preference.contains(dish) and not words.contains(dish):
+			words += ("\nOrder: %s" if english else "\n本单：《%s》") % dish
+	if has_guest and known and not preference.strip_edges().is_empty() and preference.strip_edges() != words:
 		words += "\n" + preference.strip_edges()
 	if show_order:
 		words += "\n" + oil_warning.text + "\n" + closing
