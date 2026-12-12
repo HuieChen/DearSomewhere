@@ -37,6 +37,7 @@ var rebuild:Callable
 var switching:=false
 var trial:Line2D
 var hovered:Button
+var drop_targets:Dictionary={}
 var in_hand:=false
 
 func configure(game,chart:Control,surface:Control,refresh:Callable)->void:
@@ -52,16 +53,26 @@ func configure(game,chart:Control,surface:Control,refresh:Callable)->void:
     for slot in remaining.size():
         _habit(remaining[slot],slot,remaining.size())
     for item in map.get_children():
-        if item is Button and String(item.name).begins_with("Map_"):
-            item.set_drag_forwarding(Callable(),_accept,_drop.bind(String(item.name).trim_prefix("Map_")))
+        if not item is Button:continue
+        if String(item.name).begins_with("Map_"):
+            _bind_drop(item,item)
+        elif String(item.name).begins_with("Pet_"):
+            # The bookshop cat and fountain dog keep their own click sounds.
+            # A letter held over one belongs to the building beneath it.
+            _bind_drop(item,map._hotspot_at(item.get_global_rect().get_center()))
     _bind_captions.call_deferred()
+
+func _bind_drop(hit:Button,landmark:Button)->void:
+    if not is_instance_valid(landmark):return
+    drop_targets[hit]=landmark
+    hit.set_drag_forwarding(Callable(),_accept,_drop.bind(String(landmark.name).trim_prefix("Map_")))
 
 func _bind_captions()->void:
     if not _live():return
     if is_instance_valid(map._name_hit):
         map._name_hit.set_drag_forwarding(Callable(),_accept,_on_caption)
     if is_instance_valid(map._postal_hit):
-        map._postal_hit.set_drag_forwarding(Callable(),_accept,_drop.bind("post_office"))
+        _bind_drop(map._postal_hit,map.get_node("Map_post_office"))
 
 func _source(index:int,box:Rect2)->Transfer.Source:
     var item:=MapLetter.new()
@@ -185,13 +196,14 @@ func _lift(face:Control,y:float)->void:
 
 # Keep the input point on the building. Only the paper in Anne's hand
 # yields to a name strip, including when the pointer is over the strip.
-func _clear_sightline(delta:float)->void:
+func _clear_sightline(delta:float,landmark:Button)->void:
     var grip:=get_node_or_null("HeldPost") as Control
     if grip==null or not grip.is_visible_in_tree():return
     var paper:=grip.get_child(0) as Control
     if not is_equal_approx(paper.scale.x,Held.CARRY_SCALE):return
     var offset:=Held.offset_for(paper.size)
-    var caption:Label=map._caption
+    var caption:Control=map._caption
+    if landmark and landmark.name==&"Map_post_office":caption=map._postal_hit
     if is_instance_valid(caption) and caption.modulate.a>.1:
         var local:=grip.get_global_transform().affine_inverse()
         var strip:Rect2=local*caption.get_global_rect().grow(10)
@@ -206,12 +218,9 @@ func _process(delta:float)->void:
     if not in_hand or not _live():return
     var viewport:=get_viewport()
     var hit:=viewport.gui_get_hovered_control()
-    var landmark:Button
-    if is_instance_valid(hit):
-        if hit.get_parent()==map and String(hit.name).begins_with("Map_"):landmark=hit as Button
-        elif hit==map._name_hit:landmark=map._caption_target
-        elif hit==map._postal_hit:landmark=map.get_node_or_null("Map_post_office") as Button
-    _clear_sightline(delta)
+    var landmark:Button=drop_targets.get(hit)
+    if hit!=null and hit==map._name_hit:landmark=map._caption_target
+    _clear_sightline(delta,landmark)
     if landmark==hovered:return
     _clear_trial()
     if landmark==null:return

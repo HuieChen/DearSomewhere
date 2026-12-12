@@ -70,6 +70,7 @@ func _check_grip(point:Vector2)->void:
     verify(ink.mouse_filter==Control.MOUSE_FILTER_IGNORE and ink.get_child_count()==1,"one copy which cannot cover the drop target")
     if ink.get_parent().name==&"WorkingMail":
         var caption:=node("MapDestinationCaption")
+        if ink.get_parent().get("hovered")==node("Map_post_office"):caption=node("PostalBadgeHit")
         var held:=ink.get_child(0) as Control
         verify(caption.modulate.a>.1 and not held.get_global_rect().intersects(caption.get_global_rect().grow(5)),"read the whole destination while holding the letter")
 
@@ -242,12 +243,31 @@ func _map_trial()->void:
     if baseline:
         await _mouse(b,false)
         return
+    # Sweep the same held letter across town, including the two animals
+    # painted on buildings and the postal badge. Each stays a hypothesis.
+    var targets:Dictionary={}
+    for place:String in preload("res://scripts/rebuild/final_paper_map.gd").DESTINATION_NAMES:
+        targets["Map_"+place]="Map_"+place
+    targets["Pet_BookCat"]="Map_bookstore"
+    targets["Pet_FountainDog"]="Map_statue"
+    targets["PostalBadgeHit"]="Map_post_office"
+    var last_point:=b
+    for target:String in targets:
+        var name_on_map:String=targets[target]
+        var next_point:=_mid(target)
+        await _motion(next_point,next_point-last_point)
+        await settle(.16)
+        verify(node("WorkingMail").get("hovered")==node(name_on_map),"preview the stop under "+target)
+        _check_grip(next_point)
+        if target in ["Map_community_center","Pet_FountainDog","PostalBadgeHit"]:await shot("held-"+target)
+        last_point=next_point
+    verify(old==FileAccess.get_file_as_bytes(j.path),"moving across all stops leaves no mark in the save")
     await key(KEY_ESCAPE)
-    await _mouse(b,false)
+    await _mouse(last_point,false)
     await settle(.25)
     if not verify(node("MapEnvelope1")!=null and old==FileAccess.get_file_as_bytes(j.path),"cancel a map drag"):return
     verify(node("HeldPost")==null,"no letter left on the map after cancel")
-    await slide_on_desk(a,b)
+    await slide_on_desk(a,_mid("Pet_BookCat"))
     await settle(.4)
     verify(host.campaign.current_hunch()=="bookstore" and host.view=="post_office_room","no teleport or auto-correction")
     await click("MapHunch")
