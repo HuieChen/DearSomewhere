@@ -409,10 +409,18 @@ func _tool_shortcut(code:Key)->bool:
 		if in_bag and (action=="map" or (action=="book" and campaign.active())):
 			var held_id:=""
 			if not _bag_photos_visible and _bag_selected_index>=0 and _bag_selected_index<_bag_entries.size():
-				held_id=str(_bag_entries[_bag_selected_index].get("id",""))
+				var selected:Dictionary=_bag_entries[_bag_selected_index]
+				held_id=str(selected.get("id",""))
+				# Preview stays passive. M/J commits only a ready, independent delivery.
+				if (selected.get("kind")=="campaign_letter" and campaign.active()
+						and campaign.journey.available(held_id) and campaign.has_mail_to_present(held_id)):
+					if not campaign.journey.select(held_id):
+						_show_save_problem(campaign.localized_error(campaign.journey.last_error))
+						return true
+					campaign.mount()
 			var return_to_bag := _bag.bind(held_id,false,campaign.active())
 			if action=="map":_map(return_to_bag)
-			else:preload("res://scripts/campaign/grandma_notebook.gd").show_book(self,return_to_bag)
+			else:preload("res://scripts/campaign/grandma_notebook.gd").show_book(self,return_to_bag,held_id==campaign.journey.current_id())
 			return true
 		_close()
 	_remember_tool_opener(action)
@@ -1072,7 +1080,7 @@ func _track_conversation_actors(dialogue: SceneDialogue, actor_id: String) -> vo
 		if is_instance_valid(actor): resident = actor.portrait
 	elif view in SHOP_INTERIORS:
 		resident = stage.get_node_or_null("ShopResident") as TextureRect
-		for id:String in ["ShopConversation","TalkToMaya","TalkToShopKeeper"]:
+		for id:String in ["ShopConversation","TalkToMaya","TalkToShopKeeper","LeaveShop"]:
 			var scenery:=stage.get_node_or_null(id) as Control
 			if scenery!=null and scenery.visible:
 				_closeup_hidden_residents.append(weakref(scenery))
@@ -2142,7 +2150,7 @@ func _bag(focus_letter:String="",feedback:bool=true,campaign_mode:bool=false) ->
 	var scroll:=ScrollContainer.new();scroll.name="BagItemScroll"
 	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.vertical_scroll_mode=ScrollContainer.SCROLL_MODE_AUTO
-	scroll.follow_focus=true;scroll.mouse_filter=Control.MOUSE_FILTER_STOP
+	scroll.follow_focus=false;scroll.mouse_filter=Control.MOUSE_FILTER_STOP
 	var rail:=scroll.get_v_scroll_bar();rail.custom_minimum_size.x=7
 	rail.add_theme_stylebox_override("scroll",StyleBoxEmpty.new())
 	for state:String in ["grabber","grabber_highlight","grabber_pressed"]:
@@ -2204,6 +2212,7 @@ func _bag(focus_letter:String="",feedback:bool=true,campaign_mode:bool=false) ->
 		slot.pressed.connect(func():_bag_select_entry(index,false);_bag_open_selected())
 		slot.mouse_entered.connect(_bag_select_entry.bind(index,false))
 		slot.focus_entered.connect(_bag_select_entry.bind(index,false))
+		slot.focus_entered.connect(_reveal_bag_slot.bind(scroll,slot),CONNECT_DEFERRED)
 	_bag_title_label=UI.label(contents,"",Rect2(392,575,520,38),27,Color("624c37"));_bag_title_label.name="BagItemTitle"
 	_bag_title_label.add_theme_font_override("font",UI.ACTION_FONT)
 	_bag_title_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
@@ -2226,13 +2235,23 @@ func _bag(focus_letter:String="",feedback:bool=true,campaign_mode:bool=false) ->
 		if _bag_selected_index<_bag_slots.size():
 			var slot_button: Button = _bag_slots[_bag_selected_index]
 			_restore_inventory_focus.call_deferred(root.get_instance_id(),slot_button.get_instance_id())
-			scroll.ensure_control_visible.call_deferred(slot_button)
 	else:
 		_restore_inventory_focus.call_deferred(root.get_instance_id(),root.find_child("CloseBag",true,false).get_instance_id())
 		_bag_title_label.position.y=516-_bag_title_label.size.y*.5
 		_bag_title_label.text=_tr("背包里还没有物品","Your backpack is empty")
 		_bag_note_label.text=""
 	if feedback:sound.play("paper")
+
+func _reveal_bag_slot(scroll:ScrollContainer,slot:Button)->void:
+	# The bag lining is scaled. Screen-pixel deltas and an additional automatic
+	# reveal can skip the requested row. Use positions in the grid's own units.
+	if not is_instance_valid(slot) or not is_instance_valid(scroll) or not slot.has_focus():return
+	var grid:=slot.get_parent() as GridContainer
+	if grid==null or not is_instance_valid(modal) or not modal.is_ancestor_of(scroll):return
+	var top:=roundi(grid.position.y+slot.position.y)
+	var bottom:=top+ceili(slot.size.y)
+	if top<scroll.scroll_vertical or bottom>scroll.scroll_vertical+roundi(scroll.size.y):
+		scroll.scroll_vertical=top
 
 func _restore_inventory_focus(bag_id: int, item_id: int) -> void:
 	if not is_instance_valid(modal) or modal.get_instance_id() != bag_id:
@@ -2851,6 +2870,7 @@ func _map(return_to_paper:Callable=Callable(),from_bag:=true,restore_source:Stri
 	var held_id:String=campaign.journey.current_id() if campaign.active() else ""
 	var facts:Array=campaign.carried_observations(held_id) if not held_id.is_empty() else []
 	var investigating:bool=not held_id.is_empty() and campaign.has_mail_to_present(held_id)
+	var map_letter:Control
 	var bounds:=Rect2(175,80,1250,740)
 	var field_notes:Array[String]=[]
 	var excerpt:Dictionary={}
@@ -2860,10 +2880,10 @@ func _map(return_to_paper:Callable=Callable(),from_bag:=true,restore_source:Stri
 		if not excerpt.is_empty():field_notes.push_front(campaign.excerpt_line(excerpt))
 	if not facts.is_empty():
 		bounds=Rect2(458,80,1090,740)
-		_place_map_letter(root,held_id,facts)
+		map_letter=_place_map_letter(root,held_id,facts)
 	elif investigating:
 		bounds=Rect2(458,80,1090,740)
-		campaign.place_carried_exterior(root,held_id,Rect2(72,308,325,184))
+		map_letter=campaign.place_carried_exterior(root,held_id,Rect2(72,308,325,184))
 	if not field_notes.is_empty():bounds.position.y=39
 	UI.place(map,root,bounds)
 	var hunch_button:Button
@@ -2912,6 +2932,8 @@ func _map(return_to_paper:Callable=Callable(),from_bag:=true,restore_source:Stri
 	if campaign.active():
 		map.mark_letter_destination(campaign.current_hunch())
 	map.install_pet_regions()
+	if investigating and map_letter!=null:
+		preload("res://scripts/campaign/letter_trail.gd").new().install(map,map_letter)
 	if not field_notes.is_empty():
 		var paper:=UI.stationery(root,Rect2(46,782,1508,108))
 		paper.name="MapSourcePaper"
@@ -2940,7 +2962,7 @@ func _map(return_to_paper:Callable=Callable(),from_bag:=true,restore_source:Stri
 	# A quick selection joins this same courier job on arrival.
 	Walker.prepare_street(get_tree())
 
-func _place_map_letter(root:Control,id:String,facts:Array)->void:
+func _place_map_letter(root:Control,id:String,facts:Array)->Control:
 	var hand:=preload("res://scripts/rebuild/character_handwriting.gd").font_for("Anne",preferences.values.language=="en")
 	var slip:=Control.new()
 	slip.mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -2959,6 +2981,7 @@ func _place_map_letter(root:Control,id:String,facts:Array)->void:
 	var letter:Control=campaign.place_carried_exterior(root,id,Rect2(72,slip.position.y-178,325,184))
 	letter.pivot_offset=letter.size*.5
 	letter.rotation=-.055
+	return letter
 
 func _visit_map_destination(destination:String)->void:
 	if busy:return
