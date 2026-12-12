@@ -130,6 +130,17 @@ func run() -> void:
 	await press_control(view,game._serve_action)
 	check(game._modal_kind=="plating" and game.session.served==0,
 		"the serving shortcut reopens the real plate without handing it over")
+	var plate_serve := game.modal_body.find_child("PlateServe",true,false) as Button
+	var plate_all := game.modal_body.find_child("PlateAll",true,false) as Button
+	check(plate_serve!=null and plate_all!=null,"batch and serving actions are on the worktop")
+	check(not game.modal_body.get_child(0).visible and view.get_node("CloseCooking").visible,"the kitchen has one close tab")
+	var frame := Rect2(0,0,1600,946)
+	for tab: Button in game.modal_body.find_children("*","Button",true,false):
+		if not tab.is_visible_in_tree() or tab.text.is_empty():continue
+		check(not (tab.get_theme_stylebox("normal") is StyleBoxEmpty) and tab.get_theme_font_size("font_size")>=24,"legible plating tag "+tab.text)
+		check(frame.encloses(tab.get_global_rect()),"on-screen plating action "+tab.text)
+		var ink := tab.get_theme_font("font").get_string_size(tab.text,HORIZONTAL_ALIGNMENT_LEFT,-1,tab.get_theme_font_size("font_size"))
+		check(ink.x <= tab.size.x-tab.get_theme_stylebox("normal").get_minimum_size().x+1,"no cropped plating tag "+tab.text)
 	await capture_pan("plating")
 	if not await hit_action(view,"拍照并交给顾客"):finish();return
 	await create_timer(.85).timeout

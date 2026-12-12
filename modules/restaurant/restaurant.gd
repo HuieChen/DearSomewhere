@@ -2157,7 +2157,11 @@ func _return_broth_action() -> void:
 		_plating_canvas.status.emit("锅里空间不够，先倒出一些汤。" if float(session.presentation.get("broth_ml", 0.0)) > 0.001 else "汤碗里还没有汤。")
 
 func _show_plating(review_undercooked := false) -> void :
-	_open_modal("plating", "摆盘", 1330)
+	_open_modal("plating", "摆盘", 1400)
+	# The embedded kitchen already has a top-right close tab and Esc.
+	# Its standalone scene still needs the title row's own close button.
+	if context.get("host_handles_escape", false):
+		modal_body.get_child(0).hide()
 	var counter := TextureRect.new()
 	counter.name = "PlatingCounter"
 	counter.texture = preload("res://modules/restaurant/assets/truck_art.gd").texture("worktop")
@@ -2168,7 +2172,7 @@ func _show_plating(review_undercooked := false) -> void :
 	modal.add_child(counter)
 	modal.move_child(counter, modal_panel.get_index())
 	modal_panel.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
-	modal_panel.position.y = 97
+	modal_panel.position.y = 86
 	var columns: = _row(modal_body)
 	_plating_canvas = preload("res://modules/restaurant/ui/plating_canvas.gd").new()
 	_plating_canvas.game = self
@@ -2176,27 +2180,31 @@ func _show_plating(review_undercooked := false) -> void :
 	columns.add_child(_plating_canvas)
 	_plating_canvas.changed.connect(_plating_changed)
 	var tools: = VBoxContainer.new()
-	tools.custom_minimum_size.x = 460
+	tools.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tools.add_theme_constant_override("separation", 8)
 	var tools_scroll: = ScrollContainer.new()
-	tools_scroll.custom_minimum_size = Vector2(480, 500)
+	tools_scroll.custom_minimum_size = Vector2(594, 520)
+	tools_scroll.follow_focus = true
 	tools_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	columns.add_child(tools_scroll)
 	tools_scroll.add_child(tools)
-	_label(tools, "选用成品容器", Vector2.ZERO, 19)
 	var vessel_row := _row(tools)
+	var broth_row := _row(tools)
 	var dishes := ButtonGroup.new()
 	for choice in [["plate", "平盘"], ["bowl", "汤碗"]]:
 		var vessel_id: String = choice[0]
 		var control := _tool_button(vessel_row, choice[1], func(): _set_serving_vessel(vessel_id), 138)
 		control.button_group = dishes
 		control.toggle_mode = true
-		var sync := func(): control.set_pressed_no_signal(session.presentation.get("vessel", "plate") == vessel_id)
+		var sync := func():
+			var bowl: bool = session.presentation.get("vessel", "plate") == "bowl"
+			control.set_pressed_no_signal(bowl == (vessel_id == "bowl"))
+			broth_row.visible = bowl
 		control.pressed.connect(sync)
 		_plating_canvas.changed.connect(sync)
 		sync.call()
-	_tool_button(tools, "从锅盛汤（100 ml）", _pour_broth_action, 280)
-	_tool_button(tools, "汤倒回锅", _return_broth_action, 280)
+	_tool_button(broth_row, "从锅盛汤（100 ml）", _pour_broth_action, 272)
+	_tool_button(broth_row, "汤倒回锅", _return_broth_action, 272)
 
 	var all_food: Array = []
 	var batches: Dictionary = {}
@@ -2207,12 +2215,17 @@ func _show_plating(review_undercooked := false) -> void :
 		if not batches.has(batch_uid): batches[batch_uid] = []
 		batches[batch_uid].append(body)
 	if not all_food.is_empty():
-		_label(tools, "按同一次切出的整组装盘", Vector2.ZERO, 19)
-		_tool_button(tools, "全部装盘（%d 块）" % all_food.size(), func(): _plate_bodies(all_food), 280)
+		var plate_all := _tool_button(tools, "全部装盘（%d 块）" % all_food.size(), func(): _plate_bodies(all_food), 280)
+		plate_all.name = "PlateAll"
+	var groups := GridContainer.new()
+	groups.columns = 2
+	groups.add_theme_constant_override("h_separation",12)
+	groups.add_theme_constant_override("v_separation",8)
+	tools.add_child(groups)
 	for batch_uid in batches:
 		var batch_bodies: Array = batches[batch_uid]
 		var title := ingredient_label(str(batch_bodies[0].get_meta("id", "food")))
-		_tool_button(tools, "%s × %d" % [title, batch_bodies.size()], func(): _plate_bodies(batch_bodies), 280)
+		_tool_button(groups, "%s × %d" % [title, batch_bodies.size()], func(): _plate_bodies(batch_bodies), 255)
 	var modes: = _row(tools)
 	_tool_button(modes, "移动食物", func(): _plating_canvas.mode = "move", 144)
 	var sauce_action := _tool_button(modes, "成品淋酱", func(): _plating_canvas.mode = "sauce", 144)
@@ -2251,15 +2264,26 @@ func _show_plating(review_undercooked := false) -> void :
 	sauces.tooltip_text = _word("先从架上取出酱瓶。") if sauces.disabled else ""
 	sauces.item_selected.connect( func(index: int): _plating_canvas.stop_gesture();_plating_canvas.sauce_id = str(sauces.get_item_metadata(index));_plating_canvas.mode = "sauce")
 	tools.add_child(sauces)
+	# A bottle on the counter enables the sauce station. Leave rotation
+	# available for dry dishes, and preserve wiping after the last drop.
+	modes.visible = first_available_sauce >= 0
+	sauces.visible = modes.visible
 	var rotation_row: = _row(tools)
 	_tool_button(rotation_row, "逆时针", func(): _plating_canvas.rotate_selected( - PI / 12), 95)
 	_tool_button(rotation_row, "顺时针", func(): _plating_canvas.rotate_selected(PI / 12), 95)
-	_tool_button(rotation_row, "清除酱汁", _plating_canvas.clear_sauce, 110)
+	var wipe := _tool_button(rotation_row, "清除酱汁", _plating_canvas.clear_sauce, 160)
+	wipe.visible = modes.visible or not session.presentation.get("strokes",[]).is_empty()
 	_plating_canvas.accessibility_description = _word("拖动食物；按钮或滚轮旋转。\n先从架上取出酱瓶，淋酱会扣瓶内余量。\n淋酱时按住鼠标，松手停止。")
 	var request_hint := GuestRequests.plating_hint(session.current_customer)
 	var check_row := _row(modal_body)
-	var status_label := _label(check_row, request_hint, Vector2.ZERO, 19, MUTED)
-	status_label.custom_minimum_size.y = 32
+	var status_label := _label(check_row, request_hint, Vector2.ZERO, 25, UI.INK)
+	status_label.name = "PlateRequest"
+	status_label.add_theme_font_override("font", UI.ACTION_FONT)
+	status_label.add_theme_stylebox_override("normal", UI.label_stock(Color("f7ecd6"),Vector2(18,8)))
+	status_label.custom_minimum_size.y = 60
+	status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	status_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	status_label.visible = not request_hint.is_empty()
 	status_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_plating_canvas.status.connect( func(message: String): status_label.text = _word(message); status_label.show())
@@ -2269,6 +2293,7 @@ func _show_plating(review_undercooked := false) -> void :
 	var serve_anyway := _button(check_row, "照样端上去", Callable(), 150)
 	# Let the two choices claim their full translated width. The note can wrap.
 	for choice: Button in [return_to_stove, serve_anyway]:
+		choice.custom_minimum_size.x = 258
 		choice.clip_text = false
 		choice.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
 	return_to_stove.hide()
@@ -2277,9 +2302,23 @@ func _show_plating(review_undercooked := false) -> void :
 		var checked: int = serve_anyway.get_meta("checked_revision", -1)
 		await _photograph_and_serve(status_label, return_to_stove, serve_anyway, checked == _plating_revision))
 	var actions := _row(modal_body)
-	_button(actions, "拍照并交给顾客", func(): await _photograph_and_serve(status_label, return_to_stove, serve_anyway), 280)
+	var serve := _button(actions, "拍照并交给顾客", func(): await _photograph_and_serve(status_label, return_to_stove, serve_anyway), 280)
+	serve.name = "PlateServe"
 	_button(actions, "拍照并加入菜谱", func(): await _photograph_and_recipe(status_label), 280)
 	_button(actions, "完成摆盘，回厨房", _close_modal, 280)
+	# PaperAction normally uses transparent ink inside a book. On the bare
+	# worktop give each live target a paper edge, and emphasize the next action.
+	for tab: Button in modal_body.find_children("*", "Button", true, false):
+		if not (tools.is_ancestor_of(tab) or tab.get_parent() in [actions, check_row]):continue
+		var bottom := tab.get_parent() == actions
+		var primary := tab == serve or tab == return_to_stove or tab.name == "PlateAll"
+		UI.apply_button_style(tab, false, primary)
+		tab.alignment = HORIZONTAL_ALIGNMENT_CENTER
+		tab.add_theme_font_size_override("font_size", 28 if bottom else 25)
+		tab.custom_minimum_size.y = 66 if bottom else 52
+		if bottom:tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		if tab.get_parent() == vessel_row:
+			tab.add_theme_stylebox_override("pressed", UI.label_stock(Color("bfdac6"), UI.ACTION_INSET))
 	if review_undercooked:
 		_offer_return_to_stove(status_label, return_to_stove, serve_anyway)
 

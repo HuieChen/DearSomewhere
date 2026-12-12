@@ -938,12 +938,21 @@ const SHOP_DOOR_REACH := 235.0
 const TRUCK_DOOR_X := 12475.0
 const SHOP_KEEPERS := {"food_truck": "chef", "record_store": "record_clerk", "tarot_shop": "TarotGuest", "bookstore": "bookseller"}
 
+class TruckDoorTarget extends Button:
+	func _has_point(point:Vector2)->bool:
+		if Rect2(Vector2.ZERO,size).has_point(point):return true
+		var sign:=get_node_or_null("TruckDoorSign") as Label
+		if not is_instance_valid(sign) or not sign.visible or disabled:return false
+		# A press lowers the sign by three pixels. Keep its top edge grabbable
+		# throughout the click without extending the door across the gap.
+		return sign.get_rect().grow_individual(0,3,0,3).has_point(point)
+
 func _install_shop_doors(road: Control) -> void:
 	var places:Array={"coastal":COASTAL_SHOPS,"community":["food_truck"],"postal":["bookstore"]}.get(road.family,[])
 	for place:String in places:
 		var arrival: float = campaign._anchor(place)
 		var x: float = {"food_truck": TRUCK_DOOR_X, "bookstore":arrival, "record_store": arrival+300.0, "tarot_shop": arrival+90.0}[place]
-		var door := Button.new()
+		var door: Button = TruckDoorTarget.new() if place=="food_truck" else Button.new()
 		door.name = "Enter_" + place
 		var title: String = campaign.NAMES[place] if preferences.values.language=="zh" else {
 			"bookstore":"Bookshop", "record_store":"Record shop", "tarot_shop":"Tarot shop", "food_truck":"Food truck"}[place]
@@ -957,6 +966,7 @@ func _install_shop_doors(road: Control) -> void:
 		if place=="food_truck":
 			var sign := UI.label(door,"",Rect2(-10,-57,196,39),23,Color("573f2c"))
 			sign.name = "TruckDoorSign"
+			sign.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			sign.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			sign.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 			sign.add_theme_stylebox_override("normal",UI.label_stock(Color("efddbd"),Vector2(12,5)))
