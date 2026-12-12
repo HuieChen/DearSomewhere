@@ -242,6 +242,8 @@ static func play(game,outgoing)->void:
 		if not is_instance_valid(stage) or stage!=game.stage:return
 		var dt:=minf(stage.get_process_delta_time(),.1)
 		seconds+=dt
+		# Losing window focus cancels ordinary trips. Complete this authored walk on return.
+		if not anne.walking and anne.foot.x<destination-1.0:anne.walk_to(Vector2(destination,752))
 		if stage.get_meta("skip_closing",false) and not skipping:
 			skipping=true
 			skip_time=seconds

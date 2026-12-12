@@ -355,7 +355,7 @@ func _input(event:InputEvent)->void:
 			return
 	if view=="ending_still":
 		var cancel:=event.is_action_pressed("ui_cancel")
-		var click:=event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.pressed
+		var click:bool=event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.pressed
 		if busy and cancel:
 			stage.set_meta("skip_closing",true)
 		elif not busy and (cancel or click or event.is_action_pressed("ui_accept")):
