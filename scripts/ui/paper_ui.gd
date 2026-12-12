@@ -162,8 +162,13 @@ static func apply_stationery_action(action:BaseButton,primary:bool)->void:
 	# Follow the painted edge of the label, including on keyboard focus.
 	action.add_theme_stylebox_override("focus",label_stock(Color("406c622b"),Vector2.ZERO))
 
-static func draw_check(canvas:Control,center:Vector2,factor:float=1.0)->void:
-	var stroke:=PackedVector2Array([center+Vector2(-6.5,0)*factor,center+Vector2(-2,4.5)*factor,center+Vector2(6.5,-4.5)*factor])
+static func draw_check(canvas:Control,center:Vector2,factor:float=1.0,progress:float=1.0)->void:
+	if progress<=0.0:return
+	var start:=center+Vector2(-6.5,0)*factor
+	var elbow:=center+Vector2(-2,4.5)*factor
+	var tip:=center+Vector2(6.5,-4.5)*factor
+	var stroke:=PackedVector2Array([start,start.lerp(elbow,minf(progress/.34,1.0))])
+	if progress>.34:stroke.append(elbow.lerp(tip,(progress-.34)/.66))
 	canvas.draw_polyline(stroke,Color("396557"),maxf(1.25,2.7*factor),true)
 
 # The scrollbar is the source of truth for wheel, keyboard and paper arrows.
