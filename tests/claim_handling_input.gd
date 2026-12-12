@@ -126,6 +126,19 @@ func _trial(id:String)->void:
     var label:=node(first).get_node("Face/ClaimTag") as Label
     verify(label.is_visible_in_tree() and label.text==Claims.NAMES[id][0][int(english)],"assigned name travels with the item")
     verify(label.size.x>=label.get_minimum_size().x and label.get_line_count()==1,"printed name fits")
+    if id=="radio":
+        var parcel=node(first).get_node("Face/Parcel")
+        var angle:float=parcel.angle
+        var margin:=100.0
+        for frame in 141:
+            parcel._pose(lerpf(-.37,1.02,frame/140.0))
+            var bottom:float=maxf((parcel.front.get_global_transform()*Vector2(29,90)).y,(parcel.front.get_global_transform()*Vector2(137,90)).y)
+            if parcel.side.visible:bottom=maxf(bottom,(parcel.side.get_global_transform()*Vector2(14,90)).y)
+            margin=minf(margin,label.global_position.y-bottom)
+        parcel._pose(angle)
+        print("TICKET_MARGIN ",margin)
+        verify(margin>=3.5,"box sticker stays above the tag throughout a turn")
+        verify(node(first).get_global_rect().has_point(label.get_global_transform()*(label.size-Vector2.ONE)),"lower tag corner is grabbable")
     verify(not node("LooseTag0").visible and not node(first).get_global_rect().intersects(node("PickupBag").get_global_rect()),"no double ticket or bag overlap")
     verify(old!=FileAccess.get_file_as_bytes(j.path),"assignment persisted")
     old=FileAccess.get_file_as_bytes(j.path)

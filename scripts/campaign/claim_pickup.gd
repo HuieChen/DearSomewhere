@@ -26,6 +26,11 @@ class TagRow extends Transfer.Destination:
         else:super._drop_data(at,data)
 
 class Piece extends Transfer.Source:
+    func _has_point(at:Vector2)->bool:
+        if Rect2(Vector2.ZERO,size).has_point(at):return true
+        var face:=get_node_or_null("Face") as Control
+        return is_instance_valid(face) and face.get_rect().has_point(at)
+
     func _can_drop_data(_point:Vector2,data:Variant)->bool:
         return data is TagRow and station==data.station and not station.paper.locked
 
@@ -38,7 +43,9 @@ class Piece extends Transfer.Source:
             if station.register.pencilling:station.register._toggle_pencil()
             if station.register.lens.visible:station.register._return_lens()
             var tag:=get_node("Face/ClaimTag") as Control
-            if tag.visible and tag.get_global_rect().grow(3.0).has_point(get_global_transform()*at):
+            var grip_area:=tag.get_global_rect().grow(3.0)
+            grip_area.size.y+=maxf(0.0,-tag.get_parent().position.y)
+            if tag.visible and grip_area.has_point(get_global_transform()*at):
                 var row:int=station.pair.find(get_meta("claim"))
                 if row>=0:return station._lift_tag(station.tabs[row],at,self)
         return super._get_drag_data(at)
@@ -247,13 +254,16 @@ func _item(i:int)->void:
     if register!=null:
         var slot:int=lanes[i]
         source.set_meta("slot",slot)
-        var center:=Vector2(250+335*slot if envelopes else 179+262*slot,704)
+        var center:=Vector2(250+335*slot if envelopes else 179+262*slot,704 if envelopes else 696)
         var extent:=Vector2(304,174) if envelopes else Vector2(230,189)
         box=Rect2(center-extent*.5,extent)
     else:
         box=[Rect2(562,122,365,212),Rect2(824,368,320,185),Rect2(460,525,348,196)][i] if envelopes else Shelves[i]
     pieces.append(source)
     UI.place(source,self,box)
+    # Extend the grab area to the bottom of the loose ticket without
+    # changing the carton's own pose or the scale of the tape.
+    if register!=null and not envelopes:source.size.y+=20
     var face:=Control.new();face.name="Face";face.mouse_filter=MOUSE_FILTER_IGNORE
     UI.place(face,source,Rect2(Vector2.ZERO,box.size))
     if register==null:_lift_on_focus(source,face)
@@ -295,7 +305,7 @@ func _item(i:int)->void:
     if register!=null:
         var tag:=Ticket.new()
         tag.name="ClaimTag"
-        UI.place(tag,face,Rect2(149,16,112,38) if envelopes else Rect2(62,150,106,38))
+        UI.place(tag,face,Rect2(149,16,112,38) if envelopes else Rect2(62,165,106,38))
         tag.rotation=-.035 if envelopes else .026
         tag.hide()
         face_tags.append(tag)
