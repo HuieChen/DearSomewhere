@@ -1,6 +1,8 @@
 extends Control
 ## The physical inspection page is shared by every five-day observation.
 signal spread_examined(index: int)
+signal reading_row(index: int)
+var pickup_rows:Array=[]
 signal pencil_changed
 signal examined
 signal tool_lifted
@@ -555,6 +557,7 @@ func _authored_paper(sheet: Control, record: Dictionary, role: String) -> void:
 func _ledger(sheet: Control, record: Dictionary) -> void:
     # Keep the player's reading beside the register, below the last printed row.
     var lookup:bool=record.get("direct_lookup",false)
+    var at_shelf:bool=record.get("at_shelf",false)
     var inset := 298 if lookup else 55
     ledger_margin = UI.label(sheet, "", Rect2(inset, 270 if lookup else 294, 713-inset, 68), 22, INK)
     ledger_margin.name = "LedgerMargin"
@@ -600,10 +603,12 @@ func _ledger(sheet: Control, record: Dictionary) -> void:
             else:crossed_rows.append(index)
             pencil_hit.queue_redraw()
             pencil_changed.emit())
+        if at_shelf:
+            pickup_rows.append({"rect":hit,"ink":row[int(english)]})
         if index == int(record.match):
             mark = hit
         else:
-            other_rows.append({"rect":hit,"note":row[3 if english else 2]})
+            other_rows.append({"rect":hit,"note":row[int(english)] if at_shelf else row[3 if english else 2]})
 
 func _printed_area(line: Label) -> Rect2:
     var font := line.get_theme_font("font")
@@ -770,6 +775,16 @@ func _place_lens(point: Vector2) -> void:
     _observe_at(point)
 
 func _observe_at(point: Vector2) -> void:
+    if not pickup_rows.is_empty():
+        # The glass reads every line equally. Only the actual deposit tests
+        # the player's inference, even when the glass rests on the right line.
+        for index in pickup_rows.size():
+            if pickup_rows[index].rect.has_point(point):
+                last_comparison=pickup_rows[index].ink
+                dock.accessibility_description=tool_directions+" "+last_comparison
+                reading_row.emit(index)
+                return
+        return
     for index in spread.size():
         if spread[index].rect.has_point(point):
             if spread[index].get("raking",false) and not trace.ready_to_read:

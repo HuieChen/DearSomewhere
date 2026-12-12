@@ -741,6 +741,12 @@ func _update_card_tune() -> void:
         card_player.volume_db=-13.0+controller.MUSIC_CARD_BOOST_DB
         add_child(card_player)
         if step.has("card_cue_seconds"):set_process(true)
+    if step.kind=="sound" and area.has_node("MusicCardFold"):
+        var leaf:=area.get_node("MusicCardFold").get_child(0) as CardEcho.PopUp
+        if is_instance_valid(leaf) and not leaf.has_node("CardEcho"):
+            var trace:=CardEcho.new()
+            trace.mount(leaf,card_player,float(step.card_cue_seconds),
+                controller.host.preferences.values.language=="en",true)
     if unfolded_music_card:
         if not card_player.playing:
             card_player.play()
@@ -763,30 +769,47 @@ func _process(_delta:float)->void:
         return
     _refresh_card_evidence()
 
-func _card_match_actions()->void:
-    card_choices.clear()
-    for i in step.card_options.size():
-        var option:Dictionary=step.card_options[i]
-        var claim:=_action(area,str(option.en if controller.host.preferences.values.language=="en" else option.zh),
-            Rect2(711,236.0+i*51.0,330,46),_choose_card_match.bind(str(option.id)))
-        claim.name="CardMatch_"+str(option.id)
-        claim.add_theme_font_size_override("font_size",20)
-        claim.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-        claim.alignment=HORIZONTAL_ALIGNMENT_LEFT
-        card_choices.append(claim)
+const CardEcho = preload("res://scripts/campaign/card_echo.gd")
+var _card_echo: CardEcho
 
-func _choose_card_match(claim:String)->void:
-    if not answer.get("card_listened",false):return
-    if claim!=step.card_match:
-        notice.text=controller.localized_error("声音没对上，再打开听一次。")
-        return
+func _card_match_actions()->void:
+    _card_echo = null
+    if not unfolded_music_card:return
+    var desk := area.get_node("EvidenceDesk") as Desk
+    var leaf := desk.find_child("Authored_music_open",true,false) as CardEcho.PopUp
+    _card_echo = CardEcho.new()
+    _card_echo.mount(leaf,card_player,float(step.card_cue_seconds),
+        controller.host.preferences.values.language=="en",false)
+    _card_echo.touched.connect(func():sound.play("paper",-6.0))
+    _card_echo.echoed.connect(_save_card_echo)
+    _card_echo.replay.connect(_play_card_again)
+    _card_echo.retry.connect(func(reason:String):
+        _play_card_again()
+        if not last_save_notice.is_empty():return
+        match reason:
+            "start":notice.text=_tr("第一声从哪儿起的？","Where did that first roar start?")
+            "early":notice.text=_tr("第二声挤得太近了。","The second roar came too soon.")
+            "late":notice.text=_tr("第二声来晚了。","The second roar came too late."))
+    # After the magnifier reads the chip, keep its two playable notes available.
+    desk.examined.connect(_refresh_card_evidence)
+
+func _play_card_again()->void:
+    if locked or not unfolded_music_card:return
+    card_player.play(0.0)
+    sound.focus_story_recording(card_player)
+    _refresh_card_evidence()
+
+func _save_card_echo()->void:
+    if locked or not unfolded_music_card or not answer.get("card_listened",false):return
     var before:Variant=answer.get("card_match")
-    answer.card_match=claim
+    answer.card_match=step.card_match
     if not _persist():
         if before==null:answer.erase("card_match")
         else:answer.card_match=before
         return
-    sound.play("paper")
+    # A single voice answers the second tap, using the original card recording.
+    card_player.play(CardEcho.CALLS[1].x)
+    sound.focus_story_recording(card_player)
     _refresh_card_evidence()
 
 func _refresh_card_evidence()->void:
@@ -794,15 +817,20 @@ func _refresh_card_evidence()->void:
     if step.kind=="sound":
         finish_button.disabled=not listened
         finish_button.visible=listened
-        if listened:
-            notice.text=_tr("怪兽吼了一声，歇了口气，又吼起来了。","The monster roars, takes a breath, then starts up again.")
-        else:
-            notice.text=""
+        notice.text=""
     elif step.has("card_match"):
         var matched:bool=answer.get("card_match")==step.card_match
-        for claim:Button in card_choices:claim.disabled=not listened or matched
-        finish_button.disabled=not (0 in answer.get("seen",[]) and listened and matched)
-        notice.text=_tr("声音对上了。","The sounds match.") if matched else (_tr("哪一句和卡里的声音对得上？","Which line matches the card?") if listened else _tr("听完开头，再对声音。","Listen to the opening first."))
+        if is_instance_valid(_card_echo):_card_echo.sync(listened,matched)
+        var examined:bool=0 in answer.get("seen",[])
+        finish_button.disabled=not (examined and listened and matched)
+        notice.text=""
+        if unfolded_music_card and listened:
+            if not matched:
+                notice.text=_tr("每声吼从哪儿起？照顺序敲小孔。","Tap the holes where the two roars start, in order.")
+            elif examined:
+                notice.text=_tr("这下我也会学了。","Now I can do it too.")
+            else:
+                notice.text=_tr("声音是从哪儿冒出来的？","Where’s that sound coming from?")
     if not last_save_notice.is_empty():notice.text=last_save_notice
 
 func _inspection() -> void:
@@ -918,6 +946,8 @@ func _inspection() -> void:
                 record.ink = [sections[1],sections[1]]
             else:
                 record.ink = [printed[page],printed[page]]
+        if expected_token in ["theo:1","radio:1"]:
+            record.at_shelf=true
         if record.has("rows"):
             var saved_rows:Dictionary=answer.get("pencil_rows",{})
             record.pencil_rows=saved_rows.get(str(page),[])
@@ -933,6 +963,14 @@ func _inspection() -> void:
                     desk._pencil_state()
                 else:sound.play("paper",-6.0))
         desk.configure(record, page in seen, english)
+        if record.get("at_shelf",false):
+            desk.tool_lifted.connect(func():sound.play("tool"))
+            desk.showing_reference=true
+            desk.reference_paper.show()
+            finish_button.hide()
+            finish_button.disabled=true
+            _parcel_shelf(desk)
+            return
     desk.tool_lifted.connect(func(): sound.play("tool"))
     desk.examined.connect(func():
         if page in seen:return
@@ -1216,12 +1254,16 @@ func _signature_choices()->void:
         button.accessibility_name = _localized(option,"label")
         button.pressed.connect(func():answer.choice=option.id;_submit())
 
-func _parcel_shelf() -> void:
+func _parcel_shelf(register:Control=null) -> void:
     title_label.hide()
     var station:=preload("res://scripts/campaign/claim_pickup.gd").new()
     station.name="ClaimPickup"
     UI.place(station,area,Rect2(-area.global_position,Vector2(1600,900)))
-    station.configure(self)
+    station.configure(self,register)
+    if register!=null:
+        notice.position=Vector2(74,746)
+        notice.size=Vector2(832,50)
+        return
     notice.position=Vector2(-126,530)
     notice.size=Vector2(720,84)
     surface.get_node("CampaignClose").position=Vector2(1250,-55)

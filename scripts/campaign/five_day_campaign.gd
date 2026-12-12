@@ -1303,6 +1303,9 @@ func open_current(during_passage:bool=false, from_dialogue_cue := false)->void:
     _open_paper(current)
 
 func _open_paper(current:Dictionary)->void:
+    if journey.token()=="anonymous:0":
+        host._map()
+        return
     var paper:=Paper.new();host.modal=paper
     UI.place(paper,host,Rect2(0,0,1600,900));paper.configure(self,current)
     if journey.token() in ["grandmother:3","war_letter:1","last_letter:1","somewhere:0","somewhere:1"]:
@@ -2228,6 +2231,8 @@ func _resume_inspection(token:String,work:Dictionary,brief:bool)->String:
     var page:=int(work.get("page",0))
     var first:=0 in seen or 0.0 in seen
     var second:=1 in seen or 1.0 in seen
+    if token in ["theo:1","radio:1"]:
+        return host._tr("按取件条装袋","Match the slip") if brief else host._tr("对照取件条和登记簿，把相符的那件装进邮袋。","Compare the claim slip with the register and pack the matching piece.")
     if token=="returned_mayor:0":
         if not first:
             if page==1:return host._tr("翻回退件看外封","Check the envelope") if brief else host._tr("翻回退件，用镜片看看收件栏旁边。","Turn back to the envelope and examine the address area.")
@@ -2239,7 +2244,7 @@ func _resume_inspection(token:String,work:Dictionary,brief:bool)->String:
         return host._tr("确认退件处理","File the return") if brief else host._tr("核对选好的归档签，收好退件。","Check your filing slip and put the returned letter away.")
     if token=="music_home:1":
         if not work.get("card_listened",false):return host._tr("打开贺卡听一听","Open the card and listen")
-        if not work.has("card_match"):return host._tr("选刚听到的声音","Match the sound")
+        if not work.has("card_match"):return host._tr("照着吼声敲卡上的小孔","Tap the holes to echo the roars")
     if token=="rae:0" and work.get("exterior_restored",false) and not work.get("enclosure_returned",false) and seen.is_empty():
         return host._tr("把信装回信封","Put the letter back")
     if seen.is_empty():return ""

@@ -442,10 +442,11 @@ func finish_unsigned_round() -> void:
         var current: Dictionary = journey.current_step()
         if not await open_current():return
         if current.kind=="inspect":
-            for idx in current.pages.size():
-                if idx>0:await click("PageNext")
-                await inspect_detail()
-            await click("CampaignFinish")
+            if not verify(node("MapEnvelope3")!=null,"all three habits are visible on their own envelopes"):return
+            await click("MapEnvelope2")
+            if not verify(journey.token()=="anonymous:2","choose the cook before the cloud watcher"):return
+            await key(KEY_ESCAPE)
+            await wait_ready()
         else:
             for turn in 60:
                 if journey.token()!=token:break
@@ -654,14 +655,22 @@ func run()->void:
                     root.size=window_before
             "manuscript":await read_attic_sheets()
             "read","inspect":
-                if follow_print and token=="last_letter:1":
+                if token in ["theo:1","radio:1"]:
+                    if not verify(node("PickupBag")!=null,"the register opens with all three claims"):return
+                    await click("Choice_a" if token=="theo:1" else "Choice_wb17")
+                    await click("PickupBag")
+                    await settle(.45)
+                    if not verify(journey.token()==token.get_slice(":",0)+":3","one deposit settles the index and physical pickup"):return
+                elif follow_print and token=="last_letter:1":
                     check_print(token,"departure_photo")
                     await shot("letter-to-anne")
                 if token=="music_home:1":
                     if not host.modal.unfolded_music_card:await click("DayFiveMusicCardFold")
-                    await wait_for_card_cue("CardMatch_roars_with_pauses")
-                    await click("CardMatch_roars_with_pauses")
-                if current.get("folio","") == "comparison":
+                    await wait_for_card_cue("EchoHole0")
+                    await click("EchoHole0")
+                    await click("EchoHole3")
+                if token in ["theo:1","radio:1"]:pass
+                elif current.get("folio","") == "comparison":
                     for index in 2:
                         await click("LoupeDock")
                         await click_at(node("ComparisonText"+str(index)).get_global_rect().get_center())
@@ -701,7 +710,7 @@ func run()->void:
                     verify(journey.token()==token,"a written mailroom signature cannot explain the paw print")
                     await click("ReturnDisposition_signed_return")
                     await shot("return-mail-docket")
-                await click("CampaignFinish")
+                if token not in ["theo:1","radio:1"]:await click("CampaignFinish")
             "purchase":
                 await click("BoneIncrease")
                 await click("BuyBones")

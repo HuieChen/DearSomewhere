@@ -86,7 +86,7 @@ func run()->void:
     verify(desk.lens.focus_marks.progress>0 and not desk.found,"the ring fills before the clue is read")
     await shot("lens-focusing")
     await settle(.55)
-    verify(desk.found and not host.modal.answer.seen.is_empty(),"the correct printed evidence reaches the case")
+    verify(not desk.found and host.modal.answer.seen.is_empty() and node("ClaimPickup").highlighted==0,"the lens finds a physical piece, not an answer")
     await key(KEY_L)
     verify(not desk.lens.visible,"the shortcut returns the tool")
     await click_at(desk.get_global_transform()*row.get_center())
@@ -96,6 +96,9 @@ func run()->void:
     var slip=node("ComparisonSlip")
     if is_instance_valid(slip):
         verify(not slip.get_global_rect().intersects(node("LedgerPencil").get_global_rect()),"the comparison slip has a separate place")
+        verify(desk.reference_paper.visible,"both sources are already on the counter")
+        await click("ComparisonSlip")
+        verify(not desk.reference_paper.visible,"fold the reference away")
         await click("ComparisonSlip")
         verify(desk.reference_paper.visible,"the actual reference can be opened beside the register")
         var claim:=desk.reference_paper.get_node("ClaimText") as RichTextLabel

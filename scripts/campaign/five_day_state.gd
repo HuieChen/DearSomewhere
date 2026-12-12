@@ -269,6 +269,32 @@ func collect_mail(id:String,batch:Array)->bool:
     state=before
     return false
 
+# The numbers on the three envelopes are stable identities, not a queue.
+# Older saves already store completed handoffs in choices under the same keys.
+func unsigned_remaining()->Array[int]:
+    var result:Array[int]=[]
+    if current_id()!="anonymous":return result
+    for index in range(1,event("anonymous").steps.size()):
+        if not state.events.anonymous.choices.has(str(index)):result.append(index)
+    return result
+
+func sort_unsigned(index:int,destination:String="")->bool:
+    if index not in unsigned_remaining():return false
+    var progress:Dictionary=state.events.anonymous
+    var first:=int(progress.step)==0
+    if not first and int(progress.step)==index and destination.is_empty():return true
+    var before:=state.duplicate(true)
+    if first:
+        progress.choices["0"]={"seen":[0],"first":index}
+    progress.step=index
+    if not destination.is_empty():
+        var notes:Dictionary=progress.work.get(str(index),{})
+        notes.hypothesis=destination
+        progress.work[str(index)]=notes
+    if (save_with_mark("step:anonymous:0") if first else save()):return true
+    state=before
+    return false
+
 func record_guess(destination:String)->bool:
     return remember(current_id(),"hypothesis",destination)
 
@@ -374,6 +400,12 @@ func submit(expected_token:String,answer:Dictionary,place:String)->String:
         const ReconciliationRules = preload("res://scripts/campaign/postal_reconciliation_rules.gd")
         if not ReconciliationRules.return_discrepancy(answer).is_empty():
             return "归档签与签收记录对不上。"
+    # Compare a real piece with its slip and put it in the bag on the same
+    # counter. A legacy save already standing at the shelf still uses :2.
+    var joint_pickup:bool=expected_token in ["theo:1","radio:1"] and answer.has("claim_piece")
+    if joint_pickup:
+        var mismatch:=validate(event(id).steps[2],{"choice":answer.claim_piece})
+        if not mismatch.is_empty():return mismatch
     var personal_pickup:bool=expected_token=="grandmother:1" and answer.get("addressed_pickup")==true and state.events[id].get("collected")==true
     var error:="" if personal_pickup else validate(step,answer)
     if not error.is_empty():return error
@@ -388,6 +420,11 @@ func submit(expected_token:String,answer:Dictionary,place:String)->String:
         return last_error
     var progress:Dictionary=state.events[id]
     progress.choices[str(int(progress.step))]=answer.duplicate(true)
+    if joint_pickup:
+        # Both snapshots travel in a single disk transaction. A failed save
+        # must not leave a completed register and an empty bag.
+        progress.choices["2"]={"choice":answer.claim_piece}
+        progress.step=2
     if expected_token=="radio:3" and work(id).get("radio_tuned",false):
         progress.choices[str(int(progress.step))].radio_tuned = true
     if step.kind=="talk" and answer.has("heard_mail"):
@@ -398,6 +435,9 @@ func submit(expected_token:String,answer:Dictionary,place:String)->String:
     if step.has("flag"):state.flags[step.flag]=answer.get("choice",answer.get("strikes",true))
     progress.step=int(progress.step)+1
     var item:=event(id)
+    if id=="anonymous":
+        var pending:=unsigned_remaining()
+        progress.step=item.steps.size() if pending.is_empty() else pending[0]
     while int(progress.step)<item.steps.size():
         var next:Dictionary=item.steps[int(progress.step)]
         if not next.has("when") or state.flags.get(str(next.when.key),null)==next.when.value:break
