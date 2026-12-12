@@ -74,7 +74,13 @@ func run() -> void:
     await chop_trial(false)
     verify(action_count()==0,"moving the blade across empty counter does not cut")
     await chop_trial(true)
-    verify(action_count()==1,"passing the held blade through the food makes the cut")
+    verify(action_count()==0 and node("Ingredient_0").get_child(0).chopped
+        and not node("Ingredient_1").get_child(0).chopped,"a real blade stroke cuts only the food it passes through")
+    await chop_trial(true)
+    verify(action_count()==0 and node("Ingredient_1").get_child(0).chopped
+        and not node("Ingredient_2").get_child(0).chopped,"chopping the second ingredient keeps the last one whole")
+    await chop_trial(true)
+    verify(action_count()==1,"cutting the whole batch starts transfer to the pan")
     var slices := node("Ingredient_0").get_child(0) as KitchenPiece
     verify(slices.chopped,"the selected food shows cut pieces on the board")
     await shot("cut-on-board")
@@ -105,6 +111,8 @@ func run() -> void:
     verify(action_count()==2,"a stroke outside the pan puts the spoon back")
     await test_empty_rim_sweep()
     verify(action_count()==2,"a long stroke through the empty corner of the pan rectangle does not stir")
+    await test_empty_pan_side()
+    verify(action_count()==2,"moving through the empty side of the pan does not cook the batch")
     await test_stir(true)
     verify(action_count()==2,"a cancelled stir does not advance")
     await test_stir(false)
@@ -123,7 +131,9 @@ func run() -> void:
         and node("TrialSkillet")==null and node("TrialBoard")==null and node("TrialNote")==null and node("Ingredient_0")==null,
         "the tasting view centers a full-sized plate and drops the finished station controls")
     await shot("served-to-bowl")
-    verify(foley == Array(KitchenPiece.SOUNDS),"the original action sounds play once for each committed action")
+    var chop: AudioStream = KitchenPiece.SOUNDS[0]
+    verify(foley == [chop,chop,chop,KitchenPiece.SOUNDS[1],KitchenPiece.SOUNDS[2],KitchenPiece.SOUNDS[3]],
+        "each cut sounds once, followed by transfer, stirring and serving")
     await click("CookReset")
     verify(action_count()==0 and host.modal.answer.ingredients.size()==3,"preparing again keeps the selected vegetables")
     # Make a different batch from the market clues. The stove itself must not
@@ -215,6 +225,26 @@ func test_empty_rim_sweep() -> void:
     await mouse(end,MOUSE_BUTTON_LEFT,false)
     await settle(.2)
 
+func test_empty_pan_side() -> void:
+    var stir := node("StirSpoon")
+    var origin := center("StirSpoon")
+    var opening: Rect2 = stir.pan_mouth
+    var offset: Vector2 = stir.size*.5-stir.utensil.spoon_bowl()
+    var transform := stir.get_global_transform_with_canvas()
+    var left: Vector2 = transform*(opening.position+opening.size*Vector2(.18,.31)+offset)
+    var right: Vector2 = transform*(opening.position+opening.size*Vector2(.23,.70)+offset)
+    await motion(origin,0)
+    await mouse(origin,MOUSE_BUTTON_LEFT,true)
+    await motion(left,MOUSE_BUTTON_MASK_LEFT)
+    var before: float = stir.distance
+    var previous: Array = stir.pan.stirred_offsets.duplicate()
+    for point: Vector2 in [right,left,right,left]:
+        await motion(point,MOUSE_BUTTON_MASK_LEFT)
+    verify(is_equal_approx(stir.distance,before) and stir.pan.stirred_offsets==previous,
+        "the spoon can cross unoccupied skillet surface without moving the food")
+    await mouse(left,MOUSE_BUTTON_LEFT,false)
+    await settle(.25)
+
 func test_stir(cancel: bool) -> void:
     var start := center("StirSpoon")
     var tool := node("CookAction") as Button
@@ -233,10 +263,11 @@ func test_stir(cancel: bool) -> void:
     for point: Vector2 in points:
         await motion(pointer*(mouth.position+mouth.size*point+anchor),MOUSE_BUTTON_MASK_LEFT)
     var movement := pan.stirred_offsets
-    verify(movement.size()==3 and movement[0].length()>0.2,
+    var motion_offsets := movement.filter(func(value: Vector2):return value.length()>0.2)
+    verify(movement.size()==9 and not motion_offsets.is_empty(),
         "the cut portions move beneath the spoon during contact")
-    verify(movement.size()==3 and not movement[0].is_equal_approx(movement[1]),
-        "the firm root and the porous mushroom move by different amounts")
+    verify(not motion_offsets.is_empty() and movement.any(func(value: Vector2):return not value.is_equal_approx(motion_offsets[0])),
+        "the spoon moves slices independently instead of translating the whole batch")
     var last: Vector2 = pointer*(mouth.position+mouth.size*points[-1]+anchor)
     if cancel:
         await mouse(last,MOUSE_BUTTON_RIGHT,true)

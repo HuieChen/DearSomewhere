@@ -41,6 +41,19 @@ func pan_opening() -> Rect2:
 static func touches_round_surface(footprint: Rect2, point: Vector2) -> bool:
     return ((point-footprint.get_center())/(footprint.size*.5)).length_squared() <= 1.0
 
+static func elliptic_contact(footprint: Rect2, from: Vector2, to: Vector2) -> float:
+    var radius := footprint.size*.5
+    var origin := (from-footprint.get_center())/radius
+    var path := (to-from)/radius
+    var length_squared := path.length_squared()
+    if is_zero_approx(length_squared):return 0.0
+    var nearest := -origin.dot(path)/length_squared
+    var gap := 1.0-(origin+path*nearest).length_squared()
+    if gap<=0.0:return 0.0
+    var spread := sqrt(gap/length_squared)
+    var span := clampf(nearest+spread,0.0,1.0)-clampf(nearest-spread,0.0,1.0)
+    return from.distance_to(to)*span
+
 func plate_surface() -> Rect2:
     var fitted := FoodArt.fit(FoodArt.gear(1),size*.5,size)
     fitted.size.y *= .60
@@ -59,18 +72,38 @@ func spoon_bowl() -> Vector2:
     var fitted := FoodArt.fit(FoodArt.gear(5),size*.5,size)
     return fitted.position + fitted.size * Vector2(.17,.51)
 
-func push_portions(stroke: Vector2) -> void:
+func push_portions(from: Vector2, to: Vector2) -> float:
+    var mouth := pan_opening()
+    var skillet := FoodArt.fit(TruckArt.texture("skillet"),size*.5,size)
+    var holding: Array[Rect2] = []
+    for layer in 3:
+        for index in dish_ingredients.size():
+            holding.append(_portion_rect(skillet,index,layer))
+    var stroke := to-from
+    var steps := maxi(1,ceili(stroke.length()/8.0))
+    var step := stroke/float(steps)
+    var touched := 0.0
     if settling and settling.is_running():settling.kill()
     if stirred_offsets.is_empty():
+        stirred_offsets.resize(holding.size())
+        stirred_offsets.fill(Vector2.ZERO)
         for ingredient in dish_ingredients:
-            stirred_offsets.append(Vector2.ZERO)
             slide_friction.append(MaterialResponse.profile({"id":ingredient}).friction)
-    for index in stirred_offsets.size():
-        # The same material profiles used at the stove govern how much
-        # a slice moves under the spoon on this smaller counter.
-        var shift := stroke.limit_length(16.0) * (1.0 - slide_friction[index]) * .68
-        stirred_offsets[index] = (stirred_offsets[index] + shift).limit_length(11.0)
-    queue_redraw()
+    for sample in steps:
+        var point := from+step*(float(sample)+.5)
+        if not touches_round_surface(mouth,point):continue
+        var hit := false
+        for i in holding.size():
+            var area := holding[i]
+            area.position += stirred_offsets[i] - Vector2(12,7)
+            area.size += Vector2(24,14)
+            if not touches_round_surface(area,point):continue
+            var friction := slide_friction[i % dish_ingredients.size()]
+            stirred_offsets[i] = (stirred_offsets[i]+step*(1.0-friction)*.68).limit_length(16.0)
+            hit = true
+        if hit:touched += step.length()
+    if touched > 0.0:queue_redraw()
+    return touched
 
 func settle_portions() -> void:
     if stirred_offsets.is_empty():return
@@ -126,29 +159,35 @@ func _draw() -> void:
     draw_texture_rect(texture,fitted,false)
     if filled and role == "burner":_draw_burner_flame(fitted)
     if filled and role in ["pan","bowl"]:
-        var center := fitted.position + fitted.size * (Vector2(.37,.44) if role == "pan" else Vector2(.5,.46))
-        # Keep the same portion easy to recognise when served in the smaller bowl.
-        var spacing := minf(fitted.size.x*.37/maxf(3.5,dish_ingredients.size()+.5),56.0)
         var meal_tint := Color("f1daba") if stirred else Color.WHITE
         for layer in 3:
             for index in dish_ingredients.size():
                 var id := dish_ingredients[index]
                 var ingredient := Cuts.texture(id,"slice",posmod(index+layer,3))
-                var row := float(layer)-1.0
-                var lane := (index-(dish_ingredients.size()-1)*.5)*.82
-                var offset := Vector2(lane+row*.32+sin(index+layer)*.13,row*.31+sin(index*2.1+layer)*.15)
                 var angle := sin(index*1.7+layer*2.2)*(.36 if stirred else .22)
-                var displacement := stirred_offsets[index] if index < stirred_offsets.size() else Vector2.ZERO
-                var position_on_vessel := center+offset*spacing+displacement
-                var cut_size := .96+float(posmod(layer+index*2,4))*.05
-                var heat_shrink := float(FoodThermal.profile({"id":id}).shrink) if stirred else 0.0
-                var box := FoodArt.fit(ingredient,Vector2.ZERO,Vector2(spacing*1.16,spacing*.82)*cut_size)
-                box.size *= Vector2(1.0-heat_shrink*.35,.82-heat_shrink*.42)
+                var portion_index := layer*dish_ingredients.size()+index
+                var displacement := stirred_offsets[portion_index] if portion_index < stirred_offsets.size() else Vector2.ZERO
+                var box := _portion_rect(fitted,index,layer)
+                var position_on_vessel := box.get_center()+displacement
                 box.position = -box.size*.5
                 _contact_shadow(position_on_vessel+Vector2(0,box.size.y*.32),box.size*Vector2(.37,.15))
                 draw_set_transform(position_on_vessel,angle+displacement.x*.026)
                 draw_texture_rect(ingredient,box,false,meal_tint)
         draw_set_transform(Vector2.ZERO)
+
+func _portion_rect(vessel: Rect2, index: int, layer: int) -> Rect2:
+    var center := vessel.position+vessel.size*(Vector2(.37,.44) if role == "pan" else Vector2(.5,.46))
+    var spacing := minf(vessel.size.x*.37/maxf(3.5,dish_ingredients.size()+.5),56.0)
+    var row := float(layer)-1.0
+    var lane := (index-(dish_ingredients.size()-1)*.5)*.82
+    var offset := Vector2(lane+row*.32+sin(index+layer)*.13,row*.31+sin(index*2.1+layer)*.15)
+    var id := dish_ingredients[index]
+    var ingredient := Cuts.texture(id,"slice",posmod(index+layer,3))
+    var cut_size := .96+float(posmod(layer+index*2,4))*.05
+    var heat_shrink := float(FoodThermal.profile({"id":id}).shrink) if stirred else 0.0
+    var piece_size := FoodArt.fit(ingredient,Vector2.ZERO,Vector2(spacing*1.16,spacing*.82)*cut_size).size
+    piece_size *= Vector2(1.0-heat_shrink*.35,.82-heat_shrink*.42)
+    return Rect2(center+offset*spacing-piece_size*.5,piece_size)
 
 
 func _draw_burner_flame(fitted: Rect2) -> void:

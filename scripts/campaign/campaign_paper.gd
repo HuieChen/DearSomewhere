@@ -2016,6 +2016,9 @@ func _change_ingredient(ingredient: String) -> void:
     else:selected.append(ingredient)
     answer.ingredients = selected
     answer.actions = []
+    var prepared: Array = answer.get("trial_cuts",[]).duplicate()
+    prepared.erase(ingredient)
+    answer.trial_cuts = prepared
     notice.text = _tr("食材已换","Ingredients changed") if not previous.get("actions",[]).is_empty() else ""
     if _persist():sound.play("tool")
     else:answer = previous
@@ -2029,7 +2032,10 @@ class TrialStroke extends Control:
     var pan: KitchenPiece
     var pan_mouth: Rect2
     var cut_targets: Array[Rect2]
+    var cut_ingredients: Array[String]
+    var cut_distance := PackedFloat32Array()
     var finish_stroke: Callable
+    var finish_cuts: Callable
     var keyboard_focus := false
     var held := false
     var moved := false
@@ -2051,6 +2057,8 @@ class TrialStroke extends Control:
                 held = true
                 moved = false
                 distance = 0.0
+                cut_distance.resize(cut_targets.size())
+                cut_distance.fill(0.0)
                 start = event.position
                 contact_offset = utensil.spoon_bowl() if pan else utensil.knife_tip()
                 utensil.resting = false
@@ -2059,12 +2067,16 @@ class TrialStroke extends Control:
                 accept_event()
             elif held:
                 _follow(event.position)
-                var worked := moved and distance >= (54.0 if pan else 24.0)
-                if worked and pan:worked = KitchenPiece.touches_round_surface(pan_mouth,contact_offset+utensil.position)
+                var stirred := pan != null and moved and distance >= 54.0
+                if stirred:stirred = KitchenPiece.touches_round_surface(pan_mouth,contact_offset+utensil.position)
+                var cuts: Array[String] = []
+                for index in cut_ingredients.size():
+                    if cut_distance[index]>=24.0:cuts.append(cut_ingredients[index])
                 var clicked := not moved and Rect2(Vector2.ZERO, size).has_point(event.position)
                 _put_back()
                 accept_event()
-                if worked or clicked:finish_stroke.call()
+                if stirred or clicked:finish_stroke.call()
+                elif not cuts.is_empty():finish_cuts.call(cuts)
         elif held and event is InputEventMouseMotion:
             _follow(event.position)
             accept_event()
@@ -2093,15 +2105,11 @@ class TrialStroke extends Control:
         var to := contact_offset+shift
         if from.is_equal_approx(to):return
         if pan:
-            if KitchenPiece.touches_round_surface(pan_mouth,from) and KitchenPiece.touches_round_surface(pan_mouth,to):
-                distance += from.distance_to(to)
-                pan.push_portions(to-from)
+            var pan_origin: Vector2 = pan.position-get_parent().position
+            distance += pan.push_portions(from-pan_origin,to-pan_origin)
         else:
-            for target in cut_targets:
-                var nearest := Geometry2D.get_closest_point_to_segment(target.get_center(),from,to)
-                if KitchenPiece.touches_round_surface(target,nearest):
-                    distance += minf(32.0,from.distance_to(to))
-                    break
+            for index in cut_targets.size():
+                cut_distance[index] += KitchenPiece.elliptic_contact(cut_targets[index],from,to)
         utensil.position = shift
 
     func _put_back() -> void:
@@ -2160,7 +2168,7 @@ func _cooking() -> void:
     if count == 0 or (served and tasted_batch == selected and not notice.text.is_empty()):
         _trial_note(selected,served)
 
-    var cut_targets: Array[Rect2] = []
+    var cut_targets: Dictionary = {}
     if count < 2:
         var board := _kitchen_art(area,"board",TRIAL_BOARD)
         board.name = "TrialBoard"
@@ -2210,8 +2218,11 @@ func _cooking() -> void:
                 0:
                     var chop := _trial_stroke(tool,"knife",count)
                     chop.name = "TrialKnife"
-                    for target in cut_targets:
+                    for ingredient: String in cut_targets:
+                        var target: Rect2 = cut_targets[ingredient]
+                        chop.cut_ingredients.append(ingredient)
                         chop.cut_targets.append(Rect2(target.position-tool.position,target.size))
+                    chop.finish_cuts = _mark_trial_cuts
                 1: _trial_cooking_target(tool,CUT_FOOD_DRAG,count)
                 2:
                     var stir := _trial_stroke(tool,"spoon",count)
@@ -2232,6 +2243,7 @@ func _cooking() -> void:
         var reset := UI.paper_action(area,_tr("重新备菜","Prep again"),Rect2(64,TRIAL_ACTION_Y,218,60),func():
             var previous := answer.duplicate(true)
             answer.actions=[]
+            answer.erase("trial_cuts")
             if not _persist():answer=previous
             else:notice.text=""
             _build())
@@ -2264,8 +2276,9 @@ func _trial_stroke(tool: Button, role: String, count: int) -> TrialStroke:
     UI.place(stroke,tool,Rect2(Vector2.ZERO,tool.size))
     return stroke
 
-func _trial_stock(selected: Array, count: int) -> Array[Rect2]:
-    var cut_targets: Array[Rect2] = []
+func _trial_stock(selected: Array, count: int) -> Dictionary:
+    var cut_targets := {}
+    var prepared: Array = answer.get("trial_cuts",[])
     var depths := [30,24,35,28,22]
     var stock_size := [1.30,.76,1.27,.96,.94]
     for i: int in step.ingredients.size():
@@ -2283,11 +2296,11 @@ func _trial_stock(selected: Array, count: int) -> Array[Rect2]:
         var rest := Vector2((rect.size.x-food_size.x)*.5,rect.size.y-food_size.y)
         var icon := _kitchen_art(item,KitchenPiece.STOCK[i],Rect2(rest,food_size))
         icon.resting = true
-        icon.chopped = count == 1
-        if chosen and count == 0:
+        icon.chopped = count == 1 or (chosen and ingredient in prepared)
+        if chosen and count == 0 and not icon.chopped:
             var footprint := icon.food_surface()
             footprint.position += item.position+icon.position
-            cut_targets.append(footprint)
+            cut_targets[ingredient] = footprint
         item.set_drag_forwarding(func(at: Vector2):
             if count == 1:return _lift_trial_ingredients(item,at)
             if chosen:return null
@@ -2313,6 +2326,20 @@ func _trial_stock(selected: Array, count: int) -> Array[Rect2]:
     _trial_names()
     return cut_targets
 
+func _mark_trial_cuts(cuts: Array[String]) -> void:
+    var prepared: Array = answer.get("trial_cuts",[]).duplicate()
+    var selected: Array = answer.get("ingredients",[])
+    for ingredient in cuts:
+        if ingredient in selected and ingredient not in prepared:prepared.append(ingredient)
+    if prepared.size()==selected.size():
+        _advance_cooking(0)
+        return
+    var previous := answer.duplicate(true)
+    answer.trial_cuts = prepared
+    if _persist():KitchenPiece.play_action(self,0)
+    else:answer = previous
+    _build()
+
 func _trial_pan(bounds: Rect2, portions: Array[String], count: int) -> KitchenPiece:
     var ring := bounds.position + bounds.size*Vector2(.365,.745)
     var burner_width := bounds.size.x*.57
@@ -2335,11 +2362,13 @@ func _advance_cooking(count: int) -> void:
     var actions: Array = answer.get("actions",[])
     var selected: Array = answer.get("ingredients",[])
     if locked or selected.is_empty() or count != actions.size() or count >= step.actions.size():return
+    var previous := answer.duplicate(true)
     var updated := actions.duplicate()
     updated.append(step.actions[count])
     answer.actions = updated
+    if count==0:answer.erase("trial_cuts")
     if not _persist():
-        answer.actions = actions
+        answer = previous
         _build()
         return
     notice.text = ""
