@@ -159,7 +159,7 @@ func paint()->void:
         if held=="blot" and _pressing:
             draw_circle(in_hand.get_center(),4+18*_pressure,Color("90634266"))
     if d.get("fixed",false):
-        ink(Rect2(56,525,600,56),tr2("断口接回的是哪一件？","What crosses the join?"),25,DEEP)
+        ink(Rect2(56,525,600,56),tr2("红底上金色的图案是什么？","What is the gold shape on the red paper?"),25,DEEP)
         for i in 3:
             var r:=Rect2(695+i*222,516,206,66)
             sheet(r)
