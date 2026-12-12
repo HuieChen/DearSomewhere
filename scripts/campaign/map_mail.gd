@@ -91,6 +91,23 @@ func _habit(index:int,slot:int,total:int)->void:
     ink.mouse_filter=MOUSE_FILTER_IGNORE
     ink.text=habit
     var hunch:String=journey.state.events.anonymous.work.get(str(index),{}).get("hypothesis","")
+    _pencil(sheet,item,hunch)
+    item.pressed.connect(func():
+        if not _live():return
+        if front:
+            page.get_node("MapHunch").pressed.emit()
+        else:_choose(index,""))
+
+func refresh_pencil(place:String)->void:
+    var item:=get_node("MapEnvelope"+token.get_slice(":",1)) as Button
+    _pencil(item.get_node("Face").get_child(0),item,place)
+
+func _pencil(sheet:Control,item:Button,hunch:String)->void:
+    var old:=sheet.get_node_or_null("PlaceInPencil")
+    if old:
+        sheet.remove_child(old)
+        old.queue_free()
+    item.accessibility_description=""
     if map.DESTINATION_NAMES.has(hunch):
         var words:Array=map.DESTINATION_NAMES[hunch]
         var remark:String=host._tr(words[0],words[1])+" ?"
@@ -100,11 +117,6 @@ func _habit(index:int,slot:int,total:int)->void:
         pencil.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
         pencil.add_theme_font_override("font",HAND)
         pencil.mouse_filter=MOUSE_FILTER_IGNORE
-    item.pressed.connect(func():
-        if not _live():return
-        if front:
-            page.get_node("MapHunch").pressed.emit()
-        else:_choose(index,""))
 
 func _live()->bool:
     return not switching and is_inside_tree() and host.modal==page and host.campaign.journey.token()==token

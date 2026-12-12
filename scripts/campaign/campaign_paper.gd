@@ -786,10 +786,9 @@ func _card_match_actions()->void:
     _card_echo.retry.connect(func(reason:String):
         _play_card_again()
         if not last_save_notice.is_empty():return
-        match reason:
-            "start":notice.text=_tr("第一声从哪儿起的？","Where did that first roar start?")
-            "early":notice.text=_tr("第二声挤得太近了。","The second roar came too soon.")
-            "late":notice.text=_tr("第二声来晚了。","The second roar came too late."))
+        if reason=="start":notice.text=_tr("第一声从哪儿起的？","Where did that first roar start?")
+        elif reason=="early":notice.text=_tr("第二声挤得太近了。","The second roar came too soon.")
+        else:notice.text=_tr("第二声来晚了。","The second roar came too late."))
     # After the magnifier reads the chip, keep its two playable notes available.
     desk.examined.connect(_refresh_card_evidence)
 
@@ -946,6 +945,8 @@ func _inspection() -> void:
                 record.ink = [sections[1],sections[1]]
             else:
                 record.ink = [printed[page],printed[page]]
+        if expected_token=="returned_mayor:0" and record.get("direct_lookup",false):
+            record.has_forepaw=controller.journey.state.events.mayor.choices.get("4",{}).get("choice")=="paw"
         if expected_token in ["theo:1","radio:1"]:
             record.at_shelf=true
         if record.has("rows"):

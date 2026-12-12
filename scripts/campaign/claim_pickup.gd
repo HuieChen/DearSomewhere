@@ -160,7 +160,7 @@ func _select(item:Transfer.Source)->void:
     chosen=item
     if register!=null:
         _reveal(int(item.get_meta("row")))
-        caption.text=paper._tr("放进邮袋？","Into the mailbag?")
+        caption.text=""
     else:caption.text=entries[int(item.get_meta("row"))][locale]
     paper.notice.text=""
     paper.sound.play("paper")

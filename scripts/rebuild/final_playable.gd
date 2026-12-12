@@ -2909,6 +2909,7 @@ func _map(return_to_paper:Callable=Callable(),from_bag:=true,restore_source:Stri
 				map.mark_letter_destination(next_mark)
 				root.set_meta("pinning_hunch",false)
 				hunch_button.text=_hunch_caption(false)
+				if sorting:mail.refresh_pencil(next_mark)
 				sound.play("paper")
 				return
 			if sorting and not mail.before_travel(destination):return

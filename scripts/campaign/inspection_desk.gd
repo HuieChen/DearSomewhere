@@ -384,6 +384,14 @@ func _paper(record: Dictionary) -> void:
         UI.place(marks, sheet, Rect2(55,105,185,105))
         marks.configure("returned", true, envelope, english)
         marks.name = "ReturnedEnvelopeInk"
+        if record.get("has_forepaw",false):
+            # Pull yesterday's actual signature back out with the book.
+            var stub:=UI.paper_leaf(sheet,Rect2(32,265,216,82))
+            stub.rotation=-.04
+            var receipt:=UI.label(stub,"07",Rect2(35,16,59,46),31,INK)
+            receipt.add_theme_font_override("font",Trace.HAND)
+            var print_node:=preload("res://scripts/campaign/delivery_receipt.gd").paw_art(stub,Rect2(110,10,70,60))
+            print_node.name="YesterdayForepaw"
         _image(sheet, UI.NOTEBOOK_PAPER, Rect2(274,13,454,337), UI.NOTEBOOK_GRAIN)
     elif kind != "object":
         UI.paper_leaf(sheet,Rect2(8,0,714,365),Color("f3deba") if kind=="programme" else Color.WHITE)
