@@ -2124,7 +2124,7 @@ const TRIAL_ACTION_Y := 513.0
 func _cooking() -> void:
     var selected: Array = answer.get("ingredients",[])
     var count: int = answer.get("actions",[]).size()
-    var served := count == step.actions.size()
+    var served: bool = count == step.actions.size()
     notice.visible = not notice.text.is_empty()
     if count == 0 or (served and tasted_batch == selected and not notice.text.is_empty()):
         _trial_note(selected,served)

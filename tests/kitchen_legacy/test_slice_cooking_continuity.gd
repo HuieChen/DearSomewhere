@@ -128,6 +128,7 @@ func verify_heated_cut(world: Node2D) -> void:
 	var thermal: Dictionary = world.reactions.ensure_state(food)
 	thermal.softness = 1.0
 	thermal.cooked = 1.0
+	thermal.dose = 6.0
 	world.reactions._apply(food,thermal)
 	await process_frame
 	var deform: Vector2 = food.get_meta("thermal_shape",Vector2.ONE)
