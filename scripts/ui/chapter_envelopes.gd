@@ -35,9 +35,13 @@ var selected:=false
 var ink_tween:Tween
 var highlighted:=0
 var language:String
+var current_day:=0
+var first_morning:=false
 
 func configure(journey,locale:String,legacy:bool)->void:
 	language=locale
+	current_day=int(journey.state.get("day",0))
+	first_morning=current_day!=1 and not journey._valid_chapter(1)
 	name="ChapterEnvelopes"
 	mouse_filter=Control.MOUSE_FILTER_STOP
 	var art:=TextureRect.new()
@@ -82,13 +86,14 @@ func configure(journey,locale:String,legacy:bool)->void:
 		button.pressed.connect(_choose.bind(day))
 	caption.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	caption.position=Vector2(510,838)
-	caption.size=Vector2(580,45)
+	caption.name="ChapterStatus"
+	caption.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	caption.position=Vector2(630,821)
+	caption.size=Vector2(340,56)
+	caption.add_theme_stylebox_override("normal",UI.label_stock(UI.STOCK_TINT,Vector2(18,6)))
 	caption.add_theme_font_override("font",UI.ACTION_FONT)
 	caption.add_theme_font_size_override("font_size",22)
-	caption.add_theme_color_override("font_color",Color("fff2d9"))
-	caption.add_theme_constant_override("outline_size",3)
-	caption.add_theme_color_override("font_outline_color",Color("513b32"))
+	caption.add_theme_color_override("font_color",UI.ACTION_INK)
 	add_child(caption)
 	var close:=UI.paper_action(self,"×",Rect2(1500,26,62,56),request_close)
 	close.name="CloseChapters"
@@ -145,8 +150,13 @@ func _localize_flap_ink(art: TextureRect, board_scale: Vector2) -> void:
 	surface.set_shader_parameter("localize_ink", true)
 
 func _day_label(day:int,locked:bool)->String:
-	if language=="zh":return "第 %d 天"%day+(" · 还没到这一天" if locked else "")
-	return "Day %d"%day+(" · Not reached yet" if locked else "")
+	var zh:=language=="zh"
+	var action:="还没到这一天" if zh else "Not reached yet"
+	if not locked:
+		if day==1 and first_morning:action="从早晨开始" if zh else "Start the morning"
+		elif day==current_day:action="继续上次进度" if zh else "Continue"
+		else:action="读取存档" if zh else "Load save"
+	return ("第 %d 天 · " % day if zh else "Day %d · " % day)+action
 
 func _restore_focus()->void:
 	if selected or not is_inside_tree():return
@@ -156,12 +166,15 @@ func _restore_focus()->void:
 			_highlight(day)
 			return
 	highlighted=0
+	if ink_tween:ink_tween.kill()
+	caption.hide()
 	caption.text=""
 	surface.set_shader_parameter("lift",0.0)
 
 func _highlight(day:int)->void:
 	if selected:return
-	caption.text=_day_label(day,buttons[day].disabled)
+	caption.show()
+	caption.text=buttons[day].accessibility_name
 	if highlighted==day:return
 	highlighted=day
 	if ink_tween:ink_tween.kill()

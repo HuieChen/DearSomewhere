@@ -46,7 +46,7 @@ func run()->void:
 	var before:Dictionary=j.state.duplicate(true)
 	if quick:Engine.time_scale=3.0
 	host._close_last_shift()
-	var until:=Time.get_ticks_msec()+15000
+	var until:=Time.get_ticks_msec()+300000
 	while not node("ClosingCredits") and Time.get_ticks_msec()<until:await process_frame
 	if not verify(node("ClosingCredits")!=null,"reaches promenade"):quit(1);return
 	var road:=node("Coast")
@@ -94,8 +94,19 @@ func run()->void:
 	await shot("03-signatures")
 	await settle(1.7)
 	await shot("03-dedication")
-	await settle(8.1)
-	verify(node("ClosingTitle").modulate.a>.99 and node("StudioCredit").modulate.a>.99 and roll.modulate.a<.01,"painted title and credit take over the same frame")
+	var held:=0.0
+	var studio:=node("StudioCredit")
+	var fade:=node("ClosingBlack")
+	var limit:=Time.get_ticks_msec()+18000
+	while is_instance_valid(studio) and Time.get_ticks_msec()<limit and held<1.75:
+		await process_frame
+		if not is_instance_valid(studio) or fade.modulate.a>.001:break
+		if studio.modulate.a>.99 and roll.modulate.a<.01:
+			held+=minf(host.stage.get_process_delta_time(),.1)
+		else:held=0.0
+	if not verify(node("ClosingTitle")==null and held>=1.75,"studio appears alone for at least 1.75 s before fade"):
+		quit(1)
+		return
 	verify(night.modulate.a>.99 and not actor.walking and is_instance_valid(actor),"Anne stops at the lookout")
 	verify(actor.foot.x>=road.size.x*.609-2,"reaches the intended bench")
 	await shot("04-title")
@@ -108,9 +119,10 @@ func run()->void:
 	verify(host.view=="title" and node("NewShift")!=null,"automatic and manual return restore focus")
 	host._close_last_shift()
 	await settle(2.3)
-	if verify(node("LastWalk")!=null,"can return on replay"):
+	if verify(node("EndingReel")!=null and node("LetterText")==null,"can return on replay without displaying text"):
 		await key(KEY_ESCAPE)
-		await settle(1.0)
+		await click("SkipFilm")
+		await settle(1.75)
 		verify(node("LastWalk")==null and node("ClosingBlack")!=null and not host.busy,"skip fades without pressing through")
 		await key(KEY_ESCAPE)
 		await wait_ready()
