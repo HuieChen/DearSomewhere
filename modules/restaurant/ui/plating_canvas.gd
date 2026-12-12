@@ -344,9 +344,10 @@ func _draw() -> void :
 		var trans: Transform2D = record.art.transform
 		var bounds := Rect2(trans*footprint[0],Vector2.ZERO)
 		for vertex in footprint: bounds = bounds.expand(trans*vertex)
-		var emphasis := .23 if selected==record.body and not render_only and mode=="move" else .14
-		var shade := Vector2(maxf(2.0,bounds.size.x*.43),maxf(1.5,bounds.size.y*.17))
-		var contact := bounds.get_center()+Vector2(2,bounds.size.y*.31)
+		var emphasis := .08 if selected==record.body and not render_only and mode=="move" else .055
+		var shade := Vector2(maxf(2.0,bounds.size.x*.36),maxf(1.5,bounds.size.y*.13))
+		var contact := bounds.get_center()+Vector2(1.5,bounds.size.y*.16)
+		_ellipse(contact,shade*1.16,Color(.25,.16,.09,emphasis*.55))
 		_ellipse(contact,shade,Color(.25,.16,.09,emphasis))
 
 func _ellipse(at: Vector2, r: Vector2, color: Color) -> void :
