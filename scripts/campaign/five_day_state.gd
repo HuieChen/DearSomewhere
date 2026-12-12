@@ -5,6 +5,7 @@ const CATALOG = "res://data/campaign/five_days.json"
 const FORMAT = "dear-somewhere-five-days"
 const Photos = preload("res://scripts/campaign/grandma_photos.gd")
 const MAX_BONE_QUANTITY := 9
+const TRIAL_MISMATCH := "味道还没对上，再看看菜摊记录，可以重新试做。"
 const OLD_RECIPE_STOCK := {"甜菜":"胡萝卜","柠檬":"蘑菇","罗勒":"西葫芦","盐":"土豆","面包":"洋葱"}
 # Explicit recipient acknowledgements. Buying/giving supplies and filing a
 # receipt are separate operations and must never imply delivery.
@@ -523,7 +524,7 @@ func validate(step:Dictionary,answer:Dictionary)->String:
             var selected:Array=answer.get("ingredients",[]).duplicate()
             var expected:Array=step.correct.duplicate()
             selected.sort();expected.sort()
-            if selected!=expected:return "味道还没对上，再看看菜摊记录，可以重新试做。"
+            if selected!=expected:return TRIAL_MISMATCH
             if answer.get("actions",[])!=step.actions:return "这一份还没有完成。"
         "listen":
             if not (step.get("can_keep",false) and answer.get("kept",false)==true):

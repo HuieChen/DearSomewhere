@@ -45,13 +45,15 @@ func _draw() -> void:
     draw_texture_rect(texture,fitted,false)
     if filled and role in ["pan","bowl"]:
         var center := fitted.position + fitted.size * (Vector2(.37,.44) if role == "pan" else Vector2(.5,.46))
-        var spacing := fitted.size.x * (.065 if role == "pan" else .09)
+        # Keep the same portion easy to recognise when served in the smaller bowl.
+        var span := fitted.size.x * (.40 if role == "pan" else .62)
+        var spacing := span / maxf(3.5,dish_ingredients.size()+.5)
         for index in dish_ingredients.size():
             var ingredient := FoodArt.food(dish_ingredients[index])
             if ingredient == null: continue
             var point := center + Vector2((index - (dish_ingredients.size()-1)*.5)*spacing, sin(index*2+.7)*spacing*.16)
             var section := Rect2(ingredient.get_size()*.27, ingredient.get_size()*.45)
-            var piece_size := section.size*(spacing*1.3/maxf(section.size.x,section.size.y))
+            var piece_size := section.size*(spacing*1.45/maxf(section.size.x,section.size.y))
             var angle := (index-1)*(.41 if stirred else .16)
             draw_set_transform(point,angle)
             draw_texture_rect_region(ingredient,Rect2(-piece_size*.5,piece_size),section)
