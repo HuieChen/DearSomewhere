@@ -32,6 +32,7 @@ func configure(value: Control, record: Dictionary) -> void:
     paper = Control.new()
     paper.name = "DeliveryReceiptPaper"
     UI.place(paper, self, CARD)
+    UI.reading_scale(paper, 1.18)
     _receipt_stock(paper, CARD.size)
     var title := UI.paper_heading(paper,_tr("已签收", "Delivered"), Rect2(115, 20, 493, 56), 34)
     title.name = "DeliveryHeading"
@@ -63,7 +64,7 @@ func configure(value: Control, record: Dictionary) -> void:
         recipient.add_theme_font_override("font",pen)
         recipient.add_theme_color_override("font_color",Color(str(writing.profile(signer)[2])))
         UI.contain_caption(recipient)
-    var proof := UI.body(paper, _local(record, "proof"), Rect2(311, 198, 348, 76), 22)
+    var proof := UI.body(paper, _local(record, "proof"), Rect2(311, 195, 376, 84), 22)
     proof.name = "DeliveryNextStep"
     proof.scroll_active = false
     proof.selection_enabled = false

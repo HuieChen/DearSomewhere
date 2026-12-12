@@ -6,7 +6,8 @@ const UI = preload("res://scripts/ui/paper_ui.gd")
 const INK_WIDTH := 1090.0 # Leave both rolled ends and the crease clear at 1600 x 900.
 const OPENING_QUOTE := {"zh": "等你来。", "en": "I’ll be waiting for you."}
 const EN_LINES: Array = [
-	["The corner bookshop smelled of rain and old paper.\nI’d read the first page and put the book back."],
+	["I finally understood why Grandma loved books.\nIn a few pages, I could glimpse someone’s whole life.",
+	 "In this vast universe, we’re as small as mayflies.\nAnd yet there’s a whole world in each of us."],
 	["In Solmere, every street led to the sea.\nWhen the lights went out, I walked home by its sound."],
 	["Sometimes I'd sit on the bed in the loft with a book.\nIt was the place I knew best, and the window looked straight out to sea.", "I'd read a while, look at the water,\nread again, and the afternoon just went."],
 	["On the hill we stood at the railing, hair in our eyes.", "“I’ll get there someday,” she said,\npointing out past the water."],
@@ -15,7 +16,8 @@ const EN_LINES: Array = [
 	["Years later, my hand on the post office desk,\nI couldn’t think how to start a letter.", "The window, the counter, the chair by the door.\nI picked up the paper and put it down again.", "Back at the old desk, my elbow settled into the worn groove\nand that was where I finally wrote something."]
 ]
 const ZH_LINES: Array = [
-	["街角书店里有股雨和旧纸的气味。\n我总把书翻到第一页，读完就放回去。"],
+	["我后来才懂，外婆为什么那么爱看书。\n短短几页，就能窥见一个人的一生。",
+	 "在浩瀚的宇宙里，我们像蜉蝣一样渺小。\n可每个人的一生，又都那么辽阔。"],
 	["索尔梅尔的街走到底都是海。\n灯一熄，我就听着海声往家走。"],
 	["有时我坐在阁楼的床上看书。\n那是我最熟悉的地方，窗子正对着海。", "我读一会儿，看看海，再读一会儿，下午就这么过去了。"],
 	["山坡上，我们站在栏杆边，风把头发吹进眼睛里。", "她朝海那边一指，\n“总有一天，我要去那儿。”"],
@@ -310,10 +312,10 @@ func _frame_memory(scene: int, duration: float) -> void:
 	_camera = create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	match scene:
 		0:
-			# From the shelves toward the reader by the counter.
+			# One uninterrupted move toward the book across both thoughts.
 			image.pivot_offset = Vector2(380, 370)
 			image.scale = Vector2.ONE
-			_camera.tween_property(image, "scale", Vector2.ONE * 1.105, duration)
+			_camera.tween_property(image, "scale", Vector2.ONE * 1.15, duration)
 		1:
 			# Open the frame back out from the reader to the pool of lamplight.
 			_camera.tween_property(image, "scale", Vector2.ONE * 1.022, duration)

@@ -13,11 +13,13 @@ const ROW_CHECK_X := 1153.5
 const ROW_TOP := [397.0,523.0,653.0]
 const HUD_SCALE := .372
 const HUD_INK := 18
-const HUD_PREFERRED_MIN_INK := 17
 const HUD_MIN_INK := 16
 const HUD_HEADING := 18
 const HUD_ROW_HEIGHT := 74.0
 const HUD_ROW_CENTERS := [433.0,557.0,689.0]
+# Insets in the supplied 1920px art. Keep a clear channel between ink and tick.
+const HUD_TEXT_LEFT := 783.0
+const HUD_TEXT_RIGHT := 1130.0
 const COMPLETION_INK := Color("396557")
 const CHECKLIST_INK := 22
 const ROW_LABEL_WIDTH := 335.0
@@ -38,6 +40,7 @@ class TaskPreview extends TextureButton:
     var tick:Control
     var transition:Tween
     var day:=0
+    var condensed:FontVariation
 
     func show_current(current_day:int)->void:
         if day!=current_day:
@@ -90,28 +93,40 @@ class TaskPreview extends TextureButton:
         _ink_opacity(1.0)
         var sample:=rows[0]
         var points:=HUD_INK
-        var fewest_lines:=0
+        var face:Font=UI.ACTION_FONT
+        var locale:String=campaign.host.preferences.values.language
         var layout:=TextParagraph.new()
         layout.width=sample.size.x-2.0
         layout.break_flags=TextServer.BREAK_MANDATORY|TextServer.BREAK_WORD_BOUND|TextServer.BREAK_ADAPTIVE
+        # DynaPuff has a drawn width axis. Use it only when it saves a row.
+        # A deliberate break (place / action) is never collapsed.
+        var goal:=task.count("\n")+1
+        var fewest:=task.length()+2
+        var faces:Array[Font]=[UI.ACTION_FONT]
+        if locale=="en":
+            if condensed==null:
+                condensed=UI.ACTION_FONT.duplicate() as FontVariation
+                var axes:=condensed.variation_opentype.duplicate()
+                axes[0x77647468]=82.0 # OpenType wdth
+                condensed.variation_opentype=axes
+            faces.append(condensed)
         for candidate in range(HUD_INK,HUD_MIN_INK-1,-1):
-            sample.add_theme_font_size_override("font_size",candidate)
-            var available_lines:=2 if 2.0*sample.get_line_height()<=sample.size.y else 1
-            _shape(layout,task,candidate)
-            var count:=layout.get_line_count()
-            if count<=rows.size()*available_lines and (fewest_lines==0 or count<fewest_lines):
-                points=candidate
-                fewest_lines=count
-            if count<=1 or (candidate<=HUD_PREFERRED_MIN_INK and fewest_lines>0):
-                break
-            if candidate==HUD_MIN_INK and fewest_lines==0:
-                points=candidate
-        _shape(layout,task,points)
+            for font:Font in faces:
+                _shape(layout,task,candidate,font,locale)
+                if layout.get_line_count()<fewest:
+                    points=candidate
+                    face=font
+                    fewest=layout.get_line_count()
+                if fewest<=goal:break
+            if fewest<=goal:break
+        _shape(layout,task,points,face,locale)
+        sample.add_theme_font_override("font",face)
         sample.add_theme_font_size_override("font_size",points)
         var lines_per_row:=2 if 2.0*sample.get_line_height()<=sample.size.y else 1
         var capacity:=rows.size()*lines_per_row
         for i in rows.size():
             var label:=rows[i]
+            label.add_theme_font_override("font",face)
             label.add_theme_font_size_override("font_size",points)
             label.add_theme_color_override("font_color",COMPLETION_INK if checked else Color("604838"))
             var lines:=PackedStringArray()
@@ -119,15 +134,15 @@ class TaskPreview extends TextureButton:
                 var span:=layout.get_line_range(index)
                 var line:=task.substr(span.x,span.y-span.x).strip_edges()
                 if index==capacity-1 and layout.get_line_count()>capacity:
-                    while not line.is_empty() and UI.ACTION_FONT.get_string_size(line+"…",HORIZONTAL_ALIGNMENT_LEFT,-1,points).x>layout.width:
+                    while not line.is_empty() and face.get_string_size(line+"…",HORIZONTAL_ALIGNMENT_LEFT,-1,points).x>layout.width:
                         line=line.left(line.length()-1).strip_edges()
                     line+="…"
                 lines.append(line)
             label.text="\n".join(lines)
 
-    func _shape(layout:TextParagraph,task:String,points:int)->void:
+    func _shape(layout:TextParagraph,task:String,points:int,face:Font,locale:String)->void:
         layout.clear()
-        layout.add_string(task,UI.ACTION_FONT,points,campaign.host.preferences.values.language)
+        layout.add_string(task,face,points,locale)
 
 static func texture(kind:String)->Texture2D:
     if stock.has(kind):return stock[kind]
@@ -173,13 +188,13 @@ static func mount(bar:Control,campaign:Node)->void:
     button.stretch_mode=TextureButton.STRETCH_KEEP_ASPECT_CENTERED
     button.texture_click_mask=clipped_mask
     UI.place(button,bar,Rect2(Vector2(36,124),art.get_size()*HUD_SCALE))
-    var row:=Rect2((Vector2(759,321)-REGIONS.clipped.position)*HUD_SCALE,Vector2(372,70)*HUD_SCALE)
+    var row:=Rect2((Vector2(789,334)-REGIONS.clipped.position)*HUD_SCALE,Vector2(372,54)*HUD_SCALE)
     var caption:=UI.paper_heading(button,"",row,HUD_HEADING)
     caption.name="TaskCaption"
     UI.contain_caption(caption)
     caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
     for i in ROW_CHECK_Y.size():
-        var box:=Rect2(795,HUD_ROW_CENTERS[i]-HUD_ROW_HEIGHT*.5,ROW_LABEL_WIDTH,HUD_ROW_HEIGHT)
+        var box:=Rect2(HUD_TEXT_LEFT,HUD_ROW_CENTERS[i]-HUD_ROW_HEIGHT*.5,HUD_TEXT_RIGHT-HUD_TEXT_LEFT,HUD_ROW_HEIGHT)
         var line:=UI.label(button,"",Rect2((box.position-REGIONS.clipped.position)*HUD_SCALE,box.size*HUD_SCALE),HUD_INK,Color("604838"))
         line.name="TaskPreview%d"%i
         line.mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -330,7 +345,10 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
             pick.add_theme_stylebox_override("focus",UI.ink_focus(Color("8d68412b")))
             pick.add_theme_stylebox_override("hover",UI.ink_focus(Color("8d684119")))
             pick.pressed.connect(host._bag.bind(mail_ids[entry],true,true))
-    var title:=UI.paper_heading(paper,"",Rect2(Vector2(777 if page_count>1 else 808,344)-region.position,Vector2(222 if page_count>1 else 293,43)),28)
+    # Keep the printed title, navigation and close tab in separate columns.
+    var title_box:=Rect2(760,342,206,44) if page_count>1 else Rect2(808,342,293,44)
+    title_box.position-=region.position
+    var title:=UI.paper_heading(paper,"",title_box,26 if page_count>1 else 28)
     title.name="TaskSlipHeading"
     UI.contain_caption(title)
     title.text=host._tr("第 %d 天 · 任务","Day %d · Tasks")%int(journey.state.day)
@@ -344,7 +362,7 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
         tally.text=host._tr("已办 %d 件","%d done")%marks.size()
     title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
     title.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-    var close:=UI.tool_close(paper,Vector2(1144,319)-region.position,host._dismiss_modal.bind(true))
+    var close:=UI.tool_close(paper,Vector2(1136,320)-region.position,host._dismiss_modal.bind(true))
     close.name="CloseTaskSlip"
     close.accessibility_name=host._tr("合上任务单","Put the task slip away")
     var current:Dictionary=journey.current_step()
@@ -364,20 +382,20 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
     notes.name="OpenMailRecords"
     notes.accessibility_name=host._tr("随信手记","Field notes")
     if page_count>1:
-        var nav:=Vector2(997,344)-region.position
-        var prev:=UI.ink_action(paper,"◀",Rect2(nav,Vector2(45,42)),_show_page.bind(campaign,root,page_index-1,false))
+        var nav:=Vector2(974,340)-region.position
+        var prev:=UI.ink_action(paper,"◀",Rect2(nav,Vector2(45,46)),_show_page.bind(campaign,root,page_index-1,false))
         prev.name="PreviousTaskPage"
         prev.accessibility_name=host._tr("上一页","Previous page")
         prev.disabled=page_index==0
         _page_shortcut(prev,KEY_PAGEUP)
-        var count:=UI.label(paper,"",Rect2(nav+Vector2(42,0),Vector2(58,42)),18)
+        var count:=UI.label(paper,"",Rect2(nav+Vector2(49,0),Vector2(54,46)),18)
         count.add_theme_font_override("font",UI.ACTION_FONT)
         UI.contain_caption(count)
         count.text="%d / %d"%[page_index+1,page_count]
         count.name="TaskPageNumber"
         count.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
         count.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-        var next:=UI.ink_action(paper,"▶",Rect2(nav+Vector2(100,0),Vector2(45,42)),_show_page.bind(campaign,root,page_index+1))
+        var next:=UI.ink_action(paper,"▶",Rect2(nav+Vector2(107,0),Vector2(45,46)),_show_page.bind(campaign,root,page_index+1))
         next.name="NextTaskPage"
         next.accessibility_name=host._tr("下一页","Next page")
         next.disabled=page_index+1==page_count

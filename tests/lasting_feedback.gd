@@ -7,7 +7,7 @@ func run()->void:
 	var english:="--english" in OS.get_cmdline_user_args()
 	root.unfocusable=true
 	root.content_scale_size=Vector2i(1600,900)
-	root.size=Vector2i(1280,720) if english else Vector2i(1600,900)
+	root.size=Vector2i(960,540)
 	host=Host.new()
 	host.allow_display_changes=false
 	root.add_child(host)
@@ -33,6 +33,11 @@ func run()->void:
 		verify(tick.visible and is_zero_approx(float(tick.get_meta("ink_fraction",1.0))),"mark starts at the pen, day %d"%day)
 		await settle(.32)
 		verify(tick.visible and is_equal_approx(float(tick.get_meta("ink_fraction",0.0)),1.0),"ink complete, day %d"%day)
+		var first:=node("TaskPreview0") as Label
+		verify(first.text==campaign.task_hud_checks.front() and node("TaskPreview1").text.is_empty(),"one short action stays next to one check, day %d"%day)
+		var extent:=first.get_theme_font("font").get_string_size(first.text,HORIZONTAL_ALIGNMENT_LEFT,-1,first.get_theme_font_size("font_size"))
+		verify(extent.x<=first.size.x and first.get_rect().end.x+3.0<=tick.position.x,"text and tick have separate columns, day %d"%day)
+		verify(node("TaskCaption").get_rect().end.y<=first.position.y,"heading clears current action, day %d"%day)
 		if day==1:await shot("ink")
 		verify(j.save_with_mark(mark) and campaign.task_hud_checks.size()==1,"no repeat for same action on day %d"%day)
 		await settle(.88)
@@ -54,6 +59,15 @@ func run()->void:
 	verify(signer.visible_ratio==1.0 and signer.text==("Xiaoliu" if english else "周晓六") and sheet.stamped,"signature before stamp")
 	verify(node("NanxingPawPrint")==null and sheet.mark.modulate.a>.95,"a human signature has no paw")
 	await shot("signature")
+	var bounds:Rect2=sheet.paper.get_global_rect()
+	verify(bounds.size.x>=850.0 and bounds.get_center().distance_to(Vector2(800,450))<1.0,"receipt grows around its centre at 960")
+	var proof:=node("DeliveryNextStep") as RichTextLabel
+	verify(proof.get_content_height()<=proof.size.y and signer.get_rect().end.y+6<=proof.position.y,"readable space below signature")
+	verify(proof.get_rect().end.y+8<=node("DeliveryContinue").position.y,"proof clears the keep action")
+	root.size=Vector2i(1600,900)
+	await settle(.12)
+	verify(sheet.paper.scale.is_equal_approx(Vector2.ONE),"receipt returns to original size on resize")
+	await shot("signature-full")
 	await settle(.75)
 	verify(campaign.task_hud_checks.size()==1 and tick.visible,"unseen check is paused behind receipt")
 	host._close()
@@ -63,5 +77,31 @@ func run()->void:
 	campaign._refresh_task_caption()
 	verify(not tick.visible and campaign.task_hud_checks.is_empty(),"no previous language left after switching")
 	verify(j.state.task_marks["5"].size()==2,"view changes do not discard saved history")
+	host.preferences.values.language="en" if english else "zh"
+	root.size=Vector2i(960,540)
+	await settle(.12)
+	# Inspect the authored text of every receipt without granting another delivery.
+	for token:String in j.DELIVERY_MILESTONES:
+		var record:Dictionary=j.DELIVERY_MILESTONES[token].duplicate()
+		record.token=token
+		var page:=Receipt.new()
+		host._overlay(false,0.0).add_child(page)
+		page.size=Vector2(1600,900)
+		page.configure(host,record)
+		await settle(.36)
+		var field:=page.paper.get_node("DeliveryNextStep") as RichTextLabel
+		var nameplate:=page.paper.get_node("DeliveryRecipient") as Label
+		var pen:=nameplate.get_theme_font("font")
+		var width:=pen.get_string_size(nameplate.text,HORIZONTAL_ALIGNMENT_LEFT,-1,nameplate.get_theme_font_size("font_size")).x
+		verify(width<=nameplate.size.x and nameplate.get_rect().end.y<field.position.y,"signature fits "+token)
+		verify(field.get_content_height()<=field.size.y and not field.scroll_active,"proof fits "+token)
+		if token=="offer:1" and not english:
+			verify(field.get_line_count()==1,"keep the last word of Xiaoliu’s receipt together")
+		if token=="mayor:4":
+			var paw:=page.paper.get_node("NanxingPawPrint") as Control
+			verify(nameplate.get_rect().end.x+10<paw.position.x,"paw leaves room for the signer")
+		await shot("receipt-"+token.get_slice(":",0))
+		host._close()
+		await process_frame
 	print("LASTING_FEEDBACK checks=%d failures=%d"%[checks,errors.size()])
 	quit(0 if errors.is_empty() else 1)
