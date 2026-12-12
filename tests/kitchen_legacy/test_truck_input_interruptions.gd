@@ -98,8 +98,8 @@ func run() -> void:
 	mouse(Vector2(680, 510), false)
 	check(world._held == moving_food and world._pending_drop and world.held_grip.target == committed_target,
 		"clicking elsewhere on the counter keeps the original destination")
-	mouse(world.get_station_position("trash"), true)
-	mouse(world.get_station_position("trash"), false)
+	mouse(game._clear_action.get_global_rect().get_center(), true)
+	mouse(game._clear_action.get_global_rect().get_center(), false)
 	check(world._held == moving_food and world._pending_drop and world.held_grip.target == committed_target,
 		"the cleanup button cannot discard food still travelling to its drop point")
 	game._show_pause()
@@ -193,7 +193,47 @@ func run() -> void:
 		check(world.pan.local_point(world.held_grip.target).y <= 471 and not world._squeezing, "aiming a bottle clears the pan rim before a squeeze")
 	else:
 		check(false,"mustard available for the physical shelf and pan check")
-	world.discard_held()
+	var clear_at: Vector2 = game._clear_action.get_global_rect().get_center()
+	world.audio.muted = false
+	if is_instance_valid(bottle):
+		bottle.set_meta("remaining_ml", 67.5)
+		mouse(clear_at, true)
+		mouse(clear_at, false)
+		check(game._stock_bodies.get("mustard") == bottle and world._held == null, "the paper tab puts a partly used bottle back instead of destroying it")
+		game._take_ingredient(game._definition("mustard"))
+		check(world._held == bottle and is_equal_approx(bottle.get_meta("remaining_ml"), 67.5), "the retrieved bottle has the same remaining amount")
+		if is_instance_valid(world._held):
+			world._held.position = Vector2(840, 400)
+			world.drop_held(false, false)
+	game._take_ingredient(game._definition("onion"))
+	var serving: RigidBody2D = world._held
+	if is_instance_valid(serving):
+		serving.set_meta("cut", true)
+		world.begin_food_drag(serving.position)
+		mouse(clear_at, false)
+		check(serving.is_queued_for_deletion() and not game._stock.get("onion", true), "discarding a prepared portion does not replenish the ingredient")
+		check(world.audio._last_effect.has("drop"), "discard plays a drop sound")
+		check(not egg.is_queued_for_deletion() and world._held == null and not world._pending_drop, "discarding one portion leaves the rest of the meal intact")
+	else: check(false, "an onion is available for a discard")
+	await process_frame
+	mouse(clear_at, true)
+	await create_timer(.90).timeout
+	game._truck_cleanup.notification(Node.NOTIFICATION_WM_WINDOW_FOCUS_OUT)
+	mouse(clear_at, false)
+	check(is_instance_valid(egg) and not egg.is_queued_for_deletion() and not game.session.dish.is_empty(), "losing focus before release keeps a meal even after a long hold")
+	world.pan.faucet_on = true
+	game._change_heat("low")
+	var wipe_time := Time.get_ticks_msec()
+	mouse(clear_at, true)
+	await create_timer(.90).timeout
+	mouse(clear_at, false)
+	await process_frame
+	check(not is_instance_valid(egg) and game.session.dish.is_empty() and world._foods.get_child_count() == 0, "deliberate clear removes prepared food and resets the dish")
+	check(not world.pan.faucet_on and not game.session.heating, "the cleared worktop does not start flooding again")
+	check(int(world.audio._last_effect.get("wipe", -1)) >= wipe_time, "only a committed clear plays the wipe")
+	world.audio.muted = true
+	check(game._stock_bodies.get("mustard") == bottle and is_instance_valid(bottle) and is_equal_approx(bottle.get_meta("remaining_ml"), 67.5), "clearing the whole counter puts the bottle away without refilling it")
+	check(not game._stock.get("egg", true) and not game._stock.get("onion", true), "an opened egg and discarded food stay consumed")
 	tool.dock()
 	tool.take(tool.to_global(Vector2(-24,0)))
 	var pan_origin: Vector2 = world.pan.rigid.position

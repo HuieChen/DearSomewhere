@@ -48,6 +48,7 @@ var _fire_buttons: Dictionary = {}
 var _stove_knob: Control
 var _stove_caption: Label
 var _clear_action: Button
+var _truck_cleanup: Control
 var _recipe_action: Button
 var _serve_action: Button
 var _order_paper: Control
@@ -264,6 +265,7 @@ func _unhandled_input(event: InputEvent) -> void :
 
 func release_pointer_gesture(keep_placement := false) -> bool:
 	if modal.visible: return false
+	if is_instance_valid(_truck_cleanup) and _truck_cleanup.cancel(): return true
 	if is_instance_valid(truck_room) and is_instance_valid(truck_room.pending_slot):
 		truck_room.pending_slot = null
 		return true
@@ -351,13 +353,18 @@ func _build_ui() -> void :
 	hud.add_child(_recipe_stand)
 	if not _recipe_stand.defer_preview:
 		_refresh_recipe_stand()
-	var trash: = _dock_button(hud, "丢弃 / 清理台面", func():
-		if world._pending_drop: return
-		if is_instance_valid(world._held): world.discard_held()
-		else: _interact("trash"), 208)
-	trash.position = Vector2(1352, 832)
-	trash.position.x = minf(trash.position.x,1572.0-trash.custom_minimum_size.x)
-	_clear_action = trash
+	if context.get("food_truck", false):
+		_clear_action = _dock_button(hud, "按住清空台面", Callable(), 220)
+		_truck_cleanup = preload("res://modules/restaurant/ui/truck_cleanup.gd").new()
+		_clear_action.add_child(_truck_cleanup)
+		_truck_cleanup.setup(self, _clear_action)
+		world.counter_drop_handler = _truck_cleanup.try_drop
+	else:
+		_clear_action = _dock_button(hud, "丢弃 / 清理台面", func():
+			if world._pending_drop: return
+			if is_instance_valid(world._held): world.discard_held()
+			else: _interact("trash"), 208)
+	_clear_action.position = Vector2(minf(1352, 1572.0 - _clear_action.custom_minimum_size.x), 853 if context.get("food_truck", false) else 832)
 	if context.get("food_truck", false):
 		_order_paper = make_truck_note(hud, Rect2(1300, 20, 211, 237), 5)
 	else:
@@ -557,6 +564,7 @@ func _row(parent: Node) -> HBoxContainer:
 	return row
 
 func _open_modal(kind: String, title: String, width: float = 800, translate_title := true) -> void :
+	if is_instance_valid(_truck_cleanup): _truck_cleanup.cancel()
 	_clear_guest_conversation()
 	var old_counter := modal.get_node_or_null("PlatingCounter")
 	if old_counter:
@@ -859,16 +867,28 @@ func _interact(action: String, payload: String = "") -> void :
 		"serve": _serve()
 		"talk": _ask_guest()
 		"trash":
+			if is_instance_valid(_truck_cleanup) and is_instance_valid(world._held): return
 			if is_instance_valid(world.truck_burner) and world.truck_burner.charred:
 				if session.heating:
 					_notify("先关火，再清理这辆碳烤餐车。")
 					return
 				world.truck_burner.clear_charcoal()
+			if is_instance_valid(_truck_cleanup):
+				# Keep the actual unprepared items, including partly used bottles.
+				# Never refill a consumed slot or put a dish back in the fridge.
+				for body: RigidBody2D in world._foods.get_children():
+					if _can_put_away(body):
+						_store_body(body)
+						if is_instance_valid(storage_display): storage_display.set_available(str(body.get_meta("id")), true)
+				if session.heating: _change_heat("off")
+				world.pan.faucet_on = false
+				world.audio.play_effect("wipe", .75)
 			session.clear_dish()
 			world.clear_workspace()
 			_food_by_physics.clear()
 			recipe_guide.reset()
-			_notify("已清理锅、盘和台面上的食材与洒漏。")
+			last_model_notice = session.last_notice
+			_notify("台面清好了，没用过的食材已放回去。" if is_instance_valid(_truck_cleanup) else "已清理锅、盘和台面上的食材与洒漏。")
 		"cookbook": _show_cookbook()
 		"poster": _show_poster()
 		"notice": _notify(payload)
@@ -1154,6 +1174,7 @@ func _take_ingredient(entry: Dictionary, press_position := Vector2.INF, source_v
 			hud.show()
 			world.set_controls_enabled(true)
 		_stock[id] = false
+		if is_instance_valid(_truck_cleanup): _truck_cleanup.refresh_caption()
 		if is_instance_valid(storage_display):
 			storage_display.reveal_ingredient(id)
 			storage_display.set_available(id, false)
@@ -1179,8 +1200,14 @@ func _take_ingredient(entry: Dictionary, press_position := Vector2.INF, source_v
 			_notify("先把手里的物品放到台面。台面最多保留 64 个实体。")
 
 func _can_restock(body: RigidBody2D) -> bool:
+	if body.has_meta("confetti_piece") or body.get_meta("overflow", false): return false
 	if body.get_meta("egg_opening", false) or body.get_meta("thermal", {}).get("egg_opened", false): return false
 	return not (body.get_meta("cut", false) or body.get_meta("dispensed", false) or float(body.get_meta("saved_heat", 0.0)) > 0.0 or float(body.get_meta("surface_sauce", {}).get("volume_ml", 0.0)) > 0.0)
+
+func _can_put_away(body: RigidBody2D) -> bool:
+	if body.is_queued_for_deletion() or body.get_meta("enrolled", false) or body.get_meta("plated", false): return false
+	if body.get_meta("container_location", "worktop") != "worktop": return false
+	return not bool(_stock.get(str(body.get_meta("id", "")), true)) and _can_restock(body)
 
 func _return_to_storage(body: RigidBody2D, selected_slot:bool=false) -> bool:
 	var id := str(body.get_meta("id", ""))
@@ -1202,6 +1229,15 @@ func _return_to_storage(body: RigidBody2D, selected_slot:bool=false) -> bool:
 		world.held_grip.release()
 		world._held = null
 	world._sync_held_foreground()
+	_store_body(body)
+	if is_instance_valid(storage_display): storage_display.settle_item(id, seating_view)
+	world.held_changed.emit("")
+	_notify("已放回%s，保留原来的物品和余量。" % body.get_meta("title", "物品"))
+	return true
+
+func _store_body(body: RigidBody2D) -> void:
+	var id := str(body.get_meta("id"))
+	body.stop_board_settle()
 	body.freeze = true
 	body.collision_layer = 0
 	body.collision_mask = 0
@@ -1209,10 +1245,6 @@ func _return_to_storage(body: RigidBody2D, selected_slot:bool=false) -> bool:
 	body.reparent(self)
 	_stock_bodies[id] = body
 	_stock[id] = true
-	if is_instance_valid(storage_display): storage_display.settle_item(id, seating_view)
-	world.held_changed.emit("")
-	_notify("已放回%s，保留原来的物品和余量。" % body.get_meta("title", "物品"))
-	return true
 
 func _plating_bottle(id: String) -> RigidBody2D:
 	for body in world._foods.get_children():

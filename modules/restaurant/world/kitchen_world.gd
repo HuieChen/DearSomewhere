@@ -43,6 +43,7 @@ var _time: = 0.0
 var _focus: = ""
 var _dragging: = false
 var storage_return_handler: Callable
+var counter_drop_handler: Callable
 const PAN_CAPACITY_ML := 1500.0
 const SINK_HOLD_ML := 1200.0
 const KITCHEN_FLOOD_ML := 7800.0
@@ -188,6 +189,7 @@ func _ready() -> void :
 	if backdrop_script != null:
 		_stations.erase("pantry") # The truck uses its painted cupboards and inventory button.
 		_stations.erase("talk") # In the truck, the guest's order is on the window note.
+		_stations.erase("trash") # Only the visible paper tab owns cleanup, including keyboard input.
 		_backdrop.minute = int(backdrop_context.get("minute",540))
 		_backdrop.locale = str(backdrop_context.get("locale","zh"))
 	_backdrop.z_index = -5
@@ -567,6 +569,15 @@ func _input(event: InputEvent) -> void :
 			get_viewport().set_input_as_handled()
 			return
 		if _dragging:
+			if event.canceled:
+				_finish_food_drag(true)
+				get_viewport().set_input_as_handled()
+				return
+			# Test the release itself. The physical hand stops at the counter's
+			# edge, above the tab, and may still be catching up with the pointer.
+			if counter_drop_handler.is_valid() and counter_drop_handler.call(event.position):
+				get_viewport().set_input_as_handled()
+				return
 			_move_dragged_food(get_global_transform_with_canvas().affine_inverse() * event.position)
 			_finish_food_drag()
 			get_viewport().set_input_as_handled()
@@ -616,7 +627,7 @@ func _unhandled_input(event: InputEvent) -> void :
 					_begin_squeezing()
 					get_viewport().set_input_as_handled()
 					return
-				elif _stations.trash.has_point(held_pointer):
+				elif _stations.has("trash") and _stations.trash.has_point(held_pointer):
 					discard_held()
 				else:
 					# Click-carried bottles need the same retained release destination
