@@ -37,6 +37,7 @@ const STORAGE_FOOTER_Y := 872.0
 var kitchen: Node
 var canvas: Control
 var window_note: Control
+var counter_only: Array[Control] = []
 var flame: Node2D
 var cupboard_entry: Button
 var fridge_entry: Button
@@ -273,9 +274,10 @@ func _ready()->void:
 	fridge_entry.set_hint(room, FRIDGE_DOOR, Rect2(1564,419,12,120))
 	fridge_name = object_caption(fridge_entry, words("冰箱", "Fridge"), Rect2(24, 174, 132, 46))
 	fridge_name.name = "FridgeName"
-	area(canvas,"UtensilCup",words("拿锅铲","Pick up the spatula"),Table.VIEW * Rect2(68,585,106,76),prep.bind("spatula"))
+	var cup:=area(canvas,"UtensilCup",words("拿锅铲","Pick up the spatula"),Table.VIEW * Rect2(68,585,106,76),prep.bind("spatula"))
 	var burner := picture(canvas, Art.texture("burner"), Table.VIEW * BURNER_RECT)
 	burner.name="GasRange"
+	counter_only.assign([ticket,window_note,cup,burner])
 	var burner_controller := preload("res://modules/restaurant/world/truck_burner.gd").new()
 	burner_controller.world = kitchen.world
 	kitchen.world.truck_burner = burner_controller
@@ -399,6 +401,8 @@ func refresh()->void:
 	cupboard_entry.size.y=128 if station=="room" else 478
 	cupboard_entry.get_node("ShelfName").visible=station=="room"
 	table.sync()
+	for item in counter_only:
+		item.visible=table.visible
 
 func refresh_guest() -> void:
 	if not is_instance_valid(window_guest): return

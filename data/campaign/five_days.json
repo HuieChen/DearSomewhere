@@ -4038,8 +4038,8 @@
             },
             {
               "speaker": "Rae",
-              "zh": "那就放在手边吧。我也常常听完一面，又倒回去。",
-              "en": "Keep it close, then. I used to play a whole side and wind it right back."
+              "zh": "我每次听到这儿，都要倒回去一点。",
+              "en": "I always wind it back a little when I get to that part."
             },
             {
               "speaker": "Rae",
@@ -4183,8 +4183,8 @@
           "title_en": "Crossed-out dates",
           "room_hint": "右边墙上那张纸，有几个日期划掉了。",
           "room_hint_en": "Some dates are crossed out on the paper on the right-hand wall.",
-          "text": "这几天都划掉了，偏偏留了个周四。Arthur 说他周四在棋摊。我忘了问，你下棋爱不爱悔棋。",
-          "text_en": "You crossed out all these dates but left Thursday. Arthur plays chess then. I forgot to ask if you ever took a move back."
+          "text": "这几天都划掉了，偏偏留了个周四。Arthur 说他周四在棋摊。我忘了问他，外婆下棋爱不爱悔棋。",
+          "text_en": "You crossed out all these dates but left Thursday. Arthur plays chess then. I forgot to ask him if you ever took a move back."
         }
       ]
     },

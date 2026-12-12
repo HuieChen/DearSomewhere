@@ -62,9 +62,10 @@ func run()->void:
 		check(game.toast_time<=left and game.toast_label.visible,"same warning cannot restart its timer")
 	await press_control(view,room.fridge_entry)
 	check(room.station=="fridge","open fridge on the right")
+	check(room.counter_only.all(func(control):return not control.visible),"counter targets stay behind the fridge")
 	await shot_worktop("fridge")
 	await press_control(view,room.back)
-	check(room.station=="room" and room.table.visible,"back from storage restores the work area")
+	check(room.station=="room" and room.table.visible and room.counter_only.all(func(control):return control.visible),"back from storage restores the work area")
 	view.queue_free()
 	await process_frame
 	host.queue_free()
