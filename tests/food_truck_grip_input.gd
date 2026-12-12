@@ -52,6 +52,7 @@ func exercise_grip(view: Control) -> void:
 	await pointer(view,board,"up")
 	await create_timer(.9).timeout
 	check(food.get_meta("on_board",false) and food.freeze, "the same carrot rests on the board")
+	check(not game.toast_label.visible or game.toast_label.text != game._word("点台面放下。"), "the placement instruction disappears on landing")
 	if not food.get_meta("on_board",false): return
 	var contact := exposed_point(w,food)
 	check(contact.is_finite(), "a visible off-centre grip exists")
@@ -161,6 +162,7 @@ func exercise_fridge(view: Control) -> void:
 	check(world._foods.get_child_count()==count+1 and not game._stock.zucchini, "only one physical vegetable leaves stock")
 	await press_control(view,game._clear_action)
 	check(game._stock_bodies.get("zucchini")==veg and world._held==null, "the paper tab returns that same vegetable")
+	check(game.toast_label.visible and game.toast_label.text != game._word("点台面放下。"), "return feedback remains after the grip ends")
 	await press_control(view,room.canvas.get_node("OpenFridge"))
 	await pointer(view,start,"down")
 	await pointer(view,start+Vector2(12,0),"move")
@@ -174,6 +176,7 @@ func exercise_fridge(view: Control) -> void:
 	await pointer(view,board,"up")
 	await create_timer(1.3).timeout
 	check(veg.get_meta("on_board",false) and world._held==null and not game._stock.zucchini and world._foods.get_child_count()==count+1, "no-motion fast drag from the fridge places one original on the board")
+	check(not game.toast_label.visible or game.toast_label.text != game._word("点台面放下。"), "fast drag also clears the stale placement instruction")
 	await capture_pan("quick-shelf-drop")
 
 func exposed_point(world, body: RigidBody2D) -> Vector2:

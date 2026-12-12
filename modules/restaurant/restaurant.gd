@@ -58,6 +58,7 @@ var customer_mood_icon: Control
 var heat_guide: Control
 var toast_label: Label
 var toast_time: float = 0.0
+var _toast_for_held := false
 var last_customer: String = ""
 var last_model_notice: String = ""
 var _result_emitted: bool = false
@@ -156,10 +157,13 @@ func _ready() -> void :
 		if is_instance_valid(storage_display):
 			storage_display.set_carried_slot(str(world._held.get_meta("id")) if is_instance_valid(world._held) else "")
 		if not title.is_empty() and not session.first_dish_pending:
-			_notify("手中：" + title + "。松手或点击台面放下。")
-		elif is_instance_valid(toast_label) and (toast_label.text.begins_with("手中：") or toast_label.text.begins_with("Holding ")):
+			_notify("手中：" + title + "。松手或点击台面放下。", true)
+		elif _toast_for_held:
+			# Releasing a grip ends its instruction in either language. A newer
+			# message about the meal, heat or stock must survive that release.
+			_toast_for_held = false
 			toast_time = 0
-			toast_label.visible = false)
+			_sync_footer())
 	if world.has_signal("food_entered_pan"):
 		world.food_entered_pan.connect(_food_entered)
 	if world.has_signal("food_removed_from_pan"):
@@ -838,8 +842,9 @@ func _sync_footer() -> void:
 			instruction_bar.size.x=clampf(ceilf(width)+48,108,active.size.x+36)
 			instruction_bar.position.x=active.position.x+(active.size.x-instruction_bar.size.x)*.5
 
-func _notify(message: String) -> void :
+func _notify(message: String, while_held := false) -> void :
 	if is_instance_valid(toast_label):
+		_toast_for_held = while_held
 		toast_label.text = _word(message)
 		toast_time = 4.2
 		_sync_footer()
@@ -1190,9 +1195,9 @@ func _take_ingredient(entry: Dictionary, press_position := Vector2.INF, source_v
 		elif press_position != Vector2.INF and is_instance_valid(storage_display):
 			world.start_storage_lift(storage_display.pickup_view(id))
 		if not world.get_dispense_mode(entry).is_empty():
-			_notify(world.ingredient_operation_hint(entry))
+			_notify(world.ingredient_operation_hint(entry), true)
 		else:
-			_notify("点台面放下。")
+			_notify("点台面放下。", true)
 	else:
 		if modal.visible:
 			_text("请先把手里的物品放下；台面最多保留 64 个实体。", 17, ACCENT)
