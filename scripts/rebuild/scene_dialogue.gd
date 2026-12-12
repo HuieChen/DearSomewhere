@@ -129,10 +129,52 @@ func _advance_managed()->void:
 	if line.is_empty():finish();return
 	set_meta("chef_page",int(line.index))
 	set_line(str(line.speaker),str(line.text))
+var _reaction:AudioStreamPlayer
+var _last_reaction:=-3000
+var _pending_sound:=""
+var _reaction_bus:Node
+var _heard_lines:Dictionary={}
+var _emphasis:Tween
+
+func direct_page(page:Dictionary,sound:Node,replay:=false)->void:
+	_pending_sound=""
+	if is_instance_valid(_reaction):_reaction.stop()
+	var beat:Array=page.get("beat",["neutral",""])
+	var mood:String=beat[0]
+	var changed:bool=get_meta("emotion","")!=mood
+	set_meta("emotion",mood)
+	var id:String=page.get("line_id","")
+	if replay or not changed or beat[1]=="" or page.get("part",0)!=0 or _heard_lines.has(id):return
+	_heard_lines[id]=true
+	# Let the question finish before the dog answers. Jumping ahead drops the cue.
+	if sound.muted or sound.get_volumes().effects<=0:return
+	_pending_sound=beat[1]
+	_reaction_bus=sound
+
+func _play_reaction()->void:
+	var file:=_pending_sound
+	_pending_sound=""
+	var sound:=_reaction_bus
+	if not is_instance_valid(sound) or _closing or not is_visible_in_tree():return
+	var skim:=get_node_or_null("DialogueSkim")
+	if skim and skim.is_processing():return
+	if Time.get_ticks_msec()-_last_reaction<1800 or sound.muted or sound.get_volumes().effects<=0:return
+	if not is_instance_valid(_reaction):
+		_reaction=AudioStreamPlayer.new()
+		_reaction.bus=sound.SFX_BUS
+		add_child(_reaction)
+	_reaction.stream=sound._stream(file)
+	if not _reaction.stream:return
+	_reaction.volume_db=-21
+	_reaction.play()
+	_last_reaction=Time.get_ticks_msec()
+
 func _speaker_emphasis()->void:
 	var player_speaks:=_speaker in ["你","You","主角",Cast.PLAYER_NAME]
 	if not is_instance_valid(_left_portrait) and not is_instance_valid(_right_portrait):return
-	var t:=create_tween().set_parallel(true)
+	if is_instance_valid(_emphasis):_emphasis.kill()
+	_emphasis=create_tween().set_parallel(true)
+	var t:=_emphasis
 	if is_instance_valid(_left_portrait):t.tween_property(_left_portrait,"self_modulate",Color.WHITE if player_speaks else Color(0.94,0.94,0.93),0.16)
 	if is_instance_valid(_right_portrait):t.tween_property(_right_portrait,"self_modulate",Color(0.94,0.94,0.93) if player_speaks else Color.WHITE,0.16)
 func _enter_dialogue()->void:
@@ -153,6 +195,7 @@ func _enter_dialogue()->void:
 func finish()->void:
 	if _closing:return
 	_closing=true;_locked=true;_entering=false
+	if is_instance_valid(_reaction):_reaction.stop()
 	_managed_serial+=1
 	if is_instance_valid(_transition):_transition.kill()
 	if is_instance_valid(_line_transition):_line_transition.kill()
@@ -441,6 +484,8 @@ func _exit_tree() -> void:
 func _process(delta:float) -> void:
 	_sync_scene_light()
 	_blend_scene_actors()
+	if not _pending_sound.is_empty() and not _locked and not _entering and is_instance_valid(_spoken) and _spoken.visible_characters<0:
+		_play_reaction()
 	if _entering or _showing_choices or _locked or not is_instance_valid(_spoken) or _spoken.visible_characters<0:return
 	_reveal+=delta*_text_rate
 	var visible_count := _spoken.visible_characters

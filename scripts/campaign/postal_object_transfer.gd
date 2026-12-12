@@ -5,9 +5,11 @@ class Source extends Button:
     signal returned
     var station:Control
     var grip:Vector2
+    var in_transit:=false
 
     func _get_drag_data(at:Vector2)->Variant:
         grip=at
+        in_transit=true
         var preview:=Control.new()
         preview.mouse_filter=Control.MOUSE_FILTER_IGNORE
         var face:=get_node("Face").duplicate(0) as Control
@@ -20,7 +22,10 @@ class Source extends Button:
         return self
 
     func _notification(what:int)->void:
-        if what==NOTIFICATION_DRAG_END and is_instance_valid(get_node_or_null("Face")):
+        # Viewport broadcasts DRAG_END even to other mail left on this counter.
+        if what==NOTIFICATION_DRAG_END and in_transit:
+            in_transit=false
+            if not is_instance_valid(get_node_or_null("Face")):return
             self_modulate.a=1.0
             get_node("Face").modulate.a=1.0
             if not is_drag_successful():returned.emit()

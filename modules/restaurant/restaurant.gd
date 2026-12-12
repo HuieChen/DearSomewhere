@@ -694,6 +694,11 @@ func _open_guest_dialogue(kind: String, guest_id: String, speaker: String, line:
 	var conversation := Talk.new()
 	conversation.name = "GuestConversation"
 	conversation.locale = str(context.get("locale", "zh"))
+	if is_instance_valid(truck_room):
+		var guest:TextureRect = truck_room.window_guest
+		conversation.ambient_light = preload("res://scripts/rebuild/room_light.gd").dialogue_tint(guest,"food_truck")
+		if guest.visible and truck_room.window_guest_id == guest_id:
+			conversation.track_scene_actors(null,guest)
 	conversation.authored_text_enabled = true
 	UI.place(conversation, modal, Rect2(0, 24, 1600, 900))
 	conversation.configure(_word(speaker), _word(line), choices, "courier_source.jpg", preload("res://modules/restaurant/domain/truck_guests.gd").portrait(guest_id))
@@ -885,7 +890,7 @@ func _interact(action: String, payload: String = "") -> void :
 					return
 				_return_broth_to_pan()
 				world.return_to_pan()
-				_notify("料理已回锅。食材落稳后，再点灶台开火。")
+				_notify("菜已回锅。落稳后，转动炉灶旋钮开小火。" if is_instance_valid(truck_room) else "料理已回锅。食材落稳后，再点灶台开火。")
 			else:
 				session.set_heating( not session.heating)
 				_notify(session.last_notice)
@@ -976,7 +981,26 @@ func _prep_step(food: RigidBody2D, held: bool) -> String:
 		return _word("把切好的菜带进锅，或再拿一种。")
 	if food.get_meta("id", "") == "egg" or not food.get_meta("definition", {}).get("cuttable", true):
 		return _word("不用切，直接放进锅里。")
-	return _word("把食材放到砧板上，再拿刀切。") if held else _word("握住刀柄压切，松手就放下。")
+	return _word("把食材放到砧板上，再拿刀切。") if held else _word("握住刀柄，提到食材上方，再向下压。")
+
+func _cool_order() -> bool:
+	if not context.get("food_truck", false) or session.current_customer.get("brief_kind", "") != "comfort":
+		return false
+	var bowl: Dictionary = session.presentation
+	return not GuestRequests.warm_serving(session.dish + session.garnishes, session._catalog,
+		float(bowl.get("broth_ml", 0.0)), float(bowl.get("broth_c", 22.0)))
+
+# Raw food and a burnt pan keep their original advice. No temperature
+# confirmation on a fresh order or for unserved water still in the pan.
+func _serving_warning(snapshot: Dictionary) -> String:
+	if not context.get("food_truck", false): return ""
+	if int(snapshot.raw_count) > 0: return "里面还没熟。回锅再煮一会儿。"
+	if snapshot.burnt or not _cool_order(): return ""
+	var physical: Dictionary = preload("res://modules/restaurant/domain/customer_review.gd").compose(snapshot, session.current_customer, session._catalog, 0)
+	if physical.reason == "seasoning": return ""
+	if float(snapshot.water_ml) >= GuestRequests.SOUP_TASTE_ML:
+		return "汤凉了。客人想喝热汤。"
+	return "客人想吃热菜。这份已经凉了。"
 
 func _first_dish_step() -> String:
 	var truck := is_instance_valid(truck_room)
@@ -999,13 +1023,39 @@ func _first_dish_step() -> String:
 	if truck and session.phase=="prep" and world.plated:
 		return "Plate ready. Open for orders when you like." if english else "菜装好了。想招待客人时，点「开门营业」。"
 	if world.plated:
+		if truck and not _serve_problem().is_empty():
+			return _word("点左边的餐盘，继续装菜。")
+		if _cool_order():
+			var plate: Dictionary = session.plate()
+			if int(plate.raw_count) == 0 and not _serving_warning(plate).is_empty():
+				return _word("凉了，点餐盘选「回锅再煮」。")
 		return _word("菜装好后，拍照交给客人。")
 	if is_instance_valid(world._held):
 		return _prep_step(world._held, true)
 	if not session.dish.is_empty():
+		var feedback: Dictionary = {}
+		if truck:
+			feedback = preload("res://modules/restaurant/domain/heat_feedback.gd").evaluate(
+				session.dish, session.ingredients, {"water_ml":world.pan.water_ml})
+			if feedback.severity >= 2:
+				var burnt: bool = session.dish.any(preload("res://modules/restaurant/domain/food_thermal.gd").is_scorched)
+				if session.heating and (burnt or feedback.get("charring",false)): return _word(feedback.risk)
+				if burnt: return _word("已经焦了。想重做，按住清空台面。")
 		if session.current_customer.get("brief_kind") == "fresh":
 			return _word("能生吃的菜可直接摆盘，少放酱。需要煮熟的先开火。")
-		if truck and session.dish.all(func(item):return float(item.get("heat",0))>=1.0) and bool(preload("res://modules/restaurant/domain/heat_feedback.gd").evaluate(session.dish,session.ingredients,{"water_ml":world.pan.water_ml}).ready):
+		if truck and feedback.get("cooked", false) and session.dish.all(func(item):return float(item.get("heat",0))>=1.0):
+			var cool := _cool_order()
+			# A returned bowl can cool the broth without cooling the solids.
+			# Show both choices without counting the unserved broth as served.
+			if session.current_customer.get("brief_kind") == "comfort" and world.pan.on_stove() and world.pan.water_ml >= GuestRequests.SOUP_TASTE_ML:
+				if not cool and world.pan.water_heat < GuestRequests.WARM_C:
+					return _word("菜热了，汤还凉。做汤要再热一会儿。")
+				if cool and world.pan.water_heat >= GuestRequests.WARM_C:
+					return _word("汤热了，可以盛汤，或继续热菜。")
+			if cool:
+				if not world.pan.on_stove():
+					return "Put the pan back on the burner." if english else "把锅放回炉架。"
+				return _word("正在回温，热了再关火。" if session.heating else "菜凉了，开小火热一热。")
 			if session.heating:return "Cooked. Turn off the heat." if english else "熟了，转动炉灶旋钮关火。"
 			return "Click the plate on the left." if english else "点左边的餐盘装菜。"
 		if truck:
@@ -1349,13 +1399,13 @@ func _serve_problem() -> String:
 		return "空盘不能出餐，先加入食材吧。"
 	return ""
 
-func _serve(status: Label = null, raw_confirmed := false) -> void:
+func _serve(status: Label = null, serving_confirmed := false) -> void:
 	var problem := _serve_problem()
 	if not problem.is_empty():
 		_show_serve_problem(problem, status)
 		return
 	var snapshot: Dictionary = session.plate()
-	if context.get("food_truck", false) and not raw_confirmed and int(snapshot.raw_count) > 0:
+	if not serving_confirmed and not _serving_warning(snapshot).is_empty():
 		_show_plating(true)
 		return
 	var result: Dictionary = session.serve()
@@ -2226,7 +2276,7 @@ func _return_broth_action() -> void:
 	if _return_broth_to_pan() <= 0.0:
 		_plating_canvas.status.emit("锅里空间不够，先倒出一些汤。" if float(session.presentation.get("broth_ml", 0.0)) > 0.001 else "汤碗里还没有汤。")
 
-func _show_plating(review_undercooked := false) -> void :
+func _show_plating(review_before_serving := false) -> void :
 	_open_modal("plating", "摆盘", 1400)
 	# The embedded kitchen already has a top-right close tab and Esc.
 	# Its standalone scene still needs the title row's own close button.
@@ -2389,11 +2439,29 @@ func _show_plating(review_undercooked := false) -> void :
 		if bottom:tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		if tab.get_parent() == vessel_row:
 			tab.add_theme_stylebox_override("pressed", UI.label_stock(Color("bfdac6"), UI.ACTION_INSET))
-	if review_undercooked:
-		_offer_return_to_stove(status_label, return_to_stove, serve_anyway)
+	# The same layout may be edited after a warning (e.g. by adding hot broth).
+	# A previous confirmation must not apply to that new plate.
+	var refresh := func():
+		if serve_anyway.visible or return_to_stove.visible:
+			return_to_stove.hide()
+			serve_anyway.hide()
+			status_label.text = _word(request_hint)
+			status_label.visible = not request_hint.is_empty()
+		if session.dish.is_empty() or not _cool_order(): return
+		var snapshot: Dictionary = session.plate()
+		if int(snapshot.raw_count) > 0: return
+		var advice := _serving_warning(snapshot)
+		if advice.is_empty(): return
+		_show_serve_problem(advice, status_label)
+		return_to_stove.visible = _serve_problem().is_empty()
+	_plating_canvas.changed.connect(refresh)
+	if review_before_serving:
+		_offer_return_to_stove(_serving_warning(session.plate()), status_label, return_to_stove, serve_anyway)
+	else:
+		refresh.call()
 
-func _offer_return_to_stove(status_label: Label, return_to_stove: Button, serve_anyway: Button) -> void:
-	_show_serve_problem("里面还没熟。回锅再煮一会儿。", status_label)
+func _offer_return_to_stove(message: String, status_label: Label, return_to_stove: Button, serve_anyway: Button) -> void:
+	_show_serve_problem(message, status_label)
 	serve_anyway.set_meta("checked_revision", _plating_revision)
 	return_to_stove.show()
 	serve_anyway.show()
@@ -2408,9 +2476,11 @@ func _plate_bodies(bodies: Array) -> void:
 func _photograph_and_serve(status_label: Label, return_to_stove: Button, serve_anyway: Button, confirmed := false) -> void:
 	if _plating_photo_pending or _modal_kind != "plating": return
 	var problem := _serve_problem()
-	if problem.is_empty() and context.get("food_truck", false) and not confirmed and int(session.plate().raw_count) > 0:
-		_offer_return_to_stove(status_label, return_to_stove, serve_anyway)
-		return
+	if problem.is_empty() and not confirmed:
+		var message := _serving_warning(session.plate())
+		if not message.is_empty():
+			_offer_return_to_stove(message, status_label, return_to_stove, serve_anyway)
+			return
 	return_to_stove.hide()
 	serve_anyway.hide()
 	if not problem.is_empty():

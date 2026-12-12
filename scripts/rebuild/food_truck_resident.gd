@@ -19,6 +19,17 @@ var _has_daily_stop := false
 var _daily_stop := Vector2.ZERO
 var _walk_distance := 0.0
 var _foot_lift := 0.0
+var _contact: KeeperContact
+
+# A low, two-tone patch of shade under the original soles. Keeping it on the
+# picture makes it disappear with the shopkeeper, even during a close-up.
+class KeeperContact extends Node2D:
+	var radius:float
+	func _draw()->void:
+		draw_set_transform(Vector2.ZERO,0,Vector2(1,.165))
+		draw_circle(Vector2.ZERO,radius,Color(.36,.23,.14,.12),true,-1,true)
+		draw_circle(Vector2(0,-3),radius*.73,Color(.31,.20,.14,.10),true,-1,true)
+
 func _ready()->void:
 	mouse_filter=Control.MOUSE_FILTER_IGNORE
 	portrait=preload("res://scripts/rebuild/authored_cast.gd").scene_figure(character_id)
@@ -27,6 +38,13 @@ func _ready()->void:
 	var actor_size:=portrait.texture.get_size()*actor_height/portrait.texture.get_height()
 	UI.place(portrait,self,Rect2(foot-Vector2(actor_size.x*0.5,actor_height),actor_size))
 	portrait.name="FoodTruckChef" if character_id=="chef" else character_id
+	if has_meta("shop_keeper"):
+		_contact=KeeperContact.new()
+		_contact.name="KeeperContact"
+		_contact.show_behind_parent=true
+		_contact.radius=minf(actor_size.x*.39,actor_height*.21)
+		_contact.position=Vector2(actor_size.x*.5,actor_height)
+		portrait.add_child(_contact)
 	var hit:=Button.new();hit.flat=true;hit.name="TalkToChef";hit.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 	for state in ["normal","hover","pressed","focus"]:hit.add_theme_stylebox_override(state,StyleBoxEmpty.new())
 	UI.place(hit,self,Rect2(foot-Vector2(actor_size.x*0.5,actor_height),actor_size))
@@ -72,6 +90,7 @@ func _place_feet(at: Vector2, lift: float) -> void:
 		if child is Control:
 			child.position += offset
 	portrait.position.y += _foot_lift - lift
+	if _contact:_contact.position.y=actor_height+lift
 	foot = at
 	_foot_lift = lift
 
@@ -123,6 +142,7 @@ func _process(delta:float)->void:
 	# An open shop still needs its invitation after the resident's news is read.
 	bubble.visible = ready_to_talk and (conversation_requested or has_meta("shop_keeper") or not conversation_kind.is_empty())
 	portrait.modulate=courier.modulate
+	if _contact:_contact.self_modulate.a=portrait.self_modulate.a
 func enter_door(door: Vector2, arrived: Callable) -> void:
 	entering_shop = true
 	ready_to_talk = false
@@ -135,6 +155,7 @@ func enter_door(door: Vector2, arrived: Callable) -> void:
 	var move := func(progress: float):
 		var lift := absf(sin(progress * steps * TAU)) * sin(progress * PI) * 3.0
 		portrait.position = origin.lerp(destination, progress) - Vector2(0, lift)
+		if _contact:_contact.position.y=actor_height+lift+_foot_lift*(1.0-progress)
 	var walk := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	walk.tween_method(move, 0.0, 1.0, clampf(distance / 340.0, .46, 1.15))
 	walk.tween_property(portrait, "position", destination + Vector2(0, -6), .22)

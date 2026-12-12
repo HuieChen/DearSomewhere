@@ -14,11 +14,20 @@ const SLIPS=[
     ["铺蓝布的那位，周三下午会换个地方。平常坐的那张桌上，兴许留了话。",
      "The one with the blue cloth moves on Wednesdays. There might be word on the usual table."]]
 
+const Held=preload("res://scripts/campaign/held_post.gd")
 const Transfer=preload("res://scripts/campaign/postal_object_transfer.gd")
 const Mail=preload("res://scripts/campaign/authored_mail.gd")
 const UI=preload("res://scripts/ui/paper_ui.gd")
 const Desk=preload("res://scripts/campaign/daily_mail_desk.gd")
 const HAND=preload("res://scripts/campaign/envelope_trace.gd").HAND
+
+class MapLetter extends Transfer.Source:
+    func _get_drag_data(at:Vector2)->Variant:
+        if not station._live():return null
+        grip=at
+        Held.lift(self,at,true)
+        picked.emit()
+        return self
 
 var host
 var map:Control
@@ -26,12 +35,18 @@ var page:Control
 var token:String
 var rebuild:Callable
 var switching:=false
+var trial:Line2D
+var hovered:Button
+var drop_targets:Dictionary={}
+var in_hand:=false
 
 func configure(game,chart:Control,surface:Control,refresh:Callable)->void:
     name="WorkingMail"
     mouse_filter=MOUSE_FILTER_IGNORE
+    set_process(false)
     host=game
     map=chart
+    map.spread_mail=true
     page=surface
     token=host.campaign.journey.token()
     rebuild=refresh
@@ -39,19 +54,29 @@ func configure(game,chart:Control,surface:Control,refresh:Callable)->void:
     for slot in remaining.size():
         _habit(remaining[slot],slot,remaining.size())
     for item in map.get_children():
-        if item is Button and String(item.name).begins_with("Map_"):
-            item.set_drag_forwarding(Callable(),_accept,_drop.bind(String(item.name).trim_prefix("Map_")))
+        if not item is Button:continue
+        if String(item.name).begins_with("Map_"):
+            _bind_drop(item,item)
+        elif String(item.name).begins_with("Pet_"):
+            # The bookshop cat and fountain dog keep their own click sounds.
+            # A letter held over one belongs to the building beneath it.
+            _bind_drop(item,map._hotspot_at(item.get_global_rect().get_center()))
     _bind_captions.call_deferred()
+
+func _bind_drop(hit:Button,landmark:Button)->void:
+    if not is_instance_valid(landmark):return
+    drop_targets[hit]=landmark
+    hit.set_drag_forwarding(Callable(),_accept,_drop.bind(String(landmark.name).trim_prefix("Map_")))
 
 func _bind_captions()->void:
     if not _live():return
     if is_instance_valid(map._name_hit):
         map._name_hit.set_drag_forwarding(Callable(),_accept,_on_caption)
     if is_instance_valid(map._postal_hit):
-        map._postal_hit.set_drag_forwarding(Callable(),_accept,_drop.bind("post_office"))
+        _bind_drop(map._postal_hit,map.get_node("Map_post_office"))
 
 func _source(index:int,box:Rect2)->Transfer.Source:
-    var item:=Transfer.Source.new()
+    var item:=MapLetter.new()
     item.name="MapEnvelope%d"%index
     item.station=self
     item.set_meta("number",index)
@@ -64,14 +89,17 @@ func _source(index:int,box:Rect2)->Transfer.Source:
     face.name="Face"
     face.mouse_filter=MOUSE_FILTER_IGNORE
     UI.place(face,item,Rect2(Vector2.ZERO,box.size))
-    var raise:=func():face.position.y=-6.0
+    var raise:=func():_lift(face,-6.0)
     var rest:=func():
-        if not item.has_focus() and not item.is_hovered():face.position.y=0
+        if not item.has_focus() and not item.is_hovered():_lift(face,0.0)
     item.mouse_entered.connect(raise)
     item.focus_entered.connect(raise)
     item.mouse_exited.connect(rest)
     item.focus_exited.connect(rest)
-    item.picked.connect(func():host.sound.play("paper",-6.0))
+    item.picked.connect(func():
+        host.sound.play("paper",-6.0)
+        in_hand=true
+        set_process(true))
     return item
 
 static func tint_outside(sheet:Control)->void:
@@ -158,6 +186,85 @@ func _refresh(index:int)->void:
     if is_instance_valid(host.modal):
         var picked:=host.modal.find_child("MapEnvelope%d"%index,true,false) as Button
         if picked:picked.grab_focus.call_deferred()
+
+func _lift(face:Control,y:float)->void:
+    if not face.is_inside_tree():return
+    var last:Tween=face.get_meta("lift") if face.has_meta("lift") else null
+    if last and last.is_valid():last.kill()
+    var motion:=face.create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+    motion.tween_property(face,"position:y",y,.11)
+    face.set_meta("lift",motion)
+
+# Keep the input point on the building. Only the paper in Anne's hand
+# yields to a name strip, including when the pointer is over the strip.
+func _clear_sightline(delta:float,landmark:Button)->void:
+    var grip:=get_node_or_null("HeldPost") as Control
+    if grip==null or not grip.is_visible_in_tree():return
+    var paper:=grip.get_child(0) as Control
+    if not is_equal_approx(paper.scale.x,Held.CARRY_SCALE):return
+    var offset:=Held.offset_for(paper.size)
+    var caption:Control=map._caption
+    if landmark and landmark.name==&"Map_post_office":caption=map._postal_hit
+    if is_instance_valid(caption) and caption.modulate.a>.1:
+        var local:=grip.get_global_transform().affine_inverse()
+        var strip:Rect2=local*caption.get_global_rect().grow(10)
+        var hand:=Rect2(offset,paper.size*Held.CARRY_SCALE)
+        if strip.intersects(hand):
+            offset.x=strip.position.x-hand.size.x
+    # The grip follows each event exactly. Ease the small clearance movement
+    # independently so the envelope will not jump on entering a landmark.
+    paper.position=paper.position.move_toward(offset,3200.0*delta)
+
+func _process(delta:float)->void:
+    if not in_hand or not _live():return
+    var viewport:=get_viewport()
+    var hit:=viewport.gui_get_hovered_control()
+    var landmark:Button=drop_targets.get(hit)
+    if hit!=null and hit==map._name_hit:landmark=map._caption_target
+    _clear_sightline(delta,landmark)
+    if landmark==hovered:return
+    _clear_trial()
+    if landmark==null:return
+    # Pencil follows the current drop target, including an incorrect guess.
+    # Only the map itself draws the continuous stroke after a successful save.
+    hovered=landmark
+    trial=Line2D.new()
+    trial.name="PencilTrial"
+    trial.default_color=Color("704536cc")
+    trial.width=3.0
+    trial.antialiased=true
+    trial.begin_cap_mode=Line2D.LINE_CAP_ROUND
+    trial.end_cap_mode=Line2D.LINE_CAP_ROUND
+    var box:=landmark.get_rect().grow(6)
+    for i in 33:
+        var a:=lerpf(.06,PI-.05,float(i)/32)
+        trial.add_point(box.get_center()+Vector2.from_angle(a)*box.size*.5)
+    map.add_child(trial)
+
+func _clear_trial()->void:
+    if is_instance_valid(trial):
+        trial.hide()
+        trial.queue_free()
+    trial=null
+    hovered=null
+
+func _notification(what:int)->void:
+    if what==NOTIFICATION_DRAG_END and in_hand:
+        in_hand=false
+        set_process(false)
+        _clear_trial()
+
+func _input(event:InputEvent)->void:
+    if not _live():return
+    var right:bool=event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_RIGHT
+    if not (right or event.is_action_pressed("ui_cancel")):return
+    var viewport:=get_viewport()
+    if in_hand and viewport.gui_is_dragging():
+        viewport.gui_cancel_drag()
+        viewport.set_input_as_handled()
+    elif page.get_meta("pinning_hunch",false):
+        page.get_node("MapHunch").pressed.emit()
+        viewport.set_input_as_handled()
 
 func before_travel(place:String)->bool:
     if not _live():return false
