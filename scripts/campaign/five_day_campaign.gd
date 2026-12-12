@@ -91,7 +91,7 @@ const ROUND_LEADS := {
         "我去海阶居民楼问问。住在那里的孩子也许认得这枚猫爪。","I’ll try the seaside residences. One of the children there might know the paw mark."],
     "food_application:1": ["菜单只剩一角。谁认得它？","Who would recognise this scrap of menu?",
         "地址那半边没了。我把剩下的菜单带到集市去认一认。","The address is torn off. I’ll take the scrap of menu to the market."],
-    "war_letter:2": ["谁还记得信里那件旧事？","Who might remember the day in this letter?",
+    "war_letter:2": ["谁还记得这块旧门牌？","Who might remember this old house number?",
         "旧地址已经找不到了。我去树下棋摊问问老人。","The old address is gone. I’ll ask the older folks at the chess corner."],
     "blank:1": ["这个「老地方」，谁常去？","Whose regular stop could this be?",
         "我去餐车问问。老板最熟这一路的常客。","I’ll try the food truck. The cook knows the regulars on this route."],
