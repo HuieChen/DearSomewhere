@@ -425,13 +425,21 @@ func run()->void:
     verify(not host.campaign.toggle_excerpt("offer:1",1,4),"a stale reader cannot mark the new envelope")
     verify(host.campaign._letter_history(english).count(quote)==1,"the previous passage is still in the archive once")
     var relay:Array=j.event("solmere").steps
+    var locale_key:="en" if english else "zh"
+    var anne_route:String=relay[1].turns[3][locale_key]
+    var aside:String=relay[1].turns.back()[locale_key]
+    verify("Xanni" in anne_route and ("Star South" if english else "南星") in aside,"distinct spoken handoff and closing remark")
+    verify(anne_route not in host.campaign.map_letter_notes() and host.campaign.map_letter_note()!=anne_route,"no advance route before meeting cici")
     for index in range(2,7):
         j.state.events.solmere.step=index
         var recalled:Array[String]=host.campaign.map_letter_notes()
-        if not verify(recalled.size()==index-1,"only completed relay stops appear at step %d"%index):quit(1);return
-        for k in recalled.size():
+        if not verify(recalled.size()==index,"one lead per completed stop plus cici's closing remark at step %d"%index):quit(1);return
+        var expected:String=anne_route if index==2 else relay[index-1].turns.back()[locale_key]
+        verify(host.campaign.map_letter_note()==expected and expected in recalled[0],"latest handoff comes first at step %d"%index)
+        verify(recalled[-2]==anne_route and aside in recalled[-1],"Anne's plan and the separate note about the dog stay together")
+        for k in range(index-2):
             var last:Dictionary=relay[index-1-k].turns.back()
-            verify(str(last.en if english else last.zh) in recalled[k],"the relay preserves the actual speaker's last line")
+            verify(str(last[locale_key]) in recalled[k],"the relay preserves each later speaker's last line")
     for pair:Array in [["chef","solmere"],["bookseller","maya_private"],["guitarist","theo"],["lookout","performance"]]:
         var actor:String=pair[0]
         j.state.events[pair[1]].done=true

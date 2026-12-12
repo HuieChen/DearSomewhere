@@ -1594,14 +1594,25 @@ func _map_quote(speaker:String,words:String)->String:
     if speaker.is_empty() or speaker=="Anne":return words
     return host._tr("%s：「%s」","%s: “%s”") % [host._tr(speaker,EN_SPEAKERS.get(speaker,speaker)),words]
 
+# A resident may change the subject before saying goodbye. Use the
+# spoken handoff, keeping the closing remark available on the map.
+func _relay_line(turns:Array)->Dictionary:
+    for turn:Dictionary in turns:
+        if turn.get("relay",false):return turn
+    return turns.back()
+
 func map_letter_notes()->Array[String]:
     var notes:Array[String]=[]
     var index:int=int(journey.state.events.solmere.step)
     if journey.current_id()=="solmere" and index>=2 and index<=6:
         var steps:Array=journey.event("solmere").steps
         for i in range(index-1,0,-1):
-            var turn:Dictionary=steps[i].turns.back()
-            notes.append(_map_quote(str(turn.speaker),host._tr(turn.zh,turn.en)))
+            var turns:Array=steps[i].turns
+            var lead:=_relay_line(turns)
+            notes.append(_map_quote(lead.speaker,host._tr(lead.zh,lead.en)))
+            var closing:Dictionary=turns.back()
+            if closing!=lead:
+                notes.append(_map_quote(closing.speaker,host._tr(closing.zh,closing.en)))
         return notes
     if has_mail_to_present():
         notes=_heard_letter_notes()
@@ -1660,8 +1671,8 @@ func map_letter_note()->String:
         var index := int(journey.state.events.solmere.step)
         if index>=2 and index<=6:
             var turns:Array = journey.event("solmere").steps[index-1].turns
-            var last:Dictionary = turns.back()
-            return host._tr(str(last.zh),str(last.en))
+            var lead:=_relay_line(turns)
+            return host._tr(lead.zh,lead.en)
     # These directions are only known after finishing the preceding conversation.
     match journey.token():
         "mayor:3":return host._tr("cici 说，可以到餐车窗口买块骨头。南星还在值班台等。","Cici said I could buy a bone at the food truck window. Star South is waiting at the duty desk.")

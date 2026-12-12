@@ -2836,6 +2836,7 @@
             },
             {
               "speaker": "Anne",
+              "relay": true,
               "zh": "我带去唱片店给 Xanni 看一眼吧。",
               "en": "I’ll take it by the record shop and show Xanni."
             },
@@ -2858,6 +2859,7 @@
           "turns": [
             {
               "speaker": "Xanni",
+              "relay": true,
               "zh": "都读了好几遍啦？让 Maya 也看看，你待会儿过书店吗？",
               "en": "He’s read it how many times? Maya would love this. Going past the bookshop?"
             }
@@ -2875,6 +2877,7 @@
           "turns": [
             {
               "speaker": "Maya",
+              "relay": true,
               "zh": "等会儿，我还没看完。……好了。咸鱼看过没？你到餐车的时候给他瞧瞧。",
               "en": "Hang on, I’m still reading. … There. Has Xianyu seen it? Let him have a look when you get to the truck."
             }
@@ -2906,6 +2909,7 @@
             },
             {
               "speaker": "咸鱼",
+              "relay": true,
               "zh": "给。Arthur 还在树底下呢，你叫他也读读。",
               "en": "Here you go. Arthur’s still under the tree. Take it over to him, will you?"
             }
@@ -2930,6 +2934,7 @@
             },
             {
               "speaker": "Arthur",
+              "relay": true,
               "zh": "给，贴邮局的公开栏吧。我明早路过还想再看一眼。",
               "en": "Here you go. Put it on the post office noticeboard, will you? I’d like another look on my way past tomorrow."
             }
