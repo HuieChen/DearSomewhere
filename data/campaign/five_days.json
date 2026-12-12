@@ -1097,6 +1097,7 @@
             },
             {
               "speaker": "小浣熊",
+              "round_line": true,
               "zh": "唧！",
               "en": "Chirp!",
               "source_id": "c09_0392"
@@ -1149,17 +1150,20 @@
             },
             {
               "speaker": "小浣熊",
+              "round_line": true,
               "zh": "唧唧！",
               "en": "Chirp, chirp!",
               "source_id": "c09_0398"
             },
             {
               "speaker": "海鸥",
+              "round_line": true,
               "zh": "嘎！嘎！",
               "en": "Kraa! Kraa!"
             },
             {
               "speaker": "Anne",
+              "round_line": true,
               "zh": "它经常来你这儿？",
               "en": "Does it come by often?",
               "source_id": "c09_0399"
@@ -1197,6 +1201,7 @@
             },
             {
               "speaker": "Anne",
+              "round_line": true,
               "zh": "你吃饭的时候，棋摊也摆着？",
               "en": "Do you leave the board out while you eat?"
             },

@@ -2,6 +2,53 @@ extends "res://tests/resident_detours.gd"
 ## Rendered, routed input from the second-day checkpoint. Use --food-stash.
 ## No direct moves or injected solutions. The old-build probe logs the same gestures.
 
+var ordinary_pages:Array=[]
+var followup_pages:Array=[]
+var page_count:=0
+var asked:=false
+
+# Check the rendered pages against the authored turns independently of the
+# runtime round_line filter. English and Chinese exercise opposite choices.
+func click(id:String)->bool:
+    if id!="AdvanceDialogue" or journey.token()!="food_application:2" or node("ReadDialogue")==null:
+        return await super.click(id)
+    var language:="en" if english else "zh"
+    var step:Dictionary=journey.current_step()
+    if ordinary_pages.is_empty():
+        var expected:Array=[]
+        for i in [0,1,3,4,7,8,9,10,11,15,16,17]:expected.append(step.turns[i])
+        ordinary_pages=host.campaign._dialogue_pages(expected,language)
+        followup_pages=host.campaign._dialogue_pages([step.turns[14]],language)
+    var pages:Array=followup_pages if asked else ordinary_pages
+    var index:=int(host.modal.get_meta("campaign_page"))
+    if not verify(index<pages.size(),"only expected pages appear"):return false
+    var page:Dictionary=pages[index]
+    var speaker:=node("Speaker") as Label
+    var spoken:=node("SpokenLine") as RichTextLabel
+    verify(speaker.text==page.speaker and spoken.get_parsed_text().strip_edges()==str(page.text).strip_edges(),"original speaker and ink on page %d"%index)
+    verify(not journey.heard_mail_detail("music_home") and not journey.state.evidence.has("arthur_thursday"),"no note before the exchange ends")
+    print("STASH_DIALOGUE ",language," optional=",asked," page=",index," ",speaker.text," ",spoken.get_parsed_text())
+    if speaker.text in ["海鸥","Gull"]:await shot("gull")
+    if asked:await shot("arthur-answer-%d"%index)
+    var ask:=node("AskResident") as Button
+    var offered:bool=not asked and index==pages.size()-1
+    verify(ask!=null and ask.is_visible_in_tree()==offered,"the follow-up belongs to the final round page only")
+    page_count+=1
+    if offered and ask!=null:
+        verify(ask.text==step.optional_question[int(english)] and not ask.get_global_rect().intersects(spoken.get_global_rect()),"Arthur's topic stays clear of his reply")
+        await shot("arthur-question")
+        if english!=("--other-choice" in OS.get_cmdline_user_args()):
+            asked=true
+            return await super.click("AskResident")
+    return await super.click(id)
+
+func check_conversation()->void:
+    var question_expected:=english!=("--other-choice" in OS.get_cmdline_user_args())
+    verify(asked==question_expected and page_count==ordinary_pages.size()+(followup_pages.size() if asked else 0),"all and only chosen pages were heard")
+    verify(journey.state.evidence.has("arthur_thursday") and journey.heard_mail_detail("music_home"),"both shared clues survive the exchange")
+    var aside:String=journey.event("food_application").steps[2].turns[14]["en" if english else "zh"]
+    verify(not JSON.stringify(journey.state).contains(aside),"the optional aside never becomes a delivery record")
+
 func mouse_at(point:Vector2,pressed:bool,button:MouseButton=MOUSE_BUTTON_LEFT)->void:
     var mouse:=InputEventMouseButton.new()
     mouse.position=root.get_final_transform()*point
@@ -66,7 +113,9 @@ func open_stash_carton()->bool:
 
 func stash_route()->void:
     root.size=Vector2i(960,540) if english else Vector2i(1024,576)
-    if "--full" in OS.get_cmdline_user_args():await super.stash_route()
+    if "--full" in OS.get_cmdline_user_args():
+        await super.stash_route()
+        check_conversation()
     else:await play_stash()
     if is_instance_valid(host._street_road) and is_instance_valid(host._street_road.field_sound):
         host._street_road.field_sound.shutdown()
@@ -177,6 +226,8 @@ func complete_by_click(board)->void:
     await settle(.65)
     verify(node("ReadDialogue")!=null and journey.work("food_application").get("stash_recovered",false),"rapid Escape at the exit still reaches Arthur once")
     await shot("arthur")
+    if "--other-choice" in OS.get_cmdline_user_args():
+        if await finish_speech():check_conversation()
 
 # The operator supplies all input from here. Do not infer human play from a trace.
 func observe_window(board)->void:
