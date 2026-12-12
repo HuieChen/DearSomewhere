@@ -406,7 +406,14 @@ func zoom(next:String)->void:
 		if station=="room":
 			kitchen.set_truck_storage_view(false)
 			kitchen.world.set_controls_enabled(not kitchen.modal.visible)
-		refresh())
+		refresh()
+		if opening:
+			# A pointer can reach the ingredient while the door is still opening.
+			var slot := get_viewport().gui_get_hovered_control() as PartButton
+			if slot == null:
+				slot = get_viewport().gui_get_focus_owner() as PartButton
+			if slot != null and slot.is_visible_in_tree() and slot.get_parent() == (fridge if station == "fridge" else canvas):
+				show_stock_name(slot))
 
 func _set_room_zoom(zoom_level: float) -> void:
 	canvas.scale = Vector2.ONE * zoom_level

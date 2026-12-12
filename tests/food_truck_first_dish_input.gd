@@ -74,11 +74,15 @@ func run() -> void:
 	check(is_zero_approx(game.session.elapsed) and is_equal_approx(game.session.customer_wait,120.0),"the first order has no service or customer countdown")
 	check(not game._first_dish_hint.is_empty(),"there is one next action in the existing footer")
 	check(game.hint_label.is_visible_in_tree(), "an arrival toast does not cover the first prep instruction")
+	check_prep_steps(game, en)
 	check(game._stove_caption.text == ("Stove off" if en else "炉火已关"), "the dial starts with a readable local heat setting")
 	check(not game._serve_action.visible and not game._clear_action.visible and not game._recipe_action.visible,
 		"accepting a first order does not show actions for an empty worktop")
-	check(note.body.text.begins_with("After use,\nturn heat off.") if en else note.body.text.begins_with("用完关火。"),
+	check(note.body.text.contains("After use,\nturn heat off.") if en else note.body.text.contains("用完关火。"),
 		"the window paper labels the heat instruction as an after-use instruction")
+	check(note.body.text.begins_with(str(game.session.current_customer.quote)) and note.body.lines_skipped==0,
+		"the front of the clipped order remembers exactly what the resident requested")
+	check(note.heading.text == game._word(str(game.session.current_customer.name)), "the paper belongs to the chosen guest")
 	await capture_pan("before-prep")
 	if not await put_stock(view,"carrot",Vector2(.62,.60),true): finish();return
 	check(game._clear_action.visible and game._recipe_action.visible and not game._serve_action.visible,
@@ -93,6 +97,7 @@ func run() -> void:
 		if not await hit_action(view,"拍照并交给顾客"):finish();return
 		check(game.session.served==0 and game._modal_kind=="plating","an uncooked order leaves the same plate and waiting guest")
 		await capture_pan("raw-recovery")
+		check_raw_choices(game)
 		if not await hit_action(view,"回锅再煮"):finish();return
 		var returned_by := Time.get_ticks_msec() + 2700
 		while dish_body_ids(game)!=ids and Time.get_ticks_msec()<returned_by:
@@ -168,6 +173,22 @@ func run() -> void:
 		check(view.kitchen._first_orders.is_empty(),"a served meal prevents repeat guidance on reentry")
 	finish()
 
+func check_prep_steps(game: Node2D, en: bool) -> void:
+	var sample := RigidBody2D.new()
+	sample.set_meta("id","egg")
+	check(game._prep_step(sample,true) == ("Tap the egg on the rim of the pan." if en else "拿鸡蛋在锅沿磕一下。"),"whole eggs go to the rim, never to the knife")
+	sample.set_meta("id","ketchup")
+	sample.set_meta("is_container",true)
+	check(game._prep_step(sample,true) == ("Hold over the pan to season. Release to stop." if en else "移到锅上方，按住调味，松手停。"),"a held condiment has a seasoning gesture")
+	check(game._prep_step(sample,false).is_empty(),"a bottle left on the board does not invite cutting")
+	sample.set_meta("is_container",false)
+	sample.set_meta("dispensed",true)
+	check(game._prep_step(sample,false).is_empty(),"a drop on the board is not a target for the knife")
+	sample.set_meta("dispensed",false)
+	sample.set_meta("definition",{"cuttable":false})
+	check(game._prep_step(sample,true) == ("Put it straight into the pan, whole." if en else "不用切，直接放进锅里。"),"an uncuttable item can be added whole")
+	sample.free()
+
 func put_stock(view: Control, id: String, grip: Vector2, board: bool) -> bool:
 	if board:
 		await pick_first_stock(view,id,grip)
@@ -179,6 +200,8 @@ func put_stock(view: Control, id: String, grip: Vector2, board: bool) -> bool:
 	if not is_instance_valid(world._held) or world._held.get_meta("id","")!=id:
 		check(false,"the painted fridge supplies "+id)
 		return false
+	if board:
+		check(view.kitchen._first_dish_step() == view.kitchen._word("把食材放到砧板上，再拿刀切。"), "a whole carrot can go on the board")
 	var dest: Vector2 = world.cutting_board.rect().get_center() if board else world.pan.point(Vector2(825,575))
 	await pointer(view,dest-Vector2(0,55),"move")
 	await create_timer(.25).timeout
@@ -201,13 +224,12 @@ func pick_first_stock(view: Control, id: String, grip: Vector2) -> void:
 	var started := Time.get_ticks_msec()
 	await pointer(view,press,"up")
 	check(room.station=="fridge" and room.fridge.is_visible_in_tree(), "the fridge starts opening on release")
-	while room.moving and Time.get_ticks_msec()-started<2000:
-		await process_frame
-	print("FIRST_DISH_FRIDGE_READY_MS ", Time.get_ticks_msec()-started)
 	var slot: Control = room.buttons[id]
 	await pointer(view,slot.get_global_transform_with_canvas() * (slot.size * grip),"move")
-	await create_timer(.1).timeout
-	check(room.stock_name.is_visible_in_tree() and room.stock_name.text == slot.accessibility_name, "the ingredient name is visible while pointing at the original cutout")
+	if room.moving:
+		await room.motion.finished
+	print("FIRST_DISH_FRIDGE_READY_MS ", Time.get_ticks_msec()-started)
+	check(room.stock_name.is_visible_in_tree() and room.stock_name.text == slot.accessibility_name, "the name appears under the pointer parked on the original ingredient as the fridge opens")
 	await capture_pan("fridge")
 	for control: Control in [room.stock_entry,room.stock_name,room.back]:
 		check(control.get_theme_font_size("font_size") == 30 and control.position.y+control.size.y <= room.size.y-10,
@@ -285,11 +307,13 @@ func chop_and_transfer(view: Control) -> bool:
 	await pointer(view,pickup,"down")
 	check(pieces.has(w._held) and w._drag_group.size()==1,"the visible cut piece picks up the batch")
 	if not pieces.has(w._held):return false
+	check(view.kitchen._first_dish_step() == view.kitchen._word("把切好的菜带进锅，或再拿一种。"),"picked-up slices prompt a transfer rather than another cut")
 	var raised: Vector2 = w.pan.point(Vector2(810,498))
 	var opening: Vector2 = w.pan.point(Vector2(810,597))
 	await pointer(view,pickup-Vector2(0,160),"move")
 	await create_timer(.4).timeout
 	await pointer(view,raised,"move")
+	check(view.kitchen._first_dish_hint == view.kitchen._word("把切好的菜带进锅，或再拿一种。"),"the updated footer follows the cut food in transit")
 	await create_timer(.75).timeout
 	for i in range(1,22):
 		await pointer(view,raised.lerp(opening,i/21.0),"move")
@@ -307,6 +331,19 @@ func chop_and_transfer(view: Control) -> bool:
 			print("FIRST_DISH_PAN ",part.position," ",part.get_meta("enrolled",false))
 	check(view.kitchen.session.dish.size()==2,"both original pieces settle in the pan")
 	return view.kitchen.session.dish.size()==2
+
+func check_raw_choices(game: Node2D) -> void:
+	var choices: Array[Rect2] = []
+	for button: Button in game.modal_body.find_children("*", "Button", true, false):
+		if not button.is_visible_in_tree() or button.text not in [game._word("回锅再煮"), game._word("照样端上去")]:
+			continue
+		var face := button.get_theme_font("font")
+		var printed := face.get_string_size(button.text, HORIZONTAL_ALIGNMENT_LEFT, -1, button.get_theme_font_size("font_size"))
+		var margins := button.get_theme_stylebox("normal").get_minimum_size()
+		check(button.size.x >= ceilf(printed.x + margins.x), "the complete choice fits on the paper: " + button.text)
+		check(game.modal_panel.get_global_rect().encloses(button.get_global_rect()), "the choice stays on the plate page: " + button.text)
+		choices.append(button.get_global_rect())
+	check(choices.size() == 2 and not choices[0].intersects(choices[1]), "return to stove and serve anyway are two distinct visible choices")
 
 func dish_body_ids(game: Node) -> Array:
 	var ids: Array = game.session.dish.map(func(item: Dictionary): return item.physics_id)

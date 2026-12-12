@@ -23,6 +23,8 @@ var home_angle := 0.0
 var _offset: = Vector2.ZERO
 var _last_head: = Vector2.ZERO
 var _contacts: Dictionary = {}
+var blade = preload("res://modules/restaurant/world/blade_lift.gd").new()
+var _clock := 0.0
 var _bowl_body: RigidBody2D
 var _bowl_shapes: Array[CollisionShape2D] = []
 var _rim_visual: Node2D
@@ -31,6 +33,11 @@ var grip = preload("res://modules/restaurant/world/physical_grip.gd").new()
 var _bowl_captured: Dictionary = {}
 var _spoon_velocity: = Vector2.ZERO
 var _residue: = {"volume_ml": 0.0, "composition_ml": {}, "mixedness": 0.0, "layered": false, "colour_model": "weighted_srgb_visual_approximation"}
+const TruckArt = preload("res://modules/restaurant/assets/truck_art.gd")
+const Bitmap = preload("res://scripts/rebuild/authored_bitmap.gd")
+const TURN_PATH := TruckArt.DIRECTORY + "spatula_turn.webp"
+const FACE_PATH := TruckArt.DIRECTORY + "spatula.webp"
+static var _metal_pick: Image
 var _pick_image: Image
 var stir_feedback := 0.0
 func cup_mouth()->Rect2:
@@ -53,8 +60,11 @@ func can_pick(point: Vector2) -> bool:
 	var exposed := Rect2(-44,-22,69,44) if docked else artwork
 	if not exposed.has_point(local) or not artwork.has_point(local): return false
 	if _pick_image == null:
-		_pick_image = preload("res://modules/restaurant/assets/sprite_library.gd").gear({"black": 3, "wooden": 4, "spoon": 5}[kind]).get_image()
-		if _pick_image.is_compressed(): _pick_image.decompress()
+		if kind == "black" and world.backdrop_context.get("food_truck", false):
+			_pick_image = _metal_pick_pixels()
+		else:
+			_pick_image = preload("res://modules/restaurant/assets/sprite_library.gd").gear({"black": 3, "wooden": 4, "spoon": 5}[kind]).get_image()
+			if _pick_image.is_compressed(): _pick_image.decompress()
 	# Small slots in the spatula head are not separate interaction targets.
 	# A four-pixel tolerance bridges them without selecting the hidden handle
 	# or the empty rectangular corners of the artwork.
@@ -112,7 +122,28 @@ func _ready() -> void :
 		# spoon bowl keep their normal contacts with food, pan and work surface.
 		for other in world.utensils:
 			rigid.add_collision_exception_with(other.rigid)
+		if kind == "black":
+			# The room can paint while the worker prepares the two small original images.
+			if _metal_pick == null: Bitmap.prepare_image(FACE_PATH, false)
+			if not Bitmap.textures.has(TURN_PATH): Bitmap.prepare_image(TURN_PATH)
+			RenderingServer.frame_post_draw.connect(_prepare_metal_art, CONNECT_ONE_SHOT)
 	queue_redraw()
+
+static func _metal_pick_pixels() -> Image:
+	# Top-level alpha is exactly the painted face. Keep a CPU copy for hit tests
+	# so the first press never has to read the displayed texture back from the GPU.
+	if _metal_pick == null: _metal_pick = Bitmap.take_image(FACE_PATH, false)
+	return _metal_pick
+
+static func _metal_turn_texture() -> Texture2D:
+	if not Bitmap.textures.has(TURN_PATH):
+		var image := Bitmap.take_image(TURN_PATH)
+		Bitmap.textures[TURN_PATH] = ImageTexture.create_from_image(image)
+	return Bitmap.textures[TURN_PATH]
+
+func _prepare_metal_art() -> void:
+	_pick_image = _metal_pick_pixels()
+	_metal_turn_texture()
 
 func _build_spoon_bowl() -> void :
 
@@ -151,7 +182,7 @@ func paint(target: Node2D) -> void :
 	if kind=="black" and world.backdrop_context.get("food_truck",false) and active:
 		var turn:=maxf(stir_feedback,clampf(absf(angle_difference(rotation,cooking_angle()))/.9,0,1))
 		if turn>.30:
-			tex=preload("res://modules/restaurant/assets/truck_art.gd").texture("spatula_turn")
+			tex=_metal_turn_texture()
 			var h:=lerpf(bounds.size.y,bounds.size.y*.52,turn)
 			bounds.position.y+=(bounds.size.y-h)*.5
 			bounds.size.y=h
@@ -221,6 +252,7 @@ func take(point:Vector2, follow_pointer:bool=false) -> void:
 
 func release_tool(finish_motion := false) -> void :
 	if not active and not releasing: return
+	blade.release(self, finish_motion and world.controls_enabled)
 	active = false
 	if finish_motion and world.controls_enabled and cup_mouth().has_point(world.to_local(grip.target)):
 		_finish_release(true)
@@ -281,6 +313,7 @@ func _advance_storage(dt: float) -> void:
 		world.focus_changed.emit(title, "放好了。")
 
 func dock() -> void:
+	blade.clear(self)
 	releasing = false
 	storing = false
 	grip.release()
@@ -305,7 +338,7 @@ func stir_sweep(from: Vector2, to: Vector2) -> int:
 	if not active or not world.controls_enabled or from.distance_to(to) < 0.2:
 		return 0
 	var count: = 0
-	var now: = Time.get_ticks_msec()
+	var now := _clock
 	for body in world._foods.get_children():
 		if not body is RigidBody2D or body.is_queued_for_deletion() or body.freeze:
 			continue
@@ -313,12 +346,12 @@ func stir_sweep(from: Vector2, to: Vector2) -> int:
 			continue
 		var center: Vector2 = world.to_local(body.global_position)
 		if not world.pan.contains(center) and float(body.get_meta("stir_until", 0)) <= world._time: continue
-		if body.get_meta("overflow", false): continue
+		if body.get_meta("overflow", false) or blade.supports(body) or body.get("turning") == true: continue
 		var head_offset: = Vector2(-24 if kind == "spoon" else -14, 0).rotated(rotation)
 		var touch: Vector2 = Geometry2D.get_closest_point_to_segment(center, from + head_offset, to + head_offset)
 		if touch.distance_to(center) > 35: continue
 		var key: int = body.get_instance_id()
-		if now - int(_contacts.get(key, -1000)) < 160: continue
+		if now - float(_contacts.get(key,-1.0)) < .16: continue
 		_contacts[key] = now
 		# The painted pan has depth in the screen plane. Contact at the blade's
 		# swept face transfers a small bounded impulse, including between ticks.
@@ -332,7 +365,7 @@ func stir_sweep(from: Vector2, to: Vector2) -> int:
 		count += 1
 		world.audio.play_food_stir(body, kind, from.distance_to(to))
 		_exchange_liquid(body, from.distance_to(to))
-		world.reactions.stir(body,from.distance_to(to),from.y-to.y>12.0)
+		world.reactions.stir(body,from.distance_to(to),false)
 	return count
 
 func _exchange_liquid(body: RigidBody2D, speed: float) -> void :
@@ -389,6 +422,8 @@ func _physics_process(_delta: float) -> void:
 	position = rigid.position
 	rotation = rigid.rotation
 	_spoon_velocity = rigid.linear_velocity
+	_clock += _delta
+	if kind != "spoon": blade.step(self, _delta)
 	stir_sweep(_last_head, position)
 	_last_head = position
 	if kind != "spoon": return

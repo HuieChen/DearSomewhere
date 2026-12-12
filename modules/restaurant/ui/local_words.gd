@@ -4,6 +4,7 @@ static var EXTRA: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("
 static var _templates: Array = []
 static var _templates_ready := false
 const EN := {
+	"把铲子伸到煎蛋底下。想翻面，手腕往上一挑。想装盘，就慢慢端过去，到了盘子上方再松手。": "Slip the spatula under the egg. Flick up to flip it, or lift it gently and let go over the plate.",
 	"第一道菜": "First dish",
 	"回厨房": "Back to the kitchen",
 	"第一道菜 · 不计时": "First dish · No timer",
@@ -14,6 +15,9 @@ const EN := {
 	"例如甜椒和西葫芦。": "Try a pepper and a zucchini.",
 	"打开右边的冰箱，挑你想用的菜。": "Open the fridge on the right and choose your ingredients.",
 	"把食材放到砧板上，再拿刀切。": "Set it on the cutting board, then take the knife.",
+	"移到锅上方，按住调味，松手停。": "Hold over the pan to season. Release to stop.",
+	"拿鸡蛋在锅沿磕一下。": "Tap the egg on the rim of the pan.",
+	"不用切，直接放进锅里。": "Put it straight into the pan, whole.",
 	"握住刀柄压切，松手就放下。": "Hold the handle to cut. Release to set it down.",
 	"把切好的菜带进锅，或再拿一种。": "Move the pieces into the pan, or get another ingredient.",
 	"把锅放稳在灶上，转到小火。也可以接水做汤。": "Seat the pan on the stove and turn to low, or add water for soup.",

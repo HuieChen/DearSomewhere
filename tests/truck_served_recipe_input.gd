@@ -57,7 +57,19 @@ func run() -> void:
 	var photo_before_raw: String = game._photo
 	game._show_plating()
 	await wait_s(.35)
-	if not await act(game, "全部装盘（2 块）") or not await act(game, "拍照并交给顾客"):
+	if not await act(game, "全部装盘（2 块）"):
+		conclude()
+		return
+	if "--dock-serve-fixture" in OS.get_cmdline_user_args():
+		if not await act(game, "完成摆盘，回厨房"): conclude();return
+		var service: Button
+		for child in game.hud.get_node("KitchenActionDock").get_children():
+			if child is Button and child.text == game._word("出餐"):
+				service = child
+		check(is_instance_valid(service) and service.is_visible_in_tree(), "the working kitchen has a visible serve control")
+		if not is_instance_valid(service): conclude();return
+		await click(service)
+	elif not await act(game, "拍照并交给顾客"):
 		conclude()
 		return
 	check(game._modal_kind=="plating" and game.session.served==count_before_raw and game._letters.size()==notes_before_raw and game._photo==photo_before_raw,"raw review preserves plate, guest, and camera")

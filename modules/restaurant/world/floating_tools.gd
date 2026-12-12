@@ -36,7 +36,7 @@ func _process(_delta: float) -> void :
 		# Hand off to the world only at the worktop or actual pan mouth.
 		for body in world._foods.get_children():
 			if body == world._held or body.is_queued_for_deletion() or body.get_meta("egg_cracking", false) or body.get_meta("plated", false): continue
-			if body.get_meta("batch_carried", false) or (body.position.y < 620.0 and not world.pan.contains(body.position)):
+			if body.get("turning") == true or world.blade_beneath(body) or body.get_meta("batch_carried", false) or (body.position.y < 620.0 and not world.pan.contains(body.position)):
 				var art: Node2D = body.get_node_or_null("FoodArt")
 				if art: wanted.append(art)
 		if world.pan.active or world.pan.falling:
@@ -100,14 +100,14 @@ func _process(_delta: float) -> void :
 		for property_name in ["cut", "heat", "softness", "thermal", "coating", "compression", "liquid_state", "crack_progress", "flex", "dangling", "motion_time"]:
 			if property_name in source and property_name in visual: visual.set(property_name, source.get(property_name))
 		var spoon_rim: = source.name == "SpoonFrontRim"
-		var spoon_food: = source.get_parent() is RigidBody2D and _spoon_holds(source.get_parent())
+		var supported_food: bool = source.get_parent() is RigidBody2D and (source.get_parent().get("turning") == true or world.blade_beneath(source.get_parent()) or world.utensil_holds(source.get_parent()))
 		var plate_food: bool = source.get_parent() is RigidBody2D and bool(source.get_parent().get_meta("plated", false))
 		if source == world.pan.pan_back: visual.z_index = 0
 		elif source == world.plate: visual.z_index = 1
 		elif plate_food: visual.z_index = 2 if source.name == "SauceBlob" else 3
 		elif source in [world._knife_visual, world.sponge, world.cloth, world.lid]: visual.z_index = 8
 		elif spoon_rim: visual.z_index = 7
-		elif spoon_food: visual.z_index = 6
+		elif supported_food: visual.z_index = 6
 		elif world.utensils.has(source): visual.z_index = 5
 		elif source == world.pan.pan_front: visual.z_index = 4
 		elif source == world.pan.pan_surface: visual.z_index = 3
@@ -125,8 +125,3 @@ func _exit_tree() -> void :
 	for entry in copies.values():
 		if is_instance_valid(entry.source): entry.source.visible = true
 	copies.clear()
-
-func _spoon_holds(body: RigidBody2D) -> bool:
-	for tool in world.utensils:
-		if tool.kind == "spoon" and tool.bowl_contains(body): return true
-	return false

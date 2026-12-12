@@ -643,8 +643,12 @@ func _ask_guest() -> void:
 	if session.current_customer.is_empty():
 		_notify(reply)
 		return
+	# A quick conversation may finish before the arrival notice times out.
+	# Once the guest has answered, the window note takes its place.
+	toast_time = 0.0
 	last_model_notice = session.last_notice
 	_update_hud()
+	_sync_footer()
 	var npc: Dictionary = session.current_customer
 	var conversation := _open_guest_dialogue("guest_talk", str(npc.id), str(npc.name), str(npc.last_chat))
 	conversation.advanced.connect(conversation.finish)
@@ -770,6 +774,7 @@ func _show_help() -> void :
 	_reading_bullets(heat, [
 		"在灶台选火力，观察变色、焦边与沸腾；每块食材独立受热。",
 		"拿起铲子推拌。调料瓶口对准锅，按住出料，松开停止。",
+		"把铲子伸到煎蛋底下。想翻面，手腕往上一挑。想装盘，就慢慢端过去，到了盘子上方再松手。",
 		"锅里的东西会占空间，太满就会洒出来。空手按 R，可以把锅慢慢扶正、放回灶台。"])
 	var craft := _reading_section(content, "04  留下你的招牌")
 	_reading_bullets(craft, [
@@ -894,22 +899,37 @@ func _food_removed(body: RigidBody2D) -> void :
 	if session.dish.is_empty() and not body.get_meta("poured", false):
 		session.set_heating(false)
 
+func _prep_step(food: RigidBody2D, held: bool) -> String:
+	if food.get_meta("is_container", false):
+		return _word("移到锅上方，按住调味，松手停。") if held else ""
+	if food.get_meta("dispensed", false):
+		return ""
+	if world._is_whole_egg(food):
+		return _word("拿鸡蛋在锅沿磕一下。")
+	if food.get_meta("cut", false):
+		return _word("把切好的菜带进锅，或再拿一种。")
+	if food.get_meta("id", "") == "egg" or not food.get_meta("definition", {}).get("cuttable", true):
+		return _word("不用切，直接放进锅里。")
+	return _word("把食材放到砧板上，再拿刀切。") if held else _word("握住刀柄压切，松手就放下。")
+
 func _first_dish_step() -> String:
 	if not session.first_dish_pending or session.served > 0:
 		return ""
 	if world.plated:
 		return _word("菜装好后，拍照交给客人。")
 	if is_instance_valid(world._held):
-		return _word("把食材放到砧板上，再拿刀切。")
+		return _prep_step(world._held, true)
 	if not session.dish.is_empty():
 		if session.current_customer.get("brief_kind") == "fresh":
 			return _word("能生吃的菜可直接摆盘，少放酱。需要煮熟的先开火。")
 		if not session.heating:
 			return _word("把锅放稳在灶上，转到小火。也可以接水做汤。")
 		return _word("等食材熟了，关火，点左边的餐盘。")
-	for food: Node2D in world._foods.get_children():
+	for food: RigidBody2D in world._foods.get_children():
 		if not food.is_queued_for_deletion() and world.cutting_board.rect().has_point(food.position):
-			return _word("把切好的菜带进锅，或再拿一种。") if food.get_meta("cut",false) else _word("握住刀柄压切，松手就放下。")
+			var step := _prep_step(food, false)
+			if not step.is_empty():
+				return step
 	return _word("打开右边的冰箱，挑你想用的菜。")
 
 func _update_hud() -> void :
@@ -929,8 +949,9 @@ func _update_hud() -> void :
 	var preference := _word(_preference_text(npc))
 	if not npc.has("brief_kind"): preference += "\n" + _word(str(npc.get("habit", "")))
 	if is_instance_valid(truck_room):
-		_order_paper.update_window_note(npc, preference)
-		truck_room.window_note.update_window_note(npc, preference, session.phase=="prep" and not _first_orders.is_empty())
+		var guest_name := _word(str(npc.get("name", "")))
+		_order_paper.update_window_note(npc, preference, false, guest_name)
+		truck_room.window_note.update_window_note(npc, preference, session.phase=="prep" and not _first_orders.is_empty(), guest_name)
 		_update_first_dish_actions()
 	else:
 		_order_paper.update_order(npc, session.customer_wait, preference)
@@ -1216,12 +1237,15 @@ func _serve_problem() -> String:
 		return "空盘不能出餐，先加入食材吧。"
 	return ""
 
-func _serve(status: Label = null) -> void:
+func _serve(status: Label = null, raw_confirmed := false) -> void:
 	var problem := _serve_problem()
 	if not problem.is_empty():
 		_show_serve_problem(problem, status)
 		return
 	var snapshot: Dictionary = session.plate()
+	if context.get("food_truck", false) and not raw_confirmed and int(snapshot.raw_count) > 0:
+		_show_plating(true)
+		return
 	var result: Dictionary = session.serve()
 	if result.is_empty():
 		_show_serve_problem(session.last_notice, status)
@@ -2089,7 +2113,7 @@ func _return_broth_action() -> void:
 	if _return_broth_to_pan() <= 0.0:
 		_plating_canvas.status.emit("锅里空间不够，先倒出一些汤。" if float(session.presentation.get("broth_ml", 0.0)) > 0.001 else "汤碗里还没有汤。")
 
-func _show_plating() -> void :
+func _show_plating(review_undercooked := false) -> void :
 	_open_modal("plating", "摆盘", 1330)
 	var counter := TextureRect.new()
 	counter.name = "PlatingCounter"
@@ -2200,6 +2224,10 @@ func _show_plating() -> void :
 		_close_modal()
 		_interact("cook"), 145)
 	var serve_anyway := _button(check_row, "照样端上去", Callable(), 150)
+	# Let the two choices claim their full translated width. The note can wrap.
+	for choice: Button in [return_to_stove, serve_anyway]:
+		choice.clip_text = false
+		choice.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
 	return_to_stove.hide()
 	serve_anyway.hide()
 	serve_anyway.pressed.connect(func():
@@ -2209,6 +2237,14 @@ func _show_plating() -> void :
 	_button(actions, "拍照并交给顾客", func(): await _photograph_and_serve(status_label, return_to_stove, serve_anyway), 280)
 	_button(actions, "拍照并加入菜谱", func(): await _photograph_and_recipe(status_label), 280)
 	_button(actions, "完成摆盘，回厨房", _close_modal, 280)
+	if review_undercooked:
+		_offer_return_to_stove(status_label, return_to_stove, serve_anyway)
+
+func _offer_return_to_stove(status_label: Label, return_to_stove: Button, serve_anyway: Button) -> void:
+	_show_serve_problem("里面还没熟。回锅再煮一会儿。", status_label)
+	serve_anyway.set_meta("checked_revision", _plating_revision)
+	return_to_stove.show()
+	serve_anyway.show()
 
 func _plate_bodies(bodies: Array) -> void:
 	if not is_instance_valid(_plating_canvas): return
@@ -2221,10 +2257,7 @@ func _photograph_and_serve(status_label: Label, return_to_stove: Button, serve_a
 	if _plating_photo_pending or _modal_kind != "plating": return
 	var problem := _serve_problem()
 	if problem.is_empty() and context.get("food_truck", false) and not confirmed and int(session.plate().raw_count) > 0:
-		_show_serve_problem("里面还没熟。回锅再煮一会儿。", status_label)
-		serve_anyway.set_meta("checked_revision", _plating_revision)
-		return_to_stove.show()
-		serve_anyway.show()
+		_offer_return_to_stove(status_label, return_to_stove, serve_anyway)
 		return
 	return_to_stove.hide()
 	serve_anyway.hide()
@@ -2232,7 +2265,7 @@ func _photograph_and_serve(status_label: Label, return_to_stove: Button, serve_a
 		_show_serve_problem(problem, status_label)
 		return
 	if not await _photograph_current_plating(status_label): return
-	_serve(status_label)
+	_serve(status_label, confirmed)
 
 func _photograph_and_recipe(status_label: Label) -> void:
 	if not await _photograph_current_plating(status_label): return
