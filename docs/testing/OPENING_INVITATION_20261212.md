@@ -10,6 +10,14 @@
 
 截图在 `QA/opening-film/{zh,en}-rooms/` 的 `right-room-1.png`、`right-room-2.png`、`original-wipe.png`、`left-counter-held.png` 和 `first-line.png`。同目录的 `postal-rooms.json` 记录每句的测量值，`QA/opening-film/suites.json` 对应实际运行的 PCK。开场只在新旅程进入第一天时出现。
 
+### 复查原速与跳过
+
+仍用上述 `4f51e0a6` 独立包，使用隔离存档和 Godot 的 OpenGL 窗口运行。中文按 Esc、英文点击跳过，都在第一句淡出时触发。两条路线各通过 6 项，连同两语构图检查共 154 项。逐页文案、时长与画面见这份试玩版的 `QA/opening-film/opening-zh.md` 和 `opening-en.md`。
+
+中文单独原速复查时，1280 × 720 窗口限制在 60 帧。由 Start 到柜台共 60.852 秒，采样 3,629 帧。帧间隔中位数 16.815 毫秒，95 分位 25.56 毫秒，99 分位 33.379 毫秒。中间播放段未见超过 50 毫秒的长帧，首尾共 6 帧超过 50 毫秒，最大两次在点击后约 0.27 秒和加载时约 58.88 秒，分别为 134.19 和 115.21 毫秒。应继续跟踪首次装入信封及柜台的耗时。详见 `zh-realtime/capture.json`。
+
+从实际主总线听取中文自然结束的最后十秒以及英文和中文跳过的两段混音。正常结尾约第 58 秒能听到纸响，随后吉他拨弦进入。两种跳过约第 4 秒有纸声，随后也能听见吉他。三段均无削波，峰值分别为 −7.47、−8.77 和 −8.75 dBFS。片段见 `zh-realtime/title-to-guitar.wav`、`en-skip/skip-mix.wav` 和 `zh-skip/skip-mix.wav`，信号测量见 `audio-levels.json`。正式拍摄仍需在统一包重新核对两种语言、完整片尾和两种跳过方式。
+
 ## 首轮开场验收
 
 Windows 试玩包的运行时为 `b3dc7b30`，PCK 的 SHA-256 为 `f652e772a1ded30eb4b4de47935216f867f7d296a33aa7fa486cc7967a9596c5`。成品位于 `D:/CodexDeliveries/DearSomewhere-Opening-b3dc7b30/`。截图、连续画面和测量记录位于成品的 `QA/opening-film/`。

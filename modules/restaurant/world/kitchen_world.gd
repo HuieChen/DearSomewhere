@@ -186,7 +186,7 @@ var _titles: = {"pantry": "食材架", "chop": "料理台", "cook": "平底锅",
 var _hints: = {"pantry": "挑选食材", "chop": "按住刀柄顺箭头压切；拿刀后按 R 横切成块", "cook": "空手点击开火 / 离火；食材拖入锅中", "plate": "放大餐盘，自由摆放、淋酱与拍照", "serve": "给客人上菜", "talk": "聊聊口味与忌口", "cookbook": "命名 · 署名 · 分享", "poster": "涂鸦 · 拼贴 · 招呼街坊", "trash": "丢弃手中食材 / 清空料理"}
 
 func _ready() -> void :
-	_backdrop = backdrop_script.new() if backdrop_script != null else preload("res://modules/restaurant/world/kitchen_backdrop.gd").new()
+	_backdrop = backdrop_script.new() if backdrop_script != null else load("res://modules/restaurant/world/kitchen_backdrop.gd").new()
 	if backdrop_script != null:
 		_stations.erase("pantry") # The truck uses its painted cupboards and inventory button.
 		_stations.erase("talk") # In the truck, the guest's order is on the window note.

@@ -251,8 +251,7 @@ func _ready()->void:
 		b.art = Sprites.food(id)
 		if b.art == null:
 			b.art = Art.texture(id)
-		b.mask=BitMap.new()
-		b.mask.create_from_image_alpha(b.art.get_image(),.10)
+		b.mask=Sprites.truck_mask(b.art)
 		b.ignore_texture_size=true
 		b.stretch_mode=TextureButton.STRETCH_SCALE
 		b.name="Pick_"+id

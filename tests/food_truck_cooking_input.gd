@@ -70,7 +70,7 @@ func run():
 			key.pressed = down
 			Input.parse_input_event(key)
 			await process_frame
-		await create_timer(.4).timeout
+		await wait_for_truck_door()
 		var view = host.modal
 		check(is_instance_valid(view) and view.name == "FoodTruckKitchen", locale + " E enters the invited kitchen")
 		if not is_instance_valid(view) or view.name != "FoodTruckKitchen": break
@@ -229,7 +229,7 @@ func run():
 		check(host.campaign.journey.state==entry_state,"optional cooking does not change campaign")
 		var receipts:Variant=JSON.parse_string(FileAccess.get_file_as_string(folder+"/shifts.json"))
 		check(receipts is Dictionary and receipts.size()>0,"shift ledger persisted")
-		host._open_food_truck_kitchen();await create_timer(.3).timeout
+		await host._open_food_truck_kitchen();await create_timer(.3).timeout
 		view=host.modal;game=view.kitchen
 		check(not game._letters.is_empty(),"guest notes restored on reentry")
 		var original:String=view.storage_folder
@@ -260,7 +260,7 @@ func run():
 		check(not is_instance_valid(host.modal),"same shift can leave after save folder repaired")
 		var saved:Variant=JSON.parse_string(FileAccess.get_file_as_string(blocked+"/shifts.json"))
 		check(saved is Dictionary and saved.size()==1,"retry writes exactly one receipt")
-		host._open_food_truck_kitchen();await create_timer(.3).timeout
+		await host._open_food_truck_kitchen();await create_timer(.3).timeout
 		view=host.modal;game=view.kitchen
 		game._settle();await process_frame
 		await click_exit(view)
@@ -301,15 +301,34 @@ func check_cold_entry() -> void:
 	check(host._shop_invited("food_truck"), "after the escort, the real door is ready")
 	host.walker.foot = Vector2(host._shop_fronts.food_truck.x, 872)
 	host._refresh_shop_fronts()
+	if "--cancel-door" in OS.get_cmdline_user_args():
+		var door: Button = host._shop_fronts.food_truck.door
+		var sign: Label = door.get_node("TruckDoorSign")
+		var original := sign.text
+		var enter := InputEventKey.new()
+		enter.physical_keycode = KEY_E
+		enter.pressed = true
+		root.push_input(enter)
+		enter = enter.duplicate()
+		enter.pressed = false
+		root.push_input(enter)
+		check(host.busy and sign.is_visible_in_tree() and sign.text != original, "the door responds before the first kitchen draw")
+		for down: bool in [true, false]:
+			var cancel := InputEventKey.new()
+			cancel.keycode = KEY_ESCAPE
+			cancel.pressed = down
+			root.push_input(cancel)
+		check(not host.busy and not is_instance_valid(host.modal) and not door.disabled and sign.text == original, "Escape leaves the same door ready to try again")
 	for down: bool in [true, false]:
 		var event := InputEventKey.new()
 		event.physical_keycode = KEY_E
 		event.pressed = down
 		root.push_input(event)
 		await process_frame
-	await create_timer(.7).timeout
+	await wait_for_truck_door()
 	var view = host.modal
 	if check_entry_view(view):
+		check(not host.busy and not is_instance_valid(view.kitchen.storage_display), "no hidden legacy pantry or input block remains")
 		var door: Button = view.kitchen.truck_room.fridge_entry
 		await click_view_button(view, door)
 		await create_timer(.8).timeout
@@ -318,6 +337,12 @@ func check_cold_entry() -> void:
 	print("KITCHEN_ENTRY ", JSON.stringify({"checks":checks,"failures":failures}))
 	if failures.is_empty():host._close_window_after_save.call_deferred()
 	else:quit.call_deferred(1)
+
+func wait_for_truck_door() -> void:
+	var deadline := Time.get_ticks_msec() + 6000
+	while not is_instance_valid(host.modal) and Time.get_ticks_msec() < deadline:
+		await process_frame
+	await process_frame
 
 func check_entry_view(view: Control) -> bool:
 	var mounted := is_instance_valid(view) and view.name == "FoodTruckKitchen"

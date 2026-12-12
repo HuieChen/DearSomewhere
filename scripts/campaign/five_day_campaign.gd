@@ -258,9 +258,9 @@ func _counter_exchange(day:int)->Array:
         2:
             return [{"speaker":"Mossner","zh":"昨天的信又回来了。回执搁在旁边。那件压坏的包裹，等收件人来一起拆。","en":"Yesterday’s letter came back. I’ve put the receipt beside it. Save the dented parcel for its owner to open with you."}]
         3:
-            return [{"speaker":"Mossner","zh":"这封转寄了好几回。把纸角迎着光抬一抬。楼上「给将来的我」那封，你外婆说你可以拆。","en":"This one’s been forwarded a few times. Lift a corner towards the light. Your grandma said you could open the envelope upstairs marked ‘For my future self’."}]
+            return [{"speaker":"Mossner","zh":"桌上两封，一封走的是旧地址，一封转寄了好几回。你先拿顺手的那封。纸角迎着光，压痕还看得见。楼上「给将来的我」那封，你外婆说你可以拆。","en":"Two letters. One has an old address, the other’s been forwarded a few times. Take whichever’s closer. Lift a corner to the light and you can still see the indent. Your grandma said you could open the envelope upstairs marked ‘For my future self’."}]
         4:
-            return [{"speaker":"Mossner","zh":"你看，这张邮戳都褪了。见着写信的人，问问他还想不想寄。","en":"That postmark’s faded. If you see the writer, ask whether they still want it sent."}]
+            return [{"speaker":"Mossner","zh":"你看，这张邮戳都褪了。见着写信的人，问问他还想不想寄。台角那封写着音乐交流，是给社区中心的。","en":"That postmark’s faded. If you see the writer, ask whether they still want it sent. The one at the corner says music exchange. That goes to the community centre."}]
         5:
             return [{"speaker":"Mossner","zh":"待认领格里还有一张贺卡。掀开听听？","en":"There’s a card left in the unclaimed tray. Open it and have a listen?"}]
     return []
@@ -376,8 +376,12 @@ func resident_foot(id:String)->Vector2:
 func _news_key(id:String,words:String)->String:
     return id+"/"+words.sha256_text().left(16)
 
+func _can_resume_maya_interview()->bool:
+    return int(journey.state.day)==4 and _morning_seen() and journey.current_id()=="visible" and journey.current_step("maya_truth").get("place")=="bookstore"
+
 func resident_cue(id:String)->String:
     if not active():return ""
+    if id=="bookseller" and _can_resume_maya_interview():return "news"
     var current:Dictionary=journey.current_step()
     var speaker:String=ACTORS.get(id,"")
     if has_mail_to_present() and not speaker.is_empty():
@@ -1054,6 +1058,10 @@ func interact_here()->bool:
 
 func intercept_actor(id:String, from_dialogue_cue:=false)->bool:
     if active() and not resident_present(id):return true
+    if active() and from_dialogue_cue and id=="bookseller" and at("bookstore") and _can_resume_maya_interview():
+        if journey.select("maya_truth"):open_current(false,true)
+        else:host._show_save_problem(localized_error(journey.last_error))
+        return true
     if active() and has_mail_to_present() and ACTORS.has(id):
         var current:Dictionary=journey.current_step()
         if journey.token()=="blank:1" and id=="FoodTruckGuest" and at("food_truck"):
@@ -1358,8 +1366,8 @@ func _present_letter(current:Dictionary,other_person:String="")->void:
     item.accessibility_name=host._tr("出示信封","Show the envelope")
     item.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
     var receive_at:=Rect2(Vector2(clampf(recipient_anchor.x-88,24,1400),clampf(recipient_anchor.y-50,80,740)),Vector2(176,100))
-    var item_rect:=Rect2(570,275,460,303)
-    if item_rect.grow(30).intersects(receive_at):
+    var item_rect:=Rect2(570,186,460,303)
+    if item_rect.grow_individual(30,30,30,164).intersects(receive_at):
         item_rect.position.x=907.0 if recipient_anchor.x<800.0 else 233.0
     UI.place(item,root,item_rect)
     var face:=Control.new()
@@ -1390,15 +1398,16 @@ func _present_letter(current:Dictionary,other_person:String="")->void:
     recipient.enable_receiving_mark()
     recipient.hide()
     var is_flyer:bool=journey.current_id()=="offer"
-    var instruction:=UI.label(face,host._tr("拿起广告单","Pick up the flyer") if is_flyer else host._tr("拿起信件","Pick up the letter"),Rect2(80,252,300,44),20,UI.ACTION_INK)
+    var instruction:=UI.label(face,host._tr("拿起广告单","Pick up the flyer") if is_flyer else host._tr("拿起信件","Pick up the letter"),Rect2(65,252,330,48),28,UI.ACTION_INK)
     instruction.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
     UI.contain_caption(instruction)
-    instruction.size=Vector2(300,44)
+    instruction.size=Vector2(330,48)
     instruction.add_theme_stylebox_override("normal",UI.label_stock(Color("f4ead7"),Vector2(6,2)))
-    var destination_label:=UI.label(recipient,recipient.accessibility_name,Rect2(-27,102,230,39),19,UI.ACTION_INK)
+    var caption_x:=clampf(receive_at.get_center().x-142,8,1308)-receive_at.position.x
+    var destination_label:=UI.label(recipient,recipient.accessibility_name,Rect2(caption_x,102,284,52),26,UI.ACTION_INK)
     destination_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
     UI.contain_caption(destination_label)
-    destination_label.size=Vector2(230,39)
+    destination_label.size=Vector2(284,52)
     destination_label.add_theme_stylebox_override("normal",UI.label_stock(Color("f4ead7"),Vector2(6,2)))
     face.pivot_offset=item_rect.size*.5
     face.position.y=29.0
@@ -1406,8 +1415,12 @@ func _present_letter(current:Dictionary,other_person:String="")->void:
     var arrive:=face.create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
     arrive.tween_property(face,"position:y",0.0,.22)
     arrive.tween_property(face,"modulate:a",1.0,.22)
+    var notes:=preload("res://scripts/campaign/postal_object_transfer.gd").FieldNotes.new()
+    UI.place(notes,root,Rect2(0,0,1600,900))
+    notes.setup(_presentation_sources(),item_rect,host.preferences.values.language=="en")
     var lift:=func():
         if recipient.visible:return
+        notes.hide()
         arrive.kill()
         face.modulate.a=1.0
         instruction.hide()
@@ -1421,6 +1434,7 @@ func _present_letter(current:Dictionary,other_person:String="")->void:
     recipient.focus_exited.connect(func():face.rotation=0.0)
     item.picked.connect(lift)
     item.returned.connect(func():
+        notes.show()
         instruction.show()
         recipient.hide()
         face.position.y=-5.0 if item.has_focus() else 0.0
@@ -1429,19 +1443,6 @@ func _present_letter(current:Dictionary,other_person:String="")->void:
         lift.call()
         item.create_tween().tween_property(face,"position:y",-10.0,.14).set_trans(Tween.TRANS_SINE)
         recipient.grab_focus())
-    var facts := _observed_facts(journey.current_id(), host.preferences.values.language=="en")
-    if not facts.is_empty():
-        # The player can check Anne's own observations without leaving the resident.
-        var slip := UI.stationery(root,Rect2(item_rect.position.x+22,item_rect.end.y+55,416,166))
-        slip.name="CarriedObservationSlip"
-        slip.hide()
-        var ink := UI.body(slip,"\n\n".join(facts),Rect2(42,28,332,110),22)
-        ink.focus_mode=Control.FOCUS_ALL
-        ink.add_theme_font_override("normal_font",preload("res://scripts/rebuild/character_handwriting.gd").font_for("Anne",host.preferences.values.language=="en"))
-        var notes := DailyDesk.bare(UI.button(root,host._tr("随信手记","Field notes"),Rect2(item_rect.get_center().x-110,item_rect.end.y+1,220,48),func():
-            slip.visible=not slip.visible
-            host.sound.play("flip")))
-        notes.name="ReadCarriedObservations"
     var presented_token:String=journey.token()
     var offer:=func():
         if host.modal!=root or journey.token()!=presented_token or root.get_meta("offering",false):return
@@ -1472,6 +1473,7 @@ func _present_letter(current:Dictionary,other_person:String="")->void:
                 face.rotation=0.0
                 item.mouse_filter=Control.MOUSE_FILTER_STOP
                 instruction.show()
+                notes.show()
                 host._show_save_problem(localized_error(error))
             else:
                 _start_conversation(journey.current_step())
@@ -1568,7 +1570,6 @@ func _map_quote(speaker:String,words:String)->String:
 
 func map_letter_notes()->Array[String]:
     var notes:Array[String]=[]
-    var token:String=journey.token()
     var index:int=int(journey.state.events.solmere.step)
     if journey.current_id()=="solmere" and index>=2 and index<=6:
         var steps:Array=journey.event("solmere").steps
@@ -1576,28 +1577,45 @@ func map_letter_notes()->Array[String]:
             var turn:Dictionary=steps[i].turns.back()
             notes.append(_map_quote(str(turn.speaker),host._tr(turn.zh,turn.en)))
         return notes
+    if has_mail_to_present():
+        notes=_heard_letter_notes()
+        if notes.is_empty():notes.append(round_question())
+        return notes
     var current:=map_letter_note()
     if not current.is_empty():notes.append(current)
-    if has_mail_to_present():
-        var heard:Array=_heard_referrals(journey.token(),journey.work(journey.current_id()))
-        for i in range(heard.size()-1,-1,-1):
-            var person:String=heard[i]
-            if not _recognizes_letter(token,person):continue
-            var words:Array=_referral_words(token,person)
-            var line:=_map_quote(person,host._tr(words[0],words[1]))
-            if line not in notes:notes.append(line)
     return notes
+
+# Map prompts are questions. Only something Anne heard or read belongs on the letter.
+func _heard_letter_notes()->Array[String]:
+    var notes:Array[String]=[]
+    var token:String=journey.token()
+    var work:Dictionary=journey.work(journey.current_id())
+    if token=="anonymous:3" and journey.current_step().place=="community_center" and work.get("read_shop_note",false):
+        notes.append(host._tr("塔罗店的便条：「%s」","Tarot shop note: “%s”") % round_question())
+    var heard:=_heard_referrals(token,work)
+    for i in range(heard.size()-1,-1,-1):
+        var person:String=heard[i]
+        if not _recognizes_letter(token,person):continue
+        var words:=_referral_words(token,person)
+        var line:=_map_quote(person,host._tr(words[0],words[1]))
+        if line not in notes:notes.append(line)
+    return notes
+
+func _presentation_sources()->Array[String]:
+    var sources:Array[String]=[]
+    if not has_mail_to_present():return sources
+    var facts:=carried_observations(journey.current_id())
+    if not facts.is_empty():sources.append(facts.pop_front())
+    var mark:=current_excerpt()
+    if not mark.is_empty():sources.append(excerpt_line(mark))
+    sources.append_array(_heard_letter_notes())
+    sources.append_array(facts)
+    return sources
 
 func map_letter_note()->String:
     if has_mail_to_present():
-        var words:=round_question()
-        var work:Dictionary=journey.work(journey.current_id())
-        if journey.token()=="anonymous:3" and journey.current_step().place=="community_center" and work.get("read_shop_note",false):
-            return host._tr("塔罗店的便条：「%s」","Tarot shop note: “%s”") % words
-        var heard:Array=_heard_referrals(journey.token(),work)
-        var informed:=_last_informed_witness(journey.token(),heard)
-        if not informed.is_empty():return _map_quote(informed,words)
-        return words
+        var notes:=_heard_letter_notes()
+        return round_question() if notes.is_empty() else notes[0]
     if journey.current_id().is_empty() and int(journey.state.day)<5 and journey.day_complete():
         return _task_summary()
     # This letter is passed on by word of mouth. Recall the line Anne actually heard.

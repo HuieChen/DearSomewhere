@@ -46,3 +46,31 @@ Windows Godot 4.7.2，隔离用户目录、窗口渲染和模拟鼠标键盘。�
 - 从真实签收后的存档复访。两语各 100 项通过。第二至第五天能接续已贴的草稿；当天没遇见居民也能继续办事。第四天打烊后回访 Xanni 的路线延至第五天；不会让她临时开店。另有中英随信手记、地图对读、23 个验信工作位及五天柜台的回归。手记和地图的截图从邮局或街道进入。
 - 证据目录是 `D:/Codex-build-cache/DearSomewhere-Playtest-Fixes/` 中的 `player-talk-five_day_playthrough-{zh,en}`、`talk-live-five_day_playthrough-en`、`small-merged-letter-office-qa-round_souvenirs_input-{zh,en}`、`clockcounter-en` 和 `ready2-counter_conversation_input-zh`。窗口测试用模拟输入，没有新玩家的主观评分。
 - 实测后整合了餐车窗口的进门与点单修改，以及开场窗口在 opening_cinematic.gd 的后续改动。上述五日实跑在这两次整合前，未拿它充作最终实包的复验。没有更新导出、源码压缩包、Latest 或录像。
+
+## 递信前的对照
+
+玩家在广告单上看见一支笔，顺手摘下外婆写小黄鸭鞋的那段。咸鱼记得有人把餐车画成了四个轮子，Maya 记得试笔纸上那一排小鸭子。到了居民楼前，打开「随信手记」可以边看笔的痕迹边翻这三段原话。没问过某个人就没有那一段。直接拿起广告单也能照常递信。
+
+- 来源按当前信件和步骤读取。顺序是第一处实际记录、主动摘下的原文、已读便条和听完的有效回答、其余观察。地图保留引起疑问的问句。递信时不把这些问句、一次猜测或认不出信的回应写作证词。
+- 打开手记用同一张纸，上排固定，下面的原话可以用纸面箭头或 Page Up、Page Down 翻读。未收下本子时不显示摘录。暂时拿起信件让出接信位置，拖空后回到同一页。
+- 地图只在编辑标记时允许擦除。点击原地点擦掉铅笔圈，点别处改圈，正常模式点地点仍然出发。撤销不改信件步骤和询问记录。
+
+| 日期 | 逐站打开、核对摘录、收起与移除 |
+| --- | --- |
+| 第一天 | mayor:1、offer:1 |
+| 第二天 | returned_mayor:1、cat_letter:1、food_application:1 |
+| 第三天 | war_letter:2、cici_forward:2、blank:1、anonymous:1、anonymous:2、anonymous:3 |
+| 第四天 | old_quarrel:1、visible:1、solmere:1、rae:1 |
+| 第五天 | music_home:2 |
+
+以上 16 处采用按日布置进度的窗口输入检查。另走第一天的街上问路、回看与投递。未纳入这项的场景有私人读信、代写、骨头交易和口头传阅，均不增设交信手记。这里的检查不替代统一包从新档连续通关。
+
+### 递信窗口的复查
+
+Windows Godot 4.7.2，隔离用户目录，960×540。基于 de2e39d2 的工作副本，在运行中发出鼠标和键盘输入。初测英文每页两行，外婆摘录的最后一句被拆开，回翻也要多走一页。修正后递信处每段最多三行，地图保持两行，未缩小字体。打开时纸张会暂时挡住下方街景，拿起时收起手记并露出接信位置。
+
+- tests/letter_round_wayfinding.gd --small 中文 697、英文 730 项，零失败。含逐站确认没有跨信摘录、未识别的回答不写成证词、收回信件不改变存档。第一天在居民楼翻阅两位居民的回答和摘录。
+- tests/mail_round_input.gd --small 中文 126、英文 129 项，零失败。含擦圈、读档、错误投递、中断后重问、拖空复位、鼠标或键盘签收、第二天取件。两次退出均有旧版同样的 7 个 ObjectDB 实例清理警告，另有原图直接读取警告，未出现脚本错误。翻页沿用纸张按钮原有反馈，未独立试听。
+- 另加 --english 跑英文版。窗口日志在 D:/Codex-build-cache/DearSomewhere-Playtest-Fixes/field2-*.log。第三、四天选线更新在本次独立测试之后合入，合包复验另计。
+
+[递信前](evidence/field-notes-1212/house-zh.png) · [外婆的摘录](evidence/field-notes-1212/quote-zh.png) · [Maya 的话](evidence/field-notes-1212/maya-zh.png) · [英文长句](evidence/field-notes-1212/quote-en.png)

@@ -223,7 +223,7 @@ func run() -> void:
 		host.preferences.values.language="en" if i%2 else "zh"
 		host.campaign.journey.state.day=1+i%5
 		var before:Dictionary=host.campaign.journey.state.duplicate(true)
-		host._open_food_truck_kitchen(true)
+		await host._open_food_truck_kitchen(true)
 		await create_timer(.6).timeout
 		var view=host.modal
 		if not verify(is_instance_valid(view) and view.name=="FoodTruckKitchen","mount campaign kitchen"): break
