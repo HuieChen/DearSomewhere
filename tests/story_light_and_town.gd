@@ -106,7 +106,7 @@ func run()->void:
         await settle(.3)
         verify(is_equal_approx(float(host._street_road.atmosphere_material.get_shader_parameter("night_lights")),Light.lamp_level(minute)),"street and room lamps share the checkpoint")
         if minute!=1080:await shot("street-%d"%minute)
-        host._open_food_truck_kitchen(true)
+        await host._open_food_truck_kitchen(true)
         await settle(.4)
         var game=host.modal.kitchen
         for choice:Button in game.modal_body.find_children("*","Button",true,false):
