@@ -54,6 +54,7 @@ func run()->void:
     await settle(.35)
     var editor:=node("LetterText") as TextEdit
     if not verify(editor!=null,"stationery appears"):quit(1);return
+    verify(editor.has_focus(),"can type immediately on a blank page")
     await click("ForMyself")
     verify(editor.has_focus(),"myself moves directly to writing")
     await click("ForSomeone")
@@ -87,14 +88,23 @@ func run()->void:
         recording.format=AudioStreamWAV.FORMAT_16_BITS
         AudioServer.add_bus_effect(0,recording)
         recording.set_recording_active(true)
+    var finish_point:=node("CampaignFinish").get_global_rect().get_center()
     await click("CampaignFinish")
-    await settle(.12)
+    if "--skip" in OS.get_cmdline_user_args():
+        await click_at(finish_point)
+        verify(host.stage.find_children("EndingReel","",false,false).size()==1 and not node("EndingReel").paused,"double tap does not pause or create a second film")
+    else:await settle(.12)
     var film=node("EndingReel")
     if not verify(film!=null and host.busy and j.state.finished,"flight committed"):quit(1);return
     var quick:bool="--quick" in OS.get_cmdline_user_args()
     var normal:bool="--normal" in OS.get_cmdline_user_args()
     var skip:bool="--skip" in OS.get_cmdline_user_args()
     if skip:
+        var levels:Dictionary=host.sound.get_volumes()
+        host.sound.set_volumes(0.0,0.0,0.0)
+        for bus in ["SolmereMusic",host.sound.SFX_BUS,"SolmereAmbience"]:
+            verify(AudioServer.is_bus_mute(AudioServer.get_bus_index(bus)),"user volume respected "+bus)
+        host.sound.set_volumes(levels.music,levels.effects,levels.ambience)
         film._notification(Node.NOTIFICATION_WM_WINDOW_FOCUS_OUT)
         var held:float=film.clock
         await settle(.26)
@@ -178,7 +188,7 @@ func run()->void:
             if film.line>=0 and film.caption.modulate.a>.96 and not seen.has(film.line):
                 seen[film.line]=true
                 verify(film.caption.get_line_count()<=2 and film.caption.size.x<=1344 and film.caption.get_global_rect().end.y<=837,"caption safe "+str(film.line))
-                if not quick or film.line in [0,1,15,17,19,30,31]:snap="line-%02d"%film.line
+                if not quick or film.line in [0,1,15,17,19,30,31,36]:snap="line-%02d"%film.line
                 if film.line==0:print("Rect ",film.caption.get_global_rect())
         elif film.phase=="title" and film.clock>3 and not seen.has("title"):
             verify(film.title.text+film.comma.text=="Dear Somewhere," and film.comma.modulate.a==1.0,"complete salutation")

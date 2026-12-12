@@ -2633,8 +2633,7 @@ func _writing()->void:
     close.pivot_offset=close.size*.5
     close.add_theme_font_size_override("font_size",30)
     _refresh_draft_controls(false)
-    if not editor.text.is_empty():editor.grab_focus()
-    else:addressee_buttons[0].grab_focus()
+    editor.grab_focus()
     var line:=clampi(int(answer.get("caret_line",editor.get_line_count()-1)),0,editor.get_line_count()-1)
     editor.set_caret_line(line)
     editor.set_caret_column(clampi(int(answer.get("caret_column",editor.get_line(line).length())),0,editor.get_line(line).length()))

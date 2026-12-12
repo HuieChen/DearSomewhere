@@ -683,6 +683,14 @@ func _chapter_select()->void:
 		again.focus_previous=again.get_path_to(last)
 		again.focus_next=again.get_path_to(close)
 		close.focus_previous=close.get_path_to(again)
+		last.focus_neighbor_right=last.focus_next
+		last.focus_neighbor_bottom=last.focus_next
+		again.focus_neighbor_left=again.focus_previous
+		again.focus_neighbor_top=again.focus_previous
+		again.focus_neighbor_right=again.focus_next
+		again.focus_neighbor_bottom=again.focus_next
+		close.focus_neighbor_left=close.focus_previous
+		close.focus_neighbor_top=close.focus_previous
 	board.paper_sound.connect(func(cue:String):sound.play(cue))
 	board.closed.connect(func():
 		_close(true)

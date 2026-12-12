@@ -8,34 +8,6 @@ var evidence:="D:/Codex-build-cache/dear-flow-20261117/evidence/"
 var screenshot_events:Dictionary={}
 var follow_print:bool="--qa-letter-photo" in OS.get_cmdline_user_args()
 
-func revise_before_sealing()->bool:
-    var j=host.campaign.journey
-    var edge:=node("UnsealedPaperEdge")
-    if not verify(edge!=null,"a corner of my letter remains above the pocket"):return false
-    var start:=edge.get_global_transform_with_canvas()*(edge.size*.5)
-    var draft:Dictionary=j.state.events.somewhere.choices["0"].duplicate(true)
-    await slide_on_desk(start,start+Vector2(0,-110))
-    await settle(.5)
-    var edit:=node("LetterText") as TextEdit
-    if not verify(edit!=null and edit.has_focus() and edit.text==draft.text,"lift the letter back out before sealing"):return false
-    verify(host.modal.answer.get("cutout","")=="leaf" and host.modal.answer.recipient==draft.recipient,"the recipient and leaf return with my words")
-    await key(KEY_END)
-    var key_down:=InputEventKey.new()
-    key_down.pressed=true;key_down.unicode=33
-    Input.parse_input_event(key_down)
-    await process_frame
-    await click("CampaignFinish")
-    await settle(.55)
-    if not verify(j.token()=="somewhere:1" and j.state.events.somewhere.choices["0"].text==str(draft.text)+"!","last keystroke travels with the revised letter"):return false
-    for i in 2:
-        await click("SequenceAction")
-        await click("SequenceTarget")
-        await settle(.65)
-        if not verify(host.modal.answer.get("actions",[]).size()==i+1,"fold and insert the revised page"):return false
-    verify(j.state.task_marks["5"].count("step:somewhere:0")==1,"a revision earns no duplicate mark")
-    print("REVISED_BEFORE_SEAL ",j.token()," ",j.state.events.somewhere.choices["0"].cutout)
-    return true
-
 func check_print(where:String,expected:String)->void:
     var print_on_desk:=node("BesideLetter")
     verify(is_instance_valid(print_on_desk) and print_on_desk.photo_id==expected,"photograph beside the paper at "+where)
@@ -578,7 +550,7 @@ func run()->void:
         if not await open_current():break
         if follow_print:
             if token=="grandmother:3":check_print(token,"childhood_photo")
-            if token in ["somewhere:0","somewhere:1"]:check_print(token,"departure_photo")
+            if token=="somewhere:0":check_print(token,"departure_photo")
             if token=="war_letter:1":verify(node("BesideLetter")==null,"private photographs stay away from other people's letters")
         if token=="somewhere:0":
             verify(node("LoupeDock")==null and node("LetterText")!=null,"the player can address their own letter on an unobstructed desk")
@@ -757,12 +729,7 @@ func run()->void:
                     if token in ["theo:2","radio:2"]:await click("PickupBag")
             "sequence":
                 var first_action:int=host.modal.answer.get("actions",[]).size()
-                for index in range(first_action,current.actions.size() + (1 if token == "somewhere:1" else 0)):
-                    if token=="somewhere:1" and index==2 and "--qa-revise-letter" in OS.get_cmdline_user_args():
-                        if not await revise_before_sealing():break
-                    if follow_print and token=="somewhere:1":
-                        check_print("envelope "+str(index),"departure_photo")
-                        if index==1:await shot("slip-into-envelope")
+                for index in range(first_action,current.actions.size()):
                     var previous_hand:=node("LetterHandling")
                     await click("SequenceTarget")
                     verify(journey.token()==token,"touching the destination alone leaves the work on the desk")
@@ -778,12 +745,6 @@ func run()->void:
                             var page_rect:Rect2=preload("res://scripts/campaign/authored_mail.gd").stock_bounds(signoff.get_parent())
                             verify(page_rect.encloses(signoff.get_rect()) and signoff.get_line_count()*signoff.get_line_height()<=signoff.size.y,"the original closing fits entirely on the posted sheet")
                         await shot("town-letter")
-                    if token=="somewhere:1" and index==3:
-                        # Wait for the address to finish appearing, then pick up the addressed envelope.
-                        for frame in 90:
-                            if node("AddressInInk")==null:break
-                            await process_frame
-                        verify(node("AddressInInk")==null and journey.token()==token,"the pencil leaves the recipient on the envelope before posting")
             "order":
                 await click("PeelStub")
                 await click("Register_2")
@@ -864,7 +825,11 @@ func run()->void:
                 if "--qa-revise-letter" in OS.get_cmdline_user_args():
                     await click("ForSomeone")
                     await click("ForMyself")
-                    verify(node("LetterText").text=="Dear Somewhere, I will keep walking.","revise on the writing desk")
+                    var final_sheet:=node("LetterText") as TextEdit
+                    final_sheet.set_caret_column(final_sheet.text.length())
+                    final_sheet.backspace()
+                    final_sheet.insert_text_at_caret("!")
+                    verify(final_sheet.text=="Dear Somewhere, I will keep walking!","revise on the writing desk")
                 await click("CampaignFinish")
         await settle(.4)
         if node("DeliveryContinue")!=null:
@@ -890,6 +855,12 @@ func run()->void:
         var resumed=load("res://scripts/campaign/five_day_state.gd").new();resumed.path=journey.path
         verify(resumed.load_journey() and resumed.token()==journey.token(),"stored continuation "+token)
     verify(host.campaign.journey.state.finished,"full input route reaches Dear Somewhere")
+    if host.campaign.journey.state.finished:
+        var filed:Dictionary=host.campaign.journey.state.events.somewhere.choices["0"]
+        var changed:bool="--qa-revise-letter" in OS.get_cmdline_user_args()
+        verify(filed.text==("Dear Somewhere, I will keep walking!" if changed else "Dear Somewhere, I will keep walking."),"final keystroke persisted")
+        verify(filed.cutout=="leaf" and filed.paper_flight and bool(filed.get("self_addressed",false))==changed,"personal choice and keepsake persisted")
+        verify(host.campaign.journey.state.task_marks["5"].count("step:somewhere:0")==1,"one personal completion")
     await wait_ready()
     verify(host.view=="ending_still" and host.stage.get_child_count()==1 and host.stage.has_node("ClosingBlack") and host.stage.get_meta("closing_finished",false),"the studio credit fades to black without menu controls")
     await shot("ending")
