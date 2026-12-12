@@ -60,7 +60,7 @@ func _draw_basin() -> void:
 		var t := .17+i*.19+sin(controller.world._time*1.7+i)*.02
 		basin.draw_line(left.lerp(right,t),left.lerp(right,t+.09),Color(.82,.9,.85,.15*fill),1.2,true)
 const HANDLE_RECT := Rect2(158, 593, 66, 52)
-const TRUCK_TAP := Rect2(413,690,49,50)
+const TRUCK_TAP := Rect2(402,681,64,65)
 const TRUCK_OUTLET := Vector2(450,720)
 
 func outlet() -> Vector2:
@@ -74,7 +74,7 @@ func can_rinse(center: Vector2, half_size: Vector2) -> bool:
 
 func hits_handle(p: Vector2) -> bool:
 	if controller.world.backdrop_script == null: return HANDLE_RECT.has_point(p)
-	return Rect2(407,718,23,27).has_point(p) or Rect2(445,718,23,27).has_point(p)
+	return Rect2(385,705,46,48).has_point(p) or Rect2(440,705,46,48).has_point(p)
 
 func _draw_truck_tap() -> void:
 	var tex := preload("res://modules/restaurant/assets/truck_art.gd").texture("tap")

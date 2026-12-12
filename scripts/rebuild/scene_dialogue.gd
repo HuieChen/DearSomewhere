@@ -238,10 +238,10 @@ func _render() -> void:
 		_right_portrait=_image(_right_art,resident_bounds(_right_art),true)
 	_sync_scene_light()
 	_leaf=paper_art(self);_leaf.name="DialogueLeaf"
-	_close_button=_text_button("×",Rect2(1254,713,46,44))
+	_close_button=_text_button("×",Rect2(1243,704,68,62))
 	_close_button.name="CloseDialogue"
 	_close_button.action_mode=BaseButton.ACTION_MODE_BUTTON_PRESS
-	_close_button.add_theme_font_size_override("font_size",31)
+	_close_button.add_theme_font_size_override("font_size",42)
 	_close_button.pressed.connect(request_close)
 	_speaker_label=UI.label(self,_speaker,Rect2(375,675,155,38),22,WORDS)
 	_speaker_label.name="Speaker"

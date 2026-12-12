@@ -1004,7 +1004,7 @@ func _install_shop_doors(road: Control) -> void:
 		door.pressed.connect(_approach_shop_door.bind(place))
 		_shop_fronts[place]={"door":door, "x":x, "arrival":arrival, "admission":"waiting"}
 		if place=="food_truck":
-			var sign := UI.label(door,"",Rect2(-10,-57,196,39),23,Color("573f2c"))
+			var sign := UI.label(door,"",Rect2(-32,-72,240,54),28,Color("573f2c"))
 			sign.name = "TruckDoorSign"
 			sign.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			sign.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -1042,8 +1042,8 @@ func _refresh_shop_fronts()->void:
 		door.disabled = not available or (open and not _shop_door_ready(place) and not (place=="food_truck" and _bone_order_due()))
 		if place=="food_truck":
 			var sign := door.get_node("TruckDoorSign") as Label
-			sign.visible = (_truck_opening or available) and absf(walker.foot.x - float(front.x)) < 570.0
-			sign.position.y = -54.0 if door.button_pressed else -57.0
+			sign.visible = (_truck_opening or available) and absf(walker.foot.x - float(front.x)) < 1050.0
+			sign.position.y = -69.0 if door.button_pressed else -72.0
 			if _truck_opening:
 				sign.text = _tr("推门…", "Opening…")
 				sign.position.y -= 4.0 + 3.0 * sin(Time.get_ticks_msec() * .012)

@@ -145,7 +145,14 @@ func _ready() -> void :
 	if bool(context.get("food_truck",false)):
 		world.backdrop_script = preload("res://modules/restaurant/world/food_truck_backdrop.gd")
 		world.backdrop_context = context
-	add_child(world)
+		var surface:=CanvasLayer.new()
+		surface.name="CounterProjection"
+		surface.layer=0
+		surface.transform=preload("res://modules/restaurant/ui/worktop_view.gd").VIEW
+		add_child(surface)
+		surface.add_child(world)
+	else:
+		add_child(world)
 	if context.has("audio_bus"):
 		_route_audio(world,str(context.audio_bus))
 	if not _poster_data.is_empty():
@@ -163,7 +170,9 @@ func _ready() -> void :
 			# message about the meal, heat or stock must survive that release.
 			_toast_for_held = false
 			toast_time = 0
-			_sync_footer())
+			toast_label.visible = false
+		if is_instance_valid(truck_room):_first_dish_hint=_first_dish_step()
+		_sync_footer())
 	if world.has_signal("food_entered_pan"):
 		world.food_entered_pan.connect(_food_entered)
 	if world.has_signal("food_removed_from_pan"):
@@ -384,6 +393,9 @@ func _build_ui() -> void :
 		var painting = preload("res://modules/restaurant/ui/truck_interior.gd")
 		var dial_center: Vector2 = painting.BURNER_RECT.position + painting.BURNER_RECT.size * painting.BURNER_DIAL_UV
 		_stove_knob.scale = painting.BURNER_RECT.size * painting.BURNER_DIAL_RADII_UV / _stove_knob.FACE_RADIUS
+		var projection:Transform2D=world.get_canvas_transform()
+		dial_center=projection*dial_center
+		_stove_knob.scale*=projection.get_scale()
 		_stove_knob.position = dial_center - _stove_knob.CENTER * _stove_knob.scale
 		_stove_knob.size = Vector2(114, 92)
 		_stove_knob.english = context.get("locale", "zh") == "en"
@@ -431,7 +443,11 @@ func _build_ui() -> void :
 		caption.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 		UI.contain_caption(caption)
 		if context.get("food_truck",false):
-			caption.add_theme_font_size_override("font_size",26)
+			caption.add_theme_font_size_override("font_size",31)
+			caption.position.y=779
+			instruction_bar.position.y=caption.position.y
+			caption.size.y=53
+			instruction_bar.size.y=53
 			caption.position.x=240
 			caption.size.x=1110
 	_build_recipe_guide()
@@ -739,6 +755,7 @@ func _start_shift(first_guest: Dictionary = {}) -> void :
 	if is_instance_valid(truck_room):
 		truck_room.refresh()
 	if first_guest.is_empty():
+		last_model_notice = session.last_notice
 		_notify("来客了。")
 	else:
 		toast_time = 0.0
@@ -845,9 +862,15 @@ func _sync_footer() -> void:
 
 func _notify(message: String, while_held := false) -> void :
 	if is_instance_valid(toast_label):
-		_toast_for_held = while_held
-		toast_label.text = _word(message)
-		toast_time = 4.2
+		var truck := is_instance_valid(truck_room)
+		if truck and (message.begins_with("加入了") or message.begins_with("手中：") or message.begins_with("水龙头已") or message in ["点台面放下。","已关火"]):
+			_next_step()
+			return
+		var line := _word(message)
+		if truck and toast_time>0.0 and toast_label.text==line:return
+		_toast_for_held=while_held
+		toast_label.text = line
+		toast_time = 1.55 if truck else 4.2
 		_sync_footer()
 
 func _interact(action: String, payload: String = "") -> void :
@@ -917,7 +940,17 @@ func _food_entered(id: String, cut: bool, body: RigidBody2D) -> void :
 		_food_by_physics[key] = body
 	world.accept_food(body, accepted)
 	if accepted: session.dish[-1].merge(world.describe_body(body), true)
-	_notify(session.last_notice)
+	if accepted and is_instance_valid(truck_room):
+		last_model_notice=session.last_notice
+		_next_step()
+	else:
+		_notify(session.last_notice)
+
+func _next_step() -> void:
+	_toast_for_held=false
+	toast_time=0.0
+	_first_dish_hint=_first_dish_step()
+	_sync_footer()
 
 func _food_removed(body: RigidBody2D) -> void :
 	_plating_changed()
@@ -946,8 +979,25 @@ func _prep_step(food: RigidBody2D, held: bool) -> String:
 	return _word("把食材放到砧板上，再拿刀切。") if held else _word("握住刀柄压切，松手就放下。")
 
 func _first_dish_step() -> String:
-	if not session.first_dish_pending or session.served > 0:
+	var truck := is_instance_valid(truck_room)
+	var english:bool=context.get("locale","zh")=="en"
+	if not truck and (not session.first_dish_pending or session.served>0):
 		return ""
+	if truck and session.phase=="closed":return ""
+	if truck and world.pan.under_tap():
+		if world.pan.faucet_on:
+			return "Tap the handle again to stop filling." if english else "正在接水。够了就再点一下龙头关水。"
+		if world.pan.water_ml>0:
+			return "Carry the pan back to the burner." if english else "接好水了，握住锅柄放回炉架。"
+		return "Tap either handle to fill the pan." if english else "点龙头两边任一把手接水。"
+	if truck and world.pan.active:
+		if world.pan.water_ml>0:
+			return "Set the pan on the burner." if english else "锅里有水了，放回炉架。"
+		return "Move the pan to the sink or the burner." if english else "把锅放到水槽里接水，或放回炉架。"
+	if truck and world.pan.faucet_on and not is_instance_valid(world._held):
+		return "Tap the handle again to stop the water." if english else "再点一下龙头两边的把手关水。"
+	if truck and session.phase=="prep" and world.plated:
+		return "Plate ready. Open for orders when you like." if english else "菜装好了。想招待客人时，点「开门营业」。"
 	if world.plated:
 		return _word("菜装好后，拍照交给客人。")
 	if is_instance_valid(world._held):
@@ -955,6 +1005,9 @@ func _first_dish_step() -> String:
 	if not session.dish.is_empty():
 		if session.current_customer.get("brief_kind") == "fresh":
 			return _word("能生吃的菜可直接摆盘，少放酱。需要煮熟的先开火。")
+		if truck and session.dish.all(func(item):return float(item.get("heat",0))>=1.0) and bool(preload("res://modules/restaurant/domain/heat_feedback.gd").evaluate(session.dish,session.ingredients,{"water_ml":world.pan.water_ml}).ready):
+			if session.heating:return "Cooked. Turn off the heat." if english else "熟了，转动炉灶旋钮关火。"
+			return "Click the plate on the left." if english else "点左边的餐盘装菜。"
 		if not session.heating:
 			return _word("把锅放稳在灶上，转到小火。也可以接水做汤。")
 		return _word("等食材熟了，关火，点左边的餐盘。")
@@ -963,6 +1016,10 @@ func _first_dish_step() -> String:
 			var step := _prep_step(food, false)
 			if not step.is_empty():
 				return step
+	if truck and session.phase=="prep":
+		if not _first_orders.is_empty():
+			return "Open the fridge to practise or tap the order slip to serve." if english else "打开右边冰箱随便做，或点右上角的单子接第一单。"
+		return "Pick an ingredient to practise or open for orders." if english else "拿食材随便做，或点「开门营业」招待客人。"
 	return _word("打开右边的冰箱，挑你想用的菜。")
 
 func _update_hud() -> void :
@@ -1853,15 +1910,15 @@ func _build_recipe_guide() -> void:
 	_guide_bar.position = Vector2(0, 900)
 	_guide_bar.size = Vector2(1600, 46)
 	if context.get("food_truck",false):
-		_guide_bar.position = Vector2(200,900)
-		_guide_bar.size = Vector2(1170,46)
+		_guide_bar.position = Vector2(178,779)
+		_guide_bar.size = Vector2(1244,53)
 	var skin := PaperPanel.new()
 	skin.content_margin_top = 3
 	skin.content_margin_bottom = 3
 	_guide_bar.add_theme_stylebox_override("panel", skin)
 	hud.add_child(_guide_bar)
 	var row := _row(_guide_bar)
-	_guide_text = _label(row, "", Vector2.ZERO, 15, DARK)
+	_guide_text = _label(row, "", Vector2.ZERO, 24 if context.get("food_truck",false) else 15, DARK)
 	_guide_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_guide_text.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_guide_text.clip_text = true
@@ -1872,7 +1929,7 @@ func _build_recipe_guide() -> void:
 		var flat := StyleBoxEmpty.new()
 		flat.set_content_margin_all(4)
 		button.add_theme_stylebox_override("normal", flat)
-		button.add_theme_font_size_override("font_size", 15)
+		button.add_theme_font_size_override("font_size", 23 if context.get("food_truck",false) else 15)
 	_guide_bar.visible = false
 
 func _recipe_has_retired_ingredient(record: Dictionary) -> bool:

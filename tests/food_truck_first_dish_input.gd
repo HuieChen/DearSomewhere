@@ -237,12 +237,12 @@ func put_stock(view: Control, id: String, grip: Vector2, board: bool) -> bool:
 	if board:
 		check(view.kitchen._first_dish_step() == view.kitchen._word("把食材放到砧板上，再拿刀切。"), "a whole carrot can go on the board")
 	var dest: Vector2 = world.cutting_board.rect().get_center() if board else world.pan.point(Vector2(825,575))
-	await pointer(view,dest-Vector2(0,55),"move")
+	await pointer(view,world.get_global_transform_with_canvas()*(dest-Vector2(0,55)),"move")
 	await create_timer(.25).timeout
-	await pointer(view,dest,"move")
+	await pointer(view,world.get_global_transform_with_canvas()*(dest),"move")
 	await create_timer(.30).timeout
-	await pointer(view,dest,"down")
-	await pointer(view,dest,"up")
+	await pointer(view,world.get_global_transform_with_canvas()*(dest),"down")
+	await pointer(view,world.get_global_transform_with_canvas()*(dest),"up")
 	await create_timer(.9).timeout
 	var deposited: bool = not is_instance_valid(world._held) and (board or not view.kitchen.session.dish.is_empty())
 	check(deposited,"drop "+id+" onto the physical work surface")
@@ -323,19 +323,19 @@ func chop_and_transfer(view: Control) -> bool:
 	var middle := food.position
 	var blade := w._knife_visual as Node2D
 	var grip: Vector2 = blade.to_global(blade.GRIP)
-	await pointer(view,grip,"move")
+	await pointer(view,w.get_global_transform_with_canvas()*(grip),"move")
 	await create_timer(.08).timeout
-	await pointer(view,grip,"down")
+	await pointer(view,w.get_global_transform_with_canvas()*(grip),"down")
 	await create_timer(.16).timeout
 	check(w._knife_held, "the knife grip catches the actual press")
 	if not w._knife_held:
-		await pointer(view,grip,"up")
+		await pointer(view,w.get_global_transform_with_canvas()*(grip),"up")
 		return false
 	var offset: Vector2 = grip-blade.to_global(blade.BLADE_MID)
 	var stroke := Vector2(0,79).rotated(blade.rotation)
 	for step: Vector2 in [middle+offset-stroke,middle+offset,middle+offset+stroke]:
-		await pointer(view,step,"move")
-	await pointer(view,middle+offset+stroke,"up")
+		await pointer(view,w.get_global_transform_with_canvas()*(step),"move")
+	await pointer(view,w.get_global_transform_with_canvas()*(middle+offset+stroke),"up")
 	await create_timer(.3).timeout
 	check(w.audio._last_effect.has("knife_lift") and w.audio._last_effect.has("chop_hard"),"lifting and cutting play the original separate kitchen cues")
 	var pieces: Array[RigidBody2D] = []
@@ -354,29 +354,29 @@ func chop_and_transfer(view: Control) -> bool:
 					pickup=point
 					pickup_distance=distance
 	if not pickup.is_finite():return false
-	await pointer(view,pickup,"move")
-	await pointer(view,pickup,"down")
-	await pointer(view,pickup+Vector2(3,-3),"up")
+	await pointer(view,w.get_global_transform_with_canvas()*(pickup),"move")
+	await pointer(view,w.get_global_transform_with_canvas()*(pickup),"down")
+	await pointer(view,w.get_global_transform_with_canvas()*(pickup+Vector2(3,-3)),"up")
 	check(w._held == null and w._drag_group.is_empty() and pieces.all(func(p): return p.get_meta("on_board",false) and not p.get_meta("batch_carried",false)), "a tap leaves both slices on the board")
-	await pointer(view,pickup,"down")
-	await pointer(view,pickup-Vector2(0,160),"move")
+	await pointer(view,w.get_global_transform_with_canvas()*(pickup),"down")
+	await pointer(view,w.get_global_transform_with_canvas()*(pickup-Vector2(0,160)),"move")
 	check(pieces.has(w._held) and w._drag_group.size()==1,"the visible cut piece picks up the batch")
 	if not pieces.has(w._held):return false
 	check(view.kitchen._first_dish_step() == view.kitchen._word("把切好的菜带进锅，或再拿一种。"),"picked-up slices prompt a transfer rather than another cut")
 	var raised: Vector2 = w.pan.point(Vector2(810,498))
 	var opening: Vector2 = w.pan.point(Vector2(810,597))
 	await create_timer(.4).timeout
-	await pointer(view,raised,"move")
+	await pointer(view,w.get_global_transform_with_canvas()*(raised),"move")
 	check(view.kitchen._first_dish_hint == view.kitchen._word("把切好的菜带进锅，或再拿一种。"),"the updated footer follows the cut food in transit")
 	await create_timer(.75).timeout
 	for i in range(1,22):
-		await pointer(view,raised.lerp(opening,i/21.0),"move")
+		await pointer(view,w.get_global_transform_with_canvas()*(raised.lerp(opening,i/21.0)),"move")
 		await create_timer(.07).timeout
 	await create_timer(.43).timeout
 	var local_positions := []
 	for part in pieces: local_positions.append(w.pan.local_point(part.position))
 	print("FIRST_DISH_PAN_BEFORE_RELEASE ", local_positions)
-	await pointer(view,opening,"up")
+	await pointer(view,w.get_global_transform_with_canvas()*(opening),"up")
 	var deadline := Time.get_ticks_msec()+3500
 	while view.kitchen.session.dish.size()!=2 and Time.get_ticks_msec()<deadline:
 		await physics_frame
@@ -419,11 +419,11 @@ func plate_dish(view: Control) -> bool:
 	var world = game.world
 	for attempt in 2:
 		var point: Vector2 = world.plate.center
-		await pointer(view,point,"move")
+		await pointer(view,world.get_global_transform_with_canvas()*(point),"move")
 		await create_timer(.16).timeout
-		await pointer(view,point,"down")
+		await pointer(view,world.get_global_transform_with_canvas()*(point),"down")
 		await create_timer(.12).timeout
-		await pointer(view,point,"up")
+		await pointer(view,world.get_global_transform_with_canvas()*(point),"up")
 		await create_timer(.55).timeout
 		if game._modal_kind=="plating":break
 		print("FIRST_DISH_PLATE_RETRY ", world.controls_enabled, " ", world.plate.active, " ", world.pan.active, " ", world._knife_held)
