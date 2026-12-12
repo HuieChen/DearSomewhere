@@ -15,21 +15,21 @@ void vertex() {
     vec3 p = (VIEW_MATRIX * vec4(center, 1.)).xyz;
     float depth = max(-p.z, .2);
     float width = length(MODEL_MATRIX[0].xyz);
-    float radius = clamp(width / depth, .00135, .011);
+    float radius = clamp(width / depth, .00135, .0055);
     // Project this knot at both ends of the exposure. Turning the scope at
     // rest adds no trail, and looking across the route produces lateral sweep.
     vec3 step_eye = (VIEW_MATRIX * vec4(exposure_path, 0.)).xyz;
     vec2 motion = (step_eye.xy + p.xy * step_eye.z / depth) / max(depth - step_eye.z, .4);
     float speed = length(motion);
     vec2 axis = speed > .00001 ? motion / speed : vec2(1.,0.);
-    float tail = min(speed, .11);
+    float tail = min(speed, .012);
     span_ratio = tail / radius;
     vec2 local = vec2(mix(-radius, radius + tail, UV.x), VERTEX.y * 2. * radius);
     stamp = local / radius;
     vec2 offset = mat2(axis, vec2(-axis.y,axis.x)) * local;
     POSITION = PROJECTION_MATRIX * vec4(p + vec3(offset * depth, 0.), 1.);
     prominence = smoothstep(.072, .19, width);
-    visibility = smoothstep(1.2, 4.5, -p.z) * (1. - smoothstep(158., 229., length(p)));
+    visibility = .68 * smoothstep(11., 34., -p.z) * (1. - smoothstep(158., 229., length(p)));
 }
 void fragment() {
     float x = clamp(stamp.x, 0., span_ratio);

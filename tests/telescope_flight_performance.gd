@@ -21,6 +21,11 @@ func aim(z:float,speed:float,heading:float=0.0)->void:
 	view.space.flow(view.flow_seconds)
 	view._camera()
 
+func preview_speed(z:float)->float:
+	if z==0.0:return 0.0
+	return 8.5 if z>=135.0 and z<165.0 else 21.0
+
+# Keep the original 52-unit stress pass for an identical workload across versions.
 func measure(label:String,z:float,speed:float)->void:
 	var elapsed:Array[float]=[]
 	var start:=Time.get_ticks_usec()
@@ -60,7 +65,7 @@ func run()->void:
 	await measure("cruise",390,52)
 	for z in [0,56,145,195,284,405,478,535]:
 		await process_frame
-		aim(z,52 if z else 0)
+		aim(z,preview_speed(z))
 		await RenderingServer.frame_post_draw
 		var image:Image=view.render.get_texture().get_image()
 		image.resize(1152,648,Image.INTERPOLATE_BILINEAR)
@@ -80,7 +85,7 @@ func run()->void:
 	if view.selected!=4:failures.append("chart selection")
 	for z in [0,112,197,292]:
 		await process_frame
-		aim(z,52 if z else 0,view.space.heading(4).x)
+		aim(z,preview_speed(z),view.space.heading(4).x)
 		await RenderingServer.frame_post_draw
 		var image:Image=view.render.get_texture().get_image()
 		image.resize(1152,648,Image.INTERPOLATE_BILINEAR)
@@ -101,7 +106,7 @@ func run()->void:
 	await RenderingServer.frame_post_draw
 	if str(view.render.size)!=report.preview:failures.append("restore viewport")
 	if view.space.has_method("expose_motion"):
-		if stations.min()<150 or stations.max()-stations.min()>.02:failures.append("cruise distance")
+		if stations.min()<67 or stations.max()>70 or stations.max()-stations.min()>.02:failures.append("gentle cruise distance")
 		view.reset_view()
 		var press:=InputEventMouseButton.new()
 		press.button_index=MOUSE_BUTTON_LEFT
@@ -123,7 +128,7 @@ func run()->void:
 		for i in 150:view._glide(1.0/60)
 		root.push_input(drag)
 		for i in 25:view._glide(1.0/60)
-		if view.station_velocity<48.0:failures.append("steer during cruise")
+		if view.station_velocity<18.0 or view.station_velocity>21.1:failures.append("steer during cruise")
 		root.push_input(release)
 		for i in 60:view._glide(1.0/60)
 		var path:Vector3=view.space.starfield.material_override.get_shader_parameter("exposure_path")
@@ -134,11 +139,13 @@ func run()->void:
 		cancel.button_index=MOUSE_BUTTON_RIGHT
 		cancel.pressed=true
 		root.push_input(press)
-		for i in 150:view._glide(1.0/60)
+		# Reach the same 30-unit brake marker after the gentler launch.
+		for i in 162:view._glide(1.0/60)
 		root.push_input(cancel)
 		root.push_input(release)
 		var stopped:float=view.station
 		for i in 60:view._glide(1.0/60)
+		report.hard_stop=[stopped,view.station]
 		if stopped<30 or view.station!=stopped:failures.append("right-click brake")
 		view.reset_view()
 		for action in [view.hide_interface,view.toggle_selector,view.toggle_explanation]:
