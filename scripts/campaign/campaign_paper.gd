@@ -2444,26 +2444,32 @@ func _draw_cutout(parent: Control, rect: Rect2, id: String) -> TextureRect:
     UI.place(image,parent,rect)
     return image
 
-func _letter_cutouts(sidebar: Control, width: float) -> void:
-    _caption(sidebar,_tr("贴张剪纸","Add a cutout"),Rect2(18,300,width-36,36),20,MailDesk.INK)
-    var chosen := str(answer.get("cutout", ""))
-    var x := 18
-    for id: String in LETTER_CUTOUTS:
-        var name_pair: Array = LETTER_CUTOUTS[id]
-        var button := _action(sidebar, "", Rect2(x,343,82,67),func():
-            answer.cutout = "" if id == str(answer.get("cutout", "")) else id
-            _refresh_cutout(sidebar)
-            if _persist():
-                _show_draft_status(true)
-                sound.play("flip"),chosen == id)
-        button.name = "Cutout_" + id
+func _change_cutout(sidebar:Control,id:String)->void:
+    if locked:return
+    answer.cutout="" if id==str(answer.get("cutout","")) else id
+    _refresh_cutout(sidebar)
+    # Save the words, the caret and the decoration together, even if the
+    # player touched the sample before the typing timer elapsed.
+    draft_save.stop()
+    if _persist():
+        _refresh_draft_controls(true)
+        sound.play("flip")
+
+func _letter_cutouts(sidebar:Control,width:float,top:float)->void:
+    var heading:=UI.paper_heading(sidebar,_tr("贴张剪纸","Add a cutout"),Rect2(28,top,width-56,36),23)
+    heading.name="CutoutHeading"
+    var x:=(width-202.0)*.5
+    for id:String in LETTER_CUTOUTS:
+        var name_pair:Array=LETTER_CUTOUTS[id]
+        var button:=_action(sidebar,"",Rect2(x,top+40,96,84),_change_cutout.bind(sidebar,id))
+        button.name="Cutout_"+id
+        UI.apply_button_style(button,true)
         button.gui_input.connect(func(event:InputEvent):
             if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and not event.pressed:
                 editor.grab_focus.call_deferred())
-        button.accessibility_name = _tr(name_pair[1],name_pair[2])
-        button.accessibility_description = _tr("揭下","Lift off") if chosen == id else ""
-        _draw_cutout(button,Rect2(8,4,66,58),id).name = "CutoutSample"
-        x += 92
+        button.accessibility_name=_tr(name_pair[1],name_pair[2])
+        _draw_cutout(button,Rect2(7,6,82,72),id).name="CutoutSample"
+        x+=106.0
     _refresh_cutout(sidebar)
 
 func _refresh_cutout(sidebar: Control) -> void:
@@ -2474,13 +2480,22 @@ func _refresh_cutout(sidebar: Control) -> void:
         previous.queue_free()
     for id: String in LETTER_CUTOUTS:
         var control := sidebar.get_node("Cutout_" + id) as Button
-        control.modulate = Color("ddd1ac") if id == chosen else Color.WHITE
+        control.get_node("CutoutSample").modulate.a = .46 if id==chosen else 1.0
         control.accessibility_description = _tr("揭下","Lift off") if id == chosen else ""
     var attached := LETTER_CUTOUTS.has(chosen)
     var paper := editor.get_theme_stylebox("normal")
     paper.content_margin_bottom = 92 if attached else 24
     if attached:
-        _draw_cutout(area,Rect2(editor.size.x-104,editor.position.y+editor.size.y-86,82,72),chosen)
+        var corner:=editor.get_rect().end-Vector2(114,86)
+        var piece:=_draw_cutout(area,Rect2(corner,Vector2(82,72)),chosen)
+        var lift:=_action(piece,"",Rect2(Vector2.ZERO,piece.size),func():
+            _change_cutout(sidebar,chosen)
+            editor.grab_focus.call_deferred())
+        lift.name="LiftCutout"
+        lift.accessibility_name=_tr("揭下剪纸","Lift off the cutout")
+        lift.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+        lift.mouse_entered.connect(func():piece.position.y=corner.y-4)
+        lift.mouse_exited.connect(func():piece.position.y=corner.y)
 
 func _anne_hand()->Font:
     return LetterInk.Hand.LATIN if controller.host.preferences.values.language=="en" else LetterInk.Hand.MARKER
@@ -2489,6 +2504,7 @@ func _writing()->void:
     if is_instance_valid(draft_save):
         draft_save.stop()
         draft_save.queue_free()
+    title_label.hide()
     var main_width:=area.size.x-284
     var sidebar_x:=main_width+22.0
     var sidebar_width:=area.size.x-sidebar_x
@@ -2515,6 +2531,7 @@ func _writing()->void:
 
     editor=TextEdit.new()
     editor.name="LetterText"
+    editor.accessibility_name=title_label.text
     editor.wrap_mode=TextEdit.LINE_WRAPPING_BOUNDARY
     editor.add_theme_font_override("font",_anne_hand())
     editor.add_theme_font_size_override("font_size",26)
@@ -2545,15 +2562,42 @@ func _writing()->void:
     editor.text_changed.connect(func():
         answer.text=editor.text
         _draft_changed())
-    _refresh_draft_controls(not editor.text.is_empty())
+    # Keep the lower edge of the sheet clear of the fixed photograph and the tools.
+    var edge:=area.position+letter_bounds.position+Vector2(0,letter_bounds.size.y+16)
+    finish_button.text=_tr("折信","Fold letter")
+    finish_button.position=edge+Vector2(letter_bounds.size.x-168,0)
+    finish_button.size=Vector2(168,54)
+    finish_button.pivot_offset=finish_button.size*.5
+    UI.apply_button_style(finish_button,false,true)
+    UI.fit_action(finish_button,23)
+    notice.position=edge
+    notice.size=Vector2(letter_bounds.size.x-182,62)
+    notice.add_theme_stylebox_override("normal",UI.label_stock(Color("f6ead4"),Vector2(14,4)))
+    notice.add_theme_font_size_override("font_size",20)
+    notice.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+    var close:=surface.get_node("CampaignClose") as Button
+    UI.apply_button_style(close)
+    close.size=Vector2(54,52)
+    close.position=area.position+Vector2(sidebar_x+sidebar_width-67,-64)
+    close.pivot_offset=close.size*.5
+    close.add_theme_font_size_override("font_size",30)
+    _refresh_draft_controls(false)
     editor.grab_focus()
     var line:=clampi(int(answer.get("caret_line",editor.get_line_count()-1)),0,editor.get_line_count()-1)
     editor.set_caret_line(line)
     editor.set_caret_column(clampi(int(answer.get("caret_column",editor.get_line(line).length())),0,editor.get_line(line).length()))
-    if controller.journey.state.evidence.has("performance"):
-        _caption(sidebar,controller.host._tr("Rae 的录音","Rae’s recording"),Rect2(18,161,sidebar_width-36,40),22,MailDesk.INK)
-        _add_recording(Rect2(sidebar_x+16,211,sidebar_width-32,72))
-    _letter_cutouts(sidebar,sidebar_width)
+    var has_recording:bool=controller.journey.state.evidence.has("performance")
+    var cutout_top:=302.0 if has_recording else 184.0
+    UI.paper_leaf(sidebar,Rect2(12,166,sidebar_width-24,cutout_top-166+148)).name="LetterKeepsakes"
+    if has_recording:
+        UI.paper_heading(sidebar,_tr("Rae 的录音","Rae’s recording"),Rect2(28,184,sidebar_width-56,36),23).name="RecordingHeading"
+        _add_recording(Rect2(sidebar_x+26,sidebar.position.y+226,sidebar_width-52,48))
+        recording.button.add_theme_font_size_override("font_size",20)
+        var rule:=ColorRect.new()
+        rule.mouse_filter=Control.MOUSE_FILTER_IGNORE
+        rule.color=Color("92674150")
+        UI.place(rule,sidebar,Rect2(28,289,sidebar_width-56,2))
+    _letter_cutouts(sidebar,sidebar_width,cutout_top)
 
 func _draft_changed()->void:
     _refresh_draft_controls(false)
@@ -2562,6 +2606,7 @@ func _draft_changed()->void:
 func _refresh_draft_controls(saved:bool)->void:
     var too_long := editor.text.length()>2000
     finish_button.disabled=editor.text.strip_edges().is_empty() or too_long
+    finish_button.visible=not finish_button.disabled
     if too_long:
         _stop_draft_fade()
         notice.text=_tr("这张信纸最多能写两千字。","This page can hold up to 2,000 characters.")
@@ -2575,6 +2620,7 @@ func _save_draft()->void:
 
 func _stop_draft_fade()->void:
     if draft_fade: draft_fade.kill()
+    notice.show()
     notice.modulate.a=1.0
 
 func _show_draft_status(saved:bool)->void:
@@ -2584,7 +2630,8 @@ func _show_draft_status(saved:bool)->void:
         notice.add_theme_color_override("font_color",Color("a34c48"))
         return
     notice.text=controller.host._tr("草稿已保存","Draft saved") if saved else ""
-    notice.add_theme_color_override("font_color",MailDesk.INK if on_counter else Color("65725b"))
+    notice.visible=saved
+    notice.add_theme_color_override("font_color",Color("416155"))
     if saved:
         draft_fade=create_tween()
         draft_fade.tween_interval(1.1)
