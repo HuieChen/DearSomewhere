@@ -213,7 +213,9 @@ func open_current()->bool:
         if not await answer_invitation("accept" if current.kind=="cook" else "later"):return false
     if host.campaign.journey.token() in ["offer:0","mayor:0","cat_letter:0","blank:0","rae:0","maya_private:1"]:
         if not verify(node("DrawOutLetter")==null and node("CampaignDocument")==null and node("FirstLetterSeal")==null,"entrusted mail exposes no private manuscript"):return false
-    if before_extract():return true
+    # Pulling the page is itself the edit choice. Let operate() choose
+    # between the flap and the three buttons while the envelope is closed.
+    if before_extract() or host.campaign.journey.token()=="old_quarrel:2":return true
     var pocket:=node("DrawOutLetter")
     if pocket!=null:
         var handling:=node("LetterHandling")
@@ -646,6 +648,14 @@ func run()->void:
         # Inspect the stored step after every interaction, without changing live state.
         var resumed=load("res://scripts/campaign/five_day_state.gd").new();resumed.path=journey.path
         verify(resumed.load_journey() and resumed.token()==journey.token(),"stored continuation "+token)
+        if token=="old_quarrel:2":
+            var recorded:Dictionary=resumed.state.events.old_quarrel.choices.get("2",{})
+            verify(recorded.get("choice","")==quarrel_choice,"the requested response survives a fresh read")
+            verify(bool(recorded.get("extracted",false))==(quarrel_choice=="edit"),"only editing opens the private envelope")
+            print("QUARREL_SAVED ",recorded.get("choice","")," ",journey.token())
+    if errors.is_empty():
+        var chosen_option:String=host.campaign.journey.state.events.old_quarrel.choices.get("2",{}).get("choice","")
+        verify(chosen_option==quarrel_choice,"the requested response is still filed at the ending")
     print("ROUTE_END rounds=",rounds," errors=",errors," current=",host.campaign.journey.token())
     await check_finish()
 
