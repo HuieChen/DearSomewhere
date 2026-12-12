@@ -202,7 +202,8 @@ func test_stir(cancel: bool) -> void:
     tool.grab_focus()
     await motion(start,0)
     await mouse(start,MOUSE_BUTTON_LEFT,true)
-    verify(not tool.has_focus() and tool.get_theme_stylebox("hover") is StyleBoxEmpty,
+    verify(not tool.has_focus() and tool.get_theme_stylebox("hover") is StyleBoxEmpty
+        and tool.get_meta("owns_interaction_feedback",false),
         "the held spoon leaves no rectangular focus or hover tint behind")
     var stir := node("StirSpoon")
     var mouth: Rect2 = stir.pan_mouth

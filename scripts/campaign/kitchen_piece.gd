@@ -4,6 +4,7 @@ const TruckArt := preload("res://modules/restaurant/assets/truck_art.gd")
 const FoodArt := preload("res://modules/restaurant/assets/sprite_library.gd")
 const Cuts := preload("res://modules/restaurant/assets/cut_state_library.gd")
 const MaterialResponse := preload("res://modules/restaurant/domain/material_response.gd")
+const FoodThermal := preload("res://modules/restaurant/domain/food_thermal.gd")
 const STOCK := ["carrot","mushroom","zucchini","potato","onion"]
 const COUNTER_INK := Color("533e30")
 const SOUNDS := [
@@ -122,17 +123,23 @@ func _draw() -> void:
         # Keep the same portion easy to recognise when served in the smaller bowl.
         var spacing := minf(fitted.size.x*.37/maxf(3.5,dish_ingredients.size()+.5),56.0)
         var meal_tint := Color("f1daba") if stirred else Color.WHITE
-        for layer in 2:
+        for layer in 3:
             for index in dish_ingredients.size():
-                var ingredient := Cuts.texture(dish_ingredients[index],"slice",0)
-                var offset := Vector2(index-(dish_ingredients.size()-1)*.5,layer*.55-.28)
-                offset.x += (.12 if layer else -.12)
-                offset.y += sin(index*2+.7)*.12
-                var angle := (index-1)*(.41 if stirred else .16)+layer*.36
+                var id := dish_ingredients[index]
+                var ingredient := Cuts.texture(id,"slice",posmod(index+layer,3))
+                var row := float(layer)-1.0
+                var lane := (index-(dish_ingredients.size()-1)*.5)*.82
+                var offset := Vector2(lane+row*.32+sin(index+layer)*.13,row*.31+sin(index*2.1+layer)*.15)
+                var angle := sin(index*1.7+layer*2.2)*(.36 if stirred else .22)
                 var displacement := stirred_offsets[index] if index < stirred_offsets.size() else Vector2.ZERO
-                draw_set_transform(center+offset*spacing+displacement,angle+displacement.x*.026)
-                var scale := .86+float(posmod(layer+index*2,4))*.07
-                var box := FoodArt.fit(ingredient,Vector2.ZERO,Vector2(spacing,spacing*.74)*scale)
+                var position_on_vessel := center+offset*spacing+displacement
+                var cut_size := .96+float(posmod(layer+index*2,4))*.05
+                var heat_shrink := float(FoodThermal.profile({"id":id}).shrink) if stirred else 0.0
+                var box := FoodArt.fit(ingredient,Vector2.ZERO,Vector2(spacing*1.16,spacing*.82)*cut_size)
+                box.size *= Vector2(1.0-heat_shrink*.35,.82-heat_shrink*.42)
+                box.position = -box.size*.5
+                _contact_shadow(position_on_vessel+Vector2(0,box.size.y*.32),box.size*Vector2(.37,.15))
+                draw_set_transform(position_on_vessel,angle+displacement.x*.026)
                 draw_texture_rect(ingredient,box,false,meal_tint)
         draw_set_transform(Vector2.ZERO)
 

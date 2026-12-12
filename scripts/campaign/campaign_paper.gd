@@ -2003,6 +2003,7 @@ func _kitchen_tool(label_text: String, rect: Rect2, callback: Callable) -> Butto
     var tool := Button.new()
     MailDesk.bare(tool)
     tool.accessibility_name = label_text
+    tool.set_meta("owns_interaction_feedback",true)
     tool.mouse_default_cursor_shape = CURSOR_POINTING_HAND
     UI.place(tool,area,rect)
     tool.pressed.connect(callback)
@@ -2115,11 +2116,11 @@ func _trial_note(selected: Array, tasting: bool) -> void:
             else:row.draw_circle(Vector2(-19,18),4.0,KitchenPiece.COUNTER_INK,true,-1.0,true))
 
 const TRIAL_BOARD := Rect2(56,192,656,162)
-const TRIAL_KNIFE := Rect2(478,266,225,118)
+const TRIAL_KNIFE := Rect2(474,266,228,144)
 const TRIAL_PANS := [Rect2(726,48,600,300),Rect2(343,56,700,350),Rect2(115,74,660,330)]
 const TRIAL_SERVING_PLATE := Rect2(812,158,414,276)
 const TRIAL_TASTING_PLATE := Rect2(388,42,608,405)
-const TRIAL_ACTION_Y := 513.0
+const TRIAL_ACTION_Y := 500.0
 
 func _cooking() -> void:
     var selected: Array = answer.get("ingredients",[])
@@ -2219,18 +2220,19 @@ func _cooking() -> void:
         taste.name = "TasteBowl"
         taste.focus_mode = FOCUS_NONE
         taste.add_theme_stylebox_override("hover",StyleBoxEmpty.new())
-        taste.set_meta("owns_interaction_feedback",true)
 
 func _trial_stock(selected: Array, count: int) -> void:
     var depths := [30,24,35,28,22]
-    var stock_size := [1.0,.70,1.07,.79,.74]
+    var stock_size := [1.30,.76,1.27,.96,.94]
     for i: int in step.ingredients.size():
         var ingredient: String = step.ingredients[i]
         var chosen := ingredient in selected
         if count == 1 and not chosen:continue
         var label_text: String = _labels("ingredients")[i]
         var rect := Rect2(84+i*165,depths[i],136,116)
-        if chosen:rect = Rect2(106+selected.find(ingredient)*105,228,98,83)
+        if chosen:
+            var x := 88+selected.find(ingredient)*113
+            rect = Rect2(x,213,106,91) if count == 1 else Rect2(x,176,136,116)
         var item := _kitchen_tool(label_text,rect,_change_ingredient.bind(ingredient))
         item.name = "Ingredient_"+str(i)
         var food_size: Vector2 = rect.size if count == 1 else rect.size*stock_size[i]
