@@ -1005,6 +1005,12 @@ func observe_end()->void:
                 if film.index>=0 and not images.has(film.index):
                     images[film.index]=true
                     verify(film.current.get_meta("planned_texture",false),"rendered memory "+str(film.index))
+                    var painted:=film.current.get_child(0) as TextureRect
+                    verify(painted!=null and painted.texture!=null and painted.texture==film.prepared.get(film.plan[film.index][1]),"memory uses its own artwork "+str(film.index))
+                    print("REEL_ART ",film.index," ",film.plan[film.index][1])
+                if film.index>=0 and film.clock-float(film.plan[film.index][0])>1.85:
+                    var view:="scene-%02d"%int(film.index)
+                    if not seen.has(view):mark=view
                 if film.line>=0 and film.caption.modulate.a>.95 and not captions.has(film.line):
                     var cue:Array=film.words[film.line]
                     verify(film.caption.is_visible_in_tree() and film.caption.text==cue[3],"legible cue "+str(film.line))
@@ -1018,7 +1024,7 @@ func observe_end()->void:
                     print("END_OBSERVED captions=",captions.size()," shots=",images.size()," duration=",film.duration)
                     complete=true
                     mark="last-sky"
-                elif film.clock>5:mark="story-%02d"%int(film.clock/15)
+                elif film.clock>5 and mark=="":mark="story-%02d"%int(film.clock/15)
             "title":
                 if film.clock>3:mark="title"
             "credits":
