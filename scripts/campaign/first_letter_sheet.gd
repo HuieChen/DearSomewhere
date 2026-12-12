@@ -107,7 +107,7 @@ func _land(value: float) -> void:
 
 func _insert_rect() -> Rect2:
     var rect := FOLDED
-    rect.position.y = lerpf(lerpf(116.0, 15.0, progress), FOLDED.position.y, rest)
+    rect.position.y = lerpf(lerpf(116.0, -24.0, progress), FOLDED.position.y, rest)
     return rect
 
 func _visible_insert(index := 0) -> Rect2:

@@ -6,7 +6,9 @@ extends RefCounted
 # objects without competing with the scene artwork.
 const NavigationMark := preload("res://scripts/ui/navigation_mark.gd")
 const INK = Color("4f4a43")
-const PAPER = Color("fff1df")
+const PAPER = Color("f8e7c9")
+# Tint the shared blank stock only. Photographs and authored mail keep their ink.
+const STOCK_TINT := Color("fbefd9")
 const TEAL = Color("5f847b")
 const MUTED = Color("7e877d")
 const CORAL = Color("b86f5e")
@@ -48,7 +50,7 @@ static func panel(parent: Node, rect: Rect2, color: Color = PAPER) -> Panel:
 	place(p, parent, rect)
 	return p
 
-static func paper_leaf(parent:Node,rect:Rect2,tint:Color=Color.WHITE)->Control:
+static func paper_leaf(parent:Node,rect:Rect2,tint:Color=STOCK_TINT)->Control:
 	var leaf:=Control.new()
 	leaf.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	place(leaf,parent,rect)
@@ -61,6 +63,7 @@ static func painted_stock(parent:Control,offset:Vector2=Vector2.ZERO)->NinePatch
 	stock.name="PaintedStock"
 	stock.texture=LABEL_PAPER
 	stock.region_rect=LABEL_REGION
+	stock.self_modulate=STOCK_TINT
 	for side:Side in [SIDE_TOP,SIDE_LEFT,SIDE_BOTTOM,SIDE_RIGHT]:
 		stock.set_patch_margin(side,46)
 	stock.position=offset
@@ -84,6 +87,7 @@ static func stationery(parent:Node,rect:Rect2)->Control:
 	paper.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	paper.texture = LABEL_PAPER
 	paper.region_rect = LABEL_REGION
+	paper.self_modulate = STOCK_TINT
 	for edge:Side in [SIDE_LEFT,SIDE_TOP,SIDE_RIGHT,SIDE_BOTTOM]:
 		paper.set_patch_margin(edge,46)
 	place(paper,sheet,Rect2(Vector2.ZERO,rect.size))
@@ -91,6 +95,18 @@ static func stationery(parent:Node,rect:Rect2)->Control:
 
 static func paper_action(parent:Node,text:String,rect:Rect2,callback:Callable,primary:bool=false)->Button:
 	return button(parent,text,rect,callback,primary)
+
+# The same cut paper, type and hit target on carried tools. Positions follow
+# each object's top right corner, including when its reading scale changes.
+static func tool_close(parent:Control,at:Vector2,callback:Callable)->Button:
+	var tab:=paper_action(parent,"×",Rect2(at,Vector2(68,64)),callback)
+	tab.add_theme_font_size_override("font_size",38)
+	return tab
+
+static func tool_action(parent:Control,text:String,rect:Rect2,callback:Callable)->Button:
+	var tab:=paper_action(parent,text,rect,callback)
+	tab.add_theme_font_size_override("font_size",24)
+	return tab
 
 static func paper_close(parent:Node,rect:Rect2,callback:Callable)->Button:
 	var action:=button(parent,"×",rect,callback)
@@ -232,14 +248,14 @@ static func body(parent: Node, text: String, rect: Rect2, font_size: int = 23) -
 	return l
 
 # Paper controls use the same ink in all interactive states.
-const ACTION_PAPER = Color("fff9ee")
+const ACTION_PAPER = PAPER
 const ACTION_INK = Color("3e5f5a")
 const ACTION_HOVER = Color("e8f0e8")
 const ACTION_PRESSED = Color("d9e5dc")
 const ACTION_FONT = preload("res://assets/fonts/DearRounded.tres")
 
 static func theme_writing_controls(book:Theme)->void:
-	var page:=label_stock(Color("fff4df"),Vector2(12,8))
+	var page:=label_stock(STOCK_TINT,Vector2(12,8))
 	var wash:=style(Color("dce5d7"),Color.TRANSPARENT,3)
 	for editor:String in ["LineEdit","TextEdit"]:
 		book.set_stylebox("normal",editor,page)

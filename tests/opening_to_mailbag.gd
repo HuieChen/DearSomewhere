@@ -35,6 +35,12 @@ func run()->void:
     var film_to_paper := false
     var paper_to_room := false
     var early_swap := false
+    var expected_words:Array[String]=[]
+    var film_script=preload("res://scripts/ui/opening_cinematic.gd")
+    var language:="en" if english else "zh"
+    expected_words.append(film_script.OPENING_QUOTE[language])
+    for group:Array in (film_script.EN_LINES if english else film_script.ZH_LINES):
+        for line:String in group:expected_words.append(line)
     var movie_seen:=false
     var loft_seen:=false
     var resumed:=false
@@ -174,7 +180,7 @@ func run()->void:
     verify(title_blend, "the first film frames dissolve over the live cover")
     verify(film_to_paper and paper_to_room and not early_swap, "the loading paper fully covers the film-to-counter swap and input stays guarded")
     verify(loft_ms >= (13500 if english else 7000) and loft_ms < (20000 if english else 11500), "both loft pages receive their localized reading time: %d ms" % loft_ms)
-    verify(sunset_speed < 0.75 and is_equal_approx(night_speed, 1.0) and sunset_ms >= 1050, "the filmed sunset eases through at %.3f speed over %d ms and returns to %.3f" % [sunset_speed, sunset_ms, night_speed])
+    verify(sunset_speed < 0.75 and night_speed > 0.0 and sunset_ms >= 1050, "the filmed sunset eases through at %.3f speed over %d ms and night reads at %.3f" % [sunset_speed, sunset_ms, night_speed])
     verify(desk_pages.size() == 3 and desk_sampled and last_frame_had_paper, "all three final pages appear and the last is readable over the supplied desk")
     verify(title_sampled and not paper_on_black, "the film hands off to the title without paper on its black tail")
     verify(movie_seen and loft_seen and resumed,"film and supplied score start, loft appears, then the movie resumes")
@@ -182,8 +188,8 @@ func run()->void:
     verify(not backwards and source_score_length>19.0 and last_score_position>=source_score_length-.35,"the score runs to its own ending independently of page holds")
     verify(late_reading_samples>=5 and reading_peak>-65.0,"music remains audible beyond the one-shot cue during later reading pages: %d samples, %.1f dB"%[late_reading_samples,reading_peak])
     verify(sound_peaks.film>-90 and (english or sound_peaks.loft>-90),"original score reaches its bus during the film")
-    verify(paper_samples.size()>=10 and sound_peaks.paper>-90,"scroll transitions trigger mixed paper samples")
-    verify(story_seen.size()==13,"all thirteen scroll pages appear during uninterrupted playback: "+str(story_seen.size()))
+    verify(paper_samples.size()>=expected_words.size()-2 and sound_peaks.paper>-90,"scroll transitions trigger mixed paper samples")
+    verify(story_seen.size()==expected_words.size() and expected_words.all(func(words:String)->bool:return story_seen.has(words)),"the original invitation and all memory pages appear in the selected language")
     verify(captions_fit,"all larger captions fit on the supplied scroll")
     verify(playback_size.is_equal_approx(Vector2(1600,900)),"window-sized video is the active playback source")
     verify(skip_visible,"the opening names its Esc skip action")

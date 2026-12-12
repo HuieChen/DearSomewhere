@@ -37,6 +37,26 @@ func check_upper_contact() -> void:
         nearest_ink = minf(nearest_ink, painted_frame.get_pixel(x, seam.y).get_luminance())
     check(nearest_ink < .39, "the turning loose cord touches the upper cap at %s" % seam)
 
+func check_released_paper() -> void:
+    await fresh(1.0)
+    await mouse(Seal.STRING_END, true)
+    await arc(Seal.UNWIND_ANGLE, 64)
+    seal._stop_motion()
+    seal.slip = 1.0
+    # Inspect both lanes in the desk artwork as the flap lifts. Fading the
+    # original photograph and its paper repair independently leaves a dark line.
+    for phase in [0.0, .35, .55, .8]:
+        seal.flap = phase
+        await RenderingServer.frame_post_draw
+        var frame := root.get_texture().get_image()
+        for lane in [736, 806]:
+            var center := Vector2i(screen(Vector2(lane, 908)).round())
+            var paper := frame.get_pixel(center.x - 9, center.y).get_luminance()
+            var darkest := paper
+            for x in range(center.x - 3, center.x + 4):
+                darkest = minf(darkest, frame.get_pixel(x, center.y).get_luminance())
+            check(paper - darkest < .045, "paper stays clear at lane %d during lift %.2f" % [lane, phase])
+
 func regrip_folded_end(factor: float) -> void:
     await fresh(factor)
     await mouse(Seal.STRING_END, true)
@@ -98,6 +118,8 @@ func run() -> void:
     await move(next)
     check(screen(seal.end_point).distance_to(screen(next)) < 1.0, "the next movement follows immediately")
     await mouse(next,false)
+    if DisplayServer.get_name() != "headless":
+        await check_released_paper()
     if not out.is_empty():
         var receipt := {"checks":checks, "errors":errors, "samples":measurements}
         FileAccess.open(out+"/receipt.json",FileAccess.WRITE).store_string(JSON.stringify(receipt,"  "))

@@ -88,6 +88,8 @@ var _pressed_destination:Button
 var _keyboard_navigation:=false
 var _last_pointer_position:=Vector2.INF
 var _caption:Label
+var _name_hit:Button
+var _postal_hit:Button
 var _caption_alpha:=0.0
 var _caption_target:Button
 var _sources:Array[String]=[]
@@ -95,6 +97,32 @@ var _source_index:=0
 var _source_label:Label
 var _source_button:Button
 var _source_title:String
+
+# Long passages use the same page turn as witness accounts. Measure the live
+# typeface and keep the full text available without reducing the reading size.
+static func source_pages(sources:Array[String],label:Label)->Array[String]:
+	var pages:Array[String]=[]
+	for source in sources:
+		var rest:=source
+		label.text=rest
+		while label.get_line_count()>2:
+			var low:=1
+			var high:=rest.length()
+			while low<high:
+				var pivot:=(low+high+1)>>1
+				label.text=rest.left(pivot)
+				if label.get_line_count()<=2:low=pivot
+				else:high=pivot-1
+			var cut:=low
+			for i in range(low-1,low/2,-1):
+				if rest[i] in "。！？；，.?!,; ":
+					cut=i+1
+					break
+			pages.append(rest.left(cut).strip_edges())
+			rest=rest.substr(cut).strip_edges()
+			label.text=rest
+		if not rest.is_empty():pages.append(rest)
+	return pages
 
 func bind_sources(sources:Array[String],caption:Label,button:Button,title:String)->void:
 	_sources=sources
@@ -168,6 +196,14 @@ func _update_caption()->void:
 	if is_instance_valid(_caption_target) and _caption_target.name==&"Map_post_office":_caption_alpha=0.0
 	_caption.modulate.a=_caption_alpha
 	_layout_caption()
+	if is_instance_valid(_name_hit):
+		_name_hit.visible=is_instance_valid(_caption_target) and _caption_target==_hovered_destination and not _keyboard_navigation and _caption_alpha>.1
+		_name_hit.position=_caption.position
+		_name_hit.size=_caption.size
+	if is_instance_valid(_postal_hit):
+		var badge:=_post_badge()
+		_postal_hit.position=badge.position
+		_postal_hit.size=badge.size
 
 func _ready()->void:
 	mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -206,8 +242,25 @@ func _focus_destination()->void:
 			child.button_up.connect(func():_pressed_destination=null;queue_redraw())
 			if first==null:first=child
 			if str(child.name)==preferred:_focused_destination=child
+	_name_hit=_label_hit("DestinationNameHit")
+	_name_hit.pressed.connect(func():
+		if is_instance_valid(_caption_target):_caption_target.pressed.emit())
+	_postal_hit=_label_hit("PostalBadgeHit")
+	_postal_hit.pressed.connect(get_node("Map_post_office").pressed.emit)
+	_update_caption()
 	if is_instance_valid(_focused_destination):_focused_destination.grab_focus()
 	elif first!=null:first.grab_focus()
+func _label_hit(node_name:String)->Button:
+	var button:=Button.new()
+	button.name=node_name
+	button.focus_mode=Control.FOCUS_NONE
+	button.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+	button.flat=true
+	for state:String in ["normal","hover","pressed","focus"]:
+		button.add_theme_stylebox_override(state,StyleBoxEmpty.new())
+	add_child(button)
+	return button
+
 func _host()->Node:
 	var node:=get_parent()
 	while node!=null and not node.has_method("_tr"):node=node.get_parent()
@@ -218,6 +271,11 @@ func _map_focus_changed(control:Control)->void:
 	queue_redraw()
 
 func _hotspot_at(viewport_point:Vector2)->Button:
+	var local_point:=get_global_transform_with_canvas().affine_inverse()*viewport_point
+	if is_instance_valid(_postal_hit) and _postal_hit.get_rect().has_point(local_point):
+		return get_node_or_null("Map_post_office") as Button
+	if is_instance_valid(_name_hit) and _name_hit.visible and _name_hit.get_rect().has_point(local_point):
+		return _caption_target
 	# Mouse-enter signals are not reliable when the pointer crosses a transparent
 	# map button at a scaled window size. Resolve against the same source-space
 	# rectangles used to build the buttons, so the caption can never keep the
@@ -229,7 +287,6 @@ func _hotspot_at(viewport_point:Vector2)->Button:
 			return child
 	var art:=map_texture()
 	if art==null:return null
-	var local_point:=get_global_transform_with_canvas().affine_inverse()*viewport_point
 	var ratio:=minf(size.x/art.get_width(),size.y/art.get_height())
 	var origin:=(size-art.get_size()*ratio)*.5
 	for entry:Array in hotspot_entries():
@@ -315,6 +372,14 @@ func _draw()->void:
 		draw_colored_polygon(edge,Color(0.93,0.86,0.74,_caption_alpha))
 		edge.append(edge[0]);draw_polyline(edge,Color(0.69,0.56,0.38,.5*_caption_alpha),1.0,true)
 
+func _post_badge()->Rect2:
+	var post:=get_node("Map_post_office") as Control
+	var center:=post.position+Vector2(post.size.x*.78,post.size.y*.22)
+	var host:=_host()
+	var label:String=host._tr("邮局","Post office") if host!=null else "邮局"
+	var width:=_caption.get_theme_font("font").get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,20).x
+	return Rect2(center+Vector2(18,-17),Vector2(maxf(84.0,width+28.0),34))
+
 func _draw_post_office_hub_marker()->void:
 	var post:=get_node_or_null("Map_post_office") as Control
 	if not is_instance_valid(post):return
@@ -331,7 +396,7 @@ func _draw_post_office_hub_marker()->void:
 	var label:String=host._tr("邮局","Post office") if host!=null else "邮局"
 	var font:=_caption.get_theme_font("font")
 	var text_width:=font.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,20).x
-	var badge:=Rect2(center+Vector2(18.0,-17.0),Vector2(maxf(84.0,text_width+28.0),34.0))
+	var badge:=_post_badge()
 	var style:=StyleBoxFlat.new()
 	style.bg_color=POST_OFFICE_HUB_COLOR
 	style.border_color=POST_OFFICE_HUB_INK

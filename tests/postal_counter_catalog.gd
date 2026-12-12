@@ -25,6 +25,9 @@ func run() -> void:
         var last_x:float=-1
         for id in ["map","book","bag","camera","recorder","settings"]:
             var tool:Control=bar.buttons[id]
+            if not tool.is_visible_in_tree():
+                verify(id=="book","only the unearned notebook can be absent")
+                continue
             verify(tool.position.x>last_x,"logical and visual tool order: "+id)
             last_x=tool.position.x
         var letters=host.find_children("DeskLetter_*","Button",true,false)
@@ -40,8 +43,11 @@ func run() -> void:
         for role:String in Mail.CATALOG.data:
             var slot:=i%6
             var item=Mail.place(stage,role,Rect2(12+(slot%3)*529,10+(slot/3)*445,504,415))
-            var surface=item.get_child(0)
-            verify(surface.texture!=null and surface.material!=null,role+" loads with filtered edges")
+            if role=="music_open":
+                verify(item is Mail.MusicPopUp and item.opening==1.0,"spread card uses the hinged illustration")
+            else:
+                var surface=item.get_child(0) if item.get_child_count()>0 else null
+                verify(surface!=null and surface.texture!=null and surface.material!=null,role+" loads with filtered edges")
             i+=1
             if i%6==0 or i==Mail.CATALOG.data.size():
                 await shot(("dark" if dark else "wood")+"-"+str(i))

@@ -62,6 +62,11 @@ func run() -> void:
             for mail_id: String in Counter.BATCHES[day-1]:
                 var letter := host.modal.get_node("DeskLetter_"+mail_id) as Button
                 var bounds := transformed_bounds(letter)
+                verify(letter.size.x*letter.size.y>=75000 and minf(letter.size.x,letter.size.y)>=210,fixture+" "+mail_id+" is a full-size counter piece")
+                if mail_id=="music_home":
+                    var cover:=letter.get_node("LetterFace/Authored_music_folded").get_child(0) as TextureRect
+                    verify(cover.size==letter.size and absf(cover.texture.get_size().aspect()-letter.size.aspect())<.005,fixture+" closed card art fills its hit area")
+                    verify(letter.size.y>350 and letter.size.x>245,fixture+" card matches the held leaf")
                 verify(Counter.MAIL_SURFACE.grow(10).encloses(bounds),fixture+" "+mail_id+" rests within the usable wood")
                 verify(not bounds.intersects(dock.get_global_rect()),fixture+" "+mail_id+" stays clear of the loupe")
                 for prior in rectangles:

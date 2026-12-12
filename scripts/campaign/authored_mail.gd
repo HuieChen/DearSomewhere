@@ -13,7 +13,7 @@ const MusicPopUp = preload("res://scripts/campaign/music_pop_up.gd")
 const ENVELOPE_SIZES := {
     "zhou_ad": Vector2(356,224), "cloth_closed": Vector2(368,224),
     "cat_closed": Vector2(400,240), "cici_closed": Vector2(424,242),
-    "ordinary_closed": Vector2(416,237), "music_folded": Vector2(262,254),
+    "ordinary_closed": Vector2(416,237), "music_folded": Vector2(262,371),
     "collage_closed": Vector2(405,218)
 }
 const ENVELOPES = {
@@ -162,20 +162,24 @@ static func ordinary_on_surface(parent: Control, corners: PackedVector2Array, pe
     return drawing
 
 static func place(parent: Control, role: String, box: Rect2, show_rae_ink := false) -> Control:
-    if role in ["music_open","music_folded"]:
-        return place_music_card(parent,role=="music_open",box)
-    if role=="jo_sheet":
+    if role=="music_open":
+        return place_music_card(parent,true,box)
+    if role in ["jo_sheet","music_folded"]:
+        # A stationary front fills one leaf. Only the moving card needs swing room.
         var sheet:=Control.new()
-        sheet.name="Authored_jo_sheet"
+        sheet.name="Authored_"+role
         sheet.set_meta("authored_role",role)
         sheet.mouse_filter=Control.MOUSE_FILTER_IGNORE
         UI.place(sheet,parent,box)
-        var crop:=AtlasTexture.new()
-        crop.atlas=preload("res://scripts/campaign/campaign_art.gd").texture("grandmother_sheet")
-        crop.region=JO_PAPER_REGION
-        crop.filter_clip=true
         var sheet_art:=TextureRect.new()
-        sheet_art.texture=crop
+        if role=="music_folded":
+            sheet_art.texture=MusicPopUp.COVER
+        else:
+            var crop:=AtlasTexture.new()
+            crop.atlas=preload("res://scripts/campaign/campaign_art.gd").texture("grandmother_sheet")
+            crop.region=JO_PAPER_REGION
+            crop.filter_clip=true
+            sheet_art.texture=crop
         sheet_art.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
         sheet_art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
         sheet_art.mouse_filter=Control.MOUSE_FILTER_IGNORE
