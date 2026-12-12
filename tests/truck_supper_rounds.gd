@@ -534,5 +534,10 @@ func finish() -> void:
 	file.store_string(JSON.stringify(report,"  "))
 	file.close()
 	print("SUPPER ",JSON.stringify(report))
-	if is_instance_valid(host):host.sound.shutdown()
-	quit(0 if failures.is_empty() else 1)
+	# Use the same close path as a player leaving after service. Quitting
+	# the tree immediately bypasses the kitchen's audio retirement hook.
+	if failures.is_empty() and is_instance_valid(host):
+		host._close_window_after_save.call_deferred()
+	else:
+		if is_instance_valid(host):host.sound.shutdown()
+		quit(1)

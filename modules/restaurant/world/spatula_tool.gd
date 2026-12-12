@@ -23,6 +23,8 @@ var home_angle := 0.0
 var _offset: = Vector2.ZERO
 var _last_head: = Vector2.ZERO
 var _contacts: Dictionary = {}
+var _blade_face: CollisionShape2D
+var _face_contacts: Dictionary = {}
 var blade = preload("res://modules/restaurant/world/blade_lift.gd").new()
 var _clock := 0.0
 var _bowl_body: RigidBody2D
@@ -107,6 +109,9 @@ func _ready() -> void :
 		face.shape.size = Vector2(58, 7)
 		face.position = Vector2(-15, 9)
 		rigid.add_child(face)
+		_blade_face = face
+		rigid.body_shape_entered.connect(_face_entered)
+		rigid.body_shape_exited.connect(_face_exited)
 	var handle := CollisionShape2D.new()
 	handle.shape = RectangleShape2D.new()
 	handle.shape.size = Vector2(82, 6)
@@ -333,6 +338,20 @@ func set_paused(value: bool) -> void:
 	if value: release_tool()
 	rigid.freeze = value or docked
 
+# A slice can rest against the outer edge of the blade without its centre
+# crossing the swept tip. Track the solver's shape pairs, excluding the shaft.
+func _face_entered(rid: RID, body: Node, other_shape: int, local_shape: int) -> void:
+	if not is_instance_valid(body) or body.get_parent() != world._foods: return
+	if rigid.shape_owner_get_owner(rigid.shape_find_owner(local_shape)) != _blade_face: return
+	if not _face_contacts.has(rid): _face_contacts[rid] = {}
+	_face_contacts[rid][other_shape] = true
+
+func _face_exited(rid: RID, _body: Node, other_shape: int, local_shape: int) -> void:
+	if not _face_contacts.has(rid): return
+	if rigid.shape_owner_get_owner(rigid.shape_find_owner(local_shape)) != _blade_face: return
+	_face_contacts[rid].erase(other_shape)
+	if _face_contacts[rid].is_empty(): _face_contacts.erase(rid)
+
 func stir_sweep(from: Vector2, to: Vector2) -> int:
 	if world.lid.covered: return 0
 	# A released drag still drives the physical head to its committed target.
@@ -352,7 +371,7 @@ func stir_sweep(from: Vector2, to: Vector2) -> int:
 		if body.get_meta("overflow", false) or blade.supports(body) or body.get("turning") == true: continue
 		var head_offset: = Vector2(-24 if kind == "spoon" else -14, 0).rotated(rotation)
 		var touch: Vector2 = Geometry2D.get_closest_point_to_segment(center, from + head_offset, to + head_offset)
-		if touch.distance_to(center) > 35: continue
+		if touch.distance_to(center) > 35 and not (to.is_equal_approx(position) and _face_contacts.has(body.get_rid())): continue
 		var key: int = body.get_instance_id()
 		if now - float(_contacts.get(key,-1.0)) < .16: continue
 		_contacts[key] = now

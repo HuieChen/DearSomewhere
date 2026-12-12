@@ -28,11 +28,26 @@ func stroke_sample(tool) -> Dictionary:
 	for piece in w._foods.get_children():
 		gap = minf(gap,tip.distance_to(piece.position))
 		strokes.append(float(piece.get_meta("thermal",{}).get("stir_work",0.0)))
-	return {"frame":frames_observed,"tip":str(tip),"nearest":gap,"work":strokes,"held":tool.active,"moving":tool.releasing}
+	return {"frame":frames_observed,"tip":str(tip),"nearest":gap,"work":strokes,"held":tool.active,"moving":tool.releasing,"face_count":_blade_food.size(),"angle":tool.rotation}
+
+var _blade_food: Dictionary = {}
+
+func _face_entered(_rid: RID, body: Node, _index: int, local_shape: int) -> void:
+	if not is_instance_valid(body) or body.get_parent()!=w._foods:return
+	var key:=body.get_instance_id()
+	var name_tag:=str(body.get_meta("id",""))
+	report.face_touch.append([frames_observed,local_shape,name_tag,str(body.position)])
+	if local_shape==0:_blade_food[key]=true
+
+func _face_left(_rid: RID, body: Node, _index: int, local_shape: int) -> void:
+	if is_instance_valid(body) and local_shape==0:_blade_food.erase(body.get_instance_id())
 
 func stir() -> bool:
 	stage("flick")
 	var tool = w._spatula
+	report.face_touch=[]
+	tool.rigid.body_shape_entered.connect(_face_entered)
+	tool.rigid.body_shape_exited.connect(_face_left)
 	var start := tool_point(tool,-24,19)
 	if not require(start.is_finite(),"exposed part of spatula"):return false
 	await act(start,"move")
@@ -77,6 +92,16 @@ func stir() -> bool:
 			report["contact_head"] = str(tool.position)
 	report["release_ticks"] = frames_observed-int(release.frame)
 	report["stirred"] = active_pieces()
+	var touched := false
+	for contact in report.face_touch:
+		if contact[1] == 0 and contact[0] > release.frame:
+			touched = true
+	check(touched, "the blade face physically meets food after release")
+	var settled: Array = stroke_sample(tool).work
+	await pause(.2)
+	check(stroke_sample(tool).work == settled, "settled contact does not add more work")
+	tool.rigid.body_shape_entered.disconnect(_face_entered)
+	tool.rigid.body_shape_exited.disconnect(_face_left)
 	await capture_pan("12c-contact")
 	print("FLICK ", report.stir_at_release, " -> ", report.stirred, " gap ",report.release_gap," ticks ",ticks)
 	check(not tool.active and not tool.releasing and report.stirred>0, "the released head still agitates the ingredients at real contact")
