@@ -31,6 +31,9 @@ var grabbed:=false
 var selected:=0
 var brush:=BRUSH_HOME
 var mask_at:=MASK_HOME
+var mask_from:=MASK_HOME
+var over_handle:=false
+const SNAP:=24.0
 var fold:=0.0
 var folded_ink:Control
 var pieces:Array[Vector2]=[]
@@ -55,7 +58,12 @@ func configure(token:String,saved:Dictionary,english:bool)->void:
     progress.letters=int(progress.get("letters",0))
     progress.fold=clampf(float(progress.get("fold",0)),0,1)
     fold=progress.fold
-    if progress.get("mask") is Array:mask_at=Vector2(progress.mask[0],progress.mask[1])
+    if mode=="mask":
+        if progress.get("mask") is Array and progress.mask.size()==2:
+            mask_at=Vector2(progress.mask[0],progress.mask[1])
+        if not mask_at.is_finite() or not mask_area().has_point(mask_at):mask_at=MASK_HOME
+        mask_at=confine_mask(mask_at)
+        mouse_exited.connect(func():hover_at(Vector2(-500,-500)))
     mouse_filter=MOUSE_FILTER_STOP
     focus_mode=FOCUS_ALL
     var placement := Mail.RAE_ENVELOPE if mode == "pieces" else Rect2(18,0,616,374)
@@ -110,6 +118,31 @@ func glyph_at(i:int)->Vector2:return Vector2(215+i*93,181)
 func piece_target(i:int)->Vector2:return torn_mail.targets[i]
 func hole(i:int)->Vector2:return Vector2(43+i*77,37+(i%2)*63)
 
+# Keep all four windows and both registration marks on the playable desk.
+func mask_area()->Rect2:
+    return Rect2(Vector2.ZERO,(size-PLATE).max(Vector2.ZERO)+Vector2.ONE)
+
+func confine_mask(pos:Vector2)->Vector2:
+    return pos.clamp(Vector2.ZERO,(size-PLATE).max(Vector2.ZERO))
+
+func hover_at(pos:Vector2)->void:
+    var hot:=false
+    match mode:
+        "mask":hot=Rect2(mask_at,PLATE).has_point(pos)
+        "flap":hot=Rect2(FOLD-Vector2(135,101),Vector2(270,202)).has_point(pos)
+        "dust":hot=Rect2(-26,-19,100,38).has_point((pos-brush).rotated(deg_to_rad(39)))
+        "letters":
+            for i in (4 if progress.back else 3):
+                var p:=Vector2(204+i*75,181) if progress.back else glyph_at(i)
+                if pos.distance_to(p)<36:hot=true
+        "pieces":
+            for i in pieces.size():
+                if i not in progress.done and torn_mail.holds_point(i,pos):hot=true
+    if hot==over_handle:return
+    over_handle=hot
+    mouse_default_cursor_shape=(CURSOR_POINTING_HAND if mode=="letters" else CURSOR_DRAG) if hot else CURSOR_ARROW
+    stamp.queue_redraw()
+
 func make_mask()->void:
     var raster:=Image.create(int(PLATE.x),int(PLATE.y),false,Image.FORMAT_RGBA8)
     raster.fill(Color("e9debf"))
@@ -140,7 +173,9 @@ func ink(value:String,point:Vector2,height:int,color:=INK)->void:
     stamp.draw_string(get_theme_default_font(),point,value,HORIZONTAL_ALIGNMENT_LEFT,-1,height,color)
 func marks(pos:Vector2,color:Color)->void:
     for p:Vector2 in [pos+Vector2(10,11),pos+PLATE-Vector2(11,10)]:
-        stamp.draw_arc(p,5,0,TAU,18,color,2,true)
+        stamp.draw_circle(p,9,Color("fff1cf"),true,-1,true)
+        stamp.draw_arc(p,7,0,TAU,24,color,3,true)
+        if grabbed or over_handle or finished:stamp.draw_circle(p,3,color,true,-1,true)
 func paint()->void:
     if mode not in ["flap","pieces","dust"]:
         stamp.draw_rect(Rect2(ORIGIN,PLATE),PAPER)
@@ -161,12 +196,16 @@ func paint()->void:
                 var p:=ORIGIN+hole(i)
                 ink("CICI"[i],p+Vector2(-10,12),31)
                 ink("LUMA"[i],ORIGIN+Vector2(hole(i).x-10,112 if i%2==0 else 49),31)
-            marks(ORIGIN,INK)
+            var matched:=mask_at.is_equal_approx(ORIGIN)
+            var colour:=Color("26634d") if matched else Color("964324") if grabbed or over_handle else INK
+            marks(ORIGIN,colour)
             if mask_image!=null:
-                var shade:=Vector2(4,7) if grabbed else Vector2(1.5,2.5)
+                var shade:=Vector2(5,8) if grabbed and not matched else Vector2(3,5) if over_handle and not matched else Vector2(1.5,2.5)
                 stamp.draw_texture(mask_image,mask_at+shade,Color(.17,.12,.09,.22))
                 stamp.draw_texture(mask_image,mask_at)
-            marks(mask_at,INK)
+            if over_handle or grabbed or finished:
+                stamp.draw_rect(Rect2(mask_at,PLATE),Color("fff0c2") if not matched else colour,false,2.5)
+            marks(mask_at,colour)
         "flap":
             var d:float=lerpf(-89,89,fold)
             var shape:=PackedVector2Array([FOLD+Vector2(-136,0),FOLD+Vector2(136,0),FOLD+Vector2(0,d)])
@@ -215,6 +254,14 @@ func queue_ink()->void:
 
 func _gui_input(event:InputEvent)->void:
     if finished:return
+    if event is InputEventMouseMotion and not grabbed:
+        using_keyboard=false
+        hover_at(event.position)
+        return
+    if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_RIGHT and event.pressed and mode=="mask" and grabbed:
+        cancel_mask()
+        accept_event()
+        return
     if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
         using_keyboard=false
         pointer=event.position
@@ -222,6 +269,11 @@ func _gui_input(event:InputEvent)->void:
             grab_focus()
             take(pointer)
             mouse_drag=mode=="dust" and grabbed
+        elif mode=="mask" and grabbed:
+            if event.canceled:cancel_mask()
+            else:
+                move_to(event.position)
+                drop()
         else:drop()
         accept_event()
     elif event is InputEventMouseMotion and grabbed:
@@ -232,7 +284,7 @@ func _gui_input(event:InputEvent)->void:
         var code:int=event.keycode if event.keycode!=0 else event.physical_keycode
         var dir:Vector2={KEY_LEFT:Vector2.LEFT,KEY_RIGHT:Vector2.RIGHT,KEY_UP:Vector2.UP,KEY_DOWN:Vector2.DOWN}.get(code,Vector2.ZERO)
         if dir!=Vector2.ZERO:
-            move_to((pointer+dir*(3 if event.shift_pressed else 16)).clamp(Vector2.ZERO,size if mode=="pieces" else Vector2(765,375)))
+            move_to((pointer+dir*(3 if event.shift_pressed else 16)).clamp(Vector2.ZERO,size if mode in ["mask","pieces"] else Vector2(765,375)))
         elif code in [KEY_SPACE,KEY_ENTER]:
             if grabbed:drop()
             else:take(pointer)
@@ -251,7 +303,16 @@ func _input(event:InputEvent)->void:
     get_viewport().set_input_as_handled()
 
 func _notification(what:int)->void:
-    if what==NOTIFICATION_WM_WINDOW_FOCUS_OUT and mode=="dust" and grabbed:drop()
+    if what==NOTIFICATION_WM_WINDOW_FOCUS_OUT and grabbed:
+        if mode=="dust":drop()
+        elif mode=="mask":cancel_mask()
+
+func cancel_mask()->void:
+    grabbed=false
+    mask_at=mask_from
+    pointer=home()
+    hover_at(get_local_mouse_position())
+    queue_ink()
 
 func take(pos:Vector2)->void:
     match mode:
@@ -269,6 +330,7 @@ func take(pos:Vector2)->void:
                 else:save_progress()
         "mask":
             grabbed=Rect2(mask_at,PLATE).has_point(pos)
+            mask_from=mask_at
             offset=mask_at-pos
         "flap":grabbed=Rect2(FOLD-Vector2(135,101),Vector2(270,202)).has_point(pos)
         "pieces":
@@ -288,7 +350,9 @@ func move_to(pos:Vector2)->void:
                 var start:=brush
                 brush=pos+offset
                 _sweep(start+BRISTLES,brush+BRISTLES)
-            "mask":mask_at=pos+offset
+            "mask":
+                var next:=confine_mask(pos+offset)
+                mask_at=ORIGIN if next.distance_to(ORIGIN)<=SNAP else next
             "flap":fold=clampf((pos.y-FOLD.y+89)/178,0,1)
             "pieces":pieces[selected]=pos+offset
     queue_ink()
@@ -321,10 +385,10 @@ func drop()->void:
                 save_progress()
                 complete()
         "mask":
-            if mask_at.distance_to(ORIGIN)<=18:
-                mask_at=ORIGIN
-                complete()
             progress.mask=[mask_at.x,mask_at.y]
+            if mask_at.is_equal_approx(ORIGIN):complete()
+            elif using_keyboard:pointer=home()
+            else:hover_at(get_local_mouse_position())
         "flap":
             if fold>=.93:
                 fold=1.0

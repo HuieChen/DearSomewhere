@@ -394,6 +394,7 @@ func _build_contents()->void:
             pull.configure(AuthoredMail.sealed_for(event_id),step.pull_sheet,controller.host.preferences.values.language=="en",
                 answer.get("flap_open",false),AuthoredMail.letter_tint(event_id))
             pull.mark_sheet(event_id)
+            if event_id in ["visible","last_letter"]:title_label.hide()
             if event_id=="visible":pull.mark_cover(["申请资料","Application papers"])
             elif event_id=="last_letter":pull.mark_cover(["Anne 亲启","For Anne"])
             pull.unsealed.connect(func():
@@ -1245,6 +1246,10 @@ func _first_envelope()->void:
     seal.cue.connect(sound.play)
     var fine_print:Label=seal.add_address(seal,Rect2(Vector2.ZERO,seal.size),controller.host.preferences.values.language=="en")
     var loupe:=_letter_loupe(FirstSheet.ENVELOPE.grow(22))
+    # The address is optional. Leave the glass available on hover, focus and L,
+    # but give the one idle movement to the loose end while the seal is tied.
+    loupe.loupe_hint.kill()
+    seal.invite_grip(loupe)
     var read_ink:=Button.new()
     read_ink.name="ReadEnvelopeAddress"
     read_ink.accessibility_name=_tr("细看信封上的字","Look closer at the address")
@@ -2427,7 +2432,10 @@ func _persist()->bool:
 func checkpoint_for_quit()->bool:
     if kept_letter:return true
     var work:=find_child("SealedAddressWork",true,false)
-    if is_instance_valid(work) and work.mode=="dust":answer.exterior=work.progress.duplicate(true)
+    if is_instance_valid(work):
+        if work.mode=="dust" or work.finished:answer.exterior=work.progress.duplicate(true)
+        # The player may put the letter away during the brief reveal.
+        if work.finished:answer.exterior_restored=true
     return _persist()
 func request_close()->void:
     if locked:return

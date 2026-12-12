@@ -18,7 +18,8 @@ const UNWIND_ANGLE := Cord.WOUND_ARC
 # Reject a straight cut through the pin. A narrow, eccentric loop around
 # its edge still has a winding number and must keep its full angle.
 const MIN_GRIP_RADIUS := 4.0
-const KEY_TURN := PI / 12.0
+const KEY_TAP := TAU / 6.0
+const KEY_REPEAT := TAU / 24.0
 static func add_address(face:Control,bounds:Rect2,english:bool)->Label:
     var writing=preload("res://scripts/rebuild/character_handwriting.gd")
     var origin:=bounds.position+bounds.size*Vector2(.085,.62)
@@ -87,6 +88,18 @@ func _ready()->void:
     mouse_entered.connect(_lift_tip.bind(1.0))
     mouse_exited.connect(_lift_tip.bind(0.0))
 
+func invite_grip(reader:Control)->void:
+    # Never advance the knot for the player. Move only the unfastened tail,
+    # once, and leave it alone if the player has already started exploring.
+    var invitation:=create_tween()
+    invitation.tween_interval(1.65)
+    invitation.tween_callback(func():
+        if not is_visible_in_tree() or pulling or opening or rubbed or grip_feedback:return
+        if not is_instance_valid(reader) or reader.lifted_once or reader.lift_preview>0.0:return
+        grip_feedback=create_tween().set_trans(Tween.TRANS_SINE)
+        grip_feedback.tween_property(self,"grip_lift",2.5,.24)
+        grip_feedback.tween_property(self,"grip_lift",0.0,.38))
+
 func _lift_tip(amount:float)->void:
     if opening or pulling:return
     if grip_feedback:grip_feedback.kill()
@@ -148,7 +161,9 @@ func _gui_input(event:InputEvent)->void:
         _stop_motion()
         pulling=false
         moving_strand.clear()
-        _turn(KEY_TURN if event.is_action_pressed("ui_left",true) else -KEY_TURN)
+        # Give a tap a visible turn and keep held arrows at the original speed.
+        var increment:=KEY_REPEAT if event.is_echo() else KEY_TAP
+        _turn(increment if event.is_action_pressed("ui_left",true) else -increment)
         accept_event()
     elif event.is_action_pressed("ui_accept"):
         accept_event()
