@@ -439,7 +439,7 @@
     ]
   },
   "war_letter:0": {
-    "question": ["地址已经作废。寄件人在封面留下了什么许可？", "The address is out of date. What permission did the sender leave outside?"],
+    "question": ["旧门牌划掉了，还能凭什么转递？", "The old number is crossed out. What else could help you forward the letter?"],
     "title": [
       "艾琳的旧信",
       "Irene’s old letter"

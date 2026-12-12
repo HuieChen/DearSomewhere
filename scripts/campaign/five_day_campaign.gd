@@ -1329,7 +1329,7 @@ func _open_paper(current:Dictionary)->void:
         return
     var paper:=Paper.new();host.modal=paper
     UI.place(paper,host,Rect2(0,0,1600,900));paper.configure(self,current)
-    if journey.token() in ["grandmother:3","war_letter:1","last_letter:1"]:
+    if journey.token() in ["grandmother:3","last_letter:1"]:
         host.sound.play_emotional(paper)
 
 func _show_manuscript(id:String)->void:
@@ -1408,7 +1408,7 @@ func _present_letter(current:Dictionary,other_person:String="")->void:
     if role=="cloth_closed":
         item.accessibility_name=host._tr("出示布面信封","Show the cloth envelope")
     place_carried_exterior(face,journey.current_id(),Rect2((area-dimensions)*.5,dimensions))
-    if journey.current_id() in ["rae","blank"]:
+    if journey.current_id() in ["rae","blank"] or (journey.current_id()=="war_letter" and journey.state.flags.get("war_sealed",false)):
         var outside:=UI.label(face,host._tr("收件人亲启","For the recipient only"),Rect2(50,160,360,42),22,Color("48392f"))
         outside.name="RecipientOnly"
         outside.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
@@ -1900,7 +1900,9 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
                 host._show_save_problem(localized_error(error))
                 handoff.get_node("DeskLetter_grandmother").picked_up=false)
         dialogue.set_line_immediately(first.speaker,first.text)
-    dialogue.cue.connect(host.sound.play)
+    dialogue.cue.connect(func(kind:String):
+        if kind=="flip" and dialogue.get_meta("emotion","") in ["thoughtful","reserved","hesitant","disappointed"]:return
+        host.sound.play(kind))
     if journey.token()=="music_home:2" and current.speaker=="小浣熊":
         var card_sound:=AudioStreamPlayer.new()
         card_sound.stream=MUSIC_CARD_TRACK
@@ -1910,6 +1912,7 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
         card_sound.play()
         host.sound.focus_story_recording(card_sound)
     dialogue.set_meta("campaign_page",0)
+    dialogue.direct_page(first,host.sound)
     var skim:=preload("res://scripts/campaign/dialogue_skim.gd").new()
     skim.install(dialogue,pages)
     var cursor:Dictionary={"language":dialogue.locale,"group":0,"part":0,"asked":false}
@@ -1930,6 +1933,7 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
             cursor.group=first_extra.group
             cursor.part=first_extra.part
             dialogue.set_meta("campaign_page",0)
+            dialogue.direct_page(first_extra,host.sound)
             dialogue.set_line(first_extra.speaker,first_extra.text)
             dialogue.get_node(dialogue.advance_name).grab_focus())
         ask.name="AskResident"
@@ -1946,7 +1950,30 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
             ask.focus_previous=ask.get_path_to(next_button)
             ask.focus_next=ask.get_path_to(back_button)
             back_button.focus_previous=back_button.get_path_to(ask)
-    update_question.call(0)
+    var previous_button:=Dialogue.paper_button(dialogue,"◀",Rect2(1060,818,68,48))
+    previous_button.name="PreviousSpokenLine"
+    previous_button.add_theme_font_size_override("font_size",23)
+    previous_button.hide()
+    var review:=func(index:int):
+        previous_button.visible=index>0
+        previous_button.tooltip_text=host._tr("回看上一页","Previous page")
+        previous_button.accessibility_name=previous_button.tooltip_text
+        update_question.call(index)
+    var restore_page:=func(index:int):
+        var entry:Dictionary=pages[dialogue.locale][index]
+        cursor.group=entry.group
+        cursor.part=entry.part
+        dialogue.set_meta("campaign_page",index)
+        review.call(index)
+        dialogue.direct_page(entry,host.sound,true)
+        dialogue.set_line_immediately(entry.speaker,entry.text)
+        dialogue.get_node(dialogue.advance_name).grab_focus()
+    previous_button.pressed.connect(func():
+        if dialogue._locked or dialogue._closing or dialogue._entering:return
+        restore_page.call(maxi(0,int(dialogue.get_meta("campaign_page"))-1)))
+    review.call(0)
+    if is_instance_valid(ask):
+        ask.pressed.connect(func():previous_button.hide())
     dialogue.refresh_language=func():
         var localized:Array=pages[dialogue.locale]
         var index:int=0
@@ -1956,14 +1983,37 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
                 if localized[i].part>=cursor.part:break
         cursor.language=dialogue.locale
         skim.refresh_hint()
-        update_question.call(index)
-        dialogue.set_meta("campaign_page",index)
-        dialogue.set_line_immediately(localized[index].speaker,localized[index].text)
+        restore_page.call(index)
     var expected:=""
     if not current.get("ambient",false):
         dialogue.set_meta("campaign_event_id",journey.current_id())
         expected=journey.token()
-    dialogue.closed.connect(host._close)
+    # Only an explicitly closed delivery conversation has a bookmark.
+    # It is never an acknowledgement and never writes to the personal letter.
+    if not counter and not expected.is_empty() and current.has("optional_question"):
+        var letter:String=journey.current_id()
+        var bookmark:Dictionary=journey.work(letter).get("bookmark",{})
+        if bookmark.get("token","")==expected:
+            if bookmark.get("asked",false) and is_instance_valid(ask):
+                ask.hide()
+                ask.disabled=true
+                cursor.asked=true
+                for language:String in ["zh","en"]:pages[language]=_dialogue_pages(extra,language)
+            for i:int in pages[dialogue.locale].size():
+                var entry:Dictionary=pages[dialogue.locale][i]
+                if entry.line_id==bookmark.get("line","") and entry.part==int(bookmark.get("part",0)):
+                    restore_page.call(i)
+                    break
+        dialogue.closed.connect(func():
+            if journey.token()!=expected:
+                host._close()
+                return
+            var entry:Dictionary=pages[dialogue.locale][int(dialogue.get_meta("campaign_page"))]
+            if not journey.remember(letter,"bookmark",{"token":expected,"asked":cursor.asked,"line":entry.line_id,"part":entry.part}):
+                host._show_save_problem(localized_error(journey.last_error))
+            host._close())
+    else:
+        dialogue.closed.connect(host._close)
     dialogue.advanced.connect(func():
         var index:int=int(dialogue.get_meta("campaign_page"))+1
         var localized:Array=pages[cursor.language]
@@ -2026,7 +2076,8 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
             host._show_save_problem(localized_error(error))
             return
         var next:Dictionary=localized[index]
-        update_question.call(index)
+        review.call(index)
+        dialogue.direct_page(next,host.sound)
         cursor.group=next.group
         cursor.part=next.part
         dialogue.set_meta("campaign_page",index)
@@ -2038,10 +2089,12 @@ func _dialogue_pages(turns:Array,language:String)->Array:
     for turn:Dictionary in turns:
         var speaker:String=turn.speaker
         var text:String=turn[language]
-        if not groups.is_empty() and groups.back().speaker==speaker:
+        var line_id:String=turn.get("line_id","")
+        var beat:Array=preload("res://scripts/campaign/conversation_direction.gd").beat(line_id)
+        if not groups.is_empty() and groups.back().speaker==speaker and beat[0]=="neutral":
             groups.back().text+="\n"+text
         else:
-            groups.append({"speaker":speaker,"speaker_en":turn.get("speaker_en",EN_SPEAKERS.get(speaker,speaker)),"text":text})
+            groups.append({"speaker":speaker,"speaker_en":turn.get("speaker_en",EN_SPEAKERS.get(speaker,speaker)),"text":text,"beat":beat,"line_id":line_id})
     var result:Array=[]
     var supply=preload("res://scripts/rebuild/supplied_dialogue.gd")
     for group:int in groups.size():
@@ -2054,6 +2107,8 @@ func _dialogue_pages(turns:Array,language:String)->Array:
             parts[part].text=str(parts[part].text).strip_edges()
             parts[part].group=group
             parts[part].part=part
+            parts[part].line_id=entry.line_id
+            parts[part].beat=entry.beat
         result.append_array(parts)
     return result
 
@@ -2066,7 +2121,7 @@ func complete(expected:String,answer:Dictionary,place:String)->String:
 
 func _after_committed_step(expected:String)->void:
     var finished_event := expected.get_slice(":",0)
-    var quiet_story:=finished_event in CLOSING_STORY_EVENTS
+    var quiet_story:=finished_event in CLOSING_STORY_EVENTS or finished_event=="war_letter"
     if not quiet_story and expected!="grandmother:2":
         host.sound.play("paper")
     sync_time()

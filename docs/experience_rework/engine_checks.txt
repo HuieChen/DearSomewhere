@@ -1,0 +1,441 @@
+[basezh]
+ROUTE grandmother:0 talk post_office
+ROUTE grandmother:1 inspect post_office
+ROUTE grandmother:2 sort post_office
+ROUTE grandmother:3 read post_office
+ROUTE mayor:0 inspect post_office
+ROUTE mayor:1 talk community_center
+DIALOGUE_ROUTE mayor:1 presses=8 asked=false
+ROUTE mayor:2 inspect community_center
+ROUTE mayor:3 purchase food_truck
+ROUTE mayor:4 sort community_center
+ROUTE mayor:5 sequence post_office
+ROUTE offer:0 inspect post_office
+ROUTE offer:1 talk residential
+DIALOGUE_ROUTE offer:1 presses=5 asked=false
+ROUTE portfolio:0 talk residential
+ROUTE portfolio:1 pack post_office
+ROUTE portfolio:2 sequence post_office
+ROUTE xanni:0 talk record_store
+DIALOGUE_ROUTE xanni:0 presses=9 asked=false
+ROUTE xanni:1 inspect record_store
+ROUTE music_found:0 sound chess_stall
+ROUTE music_found:1 inspect post_office
+ROUTE music_found:2 talk post_office
+ROUTE returned_mayor:0 inspect post_office
+ROUTE returned_mayor:1 talk community_center
+ROUTE returned_mayor:2 choice community_center
+ROUTE returned_mayor:3 sequence post_office
+ROUTE cat_letter:0 inspect post_office
+ROUTE cat_letter:1 talk residential
+ROUTE cat_letter:2 choice residential
+ROUTE cat_letter:3 read residential
+ROUTE cat_letter:4 sequence residential
+ROUTE cat_letter:5 talk residential
+ROUTE food_application:0 inspect post_office
+ROUTE food_application:1 talk market
+ROUTE food_application:2 talk chess_stall
+DIALOGUE_ROUTE food_application:2 presses=12 asked=false
+ROUTE food_application:3 talk food_truck
+ROUTE theo:0 talk record_store
+ROUTE theo:1 inspect post_office
+ROUTE theo:3 talk record_store
+DIALOGUE_ROUTE theo:3 presses=4 asked=false
+ROUTE recipe:0 talk food_truck
+ROUTE recipe:1 inspect market
+ROUTE recipe:2 cook food_truck
+ROUTE recipe:3 talk food_truck
+ROUTE tarot_damage:0 inspect tarot_shop
+ROUTE tarot_damage:1 sort tarot_shop
+ROUTE tarot_damage:2 talk tarot_shop
+ROUTE war_letter:0 inspect post_office
+ROUTE war_letter:1 read post_office
+ROUTE war_letter:2 talk chess_stall
+DIALOGUE_ROUTE war_letter:2 presses=10 asked=false
+ROUTE cici_forward:0 inspect post_office
+ROUTE cici_forward:1 order post_office
+ROUTE cici_forward:2 talk community_center
+ROUTE future_self:0 manuscript postal_loft
+ROUTE future_self:1 sequence postal_loft
+ROUTE blank:0 inspect post_office
+ROUTE blank:1 sort food_truck
+ROUTE blank:2 talk food_truck
+ROUTE maya_fracture:0 inspect bookstore
+ROUTE maya_fracture:1 talk bookstore
+ROUTE maya_truth:0 talk bookstore
+ROUTE maya_truth:letter manuscript post_office
+ROUTE maya_truth:1 inspect bookstore
+ROUTE maya_truth:2 choice bookstore
+ROUTE old_quarrel:0 inspect post_office
+ROUTE old_quarrel:1 talk chess_stall
+ROUTE old_quarrel:2 choice post_office
+ROUTE old_quarrel:5 strike post_office
+ROUTE old_quarrel:6 sequence post_office
+ROUTE old_quarrel:7 talk record_store
+ROUTE maya_private:0 talk bookstore
+ROUTE maya_private:1 sequence post_office
+ROUTE visible:0 read post_office
+ROUTE visible:1 sort community_center
+ROUTE visible:2 talk community_center
+ROUTE solmere:0 inspect post_office
+ROUTE solmere:1 talk community_center
+ROUTE solmere:2 talk record_store
+ROUTE solmere:3 talk bookstore
+ROUTE solmere:4 talk food_truck
+ROUTE solmere:5 talk chess_stall
+ROUTE solmere:6 sequence post_office
+ROUTE rae:0 inspect post_office
+ROUTE rae:1 sort lookout
+ROUTE rae:2 talk lookout
+DIALOGUE_ROUTE rae:2 presses=6 asked=false
+ROUTE radio:0 talk chess_stall
+ROUTE radio:1 inspect post_office
+ROUTE radio:3 talk chess_stall
+DIALOGUE_ROUTE radio:3 presses=6 asked=false
+ROUTE dog_gift:0 talk community_center
+ROUTE dog_gift:1 choice community_center
+ROUTE dog_gift:2 pack post_office
+ROUTE dog_gift:3 sequence post_office
+ROUTE dog_gift:4 talk community_center
+ROUTE music_home:0 talk lookout
+ROUTE music_home:1 inspect post_office
+ROUTE music_home:2 talk chess_stall
+ROUTE cover_letter:0 talk residential
+ROUTE cover_letter:1 strike residential
+ROUTE cover_letter:2 talk residential
+ROUTE cover_letter:3 sequence post_office
+ROUTE last_letter:0 talk post_office
+ROUTE last_letter:1 read post_office
+ROUTE last_letter:2 choice post_office
+ROUTE performance:0 talk lookout
+DIALOGUE_ROUTE performance:0 presses=5 asked=false
+ROUTE performance:1 listen lookout
+ROUTE somewhere:0 write post_office
+FIVE_DAY_INPUT checks=1379 failures=0
+WARNING: 5 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+[basewax]
+WORKSHOP_RESULT {"checks":88,"errors":[]}
+[wax1]
+SCRIPT ERROR: Parse Error: Could not preload resource script "res://scripts/campaign/five_day_campaign.gd".
+SCRIPT ERROR: Parse Error: Could not resolve script "res://scripts/campaign/five_day_campaign.gd".
+SCRIPT ERROR: Compile Error: Failed to compile depended scripts.
+SCRIPT ERROR: Invalid call. Nonexistent function 'new' in base 'GDScript'.
+[wax2]
+SCRIPT ERROR: Parse Error: Could not preload resource file "res://assets/authoring/grandma_journal_20261205/gull_for_comic.jpg".
+SCRIPT ERROR: Parse Error: Cannot infer the type of "GULL" constant because the value doesn't have a set type.
+SCRIPT ERROR: Compile Error: Failed to compile depended scripts.
+SCRIPT ERROR: Compile Error: Failed to compile depended scripts.
+SCRIPT ERROR: Compile Error: Failed to compile depended scripts.
+SCRIPT ERROR: Compile Error: Failed to compile depended scripts.
+SCRIPT ERROR: Compile Error: Failed to compile depended scripts.
+SCRIPT ERROR: Compile Error: Failed to compile depended scripts.
+WORKSHOP_RESULT {"checks":92,"errors":[]}
+[wax3]
+WORKSHOP_FRAME 18 00-right-room
+WORKSHOP_FRAME 72 00-seated
+WORKSHOP_FRAME 81 00-commission
+WORKSHOP_FRAME 121 01-stock-incision
+WORKSHOP_FRAME 160 clipping-in-drawer
+WORKSHOP_FRAME 184 clipping-sorted
+WORKSHOP_FRAME 197 clipping-on-letter
+WORKSHOP_FRAME 243 02-letter
+WORKSHOP_FRAME 313 02-envelope-drawer
+WORKSHOP_FRAME 355 02-outgoing-kraft
+WORKSHOP_FRAME 393 03-fold
+WORKSHOP_FRAME 419 03-finger-fold
+WORKSHOP_FRAME 467 03-half-inserted
+WORKSHOP_FRAME 474 03-open-pocket
+WORKSHOP_FRAME 505 03-half-flap
+WORKSHOP_FRAME 530 04-flame-a
+WORKSHOP_FRAME 541 04-flame-b
+WORKSHOP_FRAME 584 04-wax-in-spoon
+WORKSHOP_FRAME 656 04-molten-wax
+WORKSHOP_FRAME 660 04-retry
+WORKSHOP_FRAME 672 05-pouring
+WORKSHOP_FRAME 797 06-impression
+WORKSHOP_FRAME 823 06-cooled-seal
+WORKSHOP_FRAME 1150 06-edge-seal
+WORKSHOP_FRAME 1250 07-sea-letter
+WORKSHOP_RESULT {"checks":95,"errors":[]}
+1271 frames at 30 FPS (movie length: 00:00:42:11), recorded in 00:00:51 (82% of real-time speed).
+[waxen]
+WORKSHOP_FRAME 18 00-right-room
+WORKSHOP_FRAME 72 00-seated
+WORKSHOP_FRAME 81 00-commission
+WORKSHOP_FRAME 121 01-stock-incision
+WORKSHOP_FRAME 160 clipping-in-drawer
+WORKSHOP_FRAME 184 clipping-sorted
+WORKSHOP_FRAME 197 clipping-on-letter
+WORKSHOP_FRAME 243 02-letter
+WORKSHOP_FRAME 313 02-envelope-drawer
+WORKSHOP_FRAME 355 02-outgoing-kraft
+WORKSHOP_FRAME 393 03-fold
+WORKSHOP_FRAME 419 03-finger-fold
+WORKSHOP_FRAME 467 03-half-inserted
+WORKSHOP_FRAME 474 03-open-pocket
+WORKSHOP_FRAME 505 03-half-flap
+WORKSHOP_FRAME 530 04-flame-a
+WORKSHOP_FRAME 541 04-flame-b
+WORKSHOP_FRAME 584 04-wax-in-spoon
+WORKSHOP_FRAME 656 04-molten-wax
+WORKSHOP_FRAME 660 04-retry
+WORKSHOP_FRAME 672 05-pouring
+WORKSHOP_FRAME 797 06-impression
+WORKSHOP_FRAME 823 06-cooled-seal
+WORKSHOP_FRAME 1150 06-edge-seal
+WORKSHOP_FRAME 1250 07-sea-letter
+WORKSHOP_RESULT {"checks":95,"errors":[]}
+[bone]
+SCRIPT ERROR: Parse Error: Identifier "locale" not declared in the current scope.
+[bone2]
+NANXING_BONE checks=236 failures=0
+[ex1]
+[ex2]
+FRAME_US count=1333 p95=18385 p99=102531 peak_static=365279127
+EXPERIENCE_REWORK checks=78 failures=0
+[reg0]
+SKIM 47 failures=0
+WARNING: 34 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+ERROR: 7 resources still in use at exit (run with --verbose for details).
+[reg1]
+ERROR: en conversation accepts deliberate collection after the handover
+ERROR: en morning accepts deliberate collection after the handover
+CAMPAIGN DIALOGUE SAVE RETRY: 54 checks, 2 failures
+WARNING: 34 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+ERROR: 7 resources still in use at exit (run with --verbose for details).
+[retryreal]
+CAMPAIGN DIALOGUE SAVE RETRY: 54 checks, 0 failures
+[reg2]
+FIVE_DAY_STATE checks=3995 failures=0
+[reg3]
+POSTAL_RULES checks=62 failures=0
+[pzh]
+ROUTE grandmother:0 talk post_office
+ROUTE grandmother:1 inspect post_office
+ROUTE grandmother:2 sort post_office
+ROUTE grandmother:3 read post_office
+ROUTE mayor:0 inspect post_office
+ROUTE mayor:1 talk community_center
+DIALOGUE_ROUTE mayor:1 presses=8 asked=false
+ROUTE mayor:2 inspect community_center
+ROUTE mayor:3 purchase food_truck
+ROUTE mayor:4 sort community_center
+ROUTE mayor:5 sequence post_office
+ROUTE offer:0 inspect post_office
+ROUTE offer:1 talk residential
+DIALOGUE_ROUTE offer:1 presses=5 asked=false
+ROUTE portfolio:0 talk residential
+ROUTE portfolio:1 pack post_office
+ROUTE portfolio:2 sequence post_office
+ROUTE xanni:0 talk record_store
+DIALOGUE_ROUTE xanni:0 presses=8 asked=false
+ROUTE xanni:1 inspect record_store
+ROUTE music_found:0 sound chess_stall
+ROUTE music_found:1 inspect post_office
+ROUTE music_found:2 talk post_office
+ROUTE returned_mayor:0 inspect post_office
+ROUTE returned_mayor:1 talk community_center
+ROUTE returned_mayor:2 choice community_center
+ROUTE returned_mayor:3 sequence post_office
+ROUTE cat_letter:0 inspect post_office
+ROUTE cat_letter:1 talk residential
+ROUTE cat_letter:2 choice residential
+ROUTE cat_letter:3 read residential
+ROUTE cat_letter:4 sequence residential
+ROUTE cat_letter:5 talk residential
+ROUTE food_application:0 inspect post_office
+ROUTE food_application:1 talk market
+ROUTE food_application:2 talk chess_stall
+DIALOGUE_ROUTE food_application:2 presses=12 asked=false
+ROUTE food_application:3 talk food_truck
+ROUTE theo:0 talk record_store
+ROUTE theo:1 inspect post_office
+ROUTE theo:3 talk record_store
+DIALOGUE_ROUTE theo:3 presses=4 asked=false
+ROUTE recipe:0 talk food_truck
+ROUTE recipe:1 inspect market
+ROUTE recipe:2 cook food_truck
+ROUTE recipe:3 talk food_truck
+ROUTE tarot_damage:0 inspect tarot_shop
+ROUTE tarot_damage:1 sort tarot_shop
+ROUTE tarot_damage:2 talk tarot_shop
+ROUTE war_letter:0 inspect post_office
+ROUTE war_letter:1 read post_office
+ROUTE war_letter:2 talk chess_stall
+DIALOGUE_ROUTE war_letter:2 presses=7 asked=false
+ROUTE cici_forward:0 inspect post_office
+ROUTE cici_forward:1 order post_office
+ROUTE cici_forward:2 talk community_center
+ROUTE future_self:0 manuscript postal_loft
+ROUTE future_self:1 sequence postal_loft
+ROUTE blank:0 inspect post_office
+ROUTE blank:1 sort food_truck
+ROUTE blank:2 talk food_truck
+ROUTE maya_fracture:0 inspect bookstore
+ROUTE maya_fracture:1 talk bookstore
+ROUTE maya_truth:0 talk bookstore
+ROUTE maya_truth:letter manuscript post_office
+ROUTE maya_truth:1 inspect bookstore
+ROUTE maya_truth:2 choice bookstore
+ROUTE old_quarrel:0 inspect post_office
+ROUTE old_quarrel:1 talk chess_stall
+ROUTE old_quarrel:2 choice post_office
+ROUTE old_quarrel:5 strike post_office
+ROUTE old_quarrel:6 sequence post_office
+ROUTE old_quarrel:7 talk record_store
+ROUTE maya_private:0 talk bookstore
+ROUTE maya_private:1 sequence post_office
+ROUTE visible:0 read post_office
+ROUTE visible:1 sort community_center
+ROUTE visible:2 talk community_center
+ROUTE solmere:0 inspect post_office
+ROUTE solmere:1 talk community_center
+ROUTE solmere:2 talk record_store
+ROUTE solmere:3 talk bookstore
+ROUTE solmere:4 talk food_truck
+ROUTE solmere:5 talk chess_stall
+ROUTE solmere:6 sequence post_office
+ROUTE rae:0 inspect post_office
+ROUTE rae:1 sort lookout
+ROUTE rae:2 talk lookout
+DIALOGUE_ROUTE rae:2 presses=6 asked=false
+ROUTE radio:0 talk chess_stall
+ROUTE radio:1 inspect post_office
+ROUTE radio:3 talk chess_stall
+DIALOGUE_ROUTE radio:3 presses=4 asked=false
+ROUTE dog_gift:0 talk community_center
+ROUTE dog_gift:1 choice community_center
+ROUTE dog_gift:2 pack post_office
+ROUTE dog_gift:3 sequence post_office
+ROUTE dog_gift:4 talk community_center
+ROUTE music_home:0 talk lookout
+ROUTE music_home:1 inspect post_office
+ROUTE music_home:2 talk chess_stall
+ROUTE cover_letter:0 talk residential
+ROUTE cover_letter:1 strike residential
+ROUTE cover_letter:2 talk residential
+ROUTE cover_letter:3 sequence post_office
+ROUTE last_letter:0 talk post_office
+ROUTE last_letter:1 read post_office
+ROUTE last_letter:2 choice post_office
+ROUTE performance:0 talk lookout
+DIALOGUE_ROUTE performance:0 presses=5 asked=false
+ROUTE performance:1 listen lookout
+ROUTE somewhere:0 write post_office
+FIVE_DAY_INPUT checks=1346 failures=0
+WARNING: 5 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+[en3]
+ROUTE grandmother:0 talk post_office
+ROUTE grandmother:1 inspect post_office
+ROUTE grandmother:2 sort post_office
+ROUTE grandmother:3 read post_office
+ROUTE mayor:0 inspect post_office
+ROUTE mayor:1 talk community_center
+DIALOGUE_ROUTE mayor:1 presses=12 asked=true
+ROUTE mayor:2 inspect community_center
+ROUTE mayor:3 purchase food_truck
+ROUTE mayor:4 sort community_center
+ROUTE mayor:5 sequence post_office
+ROUTE offer:0 inspect post_office
+ROUTE offer:1 talk residential
+DIALOGUE_ROUTE offer:1 presses=9 asked=true
+ROUTE portfolio:0 talk residential
+ROUTE portfolio:1 pack post_office
+ROUTE portfolio:2 sequence post_office
+ROUTE xanni:0 talk record_store
+DIALOGUE_ROUTE xanni:0 presses=21 asked=true
+ROUTE xanni:1 inspect record_store
+ROUTE music_found:0 sound chess_stall
+ROUTE music_found:1 inspect post_office
+ROUTE music_found:2 talk post_office
+ROUTE returned_mayor:0 inspect post_office
+ROUTE returned_mayor:1 talk community_center
+ROUTE returned_mayor:2 choice community_center
+ROUTE returned_mayor:3 sequence post_office
+ROUTE cat_letter:0 inspect post_office
+ROUTE cat_letter:1 talk residential
+ROUTE cat_letter:2 choice residential
+ROUTE cat_letter:3 read residential
+ROUTE cat_letter:4 sequence residential
+ROUTE cat_letter:5 talk residential
+ROUTE food_application:0 inspect post_office
+ROUTE food_application:1 talk market
+ROUTE food_application:2 talk chess_stall
+DIALOGUE_ROUTE food_application:2 presses=15 asked=true
+ROUTE food_application:3 talk food_truck
+ROUTE theo:0 talk record_store
+ROUTE theo:1 inspect post_office
+ROUTE theo:3 talk record_store
+DIALOGUE_ROUTE theo:3 presses=11 asked=true
+ROUTE recipe:0 talk food_truck
+ROUTE recipe:1 inspect market
+ROUTE recipe:2 cook food_truck
+ROUTE recipe:3 talk food_truck
+ROUTE tarot_damage:0 inspect tarot_shop
+ROUTE tarot_damage:1 sort tarot_shop
+ROUTE tarot_damage:2 talk tarot_shop
+ROUTE war_letter:0 inspect post_office
+ROUTE war_letter:1 read post_office
+ROUTE war_letter:2 talk chess_stall
+DIALOGUE_ROUTE war_letter:2 presses=19 asked=true
+ROUTE cici_forward:0 inspect post_office
+ROUTE cici_forward:1 order post_office
+ROUTE cici_forward:2 talk community_center
+ROUTE future_self:0 manuscript postal_loft
+ROUTE future_self:1 sequence postal_loft
+ROUTE blank:0 inspect post_office
+ROUTE blank:1 sort food_truck
+ROUTE blank:2 talk food_truck
+ROUTE maya_fracture:0 inspect bookstore
+ROUTE maya_fracture:1 talk bookstore
+ROUTE maya_truth:0 talk bookstore
+ROUTE maya_truth:letter manuscript post_office
+ROUTE maya_truth:1 inspect bookstore
+ROUTE maya_truth:2 choice bookstore
+ROUTE old_quarrel:0 inspect post_office
+ROUTE old_quarrel:1 talk chess_stall
+ROUTE old_quarrel:2 choice post_office
+ROUTE old_quarrel:5 strike post_office
+ROUTE old_quarrel:6 sequence post_office
+ROUTE old_quarrel:7 talk record_store
+ROUTE maya_private:0 talk bookstore
+ROUTE maya_private:1 sequence post_office
+ROUTE visible:0 read post_office
+ROUTE visible:1 sort community_center
+ROUTE visible:2 talk community_center
+ROUTE solmere:0 inspect post_office
+ROUTE solmere:1 talk community_center
+ROUTE solmere:2 talk record_store
+ROUTE solmere:3 talk bookstore
+ROUTE solmere:4 talk food_truck
+ROUTE solmere:5 talk chess_stall
+ROUTE solmere:6 sequence post_office
+ROUTE rae:0 inspect post_office
+ROUTE rae:1 sort lookout
+ROUTE rae:2 talk lookout
+DIALOGUE_ROUTE rae:2 presses=10 asked=true
+ROUTE radio:0 talk chess_stall
+ROUTE radio:1 inspect post_office
+ROUTE radio:3 talk chess_stall
+DIALOGUE_ROUTE radio:3 presses=20 asked=true
+ROUTE dog_gift:0 talk community_center
+ROUTE dog_gift:1 choice community_center
+ROUTE dog_gift:2 pack post_office
+ROUTE dog_gift:3 sequence post_office
+ROUTE dog_gift:4 talk community_center
+ROUTE music_home:0 talk lookout
+ROUTE music_home:1 inspect post_office
+ROUTE music_home:2 talk chess_stall
+ROUTE cover_letter:0 talk residential
+ROUTE cover_letter:1 strike residential
+ROUTE cover_letter:2 talk residential
+ROUTE cover_letter:3 sequence post_office
+ROUTE last_letter:0 talk post_office
+ROUTE last_letter:1 read post_office
+ROUTE last_letter:2 choice post_office
+ROUTE performance:0 talk lookout
+DIALOGUE_ROUTE performance:0 presses=7 asked=true
+ROUTE performance:1 listen lookout
+ROUTE somewhere:0 write post_office
+FIVE_DAY_INPUT checks=1427 failures=0
+WARNING: 5 ObjectDB instances were leaked at exit (run with `--verbose` for details).
