@@ -1,0 +1,78 @@
+extends "res://tests/food_truck_cooking_input.gd"
+const Mount=preload("res://tests/kitchen_legacy/test_truck_render_scale.gd")
+
+func press_at(view:Control,p:Vector2)->void:
+	for kind:String in ["move","down","up"]:await pointer(view,p,kind)
+
+func run()->void:
+	var en:bool="--english" in OS.get_cmdline_user_args()
+	root.mode=Window.MODE_WINDOWED
+	root.size=Vector2i(960,540)
+	root.content_scale_size=Vector2i(1600,900)
+	root.content_scale_mode=Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+	root.unfocusable=true
+	host=Mount.FixtureHost.new()
+	host.preferences.values.language="en" if en else "zh"
+	root.add_child(host)
+	host.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var view=Mount.Adapter.new()
+	view.host=host
+	host.add_child(view)
+	view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	await create_timer(.65).timeout
+	var game=view.kitchen
+	var w=game.world
+	var room=game.truck_room
+	var frame:Transform2D=w.get_global_transform_with_canvas()
+	var board:Rect2=frame*w.cutting_board.rect()
+	check(board.position.y>440 and board.position.y<460 and board.size.y>200,"board occupies the middle of the counter")
+	print("DIMENSIONS ",root.size," work area ",board," view ",frame)
+	check(root.size==Vector2i(960,540),"small window")
+	check(not room.window_note.get_global_rect().intersects(frame*Rect2(w.pan.point(Vector2(660,520)),Vector2(340,130))),"paper is clear of the resting pan")
+	check(w.lid.HOME.x<600 and w.lid.HOME.y<570,"lid rack is well clear of the grip")
+	check(room.table.slots.size()==6,"six ingredients in reach")
+	check(room.window_note.first_dish_offer,"orders available without blocking practice")
+	await shot_worktop("prep")
+	await press_at(view,frame*Vector2(395,731))
+	check(w.pan.faucet_on,"near the left tap opens water")
+	await create_timer(.36).timeout
+	await shot_worktop("water")
+	await press_at(view,frame*Vector2(470,728))
+	check(not w.pan.faucet_on,"right handle closes water")
+	var rail:Rect2=room.table.cell(0)
+	await press_at(view,rail.position+Vector2(5,5))
+	check(is_instance_valid(w._held) and w._held.get_meta("id","")=="carrot","edge of the cell takes one carrot")
+	check(not game._stock.get("carrot",true) and not room.buttons.carrot.moving_art.visible,"counter and fridge share stock")
+	if is_instance_valid(w._held):
+		var landing:=board.get_center()+Vector2(36,3)
+		await pointer(view,landing,"move")
+		await create_timer(.30).timeout
+		await press_at(view,landing)
+		await create_timer(.55).timeout
+		check(w._held==null and w._foods.get_child(0).get_meta("on_board",false),"carrot settles on the painted board")
+		await shot_worktop("cut")
+		var before:String=game.hint_label.text
+		game._notify("加入了番茄。")
+		game._notify("加入了番茄。")
+		check(not game.toast_label.visible and game.hint_label.text==before,"repeat success cannot displace next action")
+		game._notify("先关火。")
+		await create_timer(.26).timeout
+		var left:float=game.toast_time
+		game._notify("先关火。")
+		check(game.toast_time<=left and game.toast_label.visible,"same warning cannot restart its timer")
+	await press_control(view,room.fridge_entry)
+	check(room.station=="fridge","open fridge on the right")
+	await shot_worktop("fridge")
+	await press_control(view,room.back)
+	check(room.station=="room" and room.table.visible,"back from storage restores the work area")
+	view.queue_free()
+	await process_frame
+	host.queue_free()
+	await process_frame
+	for failure in failures:push_error(failure)
+	print("WORKTOP ",checks," failures ",failures.size())
+	quit(0 if failures.is_empty() else 1)
+
+func shot_worktop(tag:String)->void:
+	await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_png(out.path_join(tag+".png"))

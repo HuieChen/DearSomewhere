@@ -70,6 +70,13 @@ func run()->void:
 			var pull:Rect2=desk.ui.get_node("StationeryDrawer").get_rect()
 			check(absf(pull.get_center().x-720)<2 and pull.position.y>=749 and pull.end.y<=810,key+" replacement control sits on the drawer pull")
 			check(desk.status.text.is_empty(),key+" glue instructions stay hidden before touching the tape")
+			var guide:Control=desk.ui.get_node("CollageGuide")
+			var toggle:Button=desk.ui.get_node("ToggleGuide")
+			check(guide.visible and guide.get_rect().end.y<folio_bounds.position.y,key+" steps before crafting with folio unobstructed")
+			await click(toggle.get_global_rect().get_center())
+			check(not guide.visible,key+" hide guide")
+			await click(toggle.get_global_rect().get_center())
+			check(guide.visible,key+" recall guide")
 			if day==1:
 				await click(desk.ui.get_node("DeskTape").get_global_rect().get_center())
 				check(not desk.status.text.is_empty(),key+" touching the tape reveals its own hint")
@@ -116,6 +123,11 @@ func run()->void:
 				check(desk.modal==null and desk.draft().envelope_stock=="kraft",key+" the chosen envelope replaces the desk stock")
 			check(desk.composer.fragments.size()==(2 if day==1 else 1),key+" replacing the supplies keeps the composition")
 			await shot(key)
+			if day==1:
+				await click(desk.ui.get_node("DeskSeal").get_global_rect().get_center())
+				await create_timer(.34).timeout
+				check(is_instance_valid(desk.packing) and desk.packing.get_node("FoldingCue").visible,key+" visible folding cue")
+				await shot(key+"-fold")
 			host.queue_free()
 			await process_frame
 			await process_frame

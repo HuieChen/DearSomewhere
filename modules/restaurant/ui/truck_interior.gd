@@ -217,7 +217,7 @@ func _ready()->void:
 	clip_contents=true
 	size=Vector2(1600,946)
 	var base:=ColorRect.new()
-	base.color=Color("473c35")
+	base.color=Color("b6885e")
 	base.mouse_filter=MOUSE_FILTER_IGNORE
 	base.size=size
 	add_child(base)
@@ -257,12 +257,21 @@ func _ready()->void:
 	table = Table.new()
 	table.room = self
 	canvas.add_child(table)
-	window_note = kitchen.make_truck_note(canvas, Rect2(1110, 99, 202, 222), 5)
+	var ticket := Panel.new()
+	ticket.name="OrderStationery"
+	ticket.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	ticket.position=Vector2(1088,13)
+	ticket.size=Vector2(229,240)
+	ticket.add_theme_stylebox_override("panel",UI.label_stock(Color("fff3d7"),Vector2(18,12)))
+	canvas.add_child(ticket)
+	window_note = kitchen.make_truck_note(canvas, Rect2(1109,29,187,208), 5)
 	cupboard_entry = area(canvas,"OpenShelf",words("打开储物柜","Open the cupboard"),Rect2(0,0,183,478),zoom.bind("shelf"))
-	cupboard_entry.set_hint(room, CUPBOARD_FACE, Rect2(163,50,5,170))
+	cupboard_entry.set_hint(room, CUPBOARD_FACE, Rect2(163,50,5,66))
+	var shelf_name:=object_caption(cupboard_entry,words("储物柜","Shelf"),Rect2(13,40,136,45))
+	shelf_name.name="ShelfName"
 	fridge_entry = area(canvas,"OpenFridge",words("打开冰箱","Open the fridge"),Rect2(1420,298,180,551),zoom.bind("fridge"))
 	fridge_entry.set_hint(room, FRIDGE_DOOR, Rect2(1564,419,12,120))
-	fridge_name = object_caption(fridge_entry, words("冰箱", "Fridge"), Rect2(32, 119, 101, 40))
+	fridge_name = object_caption(fridge_entry, words("冰箱", "Fridge"), Rect2(24, 174, 132, 46))
 	fridge_name.name = "FridgeName"
 	area(canvas,"UtensilCup",words("拿锅铲","Pick up the spatula"),Table.VIEW * Rect2(68,585,106,76),prep.bind("spatula"))
 	var burner := picture(canvas, Art.texture("burner"), Table.VIEW * BURNER_RECT)
@@ -377,7 +386,8 @@ func refresh()->void:
 		var stocked:=bool(kitchen._stock.get(id,true))
 		var held:bool=is_instance_valid(kitchen.world._held) and kitchen.world._held.get_meta("id","")==id
 		var b:PartButton=buttons[id]
-		b.visible=(stocked or held) and not (station=="room" and b.get_parent()==canvas and b.position.y>246 and b.position.y<480 and id!="soap_smooth")
+		var in_cupboard:bool=b.get_parent()==canvas and id not in ["soap_smooth","confetti"]
+		b.visible=(stocked or held) and (not in_cupboard or station=="shelf")
 		# An adjacent bottle cannot take a return click meant for the item in hand.
 		var selectable := held or not is_instance_valid(kitchen.world._held)
 		b.mouse_filter = Control.MOUSE_FILTER_STOP if selectable else Control.MOUSE_FILTER_IGNORE
@@ -386,6 +396,8 @@ func refresh()->void:
 		b.tooltip_text=captions[id] if stocked else words("放回原位","Return to its place")
 		b.accessibility_name = b.tooltip_text
 
+	cupboard_entry.size.y=128 if station=="room" else 478
+	cupboard_entry.get_node("ShelfName").visible=station=="room"
 	table.sync()
 
 func refresh_guest() -> void:

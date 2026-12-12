@@ -755,6 +755,7 @@ func _start_shift(first_guest: Dictionary = {}) -> void :
 	if is_instance_valid(truck_room):
 		truck_room.refresh()
 	if first_guest.is_empty():
+		last_model_notice = session.last_notice
 		_notify("来客了。")
 	else:
 		toast_time = 0.0
@@ -982,6 +983,10 @@ func _first_dish_step() -> String:
 	if not truck and (not session.first_dish_pending or session.served>0):
 		return ""
 	if truck and session.phase=="closed":return ""
+	if truck and world.pan.active:
+		return "Move the pan to the sink or the burner." if english else "把锅放到水槽里接水，或放回炉架。"
+	if truck and world.pan.faucet_on and not is_instance_valid(world._held):
+		return "Tap the handle again to stop the water." if english else "再点一下龙头两边的把手关水。"
 	if truck and session.phase=="prep" and world.plated:
 		return "Plate ready. Open for orders when you like." if english else "菜装好了。想招待客人时，点「开门营业」。"
 	if world.plated:
@@ -991,7 +996,7 @@ func _first_dish_step() -> String:
 	if not session.dish.is_empty():
 		if session.current_customer.get("brief_kind") == "fresh":
 			return _word("能生吃的菜可直接摆盘，少放酱。需要煮熟的先开火。")
-		if truck and bool(preload("res://modules/restaurant/domain/heat_feedback.gd").evaluate(session.dish,session.ingredients,{"water_ml":world.pan.water_ml}).ready):
+		if truck and session.dish.all(func(item):return float(item.get("heat",0))>=1.0) and bool(preload("res://modules/restaurant/domain/heat_feedback.gd").evaluate(session.dish,session.ingredients,{"water_ml":world.pan.water_ml}).ready):
 			if session.heating:return "Cooked. Turn off the heat." if english else "熟了，转动炉灶旋钮关火。"
 			return "Click the plate on the left." if english else "点左边的餐盘装菜。"
 		if not session.heating:

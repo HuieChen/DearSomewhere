@@ -16,7 +16,6 @@ func _ready() -> void:
 	board = VIEW * room.kitchen.world.cutting_board.rect()
 
 func _draw() -> void:
-	var paint := Art.texture("room")
 	var wood := Art.texture("worktop")
 	var edge := Color("a37a50")
 	var rim := Color("f9e4bc")
@@ -27,8 +26,14 @@ func _draw() -> void:
 	draw_texture_rect(wood,Rect2(0,333,1423,494),false)
 	draw_rect(Rect2(0,329,1423,7),rim)
 	draw_rect(Rect2(0,815,1423,12),Color("dec096"))
-	var cup := Rect2(0,484,201,239)
-	draw_texture_rect_region(paint,VIEW*cup,Rect2(cup.position*1.6,cup.size*1.6))
+	# The live utensil cup face is painted by the world in front of the handles.
+	draw_texture_rect(wood,Rect2(0,128,196,245),false)
+	draw_rect(Rect2(0,125,196,7),edge)
+	draw_rect(Rect2(195,125,6,210),edge)
+	draw_rect(Rect2(0,841,1600,59),Color("b6885e"))
+	draw_rect(Rect2(1423,815,177,26),edge)
+	draw_texture_rect(wood,Rect2(1423,698,177,117),false)
+	draw_rect(Rect2(1423,815,177,12),Color("dec096"))
 	draw_texture_rect(Art.texture("basin"),VIEW*Sink.BASIN_RECT,false)
 	draw_rect(Rect2(board.position+Vector2(12,14),board.size-Vector2(21,12)),shade)
 	draw_texture_rect(Art.texture("board"),board,false)
@@ -39,7 +44,7 @@ func _draw() -> void:
 		draw_rect(box,Color("f9e2bd"))
 		draw_rect(box.grow(-6),Color("cfaa78"))
 		draw_rect(box.grow_individual(-6,-12,-6,-6),Color("e1c095"))
-		draw_arc(box.get_center(),21,0,TAU,24,shade,2,true)
+		draw_line(box.position+Vector2(11,box.size.y-10),box.end-Vector2(11,10),shade,2,true)
 
 func cell(i: int) -> Rect2:
 	return Rect2(249+118*i,346,112,94)
@@ -48,7 +53,7 @@ func set_up_slots() -> void:
 	for i in TRAY.size():
 		var id:String=TRAY[i]
 		var source=room.buttons[id]
-		var part=room.PartButton.new()
+		var part=source.get_script().new()
 		part.name="Rail_"+id
 		part.art=source.art
 		part.mask=source.mask
