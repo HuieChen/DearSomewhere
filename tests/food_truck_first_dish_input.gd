@@ -2,7 +2,7 @@ extends "res://tests/food_truck_cooking_input.gd"
 
 func run() -> void:
 	var en := "--english" in OS.get_cmdline_user_args()
-	var hot := "--hot" in OS.get_cmdline_user_args()
+	var hot := "--hot" in OS.get_cmdline_user_args() or "--scorch" in OS.get_cmdline_user_args()
 	DirAccess.make_dir_recursive_absolute(out)
 	root.size = Vector2i(960,540) if "--small" in OS.get_cmdline_user_args() else Vector2i(1280,720)
 	root.content_scale_size = Vector2i(1600,900)
@@ -227,7 +227,8 @@ func test_overcook(view: Control, knob: Control, en: bool) -> void:
 			for step in 320:
 				if kitchen.session.plate().burnt: break
 				await create_timer(.25).timeout
-			await create_timer(.15).timeout
+			# The physical collision can also emit a timed toast as each piece chars.
+			await create_timer(2.0).timeout
 			check(kitchen.session.plate().burnt, "the real char threshold was crossed")
 			check(kitchen.hint_label.is_visible_in_tree() and ("charring" in kitchen.hint_label.text if en else "先关火" in kitchen.hint_label.text), "the active burner gets a stop cue, not plating advice")
 			await capture_pan("charred-on")

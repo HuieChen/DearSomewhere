@@ -885,7 +885,7 @@ func _interact(action: String, payload: String = "") -> void :
 					return
 				_return_broth_to_pan()
 				world.return_to_pan()
-				_notify("料理已回锅。食材落稳后，再点灶台开火。")
+				_notify("菜已回锅。落稳后，转动炉灶旋钮开小火。" if is_instance_valid(truck_room) else "料理已回锅。食材落稳后，再点灶台开火。")
 			else:
 				session.set_heating( not session.heating)
 				_notify(session.last_notice)
@@ -1018,9 +1018,11 @@ func _first_dish_step() -> String:
 	if truck and session.phase=="prep" and world.plated:
 		return "Plate ready. Open for orders when you like." if english else "菜装好了。想招待客人时，点「开门营业」。"
 	if world.plated:
+		if truck and not _serve_problem().is_empty():
+			return _word("点左边的餐盘，继续装菜。")
 		if _cool_order():
 			var plate: Dictionary = session.plate()
-			if not plate.burnt and int(plate.raw_count) == 0:
+			if int(plate.raw_count) == 0 and not _serving_warning(plate).is_empty():
 				return _word("凉了，点餐盘选「回锅再煮」。")
 		return _word("菜装好后，拍照交给客人。")
 	if is_instance_valid(world._held):
@@ -1031,14 +1033,21 @@ func _first_dish_step() -> String:
 			feedback = preload("res://modules/restaurant/domain/heat_feedback.gd").evaluate(
 				session.dish, session.ingredients, {"water_ml":world.pan.water_ml})
 			if feedback.severity >= 2:
-				if session.heating: return _word(feedback.risk)
-				if session.dish.any(preload("res://modules/restaurant/domain/food_thermal.gd").is_scorched):
-					return _word("已经焦了。想重做，按住清空台面。")
-				return _word("边缘上色了，翻面看看。")
+				var burnt: bool = session.dish.any(preload("res://modules/restaurant/domain/food_thermal.gd").is_scorched)
+				if session.heating and (burnt or feedback.get("charring",false)): return _word(feedback.risk)
+				if burnt: return _word("已经焦了。想重做，按住清空台面。")
 		if session.current_customer.get("brief_kind") == "fresh":
 			return _word("能生吃的菜可直接摆盘，少放酱。需要煮熟的先开火。")
-		if truck and feedback.ready and session.dish.all(func(item):return float(item.get("heat",0))>=1.0):
-			if _cool_order():
+		if truck and feedback.get("cooked", false) and session.dish.all(func(item):return float(item.get("heat",0))>=1.0):
+			var cool := _cool_order()
+			# A returned bowl can cool the broth without cooling the solids.
+			# Show both choices without counting the unserved broth as served.
+			if session.current_customer.get("brief_kind") == "comfort" and world.pan.on_stove() and world.pan.water_ml >= GuestRequests.SOUP_TASTE_ML:
+				if not cool and world.pan.water_heat < GuestRequests.WARM_C:
+					return _word("菜热了，汤还凉。做汤要再热一会儿。")
+				if cool and world.pan.water_heat >= GuestRequests.WARM_C:
+					return _word("汤热了，可以盛汤，或继续热菜。")
+			if cool:
 				if not world.pan.on_stove():
 					return "Put the pan back on the burner." if english else "把锅放回炉架。"
 				return _word("正在回温，热了再关火。" if session.heating else "菜凉了，开小火热一热。")

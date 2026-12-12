@@ -42,6 +42,12 @@ func check_boundaries() -> void:
 	snapshot.raw_count = 1
 	var review := {}
 	check(not Requests.review(snapshot,guest,catalog,review) and review.reason == "raw", "undercooked food still takes priority")
+	var edge := {"id":"tomato","heat":7.0,"thermal":{"char":[.08,0.0],"faces_c":[178.0,50.0],"contact_face":0,"cooked":1.0}}
+	var advice = preload("res://modules/restaurant/domain/heat_feedback.gd")
+	check(advice.evaluate([edge],game.session.ingredients,{}).charring,"warn on the active browning face")
+	edge.thermal.contact_face = 1
+	var turned: Dictionary = advice.evaluate([edge],game.session.ingredients,{})
+	check(not turned.charring and turned.cooked,"flipping the cooked slice clears the old face warning")
 
 func serving_c() -> float:
 	var weighted := 0.0
@@ -92,6 +98,10 @@ func serve() -> void:
 	if variant_id==2:
 		if not await hit_action(kitchen_view,"照样端上去"):return
 	else:
+		var exits := []
+		var arrivals := []
+		w.food_removed_from_pan.connect(func(body): exits.append(body.get_instance_id()), CONNECT_DEFERRED)
+		w.food_entered_pan.connect(func(_id,_cut,body): arrivals.append(body.get_instance_id()), CONNECT_DEFERRED)
 		if not await hit_action(kitchen_view,"回锅再煮"):return
 		await pause(1.4)
 		if not require(dish_body_ids(game)==ids and not w.plated and not game.session.heating,"put back the same pieces without turning on the burner"):return
@@ -104,6 +114,14 @@ func serve() -> void:
 			await pause(.5)
 			elapsed += .5
 		await dial(0)
+		exits.sort()
+		arrivals.sort()
+		report.return_exits = exits.duplicate()
+		report.return_entries = arrivals.duplicate()
+		check(exits==ids and arrivals==ids, "each piece moves from plate to pan exactly once")
+		for body_id in ids:
+			var body = instance_from_id(body_id)
+			check(is_instance_valid(body) and pan.contains(body.position) and body.get_meta("enrolled",false), "reheated piece is inside the rim")
 		report.reheated_c = serving_c()
 		report.warm_hint = game.hint_label.text
 		if not require(serving_c()>=45.0 and dish_body_ids(game)==ids and game._serving_warning(game.session.plate()).is_empty(),"same food warm enough to serve"):return
