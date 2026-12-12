@@ -17,6 +17,8 @@ var first_dish_offer := false
 var press_on_note := false
 var window_page_limit := 0
 var oil_warning: Label
+var _order_stroke := 0.0
+var _order_cue: Tween
 
 func _ready() -> void:
 	if on_window:
@@ -59,6 +61,16 @@ func _setup_window_ink() -> void:
 
 func _cancel_press() -> void:
 	press_on_note = false
+	queue_redraw()
+
+func mark_first_order() -> void:
+	if not first_dish_offer or not on_window: return
+	if _order_cue: _order_cue.kill()
+	_order_cue = create_tween()
+	_order_cue.tween_interval(.16)
+	_order_cue.tween_method(func(value: float):
+		_order_stroke = value
+		queue_redraw(), 0.0, 1.0, .36).set_trans(Tween.TRANS_SINE)
 
 func update_window_note(npc: Dictionary, preference: String, offer_first := false, guest_name := "") -> void:
 	var title := "Kitchen" if english else "厨房须知"
@@ -95,6 +107,9 @@ func update_window_note(npc: Dictionary, preference: String, offer_first := fals
 	_cancel_press()
 	can_ask_guest = can_ask
 	first_dish_offer = offer_first
+	if not offer_first:
+		if _order_cue: _order_cue.kill()
+		_order_stroke = 0.0
 	oil_warning.visible = not (offer_first or show_order)
 	body.position.y = 39 if offer_first or show_order else 85
 	body.add_theme_font_size_override("font_size", 20 if show_order else 23)
@@ -107,7 +122,10 @@ func update_window_note(npc: Dictionary, preference: String, offer_first := fals
 	body.text = words
 	body.lines_skipped = 0
 	_fit_window_lines()
-	_update_window_footer.call_deferred()
+	if first_dish_offer:
+		_update_window_footer()
+	else:
+		_update_window_footer.call_deferred()
 
 func _fit_window_lines() -> void:
 	var available := footer.position.y - body.position.y - 8.0
@@ -204,6 +222,13 @@ func update_order(npc: Dictionary, wait: float, preference: String) -> void:
 
 func _draw() -> void:
 	if on_window:
+		if first_dish_offer and not footer.text.is_empty():
+			var font := footer.get_theme_font("font")
+			var width := minf(footer.size.x - 3.0, font.get_string_size(footer.text, HORIZONTAL_ALIGNMENT_LEFT, -1, footer.get_theme_font_size("font_size")).x)
+			var amount := 1.0 if press_on_note or has_focus() else _order_stroke
+			var tip := Vector2(1.5, size.y - 2.0)
+			if amount > .01:
+				draw_line(tip, tip + Vector2(width, -1.5) * amount, Color("914936"), 3.0 if press_on_note else 1.8, true)
 		if focus_mode!=Control.FOCUS_NONE and (has_focus() or Rect2(Vector2.ZERO,size).has_point(get_local_mouse_position())):
 			var tint:=Color("91744b25")
 			draw_style_box(UI.ink_focus(tint),Rect2(0,0,size.x,33))
@@ -228,6 +253,7 @@ func _gui_input(event: InputEvent) -> void:
 			var inside := Rect2(Vector2.ZERO, size).has_point(event.position)
 			if event.pressed:
 				press_on_note = inside and not event.canceled
+				queue_redraw()
 			else:
 				var activate: bool = press_on_note and inside and not event.canceled
 				_cancel_press()

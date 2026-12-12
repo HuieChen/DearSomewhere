@@ -7,7 +7,6 @@ func _ready() -> void:
 	layer = 20
 	panel = Label.new()
 	panel.position = Vector2(14,100)
-	panel.add_theme_font_override("font",preload("res://modules/restaurant/assets/fonts/noto_sans_sc.ttf"))
 	panel.add_theme_font_size_override("font_size",17)
 	var style := StyleBoxFlat.new()
 	style.bg_color=Color(0.08,0.13,0.13,0.92)
@@ -22,6 +21,8 @@ func _ready() -> void:
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and (event.physical_keycode==KEY_F3 or event.keycode==KEY_F3):
+		if not panel.has_theme_font_override("font"):
+			panel.add_theme_font_override("font",load("res://modules/restaurant/assets/fonts/noto_sans_sc.ttf"))
 		panel.visible=not panel.visible
 		get_viewport().set_input_as_handled()
 

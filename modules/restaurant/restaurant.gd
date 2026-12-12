@@ -177,6 +177,10 @@ func _ready() -> void :
 		_order_paper.hide()
 		_started = true
 		truck_room.reveal()
+		# Publish a complete first frame. The input targets and their labels
+		# must agree before the first click, including restored shifts.
+		_update_hud()
+		_sync_footer()
 		truck_room.introduce_storage()
 	else:
 		world.set_controls_enabled(false)
@@ -344,9 +348,11 @@ func _build_ui() -> void :
 		settings.add_theme_color_override("font_color", DARK)
 	_recipe_stand = preload("res://modules/restaurant/ui/recipe_stand.gd").new()
 	_recipe_stand.locale = str(context.get("locale","zh"))
+	_recipe_stand.defer_preview = bool(context.get("food_truck", false))
+	_recipe_stand.hide()
 	hud.add_child(_recipe_stand)
-	_recipe_stand.visible = false # Keep the shared page renderer for the open cookbook.
-	_refresh_recipe_stand()
+	if not _recipe_stand.defer_preview:
+		_refresh_recipe_stand()
 	if context.get("food_truck", false):
 		_clear_action = _dock_button(hud, "按住清空台面", Callable(), 220)
 		_truck_cleanup = preload("res://modules/restaurant/ui/truck_cleanup.gd").new()
@@ -1625,6 +1631,7 @@ func _refresh_recipe_stand() -> void:
 func _recipe_page_preview(parent: Node, dimensions: Vector2) -> TextureRect:
 	var picture := TextureRect.new()
 	picture.name = "SharedRecipePage"
+	_recipe_stand.ensure_preview()
 	picture.texture = _recipe_stand.viewport.get_texture()
 	picture.custom_minimum_size = dimensions
 	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
