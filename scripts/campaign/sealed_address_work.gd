@@ -28,6 +28,11 @@ var corner:Polygon2D
 var corner_shape:PackedVector2Array
 var start_fold:=0.0
 var start_grip:Vector2
+var carrying_corner:=false
+var pulled_corner:=false
+var guide:Control
+var invitation:Tween
+var invitation_step:=0.0
 var grip_depth:float
 const MASK_HOME:=Vector2(560,245)
 const BRUSH_HOME:=Vector2(677,132)
@@ -198,7 +203,13 @@ func make_fold_ink(original:Control)->void:
     trace.bent_corner=true
     trace.configure("returned",true,original,en)
     trace.name="ReturnedEnvelopeInk"
+    guide=Control.new()
+    guide.name="CornerGrip"
+    guide.mouse_filter=MOUSE_FILTER_IGNORE
+    add_child(guide)
+    guide.draw.connect(_draw_grip)
     _pose_corner()
+    _invite_corner()
 
 func _corner_print(surface:CanvasItem,moving:bool)->void:
     if moving and fold<=.5:return
@@ -232,14 +243,47 @@ func _paint_corner()->void:
         shade[2]+=Vector2(5,6+9*sin(PI*fold))
         stamp.draw_colored_polygon(shade,Color("63223742"))
     stamp.draw_line(tri[0],tri[1],Color("9d535742") if finished else Color("9d53578c"),1.8,true)
-    if not finished and not grabbed and fold<.67:
-        # Keep the pull gesture on the exposed desk, clear of the ink.
-        var tip:=FOLD+OUT*(91 if over_handle else 82)
-        var col:=Color("fff3cb") if over_handle else Color("ffe5bc")
-        stamp.draw_line(tip-OUT*44,tip,col,4,true)
-        stamp.draw_polyline(PackedVector2Array([tip-Vector2(0,17),tip,tip+Vector2(17,0)]),col,4,true)
+func _invite_corner()->void:
+    if finished or grabbed:return
+    if invitation and invitation.is_valid():invitation.kill()
+    invitation_step=0.0
+    invitation=guide.create_tween().set_loops(2)
+    invitation.tween_interval(.35)
+    invitation.tween_method(func(t:float):
+        invitation_step=t
+        guide.queue_redraw(),0.0,1.0,.85)
+    invitation.tween_interval(.4)
+
+func _draw_grip()->void:
+    if finished or (grabbed and not carrying_corner):return
+    # Begin on paper and end at its real, unfolded corner. A ring identifies
+    # the grip. No letter, seal or saved progress moves in this demonstration.
+    var at:=home()
+    var end:=corner_shape[2]-OUT*10.0
+    var accent:=Color("98494b")
+    if not carrying_corner:
+        guide.draw_circle(at,10,Color("fff7dc"),false,5,true)
+        guide.draw_circle(at,10,accent,false,2.4,true)
+    if (end-at).dot(OUT)<20:return
+    var from:=at+OUT*15
+    var length:=from.distance_to(end)
+    if not grabbed and invitation_step<1:
+        var dot:=from.lerp(end,smoothstep(.0,1.0,invitation_step))
+        var strength:=sin(PI*invitation_step)
+        guide.draw_circle(dot,6,Color(accent,strength),true,-1,true)
+        guide.draw_circle(dot,4,Color(Color("fff7dc"),strength),true,-1,true)
+    var head:=PackedVector2Array([end-Vector2(0,14),end,end+Vector2(14,0)])
+    guide.draw_line(end-OUT*minf(length,29),end,Color("ffebbf"),3.5,true)
+    guide.draw_polyline(head,Color("ffebbf"),3.5,true)
+
+func _release_corner()->void:
+    carrying_corner=false
+    pulled_corner=false
+    mouse_default_cursor_shape=CURSOR_ARROW
+    over_handle=false
 
 func cancel_fold()->void:
+    _release_corner()
     grabbed=false
     fold=start_fold
     pointer=home()
@@ -312,12 +356,19 @@ func turn()->void:
     save_progress()
     queue_ink()
 func queue_ink()->void:
-    if mode=="flap":_pose_corner()
+    if mode=="flap":
+        _pose_corner()
+        guide.queue_redraw()
     if mode=="pieces":place_fragments()
     stamp.queue_redraw()
 
 func _gui_input(event:InputEvent)->void:
     if finished:return
+    if mode=="flap" and event is InputEventMouseMotion and grabbed:
+        if event.position.distance_to(start_grip)>7.0:pulled_corner=true
+        move_to(event.position)
+        accept_event()
+        return
     if event is InputEventMouseMotion and not grabbed:
         using_keyboard=false
         hover_at(event.position)
@@ -330,10 +381,21 @@ func _gui_input(event:InputEvent)->void:
     if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
         using_keyboard=false
         pointer=event.position
-        if event.pressed:
+        if event.pressed and carrying_corner:
+            move_to(pointer)
+            drop()
+        elif event.pressed:
             grab_focus()
             take(pointer)
+            if mode=="flap" and not grabbed:
+                pointer=home()
+                _invite_corner()
             mouse_drag=mode=="dust" and grabbed
+        elif mode=="flap" and grabbed and not event.canceled and not pulled_corner and event.position.distance_to(start_grip)<=7.0:
+            # A tap lifts and holds the same corner until a second tap.
+            carrying_corner=true
+            mouse_default_cursor_shape=CURSOR_DRAG
+            fold=start_fold
         elif mode in ["mask","flap"] and grabbed:
             if event.canceled:
                 if mode=="mask":cancel_mask()
@@ -360,6 +422,10 @@ func _gui_input(event:InputEvent)->void:
     queue_ink()
 
 func _input(event:InputEvent)->void:
+    if mode=="flap" and grabbed and event.is_action_pressed("ui_cancel"):
+        cancel_fold()
+        get_viewport().set_input_as_handled()
+        return
     if mode!="dust" or not mouse_drag:return
     if event is InputEventMouseMotion:
         move_to(make_input_local(event).position)
@@ -403,8 +469,11 @@ func take(pos:Vector2)->void:
         "flap":
             grabbed=_holds_corner(pos)
             if grabbed:
+                if invitation and invitation.is_valid():invitation.kill()
+                invitation_step=1.0
                 start_fold=fold
                 start_grip=pos
+                pulled_corner=false
                 grip_depth=clampf(absf((pos-FOLD).dot(OUT))/maxf(.08,absf(2*fold-1)),52,124)
         "pieces":
             for i in range(pieces.size()-1,-1,-1):
@@ -465,6 +534,7 @@ func drop()->void:
             elif using_keyboard:pointer=home()
             else:hover_at(get_local_mouse_position())
         "flap":
+            _release_corner()
             if fold>=.79:
                 fold=1.0
                 progress.fold=fold
@@ -472,6 +542,7 @@ func drop()->void:
             else:
                 if absf(fold-.5)<.09:fold=.40 if fold<.5 else .60
                 progress.fold=fold
+                _invite_corner()
             pointer=home()
         "pieces":
             if pieces[selected].distance_to(piece_target(selected))<25:

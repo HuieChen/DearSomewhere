@@ -2992,9 +2992,13 @@ func _map(return_to_paper:Callable=Callable(),from_bag:=true,restore_source:Stri
 	if sorting:
 		bounds=Rect2(458,80,1090,740)
 		if not investigating:field_notes.clear()
+		# The active envelope can supply a fallback note of its own. Keep the
+		# register in file order, following testimony, and retire signed items.
 		for slip:Array in mail.SLIPS:
-			var clue:String=_tr(slip[0],slip[1])
-			if clue not in field_notes:field_notes.append(clue)
+			field_notes.erase(_tr(slip[0],slip[1]))
+		for index:int in campaign.journey.unsigned_remaining():
+			var entry:Array=mail.SLIPS[index-1]
+			field_notes.append(_tr(entry[0],entry[1]))
 	elif not facts.is_empty():
 		bounds=Rect2(458,80,1090,740)
 		map_letter=_place_map_letter(root,held_id,facts)
@@ -3081,7 +3085,7 @@ func _map(return_to_paper:Callable=Callable(),from_bag:=true,restore_source:Stri
 			var turn:=UI.tool_action(paper,"",Rect2(1260,24,222,60),map.turn_source.bind(1))
 			turn.name="TurnMapTestimony"
 			turn.tooltip_text=_tr("翻看线索（Page Up / Page Down）","Browse clues (Page Up / Page Down)")
-			map.bind_sources(field_notes,thought,turn,_tr("线索","Clues"))
+			map.bind_sources(field_notes,thought,turn,_tr("记录","Notes") if sorting else _tr("线索","Clues"))
 			var prior:=field_notes.find(restore_source)
 			if prior>0:map.turn_source(prior)
 	if not replacing:

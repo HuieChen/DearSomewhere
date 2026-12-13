@@ -53,7 +53,7 @@ func presentation_data() -> Dictionary:
 	if render_only and game._modal_kind == "dish_showcase":
 		return game._last_dish.get("presentation", {})
 	return game.session.presentation
-func _piece_outline(body: RigidBody2D) -> PackedVector2Array:
+static func _piece_outline(body: RigidBody2D) -> PackedVector2Array:
 	var bounds: Rect2
 	if body.has_meta("liquid_state"):
 		var fill: Dictionary = body.get_meta("liquid_state")
@@ -95,6 +95,16 @@ func _commit_piece_position(record: Dictionary, point: Vector2) -> void:
 	body.position = pose
 	body.set_deferred("position",pose)
 
+# A second view owns paint only. Temperature, coating, cuts and mass always
+# belong to the same bodies, whether in the skillet, on the plate or on film.
+static func copy_paint(source: Node2D) -> Node2D:
+	var art := Node2D.new()
+	art.set_script(source.get_script())
+	for property in source.get_property_list():
+		if str(property.name) in ["definition", "cut", "heat", "softness", "thermal", "coating", "shadows", "polygon", "art_offset", "dispense_mode", "liquid_state", "cut_style", "cut_variant", "source_fraction"]:
+			art.set(property.name, source.get(property.name))
+	return art
+
 func refresh_foods() -> void :
 	for body in game.world._foods.get_children():
 		if body.is_queued_for_deletion() or not body.get_meta("plated", false) or not body.get_meta("enrolled", false): continue
@@ -103,16 +113,12 @@ func refresh_foods() -> void :
 			var source: Node2D = body.get_node_or_null("FoodArt")
 			if source == null: source = body.get_node_or_null("SauceBlob")
 			if source == null: continue
-			var art: = Node2D.new()
-			art.set_script(source.get_script())
-			for property in source.get_property_list():
-				if str(property.name) in ["definition", "cut", "heat", "softness", "thermal", "coating", "shadows", "polygon", "art_offset", "dispense_mode", "liquid_state", "cut_style", "cut_variant", "source_fraction"]:
-					art.set(property.name, source.get(property.name))
+			var art := copy_paint(source)
 			var is_sauce: bool = body.has_meta("liquid_state")
 			art.z_index = 0 if is_sauce else 1
 			add_child(art)
 			_visuals[id] = {"body": body, "art": art, "outline":_piece_outline(body),
-				"base_scale":source.scale*(1.25 if is_sauce else 2.8)}
+				"base_scale":source.scale*(1.25 if is_sauce else 2.35)}
 	for id in _visuals.keys():
 		var record: Dictionary = _visuals[id]
 		if not is_instance_valid(record.body) or not record.body.get_meta("plated", false):
@@ -322,14 +328,30 @@ func _draw() -> void :
 		draw_texture_rect(preload("res://modules/restaurant/assets/truck_art.gd").texture("worktop"), Rect2(Vector2.ZERO, size), false)
 	var presentation := presentation_data()
 	if str(presentation.get("vessel", "plate")) == "bowl":
-		_ellipse(center() + Vector2(0, 10), radius() + Vector2(22, 13), Color("88785b"))
-		_ellipse(center(), radius() + Vector2(18, 12), Color("f4e9d0"))
-		_ellipse(center(), radius() - Vector2(12, 9), Color("c8b994"))
+		# Match the glazed rim and brush grain of the authored ceramic.
+		# The second, lower rim is the wall of the deep bowl.
+		var rim := _ceramic_rect()
+		var recess := Vector2(0,rim.size.y*.043)
+		var well := radius()
+		if _ceramic:
+			draw_texture_rect(_ceramic,Rect2(rim.position+recess,rim.size),false,Color("a99783"))
+			draw_texture_rect(_ceramic,rim,false)
+		_ellipse(center(),well,Color(.43,.29,.15,.23))
+		_ellipse(center()+recess*.32,well*.95,Color(.62,.47,.26,.23))
 		var broth_ml := float(presentation.get("broth_ml", 0.0))
 		if broth_ml > 0.001:
 			var fill := clampf(broth_ml / 750.0, 0.0, 1.0)
 			var broth := preload("res://modules/restaurant/domain/broth_appearance.gd").colour(presentation.get("broth_appearance", {}), broth_ml)
-			_ellipse(center() + Vector2(0, 3), (radius() - Vector2(19, 15)) * lerpf(0.82, 0.99, fill), broth)
+			var surface := well*lerpf(.82,.975,sqrt(fill))
+			var mid := center()+recess*.38
+			_ellipse(mid,surface,broth)
+			# Edge refraction and a broken window reflection. Use relative
+			# coordinates so the dish photograph has the same surface.
+			draw_set_transform(mid,0,Vector2(1,surface.y/surface.x))
+			draw_arc(Vector2.ZERO,surface.x*.97,3.32,5.64,48,Color(.44,.24,.09,.20),surface.x*.045,true)
+			draw_arc(Vector2.ZERO,surface.x*.90,.41,1.33,26,Color(1,.95,.75,.51),surface.x*.019,true)
+			draw_arc(Vector2.ZERO,surface.x*.91,1.46,1.59,8,Color(1,.95,.75,.62),surface.x*.022,true)
+			draw_set_transform(Vector2.ZERO)
 	else:
 		var ceramic := _ceramic_rect()
 		var outer := ceramic.size*.5

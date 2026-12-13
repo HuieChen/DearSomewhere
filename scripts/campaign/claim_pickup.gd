@@ -60,7 +60,9 @@ class Piece extends Transfer.Source:
             if station.register.pencilling:station.register._toggle_pencil()
             if station.register.lens.visible:station.register._return_lens()
             var row:=_ticket_at(at)
-            if row>=0:return station._lift_tag(station.tabs[row],at,self)
+            # Once checked, the label travels with the mail. Tapping it
+            # still supports comparing or swapping two attached tickets.
+            if row>=0 and not station._matched():return station._lift_tag(station.tabs[row],at,self)
         grip=at
         Held.lift(self,at,true)
         picked.emit()
@@ -236,7 +238,7 @@ func configure(owner_paper:Control,ledger:Control=null)->void:
     bag_label.text=paper._tr("装袋","Pack")
     bag.mouse_default_cursor_shape=CURSOR_POINTING_HAND
     _lift_on_focus(bag,art)
-    bag.pressed.connect(func():_put_away(chosen))
+    bag.pressed.connect(_pack_selection)
     bag.received.connect(_put_away)
     if register!=null:
         for index_row in pair.size():_row(index_row)
@@ -475,6 +477,14 @@ func _select(item:Transfer.Source)->void:
     paper.notice.text=""
     paper.sound.play("paper")
 
+func _pack_selection()->void:
+    if register!=null and _matched() and active_tag>=0:
+        for item in pieces:
+            if item.get_meta("claim")==pair[active_tag]:
+                _put_away(item)
+                return
+    _put_away(chosen)
+
 func _put_away(item:Transfer.Source)->void:
     if paper.locked:return
     if not is_instance_valid(item):
@@ -583,22 +593,27 @@ func _idle_caption()->void:
         caption.text=paper._tr("点一行做记号，再点一次擦掉。","Click a line to mark it. Click again to erase.")
     elif register.lens.visible:
         caption.text=paper._tr("移动镜片看细节。看完按 L 放回。","Move over a detail. Press L to put the lens back.")
+    elif active_tag>=0 and _matched():
+        caption.text=paper._tr("点邮袋装好这件，或点另一件交换纸签。","Tap the bag to pack this item, or another item to swap tags.")
     elif dragging_tag>=0 or active_tag>=0:
         var tag:=maxi(dragging_tag,active_tag)
         var label:String=Book.NAMES[paper.event_id][tag][locale]
         caption.text=paper._tr("把「%s」贴到信封上。","Place “%s” on a letter.")%label if envelopes else paper._tr("把「%s」贴到箱子上。","Place “%s” on a box.")%label
     elif _matched():
-        if chosen!=null:
+        if holding_piece:
+            caption.text=paper._tr("移到右边的邮袋上，松手装袋。","Release over the mailbag on the right.")
+        elif chosen!=null:
             caption.text=paper._tr("点右边的邮袋装好这件邮件。","Click the mailbag on the right to pack this item.")
         elif envelopes:
             caption.text=paper._tr("签都对上了。把姑妈的信拖进右边的邮袋。","Tags matched. Drag the aunt’s letter to the mailbag.")
         else:
             caption.text=paper._tr("签都对上了。把收音机拖进右边的邮袋。","Tags matched. Drag the radio to the mailbag.")
-    elif chosen!=null:
-        caption.text=paper._tr("点右边的纸签贴上。也可以直接拖动纸签。","Click a paper tag on the right to attach it.")
+    elif chosen!=null and conflict_row<0:
+        caption.text=paper._tr("点登记纸上的一行，给它贴签。","Tap a line in the ledger to label this item.")
     elif conflict_row>=0:
         caption.add_theme_color_override("font_color",Color("8d4026"))
-        caption.text=Book.conflict(paper.event_id,pair,locale)+paper._tr(" 拖动已贴的签互换。"," Drag a tag to swap.")
+        var action:String=paper._tr(" 拖动已贴的签互换。"," Drag a tag to swap.") if chosen==null else paper._tr(" 点一行换签。"," Tap a row to swap.")
+        caption.text=Book.conflict(paper.event_id,pair,locale)+action
     elif "" in pair:
         if pair.count("")==1:
             caption.text=paper._tr("还剩一张签，贴到最后一件上。","One tag left. Put it on the unlabelled item.")

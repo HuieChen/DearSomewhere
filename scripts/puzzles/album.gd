@@ -466,8 +466,14 @@ func prompt()->String:
     return tr2("把小信封沿纸槽送进收信窗。","Slide the little envelope along the rail to the window.")
 
 func hints()->Array:
+    if d.get("photo",false):
+        return [tr2("先把合照放回相册。","Return the photograph to the album first."),tr2("合照下面还有机关。","There’s more to the page under the photo."),tr2("轻点合照就能放回。","Tap the photo to put it back.")]
+    if Rail.ready(d):
+        return [tr2("卡放好了，还少最后一道手续。","The card is filed. One last mark to make."),tr2("找找袋口旁的印章。","Look for the stamp beside the pocket."),tr2("点印章，给邮路卡盖戳。","Tap the stamp to mark the route card.")]
+    if Rail.can_file(d):
+        return [tr2("卡背的半枚戳还缺另一半。","Half a postmark is missing from the back."),tr2("比一比卡背和袋口的弧线。","Compare the curves on the card and the pocket."),tr2("点袋口把卡片放回去。","Tap the pocket to file the card.")]
     if Rail.at_slot(d):
-        return [tr2("看袋口的印记。","Check the mark on the pocket."),tr2("卡背也有半枚戳。","The back has half a mark too."),prompt()]
+        return [tr2("露出的小卡有正反两面。","The little card has two sides."),tr2("卡背也有半枚戳。","The back has half a mark too."),prompt()]
     if Rail.can_cross(d):
         return [tr2("两条槽对上了。","The rails line up."),tr2("小信封能滑过接缝。","The letter can slide over the seam."),tr2("向右拖动小信，或逐次轻点它。","Drag the letter right or tap it in stages.")]
     if d.get("detail",false):

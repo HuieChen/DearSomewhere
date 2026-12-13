@@ -252,6 +252,15 @@ func prepare_carrot() -> bool:
 	await act(aim+travel,"up")
 	await pause(.45)
 	await capture_pan("04-cut")
+	var wood: Rect2 = room.table.painted_board
+	var placed := true
+	var rest: Transform2D = knife.get_global_transform_with_canvas()
+	var grip: Vector2 = w.to_local(knife.to_global(knife.GRIP))
+	for pixel: Vector2 in knife.rest_outline():
+		if not wood.has_point(rest*pixel): placed = false
+	check(placed,"the handle as well as the blade rests on the original wooden plank")
+	check(not Geometry.painted_at(pan.local_point(grip)), "a resting grip never straddles the burner")
+	report["knife"] = {"wood":str(wood),"grip":str(grip),"all_on_wood":placed}
 	var total := 0.0
 	var count := 0
 	for piece: RigidBody2D in w._foods.get_children():
@@ -322,7 +331,7 @@ func rinse_tools() -> bool:
 
 func fill_and_return() -> bool:
 	stage("faucet")
-	var faucet := Vector2(407,685) if variant_id%2==0 else Vector2(470,685)
+	var faucet: Vector2 = pan.faucet_art.TAP_LEFT if variant_id%2==0 else pan.faucet_art.TAP_RIGHT
 	if variant_id != 2:
 		await tap(faucet)
 		if not require(pan.faucet_on,"open tap"):return false
@@ -333,6 +342,18 @@ func fill_and_return() -> bool:
 	for tool in [w.sponge,w.cloth]:
 		check(tool.z_index < pan.pan_back.z_index and not pan.contains(tool.position),"cleaning tools stay clear of the pan")
 		check(not Geometry.painted_at(pan.local_point(tool.position)), "cleaning tools remain visible when the sink is occupied")
+	# Pause the stream once in a real soup order. Test the short-fill hint,
+	# the actual handle and water retention without editing the world state.
+	if variant_id==4 and pan.faucet_on and pan.water_ml<40.0:
+		await tap(faucet)
+		if not require(not pan.faucet_on, "close the tap early"):return false
+		report["short_fill"] = pan.water_ml
+		if pan.water_ml>0 and pan.water_ml<70.0:
+			check(("splash" if english else "一点水") in game._first_dish_step(), "an interrupted trickle is not a full pot")
+	if not pan.faucet_on:
+		report["resume_ml"] = pan.water_ml
+		await tap(faucet)
+		if not require(pan.faucet_on and pan.water_ml>=report["resume_ml"],"reopen at the same tap without losing the first water"):return false
 	for tick in 400:
 		if pan.water_ml >= 115.0: break
 		await physics_frame
@@ -342,7 +363,19 @@ func fill_and_return() -> bool:
 	report["water_tip"] = game.hint_label.text
 	check(not game.hint_label.text.contains("可以装盘") and not game.hint_label.text.to_lower().contains("ready to serve"),"a pan of water is not a finished meal")
 	report["impact"] = str(local)
+	report["open_at_sample"] = pan.faucet_on
 	await capture_pan("07-water")
+	var frame: Transform2D = w.get_global_transform_with_canvas()
+	var front: Vector2 = frame*pan.point(Geometry.CENTER+Vector2.DOWN*Geometry.RADIUS.y)
+	var edge: float = (frame*pan.faucet_art.BASIN_RECT.end).y
+	var bottom: Vector2 = frame*pan.point(Vector2(810,668))
+	check(front.y<edge and bottom.y>edge,"the sink hides the lower wall, never the opening")
+	check(game.instruction_bar.position.y>edge and room.table._apron.is_visible_in_tree(), "front bevel clears the instruction strip")
+	check(hit.y>pan.faucet_art.outlet().y+7.0,"the stream has visible clearance below the spout")
+	for valve: Vector2 in [pan.faucet_art.TAP_LEFT,pan.faucet_art.TAP_RIGHT]:
+		check(pan.faucet_art.hits_handle(valve) and not pan.contains(valve+Vector2.DOWN*11.0),"the painted valve clears the back rim even at its base")
+	check(not pan.faucet_art.hits_handle(hit),"the stream landing in the skillet does not turn the tap")
+	report["sink"] = {"rim_y":front.y,"edge_y":edge,"base_y":bottom.y,"stream":hit.y-pan.faucet_art.outlet().y}
 	if not require(pan.water_ml>=100 and hit.is_finite() and local.y<Geometry.front_y(local.x),"water stays behind the near rim"):return false
 	await tap(faucet)
 	if not require(not pan.faucet_on,"tap closes while the pan sits below"): return false
@@ -388,7 +421,12 @@ func settled(label: String) -> bool:
 	var held_ticks := 0
 	var elapsed := 0
 	for tick in 360:
-		if is_instance_valid(w._held):held_ticks += 1
+		if is_instance_valid(w._held):
+			held_ticks += 1
+			if tick in [60, 120, 200]:
+				print("DROP ",label," ticks=",held_ticks," pos=",pan.local_point(w._held.position),
+					" target=",pan.local_point(w._pan_release_center())," velocity=",w._held.linear_velocity,
+					" contacts=",w._held.get_contact_count()," supported=",w._on_top_of_pan_food(w._held,true))
 		elif game.session.dish.size() == released.size():break
 		await physics_frame
 		elapsed += 1
@@ -439,6 +477,9 @@ func dial(index: int) -> void:
 
 func stir() -> bool:
 	stage("stir")
+	var before_stroke: Dictionary = {}
+	for piece in w._foods.get_children():
+		before_stroke[piece.get_instance_id()] = float(piece.get_meta("thermal",{}).get("stir_work",0))
 	var spatula = w._spatula
 	var start := Vector2.INF
 	for x in range(-33,22,3):
@@ -474,23 +515,97 @@ func stir() -> bool:
 	await pause(.95)
 	var contacts := 0
 	for piece in w._foods.get_children():
-		if float(piece.get_meta("thermal",{}).get("stir_work",0))>0: contacts+=1
+		if float(piece.get_meta("thermal",{}).get("stir_work",0))>before_stroke[piece.get_instance_id()]: contacts+=1
 	report["stirred"]=contacts
 	return require(contacts>0 and not spatula.active,"actual food contact then release utensil")
 
+func inspect_surface(lens, label: String) -> void:
+	var farthest := 0.0
+	var visible := true
+	var direction := true
+	var overlaps := 0
+	var seen := []
+	for record in lens.pieces.values():
+		var ink: PackedVector2Array = record.surface
+		var side: Vector2 = pan.local_point(record.body.position)-Geometry.CENTER
+		if side.x * (record.art.position.x-lens.CENTER.x)<-.01: direction=false
+		for point in ink:
+			farthest = maxf(farthest,point.distance_to(lens.CENTER))
+		if ink.size()<4 or not record.art.is_visible_in_tree(): visible=false
+		for earlier in seen:
+			if not Geometry2D.intersect_polygons(earlier,ink).is_empty(): overlaps+=1
+		seen.append(ink)
+	check(farthest<lens.RIM and visible and seen.size()==released.size(),label+" entire painted batch inside the near rim")
+	check(direction,label+" close view keeps left and right in the same order")
+	report[label] = {"pieces":seen.size(),"overlaps":overlaps,"clearance":lens.RIM-farthest}
+
+func inspect_pan() -> bool:
+	var lens = game.pan_closeup
+	var pan_id: int = pan.rigid.get_instance_id()
+	var before: int = game.session.dish.size()
+	var wall: Vector2 = pan.point(Vector2(810,646))
+	for kind in ["move","down","up"]: await act(wall,kind)
+	await pause(.37)
+	if not require(lens.visible and w.simulation_running and not w.controls_enabled,"click the pan wall after releasing the last ingredient"): return false
+	check(lens.pieces.size()==released.size(),"same physical pieces in closeup")
+	check(not game.session.heating,"looking at the pan never changes the heat")
+	await capture_pan("11-near-raw")
+	inspect_surface(lens,"raw_surface")
+	var edge := PackedVector2Array([Vector2(300,0),Vector2(330,0),Vector2(310,40)])
+	check(Geometry2D.intersect_polygons(edge,lens._blade_sweep(Vector2.ZERO,Vector2(100,0))).is_empty(),"an empty pass cannot touch a distant ingredient")
+	check(not Geometry2D.intersect_polygons(edge,lens._blade_sweep(Vector2(100,10),Vector2(460,10))).is_empty(),"a fast pass across the edge still makes contact")
+	var dial_point: Vector2 = lens.knob.get_global_transform_with_canvas()*(lens.knob.CENTER+Vector2.UP.rotated(lens.knob.DETENTS[2])*32.0)
+	for kind in ["move","down","up"]: await pointer(kitchen_view,dial_point,kind)
+	await pause(.3)
+	if not require(game.session.heating and game.session.heat_level=="medium","closeup uses the actual heat detents"): return false
+	if not lens.pieces.is_empty():
+		var part = lens.pieces.values()[0]
+		var p: Vector2=part.art.position
+		var previous: float=part.body.get_meta("thermal",{}).get("stir_work",0.0)
+		await pointer(kitchen_view,p-Vector2(42,0),"down")
+		if variant_id != 2:
+			for i in 15: await pointer(kitchen_view,p+Vector2(6*i-42,7*sin(i*.22)),"move")
+		await capture_pan("11-near-stir")
+		await pointer(kitchen_view,p+Vector2(42,0),"up")
+		check(part.body.get_meta("thermal",{}).get("stir_work",0.0)>previous,"sweep stirs a real piece")
+	await pause(.3)
+	var key := InputEventKey.new()
+	key.pressed=true
+	key.keycode=KEY_ESCAPE
+	root.push_input(key)
+	await pause(.42)
+	return require(not lens.visible and w.controls_enabled and pan.rigid.get_instance_id()==pan_id and game.session.heating and game.session.dish.size()==before,"Esc returns to the same live heat and batch")
+
 func cook() -> bool:
 	stage("heat")
-	await dial(2)
+	if not await inspect_pan(): return false
 	if not require(game.session.heating and game.session.heat_level=="medium","dial under the painted stove"): return false
 	await capture_pan("12-heat")
 	if variant_id in [1,2,3,4] and not await stir():return false
 	var elapsed := 0.0
 	while elapsed < 72:
-		if int(game.session.plate().raw_count)==0 and elapsed>=2.0:break
+		# Carrots are allowed raw. To inspect a cooked slice, wait for heat
+		# to reach its own core as well as satisfying the order evaluator.
+		var through: bool = game.session.dish.all(func(item): return item.get("thermal",{}).get("cooked",0.0)>=.99)
+		if int(game.session.plate().raw_count)==0 and elapsed>=2.0 and through:break
 		await pause(.5)
 		elapsed += .5
 		if fmod(elapsed,10.0)==0: print("HEAT ",elapsed," ",game.session.plate().raw_count," ",pan.water_ml)
 	report["heat_seconds"] = elapsed
+	if game.session.heating:
+		for kind in ["move","down","up"]: await act(pan.point(Vector2(810,646)),kind)
+		await pause(.4)
+		if not require(game.pan_closeup.visible,"reopen closeup to see cooked meal"): return false
+		await capture_pan("12-near-cooked")
+		inspect_surface(game.pan_closeup,"cooked_surface")
+		for record in game.pan_closeup.pieces.values():
+			var def: Dictionary=record.body.get_meta("definition")
+			var actual: Vector2=record.body.get_meta("thermal_shape",Vector2.ONE)
+			var expected: Vector2=preload("res://modules/restaurant/domain/food_thermal.gd").shape(record.art.thermal,def)
+			print("COOKED ",def.id," dose=",record.art.thermal.cooked," collision=",actual," expected=",expected)
+			check(record.art.thermal.cooked>=.99 and actual.y<.98 and actual.distance_to(expected)<.026,"cooked art and collision both change")
+		await press_control(kitchen_view,game.pan_closeup.back)
+		await pause(.3)
 	await dial(0)
 	await capture_pan("13-cooked")
 	if not require(not game.session.heating and int(game.session.plate().raw_count)==0, "cooked and dial off"): return false

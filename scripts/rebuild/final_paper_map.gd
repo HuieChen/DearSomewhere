@@ -66,8 +66,15 @@ func mark_letter_destination(destination:String)->void:
 	_marked_letter_destination=destination
 	if not DESTINATION_NAMES.has(destination):return
 	var building:=get_node("Map_"+destination) as Button
-	var mark:=Line2D.new()
+	var mark:=pencil_circle(building)
 	mark.name="LetterPencilMark"
+	add_child(mark)
+	building.accessibility_description=_host()._tr("我为这封信圈的地方。","The place I circled for this letter.")
+
+# Additional pencil circles use the actual building bounds, just like the
+# active one. Never add another hit target over a roof.
+func pencil_circle(building:Button)->Line2D:
+	var mark:=Line2D.new()
 	mark.width=3.2
 	mark.default_color=Color("793f35")
 	mark.antialiased=true
@@ -80,8 +87,8 @@ func mark_letter_destination(destination:String)->void:
 		var stroke:=Vector2(cos(angle)*radius.x,sin(angle)*radius.y)
 		stroke.y+=2.0*sin(3.0*angle)
 		mark.add_point(bounds.get_center()+stroke.rotated(-.055))
-	add_child(mark)
-	building.accessibility_description=_host()._tr("我为这封信圈的地方。","The place I circled for this letter.")
+	return mark
+
 var _focused_destination:Button
 var _hovered_destination:Button
 var _pressed_destination:Button

@@ -134,7 +134,18 @@ static func shape(s: Dictionary, definition: Dictionary) -> Vector2:
 		return Vector2(1.0, 1.0)
 	var phase := clampf(float(s.get("converted_kg",0.0))/maxf(0.000001,float(s.get("initial_kg",0.1))),0.0,1.0)
 	var shrink := float(p.shrink)*float(s.get("softness",0.0))
-	return Vector2(1.0-shrink*0.35+phase*0.48,1.0-shrink-phase*0.67)
+	# The cut face loses water first. Keep the loss proportional to remaining
+	# mass after splitting and preserve the existing melt / purée model.
+	var id := str(definition.get("id",""))
+	var set_flesh := smoothstep(.08,1.0,float(s.get("cooked",0.0)))
+	var dry := clampf(float(s.get("evaporated_kg",0.0))/maxf(.00001,float(s.get("initial_kg",0.1))),0.0,.55)
+	if id in ["carrot","potato","lotus_root","pumpkin"]:
+		shrink += .09*set_flesh + .14*dry
+	elif id == "mushroom":
+		shrink += .065*set_flesh + .22*dry
+	elif id in ["onion","zucchini","eggplant"] or id.begins_with("bell_pepper"):
+		shrink += .13*set_flesh + .22*dry
+	return Vector2(1.0-shrink*0.42+phase*0.48,1.0-shrink-phase*0.67)
 
 static func legacy_heat(s: Dictionary) -> float:
 	# Compatibility display: time spent boiling must not label food as burnt.

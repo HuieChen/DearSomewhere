@@ -81,7 +81,7 @@ func support_height(at_x: float) -> float:
 func sink_offset() -> Vector2:
 	# The authored truck tap is lower than the old zoomed worktop. Let the pan
 	# sit inside its basin, below the spout, rather than on an invisible counter.
-	return Vector2(faucet_art.BASIN_RECT.get_center().x-PIVOT.x,faucet_art.BASIN_RECT.end.y-12.5-PIVOT.y) if world.backdrop_context.get("food_truck",false) else Vector2(SINK_X-PIVOT.x,HOME.y)
+	return Vector2(faucet_art.BASIN_RECT.get_center().x-PIVOT.x,faucet_art.SINK_FLOOR_Y-3.5-PIVOT.y) if world.backdrop_context.get("food_truck",false) else Vector2(SINK_X-PIVOT.x,HOME.y)
 
 func recover_to_stove() -> void:
 	if not world.controls_enabled: return
@@ -182,7 +182,7 @@ func _build_rigid_pan() -> void:
 		# Leave the painted basin open. The pan and lid can rest on its floor.
 		var basin: Rect2 = faucet_art.BASIN_RECT
 		_add_counter_surface(support, 10, basin.position.x, top)
-		_add_counter_surface(support, basin.position.x, basin.end.x, basin.end.y - 9)
+		_add_counter_surface(support, basin.position.x, basin.end.x, faucet_art.SINK_FLOOR_Y)
 		_add_counter_surface(support, basin.end.x, 1590, top)
 		var grate := PIVOT + home_offset()
 		_add_counter_surface(support, grate.x - 88, grate.x + 88, grate.y + 3.5)

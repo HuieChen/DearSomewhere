@@ -50,6 +50,7 @@ func _initialize() -> void:
 	var decoded: Array = JSON.parse_string(JSON.stringify(lunch))
 	check(Plot.play(1,decoded,1).won,"integer casts survive a JSON round trip")
 	_enumerate_shifts()
+	_enumerate_lunch()
 	print("S1 checks=%d failures=%d" % [checks,failures])
 	quit(0 if failures == 0 else 1)
 
@@ -74,3 +75,22 @@ func _enumerate_shifts() -> void:
 	for action in ["big_key","unhired","letters_only","no_shift","overqualified","one_rag","key_returned","double_boss"]:
 		check(outcomes.has(action),"reachable feedback: "+action)
 	print("S1 shifts=65536 solutions=%d outcomes=%d"%[solutions,outcomes.size()])
+
+func _enumerate_lunch() -> void:
+	# Scene and cast may repeat. The shortcut changes the gestures, never the proof.
+	var all: Array = []
+	for place: String in Plot.LUNCH:
+		for cast in 4: all.append(Plot.panel(place, cast))
+	var wins := 0
+	var sound := true
+	for packed in 65536:
+		var strip: Array = []
+		for i in 4: strip.append(all[(packed >> (4*i)) & 15])
+		for lens in range(-1, 4):
+			var result := Plot.play(1, strip, lens)
+			if not result.won: continue
+			wins += 1
+			if lens != 1 or result.photo.action != "bite_r" or result.frames[3].action != "sorry":
+				sound = false
+	check(sound and wins == 1, "only a photographed theft followed by blame and proof earns an apology")
+	print("S1 lunch=327680 solutions=%d" % wins)

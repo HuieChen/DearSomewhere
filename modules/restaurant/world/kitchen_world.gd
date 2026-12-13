@@ -251,7 +251,7 @@ func _ready() -> void :
 	_knife_visual.show_food_guide = bool(backdrop_context.get("food_truck", false))
 	_knife_visual.z_index = 3 if backdrop_context.get("food_truck",false) else 40
 	if backdrop_context.get("food_truck",false):
-		_knife_rest_position=Vector2(718,745)
+		_knife_rest_position=_knife_rest_center_bounds().position+Vector2(1,1)
 		_knife_last_valid_rest=_knife_rest_position
 	_knife_visual.position = _knife_rest_position
 	_knife_visual.visible = true
@@ -468,6 +468,20 @@ func _pan_release_center() -> Vector2:
 		below = maxf(below, shift.y)
 	var center: Vector2 = pan.local_point(to_local(held_grip.target - held_grip.local_anchor.rotated(_held.rotation)))
 	center.x = clampf(center.x, 750.0 - left, 870.0 - right)
+	if _drag_group.is_empty() and _foods.get_child_count() >= 3:
+		# When the floor is occupied on both sides, land between the
+		# supporting pieces. A mushroom perched on the outer tip of a cut
+		# root would roll over the rim at the first stroke of the spatula.
+		var low := mouth.CENTER.x
+		var high := mouth.CENTER.x
+		for lower in _foods.get_children():
+			if lower == _held or lower.is_queued_for_deletion() or not lower.get_meta("enrolled",false): continue
+			if lower.get_meta("container_location","") != "pan" or not pan.contains(lower.position): continue
+			var column: float = pan.local_point(lower.position).x
+			low = minf(low,column)
+			high = maxf(high,column)
+		if low < mouth.CENTER.x and high > mouth.CENTER.x and high - low >= 48.0:
+			center.x = clampf(center.x, lerpf(low,high,.32), lerpf(low,high,.68))
 	center.y = minf(aim.y, 543.0 - below)
 	return pan.point(center)
 
@@ -569,8 +583,8 @@ func _physics_process(_delta: float) -> void :
 # The low interior sensor sees the first layer. A whole mushroom can come
 # to rest on cut pieces above it. Require actual support inside this pan, so
 # passing over the pile, carrying a spoonful and serving remain distinct.
-func _on_top_of_pan_food(body: RigidBody2D) -> bool:
-	if body == _held or body.freeze or not body.contact_monitor or body.get_contact_count() == 0: return false
+func _on_top_of_pan_food(body: RigidBody2D, releasing := false) -> bool:
+	if (body == _held and not releasing) or body.freeze or not body.contact_monitor or body.get_contact_count() == 0: return false
 	if body.get_meta("plated",false) or utensil_holds(body): return false
 	if body.get_meta("batch_carried", false) or body.get_meta("is_container", false): return false
 	var here: Vector2 = pan.local_point(body.position)
@@ -664,6 +678,8 @@ func _try_lift_food(pointer: Vector2) -> void:
 		begin_food_drag(anchor, false, _pressed_single)
 		_food_drag_moved = true
 
+var _pan_press := Vector2.INF
+
 func _input(event: InputEvent) -> void :
 	if controls_enabled and event is InputEventKey and event.pressed and not event.echo and not event.ctrl_pressed and not event.alt_pressed and not event.meta_pressed:
 		if key_is(event,KEY_P) and _held_is_sauce_bottle():
@@ -681,6 +697,15 @@ func _input(event: InputEvent) -> void :
 			return
 	if event is InputEventMouse:
 		_event_pointer = get_canvas_transform().affine_inverse() * event.position
+		if _pan_press.is_finite():
+			var release: bool = event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed
+			var close_enough := _pan_press.distance_to(event.position) <= 12
+			if release or not close_enough:
+				_pan_press = Vector2.INF
+				if release and not event.canceled and close_enough and controls_enabled and pan.on_stove() and _station_at(to_local(_event_pointer)) == "cook":
+					interaction.emit("inspect_pan", "")
+					get_viewport().set_input_as_handled()
+					return
 		if is_instance_valid(_pressed_food):
 			if event is InputEventMouseMotion:
 				if event.button_mask & MOUSE_BUTTON_MASK_LEFT:
@@ -797,7 +822,13 @@ func _unhandled_input(event: InputEvent) -> void :
 					get_viewport().set_input_as_handled()
 				else:
 					var station := _station_at(pointer)
-					if not station.is_empty(): interaction.emit(station, "")
+					if station == "cook" and backdrop_script != null and not plated:
+						# A close look starts only on a deliberate click in the
+						# settled pan. Dragging the handle and taking food win.
+						if pan.on_stove() and preload("res://modules/restaurant/world/pan_geometry.gd").painted_at(pan.local_point(pointer)):
+							_pan_press = event.position
+							get_viewport().set_input_as_handled()
+					elif not station.is_empty(): interaction.emit(station, "")
 		elif _dragging:
 			_dragging = false
 			if is_instance_valid(_held):
@@ -835,6 +866,9 @@ func set_poster(_data: Dictionary) -> void :
 
 # A cancelled gesture stops at the current pose. Completed cuts, wipes and heat settings stay.
 func release_pointer_gesture(keep_placement := false) -> bool:
+	if _pan_press.is_finite():
+		_pan_press = Vector2.INF
+		return true
 	if not controls_enabled: return false
 	if is_instance_valid(_pressed_food):
 		_cancel_food_press()
@@ -863,7 +897,9 @@ func release_pointer_gesture(keep_placement := false) -> bool:
 	return true
 
 func set_controls_enabled(value: bool, browsing_stock := false) -> void :
-	if not value: _cancel_food_press()
+	if not value:
+		_pan_press = Vector2.INF
+		_cancel_food_press()
 	if not value and is_instance_valid(lid): lid.suspend()
 	if not value and is_instance_valid(pan): pan.suspend(false)
 	if not value and is_instance_valid(plate): plate.finish(false)
@@ -1095,7 +1131,13 @@ func _handful_reached_pan() -> bool:
 	return true
 
 func _ready_above_pan(center: Vector2) -> bool:
-	if _held.position.distance_to(center) > 22.0 or _held.linear_velocity.length() > 155.0: return false
+	if _held.linear_velocity.length() > 155.0: return false
+	if _held.position.distance_to(center) > 22.0:
+		# A second layer can stop the hand above its intended landing height.
+		# Release only over the target column and on registered food below.
+		var gap: Vector2 = pan.local_point(center) - pan.local_point(_held.position)
+		return (_drag_group.is_empty() and absf(gap.x) <= 24.0 and gap.y > 0.0 and gap.y <= 48.0
+			and _held.linear_velocity.length() < 90.0 and _on_top_of_pan_food(_held, true))
 	for member in _drag_group:
 		var part: RigidBody2D = member.body
 		if is_instance_valid(part) and (part.position.distance_to(center + member.offset) > 22.0 or part.linear_velocity.length() > 155.0):
@@ -2305,7 +2347,7 @@ func _rotate_knife_by(amount: float) -> void:
 	_knife_stroke_origin = _previous_blade_tip
 
 func put_knife_back() -> void :
-	_knife_last_valid_rest = Vector2(718,745) if backdrop_context.get("food_truck",false) else KNIFE_HOME
+	_knife_last_valid_rest = _knife_rest_center_bounds().position+Vector2(1,1) if backdrop_context.get("food_truck",false) else KNIFE_HOME
 	_release_knife()
 
 func _release_knife() -> void :
@@ -2337,24 +2379,33 @@ func _nearest_clear_knife_rest(preferred: Vector2) -> Vector2:
 		if body.is_queued_for_deletion() or not body.get_meta("on_board",false): continue
 		var shape: PackedVector2Array = body.get_meta("fragment_polygon", PackedVector2Array())
 		if shape.size() >= 3: food_shapes.append(body.global_transform * shape)
+	var bounds := _knife_rest_center_bounds()
+	preferred = preferred.clamp(bounds.position,bounds.end)
 	if food_shapes.is_empty(): return preferred
 	var outline: PackedVector2Array = _knife_visual.rest_outline()
 	var clearance := Geometry2D.offset_polygon(outline,5.0)
 	if not clearance.is_empty(): outline = clearance[0]
-	var bounds := _knife_rest_center_bounds()
-	# Try the requested spot first, then adjacent positions on the same strip of wood.
-	for step in range(ceili(bounds.size.x/18.0)+1):
-		for side in ([-1,1] if step>0 else [0]):
-			var place := preferred + Vector2(step*int(side)*18,0)
-			if not bounds.has_point(place): continue
+	# Search the board in two dimensions. A long handle must never settle
+	# on the hot grate just because the edge of the blade still fits.
+	var best := preferred
+	var cost := INF
+	var grid := Vector2i(ceili(bounds.size.x/14.0),ceili(bounds.size.y/10.0))
+	for row in range(-1,grid.y+1):
+		for col in range(-1,grid.x+1):
+			var place := preferred
+			if col>=0: place.x = bounds.position.x+minf(col*14.0,bounds.size.x)
+			if row>=0: place.y = bounds.position.y+minf(row*10.0,bounds.size.y)
+			var score := place.distance_squared_to(preferred)
+			if score>=cost: continue
 			var footprint := Transform2D(0.0,place) * outline
-			var clear := true
 			for shape in food_shapes:
 				if not Geometry2D.intersect_polygons(footprint,shape).is_empty():
-					clear = false
-					break
-			if clear: return place
-	return preferred
+					score += bounds.size.length_squared()+1.0
+			if score<=0: return place
+			if score<cost:
+				best = place
+				cost = score
+	return best
 
 func _move_knife(pointer: Vector2) -> void :
 	if not _knife_held or not _knife_cutting or not controls_enabled:
@@ -2381,8 +2432,13 @@ func _move_knife(pointer: Vector2) -> void :
 func _knife_rest_center_bounds() -> Rect2:
 	var board: Rect2 = cutting_board.rect()
 	if backdrop_context.get("food_truck",false):
-		# The blade rests on the shallow painted board. Its handle can overhang the edge.
-		return Rect2(board.position-KNIFE_BLADE_MID,board.size).grow(-4)
+		# Same unstretched plank as WorktopView. Use the visible steel and
+		# grip outline instead of the transparent corners of the source layer.
+		var wood_size := Vector2(board.size.x,board.size.x*113.0/455.0)
+		var wood := Rect2(board.get_center()-wood_size*.5,wood_size).grow(-3.0)
+		var ink := Rect2(Vector2.ZERO,Vector2.ZERO)
+		for vertex: Vector2 in _knife_visual.rest_outline(): ink=ink.expand(vertex)
+		return Rect2(wood.position-ink.position,wood.size-ink.size)
 	return Rect2(board.position - KNIFE_REST_ART_BOUNDS.position, board.size - KNIFE_REST_ART_BOUNDS.size)
 
 func _knife_handle_rect() -> Rect2:
@@ -2391,6 +2447,7 @@ func _knife_handle_rect() -> Rect2:
 func _notification(what: int) -> void :
 	if what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
 		_cancel_food_press()
+		_pan_press = Vector2.INF
 		_event_pointer = Vector2.INF
 		if _dragging: _finish_food_drag(true)
 		_stop_squeezing()

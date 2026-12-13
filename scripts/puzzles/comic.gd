@@ -9,7 +9,7 @@ const LOCATIONS := {
 	"bag":["邮局交接","Lunch bag"], "beach":["海边午餐","Picnic"],
 	"blame":["邮局评理","Accuse"], "show":["出示照片","Show photo"],
 	"":["",""], "r":["小浣熊","Raccoon"], "g":["海鸥","Gull"],
-	"lens":["拍立得","Camera"]
+	"lens":["拍立得","Camera"], "pair":["同框","Both"]
 }
 const LINES := {
 	"waiting":["谁先来？","Who’s coming?"],
@@ -194,10 +194,13 @@ func _palette(chapter: int, photo: Texture2D) -> void:
 		var place: String = places[[0,3,1,2][i]]
 		_sticker(rect,place)
 		Stage.backdrop(self,place,Rect2(rect.position+Vector2(8,7),Vector2(158,60)))
-	for i in 2:
-		var rect := Rect2(1010+i*186,334,174,132)
-		_sticker(rect,["r","g"][i])
-		Stage.cutout(self,i+1,Rect2(rect.position+Vector2(37,8),Vector2(100,83)))
+	# Keep both original actors available. A pair is two ordinary cast bits in the save.
+	var actors := ["r","g"] if chapter == 0 else ["r","pair","g"]
+	var stride := 186 if chapter == 0 else 124
+	for i in actors.size():
+		var rect := Rect2(1010+i*stride,334,stride-12,132)
+		_sticker(rect,actors[i])
+		_cast_sticker(rect,actors[i])
 	if chapter == 0:
 		ink(Rect2(1010,480,364,48),tr2("点一格，看看谁在管谁","Tap a panel to check their roles"),21,PINE)
 		draw_texture_rect(Stage.KEY,Rect2(1158,530,65,45),false)
@@ -210,6 +213,13 @@ func _palette(chapter: int, photo: Texture2D) -> void:
 		var print_frame := Rect2(print_at+Vector2(6,6),Vector2(188,74))
 		if photo: draw_texture_rect(photo,print_frame,false)
 		else: ink(print_frame,tr2("还没拍","No photo yet"),21)
+
+func _cast_sticker(box: Rect2, actor: String) -> void:
+	if actor == "pair":
+		Stage.cutout(self,Plot.R,Rect2(box.position+Vector2(5,22),Vector2(56,58)))
+		Stage.cutout(self,Plot.G,Rect2(box.position+Vector2(48,26),Vector2(56,56)))
+	else:
+		Stage.cutout(self,Plot.R if actor == "r" else Plot.G,Rect2(box.position+Vector2(box.size.x/2-50,8),Vector2(100,83)))
 
 func _sticker(box: Rect2, key: String) -> void:
 	var picked := key == _chosen or held == key
@@ -234,8 +244,8 @@ func _drag_cutout(story: Dictionary, photo: Texture2D) -> void:
 			ink(Rect2(lifted.position,Vector2(468,31)),_words(LOCATIONS[frame.place]),22)
 			_caption(Rect2(lifted.position+Vector2(10,210),Vector2(448,36)),_words(LINES[frame.action]))
 		return
-	if held in ["r","g"]:
-		Stage.cutout(self,Plot.R if held == "r" else Plot.G,Rect2(lifted.position+Vector2(37,8),Vector2(100,83)))
+	if held in ["r","g","pair"]:
+		_cast_sticker(lifted,held)
 	elif held == "lens":
 		draw_texture_rect_region(Stage.CAMERA,Rect2(lifted.position+Vector2(34,11),Vector2(77,63)),Stage.CASE)
 	else:
@@ -294,6 +304,8 @@ func act(key: String, at: Vector2, drag: bool) -> void:
 		elif snap == j: snap = i
 	elif sticker == "lens":
 		snap = -1 if i == snap and not drag else i
+	elif sticker == "pair" and _page_no() == 1:
+		row[i].cast = 0 if int(row[i].cast) == Plot.BOTH else Plot.BOTH
 	elif sticker in ["r","g"]:
 		var bit := Plot.R if sticker == "r" else Plot.G
 		row[i].cast = int(row[i].cast) ^ bit
