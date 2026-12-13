@@ -927,14 +927,17 @@ func offer_dialogue_cue(speaker:String, position:Vector2, accepted:Callable, eng
 func _position_resident_cue(panel:Control)->void:
 	var actor:Control=panel.get_meta("cue_anchor").get_ref()
 	if not is_instance_valid(actor):return
-	var to_panel:=panel.get_global_transform_with_canvas().affine_inverse()*actor.get_global_transform_with_canvas()
-	var anchor:=actor.size*Vector2(.72,.14)
+	var to_panel:=panel.get_global_transform_with_canvas().affine_inverse()
+	var courier:=Rect2()
+	if view=="world" and is_instance_valid(walker):
+		courier=to_panel*walker.get_global_transform_with_canvas()*walker._actor_rect()
+	var body:=to_panel*actor.get_global_transform_with_canvas()*Rect2(Vector2.ZERO,actor.size)
 	if panel.get_meta("courier_fallback"):
-		anchor=walker.foot+Vector2(38,-walker.actor_height*.8)
-	var point:=to_panel*anchor
+		body=courier
 	var cue:=panel.get_node("TalkPrompt") as Control
 	var close:=panel.get_node("DismissTalkPrompt") as Control
-	cue.position=Vector2(clampf(point.x,12,panel.size.x-cue.size.x-close.size.x-21),clampf(point.y-cue.size.y,12,panel.size.y-cue.size.y-12))
+	var extent:=Vector2(cue.size.x+5+close.size.x,maxf(cue.size.y,close.size.y+2))
+	cue.position=preload("res://scripts/rebuild/authored_dialogue_art.gd").speech_position(body,extent,Rect2(Vector2.ZERO,panel.size),courier)
 	close.position=cue.position+Vector2(cue.size.x+5,2)
 
 func _refresh_dialogue_cue(panel:Control)->void:

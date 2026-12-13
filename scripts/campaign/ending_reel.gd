@@ -320,6 +320,7 @@ func _loft_wall()->ShaderMaterial:
         var shader:=Shader.new()
         shader.code="""
 shader_type canvas_item;
+uniform float arrival = 1.0;
 void fragment() {
     vec2 p=UV*vec2(2560.0,1440.0);
     bool upper = abs(p.x-768.)<40. && abs(p.y-184.)<48.;
@@ -327,6 +328,19 @@ void fragment() {
     bool lower = abs(p.x-744.)<32. && abs(p.y-601.5)<40.;
     if (upper || middle || lower) {
         COLOR.rgb=textureLod(TEXTURE,vec2(704.,557.)/vec2(2560.,1440.),0.).rgb;
+    }
+    // Focus first on the window ahead of the nose. Filter the incoming
+    // painting as the wood leaves the frame, then resolve its own colours.
+    // Keep the plane on its separate, sharp layer throughout.
+    if (arrival < 1.0) {
+        float radius=length((UV-vec2(.57,.06))*vec2(1.04,.92));
+        float local=arrival-.19-.59*min(radius,1.0);
+        float cover=smoothstep(-.19,.055,local);
+        float focus=smoothstep(-.045,.22,local);
+        vec3 soft=textureLod(TEXTURE,UV,5.0).rgb;
+        vec3 daylight=mix(soft,vec3(.99,.91,.79),.25);
+        COLOR.rgb=mix(daylight,COLOR.rgb,focus);
+        COLOR.a*=cover;
     }
 }
 """
@@ -631,11 +645,11 @@ func _launch()->void:
                 _image(0.0)
                 scenery.pivot_offset=Vector2(140,120)
                 scenery.show()
-            var dissolve:=smoothstep(memory_entry,memory_entry+1.66,clock)
-            scenery.modulate.a=dissolve
-            fade.modulate.a=smoothstep(.14,1.0,dissolve)
-            scenery.scale=Vector2.ONE*(1.0+.095*(1.0-dissolve))
-            if dissolve>=1.0:
+            var arrival:=clampf((clock-memory_entry)/1.66,0.0,1.0)
+            _loft_wall().set_shader_parameter("arrival",arrival)
+            fade.modulate.a=smoothstep(.58,1.0,arrival)
+            scenery.scale=Vector2.ONE*(1.0+.095*(1.0-smoothstep(0,1,arrival)))
+            if arrival>=1.0:
                 desk.hide()
     if skipped:return
     desk.queue_free()

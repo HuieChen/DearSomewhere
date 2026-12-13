@@ -1032,8 +1032,9 @@ func _mount_supplied_actor()->void:
 func _add_xiaoliu_bubble(hit:Button)->void:
     var cue:TextureButton=host._new_dialogue_bubble(host._tr("和周晓六说话","Talk to Xiaoliu"))
     cue.name="XiaoliuConversation"
-    UI.place(cue,hit,Rect2(hit.size.x*.62,-40,104,69))
+    UI.place(cue,hit,Rect2(hit.size.x*.62,0,104,69))
     cue.scale=Vector2(.72,.72)
+    cue.position.y=-cue.size.y*cue.scale.y-12.0
     cue.pressed.connect(hit.pressed.emit)
 
 func interact_here()->bool:
