@@ -69,12 +69,13 @@ var stamp_guide: Control
 var reusable_envelope: LetterPocket
 var envelope_period := 1
 var contact_played := false
+var dispatching := false
 
 func _ready() -> void:
     mouse_filter = MOUSE_FILTER_IGNORE
     set_process_input(false)
 
-func configure(event_id: String, index: int, words: String, tr_text: Callable, sound: Node) -> void:
+func configure(event_id: String, index: int, words: String, tr_text: Callable, sound: Node, outbox_item := "") -> void:
     writer=event_id
     localized = tr_text
     host_sound = sound
@@ -88,7 +89,9 @@ func configure(event_id: String, index: int, words: String, tr_text: Callable, s
     if event_id == "mayor": folded_stock = "receipt"
     elif event_id == "solmere": folded_stock = "thanks_sheet"
     elif event_id == "future_self" and index == 2: folded_stock = "jo_sheet"
-    var pair: Array = WORK[event_id][index]
+    dispatching = not outbox_item.is_empty()
+    var parcel := outbox_item in ["parcel","application_parcel"]
+    var pair: Array = [outbox_item,"dispatch_tray" if parcel else "outbox"] if dispatching else WORK[event_id][index]
     var source: String = pair[0]
     var destination: String = pair[1]
     packing_step = index
@@ -107,6 +110,8 @@ func configure(event_id: String, index: int, words: String, tr_text: Callable, s
     if closing_carton:
         source_rect = PACKED_SOURCE
         target_rect = PACKED_DEST
+    if dispatching and parcel:
+        target_rect.position.x -= 42
     if postage:
         source_rect = Rect2(SOURCE.get_center() - Vector2(35, 35), Vector2(70, 70))
     if event_id=="rae":
@@ -133,6 +138,9 @@ func configure(event_id: String, index: int, words: String, tr_text: Callable, s
         if inserting and destination not in ["cici_open","collage_empty","rae_closed"]:
             receiver_role = "standard_envelope"
         receiver = _render(self, receiver_role, target_rect)
+        if dispatching:
+            var drop_size := Vector2(376,176) if parcel else Vector2(248,58)
+            target_rect = Rect2(target_rect.get_center()-drop_size*.5,drop_size)
         if boxing:
             envelope_bounds=Rect2(target_rect.position+Vector2(49,74),target_rect.size-Vector2(98,146))
             target_rect=envelope_bounds
@@ -167,6 +175,9 @@ func configure(event_id: String, index: int, words: String, tr_text: Callable, s
         from_piece.z_index = 4
     if not crease:
         moving_art = _render(from_piece, source, Rect2(Vector2.ZERO, source_rect.size))
+    if dispatching and source != "parcel":
+        var stamp_pos := moving_art.size * (Vector2(.69,.37) if parcel else Vector2(.70,.31))
+        _postage_texture(moving_art,Rect2(stamp_pos,Vector2(33,33)),APPLICATION_POSTAGE)
     if inserting:
         # Fit the visible paper, not its much wider invisible handhold.
         var paper := _insert_paper_bounds()
@@ -301,7 +312,7 @@ func _prepare_stamp_guide(center: Vector2) -> void:
 
 func _material_cue(source: String, destination: String) -> String:
     if destination == "outbox" or destination == "file": return "letter_slot"
-    if destination in ["application_box","parcel","packed_carton"] or source=="lid": return "letter_wood"
+    if destination in ["application_box","parcel","packed_carton","dispatch_tray"] or source=="lid": return "letter_wood"
     if source == "stamp": return "letter_postage"
     if source == "flap": return "letter_seal"
     if destination in ["fold","unfold"]: return "letter_fold"
@@ -430,11 +441,19 @@ func _place() -> void:
             motion.chain().tween_callback(_contact)
             motion.chain().tween_property(moving_art,"self_modulate",tint*Color(.90,.85,.75),.055)
             motion.chain().tween_property(moving_art,"self_modulate",tint,.10)
+        elif dispatching:
+            var parcel := placement_cue == "letter_wood"
+            moving_art.pivot_offset=moving_art.size*.5
+            motion.tween_property(moving_art,"scale",Vector2.ONE*(.83 if parcel else .63),.16)
+            motion.chain().tween_callback(_contact)
+            if not parcel:
+                motion.chain().tween_property(moving_art,"scale:y",.08,.13)
+                motion.parallel().tween_property(moving_art,"modulate:a",.0,.13)
         elif not closing_carton:
             motion.tween_property(moving_art,"modulate:a",.18 if placement_cue in ["letter_slide","letter_slot"] else .83,.16)
     if postage:
         stamp_guide.hide()
-    elif not inserting:
+    elif not inserting and not dispatching:
         motion.chain().tween_callback(_contact)
     if is_instance_valid(writing_contact):
         motion.chain().tween_property(writing_contact,"visible_ratio",1.0,.23)
@@ -555,18 +574,31 @@ func _render(parent: Control, role: String, frame: Rect2) -> Control:
             _strip(art,mid+Vector2(-64,-53),Vector2(128,13),Color("a89168"))
         "parcel","lid":
             GiftCarton.place(art,box,packing_step if writer=="dog_gift" else 0,role=="lid")
-        "outbox":
-            var tray := UI.panel(art,Rect2(mid-Vector2(136,46),Vector2(272,92)),Color("8f6041"))
+        "outbox","dispatch_tray":
+            var parcel := role=="dispatch_tray"
+            var outside := Vector2(408,230) if parcel else Vector2(272,108)
+            var inside := Vector2(368,151) if parcel else Vector2(224,28)
+            var tray := UI.panel(art,Rect2(mid-outside*.5,outside),Color("8f6041"))
             var rim := UI.style(Color("8f6041"),Color("614534"),6)
             rim.shadow_color = Color(0.18,0.11,0.08,0.35)
             rim.shadow_size = 7
             rim.shadow_offset = Vector2(0,5)
             tray.add_theme_stylebox_override("panel",rim)
             tray.mouse_filter = MOUSE_FILTER_IGNORE
-            var slit := UI.panel(art,Rect2(mid-Vector2(112,15),Vector2(224,30)),Color("352823"))
-            slit.add_theme_stylebox_override("panel",UI.style(Color("352823"),Color("634731"),4))
+            var opening := mid-inside*.5+Vector2(0,9)
+            var recess := Color("634631") if parcel else Color("352823")
+            var slit := UI.panel(art,Rect2(opening,inside),recess)
+            slit.add_theme_stylebox_override("panel",UI.style(recess,Color("634731"),4))
             slit.mouse_filter = MOUSE_FILTER_IGNORE
-            _strip(art,mid+Vector2(-109,16),Vector2(218,3),Color("c08b5b"))
+            _strip(art,opening,Vector2(inside.x,10 if parcel else 5),Color("473021"))
+            _strip(art,opening+Vector2(0,inside.y),Vector2(inside.x,3),Color("c08b5b"))
+            if dispatching:
+                var plate := Rect2(mid.x-92,mid.y-outside.y*.5+7,184,30)
+                UI.panel(art,plate,Color("bf9972")).mouse_filter=MOUSE_FILTER_IGNORE
+                var label := UI.label(art,localized.call("待运包裹","Outgoing parcels") if parcel else localized.call("发信格","Outgoing mail"),
+                    plate,19,Color("41291d"))
+                label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+                label.mouse_filter=MOUSE_FILTER_IGNORE
         "stamp","tag":
             var tag := role == "tag"
             var rect := Rect2(mid-Vector2(55,33),Vector2(110,66)) if tag else Rect2(mid-Vector2(25.5,25),Vector2(51,50))

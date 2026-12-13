@@ -22,7 +22,10 @@ static func solve(step:Dictionary,variant:int=0)->Dictionary:
         "read","inspect":return {"seen":range(step.pages.size())}
         "sort":return {"choice":step.correct}
         "choice":return {"choice":step.options[variant%step.options.size()].id}
-        "sequence","order":return {"actions":step.actions.duplicate()}
+        "sequence","order":
+            var answer := {"actions":step.actions.duplicate()}
+            if step.has("outbox_item"):answer.dispatched=true
+            return answer
         "strike":return {"strikes":[0] if variant%2 else []}
         "write":return {"recipient":"Somewhere","text":"我还没想好，但想先写一封信。"}
         "sound":return {"found":true,"card_listened":true}
