@@ -38,7 +38,7 @@ static func inventory(family:String,period:int)->Array[Dictionary]:
  birds.append(_bird(Vector4(3606,272,3671,301),Vector2(3638,294),8.2))
  return birds
 
-static func apply(material:ShaderMaterial,family:String,period_a:int,period_b:int)->void:
+static func apply(material:ShaderMaterial,family:String,period_a:int,period_b:int,daylight_only:=false)->void:
  if material==null:return
  for variant:int in range(2):
   var suffix:="_a" if variant==0 else "_b"
@@ -57,6 +57,9 @@ static func apply(material:ShaderMaterial,family:String,period_a:int,period_b:in
   material.set_shader_parameter("bird_boxes"+suffix,boxes)
   material.set_shader_parameter("bird_anchors"+suffix,anchors)
   material.set_shader_parameter("bird_night"+suffix,period==3)
+ # Fixed daylight shots never sample bird_night_clearance. Skip the
+ # synchronous decode, keeping the ordinary day/night material path intact.
+ if daylight_only and period_a!=3 and period_b!=3:return
  var path:=MASK_ROOT+family+"_cloud_star_clearance.png"
  if FileAccess.file_exists(path):
   material.set_shader_parameter("bird_night_clearance",preload("res://scripts/rebuild/street_texture_cache.gd").auxiliary(family,path))
