@@ -342,7 +342,8 @@ func _ready()->void:
 	fridge.hide()
 	back=kitchen._dock_button(self,words("回到餐车","Back to truck"),func():zoom("room"),178,30)
 	back.custom_minimum_size.y = 46.0
-	back.position=Vector2(1562.0-back.get_combined_minimum_size().x,STORAGE_FOOTER_Y)
+	# The bottle at the foot of the fridge door extends to x=1346.
+	back.position=Vector2(maxf(1356.0,1562.0-back.get_combined_minimum_size().x),STORAGE_FOOTER_Y)
 	back.hide()
 	stock_name = object_caption(self, "", Rect2(554, STORAGE_FOOTER_Y, 492, 46), 30)
 	stock_name.name = "StockName"

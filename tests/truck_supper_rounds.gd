@@ -444,6 +444,9 @@ func dial(index: int) -> void:
 
 func stir() -> bool:
 	stage("stir")
+	var before_stroke: Dictionary = {}
+	for piece in w._foods.get_children():
+		before_stroke[piece.get_instance_id()] = float(piece.get_meta("thermal",{}).get("stir_work",0))
 	var spatula = w._spatula
 	var start := Vector2.INF
 	for x in range(-33,22,3):
@@ -479,7 +482,7 @@ func stir() -> bool:
 	await pause(.95)
 	var contacts := 0
 	for piece in w._foods.get_children():
-		if float(piece.get_meta("thermal",{}).get("stir_work",0))>0: contacts+=1
+		if float(piece.get_meta("thermal",{}).get("stir_work",0))>before_stroke[piece.get_instance_id()]: contacts+=1
 	report["stirred"]=contacts
 	return require(contacts>0 and not spatula.active,"actual food contact then release utensil")
 

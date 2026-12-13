@@ -316,6 +316,7 @@ func pick_first_stock(view: Control, id: String, grip: Vector2) -> void:
 				break
 		check(separated, stock_id+" keeps clearance from neighboring ingredients")
 		occupied.append(bounds)
+	check(room.back.position.x>=1356.0 and room.back.get_rect().end.x<=room.size.x-10.0,"back control clears the painted bottle and right edge")
 	for control: Control in [room.stock_entry,room.stock_name,room.back]:
 		print("STORAGE_FOOTER ",control.name," rect=",control.get_rect()," font=",control.get_theme_font_size("font_size")," clearance=",room.size.y-control.get_rect().end.y)
 		check(control.get_theme_font_size("font_size") == 30 and control.position.y+control.size.y <= room.size.y-10,
