@@ -25,7 +25,7 @@ const MOUNTS := [
 	Vector2(362, .30), Vector2(387, .40), Vector2(362, .67), Vector2(335, .32),
 	Vector2(340, .68), Vector2(404, .37), Vector2(350, .53), Vector2(358, .73)
 ]
-const PRINT_AREA := [Rect2(267, 122, 476, 605), Rect2(868, 122, 473, 605)]
+const PRINT_AREA := [Rect2(267, 122, 456, 605), Rect2(868, 122, 473, 605)]
 # Where the voice changes direction, carry the next sentence to an indented line.
 # Punctuation and spacing are retained from each language's own manuscript.
 const PAUSES := {
@@ -38,6 +38,10 @@ const PAPER_AREA := Rect2(251, 102, 1104, 671)
 const INK := Color("463937")
 const NAV_INK := Color("795953")
 const LAST_SEEN_COUNT := &"grandma_notebook_last_seen_count"
+# Store a bookmark only for the lifetime of the currently loaded day.
+const PLACE := &"grandma_reading_place"
+const PULL_SLOP := 10.0
+const PULL_COMMIT := 76.0
 var _host: Control
 var _leaf: Control
 var _binding: Binding
@@ -55,6 +59,11 @@ var _page := 0
 var _count := 0
 var _turn_motion: Tween
 var _turn_layer: Control
+var _corner := 0 # -1 for the left edge, +1 for the right, zero between gestures.
+var _start := Vector2.ZERO
+var _travel := 0.0
+var _pulled := 0.0
+var _fold := Callable()
 var _letter_token := ""
 var _excerpt: Dictionary = {}
 
@@ -79,10 +88,17 @@ static func show_book(host: Control, on_dismiss := Callable(), compare := false)
 
 func _configure(host: Control, compare:bool) -> void:
 	_host = host
+	var journey = host.campaign.journey
+	var place: Dictionary = journey.get_meta(PLACE, {})
+	if not place.is_empty() and is_same(place.get("flags"), journey.state.flags) and place.day == journey.state.day:
+		_page = int(place.page)
 	if host.campaign.can_excerpt():
 		_letter_token = host.campaign.journey.token()
 		_excerpt = host.campaign.current_excerpt()
-		_page = int(_excerpt.get("page",0))
+		# A specific marked passage takes priority over casual reading.
+		_page = int(_excerpt.get("page", _page))
+	if not _valid_page(_page): _page = 0
+	get_window().focus_exited.connect(_cancel_pull)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var art_size := Vector2(1200.0, 1200.0 * OPEN.get_height() / OPEN.get_width())
 	var stock := StyleBoxFlat.new()
@@ -119,10 +135,10 @@ func _configure(host: Control, compare:bool) -> void:
 	_binding.material_sound.connect(func(cue: String): _host.sound.play(cue))
 	_close_button = UI.tool_close(self,Vector2(1050,66),_host._dismiss_modal.bind(true))
 	_close_button.name = "CloseGrandmaNotebook"
-	_previous = _button("JournalPrevious", "◀", Rect2(269, 730, 64, 48), _turn.bind(-1))
-	_next = _button("JournalNext", "▶", Rect2(1274, 730, 64, 48), _turn.bind(1))
+	_previous = _button("JournalPrevious", "◀", Rect2(219, 728, 96, 52), _turn.bind(-1))
+	_next = _button("JournalNext", "▶", Rect2(1258, 728, 96, 52), _turn.bind(1))
 	for index in COUNTS.size():
-		var tab := _button("JournalDay%d" % (index + 1), str(index + 1), Rect2(1380, 211 + index * 69, 58, 36), _jump_day.bind(index))
+		var tab := _button("JournalDay%d" % (index + 1), str(index + 1), Rect2(1380, 204 + index * 69, 62, 50), _jump_day.bind(index))
 		tab.add_theme_font_size_override("font_size", 23)
 		_tabs.append(tab)
 	_count = _unlocked_count()
@@ -194,6 +210,7 @@ func _finish_opening() -> void:
 	_window.show()
 	_close_button.position = Vector2(1356, 62)
 	_set_navigation_visible(true)
+	_remember_page()
 	if not _next.disabled:
 		_next.grab_focus()
 	else:
@@ -205,6 +222,7 @@ func _unlocked_count() -> int:
 func _process(_delta: float) -> void:
 	var count := _unlocked_count()
 	if count == _count: return
+	_cancel_pull()
 	var before := _count
 	_count = count
 	if not _valid_page(_page):
@@ -218,6 +236,7 @@ func _valid_page(index: int) -> bool:
 
 func _preference_changed(key: String, _value: Variant) -> void:
 	if key != "language": return
+	_cancel_pull()
 	_refresh_navigation(_unlocked_count())
 	_render_page()
 
@@ -229,6 +248,7 @@ func _turn(delta: int) -> void:
 	_open_page(_page + delta)
 
 func _clear_turn() -> void:
+	_fold = Callable()
 	if is_instance_valid(_turn_motion):
 		_turn_motion.kill()
 		_turn_motion = null
@@ -247,18 +267,34 @@ func _turn_face(spread: Control, right: bool) -> Control:
 	face.clip_contents = true
 	UI.place(face, _turn_layer, Rect2(origin, half))
 	face.pivot_offset.x = 0.0 if right else half.x
+	# Printed copies never steal a click or focus from the live spread.
+	for target in spread.find_children("*", "BaseButton", true, false):
+		target.mouse_filter = MOUSE_FILTER_IGNORE
+		target.focus_mode = FOCUS_NONE
 	face.add_child(spread)
 	spread.position = -origin
 	return face
 
+func _remember_page() -> void:
+	var journey = _host.campaign.journey
+	journey.set_meta(PLACE, {"flags": journey.state.flags, "day": journey.state.day, "page": _page})
+
 func _open_page(index: int) -> bool:
-	if not _reading or not _valid_page(index): return false
+	if not _reading or _corner != 0 or not _valid_page(index): return false
 	if index == _page: return true
-	var forward := index > _page
+	_prepare_turn(index)
+	_commit_turn(index, 0.0)
+	return true
+
+# Only the drawing looks ahead. The page, index tab, excerpt and bookmark
+# stay put until release. Both keys and pointer use the same two faces.
+func _prepare_turn(index: int) -> void:
+	var previous := _page
+	var forward := index > previous
 	var old_spread := _inside.duplicate(0) as Control
 	_page = index
 	_render_page()
-	_refresh_navigation(_unlocked_count())
+	_page = previous
 	_turn_layer = Control.new()
 	_turn_layer.name = "JournalTurningPaper"
 	_turn_layer.mouse_filter = MOUSE_FILTER_IGNORE
@@ -267,7 +303,7 @@ func _open_page(index: int) -> bool:
 	_turn_face(old_spread.duplicate(0) as Control, not forward)
 	var front := _turn_face(old_spread, forward)
 	var back := _turn_face(_inside.duplicate(0) as Control, not forward)
-	var fold := func(progress: float):
+	_fold = func(progress: float):
 		var width := cos(PI * progress)
 		var moving: Control = front if width > 0 else back
 		front.visible = width > 0
@@ -275,22 +311,93 @@ func _open_page(index: int) -> bool:
 		moving.scale.x = maxf(.001, absf(width))
 		var light := 1.0 - .17 * sin(PI * progress)
 		moving.modulate = Color(light, light, light)
-	fold.call(0.0)
+	_fold.call(0.0)
+
+func _commit_turn(index: int, start: float) -> void:
+	_page = index
+	_remember_page()
+	_refresh_navigation(_count)
 	_turn_motion = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	_turn_motion.tween_method(fold, 0.0, 1.0, .32)
+	_turn_motion.tween_method(_fold, start, 1.0, .32 * (1.0 - start))
 	_turn_motion.finished.connect(_clear_turn)
 	_host.sound.play("journal_turn")
-	return true
+
+func _cancel_pull() -> void:
+	if _corner == 0: return
+	_corner = 0
+	if _fold.is_valid(): _render_page()
+
+func _pull_to(at: Vector2) -> void:
+	var offset := at - _start
+	_travel = maxf(_travel, offset.length())
+	var inward := -offset.x * _corner
+	if not _fold.is_valid():
+		if inward < PULL_SLOP or inward <= absf(offset.y): return
+		_prepare_turn(_page + _corner)
+	# The outside edge follows the pointer around the spine.
+	_pulled = acos(clampf(1.0 - inward / (PAPER_AREA.size.x * .5), -.998, 1.0)) / PI
+	_fold.call(_pulled)
+
+func _release_corner(at: Vector2) -> void:
+	_pull_to(at)
+	var step := _corner
+	_corner = 0
+	if _fold.is_valid():
+		if -step * (at.x - _start.x) >= PULL_COMMIT:
+			_commit_turn(_page + step, _pulled)
+		else:
+			_turn_motion = create_tween().set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_SINE)
+			_turn_motion.tween_method(_fold, _pulled, 0.0, .14)
+			_turn_motion.finished.connect(_render_page)
+	elif _travel < PULL_SLOP:
+		_turn(step)
+
+func _paper_input(event: InputEventMouse) -> bool:
+	var at := get_global_transform_with_canvas().affine_inverse() * event.position
+	if _corner != 0:
+		if event is InputEventMouseMotion:
+			if event.button_mask & MOUSE_BUTTON_MASK_LEFT: _pull_to(at)
+			else: _cancel_pull()
+		elif event is InputEventMouseButton:
+			if event.canceled or event.button_index == MOUSE_BUTTON_RIGHT: _cancel_pull()
+			elif not event.pressed and event.button_index == MOUSE_BUTTON_LEFT: _release_corner(at)
+		return true
+	if not event is InputEventMouseButton or not event.pressed or event.canceled: return false
+	if event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		if not PAPER_AREA.has_point(at) or event.ctrl_pressed or event.meta_pressed: return false
+		if not _fold.is_valid(): _turn(1 if event.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1)
+		return true
+	if event.button_index != MOUSE_BUTTON_LEFT: return false
+	for step in [-1, 1]:
+		var button := _previous if step < 0 else _next
+		if button.disabled or not button.get_rect().has_point(at): continue
+		if _fold.is_valid(): _render_page()
+		_corner = step
+		_start = at
+		_travel = 0.0
+		_pulled = 0.0
+		return true
+	return false
 
 func _input(event: InputEvent) -> void:
-	if not _reading or not is_instance_valid(_host) or _host.modal != get_parent() or _host._modal_dismissing_id != 0: return
+	if not is_instance_valid(_host) or _host.modal != get_parent() or _host._modal_dismissing_id != 0: return
 	if event is InputEventKey and event.pressed:
-		if event.keycode in [KEY_LEFT, KEY_PAGEUP]:
-			if not event.echo: _turn(-1)
+		if event.ctrl_pressed or event.alt_pressed or event.meta_pressed: return
+		if event.keycode == KEY_J:
 			get_viewport().set_input_as_handled()
-		elif event.keycode in [KEY_RIGHT, KEY_PAGEDOWN]:
-			if not event.echo: _turn(1)
+			if not event.echo:
+				_cancel_pull()
+				_host._dismiss_modal(true)
+			return
+		if not _reading: return
+		if _corner != 0 and event.keycode in [KEY_ESCAPE, KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_TAB]:
+			if event.keycode == KEY_ESCAPE and not event.echo: _cancel_pull()
 			get_viewport().set_input_as_handled()
+		elif event.keycode in [KEY_LEFT, KEY_PAGEUP, KEY_RIGHT, KEY_PAGEDOWN]:
+			if not event.echo: _turn(-1 if event.keycode in [KEY_LEFT, KEY_PAGEUP] else 1)
+			get_viewport().set_input_as_handled()
+	elif _reading and event is InputEventMouse and _paper_input(event):
+		get_viewport().set_input_as_handled()
 
 func _button(id: String, caption: String, bounds: Rect2, action: Callable) -> Button:
 	var button := Button.new()
@@ -336,7 +443,7 @@ func _refresh_navigation(before: int) -> void:
 		shut.bg_color = Color("c29b91")
 		tab.add_theme_stylebox_override("disabled", shut)
 		tab.add_theme_color_override("font_disabled_color", Color("785c54"))
-		tab.position.x = 1404.0 if selected else (1365.0 if tab.disabled else 1388.0)
+		tab.position.x = 1386.0 if selected else (1365.0 if tab.disabled else 1376.0)
 		tab.modulate.a = .57 if tab.disabled else 1.0
 		if before > 0 and first >= before and not tab.disabled:
 			var target_x := tab.position.x
@@ -365,13 +472,28 @@ func _render_page() -> void:
 		var start := 0 if side == 0 else int(rule[0])
 		var end := int(rule[0]) if side == 0 else paragraphs.size()
 		_compose_leaf(side, paragraphs, start, end, int(rule[side + 2]), side == int(rule[1]), hand, english)
-	var number := UI.label(_leaf, "%02d" % (_page + 1), Rect2(1055, 748, 112, 38), 25, NAV_INK)
+	var number := UI.label(_leaf, "%02d" % (_page + 1), Rect2(995, 733, 80, 38), 25, NAV_INK)
+	number.name = "JournalPageNumber"
 	number.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	number.add_theme_font_override("font", hand)
 	number.mouse_filter = MOUSE_FILTER_IGNORE
 	if is_instance_valid(_turning_left):
 		_make_turning_left()
 		_show_lift(_binding.lift)
+
+# Move the right margin by a few pen widths when a closing mark would
+# otherwise wrap on its own. Keep the passage byte-for-byte for excerpts.
+func _fit_zh_line_ends(block: RichTextLabel, width: float, points: int) -> void:
+	for step in 7:
+		block.size.x = width - roundf(step * points * .5)
+		var clean := true
+		for line in range(1, block.get_line_count()):
+			var first := block.get_line_range(line).x
+			if first > 0 and first < block.text.length() and block.text[first] in "，。！？、：；）】》”’…":
+				clean = false
+				break
+		if clean: return
+	block.size.x = width
 
 func _compose_leaf(side: int, paragraphs: Array, start: int, end: int, insert: int, feature: bool, hand: Font, english: bool) -> void:
 	var area: Rect2 = PRINT_AREA[side]
@@ -418,6 +540,7 @@ func _compose_leaf(side: int, paragraphs: Array, start: int, end: int, insert: i
 			block.add_theme_font_size_override("normal_font_size", font_size + (4 if emphasis else 0))
 			if emphasis and not (_page == 5 and side == 1):
 				block.add_theme_color_override("default_color", Color("60335b"))
+			if not english: _fit_zh_line_ends(block, area.end.x - block.position.x, font_size)
 			block.size.y = block.get_content_height() + 4
 			measured += block.size.y
 		if measured + gap * intervals + minimum_height <= area.size.y or font_size <= 20: break
