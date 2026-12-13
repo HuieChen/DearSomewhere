@@ -348,7 +348,7 @@ func _notification(what: int) -> void :
 func _exit_tree() -> void : stop_gesture()
 
 func _draw() -> void :
-	if render_only:
+	if render_only and game._modal_kind != "dish_showcase":
 		draw_texture_rect(preload("res://modules/restaurant/assets/truck_art.gd").texture("worktop"), Rect2(Vector2.ZERO, size), false)
 	var presentation := presentation_data()
 	if str(presentation.get("vessel", "plate")) == "bowl":

@@ -20,6 +20,10 @@ def test():
         "4783e6f4c8f5fb28f1e93e60b1f55523fd07728f",
         # Four bedside reflections and Maya, Anne and Rae dialogue only.
         "dc510e581a8c312bd58a9c2e1640eebe680c4a69",
+        # Reviewed outbound trays and recording reply. Same 31 events.
+        "41d26fd65d79ca9dca494cdf37362bdbbce33e89",
+        # Day four: Xanni and Maya react to the classroom story in the letter.
+        "868ce9dca1f0ebdc3fea06630c9d71610c50b094",
     }
     assert origin_blob("scripts/campaign/heirloom_words.gd") == "12ab06e59cc40ff7adc93f546dacdca3d5d77157"
     assert origin_blob("assets/authoring/heirloom/lock_top.png") == "8192b1cdc74d2dd10e79bc01720efef3c8a0eb84"

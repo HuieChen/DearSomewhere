@@ -358,7 +358,7 @@ func _build_ui() -> void :
 	instruction_bar.name = "DedicatedInstructionBar"
 	instruction_bar.position = Vector2(176, 901)
 	instruction_bar.size = Vector2(1248, 43)
-	instruction_bar.add_theme_stylebox_override("panel",UI.label_stock(Color("ead7b7"),Vector2(26,6)))
+	instruction_bar.add_theme_stylebox_override("panel",UI.Fittings.stock("ticket",Color("f8e5ba"),Vector2(26,6)))
 	instruction_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	instruction_bar.hide()
 	hud.add_child(instruction_bar)
@@ -379,7 +379,7 @@ func _build_ui() -> void :
 		shift_note.name="ShiftNote"
 		shift_note.mouse_filter=Control.MOUSE_FILTER_IGNORE
 		shift_note.position=Vector2(maxf(366,settings.position.x+settings.custom_minimum_size.x+20),22)
-		shift_note.add_theme_stylebox_override("panel",UI.label_stock(Color("efe1c7"),Vector2(15,5)))
+		shift_note.add_theme_stylebox_override("panel",UI.Fittings.stock("paper",Color("fff1da"),Vector2(15,5)))
 		hud.add_child(shift_note)
 		var figures:=HBoxContainer.new()
 		figures.mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -1061,6 +1061,8 @@ func _first_dish_step() -> String:
 	if truck and world.pan.under_tap():
 		if world.pan.faucet_on:
 			return "Tap the handle again to stop filling." if english else "正在接水。够了就再点一下龙头关水。"
+		if 0.0 < world.pan.water_ml and world.pan.water_ml < GuestRequests.SOUP_TASTE_ML:
+			return "Just a splash. Tap again for soup." if english else "锅里只有一点水。要做汤，再点一下龙头。"
 		if world.pan.water_ml>0:
 			return "Carry the pan back to the burner." if english else "接好水了，握住锅柄放回炉架。"
 		return "Tap either handle to fill the pan." if english else "点龙头两边任一把手接水。"
@@ -1479,7 +1481,7 @@ func _serve(status: Label = null, serving_confirmed := false) -> void:
 	showcase.name = "FinishedDishShowcase"
 	showcase.game = self
 	showcase.render_only = true
-	showcase.custom_minimum_size = Vector2(930, 625)
+	showcase.custom_minimum_size = Vector2(960, 650)
 	modal_body.add_child(showcase)
 	var name_on_plate := _prepared_name(snapshot)
 	var dish_name := _label(modal_body, name_on_plate if not name_on_plate.is_empty() else _dish_names(snapshot), Vector2.ZERO, 26, UI.INK)
@@ -2349,7 +2351,7 @@ func _show_plating(review_before_serving := false) -> void :
 	# Its standalone scene still needs the title row's own close button.
 	var embedded: bool = context.get("host_handles_escape", false)
 	if embedded: modal_body.get_child(0).hide()
-	_show_dish_counter(52.0 if embedded else 29.0)
+	_show_dish_counter(96.0 if embedded else 29.0)
 	var columns: = _row(modal_body)
 	_plating_canvas = preload("res://modules/restaurant/ui/plating_canvas.gd").new()
 	_plating_canvas.game = self
@@ -2459,7 +2461,7 @@ func _show_plating(review_before_serving := false) -> void :
 	var status_label := _label(check_row, request_hint, Vector2.ZERO, 25, UI.INK)
 	status_label.name = "PlateRequest"
 	status_label.add_theme_font_override("font", UI.ACTION_FONT)
-	status_label.add_theme_stylebox_override("normal", UI.label_stock(Color("f7ecd6"),Vector2(18,8)))
+	status_label.add_theme_stylebox_override("normal", UI.Fittings.stock("ticket",Color("fff1ce"),Vector2(18,8)))
 	status_label.custom_minimum_size.y = 60
 	status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	status_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -2498,7 +2500,11 @@ func _show_plating(review_before_serving := false) -> void :
 		tab.custom_minimum_size.y = 66 if bottom else 52
 		if bottom:tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		if tab.get_parent() == vessel_row:
-			tab.add_theme_stylebox_override("pressed", UI.label_stock(Color("bfdac6"), UI.ACTION_INSET))
+			UI.Fittings.dish_selector(tab, tab.get_index()==1)
+		elif tab.get_parent() == groups:
+			UI.Fittings.surface(tab,"paper",Color("fff0d2"),UI.ACTION_INSET)
+		elif bottom and tab != serve:
+			UI.Fittings.surface(tab,"ticket",Color("fff2d7"),UI.ACTION_INSET)
 	# The same layout may be edited after a warning (e.g. by adding hot broth).
 	# A previous confirmation must not apply to that new plate.
 	var refresh := func():
