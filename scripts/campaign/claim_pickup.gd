@@ -139,6 +139,14 @@ var dragging_tag:=-1
 var looking:=-1
 var holding_piece:=false
 var pressed_by_mouse:=false
+var progress_ink:Label
+var conflict_row:=-1
+var slots:Array[Control]=[]
+var bag_art:Control
+var bag_motion:Tween
+var cue_motion:Tween
+var cue_marks:Array[Node2D]=[]
+var grace_hint:Timer
 
 func configure(owner_paper:Control,ledger:Control=null)->void:
     paper=owner_paper
@@ -161,7 +169,14 @@ func configure(owner_paper:Control,ledger:Control=null)->void:
         caption=register.ledger_margin
         caption.name="ClaimFeedback"
         caption.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-        caption.add_theme_font_size_override("font_size",20)
+        caption.add_theme_font_size_override("font_size",21 if locale else 23)
+        caption.position=Vector2(55,294)
+        caption.size=Vector2(628,64)
+        caption.mouse_filter=MOUSE_FILTER_IGNORE
+        progress_ink=_ink(caption.get_parent(),"",Rect2(552,26,121,47),21)
+        progress_ink.name="ClaimProgress"
+        progress_ink.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+        progress_ink.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
         var saved:Variant=paper.answer.get("ties",[])
         pair.resize(order.options.size())
         pair.fill("")
@@ -196,18 +211,36 @@ func configure(owner_paper:Control,ledger:Control=null)->void:
     bag.name="PickupBag";bag.station=self
     _object_button(bag)
     bag.accessibility_name=paper._tr("把选中的邮件装进邮袋","Put the selected mail in the bag")
-    var slot:=Rect2(778,581,236,249) if not envelopes else Rect2(1114,528,278,293)
-    if register!=null:slot=Rect2(1135,572,263,276)
+    var slot:Rect2
+    if register!=null:
+        # The bag enters below the rest, after the last conflict is fixed.
+        slot=Rect2(1258,588,166,174)
+        _align_bag.call_deferred()
+        bag.hide()
+    else:
+        slot=Rect2(1080,531,208,220) if envelopes else Rect2(763,597,205,216)
     UI.place(bag,self,slot)
     var art:=UI.texture(bag,"",Rect2(Vector2.ZERO,bag.size))
+    bag_art=art
     art.texture=OpenBag
     art.mouse_filter=MOUSE_FILTER_IGNORE
+    var bag_label:=_ink(art,paper._tr("装袋","Pack"),Rect2(0,bag.size.y*.40,bag.size.x*.89,39),24)
+    bag_label.name="BagAction"
+    bag_label.autowrap_mode=TextServer.AUTOWRAP_OFF
+    bag_label.size=Vector2(bag.size.x*.89,39)
+    bag_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+    bag_label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+    bag.mouse_default_cursor_shape=CURSOR_POINTING_HAND
     _lift_on_focus(bag,art)
     bag.pressed.connect(func():_put_away(chosen))
     bag.received.connect(_put_away)
     if register!=null:
         for index_row in pair.size():_row(index_row)
         _extend_glass()
+        grace_hint=Timer.new()
+        grace_hint.one_shot=true
+        grace_hint.timeout.connect(_show_comparison)
+        add_child(grace_hint)
         _refresh()
         _idle_caption()
 
@@ -227,7 +260,8 @@ func _extend_glass()->void:
         # Restore the home point for a fresh keyboard pickup. No new hit
         # records are installed on the mail, so looking cannot commit a tag.
         register.inspect_rect=reachable if register.lens.visible else old_reading
-        if register.lens.visible:_drop_selection())
+        if register.lens.visible:_drop_selection()
+        else:_idle_caption())
 
 func _reveal(row:int)->void:
     if row==highlighted:return
@@ -335,6 +369,16 @@ func _item(i:int)->void:
         tag.rotation=-.035 if envelopes else .026
         tag.hide()
         face_tags.append(tag)
+        var slot_hint:=Control.new()
+        slot_hint.name="TicketGuide"
+        slot_hint.mouse_filter=MOUSE_FILTER_IGNORE
+        UI.place(slot_hint,face,tag.get_rect())
+        slot_hint.draw.connect(func():
+            var border:=Rect2(Vector2.ZERO,slot_hint.size).grow(3)
+            for edge in [border.position,Vector2(border.end.x,border.position.y),border.end,Vector2(border.position.x,border.end.y)]:
+                var dir:Vector2=(border.get_center()-edge).sign()
+                slot_hint.draw_polyline(PackedVector2Array([edge+Vector2(15*dir.x,0),edge,edge+Vector2(0,11*dir.y)]),Color("36685d"),3,true))
+        slots.append(slot_hint)
     source.pressed.connect(func():
         if register!=null and register.pencilling:register._toggle_pencil()
         if register!=null and register.lens.visible:register._return_lens()
@@ -342,17 +386,11 @@ func _item(i:int)->void:
             _tie(active_tag,source)
             return
         if register!=null and pressed_by_mouse and source.tapped_ticket>=0:
-            # Tap the paper tag, then a second piece, to exchange labels.
-            # This is the same selection as tapping its ledger line.
-            active_tag=source.tapped_ticket
+            _choose_tag(source.tapped_ticket)
             source.tapped_ticket=-1
-            chosen=null
-            _refresh()
-            _look(active_tag)
-            _idle_caption()
             paper.sound.play("paper",-5.0)
             return
-        if register!=null and not envelopes:
+        if register!=null and not envelopes and not _matched():
             var parcel=face.get_node("Parcel")
             parcel.turn()
             source.accessibility_name=str(source.get_meta("shelf"))+" · "+str(source.get_meta("wing"))
@@ -363,7 +401,8 @@ func _item(i:int)->void:
             paper.answer.turned=turned
         _select(source)
         if source.has_focus() and not pressed_by_mouse:
-            if register!=null and "" in pair:tabs[pair.find("")].grab_focus()
+            if register!=null and not _matched():
+                tabs[pair.find("") if "" in pair else conflict_row].grab_focus()
             else:bag.grab_focus())
     source.picked.connect(func():
         holding_piece=true
@@ -384,27 +423,33 @@ func _postmark(face:Control,source:Transfer.Source,index:int)->void:
     ring.position=Vector2(86,119)
     ring.rotation=-.09
     face.add_child(ring)
-    var colour:=Color("51342da8")
+    var colour:=Color("633733cf")
     var edge:=PackedVector2Array()
-    for i in 49:edge.append(Vector2.from_angle(i*TAU/48)*38)
+    for i in 49:edge.append(Vector2.from_angle(i*TAU/48)*42)
     _stroke(ring,edge,colour,2.0)
-    for offset in ([0] if index==1 else [-5,5]):
-        _stroke(ring,PackedVector2Array([Vector2(38,offset),Vector2(104,offset)]),colour,2.5)
-    var port:String=[["···","···"],["北岸","North"],["南港","South"]][index][locale]
+    var cue:=Node2D.new()
+    cue.name="CompareBars"
+    ring.add_child(cue)
+    cue.position=Vector2(43,0)
+    cue_marks.append(cue)
+    var bars:int=Book.BARS[source.get_meta("claim")]
+    for offset in ([0] if bars==1 else [-6,6]):
+        _stroke(cue,PackedVector2Array([Vector2(0,offset),Vector2(72,offset)]),colour,3.5)
+    var port:String={"":["···","···"],"north":["北岸","North"],"south":["南港","South"]}[Book.PORTS[source.get_meta("claim")]][locale]
     var date:String=[["上周","last week"],["月初","early mo."],["···","···"]][index][locale]
     for i in 2:
         var text:=Label.new()
         text.mouse_filter=MOUSE_FILTER_IGNORE
-        text.position=Vector2(-39,-26+23*i)
-        text.size=Vector2(78,27)
+        text.position=Vector2(-43,-27+25*i)
+        text.size=Vector2(86,28)
         text.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
         text.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
         text.add_theme_color_override("font_color",Color("41291f"))
         text.add_theme_font_override("font",preload("res://scripts/campaign/envelope_trace.gd").HAND)
-        text.add_theme_font_size_override("font_size",18 if locale==0 else 15)
+        text.add_theme_font_size_override("font_size",21 if locale==0 else 17)
         text.text=port if i==0 else date
         ring.add_child(text)
-    source.accessibility_name=port+" · "+date+paper._tr(" · 横线 %d 条"," · bars %d")%(1 if index==1 else 2)
+    source.accessibility_name=port+" · "+date+paper._tr(" · 横线 %d 条"," · bars %d")%bars
 
 func _stroke(parent:Node2D,path:PackedVector2Array,ink:Color,width:float)->void:
     var line:=Line2D.new()
@@ -427,7 +472,11 @@ func _select(item:Transfer.Source)->void:
     paper.sound.play("paper")
 
 func _put_away(item:Transfer.Source)->void:
-    if not is_instance_valid(item) or paper.locked:return
+    if paper.locked:return
+    if not is_instance_valid(item):
+        if register!=null:_idle_caption()
+        else:caption.text=paper._tr("先选一件邮件，再装袋。","Choose a piece of mail first.")
+        return
     if register!=null:
         active_tag=-1
         _look(-1)
@@ -446,6 +495,10 @@ func _put_away(item:Transfer.Source)->void:
             return
     if id!=str(order.correct):
         caption.text=entries[int(item.get_meta("row"))][2+locale]
+        if register!=null:
+            caption.text=paper._tr("再对照左边的取件条，看看该带走哪一件。","Check the slip on the left. Which item was requested?")
+            if not register.showing_reference:register.comparison_tab.pressed.emit()
+            _touch(register.reference_paper)
         chosen=null
         item.grab_focus()
         return
@@ -476,7 +529,11 @@ func _row(i:int)->void:
     row.mouse_default_cursor_shape=CURSOR_POINTING_HAND
     row.draw.connect(func():
         var active:bool=row.is_hovered() or (row.has_focus() and active_tag<0 and chosen==null) or active_tag==i or looking==i
-        row.draw_line(Vector2(0,base),Vector2(615,base),Color("a06c41") if active else Color("cfad8266"),2 if active else 1,true))
+        var review:=conflict_row==i
+        var ink_color:=Color("974129") if review else (Color("36685d") if active else Color("b789585e"))
+        row.draw_line(Vector2(0,base),Vector2(615,base),ink_color,3 if review or active else 1,true)
+        if review or active:
+            row.draw_polyline(PackedVector2Array([Vector2(-23,12),Vector2(-13,20),Vector2(-23,28)]),ink_color,3,true))
     for sig:Signal in [row.focus_entered,row.focus_exited,row.mouse_entered,row.mouse_exited]:
         sig.connect(row.queue_redraw)
     row.received.connect(func(source):_tie(i,source))
@@ -484,12 +541,7 @@ func _row(i:int)->void:
         if register.lens.visible:register._return_lens()
         if is_instance_valid(chosen):_tie(i,chosen)
         else:
-            active_tag=i if active_tag!=i else -1
-            _refresh()
-            _idle_caption()
-            # Do not lift an arbitrary piece while Anne is still deciding.
-            _look(-1)
-            _reveal(-1))
+            _choose_tag(i))
     var slip:=Ticket.new()
     slip.name="LooseTag%d"%i
     UI.place(slip,row,Rect2(515,2,102,38))
@@ -502,16 +554,82 @@ func _row(i:int)->void:
     tabs.append(row)
     # Escape and L also put the pencil away, without pressing its button.
     register.pencil_mode_changed.connect(func(enabled:bool):
-        if enabled and i==0:_drop_selection()
+        if i==0:
+            if enabled:_drop_selection()
+            else:_idle_caption()
         row.mouse_filter=MOUSE_FILTER_IGNORE if enabled else MOUSE_FILTER_STOP
         row.focus_mode=FOCUS_NONE if enabled else FOCUS_ALL)
 
+func _choose_tag(i:int)->void:
+    chosen=null
+    active_tag=i if active_tag!=i else -1
+    _look(-1)
+    _reveal(-1)
+    _refresh()
+    _idle_caption()
+
+func _matched()->bool:
+    return Book.complete(paper.event_id,pair)
+
 func _idle_caption()->void:
-    if active_tag>=0:caption.text=paper._tr("哪一件？","Which piece?")
-    elif "" not in pair:caption.text=paper._tr("替谁取的？把那件装进邮袋。","Which one did you come for? Put it in the mailbag.")
-    elif pair.count("")!=pair.size():caption.text=""
-    elif envelopes:caption.text=paper._tr("把取件签拖到信上。","Drag a tag onto a letter.")
-    else:caption.text=paper._tr("点箱子转面，拖取件签贴上。","Click to turn a box. Drag a tag onto it.")
+    if register==null:return
+    grace_hint.stop()
+    caption.add_theme_color_override("font_color",Color("315e55"))
+    if register.pencilling:
+        caption.text=paper._tr("点一行做记号，再点一次擦掉。","Click a line to mark it. Click again to erase.")
+    elif register.lens.visible:
+        caption.text=paper._tr("移动镜片看细节。看完按 L 放回。","Move over a detail. Press L to put the lens back.")
+    elif dragging_tag>=0 or active_tag>=0:
+        var tag:=maxi(dragging_tag,active_tag)
+        var label:String=Book.NAMES[paper.event_id][tag][locale]
+        caption.text=paper._tr("把「%s」贴到信封上。","Place “%s” on a letter.")%label if envelopes else paper._tr("把「%s」贴到箱子上。","Place “%s” on a box.")%label
+    elif _matched():
+        if chosen!=null:
+            caption.text=paper._tr("点右边的邮袋装好这件邮件。","Click the mailbag on the right to pack this item.")
+        elif envelopes:
+            caption.text=paper._tr("签都对上了。把姑妈的信拖进右边的邮袋。","Tags matched. Drag the aunt’s letter to the mailbag.")
+        else:
+            caption.text=paper._tr("签都对上了。把收音机拖进右边的邮袋。","Tags matched. Drag the radio to the mailbag.")
+    elif chosen!=null:
+        caption.text=paper._tr("点右边的纸签贴上。也可以直接拖动纸签。","Click a paper tag on the right to attach it.")
+    elif conflict_row>=0:
+        caption.add_theme_color_override("font_color",Color("8d4026"))
+        caption.text=Book.conflict(paper.event_id,pair,locale)+paper._tr(" 拖动已贴的签互换。"," Drag a tag to swap.")
+    elif "" in pair:
+        if pair.count("")==1:
+            caption.text=paper._tr("还剩一张签，贴到最后一件上。","One tag left. Put it on the unlabelled item.")
+        elif envelopes:
+            caption.text=paper._tr("比一比邮戳，把右侧的纸签拖到信封上。","Compare the postmarks. Drag each tag onto a letter.")
+        else:
+            caption.text=paper._tr("点箱子看侧面的区名，把纸签拖到箱子上。","Click a box to see its wing. Drag a tag onto each box.")
+    if chosen==null and active_tag<0 and dragging_tag<0 and not register.lens.visible and not register.pencilling and not _matched():
+        grace_hint.start(6.0)
+
+func _show_comparison()->void:
+    if paper.locked or not is_visible_in_tree() or get_viewport().gui_is_dragging():return
+    if conflict_row>=0:
+        _touch(tabs[conflict_row])
+        return
+    if pair.count("")==1:
+        _touch(loose[pair.find("")])
+        return
+    if envelopes:
+        caption.text=paper._tr("数邮戳横线，找出一样多的两封，再贴签。","Count the postmark bars. Tag the two with equal counts.")
+        for mark in cue_marks:
+            var pulse:=mark.create_tween().set_loops(2)
+            pulse.tween_property(mark,"scale:x",1.18,.32)
+            pulse.tween_property(mark,"scale:x",1.0,.32)
+    else:
+        caption.text=paper._tr("点箱子看区名，数正面封条，再把纸签贴上。","Turn a box, count the front bands and attach its tag.")
+    _touch(loose[pair.find("")])
+
+func _touch(item:Control)->void:
+    if not item.has_meta("rest_x"):item.set_meta("rest_x",item.position.x)
+    var x:float=item.get_meta("rest_x")
+    if cue_motion!=null and cue_motion.is_valid():cue_motion.custom_step(1.0)
+    cue_motion=item.create_tween().set_trans(Tween.TRANS_SINE)
+    cue_motion.tween_property(item,"position:x",x-7,.14)
+    cue_motion.tween_property(item,"position:x",x,.18)
 
 func _locate_tag(i:int)->void:
     var id:String=pair[i]
@@ -524,11 +642,6 @@ func _locate_tag(i:int)->void:
 func _tie(i:int,piece:Transfer.Source)->void:
     if paper.locked or piece not in pieces:return
     var next:=Book.move_pair(pair,i,piece.get_meta("claim"))
-    if next.count("")==1 and next.count("")<pair.count(""):
-        for id:String in Book.LINK[paper.event_id]:
-            if id not in next:
-                next[next.find("")]=id
-                break
     var before:Dictionary=paper.answer.duplicate(true)
     paper.answer.slots=lanes.duplicate()
     paper.answer.ties=next
@@ -538,14 +651,19 @@ func _tie(i:int,piece:Transfer.Source)->void:
         paper.notice.text=""
         return
     var old:=pair
+    var was_matched:=_matched()
     pair=next
     chosen=null
     active_tag=-1
+    dragging_tag=-1
     paper.sound.play("paper")
     _refresh()
     _idle_caption()
     _look(-1)
     _reveal(-1)
+    if _matched() and not was_matched:
+        paper.sound.play("flip",-3.0)
+        _show_bag()
     piece.grab_focus()
     for index in pieces.size():
         var key:String=pieces[index].get_meta("claim")
@@ -553,11 +671,34 @@ func _tie(i:int,piece:Transfer.Source)->void:
             var label:=face_tags[index] if key in pair else loose[old.find(key)]
             _settle_ticket(label)
 
+func _align_bag()->void:
+    if not is_inside_tree() or not is_instance_valid(register):return
+    var tab:Control=register.comparison_tab
+    var anchor:=get_global_transform().affine_inverse()*(tab.get_global_transform()*Vector2(tab.size.x*.5,tab.size.y))
+    bag.position=(anchor+Vector2(-.5*bag.size.x,20)).round()
+
+func _show_bag()->void:
+    _align_bag()
+    if bag_motion!=null and bag_motion.is_valid():bag_motion.kill()
+    bag_art.position=Vector2(34,0)
+    bag_art.modulate.a=.35
+    bag_motion=bag.create_tween().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+    bag_motion.tween_property(bag_art,"position",Vector2.ZERO,.23)
+    bag_motion.tween_property(bag_art,"modulate:a",1.0,.18)
+
 func _refresh()->void:
+    conflict_row=Book.mismatch(paper.event_id,pair)
+    bag.visible=_matched()
+    var placed:=pair.size()-pair.count("")
+    progress_ink.text=paper._tr("已贴 %d/%d","%d/%d tags")%[placed,pair.size()]
+    if conflict_row>=0:progress_ink.text=paper._tr("待核对","Recheck")
+    if bag.visible:progress_ink.text=paper._tr("已核对","Matched")
+    progress_ink.add_theme_color_override("font_color",Color("954228") if conflict_row>=0 else Color("345d54"))
     for index in pieces.size():
         var selected:int=pair.find(pieces[index].get_meta("claim"))
         var tag:=face_tags[index]
         tag.visible=selected!=-1
+        slots[index].visible=(active_tag>=0 or dragging_tag>=0) and selected!=maxi(active_tag,dragging_tag)
         tag.modulate.a=.32 if selected>=0 and dragging_tag==selected else 1.0
         if tag.visible:
             tag.text=Book.NAMES[paper.event_id][selected][locale]
@@ -568,6 +709,7 @@ func _refresh()->void:
         loose[i].modulate=Color("ffffff47") if dragging_tag==i else Color.WHITE
         loose[i].position.x=501.0 if i==active_tag else 515.0
         clue_tags[i].text=""
+        clue_tags[i].add_theme_color_override("font_color",Color("954228") if i==conflict_row else Color("35594f"))
         for index in pieces.size():
             if pieces[index].get_meta("claim")==pair[i]:
                 var col:int=pieces[index].get_meta("slot")
@@ -630,6 +772,7 @@ func _notification(what:int)->void:
         dragging_tag=-1
         _look(-1)
         _refresh()
+        if not is_drag_successful():_idle_caption()
     if holding_piece and is_instance_valid(chosen) and not is_drag_successful():
         if register!=null:_drop_selection()
         else:

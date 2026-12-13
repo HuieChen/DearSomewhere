@@ -997,7 +997,7 @@ func _inspection() -> void:
         if expected_token in ["theo:1","radio:1"]:
             record.at_shelf=true
             record.rows=preload("res://scripts/campaign/claim_book.gd").LINES[event_id]
-            record.header=["散落的取件签","Loose claim tags"]
+            record.header=preload("res://scripts/campaign/claim_book.gd").TITLE[event_id]
         if record.has("rows"):
             var saved_rows:Dictionary=answer.get("pencil_rows",{})
             record.pencil_rows=saved_rows.get(str(page),[])
