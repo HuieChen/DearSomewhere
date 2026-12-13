@@ -1,0 +1,362 @@
+{
+  "runtime": "4a330feee359f38a2b7ade328c5e679d8be59245",
+  "files": {
+    "DearSomewhere.pck": "3b4e92537a017cb39e5e97ae697d97639a4e87773adf53c68aadf221719a9ea0",
+    "DearSomewhere.exe": "d34d36f3be1a6c49c56525ae86469b92e4f417ddf0b43cf00dd80c385c4b0562",
+    "DearSomewhereUpdate.zip": "953e54512f158e0e9a17169e91f695d25e01cb3d14c9767db93ba879423242e8",
+    "override.cfg": "c5e43ca593c2f34f85954f0b293fbc49079b6a810b79a7e8f7a46dfc6ae5691f",
+    "dear_update_mount.gd": "a8ba6e4ee48abbfcff62eb19979f70ea24eb4548cbc8ac11fa0dc3293ae5253a"
+  },
+  "test_method": "isolated checkpoint, AI Windows pointer and other input in r1/r2; engine replay in all other runs",
+  "runs": {
+    "r1": {
+      "case": "theo",
+      "lang": "zh",
+      "window": "960x540",
+      "runtime": "DEAR_UPDATE_LOADED b54896316fec6ec0881a30264d27fa7f895f5c55 bc95f8d9c4cd9226d0d4cf0979813960ab2cd02bb034aa3794863b96469ac1ec",
+      "log_sha256": "c8f44a84c721358f00a692d4138f7d200f75a09ea28d324d162f712c3a825472",
+      "duration_s": 256.46,
+      "exit": 0,
+      "checked_states": [
+        {
+          "day": 2,
+          "feedback": "把取件签拖到信上。",
+          "label": -1,
+          "lanes": [
+            1,
+            0,
+            2
+          ],
+          "language": "zh",
+          "lens": false,
+          "matches": [
+            "",
+            "",
+            ""
+          ],
+          "picked": "",
+          "resumed": false,
+          "saved": "7ef037f613067bebeeb1a9975be21d3c46d5eb831a6e78ba1d49bc8e927dc261",
+          "stage": "theo:1",
+          "turned": []
+        },
+        {
+          "day": 2,
+          "feedback": "还有没配上的取件签。",
+          "label": -1,
+          "lanes": [
+            1,
+            0,
+            2
+          ],
+          "language": "zh",
+          "lens": false,
+          "matches": [
+            "",
+            "",
+            ""
+          ],
+          "picked": "",
+          "resumed": false,
+          "saved": "7ef037f613067bebeeb1a9975be21d3c46d5eb831a6e78ba1d49bc8e927dc261",
+          "stage": "theo:1",
+          "turned": []
+        },
+        {
+          "day": 2,
+          "feedback": "月初那封得先退回。",
+          "label": -1,
+          "lanes": [
+            1,
+            0,
+            2
+          ],
+          "language": "zh",
+          "lens": false,
+          "matches": [
+            "a",
+            "b",
+            "c"
+          ],
+          "picked": "",
+          "resumed": false,
+          "saved": "6da68257c9dfdae544b0049f54e96e625011a2a1180b810c7ab0764f39ca2af5",
+          "stage": "theo:1",
+          "turned": []
+        }
+      ]
+    },
+    "r2": {
+      "case": "theo",
+      "lang": "zh",
+      "window": "1024x576",
+      "runtime": "DEAR_UPDATE_LOADED postal-retry-on-b5489631 c06d3c9fb872ba690ae744e95277c6590e10ffa96e91fee0f28fd2b527c8aea5",
+      "log_sha256": "b43468e585b5bf52c113bc3a08d4d5a6927f27e0a27ff448ad0a7b91eb88029d",
+      "duration_s": 188.96,
+      "exit": 0,
+      "checked_states": [
+        {
+          "day": 2,
+          "feedback": "替谁取的？把那件装进邮袋。",
+          "label": -1,
+          "lanes": [
+            1,
+            0,
+            2
+          ],
+          "language": "zh",
+          "lens": false,
+          "matches": [
+            "a",
+            "b",
+            "c"
+          ],
+          "picked": "",
+          "resumed": true,
+          "saved": "3a66217732d70d5c2e10a5996e1cc6a7a25366bedf725a46abb39e4720ab31bc",
+          "stage": "theo:1",
+          "turned": []
+        },
+        {
+          "day": 2,
+          "feedback": "哪一件？",
+          "label": 2,
+          "lanes": [
+            1,
+            0,
+            2
+          ],
+          "language": "zh",
+          "lens": false,
+          "matches": [
+            "a",
+            "b",
+            "c"
+          ],
+          "picked": "",
+          "resumed": true,
+          "saved": "3a66217732d70d5c2e10a5996e1cc6a7a25366bedf725a46abb39e4720ab31bc",
+          "stage": "theo:1",
+          "turned": []
+        },
+        {
+          "day": 2,
+          "feedback": "替谁取的？把那件装进邮袋。",
+          "label": -1,
+          "lanes": [
+            1,
+            0,
+            2
+          ],
+          "language": "zh",
+          "lens": false,
+          "matches": [
+            "a",
+            "c",
+            "b"
+          ],
+          "picked": "",
+          "resumed": true,
+          "saved": "8bcddead556fb0e91098fa265a0c1ad0305b321315b9621f8ae7151a96c10673",
+          "stage": "theo:1",
+          "turned": []
+        },
+        {
+          "day": 2,
+          "feedback": "退件上是北岸的戳。家书也该从那儿来。",
+          "label": -1,
+          "lanes": [
+            1,
+            0,
+            2
+          ],
+          "language": "zh",
+          "lens": false,
+          "matches": [
+            "a",
+            "c",
+            "b"
+          ],
+          "picked": "",
+          "resumed": true,
+          "saved": "8bcddead556fb0e91098fa265a0c1ad0305b321315b9621f8ae7151a96c10673",
+          "stage": "theo:1",
+          "turned": []
+        }
+      ]
+    },
+    "preA": {
+      "case": "theo",
+      "lang": "zh",
+      "window": "960x540",
+      "runtime": "DEAR_UPDATE_LOADED b54896316fec6ec0881a30264d27fa7f895f5c55 bc95f8d9c4cd9226d0d4cf0979813960ab2cd02bb034aa3794863b96469ac1ec",
+      "log_sha256": "d85a16f609a23c159e4ccaeca383d677a3e65ff18840917b5974607528304a65",
+      "duration_s": 49.19,
+      "exit": 1,
+      "checks": 255,
+      "failures": 21,
+      "details": [
+        "ERROR: one full-colour copy in hand",
+        "ERROR: theo bag rejection Choice_a - opaque, no stale drag",
+        "ERROR: one full-colour copy in hand",
+        "ERROR: theo bag rejection Choice_b - opaque, no stale drag",
+        "ERROR: one full-colour copy in hand",
+        "ERROR: theo bag rejection Choice_c - opaque, no stale drag",
+        "ERROR: theo missed drop - opaque, no stale drag",
+        "ERROR: theo Escape - opaque, no stale drag",
+        "ERROR: theo ledger accepted a piece - opaque, no stale drag",
+        "ERROR: one full-colour copy in hand",
+        "ERROR: radio bag rejection Choice_wb17 - opaque, no stale drag",
+        "ERROR: one full-colour copy in hand",
+        "ERROR: radio bag rejection Choice_wa17 - opaque, no stale drag",
+        "ERROR: one full-colour copy in hand",
+        "ERROR: radio bag rejection Choice_eb17 - opaque, no stale drag",
+        "ERROR: one full-colour copy in hand",
+        "ERROR: radio bag rejection Choice_ea17 - opaque, no stale drag",
+        "ERROR: radio missed drop - opaque, no stale drag",
+        "ERROR: radio Escape - opaque, no stale drag",
+        "ERROR: radio ledger accepted a piece - opaque, no stale drag",
+        "ERROR: return from a map preview - opaque, no stale drag"
+      ],
+      "gestures": [
+        "LOUPE_TO_PIECE theo visible=true distance=0.02662958949804",
+        "LOUPE_TO_PIECE radio visible=true distance=0.02896084450185",
+        "TICKET_MARGIN 4.8896484375",
+        "ROOF_DROP Map_community_center saved=community_center",
+        "ROOF_DROP Map_statue saved=statue"
+      ]
+    },
+    "fixA": {
+      "case": "theo",
+      "lang": "zh",
+      "window": "960x540",
+      "runtime": "DEAR_UPDATE_LOADED postal-retry-on-b5489631 e6b2c7fa221bb5a34f72280d844cf31f5b23935e32ae2d8ed4f8e4c73ae7f74c",
+      "log_sha256": "8ea41a59ac6907698fa50fce67532d12416bd6386e04e551c522d98d2deb92e3",
+      "duration_s": 53.59,
+      "exit": 0,
+      "checks": 275,
+      "failures": 0,
+      "gestures": [
+        "LOUPE_TO_PIECE theo visible=true distance=0.02706198580563",
+        "LOUPE_TO_PIECE radio visible=true distance=0.0271474737674",
+        "TICKET_MARGIN 4.8896484375",
+        "ROOF_DROP Map_community_center saved=community_center",
+        "ROOF_DROP Map_statue saved=statue"
+      ]
+    },
+    "trialZH": {
+      "case": "theo",
+      "lang": "zh",
+      "window": "960x540",
+      "runtime": "DEAR_UPDATE_LOADED 4a330feee359f38a2b7ade328c5e679d8be59245 953e54512f158e0e9a17169e91f695d25e01cb3d14c9767db93ba879423242e8",
+      "log_sha256": "c1962beceff1924942a9316a7427b69c09e08ee7acf85662be7b4db657772fff",
+      "duration_s": 53.53,
+      "exit": 0,
+      "checks": 275,
+      "failures": 0,
+      "gestures": [
+        "LOUPE_TO_PIECE theo visible=true distance=0.02719100750983",
+        "LOUPE_TO_PIECE radio visible=true distance=0.02788151055574",
+        "TICKET_MARGIN 4.8896484375",
+        "ROOF_DROP Map_community_center saved=community_center",
+        "ROOF_DROP Map_statue saved=statue"
+      ]
+    },
+    "trialEN": {
+      "case": "radio",
+      "lang": "en",
+      "window": "1024x576",
+      "runtime": "DEAR_UPDATE_LOADED 4a330feee359f38a2b7ade328c5e679d8be59245 953e54512f158e0e9a17169e91f695d25e01cb3d14c9767db93ba879423242e8",
+      "log_sha256": "f043d774f45e7b8577a69e9001fc1264a3dde7a516521e5259a072fa799657c9",
+      "duration_s": 52.76,
+      "exit": 0,
+      "checks": 275,
+      "failures": 0,
+      "gestures": [
+        "LOUPE_TO_PIECE theo visible=true distance=0.02732010185719",
+        "LOUPE_TO_PIECE radio visible=true distance=0.02757850475609",
+        "TICKET_MARGIN 4.8896484375",
+        "ROOF_DROP Map_community_center saved=community_center",
+        "ROOF_DROP Map_statue saved=statue"
+      ]
+    },
+    "fullZH": {
+      "case": "whole",
+      "lang": "zh",
+      "window": null,
+      "runtime": "DEAR_UPDATE_LOADED 4a330feee359f38a2b7ade328c5e679d8be59245 953e54512f158e0e9a17169e91f695d25e01cb3d14c9767db93ba879423242e8",
+      "log_sha256": "317d01ab20cd8b94ef112e39f21090322ade86fc27648aceca167cd59cdee6c3",
+      "duration_s": 58.09,
+      "exit": 0,
+      "checks": 1485,
+      "failures": 0,
+      "days": [
+        "ARRIVED_DAY 1 grandmother:0",
+        "ARRIVED_DAY 2 returned_mayor:0",
+        "ARRIVED_DAY 3 war_letter:0",
+        "ARRIVED_DAY 4 maya_truth:0",
+        "ARRIVED_DAY 5 dog_gift:0"
+      ],
+      "routes": [
+        "ROUTE theo:0 talk record_store",
+        "ROUTE theo:1 inspect post_office",
+        "ROUTE theo:3 talk record_store",
+        "ROUTE radio:0 talk chess_stall",
+        "ROUTE radio:1 inspect post_office",
+        "ROUTE radio:3 talk chess_stall",
+        "ROUTE somewhere:0 write post_office"
+      ],
+      "after_credits_sha256": "db9e0ba7b74271fdeecb5de766d681899d78169656a8973ba4eb092f346acb74"
+    },
+    "fullEN": {
+      "case": "whole",
+      "lang": "en",
+      "window": null,
+      "runtime": "DEAR_UPDATE_LOADED 4a330feee359f38a2b7ade328c5e679d8be59245 953e54512f158e0e9a17169e91f695d25e01cb3d14c9767db93ba879423242e8",
+      "log_sha256": "2516d1e7f18d220e31d427fd35e49a0d002c6a5d8cbccda71bd94f437e4f81a1",
+      "duration_s": 58.81,
+      "exit": 0,
+      "checks": 1468,
+      "failures": 0,
+      "days": [
+        "ARRIVED_DAY 1 grandmother:0",
+        "ARRIVED_DAY 2 returned_mayor:0",
+        "ARRIVED_DAY 3 war_letter:0",
+        "ARRIVED_DAY 4 maya_truth:0",
+        "ARRIVED_DAY 5 dog_gift:0"
+      ],
+      "routes": [
+        "ROUTE theo:0 talk record_store",
+        "ROUTE theo:1 inspect post_office",
+        "ROUTE theo:3 talk record_store",
+        "ROUTE radio:0 talk chess_stall",
+        "ROUTE radio:1 inspect post_office",
+        "ROUTE radio:3 talk chess_stall",
+        "ROUTE somewhere:0 write post_office"
+      ],
+      "after_credits_sha256": "e546a87ceeeacd5d8cfcb5c061a77472f692d985a7fdd0626e344acf9ddef9e6"
+    }
+  },
+  "screenshots": {
+    "before.png": {
+      "source": "r1/step-022",
+      "sha256": "c40711fb533579a8df2fd1e6b612e1b9324d5e7683a19774e571398aac21967c"
+    },
+    "resume.png": {
+      "source": "r2/step-004",
+      "sha256": "8281d6b5b88325cc41b7a972d9d799a20a8c35ec6eae1344bb1a1b257de65898"
+    },
+    "after.png": {
+      "source": "trialZH/theo-all-rejected",
+      "sha256": "c69d2af1b5f5b8214b452ca0fdfb807a4d3c4747db3cc72c9c6765d84419517b"
+    },
+    "map.png": {
+      "source": "trialZH/map-cancelled",
+      "sha256": "6247e930590bd2bf71768e3e9d026ea358e36b44245f72f5c7277e3fc87977e0"
+    },
+    "box.png": {
+      "source": "trialEN/radio-mismatch",
+      "sha256": "dfb9309c936153c5f2a0ab3cefc58cbcb7835fe35c1028887a09e22f61c138bf"
+    }
+  }
+}

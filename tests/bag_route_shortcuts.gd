@@ -133,7 +133,9 @@ func run()->void:
     host._close()
     await compare(4,"old_quarrel","visible")
     print("BAG_ROUTES checks=",checks," failures=",errors.size())
-    host.sound.shutdown()
-    host.queue_free()
-    await process_frame
-    quit(0 if errors.is_empty() else 1)
+    if errors.is_empty():
+        # Use the game's save and audio shutdown instead of freeing the host mid-mix.
+        host._close_window_after_save()
+        await create_timer(5.0).timeout
+        push_error("Closing the post office did not finish")
+    quit(1)
