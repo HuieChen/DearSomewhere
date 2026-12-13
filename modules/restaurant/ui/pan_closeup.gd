@@ -5,6 +5,7 @@ const BACKGROUND := "res://modules/restaurant/assets/pan_above.png"
 const Plate = preload("res://modules/restaurant/ui/plating_canvas.gd")
 const Pan = preload("res://modules/restaurant/world/pan_geometry.gd")
 const Art = preload("res://modules/restaurant/assets/truck_art.gd")
+const Reactions = preload("res://modules/restaurant/world/cooking_reactions.gd")
 const CENTER := Vector2(791,436)
 const RIM := 349.0
 var game: Node
@@ -247,6 +248,11 @@ func _draw() -> void:
 		var outline: PackedVector2Array = record.outline
 		if outline.size()<4: continue
 		outline.resize(outline.size()-1)
+		if game.world.pan.water_ml < 12.0 and record.body.get("turning") != true:
+			var at: Vector2 = record.art.position + Vector2(0,11)
+			var room := RIM - CENTER.distance_to(at)
+			var spread := minf(room,clampf(float(record.body.get_meta("cut_radius",22.0))*2.1,18.0,63.0))
+			Reactions.draw_food_juices(self,record.body,at,Vector2(spread,spread*.42))
 		draw_set_transform(record.art.position+Vector2(3,6),record.art.rotation,record.art.scale)
 		draw_colored_polygon(outline,Color(.07,.04,.02,.13))
 	draw_set_transform(Vector2.ZERO)

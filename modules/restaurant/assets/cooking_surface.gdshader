@@ -6,6 +6,7 @@ uniform float charred : hint_range(0.0, 1.0) = 0.0;
 uniform int food_profile = 0;
 uniform float softened = 0.0;
 uniform float retained_moisture = 0.0;
+uniform float juice_amount = 0.0;
 uniform vec4 film_color : source_color = vec4(0.7,0.2,0.1,1.0);
 uniform float film_amount = 0.0;
 uniform float film_spread = 0.0;
@@ -50,6 +51,12 @@ void fragment() {
 		// Carrot tops wilt to olive while the root keeps its amber flesh.
 		float leaf = smoothstep(-0.06,0.06,source.g-source.r) * smoothstep(0.07,0.24,source.g-source.b);
 		done = mix(done, vec3(0.37,0.36,0.13)*(0.45+luminance*0.72),leaf);
+	} else if (food_profile == 6) {
+		// Soft onion loses its chalky face, while the curved layers keep their grain.
+		done = mix(source.rgb * vec3(0.95,0.87,0.66), vec3(0.81,0.62,0.37)*(0.39+luminance*0.78),0.55);
+	} else if (food_profile == 7) {
+		// Stewed tomato and blistered pepper keep their original pigment.
+		done = source.rgb * vec3(0.88,0.70,0.48) + luminance * vec3(0.13,0.065,0.032);
 	} else {
 		done = source.rgb * vec3(1.02, 0.89, 0.70);
 	}
@@ -57,12 +64,17 @@ void fragment() {
 	// Stable uneven contact browning. UV follows each original ingredient,
 	// including the same surface clipped into independently simulated slices.
 	float toast = smoothstep(0.2, 0.8, contact_patch(UV * 12.0));
+	float dry_grain = contact_patch(UV * vec2(39.0,31.0) + vec2(9.0,4.0));
+	float edge_sear = smoothstep(0.59,0.87,contact_patch(UV*vec2(8.0,11.0)));
+	pigment = mix(pigment,pigment * vec3(0.73,0.58,0.46),cooked * edge_sear * (0.22 + 0.42*dry_grain));
 	if (food_profile >= 3) {
 		float glaze = smoothstep(0.45, 0.85, contact_patch(UV * vec2(16.0, 29.0)));
 		float wet = cooked * retained_moisture * (0.35+softened);
 		// Moist highlights follow the food UV, including after lifting and plating.
 		float sheen = smoothstep(0.56,0.81,contact_patch(UV*vec2(7.0,31.0)+vec2(12.0,-4.0)));
 		pigment += vec3(0.22,0.17,0.095)*wet*(0.30*glaze+0.46*sheen);
+		float ridges = smoothstep(0.67,0.83,contact_patch(UV * vec2(10.0,38.0)));
+		pigment = mix(pigment,vec3(1.0,0.86,0.61),juice_amount * (0.15*sheen+0.28*ridges));
 	}
 	pigment = mix(pigment, pigment * vec3(0.57, 0.34, 0.16), browned * (0.3 + 0.5 * toast));
 	pigment = mix(pigment, vec3(0.12, 0.09, 0.065) * (0.65 + luminance * 0.4), charred * (0.6 + 0.4 * toast));
