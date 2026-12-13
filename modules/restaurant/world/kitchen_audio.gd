@@ -127,7 +127,7 @@ func _cooking_bed(world: Node2D) -> Dictionary:
 	var food_mass := 0.0
 	for body in world._foods.get_children():
 		if body.is_queued_for_deletion() or not body.get_meta("enrolled", false) or body.get_meta("plated", false) or body.get_meta("is_container", false): continue
-		if not world.pan.contains(body.position): continue
+		if not world.pan.contains_food(body): continue
 		var reaction: Dictionary = world.reactions.activity(body)
 		simmer = maxf(simmer, float(reaction.sauce))
 		for state in [body.get_meta("liquid_state", {}), body.get_meta("surface_sauce", {})]:
@@ -279,7 +279,7 @@ func play_food_stir(body: RigidBody2D, utensil_kind: String, travel: float = 20.
 func food_stir_profile(body: RigidBody2D) -> String:
 	var definition: Dictionary = body.get_meta("definition", {})
 	var world = get_parent()
-	if world.pan.contains(body.position) and world.pan.water_ml >= 80.0: return "stir_water"
+	if world.pan.contains_food(body) and world.pan.water_ml >= 80.0: return "stir_water"
 	if body.has_meta("liquid_state") or float(body.get_meta("surface_sauce", {}).get("volume_ml", 0.0)) > 1.0: return "stir_sauce"
 	var state: Dictionary = body.get_meta("thermal", {})
 	var soft := maxf(float(body.get_meta("softness", 0.0)), float(state.get("softness", 0.0)))
@@ -304,7 +304,7 @@ func play_food_drop(body: RigidBody2D, on_wood := false) -> void:
 	if not is_instance_valid(body): return
 	var world = get_parent()
 	# The waterline has already played this impact with its visible ripple.
-	if world.pan.water_ml > 0.0 and world.pan.contains(body.position) and world._time - float(body.get_meta("last_water_impact", -10.0)) < .25:
+	if world.pan.water_ml > 0.0 and world.pan.contains_food(body) and world._time - float(body.get_meta("last_water_impact", -10.0)) < .25:
 		return
 	var p := preload("res://modules/restaurant/domain/material_response.gd").profile(body.get_meta("definition", {}))
 	var speed := maxf(body.linear_velocity.length(), float(body.get("impact_speed")))
@@ -320,7 +320,7 @@ func play_food_drop(body: RigidBody2D, on_wood := false) -> void:
 	var bank := str(p.impact_bank)
 	if body.get_meta("dispensed", false):
 		bank = "drop_dry" if body.get_meta("dispense_mode", "") == "powder" else "drop"
-	var in_pan: bool = world.pan.contains(body.position) and not body.get_meta("plated", false)
+	var in_pan: bool = world.pan.contains_food(body) and not body.get_meta("plated", false)
 	if in_pan and not body.get_meta("is_container", false):
 		if world.pan.water_ml >= 80.0: bank = "wet_drop"
 		elif body.has_meta("liquid_state") and _composition_amount(body.get_meta("liquid_state"), OILS) > 0.01: bank = "oil_contact"

@@ -99,7 +99,7 @@ var residue = preload("res://modules/restaurant/world/pan_residue.gd").new()
 
 func is_empty_for_cleaning() -> bool:
 	for body in world._foods.get_children():
-		if not body.is_queued_for_deletion() and not body.get_meta("plated", false) and (body.get_meta("enrolled", false) or body.get_meta("pending", false)) and contains(body.position): return false
+		if not body.is_queued_for_deletion() and not body.get_meta("plated", false) and (body.get_meta("enrolled", false) or body.get_meta("pending", false)) and contains_food(body): return false
 	return true
 
 func _ready() -> void :
@@ -331,6 +331,12 @@ func contains(p: Vector2) -> bool:
 	if point.y >= Interior.position.y or not world.backdrop_context.get("food_truck",false): return false
 	const Mouth = preload("res://modules/restaurant/world/pan_geometry.gd")
 	return ((point - Mouth.CENTER) / Mouth.RADIUS).length_squared() <= 1.0
+
+# A point (cursor, tap) has no thickness. An ingredient can straddle the
+# back rim and rest on a registered piece even when its centre is above it.
+func contains_food(body: Node2D) -> bool:
+	if contains(body.position): return true
+	return world.backdrop_context.get("food_truck",false) and body is RigidBody2D and world._on_top_of_pan_food(body)
 
 func can_grab(p: Vector2) -> bool:
 	# Loose utensils are painted in front of the pan. Give their actual opaque
@@ -596,11 +602,11 @@ func _physics_process(delta: float) -> void:
 		if active and _toss_sound_left <= 0.0 and food.get_meta("enrolled", false) and food.linear_velocity.y - rigid.linear_velocity.y < -70.0 and food.get_contact_count() == 0:
 			world.audio.play_effect("toss", clampf(absf(food.linear_velocity.y-rigid.linear_velocity.y)/280.0, 0.2, 0.8))
 			_toss_sound_left = 0.4
-		if food.get_meta("enrolled",false) and not contains(food.position) and absf(angle)>0.3: food.set_meta("poured",true)
+		if food.get_meta("enrolled",false) and not contains_food(food) and absf(angle)>0.3: food.set_meta("poured",true)
 
 func _carry_contact(food: RigidBody2D) -> void:
 	if food.freeze or food == world._held or not food.get_meta("enrolled", false): return
-	if not contains(food.position) or world.utensil_holds(food) or food.get("turning") == true: return
+	if not contains_food(food) or world.utensil_holds(food) or food.get("turning") == true: return
 	if food.get_contact_count() == 0: return
 	# The ingredient's material drag models resistance inside the vessel.
 	# Godot applies it against the room, so a light mushroom used to slow
@@ -687,7 +693,7 @@ func _land() -> void:
 	falling = false
 
 func is_carrying(body: Node) -> bool:
-	return (active or falling or placing) and is_instance_valid(body) and contains(body.position) and body.get_meta("enrolled",false)
+	return (active or falling or placing) and is_instance_valid(body) and contains_food(body) and body.get_meta("enrolled",false)
 
 func transporting() -> bool:
 	return active or falling or placing

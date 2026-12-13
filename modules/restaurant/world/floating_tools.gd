@@ -36,7 +36,7 @@ func _process(_delta: float) -> void :
 		# Hand off to the world only at the worktop or actual pan mouth.
 		for body in world._foods.get_children():
 			if body == world._held or body.is_queued_for_deletion() or body.get_meta("egg_cracking", false) or body.get_meta("plated", false): continue
-			if body.get("turning") == true or world.blade_beneath(body) or body.get_meta("batch_carried", false) or (body.position.y < 620.0 and not world.pan.contains(body.position)):
+			if body.get("turning") == true or world.blade_beneath(body) or body.get_meta("batch_carried", false) or (body.position.y < 620.0 and not world.pan.contains_food(body)):
 				var art: Node2D = body.get_node_or_null("FoodArt")
 				if art: wanted.append(art)
 		# At the sink the spout must remain in front of the back rim, even

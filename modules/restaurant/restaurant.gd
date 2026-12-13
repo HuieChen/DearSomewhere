@@ -222,7 +222,7 @@ func _process(delta: float) -> void :
 		for item in session.dish:
 			var food = _food_by_physics.get(int(item.get("physics_id", 0)))
 			if is_instance_valid(food):
-				item["off_heat"] = food.get_meta("plated", false) or not world.pan.contains(food.position)
+				item["off_heat"] = food.get_meta("plated", false) or not world.pan.contains_food(food)
 				world.synchronize_body_state(food, item)
 		session.tick(delta)
 	if session.phase == "closed" and not _result_emitted:

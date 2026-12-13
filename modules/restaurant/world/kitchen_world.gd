@@ -561,7 +561,7 @@ func _physics_process(_delta: float) -> void :
 		if body.get_meta("poured", false) and not utensil_holds(body) and not pan.contains(body.position) and plate.hits(body.position):
 			_land_on_plate(body)
 		elif body.get_meta("enrolled", false):
-			if not pan.contains(body.position):
+			if not pan.contains_food(body):
 				_on_pan_exited(body)
 			elif body.has_meta("rim_departure"):
 				body.remove_meta("rim_departure")
@@ -570,10 +570,24 @@ func _physics_process(_delta: float) -> void :
 # to rest on cut pieces above it. Require actual support inside this pan, so
 # passing over the pile, carrying a spoonful and serving remain distinct.
 func _on_top_of_pan_food(body: RigidBody2D) -> bool:
-	if body.freeze or not body.contact_monitor or body.get_contact_count() == 0: return false
-	if not pan.contains(body.position) or utensil_holds(body): return false
+	if body == _held or body.freeze or not body.contact_monitor or body.get_contact_count() == 0: return false
+	if body.get_meta("plated",false) or utensil_holds(body): return false
 	if body.get_meta("batch_carried", false) or body.get_meta("is_container", false): return false
 	var here: Vector2 = pan.local_point(body.position)
+	if not pan.contains(body.position):
+		const Mouth = preload("res://modules/restaurant/world/pan_geometry.gd")
+		if here.y >= Mouth.CENTER.y or absf(here.x - Mouth.CENTER.x) >= Mouth.RADIUS.x: return false
+		# Require real overlap with the opening as well as support from below.
+		# Use the same heat-scaled outline as the cut and departure checks.
+		var pose: Transform2D = pan.transform_pan().affine_inverse() * body.transform
+		var deform: Vector2 = body.get_meta("thermal_shape",Vector2.ONE)
+		var inside := false
+		for vertex: Vector2 in body.get_meta("fragment_polygon",PackedVector2Array()):
+			var edge := pose * (vertex * deform)
+			if ((edge - Mouth.CENTER) / Mouth.RADIUS).length_squared() <= 1.0:
+				inside = true
+				break
+		if not inside: return false
 	for lower in body.get_colliding_bodies():
 		if not is_instance_valid(lower) or lower.get_parent() != _foods or lower.is_queued_for_deletion(): continue
 		if not lower.get_meta("enrolled", false) or lower.get_meta("container_location", "") != "pan": continue
@@ -1009,7 +1023,7 @@ func _update_food_depth() -> void:
 		if body.get_meta("overflow", false): body.z_index = 6
 		elif body.get_meta("on_board",false) and backdrop_context.get("food_truck",false): body.z_index = -2
 		elif body.get_meta("plated", false): body.z_index = 0 if body.has_meta("liquid_state") else 1
-		elif pan.contains(body.position): body.z_index = 0 if body.has_meta("liquid_state") else 1
+		elif pan.contains_food(body): body.z_index = 0 if body.has_meta("liquid_state") else 1
 		else: body.z_index = 6 if body.position.y > pan.point(Vector2(810, 617)).y else 1
 
 func begin_food_drag(pointer: Vector2, from_storage: = false, single_slice: bool = Input.is_key_pressed(KEY_SHIFT)) -> void :
@@ -1405,7 +1419,7 @@ func _on_pan_entered(body: Node2D) -> void :
 	if body.is_queued_for_deletion(): return
 	# The leading edge of a falling slice may brush the sensor a tick before
 	# its centre crosses the rim. The overlap loop admits it once inside.
-	if backdrop_context.get("food_truck", false) and not pan.contains(body.position): return
+	if backdrop_context.get("food_truck", false) and not pan.contains_food(body): return
 	if body.get_meta("batch_carried", false) or body.get_meta("egg_cracking", false): return
 	if body.get_meta("overflow", false): return
 	if body is RigidBody2D and body != _held and bool(body.get_meta("is_container", false)):
@@ -1425,7 +1439,7 @@ func _on_pan_exited(body: Node2D) -> void :
 	# signals can arrive while a carried body still has its previous pose.
 	# Recheck once transport settles; a genuinely spilled body is removed then.
 	if pan.transporting() and not bool(body.get_meta("poured", false)): return
-	if pan.contains(body.position): return
+	if pan.contains_food(body): return
 	if body is RigidBody2D and utensil_holds(body):
 		body.set_meta("container_location", "spatula" if blade_supports(body) else "spoon")
 		return

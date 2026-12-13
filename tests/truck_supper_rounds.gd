@@ -179,7 +179,7 @@ func sample_food() -> void:
 		if not traveled.has(id):
 			flight.flight_min_y = minf(flight.flight_min_y,p.y)
 			flight.fastest_up = maxf(flight.fastest_up,pan.rigid.linear_velocity.y-food.linear_velocity.y)
-			if not food.get_meta("enrolled",false) or not pan.contains(food.position): continue
+			if not food.get_meta("enrolled",false) or not pan.contains_food(food): continue
 			traveled[id] = {"x":[p.x,p.x],"y":[p.y,p.y],"first_tick":frames_observed,"max_side_speed":0.0}
 		var stats: Dictionary = traveled[id]
 		stats.x[0] = minf(stats.x[0],p.x)
@@ -235,6 +235,17 @@ func prepare_carrot() -> bool:
 	if not require(w._knife_held,"grip the visible handle"):return false
 	var aim: Vector2 = food.position + start - w.to_local(knife.to_global(knife.BLADE_MID))
 	var travel := Vector2(0,68).rotated(knife.rotation)
+	# On the left of the board the carrot can settle lengthwise along the
+	# blade. Start and end beyond both edges, just as the visible guide does.
+	if variant_id == 4:
+		var axis := travel.normalized()
+		var chord: PackedVector2Array = w._knife_chord(food, food.position - axis*160, food.position + axis*160)
+		if not require(chord.size()==2,"both edges of the long cut are visible"): return false
+		var back := food.position.distance_to(chord[0])
+		var front := food.position.distance_to(chord[1])
+		travel = axis * maxf(travel.length(),maxf(back,front)+5.0)
+		report["blade_travel"] = {"back":back, "front":front, "reach":travel.length()}
+		print("BLADE ",report["blade_travel"])
 	var weight := food.mass
 	await swipe(start,aim-travel,12)
 	await swipe(aim-travel,aim+travel,10)
@@ -386,7 +397,14 @@ func settled(label: String) -> bool:
 	var contained := 0
 	for part in w._foods.get_children():
 		positions.append(str(pan.local_point(part.position)))
-		if pan.contains(part.position) and part.get_meta("enrolled",false): contained += 1
+		if pan.contains_food(part) and part.get_meta("enrolled",false):
+			contained += 1
+			if not pan.contains(part.position):
+				var supported := false
+				for lower in part.get_colliding_bodies():
+					if lower.get_parent()==w._foods and lower.get_meta("enrolled",false) and pan.contains(lower.position) and lower.position.y>part.position.y:
+						supported = true
+				check(supported,"food crossing the lip is physically supported inside the pan")
 	report[label] = {"hand_ticks":held_ticks, "entry_ticks":elapsed,"landed":contained, "points":positions}
 	print("LAND ",label," ",report[label])
 	await capture_pan(label)
@@ -478,7 +496,7 @@ func cook() -> bool:
 	if not require(not game.session.heating and int(game.session.plate().raw_count)==0, "cooked and dial off"): return false
 	var finished := 0
 	for piece in w._foods.get_children():
-		if released.has(piece.get_instance_id()) and pan.contains(piece.position) and piece.get_meta("enrolled",false): finished+=1
+		if released.has(piece.get_instance_id()) and pan.contains_food(piece) and piece.get_meta("enrolled",false): finished+=1
 	print("READY ", finished," heat_seconds=",elapsed," escapes=",first_escape)
 	check(first_escape.is_empty(), "no registered piece crosses the side or bottom of the pan")
 	return require(finished==released.size() and traveled.size()==finished and game.session.dish.size()==finished,"all the same pieces still present")

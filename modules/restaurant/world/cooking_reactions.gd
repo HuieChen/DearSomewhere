@@ -69,7 +69,7 @@ func _step(dt: float) -> void:
 		if not body.get_meta("enrolled",false) and not body.has_meta("thermal"): continue
 		var state := ensure_state(body)
 		var definition: Dictionary = body.get_meta("definition",{})
-		var in_pan: bool = body!=world._held and body.get_meta("enrolled",false) and not body.get_meta("plated",false) and world.pan.contains(body.position)
+		var in_pan: bool = body!=world._held and body.get_meta("enrolled",false) and not body.get_meta("plated",false) and world.pan.contains_food(body)
 		var wet: bool = in_pan and world.pan.water_ml>=80.0
 		# Exact thermal equilibrium does no work. Preserve live state and resume
 		# immediately when metal, water or neighbours become warm.
@@ -250,7 +250,7 @@ func coat_phase(source: RigidBody2D,food: RigidBody2D,requested: float) -> float
 	return moved*1000.0
 
 func stir(body: RigidBody2D, distance: float, lift: bool) -> void:
-	if world.pan.contains(body.position): world.pan.medium.stir(distance)
+	if world.pan.contains_food(body): world.pan.medium.stir(distance)
 	var state := ensure_state(body)
 	Thermal.stir(state,clampf(distance/160.0,0.05,0.7),lift)
 	var coating: Dictionary = body.get_meta("surface_sauce",{})
@@ -261,7 +261,7 @@ func stir(body: RigidBody2D, distance: float, lift: bool) -> void:
 
 func activity(body: RigidBody2D) -> Dictionary:
 	var s: Dictionary = body.get_meta("thermal",{})
-	if s.is_empty() or not world.pan.contains(body.position) or body.get_meta("plated",false): return {"fry":0.0,"sauce":0.0}
+	if s.is_empty() or not world.pan.contains_food(body) or body.get_meta("plated",false): return {"fry":0.0,"sauce":0.0}
 	var temperature := maxf(float(s.faces_c[0]),float(s.faces_c[1]))
 	var film: Dictionary = body.get_meta("surface_sauce",{})
 	var mixture: Dictionary = film.get("composition_ml",{})
