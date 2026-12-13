@@ -110,6 +110,8 @@ func configure(event_id: String, index: int, words: String, tr_text: Callable, s
     if closing_carton:
         source_rect = PACKED_SOURCE
         target_rect = PACKED_DEST
+    if dispatching and parcel:
+        target_rect.position.x -= 42
     if postage:
         source_rect = Rect2(SOURCE.get_center() - Vector2(35, 35), Vector2(70, 70))
     if event_id=="rae":
@@ -138,7 +140,7 @@ func configure(event_id: String, index: int, words: String, tr_text: Callable, s
         receiver = _render(self, receiver_role, target_rect)
         if dispatching:
             var drop_size := Vector2(376,176) if parcel else Vector2(248,58)
-            target_rect = Rect2(DEST.get_center()-drop_size*.5,drop_size)
+            target_rect = Rect2(target_rect.get_center()-drop_size*.5,drop_size)
         if boxing:
             envelope_bounds=Rect2(target_rect.position+Vector2(49,74),target_rect.size-Vector2(98,146))
             target_rect=envelope_bounds
@@ -574,8 +576,8 @@ func _render(parent: Control, role: String, frame: Rect2) -> Control:
             GiftCarton.place(art,box,packing_step if writer=="dog_gift" else 0,role=="lid")
         "outbox","dispatch_tray":
             var parcel := role=="dispatch_tray"
-            var outside := Vector2(408,208) if parcel else Vector2(272,92)
-            var inside := Vector2(372,162) if parcel else Vector2(224,30)
+            var outside := Vector2(408,230) if parcel else Vector2(272,108)
+            var inside := Vector2(368,151) if parcel else Vector2(224,28)
             var tray := UI.panel(art,Rect2(mid-outside*.5,outside),Color("8f6041"))
             var rim := UI.style(Color("8f6041"),Color("614534"),6)
             rim.shadow_color = Color(0.18,0.11,0.08,0.35)
@@ -583,13 +585,18 @@ func _render(parent: Control, role: String, frame: Rect2) -> Control:
             rim.shadow_offset = Vector2(0,5)
             tray.add_theme_stylebox_override("panel",rim)
             tray.mouse_filter = MOUSE_FILTER_IGNORE
-            var slit := UI.panel(art,Rect2(mid-inside*.5,inside),Color("584132") if parcel else Color("352823"))
-            slit.add_theme_stylebox_override("panel",UI.style(Color("352823"),Color("634731"),4))
+            var opening := mid-inside*.5+Vector2(0,9)
+            var recess := Color("634631") if parcel else Color("352823")
+            var slit := UI.panel(art,Rect2(opening,inside),recess)
+            slit.add_theme_stylebox_override("panel",UI.style(recess,Color("634731"),4))
             slit.mouse_filter = MOUSE_FILTER_IGNORE
-            _strip(art,mid+Vector2(-inside.x*.5,inside.y*.5+1),Vector2(inside.x,3),Color("c08b5b"))
+            _strip(art,opening,Vector2(inside.x,10 if parcel else 5),Color("473021"))
+            _strip(art,opening+Vector2(0,inside.y),Vector2(inside.x,3),Color("c08b5b"))
             if dispatching:
+                var plate := Rect2(mid.x-92,mid.y-outside.y*.5+7,184,30)
+                UI.panel(art,plate,Color("bf9972")).mouse_filter=MOUSE_FILTER_IGNORE
                 var label := UI.label(art,localized.call("待运包裹","Outgoing parcels") if parcel else localized.call("发信格","Outgoing mail"),
-                    Rect2(mid+Vector2(-outside.x*.5,-outside.y*.5-32),Vector2(outside.x,30)),22,Color("fff1cf"))
+                    plate,19,Color("41291d"))
                 label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
                 label.mouse_filter=MOUSE_FILTER_IGNORE
         "stamp","tag":
