@@ -87,9 +87,9 @@ func _slide_under(tool, head: Vector2, aim: Vector2) -> void:
 		_passing.append(food)
 
 func step(tool, dt: float) -> void:
-	_restore_contacts(tool)
 	var w = tool.world
 	if not tool.active or not w.controls_enabled or w.lid.covered or w.pan.active:
+		_restore_contacts(tool)
 		release(tool)
 		return
 	var head: Vector2 = w.to_local(tool.rigid.to_global(EDGE))
@@ -97,6 +97,20 @@ func step(tool, dt: float) -> void:
 	var hand_delta := hand - _last_hand
 	_last_hand = hand
 	var aim: Vector2 = hand + (EDGE-tool.grip.local_anchor).rotated(tool.grip.target_angle)
+	# The wet spatula cannot scoop solids. Once the actual edge AND the
+	# requested edge clear the rear rim, its return stroke passes above the
+	# ingredients. A flat collision here used to rake tall slices out of the pan.
+	if not carrying and w.backdrop_context.get("food_truck",false) and w.pan.water_ml>=80.0:
+		const Mouth = preload("res://modules/restaurant/world/pan_geometry.gd")
+		var lip := Mouth.CENTER.y - Mouth.RADIUS.y
+		var local: Vector2 = w.pan.local_point(head)
+		if local.y < lip and w.pan.local_point(aim).y < lip and absf(local.x-Mouth.CENTER.x) < Mouth.RADIUS.x + 55:
+			for body in w._foods.get_children():
+				if body.get_meta("enrolled",false) and _eligible(w,body) and not _passing.has(body):
+					tool.rigid.add_collision_exception_with(body)
+					_passing.append(body)
+			return
+	_restore_contacts(tool)
 	if not is_instance_valid(food):
 		release(tool)
 		_slide_under(tool,head,aim)
