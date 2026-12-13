@@ -1,0 +1,48 @@
+{
+  "runtime": "155d3844b0e773376d0d53626b3d85e9066ca2d1",
+  "asset": "a1d09b554e463697a0667003f8e690194a71a753e09d40dae7203d7e9492a187",
+  "postal_records": {
+    "zh": [
+      "01   海滨步道上层平台",
+      "02   流动摊位　摊主收",
+      "03   塔罗店　店主收"
+    ],
+    "en": [
+      "01   Upper landing, Coast Walk",
+      "02   Mobile stall, attn. owner",
+      "03   Tarot shop, attn. owner"
+    ]
+  },
+  "dialogue_turns_by_day": {
+    "1": 53,
+    "2": 48,
+    "3": 53,
+    "4": 56,
+    "5": 28
+  },
+  "checked_packed_paths": [
+    "data/campaign/five_days.json",
+    "data/campaign/inspection_pages.json",
+    "scripts/campaign/campaign_paper.gd",
+    "scripts/campaign/claim_book.gd",
+    "scripts/campaign/claim_pickup.gd",
+    "scripts/campaign/closing_memories.gd",
+    "scripts/campaign/ending_flight.gd",
+    "scripts/campaign/envelope_trace.gd",
+    "scripts/campaign/five_day_campaign.gd",
+    "scripts/campaign/five_day_state.gd",
+    "scripts/campaign/grandma_notebook.gd",
+    "scripts/campaign/inspection_desk.gd",
+    "scripts/campaign/letter_handling.gd",
+    "scripts/campaign/letter_trail.gd",
+    "scripts/campaign/map_mail.gd",
+    "scripts/campaign/sealed_address_work.gd",
+    "scripts/rebuild/final_paper_map.gd",
+    "scripts/rebuild/final_playable.gd"
+  ],
+  "postal_art_changed": false,
+  "only_address_fields_and_sorting_notes_changed": true,
+  "old_phrases_in_active_overrides": 0,
+  "total_events": 31,
+  "total_inspections": 23
+}
