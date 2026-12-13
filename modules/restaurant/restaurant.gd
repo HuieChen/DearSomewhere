@@ -1169,7 +1169,7 @@ func _first_dish_step() -> String:
 				has_solids = true
 				if float(item.get("surface_sauce",{}).get("volume_ml",0.0)) > .001: seasoned = true
 		if truck and seasoned and not has_solids:
-			if session.heating: return "Turn down the heat until the food is ready." if english else "锅里只有调料，先关火，备好菜再煮。"
+			if session.heating: return "Just seasoning in the pan. Turn off the heat and prep the food." if english else "锅里只有调料，先关火，备好菜再煮。"
 			return "Add your ingredients before heating." if english else "调料下锅了。放入食材，再开火。"
 		if session.current_customer.get("brief_kind") == "fresh":
 			return _word("能生吃的菜可直接摆盘，少放酱。需要煮熟的先开火。")

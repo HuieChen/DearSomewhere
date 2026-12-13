@@ -132,6 +132,7 @@ func _process(dt: float) -> void:
 	_wet = clampf(w.pan.water_ml/300.0,0,1)
 	_steam = smoothstep(61.0,99.0,w.pan.water_heat)*minf(1.0,_wet*6)
 	var live := {}
+	var has_food := false
 	for body: RigidBody2D in w._foods.get_children():
 		if body.is_queued_for_deletion() or body.get_meta("plated",false) or body.get_meta("on_board",false): continue
 		var id := body.get_instance_id()
@@ -150,6 +151,7 @@ func _process(dt: float) -> void:
 		var record: Dictionary = pieces[id]
 		var face: Node2D = record.art
 		var liquid := body.has_meta("liquid_state")
+		if not liquid: has_food = true
 		if liquid:
 			face.set("overhead",true)
 			face.set("liquid_state",body.get_meta("liquid_state"))
@@ -190,6 +192,8 @@ func _process(dt: float) -> void:
 	hint.visible = not pieces.is_empty() or _wet>0.0 or offer_oil
 	if offer_oil:
 		hint.text = "Frying? Add oil first." if english else "煎菜先点「油盐调料」"
+	elif not has_food and not pieces.is_empty():
+		hint.text = "Back to add food" if english else "回到台面，放入食材"
 	elif pieces.is_empty():
 		hint.text = "Salt to taste" if english else "做汤可加少许海盐"
 	else:
@@ -216,7 +220,7 @@ func _free_depth(at: Vector2, hull: PackedVector2Array) -> float:
 		var shape := Transform2D(0,CENTER+target) * hull
 		var hits := 0
 		for other in pieces.values():
-			if not other.has("surface") or other.body.has_meta("liquid_state"): continue
+			if not other.has("surface") or not is_instance_valid(other.body) or other.body.has_meta("liquid_state"): continue
 			if not Geometry2D.intersect_polygons(shape,other.surface).is_empty():
 				hits += 1
 		if hits<fewest:
@@ -314,7 +318,7 @@ func _draw() -> void:
 	if game.world.pan.water_ml < 12.0:
 		for record in pieces.values():
 			var footprint: PackedVector2Array = record.surface
-			if footprint.is_empty() or record.body.get("turning") == true: continue
+			if footprint.is_empty() or not is_instance_valid(record.body) or record.body.get("turning") == true: continue
 			var bounds := Rect2(footprint[0], Vector2.ZERO)
 			for point in footprint: bounds = bounds.expand(point)
 			var at := Vector2(bounds.get_center().x, bounds.end.y - bounds.size.y*.08)
@@ -322,7 +326,7 @@ func _draw() -> void:
 			var width := minf(room, clampf(bounds.size.x*.38,12.0,64.0))
 			Reactions.draw_food_juices(self,record.body,at,Vector2(width,width*.32))
 	for record in pieces.values():
-		if record.body.has_meta("liquid_state"): continue
+		if not is_instance_valid(record.body) or record.body.has_meta("liquid_state"): continue
 		var outline: PackedVector2Array = record.outline
 		if outline.size()<4: continue
 		# Packed arrays are shared. Stripping a closing vertex from the live
