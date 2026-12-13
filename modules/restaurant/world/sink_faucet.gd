@@ -12,6 +12,9 @@ func _exit_tree() -> void:
 	if is_instance_valid(basin): basin.queue_free()
 # Native projected outline of the bowl, measured on the artist's 589 by 108 cutout.
 const BASIN_RECT := Rect2(207,717,405,75)
+# The contact plane lies inside the bowl. Leave room between the tap
+# and the water, and project only the lower wall behind the counter lip.
+const SINK_FLOOR_Y := 755.0
 const INTERIOR := [Vector2(190, 14), Vector2(567, 16), Vector2(486, 92), Vector2(35, 87)]
 const FLOOR := [Vector2(213, 70), Vector2(405, 72), Vector2(392, 83), Vector2(192, 81)]
 
@@ -60,7 +63,7 @@ func _draw_basin() -> void:
 		var t := .17+i*.19+sin(controller.world._time*1.7+i)*.02
 		basin.draw_line(left.lerp(right,t),left.lerp(right,t+.09),Color(.82,.9,.85,.15*fill),1.2,true)
 const HANDLE_RECT := Rect2(158, 593, 66, 52)
-const TRUCK_TAP := Rect2(402,681,64,65)
+const TRUCK_TAP := Rect2(385,644,104,35)
 const TRUCK_OUTLET := Vector2(450,720)
 
 func outlet() -> Vector2:
@@ -75,13 +78,16 @@ func can_rinse(center: Vector2, half_size: Vector2) -> bool:
 # The controls sit on the back strip, behind the rim of a docked pan.
 # Keep the old side targets as well, so a player reaching behind the pan can
 # still shut the water off. A click on the central stream is not a handle.
-const TAP_LEFT := Vector2(407, 685)
-const TAP_RIGHT := Vector2(470, 685)
+const TAP_LEFT := Vector2(407, 663)
+const TAP_RIGHT := Vector2(470, 663)
 
 func hits_handle(p: Vector2) -> bool:
 	if controller.world.backdrop_script == null: return HANDLE_RECT.has_point(p)
-	if Rect2(385, 670, 46, 35).has_point(p) or Rect2(440, 670, 49, 35).has_point(p): return true
-	if not (Rect2(385, 705, 46, 48).has_point(p) or Rect2(440, 705, 46, 48).has_point(p)): return false
+	if TRUCK_TAP.has_point(p): return p.x < 431.0 or p.x >= 440.0
+	# Retain the wider reach over an empty sink. Once the pot is seated,
+	# its contents and the visible stream must not act as faucet switches.
+	if not (Rect2(385, 679, 46, 74).has_point(p) or Rect2(440, 679, 46, 74).has_point(p)): return false
+	if controller.contains(p): return false
 	return controller.world._food_at(p) == null
 
 func _draw_truck_tap() -> void:
@@ -102,12 +108,16 @@ func _draw_truck_tap() -> void:
 		draw_set_transform_matrix(Transform2D(controller.faucet_amount * 0.44, Vector2(1.32,0.94), 0.0, anchor) * Transform2D(0.0,-pivot))
 		Contours.paint(self, tex, region)
 		draw_set_transform(Vector2.ZERO)
-	var origin := TRUCK_OUTLET - Vector2(51,52)
+	var origin := Vector2(TRUCK_OUTLET.x - 51, TAP_LEFT.y - 17)
 	draw_set_transform(origin,0,Vector2(1,.6))
 	Contours.paint(self, tex, Rect2i(0,0,64,21))
 	draw_set_transform(origin + Vector2(0,9),0,Vector2(1,.22))
 	Contours.paint(self, tex, Rect2i(20,19,21,47))
-	draw_set_transform(origin - Vector2(0,21),0,Vector2(1,1.74))
+	# Extend only the straight pipe between the fixed outlet and the arch.
+	# Preserve the painted thickness and the size of the two handles.
+	var neck := origin.y + 12.0
+	var length_scale := (TRUCK_OUTLET.y + 8.0 - neck) / 28.0
+	draw_set_transform(Vector2(origin.x,neck - 19.0 * length_scale),0,Vector2(1,length_scale))
 	Contours.paint(self, tex, Rect2i(42,19,20,28))
 	draw_set_transform(Vector2.ZERO)
 
