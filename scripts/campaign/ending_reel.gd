@@ -257,7 +257,7 @@ func _sky(file:String,tex:Texture2D)->void:
     material.set_shader_parameter("community_sky",family=="community")
     material.set_shader_parameter("clearance",done_masks[path])
     var period:=1 if file==NOON else (2 if file==Closing.DUSK else 0)
-    Birds.apply(material,family,period,period)
+    Birds.apply(material,family,period,period,true)
     material.set_shader_parameter("motion_strength",.83)
     breezes[file]=material
 
