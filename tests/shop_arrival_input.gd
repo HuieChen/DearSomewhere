@@ -18,7 +18,7 @@ func _initialize()->void:
 	if not patch.is_empty() and not ProjectSettings.load_resource_pack(patch,true):
 		quit(3)
 		return
-	create_timer(70.0).timeout.connect(func():push_error("Shop test timeout at "+tag);quit(8))
+	create_timer(118.0).timeout.connect(func():push_error("Shop test timeout at "+tag);quit(8))
 	run.call_deferred()
 
 func verify(ok:bool,label:String)->bool:
@@ -86,6 +86,80 @@ func read_foley(direction:String)->void:
 		clip.data=samples
 		verify(clip.save_to_wav(out+"/"+direction+".wav")==OK,"capture "+direction)
 
+func season_and_inspect(view:Control,day:int)->void:
+	var game = view.kitchen
+	var w = game.world
+	var lens = game.pan_closeup
+	var look:Button=game._pan_view_button
+	var season:Button=game._season_button
+	var id:String=["","oil","salt","pepper","soy_sauce","sesame_oil"][day]
+	var pan_id:int=w.pan.rigid.get_instance_id()
+	verify(look.is_visible_in_tree() and season.is_visible_in_tree(),"pan view and spices visible on arrival")
+	verify(not look.get_global_rect().intersects(season.get_global_rect()) and not season.get_global_rect().intersects(game.hud.get_node("KitchenActionDock").get_global_rect()),"independent bottom targets")
+	await click(look,view)
+	await create_timer(.24).timeout
+	if not verify(lens.visible and not game.session.heating,"visible button opens the actual pan without ignition"):return
+	await snap("inspect")
+	await click(lens.get_node("SeasonFromPan"),view)
+	await create_timer(.18).timeout
+	if not verify(game.modal.visible and game._modal_kind=="pantry" and not lens.visible and game._pantry_category=="seasoning","season from pan opens real stock"):return
+	var slot:Button=game._pantry_grid.get_node_or_null("Pantry_"+id)
+	if not verify(is_instance_valid(slot) and slot.get_index()<5,"common bottles on first shelf"):return
+	await snap("spices")
+	await click(slot,view)
+	await create_timer(.32).timeout
+	var bottle:RigidBody2D=w._held
+	if not verify(is_instance_valid(bottle) and bottle.get_meta("id")==id and not game._stock[id],"one physical container leaves stock"):return
+	var original:=float(bottle.get_meta("remaining_ml"))
+	var pan_point:Vector2=w.get_global_transform_with_canvas()*w.pan.point(Vector2(810,575))
+	var point:Vector2=view.container.get_global_transform_with_canvas()*view.viewport.get_final_transform()*pan_point
+	var motion:=InputEventMouseMotion.new()
+	motion.position=point
+	motion.global_position=point
+	root.push_input(motion,true)
+	await create_timer(.45).timeout
+	verify(is_equal_approx(original,bottle.get_meta("remaining_ml")),"hover consumes nothing")
+	for down:bool in [true,false]:
+		var press:=InputEventMouseButton.new()
+		press.button_index=MOUSE_BUTTON_LEFT
+		press.pressed=down
+		press.button_mask=MOUSE_BUTTON_MASK_LEFT if down else 0
+		press.position=point
+		press.global_position=point
+		root.push_input(press,true)
+		if down:
+			await create_timer(.38).timeout
+			await snap("pour")
+	var after:=float(bottle.get_meta("remaining_ml"))
+	await create_timer(.64).timeout
+	verify(after<original and after>0 and not w._squeezing and is_equal_approx(after,bottle.get_meta("remaining_ml")),"hold dispenses and release stops flow")
+	var poured:=0.0
+	var portions:=0
+	for body in w._foods.get_children():
+		if body.get_meta("id","")!=id or not body.get_meta("dispensed",false):continue
+		verify(body.get_meta("enrolled",false) and w.pan.contains_food(body),"seasoning physically settled in the pan")
+		poured+=float(body.get_meta("volume_ml",0.0))
+		portions+=1
+	print("SEASON ",id," before=",original," left=",after," pan=",poured," portions=",portions," dish=",game.session.dish.size())
+	verify(portions>0 and absf(poured-(original-after))<.01 and game.session.dish.size()==portions,"bottle, pan and meal agree")
+	await click(season,view)
+	await create_timer(.22).timeout
+	verify(not is_instance_valid(w._held) and game._stock_bodies.get(id)==bottle and game._stock[id],"put away without dropping a clone")
+	await click(look,view)
+	await create_timer(.26).timeout
+	verify(lens.visible and lens.pieces.size()==portions and w.pan.rigid.get_instance_id()==pan_id,"same live seasoning in top view")
+	await snap("seasoned")
+	await click(lens.back,view)
+	await create_timer(.21).timeout
+	await click(season,view)
+	await create_timer(.16).timeout
+	if not verify(game.modal.visible and game._pantry_category=="seasoning","counter spices opens the same shelf"):return
+	await click(game._pantry_grid.get_node("Pantry_"+id),view)
+	await create_timer(.24).timeout
+	verify(w._held==bottle and is_equal_approx(after,bottle.get_meta("remaining_ml")),"taking the bottle back preserves its identity and volume")
+	await click(season,view)
+	await create_timer(.18).timeout
+
 func visit(day:int,place:String,minute:int)->void:
 	tag="%d-%s-%d"%[day,place,minute]
 	print("AT ",tag)
@@ -142,6 +216,7 @@ func visit(day:int,place:String,minute:int)->void:
 		verify(guest.is_visible_in_tree() and guest.material.get_shader_parameter("window_backlight"),"guest visible under window light")
 		verify(guest.material.get_shader_parameter("room_tint")==painting.material.get_shader_parameter("room_tint"),"guest and window use the same hour")
 		await snap("counter")
+		await season_and_inspect(view,day)
 		if day==1:
 			var soap:Control=room.buttons.soap_smooth
 			var ribbon:Control=room.buttons.confetti
