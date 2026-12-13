@@ -96,7 +96,12 @@ func run()->void:
         verify(not node("CampaignFinish").disabled and editor.text.length()==2000,"deleting one character allows 2000")
         editor.clear()
         editor.insert_text_at_caret(message)
-        await settle(.83)
+        # The 800 ms timer starts an asynchronous write. Wait for this exact
+        # draft to be acknowledged before opening a second reader on the slot.
+        var deadline:=Time.get_ticks_msec()+4000
+        while j.work("somewhere").get("answer",{}).get("text","")!=message and Time.get_ticks_msec()<deadline:
+            await process_frame
+        verify(j.work("somewhere").get("answer",{}).get("text","")==message,"latest draft checkpoint acknowledged")
         verify(saved.load_journey() and saved.work("somewhere").get("answer",{}).get("text","")==message,"local draft reload")
         await click("ForMyself")
         await click("ForSomeone")
