@@ -860,6 +860,8 @@ func operate(journey,current:Dictionary,token:String,language:String,quarrel_cho
                     await shot("town-letter")
             if current.has("outbox_item"):
                 if not verify(journey.token()==token and node("LetterHandling")!=null,"preparing the mail leaves it on the counter"):return
+                var parcel_id:=token.get_slice(":",0)
+                await shot("outgoing-"+parcel_id)
                 await click("SequenceTarget")
                 verify(journey.token()==token,"an empty slot cannot send mail")
                 await click("SequenceAction")
@@ -867,6 +869,8 @@ func operate(journey,current:Dictionary,token:String,language:String,quarrel_cho
                 await settle(.58)
                 var sent:Dictionary=journey.state.events[token.get_slice(":",0)].choices.get(token.get_slice(":",1),{})
                 verify(sent.get("dispatched",false)==true and journey.token()!=token,"the physical outgoing slot commits exactly this item")
+                if sent.get("dispatched",false)==true and journey.token()!=token:
+                    print("DISPATCHED ",token," ",current.outbox_item)
         "order":
             await click("PeelStub")
             await click("Register_2")
@@ -1020,6 +1024,8 @@ func observe_end()->void:
         match film.phase:
             "lift":
                 if film.clock>4:mark="paper-flight"
+                elif film.clock>2.5:mark="paper-wings"
+                elif film.clock>1.0:mark="paper-crease"
             "memories":
                 if film.index>=0 and not images.has(film.index):
                     images[film.index]=true
@@ -1051,5 +1057,11 @@ func observe_end()->void:
                 elif node("ClosingCredits")!=null and node("ClosingCredits").position.y<320:mark="walk"
         if mark!="" and not seen.has(mark):
             seen[mark]=true
+            if mark=="studio":
+                var note:=node("TownOrigins") as Label
+                if verify(note!=null and note.is_visible_in_tree(),"production note appears at the end of the full journey"):
+                    verify(note.modulate.a>.99 and note.get_line_count()==2,"both lines are readable")
+                    verify(note.position.y+note.size.y<node("StudioCredit").position.y,"the two credits stay clear of each other")
+                    print("STUDIO_NOTE ",note.text.replace("\n"," "))
             print("WATCH_END ",mark," ",film.clock)
             await shot("reel-"+mark)
