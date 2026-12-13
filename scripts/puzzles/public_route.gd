@@ -68,10 +68,18 @@ func act(key:String,_at:Vector2,_drag:bool)->void:
     else:note(tr2("集市那栏少了职务，信封上还写着旧职务。","The market has no title on file. The envelope does."))
 
 func prompt()->String:
+    if d.get("title",false) and not d.get("number",false):
+        return tr2("职务圈好了。信上哪一处改过？","Title marked. Where was the address changed?")
+    if d.get("number",false) and not d.get("title",false):
+        return tr2("门牌圈好了。以前大家怎么称呼他？","Number marked. What did people call him then?")
     return tr2("两处都对得上的是哪一行？","Which row matches both marks?") if d.get("title",false) and d.get("number",false) else tr2("圈出左边抄件的两处线索，对照右页，保持信封完好。","Mark both details on the left. Compare the ledger without breaking the seal.")
 
 func hints()->Array:
-    return [prompt(),tr2("现行门牌和信上的划痕对不上。","A current number would not be crossed out."),tr2("旧门牌、旧职务。圈完两项，选树下棋摊。","Mark both details. The chess stall has the old number and former title.")]
+    if not d.get("number",false):
+        return [tr2("划掉的字也算线索。","A crossed-out detail still counts."),tr2("留意改过的门牌。","Look for a change of house number."),tr2("点左页被划掉的门牌。","Mark the crossed-out number on the left.")]
+    if not d.get("title",false):
+        return [tr2("除了住址，信封上还写着什么？","What else is on the envelope besides the address?"),tr2("找一句旧称呼。","Look for a former title."),tr2("点左页的旧职务。","Mark the former title on the left.")]
+    return [tr2("先排除少写了一项的那行。","Rule out the row with a missing entry."),tr2("现行门牌和信上的划痕对不上。","A current number would not be crossed out."),tr2("旧门牌、旧职务。圈完两项，选树下棋摊。","Mark both details. The chess stall has the old number and former title.")]
 
 func assist()->void:
     for key:String in CLUES:

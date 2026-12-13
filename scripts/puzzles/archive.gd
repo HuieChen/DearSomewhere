@@ -83,7 +83,9 @@ func prompt() -> String:
     match _next_move():
         "lamp":return tr2("书店的入库卡不见了，账页上还留着压痕。","The index card is gone. Something dented the paper underneath.")
         "stub":return tr2("账页上夹着半张回执。","Half a receipt is still clipped to the ledger.")
-        "book1","peel","open":return tr2("照着入库编号，找出重包过的书。","Which rewrapped book matches the ledger number?")
+        "peel":return tr2("这本书有一角翘起来了。","One corner of this jacket is loose.")
+        "open":return tr2("编号对上了。书里夹着什么？","The number matches. What’s tucked inside?")
+        "book1":return tr2("照着入库编号，找出重包过的书。","Which rewrapped book matches the ledger number?")
         "left","voucher":return tr2("看看封底里夹着什么。","Check the pockets inside the back cover.")
         "turn_l","turn_r","l","r":return tr2("在装订台翻正两张残票，沿着齿口拼好。","At the bench, turn the stubs face up and match their torn edges.")
         "unfold":return tr2("回到柜台，把折好的凭单展开。","Unfold the slip by the lamp at the counter.")
@@ -94,13 +96,17 @@ func prompt() -> String:
 func hints() -> Array:
     var move := _next_move()
     if move=="lamp":
-        return [prompt(),tr2("让光斜着落在压痕上。","Cast the light across the grooves."),tr2("把绿灯罩向左拉一小段，或轻点两次。","Pull the green shade left a little, or tap twice from upright.")]
-    if move in ["book1","peel","open"]:
-        return [tr2("缺了一角的书皮比下面的标签新。","One jacket is newer than its label."),tr2("核对字母和数字的顺序，有个数字被盖住了。","Check the letter and digit order. A digit is covered."),tr2("取出左起第二本，掀开纸角，核对 B-27 再翻开。","Take the second book, lift the corner, check B-27 and open it.")]
+        return [tr2("正上方的灯光把影子照没了。","Light from straight above hides the shadows."),tr2("让光斜着落在压痕上。","Cast the light across the grooves."),tr2("把绿灯罩向左拉一小段，或轻点两次。","Pull the green shade left a little, or tap twice from upright.")]
+    if move=="peel":
+        return [tr2("新书皮盖住了旧标签。","The new wrapper covers an older label."),tr2("顺着纸角往下看。","Check under the loose corner."),tr2("在装订台掀起书皮一角。","Lift the jacket corner at the bench.")]
+    if move=="open":
+        return [tr2("封底比封面厚一点。","The back cover looks thicker."),tr2("回执可能夹在书里。","A receipt might be tucked inside."),tr2("在装订台点这本书，翻到封底。","Tap the book on the bench to open the back cover.")]
+    if move=="book1":
+        return [tr2("缺了一角的书皮比下面的标签新。","One jacket is newer than its label."),tr2("核对字母和数字的顺序，有个数字被盖住了。","Check the letter and digit order. A digit is covered."),tr2("取出左起第二本，看看标签。","Take the second book from the left and check its label.")]
     if move in ["turn_l","turn_r","l","r"]:
         return [tr2("两半红章应该拼成一个圆。","Both red arcs make one circle."),tr2("点印有背面字样的残票翻面，纸齿要相对。","Tap a stub to turn it. The torn edges face each other."),tr2("把带编号的放左边，另一半放右边。也能先点票，再点下方夹角。","Number on the left, return mark on the right. Tap a stub and its slot.")]
     if move=="late":
-        return [prompt(),tr2("凭单下面一折写着场次。","Check the bottom fold for the show."),tr2("在账本左页选周四晚场。","Mark Thursday’s late show on the left page.")]
+        return [tr2("同一天的票，入场时间却不一样。","The tickets share a date but not a curtain time."),tr2("凭单下面一折写着场次。","Check the bottom fold for the show."),tr2("在账本左页选周四晚场。","Mark Thursday’s late show on the left page.")]
     var detail := {
         "stub":tr2("取下柜台账本右页的残票。","Take the torn slip from the right page."),
         "left":tr2("在装订台抽出封底露出齿口的残票。","At the bench, lift the jagged scrap inside the book."),
