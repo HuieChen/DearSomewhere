@@ -62,8 +62,11 @@ func run()->void:
 	await pointer(view,seat,"move")
 	await pointer(view,seat,"up")
 	var deadline:=Time.get_ticks_msec()+4800
-	while not lid.covered and Time.get_ticks_msec()<deadline:await physics_frame
-	check(lid.covered and lid.z_index>w.pan.pan_front.z_index,"lid settles on the rim")
+	while (lid.seating or not lid.covered) and Time.get_ticks_msec()<deadline:await physics_frame
+	await create_timer(.4).timeout
+	var offset:Vector2=lid.position-w.pan.point(PanShape.CENTER)
+	print("SEATED ",offset," gap=",lid.gap," contacts=",lid.rigid.get_contact_count())
+	check(lid.covered and lid.z_index>w.pan.pan_front.z_index and lid.rigid.get_colliding_bodies().has(w.pan.rigid) and offset.length()<8,"lid settles on the physical rim without a visible gap")
 	await shot_worktop("covered")
 	await pointer(view,frame*lid.to_global(Vector2(0,-32)),"down")
 	await pointer(view,frame*(lid.HOME-Vector2(0,115)),"move")

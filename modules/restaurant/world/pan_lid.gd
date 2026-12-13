@@ -108,6 +108,10 @@ func _ready() -> void:
 	_shape.shape.size = Vector2(RIM.x * 2.0,6)
 	# Side-view collision sits on the rear upper lip; painted dome projects below it.
 	_shape.position = Vector2(0,-25.0)
+	if world.backdrop_context.get("food_truck",false):
+		# The truck has taller side walls. Rest the underside of the steel
+		# edge on their tops, one projected radius behind the lid centre.
+		_shape.position.y = -RIM.y - _shape.shape.size.y * .5
 	rigid.add_child(_shape)
 	world.add_child(rigid)
 	rest_lid()
