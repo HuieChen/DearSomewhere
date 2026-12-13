@@ -33,7 +33,7 @@ func paint(target: Node2D) -> void:
 			_ellipse(target, center + Vector2(0, 2), Vector2(95, 25), broth)
 		return
 	var tex: = preload("res://modules/restaurant/assets/sprite_library.gd").gear(1)
-	if tex: target.draw_texture_rect(tex, Rect2(center - Vector2(123, 39), Vector2(246, 86)), false)
+	if tex: target.draw_texture_rect(tex, hit_rect(), false)
 
 func _ellipse(target: Node2D, at: Vector2, radius: Vector2, color: Color) -> void:
 	var polygon := PackedVector2Array()
@@ -69,7 +69,14 @@ func hits(point: Vector2) -> bool:
 	var pixel := Vector2i((point - rect.position) / rect.size * Vector2(plate_mask.get_size()))
 	return plate_mask.get_bitv(pixel)
 
-func hit_rect() -> Rect2: return Rect2(center - Vector2(123, 39), Vector2(246, 86))
+func hit_rect() -> Rect2:
+	if world.backdrop_context.get("food_truck",false) and str(world.plate_presentation.get("vessel","plate")) != "bowl":
+		# The truck's plate starts at x=107. Fit it to that space using the
+		# ceramic's own alpha mask for both rendering and pointer coordinates.
+		var extent := Vector2(plate_mask.get_size())
+		extent *= 214.0 / extent.x
+		return Rect2(center - extent * .5, extent)
+	return Rect2(center - Vector2(123, 39), Vector2(246, 86))
 func move_to(destination: Vector2) -> void :
 	var next: = destination.clamp(Vector2(130, 580), Vector2(1470, 738))
 	var delta: = next - center

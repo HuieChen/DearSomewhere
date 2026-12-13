@@ -48,8 +48,9 @@ func _draw() -> void:
 	draw_texture_rect(wood,Rect2(1423,698,177,117),false)
 	draw_rect(Rect2(1423,815,177,12),Color("dec096"))
 	draw_texture_rect(Art.texture("basin"),VIEW*Sink.BASIN_RECT,false)
-	draw_rect(Rect2(board.position+Vector2(12,14),board.size-Vector2(21,12)),shade)
-	draw_texture_rect(Art.texture("board"),board,false)
+	var plank := Art.texture("board")
+	draw_texture_rect(plank,Rect2(board.position+Vector2(0,3),board.size),false,shade)
+	draw_texture_rect(plank,board,false)
 
 func lid_shelf() -> Rect2:
 	var foot:Vector2=VIEW*room.kitchen.world.lid._stand.position
