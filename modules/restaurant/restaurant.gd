@@ -2489,7 +2489,11 @@ func _show_plating(review_before_serving := false) -> void :
 		tab.custom_minimum_size.y = 66 if bottom else 52
 		if bottom:tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		if tab.get_parent() == vessel_row:
-			tab.add_theme_stylebox_override("pressed", UI.label_stock(Color("bfdac6"), UI.ACTION_INSET))
+			UI.Fittings.dish_selector(tab, tab.get_index()==1)
+		elif tab.get_parent() == groups:
+			UI.Fittings.surface(tab,"paper",Color("fff0d2"),UI.ACTION_INSET)
+		elif bottom and tab != serve:
+			UI.Fittings.surface(tab,"ticket",Color("fff2d7"),UI.ACTION_INSET)
 	# The same layout may be edited after a warning (e.g. by adding hot broth).
 	# A previous confirmation must not apply to that new plate.
 	var refresh := func():

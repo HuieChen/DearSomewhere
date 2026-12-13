@@ -160,6 +160,14 @@ func run() -> void:
 		check(frame.encloses(tab.get_global_rect()),"on-screen plating action "+tab.text)
 		var ink := tab.get_theme_font("font").get_string_size(tab.text,HORIZONTAL_ALIGNMENT_LEFT,-1,tab.get_theme_font_size("font_size"))
 		check(ink.x <= tab.size.x-tab.get_theme_stylebox("normal").get_minimum_size().x+1,"no cropped plating tag "+tab.text)
+	var vessels:=0
+	for tab:Button in game.modal_body.find_children("*","Button",true,false):
+		if tab.is_visible_in_tree() and tab.button_group!=null and tab.toggle_mode:
+			var idle=tab.get_theme_stylebox("normal")
+			var chosen=tab.get_theme_stylebox("pressed")
+			check(idle is StyleBoxFlat and chosen is StyleBoxFlat and idle.content_margin_left>=49 and chosen.border_width_bottom>idle.border_width_bottom, "vessel icon fits beside its label and selection stays distinct")
+			vessels+=1
+	check(vessels==2,"one plate and one bowl selector")
 	await capture_pan("plating")
 	if not await hit_action(view,"拍照并交给顾客"):finish();return
 	await create_timer(.85).timeout

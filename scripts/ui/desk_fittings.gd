@@ -120,3 +120,38 @@ static func packing_strip(parent:Control,actions:Array[Button]) -> void:
 				strip.draw_line(Vector2(x,10),Vector2(x,50),Color("926f50a0"),1.5,true))
 	for action in actions:action.visibility_changed.connect(redraw)
 	redraw.call()
+
+# Plate and bowl tabs share the same control and focus geometry. The silhouette
+# stays visible on hover; the short dark stroke marks the actual vessel in use.
+static func dish_selector(button:Button,bowl:bool)->void:
+	for state:String in ["normal","hover","pressed","hover_pressed","disabled"]:
+		var active:=state in ["pressed","hover_pressed"]
+		var tint:=Color("c7dfca") if active else Color("fae9ca")
+		if state in ["hover","hover_pressed"]:tint=tint.lightened(.3)
+		var tab:=StyleBoxFlat.new()
+		tab.bg_color=tint
+		tab.corner_radius_top_left=19
+		tab.corner_radius_top_right=19
+		tab.border_width_bottom=5 if active else 2
+		tab.border_color=Color("407163") if active else Color("b89974")
+		tab.content_margin_left=49
+		tab.content_margin_right=10
+		tab.content_margin_top=3
+		tab.content_margin_bottom=5
+		button.add_theme_stylebox_override(state,tab)
+	button.draw.connect(func():
+		var pts:=PackedVector2Array()
+		var ink:=Color("425f54")
+		var y:=button.size.y*.5-2.0
+		for i in range(33):
+			var t:=TAU*i/32.0
+			pts.append(Vector2(30.0+16.0*cos(t),y+(-6.0 if bowl else -2.0)+4.0*sin(t)))
+		if bowl:
+			var foot:=PackedVector2Array([Vector2(14,y-6),Vector2(17,y+3),Vector2(23,y+9),Vector2(37,y+9),Vector2(43,y+3),Vector2(46,y-6)])
+			button.draw_colored_polygon(foot,Color("fffbec"))
+			button.draw_polyline(foot,ink,2.1,true)
+			button.draw_line(Vector2(23,y+12),Vector2(37,y+12),ink,2,true)
+		else:
+			button.draw_polyline(PackedVector2Array([Vector2(14,y-2),Vector2(21,y+5),Vector2(39,y+5),Vector2(46,y-2)]),ink,2,true)
+		button.draw_colored_polygon(pts,Color("fffbec"))
+		button.draw_polyline(pts,ink,2.0,true))
