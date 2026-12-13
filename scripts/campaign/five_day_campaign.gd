@@ -1327,8 +1327,41 @@ func _open_paper(current:Dictionary)->void:
     if journey.token()=="anonymous:0":
         host._map()
         return
+    var prints:Array[Texture2D]=[]
+    var last:bool=journey.token()=="somewhere:0"
+    var previous:bool=host.busy
+    if last:
+        if has_meta("opening_last_sheet"):return
+        set_meta("opening_last_sheet",true)
+        host.busy=true
+        prints=await Paper.prepare_last_sheet(get_tree(),journey.state)
+        remove_meta("opening_last_sheet")
+        if not is_inside_tree():return
+        host.busy=previous
+        if host._window_close_deferred and not previous:
+            host._close_window_after_save.call_deferred()
+            return
+        if journey.token()!="somewhere:0":return
     var paper:=Paper.new();host.modal=paper
-    UI.place(paper,host,Rect2(0,0,1600,900));paper.configure(self,current)
+    # Mount the sheet, type controls and photograph on separate frames.
+    # Expose them together, with the caret live on the first visible frame.
+    if last:
+        host.busy=true
+        paper.set_meta("mounting_letter",true)
+        paper.process_mode=Node.PROCESS_MODE_DISABLED
+        paper.hide()
+    UI.place(paper,host,Rect2(0,0,1600,900))
+    await paper.configure(self,current)
+    if last:
+        if not is_inside_tree():return
+        host.busy=previous
+        if is_instance_valid(paper) and host.modal==paper:
+            paper.remove_meta("mounting_letter")
+            paper.process_mode=Node.PROCESS_MODE_INHERIT
+            paper.show()
+            paper.editor.grab_focus()
+        if host._window_close_deferred and not previous:host._close_window_after_save.call_deferred()
+    prints.clear()
     if journey.token() in ["grandmother:3","last_letter:1"]:
         host.sound.play_emotional(paper)
 
@@ -2120,13 +2153,36 @@ func complete(expected:String,answer:Dictionary,place:String)->String:
     _after_committed_step(expected)
     return ""
 
-func _after_committed_step(expected:String)->void:
+func complete_last_letter(sheet:Control,answer:Dictionary,place:String)->String:
+    if not at(place) or place!="post_office":return "请回到这封信所对应的地点。"
+    var mode:=sheet.process_mode
+    sheet.process_mode=Node.PROCESS_MODE_DISABLED
+    host.busy=true
+    # Keep exploration and the final step in the same verified transaction.
+    # At this desk the checkpoint belongs to the post office, never the street.
+    var data:={"location":"post_office","room":host.post_office_room_index,
+        "view":host.view,"exploration":host.core.state.duplicate(true)}
+    var saved:bool=await journey.write_last_letter(get_tree(),"send",answer,data)
+    if not is_instance_valid(sheet) or not is_inside_tree():return "这一步已经变化，请重新查看。"
+    host.busy=false
+    sheet.process_mode=mode
+    if not saved:
+        if host._window_close_deferred:host._window_close_deferred=false
+        return journey.last_error if not journey.last_error.is_empty() else "暂时无法写入旅程记录。"
+    host._clear_save_problem()
+    _after_committed_step("somewhere:0",true)
+    return ""
+
+func _after_committed_step(expected:String,world_saved:=false)->void:
     var finished_event := expected.get_slice(":",0)
     var quiet_story:=finished_event in CLOSING_STORY_EVENTS or finished_event=="war_letter"
     if not quiet_story and expected!="grandmother:2":
         host.sound.play("paper")
     sync_time()
     if expected=="somewhere:0":
+        if world_saved:
+            host._close_last_shift()
+            return
         # submit() has saved the exact words and the pending flight. Keep
         # the second exploration checkpoint and stage teardown on their
         # own frames while the same letter is still visible and locked.

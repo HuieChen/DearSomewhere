@@ -46,10 +46,12 @@ const MATTE := 104.0
 const WALK := 21.0
 const LAST_LIGHT := 29.0
 
-static func prepare() -> void:
+static func prepare(tree:SceneTree) -> void:
 	for file in [DUSK,NIGHT]:
 		ResourceLoader.load_threaded_request(file,"Texture2D")
-	Walker.queue_walk()
+	# Share the existing courier job. It uploads at most one pose per
+	# frame, then renders the tiny material warm-up off screen.
+	Walker.prepare_street(tree)
 
 static func cancel_preparation() -> void:
 	for file in [DUSK,NIGHT]:
@@ -281,6 +283,7 @@ static func play(game,outgoing)->void:
 		stage.set_meta("score_gain",(1.0-black.modulate.a)*gain_on_entry)
 		if black.modulate.a>=.9999:break
 	black.modulate.a=1
+	outgoing.phase="black"
 	outgoing.flight.hide()
 	stage.remove_child(shot)
 	shot.queue_free()

@@ -285,7 +285,7 @@ func _close_window_after_save()->void:
 	if is_instance_valid(modal) and modal.has_method("wait_for_pending_save"):
 		await modal.wait_for_pending_save()
 		if not is_inside_tree() or _window_close_pending:return
-	if busy and view!="ending_still":
+	if busy and (view!="ending_still" or campaign.journey.landing_in_progress()):
 		_window_close_deferred=true
 		return
 	_window_close_deferred=false
@@ -584,14 +584,17 @@ func _close_last_shift() -> void:
 		letter.z_index=0
 		letter.process_mode=Node.PROCESS_MODE_DISABLED
 	UI.place(cinema,stage,Rect2(0,0,1600,900))
+	if _window_close_deferred:
+		_close_window_after_save.call_deferred()
+		return
 	await cinema.play(self,letter)
+	if not is_inside_tree() or view!="ending_still":return
+	if campaign.journey.state.get("flight_pending",false):
+		await campaign.journey.write_last_letter(get_tree(),"land")
+		if not is_inside_tree() or view!="ending_still":return
 	if is_instance_valid(cinema):
 		cinema.get_parent().remove_child(cinema)
 		cinema.queue_free()
-	if not is_inside_tree() or view!="ending_still":return
-	if campaign.journey.state.get("flight_pending",false):
-		campaign.journey.state.erase("flight_pending")
-		if not campaign.journey.save():campaign.journey.state.flight_pending=true
 	busy = false
 	if _window_close_deferred:
 		_close_window_after_save.call_deferred()

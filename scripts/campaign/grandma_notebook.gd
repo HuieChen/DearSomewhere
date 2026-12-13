@@ -471,7 +471,7 @@ func _render_page() -> void:
 	for side in 2:
 		var start := 0 if side == 0 else int(rule[0])
 		var end := int(rule[0]) if side == 0 else paragraphs.size()
-		_compose_leaf(side, paragraphs, start, end, int(rule[side + 2]), side == int(rule[1]), hand, english)
+		await _compose_leaf(side, paragraphs, start, end, int(rule[side + 2]), side == int(rule[1]), hand, english)
 	var number := UI.label(_leaf, "%02d" % (_page + 1), Rect2(995, 733, 80, 38), 25, NAV_INK)
 	number.name = "JournalPageNumber"
 	number.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -536,6 +536,9 @@ func _compose_leaf(side: int, paragraphs: Array, start: int, end: int, insert: i
 	while true:
 		measured = 0
 		for block in blocks:
+			# Only the invisible, non-interactive copy in the end reel
+			# can take its time. The real book stays synchronous on input.
+			if has_meta("reel_layout"):await get_tree().process_frame
 			var emphasis: bool = block.get_meta("emphasis")
 			block.add_theme_font_size_override("normal_font_size", font_size + (4 if emphasis else 0))
 			if emphasis and not (_page == 5 and side == 1):
