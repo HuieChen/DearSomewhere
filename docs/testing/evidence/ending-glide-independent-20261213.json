@@ -1,0 +1,336 @@
+{
+  "build": "e8c96cf93a151e2f6956b051c54a4d223d9efa09",
+  "delivery": [
+    6,
+    []
+  ],
+  "qa": [
+    239,
+    []
+  ],
+  "script-check": {
+    "scripts/campaign/ending_reel.gd": "49b188baea4dbf6c17eda8efe9eb7ecf0e47d3a1c931810328cca17d88338b2b",
+    "scripts/campaign/ending_flight.gd": "e03f7956026f806b469b16b303f4aaf5c78e414fc8578897ccc5feac0ef47af2",
+    "scripts/campaign/closing_memories.gd": "fd7d0aa8be52820598729abf7d81fd48c09f5a19a1fbac6ac62b76ce271cb8c3",
+    "scripts/campaign/campaign_paper.gd": "40e4f5178d0fbce5fff657af3a20d4e70c15deeb3625f7acf05440a077ced5a6",
+    "scripts/campaign/ending_timeline.gd": "5efd26cf19a2575f62fc7fbfd59e19af6d7dd765af305115621d2f78b432af48"
+  },
+  "zh": [
+    29,
+    29,
+    79
+  ],
+  "en": [
+    29,
+    29,
+    85
+  ],
+  "timing": {
+    "n": 15773,
+    "p95": 16.79399999999732,
+    "peak": 43.429000000003725,
+    "over": [
+      [
+        0.019,
+        37.311
+      ],
+      [
+        120.651,
+        43.429
+      ],
+      [
+        144.377,
+        34.221
+      ],
+      [
+        232.725,
+        40.773
+      ],
+      [
+        262.898,
+        34.29
+      ]
+    ],
+    "stage": [
+      [
+        "memories",
+        113.06,
+        43.411
+      ],
+      [
+        "memories",
+        136.79,
+        34.224
+      ],
+      [
+        "credits",
+        6.08,
+        40.773
+      ]
+    ]
+  },
+  "flight": {
+    "n": 15510,
+    "minimum_clearance": 53.9520492553711,
+    "stopped": 0,
+    "hidden": 0,
+    "jumps": [
+      [
+        "lift",
+        "memories",
+        1.628
+      ],
+      [
+        "memories",
+        "title",
+        0.7939
+      ],
+      [
+        "title",
+        "credits",
+        0.8867
+      ]
+    ],
+    "max_intra_memory_transition": 1.7074391425490916
+  },
+  "scenes": [
+    {
+      "id": 0,
+      "seconds": 6.783,
+      "scene": -148.67,
+      "plane": -74.18,
+      "relative": 74.49,
+      "clearance": 398.33
+    },
+    {
+      "id": 1,
+      "seconds": 7.466,
+      "scene": -90.19,
+      "plane": -69.43,
+      "relative": 20.76,
+      "clearance": 527.25
+    },
+    {
+      "id": 2,
+      "seconds": 7.75,
+      "scene": -118.22,
+      "plane": 55.6,
+      "relative": 173.82,
+      "clearance": 543.58
+    },
+    {
+      "id": 3,
+      "seconds": 8.233,
+      "scene": -161.85,
+      "plane": -94.43,
+      "relative": 67.42,
+      "clearance": 391.06
+    },
+    {
+      "id": 4,
+      "seconds": 11.733,
+      "scene": -204.69,
+      "plane": 133.94,
+      "relative": 338.63,
+      "clearance": 430.87
+    },
+    {
+      "id": 5,
+      "seconds": 7.383,
+      "scene": -165.68,
+      "plane": -68.66,
+      "relative": 97.02,
+      "clearance": 526.42
+    },
+    {
+      "id": 6,
+      "seconds": 4.633,
+      "scene": -157.6,
+      "plane": -18.4,
+      "relative": 139.2,
+      "clearance": 519.52
+    },
+    {
+      "id": 7,
+      "seconds": 2.483,
+      "scene": -118.33,
+      "plane": 30.59,
+      "relative": 148.92,
+      "clearance": 525.2
+    },
+    {
+      "id": 8,
+      "seconds": 8.75,
+      "scene": -179.78,
+      "plane": -25.86,
+      "relative": 153.92,
+      "clearance": 400.34
+    },
+    {
+      "id": 9,
+      "seconds": 6.666,
+      "scene": -94.08,
+      "plane": -40.41,
+      "relative": 53.67,
+      "clearance": 519.05
+    },
+    {
+      "id": 10,
+      "seconds": 6.683,
+      "scene": -179.37,
+      "plane": 121.98,
+      "relative": 301.34,
+      "clearance": 505.85
+    },
+    {
+      "id": 11,
+      "seconds": 6.45,
+      "scene": -91.41,
+      "plane": -62.81,
+      "relative": 28.6,
+      "clearance": 503.07
+    },
+    {
+      "id": 12,
+      "seconds": 7.016,
+      "scene": -338.07,
+      "plane": -29.17,
+      "relative": 308.9,
+      "clearance": 454.3
+    },
+    {
+      "id": 13,
+      "seconds": 6.083,
+      "scene": -347.23,
+      "plane": 49.47,
+      "relative": 396.7,
+      "clearance": 355.57
+    },
+    {
+      "id": 14,
+      "seconds": 5.683,
+      "scene": -234.22,
+      "plane": -55.98,
+      "relative": 178.24,
+      "clearance": 383.32
+    },
+    {
+      "id": 15,
+      "seconds": 8.083,
+      "scene": -258.36,
+      "plane": 118.73,
+      "relative": 377.09,
+      "clearance": 393.16
+    },
+    {
+      "id": 16,
+      "seconds": 6.777,
+      "scene": -207.84,
+      "plane": 333.83,
+      "relative": 541.67,
+      "clearance": 252.5
+    },
+    {
+      "id": 17,
+      "seconds": 8.282,
+      "scene": -354.81,
+      "plane": -29.54,
+      "relative": 325.27,
+      "clearance": 228.09
+    },
+    {
+      "id": 18,
+      "seconds": 6.883,
+      "scene": -126.48,
+      "plane": 15.31,
+      "relative": 141.79,
+      "clearance": 271.97
+    },
+    {
+      "id": 19,
+      "seconds": 8.684,
+      "scene": -381.0,
+      "plane": -148.83,
+      "relative": 232.17,
+      "clearance": 234.91
+    },
+    {
+      "id": 20,
+      "seconds": 6.283,
+      "scene": -354.81,
+      "plane": -191.51,
+      "relative": 163.3,
+      "clearance": 324.69
+    },
+    {
+      "id": 21,
+      "seconds": 9.983,
+      "scene": -428.25,
+      "plane": -28.79,
+      "relative": 399.45,
+      "clearance": 395.52
+    },
+    {
+      "id": 22,
+      "seconds": 6.883,
+      "scene": -277.24,
+      "plane": -70.16,
+      "relative": 207.09,
+      "clearance": 375.47
+    },
+    {
+      "id": 23,
+      "seconds": 5.983,
+      "scene": -285.77,
+      "plane": 32.47,
+      "relative": 318.23,
+      "clearance": 373.86
+    },
+    {
+      "id": 24,
+      "seconds": 6.283,
+      "scene": -106.11,
+      "plane": 5.71,
+      "relative": 111.83,
+      "clearance": 487.26
+    },
+    {
+      "id": 25,
+      "seconds": 5.116,
+      "scene": -193.21,
+      "plane": -67.49,
+      "relative": 125.72,
+      "clearance": 374.57
+    },
+    {
+      "id": 26,
+      "seconds": 6.35,
+      "scene": -179.26,
+      "plane": 89.73,
+      "relative": 268.99,
+      "clearance": 366.03
+    },
+    {
+      "id": 27,
+      "seconds": 4.767,
+      "scene": -204.29,
+      "plane": 48.47,
+      "relative": 252.76,
+      "clearance": 523.54
+    },
+    {
+      "id": 28,
+      "seconds": 24.349,
+      "scene": -952.72,
+      "plane": -118.54,
+      "relative": 834.18,
+      "clearance": 203.04
+    }
+  ],
+  "durations": {
+    "credits": 30.203,
+    "lift": 3.217,
+    "memories": 218.969,
+    "title": 6.05
+  }
+}

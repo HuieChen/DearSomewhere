@@ -636,12 +636,13 @@ func _open_modal(kind: String, title: String, width: float = 800, translate_titl
 	modal.visible = true
 	if _cut_to_dish: _cut_to_dish.kill()
 	modal.modulate.a = 1.0
+	modal_body.modulate.a = 1.0
 	if is_instance_valid(truck_room) and arriving:
 		# Fade the new shot in without moving the food, controls or cursor.
 		# Reopening a tab within the plate never replays the transition.
-		modal.modulate.a = .08
+		modal_body.modulate.a = .08
 		_cut_to_dish = create_tween().set_trans(Tween.TRANS_SINE)
-		_cut_to_dish.tween_property(modal,"modulate:a",1.0,.16)
+		_cut_to_dish.tween_property(modal_body,"modulate:a",1.0,.16)
 	if is_instance_valid(_guide_bar): _guide_bar.visible = false
 	modal_panel.clip_contents = kind == "result"
 	modal_panel.position = Vector2((1600.0 - width) / 2.0, 80)
@@ -2448,9 +2449,9 @@ func _show_plating(review_before_serving := false) -> void :
 	modes.visible = first_available_sauce >= 0
 	sauces.visible = modes.visible
 	var rotation_row: = _row(tools)
-	_tool_button(rotation_row, "逆时针", func(): _plating_canvas.rotate_selected( - PI / 12), 95)
-	_tool_button(rotation_row, "顺时针", func(): _plating_canvas.rotate_selected(PI / 12), 95)
-	var wipe := _tool_button(rotation_row, "清除酱汁", _plating_canvas.clear_sauce, 160)
+	_tool_button(rotation_row, "逆时针", func(): _plating_canvas.rotate_selected( - PI / 12), 160)
+	_tool_button(rotation_row, "顺时针", func(): _plating_canvas.rotate_selected(PI / 12), 160)
+	var wipe := _tool_button(tools, "清除酱汁", _plating_canvas.clear_sauce, 200)
 	wipe.visible = modes.visible or not session.presentation.get("strokes",[]).is_empty()
 	_plating_canvas.accessibility_description = _word("拖动食物；按钮或滚轮旋转。\n先从架上取出酱瓶，淋酱会扣瓶内余量。\n淋酱时按住鼠标，松手停止。")
 	var request_hint := GuestRequests.plating_hint(session.current_customer)

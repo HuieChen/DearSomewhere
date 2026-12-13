@@ -57,7 +57,7 @@ func presentation_data() -> Dictionary:
 	if render_only and game._modal_kind == "dish_showcase":
 		return game._last_dish.get("presentation", {})
 	return game.session.presentation
-func _piece_outline(body: RigidBody2D) -> PackedVector2Array:
+static func _piece_outline(body: RigidBody2D) -> PackedVector2Array:
 	var bounds: Rect2
 	if body.has_meta("liquid_state"):
 		var fill: Dictionary = body.get_meta("liquid_state")

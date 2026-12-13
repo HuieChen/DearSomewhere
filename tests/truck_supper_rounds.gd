@@ -253,6 +253,15 @@ func prepare_carrot() -> bool:
 	await act(aim+travel,"up")
 	await pause(.45)
 	await capture_pan("04-cut")
+	var wood: Rect2 = room.table.painted_board
+	var placed := true
+	var rest: Transform2D = knife.get_global_transform_with_canvas()
+	var grip: Vector2 = w.to_local(knife.to_global(knife.GRIP))
+	for pixel: Vector2 in knife.rest_outline():
+		if not wood.has_point(rest*pixel): placed = false
+	check(placed,"the handle as well as the blade rests on the original wooden plank")
+	check(not Geometry.painted_at(pan.local_point(grip)), "a resting grip never straddles the burner")
+	report["knife"] = {"wood":str(wood),"grip":str(grip),"all_on_wood":placed}
 	var total := 0.0
 	var count := 0
 	for piece: RigidBody2D in w._foods.get_children():
@@ -323,7 +332,7 @@ func rinse_tools() -> bool:
 
 func fill_and_return() -> bool:
 	stage("faucet")
-	var faucet := Vector2(407,685) if variant_id%2==0 else Vector2(470,685)
+	var faucet: Vector2 = pan.faucet_art.TAP_LEFT if variant_id%2==0 else pan.faucet_art.TAP_RIGHT
 	if variant_id != 2:
 		await tap(faucet)
 		if not require(pan.faucet_on,"open tap"):return false
@@ -344,6 +353,17 @@ func fill_and_return() -> bool:
 	check(not game.hint_label.text.contains("可以装盘") and not game.hint_label.text.to_lower().contains("ready to serve"),"a pan of water is not a finished meal")
 	report["impact"] = str(local)
 	await capture_pan("07-water")
+	var frame: Transform2D = w.get_global_transform_with_canvas()
+	var front: Vector2 = frame*pan.point(Geometry.CENTER+Vector2.DOWN*Geometry.RADIUS.y)
+	var edge: float = (frame*pan.faucet_art.BASIN_RECT.end).y
+	var bottom: Vector2 = frame*pan.point(Vector2(810,668))
+	check(front.y<edge and bottom.y>edge,"the sink hides the lower wall, never the opening")
+	check(game.instruction_bar.position.y>edge and room.table._apron.is_visible_in_tree(), "front bevel clears the instruction strip")
+	check(hit.y>pan.faucet_art.outlet().y+7.0,"the stream has visible clearance below the spout")
+	for valve: Vector2 in [pan.faucet_art.TAP_LEFT,pan.faucet_art.TAP_RIGHT]:
+		check(pan.faucet_art.hits_handle(valve) and not pan.contains(valve+Vector2.DOWN*11.0),"the painted valve clears the back rim even at its base")
+	check(not pan.faucet_art.hits_handle(hit),"the stream landing in the skillet does not turn the tap")
+	report["sink"] = {"rim_y":front.y,"edge_y":edge,"base_y":bottom.y,"stream":hit.y-pan.faucet_art.outlet().y}
 	if not require(pan.water_ml>=100 and hit.is_finite() and local.y<Geometry.front_y(local.x),"water stays behind the near rim"):return false
 	await tap(faucet)
 	if not require(not pan.faucet_on,"tap closes while the pan sits below"): return false
@@ -484,6 +504,26 @@ func stir() -> bool:
 	report["stirred"]=contacts
 	return require(contacts>0 and not spatula.active,"actual food contact then release utensil")
 
+func inspect_surface(lens, label: String) -> void:
+	var farthest := 0.0
+	var visible := true
+	var direction := true
+	var overlaps := 0
+	var seen := []
+	for record in lens.pieces.values():
+		var ink: PackedVector2Array = record.surface
+		var side: Vector2 = pan.local_point(record.body.position)-Geometry.CENTER
+		if side.x * (record.art.position.x-lens.CENTER.x)<-.01: direction=false
+		for point in ink:
+			farthest = maxf(farthest,point.distance_to(lens.CENTER))
+		if ink.size()<4 or not record.art.is_visible_in_tree(): visible=false
+		for earlier in seen:
+			if not Geometry2D.intersect_polygons(earlier,ink).is_empty(): overlaps+=1
+		seen.append(ink)
+	check(farthest<lens.RIM and visible and seen.size()==released.size(),label+" entire painted batch inside the near rim")
+	check(direction,label+" close view keeps left and right in the same order")
+	report[label] = {"pieces":seen.size(),"overlaps":overlaps,"clearance":lens.RIM-farthest}
+
 func inspect_pan() -> bool:
 	var lens = game.pan_closeup
 	var pan_id: int = pan.rigid.get_instance_id()
@@ -495,6 +535,10 @@ func inspect_pan() -> bool:
 	check(lens.pieces.size()==released.size(),"same physical pieces in closeup")
 	check(not game.session.heating,"looking at the pan never changes the heat")
 	await capture_pan("11-near-raw")
+	inspect_surface(lens,"raw_surface")
+	var edge := PackedVector2Array([Vector2(300,0),Vector2(330,0),Vector2(310,40)])
+	check(Geometry2D.intersect_polygons(edge,lens._blade_sweep(Vector2.ZERO,Vector2(100,0))).is_empty(),"an empty pass cannot touch a distant ingredient")
+	check(not Geometry2D.intersect_polygons(edge,lens._blade_sweep(Vector2(100,10),Vector2(460,10))).is_empty(),"a fast pass across the edge still makes contact")
 	for raw in lens.pieces.values():
 		check(preload("res://modules/restaurant/assets/cooking_appearance.gd").juice_amount(raw.body.get_meta("definition"),raw.art.thermal) < .05,"cold ingredients have no released film")
 	var dial_point: Vector2 = lens.knob.get_global_transform_with_canvas()*(lens.knob.CENTER+Vector2.UP.rotated(lens.knob.DETENTS[2])*32.0)
@@ -506,7 +550,8 @@ func inspect_pan() -> bool:
 		var p: Vector2=part.art.position
 		var previous: float=part.body.get_meta("thermal",{}).get("stir_work",0.0)
 		await pointer(kitchen_view,p-Vector2(42,0),"down")
-		for i in 15: await pointer(kitchen_view,p+Vector2(6*i-42,7*sin(i*.22)),"move")
+		if variant_id != 2:
+			for i in 15: await pointer(kitchen_view,p+Vector2(6*i-42,7*sin(i*.22)),"move")
 		await capture_pan("11-near-stir")
 		await pointer(kitchen_view,p+Vector2(42,0),"up")
 		check(part.body.get_meta("thermal",{}).get("stir_work",0.0)>previous,"sweep stirs a real piece")
@@ -539,6 +584,7 @@ func cook() -> bool:
 		await pause(.4)
 		if not require(game.pan_closeup.visible,"reopen closeup to see cooked meal"): return false
 		await capture_pan("12-near-cooked")
+		inspect_surface(game.pan_closeup,"cooked_surface")
 		for record in game.pan_closeup.pieces.values():
 			var def: Dictionary=record.body.get_meta("definition")
 			var actual: Vector2=record.body.get_meta("thermal_shape",Vector2.ONE)
@@ -606,10 +652,9 @@ func move_food_on_plate() -> bool:
 	var top: Dictionary = sorted.front()
 	var body: RigidBody2D = top.body
 	var start: Vector2 = top.art.position
-	var press := start
-	# The origin of a triangular cut can sit on its edge. Pick a point on its face.
 	var hull: PackedVector2Array = top.outline
-	if hull.size()>=3: press = top.art.transform * ((hull[0]+hull[1]+hull[2])/3.0)
+	var press := exposed_face(top, hull)
+	if not require(press.is_finite(),"the painted top piece has a reachable face"): return false
 	var pose := body.position
 	var projection := plate.get_global_transform_with_canvas()
 	var edge: Vector2 = plate.center()+Vector2(.96,-.60)*plate.radius()
@@ -635,12 +680,26 @@ func move_food_on_plate() -> bool:
 	await pause(.20)
 	return require(top.art.position.is_equal_approx(destination),"plate does not shift on the next physics frames")
 
+func exposed_face(record: Dictionary, hull: PackedVector2Array) -> Vector2:
+	var source: Node2D = record.body.get_node_or_null("FoodArt")
+	if source == null: return Vector2.INF
+	var bounds := Rect2(hull[0], Vector2.ZERO)
+	for vertex in hull: bounds = bounds.expand(vertex)
+	for ring in [0.0,.12,.24,.36]:
+		for direction in 12:
+			var local: Vector2 = bounds.get_center()+Vector2.from_angle(direction*TAU/12)*bounds.size*ring
+			if w.food_hit(record.body,w.to_local(source.to_global(local))): return record.art.transform*local
+	return Vector2.INF
+
 func finish() -> void:
 	if physics_frame.is_connected(sample_food):
 		physics_frame.disconnect(sample_food)
 		check(recovery_ticks==0, "no automatic return or loss of control")
 		check(max_penetration < 1.5, "pan floor stays above the platform")
-		check(water_misses==0 and under_water>0, "tap impact remains within the projected rim")
+		if "--dry" in OS.get_cmdline_user_args():
+			check(under_water==0 and pan.water_ml==0,"the dry meal never added water")
+		else:
+			check(water_misses==0 and under_water>0, "tap impact remains within the projected rim")
 	report["arrivals"] = entry
 	for key in entry:check(entry[key].admissions==1,"one addition for each physical piece")
 	report["support"] = {"lowest_clearance":min_clearance if min_clearance < INF else null,"depth":max_penetration, "worst":worst_contact, "auto_reset_ticks":recovery_ticks, "pour_ticks":under_water, "pour_misses":water_misses, "max_pour_radius":max_gap}

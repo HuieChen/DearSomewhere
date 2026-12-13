@@ -1,0 +1,144 @@
+{
+  "runtime": "155d3844b0e773376d0d53626b3d85e9066ca2d1",
+  "sha256": {
+    "DearSomewhere.pck": "3b4e92537a017cb39e5e97ae697d97639a4e87773adf53c68aadf221719a9ea0",
+    "DearSomewhere.exe": "d34d36f3be1a6c49c56525ae86469b92e4f417ddf0b43cf00dd80c385c4b0562",
+    "DearSomewhereUpdate.zip": "a1d09b554e463697a0667003f8e690194a71a753e09d40dae7203d7e9492a187",
+    "override.cfg": "c5e43ca593c2f34f85954f0b293fbc49079b6a810b79a7e8f7a46dfc6ae5691f",
+    "dear_update_mount.gd": "1e1e14dac08fd2e39302fe4a04099dc6a69d07bd0d576dd62bac019db3a2b99a"
+  },
+  "test_method": "AI simulations, windowed OpenGL input events with isolated QA checkpoints and whole-route test. No recruited human study.",
+  "runs": {
+    "map-zh": {
+      "checks": 70,
+      "failures": 0,
+      "language": "zh",
+      "runtime_s": 23.39,
+      "log_sha256": "0642aff76b93522596e5f61d56b9b9a58402c5dfdf147ddfdce9a8bc2432b6c5",
+      "output": [
+        "ROUTE_PENCIL (960, 540) english=false checks=70 failures=0"
+      ]
+    },
+    "map-en": {
+      "checks": 70,
+      "failures": 0,
+      "language": "en",
+      "runtime_s": 27.19,
+      "log_sha256": "d1a6690910c789b70f630dc070643614530f5d144bc6cb2ad553983cc27a03c4",
+      "output": [
+        "ROUTE_PENCIL (1024, 576) english=true checks=70 failures=0"
+      ]
+    },
+    "trail-zh": {
+      "checks": 213,
+      "failures": 0,
+      "language": "zh",
+      "runtime_s": 40.89,
+      "log_sha256": "c578b2a55089da4a7b48e7f821df81f7311a99180c1608aa970885e915e2d22e",
+      "output": [
+        "TRAILS 213 failures=0"
+      ]
+    },
+    "trail-en": {
+      "checks": 213,
+      "failures": 0,
+      "language": "en",
+      "runtime_s": 38.9,
+      "log_sha256": "c578b2a55089da4a7b48e7f821df81f7311a99180c1608aa970885e915e2d22e",
+      "output": [
+        "TRAILS 213 failures=0"
+      ]
+    },
+    "drag-zh": {
+      "checks": 121,
+      "failures": 0,
+      "language": "zh",
+      "runtime_s": 22.74,
+      "log_sha256": "c80f87640d697504a1919eddfd37fe96a0f2c2ee8450daf6b529a11ed972f42f",
+      "output": [
+        "TAG_HANDLING checks=121 failures=0"
+      ]
+    },
+    "drag-en": {
+      "checks": 121,
+      "failures": 0,
+      "language": "en",
+      "runtime_s": 21.46,
+      "log_sha256": "d291beea097ebb7e3d0cf85f6aea1201895df24c186f11ef4ce3156d07a98f27",
+      "output": [
+        "TAG_HANDLING checks=121 failures=0"
+      ]
+    },
+    "whole-zh": {
+      "checks": 1515,
+      "failures": 0,
+      "language": "zh",
+      "runtime_s": 49.83,
+      "log_sha256": "f3f4972b323ce757760379292820cd7584309b4337b847ff57b5b292d8a3c83e",
+      "output": [
+        "ARRIVED_DAY 1 grandmother:0",
+        "ARRIVED_DAY 2 returned_mayor:0",
+        "ARRIVED_DAY 3 war_letter:0",
+        "ARRIVED_DAY 4 maya_truth:0",
+        "ARRIVED_DAY 5 dog_gift:0",
+        "ROUTE_END rounds=107 errors=[] current=:-1",
+        "FIVE_DAY_INPUT checks=1515 failures=0"
+      ],
+      "end_save_sha256": "772d73cd266ff2b19a9205447a8bcf8ca50e123917aa5742f45d25753cd18039"
+    },
+    "whole-en": {
+      "checks": 1498,
+      "failures": 0,
+      "language": "en",
+      "runtime_s": 54.6,
+      "log_sha256": "2b9161fcc60d6c115bfa7c85d9fc1958f60e8139f24a34ed01a2e7cb5ac1d4a7",
+      "output": [
+        "ARRIVED_DAY 1 grandmother:0",
+        "ARRIVED_DAY 2 returned_mayor:0",
+        "ARRIVED_DAY 3 war_letter:0",
+        "ARRIVED_DAY 4 maya_truth:0",
+        "ARRIVED_DAY 5 dog_gift:0",
+        "ROUTE_END rounds=107 errors=[] current=:-1",
+        "FIVE_DAY_INPUT checks=1498 failures=0"
+      ],
+      "end_save_sha256": "7641467e68132539846e0679b70d0e1c6157e8aa12b89f8e63ddec7cb187d732"
+    }
+  },
+  "earlier": {
+    "old-map": [
+      "ERROR: first mark keeps the shared evidence page",
+      "ERROR: shared clue still visible on the last letter",
+      "ERROR: all three places stay on the scroll",
+      "ROUTE_PENCIL (960, 540) english=false checks=14 failures=3"
+    ],
+    "zh-map1": [
+      "SCRIPT ERROR: Parse Error: Cannot infer the type of \"next\" variable because the value doesn't have a set type.",
+      "SCRIPT ERROR: Compile Error: Failed to compile depended scripts.",
+      "SCRIPT ERROR: Compile Error: Failed to compile depended scripts.",
+      "ERROR: Failed to load script \"res://scripts/rebuild/final_playable.gd\" with error \"Compilation failed\".",
+      "ERROR: Required object \"rp_child\" is null.",
+      "ERROR: three unaddressed letters",
+      "ROUTE_PENCIL (960, 540) english=false checks=3 failures=1"
+    ],
+    "zh-map2": [
+      "ERROR: all three places stay on the scroll",
+      "ERROR: point at a letter to see its own place",
+      "ROUTE_PENCIL (960, 540) english=false checks=56 failures=2"
+    ],
+    "zh-map3": [
+      "ERROR: file number stays separate 1",
+      "ERROR: file number stays separate 2",
+      "ERROR: file number stays separate 3",
+      "ROUTE_PENCIL (960, 540) english=false checks=63 failures=3"
+    ]
+  },
+  "pictures": {
+    "old": "bc54efc3d12ca266fcfddfb240770dc5adb15ebbf6c92dc3592fe2aac83e8051",
+    "three": "04cf2ad507681a370764baccff586c253ccddbf6cb1f07aed691c868d50a8dda",
+    "preview": "6c38a46e88155cd5de6b28f0ee8887a7900a25f1840d4b0745dd1188ac30ee90",
+    "after": "24179ed0b41403c31124f83a604a6064af4f82920dfe609509bb7272e4d518b8",
+    "two": "63e5a8cea65d30d773876026e4393e3f0f853d4ecd38cce80484eefb00aca602",
+    "register": "580403adca82df2b2b0758cf57b5698b7c9d4011d323610b8a793fd965f83281",
+    "register-en": "ba28da2d6117166e60b6e7d9ed0cc19d7fca23984307325657848b76001df662"
+  }
+}
