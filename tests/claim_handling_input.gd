@@ -27,7 +27,7 @@ func run()->void:
     if "--map-only" not in args:
         await _trial("theo")
         await _trial("radio")
-    await _map_trial()
+    if "--claims-only" not in args:await _map_trial()
     print("HANDLING_WINDOW ",root.size," before=",baseline," simulated=1")
     print("TAG_HANDLING checks=%d failures=%d"%[checks,errors.size()])
     host.sound.shutdown()
@@ -91,7 +91,7 @@ func _rests(source:Control,where:String)->void:
 
 func _try_each(id:String,desk:Control)->void:
     var snapshot:=FileAccess.get_file_as_bytes(j.path)
-    var bag_at:=_mid("PickupBag")
+    var bag_at:Vector2=desk.bag.get_global_rect().get_center()
     for piece in desk.pieces:
         var origin:Vector2=piece.get_global_rect().get_center()
         await _hold(origin,bag_at)
@@ -123,6 +123,13 @@ func _trial(id:String)->void:
     await settle(.42)
     var desk=node("ClaimPickup")
     if not verify(is_instance_valid(desk),"counter desk "+id):return
+    verify(not desk.bag.visible and node("ClaimGoal").text==Claims.TITLE[id][int(english)],"show the request first and keep the bag away")
+    verify(desk.bag.get_global_rect().end.y<=820 and not desk.bag.get_global_rect().intersects(node("ComparisonSlip").get_global_rect()),"bag rests inside the desktop below tools")
+    var goal:=node("ClaimGoal") as Label
+    verify(goal.get_line_count()==1 and goal.get_global_rect().end.y<node("LedgerInk0").global_position.y,"goal has its own line above the clues")
+    verify(goal.get_global_rect().end.x<node("ClaimProgress").global_position.x,"room beside the progress")
+    verify(absf(desk.bag.get_global_rect().get_center().x-node("ComparisonSlip").get_global_rect().get_center().x)<2.0,"pack below the tools")
+    await shot(id+"-start")
     if not baseline:await _try_each(id,desk)
     var slip:=node("ClaimText") as RichTextLabel
     verify(slip.text.replace("\n","")==desk.register.reference[2+int(english)],"claim preserves the authored words")
@@ -243,12 +250,14 @@ func _trial(id:String)->void:
     node(first).grab_focus()
     await key(KEY_DELETE)
     verify(desk.pair[0]=="","keyboard can remove the same ticket")
-    for i in keys.size()-1:
+    for i in keys.size():
         var spot:=_mid("LedgerMatch%d"%i)+Vector2(252,0)
         if i==1:await slide_on_desk(_mid("Choice_"+str(keys[i])),spot)
         else:await slide_on_desk(spot,_mid("Choice_"+str(keys[i])))
+        verify(node("Choice_"+str(keys[i])).get_node("Face").modulate.a==1.0,"no residual translucency")
+        if i<keys.size()-1:verify(not desk.bag.visible and "" in desk.pair,"pack only after the last manual tag")
+    verify(desk.pair==keys and desk.bag.visible,"alternate both drag directions, pack after last tag")
     _rests(node(second),id+" ledger accepted a piece")
-    verify(desk.pair==keys,"alternate both drag directions including the last-by-elimination")
     # A player who doesn't drag can pick the attached paper, not just the
     # corresponding row. Try to bag a mistaken swap, then repair it in place.
     var before_turns:Array=host.modal.answer.get("turned",[]).duplicate()
@@ -261,6 +270,7 @@ func _trial(id:String)->void:
     await click_at(label.get_global_rect().get_center())
     await click_at(_mid(second))
     verify(desk.pair[0]==keys[1] and desk.pair[1]==keys[0],"tap to exchange two tickets")
+    verify(not desk.bag.visible and desk.conflict_row>=0 and not node("ClaimFeedback").text.is_empty(),"a contradiction points to a clue as soon as the last ticket lands")
     old=FileAccess.get_file_as_bytes(j.path)
     await slide_on_desk(_mid(first),_mid("PickupBag"))
     await settle(.32)
@@ -272,10 +282,13 @@ func _trial(id:String)->void:
     await click_at(_mid(first))
     verify(desk.pair==keys,"repair with two taps, no extra page")
     verify(host.modal.answer.get("turned",[])==before_turns,"no unintended box turns during repair")
+    var action:=node("BagAction") as Label
+    print("BAG_INK ",id," ",action.get_global_rect()," cloth=",desk.bag.get_global_rect())
+    verify(action.get_line_count()==1 and action.get_global_rect().end.y<desk.bag.get_global_rect().end.y-22,"pack ink rests inside the bag")
     await shot(id+"-ready")
     var last:=_mid("Choice_"+str(keys.back()))
     await _right(last)
-    verify(desk.pair.back()=="" and desk.pair[0]==keys[0],"undo the inferred row without losing the first")
+    verify(not desk.bag.visible and desk.pair.back()=="" and desk.pair[0]==keys[0],"undo the last row without losing the first")
     await slide_on_desk(_mid("LedgerMatch%d"%(keys.size()-1))+Vector2(253,0),last)
     verify(desk.pair==keys and j.token()==id+":1","retry without a hidden advance")
     await click("CampaignClose")
@@ -283,7 +296,7 @@ func _trial(id:String)->void:
     host.campaign.open_current()
     await settle(.45)
     desk=node("ClaimPickup")
-    if not verify(is_instance_valid(desk) and desk.pair==keys,"reopen with the full mapping"):return
+    if not verify(is_instance_valid(desk) and desk.pair==keys and desk.bag.visible,"reopen with the full mapping"):return
     await slide_on_desk(_mid("Choice_"+str(j.event(id).steps[2].correct)),_mid("PickupBag"))
     await settle(.32)
     verify(j.load_journey() and j.token()==id+":3","same final bag and handoff")

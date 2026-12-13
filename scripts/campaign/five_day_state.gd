@@ -633,6 +633,7 @@ func validate(step:Dictionary,answer:Dictionary)->String:
                 if not error.is_empty():return error
         "sequence","order":
             if answer.get("actions",[])!=step.actions:return "按物件当前状态继续操作。"
+            if step.has("outbox_item") and answer.get("dispatched",false)!=true:return "邮件还在邮局桌上。"
         "cook":
             var selected:Array=answer.get("ingredients",[]).duplicate()
             var expected:Array=step.correct.duplicate()

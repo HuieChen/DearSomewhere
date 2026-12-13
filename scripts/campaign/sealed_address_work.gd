@@ -11,14 +11,24 @@ const CUES={
     "dust":["拿起刷子，轻扫地址上的浮土。","Pick up the brush and sweep the address."],
     "letters":["顺着车票两面的路线，记下写得特别大的字母。","Follow the route on both faces of the ticket. Pick out the large letters."],
     "mask":["把孔纸的两个套准点对在信封的小圆点上。","Match the two registration dots on the pierced paper to the envelope."],
-    "flap":["沿旧折线把翻到背面的外角折回来。","Fold the bent outer corner back along its crease."],
+    "flap":["捏住翘起的纸角，向左下方展平。","Pull the bent corner down and left to flatten it."],
     "pieces":["顺着断边和花纹，把三块信封纸拼回去。","Match the torn edges and floral print to mend the envelope."]
 }
 const INK:=Color("4a423b")
 const PAPER:=Color("f4e3bd")
 const ORIGIN:=Vector2(165,107)
 const PLATE:=Vector2(346,142)
-const FOLD:=Vector2(317,222)
+# Keep the wax and the address on the fixed face. Only the actual lower
+# left triangle, measured from the authored cutout, turns around this seam.
+const Trace=preload("res://scripts/campaign/envelope_trace.gd")
+const REACH:=Trace.CORNER_SIDE
+const OUT:=Vector2(-.70710678,.70710678)
+var FOLD:Vector2
+var corner:Polygon2D
+var corner_shape:PackedVector2Array
+var start_fold:=0.0
+var start_grip:Vector2
+var grip_depth:float
 const MASK_HOME:=Vector2(560,245)
 const BRUSH_HOME:=Vector2(677,132)
 const BRISTLES:=Vector2(-9,5)
@@ -35,7 +45,6 @@ var mask_from:=MASK_HOME
 var over_handle:=false
 const SNAP:=24.0
 var fold:=0.0
-var folded_ink:Control
 var pieces:Array[Vector2]=[]
 var offset:=Vector2.ZERO
 var mask_image:ImageTexture
@@ -67,6 +76,9 @@ func configure(token:String,saved:Dictionary,english:bool)->void:
     mouse_filter=MOUSE_FILTER_STOP
     focus_mode=FOCUS_ALL
     var placement := Mail.RAE_ENVELOPE if mode == "pieces" else Rect2(18,0,616,374)
+    if mode=="flap":
+        const Desk=preload("res://scripts/campaign/inspection_desk.gd")
+        placement=Rect2(Desk.OBJECT.position+Desk.LETTER_BOX.position,Desk.LETTER_BOX.size)
     var original:=Mail.place(self,Mail.sealed_for(token.get_slice(":",0)),placement,mode=="pieces")
     original.mouse_filter=MOUSE_FILTER_IGNORE
     if mode=="dust":
@@ -96,7 +108,7 @@ func configure(token:String,saved:Dictionary,english:bool)->void:
         var flip:=UI.paper_action(self,("Turn ticket" if en else "翻车票"),Rect2(549,285,200,50),turn)
         flip.name="TurnAddressTicket"
     if mode=="mask":make_mask()
-    if mode=="flap":make_fold_ink()
+    if mode=="flap":make_fold_ink(original)
     pointer=home()
     accessibility_name=cue.text
     grab_focus()
@@ -107,7 +119,7 @@ func home()->Vector2:
         "dust":return brush
         "letters":return glyph_at(int(progress.letters)%3)
         "mask":return mask_at+PLATE*.5
-        "flap":return FOLD+Vector2(0,-66+fold*132)
+        "flap":return FOLD+OUT*lerpf(-82,82,fold)
         _:return pieces[selected]
 
 func dust_at(i:int)->Vector2:
@@ -129,7 +141,7 @@ func hover_at(pos:Vector2)->void:
     var hot:=false
     match mode:
         "mask":hot=Rect2(mask_at,PLATE).has_point(pos)
-        "flap":hot=Rect2(FOLD-Vector2(135,101),Vector2(270,202)).has_point(pos)
+        "flap":hot=_holds_corner(pos)
         "dust":hot=Rect2(-26,-19,100,38).has_point((pos-brush).rotated(deg_to_rad(39)))
         "letters":
             for i in (4 if progress.back else 3):
@@ -155,19 +167,83 @@ func make_mask()->void:
         raster.fill_rect(Rect2i(p-Vector2i(17,19),Vector2i(34,40)),Color.TRANSPARENT)
     mask_image=ImageTexture.create_from_image(raster)
 
-func make_fold_ink()->void:
-    for half in 2:
-        var clip:=Control.new()
-        clip.clip_contents=true
-        clip.mouse_filter=MOUSE_FILTER_IGNORE
-        UI.place(clip,self,Rect2(FOLD+Vector2(-110,-24+24*half),Vector2(220,24)))
-        var line:=UI.label(clip,"DUTY DESK",Rect2(0,-24*half,220,48),32,INK)
-        line.mouse_filter=MOUSE_FILTER_IGNORE
-        line.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-        line.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-        if half==1:
-            folded_ink=clip
-            folded_ink.scale.y=fold*2.0-1.0
+func make_fold_ink(original:Control)->void:
+    var face:=original.get_child(0) as Polygon2D
+    var v:=face.polygon
+    var uv:=face.uv
+    var a:=REACH/v[3].distance_to(v[0])
+    var b:=REACH/v[3].distance_to(v[2])
+    var left:=v[3].lerp(v[0],a)
+    var foot:=v[3].lerp(v[2],b)
+    var l_uv:=uv[3].lerp(uv[0],a)
+    var f_uv:=uv[3].lerp(uv[2],b)
+    face.polygon=PackedVector2Array([v[0],v[1],v[2],foot,left])
+    face.uv=PackedVector2Array([uv[0],uv[1],uv[2],f_uv,l_uv])
+    var base:=original.position
+    FOLD=base+(left+foot)*.5
+    corner_shape=PackedVector2Array([base+left,base+foot,base+v[3]])
+    corner=Polygon2D.new()
+    corner.name="ReturnedCorner"
+    corner.texture=face.texture
+    corner.texture_filter=face.texture_filter
+    corner.material=face.material
+    corner.antialiased=true
+    corner.polygon=corner_shape
+    corner.uv=PackedVector2Array([l_uv,f_uv,uv[3]])
+    add_child(corner)
+    corner.draw.connect(_corner_print.bind(corner,true))
+    # Show the same cancelled address, paw and number as the checking desk.
+    var trace:=Trace.new()
+    UI.place(trace,self,Rect2(base+v[0],v[2]-v[0]))
+    trace.bent_corner=true
+    trace.configure("returned",true,original,en)
+    trace.name="ReturnedEnvelopeInk"
+    _pose_corner()
+
+func _corner_print(surface:CanvasItem,moving:bool)->void:
+    if moving and fold<=.5:return
+    Trace.print_corner(surface,corner_shape[2],moving,en)
+
+func _pose_corner()->void:
+    # Project the cutout and its ink together. The two crease endpoints stay
+    # fixed even when the paper is turned completely edge on.
+    var k:=2.0*fold-1.0
+    corner.visible=absf(k)>.007
+    var along:=Vector2(.5+.5*k,.5-.5*k)
+    var across:=Vector2(along.y,along.x)
+    var projection:=Transform2D(along,across,Vector2.ZERO)
+    projection.origin=FOLD-projection*FOLD
+    corner.transform=projection
+    corner.modulate=Color("efb7c2") if k<0 else Color.WHITE
+    corner.queue_redraw()
+
+func _holds_corner(pos:Vector2)->bool:
+    var tri:=corner.transform*corner_shape
+    if Geometry2D.is_point_in_polygon(pos,tri):return true
+    for i in 3:
+        if Geometry2D.get_closest_point_to_segment(pos,tri[i],tri[(i+1)%3]).distance_to(pos)<17:return true
+    return false
+
+func _paint_corner()->void:
+    _corner_print(stamp,false)
+    var tri:=corner.transform*corner_shape
+    if corner.visible and not finished:
+        var shade:=tri.duplicate()
+        shade[2]+=Vector2(5,6+9*sin(PI*fold))
+        stamp.draw_colored_polygon(shade,Color("63223742"))
+    stamp.draw_line(tri[0],tri[1],Color("9d535742") if finished else Color("9d53578c"),1.8,true)
+    if not finished and not grabbed and fold<.67:
+        # Keep the pull gesture on the exposed desk, clear of the ink.
+        var tip:=FOLD+OUT*(91 if over_handle else 82)
+        var col:=Color("fff3cb") if over_handle else Color("ffe5bc")
+        stamp.draw_line(tip-OUT*44,tip,col,4,true)
+        stamp.draw_polyline(PackedVector2Array([tip-Vector2(0,17),tip,tip+Vector2(17,0)]),col,4,true)
+
+func cancel_fold()->void:
+    grabbed=false
+    fold=start_fold
+    pointer=home()
+    queue_ink()
 
 func ink(value:String,point:Vector2,height:int,color:=INK)->void:
     stamp.draw_string(get_theme_default_font(),point,value,HORIZONTAL_ALIGNMENT_LEFT,-1,height,color)
@@ -206,20 +282,7 @@ func paint()->void:
             if over_handle or grabbed or finished:
                 stamp.draw_rect(Rect2(mask_at,PLATE),Color("fff0c2") if not matched else colour,false,2.5)
             marks(mask_at,colour)
-        "flap":
-            var d:float=lerpf(-89,89,fold)
-            var shape:=PackedVector2Array([FOLD+Vector2(-136,0),FOLD+Vector2(136,0),FOLD+Vector2(0,d)])
-            stamp.draw_rect(Rect2(FOLD-Vector2(143,53),Vector2(287,54)),PAPER)
-            if is_instance_valid(folded_ink):folded_ink.scale.y=d/89.0
-            if absf(d)>1:
-                var raised:=sin(fold*PI)
-                var under:=shape.duplicate()
-                under[2]+=Vector2(3,2+raised*11)
-                stamp.draw_colored_polygon(under,Color("573e302e"))
-                stamp.draw_colored_polygon(shape,Color("eadbd3").lerp(Color("f2dfe0"),fold))
-                stamp.draw_line(shape[1],shape[2],Color("fff1e6"),1.6,true)
-            stamp.draw_line(FOLD+Vector2(-136,0),FOLD+Vector2(136,0),Color("926e614d"),1.2,true)
-            # Both halves share the same baseline when the outer corner lies flat.
+        "flap":_paint_corner()
     if using_keyboard and has_focus() and not grabbed:
         stamp.draw_arc(pointer,9,0,TAU,18,Color("8a6551"),2,true)
 
@@ -249,6 +312,7 @@ func turn()->void:
     save_progress()
     queue_ink()
 func queue_ink()->void:
+    if mode=="flap":_pose_corner()
     if mode=="pieces":place_fragments()
     stamp.queue_redraw()
 
@@ -258,8 +322,9 @@ func _gui_input(event:InputEvent)->void:
         using_keyboard=false
         hover_at(event.position)
         return
-    if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_RIGHT and event.pressed and mode=="mask" and grabbed:
-        cancel_mask()
+    if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_RIGHT and event.pressed and mode in ["mask","flap"] and grabbed:
+        if mode=="mask":cancel_mask()
+        else:cancel_fold()
         accept_event()
         return
     if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
@@ -269,8 +334,10 @@ func _gui_input(event:InputEvent)->void:
             grab_focus()
             take(pointer)
             mouse_drag=mode=="dust" and grabbed
-        elif mode=="mask" and grabbed:
-            if event.canceled:cancel_mask()
+        elif mode in ["mask","flap"] and grabbed:
+            if event.canceled:
+                if mode=="mask":cancel_mask()
+                else:cancel_fold()
             else:
                 move_to(event.position)
                 drop()
@@ -306,6 +373,7 @@ func _notification(what:int)->void:
     if what==NOTIFICATION_WM_WINDOW_FOCUS_OUT and grabbed:
         if mode=="dust":drop()
         elif mode=="mask":cancel_mask()
+        elif mode=="flap":cancel_fold()
 
 func cancel_mask()->void:
     grabbed=false
@@ -332,7 +400,12 @@ func take(pos:Vector2)->void:
             grabbed=Rect2(mask_at,PLATE).has_point(pos)
             mask_from=mask_at
             offset=mask_at-pos
-        "flap":grabbed=Rect2(FOLD-Vector2(135,101),Vector2(270,202)).has_point(pos)
+        "flap":
+            grabbed=_holds_corner(pos)
+            if grabbed:
+                start_fold=fold
+                start_grip=pos
+                grip_depth=clampf(absf((pos-FOLD).dot(OUT))/maxf(.08,absf(2*fold-1)),52,124)
         "pieces":
             for i in range(pieces.size()-1,-1,-1):
                 if i not in progress.done and torn_mail.holds_point(i,pos):
@@ -353,7 +426,9 @@ func move_to(pos:Vector2)->void:
             "mask":
                 var next:=confine_mask(pos+offset)
                 mask_at=ORIGIN if next.distance_to(ORIGIN)<=SNAP else next
-            "flap":fold=clampf((pos.y-FOLD.y+89)/178,0,1)
+            "flap":
+                var travelled:float=(pos-start_grip).dot(OUT)
+                fold=clampf(start_fold+travelled/(2*grip_depth),0,1)
             "pieces":pieces[selected]=pos+offset
     queue_ink()
 
@@ -390,10 +465,14 @@ func drop()->void:
             elif using_keyboard:pointer=home()
             else:hover_at(get_local_mouse_position())
         "flap":
-            if fold>=.93:
+            if fold>=.79:
                 fold=1.0
+                progress.fold=fold
                 complete()
-            progress.fold=fold
+            else:
+                if absf(fold-.5)<.09:fold=.40 if fold<.5 else .60
+                progress.fold=fold
+            pointer=home()
         "pieces":
             if pieces[selected].distance_to(piece_target(selected))<25:
                 pieces[selected]=piece_target(selected)

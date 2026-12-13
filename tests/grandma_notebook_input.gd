@@ -37,6 +37,10 @@ func check_page(page: int, locale: String) -> void:
 	else:
 		var stamp := node("JournalMapClipping") as Control
 		verify(stamp != null and art.get_rect().intersects(stamp.get_rect()), "postage overlaps the actual map edge")
+	var number := node("JournalPageNumber") as Label
+	verify(number != null and number.text == "%02d" % page, "printed page number follows the text")
+	if number and page in [2, 5]:
+		verify(number.get_rect().end.x < 1090, "number clears the checked tape")
 	var prior: Array[Rect2] = []
 	for i in data[locale].size():
 		var block := node("JournalParagraph%02d" % i) as RichTextLabel
@@ -48,8 +52,13 @@ func check_page(page: int, locale: String) -> void:
 		for run in runs:
 			var bounds := run.get_rect()
 			var side := int(i >= int(Notebook.COMPOSITIONS[page - 1][0]))
+			verify(bounds.end.x <= 724 if side == 0 else bounds.position.x >= 870, "binding is clear of the ink")
 			verify(Notebook.PRINT_AREA[side].grow(1).encloses(bounds), "inside paper: %s %s %d %s" % [id, locale, i, bounds])
 			verify(run.get_content_height() <= run.size.y, "fully printed: %s %s %d" % [id, locale, i])
+			if locale == "zh":
+				for pos in range(1, run.text.length()):
+					if run.text[pos] in "，。！？、：；）】》”’…":
+						verify(run.get_character_line(pos) == run.get_character_line(pos - 1), "punctuation with prior word %s %d %s" % [id,i,run.text.substr(maxi(0, pos - 3), 4)])
 			copy.append(run.get_parsed_text())
 			verify(not bounds.intersects(art.get_rect()) and (accent == null or not bounds.intersects(accent.get_rect())), "ink clear of clippings: %s %s %d" % [id, locale, i])
 			for other: Rect2 in prior: verify(not bounds.intersects(other), "paragraphs stay apart")
