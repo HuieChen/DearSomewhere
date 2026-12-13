@@ -443,6 +443,7 @@ func _place() -> void:
             var parcel := placement_cue == "letter_wood"
             moving_art.pivot_offset=moving_art.size*.5
             motion.tween_property(moving_art,"scale",Vector2.ONE*(.83 if parcel else .63),.16)
+            motion.chain().tween_callback(_contact)
             if not parcel:
                 motion.chain().tween_property(moving_art,"scale:y",.08,.13)
                 motion.parallel().tween_property(moving_art,"modulate:a",.0,.13)
@@ -450,7 +451,7 @@ func _place() -> void:
             motion.tween_property(moving_art,"modulate:a",.18 if placement_cue in ["letter_slide","letter_slot"] else .83,.16)
     if postage:
         stamp_guide.hide()
-    elif not inserting:
+    elif not inserting and not dispatching:
         motion.chain().tween_callback(_contact)
     if is_instance_valid(writing_contact):
         motion.chain().tween_property(writing_contact,"visible_ratio",1.0,.23)
