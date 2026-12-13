@@ -224,12 +224,16 @@ func configure(owner_paper:Control,ledger:Control=null)->void:
     bag_art=art
     art.texture=OpenBag
     art.mouse_filter=MOUSE_FILTER_IGNORE
-    var bag_label:=_ink(art,paper._tr("装袋","Pack"),Rect2(0,bag.size.y*.40,bag.size.x*.89,39),24)
+    # A hidden Label first measured at zero width stacks the English
+    # letters. Give this single line its place on the cloth before setting ink.
+    var bag_label:=Label.new()
     bag_label.name="BagAction"
-    bag_label.autowrap_mode=TextServer.AUTOWRAP_OFF
-    bag_label.size=Vector2(bag.size.x*.89,39)
+    bag_label.mouse_filter=MOUSE_FILTER_IGNORE
+    bag_label.add_theme_color_override("font_color",Color("503d32"))
+    bag_label.add_theme_font_size_override("font_size",24)
     bag_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-    bag_label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+    UI.place(bag_label,art,Rect2(0,bag.size.y*.54,bag.size.x*.89,39))
+    bag_label.text=paper._tr("装袋","Pack")
     bag.mouse_default_cursor_shape=CURSOR_POINTING_HAND
     _lift_on_focus(bag,art)
     bag.pressed.connect(func():_put_away(chosen))
