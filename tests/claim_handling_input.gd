@@ -283,6 +283,7 @@ func _trial(id:String)->void:
     verify(desk.pair==keys,"repair with two taps, no extra page")
     verify(host.modal.answer.get("turned",[])==before_turns,"no unintended box turns during repair")
     var action:=node("BagAction") as Label
+    print("BAG_INK ",id," ",action.get_global_rect()," cloth=",desk.bag.get_global_rect())
     verify(action.get_line_count()==1 and action.get_global_rect().end.y<desk.bag.get_global_rect().end.y-22,"pack ink rests inside the bag")
     await shot(id+"-ready")
     var last:=_mid("Choice_"+str(keys.back()))
