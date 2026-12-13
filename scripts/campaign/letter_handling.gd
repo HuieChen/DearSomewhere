@@ -598,11 +598,17 @@ func _render(parent: Control, role: String, frame: Rect2) -> Control:
                 var brass:=UI.panel(art,plate,Color("bf9972"))
                 brass.add_theme_stylebox_override("panel",UI.style(Color("d8b47b") if parcel else Color("e1c597"),Color("614534"),3))
                 brass.mouse_filter=MOUSE_FILTER_IGNORE
-                var label := UI.label(art,localized.call("待运包裹","Outgoing parcels") if parcel else localized.call("发信格","Outgoing mail"),
-                    plate,19,Color("41291d"))
+                brass.name="DispatchPlaque"
+                # One engraved line. Never measure wrapped text before the plaque has a width.
+                var label:=Label.new()
+                label.name="DispatchInk"
+                label.text=localized.call("待运包裹","Outgoing parcels") if parcel else localized.call("发信格","Outgoing mail")
+                label.add_theme_font_size_override("font_size",19)
+                label.add_theme_color_override("font_color",Color("41291d"))
                 label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
                 label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
                 label.mouse_filter=MOUSE_FILTER_IGNORE
+                UI.place(label,brass,Rect2(Vector2.ZERO,plate.size))
         "stamp","tag":
             var tag := role == "tag"
             var rect := Rect2(mid-Vector2(55,33),Vector2(110,66)) if tag else Rect2(mid-Vector2(25.5,25),Vector2(51,50))

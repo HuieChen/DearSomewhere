@@ -82,6 +82,9 @@ func replay(id:String,index:int)->void:
     verify(frame.end.x+14<=node("LoupeDock").get_global_rect().position.x,"the outgoing rim leaves room for the magnifier "+token)
     verify(frame.encloses(node("SequenceTarget").get_global_rect()),"the drop target stays on the receiver "+token)
     verify(node("CampaignClose").get_global_rect().size.x>=72,"return tab is easy to reach "+token)
+    var inscription:=node("DispatchInk") as Label
+    var plaque:=node("DispatchPlaque").get_global_rect()
+    verify(inscription!=null and inscription.get_line_count()==1 and plaque.grow(1).encloses(inscription.get_global_rect()),"engraving fits one line on the plaque "+token)
     await shot(id+"-ready")
     await click("SequenceTarget")
     verify(journey.token()==token,"empty tray does not send "+token)
