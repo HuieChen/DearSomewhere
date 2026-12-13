@@ -281,12 +281,14 @@ func application() -> void:
     j.path = good_path + "/blocked.json"
     await click("SequenceTarget")
     await settle(.28)
-    verify(j.token()=="portfolio:2" and host.modal.answer.actions==["封口"] and node("SequenceAction")!=null, "failed final save leaves the stamp available for another try")
+    verify(j.token()=="portfolio:2" and host.modal.answer.actions==["封口"] and node("SequenceAction")!=null, "failed preparation save leaves the stamp available for another try")
     verify(FileAccess.get_file_as_bytes(good_path)==saved_bytes, "the failed stamp attempt preserves saved progress")
     await shot("application-stamp-retry")
     j.path = good_path
     await do_sealing_action()
-    verify(j.state.events.portfolio.done and j.state.events.portfolio.choices["2"].actions==["封口", "贴邮票"], "the retry stamps and files the same carton")
+    verify(j.token()=="portfolio:2" and host.modal.answer.actions==["封口", "贴邮票"], "the retry seals and stamps the carton before dispatch")
+    await do_sealing_action()
+    verify(j.state.events.portfolio.done and j.state.events.portfolio.choices["2"].get("dispatched",false), "setting down the carton dispatches it")
     if is_instance_valid(host.modal):await key(KEY_ESCAPE)
 
 func gift() -> void:
@@ -339,7 +341,9 @@ func gift() -> void:
     await do_sealing_action()
     await do_sealing_action()
     await do_sealing_action()
-    verify(j.token()=="dog_gift:4", "closing, banding and tagging prepares the original gift for delivery")
+    verify(j.token()=="dog_gift:3", "closing, banding and tagging prepares the original gift")
+    await do_sealing_action()
+    verify(j.token()=="dog_gift:4", "the parcel is posted before the tracking conversation")
     var english: bool = host.preferences.values.language=="en"
     var notes: Array = host.campaign._observed_facts("dog_gift",english)
     verify(notes.any(func(line:String):return "ball braces the frame" in line or "胶球抵着相框" in line),"the journal records the chosen photo and packing")

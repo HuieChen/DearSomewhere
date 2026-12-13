@@ -1,5 +1,5 @@
 extends Control
-## The letter, the bent paper and both passes over the coast share one
+## The letter, the bent paper and the flight to the last light share one
 ## set of hinges. Positions are in sheet units measured back from the nose.
 const ART := preload("res://assets/authoring/ending_20261212/paper_plane.png")
 const BACK := preload("res://assets/authoring/campaign_mail_20261204/cutouts/thanks_sheet.png")
@@ -13,7 +13,6 @@ var sheet:Texture2D
 var bounds:Rect2
 var seconds:=0.0
 var last_pass:=false
-var travel:=0.0
 var width:=0.0
 var depth:=0.0
 var bank:=0.0
@@ -58,21 +57,89 @@ func pose(t:float)->void:
     if t>=3.66:sheet=null
     queue_redraw()
 
-func recede(amount:float)->void:
+# Keep the folded page alive between the desk, the reel and the walk.
+# The reel advances one clock. Neither a cut nor a slow-reading toggle
+# restarts the bank, the heading or the camera's trailing motion.
+const CLEAR_DESK := 6.86
+var air_seconds:=0.0
+var rim:=1.0
+var promenade:=0.0
+var journal_pass:=Vector2(121.0,136.0)
+var portrait_passes:Array[Vector2]=[]
+var sea_at:=10000.0
+var title_at:=10024.0
+
+func depart(replay:bool,duration:float,sea:float)->void:
+    if replay:
+        width=576.0
+        depth=225.0
+        seconds=CLEAR_DESK+.64
+        sheet=null
+    air_seconds=maxf(0.0,seconds-CLEAR_DESK)
+    title_at=air_seconds+duration
+    sea_at=air_seconds+sea
     last_pass=true
-    travel=amount
-    # Chapter replay deliberately never captures the private letter.
-    if width<=0:
-        width=560
-        depth=220
+    show()
     queue_redraw()
+
+func advance(dt:float)->void:
+    if dt<=0.0:return
+    air_seconds+=dt
+    queue_redraw()
+
+# A low-frequency change of wind alters the length of each turn.
+# A delayed sample leads the scenery, not the paper's actual hinges.
+static func breeze(t:float)->Vector2:
+    var p:=t+.89*sin(.243*t)+.44*sin(.094*t)
+    return Vector2(48.0*sin(.331*p)+28.0*sin(.167*t),47.0*sin(.725*p)+32.0*sin(.278*t)+14.0*sin(1.13*t))
+
+func _coast(t:float)->Transform2D:
+    var u:=smoothstep(.0,3.7,t)
+    var arc:=breeze(t)
+    var long_toss:=smoothstep(sea_at,sea_at+8.7,t)*(1.0-smoothstep(title_at-10.0,title_at-1.0,t))
+    var letters:=smoothstep(title_at-5.6,title_at+1.0,t)
+    var landing:=smoothstep(16.0,27.6,promenade)
+    var w:=sin(.342*t+.42*sin(.654*t))
+    var height:=219.0+30.0*w+arc.y
+    var drift:=Vector2(1063.0+arc.x,height)
+    # The journal and the two close-up profiles fill most of the frame.
+    # Let the page pass the right edge of the print, lifting early and
+    # taking the following street to come gently back alongside.
+    var inset:=smoothstep(journal_pass.x-10.0,journal_pass.x,t)*(1.0-smoothstep(journal_pass.y,journal_pass.y+20.0,t))
+    drift.x=lerpf(drift.x,1462.0+.28*arc.x,inset)
+    drift.y=lerpf(drift.y,412.0+.56*arc.y,inset)
+    for band:Vector2 in portrait_passes:
+        var clear:=smoothstep(band.x-3.9,band.x,t)*(1.0-smoothstep(band.y,band.y+4.5,t))
+        drift.y=lerpf(drift.y,127.0+.43*arc.y,clear)
+    drift+=Vector2(96.0,125.0)*long_toss
+    drift=drift.lerp(Vector2(1070.0+arc.x,219.0+arc.y*.49),letters)
+    drift.x+=365.0*smoothstep(14.1,31.2,promenade)-arc.x*landing
+    drift.y-=29.0*landing
+    # The nose carries through the turn. The framing catches up gradually.
+    var headstart:=(1.0-exp(-2.65*t))
+    var at:=(Vector2(1118,128)+Vector2(82,25)*headstart).lerp(drift,u)
+    var natural:=sin(.684*t+.66*sin(.286*t))
+    heading=lerpf(.297,.015+.171*cos(.725*(t+.89*sin(.243*t)+.44*sin(.094*t)))+.097*cos(.278*t)+.046*cos(1.13*t)-.1*landing,u)
+    bank=lerpf(.28,.12+.46*natural+.196*sin(.347*t),u)
+    yaw=lerpf(.15,.36+.13*w+.10*sin(.611*t)+.17*landing,u)
+    spine=PI*.5
+    unfold=1.422
+    cast=0.0
+    # One projected mesh throughout. The near bank over the water opens
+    # towards the viewer. Only the last light lets the plane dwindle away.
+    var length:=lerpf(width*.235,122.0+18.0*sin(.414*t)+12.0*w,u)
+    length+=76.0*long_toss-16.0*inset
+    length=lerpf(length,99.0+11.0*w,letters)
+    length=lerpf(length,51.0,landing)
+    rim=maxf(1.0,width/length)
+    return Transform2D(heading,Vector2.ONE*length/width,0.0,at)
 
 func _view(v:Vector3)->Vector2:
     v.x+=width*.5
     v=v.rotated(Vector3.RIGHT,bank).rotated(Vector3.UP,yaw)
     # A common camera for both sides of every crease. At pickup z is zero,
     # so all four corners still land exactly on the actual writing sheet.
-    var focal:=width*(4.8+3.2*(travel if last_pass else release))
+    var focal:=width*(4.8+3.2*(1.0 if last_pass else release))
     return Vector2(v.x,v.y)*(focal/(focal-v.z))
 
 func _wing_angle(side:float)->float:
@@ -91,7 +158,7 @@ func _flap(p:Vector2,side:float,slope:float,turn:float)->Vector2:
     return _view(v.rotated(axis,-side*PI*turn))
 
 func _edge(a:Vector2,b:Vector2,amount:float,weight:=1.1)->void:
-    if amount>.001:draw_line(a,b,Color(INK,amount),weight,true)
+    if amount>.001:draw_line(a,b,Color(INK,amount),weight*rim,true)
 
 func _face(points:PackedVector2Array,uv:PackedVector2Array,tex:Texture2D,dye:Color)->void:
     if dye.a<=.001:return
@@ -203,6 +270,9 @@ func _panel(side:float)->void:
     var points:=PackedVector2Array([a,b,c,d])
     var light:=.97-.095*maxf(0,side*sin(bank))-.095*sin(spine-_wing_angle(side))
     # The exterior samples the corresponding wing of the authored plane.
+    if last_pass:
+        var over_paper:=smoothstep(title_at-1.0,title_at+1.18,air_seconds)*(1.0-smoothstep(.0,1.25,promenade))
+        light-=over_paper*(.105 if side>0.0 else .042)
     var back:=face_turn(side,a,b,c,depth-width*KEEL)
     if back<1:
         _paper(points,[nose,hinge,rear,ridge],side,false,light)
@@ -263,20 +333,10 @@ static func _crease(t:float)->float:
     return progress/.8 if u<=.5 else 1.0-progress/.8
 
 func projection()->Transform2D:
-    if last_pass:
-        var u:=travel
-        var from:=Vector2(-262,475)
-        var p:=Vector2(410,-38)
-        var q:=Vector2(950,562)
-        var end:=Vector2(1670,169)
-        var at:=from.bezier_interpolate(p,q,end,u)
-        var velocity:=from.bezier_derivative(p,q,end,u)
-        heading=velocity.angle()
-        bank=.79*cos(6.15*u+.26)
-        yaw=.48*sin(PI*u)
-        spine=PI*.5
-        unfold=1.422
-        return Transform2D(heading,Vector2.ONE*(428.0*pow(1-u,2.12)+42.0)/width,0,at)
+    if last_pass:return _coast(air_seconds)
+    if seconds>=CLEAR_DESK:
+        release=1.0
+        return _coast(seconds-CLEAR_DESK)
     lift=smoothstep(.62,1.51,seconds)
     # Fold the near half on top first. Leave both halves closed briefly
     # before rolling open the near wing, then the far wing.
@@ -291,10 +351,9 @@ func projection()->Transform2D:
     var t:=u*u*(2.0-u)
     var start:=Vector2(775,380)
     var p:=Vector2(1098,425)
-    # Keep the nose and both wingtips within the glass as they leave
-    # the frame, clear of the telephone and the right-hand jamb.
-    var q:=Vector2(985,107)
-    var end:=Vector2(1265,-138)
+    # Round out the climb with the nose still in view above the sill.
+    var q:=Vector2(912,65)
+    var end:=Vector2(1118,128)
     var at:=bounds.get_center().lerp(start,lift)
     if u>0:at=start.bezier_interpolate(p,q,end,t)
     heading=start.bezier_derivative(p,q,end,t).angle()*smoothstep(0,.18,u)
@@ -307,6 +366,7 @@ func projection()->Transform2D:
     heading+=.112*(close-level)
     cast=1.0-smoothstep(.05,.57,u)
     var scale_factor:=1+.035*sin(lift*PI)-.065*close-.70*smoothstep(0.0,1.0,t)
+    rim=maxf(1.0,1.0/scale_factor)
     return Transform2D(heading+.024*sin(lift*PI),Vector2.ONE*scale_factor,0,at)
 
 func _draw()->void:

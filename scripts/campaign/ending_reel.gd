@@ -105,6 +105,11 @@ static func _warm_score(player:AudioStreamPlayer,path:String)->void:
         player.stream=result[0]
 
 func _process(_delta:float)->void:
+    if phase=="credits" and not skipped and is_instance_valid(flight):
+        var dt:=_dt()
+        flight.advance(dt)
+        if cover.visible:cover.position.x=maxf(-155.0,cover.position.x-13.2*dt)
+        return
     if opening_stills.is_empty():
         set_process(false)
         return
@@ -159,7 +164,7 @@ func _cut(n:int,offset:float,file:String,x:float,z:float,end:float,print_id:="")
             # Fit the actual print, holding enough air above the hairline.
             z=1.24 if print_id in ["rae","childhood","departure"] else 1.31
             end=z+.047 if print_id in ["childhood","maya","food_truck"] else z-.041
-            x=.48 if print_id=="childhood" else .52
+            x=.48 if print_id=="childhood" else (.59 if print_id=="maya" else .52)
     elif print_id=="notebook" and "notebook" in game.campaign.journey.state.evidence:
         prop=BOOK
     if not prop.is_empty():
@@ -275,6 +280,29 @@ func _open_diary()->void:
     reader.rotation=-.038
     book=reader
 
+# The three empty dark mounts are baked into both bedroom paintings.
+# Sample the adjacent painted wall on the same surface, before opacity
+# is applied. A child patch would show through during a cross-dissolve.
+var loft_wall:ShaderMaterial
+func _loft_wall()->ShaderMaterial:
+    if loft_wall==null:
+        var shader:=Shader.new()
+        shader.code="""
+shader_type canvas_item;
+void fragment() {
+    vec2 p=UV*vec2(2560.0,1440.0);
+    bool upper = abs(p.x-768.)<40. && abs(p.y-184.)<48.;
+    bool middle = abs(p.x-739.)<73. && abs(p.y-499.)<52.;
+    bool lower = abs(p.x-744.)<32. && abs(p.y-601.5)<40.;
+    if (upper || middle || lower) {
+        COLOR.rgb=textureLod(TEXTURE,vec2(704.,557.)/vec2(2560.,1440.),0.).rgb;
+    }
+}
+"""
+        loft_wall=ShaderMaterial.new()
+        loft_wall.shader=shader
+    return loft_wall
+
 func _change(i:int)->void:
     var row:Array=plan[i]
     if previous:previous.queue_free()
@@ -284,6 +312,7 @@ func _change(i:int)->void:
     if tex==null:tex=Flight.BACK
     current.set_meta("planned_texture",tex==prepared.get(row[1]))
     var photo:=Closing.photo(current,tex)
+    if row[1] in [LOFT,SLEEP] or tex==prepared.get(LOFT):photo.material=_loft_wall()
     photo.size=tex.get_size()*maxf(1600.0/tex.get_width(),900.0/tex.get_height())
     photo.stretch_mode=TextureRect.STRETCH_SCALE
     photo.texture_filter=TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
@@ -314,21 +343,58 @@ func _change(i:int)->void:
 
 func _pan(item:Control,i:int,t:float)->void:
     var row:Array=plan[i]
-    var end:float=plan[i+1][0]+1.2 if i+1<plan.size() else duration
-    var u:=smoothstep(row[0],end,t)
+    var end:float=plan[i+1][0]+1.4 if i+1<plan.size() else duration
+    var u:=clampf((t-float(row[0]))/(end-float(row[0])),0.0,1.0)
     var frame:TextureRect=item.get_child(0)
-    frame.scale=Vector2.ONE*lerpf(row[3],row[4],u)
-    var extent:=frame.size*frame.scale
+    var print_view:=str(row[1]).begins_with(PRINTS)
     var height_bias:=.48
-    if str(row[1]).begins_with(PRINTS):
-        height_bias=.39 if row[1]!=PRINTS+"food_truck_photo.png" else .57
+    if print_view:height_bias=.39 if row[1]!=PRINTS+"food_truck_photo.png" else .57
     elif row[1]==PAGE:height_bias=.98
-    frame.position=Vector2(clampf(800.0-extent.x*float(row[2]),1600.0-extent.x,0.0),(900.0-extent.y)*height_bias)
+    # Keep the original focal point while reserving lateral travel through
+    # the shot. The two paintings in a dissolve advance in the same direction.
+    var width_factor:=frame.size.x/1600.0
+    var distance:=(end-float(row[0]))*(30.0 if print_view else 45.0)
+    # The photographed prints have different white borders. Pan inside
+    # their image areas, without exposing a moving strip of white paper.
+    var trim:=Vector2.ZERO
+    if print_view:
+        match str(row[1]).get_file():
+            "childhood_photo.png":trim=Vector2(.081,.100)
+            "departure_photo.png":trim=Vector2(.094,.083)
+            "young_photo.png":trim=Vector2(.115,.108)
+            "rae_photo.png":trim=Vector2(.067,.076)
+            "maya_photo.png":trim=Vector2(.105,.086)
+            "food_truck_photo.png":trim=Vector2(.147,.111)
+        distance=minf(distance,132.0)
+    var safe:=1.0-trim.x-trim.y
+    var need:=(1.0+minf(distance/1600.0,.139))/safe
+    var start_zoom:=maxf(float(row[3]),need/width_factor)
+    var end_zoom:=maxf(float(row[4]),need/width_factor)
+    var zoom:=lerpf(start_zoom,end_zoom,u)
+    var margin:=minf(start_zoom,end_zoom)*frame.size.x*safe-1600.0
+    var pan:=minf(margin*.96, distance)
+    # Follow a point on the page with a small delay, keeping the subtitle still.
+    var lag:=Flight.breeze(maxf(0.0,flight.air_seconds-.32))
+    frame.scale=Vector2.ONE*zoom
+    var extent:=frame.size*zoom
+    var left:=1600.0-extent.x*(1.0-trim.y)
+    var right:=-extent.x*trim.x
+    var aim:=clampf(800.0-extent.x*float(row[2]),left+pan*.5,right-pan*.5)
+    var x:=aim+pan*(.5-u)-lag.x*.22
+    var y:=(900.0-extent.y)*height_bias-lag.y*.27
+    frame.position=Vector2(clampf(x,left,right),clampf(y,900.0-extent.y,0.0))
     if frame.has_node("Tide"):frame.get_node("Tide").material.set_shader_parameter("weather_time",t)
     if item.has_node("ReadNotebook"):
-        item.get_node("ReadNotebook").scale=Vector2.ONE*(.80+.026*u)
+        var diary:=item.get_node("ReadNotebook") as Control
+        if not diary.has_meta("rest_x"):diary.set_meta("rest_x",diary.position.x)
+        diary.position.x=float(diary.get_meta("rest_x"))+98.0*(.5-u)
+        diary.scale=Vector2.ONE*(.80+.026*u)
     elif item.get_child_count()==3:
-        for k in [1,2]:item.get_child(k).scale=Vector2.ONE*(1.0+.034*u)
+        for k in [1,2]:
+            var prop:=item.get_child(k) as Control
+            if not prop.has_meta("rest_x"):prop.set_meta("rest_x",prop.position.x)
+            prop.position.x=float(prop.get_meta("rest_x"))+126.0*(.5-u)
+            prop.scale=Vector2.ONE*(1.0+.034*u)
 
 func _image(t:float)->void:
     if index+1<plan.size() and t>=plan[index+1][0]:
@@ -374,10 +440,11 @@ func _titles()->void:
     var stock:=AtlasTexture.new()
     stock.atlas=Flight.BACK
     stock.region=Rect2(246,158,572,410)
-    cover=Closing.photo(cards,stock)
+    cover=Closing.photo(self,stock)
+    move_child(cover,flight.get_index())
     cover.modulate.a=0
-    title=Closing.ink(cover,"Salutation","Dear Somewhere",Rect2(0,355,1600,180),114)
-    comma=Closing.ink(cover,"Comma",",",Rect2(0,355,70,180),114)
+    title=Closing.ink(cards,"Salutation","Dear Somewhere",Rect2(0,355,1600,180),114)
+    comma=Closing.ink(cards,"Comma",",",Rect2(0,355,70,180),114)
     for item:Label in [title,comma]:
         item.add_theme_font_override("font",Hand.LATIN)
         item.add_theme_color_override("font_color",Color("594338"))
@@ -399,9 +466,6 @@ func _subtitle(t:float)->void:
     var row:Array=words[line]
     caption.modulate.a=smoothstep(row[1],row[1]+.57,t)*(1-smoothstep(row[2]-.46,row[2],t))
     fade.modulate.a=1.0-smoothstep(duration-3.68,duration-2.7,t)
-    if t>=starts[18]-.65:
-        flight.visible=true
-        flight.recede(clampf(inverse_lerp(starts[18]-.65,duration-1.56,t),0.0,1.0))
 
 func _mix(t:float)->void:
     var weight:=.66+.21*smoothstep(starts[13]-1.0,starts[13]+5.2,t)
@@ -506,7 +570,12 @@ func _launch()->void:
                 desk.surface.hide()
                 flight.show()
                 captured=true
-        if captured:flight.pose(clock)
+        if captured:
+            flight.pose(clock)
+            var chase:=smoothstep(4.27,7.1,clock)
+            desk.pivot_offset=Vector2(1040,0)
+            desk.scale=Vector2.ONE*(1.0+.154*chase)
+            desk.position.x=-68.0*chase
         if sound_mark<marks.size() and clock>=marks[sound_mark][0]:
             game.sound.play(marks[sound_mark][1],-7.0)
             sound_mark+=1
@@ -521,14 +590,13 @@ func _launch()->void:
                 continue
             if index<0:
                 _image(0.0)
-                scenery.pivot_offset=Vector2(1200,90)
+                scenery.pivot_offset=Vector2(140,120)
                 scenery.show()
             var dissolve:=smoothstep(memory_entry,memory_entry+1.66,clock)
             scenery.modulate.a=dissolve
             fade.modulate.a=smoothstep(.14,1.0,dissolve)
-            scenery.scale=Vector2.ONE*(1.0+.038*(1.0-dissolve))
+            scenery.scale=Vector2.ONE*(1.0+.095*(1.0-dissolve))
             if dissolve>=1.0:
-                flight.hide()
                 desk.hide()
     if skipped:return
     desk.queue_free()
@@ -541,10 +609,10 @@ func uncover(_from_dark:bool,_delay:float,span:float)->void:
         age+=_dt()
         cards.modulate.a=1-smoothstep(0,span,age)
         scenery.modulate.a=cards.modulate.a
-        flight.modulate.a=cards.modulate.a
+        cover.modulate.a=cards.modulate.a
     cards.hide()
     scenery.hide()
-    flight.hide()
+    cover.hide()
 
 func play(owner_node,letter:Control)->void:
     game=owner_node
@@ -574,6 +642,11 @@ func play(owner_node,letter:Control)->void:
             _prepare(0)
             await get_tree().process_frame
     if not skipped:
+        flight.depart(replay,duration,starts[18]-.65)
+        var start:=flight.air_seconds
+        flight.journal_pass=Vector2(start+plan[17][0],start+plan[19][0]+1.4)
+        for pair:Vector2i in [Vector2i(1,3),Vector2i(5,7),Vector2i(9,12),Vector2i(27,28)]:
+            flight.portrait_passes.append(Vector2(start+plan[pair.x][0],start+plan[pair.y][0]+1.4))
         if index<0:_image(0)
         fade.modulate.a=1
         scenery.show()
@@ -581,7 +654,9 @@ func play(owner_node,letter:Control)->void:
         clock=0
         while clock<duration and not skipped:
             await get_tree().process_frame
-            clock+=_dt()*(.75 if slow else 1.0)
+            var dt:=_dt()*(.75 if slow else 1.0)
+            clock+=dt
+            flight.advance(dt)
             if not is_instance_valid(book) and clock>starts[11] and clock<starts[11]+.3 and not has_meta("book_prepared"):
                 set_meta("book_prepared",true)
                 _open_diary()
@@ -598,7 +673,13 @@ func play(owner_node,letter:Control)->void:
         clock=0
         while clock<6.08 and not skipped:
             await get_tree().process_frame
-            clock+=_dt()
+            var dt:=_dt()
+            clock+=dt
+            flight.advance(dt)
+            if clock<1.18:_image(duration)
+            else:scenery.hide()
+            cover.scale=Vector2.ONE*1.105
+            cover.position=Vector2(-18.0-13.2*clock,-33.0)
             cover.modulate.a=smoothstep(0,1.18,clock)
             title.modulate.a=smoothstep(1.15,2.07,clock)
             comma.modulate.a=smoothstep(1.56,2.48,clock)
@@ -628,4 +709,5 @@ func play(owner_node,letter:Control)->void:
     game.sound.score_beds(-31,-28,-80,-80)
     _pause(false)
     prepared.clear()
+    set_process(true)
     await Closing.play(game,self)

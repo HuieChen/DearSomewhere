@@ -365,7 +365,7 @@ func solve_address() -> void:
         "mask":
             var grip:=Vector2(35,31)
             await slide_on_desk(frame*(work.mask_at+grip),frame*(work.ORIGIN+grip))
-        "flap":await slide_on_desk(frame*(work.FOLD+Vector2(0,-65)),frame*(work.FOLD+Vector2(0,88)))
+        "flap":await slide_on_desk(frame*(work.home()),frame*(work.FOLD+work.OUT*95))
         "pieces":
             for i in work.pieces.size():await slide_on_desk(frame*work.pieces[i],frame*work.piece_target(i))
     await settle(.95)
@@ -746,9 +746,9 @@ func operate(journey,current:Dictionary,token:String,language:String,quarrel_cho
                 if not letters:
                     await click("Choice_eb17")
                     await settle(.45)
-                var matches:=["Choice_c","Choice_a"] if letters else ["Choice_eb17","Choice_wa17","Choice_ea17"]
+                var matches:=["Choice_c","Choice_a","Choice_b"] if letters else ["Choice_eb17","Choice_wa17","Choice_wb17","Choice_ea17"]
                 for row_index in matches.size():
-                    await slide_on_desk(node(matches[row_index]).get_global_rect().get_center(),node("LedgerMatch"+str(3 if row_index==2 else row_index)).get_global_rect().get_center())
+                    await slide_on_desk(node(matches[row_index]).get_global_rect().get_center(),node("LedgerMatch"+str(row_index)).get_global_rect().get_center())
                 await click("Choice_a" if letters else "Choice_wb17")
                 await click("PickupBag")
                 await settle(.45)
@@ -858,6 +858,15 @@ func operate(journey,current:Dictionary,token:String,language:String,quarrel_cho
                         var page_rect:Rect2=preload("res://scripts/campaign/authored_mail.gd").stock_bounds(signoff.get_parent())
                         verify(page_rect.encloses(signoff.get_rect()) and signoff.get_line_count()*signoff.get_line_height()<=signoff.size.y,"the original closing fits entirely on the posted sheet")
                     await shot("town-letter")
+            if current.has("outbox_item"):
+                if not verify(journey.token()==token and node("LetterHandling")!=null,"preparing the mail leaves it on the counter"):return
+                await click("SequenceTarget")
+                verify(journey.token()==token,"an empty slot cannot send mail")
+                await click("SequenceAction")
+                await click("SequenceTarget")
+                await settle(.58)
+                var sent:Dictionary=journey.state.events[token.get_slice(":",0)].choices.get(token.get_slice(":",1),{})
+                verify(sent.get("dispatched",false)==true and journey.token()!=token,"the physical outgoing slot commits exactly this item")
         "order":
             await click("PeelStub")
             await click("Register_2")
