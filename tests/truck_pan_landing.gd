@@ -198,7 +198,7 @@ func run() -> void:
 	if "--overhead" in OS.get_cmdline_user_args():
 		check(kitchen.cutting_board.rect().size.y > 105.0, "the extended worktop uses the matching deep cutting surface")
 		var frame: Transform2D = kitchen.get_global_transform_with_canvas()
-		check(frame.x.is_equal_approx(Vector2.RIGHT) and frame.y.is_equal_approx(Vector2.DOWN) and (frame * kitchen.cutting_board.rect().get_center()).distance_to(Vector2(815,554)) < 1, "the counter preserves aspect and the projected board centre")
+		check(frame.x.is_equal_approx(.9*Vector2.RIGHT) and frame.y.is_equal_approx(.9*Vector2.DOWN) and (frame * kitchen.cutting_board.rect().get_center()).distance_to(Vector2(773.5,719.8)) < 1, "the counter preserves aspect and the projected board centre")
 		check(pan.faucet_art.TRUCK_TAP.size.x >= 64.0, "real enlarged tap is loaded")
 	var handle: Vector2 = pan.point(Vector2(1046,580))
 	var start: Vector2 = pan.rigid.position

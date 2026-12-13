@@ -25,8 +25,11 @@ func run()->void:
 	var room=game.truck_room
 	var frame:Transform2D=w.get_global_transform_with_canvas()
 	var board:Rect2=frame*w.cutting_board.rect()
-	check(board.get_center().distance_to(Vector2(815,554))<1 and room.table.board.is_equal_approx(board),"board stays centred on its working surface")
-	check(frame.x.is_equal_approx(Vector2.RIGHT) and frame.y.is_equal_approx(Vector2.DOWN),"food, pan, knife and tools keep their proportions through rotation")
+	check(board.get_center().distance_to(Vector2(773.5,719.8))<1 and room.table.board.is_equal_approx(board),"board stays centred on its working surface")
+	check(frame.x.is_equal_approx(.9*Vector2.RIGHT) and frame.y.is_equal_approx(.9*Vector2.DOWN),"food, pan, knife and tools keep their proportions through rotation")
+	var paint:TextureRect=room.canvas.get_node("TruckWindowPainting")
+	check(paint.position==Vector2.ZERO and paint.size==Vector2(1600,900) and view.container.position.length()<1,"complete authored room and awning, no viewport gutters")
+	check(board.encloses(room.table.painted_board) and absf(room.table.painted_board.size.aspect()-455.0/113.0)<.001,"plank keeps its original projection with room for a forgiving grip")
 	var plate:Rect2=frame*w.plate.hit_rect()
 	check(plate.position.x>=0 and absf(plate.size.aspect()-Vector2(w.plate.plate_mask.get_size()).aspect())<.01,"unclipped plate uses the original ceramic proportions")
 	check(w.plate.hits(w.plate.center) and not w.plate.hits(w.plate.hit_rect().position),"plate picks the centre and ignores the transparent corner")
@@ -43,15 +46,50 @@ func run()->void:
 	check(not w.pan.contains(w.pan.point(Vector2(710,540))) and not w.pan.contains(w.pan.point(Vector2(810,537))),"the corners and space beyond the curved lip stay outside")
 	var back_lip:Vector2=frame*w.pan.point(PanShape.CENTER-Vector2(0,PanShape.RADIUS.y))
 	check(room.window_note.get_global_rect().end.y+8.0<=back_lip.y,"the order text clears the painted rear lip by at least eight pixels")
-	check(w.lid.HOME.x<600 and w.lid.HOME.y<570,"lid rack is well clear of the grip")
-	var shelf:Rect2=room.table.lid_shelf()
+	check(w.lid.HOME.x<600 and w.lid.HOME.y<620,"lid rack is well clear of the grip")
+	var shelf:Rect2=room.table.SILL
 	var foot:Rect2=frame*Rect2(w.lid._stand.position-Vector2(59,8),Vector2(118,15))
-	check(foot.get_center().distance_to(Vector2(422,294))<1,"the bracket keeps the original cabinet anchor")
-	check(shelf.position.x<242 and shelf.encloses(foot),"the lid rest sits on a shelf anchored to the left cabinet")
-	check(shelf.end.y+74<420 and shelf.end.x<board.position.x,"the bracket stays above the sink and clear of the board")
+	check(foot.get_center().distance_to(Vector2(530,646))<1,"the bracket rests on the painted window ledge")
+	check(shelf.encloses(foot),"the whole metal base stays within the painted sill")
+	check(foot.end.y+12<board.position.y and foot.end.x<board.position.x,"the bracket stays above the sink and clear of the board")
 	check(room.window_guest.size.y==610 and room.window_note.size==Vector2(159,208),"original guest and painted order")
 	check(room.window_note.first_dish_offer,"orders available without blocking practice")
 	await shot_worktop("prep")
+	var lens = game.pan_closeup
+	var click_pan: Vector2 = frame*w.pan.point(PanShape.CENTER)
+	await pointer(view,click_pan,"down")
+	await pointer(view,click_pan+Vector2(-38,32),"move")
+	await pointer(view,click_pan,"up")
+	check(not lens.visible and not game.session.heating,"a stray sweep neither heats nor enters the skillet")
+	var lens_frames: Array = []
+	var capture_sequence := "--capture-lens" in OS.get_cmdline_user_args()
+	var observe_lens := func():
+		if not is_instance_valid(lens) or not lens.visible: return
+		lens_frames.append([lens.scale, lens.modulate.a, lens._leaving,
+			root.get_texture().get_image() if capture_sequence else null])
+	RenderingServer.frame_post_draw.connect(observe_lens)
+	await press_at(view,click_pan)
+	await create_timer(.30).timeout
+	check(lens.visible and not game.session.heating and w.simulation_running and not w.controls_enabled,"empty pan click enters closeup without igniting it")
+	if lens.visible:
+		check(lens.backdrop!=null and lens.backdrop.get_size().aspect()>1.74,"separate wide overhead artwork")
+		await shot_worktop("near")
+		await press_control(view,lens.back)
+		await create_timer(.30).timeout
+		check(not lens.visible and w.controls_enabled and w.pan.on_stove(),"return to the same physical pan")
+	RenderingServer.frame_post_draw.disconnect(observe_lens)
+	var opaque_full_frame := not lens_frames.is_empty()
+	for i in lens_frames.size():
+		var sample: Array = lens_frames[i]
+		var zoom: Vector2 = sample[0]
+		if not is_equal_approx(zoom.x, zoom.y) or zoom.x < .99999 or sample[1] < .99999:
+			opaque_full_frame = false
+		if capture_sequence:
+			print("SHOT ",i," exit=",sample[2]," alpha=",sample[1]," scale=",zoom)
+			sample[3].save_png(out.path_join("shot-%02d.png"%i))
+	check(opaque_full_frame,"every close shot covers the room with one opaque, uniform view")
+	lens_frames.clear()
+	await shot_worktop("back")
 	var lid=w.lid
 	var knob_on_lid:Vector2=frame*lid.to_global(Vector2(0,-32))
 	await pointer(view,knob_on_lid,"down")
@@ -131,7 +169,8 @@ func run()->void:
 		check(game.toast_time<=left and game.toast_label.visible,"same warning cannot restart its timer")
 	await press_control(view,room.fridge_entry)
 	check(room.station=="fridge","open fridge on the right")
-	check(room.counter_only.all(func(control):return not control.visible),"counter targets stay behind the fridge")
+	check(room.fridge.get_parent()==game.layer and room.fridge.mouse_filter==Control.MOUSE_FILTER_STOP and not w.controls_enabled,"the open door blocks the worktop")
+	check(room.table.visible and w.visible and room.counter_only.all(func(control):return control.visible),"the left side of the counter stays live")
 	await shot_worktop("fridge")
 	await press_control(view,room.back)
 	check(room.station=="room" and room.table.visible and room.counter_only.all(func(control):return control.visible),"back from storage restores the work area")
