@@ -1,7 +1,9 @@
 extends Node2D
 ## Both the parked and returning handles sit behind the same painted cup.
 func _ready() -> void:
-	z_index = 43
+	# At rest, the near edge of the plate hides the foot of the cup.
+	var parent := get_parent()
+	z_index = 2 if parent is Node2D and parent.backdrop_script != null else 43
 func _draw() -> void:
 	var parent:=get_parent()
 	var kitchen:Node2D=parent.world if parent is CanvasLayer else parent

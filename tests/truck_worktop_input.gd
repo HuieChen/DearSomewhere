@@ -39,6 +39,8 @@ func run()->void:
 	print("DIMENSIONS ",root.size," work area ",board," view ",frame)
 	check(root.size==Vector2i(960,540),"small window")
 	const PanShape=preload("res://modules/restaurant/world/pan_geometry.gd")
+	check(w.pan.contains(w.pan.point(Vector2(794.42,539.75))),"a mushroom supported by the carrot just inside the rear lip is in the pan")
+	check(not w.pan.contains(w.pan.point(Vector2(710,540))) and not w.pan.contains(w.pan.point(Vector2(810,537))),"the corners and space beyond the curved lip stay outside")
 	var back_lip:Vector2=frame*w.pan.point(PanShape.CENTER-Vector2(0,PanShape.RADIUS.y))
 	check(room.window_note.get_global_rect().end.y+8.0<=back_lip.y,"the order text clears the painted rear lip by at least eight pixels")
 	check(w.lid.HOME.x<600 and w.lid.HOME.y<570,"lid rack is well clear of the grip")
@@ -50,6 +52,28 @@ func run()->void:
 	check(room.window_guest.size.y==610 and room.window_note.size==Vector2(159,208),"original guest and painted order")
 	check(room.window_note.first_dish_offer,"orders available without blocking practice")
 	await shot_worktop("prep")
+	var lid=w.lid
+	var knob_on_lid:Vector2=frame*lid.to_global(Vector2(0,-32))
+	await pointer(view,knob_on_lid,"down")
+	check(lid.active,"the visible grip lifts the lid")
+	var seat:Vector2=frame*(w.pan.point(PanShape.CENTER)-Vector2(0,8))
+	await pointer(view,seat-Vector2(0,150),"move")
+	await create_timer(.4).timeout
+	await pointer(view,seat,"move")
+	await pointer(view,seat,"up")
+	var deadline:=Time.get_ticks_msec()+4800
+	while not lid.covered and Time.get_ticks_msec()<deadline:await physics_frame
+	check(lid.covered and lid.z_index>w.pan.pan_front.z_index,"lid settles on the rim")
+	await shot_worktop("covered")
+	await pointer(view,frame*lid.to_global(Vector2(0,-32)),"down")
+	await pointer(view,frame*(lid.HOME-Vector2(0,115)),"move")
+	await create_timer(.3).timeout
+	await pointer(view,frame*lid.HOME,"move")
+	await pointer(view,frame*lid.HOME,"up")
+	deadline=Time.get_ticks_msec()+5000
+	while not lid.parked and Time.get_ticks_msec()<deadline:await physics_frame
+	check(lid.parked and lid._stand.z_index<lid.z_index and lid.z_index<lid._stand_lip.z_index,"lid slots back into the original rack")
+	await shot_worktop("returned")
 	await press_at(view,frame*Vector2(395,731))
 	check(w.pan.faucet_on,"near the left tap opens water")
 	await create_timer(.36).timeout

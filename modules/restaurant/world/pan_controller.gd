@@ -323,7 +323,14 @@ func local_point(p: Vector2) -> Vector2:
 	return transform_pan().affine_inverse() * p
 
 func contains(p: Vector2) -> bool:
-	return Rect2(696, 546, 231, 102).has_point(local_point(p))
+	var point := local_point(p)
+	const Interior := Rect2(696, 546, 231, 102)
+	if Interior.has_point(point): return true
+	# A second ingredient can rest on a slice inside the curved back lip,
+	# above the rectangular floor sensor. Keep the outside corners clear.
+	if point.y >= Interior.position.y or not world.backdrop_context.get("food_truck",false): return false
+	const Mouth = preload("res://modules/restaurant/world/pan_geometry.gd")
+	return ((point - Mouth.CENTER) / Mouth.RADIUS).length_squared() <= 1.0
 
 func can_grab(p: Vector2) -> bool:
 	# Loose utensils are painted in front of the pan. Give their actual opaque

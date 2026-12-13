@@ -80,7 +80,7 @@ func can_pick(point: Vector2) -> bool:
 func _ready() -> void :
 	position = home
 	rotation = home_angle
-	z_index = 42
+	z_index = 1 if world.backdrop_script != null else 42
 	rigid = RigidBody2D.new()
 	rigid.mass = Tuning.number("spoon" if kind == "spoon" else "spatula","mass_kg")
 	grip.max_force = minf(grip.max_force,rigid.mass*Tuning.number("grab","utensil_acceleration_limit"))
@@ -239,6 +239,7 @@ func take(point:Vector2, follow_pointer:bool=false) -> void:
 	releasing = false
 	_release_elapsed = 0.0
 	docked = false
+	z_index = 42
 
 
 	grip.begin(rigid, world.to_global(point))
@@ -323,6 +324,7 @@ func dock() -> void:
 	storing = false
 	grip.release()
 	docked = true
+	z_index = 1 if world.backdrop_script != null else 42
 	rigid.freeze = true
 	rigid.linear_velocity = Vector2.ZERO
 	rigid.angular_velocity = 0.0
