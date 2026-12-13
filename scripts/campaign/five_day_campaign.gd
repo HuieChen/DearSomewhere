@@ -1718,7 +1718,8 @@ func map_letter_note()->String:
     match journey.token():
         "mayor:3":return host._tr("cici 说，可以到餐车窗口买块骨头。南星还在值班台等。","Cici said I could buy a bone at the food truck window. Star South is waiting at the duty desk.")
         "mayor:4":return host._tr("把骨头带回社区中心。公函还等着南星签收呢。","Take the bone back to the community centre. Star South still has a letter to sign for.")
-        "theo:3":return host._tr("把找着的生日信带回唱片店，留给 Theo 自己拆。","Take the birthday letter back to Theo at the record shop. He can open it himself.")
+        "theo:1","theo:2":return host._tr("回邮局翻积压件索引，把 Theo 说的邮戳、日期和名字同信封对照。","Check the unclaimed mail register at the post office. Compare the postmark, date and name on the envelope.")
+        "theo:3":return host._tr("把找着的生日卡带回唱片店，留给 Theo 自己拆。","Take the birthday card back to Theo at the record shop. He can open it himself.")
         "recipe:1":return host._tr("咸鱼念了三个特征：橙色的根、带伞的、绿皮瓜。去菜摊找找。","Xianyu described an orange root, something with a cap and a green-skinned gourd. See what fits at the market stall.")
         "recipe:2":return host._tr("菜买齐了。回餐车，咸鱼看火，我来切。","Got the vegetables. Back at the truck, Xianyu will mind the heat while I chop.")
         "radio:3":return host._tr("Arthur 的收音机取到了。他还在树下的棋摊。","I have Arthur’s radio. He’s at the chess table under the tree.")
@@ -1761,7 +1762,7 @@ func map_letter_note()->String:
         "music_found:0":
             if at("chess_stall"):return host._tr("棋摊旁边，地上落着一张对折的卡片。","There’s a folded card on the ground beside the chess table.")
             return host._tr("照片收好了。沿棋摊那条街走回邮局。","The photo is tucked away. Take the street past the chess table on the way back to the post office.")
-        "theo:0":return host._tr("去唱片店看看今天有没有寄件。","Stop at the record shop for today’s outgoing mail.")
+        "theo:0":return host._tr("去唱片店问问 Theo 在等哪一封。","Stop at the record shop and ask Theo what he’s waiting for.")
         "recipe:0":return host._tr("去餐车问问咸鱼。","Catch up with Xianyu at the food truck.")
         "tarot_damage:0":return host._tr("到塔罗店，当面看看包裹。","Stop by the tarot shop to check the parcel together.")
         "maya_fracture:0","maya_truth:0","maya_private:0":return host._tr("到书店找 Maya。","Call on Maya at the bookshop.")
@@ -2510,6 +2511,10 @@ func _task_summary()->String:
         return round_question()
     var current:Dictionary=journey.current_step()
     var place:=str(current.get("place",""))
+    var outbox_item:String=str(current.get("outbox_item",""))
+    if not outbox_item.is_empty() and at(place) and journey.work(id).get("answer",{}).get("actions",[])==current.actions:
+        if outbox_item in ["parcel","application_parcel"]:return host._tr("把包好的件放进待运托盘。","Set the wrapped parcel in the dispatch tray.")
+        return host._tr("把封好的信投进发信格。","Slide the sealed letter into the outgoing slot.")
     if can_inspect_here():
         var work:Dictionary=journey.work(id).get("answer",{})
         var token:String=journey.token()
@@ -2687,6 +2692,7 @@ func localized_error(message:String)->String:
         "内衬占了这个位置。":["碰到纸板内衬了。", "It catches on the cardboard lining."],
         "物件重叠了，挪开一点再封装。":["两件东西压在一起了，挪开一点。", "Those two are on top of each other. Slide one over."],
         "按物件当前状态继续操作。":["还差一步，再看一眼手里的东西。", "Take another look at what you’re holding."],
+        "邮件还在邮局桌上。":["邮件还在邮局桌上。", "The mail is still on the counter."],
         "味道还没对上，再看看菜摊记录，可以重新试做。":["味道不太对，再看一眼菜摊的配方。", "That tastes a little off. Check the recipe from the stall."],
         "这一份还没有完成。":["这一份还没有完成。", "This batch isn't finished yet."],
         "录音还在播放。":["录音还在播放。", "The recording is still playing."],
