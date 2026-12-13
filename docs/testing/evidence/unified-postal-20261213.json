@@ -1,0 +1,799 @@
+{
+  "runtime": "cfd810f859a7b42b9ff83eb1f26045926fa2a023",
+  "sha256": {
+    "DearSomewhere.pck": "3b4e92537a017cb39e5e97ae697d97639a4e87773adf53c68aadf221719a9ea0",
+    "DearSomewhere.exe": "d34d36f3be1a6c49c56525ae86469b92e4f417ddf0b43cf00dd80c385c4b0562",
+    "DearSomewhereUpdate.zip": "626d6bdd575bc9c54472276f5d10d1107f225d6f7b952b58c8c68db47c091c28",
+    "override.cfg": "c5e43ca593c2f34f85954f0b293fbc49079b6a810b79a7e8f7a46dfc6ae5691f",
+    "dear_update_mount.gd": "fd1446f84aa7a7d9429ffc101c0b40876d659b8b30376a524e7ecba0eb72e074"
+  },
+  "runs": {
+    "zh": {
+      "dispatch_count": 5,
+      "physical": [
+        [
+          "portfolio:2",
+          "application_parcel"
+        ],
+        [
+          "returned_mayor:3",
+          "cici_closed"
+        ],
+        [
+          "maya_private:1",
+          "thanks_closed"
+        ],
+        [
+          "dog_gift:3",
+          "parcel"
+        ],
+        [
+          "cover_letter:3",
+          "application_parcel"
+        ]
+      ],
+      "dedication": "你在小镇遇见的大多数人， 都以创作组成员为原型。",
+      "master": {
+        "hz": 48000,
+        "samples_per_channel": 54732800,
+        "seconds": 1140.267,
+        "active_seconds": 1141,
+        "peak_dbfs": -7.449,
+        "clipped_samples": 0,
+        "discarded_frames": 0,
+        "sha256": "dd5882826b6f8567ca148a7fa3206291ae2ba75f230986a50dd6868b59be6565"
+      },
+      "result": "FIVE_DAY_INPUT checks=2156 failures=0",
+      "time": 1146.43,
+      "frame_count": 161
+    },
+    "en": {
+      "dispatch_count": 5,
+      "physical": [
+        [
+          "portfolio:2",
+          "application_parcel"
+        ],
+        [
+          "returned_mayor:3",
+          "cici_closed"
+        ],
+        [
+          "maya_private:1",
+          "thanks_closed"
+        ],
+        [
+          "dog_gift:3",
+          "parcel"
+        ],
+        [
+          "cover_letter:3",
+          "application_parcel"
+        ]
+      ],
+      "dedication": "Most of the people you met in town were based on members of our team.",
+      "master": {
+        "hz": 48000,
+        "samples_per_channel": 58241536,
+        "seconds": 1213.365,
+        "active_seconds": 1214,
+        "peak_dbfs": -7.235,
+        "clipped_samples": 0,
+        "discarded_frames": 0,
+        "sha256": "8d6d593bc183159d9bc4a66a28d15a4faf92c7aaade550143a20824bc88d9780"
+      },
+      "result": "FIVE_DAY_INPUT checks=2194 failures=0",
+      "time": 1219.39,
+      "frame_count": 166
+    }
+  },
+  "primary": [
+    {
+      "suite": "v5_complete",
+      "language": "zh",
+      "checks": 2156,
+      "seconds": 1146.43,
+      "warnings": 0,
+      "log_sha256": "ad24bbacd6ac46d2dbbea2cbdd64ca6b7965a756e6fbdc48c1f48132701167b8"
+    },
+    {
+      "suite": "v5_complete",
+      "language": "en",
+      "checks": 2194,
+      "seconds": 1219.39,
+      "warnings": 0,
+      "log_sha256": "8ae8e84c70a83dadfd00105709bbbd60dd8d76dd0712d91e1b9414e8ad52913c"
+    },
+    {
+      "suite": "five_day_playthrough",
+      "language": "zh",
+      "checks": 1831,
+      "seconds": 61.7,
+      "warnings": 606,
+      "log_sha256": "1eb2619ed9aa9bb652086d4b3bcc31d899f4c0987f670fa0d42950daf9d7f5cb"
+    },
+    {
+      "suite": "five_day_playthrough",
+      "language": "en",
+      "checks": 1878,
+      "seconds": 64.42,
+      "warnings": 606,
+      "log_sha256": "078e5a1dcf8088b947f55bf8807ba0f4a0da44e3c959e0d0bea203cd009139da"
+    },
+    {
+      "suite": "recipe_trial_input",
+      "language": "zh",
+      "checks": 92,
+      "seconds": 24.88,
+      "warnings": 0,
+      "log_sha256": "b9a982809d1b29a25bdd3b902b762f9786e0d5153279267264a2c4459f30c1bf"
+    },
+    {
+      "suite": "recipe_trial_input",
+      "language": "en",
+      "checks": 92,
+      "seconds": 24.59,
+      "warnings": 0,
+      "log_sha256": "b9a982809d1b29a25bdd3b902b762f9786e0d5153279267264a2c4459f30c1bf"
+    },
+    {
+      "suite": "truck_worktop_input",
+      "language": "zh",
+      "checks": 49,
+      "seconds": 15.54,
+      "warnings": 0,
+      "log_sha256": "ad02867b09098ac9a173210a9a6cad652a4f013c31c4044bb65e94333fcf0271"
+    },
+    {
+      "suite": "truck_worktop_input",
+      "language": "en",
+      "checks": 49,
+      "seconds": 16.7,
+      "warnings": 0,
+      "log_sha256": "a04cd2dc18a9b730d54aeab94c64c547e94b69ca7b3998eab681f7677a87a314"
+    }
+  ],
+  "coverage": {
+    "zh": {
+      "days": {
+        "1": [
+          "grandmother:0",
+          "grandmother:1",
+          "grandmother:2",
+          "grandmother:3",
+          "mayor:0",
+          "mayor:1",
+          "mayor:2",
+          "mayor:3",
+          "mayor:4",
+          "mayor:5",
+          "offer:0",
+          "offer:1",
+          "portfolio:0",
+          "portfolio:1",
+          "portfolio:2",
+          "xanni:0",
+          "xanni:1",
+          "music_found:0",
+          "music_found:1",
+          "music_found:2"
+        ],
+        "2": [
+          "returned_mayor:0",
+          "returned_mayor:1",
+          "returned_mayor:2",
+          "returned_mayor:3",
+          "cat_letter:0",
+          "cat_letter:1",
+          "cat_letter:2",
+          "cat_letter:3",
+          "cat_letter:4",
+          "cat_letter:5",
+          "food_application:0",
+          "food_application:1",
+          "food_application:2",
+          "food_application:3",
+          "theo:0",
+          "theo:1",
+          "theo:3",
+          "recipe:0",
+          "recipe:1",
+          "recipe:2",
+          "recipe:3",
+          "tarot_damage:0",
+          "tarot_damage:1",
+          "tarot_damage:2"
+        ],
+        "3": [
+          "war_letter:0",
+          "war_letter:1",
+          "war_letter:2",
+          "cici_forward:0",
+          "cici_forward:1",
+          "cici_forward:2",
+          "future_self:0",
+          "future_self:1",
+          "blank:0",
+          "blank:1",
+          "blank:2",
+          "maya_fracture:0",
+          "maya_fracture:1"
+        ],
+        "4": [
+          "maya_truth:0",
+          "maya_truth:letter",
+          "maya_truth:1",
+          "maya_truth:2",
+          "old_quarrel:0",
+          "old_quarrel:1",
+          "old_quarrel:2",
+          "old_quarrel:5",
+          "old_quarrel:6",
+          "old_quarrel:7",
+          "maya_private:0",
+          "maya_private:1",
+          "visible:0",
+          "visible:1",
+          "visible:2",
+          "solmere:0",
+          "solmere:1",
+          "solmere:2",
+          "solmere:3",
+          "solmere:4",
+          "solmere:5",
+          "solmere:6",
+          "rae:0",
+          "rae:1",
+          "rae:2",
+          "radio:0",
+          "radio:1",
+          "radio:3"
+        ],
+        "5": [
+          "dog_gift:0",
+          "dog_gift:1",
+          "dog_gift:2",
+          "dog_gift:3",
+          "dog_gift:4",
+          "music_home:0",
+          "music_home:1",
+          "music_home:2",
+          "cover_letter:0",
+          "cover_letter:1",
+          "cover_letter:2",
+          "cover_letter:3",
+          "last_letter:0",
+          "last_letter:1",
+          "last_letter:2",
+          "performance:0",
+          "performance:1",
+          "somewhere:0"
+        ]
+      },
+      "visits": 107,
+      "pictures": 161,
+      "save_sha256": "66e414bb725c1ceaa935d105c64c58e3492a0540bc5ee450420971192012bffc",
+      "retained": [
+        "offer:0",
+        "food_application:0",
+        "war_letter:1",
+        "cici_forward:0",
+        "maya_fracture:0",
+        "maya_truth:1"
+      ]
+    },
+    "en": {
+      "days": {
+        "1": [
+          "grandmother:0",
+          "grandmother:1",
+          "grandmother:2",
+          "grandmother:3",
+          "mayor:0",
+          "mayor:1",
+          "mayor:2",
+          "mayor:3",
+          "mayor:4",
+          "mayor:5",
+          "offer:0",
+          "offer:1",
+          "portfolio:0",
+          "portfolio:1",
+          "portfolio:2",
+          "xanni:0",
+          "xanni:1",
+          "music_found:0",
+          "music_found:1",
+          "music_found:2"
+        ],
+        "2": [
+          "returned_mayor:0",
+          "returned_mayor:1",
+          "returned_mayor:2",
+          "returned_mayor:3",
+          "cat_letter:0",
+          "cat_letter:1",
+          "cat_letter:2",
+          "cat_letter:3",
+          "cat_letter:4",
+          "cat_letter:5",
+          "food_application:0",
+          "food_application:1",
+          "food_application:2",
+          "food_application:3",
+          "theo:0",
+          "theo:1",
+          "theo:3",
+          "recipe:0",
+          "recipe:1",
+          "recipe:2",
+          "recipe:3",
+          "tarot_damage:0",
+          "tarot_damage:1",
+          "tarot_damage:2"
+        ],
+        "3": [
+          "war_letter:0",
+          "war_letter:1",
+          "war_letter:2",
+          "cici_forward:0",
+          "cici_forward:1",
+          "cici_forward:2",
+          "future_self:0",
+          "future_self:1",
+          "blank:0",
+          "blank:1",
+          "blank:2",
+          "maya_fracture:0",
+          "maya_fracture:1"
+        ],
+        "4": [
+          "maya_truth:0",
+          "maya_truth:letter",
+          "maya_truth:1",
+          "maya_truth:2",
+          "old_quarrel:0",
+          "old_quarrel:1",
+          "old_quarrel:2",
+          "old_quarrel:3",
+          "old_quarrel:7",
+          "maya_private:0",
+          "maya_private:1",
+          "visible:0",
+          "visible:1",
+          "visible:2",
+          "solmere:0",
+          "solmere:1",
+          "solmere:2",
+          "solmere:3",
+          "solmere:4",
+          "solmere:5",
+          "solmere:6",
+          "rae:0",
+          "rae:1",
+          "rae:2",
+          "radio:0",
+          "radio:1",
+          "radio:3"
+        ],
+        "5": [
+          "dog_gift:0",
+          "dog_gift:1",
+          "dog_gift:2",
+          "dog_gift:3",
+          "dog_gift:4",
+          "music_home:0",
+          "music_home:1",
+          "music_home:2",
+          "cover_letter:0",
+          "cover_letter:1",
+          "cover_letter:2",
+          "cover_letter:3",
+          "last_letter:0",
+          "last_letter:1",
+          "last_letter:2",
+          "performance:0",
+          "performance:1",
+          "somewhere:0"
+        ]
+      },
+      "visits": 106,
+      "pictures": 166,
+      "save_sha256": "8d6761edd6960f6b07c081fe225b25a9aa228ecf99df6876454bb03b4e71fbee",
+      "retained": [
+        "offer:0",
+        "food_application:0",
+        "war_letter:1",
+        "cici_forward:0",
+        "maya_fracture:0",
+        "maya_truth:1"
+      ]
+    }
+  },
+  "extras": [
+    {
+      "label": "giftgold-first-zh",
+      "checks": 156,
+      "failures": 0,
+      "windows_exe": true,
+      "elapsed_seconds": 33.76,
+      "log_sha256": "4356f50c947d024b919ecec93742d1f13d4a9def627a8e5016967e3873302a2b",
+      "warnings": 0
+    },
+    {
+      "label": "giftgold-first-en",
+      "checks": 157,
+      "failures": 0,
+      "windows_exe": true,
+      "elapsed_seconds": 33.7,
+      "log_sha256": "76e61ba79f653697ee31849f235dba8a09f35e800114c4b9581b3fdbe18062fa",
+      "warnings": 0
+    },
+    {
+      "label": "giftgold-flick-zh",
+      "checks": 120,
+      "failures": 0,
+      "windows_exe": true,
+      "elapsed_seconds": 70.72,
+      "log_sha256": "32cc0a5f2cc8b0f7ae11faeb1e565e667da4ea023f7cc4956f6e761ef58ed9ce",
+      "warnings": 0
+    },
+    {
+      "label": "giftgold-heat-zh",
+      "checks": 129,
+      "failures": 0,
+      "windows_exe": true,
+      "elapsed_seconds": 158.58,
+      "log_sha256": "a17cf0ee7771bad57ebbf3aa00b7be654f5cc999dbfdcb3fbbb05719f4969730",
+      "warnings": 0
+    },
+    {
+      "label": "giftgold-cold-en",
+      "checks": 115,
+      "failures": 0,
+      "windows_exe": true,
+      "elapsed_seconds": 137.23,
+      "log_sha256": "9cf019e46beb750906c0d91a24fb42bd02b37f4f74496d365c8877b6bccc5d25",
+      "warnings": 0
+    },
+    {
+      "label": "giftgold-long-en",
+      "checks": 118,
+      "failures": 0,
+      "windows_exe": true,
+      "elapsed_seconds": 79.28,
+      "log_sha256": "a76032b3fd05b63ba5033185e4ef5f25e133c60a39de5b16635a96bcdcd92f4f",
+      "warnings": 0
+    },
+    {
+      "label": "giftgold-clear-zh",
+      "checks": 42,
+      "failures": 0,
+      "windows_exe": true,
+      "elapsed_seconds": 26.87,
+      "log_sha256": "deba3774027b3a9796d7251873f8d38615f658c2f11e2f3fbcca71cd05b24335",
+      "warnings": 0
+    },
+    {
+      "label": "giftink-air-zh",
+      "checks": 269201,
+      "failures": 0,
+      "windows_exe": false,
+      "elapsed_seconds": 3.08,
+      "log_sha256": "ae8906f756b9fb8721eae46e8864352dc128d9257be191d1129f1b3fcca4ca57",
+      "warnings": 0
+    },
+    {
+      "label": "giftgold-routes-zh",
+      "checks": 88,
+      "failures": 0,
+      "windows_exe": false,
+      "elapsed_seconds": 39.37,
+      "log_sha256": "6e2dae429a60b0aa28df058e54d395fae9e478a7b532e452a4e2dfc25e383e57",
+      "warnings": 56
+    },
+    {
+      "label": "giftgold-routes-en",
+      "checks": 88,
+      "failures": 0,
+      "windows_exe": false,
+      "elapsed_seconds": 39.25,
+      "log_sha256": "dcfaf79b1df50392a902b021c7469bfc0831d678411c7b16e0d55db551d6d9ef",
+      "warnings": 56
+    },
+    {
+      "label": "giftgold-unwind-zh",
+      "checks": 94,
+      "failures": 0,
+      "windows_exe": false,
+      "elapsed_seconds": 41.66,
+      "log_sha256": "661635cd9a83b8aa36d24b5149957c5581431bda2d46a5ce1b51edb2fbc8ba91",
+      "warnings": 0
+    },
+    {
+      "label": "giftgold-transfer-zh",
+      "checks": 2,
+      "failures": 0,
+      "windows_exe": false,
+      "elapsed_seconds": 6.34,
+      "log_sha256": "1764ae7407b508fe717a958d7c941514668ef906e8c4092e58cf4f985d42a120",
+      "warnings": 0
+    },
+    {
+      "label": "giftink-working-zh",
+      "checks": 278,
+      "failures": 0,
+      "windows_exe": true,
+      "elapsed_seconds": 48.69,
+      "log_sha256": "8b4fc0ce2a42680cdaecb4a2db2dd573c4cb5cf17b3eef44e3492113a5c5670c",
+      "warnings": 0
+    },
+    {
+      "label": "giftink-working-en",
+      "checks": 280,
+      "failures": 0,
+      "windows_exe": true,
+      "elapsed_seconds": 49.0,
+      "log_sha256": "97234fe1320c74b04b06648d936ba4b580f5a85a855c8595377aa4777edebf13",
+      "warnings": 0
+    },
+    {
+      "label": "giftgold-edge-zh",
+      "checks": 97,
+      "failures": 0,
+      "windows_exe": true,
+      "elapsed_seconds": 28.0,
+      "log_sha256": "1b10355dbaf8de4baa94752709ddbd53377b5b8e21a4facab0d2592b55fbef49",
+      "warnings": 0
+    },
+    {
+      "label": "giftgold-committed-zh",
+      "checks": 15,
+      "failures": 0,
+      "windows_exe": false,
+      "elapsed_seconds": 4.75,
+      "log_sha256": "4b4180c93aa356dcf6bab4a83ba7f7efca8bf56a91ff336c9cedc3730c6cd8b0",
+      "warnings": 6
+    },
+    {
+      "label": "giftgold-map-zh",
+      "checks": 70,
+      "failures": 0,
+      "windows_exe": true,
+      "elapsed_seconds": 21.08,
+      "log_sha256": "3817d651ed21b65bbb888bd8eaee46e995840cf99184e7e771222b96d3249550",
+      "warnings": 0
+    },
+    {
+      "label": "giftgold-map-en",
+      "checks": 70,
+      "failures": 0,
+      "windows_exe": true,
+      "elapsed_seconds": 21.21,
+      "log_sha256": "b4ca08d5faa0dafd647cc73426f02a2a80113dd09df408dd418a79ad9d43c898",
+      "warnings": 0
+    },
+    {
+      "label": "giftgold-box-zh",
+      "checks": 662,
+      "failures": 0,
+      "windows_exe": true,
+      "elapsed_seconds": 42.71,
+      "log_sha256": "ef08ac423957e014596d1f50562c3d58ebcb3d046dfba64b2f0aae76316c7a56",
+      "warnings": 0
+    },
+    {
+      "label": "giftgold-box-en",
+      "checks": 659,
+      "failures": 0,
+      "windows_exe": true,
+      "elapsed_seconds": 41.95,
+      "log_sha256": "8bed016a5ef67c6bde63a6252cf5e73f8d9d9fb95d56b3666707a95ceaa1ebb2",
+      "warnings": 0
+    },
+    {
+      "label": "giftgold-book-zh",
+      "checks": 149,
+      "failures": 0,
+      "windows_exe": true,
+      "elapsed_seconds": 53.81,
+      "log_sha256": "e2c84ddd6429dcb23f2c9bbfb4aa8c35fab8247395b2698edb8d095555df6d33",
+      "warnings": 0
+    },
+    {
+      "label": "giftgold-book-en",
+      "checks": 149,
+      "failures": 0,
+      "windows_exe": true,
+      "elapsed_seconds": 53.75,
+      "log_sha256": "1e3c18448f3f79c8f24f4c1f1ba2d52b573d8f62f5e229b0d5062f3de06ce99b",
+      "warnings": 0
+    },
+    {
+      "label": "giftgold-claim-zh",
+      "checks": 311,
+      "failures": 0,
+      "windows_exe": true,
+      "elapsed_seconds": 54.22,
+      "log_sha256": "378ada886aeeeb67c6635fc5f60d181375e52ba1296056fecea12341370d21ee",
+      "warnings": 0
+    },
+    {
+      "label": "giftgold-claim-en",
+      "checks": 311,
+      "failures": 0,
+      "windows_exe": true,
+      "elapsed_seconds": 55.04,
+      "log_sha256": "5ba856124a62868c32615527f0666a1f2aad317f2d30cc8eb6cd1819c453fded",
+      "warnings": 0
+    },
+    {
+      "label": "giftgold-corner-zh",
+      "checks": 28,
+      "failures": 0,
+      "windows_exe": true,
+      "elapsed_seconds": 20.16,
+      "log_sha256": "ac11822bdc3c73ae8e535f32ff2ac359f42dfe3516f5a4901c1694cb7349e3bd",
+      "warnings": 0
+    },
+    {
+      "label": "giftgold-corner-en",
+      "checks": 28,
+      "failures": 0,
+      "windows_exe": true,
+      "elapsed_seconds": 21.09,
+      "log_sha256": "ac11822bdc3c73ae8e535f32ff2ac359f42dfe3516f5a4901c1694cb7349e3bd",
+      "warnings": 0
+    },
+    {
+      "label": "giftgold-post-zh",
+      "checks": 122,
+      "failures": 0,
+      "windows_exe": true,
+      "elapsed_seconds": 48.48,
+      "log_sha256": "3e0ef8f0473f431a48141230342d237b8be851ce3cca8030c9cf25e08b3b7b46",
+      "warnings": 0
+    },
+    {
+      "label": "giftgold-post-en",
+      "checks": 122,
+      "failures": 0,
+      "windows_exe": true,
+      "elapsed_seconds": 48.18,
+      "log_sha256": "3e0ef8f0473f431a48141230342d237b8be851ce3cca8030c9cf25e08b3b7b46",
+      "warnings": 0
+    },
+    {
+      "label": "giftgold-pan-zh",
+      "checks": 58,
+      "failures": 0,
+      "windows_exe": false,
+      "elapsed_seconds": 24.39,
+      "log_sha256": "f0b7dfb60513c89d6bcdff1c31e5b408e6efe2ef7e278ce549e124385bb16b30",
+      "warnings": 19
+    },
+    {
+      "label": "giftgold-pan-en",
+      "checks": 58,
+      "failures": 0,
+      "windows_exe": false,
+      "elapsed_seconds": 24.06,
+      "log_sha256": "ebff7c47362e00e6a0141e18eee7b6438198d71e30dc68dfce3432420ec9d1ac",
+      "warnings": 19
+    },
+    {
+      "label": "giftgold-round0-zh",
+      "checks": 103,
+      "failures": 0,
+      "windows_exe": true,
+      "elapsed_seconds": 67.95,
+      "log_sha256": "04ed2afb32d8a2b3fd208a122fe134f66787a286a22075a0adef52546c4db4cf",
+      "warnings": 0
+    },
+    {
+      "label": "giftgold-round1-en",
+      "checks": 96,
+      "failures": 0,
+      "windows_exe": true,
+      "elapsed_seconds": 64.01,
+      "log_sha256": "6daebe23ac1133ef4b080c6a0df315d42b73758b39ae67b34045520ff3ed64e6",
+      "warnings": 0
+    },
+    {
+      "label": "giftgold-round2-zh",
+      "checks": 97,
+      "failures": 0,
+      "windows_exe": true,
+      "elapsed_seconds": 66.97,
+      "log_sha256": "1e3ebb00b7154f5c1a8f87ddcd1030107dfe133927f3e00c97bcc42281c14d9d",
+      "warnings": 0
+    },
+    {
+      "label": "giftgold-round3-en",
+      "checks": 98,
+      "failures": 0,
+      "windows_exe": true,
+      "elapsed_seconds": 65.77,
+      "log_sha256": "fdaa92eb81e0f57528f49f4e542105466467540d08ec256e85b4bd073d613c94",
+      "warnings": 0
+    },
+    {
+      "label": "giftgold-round4-zh",
+      "checks": 113,
+      "failures": 0,
+      "windows_exe": true,
+      "elapsed_seconds": 70.33,
+      "log_sha256": "59909d0dcc6d4f947fff5499050f6c657d874cca85cfc102a1792025bd73c527",
+      "warnings": 0
+    },
+    {
+      "label": "giftgold-sign-zh",
+      "checks": 16,
+      "failures": 0,
+      "windows_exe": true,
+      "elapsed_seconds": 14.67,
+      "log_sha256": "2167ab698e7e36a9bd891f4913258456b4b143b1c2d9eee2e1c6da5fd07043f8",
+      "warnings": 0
+    },
+    {
+      "label": "giftgold-sign-en",
+      "checks": 16,
+      "failures": 0,
+      "windows_exe": true,
+      "elapsed_seconds": 14.91,
+      "log_sha256": "a3b4923db43a4d4576bcd612967af2ad578505bbcbed8d9b22856dbd5ea081ed",
+      "warnings": 0
+    },
+    {
+      "label": "giftgold-resume-en",
+      "checks": 75,
+      "failures": 0,
+      "windows_exe": true,
+      "elapsed_seconds": 43.55,
+      "log_sha256": "5c7edfb199745d7c7f5d6aa64c1b9313490e953961a20a8f001fbcce71a5c127",
+      "warnings": 0
+    },
+    {
+      "label": "giftink-vessels-zh",
+      "checks": 91,
+      "failures": 0,
+      "windows_exe": true,
+      "elapsed_seconds": 15.57,
+      "log_sha256": "3597c0d7a9e81922e11d3b43f243c24573f411bf808a8da35d72b39e488ce0c0",
+      "warnings": 0
+    },
+    {
+      "label": "giftink-vessels-en",
+      "checks": 91,
+      "failures": 0,
+      "windows_exe": true,
+      "elapsed_seconds": 15.32,
+      "log_sha256": "3597c0d7a9e81922e11d3b43f243c24573f411bf808a8da35d72b39e488ce0c0",
+      "warnings": 0
+    },
+    {
+      "label": "giftink-comic-zh",
+      "checks": 34,
+      "failures": 0,
+      "windows_exe": false,
+      "elapsed_seconds": 5.96,
+      "log_sha256": "a316ac06b7efba86d1ec6b2591c1aa0a74e04e83d13aba6befe9a28d0f042daa",
+      "warnings": 0
+    }
+  ],
+  "local_evidence_sha256": {
+    "integrated-readback.json": "d9da56aea3407477058d8293eb06c648b487723e7976bd7eb4fd939ae6fd7899",
+    "source-readback.json": "9a78b9edcddf8070e542031edb826dd1389c63927daaa01deae26574f10cef8b",
+    "author-text.json": "93774c8a5b4ef389147e57d9bf20be2601b596bebd16a810b41f0b6da303f069",
+    "completion-and-audio.json": "87ed91a7bd50a347e5f2763b6e9984c840d94bb05f6400d6dcf1bcb84ea7daca",
+    "playthrough.html": "ca2962eb625f921a6367d185813ba72ee245b6c419ba4a0e5d839d43f246a591",
+    "supplement.html": "7c84bcf5f47b3a99fb549657ce6c09028fb6510171011bd7e143b5899ecdfdc6",
+    "subtitles.html": "7cc9e30554d4994edfa545cb1a6710080aef20db4b678a5afe0205d5356970c7"
+  },
+  "runtime_readback": {
+    "readable_sources": 397,
+    "import_count": 643,
+    "problems": [],
+    "original_paragraphs": 20
+  }
+}

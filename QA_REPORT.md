@@ -2515,3 +2515,7 @@ a18b78f3 修改英文收信选项。e8c96cf9 让折好的纸飞机飞过 29 个�
 ## 2026-12-13 · 餐车台面支撑和锅内近景
 
 R1 用具和铲面接触失败、R3 满锅旋钮遮挡均保留。1d2a192b 对应的 R4 用同一更新包测五天各一单，另验满锅和台面，程序输入共 719 项通过。已复看实机图。专项范围和待验项见[餐车近景记录](docs/testing/TRUCK_COUNTER_SCALE_20261213.md)。
+
+## 2026-12-13 · 寄件、餐车、手记与纸飞机 · 双语新档
+
+运行版本 `cfd810f859a7b42b9ff83eb1f26045926fa2a023`。Windows 游戏副本分别新建中文、英文存档，用模拟输入完成五天、片尾和匿名补投。FIVE_DAY_INPUT checks=2156 failures=0，FIVE_DAY_INPUT checks=2194 failures=0。早期中止和未覆盖项详见[合版记录](docs/testing/UNIFIED_POSTAL_20261213.md)。
