@@ -468,6 +468,20 @@ func _pan_release_center() -> Vector2:
 		below = maxf(below, shift.y)
 	var center: Vector2 = pan.local_point(to_local(held_grip.target - held_grip.local_anchor.rotated(_held.rotation)))
 	center.x = clampf(center.x, 750.0 - left, 870.0 - right)
+	if _drag_group.is_empty() and _foods.get_child_count() >= 3:
+		# When the floor is occupied on both sides, land between the
+		# supporting pieces. A mushroom perched on the outer tip of a cut
+		# root would roll over the rim at the first stroke of the spatula.
+		var low := mouth.CENTER.x
+		var high := mouth.CENTER.x
+		for lower in _foods.get_children():
+			if lower == _held or lower.is_queued_for_deletion() or not lower.get_meta("enrolled",false): continue
+			if lower.get_meta("container_location","") != "pan" or not pan.contains(lower.position): continue
+			var column: float = pan.local_point(lower.position).x
+			low = minf(low,column)
+			high = maxf(high,column)
+		if low < mouth.CENTER.x and high > mouth.CENTER.x and high - low >= 48.0:
+			center.x = clampf(center.x, lerpf(low,high,.32), lerpf(low,high,.68))
 	center.y = minf(aim.y, 543.0 - below)
 	return pan.point(center)
 
