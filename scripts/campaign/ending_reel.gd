@@ -333,12 +333,13 @@ void fragment() {
     // painting as the wood leaves the frame, then resolve its own colours.
     // Keep the plane on its separate, sharp layer throughout.
     if (arrival < 1.0) {
-        float radius=length((UV-vec2(.57,.06))*vec2(1.04,.92));
+        float radius=length((UV-vec2(.57,.06))*vec2(.85,.96));
         float local=arrival-.19-.59*min(radius,1.0);
         float cover=smoothstep(-.19,.055,local);
         float focus=smoothstep(-.045,.22,local);
-        vec3 soft=textureLod(TEXTURE,UV,5.0).rgb;
-        vec3 daylight=mix(soft,vec3(.99,.91,.79),.25);
+        // Use the corrected wall above even at the very start of the blend.
+        // The warm shoulder softens dark wood without bleaching the highlights.
+        vec3 daylight=COLOR.rgb+(1.0-COLOR.rgb)*vec3(.48,.418,.35);
         COLOR.rgb=mix(daylight,COLOR.rgb,focus);
         COLOR.a*=cover;
     }
