@@ -94,7 +94,8 @@ func run() -> void:
 	if not require(pan_shapes.size() >= 7 and supports.size() >= 4,"all wall, foot and worktop contact surfaces in the test"):finish();return
 	physics_frame.connect(sample_food)
 	if not await prepare_carrot(): finish(); return
-	if not await fill_and_return(): finish(); return
+	if "--dry" not in OS.get_cmdline_user_args():
+		if not await fill_and_return(): finish(); return
 	if not await transfer_cut_batch(): finish(); return
 	if not await add_mushroom(): finish(); return
 	if not await cook(): finish(); return
@@ -600,7 +601,7 @@ func serve() -> void:
 func move_food_on_plate() -> bool:
 	var plate: Control = game._plating_canvas
 	if not require(plate._visuals.size()>0 and plate._ceramic_rect().size.x>704.0,"the close shot fills the left work surface"): return false
-	var sorted := plate._visuals.values()
+	var sorted: Array = plate._visuals.values()
 	sorted.sort_custom(func(a,b):return a.art.get_index()>b.art.get_index())
 	var top: Dictionary = sorted.front()
 	var body: RigidBody2D = top.body

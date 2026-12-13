@@ -230,7 +230,7 @@ func _input(event: InputEvent) -> void :
 				queue_redraw()
 		get_viewport().set_input_as_handled()
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed and (dragging or drawing):
-		var point := get_global_transform_with_canvas().affine_inverse() * event.position
+		var point: Vector2 = get_global_transform_with_canvas().affine_inverse() * event.position
 		if dragging and is_instance_valid(selected) and not event.canceled and point.distance_to(_press_point) > 4.0:
 			var record: Dictionary = _visuals.get(selected.get_instance_id(), {})
 			if not record.is_empty():
