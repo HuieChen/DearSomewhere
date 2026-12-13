@@ -109,6 +109,8 @@ func check_day(day:int)->bool:
     before=turns
     await wheel()
     verify(current()==limit and turns==before,label+"no unlock or sound past boundary")
+    var ribbon:=node("JournalDay%d"%day) as Button
+    verify(ribbon!=null and ribbon.get_theme_stylebox("normal") is StyleBoxTexture,label+"the selected bookmark keeps its cut edge after paging")
     await shot("day-%d-last"%day)
     await key(KEY_J)
     await settle(.25)

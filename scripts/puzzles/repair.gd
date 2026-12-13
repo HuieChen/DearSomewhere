@@ -197,7 +197,7 @@ func act(key:String,at:Vector2,drag:bool)->void:
         d.clean=true
         _lift=1.0
         d.tool=""
-        note(tr2("粘住的纸屑取下来了，露出了笔尖。","The flake lifts away from the pencil tip."),"tool")
+        note(tr2("纸屑底下露出了一点金色。","There’s a fleck of gold under the scrap."),"tool")
     elif tool=="blot" and dest=="corner":
         if drag and _pressure<.8:
             note(tr2("水还没吸透，压半秒再松手。也可以点纸，再点碎片。","Hold for half a second, or tap the blotter and then the corner."))
@@ -229,7 +229,7 @@ func prompt()->String:
     if d.get("fixed",false):return tr2("沿着胶带看，把金色的图案认出来。","Follow the tape and identify the gold shape.")
     if not d.get("clean",false):return tr2("红单的断边上粘着纸屑。用镊子夹住它。","Use the tweezers on the flake stuck to the torn edge.")
     if not d.get("dry",false):return tr2("用吸水纸轻压碎片半秒，或点纸再点碎片。","Hold the blotter for half a second or tap it, then the corner.")
-    if not d.get("joined",false):return tr2("把碎片放回原处，看看笔杆和下边的印记。","Fit the corner back. Follow the pencil and the mark below.")
+    if not d.get("joined",false):return tr2("试试把两边的金线接成一笔。","Can you make the gold lines meet across the tear?")
     return tr2("用修补带固定接缝。","Apply mending tape to the seam.")
 
 func hints()->Array:
@@ -237,7 +237,13 @@ func hints()->Array:
         return [tr2("看红底右下角。","Check the lower right."),tr2("金色的线条有尖头。","The gold shape has a point."),tr2("点「铅笔」记下这个标志。","Choose the pencil to record the mark.")]
     if d.get("turned",false) and d.get("dry",false) and d.get("clean",false):
         return [tr2("看白边的位置。","Check the white border."),tr2("底边应该朝下。","The lower margin belongs at the bottom."),tr2("先转半圈，再点碎片和缺口。","Turn it halfway, then tap the piece and the gap.")]
-    return [tr2("纸屑和水印分在两边。","Notice the flake and the watermark."),tr2("工具可以先拿起，再点纸上的位置。","Pick up a tool, then touch the paper."),prompt()]
+    if d.get("joined",false):
+        return [tr2("断口接好了，还没粘牢。","The edges meet but can still slip apart."),tr2("胶带要横跨断口。","Tape across the tear."),tr2("点修补带，再点接缝。","Tap the tape, then the seam.")]
+    if not d.get("clean",false):
+        return [tr2("断边上有一小块翘起来了。","A tiny scrap sticks up at the tear."),tr2("先挑掉多余的纸屑。","Lift the loose flake off the edge."),tr2("点镊子，再点断边上的纸屑。","Tap the tweezers, then the flake.")]
+    if not d.get("dry",false):
+        return [tr2("碎片上有一块颜色特别深。","One patch on the loose corner is darker."),tr2("试着把湿墨吸掉。","Try soaking up the wet ink."),tr2("点吸水纸，再点碎片。","Tap the blotter, then the loose corner.")]
+    return [tr2("看断口两侧的线条。","Check both sides of the torn line."),tr2("白边朝下，红印就能合上。","The lower border and red mark should meet."),tr2("点碎片，再点断口。","Tap the loose corner, then the gap.")]
 
 func assist()->void:
     if not d.get("clean",false):d.tool="tongs";act("scrap",Vector2.ZERO,false)

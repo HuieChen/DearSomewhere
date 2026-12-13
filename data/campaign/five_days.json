@@ -2862,14 +2862,14 @@
           "title": "Xanni",
           "speaker": "Xanni",
           "lines": [
-            "都读了好几遍啦？让 Maya 也看看，你待会儿过书店吗？"
+            "读了好几遍？我听唱片也是，唱针一抬就往回放。你路过书店吗？让 Maya 也看看。"
           ],
           "turns": [
             {
               "speaker": "Xanni",
               "relay": true,
-              "zh": "都读了好几遍啦？让 Maya 也看看，你待会儿过书店吗？",
-              "en": "He’s read it how many times? Maya would love this. Going past the bookshop?"
+              "zh": "读了好几遍？我听唱片也是，唱针一抬就往回放。你路过书店吗？让 Maya 也看看。",
+              "en": "Again? Like me with records. Needle back to the start. Show Maya at the bookshop?"
             }
           ],
           "title_en": "Xanni"
@@ -2880,14 +2880,14 @@
           "title": "Maya",
           "speaker": "Maya",
           "lines": [
-            "等一下。这一行……我想再读一遍。好了，拿去餐车给咸鱼看看吧。"
+            "像他同学……你说，是书里的哪一个？拿去餐车给咸鱼也看看吧。"
           ],
           "turns": [
             {
               "speaker": "Maya",
               "relay": true,
-              "zh": "等一下。这一行……我想再读一遍。好了，拿去餐车给咸鱼看看吧。",
-              "en": "Wait. I want to read that line again. … All right. Take it over to Xianyu at the food truck."
+              "zh": "像他同学……你说，是书里的哪一个？拿去餐车给咸鱼也看看吧。",
+              "en": "Which character reminds him of his classmate? Show Xianyu at the food truck, too."
             }
           ],
           "title_en": "Maya"

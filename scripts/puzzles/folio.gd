@@ -127,7 +127,7 @@ func localize()->void:
         leaf._result=finding(paper.expected_token,paper.answer,leaf.english)
         var done:=get_node_or_null("FileFinding") as Button
         if done:done.text=_done_label()
-    leaf._feedback=leaf._result
+    leaf.relabel_feedback()
     leaf.queue_redraw()
     refresh()
 

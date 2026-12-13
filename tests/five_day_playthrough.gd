@@ -518,146 +518,155 @@ func run()->void:
     var toured:Array[int]=[]
     var check_map:bool="--qa-visit-all-stops" in OS.get_cmdline_user_args()
     var rounds:=0
-    while not host.campaign.journey.state.finished and rounds<155 and errors.is_empty():
-        rounds+=1
-        var journey=host.campaign.journey
-        var day_now:int=journey.state.day
-        if not screenshot_events.has(day_now):
-            await shot("day-%d-start"%day_now)
-            screenshot_events[day_now]=true
-            print("ARRIVED_DAY ",day_now," ",journey.token())
-        if check_map and day_now not in toured and (journey.day_complete() or journey.token()=="somewhere:0"):
-            if not await walk_round(day_now):break
-            toured.append(day_now)
-        if journey.day_complete():
-            if journey.current_id().is_empty():
-                verify(host.campaign.map_letter_note()==host.campaign._task_summary() and not host.campaign.map_letter_note().is_empty(),"the return route follows tonight’s actual room on day "+str(journey.state.day))
-            if not await travel("post_office"):break
-            # The second floor is reached through the postal interior's right room.
-            if host.post_office_room_index==0:
-                var room:Node=host.stage.get_node("PostOfficeInterior")
-                await click_at(room.next_arrow.get_global_rect().get_center());await settle(.6)
-            await click("AtticEntry");await wait_ready()
-            var loft:=node("PostalSecondFloor")
-            var stairs:=node("LoftDownstairs") as Button
-            verify(stairs!=null and stairs.icon==preload("res://scripts/ui/navigation_mark.gd").texture("▼"),"downstairs triangle in the loft on day "+str(journey.state.day))
-            for i in journey.catalog.nights[int(journey.state.day)-1].objects.size():
-                if i in journey.state.attic.get(str(int(journey.state.day)),[]):continue
-                var object:Dictionary=journey.catalog.nights[int(journey.state.day)-1].objects[i]
-                verify(host.campaign._task_summary()==host._tr(object.room_hint,object.room_hint_en),"the task slip describes tonight's remaining object on night "+str(journey.state.day))
-                if not await click("AtticObject_"+str(i)):break
-                if follow_print and object.get("photo","")=="departure_photo":
-                    await settle(.45)
-                    await click("PhotoTurn");await settle(.3);await click("KeepBesideLetter")
-                    await shot("window-print-clip")
-                await click("SheetAction_0");await settle()
-                verify(node("PostalSecondFloor")==loft,"putting a keepsake back preserves the room")
-                var next:int=journey.next_evening_object()
-                var next_target:Control=loft.evening_items.get(next) if next>=0 else node("CampaignSleep")
-                verify(next_target!=null and next_target.has_focus(),"keyboard follows the saved keepsake on night "+str(journey.state.day))
-            if follow_print and int(journey.state.day)>=2:
-                verify(journey.state.flags.get("writing_photo","")=="departure_photo","the saved choice survives night "+str(journey.state.day))
-            await shot("night_"+str(journey.state.day))
-            var day:int=journey.state.day
-            if day==4:
-                await click("PillowSlip")
-                verify("Rest" in preload("res://scripts/campaign/heirloom_words.gd").read(journey).words and journey.state.day==4,"taking the paper under the pillow keeps Anne in the room")
-            await click("CampaignSleep");await wait_ready()
-            if not verify(int(journey.state.day)==day+1,"bed moves to next day"):break
-            if day==4:verify("Rest" in preload("res://scripts/campaign/heirloom_words.gd").read(journey).words,"fourth-night pillow slip persists with sleeping")
-            if not verify(node("OpeningMossnerBubble")!=null and node("ReadDialogue")==null,"day %d waits for Mossner at the counter"%(day+1)):quit(1);return
-            await click("OpeningMossnerBubble")
-            for speech in 24:
-                if node("CampaignConversation")==null:break
-                await key(KEY_SPACE)
-            if host.modal!=null and host.modal.name=="DailyMailDesk" and journey.current_step().place!="post_office":
-                await key(KEY_ESCAPE)
-            continue
-        var token:String=journey.token()
-        var current:Dictionary=journey.current_step()
-        if token in host.campaign.ROUND_VISITS:
-            verify(token not in host.campaign.round_postmarks(),"no souvenir before the signature "+token)
-        print("ROUTE "+token+" "+str(current.kind)+" "+str(current.place))
-        print("ROUTE_MS ",token," ",Time.get_ticks_msec())
-        if token=="somewhere:0" or token=="maya_truth:letter":
-            verify(not host.campaign.map_letter_note().is_empty() and host.campaign.current_hunch().is_empty(),"the return to the post office has a direction without circling a recipient "+token)
-        if token=="solmere:3":
-            var turns:Array=journey.event("solmere").steps[2].turns
-            var heard:String=turns.back()["en" if language=="en" else "zh"]
-            verify(host.campaign.map_letter_note()==heard and host.campaign._task_summary()==heard,"Xanni’s last words accompany the walk to Maya")
-        if token=="music_home:0":
-            var coast:String=host.campaign.map_letter_note()
-            verify(("lookout" if language=="en" else "观景台") in coast and coast==host.campaign._task_summary(),"the unclaimed card starts with the visit to the lookout")
-        if not await open_current():break
-        if follow_print:
-            if token=="grandmother:3":check_print(token,"childhood_photo")
-            if token=="somewhere:0":check_print(token,"departure_photo")
-            if token=="war_letter:1":verify(node("BesideLetter")==null,"private photographs stay away from other people's letters")
-        if token=="somewhere:0":
-            verify(node("LoupeDock")==null and node("LetterText")!=null,"the player can address their own letter on an unobstructed desk")
-            await shot("last-writing-table")
-        if token in ["portfolio:2","dog_gift:1","radio:1","theo:1","solmere:1","food_application:2","maya_truth:letter"]:
-            await shot("post-"+token.replace(":","-"))
-        if token=="offer:0":
-            # Leave the paper after spotting the first mark, then use the same
-            # desk a returning player sees. The collected letter and mark must persist.
-            await inspect_detail()
-            await key(KEY_ESCAPE)
-            if is_instance_valid(host.modal):
-                verify(not node("InspectionLoupe").visible,"Escape puts the magnifier back before leaving the desk")
-                await key(KEY_ESCAPE)
-            await wait_ready()
-            if language=="en":
-                if host.post_office_room_index==1:
-                    await click("ToCounter")
-                    await settle(.6)
-                if not await click("CounterMagnifier"):break
-                var dock:=node("LoupeDock")
-                if not verify(is_instance_valid(dock) and dock.get_parent().carrying,"counter magnifier is already in hand above the collected letter"):break
-            elif not await open_current():break
-            if not verify(is_instance_valid(node("CampaignFinish")) and 0 in journey.work("offer").get("answer",{}).get("seen",[]),"return to the marked private envelope"):break
-        if journey.token()!=token:continue
-        var inspected_ok:bool=await inspect_insert(token)
-        if not verify(inspected_ok,"inspect insert if present "+token):break
-        if journey.token()==token:
-            await operate(journey,current,token,language,quarrel_choice)
-        else:
-            # Filing the old-address comparison itself completes the sealed route.
-            verify(token=="war_letter:1" and journey.token()=="war_letter:2" and journey.state.flags.get("war_sealed",false),"sealed comparison moves to the correct conversation")
-        if not errors.is_empty():break
-        await settle(.4)
-        if node("DeliveryContinue")!=null:
-            verify(not journey.delivery_record(token).is_empty(),"delivery feedback follows committed recipient acknowledgement "+token)
-            if token in host.campaign.ROUND_VISITS:
-                verify(token in host.campaign.round_postmarks(),"this receipt opens its own piece "+token)
-                if "--qa-round-saves" in OS.get_cmdline_user_args():
-                    var archive:=evidence+"signed-"+token.get_slice(":",0)+".json"
-                    verify(DirAccess.copy_absolute(journey.path,archive)==OK,"keep the committed postal checkpoint")
-            await click("DeliveryContinue")
-        if node("LastPhotoInvitation")!=null:
-            await click("LastPhotoOfferContinue");await click("Choice_keep")
-        if node("KeptPhotoViewer")!=null:
-            if token.begins_with("xanni:"):
-                await shot("xanni-supplied-print")
-            await click("SheetAction_0")
-            await settle()
-        if node("ResidentInvitation")!=null and token in ["tarot_damage:2","recipe:3"]:
-            await answer_invitation("later")
-        if not verify(journey.token()!=token,"input completes "+token):
-            await shot("failure_"+token.replace(":","_"));break
-        # Inspect the stored step after every interaction, without changing live state.
-        var resumed=load("res://scripts/campaign/five_day_state.gd").new();resumed.path=journey.path
-        verify(resumed.load_journey() and resumed.token()==journey.token(),"stored continuation "+token)
-        if token=="old_quarrel:2":
-            var recorded:Dictionary=resumed.state.events.old_quarrel.choices.get("2",{})
-            verify(recorded.get("choice","")==quarrel_choice,"the requested response survives a fresh read")
-            verify(bool(recorded.get("extracted",false))==(quarrel_choice=="edit"),"only editing opens the private envelope")
-            print("QUARREL_SAVED ",recorded.get("choice","")," ",journey.token())
+    for visit in 155:
+        if not errors.is_empty() or host.campaign.journey.state.finished:
+            break
+        rounds=visit+1
+        var prior:String=host.campaign.journey.token()
+        var step_ok:bool=await play_one_visit(language,quarrel_choice,check_map,toured)
+        if not verify(step_ok,"visit %d should complete at %s"%[rounds,prior]):break
+        print("VISIT_COMMITTED ",rounds," ",prior," -> ",host.campaign.journey.token()," finished=",host.campaign.journey.state.finished)
     if errors.is_empty():
         var chosen_option:String=host.campaign.journey.state.events.old_quarrel.choices.get("2",{}).get("choice","")
         verify(chosen_option==quarrel_choice,"the requested response is still filed at the ending")
     print("ROUTE_END rounds=",rounds," errors=",errors," current=",host.campaign.journey.token())
     await check_finish()
+
+func play_one_visit(language:String,quarrel_choice:String,check_map:bool,toured:Array[int])->bool:
+    var journey=host.campaign.journey
+    var day_now:int=journey.state.day
+    if not screenshot_events.has(day_now):
+        await shot("day-%d-start"%day_now)
+        screenshot_events[day_now]=true
+        print("ARRIVED_DAY ",day_now," ",journey.token())
+    if check_map and day_now not in toured and (journey.day_complete() or journey.token()=="somewhere:0"):
+        if not await walk_round(day_now):return false
+        toured.append(day_now)
+    if journey.day_complete():
+        if journey.current_id().is_empty():
+            verify(host.campaign.map_letter_note()==host.campaign._task_summary() and not host.campaign.map_letter_note().is_empty(),"the return route follows tonight’s actual room on day "+str(journey.state.day))
+        if not await travel("post_office"):return false
+        # The second floor is reached through the postal interior's right room.
+        if host.post_office_room_index==0:
+            var room:Node=host.stage.get_node("PostOfficeInterior")
+            await click_at(room.next_arrow.get_global_rect().get_center());await settle(.6)
+        await click("AtticEntry");await wait_ready()
+        var loft:=node("PostalSecondFloor")
+        var stairs:=node("LoftDownstairs") as Button
+        verify(stairs!=null and stairs.icon==preload("res://scripts/ui/navigation_mark.gd").texture("▼"),"downstairs triangle in the loft on day "+str(journey.state.day))
+        for i in journey.catalog.nights[int(journey.state.day)-1].objects.size():
+            if i in journey.state.attic.get(str(int(journey.state.day)),[]):continue
+            var object:Dictionary=journey.catalog.nights[int(journey.state.day)-1].objects[i]
+            verify(host.campaign._task_summary()==host._tr(object.room_hint,object.room_hint_en),"the task slip describes tonight's remaining object on night "+str(journey.state.day))
+            if not await click("AtticObject_"+str(i)):return false
+            if follow_print and object.get("photo","")=="departure_photo":
+                await settle(.45)
+                await click("PhotoTurn");await settle(.3);await click("KeepBesideLetter")
+                await shot("window-print-clip")
+            await click("SheetAction_0");await settle()
+            verify(node("PostalSecondFloor")==loft,"putting a keepsake back preserves the room")
+            var next:int=journey.next_evening_object()
+            var next_target:Control=loft.evening_items.get(next) if next>=0 else node("CampaignSleep")
+            verify(next_target!=null and next_target.has_focus(),"keyboard follows the saved keepsake on night "+str(journey.state.day))
+        if follow_print and int(journey.state.day)>=2:
+            verify(journey.state.flags.get("writing_photo","")=="departure_photo","the saved choice survives night "+str(journey.state.day))
+        await shot("night_"+str(journey.state.day))
+        var day:int=journey.state.day
+        if day==4:
+            await click("PillowSlip")
+            verify("Rest" in preload("res://scripts/campaign/heirloom_words.gd").read(journey).words and journey.state.day==4,"taking the paper under the pillow keeps Anne in the room")
+        await click("CampaignSleep");await wait_ready()
+        if not verify(int(journey.state.day)==day+1,"bed moves to next day"):return false
+        if day==4:verify("Rest" in preload("res://scripts/campaign/heirloom_words.gd").read(journey).words,"fourth-night pillow slip persists with sleeping")
+        if not verify(node("OpeningMossnerBubble")!=null and node("ReadDialogue")==null,"day %d waits for Mossner at the counter"%(day+1)):return false
+        await click("OpeningMossnerBubble")
+        for speech in 24:
+            if node("CampaignConversation")==null:break
+            await key(KEY_SPACE)
+        if host.modal!=null and host.modal.name=="DailyMailDesk" and journey.current_step().place!="post_office":
+            await key(KEY_ESCAPE)
+        return true
+    var token:String=journey.token()
+    var current:Dictionary=journey.current_step()
+    if token in host.campaign.ROUND_VISITS:
+        verify(token not in host.campaign.round_postmarks(),"no souvenir before the signature "+token)
+    print("ROUTE "+token+" "+str(current.kind)+" "+str(current.place))
+    print("ROUTE_MS ",token," ",Time.get_ticks_msec())
+    if token=="somewhere:0" or token=="maya_truth:letter":
+        verify(not host.campaign.map_letter_note().is_empty() and host.campaign.current_hunch().is_empty(),"the return to the post office has a direction without circling a recipient "+token)
+    if token=="solmere:3":
+        var turns:Array=journey.event("solmere").steps[2].turns
+        var heard:String=turns.back()["en" if language=="en" else "zh"]
+        verify(host.campaign.map_letter_note()==heard and host.campaign._task_summary()==heard,"Xanni’s last words accompany the walk to Maya")
+    if token=="music_home:0":
+        var coast:String=host.campaign.map_letter_note()
+        verify(("lookout" if language=="en" else "观景台") in coast and coast==host.campaign._task_summary(),"the unclaimed card starts with the visit to the lookout")
+    if not await open_current():return false
+    if follow_print:
+        if token=="grandmother:3":check_print(token,"childhood_photo")
+        if token=="somewhere:0":check_print(token,"departure_photo")
+        if token=="war_letter:1":verify(node("BesideLetter")==null,"private photographs stay away from other people's letters")
+    if token=="somewhere:0":
+        verify(node("LoupeDock")==null and node("LetterText")!=null,"the player can address their own letter on an unobstructed desk")
+        await shot("last-writing-table")
+    if token in ["portfolio:2","dog_gift:1","radio:1","theo:1","solmere:1","food_application:2","maya_truth:letter"]:
+        await shot("post-"+token.replace(":","-"))
+    if token=="offer:0":
+        # Leave the paper after spotting the first mark, then use the same
+        # desk a returning player sees. The collected letter and mark must persist.
+        await inspect_detail()
+        await key(KEY_ESCAPE)
+        if is_instance_valid(host.modal):
+            verify(not node("InspectionLoupe").visible,"Escape puts the magnifier back before leaving the desk")
+            await key(KEY_ESCAPE)
+        await wait_ready()
+        if language=="en":
+            if host.post_office_room_index==1:
+                await click("ToCounter")
+                await settle(.6)
+            if not await click("CounterMagnifier"):return false
+            var dock:=node("LoupeDock")
+            if not verify(is_instance_valid(dock) and dock.get_parent().carrying,"counter magnifier is already in hand above the collected letter"):return false
+        elif not await open_current():return false
+        if not verify(is_instance_valid(node("CampaignFinish")) and 0 in journey.work("offer").get("answer",{}).get("seen",[]),"return to the marked private envelope"):return false
+    if journey.token()!=token:return true
+    var inspected_ok:bool=await inspect_insert(token)
+    if not verify(inspected_ok,"inspect insert if present "+token):return false
+    if journey.token()==token:
+        await operate(journey,current,token,language,quarrel_choice)
+    else:
+        # Filing the old-address comparison itself completes the sealed route.
+        verify(token=="war_letter:1" and journey.token()=="war_letter:2" and journey.state.flags.get("war_sealed",false),"sealed comparison moves to the correct conversation")
+    if not errors.is_empty():return false
+    await settle(.4)
+    if node("DeliveryContinue")!=null:
+        verify(not journey.delivery_record(token).is_empty(),"delivery feedback follows committed recipient acknowledgement "+token)
+        if token in host.campaign.ROUND_VISITS:
+            verify(token in host.campaign.round_postmarks(),"this receipt opens its own piece "+token)
+            if "--qa-round-saves" in OS.get_cmdline_user_args():
+                var archive:=evidence+"signed-"+token.get_slice(":",0)+".json"
+                verify(DirAccess.copy_absolute(journey.path,archive)==OK,"keep the committed postal checkpoint")
+        await click("DeliveryContinue")
+    if node("LastPhotoInvitation")!=null:
+        await click("LastPhotoOfferContinue");await click("Choice_keep")
+    if node("KeptPhotoViewer")!=null:
+        if token.begins_with("xanni:"):
+            await shot("xanni-supplied-print")
+        await click("SheetAction_0")
+        await settle()
+    if node("ResidentInvitation")!=null and token in ["tarot_damage:2","recipe:3"]:
+        await answer_invitation("later")
+    if not verify(journey.token()!=token,"input completes "+token):
+        await shot("failure_"+token.replace(":","_"));return false
+    # Inspect the stored step after every interaction, without changing live state.
+    var resumed=load("res://scripts/campaign/five_day_state.gd").new();resumed.path=journey.path
+    verify(resumed.load_journey() and resumed.token()==journey.token(),"stored continuation "+token)
+    if token=="old_quarrel:2":
+        var recorded:Dictionary=resumed.state.events.old_quarrel.choices.get("2",{})
+        verify(recorded.get("choice","")==quarrel_choice,"the requested response survives a fresh read")
+        verify(bool(recorded.get("extracted",false))==(quarrel_choice=="edit"),"only editing opens the private envelope")
+        print("QUARREL_SAVED ",recorded.get("choice","")," ",journey.token())
+    return errors.is_empty()
 
 func check_finish()->void:
     verify(host.campaign.journey.state.finished,"full input route reaches Dear Somewhere")
@@ -860,6 +869,8 @@ func operate(journey,current:Dictionary,token:String,language:String,quarrel_cho
                     await shot("town-letter")
             if current.has("outbox_item"):
                 if not verify(journey.token()==token and node("LetterHandling")!=null,"preparing the mail leaves it on the counter"):return
+                var parcel_id:=token.get_slice(":",0)
+                await shot("outgoing-"+parcel_id)
                 await click("SequenceTarget")
                 verify(journey.token()==token,"an empty slot cannot send mail")
                 await click("SequenceAction")
@@ -867,6 +878,8 @@ func operate(journey,current:Dictionary,token:String,language:String,quarrel_cho
                 await settle(.58)
                 var sent:Dictionary=journey.state.events[token.get_slice(":",0)].choices.get(token.get_slice(":",1),{})
                 verify(sent.get("dispatched",false)==true and journey.token()!=token,"the physical outgoing slot commits exactly this item")
+                if sent.get("dispatched",false)==true and journey.token()!=token:
+                    print("DISPATCHED ",token," ",current.outbox_item)
         "order":
             await click("PeelStub")
             await click("Register_2")
@@ -1020,6 +1033,8 @@ func observe_end()->void:
         match film.phase:
             "lift":
                 if film.clock>4:mark="paper-flight"
+                elif film.clock>2.5:mark="paper-wings"
+                elif film.clock>1.0:mark="paper-crease"
             "memories":
                 if film.index>=0 and not images.has(film.index):
                     images[film.index]=true
@@ -1051,5 +1066,11 @@ func observe_end()->void:
                 elif node("ClosingCredits")!=null and node("ClosingCredits").position.y<320:mark="walk"
         if mark!="" and not seen.has(mark):
             seen[mark]=true
+            if mark=="studio":
+                var note:=node("TownOrigins") as Label
+                if verify(note!=null and note.is_visible_in_tree(),"production note appears at the end of the full journey"):
+                    verify(note.modulate.a>.99 and note.get_line_count()==2,"both lines are readable")
+                    verify(note.position.y+note.size.y<node("StudioCredit").position.y,"the two credits stay clear of each other")
+                    print("STUDIO_NOTE ",note.text.replace("\n"," "))
             print("WATCH_END ",mark," ",film.clock)
             await shot("reel-"+mark)

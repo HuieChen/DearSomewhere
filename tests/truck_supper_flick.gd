@@ -7,10 +7,14 @@ func run() -> void:
 	variant_id = 4
 	await super.run()
 
+# inspect_pan already stirs a real ingredient. Compare each physical body
+# to its own work before lifting the spatula. Do not reset the simulation.
+var work_before: Dictionary = {}
+
 func active_pieces() -> int:
 	var count := 0
 	for piece in w._foods.get_children():
-		if float(piece.get_meta("thermal",{}).get("stir_work",0))>0.0:
+		if float(piece.get_meta("thermal",{}).get("stir_work",0))>work_before[piece.get_instance_id()]:
 			count+=1
 	return count
 
@@ -44,6 +48,10 @@ func _face_left(_rid: RID, body: Node, _index: int, local_shape: int) -> void:
 
 func stir() -> bool:
 	stage("flick")
+	work_before.clear()
+	for piece in w._foods.get_children():
+		work_before[piece.get_instance_id()] = float(piece.get_meta("thermal",{}).get("stir_work",0))
+	report["before_flick"] = work_before.values()
 	var tool = w._spatula
 	report.face_touch=[]
 	tool.rigid.body_shape_entered.connect(_face_entered)
