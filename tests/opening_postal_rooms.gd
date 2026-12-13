@@ -27,7 +27,7 @@ func run()->void:
 	var lens:Dictionary={}
 	var moving:Dictionary={}
 	var page_order:Array[String]=[]
-	var address_clears_scroll:=true
+	var address_on_paper:=true
 	var held_seconds:=0.0
 	var film_seconds:=0.0
 	var previous_source_paused:=false
@@ -35,7 +35,11 @@ func run()->void:
 	var page_clearance:=true
 	var right_paper_min:=1.0
 	var desk_visible_alone:=0.0
-	var first_y:float=NAN
+	var framing_errors:=0
+	var caption_on_letter:=false
+	var letter_seconds:=0.0
+	var letter_transform:=Transform2D.IDENTITY
+	var frames:=0
 	var music_frames:=0
 	var reading_frames:=0
 	var crossfade:=false
@@ -46,9 +50,7 @@ func run()->void:
 	var scenes:Array=film_script.EN_LINES if english else film_script.ZH_LINES
 	var shop:Array=scenes[0]
 	if not verify(shop.size()==2,"two bookshop pages before Solmere"):quit(1);return
-	verify(shop[0].contains("Grandma" if english else "外婆") and shop[1].contains("mayflies" if english else "蜉蝣"),"Anne remembers Grandma’s books before the mayflies")
-	var quoted:String="I’ll be waiting for you." if english else "等你来。"
-	expected.append(quoted)
+	verify(shop[0].begins_with("I’ve loved books" if english else "我从小就爱看书。") and shop[1].contains("mayflies" if english else "蜉蝣"),"Grandma speaks about her own reading")
 	for group:Array in scenes:
 		expected.append_array(group)
 	var misplaced:=false
@@ -62,7 +64,13 @@ func run()->void:
 			if film._reading_music.playing and film._reading_music.volume_linear>.005:crossfade=true
 		if film._reading_music.playing and film._reading_music.volume_linear>.005:reading_frames+=1
 		bus_peak=maxf(bus_peak,AudioServer.get_bus_peak_volume_left_db(0,0))
-		if is_nan(first_y) and film._envelope.visible:first_y=film._letter.position.y
+		frames+=1
+		for image:Control in [film._envelope,film._video,film._loft_scene,film._desk_hold]:
+			if not image.get_transform().is_equal_approx(Transform2D.IDENTITY):framing_errors+=1
+		if frames==1:letter_transform=film._letter.get_global_transform()
+		if film._envelope.visible:
+			caption_on_letter=caption_on_letter or not film._copy.text.is_empty() or film._roll.modulate.a>.001
+			if not film._letter.get_global_transform().is_equal_approx(letter_transform):framing_errors+=1
 		var now:=Time.get_ticks_usec()
 		var wall_seconds:=(now-previous_stamp)/1000000.0
 		film_seconds+=wall_seconds
@@ -121,13 +129,13 @@ func run()->void:
 			progress[state]+=1
 		var ink:float=film._copy.modulate.a
 		var label:=""
-		if clear_text==quoted and film._envelope.is_visible_in_tree() and film._envelope.modulate.a>.95:
+		if film._envelope.is_visible_in_tree() and film.modulate.a>.98 and film._envelope.modulate.a>.98:
 			var address:=film._envelope.find_child("OutsideAddress",true,false) as Control
 			var collection:=film._envelope.find_child("HoldForCollection",true,false) as Control
 			if is_instance_valid(address) and is_instance_valid(collection) and address.is_visible_in_tree() and collection.is_visible_in_tree():
-				var clear_area:=Rect2(Vector2.ZERO,Vector2(1600,film._roll.get_global_rect().position.y))
-				address_clears_scroll=address_clears_scroll and clear_area.encloses(address.get_global_rect()) and clear_area.encloses(collection.get_global_rect())
-				lens["letter_drop"]=first_y-film._letter.position.y
+				var clear_area:=Rect2(Vector2.ZERO,Vector2(1600,900))
+				address_on_paper=address_on_paper and clear_area.encloses(address.get_global_rect()) and clear_area.encloses(collection.get_global_rect())
+				letter_seconds+=wall_seconds
 				label="annes-envelope"
 		elif clear_text==scenes[0][0] and film._envelope.modulate.a<.05:
 			label="bookshop-after-letter"
@@ -144,7 +152,11 @@ func run()->void:
 			observed[label]={"source_seconds":seconds,"page":page,"ink_opacity":ink}
 			var error:=root.get_texture().get_image().save_png(evidence+label+".png")
 			verify(error==OK,"record "+label)
-	verify(float(lens.get("letter_drop",0.0))>100.0,"the envelope settles before reading")
+	lens["framing_errors"]=framing_errors
+	lens["sampled_frames"]=frames
+	lens["uncaptioned_seconds"]=letter_seconds
+	verify(framing_errors==0 and frames>100,"no added zoom, pan, roll or letter bounce")
+	verify(not caption_on_letter and letter_seconds>1.0,"only the physical envelope during the opening hold")
 	verify(music_frames>0 and crossfade and reading_frames>0,"source music crosses into the reading track")
 	verify(host.sound.music.playing,"office guitar after normal playback")
 	lens["peak_left_db"]=bus_peak
@@ -161,17 +173,12 @@ func run()->void:
 		verify(float(exposure.get(words,0.0))+.22>=minimum,"full-contrast reading time: "+words)
 	verify(exposure.size()==expected.size(),"every page belongs to the selected language")
 	verify(page_order==expected,"the addressed letter leads into the memories in the selected language")
-	for index in shop.size():
-		var key_prefix:="shop%d_"%index
-		verify(float(lens.get(key_prefix+"to",0))-float(lens.get(key_prefix+"from",0))>.035,"bookshop camera advances during page %d"%(index+1))
-	verify(address_clears_scroll,"both address lines stay above the scroll while Grandma's invitation is readable")
+	verify(address_on_paper,"the physical address stays within the window")
 	for index:int in [0,3,4]:
 		for words:String in scenes[index]:
 			var movement:Dictionary=moving.get(words,{})
 			verify(not movement.is_empty() and float(movement.to)-float(movement.from)>.08 and movement.playing>movement.paused*3,"movie advances underneath this readable memory: "+words)
-	verify(layout.size()==expected.size() and float(lens.get("loft_from",0))-float(lens.get("loft_to",0))>.06,"the loft pulls back from the book towards the window across both captions")
-	verify(lens.get("lamp_start",0.0)-lens.get("lamp_end",0.0)>.045,"the second bookstore shot opens back out into the lamplight")
-	verify(lens.get("desk_peak",0.0)-lens.get("desk_end",0.0)>.085,"the hand and pen lead out to the window and chair before the original wipe")
+	verify(layout.size()==expected.size() and lens.has("loft_from") and lens.has("lamp_start") and lens.has("desk_end"),"loft, bookshop and desk still play in full")
 	verify(right_paper_min>.94 and page_clearance,"the parchment stays below the pen without a blink between the three right-room pages")
 	verify(desk_visible_alone>.20 and observed.has("first-line"),"the written line is uncovered before the blue title")
 	var receipt={"readable_seconds":exposure,"line_widths":layout,"camera":lens,"source_motion":moving,"page_order":page_order,"wall_seconds":film_seconds,"source_paused_seconds":held_seconds,"language":"en" if english else "zh","checks":checks,"failures":errors,"frames":observed}

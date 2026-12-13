@@ -37,8 +37,6 @@ func run()->void:
     var early_swap := false
     var expected_words:Array[String]=[]
     var film_script=preload("res://scripts/ui/opening_cinematic.gd")
-    var language:="en" if english else "zh"
-    expected_words.append(film_script.OPENING_QUOTE[language])
     for group:Array in (film_script.EN_LINES if english else film_script.ZH_LINES):
         for line:String in group:expected_words.append(line)
     var movie_seen:=false
@@ -189,7 +187,7 @@ func run()->void:
     verify(late_reading_samples>=5 and reading_peak>-65.0,"music remains audible beyond the one-shot cue during later reading pages: %d samples, %.1f dB"%[late_reading_samples,reading_peak])
     verify(sound_peaks.film>-90 and (english or sound_peaks.loft>-90),"original score reaches its bus during the film")
     verify(paper_samples.size()>=expected_words.size()-2 and sound_peaks.paper>-90,"scroll transitions trigger mixed paper samples")
-    verify(story_seen.size()==expected_words.size() and expected_words.all(func(words:String)->bool:return story_seen.has(words)),"the original invitation and all memory pages appear in the selected language")
+    verify(story_seen.size()==expected_words.size() and expected_words.all(func(words:String)->bool:return story_seen.has(words)),"only the memory pages appear in the selected language")
     verify(captions_fit,"all larger captions fit on the supplied scroll")
     verify(playback_size.is_equal_approx(Vector2(1600,900)),"window-sized video is the active playback source")
     verify(skip_visible,"the opening names its Esc skip action")
