@@ -284,7 +284,8 @@ func configure(owner_node:Node,data:Dictionary,kept:bool=false)->void:
         finish_button.pivot_offset = finish_button.size*.5
     if roadside_card:
         _layout_roadside_card(close)
-    _build()
+    if has_meta("mounting_letter"):await get_tree().process_frame
+    await _build()
     if not on_counter:
         Presentation.enter(surface)
 
@@ -403,7 +404,9 @@ func _build()->void:
         $BesideLetter.editor=editor
     if not has_node("BesideLetter"):
         if expected_token=="somewhere:0":
+            if has_meta("mounting_letter"):await get_tree().process_frame
             DeskPhoto.put_down(self,controller.host,editor)
+            if has_meta("mounting_letter"):await get_tree().process_frame
         elif expected_token=="somewhere:1":
             DeskPhoto.put_down(self,controller.host,null,true)
         elif expected_token in ["grandmother:3","last_letter:1"] and is_instance_valid(reading_stack):
@@ -2741,6 +2744,43 @@ func _recipient_label(data:Dictionary,index:int)->String:
     var names:Array=data.get("recipients_en",data.recipients) if controller.host.preferences.values.language=="en" else data.recipients
     return str(names[index])
 
+static func prepare_last_sheet(tree:SceneTree,state:Dictionary)->Array[Texture2D]:
+    const Photos=preload("res://scripts/campaign/grandma_photos.gd")
+    var held:Array[Texture2D]=[]
+    var prints:=Photos.owned(state)
+    var selection:=prints.find(Photos.beside_letter(state))
+    var files:Array[String]=[]
+    if selection>=0:
+        for i in mini(2,prints.size()):
+            var path:=str(Photos.info(prints[(selection+i)%prints.size()]).get("path",""))
+            if not path.is_empty() and ResourceLoader.load_threaded_request(path,"Texture2D")==OK:
+                files.append(path)
+    var samples:Array[String]=[]
+    for item:Array in LETTER_CUTOUTS.values():
+        var path:String="res://assets/authoring/post_office_20261116/postcards/"+item[0]
+        if not PostcardRack._textures.has(path):samples.append(path)
+    var pixels:Array[Image]=[]
+    if not samples.is_empty():
+        var decode:=func():
+            for path:String in samples:
+                var item:=Image.load_from_file(path)
+                if item:item.generate_mipmaps()
+                pixels.append(item)
+        var job:=WorkerThreadPool.add_task(decode,false,"Letter decorations")
+        while not WorkerThreadPool.is_task_completed(job):await tree.process_frame
+        WorkerThreadPool.wait_for_task_completion(job)
+        for i in samples.size():
+            if pixels[i] and not PostcardRack._textures.has(samples[i]):
+                PostcardRack._textures[samples[i]]=ImageTexture.create_from_image(pixels[i])
+            await tree.process_frame
+    for file in files:
+        while ResourceLoader.load_threaded_get_status(file)==ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+            await tree.process_frame
+        if ResourceLoader.load_threaded_get_status(file)!=ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+            var photo:=ResourceLoader.load_threaded_get(file) as Texture2D
+            if photo:held.append(photo)
+    return held
+
 func _cutout_texture(id: String) -> Texture2D:
     var filename: String = LETTER_CUTOUTS[id][0]
     return PostcardRack.texture("res://assets/authoring/post_office_20261116/postcards/" + filename)
@@ -2970,7 +3010,7 @@ func _writing()->void:
         notice.position.x+=233
         notice.size.x=maxf(185,letter_bounds.size.x-465)
     _refresh_draft_controls(false)
-    editor.grab_focus()
+    if not has_meta("mounting_letter"):editor.grab_focus()
     var line:=clampi(int(answer.get("caret_line",editor.get_line_count()-1)),0,editor.get_line_count()-1)
     editor.set_caret_line(line)
     editor.set_caret_column(clampi(int(answer.get("caret_column",editor.get_line(line).length())),0,editor.get_line(line).length()))
@@ -3030,7 +3070,16 @@ func _refresh_draft_controls(saved:bool)->void:
         _show_draft_status(saved)
 
 func _save_draft()->void:
-    if not locked and _persist():_refresh_draft_controls(true)
+    if locked:return
+    if expected_token!="somewhere:0":
+        if _persist():_refresh_draft_controls(true)
+        return
+    _remember_writing_position()
+    var draft:=answer.duplicate(true)
+    var saved:bool=await controller.journey.write_last_letter(get_tree(),"draft",draft)
+    if not is_inside_tree() or locked or answer!=draft or not draft_save.is_stopped():return
+    last_save_notice="" if saved else controller.localized_error(controller.journey.last_error)
+    _refresh_draft_controls(saved)
 
 func _stop_draft_fade()->void:
     if draft_fade: draft_fade.kill()
@@ -3174,7 +3223,11 @@ func _submit()->void:
         submitted=answer.duplicate(true)
         submitted.paper_flight=true
         if submitted.get("self_addressed",false):submitted.address=""
-    var error:String=controller.complete(expected_token,submitted,str(step.place))
+    var error:String
+    if expected_token=="somewhere:0":
+        error=await controller.complete_last_letter(self,submitted,str(step.place))
+    else:
+        error=controller.complete(expected_token,submitted,str(step.place))
     if not error.is_empty():
         if expected_token=="somewhere:0":_stop_draft_fade()
         if step.kind=="cook":notice.show()

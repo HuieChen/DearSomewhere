@@ -2520,6 +2520,10 @@ R1 用具和铲面接触失败、R3 满锅旋钮遮挡均保留。1d2a192b 对�
 
 运行版本 `cfd810f859a7b42b9ff83eb1f26045926fa2a023`。Windows 游戏副本分别新建中文、英文存档，用模拟输入完成五天、片尾和匿名补投。FIVE_DAY_INPUT checks=2156 failures=0，FIVE_DAY_INPUT checks=2194 failures=0。早期中止和未覆盖项详见[合版记录](docs/testing/UNIFIED_POSTAL_20261213.md)。
 
+## 2026-12-14 · 第五天末封信原速复查
+
+deac558f 独立包中英文各两轮原速。1fe720de 合入写信界面调整后，中英文各再跑一轮。最后两轮从寄出到淡黑均未超过 33.34 毫秒，英文打开信纸仍有两次稍慢。原柜台近景长帧未稳定重现。[五次旧卡点、分段实测和失败记录](docs/testing/ENDING_FRAME_PACING_20261213.md)
+
 
 ## 2026-12-14 D2 成盘与快拖
 
