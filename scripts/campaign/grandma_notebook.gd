@@ -413,8 +413,6 @@ func _button(id: String, caption: String, bounds: Rect2, action: Callable) -> Bu
 	button.add_theme_color_override("font_focus_color", INK)
 	for state: String in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
 		button.add_theme_stylebox_override(state, StyleBoxEmpty.new())
-	if id.begins_with("JournalDay"):
-		UI.Fittings.surface(button,"ribbon",Color("ead5a9"),Vector2(0,1))
 	UI.NavigationMark.caption(button,caption,23)
 	return button
 
@@ -433,17 +431,9 @@ func _refresh_navigation(before: int) -> void:
 		tab.accessibility_name = _host._tr("第 %d 日", "Day %d") % (index + 1)
 		tab.disabled = not _valid_page(first)
 		var selected: bool = _page >= first and _page < COUNTS[index]
-		var stock := StyleBoxFlat.new()
-		stock.bg_color = Color("d8a48d") if selected else Color("e5c598")
-		stock.set_corner_radius_all(2)
-		tab.add_theme_stylebox_override("normal", stock)
-		var hover := stock.duplicate() as StyleBoxFlat
-		hover.bg_color = Color("eed3ad")
-		tab.add_theme_stylebox_override("hover", hover)
-		tab.add_theme_stylebox_override("pressed", stock)
-		var shut := stock.duplicate() as StyleBoxFlat
-		shut.bg_color = Color("c29b91")
-		tab.add_theme_stylebox_override("disabled", shut)
+		var ribbon:=Color("d8a48d") if selected else Color("ead5a9")
+		UI.Fittings.surface(tab,"ribbon",ribbon,Vector2(1,1))
+		tab.add_theme_stylebox_override("disabled",UI.Fittings.stock("ribbon",Color("c29b91"),Vector2(1,1)))
 		tab.add_theme_color_override("font_disabled_color", Color("785c54"))
 		tab.position.x = 1386.0 if selected else (1365.0 if tab.disabled else 1376.0)
 		tab.modulate.a = .57 if tab.disabled else 1.0
