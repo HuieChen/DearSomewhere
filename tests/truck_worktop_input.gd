@@ -25,7 +25,14 @@ func run()->void:
 	var room=game.truck_room
 	var frame:Transform2D=w.get_global_transform_with_canvas()
 	var board:Rect2=frame*w.cutting_board.rect()
-	check(board.position.y>440 and board.position.y<460 and board.size.y>200,"board occupies the middle of the counter")
+	check(board.get_center().distance_to(Vector2(815,554))<1 and room.table.board.is_equal_approx(board),"board stays centred on its working surface")
+	check(frame.x.is_equal_approx(Vector2.RIGHT) and frame.y.is_equal_approx(Vector2.DOWN),"food, pan, knife and tools keep their proportions through rotation")
+	var stove:TextureRect=room.canvas.get_node("GasRange")
+	check(absf(stove.size.aspect()-stove.texture.get_size().aspect())<.01,"stove uses the painted aspect ratio")
+	var ring:=stove.position+stove.size*Vector2(.5,95.0/273.0)
+	check(ring.distance_to(frame*w.truck_burner.CENTER)<1,"the flame stays centred on the grate")
+	var knob:Control=game._stove_knob
+	check((knob.get_global_transform_with_canvas()*knob.CENTER).distance_to(stove.position+stove.size*room.BURNER_DIAL_UV)<1,"dial clicks on the painted knob")
 	print("DIMENSIONS ",root.size," work area ",board," view ",frame)
 	check(root.size==Vector2i(960,540),"small window")
 	const PanShape=preload("res://modules/restaurant/world/pan_geometry.gd")
@@ -34,6 +41,7 @@ func run()->void:
 	check(w.lid.HOME.x<600 and w.lid.HOME.y<570,"lid rack is well clear of the grip")
 	var shelf:Rect2=room.table.lid_shelf()
 	var foot:Rect2=frame*Rect2(w.lid._stand.position-Vector2(59,8),Vector2(118,15))
+	check(foot.get_center().distance_to(Vector2(422,294))<1,"the bracket keeps the original cabinet anchor")
 	check(shelf.position.x<242 and shelf.encloses(foot),"the lid rest sits on a shelf anchored to the left cabinet")
 	check(shelf.end.y+74<420 and shelf.end.x<board.position.x,"the bracket stays above the sink and clear of the board")
 	check(room.window_guest.size.y==610 and room.window_note.size==Vector2(159,208),"original guest and painted order")

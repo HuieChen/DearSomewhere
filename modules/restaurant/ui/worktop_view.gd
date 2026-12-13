@@ -1,9 +1,11 @@
 extends Control
 ## The counter, masks, fire dial and hands share this view of the physical table.
-## A CanvasLayer projects depth without changing gravity, supports or the stove grip.
+## Frame the board at the same centre. The art, collisions and grip all move
+## together, including when an object rotates or changes canvas layers.
 const Art = preload("res://modules/restaurant/assets/truck_art.gd")
 const Sink = preload("res://modules/restaurant/world/sink_faucet.gd")
-const VIEW := Transform2D(Vector2.RIGHT,Vector2(0,1.72),Vector2(0,-705))
+const VIEW := Transform2D(Vector2.RIGHT, Vector2.DOWN, Vector2(0, 554 - 732))
+const LID_FOOT := Vector2(422, 294)
 const WINDOW_LIFT := 168
 var room: Control
 var board: Rect2

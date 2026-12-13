@@ -2,6 +2,10 @@ extends Node2D
 ## Fixed to the painted stove, never to the movable pan. Two flat colours,
 ## bounded flicker, and actual liquid contacts drive this small gas ring.
 const CENTER := Vector2(1017.0+354.0*.5,681.0+142.0*95.0/273.0)
+# Keep the gas ring at the existing physical contact while fitting the original
+# 470 x 273 stove, including its painted dial, at one scale.
+const ART_SCALE := 354.0 / 470.0
+const ART_RECT := Rect2(CENTER - Vector2(235,95)*ART_SCALE, Vector2(470,273)*ART_SCALE)
 const CONTACT := Rect2(1068,709,236,52)
 const AIM := Rect2(1055,490,263,320)
 var world: Node2D

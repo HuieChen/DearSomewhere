@@ -69,7 +69,8 @@ func release_near_pan(pointer: Vector2) -> void:
 
 func _ready() -> void:
 	if world.backdrop_context.get("food_truck", false):
-		HOME = Vector2(422,532)
+		const Table = preload("res://modules/restaurant/ui/worktop_view.gd")
+		HOME = Table.VIEW.affine_inverse() * Table.LID_FOOT - Vector2(0,49)
 		REST_ANGLE = -.09
 	_stand = Node2D.new()
 	_stand.position = HOME + Vector2(0,49 if world.backdrop_context.get("food_truck",false) else 115)

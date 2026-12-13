@@ -11,7 +11,8 @@ const Sprites = preload("res://modules/restaurant/assets/sprite_library.gd")
 const UI = preload("res://scripts/ui/paper_ui.gd")
 const FRIDGE_DOOR := [Vector2(1427,380),Vector2(1470,343),Vector2(1597,310),Vector2(1597,826),Vector2(1470,817),Vector2(1427,758)]
 const CUPBOARD_FACE := [Vector2(3,8),Vector2(165,8),Vector2(165,471),Vector2(3,471)]
-const BURNER_RECT := Rect2(1017, 681, 354, 142)
+const Burner = preload("res://modules/restaurant/world/truck_burner.gd")
+const BURNER_RECT := Burner.ART_RECT
 # Center and radii of the terracotta dial on the supplied 470 × 273 stove layer.
 const BURNER_DIAL_UV := Vector2(367.5 / 470.0, 218.5 / 273.0)
 const BURNER_DIAL_RADII_UV := Vector2(36.0 / 470.0, 37.0 / 273.0)
@@ -271,7 +272,7 @@ func _ready()->void:
 	var burner := picture(canvas, Art.texture("burner"), Table.VIEW * BURNER_RECT)
 	burner.name="GasRange"
 	counter_only.assign([window_note,cup,burner])
-	var burner_controller := preload("res://modules/restaurant/world/truck_burner.gd").new()
+	var burner_controller := Burner.new()
 	burner_controller.world = kitchen.world
 	kitchen.world.truck_burner = burner_controller
 	kitchen.world.add_child(burner_controller)
