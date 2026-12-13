@@ -3,10 +3,11 @@ extends "res://scripts/puzzles/leaf.gd"
 ## a photograph; the photo on its sleeve has already been earned on Day 3.
 const Rail := preload("res://scripts/puzzles/album_route.gd")
 const ROOM := preload("res://assets/authoring/post_office_20261120/post_office_base_no_clock.png")
+const Bitmap := preload("res://scripts/rebuild/authored_bitmap.gd")
+const BOOKSHOP := "res://assets/authoring/coastal_shop_interiors_20261206/bookstore.webp"
 const STAMP := "res://modules/letter_office/wax_stamp.png"
 const SEAL := preload("res://assets/faefever_v2/props/seal_mark.png")
 const PHOTO := "res://assets/authoring/grandma_photos_20261206/maya_photo.png"
-const CHARCOAL := Color("353232")
 const VERMILION := Color("85362c")
 const IVORY := Color("fff3d2")
 const PEN := Color("34524a")
@@ -15,7 +16,7 @@ const LABEL := Vector2(282,142)
 
 class Letter extends Node2D:
     func _draw()->void:
-        preload("res://scripts/puzzles/leaf.gd").envelope(self,Vector2.ZERO,64.0)
+        preload("res://scripts/puzzles/leaf.gd").envelope(self,Vector2.ZERO,94.0)
 
 var carriers:Array[Node2D]=[]
 var letter:Letter
@@ -92,9 +93,12 @@ func paint()->void:
     letter.visible=false
     if d.get("photo",false):
         var full:=Rect2(250,5,900,600)
+        _binding()
+        sheet(full.grow(4),IVORY)
         pic(full,PHOTO)
         hot("photo",Rect2(0,0,1400,610))
         return
+    _binding()
     var order:=[0,1,2,3]
     if held.begins_with("tile"):
         var top:=held.right(1).to_int()
@@ -104,8 +108,9 @@ func paint()->void:
         var r:=_tile(id)
         var key:="tile"+str(id)
         var lifted:bool=held==key or int(d.get("pick",-1))==id
-        draw_rect(Rect2(r.position+Vector2(4,7)* (1.7 if lifted else 1.0),r.size),SHADE)
-        sheet(r,Color("e5c392") if id==3 else Color("f4dfb4"))
+        if lifted:draw_rect(Rect2(r.position+Vector2(7,11),r.size),SHADE)
+        if id<2:sheet(r,Color("fff3d9"))
+        elif lifted or int(d.get("slots",[0,1,2,3])[id])!=id:sheet(r,Color("f1dcae"))
         if _progress()<1.0:hot(key,r,true)
         match id:
             0:_post(r)
@@ -113,7 +118,7 @@ func paint()->void:
             2:_sleeve(r)
             3:_archive(r)
         if id==(1 if d.get("lifted",false) else 2) and not d.get("detail",false) and held!="frame":_frame()
-        if lifted:draw_rect(r.grow(1),PEN,false,3.0,true)
+        if lifted:draw_rect(r.grow(1),Color("9b6744"),false,2.0,true)
     if not Rail.at_slot(d) or (floori(motion_ms)<card_at and not d.get("back",false)):
         _carried_mail()
     elif not d.get("filed",false):
@@ -121,92 +126,89 @@ func paint()->void:
     if held=="frame" and not d.get("detail",false):_frame()
     if held=="stamp":_stamp_in_hand()
 
-func _caption(r:Rect2,title:String)->void:
-    var band:=Rect2(r.position+Vector2(19,11),Vector2(244,40))
-    sheet(band,Color("fff1ce"))
-    ink(band.grow(-3),title,22)
-    if _progress()<1.0:
-        var grip:=Rect2(r.position+Vector2(535,11),Vector2(65,40))
-        sheet(grip,Color("ecd9ac"))
-        for i in 3:
-            var a:=grip.position+Vector2(16,12+i*8)
-            draw_line(a,a+Vector2(33,0),PEN,2.0,true)
+func _binding()->void:
+    # An open linen-bound album. The spine stays in place as prints slide.
+    var cover:=Rect2(12,0,1376,609)
+    sheet(cover,Color("435e53"))
+    for side in 2:
+        var page:=Rect2(26+674*side,7,674,588)
+        sheet(Rect2(page.position+Vector2(0,6),page.size),Color("c4a176"))
+        sheet(page,Color("f3dfb8"))
+    for i in 16:
+        var shade:=Color("65422c")
+        shade.a=.12*pow(1.0-i/16.0,2)
+        draw_rect(Rect2(698-2*i,8,2,586),shade)
+        draw_rect(Rect2(700+2*i,8,2,586),shade)
+    for i in 6:
+        var thread:=Vector2(700,38+99*i)
+        draw_line(thread,thread+Vector2(0,37),Color("b88e5b"),2,true)
+        draw_line(thread+Vector2(1,0),thread+Vector2(1,37),Color("ffefc5"),1.5,true)
 
-func _rail(left:Vector2,right:Vector2)->void:
-    draw_line(left+Vector2.DOWN*4,right+Vector2.DOWN*4,SHADE,32.0)
-    draw_line(left,right,IVORY,31.0)
-    draw_line(left,right,Color("dfbe83"),23.0)
-    draw_line(left,right,Color("64372c"),7.0)
-    draw_line(left+Vector2.UP*3,right+Vector2.UP*3,Color("462f24"),2.0)
+func _print_edge(r:Rect2,title:String,detail:=false)->void:
+    # The two prints can be picked up by their white margins.
+    var foot:=r.position+Vector2(15,223)
+    ink(Rect2(foot+Vector2(7,1),Vector2(295,48)),title,24,PEN,false)
+    if detail and _progress()<1.0:
+        var tab:=Rect2(foot+Vector2(404,-1),Vector2(182,49))
+        ink(tab,tr2("取回纸框","Lift frame"),21,VERMILION)
+        hot("lift",tab)
+    if _progress()<1.0:
+        # A folded print corner replaces the floating menu icon.
+        var corner:=r.position+Vector2(610,10)
+        draw_colored_polygon([corner+Vector2(-48,0),corner+Vector2(-48,46),corner+Vector2(0,46)],SHADE)
+        draw_colored_polygon([corner+Vector2(-45,0),corner+Vector2(-45,43),corner+Vector2(0,43)],Color("f4dfb4"))
+        draw_colored_polygon([corner+Vector2(-45,0),corner,corner+Vector2(0,43)],Color("fdf5da"))
+
+func _print_view(r:Rect2,source:Rect2)->void:
+    # Crop the print inside a paper border. All locations remain in photo
+    # coordinates, including the zoom and the two notches of the viewfinder.
+    var area:=r.grow_individual(-11,-10,-11,-54)
+    var crop:=Rect2(source.position+(area.position-r.position)/r.size*source.size,source.size*area.size/r.size)
+    draw_texture_rect_region(ROOM,area,crop,Color("fff5e3"))
+    draw_rect(area,Color("8e582536"),false,1.6,true)
 
 func _post(r:Rect2)->void:
-    draw_texture_rect_region(ROOM,r.grow(-7),Rect2(542,284,2028,881))
-    _caption(r,tr2("旧邮路 · 邮局","Post office"))
-    var start:=r.position+r.size*Vector2(Rail.START,Rail.TRACK)
-    _rail(start,Vector2(r.end.x,start.y))
-    # A folded bag surrounds the start stop, separate from the moving paper.
-    var a:=start+Vector2(-53,-57)
-    draw_colored_polygon([a+Vector2(10,0),a+Vector2(96,0),a+Vector2(81,25),a+Vector2(107,116),a+Vector2(0,116),a+Vector2(22,25)],Color("986239"))
-    sheet(Rect2(a+Vector2(5,61),Vector2(97,52)),Color("e3b678"))
-    draw_line(a+Vector2(14,24),a+Vector2(88,24),Color("64372c"),8.0)
-    draw_line(a+Vector2(14,23),a+Vector2(88,23),IVORY,3.0)
-    for n in 3:
-        var c:=start+Vector2(73+27*n,0)
-        draw_polyline([c+Vector2(-7,-8),c+Vector2(1,0),c+Vector2(-7,8)],IVORY,3.0,true)
+    _print_view(r,Rect2(812,664,1730,776))
+    _print_edge(r,tr2("邮局柜台","Post office"))
+    _mark(Vector2(r.end.x,r.position.y+Rail.TRACK*r.size.y),false,true)
 
 func _window(r:Rect2)->void:
     var z:=_fraction(zoom_at) if d.get("detail",false) else 0.0
     var region:=Rect2(Rail.WIDE.position.lerp(Rail.INSET.position,z),Rail.WIDE.size.lerp(Rail.INSET.size,z))
-    draw_texture_rect_region(ROOM,r,region)
-    draw_rect(r,CHARCOAL if z>0.0 else Color("f2dfb7"),false,10.0 if z>0.0 else 6.0)
+    _print_view(r,region)
     var c:=Rail.aperture(r,z)
-    var width:=lerpf(Rail.LENS,166.0,z)
-    _rail(Vector2(r.position.x,c.y),c)
-    var brass:=Rect2(c-Vector2(width/2,31),Vector2(width,62))
-    draw_rect(brass,Color("b0894c"))
-    draw_rect(brass.grow(-4),Color("edce87"))
-    draw_rect(brass.grow_individual(-14,-19,-14,-19),Color("4b3323"))
-    for sign_x in [-1,1]:
-        var edge:=c+Vector2(sign_x*width/2,0)
-        draw_line(edge-Vector2(0,53),edge+Vector2(0,49),CHARCOAL,3.0,true)
-        draw_circle(edge+Vector2(-sign_x*8,0),3.0,Color("6a4a2f"))
-    var pouch:=Rect2(c+Vector2(-77,32),Vector2(154,56))
-    sheet(pouch,Color("d3a45e"))
-    draw_line(pouch.position+Vector2(9,5),pouch.position+Vector2(145,5),Color("6a422b"),5.0)
-    draw_dashed_line(pouch.position+Vector2(8,45),pouch.end-Vector2(8,11),Color("80582c"),2.0,6.0)
-    _caption(r,tr2("第二站 · 收信窗","Receiving window"))
-    if z==0.0:
-        hot("slot",_window_frame(c))
-    elif _progress()<1.0:
-        var tab:=Rect2(r.position+Vector2(406,10),Vector2(120,41))
-        draw_rect(tab,CHARCOAL)
-        ink(tab,tr2("取回纸框","Lift frame"),21,IVORY)
-        hot("lift",tab)
+    # Follow the painted letter plate on the green door, even during the zoom.
+    var slot_width:=223.0*r.size.x/region.size.x
+    var cut:=Rect2(c-Vector2(slot_width*.5,5+5*z),Vector2(slot_width,10+10*z))
+    draw_rect(cut,Color("60432f"))
+    draw_line(cut.position,cut.position+Vector2(cut.size.x,0),Color("402820"),3.0,true)
+    draw_line(cut.end-Vector2(cut.size.x,0),cut.end,Color("ffe8a6"),2.0,true)
+    _print_edge(r,tr2("投信口","Letter slot"),d.get("detail",false))
+    _mark(Vector2(r.position.x,c.y),true,true)
+    if not d.get("detail",false):hot("slot",_window_frame(c))
 
 func _sleeve(r:Rect2)->void:
-    var photo:=Rect2(r.position+Vector2(25,38),Vector2(303,202))
-    draw_rect(Rect2(photo.position+Vector2(4,5),photo.size),SHADE)
-    pic(photo,PHOTO)
-    for corner in [photo.position,photo.end]:
-        var s:=1 if corner==photo.position else -1
-        draw_colored_polygon([corner,corner+Vector2(27*s,0),corner+Vector2(0,27*s)],Color("b69359"))
-    hot("photo",photo)
+    # The original portrait stays intact, tucked into a bookshop photo wallet.
+    # The same window card can be lifted away without exposing any diagram.
+    var photo:=Rect2(r.position+Vector2(29,26),Vector2(296,222))
     var center:=r.position+Vector2(470,124)
-    var expose:bool=d.get("lifted",false) or held=="frame" or d.get("detail",false)
-    if not expose:
-        sheet(Rect2(center+Vector2(-97,74),Vector2(204,58)),Color("e5bc79"))
-        return
-    # An actual folded slip under the frame. Two tiny windows share a rail.
-    var slip:=Rect2(center-Vector2(124,58),Vector2(245,157))
-    sheet(slip,Color("fff2ca"))
-    draw_dashed_line(slip.position+Vector2(122,4),slip.position+Vector2(122,150),Color("b58e58"),1.4,5)
-    var left:=center-Vector2(92,27)
-    for offset in [0,103]:
-        var box:=Rect2(left+Vector2(offset,0),Vector2(83,64))
-        draw_rect(box,PEN,false,4.0)
-    draw_line(left+Vector2(2,38),left+Vector2(170,38),VERMILION,4.0)
-    draw_polyline([left+Vector2(154,27),left+Vector2(170,38),left+Vector2(154,49)],VERMILION,4.0)
-    ink(Rect2(left+Vector2(-17,77),Vector2(218,36)),tr2("两条纸槽 · 一条路","Two rails, one route"),21,PEN)
+    sheet(Rect2(photo.position+Vector2(10,-6),photo.size),Color("d9bc90"))
+    sheet(photo,Color("fff6de"))
+    var shop:=Bitmap.texture(BOOKSHOP)
+    if shop:
+        draw_texture_rect_region(shop,photo.grow_individual(-11,-11,-11,-50),Rect2(1395,283,645,379),Color("fff2df"))
+    ink(Rect2(photo.position+Vector2(10,174),Vector2(276,41)),tr2("书架之间 · 合照","Bookshop photograph"),22,PEN)
+    for corner in [photo.position,photo.end]:
+        var sign_corner:=1 if corner==photo.position else -1
+        draw_colored_polygon([corner,corner+Vector2(34*sign_corner,0),corner+Vector2(0,34*sign_corner)],Color("c59c60"))
+    hot("photo",photo)
+    # A second postcard underneath shows the view through the post office door.
+    # Picking up the paper frame leaves the same ink in place.
+    var print_box:=Rect2(center-Vector2(94,88),Vector2(188,210))
+    sheet(print_box,Color("fff5dc"))
+    draw_texture_rect_region(ROOM,print_box.grow_individual(-9,-9,-9,-40),Rect2(91,240,640,609),Color("fff5df"))
+    if d.get("lifted",false) or held=="frame" or d.get("detail",false):
+        ink(Rect2(print_box.position+Vector2(0,171),Vector2(188,34)),tr2("邮局门口","Front door"),20,PEN)
 
 func _frame()->void:
     var aim:=_frame_home()
@@ -221,14 +223,15 @@ func _frame()->void:
         var span:=Vector2.ONE*153.0
         draw_texture_rect_region(ROOM,cut,Rect2(source-span/2,span))
         var rail_y:=aim.y+(Rail.SLOT.y-source.y)*Rail.LENS/span.y
-        if absf(rail_y-aim.y)<54.0:
-            draw_line(Vector2(cut.position.x,rail_y),Vector2(cut.end.x,rail_y),Color("503525"),10)
+        var slot_x:=aim.x+(Rail.SLOT.x-source.x)*Rail.LENS/span.x
+        var enlarged:=Rect2(slot_x-111.5*Rail.LENS/span.x,rail_y-6,223.0*Rail.LENS/span.x,12)
+        if cut.intersects(enlarged):draw_rect(cut.intersection(enlarged),Color("503525"))
     var rim:=cut.grow(9)
     draw_rect(Rect2(rim.position+Vector2(4,9),rim.size),SHADE,false,18)
-    draw_rect(rim,CHARCOAL,false,18)
+    draw_rect(rim,PEN,false,18)
     draw_rect(cut.grow(2),Color("a9875e"),false,2)
-    draw_rect(Rect2(outline.position.x,cut.end.y,outline.size.x,54),CHARCOAL)
-    ink(Rect2(outline.position.x,cut.end.y+5,outline.size.x,40),tr2("放大看窗口","Frame the slot"),22,IVORY)
+    draw_rect(Rect2(outline.position.x,cut.end.y,outline.size.x,54),PEN)
+    ink(Rect2(outline.position.x,cut.end.y+5,outline.size.x,40),tr2("放大投信口","Frame the slot"),22,IVORY)
     for x in [cut.position.x,cut.end.x]:
         draw_line(Vector2(x-11,aim.y),Vector2(x+11,aim.y),IVORY,4)
     var curl:=outline.position+Vector2(outline.size.x,0)
@@ -241,12 +244,22 @@ func _frame()->void:
     draw_colored_polygon([curl-Vector2(24,0),curl+Vector2(-3,21),curl+Vector2(-19,19)],Color("c6b285"))
     hot("frame",outline,true)
 
-func _mark(seam:Vector2,right:bool)->void:
+func _mark(seam:Vector2,right:bool,on_print:=false)->void:
     var radius:=41.0
     var half:=SEAL.get_size()*Vector2(0.5,1)
     var src:=Rect2(Vector2(0,0) if not right else Vector2(half.x,0),half)
     var dest:=Rect2(seam-Vector2(0 if right else radius,radius),Vector2(radius,radius*2))
-    draw_texture_rect_region(SEAL,dest,src)
+    if on_print:
+        var round_edge:=PackedVector2Array()
+        for i in 25:
+            var a:float=-PI*.5+float(i)*PI/24.0
+            round_edge.append(seam+Vector2(cos(a)*(1.0 if right else -1.0),sin(a))*32.0)
+        draw_colored_polygon(round_edge,Color("fbefcf"))
+        var size:=Vector2(27,54)
+        var origin:=seam-Vector2(0 if right else 27,27)
+        draw_texture_rect_region(SEAL,Rect2(origin,size),src,Color("b9583edb"))
+    else:
+        draw_texture_rect_region(SEAL,dest,src)
 
 func _archive(r:Rect2)->void:
     var pouch:=_pocket()
@@ -262,19 +275,24 @@ func _archive(r:Rect2)->void:
     _mark(seam,false)
     if not opened:
         draw_colored_polygon([pouch.position+Vector2(45,0),pouch.position+Vector2(333,0),pouch.position+Vector2(333,80),pouch.position+Vector2(180,107),pouch.position+Vector2(45,78)],Color("dfb371"))
-        draw_circle(pouch.position+Vector2(180,81),11.0,Color("784030"))
+        for y in [79,116]:
+            var pin:=pouch.position+Vector2(180,y)
+            draw_circle(pin+Vector2(1,2),13,SHADE,true,-1,true)
+            draw_circle(pin,12,Color("974a32"),true,-1,true)
+            draw_circle(pin,4,Color("e2bd7e"),true,-1,true)
+        draw_line(pouch.position+Vector2(190,80),pouch.position+Vector2(170,115),Color("784030"),3,true)
+        draw_line(pouch.position+Vector2(170,80),pouch.position+Vector2(190,115),IVORY,2,true)
     elif not filed:
         draw_dashed_line(pouch.position+Vector2(47,12),pouch.position+Vector2(322,12),IVORY,2.0,7.0)
-    var band:=Rect2(pouch.position+Vector2(0,112),Vector2(333,63))
+    var band:=Rect2(pouch.position+Vector2(0,129),Vector2(333,46))
     sheet(band,Color("f9da93"))
     draw_dashed_line(band.position+Vector2(8,7),band.position+Vector2(325,7),Color("ae8354"),2,6)
-    ink(band,tr2("旧邮路 · 请把卡放回","Return the route card") if not filed else tr2("同一张折页","Matching halves"),23,PEN)
+    ink(band,tr2("邮路卡","Route card") if not filed else tr2("已收好","Filed"),23,PEN)
     if not filed:hot("pouch",pouch.grow(9))
     var tool:=Rect2(r.position+Vector2(445,69),Vector2(104,119))
     if held!="stamp":pic(tool,STAMP)
     var area:=Rect2(r.position+Vector2(422,196),Vector2(150,44))
-    sheet(area,Color("fbebc4"))
-    ink(area,tr2("已收件","Received"),22,VERMILION)
+    ink(area,tr2("收件章","Postmark"),22,VERMILION)
     if not d.get("stamped",false):
         hot("stamp",Rect2(r.position+Vector2(425,65),Vector2(146,177)),true)
     else:
@@ -326,12 +344,15 @@ func _carried_mail()->void:
     var delta:Vector2=(c-(_frame_home()+pointer-grab)).abs()
     letter.visible=not ((held=="frame" and delta.x<96 and delta.y<126 and maxf(delta.x,delta.y)>62)
         or (held.begins_with("tile") and held!="tile"+str(id) and _tile(held.right(1).to_int()).has_point(c)))
-    if not Rail.at_slot(d):hot("mail",Rect2(c-Vector2(46,37),Vector2(92,74)),true)
+    if not Rail.at_slot(d):hot("mail",Rect2(c-Vector2(56,42),Vector2(112,84)),true)
 
 func _seat()->void:
     d.seated=true
     d.erase("pick")
-    note(tr2("卡边贴好了。","The edges sit flush."),"wood")
+    if Rail.can_cross(d):
+        note(tr2("邮戳合上了。把信滑进投信口吧。","The marks meet. Slide the letter into the slot."),"wood")
+    else:
+        note(tr2("邮戳还差一点。用纸框看看投信口。","The marks are uneven. Frame the letter slot."),"wood")
 
 func _move_tile(id:int,at:Vector2,drag:bool)->void:
     if _progress()>=1.0:return
@@ -374,7 +395,7 @@ func _focus_window()->void:
     d.lifted=true
     zoom_at=floori(motion_ms)
     _animate()
-    note(tr2("投信口露出来了。","The slot comes into view."),"tool")
+    note(prompt() if Rail.can_cross(d) else tr2("两半邮戳一样高了。试试把相片拼在一起。","The marks are level. Slide the two prints together."),"tool")
 
 func _push(desired:float,drag:bool)->void:
     var before:=_visible_distance()
@@ -388,7 +409,7 @@ func _push(desired:float,drag:bool)->void:
     else:
         if not Rail.can_cross(d) and desired>=Rail.EDGE:
             bump_at=floori(motion_ms)+(0 if drag else 220)
-            note(tr2("到纸边了。另一段槽在哪儿？","The rail stops here. Where is the next section?"),"wood")
+            note(tr2("信停在半枚邮戳上了。","Only half a postmark at this edge."),"wood")
         else:note(prompt())
         _animate()
 
@@ -411,10 +432,10 @@ func act(key:String,at:Vector2,drag:bool)->void:
             if drag and Rail.align(frame,Rail.tile(d,1)):
                 _focus_window()
             else:
-                note(tr2("纸框拿起来了。让框边的白线对齐投信口。","Match the white notches on the frame to the slot."))
+                note(tr2("把纸框两侧的白线对准投信口。","Match the white notches on the frame to the slot."))
         "slot":
             if d.get("lifted",false):_focus_window()
-            else:note(tr2("窗边两道直线，槽在中间。","Two uprights with a slot in between."),"wood")
+            else:note(tr2("投信口太小了，得先用纸框放大看。","Try the paper frame for a closer look."),"wood")
         "lift":
             if _progress()>=1.0:return
             d.detail=false
@@ -461,13 +482,13 @@ func prompt()->String:
     if Rail.ready(d):return tr2("给收好的邮路卡盖章。","Stamp the filed route card.")
     if Rail.can_file(d):return tr2("找出另一半邮戳，把卡放回原来的袋子。","Find the missing half and put the card back in its pocket.")
     if Rail.at_slot(d):return tr2("翻看小卡背面。","Turn the little card over.")
-    if Rail.can_cross(d):return tr2("沿纸槽推小信，穿过接缝，送到窗边。","Slide the letter across the seam into the slot.")
-    if d.get("detail",false):return tr2("移动卡片，让两段槽连起来。","Move the panels to join the rails.")
-    return tr2("把小信封沿纸槽送进收信窗。","Slide the little envelope along the rail to the window.")
+    if Rail.can_cross(d):return tr2("戳对上了。把小信滑进投信口。","The marks match. Slide the letter into the slot.")
+    if d.get("detail",false):return tr2("把两张相片边上的邮戳拼起来。","Join the postmark on the edges of the two prints.")
+    return tr2("把柜台上的信送进门上的投信口。","Get the letter from the counter to the slot in the door.")
 
 func hints()->Array:
     if d.get("photo",false):
-        return [tr2("先把合照放回相册。","Return the photograph to the album first."),tr2("合照下面还有机关。","There’s more to the page under the photo."),tr2("轻点合照就能放回。","Tap the photo to put it back.")]
+        return [tr2("先把合照放回相册。","Return the photograph to the album first."),tr2("留意合照旁边的纸框。","Look beside the photograph for a frame."),tr2("轻点合照就能放回。","Tap the photo to put it back.")]
     if Rail.ready(d):
         return [tr2("卡放好了，还少最后一道手续。","The card is filed. One last mark to make."),tr2("找找袋口旁的印章。","Look for the stamp beside the pocket."),tr2("点印章，给邮路卡盖戳。","Tap the stamp to mark the route card.")]
     if Rail.can_file(d):
@@ -475,10 +496,10 @@ func hints()->Array:
     if Rail.at_slot(d):
         return [tr2("露出的小卡有正反两面。","The little card has two sides."),tr2("卡背也有半枚戳。","The back has half a mark too."),prompt()]
     if Rail.can_cross(d):
-        return [tr2("两条槽对上了。","The rails line up."),tr2("小信封能滑过接缝。","The letter can slide over the seam."),tr2("向右拖动小信，或逐次轻点它。","Drag the letter right or tap it in stages.")]
+        return [tr2("两半邮戳对上了。","The two halves match."),tr2("小信封能滑过接缝。","The letter can slide over the seam."),tr2("向右拖动小信，或逐次轻点它。","Drag the letter right or tap it in stages.")]
     if d.get("detail",false):
-        return [tr2("看卡片的边缘。","Check the panel edges."),tr2("小信要从左往右走。","The mail travels left to right."),tr2("用三道横线拉动卡片，让收信窗紧贴邮局右边。","Use the striped grips. Fit the window against the right of the post office.")]
-    return [tr2("纸槽在卡边断了。","The rail stops at the edge."),tr2("照片旁有个能拿起的纸框。","Lift the frame beside the photograph."),tr2("把纸框的白线对准收信口，也可以点纸框再点收信口。","Line the notches up with the slot, or tap the frame then the slot.")]
+        return [tr2("看卡片的边缘。","Check the panel edges."),tr2("小信要从左往右走。","The mail travels left to right."),tr2("捏住相片一角，让投信口贴着柜台这张的右边。","Drag a print by its corner. Fit the door to the right of the counter.")]
+    return [tr2("相片边上各有半枚邮戳，一高一低。","One half of the postmark sits higher than the other."),tr2("照片旁有个能拿起的纸框。","Lift the frame beside the photograph."),tr2("把纸框的白线对准收信口，也可以点纸框再点收信口。","Line the notches up with the slot, or tap the frame then the slot.")]
 
 func assist()->void:
     if d.get("photo",false):act("photo",Vector2.ZERO,false)

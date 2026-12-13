@@ -1,0 +1,1450 @@
+{
+  "method": "Simulated Godot viewport inputs with isolated saves. No human participants.",
+  "package": {
+    "baseline": "cfd810f859a7b42b9ff83eb1f26045926fa2a023",
+    "source_gull": "36b750029f27675652e92a1971e590450ca27b22c70e7bfe20f4993f84a443ff",
+    "changed": {
+      "scripts/puzzles/album.gd": "3e1ce3e609628545c994cccff05f24207a6cc1e54740d414e23357f3fec96438",
+      "scripts/puzzles/comic_art.gd": "3929dffc137380541909c60b43debd380ff25a10a3b97aea6b16f13aa09a45ad",
+      "assets/authoring/paper_comic_20261213/gull.png.import": "e43f7cfe8eb585a5877e6e15a3c0006dbfb95fc2a6d4bb8d208558949e692cd8",
+      ".godot/imported/gull.png-f1392355f067dc8e2a84666433133917.ctex": "c0d852324863010db99220841d3b3ad2af4f85507a1a24d649c72c53d30556f9"
+    },
+    "sha256": {
+      "DearSomewhere.pck": "3b4e92537a017cb39e5e97ae697d97639a4e87773adf53c68aadf221719a9ea0",
+      "DearSomewhere.exe": "d34d36f3be1a6c49c56525ae86469b92e4f417ddf0b43cf00dd80c385c4b0562",
+      "DearSomewhereUpdate.zip": "8ae0d812eb352388066b28ed5fd6d3162523099b0a605c03cff8338eb53678a4",
+      "override.cfg": "c5e43ca593c2f34f85954f0b293fbc49079b6a810b79a7e8f7a46dfc6ae5691f",
+      "dear_update_mount.gd": "27cba257b5e7753de7a83156af57025e0433e9b50e92c8286167097f108622a3"
+    }
+  },
+  "first_ten": [
+    {
+      "n": 1,
+      "case": "1-1-20-fast",
+      "checks": 1839,
+      "seconds": 62.17,
+      "asked": 0,
+      "answer": "intact",
+      "self": false,
+      "rounds": 105,
+      "s1_pair": 0,
+      "events_complete": 31,
+      "branch_check": "6ff78eaba8aaf309eb6ac74d22307a9a0393207671695b8222a4ab2767125867",
+      "log": "7234d9142e8998bc2c1c5eeaf9bbd413f9b72930802bac0a89cafad4a433a1d5",
+      "route": [
+        {
+          "day": 1,
+          "actions": 20,
+          "talk": 6,
+          "puzzles": {
+            "A2": 17
+          }
+        },
+        {
+          "day": 2,
+          "actions": 24,
+          "talk": 11,
+          "puzzles": {
+            "S1": 50
+          }
+        },
+        {
+          "day": 3,
+          "actions": 13,
+          "talk": 4,
+          "puzzles": {
+            "W": 7,
+            "H1": 5,
+            "R1": 19
+          }
+        },
+        {
+          "day": 4,
+          "actions": 26,
+          "talk": 13,
+          "puzzles": {
+            "G1": 9
+          }
+        },
+        {
+          "day": 5,
+          "actions": 18,
+          "talk": 8,
+          "puzzles": {}
+        }
+      ]
+    },
+    {
+      "n": 2,
+      "case": "2-2-20-dialog",
+      "checks": 1907,
+      "seconds": 63.09,
+      "asked": 9,
+      "answer": "hold",
+      "self": false,
+      "rounds": 106,
+      "s1_pair": 0,
+      "events_complete": 31,
+      "branch_check": "37327aeae1988c16502c766dd6739d2eb580bab5f82796870a08552b82c01d32",
+      "log": "1df2faab7823c1c627f31cf180238e8335ec9afc21ba80937f4af2ee4cc4d87f",
+      "route": [
+        {
+          "day": 1,
+          "actions": 20,
+          "talk": 6,
+          "puzzles": {
+            "A2": 17
+          }
+        },
+        {
+          "day": 2,
+          "actions": 24,
+          "talk": 11,
+          "puzzles": {
+            "S1": 50
+          }
+        },
+        {
+          "day": 3,
+          "actions": 13,
+          "talk": 4,
+          "puzzles": {
+            "W": 7,
+            "H1": 5,
+            "R1": 19
+          }
+        },
+        {
+          "day": 4,
+          "actions": 27,
+          "talk": 13,
+          "puzzles": {
+            "G1": 9
+          }
+        },
+        {
+          "day": 5,
+          "actions": 18,
+          "talk": 8,
+          "puzzles": {}
+        }
+      ]
+    },
+    {
+      "n": 3,
+      "case": "3-3-20-social",
+      "checks": 1848,
+      "seconds": 63.06,
+      "asked": 0,
+      "answer": "contact",
+      "self": false,
+      "rounds": 106,
+      "s1_pair": 0,
+      "events_complete": 31,
+      "branch_check": "b0ef4f26795960b3e016e751c9a3fcc5173b60b2689088fef0d700f2d86321cc",
+      "log": "d063b0cab7aeb19d4f67ad5fe8f8ad6bbdd0e359c7f67e41814fe0067073ed90",
+      "route": [
+        {
+          "day": 1,
+          "actions": 20,
+          "talk": 6,
+          "puzzles": {
+            "A2": 17
+          }
+        },
+        {
+          "day": 2,
+          "actions": 24,
+          "talk": 11,
+          "puzzles": {
+            "S1": 50
+          }
+        },
+        {
+          "day": 3,
+          "actions": 13,
+          "talk": 4,
+          "puzzles": {
+            "W": 7,
+            "H1": 5,
+            "R1": 19
+          }
+        },
+        {
+          "day": 4,
+          "actions": 27,
+          "talk": 14,
+          "puzzles": {
+            "G1": 9
+          }
+        },
+        {
+          "day": 5,
+          "actions": 18,
+          "talk": 8,
+          "puzzles": {}
+        }
+      ]
+    },
+    {
+      "n": 4,
+      "case": "4-4-20-letter",
+      "checks": 1883,
+      "seconds": 256.06,
+      "asked": 0,
+      "answer": "edit",
+      "self": true,
+      "rounds": 107,
+      "s1_pair": 0,
+      "events_complete": 31,
+      "branch_check": "609b07da18f1b2b9fdd686857d06fc148ffbd7ba053cf1cb9a354f83be5a12a5",
+      "log": "5f36ba041b06cb948809045d6a6094cbf7ad20dbf9f20c0703b4c7ff19339b73",
+      "route": [
+        {
+          "day": 1,
+          "actions": 20,
+          "talk": 6,
+          "puzzles": {
+            "A2": 17
+          }
+        },
+        {
+          "day": 2,
+          "actions": 24,
+          "talk": 11,
+          "puzzles": {
+            "S1": 50
+          }
+        },
+        {
+          "day": 3,
+          "actions": 13,
+          "talk": 4,
+          "puzzles": {
+            "W": 7,
+            "H1": 8,
+            "R1": 19
+          }
+        },
+        {
+          "day": 4,
+          "actions": 28,
+          "talk": 13,
+          "puzzles": {
+            "G1": 9
+          }
+        },
+        {
+          "day": 5,
+          "actions": 18,
+          "talk": 8,
+          "puzzles": {}
+        }
+      ]
+    },
+    {
+      "n": 5,
+      "case": "5-5-20-photo",
+      "checks": 2109,
+      "seconds": 64.53,
+      "asked": 0,
+      "answer": "intact",
+      "self": false,
+      "rounds": 105,
+      "s1_pair": 0,
+      "events_complete": 31,
+      "branch_check": "a4ed3fc4998d0d78e559fcd8c345cef4bcf60ed82a620540eb2f6a18d41646a9",
+      "log": "383be8312e502880549e310c1b0e07133ce0e120d8c2d5fb0c3b96ea792f8c17",
+      "route": [
+        {
+          "day": 1,
+          "actions": 20,
+          "talk": 6,
+          "puzzles": {
+            "A2": 17
+          }
+        },
+        {
+          "day": 2,
+          "actions": 24,
+          "talk": 11,
+          "puzzles": {
+            "S1": 50
+          }
+        },
+        {
+          "day": 3,
+          "actions": 13,
+          "talk": 4,
+          "puzzles": {
+            "W": 7,
+            "H1": 8,
+            "R1": 19
+          }
+        },
+        {
+          "day": 4,
+          "actions": 26,
+          "talk": 13,
+          "puzzles": {
+            "G1": 9
+          }
+        },
+        {
+          "day": 5,
+          "actions": 18,
+          "talk": 8,
+          "puzzles": {}
+        }
+      ]
+    },
+    {
+      "n": 6,
+      "case": "6-6-20-ask",
+      "checks": 1907,
+      "seconds": 63.73,
+      "asked": 9,
+      "answer": "hold",
+      "self": false,
+      "rounds": 106,
+      "s1_pair": 0,
+      "events_complete": 31,
+      "branch_check": "1f1eb596060df5067c9874909afe0c52c036f0301638312c25b60587033d4535",
+      "log": "c30e892686caf90423857dde4b3f1199c7932e432b389b984151385536bc9e8f",
+      "route": [
+        {
+          "day": 1,
+          "actions": 20,
+          "talk": 6,
+          "puzzles": {
+            "A2": 17
+          }
+        },
+        {
+          "day": 2,
+          "actions": 24,
+          "talk": 11,
+          "puzzles": {
+            "S1": 50
+          }
+        },
+        {
+          "day": 3,
+          "actions": 13,
+          "talk": 4,
+          "puzzles": {
+            "W": 7,
+            "H1": 8,
+            "R1": 19
+          }
+        },
+        {
+          "day": 4,
+          "actions": 27,
+          "talk": 13,
+          "puzzles": {
+            "G1": 9
+          }
+        },
+        {
+          "day": 5,
+          "actions": 18,
+          "talk": 8,
+          "puzzles": {}
+        }
+      ]
+    },
+    {
+      "n": 7,
+      "case": "7-7-20-branch",
+      "checks": 1933,
+      "seconds": 60.56,
+      "asked": 9,
+      "answer": "contact",
+      "self": true,
+      "rounds": 106,
+      "s1_pair": 0,
+      "events_complete": 31,
+      "branch_check": "66ff08c3a79c18aa7733d1f6164755e49e593245c267c492ce3caf6cbdf77794",
+      "log": "d64b1557b7e8a36410b4522ab183aa7028267ddae95cb7c7ebf0908f91b676a1",
+      "route": [
+        {
+          "day": 1,
+          "actions": 20,
+          "talk": 6,
+          "puzzles": {
+            "A2": 17
+          }
+        },
+        {
+          "day": 2,
+          "actions": 24,
+          "talk": 11,
+          "puzzles": {
+            "S1": 50
+          }
+        },
+        {
+          "day": 3,
+          "actions": 13,
+          "talk": 4,
+          "puzzles": {
+            "W": 7,
+            "H1": 8,
+            "R1": 19
+          }
+        },
+        {
+          "day": 4,
+          "actions": 27,
+          "talk": 14,
+          "puzzles": {
+            "G1": 9
+          }
+        },
+        {
+          "day": 5,
+          "actions": 18,
+          "talk": 8,
+          "puzzles": {}
+        }
+      ]
+    },
+    {
+      "n": 8,
+      "case": "8-8-20-stamps",
+      "checks": 2048,
+      "seconds": 63.8,
+      "asked": 0,
+      "answer": "intact",
+      "self": false,
+      "rounds": 105,
+      "s1_pair": 4,
+      "events_complete": 31,
+      "branch_check": "03d273ab490ab45d25b94f5c252a757e706b04740276b29d26bdd428c956647b",
+      "log": "4b6338d236c0df3ee9cd77cc51fea9cb8300ac51ba0c4fa106823ee4b03e6e7d",
+      "route": [
+        {
+          "day": 1,
+          "actions": 20,
+          "talk": 6,
+          "puzzles": {
+            "A2": 17
+          }
+        },
+        {
+          "day": 2,
+          "actions": 24,
+          "talk": 11,
+          "puzzles": {
+            "S1": 44
+          }
+        },
+        {
+          "day": 3,
+          "actions": 13,
+          "talk": 4,
+          "puzzles": {
+            "W": 7,
+            "H1": 8,
+            "R1": 19
+          }
+        },
+        {
+          "day": 4,
+          "actions": 26,
+          "talk": 13,
+          "puzzles": {
+            "G1": 9
+          }
+        },
+        {
+          "day": 5,
+          "actions": 18,
+          "talk": 8,
+          "puzzles": {}
+        }
+      ]
+    },
+    {
+      "n": 9,
+      "case": "9-9-20-bilingual",
+      "checks": 1888,
+      "seconds": 183.28,
+      "asked": 0,
+      "answer": "edit",
+      "self": false,
+      "rounds": 107,
+      "s1_pair": 4,
+      "events_complete": 31,
+      "branch_check": "c0691e09c557d905f1d991c5dad59e6f98650c753a73ee60f2acc4817f4e6b55",
+      "log": "355d6258c4f17ed46c9405a0e0e1ba1c3b255be2b181edf2c7baa88d3bd38d5d",
+      "route": [
+        {
+          "day": 1,
+          "actions": 20,
+          "talk": 6,
+          "puzzles": {
+            "A2": 17
+          }
+        },
+        {
+          "day": 2,
+          "actions": 24,
+          "talk": 11,
+          "puzzles": {
+            "S1": 44
+          }
+        },
+        {
+          "day": 3,
+          "actions": 13,
+          "talk": 4,
+          "puzzles": {
+            "W": 7,
+            "H1": 8,
+            "R1": 19
+          }
+        },
+        {
+          "day": 4,
+          "actions": 28,
+          "talk": 13,
+          "puzzles": {
+            "G1": 9
+          }
+        },
+        {
+          "day": 5,
+          "actions": 18,
+          "talk": 8,
+          "puzzles": {}
+        }
+      ]
+    },
+    {
+      "n": 10,
+      "case": "10-10-20-filmPaced",
+      "checks": 2204,
+      "seconds": 325.01,
+      "asked": 9,
+      "answer": "contact",
+      "self": true,
+      "rounds": 106,
+      "s1_pair": 4,
+      "events_complete": 31,
+      "branch_check": "726d1993cb17bdc079a0e77cec48e8fa5a382fa64b90ec9784dc94dc0cc096f6",
+      "log": "401dda8901a6ac9b1e91293e862348b8e40ec3d6b68f750f41a2872a3ba1cbbd",
+      "route": [
+        {
+          "day": 1,
+          "actions": 20,
+          "talk": 6,
+          "puzzles": {
+            "A2": 18
+          }
+        },
+        {
+          "day": 2,
+          "actions": 24,
+          "talk": 11,
+          "puzzles": {
+            "S1": 44
+          }
+        },
+        {
+          "day": 3,
+          "actions": 13,
+          "talk": 4,
+          "puzzles": {
+            "W": 7,
+            "H1": 8,
+            "R1": 19
+          }
+        },
+        {
+          "day": 4,
+          "actions": 27,
+          "talk": 14,
+          "puzzles": {
+            "G1": 9
+          }
+        },
+        {
+          "day": 5,
+          "actions": 18,
+          "talk": 8,
+          "puzzles": {}
+        }
+      ]
+    }
+  ],
+  "first_ten_checks": 19566,
+  "windows_profiles": 12,
+  "windows_completed": [
+    {
+      "n": 1,
+      "render": "960x540",
+      "hints": 0,
+      "dialogue_clicks": 11,
+      "film": [],
+      "case": "1-10-20-finalB-960",
+      "checks": 1958,
+      "seconds": 55.22,
+      "asked": 0,
+      "answer": "intact",
+      "self": false,
+      "rounds": 105,
+      "s1_pair": 0,
+      "events_complete": 31,
+      "branch_check": "df934d59cec37ad4aeeb5a5857b4299e3eeae85f431c261db721d20770e8755f",
+      "log": "c48d43922d8eee5c052294589bd35864912221a102dae1414a95e0cbed02f970",
+      "route": [
+        {
+          "day": 1,
+          "actions": 20,
+          "talk": 6,
+          "puzzles": {
+            "A2": 17
+          }
+        },
+        {
+          "day": 2,
+          "actions": 24,
+          "talk": 11,
+          "puzzles": {
+            "S1": 50
+          }
+        },
+        {
+          "day": 3,
+          "actions": 13,
+          "talk": 4,
+          "puzzles": {
+            "W": 7,
+            "H1": 5,
+            "R1": 19
+          }
+        },
+        {
+          "day": 4,
+          "actions": 26,
+          "talk": 13,
+          "puzzles": {
+            "G1": 9
+          }
+        },
+        {
+          "day": 5,
+          "actions": 18,
+          "talk": 8,
+          "puzzles": {}
+        }
+      ]
+    },
+    {
+      "n": 2,
+      "render": "1280x720",
+      "hints": 14,
+      "dialogue_clicks": 11,
+      "film": [],
+      "case": "2-10-20-checkB-1280",
+      "checks": 2054,
+      "seconds": 61.41,
+      "asked": 9,
+      "answer": "hold",
+      "self": false,
+      "rounds": 106,
+      "s1_pair": 0,
+      "events_complete": 31,
+      "branch_check": "d0b8d013151b46fcef38b6201cafae538a2dcd712553cb18ff021d25abadc628",
+      "log": "208fbc709429f106e207b7fc4932f69b1e254b0ab6325acf54f7b95c9eb4056d",
+      "route": [
+        {
+          "day": 1,
+          "actions": 20,
+          "talk": 6,
+          "puzzles": {
+            "A2": 18
+          }
+        },
+        {
+          "day": 2,
+          "actions": 24,
+          "talk": 11,
+          "puzzles": {
+            "S1": 50
+          }
+        },
+        {
+          "day": 3,
+          "actions": 13,
+          "talk": 4,
+          "puzzles": {
+            "W": 7,
+            "H1": 8,
+            "R1": 19
+          }
+        },
+        {
+          "day": 4,
+          "actions": 27,
+          "talk": 13,
+          "puzzles": {
+            "G1": 9
+          }
+        },
+        {
+          "day": 5,
+          "actions": 18,
+          "talk": 8,
+          "puzzles": {}
+        }
+      ]
+    },
+    {
+      "n": 2,
+      "render": "1280x720",
+      "hints": 14,
+      "dialogue_clicks": 11,
+      "film": [],
+      "case": "2-10-20-retryB-1280",
+      "checks": 2054,
+      "seconds": 60.62,
+      "asked": 9,
+      "answer": "hold",
+      "self": false,
+      "rounds": 106,
+      "s1_pair": 0,
+      "events_complete": 31,
+      "branch_check": "5ca1c2dd99f93cd55fd6c9791a04c6f1796fc268a8ae1f7fe1fc4532c3c73966",
+      "log": "b1f0814a7e7601b090312f2f472afdd55654c3670f2f275211c90f26604f6646",
+      "route": [
+        {
+          "day": 1,
+          "actions": 20,
+          "talk": 6,
+          "puzzles": {
+            "A2": 18
+          }
+        },
+        {
+          "day": 2,
+          "actions": 24,
+          "talk": 11,
+          "puzzles": {
+            "S1": 50
+          }
+        },
+        {
+          "day": 3,
+          "actions": 13,
+          "talk": 4,
+          "puzzles": {
+            "W": 7,
+            "H1": 8,
+            "R1": 19
+          }
+        },
+        {
+          "day": 4,
+          "actions": 27,
+          "talk": 13,
+          "puzzles": {
+            "G1": 9
+          }
+        },
+        {
+          "day": 5,
+          "actions": 18,
+          "talk": 8,
+          "puzzles": {}
+        }
+      ]
+    },
+    {
+      "n": 3,
+      "render": "960x540",
+      "hints": 14,
+      "dialogue_clicks": 11,
+      "film": [],
+      "case": "3-10-20-finalB-960",
+      "checks": 2005,
+      "seconds": 55.97,
+      "asked": 0,
+      "answer": "contact",
+      "self": false,
+      "rounds": 106,
+      "s1_pair": 4,
+      "events_complete": 31,
+      "branch_check": "79d06a1746fe4196dfffc5b2f75ed245b5b9d60c1a94d6e9f38e244dcdf15e72",
+      "log": "f7b88ce7a8f8538990f14e98c34dec7f8751fbe4d9ce4626c9f8e6b5dd559642",
+      "route": [
+        {
+          "day": 1,
+          "actions": 20,
+          "talk": 6,
+          "puzzles": {
+            "A2": 18
+          }
+        },
+        {
+          "day": 2,
+          "actions": 24,
+          "talk": 11,
+          "puzzles": {
+            "S1": 44
+          }
+        },
+        {
+          "day": 3,
+          "actions": 13,
+          "talk": 4,
+          "puzzles": {
+            "W": 7,
+            "H1": 8,
+            "R1": 19
+          }
+        },
+        {
+          "day": 4,
+          "actions": 27,
+          "talk": 14,
+          "puzzles": {
+            "G1": 9
+          }
+        },
+        {
+          "day": 5,
+          "actions": 18,
+          "talk": 8,
+          "puzzles": {}
+        }
+      ]
+    },
+    {
+      "n": 4,
+      "render": "1280x720",
+      "hints": 6,
+      "dialogue_clicks": 11,
+      "film": [],
+      "case": "4-10-20-finalB-1280",
+      "checks": 1981,
+      "seconds": 58.88,
+      "asked": 0,
+      "answer": "edit",
+      "self": true,
+      "rounds": 107,
+      "s1_pair": 0,
+      "events_complete": 31,
+      "branch_check": "e67dd4fe755801d0ded70edf1b900c6794b598f7712b4632fb6a74f07388cc2d",
+      "log": "fddb3b9d68d4cc9312fe79558b4af43d62175ea7def4501cb113f6e1dc53bed2",
+      "route": [
+        {
+          "day": 1,
+          "actions": 20,
+          "talk": 6,
+          "puzzles": {
+            "A2": 17
+          }
+        },
+        {
+          "day": 2,
+          "actions": 24,
+          "talk": 11,
+          "puzzles": {
+            "S1": 50
+          }
+        },
+        {
+          "day": 3,
+          "actions": 13,
+          "talk": 4,
+          "puzzles": {
+            "W": 7,
+            "H1": 5,
+            "R1": 19
+          }
+        },
+        {
+          "day": 4,
+          "actions": 28,
+          "talk": 13,
+          "puzzles": {
+            "G1": 9
+          }
+        },
+        {
+          "day": 5,
+          "actions": 18,
+          "talk": 8,
+          "puzzles": {}
+        }
+      ]
+    },
+    {
+      "n": 5,
+      "render": "960x540",
+      "hints": 14,
+      "dialogue_clicks": 257,
+      "film": [],
+      "case": "5-10-20-finalB-960",
+      "checks": 2236,
+      "seconds": 55.7,
+      "asked": 0,
+      "answer": "intact",
+      "self": false,
+      "rounds": 105,
+      "s1_pair": 4,
+      "events_complete": 31,
+      "branch_check": "23b5ac5c1a841ffac8f10484971221c8bb853dc6867f03aed902aa1f7b3017be",
+      "log": "f4a2ae72930e44fd0343a3ee17524a4db0eb1a257603a3498f7b9f872806a268",
+      "route": [
+        {
+          "day": 1,
+          "actions": 20,
+          "talk": 6,
+          "puzzles": {
+            "A2": 18
+          }
+        },
+        {
+          "day": 2,
+          "actions": 24,
+          "talk": 11,
+          "puzzles": {
+            "S1": 44
+          }
+        },
+        {
+          "day": 3,
+          "actions": 13,
+          "talk": 4,
+          "puzzles": {
+            "W": 7,
+            "H1": 8,
+            "R1": 19
+          }
+        },
+        {
+          "day": 4,
+          "actions": 26,
+          "talk": 13,
+          "puzzles": {
+            "G1": 9
+          }
+        },
+        {
+          "day": 5,
+          "actions": 18,
+          "talk": 8,
+          "puzzles": {}
+        }
+      ]
+    },
+    {
+      "n": 6,
+      "render": "1280x720",
+      "hints": 6,
+      "dialogue_clicks": 11,
+      "film": [],
+      "case": "6-10-20-finalB-1280",
+      "checks": 2001,
+      "seconds": 57.81,
+      "asked": 9,
+      "answer": "hold",
+      "self": false,
+      "rounds": 106,
+      "s1_pair": 0,
+      "events_complete": 31,
+      "branch_check": "acd3ab6040773164fbd9483d45a986fcef90d0bcb11ece715b584b4a3019b047",
+      "log": "93587796daece5c04ec7e96fe282726b644c0162b5d12958d46a291043598f6d",
+      "route": [
+        {
+          "day": 1,
+          "actions": 20,
+          "talk": 6,
+          "puzzles": {
+            "A2": 17
+          }
+        },
+        {
+          "day": 2,
+          "actions": 24,
+          "talk": 11,
+          "puzzles": {
+            "S1": 50
+          }
+        },
+        {
+          "day": 3,
+          "actions": 13,
+          "talk": 4,
+          "puzzles": {
+            "W": 7,
+            "H1": 5,
+            "R1": 19
+          }
+        },
+        {
+          "day": 4,
+          "actions": 27,
+          "talk": 13,
+          "puzzles": {
+            "G1": 9
+          }
+        },
+        {
+          "day": 5,
+          "actions": 18,
+          "talk": 8,
+          "puzzles": {}
+        }
+      ]
+    },
+    {
+      "n": 7,
+      "render": "960x540",
+      "hints": 14,
+      "dialogue_clicks": 11,
+      "film": [],
+      "case": "7-10-20-finalB-960",
+      "checks": 2057,
+      "seconds": 56.89,
+      "asked": 9,
+      "answer": "contact",
+      "self": true,
+      "rounds": 106,
+      "s1_pair": 4,
+      "events_complete": 31,
+      "branch_check": "c8c6c5ff94115d29b895eb762c6eefbbffda1fc8387d0a53b0e2478c45cc7f8f",
+      "log": "af4b63b017fa5e90e6208c3794d5855e5ee36e7fde131ceeb42ce52fb7a28c1b",
+      "route": [
+        {
+          "day": 1,
+          "actions": 20,
+          "talk": 6,
+          "puzzles": {
+            "A2": 18
+          }
+        },
+        {
+          "day": 2,
+          "actions": 24,
+          "talk": 11,
+          "puzzles": {
+            "S1": 44
+          }
+        },
+        {
+          "day": 3,
+          "actions": 13,
+          "talk": 4,
+          "puzzles": {
+            "W": 7,
+            "H1": 8,
+            "R1": 19
+          }
+        },
+        {
+          "day": 4,
+          "actions": 27,
+          "talk": 14,
+          "puzzles": {
+            "G1": 9
+          }
+        },
+        {
+          "day": 5,
+          "actions": 18,
+          "talk": 8,
+          "puzzles": {}
+        }
+      ]
+    },
+    {
+      "n": 8,
+      "render": "1280x720",
+      "hints": 14,
+      "dialogue_clicks": 191,
+      "film": [],
+      "case": "8-10-20-finalB-1280",
+      "checks": 2185,
+      "seconds": 57.61,
+      "asked": 0,
+      "answer": "intact",
+      "self": false,
+      "rounds": 105,
+      "s1_pair": 4,
+      "events_complete": 31,
+      "branch_check": "50c55cc3be6a4fa215790931dac0b07cdb3941a7ce1362f90a682e95591e1ec1",
+      "log": "f51aa4698be0828568fcbad141d644c257302d09b756a2e6b4c2a635e038dcf5",
+      "route": [
+        {
+          "day": 1,
+          "actions": 20,
+          "talk": 6,
+          "puzzles": {
+            "A2": 18
+          }
+        },
+        {
+          "day": 2,
+          "actions": 24,
+          "talk": 11,
+          "puzzles": {
+            "S1": 44
+          }
+        },
+        {
+          "day": 3,
+          "actions": 13,
+          "talk": 4,
+          "puzzles": {
+            "W": 7,
+            "H1": 8,
+            "R1": 19
+          }
+        },
+        {
+          "day": 4,
+          "actions": 26,
+          "talk": 13,
+          "puzzles": {
+            "G1": 9
+          }
+        },
+        {
+          "day": 5,
+          "actions": 18,
+          "talk": 8,
+          "puzzles": {}
+        }
+      ]
+    },
+    {
+      "n": 9,
+      "render": "960x540",
+      "hints": 14,
+      "dialogue_clicks": 11,
+      "film": [],
+      "case": "9-10-20-finalB-960",
+      "checks": 2010,
+      "seconds": 55.76,
+      "asked": 0,
+      "answer": "edit",
+      "self": false,
+      "rounds": 107,
+      "s1_pair": 0,
+      "events_complete": 31,
+      "branch_check": "6560294726ba12811a7c87756348741818d192dfdb64e7e31a9d990442aa24f1",
+      "log": "5ac052ad3ae6c37d2bbf5c94bb1cbfd79baa410b096ce904d21961a6b9521b3a",
+      "route": [
+        {
+          "day": 1,
+          "actions": 20,
+          "talk": 6,
+          "puzzles": {
+            "A2": 18
+          }
+        },
+        {
+          "day": 2,
+          "actions": 24,
+          "talk": 11,
+          "puzzles": {
+            "S1": 50
+          }
+        },
+        {
+          "day": 3,
+          "actions": 13,
+          "talk": 4,
+          "puzzles": {
+            "W": 7,
+            "H1": 8,
+            "R1": 19
+          }
+        },
+        {
+          "day": 4,
+          "actions": 28,
+          "talk": 13,
+          "puzzles": {
+            "G1": 9
+          }
+        },
+        {
+          "day": 5,
+          "actions": 18,
+          "talk": 8,
+          "puzzles": {}
+        }
+      ]
+    },
+    {
+      "n": 10,
+      "render": "1280x720",
+      "hints": 14,
+      "dialogue_clicks": 11,
+      "film": [
+        "END_OBSERVED captions=32 shots=29 duration=219.0"
+      ],
+      "case": "10-10-20-filmPacedB-1280",
+      "checks": 2209,
+      "seconds": 337.11,
+      "asked": 9,
+      "answer": "contact",
+      "self": true,
+      "rounds": 106,
+      "s1_pair": 4,
+      "events_complete": 31,
+      "branch_check": "2d7c5e1efcfeaa60ff4645a31bd2de8d3a6358cccaf36de35f0c4a7541e3567d",
+      "log": "f7c6e4f64cb62044fdda0ab25756b0cf3f663318e782a375dbd7f45119bec5aa",
+      "route": [
+        {
+          "day": 1,
+          "actions": 20,
+          "talk": 6,
+          "puzzles": {
+            "A2": 18
+          }
+        },
+        {
+          "day": 2,
+          "actions": 24,
+          "talk": 11,
+          "puzzles": {
+            "S1": 44
+          }
+        },
+        {
+          "day": 3,
+          "actions": 13,
+          "talk": 4,
+          "puzzles": {
+            "W": 7,
+            "H1": 8,
+            "R1": 19
+          }
+        },
+        {
+          "day": 4,
+          "actions": 27,
+          "talk": 14,
+          "puzzles": {
+            "G1": 9
+          }
+        },
+        {
+          "day": 5,
+          "actions": 18,
+          "talk": 8,
+          "puzzles": {}
+        }
+      ]
+    },
+    {
+      "n": 11,
+      "render": "960x540",
+      "hints": 0,
+      "dialogue_clicks": 11,
+      "film": [],
+      "case": "11-10-16-printsB-960",
+      "checks": 2040,
+      "seconds": 56.58,
+      "asked": 9,
+      "answer": "edit",
+      "self": false,
+      "rounds": 107,
+      "s1_pair": 0,
+      "events_complete": 31,
+      "branch_check": "33f127281a7b1dd550a538705fbb631a55a8ecd034af2f244fc97a65a1ad717e",
+      "log": "ced1509cdfb9bc68e58f0e4a2f763bb9ad972bd5de90309d2ee32770a5aad48d",
+      "route": [
+        {
+          "day": 1,
+          "actions": 20,
+          "talk": 6,
+          "puzzles": {
+            "A2": 17
+          }
+        },
+        {
+          "day": 2,
+          "actions": 24,
+          "talk": 11,
+          "puzzles": {
+            "S1": 50
+          }
+        },
+        {
+          "day": 3,
+          "actions": 13,
+          "talk": 4,
+          "puzzles": {
+            "W": 7,
+            "H1": 5,
+            "R1": 19
+          }
+        },
+        {
+          "day": 4,
+          "actions": 28,
+          "talk": 13,
+          "puzzles": {
+            "G1": 9
+          }
+        },
+        {
+          "day": 5,
+          "actions": 18,
+          "talk": 8,
+          "puzzles": {}
+        }
+      ]
+    },
+    {
+      "n": 12,
+      "render": "960x540",
+      "hints": 14,
+      "dialogue_clicks": 303,
+      "film": [],
+      "case": "12-10-16-printsB-960",
+      "checks": 2349,
+      "seconds": 55.55,
+      "asked": 9,
+      "answer": "intact",
+      "self": true,
+      "rounds": 105,
+      "s1_pair": 4,
+      "events_complete": 31,
+      "branch_check": "aab5f92ef1242a9d3f05a8738d2d2b5cb76d2df2c9464093c38e4b81aaa3a057",
+      "log": "5741ecea4abd968405cf3878aeee6e027d6de91c16aa15f3d813780c8b69beeb",
+      "route": [
+        {
+          "day": 1,
+          "actions": 20,
+          "talk": 6,
+          "puzzles": {
+            "A2": 18
+          }
+        },
+        {
+          "day": 2,
+          "actions": 24,
+          "talk": 11,
+          "puzzles": {
+            "S1": 44
+          }
+        },
+        {
+          "day": 3,
+          "actions": 13,
+          "talk": 4,
+          "puzzles": {
+            "W": 7,
+            "H1": 8,
+            "R1": 19
+          }
+        },
+        {
+          "day": 4,
+          "actions": 26,
+          "talk": 13,
+          "puzzles": {
+            "G1": 9
+          }
+        },
+        {
+          "day": 5,
+          "actions": 18,
+          "talk": 8,
+          "puzzles": {}
+        }
+      ]
+    },
+    {
+      "n": 12,
+      "render": "1280x720",
+      "hints": 14,
+      "dialogue_clicks": 303,
+      "film": [
+        "END_OBSERVED captions=37 shots=29 duration=228.5"
+      ],
+      "case": "12-10-16-watchB-1280",
+      "checks": 2524,
+      "seconds": 343.12,
+      "asked": 9,
+      "answer": "intact",
+      "self": true,
+      "rounds": 105,
+      "s1_pair": 4,
+      "events_complete": 31,
+      "branch_check": "a0d72da637df4e2758f8ac070908b034079b93c4cce9a19c9e43cdc6f93699b0",
+      "log": "4196c66c91c97bf83e4f634abdcf11c152c640d8af8ad51c114892e9bf7b9a95",
+      "route": [
+        {
+          "day": 1,
+          "actions": 20,
+          "talk": 6,
+          "puzzles": {
+            "A2": 18
+          }
+        },
+        {
+          "day": 2,
+          "actions": 24,
+          "talk": 11,
+          "puzzles": {
+            "S1": 44
+          }
+        },
+        {
+          "day": 3,
+          "actions": 13,
+          "talk": 4,
+          "puzzles": {
+            "W": 7,
+            "H1": 8,
+            "R1": 19
+          }
+        },
+        {
+          "day": 4,
+          "actions": 26,
+          "talk": 13,
+          "puzzles": {
+            "G1": 9
+          }
+        },
+        {
+          "day": 5,
+          "actions": 18,
+          "talk": 8,
+          "puzzles": {}
+        }
+      ]
+    }
+  ],
+  "windows_checks": 29663,
+  "failed_before_retries": [
+    {
+      "case": "2-10-20-finalB-1280",
+      "issue": "No arrival after Map_community_center on day 1. Passed twice with diagnostic logging. Cause unknown.",
+      "log": "ae22e7c324fe9e5011c37ca89071292de01d2fd6ab0f80f954c4b17d1475a781"
+    }
+  ],
+  "independent_tests": [
+    {
+      "case": "13-10-20-rules",
+      "checks": 34,
+      "log": "4c8e678219fa7e4fc26daab8505c1eaa73b250517284a11aa5c66c28cbfb6861"
+    },
+    {
+      "case": "13-10-16-album",
+      "checks": 108,
+      "log": "d0a899ea0eb8e6e65ee438f73ae9204793bc9054c2b2fb69da9b2b8cd2fb613e"
+    }
+  ]
+}

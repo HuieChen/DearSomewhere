@@ -5,7 +5,7 @@ const Rules := preload("res://scripts/puzzles/comic_rules.gd")
 const Truck := preload("res://modules/restaurant/assets/truck_art.gd")
 const POST := preload("res://assets/authoring/post_office_20261120/post_office_base_no_clock.png")
 const RACCOON := preload("res://assets/authoring/music_card_20261208/raccoon.webp")
-const GULL := preload("res://assets/authoring/grandma_journal_20261205/gull_for_comic.jpg")
+const GULL := preload("res://assets/authoring/paper_comic_20261213/gull.png")
 const WRAP := preload("res://assets/authoring/grandma_journal_20261205/accent_p04.png")
 const KEY := preload("res://assets/illustrated_objects_20261206/attic_key.png")
 const BREAD := preload("res://assets/illustrated_objects_20261206/bread.png")
@@ -17,24 +17,9 @@ const SHADOW := Color("42291850")
 const STAGE := Rect2(0,0,460,180)
 const CASE := Rect2(461,88,1027,840)
 
-# Match the journal bird against its source before the gingham corner was
-# pasted over the eye. The public-domain scan is used without retouching.
-const GULL_EDGE := [
-    Vector2(47,548),Vector2(173,600),Vector2(178,577),Vector2(222,563),
-    Vector2(260,574),Vector2(308,601),Vector2(309,560),Vector2(330,531),
-    Vector2(179,405),Vector2(177,389),Vector2(247,300),Vector2(282,274),
-    Vector2(318,262),Vector2(350,291),Vector2(413,409),Vector2(442,424),
-    Vector2(466,401),Vector2(436,365),Vector2(425,328),Vector2(477,302),
-    Vector2(531,293),Vector2(485,221),Vector2(447,169),Vector2(431,118),
-    Vector2(517,148),Vector2(608,222),Vector2(680,308),Vector2(735,393),
-    Vector2(791,491),Vector2(810,553),Vector2(804,588),Vector2(790,585),
-    Vector2(711,517),Vector2(684,503),Vector2(676,539),Vector2(703,702),
-    Vector2(729,742),Vector2(810,779),Vector2(838,802),Vector2(851,825),
-    Vector2(898,858),Vector2(910,876),Vector2(909,897),Vector2(835,862),
-    Vector2(754,855),Vector2(693,820),Vector2(632,802),Vector2(541,727),
-    Vector2(477,747),Vector2(474,765),Vector2(558,846),Vector2(558,869),
-    Vector2(523,887),Vector2(401,875),Vector2(316,843),Vector2(195,724),Vector2(91,616)
-]
+# Ink bounds of the transparent print. The feet and the beak stay in the
+# same local coordinates on the palette, in a frame, and in a photograph.
+const GULL_INK := Rect2(144,154,958,992)
 
 static func cutout(c: CanvasItem, actor: int, box: Rect2, tilt := 0.0, origin := Vector2.ZERO) -> void:
 	var center := origin + box.get_center()
@@ -45,18 +30,11 @@ static func cutout(c: CanvasItem, actor: int, box: Rect2, tilt := 0.0, origin :=
 		c.draw_texture_rect(RACCOON,Rect2(rect.position+Vector2(2,4),extent),false,SHADOW)
 		c.draw_texture_rect(RACCOON,rect,false)
 	else:
-		var vertices := PackedVector2Array()
-		var uvs := PackedVector2Array()
-		for pt: Vector2 in GULL_EDGE:
-			vertices.append((pt - Vector2(480,508)) * (box.size.y / 820.0))
-			uvs.append(pt / GULL.get_size())
-		c.draw_set_transform(center+Vector2(2,4),tilt)
-		c.draw_colored_polygon(vertices,SHADOW)
+		var size := GULL_INK.size * minf(box.size.x / GULL_INK.size.x,box.size.y / GULL_INK.size.y)
+		var dst := Rect2(-size * .5,size)
 		c.draw_set_transform(center,tilt)
-		var edge := vertices.duplicate()
-		edge.append(edge[0])
-		c.draw_polyline(edge,Color("fff5dc"),3.0,true)
-		c.draw_colored_polygon(vertices,Color.WHITE,uvs,GULL)
+		c.draw_texture_rect_region(GULL,Rect2(dst.position+Vector2(2,3),size),GULL_INK,SHADOW)
+		c.draw_texture_rect_region(GULL,dst,GULL_INK)
 	c.draw_set_transform(origin)
 
 static func backdrop(c: CanvasItem, place: String, rect: Rect2) -> void:
@@ -83,9 +61,14 @@ static func _apron(c: CanvasItem, at: Vector2) -> void:
 	var patch := PackedVector2Array()
 	for p: Vector2 in [Vector2(100,25),Vector2(129,25),Vector2(131,75),Vector2(99,75)]:
 		patch.append(p/WRAP.get_size())
-	c.draw_colored_polygon(shape,Color.WHITE,patch,WRAP)
+	c.draw_colored_polygon(shape,Color("f5d3a7"),patch,WRAP)
 	c.draw_line(at+Vector2(-15,13),at+Vector2(15,13),Color("ffebc7"),3)
 	c.draw_rect(Rect2(at+Vector2(-9,20),Vector2(18,14)),Color("fff3d2"))
+
+static func _foot_shadow(c: CanvasItem, at: Vector2, span: float) -> void:
+	# Ground the feet on the set, leaving the palette stickers flat.
+	c.draw_set_transform(at,0.0,Vector2(1,.12))
+	c.draw_circle(Vector2.ZERO,span,Color("44271940"),true,-1.0,true)
 
 static func draw_panel(c: CanvasItem, frame: Dictionary, bounce: float, print_texture: Texture2D = null, origin := Vector2.ZERO, lift := 0.0) -> void:
 	c.draw_set_transform(origin)
@@ -95,12 +78,13 @@ static func draw_panel(c: CanvasItem, frame: Dictionary, bounce: float, print_te
 	var props: Dictionary = frame.props
 	backdrop(c,place,STAGE)
 	var r := Rect2(44,27,141,147)
-	var g := Rect2(279,28,144,135)
+	var g := Rect2(266,32,148,141)
 	if place == "post":
 		r.position += Vector2(-7,-10)
 	if action == "sorry":
 		r.position.y -= 7
 	if cast & Rules.R:
+		_foot_shadow(c,origin+r.position+Vector2(88,144),46)
 		r.position.y -= bounce * (2 if action == "big_key" else 10)
 		var tilt := .19 if action == "sorry" else (-.15 if action == "accuse" else 0.0)
 		cutout(c,Rules.R,r,tilt+.05*bounce,origin)
@@ -110,13 +94,23 @@ static func draw_panel(c: CanvasItem, frame: Dictionary, bounce: float, print_te
 	if place == "post":
 		c.draw_texture_rect_region(POST,Rect2(0,140,225,40),Rect2(746,1150,540,96))
 	if cast & Rules.G:
+		_foot_shadow(c,origin+g.position+Vector2(60,138),50)
 		g.position.y -= bounce * (13 if action == "bell" else 6)
-		cutout(c,Rules.G,g,.12*bounce+(-.22 if action == "accuse" else 0.0),origin)
-		if int(props.aprons) & Rules.G: _apron(c,g.position+Vector2(55,76))
+		var lean := .06*bounce + (.11 if action == "accuse" else 0.0)
+		cutout(c,Rules.G,g,lean,origin)
+		# An apron comes down from the breast. The short neck tie, body
+		# and borrowed key rotate around the same pivot as the bird.
+		c.draw_set_transform(origin+g.get_center(),lean)
+		if int(props.aprons) & Rules.G:
+			c.draw_polyline([Vector2(-48,-11),Vector2(-37,-24),Vector2(-19,-19),Vector2(-16,-8)],Color("8b4634"),3.0,true)
+			_apron(c,Vector2(-33,-10))
 		if props.key == Rules.G:
-			c.draw_texture_rect(KEY,Rect2(g.position+Vector2(40,94),Vector2(55,38)),false)
+			var beak := g.get_center() + Vector2(-60,-54).rotated(lean)
+			c.draw_set_transform(origin+beak,lean+.94)
+			c.draw_texture_rect(KEY,Rect2(-10,-9,53,36),false)
+		c.draw_set_transform(origin)
 		if props.mailbag and place == "post":
-			var bag_at := g.position+Vector2(6,63)
+			var bag_at := g.position+Vector2(-24,60)
 			if cast == Rules.BOTH: bag_at = bag_at.lerp(Vector2(157,68),lift)
 			c.draw_texture_rect_region(MAIL,Rect2(bag_at,Vector2(52,68)),Rect2(625,96,678,883))
 	if (int(props.bag) & cast) != 0:
@@ -127,8 +121,8 @@ static func draw_panel(c: CanvasItem, frame: Dictionary, bounce: float, print_te
 		else:
 			c.draw_texture_rect(WRAP,Rect2(256,145,119,30),false)
 	if action == "bite_r" or action == "bite_g":
-		var mouth := r.position+Vector2(111,56) if action == "bite_r" else g.position+Vector2(115,108)
-		mouth = mouth.lerp(Vector2(350,123),lift)
+		var mouth := r.position+Vector2(111,56) if action == "bite_r" else g.position+Vector2(-33,14)
+		mouth = mouth.lerp(Vector2(350,123),lift) if action == "bite_r" else mouth.lerp(Vector2(320,130),lift)
 		mouth.y -= bounce * 9.0
 		c.draw_texture_rect(BREAD,Rect2(mouth,Vector2(57,39)),false)
 		c.draw_texture_rect(WRAP,Rect2(mouth+Vector2(-9,19),Vector2(77,20)),false)
