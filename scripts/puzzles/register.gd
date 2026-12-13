@@ -158,6 +158,7 @@ func _place(p:Vector2)->void:
     d.y=p.y
     d.erase("word")
     d.erase("row")
+    d.erase("mail")
     d.selected=false
     note(tr2("两处红印接上了。","Both red marks meet.") if _aligned() else prompt())
 
@@ -183,6 +184,7 @@ func act(key:String,at:Vector2,drag:bool)->void:
         note(prompt() if _ready_word() else tr2("抄下的字没有对上索引，看看两处红印。","No entry matches. Check the two red marks."))
     elif key.begins_with("row"):
         d.row=int(key.substr(3))
+        if d.row!=1:d.erase("mail")
         note(prompt() if _ready_word() and int(d.row)==1 else tr2("对照校核片上的旧线名，再选这一行。","Compare this line with the letters on the key."))
     elif key=="mail" and not drag:
         d.mail=not d.get("mail",false)
@@ -191,7 +193,7 @@ func act(key:String,at:Vector2,drag:bool)->void:
         var to:=target(at) if drag else key
         if not _ready_word() or int(d.get("row",-1))!=1:note(prompt())
         elif not drag and not d.get("mail",false):note(tr2("先拿起退件。","Pick up the return first."))
-        elif to!="tray1":note(tr2("这个格口的编号和索引不一致。","The number doesn’t match the index."),"wood")
+        elif to!="tray1":note(tr2("再看一眼索引的末尾。换个格口就行。","Check the end of the index line and try another tray."),"wood")
         else:
             d.mail=false
             d.mail_route_verified=true
@@ -205,6 +207,10 @@ func prompt()->String:
 
 func hints()->Array:
     if not _aligned():return [tr2("纸上有半圈红印。","Find the red half-circle."),tr2("把半圈和菱形都接上。","Join both the circle and diamond."),tr2("第一孔放在第二行第二格，数字朝上。","Place window 1 on row 2, column 2. Keep the numbers upright.")]
+    if _ready_word():
+        if int(d.get("row",-1))!=1:
+            return [tr2("原信上的 OLD 还读得清。","OLD is still legible on the return."),tr2("把抄下的四个字母接在 OLD 后面。","Add the four letters after OLD."),tr2("在索引里点 OLD PIER。","Select OLD PIER in the index.")]
+        return [tr2("旧线名旁还有一串数字。","There’s a number beside the route."),tr2("格口和索引用同一套编号。","Match the tray number to that line."),tr2("拿起退件，放进 47 号格口。","Put the return in tray 47.")]
     return [tr2("四个窗旁有小数字。","There are tiny numerals by the windows."),tr2("顺着 1 到 4 读，不能横着读。","Follow 1 to 4, not left to right."),tr2("抄下 PIER，选 OLD PIER，拿起退件放到 47。","Copy PIER, select OLD PIER and move the return to 47.")]
 
 func assist()->void:

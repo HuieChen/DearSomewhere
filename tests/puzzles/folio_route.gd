@@ -9,6 +9,9 @@ var _prefix:=""
 var _lang:=""
 var _steps:int
 
+# Optional exploration and shorter casting route. Keep the original individual stickers covered.
+var pace_checks:bool="--qa-pace" in OS.get_cmdline_user_args()
+var pair_shortcut:bool="--qa-pair" in OS.get_cmdline_user_args()
 var continuous:=false
 var inspected:Dictionary={}
 
@@ -181,11 +184,31 @@ func solve_insert(token:String)->bool:
     await click("ExaminePrint")
     verify(_leaf.scale==Vector2.ONE and _leaf.position.is_zero_approx(),"reset print without displacement")
     await click("Hint")
+    if pace_checks:
+        if code in ["W","R1"]:verify(_leaf.prompt()!=_leaf.message(),"first hint adds evidence "+code)
+        host.preferences.values.language="zh" if _lang=="en" else "en"
+        host.modal.refresh_language()
+        verify(_leaf._stage==1 and folio.detail.text==_leaf.hints()[0],"language preserves the current clue "+code)
+        host.preferences.values.language=_lang
+        host.modal.refresh_language()
+        verify(folio.detail.text==_leaf.hints()[0],"the clue survives switching back "+code)
     verify(_leaf._stage==1 and _leaf.d.is_empty(),"a hint never solves "+code)
     if code=="W":
         await move_keys(["old","title","vacant"])
+        if pace_checks:
+            verify(_leaf.d.get("title",false) and not _leaf.d.has("number"),"title alone cannot settle an address")
+            verify(("改过" if _lang=="zh" else "changed") in _leaf.message(),"one remaining external clue")
         verify(not _leaf.d.has("match"),"cannot skip comparing both marks")
     elif code=="A2":
+        if pace_checks:
+            await move_keys(["tape"])
+            await click("Hint")
+            await click("Hint")
+            verify(_leaf._stage==3 and not _leaf.d.is_empty(),"last hint before resetting")
+            await click("ReplaceObjects")
+            verify(_leaf._stage==0 and _leaf.d.is_empty(),"reset clears assistance")
+            await click("Hint")
+            verify(_leaf._stage==1 and _leaf.d.is_empty(),"reset plus first hint never takes over")
         await move_keys(["tape","gap","tongs","scrap"])
         verify(_leaf.d.get("clean",false) and not _leaf.d.get("fixed",false),"remove a flake after premature tape")
         await click("UndoMove")
@@ -197,12 +220,25 @@ func solve_insert(token:String)->bool:
         var shift:Vector2=_leaf.FIRST+Vector2.ONE*_leaf.CELL-_leaf.OFFSET-_leaf.START
         var at:Vector2=_leaf.get_global_transform_with_canvas()*_leaf.START+Vector2(141,190)
         await slide_on_desk(at,at+shift)
-        await move_keys(["copy","row1","mail","tray0"])
+        if pace_checks:
+            await move_keys(["copy"])
+            await click("Hint")
+            verify("OLD" in _leaf.message(),"copied letters lead to the prefix")
+            await move_keys(["row1","mail","row0"])
+            verify(not _leaf.d.get("mail",false),"switching the index cancels a pending tray transfer")
+            await move_keys(["row1","mail","tray0"])
+            await click("Hint")
+            verify(("数字" if _lang=="zh" else "number") in _leaf.message(),"after copying, do not repeat the hole order")
+        else:
+            await move_keys(["copy","row1","mail","tray0"])
         verify(_leaf.d.get("word","")=="PIER" and _leaf._result=="","wrong tray keeps copied letters")
     elif code=="R1":
         await move_keys(["lamp","lamp","stub","shelf","book1"])
     elif code=="G1":
         await move_keys(["photo"])
+        if pace_checks:
+            await click("Hint")
+            verify(("合照" if _lang=="zh" else "photograph") in _leaf.message(),"return the print before working the rails")
         await shot(_prefix+"-print")
         await move_keys(["photo","frame","slot","tile1","tile0"])
     else:
@@ -236,13 +272,31 @@ func solve_insert(token:String)->bool:
         "W":
             await move_keys(["number","current","vacant","old"])
         "A2":
-            await move_keys(["corner","gap","tape","gap","proof0","proof1"])
+            if pace_checks:
+                await move_keys(["corner","gap"])
+                await click("Hint")
+                verify(("粘牢" if _lang=="zh" else "slip") in _leaf.message(),"only the tape remains")
+                await move_keys(["tape","gap","proof0","proof1"])
+            else:
+                await move_keys(["corner","gap","tape","gap","proof0","proof1"])
         "H1":await move_keys(["tray1"])
-        "R1":await move_keys(["peel","open","left","voucher","l","slot_l","r","slot_r","carry","unfold","unfold","late","file","seal"])
+        "R1":
+            if pace_checks:
+                await move_keys(["peel"])
+                verify(("编号对上" if _lang=="zh" else "number matches") in _leaf.prompt(),"match the jacket before opening")
+                await move_keys(["open","left","voucher","l","slot_l","r","slot_r","carry","unfold","unfold","late","file","seal"])
+            else:
+                await move_keys(["peel","open","left","voucher","l","slot_l","r","slot_r","carry","unfold","unfold","late","file","seal"])
         "G1":
             await move_keys(["mail"])
             await turn_emerging_tag()
-            await move_keys(["pouch","stamp"])
+            if pace_checks:
+                await move_keys(["pouch"])
+                await click("Hint")
+                verify(("手续" if _lang=="zh" else "last mark") in _leaf.message(),"one final stamp after filing")
+                await move_keys(["stamp"])
+            else:
+                await move_keys(["pouch","stamp"])
         "S1":
             await move_keys(["key","frame1","g","frame1","night","frame2","r","frame2","g","frame2","post","frame3","r","frame3","g","frame3"])
             await shot(_prefix+"-boss")
@@ -250,7 +304,17 @@ func solve_insert(token:String)->bool:
             var scenes:=["bag","beach","blame","show"]
             for i in 4:
                 var panel:="frame"+str(i)
-                await move_keys([scenes[i],panel,"g",panel,"r",panel])
+                if pair_shortcut:
+                    await move_keys([scenes[i],panel,"pair",panel])
+                    verify(int(_leaf._panels()[i].cast)==3,"both actors in one move")
+                    if i==0:
+                        await shot(_prefix+"-duo-start")
+                        await move_keys(["r",panel])
+                        verify(int(_leaf._panels()[i].cast)==2,"either actor can still be removed")
+                        await click("UndoMove")
+                        verify(int(_leaf._panels()[i].cast)==3,"restore the pair without losing the panel")
+                else:
+                    await move_keys([scenes[i],panel,"g",panel,"r",panel])
             await move_keys(["lens","frame1"])
             verify(_leaf._replay().won,"proof in second frame")
             await move_keys(["lens","frame0"])

@@ -29,6 +29,7 @@ var _by_keys := false
 var _dragging := false
 var _result := ""
 var _feedback := ""
+var _showing_hint := false
 var _cue := ""
 var _stage := 0
 var assisting:=false
@@ -124,6 +125,7 @@ func _draw()->void:
             draw_rect(r.grow(-2),Color("fff7d1"),false,1.4,true)
 
 func note(text:String,cue:String="paper")->void:
+    _showing_hint=false
     _feedback=text
     _cue=cue
     queue_redraw()
@@ -139,6 +141,7 @@ func help_next()->void:
     cancel_hand()
     var steps:=hints()
     if _stage<steps.size():
+        _showing_hint=true
         _feedback=steps[_stage]
         _stage+=1
         audio.call("flip")
@@ -147,6 +150,12 @@ func help_next()->void:
         assisting=true
         run(assist)
         assisting=false
+
+func relabel_feedback()->void:
+    if _showing_hint and _stage>0 and _stage<=hints().size():
+        _feedback=hints()[_stage-1]
+    else:
+        _feedback=_result
 
 func undo_one()->void:
     cancel_hand()
@@ -160,12 +169,18 @@ func undo_one()->void:
 func reset_leaf()->void:
     cancel_hand()
     reset_transient()
+    var stage_before:=_stage
+    _stage=0
     run(func():d.clear();note(tr2("纸件已放回原位。","Everything is back in place."),"flip"))
+    if not d.is_empty():
+        _stage=stage_before
+        changed.emit()
 
 func run(action:Callable)->void:
     if not _result.is_empty():return
     var before:=d.duplicate(true)
     var old_help:=hints()
+    _showing_hint=false
     _feedback=""
     _cue=""
     action.call()
