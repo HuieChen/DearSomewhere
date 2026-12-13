@@ -142,7 +142,7 @@ func season_and_inspect(view:Control,day:int)->void:
 		portions+=1
 	print("SEASON ",id," before=",original," left=",after," pan=",poured," portions=",portions," dish=",game.session.dish.size())
 	verify(portions>0 and absf(poured-(original-after))<.01 and game.session.dish.size()==portions,"bottle, pan and meal agree")
-	await click(season,view)
+	await click(game._clear_action,view)
 	await create_timer(.22).timeout
 	verify(not is_instance_valid(w._held) and game._stock_bodies.get(id)==bottle and game._stock[id],"put away without dropping a clone")
 	await click(look,view)
@@ -157,7 +157,7 @@ func season_and_inspect(view:Control,day:int)->void:
 	await click(game._pantry_grid.get_node("Pantry_"+id),view)
 	await create_timer(.24).timeout
 	verify(w._held==bottle and is_equal_approx(after,bottle.get_meta("remaining_ml")),"taking the bottle back preserves its identity and volume")
-	await click(season,view)
+	await click(game._clear_action,view)
 	await create_timer(.18).timeout
 
 func visit(day:int,place:String,minute:int)->void:

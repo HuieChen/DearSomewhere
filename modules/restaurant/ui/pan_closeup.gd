@@ -148,6 +148,12 @@ func _process(dt: float) -> void:
 			pieces[id] = {"body":body,"art":art,"depth":0.0,"lane":INF,"outline":outline}
 		var record: Dictionary = pieces[id]
 		var face: Node2D = record.art
+		var liquid := body.has_meta("liquid_state")
+		if liquid:
+			face.set("overhead",true)
+			face.set("liquid_state",body.get_meta("liquid_state"))
+			record.outline = Geometry2D.convex_hull(face.call("footprint"))
+			face.queue_redraw()
 		if body.has_meta("thermal"):
 			face.set("thermal",body.get_meta("thermal"))
 			face.set("heat",body.get_meta("cooking_heat",0.0))
@@ -163,7 +169,13 @@ func _process(dt: float) -> void:
 		var at := Vector2(pos.x*Pan.ART_SCALE.x*MAGNIFICATION,(pos.y+8.0)*1.6)
 		var basis := Transform2D(face.rotation,face.scale,0.0,Vector2.ZERO)
 		var hull: PackedVector2Array = basis * record.outline
-		if is_inf(record.lane): record.lane = _free_depth(at,hull)
+		if is_inf(record.lane):
+			# Consecutive pours share a pool rather than standing in a row like
+			# solid slices. Each portion retains its own volume and physical x.
+			if liquid:
+				var slot := int(body.get_meta("surface_slot",0))
+				record.lane = sin(slot*2.4)*19.0
+			else: record.lane = _free_depth(at,hull)
 		at.y += record.depth + record.lane
 		face.position = CENTER + _inside_rim(at,hull)
 		record.surface = Transform2D(0,face.position) * hull
@@ -196,7 +208,7 @@ func _free_depth(at: Vector2, hull: PackedVector2Array) -> float:
 		var shape := Transform2D(0,CENTER+target) * hull
 		var hits := 0
 		for other in pieces.values():
-			if not other.has("surface"): continue
+			if not other.has("surface") or other.body.has_meta("liquid_state"): continue
 			if not Geometry2D.intersect_polygons(shape,other.surface).is_empty():
 				hits += 1
 		if hits<fewest:
@@ -260,7 +272,7 @@ func _sweep(a: Vector2,b: Vector2) -> void:
 		if body.has_meta("thermal"):
 			w.reactions.stir(body,distance,false)
 			_touched[id] = float(_touched.get(id,0.0))+distance
-			if _touched[id]>38.0 and step.y < -3.0 and body.has_method("turn_over"):
+			if not body.has_meta("liquid_state") and _touched[id]>38.0 and step.y < -3.0 and body.has_method("turn_over"):
 				body.turn_over(w,step.length())
 				_touched[id] = -1000.0
 		record.depth = clampf(record.depth+step.y*.65,-105.0,105.0)
@@ -292,6 +304,7 @@ func _draw() -> void:
 			var start := i*1.57+_time*.26
 			draw_arc(CENTER,radius-12-i*5-sin(_time*3+i)*5,start,start+.58,18,Color(1,1,.9,.09+.21*_splash),3,true)
 	for record in pieces.values():
+		if record.body.has_meta("liquid_state"): continue
 		var outline: PackedVector2Array = record.outline
 		if outline.size()<4: continue
 		# Packed arrays are shared. Stripping a closing vertex from the live

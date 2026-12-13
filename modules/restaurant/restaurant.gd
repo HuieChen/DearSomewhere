@@ -167,7 +167,7 @@ func _ready() -> void :
 	world.held_changed.connect( func(title: String):
 		if is_instance_valid(truck_room):
 			truck_room.refresh()
-			_refresh_season_button()
+			if is_instance_valid(_season_button): _season_button.visible = not world._held_is_sauce_bottle()
 		if is_instance_valid(storage_display):
 			storage_display.set_carried_slot(str(world._held.get_meta("id")) if is_instance_valid(world._held) else "")
 		if not title.is_empty() and not session.first_dish_pending:
@@ -949,7 +949,7 @@ func _look_in_pan() -> void:
 	elif not world.pan.on_stove():
 		_notify("Set the pan on the burner first." if en else "握住锅柄，把锅放回炉架。")
 	elif world._held_is_sauce_bottle():
-		_notify("Put the bottle away first." if en else "先点「收好」放回调料。", true)
+		_notify("Tap Put back first." if en else "先点「放回去」收好调料。", true)
 	elif is_instance_valid(world._held) or world._knife_held or world.has_active_utensil():
 		_notify("Put down what you’re holding first." if en else "先放下手里的东西。", true)
 	else:
@@ -958,19 +958,9 @@ func _look_in_pan() -> void:
 func _season_label() -> String:
 	return "Oil & salt" if context.get("locale","zh") == "en" else "油盐调料"
 
-func _refresh_season_button() -> void:
-	if not is_instance_valid(_season_button): return
-	var put_away := "Put away" if context.get("locale","zh") == "en" else "收好"
-	_season_button.text = put_away if world._held_is_sauce_bottle() else _season_label()
-	_season_button.accessibility_name = _season_button.text
-
 func _season_action() -> void:
 	if modal.visible: return
 	var en: bool = context.get("locale","zh") == "en"
-	if world._held_is_sauce_bottle():
-		if not _return_to_storage(world._held,true): return
-		_next_step()
-		return
 	if is_instance_valid(world._held) or world._knife_held or world.has_active_utensil():
 		_notify("Free your hand first." if en else "先放下手里的东西。", true)
 		return
@@ -1088,10 +1078,12 @@ func _prep_step(food: RigidBody2D, held: bool) -> String:
 		if held and food == world._held and is_instance_valid(_season_button):
 			var en: bool = context.get("locale","zh") == "en"
 			var remaining := float(food.get_meta("remaining_ml",0.0))
-			if remaining <= .001: return "Empty. Put the bottle away." if en else "用完了，点「收好」放回去。"
+			if remaining <= .001: return "Empty. Tap Put back." if en else "用完了，点「放回去」收好瓶子。"
 			var mode := str(food.get_meta("definition",{}).get("dispense_mode",""))
 			var action := "撒" if mode=="powder" else ("挤" if mode=="squeeze" else "倒")
-			return ("Hold over pan. Release to stop. Put away · %.1f ml" % remaining) if en else ("移到锅上，按住%s，松手停。点「收好」放回 · 余 %.1f ml" % [action,remaining])
+			if remaining < float(food.get_meta("picked_up_ml", remaining)) - .001 and not world._squeezing:
+				return ("Tap Put back to return the bottle · %.1f ml left" % remaining) if en else ("调好了就点「放回去」· 瓶里还剩 %.1f 毫升" % remaining)
+			return ("Hold over the pan. Release to stop · %.1f ml" % remaining) if en else ("移到锅上，按住%s，松手停 · 余 %.1f 毫升" % [action,remaining])
 		return _word("移到锅上方，按住调味，松手停。") if held else ""
 	if food.get_meta("dispensed", false):
 		return ""
@@ -1375,6 +1367,7 @@ func _refresh_pantry() -> void :
 		thumbnail.definition = entry.duplicate(true)
 		thumbnail.position = Vector2(99, 42)
 		thumbnail.scale = Vector2.ONE * preload("res://modules/restaurant/assets/sprite_library.gd").physical_art_scale(str(entry.id))
+		if entry.id in ["oil","pepper"]: thumbnail.scale *= .73
 		thumbnail.visible = stocked or can_return
 		button.add_child(thumbnail)
 		# Reserve a separate image area so wide quantities and ingredient names
@@ -1443,6 +1436,7 @@ func _take_ingredient(entry: Dictionary, press_position := Vector2.INF, source_v
 		elif press_position != Vector2.INF and is_instance_valid(storage_display):
 			world.start_storage_lift(storage_display.pickup_view(id))
 		if not world.get_dispense_mode(entry).is_empty():
+			world._held.set_meta("picked_up_ml",world._held.get_meta("remaining_ml",0.0))
 			if is_instance_valid(_season_button): _next_step()
 			else: _notify(world.ingredient_operation_hint(entry), true)
 		else:
