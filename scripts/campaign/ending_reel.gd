@@ -28,6 +28,8 @@ var skipped:=false
 var phase:="lift"
 var clock:=0.0
 var index:=-1
+var waiting_for_view:=false
+var dissolve_from:=0.0
 var line:=-1
 var plan:Array=[]
 var words:Array=[]
@@ -399,9 +401,15 @@ func _pan(item:Control,i:int,t:float)->void:
 func _image(t:float)->void:
     if index+1<plan.size() and t>=plan[index+1][0]:
         _prepare(index+1)
-        if pending_stills.has(plan[index+1][1]):
-            _pan(current,index,t)
+        var incoming:Array=plan[index+1]
+        # Hold the last real shot while a panorama or its prop is still decoding.
+        # Keep the rest of the timeline (flight, sound, subtitles) running.
+        if incoming[1] in pending_stills or incoming[1] in loading or incoming[5] in pending_stills or incoming[5] in loading:
+            waiting_for_view=true
+            if current:_pan(current,index,t)
             return
+        dissolve_from=t if waiting_for_view else float(incoming[0])
+        waiting_for_view=false
         _change(index+1)
     if index+1<plan.size() and t>=plan[index+1][0]-5.0:_prepare(index+1)
     if index+1<plan.size():
@@ -410,7 +418,7 @@ func _image(t:float)->void:
             _sky(upcoming,prepared[upcoming])
     _pan(current,index,t)
     if previous:
-        var age:float=t-plan[index][0]
+        var age:float=t-dissolve_from
         var span:=1.15
         var old:String=plan[index-1][1]
         if (old==FILM+"night.webp" and plan[index][1]==Closing.NIGHT) or (old==FILM+"shop.webp" and plan[index][1]==FILM+"shop_light.webp"):

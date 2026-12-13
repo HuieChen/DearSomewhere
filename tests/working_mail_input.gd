@@ -233,7 +233,18 @@ func _map_check()->void:
     await click("MapSpread")
     verify(node("TraceLetter")!=null and node("MapEnvelope1")==null,"compare one")
     var carried:=node("OutsideAddress") as Label
-    verify(carried!=null and carried.get_line_count()*carried.get_line_height()<=carried.size.y and carried.size.x<299,"ink stays on the selected envelope")
+    if not verify(carried!=null and not carried.text.is_empty(),"selected letter has an address"):return
+    # The outside and its lettering are both scaled from the original paper.
+    # Compare in sheet-local units, including the inset due to aspect ratio.
+    const Outside=preload("res://scripts/campaign/authored_mail.gd")
+    var face:=carried.get_parent() as Control
+    var native:Vector2=Outside.envelope_size(Outside.sealed_for("anonymous"))
+    var drawn:=native*minf(face.size.x/native.x,face.size.y/native.y)
+    var stock:=Rect2((face.size-drawn)*.5,drawn)
+    var mark:Rect2=carried.get_transform()*Rect2(Vector2.ZERO,carried.size)
+    print("MAP_INK sheet=",stock," mark=",mark," design=",carried.size," scale=",carried.scale)
+    verify(stock.encloses(mark) and mark.size.x<299 and mark.size.x>0 and carried.get_line_count()*carried.get_line_height()<=carried.size.y,"ink stays on the selected envelope")
+    verify(face.get_node("SortingNumber").text=="02","single view retains the postal number")
     verify(carried.get_parent().get_child(0).material.get_shader_parameter("paper_colour")==Color("ffe4b4"),"same envelope in the bag and on both maps")
     await shot("trace-one")
     await click("MapSpread")
