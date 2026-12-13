@@ -184,8 +184,15 @@ func _process(dt: float) -> void:
 			pieces[id].art.queue_free()
 			pieces.erase(id)
 	if _top.get_index()!=get_child_count()-1: move_child(_top,-1)
-	hint.visible = not pieces.is_empty() or _wet>0.0
-	hint.text = "Drag to stir" if english else "按住划动，翻拌"
+	var cold_pan: bool = not game.session.heating and w.reactions.pan_c < 80.0
+	var offer_oil: bool = pieces.is_empty() and _wet<=0.0 and cold_pan and game.session.current_customer.get("brief_kind","") not in ["fresh","sweet"]
+	hint.visible = not pieces.is_empty() or _wet>0.0 or offer_oil
+	if offer_oil:
+		hint.text = "Frying? Add oil first." if english else "煎菜先点「油盐调料」"
+	elif pieces.is_empty():
+		hint.text = "Salt to taste" if english else "做汤可加少许海盐"
+	else:
+		hint.text = "Drag to stir" if english else "按住划动，翻拌"
 	queue_redraw()
 	_top.queue_redraw()
 

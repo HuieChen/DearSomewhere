@@ -1090,6 +1090,8 @@ func _prep_step(food: RigidBody2D, held: bool) -> String:
 	if world._is_whole_egg(food):
 		return _word("拿鸡蛋在锅沿磕一下。")
 	if food.get_meta("cut", false):
+		if not held and is_instance_valid(_season_button) and session.dish.is_empty() and world.pan.on_stove() and not world.lid.covered and not session.heating and world.pan.water_ml < 1 and world.reactions.pan_c < 80 and session.current_customer.get("brief_kind","") not in ["fresh","sweet"]:
+			return "For a fry, add oil first, then the cut pieces." if context.get("locale","zh")=="en" else "煎菜的话，点「油盐调料」倒点油，再放切好的菜。"
 		return _word("把切好的菜带进锅，或再拿一种。")
 	if food.get_meta("id", "") == "egg" or not food.get_meta("definition", {}).get("cuttable", true):
 		return _word("不用切，直接放进锅里。")
@@ -1155,9 +1157,19 @@ func _first_dish_step() -> String:
 				var burnt: bool = session.dish.any(preload("res://modules/restaurant/domain/food_thermal.gd").is_scorched)
 				if session.heating and (burnt or feedback.get("charring",false)): return _word(feedback.risk)
 				if burnt: return _word("已经焦了。想重做，按住清空台面。")
-		var seasoned: bool = session.dish.any(func(item): return not world.get_dispense_mode(_definition(str(item.get("id","")))).is_empty())
-		if truck and seasoned and session.dish.all(func(item): return not world.get_dispense_mode(_definition(str(item.get("id","")))).is_empty()):
-			return "Add food from the fridge before heating." if english else "调料下锅了。打开冰箱拿菜，放进锅里再开火。"
+		# A fully absorbed portion leaves the pan as a separate body but
+		# remains on the food. Do not ask for more oil when that happens.
+		var seasoned := false
+		var has_solids := false
+		for item in session.dish:
+			if not world.get_dispense_mode(_definition(str(item.get("id","")))).is_empty():
+				seasoned = true
+			else:
+				has_solids = true
+				if float(item.get("surface_sauce",{}).get("volume_ml",0.0)) > .001: seasoned = true
+		if truck and seasoned and not has_solids:
+			if session.heating: return "Turn down the heat until the food is ready." if english else "锅里只有调料，先关火，备好菜再煮。"
+			return "Add your ingredients before heating." if english else "调料下锅了。放入食材，再开火。"
 		if session.current_customer.get("brief_kind") == "fresh":
 			return _word("能生吃的菜可直接摆盘，少放酱。需要煮熟的先开火。")
 		if truck and feedback.get("cooked", false) and session.dish.all(func(item):return float(item.get("heat",0))>=1.0):
@@ -1179,7 +1191,7 @@ func _first_dish_step() -> String:
 			if not world.pan.on_stove():
 				return "Put the pan back on the burner." if english else "把锅放回炉架。"
 			if not session.heating:
-				if not seasoned and not world.lid.covered:
+				if not seasoned and not world.lid.covered and session.current_customer.get("brief_kind","") != "sweet":
 					if world.pan.water_ml > 0:
 						return "Salt the soup if you like. Turn the knob to low." if english else "做汤可点「油盐调料」撒点海盐，再转旋钮开小火。"
 					if world.reactions.pan_c < 80.0:

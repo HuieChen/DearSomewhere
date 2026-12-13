@@ -37,7 +37,9 @@ func key(code:Key)->void:
 		root.push_input(event,true)
 
 func click(button:Control,inside:Control=null)->void:
-	var p:=button.get_global_transform_with_canvas()*(button.size*.5)
+	await click_at(button.get_global_transform_with_canvas()*(button.size*.5),inside)
+
+func click_at(p:Vector2,inside:Control=null)->void:
 	if inside!=null:
 		p=inside.container.get_global_transform_with_canvas()*inside.viewport.get_final_transform()*p
 	for action:String in ["motion","press","release"]:
@@ -159,6 +161,41 @@ func season_and_inspect(view:Control,day:int)->void:
 	verify(w._held==bottle and is_equal_approx(after,bottle.get_meta("remaining_ml")),"taking the bottle back preserves its identity and volume")
 	await click(game._clear_action,view)
 	await create_timer(.18).timeout
+	if day!=1: return
+	var room = game.truck_room
+	await click(room.fridge_entry,view)
+	await create_timer(.65).timeout
+	var mushroom:Control = room.buttons.mushroom
+	await click_at(mushroom.get_global_transform_with_canvas()*(mushroom.size*Vector2(.53,.57)),view)
+	await create_timer(.75).timeout
+	var food:RigidBody2D = w._held
+	if not verify(is_instance_valid(food) and food.get_meta("id")=="mushroom","take mushroom after returning the oil"):return
+	var before_mass:=food.mass
+	await click_at(pan_point,view)
+	await create_timer(2.4).timeout
+	if not verify(not is_instance_valid(w._held) and w.pan.contains_food(food),"mushroom settles in the oil"):return
+	var oil:=float(food.get_meta("surface_sauce",{}).get("composition_ml",{}).get("oil",0.0))
+	var left:=0.0
+	for piece in w._foods.get_children():
+		if piece.get_meta("id","")=="oil" and piece.get_meta("dispensed",false):
+			left+=float(piece.get_meta("liquid_state",{}).get("volume_ml",0.0))
+	print("COAT oil=",oil," pool=",left," poured=",poured," added_mass=",food.mass-before_mass)
+	verify(oil>0 and food.mass>before_mass,"oil coats an actual mushroom")
+	verify(absf(oil+left-poured)<.01,"coating plus pool exactly accounts for dispensed oil")
+	await click(look,view)
+	await create_timer(.24).timeout
+	await snap("coated")
+	var knob:Control = lens.knob
+	var before_temp:float=w.reactions.pan_c
+	await click_at(knob.get_global_transform_with_canvas()*(knob.CENTER+Vector2.UP.rotated(knob.DETENTS[1])*32.0),view)
+	await create_timer(1.2).timeout
+	verify(game.session.heating and game.session.heat_level=="low" and w.reactions.pan_c>before_temp,"low dial heats the same oiled pan")
+	await click_at(knob.get_global_transform_with_canvas()*(knob.CENTER+Vector2.UP.rotated(knob.DETENTS[0])*32.0),view)
+	await create_timer(.28).timeout
+	verify(not game.session.heating,"knob switches the burner off")
+	key(KEY_ESCAPE)
+	await create_timer(.28).timeout
+	verify(not lens.visible and w.controls_enabled,"return to counter after coating and heating")
 
 func visit(day:int,place:String,minute:int)->void:
 	tag="%d-%s-%d"%[day,place,minute]
