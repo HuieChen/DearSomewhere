@@ -656,6 +656,14 @@ func play_one_visit(language:String,quarrel_choice:String,check_map:bool,toured:
         await settle()
     if node("ResidentInvitation")!=null and token in ["tarot_damage:2","recipe:3"]:
         await answer_invitation("later")
+    # A fixed-rate run can advance .4 simulated seconds before the worker
+    # acknowledges the final checkpoint. Wait only for the in-flight send.
+    if token=="somewhere:0":
+        var waiting_since:=Time.get_ticks_msec()
+        var pending:bool=journey.token()==token and host.busy
+        while journey.token()==token and host.busy and Time.get_ticks_msec()-waiting_since<10000:
+            await process_frame
+        print("LAST_LETTER_ACK pending=",pending," waited_ms=",Time.get_ticks_msec()-waiting_since," finished=",journey.state.finished)
     if not verify(journey.token()!=token,"input completes "+token):
         await shot("failure_"+token.replace(":","_"));return false
     # Inspect the stored step after every interaction, without changing live state.

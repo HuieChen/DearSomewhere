@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[2]
 ART = ROOT / "assets/authoring"
 CASES = {
     "A2":("修补红单",["campaign_mail_20261204/cutouts/zhou_ad.png"],"finish"),
-    "S1":("袋里的漫画",["music_card_20261208/raccoon.webp","grandma_journal_20261205/gull_for_comic.jpg"],"boss"),
+    "S1":("袋里的漫画",["music_card_20261208/raccoon.webp","paper_comic_20261213/gull.png"],"boss"),
     "W":("封口查旧址",["campaign_mail_20261204/cutouts/war_closed.png"],"mid"),
     "H1":("查转递簿",["campaign_mail_20261204/ordinary_closed.png"],"mid"),
     "R1":("书店旧装订",["coastal_shop_interiors_20261206/bookstore.webp"],"mid"),

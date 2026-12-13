@@ -132,6 +132,7 @@ func _process(dt: float) -> void:
 	_wet = clampf(w.pan.water_ml/300.0,0,1)
 	_steam = smoothstep(61.0,99.0,w.pan.water_heat)*minf(1.0,_wet*6)
 	var live := {}
+	var has_food := false
 	for body: RigidBody2D in w._foods.get_children():
 		if body.is_queued_for_deletion() or body.get_meta("plated",false) or body.get_meta("on_board",false): continue
 		var id := body.get_instance_id()
@@ -149,6 +150,16 @@ func _process(dt: float) -> void:
 			pieces[id] = {"body":body,"art":art,"depth":0.0,"lane":INF,"outline":outline}
 		var record: Dictionary = pieces[id]
 		var face: Node2D = record.art
+		var liquid := body.has_meta("liquid_state")
+		if not liquid: has_food = true
+		if liquid:
+			# Oil is drawn on the skillet itself, underneath food, as one film
+			# wherever pours touch. Keep each measured portion for stir and heat.
+			face.visible = body.get_meta("id","") not in ["oil","sesame_oil"]
+			face.set("overhead",true)
+			face.set("liquid_state",body.get_meta("liquid_state"))
+			record.outline = Geometry2D.convex_hull(face.call("footprint"))
+			face.queue_redraw()
 		if body.has_meta("thermal"):
 			face.set("thermal",body.get_meta("thermal"))
 			face.set("heat",body.get_meta("cooking_heat",0.0))
@@ -160,11 +171,18 @@ func _process(dt: float) -> void:
 		var pos: Vector2 = w.pan.local_point(body.position)-Pan.CENTER
 		record.depth = move_toward(record.depth,0.0,dt*6.0)
 		face.rotation = body.rotation-w.pan.angle
-		face.scale = source.scale*MAGNIFICATION
+		# A landed drip has a foreshortened side view on the counter.
+		face.scale = (Vector2.ONE if liquid else source.scale)*MAGNIFICATION
 		var at := Vector2(pos.x*Pan.ART_SCALE.x*MAGNIFICATION,(pos.y+8.0)*1.6)
 		var basis := Transform2D(face.rotation,face.scale,0.0,Vector2.ZERO)
 		var hull: PackedVector2Array = basis * record.outline
-		if is_inf(record.lane): record.lane = _free_depth(at,hull)
+		if is_inf(record.lane):
+			# Consecutive pours share a pool rather than standing in a row like
+			# solid slices. Each portion retains its own volume and physical x.
+			if liquid:
+				var slot := int(body.get_meta("surface_slot",0))
+				record.lane = sin(slot*2.4)*19.0
+			else: record.lane = _free_depth(at,hull)
 		at.y += record.depth + record.lane
 		face.position = CENTER + _inside_rim(at,hull)
 		record.surface = Transform2D(0,face.position) * hull
@@ -173,8 +191,17 @@ func _process(dt: float) -> void:
 			pieces[id].art.queue_free()
 			pieces.erase(id)
 	if _top.get_index()!=get_child_count()-1: move_child(_top,-1)
-	hint.visible = not pieces.is_empty() or _wet>0.0
-	hint.text = "Drag to stir" if english else "按住划动，翻拌"
+	var cold_pan: bool = not game.session.heating and w.reactions.pan_c < 80.0
+	var offer_oil: bool = pieces.is_empty() and _wet<=0.0 and cold_pan and game.session.current_customer.get("brief_kind","") not in ["fresh","sweet"]
+	hint.visible = not pieces.is_empty() or _wet>0.0 or offer_oil
+	if offer_oil:
+		hint.text = "Frying? Add oil first." if english else "煎菜先点「油盐调料」"
+	elif not has_food and not pieces.is_empty():
+		hint.text = "Back to add food" if english else "回到台面，放入食材"
+	elif pieces.is_empty():
+		hint.text = "Salt to taste" if english else "做汤可加少许海盐"
+	else:
+		hint.text = "Drag to stir" if english else "按住划动，翻拌"
 	queue_redraw()
 	_top.queue_redraw()
 
@@ -197,7 +224,7 @@ func _free_depth(at: Vector2, hull: PackedVector2Array) -> float:
 		var shape := Transform2D(0,CENTER+target) * hull
 		var hits := 0
 		for other in pieces.values():
-			if not other.has("surface"): continue
+			if not other.has("surface") or not is_instance_valid(other.body) or other.body.has_meta("liquid_state"): continue
 			if not Geometry2D.intersect_polygons(shape,other.surface).is_empty():
 				hits += 1
 		if hits<fewest:
@@ -261,7 +288,7 @@ func _sweep(a: Vector2,b: Vector2) -> void:
 		if body.has_meta("thermal"):
 			w.reactions.stir(body,distance,false)
 			_touched[id] = float(_touched.get(id,0.0))+distance
-			if _touched[id]>38.0 and step.y < -3.0 and body.has_method("turn_over"):
+			if not body.has_meta("liquid_state") and _touched[id]>38.0 and step.y < -3.0 and body.has_method("turn_over"):
 				body.turn_over(w,step.length())
 				_touched[id] = -1000.0
 		record.depth = clampf(record.depth+step.y*.65,-105.0,105.0)
@@ -279,6 +306,41 @@ func _sweep(a: Vector2,b: Vector2) -> void:
 		w.pan.medium.stir(step.length()*.3)
 		if not contact: w.audio.play_effect("stir_water",.53)
 
+func _draw_oil() -> void:
+	var pools: Array[Dictionary] = []
+	for drop in pieces.values():
+		if drop.art.visible or not is_instance_valid(drop.body) or drop.body.is_queued_for_deletion(): continue
+		var id: String = drop.body.get_meta("id","")
+		var film: PackedVector2Array = drop.surface
+		if film.size()<4 or id not in ["oil","sesame_oil"]: continue
+		# Remove the repeated closing vertex of the hull. A disjoint pair
+		# or an outline with a hole must not fill the dry area between them.
+		film = film.slice(0,film.size()-1)
+		for i in range(pools.size()-1,-1,-1):
+			if pools[i].id != id: continue
+			var union := Geometry2D.merge_polygons(pools[i].shape,film)
+			if union.size()!=1: continue
+			film = union[0]
+			pools.remove_at(i)
+		var tint := Color.from_string(str(drop.body.get_meta("definition",{}).get("color","e2b452")),Color("e2b452"))
+		pools.append({"shape":film,"tint":tint,"id":id})
+	for pool in pools:
+		var shape: PackedVector2Array = pool.shape
+		var tint: Color = pool.tint
+		draw_colored_polygon(shape,Color(tint,.37))
+		var glint := Color(tint.lightened(.60),.76)
+		var bounds := Rect2(shape[0],Vector2.ZERO)
+		for p in shape: bounds = bounds.expand(p)
+		var center := bounds.get_center()
+		for i in shape.size():
+			var a := shape[i-1]
+			var b := shape[i]
+			var edge := ((a+b)*.5-center)/bounds.size
+			if edge.y<-.25 and edge.x<-.08:
+				draw_line(a.lerp(center,.07),b.lerp(center,.07),glint,2.5,true)
+			elif edge.y>.33:
+				draw_line(a,b,Color(tint,.50),1.6,true)
+
 func _draw() -> void:
 	if not backdrop: return
 	var frame := backdrop.get_size()*maxf(size.x/backdrop.get_width(),size.y/backdrop.get_height())
@@ -292,10 +354,11 @@ func _draw() -> void:
 		for i in 4:
 			var start := i*1.57+_time*.26
 			draw_arc(CENTER,radius-12-i*5-sin(_time*3+i)*5,start,start+.58,18,Color(1,1,.9,.09+.21*_splash),3,true)
+	_draw_oil()
 	if game.world.pan.water_ml < 12.0:
 		for record in pieces.values():
 			var footprint: PackedVector2Array = record.surface
-			if footprint.is_empty() or record.body.get("turning") == true: continue
+			if footprint.is_empty() or not is_instance_valid(record.body) or record.body.get("turning") == true: continue
 			var bounds := Rect2(footprint[0], Vector2.ZERO)
 			for point in footprint: bounds = bounds.expand(point)
 			var at := Vector2(bounds.get_center().x, bounds.end.y - bounds.size.y*.08)
@@ -303,6 +366,7 @@ func _draw() -> void:
 			var width := minf(room, clampf(bounds.size.x*.38,12.0,64.0))
 			Reactions.draw_food_juices(self,record.body,at,Vector2(width,width*.32))
 	for record in pieces.values():
+		if not is_instance_valid(record.body) or record.body.has_meta("liquid_state"): continue
 		var outline: PackedVector2Array = record.outline
 		if outline.size()<4: continue
 		# Packed arrays are shared. Stripping a closing vertex from the live

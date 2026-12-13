@@ -380,7 +380,7 @@ func _update_held_motion(delta: float, mouse: Vector2) -> void:
 			# The art adapter owns mouth orientation; rotating here as well
 			# previously turned top-opening authored bottles upright again.
 			held_grip.target_angle = sin(_time * 25.0) * 0.1 if mode == "powder" else 0.0
-			if not _can_dispense_at(mouse):
+			if not _can_dispense_at(to_local(mouse)):
 				_stop_squeezing()
 			else:
 				_squeeze_elapsed += delta
@@ -2043,7 +2043,8 @@ func _begin_squeezing() -> void:
 	_squeeze_distance = 0.0
 	_squeeze_last_nozzle = _nozzle_world_position()
 	_dragging = false
-	interaction.emit("notice", "P 开始/停止出料 · Esc 取消")
+	if not backdrop_context.get("food_truck",false):
+		interaction.emit("notice", "P 开始/停止出料 · Esc 取消")
 
 func _stop_squeezing() -> void :
 	_squeezing = false

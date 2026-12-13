@@ -3,11 +3,43 @@ extends Node2D
 var definition: Dictionary = {}
 var dispense_mode: = "squeeze"
 var liquid_state: Dictionary = {}
+var overhead := false
+
+# The wet footprint and the spatula's contact outline share the same area.
+# A thin liquid wets a wider area than a thicker sauce of the same volume.
+func footprint() -> PackedVector2Array:
+	var ml := maxf(0.0,float(liquid_state.get("volume_ml",0.0)))
+	var radius := clampf(sqrt(ml)*13.0,2.5,42.0)
+	if dispense_mode == "powder": radius = clampf(sqrt(ml)*24.0,4,36)
+	elif dispense_mode == "squeeze": radius *= .68
+	var rim := PackedVector2Array()
+	for i in 28:
+		var theta := TAU*i/28.0
+		var edge := 1.0 + .09*sin(theta*3.0) + .045*cos(theta*5.0)
+		rim.append(Vector2(cos(theta),.78*sin(theta))*radius*edge)
+	return rim
+
+func _draw_overhead(color:Color, volume:float) -> void:
+	var rim := footprint()
+	if dispense_mode == "powder":
+		var grains := clampi(roundi(volume*48),3,80)
+		for i in grains:
+			var at := rim[(i*11)%rim.size()] * (.88*sqrt(float(i+1)/grains))
+			draw_circle(at,.7+.18*(i%3),color.lightened(.06*(i%4)),true,-1,true)
+		return
+	var oil := str(definition.get("id","")) in ["oil","sesame_oil"]
+	draw_colored_polygon(rim,Color(color,.48 if oil else .86))
+	draw_polyline(rim.slice(15,21),Color(color.lightened(.45),.72),1.4,true)
+	draw_polyline(rim.slice(1,9),Color(color.darkened(.18),.58),1.0,true)
+	draw_line(rim[18]*.65,rim[20]*.65,Color(1,.96,.77,.63),1.6,true)
 
 func _draw() -> void :
 	var color: = Color.from_string(str(definition.get("color", "d96143")), Color("d96143"))
 	var volume: = maxf(0.0, float(liquid_state.get("volume_ml", 3.0)))
 	if volume<=0.00001: return
+	if overhead:
+		_draw_overhead(color,volume)
+		return
 	var fullness: = clampf(sqrt(volume / 3.0), 0.55, 2.25)
 	var mixedness: = clampf(float(liquid_state.get("mixedness", 0.0)), 0.0, 1.0)
 	var layered: = bool(liquid_state.get("layered", false))

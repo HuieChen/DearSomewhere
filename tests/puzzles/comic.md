@@ -4,7 +4,7 @@
 
 ## 如何复现
 
-把右侧贴纸拖进左侧画格，或点贴纸再点画格。方向键选择，回车或空格放置。同一角色再放一次即取下。拖整格可以互换，已放的相机跟着画格走。点没有拿着贴纸的画格可核对当时的职位。
+把右侧贴纸拖进左侧画格，或点贴纸再点画格。方向键选择，回车或空格放置。同一角色再放一次即取下。第二页可一次贴两位，仍可单独取下任何一位并撤销。拖整格可以互换，已放的相机跟着画格走。点没有拿着贴纸的画格可核对当时的职位。
 
 | 格 | 明明都是老板 | 被抓现行 |
 | --- | --- | --- |
@@ -27,8 +27,8 @@
 | 游戏内用途 | 原始文件及核对依据 | 漫画中的处理 |
 | --- | --- | --- |
 | 棋摊小浣熊 | `assets/authoring/music_card_20261208/raccoon.webp`，对应 `five_day_campaign.gd` 的 RACCOON_ART 与目录内 provenance | 原立绘等比缩放和转动，围裙、物件单独压在立绘上 |
-| 海鸥 | `assets/authoring/grandma_journal_20261205/gull_for_comic.jpg`，第二天手记「小镇上的小访客」原有剪贴画，来源见同目录 source_licenses | 从同一张原始扫描图裁出上方海鸥，避免手记的方格包纸遮住眼睛，未画新面孔。用于假想纸剧，无意据此认定手记中偷吃的个体 |
-| 纸包及围裙 | 同目录 `accent_p04.png`，手记留存未显示的方格包纸 | 包纸用原图，围裙取方格局部 |
+| 海鸥 | `assets/authoring/paper_comic_20261213/gull.png` | 左向站姿、收拢的灰翅、黄喙和两只落地的脚。小浣熊取自生日贺卡原画，新海鸥沿用它的蜡笔笔触。挂钥匙时喙尖套住钥匙环。原手记剪贴画保留在原处。 |
+| 纸包及围裙 | `grandma_journal_20261205/accent_p04.png`，手记留存未显示的方格包纸 | 包纸用原图，围裙取方格局部 |
 | 邮局 | `assets/authoring/post_office_20261120/post_office_base_no_clock.png` | 取左半场景与柜台局部，值班时柜台压住小浣熊下身 |
 | 餐车、海边 | `assets/authoring/food_truck_20261206/{room,window_noon,window_night}.webp` | 复用餐车运行时解码。窗口叠在天空前，海边用原画海天局部 |
 | 纸剧道具 | `assets/illustrated_objects_20261206/{attic_key,bread}.png`、`assets/food_stash/stash_objects.png`、`assets/authoring/quickbar_20261106/{bag,camera}.png` | 钥匙、包纸面包、寻食面包袋、邮包、相机取原图。漫画不交付真实阁楼钥匙或其他背包道具 |

@@ -47,6 +47,9 @@ var _hud_elapsed := 0.0
 var _fire_buttons: Dictionary = {}
 var _stove_knob: Control
 var pan_closeup: Control
+var _pan_view_button: Button
+var _season_button: Button
+var _before_seasoning: Dictionary = {}
 var _cut_to_dish: Tween
 var _stove_caption: Label
 var _clear_action: Button
@@ -162,7 +165,9 @@ func _ready() -> void :
 	world.interaction.connect(_interact)
 	world.focus_changed.connect(_focus)
 	world.held_changed.connect( func(title: String):
-		if is_instance_valid(truck_room): truck_room.refresh()
+		if is_instance_valid(truck_room):
+			truck_room.refresh()
+			if is_instance_valid(_season_button): _season_button.visible = not world._held_is_sauce_bottle()
 		if is_instance_valid(storage_display):
 			storage_display.set_carried_slot(str(world._held.get_meta("id")) if is_instance_valid(world._held) else "")
 		if not title.is_empty() and not session.first_dish_pending:
@@ -192,6 +197,9 @@ func _ready() -> void :
 		pan_closeup.game = self
 		layer.add_child(pan_closeup)
 		layer.move_child(pan_closeup, modal.get_index())
+		var spices := _dock_button(pan_closeup, _season_label(), _season_action, 194)
+		spices.name = "SeasonFromPan"
+		spices.position = Vector2(43,111)
 		world._backdrop.hide()
 		_order_paper.hide()
 		_started = true
@@ -278,7 +286,7 @@ func _unhandled_input(event: InputEvent) -> void :
 			get_viewport().set_input_as_handled()
 			return
 		if not modal.visible and event.keycode == KEY_V and is_instance_valid(pan_closeup):
-			pan_closeup.enter()
+			_look_in_pan()
 			get_viewport().set_input_as_handled()
 			return
 		if modal.visible and _modal_kind == "recipe" and event.keycode in [KEY_LEFT, KEY_RIGHT]:
@@ -437,6 +445,12 @@ func _build_ui() -> void :
 		_stove_caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		_stove_caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_stove_caption.add_theme_stylebox_override("normal", UI.label_stock(Color("f5e8ce"), Vector2(9, 4)))
+		_pan_view_button = _dock_button(hud, "Pan view" if _stove_knob.english else "看锅里", _look_in_pan, 142, 25)
+		_pan_view_button.name = "LookInPan"
+		_pan_view_button.position = Vector2(1112 - _pan_view_button.custom_minimum_size.x,841)
+		_season_button = _dock_button(hud, _season_label(), _season_action, 142, 25)
+		_season_button.name = "SeasonPan"
+		_season_button.position = Vector2(_pan_view_button.position.x - 12 - _season_button.custom_minimum_size.x,841)
 	else:
 		var fire_row: = HBoxContainer.new()
 		fire_row.name = "StoveHeatControls"
@@ -668,6 +682,10 @@ func _open_modal(kind: String, title: String, width: float = 800, translate_titl
 				close.add_theme_stylebox_override(state,StyleBoxEmpty.new())
 
 func _close_modal() -> void :
+	if _modal_kind == "pantry" and not _before_seasoning.is_empty():
+		_pantry_category = _before_seasoning.category
+		_pantry_search = _before_seasoning.search
+		_before_seasoning.clear()
 	var return_to_note := _guest_note if _modal_kind == "guest_talk" else null
 	_guest_note = null
 	_clear_guest_conversation()
@@ -897,7 +915,7 @@ func _sync_footer() -> void:
 	if not is_instance_valid(_guide_bar) or not is_instance_valid(modal): return
 	var available := not modal.visible
 	hint_label.text = _hover_caption if _first_dish_hint.is_empty() else _first_dish_hint
-	if is_instance_valid(pan_closeup) and world._focus=="cook" and not session.heating and not world.plated and not world.lid.covered and not is_instance_valid(world._held) and world.pan.on_stove() and world.pan.contains(world.hand_pointer()):
+	if is_instance_valid(pan_closeup) and world._focus=="cook" and not session.heating and not world.plated and not world.lid.covered and not is_instance_valid(world._held) and world.pan.on_stove() and world.pan.contains(world.to_local(world.hand_pointer())):
 		hint_label.text = "Click to look inside. Drag the handle to move." if pan_closeup.english else "点锅里看火候，握住锅柄移动。"
 	toast_label.visible = available and toast_time > 0 and not toast_label.text.is_empty()
 	_guide_bar.visible = available and not toast_label.visible and recipe_guide.active and session.phase != "closed"
@@ -924,15 +942,51 @@ func _notify(message: String, while_held := false) -> void :
 		toast_time = 1.55 if truck else 4.2
 		_sync_footer()
 
+func _look_in_pan() -> void:
+	if modal.visible or not is_instance_valid(pan_closeup) or pan_closeup.visible: return
+	var en: bool = context.get("locale","zh") == "en"
+	if world.plated:
+		_notify("Return the dish to the pan first." if en else "先点餐盘，把菜放回锅里。")
+	elif not world.pan.on_stove():
+		_notify("Set the pan on the burner first." if en else "握住锅柄，把锅放回炉架。")
+	elif world._held_is_sauce_bottle():
+		_notify("Tap Put back first." if en else "先点「放回去」收好调料。", true)
+	elif is_instance_valid(world._held) or world._knife_held or world.has_active_utensil():
+		_notify("Put down what you’re holding first." if en else "先放下手里的东西。", true)
+	else:
+		pan_closeup.enter()
+
+func _season_label() -> String:
+	return "Oil & salt" if context.get("locale","zh") == "en" else "油盐调料"
+
+func _season_action() -> void:
+	if modal.visible: return
+	var en: bool = context.get("locale","zh") == "en"
+	if is_instance_valid(world._held) or world._knife_held or world.has_active_utensil():
+		_notify("Free your hand first." if en else "先放下手里的东西。", true)
+		return
+	if world.plated:
+		_notify("Season on the plate or return it to the pan." if en else "点餐盘淋酱，或回锅再调味。")
+		return
+	if not world.lid.parked:
+		_notify("Put the lid on its stand first." if en else "先把锅盖放回架子上。")
+		return
+	# Reuse the pantry. The shelf, the refrigerator and this shortcut all
+	# hand out the same container, including any remaining contents.
+	_before_seasoning = {"category":_pantry_category,"search":_pantry_search}
+	_pantry_category = "seasoning"
+	_pantry_search = ""
+	_show_pantry()
+
 func _interact(action: String, payload: String = "") -> void :
 	if modal.visible:
 		return
 	match action:
 		"pantry", "ingredient": _show_pantry()
-		"inspect_pan": pan_closeup.enter()
+		"inspect_pan": _look_in_pan()
 		"cook":
 			if is_instance_valid(pan_closeup) and not world.plated:
-				pan_closeup.enter()
+				_look_in_pan()
 				return
 			if world.plated:
 				if float(session.presentation.get("broth_ml", 0.0)) > world.pan_free_ml() + 0.001:
@@ -1022,12 +1076,23 @@ func _food_removed(body: RigidBody2D) -> void :
 
 func _prep_step(food: RigidBody2D, held: bool) -> String:
 	if food.get_meta("is_container", false):
+		if held and food == world._held and is_instance_valid(_season_button):
+			var en: bool = context.get("locale","zh") == "en"
+			var remaining := float(food.get_meta("remaining_ml",0.0))
+			if remaining <= .001: return "Empty. Tap Put back." if en else "用完了，点「放回去」收好瓶子。"
+			var mode := str(food.get_meta("definition",{}).get("dispense_mode",""))
+			var action := "撒" if mode=="powder" else ("挤" if mode=="squeeze" else "倒")
+			if remaining < float(food.get_meta("picked_up_ml", remaining)) - .001 and not world._squeezing:
+				return ("Tap Put back to return the bottle · %.1f ml left" % remaining) if en else ("调好了就点「放回去」· 瓶里还剩 %.1f 毫升" % remaining)
+			return ("Hold over the pan. Release to stop · %.1f ml" % remaining) if en else ("移到锅上，按住%s，松手停 · 余 %.1f 毫升" % [action,remaining])
 		return _word("移到锅上方，按住调味，松手停。") if held else ""
 	if food.get_meta("dispensed", false):
 		return ""
 	if world._is_whole_egg(food):
 		return _word("拿鸡蛋在锅沿磕一下。")
 	if food.get_meta("cut", false):
+		if not held and is_instance_valid(_season_button) and session.dish.is_empty() and world.pan.on_stove() and not world.lid.covered and not session.heating and world.pan.water_ml < 1 and world.reactions.pan_c < 80 and session.current_customer.get("brief_kind","") not in ["fresh","sweet"]:
+			return "For a fry, add oil first, then the cut pieces." if context.get("locale","zh")=="en" else "煎菜的话，点「油盐调料」倒点油，再放切好的菜。"
 		return _word("把切好的菜带进锅，或再拿一种。")
 	if food.get_meta("id", "") == "egg" or not food.get_meta("definition", {}).get("cuttable", true):
 		return _word("不用切，直接放进锅里。")
@@ -1093,6 +1158,19 @@ func _first_dish_step() -> String:
 				var burnt: bool = session.dish.any(preload("res://modules/restaurant/domain/food_thermal.gd").is_scorched)
 				if session.heating and (burnt or feedback.get("charring",false)): return _word(feedback.risk)
 				if burnt: return _word("已经焦了。想重做，按住清空台面。")
+		# A fully absorbed portion leaves the pan as a separate body but
+		# remains on the food. Do not ask for more oil when that happens.
+		var seasoned := false
+		var has_solids := false
+		for item in session.dish:
+			if not world.get_dispense_mode(_definition(str(item.get("id","")))).is_empty():
+				seasoned = true
+			else:
+				has_solids = true
+				if float(item.get("surface_sauce",{}).get("volume_ml",0.0)) > .001: seasoned = true
+		if truck and seasoned and not has_solids:
+			if session.heating: return "Just seasoning in the pan. Turn off the heat and prep the food." if english else "锅里只有调料，先关火，备好菜再煮。"
+			return "Add your ingredients before heating." if english else "调料下锅了。放入食材，再开火。"
 		if session.current_customer.get("brief_kind") == "fresh":
 			return _word("能生吃的菜可直接摆盘，少放酱。需要煮熟的先开火。")
 		if truck and feedback.get("cooked", false) and session.dish.all(func(item):return float(item.get("heat",0))>=1.0):
@@ -1114,9 +1192,14 @@ func _first_dish_step() -> String:
 			if not world.pan.on_stove():
 				return "Put the pan back on the burner." if english else "把锅放回炉架。"
 			if not session.heating:
+				if not seasoned and not world.lid.covered and session.current_customer.get("brief_kind","") != "sweet":
+					if world.pan.water_ml > 0:
+						return "Salt the soup if you like. Turn the knob to low." if english else "做汤可点「油盐调料」撒点海盐，再转旋钮开小火。"
+					if world.reactions.pan_c < 80.0:
+						return "Add a little oil, then turn the knob to low." if english else "煎菜可点「油盐调料」倒点橄榄油，再转旋钮开小火。"
 				return "Turn the knob below the burner to low." if english else "转动炉灶下方的旋钮，开小火。"
 			if world.pan.water_ml>0:
-				return "Let it simmer." if english else "让菜在锅里煮一会儿。"
+				return "Let it simmer. Pan view to stir." if english else "让菜在锅里煮一会儿，点「看锅里」翻拌。"
 		if not session.heating:
 			return _word("把锅放稳在灶上，转到小火。也可以接水做汤。")
 		return _word("等食材熟了，关火，点左边的餐盘。")
@@ -1235,7 +1318,7 @@ func _definition(id: String) -> Dictionary:
 	return {}
 
 func _show_pantry() -> void :
-	_open_modal("pantry", "食材架", 1120)
+	_open_modal("pantry", "食材架" if _before_seasoning.is_empty() else _season_label(), 1120)
 	var search: = LineEdit.new()
 	search.placeholder_text = _word("搜索食材，例如：番茄、虾、袜子…")
 	search.text = _pantry_search
@@ -1299,6 +1382,7 @@ func _refresh_pantry() -> void :
 		thumbnail.definition = entry.duplicate(true)
 		thumbnail.position = Vector2(99, 42)
 		thumbnail.scale = Vector2.ONE * preload("res://modules/restaurant/assets/sprite_library.gd").physical_art_scale(str(entry.id))
+		if entry.id in ["oil","pepper"]: thumbnail.scale *= .73
 		thumbnail.visible = stocked or can_return
 		button.add_child(thumbnail)
 		# Reserve a separate image area so wide quantities and ingredient names
@@ -1313,6 +1397,11 @@ func _refresh_pantry() -> void :
 			button.tooltip_text += "\n" + _word(world.ingredient_operation_hint(entry))
 		if can_return: button.tooltip_text = _word("放回原位")
 		elif occupied and stocked: button.tooltip_text = _word("先放下手中物品。")
+
+	if _pantry_category == "seasoning":
+		for id: String in ["sesame_oil","soy_sauce","pepper","salt","oil"]:
+			var slot := _pantry_grid.get_node_or_null("Pantry_" + id)
+			if slot: _pantry_grid.move_child(slot,0)
 
 func _take_from_pantry(entry: Dictionary) -> void:
 	var thumbnail: Node2D = _pantry_grid.get_node("Pantry_" + str(entry.id) + "/FoodArt")
@@ -1362,7 +1451,9 @@ func _take_ingredient(entry: Dictionary, press_position := Vector2.INF, source_v
 		elif press_position != Vector2.INF and is_instance_valid(storage_display):
 			world.start_storage_lift(storage_display.pickup_view(id))
 		if not world.get_dispense_mode(entry).is_empty():
-			_notify(world.ingredient_operation_hint(entry), true)
+			world._held.set_meta("picked_up_ml",world._held.get_meta("remaining_ml",0.0))
+			if is_instance_valid(_season_button): _next_step()
+			else: _notify(world.ingredient_operation_hint(entry), true)
 		else:
 			_notify("点台面放下。", true)
 	else:

@@ -369,7 +369,9 @@ func stir_sweep(from: Vector2, to: Vector2) -> int:
 		if body == world._held or body.get_meta("is_container", false) or body.get_meta("plated", false):
 			continue
 		var center: Vector2 = world.to_local(body.global_position)
-		if not world.pan.contains(center) and float(body.get_meta("stir_until", 0)) <= world._time: continue
+		# A slice resting on another piece can straddle the back lip.
+		# Use the same actual support and outline checks as heat and plating.
+		if not world.pan.contains_food(body) and float(body.get_meta("stir_until", 0)) <= world._time: continue
 		if body.get_meta("overflow", false) or blade.supports(body) or body.get("turning") == true: continue
 		var head_offset: = Vector2(-24 if kind == "spoon" else -14, 0).rotated(rotation)
 		var touch: Vector2 = Geometry2D.get_closest_point_to_segment(center, from + head_offset, to + head_offset)

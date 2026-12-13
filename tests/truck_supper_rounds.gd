@@ -11,6 +11,7 @@ var room
 var report := {}
 var stage_name := "street"
 var frames_observed := 0
+var stacked_contact := {}
 var traveled := {}
 var released := {}
 var first_escape := {}
@@ -171,6 +172,9 @@ func sample_food() -> void:
 		var id := food.get_instance_id()
 		if not released.has(id) or not is_instance_valid(food) or food.is_queued_for_deletion(): continue
 		var p: Vector2 = pan.local_point(food.position)
+		if stage_name == "stir" and w._spatula.active and not pan.contains(food.position):
+			if w._spatula._face_contacts.has(food.get_rid()) and pan.contains_food(food):
+				stacked_contact[id] = true
 		if not entry.has(id):
 			entry[id] = {"flight_min_y":p.y, "start_tick":frames_observed,"fastest_up":0.0,"admissions":0,"registered":false}
 		var flight: Dictionary = entry[id]
@@ -515,8 +519,16 @@ func stir() -> bool:
 	await act(mouth,"up")
 	await pause(.95)
 	var contacts := 0
+	var stacked_stirred := 0
 	for piece in w._foods.get_children():
-		if float(piece.get_meta("thermal",{}).get("stir_work",0))>before_stroke[piece.get_instance_id()]: contacts+=1
+		var id: int = piece.get_instance_id()
+		if float(piece.get_meta("thermal",{}).get("stir_work",0))>before_stroke[id]:
+			contacts+=1
+			if stacked_contact.has(id): stacked_stirred+=1
+	report["stacked_touched"]=stacked_contact.size()
+	report["stacked_stirred"]=stacked_stirred
+	if "--stack-contact" in OS.get_cmdline_user_args():
+		check(stacked_stirred>0,"the blade touched a supported slice above the pan centre sensor and stirred it")
 	report["stirred"]=contacts
 	return require(contacts>0 and not spatula.active,"actual food contact then release utensil")
 

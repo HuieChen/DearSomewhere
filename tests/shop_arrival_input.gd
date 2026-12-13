@@ -18,7 +18,7 @@ func _initialize()->void:
 	if not patch.is_empty() and not ProjectSettings.load_resource_pack(patch,true):
 		quit(3)
 		return
-	create_timer(70.0).timeout.connect(func():push_error("Shop test timeout at "+tag);quit(8))
+	create_timer(118.0).timeout.connect(func():push_error("Shop test timeout at "+tag);quit(8))
 	run.call_deferred()
 
 func verify(ok:bool,label:String)->bool:
@@ -37,7 +37,9 @@ func key(code:Key)->void:
 		root.push_input(event,true)
 
 func click(button:Control,inside:Control=null)->void:
-	var p:=button.get_global_transform_with_canvas()*(button.size*.5)
+	await click_at(button.get_global_transform_with_canvas()*(button.size*.5),inside)
+
+func click_at(p:Vector2,inside:Control=null)->void:
 	if inside!=null:
 		p=inside.container.get_global_transform_with_canvas()*inside.viewport.get_final_transform()*p
 	for action:String in ["motion","press","release"]:
@@ -85,6 +87,115 @@ func read_foley(direction:String)->void:
 		clip.mix_rate=int(AudioServer.get_mix_rate())
 		clip.data=samples
 		verify(clip.save_to_wav(out+"/"+direction+".wav")==OK,"capture "+direction)
+
+func season_and_inspect(view:Control,day:int)->void:
+	var game = view.kitchen
+	var w = game.world
+	var lens = game.pan_closeup
+	var look:Button=game._pan_view_button
+	var season:Button=game._season_button
+	var id:String=["","oil","salt","pepper","soy_sauce","sesame_oil"][day]
+	var pan_id:int=w.pan.rigid.get_instance_id()
+	verify(look.is_visible_in_tree() and season.is_visible_in_tree(),"pan view and spices visible on arrival")
+	verify(not look.get_global_rect().intersects(season.get_global_rect()) and not season.get_global_rect().intersects(game.hud.get_node("KitchenActionDock").get_global_rect()),"independent bottom targets")
+	await click(look,view)
+	await create_timer(.24).timeout
+	if not verify(lens.visible and not game.session.heating,"visible button opens the actual pan without ignition"):return
+	await snap("inspect")
+	await click(lens.get_node("SeasonFromPan"),view)
+	await create_timer(.18).timeout
+	if not verify(game.modal.visible and game._modal_kind=="pantry" and not lens.visible and game._pantry_category=="seasoning","season from pan opens real stock"):return
+	var slot:Button=game._pantry_grid.get_node_or_null("Pantry_"+id)
+	if not verify(is_instance_valid(slot) and slot.get_index()<5,"common bottles on first shelf"):return
+	await snap("spices")
+	await click(slot,view)
+	await create_timer(.32).timeout
+	var bottle:RigidBody2D=w._held
+	if not verify(is_instance_valid(bottle) and bottle.get_meta("id")==id and not game._stock[id],"one physical container leaves stock"):return
+	var original:=float(bottle.get_meta("remaining_ml"))
+	var pan_point:Vector2=w.get_global_transform_with_canvas()*w.pan.point(Vector2(810,575))
+	var point:Vector2=view.container.get_global_transform_with_canvas()*view.viewport.get_final_transform()*pan_point
+	var motion:=InputEventMouseMotion.new()
+	motion.position=point
+	motion.global_position=point
+	root.push_input(motion,true)
+	await create_timer(.45).timeout
+	verify(is_equal_approx(original,bottle.get_meta("remaining_ml")),"hover consumes nothing")
+	for down:bool in [true,false]:
+		var press:=InputEventMouseButton.new()
+		press.button_index=MOUSE_BUTTON_LEFT
+		press.pressed=down
+		press.button_mask=MOUSE_BUTTON_MASK_LEFT if down else 0
+		press.position=point
+		press.global_position=point
+		root.push_input(press,true)
+		if down:
+			await create_timer(.38).timeout
+			await snap("pour")
+	var after:=float(bottle.get_meta("remaining_ml"))
+	await create_timer(.64).timeout
+	verify(after<original and after>0 and not w._squeezing and is_equal_approx(after,bottle.get_meta("remaining_ml")),"hold dispenses and release stops flow")
+	var poured:=0.0
+	var portions:=0
+	for body in w._foods.get_children():
+		if body.get_meta("id","")!=id or not body.get_meta("dispensed",false):continue
+		verify(body.get_meta("enrolled",false) and w.pan.contains_food(body),"seasoning physically settled in the pan")
+		poured+=float(body.get_meta("volume_ml",0.0))
+		portions+=1
+	print("SEASON ",id," before=",original," left=",after," pan=",poured," portions=",portions," dish=",game.session.dish.size())
+	verify(portions>0 and absf(poured-(original-after))<.01 and game.session.dish.size()==portions,"bottle, pan and meal agree")
+	await click(game._clear_action,view)
+	await create_timer(.22).timeout
+	verify(not is_instance_valid(w._held) and game._stock_bodies.get(id)==bottle and game._stock[id],"put away without dropping a clone")
+	await click(look,view)
+	await create_timer(.26).timeout
+	verify(lens.visible and lens.pieces.size()==portions and w.pan.rigid.get_instance_id()==pan_id,"same live seasoning in top view")
+	await snap("seasoned")
+	await click(lens.back,view)
+	await create_timer(.21).timeout
+	await click(season,view)
+	await create_timer(.16).timeout
+	if not verify(game.modal.visible and game._pantry_category=="seasoning","counter spices opens the same shelf"):return
+	await click(game._pantry_grid.get_node("Pantry_"+id),view)
+	await create_timer(.24).timeout
+	verify(w._held==bottle and is_equal_approx(after,bottle.get_meta("remaining_ml")),"taking the bottle back preserves its identity and volume")
+	await click(game._clear_action,view)
+	await create_timer(.18).timeout
+	if day!=1: return
+	var room = game.truck_room
+	await click(room.fridge_entry,view)
+	await create_timer(.65).timeout
+	var mushroom:Control = room.buttons.mushroom
+	await click_at(mushroom.get_global_transform_with_canvas()*(mushroom.size*Vector2(.53,.57)),view)
+	await create_timer(.75).timeout
+	var food:RigidBody2D = w._held
+	if not verify(is_instance_valid(food) and food.get_meta("id")=="mushroom","take mushroom after returning the oil"):return
+	var before_mass:=food.mass
+	await click_at(pan_point,view)
+	await create_timer(2.4).timeout
+	if not verify(not is_instance_valid(w._held) and w.pan.contains_food(food),"mushroom settles in the oil"):return
+	var oil:=float(food.get_meta("surface_sauce",{}).get("composition_ml",{}).get("oil",0.0))
+	var left:=0.0
+	for piece in w._foods.get_children():
+		if piece.get_meta("id","")=="oil" and piece.get_meta("dispensed",false):
+			left+=float(piece.get_meta("liquid_state",{}).get("volume_ml",0.0))
+	print("COAT oil=",oil," pool=",left," poured=",poured," added_mass=",food.mass-before_mass)
+	verify(oil>0 and food.mass>before_mass,"oil coats an actual mushroom")
+	verify(absf(oil+left-poured)<.01,"coating plus pool exactly accounts for dispensed oil")
+	await click(look,view)
+	await create_timer(.24).timeout
+	await snap("coated")
+	var knob:Control = lens.knob
+	var before_temp:float=w.reactions.pan_c
+	await click_at(knob.get_global_transform_with_canvas()*(knob.CENTER+Vector2.UP.rotated(knob.DETENTS[1])*32.0),view)
+	await create_timer(1.2).timeout
+	verify(game.session.heating and game.session.heat_level=="low" and w.reactions.pan_c>before_temp,"low dial heats the same oiled pan")
+	await click_at(knob.get_global_transform_with_canvas()*(knob.CENTER+Vector2.UP.rotated(knob.DETENTS[0])*32.0),view)
+	await create_timer(.28).timeout
+	verify(not game.session.heating,"knob switches the burner off")
+	key(KEY_ESCAPE)
+	await create_timer(.28).timeout
+	verify(not lens.visible and w.controls_enabled,"return to counter after coating and heating")
 
 func visit(day:int,place:String,minute:int)->void:
 	tag="%d-%s-%d"%[day,place,minute]
@@ -142,6 +253,7 @@ func visit(day:int,place:String,minute:int)->void:
 		verify(guest.is_visible_in_tree() and guest.material.get_shader_parameter("window_backlight"),"guest visible under window light")
 		verify(guest.material.get_shader_parameter("room_tint")==painting.material.get_shader_parameter("room_tint"),"guest and window use the same hour")
 		await snap("counter")
+		await season_and_inspect(view,day)
 		if day==1:
 			var soap:Control=room.buttons.soap_smooth
 			var ribbon:Control=room.buttons.confetti
