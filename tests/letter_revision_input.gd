@@ -72,6 +72,7 @@ func run()->void:
     editor.clear()
     await click("ForMyself")
     verify(editor.has_focus(),"myself moves directly to writing")
+    verify(node("ForSomeone").text==("Somewhere" if en else "写给其他人"),"last recipient choice")
     await click("ForSomeone")
     var address:=node("LetterAddressee") as LineEdit
     var message:="The sea was calm this morning.\nI came home the long way.\n\nAnne" if en else "今早的海面很平静。\n回来的时候，我绕了远路。\n\n安妮"
@@ -167,6 +168,7 @@ func run()->void:
     var final_line:=false
     var silent:=false
     var heartbeat:=0
+    var interrupted_flight:=false
     var last_stage:=""
     var title_at:=-1.0
     var comma_at:=-1.0
@@ -193,6 +195,8 @@ func run()->void:
             whole=true
             verify(is_instance_valid(node("BesideLetter")) and node("BesideLetter").art.texture==selected and node("TurnDeskPhoto").modulate.a==1.0,"no change of photograph")
             verify(film.flight.visible and film.flight.sheet!=null and not film.desk.surface.visible,"captured letter rises")
+        if film.phase in ["memories","title","credits"] and not skip and not film.flight.is_visible_in_tree():
+            interrupted_flight=true
         if film.phase=="memories":
             if film.index!=last_index:
                 last_index=film.index
@@ -203,10 +207,10 @@ func run()->void:
                 verify(film.current.has_node("ReadNotebook"),"unlocked diary without puzzle controls")
             if film.clock>film.duration-3.15 and not final_line:
                 final_line=true
-                verify(film.flight.visible and film.flight.travel<1 and film.caption.modulate.a==0,"last subtitle clears before departure")
+                verify(film.flight.visible and film.flight.sheet==null and film.caption.modulate.a==0,"last subtitle clears before title")
             if film.clock>film.duration-1.36 and not air:
                 air=true
-                verify(film.flight.travel==1 and host.stage.get_meta("score_gain")==0,"wind alone after departure")
+                verify(film.flight.visible and film.flight.air_seconds>=film.duration-1.36 and host.stage.get_meta("score_gain")==0,"wind under the last glide")
                 snap="quiet"
             if film.clock>film.duration-6 and film.clock<film.duration-4 and not silent:
                 silent=true
@@ -242,8 +246,9 @@ func run()->void:
                 opened=true
                 await key(KEY_ESCAPE)
                 var stop:float=film.clock
+                var stopped:float=film.flight.air_seconds
                 await settle(.22)
-                verify(film.paused and stop==film.clock and host.sound.emotional_music.stream_paused and host.sound.music.stream_paused,"pause holds film and music")
+                verify(film.paused and stop==film.clock and stopped==film.flight.air_seconds and host.sound.emotional_music.stream_paused and host.sound.music.stream_paused,"pause holds film and music")
                 await shot("paused")
                 await click("ReadingPace")
                 verify(film.slow,"slower transport")
@@ -287,6 +292,7 @@ func run()->void:
         verify(title_at>0 and comma_at-title_at>=.30 and comma_at-title_at<=.50,"comma follows the salutation")
         verify(complete_at>0 and title_end-complete_at>=3.0 and title_end-complete_at<=4.0,"complete title holds for a breath")
         print("SALUTATION delay=",comma_at-title_at," hold=",title_end-complete_at)
+    if not skip:verify(not interrupted_flight,"plane visible through all cuts, title and credits")
     if not skip:verify(saw_origins,"production note before the final fade")
     if not skip:verify(seen.has("title") and seen.size()==(39 if en else 34) and cuts.size()==29 and final_line and air and open_book,"all subtitle cards and title")
     var filed:Dictionary=saved.state.events.somewhere.choices["0"]
