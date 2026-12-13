@@ -110,7 +110,7 @@ func run()->void:
                     verify(work.progress.done==[0,2],"partially matched lettering survives reopening")
         elif work.mode=="mask":
             await slide_on_desk(trans*(work.mask_at+Vector2(35,31)),trans*(work.ORIGIN+Vector2(35,31)))
-        else:await slide_on_desk(trans*(work.FOLD+Vector2(0,-60)),trans*(work.FOLD+Vector2(0,88)))
+        else:await slide_on_desk(trans*(work.home()),trans*(work.FOLD+work.OUT*95))
         await shot("after-"+mode)
         await settle(.9)
         verify(paper.answer.get("exterior_restored",false),"restored exterior saved "+id)

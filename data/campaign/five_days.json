@@ -507,6 +507,7 @@
             "贴邮票"
           ],
           "title_en": "Mail the application",
+          "outbox_item": "application_parcel",
           "actions_en": [
             "Close the lid",
             "Add a stamp"
@@ -850,6 +851,7 @@
             "贴邮票"
           ],
           "title_en": "Mail the reply",
+          "outbox_item": "cici_closed",
           "actions_en": [
             "Put the reply in the envelope",
             "Seal it",
@@ -2684,6 +2686,7 @@
             "贴邮票"
           ],
           "title_en": "Leave the letter sealed",
+          "outbox_item": "thanks_closed",
           "actions_en": [
             "Fold along the old crease",
             "Slip it into the envelope",
@@ -3602,6 +3605,7 @@
             "贴收件签"
           ],
           "title_en": "Wrap the gift",
+          "outbox_item": "parcel",
           "actions_en": [
             "Close the lid",
             "Wrap the paper band",
@@ -3862,6 +3866,7 @@
             "贴邮票"
           ],
           "title_en": "Mail the approved draft",
+          "outbox_item": "application_parcel",
           "actions_en": [
             "Place the approved draft in the box",
             "Add the portfolio index",

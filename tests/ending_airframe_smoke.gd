@@ -78,30 +78,36 @@ func _initialize()->void:
     expect(sweep<26,"wing sweeps too quickly")
     expect(fast<20,"nose jumped between frames")
     expect(low<-.15 and high>.85,"glide never changes bank")
-    expect(old.y<0 and crossed.size()==3,"nose or wing still in shot after departure")
+    expect(crossed.is_empty(),"paper leaves the shot during takeoff")
     var replay:=Flight.new()
-    last_scale=INF
     var minimum:=INF
     var maximum:=0.0
-    for i in 121:
-        replay.recede(i/120.0)
-        var xf:=replay.projection()
-        var s:=xf.get_scale()
-        expect(is_equal_approx(s.x,s.y) and s.x<=last_scale+.0001,"uniform recession")
-        if i>0:expect(absf(replay.heading-last_heading)<.04,"coast turn jerk")
-        last_scale=s.x
-        last_heading=replay.heading
-        var tip:=replay._project(nose,1)
-        var tail:=replay._project(Vector2(replay.width,0),1,false)
-        var far:=replay._project(Vector2(replay.width,replay.depth),-1)
-        var near:=replay._project(Vector2(replay.width,replay.depth),1)
-        var plane_width:=absf((tail-tip).cross(near-far))/(tail-tip).length_squared()
-        minimum=minf(minimum,plane_width)
-        maximum=maxf(maximum,plane_width)
-        expect(plane_width>.38 and plane_width<1.0,"sea pass aspect")
-        expect(replay.sheet==null and xf.is_finite(),"replay requires private text or invalid projection")
-        if i==0:expect((xf*replay._project(nose,1)).x<0,"visible pop at distant entrance")
-        if i==120:expect((xf*replay._project(Vector2(replay.width,0),1,false)).x>1600,"tail remains after last pass")
+    var join:=page.projection()
+    page.depart(false,219.0,195.4)
+    expect(join.is_equal_approx(page.projection()),"jump from takeoff to the first room")
+    for english in [false,true]:
+        var duration:=228.5 if english else 219.0
+        replay.depart(true,duration,205.4 if english else 195.4)
+        var last_tip:=Vector2.ZERO
+        for i in range(int(60*(duration+36.0))):
+            if i>0:replay.advance(1.0/60)
+            replay.promenade=maxf(i/60.0-duration-6.88,0.0)
+            var xf:=replay.projection()
+            var tip:=xf*replay._project(nose,1)
+            var tail:=xf*replay._project(Vector2(replay.width,0),1,false)
+            var far:=xf*replay._project(Vector2(replay.width,replay.depth),-1)
+            var near:=xf*replay._project(Vector2(replay.width,replay.depth),1)
+            var plane_width:=absf((tail-tip).cross(near-far))/(tail-tip).length_squared()
+            minimum=minf(minimum,plane_width)
+            maximum=maxf(maximum,plane_width)
+            expect(plane_width>.35 and plane_width<1.05,"wing aspect at "+str(i))
+            expect(replay.sheet==null and xf.is_finite(),"replay requires private text or invalid projection")
+            expect(absf(xf.x.length()-xf.y.length())<.0001,"nonuniform projection")
+            if i>0:expect(last_tip.distance_to(tip)<5.0,"abrupt change in the nose position")
+            last_tip=tip
+            for pt:Vector2 in [tip,tail,near,far]:
+                expect(Rect2(0,0,1600,680).has_point(pt),"flight intrudes into subtitles or leaves screen")
+                if i/60.0>=duration:expect(pt.y<355.0 and pt.y>106.0 and pt.x>700.0,"flight through title or names")
     page.free()
     replay.free()
     print("PROJECTION min fold span ",narrowest," max corner step ",sweep," coast ratio ",minimum," - ",maximum)
