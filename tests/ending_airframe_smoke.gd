@@ -12,6 +12,7 @@ func expect(value:bool,note:String)->void:
         if errors<=6:push_error(note)
 
 func _initialize()->void:
+    expect(preload("res://tests/ending_image_delay.gd").check_timing(),"wait for both the planned picture and its prop before starting the dissolve")
     var page:=Flight.new()
     page.bounds=Rect2(376,200,576,450)
     page.width=page.bounds.size.x
