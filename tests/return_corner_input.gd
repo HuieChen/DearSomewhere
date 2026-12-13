@@ -35,6 +35,14 @@ func _check_fold()->void:
     verify(node("ReturnedEnvelopeInk")!=null,"address and paw visible on arrival")
     verify(work.corner.texture==node("Authored_cici_closed").get_child(0).texture,"real paper on both sides of the seam")
     await shot("bent")
+    await click_at(a)
+    verify(work.grabbed and not work.finished,"tap to hold the actual corner")
+    await _motion(a.lerp(b,.35))
+    verify(work.fold>.2 and work.fold<.5,"paper follows a pointer without a held button")
+    await shot("tap-lift")
+    if work.grabbed:
+        await key(KEY_ESCAPE)
+        if not verify(is_instance_valid(work) and not work.grabbed and work.fold==0,"Escape puts back the corner without closing the letter"):return
     await _hold(a,a.lerp(b,.38))
     verify(work.grabbed and work.fold>.3 and work.fold<.45,"paper follows the grip")
     for i in 2:
@@ -77,6 +85,20 @@ func _check_fold()->void:
     await settle(.4)
     work=node("SealedAddressWork")
     if not verify(work!=null,"recreate an untouched return for keyboard input"):return
+    trans=work.get_global_transform()
+    a=trans*work.home()
+    b=trans*(work.FOLD+work.OUT*85)
+    await click_at(a)
+    await _motion(b)
+    verify(not work.finished,"moving alone cannot save a repair")
+    await click_at(b)
+    if not verify(work.finished and work.fold==1.0,"a second tap sets down the corner"):return
+    await settle(.85)
+    verify(node("EvidenceDesk")!=null and host.modal.answer.exterior_restored,"two taps return to the same loupe")
+    await _at_counter("returned_mayor",0)
+    host.campaign.open_current()
+    await settle(.4)
+    work=node("SealedAddressWork")
     work.grab_focus()
     await key(KEY_SPACE)
     for i in 6:

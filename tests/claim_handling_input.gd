@@ -297,7 +297,26 @@ func _trial(id:String)->void:
     await settle(.45)
     desk=node("ClaimPickup")
     if not verify(is_instance_valid(desk) and desk.pair==keys and desk.bag.visible,"reopen with the full mapping"):return
-    await slide_on_desk(_mid("Choice_"+str(j.event(id).steps[2].correct)),_mid("PickupBag"))
+    var right:=node("Choice_"+str(j.event(id).steps[2].correct))
+    var attached:=right.get_node("Face/ClaimTag") as Label
+    var bag_at:=_mid("PickupBag")
+    var prior:=FileAccess.get_file_as_bytes(j.path)
+    await _hold(attached.get_global_rect().get_center(),bag_at)
+    verify(right.in_transit and desk.dragging_tag<0,"the checked tag lifts the entire piece for packing")
+    await shot(id+"-carry-checked")
+    await key(KEY_ESCAPE)
+    await _mouse(bag_at,false)
+    await settle(.2)
+    _rests(right,id+" cancelled at the bag")
+    verify(desk.pair==keys and prior==FileAccess.get_file_as_bytes(j.path),"cancel keeps the matching and save")
+    await click_at(node(first).get_node("Face/ClaimTag").get_global_rect().get_center())
+    await click_at(bag_at)
+    verify(j.token()==id+":1" and desk.pair==keys and desk.active_tag<0,"the wrong tagged package stays on the desk")
+    if english:
+        await click_at(attached.get_global_rect().get_center())
+        await click_at(bag_at)
+    else:
+        await slide_on_desk(attached.get_global_rect().get_center(),bag_at)
     await settle(.32)
     verify(j.load_journey() and j.token()==id+":3","same final bag and handoff")
 
