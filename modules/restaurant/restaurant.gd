@@ -358,7 +358,7 @@ func _build_ui() -> void :
 	instruction_bar.name = "DedicatedInstructionBar"
 	instruction_bar.position = Vector2(176, 901)
 	instruction_bar.size = Vector2(1248, 43)
-	instruction_bar.add_theme_stylebox_override("panel",UI.label_stock(Color("ead7b7"),Vector2(26,6)))
+	instruction_bar.add_theme_stylebox_override("panel",UI.Fittings.stock("ticket",Color("f8e5ba"),Vector2(26,6)))
 	instruction_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	instruction_bar.hide()
 	hud.add_child(instruction_bar)
@@ -379,7 +379,7 @@ func _build_ui() -> void :
 		shift_note.name="ShiftNote"
 		shift_note.mouse_filter=Control.MOUSE_FILTER_IGNORE
 		shift_note.position=Vector2(maxf(366,settings.position.x+settings.custom_minimum_size.x+20),22)
-		shift_note.add_theme_stylebox_override("panel",UI.label_stock(Color("efe1c7"),Vector2(15,5)))
+		shift_note.add_theme_stylebox_override("panel",UI.Fittings.stock("paper",Color("fff1da"),Vector2(15,5)))
 		hud.add_child(shift_note)
 		var figures:=HBoxContainer.new()
 		figures.mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -2448,7 +2448,7 @@ func _show_plating(review_before_serving := false) -> void :
 	var status_label := _label(check_row, request_hint, Vector2.ZERO, 25, UI.INK)
 	status_label.name = "PlateRequest"
 	status_label.add_theme_font_override("font", UI.ACTION_FONT)
-	status_label.add_theme_stylebox_override("normal", UI.label_stock(Color("f7ecd6"),Vector2(18,8)))
+	status_label.add_theme_stylebox_override("normal", UI.Fittings.stock("ticket",Color("fff1ce"),Vector2(18,8)))
 	status_label.custom_minimum_size.y = 60
 	status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	status_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER

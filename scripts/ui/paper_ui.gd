@@ -4,6 +4,7 @@ extends RefCounted
 # Shared paper-instrument palette. These colours are deliberately quieter than
 # the authored blue Settings page, so field tools read as the same hand-made
 # objects without competing with the scene artwork.
+const Fittings := preload("res://scripts/ui/desk_fittings.gd")
 const NavigationMark := preload("res://scripts/ui/navigation_mark.gd")
 const INK = Color("4f4a43")
 const PAPER = Color("f8e7c9")
@@ -150,12 +151,18 @@ static func label_stock(tint:Color,margins:Vector2)->StyleBoxTexture:
 	return slip
 
 static func apply_stationery_action(action:BaseButton,primary:bool)->void:
+	if action is Button and action.text=="×":
+		Fittings.surface(action,"corner",Color("ffedcd"),Vector2(3,2))
+		return
+	if primary:
+		Fittings.surface(action,"seal",Color("cee1cf"),ACTION_INSET)
+		return
 	for state:String in ["normal","hover","pressed","hover_pressed","disabled"]:
-		var tint:=Color("d5e4d7") if primary else Color("f0e4cd")
+		var tint:=Color("f0e4cd")
 		if state == "hover":
-			tint = Color("e2ecdf") if primary else Color("fff2db")
+			tint = Color("fff2db")
 		elif state in ["pressed","hover_pressed"]:
-			tint = Color("c4d7c6") if primary else Color("e0ccae")
+			tint = Color("e0ccae")
 		elif state == "disabled":
 			tint = Color(0.90,0.87,0.80,0.55)
 		action.add_theme_stylebox_override(state,label_stock(tint,ACTION_INSET))

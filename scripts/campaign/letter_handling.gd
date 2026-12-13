@@ -111,7 +111,7 @@ func configure(event_id: String, index: int, words: String, tr_text: Callable, s
         source_rect = PACKED_SOURCE
         target_rect = PACKED_DEST
     if dispatching and parcel:
-        target_rect.position.x -= 42
+        target_rect.position.x -= 68
     if postage:
         source_rect = Rect2(SOURCE.get_center() - Vector2(35, 35), Vector2(70, 70))
     if event_id=="rae":
@@ -579,6 +579,7 @@ func _render(parent: Control, role: String, frame: Rect2) -> Control:
             var outside := Vector2(408,230) if parcel else Vector2(272,108)
             var inside := Vector2(368,151) if parcel else Vector2(224,28)
             var tray := UI.panel(art,Rect2(mid-outside*.5,outside),Color("8f6041"))
+            tray.name="DispatchFrame"
             var rim := UI.style(Color("8f6041"),Color("614534"),6)
             rim.shadow_color = Color(0.18,0.11,0.08,0.35)
             rim.shadow_size = 7
@@ -594,10 +595,13 @@ func _render(parent: Control, role: String, frame: Rect2) -> Control:
             _strip(art,opening+Vector2(0,inside.y),Vector2(inside.x,3),Color("c08b5b"))
             if dispatching:
                 var plate := Rect2(mid.x-92,mid.y-outside.y*.5+7,184,30)
-                UI.panel(art,plate,Color("bf9972")).mouse_filter=MOUSE_FILTER_IGNORE
+                var brass:=UI.panel(art,plate,Color("bf9972"))
+                brass.add_theme_stylebox_override("panel",UI.style(Color("d8b47b") if parcel else Color("e1c597"),Color("614534"),3))
+                brass.mouse_filter=MOUSE_FILTER_IGNORE
                 var label := UI.label(art,localized.call("待运包裹","Outgoing parcels") if parcel else localized.call("发信格","Outgoing mail"),
                     plate,19,Color("41291d"))
                 label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+                label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
                 label.mouse_filter=MOUSE_FILTER_IGNORE
         "stamp","tag":
             var tag := role == "tag"

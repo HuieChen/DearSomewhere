@@ -258,7 +258,11 @@ func configure(owner_node:Node,data:Dictionary,kept:bool=false)->void:
         title_label.hide()
         area.position += Vector2(-86,-38)
         area.scale = Vector2.ONE * 1.18
-        close.position = Vector2(1080,580)
+        close.position = Vector2(1458,754)-surface.position
+        close.size=Vector2(86,74)
+        close.pivot_offset=close.size*.5
+        UI.apply_button_style(close)
+        close.add_theme_font_size_override("font_size",48)
         notice.position = Vector2(92,531)
         notice.size = Vector2(900,65)
     if str(step.kind) == "pack":
@@ -1605,7 +1609,7 @@ func _packing()->void:
     answer.positions = State.recover_packing(step, answer.get("positions", {}))
     var pack_hint:=UI.paper_heading(area,"",Rect2(0,-30,800,64),23)
     pack_hint.name="PackingHint"
-    pack_hint.add_theme_stylebox_override("normal",UI.label_stock(Color("f4e9d4"),Vector2(18,4)))
+    pack_hint.add_theme_stylebox_override("normal",UI.Fittings.stock("paper",Color("fff1d7"),Vector2(18,4)))
     pack_hint.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
     pack_hint.text=_tr("点选材料，再点盒里空着的地方。也可以直接拖放。","Click a paper, then an empty spot in the box. Or drag it in.")
     # Each centre has room for both orientations. A gift has the same scale
@@ -1699,6 +1703,7 @@ func _packing()->void:
     for item:Dictionary in step.items:
         if int(answer.positions.get(item.id,[-1])[0])>=0:packed+=1
     reset.visible=packed>0
+    UI.Fittings.packing_strip(area,[undo,rotate,reset])
     finish_button.disabled=packed<step.items.size()
     finish_button.visible=not finish_button.disabled
     _packing_note()
@@ -2771,7 +2776,7 @@ func _writing()->void:
     title_label.add_theme_font_size_override("font_size",28)
     title_label.autowrap_mode=TextServer.AUTOWRAP_OFF
     title_label.max_lines_visible=1
-    title_label.add_theme_stylebox_override("normal",UI.label_stock(Color("f6ead4"),Vector2(14,4)))
+    title_label.add_theme_stylebox_override("normal",UI.Fittings.stock("paper",Color("fff5de"),Vector2(14,4)))
     var ink_width:=title_label.get_theme_font("font").get_string_size(title_label.text,HORIZONTAL_ALIGNMENT_LEFT,-1,28).x
     var tag_width:=minf(area.size.x-284,ceilf(ink_width)+68.0)
     title_label.size=Vector2(tag_width,56)
@@ -2785,6 +2790,7 @@ func _writing()->void:
     var sidebar:=Control.new()
     UI.place(sidebar,area,Rect2(sidebar_x,4,sidebar_width,area.size.y-8))
     sidebar.name="WritingTools"
+    UI.Fittings.address_card(sidebar,sidebar_width-24)
     addressee_buttons.clear()
     var old:=str(answer.get("recipient",""))
     if not answer.has("address"):
@@ -2794,6 +2800,7 @@ func _writing()->void:
     for i in 2:
         var button:=UI.paper_action(sidebar,_tr("写给自己","Myself") if i==0 else _tr("写给其他人","Someone else"),Rect2(12,6+75*i,sidebar_width-24,60),_choose_address.bind(i==0))
         button.name="ForMyself" if i==0 else "ForSomeone"
+        UI.Fittings.choice(button)
         UI.fit_action(button,23)
         addressee_buttons.append(button)
 
@@ -2922,7 +2929,8 @@ func _address_state()->void:
     address.editable=not myself
     address.text=_tr("自己","Myself") if myself else str(answer.get("address",""))
     for i in 2:
-        addressee_buttons[i].modulate=Color("e5c8a0") if (i==0)==myself and answer.get("picked",false) else Color.WHITE
+        addressee_buttons[i].set_meta("chosen",(i==0)==myself and answer.get("picked",false))
+        addressee_buttons[i].queue_redraw()
 
 func _choose_address(myself:bool)->void:
     if locked:return

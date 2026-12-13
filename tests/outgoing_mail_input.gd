@@ -78,6 +78,10 @@ func replay(id:String,index:int)->void:
         if not await click("SequenceTarget"):return
         await settle(.57)
     if not verify(journey.token()==token and node("SequenceAction")!=null,"prepared mail stays on desk "+token):return
+    var frame:=node("DispatchFrame").get_global_rect()
+    verify(frame.end.x+14<=node("LoupeDock").get_global_rect().position.x,"the outgoing rim leaves room for the magnifier "+token)
+    verify(frame.encloses(node("SequenceTarget").get_global_rect()),"the drop target stays on the receiver "+token)
+    verify(node("CampaignClose").get_global_rect().size.x>=72,"return tab is easy to reach "+token)
     await shot(id+"-ready")
     await click("SequenceTarget")
     verify(journey.token()==token,"empty tray does not send "+token)

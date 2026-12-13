@@ -413,6 +413,8 @@ func _button(id: String, caption: String, bounds: Rect2, action: Callable) -> Bu
 	button.add_theme_color_override("font_focus_color", INK)
 	for state: String in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
 		button.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+	if id.begins_with("JournalDay"):
+		UI.Fittings.surface(button,"ribbon",Color("ead5a9"),Vector2(0,1))
 	UI.NavigationMark.caption(button,caption,23)
 	return button
 
