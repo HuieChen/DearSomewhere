@@ -284,7 +284,8 @@ func configure(owner_node:Node,data:Dictionary,kept:bool=false)->void:
         finish_button.pivot_offset = finish_button.size*.5
     if roadside_card:
         _layout_roadside_card(close)
-    _build()
+    if has_meta("mounting_letter"):await get_tree().process_frame
+    await _build()
     if not on_counter:
         Presentation.enter(surface)
 
@@ -376,6 +377,8 @@ var page_leaf: Control
 var turning_page := false
 
 func _clear_area()->void:
+    trial_transfer_start = Vector2.INF
+    trial_transfer_pending = false
     turning_page = false
     turn_scan=Callable()
     reading_stack = null
@@ -401,7 +404,9 @@ func _build()->void:
         $BesideLetter.editor=editor
     if not has_node("BesideLetter"):
         if expected_token=="somewhere:0":
+            if has_meta("mounting_letter"):await get_tree().process_frame
             DeskPhoto.put_down(self,controller.host,editor)
+            if has_meta("mounting_letter"):await get_tree().process_frame
         elif expected_token=="somewhere:1":
             DeskPhoto.put_down(self,controller.host,null,true)
         elif expected_token in ["grandmother:3","last_letter:1"] and is_instance_valid(reading_stack):
@@ -1946,6 +1951,8 @@ func _piece_input(input: InputEvent, id: String) -> void:
 
 func _notification(what: int) -> void:
     if what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+        trial_transfer_start = Vector2.INF
+        trial_transfer_pending = false
         _cancel_packing_drag()
 
 func _cancel_packing_drag() -> void:
@@ -1965,6 +1972,7 @@ func _input(input: InputEvent) -> void:
     if is_instance_valid(case_page):return
     if is_instance_valid(repair_dialogue):return
     if step.get("kind")=="cook":
+        _trial_transfer_release(input)
         var keys := trial_keys
         if input is InputEventMouse:keys = false
         elif input is InputEventKey or input is InputEventJoypadButton:keys = true
@@ -2236,6 +2244,53 @@ class TrialStroke extends Control:
 # in a batch Anne actually tasted, never a guess from hovering over food.
 var tasted_batch: Array = []
 var trial_keys := false
+var trial_transfer_start := Vector2.INF
+var trial_transfer_pending := false
+var trial_transfer_step := -1
+
+func _trial_transfer_release(input: InputEvent) -> void:
+    if input.is_action_pressed("ui_cancel") or (input is InputEventMouseButton and input.button_index==MOUSE_BUTTON_RIGHT):
+        trial_transfer_start = Vector2.INF
+        trial_transfer_pending = false
+        return
+    var stage: int = answer.get("actions",[]).size()
+    if locked or stage not in [1,3]:return
+    if not input is InputEventMouseButton or input.button_index!=MOUSE_BUTTON_LEFT:return
+    if input.pressed:
+        trial_transfer_start = Vector2.INF
+        for child in area.get_children():
+            var carrying_source: bool = (stage==1 and child is Button and str(child.name).begins_with("Ingredient_")) or (stage==3 and child.name=="CookLadle")
+            if carrying_source and Rect2(Vector2.ZERO,child.size).has_point(child.get_global_transform_with_canvas().affine_inverse()*input.position):
+                trial_transfer_start = input.position
+                break
+        return
+    var origin := trial_transfer_start
+    trial_transfer_start = Vector2.INF
+    if input.canceled or is_inf(origin.x) or origin.distance_to(input.position)<8.0:return
+    var target := area.get_node_or_null("TrialSkillet" if stage==1 else "TrialPlate") as KitchenPiece
+    if target == null:return
+    var footprint := target.pan_opening() if stage==1 else target.plate_surface()
+    if not KitchenPiece.touches_round_surface(footprint,target.get_global_transform_with_canvas().affine_inverse()*input.position):return
+    # Windows may coalesce the whole fast gesture into press/release. Honour
+    # its actual endpoint after the normal GUI drop has had its opportunity;
+    # a successful ordinary drop must never advance a second time.
+    trial_transfer_pending = true
+    trial_transfer_step = stage
+    _finish_trial_transfer.call_deferred()
+
+func _finish_trial_transfer() -> void:
+    var pending := trial_transfer_pending
+    trial_transfer_pending = false
+    var stage := trial_transfer_step
+    trial_transfer_step = -1
+    if pending and is_inside_tree() and not locked and answer.get("actions",[]).size()==stage:
+        _advance_cooking(stage)
+
+func _pick_trial_ingredient(ingredient: String) -> void:
+    # Cut pieces are being transferred. Changing the batch is an explicit
+    # return to prep; a missed or very fast drag must never erase the cuts.
+    if not answer.get("actions",[]).is_empty():return
+    _change_ingredient(ingredient)
 
 func _trial_names() -> void:
     for item in area.get_children():
@@ -2248,7 +2303,8 @@ func _trial_names() -> void:
                     item.add_theme_stylebox_override("focus",UI.ink_focus(Color("fff0d72c")) if trial_keys else StyleBoxEmpty.new())
 
 func _trial_note(selected: Array, tasting: bool) -> void:
-    var slip := UI.paper_leaf(area,Rect2(1050,26,268,170))
+    var note_at := Vector2(-70,80) if tasting else Vector2(1050,26)
+    var slip := UI.paper_leaf(area,Rect2(note_at,Vector2(268,170)))
     slip.name = "TrialNote"
     var heading := _tr("这次尝到了","In this batch") if tasting else _tr("挑三样","Pick three")
     if not tasting and not selected.is_empty():heading += "  %d / %d" % [selected.size(),step.correct.size()]
@@ -2269,13 +2325,29 @@ const TRIAL_BOARD := Rect2(56,192,656,162)
 const TRIAL_KNIFE := Rect2(474,266,228,144)
 const TRIAL_PANS := [Rect2(726,48,600,300),Rect2(343,56,700,350),Rect2(115,74,660,330)]
 const TRIAL_SERVING_PLATE := Rect2(812,158,414,276)
-const TRIAL_TASTING_PLATE := Rect2(388,42,608,405)
+const TRIAL_TASTING_PLATE := Rect2(214,-157,962,640)
 const TRIAL_ACTION_Y := 500.0
+
+func _trial_tasting_surface(served: bool) -> void:
+    var focus := get_node_or_null("TrialTastingSurface") as TextureRect
+    if focus == null and served:
+        # A separate object shot, using the same authored wood material.
+        # Cover with uniform scale; never stretch the normal room painting.
+        focus = TextureRect.new()
+        focus.name = "TrialTastingSurface"
+        focus.texture = KitchenPiece.TruckArt.texture("worktop")
+        focus.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+        focus.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+        focus.mouse_filter = MOUSE_FILTER_IGNORE
+        UI.place(focus,self,Rect2(0,0,1600,900))
+        move_child(focus,surface.get_index())
+    if focus != null:focus.visible = served
 
 func _cooking() -> void:
     var selected: Array = answer.get("ingredients",[])
     var count: int = answer.get("actions",[]).size()
     var served: bool = count == step.actions.size()
+    _trial_tasting_surface(served)
     notice.visible = not notice.text.is_empty()
     if count == 0 or (served and tasted_batch == selected and not notice.text.is_empty()):
         _trial_note(selected,served)
@@ -2402,7 +2474,7 @@ func _trial_stock(selected: Array, count: int) -> Dictionary:
         if chosen:
             var x := 88+selected.find(ingredient)*113
             rect = Rect2(x,213,106,91) if count == 1 else Rect2(x,176,136,116)
-        var item := _kitchen_tool(label_text,rect,_change_ingredient.bind(ingredient))
+        var item := _kitchen_tool(label_text,rect,_pick_trial_ingredient.bind(ingredient))
         item.name = "Ingredient_"+str(i)
         var food_size: Vector2 = rect.size if count == 1 else rect.size*stock_size[i]
         var rest := Vector2((rect.size.x-food_size.x)*.5,rect.size.y-food_size.y)
@@ -2524,6 +2596,7 @@ func _trial_ladle(pan: KitchenPiece, opening: Rect2) -> void:
             var portion := _kitchen_art(carried,pan.dish_ingredients[index],
                 Rect2(scoop+Vector2((index-1)*11-12,-10),Vector2(26,22)))
             portion.chopped = true
+            portion.stirred = true
         spoon.hide()
         pan.filled = false
         pan.queue_redraw()
@@ -2670,6 +2743,43 @@ func _strikes()->void:
 func _recipient_label(data:Dictionary,index:int)->String:
     var names:Array=data.get("recipients_en",data.recipients) if controller.host.preferences.values.language=="en" else data.recipients
     return str(names[index])
+
+static func prepare_last_sheet(tree:SceneTree,state:Dictionary)->Array[Texture2D]:
+    const Photos=preload("res://scripts/campaign/grandma_photos.gd")
+    var held:Array[Texture2D]=[]
+    var prints:=Photos.owned(state)
+    var selection:=prints.find(Photos.beside_letter(state))
+    var files:Array[String]=[]
+    if selection>=0:
+        for i in mini(2,prints.size()):
+            var path:=str(Photos.info(prints[(selection+i)%prints.size()]).get("path",""))
+            if not path.is_empty() and ResourceLoader.load_threaded_request(path,"Texture2D")==OK:
+                files.append(path)
+    var samples:Array[String]=[]
+    for item:Array in LETTER_CUTOUTS.values():
+        var path:String="res://assets/authoring/post_office_20261116/postcards/"+item[0]
+        if not PostcardRack._textures.has(path):samples.append(path)
+    var pixels:Array[Image]=[]
+    if not samples.is_empty():
+        var decode:=func():
+            for path:String in samples:
+                var item:=Image.load_from_file(path)
+                if item:item.generate_mipmaps()
+                pixels.append(item)
+        var job:=WorkerThreadPool.add_task(decode,false,"Letter decorations")
+        while not WorkerThreadPool.is_task_completed(job):await tree.process_frame
+        WorkerThreadPool.wait_for_task_completion(job)
+        for i in samples.size():
+            if pixels[i] and not PostcardRack._textures.has(samples[i]):
+                PostcardRack._textures[samples[i]]=ImageTexture.create_from_image(pixels[i])
+            await tree.process_frame
+    for file in files:
+        while ResourceLoader.load_threaded_get_status(file)==ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+            await tree.process_frame
+        if ResourceLoader.load_threaded_get_status(file)!=ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+            var photo:=ResourceLoader.load_threaded_get(file) as Texture2D
+            if photo:held.append(photo)
+    return held
 
 func _cutout_texture(id: String) -> Texture2D:
     var filename: String = LETTER_CUTOUTS[id][0]
@@ -2900,7 +3010,7 @@ func _writing()->void:
         notice.position.x+=233
         notice.size.x=maxf(185,letter_bounds.size.x-465)
     _refresh_draft_controls(false)
-    editor.grab_focus()
+    if not has_meta("mounting_letter"):editor.grab_focus()
     var line:=clampi(int(answer.get("caret_line",editor.get_line_count()-1)),0,editor.get_line_count()-1)
     editor.set_caret_line(line)
     editor.set_caret_column(clampi(int(answer.get("caret_column",editor.get_line(line).length())),0,editor.get_line(line).length()))
@@ -2960,7 +3070,16 @@ func _refresh_draft_controls(saved:bool)->void:
         _show_draft_status(saved)
 
 func _save_draft()->void:
-    if not locked and _persist():_refresh_draft_controls(true)
+    if locked:return
+    if expected_token!="somewhere:0":
+        if _persist():_refresh_draft_controls(true)
+        return
+    _remember_writing_position()
+    var draft:=answer.duplicate(true)
+    var saved:bool=await controller.journey.write_last_letter(get_tree(),"draft",draft)
+    if not is_inside_tree() or locked or answer!=draft or not draft_save.is_stopped():return
+    last_save_notice="" if saved else controller.localized_error(controller.journey.last_error)
+    _refresh_draft_controls(saved)
 
 func _stop_draft_fade()->void:
     if draft_fade: draft_fade.kill()
@@ -3104,7 +3223,11 @@ func _submit()->void:
         submitted=answer.duplicate(true)
         submitted.paper_flight=true
         if submitted.get("self_addressed",false):submitted.address=""
-    var error:String=controller.complete(expected_token,submitted,str(step.place))
+    var error:String
+    if expected_token=="somewhere:0":
+        error=await controller.complete_last_letter(self,submitted,str(step.place))
+    else:
+        error=controller.complete(expected_token,submitted,str(step.place))
     if not error.is_empty():
         if expected_token=="somewhere:0":_stop_draft_fade()
         if step.kind=="cook":notice.show()

@@ -3,6 +3,7 @@ signal changed
 signal status(message: String)
 signal bottle_used(id: String, remaining_ml: float)
 const Sprites := preload("res://modules/restaurant/assets/sprite_library.gd")
+const Reactions := preload("res://modules/restaurant/world/cooking_reactions.gd")
 const MAX_STROKES := 24
 const POINTS_PER_STROKE := 24
 const PLATE_WORLD_RADII := Vector2(100, 20)
@@ -22,6 +23,7 @@ var dragging: = false
 var drawing: = false
 var _pointer: = Vector2.ZERO
 var _grab_offset: = Vector2.ZERO
+var _press_point := Vector2.ZERO
 var _visuals: Dictionary = {}
 var _stroke: Dictionary = {}
 var squeeze_pressure: = 0.0
@@ -30,7 +32,7 @@ var _ceramic: Texture2D
 
 func _ready() -> void :
 	_ceramic = Sprites.gear(1)
-	custom_minimum_size = Vector2(680, 360)
+	custom_minimum_size = custom_minimum_size.max(Vector2(680, 360))
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	clip_contents = true
 	var ink: = preload("res://modules/restaurant/world/plate_sauce.gd").new()
@@ -39,12 +41,14 @@ func _ready() -> void :
 	add_child(ink)
 	# Container layout assigns the final size after _ready. Reproject existing
 	# food then, otherwise opening the workbench places it at the top-left.
-	resized.connect(refresh_foods)
+	resized.connect(func():
+		stop_gesture()
+		refresh_foods())
 	refresh_foods()
 
 func center() -> Vector2: return size * 0.5
 func _ceramic_rect() -> Rect2:
-	var space := size.max(Vector2.ONE)*Vector2(.94,.89)
+	var space := size.max(Vector2.ONE)*Vector2(.96,.93)
 	if _ceramic == null:return Rect2(center()-space*.5,space)
 	return Sprites.fit(_ceramic,center(),space)
 
@@ -93,7 +97,6 @@ func _commit_piece_position(record: Dictionary, point: Vector2) -> void:
 	var body: RigidBody2D = record.body
 	var pose: Vector2 = game.world.plate.center + (point-center())/radius().max(Vector2.ONE)*PLATE_WORLD_RADII
 	body.position = pose
-	body.set_deferred("position",pose)
 
 # A second view owns paint only. Temperature, coating, cuts and mass always
 # belong to the same bodies, whether in the skillet, on the plate or on film.
@@ -129,11 +132,17 @@ func refresh_foods() -> void :
 			record.art.scale = record.base_scale*maxf(radius().x/320.0,.001)
 			record.art.rotation = record.body.rotation
 			record.art.position = _fit_piece(record,center()+p*radius())
-	# Match the kitchen's depth order instead of creation order in the editor/photo.
-	var ordered := _visuals.values()
-	ordered.sort_custom(func(a, b): return a.art.position.y < b.art.position.y or (is_equal_approx(a.art.position.y, b.art.position.y) and a.body.get_instance_id() < b.body.get_instance_id()))
-	for record in ordered: move_child(record.art, get_child_count() - 1)
+	_order_pieces()
 	queue_redraw()
+
+func _order_pieces() -> void:
+	# Pick and paint by the same depth. A piece cannot be grabbed through the one above it.
+	var ordered := _visuals.values()
+	ordered.sort_custom(func(a, b):
+		if a.art.z_index != b.art.z_index: return a.art.z_index < b.art.z_index
+		if not is_equal_approx(a.art.position.y, b.art.position.y): return a.art.position.y < b.art.position.y
+		return a.art.get_instance_id() < b.art.get_instance_id())
+	for record in ordered: move_child(record.art, get_child_count() - 1)
 
 func add_to_plate(body: RigidBody2D) -> void :
 	if not is_instance_valid(body) or not body.get_meta("enrolled", false): return
@@ -146,7 +155,10 @@ func add_to_plate(body: RigidBody2D) -> void :
 			if is_instance_valid(record.body) and record.body.get_meta("plated", false) and record.body.has_meta("liquid_state") == is_sauce:
 				index += 1
 		body.set_meta("plated", true)
+		body.set_meta("container_location", "plate")
 		body.freeze = true
+		body.linear_velocity = Vector2.ZERO
+		body.angular_velocity = 0.0
 		var solid_places := [Vector2(-27, -5), Vector2(13, -6), Vector2(-3, 6), Vector2(36, 4), Vector2(-43, 5), Vector2(24, 7), Vector2(-19, -11), Vector2(6, -11)]
 		var sauce_places := [Vector2(-48, 10), Vector2(-27, 10), Vector2(-6, 11), Vector2(16, 10), Vector2(38, 9), Vector2(53, 6), Vector2(-57, 2), Vector2(56, -3)]
 		var places: Array = sauce_places if is_sauce else solid_places
@@ -193,10 +205,11 @@ func _gui_input(event: InputEvent) -> void :
 					break
 			if is_instance_valid(selected):
 				dragging = true
+				_press_point = event.position
 				_grab_offset = _visuals[selected.get_instance_id()].art.position - event.position
 			queue_redraw()
 		accept_event()
-	elif event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+	elif not dragging and event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 		rotate_selected(0.15 if event.button_index == MOUSE_BUTTON_WHEEL_DOWN else -0.15)
 		accept_event()
 
@@ -209,14 +222,23 @@ func _input(event: InputEvent) -> void :
 			if not _over_dish():
 				_stroke = {}
 				game.world.audio.ui_dispense_mode = ""
-		if dragging and is_instance_valid(selected):
+		if dragging and is_instance_valid(selected) and _pointer.distance_to(_press_point) > 4.0:
 			var record: Dictionary = _visuals.get(selected.get_instance_id(),{})
 			if not record.is_empty():
-				_commit_piece_position(record,_fit_piece(record,_pointer+_grab_offset))
-				refresh_foods()
-				_commit_layout()
+				record.art.position = _fit_piece(record,_pointer+_grab_offset)
+				_order_pieces()
+				queue_redraw()
 		get_viewport().set_input_as_handled()
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed and (dragging or drawing):
+		var point: Vector2 = get_global_transform_with_canvas().affine_inverse() * event.position
+		if dragging and is_instance_valid(selected) and not event.canceled and point.distance_to(_press_point) > 4.0:
+			var record: Dictionary = _visuals.get(selected.get_instance_id(), {})
+			if not record.is_empty():
+				_commit_piece_position(record, _fit_piece(record, point + _grab_offset))
+				_commit_layout()
+		stop_gesture()
+		get_viewport().set_input_as_handled()
+	elif dragging and event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
 		stop_gesture()
 		get_viewport().set_input_as_handled()
 
@@ -313,18 +335,20 @@ func clear_sauce() -> void :
 	queue_redraw()
 
 func stop_gesture() -> void :
+	var was_dragging := dragging
 	drawing = false
 	dragging = false
 	_stroke = {}
 	if is_instance_valid(_bottle_preview): _bottle_preview.hide()
 	if is_instance_valid(game): game.world.audio.ui_dispense_mode = ""
+	if was_dragging and is_inside_tree() and not is_queued_for_deletion(): refresh_foods()
 
 func _notification(what: int) -> void :
 	if what == NOTIFICATION_WM_WINDOW_FOCUS_OUT: stop_gesture()
 func _exit_tree() -> void : stop_gesture()
 
 func _draw() -> void :
-	if render_only:
+	if render_only and game._modal_kind != "dish_showcase":
 		draw_texture_rect(preload("res://modules/restaurant/assets/truck_art.gd").texture("worktop"), Rect2(Vector2.ZERO, size), false)
 	var presentation := presentation_data()
 	if str(presentation.get("vessel", "plate")) == "bowl":
@@ -371,6 +395,10 @@ func _draw() -> void :
 		var contact := bounds.get_center()+Vector2(1.5,bounds.size.y*.16)
 		_ellipse(contact,shade*1.16,Color(.25,.16,.09,emphasis*.55))
 		_ellipse(contact,shade,Color(.25,.16,.09,emphasis))
+		if float(presentation.get("broth_ml", 0.0)) <= .001:
+			var margin := (1.0-((contact-center())/radius()).length())*radius().y
+			var spread := minf(margin, bounds.size.x*.36)
+			Reactions.draw_food_juices(self,record.body,contact,Vector2(spread,spread*.32))
 
 func _ellipse(at: Vector2, r: Vector2, color: Color) -> void :
 	var points: = PackedVector2Array()

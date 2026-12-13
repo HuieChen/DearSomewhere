@@ -257,9 +257,36 @@ func _sky(file:String,tex:Texture2D)->void:
     material.set_shader_parameter("community_sky",family=="community")
     material.set_shader_parameter("clearance",done_masks[path])
     var period:=1 if file==NOON else (2 if file==Closing.DUSK else 0)
-    Birds.apply(material,family,period,period)
+    Birds.apply(material,family,period,period,true)
     material.set_shader_parameter("motion_strength",.83)
     breezes[file]=material
+
+# The first spread uses two separate paintings. Keep their cached textures
+# alive until the existing notebook compositor takes ownership. In particular,
+# don't synchronously open them when a new subtitle becomes visible.
+const DIARY_STOCK:=[
+    ROOT+"grandma_journal_20261205/paper_p01.png",
+    ROOT+"grandma_journal_20261205/p01.png"]
+var diary_art:Array[Texture2D]=[]
+var diary_step:=0
+
+func _prepare_diary()->void:
+    if diary_step>DIARY_STOCK.size():return
+    if plan[17][5]!=BOOK or not game.campaign.journey.state.flags.get("journal_clasp_released",false):
+        diary_step=DIARY_STOCK.size()+1
+        return
+    if diary_step==DIARY_STOCK.size():
+        _open_diary()
+
+    else:
+        var file:String=DIARY_STOCK[diary_step]
+        _queue(file)
+        _collect(file)
+        if file in loading:return
+        if prepared.has(file):
+            diary_art.append(prepared[file])
+            prepared.erase(file)
+    diary_step+=1
 
 func _open_diary()->void:
     # Reuse the read-only leaf compositor without tab, button, unlock
@@ -276,7 +303,9 @@ func _open_diary()->void:
     var size_on_table:=Vector2(1200.0,1200.0*reader.OPEN.get_height()/reader.OPEN.get_width())
     reader._art=UI.texture(reader,"",Rect2((SCREEN.size-size_on_table)*.5,size_on_table))
     reader._leaf=Closing.layer(reader,"JournalLeafContent")
-    reader._render_page()
+    reader.set_meta("reel_layout",true)
+    await reader._render_page()
+    diary_art.clear()
     reader.pivot_offset=SCREEN.get_center()
     reader.position=Vector2(0,-60)
     reader.rotation=-.038
@@ -340,7 +369,9 @@ func _change(i:int)->void:
         current.add_child(shadow)
         current.move_child(shadow,1)
     for file in prepared.keys():
-        if file!=LOFT and file not in row and (i+1==plan.size() or file not in plan[i+1]):prepared.erase(file)
+        # The walk reuses this exact panorama. Keep one reference through
+        # the title instead of decoding and uploading it a second time.
+        if file not in [LOFT,Closing.NIGHT] and file not in row and (i+1==plan.size() or file not in plan[i+1]):prepared.erase(file)
     index=i
 
 func _pan(item:Control,i:int,t:float)->void:
@@ -531,7 +562,7 @@ func _notification(what:int)->void:
         game.sound.hold_ending(paused or away)
 
 func accept_input(e:InputEvent)->bool:
-    if skipped or not is_instance_valid(controls) or away:return true
+    if phase=="black" or skipped or not is_instance_valid(controls) or away:return true
     if e is InputEventKey and e.pressed and not e.echo:
         if e.keycode in [KEY_ESCAPE,KEY_SPACE]:
             _pause(not paused)
@@ -665,12 +696,10 @@ func play(owner_node,letter:Control)->void:
             var dt:=_dt()*(.75 if slow else 1.0)
             clock+=dt
             flight.advance(dt)
-            if not is_instance_valid(book) and clock>starts[11] and clock<starts[11]+.3 and not has_meta("book_prepared"):
-                set_meta("book_prepared",true)
-                _open_diary()
+            if clock>starts[10]+1.7 and index<17:_prepare_diary()
             if clock>2.5:_print_step()
             if clock>=duration-8 and not primed_credits:
-                Closing.prepare()
+                Closing.prepare(get_tree())
                 primed_credits=true
             _image(clock)
             _subtitle(clock)

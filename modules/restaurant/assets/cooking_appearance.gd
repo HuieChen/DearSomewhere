@@ -15,6 +15,10 @@ static func state(definition: Dictionary, heat: float) -> Dictionary:
 		profile = 4
 	elif id in ["carrot","potato","lotus_root"]:
 		profile = 5
+	elif id in ["onion","leek"]:
+		profile = 6
+	elif id == "tomato" or id.begins_with("bell_pepper"):
+		profile = 7
 	return {"cooked": clampf(heat / 6.0, 0, 1), "browned": clampf((heat - 7.0) / 7.0, 0, 1), "charred": clampf((heat - 14.0) / 16.0, 0, 1), "food_profile": profile}
 
 static func edge_color(definition: Dictionary, appearance: Dictionary) -> Color:
@@ -24,6 +28,8 @@ static func edge_color(definition: Dictionary, appearance: Dictionary) -> Color:
 		3: result = result.lerp(Color("a77c51"),appearance.cooked*.72)
 		4: result = result.lerp(Color("a09960"),appearance.cooked*.55)
 		5: result = result.lerp(Color("d4a55e"),appearance.cooked*.46)
+		6: result = result.lerp(Color("be9e69"),appearance.cooked*.72)
+		7: result = result.lerp(Color("bd5733"),appearance.cooked*.48)
 	return result.lerp(Color("9e6335"),appearance.browned*.65).lerp(Color("30251c"),appearance.charred)
 
 static func surface(definition: Dictionary,heat: float,thermal: Dictionary,coating: Dictionary) -> Dictionary:
@@ -40,6 +46,7 @@ static func surface(definition: Dictionary,heat: float,thermal: Dictionary,coati
 		# A low-angle view also catches a little of the contact edge.
 		result.browned=maxf(result.browned,float(thermal.get("brown",[0.0,0.0])[1-face])*0.2)
 		result.charred=maxf(result.charred,float(thermal.get("char",[0.0,0.0])[1-face])*0.2)
+	result.juice_amount = juice_amount(definition, thermal)
 	var mix: Dictionary = coating.get("composition_ml",{})
 	var pigments := {"ketchup":Color("bf3924"),"chili_sauce":Color("bd472c"),"soy_sauce":Color("693b1e"),"mustard":Color("a3a138"),"mayonnaise":Color("f2dfac"),"cheese":Color("efd28a"),"blue_cheese":Color("dbd4a1"),"chocolate":Color("533223"),"tomato":Color("ce5034"),"honey":Color("b88624")}
 	var color := Color(0,0,0,1)
@@ -52,3 +59,15 @@ static func surface(definition: Dictionary,heat: float,thermal: Dictionary,coati
 	var origin: Array = coating.get("origin",[0.5,0.35])
 	result.merge({"film_color":color,"film_amount":clampf(weight/4.0,0.0,1.0),"film_spread":float(coating.get("spread",0.0)),"film_origin":Vector2(origin[0],origin[1]),"film_thin":float(mix.get("soy_sauce",0.0))/maxf(weight,0.001),"oil_gloss":clampf((float(mix.get("oil",0.0))+float(mix.get("sesame_oil",0.0))+float(mix.get("butter",0.0)))/4.0,0.0,1.0),"pepper_amount":clampf(float(mix.get("pepper",0.0))/1.5,0.0,1.0),"salt_amount":clampf(float(mix.get("salt",0.0))/2.0,0.0,1.0)},true)
 	return result
+
+static func juice_amount(definition: Dictionary, thermal: Dictionary) -> float:
+	if thermal.is_empty(): return 0.0
+	var id := str(definition.get("id", ""))
+	var initial := maxf(.0001, float(thermal.get("initial_kg", 0.0)))
+	var water := clampf(float(thermal.get("water_kg", 0.0))/initial, 0.0, 1.0)
+	var softened := float(thermal.get("softness", 0.0))
+	var cooked := float(thermal.get("cooked", 0.0))
+	var film := smoothstep(.12, .57, softened) * smoothstep(.06, .75, cooked) * water
+	if id in ["carrot", "potato", "lotus_root", "pumpkin"]: film *= .54
+	var pulp := float(thermal.get("liquid_kg", 0.0))/initial if id == "tomato" else 0.0
+	return clampf(film + pulp, 0.0, 1.0)

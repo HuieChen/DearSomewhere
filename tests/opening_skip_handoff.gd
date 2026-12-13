@@ -21,10 +21,17 @@ func run()->void:
         await process_frame
         film=node("OpeningCinematic")
         if not is_instance_valid(film):continue
-        if shop_turn and film._copy.text!=(film.EN_LINES if english else film.ZH_LINES)[0][0]:continue
-        if film._copy.modulate.a>=.99 and not film._copy.text.is_empty():first=film._copy.text
-        if first!="" and film._copy.text==first and film._copy.modulate.a<.99:break
-    if not verify(first!="" and Time.get_ticks_msec()<deadline,"first caption started to dissolve"):quit(1);return
+        if not shop_turn:
+            if film._envelope.visible and film.modulate.a>.96:break
+            continue
+        if film._copy.text!=(film.EN_LINES if english else film.ZH_LINES)[0][0]:continue
+        if film._copy.modulate.a>=.99:first=film._copy.text
+        if first!="" and film._copy.modulate.a<.99:break
+    if not verify(is_instance_valid(film) and Time.get_ticks_msec()<deadline,"reach the chosen skip window"):quit(1);return
+    if not shop_turn:
+        verify(film._copy.text.is_empty() and film._roll.modulate.a<.01,"skip while only the addressed letter is on the desk")
+    else:
+        verify(not first.is_empty(),"skip on the bookshop page turn")
     var count:=[0]
     film.completed.connect(func():count[0]+=1)
     if english:

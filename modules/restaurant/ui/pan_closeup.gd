@@ -5,6 +5,7 @@ const BACKGROUND := "res://modules/restaurant/assets/pan_above.png"
 const Plate = preload("res://modules/restaurant/ui/plating_canvas.gd")
 const Pan = preload("res://modules/restaurant/world/pan_geometry.gd")
 const Art = preload("res://modules/restaurant/assets/truck_art.gd")
+const Reactions = preload("res://modules/restaurant/world/cooking_reactions.gd")
 const CENTER := Vector2(791,436)
 const RIM := 349.0
 # Match the diameter of the opening, not the empty margins of the painting.
@@ -310,6 +311,16 @@ func _draw() -> void:
 		for i in 4:
 			var start := i*1.57+_time*.26
 			draw_arc(CENTER,radius-12-i*5-sin(_time*3+i)*5,start,start+.58,18,Color(1,1,.9,.09+.21*_splash),3,true)
+	if game.world.pan.water_ml < 12.0:
+		for record in pieces.values():
+			var footprint: PackedVector2Array = record.surface
+			if footprint.is_empty() or record.body.get("turning") == true: continue
+			var bounds := Rect2(footprint[0], Vector2.ZERO)
+			for point in footprint: bounds = bounds.expand(point)
+			var at := Vector2(bounds.get_center().x, bounds.end.y - bounds.size.y*.08)
+			var room := maxf(0.0, RIM - CENTER.distance_to(at) - 4.0)
+			var width := minf(room, clampf(bounds.size.x*.38,12.0,64.0))
+			Reactions.draw_food_juices(self,record.body,at,Vector2(width,width*.32))
 	for record in pieces.values():
 		if record.body.has_meta("liquid_state"): continue
 		var outline: PackedVector2Array = record.outline

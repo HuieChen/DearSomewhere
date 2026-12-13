@@ -5,6 +5,8 @@ const FoodArt := preload("res://modules/restaurant/assets/sprite_library.gd")
 const Cuts := preload("res://modules/restaurant/assets/cut_state_library.gd")
 const MaterialResponse := preload("res://modules/restaurant/domain/material_response.gd")
 const FoodThermal := preload("res://modules/restaurant/domain/food_thermal.gd")
+const Appearance := preload("res://modules/restaurant/assets/cooking_appearance.gd")
+const COOKING_SHADER := preload("res://modules/restaurant/assets/cooking_surface.gdshader")
 const STOCK := ["carrot","mushroom","zucchini","potato","onion"]
 const COUNTER_INK := Color("533e30")
 const PLATE_PORTIONS: Array[Vector2] = [Vector2(-1.25,-.55),Vector2(.05,-.65),Vector2(1.15,-.35),
@@ -29,6 +31,8 @@ var stirred_offsets: Array[Vector2] = []
 var slide_friction := PackedFloat32Array()
 var settling: Tween
 var flame_time := 0.0
+var _cooked_faces: Array[TextureRect] = []
+var _faces_pending := false
 
 func _ready() -> void:
     set_process(role == "burner" and filled)
@@ -58,10 +62,9 @@ static func elliptic_contact(footprint: Rect2, from: Vector2, to: Vector2) -> fl
     return from.distance_to(to)*span
 
 func plate_surface() -> Rect2:
-    var fitted := FoodArt.fit(FoodArt.gear(1),size*.5,size)
-    fitted.size.y *= .60
-    fitted.position.y = (size.y-fitted.size.y)*.5
-    return fitted
+    # Keep the ceramic painting's own perspective. Never squash the plate
+    # to fit the counter; the tasting shot changes its available space.
+    return FoodArt.fit(FoodArt.gear(1),size*.5,size)
 
 func knife_tip() -> Vector2:
     var fitted := FoodArt.fit(TruckArt.texture("knife"),size*.5,size)
@@ -119,6 +122,11 @@ func settle_portions() -> void:
         queue_redraw(),0.0,1.0,.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 func _draw() -> void:
+    var cooked := stirred and (filled or (role in STOCK and chopped))
+    for face in _cooked_faces:face.visible = cooked
+    if cooked and _cooked_faces.is_empty() and not _faces_pending:
+        _faces_pending = true
+        _make_cooked_faces.call_deferred()
     if role in STOCK:
         var texture := FoodArt.food(role)
         if texture == null:return
@@ -135,7 +143,10 @@ func _draw() -> void:
                 var offset := Vector2((i-1)*size.x*.17,absf(i-1)*size.y*.09)
                 var box := FoodArt.fit(piece,size*.5+offset,size*.49)
                 if resting:_contact_shadow(box.position+box.size*Vector2(.5,.9),box.size*Vector2(.30,.11))
-                draw_texture_rect(piece,box,false)
+                if stirred and i < _cooked_faces.size():
+                    var shrink := float(FoodThermal.profile({"id":role}).shrink)
+                    _place_cooked_face(i,box.get_center(),box.size*Vector2(1.0-shrink*.35,.82-shrink*.42),0.0)
+                else:draw_texture_rect(piece,box,false)
         return
     var texture: Texture2D
     match role:
@@ -162,7 +173,6 @@ func _draw() -> void:
     draw_texture_rect(texture,fitted,false)
     if filled and role == "burner":_draw_burner_flame(fitted)
     if filled and role in ["pan","bowl"]:
-        var meal_tint := Color("f1daba") if stirred else Color.WHITE
         for layer in 3:
             for index in dish_ingredients.size():
                 var id := dish_ingredients[index]
@@ -174,13 +184,17 @@ func _draw() -> void:
                 var position_on_vessel := box.get_center()+displacement
                 box.position = -box.size*.5
                 _contact_shadow(position_on_vessel+Vector2(0,box.size.y*.32),box.size*Vector2(.37,.15))
-                draw_set_transform(position_on_vessel,angle+displacement.x*.026)
-                draw_texture_rect(ingredient,box,false,meal_tint)
+                if stirred and portion_index < _cooked_faces.size():
+                    _place_cooked_face(portion_index,position_on_vessel,box.size,angle+displacement.x*.026)
+                else:
+                    draw_set_transform(position_on_vessel,angle+displacement.x*.026)
+                    draw_texture_rect(ingredient,box,false)
         draw_set_transform(Vector2.ZERO)
 
 func _portion_rect(vessel: Rect2, index: int, layer: int) -> Rect2:
     var center := vessel.position+vessel.size*(Vector2(.37,.44) if role == "pan" else Vector2(.5,.46))
-    var spacing := minf(vessel.size.x*.37/maxf(3.5,dish_ingredients.size()+.5),56.0)
+    var spacing := vessel.size.x*.37/maxf(3.5,dish_ingredients.size()+.5)
+    if role != "bowl":spacing = minf(spacing,56.0)
     var row := float(layer)-1.0
     var lane := (index-(dish_ingredients.size()-1)*.5)*.82
     var offset := Vector2(lane+row*.32+sin(index+layer)*.13,row*.31+sin(index*2.1+layer)*.15)
@@ -195,6 +209,42 @@ func _portion_rect(vessel: Rect2, index: int, layer: int) -> Rect2:
     var piece_size := FoodArt.fit(ingredient,Vector2.ZERO,Vector2(spacing*1.16,spacing*.82)*cut_size).size
     piece_size *= Vector2(1.0-heat_shrink*.35,.82-heat_shrink*.42)
     return Rect2(center+offset*spacing-piece_size*.5,piece_size)
+
+
+func _place_cooked_face(index: int, center: Vector2, extent: Vector2, angle: float) -> void:
+    var face := _cooked_faces[index]
+    face.position = center-extent*.5
+    face.size = extent
+    face.pivot_offset = extent*.5
+    face.rotation = angle
+
+func _make_cooked_faces() -> void:
+    _faces_pending = false
+    if not stirred or (not filled and role not in STOCK) or not _cooked_faces.is_empty():return
+    # The authored trial has discrete cooking stages. Reuse the full kitchen's
+    # material interpretation after the stir stage, rather than tinting the
+    # plate and every ingredient with the same beige colour. No new food or
+    # physics state is created by this presentation.
+    var ingredients: Array[String] = [role] if role in STOCK else dish_ingredients
+    for layer in 3:
+        for index in ingredients.size():
+            var id := ingredients[index]
+            var profile := FoodThermal.profile({"id":id})
+            var look := Appearance.state({"id":id},FoodThermal.LEGACY_COOKED_AT)
+            look.softened = float(profile.soften)
+            look.retained_moisture = float(profile.water)
+            var paint := ShaderMaterial.new()
+            paint.shader = COOKING_SHADER
+            for key in look:paint.set_shader_parameter(key,look[key])
+            var face := TextureRect.new()
+            face.name = "CookedPortion_%d" % _cooked_faces.size()
+            face.texture = Cuts.texture(id,"slice",posmod(index+layer,3))
+            face.material = paint
+            face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+            face.mouse_filter = Control.MOUSE_FILTER_IGNORE
+            add_child(face)
+            _cooked_faces.append(face)
+    queue_redraw()
 
 
 func _draw_burner_flame(fitted: Rect2) -> void:

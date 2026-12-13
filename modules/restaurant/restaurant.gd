@@ -650,12 +650,13 @@ func _open_modal(kind: String, title: String, width: float = 800, translate_titl
 	modal.visible = true
 	if _cut_to_dish: _cut_to_dish.kill()
 	modal.modulate.a = 1.0
+	modal_body.modulate.a = 1.0
 	if is_instance_valid(truck_room) and arriving:
 		# Fade the new shot in without moving the food, controls or cursor.
 		# Reopening a tab within the plate never replays the transition.
-		modal.modulate.a = .08
+		modal_body.modulate.a = .08
 		_cut_to_dish = create_tween().set_trans(Tween.TRANS_SINE)
-		_cut_to_dish.tween_property(modal,"modulate:a",1.0,.16)
+		_cut_to_dish.tween_property(modal_body,"modulate:a",1.0,.16)
 	if is_instance_valid(_guide_bar): _guide_bar.visible = false
 	modal_panel.clip_contents = kind == "result"
 	modal_panel.position = Vector2((1600.0 - width) / 2.0, 80)
@@ -1564,20 +1565,24 @@ func _serve(status: Label = null, serving_confirmed := false) -> void:
 	last_model_notice = session.last_notice
 	toast_time = 0.0
 	toast_label.hide()
-	_open_modal("dish_showcase", "这道菜，做好了", 1030)
-	_paper_modal()
-	modal_panel.position.y = 24
+	_open_modal("dish_showcase", "这道菜，做好了", 1020)
+	_show_dish_counter(25.0)
 
 	var showcase := preload("res://modules/restaurant/ui/plating_canvas.gd").new()
 	showcase.name = "FinishedDishShowcase"
 	showcase.game = self
 	showcase.render_only = true
-	showcase.custom_minimum_size = Vector2(920, 475)
+	showcase.custom_minimum_size = Vector2(960, 650)
 	modal_body.add_child(showcase)
 	var name_on_plate := _prepared_name(snapshot)
-	_label(modal_body, name_on_plate if not name_on_plate.is_empty() else _dish_names(snapshot), Vector2.ZERO, 25, CREAM)
+	var dish_name := _label(modal_body, name_on_plate if not name_on_plate.is_empty() else _dish_names(snapshot), Vector2.ZERO, 26, UI.INK)
+	dish_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	dish_name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var actions := _row(modal_body)
-	_button(actions, "看看客人的反馈  ▶", _show_serve_feedback, 310)
+	actions.alignment = BoxContainer.ALIGNMENT_CENTER
+	var feedback := _button(actions, "看看客人的反馈  ▶", _show_serve_feedback, 310)
+	UI.apply_button_style(feedback, false, true)
+	feedback.custom_minimum_size.y = 58
 
 func _show_serve_problem(message: String, status: Label) -> void:
 	if is_instance_valid(status):
@@ -2418,12 +2423,7 @@ func _return_broth_action() -> void:
 	if _return_broth_to_pan() <= 0.0:
 		_plating_canvas.status.emit("锅里空间不够，先倒出一些汤。" if float(session.presentation.get("broth_ml", 0.0)) > 0.001 else "汤碗里还没有汤。")
 
-func _show_plating(review_before_serving := false) -> void :
-	_open_modal("plating", "摆盘", 1400)
-	# The embedded kitchen already has a top-right close tab and Esc.
-	# Its standalone scene still needs the title row's own close button.
-	if context.get("host_handles_escape", false):
-		modal_body.get_child(0).hide()
+func _show_dish_counter(top: float) -> void:
 	var counter := TextureRect.new()
 	counter.name = "PlatingCounter"
 	counter.texture = preload("res://modules/restaurant/assets/truck_art.gd").texture("worktop")
@@ -2434,24 +2434,35 @@ func _show_plating(review_before_serving := false) -> void :
 	modal.add_child(counter)
 	modal.move_child(counter, modal_panel.get_index())
 	modal_panel.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
-	modal_panel.position.y = 86
+	modal_panel.position.y = top
+
+func _show_plating(review_before_serving := false) -> void :
+	_open_modal("plating", "摆盘", 1456)
+	# The embedded kitchen already has a top-right close tab and Esc.
+	# Its standalone scene still needs the title row's own close button.
+	var embedded: bool = context.get("host_handles_escape", false)
+	if embedded: modal_body.get_child(0).hide()
+	_show_dish_counter(96.0 if embedded else 29.0)
 	var columns: = _row(modal_body)
 	_plating_canvas = preload("res://modules/restaurant/ui/plating_canvas.gd").new()
 	_plating_canvas.game = self
-	_plating_canvas.custom_minimum_size = Vector2(782, 462)
+	_plating_canvas.custom_minimum_size = Vector2(906, 593)
+	_plating_canvas.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	columns.add_child(_plating_canvas)
 	_plating_canvas.changed.connect(_plating_changed)
 	var tools: = VBoxContainer.new()
 	tools.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tools.add_theme_constant_override("separation", 8)
 	var tools_scroll: = ScrollContainer.new()
-	tools_scroll.custom_minimum_size = Vector2(594, 520)
+	tools_scroll.custom_minimum_size = Vector2(452, 593)
 	tools_scroll.follow_focus = true
 	tools_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	columns.add_child(tools_scroll)
 	tools_scroll.add_child(tools)
 	var vessel_row := _row(tools)
-	var broth_row := _row(tools)
+	var broth_row := VBoxContainer.new()
+	broth_row.add_theme_constant_override("separation", 8)
+	tools.add_child(broth_row)
 	var dishes := ButtonGroup.new()
 	for choice in [["plate", "平盘"], ["bowl", "汤碗"]]:
 		var vessel_id: String = choice[0]
@@ -2487,13 +2498,13 @@ func _show_plating(review_before_serving := false) -> void :
 	for batch_uid in batches:
 		var batch_bodies: Array = batches[batch_uid]
 		var title := ingredient_label(str(batch_bodies[0].get_meta("id", "food")))
-		_tool_button(groups, "%s × %d" % [title, batch_bodies.size()], func(): _plate_bodies(batch_bodies), 255)
+		_tool_button(groups, "%s × %d" % [title, batch_bodies.size()], func(): _plate_bodies(batch_bodies), 204)
 	var modes: = _row(tools)
 	_tool_button(modes, "移动食物", func(): _plating_canvas.mode = "move", 144)
 	var sauce_action := _tool_button(modes, "成品淋酱", func(): _plating_canvas.mode = "sauce", 144)
 	var sauces: = OptionButton.new()
 	UI.apply_button_style(sauces, true)
-	sauces.custom_minimum_size = Vector2(300, 38)
+	sauces.custom_minimum_size = Vector2(300, 42)
 	var first_available_sauce := -1
 	for id in ["ketchup", "mayonnaise", "mustard", "chili_sauce", "soy_sauce", "honey"]:
 		var bottle := _plating_bottle(id)
@@ -2531,9 +2542,9 @@ func _show_plating(review_before_serving := false) -> void :
 	modes.visible = first_available_sauce >= 0
 	sauces.visible = modes.visible
 	var rotation_row: = _row(tools)
-	_tool_button(rotation_row, "逆时针", func(): _plating_canvas.rotate_selected( - PI / 12), 95)
-	_tool_button(rotation_row, "顺时针", func(): _plating_canvas.rotate_selected(PI / 12), 95)
-	var wipe := _tool_button(rotation_row, "清除酱汁", _plating_canvas.clear_sauce, 160)
+	_tool_button(rotation_row, "逆时针", func(): _plating_canvas.rotate_selected( - PI / 12), 160)
+	_tool_button(rotation_row, "顺时针", func(): _plating_canvas.rotate_selected(PI / 12), 160)
+	var wipe := _tool_button(tools, "清除酱汁", _plating_canvas.clear_sauce, 200)
 	wipe.visible = modes.visible or not session.presentation.get("strokes",[]).is_empty()
 	_plating_canvas.accessibility_description = _word("拖动食物；按钮或滚轮旋转。\n先从架上取出酱瓶，淋酱会扣瓶内余量。\n淋酱时按住鼠标，松手停止。")
 	var request_hint := GuestRequests.plating_hint(session.current_customer)

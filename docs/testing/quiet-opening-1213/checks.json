@@ -1,0 +1,275 @@
+{
+  "runtime": "1d6024982c049d81dbde14bfdc64e1aedb3cd0b5",
+  "sha256": {
+    "DearSomewhere.pck": "3b4e92537a017cb39e5e97ae697d97639a4e87773adf53c68aadf221719a9ea0",
+    "DearSomewhere.exe": "d34d36f3be1a6c49c56525ae86469b92e4f417ddf0b43cf00dd80c385c4b0562",
+    "DearSomewhereUpdate.zip": "bef1b02455b70ef863e791fc60a789f8b3c47ec24f6c14d42c0dc097625e5eeb",
+    "override.cfg": "c5e43ca593c2f34f85954f0b293fbc49079b6a810b79a7e8f7a46dfc6ae5691f",
+    "dear_update_mount.gd": "1dbe21e36c385565f98c89094788b122a0a0be447aed0468cf8b61ddd473c6a5"
+  },
+  "method": "Isolated windowed Godot input playback and rendered-frame checks. No human participants.",
+  "runs": {
+    "rooms-zh": {
+      "checks": 76,
+      "errors": 0,
+      "seconds": 71.78,
+      "language": "zh",
+      "case": "rooms",
+      "engine_log_sha256": "fb737eebe4082506748f42791e38de1395ba46722323e6b78f5f6c2a011e6b45",
+      "camera": {
+        "desk_end": 1.0,
+        "desk_peak": 1.0,
+        "framing_errors": 0,
+        "lamp_end": 1.0,
+        "lamp_start": 1.0,
+        "loft_from": 1.0,
+        "loft_to": 1.0,
+        "peak_left_db": -7.34886980056763,
+        "sampled_frames": 3725,
+        "shop0_from": 1.0,
+        "shop0_to": 1.0,
+        "shop1_from": 1.0,
+        "shop1_to": 1.0,
+        "uncaptioned_seconds": 1.591606
+      },
+      "page_order": [
+        "我从小就爱看书。\n短短几页，就能窥见一个人的一生。",
+        "在浩瀚的宇宙里，我们像蜉蝣一样渺小。\n可每个人的一生，又都那么辽阔。",
+        "索尔梅尔的街走到底都是海。\n灯一熄，我就听着海声往家走。",
+        "有时我坐在阁楼的床上看书。\n那是我最熟悉的地方，窗子正对着海。",
+        "我读一会儿，看看海，再读一会儿，下午就这么过去了。",
+        "山坡上，我们站在栏杆边，风把头发吹进眼睛里。",
+        "她朝海那边一指，\n“总有一天，我要去那儿。”",
+        "天都黑了，谁也没说走。\n那阵海声，我现在还记得。",
+        "从前写信，手边有花就夹一朵。\n没有，就给人家折个纸角。",
+        "多年后，手搁在邮局那张桌子上，\n我却连信的第一行都写不出来。",
+        "窗边、柜台、门边的椅子。\n纸拿起来，又放下。",
+        "回到旧书桌，手肘搁进磨出的凹痕。\n就在那里，我终于写下了点什么。"
+      ],
+      "original_motion": {
+        "在浩瀚的宇宙里，我们像蜉蝣一样渺小。\n可每个人的一生，又都那么辽阔。": {
+          "from": 1.64173243429379,
+          "paused": 5,
+          "playing": 273,
+          "to": 3.25248028153196
+        },
+        "天都黑了，谁也没说走。\n那阵海声，我现在还记得。": {
+          "from": 9.08726233908099,
+          "paused": 0,
+          "playing": 194,
+          "to": 10.7840809732249
+        },
+        "她朝海那边一指，\n“总有一天，我要去那儿。”": {
+          "from": 7.03248907228603,
+          "paused": 6,
+          "playing": 172,
+          "to": 7.74099812170997
+        },
+        "山坡上，我们站在栏杆边，风把头发吹进眼睛里。": {
+          "from": 6.23335658262345,
+          "paused": 0,
+          "playing": 186,
+          "to": 6.9432838589181
+        },
+        "我从小就爱看书。\n短短几页，就能窥见一个人的一生。": {
+          "from": 0.299735912858009,
+          "paused": 0,
+          "playing": 204,
+          "to": 1.50317410546497
+        }
+      },
+      "readable_seconds": {
+        "从前写信，手边有花就夹一朵。\n没有，就给人家折个纸角。": 3.867145,
+        "回到旧书桌，手肘搁进磨出的凹痕。\n就在那里，我终于写下了点什么。": 4.318149,
+        "在浩瀚的宇宙里，我们像蜉蝣一样渺小。\n可每个人的一生，又都那么辽阔。": 4.776489,
+        "多年后，手搁在邮局那张桌子上，\n我却连信的第一行都写不出来。": 4.258263,
+        "天都黑了，谁也没说走。\n那阵海声，我现在还记得。": 3.299308,
+        "她朝海那边一指，\n“总有一天，我要去那儿。”": 3.050217,
+        "山坡上，我们站在栏杆边，风把头发吹进眼睛里。": 3.183938,
+        "我从小就爱看书。\n短短几页，就能窥见一个人的一生。": 3.715069,
+        "我读一会儿，看看海，再读一会儿，下午就这么过去了。": 3.565024,
+        "有时我坐在阁楼的床上看书。\n那是我最熟悉的地方，窗子正对着海。": 4.246908,
+        "窗边、柜台、门边的椅子。\n纸拿起来，又放下。": 3.045817,
+        "索尔梅尔的街走到底都是海。\n灯一熄，我就听着海声往家走。": 3.978621
+      }
+    },
+    "rooms-en": {
+      "checks": 76,
+      "errors": 0,
+      "seconds": 98.42,
+      "language": "en",
+      "case": "rooms",
+      "engine_log_sha256": "fb737eebe4082506748f42791e38de1395ba46722323e6b78f5f6c2a011e6b45",
+      "camera": {
+        "desk_end": 1.0,
+        "desk_peak": 1.0,
+        "framing_errors": 0,
+        "lamp_end": 1.0,
+        "lamp_start": 1.0,
+        "loft_from": 1.0,
+        "loft_to": 1.0,
+        "peak_left_db": -7.34935712814331,
+        "sampled_frames": 5373,
+        "shop0_from": 1.0,
+        "shop0_to": 1.0,
+        "shop1_from": 1.0,
+        "shop1_to": 1.0,
+        "uncaptioned_seconds": 1.553878
+      },
+      "page_order": [
+        "I’ve loved books since I was a little girl.\nIn a few pages, I could glimpse someone’s whole life.",
+        "In this vast universe, we’re as small as mayflies.\nAnd yet there’s a whole world in each of us.",
+        "In Solmere, every street led to the sea.\nWhen the lights went out, I walked home by its sound.",
+        "Sometimes I'd sit on the bed in the loft with a book.\nIt was the place I knew best, and the window looked straight out to sea.",
+        "I'd read a while, look at the water,\nread again, and the afternoon just went.",
+        "On the hill we stood at the railing, hair in our eyes.",
+        "“I’ll get there someday,” she said,\npointing out past the water.",
+        "It got dark before either of us said a word.\nI can still hear the sea.",
+        "I used to tuck a flower into my letters.\nIf I had none, I’d fold a corner instead.",
+        "Years later, my hand on the post office desk,\nI couldn’t think how to start a letter.",
+        "The window, the counter, the chair by the door.\nI picked up the paper and put it down again.",
+        "Back at the old desk, my elbow settled into the worn groove\nand that was where I finally wrote something."
+      ],
+      "original_motion": {
+        "In this vast universe, we’re as small as mayflies.\nAnd yet there’s a whole world in each of us.": {
+          "from": 1.78113073629614,
+          "paused": 4,
+          "playing": 380,
+          "to": 3.2534716815026
+        },
+        "It got dark before either of us said a word.\nI can still hear the sea.": {
+          "from": 8.99227148784416,
+          "paused": 0,
+          "playing": 323,
+          "to": 10.8374313051626
+        },
+        "I’ve loved books since I was a little girl.\nIn a few pages, I could glimpse someone’s whole life.": {
+          "from": 0.200424080806583,
+          "paused": 0,
+          "playing": 384,
+          "to": 1.68918740957904
+        },
+        "On the hill we stood at the railing, hair in our eyes.": {
+          "from": 6.1949690450841,
+          "paused": 0,
+          "playing": 243,
+          "to": 6.94459657943501
+        },
+        "“I’ll get there someday,” she said,\npointing out past the water.": {
+          "from": 7.01773097303022,
+          "paused": 7,
+          "playing": 216,
+          "to": 7.74040145515798
+        }
+      },
+      "readable_seconds": {
+        "Back at the old desk, my elbow settled into the worn groove\nand that was where I finally wrote something.": 6.69452,
+        "I used to tuck a flower into my letters.\nIf I had none, I’d fold a corner instead.": 6.179518,
+        "I'd read a while, look at the water,\nread again, and the afternoon just went.": 5.045624,
+        "In Solmere, every street led to the sea.\nWhen the lights went out, I walked home by its sound.": 6.45824699999999,
+        "In this vast universe, we’re as small as mayflies.\nAnd yet there’s a whole world in each of us.": 6.471904,
+        "It got dark before either of us said a word.\nI can still hear the sea.": 5.425384,
+        "I’ve loved books since I was a little girl.\nIn a few pages, I could glimpse someone’s whole life.": 6.574579,
+        "On the hill we stood at the railing, hair in our eyes.": 4.081477,
+        "Sometimes I'd sit on the bed in the loft with a book.\nIt was the place I knew best, and the window looked straight out to sea.": 9.05337,
+        "The window, the counter, the chair by the door.\nI picked up the paper and put it down again.": 6.422612,
+        "Years later, my hand on the post office desk,\nI couldn’t think how to start a letter.": 5.811627,
+        "“I’ll get there someday,” she said,\npointing out past the water.": 3.750395
+      }
+    },
+    "skip-zh": {
+      "checks": 7,
+      "errors": 0,
+      "seconds": 10.84,
+      "language": "zh",
+      "case": "skip",
+      "engine_log_sha256": "b0b6313aea9018a198008831d7dd9c966dc328d7c8a2b6d35fa6ad105417b595"
+    },
+    "skip-en": {
+      "checks": 7,
+      "errors": 0,
+      "seconds": 9.99,
+      "language": "en",
+      "case": "skip",
+      "engine_log_sha256": "b0b6313aea9018a198008831d7dd9c966dc328d7c8a2b6d35fa6ad105417b595"
+    },
+    "leaf-zh": {
+      "checks": 7,
+      "errors": 0,
+      "seconds": 15.64,
+      "language": "zh",
+      "case": "leaf",
+      "engine_log_sha256": "b0b6313aea9018a198008831d7dd9c966dc328d7c8a2b6d35fa6ad105417b595"
+    },
+    "leaf-en": {
+      "checks": 7,
+      "errors": 0,
+      "seconds": 18.09,
+      "language": "en",
+      "case": "leaf",
+      "engine_log_sha256": "b0b6313aea9018a198008831d7dd9c966dc328d7c8a2b6d35fa6ad105417b595"
+    },
+    "bag-zh": {
+      "checks": 49,
+      "errors": 0,
+      "seconds": 79.04,
+      "language": "zh",
+      "case": "bag",
+      "engine_log_sha256": "0020e88a87b89c1b1bedb0776006e8b80a7443e67f167ecd59af22ca447fae00",
+      "bag": {
+        "audio_bus_peak_db": {
+          "film": -8.76570987701416,
+          "loft": -7.4467830657959,
+          "paper": -24.328088760376,
+          "resumed": -10.5575523376465
+        },
+        "checks": 49,
+        "failures": [],
+        "late_reading_peak_db": -10.5575523376465,
+        "late_reading_samples": 2372,
+        "loft_ms": 9645,
+        "loft_score_first": 16.8112468719482,
+        "loft_score_last": 20.7905673980713,
+        "paper_cues": 17,
+        "sunset_ms": 1300
+      }
+    },
+    "bag-en": {
+      "checks": 49,
+      "errors": 0,
+      "seconds": 106.09,
+      "language": "en",
+      "case": "bag",
+      "engine_log_sha256": "0020e88a87b89c1b1bedb0776006e8b80a7443e67f167ecd59af22ca447fae00",
+      "bag": {
+        "audio_bus_peak_db": {
+          "film": -7.35774326324463,
+          "loft": -12.2559490203857,
+          "paper": -24.3200588226318,
+          "resumed": -12.2559490203857
+        },
+        "checks": 49,
+        "failures": [],
+        "late_reading_peak_db": -12.2559490203857,
+        "late_reading_samples": 3994,
+        "loft_ms": 15953,
+        "loft_score_first": -1.0,
+        "loft_score_last": -1.0,
+        "paper_cues": 17,
+        "sunset_ms": 1301
+      }
+    }
+  },
+  "images": {
+    "zh-annes-envelope.png": "ed100829bc58162de869fb209dc07399405b650e3ada19e94343b612db7a61dc",
+    "zh-bookshop-after-letter.png": "8847a7687f0d84d7e31e8fa730ee5ce2a54e2de832caeedeb1aec04bc56ddc13",
+    "zh-right-room-1.png": "64457e4c32fbd56e7d010a2a759d44c60f271a62cb169e481ee199800df6c98a",
+    "zh-left-counter-first-ink.png": "89559d1b9d68ef227b0c6ab7cb29718db3868022686ef38d742df6187a7d1d81",
+    "en-annes-envelope.png": "529828d79730974e4e943248dd39143a182efbba45d19305f1ec00d64b05c209",
+    "en-bookshop-after-letter.png": "1c22839af2ef6465a741d66875b01dc910def49ab690d7e397ba0d9c79c88a29",
+    "en-right-room-1.png": "8c452dba790eb887e98c8081114b3d501371a8135d7477b795bd03aeaf0f47b7",
+    "en-left-counter-first-ink.png": "d93ba381f6fcec59e5e49308465e77b2e64f198dde884643e2f410a676d5330c"
+  },
+  "prior": [],
+  "source_film_score_and_letter_preserved": true
+}

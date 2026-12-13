@@ -46,10 +46,12 @@ const MATTE := 104.0
 const WALK := 21.0
 const LAST_LIGHT := 29.0
 
-static func prepare() -> void:
+static func prepare(tree:SceneTree) -> void:
 	for file in [DUSK,NIGHT]:
 		ResourceLoader.load_threaded_request(file,"Texture2D")
-	Walker.queue_walk()
+	# A cold replay has eight seconds before the title. Space the full-size
+	# uploads out instead of filling the GPU queue with consecutive poses.
+	Walker.prepare_street(tree,8)
 
 static func cancel_preparation() -> void:
 	for file in [DUSK,NIGHT]:
@@ -151,7 +153,9 @@ static func credits(game,shot:Control,prints:Array[Texture2D])->Control:
 		[game._tr("街角书店","THE CORNER BOOKSHOP"),"Maya"],
 		[game._tr("最后一封信","THE LAST LETTER"),game._tr("你","You")]]
 	for i in cast.size():
-		if i==4:y=signatures(game,roll,y)
+		if i==4:
+			await shot.get_tree().process_frame
+			y=signatures(game,roll,y)
 		ink(roll,"Role%d"%i,cast[i][0],Rect2(LEFT,y,width,42),24,true)
 		var nameplate:=ink(roll,"Name%d"%i,cast[i][1],Rect2(LEFT,y+40,width,78),62)
 		if game.preferences.values.language!="en" and i in [0,4]:
@@ -175,6 +179,9 @@ static func play(game,outgoing)->void:
 	var stage:Control=game.stage
 	var tree:=stage.get_tree()
 	var shot:=layer(stage,"LastWalk")
+	# Keep the opaque, moving title above each partially mounted layer.
+	# The plane stays on the outgoing clock until the road is ready.
+	outgoing.move_to_front()
 	shot.clip_contents=true
 	var road:=layer(shot,"Coast")
 	# The two paintings have the same landmarks. Lock them to one world so
@@ -194,6 +201,7 @@ static func play(game,outgoing)->void:
 		paintings.append(panel)
 	var twilight:TextureRect=paintings.back() if paintings.size()>1 else null
 	if twilight:twilight.modulate.a=0.0
+	await tree.process_frame
 	await Walker.prepare_street(tree)
 	var anne:=Walker.new()
 	anne.name="AnneOnThePromenade"
@@ -207,8 +215,10 @@ static func play(game,outgoing)->void:
 	anne.footstep.connect(func():game.sound.play("step",-9.0))
 	road.position=Vector2(923.0-from_x,-4)
 	vignette(shot)
+	await tree.process_frame
 	var prints:Array[Texture2D]=outgoing.credits_prints
-	var roll:=credits(game,shot,prints)
+	var roll:=await credits(game,shot,prints)
+	await tree.process_frame
 	roll.position.y=838
 	var entries:=roll.get_children()
 	var travel:=float(roll.get_meta("roll_extent"))+836.0
@@ -281,6 +291,7 @@ static func play(game,outgoing)->void:
 		stage.set_meta("score_gain",(1.0-black.modulate.a)*gain_on_entry)
 		if black.modulate.a>=.9999:break
 	black.modulate.a=1
+	outgoing.phase="black"
 	outgoing.flight.hide()
 	stage.remove_child(shot)
 	shot.queue_free()
