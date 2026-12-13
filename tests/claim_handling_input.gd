@@ -91,7 +91,7 @@ func _rests(source:Control,where:String)->void:
 
 func _try_each(id:String,desk:Control)->void:
     var snapshot:=FileAccess.get_file_as_bytes(j.path)
-    var bag_at:=desk.bag.get_global_rect().get_center()
+    var bag_at:Vector2=desk.bag.get_global_rect().get_center()
     for piece in desk.pieces:
         var origin:Vector2=piece.get_global_rect().get_center()
         await _hold(origin,bag_at)
@@ -125,6 +125,10 @@ func _trial(id:String)->void:
     if not verify(is_instance_valid(desk),"counter desk "+id):return
     verify(not desk.bag.visible and node("ClaimGoal").text==Claims.TITLE[id][int(english)],"show the request first and keep the bag away")
     verify(desk.bag.get_global_rect().end.y<=820 and not desk.bag.get_global_rect().intersects(node("ComparisonSlip").get_global_rect()),"bag rests inside the desktop below tools")
+    var goal:=node("ClaimGoal") as Label
+    verify(goal.get_line_count()==1 and goal.get_global_rect().end.y<node("LedgerInk0").global_position.y,"goal has its own line above the clues")
+    verify(goal.get_global_rect().end.x<node("ClaimProgress").global_position.x,"room beside the progress")
+    verify(absf(desk.bag.get_global_rect().get_center().x-node("ComparisonSlip").get_global_rect().get_center().x)<2.0,"pack below the tools")
     await shot(id+"-start")
     if not baseline:await _try_each(id,desk)
     var slip:=node("ClaimText") as RichTextLabel
@@ -278,6 +282,8 @@ func _trial(id:String)->void:
     await click_at(_mid(first))
     verify(desk.pair==keys,"repair with two taps, no extra page")
     verify(host.modal.answer.get("turned",[])==before_turns,"no unintended box turns during repair")
+    var action:=node("BagAction") as Label
+    verify(action.get_line_count()==1 and action.get_global_rect().end.y<desk.bag.get_global_rect().end.y-22,"pack ink rests inside the bag")
     await shot(id+"-ready")
     var last:=_mid("Choice_"+str(keys.back()))
     await _right(last)

@@ -365,7 +365,7 @@ func solve_address() -> void:
         "mask":
             var grip:=Vector2(35,31)
             await slide_on_desk(frame*(work.mask_at+grip),frame*(work.ORIGIN+grip))
-        "flap":await slide_on_desk(frame*(work.FOLD+Vector2(0,-65)),frame*(work.FOLD+Vector2(0,88)))
+        "flap":await slide_on_desk(frame*(work.home()),frame*(work.FOLD+work.OUT*95))
         "pieces":
             for i in work.pieces.size():await slide_on_desk(frame*work.pieces[i],frame*work.piece_target(i))
     await settle(.95)

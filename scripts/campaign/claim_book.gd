@@ -10,13 +10,13 @@ const TITLE:={
 # The slip gives a time or shelf. The other two observations come from
 # comparing the actual cancellations or turning the parcels, not their order.
 const LINES:={
-    "theo":[["商号信和家书的邮戳，横线一样多","Shop and family letters have the same number of bars."],
-        ["家书和退件从同一岸寄来","The family letter and return came from the same shore."],
+    "theo":[["商号信和家书的邮戳，横线一样多","Shop and family postmarks have equal bar counts."],
+        ["家书和退件从同一岸寄来","Family and return came from the same shore."],
         ["退件比商号信寄得早","The return was posted before the shop letter."]],
-    "radio":[["衣物和返修件同架号，不同区","Clothes and repair share a shelf number, in different wings."],
+    "radio":[["衣物和返修件同架号，不同区","Clothes and repair share a shelf in opposite wings."],
         ["工具和衣物的横封条一样多","Tools and clothes have the same number of bands."],
         ["返修件和工具在同一区","Repair and tools are in the same wing."],
-        ["唱片与工具同架号，横封条少一条","Records share the tools’ shelf number, with one fewer band."]]}
+        ["唱片与工具同架号，横封条少一条","Records match the tools’ shelf, one band fewer."]]}
 const LINK:={"theo":["c","a","b"],"radio":["eb17","wa17","wb17","ea17"]}
 # One strip runs along every lid seam. Count only the crosswise bands.
 const BANDS:={"eb17":2,"wa17":2,"wb17":1,"ea17":1}

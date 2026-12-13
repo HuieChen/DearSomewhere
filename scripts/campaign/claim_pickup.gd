@@ -214,8 +214,8 @@ func configure(owner_paper:Control,ledger:Control=null)->void:
     var slot:Rect2
     if register!=null:
         # The bag enters below the rest, after the last conflict is fixed.
-        var rest:Rect2=get_global_transform().affine_inverse()*register.comparison_tab.get_global_rect()
-        slot=Rect2(rest.get_center().x-83,rest.end.y+20,166,174)
+        slot=Rect2(1258,588,166,174)
+        _align_bag.call_deferred()
         bag.hide()
     else:
         slot=Rect2(1080,531,208,220) if envelopes else Rect2(763,597,205,216)
@@ -224,8 +224,10 @@ func configure(owner_paper:Control,ledger:Control=null)->void:
     bag_art=art
     art.texture=OpenBag
     art.mouse_filter=MOUSE_FILTER_IGNORE
-    var bag_label:=_ink(bag,paper._tr("装袋","Pack"),Rect2(0,bag.size.y*.48,bag.size.x*.89,39),24)
+    var bag_label:=_ink(art,paper._tr("装袋","Pack"),Rect2(0,bag.size.y*.40,bag.size.x*.89,39),24)
     bag_label.name="BagAction"
+    bag_label.autowrap_mode=TextServer.AUTOWRAP_OFF
+    bag_label.size=Vector2(bag.size.x*.89,39)
     bag_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
     bag_label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
     bag.mouse_default_cursor_shape=CURSOR_POINTING_HAND
@@ -428,10 +430,11 @@ func _postmark(face:Control,source:Transfer.Source,index:int)->void:
     var cue:=Node2D.new()
     cue.name="CompareBars"
     ring.add_child(cue)
+    cue.position=Vector2(43,0)
     cue_marks.append(cue)
     var bars:int=Book.BARS[source.get_meta("claim")]
     for offset in ([0] if bars==1 else [-6,6]):
-        _stroke(cue,PackedVector2Array([Vector2(43,offset),Vector2(115,offset)]),colour,3.5)
+        _stroke(cue,PackedVector2Array([Vector2(0,offset),Vector2(72,offset)]),colour,3.5)
     var port:String={"":["···","···"],"north":["北岸","North"],"south":["南港","South"]}[Book.PORTS[source.get_meta("claim")]][locale]
     var date:String=[["上周","last week"],["月初","early mo."],["···","···"]][index][locale]
     for i in 2:
@@ -668,7 +671,14 @@ func _tie(i:int,piece:Transfer.Source)->void:
             var label:=face_tags[index] if key in pair else loose[old.find(key)]
             _settle_ticket(label)
 
+func _align_bag()->void:
+    if not is_inside_tree() or not is_instance_valid(register):return
+    var tab:Control=register.comparison_tab
+    var anchor:=get_global_transform().affine_inverse()*(tab.get_global_transform()*Vector2(tab.size.x*.5,tab.size.y))
+    bag.position=(anchor+Vector2(-.5*bag.size.x,20)).round()
+
 func _show_bag()->void:
+    _align_bag()
     if bag_motion!=null and bag_motion.is_valid():bag_motion.kill()
     bag_art.position=Vector2(34,0)
     bag_art.modulate.a=.35

@@ -52,8 +52,9 @@ func run()->void:
         verify(_enumerate(name,[],Claims.LINK[name])==1,"one solution "+name)
     await _claims("theo")
     await _claims("radio")
-    await _map_check()
-    await _ordinary()
+    if "--claims-only" not in OS.get_cmdline_user_args():
+        await _map_check()
+        await _ordinary()
     print("SORT_AND_ROUTE checks=%d failures=%d"%[checks,errors.size()])
     host.sound.shutdown()
     host.queue_free()
