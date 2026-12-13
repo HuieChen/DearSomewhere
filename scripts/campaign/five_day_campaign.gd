@@ -817,6 +817,9 @@ func mount(spread_arrival:bool=false)->void:
         if current.get("speaker","")=="周晓六":
             _add_xiaoliu_bubble(target)
     else:
+        # This is a location cue without a portrait. Its hit area must travel
+        # with the icon, above the lane where the courier and neighbours walk.
+        target.position.y=850.0-maxf(AuthoredCast.NEIGHBOUR_WORLD_HEIGHT,AuthoredCast.COURIER_WORLD_HEIGHT)-target.size.y-12.0
         var icon:=TextureRect.new()
         icon.texture=preload("res://scripts/rebuild/authored_dialogue_art.gd").texture("cat_bubble.png")
         icon.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
