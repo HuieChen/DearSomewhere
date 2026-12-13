@@ -27,6 +27,7 @@ const EVIDENCE = {
     "bent_case": [preload("res://assets/ui/inspection/bent_case.png"), Rect2(246,18,240,327), Rect2(181,12,50,61)],
 }
 const OBJECT = Rect2(22, 15, 730, 365)
+const LETTER_BOX:=Rect2(15,0,688,359)
 const TRAY = Rect2(Vector2(800, 0), Loupe.DESK_SIZE)
 const INSPECTION = Rect2(0, 0, 777, 395)
 const INK = Color("453d37")
@@ -446,6 +447,15 @@ func _paper(record: Dictionary) -> void:
             heading.position.y=31
             heading.size=Vector2(407,39)
             heading.add_theme_color_override("font_color",INK)
+        if record.get("at_shelf",false):
+            heading.name="ClaimGoal"
+            # Wrapping at the initial zero-width gives the label a column's
+            # minimum height until layout settles. Keep this line independent.
+            heading.autowrap_mode=TextServer.AUTOWRAP_OFF
+            heading.add_theme_color_override("font_color",Color("325d55"))
+            heading.add_theme_font_size_override("font_size",25 if english else 29)
+            heading.position=Vector2(55,30)
+            heading.size=Vector2(489,47)
         if record.has("rows"):
             _ledger(sheet, record)
         elif record.has("display_goods"):
@@ -520,7 +530,7 @@ func _authored_paper(sheet: Control, record: Dictionary, role: String) -> void:
         mark=Rect2(OBJECT.position+Vector2(254,103),Vector2(232,151))
         return
     var with_transcription:=kind.is_empty() and not ink.is_empty()
-    var art_box:=Rect2(5,14,510,336) if with_transcription else Rect2(15,0,688,359)
+    var art_box:=Rect2(5,14,510,336) if with_transcription else LETTER_BOX
     var art:=AuthoredMail.place(sheet,role,art_box,role=="rae_closed")
     if kind=="civic":AuthoredMail.add_civic_address(art,english)
     var surface:=art.get_child(0)

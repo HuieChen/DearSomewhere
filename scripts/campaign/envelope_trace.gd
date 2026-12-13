@@ -7,7 +7,7 @@ const PAW = preload("res://assets/ui/inspection/paw_seal.png")
 const PAW_INK = preload("res://scripts/campaign/paw_imprint.gdshader")
 const RED := Color("995a58")
 const GRAPHITE := Color("645a52")
-const TRACE_CENTRES := {"fur":Vector2(.51,.57), "civic":Vector2(.76,.74), "returned":Vector2(.63,.64), "raking":Vector2(.53,.69)}
+const TRACE_CENTRES := {"fur":Vector2(.51,.57), "civic":Vector2(.76,.74), "returned":Vector2(.76,.74), "raking":Vector2(.53,.69)}
 var kind: String
 var centre: Vector2
 var tilt := 0.0
@@ -130,10 +130,28 @@ func _check_fit() -> void:
         prepared.emit()
     _pose()
 
+const CORNER_SIDE:=176.0
+var bent_corner:=false
+
+static func print_corner(surface:CanvasItem,foot:Vector2,moving:bool,english:bool)->void:
+    var origin:=foot+Vector2(19,-84)
+    var tint:=Color("99484f")
+    var width:=201.0
+    var top:=CORNER_SIDE-84-19
+    var bottom:=top+44
+    var x:=0.0 if moving else width
+    surface.draw_polyline(PackedVector2Array([origin+Vector2(top,0),origin+Vector2(x,0),
+        origin+Vector2(x,44),origin+Vector2(bottom,44)]),Color(tint,.8),2.4,true)
+    var word:=("DUTY" if english else "社区") if moving else ("DESK" if english else "值班")
+    surface.draw_string(HAND,origin+Vector2(3 if moving else 119,32),word,HORIZONTAL_ALIGNMENT_CENTER,78,25,tint)
+
 func _draw() -> void:
     if kind.is_empty(): return
     # A dry pencil has a pale fringe until the loupe resolves its edge.
     var ink := GRAPHITE if focused else Color("8b7b6c")
+    if kind=="returned" and not bent_corner and size.x>300:
+        draw_set_transform(Vector2(0,size.y))
+        for half in [true,false]:print_corner(self,Vector2.ZERO,half,en)
     draw_set_transform(centre)
     match kind:
         "civic":
