@@ -159,6 +159,7 @@ func run()->void:
     var last_index:=-1
     var closing_age:=0.0
     var saw_origins:=false
+    var settled_credit:=0.0
     var next_credit:=6.0
     var whole:bool=false
     var air:bool=false
@@ -217,11 +218,15 @@ func run()->void:
             title_end=film.clock
         if film.phase=="credits":
             closing_age+=minf(film.get_process_delta_time(),.1)
-            if not saw_origins and closing_age>=24.6 and not skip:
-                var origins:=node("TownOrigins") as Label
+            # The credits phase includes preparing the walker and uncovering
+            # the street. Measure the actual hold after both fades have finished.
+            if not saw_origins and closing_age>=20.0 and not skip:
                 var studio:=node("StudioCredit") as Label
+                if studio and studio.modulate.a>=.999:
+                    settled_credit+=minf(film.get_process_delta_time(),.1)
+                var origins:=node("TownOrigins") as Label
                 var roll:=node("ClosingCredits") as Control
-                if verify(origins!=null and studio!=null and roll!=null,"coastal credits mounted"):
+                if settled_credit>=.8 and verify(origins!=null and studio!=null and roll!=null,"coastal credits mounted"):
                     saw_origins=true
                     verify(origins.text==("Most of the people you met in town\nwere based on members of our team." if en else "你在小镇遇见的大多数人，\n都以创作组成员为原型。"),"two localized lines name the character models")
                     verify(origins.get_line_count()==2 and origins.position.x+origins.size.x<=700 and origins.position.y+origins.size.y<studio.position.y,"clear of the walker and studio")
