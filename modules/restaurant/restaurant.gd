@@ -1060,6 +1060,8 @@ func _first_dish_step() -> String:
 	if truck and world.pan.under_tap():
 		if world.pan.faucet_on:
 			return "Tap the handle again to stop filling." if english else "正在接水。够了就再点一下龙头关水。"
+		if 0.0 < world.pan.water_ml and world.pan.water_ml < GuestRequests.SOUP_TASTE_ML:
+			return "Just a splash. Tap again for soup." if english else "锅里只有一点水。要做汤，再点一下龙头。"
 		if world.pan.water_ml>0:
 			return "Carry the pan back to the burner." if english else "接好水了，握住锅柄放回炉架。"
 		return "Tap either handle to fill the pan." if english else "点龙头两边任一把手接水。"

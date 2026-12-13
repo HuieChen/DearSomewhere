@@ -333,6 +333,18 @@ func fill_and_return() -> bool:
 	for tool in [w.sponge,w.cloth]:
 		check(tool.z_index < pan.pan_back.z_index and not pan.contains(tool.position),"cleaning tools stay clear of the pan")
 		check(not Geometry.painted_at(pan.local_point(tool.position)), "cleaning tools remain visible when the sink is occupied")
+	# Pause the stream once in a real soup order. Test the short-fill hint,
+	# the actual handle and water retention without editing the world state.
+	if variant_id==4 and pan.faucet_on and pan.water_ml<40.0:
+		await tap(faucet)
+		if not require(not pan.faucet_on, "close the tap early"):return false
+		report["short_fill"] = pan.water_ml
+		if pan.water_ml>0 and pan.water_ml<70.0:
+			check(("splash" if english else "一点水") in game._first_dish_step(), "an interrupted trickle is not a full pot")
+	if not pan.faucet_on:
+		report["resume_ml"] = pan.water_ml
+		await tap(faucet)
+		if not require(pan.faucet_on and pan.water_ml>=report["resume_ml"],"reopen at the same tap without losing the first water"):return false
 	for tick in 400:
 		if pan.water_ml >= 115.0: break
 		await physics_frame
@@ -342,6 +354,7 @@ func fill_and_return() -> bool:
 	report["water_tip"] = game.hint_label.text
 	check(not game.hint_label.text.contains("可以装盘") and not game.hint_label.text.to_lower().contains("ready to serve"),"a pan of water is not a finished meal")
 	report["impact"] = str(local)
+	report["open_at_sample"] = pan.faucet_on
 	await capture_pan("07-water")
 	if not require(pan.water_ml>=100 and hit.is_finite() and local.y<Geometry.front_y(local.x),"water stays behind the near rim"):return false
 	await tap(faucet)
