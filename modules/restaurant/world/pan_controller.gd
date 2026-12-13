@@ -627,6 +627,16 @@ func _rest_on_curved_side(food: RigidBody2D) -> void:
 	var local := local_point(food.position)
 	var x := local.x-809.0
 	var distance := absf(x)
+	# A wet stir can wedge a small slice between the blade and a neighbour.
+	# Dissipate the fast part of that impulse in the liquid, leaving the
+	# stroke, gravity, dry flips, scooping and deliberate pan motion alone.
+	if water_ml >= 80.0 and not transporting() and world.backdrop_context.get("food_truck",false) \
+			and world.utensils.any(func(tool):return tool.active and tool.kind != "spoon") \
+			and contains(food.position) and not world.utensil_holds(food):
+		var relative := food.linear_velocity - rigid.linear_velocity
+		relative.y = minf(relative.y,0.0)
+		var surge := relative - relative.limit_length(120.0)
+		food.apply_central_force(-surge * food.mass * 32.0)
 	# The bowl bottom is flat to x=732/884. On its rising side gravity
 	# rolls a resting slice back down and friction brakes an outward slide.
 	if distance <= 77 or distance > 119 or local.y > 606: return
