@@ -2,6 +2,7 @@ extends Node2D
 ## One fixed-step state owner for contact heating, phase change and coating exchange.
 const Thermal = preload("res://modules/restaurant/domain/food_thermal.gd")
 const Sauce = preload("res://modules/restaurant/domain/sauce_state.gd")
+const Appearance = preload("res://modules/restaurant/assets/cooking_appearance.gd")
 var world: Node2D
 var pan_c := 22.0
 var evaporated_water_ml := 0.0
@@ -280,15 +281,36 @@ func water_activity() -> float:
 	if world.pan.water_ml<80.0: return 0.0
 	return smoothstep(92.0,100.0,world.pan.water_heat)
 
+# Use the food's measured moisture and phase conversion. This is the film just
+# under the piece; it stays with the food and never adds a ladle of broth.
+static func draw_food_juices(surface: CanvasItem, body: RigidBody2D, at: Vector2, radii: Vector2) -> void:
+	if not is_instance_valid(body) or body.has_meta("liquid_state"): return
+	var definition: Dictionary = body.get_meta("definition", {})
+	var film := Appearance.juice_amount(definition, body.get_meta("thermal", {}))
+	if film < .05 or radii.x < 5 or radii.y < 3: return
+	var tint := Color(str(definition.get("color", "aa773a"))).lerp(Color("b48855"), .5)
+	tint.a = film * .52
+	var size := radii * lerpf(.66, 1.0, film)
+	var points := PackedVector2Array()
+	for index in 20:
+		var angle := index * TAU / 20
+		points.append(at + Vector2.from_angle(angle) * size * (1.0 + .075*sin(angle*3.0) + .042*cos(angle*5.0)))
+	surface.draw_colored_polygon(points,tint)
+	surface.draw_polyline(PackedVector2Array([at+Vector2(-.58,.26)*size,at+Vector2(-.34,.53)*size,at+Vector2(.12,.57)*size]),Color(1,.82,.52,film*.44),maxf(1.0,radii.x*.05),true)
+
 func _draw() -> void:
 	if world==null: return
 	for body in world._foods.get_children():
 		if not _eligible(body) or not body.get_meta("enrolled",false): continue
 		var response := activity(body)
 		var strength := maxf(float(response.fry),float(response.sauce))
-		if strength<0.08 or world.lid.covered: continue
+		if world.lid.covered: continue
 		var center: Vector2 = body.position
 		if body.has_node("SauceBlob"): center=world.to_local(body.get_node("SauceBlob").global_position)
+		if not body.get_meta("plated",false) and not world.utensil_holds(body) and world.pan.water_ml < 12.0 and world.pan.contains(center + Vector2(0,10)):
+			var spread := clampf(float(body.get_meta("cut_radius",22.0))*.85,9.0,29.0)
+			draw_food_juices(self,body,center+Vector2(1,8),Vector2(spread,spread*.28))
+		if strength<0.08: continue
 		for i in 5:
 			var phase := fmod(clock*(1.8 if response.sauce>0.2 else 3.8)+i*0.217,1.0)
 			var point := center+Vector2(sin(i*5.17)*18.0,cos(i*4.3)*7.0+7.0-phase*2.0)

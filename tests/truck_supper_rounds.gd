@@ -94,7 +94,8 @@ func run() -> void:
 	if not require(pan_shapes.size() >= 7 and supports.size() >= 4,"all wall, foot and worktop contact surfaces in the test"):finish();return
 	physics_frame.connect(sample_food)
 	if not await prepare_carrot(): finish(); return
-	if not await fill_and_return(): finish(); return
+	if "--dry" not in OS.get_cmdline_user_args():
+		if not await fill_and_return(): finish(); return
 	if not await transfer_cut_batch(): finish(); return
 	if not await add_mushroom(): finish(); return
 	if not await cook(): finish(); return
@@ -554,6 +555,8 @@ func inspect_pan() -> bool:
 	var edge := PackedVector2Array([Vector2(300,0),Vector2(330,0),Vector2(310,40)])
 	check(Geometry2D.intersect_polygons(edge,lens._blade_sweep(Vector2.ZERO,Vector2(100,0))).is_empty(),"an empty pass cannot touch a distant ingredient")
 	check(not Geometry2D.intersect_polygons(edge,lens._blade_sweep(Vector2(100,10),Vector2(460,10))).is_empty(),"a fast pass across the edge still makes contact")
+	for raw in lens.pieces.values():
+		check(preload("res://modules/restaurant/assets/cooking_appearance.gd").juice_amount(raw.body.get_meta("definition"),raw.art.thermal) < .05,"cold ingredients have no released film")
 	var dial_point: Vector2 = lens.knob.get_global_transform_with_canvas()*(lens.knob.CENTER+Vector2.UP.rotated(lens.knob.DETENTS[2])*32.0)
 	for kind in ["move","down","up"]: await pointer(kitchen_view,dial_point,kind)
 	await pause(.3)
@@ -604,6 +607,9 @@ func cook() -> bool:
 			var expected: Vector2=preload("res://modules/restaurant/domain/food_thermal.gd").shape(record.art.thermal,def)
 			print("COOKED ",def.id," dose=",record.art.thermal.cooked," collision=",actual," expected=",expected)
 			check(record.art.thermal.cooked>=.99 and actual.y<.98 and actual.distance_to(expected)<.026,"cooked art and collision both change")
+			if str(def.id) in ["mushroom", "carrot", "zucchini"]:
+				var film := preload("res://modules/restaurant/assets/cooking_appearance.gd").juice_amount(def, record.art.thermal)
+				check(film > .05, "the same cooked piece gains surface moisture")
 		await press_control(kitchen_view,game.pan_closeup.back)
 		await pause(.3)
 	await dial(0)
@@ -630,6 +636,7 @@ func serve() -> void:
 		report["broth_ml"]=game.session.presentation.get("broth_ml",0.0)
 		check(float(report.broth_ml)>0.0 and game.session.presentation.vessel=="bowl","ladle from this batch into a bowl")
 	await press_control(kitchen_view, all_button)
+	if not await move_food_on_plate(): return
 	await capture_pan("14-plate")
 	var served_count := 0
 	for item in w._foods.get_children():
@@ -653,12 +660,62 @@ func serve() -> void:
 	await capture_pan("16-guest")
 	check(is_instance_valid(game.modal.get_node_or_null("GuestConversation")),"guest reacts to meal")
 
+func move_food_on_plate() -> bool:
+	var plate: Control = game._plating_canvas
+	if not require(plate._visuals.size()>0 and plate._ceramic_rect().size.x>704.0,"the close shot fills the left work surface"): return false
+	var sorted: Array = plate._visuals.values()
+	sorted.sort_custom(func(a,b):return a.art.get_index()>b.art.get_index())
+	var top: Dictionary = sorted.front()
+	var body: RigidBody2D = top.body
+	var start: Vector2 = top.art.position
+	var hull: PackedVector2Array = top.outline
+	var press := exposed_face(top, hull)
+	if not require(press.is_finite(),"the painted top piece has a reachable face"): return false
+	var pose := body.position
+	var projection := plate.get_global_transform_with_canvas()
+	var edge: Vector2 = plate.center()+Vector2(.96,-.60)*plate.radius()
+	await pointer(kitchen_view,projection*press,"down")
+	if not require(plate.dragging and plate.selected==body,"pointer selects the visible top piece"): return false
+	await pointer(kitchen_view,projection*edge,"move")
+	check(body.position.is_equal_approx(pose) and top.art.position.distance_to(start)>8.0,"held preview moves without writing to the physical plate")
+	var cancel := InputEventMouseButton.new()
+	cancel.button_index=MOUSE_BUTTON_RIGHT
+	cancel.pressed=true
+	cancel.position=projection*edge
+	kitchen_view.viewport.push_input(cancel,true)
+	await pointer(kitchen_view,projection*edge,"up")
+	check(not plate.dragging and body.position.is_equal_approx(pose) and top.art.position.is_equal_approx(start),"right-click restores the held piece")
+	await pointer(kitchen_view,projection*press,"down")
+	await pointer(kitchen_view,projection*edge,"move")
+	await pointer(kitchen_view,projection*edge,"up")
+	await pause(.1)
+	var destination: Vector2 = top.art.position
+	check(not plate.dragging and not body.position.is_equal_approx(pose) and body.freeze,"release commits a single stable resting location")
+	for p: Vector2 in hull:
+		check(((top.art.transform*p-plate.center())/plate.radius()).length() <= .98,"the full visible cut stays inside the plate")
+	await pause(.20)
+	return require(top.art.position.is_equal_approx(destination),"plate does not shift on the next physics frames")
+
+func exposed_face(record: Dictionary, hull: PackedVector2Array) -> Vector2:
+	var source: Node2D = record.body.get_node_or_null("FoodArt")
+	if source == null: return Vector2.INF
+	var bounds := Rect2(hull[0], Vector2.ZERO)
+	for vertex in hull: bounds = bounds.expand(vertex)
+	for ring in [0.0,.12,.24,.36]:
+		for direction in 12:
+			var local: Vector2 = bounds.get_center()+Vector2.from_angle(direction*TAU/12)*bounds.size*ring
+			if w.food_hit(record.body,w.to_local(source.to_global(local))): return record.art.transform*local
+	return Vector2.INF
+
 func finish() -> void:
 	if physics_frame.is_connected(sample_food):
 		physics_frame.disconnect(sample_food)
 		check(recovery_ticks==0, "no automatic return or loss of control")
 		check(max_penetration < 1.5, "pan floor stays above the platform")
-		check(water_misses==0 and under_water>0, "tap impact remains within the projected rim")
+		if "--dry" in OS.get_cmdline_user_args():
+			check(under_water==0 and pan.water_ml==0,"the dry meal never added water")
+		else:
+			check(water_misses==0 and under_water>0, "tap impact remains within the projected rim")
 	report["arrivals"] = entry
 	for key in entry:check(entry[key].admissions==1,"one addition for each physical piece")
 	report["support"] = {"lowest_clearance":min_clearance if min_clearance < INF else null,"depth":max_penetration, "worst":worst_contact, "auto_reset_ticks":recovery_ticks, "pour_ticks":under_water, "pour_misses":water_misses, "max_pour_radius":max_gap}
