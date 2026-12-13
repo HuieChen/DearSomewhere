@@ -400,6 +400,7 @@ func _build()->void:
         if expected_token=="somewhere:0":
             if has_meta("mounting_letter"):await get_tree().process_frame
             DeskPhoto.put_down(self,controller.host,editor)
+            if has_meta("mounting_letter"):await get_tree().process_frame
         elif expected_token=="somewhere:1":
             DeskPhoto.put_down(self,controller.host,null,true)
         elif expected_token in ["grandmother:3","last_letter:1"] and is_instance_valid(reading_stack):

@@ -49,9 +49,9 @@ const LAST_LIGHT := 29.0
 static func prepare(tree:SceneTree) -> void:
 	for file in [DUSK,NIGHT]:
 		ResourceLoader.load_threaded_request(file,"Texture2D")
-	# Share the existing courier job. It uploads at most one pose per
-	# frame, then renders the tiny material warm-up off screen.
-	Walker.prepare_street(tree)
+	# A cold replay has eight seconds before the title. Space the full-size
+	# uploads out instead of filling the GPU queue with consecutive poses.
+	Walker.prepare_street(tree,8)
 
 static func cancel_preparation() -> void:
 	for file in [DUSK,NIGHT]:

@@ -1349,7 +1349,7 @@ func _open_paper(current:Dictionary)->void:
         host.busy=true
         paper.set_meta("mounting_letter",true)
         paper.process_mode=Node.PROCESS_MODE_DISABLED
-        paper.hide()
+        paper.modulate.a=0.0
     UI.place(paper,host,Rect2(0,0,1600,900))
     await paper.configure(self,current)
     if last:
@@ -1358,7 +1358,7 @@ func _open_paper(current:Dictionary)->void:
         if is_instance_valid(paper) and host.modal==paper:
             paper.remove_meta("mounting_letter")
             paper.process_mode=Node.PROCESS_MODE_INHERIT
-            paper.show()
+            paper.modulate.a=1.0
             paper.editor.grab_focus()
         if host._window_close_deferred and not previous:host._close_window_after_save.call_deferred()
     prints.clear()
