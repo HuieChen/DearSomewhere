@@ -263,7 +263,9 @@ static func play(game,outgoing)->void:
 		var lead:=smoothstep(0.0,23.0,seconds)
 		var settle:=smoothstep(18.8,LAST_LIGHT,seconds)
 		road.scale=Vector2.ONE*(1.0+.075*settle)
-		road.position.x=923.0+164.0*lead-anne.foot.x*road.scale.x
+		outgoing.flight.promenade=seconds
+		var wind:Vector2=outgoing.flight.breeze(maxf(0.0,outgoing.flight.air_seconds-.32))
+		road.position.x=923.0+164.0*lead-anne.foot.x*road.scale.x-wind.x*.24
 		road.position.y=-4.0-650.0*(road.scale.y-1.0)
 		roll.position.y=838.0-travel*clampf((seconds-.65)/20.0,0.0,1.0)
 		roll.modulate.a=smoothstep(.45,1.65,seconds)*(1.0-smoothstep(19.1,20.65,seconds))
@@ -275,9 +277,11 @@ static func play(game,outgoing)->void:
 		origins.modulate.a=smoothstep(20.65,21.75,seconds)
 		studio.modulate.a=smoothstep(21.8,23.2,seconds)
 		black.modulate.a=maxf(smoothstep(26.2,LAST_LIGHT,seconds),smoothstep(0.0,.68,seconds-skip_time) if skipping else 0.0)
+		outgoing.flight.modulate.a=1.0-black.modulate.a
 		stage.set_meta("score_gain",(1.0-black.modulate.a)*gain_on_entry)
 		if black.modulate.a>=.9999:break
 	black.modulate.a=1
+	outgoing.flight.hide()
 	stage.remove_child(shot)
 	shot.queue_free()
 	stage.set_meta("closing_finished",true)

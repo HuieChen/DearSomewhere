@@ -5,7 +5,7 @@ const Table = preload("res://modules/restaurant/ui/worktop_view.gd")
 var table: Control
 var counter_only: Array[Control] = []
 const DESIGN := Vector2(1600,900)
-const GUEST_CENTER := Vector2(802,60)
+const GUEST_CENTER := Vector2(802,228)
 const Cast = preload("res://scripts/rebuild/authored_cast.gd")
 const Sprites = preload("res://modules/restaurant/assets/sprite_library.gd")
 const UI = preload("res://scripts/ui/paper_ui.gd")
@@ -36,7 +36,7 @@ const FOOD_SHELVES := [
 		"widths": [1.00,1.46,1.03]
 	}
 ]
-const STORAGE_FOOTER_Y := 872.0
+const STORAGE_FOOTER_Y := 836.0
 var kitchen: Node
 var canvas: Control
 var window_note: Control
@@ -219,7 +219,7 @@ func _ready()->void:
 	mouse_filter=MOUSE_FILTER_IGNORE
 	name="TruckInterior"
 	clip_contents=true
-	size=Vector2(1600,946)
+	size=DESIGN
 	var base:=ColorRect.new()
 	base.color=Color("473c35")
 	base.mouse_filter=MOUSE_FILTER_IGNORE
@@ -249,7 +249,7 @@ func _ready()->void:
 	var window := picture(canvas, room, painted_room)
 	window.name = "TruckWindowPainting"
 	preload("res://scripts/rebuild/room_light.gd").attach(window,"food_truck",minute)
-	preload("res://scripts/rebuild/room_light.gd").seat(chef,"food_truck",minute,420.0)
+	preload("res://scripts/rebuild/room_light.gd").seat(chef,"food_truck",minute,631.0)
 	var cleared:=Polygon2D.new()
 	cleared.texture=room
 	cleared.polygon=PackedVector2Array([Vector2(589,787),Vector2(691,693),Vector2(716,696),Vector2(673,753),Vector2(612,803)])
@@ -261,7 +261,7 @@ func _ready()->void:
 	table = Table.new()
 	table.room = self
 	canvas.add_child(table)
-	window_note = kitchen.make_truck_note(canvas, Rect2(1138,197-Table.WINDOW_LIFT,159,208),5)
+	window_note = kitchen.make_truck_note(canvas, Rect2(1138,197,159,208),5)
 	cupboard_entry = area(canvas,"OpenShelf",words("打开储物柜","Open the cupboard"),Rect2(0,0,183,478),zoom.bind("shelf"))
 	cupboard_entry.set_hint(room, CUPBOARD_FACE, Rect2(163,50,5,170))
 	fridge_entry = area(canvas,"OpenFridge",words("打开冰箱","Open the fridge"),Rect2(1420,298,180,551),zoom.bind("fridge"))
@@ -377,7 +377,7 @@ func refresh()->void:
 	refresh_guest()
 	if is_instance_valid(open_service):
 		open_service.visible = station == "room" and kitchen.session.phase == "prep"
-	table.visible=station=="room" and not moving
+	table.visible=(station=="room" and not moving) or fridge.get_parent()==kitchen.layer
 	for id:String in buttons:
 		var stocked:=bool(kitchen._stock.get(id,true))
 		var held:bool=is_instance_valid(kitchen.world._held) and kitchen.world._held.get_meta("id","")==id
@@ -386,8 +386,9 @@ func refresh()->void:
 		# both the painted item and its hit mask; always use the original anchor.
 		if b.counter_anchor.is_finite():
 			var foot:=Table.VIEW*b.counter_anchor if table.visible else b.counter_anchor
+			b.scale=Table.VIEW.get_scale() if table.visible else Vector2.ONE/canvas.scale
 			b.position=foot-b.pivot_offset
-		b.visible=(stocked or held) and (station!="room" or b.get_parent()!=canvas or b.position.y<240 or id in ["soap_smooth","confetti"])
+		b.visible=stocked or held
 		# An adjacent bottle cannot take a return click meant for the item in hand.
 		var selectable := held or not is_instance_valid(kitchen.world._held)
 		b.mouse_filter = Control.MOUSE_FILTER_STOP if selectable else Control.MOUSE_FILTER_IGNORE
@@ -396,9 +397,6 @@ func refresh()->void:
 		b.tooltip_text=captions[id] if stocked else words("放回原位","Return to its place")
 		b.accessibility_name = b.tooltip_text
 
-	cupboard_entry.size.y=240 if station=="room" else 478
-	canvas.get_node("TruckWindowPainting").position.y=-Table.WINDOW_LIFT if table.visible else 0
-	window_guest.position.y=GUEST_CENTER.y + (0 if table.visible else Table.WINDOW_LIFT)
 	for item in counter_only:item.visible=table.visible
 
 func refresh_guest() -> void:
@@ -449,7 +447,7 @@ func zoom(next:String)->void:
 	fridge_entry.clear_hint(true)
 	pending_slot = null
 	var opening := next != "room"
-	kitchen.set_truck_storage_view(true)
+	if opening: kitchen.set_truck_storage_view(true,next=="fridge")
 	kitchen.world.set_controls_enabled(false,true)
 	var storage := next if opening else station
 	var cue := storage + ("_open" if opening else "_close")
