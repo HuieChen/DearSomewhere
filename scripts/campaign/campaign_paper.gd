@@ -2792,7 +2792,7 @@ func _writing()->void:
         answer.address=_recipient_label(step,legacy_index) if legacy_index>=0 else old
         answer.self_addressed=false
     for i in 2:
-        var button:=UI.paper_action(sidebar,_tr("写给自己","Myself") if i==0 else _tr("写给其他人","Someone else"),Rect2(12,6+75*i,sidebar_width-24,60),_choose_address.bind(i==0))
+        var button:=UI.paper_action(sidebar,_tr("写给自己","Myself") if i==0 else _tr("写给其他人","Somewhere"),Rect2(12,6+75*i,sidebar_width-24,60),_choose_address.bind(i==0))
         button.name="ForMyself" if i==0 else "ForSomeone"
         UI.fit_action(button,23)
         addressee_buttons.append(button)
