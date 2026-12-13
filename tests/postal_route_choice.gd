@@ -138,6 +138,9 @@ func carry_entrusted_letter()->void:
             if not is_instance_valid(hand) or not hand.is_inside_tree():break
             await process_frame
         if not verify(not is_instance_valid(hand) or not hand.is_inside_tree(),"completed "+str(action)):return
+    verify(journey.token()=="maya_private:1" and not journey.state.events.maya_private.done,"the sealed letter is still waiting at the counter")
+    if not await click("SequenceAction") or not await click("SequenceTarget"):return
+    await settle(.55)
     await wait_ready()
     verify(journey.load_journey() and journey.state.events.maya_private.done and journey.current_id()=="visible","posting restores the unfinished application")
     verify(not journey.available("solmere"),"posting Maya's envelope alone does not start circulation")

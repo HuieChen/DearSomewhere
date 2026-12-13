@@ -27,17 +27,18 @@ func check(ok:bool,label:String)->void:
     checks+=1
     if not ok:failures.append(label);printerr(label)
 func wait(seconds:float)->void:await create_timer(seconds).timeout
-func make_hand(id:String,index:int)->Control:
+func make_hand(id:String,index:int,outbox:="")->Control:
     var hand:Control=Hand.new();root.add_child(hand);hand.size=Vector2(1000,420)
     var spy:=ContactSpy.new();root.add_child(spy);spy.hand=hand
     hand.packed_contents=func(carton:Control):Hand.GiftCarton.packing_tray(carton,false)
-    hand.configure(id,index,"Place the item",func(zh:String,_en:String):return zh,spy)
+    hand.configure(id,index,"Place the item",func(zh:String,_en:String):return zh,spy,outbox)
     return hand
 func run()->void:
     root.unfocusable=true;root.size=Vector2i(1280,720);root.content_scale_size=Vector2i(1600,900)
     for task:Array in [["somewhere",0,"letter_fold"],["somewhere",2,"letter_seal"],
-        ["portfolio",0,"letter_wood"],["portfolio",1,"letter_postage"],["somewhere",4,"letter_slot"]]:
-        var hand:=make_hand(task[0],task[1]);var spy:ContactSpy=hand.host_sound
+        ["portfolio",0,"letter_wood"],["portfolio",1,"letter_postage"],["somewhere",4,"letter_slot"],
+        ["portfolio",2,"letter_wood","application_parcel"],["maya_private",4,"letter_slot","thanks_closed"]]:
+        var hand:=make_hand(task[0],task[1],task[3] if task.size()>3 else "");var spy:ContactSpy=hand.host_sound
         var completion:={"count":0,"at":0}
         hand.handled.connect(func():completion.count+=1;completion.at=Time.get_ticks_usec())
         hand.from_piece.pressed.emit();hand.from_piece.pressed.emit()

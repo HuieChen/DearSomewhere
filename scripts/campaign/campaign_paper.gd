@@ -1402,9 +1402,11 @@ func _sequence() -> void:
     var count := actions.size()
     var total: int = step.actions.size()
     var last_letter := event_id == "somewhere"
+    var outbox_item: String = str(step.get("outbox_item",""))
+    var outgoing := count == total and not outbox_item.is_empty()
     finish_button.hide()
     # Older saves may already have every operation recorded and be waiting for filing.
-    if count >= total and not last_letter:
+    if count >= total and not last_letter and not outgoing:
         finish_button.show()
         finish_button.text = _tr("收好邮件","File the mail")
         return
@@ -1412,6 +1414,8 @@ func _sequence() -> void:
     hand.name = "LetterHandling"
     UI.place(hand,area,Rect2(Vector2.ZERO,area.size))
     var caption: String = _tr("投进发信格","Slide into the outgoing slot") if count == total else str(_labels("actions")[count])
+    if outgoing and outbox_item in ["parcel","application_parcel"]:
+        caption = _tr("把包裹放进待运托盘","Set the parcel in the dispatch tray")
     if last_letter and count == 3: caption = _tr("写上收件人","Write the address")
     if event_id=="solmere":
         var public_letter:Dictionary = controller.journey.event("solmere").steps[0]
@@ -1425,7 +1429,7 @@ func _sequence() -> void:
             if option.id==reply_id:hand.public_signoff=_localized(option,"label")
     if event_id in ["portfolio", "dog_gift"]:
         hand.packed_contents = _packed_carton
-    hand.configure(event_id,count,caption,_tr,sound)
+    hand.configure(event_id,count,caption,_tr,sound,outbox_item if outgoing else "")
     if event_id=="cover_letter" and count==0:
         var read_draft:=UI.paper_action(area,_tr("读定稿","Read final draft"),Rect2(78,362,288,46),_toggle_cover)
         read_draft.name="ReviewCoverLetter"
@@ -1450,13 +1454,16 @@ func _sequence() -> void:
                     hand.writing_contact=ink
     hand.handled.connect(func():
         if count == total:
+            if outgoing:answer.dispatched=true
             _submit()
-            if not locked: _build()
+            if not locked:
+                if outgoing:answer.erase("dispatched")
+                _build()
             return
         var updated := actions.duplicate()
         updated.append(step.actions[count])
         answer.actions = updated
-        if updated.size() == total and not last_letter:
+        if updated.size() == total and not last_letter and outbox_item.is_empty():
             _submit()
             if locked:return
             answer.actions = actions

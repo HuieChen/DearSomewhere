@@ -858,6 +858,15 @@ func operate(journey,current:Dictionary,token:String,language:String,quarrel_cho
                         var page_rect:Rect2=preload("res://scripts/campaign/authored_mail.gd").stock_bounds(signoff.get_parent())
                         verify(page_rect.encloses(signoff.get_rect()) and signoff.get_line_count()*signoff.get_line_height()<=signoff.size.y,"the original closing fits entirely on the posted sheet")
                     await shot("town-letter")
+            if current.has("outbox_item"):
+                if not verify(journey.token()==token and node("LetterHandling")!=null,"preparing the mail leaves it on the counter"):return
+                await click("SequenceTarget")
+                verify(journey.token()==token,"an empty slot cannot send mail")
+                await click("SequenceAction")
+                await click("SequenceTarget")
+                await settle(.58)
+                var sent:Dictionary=journey.state.events[token.get_slice(":",0)].choices.get(token.get_slice(":",1),{})
+                verify(sent.get("dispatched",false)==true and journey.token()!=token,"the physical outgoing slot commits exactly this item")
         "order":
             await click("PeelStub")
             await click("Register_2")
