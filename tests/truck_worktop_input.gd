@@ -61,6 +61,13 @@ func run()->void:
 	await pointer(view,click_pan+Vector2(-38,32),"move")
 	await pointer(view,click_pan,"up")
 	check(not lens.visible and not game.session.heating,"a stray sweep neither heats nor enters the skillet")
+	var lens_frames: Array = []
+	var capture_sequence := "--capture-lens" in OS.get_cmdline_user_args()
+	var observe_lens := func():
+		if not is_instance_valid(lens) or not lens.visible: return
+		lens_frames.append([lens.scale, lens.modulate.a, lens._leaving,
+			root.get_texture().get_image() if capture_sequence else null])
+	RenderingServer.frame_post_draw.connect(observe_lens)
 	await press_at(view,click_pan)
 	await create_timer(.30).timeout
 	check(lens.visible and not game.session.heating and w.simulation_running and not w.controls_enabled,"empty pan click enters closeup without igniting it")
@@ -70,6 +77,19 @@ func run()->void:
 		await press_control(view,lens.back)
 		await create_timer(.30).timeout
 		check(not lens.visible and w.controls_enabled and w.pan.on_stove(),"return to the same physical pan")
+	RenderingServer.frame_post_draw.disconnect(observe_lens)
+	var opaque_full_frame := not lens_frames.is_empty()
+	for i in lens_frames.size():
+		var sample: Array = lens_frames[i]
+		var zoom: Vector2 = sample[0]
+		if not is_equal_approx(zoom.x, zoom.y) or zoom.x < .99999 or sample[1] < .99999:
+			opaque_full_frame = false
+		if capture_sequence:
+			print("SHOT ",i," exit=",sample[2]," alpha=",sample[1]," scale=",zoom)
+			sample[3].save_png(out.path_join("shot-%02d.png"%i))
+	check(opaque_full_frame,"every close shot covers the room with one opaque, uniform view")
+	lens_frames.clear()
+	await shot_worktop("back")
 	var lid=w.lid
 	var knob_on_lid:Vector2=frame*lid.to_global(Vector2(0,-32))
 	await pointer(view,knob_on_lid,"down")
