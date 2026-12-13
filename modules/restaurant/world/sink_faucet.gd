@@ -12,6 +12,9 @@ func _exit_tree() -> void:
 	if is_instance_valid(basin): basin.queue_free()
 # Native projected outline of the bowl, measured on the artist's 589 by 108 cutout.
 const BASIN_RECT := Rect2(207,717,405,75)
+# The contact plane lies inside the bowl. Leave room between the tap
+# and the water, and project only the lower wall behind the counter lip.
+const SINK_FLOOR_Y := 755.0
 const INTERIOR := [Vector2(190, 14), Vector2(567, 16), Vector2(486, 92), Vector2(35, 87)]
 const FLOOR := [Vector2(213, 70), Vector2(405, 72), Vector2(392, 83), Vector2(192, 81)]
 
