@@ -358,6 +358,10 @@ func remember(id:String,key:String,value:Variant)->bool:
 
 # Commit related work (e.g. a board and its undo history) in one save.
 func remember_fields(id:String,fields:Dictionary)->bool:
+    if id=="somewhere":_letter_generation+=1
+    # A direct close can happen before the delayed draft has returned.
+    # Join it before changing work, never over the newer caret or words.
+    if _letter_write!=null:_finish_letter(_letter_write)
     if not available(id) or state.events[id].done:return false
     var before:=state.duplicate(true)
     var index:=str(int(state.events[id].step))
@@ -529,6 +533,8 @@ func submit(expected_token:String,answer:Dictionary,place:String)->String:
         state.selected=""
         if id=="somewhere":state.finished=true
     state.minute=progress_minute()
+    if expected_token=="somewhere:0" and state.has("exploration"):
+        state.exploration.minute=state.minute
     if save_with_mark("step:"+expected_token):return ""
     state=before
     return last_error
@@ -800,7 +806,91 @@ func load_journey()->bool:
     last_error="旅程记录暂时无法读取，原文件已保留。"
     return false
 
+class LetterWrite:
+    var task:=-1
+    var snapshot:Dictionary
+    var message:Dictionary
+    var slot:String
+    var recovered:bool
+    var operation:String
+    var error:=""
+    var saved:=false
+    var finished:=false
+
+    func write(script:Script)->void:
+        var copy=script.new()
+        copy.state=snapshot
+        copy.path=slot
+        copy.recovered_backup=recovered
+        match operation:
+            "draft":
+                saved=copy.remember("somewhere","answer",message)
+            "send":
+                error=copy.submit("somewhere:0",message,"post_office")
+                saved=error.is_empty()
+            "land":
+                copy.state.erase("flight_pending")
+                saved=copy.save()
+        snapshot=copy.state
+        if not saved and error.is_empty():error=copy.last_error
+
+var _letter_write:LetterWrite
+var _letter_generation:=0
+
+func landing_in_progress()->bool:
+    return _letter_write!=null and _letter_write.operation=="land"
+
+# A close, checkpoint or Send may overtake a draft. The old write must
+# finish first, and only the matching generation may acknowledge it.
+func _finish_letter(job:LetterWrite)->void:
+    if job.finished:return
+    WorkerThreadPool.wait_for_task_completion(job.task)
+    job.finished=true
+    if job!=_letter_write:return
+    _letter_write=null
+    if job.slot!=path:
+        job.saved=false
+        return
+    last_error=job.error
+    if not job.saved:return
+    recovered_backup=false
+    match job.operation:
+        "draft":
+            if token()=="somewhere:0":
+                state.events.somewhere.work=job.snapshot.events.somewhere.work
+        "send":
+            state=job.snapshot
+            task_marked.emit("step:somewhere:0")
+        "land":
+            state.erase("flight_pending")
+
+func write_last_letter(tree:SceneTree,operation:String,message:Dictionary={},checkpoint:Dictionary={})->bool:
+    # A newer draft, direct save or submission supersedes any waiting draft.
+    _letter_generation+=1
+    var generation:=_letter_generation
+    while _letter_write!=null:
+        await tree.process_frame
+    if operation=="draft" and generation!=_letter_generation:return false
+    if operation=="land":
+        if not state.get("flight_pending",false):return true
+    elif token()!="somewhere:0":return false
+    var job:=LetterWrite.new()
+    job.slot=path
+    job.snapshot=state.duplicate(true)
+    job.snapshot.merge(checkpoint,true)
+    if operation=="send":job.snapshot.erase("street_checkpoint")
+    job.message=message.duplicate(true)
+    job.recovered=recovered_backup
+    job.operation=operation
+    _letter_write=job
+    job.task=WorkerThreadPool.add_task(job.write.bind(get_script()),true,"Last letter checkpoint")
+    while not job.finished and not WorkerThreadPool.is_task_completed(job.task):
+        await tree.process_frame
+    _finish_letter(job)
+    return job.saved
+
 func save()->bool:
+    if _letter_write!=null:_finish_letter(_letter_write)
     if not active():return true
     last_error=""
     var directory:=ProjectSettings.globalize_path(path.get_base_dir())

@@ -35,6 +35,7 @@ class WalkPreparation:
 	var images:Array[Image]=[]
 	var task: int
 	var uploading:=false
+	var frames_per_upload:=1
 
 static func _prepare_pose(index:int,job:WalkPreparation)->void:
 	var path:=job.paths[index]
@@ -71,16 +72,19 @@ static func queue_walk()->void:
 	_preparing=job
 	job.task=WorkerThreadPool.add_group_task(_prepare_pose.bind(job),job.paths.size(),2)
 
-static func prepare_street(tree:SceneTree)->void:
+static func prepare_street(tree:SceneTree,frames_per_upload:int=1)->void:
 	queue_walk()
 	var job:=_preparing
 	if job==null:
 		await _prepare_materials(tree)
 		return
 	if job.uploading:
+		# A street that actually needs the courier takes priority over a prefetch.
+		job.frames_per_upload=mini(job.frames_per_upload,maxi(1,frames_per_upload))
 		while _preparing==job:await tree.process_frame
 		return
 	job.uploading=true
+	job.frames_per_upload=maxi(1,frames_per_upload)
 	while not WorkerThreadPool.is_group_task_completed(job.task):
 		await tree.process_frame
 		if _preparing!=job:return
@@ -91,8 +95,11 @@ static func prepare_street(tree:SceneTree)->void:
 		if job.images[i]!=null and not _prepared_textures.has(path):
 			_store_pose(path,job.images[i])
 		job.images[i]=null
-		await tree.process_frame
-		if _preparing!=job:return
+		var elapsed:=0
+		while elapsed<job.frames_per_upload:
+			await tree.process_frame
+			if _preparing!=job:return
+			elapsed+=1
 	await _prepare_materials(tree)
 	if _preparing!=job:return
 	_walk_ready=true
