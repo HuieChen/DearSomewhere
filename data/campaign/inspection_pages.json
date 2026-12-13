@@ -562,7 +562,7 @@
     ]
   },
   "anonymous:0": {
-    "question": ["三封信都没写姓名。每个人的习惯能带你去哪儿？", "Three envelopes, no names. Where would each habit take you?"],
+    "question": ["三件待查。先核对哪一件？", "Three items on hold. Which address will you check first?"],
     "title": [
       "三封无名信",
       "Three letters without names"
@@ -575,12 +575,12 @@
           "Sorting slip · Copied from the envelopes"
         ],
         "ink": [
-          "① 傍晚带望远镜上高处看云的人\n② 收摊前把留饭放在柜台下层的人\n③ 周三下午铺蓝布、收摊前擦牌的人",
-          "1   Brings a telescope up to watch the evening clouds\n2   Saves a meal on the lower shelf at closing time\n3   Spreads a blue cloth on Wednesdays and wipes each card"
+          "01   海滨步道上层平台\n02   流动摊位　摊主收\n03   塔罗店　店主收",
+          "01   Upper landing, Coast Walk\n02   Mobile stall, attn. owner\n03   Tarot shop, attn. owner"
         ],
         "note": [
-          "三个地址，写的都是人的习惯。",
-          "Three addresses, each one written as somebody’s habit."
+          "收件人姓名未填，投递前须核实。",
+          "Recipient names missing. Verify before delivery."
         ]
       }
     ]

@@ -328,6 +328,25 @@ func sort_unsigned(index:int,destination:String="")->bool:
     state=before
     return false
 
+# Keep observations and receipts on their own envelopes. Only the two
+# pencil entries move, in one save, without selecting a different delivery.
+func exchange_unsigned_guesses(a:int,b:int)->bool:
+    if a==b or current_id()!="anonymous":return false
+    var remaining:=unsigned_remaining()
+    if a not in remaining or b not in remaining:return false
+    var progress:Dictionary=state.events.anonymous
+    var first:Dictionary=progress.work.get(str(a),{})
+    var second:Dictionary=progress.work.get(str(b),{})
+    var left:String=first.get("hypothesis","")
+    var right:String=second.get("hypothesis","")
+    if left.is_empty() or right.is_empty() or left==right:return false
+    var before:=state.duplicate(true)
+    first.hypothesis=right
+    second.hypothesis=left
+    if save():return true
+    state=before
+    return false
+
 func record_guess(destination:String)->bool:
     return remember(current_id(),"hypothesis",destination)
 

@@ -78,6 +78,7 @@ const LETTER_REFERRALS := {
 }
 # First line is Anne's question before choosing a place. The second is a
 # concrete next stop she can write down after showing the outside to someone.
+const SORTING_NOTES = preload("res://scripts/campaign/map_mail.gd").SLIPS
 const ROUND_LEADS := {
     "cici_forward:2": ["新门牌贴好了。上次见她，是在等南星按爪印的时候。","The new address is on. I last saw her while I was waiting for Star South’s paw print.",
         "社区中心的值班台旁边，南星一听见纸袋响就抬头。","Star South perks up at the rustle of a paper bag by the community center duty desk."],
@@ -95,11 +96,11 @@ const ROUND_LEADS := {
         "旧地址已经找不到了。我去树下棋摊问问老人。","The old address is gone. I’ll ask the older folks at the chess corner."],
     "blank:1": ["这个「老地方」，谁常去？","Whose regular stop could this be?",
         "我去餐车问问。老板最熟这一路的常客。","I’ll try the food truck. The cook knows the regulars on this route."],
-    "anonymous:1": ["傍晚在哪里能看清云？","Where would you go to watch the evening clouds?",
+    "anonymous:1": [SORTING_NOTES[0][0],SORTING_NOTES[0][1],
         "观景台那儿视野开阔。我带信上去看看。","There’s a clear view from the lookout. I’ll take the envelope up there."],
-    "anonymous:2": ["谁会在收摊前留一份饭？","Who keeps a meal aside at closing time?",
+    "anonymous:2": [SORTING_NOTES[1][0],SORTING_NOTES[1][1],
         "我去餐车问问收摊时剩的那份饭。","I’ll ask at the food truck about the meal set aside at closing."],
-    "anonymous:3": ["周三，谁会铺蓝布擦牌？","Who lays out a blue cloth for cards on Wednesdays?",
+    "anonymous:3": [SORTING_NOTES[2][0],SORTING_NOTES[2][1],
         "擦的是哪种牌？我想去塔罗店看看。","What sort of cards? I’ll have a look at the tarot shop."],
     "old_quarrel:1": ["谁认得旧邮戳旁的缩写？","Who might know the initials by the old postmark?",
         "二十年前的事，我先去树下棋摊打听。","Twenty years ago. I’ll start with the people at the chess corner."],
@@ -638,20 +639,10 @@ func place_carried_exterior(parent:Control,id:String,box:Rect2)->Control:
             Reconciliation.carry_forwarding_label(face,offset,native_size,ratio,routing,host.preferences.values.language=="en")
     if id=="anonymous":
         var address:Array=journey.current_step(id).get("outside",[])
-        if journey.state.events[id].choices.get("0",{}).has("first"):
+        if address.size()==2:
             const MapMail=preload("res://scripts/campaign/map_mail.gd")
             MapMail.tint_outside(face)
-            address=MapMail.ADDRESS[int(journey.state.events[id].step)-1]
-        if address.size()==2:
-            var ink:=UI.label(face,"",Rect2(offset+Vector2(60,145)*ratio,Vector2(296,82)),19,Color("302017"))
-            ink.name="OutsideAddress"
-            ink.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-            ink.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-            ink.mouse_filter=Control.MOUSE_FILTER_IGNORE
-            ink.scale=Vector2.ONE*ratio
-            ink.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-            ink.add_theme_font_override("font",preload("res://scripts/campaign/envelope_trace.gd").HAND)
-            ink.text=host._tr(address[0],address[1])
+            MapMail.address_outside(face,int(journey.state.events[id].step),host._tr(address[0],address[1]))
     var inspection:Dictionary=preload("res://data/campaign/inspection_pages.json").data.get(id+":0",{})
     var pages:Array=inspection.get("pages",[])
     if pages.is_empty() or 0 not in journey.state.events[id].choices.get("0",{}).get("seen",[]):return face
@@ -1622,9 +1613,6 @@ func round_question()->String:
         return WEDNESDAY_NOTICE[en]
     var informed:=_last_informed_witness(token,heard)
     if not informed.is_empty():return _referral_words(token,informed)[en]
-    if token.begins_with("anonymous:") and journey.state.events.anonymous.choices.get("0",{}).has("first"):
-        var clues:Array=preload("res://scripts/campaign/map_mail.gd").SLIPS
-        return clues[int(token.get_slice(":",1))-1][en]
     if token=="blank:1":
         var inspection:Dictionary=journey.state.events.blank.choices.get("0",{})
         if 0 not in inspection.get("trace_marks",[0,1]):
@@ -2294,10 +2282,11 @@ func _bag_letters(bag:Control)->void:
             var mail:=UI.texture(letter,"",Rect2(0,0,155,78));mail.texture=cut;mail.mouse_filter=Control.MOUSE_FILTER_IGNORE
         else:
             var role:=AuthoredMail.sealed_for(id)
-            if id=="mayor":
+            if id in ["mayor","anonymous"]:
                 place_carried_exterior(letter,id,Rect2(0,0,155,78))
-            else:AuthoredMail.place(letter,role,Rect2(0,0,155,78),_show_rae_ink(id))
-            if role=="ordinary_closed":UI.label(letter,label,Rect2(11,20,130,32),15,Color("4d4138"))
+            else:
+                AuthoredMail.place(letter,role,Rect2(0,0,155,78),_show_rae_ink(id))
+                if role=="ordinary_closed":UI.label(letter,label,Rect2(11,20,130,32),15,Color("4d4138"))
         letter.pressed.connect(func():
             if not journey.select(id):
                 host._show_save_problem(localized_error(journey.last_error));return
@@ -2574,9 +2563,10 @@ func _letter_history(english:bool,marks:Dictionary={})->String:
         if places.has(guess):
             lines.append(host._tr("我在地图上圈了%s。","On the map I marked %s.")%str(places[guess][int(english)]))
         if lines.is_empty():continue
-        if id=="anonymous" and progress.choices.get("0",{}).has("first"):
-            var index:=int(token.get_slice(":",1))-1
-            lines.push_front(preload("res://scripts/campaign/map_mail.gd").ADDRESS[index][int(english)])
+        if id=="anonymous":
+            var index:=int(token.get_slice(":",1))
+            var address:String=journey.event(id).steps[index].outside[int(english)]
+            lines.push_front("%02d   %s"%[index,address])
         if not sections.has(id):sections[id]=[]
         sections[id].append_array(lines)
     for token:String in State.DELIVERY_MILESTONES:
