@@ -73,11 +73,12 @@ func enter() -> void:
 	show()
 	set_process(true)
 	_process(0.0)
-	modulate.a = 0.0
-	scale = Vector2.ONE*.98
-	_transition = create_tween().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	_transition.tween_property(self,"modulate:a",1.0,.15)
-	_transition.tween_property(self,"scale",Vector2.ONE,.20)
+	# Keep the room completely behind the new shot. A crossfade would put
+	# the guest in the pan and briefly expose two competing stove dials.
+	# A little overscan keeps the frame covered throughout the settle.
+	scale = Vector2.ONE*1.024
+	_transition = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_transition.tween_property(self,"scale",Vector2.ONE,.18)
 
 func stop_gesture() -> void:
 	_last = Vector2.INF
@@ -93,7 +94,7 @@ func leave(immediate := false) -> void:
 		_finish()
 		return
 	_transition = create_tween()
-	_transition.tween_property(self,"modulate:a",0.0,.14).set_trans(Tween.TRANS_SINE)
+	_transition.tween_property(self,"scale",Vector2.ONE*1.018,.105).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
 	_transition.tween_callback(_finish)
 
 func _finish() -> void:
