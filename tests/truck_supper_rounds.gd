@@ -478,19 +478,67 @@ func stir() -> bool:
 	report["stirred"]=contacts
 	return require(contacts>0 and not spatula.active,"actual food contact then release utensil")
 
+func inspect_pan() -> bool:
+	var lens = game.pan_closeup
+	var pan_id: int = pan.rigid.get_instance_id()
+	var before: int = game.session.dish.size()
+	var wall: Vector2 = pan.point(Vector2(810,646))
+	for kind in ["move","down","up"]: await act(wall,kind)
+	await pause(.37)
+	if not require(lens.visible and w.simulation_running and not w.controls_enabled,"click the pan wall after releasing the last ingredient"): return false
+	check(lens.pieces.size()==released.size(),"same physical pieces in closeup")
+	check(not game.session.heating,"looking at the pan never changes the heat")
+	await capture_pan("11-near-raw")
+	var dial_point: Vector2 = lens.knob.get_global_transform_with_canvas()*(lens.knob.CENTER+Vector2.UP.rotated(lens.knob.DETENTS[2])*32.0)
+	for kind in ["move","down","up"]: await pointer(kitchen_view,dial_point,kind)
+	await pause(.3)
+	if not require(game.session.heating and game.session.heat_level=="medium","closeup uses the actual heat detents"): return false
+	if not lens.pieces.is_empty():
+		var part = lens.pieces.values()[0]
+		var p: Vector2=part.art.position
+		var previous: float=part.body.get_meta("thermal",{}).get("stir_work",0.0)
+		await pointer(kitchen_view,p-Vector2(42,0),"down")
+		for i in 15: await pointer(kitchen_view,p+Vector2(6*i-42,7*sin(i*.22)),"move")
+		await capture_pan("11-near-stir")
+		await pointer(kitchen_view,p+Vector2(42,0),"up")
+		check(part.body.get_meta("thermal",{}).get("stir_work",0.0)>previous,"sweep stirs a real piece")
+	await pause(.3)
+	var key := InputEventKey.new()
+	key.pressed=true
+	key.keycode=KEY_ESCAPE
+	root.push_input(key)
+	await pause(.42)
+	return require(not lens.visible and w.controls_enabled and pan.rigid.get_instance_id()==pan_id and game.session.heating and game.session.dish.size()==before,"Esc returns to the same live heat and batch")
+
 func cook() -> bool:
 	stage("heat")
-	await dial(2)
+	if not await inspect_pan(): return false
 	if not require(game.session.heating and game.session.heat_level=="medium","dial under the painted stove"): return false
 	await capture_pan("12-heat")
 	if variant_id in [1,2,3,4] and not await stir():return false
 	var elapsed := 0.0
 	while elapsed < 72:
-		if int(game.session.plate().raw_count)==0 and elapsed>=2.0:break
+		# Carrots are allowed raw. To inspect a cooked slice, wait for heat
+		# to reach its own core as well as satisfying the order evaluator.
+		var through: bool = game.session.dish.all(func(item): return item.get("thermal",{}).get("cooked",0.0)>=.99)
+		if int(game.session.plate().raw_count)==0 and elapsed>=2.0 and through:break
 		await pause(.5)
 		elapsed += .5
 		if fmod(elapsed,10.0)==0: print("HEAT ",elapsed," ",game.session.plate().raw_count," ",pan.water_ml)
 	report["heat_seconds"] = elapsed
+	if game.session.heating:
+		for kind in ["move","down","up"]: await act(pan.point(Vector2(810,646)),kind)
+		await pause(.4)
+		if not require(game.pan_closeup.visible,"reopen closeup to see cooked meal"): return false
+		await capture_pan("12-near-cooked")
+		for record in game.pan_closeup.pieces.values():
+			var def: Dictionary=record.body.get_meta("definition")
+			var actual: Vector2=record.body.get_meta("thermal_shape",Vector2.ONE)
+			var expected: Vector2=preload("res://modules/restaurant/domain/food_thermal.gd").shape(record.art.thermal,def)
+			print("COOKED ",def.id," dose=",record.art.thermal.cooked," collision=",actual," expected=",expected)
+			check(record.art.thermal.cooked>=.99 and actual.y<.98 and actual.distance_to(expected)<.026,"cooked art and collision both change")
+		await press_control(kitchen_view,game.pan_closeup.back)
+		await pause(.3)
 	await dial(0)
 	await capture_pan("13-cooked")
 	if not require(not game.session.heating and int(game.session.plate().raw_count)==0, "cooked and dial off"): return false

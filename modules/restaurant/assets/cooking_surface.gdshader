@@ -46,7 +46,10 @@ void fragment() {
 		done = source.rgb * vec3(0.77, 0.83, 0.51) + luminance * vec3(0.11, 0.065, 0.027);
 	} else if (food_profile == 5) {
 		// Roots keep their pigment. Cooked faces lose the bright raw grain.
-		done = mix(source.rgb * vec3(0.94, 0.78, 0.61), vec3(luminance * 1.23, luminance * 0.87, luminance * 0.48), 0.24);
+		done = mix(source.rgb * vec3(0.87, 0.65, 0.47), vec3(luminance * 1.30, luminance * 0.83, luminance * 0.39), 0.35);
+		// Carrot tops wilt to olive while the root keeps its amber flesh.
+		float leaf = smoothstep(-0.06,0.06,source.g-source.r) * smoothstep(0.07,0.24,source.g-source.b);
+		done = mix(done, vec3(0.37,0.36,0.13)*(0.45+luminance*0.72),leaf);
 	} else {
 		done = source.rgb * vec3(1.02, 0.89, 0.70);
 	}
@@ -56,7 +59,10 @@ void fragment() {
 	float toast = smoothstep(0.2, 0.8, contact_patch(UV * 12.0));
 	if (food_profile >= 3) {
 		float glaze = smoothstep(0.45, 0.85, contact_patch(UV * vec2(16.0, 29.0)));
-		pigment += vec3(0.13, 0.105, 0.06) * cooked * softened * retained_moisture * glaze;
+		float wet = cooked * retained_moisture * (0.35+softened);
+		// Moist highlights follow the food UV, including after lifting and plating.
+		float sheen = smoothstep(0.56,0.81,contact_patch(UV*vec2(7.0,31.0)+vec2(12.0,-4.0)));
+		pigment += vec3(0.22,0.17,0.095)*wet*(0.30*glaze+0.46*sheen);
 	}
 	pigment = mix(pigment, pigment * vec3(0.57, 0.34, 0.16), browned * (0.3 + 0.5 * toast));
 	pigment = mix(pigment, vec3(0.12, 0.09, 0.065) * (0.65 + luminance * 0.4), charred * (0.6 + 0.4 * toast));

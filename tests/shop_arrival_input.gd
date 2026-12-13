@@ -150,8 +150,8 @@ func visit(day:int,place:String,minute:int)->void:
 			await click(room.fridge_entry,view)
 			await create_timer(.65).timeout
 			verify(room.station=="fridge" and is_equal_approx(guest.position.y-painting.position.y,offset),"guest stays at the sill when the fridge opens")
-			verify(is_equal_approx(soap.position.y+soap.pivot_offset.y,1181.0*.625),"soap rests at the original basin in storage")
-			verify(is_equal_approx(ribbon.position.y+ribbon.pivot_offset.y,732.0),"ribbon rests in the tray in storage")
+			verify(soap.position.is_equal_approx(worktop_soap) and room.table.visible,"soap stays by the working basin while the door opens")
+			verify(ribbon.position.is_equal_approx(worktop_ribbon) and view.kitchen.world.visible,"tray and physical counter stay put beside the open fridge")
 			await snap("storage")
 			key(KEY_ESCAPE)
 			await create_timer(.65).timeout
