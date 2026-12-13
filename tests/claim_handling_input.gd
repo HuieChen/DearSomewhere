@@ -27,7 +27,7 @@ func run()->void:
     if "--map-only" not in args:
         await _trial("theo")
         await _trial("radio")
-    await _map_trial()
+    if "--claims-only" not in args:await _map_trial()
     print("HANDLING_WINDOW ",root.size," before=",baseline," simulated=1")
     print("TAG_HANDLING checks=%d failures=%d"%[checks,errors.size()])
     host.sound.shutdown()
@@ -90,6 +90,9 @@ func _trial(id:String)->void:
     await settle(.42)
     var desk=node("ClaimPickup")
     if not verify(is_instance_valid(desk),"counter desk "+id):return
+    verify(not desk.bag.visible and node("ClaimGoal").text==Claims.TITLE[id][int(english)],"show the request first and keep the bag away")
+    verify(desk.bag.get_global_rect().end.y<=820 and not desk.bag.get_global_rect().intersects(node("ComparisonSlip").get_global_rect()),"bag rests inside the desktop below tools")
+    await shot(id+"-start")
     var slip:=node("ClaimText") as RichTextLabel
     verify(slip.text.replace("\n","")==desk.register.reference[2+int(english)],"claim preserves the authored words")
     verify(slip.get_content_height()<=slip.size.y,"read the whole slip at once")
@@ -209,15 +212,17 @@ func _trial(id:String)->void:
     node(first).grab_focus()
     await key(KEY_DELETE)
     verify(desk.pair[0]=="","keyboard can remove the same ticket")
-    for i in keys.size()-1:
+    for i in keys.size():
         var spot:=_mid("LedgerMatch%d"%i)+Vector2(252,0)
         if i==1:await slide_on_desk(_mid("Choice_"+str(keys[i])),spot)
         else:await slide_on_desk(spot,_mid("Choice_"+str(keys[i])))
-    verify(desk.pair==keys,"alternate both drag directions including the last-by-elimination")
+        verify(node("Choice_"+str(keys[i])).get_node("Face").modulate.a==1.0,"no residual translucency")
+        if i<keys.size()-1:verify(not desk.bag.visible and "" in desk.pair,"pack only after the last manual tag")
+    verify(desk.pair==keys and desk.bag.visible,"alternate both drag directions, pack after last tag")
     await shot(id+"-ready")
     var last:=_mid("Choice_"+str(keys.back()))
     await _right(last)
-    verify(desk.pair.back()=="" and desk.pair[0]==keys[0],"undo the inferred row without losing the first")
+    verify(not desk.bag.visible and desk.pair.back()=="" and desk.pair[0]==keys[0],"undo the last row without losing the first")
     await slide_on_desk(_mid("LedgerMatch%d"%(keys.size()-1))+Vector2(253,0),last)
     verify(desk.pair==keys and j.token()==id+":1","retry without a hidden advance")
     await click("CampaignClose")
@@ -225,7 +230,7 @@ func _trial(id:String)->void:
     host.campaign.open_current()
     await settle(.45)
     desk=node("ClaimPickup")
-    if not verify(is_instance_valid(desk) and desk.pair==keys,"reopen with the full mapping"):return
+    if not verify(is_instance_valid(desk) and desk.pair==keys and desk.bag.visible,"reopen with the full mapping"):return
     await slide_on_desk(_mid("Choice_"+str(j.event(id).steps[2].correct)),_mid("PickupBag"))
     await settle(.32)
     verify(j.load_journey() and j.token()==id+":3","same final bag and handoff")

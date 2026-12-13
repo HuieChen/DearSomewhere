@@ -129,17 +129,21 @@ func _claims(id:String)->void:
     verify(j.token()==token and not j.state.events[id].choices.has("1"),"the correct piece alone is insufficient")
     var first:String=wrong[1]
     var second:String=right if id=="theo" else wrong[0]
-    var tested:=[second,first] if id=="theo" else [second,first,"Choice_ea17"]
+    var tested:=[second,first,"Choice_b"] if id=="theo" else [second,first,"Choice_wb17","Choice_ea17"]
     for pos in tested.size():
         var source:=node(tested[pos])
-        var tag:=node("LedgerMatch%d"%(3 if pos==2 else pos))
+        var tag:=node("LedgerMatch%d"%pos)
         if english:
             source.grab_focus()
             await key(KEY_ENTER)
             tag.grab_focus()
             await key(KEY_ENTER)
         else:await slide_on_desk(source.get_global_rect().get_center(),tag.get_global_rect().get_center())
-    verify("" not in station.pair and station.pair!=station.Book.LINK[id],"last tag assigned by elimination, including a bad hypothesis")
+        verify(is_equal_approx(source.get_node("Face").modulate.a,1.0),"after dropping, the real object regains its ink")
+        if pos==tested.size()-2:verify(station.pair.count("")==1 and not bag.visible,"let the player place the last ticket")
+    verify("" not in station.pair and station.pair!=station.Book.LINK[id],"full incorrect hypothesis")
+    verify(not bag.visible and station.conflict_row>=0 and not station.caption.text.is_empty(),"show the contradiction before asking for a deposit")
+    verify(station.caption.get_line_count()*station.caption.get_line_height()<=station.caption.size.y,"the repair instruction fits")
     await slide_on_desk(node(right).get_global_rect().get_center(),bag.get_global_rect().get_center())
     verify(j.token()==token and not node("ClaimFeedback").text.is_empty(),"the actual contradiction stays in view")
     await shot(id+"-contradiction")
@@ -149,11 +153,14 @@ func _claims(id:String)->void:
     await settle(.4)
     station=node("ClaimPickup")
     if not verify(is_instance_valid(station),"restore loose tags"):return
+    verify(not station.bag.visible and station.conflict_row>=0,"on resume, keep the clue rather than inviting a deposit")
     verify(station.lanes==beginning,"same order on resume")
     verify(station.pair[1]==node(first).get_meta("claim"),"a guess is saved without committing the answer")
     bag=node("PickupBag")
     await slide_on_desk(node(first).get_global_rect().get_center(),node("LedgerMatch0").get_global_rect().get_center())
     verify(station.pair==station.Book.LINK[id],"swap two mistaken labels without a reset")
+    verify(bag.visible and station.conflict_row==-1,"bring out the bag only after all slips agree")
+    await shot(id+"-pack-now")
     original=FileAccess.get_file_as_bytes(j.path)
     if id=="radio":wrong.append("Choice_ea17")
     for item in wrong:

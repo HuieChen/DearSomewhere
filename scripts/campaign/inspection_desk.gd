@@ -446,6 +446,13 @@ func _paper(record: Dictionary) -> void:
             heading.position.y=31
             heading.size=Vector2(407,39)
             heading.add_theme_color_override("font_color",INK)
+        if record.get("at_shelf",false):
+            heading.name="ClaimGoal"
+            heading.position=Vector2(55,23)
+            heading.size=Vector2(504,53)
+            heading.add_theme_color_override("font_color",Color("325d55"))
+            heading.add_theme_font_size_override("font_size",26 if english else 30)
+            heading.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
         if record.has("rows"):
             _ledger(sheet, record)
         elif record.has("display_goods"):
