@@ -39,16 +39,28 @@ class Piece extends Transfer.Source:
         if _can_drop_data(point,data):
             station._land_tag(data.index,self)
 
+    var tapped_ticket:=-1
+
+    func _ticket_at(at:Vector2)->int:
+        if station.register==null:return -1
+        var tag:=get_node("Face/ClaimTag") as Control
+        if not tag.visible:return -1
+        var grip_area:=tag.get_global_rect().grow(3.0)
+        grip_area.size.y+=maxf(0.0,-tag.get_parent().position.y)
+        if not grip_area.has_point(get_global_transform()*at):return -1
+        return station.pair.find(get_meta("claim"))
+
+    func _gui_input(event:InputEvent)->void:
+        if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.pressed:
+            tapped_ticket=_ticket_at(event.position)
+
     func _get_drag_data(at:Vector2)->Variant:
+        tapped_ticket=-1
         if station.register!=null:
             if station.register.pencilling:station.register._toggle_pencil()
             if station.register.lens.visible:station.register._return_lens()
-            var tag:=get_node("Face/ClaimTag") as Control
-            var grip_area:=tag.get_global_rect().grow(3.0)
-            grip_area.size.y+=maxf(0.0,-tag.get_parent().position.y)
-            if tag.visible and grip_area.has_point(get_global_transform()*at):
-                var row:int=station.pair.find(get_meta("claim"))
-                if row>=0:return station._lift_tag(station.tabs[row],at,self)
+            var row:=_ticket_at(at)
+            if row>=0:return station._lift_tag(station.tabs[row],at,self)
         grip=at
         Held.lift(self,at,true)
         picked.emit()
@@ -329,6 +341,17 @@ func _item(i:int)->void:
         if register!=null and active_tag>=0:
             _tie(active_tag,source)
             return
+        if register!=null and pressed_by_mouse and source.tapped_ticket>=0:
+            # Tap the paper tag, then a second piece, to exchange labels.
+            # This is the same selection as tapping its ledger line.
+            active_tag=source.tapped_ticket
+            source.tapped_ticket=-1
+            chosen=null
+            _refresh()
+            _look(active_tag)
+            _idle_caption()
+            paper.sound.play("paper",-5.0)
+            return
         if register!=null and not envelopes:
             var parcel=face.get_node("Parcel")
             parcel.turn()
@@ -414,6 +437,11 @@ func _put_away(item:Transfer.Source)->void:
         var conflict:=Book.conflict(paper.event_id,pair,locale)
         if not conflict.is_empty():
             caption.text=conflict
+            # The bag rejected the matching, not the post. Give the tickets
+            # a small lift without identifying a correct pairing.
+            var pending:=pair.has("")
+            for ticket in (loose if pending else face_tags):
+                if ticket.visible:_settle_ticket(ticket,true)
             chosen=null
             return
     if id!=str(order.correct):
@@ -531,7 +559,9 @@ func _refresh()->void:
         var tag:=face_tags[index]
         tag.visible=selected!=-1
         tag.modulate.a=.32 if selected>=0 and dragging_tag==selected else 1.0
-        if tag.visible:tag.text=Book.NAMES[paper.event_id][selected][locale]
+        if tag.visible:
+            tag.text=Book.NAMES[paper.event_id][selected][locale]
+            tag.position.x=(149.0 if envelopes else 62.0)-(11.0 if active_tag==selected else 0.0)
     for i in tabs.size():
         tabs[i].queue_redraw()
         loose[i].visible=pair[i]==""
@@ -544,15 +574,18 @@ func _refresh()->void:
                 clue_tags[i].text=[["左","Left"],["中","Middle"],["右","Right"]][col][locale] if envelopes else [["左","Left"],["左中","Mid-L"],["右中","Mid-R"],["右","Right"]][col][locale]
         tabs[i].accessibility_description=clue_tags[i].text
 
-func _settle_ticket(tag:Control)->void:
+func _settle_ticket(tag:Control,recheck:=false)->void:
     # A quick second swap must start from the resting position, not the
     # preceding animation's offset.
     var old:Tween=tag.get_meta("fall") if tag.has_meta("fall") else null
     if old and old.is_valid():old.kill()
     if not tag.has_meta("rest_y"):tag.set_meta("rest_y",tag.position.y)
     var rest:float=tag.get_meta("rest_y")
-    tag.position.y=rest-8.0
     var motion:=tag.create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+    # On a carton the tag hangs below the shelf number. Leave the ink clear.
+    var hangs:=not envelopes and tag in face_tags
+    if recheck:motion.tween_property(tag,"position:y",rest+(5.0 if hangs else -10.0),.12)
+    else:tag.position.y=rest+(4.0 if hangs else -8.0)
     motion.tween_property(tag,"position:y",rest,.13)
     tag.set_meta("fall",motion)
 
