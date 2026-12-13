@@ -578,7 +578,7 @@ func play_one_visit(language:String,quarrel_choice:String,check_map:bool,toured:
         await click("CampaignSleep");await wait_ready()
         if not verify(int(journey.state.day)==day+1,"bed moves to next day"):return false
         if day==4:verify("Rest" in preload("res://scripts/campaign/heirloom_words.gd").read(journey).words,"fourth-night pillow slip persists with sleeping")
-        if not verify(node("OpeningMossnerBubble")!=null and node("ReadDialogue")==null,"day %d waits for Mossner at the counter"%(day+1)):quit(1);return
+        if not verify(node("OpeningMossnerBubble")!=null and node("ReadDialogue")==null,"day %d waits for Mossner at the counter"%(day+1)):return false
         await click("OpeningMossnerBubble")
         for speech in 24:
             if node("CampaignConversation")==null:break
