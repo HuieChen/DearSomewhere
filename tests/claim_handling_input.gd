@@ -84,6 +84,39 @@ func _right(at:Vector2)->void:
 func _mid(id:String)->Vector2:
     return node(id).get_global_rect().get_center()
 
+func _rests(source:Control,where:String)->void:
+    var face:=source.get_node("Face") as Control
+    verify(not source.get("in_transit") and is_equal_approx(face.modulate.a,1.0),where+" - opaque, no stale drag")
+    verify(node("HeldPost")==null,where+" - no carried copy")
+
+func _try_each(id:String,desk:Control)->void:
+    var snapshot:=FileAccess.get_file_as_bytes(j.path)
+    var bag_at:=desk.bag.get_global_rect().get_center()
+    for piece in desk.pieces:
+        var origin:Vector2=piece.get_global_rect().get_center()
+        await _hold(origin,bag_at)
+        var grip:=node("HeldPost")
+        if not verify(is_instance_valid(grip),"pick up "+piece.name):return
+        verify(piece.in_transit and is_equal_approx(grip.get_child(0).modulate.a,1.0),"one full-colour copy in hand")
+        await _mouse(bag_at,false)
+        await settle(.24)
+        _rests(piece,id+" bag rejection "+piece.name)
+        verify(snapshot==FileAccess.get_file_as_bytes(j.path) and j.token()==id+":1","no progress from a premature drop")
+    await shot(id+"-all-rejected")
+    var source=desk.pieces[0]
+    var start:=_mid(source.name)
+    var gap:=Vector2(1050,486)
+    await _hold(start,gap)
+    await _mouse(gap,false)
+    await settle(.18)
+    _rests(source,id+" missed drop")
+    await _hold(start,bag_at)
+    await key(KEY_ESCAPE)
+    await _mouse(bag_at,false)
+    await settle(.24)
+    _rests(source,id+" Escape")
+    verify(desk.chosen==null and snapshot==FileAccess.get_file_as_bytes(j.path),"cancel never consumes the piece")
+
 func _trial(id:String)->void:
     await _at_counter(id,1)
     host.campaign.open_current()
@@ -93,6 +126,7 @@ func _trial(id:String)->void:
     verify(not desk.bag.visible and node("ClaimGoal").text==Claims.TITLE[id][int(english)],"show the request first and keep the bag away")
     verify(desk.bag.get_global_rect().end.y<=820 and not desk.bag.get_global_rect().intersects(node("ComparisonSlip").get_global_rect()),"bag rests inside the desktop below tools")
     await shot(id+"-start")
+    if not baseline:await _try_each(id,desk)
     var slip:=node("ClaimText") as RichTextLabel
     verify(slip.text.replace("\n","")==desk.register.reference[2+int(english)],"claim preserves the authored words")
     verify(slip.get_content_height()<=slip.size.y,"read the whole slip at once")
@@ -219,6 +253,31 @@ func _trial(id:String)->void:
         verify(node("Choice_"+str(keys[i])).get_node("Face").modulate.a==1.0,"no residual translucency")
         if i<keys.size()-1:verify(not desk.bag.visible and "" in desk.pair,"pack only after the last manual tag")
     verify(desk.pair==keys and desk.bag.visible,"alternate both drag directions, pack after last tag")
+    _rests(node(second),id+" ledger accepted a piece")
+    # A player who doesn't drag can pick the attached paper, not just the
+    # corresponding row. Try to bag a mistaken swap, then repair it in place.
+    var before_turns:Array=host.modal.answer.get("turned",[]).duplicate()
+    var tap_pos:=label.get_global_rect().get_center()
+    await click_at(tap_pos)
+    verify(desk.active_tag==0 and desk.chosen==null,"lift the attached ticket by itself")
+    verify(host.modal.answer.get("turned",[])==before_turns,"touching paper cannot flip a parcel")
+    await key(KEY_ESCAPE)
+    if not verify(is_instance_valid(desk) and desk.active_tag<0 and desk.pair==keys,"Escape keeps the previous matching"):return
+    await click_at(label.get_global_rect().get_center())
+    await click_at(_mid(second))
+    verify(desk.pair[0]==keys[1] and desk.pair[1]==keys[0],"tap to exchange two tickets")
+    verify(not desk.bag.visible and desk.conflict_row>=0 and not node("ClaimFeedback").text.is_empty(),"a contradiction points to a clue as soon as the last ticket lands")
+    old=FileAccess.get_file_as_bytes(j.path)
+    await slide_on_desk(_mid(first),_mid("PickupBag"))
+    await settle(.32)
+    if not verify(is_instance_valid(desk) and j.token()==id+":1" and old==FileAccess.get_file_as_bytes(j.path),"incorrect match survives a rejected bag"):return
+    _rests(node(first),id+" tried wrong matching")
+    verify(not node("ClaimFeedback").text.is_empty(),"conflict remains on paper")
+    await shot(id+"-mismatch")
+    await click_at(moved.get_global_rect().get_center())
+    await click_at(_mid(first))
+    verify(desk.pair==keys,"repair with two taps, no extra page")
+    verify(host.modal.answer.get("turned",[])==before_turns,"no unintended box turns during repair")
     await shot(id+"-ready")
     var last:=_mid("Choice_"+str(keys.back()))
     await _right(last)
@@ -283,6 +342,8 @@ func _map_trial()->void:
     await _mouse(last_point,false)
     await settle(.25)
     if not verify(node("MapEnvelope1")!=null and old==FileAccess.get_file_as_bytes(j.path),"cancel a map drag"):return
+    _rests(node("MapEnvelope1"),"return from a map preview")
+    await shot("map-cancelled")
     verify(node("HeldPost")==null,"no letter left on the map after cancel")
     # The fountain name overlaps the community roof. Repeat the exact
     # transition with a release, then return in the opposite direction.

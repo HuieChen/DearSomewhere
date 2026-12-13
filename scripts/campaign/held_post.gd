@@ -11,12 +11,13 @@ static func place(surface:Control,art:Control,origin:Vector2)->Control:
     grip.add_child(art)
     return grip
 
+const Transfer=preload("res://scripts/campaign/postal_object_transfer.gd")
 const CARRY_SCALE:=.52
 
 static func offset_for(dimensions:Vector2)->Vector2:
     return Vector2(8,-9)-dimensions*CARRY_SCALE
 
-static func lift(source:Control,at:Vector2,clear_tip:bool)->void:
+static func lift(source:Transfer.Source,at:Vector2,clear_tip:bool)->void:
     var sheet:Control=source.get_node("Face")
     var print_copy:=sheet.duplicate(0) as Control
     print_copy.position-=at
@@ -26,6 +27,9 @@ static func lift(source:Control,at:Vector2,clear_tip:bool)->void:
         var rise:=grip.create_tween().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
         rise.tween_property(print_copy,"scale",Vector2.ONE*CARRY_SCALE,.12)
         rise.tween_property(print_copy,"position",offset_for(print_copy.size),.12)
+    # The routed preview bypasses Source._get_drag_data. Enrol only this
+    # source in its normal release/cancel cleanup, including a rejected bag.
+    source.in_transit=true
     sheet.modulate.a=.32
 
 func _input(event:InputEvent)->void:
