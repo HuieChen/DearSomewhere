@@ -46,6 +46,8 @@ var hint_label: Label
 var _hud_elapsed := 0.0
 var _fire_buttons: Dictionary = {}
 var _stove_knob: Control
+var pan_closeup: Control
+var _cut_to_dish: Tween
 var _stove_caption: Label
 var _clear_action: Button
 var _truck_cleanup: Control
@@ -186,6 +188,10 @@ func _ready() -> void :
 		room_layer.layer=-2
 		add_child(room_layer)
 		room_layer.add_child(truck_room)
+		pan_closeup = preload("res://modules/restaurant/ui/pan_closeup.gd").new()
+		pan_closeup.game = self
+		layer.add_child(pan_closeup)
+		layer.move_child(pan_closeup, modal.get_index())
 		world._backdrop.hide()
 		_order_paper.hide()
 		_started = true
@@ -199,15 +205,26 @@ func _ready() -> void :
 		world.set_controls_enabled(false)
 		_show_intro()
 
-func set_truck_storage_view(open:bool) -> void:
-	if open:
+func set_truck_storage_view(open:bool, refrigerator := false) -> void:
+	# Only the refrigerator door swings into the foreground. The uncovered
+	# part of the counter keeps its live tools, food, rack and running water.
+	if open and refrigerator:
+		truck_room.fridge.reparent(layer,false)
+		layer.move_child(truck_room.fridge,modal.get_index())
+		for tab in [truck_room.back,truck_room.stock_entry,truck_room.stock_name]:
+			tab.reparent(truck_room.fridge,false)
+	elif open:
 		# Above world and HUD, below the order/pause paper.
 		if truck_room.get_parent()!=layer:truck_room.reparent(layer,false);layer.move_child(truck_room,modal.get_index())
 	else:
+		if truck_room.fridge.get_parent()==layer:
+			truck_room.fridge.reparent(truck_room,false)
+			for tab in [truck_room.back,truck_room.stock_entry,truck_room.stock_name]:
+				tab.reparent(truck_room,false)
 		if truck_room.get_parent()==layer:truck_room.reparent(get_node("TruckRoomLayer"),false)
 		get_node("TruckRoomLayer").layer=-2
 	hud.visible=not open
-	world.visible=not open
+	world.visible=not open or refrigerator
 	world._backdrop.hide()
 
 func _exit_tree() -> void :
@@ -255,6 +272,15 @@ func _process(delta: float) -> void :
 func _unhandled_input(event: InputEvent) -> void :
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.ctrl_pressed or event.alt_pressed or event.meta_pressed: return
+		if is_instance_valid(pan_closeup) and pan_closeup.visible:
+			if event.keycode in [KEY_ESCAPE, KEY_V] and not (event.keycode == KEY_ESCAPE and context.get("host_handles_escape",false)):
+				pan_closeup.leave()
+			get_viewport().set_input_as_handled()
+			return
+		if not modal.visible and event.keycode == KEY_V and is_instance_valid(pan_closeup):
+			pan_closeup.enter()
+			get_viewport().set_input_as_handled()
+			return
 		if modal.visible and _modal_kind == "recipe" and event.keycode in [KEY_LEFT, KEY_RIGHT]:
 			_turn_recipe(-1 if event.keycode == KEY_LEFT else 1)
 			get_viewport().set_input_as_handled()
@@ -278,6 +304,10 @@ func _unhandled_input(event: InputEvent) -> void :
 
 func release_pointer_gesture(keep_placement := false) -> bool:
 	if modal.visible: return false
+	if is_instance_valid(pan_closeup) and pan_closeup.visible:
+		if keep_placement: pan_closeup.stop_gesture()
+		else: pan_closeup.leave()
+		return true
 	if is_instance_valid(_truck_cleanup) and _truck_cleanup.cancel(): return true
 	if is_instance_valid(truck_room) and is_instance_valid(truck_room.pending_slot):
 		truck_room.pending_slot = null
@@ -377,7 +407,7 @@ func _build_ui() -> void :
 			if world._pending_drop: return
 			if is_instance_valid(world._held): world.discard_held()
 			else: _interact("trash"), 208)
-	_clear_action.position = Vector2(minf(1352, 1572.0 - _clear_action.custom_minimum_size.x), 853 if context.get("food_truck", false) else 832)
+	_clear_action.position = Vector2(minf(1352, 1572.0 - _clear_action.custom_minimum_size.x), 841 if context.get("food_truck", false) else 832)
 	if context.get("food_truck", false):
 		_order_paper = make_truck_note(hud, Rect2(1300, 20, 211, 237), 5)
 	else:
@@ -401,7 +431,7 @@ func _build_ui() -> void :
 		_stove_knob.english = context.get("locale", "zh") == "en"
 		_stove_knob.heat_selected.connect(_change_heat)
 		hud.add_child(_stove_knob)
-		_stove_caption = UI.label(hud, "", Rect2(1124,853,214,44), 26, DARK)
+		_stove_caption = UI.label(hud, "", Rect2(1124,841,214,44), 26, DARK)
 		_stove_caption.name = "StoveSetting"
 		_stove_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_stove_caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -426,7 +456,7 @@ func _build_ui() -> void :
 		hud.add_child(heat_guide)
 	var dock: = HBoxContainer.new()
 	dock.name = "KitchenActionDock"
-	dock.position = Vector2(48, 853)
+	dock.position = Vector2(48, 841 if context.get("food_truck",false) else 853)
 	dock.add_theme_constant_override("separation", 12)
 	hud.add_child(dock)
 	_dock_button(dock, "食材柜", _show_pantry, 141)
@@ -444,12 +474,13 @@ func _build_ui() -> void :
 		UI.contain_caption(caption)
 		if context.get("food_truck",false):
 			caption.add_theme_font_size_override("font_size",31)
-			caption.position.y=779
+			caption.position.y=786
 			instruction_bar.position.y=caption.position.y
 			caption.size.y=53
 			instruction_bar.size.y=53
-			caption.position.x=240
-			caption.size.x=1110
+			# Keep the flame dial clear even with a full-width English hint.
+			caption.position.x=42
+			caption.size.x=1100
 	_build_recipe_guide()
 	# Flood water crosses the whole screen, including shelves and HUD. Modals
 	# added afterwards remain legible above it, and input still reaches controls.
@@ -584,6 +615,7 @@ func _row(parent: Node) -> HBoxContainer:
 	return row
 
 func _open_modal(kind: String, title: String, width: float = 800, translate_title := true) -> void :
+	if is_instance_valid(pan_closeup) and pan_closeup.visible: pan_closeup.leave(true)
 	if is_instance_valid(_truck_cleanup): _truck_cleanup.cancel()
 	_clear_guest_conversation()
 	var old_counter := modal.get_node_or_null("PlatingCounter")
@@ -599,8 +631,17 @@ func _open_modal(kind: String, title: String, width: float = 800, translate_titl
 		modal_body.remove_child(child)
 		child.queue_free()
 	if kind != "recipe": _recipe_turning = false
+	var arriving := kind in ["plating","dish_showcase"] and kind != _modal_kind
 	_modal_kind = kind
 	modal.visible = true
+	if _cut_to_dish: _cut_to_dish.kill()
+	modal.modulate.a = 1.0
+	if is_instance_valid(truck_room) and arriving:
+		# Fade the new shot in without moving the food, controls or cursor.
+		# Reopening a tab within the plate never replays the transition.
+		modal.modulate.a = .08
+		_cut_to_dish = create_tween().set_trans(Tween.TRANS_SINE)
+		_cut_to_dish.tween_property(modal,"modulate:a",1.0,.16)
 	if is_instance_valid(_guide_bar): _guide_bar.visible = false
 	modal_panel.clip_contents = kind == "result"
 	modal_panel.position = Vector2((1600.0 - width) / 2.0, 80)
@@ -847,12 +888,16 @@ func make_truck_note(parent: Control, bounds: Rect2, visible_lines: int) -> Cont
 
 func _focus(title: String, hint: String) -> void :
 	_hover_caption = _word(title) if not title.is_empty() else ""
+	if title == "平底锅" and is_instance_valid(pan_closeup) and world.pan.on_stove() and not world.plated:
+		_hover_caption = "Look in the pan" if pan_closeup.english else "看看锅里"
 	hint_label.accessibility_description = _word(hint) if not hint.is_empty() else ""
 
 func _sync_footer() -> void:
 	if not is_instance_valid(_guide_bar) or not is_instance_valid(modal): return
 	var available := not modal.visible
 	hint_label.text = _hover_caption if _first_dish_hint.is_empty() else _first_dish_hint
+	if is_instance_valid(pan_closeup) and world._focus=="cook" and not session.heating and not world.plated and not world.lid.covered and not is_instance_valid(world._held) and world.pan.on_stove() and world.pan.contains(world.hand_pointer()):
+		hint_label.text = "Click to look inside. Drag the handle to move." if pan_closeup.english else "点锅里看火候，握住锅柄移动。"
 	toast_label.visible = available and toast_time > 0 and not toast_label.text.is_empty()
 	_guide_bar.visible = available and not toast_label.visible and recipe_guide.active and session.phase != "closed"
 	hint_label.visible = available and not toast_label.visible and not _guide_bar.visible and not hint_label.text.is_empty()
@@ -883,7 +928,11 @@ func _interact(action: String, payload: String = "") -> void :
 		return
 	match action:
 		"pantry", "ingredient": _show_pantry()
+		"inspect_pan": pan_closeup.enter()
 		"cook":
+			if is_instance_valid(pan_closeup) and not world.plated:
+				pan_closeup.enter()
+				return
 			if world.plated:
 				if float(session.presentation.get("broth_ml", 0.0)) > world.pan_free_ml() + 0.001:
 					_notify("锅里空间不够，先倒出一些汤再让料理回锅。")
@@ -1967,8 +2016,8 @@ func _build_recipe_guide() -> void:
 	_guide_bar.position = Vector2(0, 900)
 	_guide_bar.size = Vector2(1600, 46)
 	if context.get("food_truck",false):
-		_guide_bar.position = Vector2(178,779)
-		_guide_bar.size = Vector2(1244,53)
+		_guide_bar.position = Vector2(24,786)
+		_guide_bar.size = Vector2(1136,53)
 	var skin := PaperPanel.new()
 	skin.content_margin_top = 3
 	skin.content_margin_bottom = 3

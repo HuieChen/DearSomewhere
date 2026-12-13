@@ -3,7 +3,7 @@ extends Control
 const Kitchen = preload("res://modules/restaurant/restaurant.tscn")
 const Archive = preload("res://modules/restaurant/storage/kitchen_archive.gd")
 const UI = preload("res://scripts/ui/paper_ui.gd")
-const DESIGN := Vector2i(1600, 946)
+const DESIGN := Vector2i(1600, 900)
 var host: Control
 var kitchen: Node
 var viewport: SubViewport
@@ -109,7 +109,7 @@ func _fit() -> void:
 	var to_pixels := get_viewport().get_final_transform()*get_global_transform_with_canvas()
 	var physical_size := logical_size*to_pixels.get_scale().abs()
 	var backing := Vector2i(maxi(1,ceili(physical_size.x)),maxi(1,ceili(physical_size.y)))
-	# Render text and contours at their displayed pixel size. The 1600x946
+	# Render text and contours at their displayed pixel size. The 1600x900
 	# authored coordinates remain unchanged inside the viewport.
 	if viewport.size!=backing: viewport.size=backing
 	container.size=Vector2(backing)

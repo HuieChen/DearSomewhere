@@ -569,8 +569,8 @@ func _physics_process(_delta: float) -> void :
 # The low interior sensor sees the first layer. A whole mushroom can come
 # to rest on cut pieces above it. Require actual support inside this pan, so
 # passing over the pile, carrying a spoonful and serving remain distinct.
-func _on_top_of_pan_food(body: RigidBody2D) -> bool:
-	if body == _held or body.freeze or not body.contact_monitor or body.get_contact_count() == 0: return false
+func _on_top_of_pan_food(body: RigidBody2D, releasing := false) -> bool:
+	if (body == _held and not releasing) or body.freeze or not body.contact_monitor or body.get_contact_count() == 0: return false
 	if body.get_meta("plated",false) or utensil_holds(body): return false
 	if body.get_meta("batch_carried", false) or body.get_meta("is_container", false): return false
 	var here: Vector2 = pan.local_point(body.position)
@@ -664,6 +664,8 @@ func _try_lift_food(pointer: Vector2) -> void:
 		begin_food_drag(anchor, false, _pressed_single)
 		_food_drag_moved = true
 
+var _pan_press := Vector2.INF
+
 func _input(event: InputEvent) -> void :
 	if controls_enabled and event is InputEventKey and event.pressed and not event.echo and not event.ctrl_pressed and not event.alt_pressed and not event.meta_pressed:
 		if key_is(event,KEY_P) and _held_is_sauce_bottle():
@@ -681,6 +683,15 @@ func _input(event: InputEvent) -> void :
 			return
 	if event is InputEventMouse:
 		_event_pointer = get_canvas_transform().affine_inverse() * event.position
+		if _pan_press.is_finite():
+			var release: bool = event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed
+			var close_enough := _pan_press.distance_to(event.position) <= 12
+			if release or not close_enough:
+				_pan_press = Vector2.INF
+				if release and not event.canceled and close_enough and controls_enabled and pan.on_stove() and _station_at(to_local(_event_pointer)) == "cook":
+					interaction.emit("inspect_pan", "")
+					get_viewport().set_input_as_handled()
+					return
 		if is_instance_valid(_pressed_food):
 			if event is InputEventMouseMotion:
 				if event.button_mask & MOUSE_BUTTON_MASK_LEFT:
@@ -797,7 +808,13 @@ func _unhandled_input(event: InputEvent) -> void :
 					get_viewport().set_input_as_handled()
 				else:
 					var station := _station_at(pointer)
-					if not station.is_empty(): interaction.emit(station, "")
+					if station == "cook" and backdrop_script != null and not plated:
+						# A close look starts only on a deliberate click in the
+						# settled pan. Dragging the handle and taking food win.
+						if pan.on_stove() and preload("res://modules/restaurant/world/pan_geometry.gd").painted_at(pan.local_point(pointer)):
+							_pan_press = event.position
+							get_viewport().set_input_as_handled()
+					elif not station.is_empty(): interaction.emit(station, "")
 		elif _dragging:
 			_dragging = false
 			if is_instance_valid(_held):
@@ -835,6 +852,9 @@ func set_poster(_data: Dictionary) -> void :
 
 # A cancelled gesture stops at the current pose. Completed cuts, wipes and heat settings stay.
 func release_pointer_gesture(keep_placement := false) -> bool:
+	if _pan_press.is_finite():
+		_pan_press = Vector2.INF
+		return true
 	if not controls_enabled: return false
 	if is_instance_valid(_pressed_food):
 		_cancel_food_press()
@@ -863,7 +883,9 @@ func release_pointer_gesture(keep_placement := false) -> bool:
 	return true
 
 func set_controls_enabled(value: bool, browsing_stock := false) -> void :
-	if not value: _cancel_food_press()
+	if not value:
+		_pan_press = Vector2.INF
+		_cancel_food_press()
 	if not value and is_instance_valid(lid): lid.suspend()
 	if not value and is_instance_valid(pan): pan.suspend(false)
 	if not value and is_instance_valid(plate): plate.finish(false)
@@ -1095,7 +1117,13 @@ func _handful_reached_pan() -> bool:
 	return true
 
 func _ready_above_pan(center: Vector2) -> bool:
-	if _held.position.distance_to(center) > 22.0 or _held.linear_velocity.length() > 155.0: return false
+	if _held.linear_velocity.length() > 155.0: return false
+	if _held.position.distance_to(center) > 22.0:
+		# A second layer can stop the hand above its intended landing height.
+		# Release only over the target column and on registered food below.
+		var gap: Vector2 = pan.local_point(center) - pan.local_point(_held.position)
+		return (_drag_group.is_empty() and absf(gap.x) <= 24.0 and gap.y > 0.0 and gap.y <= 48.0
+			and _held.linear_velocity.length() < 90.0 and _on_top_of_pan_food(_held, true))
 	for member in _drag_group:
 		var part: RigidBody2D = member.body
 		if is_instance_valid(part) and (part.position.distance_to(center + member.offset) > 22.0 or part.linear_velocity.length() > 155.0):
@@ -2391,6 +2419,7 @@ func _knife_handle_rect() -> Rect2:
 func _notification(what: int) -> void :
 	if what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
 		_cancel_food_press()
+		_pan_press = Vector2.INF
 		_event_pointer = Vector2.INF
 		if _dragging: _finish_food_drag(true)
 		_stop_squeezing()
