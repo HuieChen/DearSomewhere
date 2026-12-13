@@ -317,6 +317,7 @@ func pick_first_stock(view: Control, id: String, grip: Vector2) -> void:
 		check(separated, stock_id+" keeps clearance from neighboring ingredients")
 		occupied.append(bounds)
 	for control: Control in [room.stock_entry,room.stock_name,room.back]:
+		print("STORAGE_FOOTER ",control.name," rect=",control.get_rect()," font=",control.get_theme_font_size("font_size")," clearance=",room.size.y-control.get_rect().end.y)
 		check(control.get_theme_font_size("font_size") == 30 and control.position.y+control.size.y <= room.size.y-10,
 			"storage footer text is larger and stays above the bottom edge")
 	await press_control(view,slot,grip)

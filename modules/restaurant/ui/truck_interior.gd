@@ -36,7 +36,8 @@ const FOOD_SHELVES := [
 		"widths": [1.00,1.46,1.03]
 	}
 ]
-const STORAGE_FOOTER_Y := 836.0
+# Leave breathing room for the two 30 px ticket buttons, including their printed borders.
+const STORAGE_FOOTER_Y := 822.0
 var kitchen: Node
 var canvas: Control
 var window_note: Control
