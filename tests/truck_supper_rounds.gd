@@ -331,7 +331,7 @@ func rinse_tools() -> bool:
 
 func fill_and_return() -> bool:
 	stage("faucet")
-	var faucet := Vector2(407,685) if variant_id%2==0 else Vector2(470,685)
+	var faucet: Vector2 = pan.faucet_art.TAP_LEFT if variant_id%2==0 else pan.faucet_art.TAP_RIGHT
 	if variant_id != 2:
 		await tap(faucet)
 		if not require(pan.faucet_on,"open tap"):return false
@@ -359,6 +359,9 @@ func fill_and_return() -> bool:
 	check(front.y<edge and bottom.y>edge,"the sink hides the lower wall, never the opening")
 	check(game.instruction_bar.position.y>edge and room.table._apron.is_visible_in_tree(), "front bevel clears the instruction strip")
 	check(hit.y>pan.faucet_art.outlet().y+7.0,"the stream has visible clearance below the spout")
+	for valve: Vector2 in [pan.faucet_art.TAP_LEFT,pan.faucet_art.TAP_RIGHT]:
+		check(pan.faucet_art.hits_handle(valve) and not pan.contains(valve+Vector2.DOWN*11.0),"the painted valve clears the back rim even at its base")
+	check(not pan.faucet_art.hits_handle(hit),"the stream landing in the skillet does not turn the tap")
 	report["sink"] = {"rim_y":front.y,"edge_y":edge,"base_y":bottom.y,"stream":hit.y-pan.faucet_art.outlet().y}
 	if not require(pan.water_ml>=100 and hit.is_finite() and local.y<Geometry.front_y(local.x),"water stays behind the near rim"):return false
 	await tap(faucet)
