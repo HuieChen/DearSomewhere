@@ -251,7 +251,7 @@ func _ready() -> void :
 	_knife_visual.show_food_guide = bool(backdrop_context.get("food_truck", false))
 	_knife_visual.z_index = 3 if backdrop_context.get("food_truck",false) else 40
 	if backdrop_context.get("food_truck",false):
-		_knife_rest_position=Vector2(718,745)
+		_knife_rest_position=_knife_rest_center_bounds().position+Vector2(1,1)
 		_knife_last_valid_rest=_knife_rest_position
 	_knife_visual.position = _knife_rest_position
 	_knife_visual.visible = true
@@ -2347,7 +2347,7 @@ func _rotate_knife_by(amount: float) -> void:
 	_knife_stroke_origin = _previous_blade_tip
 
 func put_knife_back() -> void :
-	_knife_last_valid_rest = Vector2(718,745) if backdrop_context.get("food_truck",false) else KNIFE_HOME
+	_knife_last_valid_rest = _knife_rest_center_bounds().position+Vector2(1,1) if backdrop_context.get("food_truck",false) else KNIFE_HOME
 	_release_knife()
 
 func _release_knife() -> void :
@@ -2379,24 +2379,33 @@ func _nearest_clear_knife_rest(preferred: Vector2) -> Vector2:
 		if body.is_queued_for_deletion() or not body.get_meta("on_board",false): continue
 		var shape: PackedVector2Array = body.get_meta("fragment_polygon", PackedVector2Array())
 		if shape.size() >= 3: food_shapes.append(body.global_transform * shape)
+	var bounds := _knife_rest_center_bounds()
+	preferred = preferred.clamp(bounds.position,bounds.end)
 	if food_shapes.is_empty(): return preferred
 	var outline: PackedVector2Array = _knife_visual.rest_outline()
 	var clearance := Geometry2D.offset_polygon(outline,5.0)
 	if not clearance.is_empty(): outline = clearance[0]
-	var bounds := _knife_rest_center_bounds()
-	# Try the requested spot first, then adjacent positions on the same strip of wood.
-	for step in range(ceili(bounds.size.x/18.0)+1):
-		for side in ([-1,1] if step>0 else [0]):
-			var place := preferred + Vector2(step*int(side)*18,0)
-			if not bounds.has_point(place): continue
+	# Search the board in two dimensions. A long handle must never settle
+	# on the hot grate just because the edge of the blade still fits.
+	var best := preferred
+	var cost := INF
+	var grid := Vector2i(ceili(bounds.size.x/14.0),ceili(bounds.size.y/10.0))
+	for row in range(-1,grid.y+1):
+		for col in range(-1,grid.x+1):
+			var place := preferred
+			if col>=0: place.x = bounds.position.x+minf(col*14.0,bounds.size.x)
+			if row>=0: place.y = bounds.position.y+minf(row*10.0,bounds.size.y)
+			var score := place.distance_squared_to(preferred)
+			if score>=cost: continue
 			var footprint := Transform2D(0.0,place) * outline
-			var clear := true
 			for shape in food_shapes:
 				if not Geometry2D.intersect_polygons(footprint,shape).is_empty():
-					clear = false
-					break
-			if clear: return place
-	return preferred
+					score += bounds.size.length_squared()+1.0
+			if score<=0: return place
+			if score<cost:
+				best = place
+				cost = score
+	return best
 
 func _move_knife(pointer: Vector2) -> void :
 	if not _knife_held or not _knife_cutting or not controls_enabled:
@@ -2423,8 +2432,13 @@ func _move_knife(pointer: Vector2) -> void :
 func _knife_rest_center_bounds() -> Rect2:
 	var board: Rect2 = cutting_board.rect()
 	if backdrop_context.get("food_truck",false):
-		# The blade rests on the shallow painted board. Its handle can overhang the edge.
-		return Rect2(board.position-KNIFE_BLADE_MID,board.size).grow(-4)
+		# Same unstretched plank as WorktopView. Use the visible steel and
+		# grip outline instead of the transparent corners of the source layer.
+		var wood_size := Vector2(board.size.x,board.size.x*113.0/455.0)
+		var wood := Rect2(board.get_center()-wood_size*.5,wood_size).grow(-3.0)
+		var ink := Rect2(Vector2.ZERO,Vector2.ZERO)
+		for vertex: Vector2 in _knife_visual.rest_outline(): ink=ink.expand(vertex)
+		return Rect2(wood.position-ink.position,wood.size-ink.size)
 	return Rect2(board.position - KNIFE_REST_ART_BOUNDS.position, board.size - KNIFE_REST_ART_BOUNDS.size)
 
 func _knife_handle_rect() -> Rect2:

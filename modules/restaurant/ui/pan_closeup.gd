@@ -7,6 +7,13 @@ const Pan = preload("res://modules/restaurant/world/pan_geometry.gd")
 const Art = preload("res://modules/restaurant/assets/truck_art.gd")
 const CENTER := Vector2(791,436)
 const RIM := 349.0
+# Match the diameter of the opening, not the empty margins of the painting.
+const MAGNIFICATION := RIM / Pan.PROJECTED_RADIUS.x
+# Width of the solid head on the authored 270 × 63 turner. The narrow
+# shaft and handle can cross an ingredient without flipping it.
+const HEAD_SIZE := Vector2(80,63)
+const TOOL_SCALE := 53.0 * MAGNIFICATION / HEAD_SIZE.y
+const HEAD_HALF := HEAD_SIZE * (TOOL_SCALE * .5)
 var game: Node
 var english: bool
 var knob: Control
@@ -135,14 +142,10 @@ func _process(dt: float) -> void:
 		if not pieces.has(id):
 			var art := Plate.copy_paint(source)
 			add_child(art)
-			# Separate stacked slices along the newly visible axis. Preserve
-			# this lane while stirring instead of sorting by a jittering y.
-			var lane := 0.0
-			if body.get_meta("cut",false):
-				lane = 104.0 if pieces.size()%2 else -80.0
-			var outline: PackedVector2Array = body.get_meta("fragment_polygon",PackedVector2Array())
-			if outline.size()>=3: outline = Geometry2D.convex_hull(outline)
-			pieces[id] = {"body":body,"art":art,"depth":0.0,"lane":lane,"outline":outline}
+			# Reuse the plate's paint-space outline. Collision polygons for
+			# whole vegetables already include scale and cannot be scaled twice.
+			var outline := Geometry2D.convex_hull(Plate._piece_outline(body))
+			pieces[id] = {"body":body,"art":art,"depth":0.0,"lane":INF,"outline":outline}
 		var record: Dictionary = pieces[id]
 		var face: Node2D = record.art
 		if body.has_meta("thermal"):
@@ -155,19 +158,15 @@ func _process(dt: float) -> void:
 		# presentation coordinate for the side-view pile, never a second body.
 		var pos: Vector2 = w.pan.local_point(body.position)-Pan.CENTER
 		record.depth = move_toward(record.depth,0.0,dt*6.0)
-		var at := Vector2(pos.x*2.48,(pos.y+8.0)*3.25+record.depth+record.lane)
 		face.rotation = body.rotation-w.pan.angle
-		face.scale = source.scale*2.18
-		# Respect the longest actual corner rather than assuming every
-		# fragment is a circle with its centre on the grip.
-		var safe := 256.0
-		var direction := at.normalized()
+		face.scale = source.scale*MAGNIFICATION
+		var at := Vector2(pos.x*Pan.ART_SCALE.x*MAGNIFICATION,(pos.y+8.0)*1.6)
 		var basis := Transform2D(face.rotation,face.scale,0.0,Vector2.ZERO)
-		for vertex: Vector2 in record.outline:
-			var v := basis*vertex
-			var along := direction.dot(v)
-			safe = minf(safe, sqrt(maxf(0,RIM*RIM-v.length_squared()+along*along))-along)
-		face.position = CENTER+at.limit_length(maxf(0.0,safe))
+		var hull: PackedVector2Array = basis * record.outline
+		if is_inf(record.lane): record.lane = _free_depth(at,hull)
+		at.y += record.depth + record.lane
+		face.position = CENTER + _inside_rim(at,hull)
+		record.surface = Transform2D(0,face.position) * hull
 	for id in pieces.keys():
 		if not live.has(id):
 			pieces[id].art.queue_free()
@@ -178,21 +177,70 @@ func _process(dt: float) -> void:
 	queue_redraw()
 	_top.queue_redraw()
 
+func _inside_rim(at: Vector2, hull: PackedVector2Array) -> Vector2:
+	var safe := RIM-4.0
+	var direction := at.normalized()
+	for v in hull:
+		var along := direction.dot(v)
+		safe = minf(safe,sqrt(maxf(0,(RIM-4.0)*(RIM-4.0)-v.length_squared()+along*along))-along)
+	return at.limit_length(maxf(0.0,safe))
+
+func _free_depth(at: Vector2, hull: PackedVector2Array) -> float:
+	# Side projection has no depth axis. Resolve it once on entry, choosing
+	# the nearest free spot, then let only the physical motion and spatula
+	# move this slice. Prefer a partial overlap to crossing the actual rim.
+	var best := 0.0
+	var fewest := pieces.size()+1
+	for lane in [0.0, -64.0, 64.0, -128.0, 128.0, -192.0, 192.0, -256.0, 256.0]:
+		var target := _inside_rim(at+Vector2(0,lane),hull)
+		var shape := Transform2D(0,CENTER+target) * hull
+		var hits := 0
+		for other in pieces.values():
+			if not other.has("surface"): continue
+			if not Geometry2D.intersect_polygons(shape,other.surface).is_empty():
+				hits += 1
+		if hits<fewest:
+			best = lane
+			fewest = hits
+			if hits==0: break
+	return best
+
+func _turner_angle(at: Vector2) -> float:
+	return lerpf(.67,1.32,smoothstep(CENTER.x,CENTER.x+RIM,at.x))
+
+func _head_point(cursor: Vector2) -> Vector2:
+	return CENTER+(cursor-CENTER).limit_length(RIM-HEAD_HALF.length())
+
+func _blade_sweep(a: Vector2, b: Vector2) -> PackedVector2Array:
+	# Inset the corners to clear the rounded ends and the shoulder at
+	# the handle. Project both poses, even for a short, fast mouse flick.
+	var face := PackedVector2Array([Vector2(-.94,-.9), Vector2(.72,-.9),
+		Vector2(.97,-.6),Vector2(.97,.6),Vector2(.72,.9),Vector2(-.94,.9)])
+	for i in face.size(): face[i] *= HEAD_HALF
+	var swept: PackedVector2Array = Transform2D(_turner_angle(a),a)*face
+	swept.append_array(Transform2D(_turner_angle(b),b)*face)
+	return Geometry2D.convex_hull(swept)
+
 func _gui_input(event: InputEvent) -> void:
 	if _leaving: return
 	if event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
 			leave()
 		elif event.button_index == MOUSE_BUTTON_LEFT:
+			# A short drag can have just a press and a release between frames.
+			# Lost focus, right-click and the return button cancel without a sweep.
+			if not event.pressed and _last.is_finite():
+				_sweep(_last,_head_point(event.position))
 			stop_gesture()
-			if event.pressed and event.position.distance_to(CENTER)<RIM: _last = event.position
+			if event.pressed and event.position.distance_to(CENTER)<RIM:
+				_last = _head_point(event.position)
 			elif event.pressed and Rect2(1170,390,372,93).has_point(event.position): leave()
 		accept_event()
 	elif event is InputEventMouseMotion and _last.is_finite():
 		if not event.button_mask & MOUSE_BUTTON_MASK_LEFT:
 			stop_gesture()
 			return
-		var p: Vector2 = CENTER+(event.position-CENTER).limit_length(RIM-23)
+		var p: Vector2 = _head_point(event.position)
 		_sweep(_last,p)
 		_last = p
 		accept_event()
@@ -202,12 +250,12 @@ func _sweep(a: Vector2,b: Vector2) -> void:
 	if step.length()<.5: return
 	var w = game.world
 	var contact := false
+	var blade := _blade_sweep(a,b)
 	for id in pieces:
 		var record: Dictionary = pieces[id]
 		var body: RigidBody2D = record.body
 		if not is_instance_valid(body) or body.freeze or not w.pan.contains_food(body): continue
-		var at: Vector2 = record.art.position
-		if at.distance_to(Geometry2D.get_closest_point_to_segment(at,a,b))>74: continue
+		if Geometry2D.intersect_polygons(record.surface,blade).is_empty(): continue
 		var distance := step.length()/2.55
 		if body.has_meta("thermal"):
 			w.reactions.stir(body,distance,false)
@@ -246,7 +294,9 @@ func _draw() -> void:
 	for record in pieces.values():
 		var outline: PackedVector2Array = record.outline
 		if outline.size()<4: continue
-		outline.resize(outline.size()-1)
+		# Packed arrays are shared. Stripping a closing vertex from the live
+		# outline every frame used to erase even the spatula's contact area.
+		outline = outline.slice(0,outline.size()-1)
 		draw_set_transform(record.art.position+Vector2(3,6),record.art.rotation,record.art.scale)
 		draw_colored_polygon(outline,Color(.07,.04,.02,.13))
 	draw_set_transform(Vector2.ZERO)
@@ -272,8 +322,10 @@ func _paint_surface() -> void:
 				_top.draw_circle(Vector2.ZERO,phase*45+19+j*8,Color(1,.95,.84,sin(PI*phase)*_steam*.027),true,-1,true)
 		_top.draw_set_transform(Vector2.ZERO)
 	if _last.is_finite():
-		_top.draw_set_transform(_last,.67,Vector2.ONE*1.68)
-		var rect := Rect2(Vector2(-42,-31),_tool.get_size())
+		# The very same slotted turner as the one in the cup. Match its
+		# 53-unit head width to this view and keep the grip towards the cook.
+		_top.draw_set_transform(_last,_turner_angle(_last),Vector2.ONE*TOOL_SCALE)
+		var rect := Rect2(-HEAD_SIZE*.5,_tool.get_size())
 		_top.draw_texture_rect(_tool,Rect2(rect.position+Vector2(5,7),rect.size),false,Color(.12,.09,.08,.3))
 		_top.draw_texture_rect(_tool,rect,false)
 		_top.draw_set_transform(Vector2.ZERO)

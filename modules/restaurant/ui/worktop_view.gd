@@ -9,6 +9,9 @@ const SILL := Rect2(350,631,862,28)
 var room: Control
 var board: Rect2
 var painted_board: Rect2
+var _apron: Node2D
+const COUNTER := Rect2(0,708.75,1570,191.25)
+const GRAIN := Rect2(0,678,1570,131)
 
 func _ready() -> void:
 	name = "Worktop"
@@ -17,6 +20,41 @@ func _ready() -> void:
 	board = VIEW * room.kitchen.world.cutting_board.rect()
 	var size_on_wood := Vector2(board.size.x, board.size.x/Art.texture("board").get_size().aspect())
 	painted_board = Rect2(board.get_center() - size_on_wood*.5, size_on_wood)
+	_apron = Node2D.new()
+	_apron.name = "SinkFront"
+	_apron.z_index = 10
+	_apron.draw.connect(_draw_sink_front)
+	room.kitchen.world.add_child(_apron)
+	visibility_changed.connect(_sync_apron)
+	_sync_apron()
+
+func _exit_tree() -> void:
+	if is_instance_valid(_apron): _apron.queue_free()
+
+func _sync_apron() -> void:
+	if is_instance_valid(_apron): _apron.visible = is_visible_in_tree()
+
+func _draw_sink_front() -> void:
+	# Continue the original grain and bevel in front of the submerged
+	# skillet wall. The opening, water and handle all stay above this edge.
+	var basin := VIEW*Sink.BASIN_RECT
+	var apron := Rect2(basin.position.x,basin.end.y,basin.size.x,COUNTER.end.y-basin.end.y)
+	_apron.draw_set_transform_matrix(VIEW.affine_inverse())
+	for layer in ["counter","worktop"]:
+		var art := Art.texture(layer)
+		var plane := COUNTER if layer=="counter" else GRAIN
+		var area := plane.intersection(apron)
+		var ratio := art.get_size()/plane.size
+		_apron.draw_texture_rect_region(art,area,Rect2((area.position-plane.position)*ratio,area.size*ratio))
+	# Carry the sink's pale rolled edge across the submerged wall. Its outer
+	# corners follow the original 589 x 108 basin, whose front slopes right.
+	var left := basin.position + basin.size * Vector2(.032,.926)
+	var right := basin.position + basin.size * Vector2(.848,.971)
+	var lip := PackedVector2Array([left, right, right + Vector2(-3,5), left + Vector2(-6,4)])
+	_apron.draw_colored_polygon(lip, Color("cec6be"))
+	_apron.draw_line(left, right, Color("e2d9cd"),1.5,true)
+	_apron.draw_line(lip[3], lip[2], Color("856f5e70"),1.25,true)
+	_apron.draw_set_transform_matrix(Transform2D.IDENTITY)
 
 func _draw() -> void:
 	var paint := Art.texture("room")
@@ -24,7 +62,7 @@ func _draw() -> void:
 	# painting. The window, awning, sill, cabinetry and hanging note are intact.
 	draw_texture_rect_region(paint,Rect2(0,534,213,172),Rect2(0,791,341,71))
 	var counter := Art.texture("counter")
-	draw_texture_rect(counter,Rect2(0,708.75,1570,191.25),false)
+	draw_texture_rect(counter,COUNTER,false)
 	# Extend the clean back strip up to the sill, leaving the bevel and
 	# original sloping right edge visible in front of the refrigerator.
 	var top := PackedVector2Array([Vector2(0,678),Vector2(1315,678),

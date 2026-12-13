@@ -83,7 +83,7 @@ func _rinse(point:Vector2,water:float,dt:float)->float:
 	return drained
 
 func resting_position() -> Vector2:
-	return Vector2(320, 691) if world.backdrop_context.get("food_truck",false) else Vector2(372, 750)
+	return Vector2(243, 694) if world.backdrop_context.get("food_truck",false) else Vector2(372, 750)
 
 func _ready() -> void:
 	position = resting_position()
