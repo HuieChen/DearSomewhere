@@ -216,7 +216,14 @@ static func play(game,outgoing)->void:
 	for i in prints.size():frames.append("Memory%d"%i)
 	frames.append("Lookout")
 	stage.set_meta("closing_frames",frames)
-	var studio:=ink(shot,"StudioCredit",game._tr("100 Game 制作","A 100 Game Production"),Rect2(68,415,554,65),29,true)
+	# A fixed closing note after the variable-length photos and receipts.
+	# Keep the right side of the frame open for Anne at the lookout.
+	var words:String=game._tr("你在小镇遇见的大多数人，\n都以创作组成员为原型。","Most of the people you met in town\nwere based on members of our team.")
+	var origins:=ink(shot,"TownOrigins",words,Rect2(42,340,636,124),32,true)
+	origins.add_theme_constant_override("line_spacing",9)
+	origins.add_theme_color_override("font_color",IVORY)
+	origins.modulate.a=0
+	var studio:=ink(shot,"StudioCredit",game._tr("100 Game 制作","A 100 Game Production"),Rect2(83,492,554,65),29,true)
 	studio.modulate.a=0
 	for bottom in [false,true]:
 		var bar:=ColorRect.new()
@@ -265,6 +272,7 @@ static func play(game,outgoing)->void:
 			var top:=roll.position.y+entry.position.y
 			var clearance:=minf(top-MATTE,Screen.size.y-MATTE-top-entry.size.y)
 			entry.modulate.a=smoothstep(0.0,72.0,clearance)
+		origins.modulate.a=smoothstep(20.65,21.75,seconds)
 		studio.modulate.a=smoothstep(21.8,23.2,seconds)
 		black.modulate.a=maxf(smoothstep(26.2,LAST_LIGHT,seconds),smoothstep(0.0,.68,seconds-skip_time) if skipping else 0.0)
 		stage.set_meta("score_gain",(1.0-black.modulate.a)*gain_on_entry)

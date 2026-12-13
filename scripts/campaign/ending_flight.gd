@@ -70,11 +70,14 @@ func recede(amount:float)->void:
 func _view(v:Vector3)->Vector2:
     v.x+=width*.5
     v=v.rotated(Vector3.RIGHT,bank).rotated(Vector3.UP,yaw)
-    return Vector2(v.x,v.y)
+    # A common camera for both sides of every crease. At pickup z is zero,
+    # so all four corners still land exactly on the actual writing sheet.
+    var focal:=width*(4.8+3.2*(travel if last_pass else release))
+    return Vector2(v.x,v.y)*(focal/(focal-v.z))
 
 func _wing_angle(side:float)->float:
     if side>0 or last_pass:return unfold
-    return 1.422*smoothstep(3.66,4.16,seconds)
+    return 1.422*smoothstep(3.68,4.32,seconds)
 
 func _project(p:Vector2,side:float,wing:=true)->Vector2:
     var v:=Vector3(-p.x,side*p.y,0)
@@ -126,7 +129,7 @@ func _partition(side:float)->void:
     var c:=_project(corner,side)
     var r:=_project(ridge,side)
     var first:=smoothstep(1.39,2.12,seconds-(.065 if side>0 else 0.0))
-    var second:=smoothstep(2.16,3.01,seconds-(.05 if side>0 else 0.0))
+    var second:=smoothstep(2.16,2.93,seconds-(.05 if side>0 else 0.0))
     var light:=1.0-(.06 if side<0 else .025)*sin(lift*PI)
     _paper([b,e,c,r],[o,tail,corner,ridge],side,false,light)
     var j:=_flap(join,side,DART,second)
@@ -181,11 +184,12 @@ func _body(side:float)->void:
     if side>0:_edge(keel,keel.lerp(tip,.94),.09+.24*folded)
 
 func face_turn(side:float,a:Vector2,b:Vector2,c:Vector2,span:float)->float:
-    # A folded face can project frontwards again on the bank out. After
-    # the first turn it must never reveal the inside of the letter again.
-    if last_pass or seconds>=(3.41 if side>0 else 3.61):return 1.0
+    # The lower leaf turns over the writing, like turning a page. The
+    # upper leaf changes to the outside ONLY under the closed lower one.
+    if last_pass or seconds>=3.605:return 1.0
+    if side<0:return 0.0
     var fraction:=-side*(b-a).cross(c-a)/(width*span)
-    return 1.0-smoothstep(.015,.14,fraction)
+    return 1.0-smoothstep(.035,.26,fraction)
 
 func _panel(side:float)->void:
     var nose:=Vector2.ZERO
@@ -198,8 +202,7 @@ func _panel(side:float)->void:
     var d:=_project(ridge,side)
     var points:=PackedVector2Array([a,b,c,d])
     var light:=.97-.095*maxf(0,side*sin(bank))-.095*sin(spine-_wing_angle(side))
-    # At the edge-on pose, the writing is between the two leaves. Map
-    # each *separate* face to its brushwork inside the source outline.
+    # The exterior samples the corresponding wing of the authored plane.
     var back:=face_turn(side,a,b,c,depth-width*KEEL)
     if back<1:
         _paper(points,[nose,hinge,rear,ridge],side,false,light)
@@ -222,10 +225,14 @@ func _panel(side:float)->void:
 func _shadow()->void:
     if cast<=0:return
     var edges:=PackedVector2Array()
-    var taper:=smoothstep(1.39,2.12,seconds)+smoothstep(2.16,3.04,seconds)*(1.0/DART-1.0)
+    var taper:=smoothstep(1.39,2.12,seconds)+smoothstep(2.16,2.98,seconds)*(1.0/DART-1.0)
     var high:=smoothstep(.62,1.61,seconds)+.35*release
     var offset:=Vector2(1,4)+Vector2(9,27)*high+Vector2(-45,52)*release
+    # During the overlap both wingtips lie on one side of the centre.
+    # The centre and trailing roots still cast a shadow on the desk.
+    edges.append(_project(Vector2(width,0),1.0,false))
     for s:float in [-1.0,1.0]:
+        edges.append(_project(Vector2(width,width*KEEL),s,false))
         var mid:=_project(Vector2(depth*taper,depth),s)
         var end:=_project(Vector2(width,depth),s)
         edges.append(end if s<0 else mid)
@@ -243,9 +250,17 @@ func _shadow()->void:
 func _airframe()->void:
     var near:=1.0 if bank>=0 else -1.0
     _body(-near)
-    _body(near)
     _panel(-near)
+    _body(near)
     _panel(near)
+
+# Ramp the turn rate in and out over the outer fifths. A single smoothstep
+# here would swing the trailing corner too fast at the middle of the fold.
+static func _crease(t:float)->float:
+    var u:=clampf((t-2.99)/.61,0.0,1.0)
+    var x:=minf(u,1.0-u)
+    var progress:=(x-.1) if x>=.2 else (x*x*x*25.0*(1.0-2.5*x))
+    return progress/.8 if u<=.5 else 1.0-progress/.8
 
 func projection()->Transform2D:
     if last_pass:
@@ -257,15 +272,17 @@ func projection()->Transform2D:
         var at:=from.bezier_interpolate(p,q,end,u)
         var velocity:=from.bezier_derivative(p,q,end,u)
         heading=velocity.angle()
-        bank=.89*cos(6.15*u+.26)
+        bank=.79*cos(6.15*u+.26)
         yaw=.48*sin(PI*u)
-        spine=1.535
+        spine=PI*.5
         unfold=1.422
         return Transform2D(heading,Vector2.ONE*(428.0*pow(1-u,2.12)+42.0)/width,0,at)
     lift=smoothstep(.62,1.51,seconds)
-    var close:=smoothstep(3.05,3.54,seconds)
-    var wings:=smoothstep(3.455,4.04,seconds)
-    spine=1.535*close
+    # Fold the near half on top first. Leave both halves closed briefly
+    # before rolling open the near wing, then the far wing.
+    var close:=_crease(seconds)
+    var wings:=smoothstep(3.615,4.26,seconds)
+    spine=PI*.5*close
     unfold=1.422*wings
     release=clampf((seconds-4.02)/2.84,0,1)
     var u:=release
@@ -281,12 +298,13 @@ func projection()->Transform2D:
     var at:=bounds.get_center().lerp(start,lift)
     if u>0:at=start.bezier_interpolate(p,q,end,t)
     heading=start.bezier_derivative(p,q,end,t).angle()*smoothstep(0,.18,u)
-    # Roll through the centre while the first leaf opens. The second
-    # leaf reaches edge-on later, without both vanishing at once.
-    bank=.13*lift+.21*smoothstep(2.97,3.32,seconds)-.50*smoothstep(3.42,3.685,seconds)
-    bank+=.89*smoothstep(3.695,4.35,seconds)
-    bank+=.31*smoothstep(.04,.34,u)-1.41*smoothstep(.34,.74,u)+.69*smoothstep(.74,1.0,u)
-    yaw=.09*lift+.08*close+.53*sin(PI*t)
+    # Counter-roll around the same spine. The written leaf stays broad
+    # until covered; one wing is always visible during the launch.
+    var level:=smoothstep(3.605,4.32,seconds)
+    bank=.13*lift+1.09*close-.70*level
+    bank+=.43*smoothstep(.04,.34,u)-1.32*smoothstep(.34,.74,u)+.69*smoothstep(.74,1.0,u)
+    yaw=.09*lift+.12*close-.06*level+.47*sin(PI*t)
+    heading+=.112*(close-level)
     cast=1.0-smoothstep(.05,.57,u)
     var scale_factor:=1+.035*sin(lift*PI)-.065*close-.70*smoothstep(0.0,1.0,t)
     return Transform2D(heading+.024*sin(lift*PI),Vector2.ONE*scale_factor,0,at)
@@ -298,7 +316,7 @@ func _draw()->void:
         _airframe()
         return
     _shadow()
-    if seconds<3.05:
+    if seconds<2.99:
         _partition(-1.0)
         _partition(1.0)
     else:
