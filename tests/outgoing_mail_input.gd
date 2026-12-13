@@ -81,6 +81,10 @@ func replay(id:String,index:int)->void:
     await shot(id+"-ready")
     await click("SequenceTarget")
     verify(journey.token()==token,"empty tray does not send "+token)
+    var source := node("SequenceAction").get_global_rect()
+    await slide_on_desk(source.get_center(),source.get_center()+Vector2(0,90))
+    verify(journey.token()==token and node("SequenceAction").get_global_rect().is_equal_approx(source),
+        "a release beside the receiver returns the same item "+token)
     await click("CampaignClose")
     await settle(.42)
     verify(journey.load_journey() and journey.token()==token,"a prepared item survives closing and reload "+token)
