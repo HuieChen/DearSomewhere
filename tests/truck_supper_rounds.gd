@@ -388,7 +388,12 @@ func settled(label: String) -> bool:
 	var held_ticks := 0
 	var elapsed := 0
 	for tick in 360:
-		if is_instance_valid(w._held):held_ticks += 1
+		if is_instance_valid(w._held):
+			held_ticks += 1
+			if tick in [60, 120, 200]:
+				print("DROP ",label," ticks=",held_ticks," pos=",pan.local_point(w._held.position),
+					" target=",pan.local_point(w._pan_release_center())," velocity=",w._held.linear_velocity,
+					" contacts=",w._held.get_contact_count()," supported=",w._on_top_of_pan_food(w._held,true))
 		elif game.session.dish.size() == released.size():break
 		await physics_frame
 		elapsed += 1
