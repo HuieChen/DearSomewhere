@@ -918,6 +918,16 @@ func offer_dialogue_cue(speaker:String, position:Vector2, accepted:Callable, eng
 	root.set_meta("dialogue_cue_names",[speaker, english_name if not english_name.is_empty() else speaker])
 	close.name="DismissTalkPrompt"
 	if is_instance_valid(actor) or (view=="world" and is_instance_valid(walker)):
+		# Cache portraits, not their rectangles. Camera pans and walkers
+		# can still change their projection while the prompt is open.
+		var nearby:Array[WeakRef]=[]
+		if view=="world" and is_instance_valid(_street_road):
+			for child in _street_road.world.get_children():
+				if not child.has_meta("campaign_resident") and not child.has_meta("depicted_speaker"):continue
+				var portrait:=child as TextureRect
+				if child.get_script()==preload("res://scripts/rebuild/food_truck_resident.gd"):portrait=child.portrait
+				if is_instance_valid(portrait) and portrait!=actor:nearby.append(weakref(portrait))
+		root.set_meta("cue_bystanders",nearby)
 		root.set_meta("cue_anchor",weakref(actor if is_instance_valid(actor) else walker))
 		root.set_meta("courier_fallback",not is_instance_valid(actor))
 		_position_resident_cue(root)
@@ -937,7 +947,13 @@ func _position_resident_cue(panel:Control)->void:
 	var cue:=panel.get_node("TalkPrompt") as Control
 	var close:=panel.get_node("DismissTalkPrompt") as Control
 	var extent:=Vector2(cue.size.x+5+close.size.x,maxf(cue.size.y,close.size.y+2))
-	cue.position=preload("res://scripts/rebuild/authored_dialogue_art.gd").speech_position(body,extent,Rect2(Vector2.ZERO,panel.size),courier)
+	var others:Array[Rect2]=[]
+	if courier.has_area() and not panel.get_meta("courier_fallback"):others.append(courier)
+	for ref:WeakRef in panel.get_meta("cue_bystanders"):
+		var portrait:=ref.get_ref() as TextureRect
+		if not is_instance_valid(portrait) or not portrait.is_visible_in_tree():continue
+		others.append(to_panel*portrait.get_global_transform_with_canvas()*Rect2(Vector2.ZERO,portrait.size))
+	cue.position=preload("res://scripts/rebuild/authored_dialogue_art.gd").speech_position(body,extent,Rect2(Vector2.ZERO,panel.size),others)
 	close.position=cue.position+Vector2(cue.size.x+5,2)
 
 func _refresh_dialogue_cue(panel:Control)->void:
