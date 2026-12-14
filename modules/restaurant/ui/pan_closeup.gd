@@ -42,6 +42,9 @@ const REST_SCALE := TOOL_SCALE*.775
 const REST_PITCH := .055
 const REST_ROLL := .12
 const HOVER_HEIGHT := 15.0
+const HOVER_YAW := .014
+const HOVER_PITCH := .033
+const HOVER_ROLL := .085
 const DRAG_SLOP := 9.0
 var _hovered := false
 var _hover_at := 0.0
@@ -393,7 +396,7 @@ func _blade_sweep(a: Vector2, b: Vector2) -> PackedVector2Array:
 
 func _rest_pose(height:float) -> Transform2D:
 	var lift := height/HOVER_HEIGHT
-	var pose := Turner.turner_projection(PARK_ANGLE-.032*lift,REST_PITCH+.105*lift,REST_ROLL+.085*lift,CAMERA_ELEVATION,REST_SCALE)
+	var pose := Turner.turner_projection(PARK_ANGLE-HOVER_YAW*lift,REST_PITCH+HOVER_PITCH*lift,REST_ROLL+HOVER_ROLL*lift,CAMERA_ELEVATION,REST_SCALE)
 	pose.origin = PARK-Vector2(0,height)
 	return pose
 
@@ -405,8 +408,8 @@ func _rest_grip(p:Vector2, height:float) -> Vector2:
 	var local := face.affine_inverse()*p
 	if local.x<=_neck(): return local
 	var hover := height/HOVER_HEIGHT
-	var handle := Turner.turner_handle_pose(face,_neck(),PARK_ANGLE-.032*hover,
-		REST_PITCH+.105*hover,REST_ROLL+.085*hover,CAMERA_ELEVATION,REST_SCALE)
+	var handle := Turner.turner_handle_pose(face,_neck(),PARK_ANGLE-HOVER_YAW*hover,
+		REST_PITCH+HOVER_PITCH*hover,REST_ROLL+HOVER_ROLL*hover,CAMERA_ELEVATION,REST_SCALE)
 	return handle.affine_inverse()*p
 
 func _tool_hit(p:Vector2) -> bool:
@@ -456,12 +459,12 @@ func _update_carry() -> void:
 	var reach := smoothstep(212.0,CENTER.x-RIM+HEAD_HALF.length(),_grip_cursor.x)
 	var t := maxf(lift,reach)
 	var from_hover := _pick_height/HOVER_HEIGHT
-	_carry_angle = lerp_angle(lerpf(PARK_ANGLE-.032*from_hover,1.48,t),_turner_angle(_head_point(_grip_cursor)),reach)
-	_carry_pitch = lerpf(lerpf(REST_PITCH+.105*from_hover,.60,t),_wrist_pitch,reach)
-	_carry_roll = lerpf(lerpf(REST_ROLL+.085*from_hover,.63,t),_wrist_roll,reach)
+	_carry_angle = lerp_angle(lerpf(PARK_ANGLE-HOVER_YAW*from_hover,1.44,t),_turner_angle(_head_point(_grip_cursor)),reach)
+	_carry_pitch = lerpf(lerpf(REST_PITCH+HOVER_PITCH*from_hover,.23,t),_wrist_pitch,reach)
+	_carry_roll = lerpf(lerpf(REST_ROLL+HOVER_ROLL*from_hover,.5,t),_wrist_roll,reach)
 	# Keep the end of the handle anchored and clear the Back button even
 	# when grabbed mid-bounce. Reach full working size only over the pan.
-	_carry_scale = lerpf(lerpf(REST_SCALE,TOOL_SCALE*.925,t),TOOL_SCALE,reach)
+	_carry_scale = lerpf(lerpf(REST_SCALE,TOOL_SCALE*.895,t),TOOL_SCALE,reach)
 	var grip := Turner.metal_point(_from_grip,_neck(),_carry_angle,_carry_pitch,_carry_roll,CAMERA_ELEVATION,_carry_scale)
 	_last = _grip_cursor-(grip+Vector2(0,10*lift))*(1.0-reach)
 
@@ -691,12 +694,12 @@ func _paint_turner(layer: Node2D, below_food: bool) -> void:
 	if _tool == null: return
 	var f := smoothstep(0,RETURN_SECONDS,_return_time)
 	var hover := _hover_height/HOVER_HEIGHT if _return_time<=0 else 0.0
-	var angle := lerp_angle(PARK_ANGLE-.032*hover,_return_angle,f)
+	var angle := lerp_angle(PARK_ANGLE-HOVER_YAW*hover,_return_angle,f)
 	var tool_scale := lerpf(REST_SCALE,_return_scale,f)
 	var on_pan := _turner_on_pan()
 	var arc := sin(PI*f)*smoothstep(16.0,270.0,_return_from.distance_to(PARK))
-	var pitch := lerpf(lerpf(REST_PITCH+.105*hover,_return_pitch,f),.55,arc)
-	var roll := lerpf(lerpf(REST_ROLL+.085*hover,_return_roll,f),.69,arc)
+	var pitch := lerpf(lerpf(REST_PITCH+HOVER_PITCH*hover,_return_pitch,f),.55,arc)
+	var roll := lerpf(lerpf(REST_ROLL+HOVER_ROLL*hover,_return_roll,f),.69,arc)
 	_painted_head = PARK.lerp(_return_from,f)
 	if _last.is_finite() or _finish_time>0:
 		_painted_head = _last if _last.is_finite() else _finish_point()
