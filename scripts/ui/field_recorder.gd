@@ -199,8 +199,11 @@ func _process(delta:float)->void:
 		if elapsed>=MAX_SECONDS:stop_recording()
 	var seconds:=elapsed if recording else (pending_audio.get_length() if pending_audio!=null else (playback.get_playback_position() if playback.playing else _selected_seconds))
 	clock_label.text="%02d:%02d"%[int(seconds)/60,int(seconds)%60]
+	var has_recording:=not selected_path.is_empty() or not last_path.is_empty()
+	library_button.visible=has_recording
+	play_button.visible=has_recording
 	library_button.disabled=recording or pending_audio!=null
-	play_button.disabled=recording or pending_audio!=null or (selected_path.is_empty() and last_path.is_empty())
+	play_button.disabled=recording or pending_audio!=null or not has_recording
 	status.tooltip_text=status.text
 	_ink.queue_redraw()
 func _draw_feedback()->void:
@@ -309,6 +312,8 @@ func _refresh_library()->void:
 		_selected_seconds=float(_metadata(selected_path).get("seconds",0.0))
 	else:
 		selected_path="";last_path="";title_edit.text="";_selected_seconds=0.0
+	library_button.visible=not paths.is_empty()
+	play_button.visible=not paths.is_empty()
 	empty_library.visible=paths.is_empty()
 	title_edit.editable=not recording and not paths.is_empty()
 func _select(index:int)->void:

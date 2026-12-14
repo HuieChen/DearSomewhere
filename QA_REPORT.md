@@ -1,3 +1,17 @@
+## 2026-12-15 · 五天玩家引导措辞
+
+改写中英文晨间交接、开场工具、任务单与地图问路、阁楼提示、验信、装箱、翻找和餐车帮助手册。寄件步骤、谜题答案、存档字段和已经看见的线索条件沿用原流程。
+
+| 日次 | 复查内容 |
+| --- | --- |
+| 1 | 中英交班实际打开，外婆信入门、粉色公函和任务单。 |
+| 2 | 中英交班实际打开，退件与签收单核对，寄出回函。 |
+| 3 | 中英交班实际打开，旧址与转寄线索，阁楼归封。 |
+| 4 | 中英交班实际打开，旧邮戳与音乐交流，私人信寄件提示。 |
+| 5 | 中英交班实际打开，待认领贺卡，礼盒及最终寄件步骤。 |
+
+运行提交 173114ad。开场 24 项、居民和路线 65 项，每种语言各通过一组。五天交班和阁楼提示 29 项通过，保存十张游戏画面。寄件测试中文第一次只有第二日的保存失败提示断言未过，按同一路线复测 304 项通过。英文寄件 301 项通过。逐段使用隔离存档和 Godot 渲染窗口模拟输入，未连续从片头重走五天，也未以真实餐车接单复测帮助页。游戏 EXE 由启动脚本加载已校验更新，测试脚本另挂测试 ZIP。Studio adapter 报上游清单已变，未恢复其阶段门禁。
+
 ## 2026-12-14 · 餐车三位客人、点切和大瓶调料
 
 从五天的街口分别进店。第一天连续交三单，听完第三位客人的反馈后收班。第二至第五天各交一单并见到下一位。中文 1280 × 720 和英文 960 × 540 各 418 项通过。另做第二单重切、暂停、超时补位和继续收班，各 149 项通过。Windows 实机渲染，程序模拟输入。另验 EXE 无测试入口启动。见[餐车逐日记录和此前失败](docs/testing/TRUCK_THREE_GUESTS_20261214.md)。
@@ -2650,3 +2664,8 @@ The original emotion tags only gated audio. Dialogue now animates the supplied p
 Windows Godot 4.7.2 rendered at 1600 × 900, isolated state, scripted conversation pages at fixed 60 Hz. Verified base ba31d940 with update fd5d10ebd46331cfe0a21b08081eabf382c5a8d1c9a3fc893ba88c7d323c141e. cast15b Chinese 461 checks and 192 captures. onlyengl15b English 262 checks and 103 captures. Both exited 0. Verified three distinct settled poses on offer:1/0, /2, /14 and rapid reverse/forward recovery. Reviewed crops at onset, in transition and settled. Local Expressions15/index.html links 240 full captures in 80 sets, including repeated poses across pages.
 
 Chinese samples include D1 offer and record shop, D2 Siri at chess, D3 Arthur and Maya, D4 Rae and radio, D5 card and performance. English sample covers offer, chess, Arthur, Rae, card and performance. No independent dialogue face for Naonao, child, neighbor or gull in these samples. This does not test every line, alternate display sizes, or human reactions.
+
+## 2026-12-15 recorder empty actions and UI inventory
+
+Removed empty recorder playback/library entries until saved audio exists. Native recorder recovery passed 18 checks. Inspected 43 Chinese/English UI states across days 1–5, recording 373 visible button instances. Supplementary five-day driver stopped at mayor:0 and remains failed, not full-route acceptance. Detailed scope, screenshots, limitations and logs are in docs/testing/UI_FUNCTIONAL_AUDIT_20261215.md.
+

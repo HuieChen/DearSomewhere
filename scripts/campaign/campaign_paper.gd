@@ -1711,7 +1711,7 @@ func _packing()->void:
     pack_hint.name="PackingHint"
     pack_hint.add_theme_stylebox_override("normal",UI.Fittings.stock("paper",Color("fff1d7"),Vector2(18,4)))
     pack_hint.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-    pack_hint.text=_tr("点击材料，放进盒子。","Click an item and put it in the box.")
+    pack_hint.text=_tr("点一下要装进去的材料。","Click a piece to pack it.")
     # Each centre has room for both orientations. A gift has the same scale
     # on the counter, under the pointer and against the carton walls.
     const CENTRES := {
@@ -1809,7 +1809,7 @@ func _packing()->void:
     finish_button.visible=not finish_button.disabled
     _packing_note()
     if expected_token=="dog_gift:2":
-        pack_hint.text=_tr("球挨着相框，绳结挡住球。骨头放远些。","Ball by the frame, rope by the ball. Keep the bone clear.")
+        pack_hint.text=_tr("球靠着相框，拿绳结挡住它。骨头放远一点。","Set the ball by the frame. Use the rope to stop it rolling. Keep the bone clear.")
         pack_hint.add_theme_font_size_override("font_size",20 if controller.host.preferences.values.language=="en" else 23)
         if not finish_button.disabled:finish_button.text=_tr("试晃一下","Test the packing")
     elif not finish_button.disabled:_packed_mark(pack_hint)
