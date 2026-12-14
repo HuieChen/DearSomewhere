@@ -1,5 +1,6 @@
 extends SceneTree
 const Plot = preload("res://scripts/puzzles/comic_rules.gd")
+const Art = preload("res://scripts/puzzles/comic_art.gd")
 var failures := 0
 var checks := 0
 
@@ -35,6 +36,21 @@ func _initialize()->void:
 				bad=true
 			check(Plot.play(1,JSON.parse_string(JSON.stringify(strip))).won,"fry ownership survives JSON")
 	check(endings==2 and not bad,"both thieves can start, both must give up the last fry")
+	for giver:int in [Plot.R,Plot.G]:
+		var other:=Plot.BOTH ^ giver
+		var cards:=[Plot.panel("take",giver),Plot.panel("pass",giver),Plot.panel("pass",other),Plot.panel("split",Plot.BOTH)]
+		var frames:Array=Plot.play(1,cards).frames
+		check(Art.visible_cast(frames[0])==giver,"picking up the fry needs one actor")
+		for i in [1,2]:
+			var receiver:=other if i==1 else giver
+			check(Art.visible_cast(frames[i])==Plot.BOTH and frames[i].cast==cards[i].cast,"show both animals but preserve the giver sticker")
+			check(frames[i].props.holder==receiver,"the fry ends at the receiving animal")
+		cards[1].cast=other
+		var wrong:=Plot.play(1,cards)
+		var refused:Dictionary=wrong.frames[1]
+		check(not wrong.won and refused.props.holder==giver and Art.visible_cast(refused)==Plot.BOTH and refused.cast==other,"wrong giver leaves the fry with its visible holder")
+		cards[1].cast=0
+		check(Art.visible_cast(Plot.play(1,cards).frames[1])==0,"empty panel still needs a sticker")
 	var test:=[Plot.panel("take",Plot.G),Plot.panel("pass",Plot.G),Plot.panel("bite",Plot.R),Plot.panel("split",Plot.BOTH)]
 	check(Plot.play(1,test).frames[3].action=="gone","a stolen bite removes the fry")
 	test[2].place="pass"

@@ -64,7 +64,12 @@ func configure(game: Control, id: String) -> void:
     host = game
     english = host.preferences.values.language == "en"
     letter_id = id
-    if manuscripts.is_empty():
+    if id=="solmere":
+        var source:Dictionary=host.campaign.journey.event(id).steps[0]
+        original={"pages":source.letter_pages,"pages_en":source.letter_pages_en,"pull_sheet":source.pull_sheet}
+        pages=original.pages_en if english else original.pages
+        phase=Phase.READING
+    elif manuscripts.is_empty():
         original = host.campaign.journey.event(id).steps[3 if id=="grandmother" else 1]
         pages = original.get("pages_en", original.pages) if english else original.pages
     mouse_filter = MOUSE_FILTER_IGNORE
@@ -252,3 +257,67 @@ func _input(event: InputEvent) -> void:
 
 func request_close() -> void:
     host._dismiss_modal(true)
+
+# The narrow wall between the window and the postcard carousel belongs to the left room.
+# Use the rack's visibility so no paper floats over the adjoining workshop.
+static func post_town_letter(game:Control,room:Control)->void:
+    var rack:Control=room.postcard_rack
+    if rack.has_node("TownLetter"):return
+    var pin:=Button.new()
+    pin.name="TownLetter"
+    pin.flat=true
+    pin.mouse_default_cursor_shape=CURSOR_POINTING_HAND
+    pin.accessibility_name=game._tr("重读《致 Solmere》","Read the letter to Solmere again")
+    for state:String in ["normal","hover","pressed","disabled","hover_pressed"]:
+        pin.add_theme_stylebox_override(state,StyleBoxEmpty.new())
+    pin.add_theme_stylebox_override("focus",UI.ink_focus(Color("fff0d72c")))
+    UI.place(pin,rack,Rect2(1371,288,118,167))
+    pin.scale=Vector2(.72,.72)
+    var backing:=UI.panel(pin,Rect2(1,0,116,166),Color("99613f"))
+    backing.mouse_filter=MOUSE_FILTER_IGNORE
+    backing.add_theme_stylebox_override("panel",UI.style(Color("ba8658"),Color("89583b"),4))
+    var leaf:=Control.new()
+    leaf.mouse_filter=MOUSE_FILTER_IGNORE
+    UI.place(leaf,pin,Rect2(9,15,100,139))
+    leaf.pivot_offset=Vector2(50,6)
+    leaf.rotation_degrees=-2.0
+    var shadow:=Mail.place(leaf,"thanks_sheet",Rect2(3,4,100,139))
+    shadow.modulate=Color("4b291d60")
+    Mail.place(leaf,"thanks_sheet",Rect2(0,0,100,139))
+    var ink:=Label.new()
+    ink.mouse_filter=MOUSE_FILTER_IGNORE
+    ink.add_theme_font_override("font",Sheet.EN_HAND)
+    ink.add_theme_font_size_override("font_size",18)
+    ink.add_theme_color_override("font_color",Color("663e31"))
+    ink.text="Solmere"
+    UI.place(ink,leaf,Rect2(13,12,76,24))
+    ink.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+    var writing:=Control.new()
+    writing.mouse_filter=MOUSE_FILTER_IGNORE
+    UI.place(writing,leaf,Rect2(0,0,100,139))
+    writing.draw.connect(func():
+        var lengths:=[66,59,69,38,65,68,56,29]
+        for j in lengths.size():
+            var y:=43.0+8*j+(5 if j>3 else 0)
+            writing.draw_line(Vector2(16,y),Vector2(16+lengths[j],y-.7),Color("805844ac"),2.0,true)
+        writing.draw_line(Vector2(53,117),Vector2(81,116),Color("805844"),2.5,true)
+        writing.draw_circle(Vector2(51,7),7,Color("64383188"))
+        writing.draw_circle(Vector2(50,5),6,Color("9d5448"))
+        writing.draw_circle(Vector2(48,3),2,Color("e89e79")))
+    preload("res://scripts/campaign/letter_ink.gd").impression(writing,"pencils",Vector2(29,115),34,-5,.96)
+    var lean:=func(active:bool):
+        var prior:Tween=leaf.get_meta("sway") if leaf.has_meta("sway") else null
+        if prior and prior.is_valid():prior.kill()
+        var motion:=leaf.create_tween().set_trans(Tween.TRANS_SINE)
+        leaf.set_meta("sway",motion)
+        motion.tween_property(leaf,"rotation_degrees",1.5 if active else -2.0,.16)
+    pin.mouse_entered.connect(lean.bind(true))
+    pin.mouse_exited.connect(lean.bind(false))
+    pin.pressed.connect(func():
+        if room.transitioning or room.room_index!=0 or game.busy or is_instance_valid(game.modal):return
+        var overlay:Control=game._overlay(true,.42)
+        overlay.name="PostedTownLetter"
+        var viewer=(load("res://scripts/campaign/kept_letter_viewer.gd") as GDScript).new()
+        UI.place(viewer,overlay,Rect2(0,0,1600,900))
+        viewer.configure(game,"solmere")
+        game.sound.play("paper",-6.0))

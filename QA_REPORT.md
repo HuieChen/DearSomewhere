@@ -1,6 +1,10 @@
 ## 2026-12-15 · 餐车连切与锅声
 
-砧板近景按食材落刀时间接受下一次划切。大火时只补食材声，砧板敲击和背景音乐不变。独立包 `fd5b85ef` 第一天中文、第二天英文各 189 项通过。相同约 233 毫秒间隔下，修改前七次都漏了第二刀，修改后两个方向都切成三块。记录含实图、总线试听、未验范围和用例失败原因，见[连切复查](docs/testing/CUT_AUDIO_UNDER_HEAT_20261215.md)。
+砧板近景按食材落刀时间接受下一次划切。大火时只补食材声，砧板敲击和背景音乐不变。独立包 `fd5b85ef` 逐日检查，第一、三、五天中文，第二、四天英文，合计 931 项通过。相同约 233 毫秒间隔下，修改前七次都漏了第二刀，修改后 35 组均切成三块。记录含实图、总线试听、未验范围和用例失败原因，见[连切复查](docs/testing/CUT_AUDIO_UNDER_HEAT_20261215.md)。
+
+## 2026-12-15 · 餐车拿刀、切面和入盘
+
+从街口用系统鼠标和键盘完成第一、二、四天三单，由 AI 操作。修复从空案板划过食材漏切、菜片翻到一半被压扁留在盘中、最后一次物理同步覆盖摆盘位置等问题。实机第四天复验同一番茄二次切分、翻拌、摆盘和交菜。图形脚本另查五种切面 153 项、英文第二天快速装盘 109 项。后继专项包 `2d6b800c` 完成启动及第三、五天 159 项，两次短时加热都收到未熟反馈。各轮独立进度和具体版本见[餐车整单记录](docs/testing/TRUCK_NATIVE_TABLE_20261215.md)。
 
 ## 2026-12-15 · 书信事务所与环镇线纸片
 
@@ -2681,3 +2685,14 @@ Chinese samples include D1 offer and record shop, D2 Siri at chess, D3 Arthur an
 
 Removed empty recorder playback/library entries until saved audio exists. Native recorder recovery passed 18 checks. Inspected 43 Chinese/English UI states across days 1–5, recording 373 visible button instances. Supplementary five-day driver stopped at mayor:0 and remains failed, not full-route acceptance. Detailed scope, screenshots, limitations and logs are in docs/testing/UI_FUNCTIONAL_AUDIT_20261215.md.
 
+
+
+## 2026-12-15 — 先拿刀、两条切法与切面体积
+
+刀组65257b08：空手不切；拿起后保留持刀，支持真实刀柄落刃与持刀划切；空白起划不误判重抓。整段有限刀刃可接触，宽件仍保留实际压中后的抽切；取消/失焦保护不放开。原图切面加材质厚度、圆收口和连续内芯纹理，不画外沿描边，叶/根/菌/蛋白等保持差异。放刀后已有切块优先提示下锅。
+
+最终联合包 D:/CodexDeliveries/DearSomewhere-TruckHands-2d6b800c，ZIP2025455aa37411a79911fe35a37107db11c2674a2b30d7acc337457e36727e5b。中文五材153/0（体积与先拿刀）、新提示中文单菌70/0；最终英文单菌+刃端反例76/0，实际系统鼠标同旧失败轨迹现1→2、再持刀空白划切2→3，放刀提示正确，退出0/五文件不变。锅组同最终包D3/D5渲染159/0、EXE冷启0。原生中文整单来自前一只改提示前候选，不能混成最终同版双语整单；最终整部游戏由主测另验。极薄菌片仍有原图窄碎片局限，不以局部PASS冒称美术全过。详细来源/截图/已知失败保存在 docs/testing/KNIFE_GRIP_VOLUME_20261215.md。
+
+## 2026-12-15 · 信件夹页与解法图册
+
+中英夹页第二轮 441 / 341 项，静音求助 100 项，中文新档五日与片尾三封 1827 项，分支复走 88 项，均无断言失败。查验时发现普通孔纸只短暂显示姓名，已改用同一桌面的纸签保留解出的读数。分开记录夹页、长线、局部修正与重开结果，详见[五天信件复测](docs/testing/MAIL_FOLIOS_20261215.md)。图形视口与 AI 模拟，不代表独立真人试玩或最终统一发行包。

@@ -1,4 +1,5 @@
 extends Node2D
+const Volume = preload("res://modules/restaurant/domain/cut_volume.gd")
 
 var definition: Dictionary = {}
 var polygon: = PackedVector2Array()
@@ -18,6 +19,14 @@ var coating: Dictionary = {}
 var _skin: Polygon2D
 var source_rect := Rect2()
 var _last_appearance: Dictionary = {}
+var _sections:Array=[]
+var _volume_profile:Dictionary={}
+var _volume_faces:Array[Polygon2D]=[]
+var _volume_root:Node2D
+var _inside:Texture2D
+var _view_angle:=INF
+var _view_soft:=-1.0
+var _visible_volume:Array=[]
 
 func _ready() -> void:
 	var library = preload("res://modules/restaurant/assets/sprite_library.gd")
@@ -27,12 +36,29 @@ func _ready() -> void:
 	source_rect = Rect2(source_rect.position * source_scale, source_rect.size * source_scale)
 	# Direct polygon UVs cut the original silhouette in one draw. Each fragment
 	# used to allocate a separate clipping surface containing a full food image.
+	_volume_root = Node2D.new()
+	_volume_root.name = "FoodVolume"
+	add_child(_volume_root)
+	_inside = preload("res://modules/restaurant/assets/cut_state_library.gd").interior_texture(str(definition.get("id","")))
+	_volume_profile = Volume.profile(definition)
+	_sections = Volume.sections(polygon,art_offset,source_scale,definition,library)
 	_skin = _textured_face(source)
+	for section in _sections:
+		var face:=Polygon2D.new()
+		face.antialiased=true
+		face.texture=_inside
+		face.material=_skin.material if _inside else null
+		_volume_root.add_child(face)
+		_volume_faces.append(face)
+		if not _inside and str(_volume_profile.feature) in ["core","fibres"]:
+			for i in (3 if _volume_profile.feature=="fibres" else 1):
+				face.add_child(Polygon2D.new())
 	_update_face()
 	queue_redraw()
 
 func _textured_face(texture: Texture2D) -> Polygon2D:
 	var face := Polygon2D.new()
+	face.antialiased = true
 	face.polygon = polygon
 	face.texture = texture
 	var uv := PackedVector2Array()
@@ -46,6 +72,9 @@ func _textured_face(texture: Texture2D) -> Polygon2D:
 
 func _process(_delta: float) -> void:
 	_update_face()
+	var soft:float=float(_last_appearance.get("softened",0.0))
+	if not is_finite(_view_angle) or absf(angle_difference(_view_angle,global_rotation))>.004 or absf(soft-_view_soft)>.01:
+		_refresh_volume()
 
 func _update_face() -> void:
 	var appearance := preload("res://modules/restaurant/assets/cooking_appearance.gd").surface(definition, heat, thermal, coating)
@@ -55,5 +84,52 @@ func _update_face() -> void:
 	_last_appearance = appearance
 	queue_redraw()
 
-# Cut boundaries are supplied only by the clipped original artwork.
-# No perimeter strokes, coloured seam or extruded strip is drawn here.
+func _refresh_volume() -> void:
+	_view_angle=global_rotation
+	_view_soft=float(_last_appearance.get("softened",0.0))
+	_visible_volume=Volume.visible(_sections,global_rotation,source_rect,art_offset,_volume_profile,_last_appearance)
+	for i in _volume_faces.size():
+		var face:Polygon2D=_volume_faces[i]
+		face.visible=i<_visible_volume.size()
+		if not face.visible:continue
+		var section:Dictionary=_visible_volume[i]
+		face.polygon=section.polygon
+		if _inside:
+			var dimensions:Vector2=_inside.get_size()
+			# Keep a repeated cut on the same interior, rather than putting a
+			# complete new seed pattern on every tiny fragment.
+			var axis:Vector2=(section.b-section.a).normalized()
+			if axis.y<-.001 or (absf(axis.y)<.001 and axis.x<0):axis=-axis
+			var extent:float=absf(axis.x)*source_rect.size.x+absf(axis.y)*source_rect.size.y
+			var origin:Vector2=art_offset+source_rect.get_center()
+			var u0:float=clampf(.5+(section.a-origin).dot(axis)/maxf(extent,.001),0,1)
+			var u1:float=clampf(.5+(section.b-origin).dot(axis)/maxf(extent,.001),0,1)
+			var edge:Vector2=section.b-section.a
+			var denominator:float=edge.cross(section.down)
+			var texels_per_unit:float=dimensions.x/maxf(extent,.001)
+			var vertical_texels:float=minf(dimensions.y*.8,section.depth*texels_per_unit)
+			var uv:=PackedVector2Array()
+			for vertex:Vector2 in face.polygon:
+				var relative:Vector2=vertex-section.a
+				var u:float=relative.cross(section.down)/denominator
+				var v:float=edge.cross(relative)/denominator
+				uv.append(Vector2(lerpf(u0,u1,u)*dimensions.x,dimensions.y*float(_volume_profile.get("sample_row",.5))+(v-.5)*vertical_texels))
+			face.uv=uv
+			face.color=Color(.87,.85,.81,1)
+		else:
+			var cooked:float=float(_last_appearance.get("cooked",0.0))
+			var charred:float=float(_last_appearance.get("charred",0.0))
+			face.color=(_volume_profile.flesh as Color).lerp(Color("b5a181"),cooked*.3).lerp(Color("3c3026"),charred)
+			for j in face.get_child_count():
+				var detail:Polygon2D=face.get_child(j)
+				var fibre:bool=_volume_profile.feature=="fibres"
+				detail.polygon=Volume.oval(section,Vector2([.28,.52,.72][j] if fibre else .5,.5),Vector2(.012,.21) if fibre else Vector2(.27,.27))
+				detail.color=Color(_volume_profile.inner,.35 if fibre else 1.0)
+	queue_redraw()
+
+func volume_surfaces() -> Array:
+	if not is_instance_valid(_skin):return []
+	if not is_finite(_view_angle) or absf(angle_difference(_view_angle,global_rotation))>.004:
+		_refresh_volume()
+	return _visible_volume.duplicate(true)
+

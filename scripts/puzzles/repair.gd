@@ -148,9 +148,15 @@ func paint()->void:
     if not d.get("clean",false) or _lift>0.0:
         if _lift>0:draw_set_transform(Vector2(20,-115)*(1.0-_lift),.0001)
         var scrap:=PackedVector2Array([Vector2(484,274),Vector2(527,265),Vector2(538,287),Vector2(526,309),Vector2(535,335),Vector2(474,355),Vector2(461,302)])
-        draw_colored_polygon(scrap,Color("c0a17a"))
+        var picked:=held=="tongs" and Rect2(438,242,116,134).has_point(pointer)
+        draw_colored_polygon(Transform2D(0,Vector2(5,10) if picked else Vector2(3,5))*scrap,Color("44201a65"))
+        draw_colored_polygon(scrap,Color("f1d09b"))
         FibreLayer.polygon(self,scrap,PackedVector2Array([Vector2.ZERO,Vector2(.7,.05),Vector2(.9,.3),Vector2(.8,.5),Vector2(.8,.9),Vector2(.1,1),Vector2(.03,.5)]))
         draw_polyline(scrap,Color("855b43"),1.5,true)
+        var lip:=Vector2(496,286) if picked else Vector2(501,297)
+        draw_colored_polygon(PackedVector2Array([scrap[0],scrap[1],lip+Vector2(3,6)]),Color("87563482"))
+        draw_colored_polygon(PackedVector2Array([scrap[0],scrap[1],lip]),Color("fff5cf"))
+        draw_line(scrap[0],scrap[1],Color("fffbde"),2.5,true)
         draw_line(Vector2(484,274),Vector2(475,348),Color("ffe7c795"),3,true)
         draw_set_transform(Vector2.ZERO)
         if not d.get("clean",false):hot("scrap",Rect2(438,242,116,134))
@@ -215,7 +221,12 @@ func act(key:String,at:Vector2,drag:bool)->void:
     var dest:=target(at) if drag else key
     if key in TOOLS and not drag:
         d.tool="" if d.get("tool","")==key else key
-        note(prompt(),"tool" if key=="tongs" else "paper")
+        if d.tool=="blot" and not d.get("dry",false):
+            note(tr2("点一下右边的碎片，吸掉湿墨。","Tap the loose corner on the right to blot the ink."))
+        elif d.tool=="tongs" and not d.get("clean",false):
+            note(tr2("点断口上翘起的那片纸屑。","Tap the loose flake on the torn edge."),"tool")
+        else:
+            note(prompt(),"tool" if key=="tongs" else "paper")
         return
     var tool:String=key if drag else d.get("tool","")
     if dest=="scrap" and tool=="tongs":
@@ -225,7 +236,10 @@ func act(key:String,at:Vector2,drag:bool)->void:
         note(prompt(),"tool")
     elif tool=="blot" and dest=="corner":
         if drag and _pressure<.8:
-            note(tr2("再按一会儿。","Hold a little longer."))
+            # A quick release still selects the blotter. The player can finish
+            # where the pointer landed instead of returning to the tool tray.
+            d.tool="blot"
+            note(tr2("墨还湿着。点一下碎片压干，或拖住半秒。","Still wet. Tap the corner to blot it, or hold the blotter there for half a second."))
             return
         d.dry=true
         d.tool=""
@@ -237,10 +251,16 @@ func act(key:String,at:Vector2,drag:bool)->void:
         _roll=0.01
         d.tool=""
         note(prompt())
-    elif tool=="tape":note(tr2("先拼好碎片。","Fit the corner first."))
+    elif tool=="tape":
+        if d.get("joined",false):note(tr2("贴在红单右下角的接缝上。","Tape the join at the lower right of the red slip."))
+        else:note(tr2("先拼好碎片。","Fit the corner first."))
     elif key=="corner" and not drag:
-        d.tool="corner"
-        note(tr2("点缺口。","Tap the gap."))
+        if d.get("clean",false) and d.get("dry",false) and not d.get("turned",false):
+            d.tool="corner"
+            note(tr2("点缺口。","Tap the gap."))
+        else:
+            d.tool=""
+            note(prompt())
     elif tool=="corner" and (dest in ["gap","scrap"] or (drag and (LOOSE+at-grab).distance_to(BASE+JOIN*Z)<82)):
         if d.get("turned",false):note(tr2("邮戳倒了。","The postmark’s upside down."))
         elif not d.get("clean",false) or not d.get("dry",false):note(prompt())
@@ -252,8 +272,9 @@ func act(key:String,at:Vector2,drag:bool)->void:
 
 func prompt()->String:
     if d.get("fixed",false):return ""
-    if not d.get("clean",false):return tr2("用镊子夹掉纸屑。","Lift the scrap with the tweezers.")
+    if not d.get("clean",false):return tr2("用镊子夹走断口上翘起的小纸屑。","Use the tweezers on the tiny curled scrap at the tear.")
     if not d.get("dry",false):return tr2("用吸水纸压住湿墨。","Blot the wet ink.")
+    if d.get("turned",false) and not d.get("joined",false):return tr2("白边朝上了。把碎片转半圈再拼。","The white border is at the top. Turn the corner halfway around.")
     if not d.get("joined",false):return tr2("对齐断口。","Match the torn edges.")
     return tr2("贴好接缝。","Tape the seam.")
 

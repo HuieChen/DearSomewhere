@@ -596,9 +596,24 @@ func _authored_paper(sheet: Control, record: Dictionary, role: String) -> void:
     var language:=1 if english else 0
     art.accessibility_description=record.header[language]+" "+ink
     if not with_transcription: return
-    transcription=UI.body(sheet,ink,Rect2(533,75,188,218),19)
+    if record.has("forwarding_mark"):
+        var slip:=UI.paper_leaf(sheet,Rect2(524,98,210,154))
+        slip.name="ForwardingStub"
+        slip.mouse_filter=MOUSE_FILTER_IGNORE
+        var reading:=UI.label(slip,record.forwarding_mark,Rect2(15,12,180,44),28,Color("325d55"))
+        reading.name="ForwardingMark"
+        reading.mouse_filter=MOUSE_FILTER_IGNORE
+        var rule:=ColorRect.new()
+        rule.mouse_filter=MOUSE_FILTER_IGNORE
+        rule.color=Color("b69e83")
+        UI.place(rule,slip,Rect2(15,60,180,2))
+        transcription=UI.body(slip,ink.replace("   /   ","\n"),Rect2(15,70,180,76),19)
+        transcription.add_theme_color_override("default_color",INK)
+        art.accessibility_description=record.forwarding_mark+" "+art.accessibility_description
+    else:
+        transcription=UI.body(sheet,ink,Rect2(533,75,188,218),19)
+        transcription.add_theme_color_override("default_color",MailDesk.INK)
     transcription.name="DocumentInk"
-    transcription.add_theme_color_override("default_color",MailDesk.INK)
     transcription.mouse_filter=MOUSE_FILTER_IGNORE
     transcription.scroll_active=false
     transcription.visible=found

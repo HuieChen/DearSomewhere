@@ -112,6 +112,57 @@ func swipe(view:Control,points:Array) -> void:
 		root.push_input(event,true)
 		await process_frame
 
+func board_swipe(view:Control,points:Array) -> void:
+	# Real pointer motion reaches the start before the button goes down.
+	# Keep this scoped to the knife regression; other tools own their gestures.
+	var hover:=InputEventMouseMotion.new()
+	hover.position=view.container.get_global_transform_with_canvas()*view.viewport.get_final_transform()*points[0]
+	hover.global_position=hover.position
+	root.push_input(hover,true)
+	await process_frame
+	await swipe(view,points)
+
+func drag_parked_knife(view:Control,board:Control,center:Vector2) -> void:
+	var to_window:Transform2D=view.container.get_global_transform_with_canvas()*view.viewport.get_final_transform()
+	var grip:Vector2=board.handle_point()
+	var hover:=InputEventMouseMotion.new()
+	hover.position=to_window*grip
+	hover.global_position=hover.position
+	root.push_input(hover,true)
+	await process_frame
+	var press:=InputEventMouseButton.new()
+	press.button_index=MOUSE_BUTTON_LEFT
+	press.pressed=true
+	press.button_mask=MOUSE_BUTTON_MASK_LEFT
+	press.position=to_window*grip
+	press.global_position=press.position
+	root.push_input(press,true)
+	await process_frame
+	# Measure the picked-up knife. Its edge is no longer where it was at rest.
+	var target:Vector2=center-board._knife_pose().basis_xform(board.EDGE_CENTRE-board.GRIP)
+	var move:=InputEventMouseMotion.new()
+	move.button_mask=MOUSE_BUTTON_MASK_LEFT
+	move.position=to_window*grip.lerp(target,.5)
+	move.global_position=move.position
+	root.push_input(move,true)
+	await process_frame
+	var release:=InputEventMouseButton.new()
+	release.button_index=MOUSE_BUTTON_LEFT
+	release.position=to_window*target
+	release.global_position=release.position
+	root.push_input(release,true)
+	await process_frame
+
+func put_down_knife(view:Control,p:Vector2) -> void:
+	for down:bool in [true,false]:
+		var event:=InputEventMouseButton.new()
+		event.button_index=MOUSE_BUTTON_RIGHT
+		event.pressed=down
+		event.position=view.container.get_global_transform_with_canvas()*view.viewport.get_final_transform()*p
+		event.global_position=event.position
+		root.push_input(event,true)
+		await process_frame
+
 func wait_stage(flow,stage:String,limit:=3.0) -> bool:
 	var until:=Time.get_ticks_msec()+roundi(limit*1000)
 	while flow.phase!=stage and Time.get_ticks_msec()<until: await process_frame
@@ -133,6 +184,44 @@ func heat(view:Control,level:int)->void:
 	var knob:Control=view.kitchen.pan_closeup.knob
 	await click_at(knob.get_global_transform_with_canvas()*(knob.CENTER+Vector2.UP.rotated(knob.DETENTS[level])*32.0),view)
 	await create_timer(.16).timeout
+
+func drag_cut_face(view:Control, batch:Array)->void:
+	var game=view.kitchen
+	var canvas=game._plating_canvas
+	var to_view:Transform2D=canvas.get_global_transform_with_canvas()
+	# Grab the exposed flesh outside the top sprite. Two pieces can come
+	# to rest with both cut faces pointing away from the camera.
+	for turn in 14:
+		for body in batch:
+			var record:Dictionary=canvas._visuals[body.get_instance_id()]
+			var art:Node2D=record.art
+			if not art.has_method("volume_surfaces"):continue
+			for section in art.volume_surfaces():
+				var at:Vector2=(section.a+section.b)*.5+section.down*.6
+				if Geometry2D.is_point_in_polygon(at,record.outline):continue
+				var begin:Vector2=art.transform*at
+				if begin.distance_to(art.position)<3:continue
+				var previous:Vector2=art.position
+				var end:Vector2=canvas.center()+canvas.radius()*Vector2(.36,.9)
+				await swipe(view,[to_view*begin,to_view*begin.lerp(end,.6),to_view*end])
+				if not verify(canvas.selected==body and art.position.distance_to(previous)>4,"drag using exposed flesh"):return
+				var well:Vector2=canvas.radius()
+				for side in art.volume_surfaces():
+					# Test the curved painted edge. The bounding parallelogram's
+					# lower corners are transparent beyond the rounded ends.
+					for vertex in side.get("polygon",[side.a,side.b,side.a+side.down,side.b+side.down]):
+						var normalized:Vector2=(art.transform*vertex-canvas.center())/well
+						verify(normalized.length()<=canvas.PLATE_RIM+.001,"cut face inside plate rim")
+				await snap("side-grip")
+				return
+		var wheel:=InputEventMouseButton.new()
+		wheel.button_index=MOUSE_BUTTON_WHEEL_DOWN
+		wheel.pressed=true
+		wheel.position=view.container.get_global_transform_with_canvas()*view.viewport.get_final_transform()*to_view*canvas.center()
+		wheel.global_position=wheel.position
+		root.push_input(wheel,true)
+		await process_frame
+	verify(false,"find exposed cut face after rotating")
 
 func next_meal(view:Control,number:int) -> bool:
 	var game=view.kitchen
@@ -308,19 +397,29 @@ func visit(day:int,place:String,minute:int)->void:
 	var uid:String=food.get_meta("batch_uid")
 	var n:=1
 	if day!=3:
-		await swipe(view,[c+Vector2(0,-180),c+Vector2(0,-30),c])
+		var bare_count:int=board.faces.size()
+		var bare_sound:Dictionary=w.audio.last_cut_profile.duplicate(true)
+		await click_at(c,view)
+		await board_swipe(view,[c+Vector2(0,-191),c+Vector2(0,191)])
+		await create_timer(.12).timeout
+		verify(board.faces.size()==bare_count and not board._armed and w.audio.last_cut_profile==bare_sound,"empty hands never slice or invent a knife")
+		await click_at(board.handle_point(),view)
+		verify(board._armed,"take actual knife handle before cutting")
+		await board_swipe(view,[c+Vector2(0,-180),c+Vector2(0,-30),c])
 		await create_timer(.22).timeout
 		verify(board.faces.size()==(2 if day==5 else 1),"a short stroke does not cut")
 		food_mix.clear_buffer()
 		if day in [1,2] and "--press-board" in OS.get_cmdline_user_args():
 			await click_at(c,view)
-		elif day==4: await swipe(view,[c+Vector2(0,-191),c+Vector2(0,191)])
+		elif day==4: await board_swipe(view,[c+Vector2(0,-191),c+Vector2(0,191)])
 		elif day==2:
-			await swipe(view,[board.REST,c+Vector2(0,-191),c,c+Vector2(0,191)])
-		else: await swipe(view,[c+Vector2(0,-191),c+Vector2(0,-76),c,c+Vector2(0,191)])
+			await put_down_knife(view,c)
+			await drag_parked_knife(view,board,c)
+		else: await board_swipe(view,[c+Vector2(0,-191),c+Vector2(0,-76),c,c+Vector2(0,191)])
 		n=2
 		await create_timer(.52).timeout
 		await snap("cut")
+		verify(board._armed,"knife remains held between cuts")
 		listen("cut-"+id)
 		if not verify(board.faces.size()==n+(1 if day==5 else 0),"slice into two pieces"):return
 		print("CUT ",id," ",w.audio.chop_profile(game._definition(id)))
@@ -384,9 +483,36 @@ func visit(day:int,place:String,minute:int)->void:
 	verify(w.pan.rigid.position.distance_to(pan_at)<.1,"fixed pan")
 	await heat(view,0)
 	verify(not game.session.heating,"burner off")
+	var airborne: RigidBody2D
+	if day==2 and "--plate-mid-turn" in OS.get_cmdline_user_args():
+		# Flick away from the wrist. Use real tool contact and hit the plate
+		# button before the slice has finished rotating back to face up.
+		target=pan.pieces[batch[0].get_instance_id()].art.position
+		var dir:Vector2=(pan.WRIST-target).normalized()
+		await swipe(view,[target+dir*111,target+dir*70,target+dir*25,target-dir*28,target-dir*82])
+		for part in batch:
+			if part.turning: airborne=part
+		if not verify(is_instance_valid(airborne),"spatula lifted an actual portion"):return
+		for i in 22:
+			if airborne._roll_scale<.56:break
+			await physics_frame
+		print("TOSS before ", airborne._roll_scale)
+		verify(airborne.turning and airborne._roll_scale<.85,"plate while a portion is edge-on")
 	await click(flow.plate,view)
 	if not await wait_stage(flow,"plate"):return
+	if is_instance_valid(airborne):
+		var shown:Dictionary=game._plating_canvas._visuals[airborne.get_instance_id()]
+		var expected:Vector2=airborne._base_art_scale*preload("res://modules/restaurant/domain/food_thermal.gd").shape(airborne.get_meta("thermal"),airborne.get_meta("definition"))
+		print("TOSS plate ",shown.source_scale," expected ",expected)
+		verify(not airborne.turning,"no pending turn on plate")
+		verify(shown.source_scale.distance_to(expected)<.003,"plated food keeps its cooked thickness")
+		verify(airborne.get_node("FoodArt").scale.distance_to(expected)<.003,"underlying food keeps its cooked thickness")
+		for piece in batch:
+			var plate_point:Vector2=(piece.position-w.plate.center)/game._plating_canvas.PLATE_WORLD_RADII
+			verify(plate_point.length()<=1.0,"plate anchor survived the pan physics tick")
 	await snap("plate")
+	if is_instance_valid(airborne) and "--drag-cut-face" in OS.get_cmdline_user_args():
+		await drag_cut_face(view,batch)
 	if day==1:
 		key(KEY_ESCAPE)
 		if not await wait_stage(flow,"pan"):return

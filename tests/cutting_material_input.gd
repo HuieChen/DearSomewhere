@@ -1,6 +1,6 @@
 extends SceneTree
 var host:Control
-var game:Control
+var game:Node2D
 var out:=OS.get_environment("RESPONSE_QA_OUT")
 var failures:Array[String]=[]
 var checks:=0
@@ -13,6 +13,10 @@ var finishing:=false
 var recording_started_us:=0
 
 func _initialize()->void:
+    if out.is_empty():out=OS.get_environment("SHOP_QA_DIR")
+    var patch:=OS.get_environment("SHOP_QA_PATCH")
+    if not patch.is_empty() and not ProjectSettings.load_resource_pack(patch,true):quit(3);return
+    DirAccess.make_dir_recursive_absolute(out)
     english="--english" in OS.get_cmdline_user_args()
     run.call_deferred()
 
@@ -26,6 +30,12 @@ func mouse(view:Control,p:Vector2,down:bool)->void:
     e.button_mask=MOUSE_BUTTON_MASK_LEFT if down else 0
     e.position=view.container.get_global_transform_with_canvas()*view.viewport.get_final_transform()*p
     e.global_position=e.position
+    if down:
+        # A real mouse reaches its press location before the down event. This
+        # exposes the held-handle/blank-start ambiguity missed by bare clicks.
+        var hover:=InputEventMouseMotion.new()
+        hover.position=e.position;hover.global_position=e.position
+        root.push_input(hover,true)
     root.push_input(e,true)
 
 func click(view:Control,button:Control)->void:
@@ -71,6 +81,10 @@ func run()->void:
     game=view.kitchen
     game._start_shift()
     await create_timer(.3).timeout
+    if is_instance_valid(game.service):
+        game.service.front.hide()
+        game.service.phase="board"
+        if game.modal.visible:game._close_modal()
     var board:Control=game.board_closeup
     board.enter();await create_timer(.4).timeout
     root.title="Dear Somewhere - Cutting review "+("EN" if english else "ZH")
@@ -105,47 +119,155 @@ func run()->void:
         var axis:Vector2=(board.EDGE_TIP-board.EDGE_HEEL).rotated(board.cut_angle(direction)).normalized()
         check(absf(axis.cross(direction.normalized()))<.001,"edge follows actual slice")
         check(absf(angle_difference(board.cut_angle(direction),board.cut_angle(-direction)))<.001,"reverse swipe keeps blade face")
-    for id:String in ["mushroom","carrot","cucumber","tomato","onion"]:
+    var materials:Array=["mushroom","carrot","cucumber","tomato","onion"]
+    var selected:=OS.get_environment("CUT_QA_MATERIALS")
+    if not selected.is_empty():materials=Array(selected.split(","))
+    for id:String in materials:
         for body in game.world._foods.get_children():body.queue_free()
         await process_frame;await process_frame
-        await click(view,board.get_node("BoardStock"))
-        var slot:Button=game._pantry_grid.get_node_or_null("Pantry_"+id)
-        if slot==null:check(false,"visible pantry "+id);continue
-        slot.get_parent().get_parent().ensure_control_visible(slot)
-        await process_frame;await click(view,slot)
+        board.stop_gesture()
+        check(game.world.spawn_ingredient(game._definition(id)),"isolated material checkpoint "+id)
+        game.prep.place_held()
         await create_timer(.6).timeout
-        check(board.visible and board.faces.size()==1,"menu places one "+id)
+        check(board.visible and board.faces.size()==1,"material checkpoint places one "+id)
         if board.faces.size()!=1:continue
         var body:RigidBody2D=board.faces.values()[0].body
         var center:Vector2=board.project(body.position)
         var mass:float=body.mass
-        var before:Dictionary=game.world.audio._last_effect.duplicate()
+        var before:Dictionary=game.world.audio.last_cut_profile.duplicate(true)
+        swipe(view,center+Vector2(0,-220),center+Vector2(0,220))
+        await create_timer(.12).timeout
+        check(board.faces.size()==1 and not board._armed and game.world.audio.last_cut_profile==before,"empty hand cannot cut "+id)
+        var grip:Vector2=board.handle_point()
+        mouse(view,grip,true);await process_frame;mouse(view,grip,false)
+        await create_timer(.12).timeout
+        check(board._armed,"take handle persists after release "+id)
         swipe(view,center+Vector2(0,-220),center+Vector2(0,220),true)
         await create_timer(.1).timeout
-        check(board.faces.size()==1 and not game.world.audio.last_cut_profile.get("ingredient","")==id,"cancel does not slice or play cut")
+        check(board.faces.size()==1 and not board._armed and game.world.audio.last_cut_profile==before,"cancel puts knife down without a cut")
+        grip=board.handle_point()
+        mouse(view,grip,true);await process_frame;mouse(view,grip,false)
+        await create_timer(.12).timeout
         swipe(view,center+Vector2(-240,-240),center+Vector2(-170,-240))
         await create_timer(.1).timeout
         check(board.faces.size()==1,"empty board swipe does not slice")
-        swipe(view,center+Vector2(0,-220),center+Vector2(0,220))
+        if id=="carrot":
+            var put:=InputEventMouseButton.new()
+            put.button_index=MOUSE_BUTTON_RIGHT;put.pressed=true
+            put.position=view.container.get_global_transform_with_canvas()*view.viewport.get_final_transform()*center
+            put.global_position=put.position;root.push_input(put,true)
+            await process_frame
+            put=put.duplicate();put.pressed=false;root.push_input(put,true)
+            await process_frame
+            grip=board.handle_point()
+            mouse(view,grip,true)
+            await process_frame
+            var target:Vector2=center-board._knife_pose().basis_xform(board.EDGE_CENTRE-board.GRIP)
+            mouse(view,target,false)
+        else:swipe(view,center+Vector2(0,-220),center+Vector2(0,220))
         # The immediate post-draw captures real contact, not a forced pose.
         await snap(id+"-contact")
         var axis:Vector2=(board.EDGE_TIP-board.EDGE_HEEL).rotated(board._angle).normalized()
-        check(absf(axis.dot(Vector2.UP))>.99,"knife edge points through "+id)
+        check(absf(axis.dot(Vector2.LEFT if id=="carrot" else Vector2.UP))>.99,"knife edge points through "+id)
         await create_timer(.42).timeout
         await snap(id+"-cut")
-        check(board.faces.size()==2,"real split "+id)
+        check(board.faces.size()==2 and board._armed,"real split retains held knife "+id)
+        # A held tool may cover the fresh cut. Put it down through player input
+        # for a clear material view; do not hide or reposition it for the shot.
+        var rest:=InputEventMouseButton.new()
+        rest.button_index=MOUSE_BUTTON_RIGHT
+        rest.pressed=true
+        rest.position=view.container.get_global_transform_with_canvas()*view.viewport.get_final_transform()*center
+        rest.global_position=rest.position
+        root.push_input(rest,true)
+        await process_frame
+        rest=rest.duplicate();rest.pressed=false
+        root.push_input(rest,true)
+        await create_timer(.16).timeout
+        check(not board._armed,"put down real knife "+id)
+        await create_timer(1.7).timeout
+        check(board.hint.text.begins_with("Ready for the pan." if english else "切好了，可以下锅"),"parked cut pieces advertise the next cooking step "+id)
+        await snap(id+"-section")
         var total:=0.0
+        var side_area:=0.0
         for face in board.faces.values():
             total+=face.body.mass
             var art:Node=face.body.get_node("FoodArt")
-            check(not art.has_method("_build_cut_edges"),"no generated cut-edge extrusion "+id)
+            check(art.has_method("volume_surfaces"),"cut owns material cross-section geometry "+id)
+            check(art.get_node_or_null("FoodVolume")!=null,"side wall sits below original skin "+id)
+            for section:Dictionary in art.volume_surfaces():
+                side_area+=absf((section.b-section.a).cross(section.down))
+                var boundary:PackedVector2Array=section.get("polygon",PackedVector2Array())
+                check(boundary.size()>=8 and boundary[0].is_equal_approx(section.a) and boundary[1].is_equal_approx(section.b),"rounded section meets original cut without end spurs "+id)
+            for plane:Polygon2D in art.get_node("FoodVolume").get_children():
+                if not plane.visible or plane.texture==null or plane.uv.size()<3:continue
+                var texture_height:=0.0
+                for uv_point:Vector2 in plane.uv:texture_height=maxf(texture_height,uv_point.y-plane.uv[0].y)
+                var edge:Vector2=plane.polygon[1]-plane.polygon[0]
+                var volume:Dictionary=art.volume_surfaces()[plane.get_index()]
+                var material_height:float=volume.depth
+                var along_density:float=absf(plane.uv[1].x-plane.uv[0].x)/maxf(edge.length(),.001)
+                # Compare the two material axes. Do not squash a full seeded
+                # texture into a thin edge; the projected wall may foreshorten.
+                var side_density:float=texture_height/maxf(material_height,.001)
+                check(side_density/ maxf(along_density,.001)<3.0,"interior is sampled as material, not flattened whole food "+id)
         check(absf(total-mass)<.00001,"mass conserved "+id)
+        check(side_area>1.0,"finite visible cross-section "+id)
         check(game.world.audio.last_cut_profile.get("ingredient","")==id,"cut cue belongs to real contact "+id)
         entries.append({"ingredient":id,"profile":game.world.audio.last_cut_profile.duplicate(),"milliseconds":Time.get_ticks_msec()})
         if id=="mushroom":
             board.leave();await create_timer(.24).timeout;await snap("mushroom-normal-view")
             board.enter();await create_timer(.24).timeout
+    await blade_end_contact(view,board)
     await finish()
+
+func blade_end_contact(view:Control,board:Control)->void:
+    for body in game.world._foods.get_children():body.queue_free()
+    await process_frame;await process_frame
+    board.stop_gesture()
+    check(game.world.spawn_ingredient(game._definition("mushroom")),"finite blade mushroom checkpoint")
+    game.prep.place_held()
+    await create_timer(.6).timeout
+    if not check_and_one(board):return
+    var body:RigidBody2D=board.faces.values()[0].body
+    var center:Vector2=board.project(body.position)
+    var grip:Vector2=board.handle_point()
+    mouse(view,grip,true);await process_frame
+    var pose:Transform2D=board._knife_pose()
+    var axis:Vector2=(pose*board.EDGE_TIP-pose*board.EDGE_HEEL).normalized()
+    var half:float=(pose*board.EDGE_TIP).distance_to(pose*board.EDGE_HEEL)*.5
+    var best:PackedVector2Array=PackedVector2Array()
+    var widest:=0.0
+    for y in range(-160,161,8):
+        var p:Vector2=center+Vector2(0,y)
+        var chord:PackedVector2Array=game.world._knife_chord(body,board.unproject(p-axis*800),board.unproject(p+axis*800))
+        if chord.is_empty():continue
+        var a:Vector2=board.project(game.world.to_local(chord[0]))
+        var b:Vector2=board.project(game.world.to_local(chord[1]))
+        var span:=a.distance_to(b)
+        if span>widest and span<half-22 and board._food_hit((a+b)*.5):
+            widest=span;best=PackedVector2Array([a,b])
+    check(not best.is_empty(),"visible food fits near the finite blade end")
+    if best.is_empty():return
+    var contact:Vector2=best[1]+axis*10
+    check(not board._food_hit(contact),"blade midpoint is outside visible food in regression")
+    var target:Vector2=contact-pose.basis_xform(board.EDGE_CENTRE-board.GRIP)
+    mouse(view,target,false)
+    await create_timer(.45).timeout
+    check(board.faces.size()==2,"full finite edge cuts when only its end crosses food")
+    var rest:=InputEventMouseButton.new()
+    rest.button_index=MOUSE_BUTTON_RIGHT;rest.pressed=true
+    rest.position=view.container.get_global_transform_with_canvas()*view.viewport.get_final_transform()*center
+    rest.global_position=rest.position;root.push_input(rest,true)
+    await process_frame
+    rest=rest.duplicate();rest.pressed=false;root.push_input(rest,true)
+    await create_timer(1.8).timeout
+    await snap("mushroom-blade-end-section")
+
+func check_and_one(board:Control)->bool:
+    var one:bool=board.faces.size()==1
+    check(one,"finite blade starts from one whole ingredient")
+    return one
 
 func finish()->void:
     if finishing:return
