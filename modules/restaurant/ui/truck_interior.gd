@@ -4,6 +4,7 @@ const Art = preload("res://modules/restaurant/assets/truck_art.gd")
 const Table = preload("res://modules/restaurant/ui/worktop_view.gd")
 var table: Control
 var counter_only: Array[Control] = []
+var service_counter := false
 const DESIGN := Vector2(1600,900)
 const GUEST_CENTER := Vector2(802,228)
 const Cast = preload("res://scripts/rebuild/authored_cast.gd")
@@ -374,6 +375,15 @@ func other_stock()->void:
 	if moving:return
 	kitchen._show_pantry()
 
+func present_service_counter() -> void:
+	service_counter = true
+	set_process_input(false)
+	canvas.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_DISABLED
+	cupboard_entry.hide()
+	fridge_entry.hide()
+	table.present_service_surface()
+	refresh()
+
 func refresh()->void:
 	if not is_instance_valid(canvas):return
 	refresh_guest()
@@ -390,7 +400,7 @@ func refresh()->void:
 			var foot:=Table.VIEW*b.counter_anchor if table.visible else b.counter_anchor
 			b.scale=Table.VIEW.get_scale() if table.visible else Vector2.ONE/canvas.scale
 			b.position=foot-b.pivot_offset
-		b.visible=stocked or held
+		b.visible=not service_counter and (stocked or held)
 		# An adjacent bottle cannot take a return click meant for the item in hand.
 		var selectable := held or not is_instance_valid(kitchen.world._held)
 		b.mouse_filter = Control.MOUSE_FILTER_STOP if selectable else Control.MOUSE_FILTER_IGNORE
@@ -399,7 +409,7 @@ func refresh()->void:
 		b.tooltip_text=captions[id] if stocked else words("放回原位","Return to its place")
 		b.accessibility_name = b.tooltip_text
 
-	for item in counter_only:item.visible=table.visible
+	for item in counter_only:item.visible=not service_counter and table.visible
 
 func refresh_guest() -> void:
 	if not is_instance_valid(window_guest): return
