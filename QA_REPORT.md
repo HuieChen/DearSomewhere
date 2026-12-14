@@ -2642,3 +2642,11 @@ d3c078e5 专项包。五件纪念物按已存签收和已听谈话分阶段呈�
 ## 2026-12-14 双语新档、实际餐车接单与门牌变更单
 
 运行版 ba31d940383133488c81875c0c53365bf61c39c6。中文 2083 项，英文 2109 项。复核五天、结局读档和补投，另有 44 组专项，见 [运行范围、版本及限制](docs/testing/MAILROUND_PAPER_20261214.md)。
+
+## 2026-12-15 · Dialogue portrait acting
+
+The original emotion tags only gated audio. Dialogue now animates the supplied portrait in place using per-character eye, brow and mouth landmarks. No source art, text, pagination, save data or sound cues changed. Earlier review zoom15a exposed exaggerated mouth corners and overly narrow eyes on Saturday. Reduced both before the second pass.
+
+Windows Godot 4.7.2 rendered at 1600 × 900, isolated state, scripted conversation pages at fixed 60 Hz. Verified base ba31d940 with update fd5d10ebd46331cfe0a21b08081eabf382c5a8d1c9a3fc893ba88c7d323c141e. cast15b Chinese 461 checks and 192 captures. onlyengl15b English 262 checks and 103 captures. Both exited 0. Verified three distinct settled poses on offer:1/0, /2, /14 and rapid reverse/forward recovery. Reviewed crops at onset, in transition and settled. Local Expressions15/index.html links 240 full captures in 80 sets, including repeated poses across pages.
+
+Chinese samples include D1 offer and record shop, D2 Siri at chess, D3 Arthur and Maya, D4 Rae and radio, D5 card and performance. English sample covers offer, chess, Arthur, Rae, card and performance. No independent dialogue face for Naonao, child, neighbor or gull in these samples. This does not test every line, alternate display sizes, or human reactions.

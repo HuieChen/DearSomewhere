@@ -100,6 +100,7 @@ func _replace_ink(speaker:String, line:String, instant:bool)->void:
 	_speaker_label.text=_speaker_caption()
 	_authored_text=line
 	_sync_supplied_portrait()
+	_apply_expression()
 	Handwriting.apply(_spoken,_speaker_label,_speaker,line if authored_text_enabled else SPOKEN_TEXT,locale)
 	_fit_counter_ink()
 	_begin_reveal(instant)
@@ -151,6 +152,17 @@ var _reaction_bus:Node
 var _heard_lines:Dictionary={}
 var _emphasis:Tween
 
+const Expressions=preload("res://scripts/rebuild/dialogue_expression.gd")
+var _acting_speaker:=""
+var _acting_mood:=""
+
+func _apply_expression()->void:
+	if _acting_speaker!=_speaker:return
+	if _speaker==Cast.PLAYER_NAME:
+		Expressions.play(_left_portrait,_left_art,_acting_mood)
+	elif _speaker not in ["海鸥","Gull","闹闹","Naonao","小孩","Child","邻居","Neighbor"]:
+		Expressions.play(_right_portrait,_right_art,_acting_mood)
+
 func direct_page(page:Dictionary,sound:Node,replay:=false)->void:
 	_pending_sound=""
 	if is_instance_valid(_reaction):_reaction.stop()
@@ -158,6 +170,10 @@ func direct_page(page:Dictionary,sound:Node,replay:=false)->void:
 	var mood:String=beat[0]
 	var changed:bool=get_meta("emotion","")!=mood
 	set_meta("emotion",mood)
+	_acting_speaker=Cast.speaker_name(str(page.get("speaker",_speaker)),locale)
+	_acting_mood=Expressions.ACTING.get(page.get("line_id",""),mood)
+	if _acting_speaker=="BEETMAN" and _acting_mood=="neutral":_acting_mood="warm"
+	_apply_expression()
 	var id:String=page.get("line_id","")
 	if replay or not changed or beat[1]=="" or page.get("part",0)!=0 or _heard_lines.has(id):return
 	_heard_lines[id]=true
