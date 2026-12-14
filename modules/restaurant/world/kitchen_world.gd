@@ -2671,7 +2671,11 @@ func split_food(body: RigidBody2D, normal: = Vector2.RIGHT, world_cut: = Vector2
 			var cut_response := preload("res://modules/restaurant/domain/material_response.gd").effective(fragment)
 			var impulse := lerpf(.56, .85, blade_resistance) * (1.0 - float(cut_response.compliance))
 			var kick := minf(48.0, impulse / maxf(fragment.mass, 0.005))
-			var spin := side * (1.15 if cut_style == "slice" else 0.5) * clampf(1.0-ratio,0.15,0.85)
+			# Large soft halves can rotate back into each other faster than they part.
+			# Limit the angular speed at the outermost cut point to part of the kick.
+			var lever := maxf(1.0,cut_radius*maxf(deform.x,deform.y))
+			var turn := (1.15 if cut_style == "slice" else 0.5) * clampf(1.0-ratio,0.15,0.85)
+			var spin := side * minf(turn, .65*kick/lever)
 			fragment.begin_board_settle(Rect2(_board_food_min(), _board_food_max() - _board_food_min()), normal.normalized() * side * kick, spin, lerpf(1.5,4.0,sqrt(ratio)))
 		result.append(fragment)
 	body.collision_layer = 0
