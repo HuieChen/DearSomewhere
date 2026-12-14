@@ -25,6 +25,7 @@ var _angle := -.76
 var _travel_angle := -.49
 var _tip_for := 0.0
 var _transition: Tween
+var _heat_shown := ""
 
 func _ready() -> void:
 	name = "BoardCloseup"
@@ -64,7 +65,9 @@ func enter() -> void:
 	show()
 	set_process(true)
 	_tip_for = 0
+	_heat_shown = ""
 	_process(0)
+	if not visible: return
 	scale = Vector2.ONE*1.024
 	_transition = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	_transition.tween_property(self,"scale",Vector2.ONE,.18)
@@ -108,6 +111,18 @@ func unproject(p:Vector2) -> Vector2:
 	return game.world.to_global(game.world.cutting_board.rect().get_center()+(p-CENTER)/ZOOM)
 
 func _process(dt:float) -> void:
+	if game.world.truck_burner.charred or game.world.material_play.power_out:
+		leave()
+		return
+	# The pan still cooks while the player slices. Keep its live setting
+	# on the existing view switch instead of covering the board with a HUD.
+	var heat:String = game.session.heat_level if game.session.heating else "off"
+	if heat != _heat_shown:
+		_heat_shown = heat
+		var swap:Button = get_node("SwapView")
+		var labels := {"low":"Pan · Low","medium":"Pan · Med","high":"Pan · High"} if english else {"low":"看锅 · 小火","medium":"看锅 · 中火","high":"看锅 · 大火"}
+		swap.text = labels.get(heat,"Pan view" if english else "看锅里")
+		swap.accessibility_name = swap.text
 	var live := {}
 	for body in game.world._foods.get_children():
 		if not game.prep.available(body): continue

@@ -158,6 +158,10 @@ func _process(dt: float) -> void:
 	for body: RigidBody2D in w._foods.get_children():
 		if body.is_queued_for_deletion() or body.get_meta("plated",false) or body.get_meta("on_board",false): continue
 		var id := body.get_instance_id()
+		# A counter pickup after leaving mid-drop must never leave a second
+		# projection in the skillet. Only follow the initial approach.
+		if body.has_meta("from_board") and w._time-float(body.get_meta("from_board"))>1.1:
+			body.remove_meta("from_board")
 		var falling:bool = body.has_meta("from_board") and not body.get_meta("enrolled",false)
 		if not w.pan.contains_food(body) and not falling and not (pieces.has(id) and body.get("turning")==true): continue
 		var source := body.get_node_or_null("FoodArt") as Node2D
@@ -296,7 +300,7 @@ func _gui_input(event: InputEvent) -> void:
 				_from_grip = PARK-event.position
 				_lifting = true
 				_last = PARK
-				game.world.audio.play_effect("stir_metal",.4)
+				game.world.audio.play_effect("knife_lift",.47,.82)
 			elif event.pressed and event.position.distance_to(CENTER)<RIM:
 				_last = _head_point(event.position)
 			elif event.pressed and Rect2(1170,390,372,93).has_point(event.position): leave()

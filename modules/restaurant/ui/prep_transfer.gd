@@ -76,6 +76,9 @@ func switch_view() -> void:
 
 func cancel() -> bool:
 	var had_input := not pending.is_empty() or is_instance_valid(_menu)
+	if is_instance_valid(_last_drop) and _last_drop.has_meta("from_board"):
+		_last_drop.remove_meta("from_board")
+	_last_drop = null
 	pending.clear()
 	if is_instance_valid(_menu):
 		_menu.hide()
@@ -143,6 +146,46 @@ func _send(batch:Array) -> void:
 	game.world.audio.play_stock_lift(pending.front())
 	_process(0)
 
+# Compare in the vessel's coordinates. A tall stalk is not a disk, and
+# the rendered skillet scales the two axes by different amounts.
+func _pan_bounds(body:RigidBody2D) -> Rect2:
+	var outline:PackedVector2Array = body.get_meta("fragment_polygon",PackedVector2Array())
+	var pose:Transform2D = game.world.pan.transform_pan().affine_inverse()*body.transform
+	if outline.is_empty():
+		var extent := Vector2.ONE*float(body.get_meta("cut_radius",24.0))
+		return Rect2(pose.origin-extent,extent*2.0)
+	var deform:Vector2 = body.get_meta("thermal_shape",Vector2.ONE)
+	var box := Rect2(pose*(outline[0]*deform),Vector2.ZERO)
+	for vertex in outline:
+		box = box.expand(pose*(vertex*deform))
+	return box
+
+func _landing(piece:RigidBody2D) -> Vector2:
+	var w = game.world
+	var bounds := _pan_bounds(piece)
+	bounds.position -= w.pan.local_point(piece.position)
+	var occupied: Array[Rect2] = []
+	for other in w._foods.get_children():
+		if other.is_queued_for_deletion() or not other.get_meta("enrolled",false) or other.has_meta("liquid_state"): continue
+		occupied.append(_pan_bounds(other))
+	var best := -INF
+	var landing := Vector2.INF
+	for x:float in [810.,765.,855.,785.,835.]:
+		var aim := Vector2(x,506)
+		var incoming := Rect2(aim+bounds.position,bounds.size)
+		if incoming.position.x<702 or incoming.end.x>918: continue
+		var clearance := INF
+		for box in occupied:
+			var gap := (box.get_center()-incoming.get_center()).abs()-(box.size+incoming.size)*.5
+			if gap.x<4 and gap.y<4:
+				clearance = -INF
+				break
+			clearance = minf(clearance,gap.max(Vector2.ZERO).length_squared())
+		if clearance>best:
+			best = clearance
+			landing = aim
+	return landing
+
 func _process(dt:float) -> void:
 	_settling = maxf(0,_settling-dt)
 	if pending.is_empty(): return
@@ -161,30 +204,24 @@ func _process(dt:float) -> void:
 			_message("等锅里的菜落稳。","Let it settle.")
 		return
 	var w = game.world
-	var piece:RigidBody2D = pending.pop_front()
-	if not available(piece): return
-	# Find a clear path above the settled food. A raised pile must not be
-	# spawned through, and the outside of the rim is never a landing slot.
-	var x := 810.0
-	var best := -INF
-	for slot:float in [810.,765.,855.,785.,835.]:
-		var free := 1e6
-		for other in w._foods.get_children():
-			if other.is_queued_for_deletion() or not other.get_meta("enrolled",false) or other.has_meta("liquid_state"): continue
-			var pos:Vector2 = w.pan.local_point(other.position)
-			free = minf(free,Vector2(slot,506).distance_to(pos)-float(other.get_meta("cut_radius",24.0)))
-		if free>best:
-			best = free
-			x = slot
-	if best<minf(float(piece.get_meta("cut_radius",31.0)),48.0):
+	# The leading slice can already be enrolled while it is still descending.
+	if is_instance_valid(_last_drop) and _gap>-.36 and absf(_last_drop.linear_velocity.y)>34: return
+	if not available(pending.front()):
+		pending.pop_front()
+		return
+	var piece:RigidBody2D = pending.front()
+	var landing := _landing(piece)
+	if not landing.is_finite():
+		if _gap>-.7: return
 		cancel()
 		_message("锅里太挤了。","No room yet.")
 		return
+	pending.pop_front()
 	piece.stop_board_settle()
 	piece.set_meta("on_board",false)
 	piece.set_meta("container_location","air")
-	piece.set_meta("from_board",true)
-	piece.position = w.pan.point(Vector2(x,506))
+	piece.set_meta("from_board",w._time)
+	piece.position = w.pan.point(landing)
 	piece.collision_layer = 16
 	piece.collision_mask = 17
 	piece.freeze = false

@@ -16,7 +16,23 @@ const TRUCK_FOLEY := {
 const TRUCK_FOLEY_LEVELS := {"shelf_open": -17.0, "shelf_close": -11.0, "fridge_open": -17.0, "fridge_close": -21.0, "pan": -10.0, "knife_lift": -21.0, "knife_rest": -17.0, "board_contact": -15.0}
 const TRUCK_EFFECT_TRIM := {"drop_water": -8.0, "serve": -7.0, "bell": -3.0, "ignite": -3.0, "tap": -3.0}
 # Skip the quiet lead-in so contact sounds coincide with the hands-on action.
-const TRUCK_CUE_START := {"shelf_open": .075, "serve": .065}
+const TRUCK_CUE_START := {
+	"shelf_open": .075, "serve": .065, "chop_hard": .065, "chop_soft": .025,
+	"drop": .075, "stir_wet": .155
+}
+# First component is the pour / shake, second is the impact. They use
+# separate recordings; coarse powders, oil and sauces keep their own banks.
+const DISPENSE_TONES := {
+	"oil":Vector2(.96,.92), "sesame_oil":Vector2(1.23,1.19),
+	"vinegar":Vector2(.90,1.20), "soy_sauce":Vector2(1.13,1.07),
+	"salt":Vector2(1.08,1.22), "pepper":Vector2(.91,.88), "sugar":Vector2(.89,1.01),
+	"cumin":Vector2(1.21,.96), "curry":Vector2(.82,.86),
+	"mustard":Vector2(1.12,1.05), "chili_sauce":Vector2(1.02,1.18),
+	"ketchup":Vector2(.94,.93), "mayonnaise":Vector2(.85,.79),
+	"milk":Vector2(1.04,.98), "honey":Vector2(.78,.73), "yogurt":Vector2(.85,.82),
+	"tea":Vector2(1.19,1.13), "perfume":Vector2(1.31,1.26),
+	"toothpaste":Vector2(.72,.84), "sea_beans":Vector2(.97,.75), "star_salt":Vector2(1.29,1.25)
+}
 const TRUCK_LOOP_TRIM := {"water":-4.0, "sizzle":-5.0, "boil":-3.0, "runoff":-4.0, "sauce":-3.0}
 # The raw gas bed is about -33 dBFS RMS before player gain. Calibrate the
 # three detents against that recording, independently of food sizzle.
@@ -197,7 +213,7 @@ func update_kitchen(world: Node2D) -> void:
 			var bottle:String = ui_dispense_id if ui_active else ingredient_id
 			group = _dispense_bank(id, bottle)
 			if truck_mix:
-				player.pitch_scale = {"oil":.96,"soy_sauce":1.13,"sesame_oil":1.23,"vinegar":.90,"salt":1.08,"pepper":.91,"sugar":.89,"cumin":1.21,"mustard":1.12,"ketchup":.94,"honey":.78}.get(bottle,1.0)
+				player.pitch_scale = DISPENSE_TONES.get(bottle,Vector2.ONE).x
 			var pressure: float = ui_pressure if ui_active else world.squeeze_pressure
 			player.volume_db = LOOPS[id] + lerpf(-9.0, 0.0, pressure)
 		elif id == "runoff": player.volume_db = LOOPS[id] + linear_to_db(clampf(maxf(world.pan.outflow_ml_s,world.pan.runoff.recent_rate)/280.0,0.02,1.0))
@@ -380,12 +396,14 @@ func play_food_drop(body: RigidBody2D, on_wood := false) -> void:
 	if truck_mix and in_pan:
 		var ingredient:String = body.get_meta("id","")
 		if body.has_meta("liquid_state"):
-			pitch = {"salt":1.22,"pepper":.88,"soy_sauce":1.07,"sesame_oil":1.19,"oil":.92,"vinegar":1.20}.get(ingredient,1.0)
+			pitch = DISPENSE_TONES.get(ingredient,Vector2.ONE).y
 		else:
 			var family:String = "soft_produce" if float(body.get_meta("softness",0.0))>.5 else str(p.family)
 			if world.pan.water_ml < 80:
 				bank = {"hard_root":"drop_dry","leaf":"stir_dry","soft_produce":"drop","protein":"stir_wet","porous":"drop_dry","gel":"stir_wet"}.get(family,bank)
 			pitch = {"hard_root":1.1,"leaf":1.21,"porous":.85,"gel":.88,"protein":.94}.get(family,1.0)
+			# A small slice gives a shorter, brighter note than the heavy whole.
+			pitch *= lerpf(1.10,.87,smoothstep(.015,.24,body.mass))
 		last_landing = ingredient+":"+bank
 	play_effect(bank,clampf(sqrt(energy)*.8,.45,1.0),pitch)
 	# Hot metal retains heat away from the burner. Moisture, not the switch,

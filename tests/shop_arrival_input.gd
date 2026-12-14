@@ -149,6 +149,10 @@ func season_and_inspect(view:Control,day:int)->void:
 		root.push_input(press,true)
 		if down:
 			await create_timer(.38).timeout
+			var mode:String = w.get_dispense_mode(bottle.get_meta("definition"))
+			var channel:AudioStreamPlayer = w.audio.loops[mode]
+			print("BOTTLE ",id," ",w.audio.loop_banks.get(mode,"")," ",channel.pitch_scale)
+			verify(channel.playing and is_equal_approx(channel.pitch_scale,w.audio.DISPENSE_TONES[id].x),"spice sound follows bottle "+id)
 			await snap("pour")
 	var after:=float(bottle.get_meta("remaining_ml"))
 	listen("pour-"+id)
@@ -209,6 +213,13 @@ func season_and_inspect(view:Control,day:int)->void:
 	await click_at(knob.get_global_transform_with_canvas()*(knob.CENTER+Vector2.UP.rotated(knob.DETENTS[1])*32.0),view)
 	await create_timer(1.2).timeout
 	verify(game.session.heating and game.session.heat_level=="low" and w.reactions.pan_c>before_temp,"low dial heats the same oiled pan")
+	await click(lens.get_node("SwapView"),view)
+	await create_timer(.25).timeout
+	verify(game.board_closeup.visible and game.board_closeup._heat_shown=="low","board shows the live pan setting")
+	await snap("board-heat")
+	await click(game.board_closeup.get_node("SwapView"),view)
+	await create_timer(.25).timeout
+	verify(lens.visible and game.session.heating and w.pan.contains_food(food),"switching views keeps the pan contents and heat")
 	await click_at(knob.get_global_transform_with_canvas()*(knob.CENTER+Vector2.UP.rotated(knob.DETENTS[0])*32.0),view)
 	await create_timer(.28).timeout
 	verify(not game.session.heating,"knob switches the burner off")
@@ -273,7 +284,10 @@ func board_meal(view:Control,day:int) -> void:
 	var w = game.world
 	var id:String = ["","carrot","tomato","potato","onion","mushroom"][day]
 	var pan_at:Vector2 = w.pan.rigid.position
-	await click(game.hud.get_node("LookAtBoard"),view)
+	if day==3:
+		var wood:Vector2=w.cutting_board.rect().get_center()+Vector2(96,4)
+		await click_at(w.get_global_transform_with_canvas()*wood,view)
+	else: await click(game.hud.get_node("LookAtBoard"),view)
 	await create_timer(.28).timeout
 	if not verify(board.visible and not w.controls_enabled,"board has input exclusively"): return
 	if day==3:
@@ -355,6 +369,7 @@ func board_meal(view:Control,day:int) -> void:
 		await click(pan.get_node("AddPrep"),view)
 		await create_timer(.92).timeout
 		verify(game.prep.batches().is_empty() and game.session.dish.any(func(d):return d.id=="tomato"),"add the remaining whole food")
+	if not verify(pan.pieces.has(batch[0].get_instance_id()),"food is visible before stirring"): return
 	var target:Vector2=pan.pieces[batch[0].get_instance_id()].art.position
 	var work:=float(batch[0].get_meta("thermal",{}).get("stir_work",0.0))
 	await swipe(view,[pan.PARK,Vector2(483,420),target-Vector2(54,0),target,target+Vector2(46,0),target+Vector2(50,0)])
@@ -513,6 +528,7 @@ func run()->void:
 		if not issues.is_empty() and (host.busy or is_instance_valid(host.modal)):break
 		await visit(day,"food_truck",[0,780,860,1080,690,990][day])
 		if not issues.is_empty() and (host.busy or is_instance_valid(host.modal)):break
+		if OS.get_environment("SHOP_QA_TRUCK_ONLY")=="1":continue
 		if day in [2,4,5]:await visit(day,"tarot_shop",{2:1150,4:780,5:1070}[day])
 		if day==1:await visit(day,"bookstore",780)
 		if day==3:await visit(day,"record_store",950)
