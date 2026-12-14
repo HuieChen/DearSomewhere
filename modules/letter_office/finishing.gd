@@ -365,8 +365,11 @@ func wax_art() -> void:
 	var shadow:=PackedVector2Array()
 	for point in points: shadow.append(point+Vector2(1,3))
 	g.draw_colored_polygon(shadow,Color("6f352e"))
-	g.draw_colored_polygon(points,Color("a55140").lerp(Color("914335"),smoothstep(.15,1.6,cool)))
-	g.draw_arc(pool,radius*0.78,3.5,5.5,24,Color("d5906a"),2,true)
+	var set_wax:=smoothstep(.15,1.6,cool)
+	g.draw_colored_polygon(points,Color("be513a").lerp(Color("99362d"),set_wax))
+	g.draw_arc(pool,radius*.78,3.5,5.1,24,Color("efad70").lerp(Color("cb7653"),set_wax),2,true)
+	g.draw_arc(pool,radius*.81,.37,1.95,24,Color("742922a0"),1.8,true)
+	g.draw_arc(pool,radius*.68,3.96,4.34,8,Color(1,.85,.64,.82-.59*set_wax),2.7,true)
 	if impressed and cool>=.095:
 		g.imprint_at(stamp_contact,points,impression_depth)
 func flap_tip()->Vector2:
@@ -402,6 +405,7 @@ func wax_in_pool()->float:
 
 func envelope(at: Vector2 = Vector2(720,545), scale: float = 1.0, show_letter: bool = false) -> void:
 	g.draw_set_transform(at-Vector2(720,545)*scale,0,Vector2.ONE*scale)
+	preload("res://modules/letter_office/desk_ink.gd").shadow(g,Rect2(500,430,440,245),1.75)
 	g.paper(Rect2(500,430,440,245),paper_ink("cbc5b6","b2916b"))
 	var tip:=flap_tip()
 	if tip.y<=MOUTH_Y:draw_flap(tip,false)
@@ -424,7 +428,7 @@ func envelope_paper(vertices: Array, color: Color, flap_face:=false) -> void:
 	var coords:=PackedVector2Array()
 	for point in points:coords.append((point-Vector2(500,430))/Vector2(440,245))
 	if flap_face:coords=PackedVector2Array([Vector2.ZERO,Vector2.RIGHT,Vector2(.5,.60)])
-	preload("res://scripts/ui/paper_fibre.gd").polygon(g,points,coords)
+	preload("res://scripts/ui/paper_fibre.gd").polygon(g,points,coords,.45)
 func bead_origin()->Vector2:
 	return BEAD_PILE-Vector2(.19,.76)*BEADS_SIZE
 

@@ -16,6 +16,18 @@ class EdgeProof extends Node2D:
 			draw_texture_rect_region(sheet,Rect2(base+70,12,660,495),Rect2(160,80,120,90))
 			draw_texture_rect_region(sheet,Rect2(base+40,524,720,360),Rect2(435,603,170,85))
 
+func sample_luma(frame: Image, world: Control, source: Vector2, radius := 1) -> float:
+	var logical := world.get_global_transform_with_canvas() * (source * 1.5)
+	var pixel := Vector2i(logical * Vector2(frame.get_size()) / Vector2(1600,900))
+	if not Rect2i(Vector2i.ZERO, frame.get_size()).grow(-radius).has_point(pixel):
+		check(false,"sample outside the arrival frame %s"%source)
+		return 0.0
+	var total := 0.0
+	for x in range(pixel.x-radius,pixel.x+radius+1):
+		for y in range(pixel.y-radius,pixel.y+radius+1):
+			total += frame.get_pixel(x,y).get_luminance()
+	return total / pow(2 * radius + 1, 2)
+
 func capture(tag: String) -> void:
 	await super.capture(tag)
 	if tag != "sign":
@@ -26,10 +38,11 @@ func capture(tag: String) -> void:
 	if post == null or post.texture == null:
 		return
 	var foot := post.get_global_transform_with_canvas() * (post.offset + Vector2(611,1200))
-	var cone: Vector2 = road.world.get_global_transform_with_canvas() * Vector2(11874,651)
-	check(foot.distance_to(cone)<.5,"post touches cone")
-	var center := post.get_global_transform_with_canvas() * (post.offset + Vector2(615,410))
+	var grass: Vector2 = road.world.get_global_transform_with_canvas() * (Vector2(7696,518)*1.5)
+	check(foot.distance_to(grass)<.5,"post rooted in grass between the short stake and the stump")
+	var center := post.get_global_transform_with_canvas() * (post.offset + Vector2(615,328))
 	check(Rect2(0,0,1600,900).has_point(center),"arrival frames the marker")
+	check(post not in road.ambient_figures,"street paint independent of actor tint")
 	check(post.get_index() < host.walker.get_index(),"courier crosses in front")
 	var entry: Button = host._shop_fronts.food_truck.door
 	check(not entry.get_global_rect().has_point(center),"decorative paint outside doorway")
@@ -41,12 +54,45 @@ func capture(tag: String) -> void:
 		check(root.gui_get_hovered_control()==bubble,"talking remains available")
 	await aim(center)
 	check(root.gui_get_hovered_control()!=entry, "decoration does not trigger kitchen")
-	for minute in [540,720,1050,1200]:
+	var levels := {}
+	var strip := Image.create(4*304,244,false,Image.FORMAT_RGB8)
+	for minute in [540,720,1050,1125,1200,1890]:
 		road.set_time_of_day(float(minute))
-		check(post.modulate.is_equal_approx(host.walker.modulate),"period tint %d"%minute)
+		await RenderingServer.frame_post_draw
+		var shot := root.get_texture().get_image()
+		var board := sample_luma(shot,road.world,Vector2(7696,422),17)
+		var left := sample_luma(shot,road.world,Vector2(7676,515))
+		var right := sample_luma(shot,road.world,Vector2(7716,515))
+		var base := sample_luma(shot,road.world,Vector2(7696,518))
+		check(base+.06<maxf(left,right),"base sits in a contact shadow %d"%minute)
+		levels[minute]=board
+		print("VERGE ",minute," face=",board," left=",left," right=",right)
+		check(foot.distance_to(post.get_global_transform_with_canvas() * (post.offset + Vector2(611,1200)))<.5,"steady across light change %d"%minute)
+		if minute==540:check(left>right+.025,"morning shadow falls right")
+		if minute==1050:check(right>left+.025,"sunset shadow falls left")
+		if minute==1200:check(absf(right-left)<.025,"night has no long shadow")
 		if host.campaign.journey.state.day == 1:
-			await super.capture("outside-%d"%minute)
+			shot.save_png(out.path_join("outside-%d.png"%minute))
+			var panel := [540,720,1050,1200].find(minute)
+			if panel >= 0:
+				shot.convert(Image.FORMAT_RGB8)
+				strip.blit_rect(shot,Rect2i(0,342,304,244),Vector2i(panel*304,0))
+	check(levels[1200]<levels[720]*.70 and levels[1200]>.16,"readable subdued board at night")
+	check(absf(levels[1125]-lerpf(levels[1050],levels[1200],.5))<.025,"gradual dusk")
+	check(absf(levels[1890]-lerpf(levels[1200],levels[540],.5))<.025,"next morning from cumulative minutes")
 	road.set_time_of_day(780.0)
+	if host.campaign.journey.state.day == 1:
+		strip.save_png(out.path_join("verge.png"))
+		var start: Vector2 = host.walker.foot
+		for point in [Vector2(11544,872),Vector2(11360,872),start]:
+			host.walker.walk_to(point)
+			var until := Time.get_ticks_msec()+4500
+			while host.walker.walking and Time.get_ticks_msec()<until:
+				await process_frame
+			await create_timer(.52).timeout
+			check(host.walker.foot.distance_to(point)<2,"walker passes the sign and returns %s"%point)
+			await super.capture("walk-%d"%int(point.x))
+		await create_timer(.6).timeout
 	await aim(entry.get_node("TruckDoorSign").get_global_rect().get_center())
 	if host.campaign.journey.state.day not in [1,5]:
 		return

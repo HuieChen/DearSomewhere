@@ -1,3 +1,11 @@
+## 2026-12-15 · 书信事务所与环镇线纸片
+
+工作台原布局保留。信头与回信用柠檬、唱片和茶杯对应三位寄件人。第三天的「还记得」取自尘缘在环镇线收信时说的话。修正过信头压字、烛台区域变化、缺少馆藏纹理缓存，以及把第四天回访误当第三天的测试问题。Windows 试玩包 `0b57b32e` 双语分日回忆 362 项、五日素材夹 376 项、折信封蜡 190 项通过，另核对独立 EXE 主菜单。此次使用分日存档和模拟输入，未重新连续通关。原图加载提示及未验范围见[书桌记录](docs/experience_rework/desk_ink_20261215.md)。
+
+## 2026-12-15 · 椰树左侧草地木牌
+
+餐车木牌落在短桩与树墩之间，随社区原画换光。独立版本 `1b74a136` 五天逐日从地图进店，奇数日中文、偶数日英文，图形窗口脚本输入 230 项通过。核对了晨昏投影、夜间接触阴影和行人经过时的遮挡。实际 EXE 启动验证 339 项。首轮测试挂载失败及复验范围见[餐车木牌记录](docs/testing/TRUCK_WILDLIFE_20261214.md)。
+
 ## 2026-12-15 · 五天玩家引导措辞
 
 改写中英文晨间交接、开场工具、任务单与地图问路、阁楼提示、验信、装箱、翻找和餐车帮助手册。寄件步骤、谜题答案、存档字段和已经看见的线索条件沿用原流程。
@@ -2664,3 +2672,8 @@ The original emotion tags only gated audio. Dialogue now animates the supplied p
 Windows Godot 4.7.2 rendered at 1600 × 900, isolated state, scripted conversation pages at fixed 60 Hz. Verified base ba31d940 with update fd5d10ebd46331cfe0a21b08081eabf382c5a8d1c9a3fc893ba88c7d323c141e. cast15b Chinese 461 checks and 192 captures. onlyengl15b English 262 checks and 103 captures. Both exited 0. Verified three distinct settled poses on offer:1/0, /2, /14 and rapid reverse/forward recovery. Reviewed crops at onset, in transition and settled. Local Expressions15/index.html links 240 full captures in 80 sets, including repeated poses across pages.
 
 Chinese samples include D1 offer and record shop, D2 Siri at chess, D3 Arthur and Maya, D4 Rae and radio, D5 card and performance. English sample covers offer, chess, Arthur, Rae, card and performance. No independent dialogue face for Naonao, child, neighbor or gull in these samples. This does not test every line, alternate display sizes, or human reactions.
+
+## 2026-12-15 recorder empty actions and UI inventory
+
+Removed empty recorder playback/library entries until saved audio exists. Native recorder recovery passed 18 checks. Inspected 43 Chinese/English UI states across days 1–5, recording 373 visible button instances. Supplementary five-day driver stopped at mayor:0 and remains failed, not full-route acceptance. Detailed scope, screenshots, limitations and logs are in docs/testing/UI_FUNCTIONAL_AUDIT_20261215.md.
+

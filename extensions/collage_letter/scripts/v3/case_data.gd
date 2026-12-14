@@ -34,6 +34,13 @@ static func objects() -> Array:
    "june_left": d.cuts=[region("FIFTEEN"),region("THANK YOU",{"GRATITUDE":3})]
    "june_right": d.cuts=[region("I KEPT IT",{"GRATITUDE":2}),region("THE MARGIN",{"GRATITUDE":2})]
    "literature": d.cuts=[region("DON'T MAKE YOURSELF SMALLER",{"GRATITUDE":3}),region("ROOM"),region("GOODBYE",{"FAREWELL":3})]
+ # Reuse letterhead marks on the corresponding source documents.
+ for d in a:
+  match d.id:
+   "mara_left","mara_right","receipt":d.correspondent="Mara"
+   "theo","mic","record":d.correspondent="Theo"
+   "june_left","june_right","literature":d.correspondent="June"
+   "train":d.correspondent="Train"
  return a
 
 static func library() -> Array:
@@ -69,13 +76,17 @@ static func literary_library()->Array:
   ["wind_willows","柳林风声 · 格雷厄姆","The Wind in the Willows","1908  ·  肯尼思·格雷厄姆","1908  ·  Kenneth Grahame",["the river","water","on the way","light","garden","back","old","house","friend","with","and","return"],"https://www.gutenberg.org/ebooks/289"]
  ]
  var out:Array=[]
+ var swatches:=[1,4,3,6,0,5]
  for entry in titles:
   var page:=item(entry[0],entry[1],entry[3],"printed","",1+out.size()%4)
   page.title_en=entry[2]
   page.body_en=entry[4]
   page.source_url=entry[6]
   for word:String in entry[5]:
-   page.cuts.append(region(word))
+   # The clipping carries its print stock from the folio onto the letter.
+   var clipping:=region(word)
+   clipping.print_variant=swatches[(page.cuts.size()+out.size())%swatches.size()]
+   page.cuts.append(clipping)
   out.append(page)
  return out
 

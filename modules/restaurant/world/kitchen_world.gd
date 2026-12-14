@@ -2500,7 +2500,16 @@ func _exit_tree() -> void :
 func _board_cut_candidate(body: RigidBody2D) -> bool:
 	if body.is_queued_for_deletion() or body == _held: return false
 	if body.get_meta("is_container", false) or body.get_meta("dispensed", false): return false
-	return _stations.chop.grow(8.0).has_point(body.global_position) and _time - float(body.get_meta("last_cut_time", -100.0)) >= .3
+	if not _stations.chop.grow(8.0).has_point(body.global_position): return false
+	var elapsed := _time - float(body.get_meta("last_cut_time", -100.0))
+	if elapsed >= .3: return true
+	# The free-moving knife can sweep the same area over several physics ticks.
+	# The board consumes one stroke per press, so a new stroke only needs to
+	# wait for the material's contact beat, not a second invisible lockout.
+	if _knife_held or not get_meta("closeup_live", false): return false
+	var response := preload("res://modules/restaurant/domain/cutting_material.gd").profile(
+			body.get_meta("definition", {}), body.get_meta("thermal", {}))
+	return elapsed >= float(response.contact)
 
 # Entry and exit of the swept blade in traversal order. A stroke which only
 # enters the piece, grazes a vertex or passes through empty board has no chord.

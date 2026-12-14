@@ -40,6 +40,12 @@ const TRUCK_LOOP_TRIM := {"water":-4.0, "sizzle":-5.0, "boil":-3.0, "runoff":-4.
 # The raw gas bed is about -33 dBFS RMS before player gain. Calibrate the
 # three detents against that recording, independently of food sizzle.
 const BURNER_MIX := {"low":Vector2(-2.0,.92), "medium":Vector2(4.0,1.0), "high":Vector2(9.0,1.12)}
+# Maximum trim in dB for the food layer alone. Keep the wood impact, the
+# simmer and the user's mix steady even during a run of rapid cuts.
+const CUT_OVER_STOVE_DB := {
+	"chop_mushroom": 5.0, "chop_root": 2.0, "chop_crisp": 3.0,
+	"chop_juicy": 4.0, "chop_leaf": 5.0, "chop_protein": 4.0, "chop_delicate": 7.0
+}
 # Three individual clicks in the recorded take. The first useful clicks are
 # well past its silent lead-in. Cut each before the next click in the file.
 const IGNITION_TAKES := {"low":Vector3(1.62,1.08,-15.0), "medium":Vector3(1.82,1.0,-12.0), "high":Vector3(2.035,.95,-10.0)}
@@ -253,6 +259,16 @@ func active_loop_count() -> int:
 		if player.playing: count += 1
 	return count
 
+func _cut_trim_db(bank: String) -> float:
+	var flame: AudioStreamPlayer = loops.flame
+	var mask := smoothstep(BURNER_MIX.low.x, BURNER_MIX.high.x, flame.volume_db) if flame.playing else 0.0
+	for key in ["sizzle", "boil", "sauce"]:
+		var bed: AudioStreamPlayer = loops[key]
+		if bed.playing:
+			var full := float(LOOPS[key]) + float(TRUCK_LOOP_TRIM[key])
+			mask = maxf(mask, smoothstep(full - 12.0, full, bed.volume_db))
+	return mask * float(CUT_OVER_STOVE_DB[bank])
+
 func play_effect(id: String, strength: float = 1.0, pitch: float = 1.0) -> void:
 	if muted or not focused or not effects.has(id): return
 	var now := Time.get_ticks_msec()
@@ -277,6 +293,7 @@ func play_effect(id: String, strength: float = 1.0, pitch: float = 1.0) -> void:
 	if truck_mix:
 		var material_trim := -3.0 if id.begins_with("drop") or id.begins_with("chop") else 0.0
 		level += float(TRUCK_EFFECT_TRIM.get(id, material_trim))
+		if CUT_OVER_STOVE_DB.has(id): level += _cut_trim_db(id)
 	player.volume_db = level + linear_to_db(clampf(strength, 0.05 if LID_LEVELS.has(id) else 0.2, 1.0))
 	player.play(float(TRUCK_CUE_START.get(id, 0.0)) if truck_mix else 0.0)
 
