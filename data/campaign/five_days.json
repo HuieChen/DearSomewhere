@@ -664,14 +664,14 @@
           "place": "record_store",
           "title": "柜台上的照片",
           "pages": [
-            "外婆站在唱片柜前，手里举着一张唱片。旁边的人笑得歪向一侧。"
+            "〔周四晚场〕"
           ],
           "gives": {
             "xanni_photo": "第一天在唱片店，Xanni 给我的合照。"
           },
           "title_en": "The photo on the counter",
           "pages_en": [
-            "Grandma stands by the record bins with an album in her hand. The person beside her is laughing so hard they're leaning sideways."
+            "[Thursday, late show]"
           ],
           "gives_en": {
             "xanni_photo": "Xanni gave me this at the record shop on my first day."
@@ -852,9 +852,14 @@
           ],
           "title_en": "Mail the reply",
           "outbox_item": "cici_closed",
+          "actions_zh": [
+            "把回函放进信封",
+            "封好信封",
+            "贴邮票"
+          ],
           "actions_en": [
-            "Put the reply in the envelope",
-            "Seal it",
+            "Put the reply inside",
+            "Seal the envelope",
             "Add a stamp"
           ]
         }
@@ -1283,11 +1288,11 @@
           "place": "post_office",
           "title": "积压件索引",
           "pages": [
-            "A：北岸，上周，浅黄色，Theo。\nB：北岸，本月初，灰色，退件。\nC：南港，上周，浅黄，Théo 商店。"
+            "6138　北岸 · 上周一 · 浅黄 · Theo · 本人签收。\n6156　南港 · 上周三 · 浅黄 · Théo 商店 · 待领。\n6165　北岸 · 上周四 · 浅黄 · Theo · 待领。\n6172　北岸 · 本周一 · 灰 · Theo · 待退回。"
           ],
           "title_en": "Unclaimed mail index",
           "pages_en": [
-            "A: North Shore, last week, pale yellow, Theo.\nB: North Shore, early this month, grey, returned.\nC: South Harbour, last week, pale yellow, Théo's shop."
+            "6138  North Shore · Last Mon · Yellow · Theo · Signed for.\n6156  South Harbour · Last Wed · Yellow · Théo Shop · Held.\n6165  North Shore · Last Thu · Yellow · Theo · Held.\n6172  North Shore · This Mon · Grey · Theo · For return."
           ]
         },
         {
@@ -1297,18 +1302,18 @@
           "options": [
             {
               "id": "a",
-              "label": "A · 北岸 / 上周 / Theo",
-              "label_en": "A · North Shore / Last week / Theo"
+              "label": "6165 · Theo",
+              "label_en": "6165 · Theo"
             },
             {
               "id": "b",
-              "label": "B · 北岸 / 本月初",
-              "label_en": "B · North Shore / Early this month"
+              "label": "6172 · Theo",
+              "label_en": "6172 · Theo"
             },
             {
               "id": "c",
-              "label": "C · 南港 / Théo 商店",
-              "label_en": "C · South Harbour / Théo's shop"
+              "label": "6156 · Théo 商店",
+              "label_en": "6156 · Théo Shop"
             }
           ],
           "correct": "a",
@@ -1397,52 +1402,28 @@
           "title": "咸鱼",
           "speaker": "咸鱼",
           "lines": [
-            "BEETMAN 就给我写了三样：橙色的根、带伞的、还有一根绿皮瓜。你顺路去菜摊认一认？"
+            "BEETMAN 给了我一张新配方。正好，你来帮我试试？"
           ],
           "turns": [
             {
               "speaker": "咸鱼",
-              "zh": "BEETMAN 就给我写了三样：橙色的根、带伞的、还有一根绿皮瓜。你顺路去菜摊认一认？",
-              "en": "BEETMAN gave me three clues: an orange root, something with a cap, and a green-skinned squash. Could you look at the market on your way?"
-            },
-            {
-              "speaker": "咸鱼",
-              "zh": "买回来先做一小锅。你切，我看火；下了锅记得搅一搅，盛一口给我尝。",
-              "en": "Let’s start with a little panful. You chop, I’ll watch the heat. Give it a stir once it’s in, then dish me up a taste."
+              "zh": "BEETMAN 给了我一张新配方。正好，你来帮我试试？",
+              "en": "BEETMAN gave me a new recipe. Just in time. Want to try it with me?"
             }
           ],
           "title_en": "Xianyu"
         },
         {
-          "kind": "inspect",
-          "place": "market",
-          "title": "今日食材",
-          "pages": [
-            "胡萝卜：橙色的根。\n蘑菇：顶着一把小伞。\n西葫芦：细长的绿皮瓜。\n土豆：浅褐色的块茎。\n洋葱：剥开是一层一层的。"
-          ],
-          "gives": {
-            "ingredients": "菜摊有胡萝卜、蘑菇、西葫芦、土豆和洋葱。"
-          },
-          "title_en": "What's at the market today",
-          "pages_en": [
-            "Carrot: an orange root.\nMushroom: a little cap.\nZucchini: a long green squash.\nPotato: a pale brown tuber.\nOnion: layers under the skin."
-          ],
-          "gives_en": {
-            "ingredients": "The stall has carrots, mushrooms, courgettes, potatoes and onions."
-          }
+          "kind": "retired",
+          "place": "food_truck",
+          "title": "",
+          "title_en": ""
         },
         {
           "kind": "cook",
           "place": "food_truck",
           "title": "试做一小份",
           "ingredients": [
-            "胡萝卜",
-            "蘑菇",
-            "西葫芦",
-            "土豆",
-            "洋葱"
-          ],
-          "correct": [
             "胡萝卜",
             "蘑菇",
             "西葫芦"
@@ -1452,9 +1433,6 @@
             "下锅",
             "搅拌",
             "盛出"
-          ],
-          "requires": [
-            "ingredients"
           ],
           "title_en": "Make a small batch",
           "actions_en": [
@@ -1466,9 +1444,7 @@
           "ingredients_en": [
             "Carrot",
             "Mushroom",
-            "Zucchini",
-            "Potato",
-            "Onion"
+            "Zucchini"
           ]
         },
         {
@@ -1617,11 +1593,11 @@
           "place": "post_office",
           "title": "年代久远的信",
           "pages": [
-            "寄件人：艾琳。收件人姓名旁附着旧职务，地址已经停用。"
+            "这封老信一直找不到收信人。\n拆开看看吧。　Mossner"
           ],
           "title_en": "The old letter",
           "pages_en": [
-            "From Irene. An old job title sits beside the recipient's name, and the address is no longer in use."
+            "I never found the addressee.\nTry opening it.   Mossner"
           ]
         },
         {
@@ -1638,7 +1614,7 @@
             "那个离开车站的小女孩，后来活了很久很久，她爱过人，也和人吵过架，养过猫，烧焦过晚饭，看着自己的孩子成家，也安葬了自己的丈夫。有一次，她在海滩上睡着了，被太阳晒伤了，还有一年的圣诞节，她环顾四周，看见自己的一家人坐满了整张餐桌。\n这些事情，都真真切切地发生过。\n最后，我还有一件事想说，关于您当年对我撒的那个谎，您说我的母亲会坐下一辆卡车来，后来我当然明白了，您也不知道究竟还会不会有下一辆车。\n我曾经为这句话生了您很多年的气，现在已经不生气了。\n如果这么多年过去，您偶尔还是会想起那个冬天，我希望您记得的，不只是那个哭泣的孩子。\n后来，她也笑过很多很多次。\n艾琳\n7月26日"
           ],
           "gives": {
-            "war_identity": "艾琳信中的救援者：当年十九岁；旧称呼与 Arthur 相符。"
+            "war_identity": "艾琳写给当年带她离开车站的 Arthur。"
           },
           "title_en": "Irene's letter",
           "excerpt_en": [
@@ -1646,7 +1622,7 @@
             "Then I learned something else. You were nineteen.\n\nNineteen.\n\nI do not know why that hurt more than almost anything else."
           ],
           "gives_en": {
-            "war_identity": "The person who rescued Irene was nineteen. The old title matches Arthur."
+            "war_identity": "Irene wrote to Arthur, who got her out of the station."
           },
           "pull_sheet": "war_sheet",
           "full_zh_paragraphs": [
@@ -2011,10 +1987,15 @@
             "放回晚年信封"
           ],
           "title_en": "Put the letters back in order",
+          "actions_zh": [
+            "折好第一封信",
+            "用第二张信纸包好",
+            "把信放回信封"
+          ],
           "actions_en": [
             "Fold the first letter",
-            "Wrap it in the middle letter",
-            "Return them to the last envelope"
+            "Wrap it in the next sheet",
+            "Put both back in the envelope"
           ]
         }
       ],
@@ -2035,30 +2016,25 @@
         {
           "kind": "inspect",
           "place": "post_office",
-          "title": "信封里的线索",
+          "title": "布面信封",
           "pages": [
-            "信封外沾着上周三的环镇线票角，终点站。背面留着杯底印。"
+            "环镇线　LOOP"
           ],
-          "title_en": "The envelope's clues",
+          "title_en": "Cloth envelope",
           "pages_en": [
-            "A corner of last Wednesday’s loop-bus ticket clings to the envelope. The terminus is legible. There’s a cup ring on the back."
+            "Town Loop"
           ]
         },
         {
           "kind": "sort",
           "speaker": "尘缘",
-          "place": "food_truck",
+          "place": "bus_stop",
           "title": "核对收件人",
           "options": [
             {
               "id": "chen",
-              "label": "尘缘 · 周三来喝奶茶的客人",
-              "label_en": "Chenyuan · comes for milk tea on Wednesdays"
-            },
-            {
-              "id": "chef",
-              "label": "咸鱼 · 餐车主人",
-              "label_en": "Xianyu · the food truck owner"
+              "label": "尘缘",
+              "label_en": "Chenyuan"
             }
           ],
           "correct": "chen",
@@ -2066,7 +2042,7 @@
         },
         {
           "kind": "talk",
-          "place": "food_truck",
+          "place": "bus_stop",
           "title": "尘缘",
           "speaker": "尘缘",
           "lines": [
@@ -2074,6 +2050,11 @@
             "空着也没关系。我知道她还记得。"
           ],
           "turns": [
+            {
+              "speaker": "Anne",
+              "zh": "你好。信上只写了「环镇线」，是寄给你的吗？",
+              "en": "Hi. This one just says “Town Loop”. Is it for you?"
+            },
             {
               "speaker": "尘缘",
               "zh": "是我们说好的。就算没什么可写，也可以寄一封来。",
@@ -2083,6 +2064,11 @@
               "speaker": "尘缘",
               "zh": "空着也没关系。我知道她还记得。",
               "en": "It can be blank. I know she still thinks of me."
+            },
+            {
+              "speaker": "Anne",
+              "zh": "我还以为她忘了把信装进去。",
+              "en": "I thought she’d forgotten to put the letter in."
             },
             {
               "speaker": "尘缘",
@@ -2525,7 +2511,7 @@
         {
           "kind": "strike",
           "place": "post_office",
-          "title": "保留划改痕迹",
+          "title": "用笔涂掉要删的句子",
           "sentences": [
             "我当时真的很生气。",
             "不知道你现在还记不记得。",
@@ -2536,7 +2522,7 @@
             "key": "quarrel_route",
             "value": "edit"
           },
-          "title_en": "Keep a record of the crossings-out",
+          "title_en": "Black out a line with the pen",
           "sentences_en": [
             "I was so angry with you.",
             "Do you ever think about it?",
@@ -3359,36 +3345,36 @@
           "place": "post_office",
           "title": "包裹架索引",
           "pages": [
-            "西区 B 架 17：Arthur，修复收音机。\n西区 A 架 17：工具。\n东区 B 架 17：衣物。"
+            "3914　09:15　海边裁缝铺 · 外套。\n3941　10:20　北岸电器维修 · 收音机。\n4012　11:05　港口五金行 · 工具。"
           ],
           "title_en": "Parcel shelf index",
           "pages_en": [
-            "West B17: Arthur, repaired radio.\nWest A17: tools.\nEast B17: clothes."
+            "3914  09:15  Tailor · Coat.\n3941  10:20  Radio repair · Radio.\n4012  11:05  Hardware · Tools."
           ]
         },
         {
           "kind": "sort",
           "place": "post_office",
-          "title": "从哪一格取件？",
+          "title": "取哪一件？",
           "options": [
             {
               "id": "wb17",
-              "label": "西区 B 架 17",
-              "label_en": "West B17"
+              "label": "3941 · Arthur",
+              "label_en": "3941 · Arthur"
             },
             {
               "id": "wa17",
-              "label": "西区 A 架 17",
-              "label_en": "West A17"
+              "label": "4012 · Mossner",
+              "label_en": "4012 · Mossner"
             },
             {
               "id": "eb17",
-              "label": "东区 B 架 17",
-              "label_en": "East B17"
+              "label": "3914 · Xanni",
+              "label_en": "3914 · Xanni"
             }
           ],
           "correct": "wb17",
-          "title_en": "Which shelf is it on?",
+          "title_en": "Which parcel belongs to Arthur?",
           "retry": "包裹与取件单不符",
           "retry_en": "Parcel does not match slip"
         },
@@ -3569,7 +3555,7 @@
           "title": "南星寄给邻镇朋友的礼盒",
           "columns": 6,
           "rows": 4,
-          "packing_inserts": [[0, 0, 4, 1], [0, 1, 1, 2], [4, 3, 2, 1]],
+          "packing_inserts": [[0, 1, 1, 2], [4, 3, 2, 1]],
           "items": [
             {
               "id": "bone",
@@ -3580,10 +3566,10 @@
             },
             {
               "id": "toy",
-              "label": "玩具",
+              "label": "胶球",
               "w": 2,
               "h": 2,
-              "label_en": "Toy"
+              "label_en": "Ball"
             },
             {
               "id": "frame",
@@ -3591,6 +3577,20 @@
               "w": 3,
               "h": 2,
               "label_en": "Frame"
+            },
+            {
+              "id": "knot",
+              "label": "绳结玩具",
+              "w": 3,
+              "h": 1,
+              "label_en": "Rope toy"
+            },
+            {
+              "id": "treat",
+              "label": "一小袋牛肉干",
+              "w": 1,
+              "h": 1,
+              "label_en": "Dog treats · Beef jerky"
             }
           ],
           "title_en": "A parcel for Star South’s friend"
@@ -3860,15 +3860,15 @@
             "贴邮票"
           ],
           "actions_zh": [
-            "把确认稿放进盒子",
-            "附上作品索引",
+            "把定稿放进盒子",
+            "放入作品索引",
             "合上盒盖",
             "贴邮票"
           ],
           "title_en": "Mail the approved draft",
           "outbox_item": "application_parcel",
           "actions_en": [
-            "Place the approved draft in the box",
+            "Put the draft in the box",
             "Add the portfolio index",
             "Close the lid",
             "Add a stamp"
@@ -4114,11 +4114,17 @@
             "写下 Dear Somewhere"
           ],
           "title_en": "The envelope",
+          "actions_zh": [
+            "折好信纸",
+            "放进信封",
+            "封好信封",
+            "写上收件人"
+          ],
           "actions_en": [
             "Fold the letter",
             "Slip it into the envelope",
-            "Seal it",
-            "Write the address"
+            "Seal the envelope",
+            "Write the recipient’s name"
           ],
           "finish": "放进发信格",
           "finish_en": "Put it in the outgoing slot"

@@ -28,7 +28,7 @@ const AuthoredQuickbar = preload("res://scripts/rebuild/authored_quickbar.gd")
 const BAG_PREVIEW := Rect2(698, 346, 204, 208)
 const CampaignBoneTrade = preload("res://scripts/campaign/campaign_bone_trade.gd")
 const LOCATIONS = ["post_office","community_center","bus_stop","lookout","residential","chess_stall","tarot_shop"]
-const NAMES = {"post_office":"邮局","community_center":"社区中心","bus_stop":"海岸电车站","lookout":"观景台","residential":"海阶居民楼","chess_stall":"树下棋摊","tarot_shop":"塔罗店"}
+const NAMES = {"post_office":"邮局","community_center":"社区中心","bus_stop":"公交站","lookout":"观景台","residential":"海阶居民楼","chess_stall":"树下棋摊","tarot_shop":"塔罗店"}
 const PEOPLE = {"post_office":[],"community_center":["june_arlen","community_clerk"],"bus_stop":["chenyuan"],"lookout":["mira_vale"],"residential":["elsie_moran"],"chess_stall":["chenyuan"],"tarot_shop":[]}
 const PERSON_ART = {"mira_vale":"CHAR_mira","june_arlen":"CHAR_june","chenyuan":"CHAR_chenyuan","elsie_moran":"CHAR_elsie","community_clerk":"CHAR_clerk"}
 const DISPOSITION = {"deliver":"当面交付","delegate":"委托顺路交付","forward":"转至批准收信格","repair_and_reenter":"修复后重新入邮路","return_to_sender":"退回寄件人","hold_for_verification":"留待核实","unresolved_with_note":"记录未送原因","archive_review":"送交档案复核","file_officially":"归入正式档案","keep_at_desk":"留在 Desk B","supervisor_next_shift":"交下一班主管"}
@@ -1486,7 +1486,9 @@ func _world(arrival:String="") -> void:
 	var street_height:float = AuthoredCast.NEIGHBOUR_WORLD_HEIGHT
 	# Supplied street figures retain their original transparent pixels. They are
 	# ambient neighbours; no invented dialogue or false interaction affordance.
-	for figure:Array in [["postal","Naonao",Vector2(1060,850),street_height],["community","FoodTruckGuest",Vector2(11730,850),street_height],["community","Siri",AuthoredCast.SIRI_WORLD_FOOT,210.0]]:
+	var loop_day:bool=campaign.active() and int(campaign.journey.state.day)==3
+	var guest_place:=[ "residential","FoodTruckGuest",Vector2(9750,850),street_height ] if loop_day else [ "community","FoodTruckGuest",Vector2(11730,850),street_height ]
+	for figure:Array in [["postal","Naonao",Vector2(1060,850),street_height],guest_place,["community","Siri",AuthoredCast.SIRI_WORLD_FOOT,210.0]]:
 		if road.family!=figure[0]:continue
 		var neighbour := AuthoredCast.scene_figure(figure[1])
 		neighbour.name=figure[1]
@@ -1506,7 +1508,7 @@ func _world(arrival:String="") -> void:
 			talk.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 			for button_state in ["normal","hover","pressed","focus"]:talk.add_theme_stylebox_override(button_state,StyleBoxEmpty.new())
 			UI.place(talk,road.world,Rect2(figure[2]-Vector2(dims.x*.5,dims.y),dims))
-			var destination:Vector2=figure[2]+Vector2(150 if actor_id=="FoodTruckGuest" else -160,0)
+			var destination:Vector2=figure[2]+Vector2(150 if actor_id=="FoodTruckGuest" and not loop_day else -160,0)
 			talk.pressed.connect(func():
 				if road.can_walk.call():walker.walk_to(destination,func():_supplied_conversation(actor_id)))
 		var pigment:=ShaderMaterial.new();pigment.shader=preload("res://scripts/rebuild/character_palette.gdshader");neighbour.material=pigment

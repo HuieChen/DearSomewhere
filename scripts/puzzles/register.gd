@@ -123,7 +123,7 @@ func paint()->void:
     ink(Rect2(126,43,427,44),tr2("旧邮路登记簿   /   04","ROUTE REGISTER   /   04"),28,GREEN)
 
     _ledger()
-    sheet(Rect2(625,33,332,230),Color("fff4d6"))
+    sheet(Rect2(625,33,332,230),Color("f7e5bf"))
     ink(Rect2(636,44,310,36),tr2("转递索引","FORWARDING INDEX"),24,GREEN)
     for i in 4:
         var row:=Rect2(635,82+42*i,313,42)
@@ -211,7 +211,7 @@ func act(key:String,at:Vector2,drag:bool)->void:
         var letters:=sample(_pos(),d.get("reverse",false))
         if letters.contains("·"):
             d.selected=true
-            note(tr2("抄不全，纸边还压着字。","I can’t read all four. Some ink is still covered."))
+            note(tr2("把孔对准字母。","Line up the windows with the letters."))
             return
         d.word=letters
         note(prompt())
@@ -226,7 +226,7 @@ func act(key:String,at:Vector2,drag:bool)->void:
         var to:=target(at) if drag else key
         if not _ready_word() or int(d.get("row",-1))!=1:note(prompt())
         elif not drag and not d.get("mail",false):note(tr2("先拿起退件。","Pick up the return first."))
-        elif to!="tray1":note(tr2("再看一眼索引的末尾。换个格口就行。","Check the end of the index line and try another tray."),"wood")
+        elif to!="tray1":note(tr2("核对索引末尾的格号。","Check the tray number in the index."),"wood")
         else:
             d.mail=false
             d.mail_route_verified=true

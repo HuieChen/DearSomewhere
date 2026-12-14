@@ -55,13 +55,15 @@ static func resting_bias(unwound:float,current:float)->float:
 static func loose_path(unwound:float,bias:float=0.0)->PackedVector2Array:
     return _curve(contact(unwound),tip_at(unwound,bias))
 
-static func laid_down(lifted:PackedVector2Array)->PackedVector2Array:
-    # Keep a reachable end where the player left it. Only tuck it back when
-    # it would rest on the cap, outside the sheet, or across the lower stud.
-    var ray:=lifted[-1]-PIVOT
-    var tip:=PIVOT+ray.normalized()*maxf(ray.length(),106.0)
-    tip.y=clampf(tip.y,575.0,904.0)
-    return _curve(lifted[0],tip)
+static func rest_point(tip:Vector2)->Vector2:
+    # Leave the end under the player's fingers unless it would fall off the page.
+    var ray:=tip-PIVOT
+    if ray.length_squared()<1.0:ray=Vector2.RIGHT
+    var point:=PIVOT+ray.normalized()*maxf(ray.length(),101.0)
+    point=point.clamp(Vector2(245,585),Vector2(1255,1217))
+    if ((point-LOWER_STUD)/Vector2(80,74)).length_squared()<1.0:
+        point.y=LOWER_STUD.y-80.0
+    return point
 
 static func _curve(start:Vector2,tip:Vector2)->PackedVector2Array:
     var chord:=tip-start
@@ -73,24 +75,6 @@ static func _curve(start:Vector2,tip:Vector2)->PackedVector2Array:
         var t:=float(i)/SAMPLES
         points.append(start.lerp(control,t).lerp(control.lerp(tip,t),t))
     return points
-
-static func held_path(original:PackedVector2Array,grip_index:int,target:Vector2,limit:float)->PackedVector2Array:
-    # The paper only constrains a resting end. Rotate the exit on the stud
-    # and fit the lifted section to the finger without curling it back on itself.
-    var grip:=original[grip_index]-PIVOT
-    var turn:=grip.angle_to(target)
-    var held:=PIVOT+target.normalized()*clampf(target.length(),minf(RADIUS+6.0,limit),limit)
-    var start:=PIVOT+(original[0]-PIVOT).rotated(turn)
-    var span:=original[grip_index]-original[0]
-    var angle:=span.angle_to(held-start)
-    var ratio:=held.distance_to(start)/maxf(span.length(),.001)
-    var path:=PackedVector2Array()
-    for i in grip_index:
-        path.append(start+(original[i]-original[0]).rotated(angle)*ratio)
-    # Grabbing the middle must not shorten the remaining free tip.
-    for i in range(grip_index,original.size()):
-        path.append(held+(original[i]-original[grip_index]).rotated(turn))
-    return path
 
 # Trace the two dark legs on the supplied photograph. They meet underneath
 # the lower stud, so the free end can peel one leg and then the other.
@@ -138,38 +122,26 @@ static func fastened_path(unwound:float)->PackedVector2Array:
     return path
 
 static func _loose_bend(start:Vector2,end:Vector2,length:float)->PackedVector2Array:
+    # An open arc of equal links. Solve the chord of the rendered polygon,
+    # not its ideal circle, so the ink cannot stretch or switch sides.
+    var chord:=end-start
+    var span:=chord.length()
+    var points:=PackedVector2Array([start])
+    if length<=span+.002:
+        for i in range(1,SAMPLES+1):points.append(start.lerp(end,float(i)/SAMPLES))
+        return points
     var low:=0.0
-    var high:=length
-    var best:=PackedVector2Array()
-    for i in range(SAMPLES+1):
-        best.append(start.lerp(end,float(i)/SAMPLES))
-    if length<=start.distance_to(end)+.01:return best
-    var samples:=best.duplicate()
-    # Keep the original direction of the slack on the table. When the
-    # two sides nearly overlap, round just the returning part of the bend.
-    var sag:=Vector2(.86,.51).normalized()
-    var side:=sag.orthogonal()
-    var span:=end-start
-    if span.dot(side)<0.0:side=-side
-    var spread:=maxf(0.0,.16-.56*span.dot(side)/length)
-    for iteration in 14:
-        var amount:=(low+high)*.5
-        # At this point the projected curve turns back toward the hand.
-        var peak:=clampf(.5+span.dot(sag)/(6.0*amount),0.0,1.0)
-        var entry:=peak-.22
-        var exit:=peak+.22
-        var a:=smoothstep(entry,exit,0.0)
-        var b:=smoothstep(entry,exit,1.0)
-        for i in range(SAMPLES+1):
-            var t:=float(i)/SAMPLES
-            # Subtract the endpoint interpolation so neither attachment moves.
-            var arc:=smoothstep(entry,exit,t)-lerpf(a,b,t)
-            samples[i]=start.lerp(end,t)+amount*(sag*(3.0*t*(1.0-t))+side*(spread*arc))
-        if path_length(samples)<=length:
-            low=amount
-            best=samples.duplicate()
-        else:high=amount
-    return best
+    var high:=PI
+    for iteration in 20:
+        var half:=(low+high)*.5
+        if length*sin(half)>span*SAMPLES*sin(half/SAMPLES):low=half
+        else:high=half
+    var link:=Vector2.from_angle(chord.angle()+low*(1.0-1.0/SAMPLES))*(length/SAMPLES)
+    for i in range(1,SAMPLES):
+        points.append(points[-1]+link)
+        link=link.rotated(-2.0*low/SAMPLES)
+    points.append(end)
+    return points
 
 static func draw_fastening(canvas:Control,atlas:Texture2D,paper:Texture2D,fastened:PackedVector2Array,opacity:float)->void:
     var tint:=Color(1,1,1,opacity)
@@ -180,28 +152,27 @@ static func draw_fastening(canvas:Control,atlas:Texture2D,paper:Texture2D,fasten
 
 static var free_length:=path_length(loose_path(0.0))
 
-static func paid_strand(fastened:PackedVector2Array,free:PackedVector2Array,grip:int,slip:float)->PackedVector2Array:
-    var paid:=maxf(0.0,wrapped_length-path_length(fastened))
-    if paid<.01:return free
-    var distal:=free.slice(grip)
-    var total:=paid+free_length
-    var distal_length:=path_length(distal)
-    if distal_length>total:
-        distal=_remaining_leg(distal,total/distal_length)
-        distal_length=path_length(distal)
+static func feed(fastened:PackedVector2Array,goal:Vector2,tail:PackedVector2Array,spin:float)->PackedVector2Array:
+    # Reserve the material beyond the fingers first. Only the remaining
+    # length between the last wrap and the fingers limits the grip.
     var start:=fastened[-1]
-    var reach:=maxf(0.0,total-distal_length)
-    var hand:=distal[0]-start
-    var held:=start+hand.limit_length(reach)
-    # Once the exposed fibre is taut, the pointer can still turn the knot.
-    # Keep the tail's shape and move it with the held point instead of stretching it.
-    var fibres:=_loose_bend(start,held,reach)
-    var shift:=held-distal[0]
-    for i in range(1,distal.size()):fibres.append(distal[i]+shift)
-    if slip>0.0:
-        var away:=(free[-1]-PIVOT).normalized()
-        for i in fibres.size():
-            fibres[i]+=away*slip*lerpf(105,38,i/float(maxi(1,fibres.size()-1)))
+    var paid:=maxf(0.0,wrapped_length-path_length(fastened))
+    var total:=free_length+paid
+    var distal:=path_length(tail)
+    if distal>total:
+        tail=_remaining_leg(tail,total/distal)
+        distal=path_length(tail)
+    var reach:=maxf(0.0,total-distal)
+    var held:=start+(goal-start).limit_length(reach)
+    # A straight pull on the tied end stops at the original painted tip.
+    if paid<.002 and distal<.001 and (goal-PIVOT).length()>(TAIL_END-PIVOT).length():
+        held=start+(PIVOT+(goal-PIVOT).limit_length((TAIL_END-PIVOT).length())-start).limit_length(reach)
+    var fibre:=_loose_bend(start,held,reach)
+    for i in range(1,tail.size()):
+        fibre.append(held+(tail[i]-tail[0]).rotated(spin))
+    return fibre
+
+static func visible_tip(fibres:PackedVector2Array)->PackedVector2Array:
     # Only the attachment is behind the paper button. The lifted end may
     # pass over either button while the player is holding it.
     for stud:Vector2 in [PIVOT,LOWER_STUD]:
@@ -221,16 +192,8 @@ static func paid_strand(fastened:PackedVector2Array,free:PackedVector2Array,grip
         break
     return fibres
 
-static func resample_grip(fibres:PackedVector2Array)->PackedVector2Array:
-    var curve:=Curve2D.new()
-    for point:Vector2 in fibres:curve.add_point(point)
-    var points:=PackedVector2Array()
-    var length:=curve.get_baked_length()
-    for i in SAMPLES+1:points.append(curve.sample_baked(length*i/SAMPLES))
-    return points
-
 static func draw_loose(canvas:Control,atlas:Texture2D,fibres:PackedVector2Array,opacity:float)->void:
-    if opacity>0.0:_ribbon(canvas,atlas,fibres,Color(1,1,1,opacity))
+    if opacity>0.0:_ribbon(canvas,atlas,visible_tip(fibres),Color(1,1,1,opacity))
 
 static func _restore(canvas:Control,paper:Texture2D,a:Vector2,b:Vector2,c:Vector2,offset:Vector2,tint:Color)->void:
     var points:=PackedVector2Array()

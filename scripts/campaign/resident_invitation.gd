@@ -3,7 +3,7 @@ extends "res://scripts/rebuild/scene_dialogue.gd"
 const DialoguePaper = preload("res://scripts/rebuild/scene_dialogue.gd")
 const TALKS := {
     "trial":[
-        ["咸鱼","东西都拿齐了？我看看——行，这几样能凑一锅。","Got everything? Let me see. Yes, we can make a panful with these."],
+        ["咸鱼","菜洗好了。来，刀给你，我看火。","I’ve washed the vegetables. Here’s the knife. I’ll watch the heat."],
         ["Anne","这一锅你真让我来？","You’re really letting me cook this one?"],
         ["咸鱼","来，你自己来。我在旁边看着，锅糊了算你的，锅没糊才是我的。","Go on, you cook. I’ll keep an eye on it. If it burns, it’s yours. If it doesn’t, it’s mine."]],
     "kitchen":[

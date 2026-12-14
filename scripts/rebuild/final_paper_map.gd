@@ -17,7 +17,7 @@ const DESTINATION_NAMES={
 	"record_store":["唱片店","Record shop"],"statue":["喷泉广场","Fountain square"],
 	"community_center":["社区中心","Community center"],"residential":["海阶居民楼","Seaside residences"],
 	"grocery":["杂货店","Grocery"],"market":["集市","Market"],"food_truck":["餐车","Food truck"],
-	"lookout":["观景台","Lookout"],"bus_stop":["海岸电车站","Seaside tram stop"]}
+	"lookout":["观景台","Lookout"],"bus_stop":["公交站","Bus stop"]}
 const FADE_SECONDS:=0.16
 func _init()->void:set_meta("owns_interaction_feedback",true)
 const POST_OFFICE_HUB_COLOR:=Color("2c8f93")
@@ -75,18 +75,24 @@ func mark_letter_destination(destination:String)->void:
 # active one. Never add another hit target over a roof.
 func pencil_circle(building:Button)->Line2D:
 	var mark:=Line2D.new()
-	mark.width=3.2
-	mark.default_color=Color("793f35")
+	mark.width=2.85
+	mark.default_color=Color("8c4036e6")
 	mark.antialiased=true
 	mark.begin_cap_mode=Line2D.LINE_CAP_ROUND
 	mark.end_cap_mode=Line2D.LINE_CAP_ROUND
-	var bounds:=building.get_rect().grow(3)
-	var radius:=bounds.size*.49
-	for i in 53:
-		var angle:=lerpf(-1.25,TAU-1.07,i/52.0)
+	mark.joint_mode=Line2D.LINE_JOINT_ROUND
+	var pressure:=Curve.new()
+	for sample:Vector2 in [Vector2(0,.18),Vector2(.11,.8),Vector2(.35,.95),Vector2(.68,.74),Vector2(.84,1),Vector2(1,.08)]:
+		pressure.add_point(sample,0,0,Curve.TANGENT_LINEAR,Curve.TANGENT_LINEAR)
+	mark.width_curve=pressure
+	var bounds:=building.get_rect().grow(4)
+	var radius:=bounds.size*.495
+	for i in 81:
+		var t:=i/80.0
+		var angle:=lerpf(-1.14,TAU-.78,t)
 		var stroke:=Vector2(cos(angle)*radius.x,sin(angle)*radius.y)
-		stroke.y+=2.0*sin(3.0*angle)
-		mark.add_point(bounds.get_center()+stroke.rotated(-.055))
+		stroke*=1.0+.012*sin(3.0*angle)+.056*smoothstep(.87,1.0,t)
+		mark.add_point(bounds.get_center()+stroke.rotated(-.095))
 	return mark
 
 var _focused_destination:Button

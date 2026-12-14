@@ -7,10 +7,10 @@ signal redraw
 const UI := preload("res://scripts/ui/paper_ui.gd")
 const Reconciliation := preload("res://scripts/campaign/postal_reconciliation.gd")
 const Bitmap := preload("res://scripts/rebuild/authored_bitmap.gd")
-const RADIO := Rect2(285,294,714,357)
-const SCALE := Rect2(365,412,559,44)
-const KNOB := Vector2(865,546)
-const KNOB_RADIUS := 52.0
+const RADIO := Rect2(285,163,700,498.1)
+const SCALE := Rect2(365,362,540,44)
+const KNOB := Vector2(832,524)
+const KNOB_RADIUS := 79.0
 const STATIONS := [.24,.48,.73]
 const SIGNALS := [
     "res://assets/audio/foley/wind_bed.ogg",
@@ -62,7 +62,7 @@ func configure(initial: float, in_english: bool, dismiss: Callable) -> void:
     contact.mouse_filter=Control.MOUSE_FILTER_IGNORE
     UI.place(contact,self,Rect2(0,0,1600,900))
     contact.draw.connect(func():
-        contact.draw_set_transform(Vector2(645,623),0,Vector2(1,.10))
+        contact.draw_set_transform(Vector2(635,652),0,Vector2(1,.10))
         contact.draw_circle(Vector2.ZERO,314,Color(.17,.095,.057,.20),true,-1,true))
     _prop("radio.png",RADIO)
     var print := Control.new()
@@ -92,7 +92,7 @@ func configure(initial: float, in_english: bool, dismiss: Callable) -> void:
 
 func _prop(file: String, bounds: Rect2) -> void:
     var image := TextureRect.new()
-    image.texture = Bitmap.texture("res://assets/authoring/arthur_radio_20261211/"+file)
+    image.texture = preload("res://scripts/campaign/desk_props.gd").radio() if file=="radio.png" else Bitmap.texture("res://assets/authoring/arthur_radio_20261211/"+file)
     image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
     image.mouse_filter = Control.MOUSE_FILTER_IGNORE
     UI.place(image,self,bounds)
@@ -116,7 +116,7 @@ func _draw_dial(face: Control) -> void:
     var at := SCALE.position.x+SCALE.size.x*frequency
     face.draw_line(Vector2(at,SCALE.position.y-13),Vector2(at,SCALE.end.y+2),Color("9b3b31"),3.6,true)
     var angle := lerpf(-.78,.78,frequency)*PI
-    var marker := KNOB+Vector2.UP.rotated(angle)*39
+    var marker := KNOB+Vector2.UP.rotated(angle)*52
     face.draw_circle(marker,4.4,INK,true,-1,true)
     var strength := _strength(_station)
     var gauge := SCALE.position+Vector2(0,44)

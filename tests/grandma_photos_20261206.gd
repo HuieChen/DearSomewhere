@@ -62,6 +62,9 @@ func state_checks():
             check(journey.sleep(),"only bed changes day")
             check(journey.attic_unlocked_day()==day,"prior evenings stay open next morning")
             continue
+        if journey.token()=="war_letter:0":
+            check(journey.collect_mail("war_letter",["war_letter","cici_forward","blank"]),"pick up the old letter")
+            continue
         var id:String=journey.current_id();var token:String=journey.token();var step:Dictionary=journey.current_step()
         if token=="food_application:2":
             check(journey.remember(id,"stash_recovered",true),"the state fixture recovers the bread bag before Arthur can accept the handoff")

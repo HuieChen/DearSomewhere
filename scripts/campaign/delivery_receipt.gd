@@ -46,7 +46,7 @@ func configure(value: Control, record: Dictionary) -> void:
         var parcel_name := _ink(item, Rect2(45, 182, 227, 52), 32, INK)
         parcel_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     else:
-        var envelope := Mail.place(paper, Mail.sealed_for(event), Rect2(51, 109, 215, 132))
+        var envelope := Mail.place(paper, Mail.sealed_for(event), Rect2(51, 109, 215, 132), false, host.preferences.values.language=="en")
         if event=="mayor":Mail.add_civic_address(envelope,host.preferences.values.language=="en")
         envelope.name = "DeliveredEnvelope"
         envelope.pivot_offset = envelope.size * .5

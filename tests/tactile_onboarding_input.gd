@@ -79,21 +79,8 @@ func run() -> void:
     verify(reader.page==0,"both page directions remain usable")
     await shot("letter-after-turn")
     await key(KEY_ESCAPE)
-    journey.state.evidence.ingredients=journey.event("recipe").steps[1].gives.ingredients
-    host._bag("campaign:ingredients",false,true)
-    await settle(.30)
-    host._bag_open_selected()
-    await settle(.35)
-    var illustrated := node("IllustratedRecipe")
-    if not verify(illustrated!=null,"actual bag detail opens the authored recipe image"):quit(1);return
-    var roles:Array[String]=[]
-    for child:Node in illustrated.get_children():
-        if child is Stock:
-            roles.append(child.role)
-            verify(Stock.TruckArt.parts().has(child.role) and Stock.TruckArt.texture(child.role)!=null,
-                "recipe asset comes from the restaurant source: "+child.role)
-    verify(roles==["carrot","mushroom","zucchini"],"both bag labels and food point to the revised recipe")
-    await shot("bag-ingredients")
+    journey.state.events.recipe.step=1
+    journey.state.events.recipe.work["1"]={"answer":{"seen":[0]}}
     journey.state.events.recipe.work["2"]={"answer":{"ingredients":["甜菜","柠檬","罗勒"],"actions":[]}}
     journey.state.evidence.ingredients="配方对应甜菜、柠檬和罗勒。"
     verify(journey.save(),"old recipe fixture can be written")
@@ -101,7 +88,8 @@ func run() -> void:
     migrated.path=journey.path
     verify(migrated.load_journey() and migrated.state.events.recipe.work["2"].answer.ingredients==["胡萝卜","蘑菇","西葫芦"],
         "existing mid-recipe ingredient selection is retained")
-    await key(KEY_ESCAPE)
+    verify(migrated.state.events.recipe.step==2 and not migrated.state.events.recipe.work.has("1") and not migrated.state.evidence.has("ingredients"),
+        "an old market save resumes at the cutting board without a shopping list")
     host.core.state.location="post_office"
     host._world("bookstore")
     await settle(.4)

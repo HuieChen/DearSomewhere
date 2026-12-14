@@ -55,7 +55,12 @@ func run() -> void:
     await click("CampaignFinish")
     verify(j.token()=="cici_forward:1" and not node("CampaignNotice").text.is_empty(),"a later entry for another reference cannot supply the boundary")
     await click("Boundary_3")
-    for row in [0,1,3]:
+    for boundary in [5,6]:
+        await click("Boundary_"+str(boundary))
+        await click("CampaignFinish")
+        verify(j.token()=="cici_forward:1","parcels and void orders cannot end forwarding")
+    await click("Boundary_3")
+    for row in [0,1,3,5,6]:
         await click("Register_"+str(row))
         await click("CampaignFinish")
         verify(j.token()=="cici_forward:1" and not node("CampaignNotice").text.is_empty(),"wrong forwarding record stays editable: "+str(row))
@@ -79,7 +84,7 @@ func run() -> void:
     await slide_on_desk(stamp_from,stamp_to)
     verify(j.token()=="cici_forward:2","forwarded to the authored address")
     var notes:Array=host.campaign._observed_facts("cici_forward",en)
-    verify(notes.any(func(line:String):return "Ref. 47" in line or "47 号从" in line),"the confirmed dates enter Anne’s field notes")
+    verify(notes.any(func(line:String):return ("Ref. 47" in line or "47 号" in line) and "9" in line and "16" in line and "12" in line),"the confirmed dates enter Anne’s field notes")
     var preview := Control.new()
     root.add_child(preview)
     host.campaign.place_carried_exterior(preview,"cici_forward",Rect2(40,70,445,242))
@@ -92,6 +97,17 @@ func run() -> void:
         verify(false,"inventory opens")
         quit(1)
         return
+    var original_case:=preload("res://assets/ui/inspection/bent_case.png")
+    verify(node("CrescentCase").texture==original_case,"keep the inspected purple case on the desk")
+    var sources:={}
+    for n in range(7):
+        var physical:TextureRect=node("CardSlot_"+str(n)).face
+        var cut:=physical.texture as AtlasTexture
+        verify(cut!=null and cut.region.size.y>cut.region.size.x*1.65,"original tall card "+str(n))
+        if cut!=null:sources[cut.atlas]=true
+    verify(sources.size()==7 and node("CardSlot_7").face==null,"seven different printed faces and one actual gap")
+    verify(node("CardDocket").get_global_rect().encloses(node("CampaignFinish").get_global_rect()),"file the report on the inventory slip")
+    verify(node("CampaignFinish").disabled and not host.modal.title_label.visible,"quiet unmarked inventory")
     await shot("inventory-start")
     var six:Vector2=node("CardSlot_5").get_global_rect().get_center()
     var five:Vector2=node("CardSlot_2").get_global_rect().get_center()
@@ -103,6 +119,9 @@ func run() -> void:
     await click("CardSlot_7")
     await click("CampaignFinish")
     verify(j.token()=="tarot_damage:1" and not node("CampaignNotice").text.is_empty(),"a visible opening alone cannot prove the missing rank")
+    var correction:Rect2=node("CampaignNotice").get_global_rect()
+    verify(node("CardDocket").get_global_rect().encloses(correction) and not correction.intersects(node("CampaignFinish").get_global_rect()),"miscount feedback fits on the docket")
+    verify(not correction.intersects(node("MissingCardRecord").get_global_rect()),"the correction never covers the rank")
     await click("CardSlot_1")
     await click("CardSlot_6")
     await key(KEY_ESCAPE)

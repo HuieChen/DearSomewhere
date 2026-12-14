@@ -133,7 +133,7 @@ func paint() -> void:
     var labels := [tr2("柜台","Counter"),tr2("书架","Shelves"),tr2("装订台","Binding bench")]
     for i:int in 3:
         var rect := Rect2(23,15+i*196,239,177)
-        sheet(rect,Color("efdbab") if _view()==VIEWS[i] else Color("fff5dc"))
+        sheet(rect,Color("efdbab") if _view()==VIEWS[i] else Color("faebcb"))
         draw_texture_rect_region(image,Rect2(rect.position+Vector2(8,8),Vector2(223,128)),CROP[i])
         ink(Rect2(rect.position+Vector2(8,135),Vector2(223,39)),labels[i],23,TEAL)
         if _view()==VIEWS[i]:

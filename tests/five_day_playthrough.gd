@@ -222,7 +222,10 @@ func open_current()->bool:
         if handling!=null and handling.is_ancestor_of(pocket):
             if not verify(pocket.mouse_filter==Control.MOUSE_FILTER_IGNORE and pocket.focus_mode==Control.FOCUS_NONE,"a displayed packing envelope leaves input to the handoff controls"):return false
         elif host.campaign.journey.token()=="war_letter:1":
-            await check_renumbering()
+            var instruction:=node("SenderInstruction") as Label
+            if not verify(instruction!=null and "Mossner" in instruction.text and node("ObjectTabW")==null,"Mossner's note is on Irene's envelope, no register shortcut"):return false
+            await shot("irene-instructions")
+            await extract_sheet()
         else:await extract_sheet()
     return true
 
@@ -293,17 +296,6 @@ func read_attic_sheets()->void:
         print("MANUSCRIPT ",id," pages=",total)
         if not await click("AtticFinishSheet"):return
         await settle(.25)
-
-func check_renumbering()->void:
-    var slip:=node("AddressChanges")
-    if not verify(is_instance_valid(slip) and node("ObjectTabW")==null,"a real slip beside the original letter"):return
-    await click("AddressChanges")
-    verify(slip.spread and not node("DrawOutLetter").opened and node("EvidenceFolio")==null,"unfold the street register without submitting")
-    await shot("irene-street")
-    await click("AddressChanges")
-    verify(not slip.spread and host.campaign.journey.token()=="war_letter:1","comparison alone never files the letter")
-    await extract_sheet()
-    verify(host.modal.answer.get("extracted",false) and node("AddressChanges")==null,"Irene letter out on the desk")
 
 func extract_sheet()->void:
     var pull:=node("DrawOutLetter")
@@ -713,8 +705,8 @@ func operate(journey,current:Dictionary,token:String,language:String,quarrel_cho
         screenshot_events[kind]=true
     match kind:
         "talk":
-            if token=="war_letter:2" and journey.state.flags.get("war_sealed",false):
-                verify(not JSON.stringify(current.turns).contains("拆开确认"),"Anne never confesses to an unopened letter")
+            if token=="war_letter:2":
+                verify(journey.state.flags.get("war_opened",false) and not journey.state.flags.get("war_sealed",false),"Irene's letter has been read before the conversation")
             if token=="radio:3" and node("ArthurRadioTuner")!=null:
                 var radio := node("ArthurRadioTuner")
                 var dial:Rect2=radio.get_global_transform()*radio.SCALE
@@ -765,21 +757,9 @@ func operate(journey,current:Dictionary,token:String,language:String,quarrel_cho
         "manuscript":await read_attic_sheets()
         "read","inspect":
             if token in ["theo:1","radio:1"]:
-                if not verify(node("PickupBag")!=null,"the register opens with all three claims"):return
+                if not verify(node("PickupBag")!=null,"the register and bag share one counter"):return
                 var letters:=token=="theo:1"
-                if letters:
-                    var matches:=["Choice_c","Choice_a","Choice_b"]
-                    for row_index in matches.size():
-                        await slide_on_desk(node(matches[row_index]).get_global_rect().get_center(),node("LedgerMatch"+str(row_index)).get_global_rect().get_center())
-                else:
-                    for parcel in ["Choice_wa17","Choice_wb17"]:
-                        await click(parcel)
-                        await settle(.43)
-                    await slide_on_desk(node("Choice_wa17").get_global_rect().get_center(),node("LedgerMatch2").get_global_rect().get_center())
-                    verify(not node("PickupBag").visible,"wrong west parcel cannot leave")
-                    await slide_on_desk(node("Choice_wb17").get_global_rect().get_center(),node("LedgerMatch2").get_global_rect().get_center())
-                    verify(node("PickupBag").visible and host.modal.answer.ties==["","","wb17",""],"collect only the repaired radio")
-                    await shot("radio-counter")
+                if letters:await click("LedgerMatch2")
                 await click("Choice_a" if letters else "Choice_wb17")
                 await click("PickupBag")
                 await settle(.45)
@@ -912,13 +892,13 @@ func operate(journey,current:Dictionary,token:String,language:String,quarrel_cho
             await click("Door_2")
             await click("CampaignFinish")
         "cook":
-            for i in 3:await click("Ingredient_"+str(i))
+            verify(host.modal.answer.ingredients==current.ingredients and node("TrialNote")==null,"trial starts with a prepared cutting board")
             await shot("trial-prep")
             for action in current.actions:await click("CookAction")
             await shot("trial-ready")
             await click("CampaignFinish")
         "pack":
-            var positions := {"cv":[1,0], "portfolio":[3,0], "attachments":[2,3], "process_template":[4,3], "contact_slip":[0,0], "bone":[0,3], "toy":[2,1], "frame":[4,0]}
+            var positions := {"cv":[1,0], "portfolio":[3,0], "attachments":[2,3], "process_template":[4,3], "contact_slip":[0,0], "bone":[0,3], "toy":[2,1], "frame":[4,0], "knot":[1,0], "treat":[3,3]}
             var spacing: float=host.modal.cell_size*host.modal.area.scale.x
             for item:Dictionary in current.items:
                 if item.id in ["attachments", "frame"]:

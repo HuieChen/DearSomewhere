@@ -66,6 +66,7 @@ func choose_other_letter()->void:
     print("forward pause: ",host.campaign.task_hud_text," ",j.work("cici_forward"))
     verify(("lens" in host.campaign.task_hud_text if en else "放大镜" in host.campaign.task_hud_text),"completed paper is followed by the glass")
     if not await take_at_counter("war_letter"):return
+    verify(j.token()=="war_letter:1" and node("SenderInstruction")!=null and node("ObjectTabW")==null,"the old envelope opens on the note instead of another inspection")
     await click("CampaignClose")
     await wait_ready()
     verify(j.load_journey() and j.current_id()=="war_letter","reload the second letter")

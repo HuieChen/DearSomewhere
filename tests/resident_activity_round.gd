@@ -57,7 +57,6 @@ func run()->void:
             j.state.events[e.id].done=true
             j.state.events[e.id].step=e.steps.size()
     j.state.events.recipe.done=false
-    j.state.evidence.merge(j.event("recipe").steps[1].gives,true)
     j.state.events.recipe.step=2
     j.state.selected="recipe"
     j.state.day=2
@@ -72,7 +71,7 @@ func run()->void:
         if node("ResidentInvitation")!=null or node("ChefCatBubble")!=null and node("ChefCatBubble").is_visible_in_tree():break
         await process_frame
     if node("ResidentInvitation")==null:await click("ChefCatBubble")
-    if not verify(node("ResidentInvitation")!=null,"returning the market vegetables starts with Xianyu"):quit(1);return
+    if not verify(node("ResidentInvitation")!=null,"the prepared trial starts with Xianyu"):quit(1);return
     await shot("chef-and-ingredients")
     await answer_invitation("later")
     verify(host.modal==null and j.token()=="recipe:2","declining leaves the same ingredients and task")
@@ -80,7 +79,6 @@ func run()->void:
     await answer_invitation("accept")
     verify(node("Ingredient_0")!=null and j.token()=="recipe:2","accepting the chapter offer opens the trial recipe")
     var cook:Dictionary=j.current_step()
-    for i in 3:await click("Ingredient_"+str(i))
     for action in cook.actions:await click("CookAction")
     await click("CampaignFinish")
     verify(j.token()=="recipe:3","the actual trial dish is finished")

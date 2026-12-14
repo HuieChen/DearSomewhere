@@ -409,7 +409,7 @@ func _build_ui() -> void :
 		theme.set_stylebox(state, "Button", sample.get_theme_stylebox(state))
 	sample.free()
 	for field in ["LineEdit", "TextEdit"]:
-		theme.set_stylebox("normal", field, _style(Color("fff9ee")))
+		theme.set_stylebox("normal", field, _style(Color("f8e7c9")))
 		theme.set_stylebox("focus", field, UI.ink_focus())
 		theme.set_color("font_color", field, CREAM)
 		theme.set_color("font_placeholder_color", field, MUTED)
@@ -585,7 +585,7 @@ func _panel_at(parent: Control, rect: Rect2) -> Panel:
 	panel.position = rect.position
 	panel.size = rect.size
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	panel.add_theme_stylebox_override("panel", _style(Color("fff7e5"), 0))
+	panel.add_theme_stylebox_override("panel", _style(Color("f4dfba"), 0))
 	parent.add_child(panel)
 	return panel
 

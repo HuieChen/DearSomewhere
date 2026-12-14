@@ -53,7 +53,7 @@ func _ledger() -> void:
 
 func _form() -> void:
 	draw_rect(Rect2(Vector2.ZERO,size),Color("b8a47f"))
-	_paper(Rect2(10,10,size.x-20,size.y-23),Color("fff6df"))
+	_paper(Rect2(10,10,size.x-20,size.y-23),Color("f8e7c9"))
 	draw_rect(Rect2(10,10,size.x-20,size.y-23),Color("ad9a7b"),false,1.5)
 	for y: float in [75.0,145.0,222.0,315.0,565.0]:
 		draw_line(Vector2(28,y),Vector2(size.x-28,y),Color("d4c5aa"),1.0,true)

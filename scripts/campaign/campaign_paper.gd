@@ -48,6 +48,7 @@ var drag_item:=""
 var drag_origin:=Vector2.ZERO
 var keyboard_cell := Vector2i.ZERO
 var keyboard_packing := false
+var trial_keys := false
 var pointer_placement := false
 var packing_drag_start := Vector2.ZERO
 var moving_piece := false
@@ -452,11 +453,8 @@ func _build_contents()->void:
             elif event_id=="last_letter":pull.mark_cover(["Anne 亲启","For Anne"])
             elif expected_token=="war_letter:1":
                 title_label.hide()
-                pull.mark_cover(["车站路 12 号    ·    艾琳寄","12 Station Rd   ·   From Irene"])
-                pull.outer_note.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
-                var slip:=preload("res://scripts/puzzles/public_route.gd").new()
-                slip.mount(area,pull.english)
-                slip.pressed.connect(func():sound.play("paper"))
+                var note:Dictionary=controller.journey.event(event_id).steps[0]
+                pull.mark_cover([note.pages[0],note.pages_en[0]],"Mossner")
             pull.unsealed.connect(func():
                 answer.flap_open=true
                 if not _persist():
@@ -495,6 +493,9 @@ func _build_contents()->void:
         var read_letter:=UI.paper_action(area,_tr("读信","Read letter"),Rect2(776,385,202,48),_enclosure_page.bind(0))
         UI.fit_action(read_letter,25,20)
         read_letter.name="ReadEnclosedLetter"
+        if event_id=="old_quarrel":
+            read_letter.position=Vector2(892,386)
+            read_letter.size=Vector2(202,48)
 
 func _enclosure_page(index:int)->void:
     manuscript_page=index
@@ -507,11 +508,16 @@ func _enclosure_page(index:int)->void:
         if back:back.grab_focus()
 
 func _read_enclosure()->void:
+    const Stroke=preload("res://scripts/campaign/manuscript_stroke.gd")
     var pages:=_labels("letter_pages")
+    if event_id=="old_quarrel":
+        pages=Stroke.protected_pages(pages,_labels("sentences"),answer.get("strikes",[]))
     manuscript_page=clampi(manuscript_page,0,pages.size()-1)
     finish_button.hide()
     title_label.hide()
     _mount_pages(pages,step.pull_sheet,manuscript_page,Rect2(-8,-145,780,740),true)
+    if event_id=="old_quarrel":
+        Stroke.print_redactions(reading_stack.documents,_labels("sentences"))
     var back:=UI.paper_action(area,_tr("放回信纸","Put back"),Rect2(788,385,209,48),_enclosure_page.bind(-1))
     back.name="EnclosureBack"
 
@@ -552,6 +558,7 @@ func _pages()->void:
         answer.page=0
         answer.seen=[]
         answer.seven_sheet_layout=true
+    if expected_token=="war_letter:1":answer.extracted=true
     _restore_letter_layout(pages)
     if expected_token=="grandmother:3" and int(answer.get("layout_version",0))<2:
         # Old saves recorded six short pages. Preserve the reader’s place by paragraph group.
@@ -1286,7 +1293,7 @@ func _choices()->void:
     var with_envelope := expected_token in ["rae:1", "blank:1"]
     if with_envelope:
         var role := AuthoredMail.sealed_for(event_id)
-        AuthoredMail.place(area,role,Rect2(475,2,222,area.size.y-12),event_id=="rae")
+        AuthoredMail.place(area,role,Rect2(475,2,222,area.size.y-12),event_id=="rae",controller.host.preferences.values.language=="en")
     var button_width := 443.0 if with_envelope else area.size.x
     for i:int in step.options.size():
         var option:Dictionary=step.options[i]
@@ -1432,12 +1439,36 @@ func _handle_first_sheet(handling:String)->void:
     sheet.focus_mode=Control.FOCUS_ALL
     sheet.accessibility_name=caption
 
+# The slip and the paper both follow the last saved gesture. Reading the
+# slip must not rewrite legacy answers or mark the item as dispatched.
+static func sequence_actions(token:String, page:Dictionary, saved:Dictionary)->Array:
+    var actions:Array=saved.get("actions",[])
+    if token=="portfolio:2":
+        # Older saves counted a redundant fold and insertion before sealing.
+        return actions.filter(func(action:String): return action in page.actions)
+    return actions
+
+static func sequence_caption(token:String, page:Dictionary, count:int, english:bool)->String:
+    if count < page.actions.size():
+        var labels:Array=page.get("actions_en" if english else "actions_zh",page.actions)
+        return str(labels[count])
+    match str(page.get("outbox_item","")):
+        "parcel","application_parcel":
+            return "Use the Outgoing parcels tray" if english else "放进待运包裹区"
+        "":
+            if token=="somewhere:1":return "Post your letter" if english else "投进发信格"
+            return "File the mail" if english else "收好邮件"
+        _:
+            return "Drop it in “Outgoing mail”" if english else "投进发信格"
+
 func _sequence() -> void:
-    var actions: Array = answer.get("actions", [])
-    if expected_token == "portfolio:2":
-        # Older saves included a redundant fold and insertion before sealing.
-        actions = actions.filter(func(action: String): return action in step.actions)
-        answer.actions = actions
+    # The usual counter ink is cream on wood. This notice has its own paper.
+    notice.add_theme_stylebox_override("normal",UI.label_stock(Color("f4e9d4"),Vector2(16,5)))
+    notice.add_theme_color_override("font_color",Color("843f39"))
+    notice.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+    notice.visible=not notice.text.is_empty()
+    var actions:=sequence_actions(expected_token,step,answer)
+    if expected_token=="portfolio:2":answer.actions=actions
     if event_id=="cover_letter" and preview_cover:
         _cover_draft(false)
         return
@@ -1455,10 +1486,7 @@ func _sequence() -> void:
     var hand := LetterHandling.new()
     hand.name = "LetterHandling"
     UI.place(hand,area,Rect2(Vector2.ZERO,area.size))
-    var caption: String = _tr("投进发信格","Slide into the outgoing slot") if count == total else str(_labels("actions")[count])
-    if outgoing and outbox_item in ["parcel","application_parcel"]:
-        caption = _tr("把包裹放进待运托盘","Set the parcel in the dispatch tray")
-    if last_letter and count == 3: caption = _tr("写上收件人","Write the address")
+    var caption:=sequence_caption(expected_token,step,count,controller.host.preferences.values.language=="en")
     if event_id=="solmere":
         var public_letter:Dictionary = controller.journey.event("solmere").steps[0]
         var leaves:Array = public_letter.letter_pages_en if controller.host.preferences.values.language=="en" else public_letter.letter_pages
@@ -1518,7 +1546,8 @@ func revise_letter(hand:LetterHandling)->void:
     if locked or hand.committing or hand.tracking or controller.host.modal!=self:return
     if not controller.journey.revise_unsealed_letter():
         notice.text=controller.localized_error(controller.journey.last_error)
-        notice.add_theme_color_override("font_color",Color("fff0dd"))
+        notice.add_theme_color_override("font_color",Color("843f39"))
+        notice.show()
         return
     locked=true
     sound.play("letter_return")
@@ -1549,22 +1578,28 @@ func _reconciliation() -> void:
         _build()
         var target := area.find_child(focus_name,true,false) as Control
         if had_focus and target:target.grab_focus())
-    finish_button.text = _tr("贴上转寄签","Stick on label") if job=="forward" else _tr("记下缺的牌","Note missing card")
     if job=="forward":
+        finish_button.text = _tr("贴上转寄签","Stick on label")
         finish_button.disabled = not answer.get("stub_seen",false) or int(answer.get("entry",-1))<0 or int(answer.get("boundary",-1))<0 or int(answer.get("door",-1))<0
     else:
+        title_label.hide()
         finish_button.disabled = int(answer.get("gap",-1))<0
+        finish_button.text=_tr("登记","Record")
+        finish_button.accessibility_name=_tr("记下缺的牌","Note missing card")
+        board.place_docket_controls(area,notice,finish_button)
 
 func _check_work() -> bool:
     var job: String = step.desk_work
     var reason := Reconciliation.Rules.discrepancy(job,answer)
     match reason:
         "unread_stub":notice.text=_tr("退件签背面还没看。","Turn the return label over.")
+        "parcel":notice.text=_tr("这条只转包裹。","That order is for parcels only.")
+        "void":notice.text=_tr("这次申请已撤销。","That request was cancelled.")
         "other_route":notice.text=_tr("这两行的凭号不一样。","Those two reference numbers differ.")
         "date_pair":notice.text=_tr("再找找这个凭号下一次变更的日子。","Find the very next change for this number.")
         "stub":notice.text=_tr("凭号对不上，再看看退件签。","Check the number on the return label.")
-        "early":notice.text=_tr("寄信那天，还没换到这个地址。","They hadn’t moved here when the letter was posted.")
-        "expired":notice.text=_tr("寄信那天，已经换过地址了。","They’d already moved by the posting date.")
+        "early":notice.text=_tr("重投当天，这条还没生效。","They hadn’t moved here on the redelivery date.")
+        "expired":notice.text=_tr("重投前，又改过一次地址。","They’d already moved by the redelivery date.")
         "door":notice.text=_tr("这扇门和登记簿上写的对不上。","That door doesn’t match the register.")
         "sort":notice.text=_tr("再看看花色和点数。","Check the suit and the number again.")
         "gap":notice.text=_tr("哪一格空着？再数一遍。","Count again. Which space is empty?")
@@ -1578,6 +1613,11 @@ func _packed_carton(parent: Control) -> void:
     var layout: Dictionary = controller.journey.event(event_id).steps[index].duplicate()
     var saved: Dictionary = controller.journey.state.events[event_id].choices.get(str(index), {})
     var positions: Dictionary = saved.get("positions", {})
+    # A posted three-piece gift is a historical snapshot. Keep its original
+    # spacers and positions, without adding new objects to a sealed carton.
+    if event_id=="dog_gift" and positions.has("frame") and not positions.has("knot") and not positions.has("treat"):
+        layout.items=layout.items.filter(func(item):return item.id not in ["knot","treat"])
+        layout.packing_inserts=[[0,0,4,1],[0,1,1,2],[4,3,2,1]]
     # Older completed cartons may have been packed before the inserts.
     if not controller.journey.validate(layout, saved).is_empty() and not positions.is_empty():
         layout.erase("packing_inserts")
@@ -1606,8 +1646,12 @@ func _packed_carton(parent: Control) -> void:
 func _draw_packing_box(tray: Control, layout: Dictionary, units: float, open_lid: bool) -> void:
     var art := preload("res://scripts/campaign/gift_parcel.gd")
     art.packing_tray(tray, open_lid)
+    var lined:bool=event_id=="dog_gift" and layout.items.size()==5
+    if lined:art.gift_lining(tray)
     for insert: Rect2i in State.packing_inserts(layout):
-        art.packing_insert(tray, Rect2(Vector2(insert.position) * units, Vector2(insert.size) * units))
+        var bounds:=Rect2(Vector2(insert.position) * units, Vector2(insert.size) * units)
+        if lined:art.gift_spacer(tray,bounds)
+        else:art.packing_insert(tray,bounds)
     art.packing_front(tray)
 
 func _packing_piece_art(piece: Control, item: Dictionary, footprint: Vector2, rotated: bool) -> void:
@@ -1644,6 +1688,11 @@ func _change_packing(undo: bool) -> void:
 
 func _packing()->void:
     pieces.clear()
+    if event_id=="dog_gift":
+        # The five loose silhouettes fit both orientations with equal scale
+        # on the wood and in the box. Keep the first day's desk unchanged.
+        cell_size=63.0
+        grid_origin=Vector2(398,108)
     answer.positions = State.recover_packing(step, answer.get("positions", {}))
     var pack_hint:=UI.paper_heading(area,"",Rect2(0,-30,800,64),23)
     pack_hint.name="PackingHint"
@@ -1655,7 +1704,8 @@ func _packing()->void:
     const CENTRES := {
         "cv":Vector2(45,163), "portfolio":Vector2(263,163), "attachments":Vector2(24,350),
         "process_template":Vector2(179,350), "contact_slip":Vector2(309,350),
-        "bone":Vector2(44,162), "toy":Vector2(44,346), "frame":Vector2(264,236)
+        "bone":Vector2(37,145), "toy":Vector2(207,345), "frame":Vector2(258,145),
+        "knot":Vector2(35,338), "treat":Vector2(324,345)
     }
     var grid:=UI.panel(area,Rect2(grid_origin,Vector2(step.columns,step.rows)*cell_size),Color("d1b58a"));grid.name="PackingBox"
     grid.add_theme_stylebox_override("panel",StyleBoxEmpty.new())
@@ -1746,33 +1796,38 @@ func _packing()->void:
     finish_button.visible=not finish_button.disabled
     _packing_note()
     if expected_token=="dog_gift:2":
-        pack_hint.text=_tr("相框正面是玻璃。用胶球抵住相框，骨头放远些。","The photo is under glass. Brace it with the ball, away from the bone.")
+        pack_hint.text=_tr("球挨着相框，绳结挡住球。骨头放远些。","Ball by the frame, rope by the ball. Keep the bone clear.")
+        pack_hint.add_theme_font_size_override("font_size",20 if controller.host.preferences.values.language=="en" else 23)
         if not finish_button.disabled:finish_button.text=_tr("试晃一下","Test the packing")
-    elif not finish_button.disabled:
-        pack_hint.text=_tr("装箱完成","Packed")
-        # Keep the tick on this slip. The signed delivery is a later event.
-        pack_hint.draw.connect(func():
-            var font:=pack_hint.get_theme_font("font")
-            var width:=font.get_string_size(pack_hint.text,HORIZONTAL_ALIGNMENT_LEFT,-1,pack_hint.get_theme_font_size("font_size")).x
-            var at:=Vector2((pack_hint.size.x+width)*.5+14,pack_hint.size.y*.5)
-            pack_hint.draw_polyline(PackedVector2Array([at,at+Vector2(6,6),at+Vector2(18,-8)]),Color("386955"),3.5,true))
+    elif not finish_button.disabled:_packed_mark(pack_hint)
+
+func _packed_mark(pack_hint:Label)->void:
+    pack_hint.text=_tr("装箱完成","Packed")
+    # Keep the tick on this slip. The signed delivery is a later event.
+    pack_hint.draw.connect(func():
+        var font:=pack_hint.get_theme_font("font")
+        var width:=font.get_string_size(pack_hint.text,HORIZONTAL_ALIGNMENT_LEFT,-1,pack_hint.get_theme_font_size("font_size")).x
+        var at:=Vector2((pack_hint.size.x+width)*.5+14,pack_hint.size.y*.5)
+        pack_hint.draw_polyline(PackedVector2Array([at,at+Vector2(6,6),at+Vector2(18,-8)]),Color("386955"),3.5,true))
 
 func _shake_gift_box() -> bool:
     var issue := State.gift_test(step,answer.get("positions",{}))
     if issue.is_empty():return true
     match issue:
         "scrape":
-            notice.text=_tr("骨头碰到相框的玻璃面了。","The bone touches the glass on the photo frame.")
+            notice.text=_tr("骨头碰到玻璃了。","The bone touches the glass.")
         "slide":
-            notice.text=_tr("相框还在滑，胶球没抵住。","The frame still slides. The ball isn’t touching it.")
+            notice.text=_tr("相框在滑，用球抵住。","The frame slides. Brace it with the ball.")
+        "roll":
+            notice.text=_tr("球会滚，用绳结挡住。","The ball rolls. Wedge it with the rope.")
         "pivot":
-            notice.text=_tr("相框还是会转。试着让另一边靠住箱壁。","The frame can still turn. Rest another edge against a box wall.")
+            notice.text=_tr("相框还在转，贴紧箱壁。","The frame turns. Rest another edge against the box.")
         _:
-            notice.text=_tr("还有物件没放进去。","Something is still outside the box.")
+            notice.text=_tr("还没装完。","Keep packing.")
             _packing_note()
             return false
     _packing_note()
-    var piece:Button=pieces["frame"]
+    var piece:Button=pieces["toy" if issue=="roll" else "frame"]
     if piece.has_meta("packing_motion"):
         var previous:Tween = piece.get_meta("packing_motion")
         if previous.is_running():previous.kill()
@@ -1781,21 +1836,26 @@ func _shake_gift_box() -> bool:
     piece.set_meta("packing_motion",motion)
     piece.position = home
     piece.rotation = 0.0
-    if issue == "pivot":
+    if issue in ["pivot","roll"]:
         piece.pivot_offset = piece.size * .5
-        motion.tween_property(piece, "rotation", .055, .10)
-        motion.tween_property(piece, "rotation", -.028, .10)
+        var angle:=.25 if issue=="roll" else .027
+        motion.tween_property(piece, "rotation", angle, .10)
+        motion.tween_property(piece, "rotation", -angle*.5, .10)
         motion.tween_property(piece, "rotation", 0.0, .14)
     else:
-        var bone_at: Vector2 = pieces["bone"].get_meta("resting_position")
-        var nudge := home.direction_to(bone_at) * 6.0 if issue == "scrape" else Vector2(10, 3)
-        motion.tween_property(piece, "position", home + nudge, .09)
-        motion.tween_property(piece, "position", home - nudge * .4, .10)
+        var toward: Vector2 = pieces["bone" if issue=="scrape" else "toy"].get_meta("resting_position")
+        var nudge:=home.direction_to(toward)*4.0
+        var limit:=grid_origin+Vector2(step.columns,step.rows)*cell_size-piece.size
+        motion.tween_property(piece, "position", (home+nudge).clamp(grid_origin,limit), .09)
+        motion.tween_property(piece, "position", (home-nudge*.4).clamp(grid_origin,limit), .10)
         motion.tween_property(piece, "position", home, .14)
     sound.play("letter_wood" if issue == "scrape" else "paper")
     return false
 
 func _steady_gift_box() -> void:
+    notice.text=""
+    _packing_note()
+    _packed_mark(area.get_node("PackingHint") as Label)
     var box := area.get_node("PackingBox") as Control
     var objects: Array[Control] = [box]
     for piece: Control in pieces.values():
@@ -1857,6 +1917,14 @@ func _piece_art(piece: Control, id: String, dimensions: Vector2) -> void:
         var ball:=UI.texture(piece,"",box.grow(-3))
         ball.texture=preload("res://modules/restaurant/assets/truck_art.gd").texture("tennis_ball")
         art=ball
+    elif id=="knot":
+        var knot:=UI.texture(piece,"",box.grow(-2))
+        knot.name="KnottedRope"
+        knot.texture=preload("res://scripts/campaign/desk_props.gd").knot()
+        knot.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+        art=knot
+    elif id=="treat":
+        art=preload("res://scripts/campaign/gift_parcel.gd").dog_treat(piece,box,controller.host.preferences.values.language=="en")
     elif id=="frame":
         art=Control.new()
         art.name="GlazedPhotograph"
@@ -2041,13 +2109,9 @@ func _input(input: InputEvent) -> void:
     if is_instance_valid(case_page):return
     if is_instance_valid(repair_dialogue):return
     if step.get("kind")=="cook":
+        if input is InputEventMouse:trial_keys=false
+        elif input is InputEventKey or input is InputEventJoypadButton:trial_keys=true
         _trial_transfer_release(input)
-        var keys := trial_keys
-        if input is InputEventMouse:keys = false
-        elif input is InputEventKey or input is InputEventJoypadButton:keys = true
-        if keys != trial_keys:
-            trial_keys = keys
-            _trial_names()
     if turn_scan.is_valid():
         var turn := 0
         if input.is_action_pressed("ui_left"):
@@ -2195,23 +2259,8 @@ func _kitchen_tool(label_text: String, rect: Rect2, callback: Callable) -> Butto
     tool.set_meta("owns_interaction_feedback",true)
     tool.mouse_default_cursor_shape = CURSOR_POINTING_HAND
     UI.place(tool,area,rect)
-    tool.pressed.connect(callback)
+    if callback.is_valid():tool.pressed.connect(callback)
     return tool
-
-func _change_ingredient(ingredient: String) -> void:
-    var previous := answer.duplicate(true)
-    var selected: Array = answer.get("ingredients",[]).duplicate()
-    if ingredient in selected:selected.erase(ingredient)
-    else:selected.append(ingredient)
-    answer.ingredients = selected
-    answer.actions = []
-    var prepared: Array = answer.get("trial_cuts",[]).duplicate()
-    prepared.erase(ingredient)
-    answer.trial_cuts = prepared
-    notice.text = _tr("食材已换","Ingredients changed") if not previous.get("actions",[]).is_empty() else ""
-    if _persist():sound.play("tool")
-    else:answer = previous
-    _build()
 
 const CUT_FOOD_DRAG := &"trial_cut_food"
 const COOKED_FOOD_DRAG := &"trial_cooked_food"
@@ -2309,10 +2358,6 @@ class TrialStroke extends Control:
             utensil.resting = true
             utensil.queue_redraw()
 
-# Keep the clues from the market on the counter. A tick records a match
-# in a batch Anne actually tasted, never a guess from hovering over food.
-var tasted_batch: Array = []
-var trial_keys := false
 var trial_transfer_start := Vector2.INF
 var trial_transfer_pending := false
 var trial_transfer_step := -1
@@ -2355,41 +2400,6 @@ func _finish_trial_transfer() -> void:
     if pending and is_inside_tree() and not locked and answer.get("actions",[]).size()==stage:
         _advance_cooking(stage)
 
-func _pick_trial_ingredient(ingredient: String) -> void:
-    # Cut pieces are being transferred. Changing the batch is an explicit
-    # return to prep; a missed or very fast drag must never erase the cuts.
-    if not answer.get("actions",[]).is_empty():return
-    _change_ingredient(ingredient)
-
-func _trial_names() -> void:
-    for item in area.get_children():
-        if item is Button:
-            var tag := item.get_node_or_null("StockName") as Label
-            if tag:
-                var icon := item.get_child(0) as KitchenPiece
-                tag.visible = icon.visible and (item.has_focus() if trial_keys else item.is_hovered())
-                if item.has_focus():
-                    item.add_theme_stylebox_override("focus",UI.ink_focus(Color("fff0d72c")) if trial_keys else StyleBoxEmpty.new())
-
-func _trial_note(selected: Array, tasting: bool) -> void:
-    var note_at := Vector2(-70,80) if tasting else Vector2(1050,26)
-    var slip := UI.paper_leaf(area,Rect2(note_at,Vector2(268,170)))
-    slip.name = "TrialNote"
-    var heading := _tr("这次尝到了","In this batch") if tasting else _tr("挑三样","Pick three")
-    if not tasting and not selected.is_empty():heading += "  %d / %d" % [selected.size(),step.correct.size()]
-    var title := _caption(slip,heading,Rect2(10,7,248,38),25,KitchenPiece.COUNTER_INK,true)
-    title.add_theme_font_override("font",UI.ACTION_FONT)
-    var hints := [_tr("橙色的根","Orange root"),_tr("带伞的","Little cap"),_tr("绿皮瓜","Green squash")]
-    for i in hints.size():
-        var matched: bool = step.correct[i] in tasted_batch and step.correct[i] in selected
-        var row := _caption(slip,hints[i],Rect2(46,47+i*36,210,36),24,
-            Color("315b49") if matched else KitchenPiece.COUNTER_INK)
-        row.name = "RecipeClue_"+str(i)
-        row.add_theme_font_override("font",UI.ACTION_FONT)
-        row.draw.connect(func():
-            if matched:UI.draw_check(row,Vector2(-19,18),1.42)
-            else:row.draw_circle(Vector2(-19,18),4.0,KitchenPiece.COUNTER_INK,true,-1.0,true))
-
 const TRIAL_BOARD := Rect2(56,192,656,162)
 const TRIAL_KNIFE := Rect2(474,266,228,144)
 const TRIAL_PANS := [Rect2(726,48,600,300),Rect2(343,56,700,350),Rect2(115,74,660,330)]
@@ -2413,24 +2423,19 @@ func _trial_tasting_surface(served: bool) -> void:
     if focus != null:focus.visible = served
 
 func _cooking() -> void:
-    var selected: Array = answer.get("ingredients",[])
+    # Xianyu has already prepared the board. No guessing or shopping round.
+    var selected: Array = step.ingredients
+    answer.ingredients = selected.duplicate()
     var count: int = answer.get("actions",[]).size()
     var served: bool = count == step.actions.size()
     _trial_tasting_surface(served)
     notice.visible = not notice.text.is_empty()
-    if count == 0 or (served and tasted_batch == selected and not notice.text.is_empty()):
-        _trial_note(selected,served)
 
     var cut_targets: Dictionary = {}
     if count < 2:
         var board := _kitchen_art(area,"board",TRIAL_BOARD)
         board.name = "TrialBoard"
         board.resting = true
-        if count == 0:
-            board.mouse_filter = MOUSE_FILTER_PASS
-            board.set_drag_forwarding(Callable(),
-                func(_at: Vector2, item: Variant):return item is String and item in step.ingredients and item not in selected,
-                func(_at: Vector2, item: Variant):_change_ingredient(item))
         cut_targets = _trial_stock(selected,count)
 
     var portions: Array[String] = []
@@ -2532,51 +2537,29 @@ func _trial_stroke(tool: Button, role: String, count: int) -> TrialStroke:
 func _trial_stock(selected: Array, count: int) -> Dictionary:
     var cut_targets := {}
     var prepared: Array = answer.get("trial_cuts",[])
-    var depths := [30,24,35,28,22]
     var stock_size := [1.30,.76,1.27,.96,.94]
     for i: int in step.ingredients.size():
         var ingredient: String = step.ingredients[i]
-        var chosen := ingredient in selected
-        if count == 1 and not chosen:continue
         var label_text: String = _labels("ingredients")[i]
-        var rect := Rect2(84+i*165,depths[i],136,116)
-        if chosen:
-            var x := 88+selected.find(ingredient)*113
-            rect = Rect2(x,213,106,91) if count == 1 else Rect2(x,176,136,116)
-        var item := _kitchen_tool(label_text,rect,_pick_trial_ingredient.bind(ingredient))
+        var x := 88+i*113
+        var rect := Rect2(x,213,106,91) if count == 1 else Rect2(x,176,136,116)
+        var item := _kitchen_tool(label_text,rect,Callable())
+        item.focus_mode = FOCUS_NONE
+        if count == 0:
+            item.mouse_filter = MOUSE_FILTER_IGNORE
+            item.mouse_default_cursor_shape = CURSOR_ARROW
         item.name = "Ingredient_"+str(i)
         var food_size: Vector2 = rect.size if count == 1 else rect.size*stock_size[i]
         var rest := Vector2((rect.size.x-food_size.x)*.5,rect.size.y-food_size.y)
         var icon := _kitchen_art(item,KitchenPiece.STOCK[i],Rect2(rest,food_size))
         icon.resting = true
-        icon.chopped = count == 1 or (chosen and ingredient in prepared)
-        if chosen and count == 0 and not icon.chopped:
+        icon.chopped = count == 1 or ingredient in prepared
+        if count == 0 and not icon.chopped:
             var footprint := icon.food_surface()
             footprint.position += item.position+icon.position
             cut_targets[ingredient] = footprint
-        item.set_drag_forwarding(func(at: Vector2):
-            if count == 1:return _lift_trial_ingredients(item,at)
-            if chosen:return null
-            var ghost := KitchenPiece.new()
-            ghost.role = icon.role
-            ghost.custom_minimum_size = icon.size
-            icon.hide()
-            _trial_names()
-            ghost.tree_exiting.connect(func():
-                if is_instance_valid(icon) and icon.is_inside_tree():
-                    icon.show()
-                    _trial_names())
-            item.set_drag_preview(ghost)
-            return ingredient, Callable(), Callable())
-        if not chosen:
-            var label := _caption(item,label_text,Rect2(-13,rect.size.y-1,rect.size.x+26,41),24,KitchenPiece.COUNTER_INK,true)
-            label.add_theme_font_override("font",UI.ACTION_FONT)
-            label.add_theme_stylebox_override("normal",UI.label_stock(Color("eee0c7"),Vector2(4,2)))
-            label.name = "StockName"
-            label.hide()
-            for event:Signal in [item.mouse_entered,item.mouse_exited,item.focus_entered,item.focus_exited]:
-                event.connect(_trial_names)
-    _trial_names()
+        if count == 1:
+            item.set_drag_forwarding(func(at: Vector2):return _lift_trial_ingredients(item,at), Callable(), Callable())
     return cut_targets
 
 func _mark_trial_cuts(cuts: Array[String]) -> void:
@@ -2763,7 +2746,14 @@ func _strikes()->void:
     if event_id=="cover_letter":
         _cover_draft(true)
         return
+    const Stroke=preload("res://scripts/campaign/manuscript_stroke.gd")
     var strikes:Array=answer.get("strikes",[])
+    var english:bool=controller.host.preferences.values.language=="en"
+    var pen
+    if event_id=="old_quarrel":
+        pen=Stroke.InkPen.new()
+        pen.lay_on_desk(area,english)
+        finish_button.disabled=strikes.is_empty()
     var role:String=step.get("pull_sheet",AuthoredMail.COMMON_SHEET)
     var paper:=AuthoredMail.place_reading_sheet(area,role,Rect2(10,-17,960,445),
         AuthoredMail.letter_tint(event_id),true)
@@ -2794,6 +2784,7 @@ func _strikes()->void:
         button.add_theme_font_size_override("font_size",print_size)
         button.add_theme_constant_override("outline_size",0)
         UI.place(button,area,row)
+        if pen:button.use_pen(pen,english)
         button.revised.connect(func(mark:bool):
             var previous:Array=answer.get("strikes",[]).duplicate()
             var changed:=previous.duplicate()
@@ -2802,7 +2793,11 @@ func _strikes()->void:
             answer.strikes=changed
             if _persist():
                 button.marked=mark
-                button.accessibility_description=_tr("向左划可以撤回这一笔","Stroke left to restore this line") if mark else _tr("沿文字向右划去这一句","Stroke right across the words to cross them out")
+                if pen:
+                    button.refresh_ink()
+                    finish_button.disabled=changed.is_empty()
+                else:
+                    button.accessibility_description=_tr("向左划可以撤回这一笔","Stroke left to restore this line") if mark else _tr("沿文字向右划去这一句","Stroke right across the words to cross them out")
                 sound.play("paper")
             else:answer.strikes=previous
             button.queue_redraw())
@@ -2955,7 +2950,7 @@ func _writing()->void:
     title_label.add_theme_font_size_override("font_size",28)
     title_label.autowrap_mode=TextServer.AUTOWRAP_OFF
     title_label.max_lines_visible=1
-    title_label.add_theme_stylebox_override("normal",UI.Fittings.stock("paper",Color("fff5de"),Vector2(14,4)))
+    title_label.add_theme_stylebox_override("normal",UI.Fittings.stock("paper",UI.STOCK_TINT,Vector2(14,4)))
     var ink_width:=title_label.get_theme_font("font").get_string_size(title_label.text,HORIZONTAL_ALIGNMENT_LEFT,-1,28).x
     var tag_width:=minf(area.size.x-284,ceilf(ink_width)+68.0)
     title_label.size=Vector2(tag_width,56)
@@ -3240,12 +3235,16 @@ func _persist()->bool:
         if expected_token=="somewhere:0":_stop_draft_fade()
         last_save_notice=controller.localized_error(controller.journey.last_error)
         notice.text=last_save_notice
-        if step.kind=="cook":notice.show()
-        notice.add_theme_color_override("font_color",Color("a34c48"))
+        if step.kind in ["cook","sequence"]:notice.show()
+        notice.add_theme_color_override("font_color",Color("843f39") if step.kind=="sequence" else Color("a34c48"))
     elif not last_save_notice.is_empty():
         if notice.text==last_save_notice:notice.text=""
         last_save_notice=""
     if step.kind=="pack":_packing_note()
+    if success and step.kind=="sequence" and not kept_letter:
+        notice.text=""
+        notice.hide()
+        controller._refresh_task_caption()
     return success
 
 func checkpoint_for_quit()->bool:
@@ -3299,12 +3298,8 @@ func _submit()->void:
         error=controller.complete(expected_token,submitted,str(step.place))
     if not error.is_empty():
         if expected_token=="somewhere:0":_stop_draft_fade()
-        if step.kind=="cook":notice.show()
-        if step.kind=="cook" and error==State.TRIAL_MISMATCH:
-            tasted_batch = answer.ingredients.duplicate()
-            notice.text = _tr("换一换食材，再尝一口。","Swap an ingredient and taste again.")
-            _build()
-        elif State.DELIVERY_MILESTONES.has(expected_token) and error==controller.journey.last_error:
+        if step.kind in ["cook","sequence"]:notice.show()
+        if State.DELIVERY_MILESTONES.has(expected_token) and error==controller.journey.last_error:
             notice.text=controller.host._tr("回执没存好，再试一次。","Couldn’t save the receipt. Try again.")
         else:
             notice.text = _localized(step,"retry",controller.localized_error(error)) if error==step.get("retry","") else controller.localized_error(error)

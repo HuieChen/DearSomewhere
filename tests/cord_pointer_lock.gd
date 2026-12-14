@@ -10,15 +10,27 @@ func follow(sample: int, radius: float, factor: float, offset: Vector2) -> void:
     var worst := 0.0
     await mouse(start, true)
     check(seal.pulling, "grip the visible free strand")
+    var grab_offset:Vector2 = seal.grip_offset
+    var distal:float = Seal.Cord.path_length(seal.beyond_grip)
+    var hits := 0
     for i in range(49):
         var target := Seal.WINDING_CENTER + ray.rotated(-TAU * i / 48.0) * radius
         await move(target + offset)
-        var fibre: Vector2 = seal.loose_grip_path()[sample]
-        worst = maxf(worst, screen(target).distance_to(screen(fibre)))
+        # Regripping splits the fibre. Inspect the actual pinched vertex in
+        # the remeshed curve, reserving the free tail beyond the fingers.
+        var drawn:PackedVector2Array = seal.loose_grip_path()
+        var fibre:Vector2 = drawn[Seal.Cord.SAMPLES] if i>0 or drawn.size()>Seal.Cord.SAMPLES+1 else drawn[sample]
+        var tied:=Seal.Cord.fastened_path(seal.unwound)
+        var available:float=Seal.Cord.free_length+Seal.Cord.wrapped_length-Seal.Cord.path_length(tied)-distal
+        var finger:Vector2=target+offset+grab_offset
+        var reachable:Vector2=tied[-1]+(finger-tied[-1]).limit_length(available)
+        if finger.distance_to(reachable)<.1:hits+=1
+        worst = maxf(worst, screen(reachable).distance_to(screen(fibre)))
         if sample == -1 and factor == 1.0 and i in [12, 36]:
             await shot("held-%d-%d" % [radius, i])
             if i == 12 and DisplayServer.get_name() != "headless":
                 await check_fastening_contact()
+    check(hits>=24, "at least half a turn follows an unconstrained grip: "+str(hits))
     measurements.append({"scale":factor, "sample":sample, "radius":radius, "max_error_px":worst})
     check(worst < 1.0, "held fibre drift in pixels: " + str(measurements.back()))
     check(seal.pulling and not seal.opening, "first turn stays held and sealed")

@@ -1,7 +1,7 @@
 extends Control
 ## A material backing for concise, contextual instructions. Text stays accessible.
 
-var tint:=Color("fff7df")
+var tint:=Color("f7e7c7")
 var ruled:=true
 func _ready() -> void:
 	mouse_filter=MOUSE_FILTER_IGNORE

@@ -5,7 +5,6 @@ const CATALOG = "res://data/campaign/five_days.json"
 const FORMAT = "dear-somewhere-five-days"
 const Photos = preload("res://scripts/campaign/grandma_photos.gd")
 const MAX_BONE_QUANTITY := 9
-const TRIAL_MISMATCH := "味道还没对上，再看看菜摊记录，可以重新试做。"
 const OLD_RECIPE_STOCK := {"甜菜":"胡萝卜","柠檬":"蘑菇","罗勒":"西葫芦","盐":"土豆","面包":"洋葱"}
 # Explicit recipient acknowledgements. Buying/giving supplies and filing a
 # receipt are separate operations and must never imply delivery.
@@ -129,11 +128,10 @@ func select_chapter(day:int)->bool:
     slots[str(state.day)]=_snapshot()
     # Old saves have no earlier chapters. Day one is always reconstructible.
     state=slots[str(day)].duplicate(true) if _valid_chapter(day) else _first_morning()
-    _restore_last_draft()
     state["chapter_saves"]=slots
     if previous.has("private_sheet"):state.private_sheet=previous.private_sheet
     else:state.erase("private_sheet")
-    _restore_entrusted_mail()
+    _restore_active_chapter()
     if save():return true
     state=previous
     return false
@@ -165,7 +163,7 @@ func journal_note(id:String,english:bool,fallback:String="")->String:
                 "open":line=["我拆了年糕的信，又把它封了回去。豆包家说，它三点钟是去找布球的。","I opened Niangao’s letter and sealed it again. Doubao’s family say the three o’clock visits are about a cloth ball."]
         "old_quarrel":
             match flags.get("quarrel_route",""):
-                "edit":line=["Xanni 一眼就看见了我划的线。她问我，谁划的？","Xanni spotted my pen marks straight away. She asked who’d crossed out the words."]
+                "edit":line=["Xanni 一眼就看见了墨迹。她问我，那几句是谁涂掉的？","Xanni noticed the ink straight away. She asked who’d blacked out those lines."]
                 "hold":line=["那封信在邮局搁了一阵，还是交给了 Xanni。她说她们早就和好了。","I kept the letter at the post office for a while. When I gave it to Xanni, she said they’d made up ages ago."]
                 "contact":line=["闹闹说，给她吧。我把信送到唱片店，Xanni 说她们早就和好了。","Naonao told me to go ahead. At the record shop, Xanni said they’d made up ages ago."]
                 "intact":line=["我把原封没动的信交给了 Xanni。她还挺想知道闹闹写了什么。","I gave Xanni the letter unopened. She was curious what Naonao had written."]
@@ -222,12 +220,6 @@ func current_step(id:String="")->Dictionary:
     var index:=int(state.events[id].step)
     if index>=item.steps.size():return {}
     var current: Dictionary = item.steps[index].duplicate(true)
-    if id=="war_letter" and index==2 and state.flags.get("war_sealed",false):
-        for turn:Dictionary in current.turns:
-            var row:Array=PublicRoute.CHANGES.get(turn.get("source_id",""),[])
-            if row.size()==2:
-                turn.zh=row[0]
-                turn.en=row[1]
     if current.get("kind")=="talk" and current.has("turns"):
         preload("res://scripts/campaign/conversation_direction.gd").prepare(current,id+":"+str(index))
     if id == "maya_truth" and index == 1:
@@ -264,6 +256,27 @@ func may_extract(expected_token:String)->bool:
     var choice:Dictionary=state.events[current_id()].choices.get("2",{})
     return choice.get("choice",state.flags.get(step.when.key,""))==step.when.value
 
+# Old, signed deliveries remain intact. Only pending mail uses the new
+# reading route. Keep real page turns, and discard obsolete registry work.
+func _restore_irene()->void:
+    var letter:Dictionary=state.events.war_letter
+    if letter.done:return
+    if int(letter.step)==0 and not letter.get("collected",false) and letter.work.is_empty():return
+    letter.collected=true
+    if int(letter.step)==0:
+        letter.choices["0"]={"seen":[0]}
+        letter.step=1
+    if int(letter.step)==2 and state.flags.get("war_sealed",false):
+        letter.step=1
+        letter.choices.erase("1")
+        letter.work.erase("2")
+        state.evidence.erase("war_identity")
+    state.flags.erase("war_sealed")
+    if int(letter.step)!=1:return
+    var saved:Dictionary=letter.work.get("1",{}).get("answer",{})
+    for key:String in ["leaf","case_verified","case_assisted"]:saved.erase(key)
+    if not saved.get("seen",[]).is_empty():saved.extracted=true
+
 # Older saves only tracked the handoff as a conversation step. The envelope
 # stays in Anne's bag even when another piece of mail is in her hand.
 func _restore_entrusted_mail()->void:
@@ -292,6 +305,11 @@ func collect_mail(id:String,batch:Array)->bool:
     var before:=state.duplicate(true)
     state.events[id].collected=true
     if available(id):state.selected=id
+    if id=="war_letter" and int(state.events[id].step)==0:
+        # The sender's note is already on the envelope. Taking it opens the
+        # flap interaction in the same save, with no separate clue hunt.
+        state.events[id].choices["0"]={"seen":[0]}
+        state.events[id].step=1
     # Taking Anne's addressed envelope and acknowledging that pickup are one
     # transaction. A failed second write used to leave it owned but at step 1.
     if id=="grandmother" and token(id)=="grandmother:1":
@@ -469,6 +487,9 @@ func submit(expected_token:String,answer:Dictionary,place:String)->String:
         var mismatch:=validate(event(id).steps[2],{"choice":answer.claim_piece})
         if not mismatch.is_empty():return mismatch
     var personal_pickup:bool=expected_token=="grandmother:1" and answer.get("addressed_pickup")==true and state.events[id].get("collected")==true
+    if expected_token=="war_letter:0":return "先拿起艾琳的信。"
+    if expected_token=="war_letter:1" and (not state.events[id].get("collected",false) or not answer.get("extracted",false)):
+        return "拆开艾琳的信。"
     var error:="" if personal_pickup else validate(step,answer)
     if not error.is_empty():return error
     if expected_token=="dog_gift:2" and not gift_test(step,answer.get("positions",{})).is_empty():
@@ -503,6 +524,8 @@ func submit(expected_token:String,answer:Dictionary,place:String)->String:
     if step.has("flag"):state.flags[step.flag]=answer.get("choice",answer.get("strikes",true))
     progress.step=int(progress.step)+1
     var item:=event(id)
+    # Keep the saved step numbers for the trial and photo. Skip the retired market visit.
+    if expected_token=="recipe:0":progress.step=2
     # v1 encodes the old envelope and farewell as two extra steps. Retain
     # that slot count so old completed chapters and their backups still load.
     if expected_token=="somewhere:0":
@@ -595,9 +618,13 @@ static func gift_test(step: Dictionary, positions: Dictionary) -> String:
         return "slide"
     var wall_at_side := frame.position.x == 0 or frame.end.x == int(step.columns)
     var wall_at_end := frame.position.y == 0 or frame.end.y == int(step.rows)
-    if (ball_at_side and wall_at_end) or (ball_at_end and wall_at_side):
-        return ""
-    return "pivot"
+    if not ((ball_at_side and wall_at_end) or (ball_at_end and wall_at_side)):
+        return "pivot"
+    # A soft knot stops the ball from rolling. The piece must share an
+    # edge, since touching only a corner leaves space for it to move.
+    if layout.has("knot") and not (_packing_side_contact(layout.toy,layout.knot) or _packing_end_contact(layout.toy,layout.knot)):
+        return "roll"
+    return ""
 
 func validate(step:Dictionary,answer:Dictionary)->String:
     if step.has("desk_work"):
@@ -638,16 +665,15 @@ func validate(step:Dictionary,answer:Dictionary)->String:
             if answer.get("actions",[])!=step.actions:return "按物件当前状态继续操作。"
             if step.has("outbox_item") and answer.get("dispatched",false)!=true:return "邮件还在邮局桌上。"
         "cook":
-            var selected:Array=answer.get("ingredients",[]).duplicate()
-            var expected:Array=step.correct.duplicate()
-            selected.sort();expected.sort()
-            if selected!=expected:return TRIAL_MISMATCH
             if answer.get("actions",[])!=step.actions:return "这一份还没有完成。"
         "listen":
             if not (step.get("can_keep",false) and answer.get("kept",false)==true):
                 if float(answer.get("elapsed",0))<float(step.seconds):return "录音还在播放。"
         "strike":
-            for index:Variant in answer.get("strikes",[]):
+            var strokes:Variant=answer.get("strikes",[])
+            if not strokes is Array:return "划改位置无效。"
+            if step.get("flag","")=="quarrel_strikes" and strokes.is_empty():return "还没有涂改。"
+            for index:Variant in strokes:
                 if not (index is int or index is float) or float(index)!=float(int(index)) or int(index)<0 or int(index)>=step.sentences.size():return "划改位置无效。"
         "write":
             if step.get("kind")=="write" and token()!="somewhere:0":
@@ -750,6 +776,68 @@ func _restore_last_draft()->void:
     progress.work["0"]=work_page
     progress.step=0
 
+# Restored chapter slots may have been written before the current route,
+# even when the top-level save has previously been migrated. The snapshot
+# is a private deep copy. Do not touch any other suspended day.
+func _restore_active_chapter()->void:
+    state.day=int(state.day)
+    # Recover the older two-write pickup interruption without opening the
+    # letter, granting its contents, or changing any uncollected envelope.
+    var personal:Dictionary=state.events.grandmother
+    if personal.get("collected",false)==true and int(personal.step)==1:
+        personal.choices["1"]={"addressed_pickup":true}
+        personal.step=2
+    _restore_irene()
+    var future:Dictionary=state.events.future_self
+    future.erase("collected")
+    # A pre-manuscript save may have seen the old counter summaries and
+    # stopped on the folding step. Keep finished events and reopen only
+    # that unfinished envelope at its new location.
+    if int(future.step)==1 and not future.choices.get("0",{}).has("read_sheets"):
+        future.step=0
+        future.choices.erase("0")
+        future.work.erase("0")
+        future.work.erase("1")
+    for id:String in state.events:
+        var progress:Dictionary=state.events[id]
+        progress.step=int(progress.step)
+        # JSON stores numeric indices as floats. Desk and resident code use integer membership.
+        var answers:Array=progress.choices.values()
+        for checkpoint:Dictionary in progress.work.values():
+            if checkpoint.has("answer"):answers.append(checkpoint.answer)
+        for answer:Dictionary in answers:
+            if id=="recipe" and answer.get("ingredients") is Array:
+                answer.ingredients=answer.ingredients.map(func(item:Variant):return OLD_RECIPE_STOCK.get(item,item))
+            for key:String in ["seen","prepared_pages","trace_marks"]:
+                if answer.has(key):answer[key]=answer[key].map(func(value:Variant):return int(value))
+    # Old saves can be at the produce stall or midway through cooking.
+    # Preserve completed strokes and the cooking stage. The counter now comes stocked.
+    var trial:Dictionary=state.events.recipe
+    if int(trial.step)==1:trial.step=2
+    trial.work.erase("1")
+    trial.choices.erase("1")
+    state.evidence.erase("ingredients")
+    var batch:Dictionary=trial.work.get("2",{}).get("answer",{})
+    if not batch.is_empty():
+        var stock:Array=event("recipe").steps[2].ingredients
+        batch.ingredients=stock.duplicate()
+        if batch.has("trial_cuts"):
+            batch.trial_cuts=batch.trial_cuts.filter(func(part:Variant):return part in stock)
+    var cloth:Dictionary=state.events.blank
+    cloth.choices.get("0",{}).erase("trace_marks")
+    var outside:Dictionary=cloth.work.get("0",{}).get("answer",{})
+    outside.erase("trace_marks")
+    var visit:Dictionary=cloth.work.get("1",{})
+    visit.erase("heard_referrals")
+    if visit.get("hypothesis","")=="food_truck":visit.erase("hypothesis")
+    _restore_last_draft()
+    _restore_mail_decisions()
+    _restore_entrusted_mail()
+    for day:String in state.attic:state.attic[day]=state.attic[day].map(func(value:Variant):return int(value))
+    Photos.restore_earned(state)
+    state["location"]=str(state.get("location","post_office"));state["room"]=clampi(int(state.get("room",0)),0,1)
+    state.minute=progress_minute()
+
 func load_journey()->bool:
     last_error=""
     for candidate:String in [path,path+".bak"]:
@@ -760,44 +848,7 @@ func load_journey()->bool:
         if not _valid_save(parsed):continue
         state=parsed;state["selected"]=str(state.get("selected",""));state["finished"]=bool(state.get("finished",false))
         if not state.get("chapter_saves",{}) is Dictionary:state.erase("chapter_saves")
-        state.day=int(state.day)
-        # Recover the older two-write pickup interruption without opening the
-        # letter, granting its contents, or changing any uncollected envelope.
-        var personal:Dictionary=state.events.grandmother
-        if personal.get("collected",false)==true and int(personal.step)==1:
-            personal.choices["1"]={"addressed_pickup":true}
-            personal.step=2
-        var future:Dictionary=state.events.future_self
-        future.erase("collected")
-        # A pre-manuscript save may have seen the old counter summaries and
-        # stopped on the folding step. Keep finished events and reopen only
-        # that unfinished envelope at its new location.
-        if int(future.step)==1 and not future.choices.get("0",{}).has("read_sheets"):
-            future.step=0
-            future.choices.erase("0")
-            future.work.erase("0")
-            future.work.erase("1")
-        for id:String in state.events:
-            var progress:Dictionary=state.events[id]
-            progress.step=int(progress.step)
-            # JSON stores numeric indices as floats. Desk and resident code use integer membership.
-            var answers:Array=progress.choices.values()
-            for checkpoint:Dictionary in progress.work.values():
-                if checkpoint.has("answer"):answers.append(checkpoint.answer)
-            for answer:Dictionary in answers:
-                if id=="recipe" and answer.get("ingredients") is Array:
-                    answer.ingredients=answer.ingredients.map(func(item:Variant):return OLD_RECIPE_STOCK.get(item,item))
-                for key:String in ["seen","prepared_pages","trace_marks"]:
-                    if answer.has(key):answer[key]=answer[key].map(func(value:Variant):return int(value))
-        if state.evidence.has("ingredients"):
-            state.evidence.ingredients=event("recipe").steps[1].gives.ingredients
-        _restore_last_draft()
-        _restore_mail_decisions()
-        _restore_entrusted_mail()
-        for day:String in state.attic:state.attic[day]=state.attic[day].map(func(value:Variant):return int(value))
-        Photos.restore_earned(state)
-        state["location"]=str(state.get("location","post_office"));state["room"]=clampi(int(state.get("room",0)),0,1)
-        state.minute=progress_minute()
+        _restore_active_chapter()
         recovered_backup=candidate.ends_with(".bak")
         return true
     last_error="旅程记录暂时无法读取，原文件已保留。"

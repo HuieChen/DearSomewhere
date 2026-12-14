@@ -23,7 +23,7 @@ const LABELS := {
     "grandmother":["Anne","Anne"], "mayor":["回执附后","Receipt enclosed"],
     "offer":["红色广告单","Red flyer"], "returned_mayor":["退回件","Returned"],
     "cat_letter":["",""], "food_application":["食物申请","Food request"],
-    "war_letter":["旧址转交","Please forward"], "cici_forward":["再次转递","Forward again"],
+    "war_letter":["艾琳寄","From Irene"], "cici_forward":["再次转递","Forward again"],
     "blank":["",""],
     "old_quarrel":["旧退件","Undelivered"], "visible":["Visible","Visible"],
     "solmere":["致 Solmere","To Solmere"],"music_home":["音乐贺卡","Musical card"]
@@ -222,8 +222,8 @@ func _letter(id:String,index:int,total:int)->Button:
         var image_width := atlas.get_width()*h/atlas.get_height()
         FirstSeal.add_address(face,Rect2((w-image_width)*.5,0,image_width,h),english)
     else:
-        if not small:shadow = AuthoredMail.place(btn,role,Rect2(2,4,w,h))
-        var paper:=AuthoredMail.place(face,role,Rect2(0,0,w,h))
+        if not small:shadow = AuthoredMail.place(btn,role,Rect2(2,4,w,h),false,english)
+        var paper:=AuthoredMail.place(face,role,Rect2(0,0,w,h),false,english)
         if id=="mayor":
             const Dust = preload("res://scripts/campaign/mail_dust.gd")
             Dust.attach(paper,Dust.saved_coverage(controller.journey,id),english)

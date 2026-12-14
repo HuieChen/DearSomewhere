@@ -135,7 +135,10 @@
     ]
   },
   "xanni:1": {
-    "question": ["读读照片背注。拍照那一刻，什么把旁边的人逗笑了？", "Read the note on the back. What was Grandma doing when the person beside her laughed?"],
+    "question": [
+      "照片背面盖了什么章？",
+      "What’s stamped on the back?"
+    ],
     "title": [
       "唱片柜边的合照",
       "A photo from the record counter"
@@ -148,12 +151,12 @@
           "Record shop album · On the back"
         ],
         "ink": [
-          "她非要把那张唱片举起来。\n你看，旁边那位都笑歪了。\n〔周四晚场〕",
-          "She insisted on holding up that record.\nLook at the person beside her, doubled over laughing.\n[Thursday, late show]"
+          "〔周四晚场〕",
+          "[Thursday, late show]"
         ],
         "note": [
-          "外婆举着唱片，旁边的人笑得歪向一侧。",
-          "Grandma had a record in her hands. The person next to her was laughing."
+          "照片背面有唱片店的「周四晚场」索引章。",
+          "The shop stamp on the back reads “Thursday, late show”."
         ]
       }
     ]
@@ -320,7 +323,7 @@
     ]
   },
   "theo:1": {
-    "question": ["同一天有两件包裹。取件凭条上还有什么能对上？", "Two parcels share a date. What else on the claim slip has to match?"],
+    "question": ["哪一封是 Theo 姑妈寄来的？", "Which letter did Theo’s aunt send?"],
     "title": [
       "积压件索引",
       "Backlog index"
@@ -339,61 +342,36 @@
         "reference": [
           "Theo 的取件条",
           "Theo’s claim slip",
-          "「姑妈喜欢买做旧的信封。好像是浅黄，记不准。」北岸，上周。",
-          "“My aunt likes envelopes that look old. Pale yellow, I think.” North Shore, last week."
+          "收件人　Theo\n寄件地　北岸\n寄出时间　上周\n「好像是浅黄，记不准。」",
+          "For Theo\nFrom North Shore\nPosted last week\n“Pale yellow, I think.”"
         ],
         "rows": [
           [
-            "A　北岸 · 上周 · 浅黄 · Theo",
-            "A   North Shore · last week · pale yellow · Theo",
-            "寄件地、日期、信封颜色都对得上。",
-            "The origin, the week and the envelope colour all match."
+            "6138　北岸 · 上周一 · 浅黄 · Theo",
+            "6138  North Shore · Last Mon · Yellow · Theo",
+            "本人签收。",
+            "Signed for."
           ],
           [
-            "B　北岸 · 月初 · 灰 · 退件",
-            "B   North Shore · early this month · grey · returned",
-            "这一件是月初的灰色退件。",
-            "A grey return from earlier in the month."
+            "6156　南港 · 上周三 · 浅黄 · Théo 商店",
+            "6156  South Harbour · Last Wed · Yellow · Théo Shop",
+            "待领。",
+            "Held."
           ],
           [
-            "C　南港 · 上周 · 浅黄 · Théo 商店",
-            "C   South Harbour · last week · pale yellow · Théo’s shop",
-            "同样是浅黄色，这封却是寄给南港商店的。",
-            "Also pale yellow, but addressed to the shop in South Harbour."
+            "6165　北岸 · 上周四 · 浅黄 · Theo",
+            "6165  North Shore · Last Thu · Yellow · Theo",
+            "待领。",
+            "Held."
+          ],
+          [
+            "6172　北岸 · 本周一 · 灰 · Theo",
+            "6172  North Shore · This Mon · Grey · Theo",
+            "待退回。",
+            "For return."
           ]
         ],
-        "match": 0
-      }
-    ]
-  },
-  "recipe:1": {
-    "question": ["对照今天的食材，哪些味道能搭在一起？", "Look over today’s ingredients. Which flavours might go together?"],
-    "title": [
-      "菜摊的食材牌",
-      "At the produce stall"
-    ],
-    "pages": [
-      {
-        "material": "slip",
-        "display_goods": [
-          {"role": "carrot", "label": ["胡萝卜", "Carrot"]},
-          {"role": "mushroom", "label": ["蘑菇", "Mushroom"]},
-          {"role": "zucchini", "label": ["西葫芦", "Courgette"]},
-          {"role": "potato", "label": ["土豆", "Potato"]},
-          {"role": "onion", "label": ["洋葱", "Onion"]}
-        ],
-        "header": [
-          "今日供应",
-          "Today at the stall"
-        ],
-        "ink": [
-          "胡萝卜　蘑菇　西葫芦　土豆　洋葱",
-          "Carrot · mushroom · courgette · potato · onion"
-        ],
-        "note": [
-          "摊上有胡萝卜、蘑菇、西葫芦、土豆和洋葱。",
-          "The stall has carrots, mushrooms, courgettes, potatoes and onions."
-        ]
+        "match": 2
       }
     ]
   },
@@ -439,7 +417,10 @@
     ]
   },
   "war_letter:0": {
-    "question": ["旧门牌划掉了，还能凭什么转递？", "The old number is crossed out. What else could help you forward the letter?"],
+    "question": [
+      "拆开艾琳的信。",
+      "Open Irene’s letter."
+    ],
     "title": [
       "艾琳的旧信",
       "Irene’s old letter"
@@ -448,16 +429,16 @@
       {
         "material": "envelope",
         "header": [
-          "寄件人　艾琳",
-          "From Irene"
+          "Mossner 的便签",
+          "Mossner’s note"
         ],
         "ink": [
-          "旧址停用",
-          "Address retired"
+          "这封老信一直找不到收信人。\n拆开看看吧。　Mossner",
+          "I never found the addressee.\nTry opening it.   Mossner"
         ],
         "note": [
-          "旧地址被划去了一道。",
-          "A line crosses the old address."
+          "Mossner 留了便签，请我拆开旧信找收信人。",
+          "Mossner asked me to open the old letter to find its recipient."
         ]
       }
     ]
@@ -487,7 +468,10 @@
     ]
   },
   "blank:0": {
-    "question": ["「老地方」在哪儿？看看纸上的渍和夹着的票。", "Where could “the usual place” be? Compare the stain with the ticket."],
+    "question": [
+      "环镇线　LOOP",
+      "Town Loop"
+    ],
     "title": [
       "布面信封",
       "A cloth envelope"
@@ -496,25 +480,16 @@
       {
         "material": "envelope",
         "header": [
-          "信封背面 · 环镇线票角",
-          "Envelope back · Bus ticket corner"
+          "布面信封",
+          "Cloth envelope"
         ],
         "ink": [
-          "上周三，环镇线终点。杯印旁有半句「老地方」。",
-          "Last Wednesday, town loop terminus. Beside a cup ring: “same place.”"
+          "环镇线　LOOP",
+          "Town Loop"
         ],
         "note": [
-          "半圈茶渍压着「老地方」。票角是上周三的环镇线。",
-          "A tea ring crosses “same place.” The bus ticket is from last Wednesday."
-        ],
-        "trace": "raking",
-        "trace_notes": [
-          ["杯印底下压着「老地方」三个字。","Under the cup ring: “same place.”"],
-          ["环镇线票角。周三，终点。","A town-loop ticket corner. Wednesday, last stop."]
-        ],
-        "hint": [
-          "捏住右下角往上抬，让光从纸面擦过去。",
-          "Lift the lower right corner to bring the dents into the light."
+          "环镇线　LOOP",
+          "Town Loop"
         ]
       }
     ]
@@ -722,7 +697,7 @@
     ]
   },
   "radio:1": {
-    "question": ["取件凭条和架上的标签，哪一件对得上？", "Which label on the shelf matches the claim slip?"],
+    "question": ["箱里哪一件是 Arthur 的收音机？", "Which parcel contains Arthur’s radio?"],
     "title": [
       "包裹架索引",
       "Parcel shelf index"
@@ -741,27 +716,27 @@
         "reference": [
           "Arthur 的取件条",
           "Arthur’s pickup slip",
-          "「维修店说寄回来了。西区 B 架，十七号。」",
-          "“The shop sent it back. West side, shelf B, number seventeen.”"
+          "西区 B 架 17 号箱\n收件人　Arthur\n寄件方　电器维修店",
+          "West B · Crate 17\nFor Arthur\nFrom the repair shop"
         ],
         "rows": [
           [
-            "西 A–17　工具",
-            "West A–17    Tools",
-            "同在西区，架号差了一个字母。",
-            "Right wing, different shelf."
+            "3914　09:15　海边裁缝铺",
+            "3914  09:15  Tailor",
+            "外套。",
+            "Coat."
           ],
           [
-            "西 B–17　Arthur · 修复收音机",
-            "West B–17    Arthur · Repaired radio",
-            "修好的收音机。今晚下棋时，Arthur 又能听上了。",
-            "The repaired radio is here, addressed to Arthur."
+            "3941　10:20　北岸电器维修",
+            "3941  10:20  Radio repair",
+            "收音机。",
+            "Radio."
           ],
           [
-            "东 B–17　衣物",
-            "East B–17    Clothing",
-            "十七号，B 架。不过这是东区。",
-            "Seventeen, shelf B. This one is in the east wing."
+            "4012　11:05　港口五金行",
+            "4012  11:05  Hardware",
+            "工具。",
+            "Tools."
           ]
         ],
         "match": 1

@@ -1,6 +1,6 @@
 extends Control
 ## The gift carton takes its cardboard, paper band and tag from the parcel
-## painted on the left counter. The damaged radio parcel keeps its own clue art.
+## painted on the left counter. The open paper lining belongs to the gift only.
 const COUNTER := preload("res://assets/authoring/post_office_20261120/post_office_base_no_clock.png")
 const DESIGN := Vector2(260,208)
 
@@ -60,6 +60,53 @@ static func packing_tray(parent:Control,open_lid:=false)->void:
     painted_face(parent,[Vector2(w,0),Vector2(w,h),Vector2(w-7,h-7),Vector2(w-7,8)],SIDE)
     painted_face(parent,[Vector2(0,h),Vector2(w,h),Vector2(w-7,h-7),Vector2(7,h-7)],FRONT)
     painted_face(parent,[Vector2.ZERO,Vector2(7,8),Vector2(7,h-7),Vector2(0,h)],SIDE)
+
+# The folded paper sits under the two actual spacers. Keep the packing
+# dimensions identical to the hit grid when the box moves to the lid view.
+static func gift_lining(parent:Control)->void:
+    var paper:=preload("res://scripts/ui/paper_ui.gd").paper_leaf(parent,Rect2(Vector2.ZERO,parent.size).grow(-7),Color("f4dfba"))
+    paper.name="GiftTissue"
+    var fibre:=TextureRect.new()
+    fibre.name="GiftFibre"
+    fibre.texture=preload("res://scripts/ui/paper_fibre.gd").MASK
+    fibre.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+    fibre.stretch_mode=TextureRect.STRETCH_TILE
+    fibre.self_modulate.a=.38
+    fibre.mouse_filter=Control.MOUSE_FILTER_IGNORE
+    paper.add_child(fibre)
+    fibre.position=Vector2(6,6)
+    fibre.size=paper.size-Vector2(12,12)
+
+static func gift_spacer(parent:Control,rect:Rect2)->void:
+    packing_insert(parent,rect)
+    # Fold the ends of the same kraft band around each raised insert.
+    var across:=rect.size.x>rect.size.y
+    var inside:=rect.grow(-4)
+    var stripe:=inside
+    if across:
+        stripe.position.x+=inside.size.x*.28
+        stripe.size.x=inside.size.x*.17
+    else:
+        stripe.position.y+=inside.size.y*.28
+        stripe.size.y=inside.size.y*.17
+    swatch(parent,stripe,BAND)
+
+static func dog_treat(parent:Control,rect:Rect2,english:bool)->Control:
+    const Paper=preload("res://scripts/ui/paper_ui.gd")
+    # A printed beef motif on a closed packet, never a loose piece of meat.
+    var pouch:=Paper.paper_leaf(parent,rect.grow(-1),Color("eaa965"))
+    pouch.name="BeefTreats"
+    var w:=pouch.size.x
+    var h:=pouch.size.y
+    swatch(pouch,Rect2(3,3,w-6,h*.09),FRONT)
+    swatch(pouch,Rect2(3,h*.86,w-6,h*.09),FRONT)
+    var cut:=Paper.texture(pouch,"",Rect2(w*.24,h*.15,w*.52,h*.39))
+    cut.texture=preload("res://modules/restaurant/assets/prepared_food/beef.png")
+    var title:=Paper.label(pouch,"Jerky" if english else "肉干",Rect2(2,h*.51,w-4,h*.35),14,Color("5f3426"))
+    title.autowrap_mode=TextServer.AUTOWRAP_OFF
+    title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+    title.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+    return pouch
 
 static func packing_insert(parent: Control, rect: Rect2) -> void:
     # Use the same painted cardboard as the walls, with a visible folded edge.

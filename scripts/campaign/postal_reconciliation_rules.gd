@@ -5,7 +5,13 @@ const FILED := ["c4","","c6","c7","m4","m5","m6","m7"]
 # Effective day, forwarding number, house, entrance note. The envelope is dispatched on June 12.
 const DISPATCH_DAY := 12
 const FORWARDING_REFERENCE := 47
-const REGISTER := [[2,47,11,"lane"],[9,74,17,"lane"],[9,47,17,"river"],[16,47,11,"river"],[13,74,17,"river"]]
+# Keep the original row indices stable in suspended cases. A parcel-only order
+# never cancels a letter order. A voided application never takes effect.
+const REGISTER := [
+    [2,47,11,"lane","mail"], [9,74,17,"lane","mail"], [9,47,17,"river","mail"],
+    [16,47,11,"river","mail"], [13,74,17,"river","mail"],
+    [11,47,11,"lane","parcel"], [14,47,17,"lane","void"]
+]
 const ENTRANCES := {"lane":1,"river":2}
 const RETURN_DISPOSITIONS := {
     "unclaimed":["无人签收","Unclaimed"],
@@ -25,6 +31,7 @@ static func return_discrepancy(answer:Dictionary) -> String:
 static func next_change(row: int) -> int:
     var change := -1
     for i in REGISTER.size():
+        if REGISTER[i][4]!="mail":continue
         if REGISTER[i][1] != REGISTER[row][1] or REGISTER[i][0] <= REGISTER[row][0]:
             continue
         if change < 0 or REGISTER[i][0] < REGISTER[change][0]:
@@ -35,12 +42,14 @@ static func discrepancy(job: String, data: Dictionary) -> String:
         if not bool(data.get("stub_seen", false)):return "unread_stub"
         var row := int(data.get("entry",-1))
         if row < 0 or row >= REGISTER.size():return "entry"
+        if REGISTER[row][4]!="mail":return REGISTER[row][4]
         if REGISTER[row][1] != FORWARDING_REFERENCE:return "stub"
         if REGISTER[row][0] > DISPATCH_DAY:return "early"
         var change := next_change(row)
         if change >= 0 and REGISTER[change][0] <= DISPATCH_DAY:return "expired"
         var boundary := int(data.get("boundary",-1))
         if boundary < 0 or boundary >= REGISTER.size():return "date_pair"
+        if REGISTER[boundary][4]!="mail":return REGISTER[boundary][4]
         if REGISTER[boundary][1] != REGISTER[row][1]:return "other_route"
         if boundary != change:return "date_pair"
         if int(data.get("door",-1)) != ENTRANCES[REGISTER[row][3]]:return "door"

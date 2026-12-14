@@ -61,7 +61,7 @@ func _draw() -> void:
 	var page := Rect2(Vector2.ZERO,size)
 	draw_rect(Rect2(page.position+Vector2(14,18),page.size),Color(0.10,0.11,0.09,0.29))
 	draw_rect(page,Color("ead8b5"))
-	draw_rect(Rect2(10,10,size.x-20,size.y-20),Color("fff4d7"))
+	draw_rect(Rect2(10,10,size.x-20,size.y-20),Color("fae9c6"))
 	preload("res://scripts/ui/paper_fibre.gd").rect(self,page)
 	draw_rect(page,Color("947b5c"),false,2.0)
 	draw_line(Vector2(18,size.y*0.57),Vector2(size.x-18,size.y*0.57),Color("ddccaa"),1.5,true)

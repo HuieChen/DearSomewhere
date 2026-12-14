@@ -36,8 +36,8 @@ func _check_stop(where: Vector2, label: String) -> void:
 func _measure() -> void:
     var original := _pose()
     await shot("truck-before")
-    _recipe(1)
-    verify(host.campaign.journey.token() == "recipe:1" and host.campaign.resident_foot("grocer") == GROCERY, "market step changes the destination")
+    _recipe(2)
+    verify(host.campaign.journey.token() == "recipe:2" and host.campaign.resident_foot("grocer") == GROCERY, "the trial lets Mingming return to the grocer")
     var changed := 0
     for frame in 45:
         await process_frame
@@ -49,7 +49,7 @@ func _measure() -> void:
     await settle(.1)
     print("MARKET first stop=", ming.foot)
     verify(ming.foot == GROCERY, "switch offscreen even with the market between the two stops")
-    _recipe(2)
+    _recipe(0)
     await settle(.65)
     print("MARKET return=", ming.foot)
     await shot("market")
@@ -62,20 +62,20 @@ func _check_edges() -> void:
     var pose := _pose()
     # Simulate a close-up covering the street. A hidden actor has already spawned.
     ming.hide()
-    _recipe(1)
+    _recipe(2)
     ming.show()
     await settle(.2)
     verify(_pose() == pose, "briefly covering the street cannot move her")
+    _recipe(0)
     _recipe(2)
-    _recipe(1)
-    _recipe(2)
+    _recipe(0)
     _stand_at(MARKET_X)
     await settle(.1)
     verify(_pose() == pose, "superseded errands never play back")
     # Keep the street camera at exact edges. Exercise the actor's regular process loop.
     road.photo_composition_active = true
     road.world.position.x = 8.0 - ming.bubble.get_rect().end.x
-    _recipe(1)
+    _recipe(2)
     await settle(.1)
     verify(_pose() == pose, "old speech cue still at the left edge")
     road.world.position.x = 1592.0 - (ming.portrait.position.x + GROCERY.x - TRUCK.x)
@@ -99,7 +99,7 @@ func _try_conversation() -> void:
     await settle(.4)
     verify(not is_instance_valid(host.modal), "close the conversation")
     _check_stop(GROCERY, "after talking")
-    _recipe(2)
+    _recipe(0)
     await settle(.25)
     _check_stop(GROCERY, "do not leave the grocery on screen")
     _stand_at(MARKET_X)

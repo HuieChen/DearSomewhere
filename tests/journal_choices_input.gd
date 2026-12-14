@@ -29,7 +29,7 @@ func run()->void:
         ["cat_letter","cat_open","open","拆了","opened"],
         ["cat_letter","cat_open","outside","爪印","paw print"],
         ["old_quarrel","quarrel_route","intact","原封","unopened"],
-        ["old_quarrel","quarrel_route","edit","划的线","pen marks"],
+        ["old_quarrel","quarrel_route","edit","墨迹","noticed the ink"],
         ["old_quarrel","quarrel_route","hold","搁了","a while"],
         ["old_quarrel","quarrel_route","contact","闹闹","Naonao"]]:
         j.state.flags.erase(pair[1])

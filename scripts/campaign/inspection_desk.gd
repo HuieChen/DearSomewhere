@@ -91,13 +91,6 @@ func configure(record: Dictionary, observed: bool, en: bool) -> void:
     reserve_docket=record.get("direct_lookup",false)
     crossed_rows=_row_indices(record.get("pencil_rows",[]),record.get("rows",[]).size())
     _paper(record)
-    if record.has("trace_notes"):
-        var ticket:=find_child("LoopBusTicket",true,false) as Control
-        var transform_to_desk:=get_global_transform().affine_inverse()*ticket.get_global_transform()
-        spread.append({"rect":mark,"raking":true,"note":record.trace_notes[0][int(en)]})
-        spread.append({"rect":transform_to_desk*Rect2(Vector2.ZERO,ticket.size),"note":record.trace_notes[1][int(en)]})
-        if not record.trace_marks.is_empty():
-            finding=spread[int(record.trace_marks.back())].note
     _add_tool()
     inspecting_evidence=true
     if not reference.is_empty():
@@ -415,7 +408,7 @@ func _paper(record: Dictionary) -> void:
             print_node.name="YesterdayForepaw"
         _image(sheet, UI.NOTEBOOK_PAPER, Rect2(274,13,454,337), UI.NOTEBOOK_GRAIN)
     elif kind != "object":
-        UI.paper_leaf(sheet,Rect2(8,0,714,365),Color("f3deba") if kind=="programme" else Color.WHITE)
+        UI.paper_leaf(sheet,Rect2(8,0,714,365),Color("f3deba") if kind=="programme" else UI.STOCK_TINT)
     var side := 66.0 if kind != "kraft" else 112.0
     if record.get("direct_lookup", false): side = 300.0
     if kind == "portrait":
@@ -544,9 +537,9 @@ func _authored_paper(sheet: Control, record: Dictionary, role: String) -> void:
         # Examine the lifted figures or the painted cover with the same loupe.
         mark=Rect2(OBJECT.position+Vector2(254,103),Vector2(232,151))
         return
-    var with_transcription:=kind.is_empty() and not ink.is_empty()
+    var with_transcription:=kind.is_empty() and not ink.is_empty() and role!="cloth_closed"
     var art_box:=Rect2(5,14,510,336) if with_transcription else LETTER_BOX
-    var art:=AuthoredMail.place(sheet,role,art_box,role=="rae_closed")
+    var art:=AuthoredMail.place(sheet,role,art_box,role=="rae_closed",english)
     if kind=="civic":AuthoredMail.add_civic_address(art,english)
     var surface:=art.get_child(0)
     var image_bounds:=Rect2(Vector2.ZERO,art_box.size)
@@ -580,7 +573,7 @@ func _authored_paper(sheet: Control, record: Dictionary, role: String) -> void:
                         seam.draw_rect(Rect2(-41,-10,82,20),Color("fff6e5bf"),false,1,true)
                     seam.draw_set_transform(Vector2.ZERO))
         "food_closed":clue=Rect2(.73,.79,.24,.19)
-        "cloth_closed":clue=Rect2(.04,.52,.32,.42)
+        "cloth_closed":clue=Rect2(.10,.22,.45,.20)
         "cici_open":clue=Rect2(.18,.42,.56,.23)
     mark=Rect2(OBJECT.position+art_box.position+image_bounds.position+image_bounds.size*clue.position,image_bounds.size*clue.size)
     if not kind.is_empty():

@@ -3,11 +3,9 @@ extends Control
 ## advance a day, or make a sealed sheet readable.
 const UI=preload("res://scripts/ui/paper_ui.gd")
 const Leaf=preload("res://scripts/puzzles/leaf.gd")
-const PublicRoute=preload("res://scripts/puzzles/public_route.gd")
 const CASES={
-    "war_letter:1":["W","public","门牌变更单","Address changes",PublicRoute.NOTE[0],PublicRoute.NOTE[1]],
-    "offer:0":["A2","repair","补好破角","Mend the corner","断角接上了铅笔和邮戳。","The tear runs through the pencil and the postmark."],
-    "food_application:0":["S1","comic","袋里的漫画","Comic in the bag","申请袋里夹着两则动物漫画。","Two animal comics were tucked into the bag."],
+    "offer:0":["A2","repair","补好破角","Mend the corner","信封右下角画着一支铅笔。","There’s a pencil in the bottom right corner of the envelope."],
+    "food_application:0":["S1","comic","薯条大盗","The Fry Thieves","海鸥和小浣熊分了最后一根薯条。","The gull and the raccoon shared the last fry."],
     "cici_forward:0":["H1","register","查转递簿","Route register","孔纸上的四个字母对应转递登记 47。","The four windows match forwarding record 47."],
     "maya_fracture:0":["R1","archive","找演出节目单","Find the programme","票根和节目单都指向周四晚场。","The stub and the programme agree on Thursday’s late show."],
     "maya_truth:1":["G1","album","相册夹页","Album insert","书店的合照与 Maya 的访谈原稿收在一起。","The bookshop photograph was filed with Maya’s interview draft."]
@@ -35,7 +33,6 @@ const SCENES={
 
 static func finding(token:String,answer:Dictionary,en:bool)->String:
     if not CASES.has(token) or not answer.get("case_verified",false):return ""
-    if token=="war_letter:1":return ""
     return CASES[token][4+int(en)]
 
 static func attach(owner_paper)->Button:
@@ -44,7 +41,6 @@ static func attach(owner_paper)->Button:
     if token=="maya_truth:1" and not owner_paper.controller.journey.state.evidence.has("maya_photo"):return null
     var info:Array=CASES[token]
     var a:Dictionary=owner_paper.answer
-    if token=="war_letter:1":return null
     if token=="cici_forward:0" and a.get("exterior_restored",false):return null
     if token=="food_application:0" and (not owner_paper.controller.journey.may_extract(token) or not (a.get("extracted",false) or not a.get("seen",[]).is_empty()) or owner_paper.manuscript_page>=0):return null
     var label:String=owner_paper._tr(info[2],info[3])

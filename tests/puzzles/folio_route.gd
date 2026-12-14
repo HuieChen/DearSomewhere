@@ -15,9 +15,6 @@ var pair_shortcut:bool="--qa-pair" in OS.get_cmdline_user_args()
 var continuous:=false
 var inspected:Dictionary={}
 
-func before_extract()->bool:
-    return continuous and host.campaign.journey.token()=="war_letter:1"
-
 func inspect_insert(token:String)->bool:
     if not continuous or token not in Folio.CASES or inspected.has(token):return true
     _prefix=_lang+"-"+Folio.CASES[token][0]
@@ -119,7 +116,6 @@ func route(token:String)->bool:
     j.state.briefings={str(event.day):true}
     j.state.events[id].step=index
     j.state.events[id].collected=true
-    if code=="W":j.state.events[id].choices["0"]={"seen":[0]}
     if code=="G1":
         j.state.flags.maya_letter_permission=true
         j.state.flags.maya_letter_read=true
@@ -142,13 +138,6 @@ func solve_insert(token:String)->bool:
     var j=host.campaign.journey
     var id:=token.get_slice(":",0)
     var code:String=Folio.CASES[token][0]
-    if code=="W":
-        await check_renumbering()
-        await shot(_prefix+"-back")
-        if not continuous:
-            await key(KEY_ESCAPE)
-            await wait_ready()
-        return errors.is_empty()
     if code=="G1":
         var button_rect:Rect2=node("ObjectTabG1").get_global_rect()
         for page_index in 2:
@@ -198,7 +187,7 @@ func solve_insert(token:String)->bool:
     verify(_leaf.scale==Vector2.ONE and _leaf.position.is_zero_approx(),"reset print without displacement")
     await click("Hint")
     if pace_checks:
-        if code in ["W","R1"]:verify(_leaf.prompt()!=_leaf.message(),"first hint adds evidence "+code)
+        if code=="R1":verify(_leaf.prompt()!=_leaf.message(),"first hint adds evidence "+code)
         host.preferences.values.language="zh" if _lang=="en" else "en"
         host.modal.refresh_language()
         verify(_leaf._stage==1 and folio.detail.text==_leaf.hints()[0],"language preserves the current clue "+code)
@@ -248,7 +237,7 @@ func solve_insert(token:String)->bool:
         await move_keys(["photo","sleeve0","sleeve1"])
         verify(not _leaf.d.has("sleeve"),"wrong occasion and wrong room return print")
     else:
-        await move_keys(["hire","frame0","g","frame0"])
+        await move_keys(["g","frame1"])
     if "--layouts" in OS.get_cmdline_user_args():
         await check_resizing(folio)
     await shot(_prefix+"-mid")
@@ -269,13 +258,6 @@ func solve_insert(token:String)->bool:
         if not verify(j.load_journey() and j.token()==token,"resume same event "+token):return false
         host.campaign._open_paper(j.current_step())
         await settle(.3)
-    if code=="W":
-        await check_renumbering()
-        await shot(_prefix+"-back")
-        if not continuous:
-            await key(KEY_ESCAPE)
-            await wait_ready()
-        return errors.is_empty()
     if not await click("ObjectTab"+code):return false
     _leaf=node("Object"+code)
     if not verify(is_instance_valid(_leaf),"reopen "+code):return false
@@ -301,29 +283,21 @@ func solve_insert(token:String)->bool:
         "G1":
             await move_keys(["sleeve2","draft"])
         "S1":
-            await move_keys(["key","frame1","g","frame1","night","frame2","r","frame2","g","frame2","post","frame3","r","frame3","g","frame3"])
-            await shot(_prefix+"-boss")
+            await move_keys(["g","frame2","pair","frame3"])
+            verify(not _leaf._replay().won,"the lookout cannot lift the carton")
+            await move_keys(["r","frame2"])
+            verify(_leaf._replay().won,"other thief takes the fries")
+            await shot(_prefix+"-raid")
             await move_keys(["keep"])
-            var scenes:=["bag","beach","blame","show"]
-            for i in 4:
-                var panel:="frame"+str(i)
-                if pair_shortcut:
-                    await move_keys([scenes[i],panel])
-                    verify(int(_leaf._panels()[i].cast)==3,"both actors in one move")
-                    if i==0:
-                        await shot(_prefix+"-duo-start")
-                        await move_keys(["r",panel])
-                        verify(int(_leaf._panels()[i].cast)==2,"either actor can still be removed")
-                        await click("UndoMove")
-                        verify(int(_leaf._panels()[i].cast)==3,"restore the pair without losing the panel")
-                else:
-                    await move_keys([scenes[i],panel,"pair",panel,"g",panel,"r",panel])
-            await move_keys(["lens","frame1"])
-            verify(_leaf._replay().won,"proof in second frame")
-            await shot(_prefix+"-proof")
-            await move_keys(["lens","frame0"])
-            verify(not _leaf._replay().won,"earlier exposure removes apology")
+            await shot(_prefix+"-last-fry")
+            await move_keys(["pass","frame1","r","frame1","bite","frame2","g","frame2","split","frame3"])
+            verify(not _leaf._replay().won,"an eaten fry cannot be split")
+            await move_keys(["pass","frame2"])
+            verify(_leaf._replay().won,"the fry comes back before both share it")
+            await move_keys(["g","frame0"])
+            verify(not _leaf._replay().won,"changing the first actor rewrites the ending")
             await click("UndoMove")
+            verify(_leaf._replay().won,"undo restores the ending")
             await move_keys(["keep"])
     await settle(.45)
     await shot(_prefix+"-finish")

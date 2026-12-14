@@ -6,29 +6,6 @@ var initial:Dictionary
 
 const Claims=preload("res://scripts/campaign/claim_book.gd")
 
-func _enumerate(case_id:String,placed:Array,left:Array)->int:
-    if not left.is_empty():
-        var total:=0
-        for next in left:
-            var rest:=left.duplicate()
-            rest.erase(next)
-            total+=_enumerate(case_id,placed+[next],rest)
-        return total
-    # Solve using only information printed on the counter. In particular,
-    # neither of the two worn shelf letters is used as a clue.
-    var consistent:bool
-    if case_id=="radio":
-        var wing:=placed.map(func(p):return str(p).left(1))
-        var bands:=placed.map(func(p):return Claims.BANDS[p])
-        consistent=wing[2]=="w" and wing[1]==wing[2] and wing[0]!=wing[2] and Claims.RACK[placed[0]]=="B–17" and bands[0]==bands[1] and bands[3]+1==bands[1]
-    else:
-        var bars:={"a":2,"b":1,"c":2}
-        var ports:={"b":"north","c":"south"}
-        consistent=bars[placed[0]]==bars[placed[1]] and ports.get(placed[1],"north")==ports.get(placed[2],"north") and placed[2]!="a" and placed[1]!="b"
-    verify(Claims.conflict(case_id,placed,int(english)).is_empty()==consistent,"visible clues, no hidden check "+str(placed))
-    verify(Claims.complete(case_id,placed)==consistent,"one saved answer "+str(placed))
-    return int(consistent)
-
 func run()->void:
     root.unfocusable=true
     english="--english" in OS.get_cmdline_user_args()
@@ -48,8 +25,8 @@ func run()->void:
     host.core.new_game()
     verify(j.new_journey(),"own isolated journey")
     initial=j.state.duplicate(true)
-    for name:String in ["theo","radio"]:
-        verify(_enumerate(name,[],Claims.LINK[name])==1,"one solution "+name)
+    verify(Claims.complete("theo",["c","a","b"]) and Claims.complete("radio",["eb17","wa17","wb17","ea17"]),"old completed classifications still load")
+    verify(not Claims.complete("theo",["6138","a"]) and not Claims.complete("radio",["3914","wb17"]),"unrelated stock numbers do not verify")
     await _claims("theo")
     await _claims("radio")
     if "--claims-only" not in OS.get_cmdline_user_args():
@@ -97,12 +74,17 @@ func _claims(id:String)->void:
     var beginning:Array=node("ClaimPickup").lanes.duplicate()
     var seen_only:String=j.submit(token,{"seen":[0]},"post_office")
     verify(not seen_only.is_empty() and j.token()==token,"no skip with the old answer")
+    var station:=node("ClaimPickup")
+    verify(station.pieces.size()==3,"three individually labelled items")
     if id=="radio":
-        for item:String in ["Choice_wa17","Choice_wb17"]:
-            verify(node(item).get_meta("shelf")=="·–17","matching worn shelf labels")
-    for i in desk.pickup_rows.size():
-        var text:=node("LedgerInk%d"%i) as Label
-        verify(text.get_line_count()*text.get_line_height()<=text.size.y and text.size.x<=513,"space for pencilled position")
+        verify(node("WestB17")!=null and node("Choice_ea17")==null,"one intake crate, no extra guessing shelves")
+        for parcel in station.pieces:verify(parcel.has_node("Face/Parcel"),"closed illustrated carton")
+    for i in Claims.CELLS[id].size():
+        var row:=node("LedgerMatch%d"%i)
+        verify(row.accessibility_name==Claims.LINES[id][i][int(english)],"entire record is available")
+        for col in Claims.HEAD[id].size():
+            var field:=row.get_node("Field%d"%col) as Label
+            verify(field.get_line_count()==1 and field.position.x+field.size.x<=row.size.x,"one field per column")
     verify(original==FileAccess.get_file_as_bytes(j.path),"old inspect flag cannot alter the save")
     await shot(id+"-counter")
     for row in desk.pickup_rows:
@@ -111,59 +93,30 @@ func _claims(id:String)->void:
         await settle(.55)
         verify(not desk.found and host.modal.answer.seen.is_empty() and j.token()==token,"no register line reveals the answer")
         if desk.lens.visible:await key(KEY_ESCAPE)
-    var station:=node("ClaimPickup")
-    if id=="radio":
-        var box=node("Choice_wb17").get_node("Face/Parcel")
-        verify(not box.side.visible,"district is on the hidden side")
-        await click("Choice_wa17")
-        await settle(.4)
-        await click("Choice_wb17")
-        await settle(.4)
-        verify(box.side.visible and box.turned and box.lid.visible and box.front.visible,"turn a complete box, not an atlas fragment")
-        await shot("radio-turned")
-        await click("Choice_eb17")
-        await settle(.4)
-        await click("Choice_ea17")
-        await settle(.4)
-        await shot("radio-sides")
-    await slide_on_desk(node(right).get_global_rect().get_center(),bag.get_global_rect().get_center())
-    verify(j.token()==token and not j.state.events[id].choices.has("1"),"the correct piece alone is insufficient")
-    var first:String=wrong[1]
-    var second:String=right if id=="theo" else wrong[0]
-    var tested:=[second,first,"Choice_b"] if id=="theo" else [second,first,"Choice_wb17","Choice_ea17"]
-    for pos in tested.size():
-        var source:=node(tested[pos])
-        var tag:=node("LedgerMatch%d"%pos)
-        if english:
-            source.grab_focus()
-            await key(KEY_ENTER)
-            tag.grab_focus()
-            await key(KEY_ENTER)
-        else:await slide_on_desk(source.get_global_rect().get_center(),tag.get_global_rect().get_center())
-        verify(is_equal_approx(source.get_node("Face").modulate.a,1.0),"after dropping, the real object regains its ink")
-        if pos==tested.size()-2:verify(station.pair.count("")==1 and not bag.visible,"let the player place the last ticket")
-    verify("" not in station.pair and station.pair!=station.Book.LINK[id],"full incorrect hypothesis")
-    verify(not bag.visible and station.conflict_row>=0 and not station.caption.text.is_empty(),"show the contradiction before asking for a deposit")
-    verify(station.caption.get_line_count()*station.caption.get_line_height()<=station.caption.size.y,"the repair instruction fits")
-    await slide_on_desk(node(right).get_global_rect().get_center(),bag.get_global_rect().get_center())
-    verify(j.token()==token and not node("ClaimFeedback").text.is_empty(),"the actual contradiction stays in view")
-    await shot(id+"-contradiction")
+    if id=="theo":
+        await click(right)
+        await click("PickupBag")
+        verify(j.token()==token and not station.caption.text.is_empty(),"the letter alone cannot skip a manual receipt check")
+        await click("LedgerMatch0")
+        await click(right)
+        await click("PickupBag")
+        verify(j.token()==token and station.caption.text==Claims.NOTES.theo[0][int(english)],"same origin and name, but already signed for")
+        await click("LedgerMatch1")
+        await click("Choice_c")
+        await click("PickupBag")
+        verify(j.token()==token and station.caption.text==Claims.NOTES.theo[1][int(english)],"matching stock number, wrong addressee")
+    await click("LedgerMatch2" if id=="theo" else "LedgerMatch1")
     await click("CampaignClose")
-    verify(j.load_journey(),"resume unfinished classification")
+    verify(j.load_journey(),"reload an unfinished lookup")
     host.campaign.open_current()
     await settle(.4)
     station=node("ClaimPickup")
-    if not verify(is_instance_valid(station),"restore loose tags"):return
-    verify(not station.bag.visible and station.conflict_row>=0,"on resume, keep the clue rather than inviting a deposit")
+    if not verify(is_instance_valid(station),"restore the current register"):return
     verify(station.lanes==beginning,"same order on resume")
-    verify(station.pair[1]==node(first).get_meta("claim"),"a guess is saved without committing the answer")
+    if id=="theo":verify(station.active_tag==2,"restore checked stock number")
     bag=node("PickupBag")
-    await slide_on_desk(node(first).get_global_rect().get_center(),node("LedgerMatch0").get_global_rect().get_center())
-    verify(station.pair==station.Book.LINK[id],"swap two mistaken labels without a reset")
-    verify(bag.visible and station.conflict_row==-1,"bring out the bag only after all slips agree")
     await shot(id+"-pack-now")
     original=FileAccess.get_file_as_bytes(j.path)
-    if id=="radio":wrong.append("Choice_ea17")
     for item in wrong:
         await slide_on_desk(node(item).get_global_rect().get_center(),bag.get_global_rect().get_center())
         var feed:=node("ClaimFeedback") as Label

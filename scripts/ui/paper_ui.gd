@@ -9,7 +9,7 @@ const NavigationMark := preload("res://scripts/ui/navigation_mark.gd")
 const INK = Color("4f4a43")
 const PAPER = Color("f8e7c9")
 # Tint the shared blank stock only. Photographs and authored mail keep their ink.
-const STOCK_TINT := Color("fbefd9")
+const STOCK_TINT := Color("f9ebce")
 const TEAL = Color("5f847b")
 const MUTED = Color("7e877d")
 const CORAL = Color("b86f5e")
@@ -56,7 +56,7 @@ static func paper_leaf(parent:Node,rect:Rect2,tint:Color=STOCK_TINT)->Control:
 	leaf.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	place(leaf,parent,rect)
 	var stock:=painted_stock(leaf)
-	stock.self_modulate=tint
+	stock.self_modulate=STOCK_TINT if tint==Color.WHITE else tint
 	return leaf
 
 static func painted_stock(parent:Control,offset:Vector2=Vector2.ZERO)->NinePatchRect:

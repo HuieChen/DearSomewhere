@@ -15,6 +15,7 @@ static func solve(step:Dictionary,variant:int=0)->Dictionary:
     if step.has("card_match"):return {"seen":range(step.pages.size()),"card_listened":true,"card_match":step.card_match}
     if step.get("desk_work","")=="inventory":return {"cards":["c4","","c6","c7","m4","m5","m6","m7"],"gap":1,"choice":"box"}
     if step.get("desk_work","")=="forward":return {"entry":2,"boundary":3,"door":2,"stub_seen":true,"actions":step.actions.duplicate()}
+    if step.get("pull_sheet","")=="war_sheet":return {"seen":range(step.pages.size()),"extracted":true}
     match str(step.kind):
         "talk":return {"heard":true}
         "purchase":return {"quantity":2}
@@ -26,17 +27,17 @@ static func solve(step:Dictionary,variant:int=0)->Dictionary:
             var answer := {"actions":step.actions.duplicate()}
             if step.has("outbox_item"):answer.dispatched=true
             return answer
-        "strike":return {"strikes":[0] if variant%2 else []}
+        "strike":return {"strikes":[0] if variant%2 or step.get("flag","")=="quarrel_strikes" else []}
         "write":return {"recipient":"Somewhere","text":"我还没想好，但想先写一封信。"}
         "sound":return {"found":true,"card_listened":true}
         "listen":return {"elapsed":step.seconds}
-        "cook":return {"ingredients":step.correct.duplicate(),"actions":step.actions.duplicate()}
+        "cook":return {"ingredients":step.ingredients.duplicate(),"actions":step.actions.duplicate()}
         "pack":
             var positions: Dictionary
             if step.items[0].id == "cv":
                 positions = {"cv":[1,0,false], "portfolio":[3,0,false], "attachments":[2,3,true], "process_template":[4,3,false], "contact_slip":[0,0,false]}
             else:
-                positions = {"bone":[0,3,false], "toy":[2,1,false], "frame":[4,0,true]}
+                positions = {"bone":[0,3,false], "toy":[2,1,false], "frame":[4,0,true], "knot":[1,0,false], "treat":[3,3,false]}
             return {"positions":positions}
     return {}
 # Exercise both orders from a new journey, including a handoff just before
@@ -84,9 +85,33 @@ func check_round_order(state:State,variant:int)->void:
     check(ids.find("visible")<ids.find("maya_private") and ids.find("maya_private")<ids.find("solmere"),"application, private letter, then public letter")
     print("POSTAL_ORDER ",variant," ",ids)
 
+func check_suspended_mail(stamp:String)->void:
+    var game:=State.new()
+    game.path="user://qa/five-day-state/"+stamp+"-chapters.json"
+    check(game.new_journey(),"create legacy chapter fixture")
+    var kitchen:=game._snapshot()
+    kitchen.day=2
+    kitchen.events.recipe.step=1
+    kitchen.events.recipe.work["1"]={"answer":{"ingredients":["old"]}}
+    var street:=game._snapshot()
+    street.day=3
+    street.events.war_letter.step=2
+    street.flags.war_sealed=true
+    street.evidence.war_identity="obsolete"
+    street.events.blank.work["1"]={"hypothesis":"food_truck"}
+    game.state.chapter_saves={"2":kitchen,"3":street}
+    check(game.save() and game.load_journey(),"load the first day with suspended work")
+    check(game.select_chapter(2) and game.token("recipe")=="recipe:2" and not game.state.events.recipe.work.has("1"),"return straight to the cooking trial")
+    check(int(game.state.chapter_saves["3"].events.war_letter.step)==2,"leave a dormant slot alone")
+    check(game.select_chapter(3) and game.token("war_letter")=="war_letter:1" and game.state.events.war_letter.collected,"unread old letter returns to its envelope")
+    check(not game.state.flags.has("war_sealed") and not game.state.evidence.has("war_identity"),"an obsolete lookup cannot deliver Irene’s letter")
+    check(not game.state.events.blank.work["1"].has("hypothesis"),"old truck hypothesis does not redirect the bus trip")
+    check(game.select_chapter(1) and game.load_journey() and game.select_chapter(3) and game.token("war_letter")=="war_letter:1","the new step survives another chapter change")
+
 func run()->void:
     var alternate_post:bool="--qa-alternate-post" in OS.get_cmdline_user_args()
     var stamp:=str(Time.get_ticks_usec())
+    check_suspended_mail(stamp)
     for variant in 4:
         var state=State.new();state.path="user://qa/five-day-state/"+stamp+"-"+str(variant)+".json"
         check(state.new_journey(),"create isolated journey")
@@ -101,6 +126,8 @@ func run()->void:
                 check(int(state.state.minute)==540,"the next morning resets the narrative clock")
                 continue
             if alternate_post:alternate_round(state,variant)
+            if state.token()=="war_letter:0":
+                check(state.collect_mail("war_letter",["war_letter","cici_forward","blank"]),"collect Irene's letter")
             var current:Dictionary=state.current_step()
             check(not current.is_empty(),"reachable next step")
             if current.is_empty():break
@@ -131,11 +158,22 @@ func run()->void:
                     alternate.process_template = [2,3,false]
                     check(state.validate(current_box,{"positions":alternate}).is_empty(),"either small strip can be placed first")
                 elif expected=="dog_gift:2":
-                    var loose := {"bone":[0,3,false], "toy":[1,1,false], "frame":[3,1,false]}
+                    var previous := {"bone":[0,3,false], "toy":[2,1,false], "frame":[4,0,true]}
+                    check(State.recover_packing(current,previous)==previous,"preserve all moves in a legacy partial gift")
+                    check(State.gift_test(current,previous)=="unpacked","the two new objects remain on the counter")
+                    var corner_ball:={"bone":[1,1,true], "toy":[2,2,false], "frame":[4,0,true]}
+                    check(State.recover_packing(current,corner_ball)==corner_ball,"legacy bottom ball stays where the player left it")
+                    corner_ball.toy=[2,1,false]
+                    corner_ball.knot=[1,0,false]
+                    corner_ball.treat=[3,3,false]
+                    check(state.validate(current,{"positions":corner_ball}).is_empty() and State.gift_test(current,corner_ball).is_empty(),"one shift lets the rope and packet fit the legacy gift")
+                    var rolling := {"bone":[0,3,false], "toy":[1,0,false], "frame":[3,0,false], "knot":[3,2,false], "treat":[0,0,false]}
+                    check(state.validate(current,{"positions":rolling}).is_empty() and State.gift_test(current,rolling)=="roll","the rope must touch the ball along an edge")
+                    var loose := {"bone":[0,3,false], "toy":[1,1,false], "frame":[3,1,false], "knot":[1,0,false], "treat":[4,0,false]}
                     check(state.validate(current,{"positions":loose}).is_empty(),"a loose frame can still fit")
                     check(State.gift_test(current,loose)=="pivot","a ball without a crosswise wall leaves the frame free to turn")
                     check(not state.submit(expected,{"positions":loose},current.place).is_empty(),"submitting directly cannot bypass the shake test")
-                    var alternate := {"bone":[5,0,true], "toy":[3,1,false], "frame":[1,1,true]}
+                    var alternate := {"bone":[5,0,true], "toy":[3,1,false], "frame":[1,1,true], "knot":[1,0,false], "treat":[0,3,false]}
                     check(state.validate(current,{"positions":alternate}).is_empty() and State.gift_test(current,alternate).is_empty(),"a different box orientation also protects the gift")
             if current.kind=="sort":
                 for option:Dictionary in current.options:
@@ -175,7 +213,9 @@ func run()->void:
             check(result.is_empty(),"complete "+expected+": "+result)
             if not result.is_empty():break
             check(int(resumed.state.minute)>=int(before.minute),"the sky advances with story progress "+expected)
-            if answer.get("extracted",false):
+            if expected=="war_letter:1":
+                check(resumed.state.flags.get("war_opened",false),"Irene’s letter has been read before the visit")
+            elif answer.get("extracted",false):
                 check(resumed.work(resumed.current_id()).get("answer",{}).get("extracted",false),"physical extraction remains exposed at the next step")
             if expected in State.DELIVERY_MILESTONES:
                 check(not resumed.delivery_record(expected).is_empty(),"committed recipient acknowledgement records delivery "+expected)

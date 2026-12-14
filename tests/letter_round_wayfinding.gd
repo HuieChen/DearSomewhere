@@ -66,9 +66,9 @@ func run()->void:
             verify(host.campaign.current_excerpt().page==last_page and host.campaign.current_hunch().is_empty(),"the notebook cannot pick a destination "+j.token())
             var field_sources:Array=host.campaign._presentation_sources()
             var excerpt:String=host.campaign.excerpt_line(host.campaign.current_excerpt())
-            verify(excerpt in field_sources and host.campaign.round_question() not in field_sources,"only a real passage, never a suggested route "+j.token())
+            verify(excerpt in field_sources and (event.id=="blank" or host.campaign.round_question() not in field_sources),"only a real passage, never a suggested route "+j.token())
             if j.token()=="war_letter:2":
-                verify(("old house number" if english else "旧门牌") in host.campaign.round_question(),"the question can be asked with the letter sealed")
+                verify("Arthur" in host.campaign.round_question(),"the letter points directly to Arthur")
             var before_read:=FileAccess.get_file_as_bytes(j.path)
             # Use each actual speaker, and a possible witness on sorting steps.
             var person:String=j.current_step().get("speaker","Theo")
@@ -122,7 +122,7 @@ func run()->void:
             var original:Array=host.campaign.map_letter_notes()
             verify(j.remember(event.id,"heard_referrals",["Theo"]) and host.campaign.map_letter_notes()==original,"no invented testimony on old saves "+j.token())
             verify(host.campaign._presentation_sources()==host.campaign.carried_observations(event.id),"no discarded excerpt or unconfirmed tip "+j.token())
-            verify(host.campaign._referral_words(j.token(),"Maya")!=hint,"second stop does not repeat the first "+j.token())
+            if event.id!="blank":verify(host.campaign._referral_words(j.token(),"Maya")!=hint,"second stop does not repeat the first "+j.token())
     verify(routes.size()==host.campaign.ROUND_LEADS.size(),"every authored lead belongs to a playable presentation")
     j.state=fresh.duplicate(true)
     j.state.day=3
@@ -132,7 +132,7 @@ func run()->void:
     cloth.step=1
     cloth.choices["0"]={"seen":[0],"trace_marks":[1]}
     var bus:=host.campaign.carried_observations("blank") as Array
-    verify(bus.size()==1 and ("ticket" if english else "票角") in bus[0],"observing just the ticket does not add the unseen cup ring")
+    verify(bus.size()==1 and ("Town Loop" if english else "环镇线") in bus[0],"an old ticket finding becomes the printed bus route")
     var next:Dictionary=j.state.events.anonymous
     j.state.events.maya_fracture.done=true
     next.collected=true
