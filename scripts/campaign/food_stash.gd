@@ -78,7 +78,7 @@ func configure(owner_campaign) -> void:
     var english:bool = host.preferences.values.language == "en"
     # Set the final width and face before shaping the title. An auto-wrapped
     # zero-width label otherwise retains its tall minimum size on small windows.
-    var title := UI.paper_heading(self,host._tr("树下的面包边","The hidden bread bag"),Rect2(605,66,390,56),30)
+    var title := UI.paper_heading(self,host._tr("树下的面包边","The hidden bread bag"),Rect2(620,66,360,56),30)
     title.name = "StashTitle"
     title.autowrap_mode = TextServer.AUTOWRAP_OFF
     title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

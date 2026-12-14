@@ -48,8 +48,14 @@ const LIGHT_LEFT := [Color("#d8c1ae"), Color("#e3c29b"), Color("#e3c29b"), Color
 const LIGHT_RIGHT := [Color("#f1dfc6"), Color("#f4dcaf"), Color("#f4dcaf"), Color("#efd1ab"), Color("#efd1ab"), Color("#dcc9ad"), Color("#909fed"), Color("#909fed"), Color("#ceb9a8"), Color("#ceb9a8"), Color("#cdb8a3")]
 const LOFT_LIGHT_LEFT := Color("#e0c9b6")
 const LOFT_LIGHT_RIGHT := Color("#f2ddc6")
-const LOFT_ENTER := 0.32
-const LOFT_EXIT := 0.38
+const LOFT_ENTER := .68
+const LOFT_EXIT := .72
+const LETTER_DISSOLVE := .76
+const FADE_INK := .22
+const APPEAR_INK := .36
+const FADE_SCROLL := .42
+# Limit changes to the picture clock, never the supplied recording.
+const RATE_SLEW := 2.15
 
 var locale := "zh"
 var text_speed := "instant"
@@ -254,9 +260,9 @@ func start_sequence(handoff_cover:Control=null, prepare_arrival:Callable=Callabl
 	if _skip_requested:
 		await _reveal_and_finish(prepare_arrival)
 		return
-	var entrance := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	entrance.tween_property(self, "modulate:a", 1.0, 0.66)
-	entrance.tween_callback(_backdrop.show)
+	_scene_cut = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_scene_cut.tween_property(self, "modulate:a", 1.0, .82)
+	_scene_cut.tween_callback(_backdrop.show)
 	# Only the address belongs here. The first subtitle starts with Grandma
 	# at the bookshop, after the sealed letter has fully dissolved.
 	_video.paused = true
@@ -280,22 +286,28 @@ func start_sequence(handoff_cover:Control=null, prepare_arrival:Callable=Callabl
 func _page_budget(pages: Array) -> float:
 	var duration := 0.0
 	for words: String in pages:
-		duration += _reading_seconds(words) + .45
+		duration += _reading_seconds(words) + APPEAR_INK + FADE_INK
 	return duration
 
 
 func _run_to_source(seconds: float) -> void:
 	_source_limit = -1.0
-	_shot_rate = 1.0
+	# Don't accelerate at the join between the two pages at the same desk.
+	# Brake at the end of a wipe before the much slower next reading interval.
+	var keep_rolling := is_equal_approx(seconds, SOURCE_SHOTS[WRITING_SCENE].y)
 	_video.paused = false
 	while not _skip_requested and _video.is_playing() and _video.stream_position < seconds:
+		if not keep_rolling:
+			var distance := seconds - _video.stream_position
+			_shot_rate = minf(1.0, sqrt(.24 * .24 + 2.0 * RATE_SLEW * distance))
 		await get_tree().process_frame
 
 
 func _pace_source(until: float, duration: float) -> void:
 	_source_limit = until
 	_shot_rate = clampf((until - _video.stream_position) / maxf(duration, .1), .08, 1.0)
-	_video.speed_scale = _shot_rate
+	if _envelope.visible:
+		_video.speed_scale = _shot_rate
 	_video.paused = false
 
 
@@ -311,11 +323,13 @@ func _show_film_memory(scene: int, pages: Array) -> void:
 		_roll.scale = Vector2(.97, .79)
 		_roll.position.y += 40.0
 		_copy.position.y += 40.0
-	_pace_source(shot.y, duration + .55)
+	var lead := LETTER_DISSOLVE if scene == 0 else (LOFT_EXIT if scene == LOFT_SCENE_INDEX + 1 else 0.0)
+	var tail := FADE_SCROLL if scene == 4 else FADE_INK
+	_pace_source(shot.y, duration + lead + tail)
 	if scene == 0 or scene == LOFT_SCENE_INDEX + 1:
 		var outgoing := _envelope if scene == 0 else _loft_scene
 		_scene_cut = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-		_scene_cut.tween_property(outgoing, "modulate:a", 0.0, .55 if scene == 0 else LOFT_EXIT)
+		_scene_cut.tween_property(outgoing, "modulate:a", 0.0, lead)
 		_scene_cut.tween_callback(outgoing.hide)
 		await _wait_for_motion(_scene_cut)
 	elif scene == 4:
@@ -325,10 +339,12 @@ func _show_film_memory(scene: int, pages: Array) -> void:
 			return
 		await _read_page(pages[index], index == 0)
 	if not _skip_requested and scene != WRITING_SCENE:
-		await _clear_paper()
+		# One continuous piece of stationery through the street, the loft
+		# and the hill. Only clear it for the source dip and desk change.
+		await _clear_paper(scene < 4)
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if _revealed:return
 	# The film pauses in the loft, but the original recording has its own clock.
 	if is_instance_valid(_music) and _music.playing and not _revealed:
@@ -342,7 +358,8 @@ func _process(_delta: float) -> void:
 	# Keep the original brush frames and cadence elsewhere. The score plays at
 	# its recorded pitch while the sunset wipe takes about a third longer.
 	var twilight := smoothstep(7.58, 7.83, position_seconds) * (1.0 - smoothstep(8.62, 8.87, position_seconds))
-	var speed := lerpf(_shot_rate, 0.72, twilight)
+	var target := lerpf(_shot_rate, minf(_shot_rate, .72), twilight)
+	var speed := move_toward(_video.speed_scale, target, RATE_SLEW * minf(delta, .05))
 	if _source_limit >= 0.0 and position_seconds >= _source_limit:
 		_video.paused = true
 	if not is_equal_approx(_video.speed_scale, speed) or (speed == 1.0 and _video.speed_scale != 1.0):
@@ -379,7 +396,7 @@ func _show_loft_interlude(pages: Array) -> void:
 		if _skip_requested: return
 		await _read_page(pages[index], index == 0)
 		if _skip_requested:return
-	await _clear_paper()
+	await _clear_paper(true)
 
 
 func _reading_seconds(copy: String) -> float:
@@ -421,20 +438,21 @@ func _turn_page(copy: String, new_scene: bool) -> void:
 		_page_ink.kill()
 	_page_ink = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	if not _copy.text.is_empty():
-		_page_ink.tween_property(_copy, "modulate:a", 0.0, 0.14)
+		_page_ink.tween_property(_copy, "modulate:a", 0.0, FADE_INK)
 	else:
 		_copy.modulate.a = 0.0
 	_page_ink.tween_callback(_set_caption.bind(copy))
-	_page_ink.tween_property(_roll, "modulate:a", .98, .26)
-	_page_ink.parallel().tween_property(_copy, "modulate:a", 1.0, .32)
+	_page_ink.tween_property(_roll, "modulate:a", .98, APPEAR_INK)
+	_page_ink.parallel().tween_property(_copy, "modulate:a", 1.0, APPEAR_INK)
 
 
-func _clear_paper() -> void:
+func _clear_paper(keep_scroll := false) -> void:
 	if _skip_requested: return
 	if _page_ink: _page_ink.kill()
 	_page_ink = create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	_page_ink.tween_property(_copy, "modulate:a", 0.0, .17)
-	_page_ink.tween_property(_roll, "modulate:a", 0.0, .23)
+	_page_ink.tween_property(_copy, "modulate:a", 0.0, FADE_INK)
+	if not keep_scroll:
+		_page_ink.tween_property(_roll, "modulate:a", 0.0, FADE_SCROLL)
 	await _wait_for_motion(_page_ink)
 	if not _skip_requested:
 		_copy.text = ""
@@ -468,11 +486,20 @@ func _read_at_desk(pages: Array) -> void:
 	_reading_at_desk = true
 	await _run_to_source(COUNTER_REVEALED)
 	if _skip_requested:return
+	# The last pan hands off to a live writing hand, not a paced shot.
+	# Ease back to the recorded cadence through the end of the stroke.
+	_shot_rate = 1.0
 	# Give the sound of the paper and sea room before the title and the guitar.
 	if _reading_music.playing:
 		_reading_fade = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 		_reading_fade.tween_property(_reading_music, "volume_linear", .12, _reading_seconds(pages[last_page]))
 	await _read_page(pages[last_page], false)
+	if _skip_requested:return
+	# Never leave the writing hand mid-stroke on Fast or on a slow decoder.
+	var tail_wait := 3.0
+	while not _skip_requested and not _desk_hold.visible and _video.is_playing() and tail_wait > 0.0:
+		await get_tree().process_frame
+		tail_wait -= get_process_delta_time()
 	if _skip_requested:return
 	await _clear_paper()
 	await _wait_or_skip(.32)
