@@ -40,7 +40,10 @@ func run()->void:
         var bounds:=env.get_global_rect()
         verify(bounds.size.x<250 and bounds.size.x>=160 and bounds.position.y>=430 and bounds.end.y<635,"personal letter fits on the counter between speakers")
         if node("AskResident")!=null:
-            verify(node("AskResident").get_global_rect().end.y<=878,"question stays inside the page")
+            var prompt:Rect2=node("AskResident").get_global_rect()
+            var words:=node("SpokenLine") as RichTextLabel
+            verify(prompt.end.y<=878 and not prompt.intersects(words.get_global_rect()),"question stays inside the page and leaves the reading area free")
+            verify(words.get_content_height()<=words.size.y+1,"first line fits above the question")
         var front:Control=offered.get_node("DeskLetter_grandmother")
         await click_at(front.get_global_rect().get_center())
         await settle(.35)
