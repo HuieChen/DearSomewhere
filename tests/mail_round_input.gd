@@ -222,7 +222,7 @@ func run()->void:
     verify(not node("CarriedObservationSlip").is_visible_in_tree(),"the player decides whether to review evidence")
     await click("ReadCarriedObservations")
     var slip:=node("CarriedObservationSlip")
-    verify(slip!=null and slip.visible,"the red flyer can be checked against its observation in front of Xiaoliu")
+    verify(slip!=null and slip.visible,"the red flyer can be checked against its observation in front of Saturday")
     var recalled:=node("FieldComparison") as Label
     if not verify(recalled!=null and host.campaign.current_excerpt().text in recalled.text,"the chosen passage is alongside the mark"):quit(1);return
     if not evidence.is_empty():await shot("present-with-excerpt")
@@ -241,7 +241,7 @@ func run()->void:
     var held_at:=envelope_button.get_global_rect().get_center()
     var reading_position:=slip.get_global_rect()
     var hand_label:=node("ReceiveLabel")
-    verify((hand_label as Label).text==("Show to Xiaoliu" if english else "给周晓六看"),"asking the recipient does not give away the answer")
+    verify((hand_label as Label).text==("Show to Saturday" if english else "给周晓六看"),"asking the recipient does not give away the answer")
     await click("PresentEnvelope")
     verify(hand_label.is_visible_in_tree() and hand_target.encloses(hand_label.get_global_rect()),"the receiving caption is fully clickable")
     verify(not slip.is_visible_in_tree() and node("LetterAction").text==("Put down" if english else "放回"),"a second click can put the letter back")
@@ -270,7 +270,7 @@ func run()->void:
         await click(host.modal.advance_name)
     verify(j.state.events.offer.done,"addressee confirms the sealed item")
     var delivered:=node("DeliveredEnvelope")
-    verify(delivered!=null and delivered.get_meta("authored_role")=="zhou_ad","the signed record shows Xiaoliu's original red envelope")
+    verify(delivered!=null and delivered.get_meta("authored_role")=="zhou_ad","the signed record shows Saturday's original red envelope")
     var check:=node("DeliveryCheck")
     verify(check!=null and node("DeliveryReceiptPaper").get_global_rect().encloses(check.get_global_rect()) and not node("DeliveryNextStep").get_global_rect().intersects(check.get_global_rect()),"the check is on the delivery slip and clear of its writing")
     verify(node("DeliveryReceiptPaper").get_global_rect().get_center().distance_to(Vector2(800,450))<16.0,"signed receipt has balanced vertical and horizontal margins")

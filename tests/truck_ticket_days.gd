@@ -75,6 +75,8 @@ func run() -> void:
 				check(note.can_ask_guest and not note.body.text.contains(request) and not note.body.text.contains(recipe), "no early answer")
 				check(note.body.text.is_empty() and note.oil_warning.visible and note.footer.text == ("Ask about tastes" if en else "问问客人的口味"), "the very first click is the question")
 				check(note.heading.text == name and fits(note.heading), "guest fits")
+				if guest.id == "zhou_xiaoliu":
+					check(name == ("Saturday" if en else "周晓六"), "the order uses her application name")
 				guest.preferences_known = true
 				note.update_window_note(guest, tip, false, name)
 				await process_frame

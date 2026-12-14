@@ -554,7 +554,7 @@ var pending_slot: PartButton
 var slot_press_position := Vector2.ZERO
 
 func _input(event: InputEvent) -> void:
-	if moving or not is_visible_in_tree() or kitchen.modal.visible:
+	if moving or not is_visible_in_tree() or kitchen.modal.visible or kitchen.world.get_meta("closeup_live",false):
 		pending_slot = null
 		return
 	if event is InputEventMouseMotion and is_instance_valid(pending_slot):

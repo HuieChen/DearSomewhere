@@ -50,13 +50,13 @@ func run()->void:
 	j.state.events.offer.step=2
 	j.state.events.offer.choices["1"]={"accepted":true}
 	campaign.task_hud_mark="step:offer:1"
-	campaign.task_hud_text="Give Xiaoliu the flyer" if english else "把广告单交给周晓六"
+	campaign.task_hud_text="Give Saturday the flyer" if english else "把广告单交给周晓六"
 	verify(j.save_with_mark("step:offer:1"),"committed delivery")
 	sheet.configure(host,j.delivery_record("offer:1"))
 	var signer:=node("DeliveryRecipient") as Label
 	verify(signer!=null and signer.visible_ratio==0.0 and not sheet.stamped,"actual receipt at ink start")
 	await settle(.45)
-	verify(signer.visible_ratio==1.0 and signer.text==("Xiaoliu" if english else "周晓六") and sheet.stamped,"signature before stamp")
+	verify(signer.visible_ratio==1.0 and signer.text==("Saturday" if english else "周晓六") and sheet.stamped,"signature before stamp")
 	verify(node("NanxingPawPrint")==null and sheet.mark.modulate.a>.95,"a human signature has no paw")
 	await shot("signature")
 	var bounds:Rect2=sheet.paper.get_global_rect()
@@ -96,7 +96,7 @@ func run()->void:
 		verify(width<=nameplate.size.x and nameplate.get_rect().end.y+6<=field.position.y,"signature fits "+token)
 		verify(field.get_content_height()<=field.size.y and not field.scroll_active,"proof fits "+token)
 		if token=="offer:1" and not english:
-			verify(field.get_line_count()==1,"keep the last word of Xiaoliu’s receipt together")
+			verify(field.get_line_count()==1,"keep the last word of Saturday’s receipt together")
 		if token=="mayor:4":
 			var paw:=page.paper.get_node("NanxingPawPrint") as Control
 			verify(nameplate.get_rect().end.x+10<paw.position.x,"paw leaves room for the signer")

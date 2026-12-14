@@ -1,0 +1,235 @@
+extends Node
+## A portion is the original whole ingredient or its surviving board cuts.
+## No pantry debit and no direct session admission occur on transfer.
+const Session = preload("res://modules/restaurant/domain/kitchen_session.gd")
+var game: Node
+var english: bool
+var pending: Array = []
+var _gap := 0.0
+var _last_drop: RigidBody2D
+var _menu: ScrollContainer
+var _settling := 0.0
+
+func install(parent:Control) -> void:
+	var add:Button = game._dock_button(parent,"Add to pan" if english else "备菜下锅",choose.bind(parent),194)
+	add.name = "AddPrep"
+	add.position = Vector2(43,178)
+	var on_pan:bool = parent==game.pan_closeup
+	var swap:Button = game._dock_button(parent,("Chop" if english else "去切菜") if on_pan else ("Pan view" if english else "看锅里"),switch_view,194)
+	swap.name = "SwapView"
+	swap.position = Vector2(43,245)
+	parent.visibility_changed.connect(func():
+		if not parent.visible: cancel())
+
+func available(body) -> bool:
+	return is_instance_valid(body) and not body.is_queued_for_deletion() and body.get_meta("on_board",false) and not body.get_meta("plated",false) and not body.get_meta("enrolled",false) and not body.get_meta("is_container",false) and not body.get_meta("dispensed",false) and body!=game.world._held
+
+func batches() -> Dictionary:
+	var groups := {}
+	for body in game.world._foods.get_children():
+		if not available(body): continue
+		var key:String = body.get_meta("batch_uid",str(body.get_instance_id()))
+		if not groups.has(key): groups[key] = []
+		groups[key].append(body)
+	return groups
+
+func place_held() -> void:
+	var w = game.world
+	var rect:Rect2 = w.cutting_board.rect()
+	var spot := rect.get_center()
+	var widest := -1.0
+	for offset in [0,-100,100,-53,53]:
+		var point:Vector2 = rect.get_center()+Vector2(offset,0)
+		var clearance := INF
+		for body in w._foods.get_children():
+			if available(body): clearance = minf(clearance,point.distance_to(body.position))
+		if clearance>widest:
+			widest = clearance
+			spot = point
+	w._held.position = spot
+	w._held.linear_velocity = Vector2.ZERO
+	w._held.angular_velocity = 0
+	w.drop_held(false,false)
+
+func _message(zh:String,en:String) -> void:
+	if game.board_closeup.visible: game.board_closeup.note(zh,en)
+	else: game.pan_closeup.note(zh,en)
+
+func ready_pan() -> bool:
+	var w = game.world
+	if not w.lid.parked:
+		_message("先把锅盖放回架子。","Lift the lid first.")
+	elif not w.pan.on_stove() or w.pan.active or w.pan.falling:
+		_message("先把锅放回炉架。","Pan off stove.")
+	elif w.plated or w.truck_burner.charred or w.material_play.power_out:
+		_message("请先回台面查看。","Check counter.")
+	else: return true
+	return false
+
+func switch_view() -> void:
+	if game.pan_closeup.visible:
+		game.pan_closeup.leave(true)
+		game._look_at_board()
+	elif ready_pan():
+		game.board_closeup.leave()
+		game._look_in_pan()
+
+func cancel() -> bool:
+	var had_input := not pending.is_empty() or is_instance_valid(_menu)
+	if is_instance_valid(_last_drop) and _last_drop.has_meta("from_board"):
+		_last_drop.remove_meta("from_board")
+	_last_drop = null
+	pending.clear()
+	if is_instance_valid(_menu):
+		_menu.hide()
+		_menu.queue_free()
+		_menu = null
+	return had_input
+
+func choose(parent:Control) -> void:
+	if not pending.is_empty() or _settling>0: return
+	if cancel(): return
+	parent.stop_gesture()
+	var groups := batches()
+	if groups.is_empty():
+		if game.pan_closeup.visible: switch_view()
+		game.board_closeup.note("案板上还没菜，点「取食材」挑一样。","Choose Ingredients to start.")
+		return
+	if not ready_pan(): return
+	if groups.size()==1:
+		_send(groups.values()[0])
+		return
+	_menu = ScrollContainer.new()
+	_menu.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_menu.size = Vector2(230,minf(425,groups.size()*68))
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation",9)
+	_menu.add_child(column)
+	_menu.name = "PreparedPortions"
+	if parent==game.pan_closeup:
+		_menu.position = Vector2(1210,108)
+		_menu.size.y = minf(249,_menu.size.y)
+	else: _menu.position = Vector2(36,315)
+	parent.add_child(_menu)
+	for batch in groups.values():
+		var def:Dictionary = batch[0].get_meta("definition")
+		var label:String = game._word(def.name)
+		if batch.size()>1: label += " × %d"%batch.size()
+		var choice:Button = game._dock_button(column,label,_send.bind(batch),205,24)
+		choice.custom_minimum_size = Vector2(207,54)
+		choice.clip_text = true
+		choice.tooltip_text = label
+		choice.name = "Send_"+str(def.id)
+
+func _send(batch:Array) -> void:
+	if not pending.is_empty() or _settling>0 or not ready_pan(): return
+	var known := {}
+	for dish in game.session.dish:
+		if not dish.has("liquid_state"): known[dish.get("batch_uid","")] = true
+	var volume:float = game.world.pan_free_ml()
+	for item in batch:
+		if not available(item): cancel(); return
+		if game.world._is_whole_egg(item):
+			_message("回台面，拿鸡蛋在锅沿磕开。","Crack egg first.")
+			return
+		known[item.get_meta("batch_uid")] = true
+		volume -= item.mass*1000.0/maxf(.2,float(item.get_meta("definition").get("density_g_ml",1.0)))
+	if known.size()>Session.CAPACITY or batch.size()+game.session.dish.size()>Session.PHYSICAL_PIECE_CAPACITY or volume<0:
+		_message("锅里装不下了，先盛出一些。","Pan is full.")
+		return
+	cancel()
+	if game.board_closeup.visible: switch_view()
+	if not game.pan_closeup.visible: return
+	_last_drop = null
+	pending = batch.duplicate()
+	_gap = 0.0
+	game.world.audio.play_stock_lift(pending.front())
+	_process(0)
+
+# Compare in the vessel's coordinates. A tall stalk is not a disk, and
+# the rendered skillet scales the two axes by different amounts.
+func _pan_bounds(body:RigidBody2D) -> Rect2:
+	var outline:PackedVector2Array = body.get_meta("fragment_polygon",PackedVector2Array())
+	var pose:Transform2D = game.world.pan.transform_pan().affine_inverse()*body.transform
+	if outline.is_empty():
+		var extent := Vector2.ONE*float(body.get_meta("cut_radius",24.0))
+		return Rect2(pose.origin-extent,extent*2.0)
+	var deform:Vector2 = body.get_meta("thermal_shape",Vector2.ONE)
+	var box := Rect2(pose*(outline[0]*deform),Vector2.ZERO)
+	for vertex in outline:
+		box = box.expand(pose*(vertex*deform))
+	return box
+
+func _landing(piece:RigidBody2D) -> Vector2:
+	var w = game.world
+	var bounds := _pan_bounds(piece)
+	bounds.position -= w.pan.local_point(piece.position)
+	var occupied: Array[Rect2] = []
+	for other in w._foods.get_children():
+		if other.is_queued_for_deletion() or not other.get_meta("enrolled",false) or other.has_meta("liquid_state"): continue
+		occupied.append(_pan_bounds(other))
+	var best := -INF
+	var landing := Vector2.INF
+	for x:float in [810.,765.,855.,785.,835.]:
+		var aim := Vector2(x,506)
+		var incoming := Rect2(aim+bounds.position,bounds.size)
+		if incoming.position.x<702 or incoming.end.x>918: continue
+		var clearance := INF
+		for box in occupied:
+			var gap := (box.get_center()-incoming.get_center()).abs()-(box.size+incoming.size)*.5
+			if gap.x<4 and gap.y<4:
+				clearance = -INF
+				break
+			clearance = minf(clearance,gap.max(Vector2.ZERO).length_squared())
+		if clearance>best:
+			best = clearance
+			landing = aim
+	return landing
+
+func _process(dt:float) -> void:
+	_settling = maxf(0,_settling-dt)
+	if pending.is_empty(): return
+	if not game.pan_closeup.visible or game.modal.visible or game.session.phase=="closed" or not ready_pan():
+		cancel()
+		return
+	_gap -= dt
+	if _gap>0: return
+	if is_instance_valid(_last_drop) and not _last_drop.get_meta("enrolled",false):
+		# A small piece at rest can touch the inner wall outside the low
+		# area sensor. Use the same physical containment test as manual drops.
+		if game.world.pan.contains_food(_last_drop):
+			game.world._on_pan_entered(_last_drop)
+		elif _gap<-.7:
+			cancel()
+			_message("等锅里的菜落稳。","Let it settle.")
+		return
+	var w = game.world
+	# The leading slice can already be enrolled while it is still descending.
+	if is_instance_valid(_last_drop) and _gap>-.36 and absf(_last_drop.linear_velocity.y)>34: return
+	if not available(pending.front()):
+		pending.pop_front()
+		return
+	var piece:RigidBody2D = pending.front()
+	var landing := _landing(piece)
+	if not landing.is_finite():
+		if _gap>-.7: return
+		cancel()
+		_message("锅里太挤了。","No room yet.")
+		return
+	pending.pop_front()
+	piece.stop_board_settle()
+	piece.set_meta("on_board",false)
+	piece.set_meta("container_location","air")
+	piece.set_meta("from_board",w._time)
+	piece.position = w.pan.point(landing)
+	piece.collision_layer = 16
+	piece.collision_mask = 17
+	piece.freeze = false
+	piece.sleeping = false
+	piece.linear_velocity = Vector2(0,30)
+	piece.angular_velocity = 0.0
+	piece.z_index = 0
+	w._soften_pan_release(piece)
+	_last_drop = piece
+	_gap = .28
+	_settling = .38

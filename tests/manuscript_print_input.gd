@@ -17,6 +17,16 @@ func run()->void:
     host._post_office_room(1)
     for id:String in ["old_quarrel","cover_letter"]:
         var event:Dictionary=journey.event(id)
+        if id=="cover_letter":
+            var author:="Saturday" if lang=="en" else "周晓六"
+            var draft:Array=event.steps[1]["draft_en" if lang=="en" else "draft"]
+            verify(draft.back()==author,"the application is signed by "+author)
+            var cast:=preload("res://scripts/rebuild/supplied_character_art.gd")
+            verify(cast.portrait_key(author)=="supplied/zhou_portrait","same speaker portrait on language change")
+            verify(preload("res://scripts/rebuild/character_handwriting.gd").identity(author)=="周晓六","both names use the same handwriting")
+            for talk:Dictionary in [journey.event("offer").steps[1],journey.event("portfolio").steps[0],event.steps[0],event.steps[2]]:
+                var names:Array=c._dialogue_pages(talk.turns,lang).map(func(page):return page.speaker)
+                verify(author in names and not "Xiaoliu" in names,"speaker in "+str(talk.title))
         for i:int in event.steps.size():
             if event.steps[i].kind!="strike":continue
             for other:String in journey.state.events:journey.state.events[other].done=true
@@ -35,7 +45,7 @@ func run()->void:
                 var writer: String = "周晓六" if id=="cover_letter" else "闹闹"
                 if id=="cover_letter":
                     var ink:RichTextLabel=line.wrapped_ink
-                    verify(ink.get_theme_font("normal_font")==preload("res://scripts/rebuild/character_handwriting.gd").font_for(writer,lang=="en"),"cover letter retains Xiaoliu’s handwriting")
+                    verify(ink.get_theme_font("normal_font")==preload("res://scripts/rebuild/character_handwriting.gd").font_for(writer,lang=="en"),"cover letter retains Saturday’s handwriting")
                     verify(ink.get_content_height()<=ink.size.y,"editable clause fits its printed lines")
                     continue
                 verify(line.get_theme_font("font")==preload("res://scripts/rebuild/character_handwriting.gd").font_for(writer,lang=="en"),"the amended sentence stays in its author’s hand")

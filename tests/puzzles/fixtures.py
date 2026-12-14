@@ -27,6 +27,8 @@ def test():
         # Incomplete destination fragments on the other three letters, with and without the relay.
         "826aa9d02c2804db5b3953f4e785d97d716a9f04",
         "69489076594eb2b3a1d6c384440f00dc81b4903e",
+        # Saturday is the English name on her documents, dialogue and journal entries.
+        "f42f12d013c95b35aeb0a6c06aefa6446cc422b0",
     }
     assert origin_blob("scripts/campaign/heirloom_words.gd") == "12ab06e59cc40ff7adc93f546dacdca3d5d77157"
     assert origin_blob("assets/authoring/heirloom/lock_top.png") == "8192b1cdc74d2dd10e79bc01720efef3c8a0eb84"

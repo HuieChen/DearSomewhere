@@ -312,32 +312,32 @@
               "round_line": true,
               "zh": "哇，这标题……“恭喜你”！不会是我投的那家回信了吧？",
               "en": "Whoa—that subject line... Congratulations! Could it be the studio I applied to?",
-              "speaker_en": "Xiaoliu"
+              "speaker_en": "Saturday"
             },
             {
               "speaker": "周晓六",
               "zh": "我等这个消息等快半个月了，简历石沉大海，作品集改得我头都秃了！谢谢你帮我拿过来，我赶紧看看！",
               "en": "I've been waiting nearly two weeks! My résumé vanished into the void, and I've revised my portfolio so much I'm going bald. Thanks for bringing it—let me see!",
-              "speaker_en": "Xiaoliu"
+              "speaker_en": "Saturday"
             },
             {
               "speaker": "周晓六",
               "round_line": true,
               "zh": "……\n“专属优惠”？哦……原来是折扣啊。",
               "en": "...Exclusive Offer? Oh. Exclusive... discount?",
-              "speaker_en": "Xiaoliu"
+              "speaker_en": "Saturday"
             },
             {
               "speaker": "周晓六",
               "zh": "我的天，等了这么久，等来一张软件订阅优惠券。",
               "en": "It's not a job offer. It's a discount on a software subscription. Oh my god.",
-              "speaker_en": "Xiaoliu"
+              "speaker_en": "Saturday"
             },
             {
               "speaker": "周晓六",
               "zh": "连我的名字、住址都印得一字不差，这营销也太会唬人了。",
               "en": "They even got my name and address exactly right. Marketing really knows how to get your hopes up.",
-              "speaker_en": "Xiaoliu"
+              "speaker_en": "Saturday"
             },
             {
               "speaker": "Anne",
@@ -350,7 +350,7 @@
               "speaker": "周晓六",
               "zh": "求职就是这样，路漫漫其修远兮，十个邮件九个广，剩下一封不合适。",
               "en": "That's job hunting for you. Nine emails out of ten are ads, and the last one's a rejection.",
-              "speaker_en": "Xiaoliu"
+              "speaker_en": "Saturday"
             },
             {
               "speaker": "Anne",
@@ -361,7 +361,7 @@
               "speaker": "周晓六",
               "zh": "好了好了，这场空欢喜到此为止。接着打磨作品集！说到底作品集才是硬底气！",
               "en": "All right, enough excitement for one day. Back to the portfolio! That's what really counts.",
-              "speaker_en": "Xiaoliu"
+              "speaker_en": "Saturday"
             },
             {
               "speaker": "Anne",
@@ -373,19 +373,19 @@
               "asked_line": true,
               "zh": "刚才心跳都快停了，幻想我下周入职，带薪画画，再也不用啃泡面了。",
               "en": "My heart nearly stopped. I was already imagining starting next week, getting paid to draw, and finally saying goodbye to instant noodles.",
-              "speaker_en": "Xiaoliu"
+              "speaker_en": "Saturday"
             },
             {
               "speaker": "周晓六",
               "zh": "结果是软件广告，资本家太懂求职人的痛点了，专挑我们这种等录用通知的美术狗下手。",
               "en": "And it's a software ad. They know exactly how to get us art students waiting for an offer.",
-              "speaker_en": "Xiaoliu"
+              "speaker_en": "Saturday"
             },
             {
               "speaker": "周晓六",
               "zh": "不过算了，至少它没骗我钱，就当是一场短暂的美梦。",
               "en": "Oh well. At least it didn't cost me anything. A nice little dream while it lasted.",
-              "speaker_en": "Xiaoliu"
+              "speaker_en": "Saturday"
             },
             {
               "speaker": "Anne",
@@ -397,10 +397,10 @@
               "round_line": true,
               "zh": "这桌子一直晃，这张广告纸拿去垫桌脚刚刚好，也算物尽其用。",
               "en": "This table's been wobbling forever. The ad's just right for the leg—at least it's good for something.",
-              "speaker_en": "Xiaoliu"
+              "speaker_en": "Saturday"
             }
           ],
-          "title_en": "Xiaoliu"
+          "title_en": "Saturday"
         }
       ],
       "memory": "晓六的作品集还没做完。今天这封红艳艳的信，拆开是张打折广告。",
@@ -409,7 +409,7 @@
       ],
       "minute": 720,
       "title_en": "Congratulations",
-      "memory_en": "Xiaoliu’s still working on her portfolio. That bright red letter turned out to be a discount offer."
+      "memory_en": "Saturday’s still working on her portfolio. That bright red letter turned out to be a discount offer."
     },
     {
       "id": "portfolio",
@@ -446,7 +446,7 @@
               "en": "I kept the original with the flowered sheet. The lady upstairs spotted that I’d even drawn the corner she pegged up crooked."
             }
           ],
-          "title_en": "Xiaoliu"
+          "title_en": "Saturday"
         },
         {
           "kind": "pack",
@@ -519,8 +519,8 @@
         "offer"
       ],
       "minute": 840,
-      "title_en": "Xiaoliu's application",
-      "memory_en": "Xiaoliu even drew the crooked corner of the quilt on the line. I packed her work flat."
+      "title_en": "Saturday's application",
+      "memory_en": "Saturday even drew the crooked corner of the quilt on the line. I packed her work flat."
     },
     {
       "id": "xanni",
@@ -3629,11 +3629,11 @@
             {
               "speaker": "cici",
               "zh": "这块废纸你猜是干什么的？晓六照着相框剪的。先拿它在盒子里试位置，省得骨头磕着玻璃。",
-              "en": "Guess what this scrap is for. Xiaoliu cut it to the size of the frame. We tried it in the box first so the bone wouldn’t knock against the glass.",
+              "en": "Guess what this scrap is for. Saturday cut it to the size of the frame. We tried it in the box first so the bone wouldn’t knock against the glass.",
               "mentions_mail": "cover_letter",
               "field_note": [
                 "晓六剪了个纸样，替 cici 试摆相框的位置。",
-                "Xiaoliu cut a paper template to help Cici pack a framed photo."
+                "Saturday cut a paper template to help Cici pack a framed photo."
               ]
             }
           ],
@@ -3795,7 +3795,7 @@
               "en": "Put a light line through anything you’d leave out. Don’t rub it out. I want to see what I had there before."
             }
           ],
-          "title_en": "Xiaoliu"
+          "title_en": "Saturday"
         },
         {
           "kind": "strike",
@@ -3823,7 +3823,7 @@
             "I’m applying for the design position. I’ve made design projects of my own and worked on projects from the first idea through to production. I like coming back to an idea and making changes until it actually solves the problem I started with.",
             "My work may still have a way to go, and I don’t have much experience worth mentioning, but I’m willing to do whatever work you assign me and will do my best not to cause the team any trouble.",
             "Thank you for taking the time to read my application. I look forward to hearing from you.",
-            "Zhou Xiaoliu"
+            "Saturday"
           ]
         },
         {
@@ -3847,7 +3847,7 @@
               "en": "Let's send this one."
             }
           ],
-          "title_en": "Xiaoliu"
+          "title_en": "Saturday"
         },
         {
           "kind": "sequence",
@@ -3880,8 +3880,8 @@
         "music_home"
       ],
       "minute": 780,
-      "title_en": "Xiaoliu's cover letter",
-      "memory_en": "Xiaoliu wanted to see the words under the crossings-out. She read the letter once more before I posted it."
+      "title_en": "Saturday's cover letter",
+      "memory_en": "Saturday wanted to see the words under the crossings-out. She read the letter once more before I posted it."
     },
     {
       "id": "last_letter",

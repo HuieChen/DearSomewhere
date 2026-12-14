@@ -11,7 +11,7 @@ func _initialize() -> void:
 	call_deferred("run")
 func run() -> void:
 	check(Words.english("从锅里盛出 100 ml 汤；碗中共 250 ml。") == "Served 100 ml of broth; 250 ml in the bowl.", "live broth amounts are translated without dropping quantities")
-	check(Words.english("周晓六 来了，聊聊再决定今晚的主题推荐。").begins_with("Zhou Xiaoliu is here."), "formatted guest notice localizes the actual resident name")
+	check(Words.english("周晓六 来了，聊聊再决定今晚的主厨推荐。").begins_with("Saturday is here."), "formatted guest notice localizes the actual resident name")
 	check(Words.english("餐后 62，变化 +8") == "After: 62, change +8", "signed numerical feedback keeps its meaning")
 	check(Words.english("我自己写的菜名") == "我自己写的菜名", "unknown player-authored text is preserved")
 	game = preload("res://modules/restaurant/restaurant.tscn").instantiate()
