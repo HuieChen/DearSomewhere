@@ -9,6 +9,23 @@ var cues:Array[String] = []
 var count := 0
 var tag := ""
 var capture := AudioEffectCapture.new()
+var food_mix := AudioEffectCapture.new()
+
+func listen(name:String) -> void:
+	var frames:=food_mix.get_buffer(food_mix.get_frames_available())
+	var samples:=PackedByteArray()
+	samples.resize(frames.size()*2)
+	var peak:=0.0
+	for i in frames.size():
+		var mono:float = (frames[i].x+frames[i].y)*.5
+		peak=maxf(peak,absf(mono))
+		samples.encode_s16(i*2,clampi(roundi(mono*32767),-32768,32767))
+	if not verify(peak>.0001 and frames.size()>500,"rendered audio "+name):return
+	var clip:=AudioStreamWAV.new()
+	clip.format=AudioStreamWAV.FORMAT_16_BITS
+	clip.mix_rate=int(AudioServer.get_mix_rate())
+	clip.data=samples
+	verify(clip.save_to_wav(out+"/"+name+".wav")==OK,"captured "+name)
 
 func _initialize()->void:
 	if out.is_empty() or lang not in ["zh","en"] or "--final-save=user://qa/shops.json" not in OS.get_cmdline_user_args():
@@ -18,7 +35,7 @@ func _initialize()->void:
 	if not patch.is_empty() and not ProjectSettings.load_resource_pack(patch,true):
 		quit(3)
 		return
-	create_timer(118.0).timeout.connect(func():push_error("Shop test timeout at "+tag);quit(8))
+	create_timer(151.0).timeout.connect(func():push_error("Shop test timeout at "+tag);quit(8))
 	run.call_deferred()
 
 func verify(ok:bool,label:String)->bool:
@@ -121,6 +138,7 @@ func season_and_inspect(view:Control,day:int)->void:
 	root.push_input(motion,true)
 	await create_timer(.45).timeout
 	verify(is_equal_approx(original,bottle.get_meta("remaining_ml")),"hover consumes nothing")
+	food_mix.clear_buffer()
 	for down:bool in [true,false]:
 		var press:=InputEventMouseButton.new()
 		press.button_index=MOUSE_BUTTON_LEFT
@@ -131,8 +149,13 @@ func season_and_inspect(view:Control,day:int)->void:
 		root.push_input(press,true)
 		if down:
 			await create_timer(.38).timeout
+			var mode:String = w.get_dispense_mode(bottle.get_meta("definition"))
+			var channel:AudioStreamPlayer = w.audio.loops[mode]
+			print("BOTTLE ",id," ",w.audio.loop_banks.get(mode,"")," ",channel.pitch_scale)
+			verify(channel.playing and is_equal_approx(channel.pitch_scale,w.audio.DISPENSE_TONES[id].x),"spice sound follows bottle "+id)
 			await snap("pour")
 	var after:=float(bottle.get_meta("remaining_ml"))
+	listen("pour-"+id)
 	await create_timer(.64).timeout
 	verify(after<original and after>0 and not w._squeezing and is_equal_approx(after,bottle.get_meta("remaining_ml")),"hold dispenses and release stops flow")
 	var poured:=0.0
@@ -190,12 +213,173 @@ func season_and_inspect(view:Control,day:int)->void:
 	await click_at(knob.get_global_transform_with_canvas()*(knob.CENTER+Vector2.UP.rotated(knob.DETENTS[1])*32.0),view)
 	await create_timer(1.2).timeout
 	verify(game.session.heating and game.session.heat_level=="low" and w.reactions.pan_c>before_temp,"low dial heats the same oiled pan")
+	await click(lens.get_node("SwapView"),view)
+	await create_timer(.25).timeout
+	verify(game.board_closeup.visible and game.board_closeup._heat_shown=="low","board shows the live pan setting")
+	await snap("board-heat")
+	await click(game.board_closeup.get_node("SwapView"),view)
+	await create_timer(.25).timeout
+	verify(lens.visible and game.session.heating and w.pan.contains_food(food),"switching views keeps the pan contents and heat")
 	await click_at(knob.get_global_transform_with_canvas()*(knob.CENTER+Vector2.UP.rotated(knob.DETENTS[0])*32.0),view)
 	await create_timer(.28).timeout
 	verify(not game.session.heating,"knob switches the burner off")
 	key(KEY_ESCAPE)
 	await create_timer(.28).timeout
 	verify(not lens.visible and w.controls_enabled,"return to counter after coating and heating")
+
+func swipe(view:Control,points:Array) -> void:
+	var transform:Transform2D = view.container.get_global_transform_with_canvas()*view.viewport.get_final_transform()
+	for i in points.size():
+		var event:InputEventMouse
+		if i==0 or i==points.size()-1:
+			var press:=InputEventMouseButton.new()
+			press.button_index=MOUSE_BUTTON_LEFT
+			press.pressed=i==0
+			event=press
+		else: event=InputEventMouseMotion.new()
+		event.button_mask=0 if i==points.size()-1 else MOUSE_BUTTON_MASK_LEFT
+		event.position=transform*points[i]
+		event.global_position=event.position
+		root.push_input(event,true)
+		await process_frame
+
+func board_item(view:Control,id:String) -> bool:
+	var game = view.kitchen
+	var board = game.board_closeup
+	await click(board.get_node("BoardStock"),view)
+	await create_timer(.24).timeout
+	var slot:Button=game._pantry_grid.get_node_or_null("Pantry_"+id)
+	if not verify(game.modal.visible and is_instance_valid(slot),"select board ingredient "+id): return false
+	slot.get_parent().get_parent().ensure_control_visible(slot)
+	await process_frame
+	await click(slot,view)
+	await create_timer(.56).timeout
+	return verify(board.visible and not game.world._held,"board recovered after taking "+id)
+
+func oil_heat(view:Control) -> void:
+	var game=view.kitchen
+	var w=game.world
+	var lens=game.pan_closeup
+	var knob:Control=lens.knob
+	var audio=w.audio
+	verify(not audio.loops.sizzle.playing,"no cold oil hiss")
+	await click_at(knob.get_global_transform_with_canvas()*(knob.CENTER+Vector2.UP.rotated(knob.DETENTS[3])*32.0),view)
+	var deadline:=Time.get_ticks_msec()+18000
+	while not audio.loops.sizzle.playing and Time.get_ticks_msec()<deadline:
+		await process_frame
+	food_mix.clear_buffer()
+	await create_timer(1.45).timeout
+	print("FRY ",w.reactions.pan_c," ",audio.loop_banks.get("sizzle","")," active=",audio.loops.sizzle.playing)
+	verify(audio.loops.sizzle.playing and audio.loop_banks.get("sizzle","")=="pan_oil","real oil bed starts with hot food")
+	await snap("fry")
+	listen("sizzle")
+	await click_at(knob.get_global_transform_with_canvas()*(knob.CENTER+Vector2.UP.rotated(knob.DETENTS[0])*32.0),view)
+	await create_timer(.22).timeout
+	verify(not game.session.heating,"switch off after sizzling")
+
+func board_meal(view:Control,day:int) -> void:
+	var game = view.kitchen
+	var board = game.board_closeup
+	var pan = game.pan_closeup
+	var w = game.world
+	var id:String = ["","carrot","tomato","potato","onion","mushroom"][day]
+	var pan_at:Vector2 = w.pan.rigid.position
+	if day==3:
+		var wood:Vector2=w.cutting_board.rect().get_center()+Vector2(96,4)
+		await click_at(w.get_global_transform_with_canvas()*wood,view)
+	else: await click(game.hud.get_node("LookAtBoard"),view)
+	await create_timer(.28).timeout
+	if not verify(board.visible and not w.controls_enabled,"board has input exclusively"): return
+	if day==3:
+		await click(board.get_node("BoardStock"),view)
+		await create_timer(.22).timeout
+		key(KEY_ESCAPE)
+		await create_timer(.26).timeout
+		verify(board.visible and not game.modal.visible and board.faces.is_empty(),"cancel pantry back to board")
+	if not await board_item(view,id):return
+	await snap("board")
+	if not verify(board.visible and board.faces.size()==1 and not w._held,"one live ingredient on the board"): return
+	var food:RigidBody2D=board.faces.values()[0].body
+	var mass:=food.mass
+	var c:Vector2=board.project(food.position)
+	var uid:String=food.get_meta("batch_uid")
+	var n:=1
+	if day!=3:
+		await swipe(view,[c+Vector2(0,-180),c+Vector2(0,-30),c])
+		await create_timer(.22).timeout
+		verify(board.faces.size()==1,"a short stroke does not cut")
+		food_mix.clear_buffer()
+		if day==4: await swipe(view,[c+Vector2(0,-191),c+Vector2(0,191)])
+		elif day==2:
+			await swipe(view,[board.REST,c+Vector2(0,-191),c,c+Vector2(0,191)])
+		else: await swipe(view,[c+Vector2(0,-191),c+Vector2(0,-76),c,c+Vector2(0,191)])
+		n=2
+		await create_timer(.52).timeout
+		await snap("cut")
+		listen("cut-"+id)
+		if not verify(board.faces.size()==n,"slice into two pieces"):return
+		var bank:String = w.audio.chop_profile(game._definition(id))
+		verify(w.audio.effects[bank].stream!=null,"recorded cut "+bank)
+		print("CHOP ",id," ",bank," ",w.audio.effects[bank].pitch_scale)
+	var batch:Array=game.prep.batches()[uid]
+	var total:=0.
+	for item in batch: total+=item.mass
+	verify(absf(total-mass)<.00001,"cut conserves mass")
+	if day==5:
+		if not await board_item(view,"tomato"):return
+		verify(game.prep.batches().size()==2,"two prepared batches")
+		await click(board.get_node("AddPrep"),view)
+		await create_timer(.24).timeout
+		await snap("choose")
+		key(KEY_ESCAPE)
+		await create_timer(.24).timeout
+		verify(board.visible and game.prep.batches().size()==2,"cancel leaves both batches")
+	if day%2==1:
+		await click(board.get_node("SwapView"),view)
+		await create_timer(.24).timeout
+		verify(pan.visible and game.prep.batches().has(uid),"view switch preserves prep")
+		food_mix.clear_buffer()
+		await click(pan.get_node("AddPrep"),view)
+		if day==5:
+			await create_timer(.2).timeout
+			var choice:Button=pan.find_child("Send_"+id,true,false)
+			if not verify(is_instance_valid(choice),"pan offers chosen batch"):return
+			await click(choice,view)
+	else:
+		food_mix.clear_buffer()
+		await click(board.get_node("AddPrep"),view)
+	for t in [0.08,.32,1.02]:
+		await create_timer(t).timeout
+		if day==1 and t==.08:await click(pan.get_node("AddPrep"),view)
+		if day==4 or t==1.02:
+			print("LAND ",id," ",t," board=",board.visible," pan=",pan.visible," pending=",game.prep.pending.size()," note=",pan.hint.text," detail=",batch.map(func(part):return [w.pan.local_point(part.position),part.freeze,part.get_meta("on_board",false),part.get_meta("enrolled",false)]))
+	listen("land-"+id)
+	if not verify(pan.visible and not game.prep.batches().has(uid),"all selected food leaves board"):
+		await snap("miss")
+		return
+	if day==5: verify(game.prep.batches().size()==1,"unchosen food stays")
+	await snap("added")
+	for part in batch:
+		verify(is_instance_valid(part) and part.get_meta("enrolled",false) and w.pan.contains_food(part),"same body in pan "+id)
+		verify(game.session.dish.filter(func(d):return d.get("physics_id")==part.get_instance_id()).size()==1,"no duplicate registration")
+	print("PREP ",id," parts=",n," landing=",w.audio.last_landing)
+	verify(w.audio.last_landing.begins_with(id+":"),"actual landing sound "+id)
+	if day==1:await oil_heat(view)
+	if day==5:
+		await click(pan.get_node("AddPrep"),view)
+		await create_timer(.92).timeout
+		verify(game.prep.batches().is_empty() and game.session.dish.any(func(d):return d.id=="tomato"),"add the remaining whole food")
+	if not verify(pan.pieces.has(batch[0].get_instance_id()),"food is visible before stirring"): return
+	var target:Vector2=pan.pieces[batch[0].get_instance_id()].art.position
+	var work:=float(batch[0].get_meta("thermal",{}).get("stir_work",0.0))
+	await swipe(view,[pan.PARK,Vector2(483,420),target-Vector2(54,0),target,target+Vector2(46,0),target+Vector2(50,0)])
+	verify(float(batch[0].get_meta("thermal",{}).get("stir_work",0.0))>work,"parked spatula stirs by physical contact")
+	await create_timer(.62).timeout
+	for part in batch: verify(w.pan.contains_food(part),"stir stays in pan")
+	verify(w.pan.rigid.position.distance_to(pan_at)<6.0,"no counter drift")
+	await click(pan.back,view)
+	await create_timer(.24).timeout
+	verify(w.controls_enabled and not board.visible and not pan.visible,"back to the working counter")
 
 func visit(day:int,place:String,minute:int)->void:
 	tag="%d-%s-%d"%[day,place,minute]
@@ -254,6 +438,8 @@ func visit(day:int,place:String,minute:int)->void:
 		verify(guest.material.get_shader_parameter("room_tint")==painting.material.get_shader_parameter("room_tint"),"guest and window use the same hour")
 		await snap("counter")
 		await season_and_inspect(view,day)
+		await board_meal(view,day)
+		if not issues.is_empty(): return
 		if day==1:
 			var soap:Control=room.buttons.soap_smooth
 			var ribbon:Control=room.buttons.confetti
@@ -320,7 +506,7 @@ func run()->void:
 	host=current_scene
 	host.allow_display_changes=false
 	root.mode=Window.MODE_WINDOWED
-	root.size=Vector2i(960,540)
+	root.size=Vector2i(1280,720) if OS.get_environment("SHOP_QA_LARGE")=="1" else Vector2i(960,540)
 	host.preferences.values.language=lang
 	host.core.new_game()
 	host.campaign.journey.new_journey()
@@ -334,13 +520,19 @@ func run()->void:
 	capture.buffer_length=1.0
 	var bus:=AudioServer.get_bus_index(host.sound.SFX_BUS)
 	AudioServer.add_bus_effect(bus,capture)
-	for day in range(1,6):
+	food_mix.buffer_length = 2.5
+	AudioServer.add_bus_effect(0,food_mix)
+	var selected_days:=OS.get_environment("SHOP_QA_DAYS")
+	for day in ([1,2,3,4,5] if selected_days.is_empty() else [4,5,1,2,3]):
+		if not selected_days.is_empty() and not str(day) in selected_days:continue
 		if not issues.is_empty() and (host.busy or is_instance_valid(host.modal)):break
 		await visit(day,"food_truck",[0,780,860,1080,690,990][day])
 		if not issues.is_empty() and (host.busy or is_instance_valid(host.modal)):break
+		if OS.get_environment("SHOP_QA_TRUCK_ONLY")=="1":continue
 		if day in [2,4,5]:await visit(day,"tarot_shop",{2:1150,4:780,5:1070}[day])
 		if day==1:await visit(day,"bookstore",780)
 		if day==3:await visit(day,"record_store",950)
+	AudioServer.remove_bus_effect(0,AudioServer.get_bus_effect_count(0)-1)
 	AudioServer.remove_bus_effect(bus,AudioServer.get_bus_effect_count(bus)-1)
 	print("ARRIVAL_RESULT ",lang," checks=",count," failures=",JSON.stringify(issues))
 	quit(0 if issues.is_empty() else 1)

@@ -33,6 +33,19 @@ var _wet := 0.0
 var _steam := 0.0
 var _touched := {}
 var _tool: Texture2D
+const PARK := Vector2(218,391)
+const PARK_ANGLE := 1.87
+const REST_SCALE := TOOL_SCALE*.90
+var _from_grip := Vector2.ZERO
+var _return_from := PARK
+var _return_angle := PARK_ANGLE
+var _return_time := 0.0
+var _lifting := false
+var _tip_for := 0.0
+
+func note(zh:String,en:String) -> void:
+	hint.text = en if english else zh
+	_tip_for = 1.6
 
 func _ready() -> void:
 	name = "PanCloseup"
@@ -77,7 +90,9 @@ func enter() -> void:
 		if backdrop == null: return
 	_tool = Art.texture("spatula")
 	_leaving = false
+	_tip_for = 0
 	w.set_controls_enabled(false,true)
+	game.world.set_meta("closeup_live",true)
 	show()
 	set_process(true)
 	_process(0.0)
@@ -89,6 +104,11 @@ func enter() -> void:
 	_transition.tween_property(self,"scale",Vector2.ONE,.18)
 
 func stop_gesture() -> void:
+	if _last.is_finite():
+		_return_from = _last
+		_return_angle = PARK_ANGLE if _lifting else _turner_angle(_last)
+		_return_time = .19
+	_lifting = false
 	_last = Vector2.INF
 	_touched.clear()
 	knob.finish_turn()
@@ -111,6 +131,7 @@ func _finish() -> void:
 	for record in pieces.values(): record.art.queue_free()
 	pieces.clear()
 	_leaving = false
+	game.world.set_meta("closeup_live",false)
 	game.world.set_controls_enabled(not game.modal.visible)
 	game._update_hud()
 
@@ -124,6 +145,7 @@ func _process(dt: float) -> void:
 		leave(true)
 		return
 	_time += dt
+	_return_time = maxf(0,_return_time-dt)
 	_splash = maxf(0.0,_splash-dt*1.7)
 	var heat: String = game.session.heat_level if game.session.heating else "off"
 	knob.sync_heat(heat,w.reactions.pan_c,not _leaving and w.truck_burner.wet_seconds<=0.0)
@@ -136,7 +158,12 @@ func _process(dt: float) -> void:
 	for body: RigidBody2D in w._foods.get_children():
 		if body.is_queued_for_deletion() or body.get_meta("plated",false) or body.get_meta("on_board",false): continue
 		var id := body.get_instance_id()
-		if not w.pan.contains_food(body) and not (pieces.has(id) and body.get("turning")==true): continue
+		# A counter pickup after leaving mid-drop must never leave a second
+		# projection in the skillet. Only follow the initial approach.
+		if body.has_meta("from_board") and w._time-float(body.get_meta("from_board"))>1.1:
+			body.remove_meta("from_board")
+		var falling:bool = body.has_meta("from_board") and not body.get_meta("enrolled",false)
+		if not w.pan.contains_food(body) and not falling and not (pieces.has(id) and body.get("turning")==true): continue
 		var source := body.get_node_or_null("FoodArt") as Node2D
 		if source == null: source = body.get_node_or_null("SauceBlob") as Node2D
 		if source == null: continue
@@ -184,6 +211,9 @@ func _process(dt: float) -> void:
 				record.lane = sin(slot*2.4)*19.0
 			else: record.lane = _free_depth(at,hull)
 		at.y += record.depth + record.lane
+		if falling:
+			at.y -= clampf((546-w.pan.local_point(body.position).y)*3.0,0,125)
+		elif body.has_meta("from_board"): body.remove_meta("from_board")
 		face.position = CENTER + _inside_rim(at,hull)
 		record.surface = Transform2D(0,face.position) * hull
 	for id in pieces.keys():
@@ -193,11 +223,13 @@ func _process(dt: float) -> void:
 	if _top.get_index()!=get_child_count()-1: move_child(_top,-1)
 	var cold_pan: bool = not game.session.heating and w.reactions.pan_c < 80.0
 	var offer_oil: bool = pieces.is_empty() and _wet<=0.0 and cold_pan and game.session.current_customer.get("brief_kind","") not in ["fresh","sweet"]
-	hint.visible = not pieces.is_empty() or _wet>0.0 or offer_oil
-	if offer_oil:
+	_tip_for -= dt
+	hint.visible = _tip_for>0 or not pieces.is_empty() or _wet>0.0 or offer_oil
+	if _tip_for>0: pass
+	elif offer_oil:
 		hint.text = "Frying? Add oil first." if english else "煎菜先点「油盐调料」"
 	elif not has_food and not pieces.is_empty():
-		hint.text = "Back to add food" if english else "回到台面，放入食材"
+		hint.text = "Tap Add to pan" if english else "点「备菜下锅」"
 	elif pieces.is_empty():
 		hint.text = "Salt to taste" if english else "做汤可加少许海盐"
 	else:
@@ -257,16 +289,33 @@ func _gui_input(event: InputEvent) -> void:
 		elif event.button_index == MOUSE_BUTTON_LEFT:
 			# A short drag can have just a press and a release between frames.
 			# Lost focus, right-click and the return button cancel without a sweep.
-			if not event.pressed and _last.is_finite():
+			if event.pressed and has_node("PreparedPortions"):
+				game.prep.cancel()
+				accept_event()
+				return
+			if not event.pressed and not event.canceled and _last.is_finite() and not _lifting:
 				_sweep(_last,_head_point(event.position))
 			stop_gesture()
-			if event.pressed and event.position.distance_to(CENTER)<RIM:
+			if event.pressed and Rect2(-HEAD_SIZE*.5-Vector2(8,10),_tool.get_size()+Vector2(16,20)).has_point((event.position-PARK).rotated(-PARK_ANGLE)/REST_SCALE):
+				_from_grip = PARK-event.position
+				_lifting = true
+				_last = PARK
+				game.world.audio.play_effect("knife_lift",.47,.82)
+			elif event.pressed and event.position.distance_to(CENTER)<RIM:
 				_last = _head_point(event.position)
 			elif event.pressed and Rect2(1170,390,372,93).has_point(event.position): leave()
 		accept_event()
 	elif event is InputEventMouseMotion and _last.is_finite():
 		if not event.button_mask & MOUSE_BUTTON_MASK_LEFT:
 			stop_gesture()
+			return
+		if _lifting:
+			var reach := smoothstep(PARK.x,CENTER.x-RIM,event.position.x)
+			_last = event.position + _from_grip*(1-reach)
+			if event.position.distance_to(CENTER)<RIM:
+				_lifting = false
+				_last = _head_point(event.position)
+			accept_event()
 			return
 		var p: Vector2 = _head_point(event.position)
 		_sweep(_last,p)
@@ -282,7 +331,7 @@ func _sweep(a: Vector2,b: Vector2) -> void:
 	for id in pieces:
 		var record: Dictionary = pieces[id]
 		var body: RigidBody2D = record.body
-		if not is_instance_valid(body) or body.freeze or not w.pan.contains_food(body): continue
+		if not is_instance_valid(body) or body.freeze or not body.get_meta("enrolled",false) or not w.pan.contains_food(body): continue
 		if Geometry2D.intersect_polygons(record.surface,blade).is_empty(): continue
 		var distance := step.length()/2.55
 		if body.has_meta("thermal"):
@@ -396,10 +445,28 @@ func _paint_surface() -> void:
 			for j in 5:
 				_top.draw_circle(Vector2.ZERO,phase*45+19+j*8,Color(1,.95,.84,sin(PI*phase)*_steam*.027),true,-1,true)
 		_top.draw_set_transform(Vector2.ZERO)
+	# The crackle and bubbles share the same heat / moisture threshold.
+	if _wet<.04:
+		for record in pieces.values():
+			if not is_instance_valid(record.body) or record.body.has_meta("liquid_state") or not record.body.get_meta("enrolled",false): continue
+			var fry:float = game.world.reactions.activity(record.body).fry
+			if fry<.08: continue
+			var shape:PackedVector2Array = record.surface
+			for i in mini(shape.size(),ceili(fry*9)):
+				var phase := fposmod(_time*2.4+i*.37,1.0)
+				var at := shape[(i*7+int(_time*2.4+i*.37))%shape.size()]
+				_top.draw_arc(at,1.3+phase*4,0.4,5.6,10,Color(1,.88,.53,.68*(1-phase)),1.8,true)
+	if not _last.is_finite():
+		var f := smoothstep(0,.19,_return_time)
+		_top.draw_set_transform(PARK.lerp(_return_from,f),lerp_angle(PARK_ANGLE,_return_angle,f),Vector2.ONE*lerpf(REST_SCALE,TOOL_SCALE,f))
+		var rest := Rect2(-HEAD_SIZE*.5,_tool.get_size())
+		_top.draw_texture_rect(_tool,Rect2(rest.position+Vector2(6,-5),rest.size),false,Color(.12,.09,.08,.3))
+		_top.draw_texture_rect(_tool,rest,false)
+		_top.draw_set_transform(Vector2.ZERO)
 	if _last.is_finite():
 		# The very same slotted turner as the one in the cup. Match its
 		# 53-unit head width to this view and keep the grip towards the cook.
-		_top.draw_set_transform(_last,_turner_angle(_last),Vector2.ONE*TOOL_SCALE)
+		_top.draw_set_transform(_last,PARK_ANGLE if _lifting else _turner_angle(_last),Vector2.ONE*TOOL_SCALE)
 		var rect := Rect2(-HEAD_SIZE*.5,_tool.get_size())
 		_top.draw_texture_rect(_tool,Rect2(rect.position+Vector2(5,7),rect.size),false,Color(.12,.09,.08,.3))
 		_top.draw_texture_rect(_tool,rect,false)
