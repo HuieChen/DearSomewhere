@@ -273,8 +273,10 @@ func check_flick(view:Control,day:int) -> void:
 	var a:Vector2=pan._head_point(left-Vector2(160,0))
 	var b:Vector2=pan._head_point(left-Vector2(34,0))
 	if day==3:
-		a=center-Vector2(125,0)
-		b=center+Vector2(125,0)
+		# Same kitchen-space endpoints as the 17.2 ms native pointer swipe.
+		# Omit the intervening frame as a stricter test of release delivery.
+		a=Vector2(602.5,436.25)
+		b=Vector2(857.5,466.25)
 	var empty_a:=center+Vector2(-56,-235)
 	var empty_b:=center+Vector2(56,-235)
 	var entirely_free:=true
@@ -316,7 +318,8 @@ func check_flick(view:Control,day:int) -> void:
 	print("FLICK ",day," hit=",hit,"/",food.size()," moved=",moved," empty=",entirely_free," poses=",samples)
 	verify(hit>0 and samples.size()>=2,"released swipe has active head on multiple frames")
 	verify(pan._painted_head.distance_to(pan.PARK)<.1,"turner rests after quick stroke")
-	if day==3:verify(moved>.4 and samples[0].distance_to(samples[-1])>35,"real pan displacement and visible fast swipe")
+	if day==3:
+		verify(moved>.4 and samples.size()>1 and samples[0].distance_to(samples[-1])>35,"real pan displacement and visible fast swipe")
 
 func board_item(view:Control,id:String) -> bool:
 	var game = view.kitchen
