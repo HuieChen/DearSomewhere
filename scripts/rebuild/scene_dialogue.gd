@@ -83,7 +83,14 @@ func _sync_scene_light()->void:
 	for portrait in [_left_portrait,_right_portrait]:
 		if is_instance_valid(portrait):portrait.modulate=light
 func _ready()->void:
-	get_viewport().size_changed.connect(_fit_counter_ink)
+	get_viewport().size_changed.connect(_resize_ink)
+
+func _resize_ink()->void:
+	if not is_instance_valid(_spoken) or _showing_choices:return
+	var bar:=_spoken.get_v_scroll_bar()
+	var progress:=bar.value/maxf(1.0,bar.max_value-bar.page) if _spoken.scroll_active else 0.0
+	_fit_counter_ink()
+	_sync_spoken_input.call_deferred(_spoken,progress)
 
 func _fit_counter_ink()->void:
 	if not is_instance_valid(_spoken) or not _spoken.is_inside_tree():return
@@ -93,7 +100,6 @@ func _fit_counter_ink()->void:
 	# compact windows. Longer passages retain the paper's normal page scroll.
 	var points:=maxi(base,ceili(20.0/clampf(fit,.57,1.0)))
 	_spoken.add_theme_font_size_override("normal_font_size",points)
-	if _spoken.visible_characters<0:_sync_spoken_input.call_deferred(_spoken)
 
 func _replace_ink(speaker:String, line:String, instant:bool)->void:
 	_speaker=Cast.speaker_name(speaker,locale)
@@ -461,7 +467,8 @@ func _align_paper_controls()->void:
 func _focus_paper() -> void:
 	var items:Array=[]
 	for child in get_children():
-		if child is Button and child.focus_mode!=Control.FOCUS_NONE:items.append(child)
+		if child is Button and child.visible and not child.disabled and child.focus_mode!=Control.FOCUS_NONE:
+			items.append(child)
 	for i:int in items.size():
 		items[i].focus_next=items[i].get_path_to(items[(i+1)%items.size()])
 		items[i].focus_previous=items[i].get_path_to(items[(i-1+items.size())%items.size()])
@@ -534,13 +541,14 @@ func _process(delta:float) -> void:
 	while visible_count < _reveal_at.size() and _reveal_at[visible_count] <= _reveal:
 		visible_count += 1
 	_spoken.visible_characters = -1 if visible_count == _reveal_at.size() else visible_count
-func _sync_spoken_input(spoken:RichTextLabel) -> void:
+func _sync_spoken_input(spoken:RichTextLabel,progress:=0.0) -> void:
 	if not is_inside_tree():return
 	var tree:=get_tree()
 	await tree.process_frame
 	if not is_instance_valid(spoken) or spoken!=_spoken or _showing_choices:return
 	spoken.scroll_active=float(spoken.get_content_height())>spoken.size.y
-	spoken.scroll_to_line(0)
+	var bar:=spoken.get_v_scroll_bar()
+	bar.value=maxf(0.0,bar.max_value-bar.page)*progress if spoken.scroll_active else 0.0
 	# Short passages turn like a paper page. Longer passages keep native scrolling.
 	var reading_area:=get_node("ReadDialogue") as Button
 	reading_area.position=spoken.position
@@ -570,6 +578,16 @@ static func paper_button(parent:Control,text:String,rect:Rect2) -> Button:
 	UI.place(button,parent,rect)
 	UI.NavigationMark.caption(button,text)
 	return button
+func scroll_passage(direction:int)->bool:
+	if not is_instance_valid(_spoken) or not _spoken.scroll_active:return false
+	var scroll:=_spoken.get_v_scroll_bar()
+	var bottom:=maxf(0.0,scroll.max_value-scroll.page)
+	if direction>0 and scroll.value>=bottom-1 or direction<0 and scroll.value<=1:return false
+	# Keep one line in common in both directions.
+	var overlap:=_spoken.get_theme_font_size("normal_font_size")+_spoken.get_theme_constant("line_separation")
+	scroll.value=clampf(scroll.value+direction*maxf(scroll.page-overlap,scroll.page*.5),0.0,bottom)
+	return true
+
 func _advance() -> void:
 	if _closing or _showing_choices:return
 	get_viewport().set_input_as_handled()
@@ -578,14 +596,7 @@ func _advance() -> void:
 		_spoken.visible_characters=-1
 		return
 	if _entering:return
-	if is_instance_valid(_spoken) and _spoken.scroll_active:
-		var scroll:=_spoken.get_v_scroll_bar()
-		var bottom:=scroll.max_value-scroll.page
-		if scroll.value<bottom-1:
-			# Leave the previous line in view so the reader can keep their place.
-			var overlap:=_spoken.get_theme_font_size("normal_font_size")+_spoken.get_theme_constant("line_separation")
-			scroll.value=minf(bottom,scroll.value+maxf(scroll.page-overlap,scroll.page*.5))
-			return
+	if scroll_passage(1):return
 	cue.emit("flip")
 	if _managed_session!=null:_advance_managed()
 	elif _choices.is_empty():_locked=true;advanced.emit()
@@ -599,8 +610,9 @@ func request_close() -> void:
 	if _closing:return
 	get_viewport().set_input_as_handled();cue.emit("paper");finish()
 func _input(event:InputEvent) -> void:
-	if not visible or _closing:return
+	if not is_visible_in_tree() or _closing:return
 	if event is InputEventKey and event.pressed and not event.echo:
+		if event.alt_pressed or event.ctrl_pressed or event.meta_pressed:return
 		if event.keycode==KEY_ESCAPE:request_close()
 		elif not _showing_choices and event.keycode in [KEY_SPACE,KEY_ENTER,KEY_KP_ENTER]:
 			# Keyboard activation belongs to the focused control. In particular,

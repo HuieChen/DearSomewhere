@@ -2009,22 +2009,28 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
         ask.text=question[int(dialogue.locale=="en")]
         UI.fit_action(ask,26,21)
         ask.visible=index==pages[dialogue.locale].size()-1
-        if ask.visible:
-            var next_button:Button=dialogue.get_node(dialogue.advance_name)
-            var back_button:Button=dialogue.get_node("CloseDialogue")
-            next_button.focus_next=next_button.get_path_to(ask)
-            ask.focus_previous=ask.get_path_to(next_button)
-            ask.focus_next=ask.get_path_to(back_button)
-            back_button.focus_previous=back_button.get_path_to(ask)
-    var previous_button:=Dialogue.paper_button(dialogue,"◀",Rect2(1060,818,68,48))
+    # The last line of ink and its scroll bar end at y=831. Keep the whole
+    # review target below them, clear of the printed arrow and optional reply.
+    var previous_button:=Dialogue.paper_button(dialogue,"",Rect2(972,833,114,43))
     previous_button.name="PreviousSpokenLine"
-    previous_button.add_theme_font_size_override("font_size",23)
+    previous_button.add_theme_font_size_override("font_size",25)
     previous_button.hide()
+    var folio:=UI.label(dialogue,"",Rect2(1094,833,107,43),24,Dialogue.WORDS)
+    folio.name="SpokenPageNumber"
+    folio.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+    folio.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+    folio.mouse_filter=Control.MOUSE_FILTER_IGNORE
     var review:=func(index:int):
+        var total:int=pages[dialogue.locale].size()
+        var en:bool=dialogue.locale=="en"
+        folio.visible=total>1
+        folio.text="%d / %d"%[index+1,total]
         previous_button.visible=index>0
-        previous_button.tooltip_text=host._tr("回看上一页","Previous page")
+        UI.NavigationMark.caption(previous_button,"◀ Back" if en else "◀ 回看",20)
+        previous_button.tooltip_text="Previous page · Page Up" if en else "上一页 · 向上翻页键"
         previous_button.accessibility_name=previous_button.tooltip_text
         update_question.call(index)
+        dialogue._focus_paper()
     var restore_page:=func(index:int):
         var entry:Dictionary=pages[dialogue.locale][index]
         cursor.group=entry.group
@@ -2033,13 +2039,14 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
         review.call(index)
         dialogue.direct_page(entry,host.sound,true)
         dialogue.set_line_immediately(entry.speaker,entry.text)
-        dialogue.get_node(dialogue.advance_name).grab_focus()
     previous_button.pressed.connect(func():
-        if dialogue._locked or dialogue._closing or dialogue._entering:return
-        restore_page.call(maxi(0,int(dialogue.get_meta("campaign_page"))-1)))
+        if not previous_button.visible or dialogue._locked or dialogue._closing or dialogue._entering:return
+        dialogue.cue.emit("flip")
+        restore_page.call(int(dialogue.get_meta("campaign_page"))-1))
     review.call(0)
     if is_instance_valid(ask):
-        ask.pressed.connect(func():previous_button.hide())
+        ask.pressed.connect(func():
+            if cursor.asked:review.call(0))
     dialogue.refresh_language=func():
         var localized:Array=pages[dialogue.locale]
         var index:int=0
