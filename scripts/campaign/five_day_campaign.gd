@@ -110,8 +110,8 @@ const ROUND_LEADS := {
         "社区中心平时接待街坊。我去值班台问问怎么传阅。","People come through the community center all day. I’ll ask at the desk about passing the letter around."],
     "rae:1": ["谁还记得周四那场演出？","Who remembers that Thursday concert?",
         "我带上节目单去观景台，问问那晚听歌的人。","I’ll take the programme to the lookout and ask about that night."],
-    "music_home:2": ["小浣熊这会儿在哪儿？","Where's Raccoon right now?",
-        "把贺卡带到树下棋摊，交给小浣熊。","Bring the card to Raccoon at the chess corner."]
+    "music_home:2": ["小浣熊 Siri 这会儿在哪儿？","Where’s Siri right now?",
+        "把贺卡带到树下棋摊，交给小浣熊 Siri。","Bring the card to Siri at the chess corner."]
 }
 # Earlier saves can contain a generic answer from these witnesses, before they had directions.
 const NEW_ANONYMOUS_WITNESSES := {"anonymous:1":"咸鱼","anonymous:2":"冥冥"}
@@ -428,7 +428,9 @@ func refresh_conversation_cues()->void:
 func refresh_street_residents()->void:
     if host.view!="world" or not is_instance_valid(host._street_road):return
     var visitor:Control=host._street_road.world.get_node_or_null("ChessVisitor")
-    if visitor!=null:visitor.refresh()
+    if visitor!=null:
+        visitor.refresh()
+        _sync_chess_siri()
     for child:Node in host._street_road.world.get_children():
         if not child.has_meta("campaign_resident") or not child is CanvasItem:continue
         var id:=str(child.get_meta("campaign_resident"))
@@ -813,6 +815,7 @@ func mount(spread_arrival:bool=false)->void:
     if is_instance_valid(supplied_actor) and (SuppliedCast.CHIBIS.has(str(current.get("speaker",""))) or current.get("speaker","") in ["Arthur","小浣熊"] or current.get("handoff_item","")=="bone"):
         target.position=supplied_actor.position
         target.size=supplied_actor.size
+        if supplied_actor.name=="RaccoonAtChess":_sync_chess_siri()
         target.text=""
         if current.get("speaker","")=="周晓六":
             _add_xiaoliu_bubble(target)
@@ -964,6 +967,23 @@ func refresh_stage_language()->void:
             var label:=_interaction_label(step)
             target.accessibility_name=label
             if not target.text.is_empty():target.text=label
+
+# Arthur's small drawing already includes Siri. Keep the card handoff
+# on the visible raccoon, including when the visitor changes during a visit.
+func _sync_chess_siri()->void:
+    var world:Control=host._street_road.world
+    var floor_siri:=world.get_node_or_null("RaccoonAtChess") as TextureRect
+    if floor_siri==null:return
+    var visitor=world.get_node_or_null("ChessVisitor")
+    var held:bool=visitor!=null and visitor.guest=="resident" and is_instance_valid(visitor.figure)
+    floor_siri.visible=not held
+    if not is_instance_valid(target) or supplied_actor!=floor_siri:return
+    var area:=floor_siri.get_rect()
+    if held:
+        var body:Rect2=visitor.figure.get_rect()
+        area=Rect2(visitor.position+body.position+body.size*Vector2(.28,.32),body.size*Vector2(.72,.35))
+    target.position=area.position
+    target.size=area.size
 
 func _mount_supplied_actor()->void:
     var current:Dictionary=journey.current_step()
@@ -1402,7 +1422,7 @@ func _present_letter(current:Dictionary,other_person:String="")->void:
     var recipient_anchor:=Vector2(797,488)
     var actor:Control=host.resident_portrait(person)
     if not is_instance_valid(actor) and other_person.is_empty() and person in ["南星","小浣熊","镇长"] and is_instance_valid(supplied_actor):
-        actor=supplied_actor
+        actor=target if person=="小浣熊" and is_instance_valid(target) else supplied_actor
     if is_instance_valid(actor):
         var center:Vector2=root.get_global_transform_with_canvas().affine_inverse()*actor.get_global_transform_with_canvas()*(actor.size*Vector2(.52,.54))
         if Rect2(46,64,1508,762).has_point(center):recipient_anchor=center
@@ -1902,6 +1922,10 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
     if journey.token()==FoodStash.TOKEN:
         dialogue.speaker_portraits["小浣熊"]="chess_raccoon"
         dialogue.speaker_portraits["Raccoon"]="chess_raccoon"
+        if host.view=="world":
+            var visitor=host._street_road.world.get_node_or_null("ChessVisitor")
+            if visitor!=null and visitor.guest=="resident":
+                dialogue.siri_holder=visitor.figure
     var first:Dictionary=pages[dialogue.locale][0]
     var portrait:String=str(portraits.get(current.speaker,SuppliedCast.portrait_key(str(current.speaker))))
     if current.speaker=="小浣熊":portrait=""
