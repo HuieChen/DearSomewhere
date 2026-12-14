@@ -84,7 +84,7 @@ func run() -> void:
     await slide_on_desk(stamp_from,stamp_to)
     verify(j.token()=="cici_forward:2","forwarded to the authored address")
     var notes:Array=host.campaign._observed_facts("cici_forward",en)
-    verify(notes.any(func(line:String):return "Ref. 47" in line or "47 号从" in line),"the confirmed dates enter Anne’s field notes")
+    verify(notes.any(func(line:String):return ("Ref. 47" in line or "47 号" in line) and "9" in line and "16" in line and "12" in line),"the confirmed dates enter Anne’s field notes")
     var preview := Control.new()
     root.add_child(preview)
     host.campaign.place_carried_exterior(preview,"cici_forward",Rect2(40,70,445,242))

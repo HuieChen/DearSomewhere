@@ -163,7 +163,7 @@ class InkPen extends Button:
             elif pressing:
                 pressing=false
                 if not Rect2(Vector2.ZERO,size).has_point(event.position):
-                    var tip:=global_position+event.position
+                    var tip:Vector2=global_position+event.position
                     put_back()
                     for line in lines:
                         if line.get_global_rect().has_point(tip):
