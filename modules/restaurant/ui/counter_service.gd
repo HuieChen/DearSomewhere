@@ -20,6 +20,7 @@ var _arrival := 0.0
 var _pour_id := ""
 var _water_left := 0.0
 var _spices: Dictionary = {}
+var _pan_poses: Dictionary = {}
 
 func _ready() -> void:
 	name = "CounterService"
@@ -165,7 +166,17 @@ func resume() -> void:
 	elif phase == "plate":
 		if w.plated:
 			game._return_broth_to_pan()
-			w.return_to_pan()
+			# Keep the food, its thermal history and its place without another drop.
+			for body in w._foods.get_children():
+				if not body.get_meta("plated",false) or not _pan_poses.has(body.get_instance_id()): continue
+				body.transform = _pan_poses[body.get_instance_id()]
+				body.linear_velocity = Vector2.ZERO
+				body.angular_velocity = 0.0
+				body.set_meta("container_location","pan")
+				body.set_meta("plated",false)
+				body.reset_physics_interpolation()
+			w._update_plated_flag()
+			_pan_poses.clear()
 		pan()
 		return
 	elif phase == "board":
@@ -242,11 +253,14 @@ func dish() -> void:
 	game._show_plating()
 	var all_food: Array = []
 	for b in game.world._foods.get_children():
-		if b.get_meta("enrolled",false) and not b.is_queued_for_deletion(): all_food.append(b)
+		if b.get_meta("enrolled",false) and not b.is_queued_for_deletion():
+			_pan_poses[b.get_instance_id()] = b.transform
+			all_food.append(b)
 	if not all_food.is_empty(): game._plate_bodies(all_food)
 
 func served(result:Dictionary) -> void:
 	phase = "feedback"
+	_pan_poses.clear()
 	front.show()
 	start.hide()
 	repeat.hide()

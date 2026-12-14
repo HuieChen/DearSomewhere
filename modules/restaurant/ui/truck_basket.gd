@@ -130,7 +130,7 @@ func _draw() -> void:
 	var room := Art.texture("room")
 	var unit := room.get_size()/Vector2(1600,900)
 	# A continuous section of the existing counter grain, at its own aspect.
-	var wood := Rect2(Vector2(960,704)*unit,Vector2(100,150)*unit)
+	var wood := Rect2(Vector2(960,682)*unit,Vector2(82,123)*unit)
 	draw_texture_rect_region(room,Rect2(0,0,600,900),wood)
 	if tab==0:
 		var fridge := Art.texture("fridge_open")

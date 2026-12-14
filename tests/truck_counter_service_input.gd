@@ -274,6 +274,7 @@ func visit(day:int,place:String,minute:int)->void:
 		key(KEY_ESCAPE)
 		if not await wait_stage(flow,"pan"):return
 		verify(not w.plated and not game.session.dish.is_empty(),"return to pan")
+		for part in batch:verify(w.pan.contains_food(part) and part.get_meta("enrolled",false),"return does not relaunch food")
 		await create_timer(.54).timeout
 		await click(flow.plate,view)
 		if not await wait_stage(flow,"plate"):return
