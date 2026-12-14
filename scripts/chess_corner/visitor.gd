@@ -92,7 +92,15 @@ func _dialogue(choosing:bool,page:=0) -> void:
 	var dog_story:=guest=="南星" and not choosing
 	if not dog_story or page==2:
 		for id:String in ids:
-			options.append({"id":id,"text":_words("favorite" if likes_gomoku and id=="gomoku" else id)})
+			var words:=_words("favorite" if likes_gomoku and id=="gomoku" else id)
+			if choosing:
+				var previous:=_saved_game(id)
+				if not previous.get("moves",[]).is_empty() and not previous.get("finished",false):
+					var title:Array=Table.NAMES[Table.GAMES.find(id)]
+					var label:String=host._tr(title[0],title[1])
+					# Older records store moves but no outcome. They can also be finished games.
+					words=host._tr("接着下%s","Continue %s")%label if previous.has("finished") else host._tr("上次的%s","Last game of %s")%label
+			options.append({"id":id,"text":words})
 	var d:=new_dialogue(host,"ChessInvitation")
 	d.track_scene_actors(host.walker, figure)
 	var who:="Anne" if choosing or (dog_story and page==1) else guest_name()
@@ -134,7 +142,7 @@ func _words(key:String) -> String:
 	var pair:Array=Words.LINES[key]
 	return host._tr(pair[0],pair[1])
 
-func _sit(mode:String) -> void:
+func _saved_game(mode:String) -> Dictionary:
 	var key:=guest+"/"+mode
 	var records:Dictionary=host.campaign.journey.state.get("chess_corner",{}) if host.campaign.active() else host.corner_practice
 	var stored:Dictionary=records.get(key,{})
@@ -144,6 +152,11 @@ func _sit(mode:String) -> void:
 			var chain:Array=[]
 			for row:Array in old:chain.append(int(row[1])*9+int(row[0]))
 			stored={"size":9,"moves":chain}
+	return stored
+
+func _sit(mode:String) -> void:
+	var key:=guest+"/"+mode
+	var stored:=_saved_game(mode)
 	var root:Control=host._overlay(true,.39,false)
 	root.name="ChessTable"
 	var table:=Table.new()

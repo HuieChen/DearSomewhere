@@ -1,6 +1,7 @@
 extends RefCounted
 ## Separate back/content/front passes, all in the same table coordinate system.
 const UI = preload("res://scripts/ui/paper_ui.gd")
+const Bitmap=preload("res://scripts/rebuild/authored_bitmap.gd")
 const PAPER=Color("eee8d8")
 const INK=Color("343a39")
 const SHELF_SPINE:=Rect2(446,380,14,121)
@@ -164,14 +165,7 @@ static func serial_label(c: CanvasItem, center: Vector2, serial: int) -> void:
 	words(c,center+Vector2(-51,4),"LOCAL-%04d"%serial,13)
 
 static func paint(c: Control) -> void:
-	c.draw_rect(Rect2(Vector2.ZERO,c.size),Color(.21,.14,.17,.35))
-	var edge:=PackedVector2Array([Vector2(67,322),Vector2(1008,324),Vector2(1126,878),Vector2(-30,877)])
-	c.draw_colored_polygon(edge,Color("bf9479"))
-	c.draw_colored_polygon(PackedVector2Array([edge[3],edge[2],Vector2(1126,901),Vector2(-30,901)]),Color("956c56"))
-	for y in [345.0, 479.0, 664.0, 839.0]:
-		var inset:=lerpf(67,-30,(y-322.0)/556.0)+20.0
-		var end:=lerpf(1008,1126,(y-322.0)/556.0)-25.0
-		c.draw_polyline(PackedVector2Array([Vector2(inset,y+3),Vector2((inset+end)*.48,y),Vector2(end,y+2)]),Color(.43,.23,.16,.13),1.7,true)
+	c.draw_texture_rect(Bitmap.texture("res://assets/record_craft_20261215/worktop.png"),Rect2(Vector2.ZERO,c.size),false)
 	if c.step==0:
 		var note:=Rect2(126,370,758,395)
 		shadow(c,note)
@@ -179,14 +173,14 @@ static func paint(c: Control) -> void:
 		grain.size.x = grain.size.y * note.size.aspect()
 		grain.position.x = UI.NOTEBOOK_GRAIN.get_center().x - grain.size.x * .5
 		c.draw_texture_rect_region(UI.NOTEBOOK_PAPER,note,grain,Color("fff6e5"))
-		preload("res://scripts/ui/paper_fibre.gd").rect(c,note)
+		c.draw_texture_rect(preload("res://scripts/ui/paper_fibre.gd").MASK,note,false,Color(1,1,1,.10))
 		c.draw_colored_polygon(PackedVector2Array([Vector2(390,358),Vector2(593,356),Vector2(596,384),Vector2(388,382)]),Color("c6b77f",.75))
 		words(c,Vector2(170,420),c.room.studio.t("留给这段声音的话","A note for this recording"),26)
 		return
 	if c.step==1:
 		return
 	var left:=Vector2(320,505); var right:=Vector2(760,505)
-	var moving: Vector2=(c.drag_position if c.dragging else c.source_rect().get_center())-Vector2(0,125)
+	var moving: Vector2=(c.drag_position if c.dragging or c.returning else c.source_rect().get_center())-Vector2(0,125)
 	var origin: Vector2=c.action_origin-Vector2(0,125)
 	if c.locked:
 		if c.step in [5,7]:
@@ -197,10 +191,7 @@ static func paint(c: Control) -> void:
 	c.draw_set_transform(Vector2(0,125))
 	match c.step:
 		2:
-			c.draw_rect(Rect2(180,366,460,120),Color("53645d"))
-			c.draw_rect(Rect2(206,465,405,14),Color("202e29"))
-			c.draw_circle(Vector2(576,416),23,Color("b4ca8d"))
-			words(c,Vector2(220,414),c.room.studio.t("印制封套","Jacket press"),23,Color("f5ecdb"))
+			printer(c)
 			if c.locked:
 				var h: float=228*c.progress
 				c.draw_rect(Rect2(260,479,250,h),PAPER)
@@ -215,22 +206,24 @@ static func paint(c: Control) -> void:
 			label(c,moving)
 			words(c,Vector2(204,665),c.room.studio.t("B 面已经放好","Side B is in place"),16)
 		4:
-			c.draw_rect(Rect2(225,354,645,322),Color("65746d"))
-			c.draw_rect(Rect2(269,583,470,54),Color("3a4b45"))
+			press_body(c,Rect2(185,280,650,345))
 			var center:=Vector2(510,522)
-			c.draw_circle(center,124,Color("939e95"))
-			if c.progress>.38: disc(c,center,false)
-			else: c.draw_circle(center,64,Color("151c19")); label(c,center)
+			c.draw_set_transform(center+Vector2(0,125),0,Vector2(1,.32))
+			c.draw_circle(Vector2.ZERO,124,Color("939e95"))
+			if c.progress>.70:disc(c,Vector2.ZERO,false)
+			else:
+				c.draw_circle(Vector2.ZERO,64,Color("151c19"))
+				label(c,Vector2.ZERO)
+			c.draw_set_transform(Vector2(0,125))
 			var lid: float=384.0+sin(c.progress*PI)*118
 			c.draw_rect(Rect2(370,lid,282,32),Color("adb9b3"))
 			c.draw_line(Vector2(511,354),Vector2(511,lid),Color("d0d8d0"),20)
-			var pull: float=c.lever_pull if not c.locked else 120.0
-			c.draw_line(Vector2(744,450),Vector2(813,388+pull),Color("34443b"),10)
-			c.draw_circle(Vector2(813,388+pull),22,Color("a4523b"))
+			var pivot:Vector2=c.LEVER_PIVOT-Vector2(0,125)
+			var knob:Vector2=c.lever_knob()-Vector2(0,125)
+			c.draw_line(pivot,knob,Color("34443b"),10,true)
+			c.draw_circle(knob,22,Color("a4523b"))
 			if not c.locked:
-				c.draw_line(Vector2(858,400),Vector2(858,535),Color("eadfc6"),2)
-				c.draw_line(Vector2(850,526),Vector2(858,535),Color("eadfc6"),2)
-				c.draw_line(Vector2(866,526),Vector2(858,535),Color("eadfc6"),2)
+				c.draw_arc(pivot,166,-1.1,.18,32,Color("eadfc6",.65),1.5,true)
 				words(c,Vector2(640,657),c.room.studio.t("拉住把手","Pull and hold"),16,Color("fff6dd"))
 		5:
 			paper_back(c,right); disc(c,moving); paper_front(c,right)
@@ -268,14 +261,25 @@ static func paint(c: Control) -> void:
 					packed(c,Vector2.ZERO,c.texture,c.serial,true)
 					c.draw_set_transform(Vector2(0,125))
 	c.draw_set_transform(Vector2.ZERO)
-	# The sidebar explains construction while keeping the work surface unobstructed.
-	var notes: Array = ["","","先制作印刷封套。\n唱片与包装分别加工。","标签不是贴纸。\n纸标签随 PVC 一起压制。","母版刻录、电铸制成的\n压模已经装入机器。\n冷却后修边，检查唱片。","只握边缘与标签区。\n唱片音槽面不接触手指。","纸内袋保护音槽；\n硬纸封套保护整体。","外袋有独立的透明前片、\n背片、焊缝与翻盖。\n封面在塑料膜下面。","本店使用可重复封口外袋。\n收好翻盖，轻轻抹平。","作品编号与封面分离，\n贴在透明保护袋上。","音频、封面和包装信息\n一起保存在本地唱片架。","唱片已入库。"]
-	if c.assisted and c.room.studio.locale=="zh":
-		var note:=Rect2(1110,367,409,222)
-		shadow(c,note)
-		c.draw_rect(note,Color("f4e6ca"))
-		words(c,Vector2(1140,409),"12-inch / 33⅓ RPM",25)
-		words(c,Vector2(1140,441),"180 g · 黑胶 · 单张封套",18)
-		var y:=487
-		for line in str(notes[c.step]).split("\n"):
-			words(c,Vector2(1140,y),line,18); y+=28
+	if c.step>=2 and c.step<=10:
+		var action:String=c.room.studio.t(
+			["","","印制封套","放好标签","压片","装入内袋","套上封套","装进保护袋","合上袋口","贴上编号","唱片入架"][c.step],
+			["","","Print the jacket","Set the label","Press the record","Inner sleeve","Printed jacket","Protective sleeve","Fold the flap","Number the record","File the record"][c.step])
+		c.draw_rect(Rect2(1093,365,420,168),Color(0.2,0.13,0.1,.15))
+		c.draw_rect(Rect2(1090,360,420,168),Color("efe3c9"))
+		c.draw_texture_rect(preload("res://scripts/ui/paper_fibre.gd").MASK,Rect2(1090,360,420,168),false,Color(1,1,1,.12))
+		words(c,Vector2(1120,405),action,23,INK)
+		words(c,Vector2(1120,445),fitted(c,c.title_input.text,21,350),21,INK)
+		words(c,Vector2(1120,486),"33⅓ RPM   ·   %02d:%02d"%[int(c.audio.get_length())/60,int(c.audio.get_length())%60],17,Color("76614d"))
+
+static func press_body(c:CanvasItem,rect:Rect2)->void:
+	var art:=Bitmap.texture("res://assets/record_craft_20261215/press_body.png")
+	# Render the actual frame parts, leaving its central opening fully clear.
+	var full:=Vector2(1774,887)
+	for region in [Rect2(182,31,1408,150),Rect2(120,181,290,375),Rect2(1378,181,276,375),Rect2(28,556,1718,315)]:
+		var destination:=Rect2(rect.position+region.position/full*rect.size,region.size/full*rect.size)
+		c.draw_texture_rect_region(art,destination,region)
+
+static func printer(c:CanvasItem)->void:
+	var art:=Bitmap.texture("res://assets/record_craft_20261215/jacket_printer.png")
+	c.draw_texture_rect_region(art,Rect2(180,351,460,150),Rect2(30,92,2114,584))
