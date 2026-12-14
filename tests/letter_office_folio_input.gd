@@ -84,6 +84,12 @@ func run()->void:
 			await click(toggle.get_global_rect().get_center())
 			check(guide.visible,key+" recall guide")
 			if day==1:
+				for sheet:Dictionary in desk.stocks:
+					if sheet.id not in ["receipt","train","mic","record","literature"]:continue
+					var note:String=folio.Text.show(sheet.body)
+					var fields:PackedStringArray=folio._caption_lines(note,16)
+					check(fields.size()<=2 and "  ·  ".join(fields)=="  ·  ".join(note.split("\n",false)),key+" intact fields on "+sheet.id)
+					for row in fields:check(folio.FONT.get_string_size(row,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x<=416,key+" caption width "+sheet.id)
 				await click(desk.ui.get_node("DeskTape").get_global_rect().get_center())
 				check(not desk.status.text.is_empty(),key+" touching the tape reveals its own hint")
 				desk.tape_work.cancel()

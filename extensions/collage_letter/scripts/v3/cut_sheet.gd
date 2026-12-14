@@ -104,9 +104,12 @@ func _folio_heading(title:String)->void:
  var note:="  ·  ".join(source.split("\n",false))
  var small:=19
  while small>16 and FONT.get_string_size(note,HORIZONTAL_ALIGNMENT_LEFT,-1,small).x>416:small-=1
- if FONT.get_string_size(note,HORIZONTAL_ALIGNMENT_LEFT,-1,small).x>416:
-  note="\n".join(_caption_lines(source,small))
-  draw_multiline_string(FONT,Vector2(33,62),note,HORIZONTAL_ALIGNMENT_LEFT,416,small,TextServer.BREAK_MANDATORY|TextServer.BREAK_WORD_BOUND,Color("6c513e"),2)
+ if source.contains("\n") and FONT.get_string_size(note,HORIZONTAL_ALIGNMENT_LEFT,-1,small).x>416:
+  var lines:=_caption_lines(source,small)
+  for i in lines.size():
+   draw_string(FONT,Vector2(33,61+20*i),lines[i],HORIZONTAL_ALIGNMENT_LEFT,416,small,Color("6c513e"))
+ elif FONT.get_string_size(note,HORIZONTAL_ALIGNMENT_LEFT,-1,small).x>416:
+  draw_multiline_string(FONT,Vector2(33,61),note,HORIZONTAL_ALIGNMENT_LEFT,416,small,TextServer.BREAK_MANDATORY|TextServer.BREAK_WORD_BOUND,Color("6c513e"),2)
  else:draw_string(FONT,Vector2(33,70),note,HORIZONTAL_ALIGNMENT_LEFT,416,small,Color("6c513e"))
  draw_line(Vector2(29,89),Vector2(523,89),Color("b59566a6"),1.3,true)
  draw_line(Vector2(29,89),Vector2(86,89),Ink.RED,3,true)
@@ -159,7 +162,7 @@ func _draw() -> void:
    var word=Text.show(str(data.cuts[i].word))
    var face=CutStyle.font_for(appearance)
    var fs=43 if inline_folio else 27
-   while fs>16 and face.get_string_size(word,HORIZONTAL_ALIGNMENT_LEFT,-1,fs).x>r.size.x-28:fs-=1
+   while fs>13 and face.get_string_size(word,HORIZONTAL_ALIGNMENT_LEFT,-1,fs).x>r.size.x-28:fs-=1
    var stock:=r.grow(-6)
    if inline_folio:
     var angle:float=[-.027,.016,.014,-.031,-.017,.026][i%6]
