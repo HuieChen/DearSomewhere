@@ -71,6 +71,9 @@ func visit(day:int,place:String,minute:int) -> void:
 	check_art()
 	var i := 0
 	for id: String in OBJECTS:
+		if id == "perfume":
+			verify(game.world.get_dispense_mode(game._definition(id)) == "pour" and not basket.slots.has_node(id), "a pour bottle stays out of the dry basket")
+			continue
 		var button := basket.slots.get_node_or_null(id) as Button
 		if not verify(is_instance_valid(button), "visible on shelf " + id): return
 		verify(button.get_node("Art").texture == Pictures.food(id), "shelf uses prepared " + id)
@@ -79,12 +82,12 @@ func visit(day:int,place:String,minute:int) -> void:
 		if not verify(id in basket.selected, "pick " + id): return
 		verify(basket.slots.get_node(id+"/Art").texture == Pictures.food(id), "basket uses prepared " + id)
 		i += 1
-		if i == 3 or i == 6:
+		if i == 3 or i == 5:
 			await snap("basket-%s" % i)
 			for selected: String in basket.selected.duplicate():
 				await click(basket.slots.get_node(selected),view)
 				await create_timer(.15).timeout
-			verify(basket.selected.is_empty(), "put all three back")
+			verify(basket.selected.is_empty(), "restore the shelf")
 	var plate = game.world.plate
 	verify(plate.hits(plate.center) and not plate.hits(plate.hit_rect().position), "pick plate rim correctly")
 	key(KEY_ESCAPE)
@@ -98,3 +101,7 @@ func visit(day:int,place:String,minute:int) -> void:
 	await click(view.get_node("CloseCooking"))
 	await settle()
 	verify(host.view == "world" and not is_instance_valid(host.modal),"street restored")
+	var days := OS.get_environment("SHOP_QA_DAYS")
+	if day == (5 if days.is_empty() else int(days.right(1))):
+		host.sound.shutdown()
+		await create_timer(.45).timeout
