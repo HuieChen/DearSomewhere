@@ -47,6 +47,10 @@ var _hud_elapsed := 0.0
 var _fire_buttons: Dictionary = {}
 var _stove_knob: Control
 var pan_closeup: Control
+var board_closeup: Control
+var prep: Node
+var _board_stock := false
+var _previous_stock := {}
 var _pan_view_button: Button
 var _season_button: Button
 var _before_seasoning: Dictionary = {}
@@ -200,6 +204,19 @@ func _ready() -> void :
 		var spices := _dock_button(pan_closeup, _season_label(), _season_action, 194)
 		spices.name = "SeasonFromPan"
 		spices.position = Vector2(43,111)
+		board_closeup = preload("res://modules/restaurant/ui/board_closeup.gd").new()
+		board_closeup.game = self
+		layer.add_child(board_closeup)
+		layer.move_child(board_closeup,modal.get_index())
+		prep = preload("res://modules/restaurant/ui/prep_transfer.gd").new()
+		prep.game = self
+		prep.english = pan_closeup.english
+		add_child(prep)
+		prep.install(board_closeup)
+		prep.install(pan_closeup)
+		var board_btn := _dock_button(hud,"Chop" if pan_closeup.english else "案板切菜",_look_at_board,149,25)
+		board_btn.name = "LookAtBoard"
+		board_btn.position = Vector2(33,22)
 		world._backdrop.hide()
 		_order_paper.hide()
 		_started = true
@@ -280,6 +297,11 @@ func _process(delta: float) -> void :
 func _unhandled_input(event: InputEvent) -> void :
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.ctrl_pressed or event.alt_pressed or event.meta_pressed: return
+		if is_instance_valid(board_closeup) and board_closeup.visible and not modal.visible:
+			if event.keycode==KEY_V: prep.switch_view()
+			elif event.keycode==KEY_ESCAPE and not context.get("host_handles_escape",false): release_pointer_gesture()
+			get_viewport().set_input_as_handled()
+			return
 		if is_instance_valid(pan_closeup) and pan_closeup.visible:
 			if event.keycode in [KEY_ESCAPE, KEY_V] and not (event.keycode == KEY_ESCAPE and context.get("host_handles_escape",false)):
 				pan_closeup.leave()
@@ -312,8 +334,13 @@ func _unhandled_input(event: InputEvent) -> void :
 
 func release_pointer_gesture(keep_placement := false) -> bool:
 	if modal.visible: return false
+	if is_instance_valid(board_closeup) and board_closeup.visible:
+		if keep_placement: board_closeup.stop_gesture()
+		elif not prep.cancel(): board_closeup.leave()
+		return true
 	if is_instance_valid(pan_closeup) and pan_closeup.visible:
 		if keep_placement: pan_closeup.stop_gesture()
+		elif prep.cancel(): pan_closeup.stop_gesture()
 		else: pan_closeup.leave()
 		return true
 	if is_instance_valid(_truck_cleanup) and _truck_cleanup.cancel(): return true
@@ -629,6 +656,7 @@ func _row(parent: Node) -> HBoxContainer:
 	return row
 
 func _open_modal(kind: String, title: String, width: float = 800, translate_title := true) -> void :
+	if is_instance_valid(board_closeup) and board_closeup.visible: board_closeup.leave()
 	if is_instance_valid(pan_closeup) and pan_closeup.visible: pan_closeup.leave(true)
 	if is_instance_valid(_truck_cleanup): _truck_cleanup.cancel()
 	_clear_guest_conversation()
@@ -686,6 +714,11 @@ func _close_modal() -> void :
 		_pantry_category = _before_seasoning.category
 		_pantry_search = _before_seasoning.search
 		_before_seasoning.clear()
+	var resume_board := _board_stock and _modal_kind=="pantry"
+	if resume_board:
+		_board_stock = false
+		_pantry_category = _previous_stock.category
+		_pantry_search = _previous_stock.search
 	var return_to_note := _guest_note if _modal_kind == "guest_talk" else null
 	_guest_note = null
 	_clear_guest_conversation()
@@ -704,7 +737,8 @@ func _close_modal() -> void :
 	var browsing:bool = in_truck_room and (truck_room.station!="room" or truck_room.moving)
 	world.set_controls_enabled(not browsing, browsing)
 	if in_truck_room:
-		truck_room.introduce_storage()
+		if resume_board and not is_instance_valid(world._held): board_closeup.enter()
+		else: truck_room.introduce_storage()
 	_update_recipe_guide()
 	if is_instance_valid(return_to_note) and return_to_note.is_visible_in_tree() and return_to_note.focus_mode != Control.FOCUS_NONE:
 		return_to_note.grab_focus()
@@ -942,6 +976,14 @@ func _notify(message: String, while_held := false) -> void :
 		toast_time = 1.55 if truck else 4.2
 		_sync_footer()
 
+func _look_at_board() -> void:
+	if not is_instance_valid(board_closeup) or modal.visible or board_closeup.visible or pan_closeup.visible: return
+	if not world.controls_enabled or truck_room.moving or truck_room.station!="room": return
+	if world._knife_held or is_instance_valid(world._held) or world.has_active_utensil() or world.pan.active or world.lid.active or world.plate.active or world.pan.faucet_dragging:
+		_notify("Put down what you’re holding first." if pan_closeup.english else "先放下手里的东西。",true)
+		return
+	board_closeup.enter()
+
 func _look_in_pan() -> void:
 	if modal.visible or not is_instance_valid(pan_closeup) or pan_closeup.visible: return
 	var en: bool = context.get("locale","zh") == "en"
@@ -998,7 +1040,9 @@ func _interact(action: String, payload: String = "") -> void :
 			else:
 				session.set_heating( not session.heating)
 				_notify(session.last_notice)
-		"chop": _notify("食材放在菜板上，按住刀柄顺箭头压切；按 R 转刀横切成块。")
+		"chop":
+			if is_instance_valid(board_closeup): _look_at_board()
+			else: _notify("食材放在菜板上，按住刀柄顺箭头压切；按 R 转刀横切成块。")
 		"plate":
 			session.set_heating(false)
 			_show_plating()
@@ -1318,6 +1362,10 @@ func _definition(id: String) -> Dictionary:
 	return {}
 
 func _show_pantry() -> void :
+	if _board_stock:
+		_previous_stock = {"category":_pantry_category,"search":_pantry_search}
+		_pantry_category = "basic"
+		_pantry_search = ""
 	_open_modal("pantry", "食材架" if _before_seasoning.is_empty() else _season_label(), 1120)
 	var search: = LineEdit.new()
 	search.placeholder_text = _word("搜索食材，例如：番茄、虾、袜子…")
@@ -1353,6 +1401,7 @@ func _refresh_pantry() -> void :
 		child.queue_free()
 	var query := _pantry_search.strip_edges().to_lower()
 	for entry in session.active_ingredients():
+		if _board_stock and not world.get_dispense_mode(entry).is_empty(): continue
 		if _pantry_category != "all" and entry.get("category", "basic") != _pantry_category: continue
 		if not query.is_empty() and not str(entry.name).to_lower().contains(query) and not str(entry.id).contains(query): continue
 		var stocked := bool(_stock.get(str(entry.id), true))
@@ -1439,7 +1488,26 @@ func _take_ingredient(entry: Dictionary, press_position := Vector2.INF, source_v
 		if is_instance_valid(storage_display):
 			storage_display.reveal_ingredient(id)
 			storage_display.set_available(id, false)
+		var to_board := _board_stock and world.get_dispense_mode(entry).is_empty()
 		_close_modal()
+		if to_board:
+			var rect:Rect2 = world.cutting_board.rect()
+			var spot := rect.get_center()
+			var widest := -1.0
+			for offset in [0,-100,100,-53,53]:
+				var point:Vector2 = rect.get_center()+Vector2(offset,0)
+				var clearance := INF
+				for body in world._foods.get_children():
+					if prep.available(body): clearance = minf(clearance,point.distance_to(body.position))
+				if clearance>widest:
+					widest = clearance
+					spot = point
+			world._held.position = spot
+			world._held.linear_velocity = Vector2.ZERO
+			world._held.angular_velocity = 0
+			world.drop_held(false,false)
+			board_closeup.enter()
+			return
 		if not source_view.is_empty():
 			world.set_controls_enabled(true)
 		if press_position != Vector2.INF:

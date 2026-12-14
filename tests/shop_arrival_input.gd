@@ -197,6 +197,88 @@ func season_and_inspect(view:Control,day:int)->void:
 	await create_timer(.28).timeout
 	verify(not lens.visible and w.controls_enabled,"return to counter after coating and heating")
 
+func swipe(view:Control,points:Array) -> void:
+	var transform:Transform2D = view.container.get_global_transform_with_canvas()*view.viewport.get_final_transform()
+	for i in points.size():
+		var event:InputEventMouse
+		if i==0 or i==points.size()-1:
+			var press:=InputEventMouseButton.new()
+			press.button_index=MOUSE_BUTTON_LEFT
+			press.pressed=i==0
+			event=press
+		else: event=InputEventMouseMotion.new()
+		event.button_mask=0 if i==points.size()-1 else MOUSE_BUTTON_MASK_LEFT
+		event.position=transform*points[i]
+		event.global_position=event.position
+		root.push_input(event,true)
+		await process_frame
+
+func board_meal(view:Control,day:int) -> void:
+	var game = view.kitchen
+	var board = game.board_closeup
+	var pan = game.pan_closeup
+	var w = game.world
+	var id:String = ["","carrot","tomato","potato","onion","mushroom"][day]
+	var pan_at:Vector2 = w.pan.rigid.position
+	await click(game.hud.get_node("LookAtBoard"),view)
+	await create_timer(.28).timeout
+	if not verify(board.visible and not w.controls_enabled,"board has input exclusively"): return
+	await click(board.get_node("BoardStock"),view)
+	await create_timer(.24).timeout
+	var slot:Button=game._pantry_grid.get_node_or_null("Pantry_"+id)
+	if not verify(game.modal.visible and is_instance_valid(slot),"select board ingredient "+id): return
+	slot.get_parent().get_parent().ensure_control_visible(slot)
+	await process_frame
+	await click(slot,view)
+	await create_timer(.56).timeout
+	await snap("board")
+	if not verify(board.visible and board.faces.size()==1 and not w._held,"one live ingredient on the board"): return
+	var food:RigidBody2D=board.faces.values()[0].body
+	var mass:=food.mass
+	var c:Vector2=board.project(food.position)
+	var uid:String=food.get_meta("batch_uid")
+	var n:=1
+	if day!=3:
+		await swipe(view,[c+Vector2(0,-180),c+Vector2(0,-30),c])
+		await create_timer(.22).timeout
+		verify(board.faces.size()==1,"a short stroke does not cut")
+		await swipe(view,[c+Vector2(0,-191),c+Vector2(0,-76),c,c+Vector2(0,191)])
+		n=2
+		await create_timer(.52).timeout
+		await snap("cut")
+		if not verify(board.faces.size()==n,"slice into two pieces"):return
+		var bank:String = w.audio.chop_profile(food_definition(game,id))
+		verify(w.audio.effects[bank].stream!=null,"recorded cut "+bank)
+		print("CHOP ",id," ",bank," ",w.audio.effects[bank].pitch_scale)
+	var batch:Array=game.prep.batches()[uid]
+	var total:=0.
+	for item in batch: total+=item.mass
+	verify(absf(total-mass)<.00001,"cut conserves mass")
+	if day%2==1:
+		await click(board.get_node("SwapView"),view)
+		await create_timer(.24).timeout
+		verify(pan.visible and game.prep.batches().has(uid),"view switch preserves prep")
+		await click(pan.get_node("AddPrep"),view)
+	else: await click(board.get_node("AddPrep"),view)
+	await create_timer(1.42).timeout
+	if not verify(pan.visible and game.prep.batches().is_empty(),"all selected food leaves board"): return
+	await snap("added")
+	for part in batch:
+		verify(is_instance_valid(part) and part.get_meta("enrolled",false) and w.pan.contains_food(part),"same body in pan "+id)
+		verify(game.session.dish.filter(func(d):return d.get("physics_id")==part.get_instance_id()).size()==1,"no duplicate registration")
+	print("PREP ",id," parts=",n," landing=",w.audio.last_landing)
+	verify(w.audio.last_landing.begins_with(id+":"),"actual landing sound "+id)
+	await swipe(view,[pan.PARK,Vector2(427,409),Vector2(665,430),Vector2(753,431),Vector2(837,426),Vector2(860,423)])
+	await create_timer(.62).timeout
+	for part in batch: verify(w.pan.contains_food(part),"stir stays in pan")
+	verify(w.pan.rigid.position.distance_to(pan_at)<6.0,"no counter drift")
+	await click(pan.back,view)
+	await create_timer(.24).timeout
+	verify(w.controls_enabled and not board.visible and not pan.visible,"back to the working counter")
+
+func food_definition(game,id:String)->Dictionary:
+	return game._definition(id)
+
 func visit(day:int,place:String,minute:int)->void:
 	tag="%d-%s-%d"%[day,place,minute]
 	print("AT ",tag)
@@ -254,6 +336,8 @@ func visit(day:int,place:String,minute:int)->void:
 		verify(guest.material.get_shader_parameter("room_tint")==painting.material.get_shader_parameter("room_tint"),"guest and window use the same hour")
 		await snap("counter")
 		await season_and_inspect(view,day)
+		await board_meal(view,day)
+		if not issues.is_empty(): return
 		if day==1:
 			var soap:Control=room.buttons.soap_smooth
 			var ribbon:Control=room.buttons.confetti
