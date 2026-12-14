@@ -157,6 +157,8 @@ func run()->void:
     verify(j.state.flags.get("town_reply_photo","")==first and not node("TownReply").clip.visible,"failed replacement keeps both prints in place")
     var warning:=node("PhotoSaveProblem")
     verify(warning.is_visible_in_tree() and not warning.get_global_rect().intersects(node("TownReply").page.get_global_rect()),"failed save notice beside print leaves handwriting readable")
+    var ink:=node("PhotoSaveMessage")
+    verify(warning.get_global_rect().encloses(ink.get_global_rect()) and node("PinTownPrint").get_theme_font("font").get_string_size(ink.accessibility_name,HORIZONTAL_ALIGNMENT_LEFT,-1,20).x<=ink.size.x,"English text fits on the slip itself")
     await shot("try-again")
     j.path=save_path
     await carry_print(Vector2(999,478))
@@ -168,6 +170,7 @@ func run()->void:
     await settle(.65)
     var miniature:=node("PinnedPrint")
     await shot("small-wall")
+    host.preferences.set_value("language","zh")
     await click_at(miniature.get_global_transform()*Vector2(38,74))
     await settle(.6)
     verify(node("KeptLetterNext")!=null,"bottom of the pinned photo reopens its letter")
@@ -180,6 +183,10 @@ func run()->void:
     j.path=valid_path+"/no.json"
     await click("PinTownPrint")
     verify(j.state.flags.get("town_reply_photo","")==second and node("PinnedPrint")!=null,"failed write rolls back")
+    warning=node("PhotoSaveProblem")
+    ink=node("PhotoSaveMessage")
+    verify(warning.is_visible_in_tree() and warning.get_global_rect().encloses(ink.get_global_rect()) and ink.accessibility_name.begins_with("没存上") and node("PinTownPrint").get_theme_font("font").get_string_size(ink.accessibility_name,HORIZONTAL_ALIGNMENT_LEFT,-1,20).x<=ink.size.x,"Chinese unpin error fits on a new slip")
+    await shot("try-again-zh")
     j.path=valid_path
     await click("PinTownPrint")
     verify(not j.state.flags.has("town_reply_photo") and node("PinnedPrint")==null,"unpin")

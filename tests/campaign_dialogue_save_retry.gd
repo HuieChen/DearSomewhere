@@ -26,6 +26,9 @@ func _run()->void:
 		for briefing:bool in [false,true]:
 			await _attempt(language,briefing)
 	print("CAMPAIGN DIALOGUE SAVE RETRY: %d checks, %d failures"%[checks,failures.size()])
+	game.sound.shutdown()
+	var drain_until:=Time.get_ticks_msec()+1600
+	while game.sound.has_pending_playbacks() and Time.get_ticks_msec()<drain_until:await process_frame
 	game.queue_free();await process_frame;await process_frame
 	quit(0 if failures.is_empty() else 1)
 

@@ -157,15 +157,25 @@ func configure(game:Control,last_sheet:Control)->void:
     camera.expand_icon=true
     # Keep a rejected choice beside the print. It must never cover the
     # children's words or travel to another room with Anne.
-    problem=UI.paper_leaf(self,Rect2(2,-82,346,64))
+    problem=UI.paper_leaf(self,Rect2(34,-76,316,56))
     problem.name="PhotoSaveProblem"
-    var message:=UI.label(problem,host._tr("没存上，再试一次。","Couldn’t save. Try again."),Rect2(8,0,330,64),21,Color("844635"))
-    message.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-    message.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+    var ink:=Control.new()
+    ink.name="PhotoSaveMessage"
+    ink.mouse_filter=MOUSE_FILTER_IGNORE
+    ink.accessibility_name=host._tr("没存上，再试一次。","Couldn’t save. Try again.")
+    UI.place(ink,problem,Rect2(8,0,300,56))
+    ink.draw.connect(_draw_problem.bind(ink))
     problem.hide()
     camera.size.x=275
     camera.position.x=36
     visible=false
+
+func _draw_problem(ink:Control)->void:
+    var face:=action.get_theme_font("font")
+    var text:=ink.accessibility_name
+    var pt:=20
+    var baseline:=roundf((ink.size.y-face.get_height(pt))*.5+face.get_ascent(pt))
+    ink.draw_string(face,Vector2(0,baseline),text,HORIZONTAL_ALIGNMENT_CENTER,ink.size.x,pt,Color("753c2b"))
 
 func reveal(on_last_page:bool)->void:
     if holding and not on_last_page:_put_back(false)
