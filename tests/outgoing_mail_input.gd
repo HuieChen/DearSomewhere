@@ -159,6 +159,11 @@ func replay(id:String,index:int)->void:
     for action: String in step.actions:
         var task:String=host.campaign._task_summary()
         verify(node("LetterHandling").caption==task,"desk and slip agree before "+token+" "+action)
+        if id=="maya_private" and node("LetterHandling").postage:
+            var target:Rect2=node("SequenceTarget").get_rect()
+            for corner in node("LetterHandling").dock_quad:
+                verify(target.has_point(corner),"each printed corner is inside the stamp drop area")
+            await shot("maya-stamp-guide")
         if not await click("SequenceAction"):return
         if not await click("SequenceTarget"):return
         await settle(.57)
@@ -182,6 +187,15 @@ func replay(id:String,index:int)->void:
     var posting:String=host.campaign._task_summary()
     verify(inscription!=null and inscription.text in posting and node("LetterHandling").caption==posting,"the slip names the actual receiver "+token)
     verify(host.campaign.localized_error(unsent)==posting,"an unsent item names the same destination "+token)
+    if id=="maya_private":
+        var art:Control=node("LetterHandling").moving_art
+        var stock:=art.get_child(0) as Control
+        var ink:Rect2=stock.get_transform()*preload("res://scripts/campaign/authored_mail.gd").stock_bounds(stock)
+        var flap:=Rect2(ink.position+ink.size*Vector2(.2,.25),ink.size*Vector2(.76,.36))
+        var posted:=art.get_node("Postage_maya_private") as Polygon2D
+        for corner in posted.polygon:
+            verify(flap.has_point(corner),"book stamp stays inside the flap below the crane")
+        verify(posted.polygon[0].distance_to(posted.polygon[1])>.14*ink.size.x,"book stamp retains its printed size")
     await shot(id+"-ready")
     await click("SequenceTarget")
     verify(journey.token()==token,"empty tray does not send "+token)

@@ -295,7 +295,10 @@ func _handle(id: String, rect: Rect2, words: String) -> Button:
 func _mark_on(art:Control,role:String)->PackedVector2Array:
     if role in ["parcel","application_parcel"]:return Marks.on_carton(art.size,role=="parcel")
     var paper:=art.get_child(0) as Control
-    return Marks.on_paper(paper.get_transform()*Mail.stock_bounds(paper))
+    var printed:=paper.get_transform()*Mail.stock_bounds(paper)
+    # The paper crane extends 22% above the envelope. Keep the whole stamp
+    # between the upper edge of the flap and the crease, also while held.
+    return Marks.on_paper(printed,.42 if role=="thanks_closed" else .24)
 
 func _pose_mark(fraction:float)->void:
     var quad:=PackedVector2Array()

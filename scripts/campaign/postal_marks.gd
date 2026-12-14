@@ -41,7 +41,7 @@ static func on_carton(area:Vector2,wide:bool)->PackedVector2Array:
         quad.append(offset+high.lerp(low,uv.y)*fit)
     return quad
 
-static func on_paper(paper:Rect2)->PackedVector2Array:
+static func on_paper(paper:Rect2,center_y:float)->PackedVector2Array:
     var h:=minf(paper.size.x*.159,paper.size.y*.30)
-    var center:=paper.position+paper.size*Vector2(.795,.24)
+    var center:=paper.position+paper.size*Vector2(.795,center_y)
     return corners(Rect2(center-Vector2.ONE*h*.5,Vector2.ONE*h))
