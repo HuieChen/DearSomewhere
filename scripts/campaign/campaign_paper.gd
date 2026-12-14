@@ -2089,7 +2089,10 @@ func _select_piece(id: String) -> void:
     pointer_placement = not keyboard_packing
     if event_id=="portfolio" and finish_button.disabled:
         var hint:=area.get_node_or_null("PackingHint") as Label
-        if hint:hint.text=_application_hint()
+        # Catching the same sheet on the rebound must not erase why it bounced.
+        if hint and hint.get_meta("rejected_piece","")!=id:
+            hint.set_meta("rejected_piece","")
+            hint.text=_application_hint()
     var rotate:=area.get_node_or_null("PackRotate") as Button
     if rotate:rotate.show()
     for key: String in pieces:
@@ -2250,7 +2253,9 @@ func _set_piece(pos: Array, on_tray := false) -> void:
             if last_save_notice.is_empty():notice.text=""
             _build()
             var hint:=area.get_node_or_null("PackingHint") as Label
-            if hint!=null:hint.text=controller.localized_error(error)
+            if hint!=null:
+                hint.set_meta("rejected_piece",selected_item)
+                hint.text=controller.localized_error(error)
             if carried:sound.play("paper",-6.0)
             var returned:Control=pieces[selected_item]
             var rest:=returned.position

@@ -64,5 +64,62 @@ func run()->void:
             host._close()
             await process_frame
     verify(days.size()==5,"one interactive hint per day, including the forwarding label on day three")
+    await check_resume_cues(fresh)
+    host._close()
+    await wait_ready()
+    host.sound.shutdown()
+    var deadline:=Time.get_ticks_msec()+1500
+    while host.sound.has_pending_playbacks() and Time.get_ticks_msec()<deadline:
+        await process_frame
+    verify(not host.sound.has_pending_playbacks(),"task slip audio retired before teardown")
+    host.queue_free()
+    await process_frame
+    await process_frame
     print("DIRECTIONS ",days," checks ",checks," errors ",errors)
     quit(0 if errors.is_empty() else 1)
+
+func check_resume_cues(fresh:Dictionary)->void:
+    var c=host.campaign
+    var j=c.journey
+    var closed:={"card_listened":true,"unfolded":false,"seen":[]}
+    for brief:bool in [false,true]:
+        verify(c._resume_inspection("music_home:1",closed,brief)==host._tr("重新打开贺卡","Reopen the card"),"no silent holes on the closed card")
+        for slip:String in ["mailroom","unclaimed"]:
+            var wrong:={"seen":[0,1],"return_disposition":slip}
+            var correction:String=c._resume_inspection("returned_mayor:0",wrong,brief)
+            verify(host._tr("爪印","paw print") in correction,"mistaken filing sends the player back to the print")
+    j.state=fresh.duplicate(true)
+    j.state.day=3
+    j.state.briefings={"3":true}
+    j.state.selected="cici_forward"
+    j.state.events.cici_forward.step=1
+    j.state.events.cici_forward.collected=true
+    for dependency:String in j.event("cici_forward").get("after",[]):
+        j.state.events[dependency].done=true
+    if not verify(j.token()=="cici_forward:1","forwarding register is current"):return
+    c._open_paper(j.current_step())
+    await settle(.5)
+    if not await click("PeelStub"):return
+    var instruction:=node("ForwardingInstructions") as Label
+    if not verify(is_instance_valid(instruction),"forwarding instruction on the paper"):return
+    for line:String in instruction.text.split("\n"):
+        var width:=instruction.get_theme_font("font").get_string_size(line,HORIZONTAL_ALIGNMENT_LEFT,-1,instruction.get_theme_font_size("font_size")).x
+        verify(width<=instruction.size.x,"docket ink fits the paper")
+    await shot("forward-peel")
+    await key(KEY_ESCAPE)
+    await wait_ready()
+    j.state=fresh.duplicate(true)
+    j.state.day=5
+    j.state.selected="somewhere"
+    j.state.briefings={"5":true}
+    for dependency:String in j.event("somewhere").get("after",[]):
+        j.state.events[dependency].done=true
+    host._post_office_room(1)
+    await wait_ready()
+    if not verify(j.token()=="somewhere:0" and host.post_office_room_index==1,"final letter in workroom"):return
+    verify(host._tr("分信格","sorting tray") in c._task_summary(),"the window chair is for the independent workshop")
+    await shot("final-tray")
+    if not await click("OpenPostalDesk"):return
+    await wait_ready()
+    verify(node("LetterText")!=null and node("CreativeWorkshop")==null,"the suggested tray reaches the story letter")
+    await shot("final-writing")

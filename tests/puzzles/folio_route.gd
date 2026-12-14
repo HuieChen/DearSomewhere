@@ -32,7 +32,7 @@ func check_inserts()->void:
 func run_campaign()->void:
     var args:=OS.get_cmdline_user_args()
     continuous="--qa-v5" in args
-    _lang="en" if "--english" in args or "--qa-language=en" in args else "zh"
+    _lang="en" if "--qa-language=en" in args else "zh"
     await super.run()
 
 func run()->void:
@@ -228,6 +228,7 @@ func solve_insert(token:String)->bool:
         verify(host.modal.answer.get("case_verified",false) and host.modal.answer.get("case_assisted",false),"assisted route "+code)
         root.size=origin
         await key(KEY_ESCAPE)
+        if continuous:return verify(node("EvidenceFolio")==null and node("CampaignPaper")!=null,"assistance returns to the original letter "+code)
         await key(KEY_ESCAPE)
         await wait_ready()
         return true

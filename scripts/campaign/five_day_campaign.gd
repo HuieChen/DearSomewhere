@@ -80,34 +80,34 @@ const ROUND_LEADS := {
     "cici_forward:2": ["新门牌贴好了。上次见她，是在等南星按爪印的时候。","The new address is on. I last saw her while I was waiting for Star South’s paw print.",
         "社区中心的值班台旁边，南星一听见纸袋响就抬头。","Star South perks up at the rustle of a paper bag by the community center duty desk."],
     "mayor:1": ["哪儿有「社区值班」的柜台？","Where is the community duty desk?",
-        "戳上写着「社区值班」。我去社区中心找值班的人认一认。","The stamp says “community duty.” I’ll try the desk at the community center."],
-    "offer:1": ["谁认得右下角那支笔？","Who knows that little drawing of a pencil?",
-        "先去餐车问问。等餐的人来来往往，也许有人见过这张单子。","I’ll take the flyer to the food truck. Someone in the lunch queue might have seen it."],
+        "值班台在社区中心。","The duty desk is at the community centre."],
+    "offer:1": ["谁认得右下角那支笔？","Who might recognise the pen in the corner?",
+        "拿红纸去餐车，问问咸鱼。","Show the red flyer to Xianyu at the food truck."],
     "returned_mayor:1": ["这枚爪印，昨天在哪儿签过？","Where did I see this paw print yesterday?",
-        "昨天那张回执也是爪印。我带退件回社区中心问问。","Yesterday’s receipt had a paw print too. I’ll take the returned letter back to the community center."],
+        "就在社区中心，昨天签收的地方。","At the community centre, where the letter was signed for."],
     "cat_letter:1": ["蜡上粘着短毛。谁家养猫？","Fur caught in the wax. Who has a cat at home?",
-        "我去海阶居民楼问问。住在那里的孩子也许认得这枚猫爪。","I’ll try the seaside residences. One of the children there might know the paw mark."],
+        "拿给海阶居民楼的孩子认认。","Try the children at the Sea Steps flats."],
     "food_application:1": ["菜单只剩一角。谁认得它？","Who would recognise this scrap of menu?",
-        "地址那半边没了。我把剩下的菜单带到集市去认一认。","The address is torn off. I’ll take the scrap of menu to the market."],
+        "带着菜单去集市。","Take the menu to the market."],
     "war_letter:2": ["把信交给棋摊的 Arthur。","Take the letter to Arthur at the chess stall.",
         "树下的棋摊。","The chess stall under the tree."],
     "blank:1": ["环镇线　LOOP","Town Loop","去公交站。","Go to the bus stop."],
     "anonymous:1": [SORTING_NOTES[0][0],SORTING_NOTES[0][1],
-        "观景台那儿视野开阔。我带信上去看看。","There’s a clear view from the lookout. I’ll take the envelope up there."],
+        "望远镜，栏杆……去观景台。","Binoculars and a railing. Try the lookout."],
     "anonymous:2": [SORTING_NOTES[1][0],SORTING_NOTES[1][1],
-        "我去餐车问问收摊时剩的那份饭。","I’ll ask at the food truck about the meal set aside at closing."],
+        "去餐车问那份预留餐。","Ask about the meal set aside at the food truck."],
     "anonymous:3": [SORTING_NOTES[2][0],SORTING_NOTES[2][1],
-        "擦的是哪种牌？我想去塔罗店看看。","What sort of cards? I’ll have a look at the tarot shop."],
+        "去塔罗店，看看桌上的便条。","Read the note on the table at the tarot shop."],
     "old_quarrel:1": ["谁认得旧邮戳旁的缩写？","Who might know the initials by the old postmark?",
-        "二十年前的事，我先去树下棋摊打听。","Twenty years ago. I’ll start with the people at the chess corner."],
+        "去树下棋摊打听那场演出。","Ask about the show at the chess table under the tree."],
     "visible:1": ["哪儿办社区的音乐交流？","Where do people sign up for the town music exchange?",
-        "我带申请去社区中心，看看音乐交流归哪个项目。","I’ll take the application to the community center and check which programme handles the music exchange."],
+        "带申请去社区中心。","Take the application to the community centre."],
     "solmere:1": ["写给全镇的信，从哪儿传起？","Where can a letter to the whole town start its rounds?",
-        "社区中心平时接待街坊。我去值班台问问怎么传阅。","People come through the community center all day. I’ll ask at the desk about passing the letter around."],
+        "从社区中心的值班台传起。","Start at the community centre’s duty desk."],
     "rae:1": ["谁还记得周四那场演出？","Who remembers that Thursday concert?",
-        "我带上节目单去观景台，问问那晚听歌的人。","I’ll take the programme to the lookout and ask about that night."],
+        "带上节目单，去观景台。","Take the programme to the lookout."],
     "music_home:2": ["小浣熊 Siri 这会儿在哪儿？","Where’s Siri right now?",
-        "把贺卡带到树下棋摊，交给小浣熊 Siri。","Bring the card to Siri at the chess corner."]
+        "Siri 在树下棋摊。","Siri’s at the chess table under the tree."]
 }
 # Earlier saves can contain a generic answer from these witnesses, before they had directions.
 const NEW_ANONYMOUS_WITNESSES := {"anonymous:1":"咸鱼","anonymous:2":"冥冥"}
@@ -1783,8 +1783,9 @@ func map_letter_note()->String:
         "maya_truth:letter":
             return host._tr("Maya 同意了。去邮局右边的工作间读 Jo 的信。","Maya said yes. Read Jo’s letter in the room on the right at the post office.")
         "somewhere:0":
-            if at("post_office"):return host._tr("在右边书桌写封信。","Write a letter at the desk on the right.")
-            return host._tr("回邮局右边的工作间写信。","Write a letter in the room on the right at the post office.")
+            if at("post_office") and host.post_office_room_index==1:
+                return host._tr("点窗下的分信格，写自己的信。","Click the sorting tray under the window to write your letter.")
+            return host._tr("去邮局右边的工作间，找窗下的分信格。","Find the tray under the window in the room on the right at the post office.")
         "music_home:0":
             return host._tr("沿海边的小路去观景台。","Follow the seaside path to the lookout.")
         "music_home:1":
@@ -2492,10 +2493,14 @@ func _resume_inspection(token:String,work:Dictionary,brief:bool)->String:
             return host._tr("对照昨日签收簿","Check the register") if brief else host._tr("在昨日签收簿里对号。","Match the number in yesterday’s register.")
         if not work.has("return_disposition"):
             return host._tr("选一张归档签","Pick a filing slip") if brief else host._tr("在签收簿旁选一张归档签。","Choose a filing slip by the register.")
-        return host._tr("收好退件","File the return") if brief else host._tr("收好退件。","File the return.")
+        if work.return_disposition!="signed_return":
+            return host._tr("核对爪印，重选归档签","Recheck the paw print") if brief else host._tr("对照签收簿里的爪印，重选归档签。","Check the paw print in the register and choose another filing slip.")
+        return host._tr("确认退件","File the return") if brief else host._tr("收好退件。","File the return.")
     if token=="music_home:1":
         if not work.get("card_listened",false):return host._tr("打开贺卡听一听","Open the card and listen")
-        if work.get("card_match")!=journey.current_step().get("card_match"):return host._tr("照着吼声敲卡上的小孔","Tap the holes to echo the roars")
+        var matched:bool=work.get("card_match")!=null and work.get("card_match")==journey.current_step().get("card_match")
+        if not work.get("unfolded",false) and (not first or not matched):return host._tr("重新打开贺卡","Reopen the card")
+        if not matched:return host._tr("照着吼声敲卡上的小孔","Tap the holes to echo the roars")
         if not first:return host._tr("用放大镜看贺卡内页","Check inside with the lens")
     if token=="rae:0" and work.get("exterior_restored",false) and not work.get("enclosure_returned",false) and seen.is_empty():
         return host._tr("把信装回信封","Put the letter back")
@@ -2516,7 +2521,7 @@ func _resume_inspection(token:String,work:Dictionary,brief:bool)->String:
 # Asking for a direction remains optional, and never adds witness evidence.
 const ROUND_CUES := {
     "mayor:1":["找社区值班台","Find the duty desk"],
-    "offer:1":["谁认得这支笔？","Who knows this pencil?"],
+    "offer:1":["谁认得这支笔？","Whose pen is this?"],
     "returned_mayor:1":["认认昨天的爪印","Yesterday’s paw print"],
     "cat_letter:1":["谁家养猫？","Who keeps a cat?"],
     "food_application:1":["谁认得这角菜单？","Whose menu is this?"],
@@ -2551,7 +2556,7 @@ func _short_task(full:String)->String:
             match exterior.KINDS[token]:
                 "dust":return host._tr("刷净信封地址","Brush the address")
                 "mask":return host._tr("对齐孔纸角标","Align the corner marks")
-                "flap":return host._tr("展开纸角，抚平信封","Unfold and smooth the envelope")
+                "flap":return host._tr("展开纸角，抚平折痕","Unfold the corner and smooth the crease")
                 "pieces":return host._tr("按断边拼合信封","Match the torn edges")
         var next:=_resume_inspection(token,work,true)
         if not next.is_empty():return next

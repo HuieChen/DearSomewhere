@@ -96,6 +96,15 @@ func _verify() -> void:
     joint_page.free()
     persisted={}
     for en:bool in [false,true]:
+        persisted={}
+        var overshot:=_page(en)
+        overshot.grab=Vector2(450,120)
+        _move(overshot,"joint",Vector2(180,120))
+        check(not overshot.d.get("read",false) and ("back" if en else "往回") in overshot.message(),"Overshooting the lamp needs a reversal")
+        overshot.grab=Vector2(180,120)
+        _move(overshot,"joint",Vector2(270,120))
+        check(overshot.d.get("read",false),"Moving the lamp back reveals the number")
+        overshot.free()
         _pickup_routes(en)
         persisted={}
         var page := _page(en)

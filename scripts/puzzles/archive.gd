@@ -613,6 +613,8 @@ func _light(angle:float) -> void:
         note(prompt(),"tool")
     elif d.get("read",false):
         note(prompt(),"tool")
+    elif angle>65:
+        note(tr2("灯偏远了，往回挪一点。","Too far. Bring the lamp back a little."),"tool")
     else:
         note(tr2("灯再往旁边挪一点。","Move the lamp a little farther to the side."),"tool")
 
