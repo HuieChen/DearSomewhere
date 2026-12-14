@@ -85,6 +85,29 @@ static func _piece_outline(body: RigidBody2D) -> PackedVector2Array:
 	return PackedVector2Array([bounds.position,Vector2(bounds.end.x,bounds.position.y),
 		bounds.end,Vector2(bounds.position.x,bounds.end.y)])
 
+# Side faces belong to the painted portion. Only their exact polygons can
+# be picked, while a hull suffices for the elliptical rim and layout bounds.
+func _paint_outline(record: Dictionary) -> PackedVector2Array:
+	var art: Node2D = record.art
+	if not art.has_method("volume_surfaces"): return record.outline
+	if record.get("view_angle") == art.global_rotation: return record.paint_outline
+	var points: PackedVector2Array = record.outline.duplicate()
+	var sides: Array[PackedVector2Array] = []
+	for section: Dictionary in art.volume_surfaces():
+		var edge := PackedVector2Array([section.a, section.b, section.b+section.down, section.a+section.down])
+		sides.append(edge)
+		points.append_array(edge)
+	record.sides = sides
+	record.view_angle = art.global_rotation
+	record.paint_outline = Geometry2D.convex_hull(points) if not sides.is_empty() else record.outline
+	return record.paint_outline
+
+func _side_hit(record: Dictionary, point: Vector2) -> bool:
+	_paint_outline(record)
+	for edge: PackedVector2Array in record.get("sides", []):
+		if Geometry2D.is_point_in_polygon(point, edge): return true
+	return false
+
 func _fit_piece(record: Dictionary, target: Vector2) -> Vector2:
 	# Solve how far the piece may travel along this radius before any point of
 	# its painted footprint reaches the lip.
@@ -93,7 +116,7 @@ func _fit_piece(record: Dictionary, target: Vector2) -> Vector2:
 	var direction := desired.normalized()
 	var limit := PLATE_RIM
 	var transform: Transform2D = record.art.transform
-	for vertex: Vector2 in record.outline:
+	for vertex: Vector2 in _paint_outline(record):
 		var point := transform.basis_xform(vertex)/well
 		var parallel := point.dot(direction)
 		var room := PLATE_RIM*PLATE_RIM-point.length_squared()+parallel*parallel
@@ -102,7 +125,7 @@ func _fit_piece(record: Dictionary, target: Vector2) -> Vector2:
 
 func _paint_bounds(record: Dictionary) -> Rect2:
 	var trans: Transform2D = record.art.transform
-	var footprint: PackedVector2Array = record.outline
+	var footprint := _paint_outline(record)
 	var bounds := Rect2(trans*footprint[0], Vector2.ZERO)
 	for vertex in footprint: bounds = bounds.expand(trans*vertex)
 	return bounds
@@ -166,7 +189,7 @@ func _serving_spot(record: Dictionary, occupied: Array[Rect2], solids: int) -> V
 # bounding box. Place its shadow under a cross section of the actual cut.
 func _contact_band(record: Dictionary, bounds: Rect2) -> Rect2:
 	var y := bounds.position.y + bounds.size.y*.66
-	var points: PackedVector2Array = record.art.transform*record.outline
+	var points: PackedVector2Array = record.art.transform*_paint_outline(record)
 	var left := bounds.end.x
 	var right := bounds.position.x
 	var a := points[-1]
@@ -212,6 +235,7 @@ func refresh_foods(arrivals: Array[RigidBody2D] = []) -> void:
 		if body.is_queued_for_deletion() or not body.get_meta("plated", false) or not body.get_meta("enrolled", false): continue
 		var id: int = body.get_instance_id()
 		if not _visuals.has(id):
+			if body.has_method("settle_for_plate"): body.settle_for_plate()
 			var source: Node2D = body.get_node_or_null("FoodArt")
 			if source == null: source = body.get_node_or_null("SauceBlob")
 			if source == null: continue
@@ -329,7 +353,7 @@ func _gui_input(event: InputEvent) -> void :
 				if source == null: continue
 				var art_point: Vector2 = record.art.transform.affine_inverse() * event.position
 				var world_point: Vector2 = game.world.to_local(source.to_global(art_point))
-				if game.world.food_hit(record.body, world_point):
+				if game.world.food_hit(record.body, world_point) or _side_hit(record, art_point):
 					selected = record.body
 					break
 			if is_instance_valid(selected):

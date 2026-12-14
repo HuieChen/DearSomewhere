@@ -134,6 +134,42 @@ func heat(view:Control,level:int)->void:
 	await click_at(knob.get_global_transform_with_canvas()*(knob.CENTER+Vector2.UP.rotated(knob.DETENTS[level])*32.0),view)
 	await create_timer(.16).timeout
 
+func drag_cut_face(view:Control, batch:Array)->void:
+	var game=view.kitchen
+	var canvas=game._plating_canvas
+	var to_view:Transform2D=canvas.get_global_transform_with_canvas()
+	# Grab the exposed flesh outside the top sprite. Two pieces can come
+	# to rest with both cut faces pointing away from the camera.
+	for turn in 14:
+		for body in batch:
+			var record:Dictionary=canvas._visuals[body.get_instance_id()]
+			var art:Node2D=record.art
+			if not art.has_method("volume_surfaces"):continue
+			for section in art.volume_surfaces():
+				var at:Vector2=(section.a+section.b)*.5+section.down*.6
+				if Geometry2D.is_point_in_polygon(at,record.outline):continue
+				var begin:Vector2=art.transform*at
+				if begin.distance_to(art.position)<3:continue
+				var previous:Vector2=art.position
+				var end:Vector2=canvas.center()+canvas.radius()*Vector2(.36,.9)
+				await swipe(view,[to_view*begin,to_view*begin.lerp(end,.6),to_view*end])
+				if not verify(canvas.selected==body and art.position.distance_to(previous)>4,"drag using exposed flesh"):return
+				var well:Vector2=canvas.radius()
+				for side in art.volume_surfaces():
+					for vertex in [side.a,side.b,side.a+side.down,side.b+side.down]:
+						var normalized:Vector2=(art.transform*vertex-canvas.center())/well
+						verify(normalized.length()<=canvas.PLATE_RIM+.001,"cut face inside plate rim")
+				await snap("side-grip")
+				return
+		var wheel:=InputEventMouseButton.new()
+		wheel.button_index=MOUSE_BUTTON_WHEEL_DOWN
+		wheel.pressed=true
+		wheel.position=view.container.get_global_transform_with_canvas()*view.viewport.get_final_transform()*to_view*canvas.center()
+		wheel.global_position=wheel.position
+		root.push_input(wheel,true)
+		await process_frame
+	verify(false,"find exposed cut face after rotating")
+
 func next_meal(view:Control,number:int) -> bool:
 	var game=view.kitchen
 	var flow=game.service
@@ -345,9 +381,33 @@ func visit(day:int,place:String,minute:int)->void:
 	verify(w.pan.rigid.position.distance_to(pan_at)<.1,"fixed pan")
 	await heat(view,0)
 	verify(not game.session.heating,"burner off")
+	var airborne: RigidBody2D
+	if day==2 and "--plate-mid-turn" in OS.get_cmdline_user_args():
+		# Flick away from the wrist. Use real tool contact and hit the plate
+		# button before the slice has finished rotating back to face up.
+		target=pan.pieces[batch[0].get_instance_id()].art.position
+		var dir:Vector2=(pan.WRIST-target).normalized()
+		await swipe(view,[target+dir*111,target+dir*70,target+dir*25,target-dir*28,target-dir*82])
+		for part in batch:
+			if part.turning: airborne=part
+		if not verify(is_instance_valid(airborne),"spatula lifted an actual portion"):return
+		for i in 22:
+			if airborne._roll_scale<.56:break
+			await physics_frame
+		print("TOSS before ", airborne._roll_scale)
+		verify(airborne.turning and airborne._roll_scale<.85,"plate while a portion is edge-on")
 	await click(flow.plate,view)
 	if not await wait_stage(flow,"plate"):return
+	if is_instance_valid(airborne):
+		var shown:Dictionary=game._plating_canvas._visuals[airborne.get_instance_id()]
+		var expected:Vector2=airborne._base_art_scale*preload("res://modules/restaurant/domain/food_thermal.gd").shape(airborne.get_meta("thermal"),airborne.get_meta("definition"))
+		print("TOSS plate ",shown.source_scale," expected ",expected)
+		verify(not airborne.turning,"no pending turn on plate")
+		verify(shown.source_scale.distance_to(expected)<.003,"plated food keeps its cooked thickness")
+		verify(airborne.get_node("FoodArt").scale.distance_to(expected)<.003,"underlying food keeps its cooked thickness")
 	await snap("plate")
+	if is_instance_valid(airborne) and "--drag-cut-face" in OS.get_cmdline_user_args():
+		await drag_cut_face(view,batch)
 	if day==1:
 		key(KEY_ESCAPE)
 		if not await wait_stage(flow,"pan"):return

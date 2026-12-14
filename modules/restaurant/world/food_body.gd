@@ -66,6 +66,21 @@ func _roll(world, dt: float) -> float:
 	# and the collision shape even at the instant the other side is revealed.
 	return sqrt(1.0-.94*pow(sin(PI*progress),2))
 
+func settle_for_plate() -> void:
+	# The plating view pauses physics, so the last roll pose can otherwise
+	# become the permanent aspect ratio of the portion and its photograph.
+	if not turning and _roll_scale == 1.0: return
+	turning = false
+	_roll_scale = 1.0
+	var art := get_node_or_null("FoodArt") as Node2D
+	if art and _base_art_scale != Vector2.ZERO:
+		_apply_food_scale(art, get_meta("definition", {}))
+
+func _apply_food_scale(art: Node2D, definition: Dictionary) -> void:
+	var deform := Vector2.ONE
+	if has_meta("thermal"): deform = preload("res://modules/restaurant/domain/food_thermal.gd").shape(get_meta("thermal"),definition)
+	art.scale = _base_art_scale * deform * Vector2(1.0, _roll_scale)
+
 func set_pickup_scale(value: Vector2) -> void:
 	_base_art_scale = value
 	_compression.pos = 0.0
@@ -178,9 +193,7 @@ func advance_feedback(dt: float, velocity: Vector2, pressure: float) -> void:
 			if not is_equal_approx(float(art.get("compression")), compression):
 				art.set("compression", compression)
 		else:
-			var deform := Vector2.ONE
-			if has_meta("thermal"): deform = preload("res://modules/restaurant/domain/food_thermal.gd").shape(get_meta("thermal"),definition)
-			art.scale = _base_art_scale * deform * Vector2(1.0, _roll_scale)
+			_apply_food_scale(art, definition)
 
 func _physics_process(delta: float) -> void:
 	var world = get_parent().get_parent() if get_parent() else null
