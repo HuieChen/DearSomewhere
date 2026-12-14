@@ -316,6 +316,12 @@ func gift() -> void:
     verify(host.modal.pieces.size()==5 and node("GiftTissue")!=null,"a lined carton and five actual gifts")
     var rope:=node("KnottedRope") as TextureRect
     verify(rope!=null and rope.texture!=null and rope.stretch_mode==TextureRect.STRETCH_KEEP_ASPECT_CENTERED,"the knotted rope keeps its aspect")
+    if rope!=null and rope.texture!=null:
+        var toy:Image=rope.texture.get_image()
+        verify(toy.get_width()>toy.get_height()*4,"the rope is the low, wide cut of the atlas")
+        for point:Vector2i in [Vector2i(200,130),Vector2i(586,180),Vector2i(970,130)]:
+            var paint:=toy.get_pixelv(point)
+            verify(paint.a>.97 and paint.r>paint.g+.20,"both knots and the middle are visible inside the crop")
     verify(node("BeefTreats")!=null,"the treat is a closed packet")
     await interrupted_pickup("knot",true)
     await interrupted_pickup("treat")
