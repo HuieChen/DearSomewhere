@@ -1,0 +1,397 @@
+{
+  "engine": "Windows Godot 4.7.2, GL Compatibility, isolated user profiles, scripted Input.parse_input_event",
+  "source": "r2 base a25a095e with local changes, before uses unpatched delivery scripts. r3 base 6fa653a9 with both changes. Displayed labels are checked on the live chess street in r3 only.",
+  "tested_files": {
+    "scripts/campaign/five_day_campaign.gd": "b6d6c078acce3f10b6cf52081e74fab0d55d63cde8216a26b2fc1fd1f4bfc9d1",
+    "scripts/campaign/postal_object_transfer.gd": "aa1b9f32276e2e76cb88b4f8e1a135d0792f909704174310a7ab3198d1b0238d",
+    "tests/mail_round_input.gd": "28b7c2df052cb351c28e46973004daf6b49f60b0c69d265ee1d49d5f08f119f9",
+    "tests/letter_round_wayfinding.gd": "f17eea1fdb2bc00d5883c5b53578de2328073c9b0bfbf7a34ec819b440154d98",
+    "tests/routing_controls.gd": "ac6378c6766ebab9162cc39ff846d0547ffd869c3c90203c7f8396df13409caf",
+    "tests/routing/desk.gd": "70ef214080c26aa82b7e7eaea0e76820043a2343565f64632b2c06d0d050fb24"
+  },
+  "runs": {
+    "r2-before-zh": {
+      "log_sha256": "f5ec9d48bd73a5f4ae9ba7b60d78764bfc90dc5469342555ea185f6cae403b4b",
+      "run": [
+        "FACE_HIT (380.0001, 628.48) [P: (233.0584, 656.48), S: (300.0, 162.0)] @ColorRect@851:<ColorRect#407132703859>"
+      ],
+      "errors": [
+        "ERROR: closing mid-flight leaves no question in the save",
+        "ERROR: the visible flyer and spoken pickup action agree",
+        "ERROR: Saturday's face and label accept the same letter",
+        "ERROR: Esc restores the previously open comparison"
+      ],
+      "warnings": [
+        "WARNING: 1 ObjectDB instance was leaked at exit (run with `--verbose` for details)."
+      ],
+      "pictures": {
+        "ask-chef.png": [
+          [
+            960,
+            540
+          ],
+          "49d583a49d601ef89a2a1212a69c8602f858c36eeb01509fadb29fd49faea629"
+        ],
+        "held.png": [
+          [
+            960,
+            540
+          ],
+          "b7b49190b82eaa179adb3bddebb0582d7194d25ef1f03febd57426b998418a00"
+        ]
+      }
+    },
+    "r2-letter_round_wayfinding-en": {
+      "log_sha256": "734e4f65c1228157bf766bdd717c584bfd2bc1e3c926bad27ceb7771ff3bedcc",
+      "run": [
+        "BOOK_ROUTE 1.0 mayor:1",
+        "BOOK_ROUTE 1.0 offer:1",
+        "BOOK_ROUTE 2.0 returned_mayor:1",
+        "BOOK_ROUTE 2.0 cat_letter:1",
+        "BOOK_ROUTE 2.0 food_application:1",
+        "BOOK_ROUTE 3.0 war_letter:2",
+        "BOOK_ROUTE 3.0 cici_forward:2",
+        "BOOK_ROUTE 3.0 blank:1",
+        "BOOK_ROUTE 3.0 anonymous:1",
+        "BOOK_ROUTE 3.0 anonymous:2",
+        "BOOK_ROUTE 3.0 anonymous:3",
+        "BOOK_ROUTE 4.0 old_quarrel:1",
+        "BOOK_ROUTE 4.0 visible:1",
+        "BOOK_ROUTE 4.0 solmere:1",
+        "BOOK_ROUTE 4.0 rae:1",
+        "BOOK_ROUTE 5.0 music_home:2",
+        "LETTER_HANDOFFS 600 checks / 0 failures"
+      ],
+      "errors": [],
+      "warnings": [],
+      "pictures": {}
+    },
+    "r2-letter_round_wayfinding-zh": {
+      "log_sha256": "743fef53eb99a32941de8af02b1640ec5b9c49841970b20fb023121f1ff506b5",
+      "run": [
+        "BOOK_ROUTE 1.0 mayor:1",
+        "BOOK_ROUTE 1.0 offer:1",
+        "BOOK_ROUTE 2.0 returned_mayor:1",
+        "BOOK_ROUTE 2.0 cat_letter:1",
+        "BOOK_ROUTE 2.0 food_application:1",
+        "BOOK_ROUTE 3.0 war_letter:2",
+        "BOOK_ROUTE 3.0 cici_forward:2",
+        "BOOK_ROUTE 3.0 blank:1",
+        "BOOK_ROUTE 3.0 anonymous:1",
+        "BOOK_ROUTE 3.0 anonymous:2",
+        "BOOK_ROUTE 3.0 anonymous:3",
+        "BOOK_ROUTE 4.0 old_quarrel:1",
+        "BOOK_ROUTE 4.0 visible:1",
+        "BOOK_ROUTE 4.0 solmere:1",
+        "BOOK_ROUTE 4.0 rae:1",
+        "BOOK_ROUTE 5.0 music_home:2",
+        "LETTER_HANDOFFS 595 checks / 0 failures"
+      ],
+      "errors": [],
+      "warnings": [],
+      "pictures": {}
+    },
+    "r2-mail_round_input-en": {
+      "log_sha256": "d052945504e9c6c01649066bbd12b7e4bff5d676f51605259572883fe4676044",
+      "run": [
+        "FACE_HIT (380.0001, 628.48) [P: (233.0584, 656.48), S: (300.0, 162.0)] OfferToResident:<Button#407350807353>",
+        "MAIL_ROUND 159 checks / 0 failures"
+      ],
+      "errors": [],
+      "warnings": [
+        "WARNING: 1 ObjectDB instance was leaked at exit (run with `--verbose` for details)."
+      ],
+      "pictures": {
+        "ask-chef.png": [
+          [
+            960,
+            540
+          ],
+          "c964fb96d5f4962726d8732b6de9502d8dd0ecf349b4497ddcdebd8408254c34"
+        ],
+        "held.png": [
+          [
+            960,
+            540
+          ],
+          "e5a9cd896e701cb5eaa81b95352a98e3682f7ba86e563b14e363ff156286a5df"
+        ],
+        "signed.png": [
+          [
+            960,
+            540
+          ],
+          "bfc54fe72b3b3dbc485c5f000988b315ef76f5b1baf0ac469fd04e79030249d0"
+        ],
+        "withdrawn.png": [
+          [
+            960,
+            540
+          ],
+          "827d78197d9ceccb7cc740d8d7a3c1d7b0f83c2bd72eb4734d66c14049c2f7e3"
+        ]
+      }
+    },
+    "r2-mail_round_input-zh": {
+      "log_sha256": "c50cd38a4c8fa06805816459ffb131927a42a409e69a1b0730a1fc5c177e540f",
+      "run": [
+        "FACE_HIT (380.0001, 628.48) [P: (233.0584, 656.48), S: (300.0, 162.0)] OfferToResident:<Button#406813936566>",
+        "MAIL_ROUND 153 checks / 0 failures"
+      ],
+      "errors": [],
+      "warnings": [
+        "WARNING: 1 ObjectDB instance was leaked at exit (run with `--verbose` for details)."
+      ],
+      "pictures": {
+        "ask-chef.png": [
+          [
+            960,
+            540
+          ],
+          "7b0bae24a12eb1ce4b44a485d1a39d359282a601f4f31a11c3f1da90403fe865"
+        ],
+        "held.png": [
+          [
+            960,
+            540
+          ],
+          "16eb239163e611bc2182728e8c8df0ec839db93e18563b2b0deb3a3baf5b1f67"
+        ],
+        "signed.png": [
+          [
+            960,
+            540
+          ],
+          "6041b26a50f4f70115b5dec6a756f113924f8cfdd5cb4634db2f99a60598ee0d"
+        ],
+        "withdrawn.png": [
+          [
+            960,
+            540
+          ],
+          "af1b61466cd59431f58606b1f69e6a768ef61964426d44990f8062a5d1ed06c3"
+        ]
+      }
+    },
+    "r2-routing_controls-en": {
+      "log_sha256": "c59a836fce6031c6e1a788ca6477bfe481ea48c9958d134e0755792c86b7d32e",
+      "run": [
+        "DISPATCH 236 failures []"
+      ],
+      "errors": [],
+      "warnings": [],
+      "pictures": {
+        "photo1.png": [
+          [
+            960,
+            540
+          ],
+          "af304a2ab5aa5e25ee74eb68da1c47408960575e23e8f74f79a92becf976b40f"
+        ],
+        "portrait-grip.png": [
+          [
+            960,
+            540
+          ],
+          "1e1fe94b2c5e9416a2885516f7849fb7d557704ff6491e69ef5549500e531adb"
+        ],
+        "signed.png": [
+          [
+            960,
+            540
+          ],
+          "11da15e8e669645eef920b6fb117ac869dd291c9c9b7d8482208f947b5b05d2f"
+        ]
+      }
+    },
+    "r2-routing_controls-zh": {
+      "log_sha256": "c59a836fce6031c6e1a788ca6477bfe481ea48c9958d134e0755792c86b7d32e",
+      "run": [
+        "DISPATCH 236 failures []"
+      ],
+      "errors": [],
+      "warnings": [],
+      "pictures": {
+        "photo1.png": [
+          [
+            960,
+            540
+          ],
+          "0c477c0a93edf198c8566e0b0e8a6467595ba07b667ed6f455f4a5507bd800a0"
+        ],
+        "portrait-grip.png": [
+          [
+            960,
+            540
+          ],
+          "4300ec300ae7d91c7a7f9829d1a316fe44821e5b191c310beea728658d17898b"
+        ],
+        "signed.png": [
+          [
+            960,
+            540
+          ],
+          "7cbdda187b9884aba71704f211053b7419cd85fb422e3f5fd3ec9bec49507767"
+        ]
+      }
+    },
+    "r2-transfer_cancel_scope-zh": {
+      "log_sha256": "5ee5ed442daf7520065f08e1be8ea9c8163922bd210c49d4807898ef286b1ba1",
+      "run": [
+        "SOURCE CHECK 2 failures []"
+      ],
+      "errors": [],
+      "warnings": [],
+      "pictures": {}
+    },
+    "r3-letter_round_wayfinding-en": {
+      "log_sha256": "8f21728a4d500edd2fbfa8a18cab04f4ad248fdc2519ac075ea1309f86b573a0",
+      "run": [
+        "CHESS_HIT 600 Naonao (570.5, 786.5) OfferToResident:<Button#256490080431>",
+        "CHESS_HIT 860 resident (832.4537, 674.4399) OfferToResident:<Button#266707405376>",
+        "LETTER_CHESS 31 checks / 0 failures"
+      ],
+      "errors": [],
+      "warnings": [],
+      "pictures": {
+        "chess-arrival-arthur.png": [
+          [
+            1280,
+            720
+          ],
+          "fa43e17534c717de1643846abe4fe0ef28e0b24e36368d25cb4ffaa2b86e634a"
+        ],
+        "chess-arrival.png": [
+          [
+            1280,
+            720
+          ],
+          "3d8cf3f7464a9b9db6f26f92c6043ba4c032c4003f2305e92ae953d1e15e953c"
+        ],
+        "chess-card-arthur.png": [
+          [
+            1280,
+            720
+          ],
+          "564013ef1fb465b471822cf91ad4d32954166e05aec0dde7923fdac8b0de3766"
+        ],
+        "chess-card.png": [
+          [
+            1280,
+            720
+          ],
+          "1665d41d8692fc7c6fb440b233b0a01ac0bc3079faae651f3b9dfc66083dac60"
+        ],
+        "chess-held-arthur.png": [
+          [
+            1280,
+            720
+          ],
+          "9fb24361cd2afa64498c9e161a6160f3fbcde5268923522827c7beda1b1a0234"
+        ],
+        "chess-held.png": [
+          [
+            1280,
+            720
+          ],
+          "bc3e0fde2154826e5ee51db10b0f8a46caac1d234bd481807754796dac050fdc"
+        ]
+      }
+    },
+    "r3-letter_round_wayfinding-zh": {
+      "log_sha256": "774e85b2b4a116768b77472ae3c4a3673ed03f762f7fbc937abd695161260652",
+      "run": [
+        "CHESS_HIT 600 Naonao (570.5, 786.5) OfferToResident:<Button#255449893039>",
+        "CHESS_HIT 860 resident (832.4537, 674.4399) OfferToResident:<Button#265700772417>",
+        "LETTER_CHESS 31 checks / 0 failures"
+      ],
+      "errors": [],
+      "warnings": [],
+      "pictures": {
+        "chess-arrival-arthur.png": [
+          [
+            960,
+            540
+          ],
+          "dc733b18b3db408098cbd6dd12b6c8abde60e645355a591fe3d824cc68d4dea8"
+        ],
+        "chess-arrival.png": [
+          [
+            960,
+            540
+          ],
+          "41427f0c8f8a68566ab235f10195085863041a7a18d1af525a11bd4e1c3f2ec5"
+        ],
+        "chess-card-arthur.png": [
+          [
+            960,
+            540
+          ],
+          "1b9676fa188bbfb776f165193ba33a317445542a813efa98e767a6d7761c28f8"
+        ],
+        "chess-card.png": [
+          [
+            960,
+            540
+          ],
+          "533dd631161a70b70f091a14fc2bdafc0ddd72dd41c42194ced978873fac57b5"
+        ],
+        "chess-held-arthur.png": [
+          [
+            960,
+            540
+          ],
+          "6c83417da54a2a1ca61a14bbf5cd70c7dd0d88a7217db17263e00bc32b6a9254"
+        ],
+        "chess-held.png": [
+          [
+            960,
+            540
+          ],
+          "40cf8dae75c93538797adca591331cc8eec1bd1125f4af2d5cf3630acbe79ae2"
+        ]
+      }
+    },
+    "r3-mail_round_input-zh": {
+      "log_sha256": "0f045b74e6642dae887fcbc38e675825bc32e21012d060653882407691ae16fa",
+      "run": [
+        "FACE_HIT (380.0001, 628.48) [P: (233.0584, 656.48), S: (300.0, 162.0)] OfferToResident:<Button#413759704016>",
+        "MAIL_ROUND 153 checks / 0 failures"
+      ],
+      "errors": [],
+      "warnings": [
+        "WARNING: 1 ObjectDB instance was leaked at exit (run with `--verbose` for details)."
+      ],
+      "pictures": {
+        "ask-chef.png": [
+          [
+            960,
+            540
+          ],
+          "0aa1483b80770b917c933c584adb34e97d7dafcb35481d1df53c2939a0392fa4"
+        ],
+        "held.png": [
+          [
+            960,
+            540
+          ],
+          "e258760733b7939015658c4b5f8d982e26d0d250b994463c6a4771e44442a12f"
+        ],
+        "signed.png": [
+          [
+            960,
+            540
+          ],
+          "543a776400fc91f4fe53b9572ecd85e1e0667961c10f1892400ad1812baf14eb"
+        ],
+        "withdrawn.png": [
+          [
+            960,
+            540
+          ],
+          "f46a7658ebfbddff0f8f07cd795a82522e53e9ba8ecf695dde71ab90da048df6"
+        ]
+      }
+    }
+  }
+}
