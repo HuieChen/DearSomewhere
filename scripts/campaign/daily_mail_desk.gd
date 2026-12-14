@@ -23,7 +23,7 @@ const LABELS := {
     "grandmother":["Anne","Anne"], "mayor":["回执附后","Receipt enclosed"],
     "offer":["红色广告单","Red flyer"], "returned_mayor":["退回件","Returned"],
     "cat_letter":["",""], "food_application":["食物申请","Food request"],
-    "war_letter":["旧址转交","Please forward"], "cici_forward":["再次转递","Forward again"],
+    "war_letter":["艾琳寄","From Irene"], "cici_forward":["再次转递","Forward again"],
     "blank":["",""],
     "old_quarrel":["旧退件","Undelivered"], "visible":["Visible","Visible"],
     "solmere":["致 Solmere","To Solmere"],"music_home":["音乐贺卡","Musical card"]

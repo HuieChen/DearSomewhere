@@ -221,20 +221,11 @@ func open_current()->bool:
         var handling:=node("LetterHandling")
         if handling!=null and handling.is_ancestor_of(pocket):
             if not verify(pocket.mouse_filter==Control.MOUSE_FILTER_IGNORE and pocket.focus_mode==Control.FOCUS_NONE,"a displayed packing envelope leaves input to the handoff controls"):return false
-        elif host.campaign.journey.token()=="war_letter:1" and "--qa-sealed" in OS.get_cmdline_user_args():
-            if not await click("ObjectTabW"):return false
-            var folio:=node("EvidenceFolio")
-            if not verify(folio!=null,"the old register is available without lifting the flap"):return false
-            var leaf=folio.leaf
-            for point in [Vector2(248,430),Vector2(248,508),Vector2(840,193),Vector2(840,312)]:
-                await click_at(leaf.get_global_transform_with_canvas()*point)
-            await settle(.5)
-            await shot("sealed-address")
-            if not await click("FileFinding"):return false
-            await wait_ready()
-            var j=host.campaign.journey
-            verify(j.state.flags.get("war_sealed",false) and not j.state.flags.has("war_opened"),"forward without breaking the seal")
-            verify(not str(j.state.evidence).contains("十九") and not str(j.state.evidence).contains("nineteen"),"no private observation")
+        elif host.campaign.journey.token()=="war_letter:1":
+            var instruction:=node("SenderInstruction") as Label
+            if not verify(instruction!=null and "Mossner" in instruction.text and node("ObjectTabW")==null,"Mossner's note is on Irene's envelope, no register shortcut"):return false
+            await shot("irene-instructions")
+            await extract_sheet()
         else:await extract_sheet()
     return true
 
@@ -634,9 +625,6 @@ func play_one_visit(language:String,quarrel_choice:String,check_map:bool,toured:
     if not verify(inspected_ok,"inspect insert if present "+token):return false
     if journey.token()==token:
         await operate(journey,current,token,language,quarrel_choice)
-    else:
-        # Filing the old-address comparison itself completes the sealed route.
-        verify(token=="war_letter:1" and journey.token()=="war_letter:2" and journey.state.flags.get("war_sealed",false),"sealed comparison moves to the correct conversation")
     if not errors.is_empty():return false
     await settle(.4)
     if node("DeliveryContinue")!=null:
@@ -706,8 +694,8 @@ func operate(journey,current:Dictionary,token:String,language:String,quarrel_cho
         screenshot_events[kind]=true
     match kind:
         "talk":
-            if token=="war_letter:2" and journey.state.flags.get("war_sealed",false):
-                verify(not JSON.stringify(current.turns).contains("拆开确认"),"Anne never confesses to an unopened letter")
+            if token=="war_letter:2":
+                verify(journey.state.flags.get("war_opened",false) and not journey.state.flags.get("war_sealed",false),"Irene's letter has been read before the conversation")
             if token=="radio:3" and node("ArthurRadioTuner")!=null:
                 var radio := node("ArthurRadioTuner")
                 var dial:Rect2=radio.get_global_transform()*radio.SCALE
@@ -758,14 +746,9 @@ func operate(journey,current:Dictionary,token:String,language:String,quarrel_cho
         "manuscript":await read_attic_sheets()
         "read","inspect":
             if token in ["theo:1","radio:1"]:
-                if not verify(node("PickupBag")!=null,"the register opens with all three claims"):return
+                if not verify(node("PickupBag")!=null,"the register and bag share one counter"):return
                 var letters:=token=="theo:1"
-                if not letters:
-                    await click("Choice_eb17")
-                    await settle(.45)
-                var matches:=["Choice_c","Choice_a","Choice_b"] if letters else ["Choice_eb17","Choice_wa17","Choice_wb17","Choice_ea17"]
-                for row_index in matches.size():
-                    await slide_on_desk(node(matches[row_index]).get_global_rect().get_center(),node("LedgerMatch"+str(row_index)).get_global_rect().get_center())
+                if letters:await click("LedgerMatch2")
                 await click("Choice_a" if letters else "Choice_wb17")
                 await click("PickupBag")
                 await settle(.45)
@@ -895,13 +878,13 @@ func operate(journey,current:Dictionary,token:String,language:String,quarrel_cho
             await click("Door_2")
             await click("CampaignFinish")
         "cook":
-            for i in 3:await click("Ingredient_"+str(i))
+            verify(host.modal.answer.ingredients==current.ingredients and node("TrialNote")==null,"trial starts with a prepared cutting board")
             await shot("trial-prep")
             for action in current.actions:await click("CookAction")
             await shot("trial-ready")
             await click("CampaignFinish")
         "pack":
-            var positions := {"cv":[1,0], "portfolio":[3,0], "attachments":[2,3], "process_template":[4,3], "contact_slip":[0,0], "bone":[0,3], "toy":[2,1], "frame":[4,0]}
+            var positions := {"cv":[1,0], "portfolio":[3,0], "attachments":[2,3], "process_template":[4,3], "contact_slip":[0,0], "bone":[0,3], "toy":[2,1], "frame":[4,0], "knot":[1,0], "treat":[3,3]}
             var spacing: float=host.modal.cell_size*host.modal.area.scale.x
             for item:Dictionary in current.items:
                 if item.id in ["attachments", "frame"]:

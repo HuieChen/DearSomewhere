@@ -24,7 +24,7 @@ const ENVELOPE = preload("res://assets/ui/inspection/envelope.png")
 const EVIDENCE = {
     "paw_seal": [preload("res://assets/ui/inspection/paw_seal.png"), Rect2(290,113,145,125), Rect2(92,28,49,54)],
     "parcel_dent": [preload("res://assets/ui/inspection/parcel_dent.png"), Rect2(137,26,454,300), Rect2(43,213,94,76)],
-    "bent_case": [preload("res://assets/ui/inspection/bent_case.png"), Rect2(246,18,240,327), Rect2(181,12,50,61)],
+    "bent_case": [null, Rect2(255,14,223,333), Rect2(163,267,59,65)],
 }
 const OBJECT = Rect2(22, 15, 730, 365)
 const LETTER_BOX:=Rect2(15,0,688,359)
@@ -91,13 +91,6 @@ func configure(record: Dictionary, observed: bool, en: bool) -> void:
     reserve_docket=record.get("direct_lookup",false)
     crossed_rows=_row_indices(record.get("pencil_rows",[]),record.get("rows",[]).size())
     _paper(record)
-    if record.has("trace_notes"):
-        var ticket:=find_child("LoopBusTicket",true,false) as Control
-        var transform_to_desk:=get_global_transform().affine_inverse()*ticket.get_global_transform()
-        spread.append({"rect":mark,"raking":true,"note":record.trace_notes[0][int(en)]})
-        spread.append({"rect":transform_to_desk*Rect2(Vector2.ZERO,ticket.size),"note":record.trace_notes[1][int(en)]})
-        if not record.trace_marks.is_empty():
-            finding=spread[int(record.trace_marks.back())].note
     _add_tool()
     inspecting_evidence=true
     if not reference.is_empty():
@@ -413,7 +406,8 @@ func _paper(record: Dictionary) -> void:
         var specimen: Array = EVIDENCE[record.detail]
         var object_box: Rect2 = specimen[1]
         var detail_box: Rect2 = specimen[2]
-        var object := _image(sheet, specimen[0], object_box)
+        var face:Texture2D = preload("res://scripts/campaign/desk_props.gd").carton() if record.detail=="bent_case" else specimen[0]
+    var object := _image(sheet, face, object_box)
         object.name = "EvidenceObject"
         object.accessibility_description = record.ink[1 if english else 0]
         mark = Rect2(OBJECT.position + object_box.position + detail_box.position, detail_box.size)
@@ -529,7 +523,7 @@ func _authored_paper(sheet: Control, record: Dictionary, role: String) -> void:
         # Examine the lifted figures or the painted cover with the same loupe.
         mark=Rect2(OBJECT.position+Vector2(254,103),Vector2(232,151))
         return
-    var with_transcription:=kind.is_empty() and not ink.is_empty()
+    var with_transcription:=kind.is_empty() and not ink.is_empty() and role!="cloth_closed"
     var art_box:=Rect2(5,14,510,336) if with_transcription else LETTER_BOX
     var art:=AuthoredMail.place(sheet,role,art_box,role=="rae_closed")
     if kind=="civic":AuthoredMail.add_civic_address(art,english)
@@ -565,7 +559,7 @@ func _authored_paper(sheet: Control, record: Dictionary, role: String) -> void:
                         seam.draw_rect(Rect2(-41,-10,82,20),Color("fff6e5bf"),false,1,true)
                     seam.draw_set_transform(Vector2.ZERO))
         "food_closed":clue=Rect2(.73,.79,.24,.19)
-        "cloth_closed":clue=Rect2(.04,.52,.32,.42)
+        "cloth_closed":clue=Rect2(.10,.22,.45,.20)
         "cici_open":clue=Rect2(.18,.42,.56,.23)
     mark=Rect2(OBJECT.position+art_box.position+image_bounds.position+image_bounds.size*clue.position,image_bounds.size*clue.size)
     if not kind.is_empty():

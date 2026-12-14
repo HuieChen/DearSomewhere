@@ -37,7 +37,6 @@ func run()->void:
     journey.state.selected="dog_gift"
     journey.state.flags.dog_photo="desk"
     journey.state.evidence.attic_key=journey.event("grandmother").steps[-1].get("gives",{}).get("attic_key","阁楼钥匙")
-    journey.state.evidence.ingredients=journey.event("recipe").steps[1].gives.ingredients
     journey.state.intro_seen=true
     progress.collected=true
     progress.step=2
@@ -70,7 +69,7 @@ func run()->void:
     verify(finished_carton!=null and finished_carton.packing_step==3,"the bag holds the finished gift, with its tag")
     await shot("packed-gift-in-bag")
     await key(KEY_ESCAPE)
-    for key_name:String in ["attic_key","ingredients"]:
+    for key_name:String in ["attic_key"]:
         host._bag("campaign:"+key_name,false,true)
         await settle(.2)
         var slot:Button=host._bag_slots[host._bag_selected_index]

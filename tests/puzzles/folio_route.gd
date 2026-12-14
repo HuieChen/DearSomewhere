@@ -15,9 +15,6 @@ var pair_shortcut:bool="--qa-pair" in OS.get_cmdline_user_args()
 var continuous:=false
 var inspected:Dictionary={}
 
-func before_extract()->bool:
-    return continuous and host.campaign.journey.token()=="war_letter:1"
-
 func inspect_insert(token:String)->bool:
     if not continuous or token not in Folio.CASES or inspected.has(token):return true
     _prefix=_lang+"-"+Folio.CASES[token][0]
@@ -119,7 +116,6 @@ func route(token:String)->bool:
     j.state.briefings={str(event.day):true}
     j.state.events[id].step=index
     j.state.events[id].collected=true
-    if code=="W":j.state.events[id].choices["0"]={"seen":[0]}
     if code=="G1":
         j.state.flags.maya_letter_permission=true
         j.state.flags.maya_letter_read=true
@@ -160,10 +156,6 @@ func solve_insert(token:String)->bool:
         var origin:=root.size
         root.size=Vector2i(960,540)
         await settle(.21)
-        if code=="W":
-            await key(KEY_RIGHT)
-            await key(KEY_ENTER)
-            verify(_leaf.d.get("number",false),"keyboard marks old number")
         for i in 38:
             if not _leaf._result.is_empty():break
             await click("Hint")
@@ -185,7 +177,7 @@ func solve_insert(token:String)->bool:
     verify(_leaf.scale==Vector2.ONE and _leaf.position.is_zero_approx(),"reset print without displacement")
     await click("Hint")
     if pace_checks:
-        if code in ["W","R1"]:verify(_leaf.prompt()!=_leaf.message(),"first hint adds evidence "+code)
+        if code=="R1":verify(_leaf.prompt()!=_leaf.message(),"first hint adds evidence "+code)
         host.preferences.values.language="zh" if _lang=="en" else "en"
         host.modal.refresh_language()
         verify(_leaf._stage==1 and folio.detail.text==_leaf.hints()[0],"language preserves the current clue "+code)
@@ -193,13 +185,7 @@ func solve_insert(token:String)->bool:
         host.modal.refresh_language()
         verify(folio.detail.text==_leaf.hints()[0],"the clue survives switching back "+code)
     verify(_leaf._stage==1 and _leaf.d.is_empty(),"a hint never solves "+code)
-    if code=="W":
-        await move_keys(["old","title","vacant"])
-        if pace_checks:
-            verify(_leaf.d.get("title",false) and not _leaf.d.has("number"),"title alone cannot settle an address")
-            verify(("改过" if _lang=="zh" else "changed") in _leaf.message(),"one remaining external clue")
-        verify(not _leaf.d.has("match"),"cannot skip comparing both marks")
-    elif code=="A2":
+    if code=="A2":
         if pace_checks:
             await move_keys(["tape"])
             await click("Hint")
@@ -242,7 +228,7 @@ func solve_insert(token:String)->bool:
         await shot(_prefix+"-print")
         await move_keys(["photo","frame","slot","tile1","tile0"])
     else:
-        await move_keys(["hire","frame0","g","frame0"])
+        await move_keys(["g","frame1"])
     if "--layouts" in OS.get_cmdline_user_args():
         await check_resizing(folio)
     await shot(_prefix+"-mid")
@@ -269,8 +255,6 @@ func solve_insert(token:String)->bool:
     folio=host.modal.case_page
     verify(JSON.parse_string(JSON.stringify(saved))==JSON.parse_string(JSON.stringify(_leaf.d)),"restored puzzle "+code)
     match code:
-        "W":
-            await move_keys(["number","current","vacant","old"])
         "A2":
             if pace_checks:
                 await move_keys(["corner","gap"])
@@ -298,28 +282,21 @@ func solve_insert(token:String)->bool:
             else:
                 await move_keys(["pouch","stamp"])
         "S1":
-            await move_keys(["key","frame1","g","frame1","night","frame2","r","frame2","g","frame2","post","frame3","r","frame3","g","frame3"])
-            await shot(_prefix+"-boss")
+            await move_keys(["g","frame2","pair","frame3"])
+            verify(not _leaf._replay().won,"the lookout cannot lift the carton")
+            await move_keys(["r","frame2"])
+            verify(_leaf._replay().won,"other thief takes the fries")
+            await shot(_prefix+"-raid")
             await move_keys(["keep"])
-            var scenes:=["bag","beach","blame","show"]
-            for i in 4:
-                var panel:="frame"+str(i)
-                if pair_shortcut:
-                    await move_keys([scenes[i],panel,"pair",panel])
-                    verify(int(_leaf._panels()[i].cast)==3,"both actors in one move")
-                    if i==0:
-                        await shot(_prefix+"-duo-start")
-                        await move_keys(["r",panel])
-                        verify(int(_leaf._panels()[i].cast)==2,"either actor can still be removed")
-                        await click("UndoMove")
-                        verify(int(_leaf._panels()[i].cast)==3,"restore the pair without losing the panel")
-                else:
-                    await move_keys([scenes[i],panel,"g",panel,"r",panel])
-            await move_keys(["lens","frame1"])
-            verify(_leaf._replay().won,"proof in second frame")
-            await move_keys(["lens","frame0"])
-            verify(not _leaf._replay().won,"earlier exposure removes apology")
+            await shot(_prefix+"-last-fry")
+            await move_keys(["pass","frame1","r","frame1","bite","frame2","g","frame2","split","frame3"])
+            verify(not _leaf._replay().won,"an eaten fry cannot be split")
+            await move_keys(["pass","frame2"])
+            verify(_leaf._replay().won,"the fry comes back before both share it")
+            await move_keys(["g","frame0"])
+            verify(not _leaf._replay().won,"changing the first actor rewrites the ending")
             await click("UndoMove")
+            verify(_leaf._replay().won,"undo restores the ending")
             await move_keys(["keep"])
     await settle(.45)
     await shot(_prefix+"-finish")
@@ -330,18 +307,6 @@ func solve_insert(token:String)->bool:
         await wait_ready()
         return false
     await click("FileFinding")
-    if code=="W":
-        await wait_ready()
-        verify(j.token()=="war_letter:2" and j.state.flags.get("war_sealed",false),"take the sealed envelope to Arthur")
-        var receipt:=State.new()
-        receipt.path=j.path
-        verify(receipt.load_journey() and j.PublicRoute.proven(receipt.state.events[id].choices.get("1",{})),"reload after sealed submit")
-        verify("nineteen" not in JSON.stringify(j.state.evidence) and "十九" not in JSON.stringify(j.state.evidence),"no private evidence")
-        verify("拆开" not in JSON.stringify(j.current_step().turns) and "opened it" not in JSON.stringify(j.current_step().turns),"sealed conversation")
-        await shot(_prefix+"-back")
-        if is_instance_valid(host.modal):await key(KEY_ESCAPE)
-        await wait_ready()
-        return true
     verify(host.modal.answer.get("case_verified",false) and j.token()==token,"no auto-delivery "+code)
     var copy:=State.new()
     copy.path=j.path

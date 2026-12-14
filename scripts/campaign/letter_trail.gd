@@ -6,7 +6,7 @@ const UI = preload("res://scripts/ui/paper_ui.gd")
 const TRACE := {
     "mayor:1":"paw", "offer:1":"pen", "returned_mayor:1":"paw",
     "cat_letter:1":"paw", "food_application:1":"meal", "war_letter:2":"clock",
-    "cici_forward:2":"paw", "blank:1":"cup", "anonymous:1":"cloud",
+    "cici_forward:2":"paw", "blank:1":"clock", "anonymous:1":"cloud",
     "anonymous:2":"meal", "anonymous:3":"cards", "old_quarrel:1":"clock",
     "visible:1":"note", "solmere:1":"crowd", "rae:1":"note", "music_home:2":"bread"
 }

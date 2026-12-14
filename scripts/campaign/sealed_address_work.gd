@@ -6,7 +6,7 @@ const UI=preload("res://scripts/ui/paper_ui.gd")
 const Mail=preload("res://scripts/campaign/authored_mail.gd")
 const Dust=preload("res://scripts/campaign/mail_dust.gd")
 const TornMail=preload("res://scripts/campaign/torn_mail.gd")
-const KINDS={"mayor:0":"dust","blank:0":"letters","cici_forward:0":"mask","returned_mayor:0":"flap","rae:0":"pieces"}
+const KINDS={"mayor:0":"dust","cici_forward:0":"mask","returned_mayor:0":"flap","rae:0":"pieces"}
 const CUES={
     "dust":["拿起刷子，轻扫地址上的浮土。","Pick up the brush and sweep the address."],
     "letters":["顺着车票两面的路线，记下写得特别大的字母。","Follow the route on both faces of the ticket. Pick out the large letters."],
@@ -293,9 +293,10 @@ func ink(value:String,point:Vector2,height:int,color:=INK)->void:
     stamp.draw_string(get_theme_default_font(),point,value,HORIZONTAL_ALIGNMENT_LEFT,-1,height,color)
 func marks(pos:Vector2,color:Color)->void:
     for p:Vector2 in [pos+Vector2(10,11),pos+PLATE-Vector2(11,10)]:
-        stamp.draw_circle(p,9,Color("fff1cf"),true,-1,true)
-        stamp.draw_arc(p,7,0,TAU,24,color,3,true)
-        if grabbed or over_handle or finished:stamp.draw_circle(p,3,color,true,-1,true)
+        # Two fine printer's marks stay visible through the overlay.
+        var graphite:=Color(color,.78 if finished else (.56 if grabbed or over_handle else .36))
+        stamp.draw_line(p-Vector2(3.3,0),p+Vector2(3.3,0),graphite,1.25,true)
+        stamp.draw_line(p-Vector2(0,3.3),p+Vector2(0,3.3),graphite,1.25,true)
 func paint()->void:
     if mode not in ["flap","pieces","dust"]:
         stamp.draw_rect(Rect2(ORIGIN,PLATE),PAPER)

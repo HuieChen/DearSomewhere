@@ -22,29 +22,14 @@ func run()->void:
     journey.state.briefings={str(story.day):true}
     journey.state.intro_seen=true
     journey.state.selected="recipe"
-    journey.state.events.recipe.step=1
+    journey.state.events.recipe.step=2
     journey.state.events.recipe.collected=true
-    for prerequisite:String in story.get("after",[]):journey.state.events[prerequisite].done=true
+    for prerequisite:String in story.get("after",[]):
+        journey.state.events[prerequisite].done=true
+        journey.state.events[prerequisite].step=journey.event(prerequisite).steps.size()
     journey.state.evidence.attic_key="阁楼钥匙"
     host._post_office_room(0)
-    if await travel("market"):
-        host.campaign.open_current()
-        await settle(.4)
-        for role:String in Kitchen.STOCK:
-            var item=node("StallItem_"+role)
-            verify(is_instance_valid(item),"market displays "+role)
-            var caption:=node("StallCaption_"+role) as Label
-            verify(caption!=null and absf(item.get_global_rect().get_center().x-caption.get_global_rect().get_center().x)<2.0,"label under the correct object "+role)
-            var art:Texture2D=Kitchen.FoodArt.food(role)
-            verify(art!=null and art.get_width()>80 and art.get_image().detect_alpha()!=Image.ALPHA_NONE,"decoded cutout for "+role)
-        await shot("01-market")
-        await inspect_detail()
-        await click("CampaignFinish")
-        await wait_ready()
-        verify(journey.state.evidence.has("ingredients"),"market observation earns the illustrated recipe")
-    if await bag_object("campaign:ingredients"):
-        verify(node("IllustratedRecipe")!=null,"recipe opens on its illustrated sheet")
-        await shot("02-recipe")
+    verify(not journey.state.evidence.has("ingredients"),"there is no separate shopping errand")
     if await bag_object("campaign:attic_key"):
         var key_art=node("InspectedLoftKey") as TextureRect
         verify(key_art!=null and key_art.texture.resource_path.ends_with("attic_key.png"),"key inspection shows the painted brass key")
@@ -54,16 +39,19 @@ func run()->void:
     if await travel("food_truck"):
         host.campaign.open_current()
         await settle(.4)
+        if node("ResidentInvitation")!=null:await answer_invitation("accept")
         if verify(node("Ingredient_0")!=null,"recipe worktop open"):
             await shot("04-preparation")
-            for i in 3:await click("Ingredient_"+str(i))
+            for i in 3:
+                var art:Texture2D=Kitchen.FoodArt.food(Kitchen.STOCK[i])
+                verify(art!=null and art.get_width()>80 and art.get_image().detect_alpha()!=Image.ALPHA_NONE,"prepared ingredient cutout")
             await click("CookAction")
             for i in 3:
                 var item=node("Ingredient_"+str(i))
                 verify(item.get_child(0).chopped,"prepared ingredient "+str(i))
             await shot("05-chopped")
-            await click("Ingredient_1")
-            verify(not node("Ingredient_0").get_child(0).chopped,"swapping ingredients returns them to the whole artwork")
+            await click("CookReset")
+            verify(not node("Ingredient_0").get_child(0).chopped,"prep again restores the whole vegetables")
     print("ILLUSTRATED_OBJECTS checks=",checks," errors=",errors)
     host.sound.shutdown()
     quit(0 if errors.is_empty() else 1)

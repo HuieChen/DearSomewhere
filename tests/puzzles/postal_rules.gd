@@ -59,9 +59,9 @@ func _test()->void:
     check(Mail.sealed_for("mayor")=="cici_closed" and Mail.sealed_for("returned_mayor")=="cici_closed","one civic letter")
     for token:String in Folio.CASES:
         var step:Dictionary=model.event(token.get_slice(":",0)).steps[int(token.get_slice(":",1))]
-        check(step.kind=="inspect" or token=="war_letter:1","all cases are inspection materials")
+        check(step.kind=="inspect","all cases are inspection materials")
         check(Folio.finding(token,{},true)=="","no premature evidence")
-    check(not Folio.CASES.has("war_letter:0"),"no private reading gate")
+    check(not Folio.CASES.has("war_letter:0") and not Folio.CASES.has("war_letter:1"),"Irene has no alternate ledger")
     check(Register.read_grid(Vector2i.ONE)=="PIER" and Register.read_grid(Vector2i.ZERO)=="LPBO","H1-T01,T02")
     var winners:=[]
     for turn in [false,true]:
@@ -124,24 +124,26 @@ func _test()->void:
     model.new_journey()
     model.state.day=3
     model.state.selected="war_letter"
-    var item:Dictionary=model.state.events.war_letter
-    item.collected=true
-    item.step=1
-    item.choices["0"]={"seen":[0]}
-    check(model.token()=="war_letter:1","sealed step ready")
-    check(model.submit("war_letter:1",proof,"post_office")!="","cannot forge an unsaved sealed finding")
-    check(model.remember("war_letter","answer",proof),"checkpoint outside record")
-    for opened in [{"flap_open":true},{"extracted":true},{"seen":[0]}]:
-        var rejected:=proof.duplicate(true)
-        rejected.merge(opened)
-        check(model.submit("war_letter:1",rejected,"post_office")!="","reject broken seal")
     model.block=true
-    check(model.submit("war_letter:1",proof,"post_office")!="" and model.token()=="war_letter:1" and not model.state.flags.has("war_sealed"),"failed write does not deliver")
+    check(not model.collect_mail("war_letter",["war_letter"]) and model.token()=="war_letter:0","failed pickup leaves the envelope untouched")
     model.block=false
-    check(model.submit("war_letter:1",proof,"post_office")=="" and model.load_journey(),"retry seals record")
-    check(model.token()=="war_letter:2" and model.state.flags.get("war_sealed",false) and "十九" not in model.state.evidence.war_identity,"no leaked private age")
-    check("拆开" not in JSON.stringify(model.current_step().turns) and "opened it" not in JSON.stringify(model.current_step().turns),"dialogue acknowledges seal")
-    check("拆开" in JSON.stringify(model.event("war_letter").steps[2].turns),"authored reading intact")
+    check(model.collect_mail("war_letter",["war_letter"]) and model.token()=="war_letter:1","go straight to the flap")
+    check(model.submit("war_letter:1",proof,"post_office")!="","a sealed answer cannot replace reading")
+    check(model.remember("war_letter","answer",proof) and model.load_journey(),"old desk save loads")
+    check(not model.work("war_letter").get("answer",{}).has("leaf"),"old puzzle is gone")
+    var full:Dictionary={"seen":range(7),"extracted":true}
+    check(model.submit("war_letter:1",{"seen":range(7)},"post_office")!="","pull out the pages first")
+    check(model.submit("war_letter:1",{"seen":range(6),"extracted":true},"post_office")!="","read the last sheet too")
+    model.block=true
+    check(model.submit("war_letter:1",full,"post_office")!="" and model.token()=="war_letter:1" and not model.state.evidence.has("war_identity"),"failed save grants no evidence")
+    model.block=false
+    check(model.submit("war_letter:1",full,"post_office")=="" and model.load_journey(),"retry stores the seven sheets")
+    check(model.token()=="war_letter:2" and model.state.flags.get("war_opened",false) and "Arthur" in model.state.evidence.war_identity,"recipient after reading")
+    check("拆开" in JSON.stringify(model.current_step().turns),"authored handoff stays intact")
     check(model.submit("war_letter:2",{"heard":true},"chess_stall")=="" and model.state.events.war_letter.done,"recipient confirmed")
+    model.state.flags.erase("war_opened")
+    model.state.flags.war_sealed=true
+    model.state.evidence.war_identity=model.PublicRoute.NOTE[0]
+    check(model.save() and model.load_journey() and model.state.events.war_letter.done and model.state.flags.get("war_sealed",false),"a signed delivery from an old save is never reopened")
     print("POSTAL_RULES checks=",checks," failures=",errors)
     quit(1 if errors else 0)

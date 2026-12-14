@@ -87,8 +87,8 @@ func run()->void:
             j.state.events[id].done=true
         j.state.events.war_letter.step=2
         j.state.events.war_letter.collected=true
-        j.state.flags.war_sealed=true
-        j.state.evidence.war_identity=j.PublicRoute.NOTE[0]
+        j.state.flags.war_opened=true
+        j.state.evidence.war_identity=j.event("war_letter").steps[1].gives.war_identity
         host._post_office_room(0)
         await settle(.5)
         c._start_conversation(j.current_step())
@@ -97,7 +97,7 @@ func run()->void:
         await click("AdvanceDialogue")
         await settle(.3)
         var second:String=node("SpokenLine").text
-        verify(second!=opening and host.modal.get_meta("emotion")=="thoughtful","Arthur responds to the sealed handoff")
+        verify(second!=opening and host.modal.get_meta("emotion")=="thoughtful","Arthur responds to the letter handoff")
         await shot(language+"-arthur")
         var other: String="zh" if language=="en" else "en"
         host.modal.locale=other

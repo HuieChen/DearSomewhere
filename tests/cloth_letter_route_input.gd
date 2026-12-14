@@ -1,5 +1,5 @@
 extends "res://tests/five_day_playthrough.gd"
-## Exercise the two possible leads through the real paper, street and signed delivery.
+## Follow the printed bus route from pickup to a signed delivery, with a reload.
 
 func run() -> void:
     var en := "--qa-language=en" in OS.get_cmdline_user_args()
@@ -35,28 +35,17 @@ func run() -> void:
         letter = host.modal.get_node("DeskLetter_blank")
         await click_at(letter.get_global_transform()*(letter.size*.5))
         await settle(.6)
-    # The folded route ticket now comes before the magnifier. Reading
-    # the large letters restores the envelope but is not a signature.
     await wait_ready()
-    if not verify(journey.token()=="blank:0" and node("SealedAddressWork")!=null,"pick up the cloth envelope from the counter"):
+    if not verify(journey.token()=="blank:0" and node("InspectMark")!=null,"the cloth envelope goes straight to inspection"):
         await shot("pickup-interrupted")
         quit(1);return
-    await shot("ticket-front")
-    await solve_address()
-    if not verify(node("InspectMark")!=null and journey.token()=="blank:0","the route on the reverse reveals the private envelope, still sealed"):quit(1);return
+    verify(node("LoopBusTicket")==null and node("SealedAddressWork")==null and node("ClothRouteInk")!=null,"the route is printed on the cloth, no loose ticket")
     var desk = node("InspectMark").get_parent()
     verify(node("CampaignDocument")==null and node("DrawOutLetter")==null,"exterior inspection keeps private correspondence sealed")
     verify(not desk.found and node("CampaignFinish").disabled,"quiet desk before inspection")
     await shot("01-sealed-envelope")
-    var point:Vector2 = desk.get_global_transform()*desk.spread[1].rect.get_center()
-    if en:
-        await inspect_detail()
-    else:
-        await click("LoupeDock")
-        await click_at(point)
-    var expected:Array = [0] if en else [1]
-    verify(journey.work("blank").answer.get("trace_marks",[])==expected,"only the chosen external mark is saved")
-    verify(desk.trace.ready_to_read==en,"only the cup impression needs raking light")
+    await inspect_detail()
+    verify(desk.found and not node("CampaignFinish").disabled,"one look at the route is enough")
     await shot("02-examined")
     await key(KEY_ESCAPE)
     if node("CampaignFinish")!=null:await key(KEY_ESCAPE)
@@ -66,34 +55,21 @@ func run() -> void:
     await settle(.4)
     var notes:=node("CampaignJournalText") as RichTextLabel
     if not verify(notes!=null,"task slip opens the field record"):quit(1);return
-    var traces:Array = preload("res://data/campaign/inspection_pages.json").data["blank:0"].pages[0].trace_notes
-    verify(notes.text.count(traces[expected[0]][int(en)])==1 and not notes.text.contains(traces[1-expected[0]][int(en)]),"journal shows only the observed lead")
+    var imprint:String="Town Loop" if en else "环镇线"
+    verify(imprint in notes.text and "milk-tea" not in notes.text and "杯印" not in notes.text,"only the route goes in the record")
     await key(KEY_ESCAPE)
     host.campaign.open_current()
     await settle(.5)
     if not verify(node("InspectMark")!=null,"resume examining a collected letter"):quit(1);return
     desk = node("InspectMark").get_parent()
-    verify(desk.found and not node("CampaignFinish").disabled and journey.work("blank").answer.trace_marks==expected,"returning preserves the actual finding")
-    if en:
-        await click("LoupeDock")
-        await click_at(desk.get_global_transform()*desk.spread[1].rect.get_center())
-        expected = [0,1]
-    verify(journey.work("blank").answer.trace_marks==expected,"second trace remains optional and independent")
+    verify(desk.found and not node("CampaignFinish").disabled,"returning preserves the actual finding")
     await click("CampaignFinish")
     await settle(.6)
     verify(journey.token()=="blank:1" and journey.delivery_record("blank:2").is_empty(),"checking a trace leaves the envelope undelivered")
-    if not await travel("food_truck"):quit(1);return
-    verify(host.campaign.resident_present("FoodTruckGuest") and int(journey.state.minute)>=870,"recipient is present for her Wednesday rendezvous")
-    host.campaign.intercept_actor("chef")
-    if not await click("PresentEnvelope") or not await click("OfferToResident"):quit(1);return
-    var cue := "milk-tea" if en else "环镇线"
-    verify(host.modal._authored_text.contains(cue),"chef answers the evidence that was actually inspected")
-    verify(journey.token()=="blank:1" and journey.delivery_record("blank:2").is_empty(),"asking the chef retains the letter")
-    await settle(.72)
-    await shot("03-ask-the-chef")
-    for turn in 8:
-        if node("AdvanceDialogue")==null:break
-        await key(KEY_SPACE)
+    verify(journey.current_step().place=="bus_stop" and imprint in host.campaign.round_question(),"the route matches the cloth, no stop at the food truck")
+    if not await travel("bus_stop"):quit(1);return
+    verify(host.campaign.resident_present("FoodTruckGuest") and host.campaign.at("bus_stop"),"recipient waits by the bus stop")
+    await shot("03-loop-stop")
     var guest := node("Talk_Supplied_Chenyuan")
     if not verify(is_instance_valid(guest) and guest.is_visible_in_tree(),"street guest has a visible interaction"):quit(1);return
     var target:Vector2 = guest.get_global_transform_with_canvas()*(guest.size*.5)
@@ -112,7 +88,7 @@ func run() -> void:
     var restored = load("res://scripts/campaign/five_day_state.gd").new()
     restored.path = journey.path
     verify(restored.load_journey() and not restored.delivery_record("blank:2").is_empty(),"completed delivery survives reload")
-    verify(restored.state.events.blank.choices["0"].trace_marks==expected,"only seen clues survive the completed route")
+    verify(not restored.state.events.blank.choices["0"].has("trace_marks"),"no obsolete ticket record is required")
     print("CLOTH_ROUTE checks=",checks," failures=",errors.size()," ",errors)
     if errors.is_empty():
         root.propagate_notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)

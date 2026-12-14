@@ -23,7 +23,10 @@ var motion: Tween
 var outer_note:Label
 var outer_words:Array=[]
 
-func mark_cover(words:Array)->void:
+var note_author: String = ""
+
+func mark_cover(words:Array,author: String = "")->void:
+    note_author=author
     if words.is_empty():return
     outer_words=words
     # Write on the fixed pocket, which remains in view as the flap rises.
@@ -153,6 +156,9 @@ func _update_grip() -> void:
     mouse_default_cursor_shape = CURSOR_DRAG if opened else CURSOR_POINTING_HAND
     if opened:accessibility_name = "Draw out the letter" if english else "抽出信纸"
     else:accessibility_name = "Lift the envelope flap" if english else "揭开信封"
+    if is_instance_valid(outer_note) and not note_author.is_empty():
+        _handwritten_note()
+        return
     if is_instance_valid(outer_note):
         var words:=str(outer_words[int(english)])
         var font:=outer_note.get_theme_font("font")
@@ -165,6 +171,28 @@ func _update_grip() -> void:
         outer_note.position=(bounds.position+bounds.size*Vector2(.5,.79)-outer_note.size*.5).round()
         if not opened:
             accessibility_name=outer_note.text+" · "+accessibility_name
+
+func _handwritten_note()->void:
+    # Attach the written slip to the lower pocket. Lifting the flap leaves
+    # the note fixed, and the whole envelope still accepts the same gesture.
+    var stock:=preload("res://scripts/ui/paper_ui.gd").label_stock(Color("f4dcaa"),Vector2(10,3))
+    var ink:=preload("res://scripts/rebuild/character_handwriting.gd").font_for(note_author,english)
+    var words:=str(outer_words[int(english)])
+    var point_size:=25
+    var space:=bounds.size*Vector2(.92,.35)
+    while point_size>15:
+        var measured:=ink.get_multiline_string_size(words,HORIZONTAL_ALIGNMENT_LEFT,-1,point_size)
+        if measured.x+22<=space.x and measured.y+10<=space.y:break
+        point_size-=1
+    outer_note.add_theme_font_override("font",ink)
+    outer_note.add_theme_font_size_override("font_size",point_size)
+    outer_note.add_theme_stylebox_override("normal",stock)
+    outer_note.text=words
+    outer_note.reset_size()
+    outer_note.pivot_offset=outer_note.size*.5
+    outer_note.position=(bounds.position+bounds.size*Vector2(.5,.796)-outer_note.pivot_offset).round()
+    outer_note.rotation=-.018
+    if not opened:accessibility_name=words+" · "+accessibility_name
 
 func grip() -> Vector2:
     return bounds.get_center() if not opened else Vector2(bounds.get_center().x, bounds.position.y-25)

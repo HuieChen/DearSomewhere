@@ -30,13 +30,13 @@ static func solve(step:Dictionary,variant:int=0)->Dictionary:
         "write":return {"recipient":"Somewhere","text":"我还没想好，但想先写一封信。"}
         "sound":return {"found":true,"card_listened":true}
         "listen":return {"elapsed":step.seconds}
-        "cook":return {"ingredients":step.correct.duplicate(),"actions":step.actions.duplicate()}
+        "cook":return {"ingredients":step.ingredients.duplicate(),"actions":step.actions.duplicate()}
         "pack":
             var positions: Dictionary
             if step.items[0].id == "cv":
                 positions = {"cv":[1,0,false], "portfolio":[3,0,false], "attachments":[2,3,true], "process_template":[4,3,false], "contact_slip":[0,0,false]}
             else:
-                positions = {"bone":[0,3,false], "toy":[2,1,false], "frame":[4,0,true]}
+                positions = {"bone":[0,3,false], "toy":[2,1,false], "frame":[4,0,true], "knot":[1,0,false], "treat":[3,3,false]}
             return {"positions":positions}
     return {}
 # Exercise both orders from a new journey, including a handoff just before
@@ -101,11 +101,14 @@ func run()->void:
                 check(int(state.state.minute)==540,"the next morning resets the narrative clock")
                 continue
             if alternate_post:alternate_round(state,variant)
+            if state.token()=="war_letter:0":
+                check(state.collect_mail("war_letter",["war_letter","cici_forward","blank"]),"collect Irene's letter")
             var current:Dictionary=state.current_step()
             check(not current.is_empty(),"reachable next step")
             if current.is_empty():break
             var expected:String=state.token()
             var answer:=solve(current,variant)
+            if expected=="war_letter:1":answer.extracted=true
             if expected=="returned_mayor:0":answer.return_disposition="signed_return"
             var before:Dictionary=state.state.duplicate(true)
             if expected in ["cat_letter:2","old_quarrel:2"] and answer.get("choice") in ["open","edit"]:
@@ -131,11 +134,22 @@ func run()->void:
                     alternate.process_template = [2,3,false]
                     check(state.validate(current_box,{"positions":alternate}).is_empty(),"either small strip can be placed first")
                 elif expected=="dog_gift:2":
-                    var loose := {"bone":[0,3,false], "toy":[1,1,false], "frame":[3,1,false]}
+                    var previous := {"bone":[0,3,false], "toy":[2,1,false], "frame":[4,0,true]}
+                    check(State.recover_packing(current,previous)==previous,"preserve all moves in a legacy partial gift")
+                    check(State.gift_test(current,previous)=="unpacked","the two new objects remain on the counter")
+                    var corner_ball:={"bone":[1,1,true], "toy":[2,2,false], "frame":[4,0,true]}
+                    check(State.recover_packing(current,corner_ball)==corner_ball,"legacy bottom ball stays where the player left it")
+                    corner_ball.toy=[2,1,false]
+                    corner_ball.knot=[1,0,false]
+                    corner_ball.treat=[3,3,false]
+                    check(state.validate(current,{"positions":corner_ball}).is_empty() and State.gift_test(current,corner_ball).is_empty(),"one shift lets the rope and packet fit the legacy gift")
+                    var rolling := {"bone":[0,3,false], "toy":[1,0,false], "frame":[3,0,false], "knot":[3,2,false], "treat":[0,0,false]}
+                    check(state.validate(current,{"positions":rolling}).is_empty() and State.gift_test(current,rolling)=="roll","the rope must touch the ball along an edge")
+                    var loose := {"bone":[0,3,false], "toy":[1,1,false], "frame":[3,1,false], "knot":[1,0,false], "treat":[4,0,false]}
                     check(state.validate(current,{"positions":loose}).is_empty(),"a loose frame can still fit")
                     check(State.gift_test(current,loose)=="pivot","a ball without a crosswise wall leaves the frame free to turn")
                     check(not state.submit(expected,{"positions":loose},current.place).is_empty(),"submitting directly cannot bypass the shake test")
-                    var alternate := {"bone":[5,0,true], "toy":[3,1,false], "frame":[1,1,true]}
+                    var alternate := {"bone":[5,0,true], "toy":[3,1,false], "frame":[1,1,true], "knot":[1,0,false], "treat":[0,3,false]}
                     check(state.validate(current,{"positions":alternate}).is_empty() and State.gift_test(current,alternate).is_empty(),"a different box orientation also protects the gift")
             if current.kind=="sort":
                 for option:Dictionary in current.options:

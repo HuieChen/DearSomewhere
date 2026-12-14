@@ -259,8 +259,7 @@ func remaining_rounds()->void:
         ["visible",1,"record_store","record_clerk","community_center","社区中心","community center"],
         ["solmere",1,"food_truck","chef","community_center","社区中心","community center"],
         ["rae",1,"record_store","record_clerk","lookout","观景台","lookout"],
-        ["music_home",2,"food_truck","chef","chess_stall","棋摊","chess corner"],
-        ["blank",1,"food_truck","chef","food_truck","奶茶","milk-tea"]]:
+        ["music_home",2,"food_truck","chef","chess_stall","棋摊","chess corner"]]:
         var id:String=row[0]
         var index:int=row[1]
         var token:="%s:%d"%[id,index]

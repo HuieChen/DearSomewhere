@@ -258,13 +258,12 @@ static func place(parent: Control, role: String, box: Rect2, show_rae_ink := fal
         shape.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
     frame.add_child(shape)
     if role == "cloth_closed":
-        var ticket:=preload("res://scripts/campaign/loop_bus_ticket.gd").new()
-        ticket.name="LoopBusTicket"
-        ticket.mouse_filter=Control.MOUSE_FILTER_IGNORE
         var fitted:=dimensions*ratio
-        UI.place(ticket,frame,Rect2(padding+fitted*Vector2(.10,.22),Vector2(126,50)))
-        ticket.scale=Vector2.ONE*fitted.x/520.0
-        ticket.rotation=-.06
+        var route:=UI.label(frame,"环镇线　LOOP",Rect2(padding+fitted*Vector2(.10,.22),Vector2(235,54)),30,Color("50382e"))
+        route.name="ClothRouteInk"
+        route.mouse_filter=Control.MOUSE_FILTER_IGNORE
+        route.scale=Vector2.ONE*fitted.x/520.0
+        route.rotation=-.06
     return frame
 
 # The private enclosure stays folded with its blank reverse facing up.

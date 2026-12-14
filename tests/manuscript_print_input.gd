@@ -29,7 +29,9 @@ func run()->void:
                 verify(author in names and not "Xiaoliu" in names,"speaker in "+str(talk.title))
         for i:int in event.steps.size():
             if event.steps[i].kind!="strike":continue
-            for other:String in journey.state.events:journey.state.events[other].done=true
+            for other:String in journey.state.events:
+                journey.state.events[other].done=true
+                journey.state.events[other].step=journey.event(other).steps.size()
             journey.state.selected=id
             journey.state.day=event.day
             journey.state.events[id]={"step":i,"done":false,"work":{},"choices":{},"collected":true}
@@ -63,6 +65,11 @@ func run()->void:
             verify(0 not in host.modal.answer.get("strikes",[]),"stroking back restores the same words")
             sentence.grab_focus();await key(KEY_ENTER)
             verify(0 in host.modal.answer.get("strikes",[]),"the same edit can be made with the keyboard")
+            if id=="old_quarrel":
+                await inspect_redaction(paper,lang)
+            else:
+                verify(sentence.wrapped_ink.text.begins_with("[s]") and not sentence.wrapped_ink.get_parsed_text().is_empty(),"the application remains legible")
+                verify(node("ManuscriptPen")==null,"no black-out pen on the application")
             await shot(id+"-"+lang)
             host._close()
             await settle()
@@ -71,3 +78,65 @@ func run()->void:
     await process_frame
     print("MANUSCRIPT_PRINT ",checks," / ",errors.size())
     quit(int(not errors.is_empty()))
+
+func inspect_redaction(paper:Control,language:String)->void:
+    var pen:=node("ManuscriptPen")
+    if not verify(pen!=null and is_instance_valid(pen.face),"the pen from the prop library is on the desk"):return
+    var row:=node("Sentence_0")
+    verify(row.marked and row.text=="" and row.original_words!=row.accessibility_name and row.tooltip_text=="","nothing legible or spoken under the first band")
+    if DisplayServer.get_name()!="headless":
+        await RenderingServer.frame_post_draw
+        var pixels:=root.get_texture().get_image()
+        var scale_to_window:=Vector2(pixels.get_size())/Vector2(1600,900)
+        var band:Vector2=row.text_span()
+        var opaque:=true
+        for dx in range(7):
+            for dy in [-6.0,0.0,6.0]:
+                var probe:Vector2=row.global_position+Vector2(lerpf(band.x,band.y,.1+dx*.13),row.size.y*.5+dy)
+                var sample:=pixels.get_pixelv(Vector2i(probe*scale_to_window))
+                if sample.v>.32:opaque=false
+        verify(opaque,"the entire ink band is dark above and below the baseline")
+    verify(not pen.get_global_rect().intersects(node("ReadEnclosedLetter").get_global_rect()),"pen clears Read")
+    verify(not pen.get_global_rect().intersects(node("LoupeDock").get_global_rect()),"pen clears lens")
+    await click("Sentence_0")
+    verify(not row.marked and row.text==row.original_words,"tap restores the exact original")
+    verify(paper.finish_button.disabled,"Xanni will only see an edit if a mark remains")
+    var width:Vector2=row.text_span()
+    var start:Vector2=row.global_position+Vector2(0,row.size.y*.5)
+    await slide_on_desk(start+Vector2(width.y,0),start+Vector2(width.x,0))
+    verify(row.marked and row.text.is_empty(),"right-to-left contact blacks out a fresh sentence")
+    await slide_on_desk(start+Vector2(width.x,0),start+Vector2(width.y,0))
+    verify(not row.marked,"left-to-right can also restore")
+    await click("ManuscriptPen")
+    verify(pen.held,"lift the pen")
+    await click("Sentence_0")
+    verify(row.marked and not pen.held,"put the nib on a line and return the pen")
+    await slide_on_desk(pen.get_global_rect().get_center(),node("Sentence_2").get_global_rect().get_center())
+    verify(node("Sentence_2").marked and not pen.held,"a direct drag from the pen also works")
+    var disk:=preload("res://scripts/campaign/five_day_state.gd").new()
+    disk.path=host.campaign.journey.path
+    verify(disk.load_journey(),"re-open saved manuscript from disk")
+    var saved:Array=disk.work("old_quarrel").get("answer",{}).get("strikes",[])
+    verify(saved.size()==2 and int(saved[0])==0 and int(saved[1])==2,"only the committed line numbers survive")
+    await click("ReadEnclosedLetter")
+    var alt:="zh" if language=="en" else "en"
+    for locale:String in [language,alt]:
+        host.preferences.values.language=locale
+        paper.refresh_language()
+        await settle()
+        var printed:=""
+        var bars:=0
+        for label:RichTextLabel in paper.reading_stack.documents:
+            bars+=label.text.count("[fgcolor=#201d1b]")
+            printed+=label.get_parsed_text()
+        var words:Array=paper._labels("sentences")
+        verify(bars>=2 and not printed.contains(words[0]) and not printed.contains(words[2]),"both leaves have no readable removed words in "+locale)
+        verify(printed.contains(words[1]),"the unmarked sentence is still intact in "+locale)
+        verify(printed.find("\ue000")==-1,"no unexpanded placeholder")
+    await click("EnclosureBack")
+    verify(node("Sentence_0").text=="" and node("Sentence_2").text=="","language refresh keeps both bands")
+    host.preferences.values.language=language
+    paper.refresh_language()
+    await settle()
+    await click("Sentence_2")
+    verify(not node("Sentence_2").marked and node("Sentence_0").marked,"restore just one sentence after reopening")

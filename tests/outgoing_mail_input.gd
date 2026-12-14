@@ -26,7 +26,7 @@ func run()->void:
     fresh=journey.state.duplicate(true)
     select_case("theo",1)
     var lead: String = host.campaign.map_letter_note()
-    verify(("unclaimed mail register" if english else "积压件索引") in lead,"Theo refers to the unclaimed register")
+    verify(("post office log" if english else "签收单") in lead,"Theo refers to the unclaimed register")
     for id: String in ["future_self","old_quarrel"]:
         for step: Dictionary in journey.event(id).steps:
             if step.kind=="sequence":
@@ -71,6 +71,10 @@ func replay(id:String,index:int)->void:
     verify(not journey.validate(step,{"actions":step.actions}).is_empty(),"preparation cannot skip the slot "+token)
     host.campaign._open_paper(step)
     await settle(.45)
+    if id=="dog_gift":
+        verify(node("Packed_frame")!=null and node("Packed_toy")!=null and node("Packed_bone")!=null,"prior gift keeps its original contents")
+        verify(node("Packed_knot")==null and node("Packed_treat")==null,"no new items inserted after old packing")
+        await shot("gift-legacy-three")
     if id=="maya_private":
         verify(not journey.may_extract(token) and node("DrawOutLetter")==null,"a private letter never offers a reading action")
     for action: String in step.actions:

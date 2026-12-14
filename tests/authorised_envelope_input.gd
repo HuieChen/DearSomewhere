@@ -42,9 +42,14 @@ func run()->void:
         var pull = node("DrawOutLetter")
         if not verify(pull!=null,"actual sealed envelope for "+id):break
         verify(not pull.opened and not pull.sheet.visible,"sheet starts inside "+id)
-        if id in ["visible","last_letter"]:
+        if id in ["visible","last_letter","war_letter"]:
             var permission:=node("SenderInstruction") as Label
             verify(permission!=null and permission.is_visible_in_tree() and not permission.text.is_empty(),"sender or recipient is visible before lifting the flap: "+id)
+        if id=="war_letter":
+            var instruction:=node("SenderInstruction") as Label
+            if not verify(instruction!=null and "Mossner" in instruction.text and node("ObjectTabW")==null,"the original paper has a handwritten instruction"):quit(1);return
+            verify(pull.bounds.encloses(instruction.get_rect()) and not instruction.get_rect().has_point(pull.grip()),"the slip stays below the wax")
+            await shot("irene-on-the-envelope")
         if id=="food_application":
             await shot("01-sealed")
             var grip:Vector2=pull.get_global_transform()*pull.grip()
