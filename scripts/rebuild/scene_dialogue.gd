@@ -40,6 +40,9 @@ var _right_art := ""
 var locale := "zh"
 var refresh_language:Callable
 var speaker_portraits:Dictionary={}
+var siri_holder:CanvasItem
+var _holder_hidden:=false
+
 var advance_name := "AdvanceDialogue"
 var _leaf: TextureRect
 var _speaker_label: Label
@@ -62,6 +65,18 @@ var _scene_opacity := PackedFloat32Array()
 # Same world light as the small actors; paper remains readable UI.
 var light_source:CanvasItem
 var ambient_light:=Color.WHITE
+func _sync_siri_holder(closeup:bool)->void:
+	if not is_instance_valid(siri_holder):return
+	if closeup and siri_holder.visible:
+		siri_holder.hide()
+		_holder_hidden=true
+	elif not closeup and _holder_hidden:
+		siri_holder.show()
+		_holder_hidden=false
+
+func _speaker_caption()->String:
+	return "Siri" if _speaker in ["小浣熊","Raccoon"] else _speaker
+
 func _sync_scene_light()->void:
 	var light:Color=light_source.modulate if is_instance_valid(light_source) else ambient_light
 	light.a=1.0
@@ -82,7 +97,7 @@ func _fit_counter_ink()->void:
 
 func _replace_ink(speaker:String, line:String, instant:bool)->void:
 	_speaker=Cast.speaker_name(speaker,locale)
-	_speaker_label.text=_speaker
+	_speaker_label.text=_speaker_caption()
 	_authored_text=line
 	_sync_supplied_portrait()
 	Handwriting.apply(_spoken,_speaker_label,_speaker,line if authored_text_enabled else SPOKEN_TEXT,locale)
@@ -221,7 +236,16 @@ func _portrait_for(speaker:String)->String:
 
 func _sync_supplied_portrait()->void:
 	var key:=_portrait_for(_speaker)
+	if _right_art=="chess_raccoon" and _speaker in ["海鸥","Gull"]:
+		# An off-screen call shouldn't inherit Siri's speaking portrait.
+		if is_instance_valid(_right_portrait):_right_portrait.hide()
+		_sync_siri_holder(false)
+		return
+	if not key.is_empty() and key==_right_art and key=="chess_raccoon":
+		_sync_siri_holder(true)
+		_right_portrait.show()
 	if key.is_empty() or key==_right_art:return
+	_sync_siri_holder(key=="chess_raccoon")
 	_right_art=key
 	var bounds:=resident_bounds(key)
 	var index:=1
@@ -279,6 +303,7 @@ func _render() -> void:
 		_left_portrait=_image(_left_art,bounds,true)
 	if not _right_art.is_empty():
 		_right_portrait=_image(_right_art,resident_bounds(_right_art),true)
+	_sync_siri_holder(_right_art=="chess_raccoon")
 	_sync_scene_light()
 	_leaf=paper_art(self);_leaf.name="DialogueLeaf"
 	_close_button=_text_button("×",Rect2(1243,704,68,62))
@@ -286,7 +311,7 @@ func _render() -> void:
 	_close_button.action_mode=BaseButton.ACTION_MODE_BUTTON_PRESS
 	_close_button.add_theme_font_size_override("font_size",42)
 	_close_button.pressed.connect(request_close)
-	_speaker_label=UI.label(self,_speaker,Rect2(375,675,155,38),22,WORDS)
+	_speaker_label=UI.label(self,_speaker_caption(),Rect2(375,675,155,38),22,WORDS)
 	_speaker_label.name="Speaker"
 	UI.contain_caption(_speaker_label)
 	_speaker_label.size=Vector2(142,34)
@@ -477,6 +502,7 @@ func _blend_scene_actors() -> void:
 			actor.self_modulate.a = opacity
 
 func _exit_tree() -> void:
+	_sync_siri_holder(false)
 	for i in _scene_actors.size():
 		if is_instance_valid(_scene_actors[i]):
 			_scene_actors[i].self_modulate.a = _scene_opacity[i]
