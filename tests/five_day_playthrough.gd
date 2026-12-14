@@ -224,8 +224,11 @@ func open_current()->bool:
         elif host.campaign.journey.token()=="war_letter:1":
             var instruction:=node("SenderInstruction") as Label
             if not verify(instruction!=null and "Mossner" in instruction.text and node("ObjectTabW")==null,"Mossner's note is on Irene's envelope, no register shortcut"):return false
+            var old_number:=node("OldStreetNumber") as Label
+            if not verify(old_number!=null and "12" in old_number.text,"old number is on the letter, not on a task panel"):return false
             await shot("irene-instructions")
-            await extract_sheet()
+            if "--qa-direct-irene" in OS.get_cmdline_user_args():await extract_sheet()
+            else:await check_renumbering()
         else:await extract_sheet()
     return true
 
@@ -296,6 +299,17 @@ func read_attic_sheets()->void:
         print("MANUSCRIPT ",id," pages=",total)
         if not await click("AtticFinishSheet"):return
         await settle(.25)
+
+func check_renumbering()->void:
+    var slip:=node("AddressChanges")
+    if not verify(is_instance_valid(slip) and node("ObjectTabW")==null,"a real slip beside the original letter"):return
+    await click("AddressChanges")
+    verify(slip.spread and not node("DrawOutLetter").opened and node("EvidenceFolio")==null,"unfold the street register without submitting")
+    await shot("irene-street")
+    await click("AddressChanges")
+    verify(not slip.spread and host.campaign.journey.token()=="war_letter:1","comparison alone never files the letter")
+    await extract_sheet()
+    verify(host.modal.answer.get("extracted",false) and node("AddressChanges")==null,"Irene letter out on the desk")
 
 func extract_sheet()->void:
     var pull:=node("DrawOutLetter")

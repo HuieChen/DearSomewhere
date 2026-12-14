@@ -455,6 +455,19 @@ func _build_contents()->void:
                 title_label.hide()
                 var note:Dictionary=controller.journey.event(event_id).steps[0]
                 pull.mark_cover([note.pages[0],note.pages_en[0]],"Mossner")
+                # Keep the old number in ink on the pocket as the flap lifts.
+                var number:=Label.new()
+                number.name="OldStreetNumber"
+                number.text="12 Station Rd" if pull.english else "车站路 12 号"
+                number.mouse_filter=Control.MOUSE_FILTER_IGNORE
+                number.add_theme_font_override("font",preload("res://modules/restaurant/assets/fonts/lxgw_wenkai_lite.ttf"))
+                number.add_theme_color_override("font_color",Color("473125"))
+                number.add_theme_font_size_override("font_size",19)
+                UI.place(number,pull,Rect2(pull.bounds.position+pull.bounds.size*Vector2(.064,.447),Vector2(140,28)))
+                number.rotation=-.031
+                var slip:=preload("res://scripts/puzzles/public_route.gd").new()
+                slip.mount(area,pull.english)
+                slip.pressed.connect(func():sound.play("paper"))
             pull.unsealed.connect(func():
                 answer.flap_open=true
                 if not _persist():
