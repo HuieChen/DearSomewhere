@@ -59,7 +59,7 @@ func run()->void:
     root.mode=Window.MODE_WINDOWED;root.size=Vector2i(1280,720)
     root.content_scale_size=Vector2i(1600,900)
     root.content_scale_mode=Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
-    root.position=Vector2i(30,40);root.unfocusable=false
+    root.position=Vector2i(30,40) if native else Vector2i(-9800,-9800);root.unfocusable=false
     Engine.max_fps=60
     host=load("res://scripts/rebuild/final_playable.gd").new()
     host.allow_display_changes=false;root.add_child(host);host.size=Vector2(1600,900);current_scene=host
@@ -219,9 +219,45 @@ func run()->void:
             board.leave();await create_timer(.24).timeout;await snap("mushroom-normal-view")
             board.enter();await create_timer(.24).timeout
     await blade_end_contact(view,board)
+    await stock_sizes(board)
     await full_board(view,board,["tomato","mushroom","carrot"],"basket-board")
     await full_board(view,board,["tomato","onion","mushroom","potato","carrot","cucumber"],"full-board")
     await finish()
+
+# Check the lens against the art the counter actually unpacks. Bottles go to
+# the seasoning rack and the cupboard props are outside this ingredient pass.
+func stock_sizes(board:Control)->void:
+    board.stop_gesture()
+    var basket=load("res://modules/restaurant/ui/truck_basket.gd")
+    var inspected:=0
+    for item in game.session.active_ingredients():
+        var id:String=item.id
+        if id in basket.SHELF or not game.world.get_dispense_mode(item).is_empty():continue
+        for old in game.world._foods.get_children():old.queue_free()
+        await process_frame
+        if not game.world.spawn_ingredient(item):
+            check(false,"unpack "+id)
+            continue
+        if game.truck_room.buttons.has(id):
+            game.world.fit_stock_ingredient(game.truck_room.stock_paint(id))
+        game.prep.place_held()
+        await process_frame
+        await RenderingServer.frame_post_draw
+        if board.faces.size()!=1:
+            check(false,"one item on the board "+id)
+            continue
+        var face:Dictionary=board.faces.values()[0]
+        var source:Node2D=face.body.get_node("FoodArt")
+        var sx:float=face.art.transform.x.length()/source.transform.x.length()
+        var sy:float=face.art.transform.y.length()/source.transform.y.length()
+        var inside:=true
+        for v in face.outline:
+            if not board.BOARD_AREA.has_point(v):inside=false
+        check(face.body.get_meta("id")==id and inside,"whole contour fits "+id)
+        check(is_equal_approx(sx,sy) and sx>3.08,"larger without distortion "+id)
+        print("STOCK_SIZE ",id," ",sx," ",sy)
+        inspected+=1
+    check(inspected>=basket.FIRST.size(),"at least the first fridge shelf was measured")
 
 func full_board(view:Control,board:Control,ids:Array,tag:String)->void:
     for body in game.world._foods.get_children():body.queue_free()
@@ -250,10 +286,44 @@ func full_board(view:Control,board:Control,ids:Array,tag:String)->void:
         bounds.append(box)
         positions[id]=face.art.position
         if id=="tomato":target=board.project(body.position,body)
-    var handle:Vector2=board.handle_point()
-    mouse(view,handle,true);await process_frame;mouse(view,handle,false)
-    await process_frame
-    mouse(view,target,true);await process_frame;mouse(view,target,false)
+    # The parked handle is close enough to a full board that the lifted edge
+    # passes over a cucumber. Exercise press, small jitter and a real carry.
+    var before:Dictionary=game.world.audio.last_cut_profile.duplicate(true)
+    for delta in [Vector2.ZERO,Vector2(1,0),Vector2(-2,2),Vector2(-160,-515)]:
+        var handle:Vector2=board.handle_point()
+        mouse(view,handle,true);await process_frame
+        check(board._armed and board.faces.size()==ids.size(),"lifting is not a cut "+tag)
+        if delta!=Vector2.ZERO:
+            var move:=InputEventMouseMotion.new()
+            move.position=view.container.get_global_transform_with_canvas()*view.viewport.get_final_transform()*(handle+delta)
+            move.global_position=move.position
+            move.button_mask=MOUSE_BUTTON_MASK_LEFT
+            root.push_input(move,true)
+            await process_frame
+        mouse(view,handle+delta,false)
+        await process_frame;await process_frame
+        check(board._armed and not board._grip_mode and board.faces.size()==ids.size(),"lift or carry clear "+str(delta))
+        check(game.world.audio.last_cut_profile==before,"lifting never plays a cut "+str(delta))
+        if delta==Vector2(-160,-515):
+            check(board.handle_point().distance_to(handle)>200,"blade follows after leaving the grip area")
+        var rest:=InputEventMouseButton.new()
+        rest.button_index=MOUSE_BUTTON_RIGHT;rest.pressed=true
+        rest.position=view.container.get_global_transform_with_canvas()*view.viewport.get_final_transform()*handle
+        rest.global_position=rest.position
+        root.push_input(rest,true)
+        await process_frame
+        rest=rest.duplicate();rest.pressed=false
+        root.push_input(rest,true)
+        await process_frame
+    var parked:Vector2=board.handle_point()
+    mouse(view,parked,true);await process_frame
+    if ids.size()==3:
+        mouse(view,parked,false);await process_frame
+        mouse(view,target,true);await process_frame;mouse(view,target,false)
+    else:
+        # Single fast drag, no intermediate move. Use the in-hand blade pose.
+        var drop:Vector2=target-board._knife_pose().basis_xform(board.EDGE_CENTRE-board.GRIP)
+        mouse(view,drop,false)
     await create_timer(.55).timeout
     var pieces:=0
     for face in board.faces.values():

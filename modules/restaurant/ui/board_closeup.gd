@@ -18,6 +18,7 @@ const EDGE_TIP := Vector2(178,8)
 const EDGE_CENTRE := (EDGE_HEEL + EDGE_TIP)*.5
 const KNIFE_SCALE := 1.9
 const GRIP := Vector2(37,122)
+const PICKUP_SLOP := 9.0
 const HANDLE := [Vector2(1,141),Vector2(16,149),Vector2(83,102),Vector2(64,85)]
 const BOARD_AREA := Rect2(269,89,1040,704)
 const Sprites = preload("res://modules/restaurant/assets/sprite_library.gd")
@@ -36,6 +37,7 @@ var _stroke := false
 var _grip_mode := false
 var _anchor := Vector2(91,75)
 var _grip_offset := Vector2.ZERO
+var _pickup_at := Vector2.INF
 var _bounce := 0.0
 var _draw_through := Vector2.ZERO
 var _contact_time := .14
@@ -98,6 +100,7 @@ func enter() -> void:
 	_transition.tween_property(self,"scale",Vector2.ONE,.18)
 
 func stop_gesture() -> void:
+	_pickup_at = Vector2.INF
 	_stroke = false
 	_origin = Vector2.INF
 	_picked_up = false
@@ -451,6 +454,7 @@ func _art_hit(record:Dictionary,p:Vector2) -> bool:
 	return Sprites.alpha_at(Sprites.art_id(definition),at)>.35
 
 func _pick_knife(p:Vector2) -> void:
+	_pickup_at = p
 	var grip := handle_point()
 	_armed = true
 	_picked_up = true
@@ -466,6 +470,7 @@ func _pick_knife(p:Vector2) -> void:
 	note("拿好了。拖动刀刃，或在食材上按下划切。","Knife in hand. Move its edge, or press and swipe on the food.")
 
 func _end_stroke() -> void:
+	_pickup_at = Vector2.INF
 	_stroke = false
 	_origin = Vector2.INF
 	_picked_up = false
@@ -477,6 +482,14 @@ func _end_stroke() -> void:
 		_anchor = GRIP
 		_blade = grip
 		_grip_offset = grip-get_local_mouse_position()
+
+# Turning the parked knife into the hand can put its blade above nearby
+# food. That rotation must never count as the player lowering the edge.
+func _still_lifting(p:Vector2) -> bool:
+	if not _pickup_at.is_finite(): return false
+	if p.distance_squared_to(_pickup_at)<PICKUP_SLOP*PICKUP_SLOP: return true
+	_pickup_at = Vector2.INF
+	return false
 
 func _grip_motion(p:Vector2) -> Vector2:
 	_blade = p+_grip_offset
@@ -530,6 +543,10 @@ func _gui_input(event: InputEvent) -> void:
 				_blade = event.position+_grip_offset
 		elif _armed:
 			if _grip_mode:
+				if _still_lifting(event.position):
+					_end_stroke()
+					accept_event()
+					return
 				var edge := _grip_motion(event.position)
 				if _origin.is_finite(): _try_cut(edge)
 				# Dropping the edge onto the food is the second physical cutting path.
@@ -548,6 +565,9 @@ func _gui_input(event: InputEvent) -> void:
 			accept_event()
 			return
 		if _grip_mode:
+			if _still_lifting(event.position):
+				accept_event()
+				return
 			var edge := _grip_motion(event.position)
 			if event.button_mask&MOUSE_BUTTON_MASK_LEFT:
 				if not _origin.is_finite() and BOARD_AREA.has_point(edge):
