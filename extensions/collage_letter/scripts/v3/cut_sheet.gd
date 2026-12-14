@@ -159,7 +159,7 @@ func _draw() -> void:
   draw_string(FONT,Vector2(407,483),count,HORIZONTAL_ALIGNMENT_RIGHT,96,18,Color("6a6657"))
  for i in visible_indices():
   var r=region_rect(i)
-  var selected:=browsing==i or (active==i and tracing)
+  var selected:bool=browsing==i or (active==i and tracing)
   if selected:draw_rect(r,Color("bf8a4320"))
   if removed.has(i):
    draw_rect(Rect2(r.position,Vector2(r.size.x,4)),Color("49291335"))

@@ -274,6 +274,10 @@ func surface_tools()->void:
 	var pull:=button(ui,t("换信纸 / 信封","Stationery"),Desk.DRAWER_PULL,open_stationery,true)
 	pull.name="StationeryDrawer"
 	_wood_caption(pull)
+	# Keep the brass pull clickable and set its caption just below it.
+	pull.size.y+=16
+	for style:String in ["normal","hover","pressed","hover_pressed","disabled"]:
+		pull.get_theme_stylebox(style).content_margin_top=14.0
 	pull.accessibility_name=t("换信纸 / 信封","Change paper or envelope")
 	_build_desk_guide()
 	status=label(ui,"",Rect2(648,125,668,35),20,Ink.IVORY)
