@@ -979,6 +979,8 @@ func _notify(message: String, while_held := false) -> void :
 func _look_at_board() -> void:
 	if not is_instance_valid(board_closeup) or modal.visible or board_closeup.visible or pan_closeup.visible: return
 	if not world.controls_enabled or truck_room.moving or truck_room.station!="room": return
+	if is_instance_valid(world._held) and not world._held.get_meta("is_container",false) and not world._held.get_meta("dispensed",false) and not world._dragging and not world._pending_drop and world._drag_group.is_empty():
+		prep.place_held()
 	if world._knife_held or is_instance_valid(world._held) or world.has_active_utensil() or world.pan.active or world.lid.active or world.plate.active or world.pan.faucet_dragging:
 		_notify("Put down what you’re holding first." if pan_closeup.english else "先放下手里的东西。",true)
 		return
@@ -1491,21 +1493,7 @@ func _take_ingredient(entry: Dictionary, press_position := Vector2.INF, source_v
 		var to_board:bool = _board_stock and world.get_dispense_mode(entry).is_empty()
 		_close_modal()
 		if to_board:
-			var rect:Rect2 = world.cutting_board.rect()
-			var spot := rect.get_center()
-			var widest := -1.0
-			for offset in [0,-100,100,-53,53]:
-				var point:Vector2 = rect.get_center()+Vector2(offset,0)
-				var clearance := INF
-				for body in world._foods.get_children():
-					if prep.available(body): clearance = minf(clearance,point.distance_to(body.position))
-				if clearance>widest:
-					widest = clearance
-					spot = point
-			world._held.position = spot
-			world._held.linear_velocity = Vector2.ZERO
-			world._held.angular_velocity = 0
-			world.drop_held(false,false)
+			prep.place_held()
 			board_closeup.enter()
 			return
 		if not source_view.is_empty():

@@ -317,7 +317,7 @@ func chop_profile(definition: Dictionary, state: Dictionary = {}) -> String:
 
 func play_chop(definition: Dictionary, strength := 1.0, state: Dictionary = {}) -> void:
 	var bank := chop_profile(definition,state)
-	var tone:float = {"carrot":1.14,"potato":.93,"onion":1.04,"tomato":.93,"mushroom":1.12,"tofu":.86,"pumpkin":.83}.get(definition.id,1.0)
+	var tone:float = {"carrot":1.14,"potato":.93,"onion":1.04,"tomato":.93,"mushroom":1.12,"tofu":.86,"pumpkin":.83}.get(definition.get("id",""),1.0)
 	play_effect(bank,strength,tone if truck_mix else 1.0)
 	if truck_mix:
 		var hard := bank=="chop_hard"

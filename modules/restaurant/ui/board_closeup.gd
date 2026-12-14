@@ -20,6 +20,9 @@ var _armed := false
 var _stroke := false
 var _guide := PackedVector2Array()
 var _bounce := 0.0
+var _lift := 0.0
+var _angle := -.76
+var _travel_angle := -.49
 var _tip_for := 0.0
 var _transition: Tween
 
@@ -71,7 +74,6 @@ func stop_gesture() -> void:
 	_origin = Vector2.INF
 	_guide.clear()
 	_armed = false
-	_bounce = 0
 	_hand.queue_redraw()
 
 func leave() -> void:
@@ -81,7 +83,12 @@ func leave() -> void:
 	hide()
 	set_process(false)
 	_blade = REST
-	for record in faces.values(): record.art.queue_free()
+	_bounce = 0
+	_lift = 0
+	_angle = -.76
+	for record in faces.values():
+		record.art.queue_free()
+		record.shadow.queue_free()
 	faces.clear()
 	game.world.set_meta("closeup_live",false)
 	game.world.set_controls_enabled(not game.modal.visible)
@@ -110,21 +117,32 @@ func _process(dt:float) -> void:
 		live[id] = true
 		if not faces.has(id):
 			var art := Plate.copy_paint(source)
+			# The original alpha preserves gaps between leaves and cut faces.
+			var shadow := Plate.copy_paint(source)
+			shadow.modulate = Color(.21,.105,.02,.21)
+			add_child(shadow)
+			move_child(shadow,0)
 			add_child(art)
-			faces[id] = {"art":art,"body":body}
+			faces[id] = {"art":art,"body":body,"shadow":shadow}
 		var face:Node2D = faces[id].art
 		face.transform = Transform2D(body.rotation,project(body.position))*source.transform
 		face.scale *= ZOOM
+		faces[id].shadow.transform = face.transform
+		faces[id].shadow.position += Vector2(3,5+body.board_height)
 		var poly: PackedVector2Array = body.get_meta("fragment_polygon")
 		faces[id].outline = Transform2D(body.rotation,body.get_meta("thermal_shape",Vector2.ONE)*ZOOM,0.0,project(body.position))*poly
 	for id in faces.keys():
 		if not live.has(id):
 			faces[id].art.queue_free()
+			faces[id].shadow.queue_free()
 			faces.erase(id)
 	if _hand.get_index()!=get_child_count()-1: move_child(_hand,-1)
 	_tip_for -= dt
 	_bounce = maxf(0,_bounce-dt)
-	if not _armed: _blade = _blade.lerp(REST,1-exp(-dt*23.0))
+	var lifted := _armed or _bounce>0
+	_lift = move_toward(_lift,1.0 if lifted else 0.0,dt*7.2)
+	_angle = lerp_angle(_angle,_travel_angle if lifted else -.76,1-exp(-dt*22))
+	if not lifted: _blade = _blade.lerp(REST,1-exp(-dt*25.0))
 	if _tip_for<=0:
 		if faces.is_empty():
 			hint.text = "Choose an ingredient to put on the board." if english else "点「取食材」，挑一样放上案板。"
@@ -137,10 +155,6 @@ func _draw() -> void:
 	if not backdrop: return
 	var frame := backdrop.get_size()*maxf(size.x/backdrop.get_width(),size.y/backdrop.get_height())
 	draw_texture_rect(backdrop,Rect2((size-frame)*.5,frame),false)
-	draw_set_transform(Vector2(3,7))
-	for entry in faces.values():
-		if entry.outline.size()>=3: draw_colored_polygon(entry.outline,Color(.24,.08,.015,.15))
-	draw_set_transform(Vector2.ZERO)
 
 func _paint_knife() -> void:
 	if not knife: return
@@ -148,12 +162,10 @@ func _paint_knife() -> void:
 		_hand.draw_dashed_line(_guide[0],_guide[1],Color(.27,.12,.05,.68),6,12,true,true)
 		_hand.draw_dashed_line(_guide[0],_guide[1],Color(1,.96,.78),3,12,true,true)
 	# Point up at rest. Lift around the grip, keeping the cutting tip on the stroke.
-	var moving := _armed or _blade.distance_to(REST)>4
-	var angle := -.76 if not moving else -.49
-	var grip := Vector2(169,12) if moving else Vector2(91,75)
+	var grip := Vector2(91,75).lerp(Vector2(162,15),smoothstep(0,1,_lift))
 	var scale_factor := 2.1 - .14*sin(PI*_bounce/.14)
-	_hand.draw_set_transform(_blade,angle,Vector2.ONE*scale_factor)
-	_hand.draw_texture(knife,-grip+Vector2(-2,6 if moving else 3),Color(.25,.10,.02,.21))
+	_hand.draw_set_transform(_blade,_angle,Vector2.ONE*scale_factor)
+	_hand.draw_texture(knife,-grip+Vector2(-2,3+_lift*3),Color(.25,.10,.02,.21))
 	_hand.draw_texture(knife,-grip)
 	_hand.draw_set_transform(Vector2.ZERO)
 
@@ -161,6 +173,7 @@ func _try_cut(p:Vector2) -> void:
 	if not _origin.is_finite() or not _stroke: return
 	var delta := p-_origin
 	if delta.length() < 12: return
+	_travel_angle = wrapf(delta.angle()+.68,-PI,0)
 	var a := unproject(_origin)
 	var b := unproject(p)
 	var w = game.world
@@ -184,6 +197,7 @@ func _try_cut(p:Vector2) -> void:
 			note("这里切不开，换个位置或整份下锅。","Try a wider slice, or add it whole.")
 		else:
 			_bounce = .14
+			_blade = last.lerp(first,.2)
 			note("切好了。还可以再切，或点「备菜下锅」。","Slice again or tap Add to pan.")
 		return
 
@@ -196,6 +210,7 @@ func _gui_input(event:InputEvent) -> void:
 			return
 		if event.button_index!=MOUSE_BUTTON_LEFT: return
 		if event.pressed:
+			if game.prep.cancel(): accept_event(); return
 			if Rect2(1330,166,244,583).has_point(event.position) and not _armed:
 				_armed = true
 				_blade = event.position

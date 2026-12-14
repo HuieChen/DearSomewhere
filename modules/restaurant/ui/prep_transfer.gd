@@ -7,7 +7,8 @@ var english: bool
 var pending: Array = []
 var _gap := 0.0
 var _last_drop: RigidBody2D
-var _menu: VBoxContainer
+var _menu: ScrollContainer
+var _settling := 0.0
 
 func install(parent:Control) -> void:
 	var add:Button = game._dock_button(parent,"Add to pan" if english else "备菜下锅",choose.bind(parent),194)
@@ -31,6 +32,24 @@ func batches() -> Dictionary:
 		if not groups.has(key): groups[key] = []
 		groups[key].append(body)
 	return groups
+
+func place_held() -> void:
+	var w = game.world
+	var rect:Rect2 = w.cutting_board.rect()
+	var spot := rect.get_center()
+	var widest := -1.0
+	for offset in [0,-100,100,-53,53]:
+		var point:Vector2 = rect.get_center()+Vector2(offset,0)
+		var clearance := INF
+		for body in w._foods.get_children():
+			if available(body): clearance = minf(clearance,point.distance_to(body.position))
+		if clearance>widest:
+			widest = clearance
+			spot = point
+	w._held.position = spot
+	w._held.linear_velocity = Vector2.ZERO
+	w._held.angular_velocity = 0
+	w.drop_held(false,false)
 
 func _message(zh:String,en:String) -> void:
 	if game.board_closeup.visible: game.board_closeup.note(zh,en)
@@ -65,7 +84,7 @@ func cancel() -> bool:
 	return had_input
 
 func choose(parent:Control) -> void:
-	if not pending.is_empty(): return
+	if not pending.is_empty() or _settling>0: return
 	if cancel(): return
 	parent.stop_gesture()
 	var groups := batches()
@@ -77,20 +96,30 @@ func choose(parent:Control) -> void:
 	if groups.size()==1:
 		_send(groups.values()[0])
 		return
-	_menu = VBoxContainer.new()
+	_menu = ScrollContainer.new()
+	_menu.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_menu.size = Vector2(230,minf(425,groups.size()*68))
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation",9)
+	_menu.add_child(column)
 	_menu.name = "PreparedPortions"
-	_menu.position = Vector2(36,315)
-	_menu.add_theme_constant_override("separation",9)
+	if parent==game.pan_closeup:
+		_menu.position = Vector2(1210,108)
+		_menu.size.y = minf(249,_menu.size.y)
+	else: _menu.position = Vector2(36,315)
 	parent.add_child(_menu)
 	for batch in groups.values():
 		var def:Dictionary = batch[0].get_meta("definition")
 		var label:String = game._word(def.name)
 		if batch.size()>1: label += " × %d"%batch.size()
-		var choice:Button = game._dock_button(_menu,label,_send.bind(batch),205,24)
+		var choice:Button = game._dock_button(column,label,_send.bind(batch),205,24)
+		choice.custom_minimum_size = Vector2(207,54)
+		choice.clip_text = true
+		choice.tooltip_text = label
 		choice.name = "Send_"+str(def.id)
 
 func _send(batch:Array) -> void:
-	if not pending.is_empty() or not ready_pan(): return
+	if not pending.is_empty() or _settling>0 or not ready_pan(): return
 	var known := {}
 	for dish in game.session.dish:
 		if not dish.has("liquid_state"): known[dish.get("batch_uid","")] = true
@@ -115,6 +144,7 @@ func _send(batch:Array) -> void:
 	_process(0)
 
 func _process(dt:float) -> void:
+	_settling = maxf(0,_settling-dt)
 	if pending.is_empty(): return
 	if not game.pan_closeup.visible or game.modal.visible or game.session.phase=="closed" or not ready_pan():
 		cancel()
@@ -122,7 +152,11 @@ func _process(dt:float) -> void:
 	_gap -= dt
 	if _gap>0: return
 	if is_instance_valid(_last_drop) and not _last_drop.get_meta("enrolled",false):
-		if _gap<-.7:
+		# A small piece at rest can touch the inner wall outside the low
+		# area sensor. Use the same physical containment test as manual drops.
+		if game.world.pan.contains_food(_last_drop):
+			game.world._on_pan_entered(_last_drop)
+		elif _gap<-.7:
 			cancel()
 			_message("等锅里的菜落稳。","Let it settle.")
 		return
@@ -149,6 +183,7 @@ func _process(dt:float) -> void:
 	piece.stop_board_settle()
 	piece.set_meta("on_board",false)
 	piece.set_meta("container_location","air")
+	piece.set_meta("from_board",true)
 	piece.position = w.pan.point(Vector2(x,506))
 	piece.collision_layer = 16
 	piece.collision_mask = 17
@@ -160,3 +195,4 @@ func _process(dt:float) -> void:
 	w._soften_pan_release(piece)
 	_last_drop = piece
 	_gap = .28
+	_settling = .38
