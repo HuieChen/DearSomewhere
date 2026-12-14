@@ -45,6 +45,7 @@ func _ready() -> void:
 	_skin = _textured_face(source)
 	for section in _sections:
 		var face:=Polygon2D.new()
+		face.antialiased=true
 		face.texture=_inside
 		face.material=_skin.material if _inside else null
 		_volume_root.add_child(face)
@@ -57,6 +58,7 @@ func _ready() -> void:
 
 func _textured_face(texture: Texture2D) -> Polygon2D:
 	var face := Polygon2D.new()
+	face.antialiased = true
 	face.polygon = polygon
 	face.texture = texture
 	var uv := PackedVector2Array()

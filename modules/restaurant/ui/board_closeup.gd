@@ -375,22 +375,28 @@ func _gui_input(event: InputEvent) -> void:
 			if not _armed:
 				if _handle_hit(event.position): _pick_knife(event.position)
 				elif BOARD_AREA.has_point(event.position): note("先拿起右侧的刀柄。","Pick up the knife by its handle first.")
-			elif _handle_hit(event.position) and not _food_hit(event.position):
-				var grip:=handle_point()
-				_grip_mode = true
-				_picked_up = true
-				_anchor = GRIP
-				_blade = grip
-				_grip_offset = grip-event.position
-				_origin = Vector2.INF
-				_stroke = false
 			elif BOARD_AREA.has_point(event.position):
-				_picked_up = false
-				_grip_mode = false
-				_anchor = EDGE_CENTRE
-				_stroke = true
-				_origin = event.position
-				_blade = _origin
+				var edge:Vector2=_knife_pose()*EDGE_CENTRE
+				# In hand, the handle follows the pointer. A blank start must
+				# not be mistaken for grabbing that same handle a second time.
+				# Use the real edge only when it is ALREADY touching visible food;
+				# otherwise the pointer's complete stroke is the intended cut.
+				if not _food_hit(event.position) and _food_hit(edge):
+					var grip:=handle_point()
+					_grip_mode = true
+					_picked_up = true
+					_anchor = GRIP
+					_blade = grip
+					_grip_offset = grip-event.position
+					_origin = edge
+					_stroke = true
+				else:
+					_picked_up = false
+					_grip_mode = false
+					_anchor = EDGE_CENTRE
+					_stroke = true
+					_origin = event.position
+					_blade = _origin
 			elif _handle_hit(event.position):
 				_grip_mode = true
 				_picked_up = true

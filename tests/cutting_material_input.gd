@@ -13,6 +13,10 @@ var finishing:=false
 var recording_started_us:=0
 
 func _initialize()->void:
+    if out.is_empty():out=OS.get_environment("SHOP_QA_DIR")
+    var patch:=OS.get_environment("SHOP_QA_PATCH")
+    if not patch.is_empty() and not ProjectSettings.load_resource_pack(patch,true):quit(3);return
+    DirAccess.make_dir_recursive_absolute(out)
     english="--english" in OS.get_cmdline_user_args()
     run.call_deferred()
 
@@ -26,6 +30,12 @@ func mouse(view:Control,p:Vector2,down:bool)->void:
     e.button_mask=MOUSE_BUTTON_MASK_LEFT if down else 0
     e.position=view.container.get_global_transform_with_canvas()*view.viewport.get_final_transform()*p
     e.global_position=e.position
+    if down:
+        # A real mouse reaches its press location before the down event. This
+        # exposes the held-handle/blank-start ambiguity missed by bare clicks.
+        var hover:=InputEventMouseMotion.new()
+        hover.position=e.position;hover.global_position=e.position
+        root.push_input(hover,true)
     root.push_input(e,true)
 
 func click(view:Control,button:Control)->void:
@@ -109,14 +119,17 @@ func run()->void:
         var axis:Vector2=(board.EDGE_TIP-board.EDGE_HEEL).rotated(board.cut_angle(direction)).normalized()
         check(absf(axis.cross(direction.normalized()))<.001,"edge follows actual slice")
         check(absf(angle_difference(board.cut_angle(direction),board.cut_angle(-direction)))<.001,"reverse swipe keeps blade face")
-    for id:String in ["mushroom","carrot","cucumber","tomato","onion"]:
+    var materials:Array=["mushroom","carrot","cucumber","tomato","onion"]
+    var selected:=OS.get_environment("CUT_QA_MATERIALS")
+    if not selected.is_empty():materials=Array(selected.split(","))
+    for id:String in materials:
         for body in game.world._foods.get_children():body.queue_free()
         await process_frame;await process_frame
         board.stop_gesture()
         check(game.world.spawn_ingredient(game._definition(id)),"isolated material checkpoint "+id)
         game.prep.place_held()
         await create_timer(.6).timeout
-        check(board.visible and board.faces.size()==1,"menu places one "+id)
+        check(board.visible and board.faces.size()==1,"material checkpoint places one "+id)
         if board.faces.size()!=1:continue
         var body:RigidBody2D=board.faces.values()[0].body
         var center:Vector2=board.project(body.position)
@@ -180,7 +193,22 @@ func run()->void:
             var art:Node=face.body.get_node("FoodArt")
             check(art.has_method("volume_surfaces"),"cut owns material cross-section geometry "+id)
             check(art.get_node_or_null("FoodVolume")!=null,"side wall sits below original skin "+id)
-            for section:Dictionary in art.volume_surfaces():side_area+=absf((section.b-section.a).cross(section.down))
+            for section:Dictionary in art.volume_surfaces():
+                side_area+=absf((section.b-section.a).cross(section.down))
+                var boundary:PackedVector2Array=section.get("polygon",PackedVector2Array())
+                check(boundary.size()>=8 and boundary[0].is_equal_approx(section.a) and boundary[1].is_equal_approx(section.b),"rounded section meets original cut without end spurs "+id)
+            for plane:Polygon2D in art.get_node("FoodVolume").get_children():
+                if not plane.visible or plane.texture==null or plane.uv.size()<3:continue
+                var texture_height:=0.0
+                for uv_point:Vector2 in plane.uv:texture_height=maxf(texture_height,uv_point.y-plane.uv[0].y)
+                var edge:Vector2=plane.polygon[1]-plane.polygon[0]
+                var volume:Dictionary=art.volume_surfaces()[plane.get_index()]
+                var material_height:float=volume.depth
+                var along_density:float=absf(plane.uv[1].x-plane.uv[0].x)/maxf(edge.length(),.001)
+                # Compare the two material axes. Do not squash a full seeded
+                # texture into a thin edge; the projected wall may foreshorten.
+                var side_density:float=texture_height/maxf(material_height,.001)
+                check(side_density/ maxf(along_density,.001)<3.0,"interior is sampled as material, not flattened whole food "+id)
         check(absf(total-mass)<.00001,"mass conserved "+id)
         check(side_area>1.0,"finite visible cross-section "+id)
         check(game.world.audio.last_cut_profile.get("ingredient","")==id,"cut cue belongs to real contact "+id)

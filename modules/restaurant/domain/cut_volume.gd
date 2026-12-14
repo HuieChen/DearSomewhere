@@ -5,10 +5,10 @@ static func profile(definition:Dictionary)->Dictionary:
     var id:String=str(definition.get("id",""))
     var family:String=str(preload("res://modules/restaurant/domain/material_response.gd").profile(definition).get("family","soft_produce"))
     var result:={"depth":.15,"flesh":Color(str(definition.get("color","d5be8e"))).lightened(.10),"inner":Color("bd9e72"),"feature":"plain"}
-    if id=="mushroom":result={"depth":.17,"flesh":Color("d9cba9"),"inner":Color("b8a082"),"feature":"fibres"}
-    elif id=="carrot":result={"depth":.19,"flesh":Color("df772a"),"inner":Color("f3a749"),"feature":"core"}
+    if id=="mushroom":result={"depth":.22,"flesh":Color("d9cba9"),"inner":Color("b8a082"),"feature":"fibres"}
+    elif id=="carrot":result={"depth":.22,"flesh":Color("df772a"),"inner":Color("f3a749"),"feature":"core"}
     elif id in ["potato","lotus_root","ginger","garlic"]:result={"depth":.21,"flesh":Color("e4cf9b"),"inner":Color("f0dfb6"),"feature":"core"}
-    elif id in ["cucumber","zucchini","bitter_melon"]:result={"depth":.16,"flesh":Color("cbd390"),"inner":Color("e4e4ab"),"feature":"seeds"}
+    elif id in ["cucumber","zucchini","bitter_melon"]:result={"depth":.22,"flesh":Color("cbd390"),"inner":Color("e4e4ab"),"feature":"seeds"}
     elif id=="tomato":result={"depth":.18,"flesh":Color("d95c36"),"inner":Color("efa153"),"feature":"pulp"}
     elif id in ["onion","leek"]:result={"depth":.20,"flesh":Color("ded7b4"),"inner":Color("bdc096"),"feature":"layers"}
     elif id.begins_with("bell_pepper") or id=="chili":result={"depth":.07,"flesh":Color(str(definition.get("color","d9ac52"))).lightened(.13),"inner":Color("d9c794"),"feature":"plain"}
