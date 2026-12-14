@@ -206,6 +206,7 @@ func replay(id:String,index:int)->void:
     verify(host.campaign._task_summary()==posting,"a failed save leaves the dispatch instruction in place "+token)
     var retry:=node("CampaignNotice") as Label
     verify(retry.is_visible_in_tree() and retry.has_theme_stylebox_override("normal") and retry.text==host._tr("没能保存，请再试一次。","Couldn’t save. Try again."),"retry stays readable against dark wood "+token)
+    verify(retry.get_theme_color("font_color").get_luminance()<0.4,"dark ink on the light retry slip "+token)
     if id=="portfolio":await shot("save-retry")
     journey.path=path
     if node("SequenceAction")==null or node("SequenceTarget")==null:return

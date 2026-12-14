@@ -193,9 +193,6 @@ func configure(owner_node:Node,data:Dictionary,kept:bool=false)->void:
     notice.add_theme_font_override("font",UI.ACTION_FONT)
     notice.add_theme_font_size_override("font_size",21)
     notice.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-    if step.kind=="sequence":
-        notice.add_theme_stylebox_override("normal",UI.label_stock(Color("f4e9d4"),Vector2(16,5)))
-        notice.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
     var finish_label:=_localized(step,"finish",_tr("收好","Put away"))
     if expected_token=="somewhere:1":
         finish_label=controller.host._tr("放进发信格","Post the letter")
@@ -1465,6 +1462,10 @@ static func sequence_caption(token:String, page:Dictionary, count:int, english:b
             return "Drop it in “Outgoing mail”" if english else "投进发信格"
 
 func _sequence() -> void:
+    # The usual counter ink is cream on wood. This notice has its own paper.
+    notice.add_theme_stylebox_override("normal",UI.label_stock(Color("f4e9d4"),Vector2(16,5)))
+    notice.add_theme_color_override("font_color",Color("843f39"))
+    notice.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
     notice.visible=not notice.text.is_empty()
     var actions:=sequence_actions(expected_token,step,answer)
     if expected_token=="portfolio:2":answer.actions=actions
