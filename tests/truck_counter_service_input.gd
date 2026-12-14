@@ -687,4 +687,7 @@ func run()->void:
 	AudioServer.remove_bus_effect(0,AudioServer.get_bus_effect_count(0)-1)
 	AudioServer.remove_bus_effect(bus,AudioServer.get_bus_effect_count(bus)-1)
 	print("ARRIVAL_RESULT ",lang," checks=",count," failures=",JSON.stringify(issues))
-	quit(0 if issues.is_empty() else 1)
+	# Close the restored street as a player would. The application's audio
+	# teardown waits on mixer time, including under accelerated rendering.
+	if issues.is_empty():root.propagate_notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+	else:quit(1)

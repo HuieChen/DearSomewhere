@@ -101,8 +101,3 @@ func visit(day:int,place:String,minute:int) -> void:
 	await click(view.get_node("CloseCooking"))
 	await settle()
 	verify(host.view == "world" and not is_instance_valid(host.modal),"street restored")
-	var days := OS.get_environment("SHOP_QA_DAYS")
-	var route := [1,2,3,4,5] if days.is_empty() else [4,5,1,2,3].filter(func(d):return str(d) in days)
-	if day == route.back():
-		host.sound.shutdown()
-		await create_timer(.45).timeout
