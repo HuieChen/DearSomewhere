@@ -221,20 +221,8 @@ func open_current()->bool:
         var handling:=node("LetterHandling")
         if handling!=null and handling.is_ancestor_of(pocket):
             if not verify(pocket.mouse_filter==Control.MOUSE_FILTER_IGNORE and pocket.focus_mode==Control.FOCUS_NONE,"a displayed packing envelope leaves input to the handoff controls"):return false
-        elif host.campaign.journey.token()=="war_letter:1" and "--qa-sealed" in OS.get_cmdline_user_args():
-            if not await click("ObjectTabW"):return false
-            var folio:=node("EvidenceFolio")
-            if not verify(folio!=null,"the old register is available without lifting the flap"):return false
-            var leaf=folio.leaf
-            for point in [Vector2(248,430),Vector2(248,508),Vector2(840,193),Vector2(840,312)]:
-                await click_at(leaf.get_global_transform_with_canvas()*point)
-            await settle(.5)
-            await shot("sealed-address")
-            if not await click("FileFinding"):return false
-            await wait_ready()
-            var j=host.campaign.journey
-            verify(j.state.flags.get("war_sealed",false) and not j.state.flags.has("war_opened"),"forward without breaking the seal")
-            verify(not str(j.state.evidence).contains("十九") and not str(j.state.evidence).contains("nineteen"),"no private observation")
+        elif host.campaign.journey.token()=="war_letter:1":
+            await check_renumbering()
         else:await extract_sheet()
     return true
 
@@ -305,6 +293,17 @@ func read_attic_sheets()->void:
         print("MANUSCRIPT ",id," pages=",total)
         if not await click("AtticFinishSheet"):return
         await settle(.25)
+
+func check_renumbering()->void:
+    var slip:=node("AddressChanges")
+    if not verify(is_instance_valid(slip) and node("ObjectTabW")==null,"a real slip beside the original letter"):return
+    await click("AddressChanges")
+    verify(slip.spread and not node("DrawOutLetter").opened and node("EvidenceFolio")==null,"unfold the street register without submitting")
+    await shot("irene-street")
+    await click("AddressChanges")
+    verify(not slip.spread and host.campaign.journey.token()=="war_letter:1","comparison alone never files the letter")
+    await extract_sheet()
+    verify(host.modal.answer.get("extracted",false) and node("AddressChanges")==null,"Irene letter out on the desk")
 
 func extract_sheet()->void:
     var pull:=node("DrawOutLetter")
@@ -635,8 +634,7 @@ func play_one_visit(language:String,quarrel_choice:String,check_map:bool,toured:
     if journey.token()==token:
         await operate(journey,current,token,language,quarrel_choice)
     else:
-        # Filing the old-address comparison itself completes the sealed route.
-        verify(token=="war_letter:1" and journey.token()=="war_letter:2" and journey.state.flags.get("war_sealed",false),"sealed comparison moves to the correct conversation")
+        verify(false,"a lookup cannot skip the current step "+token)
     if not errors.is_empty():return false
     await settle(.4)
     if node("DeliveryContinue")!=null:
@@ -760,12 +758,19 @@ func operate(journey,current:Dictionary,token:String,language:String,quarrel_cho
             if token in ["theo:1","radio:1"]:
                 if not verify(node("PickupBag")!=null,"the register opens with all three claims"):return
                 var letters:=token=="theo:1"
-                if not letters:
-                    await click("Choice_eb17")
-                    await settle(.45)
-                var matches:=["Choice_c","Choice_a","Choice_b"] if letters else ["Choice_eb17","Choice_wa17","Choice_wb17","Choice_ea17"]
-                for row_index in matches.size():
-                    await slide_on_desk(node(matches[row_index]).get_global_rect().get_center(),node("LedgerMatch"+str(row_index)).get_global_rect().get_center())
+                if letters:
+                    var matches:=["Choice_c","Choice_a","Choice_b"]
+                    for row_index in matches.size():
+                        await slide_on_desk(node(matches[row_index]).get_global_rect().get_center(),node("LedgerMatch"+str(row_index)).get_global_rect().get_center())
+                else:
+                    for parcel in ["Choice_wa17","Choice_wb17"]:
+                        await click(parcel)
+                        await settle(.43)
+                    await slide_on_desk(node("Choice_wa17").get_global_rect().get_center(),node("LedgerMatch2").get_global_rect().get_center())
+                    verify(not node("PickupBag").visible,"wrong west parcel cannot leave")
+                    await slide_on_desk(node("Choice_wb17").get_global_rect().get_center(),node("LedgerMatch2").get_global_rect().get_center())
+                    verify(node("PickupBag").visible and host.modal.answer.ties==["","","wb17",""],"collect only the repaired radio")
+                    await shot("radio-counter")
                 await click("Choice_a" if letters else "Choice_wb17")
                 await click("PickupBag")
                 await settle(.45)
@@ -780,7 +785,10 @@ func operate(journey,current:Dictionary,token:String,language:String,quarrel_cho
                 await click("EchoHole3")
             if token in ["theo:1","radio:1"]:pass
             elif current.get("folio","") == "comparison":
+                await shot("interview-comparison")
                 for index in 2:
+                    var transcript:RichTextLabel=node("ComparisonText"+str(index))
+                    verify(transcript.get_content_height()<=transcript.size.y+1,"full passage fits "+str(index))
                     await click("LoupeDock")
                     await click_at(node("ComparisonText"+str(index)).get_global_rect().get_center())
             else:

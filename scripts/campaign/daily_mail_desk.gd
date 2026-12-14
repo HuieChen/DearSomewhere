@@ -144,8 +144,33 @@ func present_personal_letter(owner_node:Node,pickup:Callable)->void:
     controller=owner_node
     handoff_pickup=pickup
     mouse_filter=MOUSE_FILTER_IGNORE
-    counter(self)
-    _letter("grandmother",0,1)
+    # Only the near edge of the desk is between the people and the camera.
+    # Keep the post office behind them, then move to the full desk on pickup.
+    # The conversation portraits replace the world actors at this distance.
+    # Use the original unoccupied counter, never the live NPC or speech icon.
+    var room:=TextureRect.new()
+    room.name="CounterRoom"
+    var decor:=AtlasTexture.new()
+    decor.atlas=preload("res://assets/authoring/post_office_20261120/post_office_base_no_clock.png")
+    decor.region=Rect2(122,242,2400,658)
+    room.texture=decor
+    room.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+    room.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
+    room.mouse_filter=MOUSE_FILTER_IGNORE
+    UI.place(room,self,Rect2(0,0,1600,437))
+    var ledge:=TextureRect.new()
+    ledge.name="CounterEdge"
+    var wood:=AtlasTexture.new()
+    wood.atlas=COUNTER
+    wood.region=Rect2(COUNTER.get_size()*Vector2(.22,.22),COUNTER.get_size()*Vector2(.56,.45))
+    ledge.texture=wood
+    ledge.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
+    ledge.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+    ledge.mouse_filter=MOUSE_FILTER_IGNORE
+    UI.place(ledge,self,Rect2(0,435,1600,465))
+    var first:=_letter("grandmother",0,1)
+    first.scale=Vector2.ONE*.57
+    first.position=Vector2(800,525)-first.size*.5
     invite.call_deferred("grandmother")
 
 func _letter(id:String,index:int,total:int)->Button:

@@ -156,13 +156,13 @@ func _draw() -> void:
     match kind:
         "civic":
             draw_arc(Vector2.ZERO,25,.3,5.8,38,Color(RED,.67),1.1,true)
-            draw_string(HAND,Vector2(-69,45),"COMMUNITY DUTY" if en else "社区值班",HORIZONTAL_ALIGNMENT_CENTER,138,16 if en else 18,Color("653e37") if focused else Color("754b43"))
+            draw_string(HAND,Vector2(-42,36),"Duty desk" if en else "社区值班",HORIZONTAL_ALIGNMENT_CENTER,84,12 if en else 13,Color("653e37") if focused else Color("754b43"))
         "fur":
             for strand in [[Vector2(10,2),Vector2(16,-1),Vector2(27,-2)],[Vector2(13,6),Vector2(23,4),Vector2(30,6)],[Vector2(9,-1),Vector2(17,-6),Vector2(28,-8)]]:
                 draw_polyline(PackedVector2Array(strand),Color("8d7563"),2.1,true)
                 draw_polyline(PackedVector2Array(strand),Color("f5e5bd"),1.25,true)
         "returned":
-            draw_string(HAND,Vector2(-15,38),"07",HORIZONTAL_ALIGNMENT_LEFT,50,22,ink)
+            draw_string(HAND,Vector2(-13,31),"07",HORIZONTAL_ALIGNMENT_CENTER,26,13,ink)
             for y in [0,4,7]:
                 draw_line(Vector2(-85,y),Vector2(-34,y-3),GRAPHITE,2,true)
         "raking":
@@ -170,8 +170,8 @@ func _draw() -> void:
             var message := "Same place" if en else "老地方"
             var shadow := Color(.32,.25,.26,lerpf(.15,.91,strength))
             var light := Color(.99,.93,.79,lerpf(.13,.95,strength))
-            draw_string(HAND,Vector2(-54,10),message,HORIZONTAL_ALIGNMENT_LEFT,112,19,light)
-            draw_string(HAND,Vector2(-55,9),message,HORIZONTAL_ALIGNMENT_LEFT,112,19,shadow)
+            draw_string(HAND,Vector2(-42,6),message,HORIZONTAL_ALIGNMENT_CENTER,84,12 if en else 13,light)
+            draw_string(HAND,Vector2(-43,5),message,HORIZONTAL_ALIGNMENT_CENTER,84,12 if en else 13,shadow)
             draw_arc(Vector2(4,-26),39,.25,2.8,38,Color("a78762",.74),2.3,true)
             draw_set_transform(Vector2.ZERO)
             var corner := size-Vector2(22,22)

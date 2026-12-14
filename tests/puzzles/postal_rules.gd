@@ -62,14 +62,23 @@ func _test()->void:
         check(step.kind=="inspect" or token=="war_letter:1","all cases are inspection materials")
         check(Folio.finding(token,{},true)=="","no premature evidence")
     check(not Folio.CASES.has("war_letter:0"),"no private reading gate")
-    check(Register.read_grid(Vector2i.ONE)=="PIER" and Register.read_grid(Vector2i.ZERO)=="LPBO","H1-T01,T02")
-    var winners:=[]
-    for turn in [false,true]:
-        for i in 8:
-            var origin:=Vector2i(i%2,i>>1)
-            var code:=Register.read_grid(origin,turn)
-            if code in Register.ROUTES:winners.append(code)
-    check(winners==["PIER"],"only one index is legible")
+    # Continuous positions: any valid reading must be within 11 of its first
+    # letter, so all other centres lie within 22 of the same translated key.
+    var possibilities:=[]
+    for a:Vector2 in Register.MARKS:
+        for b:Vector2 in Register.MARKS:
+            if a!=b:check(a.distance_to(b)>Register.RADIUS*2,"two centres cannot share a window")
+        for turn in [false,true]:
+            var origin:=a-Register.aperture(0,turn)
+            var full:=true
+            for i in range(1,4):
+                var close:=false
+                for b:Vector2 in Register.MARKS:
+                    if (origin+Register.aperture(i,turn)).distance_to(b)<=Register.TOLERANCE*2:close=true
+                if not close:full=false
+            if full:possibilities.append(Register.sample(origin,turn))
+    check(possibilities==["PIER"],"only one complete four-letter reading for either turn at any offset")
+    check(Register.sample(Vector2(170,212))=="PIER","ink at actual holes")
     for lang in [false,true]:
         saved={}
         var r:Repair=_new(Repair,lang)
@@ -91,11 +100,11 @@ func _test()->void:
         saved={}
         receipt=false
         var h:Register=_new(Register,lang)
-        _tap(h,["card","cell0","copy","row1","mail","tray1"])
-        check(not receipt and h.d.word=="LPBO","guessing 47 on a wrong overlay does not work")
-        _tap(h,["card","cell6","turn","copy","row1","tray1"])
+        _tap(h,["card","mark4","copy","row1","mail","tray1"])
+        check(not receipt and not h.d.has("word"),"guessing 47 on a wrong overlay does not work")
+        _tap(h,["card","mark0","turn","copy","row1","tray1"])
         check(not receipt,"wrong face")
-        _tap(h,["turn","copy","row1","tray0"])
+        _tap(h,["turn","copy","row1","mail","tray0"])
         check(not receipt and h.d.word=="PIER","H1-T03 wrong pocket")
         h.free()
         h=_new(Register,not lang)
@@ -136,11 +145,14 @@ func _test()->void:
         rejected.merge(opened)
         check(model.submit("war_letter:1",rejected,"post_office")!="","reject broken seal")
     model.block=true
-    check(model.submit("war_letter:1",proof,"post_office")!="" and model.token()=="war_letter:1" and not model.state.flags.has("war_sealed"),"failed write does not deliver")
     model.block=false
-    check(model.submit("war_letter:1",proof,"post_office")=="" and model.load_journey(),"retry seals record")
-    check(model.token()=="war_letter:2" and model.state.flags.get("war_sealed",false) and "十九" not in model.state.evidence.war_identity,"no leaked private age")
-    check("拆开" not in JSON.stringify(model.current_step().turns) and "opened it" not in JSON.stringify(model.current_step().turns),"dialogue acknowledges seal")
+    check(model.submit("war_letter:1",proof,"post_office")!="" and model.token()=="war_letter:1","no address bypass, even for a restored comparison")
+    var read:={"seen":range(7),"extracted":true,"flap_open":true}
+    model.block=true
+    check(model.submit("war_letter:1",read,"post_office")!="" and model.token()=="war_letter:1","failed write preserves the seven pages")
+    model.block=false
+    check(model.submit("war_letter:1",read,"post_office")=="" and model.load_journey(),"retry after all seven")
+    check(model.token()=="war_letter:2" and model.state.flags.get("war_opened",false) and not model.state.flags.has("war_sealed"),"opened letter reaches Arthur")
     check("拆开" in JSON.stringify(model.event("war_letter").steps[2].turns),"authored reading intact")
     check(model.submit("war_letter:2",{"heard":true},"chess_stall")=="" and model.state.events.war_letter.done,"recipient confirmed")
     print("POSTAL_RULES checks=",checks," failures=",errors)

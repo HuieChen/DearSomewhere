@@ -48,6 +48,7 @@ func _run() -> void:
 		var page := _new_page(en)
 		_tap(page,"keep")
 		_check(not filed and page.d.is_empty(),"cannot submit a blank strip")
+		_drop(page,"post",0)
 		_tap(page,"r")
 		_tap(page,"frame0")
 		_drop(page,"g",0)
@@ -70,7 +71,7 @@ func _run() -> void:
 		_tap(page,"keep")
 		var places := ["bag","beach","blame","show"]
 		for i in 4:
-			for piece: String in [places[i],"g","r"]:
+			for piece: String in [places[i],"pair","g","r"]:
 				_tap(page,piece)
 				_tap(page,"frame"+str(i))
 		_check(not page._replay().won,"cast and scenes cannot prove the theft")

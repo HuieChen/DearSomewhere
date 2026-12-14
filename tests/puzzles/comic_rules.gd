@@ -14,9 +14,9 @@ func _initialize() -> void:
 	var shift := [Plot.panel("hire",2),Plot.panel("key",2),Plot.panel("night",3),Plot.panel("post",3)]
 	var a := Plot.play(0,shift)
 	check(a.won and a.frames[3].action == "reversal","S1-T01 reverse the job, not the postal role")
-	check(a.frames[0].props.aprons == 2 and a.frames[0].props.key == 0,"only the helper is hired")
+	check(a.frames[0].props.hired == 2 and a.frames[0].props.key == 0,"only the helper is hired")
 	check(a.frames[1].props.key == 2 and not a.frames[1].props.mailbag,"key issued at the truck")
-	check(a.frames[2].props.aprons == 3 and a.frames[2].props.server == 1,"both aprons stay")
+	check(a.frames[2].props.hired == 3 and a.frames[2].props.server == 1,"both jobs stay")
 	check(a.frames[3].props.mailbag and a.frames[3].props.key == 2,"Gull carries both")
 	shift[0].cast = 3
 	check(Plot.play(0,shift).won,"hiring both beforehand works too")
@@ -28,7 +28,7 @@ func _initialize() -> void:
 	shift[1].cast = 2
 	shift[3] = Plot.panel("key",2)
 	var returned := Plot.play(0,shift)
-	check(not returned.won and returned.frames[3].props.key == 0 and returned.frames[3].props.aprons == 3,"return only the key")
+	check(not returned.won and returned.frames[3].props.key == 0 and returned.frames[3].props.hired == 3,"return only the key")
 	shift[2] = Plot.panel("hire",2)
 	check(Plot.play(0,shift).frames[2].action == "overqualified","no second job application")
 	var lunch: Array = []
@@ -68,7 +68,7 @@ func _enumerate_shifts() -> void:
 		for frame: Dictionary in outcome.frames:
 			outcomes[frame.action] = true
 			var holder: int = frame.props.key
-			if holder == Plot.BOTH or (holder & int(frame.props.aprons)) != holder: sound = false
+			if holder == Plot.BOTH or (holder & int(frame.props.hired)) != holder: sound = false
 		if outcome.won: solutions += 1
 	check(sound,"only one employed animal can hold a key")
 	check(solutions == 3,"all three legitimate hiring and handover casts are accepted")

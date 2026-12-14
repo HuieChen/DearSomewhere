@@ -20,6 +20,7 @@ var dragging := false
 var finishing := false
 var english := false
 var motion: Tween
+var old_address:=false
 var outer_note:Label
 var outer_words:Array=[]
 
@@ -53,6 +54,7 @@ func mark_sheet(writer:String)->void:
 
 func configure(envelope_role: String, sheet_role: String, en: bool, already_open := false, tint:=Color.WHITE, pocket:=POCKET) -> void:
     name = "DrawOutLetter"
+    old_address=envelope_role=="war_closed"
     focus_mode = FOCUS_ALL
     english = en
     face = Mail.place(self,envelope_role,pocket,envelope_role=="rae_closed")
@@ -107,7 +109,7 @@ func configure(envelope_role: String, sheet_role: String, en: bool, already_open
     focus_exited.connect(_preview_edge.bind(false))
 
 func _preview_edge(near:bool)->void:
-    if opened or dragging or finishing or not is_instance_valid(sheet):return
+    if opened or dragging or finishing or not is_instance_valid(sheet) or old_address:return
     if motion:motion.kill()
     motion=create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
     motion.tween_method(_pose,fold_position,.037 if near else 0.0,.15)
@@ -156,7 +158,7 @@ func _update_grip() -> void:
     if is_instance_valid(outer_note):
         var words:=str(outer_words[int(english)])
         var font:=outer_note.get_theme_font("font")
-        var point_size:=27
+        var point_size:=22 if old_address else 27
         while point_size>18 and font.get_string_size(words,HORIZONTAL_ALIGNMENT_LEFT,-1,point_size).x+28>bounds.size.x*.88:
             point_size-=1
         outer_note.add_theme_font_size_override("font_size",point_size)

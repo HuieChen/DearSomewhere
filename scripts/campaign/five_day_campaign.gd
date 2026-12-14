@@ -1946,7 +1946,7 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
     if not extra.is_empty():
         # The existing advance arrow always continues the delivery. Asking is
         # an optional line of conversation and never acknowledges the letter.
-        ask=UI.tool_action(dialogue,"",Rect2(350,838,363,48),func():
+        ask=UI.tool_action(dialogue,"",Rect2(387,793,337,47),func():
             var button:Button=dialogue.get_node("AskResident")
             if dialogue._locked or dialogue._closing or button.disabled:return
             button.disabled=true
@@ -1967,7 +1967,7 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
     var update_question:=func(index:int):
         if not is_instance_valid(ask) or ask.disabled:return
         ask.text=question[int(dialogue.locale=="en")]
-        UI.fit_action(ask,31,24)
+        UI.fit_action(ask,26,21)
         ask.visible=index==pages[dialogue.locale].size()-1
         if ask.visible:
             var next_button:Button=dialogue.get_node(dialogue.advance_name)
@@ -2438,7 +2438,9 @@ func _resume_inspection(token:String,work:Dictionary,brief:bool)->String:
     var page:=int(work.get("page",0))
     var first:=0 in seen or 0.0 in seen
     var second:=1 in seen or 1.0 in seen
-    if token in ["theo:1","radio:1"]:
+    if token=="radio:1":
+        return host._tr("西区 B 架 17 号","West B–17") if brief else host._tr("转箱看区名，按登记簿核对封带，把返修件带给 Arthur。","Turn the boxes and check the bands in the ledger. Pack Arthur’s repair.")
+    if token=="theo:1":
         return host._tr("按取件条装袋","Match the slip") if brief else host._tr("照登记簿把取件签配回去，再替人取件。","Match the loose tags to the mail before packing the requested piece.")
     if token=="returned_mayor:0":
         if not first:

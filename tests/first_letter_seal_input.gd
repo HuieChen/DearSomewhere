@@ -33,7 +33,14 @@ func run()->void:
         var offered:=node("PersonalLetterHandoff")
         if not verify(offered!=null,"the real letter is within reach while Mossner is speaking"):
             quit(1);return
+        await settle(.18)
         await shot("one-line-handoff")
+        verify(offered.has_node("CounterRoom") and offered.has_node("CounterEdge"),"a single cast over the authored empty office")
+        var env:Control=offered.get_node("DeskLetter_grandmother")
+        var bounds:=env.get_global_rect()
+        verify(bounds.size.x<250 and bounds.size.x>=160 and bounds.position.y>=430 and bounds.end.y<635,"personal letter fits on the counter between speakers")
+        if node("AskResident")!=null:
+            verify(node("AskResident").get_global_rect().end.y<=878,"question stays inside the page")
         var front:Control=offered.get_node("DeskLetter_grandmother")
         await click_at(front.get_global_rect().get_center())
         await settle(.35)

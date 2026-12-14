@@ -5,12 +5,12 @@ const UI=preload("res://scripts/ui/paper_ui.gd")
 const Leaf=preload("res://scripts/puzzles/leaf.gd")
 const PublicRoute=preload("res://scripts/puzzles/public_route.gd")
 const CASES={
-    "war_letter:1":["W","public","不拆信 · 查旧址","Keep sealed · Check address",PublicRoute.NOTE[0],PublicRoute.NOTE[1]],
+    "war_letter:1":["W","public","门牌变更单","Address changes",PublicRoute.NOTE[0],PublicRoute.NOTE[1]],
     "offer:0":["A2","repair","补好破角","Mend the corner","断角接上了铅笔和邮戳。","The tear runs through the pencil and the postmark."],
     "food_application:0":["S1","comic","袋里的漫画","Comic in the bag","申请袋里夹着两则动物漫画。","Two animal comics were tucked into the bag."],
     "cici_forward:0":["H1","register","查转递簿","Route register","孔纸上的四个字母对应转递登记 47。","The four windows match forwarding record 47."],
-    "maya_fracture:0":["R1","archive","查旧装订","Old binding","票根和节目单都指向周四晚场。","The stub and the programme agree on Thursday’s late show."],
-    "maya_truth:1":["G1","album","相册夹页","Album insert","袋口和邮路卡背面的半枚戳拼成了整印。","The two halves of the postmark line up on the card and pocket."]
+    "maya_fracture:0":["R1","archive","找演出节目单","Find the programme","票根和节目单都指向周四晚场。","The stub and the programme agree on Thursday’s late show."],
+    "maya_truth:1":["G1","album","相册夹页","Album insert","书店的合照与 Maya 的访谈原稿收在一起。","The bookshop photograph was filed with Maya’s interview draft."]
 }
 var paper:Control
 var leaf:Leaf
@@ -26,7 +26,6 @@ var panning:=false
 var item:Array
 var idle:Timer
 const SCENES={
-    "public":PublicRoute,
     "repair":preload("res://scripts/puzzles/repair.gd"),
     "register":preload("res://scripts/puzzles/register.gd"),
     "album":preload("res://scripts/puzzles/album.gd"),
@@ -36,7 +35,7 @@ const SCENES={
 
 static func finding(token:String,answer:Dictionary,en:bool)->String:
     if not CASES.has(token) or not answer.get("case_verified",false):return ""
-    if token=="war_letter:1" and not PublicRoute.proven(answer):return ""
+    if token=="war_letter:1":return ""
     return CASES[token][4+int(en)]
 
 static func attach(owner_paper)->Button:
@@ -45,18 +44,15 @@ static func attach(owner_paper)->Button:
     if token=="maya_truth:1" and not owner_paper.controller.journey.state.evidence.has("maya_photo"):return null
     var info:Array=CASES[token]
     var a:Dictionary=owner_paper.answer
-    if token=="war_letter:1" and not PublicRoute.untouched(a):return null
+    if token=="war_letter:1":return null
     if token=="cici_forward:0" and a.get("exterior_restored",false):return null
     if token=="food_application:0" and (not owner_paper.controller.journey.may_extract(token) or not (a.get("extracted",false) or not a.get("seen",[]).is_empty()) or owner_paper.manuscript_page>=0):return null
     var label:String=owner_paper._tr(info[2],info[3])
     if a.get("case_verified",false):
-        label=owner_paper._tr("原封带去核对","Take it sealed") if info[0]=="W" else owner_paper._tr("重看 · ","Revisit · ")+label
+        label=owner_paper._tr("重看 · ","Revisit · ")+label
     elif not a.get("leaf",{}).is_empty():label=owner_paper._tr("继续 · ","Resume · ")+label
     var tab:=UI.paper_action(owner_paper.surface,label,Rect2(Vector2(80,115)-owner_paper.surface.position,Vector2(315,64)),func():
         if owner_paper.locked or is_instance_valid(owner_paper.case_page):return
-        if info[0]=="W" and PublicRoute.proven(owner_paper.answer):
-            owner_paper._submit()
-            return
         var view=load("res://scripts/puzzles/folio.gd").new()
         owner_paper.case_page=view
         UI.place(view,owner_paper,Rect2(0,0,1600,900))
@@ -167,11 +163,10 @@ func filed()->void:
     done.grab_focus()
 
 func _done_label()->String:
-    return paper._tr("原封带去核对","Take it sealed") if item[0]=="W" else paper._tr("放回原件","Put back")
+    return paper._tr("放回原件","Put back")
 
 func _return_record()->void:
     put_back()
-    if item[0]=="W":paper._submit()
 
 func put_back()->void:
     if not is_instance_valid(paper) or paper.case_page!=self:return

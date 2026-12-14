@@ -1,0 +1,1 @@
+Postage illustrations use the dog, palette, book-open, bone and feather paths from Lucide. See [source](https://github.com/lucide-icons/lucide/tree/main/icons) and LICENSE.txt (ISC and MIT). Original postage designs, colours and projection by Dear Somewhere. The paths are embedded in scripts/campaign/postal_marks.gd.

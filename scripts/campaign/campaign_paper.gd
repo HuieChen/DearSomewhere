@@ -443,20 +443,25 @@ func _build_contents()->void:
             var pull:=preload("res://scripts/campaign/letter_pull.gd").new()
             UI.place(pull,area,Rect2(Vector2.ZERO,area.size))
             pull.configure(AuthoredMail.sealed_for(event_id),step.pull_sheet,controller.host.preferences.values.language=="en",
-                answer.get("flap_open",false),AuthoredMail.letter_tint(event_id))
+                answer.get("flap_open",false),AuthoredMail.letter_tint(event_id),
+                Rect2(12,120,450,255) if expected_token=="war_letter:1" else pull.POCKET)
             pull.mark_sheet(event_id)
             if event_id in ["visible","last_letter"]:title_label.hide()
             if event_id=="visible":pull.mark_cover(["申请资料","Application papers"])
             elif event_id=="last_letter":pull.mark_cover(["Anne 亲启","For Anne"])
-            elif expected_token=="war_letter:1" and not answer.get("flap_open",false):
-                pull.mark_cover(["收件人亲启","For the recipient only"])
+            elif expected_token=="war_letter:1":
+                title_label.hide()
+                pull.mark_cover(["车站路 12 号    ·    艾琳寄","12 Station Rd   ·   From Irene"])
+                pull.outer_note.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
+                var slip:=preload("res://scripts/puzzles/public_route.gd").new()
+                slip.mount(area,pull.english)
+                slip.pressed.connect(func():sound.play("paper"))
             pull.unsealed.connect(func():
                 answer.flap_open=true
                 if not _persist():
                     answer.erase("flap_open")
                     _build()
                     return
-                if expected_token=="war_letter:1" and is_instance_valid(case_tab):case_tab.hide()
                 sound.play("letter_fold"))
             pull.rustled.connect(func():sound.play("paper"))
             pull.extracted.connect(func():
@@ -1713,7 +1718,7 @@ func _packing()->void:
     finish_button.visible=not finish_button.disabled
     _packing_note()
     if expected_token=="dog_gift:2":
-        pack_hint.text=_tr("让胶球和箱壁抵住相框，骨头别碰玻璃。","Brace the frame with the ball and box wall. Keep the bone clear.")
+        pack_hint.text=_tr("相框正面是玻璃。用胶球抵住相框，骨头放远些。","The photo is under glass. Brace it with the ball, away from the bone.")
         if not finish_button.disabled:finish_button.text=_tr("试晃一下","Test the packing")
     elif not finish_button.disabled:
         pack_hint.text=_tr("没有一角露在外面了。","All the corners are tucked in.")
@@ -1723,7 +1728,7 @@ func _shake_gift_box() -> bool:
     if issue.is_empty():return true
     match issue:
         "scrape":
-            notice.text=_tr("骨头蹭到玻璃了。","The bone’s scraping the glass.")
+            notice.text=_tr("骨头碰到相框的玻璃面了。","The bone touches the glass on the photo frame.")
         "slide":
             notice.text=_tr("相框还在滑，胶球没抵住。","The frame still slides. The ball isn’t touching it.")
         "pivot":
@@ -1819,13 +1824,44 @@ func _piece_art(piece: Control, id: String, dimensions: Vector2) -> void:
         ball.texture=preload("res://modules/restaurant/assets/truck_art.gd").texture("tennis_ball")
         art=ball
     elif id=="frame":
-        art=UI.paper_leaf(piece,box,Color("bf986e"))
-        UI.paper_leaf(art,box.grow(-6),Color("ede2c7"))
-        # Show the caption on the back of the selected group photo in its frame.
-        var garden:bool = controller.journey.state.flags.get("dog_photo","garden")=="garden"
-        var where := _tr("在院子里","In the garden") if garden else _tr("在书桌旁","By the desk")
-        _packing_ink(art, where, Rect2(dimensions * .13, dimensions * .74), 16, Color("614e40"))
+        art=Control.new()
+        art.name="GlazedPhotograph"
+        UI.place(art,piece,box)
+        var garden:bool=controller.journey.state.flags.get("dog_photo","garden")=="garden"
+        art.draw.connect(_draw_gift_print.bind(art,garden))
     art.mouse_filter=MOUSE_FILTER_IGNORE
+
+func _draw_gift_print(frame:Control,garden:bool)->void:
+    var bitmap:=preload("res://scripts/rebuild/authored_bitmap.gd")
+    var person:=bitmap.texture("res://assets/authoring/cast_20261105/community_portrait.png")
+    var dog:=bitmap.texture("res://assets/authoring/cast_20261119/nanxing_smile.png")
+    var outside:Texture2D=preload("res://assets/faefever_v2/pelican_20261018/BG_community_center.png")
+    var inside:Texture2D=preload("res://assets/authoring/post_office_20261120/post_office_base_no_clock.png")
+    var box:=Rect2(Vector2.ZERO,frame.size)
+    var w:=box.size.y*.073
+    frame.draw_rect(box,Color("77513b"))
+    frame.draw_rect(box.grow(-1.7),Color("b77846"))
+    frame.draw_rect(box.grow(-3.0),Color("d49861"),false,2.3)
+    frame.draw_rect(box.grow(-w),Color("ffefce"))
+    var inner:=box.grow(-1.52*w)
+    var bg:=outside if garden else inside
+    var crop:=bg.get_size().x*(.63 if garden else .28)
+    var centre:=bg.get_size()*Vector2(.5 if garden else .73,.53)
+    var factor:=minf(crop/inner.size.x,bg.get_height()*.90/inner.size.y)
+    frame.draw_texture_rect_region(bg,inner,Rect2(centre-inner.size*factor*.5,inner.size*factor),Color("f9e1bf"))
+    var h:=inner.size.y
+    var ratio:=person.get_width()/(person.get_height()*.51)
+    var face:=Vector2(h*ratio,h)
+    frame.draw_texture_rect_region(person,Rect2(inner.position+Vector2(inner.size.x*.14,0),face),Rect2(Vector2.ZERO,person.get_size()*Vector2(1,.51)))
+    var pup:=dog.get_size()*(h*1.02/dog.get_height())
+    frame.draw_texture_rect(dog,Rect2(inner.position+Vector2(inner.size.x*.68-pup.x*.5,h*.086),pup),false)
+    frame.draw_rect(inner,Color("63462c88"),false,1.4)
+    # Two faint window reflections on the glass, inside the wooden rebate.
+    for portion in [.76,.83]:
+        var from:=inner.position+Vector2(inner.size.x*portion,1)
+        var to:=from+Vector2(-h*.59,h-2)
+        frame.draw_line(from,to,Color("fefff931"),h*(.07 if portion<.8 else .022),true)
+    frame.draw_line(inner.position,inner.position+Vector2(inner.size.x,0),Color("ffffffbb"),1.5)
 
 func _packing_piece_leaf(piece: Control, footprint: Vector2, rotated: bool) -> Control:
     var extent := Vector2(footprint.y, footprint.x) if rotated else footprint

@@ -1,6 +1,7 @@
 extends Node2D
 ## All vertices share a single orthographic pose, including the tape and
 ## the two handwritten labels. The post office backdrop remains untouched.
+const ParcelArt=preload("res://scripts/campaign/gift_parcel.gd")
 const Hand=preload("res://scripts/campaign/envelope_trace.gd").HAND
 const Fibre=preload("res://scripts/ui/paper_fibre.gd")
 const HALF_W:=83.0
@@ -22,15 +23,15 @@ func setup(parent:Control,aisle:String,wing:String,bands:int,flipped:bool)->void
     parent.add_child(self)
     position=parent.size*.5+Vector2(0,-HEIGHT*.5)*minf(parent.size.x/218.0,parent.size.y/184.0)
     scale=Vector2.ONE*minf(parent.size.x/218.0,parent.size.y/184.0)
-    body=Color("ddb880")
+    body=Color.WHITE
     shadow=Polygon2D.new()
     shadow.color=Color("341b164f")
     shadow.antialiased=true
     add_child(shadow)
     front=_face("Shelf",166,112,body)
-    side=_face("District",126,112,Color("b28c60"))
-    left=_face("Side",126,112,Color("b28c60"))
-    lid=_face("Lid",166,126,Color("f1d29b"))
+    side=_face("District",126,112,Color.WHITE)
+    left=_face("Side",126,112,Color.WHITE)
+    lid=_face("Lid",166,126,Color.WHITE)
     for face:Node2D in [front,left,side]:
         var width:=166.0 if face==front else 126.0
         _strip(face,Rect2(0,0,width,10),Color("72472833"))
@@ -38,7 +39,7 @@ func setup(parent:Control,aisle:String,wing:String,bands:int,flipped:bool)->void
     _strip(lid,Rect2(0,62,166,2),Color("a07b506b"))
     _strip(lid,Rect2(0,48,166,30),Color("ffe9a8ac"))
     for pos in ([70] if bands==1 else [25,115]):
-        _strip(lid,Rect2(pos,0,26,126),Color("ffedaf"))
+        _strip(lid,Rect2(pos,0,26,126),Color("f3cc7e"))
         _strip(front,Rect2(pos,0,26,33),Color("ffe6a1"))
     for panel:Node2D in [left,side]:
         _strip(panel,Rect2(48,0,30,33),Color("cca369"))
@@ -64,8 +65,14 @@ func _face(title:String,width:float,height:float,base:Color)->Node2D:
     plane.name=title
     add_child(plane)
     var board:=Rect2(0,0,width,height)
-    _strip(plane,board,base)
-    _grain(plane,board,.72)
+    # Reuse the exact three pieces of the painted parcel on the counter.
+    var stock:=Polygon2D.new()
+    stock.texture=ParcelArt.COUNTER
+    stock.color=base
+    stock.polygon=PackedVector2Array([Vector2.ZERO,Vector2(width,0),board.end,Vector2(0,height)])
+    stock.uv=PackedVector2Array(ParcelArt.TOP if title=="Lid" else (ParcelArt.FRONT if title=="Shelf" else ParcelArt.SIDE))
+    plane.add_child(stock)
+    _grain(plane,board,.24)
     return plane
 
 func _grain(panel:Node2D,box:Rect2,strength:float)->void:
