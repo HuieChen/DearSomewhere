@@ -6,7 +6,7 @@ const Mail = preload("res://scripts/campaign/authored_mail.gd")
 const Desk = preload("res://scripts/campaign/daily_mail_desk.gd")
 const Art = preload("res://scripts/campaign/campaign_art.gd")
 const HAND = preload("res://modules/restaurant/assets/fonts/lxgw_wenkai_lite.ttf")
-const CASE_ART = preload("res://assets/ui/inspection/bent_case.png")
+const Props = preload("res://scripts/campaign/desk_props.gd")
 const INK := Color("4f413c")
 const PENCIL := Color("885645")
 const Transfer = preload("res://scripts/campaign/postal_object_transfer.gd")
@@ -47,7 +47,7 @@ static func sheet(parent: Control, box: Rect2, tint := Color.WHITE, trimmed := f
     stock.set_patch_margin(SIDE_RIGHT,11)
     stock.set_patch_margin(SIDE_TOP,12)
     stock.set_patch_margin(SIDE_BOTTOM,12)
-    stock.self_modulate = tint
+    stock.self_modulate = UI.STOCK_TINT if tint==Color.WHITE else tint
     stock.mouse_filter = MOUSE_FILTER_IGNORE
     UI.place(stock,parent,box)
     return stock
@@ -138,14 +138,14 @@ func _forward() -> void:
     var stub := sheet(self,Rect2(61,165 if not peeled else 141,308,123),Color.WHITE,true)
     stub.rotation = -.082 if peeled else -.035
     rule(stub,[Vector2(285,1),Vector2(285,21),Vector2(306,21)],PENCIL)
-    ink(stub,tr2("转递件   6 月 12 日重投","FORWARD   ·   12 JUNE"),Rect2(17,7,276,35),19)
-    ink(stub,tr2("迁出登记   票尾 47","Move notice   ·   Ref. 47") if peeled else tr2("退回   住户迁出","RETURNED   ·   MOVED"),Rect2(17,45,270,30),22)
+    ink(stub,tr2("平信   6 月 12 日重投","LETTER   ·   12 JUNE"),Rect2(17,7,276,35),19)
+    ink(stub,tr2("迁址凭号   47","Move notice   ·   Ref. 47") if peeled else tr2("退回   住户迁出","RETURNED   ·   MOVED"),Rect2(17,45,270,30),22)
     ink(stub,tr2("折回标签角 ↶","Fold corner back ↶") if peeled else tr2("揭起退件签的一角 ↗","Lift the return label ↗"),Rect2(17,80,270,30),17,PENCIL)
     hit(stub,"PeelStub",tr2("翻看标签背面","Turn the label"),Rect2(0,0,302,121),func():revised.emit({"peeled":not peeled,"stub_seen":true},"flip","PeelStub"))
     var book := sheet(self,Rect2(536,2,492,325))
     ink(book,tr2("迁址簿   ·   六月","Forwarding register   ·   June"),Rect2(24,10,444,36),25)
-    var columns := [Rect2(12,51,83,31),Rect2(98,51,62,31),Rect2(164,51,193,31),Rect2(361,51,55,31),Rect2(419,51,62,31)]
-    var headings := [tr2("日期","Day"),tr2("凭号","Ref."),tr2("河西路投递口","Hexi Road entrance"),tr2("生效","From"),tr2("接替","Until")]
+    var columns := [Rect2(10,49,55,30),Rect2(65,49,54,30),Rect2(119,49,91,30),Rect2(210,49,141,30),Rect2(351,49,65,30),Rect2(416,49,65,30)]
+    var headings := [tr2("日期","Day"),tr2("凭号","Ref."),tr2("类别","Class"),tr2("河西路","Hexi Rd"),tr2("生效","From"),tr2("接替","Until")]
     for col in columns.size():
         ink(book,headings[col],columns[col],17,PENCIL).horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
     rule(book,[Vector2(15,83),Vector2(477,83)],Color("ad927c99"))
@@ -155,8 +155,11 @@ func _forward() -> void:
         var i:int = chronological[index]
         var row: Array = Rules.REGISTER[i]
         var note := tr2("临河门","riverside") if row[3] == "river" else tr2("临巷门","lane side")
-        var y := 90 + 45*index
-        var fields := ["%02d"%row[0],"%02d"%row[1],"%d  ·  %s"%[row[2],note]]
+        var y := 84 + 33*index
+        var scope := tr2("信函","Letters")
+        if row[4]=="parcel":scope=tr2("包裹","Parcels")
+        elif row[4]=="void":scope=tr2("已撤销","Void")
+        var fields := ["%02d"%row[0],"%02d"%row[1],scope,"%d · %s"%[row[2],note]]
         var words := "  ".join(fields)
         var mark := tr2("√","✓")
         fields.append(mark if i==entry else "·")
@@ -164,14 +167,14 @@ func _forward() -> void:
         for col in columns.size():
             var cell:Rect2=columns[col]
             cell.position.y=y
-            cell.size.y=37
-            ink(book,fields[col],cell,20,PENCIL if col>2 else INK).horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+            cell.size.y=32
+            ink(book,fields[col],cell,17 if en else 18,PENCIL if col>3 or row[4]=="void" else INK).horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
         if index<chronological.size()-1:
-            rule(book,[Vector2(15,y+41),Vector2(477,y+41)],Color("ad927c55"),1)
+            rule(book,[Vector2(15,y+32),Vector2(477,y+32)],Color("ad927c55"),1)
         var row_name := "Register_"+str(i)
         var next_name := "Boundary_"+str(i)
-        hit(book,row_name,tr2("选为投递时有效的记录：","Mark in effect at dispatch: ")+words,Rect2(9,y,406,42),func():revised.emit({"entry":i},"paper",row_name))
-        hit(book,next_name,tr2("选为接替记录：","Mark the next change: ")+words,Rect2(418,y,65,42),func():revised.emit({"boundary":i},"paper",next_name))
+        hit(book,row_name,tr2("选为投递时有效的记录：","Mark in effect at dispatch: ")+words,Rect2(9,y,406,32),func():revised.emit({"entry":i},"paper",row_name))
+        hit(book,next_name,tr2("选为接替记录：","Mark the next change: ")+words,Rect2(418,y,65,32),func():revised.emit({"boundary":i},"paper",next_name))
     var slip := sheet(self,Rect2(536,334,492,143))
     ink(slip,tr2("河西路门牌图","Hexi Road   ·   entrances"),Rect2(20,5,455,33),21)
     ink(slip,tr2("窄巷","Lane"),Rect2(18,56,66,43),17,PENCIL)
@@ -223,7 +226,7 @@ func _label_transfer(slip: Control) -> void:
 func forwarding_docket(title: String) -> void:
     var docket := sheet(self,Rect2(21,322,484,152),Color("ebd7bc"),true)
     ink(docket,title,Rect2(21,10,446,32),23)
-    ink(docket,tr2("同一凭号，看重投那天的地址。\n把下一次改址的日期也圈出来。","Use the entry in effect on the dispatch date.\nMark the next change for the same reference."),Rect2(21,47,450,64),17,PENCIL)
+    ink(docket,tr2("勾出重投当天生效的记录和下一次变更。\n按门牌图补上单元号。","Mark the active order and the next change.\nUse the plan to add the unit number."),Rect2(21,47,450,64),17,PENCIL)
     rule(docket,[Vector2(21,114),Vector2(462,114)],Color("af8c6f62"))
 
 static func carry_forwarding_label(face:Control,offset:Vector2,native_size:Vector2,ratio:float,decision:Dictionary,english:bool)->void:
@@ -297,7 +300,7 @@ class CardPlace extends Button:
 
 func _inventory() -> void:
     var art := TextureRect.new()
-    art.texture = CASE_ART
+    art.texture = Props.carton()
     art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
     art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
     art.mouse_filter = MOUSE_FILTER_IGNORE
@@ -305,7 +308,7 @@ func _inventory() -> void:
     var band := sheet(self,Rect2(0,266,238,173),Color("efdbc7"))
     band.rotation = -.025
     ink(band,tr2("盒内清单","Packing slip"),Rect2(24,14,194,34),23)
-    ink(band,tr2("杯、币各一套。\n4 至 7 各一张。\n其余已点齐。","Cups and coins.\nOne each, 4 to 7.\nRest checked."),Rect2(24,49,194,98),19)
+    ink(band,tr2("圣杯、星币\n四至七各一张\n另 70 张已核。","Cups and coins\nOne each, 4 to 7\n70 others checked."),Rect2(24,49,194,98),19)
     var cards: Array = draft.cards
     var held := int(draft.get("held",-1))
     var gap := int(draft.get("gap",-1))
@@ -317,7 +320,7 @@ func _inventory() -> void:
             var card := str(cards[index])
             var x := 102+col*166
             ink(paper,str(col+4),Rect2(x,10,126,28),20,INK).horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-            var box := Rect2(x,40,126,127)
+            var box := Rect2(x,37,126,145)
             var place := CardPlace.new()
             place.board = self
             place.index = index
@@ -328,27 +331,16 @@ func _inventory() -> void:
                     rule(paper,[a+Vector2(0,9),a,a+Vector2(10,0)])
                 ink(paper,tr2("缺件","Missing") if gap == index else "·",Rect2(x+12,78,102,49),21,PENCIL)
             else:
-                var leaf := sheet(paper,box,Color.WHITE,true)
-                leaf.rotation = -.025 if index == held else .008*(index%3-1)
-                if index == held:leaf.position.y -= 9
-                rule(leaf,[Vector2(5,7),Vector2(121,7),Vector2(121,122),Vector2(5,122),Vector2(5,7)],Color("b6a486"),1.1)
-                var numeral := int(card.substr(1))
-                var copper := card.begins_with("m")
-                # The same pip layout is used on both suits. Compare with
-                # the packing slip and count the figures, even without colour.
-                var positions := [Vector2(35,25),Vector2(91,25),Vector2(35,100),Vector2(91,100)]
-                if numeral >= 6:positions.append_array([Vector2(35,62),Vector2(91,62)])
-                if numeral % 2 == 1:positions.append(Vector2(63,62 if numeral==5 else 44))
-                for center: Vector2 in positions:
-                    if copper:
-                        var circle := PackedVector2Array()
-                        for point in 17:circle.append(center+Vector2.from_angle(point*TAU/16)*9.0)
-                        rule(leaf,circle,PENCIL,2.8)
-                        rule(leaf,[center-Vector2(3,0),center+Vector2(3,0)],PENCIL,2)
-                    else:
-                        rule(leaf,[center+Vector2(-8,-4),center+Vector2(-5,3),center+Vector2(0,5),center+Vector2(5,3),center+Vector2(8,-4),center+Vector2(-8,-4)],INK,2.4)
-                        rule(leaf,[center+Vector2(0,5),center+Vector2(0,9)],INK,2.4)
-                        rule(leaf,[center+Vector2(-5,9),center+Vector2(5,9)],INK,2.4)
+                var leaf := TextureRect.new()
+                leaf.texture = Props.card(card)
+                leaf.mouse_filter = MOUSE_FILTER_IGNORE
+                leaf.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+                leaf.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+                leaf.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+                UI.place(leaf,paper,box)
+                leaf.pivot_offset=box.size*.5
+                leaf.rotation = -.045 if index == held else .011*(index%3-1)
+                if index == held:leaf.position.y -= 7
                 place.face = leaf
             var id := "CardSlot_"+str(index)
             var what := tr2("空位","empty") if card.is_empty() else (tr2("杯","Cups") if card.begins_with("c") else tr2("币","Coins"))+" "+card.substr(1)

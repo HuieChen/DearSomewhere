@@ -1,366 +1,238 @@
 extends "res://scripts/puzzles/leaf.gd"
-## S1. Raccoon's hypothetical shift and lunch stories, drawn on the application insert.
+## Cast a panel, then watch the rest of the strip change. These are the
+## applicants' stories, not instructions to visit the places in town.
 const Plot := preload("res://scripts/puzzles/comic_rules.gd")
 const Stage := preload("res://scripts/puzzles/comic_art.gd")
 const Pen := preload("res://scripts/rebuild/character_handwriting.gd")
 const LOCATIONS := {
-	"post":["邮局值班","Post duty"], "hire":["餐车招聘","Hiring"],
-	"key":["餐车交接","Cover shift"], "night":["餐车晚班","Night shift"],
-	"bag":["邮局交接","Lunch bag"], "beach":["海边午餐","Picnic"],
-	"blame":["邮局评理","Accuse"], "show":["出示照片","Show photo"],
-	"":["",""], "r":["小浣熊","Raccoon"], "g":["海鸥","Gull"],
-	"lens":["拍立得","Camera"], "pair":["同框","Both"]
+	"stall":["镇上的餐车","The fry truck"],"bell":["后门按铃","Back door bell"],
+	"window":["窗口偷薯条","The serving hatch"],"tree":["树下分赃","Under the tree"],
+	"take":["拿起薯条","Pick up"],"pass":["留给对方","Give away"],
+	"bite":["偷偷吃掉","Sneak a bite"],"split":["掰成两半","Split in half"],
+	"":["",""],"r":["小浣熊","Raccoon"],"g":["海鸥","Gull"],"pair":["一起","Both"]
 }
 const LINES := {
-	"waiting":["谁先来？","Who’s coming?"],
-	"no_scene":["选一张场景贴进来","Pick a backdrop."],
-	"no_gull":["信袋呢？跑腿的呢？","One bag. No courier."],
-	"no_boss":["老大还没来？","Where’s the boss?"],
-	"reversal":["围裙归你管，信归我管！","Your kitchen. My mail!"],
-	"no_shift":["你管餐车，我可没上班。","Your truck. I’m off duty."],
-	"double_boss":["怎么哪儿都是你管我？","You’re my boss here too?"],
-	"letters_only":["信送完了，午饭呢？","Mail’s out. Any lunch?"],
-	"on_duty":["围裙里可装不下信。","Mail won’t fit in an apron."],
-	"overqualified":["带着店钥匙来应聘？","Applying with the shop key?"],
-	"owner_away":["老板去采购了，晚班再来。","She’s out. Try the night shift."],
-	"small_apron":["给尾巴也留个洞啊！","Where does my tail go?"],
-	"crooked_hat":["围裙有了，鱼呢？","Got an apron. Where’s the fish?"],
-	"two_aprons":["围裙正好一人一件。","Two aprons. Just enough."],
-	"already_hired":["一天只发一条围裙。","One apron each. Nice try."],
-	"key_returned":["老板回来了，钥匙还她。","She’s back. Key, please."],
-	"one_key":["店里只有一把钥匙。","Only one key to the truck."],
-	"unhired":["没领围裙，不能代班。","No apron? No key."],
-	"tug_of_war":["两位帮工，只能留一位。","Two helpers. One key."],
-	"big_key":["这把钥匙比我尾巴还重。","Heavier than my tail!"],
-	"bell":["老板去采购，今天听我的！","She’s out. I’m in charge!"],
-	"one_rag":["一块抹布，谁说了算？","One rag. Who’s in charge?"],
-	"empty_counter":["拿钥匙的没来。","Who’s got the key?"],
-	"solo":["我管谁？管盘子？","Just me and the dishes?"],
-	"wipe":["老大，桌子还没擦呢。","Boss, you missed a spot."],
-	"dishes":["海鸥，盘子归你啦！","Gull, you’re on dishes!"],
-	"no_refill":["空袋子可变不出午饭。","It won’t refill itself."],
-	"delivered":["午饭已经交给海鸥了。","Gull has the bag already."],
-	"empty_desk":["谁来送午饭？","Who’s bringing lunch?"],
-	"packed":["包好了，等海鸥来取。","All packed. Where’s Gull?"],
-	"handover":["拿稳了，里面有三明治。","Careful with that sandwich."],
-	"crumbs":["还剩一粒面包屑。","One last crumb."],
-	"alone":["海鸥和它的午饭呢？","Where’s Gull with lunch?"],
-	"no_food":["空着手来野餐？","A picnic with no lunch?"],
-	"bite_r":["你看那边！……啊呜。","Look over there! … Chomp."],
-	"bite_g":["趁老大没来，先吃一口。","A bite before the boss arrives."],
-	"no_witness":["得叫上另一位。","We need the other one."],
-	"where":["午饭呢？明明还没吃。","Lunch? Nobody’s eaten yet."],
-	"again":["这话你刚才说过啦！","You said that already!"],
-	"accuse":["海鸥，是你吃的吧！","Gull! You ate it!"],
-	"caught":["你嘴边还有面包屑。","Crumbs on your beak."],
-	"no_accusation":["我还什么都没说呢。","I haven’t accused anyone."],
-	"sorry":["好吧，是我吃的。对不起。","It was me. I’m sorry."],
-	"beak":["这张嘴是你的呀，海鸥。","That’s your beak, Gull."],
-	"portrait":["只拍到了交接，没拍到吃。","That’s the handoff, not the bite."],
-	"glare":["瞪得挺凶，没拍到吃。","A fierce stare. No bite."],
-	"no_picture":["相纸还是空白的。","No picture yet."],
-	"no_proof":["照片里可没人吃东西。","Nobody’s eating in that one."]
+	"no_scene":["选个动作。","Pick an action."],
+	"waiting":["谁来？","Who’s here?"],
+	"plan":["又是这俩！薯条刚出锅。","Those two again! Fresh fries."],
+	"too_many":["都去按铃，谁拿薯条？","Both at the bell. Who grabs the fries?"],
+	"ring":["叮！咸鱼转身去开门了。","Ding! Xianyu goes to the door."],
+	"watched":["咸鱼盯着呢。","Xianyu’s watching."],
+	"busy":["按铃的还在后门呢。","The lookout’s still at the door."],
+	"stolen":["整盒端走！","The whole carton!"],
+	"empty":["薯条呢？","Where are the fries?"],
+	"absent":["薯条在同伴手里。","My partner has the fries."],
+	"alone":["等等，少了个贼。","One thief short."],
+	"share":["一人一根。不许挑长的！","One each. No picking the long ones!"],
+	"on_table":["最后一根还在桌上。","The last fry is still on the table."],
+	"picked":["就剩这一根了。","Just one left."],
+	"only_one":["盒里连盐都没了。","Not even salt left in the box."],
+	"tug":["轻点儿！要断啦！","Easy! It’ll snap!"],
+	"both_here":["你俩谁先让？","Who’s offering first?"],
+	"other_g":["薯条在海鸥嘴里呢。","Gull has it."],
+	"other_r":["薯条在小浣熊手里呢。","Raccoon has it."],
+	"for_g":["给海鸥吧。它飞了那么远。","For Gull. That was a long flight."],
+	"for_r":["给小浣熊吧。它老挑短的。","For Raccoon. He took the short ones."],
+	"returned":["怎么又回到我这儿了？","How’d it get back to me?"],
+	"gulp":["……我就尝尝。","I only meant to taste it."],
+	"gone":["连渣都没剩。","Not a crumb left."],
+	"early":["等一下，我想把整根给你。","Wait. I wanted you to have it all."],
+	"halves":["喂，你又把长的那半给我了。","Hey, you gave me the bigger half again."]
 }
+const CAST := {"r":Plot.R,"g":Plot.G,"pair":Plot.BOTH}
 const PINE := Color("28574e")
 const RUSSET := Color("833e2e")
 var _chosen := ""
 var _pulse := 0.0
 var _changed_panels: Array[int] = []
-var _changed := -1
-var _film: SubViewport
-var _negative: Control
-var _exposure := {}
 
 func reset_transient() -> void:
-	_chosen = ""
+	_chosen=""
 	_changed_panels.clear()
-	_pulse = 0.0
+	_pulse=0.0
 
 func _page_no() -> int:
-	return 1 if int(d.get("chapter",0)) == 1 else 0
+	return 1 if d.get("fries",false) and int(d.get("chapter",0))==1 else 0
 
 func _panels() -> Array:
-	var row: Variant = d.get("row"+str(_page_no()),[])
-	if row is Array and row.size() == 4 and row.all(func(p): return p is Dictionary):
+	# Old in-progress role-swap strips have no corresponding fry ownership.
+	# Keep any existing case_verified record in the outer folio untouched.
+	var chapter:=_page_no()
+	var row:Variant=d.get("row"+str(chapter),[])
+	if d.get("fries",false) and row is Array and row.size()==4 and row.all(func(p):return p is Dictionary):
 		return row.duplicate(true)
-	var board := [Plot.panel("post" if _page_no() == 0 else "",0)]
-	for i in 3: board.append(Plot.panel("",0))
-	return board
-
-func _camera_index() -> int:
-	return int(d.get("photo_at",-1)) if _page_no() == 1 else -1
+	return Plot.start(chapter)
 
 func _replay() -> Dictionary:
-	return Plot.play(_page_no(),_panels(),_camera_index())
+	return Plot.play(_page_no(),_panels())
 
-func _words(pair: Array) -> String:
+func _words(pair:Array)->String:
 	return tr2(pair[0],pair[1])
 
-func prompt() -> String:
-	if _page_no() == 0:
-		return tr2("假如小浣熊给海鸥打晚工，回到邮局却还是老大？","What if Raccoon works for Gull at night but is boss at the post office?")
-	return tr2("假如小浣熊偷吃三明治又冤枉海鸥，怎样让它亲口道歉？","Raccoon steals lunch and blames Gull. Make Raccoon apologise.")
+func prompt()->String:
+	if _page_no()==0:return tr2("一个引开咸鱼，一个偷薯条。再一起分赃。","Distract Xianyu, steal the fries, then share the loot.")
+	return tr2("让两个小偷都把最后一根让给对方，再一起吃。","Each thief offers the last fry to the other. Then they share it.")
 
-func _process(delta: float) -> void:
-	if _pulse > 0:
-		_pulse = maxf(0,_pulse - delta / .33)
+func _process(dt:float)->void:
+	if _pulse>0:
+		_pulse=maxf(0,_pulse-dt/.34)
 		queue_redraw()
 
-# One reusable print plate. Re-expose only if the facts inside the chosen
-# frame changed. A camera on the reveal itself can't photograph its own print.
-func _print_photo(frame: Dictionary) -> Texture2D:
-	if frame.is_empty(): return null
-	if _film == null:
-		_film = SubViewport.new()
-		_film.size = Vector2i(460,180)
-		_film.disable_3d = true
-		_film.gui_disable_input = true
-		_negative = Control.new()
-		_negative.size = Vector2(460,180)
-		_negative.draw.connect(_expose)
-		_film.add_child(_negative)
-		add_child(_film)
-	if _exposure != frame:
-		_exposure = frame
-		_negative.queue_redraw()
-		_film.render_target_update_mode = SubViewport.UPDATE_ONCE
-	return _film.get_texture()
+func _frame_rect(i:int)->Rect2:
+	return Rect2(19+(i%2)*485,12+floori(i/2.0)*264,468,247)
 
-func _expose() -> void:
-	Stage.draw_panel(_negative,_exposure,0)
+func _caption(box:Rect2,line:String)->void:
+	var face:Font=Pen.font_for("小浣熊",english)
+	var px:=25
+	while px>16 and face.get_string_size(line,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x>box.size.x:px-=1
+	var base:=box.get_center().y+(face.get_ascent(px)-face.get_descent(px))*.5
+	draw_string(face,Vector2(box.position.x,base),line,HORIZONTAL_ALIGNMENT_CENTER,box.size.x,px,Color("4c392d"))
 
-func _frame_rect(i: int) -> Rect2:
-	return Rect2(22+(i%2)*486,10+floori(i/2.0)*263,468,247)
+func _frame(frame:Dictionary,card:Rect2,i:int,phase:float)->void:
+	var pos:=card.position
+	sheet(card,Color("f9e8c4"))
+	ink(Rect2(pos+Vector2(6,1),Vector2(37,29)),str(i+1),23,RUSSET)
+	ink(Rect2(pos+Vector2(47,0),Vector2(370,31)),_words(LOCATIONS[frame.place]),22,PINE)
+	Stage.draw_panel(self,frame,sin(phase*PI),null,pos+Vector2(4,31),phase*phase)
+	var line:=_words(LINES[frame.action])
+	if frame.cast==0 and frame.place=="":
+		line=tr2("选角色和动作。","Pick a thief and an action.")
+	_caption(Rect2(pos+Vector2(8,211),Vector2(452,36)),line)
+	var highlight:=not held.is_empty() and card.has_point(pointer)
+	draw_rect(Rect2(pos+Vector2(4,31),Vector2(460,180)),PINE if highlight else Color("835938"),false,4 if highlight else 2,true)
 
-func _caption(box: Rect2, line: String) -> void:
-	var face: Font = Pen.font_for("小浣熊",english)
-	var px := 25
-	while px > 18 and face.get_string_size(line,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x > box.size.x: px -= 1
-	var baseline := box.get_center().y + (face.get_ascent(px) - face.get_descent(px)) * .5
-	draw_string(face,Vector2(box.position.x,baseline),line,HORIZONTAL_ALIGNMENT_CENTER,box.size.x,px,Color("4c392d"))
-
-func paint() -> void:
-	var story := _replay()
-	var photo := _print_photo(story.photo)
-	var chapter := _page_no()
+func paint()->void:
+	var story:=_replay()
+	var chapter:=_page_no()
 	for i in 4:
-		var frame: Dictionary = story.frames[i]
-		var card := _frame_rect(i)
-		var pos := card.position
-		var lift := _pulse if i in _changed_panels else 0.0
-		var pulse := sin(lift * PI)
-		sheet(card,Color("fff3d7"))
-		ink(Rect2(pos+Vector2(5,1),Vector2(37,29)),str(i+1),24,RUSSET)
-		ink(Rect2(pos+Vector2(64,0),Vector2(340,31)),_words(LOCATIONS[frame.place]),23,PINE)
-		Stage.draw_panel(self,frame,pulse,photo,pos+Vector2(4,31),lift*lift)
-		if frame.cast == 0 and frame.place.is_empty():
-			for corner in [Vector2.ZERO,Vector2.RIGHT,Vector2.DOWN,Vector2.ONE]:
-				var along: Vector2 = Vector2.ONE - corner*2
-				var mark: Vector2 = pos + Vector2(20,47) + corner*Vector2(428,148)
-				draw_line(mark,mark+Vector2(0,along.y*18),Color("a88562"),2.0)
-				draw_line(mark,mark+Vector2(along.x*18,0),Color("a88562"),2.0)
-			ink(Rect2(pos+Vector2(104,94),Vector2(260,52)),tr2("＋ 贴入场景","＋ Add a scene"),23,Color("65432f"))
-		elif frame.cast == 0:
-			var badge := Rect2(pos+Vector2(106,95),Vector2(256,51))
-			sheet(badge)
-			ink(badge,tr2("＋ 贴入角色","＋ Add an animal"),23)
-		if _camera_index() == i:
-			draw_texture_rect_region(Stage.CAMERA,Rect2(pos+Vector2(406,3),Vector2(55,45)),Stage.CASE)
-		if not frame.place.is_empty() or frame.cast:
-			_caption(Rect2(pos+Vector2(10,210),Vector2(448,36)),_words(LINES[frame.action]))
-		var border := PINE if held != "" and card.has_point(pointer) else Color("805534")
-		draw_rect(Rect2(pos+Vector2(4,31),Vector2(460,180)),border,false,2.5,true)
-		hot("frame"+str(i),card,true)
-	_palette(chapter,photo)
-	var end := Rect2(654,541,320,56)
-	if story.won:
-		sheet(end,Color("d6e7cf"))
-		ink(end,tr2("下一页  →","Next page  →") if chapter == 0 else tr2("收好漫画","Keep the comic"),26,PINE)
+		var card:=_frame_rect(i)
+		_frame(story.frames[i],card,i,_pulse if i in _changed_panels else 0.0)
+		if chapter==1 or i>0:hot("frame"+str(i),card,chapter==1)
+	var end:=Rect2(646,541,325,56)
+	if story.won and _result.is_empty():
+		sheet(end,Color("c8dbb7"))
+		ink(end,tr2("下一页  →","Next page  →") if chapter==0 else tr2("收好漫画","Keep the comic"),25,PINE)
 		hot("keep",end)
-	if chapter == 1:
-		sheet(Rect2(23,541,221,56))
-		ink(Rect2(23,541,221,56),tr2("←  上一页","←  First page"),23)
-		hot("prev",Rect2(23,541,221,56))
-	var title := tr2("一    明明都是老板","I    Two bosses") if chapter == 0 else tr2("二    被抓现行","II    Caught in the act")
-	_caption(Rect2(247,543,399,51),title)
-	_drag_cutout(story,photo)
-
-func _palette(chapter: int, photo: Texture2D) -> void:
-	ink(Rect2(1000,6,384,41),tr2("把贴纸拖进格子，或先点贴纸","Drag a sticker or pick one first"),24,PINE)
-	ink(Rect2(1000,48,384,35),tr2("再放一次可取下，拖格子可互换","Repeat to remove · Drag to swap"),20)
-	var places: Array = Plot.SHIFT if chapter == 0 else Plot.LUNCH
-	for i in 4:
-		var rect := Rect2(1010+(i%2)*186,97+floori(i/2.0)*115,174,104)
-		var place: String = places[[0,3,1,2][i]]
-		_sticker(rect,place)
-		Stage.backdrop(self,place,Rect2(rect.position+Vector2(8,7),Vector2(158,60)))
-	# Keep both original actors available. A pair is two ordinary cast bits in the save.
-	var actors := ["r","g"] if chapter == 0 else ["r","pair","g"]
-	var stride := 186 if chapter == 0 else 124
-	for i in actors.size():
-		var rect := Rect2(1010+i*stride,334,stride-12,132)
-		_sticker(rect,actors[i])
-		_cast_sticker(rect,actors[i])
-	if chapter == 0:
-		ink(Rect2(1010,480,364,48),tr2("点一格，看看谁在管谁","Tap a panel to check their roles"),21,PINE)
-		draw_texture_rect(Stage.KEY,Rect2(1158,530,65,45),false)
-	else:
-		var lens := Rect2(1010,481,145,116)
-		_sticker(lens,"lens")
-		draw_texture_rect_region(Stage.CAMERA,Rect2(1045,492,77,63),Stage.CASE)
-		var print_at := Vector2(1168,487+(_pulse*17 if _camera_index() == _changed else 0.0))
-		sheet(Rect2(print_at,Vector2(200,99)),Color("faebcb"))
-		var print_frame := Rect2(print_at+Vector2(6,6),Vector2(188,74))
-		if photo: draw_texture_rect(photo,print_frame,false)
-		else: ink(print_frame,tr2("还没拍","No photo yet"),21)
-
-func _cast_sticker(box: Rect2, actor: String) -> void:
-	if actor == "pair":
-		Stage.cutout(self,Plot.R,Rect2(box.position+Vector2(5,22),Vector2(56,58)))
-		Stage.cutout(self,Plot.G,Rect2(box.position+Vector2(48,26),Vector2(56,56)))
-	else:
-		Stage.cutout(self,Plot.R if actor == "r" else Plot.G,Rect2(box.position+Vector2(box.size.x/2-50,8),Vector2(100,83)))
-
-func _sticker(box: Rect2, key: String) -> void:
-	var picked := key == _chosen or held == key
-	sheet(box,Color("d4e5ce") if picked else Color("ffefcc"))
-	if picked: draw_rect(box.grow(-3),PINE,false,2.5,true)
-	ink(Rect2(box.position+Vector2(6,box.size.y-37),Vector2(box.size.x-12,34)),_words(LOCATIONS[key]),23)
-	hot(key,box,true)
-
-func shadow_enabled() -> bool: return false
-
-func _drag_cutout(story: Dictionary, photo: Texture2D) -> void:
-	if held.is_empty(): return
-	var idx := _index(held)
-	if idx < 0: return
-	var lifted: Rect2 = _hits[idx].rect
-	lifted.position += pointer-grab
-	sheet(lifted,Color("fff1ca"))
+	if chapter==1 and _result.is_empty():
+		var prev:=Rect2(20,541,214,56)
+		sheet(prev)
+		ink(prev,tr2("←  上一页","←  First page"),23)
+		hot("prev",prev)
+	_caption(Rect2(237,540,406,57),tr2("一    薯条大盗","I    The Fry Thieves") if not chapter else tr2("二    最后一根","II    The Last Fry"))
+	_palette(chapter)
+	if held.is_empty() or _index(held)<0:return
+	var lifted:Rect2=_hits[_index(held)].rect
+	lifted.position+=pointer-grab
 	if held.begins_with("frame"):
-		var frame: Dictionary = story.frames[int(held.right(1))]
-		Stage.draw_panel(self,frame,0,photo,lifted.position+Vector2(4,31))
-		if not frame.place.is_empty():
-			ink(Rect2(lifted.position,Vector2(468,31)),_words(LOCATIONS[frame.place]),22)
-			_caption(Rect2(lifted.position+Vector2(10,210),Vector2(448,36)),_words(LINES[frame.action]))
-		return
-	if held in ["r","g","pair"]:
-		_cast_sticker(lifted,held)
-	elif held == "lens":
-		draw_texture_rect_region(Stage.CAMERA,Rect2(lifted.position+Vector2(34,11),Vector2(77,63)),Stage.CASE)
+		var i:=int(held.right(1))
+		_frame(story.frames[i],lifted,i,0)
+	else:_sticker(lifted,held,false)
+
+func _palette(chapter:int)->void:
+	ink(Rect2(993,10,395,47),tr2("把角色拖进格子","Drag the cast into the panels"),24,PINE)
+	ink(Rect2(993,54,395,38),tr2("也可以点角色，再点格子。","Or tap a thief, then a panel."),21)
+	if chapter==0:
+		_sticker(Rect2(1010,107,172,181),"r")
+		_sticker(Rect2(1198,107,172,181),"g")
+		_sticker(Rect2(1010,310,360,183),"pair")
 	else:
-		Stage.backdrop(self,held,Rect2(lifted.position+Vector2(8,7),Vector2(158,60)))
-	ink(Rect2(lifted.position+Vector2(6,lifted.size.y-37),Vector2(lifted.size.x-12,34)),_words(LOCATIONS[held]),23)
+		for i in 3:_sticker(Rect2(1004+i*127,100,115,124),["r","g","pair"][i])
+		ink(Rect2(998,234,385,49),tr2("动作可以重复用","Reuse any action"),23,PINE)
+		for i in 4:
+			_sticker(Rect2(1010+(i%2)*185,290+floori(i/2.0)*126,174,113),["split","take","pass","bite"][i])
+		ink(Rect2(993,550,395,42),tr2("拖动两格可以互换。","Drag panels to swap them."),21)
 
-func _role(actor: int, props: Dictionary) -> String:
-	if props.key == actor: return tr2("代班","in charge")
-	if int(props.aprons) & actor: return tr2("帮工","helper")
-	return tr2("未上工","off duty")
+func _sticker(box:Rect2,key:String,active:=true)->void:
+	var selected:=key==_chosen or held==key
+	sheet(box,Color("d5dfbc") if selected else Color("f6e1b9"))
+	if selected:draw_rect(box.grow(-3),PINE,false,2.5,true)
+	var inside:=Rect2(box.position+Vector2(5,7),box.size-Vector2(10,46))
+	if key in CAST:
+		var half:=Vector2(inside.size.x*.53,inside.size.y)
+		if key!="g":Stage.cutout(self,Plot.R,inside if key=="r" else Rect2(inside.position,half))
+		if key!="r":Stage.cutout(self,Plot.G,inside if key=="g" else Rect2(inside.end-half,half))
+	else:Stage.action_icon(self,key,inside)
+	ink(Rect2(box.position+Vector2(4,box.size.y-37),Vector2(box.size.x-8,34)),_words(LOCATIONS[key]),22)
+	if active:hot(key,box,true)
 
-func _inspect(frame: Dictionary) -> void:
-	if frame.cast == 0 or frame.place.is_empty():
-		note(tr2("先点右边的贴纸，再点这里。","Pick a sticker on the right, then tap here."))
-	elif _page_no() == 0:
-		note(tr2("邮局归小浣熊管。餐车里，小浣熊%s，海鸥%s。","Raccoon runs the post. At the truck, Raccoon is %s and Gull is %s.") % [
-			_role(Plot.R,frame.props),_role(Plot.G,frame.props)])
-	else:
-		note(_words(LINES[frame.action]))
+func shadow_enabled()->bool:return false
 
-func act(key: String, at: Vector2, drag: bool) -> void:
-	if key == "keep" and _replay().won:
-		_chosen = ""
-		if _page_no() == 0:
-			d.chapter = 1
+func act(key:String,at:Vector2,drag:bool)->void:
+	var story:=_replay()
+	var chapter:=_page_no()
+	if key=="keep" and story.won:
+		_chosen=""
+		if chapter==0:
+			d.chapter=1
 			note("","flip")
-		else: solve(tr2("两页漫画都画好了。","Both comic strips are finished."))
+		else:solve(tr2("两个小偷，一人半根。","Two thieves. Half a fry each."))
 		return
-	if key == "prev":
-		_chosen = ""
-		d.chapter = 0
+	if key=="prev" and chapter==1:
+		_chosen=""
+		d.chapter=0
 		note("","flip")
 		return
-	var landing := target(at) if drag else key
+	var landing:=target(at) if drag else key
 	if not landing.begins_with("frame"):
-		if drag:
-			if key in LOCATIONS: _chosen = key
-			note(tr2("贴在四格里就好。","Drop it inside one of the four panels."))
-		elif key in LOCATIONS:
-			_chosen = "" if _chosen == key else key
-			note("" if _chosen.is_empty() else tr2("把「%s」贴在哪一格？","Which panel gets “%s”?") % _words(LOCATIONS[key]))
+		if not drag and (key in CAST or (chapter==1 and key in Plot.LAST)):
+			_chosen="" if _chosen==key else key
+			note("","paper")
 		return
-	var i := int(landing.right(1))
-	var sticker := key if drag else _chosen
-	if sticker in Plot.LUNCH or sticker == "lens":
-		if _page_no() != 1: sticker = ""
-	elif sticker in Plot.SHIFT and _page_no() != 0: sticker = ""
-	var row := _panels()
-	var snap := _camera_index()
-	if sticker.begins_with("frame") and sticker != landing:
-		var j := int(sticker.right(1))
-		var old: Dictionary = row[i]
-		row[i] = row[j]
-		row[j] = old
-		if snap == i: snap = j
-		elif snap == j: snap = i
-	elif sticker == "lens":
-		snap = -1 if i == snap and not drag else i
-	elif sticker == "pair" and _page_no() == 1:
-		row[i].cast = 0 if int(row[i].cast) == Plot.BOTH else Plot.BOTH
-	elif sticker in ["r","g"]:
-		var bit := Plot.R if sticker == "r" else Plot.G
-		row[i].cast = int(row[i].cast) ^ bit
-	elif not sticker.is_empty() and sticker in LOCATIONS:
-		row[i].place = "" if row[i].place == sticker else sticker
+	var i:=int(landing.right(1))
+	if i==0 and chapter==0:return
+	var piece:=key if drag else _chosen
+	var row:=_panels()
+	if piece.begins_with("frame") and chapter==1 and piece!=landing:
+		var j:=int(piece.right(1))
+		var old:Dictionary=row[i]
+		row[i]=row[j]
+		row[j]=old
+	elif piece in CAST:
+		var who:int=CAST[piece]
+		row[i].cast=0 if int(row[i].cast)==who and not drag else who
+	elif piece in Plot.LAST and chapter==1:
+		row[i].place="" if row[i].place==piece and not drag else piece
 	else:
-		_inspect(_replay().frames[i])
+		note(_words(LINES[story.frames[i].action]))
 		return
-	_apply(row,snap,i)
+	_apply(row,i)
 
-func _apply(row: Array, snap: int, i: int) -> void:
-	_chosen = ""
-	var old := _replay()
-	d["row"+str(_page_no())] = row
-	if _page_no() == 1: d.photo_at = snap
-	_changed = i
-	_pulse = 1
-	var updated := _replay()
+func _apply(row:Array,i:int)->void:
+	_chosen=""
+	var old:=_replay()
+	if not d.get("fries",false):d.clear()
+	d.fries=true
+	d["row"+str(_page_no())]=row
+	var current:=_replay()
 	_changed_panels.clear()
-	for index in 4:
-		if old.frames[index] != updated.frames[index]: _changed_panels.append(index)
-	var shutter:bool = not updated.photo.is_empty() and updated.photo != old.photo
-	if updated.won:
-		note(tr2("两份差事，两位老大。翻页试试下一出！","Two jobs, two bosses. Turn the page!") if _page_no() == 0 else tr2("有照片为证。可以收好漫画了。","Proof at last. You can keep the comic now."),"camera" if shutter else "stamp")
-	elif old.won:
-		note(tr2("结尾变了！想拿回上一版，可以撤销。","A different ending! Undo to get the old one back."),"camera" if shutter else "flip")
-	elif shutter:
-		note("","camera")
-	elif updated.frames[i].action == "bell":
-		note("","bell")
-	else: note("","paper")
+	for idx in 4:
+		if current.frames[idx]!=old.frames[idx]:_changed_panels.append(idx)
+	_pulse=1.0
+	if current.won:note(tr2("分赃成功！","They got away with it!") if _page_no()==0 else tr2("一人半根。","Half each."),"stamp")
+	else:note("","bell" if current.frames[i].action=="ring" else "paper")
 
-func hints() -> Array:
-	if _page_no() == 0:
+func hints()->Array:
+	if _page_no()==0:
 		return [
-			tr2("邮局和餐车，谁说了算？点一格看看各自的差事。","Tap a panel. Who is in charge at each workplace?"),
-			tr2("先领围裙才能接钥匙。交接两次，老板就回来了。","Only a helper can take the key. A second handover gives it back."),
-			tr2("海鸥应聘再接班，晚班雇小浣熊，最后一起回邮局。","Hire Gull, give Gull the key, then put both on nights and back on mail.")]
+			tr2("咸鱼不走，谁也够不着薯条。","Xianyu needs to leave the hatch."),
+			tr2("按铃的不能同时在窗口。","The lookout can’t be at the hatch too."),
+			tr2("海鸥按铃，小浣熊拿，最后一起分。","Gull rings, Raccoon steals, both share.")]
 	return [
-		tr2("小浣熊为什么肯认错？谁能证明它吃了午饭？","What could prove who ate lunch?"),
-		tr2("相机只拍它所在的那一格。仔细看印出来的照片。","The camera only captures its own panel. Check the print."),
-		tr2("两人交接，海边拍下偷吃，再评理，最后亮照片。","Both in each panel. Bag, picnic with camera, accusation, then photo.")]
+		tr2("最后一根现在在谁手里？","Who’s holding the last fry?"),
+		tr2("把薯条让出去，对方就能再让回来。","Give it away. The other thief can give it back."),
+		tr2("小浣熊让给海鸥，海鸥让回来，最后一起掰开。","Raccoon offers it, Gull returns it. Split it together.")]
 
-func assist() -> void:
+func assist()->void:
 	if _replay().won:
 		act("keep",Vector2.ZERO,false)
 		return
-	# The worked example is only for the opt-in assistance. Acceptance is
-	# always computed from the cast, props and the current sequence of events.
-	var row := _panels()
-	var sample := ["hire","key","night","post"] if _page_no() == 0 else Plot.LUNCH
+	var row:=_panels()
+	var first:=Plot.R if (_page_no()==1 and int(row[0].cast)!=Plot.G) or (_page_no()==0 and int(row[1].cast)==Plot.R) else Plot.G
+	var other:=Plot.BOTH^first
+	var sample:=[Plot.panel("stall",Plot.BOTH),Plot.panel("bell",first),Plot.panel("window",other),Plot.panel("tree",Plot.BOTH)]
+	if _page_no()==1:sample=[Plot.panel("take",first),Plot.panel("pass",first),Plot.panel("pass",other),Plot.panel("split",Plot.BOTH)]
 	for i in 4:
-		var actors := Plot.G if _page_no() == 0 and i < 2 else Plot.BOTH
-		var next := Plot.panel(sample[i],actors)
-		if row[i].get("place","") != next.place or int(row[i].get("cast",0)) != actors or (_page_no() == 1 and i == 1 and _camera_index() != 1):
-			row[i] = next
-			_apply(row,1 if _page_no() == 1 and i == 1 else _camera_index(),i)
+		if sample[i]!=row[i]:
+			row[i]=sample[i]
+			_apply(row,i)
 			return

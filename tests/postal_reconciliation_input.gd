@@ -55,7 +55,12 @@ func run() -> void:
     await click("CampaignFinish")
     verify(j.token()=="cici_forward:1" and not node("CampaignNotice").text.is_empty(),"a later entry for another reference cannot supply the boundary")
     await click("Boundary_3")
-    for row in [0,1,3]:
+    for boundary in [5,6]:
+        await click("Boundary_"+str(boundary))
+        await click("CampaignFinish")
+        verify(j.token()=="cici_forward:1","parcels and void orders cannot end forwarding")
+    await click("Boundary_3")
+    for row in [0,1,3,5,6]:
         await click("Register_"+str(row))
         await click("CampaignFinish")
         verify(j.token()=="cici_forward:1" and not node("CampaignNotice").text.is_empty(),"wrong forwarding record stays editable: "+str(row))

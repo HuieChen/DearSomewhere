@@ -7,10 +7,10 @@ signal redraw
 const UI := preload("res://scripts/ui/paper_ui.gd")
 const Reconciliation := preload("res://scripts/campaign/postal_reconciliation.gd")
 const Bitmap := preload("res://scripts/rebuild/authored_bitmap.gd")
-const RADIO := Rect2(285,294,714,357)
-const SCALE := Rect2(365,412,559,44)
-const KNOB := Vector2(865,546)
-const KNOB_RADIUS := 52.0
+const RADIO := Rect2(285,282,714,365.3)
+const SCALE := Rect2(365,384,559,44)
+const KNOB := Vector2(875,521)
+const KNOB_RADIUS := 55.0
 const STATIONS := [.24,.48,.73]
 const SIGNALS := [
     "res://assets/audio/foley/wind_bed.ogg",
@@ -82,7 +82,7 @@ func configure(initial: float, in_english: bool, dismiss: Callable) -> void:
 
 func _prop(file: String, bounds: Rect2) -> void:
     var image := TextureRect.new()
-    image.texture = Bitmap.texture("res://assets/authoring/arthur_radio_20261211/"+file)
+    image.texture = preload("res://scripts/campaign/desk_props.gd").radio() if file=="radio.png" else Bitmap.texture("res://assets/authoring/arthur_radio_20261211/"+file)
     image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
     image.mouse_filter = Control.MOUSE_FILTER_IGNORE
     UI.place(image,self,bounds)
