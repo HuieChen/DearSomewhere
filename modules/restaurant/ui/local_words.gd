@@ -31,6 +31,7 @@ const EN := {
 	"炉火已关": "Stove off",
 	"菜装好后，拍照交给客人。": "Once plated, take a photo and serve it.",
 	"提前收班": "Finish this shift",
+	"收班": "Finish service",
 	"已经收班了。": "The kitchen is closed.",
 	"提锅、轻颠 · 右键慢慢倾倒 · R 扶正回灶": "Lift or toss · Hold right mouse to pour · R to return to the stove",
 	"扶正，放回灶上。": "Back on the stove.",

@@ -366,8 +366,10 @@ func run() -> void:
     var delivery:Dictionary=journey.delivery_record("music_home:2")
     verify(journey.state.events.music_home.done and delivery.get("recipient")=="小浣熊",
         "the raccoon receives the card and the delivery is saved")
-    verify(is_instance_valid(node("RaccoonAtChess")) and node("RaccoonAtChess").is_visible_in_tree(),
-        "the recipient stays on the street when the receipt appears")
+    var chess_visitor=node("ChessVisitor")
+    var in_arms:bool=is_instance_valid(chess_visitor) and chess_visitor.guest=="resident" and chess_visitor.figure.is_visible_in_tree()
+    var on_ground:bool=is_instance_valid(node("RaccoonAtChess")) and node("RaccoonAtChess").is_visible_in_tree()
+    verify(in_arms!=on_ground,"exactly one Siri stays visible when the receipt appears")
     verify(host._collect_bag_entries().all(func(item:Dictionary):return item.id!="campaign:music_card"),
         "a delivered card no longer remains in the bag")
     await shot("day-five-receipt")

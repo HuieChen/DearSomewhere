@@ -185,8 +185,11 @@ func _edit()->void:
     var locale:String="en" if game.preferences.values.language=="en" else "zh"
     words=Timeline.CUTS[locale]
     duration=Timeline.duration(locale)
+    var first_length:Dictionary={}
     for row:Array in words:
-        if not starts.has(row[0]):starts[row[0]]=row[1]
+        if first_length.has(row[0]):continue
+        starts[row[0]]=row[1]
+        first_length[row[0]]=float(row[2])-float(row[1])
     _cut(1,-starts[1],LOFT,.58,1.19,1.04)
     _cut(2,-.25,SLEEP,.46,1.04,1.10,"childhood")
     _cut(3,-.76,LOFT,.7,1.48,1.34,"departure")
@@ -198,23 +201,25 @@ func _edit()->void:
     _cut(6,-1.45,SLEEP,.45,1.0,1.04)
     _cut(7,-.68,LOFT,.34,1.3,1.14,"young")
     _cut(7,6.0,PAGE,.49,1.05,1.18)
-    _cut(7,12.7,Closing.NIGHT,.609,1.22,1.31,"rae")
+    _cut(7,12.7,Closing.NIGHT,.609,1.22,1.31)
     _cut(8,-.83,FILM+"shop_light.webp",.39,1.34,1.28)
     _cut(9,-.8,OFFICE,.25,1.14,1.02)
     _cut(9,5.3,MORNING,.865,1.15,1.05)
     _cut(10,-1.0,FILM+"desk.webp",.52,1.16,1.29)
     _cut(11,-.9,PAGE,.48,1.24,1.04)
     _cut(12,-1.1,LOFT,.68,1.56,1.51,"notebook")
-    _cut(13,-.8,FILM+"shop_light.webp",.55,1.10,1.01,"maya")
-    _cut(13,6.1,LOFT,.64,1.49,1.35,"theo")
+    # Rae is Grandma's partner. This memory belongs to the film even on
+    # chapter replay, where the player's photo collection can be empty.
+    _cut(13,-1.25,PRINTS+"rae_photo.png",.46,1.24,1.20)
+    _cut(13,first_length[13],LOFT,.64,1.49,1.35,"theo")
     _cut(14,-1.2,OFFICE,.753,1.04,1.12)
     _cut(14,5.1,NOON,.89,1.24,1.03)
     _cut(15,-.9,MORNING,.306,1.18,1.05)
     _cut(16,-1.0,NOON,.46,1.1,1.18)
     _cut(16,5.0,NOON,.891,1.12,1.23,"food_truck")
     _cut(16,11.3,FILM+"shop.webp",.38,1.22,1.05)
-    _cut(17,-.56,FILM+"shop_light.webp",.41,1.05,1.09)
-    _cut(17,5.8,FILM+"dusk.webp",.53,1.12,1.18)
+    _cut(17,-1.2,FILM+"shop_light.webp",.41,1.05,1.09,"maya")
+    _cut(17,first_length[17],FILM+"dusk.webp",.53,1.12,1.18)
     _cut(18,-1.42,Closing.DUSK,.609,1.28,1.0)
 
 func _prepare(i:int)->void:
@@ -716,7 +721,7 @@ func play(owner_node,letter:Control)->void:
         flight.depart(replay,duration,starts[18]-.65)
         var start:=flight.air_seconds
         flight.journal_pass=Vector2(start+plan[17][0],start+plan[19][0]+1.4)
-        for pair:Vector2i in [Vector2i(1,3),Vector2i(5,7),Vector2i(9,12),Vector2i(27,28)]:
+        for pair:Vector2i in [Vector2i(1,3),Vector2i(5,7),Vector2i(9,12),Vector2i(26,28)]:
             flight.portrait_passes.append(Vector2(start+plan[pair.x][0],start+plan[pair.y][0]+1.4))
         if index<0:_image(0)
         fade.modulate.a=1

@@ -79,6 +79,7 @@ func approach() -> void:
 func invite() -> void:
 	if host.busy or is_instance_valid(host.modal):return
 	refresh()
+	host.campaign._sync_chess_siri()
 	host.get_node("ModalFocus").remember_opener(bubble)
 	_dialogue(false)
 
