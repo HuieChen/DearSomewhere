@@ -76,12 +76,14 @@ func say(_hint:String)->void:
 	var line:=get_node_or_null("FoldingCue") as Label
 	if not line:
 		var paper:=preload("res://scripts/ui/paper_ui.gd")
-		line=paper.label(self,"",Rect2(386,21,668,52),25,Color("fff3d8"))
+		line=paper.label(self,"",Rect2(386,21,668,52),22,Color("fff0d4"))
 		line.name="FoldingCue"
 		line.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		line.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 		line.mouse_filter=Control.MOUSE_FILTER_IGNORE
-		line.add_theme_stylebox_override("normal",paper.label_stock(Color("57321fc2"),Vector2(14,5)))
+		line.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
+		line.add_theme_color_override("font_shadow_color",Color("3e24199d"))
+		line.add_theme_constant_override("shadow_offset_y",1)
 	line.text=accessibility_description
 	line.visible=not line.text.is_empty()
 
