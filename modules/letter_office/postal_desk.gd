@@ -9,6 +9,7 @@ const Source=preload("res://extensions/collage_letter/scripts/v3/case_data.gd")
 const Desk=preload("res://modules/letter_office/desk_view.gd")
 const Supplies=preload("res://modules/letter_office/stationery_drawer.gd")
 const Tools=preload("res://modules/letter_office/desk_tools.gd")
+const Ink=preload("res://modules/letter_office/desk_ink.gd")
 const FONT=preload("res://assets/fonts/grandma_20261205/Xiaolai-Regular.ttf")
 const Letters=preload("res://modules/letter_office/desk_correspondence.gd")
 const SAVE:="user://postal_writing_desk.json"
@@ -57,7 +58,8 @@ func _round_sheet()->Dictionary:
 	sheet.notes={}
 	for token:String in postmarks:
 		if not Letters.ROUTE_NOTES.has(token):continue
-		var line:Array=Letters.ROUTE_NOTES[token][int(token in heard_visits)]
+		var notes:Array=Letters.ROUTE_NOTES[token]
+		var line:Array=notes[int(notes.size()>1 and token in heard_visits)]
 		sheet.body=t(line[0],line[1])
 		# Store captions on the folio, never in a saved or sent clipping.
 		sheet.notes[sheet.cuts.size()]=sheet.body
@@ -67,12 +69,39 @@ func _round_sheet()->Dictionary:
 			"theo:3":
 				sheet.cuts.append(Source.image_scrap(t("唱片店","Record shop"),"photo","res://assets/authoring/coastal_shop_interiors_20261206/record_store.webp",[.11,.12,.78,.74]))
 			"blank:2":
-				sheet.cuts.append(Source.image_scrap(t("柠檬","Lemon"),"ornament","res://modules/restaurant/assets/prepared_food/lemon.png",[0,0,1,1]))
+				var word:=Source.region(t("还记得","I remember"))
+				word.print_variant=4
+				sheet.cuts.append(word)
 			"radio:3":
 				sheet.cuts.append(Source.image_scrap(t("收音机","Radio"),"ornament","res://assets/authoring/arthur_radio_20261211/radio.png",[0,0,1,1]))
 			"music_home:2":
 				sheet.cuts.append(Source.image_scrap("Siri","ornament","res://assets/authoring/music_card_20261208/raccoon.webp",[0,0,1,1]))
+		sheet.cuts.back().postmark=token
 	return sheet
+
+# In the four-stop build the radio and Siri used slots 3 and 4. Reconcile only
+# the pieces we can identify, including those kept in the drawer. Never rewrite
+# the actual artwork, words or positions on an existing letter.
+func _align_postmarks(sheet:Dictionary)->void:
+	var cuts:Dictionary=draft().get("cuts",{})
+	if not cuts.has(sheet.id):return
+	var replacements:Dictionary={}
+	for record:Dictionary in draft().get("pieces",[])+draft().get("scrap_drawer",[]):
+		var piece:Dictionary=record.get("data",{})
+		if piece.get("source","")!=sheet.id:continue
+		var token:String=piece.get("postmark","")
+		if token.is_empty():
+			match str(piece.get("asset_path","")).get_file():
+				"radio.png":token="radio:3"
+				"raccoon.webp":token="music_home:2"
+		if token.is_empty():continue
+		var slot:int=sheet.cuts.find_custom(func(cut):return cut.get("postmark","")==token)
+		var old:=int(piece.get("cut_index",-1))
+		if slot>0 and old>0 and old!=slot:
+			replacements[old]=slot
+			piece.cut_index=slot
+	if not replacements.is_empty():
+		cuts[sheet.id]=cuts[sheet.id].map(func(index):return replacements.get(index,index))
 
 func load_page()->void:
 	# JSON reopens numeric indices as floats. Keep hit tests and return_cut()
@@ -88,7 +117,10 @@ func load_page()->void:
 	var catalogue := Source.library()
 	if who=="own":
 		stocks = catalogue + stocks
-		if not postmarks.is_empty():stocks.push_front(_round_sheet())
+		if not postmarks.is_empty():
+			var route:=_round_sheet()
+			_align_postmarks(route)
+			stocks.push_front(route)
 	else:stocks.append_array(catalogue)
 	for word in state.get("rewards",[]):
 		stocks.append(_reply_sheet(str(word)))
@@ -153,6 +185,10 @@ func _draw()->void:
 	if cover:
 		var footprint := Rect2(Desk.folio_point(Desk.FOLIO.position), Desk.FOLIO.size * Desk.FOLIO_SCALE)
 		draw_texture_rect(cover, footprint, false)
+	draw_set_transform_matrix(Desk.LETTER_POSE)
+	Ink.shadow(self,Composer.PAGE,1.0)
+	draw_set_transform(Vector2.ZERO)
+	Ink.shadow(self,Rect2(Desk.OUTGOING.position+Vector2(4,8),Desk.OUTGOING.size),1.2)
 	for offset in [Vector2(4,8),Vector2(2,4),Vector2.ZERO]:
 		Supplies.paint_envelope(self,Rect2(Desk.OUTGOING.position+offset,Desk.OUTGOING.size),str(draft().get("envelope_stock","cream")))
 	for id:String in Tools.AREAS:
@@ -185,6 +221,15 @@ func button(parent:Node,caption:String,r:Rect2,action:Callable,quiet:=false)->Bu
 	theme_rules.NavigationMark.caption(b,b.text)
 	b.pressed.connect(action);parent.add_child(b);return b
 
+func _ink_tab(b:Button,stock:Color)->void:
+	var paper:=preload("res://scripts/ui/paper_ui.gd")
+	for style:String in ["normal","hover","pressed","hover_pressed"]:
+		var tint:=stock if style=="normal" else stock.lightened(.13) if style=="hover" else stock.darkened(.18)
+		b.add_theme_stylebox_override(style,paper.label_stock(tint,Vector2(8,3)))
+	for key in ["font_color","font_focus_color","font_pressed_color","font_hover_color","font_hover_pressed_color"]:
+		b.add_theme_color_override(key,Ink.IVORY)
+	b.add_theme_stylebox_override("focus",paper.ink_focus())
+
 func surface_tools()->void:
 	if is_instance_valid(ui):remove_child(ui);ui.queue_free()
 	ui=Control.new()
@@ -206,57 +251,66 @@ func surface_tools()->void:
 	printed.gui_input.connect(_folio_key.bind(printed))
 	_show_stock(0)
 
-	var previous:=button(ui,"◀",Rect2(66,637,54,37),func():_turn_folio(-1))
+	var previous:=button(ui,"◀",Rect2(66,637,54,37),func():_turn_folio(-1),true)
 	previous.name="PreviousMaterial"
 	previous.accessibility_name=t("上一页素材","Previous material page")
-	var next:=button(ui,"▶",Rect2(520,637,54,37),func():_turn_folio(1))
+	var next:=button(ui,"▶",Rect2(520,637,54,37),func():_turn_folio(1),true)
 	next.name="NextMaterial"
 	next.accessibility_name=t("下一页素材","Next material page")
 	var random:=button(ui,t("随机换页","Shuffle"),Rect2(242,631,162,48),_random_material)
 	random.name="RandomMaterial"
+	_ink_tab(random,Ink.JADE)
 	var stored:=button(ui,t("留存","Saved"),Rect2(64,690,98,36),open_saved_scraps)
 	stored.name="SavedScraps"
+	_ink_tab(stored,Color("925139"))
 	for control: Control in [printed, previous, next, random, stored]:
 		control.position = Desk.folio_point(control.position)
 		control.scale = Vector2.ONE * Desk.FOLIO_SCALE
 	var pending:=_pending_reply()
 	var requests:=button(ui,t("看回信","Read reply") if pending>=0 else t("看代写来信","Requests"),Desk.LETTERS,_read_incoming)
 	requests.name="ResidentLetters"
+	_ink_tab(requests,Color("97432f") if pending>=0 else Ink.JADE)
 	for tool in [["knife","DeskKnife",t("拿起刻刀","Pick up the craft knife"),tape_work.take_knife],["tape","DeskTape",t("拉出胶带","Unroll the tape"),tape_work.start_strip],["seal","DeskSeal",t("火漆章 · 折信封缄","Wax seal · Fold and seal"),begin_packaging]]:
 		var hit:=button(ui,"",Tools.AREAS[tool[0]],tool[3],true)
 		hit.name=tool[1]
 		hit.accessibility_name=tool[2]
 	var pull:=button(ui,t("换信纸 / 信封","Stationery"),Desk.DRAWER_PULL,open_stationery)
 	pull.name="StationeryDrawer"
+	_ink_tab(pull,Color("603c27"))
 	pull.accessibility_name=t("换信纸 / 信封","Change paper or envelope")
 	_build_desk_guide()
-	status=label(ui,"",Rect2(720,125,668,35),20)
+	status=label(ui,"",Rect2(648,125,668,35),20,Ink.IVORY)
 	status.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 	ui.accessibility_description=t("从左侧素材夹剪下纸片，贴到中间的信纸上。","Cut from the folio and arrange the pieces on the letter.")
 
 func _build_desk_guide()->void:
-	var paper:=preload("res://scripts/ui/paper_ui.gd")
 	var strip:=Panel.new()
 	strip.name="CollageGuide"
 	strip.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	strip.position=Vector2(66,27)
+	strip.position=Vector2(87,38)
 	strip.size=Vector2(1110,83)
-	strip.add_theme_stylebox_override("panel",paper.label_stock(Color("f5e6c9"),Vector2(18,9)))
+	strip.add_theme_stylebox_override("panel",StyleBoxEmpty.new())
+	strip.draw.connect(func():Ink.guide(strip,int(not composer.fragments.is_empty())))
 	ui.add_child(strip)
 	var commissioning:=Source.CASES.has(active_letter())
 	var steps:=[
-		[t("1   挑一片","1   Pick a scrap"),t("点左边的图案，或沿虚线裁","Click a motif or trace its edge")],
-		[t("2   自由拼贴","2   Arrange it"),t("按来信选素材，位置随你","Follow their wishes, lay it out freely") if commissioning else t("在信纸上拖动，贴几片都行","Drag on the page. One or many.")],
-		[t("3   折信、封口","3   Fold and seal"),t("拼好后点右上方的火漆章","Click the wax stamp at top right")]]
+		[t("挑一片","Pick a scrap"),t("点左边的图案，或沿虚线裁","Click a motif or trace its edge")],
+		[t("自由拼贴","Arrange it"),t("按来信选素材，位置随你","Follow their wishes, arrange freely") if commissioning else t("在信纸上拖动，贴几片都行","Drag on the page. One or many.")],
+		[t("折信、封口","Fold and seal"),t("拼好后点右上方的火漆章","Click the wax stamp at top right")]]
 	for i in 3:
-		var heading:=label(strip,steps[i][0],Rect2(30+365*i,8,345,34),25,Color("964933"))
+		var numeral:=label(strip,str(i+1),Rect2(23+365*i,9,34,34),22)
+		numeral.name="Number"+str(i)
+		numeral.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		numeral.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+		var heading:=label(strip,steps[i][0],Rect2(68+365*i,9,294,34),25,Ink.IVORY)
 		heading.name="Step"+str(i)
-		label(strip,steps[i][1],Rect2(30+365*i,43,354,34),20)
-	var toggle:=button(ui,"",Rect2(1194,42,121,48),func():
+		label(strip,steps[i][1],Rect2(24+365*i,47,342,34),19,Color("f9ecd3"))
+	var toggle:=button(ui,"",Rect2(1194,56,121,48),func():
 		state.guide_hidden=not state.get("guide_hidden",false)
 		_sync_desk_guide()
 		defer_save())
 	toggle.name="ToggleGuide"
+	_ink_tab(toggle,Color("34463c"))
 	_sync_desk_guide()
 
 func _sync_desk_guide()->void:
@@ -267,7 +321,9 @@ func _sync_desk_guide()->void:
 	ui.get_node("ToggleGuide").text=t("收起","Hide") if strip.visible else t("怎么拼","How to")
 	var started:bool=not composer.fragments.is_empty()
 	for i in 3:
-		strip.get_node("Step"+str(i)).add_theme_color_override("font_color",Color("37665d") if i==int(started) else Color("805137"))
+		strip.get_node("Step"+str(i)).add_theme_color_override("font_color",Color("ffda91") if i==int(started) else Ink.IVORY)
+		strip.get_node("Number"+str(i)).add_theme_color_override("font_color",Ink.JADE if i==int(started) else Ink.IVORY)
+	strip.queue_redraw()
 
 func _show_stock(page:int)->void:
 	var printed:=ui.get_node_or_null("PrintedStock") as CutSheet
@@ -303,7 +359,6 @@ func _folio_key(event:InputEvent,sheet:CutSheet)->void:
 						sheet.take_region(index)
 						break
 		KEY_UP,KEY_DOWN:
-			if not sheet.data.has("notes"):return
 			sheet.browse_next(1 if event.keycode==KEY_DOWN else -1)
 		KEY_LEFT,KEY_PAGEUP:_turn_folio(-1)
 		KEY_RIGHT,KEY_PAGEDOWN:_turn_folio(1)
@@ -794,12 +849,15 @@ func _read_incoming()->void:
 
 func _reply_sheet(word:String)->Dictionary:
 	var title:=t("回信里夹着的纸片","A scrap from a reply")
+	var sender:=""
 	for who:String in Source.CASES:
 		if Source.CASES[who].reward==word:
 			title=t("%s 的回信","A reply from %s")%Text.show(who)
+			sender=who
 			break
 	var note:Array=Letters.REPLY_NOTES.get(word,["",""])
 	var sheet:=Source.item("reply_"+word,title,t(note[0],note[1]))
+	sheet.correspondent=sender
 	var cut:=Source.region(word)
 	cut.print_variant=CutSheet.CutStyle.variant(sheet)
 	sheet.cuts=[cut]
@@ -843,7 +901,7 @@ func open_requests(review:=false,boundary:=false)->void:
 	var leaf:=Control.new()
 	leaf.position=Vector2(400,133);leaf.size=Vector2(640,545)
 	modal.add_child(leaf)
-	leaf.draw.connect(func():Composer.Paper.sheet(leaf,Rect2(Vector2.ZERO,leaf.size),1))
+	modal.draw.connect(func():modal.draw_rect(Desk.SURFACE,Color("271a1356")))
 	var choices:=Source.CASES.keys()
 	choices.append("own")
 	choices.append("sea")
@@ -882,6 +940,14 @@ func open_requests(review:=false,boundary:=false)->void:
 	var settling:=leaf.create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	settling.tween_property(leaf,"position",Vector2(400,133),.17)
 	var who:String=choices[request_index]
+	leaf.draw.connect(func():
+		var bounds:=Rect2(Vector2.ZERO,leaf.size)
+		Ink.shadow(leaf,bounds,2.5)
+		leaf.draw_set_transform(Vector2(-6,9),-.025)
+		Composer.Paper.sheet(leaf,bounds,2,false)
+		leaf.draw_set_transform(Vector2.ZERO)
+		Composer.Paper.sheet(leaf,bounds,1)
+		Ink.letterhead(leaf,who))
 	var subject:String
 	var message:String
 	var caption:String
@@ -917,7 +983,9 @@ func open_requests(review:=false,boundary:=false)->void:
 		subject=t("海上来信","A letter from the sea")
 		lay_out_sea_letter(leaf,entry)
 		caption=t("另一封","Another letter");action=turn_sea
-	label(leaf,subject,Rect2(48,38,541,44),29)
+	var title_size:=30
+	while title_size>20 and FONT.get_string_size(subject,HORIZONTAL_ALIGNMENT_LEFT,-1,title_size).x>430:title_size-=1
+	label(leaf,subject,Rect2(48,35,430,48),title_size,Ink.JADE)
 	var body:=label(leaf,"",Rect2(50,104,535,325),22)
 	body.name="LetterBody"
 	body.language=Text.locale
@@ -925,11 +993,12 @@ func open_requests(review:=false,boundary:=false)->void:
 	body.text=Text.show(message)
 	body.size=Vector2(535,325)
 	if action.is_valid():
-		var take:=button(leaf,caption,Rect2(210,448,355,54),action,true)
+		var take:=button(leaf,caption,Rect2(234,460,355,54),action,true)
 		if not enclosure.is_empty():_show_enclosure(take,enclosure)
+		else:_ink_tab(take,Ink.JADE)
 		take.name="TakeLetter";take.grab_focus()
-	button(leaf,"◀",Rect2(42,453,54,48),turn_request.bind(-1),true).accessibility_name=t("上一封","Previous letter")
-	button(leaf,"▶",Rect2(104,453,54,48),turn_request.bind(1),true).accessibility_name=t("下一封","Next letter")
+	button(leaf,"◀",Rect2(42,463,54,48),turn_request.bind(-1),true).accessibility_name=t("上一封","Previous letter")
+	button(leaf,"▶",Rect2(104,463,54,48),turn_request.bind(1),true).accessibility_name=t("下一封","Next letter")
 	audio.play("PAGE_TURN",.6)
 
 func lay_out_sea_letter(leaf:Control,entry:Dictionary)->void:

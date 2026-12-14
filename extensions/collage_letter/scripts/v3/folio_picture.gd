@@ -14,7 +14,12 @@ static func texture(piece:Dictionary)->Texture2D:
 	var key:=path+str(piece.asset_crop)+str(piece.get("asset_matte",""))
 	if previews.has(key):return previews[key]
 	var source:Image
-	if ResourceLoader.exists(path,"Texture2D"):
+	# The museum plates ship as JPEGs. An editor .import sidecar can remain
+	# when its generated texture is absent, so use the actual plate if present.
+	if path.get_extension().to_lower() in ["jpg","jpeg"] and FileAccess.file_exists(path):
+		source=Image.new()
+		if source.load_jpg_from_buffer(FileAccess.get_file_as_bytes(path))!=OK:return null
+	elif ResourceLoader.exists(path,"Texture2D"):
 		var imported:=load(path) as Texture2D
 		if imported:source=imported.get_image()
 	elif FileAccess.file_exists(path):

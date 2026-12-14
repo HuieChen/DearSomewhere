@@ -77,20 +77,34 @@ func run()->void:
 			var guide:Control=desk.ui.get_node("CollageGuide")
 			var toggle:Button=desk.ui.get_node("ToggleGuide")
 			check(guide.visible and guide.get_rect().end.y<folio_bounds.position.y,key+" steps before crafting with folio unobstructed")
+			for child:Label in guide.get_children():
+				check(child.get_rect().end.x<=guide.size.x and child.get_line_count()==1,key+" guide label fits "+child.name)
 			await click(toggle.get_global_rect().get_center())
 			check(not guide.visible,key+" hide guide")
 			await click(toggle.get_global_rect().get_center())
 			check(guide.visible,key+" recall guide")
 			if day==1:
+				for sheet:Dictionary in desk.stocks:
+					if sheet.id not in ["receipt","train","mic","record","literature"]:continue
+					var note:String=folio.Text.show(sheet.body)
+					var fields:PackedStringArray=folio._caption_lines(note,16)
+					check(fields.size()<=2 and "  ·  ".join(fields)=="  ·  ".join(note.split("\n",false)),key+" intact fields on "+sheet.id)
+					for row in fields:check(folio.FONT.get_string_size(row,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x<=416,key+" caption width "+sheet.id)
 				await click(desk.ui.get_node("DeskTape").get_global_rect().get_center())
 				check(not desk.status.text.is_empty(),key+" touching the tape reveals its own hint")
 				desk.tape_work.cancel()
 				check(desk.status.text.is_empty(),key+" cancelling clears the tape hint")
 			check(desk.stocks.any(func(stock):return stock.id=="hometown") and desk.stocks.any(func(stock):return stock.id=="garden"),key+" both literature languages")
 			var id:String=folio.data.id
+			var variants:Dictionary={}
+			for i in folio.visible_indices():variants[folio.data.cuts[i].get("print_variant",-1)]=true
+			check(variants.size()==6 and not variants.has(-1),key+" distinct stocks on the first literary page")
+			var print_stock:int=folio.data.cuts[0].print_variant
+			if day==1:await shot(key+"-literature")
 			await click(folio.get_transform()*folio.region_rect(0).get_center())
 			check(folio.data.id==id and desk.modal==null and folio.is_visible_in_tree(),key+" the folio remains in place")
 			check(desk.composer.fragments.size()==1,key+" a cut reaches the letter")
+			check(desk.composer.fragments[0].data.print_variant==print_stock,key+" the pasted word keeps its ink")
 			await click(desk.ui.get_node("NextMaterial").get_global_rect().get_center())
 			check(folio.data.id!=id or folio.page>0,key+" next turns the scaled folio")
 			await click(desk.ui.get_node("PreviousMaterial").get_global_rect().get_center())
@@ -135,6 +149,17 @@ func run()->void:
 			host.queue_free()
 			await process_frame
 			await process_frame
+			if day==5:
+				host=Host.new()
+				root.add_child(host)
+				host.size=Vector2(1600,900)
+				host.open("seated",locale,day)
+				await create_timer(.24).timeout
+				var restored=host.desk.composer.fragments
+				check(restored.size()==1 and restored[0].data.get("print_variant",-1)==print_stock,key+" ink survives a restart")
+				host.queue_free()
+				await process_frame
+				await process_frame
 			if FileAccess.file_exists("user://postal_writing_desk.json"):
 				DirAccess.remove_absolute("user://postal_writing_desk.json")
 	var receipt:=FileAccess.open(out.path_join("receipt.json"),FileAccess.WRITE)
