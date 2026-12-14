@@ -35,7 +35,15 @@ func run() -> void:
         letter = host.modal.get_node("DeskLetter_blank")
         await click_at(letter.get_global_transform()*(letter.size*.5))
         await settle(.6)
-    if not verify(journey.token()=="blank:0" and node("InspectMark")!=null,"pick up the cloth envelope from the counter"):quit(1);return
+    # The folded route ticket now comes before the magnifier. Reading
+    # the large letters restores the envelope but is not a signature.
+    await wait_ready()
+    if not verify(journey.token()=="blank:0" and node("SealedAddressWork")!=null,"pick up the cloth envelope from the counter"):
+        await shot("pickup-interrupted")
+        quit(1);return
+    await shot("ticket-front")
+    await solve_address()
+    if not verify(node("InspectMark")!=null and journey.token()=="blank:0","the route on the reverse reveals the private envelope, still sealed"):quit(1);return
     var desk = node("InspectMark").get_parent()
     verify(node("CampaignDocument")==null and node("DrawOutLetter")==null,"exterior inspection keeps private correspondence sealed")
     verify(not desk.found and node("CampaignFinish").disabled,"quiet desk before inspection")
@@ -51,10 +59,13 @@ func run() -> void:
     verify(desk.trace.ready_to_read==en,"only the cup impression needs raking light")
     await shot("02-examined")
     await key(KEY_ESCAPE)
+    if node("CampaignFinish")!=null:await key(KEY_ESCAPE)
     await wait_ready()
     verify(journey.load_journey(),"unfinished examination reloads from disk")
-    await key(KEY_J)
-    var notes:RichTextLabel = host.modal.find_children("*","RichTextLabel",true,false)[0]
+    host.campaign.show_mail_records()
+    await settle(.4)
+    var notes:=node("CampaignJournalText") as RichTextLabel
+    if not verify(notes!=null,"task slip opens the field record"):quit(1);return
     var traces:Array = preload("res://data/campaign/inspection_pages.json").data["blank:0"].pages[0].trace_notes
     verify(notes.text.count(traces[expected[0]][int(en)])==1 and not notes.text.contains(traces[1-expected[0]][int(en)]),"journal shows only the observed lead")
     await key(KEY_ESCAPE)
