@@ -15,7 +15,7 @@ class PreparedImage:
 	var pixels: Image
 	var task: int
 	func decode(path: String, prepare: Callable, region: Rect2i) -> void:
-		pixels = Image.load_from_file(path)
+		pixels = preload("res://scripts/rebuild/raw_art.gd").read(path)
 		if pixels != null and region.has_area():
 			pixels = pixels.get_region(region)
 		if prepare.is_valid(): prepare.call(pixels)
@@ -44,7 +44,7 @@ static func take_image(path: String, mipmaps := true, region := Rect2i()) -> Ima
 		WorkerThreadPool.wait_for_task_completion(job.task)
 		_pending.erase(key)
 		return job.pixels
-	var pixels := Image.load_from_file(path)
+	var pixels := preload("res://scripts/rebuild/raw_art.gd").read(path)
 	if pixels != null and region.has_area():
 		pixels = pixels.get_region(region)
 	if mipmaps: prepare_mipmaps(pixels)
@@ -57,7 +57,7 @@ static func finish_pending() -> void:
 
 static func texture(path: String, retain: bool = true) -> Texture2D:
 	if not retain or not textures.has(path):
-		var pixels := Image.load_from_file(path)
+		var pixels := preload("res://scripts/rebuild/raw_art.gd").read(path)
 		if pixels == null or pixels.is_empty():
 			push_error("Could not open artwork: " + path)
 			return null

@@ -2845,7 +2845,7 @@ static func prepare_last_sheet(tree:SceneTree,state:Dictionary)->Array[Texture2D
     if not samples.is_empty():
         var decode:=func():
             for path:String in samples:
-                var item:=Image.load_from_file(path)
+                var item:=preload("res://scripts/rebuild/raw_art.gd").read(path)
                 if item:item.generate_mipmaps()
                 pixels.append(item)
         var job:=WorkerThreadPool.add_task(decode,false,"Letter decorations")

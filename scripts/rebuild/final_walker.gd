@@ -142,12 +142,12 @@ static func finish_preparation()->void:
 	_preparing=null
 
 static func _read_pose(path:String,cleanup:Dictionary)->Image:
-	var pixels:=Image.new()
-	if pixels.load(path)!=OK:return null
+	var pixels:=preload("res://scripts/rebuild/raw_art.gd").read(path)
+	if pixels==null:return null
 	# Filter colour and coverage together: straight-alpha mipmaps pull the
 	# transparent black movie matte into the hair/skin outline.
 	if path.contains("/courier_walk_20261110/"):
-		var verified:bool=cleanup.get("source_sha256","")==FileAccess.get_sha256(path)
+		var verified:bool=FileAccess.file_exists(path) and cleanup.get("source_sha256","")==FileAccess.get_sha256(path)
 		if verified:
 			for span:Array in cleanup.get("clear_spans",[]):
 				pixels.fill_rect(Rect2i(int(span[0]),int(span[1]),int(span[2]),1),Color.TRANSPARENT)

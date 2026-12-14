@@ -4,6 +4,12 @@ extends RefCounted
 ## change the originals seen by another street instance.
 const MAX_FAMILIES:=2
 static var _families:Dictionary={}
+# The three transparent spray frames are identical across all streets.
+# Share only these originals. Each painted background still belongs to its street.
+const SPRAY:="res://assets/authoring/fountain_20261030/frame_%d.png"
+static var _water_frames:Dictionary={}
+static func _is_spray(path:String)->bool:
+ return path in [SPRAY%0,SPRAY%1,SPRAY%2]
 static var _clock:=0
 static var _preparing := false
 const Paint=preload("res://scripts/rebuild/fountain_paint.gd")
@@ -19,7 +25,7 @@ class StreetPaint:
    if decoded[i]==null or decoded[i].is_empty():return
    sources.append(decoded[i])
   if family=="postal":
-   var patch:=Image.load_from_file("res://assets/authoring/street_registration_20261106/postal_morning_cluster_patch.png")
+   var patch:=preload("res://scripts/rebuild/raw_art.gd").read("res://assets/authoring/street_registration_20261106/postal_morning_cluster_patch.png")
    if patch==null or patch.get_size()!=Registration.PATCH_SIZE or sources[0].get_size()!=Registration.SOURCE_SIZE:return
    morning=Registration.apply(sources[0],patch)
    sources[0]=morning
@@ -53,7 +59,7 @@ static func prepare_arrival(tree:SceneTree,family:String)->void:
 static func _decode_batch(tree: SceneTree, paths: Array[String]) -> Array[Image]:
  var images: Array[Image] = []
  images.resize(paths.size())
- var decode := func(index: int): images[index] = Image.load_from_file(paths[index])
+ var decode := func(index: int): images[index] = preload("res://scripts/rebuild/raw_art.gd").read(paths[index])
  var task := WorkerThreadPool.add_group_task(decode, paths.size(), 2)
  while not WorkerThreadPool.is_group_task_completed(task):
   await tree.process_frame
@@ -71,7 +77,9 @@ static func _prepare_family(tree: SceneTree, family: String) -> void:
  for suffix:String in ["_cloud_clearance.png","_cloud_star_clearance.png","_foliage_clearance.png"]:
   var path:=mask_root+family+suffix
   if FileAccess.file_exists(path):assets.append(path)
- for index in 3:assets.append("res://assets/authoring/fountain_20261030/frame_%d.png"%index)
+ for index in 3:
+  var spray_path:=SPRAY%index
+  if not _water_frames.has(spray_path):assets.append(spray_path)
  var images := await _decode_batch(tree, paths)
  if _families.has(family):return
  # Use the pixels already decoded for this street before uploading them.
@@ -104,7 +112,9 @@ static func _prepare_family(tree: SceneTree, family: String) -> void:
   var layers := await _decode_batch(tree, batch)
   for i in batch.size():
    if layers[i] != null and not layers[i].is_empty():
-    auxiliary_art[batch[i]] = ImageTexture.create_from_image(layers[i])
+    var layer:=ImageTexture.create_from_image(layers[i])
+    if _is_spray(batch[i]):_water_frames[batch[i]]=layer
+    else:auxiliary_art[batch[i]]=layer
    layers[i] = null
   await tree.process_frame
  if _families.has(family):return
@@ -122,14 +132,14 @@ static func acquire(family:String,paths:Array[String],selected_index:int)->Array
   return _copy(_families[family].textures)
  # Decode the currently selected original first, matching the old failure
  # behavior; this texture also fills its period slot without a second decode.
- var selected_image:=Image.load_from_file(paths[selected_index])
+ var selected_image:=preload("res://scripts/rebuild/raw_art.gd").read(paths[selected_index])
  if selected_image==null or selected_image.is_empty():return empty
  var selected:=ImageTexture.create_from_image(selected_image)
  var textures:Array[Texture2D]=[]
  var complete:=true
  for index in range(paths.size()):
   if index==selected_index:textures.append(selected);continue
-  var pixels:=Image.load_from_file(paths[index])
+  var pixels:=preload("res://scripts/rebuild/raw_art.gd").read(paths[index])
   if pixels==null or pixels.is_empty():textures.append(selected);complete=false
   else:textures.append(ImageTexture.create_from_image(pixels))
  # Failed period loads retain the old selected-image fallback, but are not
@@ -156,15 +166,19 @@ static func _copy(textures:Array)->Array[Texture2D]:
  return result
 
 static func auxiliary(family:String,path:String)->Texture2D:
+ if _water_frames.has(path):return _water_frames[path]
  # These original masks/frames are immutable, just like the panoramas. Keep
  # them in the same two-family lifetime rather than decoding and uploading
  # several full-width masks on every return to a street.
  if _families.has(family):
   var assets:Dictionary=_families[family].get("auxiliary",{})
   if assets.has(path):return assets[path]
- var pixels:=Image.load_from_file(path)
+ var pixels:=preload("res://scripts/rebuild/raw_art.gd").read(path)
  if pixels==null or pixels.is_empty():return null
  var texture:=ImageTexture.create_from_image(pixels)
+ if _is_spray(path):
+  _water_frames[path]=texture
+  return texture
  if _families.has(family):
   if not _families[family].has("auxiliary"):_families[family].auxiliary={}
   _families[family].auxiliary[path]=texture
