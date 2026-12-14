@@ -3,7 +3,7 @@ extends RefCounted
 ## Offsets are local to the authored step. Keep cross-mail leads on the delivery path.
 const ROUTES={
     "xanni:0":[[1,2,15,16,17,18],[9,10,11,12,4,19]],
-    "war_letter:2":[[2,3,14,17,21],[7,8,9,22,23,24,25,26,27]],
+    "war_letter:2":[[2,3,14,17,21],[7,8,9,10,11,26,27]],
     "radio:3":[[0,8,10],[11,12,13,14,2,3,4,5,6,7]],
 }
 # Local sound sources only. Leave the private exchange and Rae's recording alone.

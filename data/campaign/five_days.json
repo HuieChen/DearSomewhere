@@ -2501,7 +2501,7 @@
         {
           "kind": "strike",
           "place": "post_office",
-          "title": "保留划改痕迹",
+          "title": "用笔涂掉要删的句子",
           "sentences": [
             "我当时真的很生气。",
             "不知道你现在还记不记得。",
@@ -2512,7 +2512,7 @@
             "key": "quarrel_route",
             "value": "edit"
           },
-          "title_en": "Keep a record of the crossings-out",
+          "title_en": "Black out a line with the pen",
           "sentences_en": [
             "I was so angry with you.",
             "Do you ever think about it?",

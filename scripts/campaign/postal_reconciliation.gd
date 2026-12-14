@@ -273,9 +273,33 @@ class CardPlace extends Button:
     var index: int
     var face: Control
     var moving := false
+    var raised := false
+    var lift: Tween
+
+    func fit_card() -> void:
+        # Move only the card. The two click targets retain their full size
+        # even during a quick pass, a change of focus, or an aborted drag.
+        for state in ["hover","focus"]:
+            add_theme_stylebox_override(state,StyleBoxEmpty.new())
+        mouse_entered.connect(_lift.bind(true))
+        mouse_exited.connect(_lift.bind(false))
+        focus_entered.connect(func():
+            if get_viewport().gui_get_focus_owner()==self:_lift(true))
+        focus_exited.connect(_lift.bind(false))
+
+    func _lift(value:bool) -> void:
+        if moving or value==raised or not is_instance_valid(face):return
+        raised=value
+        if lift:lift.kill()
+        lift=create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+        var factor:=1.09 if raised else 1.0
+        lift.tween_property(face,"scale",Vector2.ONE*factor,.10)
 
     func _get_drag_data(at: Vector2) -> Variant:
         if not is_instance_valid(face):return null
+        if lift:lift.kill()
+        face.scale=Vector2.ONE
+        raised=false
         var preview := Control.new()
         preview.mouse_filter = MOUSE_FILTER_IGNORE
         var copy := face.duplicate(0) as Control
@@ -304,7 +328,8 @@ func _inventory() -> void:
     art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
     art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
     art.mouse_filter = MOUSE_FILTER_IGNORE
-    UI.place(art,self,Rect2(-24,15,264,281))
+    art.name="CrescentCase"
+    UI.place(art,self,Rect2(-12,8,254,285))
     var band := sheet(self,Rect2(0,266,238,173),Color("efdbc7"))
     band.rotation = -.025
     ink(band,tr2("盒内清单","Packing slip"),Rect2(24,14,194,34),23)
@@ -313,7 +338,7 @@ func _inventory() -> void:
     var held := int(draft.get("held",-1))
     var gap := int(draft.get("gap",-1))
     for suit in 2:
-        var paper := sheet(self,Rect2(249,8+suit*193,777,190),Color("e6d4ae"),true)
+        var paper := sheet(self,Rect2(249,8+suit*193,777,190),Color("ecdcbf"),true)
         ink(paper,tr2("杯","Cups") if suit == 0 else tr2("币","Coins"),Rect2(22,71,75,63),22)
         for col in 4:
             var index := suit*4+col
@@ -326,10 +351,12 @@ func _inventory() -> void:
             place.index = index
             place.exchanged.connect(_exchange)
             if card.is_empty():
-                for offset: Vector2 in [Vector2(0,9),Vector2(115,118)]:
-                    var a := box.position+offset
-                    rule(paper,[a+Vector2(0,9),a,a+Vector2(10,0)])
-                ink(paper,tr2("缺件","Missing") if gap == index else "·",Rect2(x+12,78,102,49),21,PENCIL)
+                var corner:=box.position+Vector2(24,4)
+                var opposite:=box.end-Vector2(24,4)
+                rule(paper,[corner+Vector2(0,11),corner,corner+Vector2(10,0)])
+                rule(paper,[opposite-Vector2(0,11),opposite,opposite-Vector2(10,0)])
+                var indication:=ink(paper,tr2("缺件","Missing") if gap == index else "·",box,20,PENCIL)
+                indication.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
             else:
                 var leaf := TextureRect.new()
                 leaf.texture = Props.card(card)
@@ -349,6 +376,7 @@ func _inventory() -> void:
             if place.face:
                 place.face.reparent(place,false)
                 place.face.position -= box.position
+                place.fit_card()
                 place.mouse_default_cursor_shape = CURSOR_DRAG
     var record := sheet(self,Rect2(251,399,772,63),Color("f2e2c4"),true)
     var missing := tr2("空格待圈","Mark the empty space")

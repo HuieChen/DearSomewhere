@@ -1167,6 +1167,7 @@ func _habit_words(id:String)->Array:
         "grocer":
             if minute<720:return ["叶子朝里放。这边早上晒得快，摆反了，中午就蔫。","Leaves facing in. The sun hits this side early. Other way round and they’ll wilt by lunch."]
         "FoodTruckGuest":
+            if int(journey.state.day)==3:return ["你也等环镇线？我替你往那头瞧着。","Waiting for the Loop too? I’ll keep an eye out."]
             if minute>=720 and minute<780:return ["我的那份先搁着，它还冒气呢。我每天都忍不住先咬一口，每天都烫。","Mine can sit a minute. Still steaming. Every day I bite too soon and burn my tongue."]
     return []
 
@@ -1616,6 +1617,7 @@ func _referral_words(token:String,person:String)->Array:
     var saved:Dictionary=journey.work(token.get_slice(":",0))
     if _heard_referrals(token,saved).is_empty() and SECOND_LOOK.has(token):
         return SECOND_LOOK[token]
+    if person=="尘缘" and int(journey.state.day)==3:return ["不是我的。你收好，车来了。","That one’s not mine. Put it away, here comes the bus."]
     return LOCAL_REPLIES.get(person,["这封我认不出。别拆，留给收信的人吧。","I can’t place it. Let’s leave it sealed for whoever it’s for."])
 
 # An optional next stop, never filed as something Anne has witnessed.
@@ -1858,6 +1860,9 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
     var variant:Dictionary=current.get("variants",{})
     if not variant.is_empty() and journey.state.get("flags",{}).get(variant.flag)==variant.value:
         turns=variant.turns
+        if journey.token()=="old_quarrel:7" and not journey.state.flags.get("quarrel_strikes",[]).is_empty():
+            turns=turns.duplicate()
+            turns[0]={"speaker":"Xanni","line_id":"old_quarrel:7/ink","zh":"这几句是谁涂掉的？这是我们之间的信。","en":"Who blacked out these lines? This was between us."}
     var question:Array=current.get("optional_question",[])
     var extra:Array=[]
     var first_handoff:bool=journey.token()=="grandmother:0" and current.speaker=="Mossner" and not current.get("ambient",false)
@@ -2402,7 +2407,7 @@ func _postal_conclusion(id:String,choices:Dictionary) -> String:
             var row:=int(decision.get("entry",-1))
             var boundary:=int(decision.get("boundary",-1))
             if row in range(Rules.REGISTER.size()) and boundary in range(Rules.REGISTER.size()):
-                return host._tr("47 号从 6 月 %d 日用这个门牌，%d 日才换。12 日寄的件还该走原来的入口。","Ref. 47 used this address from June %d until June %d. The letter went out on the 12th, before the next change.") % [Rules.REGISTER[row][0],Rules.REGISTER[boundary][0]]
+                return host._tr("6 月 12 日重投。47 号用的是 %d 日的地址，%d 日才换。","Ref. 47 used this address from June %d until June %d. Redelivery was on June 12.") % [Rules.REGISTER[row][0],Rules.REGISTER[boundary][0]]
         "radio":
             if choices.get("3",{}).get("radio_tuned",false):
                 return host._tr("Arthur 的收音机调好了，是棋摊常放的那首。","Arthur’s radio is set to the tune he plays at the chess table.")

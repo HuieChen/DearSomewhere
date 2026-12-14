@@ -10,7 +10,7 @@ const KINDS={"mayor:0":"dust","cici_forward:0":"mask","returned_mayor:0":"flap",
 const CUES={
     "dust":["拿起刷子，轻扫地址上的浮土。","Pick up the brush and sweep the address."],
     "letters":["顺着车票两面的路线，记下写得特别大的字母。","Follow the route on both faces of the ticket. Pick out the large letters."],
-    "mask":["把孔纸的两个套准点对在信封的小圆点上。","Match the two registration dots on the pierced paper to the envelope."],
+    "mask":["对齐纸角的印记。","Line up the corner marks."],
     "flap":["捏住翘起的纸角，向左下方展平。","Pull the bent corner down and left to flatten it."],
     "pieces":["顺着断边和花纹，把三块信封纸拼回去。","Match the torn edges and floral print to mend the envelope."]
 }

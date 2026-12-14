@@ -27,7 +27,7 @@ static func solve(step:Dictionary,variant:int=0)->Dictionary:
             var answer := {"actions":step.actions.duplicate()}
             if step.has("outbox_item"):answer.dispatched=true
             return answer
-        "strike":return {"strikes":[0] if variant%2 else []}
+        "strike":return {"strikes":[0] if variant%2 or step.get("flag","")=="quarrel_strikes" else []}
         "write":return {"recipient":"Somewhere","text":"我还没想好，但想先写一封信。"}
         "sound":return {"found":true,"card_listened":true}
         "listen":return {"elapsed":step.seconds}
@@ -85,9 +85,33 @@ func check_round_order(state:State,variant:int)->void:
     check(ids.find("visible")<ids.find("maya_private") and ids.find("maya_private")<ids.find("solmere"),"application, private letter, then public letter")
     print("POSTAL_ORDER ",variant," ",ids)
 
+func check_suspended_mail(stamp:String)->void:
+    var game:=State.new()
+    game.path="user://qa/five-day-state/"+stamp+"-chapters.json"
+    check(game.new_journey(),"create legacy chapter fixture")
+    var kitchen:=game._snapshot()
+    kitchen.day=2
+    kitchen.events.recipe.step=1
+    kitchen.events.recipe.work["1"]={"answer":{"ingredients":["old"]}}
+    var street:=game._snapshot()
+    street.day=3
+    street.events.war_letter.step=2
+    street.flags.war_sealed=true
+    street.evidence.war_identity="obsolete"
+    street.events.blank.work["1"]={"hypothesis":"food_truck"}
+    game.state.chapter_saves={"2":kitchen,"3":street}
+    check(game.save() and game.load_journey(),"load the first day with suspended work")
+    check(game.select_chapter(2) and game.token("recipe")=="recipe:2" and not game.state.events.recipe.work.has("1"),"return straight to the cooking trial")
+    check(int(game.state.chapter_saves["3"].events.war_letter.step)==2,"leave a dormant slot alone")
+    check(game.select_chapter(3) and game.token("war_letter")=="war_letter:1" and game.state.events.war_letter.collected,"unread old letter returns to its envelope")
+    check(not game.state.flags.has("war_sealed") and not game.state.evidence.has("war_identity"),"an obsolete lookup cannot deliver Irene’s letter")
+    check(not game.state.events.blank.work["1"].has("hypothesis"),"old truck hypothesis does not redirect the bus trip")
+    check(game.select_chapter(1) and game.load_journey() and game.select_chapter(3) and game.token("war_letter")=="war_letter:1","the new step survives another chapter change")
+
 func run()->void:
     var alternate_post:bool="--qa-alternate-post" in OS.get_cmdline_user_args()
     var stamp:=str(Time.get_ticks_usec())
+    check_suspended_mail(stamp)
     for variant in 4:
         var state=State.new();state.path="user://qa/five-day-state/"+stamp+"-"+str(variant)+".json"
         check(state.new_journey(),"create isolated journey")

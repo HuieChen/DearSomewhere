@@ -97,6 +97,15 @@ func run() -> void:
         verify(false,"inventory opens")
         quit(1)
         return
+    var original_case:=preload("res://assets/ui/inspection/bent_case.png")
+    verify(node("CrescentCase").texture==original_case,"keep the inspected purple case on the desk")
+    var sources:={}
+    for n in range(7):
+        var physical:TextureRect=node("CardSlot_"+str(n)).face
+        var cut:=physical.texture as AtlasTexture
+        verify(cut!=null and cut.region.size.y>cut.region.size.x*1.65,"original tall card "+str(n))
+        if cut!=null:sources[cut.atlas]=true
+    verify(sources.size()==7 and node("CardSlot_7").face==null,"seven different printed faces and one actual gap")
     await shot("inventory-start")
     var six:Vector2=node("CardSlot_5").get_global_rect().get_center()
     var five:Vector2=node("CardSlot_2").get_global_rect().get_center()
