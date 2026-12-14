@@ -69,10 +69,18 @@ func _counter_days(c,j)->void:
         var token:String=j.token()
         var label:="day %d"%day
         var initial_errors:=errors.size()
+        var small:=node("OpeningMossner")
+        var bubble:=node("OpeningMossnerBubble")
+        var body:=node("TalkToOpeningMossner")
+        if not verify(small!=null and bubble!=null and body!=null and bubble.visible and body.visible,label+" morning invitation"):return
+        var opacity:=small.self_modulate.a
+        if day==1:await shot("day1-arrival")
         if not await click("OpeningMossnerBubble"):return
         await settle(.42)
         var paper:=node("CampaignConversation")
         if not verify(paper!=null,label+" bubble opens"):return
+        verify(not bubble.visible and not body.visible,label+" no prompt behind dialogue")
+        verify(small.self_modulate.a<.01 and paper._right_portrait.is_visible_in_tree() and paper._left_portrait.is_visible_in_tree(),label+" one Mossner and one Anne")
         var skim=paper.get_node("DialogueSkim")
         var brief:int=skim.pages[paper.locale].size()
         for i in brief-1:
@@ -87,6 +95,7 @@ func _counter_days(c,j)->void:
         await settle(.21)
         var reply:int=skim.pages[paper.locale].size()
         var opening:String=node("SpokenLine").text
+        verify(small.self_modulate.a<.01 and not bubble.visible,label+" no duplicate on reply")
         _layout(label+" after question")
         if reply>1:
             await key(KEY_PAGEDOWN)
@@ -101,6 +110,14 @@ func _counter_days(c,j)->void:
         await key(KEY_ESCAPE)
         await settle(.16)
         verify(node("CampaignConversation")==null and c._morning_transcript(en)==before and token==j.token(),label+" review and exit leave mail intact")
+        verify(bubble.visible and body.visible and is_equal_approx(small.self_modulate.a,opacity),label+" restore figure and entry points")
+        if day==1:
+            await shot("day1-return")
+            if not await click("OpeningMossnerBubble"):return
+            await settle(.3)
+            verify(_page()==0 and not bubble.visible,label+" reopen without a stale page")
+            await key(KEY_ESCAPE)
+            await settle(.16)
         daily.append({"day":day,"briefing":brief,"reply":reply,"failed":errors.size()-initial_errors})
         host._close()
 
@@ -131,7 +148,7 @@ func _reading(c)->void:
     paper.locale=other
     paper.refresh_language.call()
     _layout("switch language")
-    verify(node("SpokenLine").text==lines[1][other],"same line in other language")
+    verify(node("SpokenLine").get_parsed_text()==lines[1][other],"same line in other language")
     paper.locale="en" if en else "zh"
     paper.refresh_language.call()
     await key(KEY_PAGEUP)
