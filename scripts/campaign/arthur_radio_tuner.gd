@@ -6,7 +6,6 @@ signal redraw
 
 const UI := preload("res://scripts/ui/paper_ui.gd")
 const Reconciliation := preload("res://scripts/campaign/postal_reconciliation.gd")
-const Bitmap := preload("res://scripts/rebuild/authored_bitmap.gd")
 const Props := preload("res://scripts/campaign/desk_props.gd")
 # Local pixels of the blue radio cut. The glass, pointer, and hit areas
 # share the same uniform transform as the painted cabinet.
@@ -54,7 +53,7 @@ func configure(initial: float, in_english: bool, dismiss: Callable) -> void:
     var desk:=TextureRect.new()
     desk.name="ChessTableCloseup"
     var top:=AtlasTexture.new()
-    top.atlas=Bitmap.texture("res://assets/authoring/arthur_radio_20261211/tabletop.png")
+    top.atlas=Props.table()
     top.region=Rect2(top.atlas.get_size()*Vector2(.14,.27),top.atlas.get_size()*Vector2(.72,.47))
     desk.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
     desk.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED

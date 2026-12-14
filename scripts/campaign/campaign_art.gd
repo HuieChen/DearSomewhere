@@ -13,11 +13,24 @@ static func prepare_first_letter()->void:
     if not path.is_empty() and not textures.has(path):
         Bitmap.prepare_image(path,false)
 
+const LETTER_LAYERS:=["grandmother_opened","grandmother_cord","grandmother_sheet"]
+
+static func prepare_layer(index:int)->bool:
+    var key:String=LETTER_LAYERS[index]
+    var path:=str(get_binding(key))
+    if path.is_empty() or textures.has(path):return true
+    if not Bitmap.queued(path):
+        Bitmap.prepare_image(path,false)
+        return false
+    if not Bitmap.ready_to_upload(path):return false
+    texture(key)
+    return true
+
 static func texture(key:String)->Texture2D:
     var path:String=str(get_binding(key))
     if path.is_empty():return null
     if textures.has(path):return textures[path]
-    var pixels:=Bitmap.take_image(path,false) if key=="grandmother_closed" else preload("res://scripts/rebuild/raw_art.gd").read(path)
+    var pixels:=Bitmap.take_image(path,false) if key=="grandmother_closed" or key in LETTER_LAYERS else preload("res://scripts/rebuild/raw_art.gd").read(path)
     if pixels==null or pixels.is_empty():return null
     textures[path]=ImageTexture.create_from_image(pixels)
     return textures[path]

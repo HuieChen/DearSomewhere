@@ -744,12 +744,20 @@ func _refresh_task_caption()->void:
 # those during a drag made his first reaction look like a missed gesture.
 var _upcoming_portraits:Array[String]=[]
 var _portrait_day:=0
+var _paper_index:=0
+var _paper_count:=0
 var _tasting_art:=0
 var _near_trial:=false
 func _queue_portraits()->void:
     var day:=int(journey.state.day)
     if _portrait_day==day:return
     _portrait_day=day
+    _paper_index=0
+    match day:
+        1:_paper_count=preload("res://scripts/campaign/campaign_art.gd").LETTER_LAYERS.size()
+        2:_paper_count=preload("res://scripts/campaign/postal_reconciliation_rules.gd").INITIAL.size()
+        4:_paper_count=2
+        _:_paper_count=0
     match day:
         1:_upcoming_portraits.assign(["nanxing_smile","nanxing_neutral","nanxing_happy","zhou_portrait"])
         2:_upcoming_portraits.assign(["xia_portrait"])
@@ -2971,7 +2979,12 @@ func replay_recording()->void:
         host._tr("吉他演奏","Guitar recording"),host._tr("Rae 留给 Anne 的一份","A copy for Anne, from Rae"))
 
 func _process(delta:float)->void:
-    if not _upcoming_portraits.is_empty() and active() and host.view!="title" and host.view!="ending_still":
+    if _paper_index<_paper_count and active() and not host.busy and host.view not in ["title","ending_still"]:
+        if _portrait_day==1:
+            if preload("res://scripts/campaign/campaign_art.gd").prepare_layer(_paper_index):_paper_index+=1
+        elif preload("res://scripts/campaign/desk_props.gd").prepare_one(_portrait_day,_paper_index):
+            _paper_index+=1
+    elif not _upcoming_portraits.is_empty() and active() and host.view!="title" and host.view!="ending_still":
         if SuppliedCast.prepare_one(_upcoming_portraits[0]):_upcoming_portraits.pop_front()
     elif _near_trial and _tasting_art<17 and not host.busy and host.view not in ["title","ending_still"]:
         preload("res://scripts/campaign/kitchen_piece.gd").prepare_tasting(_tasting_art)
