@@ -97,6 +97,10 @@ func _attempt(language:String,briefing:bool)->void:
 		var first:Control=game.modal.get_node_or_null("DeskLetter_"+str(journey.current_id()))
 		if first!=null:
 			if language=="en":
+				# The desk guards the triggering key for 180 ms of wall time.
+				# Fixed-step tests can simulate half a second faster than that.
+				var deliberate_pickup:=Time.get_ticks_msec()+210
+				while Time.get_ticks_msec()<deliberate_pickup:await process_frame
 				first.grab_focus()
 				await _key(KEY_ENTER)
 			else:await _click(first)

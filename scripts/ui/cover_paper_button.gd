@@ -106,7 +106,7 @@ func use_start_ink_stock() -> void:
 	translated_ink.add_theme_color_override("font_color",Color.WHITE)
 
 func _pointer_entered()->void:
-	if disabled:return
+	if disabled or focus_mode==Control.FOCUS_NONE:return
 	_pointer_focus=true
 	# One selected paper, shared by pointer and keyboard navigation.
 	if not has_focus():grab_focus()

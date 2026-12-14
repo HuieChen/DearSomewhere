@@ -288,6 +288,11 @@ func _close_window_after_save()->void:
 		if not is_inside_tree() or _window_close_pending:return
 	if busy and (view!="ending_still" or campaign.journey.landing_in_progress()):
 		_window_close_deferred=true
+		# A window-close request during the opening follows Escape's short
+		# handoff. Saving still waits for the first morning to be ready.
+		var film:=get_node_or_null("OpeningCinematic")
+		if is_instance_valid(film) and film.has_method("_request_skip"):
+			film._request_skip()
 		return
 	_window_close_deferred=false
 	if not _prepare_quit():return
@@ -3340,7 +3345,11 @@ func _cancel_quit(from_title:bool,from_settings:bool=false,return_pause:bool=tru
 		modal.get_node("SettingsQuitGame").grab_focus.call_deferred()
 	elif from_title:
 		var button:=stage.get_node_or_null("QuitGame") as Button
-		if button!=null:button.grab_focus.call_deferred()
+		# ModalFocus unblocks the cover on its next process frame. Remember
+		# the opener instead of grabbing a still-disabled background button.
+		if button!=null:
+			get_node("ModalFocus").remember_opener(button)
+			_focus_title_default.call_deferred("QuitGame")
 	else:
 		_pause()
 		modal.get_node("PaperSheet/SheetAction_3").grab_focus.call_deferred()

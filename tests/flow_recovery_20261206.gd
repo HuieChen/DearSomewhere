@@ -113,7 +113,12 @@ func run()->void:
     var report:={"checks":checks,"failures":errors,"locale":host.preferences.values.language}
     FileAccess.open(evidence.path_join("result.json"),FileAccess.WRITE).store_string(JSON.stringify(report,"  "))
     print("FLOW_RECOVERY ",checks," checks / ",errors.size()," failures")
-    host.sound.shutdown();host.queue_free();await process_frame;quit(0 if errors.is_empty() else 1)
+    host.sound.shutdown()
+    var drain_deadline:=Time.get_ticks_msec()+1500
+    while host.sound.has_pending_playbacks() and Time.get_ticks_msec()<drain_deadline:
+        await process_frame
+    if host.sound.has_pending_playbacks():push_error("Audio still playing during teardown")
+    host.queue_free();await process_frame;quit(0 if errors.is_empty() else 1)
 
 func save_and_continue()->void:
     await key(KEY_ESCAPE);await click("SheetAction_2");await wait_ready()
