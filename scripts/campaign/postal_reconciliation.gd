@@ -1,5 +1,5 @@
 extends Control
-## Two work surfaces. The forwarding stub and the inventory slip stay on the table
+## The forwarding stub and the inventory slip stay on the table
 ## so that a player can check a decision against the evidence before filing it.
 const UI = preload("res://scripts/ui/paper_ui.gd")
 const Mail = preload("res://scripts/campaign/authored_mail.gd")
@@ -72,6 +72,59 @@ func hit(parent: Control, id: String, label: String, box: Rect2, action: Callabl
     UI.place(b,parent,box)
     b.pressed.connect(action)
     return b
+
+# The original application stays alongside the routing register. Both
+# questions on its last page are real, but neither is a booking or an enclosure.
+func exchange_application(letter:Dictionary,step:Dictionary,english:bool,accept:Callable)->void:
+    en=english
+    var book:=sheet(self,Rect2(536,86,560,540))
+    ink(book,tr2("社区中心　/　来信分送","Community Centre   /   Incoming mail"),Rect2(40,27,478,45),22,PENCIL)
+    ink(book,tr2("受理项目","Programme"),Rect2(40,82,465,32),19)
+    rule(book,[Vector2(36,119),Vector2(520,119)],Color("ad927c"))
+    var descriptions:=[
+        tr2("登记录音日期","Recording date"),
+        tr2("参加者报名 · 寄回通知","Applications · Reply by post"),
+        tr2("随信附稿 · 转 Xanni","Enclosed lyrics · Forward to Xanni")]
+    for i in step.options.size():
+        var entry:Dictionary=step.options[i]
+        var label:String=entry.label_en if en else entry.label
+        var target:=Transfer.Destination.new()
+        target.station=self
+        var submit:=accept.bind(entry.id)
+        hit(book,"Choice_"+entry.id,label+"   "+descriptions[i],Rect2(32,125+i*106,495,100),submit,target)
+        target.received.connect(func(_source):submit.call())
+        ink(target,"%02d"%(i+1),Rect2(13,11,46,36),22,PENCIL)
+        ink(target,label,Rect2(70,10,417,39),26)
+        ink(target,descriptions[i],Rect2(70,52,417,35),20,PENCIL)
+        rule(target,[Vector2(4,102),Vector2(486,102)],Color("ad927c88"))
+
+    var source:=Transfer.Source.new()
+    source.station=self
+    var face:=Control.new()
+    face.name="Face"
+    face.mouse_filter=MOUSE_FILTER_IGNORE
+    var rect:=Mail.place_reading_sheet(face,letter.pull_sheet,Rect2(0,0,484,716))
+    var pages:Array=letter.pages_en if en else letter.pages
+    var words:=ink(face,"",rect.grow_individual(-33,-44,-33,-88),22)
+    words.name="ApplicantText"
+    words.vertical_alignment=VERTICAL_ALIGNMENT_TOP
+    words.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+    var turn:=ink(face,"",Rect2(rect.position.x+30,rect.end.y-75,rect.size.x-60,44),22,PENCIL)
+    turn.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+    var show_page:=func(page:int):
+        source.set_meta("page",page)
+        words.text=pages[page]
+        for px in range(24,17,-1):
+            words.add_theme_font_size_override("font_size",px)
+            if words.get_line_count()*words.get_line_height()<=words.size.y-8:break
+        turn.text="‹    2 / 2" if page==1 else "1 / 2    ›"
+        source.accessibility_name=tr2("翻页","Turn page")+"   "+turn.text+"   "+words.text
+    hit(self,"ExchangeApplication","",rect,func():
+        show_page.call(1-int(source.get_meta("page")))
+        accept.call("turn"),source)
+    UI.place(face,source,Rect2(-rect.position,Vector2(484,716)))
+    show_page.call(1)
+
 
 func _forward() -> void:
     var peeled := bool(draft.get("peeled",false))
