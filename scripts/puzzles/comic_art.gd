@@ -4,7 +4,7 @@ extends RefCounted
 const Rules := preload("res://scripts/puzzles/comic_rules.gd")
 const Truck := preload("res://modules/restaurant/assets/truck_art.gd")
 const POST := preload("res://assets/authoring/post_office_20261120/post_office_base_no_clock.png")
-const RACCOON := preload("res://assets/authoring/music_card_20261208/raccoon.webp")
+const CardInk := preload("res://scripts/campaign/music_card_ink.gd")
 const GULL := preload("res://assets/authoring/paper_comic_20261213/gull.png")
 const WRAP := preload("res://assets/authoring/grandma_journal_20261205/accent_p04.png")
 const KEY := preload("res://assets/illustrated_objects_20261206/attic_key.png")
@@ -24,11 +24,12 @@ const GULL_INK := Rect2(144,154,958,992)
 static func cutout(c: CanvasItem, actor: int, box: Rect2, tilt := 0.0, origin := Vector2.ZERO, away:=false) -> void:
 	var center := origin + box.get_center()
 	if actor == Rules.R:
+		var ink := CardInk.raccoon()
 		var extent := Vector2(box.size.y * 263 / 274, box.size.y)
 		var rect := Rect2(-extent * .5,extent)
 		c.draw_set_transform(center,tilt)
-		c.draw_texture_rect(RACCOON,Rect2(rect.position+Vector2(2,4),extent),false,SHADOW)
-		c.draw_texture_rect(RACCOON,rect,false)
+		c.draw_texture_rect(ink,Rect2(rect.position+Vector2(2,4),extent),false,SHADOW)
+		c.draw_texture_rect(ink,rect,false)
 	else:
 		var size := GULL_INK.size * minf(box.size.x / GULL_INK.size.x,box.size.y / GULL_INK.size.y)
 		var dst := Rect2(-size * .5,size)

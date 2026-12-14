@@ -4,7 +4,7 @@ extends Control
 const COVER = preload("res://assets/authoring/music_card_20261208/cover.webp")
 const SKY = preload("res://assets/authoring/music_card_20261208/sky.webp")
 const EARTH = preload("res://assets/authoring/music_card_20261208/earth.webp")
-const PERFORMERS = preload("res://assets/authoring/music_card_20261208/performers.webp")
+const Ink = preload("res://scripts/campaign/music_card_ink.gd")
 const CLOUD_SMALL = preload("res://assets/authoring/music_card_20261208/cloud_small.webp")
 const CLOUD_LEFT = preload("res://assets/authoring/music_card_20261208/cloud_left.webp")
 const CLOUD_RIGHT = preload("res://assets/authoring/music_card_20261208/cloud_right.webp")
@@ -171,7 +171,7 @@ func _draw() -> void:
 	var planet_rise := _cutout_rise(EARTH,1.38,face_angle)
 	# The performers' feet tuck behind the crest of the globe at every angle.
 	var join := front+planet_rise*.88-Vector3(.12*lift,0,.024)
-	_cutout(PERFORMERS,join,.49,face_angle,lift)
+	_cutout(Ink.performers(),join,.49,face_angle,lift)
 	_cutout(EARTH,front,1.38,face_angle,lift)
 
 func _ridge(leaf: Vector3, foot: float, arm: float, depth: float) -> Vector3:
