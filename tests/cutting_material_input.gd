@@ -8,6 +8,9 @@ var english:=false
 var native:=OS.get_environment("CUT_NATIVE")=="1"
 var recorder:=AudioEffectRecord.new()
 var entries:Array=[]
+var monitor:Node
+var finishing:=false
+var recording_started_us:=0
 
 func _initialize()->void:
     english="--english" in OS.get_cmdline_user_args()
@@ -72,9 +75,14 @@ func run()->void:
     board.enter();await create_timer(.4).timeout
     root.title="Dear Somewhere - Cutting review "+("EN" if english else "ZH")
     AudioServer.add_bus_effect(0,recorder);recorder.set_recording_active(true)
+    recording_started_us=Time.get_ticks_usec()
     FileAccess.open(out+"/ready.txt",FileAccess.WRITE).store_string("cutting review")
     if native:
         # Only the isolated location/order is seeded. Selecting and cutting food are OS input.
+        monitor=NativeMonitor.new()
+        root.add_child(monitor)
+        root.auto_accept_quit=false
+        root.close_requested.connect(finish)
         while not FileAccess.file_exists(out+"/stop.txt"):
             await create_timer(.2).timeout
         await finish()
@@ -140,9 +148,23 @@ func run()->void:
     await finish()
 
 func finish()->void:
+    if finishing:return
+    finishing=true
     recorder.set_recording_active(false)
     var clip:=recorder.get_recording()
     if clip!=null:clip.save_to_wav(out+"/cutting-mix.wav")
-    FileAccess.open(out+"/report.json",FileAccess.WRITE).store_string(JSON.stringify({"checks":checks,"failures":failures,"native_seed_only":native,"language":"en" if english else "zh","contacts":entries},"  "))
+    if is_instance_valid(monitor):
+        FileAccess.open(out+"/native-input.json",FileAccess.WRITE).store_string(JSON.stringify(monitor.entries,"  "))
+    FileAccess.open(out+"/report.json",FileAccess.WRITE).store_string(JSON.stringify({"recording_started_us":recording_started_us,"checks":checks,"failures":failures,"native_seed_only":native,"language":"en" if english else "zh","contacts":entries},"  "))
     print("CUTTING_RESULT ",checks," ",failures)
     quit(0 if failures.is_empty() else 1)
+
+class NativeMonitor extends Node:
+    var entries:Array=[]
+    func _input(event:InputEvent)->void:
+        if event is InputEventMouseButton:
+            entries.append({"kind":"pointer","position":str(event.position),"down":event.pressed,"button":event.button_index,"time_us":Time.get_ticks_usec()})
+        elif event is InputEventMouseMotion and event.button_mask&MOUSE_BUTTON_MASK_LEFT:
+            entries.append({"kind":"drag","position":str(event.position),"time_us":Time.get_ticks_usec()})
+        elif event is InputEventKey and not event.echo:
+            entries.append({"kind":"key","code":event.keycode,"down":event.pressed,"time_us":Time.get_ticks_usec()})
