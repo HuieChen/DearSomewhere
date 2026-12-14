@@ -14,10 +14,10 @@ static func _piece(rect:Rect2i)->Texture2D:
     return _cuts[rect]
 
 static func radio()->Texture2D:
-    return _piece(Rect2i(494,39,776,397))
+    return _piece(Rect2i(96,22,1054,750))
 
 static func knot()->Texture2D:
-    return _piece(Rect2i(844,562,765,206))
+    return _piece(Rect2i(30,928,1194,307))
 
 static func card(code:String)->Texture2D:
     if not _cuts.has(code):
