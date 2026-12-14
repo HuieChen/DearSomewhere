@@ -66,7 +66,7 @@ func _ready() -> void:
 	var first_dish := not shifts.values().any(func(shift: Variant):return shift is Dictionary and int(shift.get("served",0))>0)
 	var entry := {"player_id":"Anne", "display_name":"Anne", "shift_seconds":720.0, "first_dish":first_dish,
 		"repository_path":storage_folder+"/cookbook.json", "letters_path":storage_folder+"/letters.json",
-		"food_truck":true, "host_handles_escape":true, "locale":host.preferences.values.language,
+		"food_truck":true, "counter_service":true, "host_handles_escape":true, "locale":host.preferences.values.language,
 		"campaign_day":int(campaign.journey.state.day) if is_instance_valid(campaign) else 1,
 		"minute":int(host.core.state.minute), "audio_bus":"SolmereFoley"}
 	kitchen.configure(entry)
@@ -121,6 +121,7 @@ func _fit() -> void:
 func request_close() -> void:
 	# The parent must not dismiss the whole cooking session on Escape.
 	if not is_instance_valid(kitchen):return
+	if is_instance_valid(kitchen.service) and kitchen.service.request_close(): return
 	if kitchen.release_pointer_gesture(): return
 	if kitchen._modal_kind == "result" and not kitchen._settlement_save_problem.is_empty():
 		kitchen._request_exit()
