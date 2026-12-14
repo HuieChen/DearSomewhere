@@ -156,7 +156,9 @@ func drag_cut_face(view:Control, batch:Array)->void:
 				if not verify(canvas.selected==body and art.position.distance_to(previous)>4,"drag using exposed flesh"):return
 				var well:Vector2=canvas.radius()
 				for side in art.volume_surfaces():
-					for vertex in [side.a,side.b,side.a+side.down,side.b+side.down]:
+					# Test the curved painted edge. The bounding parallelogram's
+					# lower corners are transparent beyond the rounded ends.
+					for vertex in side.get("polygon",[side.a,side.b,side.a+side.down,side.b+side.down]):
 						var normalized:Vector2=(art.transform*vertex-canvas.center())/well
 						verify(normalized.length()<=canvas.PLATE_RIM+.001,"cut face inside plate rim")
 				await snap("side-grip")
@@ -405,6 +407,9 @@ func visit(day:int,place:String,minute:int)->void:
 		verify(not airborne.turning,"no pending turn on plate")
 		verify(shown.source_scale.distance_to(expected)<.003,"plated food keeps its cooked thickness")
 		verify(airborne.get_node("FoodArt").scale.distance_to(expected)<.003,"underlying food keeps its cooked thickness")
+		for piece in batch:
+			var plate_point:Vector2=(piece.position-w.plate.center)/game._plating_canvas.PLATE_WORLD_RADII
+			verify(plate_point.length()<=1.0,"plate anchor survived the pan physics tick")
 	await snap("plate")
 	if is_instance_valid(airborne) and "--drag-cut-face" in OS.get_cmdline_user_args():
 		await drag_cut_face(view,batch)

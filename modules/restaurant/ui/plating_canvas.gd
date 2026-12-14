@@ -94,7 +94,7 @@ func _paint_outline(record: Dictionary) -> PackedVector2Array:
 	var points: PackedVector2Array = record.outline.duplicate()
 	var sides: Array[PackedVector2Array] = []
 	for section: Dictionary in art.volume_surfaces():
-		var edge := PackedVector2Array([section.a, section.b, section.b+section.down, section.a+section.down])
+		var edge: PackedVector2Array = section.get("polygon",PackedVector2Array([section.a, section.b, section.b+section.down, section.a+section.down]))
 		sides.append(edge)
 		points.append_array(edge)
 	record.sides = sides
@@ -204,6 +204,7 @@ func _contact_band(record: Dictionary, bounds: Rect2) -> Rect2:
 func _commit_piece_position(record: Dictionary, point: Vector2) -> void:
 	var body: RigidBody2D = record.body
 	var pose: Vector2 = game.world.plate.center + (point-center())/radius().max(Vector2.ONE)*PLATE_WORLD_RADII
+	record.plate_pose = pose
 	body.position = pose
 
 # A second view owns paint only. Temperature, coating, cuts and mass always
@@ -251,6 +252,8 @@ func refresh_foods(arrivals: Array[RigidBody2D] = []) -> void:
 			record.art.queue_free()
 			_visuals.erase(id)
 		else:
+			if record.has("plate_pose") and record.body.freeze and not render_only:
+				record.body.position = record.plate_pose
 			var p: Vector2 = (record.body.position - game.world.plate.center) / PLATE_WORLD_RADII
 			record.art.scale = record.source_scale*maxf(_paint_zoom(record),.001)
 			record.art.rotation = record.body.rotation
@@ -321,8 +324,15 @@ func add_portions(bodies: Array) -> void:
 	selected = arrivals.back()
 	game.world._update_plated_flag()
 	refresh_foods(arrivals)
+	# Native input may precede the physics server's last pan sync. Restore
+	# the committed plate anchors after that tick, without rearranging again.
+	get_tree().process_frame.connect(_settle_arrivals, CONNECT_ONE_SHOT)
 	_commit_layout()
 	game.world.audio.play_effect("drop")
+
+func _settle_arrivals() -> void:
+	if not is_visible_in_tree() or render_only: return
+	refresh_foods()
 
 func _gui_input(event: InputEvent) -> void :
 	if render_only: return

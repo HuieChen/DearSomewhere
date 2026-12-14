@@ -2699,6 +2699,8 @@ func split_food(body: RigidBody2D, normal: = Vector2.RIGHT, world_cut: = Vector2
 			var spin := side * minf(turn, .65*kick/lever)
 			fragment.begin_board_settle(Rect2(_board_food_min(), _board_food_max() - _board_food_min()), normal.normalized() * side * kick, spin, lerpf(1.5,4.0,sqrt(ratio)))
 		result.append(fragment)
+	if body.get_meta("on_board", false):
+		_make_room_for_cut_faces(result, normal.normalized())
 	body.collision_layer = 0
 	body.collision_mask = 0
 	body.visible = false
@@ -2708,6 +2710,30 @@ func split_food(body: RigidBody2D, normal: = Vector2.RIGHT, world_cut: = Vector2
 	audio.play_chop(definition,lerpf(.70,1.0,blade_resistance), body.get_meta("thermal", {}))
 	interaction.emit("notice", ("切成小块了。" if cut_style == "dice" else "切好了。") + "拿起其中一片，就能把这一份一起下锅。")
 	return result
+
+func _make_room_for_cut_faces(parts: Array[RigidBody2D], axis: Vector2) -> void:
+	# Start at the original cut and slide apart through the existing board
+	# physics. Only the new cut's camera-facing thickness needs clearance.
+	var exposed := 0.0
+	for part in parts:
+		var art := part.get_node("FoodArt")
+		if not art.has_method("volume_surfaces"): continue
+		for face in art.volume_surfaces():
+			var edge: Vector2 = (face.b-face.a).rotated(part.rotation)
+			if absf(edge.normalized().dot(axis)) > .03: continue
+			var depth: Vector2 = face.down.rotated(part.rotation)
+			exposed = maxf(exposed, absf(depth.dot(axis)))
+	if exposed <= 0: return
+	for part in parts:
+		# Account for the short hop then friction on wood. Bound the extra
+		# travel so a small sliver cannot shoot away from the blade.
+		var distance := minf(9.0, exposed*.5+1.9)
+		var brake := maxf(1.0, 180.0*float(part.response.friction))
+		var fall := sqrt(2.0*part.board_height/260.0)
+		var speed := sqrt(brake*brake*fall*fall+2.0*brake*distance)-brake*fall
+		var push: Vector2 = part.board_velocity
+		if push.length() < speed:
+			part.board_velocity = push.normalized()*minf(speed,32.0)
 
 func _clip_half(polygon: PackedVector2Array, normal: Vector2, distance: float) -> PackedVector2Array:
 	var output: = PackedVector2Array()
