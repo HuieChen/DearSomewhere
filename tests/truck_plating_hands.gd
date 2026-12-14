@@ -403,6 +403,16 @@ func board_size() -> void:
 			await pointer(kitchen_view,location+Vector2(0,dy),"move")
 		await pointer(kitchen_view,location+Vector2(0,206),"up")
 		await pause(.55)
+		if id=="eggplant":
+			# The 411 px gesture ends inside this 447 px silhouette.
+			if not require(board.faces.size()==1 and board.faces.has(whole.get_instance_id()),"stopping inside the eggplant leaves it intact"):return
+			await capture_pan("short-stroke")
+			var along := Vector2(0,portion.span*.5+26.0)
+			await pointer(kitchen_view,location-along,"down")
+			for i in range(1,8):
+				await pointer(kitchen_view,location+along*(i*.25-1),"move")
+			await pointer(kitchen_view,location+along,"up")
+			await pause(.55)
 	if not require(board.faces.size()==(2 if slice else 1),"knife splits the actual painted food"):return
 	var total := 0.0
 	for part in board.faces.values():
