@@ -151,12 +151,14 @@ func _process(dt:float) -> void:
 		swap.text = labels.get(heat,"Pan view" if english else "看锅里")
 		swap.accessibility_name = swap.text
 	var live := {}
+	var sliced := false
 	for body in game.world._foods.get_children():
 		if not game.prep.available(body): continue
 		var id:int = body.get_instance_id()
 		var source:Node2D = body.get_node_or_null("FoodArt")
 		if not source: continue
 		live[id] = true
+		sliced = sliced or bool(body.get_meta("cut",false))
 		if not faces.has(id):
 			# Prepare the registered inside material while the ingredient is put
 			# on the board, not during the first physical knife contact.
@@ -193,7 +195,12 @@ func _process(dt:float) -> void:
 			if is_instance_valid(game.service): hint.text = "Take more from the fridge or cupboard." if english else "可以再去冰箱或柜子拿一些。"
 			else: hint.text = "Choose an ingredient to put on the board." if english else "点「取食材」，挑一样放上案板。"
 		else:
-			hint.text = ("Press or swipe to cut. Right-click to put the knife down." if english else "按下或划过切开，右键放下刀。") if _armed else ("Pick up the knife by its handle first." if english else "先拿起右侧的刀柄。")
+			if _armed:
+				hint.text = "Press or swipe to cut. Right-click to put the knife down." if english else "按下或划过切开，右键放下刀。"
+			elif sliced:
+				hint.text = "Ready for the pan. Pick up the knife to slice more." if english else "切好了，可以下锅；拿刀可继续切。"
+			else:
+				hint.text = "Pick up the knife by its handle first." if english else "先拿起右侧的刀柄。"
 	_hand.queue_redraw()
 	queue_redraw()
 
