@@ -28,7 +28,20 @@ func visit(day:int,place:String,minute:int)->void:
 	if day==1:
 		check_stock(basket,false)
 		await snap("fridge")
-	await click(basket.slots.get_node("egg"),view)
+		await click(basket.slots.get_node("carrot"),view)
+		await create_timer(.2).timeout
+		await snap("chosen")
+		for item in ["tomato","egg"]:
+			await click(basket.slots.get_node(item),view)
+			await create_timer(.21).timeout
+		verify(basket.selected.size()==3,"three ingredients fit")
+		await snap("basket-full")
+		for item in ["carrot","tomato"]:
+			await click(basket.slots.get_node(item),view)
+			await create_timer(.21).timeout
+		verify(basket.selected==["egg"],"keep the egg only")
+	else:
+		await click(basket.slots.get_node("egg"),view)
 	await create_timer(.2).timeout
 	if day in [2,5]:
 		await click(basket.slots.get_node("tomato"),view)

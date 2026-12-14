@@ -319,8 +319,12 @@ static func _round_tomato_edge(image:Image) -> void:
 			# Keep the original point of the small green calyx.
 			if col.g>col.r and y<center.y*.4: continue
 			var cover := smoothstep(-.85,.85,edge-dist)
-			if cover>0 and col.a<.96:
-				col = image.get_pixelv(Vector2i(center+v.normalized()*(edge-7.0)))
+			if cover>0:
+				# A partly opaque original matte can leave a broken dark seam
+				# just inside the newly rounded edge in the magnified board view.
+				var inner := image.get_pixelv(Vector2i(center+v.normalized()*(edge-8.0)))
+				if inner.a>.95 and inner.r>inner.g:
+					col = col.lerp(inner,1.0 if col.a<.96 else smoothstep(-6.0,-2.0,dist-edge))
 			col.a = cover
 			image.set_pixel(x,y,col)
 

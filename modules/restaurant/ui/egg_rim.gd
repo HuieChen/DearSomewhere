@@ -116,7 +116,7 @@ func pour(body:RigidBody2D,face:Node2D) -> void:
 	_stream_end = face.position
 	_drop = at.lerp(_stream_end,smoothstep(.19,Crack.DURATION*.82,_impact))
 	face.position = _drop
-	face.scale *= smoothstep(.12,Crack.DURATION*.92,_impact)
+	face.scale *= smoothstep(.095,Crack.DURATION*.81,_impact)
 
 func _draw() -> void:
 	if not opening:
@@ -129,11 +129,24 @@ func _draw() -> void:
 	var spread := smoothstep(.075,.36,_impact)
 	var fade := 1.0-smoothstep(.42,Crack.DURATION,_impact)
 	if _drop.is_finite() and _impact>.19 and _impact<.54:
-		var start := at+Vector2.UP*spread*30
-		var tail := _drop.lerp(start,.22)
-		var width := 8*(1-smoothstep(.33,.54,_impact))
-		draw_line(start,tail,Color("fff3cf",.61),width*2,true)
-		draw_circle(tail,width,Color("fff3cf",.61))
+		# Stretch the last thread of white from the broken edge of the
+		# left half. Keep it behind the shell and off the falling yolk.
+		var lip := at+Vector2(-69,-29)*spread
+		lip += ((SEAM[1]-Vector2(.5,.5))*SHELL_SIZE).rotated(ANGLE-spread*.46)
+		var tail := _drop+Vector2(-12,-3)
+		var taper := 1.0-smoothstep(.32,.54,_impact)
+		var left := PackedVector2Array()
+		var right := PackedVector2Array()
+		for step in 13:
+			var f := step/12.0
+			var mid := lip.lerp(tail,f)
+			mid.x += sin(f*PI)*12*taper
+			var side := Vector2.RIGHT*taper*(3+7*pow(1-f,4)+6*pow(f,3))
+			left.append(mid-side)
+			right.append(mid+side)
+		right.reverse()
+		draw_colored_polygon(left+right,Color("fff3cf",.56*taper))
+		draw_circle(tail,8*taper,Color("fff3cf",.44*taper))
 	for i in 2:
 		var side := 1 if i==0 else -1
 		draw_set_transform(at+Vector2(side*69,-29)*spread,ANGLE+side*spread*.46)
