@@ -95,6 +95,18 @@ func run()->void:
     else:
         quit(1)
 
+func prepare_event(j,event:Dictionary,id:String,index:int)->void:
+    j.new_journey()
+    for dep:String in event.get("after",[]):
+        j.state.events[dep].done=true
+        j.state.events[dep].step=j.event(dep).steps.size()
+    j.state.day=event.day
+    j.state.selected=id
+    j.state.intro_seen=true
+    j.state.briefings={str(event.day):true}
+    j.state.events[id].step=index
+    j.state.events[id].collected=true
+
 func route(token:String)->bool:
     var j=host.campaign.journey
     var id:=token.get_slice(":",0)
@@ -106,16 +118,7 @@ func route(token:String)->bool:
     if is_instance_valid(host.modal):
         host._close()
         await wait_ready()
-    j.new_journey()
-    for dep:String in event.get("after",[]):
-        j.state.events[dep].done=true
-        j.state.events[dep].step=j.event(dep).steps.size()
-    j.state.day=event.day
-    j.state.selected=id
-    j.state.intro_seen=true
-    j.state.briefings={str(event.day):true}
-    j.state.events[id].step=index
-    j.state.events[id].collected=true
+    prepare_event(j,event,id,index)
     if code=="G1":
         j.state.flags.maya_letter_permission=true
         j.state.flags.maya_letter_read=true
@@ -132,7 +135,51 @@ func route(token:String)->bool:
     await shot(_prefix+"-entry")
     if "--native" in OS.get_cmdline_user_args():
         return await native_forwarding()
+    if code=="H1" and "--repeat-forwarding" in OS.get_cmdline_user_args():
+        verify(node("ForwardingMark")==null,"no reading before alignment")
+        await solve_address()
+        await check_forwarding("CICI")
+        await key(KEY_ESCAPE)
+        await wait_ready()
+        prepare_event(j,event,id,index)
+        host.campaign._open_paper(j.current_step())
+        await settle(.42)
     return await solve_insert(token)
+
+func check_forwarding(reading:String)->void:
+    var j=host.campaign.journey
+    for visit in 2:
+        if visit==1:
+            # Escape first returns the loupe. Do not mount another desk
+            # over an open one or a root lookup will return the old paper.
+            var lens:=node("InspectionLoupe")
+            if is_instance_valid(lens) and lens.is_visible_in_tree():
+                await key(KEY_ESCAPE)
+                if not verify(is_instance_valid(host.modal) and not lens.is_visible_in_tree(),"return lens before closing"):return
+            await key(KEY_ESCAPE)
+            await wait_ready()
+            if not verify(not is_instance_valid(host.modal) and node("ForwardingMark")==null,"desk closed before reload"):return
+            if not verify(j.load_journey() and j.token()=="cici_forward:0","return to the saved inspection"):return
+            host.campaign._open_paper(j.current_step())
+        await settle(1.0)
+        var mark:=host.modal.find_child("ForwardingMark",true,false) as Label
+        var key_name:=reading.left(4)+"-"+str(visit)
+        var stored:Dictionary=j.work("cici_forward").get("answer",{})
+        print("STUB ",key_name," value=",JSON.stringify(mark.text if mark else "")," visible=",mark!=null and mark.is_visible_in_tree()," path=",str(mark.get_path()) if mark else "missing"," modal=",host.modal.name if is_instance_valid(host.modal) else "none"," state=",JSON.stringify(stored))
+        await shot(_prefix+"-probe-"+key_name)
+        verify(stored.get("exterior_restored",false) and stored.get("case_verified",false)==reading.begins_with("PIER"),"stored path "+key_name)
+        if not verify(mark!=null,"present reading "+key_name):continue
+        verify(root.find_children("ForwardingMark","Label",true,false).size()==1,"one mounted reading "+key_name)
+        verify(mark.is_visible_in_tree(),"visible reading "+key_name)
+        verify(mark.text==reading,"exact reading "+key_name)
+        var words:=host.modal.find_child("DocumentInk",true,false) as RichTextLabel
+        if not verify(words!=null,"ink for "+key_name):continue
+        verify(words.is_visible_in_tree()==(visit==1),"movement note waits for the lens")
+        if visit==0 and node("LoupeDock")!=null:await inspect_detail()
+        await settle(.32)
+        if not verify(is_instance_valid(words),"same sheet "+key_name):continue
+        verify(words.is_visible_in_tree() and words.get_content_height()<=words.size.y,"legible note fits on the paper "+key_name)
+        await shot(_prefix+"-"+reading.left(4)+"-"+str(visit))
 
 func solve_insert(token:String)->bool:
     var j=host.campaign.journey
@@ -209,7 +256,20 @@ func solve_insert(token:String)->bool:
         verify(_leaf.d.get("clean",false) and not _leaf.d.get("fixed",false),"remove a flake after premature tape")
         await click("UndoMove")
         verify(not _leaf.d.get("clean",false),"undo returns flake")
-        await move_keys(["scrap","blot","corner","turn","corner","gap"])
+        await move_keys(["scrap"])
+        if pace_checks:
+            var frame:Transform2D=_leaf.get_global_transform_with_canvas()
+            var blot:Vector2=frame*_leaf._hits[_leaf._index("blot")].rect.get_center()
+            var mark:Vector2=frame*_leaf._scrap_bounds().get_center()
+            await slide_on_desk(blot,mark)
+            verify(not _leaf.d.get("dry",false) and _leaf.d.get("tool","")=="blot","quick release selects the blotter without drying the ink")
+            await shot(_prefix+"-quick-release")
+            await click_at(mark)
+            verify(_leaf.d.get("dry",false),"one tap on the same stain finishes blotting")
+            await shot(_prefix+"-dry")
+        else:
+            await move_keys(["blot","corner"])
+        await move_keys(["turn","corner","gap"])
         verify(not _leaf.d.get("joined",false),"upside down stays loose")
         await move_keys(["turn"])
     elif code=="H1":
@@ -217,6 +277,15 @@ func solve_insert(token:String)->bool:
         var at:Vector2=_leaf.get_global_transform_with_canvas()*(_leaf.START+Vector2(141,115))
         await slide_on_desk(at,at+shift)
         if pace_checks:
+            verify(_leaf._aligned() and not _leaf._ready_word(),"four holes aligned before choosing how to record them")
+            await shot(_prefix+"-aligned")
+            await move_keys(["row0"])
+            verify(_leaf._ready_word() and ("不同" if _lang=="zh" else "differs") in _leaf.message(),"wrong index preserves the visible letters")
+            await click("UndoMove")
+            verify(_leaf._aligned() and not _leaf._ready_word(),"undo one lookup without moving the overlay")
+            await move_keys(["row1"])
+            verify(_leaf._ready_word() and _leaf.d.row==1,"direct index lookup without extra copy")
+            await click("UndoMove")
             await move_keys(["copy"])
             await click("Hint")
             verify("OLD" in _leaf.message(),"copied letters lead to the prefix")
@@ -229,7 +298,11 @@ func solve_insert(token:String)->bool:
             await move_keys(["copy","row1","mail","tray0"])
         verify(_leaf.d.get("word","")=="PIER" and _leaf._result=="","wrong tray keeps copied letters")
     elif code=="R1":
-        await move_keys(["lamp","lamp","stub","shelf","book1"])
+        await move_keys(["lamp"])
+        verify(not _leaf.d.get("read",false),"partial impressions do not register the full number")
+        await move_keys(["lamp"])
+        verify(_leaf.d.get("read",false),"the visible ledger number is registered")
+        await move_keys(["stub","shelf","book1"])
     elif code=="G1":
         await move_keys(["photo"])
         verify(_leaf.d.get("reverse",false),"turn print to read the note")
@@ -277,11 +350,20 @@ func solve_insert(token:String)->bool:
             if pace_checks:
                 await move_keys(["peel"])
                 verify(("编号对上" if _lang=="zh" else "number matches") in _leaf.prompt(),"match the jacket before opening")
-                await move_keys(["open","left","voucher","l","slot_l","r","slot_r","carry","unfold","unfold","late","file","seal"])
+                await move_keys(["open","voucher"])
+                verify(_leaf.d.get("voucher",false) and not _leaf.d.get("l",false),"take the folded slip before the ticket")
+                await shot(_prefix+"-slip-first")
+                await move_keys(["left","l","slot_l","r","slot_r","carry","unfold","unfold","late","file","seal"])
             else:
                 await move_keys(["peel","open","left","voucher","l","slot_l","r","slot_r","carry","unfold","unfold","late","file","seal"])
         "G1":
-            await move_keys(["sleeve2","draft"])
+            await move_keys(["sleeve2"])
+            if pace_checks:
+                var edge:Vector2=_leaf.get_global_transform_with_canvas()*(_leaf.FOLD.position+Vector2(504,42))
+                await slide_on_desk(edge,edge+Vector2(0,-106))
+                verify(_leaf.d.get("draft",false),"lift the creased corner to read the interview")
+            else:
+                await move_keys(["draft"])
         "S1":
             await move_keys(["g","frame2","pair","frame3"])
             verify(not _leaf._replay().won,"the lookout cannot lift the carton")
@@ -314,6 +396,8 @@ func solve_insert(token:String)->bool:
     verify(copy.load_journey() and copy.work(id).get("answer",{}).get("case_verified",false),"disk proof "+code)
     verify(Folio.finding(token,host.modal.answer,_lang=="en") in host.campaign._observed_facts(id,_lang=="en"),"recorded fact "+code)
     await shot(_prefix+"-back")
+    if code=="H1" and "--repeat-forwarding" in OS.get_cmdline_user_args():
+        await check_forwarding("PIER · 47")
     if continuous:return true
     await key(KEY_ESCAPE)
     await wait_ready()

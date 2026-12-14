@@ -5,11 +5,11 @@
 | 入口 | 可查的动作和结果 | 本作的变化与恢复 |
 |---|---|---|
 | 红单 A2 | [Assemble with Care](https://store.steampowered.com/app/1202900/Assemble_with_Care/) 让玩家检查破损的实物，辨认部件的位置和功能，再修回去。 | 镊子提纸屑，吸水纸压干碎角，接缝后贴带，断笔和印记连起来。顺序可换，倒角、提前贴带或压得太短会说明纸面原因。 |
-| 漫画 S1 | [Storyteller](https://store.steampowered.com/app/1624540/Storyteller/) 把地点和演员放进格子，格子顺序改变角色关系及结局。 | 围裙先于钥匙，换人会改变谁能接班。相机只记录所在格，调走后要重新证明。可以挪格、重贴和撤销，不会改写真正的镇民关系。 |
-| 旧址 W | [Papers, Please](https://store.steampowered.com/app/239030/Papers_Please/) 根据交来的材料检查信息，决定是否放行。 | 圈出旧职务、划掉的门牌，再查公开转递栏。选错只对照矛盾项。两条都符合才原封带走，最后由本人确认。没有倒计时、经济惩罚或凭空出现的私信摘要。 |
-| 转递簿 H1 | [HER TREES 玩家指南，Level 0 ④ 与 1 ⑨](https://steamcommunity.com/sharedfiles/filedetails?id=3665345250) 洞孔揭示其下信息，几何对齐会改变能看到的内容。 | 拖校核纸让真实开孔露字，按孔号读取，把退件送进登记号对应的格口。放错保留抄录，翻面或挪纸清除过期抄录。 |
+| 漫画 S1 | [Storyteller](https://store.steampowered.com/app/1624540/Storyteller/) 把人物放入连续画格，前格的选择改变后续反应。 | 谁按铃、谁拿食物可以互换，同一位不能同时完成两件事。偷吃会让后格失去薯条，改回礼让时重算双方的动作。 |
+| 艾琳的旧址 | [Papers, Please](https://store.steampowered.com/app/239030/Papers_Please/) 对照材料核验身份资料。 | 查旧门牌变更单，结合信封便笺确定拆阅权限，读七页后向 Arthur 核实。没有新增原封交付选项。 |
+| 转递簿 H1 | [HER TREES 玩家指南，Level 0 ④ 与 1 ⑨](https://steamcommunity.com/sharedfiles/filedetails?id=3665345250) 洞孔揭示其下信息，几何对齐改变可见内容。 | 拖校核纸让开孔露字，从左往右读，直接查索引或先抄录。错格保留抄录，翻面或挪纸清除过期抄录。查验桌上的纸签保留已查到的结果。 |
 | 装订 R1 | [Cube Escape Paradox 操作记录](https://www.walkthroughking.com/text/cubeescapeparadox.aspx) 把幻灯片装到放映机、移动投影面查看新线索，剪开打字纸再移叠读取。 | 移灯看到压痕，查装订、找两半票。找到书也可先拆书套。错半票留在台面，仍要用凭单与晚场登记互证。 |
-| 相册 G1 | [Gorogoa 第一章](https://gameranx.com/features/id/133341/article/gorogoa-walkthrough-chapter-1-bowl-complete-puzzle-guide/) 将碗放到苹果下方，放大枝头，把鸟与枝条并排，改变物体能否跨格落下。 | 同一张小信过纸槽。画框错位、邻接错误、纸槽不同高就停在边缘，允许回拉。拼回另一半戳再压印。 |
+| 相册 G1 | [The Case of the Golden Idol](https://store.steampowered.com/app/1677770/The_Case_of_the_Golden_Idol/) 观察现场并组合证据推断事件。 | 书架表明地点，背注说明访谈，两个条件一起定位相袋。选错袋只提示矛盾之处，归档后拉开折稿核实原话。 |
 | 共用 | [A Little to the Left](https://store.steampowered.com/app/1629520/A_Little_To_The_Left/) 提供提示、放大与 Let It Be，允许先离开难题。 | 三层提示依次指出观察点、关系、下一步。玩家主动点“帮我一步”才替手，继续操作始终可选。退出回到邮件，保留原流程。 |
 
 ## 反馈
