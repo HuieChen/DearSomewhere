@@ -1,6 +1,6 @@
 extends SceneTree
 var host:Control
-var game:Control
+var game:Node2D
 var out:=OS.get_environment("RESPONSE_QA_OUT")
 var failures:Array[String]=[]
 var checks:=0
