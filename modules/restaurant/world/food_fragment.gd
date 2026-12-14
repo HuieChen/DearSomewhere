@@ -91,7 +91,7 @@ func _refresh_volume() -> void:
 		face.visible=i<_visible_volume.size()
 		if not face.visible:continue
 		var section:Dictionary=_visible_volume[i]
-		face.polygon=PackedVector2Array([section.a,section.b,section.b+section.down,section.a+section.down])
+		face.polygon=section.polygon
 		if _inside:
 			var dimensions:Vector2=_inside.get_size()
 			# Keep a repeated cut on the same interior, rather than putting a
@@ -102,7 +102,17 @@ func _refresh_volume() -> void:
 			var origin:Vector2=art_offset+source_rect.get_center()
 			var u0:float=clampf(.5+(section.a-origin).dot(axis)/maxf(extent,.001),0,1)
 			var u1:float=clampf(.5+(section.b-origin).dot(axis)/maxf(extent,.001),0,1)
-			face.uv=PackedVector2Array([Vector2(u0*dimensions.x,0),Vector2(u1*dimensions.x,0),Vector2(u1*dimensions.x,dimensions.y),Vector2(u0*dimensions.x,dimensions.y)])
+			var edge:Vector2=section.b-section.a
+			var denominator:float=edge.cross(section.down)
+			var texels_per_unit:float=dimensions.x/maxf(extent,.001)
+			var vertical_texels:float=minf(dimensions.y*.8,section.depth*texels_per_unit)
+			var uv:=PackedVector2Array()
+			for vertex:Vector2 in face.polygon:
+				var relative:Vector2=vertex-section.a
+				var u:float=relative.cross(section.down)/denominator
+				var v:float=edge.cross(relative)/denominator
+				uv.append(Vector2(lerpf(u0,u1,u)*dimensions.x,dimensions.y*float(_volume_profile.get("sample_row",.5))+(v-.5)*vertical_texels))
+			face.uv=uv
 			face.color=Color(.87,.85,.81,1)
 		else:
 			var cooked:float=float(_last_appearance.get("cooked",0.0))

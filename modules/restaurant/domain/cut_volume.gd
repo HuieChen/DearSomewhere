@@ -18,6 +18,8 @@ static func profile(definition:Dictionary)->Dictionary:
     elif family=="leaf":result={"depth":.025,"flesh":Color("879d53"),"inner":Color("a6ad68"),"feature":"plain"}
     elif family=="protein":result={"depth":.12,"flesh":Color("d9a497"),"inner":Color("edd0ae"),"feature":"fibres"}
     elif family in ["gel","fat"]:result={"depth":.18,"flesh":Color("e7dbb5"),"inner":Color("f1e7c8"),"feature":"plain"}
+    result["roundness"] = .12 if family in ["gel","fat"] else (.25 if family=="protein" else .5)
+    result["sample_row"] = .32 if id=="tomato" else .5
     return result
 
 static func sections(polygon:PackedVector2Array,offset:Vector2,scale:Vector2,definition:Dictionary,library:Script)->Array:
@@ -55,7 +57,13 @@ static func visible(sections:Array,rotation:float,source:Rect2,offset:Vector2,pr
         var depth:float=minf(height*(.50+.50*sqrt(maxf(0.0,1.0-rho*rho))),a.distance_to(b)*.50)
         var down:Vector2=direction*depth
         if absf((b-a).cross(down))<1.0:continue
-        result.append({"a":a,"b":b,"down":down,"depth":depth})
+        var outline:=PackedVector2Array([a,b])
+        # The cross-section returns to the original silhouette at both ends.
+        # A rectangular extrusion leaves a spur at the end of a rounded fruit.
+        for j in range(11,0,-1):
+            var u:float=float(j)/12.0
+            outline.append(a.lerp(b,u)+down*pow(maxf(0.0,sin(PI*u)),float(profile.get("roundness",.5))))
+        result.append({"a":a,"b":b,"down":down,"depth":depth,"polygon":outline})
     return result
 
 static func point(face:Dictionary,u:float,v:float)->Vector2:

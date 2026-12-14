@@ -138,14 +138,41 @@ func run()->void:
         swipe(view,center+Vector2(-240,-240),center+Vector2(-170,-240))
         await create_timer(.1).timeout
         check(board.faces.size()==1,"empty board swipe does not slice")
-        swipe(view,center+Vector2(0,-220),center+Vector2(0,220))
+        if id=="carrot":
+            var put:=InputEventMouseButton.new()
+            put.button_index=MOUSE_BUTTON_RIGHT;put.pressed=true
+            put.position=view.container.get_global_transform_with_canvas()*view.viewport.get_final_transform()*center
+            put.global_position=put.position;root.push_input(put,true)
+            await process_frame
+            put=put.duplicate();put.pressed=false;root.push_input(put,true)
+            await process_frame
+            grip=board.handle_point()
+            mouse(view,grip,true)
+            await process_frame
+            var target:Vector2=center-board._knife_pose().basis_xform(board.EDGE_CENTRE-board.GRIP)
+            mouse(view,target,false)
+        else:swipe(view,center+Vector2(0,-220),center+Vector2(0,220))
         # The immediate post-draw captures real contact, not a forced pose.
         await snap(id+"-contact")
         var axis:Vector2=(board.EDGE_TIP-board.EDGE_HEEL).rotated(board._angle).normalized()
-        check(absf(axis.dot(Vector2.UP))>.99,"knife edge points through "+id)
+        check(absf(axis.dot(Vector2.LEFT if id=="carrot" else Vector2.UP))>.99,"knife edge points through "+id)
         await create_timer(.42).timeout
         await snap(id+"-cut")
         check(board.faces.size()==2 and board._armed,"real split retains held knife "+id)
+        # A held tool may cover the fresh cut. Put it down through player input
+        # for a clear material view; do not hide or reposition it for the shot.
+        var rest:=InputEventMouseButton.new()
+        rest.button_index=MOUSE_BUTTON_RIGHT
+        rest.pressed=true
+        rest.position=view.container.get_global_transform_with_canvas()*view.viewport.get_final_transform()*center
+        rest.global_position=rest.position
+        root.push_input(rest,true)
+        await process_frame
+        rest=rest.duplicate();rest.pressed=false
+        root.push_input(rest,true)
+        await create_timer(.16).timeout
+        check(not board._armed,"put down real knife "+id)
+        await snap(id+"-section")
         var total:=0.0
         var side_area:=0.0
         for face in board.faces.values():
