@@ -197,8 +197,12 @@ func _track(point:Vector2)->void:
     # Passing straight across the pin moves the fibre, never the turn count.
     if Geometry2D.get_closest_point_to_segment(Vector2.ZERO,previous,hand).length()>=MIN_GRIP_RADIUS:
         var delta:=previous.angle_to(hand)
-        grip_turn+=delta
-        _turn(-delta)
+        # The end initially points down a little. A pull along the desk edge
+        # should take up slack, not unwind the first part of a loop.
+        var initial_tug:=unwound<.001 and absf(delta)<.14 and hand.length()-previous.length()>absf(delta)*previous.length()*1.8
+        if not initial_tug:
+            grip_turn+=delta
+            _turn(-delta)
     moving_strand=Cord.feed(Cord.fastened_path(unwound),WINDING_CENTER+hand+grip_offset,beyond_grip,grip_turn)
     queue_redraw()
 
