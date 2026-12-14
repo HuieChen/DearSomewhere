@@ -237,6 +237,13 @@ func visit(day:int,place:String,minute:int)->void:
 	await swipe(view,[pick_point,pick_point.lerp(end,.5),end])
 	await create_timer(.2).timeout
 	await snap("chosen")
+	if day==1:
+		key(KEY_ESCAPE)
+		await create_timer(.20).timeout
+		verify(game._modal_kind=="pause","basket pause")
+		key(KEY_ESCAPE)
+		await create_timer(.25).timeout
+		verify(flow.phase=="basket" and not game.modal.visible and basket.visible,"resume same basket")
 	if not verify(basket.selected.size()==1 and id in basket.selected and not basket.next.disabled,"drag enters basket"):return
 	if day==5: await click(basket.slots.get_node("tomato"),view)
 	await click(basket.next,view)
@@ -298,6 +305,7 @@ func visit(day:int,place:String,minute:int)->void:
 		await click(flow.rack.get_node("Season_oil"),view)
 		await create_timer(.8).timeout
 		verify(game.session.dish.any(func(d):return d.id=="oil"),"oil actually lands")
+		verify(w.audio.ui_dispense_mode.is_empty(),"oil sound stops")
 		await click(pan.get_node("SeasonFromPan"),view)
 	await heat(view,3)
 	verify(game.session.heating,"burner on")

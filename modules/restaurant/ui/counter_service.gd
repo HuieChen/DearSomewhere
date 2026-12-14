@@ -17,7 +17,6 @@ var pour_time := 0.0
 var pour_cooldown := 0.0
 var _order_text := ""
 var _arrival := 0.0
-var _pour_id := ""
 var _water_left := 0.0
 var _spices: Dictionary = {}
 var _pan_poses: Dictionary = {}
@@ -250,9 +249,15 @@ func pan() -> void:
 	game.board_closeup.leave()
 	phase = "pan"
 	game.pan_closeup.enter()
+	plate.disabled = not _can_plate()
+
+func _can_plate() -> bool:
+	if not game.prep.pending.is_empty() or game.prep._settling>0 or pour_cooldown>0: return false
+	return game.session.dish.any(func(d):return not d.has("liquid_state"))
 
 func dish() -> void:
-	if phase!="pan" or game.modal.visible or plate.disabled: return
+	# Multiple press and release events may reach the same display frame.
+	if phase!="pan" or game.modal.visible or not _can_plate(): return
 	_close_rack()
 	if game.session.heating: game._change_heat("off")
 	phase = "plate"
@@ -327,6 +332,7 @@ func request_close() -> bool:
 	if phase=="pan" and game.pan_closeup._last.is_finite():
 		game.pan_closeup.stop_gesture()
 		return true
+	if phase=="pan": _close_rack()
 	game._show_pause()
 	return true
 
@@ -393,7 +399,6 @@ func _pour(id:String) -> void:
 	if not is_instance_valid(portion):
 		game.pan_closeup.note("加不进去了。","No more room.")
 		return
-	_pour_id = id
 	pour_time = .37
 	pour_cooldown = .53
 	w.audio.ui_dispense_id = id
@@ -408,7 +413,7 @@ func _pour(id:String) -> void:
 	game.pan_closeup._splash = .7
 
 func water_in() -> void:
-	if phase!="pan" or _water_left>0 or game.modal.visible: return
+	if phase!="pan" or _water_left>0 or game.modal.visible or pour_cooldown>0: return
 	_close_rack()
 	var w = game.world
 	_water_left = minf(120.0,w.pan_free_ml())
@@ -428,6 +433,7 @@ func _process(delta:float) -> void:
 		_arrival -= delta
 		if _arrival<=0:
 			if phase=="next":
+				if game.session._queue.is_empty(): game.session._rebuild_queue()
 				game.session._arrive()
 				_arrive()
 			else: _order()
@@ -453,5 +459,5 @@ func _process(delta:float) -> void:
 		pour_time -= delta
 		if pour_time<=0: w.audio.ui_dispense_mode = ""
 	pour_cooldown = maxf(0,pour_cooldown-delta)
-	plate.disabled = not game.prep.pending.is_empty() or game.prep._settling>0 or pour_cooldown>0 or not game.session.dish.any(func(d):return not d.has("liquid_state"))
+	plate.disabled = not _can_plate()
 	if game.pan_closeup.has_node("PreparedPortions"): rack.hide()
