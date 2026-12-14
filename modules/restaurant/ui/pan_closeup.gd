@@ -36,7 +36,7 @@ var _steam := 0.0
 var _touched := {}
 var _tool: Texture2D
 # The rolled edge of the striped towel runs under the handle.
-const PARK := Vector2(84,201)
+const PARK := Vector2(84,215)
 const PARK_ANGLE := 1.408
 const REST_SCALE := TOOL_SCALE*.775
 const REST_PITCH := .055
@@ -178,7 +178,7 @@ func stop_gesture(released := false) -> void:
 	if _last.is_finite():
 		_return_from = _last
 		_return_angle = _carry_angle if _lifting else _turner_angle(_last)
-		_return_pitch = _carry_pitch if _lifting else _wrist_pitch
+		_return_pitch = _carry_pitch if _lifting else _working_pitch()
 		_return_roll = _carry_roll if _lifting else _wrist_roll
 		_return_scale = _carry_scale if _lifting else TOOL_SCALE
 		_return_time = RETURN_SECONDS
@@ -245,7 +245,11 @@ func _process(dt: float) -> void:
 	# A long frame must still show a pass across the food before the lift.
 	if _finish_time>0.0:
 		_finish_time = maxf(0,_finish_time-minf(dt,_finish_duration*.34))
-		if _finish_time<=0: _unpainted.clear()
+		if _finish_time<=0:
+			_unpainted.clear()
+			# The wrist may have rolled during a fast stroke's visible tail.
+			_return_pitch = _working_pitch()
+			_return_roll = _wrist_roll
 	else:
 		_return_time = maxf(0,_return_time-dt)
 	_lift_time = maxf(0.0,_lift_time-dt)
@@ -380,14 +384,18 @@ func _turner_angle(at: Vector2) -> float:
 func _head_point(cursor: Vector2) -> Vector2:
 	return CENTER+(cursor-CENTER).limit_length(RIM-HEAD_HALF.length())
 
+func _working_pitch() -> float:
+	# Use the same blade tilt through entry, contact and release.
+	return _wrist_pitch*.58
+
 func _blade_sweep(a: Vector2, b: Vector2) -> PackedVector2Array:
 	# Inset the corners to clear the rounded ends and the shoulder at
 	# the handle. Project both poses, even for a short, fast mouse flick.
 	var face := PackedVector2Array([Vector2(-.94,-.9), Vector2(.72,-.9),
 		Vector2(.97,-.6),Vector2(.97,.6),Vector2(.72,.9),Vector2(-.94,.9)])
 	for i in face.size(): face[i] *= HEAD_HALF
-	var first := Turner.turner_projection(_turner_angle(a),_wrist_pitch*.58,_wrist_roll,CAMERA_ELEVATION,1.0)
-	var last := Turner.turner_projection(_turner_angle(b),_wrist_pitch*.58,_wrist_roll,CAMERA_ELEVATION,1.0)
+	var first := Turner.turner_projection(_turner_angle(a),_working_pitch(),_wrist_roll,CAMERA_ELEVATION,1.0)
+	var last := Turner.turner_projection(_turner_angle(b),_working_pitch(),_wrist_roll,CAMERA_ELEVATION,1.0)
 	first.origin = a
 	last.origin = b
 	var swept: PackedVector2Array = first*face
@@ -460,7 +468,7 @@ func _update_carry() -> void:
 	var t := maxf(lift,reach)
 	var from_hover := _pick_height/HOVER_HEIGHT
 	_carry_angle = lerp_angle(lerpf(PARK_ANGLE-HOVER_YAW*from_hover,1.44,t),_turner_angle(_head_point(_grip_cursor)),reach)
-	_carry_pitch = lerpf(lerpf(REST_PITCH+HOVER_PITCH*from_hover,.23,t),_wrist_pitch,reach)
+	_carry_pitch = lerpf(lerpf(REST_PITCH+HOVER_PITCH*from_hover,.23,t),_working_pitch(),reach)
 	_carry_roll = lerpf(lerpf(REST_ROLL+HOVER_ROLL*from_hover,.5,t),_wrist_roll,reach)
 	# Keep the end of the handle anchored and clear the Back button even
 	# when grabbed mid-bounce. Reach full working size only over the pan.
@@ -705,7 +713,7 @@ func _paint_turner(layer: Node2D, below_food: bool) -> void:
 		_painted_head = _last if _last.is_finite() else _finish_point()
 		angle = _carry_angle if _lifting else _turner_angle(_painted_head)
 		tool_scale = _carry_scale if _lifting else TOOL_SCALE
-		pitch = _carry_pitch if _lifting else _wrist_pitch*.58
+		pitch = _carry_pitch if _lifting else _working_pitch()
 		roll = _carry_roll if _lifting else _wrist_roll
 	else:
 		_painted_head.y -= arc*45.0+hover*HOVER_HEIGHT
