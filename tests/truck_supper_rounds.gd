@@ -642,6 +642,14 @@ func serve() -> void:
 	if not require(game._modal_kind=="plating" and game.modal.visible, "click painted dish"):return
 	var all_button: Control = game.modal_body.find_child("PlateAll",true,false)
 	if not require(is_instance_valid(all_button),"plate cooked food"):return
+	if "--quick-plate" in OS.get_cmdline_user_args():
+		var fast: Button = game.modal_body.find_child("PlateServe",true,false)
+		check(fast.text==game._word("直接装盘出餐") and not w.plated,"one-action route starts with the empty dish")
+		await press_control(kitchen_view,fast)
+		await pause(.78)
+		await capture_pan("15-served")
+		check(game.session.served==1 and game._modal_kind=="dish_showcase","one action plates, photographs and serves")
+		return
 	if variant_id in [0,3]:
 		if not await hit_action(kitchen_view,"汤碗"):return
 		if not await hit_action(kitchen_view,"从锅盛汤（100 ml）"):return

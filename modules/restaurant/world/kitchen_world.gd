@@ -303,10 +303,12 @@ func _ready() -> void :
 	floating.name = "FloatingTools"
 	floating.world = self
 	add_child(floating)
-	var plate_ink: = preload("res://modules/restaurant/world/plate_sauce.gd").new()
-	plate_ink.world = self
-	plate_ink.z_index = 5
-	add_child(plate_ink)
+	for underneath in [true, false]:
+		var plate_ink := preload("res://modules/restaurant/world/plate_sauce.gd").new()
+		plate_ink.world = self
+		plate_ink.under_food = underneath
+		plate_ink.z_index = 4 if underneath else 7
+		add_child(plate_ink)
 	var inspector = preload("res://modules/restaurant/world/physics_inspector.gd").new()
 	inspector.world = self
 	add_child(inspector)
@@ -1691,7 +1693,7 @@ func _update_plated_flag() -> void :
 func set_cooking(value: bool) -> void :
 	if value and is_instance_valid(material_play) and material_play.power_out: value = false
 	if cooking != value and is_instance_valid(audio) and controls_enabled:
-		if value: audio.play_effect("ignite")
+		if value: audio.play_burner_ignition(heat_level)
 		elif not audio.truck_mix: audio.play_effect("tap")
 	cooking = value
 

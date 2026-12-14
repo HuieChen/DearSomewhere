@@ -817,6 +817,9 @@ func mount(spread_arrival:bool=false)->void:
         if current.get("speaker","")=="周晓六":
             _add_xiaoliu_bubble(target)
     else:
+        # This is a location cue without a portrait. Its hit area must travel
+        # with the icon, above the lane where the courier and neighbours walk.
+        target.position.y=850.0-maxf(AuthoredCast.NEIGHBOUR_WORLD_HEIGHT,AuthoredCast.COURIER_WORLD_HEIGHT)-target.size.y-12.0
         var icon:=TextureRect.new()
         icon.texture=preload("res://scripts/rebuild/authored_dialogue_art.gd").texture("cat_bubble.png")
         icon.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
@@ -1032,8 +1035,9 @@ func _mount_supplied_actor()->void:
 func _add_xiaoliu_bubble(hit:Button)->void:
     var cue:TextureButton=host._new_dialogue_bubble(host._tr("和周晓六说话","Talk to Xiaoliu"))
     cue.name="XiaoliuConversation"
-    UI.place(cue,hit,Rect2(hit.size.x*.62,-40,104,69))
+    UI.place(cue,hit,Rect2(hit.size.x*.62,0,104,69))
     cue.scale=Vector2(.72,.72)
+    cue.position.y=-cue.size.y*cue.scale.y-12.0
     cue.pressed.connect(hit.pressed.emit)
 
 func interact_here()->bool:

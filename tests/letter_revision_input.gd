@@ -76,7 +76,8 @@ func run()->void:
     await click("ForSomeone")
     var address:=node("LetterAddressee") as LineEdit
     var message:="The sea was calm this morning.\nI came home the long way.\n\nAnne" if en else "今早的海面很平静。\n回来的时候，我绕了远路。\n\n安妮"
-    if "--empty" not in OS.get_cmdline_user_args():
+    var blank_letter:bool="--empty" in OS.get_cmdline_user_args()
+    if not blank_letter:
         commit_characters("木".repeat(81))
         await settle(.11)
         verify(address.text.length()==81 and node("CampaignFinish").disabled,"overlong address remains editable")
@@ -96,7 +97,13 @@ func run()->void:
         verify(not node("CampaignFinish").disabled and editor.text.length()==2000,"deleting one character allows 2000")
         editor.clear()
         editor.insert_text_at_caret(message)
-        await settle(.83)
+        # The 800 ms timer starts an asynchronous write. Wait for this exact
+        # draft to be acknowledged before opening a second reader on the slot.
+        var deadline:=Time.get_ticks_msec()+4000
+        while j.work("somewhere").get("answer",{}).get("text","")!=message and Time.get_ticks_msec()<deadline:
+            await process_frame
+        verify(j.work("somewhere").get("answer",{}).get("text","")==message,"latest draft checkpoint acknowledged")
+        print("DRAFT_ACK_MS ",Time.get_ticks_msec()-(deadline-4000))
         verify(saved.load_journey() and saved.work("somewhere").get("answer",{}).get("text","")==message,"local draft reload")
         await click("ForMyself")
         await click("ForSomeone")
@@ -296,11 +303,11 @@ func run()->void:
     if not skip:verify(saw_origins,"production note before the final fade")
     if not skip:verify(seen.has("title") and seen.size()==(39 if en else 34) and cuts.size()==29 and final_line and air and open_book,"all subtitle cards and title")
     var filed:Dictionary=saved.state.events.somewhere.choices["0"]
-    verify(filed.get("text","@")==("" if skip else message),"exact body on disk")
+    verify(filed.get("text","@")==("" if blank_letter else message),"exact body on disk")
     if "--myself" in OS.get_cmdline_user_args():
         verify(filed.get("self_addressed",false) and filed.get("address","@")=="","private alternate address not retained")
     else:
-        verify(filed.get("recipient","@")==("" if skip else ("Dear Lin," if en else "小林，")),"address exactly as written")
+        verify(filed.get("recipient","@")==("" if blank_letter else ("Dear Lin," if en else "小林，")),"address exactly as written")
     if skip:
         var preserved:Dictionary=saved.state.events.somewhere.choices.duplicate(true)
         await key(KEY_ESCAPE)

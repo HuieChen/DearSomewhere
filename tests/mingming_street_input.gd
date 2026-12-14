@@ -30,7 +30,8 @@ func _check_stop(where: Vector2, label: String) -> void:
     var rect: Rect2 = ming.portrait.get_rect()
     verify((rect.position + rect.size * Vector2(.5, 1)).is_equal_approx(where), label + " grounded")
     verify(rect.is_equal_approx(ming.get_node("TalkToChef").get_rect()), label + " hit area")
-    verify(ming.bubble.position.is_equal_approx(Vector2(rect.end.x + 12, rect.position.y + 18)), label + " speech bubble")
+    var speech:Rect2=ming.bubble.get_rect()
+    verify(speech.end.y<=rect.position.y-12 and speech.position.x>=rect.get_center().x and speech.position.x<=rect.end.x, label + " speech bubble clears the head")
 
 func _measure() -> void:
     var original := _pose()
