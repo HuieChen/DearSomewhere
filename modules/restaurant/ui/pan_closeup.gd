@@ -120,7 +120,7 @@ func _ready() -> void:
 
 func enter() -> void:
 	var w = game.world
-	if visible or not w.controls_enabled or game.modal.visible or not w.pan.on_stove() or w.plated: return
+	if visible or (not w.controls_enabled and not is_instance_valid(game.service)) or game.modal.visible or not w.pan.on_stove() or w.plated: return
 	if w._knife_held or is_instance_valid(w._held) or w.has_active_utensil() or w.lid.active or w.plate.active or w.pan.faucet_dragging: return
 	if not w.lid.parked:
 		game._notify("Lift the lid first." if english else "先把锅盖放回架子上。")
@@ -140,7 +140,7 @@ func enter() -> void:
 	# whole tool and group the three cooking actions on the wood below it.
 	for i in 3:
 		var action := get_node_or_null(["SeasonFromPan","AddPrep","SwapView"][i]) as Button
-		if action: action.position = Vector2(43,569+i*67)
+		if action and not is_instance_valid(game.service): action.position = Vector2(43,569+i*67)
 	_leaving = false
 	_tip_for = 0
 	w.set_controls_enabled(false,true)
@@ -197,6 +197,9 @@ func stop_gesture(released := false) -> void:
 
 func leave(immediate := false) -> void:
 	if not visible or (_leaving and not immediate): return
+	if not immediate and is_instance_valid(game.service):
+		game.service.board()
+		return
 	_leaving = true
 	stop_gesture()
 	if _transition: _transition.kill()
@@ -225,7 +228,7 @@ func _finish() -> void:
 	pieces.clear()
 	_leaving = false
 	game.world.set_meta("closeup_live",false)
-	game.world.set_controls_enabled(not game.modal.visible)
+	game.world.set_controls_enabled(not game.modal.visible and not is_instance_valid(game.service))
 	game._update_hud()
 
 func _notification(what: int) -> void:

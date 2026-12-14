@@ -948,6 +948,21 @@ func set_controls_enabled(value: bool, browsing_stock := false) -> void :
 func spawn_ingredient(definition: Dictionary) -> bool:
 	if is_instance_valid(_held) or _knife_held or has_active_utensil() or pan.active or _foods.get_child_count() >= 64:
 		return false
+	var body := _make_stock_item(definition)
+	body.global_position = hand_pointer()
+	_pickup(body)
+	return true
+
+func make_rack_bottle(definition: Dictionary) -> RigidBody2D:
+	if get_dispense_mode(definition).is_empty() or not backdrop_context.get("counter_service",false): return null
+	var body := _make_stock_item(definition)
+	body.freeze = true
+	body.visible = false
+	body.collision_layer = 0
+	body.collision_mask = 0
+	return body
+
+func _make_stock_item(definition: Dictionary) -> RigidBody2D:
 	var body: = preload("res://modules/restaurant/world/food_body.gd").new()
 	body.mass = clampf(float(definition.get("mass", 0.15)), 0.01, 3.0)
 	body.collision_layer = 16
@@ -984,9 +999,7 @@ func spawn_ingredient(definition: Dictionary) -> bool:
 	body.add_child(collision)
 	_foods.add_child(body)
 	_make_food_visual(body, definition)
-	body.global_position = hand_pointer()
-	_pickup(body)
-	return true
+	return body
 
 func _make_food_visual(body: RigidBody2D, definition: Dictionary) -> void :
 	if _food_art:
@@ -2083,34 +2096,42 @@ func _pan_capacity_used() -> int:
 			count += 1
 	return count
 
-func _dispense_seasoning(requested_ml: float = -1.0) -> RigidBody2D:
+func _dispense_seasoning(requested_ml: float = -1.0, rack_bottle: RigidBody2D = null) -> RigidBody2D:
 	if lid.covered:
 		_stop_squeezing()
 		interaction.emit("notice", "先揭开锅盖，再加入调味料。")
 		return null
-	if not _held_is_sauce_bottle() or not controls_enabled:
+	var overhead := is_instance_valid(rack_bottle)
+	if overhead:
+		if not backdrop_context.get("counter_service",false) or not rack_bottle.get_meta("is_container",false) or rack_bottle.get_parent()!=_foods: return null
+		if not get_meta("closeup_live",false) or not pan.on_stove() or not simulation_running: return null
+		requested_ml = minf(pan_free_ml(),requested_ml)
+		if requested_ml<=.001: return null
+	elif not _held_is_sauce_bottle() or not controls_enabled:
 		return null
+	var bottle := rack_bottle if overhead else _held
 	if is_zero_approx(requested_ml): return null
 	if _foods.get_child_count() >= 64:
 		_stop_squeezing()
 		interaction.emit("notice", "台面太满了，先清理一些食材。")
 		return null
-	var definition: Dictionary = _held.get_meta("definition", {}).duplicate(true)
+	var definition: Dictionary = bottle.get_meta("definition", {}).duplicate(true)
 	var id: = str(definition.get("id", "ketchup"))
 	var mode: = get_dispense_mode(definition)
 	var default_ml: = maxf(0.2, float(definition.get("dispense_mass", 0.035)) * 1000.0)
 	var volume_ml: = default_ml if requested_ml < 0.0 else requested_ml
-	var remaining_ml: = float(_held.get_meta("remaining_ml", definition.get("container_ml", 240.0)))
+	var remaining_ml: = float(bottle.get_meta("remaining_ml", definition.get("container_ml", 240.0)))
 	volume_ml = minf(volume_ml, remaining_ml)
 	if volume_ml <= 0.001:
 		_stop_squeezing()
 		interaction.emit("notice", "%s已经挤空了。" % definition.get("name", "容器"))
 		return null
-	_held.set_meta("remaining_ml", maxf(0.0, remaining_ml - volume_ml))
-	_held.refresh_response()
-	var source_uid: = str(_held.get_meta("instance_uid", id + "_container"))
+	bottle.set_meta("remaining_ml", maxf(0.0, remaining_ml - volume_ml))
+	bottle.refresh_response()
+	var source_uid: = str(bottle.get_meta("instance_uid", id + "_container"))
 	var liquid_state: = SauceState.make_batch(definition, volume_ml, source_uid, squeeze_pressure)
-	var burner_pour := _aim_at_burner(to_local(_nozzle_world_position()))
+	var nozzle:Vector2 = to_global(pan.point(Vector2(810,534))) if overhead else _nozzle_world_position()
+	var burner_pour := not overhead and _aim_at_burner(to_local(nozzle))
 	var excess := maxf(0.0, volume_ml - pan_free_ml()) if not burner_pour else 0.0
 	var spill: RigidBody2D
 	if excess > 0.001:
@@ -2125,7 +2146,7 @@ func _dispense_seasoning(requested_ml: float = -1.0) -> RigidBody2D:
 	for existing in _foods.get_children():
 		if not burner_pour and not existing.get_meta("burner_pour",false) and not existing.is_queued_for_deletion() and existing.get_meta("dispensed", false) and not existing.get_meta("overflow", false) and not existing.get_meta("rejected", false) and not existing.get_meta("plated", false) and existing.get_meta("id", "") == id and (existing.get_meta("enrolled", false) or existing.get_meta("container_location", "") == "air"): matching.append(existing)
 	if matching.size() >= 6:
-		matching.sort_custom(func(a, b): return absf(a.position.x - _nozzle_world_position().x) < absf(b.position.x - _nozzle_world_position().x))
+		matching.sort_custom(func(a, b): return absf(a.position.x - nozzle.x) < absf(b.position.x - nozzle.x))
 		var target: RigidBody2D = matching[0]
 		target.visible=true
 		target.collision_layer=32
@@ -2182,7 +2203,7 @@ func _dispense_seasoning(requested_ml: float = -1.0) -> RigidBody2D:
 	sauce.liquid_state = liquid_state
 	body.add_child(sauce)
 	_foods.add_child(body)
-	body.global_position = _nozzle_world_position() if burner_pour else Vector2(clampf(_nozzle_world_position().x, 735 + pan.offset.x, 886 + pan.offset.x), minf(_nozzle_world_position().y, 554 + pan.offset.y))
+	body.global_position = nozzle if burner_pour or overhead else Vector2(clampf(nozzle.x, 735 + pan.offset.x, 886 + pan.offset.x), minf(nozzle.y, 554 + pan.offset.y))
 	body.linear_velocity = Vector2(0, 100)
 	focus_changed.emit(str(definition.get("name", "调料")), "剩余 %.0f ml · P 开始/停止出料" % maxf(0.0, remaining_ml-volume_ml))
 	return body

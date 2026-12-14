@@ -67,6 +67,10 @@ func ready_pan() -> bool:
 	return false
 
 func switch_view() -> void:
+	if is_instance_valid(game.service):
+		if game.pan_closeup.visible: game.service.board()
+		else: game.service.pan()
+		return
 	if game.pan_closeup.visible:
 		game.pan_closeup.leave(true)
 		game._look_at_board()
@@ -93,7 +97,8 @@ func choose(parent:Control) -> void:
 	var groups := batches()
 	if groups.is_empty():
 		if game.pan_closeup.visible: switch_view()
-		game.board_closeup.note("案板上还没菜，点「取食材」挑一样。","Choose Ingredients to start.")
+		if is_instance_valid(game.service): game.service.shop()
+		else: game.board_closeup.note("案板上还没菜，点「取食材」挑一样。","Choose Ingredients to start.")
 		return
 	if not ready_pan(): return
 	if groups.size()==1:
@@ -107,7 +112,7 @@ func choose(parent:Control) -> void:
 	_menu.add_child(column)
 	_menu.name = "PreparedPortions"
 	if parent==game.pan_closeup:
-		_menu.position = Vector2(1210,108)
+		_menu.position = Vector2(1210,176 if is_instance_valid(game.service) else 108)
 		_menu.size.y = minf(249,_menu.size.y)
 	else: _menu.position = Vector2(36,315)
 	parent.add_child(_menu)
@@ -129,7 +134,7 @@ func _send(batch:Array) -> void:
 	var volume:float = game.world.pan_free_ml()
 	for item in batch:
 		if not available(item): cancel(); return
-		if game.world._is_whole_egg(item):
+		if game.world._is_whole_egg(item) and not is_instance_valid(game.service):
 			_message("回台面，拿鸡蛋在锅沿磕开。","Crack egg first.")
 			return
 		known[item.get_meta("batch_uid")] = true
@@ -210,6 +215,16 @@ func _process(dt:float) -> void:
 		pending.pop_front()
 		return
 	var piece:RigidBody2D = pending.front()
+	if is_instance_valid(game.service) and w._is_whole_egg(piece):
+		pending.pop_front()
+		piece.stop_board_settle()
+		w._pickup(piece)
+		w.audio.play_effect("egg_crack")
+		w._crack_egg(w.pan.point(Vector2(810,543)))
+		_last_drop = piece
+		_gap = .46
+		_settling = .62
+		return
 	var landing := _landing(piece)
 	if not landing.is_finite():
 		if _gap>-.7: return
