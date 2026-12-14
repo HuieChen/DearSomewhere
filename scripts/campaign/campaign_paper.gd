@@ -937,6 +937,8 @@ func _inspection() -> void:
             _persist())
         if work.mode=="flap":
             work.paper_moved.connect(func():sound.play("paper"))
+        elif work.mode=="pieces":
+            work.fragment_contact.connect(func(cue_name:String):sound.play(cue_name))
         work.restored.connect(func():
             if work.mode=="flap":answer.exterior=work.progress.duplicate(true)
             answer.exterior_restored=true
