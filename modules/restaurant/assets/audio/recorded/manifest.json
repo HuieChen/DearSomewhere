@@ -1446,5 +1446,19 @@
       "pcm_sha256": "ea3b2dc6fdd713c0b41fbceb8b4e28d9988b21ebe77351626bde3382bba84114",
       "sha256": "744d43f658809dcc682b4fc2d559e567fb9477300be0bbe42f256efb0af2e358"
     }
+  ],
+  "frying_derivatives": [
+    {
+      "file": "res://modules/restaurant/assets/audio/recorded/fry_oil_pan.wav",
+      "derived_from": ["fry_vegetable_01.wav", "fry_meat_01.wav", "fry_egg_01.wav"],
+      "source_ids": [464301, 547519, 170416],
+      "license": "CC0-1.0",
+      "edit": "Recorded vegetable bed with oil transients from egg and sausage recordings, 240 ms equal-power loop crossfade",
+      "frames": 248724,
+      "sample_rate": 44100,
+      "channels": 1,
+      "loop": true,
+      "sha256": "74fb06a5e866a18842702e7b24ee8152e5a2d9ad7a32d1f63e48888b6bc87718"
+    }
   ]
 }

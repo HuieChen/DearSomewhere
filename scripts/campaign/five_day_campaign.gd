@@ -19,7 +19,7 @@ const NAMES={"post_office":"邮局工作桌","community_center":"社区中心","
 const FAMILIES={"grocery":"community","statue":"coastal","bus_stop":"residential","community_center":"community","food_truck":"community","market":"community","residential":"residential","lookout":"residential","chess_stall":"postal","bookstore":"postal","tarot_shop":"coastal","record_store":"coastal"}
 const ShopHours = preload("res://scripts/campaign/shop_hours.gd")
 const ACTORS={"community":"cici","chef":"咸鱼","record_clerk":"Xanni","bookseller":"Maya","lookout":"Rae","FoodTruckGuest":"尘缘","TarotGuest":"夏透明","Siri":"Siri","Naonao":"闹闹","grocer":"冥冥","guitarist":"Theo","resident":"Arthur","BEETMAN":"BEETMAN"}
-const EN_SPEAKERS={"周晓六":"Xiaoliu","咸鱼":"Xianyu","尘缘":"Chenyuan","夏透明":"Xia Touming","宇星晴":"Yu Xingqing","冥冥":"Mingming","闹闹":"Naonao","巫巫":"cici","邻居":"Neighbor","小孩":"Child","Arthur":"Arthur","Mossner":"Mossner","Maya":"Maya","Rae":"Rae","Xanni":"Xanni","Theo":"Theo","BEETMAN":"BEETMAN","Anne":"Anne","cici":"cici","吉他手":"Guitarist","小浣熊":"Raccoon","海鸥":"Gull"}
+const EN_SPEAKERS={"周晓六":"Saturday","咸鱼":"Xianyu","尘缘":"Chenyuan","夏透明":"Xia Touming","宇星晴":"Yu Xingqing","冥冥":"Mingming","闹闹":"Naonao","巫巫":"cici","邻居":"Neighbor","小孩":"Child","Arthur":"Arthur","Mossner":"Mossner","Maya":"Maya","Rae":"Rae","Xanni":"Xanni","Theo":"Theo","BEETMAN":"BEETMAN","Anne":"Anne","cici":"cici","吉他手":"Guitarist","小浣熊":"Raccoon","海鸥":"Gull"}
 const LETTER_REFERRALS := {
     "blank:1": {
         "Maya":["那趟车周三总晚几分钟。有人每回还书都捧着一杯奶茶，杯子一搁下我就得拿抹布。","That Wednesday bus is always late. One regular brings milk tea when she returns her books. I keep a cloth handy."],
@@ -817,6 +817,9 @@ func mount(spread_arrival:bool=false)->void:
         if current.get("speaker","")=="周晓六":
             _add_xiaoliu_bubble(target)
     else:
+        # This is a location cue without a portrait. Its hit area must travel
+        # with the icon, above the lane where the courier and neighbours walk.
+        target.position.y=850.0-maxf(AuthoredCast.NEIGHBOUR_WORLD_HEIGHT,AuthoredCast.COURIER_WORLD_HEIGHT)-target.size.y-12.0
         var icon:=TextureRect.new()
         icon.texture=preload("res://scripts/rebuild/authored_dialogue_art.gd").texture("cat_bubble.png")
         icon.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
@@ -953,8 +956,8 @@ func refresh_stage_language()->void:
         var hit:BaseButton=supplied_actor.get_node_or_null("XiaoliuAtWork")
         if hit==null:hit=target
         if is_instance_valid(hit) and hit.has_node("XiaoliuConversation"):
-            hit.get_node("XiaoliuConversation").accessibility_name=host._tr("和周晓六说话","Talk to Xiaoliu")
-            if hit.name=="XiaoliuAtWork":hit.accessibility_name=host._tr("周晓六","Xiaoliu")
+            hit.get_node("XiaoliuConversation").accessibility_name=host._tr("和周晓六说话","Talk to Saturday")
+            if hit.name=="XiaoliuAtWork":hit.accessibility_name=host._tr("周晓六","Saturday")
     if is_instance_valid(target) and active():
         var step:Dictionary=journey.current_step()
         if not step.is_empty():
@@ -1013,7 +1016,7 @@ func _mount_supplied_actor()->void:
     if visiting_xiaoliu:
         var talk := DailyDesk.bare(Button.new())
         talk.name="XiaoliuAtWork"
-        talk.accessibility_name=host._tr("周晓六","Xiaoliu")
+        talk.accessibility_name=host._tr("周晓六","Saturday")
         talk.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
         UI.place(talk,supplied_actor,Rect2(Vector2.ZERO,supplied_actor.size))
         _add_xiaoliu_bubble(talk)
@@ -1030,10 +1033,11 @@ func _mount_supplied_actor()->void:
                 _start_conversation({"speaker":"周晓六","ambient":true,"turns":turns})))
 
 func _add_xiaoliu_bubble(hit:Button)->void:
-    var cue:TextureButton=host._new_dialogue_bubble(host._tr("和周晓六说话","Talk to Xiaoliu"))
+    var cue:TextureButton=host._new_dialogue_bubble(host._tr("和周晓六说话","Talk to Saturday"))
     cue.name="XiaoliuConversation"
-    UI.place(cue,hit,Rect2(hit.size.x*.62,-40,104,69))
+    UI.place(cue,hit,Rect2(hit.size.x*.62,0,104,69))
     cue.scale=Vector2(.72,.72)
+    cue.position.y=-cue.size.y*cue.scale.y-12.0
     cue.pressed.connect(hit.pressed.emit)
 
 func interact_here()->bool:
@@ -1745,10 +1749,10 @@ func map_letter_note()->String:
         "recipe:2":return host._tr("菜买齐了。回餐车，咸鱼看火，我来切。","Got the vegetables. Back at the truck, Xianyu will mind the heat while I chop.")
         "radio:3":return host._tr("Arthur 的收音机取到了。他还在树下的棋摊。","I have Arthur’s radio. He’s at the chess table under the tree.")
         "dog_gift:4":return host._tr("回社区中心，把寄件号报给 cici。","Take the tracking number to the community centre so Cici can write it down for Star South.")
-        "cover_letter:3":return host._tr("晓六读过这份了。带回邮局，把她点头的那一稿寄走。","Xiaoliu has read this draft. Take the copy she chose to the post office and send it.")
+        "cover_letter:3":return host._tr("晓六读过这份了。带回邮局，把她点头的那一稿寄走。","Saturday has read this draft. Take the copy she chose to the post office and send it.")
         "performance:0":return host._tr("Rae 昨天答应带录音来。去观景台找她。","Rae said yesterday she’d bring the recording. Meet her at the lookout.")
         "offer:0":return host._tr("红色广告单右下角有小字。回邮局拿放大镜看看，再收进邮袋。","There’s fine print at the bottom right of the red flyer. Check it with the lens at the post office before packing it.")
-        "portfolio:1":return host._tr("回邮局，把晓六的求职材料平放进同一个盒子。","Back at the post office, pack Xiaoliu’s application materials flat in the same box.")
+        "portfolio:1":return host._tr("回邮局，把晓六的求职材料平放进同一个盒子。","Back at the post office, pack Saturday’s application materials flat in the same box.")
         "maya_truth:1":return host._tr("Jo 的信读完了。Maya 说，回书店就把那两份稿子摊给我看。","I’ve read Jo’s letter. Maya said she’d lay out both copies when I came back to the bookshop.")
         "maya_truth:letter":
             return host._tr("Maya 说可以读。外婆的信在邮局书桌上。","Maya said I could read it. Grandma’s letter is on the post office desk.")
@@ -1778,7 +1782,7 @@ func map_letter_note()->String:
     if current.place=="post_office" and not at("post_office") and str(current.kind) not in ["talk","write"]:
         return host._tr("带回邮局书桌 · %s","Post office desk · %s") % host._tr(str(current.title),str(current.title_en))
     match journey.token():
-        "portfolio:0":return host._tr("去海阶居民楼找周晓六，问问她想把哪几页作品寄出去。","Find Xiaoliu at the Sea Steps flats and ask which pages she wants to send.")
+        "portfolio:0":return host._tr("去海阶居民楼找周晓六，问问她想把哪几页作品寄出去。","Find Saturday at the Sea Steps flats and ask which pages she wants to send.")
         "xanni:0":return host._tr("今天的走访还剩唱片店。","The record shop is still on today’s round.")
         "music_found:0":
             if at("chess_stall"):return host._tr("棋摊旁边，地上落着一张对折的卡片。","There’s a folded card on the ground beside the chess table.")
@@ -1789,7 +1793,7 @@ func map_letter_note()->String:
         "maya_fracture:0","maya_truth:0","maya_private:0":return host._tr("到书店找 Maya。","Call on Maya at the bookshop.")
         "radio:0":return host._tr("树下棋摊也在今天的路线上。","The chess corner is on today’s round.")
         "dog_gift:0":return host._tr("早班先去社区中心，看看南星。","Check on Star South at the community centre.")
-        "cover_letter:0":return host._tr("去居民楼看看周晓六的求职信。","Check on Xiaoliu’s application at the residences.")
+        "cover_letter:0":return host._tr("去居民楼看看周晓六的求职信。","Check on Saturday’s application at the residences.")
     return ""
 
 func _mount_card_table_note()->void:
@@ -2510,7 +2514,7 @@ func _short_task(full:String)->String:
         "mayor:4":return host._tr("带骨头回社区中心","Community centre\nBring the bone")
         "theo:0","theo:3":return host._tr("唱片店找 Theo","Record shop\nMeet Theo")
         "radio:0","radio:3":return host._tr("去树下的棋摊","Visit the chess table")
-        "portfolio:0","cover_letter:0":return host._tr("居民楼找周晓六","Sea Steps flats\nMeet Xiaoliu")
+        "portfolio:0","cover_letter:0":return host._tr("居民楼找周晓六","Sea Steps flats\nMeet Saturday")
         "tarot_damage:0":return host._tr("塔罗店验包裹","Tarot shop\nCheck the parcel")
         "maya_fracture:0","maya_truth:0","maya_private:0":return host._tr("书店找 Maya","Bookshop\nMeet Maya")
         "performance:0":return host._tr("观景台找 Rae","Lookout\nMeet Rae")

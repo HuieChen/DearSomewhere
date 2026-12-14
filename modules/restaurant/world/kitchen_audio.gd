@@ -16,8 +16,30 @@ const TRUCK_FOLEY := {
 const TRUCK_FOLEY_LEVELS := {"shelf_open": -17.0, "shelf_close": -11.0, "fridge_open": -17.0, "fridge_close": -21.0, "pan": -10.0, "knife_lift": -21.0, "knife_rest": -17.0, "board_contact": -15.0}
 const TRUCK_EFFECT_TRIM := {"drop_water": -8.0, "serve": -7.0, "bell": -3.0, "ignite": -3.0, "tap": -3.0}
 # Skip the quiet lead-in so contact sounds coincide with the hands-on action.
-const TRUCK_CUE_START := {"shelf_open": .075, "serve": .065}
-const TRUCK_LOOP_TRIM := {"flame":-5.0, "water":-4.0, "sizzle":-5.0, "boil":-3.0, "runoff":-4.0, "sauce":-3.0}
+const TRUCK_CUE_START := {
+	"shelf_open": .075, "serve": .065, "chop_hard": .065, "chop_soft": .025,
+	"drop": .075, "stir_wet": .155
+}
+# First component is the pour / shake, second is the impact. They use
+# separate recordings; coarse powders, oil and sauces keep their own banks.
+const DISPENSE_TONES := {
+	"oil":Vector2(.96,.92), "sesame_oil":Vector2(1.23,1.19),
+	"vinegar":Vector2(.90,1.20), "soy_sauce":Vector2(1.13,1.07),
+	"salt":Vector2(1.08,1.22), "pepper":Vector2(.91,.88), "sugar":Vector2(.89,1.01),
+	"cumin":Vector2(1.21,.96), "curry":Vector2(.82,.86),
+	"mustard":Vector2(1.12,1.05), "chili_sauce":Vector2(1.02,1.18),
+	"ketchup":Vector2(.94,.93), "mayonnaise":Vector2(.85,.79),
+	"milk":Vector2(1.04,.98), "honey":Vector2(.78,.73), "yogurt":Vector2(.85,.82),
+	"tea":Vector2(1.19,1.13), "perfume":Vector2(1.31,1.26),
+	"toothpaste":Vector2(.72,.84), "sea_beans":Vector2(.97,.75), "star_salt":Vector2(1.29,1.25)
+}
+const TRUCK_LOOP_TRIM := {"water":-4.0, "sizzle":-5.0, "boil":-3.0, "runoff":-4.0, "sauce":-3.0}
+# The raw gas bed is about -33 dBFS RMS before player gain. Calibrate the
+# three detents against that recording, independently of food sizzle.
+const BURNER_MIX := {"low":Vector2(-2.0,.92), "medium":Vector2(4.0,1.0), "high":Vector2(9.0,1.12)}
+# Three individual clicks in the recorded take. The first useful clicks are
+# well past its silent lead-in. Cut each before the next click in the file.
+const IGNITION_TAKES := {"low":Vector3(1.62,1.08,-15.0), "medium":Vector3(1.82,1.0,-12.0), "high":Vector3(2.035,.95,-10.0)}
 var truck_mix := false
 const OILS := ["oil", "butter", "olive_oil", "sesame_oil"]
 const LID_LEVELS := {"lid_tick": -27.0, "lid_close": -20.0, "lid_pop": -13.0, "lid_land": -18.0, "lid_rebound": -23.0, "steam_release": -20.0}
@@ -38,6 +60,7 @@ var _last_variant: Dictionary = {}
 var _samples: Dictionary = {}
 var _retiring_playbacks: Array[WeakRef] = []
 var _rng := RandomNumberGenerator.new()
+var _ignition_tail: Tween
 
 func _ready() -> void:
 	_rng.randomize()
@@ -79,7 +102,17 @@ func _ready() -> void:
 		add_child(player)
 		effects[id] = player
 
+const FRYING_OIL := "res://modules/restaurant/assets/audio/recorded/fry_oil_pan.wav"
+var last_landing := ""
+
 func _stream(group: String, looping: bool = false) -> AudioStreamWAV:
+	if group=="pan_oil":
+		if not _samples.has(FRYING_OIL):
+			var clip:AudioStreamWAV = AudioStreamWAV.load_from_buffer(FileAccess.get_file_as_bytes(FRYING_OIL)) if FileAccess.file_exists(FRYING_OIL) else load(FRYING_OIL)
+			clip.loop_mode = AudioStreamWAV.LOOP_FORWARD
+			clip.loop_end = roundi(clip.get_length()*clip.mix_rate)
+			_samples[FRYING_OIL] = clip
+		return _samples[FRYING_OIL]
 	var variants: Array = banks.get(group, [])
 	if variants.is_empty():
 		push_error("Missing recorded audio bank: " + group)
@@ -146,7 +179,7 @@ func _cooking_bed(world: Node2D) -> Dictionary:
 	if egg_mass > 0 and egg_mass >= maxf(meat_mass, wet_mass): return {"profile":"fry_egg", "strength":frying}
 	if meat_mass > 0 and meat_mass >= wet_mass: return {"profile":"fry_meat", "strength":frying}
 	var profile := "fry_vegetable" if wet_mass > 0 or oil >= 1.0 else ""
-	return {"profile":profile, "strength":frying}
+	return {"profile":profile, "strength":frying,"oil_ml":oil}
 
 func _dispense_bank(mode: String, ingredient_id: String) -> String:
 	if mode == "pour" and ingredient_id in OILS: return "pour_oil"
@@ -175,24 +208,36 @@ func update_kitchen(world: Node2D) -> void:
 				if player.volume_db <= -59.0: player.stop()
 			continue
 		var group: String = profile if id in ["sizzle", "sauce"] else ("water" if id == "runoff" else str(id))
+		if truck_mix and id=="sizzle" and float(bed.get("oil_ml",0.0))>.15: group = "pan_oil"
 		if id in ["squeeze", "pour", "powder"]:
-			group = _dispense_bank(id, ui_dispense_id if ui_active else ingredient_id)
+			var bottle:String = ui_dispense_id if ui_active else ingredient_id
+			group = _dispense_bank(id, bottle)
+			if truck_mix:
+				player.pitch_scale = DISPENSE_TONES.get(bottle,Vector2.ONE).x
 			var pressure: float = ui_pressure if ui_active else world.squeeze_pressure
 			player.volume_db = LOOPS[id] + lerpf(-9.0, 0.0, pressure)
 		elif id == "runoff": player.volume_db = LOOPS[id] + linear_to_db(clampf(maxf(world.pan.outflow_ml_s,world.pan.runoff.recent_rate)/280.0,0.02,1.0))
 		elif id == "water": player.volume_db = LOOPS[id] + lerpf(-8.0, 0.0, world.pan.faucet_amount)
 		elif id == "flame":
-			# The same gas recording continues across detents. Low heat has a
-			# quieter gas bed; moving the knob never restarts that recording.
-			var power: float = clampf(world.burner_watts()/2600.0,0.0,1.0)
-			player.volume_db = LOOPS[id] + lerpf(-7.0,0.0,power) + world.material_play.fire * 5.0
+			if truck_mix:
+				var voice: Vector2 = BURNER_MIX.get(world.heat_level, BURNER_MIX.medium) if world.cooking else Vector2(-8.0,.85)
+				var dt := world.get_process_delta_time()
+				player.volume_db = move_toward(player.volume_db, voice.x + clampf(world.material_play.fire,0.0,1.0)*1.5, dt * 124.0) if player.playing else voice.x - 7.0
+				player.pitch_scale = move_toward(player.pitch_scale, voice.y, dt * 1.4) if player.playing else voice.y
+			else:
+				var power: float = clampf(world.burner_watts()/2600.0,0.0,1.0)
+				player.volume_db = LOOPS[id] + lerpf(-7.0,0.0,power) + world.material_play.fire * 5.0
 		else:
 			var level := float(LOOPS[id]) + lerpf(-14.0 if id == "boil" else -12.0, 0.0, bed.strength)
+			if group=="pan_oil":
+				level -= 1.8
+				player.pitch_scale = lerpf(.92,1.04,float(bed.strength))
+			elif id=="sizzle": player.pitch_scale = 1.0
 			if world.lid.covered: level -= 7.0
 			if truck_mix: level += float(TRUCK_LOOP_TRIM.get(id, 0.0))
 			var same_bed: bool = player.playing and loop_banks.get(id, "") == group
 			player.volume_db = move_toward(player.volume_db, level, world.get_process_delta_time() * 90.0) if same_bed else level
-		if truck_mix and id not in ["sizzle", "sauce", "boil"]: player.volume_db += float(TRUCK_LOOP_TRIM.get(id, 0.0))
+		if truck_mix and id not in ["sizzle", "sauce", "boil", "flame"]: player.volume_db += float(TRUCK_LOOP_TRIM.get(id, 0.0))
 		if not player.playing or loop_banks.get(id, "") != group:
 			player.stream = _stream(group, true)
 			loop_banks[id] = group
@@ -221,7 +266,7 @@ func play_effect(id: String, strength: float = 1.0, pitch: float = 1.0) -> void:
 		return
 	var group: String = "lid_land" if id == "lid_rebound" else (id if LID_LEVELS.has(id) or id == "egg_crack" else EFFECT_BANKS_RUNTIME[id])
 	player.stream = _stream(group)
-	player.pitch_scale = _rng.randf_range(0.992, 1.008) if LID_LEVELS.has(id) else _rng.randf_range(0.985, 1.015)
+	player.pitch_scale = pitch * (_rng.randf_range(0.992, 1.008) if LID_LEVELS.has(id) else _rng.randf_range(0.985, 1.015))
 	var level: float = LID_LEVELS.get(id, -8.0)
 	if id == "oil_contact": level = -20.0
 	elif id == "wet_drop": level = -15.0
@@ -230,6 +275,24 @@ func play_effect(id: String, strength: float = 1.0, pitch: float = 1.0) -> void:
 		level += float(TRUCK_EFFECT_TRIM.get(id, material_trim))
 	player.volume_db = level + linear_to_db(clampf(strength, 0.05 if LID_LEVELS.has(id) else 0.2, 1.0))
 	player.play(float(TRUCK_CUE_START.get(id, 0.0)) if truck_mix else 0.0)
+
+func play_burner_ignition(level: String) -> void:
+	if not truck_mix:
+		play_effect("ignite")
+		return
+	if muted or not focused: return
+	var take: Vector3 = IGNITION_TAKES.get(level, IGNITION_TAKES.medium)
+	if _ignition_tail: _ignition_tail.kill()
+	var player: AudioStreamPlayer = effects.ignite
+	player.stream = _stream("ignite")
+	player.pitch_scale = take.y
+	player.volume_db = take.z
+	_last_effect["ignite"] = Time.get_ticks_msec()
+	player.play(take.x)
+	_ignition_tail = create_tween()
+	_ignition_tail.tween_interval(.10)
+	_ignition_tail.tween_property(player,"volume_db", -55.0,.045)
+	_ignition_tail.tween_callback(player.stop)
 
 func play_stove_detent(level: String) -> void:
 	if not truck_mix or muted or not focused: return
@@ -298,7 +361,12 @@ func chop_profile(definition: Dictionary, state: Dictionary = {}) -> String:
 	return "chop"
 
 func play_chop(definition: Dictionary, strength := 1.0, state: Dictionary = {}) -> void:
-	play_effect(chop_profile(definition, state), strength)
+	var bank := chop_profile(definition,state)
+	var tone:float = {"carrot":1.14,"potato":.93,"onion":1.04,"tomato":.93,"mushroom":1.12,"tofu":.86,"pumpkin":.83}.get(definition.get("id",""),1.0)
+	play_effect(bank,strength,tone if truck_mix else 1.0)
+	if truck_mix:
+		var hard := bank=="chop_hard"
+		play_effect("board_contact",strength*(.62 if hard else .24),1.23 if hard else .83)
 
 func play_food_drop(body: RigidBody2D, on_wood := false) -> void:
 	if not is_instance_valid(body): return
@@ -324,7 +392,20 @@ func play_food_drop(body: RigidBody2D, on_wood := false) -> void:
 	if in_pan and not body.get_meta("is_container", false):
 		if world.pan.water_ml >= 80.0: bank = "wet_drop"
 		elif body.has_meta("liquid_state") and _composition_amount(body.get_meta("liquid_state"), OILS) > 0.01: bank = "oil_contact"
-	play_effect(bank, clampf(sqrt(energy) * 0.8, 0.45, 1.0))
+	var pitch := 1.0
+	if truck_mix and in_pan:
+		var ingredient:String = body.get_meta("id","")
+		if body.has_meta("liquid_state"):
+			pitch = DISPENSE_TONES.get(ingredient,Vector2.ONE).y
+		else:
+			var family:String = "soft_produce" if float(body.get_meta("softness",0.0))>.5 else str(p.family)
+			if world.pan.water_ml < 80:
+				bank = {"hard_root":"drop_dry","leaf":"stir_dry","soft_produce":"drop","protein":"stir_wet","porous":"drop_dry","gel":"stir_wet"}.get(family,bank)
+			pitch = {"hard_root":1.1,"leaf":1.21,"porous":.85,"gel":.88,"protein":.94}.get(family,1.0)
+			# A small slice gives a shorter, brighter note than the heavy whole.
+			pitch *= lerpf(1.10,.87,smoothstep(.015,.24,body.mass))
+		last_landing = ingredient+":"+bank
+	play_effect(bank,clampf(sqrt(energy)*.8,.45,1.0),pitch)
 	# Hot metal retains heat away from the burner. Moisture, not the switch,
 	# causes this entry sound; pure oil never invents a continuous frying hiss.
 	if in_pan and world.reactions.pan_c >= 115.0 and world.pan.water_ml < 80.0 and not body.get_meta("is_container", false) and not body.has_meta("liquid_state"):
@@ -333,9 +414,11 @@ func play_food_drop(body: RigidBody2D, on_wood := false) -> void:
 			play_effect("hot_drop", clampf(sqrt(energy), 0.35, 0.85))
 
 func stop_all() -> void:
+	if _ignition_tail: _ignition_tail.kill()
 	for player in loops.values() + effects.values(): player.stop()
 
 func shutdown() -> void:
+	if _ignition_tail: _ignition_tail.kill()
 	# Native voices retire on the audio thread after stop(). Observe only this
 	# kitchen's playbacks, without retaining them or touching shared buses.
 	for player: AudioStreamPlayer in loops.values() + effects.values():

@@ -61,7 +61,7 @@ func refresh() -> void:
 		UI.place(bubble,self,Rect2(0,0,104,69))
 		bubble.pressed.connect(approach)
 	move_child(bubble,-1)
-	bubble.position=FOOT+Vector2(dims.x*.18,-height-45)
+	bubble.position=FOOT+Vector2(dims.x*.18,-maxf(height,Cast.COURIER_WORLD_HEIGHT)-bubble.size.y-12.0)
 	_update_caption()
 
 func _update_caption() -> void:

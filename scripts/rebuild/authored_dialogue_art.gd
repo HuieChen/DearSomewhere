@@ -15,6 +15,51 @@ static func prepare_first_conversation() -> void:
 		images.prepare_image(path)
 	preload("res://scripts/rebuild/supplied_character_art.gd").prepare_portrait("mossner_portrait")
 
+# Use the whole cue, including its dismiss button, for edge clearance.
+# Measure in the parent canvas so zoom and the courier's camera cancel out.
+static func speech_position(body:Rect2,extent:Vector2,frame:Rect2,others:Array[Rect2]=[])->Vector2:
+	var gap:=12.0
+	var low:=frame.position+Vector2.ONE*gap
+	var high:=(frame.end-extent-Vector2.ONE*gap).max(low)
+	var x:=clampf(body.position.x+body.size.x*.64-16.0,low.x,high.x)
+	var top:=minf(high.y,body.position.y-extent.y-gap)
+	var y:=top
+	# Start lifting while a taller neighbour is still approaching. Waiting
+	# until the rectangles touch makes the close button jump under the mouse.
+	for other in others:
+		if other.end.y<=frame.position.y or other.position.y>=body.position.y:continue
+		var reach:=minf(x+extent.x+gap-other.position.x,other.end.x+gap-x)
+		var weight:=smoothstep(-maxf(48.0,body.position.y-other.position.y),0.0,reach)
+		y=minf(y,lerpf(top,other.position.y-extent.y-gap,weight))
+	if y>=low.y:return Vector2(x,y)
+	# At the top of the screen prefer the closest clear side, including
+	# the full width of the dismiss control. A passer-by can block one side.
+	var side_y:=clampf(body.position.y+.08*body.size.y,low.y,high.y)
+	var options:Array[Vector2]=[]
+	if top>=low.y:
+		for other in others:
+			options.append(Vector2(other.position.x-extent.x-gap,top))
+			options.append(Vector2(other.end.x+gap,top))
+	for side_x:float in [body.end.x+gap,body.position.x-extent.x-gap]:
+		options.append(Vector2(side_x,side_y))
+		for other in others:options.append(Vector2(side_x,maxf(side_y,other.end.y+gap)))
+	options.append(Vector2(x,body.end.y+gap))
+	var result:=Vector2(x,clampf(body.end.y+gap,low.y,high.y))
+	var best:=INF
+	for pos in options:
+		if pos.x<low.x or pos.x>high.x or pos.y<low.y or pos.y>high.y:continue
+		var area:=Rect2(pos,extent)
+		var clear:=true
+		for other in others:
+			if area.intersects(other.grow(gap-.01)):
+				clear=false
+				break
+		var distance:=pos.distance_squared_to(Vector2(x,maxf(top,low.y)))
+		if clear and distance<best:
+			best=distance
+			result=pos
+	return result
+
 static func is_character(file:String)->bool:
 	return REPLACEMENTS.has(file) or file.begins_with("cast/") or file.begins_with("supplied/")
 static func texture(file:String, crop:bool=true)->Texture2D:

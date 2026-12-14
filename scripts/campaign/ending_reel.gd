@@ -29,6 +29,11 @@ var phase:="lift"
 var clock:=0.0
 var index:=-1
 var waiting_for_view:=false
+# The first room is already moving before its first caption. A chapter
+# replay starts in that room without the time spent folding the letter.
+const ARRIVAL_SPAN:=1.66
+const LIFT_OVERLAP:=1.83
+var room_lead:=0.0
 var dissolve_from:=0.0
 var line:=-1
 var plan:Array=[]
@@ -320,6 +325,7 @@ func _loft_wall()->ShaderMaterial:
         var shader:=Shader.new()
         shader.code="""
 shader_type canvas_item;
+uniform float arrival = 1.0;
 void fragment() {
     vec2 p=UV*vec2(2560.0,1440.0);
     bool upper = abs(p.x-768.)<40. && abs(p.y-184.)<48.;
@@ -327,6 +333,23 @@ void fragment() {
     bool lower = abs(p.x-744.)<32. && abs(p.y-601.5)<40.;
     if (upper || middle || lower) {
         COLOR.rgb=textureLod(TEXTURE,vec2(704.,557.)/vec2(2560.,1440.),0.).rgb;
+    }
+    // Focus first on the window ahead of the nose. Filter the incoming
+    // painting as the wood leaves the frame, then resolve its own colours.
+    // Keep the plane on its separate, sharp layer throughout.
+    if (arrival < 1.0) {
+        // Light reaches the near edge of the desk before the details of
+        // the room do. Composite the two weights in one pass so that a
+        // dark item (photo or phone) cannot stain the incoming wall.
+        float distance_to_window = length((UV-vec2(.57,.085))*vec2(.31,.93));
+        float centre = .172 + .51*min(distance_to_window,1.0);
+        float room = smoothstep(centre-.156,centre+.143,arrival);
+        float spill = smoothstep(0.,centre,arrival);
+        float wash = .52*spill*spill*(1.-room);
+        float coverage = room+wash;
+        vec3 paper_light = vec3(.94,.866,.76);
+        COLOR.rgb = mix(paper_light,COLOR.rgb,room/max(.00001,coverage));
+        COLOR.a *= coverage;
     }
 }
 """
@@ -377,7 +400,8 @@ func _change(i:int)->void:
 func _pan(item:Control,i:int,t:float)->void:
     var row:Array=plan[i]
     var end:float=plan[i+1][0]+1.4 if i+1<plan.size() else duration
-    var u:=clampf((t-float(row[0]))/(end-float(row[0])),0.0,1.0)
+    var start:=float(row[0])-(room_lead if i==0 else 0.0)
+    var u:=clampf((t-start)/(end-start),0.0,1.0)
     var frame:TextureRect=item.get_child(0)
     var print_view:=str(row[1]).begins_with(PRINTS)
     var height_bias:=.48
@@ -407,7 +431,8 @@ func _pan(item:Control,i:int,t:float)->void:
     var margin:=minf(start_zoom,end_zoom)*frame.size.x*safe-1600.0
     var pan:=minf(margin*.96, distance)
     # Follow a point on the page with a small delay, keeping the subtitle still.
-    var lag:=Flight.breeze(maxf(0.0,flight.air_seconds-.32))
+    var air:=maxf(0.0,flight.seconds-Flight.CLEAR_DESK) if phase=="lift" else flight.air_seconds
+    var lag:=Flight.breeze(maxf(0.0,air-.32))
     frame.scale=Vector2.ONE*zoom
     var extent:=frame.size*zoom
     var left:=1600.0-extent.x*(1.0-trim.y)
@@ -594,7 +619,7 @@ func _launch()->void:
     var captured:=false
     # A late room may postpone the dissolve, never the aircraft.
     var memory_entry:=5.67
-    while clock<memory_entry+1.83 and not skipped:
+    while clock<memory_entry+LIFT_OVERLAP and not skipped:
         await get_tree().process_frame
         clock+=_dt()
         _prepare(0)
@@ -611,16 +636,18 @@ func _launch()->void:
                 captured=true
         if captured:
             flight.pose(clock)
-            var chase:=smoothstep(4.27,7.1,clock)
+            # Keep the right edge of the desk in frame. The photo and
+            # wood leave together, ahead of the incoming bookshelf.
+            var chase:=smoothstep(4.27,6.98,clock)
             desk.pivot_offset=Vector2(1040,0)
-            desk.scale=Vector2.ONE*(1.0+.154*chase)
-            desk.position.x=-68.0*chase
+            desk.scale=Vector2.ONE*(1.0+.253*chase)
+            desk.position.x=-125.0*chase
         if sound_mark<marks.size() and clock>=marks[sound_mark][0]:
             game.sound.play(marks[sound_mark][1],-7.0)
             sound_mark+=1
         if clock>3.8:
             game.sound.score_beds(-24,-55,-37,-70)
-            game.stage.set_meta("score_gain",.66*smoothstep(-3.6,3.0,minf(0.0,clock-memory_entry-1.83)))
+            game.stage.set_meta("score_gain",.66*smoothstep(-3.6,3.0,minf(0.0,clock-memory_entry-LIFT_OVERLAP)))
         # Follow the nose towards the window. Bring up the actual first
         # memory beneath it, without an intermediate blank paper flash.
         if clock>=memory_entry:
@@ -628,14 +655,19 @@ func _launch()->void:
                 memory_entry=clock
                 continue
             if index<0:
+                room_lead=LIFT_OVERLAP
                 _image(0.0)
                 scenery.pivot_offset=Vector2(140,120)
                 scenery.show()
-            var dissolve:=smoothstep(memory_entry,memory_entry+1.66,clock)
-            scenery.modulate.a=dissolve
-            fade.modulate.a=smoothstep(.14,1.0,dissolve)
-            scenery.scale=Vector2.ONE*(1.0+.095*(1.0-dissolve))
-            if dissolve>=1.0:
+            var elapsed:=clock-memory_entry
+            var arrival:=clampf(elapsed/ARRIVAL_SPAN,0.0,1.0)
+            _loft_wall().set_shader_parameter("arrival",arrival)
+            # Continue the same tracking move through the handover. The
+            # subtitle mask follows the light, without dimming the bed twice.
+            _pan(current,0,minf(elapsed-room_lead,0.0))
+            fade.modulate.a=smoothstep(1.12,LIFT_OVERLAP,elapsed)
+            scenery.scale=Vector2.ONE*(1.0+.095*(1.0-smoothstep(0,LIFT_OVERLAP,elapsed)))
+            if arrival>=1.0:
                 desk.hide()
     if skipped:return
     desk.queue_free()

@@ -117,7 +117,8 @@ func impact(speed: float, on_wood := false) -> void:
 	var world = get_parent().get_parent() if get_parent() else null
 	if not is_instance_valid(world) or world.get("_held") != self:
 		_compression.vel += minf(speed / 160.0, 1.5) * float(response.get("compliance", 0.0)) * 22.0
-	if is_instance_valid(world) and world.get("audio") != null and world.controls_enabled \
+	# A close view suppresses counter input, but physics and contact are live.
+	if is_instance_valid(world) and world.get("audio") != null and (world.controls_enabled or world.get_meta("closeup_live",false) and world.simulation_running) \
 			and world.get("_held") != self and not get_meta("batch_carried",false):
 		world.audio.play_food_drop(self, on_wood)
 		world.material_play.food_contact(self)

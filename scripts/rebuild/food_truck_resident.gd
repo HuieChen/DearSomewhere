@@ -62,7 +62,9 @@ func _ready()->void:
 	cat.mouse_entered.connect(func():cat.self_modulate=Color(1.04,1.04,1.04))
 	cat.mouse_exited.connect(func():cat.self_modulate=Color.WHITE)
 	bubble=cat
-	UI.place(bubble,self,Rect2(foot+Vector2(actor_size.x*0.5+12,-actor_height+18),Vector2(104,68.8)))
+	# Leave a lane above both silhouettes even when Anne walks past the keeper.
+	var clearance:=maxf(actor_height,preload("res://scripts/rebuild/authored_cast.gd").COURIER_WORLD_HEIGHT)
+	UI.place(bubble,self,Rect2(foot+Vector2(actor_size.x*.18,-clearance-84.0),Vector2(104,68.8)))
 	var shadow:=TextureRect.new();shadow.texture=cat.texture_normal
 	shadow.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;shadow.stretch_mode=TextureRect.STRETCH_SCALE
 	shadow.modulate=Color(0.18,0.24,0.26,0.40);shadow.mouse_filter=Control.MOUSE_FILTER_IGNORE
