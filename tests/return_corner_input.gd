@@ -109,7 +109,10 @@ func _check_fold()->void:
     work=node("SealedAddressWork")
     if not verify(work!=null and work.folds.open_paper() and is_equal_approx(work.folds.wrinkles[1],kept[1]),"resume the uneven surface"):return
     stock=work.folds
-    await slide_on_desk(b,a)
+    await slide_on_desk(a,a.lerp(b,.69))
+    if not verify(not work.finished and stock.wrinkles[1]==0.0 and stock.wrinkles[2]>0.0,"only right-hand folds remain"):return
+    await shot("last-pass")
+    await slide_on_desk(trans*stock.sweep_end(),trans*stock.sweep_start())
     if not verify(work.finished and stock.flat(),"reverse stroke finishes without opening seal"):return
     var mark:=node("ReturnedEnvelopeInk")
     var point:Vector2=mark.get_global_transform()*mark.centre
@@ -136,7 +139,8 @@ func _check_fold()->void:
         verify(stock.turns[i]==1,"tap any corner and tap to lay it down")
     await click_at(trans*stock.sweep_start())
     await _motion(trans*stock.sweep_end())
-    verify(not work.finished,"preview a smoothing pass")
+    verify(not work.finished and stock.engaged,"preview a smoothing pass")
+    await shot("held-flat")
     await click_at(trans*stock.sweep_end())
     await settle(.85)
     verify(node("EvidenceDesk")!=null and host.modal.answer.exterior_restored,"taps return to the same loupe")

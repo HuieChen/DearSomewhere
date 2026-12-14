@@ -151,10 +151,14 @@ func _sweep_height()->float:
     return .39
 
 func sweep_start()->Vector2:
-    return sheet.position+sheet.size*Vector2(.11,_sweep_height())
+    var first:=0
+    while first<2 and maxf(wrinkles[first],wrinkles[first+3])<=0:first+=1
+    return sheet.position+sheet.size*Vector2(.11 if first==0 else (first+.5)/3.0-.15,_sweep_height())
 
 func sweep_end()->Vector2:
-    return sheet.position+sheet.size*Vector2(.89,_sweep_height())
+    var last:=2
+    while last>0 and maxf(wrinkles[last],wrinkles[last+3])<=0:last-=1
+    return sheet.position+sheet.size*Vector2(.89 if last==2 else (last+.5)/3.0+.15,_sweep_height())
 
 func home()->Vector2:
     return sweep_start() if open_paper() else grip(remaining())
@@ -266,20 +270,14 @@ func _draw_hint()->void:
         if engaged:
             if Geometry2D.is_point_in_polygon(stroke,_outline()):hint.draw_arc(stroke,25,.32,2.89,20,Color(PLUM,.44),3,true)
             return
-        var first:=0
-        var last:=2
-        while first<2 and maxf(wrinkles[first],wrinkles[first+3])<=0:first+=1
-        while last>0 and maxf(wrinkles[last],wrinkles[last+3])<=0:last-=1
         var a:=sweep_start()
         var b:=sweep_end()
-        a.x+=first*sheet.size.x/3.0
-        b.x-=(2-last)*sheet.size.x/3.0
-        var tip:=a.lerp(b,smoothstep(.0,1.0,phase))
+        var tip:Vector2=(a+Vector2(28,0)).lerp(b,smoothstep(.0,1.0,phase))
         var c:=Color(PLUM,.75)
-        hint.draw_line(tip-Vector2(31,0),tip,c,3,true)
+        hint.draw_line(tip-Vector2(20,0),tip,c,3,true)
         hint.draw_polyline(PackedVector2Array([tip-Vector2(11,10),tip,tip-Vector2(11,-10)]),c,3,true)
-        hint.draw_circle(tip-Vector2(40,0),6,WARM,true,-1,true)
-        hint.draw_circle(tip-Vector2(40,0),6,PLUM,false,2,true)
+        hint.draw_circle(tip-Vector2(28,0),6,WARM,true,-1,true)
+        hint.draw_circle(tip-Vector2(28,0),6,PLUM,false,2,true)
         return
     var i:=index if engaged else (hovering if hovering>=0 and hovering<3 else remaining())
     var begin_at:=grip(i)
