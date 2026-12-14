@@ -10,6 +10,7 @@ var room: Control
 var board: Rect2
 var painted_board: Rect2
 var _apron: Node2D
+var _serving_only := false
 const COUNTER := Rect2(0,708.75,1570,191.25)
 const GRAIN := Rect2(0,678,1570,131)
 
@@ -32,7 +33,12 @@ func _exit_tree() -> void:
 	if is_instance_valid(_apron): _apron.queue_free()
 
 func _sync_apron() -> void:
-	if is_instance_valid(_apron): _apron.visible = is_visible_in_tree()
+	if is_instance_valid(_apron): _apron.visible = is_visible_in_tree() and not _serving_only
+
+func present_service_surface() -> void:
+	_serving_only = true
+	_sync_apron()
+	queue_redraw()
 
 func _draw_sink_front() -> void:
 	# Continue the original grain and bevel in front of the submerged
@@ -69,6 +75,7 @@ func _draw() -> void:
 		Vector2(1570,809),Vector2(0,809)])
 	draw_polygon(top, PackedColorArray([Color.WHITE]), PackedVector2Array([
 		Vector2(0,0),Vector2(.84,0),Vector2(1,1),Vector2(0,1)]),Art.texture("worktop"))
+	if _serving_only: return
 	var shade := Color("784c3036")
 	# The metal rest now sits directly on the painted sill.
 	draw_set_transform(LID_FOOT+Vector2(4,5),0,Vector2(1.0,.115))

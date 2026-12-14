@@ -4,6 +4,8 @@ extends Node
 const UI = preload("res://scripts/ui/paper_ui.gd")
 const Basket = preload("res://modules/restaurant/ui/truck_basket.gd")
 const Sprites = preload("res://modules/restaurant/assets/sprite_library.gd")
+const PlateInk = preload("res://modules/restaurant/world/plate_sauce.gd")
+const START_CENTER := Vector2(800,756)
 var game: Node
 var english := false
 var phase := "order"
@@ -38,10 +40,13 @@ func _ready() -> void:
 	w.pan.rigid.freeze = true
 	w.pan.set_physics_process(false)
 	w.pan.set_process_input(false)
-	room.set_process_input(false)
-	room.canvas.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_DISABLED
-	room.fridge_name.hide()
-	room.window_note.hide()
+	room.present_service_counter()
+	# The cooking cameras paint the live equipment independently. Only the
+	# actual plate and its decoration may appear at the serving window.
+	for prop in w.get_children():
+		if prop is CanvasItem and prop not in [w.plate,w._foods] and prop.get_script() != PlateInk:
+			prop.hide()
+	w.hide()
 	game.hud.hide()
 	game.layer.get_node("ShiftNote").hide()
 	front.name = "GuestCounter"
@@ -60,12 +65,10 @@ func _ready() -> void:
 		repeat.add_theme_stylebox_override(state,StyleBoxEmpty.new())
 	repeat.pressed.connect(_order)
 	front.add_child(repeat)
-	start = game._dock_button(front,"Start cooking" if english else "开始料理",shop,330,42)
+	start = game._dock_button(front,"Start cooking" if english else "开始烹饪",shop,276,34)
 	start.name = "StartCooking"
-	UI.apply_button_style(start,false,true)
-	start.size = Vector2(340,92)
-	start.position = Vector2(800,568)-start.size*.5
-	start.pivot_offset = start.size*.5
+	start.size = Vector2(292,66)
+	start.position = START_CENTER-start.size*.5
 	start.hide()
 	repeat.hide()
 	_install_tools()
@@ -120,7 +123,6 @@ func _arrive() -> void:
 	front.show()
 	start.hide()
 	repeat.hide()
-	game.truck_room.window_note.hide()
 	game.last_customer = str(game.session.current_customer.id)
 	game.world.set_customer(game.session.current_customer)
 	game.truck_room.refresh_guest()
@@ -150,12 +152,10 @@ func resume() -> void:
 		front.show()
 		start.show()
 		repeat.show()
-		start.scale = Vector2.ONE*.95
-		var tween := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-		tween.tween_property(start,"scale",Vector2.ONE,.15)
 	elif phase == "feedback":
 		phase = "next"
 		front.show()
+		w.hide()
 		for child in w._foods.get_children():
 			if child.get_meta("is_container",false): game._store_body(child)
 		w.clear_workspace()
@@ -167,7 +167,6 @@ func resume() -> void:
 		game._stock.clear()
 		game.session.first_dish_pending = false
 		game.truck_room.refresh()
-		game.truck_room.window_note.hide()
 		game.last_customer = ""
 		w.set_customer({})
 		_arrival = .7
@@ -286,7 +285,6 @@ func served(result:Dictionary) -> void:
 	front.show()
 	start.hide()
 	repeat.hide()
-	game.truck_room.window_note.hide()
 	_reply = result
 	if result.has("dish"):
 		# The plate and its actual portions sit on the front sill for the handoff.
@@ -295,6 +293,9 @@ func served(result:Dictionary) -> void:
 		game._modal_kind = ""
 		game.world.plate_presentation = result.dish.presentation
 		game.world.plate.move_to(Vector2(847,661))
+		for body in game.world._foods.get_children():
+			body.visible = body.get_meta("plated",false) and not body.is_queued_for_deletion()
+		game.world.show()
 		_handoff = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 		_handoff.tween_method(game.world.plate.move_to,Vector2(847,661),Vector2(847,635),.26)
 		_handoff.tween_interval(.31)

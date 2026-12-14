@@ -24,11 +24,31 @@ func run():
     for name:String in ["SolmereAmbience","SolmereFoley"]:
         if AudioServer.get_bus_index(name)<0:AudioServer.add_bus();AudioServer.set_bus_name(AudioServer.bus_count-1,name)
     var good:=folder.path_join("qa/recordings");DirAccess.make_dir_recursive_absolute(good)
+    var empty:=Recorder.new()
+    var empty_sound:=Sound.new()
+    root.add_child(empty_sound)
+    empty.sound=empty_sound
+    empty.directory=good
+    root.add_child(empty)
+    check(not empty.play_button.visible and not empty.library_button.visible,"empty recorder offers recording without dead playback or an empty library")
+    empty.queue_free()
+    empty_sound.queue_free()
+    await process_frame
     var first:=good.path_join("Recording_first.wav");clip(1.2).save_to_wav(first)
     Metadata.write(first+".json",{"name":"my / 自己写的名字","location":"社区中心","seconds":1.2})
     var sound:=Sound.new();root.add_child(sound)
     var recorder:=Recorder.new();recorder.sound=sound;recorder.directory=good;recorder.locale="en";root.add_child(recorder)
     recorder.size=Vector2(1600,900);await process_frame
+    check(recorder.play_button.visible and recorder.library_button.visible,"saved audio restores playback and library synchronously")
+    var empty_directory:=good.path_join("empty")
+    var saved_directory:=recorder.directory
+    recorder.directory=empty_directory
+    recorder._refresh_library()
+    check(not recorder.play_button.visible and not recorder.library_button.visible,"returning to an empty source removes playback controls")
+    recorder.directory=saved_directory
+    recorder._refresh_library()
+    check(recorder.play_button.visible and recorder.library_button.visible,"reopening the saved source restores both actions")
+
     check(recorder.library.get_item_text(0).contains("Community center") and not recorder.library.get_item_text(0).contains("社区中心"),"old recording place follows current English language")
     check(recorder.library.get_item_text(0).contains("my / 自己写的名字"),"player-written title is never translated")
     recorder.locale="zh"

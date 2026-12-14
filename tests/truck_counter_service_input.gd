@@ -207,6 +207,13 @@ func visit(day:int,place:String,minute:int)->void:
 	if not await finish_line(view,"order"):return
 	if not await wait_stage(flow,"ready"):return
 	verify(not game.hud.is_visible_in_tree() and not game.truck_room.window_note.is_visible_in_tree(),"quiet counter")
+	verify(not game.layer.get_node("ShiftNote").is_visible_in_tree() and not w.is_visible_in_tree(),
+		"no cooking instructions, timer or loose tools at the serving window")
+	verify(game.truck_room.table._serving_only and not game.truck_room.fridge_entry.is_visible_in_tree(),
+		"only the wood surface and painted cabinet remain")
+	var actions: Array = flow.front.get_children().filter(func(node): return node is Button and node.is_visible_in_tree() and not node.text.is_empty())
+	verify(actions == [flow.start] and flow.start.position.y>=game.truck_room.Table.GRAIN.position.y,
+		"one visible action sits on the counter below the guest")
 	for point in [Vector2(1498,466),Vector2(489,713),Vector2(1280,727),Vector2(89,410)]:
 		await click_at(point,view)
 	verify(not w.controls_enabled and not w.pan.active and not w.pan.faucet_on and game.truck_room.station=="room" and flow.phase=="ready","worktop is inert")
@@ -215,6 +222,8 @@ func visit(day:int,place:String,minute:int)->void:
 	if not await wait_stage(flow,"basket"):return
 	var basket=flow.basket
 	verify(basket.next.disabled,"can't unpack an empty basket")
+	verify(basket.label.is_visible_in_tree() and not basket.label.text.is_empty(),
+		"take-and-drag instruction appears in the basket")
 	await snap("fridge")
 	await click(basket.tabs[1],view)
 	await create_timer(.19).timeout
@@ -367,12 +376,17 @@ func visit(day:int,place:String,minute:int)->void:
 	if not await wait_stage(flow,"feedback"):return
 	verify(game.session.served==1 and game.truck_room.window_guest_id==guest,"same guest")
 	verify(w.plate.center.x>800 and w.plate.center.x<900,"dish delivered to the counter")
+	verify(w.plate.is_visible_in_tree() and not w.pan.pan_back.is_visible_in_tree() and
+		w._foods.get_children().all(func(body): return body.is_queued_for_deletion() or body.visible == bool(body.get_meta("plated",false))),
+		"only the served dish and its plated portions return to the window")
 	await snap("handoff")
 	await create_timer(.59).timeout
 	await snap("feedback")
 	if not await finish_line(view,"feedback"):return
 	if not await wait_stage(flow,"order"):return
 	verify(game.session.current_customer.id!=guest and game.session.dish.is_empty() and game.prep.batches().is_empty(),"fresh next guest")
+	verify(not w.is_visible_in_tree() and not game.layer.get_node("ShiftNote").is_visible_in_tree(),
+		"next guest sees a clean counter again")
 	await snap("next")
 	if day==1:
 		if not await next_meal(view,2):return

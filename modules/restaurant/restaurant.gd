@@ -921,7 +921,7 @@ func _show_notes() -> void:
 func _show_help() -> void :
 	_open_modal("help", "从一颗番茄开始", 940)
 	_paper_modal()
-	_text("按做饭顺序查阅，需要时随时回来看看。", 17)
+	_text("卡在哪一步，就翻到哪一步。", 17)
 	var content := _reading_scroll()
 	var stock := _reading_section(content, "01  取材")
 	_reading_bullets(stock, [

@@ -6,14 +6,14 @@ const Bar := preload("res://scripts/rebuild/authored_quickbar.gd")
 const Loupe := preload("res://scripts/ui/inspection_loupe.gd")
 const LetterSeal := preload("res://scripts/campaign/first_letter_seal.gd")
 const STEPS := [
-    ["letter","信封","Envelope","这封是给你的。捏住绳头，沿上扣朝同一个方向绕两圈。信角露出来就能抽了。","This one’s yours. Take the loose cord around the upper button twice in the same direction. Pull the letter out by its corner."],
-    ["loupe","放大镜","Magnifier","地址上这几个小字，拿放大镜凑近看看。","See that tiny writing on the envelope? Hold the glass over it."],
-    ["bag","邮袋","Mailbag","信放这儿。路上想再看一眼，从袋里拿出来就好。","I keep the letters in here. You can take one out for another look on the road."],
+    ["letter","信封","Envelope","这封给你。捏住绳头，沿上面的扣朝同一边绕两圈。露出信角了？从那儿抽。","This one’s yours. Take the loose end twice round the top button, same way both times. Once you see the corner, pull it out."],
+    ["loupe","放大镜","Magnifier","这几个字太小了。喏，用这面放大镜。","Tiny, isn’t it? Here, try the magnifier."],
+    ["bag","邮袋","Mailbag","信放这儿。路上想再看一眼，从袋里拿出来就好。","Letters go in here. Need to check one on the road? Just pull it out."],
     ["map","地图","Map","想去哪儿，就在图上点那一处。记不清门牌，先到附近问问。","Pick a place on the map to go there. If you’re unsure of the address, ask someone nearby."],
-    ["tasks","便条","Task slip","今天先跑哪一趟，我写在头一行了。","I put your first round at the top of the slip."],
+    ["tasks","便条","Task slip","头一行是今天要先跑的那趟。路上忘了就翻开看。","First stop’s at the top. Open the slip if you forget."],
     ["book","外婆的本子","Grandma’s notebook","你外婆那个粉本子有个搭扣。等拿到了，拨开就能翻。","Your grandma kept a pink notebook. When you find it, slip the clasp open and have a look."],
     ["camera","相机","Camera","按一下快门。相纸出来了，等一等，画面就有了。","Press the shutter. When the print slides out, give it a moment to develop."],
-    ["recorder","录音机","Recorder","按一下录，按一下停。要听的时候，再把这段翻出来。","Press once to record, then again to stop. You can play the tape back later."],
+    ["recorder","录音机","Recorder","按一下就开始录，再按就停。录好的在里面，随时能听。","Press once to record, then again to stop. You can play the tape back later."],
     ["settings","设置","Settings","嫌声音响，或者字跑得快，就去右上角调一调。","Too loud? Words going by too fast? You can change both up in the right corner."]
 ]
 const TRY_LABELS := {
