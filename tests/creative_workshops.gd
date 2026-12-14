@@ -506,6 +506,7 @@ func _exercise_records(journey:RefCounted)->void:
 	await click_at(music.get_global_rect().get_center())
 	if not check(is_instance_valid(host.modal) and host.modal.name=="CreativeWorkshop","painted turntable opens the studio"):finish();return
 	var studio=host.modal.desk
+	check(host.sound._story_recording!=null and host.sound._story_recording.get_ref()==studio.player,"record preview uses the shared background ducking")
 	studio.add_sample()
 	studio.track.select(1);studio.samples.select(1);studio.add_sample()
 	await shot("record-sound-desk")

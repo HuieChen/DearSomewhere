@@ -2504,6 +2504,7 @@ func _exit_tree() -> void :
 		_sound.stream = null
 
 func _board_cut_candidate(body: RigidBody2D) -> bool:
+	if _is_whole_egg(body): return false
 	if body.is_queued_for_deletion() or body == _held: return false
 	if body.get_meta("is_container", false) or body.get_meta("dispensed", false): return false
 	if not _stations.chop.grow(8.0).has_point(body.global_position): return false
@@ -2580,6 +2581,7 @@ func _perform_knife_sweep(from: Vector2, to: Vector2) -> void :
 
 func split_food(body: RigidBody2D, normal: = Vector2.RIGHT, world_cut: = Vector2.INF, max_depth: = 2) -> Array[RigidBody2D]:
 	var result: Array[RigidBody2D] = []
+	if _is_whole_egg(body): return result
 	if not is_instance_valid(body) or body.is_queued_for_deletion() or body == _held:
 		return result
 	if bool(body.get_meta("is_container", false)) or bool(body.get_meta("dispensed", false)):

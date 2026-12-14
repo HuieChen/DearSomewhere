@@ -1,6 +1,7 @@
 extends Control
 const Arrangement=preload("res://scripts/town_sound/studio/Arrangement.gd")
 
+signal edit_started
 signal selected_changed(index: int)
 signal edited
 signal seek_requested(seconds: float)
@@ -19,10 +20,15 @@ var range_track := 0
 var pixels_per_second := 30.0
 var view_seconds := 60.0
 var hovered_clip := -1
-const COLORS := [Color("b9cec1"), Color("bdccd3"), Color("e9cf97"), Color("dbb6a9")]
+var locale:="zh"
+const COLORS := [Color("ddd2af"), Color("d8bd9f"), Color("ead4b8"), Color("ccb7af")]
 
 func _ready() -> void:
-	custom_minimum_size = Vector2(1170, 290)
+	custom_minimum_size = Vector2(700, 290)
+	theme=Theme.new()
+	theme.default_font=preload("res://assets/fonts/DearRounded.tres")
+	focus_mode=FOCUS_ALL
+	get_window().focus_exited.connect(cancel_drag)
 	mouse_exited.connect(_clear_hover)
 
 func clip_rect(clip: Dictionary) -> Rect2:
@@ -36,7 +42,11 @@ func _draw() -> void:
 		draw_line(Vector2(x, 24), Vector2(x, 302), Color("d5d2c5"))
 		draw_string(get_theme_default_font(), Vector2(minf(x+2,size.x-27), 17), str(second), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color("5b665d"))
 	for track in 4:
-		draw_rect(Rect2(0, 32 + track * 66, size.x, 62), Color(0.6, 0.6, 0.5, 0.06))
+		var strip:=Rect2(0,32+track*66,size.x,62)
+		draw_rect(Rect2(strip.position+Vector2(1,3),strip.size),Color(0.18,0.11,0.09,.16))
+		draw_rect(strip,Color("efe3c9"))
+		draw_texture_rect(preload("res://scripts/ui/paper_fibre.gd").MASK,strip,false,Color(1,1,1,.12))
+		draw_string(get_theme_default_font(),Vector2(-23,70+track*66),str(track+1),HORIZONTAL_ALIGNMENT_LEFT,24,19,Color("51483d"))
 	for i in arrangement.clips.size():
 		var clip := arrangement.clips[i]
 		var rect := clip_rect(clip)
@@ -72,12 +82,12 @@ func _draw() -> void:
 				var span := float(clip.source_end) - float(clip.source_start)
 				if span <= 0 or (not clip.loop and source_time > span):
 					continue
-				source_time = float(clip.source_start) + fposmod(source_time, span)
+				source_time = float(clip.source_start) + (fposmod(source_time, span) if clip.loop else source_time)
 				var height := float(peak_cache[key][clampi(int(source_time / duration * 300), 0, 299)]) / display_peak * 17
 				var center := rect.position + Vector2(pixel, 35)
 				draw_line(center - Vector2(0, maxf(1, height)), center + Vector2(0, maxf(1, height)), Color("506052"), 1)
 		if rect.size.x>=42.0:
-			draw_string(get_theme_default_font(), rect.position + Vector2(5, 17), preload("res://extensions/collage_letter/scripts/v3/chinese.gd").show(str(clip.name)), HORIZONTAL_ALIGNMENT_LEFT, rect.size.x - 10, 16, Color("273d31"))
+			draw_string(get_theme_default_font(), rect.position + Vector2(5, 17), clip_caption(clip), HORIZONTAL_ALIGNMENT_LEFT, rect.size.x - 10, 16, Color("273d31"))
 	if range_begin >= 0 and range_end >= 0:
 		var begin := minf(range_begin, range_end)
 		var end := maxf(range_begin, range_end)
@@ -94,6 +104,7 @@ func _can_drop_data(_at: Vector2, data: Variant) -> bool:
 	return data is Dictionary and data.has("sample")
 
 func _drop_data(at: Vector2, data: Variant) -> void:
+	edit_started.emit()
 	selected = arrangement.add_sample(data.sample, clampi(int((at.y - 32) / 66), 0, 3), clampf(at.x / size.x * view_seconds, 0, 59.8))
 	selected_changed.emit(selected)
 	edited.emit()
@@ -114,6 +125,7 @@ func _gui_input(event: InputEvent) -> void:
 				edited.emit()
 			drag_mode = ""
 			return
+		grab_focus()
 		down = event.position
 		if down.y < 30:
 			seek_requested.emit(clampf(down.x / size.x * view_seconds, 0, 60))
@@ -134,6 +146,7 @@ func _gui_input(event: InputEvent) -> void:
 			if rect.has_point(down):
 				selected = i
 				original = arrangement.clips[i].duplicate(true)
+				edit_started.emit()
 				var handle := minf(12, rect.size.x / 3)
 				drag_mode = "left" if down.x - rect.position.x < handle else ("right" if rect.end.x - down.x < handle else "move")
 				break
@@ -152,7 +165,7 @@ func _gui_input(event: InputEvent) -> void:
 			var rect:=clip_rect(arrangement.clips[index])
 			if not rect.has_point(event.position):continue
 			hovered_clip=index
-			tooltip_text=str(arrangement.clips[index].name)
+			tooltip_text=clip_caption(arrangement.clips[index])
 			var handle:=minf(12,rect.size.x/3)
 			var edge:=minf(event.position.x-rect.position.x,rect.end.x-event.position.x)
 			mouse_default_cursor_shape=Control.CURSOR_HSIZE if edge<handle else Control.CURSOR_POINTING_HAND
@@ -166,6 +179,7 @@ func _clear_hover()->void:
 	queue_redraw()
 
 func _apply_drag(at:Vector2) -> void:
+	if selected<0 or selected>=arrangement.clips.size():return
 	var clip := arrangement.clips[selected]
 	var delta: float = (at.x - down.x) / size.x * view_seconds
 	if drag_mode == "move":
@@ -182,12 +196,34 @@ func _apply_drag(at:Vector2) -> void:
 		if not clip.loop:
 			clip.source_end = float(clip.source_start) + float(clip.get("phase", 0)) + float(clip.length) * float(clip.speed)
 	elif drag_mode == "left":
-		var earliest := -float(original.start) if clip.loop else maxf(-float(original.start), -float(original.source_start) / float(original.speed))
+		var earliest := -float(original.start) if clip.loop else maxf(-float(original.start), -(float(original.source_start)+float(original.get("phase",0))) / float(original.speed))
 		var movement := clampf(delta, earliest, float(original.length) - 0.05)
 		clip.start = float(original.start) + movement
 		clip.length = float(original.length) - movement
 		if clip.loop:
 			clip.phase = float(original.get("phase", 0.0)) + movement * float(original.speed)
 		else:
-			clip.source_start = float(original.source_start) + movement * float(original.speed)
+			clip.source_start = float(original.source_start) + float(original.get("phase",0)) + movement * float(original.speed)
+			clip.phase=0.0
 	queue_redraw()
+
+func cancel_drag()->void:
+	if drag_mode.is_empty():return
+	if drag_mode!="range" and selected>=0 and selected<arrangement.clips.size() and not original.is_empty():
+		arrangement.clips[selected]=original.duplicate(true)
+	drag_mode=""
+	range_begin=-1
+	range_end=-1
+	edited.emit()
+	queue_redraw()
+
+func _unhandled_key_input(event:InputEvent)->void:
+	if not has_focus() or not event is InputEventKey or not event.pressed or event.echo:return
+	if event.keycode==KEY_ESCAPE and not drag_mode.is_empty():
+		cancel_drag();get_viewport().set_input_as_handled()
+
+func clip_caption(clip:Dictionary)->String:
+	const AUTHORED:Dictionary={"shop_wind":["风","Wind"],"shop_water":["流水","Water"],"shop_fire":["炉火","Fire"]}
+	var source:=str(clip.sample_id)
+	if AUTHORED.has(source):return AUTHORED[source][int(locale=="en")]
+	return str(clip.name)

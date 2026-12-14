@@ -203,7 +203,7 @@ func _restart() -> void:
 		status.text=words("没能保存，棋局还在。","Couldn’t save. The game is still here.")
 
 func _commit() -> bool:
-	var next:={"size":model.n,"moves":model.moves.duplicate(true)}
+	var next:={"size":model.n,"moves":model.moves.duplicate(true),"finished":not model.result.is_empty()}
 	if persist.call(next):
 		saved=next
 		return true

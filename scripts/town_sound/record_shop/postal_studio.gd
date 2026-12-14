@@ -12,6 +12,7 @@ const LiftedObject = preload("res://scripts/ui/bag_object_item.gd")
 const SAVED := "user://postal_record_studio"
 var locale := "zh"
 var day := 1
+var sound_feedback:Node
 var studio = self
 var library = Library.new()
 var model = Arrangement.new()
@@ -27,6 +28,21 @@ var track := OptionButton.new()
 var mixing := false
 var shelf_status:Label
 var shelf_track:=""
+var undo_stack:Array[Dictionary]=[]
+var redo_stack:Array[Dictionary]=[]
+var undo_button:Button
+var redo_button:Button
+var mix_button:Button
+var remove_button:Button
+var press_button:Button
+var audition_button:Button
+var add_button:Button
+var mute_button:Button
+var gain_options:OptionButton
+const LEVELS:Array[float]=[0.0,.25,.5,.75,1.0,1.25,1.5]
+var _revision:=0
+var _pending_edit:Dictionary={}
+var _playing_mix:=false
 
 func _ready() -> void:
 	name = "PostalRecordStudio"
@@ -39,6 +55,7 @@ func _ready() -> void:
 	player.bus="SolmereFoley" if AudioServer.get_bus_index("SolmereFoley")>=0 else "Master"
 	player.volume_db=-12.0
 	add_child(player)
+	if is_instance_valid(sound_feedback) and sound_feedback.has_method("focus_story_recording"):sound_feedback.call("focus_story_recording",player)
 	player.finished.connect(func():
 		shelf_track=""
 		if is_instance_valid(shelf_status):shelf_status.text="")
@@ -50,26 +67,80 @@ func _ready() -> void:
 	mixer=Control.new()
 	mixer.size=size
 	add_child(mixer)
-	Paper.paper_leaf(mixer,Rect2(170,123,1260,683))
-	place(label(t("声音制作台","The sound desk"),34),Rect2(214,151,1172,51))
+	var worktop:=TextureRect.new()
+	worktop.texture=load("res://scripts/rebuild/authored_bitmap.gd").texture("res://assets/record_craft_20261215/worktop.png")
+	worktop.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	worktop.mouse_filter=MOUSE_FILTER_IGNORE
+	place(worktop,Rect2(Vector2.ZERO,size))
+	var heading:=Paper.paper_heading(mixer,t("声音剪接","Sound cutting"),Rect2(110,210,500,50),32)
+	heading.mouse_filter=MOUSE_FILTER_IGNORE
 	load_samples()
-	place(samples,Rect2(214,219,432,52))
-	for i in 4: track.add_item(t("音轨 ","Track ")+str(i+1))
-	place(track,Rect2(664,219,154,52))
-	place(button(t("放上音轨","Add to track"),add_sample),Rect2(838,219,218,52))
+	samples.name="RecordSamples"
+	place(samples,Rect2(110,290,252,52))
+	samples.item_selected.connect(func(_index:int):player.stop();_playing_mix=false;_sync_actions())
+	audition_button=button(t("听一听","Audition"),audition_sample)
+	audition_button.name="AuditionSample"
+	place(audition_button,Rect2(110,355,252,48))
+	for i in 4:track.add_item(t("纸带 ","Tape ")+str(i+1))
+	track.name="RecordTrack"
+	track.item_selected.connect(func(_index:int):_sync_track_controls())
+	place(track,Rect2(110,435,252,48))
+	add_button=button(t("放上纸带","Add to tape"),add_sample)
+	add_button.name="AddRecordSample"
+	place(add_button,Rect2(110,498,252,52))
+	mute_button=button(t("静音","Mute"),toggle_track_mute)
+	mute_button.name="MuteRecordTape"
+	place(mute_button,Rect2(110,560,118,44))
+	gain_options=OptionButton.new()
+	gain_options.name="RecordTapeLevel"
+	gain_options.tooltip_text=t("纸带音量","Tape volume")
+	for level:float in LEVELS:
+		gain_options.add_item("%d%%"%roundi(level*100))
+		gain_options.set_item_metadata(gain_options.item_count-1,level)
+	gain_options.item_selected.connect(func(index:int):
+		_remember()
+		model.gains[track.selected]=float(gain_options.get_item_metadata(index))
+		edited())
+	place(gain_options,Rect2(244,560,118,44))
 	timeline=Timeline.new()
+	timeline.locale=locale
+	timeline.view_seconds=clampf(ceilf(model.length()/5.0)*5.0+5.0,15.0,60.0)
 	timeline.arrangement=model
+	timeline.edit_started.connect(_remember)
 	timeline.edited.connect(edited)
-	timeline.seek_requested.connect(func(seconds:float): timeline.playhead=seconds;timeline.queue_redraw())
-	place(timeline,Rect2(214,296,1172,318))
-	place(button(t("试听 / 停止","Listen / Stop"),play_mix),Rect2(214,645,202,55))
-	place(button(t("拿走选段","Remove clip"),remove_clip),Rect2(432,645,202,55))
-	place(button(t("压制唱片","Press record"),begin_press),Rect2(921,645,214,55))
-	place(button(t("我的唱片架","My record shelf"),open_shelf),Rect2(1152,645,234,55))
+	timeline.selected_changed.connect(func(_index:int):_sync_actions())
+	timeline.seek_requested.connect(_seek)
+	place(timeline,Rect2(410,278,1072,318))
+	mix_button=button(t("试听","Listen"),play_mix)
+	mix_button.name="ListenArrangement"
+	place(mix_button,Rect2(110,645,210,52))
+	remove_button=button(t("拿走选段","Remove clip"),remove_clip)
+	remove_button.name="RemoveRecordClip"
+	place(remove_button,Rect2(338,645,210,52))
+	undo_button=button(t("撤回","Undo"),undo_edit)
+	undo_button.name="UndoRecordEdit"
+	undo_button.tooltip_text=t("撤回 · Ctrl+Z","Undo · Ctrl+Z")
+	place(undo_button,Rect2(568,645,170,52))
+	redo_button=button(t("重做","Redo"),redo_edit)
+	redo_button.name="RedoRecordEdit"
+	redo_button.tooltip_text=t("重做 · Ctrl+Shift+Z","Redo · Ctrl+Shift+Z")
+	place(redo_button,Rect2(754,645,170,52))
+	press_button=button(t("去做唱片","Make a record"),begin_press)
+	press_button.name="BeginRecordPress"
+	place(press_button,Rect2(1090,645,340,52))
+	place(button(t("我的唱片架","My record shelf"),open_shelf),Rect2(1160,732,270,52))
 	status=label("",20)
 	Paper.contain_caption(status,2)
-	place(status,Rect2(214,722,1172,54))
+	place(status,Rect2(110,727,1010,58))
 	if not model.error.is_empty():status.text=word(model.error)
+	else:status.text=t("拖动纸带移动，拉两端裁短。","Move a strip to place it. Pull either end to trim.")
+	player.finished.connect(func():
+		_playing_mix=false
+		if mixer.visible:status.text=""
+		_sync_actions())
+	get_window().focus_exited.connect(func():
+		if is_instance_valid(timeline):timeline.cancel_drag())
+	_sync_actions()
 
 func t(zh:String,en:String) -> String:
 	return en if locale=="en" else zh
@@ -77,9 +148,9 @@ func t(zh:String,en:String) -> String:
 func word(value:String) -> String:
 	return Words.show(value) if locale=="en" else value
 
-func label(caption:String, point:int=20) -> Label:
+func label(caption:String, point:int=20, literal:=false) -> Label:
 	var node:=Label.new()
-	node.text=word(caption)
+	node.text=caption if literal else word(caption)
 	node.add_theme_font_override("font",preload("res://assets/fonts/grandma_20261205/Xiaolai-Regular.ttf"))
 	node.add_theme_font_size_override("font_size",point)
 	node.add_theme_color_override("font_color",Color("403b35"))
@@ -118,48 +189,164 @@ func load_samples() -> void:
 		for file in folder.get_files():
 			if file.get_extension().to_lower()!="wav":continue
 			var wav:=AudioStreamWAV.load_from_file("user://recordings/"+file)
-			if wav:register_sample("field_"+file,file.get_basename(),wav.get_length(),"pulse")
+			if wav:
+				var metadata:Dictionary=preload("res://scripts/ui/media_metadata.gd").read("user://recordings/"+file+".json")
+				var title:=str(metadata.get("name",""))
+				if title.is_empty():
+					title=preload("res://scripts/ui/media_metadata.gd").location_label(metadata,locale)
+				if title.is_empty():title=t("随身录音 ","Field recording ")+str(sample_items.size()-2)
+				register_sample("field_"+file,title,wav.get_length(),"pulse")
 
 func register_sample(id:String,caption:String,duration:float,kind:String) -> void:
 	sample_items.append({"id":id,"name":caption,"duration":minf(duration,60.0),"sound_kind":kind})
 	samples.add_item(caption)
 
 func add_sample() -> void:
-	if samples.selected < 0:return
+	if samples.selected < 0 or mixing or timeline.playhead>=60.0:return
+	_remember()
 	var index:int=model.add_sample(sample_items[samples.selected],track.selected,timeline.playhead)
 	if index<0:return
 	timeline.selected=index
+	timeline.playhead=minf(59.8,model.length())
 	edited()
 
 func edited() -> void:
+	if not _pending_edit.is_empty():
+		if _pending_edit!=_snapshot():
+			undo_stack.append(_pending_edit)
+			if undo_stack.size()>30:undo_stack.pop_front()
+			redo_stack.clear()
+		_pending_edit={}
+	_revision+=1
 	player.stop()
+	_playing_mix=false
+	timeline.view_seconds=clampf(ceilf(model.length()/5.0)*5.0+5.0,15.0,60.0)
 	timeline.queue_redraw()
-	save_game()
+	if save_game():status.text=t("纸带已放好。","Tape saved.")
+	_sync_actions()
+
+func _snapshot()->Dictionary:
+	return {"clips":model.clips.duplicate(true),"muted":model.muted.duplicate(),"gains":model.gains.duplicate()}
+
+func _remember()->void:
+	_pending_edit=_snapshot()
+
+func _restore(state:Dictionary)->void:
+	model.clips.assign(state.clips)
+	model.muted=state.muted.duplicate()
+	model.gains=state.gains.duplicate()
+	timeline.selected=-1
+	timeline.playhead=minf(timeline.playhead,model.length())
+	edited()
+
+func undo_edit()->void:
+	if undo_stack.is_empty() or mixing:return
+	timeline.cancel_drag()
+	redo_stack.append(_snapshot())
+	_restore(undo_stack.pop_back())
+
+func redo_edit()->void:
+	if redo_stack.is_empty() or mixing:return
+	undo_stack.append(_snapshot())
+	_restore(redo_stack.pop_back())
+
+func _sync_actions()->void:
+	if not is_instance_valid(press_button):return
+	undo_button.visible=not undo_stack.is_empty()
+	redo_button.visible=not redo_stack.is_empty()
+	samples.disabled=mixing
+	track.disabled=mixing
+	mute_button.disabled=mixing
+	gain_options.disabled=mixing
+	_sync_track_controls()
+	add_button.disabled=mixing
+	audition_button.disabled=mixing
+	undo_button.disabled=mixing
+	redo_button.disabled=mixing
+	remove_button.visible=timeline.selected>=0 and timeline.selected<model.clips.size()
+	remove_button.disabled=mixing
+	press_button.visible=not model.clips.is_empty()
+	press_button.disabled=mixing
+	mix_button.visible=not model.clips.is_empty()
+	mix_button.disabled=mixing
+	mix_button.text=t("停下","Stop") if _playing_mix and player.playing else t("试听","Listen")
+	audition_button.text=t("停下","Stop") if not _playing_mix and player.playing and shelf_track.is_empty() else t("听一听","Audition")
+
+func _seek(seconds:float)->void:
+	timeline.playhead=seconds
+	if _playing_mix and player.playing:
+		if seconds<player.stream.get_length():player.seek(seconds)
+		else:player.stop();_playing_mix=false;_sync_actions()
+	timeline.queue_redraw()
+
+func _process(_delta:float)->void:
+	if _playing_mix and player.playing and is_instance_valid(timeline):
+		timeline.playhead=player.get_playback_position()
+		timeline.queue_redraw()
+
+func audition_sample()->void:
+	if samples.selected<0 or mixing:return
+	if player.playing and not _playing_mix:
+		player.stop();status.text="";_sync_actions();return
+	player.stop()
+	_playing_mix=false
+	var preview_model:=Arrangement.new()
+	preview_model.cache=model.cache
+	var index:int=preview_model.add_sample(sample_items[samples.selected],0,0)
+	preview_model.clips[index].length=minf(8.0,preview_model.clips[index].length)
+	mixing=true;_sync_actions()
+	var wav=await preview_model.mix_async()
+	if not is_inside_tree():return
+	mixing=false
+	if wav==null:status.text=word(preview_model.error)
+	else:
+		_playing_mix=false
+		player.stream=wav;player.play()
+		status.text=t("试听 · ","Listening · ")+str(sample_items[samples.selected].name)
+	_sync_actions()
+
 
 func remove_clip() -> void:
-	if timeline.selected<0 or timeline.selected>=model.clips.size():return
+	if mixing or timeline.selected<0 or timeline.selected>=model.clips.size():return
+	_remember()
 	model.clips.remove_at(timeline.selected)
 	timeline.selected=-1
 	edited()
 
 func play_mix() -> void:
-	if player.playing:player.stop();return
-	if mixing:return
-	mixing=true
-	var wav = await model.mix_async()
+	if _playing_mix and player.playing:
+		player.stop()
+		_playing_mix=false
+		status.text=""
+		_sync_actions()
+		return
+	player.stop()
+	if mixing or model.clips.is_empty():return
+	mixing=true;_sync_actions()
+	var version:=_revision
+	var wav=await model.mix_async()
+	if not is_inside_tree():return
 	mixing=false
-	if wav==null:status.text=word(model.error);return
+	if version!=_revision:_sync_actions();return
+	if wav==null:status.text=word(model.error);_sync_actions();return
 	player.stream=wav
-	player.play()
+	_playing_mix=true
+	player.play(timeline.playhead if timeline.playhead<wav.get_length() else 0.0)
+	_sync_actions()
 
 func begin_press() -> void:
 	if mixing or is_instance_valid(press):return
 	mixing=true
+	_sync_actions()
+	var version:=_revision
 	player.stop()
+	_playing_mix=false
 	var wav = await model.mix_async()
-	mixing=false
-	if wav==null:status.text=word(model.error);return
 	if not is_inside_tree():return
+	mixing=false
+	_sync_actions()
+	if version!=_revision:return
+	if wav==null:status.text=word(model.error);return
 	press=Press.new()
 	press.name="PressingTable"
 	press.room=self
@@ -175,6 +362,8 @@ func return_to_mixer() -> void:
 		press.queue_free()
 	press=null
 	mixer.show()
+	_sync_actions()
+	press_button.grab_focus()
 
 func panel(heading:String,paper_size:=Vector2(760,525)) -> VBoxContainer:
 	close_drawer()
@@ -281,7 +470,7 @@ func open_shelf() -> void:
 		var cover:=Image.load_from_file(record.cover_path)
 		if cover!=null:cover_art.texture=ImageTexture.create_from_image(cover)
 		sleeve.attach_art(cover_art)
-		var tag:=label(str(record.title),21)
+		var tag:=label(str(record.title),21,true)
 		tag.name="SleeveTitle"
 		tag.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		tag.add_theme_color_override("font_color",Color("fff6df"))
@@ -316,6 +505,8 @@ func close_drawer() -> void:
 	shelf_status=null
 	shelf_track=""
 	player.stop()
+	_playing_mix=false
+	_sync_actions()
 
 func step_back() -> bool:
 	if is_instance_valid(drawer):close_drawer();return true
@@ -327,3 +518,32 @@ func save_game() -> bool:
 	if not success and is_instance_valid(status):status.text=word(model.error)
 	return success
 
+
+func _unhandled_key_input(event:InputEvent)->void:
+	if not mixer.visible or is_instance_valid(drawer) or not event is InputEventKey or not event.pressed or event.echo:return
+	if event.ctrl_pressed and event.keycode==KEY_Z:
+		if event.shift_pressed:redo_edit()
+		else:undo_edit()
+	elif event.ctrl_pressed and event.keycode==KEY_Y:redo_edit()
+	elif event.keycode==KEY_SPACE:play_mix()
+	elif event.keycode==KEY_DELETE and timeline.has_focus():remove_clip()
+	else:return
+	get_viewport().set_input_as_handled()
+
+func _sync_track_controls()->void:
+	if not is_instance_valid(gain_options):return
+	mute_button.text=t("开声","Unmute") if model.muted[track.selected] else t("静音","Mute")
+	while gain_options.item_count>LEVELS.size():gain_options.remove_item(gain_options.item_count-1)
+	var level:=float(model.gains[track.selected])
+	var at:=LEVELS.find(level)
+	if at<0:
+		gain_options.add_item("%d%%"%roundi(level*100))
+		at=gain_options.item_count-1
+		gain_options.set_item_metadata(at,level)
+	gain_options.select(at)
+
+func toggle_track_mute()->void:
+	if mixing:return
+	_remember()
+	model.muted[track.selected]=not model.muted[track.selected]
+	edited()

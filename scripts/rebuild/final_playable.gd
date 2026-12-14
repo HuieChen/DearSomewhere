@@ -54,6 +54,7 @@ var _street_road:Control
 const _STREET_MATERIALS := [
 	preload("res://scripts/rebuild/street_atmosphere.gdshader"),
 	preload("res://scripts/rebuild/fountain_water_only.gdshader"),
+	preload("res://scripts/rebuild/truck_wildlife_sign.gdshader"),
 ]
 const _KITCHEN_MATERIALS := [
 	preload("res://modules/restaurant/assets/paper/ivory_fibers.png"),

@@ -1,0 +1,26 @@
+{
+  "tool": "built-in image_gen",
+  "source_art_unchanged": true,
+  "references": [
+    "assets/authoring/coastal_shop_interiors_20261206/record_store.webp",
+    "assets/authoring/post_office_20261120/post_office_base_no_clock.png"
+  ],
+  "assets": [
+    {
+      "path": "worktop.png",
+      "sha256": "0ff3a5c710a12d74315f6d81631f09c55b4ebbcaad9a240e21d4cab2cfc46d46",
+      "prompt": "Create a production-ready 16:9 background bitmap for a cozy hand-crafted vinyl record making minigame in Dear Somewhere. The two supplied images are STYLE REFERENCES, keep their broad flat painted forms, tidy slightly imperfect silhouettes, muted salmon wood, cream paper, deep dusty plum shadows and restrained dry pigment texture. This is a closer view of a craft workbench inside the supplied record shop, at a gently elevated frontal view, with no people. Make a WIDE CLEAR warm reddish-brown wooden working tabletop fill the LOWER 80 percent of image, almost flat projection useful for freely placing movable paper cutouts. A low salmon shelf with several vinyl sleeves and a tiny warm desk lamp occupies the TOP 20 percent. The tabletop should be very spacious and uninterrupted from x=10% to x=92%, y=25% to 92%. Only at far left/back edge a few stacked blank cream square record sleeves and a short pencil; far right/back edge two small muted metal tins and a linen cleaning cloth. Low visual noise, soft natural afternoon light from left, very spare two tone shading. At the very bottom a thick wooden table lip. No machinery in the central work area, no records lying in central area, no floating UI, NO words, NO typography, no frames, no photorealistic or 3D-rendered appearance, no neon, no ornamental particles. Match the painted shop and supplied post office quality and palette. This bitmap will be a shared consistent tabletop for both the sound arranging and the physical record-press workflow."
+    },
+    {
+      "path": "press_body.png",
+      "sha256": "11acda7141c804ce162cd701581949814c89c7f4d0027b5f06cf99d0b9740f5d",
+      "prompt": "Edit target image 1, using image 2 ONLY as palette/painting reference. Preserve the wide record-press frame, uprights, open interior, empty oval bed, right pivot, proportions and frontal camera exactly. Repaint ALL machine surfaces in simple clean broad matte flat colour shapes with only ONE broad shadow per surface, like image2. Sage green, warm cream, restrained dark plum shadows. Remove the realistic metal gradients, brushed-metal noise, scratches, cloudy airbrush, distressed edges and halo. Make the transparent background and every opening entirely clean alpha zero right up to the smooth contour, with no flecks or haze outside the machine silhouette. Keep the center opening transparent. NO handle or lever, NO spindle, NO top piston, no record or label on bed, no text, no added objects. The resulting sprite must look drawn by the same artist as image2, crisp and simple, not a 3D object render."
+    },
+    {
+      "path": "jacket_printer.png",
+      "sha256": "d4675babef08a2b3959cd8804ed9552e0a75ab5bda777de5bd090e9a19613634",
+      "prompt": "Single game-ready illustrated prop on a clean fully transparent background. A small vintage tabletop paper jacket printing press, a broad low rectangular sage-green enameled machine with softly stepped silhouette, one wide narrow BLACK OUTPUT SLOT along the lower front edge, and a single large muted olive-green circular pushbutton on the upper right of the front face. The whole prop is wide and low, approximately 3.8 times wider than tall. Gentle elevated frontal view. NO paper protruding, no letters, no branding, no wires, no detached parts, no controls other than the one round green button. Simple broad clean FLAT painterly shapes with one broad plum shadow plane and one cream highlight plane, the exact simple pastel painted style of the attached record-shop illustration. Minimal pigment texture, smooth tidy contour with no distressing or flecks outside shape, no realistic metallic gradient, no 3D rendering. Entire object fits inside the image with clear transparent margin. This will be the physical green-button press for printing the player's record sleeve."
+    }
+  ],
+  "rendering": "Sprites retain generated source bytes. Press frame parts and printer use source regions, excluding disconnected marks outside the prop. Record, lever, platen, sleeves and player cover remain layered during physical interaction."
+}

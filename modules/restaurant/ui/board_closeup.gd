@@ -244,6 +244,7 @@ func _process(dt:float) -> void:
 		swap.accessibility_name = swap.text
 	var live := {}
 	var sliced := false
+	var has_egg := false
 	var bodies:Array = game.world._foods.get_children()
 	for body in bodies:
 		if game.prep.available(body) and not _origins.has(body.get_meta("batch_uid",str(body.get_instance_id()))):
@@ -255,6 +256,7 @@ func _process(dt:float) -> void:
 		var source:Node2D = body.get_node_or_null("FoodArt")
 		if not source: continue
 		live[id] = true
+		has_egg = has_egg or game.world._is_whole_egg(body)
 		sliced = sliced or bool(body.get_meta("cut",false))
 		if not faces.has(id):
 			# Prepare the registered inside material while the ingredient is put
@@ -290,6 +292,8 @@ func _process(dt:float) -> void:
 		if faces.is_empty():
 			if is_instance_valid(game.service): hint.text = "Take more from the fridge or cupboard." if english else "可以再去冰箱或柜子拿一些。"
 			else: hint.text = "Choose an ingredient to put on the board." if english else "点「取食材」，挑一样放上案板。"
+		elif has_egg and is_instance_valid(game.service) and not _armed:
+			hint.text = "Tap the egg, then tap the pan rim." if english else "点鸡蛋，再点锅沿磕开。"
 		else:
 			if _armed:
 				hint.text = "Press or swipe to cut. Right-click to put the knife down." if english else "按下或划过切开，右键放下刀。"
@@ -510,6 +514,16 @@ func _gui_input(event: InputEvent) -> void:
 			stop_gesture()
 		elif event.pressed:
 			if game.prep.cancel(): accept_event(); return
+			if is_instance_valid(game.service):
+				for record in faces.values():
+					if not game.world._is_whole_egg(record.body) or not _art_hit(record,event.position): continue
+					if _armed:
+						note("鸡蛋不用切，右键放下刀。","Put the knife down with a right-click.")
+					else:
+						stop_gesture()
+						game.prep._send([record.body])
+					accept_event()
+					return
 			if not _armed:
 				if _handle_hit(event.position): _pick_knife(event.position)
 				elif BOARD_AREA.has_point(event.position): note("先拿起右侧的刀柄。","Pick up the knife by its handle first.")

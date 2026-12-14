@@ -61,11 +61,16 @@ func click(id:String)->bool:
 
 func resume_from_cover()->bool:
     if not await click("ContinueShift"):return false
+    # The cover animates before loading the save. At low frame rates, read
+    # the day from the actual chapter picker only after the envelopes appear.
+    var deadline:=Time.get_ticks_msec()+12000
+    while not is_instance_valid(node("ChapterEnvelopes")) and Time.get_ticks_msec()<deadline:await process_frame
+    if not verify(is_instance_valid(node("ChapterEnvelopes")),"chapter picker opened"):return false
     var day:=int(host.campaign.journey.state.get("day",1))
     if not await click("ChapterDay%d"%day):return false
     var until:=Time.get_ticks_msec()+12000
     while host.view=="title" and Time.get_ticks_msec()<until:await process_frame
-    return verify(host.view!="title","chapter opens the saved location")
+    return verify(host.view!="title" and int(host.campaign.journey.state.day)==day,"chapter opens the saved location")
 
 func key(code:Key)->void:
     var event:=InputEventKey.new();event.keycode=code;event.physical_keycode=code;event.pressed=true;Input.parse_input_event(event)
