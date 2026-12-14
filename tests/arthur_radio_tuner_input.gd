@@ -30,6 +30,18 @@ func run() -> void:
     var board := node("ArthurRadioTuner")
     if not verify(is_instance_valid(board),"Arthur offers the object before the end of his delivery dialogue"):quit(1);return
     var cabinet := node("RadioScale")
+    var body := node("RadioCabinet") as TextureRect
+    if not verify(body!=null and body.texture is AtlasTexture,"the painted radio is mounted"):quit(1);return
+    var art:Image=body.texture.get_image()
+    var factor:Vector2=body.size/body.texture.get_size()
+    verify(is_equal_approx(factor.x,factor.y),"the radio face is not stretched")
+    verify(cabinet.get_rect().has_point(board.SCALE.position) and cabinet.get_rect().has_point(board.SCALE.end),"both scale endpoints are reachable")
+    verify(node("TuneRadioDial").get_rect().get_center().distance_to(board.KNOB)<.1,"the rotary input is centered on the marker")
+    for point:Vector2 in [board.SCALE.position,board.SCALE.end,board.KNOB,board.KNOB+Vector2.RIGHT*60,board.KNOB+Vector2.UP*60]:
+        var at:=Vector2i((point-body.position)/factor)
+        var pigment:=art.get_pixelv(at)
+        verify(pigment.a>.97 and pigment.r>pigment.b+.20,"the moving indicator stays on the yellow paint at "+str(at))
+    verify(art.get_pixel(520,115).a<.02,"the opening inside the handle shows the table")
     var scale:Rect2 = board.get_global_transform()*board.SCALE
     var knob:Vector2=board.get_global_transform()*board.KNOB
     var before:float=board.frequency
