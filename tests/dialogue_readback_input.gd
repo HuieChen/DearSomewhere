@@ -8,6 +8,22 @@ func _page()->int:
     var paper:=node("CampaignConversation")
     return -1 if paper==null else int(paper.get_meta("campaign_page"))
 
+func _display_shortcut()->void:
+    # Exercise the host key route, leaving the desktop itself untouched.
+    host.preferences.set_value("display_mode","windowed")
+    for down in [true,false]:
+        var event:=InputEventKey.new()
+        event.keycode=KEY_ENTER
+        event.physical_keycode=KEY_ENTER
+        event.alt_pressed=true
+        event.pressed=down
+        Input.parse_input_event(event)
+        await process_frame
+    await settle()
+    verify(host.preferences.values.display_mode=="fullscreen","Alt Enter reaches the display preference")
+    verify(_page()==0,"display shortcut keeps the same page")
+    host.preferences.set_value("display_mode","windowed")
+
 func _layout(label:String)->void:
     var panel:=node("CampaignConversation")
     var skim=panel.get_node("DialogueSkim")
@@ -18,6 +34,10 @@ func _layout(label:String)->void:
     verify(count.visible==(total>1) and count.text=="%d / %d"%[_page()+1,total],label+" course of conversation")
     verify(back.visible==(_page()>0),label+" review availability")
     verify(back.text==("Back" if panel.locale=="en" else "回看"),label+" localized review")
+    var font:=back.get_theme_font("font")
+    var width:=font.get_string_size(back.text,HORIZONTAL_ALIGNMENT_LEFT,-1,back.get_theme_font_size("font_size")).x
+    verify(width+back.icon.get_width()+back.get_theme_constant("h_separation")<=back.size.x,label+" review fits without ellipsis")
+    verify(count.get_line_count()==1,label+" single-line folio")
     var controls:Array[Control]=[back,count]
     for target in controls:
         if not target.visible:continue
@@ -58,6 +78,7 @@ func _counter_days(c,j)->void:
         for i in brief-1:
             if not await click("AdvanceDialogue"):return
         _layout(label+" before question")
+        if day in [1,5]:await shot("day%d-question"%day)
         await key(KEY_PAGEDOWN)
         if not verify(is_instance_valid(paper) and _page()==brief-1 and node("AskResident").visible,label+" paging never accepts handoff"):return
         await key(KEY_TAB)
@@ -76,6 +97,7 @@ func _counter_days(c,j)->void:
             if not await click("PreviousSpokenLine"):return
             verify(_page()==0 and node("SpokenLine").text==opening,label+" mouse review text")
             verify(not node("AskResident").visible,label+" cannot repeat question")
+        else:await shot("day%d-single"%day)
         await key(KEY_ESCAPE)
         await settle(.16)
         verify(node("CampaignConversation")==null and c._morning_transcript(en)==before and token==j.token(),label+" review and exit leave mail intact")
@@ -90,6 +112,8 @@ func _reading(c)->void:
     c._start_conversation({"ambient":true,"speaker":"Mossner","turns":lines})
     await settle(.5)
     var paper=node("CampaignConversation")
+    await _display_shortcut()
+    if _page()!=0:await click("PreviousSpokenLine")
     await click("AdvanceDialogue")
     await key(KEY_TAB)
     var focused:=root.gui_get_focus_owner()
@@ -146,6 +170,7 @@ func run()->void:
     host.allow_display_changes=false
     root.add_child(host)
     host.size=Vector2(1600,900)
+    host.preferences.path="user://qa/dialogue-preferences.json"
     host.preferences.values.language="en" if en else "zh"
     host.preferences.values.text_speed="instant"
     host.core.new_game()
