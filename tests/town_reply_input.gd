@@ -15,6 +15,44 @@ func snap_and_return(square:=false)->bool:
     await settle(.65)
     return verify(is_instance_valid(node("PinTownPrint")) and node("PinTownPrint").is_visible_in_tree(),"camera returns to the last page")
 
+func carry_print(target:Vector2,canceled:=false,lose_focus:=false)->void:
+    var paper:=node("ReplyPrint")
+    var start:Vector2=paper.get_global_transform()*(paper.size*.5)
+    var transform:=root.get_final_transform()
+    var original:=paper.position
+    var down:=InputEventMouseButton.new()
+    down.position=transform*start
+    down.global_position=down.position
+    down.button_index=MOUSE_BUTTON_LEFT
+    down.pressed=true
+    Input.parse_input_event(down)
+    await process_frame
+    var reply:=node("TownReply")
+    verify(reply.holding,"hold print")
+    var old=host.campaign.journey.state.flags.get("town_reply_photo","")
+    for i in range(1,9):
+        var move:=InputEventMouseMotion.new()
+        move.position=transform*start.lerp(target,i/8.0)
+        move.global_position=move.position
+        move.button_mask=MOUSE_BUTTON_MASK_LEFT
+        Input.parse_input_event(move)
+        await process_frame
+    verify((paper.get_global_transform()*(paper.size*.5)).distance_to(target)<5,"photo stays beneath pointer")
+    verify(host.campaign.journey.state.flags.get("town_reply_photo","")==old,"no change until release")
+    if lose_focus:reply.notification(NOTIFICATION_WM_WINDOW_FOCUS_OUT)
+    if not canceled and not lose_focus and target.x<1100:
+        verify(reply.clip.visible,"paper clip shows a valid drop")
+        await shot("over-letter")
+    var up:=InputEventMouseButton.new()
+    up.position=transform*target
+    up.global_position=up.position
+    up.button_index=MOUSE_BUTTON_LEFT
+    up.pressed=false
+    up.canceled=canceled
+    Input.parse_input_event(up)
+    await settle(.42)
+    verify(not reply.holding and paper.position.distance_to(original)<1,"print returns to the side of the letter")
+
 func run()->void:
     root.unfocusable=true
     var viewport:=Vector2i(1600,900)
@@ -72,10 +110,16 @@ func run()->void:
     await shot("print")
     verify(not j.state.flags.has("town_reply_photo"),"no auto posting")
     verify(Closing.print_files(host).size()==1 and old_path not in Closing.print_files(host),"only this journey appears at the end")
-    if not await click("PinTownPrint"):quit(1);return
+    await carry_print(Vector2(1200,372))
+    await carry_print(Vector2(850,394),true)
+    await carry_print(Vector2(910,430),false,true)
+    verify(not j.state.flags.has("town_reply_photo") and not node("TownReply").clip.visible,"miss, canceled release and lost focus can't pin")
+    await carry_print(Vector2(990,368))
     await settle(.5)
     var first:=str(j.state.flags.get("town_reply_photo",""))
     verify(not first.is_empty() and node("PinnedPrint")!=null,"visible on board")
+    await carry_print(Vector2(997,388))
+    verify(j.state.flags.get("town_reply_photo","")==first,"placing the same photo twice never detaches it")
     await click("KeptLetterClose")
     await settle(.6)
     await shot("on-wall")
@@ -107,7 +151,12 @@ func run()->void:
     await settle(.65)
     verify(node("PinTownPrint").text=="Use this one","escape returns to the same selection")
     await shot("second")
-    await click("PinTownPrint")
+    var save_path:String=j.path
+    j.path=save_path+"/reject.json"
+    await carry_print(Vector2(999,478))
+    verify(j.state.flags.get("town_reply_photo","")==first and not node("TownReply").clip.visible,"failed replacement keeps both prints in place")
+    j.path=save_path
+    await carry_print(Vector2(999,478))
     var second:=str(j.state.flags.get("town_reply_photo",""))
     verify(not second.is_empty() and second!=first,"replace")
     verify(node("TownReply").clip.visible and node("PinnedPrint").size.y>70,"clip and square print updated")

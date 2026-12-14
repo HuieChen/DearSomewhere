@@ -62,7 +62,56 @@ static func update_wall(game:Control,pin:Control,texture:Texture2D=null)->void:
     Prints.paper_clip(mini,false,.29)
     pin.size.y=137+height+4
 
-func configure(game:Control)->void:
+# Drop a local print onto the actual last sheet. The clip appears as the
+# pointer crosses the page edge, but nothing is saved until a valid release.
+var page:Control
+var holding:=false
+var start_point:=Vector2.ZERO
+var rest:=Vector2.ZERO
+var return_motion:Tween
+var moving:=false
+
+func _on_sheet(point:Vector2)->bool:
+    return is_instance_valid(page) and page.is_visible_in_tree() and Rect2(Vector2.ZERO,page.size).has_point(page.get_global_transform().affine_inverse()*point)
+
+func _put_back(animate:bool)->void:
+    holding=false
+    moving=false
+    if not choices.is_empty():clip.visible=choices[index]==host.campaign.journey.state.flags.get(KEY,"")
+    if return_motion and return_motion.is_valid():return_motion.kill()
+    if animate:
+        return_motion=paper.create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+        return_motion.tween_property(paper,"position",rest,.18)
+    else:
+        paper.position=rest
+
+func _notification(what:int)->void:
+    if holding and what==NOTIFICATION_WM_WINDOW_FOCUS_OUT:_put_back(false)
+
+func _handle_print(event:InputEvent)->void:
+    if choices.is_empty() or not is_visible_in_tree():return
+    if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
+        if event.pressed:
+            if return_motion and return_motion.is_running():return
+            start_point=event.global_position
+            rest=paper.position
+            holding=true
+            moving=false
+        elif holding:
+            var drop:bool=moving and not event.canceled and _on_sheet(event.global_position)
+            _put_back(true)
+            if drop and choices[index]!=host.campaign.journey.state.flags.get(KEY,""):_toggle()
+        paper.accept_event()
+    elif holding and event is InputEventMouseMotion:
+        var delta:Vector2=event.global_position-start_point
+        if not moving and delta.length()<6.0:return
+        moving=true
+        paper.position=rest+delta
+        clip.visible=_on_sheet(event.global_position) or choices[index]==host.campaign.journey.state.flags.get(KEY,"")
+        paper.accept_event()
+
+func configure(game:Control,last_sheet:Control)->void:
+    page=last_sheet
     host=game
     name="TownReply"
     mouse_filter=MOUSE_FILTER_IGNORE
@@ -82,7 +131,9 @@ func configure(game:Control)->void:
             choices.append(file)
     paper=Camera.PhotoPaper.new()
     paper.name="ReplyPrint"
-    paper.mouse_filter=MOUSE_FILTER_IGNORE
+    paper.mouse_filter=MOUSE_FILTER_STOP
+    paper.mouse_default_cursor_shape=CURSOR_DRAG
+    paper.gui_input.connect(_handle_print)
     paper.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
     UI.place(paper,self,Rect2(0,0,348,249))
     paper.rotation=.047
@@ -108,11 +159,12 @@ func configure(game:Control)->void:
     visible=false
 
 func reveal(on_last_page:bool)->void:
+    if holding and not on_last_page:_put_back(false)
     visible=on_last_page
     if visible:_refresh()
 
 func _browse(direction:int)->void:
-    if choices.size()<2:return
+    if choices.size()<2 or holding:return
     index=posmod(index+direction,choices.size())
     _refresh()
     _settle_print(.975)
@@ -126,6 +178,7 @@ func _refresh()->void:
         index=posmod(index,choices.size())
         var candidate:=choices[index]
         if candidate!=last_path:
+            if return_motion and return_motion.is_running():return_motion.kill()
             cached=_print_texture(host,candidate)
             last_path=candidate
         if cached!=null:break
@@ -146,7 +199,7 @@ func _refresh()->void:
     var h:=387 if square else 250
     paper.size.y=h
     paper.pivot_offset=paper.size*.5
-    paper.position.y=0 if square else 72
+    if not (return_motion and return_motion.is_running()):paper.position=Vector2(0,0 if square else 72)
     paper.image=cached
     paper.queue_redraw()
     caption.position.y=h-48
@@ -165,7 +218,7 @@ func _refresh()->void:
     UI.fit_action(action,22)
 
 func _toggle()->void:
-    if choices.is_empty() or not is_visible_in_tree():return
+    if holding or choices.is_empty() or not is_visible_in_tree():return
     var journey=host.campaign.journey
     if not journey.active() or not journey.state.events.solmere.done:return
     var old:=str(journey.state.flags.get(KEY,""))
@@ -195,7 +248,7 @@ func _settle_print(factor:float)->void:
     motion.tween_property(paper,"scale",Vector2.ONE,.22).set_trans(Tween.TRANS_SINE)
 
 func _take()->void:
-    if not is_visible_in_tree() or host.busy:return
+    if holding or not is_visible_in_tree() or host.busy:return
     var game:=host
     var pin:=game.stage.find_child("TownLetter",true,false) as Button
     if not is_instance_valid(pin):return
