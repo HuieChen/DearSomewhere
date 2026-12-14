@@ -15,6 +15,28 @@ static func prepare_first_conversation() -> void:
 		images.prepare_image(path)
 	preload("res://scripts/rebuild/supplied_character_art.gd").prepare_portrait("mossner_portrait")
 
+# Use the whole cue, including its dismiss button, for edge clearance.
+# Measure in the parent canvas so zoom and the courier's camera cancel out.
+static func speech_position(body:Rect2,extent:Vector2,frame:Rect2,neighbour:=Rect2())->Vector2:
+	var gap:=12.0
+	var low:=frame.position+Vector2.ONE*gap
+	var high:=(frame.end-extent-Vector2.ONE*gap).max(low)
+	var x:=clampf(body.position.x+body.size.x*.64-16.0,low.x,high.x)
+	var y:=body.position.y-extent.y-gap
+	var place:=Vector2(x,y)
+	if neighbour.has_area() and Rect2(place,extent).intersects(neighbour.grow(gap)):
+		place.y=minf(place.y,neighbour.position.y-extent.y-gap)
+	if place.y>=low.y:
+		return place.min(high)
+	# A close-up can leave less than one bubble above the hairline.
+	# Try the free side before going below the figure.
+	var side_y:=clampf(body.position.y+.08*body.size.y,low.y,high.y)
+	for side_x:float in [body.end.x+gap,body.position.x-extent.x-gap]:
+		var side:=Vector2(side_x,side_y)
+		if side_x>=low.x and side_x<=high.x and (not neighbour.has_area() or not Rect2(side,extent).intersects(neighbour)):
+			return side
+	return Vector2(x,clampf(body.end.y+gap,low.y,high.y))
+
 static func is_character(file:String)->bool:
 	return REPLACEMENTS.has(file) or file.begins_with("cast/") or file.begins_with("supplied/")
 static func texture(file:String, crop:bool=true)->Texture2D:
