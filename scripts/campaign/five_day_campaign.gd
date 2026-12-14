@@ -141,7 +141,7 @@ var music:AudioStreamPlayer
 const MUSIC_CARD_TRACK := preload("res://assets/audio/story/kaiju_card.wav")
 const MUSIC_CARD_BOOST_DB := 2.0
 const MusicPopUp := preload("res://scripts/campaign/music_pop_up.gd")
-const RACCOON_ART := preload("res://assets/authoring/music_card_20261208/raccoon.webp")
+const CardInk := preload("res://scripts/campaign/music_card_ink.gd")
 const CARD_PICKUP_DISTANCE := 102.0
 const CARD_HEARING_DISTANCE := 1120.0
 var street_music_gain := 0.0
@@ -987,7 +987,7 @@ func _mount_supplied_actor()->void:
         supplied_actor=host._street_road.world.get_node_or_null("RaccoonAtChess") as TextureRect
         if is_instance_valid(supplied_actor):return
         supplied_actor=TextureRect.new()
-        supplied_actor.texture=RACCOON_ART
+        supplied_actor.texture=CardInk.raccoon()
         supplied_actor.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
         supplied_actor.mouse_filter=Control.MOUSE_FILTER_IGNORE
         supplied_actor.name="RaccoonAtChess"
