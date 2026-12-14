@@ -70,7 +70,7 @@ func _ready()->void:
   var original_morning:Array[Texture2D]=[period_textures[0]]
   var registered_textures:=TextureCache.derived_textures(family,"postal_morning",original_morning)
   if registered_textures.is_empty():
-   var patch:=Image.load_from_file("res://assets/authoring/street_registration_20261106/postal_morning_cluster_patch.png")
+   var patch:=preload("res://scripts/rebuild/raw_art.gd").read("res://assets/authoring/street_registration_20261106/postal_morning_cluster_patch.png")
    var registration=preload("res://scripts/rebuild/postal_morning_registration.gd")
    var registered:Image=registration.apply(period_textures[0].get_image(),patch)
    registered_textures.append(ImageTexture.create_from_image(registered))
