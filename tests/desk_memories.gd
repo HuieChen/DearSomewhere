@@ -22,6 +22,22 @@ func pick(control:Control)->void:
 func piece_point(index:int)->Vector2:
 	return (folio.get_transform()*folio.region_rect(index).get_center())*FIT
 
+func check_old_slots()->void:
+	var current:Dictionary=desk.state.draft
+	var saved_radio:Dictionary=folio.data.cuts[4].duplicate(true)
+	var saved_siri:Dictionary=folio.data.cuts[5].duplicate(true)
+	for piece:Dictionary in [saved_radio,saved_siri]:
+		piece.erase("postmark")
+		piece.source=folio.data.id
+	saved_radio.cut_index=3
+	saved_siri.cut_index=4
+	desk.state.draft={"cuts":{"on_my_round":[1,3,4]},"pieces":[{"data":saved_radio}],"scrap_drawer":[{"data":saved_siri}]}
+	desk._align_postmarks(folio.data)
+	check(saved_radio.cut_index==4 and saved_siri.cut_index==5,"four-stop letter and drawer keep the correct holes")
+	desk._align_postmarks(folio.data)
+	check(desk.draft().cuts.on_my_round==[1,4,5],"a second load does not shift the clipping again")
+	desk.state.draft=current
+
 func hover(index:int)->void:
 	var motion:=InputEventMouseMotion.new()
 	motion.position=root.get_final_transform()*piece_point(index)
@@ -86,13 +102,15 @@ func run()->void:
 	if not await sit():finish();return
 	check(folio.data.id!="on_my_round","before signing, no souvenir page")
 	await leave()
-	var tokens:Array=c.ROUND_VISITS.keys()
+	var tokens:Array=c.ROUND_POSTMARKS
+	check(tokens.size()==5,"one keepsake day for each day of the round")
 	var expected:=[]
 	var lang:=int(english)
 	for i:int in tokens.size():
 		var token:String=tokens[i]
 		var id:=token.get_slice(":",0)
-		var day:=i+1
+		var day:=int(j.event(id).day)
+		check(day==i+1,"the story date matches the folio slot "+token)
 		if day==4:root.size=Vector2i(1920,1080)
 		if day==5:root.size=Vector2i(960,540)
 		j.state.day=day
@@ -107,21 +125,32 @@ func run()->void:
 		check(folio.FONT.get_string_size(folio.description(),HORIZONTAL_ALIGNMENT_LEFT,-1,18).x<=folio.size.x-70,"first line fits "+token)
 		await shot("d%d-before"%day)
 		await leave()
-		var who:String=c.ROUND_VISITS[token][0]
+		var who:String=c.ROUND_VISITS[token][0] if token in c.ROUND_VISITS else ""
 		if day==2:
 			await hear(who,true)
 			if not await sit():finish();return
 			check(folio.data.body==notes[0][lang],"unfinished birthday talk stays private")
 			await leave()
-		await hear(who,false)
-		if not check(j.load_journey() and token in c.heard_round_visits(),"saved conversation "+token):finish();return
+		if token=="blank:2":
+			check(who.is_empty() and notes.size()==1 and c._round_conversation("chef").is_empty(),"the bus stop needs no food truck visit")
+			check(j.load_journey() and token not in c.heard_round_visits(),"no invented conversation")
+		else:
+			await hear(who,false)
+			if not check(j.load_journey() and token in c.heard_round_visits(),"saved conversation "+token):finish();return
 		if not await sit():finish();return
-		expected.append(notes[1][lang])
+		if day==3:check(folio.data.cuts[day].word==("I remember" if english else "还记得"),"a phrase from the bus stop")
+		expected.append(notes.back()[lang])
 		for slot in range(1,day+1):
 			await hover(slot)
 			check(folio.browsing==slot and folio.description()==expected[slot-1],"individual memory %d/%d"%[slot,day])
 			check(folio.FONT.get_string_size(folio.description(),HORIZONTAL_ALIGNMENT_LEFT,-1,18).x<=folio.size.x-70,"later line fits "+token)
 		await shot("d%d-after"%day)
+		if day==5:check_old_slots()
+		if day==3:
+			await click_at(piece_point(day))
+			check(desk.composer.fragments.back().data.word==folio.data.cuts[day].word,"Town Loop word can be pasted")
+			await key(KEY_DELETE)
+			check(not folio.removed.has(day) and desk.composer.fragments.size()==1,"Town Loop word can go back in its slot")
 		if day==1:
 			await click_at(piece_point(1))
 			check(desk.composer.fragments.size()==1 and not desk.composer.fragments[0].data.has("notes"),"a cut never includes the caption")

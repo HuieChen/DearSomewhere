@@ -1216,9 +1216,12 @@ const ROUND_VISITS := {
     ]]
 }
 
+# A signature gives Anne a keepsake. The Town Loop delivery has no extra visit.
+const ROUND_POSTMARKS := ["mayor:4","theo:3","blank:2","radio:3","music_home:2"]
+
 func round_postmarks()->Array[String]:
     var signed_mail:Array[String]=[]
-    for token:String in ROUND_VISITS:
+    for token:String in ROUND_POSTMARKS:
         if not journey.delivery_record(token).is_empty():signed_mail.append(token)
     return signed_mail
 

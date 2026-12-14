@@ -11,11 +11,11 @@ static func font_for(data:Dictionary) -> Font:
   var f=FontVariation.new();f.base_font=BASE;f.variation_opentype={2003265652:weight};fonts[weight]=f
  return fonts[weight]
 static func ink(data:Dictionary) -> Color:
- return Color(["343735","315d54","383a39","eee9dc","494842","3d5261","45433d"][variant(data)%7])
+ return Color(["40372e","254f47","383a39","fff1ce","813e30","304e5b","564230"][variant(data)%7])
 static func paint(node:CanvasItem,r:Rect2,data:Dictionary,lift:float=0.0) -> void:
  var v=variant(data)%7
- var paper_color=Color(["f1efdf","e2e5d8","d3d7d2","394e48","dccbac","dde5e2","f5f2e9"][v])
- var poly=Paper.outline(r,23 if v in [2,4] else 1)
+ var paper_color=Color(["f8e4b6","ccdccc","d3d7d2","345953","f0c4a5","c9dade","fff6df"][v])
+ var poly=Paper.outline(r,0 if v in [0,2,4,5] else 1)
  for layer in range(3,0,-1):
   var shadow=PackedVector2Array()
   for p in poly:shadow.append(p+Vector2(0.8+layer*0.55,0.6+layer*0.7+lift*0.2))
@@ -24,4 +24,5 @@ static func paint(node:CanvasItem,r:Rect2,data:Dictionary,lift:float=0.0) -> voi
  for p in poly:thickness.append(p+Vector2(0.3,1));uv.append((p-r.position)/r.size)
  node.draw_colored_polygon(thickness,paper_color.darkened(0.22))
  node.draw_colored_polygon(poly,paper_color)
+ Paper.Fibre.polygon(node,poly,uv,.14)
  node.draw_line(r.position+Vector2(1,0.7),Vector2(r.end.x-1,r.position.y+0.7),Color(1,1,0.96,0.35),0.7,true)

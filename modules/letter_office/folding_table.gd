@@ -76,12 +76,12 @@ func say(_hint:String)->void:
 	var line:=get_node_or_null("FoldingCue") as Label
 	if not line:
 		var paper:=preload("res://scripts/ui/paper_ui.gd")
-		line=paper.label(self,"",Rect2(386,21,668,52),25,Color("533c30"))
+		line=paper.label(self,"",Rect2(386,21,668,52),25,Color("fff3d8"))
 		line.name="FoldingCue"
 		line.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		line.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 		line.mouse_filter=Control.MOUSE_FILTER_IGNORE
-		line.add_theme_stylebox_override("normal",paper.label_stock(Color("f5e6c9"),Vector2(14,5)))
+		line.add_theme_stylebox_override("normal",paper.label_stock(Color("57321fc2"),Vector2(14,5)))
 	line.text=accessibility_description
 	line.visible=not line.text.is_empty()
 
@@ -302,19 +302,7 @@ func _draw()->void:
 			draw_stamp(r.get_center(),i,.62)
 
 func draw_stamp(at:Vector2,kind:int,factor:float) -> void:
-	draw_set_transform(at,0,Vector2.ONE*factor)
-	match kind:
-		0:
-			draw_colored_polygon(PackedVector2Array([Vector2(-25,0),Vector2(-12,-14),Vector2(8,-14),Vector2(26,0),Vector2(14,17),Vector2(-9,17)]),Color("d8b65a"))
-			draw_line(Vector2(0,-14),Vector2(11,-25),Color("72865e"),3,true);draw_circle(Vector2(14,-24),6,Color("85936d"))
-		1:
-			draw_colored_polygon(PackedVector2Array([Vector2(-13,18),Vector2(-7,-18),Vector2(6,-18),Vector2(13,18)]),Color("f6edcd"))
-			draw_rect(Rect2(-8,-19,17,8),Color("b67854"));draw_line(Vector2(-16,19),Vector2(18,19),Color("729395"),3,true);draw_line(Vector2(-23,25),Vector2(25,25),Color("729395"),2,true)
-			draw_colored_polygon(PackedVector2Array([Vector2(-12,-19),Vector2(0,-29),Vector2(13,-19)]),Color("82775c"))
-		_:
-			draw_rect(Rect2(-24,-8,34,23),Color("9c7056"));draw_rect(Rect2(8,-22,18,37),Color("8a9a8b"));draw_rect(Rect2(12,-17,9,12),Color("f4dfb6"))
-			draw_rect(Rect2(-18,-19,7,13),Color("746b55"));draw_circle(Vector2(-13,17),6,Color("56685c"));draw_circle(Vector2(17,17),6,Color("56685c"))
-	draw_set_transform(Vector2.ZERO)
+	preload("res://modules/letter_office/desk_ink.gd").postage(self,at,NAMES[kind],factor)
 
 func draw_stock(rect:Rect2)->void:
 	if custom_stock>=0:
