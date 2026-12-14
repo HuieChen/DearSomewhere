@@ -35,6 +35,8 @@ environment/defaults/default_clear_color=Color(0.94,0.92,0.87,1)
 driver/enable_input=false
 
 [editor]
+; Pace the first import of the full art library on memory-constrained PCs.
+import/use_multiple_threads=false
 movie_writer/video_quality=1.0
 movie_writer/fps=24
 
