@@ -2664,3 +2664,8 @@ The original emotion tags only gated audio. Dialogue now animates the supplied p
 Windows Godot 4.7.2 rendered at 1600 × 900, isolated state, scripted conversation pages at fixed 60 Hz. Verified base ba31d940 with update fd5d10ebd46331cfe0a21b08081eabf382c5a8d1c9a3fc893ba88c7d323c141e. cast15b Chinese 461 checks and 192 captures. onlyengl15b English 262 checks and 103 captures. Both exited 0. Verified three distinct settled poses on offer:1/0, /2, /14 and rapid reverse/forward recovery. Reviewed crops at onset, in transition and settled. Local Expressions15/index.html links 240 full captures in 80 sets, including repeated poses across pages.
 
 Chinese samples include D1 offer and record shop, D2 Siri at chess, D3 Arthur and Maya, D4 Rae and radio, D5 card and performance. English sample covers offer, chess, Arthur, Rae, card and performance. No independent dialogue face for Naonao, child, neighbor or gull in these samples. This does not test every line, alternate display sizes, or human reactions.
+
+## 2026-12-15 recorder empty actions and UI inventory
+
+Removed empty recorder playback/library entries until saved audio exists. Native recorder recovery passed 18 checks. Inspected 43 Chinese/English UI states across days 1–5, recording 373 visible button instances. Supplementary five-day driver stopped at mayor:0 and remains failed, not full-route acceptance. Detailed scope, screenshots, limitations and logs are in docs/testing/UI_FUNCTIONAL_AUDIT_20261215.md.
+
