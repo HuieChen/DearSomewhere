@@ -35,10 +35,30 @@ var _wet := 0.0
 var _steam := 0.0
 var _touched := {}
 var _tool: Texture2D
-const PARK := Vector2(218,391)
-const PARK_ANGLE := 1.87
-const REST_SCALE := TOOL_SCALE*.90
+# The rolled edge of the striped towel runs under the handle.
+const PARK := Vector2(84,196)
+const PARK_ANGLE := 1.397
+const REST_SCALE := TOOL_SCALE*.815
+const REST_PITCH := .055
+const REST_ROLL := .12
+const HOVER_HEIGHT := 15.0
+const DRAG_SLOP := 9.0
+var _hovered := false
+var _hover_at := 0.0
+var _hover_height := 0.0
+var _hover_start := 0.0
+var _pan_press := Vector2.INF
 var _from_grip := Vector2.ZERO
+var _grip_cursor := Vector2.ZERO
+var _pick_time := 0.0
+var _pick_height := 0.0
+var _carry_angle := PARK_ANGLE
+var _carry_scale := REST_SCALE
+var _carry_pitch := REST_PITCH
+var _carry_roll := REST_ROLL
+var _return_pitch := REST_PITCH
+var _return_roll := REST_ROLL
+var _return_scale := REST_SCALE
 var _return_from := PARK
 var _return_angle := PARK_ANGLE
 var _return_time := 0.0
@@ -92,6 +112,7 @@ func _ready() -> void:
 	add_child(knob)
 	heat_name = game.truck_room.object_caption(self,"",Rect2(1220,783,212,49),28)
 	hint = game.truck_room.object_caption(self,"",Rect2(44,793,298,50),26)
+	mouse_exited.connect(_set_hover.bind(false))
 	set_process(false)
 
 func enter() -> void:
@@ -112,6 +133,11 @@ func enter() -> void:
 			backdrop = load(BACKGROUND)
 		if backdrop == null: return
 	_tool = Art.texture("spatula")
+	# Keep Back consistent with the board. Leave the cloth clear for the
+	# whole tool and group the three cooking actions on the wood below it.
+	for i in 3:
+		var action := get_node_or_null(["SeasonFromPan","AddPrep","SwapView"][i]) as Button
+		if action: action.position = Vector2(43,569+i*67)
 	_leaving = false
 	_tip_for = 0
 	w.set_controls_enabled(false,true)
@@ -142,11 +168,16 @@ func _finish_point() -> Vector2:
 	return _return_from
 
 func stop_gesture(released := false) -> void:
+	_pan_press = Vector2.INF
+	_set_hover(false)
 	_finish_time = 0.0
 	_path_length = 0.0
 	if _last.is_finite():
 		_return_from = _last
-		_return_angle = PARK_ANGLE if _lifting else _turner_angle(_last)
+		_return_angle = _carry_angle if _lifting else _turner_angle(_last)
+		_return_pitch = _carry_pitch if _lifting else _wrist_pitch
+		_return_roll = _carry_roll if _lifting else _wrist_roll
+		_return_scale = _carry_scale if _lifting else TOOL_SCALE
 		_return_time = RETURN_SECONDS
 		if released and not _lifting:
 			for i in range(1,_unpainted.size()):
@@ -178,6 +209,8 @@ func _finish() -> void:
 	_finish_time = 0.0
 	_unpainted.clear()
 	_painted_head = PARK
+	_hover_height = 0.0
+	_hover_start = 0.0
 	_wrist_pitch = .15
 	_wrist_roll = .36
 	_stroke_roll = .36
@@ -202,6 +235,10 @@ func _process(dt: float) -> void:
 		leave(true)
 		return
 	_time += dt
+	_update_hover(dt)
+	if _lifting:
+		_pick_time += dt
+		_update_carry()
 	# A long frame must still show a pass across the food before the lift.
 	if _finish_time>0.0:
 		_finish_time = maxf(0,_finish_time-minf(dt,_finish_duration*.34))
@@ -292,16 +329,16 @@ func _process(dt: float) -> void:
 	var cold_pan: bool = not game.session.heating and w.reactions.pan_c < 80.0
 	var offer_oil: bool = pieces.is_empty() and _wet<=0.0 and cold_pan and game.session.current_customer.get("brief_kind","") not in ["fresh","sweet"]
 	_tip_for -= dt
-	hint.visible = _tip_for>0 or not pieces.is_empty() or _wet>0.0 or offer_oil
+	hint.visible = _tip_for>0 or (not has_food and (not pieces.is_empty() or _wet>0.0 or offer_oil))
 	if _tip_for>0: pass
 	elif offer_oil:
 		hint.text = "Frying? Add oil first." if english else "煎菜先点「油盐调料」"
 	elif not has_food and not pieces.is_empty():
 		hint.text = "Tap Add to pan" if english else "点「备菜下锅」"
-	elif pieces.is_empty():
+	elif pieces.is_empty() and _wet>0.0:
 		hint.text = "Salt to taste" if english else "做汤可加少许海盐"
 	else:
-		hint.text = "Drag to stir" if english else "按住划动，翻拌"
+		hint.text = ""
 	queue_redraw()
 	_blade_below_food.queue_redraw()
 	_top.queue_redraw()
@@ -354,6 +391,66 @@ func _blade_sweep(a: Vector2, b: Vector2) -> PackedVector2Array:
 	swept.append_array(last*face)
 	return Geometry2D.convex_hull(swept)
 
+func _rest_pose(height:float) -> Transform2D:
+	var lift := height/HOVER_HEIGHT
+	var pose := Turner.turner_projection(PARK_ANGLE-.032*lift,REST_PITCH+.105*lift,REST_ROLL+.085*lift,CAMERA_ELEVATION,REST_SCALE)
+	pose.origin = PARK-Vector2(0,height)
+	return pose
+
+func _tool_hit(p:Vector2) -> bool:
+	# Never treat the broad gap on either side of the thin handle as metal.
+	# The resting silhouette stays active through the small hover bounce.
+	for h:float in [0.0,_hover_height]:
+		var q := _rest_pose(h).affine_inverse()*p
+		if Rect2(-44,-35,90,70).has_point(q): return true
+		if Geometry2D.get_closest_point_to_segment(q,Vector2(39,0),Vector2(221,0)).distance_to(q)<=15.0: return true
+	return false
+
+func _set_hover(value:bool) -> void:
+	if _hovered==value: return
+	_hovered = value
+	_hover_start = _hover_height
+	_hover_at = 0.0
+	mouse_default_cursor_shape = CURSOR_POINTING_HAND if value else CURSOR_ARROW
+
+func _update_hover(dt:float) -> void:
+	_hover_at += dt
+	if not _hovered:
+		_hover_height = _hover_start*(1.0-smoothstep(0.0,.12,_hover_at))
+	elif _hover_at<.105:
+		_hover_height = lerpf(_hover_start,HOVER_HEIGHT,1.0-pow(1.0-_hover_at/.105,3))
+	else:
+		_hover_height = lerpf(HOVER_HEIGHT,6.0,smoothstep(.105,.265,_hover_at))
+
+func _pick_up(p:Vector2) -> void:
+	# Anchor the exact point on the metal under the cursor. Pitch the handle
+	# first, then guide the head towards the wrist pose as it clears the rim.
+	_from_grip = _rest_pose(_hover_height).affine_inverse()*p
+	_lifting = true
+	_grip_cursor = p
+	_pick_time = 0
+	_pick_height = _hover_height
+	_return_time = 0
+	_update_carry()
+	game.world.audio.play_effect("knife_lift",.47,.82)
+
+func _update_carry() -> void:
+	var lift := smoothstep(0.0,.125,_pick_time)
+	var reach := smoothstep(212.0,CENTER.x-RIM+HEAD_HALF.length(),_grip_cursor.x)
+	var t := maxf(lift,reach)
+	var from_hover := _pick_height/HOVER_HEIGHT
+	_carry_angle = lerp_angle(lerpf(PARK_ANGLE-.032*from_hover,1.48,t),_turner_angle(_head_point(_grip_cursor)),reach)
+	_carry_pitch = lerpf(lerpf(REST_PITCH+.105*from_hover,.52,t),_wrist_pitch,reach)
+	_carry_roll = lerpf(lerpf(REST_ROLL+.085*from_hover,.63,t),_wrist_roll,reach)
+	_carry_scale = lerpf(REST_SCALE,TOOL_SCALE,t)
+	var pose := Turner.turner_projection(_carry_angle,_carry_pitch,_carry_roll,CAMERA_ELEVATION,_carry_scale)
+	_last = _grip_cursor-(pose*_from_grip+Vector2(0,10*lift))*(1.0-reach)
+
+func _start_direct_drag(p:Vector2) -> void:
+	if not _pan_press.is_finite() or p.distance_to(_pan_press)<DRAG_SLOP: return
+	_follow_head(_head_point(_pan_press))
+	_pan_press = Vector2.INF
+
 func _gui_input(event: InputEvent) -> void:
 	if _leaving: return
 	if event is InputEventMouseButton:
@@ -366,6 +463,7 @@ func _gui_input(event: InputEvent) -> void:
 				game.prep.cancel()
 				accept_event()
 				return
+			if not event.pressed and not event.canceled: _start_direct_drag(event.position)
 			if not event.pressed and not event.canceled and _last.is_finite():
 				if _lifting: _lower_turner(event.position)
 				if not _lifting:
@@ -373,19 +471,19 @@ func _gui_input(event: InputEvent) -> void:
 					_sweep(_last,end)
 					_follow_head(end)
 			stop_gesture(not event.pressed and not event.canceled)
-			if event.pressed and Rect2(-HEAD_SIZE*.5-Vector2(8,10),_tool.get_size()+Vector2(16,20)).has_point((event.position-PARK).rotated(-PARK_ANGLE)/REST_SCALE):
-				_from_grip = PARK-event.position
-				_lifting = true
-				_last = PARK
-				game.world.audio.play_effect("knife_lift",.47,.82)
+			if event.pressed and _tool_hit(event.position):
+				_pick_up(event.position)
 			elif event.pressed and event.position.distance_to(CENTER)<RIM:
-				_follow_head(_head_point(event.position))
+				_pan_press = event.position
 			elif event.pressed and Rect2(1170,390,372,93).has_point(event.position): leave()
 		accept_event()
-	elif event is InputEventMouseMotion and _last.is_finite():
+	elif event is InputEventMouseMotion:
 		if not event.button_mask & MOUSE_BUTTON_MASK_LEFT:
-			stop_gesture()
+			if _last.is_finite() or _pan_press.is_finite(): stop_gesture()
+			_set_hover(_return_time<=0 and not has_node("PreparedPortions") and _tool_hit(event.position))
 			return
+		_start_direct_drag(event.position)
+		if not _last.is_finite(): return
 		if _lifting:
 			_lower_turner(event.position)
 			if _lifting:
@@ -397,8 +495,9 @@ func _gui_input(event: InputEvent) -> void:
 		accept_event()
 
 func _lower_turner(cursor:Vector2) -> void:
-	if cursor.distance_to(CENTER)>=RIM:
-		_last = cursor+_from_grip*(1-smoothstep(PARK.x,CENTER.x-RIM,cursor.x))
+	if cursor.distance_to(CENTER)>RIM-HEAD_HALF.length():
+		_grip_cursor = cursor
+		_update_carry()
 		return
 	# A drag straight from the towel may have no intermediate move.
 	# Only the segment after crossing the inner rim can reach food.
@@ -572,22 +671,24 @@ func _turner_on_pan() -> bool:
 func _paint_turner(layer: Node2D, below_food: bool) -> void:
 	if _tool == null: return
 	var f := smoothstep(0,RETURN_SECONDS,_return_time)
-	var angle := lerp_angle(PARK_ANGLE,_return_angle,f)
-	var tool_scale := lerpf(REST_SCALE,TOOL_SCALE,f)
+	var hover := _hover_height/HOVER_HEIGHT if _return_time<=0 else 0.0
+	var angle := lerp_angle(PARK_ANGLE-.032*hover,_return_angle,f)
+	var tool_scale := lerpf(REST_SCALE,_return_scale,f)
 	var on_pan := _turner_on_pan()
-	var pitch := lerpf(.07,.44,sin(PI*f))
-	var roll := lerpf(.16,.62,sin(PI*f))
+	var arc := sin(PI*f)*smoothstep(16.0,270.0,_return_from.distance_to(PARK))
+	var pitch := lerpf(lerpf(REST_PITCH+.105*hover,_return_pitch,f),.55,arc)
+	var roll := lerpf(lerpf(REST_ROLL+.085*hover,_return_roll,f),.69,arc)
 	_painted_head = PARK.lerp(_return_from,f)
 	if _last.is_finite() or _finish_time>0:
 		_painted_head = _last if _last.is_finite() else _finish_point()
-		angle = PARK_ANGLE if _lifting else _turner_angle(_painted_head)
-		tool_scale = TOOL_SCALE
-		pitch = .48 if _lifting else _wrist_pitch
-		roll = .56 if _lifting else _wrist_roll
+		angle = _carry_angle if _lifting else _turner_angle(_painted_head)
+		tool_scale = _carry_scale if _lifting else TOOL_SCALE
+		pitch = _carry_pitch if _lifting else _wrist_pitch
+		roll = _carry_roll if _lifting else _wrist_roll
 	else:
-		_painted_head.y -= sin(PI*f)*38.0
+		_painted_head.y -= arc*45.0+hover*HOVER_HEIGHT
 	var section := Vector2(0.0,1.0)
 	if on_pan: section = Vector2(0.0,BLADE_SPLIT) if below_food else Vector2(BLADE_SPLIT,1.0)
-	var shadow := Vector2(3,5).lerp(Vector2(7,14),smoothstep(.15,.57,pitch))
+	var shadow := Vector2(2,3).lerp(Vector2(7,16),maxf(smoothstep(.15,.57,pitch),hover*.82))
 	Turner.paint_metal(layer,_tool,Rect2(-HEAD_SIZE*.5,_tool.get_size()),_painted_head,
 		angle,pitch,roll,CAMERA_ELEVATION,tool_scale,shadow,section)
