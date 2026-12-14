@@ -138,13 +138,6 @@ func solve_insert(token:String)->bool:
     var j=host.campaign.journey
     var id:=token.get_slice(":",0)
     var code:String=Folio.CASES[token][0]
-    if code=="W":
-        await check_renumbering()
-        await shot(_prefix+"-back")
-        if not continuous:
-            await key(KEY_ESCAPE)
-            await wait_ready()
-        return errors.is_empty()
     if code=="G1":
         var button_rect:Rect2=node("ObjectTabG1").get_global_rect()
         for page_index in 2:
@@ -265,13 +258,6 @@ func solve_insert(token:String)->bool:
         if not verify(j.load_journey() and j.token()==token,"resume same event "+token):return false
         host.campaign._open_paper(j.current_step())
         await settle(.3)
-    if code=="W":
-        await check_renumbering()
-        await shot(_prefix+"-back")
-        if not continuous:
-            await key(KEY_ESCAPE)
-            await wait_ready()
-        return errors.is_empty()
     if not await click("ObjectTab"+code):return false
     _leaf=node("Object"+code)
     if not verify(is_instance_valid(_leaf),"reopen "+code):return false
