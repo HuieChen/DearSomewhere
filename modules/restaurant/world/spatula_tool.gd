@@ -216,12 +216,13 @@ static func paint_metal(target: CanvasItem, face: Texture2D, rect: Rect2, anchor
 		_paint_metal_section(target,face,rect,blade_face,wall,shadow,
 			Vector2(section.x,minf(section.y,TURNER_SHOULDER)),edge_light)
 	if section.y > TURNER_SHOULDER:
+		var shaft_shadow := Vector2(.065,.16)*maxf(0.0,sin(pitch+HANDLE_RISE)-sin(pitch))*scale_factor
 		_paint_metal_section(target,face,rect,handle,wall,shadow,
-			Vector2(maxf(section.x,TURNER_SHOULDER),section.y),edge_light*.94)
+			Vector2(maxf(section.x,TURNER_SHOULDER),section.y),edge_light*.94,shaft_shadow)
 	target.draw_set_transform(Vector2.ZERO)
 
 static func _paint_metal_section(target: CanvasItem, face: Texture2D, rect: Rect2, pose: Transform2D,
-		wall: Vector2, shadow: Vector2, section: Vector2, light: float) -> void:
+		wall: Vector2, shadow: Vector2, section: Vector2, light: float, shadow_run := Vector2.ZERO) -> void:
 	var width := section.y-section.x
 	if width<=0.0: return
 	var size := face.get_size()
@@ -229,9 +230,11 @@ static func _paint_metal_section(target: CanvasItem, face: Texture2D, rect: Rect
 	var region := Rect2(rect.position+Vector2(rect.size.x*section.x,0),Vector2(rect.size.x*width,rect.size.y))
 	var paint := pose
 	if shadow != Vector2.ZERO:
-		paint.origin += shadow
+		paint.x += shadow_run
+		paint.origin += shadow-region.position.x*shadow_run
 		target.draw_set_transform_matrix(paint)
 		target.draw_texture_rect_region(face,region,source,Color(.13,.09,.06,.23),false,false)
+		paint.x = pose.x
 	# The original alpha provides both the cut edges and the walls of the slots.
 	for layer in range(4,0,-1):
 		paint.origin = pose.origin+wall*(layer*.25)
