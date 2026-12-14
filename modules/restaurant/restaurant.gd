@@ -1460,7 +1460,14 @@ func _refresh_pantry() -> void :
 
 func _take_from_pantry(entry: Dictionary) -> void:
 	var thumbnail: Node2D = _pantry_grid.get_node("Pantry_" + str(entry.id) + "/FoodArt")
-	_take_ingredient(entry, Vector2.INF, {"transform": thumbnail.get_global_transform_with_canvas()})
+	# The button gives the pickup animation its starting pose only. A fridge
+	# item has the same physical size whether chosen here or from its shelf.
+	var view := {"transform": thumbnail.get_global_transform_with_canvas()}
+	var id := str(entry.id)
+	if is_instance_valid(truck_room) and truck_room.buttons.has(id):
+		if truck_room.buttons[id].get_parent() == truck_room.fridge and world.get_dispense_mode(entry).is_empty():
+			view["portion"] = truck_room.stock_paint(id)
+	_take_ingredient(entry, Vector2.INF, view)
 
 func _return_from_pantry() -> void:
 	if is_instance_valid(world._held) and _return_to_storage(world._held, true):
@@ -1485,9 +1492,6 @@ func _take_ingredient(entry: Dictionary, press_position := Vector2.INF, source_v
 	else:
 		success = world.spawn_ingredient(entry)
 	if success:
-		if source_view.is_empty() and is_instance_valid(truck_room) and truck_room.buttons.has(id):
-			if truck_room.buttons[id].get_parent() == truck_room.fridge and world.get_dispense_mode(entry).is_empty():
-				world.fit_stock_ingredient(truck_room.stock_paint(id))
 		if not source_view.has("shelf_texture") and is_instance_valid(truck_room) and truck_room.visible:
 			truck_room.reveal()
 			hud.show()
@@ -1500,6 +1504,7 @@ func _take_ingredient(entry: Dictionary, press_position := Vector2.INF, source_v
 		var to_board:bool = _board_stock and world.get_dispense_mode(entry).is_empty()
 		_close_modal()
 		if to_board:
+			world.fit_stock_ingredient(source_view.get("portion",{}))
 			prep.place_held()
 			board_closeup.enter()
 			return
@@ -2430,7 +2435,7 @@ func _set_serving_vessel(vessel: String) -> void:
 		return
 	session.presentation["vessel"] = vessel
 	world.plate.queue_redraw()
-	_plating_canvas.queue_redraw()
+	_plating_canvas.refresh_foods()
 	_plating_canvas.changed.emit()
 	_plating_canvas.status.emit("已换成汤碗，可以盛汤。" if vessel == "bowl" else "已换成平盘。")
 

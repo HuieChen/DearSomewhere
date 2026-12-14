@@ -243,6 +243,7 @@ func board_click() -> void:
 		if not require(w.food_hit(carrot,w.get_global_transform_with_canvas().affine_inverse()*grip),"visible grip point in pan"):return
 		await pointer(kitchen_view,grip,"down")
 		destination = Vector2(767.5,722.5)
+		board = w.get_global_transform_with_canvas().affine_inverse()*destination
 		await pointer(kitchen_view,destination,"move")
 		check(w._held==carrot,"actual carrot gripped")
 	if mode in [1,3]:
@@ -272,6 +273,7 @@ func board_click() -> void:
 
 # Measure the same physical portion in each camera. The longest chord of
 # its painted footprint ignores rotation and the texture's transparent gutter.
+const RimGeometry := preload("res://modules/restaurant/world/pan_geometry.gd")
 const FoodSurface := preload("res://modules/restaurant/ui/plating_canvas.gd")
 
 func _measure_food(label: String, body: RigidBody2D, face: Node2D, surface_width: float) -> void:
@@ -288,14 +290,14 @@ func _measure_food(label: String, body: RigidBody2D, face: Node2D, surface_width
 	report.portions[label][id]={"food":body.get_meta("id",""),"width":surface_width,"span":span,"ratio":size_ratio,"cut":body.get_meta("cut",false)}
 	if label in ["03-board","after-click"] and body.get_meta("id")=="carrot" and not body.get_meta("cut",false):
 		check(size_ratio>.39 and size_ratio<.67,"whole cupboard carrot fits the board beside the knife")
-	if label=="11-near-raw" and body.get_meta("id")=="mushroom":
+	if label=="11-near-raw" and body.get_meta("id")=="mushroom" and not body.get_meta("cut",false):
 		check(size_ratio>.17 and size_ratio<.43,"the mushroom fits the pan and stays visible")
 	if label=="plate-start" and report.portions.has("12-near-cooked"):
 		var cooked: Dictionary = report.portions["12-near-cooked"].get(id,{})
 		check(not cooked.is_empty(),"the same cooked portion reaches the dish")
 		if not cooked.is_empty():
 			var comparison:float = size_ratio/cooked.ratio
-			check(comparison>.97 and comparison<1.30,"serving the food preserves scale relative to the smaller dish")
+			_compare_dish_scale(body,comparison)
 
 func capture_pan(filename: String) -> void:
 	await super.capture_pan(filename)
@@ -312,7 +314,11 @@ func capture_pan(filename: String) -> void:
 
 # A focused comparison of the same physical food, without serving it raw.
 func board_size() -> void:
-	var id: String = ["carrot","tomato","potato","onion","mushroom"][variant_id%5]
+	const CASES := ["carrot","tomato","potato","onion","mushroom","carrot",
+		"zucchini","eggplant","bell_pepper_yellow","bell_pepper_purple","bell_pepper_gold",
+		"bell_pepper_white","bell_pepper_brown","bell_pepper_green","bell_pepper_lavender","mushroom"]
+	var id: String = CASES[variant_id%CASES.size()]
+	var slice := variant_id in [0,1,3,4,6,7]
 	report.setup = "ingredient continuity"
 	report.ingredient = id
 	var board = game.board_closeup
@@ -340,17 +346,19 @@ func board_size() -> void:
 		var drawn: Vector2 = world_paint*w.get_global_transform_with_canvas().get_scale().abs()
 		report.cabinet = [str(texture_size),str(drawn)]
 		check(texture_size.distance_to(drawn)<1,"fridge and board use the same portion of "+id)
+	else:
+		check(id=="tomato","fridge validation did not skip a shelf item")
 	await capture_pan("board-lens")
 	var location: Vector2 = board.project(whole.position)
 	var mass := whole.mass
 	var uid: String = whole.get_meta("batch_uid")
-	if id!="potato" and variant_id!=5:
+	if slice:
 		await pointer(kitchen_view,location-Vector2(0,205),"down")
 		for dy: int in [-102,-33,0,31,122,205]:
 			await pointer(kitchen_view,location+Vector2(0,dy),"move")
 		await pointer(kitchen_view,location+Vector2(0,206),"up")
 		await pause(.55)
-	if not require(board.faces.size()==(1 if id=="potato" or variant_id==5 else 2),"knife splits the actual painted food"):return
+	if not require(board.faces.size()==(2 if slice else 1),"knife splits the actual painted food"):return
 	var total := 0.0
 	for part in board.faces.values():
 		total+=part.body.mass
@@ -381,7 +389,7 @@ func board_size() -> void:
 		var key := str(body.get_instance_id())
 		if not require(report.portions["plate-start"].has(key),"same piece served to plate"):return
 		var change:float = report.portions["plate-start"][key].ratio/report.portions["11-near-raw"][key].ratio
-		check(change>(.87 if variant_id==5 else 1.04) and change<1.29,"portion fits the serving dish")
+		_compare_dish_scale(body,change)
 		if variant_id!=5:continue
 		var canvas = game._plating_canvas
 		var item: Dictionary = canvas._visuals[body.get_instance_id()]
@@ -395,3 +403,39 @@ func board_size() -> void:
 			if i==5:await capture_pan("turned")
 		report.max_rim = maximum
 		check(maximum<.97,"an upright whole carrot clears the painted rim")
+	await check_dish_switch()
+
+# Switch after plating, when every existing piece must reproject immediately.
+func check_dish_switch() -> void:
+	var canvas = game._plating_canvas
+	var first: Dictionary = {}
+	for record in canvas._visuals.values():
+		first[record.body.get_instance_id()] = [record.body.position,record.art.scale]
+	for label in ["汤碗","平盘"]:
+		if not await hit_action(kitchen_view,label):return
+		await pause(.18)
+		check(game.session.presentation.vessel==("bowl" if label=="汤碗" else "plate"),"vessel selector "+label)
+		check(first.size()==canvas._visuals.size(),"all pieces retained on switch")
+		for record in canvas._visuals.values():
+			var body: RigidBody2D = record.body
+			var saved: Array = first[body.get_instance_id()]
+			check(body.position.is_equal_approx(saved[0]),"no change to player placement on switch")
+			if label=="平盘":
+				check(record.art.scale.is_equal_approx(saved[1]),"changing back restores original scale")
+			var stage := "switched-bowl" if label=="汤碗" else "switched-plate"
+			_measure_food(stage,body,record.art,canvas._ceramic_rect().size.x)
+			var key := str(body.get_instance_id())
+			_compare_dish_scale(body,report.portions[stage][key].ratio/report.portions["11-near-raw"][key].ratio)
+		if label=="汤碗":await capture_pan("switched-bowl")
+
+func _compare_dish_scale(body: RigidBody2D, change: float) -> void:
+	var canvas = game._plating_canvas
+	var record: Dictionary = canvas._visuals[body.get_instance_id()]
+	var expected: float = 2*RimGeometry.PROJECTED_RADIUS.x/w.plate.hit_rect().size.x
+	# A long piece can reach the short axis when turned. Only this physical
+	# constraint can reduce magnification between skillet and ceramic.
+	var reach := 0.0
+	for point: Vector2 in record.outline:
+		reach = maxf(reach,record.art.transform.basis_xform(point).length())
+	var limited := absf(reach-minf(canvas.radius().x,canvas.radius().y)*canvas.PLATE_RIM)<.1
+	check(absf(change-expected)<.045 or (limited and change<=expected+.045),"serving uses the real vessel width or its turning clearance")

@@ -10,10 +10,6 @@ const POINTS_PER_STROKE := 24
 const PLATE_WORLD_RADII := Vector2(100, 20)
 const PLATE_RIM := .96
 const CERAMIC_WELL := Vector2(.45,.425)
-# The serving dish is smaller than the skillet. Use the same camera ratio
-# for whole food, every surviving cut and the photograph, at any resolution.
-const PanGeometry := preload("res://modules/restaurant/world/pan_geometry.gd")
-const DISH_WIDTH := 2.0 * PanGeometry.PROJECTED_RADIUS.x * .86
 var game: Node
 var render_only: = false
 var mode := "move":
@@ -169,7 +165,9 @@ func _paint_zoom(record: Dictionary) -> float:
 		farthest = maxf(farthest,(vertex*record.source_scale).length())
 	var well := radius()
 	var room := minf(well.x,well.y)*PLATE_RIM
-	return minf(_ceramic_rect().size.x/DISH_WIDTH,room/maxf(1.0,farthest))
+	# Use the width of the real plate or bowl as it appears on the counter.
+	var dish_width: float = game.world.plate.hit_rect().size.x
+	return minf(_ceramic_rect().size.x/dish_width,room/maxf(1.0,farthest))
 
 func refresh_foods(arrivals: Array[RigidBody2D] = []) -> void:
 	for body in game.world._foods.get_children():

@@ -134,7 +134,7 @@ func fit_stock_ingredient(view: Dictionary) -> void:
 func start_storage_lift(view: Dictionary) -> void:
 	if view.is_empty() or not is_instance_valid(_held): return
 	storage_pickup_view = view.duplicate()
-	fit_stock_ingredient(view)
+	fit_stock_ingredient(view.get("portion",view))
 	if view.get("align_grip", false):
 		# A shelf in the room view and the workstation share viewport coordinates.
 		# Start the body and its visible lift at the same item, even after a return.
@@ -524,7 +524,9 @@ func _apply_carry_grip(hand: RefCounted, body: RigidBody2D, dt: float, landing: 
 		# On the way back to the board, a direct diagonal pulls the ingredient
 		# against the inside of the pan. Clear the rim with the physical grip
 		# before crossing to the left. Keep the original click as the drop target.
-		if backdrop_context.get("food_truck",false) and pan.on_stove() and not lid.covered and _stations.chop.has_point(to_local(requested)) and body_local.x > 662.0 and body_local.x < 945.0 and body_local.y < 620.0:
+		if (backdrop_context.get("food_truck",false) and pan.on_stove() and not lid.covered
+			and _stations.chop.has_point(to_local(requested))
+			and body_local.x > 662.0 and body_local.x < 945.0 and body_local.y < 620.0):
 			var lift_at := clampf(body_local.x, 750.0, 870.0) if body_local.y > 501.0 and body_local.x > 696.0 else 600.0
 			hand.target = to_global(pan.point(Vector2(lift_at,475.0))) + hand.local_anchor.rotated(body.rotation)
 		# The visible near half of the bowl is a valid drop target too. First
