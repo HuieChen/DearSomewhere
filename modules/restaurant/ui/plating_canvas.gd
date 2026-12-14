@@ -72,7 +72,10 @@ static func _piece_outline(body: RigidBody2D) -> PackedVector2Array:
 		bounds = Rect2(-13*spread,-11*spread,26*spread,22*spread)
 	else:
 		var cut: PackedVector2Array = body.get_meta("fragment_polygon",PackedVector2Array())
-		if body.get_meta("cut",false) and not cut.is_empty():return cut
+		# The opened white has its own wide support. The shell silhouette
+		# would cast an upright ghost and give the turner the wrong footprint.
+		if not cut.is_empty() and (body.get_meta("cut",false) or body.get_meta("thermal",{}).get("egg_opened",false)):
+			return cut
 		var definition: Dictionary = body.get_meta("definition",{})
 		var id := Sprites.art_id(definition)
 		var outline := Sprites.body_outline(id).duplicate()

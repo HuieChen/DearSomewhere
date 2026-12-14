@@ -330,6 +330,8 @@ func _process(dt: float) -> void:
 		elif body.has_meta("from_board"): body.remove_meta("from_board")
 		face.position = CENTER + _inside_rim(at,hull)
 		record.surface = Transform2D(0,face.position) * hull
+		if body.get_meta("egg_cracking",false) and is_instance_valid(game.prep.rim_egg):
+			game.prep.rim_egg.pour(body,face)
 	for id in pieces.keys():
 		if not live.has(id):
 			pieces[id].art.queue_free()
@@ -339,7 +341,7 @@ func _process(dt: float) -> void:
 	var cold_pan: bool = not game.session.heating and w.reactions.pan_c < 80.0
 	var offer_oil: bool = pieces.is_empty() and _wet<=0.0 and cold_pan and game.session.current_customer.get("brief_kind","") not in ["fresh","sweet"]
 	_tip_for -= dt
-	hint.visible = _tip_for>0 or (not has_food and (not pieces.is_empty() or _wet>0.0 or offer_oil))
+	hint.visible = not is_instance_valid(game.prep.rim_egg) and (_tip_for>0 or (not has_food and (not pieces.is_empty() or _wet>0.0 or offer_oil)))
 	if _tip_for>0: pass
 	elif offer_oil:
 		hint.text = "Frying? Add oil first." if english else "煎菜先点「油盐调料」"

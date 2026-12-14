@@ -9,6 +9,7 @@ var _gap := 0.0
 var _last_drop: RigidBody2D
 var _menu: ScrollContainer
 var _settling := 0.0
+var rim_egg: Control
 
 func install(parent:Control) -> void:
 	var add:Button = game._dock_button(parent,"Add to pan" if english else "备菜下锅",choose.bind(parent),194)
@@ -79,7 +80,13 @@ func switch_view() -> void:
 		game._look_in_pan()
 
 func cancel() -> bool:
-	var had_input := not pending.is_empty() or is_instance_valid(_menu)
+	var had_input := not pending.is_empty() or is_instance_valid(_menu) or is_instance_valid(rim_egg)
+	if is_instance_valid(rim_egg):
+		if rim_egg.opening and game.pan_closeup.visible and game.session.phase!="closed":
+			return true
+		rim_egg.hide()
+		rim_egg.queue_free()
+		rim_egg = null
 	if is_instance_valid(_last_drop) and _last_drop.has_meta("from_board"):
 		_last_drop.remove_meta("from_board")
 	_last_drop = null
@@ -198,6 +205,20 @@ func _landing(piece:RigidBody2D) -> Vector2:
 		if lift==0.0: lanes.append_array([704.0-bounds.position.x,916.0-bounds.end.x])
 	return Vector2.INF
 
+func knock_egg() -> bool:
+	if pending.is_empty() or not ready_pan() or not available(pending.front()): return false
+	var piece:RigidBody2D = pending.front()
+	var w = game.world
+	if not w._is_whole_egg(piece): return false
+	w._pickup(piece)
+	if w._held!=piece: return false
+	pending.pop_front()
+	w.audio.play_effect("egg_crack")
+	w._crack_egg(w.pan.point(Vector2(810,543)))
+	_last_drop = piece
+	_settling = .82
+	return true
+
 func _process(dt:float) -> void:
 	_settling = maxf(0,_settling-dt)
 	if pending.is_empty(): return
@@ -223,14 +244,11 @@ func _process(dt:float) -> void:
 		return
 	var piece:RigidBody2D = pending.front()
 	if is_instance_valid(game.service) and w._is_whole_egg(piece):
-		pending.pop_front()
-		piece.stop_board_settle()
-		w._pickup(piece)
-		w.audio.play_effect("egg_crack")
-		w._crack_egg(w.pan.point(Vector2(810,543)))
-		_last_drop = piece
-		_gap = .46
-		_settling = .62
+		# Reserve the original batch on the board until the player hits the rim.
+		if not is_instance_valid(rim_egg):
+			rim_egg = preload("res://modules/restaurant/ui/egg_rim.gd").new()
+			rim_egg.egg = piece
+			game.pan_closeup.add_child(rim_egg)
 		return
 	var landing := _landing(piece)
 	if not landing.is_finite():
