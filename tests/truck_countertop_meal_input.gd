@@ -236,7 +236,7 @@ func run() -> void:
 		if caption.begins_with("全部装盘"):
 			if not verify(parts.all(func(p):return p.get_meta("plated",false)),"all original pieces are in the serving bowl"):return
 			if not sauce_id.is_empty():
-				if not await action("成品淋酱"): finish(); return
+				if not await action("盘面调味"): finish(); return
 				var canvas: Control = kitchen._plating_canvas
 				var start: Vector2 = canvas.get_global_transform_with_canvas() * (canvas.center() + Vector2(-.52,.44) * canvas.radius())
 				var end: Vector2 = canvas.get_global_transform_with_canvas() * (canvas.center() + Vector2(.42,.37) * canvas.radius())

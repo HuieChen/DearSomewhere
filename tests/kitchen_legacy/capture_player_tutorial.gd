@@ -260,8 +260,8 @@ func run() -> void:
 	if not require(game.world.plated,"real bodies are plated"): return
 	stage("在盘中拖动食物，选中后还能旋转；摆盘也能自由调整")
 	await arrange_plate(); await hold(3)
-	stage("切到「成品淋酱」，在盘边画一条酱汁；用量会从瓶中扣除")
-	await click("成品淋酱"); await plate_sauce(); await hold(3)
+	stage("切到「盘面调味」，在盘边画一条酱汁；用量会从瓶中扣除")
+	await click("盘面调味"); await plate_sauce(); await hold(3)
 	checkpoint("05-plating")
 	stage("拍照并交给顾客：照片记录当前这一盘，不会换成预制菜图")
 	await click("拍照并交给顾客"); await hold(3)

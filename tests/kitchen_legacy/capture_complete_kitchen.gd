@@ -174,9 +174,9 @@ func materials_and_utensils() -> bool:
 	mark("pan-and-plate-physics","plate drag, pan lift, A/D rotation, held right tilt and actual gravity pour")
 	game._interact("plate"); await hold(1)
 	await click("全部装盘"); await arrange_plate(); await click("逆时针")
-	await click("成品淋酱"); await plate_sauce(); await hold(2)
+	await click("盘面调味"); await plate_sauce(); await hold(2)
 	stage("淋酱也能选择瓶子；清除酱线后再画，照片会记录最终摆好的这一盘")
-	await click("清除酱汁"); await hold(1)
+	await click("擦掉调味"); await hold(1)
 	var sauces:=find_sauce_selector(game.modal_body)
 	if not require(sauces!=null,"native plate sauce chooser present"): return false
 	sauces.select(4); sauces.item_selected.emit(4); await hold(2); await plate_sauce()
