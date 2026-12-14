@@ -60,8 +60,8 @@ func rule(parent: Control, points: PackedVector2Array, tint := Color("ad927c"), 
     line.antialiased = true
     parent.add_child(line)
 
-func hit(parent: Control, id: String, label: String, box: Rect2, action: Callable) -> Button:
-    var b := Button.new()
+func hit(parent: Control, id: String, label: String, box: Rect2, action: Callable, b: Button = null) -> Button:
+    if b == null:b = Button.new()
     b.name = id
     b.flat = true
     b.accessibility_name = label
@@ -91,9 +91,11 @@ func _forward() -> void:
     hit(stub,"PeelStub",tr2("翻看标签背面","Turn the label"),Rect2(0,0,302,121),func():revised.emit({"peeled":not peeled,"stub_seen":true},"flip","PeelStub"))
     var book := sheet(self,Rect2(536,2,492,325))
     ink(book,tr2("迁址簿   ·   六月","Forwarding register   ·   June"),Rect2(24,10,444,36),25)
-    ink(book,tr2("从该日起生效       凭号        河西路投递口","Effective       Ref.       Hexi Road entrance"),Rect2(24,51,330,30),17,PENCIL)
-    ink(book,tr2("生效","From"),Rect2(365,52,50,30),16,PENCIL)
-    ink(book,tr2("接替","Until"),Rect2(424,52,54,30),16,PENCIL)
+    var columns := [Rect2(12,51,83,31),Rect2(98,51,62,31),Rect2(164,51,193,31),Rect2(361,51,55,31),Rect2(419,51,62,31)]
+    var headings := [tr2("日期","Day"),tr2("凭号","Ref."),tr2("河西路投递口","Hexi Road entrance"),tr2("生效","From"),tr2("接替","Until")]
+    for col in columns.size():
+        ink(book,headings[col],columns[col],17,PENCIL).horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+    rule(book,[Vector2(15,83),Vector2(477,83)],Color("ad927c99"))
     var chronological := range(Rules.REGISTER.size())
     chronological.sort_custom(func(a:int,b:int):return Rules.REGISTER[a][0]<Rules.REGISTER[b][0])
     for index in chronological.size():
@@ -101,13 +103,20 @@ func _forward() -> void:
         var row: Array = Rules.REGISTER[i]
         var note := tr2("临河门","riverside") if row[3] == "river" else tr2("临巷门","lane side")
         var y := 90 + 45*index
-        var words := "%02d         %02d          %d  ·  %s" % [row[0],row[1],row[2],note]
-        ink(book,words,Rect2(19,y,340,37),19)
+        var fields := ["%02d"%row[0],"%02d"%row[1],"%d  ·  %s"%[row[2],note]]
+        var words := "  ".join(fields)
+        var mark := tr2("√","✓")
+        fields.append(mark if i==entry else "·")
+        fields.append(mark if i==boundary else "·")
+        for col in columns.size():
+            var cell:Rect2=columns[col]
+            cell.position.y=y
+            cell.size.y=37
+            ink(book,fields[col],cell,20,PENCIL if col>2 else INK).horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+        if index<chronological.size()-1:
+            rule(book,[Vector2(15,y+41),Vector2(477,y+41)],Color("ad927c55"),1)
         var row_name := "Register_"+str(i)
         var next_name := "Boundary_"+str(i)
-        var mark := tr2("√","✓")
-        ink(book,mark if i==entry else "·",Rect2(379,y,34,36),20,PENCIL)
-        ink(book,mark if i==boundary else "·",Rect2(437,y,34,36),20,PENCIL)
         hit(book,row_name,tr2("选为投递时有效的记录：","Mark in effect at dispatch: ")+words,Rect2(9,y,406,42),func():revised.emit({"entry":i},"paper",row_name))
         hit(book,next_name,tr2("选为接替记录：","Mark the next change: ")+words,Rect2(418,y,65,42),func():revised.emit({"boundary":i},"paper",next_name))
     var slip := sheet(self,Rect2(536,334,492,143))
@@ -200,6 +209,39 @@ func docket_return(state: Dictionary, english: bool) -> void:
         hit(tag,id,words,Rect2(Vector2.ZERO,tag.size),func():revised.emit({"return_disposition":key},"paper",id))
         i += 1
 
+# A card can land on either an empty space or another card. Only a
+# completed drop changes the draft, so an outside release needs no undo.
+class CardPlace extends Button:
+    signal exchanged(source: int, destination: int)
+    var board: Control
+    var index: int
+    var face: Control
+    var moving := false
+
+    func _get_drag_data(at: Vector2) -> Variant:
+        if not is_instance_valid(face):return null
+        var preview := Control.new()
+        preview.mouse_filter = MOUSE_FILTER_IGNORE
+        var copy := face.duplicate(0) as Control
+        preview.add_child(copy)
+        copy.position -= at
+        set_drag_preview(preview)
+        moving = true
+        face.visible = false
+        return self
+
+    func _can_drop_data(_at: Vector2, data: Variant) -> bool:
+        return data is CardPlace and data != self and data.board == board and data.moving
+
+    func _drop_data(at: Vector2, data: Variant) -> void:
+        if _can_drop_data(at,data):
+            exchanged.emit(data.index,index)
+
+    func _notification(what: int) -> void:
+        if what == NOTIFICATION_DRAG_END and moving:
+            moving = false
+            if is_instance_valid(face):face.visible = true
+
 func _inventory() -> void:
     var art := TextureRect.new()
     art.texture = CASE_ART
@@ -223,6 +265,10 @@ func _inventory() -> void:
             var x := 102+col*166
             ink(paper,str(col+4),Rect2(x+56,1,60,28),18,PENCIL)
             var box := Rect2(x,34,126,127)
+            var place := CardPlace.new()
+            place.board = self
+            place.index = index
+            place.exchanged.connect(_exchange)
             if card.is_empty():
                 for offset: Vector2 in [Vector2(0,9),Vector2(115,118)]:
                     var a := box.position+offset
@@ -235,38 +281,58 @@ func _inventory() -> void:
                 rule(leaf,[Vector2(5,7),Vector2(121,7),Vector2(121,122),Vector2(5,122),Vector2(5,7)],Color("b6a486"),1.1)
                 var numeral := int(card.substr(1))
                 var copper := card.begins_with("m")
-                ink(leaf,str(numeral),Rect2(12,2,41,33),23)
-                ink(leaf,tr2("币","Coins") if copper else tr2("杯","Cups"),Rect2(66,3,58,28),16)
-                for p in numeral:
-                    var center := Vector2(40+(p%2)*45,46+floori(p/2.0)*17)
+                # The same pip layout is used on both suits. Compare with
+                # the packing slip and count the figures, even without colour.
+                var positions := [Vector2(35,25),Vector2(91,25),Vector2(35,100),Vector2(91,100)]
+                if numeral >= 6:positions.append_array([Vector2(35,62),Vector2(91,62)])
+                if numeral % 2 == 1:positions.append(Vector2(63,62 if numeral==5 else 44))
+                for center: Vector2 in positions:
                     if copper:
                         var circle := PackedVector2Array()
-                        for point in 17:circle.append(center+Vector2.from_angle(point*TAU/16)*6.5)
-                        rule(leaf,circle,PENCIL,2)
+                        for point in 17:circle.append(center+Vector2.from_angle(point*TAU/16)*9.0)
+                        rule(leaf,circle,PENCIL,2.8)
+                        rule(leaf,[center-Vector2(3,0),center+Vector2(3,0)],PENCIL,2)
                     else:
-                        rule(leaf,[center+Vector2(-8,-4),center+Vector2(-5,3),center+Vector2(0,5),center+Vector2(5,3),center+Vector2(8,-4),center+Vector2(-8,-4)],INK,1.8)
-                        rule(leaf,[center+Vector2(0,5),center+Vector2(0,9)],INK,1.8)
+                        rule(leaf,[center+Vector2(-8,-4),center+Vector2(-5,3),center+Vector2(0,5),center+Vector2(5,3),center+Vector2(8,-4),center+Vector2(-8,-4)],INK,2.4)
+                        rule(leaf,[center+Vector2(0,5),center+Vector2(0,9)],INK,2.4)
+                        rule(leaf,[center+Vector2(-5,9),center+Vector2(5,9)],INK,2.4)
+                place.face = leaf
             var id := "CardSlot_"+str(index)
             var what := tr2("空位","empty") if card.is_empty() else (tr2("杯","Cups") if card.begins_with("c") else tr2("币","Coins"))+" "+card.substr(1)
             var slot_label := (tr2("杯","Cups") if suit==0 else tr2("币","Coins"))+" "+str(col+4)+" · "+what
-            hit(paper,id,slot_label,box,func():_move_card(index))
-    ink(self,tr2("点一张牌，再点它的位置。理好后，在缺牌的位置点一下。","Pick a card, then its place. When sorted, mark the empty space."),Rect2(257,393,752,78),21,Desk.INK)
+            hit(paper,id,slot_label,box,func():_move_card(index),place)
+            if place.face:
+                place.face.reparent(place,false)
+                place.face.position -= box.position
+                place.mouse_default_cursor_shape = CURSOR_DRAG
+    var record := sheet(self,Rect2(251,401,772,62),Color("f2e2c4"),true)
+    var missing := tr2("空格待圈","Mark the empty space")
+    if gap >= 0 and gap < cards.size() and str(cards[gap]).is_empty():
+        missing = (tr2("杯","Cups") if gap<4 else tr2("币","Coins"))+"  "+str(gap%4+4)
+    ink(record,tr2("缺件登记","Missing card"),Rect2(25,7,195,48),22)
+    ink(record,missing,Rect2(233,5,500,42),21,PENCIL).name="MissingCardRecord"
+    rule(record,[Vector2(230,46),Vector2(735,46)],Color("ad927c99"))
+
+func _exchange(source: int, destination: int) -> void:
+    var cards: Array = draft.cards.duplicate()
+    if source==destination or str(cards[source]).is_empty():return
+    var previous: String = cards[destination]
+    cards[destination] = cards[source]
+    cards[source] = previous
+    revised.emit({"cards":cards,"gap":-1,"held":-1},"flip","CardSlot_"+str(destination))
 
 func _move_card(slot: int) -> void:
-    var cards: Array = draft.cards.duplicate()
+    var cards: Array = draft.cards
     var held := int(draft.get("held",-1))
     var changes := {}
     if held >= 0 and held < cards.size() and not str(cards[held]).is_empty():
         if slot != held:
-            var previous: String = cards[slot]
-            cards[slot] = cards[held]
-            cards[held] = previous
-            changes.cards = cards
-            changes.gap = -1
+            _exchange(held,slot)
+            return
         changes.held = -1
     elif str(cards[slot]).is_empty():
         changes.gap = -1 if int(draft.get("gap",-1)) == slot else slot
     else:
         changes.held = slot
-    revised.emit(changes,"flip" if changes.has("cards") else "paper","CardSlot_"+str(slot))
+    revised.emit(changes,"paper","CardSlot_"+str(slot))
 

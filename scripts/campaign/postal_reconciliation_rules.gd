@@ -1,6 +1,6 @@
 extends RefCounted
 
-const INITIAL := ["c4","m6","c6","c7","m4","m5","m7",""]
+const INITIAL := ["c4","m6","m5","c7","m4","c6","m7",""]
 const FILED := ["c4","","c6","c7","m4","m5","m6","m7"]
 # Effective day, forwarding number, house, entrance note. The envelope is dispatched on June 12.
 const DISPATCH_DAY := 12
