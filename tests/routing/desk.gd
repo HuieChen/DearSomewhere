@@ -18,6 +18,8 @@ var table:Control
 var picked:=""
 var note:Label
 var fragment:TextureRect
+var print_shadow:Panel
+var contact:=StyleBoxFlat.new()
 var stage:=0
 var puzzle:Button
 var point:=Vector2(702,230)
@@ -26,6 +28,7 @@ var offset:=Vector2.ZERO
 var held:=false
 var dragging:=false
 var pressed_at:=Vector2.ZERO
+var pressed_turn:=0
 var heard_announcement:=false
 var rendering:=false
 var revision:=0
@@ -133,11 +136,13 @@ func render()->void:
     elif ledger.recovered:message(tx("已找回上一次留底。","Recovered the previous dispatch record."),RUST)
 
 func _input(e:InputEvent)->void:
-    if e.is_action_pressed("ui_cancel"):
+    var back:bool=e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_RIGHT and e.pressed
+    if e.is_action_pressed("ui_cancel") or (back and (held or not picked.is_empty())):
         get_viewport().set_input_as_handled()
         if held or dragging:
             held=false
             dragging=false
+            turn=pressed_turn
             move_piece(pressed_at)
         elif not picked.is_empty():
             if get_viewport().gui_is_dragging():get_viewport().gui_cancel_drag()
@@ -151,7 +156,8 @@ func _input(e:InputEvent)->void:
             KEY_RIGHT:direction.x=1
             KEY_UP:direction.y=-1
             KEY_DOWN:direction.y=1
-            KEY_R:rotate_piece()
+            KEY_R:
+                if not e.echo:rotate_piece()
             KEY_ENTER,KEY_KP_ENTER:
                 if get_viewport().gui_get_focus_owner()!=puzzle:return
                 try_fit()
@@ -351,6 +357,14 @@ func picture_case(done:Dictionary)->void:
     else:source=crop(Scene,Rect2(0,0,2560,1440))
     surface.texture=source
     UI.place(surface,puzzle,Rect2(0,0,900,506))
+    # Keep the cast shadow under the cutout. It belongs to the desk light,
+    # so a quarter turn must not send it off to the side.
+    print_shadow=Panel.new()
+    print_shadow.mouse_filter=Control.MOUSE_FILTER_IGNORE
+    contact.bg_color=Color("efdfbd")
+    contact.shadow_color=Color(.18,.11,.08,.37)
+    print_shadow.add_theme_stylebox_override("panel",contact)
+    puzzle.add_child(print_shadow)
     fragment=TextureRect.new()
     fragment.name="Fragment"
     fragment.texture=crop(source,Rect2(Ledger.TARGET[i]*source.get_size()/surface.size,Ledger.PIECE*source.get_size()/surface.size))
@@ -399,7 +413,12 @@ func handle_piece(e:InputEvent)->void:
         if e.pressed:
             held=true
             pressed_at=point
-            offset=point-e.position if Rect2(point-Ledger.PIECE*.5,Ledger.PIECE).has_point(e.position) else Vector2.ZERO
+            pressed_turn=turn
+            # Test against the paper in its own coordinates, including the
+            # tips that stick out of the original box after a quarter turn.
+            var local:Vector2=fragment.get_transform().affine_inverse()*e.position
+            offset=point-e.position if Rect2(Vector2.ZERO,fragment.size).has_point(local) else Vector2.ZERO
+            paint_fragment()
             sound.play("letter_lift")
         elif held:
             held=false
@@ -418,14 +437,25 @@ func move_piece(to:Vector2)->void:
 
 func rotate_piece()->void:
     if stage>1 or rendering:return
+    var anchor:=point-offset
     turn=(turn+1)%4
-    move_piece(point)
+    if held:
+        offset=Vector2(-offset.y,offset.x)
+        move_piece(anchor+offset)
+    else:move_piece(point)
     sound.play("paper")
 
 func paint_fragment()->void:
     fragment.position=point-Ledger.PIECE*.5
     fragment.rotation=turn*PI*.5
     fragment.self_modulate=Color.WHITE if stage==2 else Color("fff4ce")
+    print_shadow.visible=stage<2 and not rendering
+    if print_shadow.visible:
+        contact.shadow_size=10 if held else 6
+        contact.shadow_offset=Vector2(0,7 if held else 3)
+        var footprint:=fragment.get_transform()*Rect2(Vector2.ZERO,fragment.size)
+        print_shadow.position=footprint.position.round()
+        print_shadow.size=footprint.size.round()
     fragment.queue_redraw()
 
 func try_fit()->void:
@@ -437,6 +467,7 @@ func try_fit()->void:
     var old_stage:=stage
     commit("map" if stage==0 else "photo","%d/%d/%d"%[int(p.x),int(p.y),turn])
     if rendering:
+        print_shadow.hide()
         fragment.position=Ledger.TARGET[old_stage]
         fragment.self_modulate=Color.WHITE
         point=Vector2(703,240)
