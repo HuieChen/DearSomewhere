@@ -199,7 +199,7 @@ func act(key:String,at:Vector2,drag:bool)->void:
     if key.begins_with("proof"):
         if d.get("fixed",false) and key=="proof1":
             d.repair_done=true
-            solve(tr2("拼好了。信封上画的好像是支铅笔……这会是谁的信呢？","There. That looks like a pencil on the envelope. Who’s it for?"))
+            solve(tr2("拼好了。信封上画的好像是支铅笔。这会是谁的信呢？","All fixed. Looks like a pencil on the envelope. Who’s it for?"))
         else:note(tr2("再看看尖的那头。","Look at the tip again."))
         return
     if key=="turn":

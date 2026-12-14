@@ -44,7 +44,7 @@ func refresh() -> void:
 func _draw() -> void:
 	draw_rect(Rect2(Vector2(11,13),size),Color(0.17,0.16,0.12,0.23))
 	draw_rect(Rect2(Vector2.ZERO,size),Color("f7edcf"))
-	draw_rect(Rect2(Vector2(8,8),size-Vector2(16,16)),Color("fff7df"))
+	draw_rect(Rect2(Vector2(8,8),size-Vector2(16,16)),Color("f8e7c9"))
 	draw_rect(Rect2(Vector2.ZERO,size),Color("a99471"),false,1.6)
 	# Creases and lightly worn corners keep this a handled sheet of paper.
 	draw_line(Vector2(8,size.y*0.53),Vector2(size.x-8,size.y*0.53),Color("e4d6b8"),1.3,true)

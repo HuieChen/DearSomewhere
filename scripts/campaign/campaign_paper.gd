@@ -1640,7 +1640,7 @@ func _packing()->void:
     pack_hint.name="PackingHint"
     pack_hint.add_theme_stylebox_override("normal",UI.Fittings.stock("paper",Color("fff1d7"),Vector2(18,4)))
     pack_hint.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-    pack_hint.text=_tr("把材料放进盒里。","Pack the papers.")
+    pack_hint.text=_tr("点击材料，放进盒子。","Click an item and put it in the box.")
     # Each centre has room for both orientations. A gift has the same scale
     # on the counter, under the pointer and against the carton walls.
     const CENTRES := {
@@ -2915,7 +2915,7 @@ func _writing()->void:
     title_label.add_theme_font_size_override("font_size",28)
     title_label.autowrap_mode=TextServer.AUTOWRAP_OFF
     title_label.max_lines_visible=1
-    title_label.add_theme_stylebox_override("normal",UI.Fittings.stock("paper",Color("fff5de"),Vector2(14,4)))
+    title_label.add_theme_stylebox_override("normal",UI.Fittings.stock("paper",UI.STOCK_TINT,Vector2(14,4)))
     var ink_width:=title_label.get_theme_font("font").get_string_size(title_label.text,HORIZONTAL_ALIGNMENT_LEFT,-1,28).x
     var tag_width:=minf(area.size.x-284,ceilf(ink_width)+68.0)
     title_label.size=Vector2(tag_width,56)

@@ -171,7 +171,7 @@ func reset_leaf()->void:
     reset_transient()
     var stage_before:=_stage
     _stage=0
-    run(func():d.clear();note(tr2("纸件已放回原位。","Everything is back in place."),"flip"))
+    run(func():d.clear();note(tr2("已放回。","Reset."),"flip"))
     if not d.is_empty():
         _stage=stage_before
         changed.emit()
@@ -196,7 +196,7 @@ func _commit(before:Dictionary,remember:bool)->bool:
         reset_transient()
         d=before
         _result=""
-        note(tr2("没能记下这一步，物件已放回。请再试一次。","Couldn’t save. The last move was put back. Please retry."),"")
+        note(tr2("保存失败，请重试。","Couldn’t save. Try again."),"")
         return false
     if remember:
         _past.append(before)

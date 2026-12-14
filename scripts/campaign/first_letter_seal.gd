@@ -63,10 +63,9 @@ var unwound:=0.0
 var signed_angle:=0.0
 var first_turn_felt:=false
 var previous_hand:=Vector2.ZERO
-var grip_index:=0
 var grip_offset:=Vector2.ZERO
-var grip_limit:=0.0
-var picked_strand:=PackedVector2Array()
+var beyond_grip:=PackedVector2Array()
+var grip_turn:=0.0
 var moving_strand:=PackedVector2Array()
 var strand:=PackedVector2Array()
 var strand_turn:=-1.0
@@ -106,19 +105,16 @@ func _lift_tip(amount:float)->void:
     grip_feedback=create_tween().set_trans(Tween.TRANS_SINE)
     grip_feedback.tween_property(self,"grip_lift",amount,.14)
 
-func _shown_tail()->PackedVector2Array:
-    var path:=loose_grip_path()
-    if grip_lift<=0.001 or not moving_strand.is_empty():return path
-    var raised:=path.duplicate()
-    for i in range(1,raised.size()):
-        var weight:=float(i)/(raised.size()-1)
-        raised[i].y-=9.0*weight*weight*grip_lift
-    return raised
-
 func _paid_strand(fastened:PackedVector2Array)->PackedVector2Array:
-    var free:=_shown_tail()
-    var grip:=grip_index if pulling else free.size()-1
-    return Cord.paid_strand(fastened,free,grip,slip)
+    # This is both the hit path and the drawn path. Never feed a paid
+    # section back through the solver on the next press.
+    if not moving_strand.is_empty():return moving_strand
+    if strand_turn!=unwound or strand_bias!=tail_bias:
+        strand=Cord.loose_path(0.0) if is_zero_approx(unwound) else Cord.feed(fastened,
+            Cord.tip_at(unwound,tail_bias),PackedVector2Array(),0.0)
+        strand_turn=unwound
+        strand_bias=tail_bias
+    return strand
 
 func _has_point(point:Vector2)->bool:
     if opening:return false
@@ -129,19 +125,14 @@ func _has_point(point:Vector2)->bool:
     if moving_strand.is_empty() and ((pixel-LOWER_BUTTON)/Vector2(66,59)).length_squared()<=1.0:return false
     var scale_factor:float=(get_global_transform_with_canvas().x*size.x/BODY.size.x).length()
     var tolerance:=maxf(18.0,13.0/maxf(scale_factor,.1))
-    var path:=_paid_strand(Cord.fastened_path(unwound))
+    var path:=Cord.visible_tip(loose_grip_path())
     for i in range(1,path.size()):
         var nearest:=Geometry2D.get_closest_point_to_segment(pixel,path[i-1],path[i])
         if nearest.distance_squared_to(pixel)<=tolerance*tolerance:return true
     return false
 
 func loose_grip_path()->PackedVector2Array:
-    if not moving_strand.is_empty():return moving_strand
-    if strand_turn!=unwound or strand_bias!=tail_bias:
-        strand=Cord.loose_path(unwound,tail_bias)
-        strand_turn=unwound
-        strand_bias=tail_bias
-    return strand
+    return _paid_strand(Cord.fastened_path(unwound))
 
 func _input(event:InputEvent)->void:
     if not pulling or opening:return
@@ -161,32 +152,41 @@ func _gui_input(event:InputEvent)->void:
         _stop_motion()
         pulling=false
         moving_strand.clear()
+        strand_turn=-1.0
         # Give a tap a visible turn and keep held arrows at the original speed.
         var increment:=KEY_REPEAT if event.is_echo() else KEY_TAP
         _turn(increment if event.is_action_pressed("ui_left",true) else -increment)
+        tail_bias=unwound-signed_angle
         accept_event()
     elif event.is_action_pressed("ui_accept"):
         accept_event()
     elif event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.pressed:
         _stop_motion()
         previous_hand=BODY.position+event.position/size*BODY.size-WINDING_CENTER
-        var resting:=_paid_strand(Cord.fastened_path(unwound))
-        picked_strand=Cord.resample_grip(resting) if not is_zero_approx(unwound) else resting.duplicate()
+        var resting:=loose_grip_path()
         if grip_feedback:grip_feedback.kill()
         grip_lift=0.0
-        moving_strand=picked_strand.duplicate()
-        queue_redraw()
-        var nearest:=INF
-        for i in range(1,picked_strand.size()):
-            var offset:=picked_strand[i]-WINDING_CENTER-previous_hand
-            if offset.length_squared()<nearest:
-                nearest=offset.length_squared()
-                grip_index=i
-                grip_offset=offset
-        # A tip folded back onto the paper still has its full reach when lifted.
-        grip_limit=maxf(picked_strand[grip_index].distance_to(WINDING_CENTER),
-            Cord.loose_path(0.0)[grip_index].distance_to(WINDING_CENTER))
+        moving_strand=resting.duplicate()
+        var pixel:=WINDING_CENTER+previous_hand
+        var pinch:=resting[-1]
+        var nearest:=pinch.distance_squared_to(pixel)
+        var after:=resting.size()
+        # A click close to the very end picks up the tip, even where it
+        # curls back beside another segment. Else split the actual segment.
+        if nearest>12.0*12.0:
+            for i in range(1,resting.size()):
+                var point:=Geometry2D.get_closest_point_to_segment(pixel,resting[i-1],resting[i])
+                var distance:=point.distance_squared_to(pixel)
+                if distance<nearest:
+                    nearest=distance
+                    pinch=point
+                    after=i
+        grip_offset=pinch-pixel
+        beyond_grip=PackedVector2Array([pinch])
+        if after<resting.size():beyond_grip.append_array(resting.slice(after))
+        grip_turn=0.0
         pulling=true
+        queue_redraw()
         accept_event()
 
 func _track(point:Vector2)->void:
@@ -194,11 +194,13 @@ func _track(point:Vector2)->void:
     var previous:=previous_hand
     previous_hand=hand
     if previous.is_equal_approx(hand):return
-    if Geometry2D.get_closest_point_to_segment(Vector2.ZERO,previous,hand).length()<MIN_GRIP_RADIUS:return
-    # Even a radial move or a reversal at zero turns must move the drawn grip.
-    moving_strand=Cord.held_path(picked_strand,grip_index,hand+grip_offset,grip_limit)
+    # Passing straight across the pin moves the fibre, never the turn count.
+    if Geometry2D.get_closest_point_to_segment(Vector2.ZERO,previous,hand).length()>=MIN_GRIP_RADIUS:
+        var delta:=previous.angle_to(hand)
+        grip_turn+=delta
+        _turn(-delta)
+    moving_strand=Cord.feed(Cord.fastened_path(unwound),WINDING_CENTER+hand+grip_offset,beyond_grip,grip_turn)
     queue_redraw()
-    _turn(hand.angle_to(previous))
 
 func _turn(angle:float)->void:
     signed_angle=clampf(signed_angle+angle,-UNWIND_ANGLE,UNWIND_ANGLE)
@@ -219,24 +221,24 @@ func _release_grip()->void:
     pulling=false
     if opening or moving_strand.is_empty():return
     _stop_motion()
-    var lifted:=moving_strand.duplicate()
-    var resting:=Cord.loose_path(0.0) if is_zero_approx(unwound) else Cord.laid_down(lifted)
-    strand=resting
+    var tip:=moving_strand[-1]
+    var goal:=STRING_END if is_zero_approx(unwound) else Cord.rest_point(tip)
+    if tip.distance_to(goal)<.5 and not is_zero_approx(unwound):
+        _rest()
+        return
+    var tied:=Cord.fastened_path(unwound)
+    motion=create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+    motion.tween_method(func(at:Vector2):
+        moving_strand=Cord.feed(tied,at,PackedVector2Array(),0.0)
+        queue_redraw(),tip,goal,.14)
+    motion.tween_callback(_rest)
+
+func _rest()->void:
+    strand=Cord.loose_path(0.0) if is_zero_approx(unwound) else moving_strand.duplicate()
     strand_turn=unwound
     strand_bias=tail_bias
-    # Undo a backwards drag around the cap, never through its centre.
-    var turn:=(lifted[0]-WINDING_CENTER).angle_to(resting[0]-WINDING_CENTER)
-    motion=create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-    motion.tween_method(func(amount:float):
-        for i in lifted.size():
-            var local:Vector2=(lifted[i]-WINDING_CENTER).rotated(turn*amount)
-            var end:Vector2=(resting[i]-WINDING_CENTER).rotated(turn*(amount-1.0))
-            moving_strand[i]=WINDING_CENTER+local.lerp(end,amount)
-        queue_redraw(),0.0,1.0,.16)
-    motion.tween_callback(func():
-        moving_strand.clear()
-        queue_redraw())
-
+    moving_strand.clear()
+    queue_redraw()
 
 func _notification(what:int)->void:
     if what==NOTIFICATION_WM_WINDOW_FOCUS_OUT and pulling:
@@ -272,7 +274,14 @@ func _draw()->void:
             Cord.draw_fastening(self,cord_art,art,fastened,1.0)
             _button_face(WINDING_CENTER,Vector2(62,58),1.0)
             _button_face(LOWER_BUTTON,Vector2(66,59),1.0)
-            Cord.draw_loose(self,cord_art,_paid_strand(fastened),1.0-slip)
+            # Hover is a contact shadow only. The ink and its hit area stay put.
+            var fibre:=_paid_strand(fastened)
+            if grip_lift>.01 and not pulling and not opening:
+                var shade:=Transform2D(0,Vector2(1,2.5*grip_lift))*fibre.slice(16)
+                draw_polyline(shade,Color(.25,.15,.07,.13*grip_lift),4,true)
+            if slip>0.0:
+                fibre=Transform2D(0,(fibre[-1]-WINDING_CENTER).normalized()*slip*72.0)*fibre
+            Cord.draw_loose(self,cord_art,fibre,1.0-slip)
         draw_set_transform(Vector2.ZERO)
     if flap>0.0 and open_art:
         var lip:=(MOUTH_Y-BODY.position.y)*ratio.y
