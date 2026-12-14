@@ -74,8 +74,8 @@ var _painted_head := PARK
 var _lifting := false
 var _tip_for := 0.0
 const WRIST := Vector2(1104,843)
-const CAMERA_ELEVATION := .12
-const BLADE_SPLIT := .338
+const CAMERA_ELEVATION := .33
+const BLADE_SPLIT := Turner.TURNER_SHOULDER
 var _wrist_pitch := .15
 var _wrist_roll := .36
 var _stroke_roll := .36
@@ -383,8 +383,8 @@ func _blade_sweep(a: Vector2, b: Vector2) -> PackedVector2Array:
 	var face := PackedVector2Array([Vector2(-.94,-.9), Vector2(.72,-.9),
 		Vector2(.97,-.6),Vector2(.97,.6),Vector2(.72,.9),Vector2(-.94,.9)])
 	for i in face.size(): face[i] *= HEAD_HALF
-	var first := Turner.turner_projection(_turner_angle(a),_wrist_pitch,_wrist_roll,CAMERA_ELEVATION,1.0)
-	var last := Turner.turner_projection(_turner_angle(b),_wrist_pitch,_wrist_roll,CAMERA_ELEVATION,1.0)
+	var first := Turner.turner_projection(_turner_angle(a),_wrist_pitch*.58,_wrist_roll,CAMERA_ELEVATION,1.0)
+	var last := Turner.turner_projection(_turner_angle(b),_wrist_pitch*.58,_wrist_roll,CAMERA_ELEVATION,1.0)
 	first.origin = a
 	last.origin = b
 	var swept: PackedVector2Array = first*face
@@ -397,11 +397,23 @@ func _rest_pose(height:float) -> Transform2D:
 	pose.origin = PARK-Vector2(0,height)
 	return pose
 
+func _neck() -> float:
+	return _tool.get_width()*BLADE_SPLIT-HEAD_SIZE.x*.5
+
+func _rest_grip(p:Vector2, height:float) -> Vector2:
+	var face := _rest_pose(height)
+	var local := face.affine_inverse()*p
+	if local.x<=_neck(): return local
+	var hover := height/HOVER_HEIGHT
+	var handle := Turner.turner_handle_pose(face,_neck(),PARK_ANGLE-.032*hover,
+		REST_PITCH+.105*hover,REST_ROLL+.085*hover,CAMERA_ELEVATION,REST_SCALE)
+	return handle.affine_inverse()*p
+
 func _tool_hit(p:Vector2) -> bool:
 	# Never treat the broad gap on either side of the thin handle as metal.
 	# The resting silhouette stays active through the small hover bounce.
 	for h:float in [0.0,_hover_height]:
-		var q := _rest_pose(h).affine_inverse()*p
+		var q := _rest_grip(p,h)
 		if Rect2(-44,-35,90,70).has_point(q): return true
 		if Geometry2D.get_closest_point_to_segment(q,Vector2(39,0),Vector2(221,0)).distance_to(q)<=15.0: return true
 	return false
@@ -425,7 +437,7 @@ func _update_hover(dt:float) -> void:
 func _pick_up(p:Vector2) -> void:
 	# Anchor the exact point on the metal under the cursor. Pitch the handle
 	# first, then guide the head towards the wrist pose as it clears the rim.
-	_from_grip = _rest_pose(_hover_height).affine_inverse()*p
+	_from_grip = _rest_grip(p,_hover_height)
 	_lifting = true
 	_grip_cursor = p
 	_pick_time = 0
@@ -445,8 +457,8 @@ func _update_carry() -> void:
 	# Keep the end of the handle anchored and clear the Back button even
 	# when grabbed mid-bounce. Reach full working size only over the pan.
 	_carry_scale = lerpf(lerpf(REST_SCALE,TOOL_SCALE*.925,t),TOOL_SCALE,reach)
-	var pose := Turner.turner_projection(_carry_angle,_carry_pitch,_carry_roll,CAMERA_ELEVATION,_carry_scale)
-	_last = _grip_cursor-(pose*_from_grip+Vector2(0,10*lift))*(1.0-reach)
+	var grip := Turner.metal_point(_from_grip,_neck(),_carry_angle,_carry_pitch,_carry_roll,CAMERA_ELEVATION,_carry_scale)
+	_last = _grip_cursor-(grip+Vector2(0,10*lift))*(1.0-reach)
 
 func _start_direct_drag(p:Vector2) -> void:
 	if not _pan_press.is_finite() or p.distance_to(_pan_press)<DRAG_SLOP: return
@@ -685,7 +697,7 @@ func _paint_turner(layer: Node2D, below_food: bool) -> void:
 		_painted_head = _last if _last.is_finite() else _finish_point()
 		angle = _carry_angle if _lifting else _turner_angle(_painted_head)
 		tool_scale = _carry_scale if _lifting else TOOL_SCALE
-		pitch = _carry_pitch if _lifting else _wrist_pitch
+		pitch = _carry_pitch if _lifting else _wrist_pitch*.58
 		roll = _carry_roll if _lifting else _wrist_roll
 	else:
 		_painted_head.y -= arc*45.0+hover*HOVER_HEIGHT

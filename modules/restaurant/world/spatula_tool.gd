@@ -38,6 +38,9 @@ var _residue: = {"volume_ml": 0.0, "composition_ml": {}, "mixedness": 0.0, "laye
 const TruckArt = preload("res://modules/restaurant/assets/truck_art.gd")
 const Bitmap = preload("res://scripts/rebuild/authored_bitmap.gd")
 const FACE_PATH := TruckArt.DIRECTORY + "spatula.webp"
+const TURNER_SHOULDER := .338
+const HANDLE_RISE := .40
+const COUNTER_ELEVATION := .65
 static var _metal_pick: Image
 var _pick_image: Image
 var stir_feedback := 0.0
@@ -174,37 +177,69 @@ func _draw() -> void :
 	paint(self)
 
 static func turner_projection(heading: float, pitch: float, roll: float, elevation: float, scale_factor: float) -> Transform2D:
-	var length_axis := Vector2(cos(pitch),-sin(pitch)*elevation)
-	var cross_axis := Vector2(-sin(pitch)*sin(roll),cos(roll)-cos(pitch)*sin(roll)*elevation)
-	return Transform2D(length_axis.rotated(heading)*scale_factor,cross_axis.rotated(heading)*scale_factor,Vector2.ZERO)
+	var forward := Vector2.from_angle(heading)
+	var length_axis := forward*cos(pitch)-Vector2.DOWN*(sin(pitch)*elevation)
+	var cross_axis := forward.orthogonal()*cos(roll)-forward*(sin(pitch)*sin(roll))
+	cross_axis -= Vector2.DOWN*(cos(pitch)*sin(roll)*elevation)
+	return Transform2D(length_axis*scale_factor,cross_axis*scale_factor,Vector2.ZERO)
+
+static func turner_handle_pose(face: Transform2D, shoulder: float, heading: float,
+		pitch: float, roll: float, elevation: float, scale_factor: float) -> Transform2D:
+	# The stock is bent at the neck. Both faces use the same cross axis
+	# and meet on the shoulder, including when the wrist rolls.
+	var reach := turner_projection(heading,pitch+HANDLE_RISE,roll,elevation,scale_factor)
+	var join := Vector2(shoulder,0)
+	reach.y = face.y
+	reach.origin = face*join-reach.basis_xform(join)
+	return reach
+
+static func metal_point(at: Vector2, shoulder: float, heading: float,
+		pitch: float, roll: float, elevation: float, scale_factor: float) -> Vector2:
+	var face := turner_projection(heading,pitch,roll,elevation,scale_factor)
+	if at.x <= shoulder: return face*at
+	return turner_handle_pose(face,shoulder,heading,pitch,roll,elevation,scale_factor)*at
 
 static func paint_metal(target: CanvasItem, face: Texture2D, rect: Rect2, anchor: Vector2,
 		heading: float, pitch: float, roll: float, elevation: float, scale_factor: float,
 		shadow: Vector2 = Vector2.ZERO, section: Vector2 = Vector2(0,1)) -> void:
 	if face == null: return
-	var projected := turner_projection(heading,pitch,roll,elevation,scale_factor)
-	var normal_depth := Vector2(sin(pitch)*cos(roll),sin(roll)+cos(pitch)*cos(roll)*elevation)
-	var wall := normal_depth.rotated(heading)*scale_factor*rect.size.y*.082
-	var texture_size := face.get_size()
-	var source := Rect2(Vector2(texture_size.x*section.x,0),Vector2(texture_size.x*(section.y-section.x),texture_size.y))
-	var region := Rect2(rect.position+Vector2(rect.size.x*section.x,0),Vector2(rect.size.x*(section.y-section.x),rect.size.y))
-	var paint := projected
+	var blade_face := turner_projection(heading,pitch,roll,elevation,scale_factor)
+	var shoulder := rect.position.x+rect.size.x*TURNER_SHOULDER
+	var handle := turner_handle_pose(blade_face,shoulder,heading,pitch,roll,elevation,scale_factor)
+	blade_face.origin += anchor
+	handle.origin += anchor
+	var normal_depth := Vector2(sin(pitch)*cos(roll),sin(roll)).rotated(heading)
+	normal_depth += Vector2.DOWN*(cos(pitch)*cos(roll)*elevation)
+	var wall := normal_depth*scale_factor*rect.size.y*.082
+	var edge_light := lerpf(1.02,.89,smoothstep(.22,1.0,absf(roll)))
+	if section.x < TURNER_SHOULDER:
+		_paint_metal_section(target,face,rect,blade_face,wall,shadow,
+			Vector2(section.x,minf(section.y,TURNER_SHOULDER)),edge_light)
+	if section.y > TURNER_SHOULDER:
+		_paint_metal_section(target,face,rect,handle,wall,shadow,
+			Vector2(maxf(section.x,TURNER_SHOULDER),section.y),edge_light*.94)
+	target.draw_set_transform(Vector2.ZERO)
+
+static func _paint_metal_section(target: CanvasItem, face: Texture2D, rect: Rect2, pose: Transform2D,
+		wall: Vector2, shadow: Vector2, section: Vector2, light: float) -> void:
+	var width := section.y-section.x
+	if width<=0.0: return
+	var size := face.get_size()
+	var source := Rect2(Vector2(size.x*section.x,0),Vector2(size.x*width,size.y))
+	var region := Rect2(rect.position+Vector2(rect.size.x*section.x,0),Vector2(rect.size.x*width,rect.size.y))
+	var paint := pose
 	if shadow != Vector2.ZERO:
-		paint.origin = anchor+shadow
+		paint.origin += shadow
 		target.draw_set_transform_matrix(paint)
 		target.draw_texture_rect_region(face,region,source,Color(.13,.09,.06,.23),false,false)
-	# Extrude the original alpha along the plane normal. The three slots retain
-	# inner walls and open centres as the working face rolls.
+	# The original alpha provides both the cut edges and the walls of the slots.
 	for layer in range(4,0,-1):
-		paint.origin = anchor+wall*(layer*.25)
+		paint.origin = pose.origin+wall*(layer*.25)
 		target.draw_set_transform_matrix(paint)
 		var shade := .73 if layer <= 2 else .58
 		target.draw_texture_rect_region(face,region,source,Color(shade,shade*.92,shade*.82),false,false)
-	paint.origin = anchor
-	target.draw_set_transform_matrix(paint)
-	var light := lerpf(1.02,.89,smoothstep(.22,1.0,absf(roll)))
+	target.draw_set_transform_matrix(pose)
 	target.draw_texture_rect_region(face,region,source,Color(light,light,light),false,false)
-	target.draw_set_transform(Vector2.ZERO)
 
 func paint(target: Node2D) -> void :
 	var tex: = preload("res://modules/restaurant/assets/sprite_library.gd").gear({"black": 3, "wooden": 4, "spoon": 5}[kind])
@@ -214,9 +249,10 @@ func paint(target: Node2D) -> void :
 		# the raised handle without pitching its rigid collider through food.
 		var edge: Vector2 = blade.EDGE
 		var yaw := _working_yaw()
-		var projection := turner_projection(yaw,_metal_pitch,_metal_roll,.35,1.0)
+		var pitch := _metal_pitch*.58
+		var projection := turner_projection(yaw,pitch,_metal_roll,COUNTER_ELEVATION,1.0)
 		var anchor := edge-projection*edge
-		paint_metal(target,TruckArt.texture("spatula"),bounds,anchor,yaw,_metal_pitch,_metal_roll,.35,1.0)
+		paint_metal(target,TruckArt.texture("spatula"),bounds,anchor,yaw,pitch,_metal_roll,COUNTER_ELEVATION,1.0)
 		return
 	if tex:target.draw_texture_rect(tex,bounds,false)
 	if kind == "spoon" and float(_residue.get("volume_ml", 0.0)) > 0.01:

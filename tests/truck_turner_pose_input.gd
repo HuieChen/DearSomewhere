@@ -60,6 +60,16 @@ func run() -> void:
 	var game := Restaurant.instantiate()
 	game.configure({"food_truck":true,"locale":"en" if english else "zh","repository_path":"user://qa/turner.json"})
 	root.add_child(game)
+	for yaw: float in [-.32,.65,1.40]:
+		var neck := Vector2(50,0)
+		var face := Turner.turner_projection(yaw,.087,.36,.65,1.0)
+		var handle := Turner.turner_handle_pose(face,neck.x,yaw,.087,.36,.65,1.0)
+		check((face*(neck+Vector2(0,4))).distance_to(handle*(neck+Vector2(0,4)))<.01,
+			"blade and shaft share a solid joint throughout the rotation")
+		check(absf(face.x.angle_to(handle.x))>.06,"shaft visibly rises from the blade plane")
+		var overhead := Turner.turner_projection(yaw,.087,.36,0.0,1.0)
+		check(Turner.turner_handle_pose(overhead,neck.x,yaw,.087,.36,0.0,1.0).x.length()<overhead.x.length(),
+			"elevated handle is foreshortened when seen straight down")
 	await create_timer(.35).timeout
 	var world: Node2D = game.world
 	check(world.spawn_ingredient(game._definition("carrot")), "take a real carrot")
@@ -73,6 +83,10 @@ func run() -> void:
 	check(lens.visible and lens.pieces.has(carrot.get_instance_id()),"same ingredient in the overhead shot")
 	if not lens.pieces.has(carrot.get_instance_id()): await finish(game);return
 	await capture("resting-on-cloth")
+	var rest_grip: Vector2 = Turner.metal_point(Vector2(178,0),lens._neck(),lens.PARK_ANGLE,
+		lens.REST_PITCH,lens.REST_ROLL,lens.CAMERA_ELEVATION,lens.REST_SCALE)+lens.PARK
+	check(lens._tool_hit(rest_grip) and lens._rest_grip(rest_grip,0.0).distance_to(Vector2(178,0))<.01,
+		"pickup uses the visible raised handle and keeps the same contact point")
 	var part: Dictionary = lens.pieces[carrot.get_instance_id()]
 	var at: Vector2 = part.art.position
 	var dry: float = carrot.get_meta("thermal",{}).get("stir_work",0.0)
