@@ -35,7 +35,7 @@ func _initialize()->void:
 	if not patch.is_empty() and not ProjectSettings.load_resource_pack(patch,true):
 		quit(3)
 		return
-	create_timer(51.0 if OS.get_environment("SHOP_QA_DAYS").length()==1 else 151.0).timeout.connect(func():push_error("Shop test timeout at "+tag);quit(8))
+	create_timer(81.0 if OS.get_environment("SHOP_QA_DAYS").length()==1 else 151.0).timeout.connect(func():push_error("Shop test timeout at "+tag);quit(8))
 	run.call_deferred()
 
 func verify(ok:bool,label:String)->bool:
@@ -77,6 +77,15 @@ func click_at(p:Vector2,inside:Control=null)->void:
 func snap(which:String)->void:
 	await RenderingServer.frame_post_draw
 	var im:=root.get_texture().get_image()
+	if which in ["shelf","fridge"]:
+		# A solid child once covered both storage and the basket while
+		# mouse actions still passed. Inspect the empty cloth and rim.
+		var colors := {}
+		for x in range(58,536,7):
+			for y in range(340,600,7):
+				var sample := Vector2i(Vector2(x,y)*Vector2(im.get_size())/Vector2(1600,900))
+				colors[im.get_pixelv(sample).to_rgba32()] = true
+		verify(colors.size()>100,"visible cloth and basket under the slots")
 	verify(im.save_png(out+"/"+tag+"-"+which+".png")==OK,"capture "+which)
 
 func settle()->void:
@@ -124,6 +133,41 @@ func heat(view:Control,level:int)->void:
 	var knob:Control=view.kitchen.pan_closeup.knob
 	await click_at(knob.get_global_transform_with_canvas()*(knob.CENTER+Vector2.UP.rotated(knob.DETENTS[level])*32.0),view)
 	await create_timer(.16).timeout
+
+func next_meal(view:Control,number:int) -> bool:
+	var game=view.kitchen
+	var flow=game.service
+	var board=game.board_closeup
+	if not await wait_stage(flow,"order"):return false
+	if not await finish_line(view,"order"):return false
+	if not await wait_stage(flow,"ready"):return false
+	await click(flow.start,view)
+	if not await wait_stage(flow,"basket"):return false
+	var basket=flow.basket
+	if not verify(basket.selected.is_empty() and not basket.saved,"fresh basket for guest "+str(number)):return false
+	var key_id := "cucumber" if number==2 else "tomato"
+	await click(basket.slots.get_node(key_id),view)
+	await click(basket.next,view)
+	if not await wait_stage(flow,"board"):return false
+	verify(game.layer.get_node("ShiftNote").is_visible_in_tree() and game.session.customer_wait>0,"current guest time")
+	var before:float = game.session.customer_wait
+	await create_timer(.33).timeout
+	verify(game.session.customer_wait<before,"guest clock is live")
+	await snap("guest%d-board"%number)
+	await click(board.get_node("AddPrep"),view)
+	if not await wait_stage(flow,"pan"):return false
+	await create_timer(.85).timeout
+	if not verify(game.session.dish.size()==1 and game.session.dish[0].id==key_id,"one meal at a time"):return false
+	await click(flow.plate,view)
+	if not await wait_stage(flow,"plate"):return false
+	await click(game.modal.find_child("PlateServe",true,false),view)
+	await create_timer(.28).timeout
+	var anyway:Button=game.modal.find_child("ServeAnyway",true,false)
+	if is_instance_valid(anyway) and anyway.is_visible_in_tree():await click(anyway,view)
+	if not await wait_stage(flow,"feedback"):return false
+	await create_timer(.69).timeout
+	if not verify(game.session.served==number,"guest served once"):return false
+	return await finish_line(view,"feedback")
 
 func visit(day:int,place:String,minute:int)->void:
 	tag="%d-%s-%d"%[day,place,minute]
@@ -258,6 +302,10 @@ func visit(day:int,place:String,minute:int)->void:
 	await heat(view,3)
 	verify(game.session.heating,"burner on")
 	await create_timer(1.86).timeout
+	if day==1:
+		var by:=Time.get_ticks_msec()+13500
+		while game._cool_order() and Time.get_ticks_msec()<by: await process_frame
+		verify(not game._cool_order(),"first hot order warms through")
 	if not verify(pan.pieces.has(batch[0].get_instance_id()),"food is visible before stirring"): return
 	var target:Vector2=pan.pieces[batch[0].get_instance_id()].art.position
 	var work:=float(batch[0].get_meta("thermal",{}).get("stir_work",0.0))
@@ -288,20 +336,29 @@ func visit(day:int,place:String,minute:int)->void:
 	if is_instance_valid(anyway) and anyway.is_visible_in_tree():await click(anyway,view)
 	if not await wait_stage(flow,"feedback"):return
 	verify(game.session.served==1 and game.truck_room.window_guest_id==guest,"same guest")
+	verify(w.plate.center.x>800 and w.plate.center.x<900,"dish delivered to the counter")
+	await snap("handoff")
 	await create_timer(.59).timeout
 	await snap("feedback")
 	if not await finish_line(view,"feedback"):return
 	if not await wait_stage(flow,"order"):return
 	verify(game.session.current_customer.id!=guest and game.session.dish.is_empty() and game.prep.batches().is_empty(),"fresh next guest")
 	await snap("next")
-	key(KEY_ESCAPE)
-	await create_timer(.28).timeout
-	await click(view.get_node("CloseCooking"))
-	await create_timer(.26).timeout
-	var close:Button=game.modal_body.find_child("EndShift",true,false)
-	if not verify(is_instance_valid(close),"end shift"):return
-	await click(close,view)
-	await create_timer(.26).timeout
+	if day==1:
+		if not await next_meal(view,2):return
+		if not await next_meal(view,3):return
+		await create_timer(.25).timeout
+		if not verify(game._modal_kind=="result" and game.session.served==3,"no fourth order"):return
+		await snap("shift")
+	else:
+		key(KEY_ESCAPE)
+		await create_timer(.28).timeout
+		await click(view.get_node("CloseCooking"))
+		await create_timer(.26).timeout
+		var close:Button=game.modal_body.find_child("EndShift",true,false)
+		if not verify(is_instance_valid(close),"end shift"):return
+		await click(close,view)
+		await create_timer(.26).timeout
 	await click(view.get_node("CloseCooking"))
 	await settle()
 	verify(host.view=="world" and not is_instance_valid(host.modal) and host.walker.manual_enabled,"street control restored")

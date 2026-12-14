@@ -305,7 +305,10 @@ func _process(delta: float) -> void :
 	world.set_cooking(session.heating)
 	world.set_heat_level(session.heat_level)
 	world.set_dish(session.dish, session.ingredients)
-	world.plate_presentation = session.presentation
+	if is_instance_valid(service) and service.phase=="feedback" and not _pending_serve_result.is_empty():
+		world.plate_presentation = _pending_serve_result.dish.presentation
+	else:
+		world.plate_presentation = session.presentation
 	_guide_timer -= delta
 	if _guide_timer <= 0:
 		_guide_timer = 0.15
@@ -2352,6 +2355,7 @@ func _show_settlement_save_problem(message: String) -> void:
 	_settle()
 
 func _settle(show_result: bool = true) -> void :
+	if is_instance_valid(service): service.phase = "settled"
 	var result: Dictionary = session.end_shift().duplicate(true)
 	result["session_id"] = session_id
 	result["player_id"] = str(context.get("player_id", "local_demo"))
@@ -2601,7 +2605,7 @@ func _show_plating(review_before_serving := false) -> void :
 		var batch_uid := str(body.get_meta("batch_uid", body.get_meta("instance_uid", body.get_instance_id())))
 		if not batches.has(batch_uid): batches[batch_uid] = []
 		batches[batch_uid].append(body)
-	if not all_food.is_empty():
+	if not all_food.is_empty() and not is_instance_valid(service):
 		var plate_all := _tool_button(tools, "全部装盘（%d 块）" % all_food.size(), func(): _plate_bodies(all_food), 280)
 		plate_all.name = "PlateAll"
 	var groups := GridContainer.new()
@@ -2609,6 +2613,7 @@ func _show_plating(review_before_serving := false) -> void :
 	groups.add_theme_constant_override("h_separation",12)
 	groups.add_theme_constant_override("v_separation",8)
 	tools.add_child(groups)
+	if is_instance_valid(service): groups.hide()
 	for batch_uid in batches:
 		var batch_bodies: Array = batches[batch_uid]
 		var title := ingredient_label(str(batch_bodies[0].get_meta("id", "food")))
@@ -2716,7 +2721,11 @@ func _show_plating(review_before_serving := false) -> void :
 	serve.name = "PlateServe"
 	_button(actions, "拍照并加入菜谱", func(): await _photograph_and_recipe(status_label), 280)
 	var back_to_work := _button(actions, "完成摆盘，回厨房", _close_modal, 280)
-	if is_instance_valid(service): back_to_work.text = "Back to pan" if service.english else "回到锅里"
+	if is_instance_valid(service):
+		back_to_work.text = "Back to pan" if service.english else "回到锅里"
+		back_to_work.accessibility_name = back_to_work.text
+		return_to_stove.visibility_changed.connect(func():
+			back_to_work.visible = not return_to_stove.visible)
 	# PaperAction normally uses transparent ink inside a book. On the bare
 	# worktop give each live target a paper edge, and emphasize the next action.
 	for tab: Button in modal_body.find_children("*", "Button", true, false):

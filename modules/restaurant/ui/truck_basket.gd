@@ -229,6 +229,9 @@ func _item(key:String,area:Rect2,inside:bool) -> void:
 func _input(event:InputEvent) -> void:
 	if picked.is_empty() or not is_visible_in_tree() or game.modal.visible: return
 	if event is InputEventMouseMotion:
+		if not event.button_mask & MOUSE_BUTTON_MASK_LEFT:
+			cancel_drag()
+			return
 		if event.position.distance_to(press)>10: dragged = true
 		if dragged:
 			origin.modulate.a = .18
@@ -243,7 +246,7 @@ func _input(event:InputEvent) -> void:
 			var tap :bool = not dragged and event.position.distance_to(press)<=10
 			var valid :bool = DROP.has_point(event.position) if key not in selected else event.position.x>588
 			cancel_drag()
-			if tap or valid: _take(key)
+			if not event.canceled and (tap or valid): _take(key)
 			get_viewport().set_input_as_handled()
 
 func _notification(what:int) -> void:

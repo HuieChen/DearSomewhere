@@ -21,6 +21,9 @@ var _pour_id := ""
 var _water_left := 0.0
 var _spices: Dictionary = {}
 var _pan_poses: Dictionary = {}
+var _dish_home: Vector2
+var _reply: Dictionary = {}
+var _handoff: Tween
 
 func _ready() -> void:
 	name = "CounterService"
@@ -30,6 +33,7 @@ func _ready() -> void:
 	# Use the actual home transform at the stove. It is still a solid vessel
 	# for the food, but has no worktop grip, transport or faucet interaction.
 	w.set_controls_enabled(false)
+	_dish_home = w.plate.center
 	w.pan.faucet_on = false
 	w.pan.move_to(w.pan.home_offset())
 	w.pan.rigid.freeze = true
@@ -116,6 +120,7 @@ func _arrive() -> void:
 	front.show()
 	start.hide()
 	repeat.hide()
+	game.truck_room.window_note.hide()
 	game.last_customer = str(game.session.current_customer.id)
 	game.world.set_customer(game.session.current_customer)
 	game.truck_room.refresh_guest()
@@ -154,6 +159,8 @@ func resume() -> void:
 		for child in w._foods.get_children():
 			if child.get_meta("is_container",false): game._store_body(child)
 		w.clear_workspace()
+		w.plate.center = _dish_home
+		w.plate._sync()
 		game._food_by_physics.clear()
 		game._pending_serve_result.clear()
 		game._pending_serve_letter = -1
@@ -274,10 +281,32 @@ func served(result:Dictionary) -> void:
 	start.hide()
 	repeat.hide()
 	game.truck_room.window_note.hide()
+	_reply = result
+	if result.has("dish"):
+		# The plate and its actual portions sit on the front sill for the handoff.
+		# Their centre is independent of the small spare space beside the sink.
+		game.modal.hide()
+		game._modal_kind = ""
+		game.world.plate_presentation = result.dish.presentation
+		game.world.plate.move_to(Vector2(847,661))
+		_handoff = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		_handoff.tween_method(game.world.plate.move_to,Vector2(847,661),Vector2(847,635),.26)
+		_handoff.tween_interval(.31)
+		_handoff.tween_callback(_open_reply)
+	else: _open_reply()
+
+func _open_reply() -> void:
+	if phase!="feedback" or _reply.is_empty(): return
+	var result := _reply
+	_reply = {}
 	var talk = game._open_guest_dialogue("counter_feedback",str(result.customer_id),str(result.customer),str(result.feedback))
 	talk.advanced.connect(talk.finish)
 
 func request_close() -> bool:
+	if phase=="feedback" and not _reply.is_empty():
+		if _handoff: _handoff.kill()
+		_open_reply()
+		return true
 	if game.modal.visible:
 		if game._modal_kind=="pause":
 			game._close_modal()
@@ -287,7 +316,7 @@ func request_close() -> bool:
 			if is_instance_valid(talk): talk.finish()
 			return true
 		return false
-	if phase=="basket" and basket.cancel_drag(): return true
+	if phase=="basket" and is_instance_valid(basket) and basket.cancel_drag(): return true
 	if phase=="pan" and rack.visible:
 		_close_rack()
 		return true
