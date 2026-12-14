@@ -17,6 +17,40 @@ func inspect_prompt(subject: Rect2) -> void:
     var courier: Rect2 = host.walker.get_global_transform()*host.walker._actor_rect()
     verify(not strip.intersects(courier), "the courier is clear")
 
+# Exercise a crowded composition using the real stall, courier and
+# neighbour. Only the test visitor moves; the saved route is untouched.
+func nearby(speaker: Control) -> void:
+    var visitor:=host._street_road.world.get_node("FoodTruckGuest") as TextureRect
+    var old_pos:=visitor.position
+    var old_scale:=visitor.scale
+    var old_visible:=visitor.visible
+    visitor.show()
+    var taller:=speaker.size.y+56.0
+    visitor.scale=Vector2.ONE*taller/visitor.size.y
+    var far:=speaker.position+Vector2(362,-56)
+    visitor.position=far
+    var prev:float=node("TalkPrompt").position.y
+    var largest:=0.0
+    var collisions:=0
+    for i in range(121):
+        visitor.position.x=far.x-2.0*i
+        host._position_resident_cue(host.modal)
+        var cue:=node("TalkPrompt")
+        var strip:=cue.get_global_rect().merge(node("DismissTalkPrompt").get_global_rect())
+        if strip.intersects(visitor.get_global_rect()):collisions+=1
+        largest=maxf(largest,absf(cue.position.y-prev))
+        prev=cue.position.y
+    print("CROWD overlap_steps=",collisions," max_dy=",largest)
+    verify(collisions==0,"bubble and close control clear the third resident throughout")
+    verify(largest<4.0,"no abrupt jump as the neighbour approaches")
+    await settle(.1)
+    await shot("three-residents")
+    visitor.position=old_pos
+    visitor.scale=old_scale
+    visitor.visible=old_visible
+    await settle(.1)
+    inspect_prompt(speaker.get_global_rect())
+
 func run() -> void:
     var en := "--english" in OS.get_cmdline_user_args()
     root.content_scale_size = Vector2i(1600,900)
@@ -27,6 +61,10 @@ func run() -> void:
     for body:Rect2 in [Rect2(3,10,240,390), Rect2(1400,12,200,620), Rect2(1,480,140,250), Rect2(1460,560,140,270), Rect2(560,93,320,560)]:
         var panel := Rect2(Art.speech_position(body,block,frame),block)
         verify(not body.intersects(panel) and frame.grow(-11).encloses(panel),"top, left or right edge clears actor and screen")
+    var neighbour:=Rect2(805,0,210,410)
+    var closeup:=Rect2(488,4,300,506)
+    var clear:=Rect2(Art.speech_position(closeup,block,frame,[neighbour]),block)
+    verify(not clear.intersects(closeup) and not clear.intersects(neighbour) and frame.encloses(clear),"use the free side beside two close-up heads")
     host=Host.new()
     host.allow_display_changes=false
     root.add_child(host)
@@ -52,6 +90,7 @@ func run() -> void:
         await settle(.25)
         inspect_prompt(actor.get_global_rect())
         if day<=2:await shot("speech-%d"%day)
+        if day==2:await nearby(actor)
         if day==1:await click("DismissTalkPrompt")
         elif day==2:await key(KEY_ESCAPE)
         else:await click("TalkPrompt")

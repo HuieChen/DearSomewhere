@@ -119,7 +119,7 @@ func verify_carton() -> void:
     var j = host.campaign.journey
     if paper.event_id=="portfolio":
         var print_view:=carton.find_child("PortfolioPrint",true,false) as TextureRect
-        verify(print_view!=null and print_view.texture!=null,"the same print stays on the folder before the lid closes")
+        verify(print_view!=null and print_view.texture!=null and print_view.texture.resource_path=="res://assets/authoring/portfolio/morisot_1875.jpg","the same print stays on the folder before the lid closes")
     var prior := "1" if paper.event_id == "portfolio" else "2"
     var layout: Dictionary = j.event(paper.event_id).steps[int(prior)]
     var saved: Dictionary = j.state.events[paper.event_id].choices[prior].positions
@@ -212,7 +212,17 @@ func application() -> void:
     if not verify(await open_packing(1, "portfolio", 1), "application carton opens on day one"):return
     verify_application_print()
     var sample:=node("PortfolioPrint") as TextureRect
-    verify(sample!=null and sample.texture!=null,"the portfolio holds a mounted town print")
+    if verify(sample!=null and sample.texture!=null,"the portfolio holds a print"):
+        verify(sample.texture.resource_path=="res://assets/authoring/portfolio/morisot_1875.jpg","Morisot print on the folder")
+        verify(sample.stretch_mode==TextureRect.STRETCH_KEEP_ASPECT_CENTERED and is_equal_approx(sample.size.aspect(),sample.texture.get_size().aspect()),"full composition with even margins")
+    var english:bool=host.preferences.values.language=="en"
+    for id:String in ["cv","contact_slip"]:
+        var leaf:=node("Pack_"+id).get_node("ApplicationDocument") as Control
+        var printed:="Saturday" if english else ("周晓六" if id=="cv" else "晓六")
+        var found:=false
+        for label:Node in leaf.get_children():
+            if label is Label and label.text==printed:found=true
+        verify(found,id+" carries the applicant’s name")
     await shot("application-open")
     check_counter()
     await interrupted_pickup("cv")
