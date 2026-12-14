@@ -468,6 +468,10 @@ func chess_guest()->String:
     var appointment:=speaker=="Arthur" and place=="chess_stall"
     var guest:String=preload("res://scripts/chess_corner/visitor.gd").visitor_for(day,minute,appointment)
     if not active() or appointment:return guest
+    # Arthur saves the black stones for Anne after she delivers the list.
+    # This is a single evening appointment, not a change to the weekly roster.
+    if day==2 and speaker!="Arthur" and journey.day_complete() and journey.state.events.food_application.done:
+        return "resident"
     var reserved:bool=speaker==ACTORS.get(guest,"-") or (guest=="南星" and place=="community_center")
     if guest=="community":
         reserved=reserved or place=="community_center" or (day==2 and journey.state.events.cat_letter.done and not journey.state.events.food_application.done)
