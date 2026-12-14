@@ -106,6 +106,8 @@ func run() -> void:
         verify(cut!=null and cut.region.size.y>cut.region.size.x*1.65,"original tall card "+str(n))
         if cut!=null:sources[cut.atlas]=true
     verify(sources.size()==7 and node("CardSlot_7").face==null,"seven different printed faces and one actual gap")
+    verify(node("CardDocket").get_global_rect().encloses(node("CampaignFinish").get_global_rect()),"file the report on the inventory slip")
+    verify(node("CampaignFinish").disabled and not host.modal.title_label.visible,"quiet unmarked inventory")
     await shot("inventory-start")
     var six:Vector2=node("CardSlot_5").get_global_rect().get_center()
     var five:Vector2=node("CardSlot_2").get_global_rect().get_center()
@@ -117,6 +119,9 @@ func run() -> void:
     await click("CardSlot_7")
     await click("CampaignFinish")
     verify(j.token()=="tarot_damage:1" and not node("CampaignNotice").text.is_empty(),"a visible opening alone cannot prove the missing rank")
+    var correction:Rect2=node("CampaignNotice").get_global_rect()
+    verify(node("CardDocket").get_global_rect().encloses(correction) and not correction.intersects(node("CampaignFinish").get_global_rect()),"miscount feedback fits on the docket")
+    verify(not correction.intersects(node("MissingCardRecord").get_global_rect()),"the correction never covers the rank")
     await click("CardSlot_1")
     await click("CardSlot_6")
     await key(KEY_ESCAPE)

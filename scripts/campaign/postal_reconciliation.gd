@@ -378,13 +378,42 @@ func _inventory() -> void:
                 place.face.position -= box.position
                 place.fit_card()
                 place.mouse_default_cursor_shape = CURSOR_DRAG
-    var record := sheet(self,Rect2(251,399,772,63),Color("f2e2c4"),true)
-    var missing := tr2("空格待圈","Mark the empty space")
-    if gap >= 0 and gap < cards.size() and str(cards[gap]).is_empty():
-        missing = (tr2("杯","Cups") if gap<4 else tr2("币","Coins"))+"  "+str(gap%4+4)
-    ink(record,tr2("缺件登记","Missing card"),Rect2(25,7,195,48),22)
-    ink(record,missing,Rect2(233,5,500,42),21,PENCIL).name="MissingCardRecord"
-    rule(record,[Vector2(230,46),Vector2(735,46)],Color("ad927c99"))
+    var record := sheet(self,DOCKET,Color("f4e7cb"),true)
+    record.name="CardDocket"
+    var marked:=gap>=0 and gap<cards.size() and str(cards[gap]).is_empty()
+    var missing:=tr2("按花色和点数排好，点空位。","Sort by suit and rank. Tap the gap.")
+    if marked:
+        missing=(tr2("杯","Cups") if gap<4 else tr2("币","Coins"))+"  "+str(gap%4+4)
+    ink(record,tr2("缺牌","Missing card"),Rect2(21,9,150,48),22)
+    ink(record,missing,Rect2(174,7,106 if marked else 410,45),21,PENCIL).name="MissingCardRecord"
+    rule(record,[Vector2(168,54),Vector2(579,54)],Color("ad927c99"))
+    rule(record,[Vector2(597,11),Vector2(597,59)],Color("ad927cb0"))
+
+# The controller owns these controls across rebuilds. Reserve room beside
+# the written rank so the action and the clerk's correction stay on the slip.
+const DOCKET:=Rect2(251,402,772,70)
+const SIGN:=Rect2(608,7,151,56)
+const CORRECTION:=Rect2(283,7,298,46)
+func place_docket_controls(surface:Control,notice:Label,finish:Button)->void:
+    var ratio:=surface.scale
+    var edge:=surface.position+DOCKET.position*ratio
+    finish.position=edge+SIGN.position*ratio
+    finish.size=SIGN.size*ratio
+    finish.pivot_offset=finish.size*.5
+    finish.add_theme_constant_override("outline_size",0)
+    for state in ["font_color","font_focus_color"]:
+        finish.add_theme_color_override(state,Color("265548"))
+    for state in ["font_hover_color","font_hover_pressed_color","font_pressed_color"]:
+        finish.add_theme_color_override(state,Color("8b402c"))
+    finish.add_theme_color_override("font_disabled_color",Color("90795e"))
+    finish.add_theme_stylebox_override("focus",UI.ink_focus(Color("86563638")))
+    notice.position=edge+CORRECTION.position*ratio
+    notice.size=CORRECTION.size*ratio
+    notice.add_theme_font_override("font",HAND)
+    notice.add_theme_font_size_override("font_size",22)
+    notice.add_theme_color_override("font_color",Color("843624"))
+    notice.add_theme_constant_override("outline_size",0)
+    notice.mouse_filter=Control.MOUSE_FILTER_IGNORE
 
 func _exchange(source: int, destination: int) -> void:
     var cards: Array = draft.cards.duplicate()

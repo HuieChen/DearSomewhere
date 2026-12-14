@@ -1553,11 +1553,15 @@ func _reconciliation() -> void:
         _build()
         var target := area.find_child(focus_name,true,false) as Control
         if had_focus and target:target.grab_focus())
-    finish_button.text = _tr("贴上转寄签","Stick on label") if job=="forward" else _tr("记下缺的牌","Note missing card")
     if job=="forward":
+        finish_button.text = _tr("贴上转寄签","Stick on label")
         finish_button.disabled = not answer.get("stub_seen",false) or int(answer.get("entry",-1))<0 or int(answer.get("boundary",-1))<0 or int(answer.get("door",-1))<0
     else:
+        title_label.hide()
         finish_button.disabled = int(answer.get("gap",-1))<0
+        finish_button.text=_tr("登记","Record")
+        finish_button.accessibility_name=_tr("记下缺的牌","Note missing card")
+        board.place_docket_controls(area,notice,finish_button)
 
 func _check_work() -> bool:
     var job: String = step.desk_work
