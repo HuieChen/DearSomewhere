@@ -136,6 +136,8 @@ func run()->void:
 	check(folio.browsing==5 and folio.description()==expected[4],"keyboard selects Siri")
 	await key(KEY_ENTER)
 	check(folio.removed.has(5) and desk.composer.fragments.size()==2,"keyboard cuts the selected clipping only")
+	var siri:=preload("res://scripts/campaign/music_card_ink.gd").raccoon()
+	check(desk.composer.fragments.back().artwork==siri,"the folio uses the same Siri as the musical card")
 	await key(KEY_ENTER)
 	check(desk.composer.fragments.size()==2,"second press does not cut a neighbour")
 	await key(KEY_DOWN)
@@ -152,6 +154,7 @@ func run()->void:
 	await leave()
 	j.state.day=3
 	if not await sit():finish();return
+	check(desk.composer.fragments.back().artwork==siri,"the same Siri texture survives a reload")
 	for who:String in ["Mara","Theo","June"]:
 		var action:Button=desk.ui.get_node("ResidentLetters")
 		var word:String=desk.Source.CASES[who].reward

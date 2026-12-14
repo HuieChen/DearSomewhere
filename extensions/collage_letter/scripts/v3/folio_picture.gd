@@ -6,6 +6,10 @@ static var previews:Dictionary={}
 static func texture(piece:Dictionary)->Texture2D:
 	var path:=str(piece.get("asset_path",""))
 	if path.is_empty():return null
+	# Old cuts keep the original asset path. Use the same cleaned edge as the
+	# music card both in the folio and on the letter, including restored drafts.
+	if path=="res://assets/authoring/music_card_20261208/raccoon.webp":
+		return preload("res://scripts/campaign/music_card_ink.gd").raccoon()
 	if not piece.has("asset_crop"):return load(path) as Texture2D
 	var key:=path+str(piece.asset_crop)+str(piece.get("asset_matte",""))
 	if previews.has(key):return previews[key]
