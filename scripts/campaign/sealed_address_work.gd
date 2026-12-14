@@ -8,11 +8,11 @@ const Dust=preload("res://scripts/campaign/mail_dust.gd")
 const TornMail=preload("res://scripts/campaign/torn_mail.gd")
 const KINDS={"mayor:0":"dust","cici_forward:0":"mask","returned_mayor:0":"flap","rae:0":"pieces"}
 const CUES={
-    "dust":["拿起刷子，轻扫地址上的浮土。","Pick up the brush and sweep the address."],
-    "letters":["顺着车票两面的路线，记下写得特别大的字母。","Follow the route on both faces of the ticket. Pick out the large letters."],
-    "mask":["对齐纸角的印记。","Line up the corner marks."],
+    "dust":["用刷子轻轻扫掉地址上的灰。","Brush the dust off the address."],
+    "letters":["顺着路线找写得特别醒目的字母，背面也有。","Follow the route and jot down the big letters. Check the back too."],
+    "mask":["把两个纸角的印记对上。","Line up the corner marks."],
     "flap":["展开纸角，抚平信封。","Unfold the corners and smooth the envelope."],
-    "pieces":["顺着断边和花纹，把三块信封纸拼回去。","Match the torn edges and floral print to mend the envelope."]
+    "pieces":["比一比撕口和花纹，把三块碎片拼回去。","Fit the three scraps together by the torn edges and the flowers."]
 }
 const INK:=Color("4a423b")
 const PAPER:=Color("f4e3bd")

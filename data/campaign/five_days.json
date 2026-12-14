@@ -14,13 +14,13 @@
           "title": "Mossner",
           "speaker": "Mossner",
           "lines": [
-            "Anne，这封信是你外婆托我留给你的。"
+            "Anne，来。这封你外婆特意让我留给你。"
           ],
           "turns": [
             {
               "speaker": "Mossner",
-              "zh": "Anne，这封信是你外婆托我留给你的。",
-              "en": "Anne, your grandma asked me to keep this letter for you."
+              "zh": "Anne，来。这封你外婆特意让我留给你。",
+              "en": "Anne. Here. Your grandma left this with me for you."
             }
           ],
           "title_en": "Mossner"
@@ -4161,8 +4161,8 @@
         {
           "title": "Mossner 给的旧照片",
           "title_en": "Mossner’s old photograph",
-          "room_hint": "Mossner 给我的照片还在右边的书桌上。",
-          "room_hint_en": "The photo Mossner gave me is on the desk to the right.",
+          "room_hint": "Mossner 给我的那张照片，我放在右边书桌上了。",
+          "room_hint_en": "I left Mossner’s photo on the desk to the right.",
           "text": "这时候的外婆，我还不认识。照片先放在这里，明天再看。",
           "text_en": "I didn’t know her then. I’ll leave the photograph here and look again tomorrow.",
           "photo": "young_photo"
@@ -4192,8 +4192,8 @@
         {
           "title": "划掉的日子",
           "title_en": "Crossed-out dates",
-          "room_hint": "右边墙上那张纸，有几个日期划掉了。",
-          "room_hint_en": "Some dates are crossed out on the paper on the right-hand wall.",
+          "room_hint": "右边墙上那张纸，怎么有几个日子被划掉了？",
+          "room_hint_en": "Why are some of the dates crossed out on that note on the right wall?",
           "text": "这几天都划掉了，偏偏留了个周四。Arthur 说他周四在棋摊。我忘了问他，外婆下棋爱不爱悔棋。",
           "text_en": "You crossed out all these dates but left Thursday. Arthur plays chess then. I forgot to ask him if you ever took a move back."
         }
@@ -4205,8 +4205,8 @@
         {
           "title": "叠好的信",
           "title_en": "Folded letters",
-          "room_hint": "书桌右侧还有几张折好的信纸。",
-          "room_hint_en": "There are folded letters on the right side of the desk.",
+          "room_hint": "书桌右边还有几张折好的信纸。我去看看。",
+          "room_hint_en": "There are more folded letters on the right of the desk. I’ll have a look.",
           "manuscript": "future_self"
         },
         {
@@ -4225,8 +4225,8 @@
         {
           "title": "Rae 的合照",
           "title_en": "The photo with Rae",
-          "room_hint": "Rae 的合照就放在书桌靠前的地方。",
-          "room_hint_en": "The photo with Rae is near the front of the writing desk.",
+          "room_hint": "跟 Rae 拍的那张，我放在书桌前沿了。",
+          "room_hint_en": "I left the photo with Rae near the front edge of the desk.",
           "text": "照片里，Rae 和外婆站在一起。我看了她们一会儿，把照片翻回正面，留在桌上。",
           "text_en": "Rae and Grandma are standing together in the photo. I looked at them for a while, then set the photo face up on the desk.",
           "photo": "rae_photo"
