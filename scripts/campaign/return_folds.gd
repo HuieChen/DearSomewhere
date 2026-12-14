@@ -13,7 +13,7 @@ var vertices:=PackedVector2Array()
 var triangles:=PackedInt32Array()
 var rim_count:int
 var turns:Array[float]=[0.0,0.0,0.0]
-var wrinkles:Array[float]=[1.0,1.0,1.0]
+var wrinkles:Array[float]=[1.0,1.0,1.0,1.0,1.0,1.0]
 var start_wrinkles:Array[float]=[]
 var index:=0
 var origin:Vector2
@@ -68,8 +68,8 @@ func setup(art:Control,saved:Dictionary,en:bool)->void:
     triangles=Geometry2D.triangulate_delaunay(vertices)
     if saved.get("corners") is Array and saved.corners.size()==3:
         for i in 3:turns[i]=clampf(float(saved.corners[i]),0,1)
-        if saved.get("wrinkles") is Array and saved.wrinkles.size()==3:
-            for i in 3:wrinkles[i]=clampf(float(saved.wrinkles[i]),0,1)
+        if saved.get("wrinkles") is Array and saved.wrinkles.size() in [3,6]:
+            for i in wrinkles.size():wrinkles[i]=clampf(float(saved.wrinkles[i%saved.wrinkles.size()]),0,1)
     elif float(saved.get("fold",0))>0:
         # Resume an interrupted single-corner save on that same corner.
         turns=[clampf(float(saved.fold),0,1),1.0,1.0]
@@ -99,7 +99,11 @@ func remaining()->int:
 
 func _amount(p:Vector2)->float:
     var x:=clampf((p.x-sheet.position.x)/sheet.size.x*3.0-.5,0,2)
-    return lerpf(wrinkles[int(x)],wrinkles[mini(int(x)+1,2)],x-int(x))
+    var y:=smoothstep(.265,.735,(p.y-sheet.position.y)/sheet.size.y)
+    var left:=int(x)
+    var right:=mini(left+1,2)
+    return lerpf(lerpf(wrinkles[left],wrinkles[right],x-left),
+        lerpf(wrinkles[left+3],wrinkles[right+3],x-left),y)
 
 func _buckled(p:Vector2)->Vector2:
     var v:=p-sheet.get_center()
@@ -141,17 +145,33 @@ func grip(i:int)->Vector2:
 func landing(i:int)->Vector2:
     return _hinge(i).lerp(_buckled(corners[i][2]),.93)
 
+func _sweep_height()->float:
+    if maxf(wrinkles[0],maxf(wrinkles[1],wrinkles[2]))<=0:return .735
+    if maxf(wrinkles[3],maxf(wrinkles[4],wrinkles[5]))<=0:return .265
+    return .39
+
 func sweep_start()->Vector2:
-    return sheet.position+sheet.size*Vector2(.11,.39)
+    return sheet.position+sheet.size*Vector2(.11,_sweep_height())
 
 func sweep_end()->Vector2:
-    return sheet.position+sheet.size*Vector2(.89,.39)
+    return sheet.position+sheet.size*Vector2(.89,_sweep_height())
 
 func home()->Vector2:
     return sweep_start() if open_paper() else grip(remaining())
 
+func _outline()->PackedVector2Array:
+    # Follow the actual tabletop silhouette, including the three restored tips.
+    var edge:=PackedVector2Array()
+    for j in rim_count:
+        var v:=vertices[j]
+        edge.append(_buckled(v))
+        if v==corners[1][0]:edge.append(_buckled(corners[1][2]))
+        elif v==corners[0][1]:edge.append(_buckled(corners[0][2]))
+        elif v==corners[2][0]:edge.append(_buckled(corners[2][2]))
+    return edge
+
 func hit(p:Vector2)->int:
-    if open_paper():return 3 if sheet.has_point(p) else -1
+    if open_paper():return 3 if Geometry2D.is_point_in_polygon(p,_outline()) else -1
     for i in [2,1,0]:
         if turns[i]>=1:continue
         var tri:=triangle(i)
@@ -182,12 +202,14 @@ func follow(p:Vector2)->void:
         # Integrate actual paper contact. A fast pass counts even at low FPS.
         var count:=clampi(ceili(stroke.distance_to(p)/9.0),1,256)
         var length:=stroke.distance_to(p)/count
+        var edge:=_outline()
         for n in count:
             var q:=stroke.lerp(p,(n+.5)/count)
-            if not sheet.has_point(q):continue
-            for i in 3:
-                var x:=sheet.position.x+sheet.size.x*(i+.5)/3.0
-                var pressure:=1.0-smoothstep(62.0,156.0,absf(x-q.x))
+            if not Geometry2D.is_point_in_polygon(q,edge):continue
+            for i in wrinkles.size():
+                var x:=sheet.position.x+sheet.size.x*(i%3+.5)/3.0
+                var y:=sheet.position.y+sheet.size.y*(.265 if i<3 else .735)
+                var pressure:=(1.0-smoothstep(62.0,156.0,absf(x-q.x)))*(1.0-smoothstep(94.0,197.0,absf(y-q.y)))
                 wrinkles[i]=maxf(0,wrinkles[i]-pressure*length/107.0)
     stroke=p
     refresh()
@@ -205,7 +227,7 @@ func finish(commit:bool)->void:
         if turns[index]>=.78:turns[index]=1.0
         elif absf(turns[index]-.5)<.08:turns[index]=.4 if turns[index]<.5 else .6
     else:
-        for i in 3:
+        for i in wrinkles.size():
             if wrinkles[i]<.14:wrinkles[i]=0
     engaged=false
     hovering=-1
@@ -233,15 +255,21 @@ func invite()->void:
     invitation.tween_interval(.42)
 
 func _draw_hint()->void:
-    if flat():return
+    if flat():
+        if engaged and index==3:
+            var contact:=stroke.clamp(sheet.position+Vector2(17,17),sheet.end-Vector2(17,17))
+            hint.draw_circle(contact,13,WARM,false,6,true)
+            hint.draw_circle(contact,13,PLUM,false,2,true)
+            hint.draw_circle(contact,4,PLUM,true,-1,true)
+        return
     if (not engaged and open_paper()) or (engaged and index==3):
         if engaged:
-            if sheet.has_point(stroke):hint.draw_arc(stroke,25,.32,2.89,20,Color(PLUM,.44),3,true)
+            if Geometry2D.is_point_in_polygon(stroke,_outline()):hint.draw_arc(stroke,25,.32,2.89,20,Color(PLUM,.44),3,true)
             return
         var first:=0
         var last:=2
-        while first<2 and wrinkles[first]<=0:first+=1
-        while last>0 and wrinkles[last]<=0:last-=1
+        while first<2 and maxf(wrinkles[first],wrinkles[first+3])<=0:first+=1
+        while last>0 and maxf(wrinkles[last],wrinkles[last+3])<=0:last-=1
         var a:=sweep_start()
         var b:=sweep_end()
         a.x+=first*sheet.size.x/3.0
