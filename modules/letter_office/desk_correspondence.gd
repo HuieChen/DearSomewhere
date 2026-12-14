@@ -19,6 +19,29 @@ const REPLIES := {
 	"Theo": "Nico came in and bought a record. He didn’t bring up the fight. He just asked if I’d be singing next week.",
 	"June": "Ms. Bell kept my essay too, tucked inside a book with a missing cover. We’re having tea on Thursday."
 }
+# First line after delivery, second only after Anne heard the local follow-up.
+const ROUTE_NOTES := {
+	"mayor:4": [
+		["南星签的名，右前爪。", "Signed by Star South, right front paw."],
+		["还有一份爪印，签在了袖口上。", "Star South signed Cici’s sleeve, too."]],
+	"theo:3": [
+		["送生日卡那天，唱片店。", "The record shop on the day of the birthday card."],
+		["星期六，唱机也要过二十岁生日了。", "The record player turns twenty on Saturday."]],
+	"blank:2": [
+		["餐车边的柠檬水，一壶分两杯。", "One jug of lemonade, two glasses at the truck."],
+		["我问另一杯给谁。结果就递给了我。", "I asked who the second glass was for. Me."]],
+	"radio:3": [
+		["树下的棋摊又听得见报时了。", "The radio chimes at the chess table again."],
+		["他哼了个开头，对面的人接完了那首歌。", "Across the board, someone finished his tune."]],
+	"music_home:2": [
+		["树底下，Siri 收到音乐贺卡了。", "Under the tree, Siri got a musical card."],
+		["Siri 的贺卡一合上，南星就用鼻子拱开。", "Star South kept nosing Siri’s card open."]]
+}
+const REPLY_NOTES := {
+	"STILL": ["六号桌换了一盏灯。", "A new lamp at table six."],
+	"AGAIN": ["下周还唱不唱？", "Will you sing again next week?"],
+	"ROOM": ["星期四，和老师喝茶。", "Tea with Ms. Bell on Thursday."]
+}
 const BOUNDARIES := {
 	"Mara": ["我还没定回去的日子。", "I still haven't set a date to go back."],
 	"Theo": ["我不想把它写成一封道歉信。", "I don't want to make it a formal apology."],

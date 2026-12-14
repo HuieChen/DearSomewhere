@@ -10,8 +10,11 @@ var inline_folio:=false
 var paper_background:Node2D
 var data:Dictionary={}
 var removed:Array=[]
+var browsing:=-1
 var paper_face:SubViewport
 func _ready()->void:
+ mouse_exited.connect(_browse.bind(-1))
+ focus_exited.connect(_browse.bind(-1))
  paper_face=SubViewport.new()
  paper_face.size=Vector2i(size)
  paper_face.disable_3d=true
@@ -40,6 +43,8 @@ func visible_indices() -> Array:
  return range(page*6,mini(data.get("cuts",[]).size(),page*6+6))
 func show_stock(entry:Dictionary, used:Array, at_page:int)->void:
  data=entry
+ browsing=-1
+ accessibility_description=description() if data.has("notes") else ""
  removed=used.duplicate()
  page=clampi(at_page,0,page_count()-1)
  active=-1
@@ -53,7 +58,24 @@ func page_count()->int:
 func turn_page(direction:int) -> void:
  var target=clampi(page+direction,0,page_count()-1)
  if target==page:return
- page=target;tracing=false;active=-1;sound.emit("PAGE_TURN");queue_redraw()
+ page=target;tracing=false;active=-1;_browse(-1);sound.emit("PAGE_TURN");queue_redraw()
+
+func description()->String:
+ if data.has("notes") and data.notes.has(browsing):return str(data.notes[browsing])
+ return str(data.get("body_en",data.body)) if Text.locale=="en" else Text.show(str(data.body))
+
+func _browse(index:int)->void:
+ if browsing==index:return
+ browsing=index
+ accessibility_description=description()
+ queue_redraw()
+
+func browse_next(direction:int)->void:
+ var slots:=visible_indices()
+ if slots.is_empty():return
+ var start:=slots.find(browsing)
+ if start<0 and direction<0:start=0
+ _browse(slots[posmod(start+direction,slots.size())])
 func path(index:int) -> Array:
  var r=region_rect(index)
  return [r.position,Vector2(r.end.x,r.position.y),r.end,Vector2(r.position.x,r.end.y),r.position]
@@ -78,11 +100,12 @@ func _draw() -> void:
  var point:=32 if inline_folio else 24
  while point>19 and FONT.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,point).x>size.x-64:point-=1
  draw_string(FONT,Vector2(33,44),title,HORIZONTAL_ALIGNMENT_LEFT,size.x-66,point,Color("455c56"))
- var description:=str(data.get("body_en",data.body)) if Text.locale=="en" else Text.show(str(data.body))
- draw_multiline_string(FONT,Vector2(34,76),description,HORIZONTAL_ALIGNMENT_LEFT,size.x-70,18,3,Color("6a6657"),2)
+ draw_multiline_string(FONT,Vector2(34,76),description(),HORIZONTAL_ALIGNMENT_LEFT,size.x-70,18,3,Color("6a6657"),2)
  var count:=str(page+1)+" / "+str(page_count())
  draw_string(FONT,Vector2(407,448 if inline_folio else 483),count,HORIZONTAL_ALIGNMENT_RIGHT,96,18,Color("6a6657"))
  for i in visible_indices():
+  if browsing==i:
+   draw_rect(region_rect(i).grow(2),Color("54766a"),false,2,true)
   if removed.has(i):continue
   var r=region_rect(i)
   var appearance=data.cuts[i].duplicate();appearance.id=data.id;appearance.print_variant=appearance.get("print_variant",CutStyle.variant(data))
@@ -125,6 +148,13 @@ func take_region(index:int)->void:
  queue_redraw()
 func _gui_input(e:InputEvent) -> void:
  if not scissors:return
+ if data.has("notes") and not tracing and (e is InputEventMouseMotion or e is InputEventMouseButton):
+  var slot:=-1
+  for i:int in visible_indices():
+   if region_rect(i).has_point(e.position):
+    slot=i
+    break
+  _browse(slot)
  if e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_LEFT:
   if e.pressed:
    for i in visible_indices():

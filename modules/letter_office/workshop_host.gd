@@ -6,7 +6,7 @@ var room_view: SubViewport
 var exit_button: Button
 
 
-func open(kind: String, locale: String, day: int, round_complete := false, postmarks:Array=[]) -> void:
+func open(kind: String, locale: String, day: int, round_complete := false, postmarks:Array=[], heard_visits:Array=[]) -> void:
 	set_meta("owns_viewport_focus",true)
 	var letters := kind=="seated"
 	var dimensions := Vector2i(1440,810) if letters else Vector2i(1600,900)
@@ -38,6 +38,7 @@ func open(kind: String, locale: String, day: int, round_complete := false, postm
 		desk = preload("res://modules/letter_office/postal_desk.gd").new()
 		desk.set_meta("workshop_locale",locale)
 		desk.postmarks=postmarks.duplicate()
+		desk.heard_visits=heard_visits.duplicate()
 		desk.day = day
 		desk.set_meta("round_complete",round_complete)
 		room_view.add_child(desk)
