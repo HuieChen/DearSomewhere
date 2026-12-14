@@ -1454,7 +1454,7 @@ static func sequence_caption(token:String, page:Dictionary, count:int, english:b
         return str(labels[count])
     match str(page.get("outbox_item","")):
         "parcel","application_parcel":
-            return "Use the Outgoing parcels tray" if english else "放到「待运包裹」托盘上"
+            return "Use the Outgoing parcels tray" if english else "放进待运包裹区"
         "":
             if token=="somewhere:1":return "Post your letter" if english else "投进发信格"
             return "File the mail" if english else "收好邮件"

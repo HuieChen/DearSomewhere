@@ -35,9 +35,14 @@ func run()->void:
     for item: Array in CASES:
         await replay(str(item[0]),int(item[1]))
     await check_loft_resume(english)
-    print("OUTGOING_MAIL checks=%d failures=%d"%[checks,errors.size()])
     host.sound.shutdown()
+    var deadline:=Time.get_ticks_msec()+1300
+    while host.sound.has_pending_playbacks() and Time.get_ticks_msec()<deadline:
+        await process_frame
+    verify(not host.sound.has_pending_playbacks(),"mail sounds retired before shutdown")
+    print("OUTGOING_MAIL checks=%d failures=%d"%[checks,errors.size()])
     host.queue_free()
+    await process_frame
     await process_frame
     quit(int(not errors.is_empty()))
 
@@ -102,7 +107,11 @@ func select_case(id:String,index:int,show_desk:=true)->void:
     if show_desk:host._post_office_room(1)
 
 func check_loft_resume(english:bool)->void:
-    select_case("future_self",1,false)
+    # Pre-manuscript saves with no read_sheets intentionally reopen at the
+    # first page. Commit the real three-sheet checkpoint before folding.
+    select_case("future_self",0,false)
+    var read:Dictionary={"read_sheets":journey.current_step().manuscripts.duplicate()}
+    if not verify(journey.submit("future_self:0",read,"postal_loft")=="" and journey.token()=="future_self:1","loft manuscripts read before folding"):return
     host.campaign._build_loft()
     await settle(.45)
     var page:Dictionary=journey.current_step()
@@ -128,6 +137,7 @@ func check_slip(expected:String,where:String)->void:
     if slip.transition:await settle(1.2)
     var lines:PackedStringArray=[]
     for row:Label in slip.rows:lines.append(row.text)
+    if "待运包裹" in expected:verify(lines[0]==expected,"the whole parcel label fits on one row")
     var printed:="".join(lines).replace("\n","").replace(" ","")
     verify(printed==expected.replace(" ",""),"legible and complete on the slip "+where)
 
