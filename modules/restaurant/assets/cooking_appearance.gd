@@ -5,19 +5,19 @@ static func state(definition: Dictionary, heat: float) -> Dictionary:
 	var id := str(definition.get("id", ""))
 	var tags: Array = definition.get("tags", [])
 	var profile := 0
-	if id in ["chicken", "pork", "beef", "sausage", "shrimp", "squid"] or "meat" in tags:
+	if id in ["chicken","pork","beef","sausage","shrimp","squid","mussel","fish","salmon"] or "meat" in tags:
 		profile = 1
-	elif id in ["lettuce", "spinach", "cabbage", "broccoli", "seaweed"]:
+	elif id in ["lettuce","spinach","cabbage","broccoli","seaweed","herbs","houttuynia"]:
 		profile = 2
 	elif id == "mushroom":
 		profile = 3
-	elif id in ["zucchini","cucumber","eggplant","pumpkin"]:
+	elif id in ["zucchini","cucumber","eggplant","pumpkin","bitter_melon"]:
 		profile = 4
 	elif id in ["carrot","potato","lotus_root"]:
 		profile = 5
-	elif id in ["onion","leek"]:
+	elif id in ["onion","leek","garlic","bean_sprout"]:
 		profile = 6
-	elif id == "tomato" or id.begins_with("bell_pepper"):
+	elif id in ["tomato","chili","strawberry","peach","watermelon"] or id.begins_with("bell_pepper"):
 		profile = 7
 	return {"cooked": clampf(heat / 6.0, 0, 1), "browned": clampf((heat - 7.0) / 7.0, 0, 1), "charred": clampf((heat - 14.0) / 16.0, 0, 1), "food_profile": profile}
 
@@ -51,6 +51,11 @@ static func surface(definition: Dictionary,heat: float,thermal: Dictionary,coati
 	var pigments := {"ketchup":Color("bf3924"),"chili_sauce":Color("bd472c"),"soy_sauce":Color("693b1e"),"mustard":Color("a3a138"),"mayonnaise":Color("f2dfac"),"cheese":Color("efd28a"),"blue_cheese":Color("dbd4a1"),"chocolate":Color("533223"),"tomato":Color("ce5034"),"honey":Color("b88624")}
 	var color := Color(0,0,0,1)
 	var weight := 0.0
+	# Any transferred pulp also colours the receiving ingredient.
+	for id in mix:
+		if pigments.has(id): continue
+		var p := preload("res://modules/restaurant/domain/ingredient_behavior.gd").for_id(str(id))
+		if float(p.get("yield_ratio",0.0))>0.0: pigments[id]=p.flesh
 	for id in pigments:
 		var amount := float(mix.get(id,0.0))
 		color.r+=pigments[id].r*amount; color.g+=pigments[id].g*amount; color.b+=pigments[id].b*amount
@@ -69,5 +74,6 @@ static func juice_amount(definition: Dictionary, thermal: Dictionary) -> float:
 	var cooked := float(thermal.get("cooked", 0.0))
 	var film := smoothstep(.12, .57, softened) * smoothstep(.06, .75, cooked) * water
 	if id in ["carrot", "potato", "lotus_root", "pumpkin"]: film *= .54
-	var pulp := float(thermal.get("liquid_kg", 0.0))/initial if id == "tomato" else 0.0
+	var pulp := float(thermal.get("liquid_kg", 0.0))/initial if thermal.get("phase","") == "puree" else 0.0
+	film = maxf(film, smoothstep(0,.02,float(thermal.get("beads_kg",0.0))/initial))
 	return clampf(film + pulp, 0.0, 1.0)

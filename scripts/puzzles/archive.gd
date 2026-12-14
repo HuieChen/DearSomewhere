@@ -100,8 +100,8 @@ func prompt() -> String:
         "lamp":
             if d.get("peeled",false) or d.get("l",false) or d.get("voucher",false):
                 return tr2("斜照柜台账页。压痕里的书号和这本书一样吗？","Tilt the counter lamp. Does the imprint match the book number?")
-            return tr2("要找 Maya 演出的节目单。转动台灯，看清账页上压出的书号。","Find Maya’s programme. Tilt the lamp to read the book number pressed into the ledger.")
-        "stub":return tr2("柜台账本的右页还夹着半张回执。","A receipt stub is clipped to the right page of the counter ledger.")
+            return tr2("斜照账页，找出 Maya 那本节目单的书号。","Tilt the lamp to find the number for Maya’s programme.")
+        "stub":return tr2("柜台账本里夹着半张回执。","Half a receipt is in the counter ledger.")
         "peel":return tr2("掀开书皮右下角，核对里面的原编号。","Lift the lower right corner of the wrapper to check the old number.")
         "open":
             if d.get("read",false):return tr2("编号对上了。翻开装订台上的书，看看封底。","The number matches. Open the book on the bench and check the back cover.")
@@ -110,7 +110,7 @@ func prompt() -> String:
         "left":
             if not d.get("voucher",false):return tr2("看看封底里夹着什么。","Check the pockets inside the back cover.")
             return tr2("装订台上，书的封底还夹着半张回执。","There’s still a torn stub inside the book on the bench.")
-        "voucher":return tr2("装订台上，封底的纸袋里还露着一张折好的凭单。","A folded slip sticks out of the book pocket on the bench.")
+        "voucher":return tr2("封底的纸袋里还露着一张凭单。","A slip sticks out of the back pocket.")
         "turn_l","turn_r":return tr2("在装订台把残票翻到有红章的一面。","At the bench, flip the stub to reveal the red seal.")
         "l","r":return tr2("在装订台把残票移到纸夹下，齿口相对。","At the bench, slide the stubs under the clips with the tears facing in.")
         "unfold":return tr2("展开柜台灯座旁的凭单。","Unfold the slip by the lamp at the counter.")
@@ -144,7 +144,15 @@ func hints() -> Array:
         "file":tr2("把凭单拖到右页的袋口，或点袋口。","Drag the slip to the right pocket, or tap its lip."),
         "seal":tr2("点资料袋下方的核验章。","Press the stamp below the pocket.")
     }
-    return [prompt(),tr2("柜台负责入库，装订台收着取下的书和残票。","File at the counter. The bench holds the book and torn halves."),detail[move]]
+    var clues := {
+        "stub":[tr2("回执和场次分在两页。","The receipt and the show times are on separate pages."),tr2("看右页的纸夹。","Check the clip on the right page.")],
+        "left":[tr2("有张纸的边缘像锯齿。","One scrap has a jagged edge."),tr2("从装订台上的书里抽出那半张。","Pull that half from the book on the bench.")],
+        "voucher":[tr2("还有一张纸折了两道。","Another sheet has two folds."),tr2("找纸袋里露出的地名。","Look for a place name peeking out of the pocket.")],
+        "unfold":[tr2("场次印在最下面。","The show time is at the bottom."),tr2("沿着折痕往下翻。","Open the folds one at a time.")],
+        "file":[tr2("账本右页有个空袋。","There’s an empty pocket on the right page."),tr2("袋口就在回执下方。","Look below the receipt for the opening.")],
+        "seal":[tr2("资料袋还差一个章。","The pocket needs a stamp."),tr2("看账本右下角。","Look at the lower right of the ledger.")]
+    }
+    return [clues[move][0],clues[move][1],detail[move]]
 
 func assist() -> void:
     var move := _next_move()
@@ -602,9 +610,13 @@ func _light(angle:float) -> void:
     d.angle=angle
     if legible(angle):
         d.read=true
-        note(tr2("压痕里是 B-27。","The imprint reads B-27. ")+prompt(),"tool")
+        note(prompt(),"tool")
+    elif d.get("read",false):
+        note(prompt(),"tool")
+    elif angle>65:
+        note(tr2("灯偏远了，往回挪一点。","Too far. Bring the lamp back a little."),"tool")
     else:
-        note(tr2("斜光掠过纸面时，压痕最深。","Skim the page with light to see the grooves."),"tool")
+        note(tr2("灯再往旁边挪一点。","Move the lamp a little farther to the side."),"tool")
 
 func _turn_half(half:String) -> void:
     d["back_"+half]=not _back(half)
@@ -618,11 +630,11 @@ func _place_half(half:String,slot:String) -> void:
         return
     d["set_"+half]=true
     d.erase("picked")
-    note((tr2("印章拼齐了。","The seal is whole. ") if _joined() else "")+prompt(),"tool")
+    note(prompt(),"tool")
 
 func _missing() -> String:
-    if not d.get("read",false):return tr2("还没看清入库号。试试灯臂。","The number is faint. Try tilting the lamp.")
-    if not _joined():return tr2("资料袋里还缺完整回执。","The file needs a whole receipt. ")+prompt()
+    if not d.get("read",false):return tr2("还没看清入库号。转动灯臂。","The number is faint. Try tilting the lamp.")
+    if not _joined():return prompt()
     if not d.get("voucher",false):return tr2("书里还有一张折好的凭单。","A folded slip is still inside the book.")
     if int(d.get("fold",0))<2:return tr2("凭单还没完全展开。","The slip is still folded.")
     if d.get("show","")!="late":return tr2("核对账本上的场次。","Check the show against the ledger.")
@@ -638,7 +650,7 @@ func act(key:String,at:Vector2,drag:bool) -> void:
         d.book=clampi(int(key.right(1)),0,4)
         d.view="bind"
         if _book()==1:note(prompt(),"wood")
-        elif d.get("read",false):note(tr2("这本的编号和账页不符。放回书架，对照封脊上的编号。","A different number. Go back to the shelves and check the spines."),"wood")
+        elif d.get("read",false):note(tr2("书号不对，回书架换一本。","Wrong number. Try another book on the shelf."),"wood")
         else:note(tr2("这是原装书皮。柜台账页上还留着书号的压痕。","An original cover. The counter ledger bears an imprint of the book number."),"wood")
         return
     match key:
@@ -651,8 +663,7 @@ func act(key:String,at:Vector2,drag:bool) -> void:
         "stub","left","voucher":
             if key!="stub" and (_book()!=1 or not d.get("open",false)):return
             d[{"stub":"r","left":"l","voucher":"voucher"}[key]]=true
-            var feedback := tr2("凭单放在灯旁了。","The slip is by the lamp. ") if key=="voucher" else tr2("残票放在装订台了。","The stub is on the bench. ")
-            note(feedback+prompt())
+            note(prompt())
         "carry","find_r":
             act("counter",at,false)
         "shelf_return","shelf_take":

@@ -868,9 +868,9 @@ func _card_match_actions()->void:
     _card_echo.retry.connect(func(reason:String):
         _play_card_again()
         if not last_save_notice.is_empty():return
-        if reason=="start":notice.text=_tr("第一声从哪儿起的？","Where did that first roar start?")
-        elif reason=="early":notice.text=_tr("第二声挤得太近了。","The second roar came too soon.")
-        else:notice.text=_tr("第二声来晚了。","The second roar came too late."))
+        if reason=="start":notice.text=_tr("第一孔没对上。听开头那一声。","The first hole was off. Listen for the first roar.")
+        elif reason=="early":notice.text=_tr("第二下往右挪，不用抢拍。","Try a hole farther right for the second tap. Take your time.")
+        else:notice.text=_tr("第二下往左挪，不用抢拍。","Try a hole farther left for the second tap. Take your time."))
     # After the magnifier reads the chip, keep its two playable notes available.
     desk.examined.connect(_refresh_card_evidence)
 
@@ -907,11 +907,11 @@ func _refresh_card_evidence()->void:
         notice.text=""
         if unfolded_music_card and listened:
             if not matched:
-                notice.text=_tr("每声吼从哪儿起？照顺序敲小孔。","Tap the holes where the two roars start, in order.")
+                notice.text=_tr("听两声吼叫，依次点它们起音的小孔。","Tap the holes where the two roars start, in order.")
             elif examined:
                 notice.text=_tr("这下我也会学了。","Now I can do it too.")
             else:
-                notice.text=_tr("声音是从哪儿冒出来的？","Where’s that sound coming from?")
+                notice.text=_tr("用放大镜看贺卡内页。","Check inside the card with the lens.")
     if not last_save_notice.is_empty():notice.text=last_save_notice
 
 func _inspection() -> void:
@@ -1191,7 +1191,7 @@ func _return_work() -> void:
 func _check_return_disposition() -> bool:
     var issue := Reconciliation.Rules.return_discrepancy(answer)
     match issue:
-        "compare":notice.text=_tr("翻翻昨天的签收簿，找找这封信。","Find this letter in yesterday’s register.")
+        "compare":notice.text=_tr("在昨日签收簿里对号。","Match the number in yesterday’s register.")
         "choose":notice.text=_tr("这封信怎么退回来的？挑张归档签。","Why did it come back? Pick a filing slip.")
         "unclaimed":notice.text=_tr("07 号有爪印，已经签收过。","No. 07 has a paw signature.")
         "mailroom":notice.text=_tr("代签的是 08 号。07 号留的是爪印。","The mailroom signed for No. 08. No. 07 has a paw print.")
@@ -1716,7 +1716,7 @@ func _packing()->void:
     pack_hint.name="PackingHint"
     pack_hint.add_theme_stylebox_override("normal",UI.Fittings.stock("paper",Color("fff1d7"),Vector2(18,4)))
     pack_hint.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-    pack_hint.text=_tr("点一下要装进去的材料。","Click a piece to pack it.")
+    pack_hint.text=_application_hint()
     # Each centre has room for both orientations. A gift has the same scale
     # on the counter, under the pointer and against the carton walls.
     const CENTRES := {
@@ -1814,10 +1814,18 @@ func _packing()->void:
     finish_button.visible=not finish_button.disabled
     _packing_note()
     if expected_token=="dog_gift:2":
-        pack_hint.text=_tr("球靠着相框，拿绳结挡住它。骨头放远一点。","Set the ball by the frame. Use the rope to stop it rolling. Keep the bone clear.")
+        pack_hint.text=_tr("用球抵住相框，绳结挡住球。骨头别碰玻璃。","Ball against frame, rope against ball. Keep the bone off the glass.")
         pack_hint.add_theme_font_size_override("font_size",20 if controller.host.preferences.values.language=="en" else 23)
-        if not finish_button.disabled:finish_button.text=_tr("试晃一下","Test the packing")
+        if not finish_button.disabled:
+            finish_button.text=_tr("试晃一下","Test the packing")
+            pack_hint.text=_tr("相框稳了吗？","Is the frame secure?")
     elif not finish_button.disabled:_packed_mark(pack_hint)
+
+func _application_hint()->String:
+    if not selected_item.is_empty():
+        if keyboard_packing:return _tr("方向键移动，回车放下。","Move with the arrow keys. Press Enter to place.")
+        if pointer_placement:return _tr("点盒内空位放下。放不下可以旋转。","Click an empty spot in the box. Rotate to fit.")
+    return _tr("选一份材料，再点盒内空位。","Pick a document, then click an empty spot in the box.")
 
 func _packed_mark(pack_hint:Label)->void:
     pack_hint.text=_tr("装箱完成","Packed")
@@ -2079,6 +2087,12 @@ func _select_piece(id: String) -> void:
     if locked:return
     selected_item = id
     pointer_placement = not keyboard_packing
+    if event_id=="portfolio" and finish_button.disabled:
+        var hint:=area.get_node_or_null("PackingHint") as Label
+        # Catching the same sheet on the rebound must not erase why it bounced.
+        if hint and hint.get_meta("rejected_piece","")!=id:
+            hint.set_meta("rejected_piece","")
+            hint.text=_application_hint()
     var rotate:=area.get_node_or_null("PackRotate") as Button
     if rotate:rotate.show()
     for key: String in pieces:
@@ -2239,7 +2253,9 @@ func _set_piece(pos: Array, on_tray := false) -> void:
             if last_save_notice.is_empty():notice.text=""
             _build()
             var hint:=area.get_node_or_null("PackingHint") as Label
-            if hint!=null:hint.text=controller.localized_error(error)
+            if hint!=null:
+                hint.set_meta("rejected_piece",selected_item)
+                hint.text=controller.localized_error(error)
             if carried:sound.play("paper",-6.0)
             var returned:Control=pieces[selected_item]
             var rest:=returned.position

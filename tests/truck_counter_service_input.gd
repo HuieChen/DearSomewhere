@@ -10,6 +10,7 @@ var count := 0
 var tag := ""
 var capture := AudioEffectCapture.new()
 var food_mix := AudioEffectCapture.new()
+var thermal_model
 
 func listen(name:String) -> void:
 	var frames:=food_mix.get_buffer(food_mix.get_frames_available())
@@ -35,7 +36,29 @@ func _initialize()->void:
 	if not patch.is_empty() and not ProjectSettings.load_resource_pack(patch,true):
 		quit(3)
 		return
-	create_timer(81.0 if OS.get_environment("SHOP_QA_DAYS").length()==1 else 151.0).timeout.connect(func():push_error("Shop test timeout at "+tag);quit(8))
+	# A preload anywhere in this driver resolves before _initialize, even
+	# inside an optional gesture. That can cache the unpatched .gdc.
+	thermal_model = load("res://modules/restaurant/domain/food_thermal.gd")
+	if not patch.is_empty():
+		var archive := ZIPReader.new()
+		var path := "modules/restaurant/domain/food_thermal.gd"
+		if archive.open(patch)!=OK:
+			quit(3)
+			return
+		if archive.file_exists(path):
+			var expected := archive.read_file(path).get_string_from_utf8().replace("\r","").strip_edges()
+			var actual := str(thermal_model.source_code).replace("\r","").strip_edges()
+			print("THERMAL_SOURCE ",actual.sha256_text()," expected ",expected.sha256_text())
+			if not verify(not actual.is_empty() and actual==expected,"mounted heat implementation"):
+				archive.close()
+				quit(4)
+				return
+		archive.close()
+	var timeout := 81.0 if OS.get_environment("SHOP_QA_DAYS").length()==1 else 151.0
+	# The optional slow simmer deliberately holds the board and burner for
+	# just over forty seconds. It does not change the normal service gestures.
+	if OS.get_environment("SHOP_QA_HOLD")=="1": timeout+=41.
+	create_timer(timeout).timeout.connect(func():push_error("Shop test timeout at "+tag);quit(8))
 	run.call_deferred()
 
 func verify(ok:bool,label:String)->bool:
@@ -309,6 +332,7 @@ func visit(day:int,place:String,minute:int)->void:
 	var game=view.kitchen
 	var flow=game.service
 	var w=game.world
+	verify(w.reactions.get_script().get_script_constant_map().get("Thermal")==thermal_model,"pan uses mounted heat implementation")
 	var pan=game.pan_closeup
 	var board=game.board_closeup
 	if not verify(is_instance_valid(flow),"service installed"):return
@@ -393,14 +417,24 @@ func visit(day:int,place:String,minute:int)->void:
 		if face.body.get_meta("id")==id:food=face.body
 	if not verify(is_instance_valid(food),"original stock id"):return
 	var mass:=food.mass
-	var c:Vector2=board.project(food.position)
+	var c:Vector2=board.project(food.position,food)
+	print("BOARD_SIZE ",id," zoom ",board._zoom," factor ",board._zoom/3.08)
+	verify(board._zoom>3.08,"actual food larger than the previous board lens")
 	var uid:String=food.get_meta("batch_uid")
 	var n:=1
 	if day!=3:
+		# Cross the actual visible vegetable, including the tallest leaf tips.
+		var top:=c.y-191
+		var bottom:=c.y+191
+		for point in board.faces[food.get_instance_id()].outline:
+			top=minf(top,point.y-18)
+			bottom=maxf(bottom,point.y+18)
+		var above:=Vector2(c.x,top)
+		var below:=Vector2(c.x,bottom)
 		var bare_count:int=board.faces.size()
 		var bare_sound:Dictionary=w.audio.last_cut_profile.duplicate(true)
 		await click_at(c,view)
-		await board_swipe(view,[c+Vector2(0,-191),c+Vector2(0,191)])
+		await board_swipe(view,[above,below])
 		await create_timer(.12).timeout
 		verify(board.faces.size()==bare_count and not board._armed and w.audio.last_cut_profile==bare_sound,"empty hands never slice or invent a knife")
 		await click_at(board.handle_point(),view)
@@ -411,11 +445,11 @@ func visit(day:int,place:String,minute:int)->void:
 		food_mix.clear_buffer()
 		if day in [1,2] and "--press-board" in OS.get_cmdline_user_args():
 			await click_at(c,view)
-		elif day==4: await board_swipe(view,[c+Vector2(0,-191),c+Vector2(0,191)])
+		elif day==4: await board_swipe(view,[above,below])
 		elif day==2:
 			await put_down_knife(view,c)
 			await drag_parked_knife(view,board,c)
-		else: await board_swipe(view,[c+Vector2(0,-191),c+Vector2(0,-76),c,c+Vector2(0,191)])
+		else: await board_swipe(view,[above,c+Vector2(0,-76),c,below])
 		n=2
 		await create_timer(.52).timeout
 		await snap("cut")
@@ -428,6 +462,15 @@ func visit(day:int,place:String,minute:int)->void:
 	var total:=0.
 	for item in batch:total+=item.mass
 	verify(absf(total-mass)<.00001,"cut conserves mass")
+	var observe:=day==2 and OS.get_environment("SHOP_QA_HOLD")=="1"
+	if observe:
+		await put_down_knife(view,c)
+		var first:float = batch[0].get_meta("thermal",{}).get("beads_kg",0.)
+		await create_timer(4.2).timeout
+		await snap("rest")
+		var dew:float = batch[0].get_meta("thermal",{}).get("beads_kg",0.)
+		print("REST ",first," -> ",dew)
+		verify(dew>first,"cut tomato weeps while waiting")
 	await click(board.get_node("AddPrep"),view)
 	if day==5:
 		var choice:Button=board.find_child("Send_"+id,true,false)
@@ -479,6 +522,23 @@ func visit(day:int,place:String,minute:int)->void:
 	verify(float(batch[0].get_meta("thermal",{}).get("stir_work",0.0))>work,"parked spatula stirs by physical contact")
 	await create_timer(.66).timeout
 	await snap("stir")
+	if observe:
+		await heat(view,2)
+		for tick in 6:
+			await create_timer(6.0).timeout
+			var drained:=0.
+			var pulp:=0.
+			for part in batch:
+				var s:Dictionary=part.get_meta("thermal")
+				drained+=float(s.get("released_kg",0.))
+				pulp+=float(s.liquid_kg)
+				print("PART ",part.get_instance_id()," temperature ",s.core_c," contacts ",s.faces_c," tender ",s.get("tender_time",0.)," mass ",part.mass)
+				verify(w.pan.contains_food(part),"slow simmer holds each cut inside")
+				verify(s.liquid_kg<=part.mass+.00001,"converted liquid is carried by the portion")
+			print("HOLD ",tick," shed=",drained," pulp=",pulp," pan=",w.pan.water_ml)
+			await snap("simmer%d"%tick)
+			if tick==5:
+				verify(drained>.002 and pulp>.01,"juices leave food and flesh softens")
 	for part in batch:verify(w.pan.contains_food(part),"stir stays in pan")
 	verify(w.pan.rigid.position.distance_to(pan_at)<.1,"fixed pan")
 	await heat(view,0)
@@ -502,7 +562,7 @@ func visit(day:int,place:String,minute:int)->void:
 	if not await wait_stage(flow,"plate"):return
 	if is_instance_valid(airborne):
 		var shown:Dictionary=game._plating_canvas._visuals[airborne.get_instance_id()]
-		var expected:Vector2=airborne._base_art_scale*preload("res://modules/restaurant/domain/food_thermal.gd").shape(airborne.get_meta("thermal"),airborne.get_meta("definition"))
+		var expected:Vector2=airborne._base_art_scale*thermal_model.shape(airborne.get_meta("thermal"),airborne.get_meta("definition"))
 		print("TOSS plate ",shown.source_scale," expected ",expected)
 		verify(not airborne.turning,"no pending turn on plate")
 		verify(shown.source_scale.distance_to(expected)<.003,"plated food keeps its cooked thickness")
@@ -511,6 +571,37 @@ func visit(day:int,place:String,minute:int)->void:
 			var plate_point:Vector2=(piece.position-w.plate.center)/game._plating_canvas.PLATE_WORLD_RADII
 			verify(plate_point.length()<=1.0,"plate anchor survived the pan physics tick")
 	await snap("plate")
+	var served_weights:Dictionary={}
+	if observe:
+		var seen_oil:=false
+		for record in game._plating_canvas._visuals.values():
+			if record.get("oil",false):
+				seen_oil=true
+				verify(record.art.overhead,"top-down oil at service")
+				var oil_bounds:Rect2=game._plating_canvas._paint_bounds(record)
+				var touching:=false
+				for piece in batch:
+					var other=game._plating_canvas._visuals[piece.get_instance_id()]
+					if oil_bounds.intersects(game._plating_canvas._paint_bounds(other)):touching=true
+				verify(touching,"oil under food, not isolated on china")
+		print("REMAINING OIL PORTION ",seen_oil)
+		for piece in batch:
+			var target_record:Dictionary=game._plating_canvas._visuals[piece.get_instance_id()]
+			verify(target_record.art.thermal==piece.get_meta("thermal"),"plated pulp state retained")
+			served_weights[piece.get_instance_id()]=piece.mass+float(piece.get_meta("thermal").evaporated_kg)
+		var softest=batch[0]
+		for piece in batch:
+			if piece.get_meta("thermal").liquid_kg>softest.get_meta("thermal").liquid_kg:softest=piece
+		var canvas=game._plating_canvas
+		var fluid=canvas._visuals[softest.get_instance_id()].art
+		if not verify(fluid._rim.size()==32,"measure the served cut footprint"):return
+		var probe:Vector2=fluid._center+fluid._rim[4]*.49
+		verify(fluid.fluid_hit(probe),"visible pulp can be picked")
+		var start:Vector2=canvas.get_global_transform_with_canvas()*fluid.transform*probe
+		var previous:Vector2=fluid.position
+		await swipe(view,[start,start+Vector2(0,9),start+Vector2(0,19)])
+		verify(canvas.selected==softest and fluid.position.distance_to(previous)>4,"drag the soft part on porcelain")
+		await snap("pulp-moved")
 	if is_instance_valid(airborne) and "--drag-cut-face" in OS.get_cmdline_user_args():
 		await drag_cut_face(view,batch)
 	if day==1:
@@ -534,6 +625,9 @@ func visit(day:int,place:String,minute:int)->void:
 		w._foods.get_children().all(func(body): return body.is_queued_for_deletion() or body.visible == bool(body.get_meta("plated",false))),
 		"only the served dish and its plated portions return to the window")
 	await snap("handoff")
+	if observe:
+		for piece in batch:
+			verify(is_instance_valid(piece) and absf(float(piece.mass)+float(piece.get_meta("thermal").evaporated_kg)-float(served_weights[piece.get_instance_id()]))<.00001,"service preserves weight after steam")
 	await create_timer(.59).timeout
 	await snap("feedback")
 	if not await finish_line(view,"feedback"):return

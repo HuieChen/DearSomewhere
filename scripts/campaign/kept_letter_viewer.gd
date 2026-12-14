@@ -1,5 +1,6 @@
 extends Control
 ## A carried object, independent of the postal workbench and campaign checkpoints.
+const TownReply=preload("res://scripts/campaign/town_reply.gd")
 const UI = preload("res://scripts/ui/paper_ui.gd")
 const Seal = preload("res://scripts/campaign/first_letter_seal.gd")
 const Sheet = preload("res://scripts/campaign/first_letter_sheet.gd")
@@ -68,6 +69,7 @@ func configure(game: Control, id: String) -> void:
         var source:Dictionary=host.campaign.journey.event(id).steps[0]
         original={"pages":source.letter_pages,"pages_en":source.letter_pages_en,"pull_sheet":source.pull_sheet}
         pages=original.pages_en if english else original.pages
+        if get_parent().get_meta("reply_page",false):page=pages.size()-1
         phase=Phase.READING
     elif manuscripts.is_empty():
         original = host.campaign.journey.event(id).steps[3 if id=="grandmother" else 1]
@@ -86,7 +88,7 @@ func configure(game: Control, id: String) -> void:
     host.preferences.changed.connect(_preference_changed)
 
 func _update_frame_text()->void:
-    close_button.accessibility_name=host._tr("收好信件","Put the letter away")
+    close_button.accessibility_name=host._tr("放回原处","Put back") if letter_id=="solmere" else host._tr("收好信件","Put the letter away")
 
 func _preference_changed(key:String, value:Variant)->void:
     if key!="language" or not is_inside_tree():return
@@ -218,7 +220,13 @@ func _build() -> void:
             finish=UI.paper_action(area,caption,Rect2(footer+Vector2(112,0),Vector2(177,40)),_finish_sheet)
             finish.name="AtticFinishSheet"
             stack.page_actions.append(finish)
+        var reply:Control
+        if letter_id=="solmere":
+            reply=TownReply.new()
+            UI.place(reply,area,Rect2(1184,178,350,544))
+            reply.configure(host)
         var refresh:=func(i:int):
+            if reply:reply.reveal(i==pages.size()-1)
             previous.disabled=i==0
             next.disabled=i==pages.size()-1
             if finish:finish.visible=next.disabled
@@ -251,7 +259,11 @@ func _input(event: InputEvent) -> void:
     if phase != Phase.READING or not is_instance_valid(host.modal) or get_parent()!=host.modal:return
     if event.is_action_pressed("ui_left") or event.is_action_pressed("ui_right"):
         var direction:=-1 if event.is_action_pressed("ui_left") else 1
-        if manuscripts.is_empty():stack.turn(direction)
+        var focus:=get_viewport().gui_get_focus_owner()
+        var reply:=area.get_node_or_null("TownReply")
+        if reply and reply.visible and focus and reply.is_ancestor_of(focus) and reply.choices.size()>1:
+            reply._browse(direction)
+        elif manuscripts.is_empty():stack.turn(direction)
         else:_turn(direction)
         get_viewport().set_input_as_handled()
 
@@ -305,6 +317,7 @@ static func post_town_letter(game:Control,room:Control)->void:
         writing.draw_circle(Vector2(50,5),6,Color("9d5448"))
         writing.draw_circle(Vector2(48,3),2,Color("e89e79")))
     preload("res://scripts/campaign/letter_ink.gd").impression(writing,"pencils",Vector2(29,115),34,-5,.96)
+    TownReply.update_wall(game,pin)
     var lean:=func(active:bool):
         var prior:Tween=leaf.get_meta("sway") if leaf.has_meta("sway") else null
         if prior and prior.is_valid():prior.kill()
@@ -317,6 +330,10 @@ static func post_town_letter(game:Control,room:Control)->void:
         if room.transitioning or room.room_index!=0 or game.busy or is_instance_valid(game.modal):return
         var overlay:Control=game._overlay(true,.42)
         overlay.name="PostedTownLetter"
+        if pin.has_meta("reply_page"):
+            overlay.set_meta("new_print",pin.get_meta("reply_page"))
+            pin.remove_meta("reply_page")
+            overlay.set_meta("reply_page",true)
         var viewer=(load("res://scripts/campaign/kept_letter_viewer.gd") as GDScript).new()
         UI.place(viewer,overlay,Rect2(0,0,1600,900))
         viewer.configure(game,"solmere")

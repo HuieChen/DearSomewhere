@@ -70,8 +70,8 @@ func _words(pair:Array)->String:
 	return tr2(pair[0],pair[1])
 
 func prompt()->String:
-	if _page_no()==0:return tr2("谁按铃都行，另一个趁机拿薯条。最后一起分。","Either one can ring. The other grabs the fries. Then they share.")
-	return tr2("让两个小偷都把最后一根让给对方，再一起吃。","Each thief offers the last fry to the other. Then they share it.")
+	if _page_no()==0:return tr2("两只小贼，怎么偷到这盒薯条？","How can the two thieves get those fries?")
+	return tr2("只剩一根了。谁舍得吃？","One fry left. Who gets it?")
 
 func _process(dt:float)->void:
 	if _pulse>0:
@@ -94,9 +94,10 @@ func _frame(frame:Dictionary,card:Rect2,i:int,phase:float)->void:
 	ink(Rect2(pos+Vector2(6,1),Vector2(37,29)),str(i+1),23,RUSSET)
 	ink(Rect2(pos+Vector2(47,0),Vector2(370,31)),_words(LOCATIONS[frame.place]),22,PINE)
 	Stage.draw_panel(self,frame,sin(phase*PI),null,pos+Vector2(4,31),phase*phase)
+	# The panel header already names the scene. Keep empty panels quiet.
 	var line:=_words(LINES[frame.action])
-	if frame.cast==0 and frame.place=="":
-		line=tr2("选角色和动作。","Pick a thief and an action.")
+	if frame.cast==0 and (_page_no()==0 or frame.place==""):
+		line=""
 	_caption(Rect2(pos+Vector2(8,211),Vector2(452,36)),line)
 	var highlight:=not held.is_empty() and card.has_point(pointer)
 	draw_rect(Rect2(pos+Vector2(4,31),Vector2(460,180)),PINE if highlight else Color("835938"),false,4 if highlight else 2,true)
@@ -111,7 +112,7 @@ func paint()->void:
 	var end:=Rect2(646,541,325,56)
 	if story.won and _result.is_empty():
 		sheet(end,Color("c8dbb7"))
-		ink(end,tr2("下一页  →","Next page  →") if chapter==0 else tr2("收好漫画","Keep the comic"),25,PINE)
+		ink(end,tr2("下一页  →","Next page  →") if chapter==0 else tr2("定稿","Finish strip"),25,PINE)
 		hot("keep",end)
 	if chapter==1 and _result.is_empty():
 		var prev:=Rect2(20,541,214,56)
@@ -129,15 +130,15 @@ func paint()->void:
 	else:_sticker(lifted,held,false)
 
 func _palette(chapter:int)->void:
-	ink(Rect2(993,10,395,47),tr2("把角色拖进格子","Drag the cast into the panels"),24,PINE)
-	ink(Rect2(993,54,395,38),tr2("也可以点角色，再点格子。","Or tap a thief, then a panel."),21)
+	ink(Rect2(993,10,395,47),tr2("把角色拖进格子","Drag a thief into a panel") if chapter==0 else tr2("每格放一个角色和一个动作","Pick who and what they do"),24,PINE)
+	ink(Rect2(993,54,395,38),tr2("也可以点角色，再点格子。","Or tap a thief, then a panel.") if chapter==0 else tr2("角色和动作都能重复用。","Reuse any sticker."),21)
 	if chapter==0:
 		_sticker(Rect2(1010,107,172,181),"r")
 		_sticker(Rect2(1198,107,172,181),"g")
 		_sticker(Rect2(1010,310,360,183),"pair")
 	else:
 		for i in 3:_sticker(Rect2(1004+i*127,100,115,124),["r","g","pair"][i])
-		ink(Rect2(998,234,385,49),tr2("动作可以重复用","Reuse any action"),23,PINE)
+		ink(Rect2(998,234,385,49),tr2("动作","Actions"),23,PINE)
 		for i in 4:
 			_sticker(Rect2(1010+(i%2)*185,290+floori(i/2.0)*126,174,113),["split","take","pass","bite"][i])
 		ink(Rect2(993,550,395,42),tr2("拖动两格可以互换。","Drag panels to swap them."),21)
@@ -193,7 +194,12 @@ func act(key:String,at:Vector2,drag:bool)->void:
 	elif piece in Plot.LAST and chapter==1:
 		row[i].place="" if row[i].place==piece and not drag else piece
 	else:
-		note(_words(LINES[story.frames[i].action]))
+		if int(row[i].cast)==0:
+			note(tr2("点右边的角色，再点这一格。","Tap a character on the right, then this panel."))
+		elif chapter==1 and row[i].place=="":
+			note(tr2("这一格还缺个动作。","This panel needs an action."))
+		else:
+			note(tr2("点另一个角色，再点这一格就能换人。","Tap a different character, then this panel to swap."))
 		return
 	_apply(row,i)
 
@@ -208,7 +214,7 @@ func _apply(row:Array,i:int)->void:
 	for idx in 4:
 		if current.frames[idx]!=old.frames[idx]:_changed_panels.append(idx)
 	_pulse=1.0
-	if current.won:note(tr2("分赃成功！","They got away with it!") if _page_no()==0 else tr2("一人半根。","Half each."),"stamp")
+	if current.won:note(tr2("分赃成功！","They got away with it!") if _page_no()==0 else tr2("咔嚓！","Snap!"),"stamp")
 	else:note("","bell" if current.frames[i].action=="ring" else "paper")
 
 func hints()->Array:

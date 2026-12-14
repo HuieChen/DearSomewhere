@@ -384,8 +384,8 @@ func _rest() -> void:
     else:
         controller._talk({"speaker":"Anne","ambient":true,"turns":[{
             "speaker":"Anne",
-            "zh":controller.evening_lead(false) if evening_complete else "还有信没送完。看看任务单上记的是哪一件。",
-            "en":controller.evening_lead(true) if evening_complete else "There’s mail left. Which piece did I put on my task slip?"
+            "zh":controller.evening_lead(false) if evening_complete else "还不能睡。任务单上还有事。",
+            "en":controller.evening_lead(true) if evening_complete else "Not yet. There’s still something on my list."
         }]},Callable(),true)
         controller.host.modal.tree_exited.connect(_focus_next_evening_item,CONNECT_ONE_SHOT|CONNECT_DEFERRED)
 
