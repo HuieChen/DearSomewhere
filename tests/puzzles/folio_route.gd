@@ -149,6 +149,16 @@ func solve_insert(token:String)->bool:
             await key(KEY_ESCAPE)
             await wait_ready()
         return errors.is_empty()
+    if code=="G1":
+        var button_rect:Rect2=node("ObjectTabG1").get_global_rect()
+        for page_index in 2:
+            var sheet_rect:Rect2=node("ComparisonText"+str(page_index)).get_parent().get_global_rect()
+            verify(not button_rect.grow(5).intersects(sheet_rect),"the album tab clears both interview sheets")
+    if code=="S1":
+        var read:=node("ReadEnclosedLetter") as Button
+        if read!=null and read.is_visible_in_tree():
+            var available:=read.size.x-read.get_theme_stylebox("normal").get_minimum_size().x
+            verify(read.get_theme_font("font").get_string_size(read.text,HORIZONTAL_ALIGNMENT_LEFT,-1,read.get_theme_font_size("font_size")).x<=available,"read letter fits its tab")
     if not await click("ObjectTab"+code):return false
     _leaf=node("Object"+code)
     if not verify(is_instance_valid(_leaf),"open "+code):return false

@@ -52,6 +52,11 @@ func run() -> void:
     await click_at(scale.position+scale.size*Vector2(.73,.5))
     await settle(.81)
     verify(board._receiving and board._station==2 and board._audio[2].playing,"the same afternoon tune used at the chess table is playing on the radio")
+    var directions:=node("RadioDirections") as Label
+    var hand:=directions.get_theme_font("font")
+    for row:String in directions.text.split("\n"):
+        verify(hand.get_string_size(row,HORIZONTAL_ALIGNMENT_LEFT,-1,directions.get_theme_font_size("font_size")).x<=directions.size.x,"each line stays on the tuning note")
+    verify(directions.get_line_count()*directions.get_line_height()<=directions.size.y,"both lines fit the tuning note")
     await shot("arthur-radio-verified")
     await click("ConfirmRadioStation")
     verify(j.work("radio").get("radio_tuned",false) and is_instance_valid(node("AdvanceDialogue")),"a verified tune is saved before Arthur’s original conversation continues")

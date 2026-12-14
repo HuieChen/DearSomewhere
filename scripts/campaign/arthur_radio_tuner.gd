@@ -78,7 +78,8 @@ func configure(initial: float, in_english: bool, dismiss: Callable) -> void:
     note.pivot_offset=note.size*.5
     note.rotation=-.035
     Reconciliation.ink(note,text("棋摊   ·   Arthur","Chess table  ·  Arthur"),Rect2(22,12,303,39),25)
-    Reconciliation.ink(note,text("转动右边的旋钮，找回他常听的晚间曲。","Turn the right dial to find his usual evening tune."),Rect2(22,55,303,68),20,INK)
+    var directions:=Reconciliation.ink(note,text("转动右边的旋钮，\n找回他常听的那首曲子。","Turn the dial on the right.\nFind Arthur’s favourite tune."),Rect2(22,51,303,68),20,INK)
+    directions.name="RadioDirections"
     _status=Reconciliation.ink(note,"",Rect2(22,121,303,41),20,INK)
     var confirm := UI.ink_action(note,text("记下频率","Save frequency"),Rect2(22,166,303,50),_keep_station)
     confirm.name="ConfirmRadioStation"
@@ -226,7 +227,7 @@ func request_close() -> void:
     if _dismiss.is_valid():_dismiss.call()
 
 func recover_save() -> void:
-    _status.text=text("频率没记上，再试一次。","Frequency not saved. Try again.")
+    _status.text=text("频率没记上，再试一次。","Not saved. Try again.")
 
 func finish() -> void:
     _completed=true

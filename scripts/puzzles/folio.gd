@@ -51,7 +51,9 @@ static func attach(owner_paper)->Button:
     if a.get("case_verified",false):
         label=owner_paper._tr("重看 · ","Revisit · ")+label
     elif not a.get("leaf",{}).is_empty():label=owner_paper._tr("继续 · ","Resume · ")+label
-    var tab:=UI.paper_action(owner_paper.surface,label,Rect2(Vector2(80,115)-owner_paper.surface.position,Vector2(315,64)),func():
+    # Attach the album tab to the free margin above both manuscript layouts.
+    var pin:=Vector2(298,73) if info[0]=="G1" else Vector2(80,115)
+    var tab:=UI.paper_action(owner_paper.surface,label,Rect2(pin-owner_paper.surface.position,Vector2(315,64)),func():
         if owner_paper.locked or is_instance_valid(owner_paper.case_page):return
         var view=load("res://scripts/puzzles/folio.gd").new()
         owner_paper.case_page=view

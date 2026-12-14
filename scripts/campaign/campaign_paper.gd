@@ -492,7 +492,8 @@ func _build_contents()->void:
             _music_card()
         "listen":_listening()
     if step.has("letter_pages"):
-        var read_letter:=UI.paper_action(area,_tr("读信","Read letter"),Rect2(802,385,150,48),_enclosure_page.bind(0))
+        var read_letter:=UI.paper_action(area,_tr("读信","Read letter"),Rect2(776,385,202,48),_enclosure_page.bind(0))
+        UI.fit_action(read_letter,25,20)
         read_letter.name="ReadEnclosedLetter"
 
 func _enclosure_page(index:int)->void:
