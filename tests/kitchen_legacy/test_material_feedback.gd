@@ -15,9 +15,9 @@ func run() -> void:
 	await process_frame
 	var world = game.world
 	var audio = world.audio
-	expect(audio.chop_profile(game._definition("potato")) == "chop_hard", "raw root has firm cutting contact")
-	expect(audio.chop_profile(game._definition("potato"), {"softness":0.8}) == "chop_soft", "soft cooked root changes cutting sound")
-	expect(audio.chop_profile(game._definition("tomato")) == "chop_soft", "juicy tomato differs from raw root")
+	expect(audio.chop_profile(game._definition("potato")) == "chop_root", "raw root has firm cutting contact")
+	expect(audio.chop_profile(game._definition("potato"), {"softness":0.8}) == "chop_juicy", "soft cooked root changes cutting sound")
+	expect(audio.chop_profile(game._definition("tomato")) == "chop_juicy", "juicy tomato differs from raw root")
 	world.spawn_ingredient(game._definition("noodles"))
 	var food: RigidBody2D = world._held
 	world._held = null

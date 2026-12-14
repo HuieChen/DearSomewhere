@@ -3,6 +3,11 @@ extends Control
 ## intersection with a body can ask the shared cutting model for a split.
 const Art = preload("res://modules/restaurant/assets/truck_art.gd")
 const Plate = preload("res://modules/restaurant/ui/plating_canvas.gd")
+const Cutting = preload("res://modules/restaurant/domain/cutting_material.gd")
+# Measured on the intact 181 x 150 authored knife. The heel, not tip, follows the hand.
+const EDGE_HEEL := Vector2(79,101)
+const EDGE_TIP := Vector2(178,8)
+const KNIFE_SCALE := 1.9
 const Board = "res://modules/restaurant/assets/board_above.png"
 const CENTER := Vector2(793,445)
 const REST := Vector2(1451,461)
@@ -20,6 +25,8 @@ var _armed := false
 var _stroke := false
 var _guide := PackedVector2Array()
 var _bounce := 0.0
+var _contact_time := .14
+var _cut_resistance := .3
 var _lift := 0.0
 var _angle := -.76
 var _travel_angle := -.49
@@ -171,24 +178,30 @@ func _draw() -> void:
 	var frame := backdrop.get_size()*maxf(size.x/backdrop.get_width(),size.y/backdrop.get_height())
 	draw_texture_rect(backdrop,Rect2((size-frame)*.5,frame),false)
 
+func cut_angle(travel:Vector2) -> float:
+	var edge := travel.normalized()
+	# Point away from the cook. Reversing the mouse must not turn the knife over.
+	if edge.y>.001 or (absf(edge.y)<=.001 and edge.x>0):edge=-edge
+	return wrapf(edge.angle()-(EDGE_TIP-EDGE_HEEL).angle(),-PI,PI)
+
 func _paint_knife() -> void:
-	if not knife: return
-	if _guide.size()==2:
-		_hand.draw_dashed_line(_guide[0],_guide[1],Color(.27,.12,.05,.68),6,12,true,true)
-		_hand.draw_dashed_line(_guide[0],_guide[1],Color(1,.96,.78),3,12,true,true)
-	# Point up at rest. Lift around the grip, keeping the cutting tip on the stroke.
-	var grip := Vector2(91,75).lerp(Vector2(162,15),smoothstep(0,1,_lift))
-	var scale_factor := 2.1 - .14*sin(PI*_bounce/.14)
-	_hand.draw_set_transform(_blade,_angle,Vector2.ONE*scale_factor)
-	_hand.draw_texture(knife,-grip+Vector2(-2,3+_lift*3),Color(.25,.10,.02,.21))
-	_hand.draw_texture(knife,-grip)
+	if not knife:return
+	var progress := 1.0-_bounce/maxf(.001,_contact_time)
+	var press := sin(PI*clampf(progress,0,1)) if _bounce>0 else 0.0
+	var rock := lerpf(.006,.028,_cut_resistance)*press
+	# A rigid blade rocks down through the food; it never stretches or pivots on its tip.
+	var at := _blade+Vector2(0,-6*_lift+3*press)
+	_hand.draw_set_transform(at+Vector2(2,4+3*_lift),_angle+rock,Vector2.ONE*KNIFE_SCALE)
+	_hand.draw_texture(knife,-EDGE_HEEL,Color(.25,.10,.02,.17))
+	_hand.draw_set_transform(at,_angle+rock,Vector2.ONE*KNIFE_SCALE)
+	_hand.draw_texture(knife,-EDGE_HEEL)
 	_hand.draw_set_transform(Vector2.ZERO)
 
 func _try_cut(p:Vector2) -> void:
 	if not _origin.is_finite() or not _stroke: return
 	var delta := p-_origin
 	if delta.length() < 12: return
-	_travel_angle = wrapf(delta.angle()+.68,-PI,0)
+	_travel_angle = cut_angle(delta)
 	var a := unproject(_origin)
 	var b := unproject(p)
 	var w = game.world
@@ -205,14 +218,19 @@ func _try_cut(p:Vector2) -> void:
 		# A stroke can start on the flesh, but must travel out of it.
 		if (p-last).dot(delta)<0 or (_origin-first).dot(delta)>0 and not Geometry2D.is_point_in_polygon(_origin,record.outline): continue
 		if delta.length()<maxf(16,first.distance_to(last)*.32): continue
+		var response := Cutting.profile(body.get_meta("definition",{}),body.get_meta("thermal",{}))
 		var parts:Array = w.split_food(body,delta.normalized().orthogonal(),(line[0]+line[1])*.5,6)
 		_stroke = false
 		_guide.clear()
 		if parts.is_empty():
 			note("这里切不开，换个位置或整份下锅。","Try a wider slice, or add it whole.")
 		else:
-			_bounce = .14
-			_blade = last.lerp(first,.2)
+			_contact_time = response.contact
+			_cut_resistance = response.resistance
+			_bounce = _contact_time
+			_angle = _travel_angle
+			var edge := (EDGE_TIP-EDGE_HEEL).rotated(_angle).normalized()
+			_blade = (first if first.dot(edge)<last.dot(edge) else last)-edge*5.0
 			note("切好了。还可以再切，或点「备菜下锅」。","Slice again or tap Add to pan.")
 		return
 

@@ -1752,7 +1752,7 @@ func map_letter_note()->String:
         "cover_letter:3":return host._tr("晓六读过这份了。带回邮局，把她点头的那一稿寄走。","Saturday has read this draft. Take the copy she chose to the post office and send it.")
         "performance:0":return host._tr("Rae 昨天答应带录音来。去观景台找她。","Rae said yesterday she’d bring the recording. Meet her at the lookout.")
         "offer:0":return host._tr("红色广告单右下角有小字。回邮局拿放大镜看看，再收进邮袋。","There’s fine print at the bottom right of the red flyer. Check it with the lens at the post office before packing it.")
-        "portfolio:1":return host._tr("回邮局，把晓六的求职材料平放进同一个盒子。","Back at the post office, pack Saturday’s application materials flat in the same box.")
+        "portfolio:1":return host._tr("回邮局，把晓六的求职材料装好。","Pack Saturday’s application at the post office.")
         "maya_truth:1":return host._tr("Jo 的信读完了。Maya 说，回书店就把那两份稿子摊给我看。","I’ve read Jo’s letter. Maya said she’d lay out both copies when I came back to the bookshop.")
         "maya_truth:letter":
             return host._tr("Maya 说可以读。外婆的信在邮局书桌上。","Maya said I could read it. Grandma’s letter is on the post office desk.")

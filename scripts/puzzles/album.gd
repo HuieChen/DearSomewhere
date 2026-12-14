@@ -16,9 +16,9 @@ func _ready()->void:
 
 func prompt()->String:
     if Order.ready(d):return tr2("照片归位了。翻开照片下的原稿。","The print is back in place. Lift the draft behind it.")
-    if d.get("reverse",false):return tr2("背面记着拍摄缘由。翻回正面，看看是在哪里拍的。","The note gives the occasion. Turn the print back to see where it was taken.")
+    if d.get("reverse",false):return tr2("翻回正面，认认背景。","Turn it over. Where was it taken?")
     if Order.valid(d):return tr2("对照背景和背面的字，把照片放回对应的相袋。","Match the background and the note. Slip the print into its pocket.")
-    return tr2("这张合照从相册里滑出来了。点照片翻面，找找拍摄的线索。","A print slipped out. Tap it to check the photographer’s notes on the back.")
+    return tr2("点一下合照，看看背面写了什么。","Tap the photo to read the back.")
 
 func hints()->Array:
     if Order.ready(d):return [prompt(),tr2("照片下露出一页纸。","A page sticks out below the print."),prompt()]

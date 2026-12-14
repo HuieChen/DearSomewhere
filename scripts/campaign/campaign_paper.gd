@@ -1649,7 +1649,7 @@ func _packing()->void:
     pack_hint.name="PackingHint"
     pack_hint.add_theme_stylebox_override("normal",UI.Fittings.stock("paper",Color("fff1d7"),Vector2(18,4)))
     pack_hint.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-    pack_hint.text=_tr("点选材料，再点盒里空着的地方。也可以直接拖放。","Click a paper, then an empty spot in the box. Or drag it in.")
+    pack_hint.text=_tr("点击材料，放进盒子。","Click an item and put it in the box.")
     # Each centre has room for both orientations. A gift has the same scale
     # on the counter, under the pointer and against the carton walls.
     const CENTRES := {
@@ -1749,7 +1749,13 @@ func _packing()->void:
         pack_hint.text=_tr("相框正面是玻璃。用胶球抵住相框，骨头放远些。","The photo is under glass. Brace it with the ball, away from the bone.")
         if not finish_button.disabled:finish_button.text=_tr("试晃一下","Test the packing")
     elif not finish_button.disabled:
-        pack_hint.text=_tr("没有一角露在外面了。","All the corners are tucked in.")
+        pack_hint.text=_tr("装箱完成","Packed")
+        # Keep the tick on this slip. The signed delivery is a later event.
+        pack_hint.draw.connect(func():
+            var font:=pack_hint.get_theme_font("font")
+            var width:=font.get_string_size(pack_hint.text,HORIZONTAL_ALIGNMENT_LEFT,-1,pack_hint.get_theme_font_size("font_size")).x
+            var at:=Vector2((pack_hint.size.x+width)*.5+14,pack_hint.size.y*.5)
+            pack_hint.draw_polyline(PackedVector2Array([at,at+Vector2(6,6),at+Vector2(18,-8)]),Color("386955"),3.5,true))
 
 func _shake_gift_box() -> bool:
     var issue := State.gift_test(step,answer.get("positions",{}))

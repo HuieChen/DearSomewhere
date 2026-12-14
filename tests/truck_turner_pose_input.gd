@@ -1,0 +1,111 @@
+extends SceneTree
+
+const Restaurant := preload("res://modules/restaurant/restaurant.tscn")
+const Turner := preload("res://modules/restaurant/world/spatula_tool.gd")
+var out := ""
+var failures: Array[String] = []
+var checks := 0
+
+func _initialize() -> void:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--qa-out="): out = arg.trim_prefix("--qa-out=")
+	run.call_deferred()
+
+func check(value: bool, message: String) -> void:
+	checks += 1
+	if not value:
+		failures.append(message)
+		printerr(message)
+
+func input(at: Vector2, kind: String) -> void:
+	var event: InputEventMouse
+	if kind == "move":
+		event = InputEventMouseMotion.new()
+		event.button_mask = MOUSE_BUTTON_MASK_LEFT
+	else:
+		var button := InputEventMouseButton.new()
+		button.button_index = MOUSE_BUTTON_LEFT
+		button.pressed = kind == "down"
+		event = button
+	event.position = at
+	event.global_position = at
+	root.push_input(event,true)
+
+func sweep(from: Vector2, to: Vector2, steps: int) -> void:
+	input(from,"down")
+	for i in range(1,steps+1):
+		input(from.lerp(to,i/float(steps)),"move")
+		await process_frame
+
+func capture(name: String) -> void:
+	await process_frame
+	await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_png(out.path_join(name+".png"))
+
+func finish(game: Node) -> void:
+	var report := FileAccess.open(out.path_join("turner.json"), FileAccess.WRITE)
+	report.store_string(JSON.stringify({"checks":checks,"failures":failures}, "  "))
+	report.close()
+	print("TURNER checks=", checks, " failures=", failures)
+	game.world.audio.stop_all()
+	game.queue_free()
+	await process_frame
+	quit(int(not failures.is_empty()))
+
+func run() -> void:
+	var english := "--english" in OS.get_cmdline_user_args()
+	root.size = Vector2i(960,540) if english else Vector2i(1280,720)
+	root.content_scale_size = Vector2i(1600,900)
+	root.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+	var game := Restaurant.instantiate()
+	game.configure({"food_truck":true,"locale":"en" if english else "zh","repository_path":"user://qa/turner.json"})
+	root.add_child(game)
+	await create_timer(.35).timeout
+	var world: Node2D = game.world
+	check(world.spawn_ingredient(game._definition("carrot")), "take a real carrot")
+	var carrot: RigidBody2D = world._held
+	world.drop_into_pan()
+	await create_timer(1.18).timeout
+	check(world.pan.contains_food(carrot),"carrot rests on the actual skillet")
+	var lens: Control = game.pan_closeup
+	lens.enter()
+	await create_timer(.31).timeout
+	check(lens.visible and lens.pieces.has(carrot.get_instance_id()),"same ingredient in the overhead shot")
+	if not lens.pieces.has(carrot.get_instance_id()): await finish(game);return
+	await capture("resting-on-cloth")
+	var part: Dictionary = lens.pieces[carrot.get_instance_id()]
+	var at: Vector2 = part.art.position
+	var dry: float = carrot.get_meta("thermal",{}).get("stir_work",0.0)
+	var empty: Vector2 = lens.CENTER+Vector2(-195,-126)
+	await sweep(empty,empty+Vector2(70,0),8)
+	input(empty+Vector2(70,0),"up")
+	check(float(carrot.get_meta("thermal",{}).get("stir_work",0.0))==dry,"empty sweep cannot agitate the food")
+	await sweep(at-Vector2(68,0),at+Vector2(32,0),12)
+	await capture("low-sweep")
+	check(float(carrot.get_meta("thermal",{}).get("stir_work",0.0))>dry,"low sweep moves the actual food")
+	check(lens._last_flip.is_empty() and not carrot.get("turning"),"horizontal sweep never launches a piece")
+	check(lens._turner_on_pan() and lens._blade_below_food.get_index()<part.art.get_index(),"food can overlap the working face")
+	input(at+Vector2(32,0),"up")
+	await create_timer(.38).timeout
+	at = part.art.position
+	var forward := -Vector2.RIGHT.rotated(lens._turner_angle(at))
+	await sweep(at-forward*60.0,at+forward*59.0,14)
+	var lifted: bool = lens._last_flip.has(carrot.get_instance_id())
+	check(lifted,"a loaded forward scoop can lift and turn the same carrot")
+	if lifted: check(lens._wrist_pitch>.15 and lens._wrist_roll>.40,"the wrist rolls up as the bite is lifted")
+	await capture("loaded-lift")
+	input(at+forward*59.0,"up")
+	await create_timer(.82).timeout
+	check(world.pan.contains_food(carrot) and not carrot.get("turning"),"flipped piece lands back in the skillet")
+	check(lens._painted_head.distance_to(lens.PARK)<2.0,"release puts the turner back on the towel")
+	lens.leave(true)
+	await create_timer(.12).timeout
+	var tool: Node2D = world._spatula
+	var from: Vector2 = world.to_local(tool.to_global(Vector2(-7,0)))
+	check(tool.can_pick(from),"counter still has the original physical turner")
+	tool.take(from)
+	await create_timer(.45).timeout
+	await capture("counter-grip")
+	check(tool.active and tool.rotation+tool._working_yaw()>-.40,"counter grip looks shallow while keeping its working face on the collider")
+	tool.release_tool()
+	await finish(game)

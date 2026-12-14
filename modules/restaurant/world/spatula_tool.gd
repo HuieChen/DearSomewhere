@@ -37,11 +37,12 @@ var _spoon_velocity: = Vector2.ZERO
 var _residue: = {"volume_ml": 0.0, "composition_ml": {}, "mixedness": 0.0, "layered": false, "colour_model": "weighted_srgb_visual_approximation"}
 const TruckArt = preload("res://modules/restaurant/assets/truck_art.gd")
 const Bitmap = preload("res://scripts/rebuild/authored_bitmap.gd")
-const TURN_PATH := TruckArt.DIRECTORY + "spatula_turn.webp"
 const FACE_PATH := TruckArt.DIRECTORY + "spatula.webp"
 static var _metal_pick: Image
 var _pick_image: Image
 var stir_feedback := 0.0
+var _metal_pitch := .12
+var _metal_roll := .30
 func cup_mouth()->Rect2:
 	return Rect2(57,546,126,158) if world.backdrop_context.get("food_truck",false) else CUP_MOUTH
 
@@ -128,9 +129,7 @@ func _ready() -> void :
 		for other in world.utensils:
 			rigid.add_collision_exception_with(other.rigid)
 		if kind == "black":
-			# The room can paint while the worker prepares the two small original images.
 			if _metal_pick == null: Bitmap.prepare_image(FACE_PATH, false)
-			if not Bitmap.textures.has(TURN_PATH): Bitmap.prepare_image(TURN_PATH)
 			RenderingServer.frame_post_draw.connect(_prepare_metal_art, CONNECT_ONE_SHOT)
 	queue_redraw()
 
@@ -140,15 +139,8 @@ static func _metal_pick_pixels() -> Image:
 	if _metal_pick == null: _metal_pick = Bitmap.take_image(FACE_PATH, false)
 	return _metal_pick
 
-static func _metal_turn_texture() -> Texture2D:
-	if not Bitmap.textures.has(TURN_PATH):
-		var image := Bitmap.take_image(TURN_PATH)
-		Bitmap.textures[TURN_PATH] = ImageTexture.create_from_image(image)
-	return Bitmap.textures[TURN_PATH]
-
 func _prepare_metal_art() -> void:
 	_pick_image = _metal_pick_pixels()
-	_metal_turn_texture()
 
 func _build_spoon_bowl() -> void :
 
@@ -181,19 +173,57 @@ func _set_bowl_enabled(value: bool) -> void :
 func _draw() -> void :
 	paint(self)
 
+static func turner_projection(heading: float, pitch: float, roll: float, elevation: float, scale_factor: float) -> Transform2D:
+	var length_axis := Vector2(cos(pitch),-sin(pitch)*elevation)
+	var cross_axis := Vector2(-sin(pitch)*sin(roll),cos(roll)-cos(pitch)*sin(roll)*elevation)
+	return Transform2D(length_axis.rotated(heading)*scale_factor,cross_axis.rotated(heading)*scale_factor,Vector2.ZERO)
+
+static func paint_metal(target: CanvasItem, face: Texture2D, rect: Rect2, anchor: Vector2,
+		heading: float, pitch: float, roll: float, elevation: float, scale_factor: float,
+		shadow: Vector2 = Vector2.ZERO, section: Vector2 = Vector2(0,1)) -> void:
+	if face == null: return
+	var projected := turner_projection(heading,pitch,roll,elevation,scale_factor)
+	var normal_depth := Vector2(sin(pitch)*cos(roll),sin(roll)+cos(pitch)*cos(roll)*elevation)
+	var wall := normal_depth.rotated(heading)*scale_factor*rect.size.y*.082
+	var texture_size := face.get_size()
+	var source := Rect2(Vector2(texture_size.x*section.x,0),Vector2(texture_size.x*(section.y-section.x),texture_size.y))
+	var region := Rect2(rect.position+Vector2(rect.size.x*section.x,0),Vector2(rect.size.x*(section.y-section.x),rect.size.y))
+	var paint := projected
+	if shadow != Vector2.ZERO:
+		paint.origin = anchor+shadow
+		target.draw_set_transform_matrix(paint)
+		target.draw_texture_rect_region(face,region,source,Color(.13,.09,.06,.23),false,false)
+	# Extrude the original alpha along the plane normal. The three slots retain
+	# inner walls and open centres as the working face rolls.
+	for layer in range(4,0,-1):
+		paint.origin = anchor+wall*(layer*.25)
+		target.draw_set_transform_matrix(paint)
+		var shade := .73 if layer <= 2 else .58
+		target.draw_texture_rect_region(face,region,source,Color(shade,shade*.92,shade*.82),false,false)
+	paint.origin = anchor
+	target.draw_set_transform_matrix(paint)
+	var light := lerpf(1.02,.89,smoothstep(.22,1.0,absf(roll)))
+	target.draw_texture_rect_region(face,region,source,Color(light,light,light),false,false)
+	target.draw_set_transform(Vector2.ZERO)
+
 func paint(target: Node2D) -> void :
 	var tex: = preload("res://modules/restaurant/assets/sprite_library.gd").gear({"black": 3, "wooden": 4, "spoon": 5}[kind])
 	var bounds:=art_rect()
 	if kind=="black" and world.backdrop_context.get("food_truck",false) and (active or releasing):
-		var turn:=maxf(stir_feedback,clampf(absf(angle_difference(rotation,cooking_angle()))/.9,0,1))
-		if turn>.30:
-			tex=_metal_turn_texture()
-			var h:=lerpf(bounds.size.y,bounds.size.y*.52,turn)
-			bounds.position.y+=(bounds.size.y-h)*.5
-			bounds.size.y=h
+		# Keep the metal's working face on the collision face. Foreshorten
+		# the raised handle without pitching its rigid collider through food.
+		var edge: Vector2 = blade.EDGE
+		var yaw := _working_yaw()
+		var projection := turner_projection(yaw,_metal_pitch,_metal_roll,.35,1.0)
+		var anchor := edge-projection*edge
+		paint_metal(target,TruckArt.texture("spatula"),bounds,anchor,yaw,_metal_pitch,_metal_roll,.35,1.0)
+		return
 	if tex:target.draw_texture_rect(tex,bounds,false)
 	if kind == "spoon" and float(_residue.get("volume_ml", 0.0)) > 0.01:
 		target.draw_circle(Vector2(-25, 4), clampf(3.0 + sqrt(float(_residue.volume_ml)) * 1.6, 3.0, 10.0), Color("a75d3d").lerp(Color("d0965a"), float(_residue.get("mixedness", 0.0)) * 0.4))
+
+func _working_yaw() -> float:
+	return lerpf(.20,.09,smoothstep(.15,.53,_metal_pitch))
 
 func _input(event: InputEvent) -> void :
 	if event is InputEventKey and world.key_is(event,KEY_ESCAPE) and world.backdrop_context.get("host_handles_escape",false):return
@@ -245,7 +275,10 @@ func take(point:Vector2, follow_pointer:bool=false) -> void:
 	grip.begin(rigid, world.to_global(point))
 	# Keep the pose at the grab point. Picking up must not command a
 	# sudden half-turn; the wheel turns the player's wrist explicitly.
-	if not resuming: grip.target_angle = cooking_angle()
+	if not resuming:
+		grip.target_angle = cooking_angle()
+		_metal_pitch = .15
+		_metal_roll = .26
 	_offset = -grip.local_anchor
 	rigid.collision_layer = 1 | 512
 	rigid.collision_mask = 1 | 16 | 64 | 512
@@ -452,6 +485,12 @@ func _physics_process(_delta: float) -> void:
 	_clock += _delta
 	if kind != "spoon": blade.step(self, _delta)
 	stir_sweep(_last_head, position)
+	if kind == "black" and (active or releasing) and world.backdrop_context.get("food_truck", false):
+		var wrist := clampf(angle_difference(cooking_angle(), rotation), -.45, .52)
+		var lift := 1.0 if blade.carrying else smoothstep(35.0,240.0,-rigid.linear_velocity.y)*stir_feedback
+		_metal_pitch = move_toward(_metal_pitch,lerpf(.15,.53,lift),_delta*3.2)
+		_metal_roll = move_toward(_metal_roll,lerpf(.26,.66,lift)+wrist*.46,_delta*4.2)
+		queue_redraw()
 	_last_head = position
 	# Finish after checking the terminal segment, not before it.
 	if finish_release: _finish_release()

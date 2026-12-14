@@ -467,6 +467,9 @@ const COOKING := {
 }
 static func english(text:String)->String:
 	if EXTRA.has(text): return str(EXTRA[text])
+	const AT_PAN := "调料已拿到锅边。"
+	if text.begins_with(AT_PAN):
+		return "At the pan. " + english(text.trim_prefix(AT_PAN))
 	const ARRIVAL_SUFFIX := " 来了，聊聊再决定今晚的主厨推荐。"
 	if text.ends_with(ARRIVAL_SUFFIX):
 		return "%s is here. Ask what they'd like before choosing tonight's special." % english(text.trim_suffix(ARRIVAL_SUFFIX))

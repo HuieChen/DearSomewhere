@@ -259,7 +259,7 @@ func _role(actor: int, props: Dictionary) -> String:
 
 func _inspect(frame: Dictionary) -> void:
 	if frame.cast == 0 or frame.place.is_empty():
-		note(tr2("先点右边的贴纸，再点这里。","Pick a sticker on the right, then tap here."))
+		note(tr2("先挑一张贴纸。","Pick a sticker first."))
 	elif _page_no() == 0:
 		note(tr2("邮局归小浣熊管。餐车里，小浣熊%s，海鸥%s。","Raccoon runs the post. At the truck, Raccoon is %s and Gull is %s.") % [
 			_role(Plot.R,frame.props),_role(Plot.G,frame.props)])

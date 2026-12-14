@@ -29,8 +29,12 @@ func put(id: String, cell: Vector2, rotated := false, regrab := false) -> void:
     release.global_position = target
     Input.parse_input_event(release)
     if regrab:
-        await settle(.04)
+        # A 40 ms timer can expire before a queued release at 24 fps.
+        # Catch the new paper on its first input frame, while it is still moving.
+        await process_frame
         var bouncing:=node("Pack_"+id)
+        var motion:Tween=bouncing.get_meta("packing_motion") if bouncing.has_meta("packing_motion") else null
+        verify(motion!=null and motion.is_running(),"the returning paper is moving when caught")
         var catch_point:=root.get_final_transform()*bouncing.get_global_rect().get_center()
         var retry:=press.duplicate() as InputEventMouseButton
         retry.global_position=catch_point
@@ -216,6 +220,8 @@ func application() -> void:
         verify(sample.texture.resource_path=="res://assets/authoring/portfolio/morisot_1875.jpg","Morisot print on the folder")
         verify(sample.stretch_mode==TextureRect.STRETCH_KEEP_ASPECT_CENTERED and is_equal_approx(sample.size.aspect(),sample.texture.get_size().aspect()),"full composition with even margins")
     var english:bool=host.preferences.values.language=="en"
+    verify(host.campaign.map_letter_note()==("Pack Saturday’s application at the post office." if english else "回邮局，把晓六的求职材料装好。"),"the map names the job and destination")
+    verify(node("PackingHint").text==("Click an item and put it in the box." if english else "点击材料，放进盒子。"),"packing prompt just asks to pack the papers")
     for id:String in ["cv","contact_slip"]:
         var leaf:=node("Pack_"+id).get_node("ApplicationDocument") as Control
         var printed:="Saturday" if english else ("周晓六" if id=="cv" else "晓六")
@@ -268,6 +274,7 @@ func application() -> void:
     verify(not node("PackingFootprint").visible,"a successful drop clears the guide while the pointer passes over the packed box")
     verify_application_print()
     check_counter()
+    verify(node("PackingHint").text==("Packed" if english else "装箱完成"),"packing instruction clears when the papers fit")
     await shot("application-packed")
     await click("CampaignFinish")
     verify(j.token()=="portfolio:2","the application advances straight to closing its lid")
@@ -380,6 +387,13 @@ func run() -> void:
     verify(host.campaign.journey.new_journey(),"isolated packing save opens")
     await application()
     await gift()
-    print("GIFT_STABILITY checks=",checks," failures=",errors)
     host.sound.shutdown()
+    var deadline:=Time.get_ticks_msec()+1500
+    while host.sound.has_pending_playbacks() and Time.get_ticks_msec()<deadline:
+        await process_frame
+    verify(not host.sound.has_pending_playbacks(),"packing audio retires before the test exits")
+    host.queue_free()
+    await process_frame
+    await process_frame
+    print("GIFT_STABILITY checks=",checks," failures=",errors)
     quit(0 if errors.is_empty() else 1)
