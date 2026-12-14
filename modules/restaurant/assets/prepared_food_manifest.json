@@ -32,12 +32,12 @@
     },
     "baseball_bat": {
       "path": "res://modules/restaurant/assets/prepared_food/baseball_bat.png",
-      "sha256": "1fa4b793da938e02977b56dd733bff2dd4c410bffd4823efc0157753e5261be5",
+      "sha256": "1ba2242887f2baebb715a82c8ae5d5fd241024a651869adca7303cbd032bac02",
       "support": [
-        -38.7857131958008,
-        -37.8214263916016,
-        77.3571472167969,
-        75.6428527832031
+        -36.5440806,
+        -38.41057935,
+        73.08816121,
+        76.82115869
       ]
     },
     "bean_sprout": {
@@ -292,12 +292,12 @@
     },
     "computer_mouse": {
       "path": "res://modules/restaurant/assets/prepared_food/computer_mouse.png",
-      "sha256": "5ec0554460211c832a0467773d01fd52130d6179ddb74b03aad28bdd20b5b349",
+      "sha256": "a80c070f0cdd64ea970d0107e3e1753f3d0967dde2e7fa3dc0d4998ba6abefe1",
       "support": [
-        -35.2910652160645,
-        -38.7752151489258,
-        70.3573532104492,
-        77.3256530761719
+        -34.64467005,
+        -38.20812183,
+        69.68527919,
+        76.21827411
       ]
     },
     "confetti": {
@@ -362,12 +362,12 @@
     },
     "doll": {
       "path": "res://modules/restaurant/assets/prepared_food/doll.png",
-      "sha256": "ecaca1748477a0b2d59db375e541765c79ae92605d1b0ce51a2189bc3a76b2fd",
+      "sha256": "e40a1f0b75151f3f11490329267191ca9c8984d6b5ec01e09eb3bcb91e95d9ec",
       "support": [
-        -34.3746604919434,
-        -38.5795135498047,
-        68.5390777587891,
-        77.1590270996094
+        -35.70422535,
+        -38.26760563,
+        71.22535211,
+        76.71830986
       ]
     },
     "durian": {
@@ -502,12 +502,12 @@
     },
     "lipstick": {
       "path": "res://modules/restaurant/assets/prepared_food/lipstick.png",
-      "sha256": "b5e29fe3a6d841fc648a2a1c48c74968a37d9b89693aa0232bc2123021ee1932",
+      "sha256": "26ded7122b96b2eaa67f8b95336c1b8d858b10dd5cd1a493230cddbd5631669e",
       "support": [
-        -12.6306810379028,
-        -38.7784080505371,
-        25.2613620758057,
-        77.5568161010742
+        -14.625,
+        -38.25,
+        28.6875,
+        76.5
       ]
     },
     "lotus_root": {
@@ -662,12 +662,12 @@
     },
     "perfume": {
       "path": "res://modules/restaurant/assets/prepared_food/perfume.png",
-      "sha256": "90b6c62e7a503857ed58002c14410bd7e26a66c344ad2ae5a9fc4b3688309ee3",
+      "sha256": "d6d8dd8024ff83a2a9bfdd2f9de5563feda2fe37ab76d6ec55ee27ebfe11561e",
       "support": [
-        -26.5909080505371,
-        -38.527271270752,
-        52.9454536437988,
-        77.2909088134766
+        -27.9825,
+        -38.415,
+        55.965,
+        76.44
       ]
     },
     "pork": {
@@ -722,12 +722,12 @@
     },
     "rubber_duck": {
       "path": "res://modules/restaurant/assets/prepared_food/rubber_duck.png",
-      "sha256": "355bfaa39a49d86345064e322d0ca484825bb23575aaab3b80ae7066a48f5717",
+      "sha256": "57652b1b2350ada2190999f661e14e7731e37f6b0c0d2b93e65764e711840824",
       "support": [
-        -37.1603813171387,
-        -38.5094337463379,
-        74.3207626342773,
-        77.0188674926758
+        -38.21212121,
+        -37.32575758,
+        76.42424242,
+        74.65151515
       ]
     },
     "salt": {
