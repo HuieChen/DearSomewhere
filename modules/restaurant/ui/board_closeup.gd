@@ -440,7 +440,11 @@ func _gui_input(event: InputEvent) -> void:
 				var edge := _grip_motion(event.position)
 				if _origin.is_finite(): _try_cut(edge)
 				# Dropping the edge onto the food is the second physical cutting path.
-				if _picked_up: _drop_edge_cut()
+				if _picked_up:
+					_drop_edge_cut()
+					# A wide ingredient may need the existing visible draw-through.
+					# That fallback still requires real food under the edge midpoint.
+					if _picked_up and BOARD_AREA.has_point(edge): _press_cut(edge)
 			elif _origin.is_finite():
 				_try_cut(event.position)
 				if _stroke and event.position.distance_to(_origin)<5: _press_cut(event.position)
