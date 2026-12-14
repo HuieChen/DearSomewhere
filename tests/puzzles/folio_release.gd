@@ -1,0 +1,154 @@
+extends SceneTree
+## Two button events can arrive in the same frame without an intervening
+## motion. Use the real page controls and viewport, including at reduced scale.
+const Register = preload("res://scripts/puzzles/register.gd")
+const Comic = preload("res://scripts/puzzles/comic.gd")
+const Album = preload("res://scripts/puzzles/album.gd")
+const Archive = preload("res://scripts/puzzles/archive.gd")
+const Repair = preload("res://scripts/puzzles/repair.gd")
+var page
+var en := false
+var checks := 0
+var failures: Array[String] = []
+var saving := true
+var saved: Array[Dictionary] = []
+var sounds: Array[String] = []
+
+func _initialize() -> void:
+    en = "--english" in OS.get_cmdline_user_args()
+    run.call_deferred()
+
+func check(ok: bool, comment: String) -> void:
+    checks += 1
+    if not ok:
+        failures.append(comment)
+        print("MISSED ", comment)
+
+func store_leaf(state: Dictionary, _won: bool) -> bool:
+    if saving: saved.append(state)
+    return saving
+
+func mount(script, seed: Dictionary = {}) -> void:
+    if is_instance_valid(page):
+        page.queue_free()
+        await process_frame
+    saved.clear()
+    sounds.clear()
+    page = script.new()
+    root.add_child(page)
+    page.position = Vector2(70, 104)
+    page.size = Vector2(1400, 610)
+    page.scale = Vector2(.91, .91)
+    page.setup(seed, en, store_leaf, func(s):sounds.append(s))
+    await process_frame
+    await process_frame
+
+func point(key: String) -> Vector2:
+    var i: int = page._index(key)
+    if i < 0:
+        check(false, "missing " + key)
+        return Vector2.ZERO
+    var p: Vector2 = page._hits[i].rect.get_center()
+    check(page.target(p) == key, "hit " + key)
+    return p
+
+func button(at: Vector2, down: bool, cancel := false, which := MOUSE_BUTTON_LEFT) -> void:
+    var e := InputEventMouseButton.new()
+    e.position = page.get_global_transform_with_canvas() * at
+    e.button_index = which
+    e.button_mask = MOUSE_BUTTON_MASK_LEFT if down else 0
+    e.pressed = down
+    e.canceled = cancel
+    root.push_input(e, true)
+
+func motion(at: Vector2) -> void:
+    var e := InputEventMouseMotion.new()
+    e.position = page.get_global_transform_with_canvas() * at
+    e.button_mask = MOUSE_BUTTON_MASK_LEFT
+    root.push_input(e, true)
+
+func sweep(a: Vector2, b: Vector2) -> void:
+    button(a, true)
+    button(b, false)
+    check(page.held == "" and not page._dragging, "hand is free")
+
+func run() -> void:
+    await mount(Register)
+    var a: Vector2 = page.START + Vector2(140, 100)
+    var b: Vector2 = a + Vector2(170, 212) - page.START
+    check(page.target(a) == "card", "grab on yellow stock")
+    button(a, true)
+    motion(a.lerp(b, .69))
+    await process_frame
+    check(not page._aligned() and saved.is_empty(), "preview alone does not solve or save")
+    button(b, false)
+    check(page._aligned() and not page._ready_word(), "use release position even when the previous motion ended early")
+    check(saved.size() == 1 and sounds.count("paper") == 1, "one transition to dragging and a single write")
+    page.undo_one()
+    await process_frame
+    check(page.d.is_empty() and page._pos().is_equal_approx(page.START), "undo restores original paper")
+    sweep(a, b)
+    check(page._aligned(), "paper lands with no intermediate position")
+    await process_frame
+    sweep(point("row1"), point("row1"))
+    check(page._ready_word(), "lookup after the short gesture")
+    await process_frame
+    var count_before := saved.size()
+    button(b, true)
+    motion(b + Vector2(75, 6))
+    button(b + Vector2(7, 1), false)
+    check(page._ready_word() and page.d.get("row",-1) == 1, "a nudge landing on the same letters keeps the lookup")
+    check(saved.size()==count_before, "same landing adds no extra write or undo step")
+    sweep(b, a)
+    check(not page.d.has("word") and not page.d.has("row"), "moving to a different reading clears the old lookup")
+    page.undo_one()
+    check(page._ready_word() and page.d.get("row",-1)==1, "one undo restores both letters and row")
+    await process_frame
+    sweep(point("mail"), point("tray1"))
+    check(page.d.get("mail_route_verified", false), "place in the correct tray")
+
+    await mount(Register)
+    button(a, true)
+    motion(a.lerp(b, .85))
+    button(b, false, true)
+    check(saved.is_empty() and not page._moving.is_finite(), "cancel discards preview")
+    button(a, true)
+    motion(b)
+    button(b, true, false, MOUSE_BUTTON_RIGHT)
+    button(b, false)
+    check(saved.is_empty() and page.held == "", "right cancel followed by late release")
+    button(a, true)
+    motion(b)
+    page.release_focus()
+    button(b, false)
+    check(saved.is_empty(), "loss of focus does not commit")
+    saving = false
+    sweep(a, b)
+    check(page.d.is_empty() and saved.is_empty() and not page._moving.is_finite(), "failed write restores yellow card")
+    saving = true
+    sweep(a, a + Vector2(2, 1))
+    check(page.d.get("selected",false) and not page.d.has("pattern"), "a tiny tremor still selects")
+    sweep(point("copy"), point("row1"))
+    check(not page.d.has("row"), "button cannot be dragged to a different control")
+
+    await mount(Comic)
+    sweep(point("g"), point("frame1"))
+    check(page._panels()[1].cast == page.CAST.g, "move the gull to its panel")
+    await mount(Album, {"read_back":true})
+    sweep(point("photo"), point("sleeve0"))
+    check(not page.d.has("sleeve"), "wrong sleeve rejects the print")
+    sweep(point("photo"), point("sleeve2"))
+    check(page.d.get("sleeve",-1) == 2, "file photo by release position")
+    await mount(Archive)
+    var handle := point("handle")
+    sweep(handle, handle - Vector2(132,0))
+    check(page.d.get("read",false), "desk light follows the pull")
+    await mount(Repair)
+    sweep(point("tongs"), point("scrap"))
+    check(page.d.get("clean", false), "pick up flake with tweezers")
+    sweep(point("blot"),point("corner"))
+    check(not page.d.get("dry",false) and page.d.get("tool","")=="blot", "short blot still needs pressure or a tap")
+    page.queue_free()
+    await process_frame
+    print("FOLIO_RELEASE checks=", checks, " failures=", failures)
+    quit(0 if failures.is_empty() else 1)

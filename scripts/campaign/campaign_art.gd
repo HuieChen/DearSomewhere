@@ -17,7 +17,7 @@ static func texture(key:String)->Texture2D:
     var path:String=str(get_binding(key))
     if path.is_empty():return null
     if textures.has(path):return textures[path]
-    var pixels:=Bitmap.take_image(path,false) if key=="grandmother_closed" else Image.load_from_file(path)
+    var pixels:=Bitmap.take_image(path,false) if key=="grandmother_closed" else preload("res://scripts/rebuild/raw_art.gd").read(path)
     if pixels==null or pixels.is_empty():return null
     textures[path]=ImageTexture.create_from_image(pixels)
     return textures[path]

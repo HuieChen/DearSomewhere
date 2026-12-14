@@ -5,6 +5,7 @@ const Turner := preload("res://modules/restaurant/world/spatula_tool.gd")
 var out := ""
 var failures: Array[String] = []
 var checks := 0
+var angles := {}
 
 func _initialize() -> void:
 	for arg in OS.get_cmdline_user_args():
@@ -44,7 +45,7 @@ func capture(name: String) -> void:
 
 func finish(game: Node) -> void:
 	var report := FileAccess.open(out.path_join("turner.json"), FileAccess.WRITE)
-	report.store_string(JSON.stringify({"checks":checks,"failures":failures}, "  "))
+	report.store_string(JSON.stringify({"checks":checks,"failures":failures,"angles_degrees":angles}, "  "))
 	report.close()
 	print("TURNER checks=", checks, " failures=", failures)
 	game.world.audio.stop_all()
@@ -96,6 +97,12 @@ func run() -> void:
 	check(float(carrot.get_meta("thermal",{}).get("stir_work",0.0))==dry,"empty sweep cannot agitate the food")
 	await sweep(at-Vector2(68,0),at+Vector2(32,0),12)
 	await capture("low-sweep")
+	angles.push_roll = rad_to_deg(lens._wrist_roll)
+	angles.push_shaft = rad_to_deg(lens._wrist_pitch + Turner.HANDLE_RISE)
+	check(lens._wrist_roll >= deg_to_rad(37) and lens._wrist_roll <= deg_to_rad(53),
+		"a side sweep uses the blade on a diagonal, with the shaft raised above it")
+	check(lens._wrist_pitch + Turner.HANDLE_RISE >= deg_to_rad(43),
+		"side sweep raises the hand above the working edge")
 	check(float(carrot.get_meta("thermal",{}).get("stir_work",0.0))>dry,"low sweep moves the actual food")
 	check(lens._last_flip.is_empty() and not carrot.get("turning"),"horizontal sweep never launches a piece")
 	check(lens._turner_on_pan() and lens._blade_below_food.get_index()<part.art.get_index(),"food can overlap the working face")
@@ -103,11 +110,23 @@ func run() -> void:
 	await create_timer(.38).timeout
 	at = part.art.position
 	var forward := -Vector2.RIGHT.rotated(lens._turner_angle(at))
-	await sweep(at-forward*60.0,at+forward*59.0,14)
+	var entry := at-forward*60.0
+	var exit := at+forward*59.0
+	input(entry,"down")
+	var shallowest: float = lens._wrist_roll
+	for step in range(1,15):
+		input(entry.lerp(exit,step/14.0),"move")
+		await process_frame
+		shallowest = minf(shallowest,lens._wrist_roll)
+	angles.scoop_roll = rad_to_deg(shallowest)
+	check(angles.scoop_roll < 33.0,"the leading edge lowers below food before the turn")
 	var lifted: bool = lens._last_flip.has(carrot.get_instance_id())
 	check(lifted,"a loaded forward scoop can lift and turn the same carrot")
-	if lifted: check(lens._wrist_pitch>.15 and lens._wrist_roll>.40,"the wrist rolls up as the bite is lifted")
+	await create_timer(.08).timeout
 	await capture("loaded-lift")
+	angles.lift_roll = rad_to_deg(lens._wrist_roll)
+	if lifted:
+		check(angles.lift_roll >= 52.0, "the blade rises further to turn the food")
 	input(at+forward*59.0,"up")
 	await create_timer(.82).timeout
 	check(world.pan.contains_food(carrot) and not carrot.get("turning"),"flipped piece lands back in the skillet")
@@ -120,6 +139,8 @@ func run() -> void:
 	tool.take(from)
 	await create_timer(.45).timeout
 	await capture("counter-grip")
-	check(tool.active and tool.rotation+tool._working_yaw()>-.40,"counter grip looks shallow while keeping its working face on the collider")
+	angles.counter_roll = rad_to_deg(tool._metal_roll)
+	check(tool.active and tool._metal_roll >= deg_to_rad(37),
+		"counter grip keeps the same raised working blade")
 	tool.release_tool()
 	await finish(game)

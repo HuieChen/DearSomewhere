@@ -1,4 +1,4 @@
-extends "res://tests/five_day_playthrough.gd"
+extends "res://tests/puzzles/folio_route.gd"
 ## Capture the live paper, the player's action and the in-world response separately.
 const BEFORE_INPUT:=[
     "DrawOutLetter","SequenceAction","MusicCardFold","DayFiveMusicCardFold","CookAction",
@@ -23,6 +23,11 @@ const DIALOGUES:=[
 var active_id := ""
 var counters := {}
 var stash_steps := -1
+
+func run()->void:
+    # The base campaign's insert hook is empty. Route --qa-v5 through the
+    # actual folio inputs and require all five findings in this same save.
+    await run_campaign()
 
 func record(tag:String,once:=false)->void:
     var slug:=active_id.replace(":","-")+"_"+tag

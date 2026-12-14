@@ -79,9 +79,10 @@ var _tip_for := 0.0
 const WRIST := Vector2(1104,843)
 const CAMERA_ELEVATION := .33
 const BLADE_SPLIT := Turner.TURNER_SHOULDER
-var _wrist_pitch := .15
-var _wrist_roll := .36
-var _stroke_roll := .36
+var _wrist_pitch := Turner.STIR_PITCH
+var _wrist_roll := Turner.STIR_ROLL
+var _stroke_roll := Turner.STIR_ROLL
+var _scoop_time := 0.0
 var _lift_time := 0.0
 var _last_flip := {}
 var _stroke_at := -1.0
@@ -178,7 +179,7 @@ func stop_gesture(released := false) -> void:
 	if _last.is_finite():
 		_return_from = _last
 		_return_angle = _carry_angle if _lifting else _turner_angle(_last)
-		_return_pitch = _carry_pitch if _lifting else _working_pitch()
+		_return_pitch = _carry_pitch if _lifting else _wrist_pitch
 		_return_roll = _carry_roll if _lifting else _wrist_roll
 		_return_scale = _carry_scale if _lifting else TOOL_SCALE
 		_return_time = RETURN_SECONDS
@@ -217,9 +218,10 @@ func _finish() -> void:
 	_painted_head = PARK
 	_hover_height = 0.0
 	_hover_start = 0.0
-	_wrist_pitch = .15
-	_wrist_roll = .36
-	_stroke_roll = .36
+	_wrist_pitch = Turner.STIR_PITCH
+	_wrist_roll = Turner.STIR_ROLL
+	_stroke_roll = Turner.STIR_ROLL
+	_scoop_time = 0.0
 	_lift_time = 0.0
 	_last_flip.clear()
 	hide()
@@ -251,15 +253,19 @@ func _process(dt: float) -> void:
 		if _finish_time<=0:
 			_unpainted.clear()
 			# The wrist may have rolled during a fast stroke's visible tail.
-			_return_pitch = _working_pitch()
+			_return_pitch = _wrist_pitch
 			_return_roll = _wrist_roll
 	else:
 		_return_time = maxf(0,_return_time-dt)
 	_lift_time = maxf(0.0,_lift_time-dt)
 	var lift := smoothstep(0.0,.19,_lift_time)
-	_stroke_roll = move_toward(_stroke_roll,.36,dt*1.35)
-	_wrist_roll = move_toward(_wrist_roll,lerpf(_stroke_roll,.80,lift),dt*7.2)
-	_wrist_pitch = move_toward(_wrist_pitch,lerpf(.15,.57,lift),dt*6.5)
+	_scoop_time = maxf(0.0,_scoop_time-dt)
+	var scoop := smoothstep(0.0,.10,_scoop_time)
+	_stroke_roll = move_toward(_stroke_roll,Turner.STIR_ROLL,dt*1.35)
+	var pitch := lerpf(Turner.STIR_PITCH,Turner.SCOOP_PITCH,scoop)
+	var roll := lerpf(_stroke_roll,Turner.SCOOP_ROLL,scoop)
+	_wrist_pitch = move_toward(_wrist_pitch,lerpf(pitch,Turner.LIFT_PITCH,lift),dt*6.5)
+	_wrist_roll = move_toward(_wrist_roll,lerpf(roll,Turner.LIFT_ROLL,lift),dt*10.0)
 	_splash = maxf(0.0,_splash-dt*1.7)
 	var heat: String = game.session.heat_level if game.session.heating else "off"
 	knob.sync_heat(heat,w.reactions.pan_c,not _leaving and w.truck_burner.wet_seconds<=0.0)
@@ -389,18 +395,14 @@ func _turner_angle(at: Vector2) -> float:
 func _head_point(cursor: Vector2) -> Vector2:
 	return CENTER+(cursor-CENTER).limit_length(RIM-HEAD_HALF.length())
 
-func _working_pitch() -> float:
-	# Use the same blade tilt through entry, contact and release.
-	return _wrist_pitch*.58
-
 func _blade_sweep(a: Vector2, b: Vector2) -> PackedVector2Array:
 	# Inset the corners to clear the rounded ends and the shoulder at
 	# the handle. Project both poses, even for a short, fast mouse flick.
 	var face := PackedVector2Array([Vector2(-.94,-.9), Vector2(.72,-.9),
 		Vector2(.97,-.6),Vector2(.97,.6),Vector2(.72,.9),Vector2(-.94,.9)])
 	for i in face.size(): face[i] *= HEAD_HALF
-	var first := Turner.turner_projection(_turner_angle(a),_working_pitch(),_wrist_roll,CAMERA_ELEVATION,1.0)
-	var last := Turner.turner_projection(_turner_angle(b),_working_pitch(),_wrist_roll,CAMERA_ELEVATION,1.0)
+	var first := Turner.turner_projection(_turner_angle(a),_wrist_pitch,_wrist_roll,CAMERA_ELEVATION,1.0)
+	var last := Turner.turner_projection(_turner_angle(b),_wrist_pitch,_wrist_roll,CAMERA_ELEVATION,1.0)
 	first.origin = a
 	last.origin = b
 	var swept: PackedVector2Array = first*face
@@ -473,7 +475,7 @@ func _update_carry() -> void:
 	var t := maxf(lift,reach)
 	var from_hover := _pick_height/HOVER_HEIGHT
 	_carry_angle = lerp_angle(lerpf(PARK_ANGLE-HOVER_YAW*from_hover,1.44,t),_turner_angle(_head_point(_grip_cursor)),reach)
-	_carry_pitch = lerpf(lerpf(REST_PITCH+HOVER_PITCH*from_hover,.23,t),_working_pitch(),reach)
+	_carry_pitch = lerpf(lerpf(REST_PITCH+HOVER_PITCH*from_hover,.23,t),_wrist_pitch,reach)
 	_carry_roll = lerpf(lerpf(REST_ROLL+HOVER_ROLL*from_hover,.5,t),_wrist_roll,reach)
 	# Keep the end of the handle anchored and clear the Back button even
 	# when grabbed mid-bounce. Reach full working size only over the pan.
@@ -551,7 +553,7 @@ func _sweep(a: Vector2,b: Vector2) -> void:
 	var elapsed := clampf(_time-_stroke_at,1.0/90.0,.20) if _stroke_at>=0.0 else 1.0/60.0
 	_stroke_at = _time
 	var forward_speed := forward/elapsed
-	_stroke_roll = .36 + cross*.16
+	_stroke_roll = Turner.STIR_ROLL + cross*.12
 	var blade := _blade_sweep(a,b)
 	for id in pieces:
 		var record: Dictionary = pieces[id]
@@ -564,6 +566,7 @@ func _sweep(a: Vector2,b: Vector2) -> void:
 		if body.has_meta("thermal"):
 			w.reactions.stir(body,distance,false)
 			var supported := forward > step.length()*.68 and step.y < -3.0
+			if supported: _scoop_time = .14
 			var travel := float(_touched.get(id,0.0))
 			_touched[id] = travel + forward if supported else maxf(0.0,travel-step.length())
 			if w.pan.water_ml<80.0 and not body.has_meta("liquid_state") and _touched[id]>83.0 and forward_speed>420.0 and _time-float(_last_flip.get(id,-1.0))>.36 and body.has_method("turn_over") and not body.get("turning"):
@@ -571,7 +574,7 @@ func _sweep(a: Vector2,b: Vector2) -> void:
 				_touched[id] = 0.0
 				if body.get("turning"):
 					_last_flip[id] = _time
-					_lift_time = .24
+					_lift_time = .30
 					w.audio.play_effect("toss",.40)
 		record.depth = clampf(record.depth+step.y*.43,-105.0,105.0)
 		var pos: Vector2 = w.pan.local_point(body.position)-Pan.CENTER
@@ -718,12 +721,12 @@ func _paint_turner(layer: Node2D, below_food: bool) -> void:
 		_painted_head = _last if _last.is_finite() else _finish_point()
 		angle = _carry_angle if _lifting else _turner_angle(_painted_head)
 		tool_scale = _carry_scale if _lifting else TOOL_SCALE
-		pitch = _carry_pitch if _lifting else _working_pitch()
+		pitch = _carry_pitch if _lifting else _wrist_pitch
 		roll = _carry_roll if _lifting else _wrist_roll
 	else:
 		_painted_head.y -= arc*45.0+hover*HOVER_HEIGHT
 	var section := Vector2(0.0,1.0)
 	if on_pan: section = Vector2(0.0,BLADE_SPLIT) if below_food else Vector2(BLADE_SPLIT,1.0)
-	var shadow := Vector2(2,3).lerp(Vector2(7,16),maxf(smoothstep(.15,.57,pitch),hover*.82))
+	var shadow := Vector2(2,3).lerp(Vector2(7,16),maxf(smoothstep(REST_PITCH,Turner.LIFT_PITCH,pitch),hover*.82))
 	Turner.paint_metal(layer,_tool,Rect2(-HEAD_SIZE*.5,_tool.get_size()),_painted_head,
 		angle,pitch,roll,CAMERA_ELEVATION,tool_scale,shadow,section)

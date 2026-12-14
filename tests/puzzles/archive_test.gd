@@ -96,6 +96,15 @@ func _verify() -> void:
     joint_page.free()
     persisted={}
     for en:bool in [false,true]:
+        persisted={}
+        var overshot:=_page(en)
+        overshot.grab=Vector2(450,120)
+        _move(overshot,"joint",Vector2(180,120))
+        check(not overshot.d.get("read",false) and ("back" if en else "往回") in overshot.message(),"Overshooting the lamp needs a reversal")
+        overshot.grab=Vector2(180,120)
+        _move(overshot,"joint",Vector2(270,120))
+        check(overshot.d.get("read",false),"Moving the lamp back reveals the number")
+        overshot.free()
         _pickup_routes(en)
         persisted={}
         var page := _page(en)
@@ -166,6 +175,7 @@ func _verify() -> void:
         page=_page(en)
         for n:int in 30:
             check(page.hints().size()==3 and not page.prompt().is_empty(),"Assistance remains available at move %d"%n)
+            check(page.hints()[0]!=page.prompt() and page.hints()[0]!=page.hints()[1],"Each request adds a clue "+page._next_move())
             page.run(page.assist)
             if not page._result.is_empty():break
         check(not page._result.is_empty(),"Assisted forward route reaches the same truthful record")

@@ -7,12 +7,18 @@ const Cutting = preload("res://modules/restaurant/domain/cutting_material.gd")
 const Board = "res://modules/restaurant/assets/board_above.png"
 const CENTER := Vector2(793,445)
 const REST := Vector2(1451,461)
-const ZOOM := 3.08
+# A single optical scale per board. A mushroom alone can use more room
+# than a full basket, but neighbours keep their relative physical sizes.
+const ZOOM := 4.14
+const SMALL_ZOOM := 5.15
+var _zoom := ZOOM
+var _origins := {}
 const EDGE_HEEL := Vector2(79,101)
 const EDGE_TIP := Vector2(178,8)
 const EDGE_CENTRE := (EDGE_HEEL + EDGE_TIP)*.5
 const KNIFE_SCALE := 1.9
 const GRIP := Vector2(37,122)
+const PICKUP_SLOP := 9.0
 const HANDLE := [Vector2(1,141),Vector2(16,149),Vector2(83,102),Vector2(64,85)]
 const BOARD_AREA := Rect2(269,89,1040,704)
 const Sprites = preload("res://modules/restaurant/assets/sprite_library.gd")
@@ -31,6 +37,7 @@ var _stroke := false
 var _grip_mode := false
 var _anchor := Vector2(91,75)
 var _grip_offset := Vector2.ZERO
+var _pickup_at := Vector2.INF
 var _bounce := 0.0
 var _draw_through := Vector2.ZERO
 var _contact_time := .14
@@ -93,6 +100,7 @@ func enter() -> void:
 	_transition.tween_property(self,"scale",Vector2.ONE,.18)
 
 func stop_gesture() -> void:
+	_pickup_at = Vector2.INF
 	_stroke = false
 	_origin = Vector2.INF
 	_picked_up = false
@@ -118,6 +126,7 @@ func leave() -> void:
 		record.art.queue_free()
 		record.shadow.queue_free()
 	faces.clear()
+	_origins.clear()
 	game.world.set_meta("closeup_live",false)
 	game.world.set_controls_enabled(not game.modal.visible and not is_instance_valid(game.service))
 	game._next_step()
@@ -129,11 +138,94 @@ func note(zh:String,en:String) -> void:
 	hint.text = en if english else zh
 	_tip_for = 1.65
 
-func project(p:Vector2) -> Vector2:
-	return CENTER + (p-game.world.cutting_board.rect().get_center())*ZOOM
+# Each batch has its own place on the overhead board. Cuts inherit that
+# place so a stroke never changes scale, moves the target or repacks its
+# neighbours. The original bodies and their destination in the pan stay live.
+func _frame_food() -> void:
+	var groups:Dictionary = game.prep.batches()
+	_origins.clear()
+	if groups.is_empty(): return
+	var boxes := {}
+	var largest := Vector2.ZERO
+	for uid in groups:
+		var bounds := Rect2()
+		for body:RigidBody2D in groups[uid]:
+			var shape:PackedVector2Array = body.get_meta("fragment_polygon")
+			var pose := Transform2D(body.rotation,body.get_meta("thermal_shape",Vector2.ONE),0.0,body.position)
+			var box := Rect2(body.position,Vector2.ZERO)
+			for vertex in shape: box = box.expand(pose*vertex)
+			bounds = bounds.merge(box) if bounds.has_area() else box
+		boxes[uid] = bounds
+		largest = largest.max(bounds.size)
+	# Use the whole height for a long vegetable. Stacking the shorter ones
+	# alongside it avoids shrinking every ingredient to fit identical cells.
+	var keys := boxes.keys()
+	keys.sort_custom(func(a,b): return boxes[a].get_center().x<boxes[b].get_center().x)
+	var longest := maxf(1,maxf(largest.x,largest.y))
+	var desired := clampf(320.0/longest,ZOOM,SMALL_ZOOM)
+	desired = minf(desired,520.0/longest)
+	var columns := []
+	for key in keys: columns.append([key])
+	_zoom = _fitted_scale(columns,boxes,desired)
+	if keys.size()>=3 and _zoom<desired:
+		var order := keys.duplicate()
+		order.sort_custom(func(a,b): return boxes[a].size.y>boxes[b].size.y)
+		var stacked := []
+		var count := ceili(order.size()*.5)
+		for i in count:
+			var column := [order[i]]
+			if i>=count*2-order.size(): column.append(order[count*2-1-i])
+			stacked.append(column)
+		var alternative := _fitted_scale(stacked,boxes,desired)
+		if alternative>_zoom:
+			columns = stacked
+			_zoom = alternative
+	var widths := PackedFloat32Array()
+	var span := 0.0
+	for column in columns:
+		var width := _column_size(column,boxes).x*_zoom
+		widths.append(width)
+		span += width
+	var gap := minf(88,(BOARD_AREA.size.x-span)/columns.size())
+	var x := CENTER.x-(span+gap*(columns.size()-1))*.5
+	for i in columns.size():
+		var height := _column_size(columns[i],boxes).y*_zoom
+		var space := minf(88,(BOARD_AREA.size.y-height)/columns[i].size())
+		var y:float = CENTER.y-(height+space*(columns[i].size()-1))*.5
+		for key in columns[i]:
+			var box:Rect2 = boxes[key]
+			var at := Vector2(x+widths[i]*.5,y+box.size.y*_zoom*.5)
+			_origins[key] = at-box.get_center()*_zoom
+			y += box.size.y*_zoom+space
+		x += widths[i]+gap
 
-func unproject(p:Vector2) -> Vector2:
-	return game.world.to_global(game.world.cutting_board.rect().get_center()+(p-CENTER)/ZOOM)
+func _column_size(column:Array,boxes:Dictionary) -> Vector2:
+	var extent := Vector2.ZERO
+	for key in column:
+		extent.x = maxf(extent.x,boxes[key].size.x)
+		extent.y += boxes[key].size.y
+	return extent
+
+func _fitted_scale(columns:Array,boxes:Dictionary,desired:float) -> float:
+	# Padding allows for the separated pieces, exposed side and contact shadow.
+	var width := 0.0
+	var fit := desired
+	for column in columns:
+		var extent := _column_size(column,boxes)
+		width += extent.x
+		fit = minf(fit,(BOARD_AREA.size.y-56*column.size())/maxf(1,extent.y))
+	return minf(fit,(BOARD_AREA.size.x-56*columns.size())/maxf(1,width))
+
+func _origin_for(body:RigidBody2D) -> Vector2:
+	if body != null: return _origins[body.get_meta("batch_uid",str(body.get_instance_id()))]
+	if _origins.size()==1: return _origins.values()[0]
+	return CENTER-game.world.cutting_board.rect().get_center()*_zoom
+
+func project(p:Vector2,body:RigidBody2D=null) -> Vector2:
+	return _origin_for(body)+p*_zoom
+
+func unproject(p:Vector2,body:RigidBody2D=null) -> Vector2:
+	return game.world.to_global((p-_origin_for(body))/_zoom)
 
 func _process(dt:float) -> void:
 	if game.modal.visible and _armed: stop_gesture()
@@ -153,7 +245,12 @@ func _process(dt:float) -> void:
 	var live := {}
 	var sliced := false
 	var has_egg := false
-	for body in game.world._foods.get_children():
+	var bodies:Array = game.world._foods.get_children()
+	for body in bodies:
+		if game.prep.available(body) and not _origins.has(body.get_meta("batch_uid",str(body.get_instance_id()))):
+			_frame_food()
+			break
+	for body in bodies:
 		if not game.prep.available(body): continue
 		var id:int = body.get_instance_id()
 		var source:Node2D = body.get_node_or_null("FoodArt")
@@ -174,12 +271,11 @@ func _process(dt:float) -> void:
 			add_child(art)
 			faces[id] = {"art":art,"body":body,"shadow":shadow}
 		var face:Node2D = faces[id].art
-		face.transform = Transform2D(body.rotation,project(body.position))*source.transform
-		face.scale *= ZOOM
+		face.transform = Transform2D(body.rotation,Vector2.ONE*_zoom,0.0,project(body.position,body))*source.transform
 		faces[id].shadow.transform = face.transform
-		faces[id].shadow.position += Vector2(3,5+body.board_height)
+		faces[id].shadow.position += Vector2(3,5+body.board_height*_zoom)
 		var poly: PackedVector2Array = body.get_meta("fragment_polygon")
-		faces[id].outline = Transform2D(body.rotation,body.get_meta("thermal_shape",Vector2.ONE)*ZOOM,0.0,project(body.position))*poly
+		faces[id].outline = Transform2D(body.rotation,body.get_meta("thermal_shape",Vector2.ONE)*_zoom,0.0,project(body.position,body))*poly
 	for id in faces.keys():
 		if not live.has(id):
 			faces[id].art.queue_free()
@@ -267,7 +363,7 @@ func _press_cut(p: Vector2) -> void:
 		# The press selects a point, not necessarily the middle of the cut.
 		# Find both edges on this body only, then centre the knife on their span.
 		var reach := axis * BOARD_AREA.size.length()
-		var line: PackedVector2Array = game.world._knife_chord(body,unproject(p-reach),unproject(p+reach))
+		var line: PackedVector2Array = game.world._knife_chord(body,unproject(p-reach,body),unproject(p+reach,body))
 		if line.is_empty():
 			note("换个位置再切。","Try a wider slice.")
 		else:
@@ -286,11 +382,11 @@ func _drop_edge_cut() -> void:
 		if not game.prep.available(body) or not game.world._board_cut_candidate(body):continue
 		# Only the finite, visible blade may press through this ingredient.
 		# Its midpoint need not land inside a small mushroom or narrow slice.
-		var chord:PackedVector2Array=game.world._knife_chord(body,unproject(a),unproject(b))
+		var chord:PackedVector2Array=game.world._knife_chord(body,unproject(a,body),unproject(b,body))
 		if chord.is_empty():continue
 		var touches:=false
 		for fraction:float in [.2,.4,.6,.8]:
-			var at:Vector2=project(game.world.to_local(chord[0].lerp(chord[1],fraction)))
+			var at:Vector2=project(game.world.to_local(chord[0].lerp(chord[1],fraction)),body)
 			if _art_hit(record,at):touches=true;break
 		if not touches:continue
 		_travel_angle=cut_angle(axis)
@@ -302,16 +398,16 @@ func _try_cut(p: Vector2) -> void:
 	var delta := p-_origin
 	if delta.length() < 12: return
 	_travel_angle = cut_angle(delta)
-	var a := unproject(_origin)
-	var b := unproject(p)
 	var w = game.world
 	for record in faces.values():
 		var body = record.body
 		if not game.prep.available(body) or not w._board_cut_candidate(body): continue
+		var a := unproject(_origin,body)
+		var b := unproject(p,body)
 		var line: PackedVector2Array = w._knife_chord(body,a-delta.normalized()*180,b+delta.normalized()*180)
 		if line.is_empty(): continue
-		var first := project(w.to_local(line[0]))
-		var last := project(w.to_local(line[1]))
+		var first := project(w.to_local(line[0]),body)
+		var last := project(w.to_local(line[1]),body)
 		if (p-last).dot(delta)<0 or (_origin-first).dot(delta)>0 and not Geometry2D.is_point_in_polygon(_origin,record.outline): continue
 		if delta.length()<maxf(16,first.distance_to(last)*.32): continue
 		_split(body,line,delta.normalized())
@@ -330,7 +426,7 @@ func _split(body: RigidBody2D, line: PackedVector2Array, axis: Vector2, press :=
 		_draw_through = Vector2.ZERO
 		if press:
 			# When the cut is wider than the edge, draw the blade along it.
-			var span := project(game.world.to_local(line[1])).distance_to(project(game.world.to_local(line[0])))
+			var span := project(game.world.to_local(line[1]),body).distance_to(project(game.world.to_local(line[0]),body))
 			var blade_length := EDGE_HEEL.distance_to(EDGE_TIP) * KNIFE_SCALE
 			_draw_through = axis * maxf(span - blade_length, 0.0)
 		_contact_time = response.contact + _draw_through.length()/1250.0
@@ -339,7 +435,7 @@ func _split(body: RigidBody2D, line: PackedVector2Array, axis: Vector2, press :=
 		_lift = 1.0
 		_angle = _travel_angle
 		_anchor = EDGE_CENTRE
-		_blade = project(game.world.to_local(midpoint))
+		_blade = project(game.world.to_local(midpoint),body)
 		note("切好了。还可以再切，或点「备菜下锅」。","Slice again or tap Add to pan.")
 
 func handle_point() -> Vector2:
@@ -362,6 +458,7 @@ func _art_hit(record:Dictionary,p:Vector2) -> bool:
 	return Sprites.alpha_at(Sprites.art_id(definition),at)>.35
 
 func _pick_knife(p:Vector2) -> void:
+	_pickup_at = p
 	var grip := handle_point()
 	_armed = true
 	_picked_up = true
@@ -377,6 +474,7 @@ func _pick_knife(p:Vector2) -> void:
 	note("拿好了。拖动刀刃，或在食材上按下划切。","Knife in hand. Move its edge, or press and swipe on the food.")
 
 func _end_stroke() -> void:
+	_pickup_at = Vector2.INF
 	_stroke = false
 	_origin = Vector2.INF
 	_picked_up = false
@@ -388,6 +486,14 @@ func _end_stroke() -> void:
 		_anchor = GRIP
 		_blade = grip
 		_grip_offset = grip-get_local_mouse_position()
+
+# Turning the parked knife into the hand can put its blade above nearby
+# food. That rotation must never count as the player lowering the edge.
+func _still_lifting(p:Vector2) -> bool:
+	if not _pickup_at.is_finite(): return false
+	if p.distance_squared_to(_pickup_at)<PICKUP_SLOP*PICKUP_SLOP: return true
+	_pickup_at = Vector2.INF
+	return false
 
 func _grip_motion(p:Vector2) -> Vector2:
 	_blade = p+_grip_offset
@@ -451,6 +557,10 @@ func _gui_input(event: InputEvent) -> void:
 				_blade = event.position+_grip_offset
 		elif _armed:
 			if _grip_mode:
+				if _still_lifting(event.position):
+					_end_stroke()
+					accept_event()
+					return
 				var edge := _grip_motion(event.position)
 				if _origin.is_finite(): _try_cut(edge)
 				# Dropping the edge onto the food is the second physical cutting path.
@@ -469,6 +579,9 @@ func _gui_input(event: InputEvent) -> void:
 			accept_event()
 			return
 		if _grip_mode:
+			if _still_lifting(event.position):
+				accept_event()
+				return
 			var edge := _grip_motion(event.position)
 			if event.button_mask&MOUSE_BUTTON_MASK_LEFT:
 				if not _origin.is_finite() and BOARD_AREA.has_point(edge):
