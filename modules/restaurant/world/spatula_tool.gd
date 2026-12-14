@@ -40,12 +40,19 @@ const Bitmap = preload("res://scripts/rebuild/authored_bitmap.gd")
 const FACE_PATH := TruckArt.DIRECTORY + "spatula.webp"
 const TURNER_SHOULDER := .338
 const HANDLE_RISE := .40
+# Roll about the shaft and pitch along it are separate wrist motions.
+const STIR_ROLL := .78
+const STIR_PITCH := .43
+const SCOOP_ROLL := .32
+const SCOOP_PITCH := .19
+const LIFT_ROLL := 1.05
+const LIFT_PITCH := .69
 const COUNTER_ELEVATION := .65
 static var _metal_pick: Image
 var _pick_image: Image
 var stir_feedback := 0.0
-var _metal_pitch := .12
-var _metal_roll := .30
+var _metal_pitch := STIR_PITCH
+var _metal_roll := STIR_ROLL
 func cup_mouth()->Rect2:
 	return Rect2(57,546,126,158) if world.backdrop_context.get("food_truck",false) else CUP_MOUTH
 
@@ -216,7 +223,9 @@ static func paint_metal(target: CanvasItem, face: Texture2D, rect: Rect2, anchor
 		_paint_metal_section(target,face,rect,blade_face,wall,shadow,
 			Vector2(section.x,minf(section.y,TURNER_SHOULDER)),edge_light)
 	if section.y > TURNER_SHOULDER:
-		var shaft_shadow := Vector2(.065,.16)*maxf(0.0,sin(pitch+HANDLE_RISE)-sin(pitch))*scale_factor
+		# The blade stays close to the pan. The shadow separates along
+		# the raised handle, so the neck reads as a bend rather than a seam.
+		var shaft_shadow := Vector2(.16,.32)*maxf(0.0,sin(pitch+HANDLE_RISE)-sin(pitch))*scale_factor
 		_paint_metal_section(target,face,rect,handle,wall,shadow,
 			Vector2(maxf(section.x,TURNER_SHOULDER),section.y),edge_light*.94,shaft_shadow)
 	target.draw_set_transform(Vector2.ZERO)
@@ -252,7 +261,7 @@ func paint(target: Node2D) -> void :
 		# the raised handle without pitching its rigid collider through food.
 		var edge: Vector2 = blade.EDGE
 		var yaw := _working_yaw()
-		var pitch := _metal_pitch*.58
+		var pitch := _metal_pitch
 		var projection := turner_projection(yaw,pitch,_metal_roll,COUNTER_ELEVATION,1.0)
 		var anchor := edge-projection*edge
 		paint_metal(target,TruckArt.texture("spatula"),bounds,anchor,yaw,pitch,_metal_roll,COUNTER_ELEVATION,1.0)
@@ -262,7 +271,7 @@ func paint(target: Node2D) -> void :
 		target.draw_circle(Vector2(-25, 4), clampf(3.0 + sqrt(float(_residue.volume_ml)) * 1.6, 3.0, 10.0), Color("a75d3d").lerp(Color("d0965a"), float(_residue.get("mixedness", 0.0)) * 0.4))
 
 func _working_yaw() -> float:
-	return lerpf(.20,.09,smoothstep(.15,.53,_metal_pitch))
+	return lerpf(.20,.09,smoothstep(STIR_PITCH,LIFT_PITCH,_metal_pitch))
 
 func _input(event: InputEvent) -> void :
 	if event is InputEventKey and world.key_is(event,KEY_ESCAPE) and world.backdrop_context.get("host_handles_escape",false):return
@@ -316,8 +325,8 @@ func take(point:Vector2, follow_pointer:bool=false) -> void:
 	# sudden half-turn; the wheel turns the player's wrist explicitly.
 	if not resuming:
 		grip.target_angle = cooking_angle()
-		_metal_pitch = .15
-		_metal_roll = .26
+		_metal_pitch = STIR_PITCH
+		_metal_roll = STIR_ROLL
 	_offset = -grip.local_anchor
 	rigid.collision_layer = 1 | 512
 	rigid.collision_mask = 1 | 16 | 64 | 512
@@ -527,8 +536,12 @@ func _physics_process(_delta: float) -> void:
 	if kind == "black" and (active or releasing) and world.backdrop_context.get("food_truck", false):
 		var wrist := clampf(angle_difference(cooking_angle(), rotation), -.45, .52)
 		var lift := 1.0 if blade.carrying else smoothstep(35.0,240.0,-rigid.linear_velocity.y)*stir_feedback
-		_metal_pitch = move_toward(_metal_pitch,lerpf(.15,.53,lift),_delta*3.2)
-		_metal_roll = move_toward(_metal_roll,lerpf(.26,.66,lift)+wrist*.46,_delta*4.2)
+		var forward_motion := smoothstep(25.0,170.0,rigid.linear_velocity.dot(-Vector2.RIGHT.rotated(rotation)))
+		var scoop := forward_motion*stir_feedback
+		var pitch := lerpf(STIR_PITCH,SCOOP_PITCH,scoop)
+		var roll := lerpf(STIR_ROLL+wrist*.25,SCOOP_ROLL,scoop)
+		_metal_pitch = move_toward(_metal_pitch,lerpf(pitch,LIFT_PITCH,lift),_delta*5.2)
+		_metal_roll = move_toward(_metal_roll,lerpf(roll,LIFT_ROLL,lift),_delta*7.2)
 		queue_redraw()
 	_last_head = position
 	# Finish after checking the terminal segment, not before it.
