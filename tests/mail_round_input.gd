@@ -14,6 +14,51 @@ func tap_twice(point:Vector2)->void:
         if i==1:verify(node("OfferToResident").visible,"first quick tap lifts the letter")
     await settle(.22)
 
+func escape_during_drag(origin:Vector2,over:Vector2)->void:
+    var start:=root.get_final_transform()*origin
+    var end:=root.get_final_transform()*over
+    for step in 5:
+        var m:=InputEventMouseMotion.new()
+        m.position=start.lerp(end,step/4.0)
+        m.global_position=m.position
+        m.relative=(end-start)/4.0
+        if step>0:m.button_mask=MOUSE_BUTTON_MASK_LEFT
+        Input.parse_input_event(m)
+        await process_frame
+        if step==0:
+            var down:=InputEventMouseButton.new()
+            down.button_index=MOUSE_BUTTON_LEFT
+            down.position=start
+            down.global_position=start
+            down.pressed=true
+            Input.parse_input_event(down)
+            await process_frame
+    verify(root.gui_is_dragging(),"actual drag reached the resident before cancellation")
+    await key(KEY_ESCAPE)
+    var up:=InputEventMouseButton.new()
+    up.button_index=MOUSE_BUTTON_LEFT
+    up.position=end
+    up.global_position=end
+    up.pressed=false
+    Input.parse_input_event(up)
+    await settle(.42)
+
+func interrupt_flight(point:Vector2,close_button:Control)->void:
+    # Release over the addressee, then withdraw before the paper reaches them.
+    for down in [true,false]:
+        var e:=InputEventMouseButton.new()
+        e.button_index=MOUSE_BUTTON_LEFT
+        e.position=root.get_final_transform()*point
+        e.global_position=e.position
+        e.pressed=down
+        Input.parse_input_event(e)
+        await process_frame
+    await settle(.06)
+    verify(is_instance_valid(host.modal) and host.modal.get_meta("offering",false),"interruption falls inside the actual handoff")
+    if is_instance_valid(close_button):await click_at(close_button.get_global_rect().get_center())
+    else:await key(KEY_ESCAPE)
+    await settle(.35)
+
 func run()->void:
     root.unfocusable=true
     var english := "--english" in OS.get_cmdline_user_args()
@@ -131,6 +176,12 @@ func run()->void:
     verify((chef_label as Label).text==("Show to Xianyu" if english else "给咸鱼看"),"a witness sees the outside without promising a transfer")
     var point_on_label:=chef_label.get_global_rect().end-Vector2(22,22)
     verify(node("OfferToResident").get_global_rect().has_point(point_on_label),"the far side of the caption receives mail")
+    var before_asking:=FileAccess.get_file_as_bytes(j.path)
+    await interrupt_flight(point_on_label,node("ClosePresentEnvelope"))
+    verify(not is_instance_valid(host.modal) and node("ReadDialogue")==null,"closing mid-flight cannot start the reply")
+    verify(not j.work("offer").has("asked") and FileAccess.get_file_as_bytes(j.path)==before_asking,"closing mid-flight leaves no question in the save")
+    await click_at(chef_bubble.get_global_rect().get_center())
+    if not await click("PresentEnvelope"):quit(1);return
     if not evidence.is_empty():await shot("ask-chef")
     await click_at(point_on_label)
     await settle(.48)
@@ -249,6 +300,30 @@ func run()->void:
     await click("PresentEnvelope")
     verify(slip.is_visible_in_tree() and recalled.text==testimony and slip.get_global_rect()==reading_position and not node("OfferToResident").visible,"a second click restores the same place in the notes")
     verify(FileAccess.get_file_as_bytes(j.path)==saved_before,"putting down before offering records no attempt")
+    verify(envelope_button.accessibility_name==node("LetterAction").text,"the visible flyer and spoken pickup action agree")
+    var resident:Control=host.resident_portrait("周晓六")
+    var cheek:Vector2=resident.get_global_transform_with_canvas()*(resident.size*Vector2(.5,.29))
+    await click("PresentEnvelope")
+    var hover_face:=InputEventMouseMotion.new()
+    hover_face.position=root.get_final_transform()*cheek
+    hover_face.global_position=hover_face.position
+    Input.parse_input_event(hover_face)
+    await settle(.10)
+    print("FACE_HIT ",cheek," ",hand_target," ",root.gui_get_hovered_control())
+    verify(root.gui_get_hovered_control()==node("OfferToResident"),"Saturday's face and label accept the same letter")
+    await key(KEY_ESCAPE)
+    if not verify(is_instance_valid(slip) and slip.is_visible_in_tree() and recalled.text==testimony,"Esc restores the previously open comparison"):quit(1);return
+    verify(root.gui_get_focus_owner()==envelope_button and not node("OfferToResident").visible,"the next Enter picks the flyer back up")
+    await key(KEY_ENTER)
+    await interrupt_flight(hand_target.get_center(),null)
+    if not verify(is_instance_valid(slip) and slip.is_visible_in_tree() and recalled.text==testimony and not node("OfferToResident").visible,"a mid-flight withdrawal restores the same notes"):quit(1);return
+    var restored_face:Control=envelope_button.get_node("Face")
+    verify(restored_face.scale==Vector2.ONE and is_zero_approx(restored_face.rotation) and node("LetterAction").is_visible_in_tree(),"the original can be picked up again at full size")
+    verify(FileAccess.get_file_as_bytes(j.path)==saved_before and j.work("offer").get("asked","")=="咸鱼","cancel does not replace the previous witness")
+    if not evidence.is_empty():await shot("withdrawn")
+    await escape_during_drag(held_at,hand_target.get_center())
+    if not verify(not root.gui_is_dragging() and is_instance_valid(slip) and slip.is_visible_in_tree() and recalled.text==testimony,"release over the resident after Esc does not give them the letter"):quit(1);return
+    verify(FileAccess.get_file_as_bytes(j.path)==saved_before and node("ReadDialogue")==null,"a cancelled drag leaves no reply or disk changes")
     await tap_twice(held_at)
     var returned_face:=envelope_button.get_node("Face") as Control
     verify(not node("OfferToResident").visible and returned_face.position.y>=-5.0 and is_zero_approx(returned_face.rotation),"rapid cancellation stops the lift")
@@ -257,12 +332,13 @@ func run()->void:
     verify(slip.is_visible_in_tree() and recalled.is_visible_in_tree() and recalled.text==testimony,"a missed drop brings back the comparison")
     verify(not node("OfferToResident").visible and j.token()=="offer:1" and FileAccess.get_file_as_bytes(j.path)==saved_before,"putting the envelope down in the street does not sign or save a delivery")
     if english:
-        envelope_button.grab_focus();await key(KEY_ENTER)
+        verify(root.gui_get_focus_owner()==envelope_button,"the failed drop leaves the keyboard on the letter")
+        await key(KEY_ENTER)
         verify(not slip.is_visible_in_tree() and not node("ReadCarriedObservations").is_visible_in_tree(),"notes leave the receiving area clear")
         verify(node("OfferToResident").visible and root.gui_get_focus_owner()==node("OfferToResident"),"the resident is reachable by keyboard while holding the original")
         await key(KEY_ENTER)
     else:
-        await slide_on_desk(held_at,hand_label.get_global_rect().position+Vector2(20,28))
+        await slide_on_desk(held_at,cheek)
     await settle(.20) # Allow the receiving animation to hand control to the resident.
     verify(node("TalkPrompt")==null and node("ReadDialogue")!=null and j.token()=="offer:1","physically offering the item starts the receiving resident's reply")
     for page in 64:

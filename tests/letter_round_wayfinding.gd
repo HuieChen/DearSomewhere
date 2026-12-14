@@ -30,6 +30,14 @@ func run()->void:
     host._post_office_room(0)
     await wait_ready()
     verify(host.view=="post_office_room" and is_instance_valid(node("PostOfficeInterior")),"map comparisons start in the post office")
+    if "--chess-handoff-only" in OS.get_cmdline_user_args():
+        await chess_handoff(english)
+        print("LETTER_CHESS ",checks," checks / ",errors.size()," failures")
+        host.sound.shutdown()
+        host.queue_free()
+        await process_frame
+        quit(0 if errors.is_empty() else 1)
+        return
     var fresh:Dictionary=j.state.duplicate(true)
     var routes:Array[String]=[]
     for event:Dictionary in j.catalog.events:
@@ -75,6 +83,7 @@ func run()->void:
             host.campaign._present_letter(j.current_step(),person)
             await settle(.25)
             verify(not node("CarriedObservationSlip").visible,"no automatic reading on approach "+j.token())
+            verify(root.gui_get_focus_owner()==node("PresentEnvelope"),"the current letter has initial focus "+j.token())
             await click("ReadCarriedObservations")
             var first_line:=node("FieldObservation") as Label
             var second_line:=node("FieldComparison") as Label
@@ -102,11 +111,29 @@ func run()->void:
             verify(field_paper.get_global_rect()==note_bounds,"paging keeps the same paper bounds "+j.token())
             await click("PresentEnvelope")
             var caption:=node("ReceiveLabel") as Label
+            if j.token()=="music_home:2":
+                verify(caption.text==("Show to Siri" if english else "给 Siri 看"),"the music card goes to the same Siri as at market")
             verify(node("OfferToResident").get_global_rect().encloses(caption.get_global_rect()) and Rect2(0,0,1600,900).encloses(caption.get_global_rect()),"tap or drop on the whole label "+j.token())
             var ink_width:=caption.get_theme_font("font").get_string_size(caption.text,HORIZONTAL_ALIGNMENT_LEFT,-1,caption.get_theme_font_size("font_size")).x
             verify(ink_width<=caption.size.x-12,"name is not truncated "+j.token())
-            await click("PresentEnvelope")
-            verify(field_paper.is_visible_in_tree() and not node("OfferToResident").visible,"put down restores the paper "+j.token())
+            var page_before:int=node("FieldNotes").page
+            if routes.size()%2==0:
+                await key(KEY_ESCAPE)
+            else:
+                var cancel:=InputEventMouseButton.new()
+                cancel.position=root.get_final_transform()*Vector2(800,781)
+                cancel.global_position=cancel.position
+                cancel.button_index=MOUSE_BUTTON_RIGHT
+                cancel.pressed=true
+                Input.parse_input_event(cancel)
+                await process_frame
+                cancel=cancel.duplicate() as InputEventMouseButton
+                cancel.pressed=false
+                Input.parse_input_event(cancel)
+                await settle(.15)
+            if not verify(is_instance_valid(field_paper) and field_paper.is_visible_in_tree() and not node("OfferToResident").visible,"put down restores the paper "+j.token()):quit(1);return
+            verify(node("FieldNotes").page==page_before and root.gui_get_focus_owner()==node("PresentEnvelope"),"same page and focus after withdrawal "+j.token())
+            verify((node("LetterAction") as Label).text==node("PresentEnvelope").accessibility_name,"visible and accessible action agree "+j.token())
             await click("ClosePresentEnvelope")
             await settle(.25)
             verify(not is_instance_valid(host.modal) and FileAccess.get_file_as_bytes(j.path)==before_read,"close without asking or signing "+j.token())
@@ -124,6 +151,13 @@ func run()->void:
             verify(host.campaign._presentation_sources()==host.campaign.carried_observations(event.id),"no discarded excerpt or unconfirmed tip "+j.token())
             if event.id!="blank":verify(host.campaign._referral_words(j.token(),"Maya")!=hint,"second stop does not repeat the first "+j.token())
     verify(routes.size()==host.campaign.ROUND_LEADS.size(),"every authored lead belongs to a playable presentation")
+    if "--handoffs-only" in OS.get_cmdline_user_args():
+        print("LETTER_HANDOFFS ",checks," checks / ",errors.size()," failures")
+        host.sound.shutdown()
+        host.queue_free()
+        await process_frame
+        quit(0 if errors.is_empty() else 1)
+        return
     j.state=fresh.duplicate(true)
     j.state.day=3
     j.state.selected="blank"
@@ -484,28 +518,60 @@ func run()->void:
         news[key_id]=true
         j.state.heard_town_news=news
         verify(host.campaign._resident_after_work(actor).is_empty(),"a finished conversation retires "+actor)
-    j.state.day=5
-    j.state.selected="music_home"
-    j.state.events.dog_gift.done=true
-    j.state.events.music_home.collected=true
-    j.state.events.music_home.step=2
-    host.core.state.location="chess_stall"
-    host._world("chess_stall")
-    host.walker.foot.x=host.campaign._anchor("chess_stall")
-    await settle(.7)
-    if not verify(host.campaign.at("chess_stall") and is_instance_valid(host.campaign.supplied_actor),"the actual chess street and raccoon have loaded"):quit(1);return
-    host.campaign.open_current()
-    await settle(.4)
-    var cover:=node("Authored_music_folded")
-    if not verify(cover!=null and node("LetterAction")!=null and j.token()=="music_home:2","card beside the raccoon"):quit(1);return
-    verify(cover.size.y>=370 and (node("LetterAction") as Label).text==("Pick up the card" if english else "拿起贺卡"),"portrait card stays large with its own label")
-    await shot("chess-card")
-    await click("PresentEnvelope")
-    await shot("chess-held")
-    await key(KEY_ESCAPE)
-    verify(not is_instance_valid(host.modal) and j.token()=="music_home:2","putting the card away cannot sign for the raccoon")
+    await chess_handoff(english)
     print("LETTER_WAYFINDING ",checks," checks / ",errors.size()," failures")
     host.sound.shutdown()
     host.queue_free()
     await process_frame
     quit(0 if errors.is_empty() else 1)
+
+func chess_handoff(english:bool)->void:
+    var j=host.campaign.journey
+    j.state.day=5
+    j.state.selected="music_home"
+    j.state.events.dog_gift.done=true
+    j.state.events.music_home.collected=true
+    j.state.events.music_home.step=2
+    # The same letter can be offered before or during Arthur's visit. Test
+    # the live street, not the post-office layout fixture above.
+    for minute:int in [600,860]:
+        var with_arthur:=minute==860
+        var view:="-arthur" if with_arthur else ""
+        host.core.state.minute=minute
+        j.state.minute=minute
+        host.core.state.location="chess_stall"
+        host._world("chess_stall")
+        host.walker.foot.x=host.campaign._anchor("chess_stall")
+        await settle(.7)
+        if not verify(host.campaign.at("chess_stall") and is_instance_valid(host.campaign.supplied_actor),"the actual chess street and raccoon have loaded"):return
+        var visitor=node("ChessVisitor")
+        var on_ground:=node("RaccoonAtChess")
+        if not verify(is_instance_valid(visitor) and is_instance_valid(on_ground),"both layers available to inspect"):return
+        var in_arms:bool=visitor.guest=="resident" and visitor.figure.is_visible_in_tree()
+        verify(in_arms==with_arthur and in_arms!=on_ground.is_visible_in_tree(),"only one visible Siri on arrival "+str(minute))
+        var target:Control=host.campaign.target
+        if not verify(is_instance_valid(target),"Siri has a live hit area"):return
+        var contact:=target.get_global_transform_with_canvas()*(target.size*.5)
+        await shot("chess-arrival"+view)
+        host.campaign.open_current()
+        await settle(.4)
+        var cover:=node("Authored_music_folded")
+        if not verify(cover!=null and node("LetterAction")!=null and j.token()=="music_home:2","card beside the raccoon"):return
+        verify(cover.size.y>=370 and (node("LetterAction") as Label).text==("Pick up the card" if english else "拿起贺卡"),"portrait card stays large with its own label")
+        await shot("chess-card"+view)
+        await click("PresentEnvelope")
+        var recipient:=node("OfferToResident")
+        if not verify(is_instance_valid(recipient) and recipient.is_visible_in_tree(),"receiving mark is visible"):return
+        var motion:=InputEventMouseMotion.new()
+        motion.position=root.get_final_transform()*contact
+        motion.global_position=motion.position
+        Input.parse_input_event(motion)
+        await settle(.15)
+        print("CHESS_HIT ",minute," ",visitor.guest," ",contact," ",root.gui_get_hovered_control())
+        verify(root.gui_get_hovered_control()==recipient,"hit directly on the raccoon "+str(minute))
+        verify(recipient.accessibility_name==("Show to Siri" if english else "给 Siri 看"),"same identity at the chess corner")
+        verify(on_ground.is_visible_in_tree()!=with_arthur and visitor.figure.is_visible_in_tree(),"no second animal during the offer")
+        await shot("chess-held"+view)
+        await key(KEY_ESCAPE)
+        verify(not is_instance_valid(host.modal) and j.token()=="music_home:2","putting the card away cannot sign for the raccoon")
+        verify(on_ground.is_visible_in_tree()!=with_arthur and visitor.figure.is_visible_in_tree(),"original actor restored after cancellation")

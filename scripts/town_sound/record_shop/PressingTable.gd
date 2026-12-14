@@ -11,6 +11,8 @@ var seed_value := 23817
 var step := 0
 var locked := false
 var dragging := false
+var returning:=false
+var _return_motion:Tween
 var drag_position := Vector2.ZERO
 var drag_offset := Vector2.ZERO
 var action_origin := Vector2.ZERO
@@ -42,6 +44,7 @@ var assisted := false
 var helper: Button
 var lever_start := Vector2.ZERO
 var lever_pull := 0.0
+var cover_caption:Label
 var cover_sources: HBoxContainer
 var pending_photo: Image
 var photo_preview: TextureRect
@@ -53,7 +56,8 @@ var guided_step := -1
 var guide_age := 0.0
 const PRINT_BUTTON := Rect2(550,515,52,52)
 const LEVER := Rect2(765,480,95,240)
-const COVER_VIEW := Rect2(50,350,480,270)
+const LEVER_PIVOT:=Vector2(744,647)
+const COVER_VIEW := Rect2(170,310,720,405)
 const Artwork=preload("res://scripts/town_sound/record_shop/PackagingArtwork.gd")
 
 func _ready() -> void:
@@ -63,6 +67,8 @@ func _ready() -> void:
 	mouse_entered.connect(func():pointer_over=true;queue_redraw())
 	mouse_exited.connect(func():pointer_over=false;queue_redraw())
 	custom_minimum_size = Vector2(1000, 720)
+	focus_mode=FOCUS_ALL
+	get_window().focus_exited.connect(cancel_gesture)
 	library.root_path = room.studio.library.root_path
 	serial = library.list_records().size() + 1
 	instructions = room.studio.label("", 23)
@@ -73,28 +79,32 @@ func _ready() -> void:
 	instructions.add_theme_constant_override("shadow_offset_y",2)
 	Paper.place(instructions,self,Rect2(74,253,730,57))
 	title_input = LineEdit.new()
-	title_input.placeholder_text = room.studio.word("TITLE / 唱片标题")
+	title_input.placeholder_text = room.studio.t("唱片标题","Record title")
 	title_input.max_length = 60
 	title_input.position=Vector2(170,456); title_input.size=Vector2(660,48); add_child(title_input)
 	artist_input = LineEdit.new()
-	artist_input.placeholder_text = room.studio.word("ARTIST / 作者")
+	artist_input.placeholder_text = room.studio.t("作者","Artist")
 	artist_input.max_length = 40
 	artist_input.position=Vector2(170,525); artist_input.size=Vector2(660,48); add_child(artist_input)
 	note_input = LineEdit.new()
-	note_input.placeholder_text = room.studio.word("ONE LINE NOTE / 一句话，留空也可以")
+	note_input.placeholder_text = room.studio.t("留句话，也可以空着","A note, if you like")
 	note_input.max_length = 160
 	note_input.position=Vector2(170,594); note_input.size=Vector2(660,48); add_child(note_input)
 
 	cover_sources = HBoxContainer.new()
-	Paper.place(cover_sources,self,Rect2(50,695,700,52))
-	cover_sources.add_child(room.studio.button("选择程序画面", func() -> void:
+	Paper.place(cover_sources,self,Rect2(170,785,720,52))
+	cover_sources.add_child(room.studio.button(room.studio.t("声音画面","Sound image"), func() -> void:
 		pending_photo = null
 		cover_source = "visual"
 		source_photo_id = ""
 		photo_preview.hide()
 		cover_container.show()
-		next_button.text = room.studio.word("暂停并使用当前帧")))
-	cover_sources.add_child(room.studio.button("从本地相册选封面", select_photo_cover))
+		next_button.text = room.studio.t("印下这一刻","Print this moment")))
+	cover_sources.add_child(room.studio.button(room.studio.t("选择照片","Choose a photo"),select_photo_cover))
+	cover_sources.add_theme_constant_override("separation",16)
+	cover_sources.get_child(0).name="UseSoundCover"
+	cover_sources.get_child(1).name="ChoosePhotoCover"
+	for choice:Control in cover_sources.get_children():choice.custom_minimum_size=Vector2(252,48)
 	cover_sources.hide()
 	next_button = room.studio.button("写好了，挑封面 ▶", advance)
 	next_button.position=Vector2(170,676); next_button.size=Vector2(350,46); add_child(next_button)
@@ -107,59 +117,73 @@ func _ready() -> void:
 	helper.text=room.studio.t("操作帮助","Controls")
 	helper.position=Vector2(1170,235); helper.size=Vector2(310,46); helper.hide(); add_child(helper)
 	cover_container = SubViewportContainer.new()
-	cover_container.position = Vector2(50, 350)
-	cover_container.size = Vector2(480, 270)
+	cover_container.position = COVER_VIEW.position
+	cover_container.size = COVER_VIEW.size
 	cover_container.stretch = true
 	cover_container.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(cover_container)
 	cover_viewport = SubViewport.new()
-	cover_viewport.size = Vector2i(480, 270)
+	cover_viewport.size = Vector2i(COVER_VIEW.size)
 	cover_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	cover_container.add_child(cover_viewport)
 	preview = VisualCanvas.new()
-	preview.size = Vector2(480, 270)
+	preview.size = COVER_VIEW.size
 	preview.configure(audio, model.prompt, seed_value)
 	preview.model=model
 	preview.profile=profile.duplicate(true)
 	cover_viewport.add_child(preview)
 	cover_container.hide()
 	photo_preview = TextureRect.new()
-	photo_preview.position = Vector2(50, 350)
-	photo_preview.size = Vector2(480, 270)
+	photo_preview.position = COVER_VIEW.position
+	photo_preview.size = COVER_VIEW.size
 	photo_preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	photo_preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	photo_preview.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(photo_preview)
 	photo_preview.hide()
 	crop_slider = HSlider.new()
-	crop_slider.position = Vector2(50, 630)
-	crop_slider.size = Vector2(480, 30)
+	crop_slider.position = Vector2(COVER_VIEW.position.x,COVER_VIEW.end.y+12)
+	crop_slider.size = Vector2(COVER_VIEW.size.x,30)
+	crop_slider.step=.01
 	crop_slider.min_value = 0
 	crop_slider.max_value = 1
 	crop_slider.value = 0.5
-	crop_slider.tooltip_text = room.studio.word("封面裁切：左右移动取景")
+	crop_slider.tooltip_text = room.studio.t("移动封面取景","Move the cover crop")
 	add_child(crop_slider)
 	crop_slider.hide()
 	crop_overlay = Control.new()
-	crop_overlay.position = Vector2(50, 350)
-	crop_overlay.size = Vector2(480, 270)
+	crop_overlay.position = COVER_VIEW.position
+	crop_overlay.size = COVER_VIEW.size
 	crop_overlay.mouse_filter = MOUSE_FILTER_IGNORE
 	crop_overlay.draw.connect(func() -> void:
-		if step == 1:
-			var start_x := crop_slider.value * 210.0
-			var shade := Color(.17,.12,.15,.36)
-			crop_overlay.draw_rect(Rect2(0,0,start_x,270),shade)
-			crop_overlay.draw_rect(Rect2(start_x+270,0,210-start_x,270),shade))
+		if step!=1:return
+		var source_size:=pending_photo.get_size() if pending_photo!=null else Vector2i(COVER_VIEW.size)
+		var fit_scale:=minf(COVER_VIEW.size.x/source_size.x,COVER_VIEW.size.y/source_size.y)
+		var origin:=(COVER_VIEW.size-Vector2(source_size)*fit_scale)*.5
+		var region:=Rect2(_cover_region(source_size))
+		var selected:=Rect2(origin+region.position*fit_scale,region.size*fit_scale)
+		var shade:=Color(.17,.12,.15,.36)
+		for part in [Rect2(0,0,COVER_VIEW.size.x,selected.position.y),Rect2(0,selected.end.y,COVER_VIEW.size.x,COVER_VIEW.size.y-selected.end.y),Rect2(0,selected.position.y,selected.position.x,selected.size.y),Rect2(selected.end.x,selected.position.y,COVER_VIEW.size.x-selected.end.x,selected.size.y)]:
+			crop_overlay.draw_rect(part,shade)
+		crop_overlay.draw_rect(selected,Color("eee4cc"),false,1.5))
 	add_child(crop_overlay)
+	cover_caption=room.studio.label("",28)
+	Paper.contain_caption(cover_caption,3)
+	Paper.place(cover_caption,self,Rect2(950,385,480,142))
+	cover_caption.hide()
 	crop_slider.value_changed.connect(func(_value: float) -> void: crop_overlay.queue_redraw())
 	sound = AudioStreamPlayer.new()
 	sound.bus = "SolmereFoley" if AudioServer.get_bus_index("SolmereFoley") >= 0 else ("SoundEffects" if AudioServer.get_bus_index("SoundEffects") >= 0 else "Master")
 	sound.volume_db = -12.0
 	add_child(sound)
+	title_input.text_submitted.connect(func(_text:String):artist_input.grab_focus())
+	artist_input.text_submitted.connect(func(_text:String):note_input.grab_focus())
+	note_input.text_submitted.connect(func(_text:String):next_button.grab_focus())
+	title_input.grab_focus()
 	queue_redraw()
 
 func advance() -> void:
-	if locked: return
+	if locked or returning:return
 	if step == 0:
 		title_input.text = title_input.text.strip_edges()
 		artist_input.text = artist_input.text.strip_edges()
@@ -174,18 +198,20 @@ func advance() -> void:
 		note_input.hide()
 
 		step = 1
-		next_button.position=Vector2(620,584)
+		next_button.position=Vector2(950,565)
+		next_button.size=Vector2(460,52)
+		cover_caption.text=title_input.text+"\n"+artist_input.text
+		cover_caption.show()
 		cover_sources.show()
 		crop_overlay.queue_redraw()
 		cover_container.show()
 		crop_slider.show()
-		next_button.text = room.studio.word("暂停并使用当前帧")
+		next_button.text = room.studio.t("印下这一刻","Print this moment")
 	elif step == 1:
 		locked = true
 		await RenderingServer.frame_post_draw
 		var frame: Image = pending_photo if pending_photo != null else cover_viewport.get_texture().get_image()
-		var edge := mini(frame.get_width(), frame.get_height())
-		cover = frame.get_region(Rect2i(int((frame.get_width() - edge) * crop_slider.value), 0, edge, edge))
+		cover = frame.get_region(_cover_region(frame.get_size()))
 		cover.resize(512, 512)
 		cover = await preload("res://scripts/town_sound/record_shop/AlbumCover.gd").bake(self,cover,title_input.text,artist_input.text,serial)
 		texture = ImageTexture.create_from_image(cover)
@@ -194,11 +220,12 @@ func advance() -> void:
 		cover_sources.hide()
 		crop_slider.hide()
 		crop_overlay.hide()
+		cover_caption.hide()
 		locked = false
 		step = 2
 		next_button.position=Vector2(1170,290); next_button.size=Vector2(310,46)
 		next_button.text = room.studio.word("辅助：打印封面纸套")
-		next_button.hide(); helper.show()
+		next_button.hide(); helper.show();grab_focus()
 	elif step >= 2 and step <= 10:
 		await complete_action()
 	elif step == 11:
@@ -207,7 +234,7 @@ func advance() -> void:
 	queue_redraw()
 
 func complete_action() -> void:
-	if locked: return
+	if locked or returning:return
 	locked = true
 	action_origin=drag_position if dropped else source_rect().get_center()
 	dropped=false
@@ -216,7 +243,7 @@ func complete_action() -> void:
 	play_feedback()
 	next_button.disabled = true
 	if step < 10:
-		var duration := 4.5 if step == 4 else (2.2 if step in [2,5,6,7] else 1.2)
+		var duration := 2.8 if step == 4 else (1.0 if step in [2,5,6,7] else .65)
 		var motion := create_tween()
 		motion.tween_property(self, "progress", 1.0, duration).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 		await motion.finished
@@ -252,7 +279,7 @@ func complete_action() -> void:
 			room.studio.emit_signal("keepsake_action","Make","pressed_record")
 		instructions.text = ""
 		var tween := create_tween()
-		tween.tween_property(self, "progress", 1.0, 3.5).set_trans(Tween.TRANS_CUBIC)
+		tween.tween_property(self, "progress", 1.0, 1.6).set_trans(Tween.TRANS_CUBIC)
 		await tween.finished
 	step += 1
 	locked = false
@@ -283,6 +310,7 @@ func use_photo_cover(image: Image, metadata: Dictionary) -> void:
 	cover_container.hide()
 	photo_preview.show()
 	next_button.text = room.studio.word("使用这张照片的当前取景")
+	crop_overlay.queue_redraw()
 	instructions.text = step_hint()
 
 func _process(delta: float) -> void:
@@ -303,12 +331,12 @@ func _process(delta: float) -> void:
 		cover_time = fposmod(cover_time + delta, audio.get_length())
 		preview.time = cover_time
 		preview.queue_redraw()
-	if locked: queue_redraw()
+	if locked or returning: queue_redraw()
 
 func step_hint()->String:
 	if not assisted:return ""
-	const ZH:=["给这张唱片起个名字。","选好取景，再点画面。","按下打印机的绿键。","把纸标签放到圆心。","往下拉红把手，按住片刻。","拿住唱片边缘，滑进纸袋。","把纸内袋滑进封套右侧。","从上方把封套放进保护袋。","把透明翻盖向下折。","把编号贴在右下角。","把唱片放到柜台托盘。","点唱片脊背，拿近看看。"]
-	const EN:=["Give the record a name.","Frame the cover, then click the image.","Press the green printer button.","Set the paper label over the centre.","Pull the red lever down and hold briefly.","Hold the rim and slide the record into the sleeve.","Slide the inner sleeve in from the right.","Slip the jacket into the clear sleeve from above.","Fold the clear flap down.","Put the number on the lower-right corner.","Set the record on the counter tray.","Click the spine to look at your record."]
+	const ZH:=["给这张唱片起个名字。","选好取景，再点画面。","按下打印机的绿键。","把纸标签放到圆心。","往下拉把手，按住片刻。","拿住唱片边缘，滑进纸袋。","把纸内袋滑进封套右侧。","从上方把封套放进保护袋。","把透明翻盖向下折。","把编号贴在右下角。","把唱片放到柜台托盘。","点唱片脊背，拿近看看。"]
+	const EN:=["Give the record a name.","Frame the cover, then click the image.","Press the green printer button.","Set the paper label over the centre.","Pull the lever down and hold briefly.","Hold the rim and slide the record into the sleeve.","Slide the inner sleeve in from the right.","Slip the jacket into the clear sleeve from above.","Fold the clear flap down.","Put the number on the lower-right corner.","Set the record on the counter tray.","Click the spine to look at your record."]
 	return room.studio.t(ZH[step],EN[step])
 
 func _grab_area()->Rect2:
@@ -316,12 +344,12 @@ func _grab_area()->Rect2:
 		0:return Rect2()
 		1:return COVER_VIEW
 		2:return PRINT_BUTTON
-		4:return LEVER
+		4:return Rect2(lever_knob()-Vector2(34,34),Vector2(68,68))
 		11:return Artwork.shelf_hit_rect()
 	return source_rect()
 
 func _can_grab(at:Vector2)->bool:
-	if locked or not _grab_area().has_point(at):return false
+	if locked or returning or not _grab_area().has_point(at):return false
 	if step!=5:return true
 	var radius:=at.distance_to(source_rect().get_center())
 	return radius<=37.0 or (radius>=94.0 and radius<=113.0)
@@ -333,12 +361,10 @@ func _draw_guidance()->void:
 		var opening:=target_rect()
 		light.draw_local_light(self,opening,1.0 if opening.has_point(drag_position) else .55)
 		return
-	var hover:=pointer_over and _can_grab(get_local_mouse_position())
+	var hover:=(pointer_over and _can_grab(get_local_mouse_position())) or has_focus()
 	var strength:=1.0 if hover or holding else .85*(1.0-smoothstep(.42,1.65,guide_age))
 	if strength<.01:return
 	var area:=_grab_area()
-	if step==4:
-		area=Rect2(Vector2(776,476+lever_pull),Vector2(74,74))
 	light.draw_local_light(self,area,strength)
 
 func play_feedback() -> void:
@@ -405,14 +431,16 @@ func _gui_input(event: InputEvent) -> void:
 		inspecting_record=not inspecting_record; queue_redraw(); accept_event(); return
 	if step==1 and not locked and event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT and COVER_VIEW.has_point(event.position):
 		advance(); accept_event(); return
-	if locked or step<2 or step>10: return
+	if locked or returning or step<2 or step>10: return
 	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
 		if step==2 and event.pressed and PRINT_BUTTON.has_point(event.position):
 			complete_action(); accept_event(); return
 		if step==4:
-			holding=event.pressed and LEVER.has_point(event.position)
-			lever_start=event.position; lever_pull=0; hold_seconds=0
-			queue_redraw(); accept_event(); return
+			holding=event.pressed and _grab_area().has_point(event.position)
+			lever_start=event.position
+			hold_seconds=0
+			if not event.pressed:_return_lever()
+			queue_redraw();accept_event();return
 		if event.pressed and source_rect().has_point(event.position):
 			# Keep the exact grab offset; grabbing the rim never snaps the disc center to the cursor.
 			if not _can_grab(event.position):
@@ -425,10 +453,11 @@ func _gui_input(event: InputEvent) -> void:
 			dragging=false
 			if target_rect().has_point(drag_position):
 				dropped=true; complete_action()
-			else: instructions.text=step_hint()
+			else:_return_object()
 			queue_redraw(); accept_event()
 	elif event is InputEventMouseMotion and holding and step==4:
-		lever_pull=clampf(event.position.y-lever_start.y,0,150)
+		var angle:float=-1.1+(event.position-LEVER_PIVOT).angle()-(lever_start-LEVER_PIVOT).angle()
+		lever_pull=clampf(inverse_lerp(-1.1,.18,angle)*150,0,150)
 		if lever_pull<100: hold_seconds=0
 		queue_redraw(); accept_event()
 	elif event is InputEventMouseMotion and dragging:
@@ -437,3 +466,44 @@ func _gui_input(event: InputEvent) -> void:
 func _draw() -> void:
 	Artwork.paint(self)
 	_draw_guidance()
+
+func _return_object()->void:
+	if _return_motion:_return_motion.kill()
+	returning=true
+	_return_motion=create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_return_motion.tween_property(self,"drag_position",source_rect().get_center(),.22)
+	_return_motion.tween_callback(func():returning=false;queue_redraw())
+	instructions.text=step_hint()
+
+func cancel_gesture()->void:
+	if dragging:
+		dragging=false
+		_return_object()
+	holding=false
+	hold_seconds=0.0
+	if step==4 and lever_pull>0:_return_lever()
+	else:lever_pull=0.0
+	queue_redraw()
+
+func _unhandled_key_input(event:InputEvent)->void:
+	if not event is InputEventKey or not event.pressed or event.echo or locked:return
+	if event.keycode==KEY_ESCAPE and (dragging or holding or returning):
+		cancel_gesture();get_viewport().set_input_as_handled()
+	elif has_focus() and event.keycode in [KEY_ENTER,KEY_SPACE] and step>=2 and step<=10:
+		complete_action();get_viewport().set_input_as_handled()
+
+func _cover_region(dimensions:Vector2i)->Rect2i:
+	var edge:=mini(dimensions.x,dimensions.y)
+	return Rect2i(Vector2i(roundi((dimensions.x-edge)*crop_slider.value),roundi((dimensions.y-edge)*crop_slider.value)),Vector2i(edge,edge))
+
+func lever_knob()->Vector2:
+	var amount:=clampf(lever_pull/150.0,0,1)
+	if locked:amount=lerpf(amount,1.0,smoothstep(0,.2,progress))
+	return LEVER_PIVOT+Vector2.from_angle(lerpf(-1.1,.18,amount))*150.0
+
+func _return_lever()->void:
+	if _return_motion:_return_motion.kill()
+	returning=true
+	_return_motion=create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_return_motion.tween_property(self,"lever_pull",0.0,.18)
+	_return_motion.tween_callback(func():returning=false;queue_redraw())

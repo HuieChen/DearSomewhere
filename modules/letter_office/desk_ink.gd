@@ -90,14 +90,6 @@ static func _motif(c:CanvasItem,kind:String)->void:
 		"Train":_train(c)
 		_:_light(c)
 
-static func roundel(c:CanvasItem,at:Vector2,kind:String,factor:=1.0)->void:
-	c.draw_set_transform(at,-.10,Vector2.ONE*factor)
-	c.draw_circle(Vector2.ZERO,45,Color("f1dfb880"),true,-1,true)
-	c.draw_arc(Vector2.ZERO,46,0,TAU,64,SEA,1.8,true)
-	c.draw_arc(Vector2.ZERO,41,.42,2.78,32,SEA,1.3,true)
-	c.draw_arc(Vector2.ZERO,41,3.47,5.86,32,SEA,1.3,true)
-	_motif(c,kind)
-	c.draw_set_transform(Vector2.ZERO)
 
 static func postage(c:CanvasItem,at:Vector2,kind:String,factor:float)->void:
 	c.draw_set_transform(at,0,Vector2.ONE*factor)
@@ -113,16 +105,8 @@ static func postage(c:CanvasItem,at:Vector2,kind:String,factor:float)->void:
 	c.draw_set_transform(Vector2.ZERO)
 
 static func letterhead(c:Control,who:String)->void:
-	var rule:=Color("b79464")
-	c.draw_line(Vector2(49,89),Vector2(465,89),rule,1.3,true)
-	c.draw_line(Vector2(49,89),Vector2(109,89),RED,3,true)
-	c.draw_line(Vector2(49,438),Vector2(591,438),Color("b794648c"),1.2,true)
-	roundel(c,Vector2(548,56),who,.80)
-	c.draw_line(Vector2(42,17),Vector2(598,17),Color("fff4db88"),1.0,true)
-
-static func guide(c:Control,current:int)->void:
-	var brass:=Color("ebc385")
-	for i in 3:
-		var at:=Vector2(40+i*365,27)
-		if i>0:c.draw_line(at+Vector2(-34,-10),at+Vector2(-34,43),Color("ecc98861"),1.3,true)
-		c.draw_circle(at,17,brass if current==i else Color("f3ddaeab"),current==i,-1 if current==i else 1.5,true)
+	c.draw_line(Vector2(49,89),Vector2(589,89),Color("a3835855"),1.0,true)
+	if who in ["Mara","Theo","June"]:
+		c.draw_set_transform(Vector2(555,54),-.08,Vector2.ONE*.76)
+		_motif(c,who)
+		c.draw_set_transform(Vector2.ZERO)

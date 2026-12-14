@@ -48,6 +48,7 @@ func open(kind: String, locale: String, day: int, round_complete := false, postm
 		desk = preload("res://scripts/town_sound/record_shop/postal_studio.gd").new()
 		desk.locale = locale
 		desk.day = day
+		if is_instance_valid(get_parent()):desk.sound_feedback=get_parent().get("sound")
 		desk.set_meta("round_complete",round_complete)
 		room_view.add_child(desk)
 	exit_button = preload("res://scripts/ui/paper_ui.gd").tool_close(self,Vector2(1516,14),request_close)
