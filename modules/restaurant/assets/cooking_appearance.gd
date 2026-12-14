@@ -69,5 +69,6 @@ static func juice_amount(definition: Dictionary, thermal: Dictionary) -> float:
 	var cooked := float(thermal.get("cooked", 0.0))
 	var film := smoothstep(.12, .57, softened) * smoothstep(.06, .75, cooked) * water
 	if id in ["carrot", "potato", "lotus_root", "pumpkin"]: film *= .54
-	var pulp := float(thermal.get("liquid_kg", 0.0))/initial if id == "tomato" else 0.0
+	var pulp := float(thermal.get("liquid_kg", 0.0))/initial if thermal.get("phase","") == "puree" else 0.0
+	film = maxf(film, smoothstep(0,.02,float(thermal.get("beads_kg",0.0))/initial))
 	return clampf(film + pulp, 0.0, 1.0)

@@ -31,7 +31,8 @@ static func thermal_valid(s: Variant) -> bool:
 		if not number(s.get(key),0,1): return false
 	for key in ["initial_kg","water_kg","evaporated_kg","converted_kg","liquid_kg","phase_exported_kg","absorbed_water_kg","evap_rate","dose","stir_work"]:
 		if not number(s.get(key),0,100000): return false
-	if s.has("residue_exported_kg") and not number(s.residue_exported_kg,0,100000): return false
+	for key in ["residue_exported_kg","beads_kg","released_kg","tender_time"]:
+		if s.has(key) and not number(s[key],0,100000): return false
 	return s.get("phase") in ["","fat","cheese","chocolate","cream","puree"]
 
 static func coating_valid(s: Variant) -> bool:

@@ -1,6 +1,7 @@
 extends Node2D
 ## One fixed-step state owner for contact heating, phase change and coating exchange.
 const Thermal = preload("res://modules/restaurant/domain/food_thermal.gd")
+const Behavior = preload("res://modules/restaurant/domain/ingredient_behavior.gd")
 const Sauce = preload("res://modules/restaurant/domain/sauce_state.gd")
 const Appearance = preload("res://modules/restaurant/assets/cooking_appearance.gd")
 var world: Node2D
@@ -72,6 +73,9 @@ func _step(dt: float) -> void:
 		var definition: Dictionary = body.get_meta("definition",{})
 		var in_pan: bool = body!=world._held and body.get_meta("enrolled",false) and not body.get_meta("plated",false) and world.pan.contains_food(body)
 		var wet: bool = in_pan and world.pan.water_ml>=80.0
+		if body.get_meta("on_board",false) and body.get_meta("cut",false) and not in_pan and body!=world._held and not body.get_meta("plated",false):
+			var seasoning: Dictionary = body.get_meta("surface_sauce",{}).get("composition_ml",{})
+			Behavior.rest(state,str(definition.get("id","")),dt,float(seasoning.get("salt",0.0))>0.0)
 		# Exact thermal equilibrium does no work. Preserve live state and resume
 		# immediately when metal, water or neighbours become warm.
 		if pan_c <= 22.001 and world.pan.water_heat <= 22.001 and absf(float(state.core_c)-22.0)<0.001 and absf(float(state.faces_c[0])-22.0)<0.001 and absf(float(state.faces_c[1])-22.0)<0.001 and float(Thermal.profile(definition).melt_c) != 2.0 and float(state.softness)<0.6:
@@ -105,6 +109,16 @@ func _step(dt: float) -> void:
 			elif contact or covered: pan_c=maxf(22.0,pan_c-absorbed_heat/450.0)
 		var lost_mass := float(state.evaporated_kg)-before
 		if lost_mass > 0.000000001: body.mass=maxf(0.000001,body.mass-lost_mass)
+		if in_pan and not body.has_meta("liquid_state") and (contact or wet) and float(state.get("beads_kg",0))>0:
+			var expressed := Behavior.drain(state,native-lost_mass,dt)
+			if expressed > 0:
+				# The pan's normal water, heat, steam and ladle paths own this water now.
+				var ml := expressed*1000.0
+				var temperature := clampf(float(state.core_c),22.0,100.0)
+				var prior: float = world.pan.water_ml
+				world.pan.water_heat = (prior*world.pan.water_heat+ml*temperature)/(prior+ml)
+				world.pan.water_ml += ml
+				body.mass -= expressed
 		if str(definition.get("id","")) in ["noodles","bread"] and wet and world.pan.water_heat>=80.0:
 			var limit := float(state.initial_kg)*(0.8 if str(definition.id)=="noodles" else 0.25)
 			var absorbed := minf(maxf(0.0,limit-float(state.absorbed_water_kg)),float(state.initial_kg)*dt*0.025)
@@ -270,6 +284,9 @@ func activity(body: RigidBody2D) -> Dictionary:
 	var sauce := 0.0
 	for id in ["ketchup","soy_sauce","chili_sauce","mayonnaise","milk","mustard","honey"]: sauce+=float(mixture.get(id,0.0))
 	var oil := float(mixture.get("oil",0.0))+float(mixture.get("sesame_oil",0.0))+float(mixture.get("butter",0.0))
+	if s.get("phase","") in ["puree","cheese","cream","chocolate"]:
+		sauce += float(s.get("liquid_kg",0.0))*1000.0
+	if s.get("phase","")=="fat": oil+=float(s.get("liquid_kg",0.0))*1000.0
 	var wet: bool = world.pan.water_ml>=80.0
 	var moisture := float(s.water_kg)/maxf(0.000001,float(s.initial_kg))
 	var frying := 0.0 if wet else clampf((temperature-96.0)/38.0,0.0,1.0)*clampf(moisture*4.0*(1.0+minf(oil,3.0)*0.15),0.0,1.0)

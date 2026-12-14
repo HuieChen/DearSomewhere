@@ -2687,7 +2687,9 @@ func split_food(body: RigidBody2D, normal: = Vector2.RIGHT, world_cut: = Vector2
 		if body.has_meta("sponge_water_ml"):
 			visual.self_modulate = body.get_node("FoodArt").self_modulate
 		visual.heat = float(body.get_meta("saved_heat", 0.0))
-		visual.thermal = fragment.get_meta("thermal",{}).duplicate(true)
+		# Share the child's own state with both camera views as juice beads on the cut.
+		# split_state above already gave each sibling a separate mass ledger.
+		visual.thermal = reactions.ensure_state(fragment)
 		visual.coating = coating.duplicate(true)
 		fragment.add_child(visual)
 		_foods.add_child(fragment)

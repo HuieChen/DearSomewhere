@@ -1,5 +1,9 @@
 extends Node2D
 const Volume = preload("res://modules/restaurant/domain/cut_volume.gd")
+const Finish = preload("res://modules/restaurant/assets/ingredient_finish.gd")
+var _detail: Node2D
+var _bounds: Rect2
+var _last_liquid := -1.0
 
 var definition: Dictionary = {}
 var polygon: = PackedVector2Array()
@@ -50,9 +54,11 @@ func _ready() -> void:
 		face.material=_skin.material if _inside else null
 		_volume_root.add_child(face)
 		_volume_faces.append(face)
-		if not _inside and str(_volume_profile.feature) in ["core","fibres"]:
-			for i in (3 if _volume_profile.feature=="fibres" else 1):
-				face.add_child(Polygon2D.new())
+	_bounds = Rect2(polygon[0],Vector2.ZERO) if not polygon.is_empty() else Rect2()
+	for v in polygon: _bounds = _bounds.expand(v)
+	_detail = Node2D.new()
+	_detail.draw.connect(_paint_interior)
+	add_child(_detail)
 	_update_face()
 	queue_redraw()
 
@@ -78,7 +84,13 @@ func _process(_delta: float) -> void:
 
 func _update_face() -> void:
 	var appearance := preload("res://modules/restaurant/assets/cooking_appearance.gd").surface(definition, heat, thermal, coating)
-	if appearance == _last_appearance: return
+	var liquid := float(thermal.get("liquid_kg",0.0))
+	if appearance == _last_appearance and liquid == _last_liquid: return
+	_last_liquid = liquid
+	var softened := Finish.breakdown(thermal)
+	_skin.self_modulate.a = 1.0-softened
+	_volume_root.modulate.a = 1.0-softened
+	_detail.queue_redraw()
 	for key in appearance:
 		if appearance[key] != _last_appearance.get(key): _skin.material.set_shader_parameter(key, appearance[key])
 	_last_appearance = appearance
@@ -120,12 +132,18 @@ func _refresh_volume() -> void:
 			var cooked:float=float(_last_appearance.get("cooked",0.0))
 			var charred:float=float(_last_appearance.get("charred",0.0))
 			face.color=(_volume_profile.flesh as Color).lerp(Color("b5a181"),cooked*.3).lerp(Color("3c3026"),charred)
-			for j in face.get_child_count():
-				var detail:Polygon2D=face.get_child(j)
-				var fibre:bool=_volume_profile.feature=="fibres"
-				detail.polygon=Volume.oval(section,Vector2([.28,.52,.72][j] if fibre else .5,.5),Vector2(.012,.21) if fibre else Vector2(.27,.27))
-				detail.color=Color(_volume_profile.inner,.35 if fibre else 1.0)
+	_detail.queue_redraw()
 	queue_redraw()
+
+func _paint_interior() -> void:
+	if _volume_profile.has("pattern"):
+		var wet := float(_last_appearance.get("juice_amount",0.0))
+		var cooked := float(_last_appearance.get("cooked",0.0))
+		if Finish.breakdown(thermal)<.70:
+			for section:Dictionary in _visible_volume:
+				Finish.section(_detail,section,_volume_profile,_inside!=null,wet,cooked)
+	if _last_liquid > .000001:
+		Finish.pool(_detail,thermal,definition,_bounds.get_center(),_bounds.size*.49)
 
 func volume_surfaces() -> Array:
 	if not is_instance_valid(_skin):return []
