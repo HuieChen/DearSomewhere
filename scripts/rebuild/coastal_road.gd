@@ -40,6 +40,9 @@ var _light_target:=540.0
 var time_rate:=0.0
 var _light_tween:Tween
 var atmosphere_material:ShaderMaterial
+var truck_sign_material:ShaderMaterial
+# Horizontal direction of the cast shadow, then direct light, in panorama order.
+const SIGN_SUN:=[Vector2(.78,.66),Vector2(.08,1.0),Vector2(-1.0,.82),Vector2.ZERO]
 var clouds:TextureRect
 var cloud_material:ShaderMaterial
 var period_textures:Array[Texture2D]=[]
@@ -134,18 +137,20 @@ func _ready()->void:
   UI.place(fountain,world,Rect2(fountain_rect.position*1.5,fountain_rect.size*1.5))
   fountain.modulate={"morning":Color(0.97,0.97,1.0),"noon":Color.WHITE,"sunset":Color(1.0,0.87,0.72),"night":Color(0.45,0.47,0.72)}[period]
  if family=="community":
-  # The same traffic cone is painted into all four community panoramas.
-  # Seat the post in its opening, behind walkers and outside the shop UI.
+  # Grass between the thin stake and the stump, left of the truck's palm.
+  # The sign and its shadow share this world anchor behind the pedestrians.
   var marker:=Sprite2D.new()
   marker.name="TruckWildlifeSign"
   marker.texture=preload("res://scripts/rebuild/authored_bitmap.gd").texture("res://assets/authoring/truck_wildlife/no_gulls_or_raccoons.png")
   marker.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
   marker.centered=false
   marker.offset=-Vector2(611,1200)
-  marker.scale=Vector2.ONE*.145
-  marker.position=Vector2(7916,434)*1.5
+  marker.scale=Vector2(.132,.165)
+  marker.position=Vector2(7696,518)*1.5
+  truck_sign_material=ShaderMaterial.new()
+  truck_sign_material.shader=preload("res://scripts/rebuild/truck_wildlife_sign.gdshader")
+  marker.material=truck_sign_material
   world.add_child(marker)
-  ambient_figures.append(marker)
  courier=Walker.new()
  courier.actor_height=preload("res://scripts/rebuild/authored_cast.gd").COURIER_WORLD_HEIGHT
  # Non-destructive actor-only light tint, matched to the supplied time variants.
@@ -197,7 +202,13 @@ func set_time_of_day(value:float)->void:
   atmosphere_material.set_shader_parameter("next_art",period_textures[ids.y])
   atmosphere_material.set_shader_parameter("night_a",1.0 if ids.x==3 else 0.0)
   atmosphere_material.set_shader_parameter("night_b",1.0 if ids.y==3 else 0.0)
+  if truck_sign_material:
+   truck_sign_material.set_shader_parameter("street_a",period_textures[ids.x])
+   truck_sign_material.set_shader_parameter("street_b",period_textures[ids.y])
  atmosphere_material.set_shader_parameter("light_mix",blend.z)
+ if truck_sign_material:
+  truck_sign_material.set_shader_parameter("light_mix",blend.z)
+  truck_sign_material.set_shader_parameter("sun",SIGN_SUN[ids.x].lerp(SIGN_SUN[ids.y],blend.z))
  if is_instance_valid(clouds):
   clouds.texture=period_textures[ids.x]
   cloud_material.set_shader_parameter("next_art",period_textures[ids.y])

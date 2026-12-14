@@ -6,6 +6,7 @@ const Paper=preload("res://extensions/collage_letter/scripts/letter_paper.gd")
 const FONT=preload("res://assets/fonts/grandma_20261205/Xiaolai-Regular.ttf")
 const CutStyle=preload("res://extensions/collage_letter/scripts/v3/cutout_style.gd")
 const Picture=preload("res://extensions/collage_letter/scripts/v3/folio_picture.gd")
+const Ink=preload("res://modules/letter_office/desk_ink.gd")
 var inline_folio:=false
 var paper_background:Node2D
 var data:Dictionary={}
@@ -79,6 +80,41 @@ func browse_next(direction:int)->void:
 func path(index:int) -> Array:
  var r=region_rect(index)
  return [r.position,Vector2(r.end.x,r.position.y),r.end,Vector2(r.position.x,r.end.y),r.position]
+
+func _caption_lines(note:String,point:int)->PackedStringArray:
+ var fields:=note.split("\n",false)
+ if fields.size()<2:return fields
+ var best:=PackedStringArray()
+ var width:=INF
+ for split in range(1,fields.size()):
+  var left:="  ·  ".join(fields.slice(0,split))
+  var right:="  ·  ".join(fields.slice(split))
+  var longest:=maxf(FONT.get_string_size(left,HORIZONTAL_ALIGNMENT_LEFT,-1,point).x,FONT.get_string_size(right,HORIZONTAL_ALIGNMENT_LEFT,-1,point).x)
+  if longest<width:
+   width=longest
+   best=PackedStringArray([left,right])
+ return best
+
+func _folio_heading(title:String)->void:
+ if data.has("source_url"):title=title.get_slice(" · ",0)
+ var point:=32
+ while point>18 and FONT.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,point).x>412:point-=1
+ draw_string(FONT,Vector2(32,41),title,HORIZONTAL_ALIGNMENT_LEFT,412,point,Ink.JADE)
+ var source:=description()
+ var note:="  ·  ".join(source.split("\n",false))
+ var small:=19
+ while small>16 and FONT.get_string_size(note,HORIZONTAL_ALIGNMENT_LEFT,-1,small).x>416:small-=1
+ if source.contains("\n") and FONT.get_string_size(note,HORIZONTAL_ALIGNMENT_LEFT,-1,small).x>416:
+  var lines:=_caption_lines(source,small)
+  for i in lines.size():
+   draw_string(FONT,Vector2(33,61+20*i),lines[i],HORIZONTAL_ALIGNMENT_LEFT,416,small,Color("6c513e"))
+ elif FONT.get_string_size(note,HORIZONTAL_ALIGNMENT_LEFT,-1,small).x>416:
+  draw_multiline_string(FONT,Vector2(33,61),note,HORIZONTAL_ALIGNMENT_LEFT,416,small,TextServer.BREAK_MANDATORY|TextServer.BREAK_WORD_BOUND,Color("6c513e"),2)
+ else:draw_string(FONT,Vector2(33,70),note,HORIZONTAL_ALIGNMENT_LEFT,416,small,Color("6c513e"))
+ draw_line(Vector2(29,89),Vector2(523,89),Color("b59566a6"),1.3,true)
+ draw_line(Vector2(29,89),Vector2(86,89),Ink.RED,3,true)
+ Ink.roundel(self,Vector2(493,44),str(data.get("correspondent","")),.78)
+
 func _draw() -> void:
  # Paint only the remaining strips: cut-outs really reveal the desk below.
  # Draw a perforated sheet as strips around each cut, leaving genuine holes.
@@ -97,37 +133,49 @@ func _draw() -> void:
   var bottom:=region_rect((row+1)*2).position.y if row<2 else size.y
   remaining_paper(Rect2(0,left.end.y,size.x,bottom-left.end.y))
  var title:=str(data.get("title_en",data.title)) if Text.locale=="en" else Text.show(str(data.title))
- var point:=32 if inline_folio else 24
- while point>19 and FONT.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,point).x>size.x-64:point-=1
- draw_string(FONT,Vector2(33,44),title,HORIZONTAL_ALIGNMENT_LEFT,size.x-66,point,Color("455c56"))
- draw_multiline_string(FONT,Vector2(34,76),description(),HORIZONTAL_ALIGNMENT_LEFT,size.x-70,18,3,Color("6a6657"),2)
- var count:=str(page+1)+" / "+str(page_count())
- draw_string(FONT,Vector2(407,448 if inline_folio else 483),count,HORIZONTAL_ALIGNMENT_RIGHT,96,18,Color("6a6657"))
+ if inline_folio:_folio_heading(title)
+ else:
+  draw_string(FONT,Vector2(33,44),title,HORIZONTAL_ALIGNMENT_LEFT,size.x-66,24,Color("455c56"))
+  draw_multiline_string(FONT,Vector2(34,76),description(),HORIZONTAL_ALIGNMENT_LEFT,size.x-70,18,3,Color("6a6657"),2)
+ if page_count()>1:
+  var count:=str(page+1)+" / "+str(page_count())
+  draw_string(FONT,Vector2(407,448 if inline_folio else 483),count,HORIZONTAL_ALIGNMENT_RIGHT,96,18,Color("6a6657"))
  for i in visible_indices():
-  if browsing==i:
-   draw_rect(region_rect(i).grow(2),Color("54766a"),false,2,true)
-  if removed.has(i):continue
   var r=region_rect(i)
+  if browsing==i:
+   draw_rect(r.grow(2),Ink.JADE,false,2,true)
+   if not removed.has(i):draw_rect(r,Color("dca04a22"))
+  if removed.has(i):
+   draw_rect(Rect2(r.position,Vector2(r.size.x,4)),Color("49291335"))
+   draw_rect(Rect2(r.position+Vector2(0,4),Vector2(3,r.size.y-4)),Color("49291320"))
+   continue
   var appearance=data.cuts[i].duplicate();appearance.id=data.id;appearance.print_variant=appearance.get("print_variant",CutStyle.variant(data))
   var art:=Picture.texture(appearance)
   if art:
    var window:=r.grow(-7)
    if appearance.get("kind")=="photo":
-    Paper.paint(self,window,1,true)
-    window=window.grow(-6)
+    window=Picture.fit(art,window.grow(-5))
+    Paper.paint(self,window.grow(5),1,true)
    var drawn:=Picture.fit(art,window)
    draw_texture_rect(art,drawn,false)
   else:
-   CutStyle.paint(self,r.grow(-6),appearance)
    var word=Text.show(str(data.cuts[i].word))
    var face=CutStyle.font_for(appearance)
    var fs=43 if inline_folio else 27
-   while fs>16 and face.get_string_size(word,HORIZONTAL_ALIGNMENT_LEFT,-1,fs).x>r.size.x-28:fs-=1
+   while fs>13 and face.get_string_size(word,HORIZONTAL_ALIGNMENT_LEFT,-1,fs).x>r.size.x-28:fs-=1
+   var stock:=r.grow(-6)
+   if inline_folio:
+    var angle:float=[-.027,.016,.014,-.031,-.017,.026][i%6]
+    var width:=clampf(face.get_string_size(word,HORIZONTAL_ALIGNMENT_LEFT,-1,fs).x+55,156,228)
+    stock=Rect2(r.get_center()-Vector2(width*.5,37),Vector2(width,74))
+    draw_set_transform(r.get_center()-r.get_center().rotated(angle),angle)
+   CutStyle.paint(self,stock,appearance)
    draw_string(face,r.position+Vector2(14,(r.size.y-face.get_height(fs))*.5+face.get_ascent(fs)),word,HORIZONTAL_ALIGNMENT_CENTER,r.size.x-28,fs,CutStyle.ink(appearance))
+   draw_set_transform(Vector2.ZERO)
   if scissors:
    var p=path(i)
-   for n in 4:draw_dashed_line(p[n],p[n+1],Color(0.30,0.39,0.35,0.28),1,6)
-   draw_line(p[0],p[0]+Vector2(9,0),Color("947858"),2,true)
+   for n in 4:draw_dashed_line(p[n],p[n+1],Color("73573542"),1,5)
+   draw_line(p[0],p[0]+Vector2(9,0),Color("a1784b"),2,true)
    if active==i and tracing:
     var score:=PackedVector2Array()
     for n in range(node_index+1):score.append(p[n])
@@ -148,7 +196,7 @@ func take_region(index:int)->void:
  queue_redraw()
 func _gui_input(e:InputEvent) -> void:
  if not scissors:return
- if data.has("notes") and not tracing and (e is InputEventMouseMotion or e is InputEventMouseButton):
+ if (inline_folio or data.has("notes")) and not tracing and (e is InputEventMouseMotion or e is InputEventMouseButton):
   var slot:=-1
   for i:int in visible_indices():
    if region_rect(i).has_point(e.position):

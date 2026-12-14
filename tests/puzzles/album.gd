@@ -63,11 +63,17 @@ func _run()->void:
         a.undo_one()
         _check(not Rail.ready(a.d) and Rail.valid(a.d),"undo filing")
         _tap(a,"sleeve2")
+        await process_frame
+        await process_frame
+        _check(a.target(a.FOLD.get_center())=="draft","the actual folded draft opens")
+        for page:Dictionary in a.RECORDS.data["maya_truth:1"].pages:
+            for phrase:Array in page.pencil_quotes:
+                _check(phrase[int(en)] in page.ink[int(en)],"the excerpt is present on the original sheet")
         block_write=true
         _tap(a,"draft")
         _check(a._result.is_empty() and not a.d.has("draft"),"failed write retryable")
         block_write=false
-        _tap(a,"draft")
+        _drag(a,"draft",a.FOLD.get_center(),a.FOLD.get_center()+Vector2.UP*140)
         _check(a._result!="" and saved.draft,"read draft")
         a.free()
         saved.clear()

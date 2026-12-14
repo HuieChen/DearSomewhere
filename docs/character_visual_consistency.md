@@ -2,10 +2,10 @@
 
 | 对象 | 项目源 | 使用范围与检查 |
 |---|---|---|
-| Maya 与外婆 | assets/authoring/grandma_photos_20261206/maya_photo.png | G1 在 maya_photo 已取得后才出现。原照按比例置入相册，同一文件放大，邮路卡、槽和戳独立绘制。保留人数、姿态、服装、肤色和背景。 |
-| 小浣熊 | assets/authoring/music_card_20261208/raccoon.webp | S1 使用同一张画的轮廓、眼罩与尾巴。围裙和钥匙跟随职务。 |
-| 海鸥 | assets/authoring/grandma_journal_20261205/gull_for_comic.jpg 及 accent_p04.png | 取自手记 p04 的同一张 sources/gull.jpg 原图，校验 SHA256 一致。沿上方海鸥外轮廓裁出，保留眼睛和喙，同角色复用同一取景。贴纸、台上演员及相机曝光共享同一绘制方法。 |
-| 漫画场景与道具 | assets/authoring/post_office_20261120/post_office_base_no_clock.png，modules/restaurant/assets/truck_art.gd，assets/food_stash/stash_objects.png，assets/authoring/quickbar_20261106 下的相机与邮包，assets/illustrated_objects_20261206 下的钥匙和面包 | 复用场景切片。漫画只改变小道具持有人和格内位置，不登记新 NPC。 |
+| Maya 与外婆 | assets/authoring/grandma_photos_20261206/maya_photo.png | 取得合照后才出现 G1。照片等比缩放，翻面显示背注。书店与邮局的相袋使用项目原场景。 |
+| 小浣熊 Siri | assets/authoring/music_card_20261208/raccoon.webp，经 scripts/campaign/music_card_ink.gd 的 raccoon() 读取 | 棋摊、贺卡、寻食和老爷爷怀里是同一只。S1 每一格只出现一只 Siri，另一位是海鸥。 |
+| 海鸥 | assets/authoring/paper_comic_20261213/gull.png | 使用原透明图的 (144,154,958,992) 墨迹区。演员贴纸和漫画采用同一裁切与等比缩放。 |
+| 漫画场景与道具 | assets/faefever_v2/backgrounds/BG_chess_stall.png，modules/restaurant/assets/truck_art.gd，assets/food_stash/stash_objects.png | 树下用棋摊切片，窗口用餐车原场景。纸盒与树下物件取同一张图，铃、薯条与细线由 comic_art.gd 绘制。 |
 | 旧装订 | assets/authoring/coastal_shop_interiors_20261206/bookstore.webp | R1 在同间书店取柜台、书架与装订台视角。压痕、半票与装订用纸取项目纸纤维。 |
 
-其它照片未派生新图。原有遗物盒、全家福、人物行走帧、设置页均不替换。检查时将相册原照片放大与夹页比对，将漫画右侧演员同四格、即时照片比对。原画未改文件只能证明来源，仍须查看缩小后的辨识度和遮挡。
+本轮不替换遗物箱、全家福、人物行走帧或设置页。比对正面合照和入袋尺寸时确认未裁走人物。漫画逐格检查爪、喙、薯条两端与接手动作。

@@ -602,7 +602,7 @@ func play_one_visit(language:String,quarrel_choice:String,check_map:bool,toured:
         return true
     var token:String=journey.token()
     var current:Dictionary=journey.current_step()
-    if token in host.campaign.ROUND_VISITS:
+    if token in host.campaign.ROUND_POSTMARKS:
         verify(token not in host.campaign.round_postmarks(),"no souvenir before the signature "+token)
     print("ROUTE "+token+" "+str(current.kind)+" "+str(current.place))
     print("ROUTE_MS ",token," ",Time.get_ticks_msec())
@@ -654,7 +654,7 @@ func play_one_visit(language:String,quarrel_choice:String,check_map:bool,toured:
     await settle(.4)
     if node("DeliveryContinue")!=null:
         verify(not journey.delivery_record(token).is_empty(),"delivery feedback follows committed recipient acknowledgement "+token)
-        if token in host.campaign.ROUND_VISITS:
+        if token in host.campaign.ROUND_POSTMARKS:
             verify(token in host.campaign.round_postmarks(),"this receipt opens its own piece "+token)
             if "--qa-round-saves" in OS.get_cmdline_user_args():
                 var archive:=evidence+"signed-"+token.get_slice(":",0)+".json"

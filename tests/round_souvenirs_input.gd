@@ -29,7 +29,7 @@ func run()->void:
     j.new_journey()
     verify(campaign.round_postmarks().is_empty(),"no keepsakes on a new round")
     var expected:Array[String]=[]
-    for token:String in campaign.ROUND_VISITS:
+    for token:String in campaign.ROUND_POSTMARKS:
         var id:=token.get_slice(":",0)
         if not verify(DirAccess.copy_absolute(folder.path_join("signed-"+id+".json"),j.path)==OK and j.load_journey(),"open signed "+id):break
         expected.append(token)
@@ -38,10 +38,6 @@ func run()->void:
         var day:int=j.state.day
         print("VISIT ",id," ",day," ",j.state.minute," ",step)
         campaign.sync_time()
-        var who:String=campaign.ROUND_VISITS[token][0]
-        var line:String=campaign.ROUND_VISITS[token][1][0][1]
-        var key_id:=str(campaign._news_key(who,line))
-        var stop:String={"community":"community_center","chef":"food_truck","record_clerk":"record_store"}[who]
         if id in ["radio","music_home"]:
             host.core.state.location="chess_stall"
             host._world("chess_stall")
@@ -59,7 +55,11 @@ func run()->void:
             await wait_ready()
             verify(j.token()==step,"declining chess leaves the route untouched")
             if id=="music_home":verify(not campaign.resident_present("community"),"cici cannot also be at the centre")
-        if id!="music_home":
+        if id!="music_home" and token in campaign.ROUND_VISITS:
+            var who:String=campaign.ROUND_VISITS[token][0]
+            var line:String=campaign.ROUND_VISITS[token][1][0][1]
+            var key_id:=str(campaign._news_key(who,line))
+            var stop:String={"community":"community_center","record_clerk":"record_store"}[who]
             if id=="radio" and not campaign.shop_open(stop):
                 # The record shop is closed by the last delivery. Return on the
                 # next round; retain the actual receipt and all previous choices.
@@ -99,7 +99,9 @@ func run()->void:
         var desk=host.modal.desk
         var folio=desk.ui.get_node("PrintedStock")
         if not verify(folio.data.id=="on_my_round" and folio.data.cuts.size()==expected.size()+1,"no unearned pieces "+id):break
-        verify(Photo.texture(folio.data.cuts[day])!=null,"can render "+id)
+        if id=="blank":
+            verify(folio.data.cuts[day].word in ["还记得","I remember"],"the Town Loop keepsake belongs to Chenyuan")
+        else:verify(Photo.texture(folio.data.cuts[day])!=null,"can render "+id)
         await shot(id+"-folio")
         if day==1 or day==5:
             var xy:Vector2=folio.get_transform()*folio.region_rect(day).get_center()

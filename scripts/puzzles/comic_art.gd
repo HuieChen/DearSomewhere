@@ -91,6 +91,23 @@ static func _ground(c:CanvasItem,at:Vector2)->void:
 	c.draw_set_transform(at,0,Vector2(1,.12))
 	c.draw_circle(Vector2.ZERO,50,SHADOW,true,-1,true)
 
+# The sticker selects who acts. Show the other animal if it receives the
+# fry or already has it, without adding a second sticker or changing the plot.
+static func visible_cast(frame:Dictionary)->int:
+	if frame.action in ["waiting","no_scene"]:return int(frame.cast)
+	return int(frame.cast) | int(frame.props.holder)
+
+static func _pass_mark(c:CanvasItem,holder:int)->void:
+	var direction:=1 if holder==Rules.G else -1
+	var mid:=Vector2(222,23)
+	var tip:=mid+Vector2(21*direction,0)
+	var tail:=mid-Vector2(21*direction,0)
+	var head:=PackedVector2Array([tip-Vector2(11*direction,10),tip,tip-Vector2(11*direction,-10)])
+	for width in [7.0,3.5]:
+		var pigment:=Color("ffedca") if width==7.0 else Color("743b23")
+		c.draw_line(tail,tip,pigment,width,true)
+		c.draw_polyline(head,pigment,width,true)
+
 static func draw_panel(c:CanvasItem,frame:Dictionary,bounce:float,_print:Texture2D=null,origin:=Vector2.ZERO,lift:=0.0)->void:
 	c.draw_set_transform(origin)
 	backdrop(c,frame.place,STAGE)
@@ -99,12 +116,13 @@ static func draw_panel(c:CanvasItem,frame:Dictionary,bounce:float,_print:Texture
 	var action:String=frame.action
 	var cast:int=frame.cast
 	var holder:int=frame.props.holder
+	var visible:=visible_cast(frame)
 	if frame.place=="bell":_ring(c,Vector2(229,84),action=="ring")
-	if cast & Rules.R:
+	if visible & Rules.R:
 		_ground(c,origin+Vector2(139,166))
 		r.position.y-=bounce*10
 		cutout(c,Rules.R,r,.08*bounce,origin)
-	if cast & Rules.G:
+	if visible & Rules.G:
 		_ground(c,origin+Vector2(334,166))
 		g.position.y-=bounce*13
 		cutout(c,Rules.G,g,-.09*bounce,origin)
@@ -123,11 +141,13 @@ static func draw_panel(c:CanvasItem,frame:Dictionary,bounce:float,_print:Texture
 			_chip(c,Vector2(277,53),.25,17)
 		elif action=="gulp":
 			for i in 3:c.draw_circle(Vector2((168 if cast==Rules.R else 293)+i*4,84+i*6),2.6,Color("df952b"))
-		elif not frame.props.eaten:
-			var left:=Vector2(170,98)
-			var right:=Vector2(271,74)
-			var at:=left if holder==Rules.R else (right if holder==Rules.G else Vector2(207,76))
+		elif not frame.props.eaten and action not in ["waiting","no_scene"]:
+			# Anchor the near end to Siri's raised paw, the far end to Gull's bill.
+			var left:=r.get_center()+Vector2(55,-2).rotated(.08*bounce)
+			var right:=g.get_center()+Vector2(-62,-53).rotated(-.09*bounce)-Vector2.from_angle(-.20)*44
+			var at:=left if holder==Rules.R else (right if holder==Rules.G else Vector2(207,112))
 			if action in ["for_g","for_r","returned"]:
+				_pass_mark(c,holder)
 				at=at.lerp(right if holder==Rules.R else left,lift)
 			_chip(c,at,-.20,44)
 	c.draw_set_transform(Vector2.ZERO)

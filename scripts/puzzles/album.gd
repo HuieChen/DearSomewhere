@@ -7,6 +7,8 @@ const Bitmap := preload("res://scripts/rebuild/authored_bitmap.gd")
 const BOOKSHOP := "res://assets/authoring/coastal_shop_interiors_20261206/bookstore.webp"
 const PEN := Color("34524a")
 const PRINT := Rect2(58,76,550,399)
+const RECORDS := preload("res://data/campaign/inspection_pages.json")
+const FOLD := Rect2(52,178,554,218)
 var portrait:Texture2D
 var shop:Texture2D
 
@@ -15,13 +17,13 @@ func _ready()->void:
     shop=Bitmap.texture(BOOKSHOP)
 
 func prompt()->String:
-    if Order.ready(d):return tr2("照片归位了。翻开照片下的原稿。","The print is back in place. Lift the draft behind it.")
+    if Order.ready(d):return tr2("合照后面夹着一份折好的原稿。点开它，或拉开折角。","A folded draft was tucked behind the photo. Tap it or pull the folded corner.")
     if d.get("reverse",false):return tr2("翻回正面，认认背景。","Turn it over. Where was it taken?")
     if Order.valid(d):return tr2("对照背景和背面的字，把照片放回对应的相袋。","Match the background and the note. Slip the print into its pocket.")
     return tr2("点一下合照，看看背面写了什么。","Tap the photo to read the back.")
 
 func hints()->Array:
-    if Order.ready(d):return [prompt(),tr2("照片下露出一页纸。","A page sticks out below the print."),prompt()]
+    if Order.ready(d):return [tr2("Maya 留下了折角的那一份。","Maya kept the copy with the folded corner."),tr2("原稿的折痕还在。","The draft still has a crease."),tr2("点一下左边折好的原稿。","Tap the folded draft on the left.")]
     return [tr2("合照里两个人身后有什么？背面的字提到了什么事？","Look behind the two people. What did they meet for?"),
         tr2("有两张书店底片，但只有一张跟采访有关。","There are two bookshop views, but only one interview in that room."),
         tr2("翻回正面，选书架下面写着「人物访谈」的相袋。","Face up, choose the interview pocket with the bookshelves.")]
@@ -48,6 +50,60 @@ func _photo(rect:Rect2,reverse:bool)->void:
         var f:=minf(area.size.x/portrait.get_width(),area.size.y/portrait.get_height())
         draw_texture_rect(portrait,Rect2(area.get_center()-portrait.get_size()*f*.5,portrait.get_size()*f),false)
 
+func _folded_stock(rect:Rect2,stock:Color)->void:
+    var edge:=Vector2(rect.end.x,rect.position.y)
+    var points:=PackedVector2Array([rect.position,edge-Vector2(60,0),edge+Vector2(0,60),rect.end,Vector2(rect.position.x,rect.end.y)])
+    var uv:=PackedVector2Array()
+    for p:Vector2 in points:uv.append((p-rect.position)/rect.size)
+    draw_colored_polygon(Transform2D(0,Vector2(1,4))*points,Color("53291736"))
+    draw_colored_polygon(points,stock)
+    FibreLayer.polygon(self,points,uv)
+    draw_polyline(points+PackedVector2Array([points[0]]),Color("86553091"),1.3,true)
+    var flap:=PackedVector2Array([edge-Vector2(60,0),edge-Vector2(57,-57),edge+Vector2(0,60)])
+    draw_colored_polygon(Transform2D(0,Vector2(-2,5))*flap,Color("65361745"))
+    draw_colored_polygon(flap,Color("e0bf86"))
+    draw_polyline(flap,Color("a77d52"),1.6,true)
+    draw_line(flap[0],flap[2],Color("fff6d3"),2,true)
+
+func _excerpts()->void:
+    # Read the pencil marks on the same two pages the player can examine.
+    # Keeping them at source avoids a second version of Maya's interview.
+    var pages:Array=RECORDS.data["maya_truth:1"].pages
+    var lang:=int(english)
+    var col:=Color("493323")
+    if not d.get("draft",false):
+        var lift:=clampf((pointer-grab).length()*.68,0,82) if held=="draft" else 0.0
+        sheet(FOLD.grow_individual(3,6+lift,4,8+lift),Color("edd2a2"))
+        draw_set_transform(Vector2(0,-lift),0)
+        _folded_stock(FOLD,Color("ffedc5"))
+        ink(Rect2(95,202,450,56),pages[0].header[lang],31,PEN)
+        draw_line(Vector2(115,269),Vector2(546,269),Color("95673689"),1.5)
+        ink(Rect2(93,280,473,55),"Maya",29,col)
+        draw_line(Vector2(57,379),Vector2(600,379),Color("b689565c"),2)
+        draw_line(Vector2(57,381),Vector2(600,381),Color("fffcdf"),1.5)
+        draw_set_transform(Vector2.ZERO)
+        hot("draft",FOLD,true)
+        return
+    sheet(Rect2(45,53,554,310),Color("dcc096"))
+    _folded_stock(Rect2(51,47,554,312),Color("fff0ca"))
+    for y in [109,267]:
+        draw_circle(Vector2(74,y),8,Color("986137"))
+        draw_circle(Vector2(74,y+2),7,Color("dfbd91"))
+    ink(Rect2(102,72,426,48),pages[0].header[lang],28,PEN,false)
+    draw_line(Vector2(99,128),Vector2(557,128),Color("946f4685"),1.6)
+    for n in 2:
+        var y:=147+76*n
+        var line:String=pages[0].pencil_quotes[n][lang]
+        ink(Rect2(103,y,479,54),line,26,col,false)
+        var extent:=minf(469,_ink_font.get_string_size(line,HORIZONTAL_ALIGNMENT_LEFT,-1,26).x)
+        draw_line(Vector2(101,y+48),Vector2(103+extent,y+46+n*4),Color("a4543977"),2,true)
+    draw_line(Vector2(55,315),Vector2(600,315),Color("98593341"),2)
+    draw_line(Vector2(55,317),Vector2(600,317),Color("fffadc"),1.5)
+    sheet(Rect2(76,373,548,155),Color("f2dfb8"))
+    ink(Rect2(111,387,485,45),pages[1].header[lang],25,Color("843f2f"),false)
+    draw_line(Vector2(108,439),Vector2(588,439),Color("946f4685"),1.5)
+    ink(Rect2(111,448,485,56),pages[1].pencil_quotes[0][lang],26,col,false)
+
 func paint()->void:
     sheet(Rect2(652,6,733,583),Color("754d39"))
     sheet(Rect2(663,12,712,566),Color("dbbc8b"))
@@ -67,17 +123,12 @@ func paint()->void:
         ink(Rect2(pocket.position+Vector2(9,160),Vector2(270,45)),labels[Order.SLEEVES[i][1]],25,PEN)
         if Order.ready(d) and i==Order.CORRECT:
             _photo(Rect2(pocket.position+Vector2(35,3),Vector2(219,155)),false)
-            var tab:=Rect2(pocket.position+Vector2(-4,218),Vector2(298,54))
-            sheet(tab,Color("f7e9bd"))
-            ink(tab,tr2("访谈原稿  ·  Maya","Interview draft  ·  Maya"),23,Color("81412e"))
-            hot("draft",tab)
         for side in [-1,1]:
             var corner:=pocket.get_center()+Vector2(side*pocket.size.x*.5,-pocket.size.y*.5)
             draw_colored_polygon(PackedVector2Array([corner,corner-Vector2(side*34,0),corner+Vector2(0,34)]),Color("825642"))
         if not Order.ready(d):hot("sleeve"+str(i),pocket)
     if Order.ready(d):
-        ink(Rect2(24,207,610,69),tr2("Maya 和外婆  ·  书店","Maya & Grandma  ·  Bookshop"),34,PEN)
-        ink(Rect2(35,287,590,48),tr2("访谈原稿也夹在这里。","The interview draft was tucked in with the print."),23)
+        _excerpts()
         return
     hot("photo",PRINT,true)
     var view:=PRINT
@@ -86,6 +137,9 @@ func paint()->void:
     if held!="photo":
         ink(Rect2(51,505,564,51),tr2("翻回正面","Turn face up") if d.get("reverse",false) else tr2("翻看背面","Read the back"),23,PEN)
         hot("turn",Rect2(51,500,564,65))
+        if Order.valid(d):
+            sheet(Rect2(58,555,550,45),Color("ffefc9"))
+            ink(Rect2(70,556,526,42),tr2("背面写着「访谈结束后，她俩还在聊。」","“After the interview, they kept on talking.”"),22,PEN)
 
 func shadow_enabled()->bool:return false
 
@@ -93,7 +147,7 @@ func act(key:String,at:Vector2,drag:bool)->void:
     if Order.ready(d):
         if key=="draft":
             d.draft=true
-            solve(tr2("书店的合照背后夹着访谈原稿。对照刊印本读一读。","The draft was behind the bookshop print. Compare it with the published text."))
+            solve(tr2("同一场访谈，刊出来时，哪些话不见了？","It was the same interview. What was left out of the printed story?"))
         return
     if key=="photo" and drag:
         key=""

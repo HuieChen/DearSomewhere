@@ -2500,7 +2500,16 @@ func _exit_tree() -> void :
 func _board_cut_candidate(body: RigidBody2D) -> bool:
 	if body.is_queued_for_deletion() or body == _held: return false
 	if body.get_meta("is_container", false) or body.get_meta("dispensed", false): return false
-	return _stations.chop.grow(8.0).has_point(body.global_position) and _time - float(body.get_meta("last_cut_time", -100.0)) >= .3
+	if not _stations.chop.grow(8.0).has_point(body.global_position): return false
+	var elapsed := _time - float(body.get_meta("last_cut_time", -100.0))
+	if elapsed >= .3: return true
+	# The free-moving knife can sweep the same area over several physics ticks.
+	# The board consumes one stroke per press, so a new stroke only needs to
+	# wait for the material's contact beat, not a second invisible lockout.
+	if _knife_held or not get_meta("closeup_live", false): return false
+	var response := preload("res://modules/restaurant/domain/cutting_material.gd").profile(
+			body.get_meta("definition", {}), body.get_meta("thermal", {}))
+	return elapsed >= float(response.contact)
 
 # Entry and exit of the swept blade in traversal order. A stroke which only
 # enters the piece, grazes a vertex or passes through empty board has no chord.
@@ -2699,6 +2708,8 @@ func split_food(body: RigidBody2D, normal: = Vector2.RIGHT, world_cut: = Vector2
 			var spin := side * minf(turn, .65*kick/lever)
 			fragment.begin_board_settle(Rect2(_board_food_min(), _board_food_max() - _board_food_min()), normal.normalized() * side * kick, spin, lerpf(1.5,4.0,sqrt(ratio)))
 		result.append(fragment)
+	if body.get_meta("on_board", false):
+		_make_room_for_cut_faces(result, normal.normalized())
 	body.collision_layer = 0
 	body.collision_mask = 0
 	body.visible = false
@@ -2708,6 +2719,30 @@ func split_food(body: RigidBody2D, normal: = Vector2.RIGHT, world_cut: = Vector2
 	audio.play_chop(definition,lerpf(.70,1.0,blade_resistance), body.get_meta("thermal", {}))
 	interaction.emit("notice", ("切成小块了。" if cut_style == "dice" else "切好了。") + "拿起其中一片，就能把这一份一起下锅。")
 	return result
+
+func _make_room_for_cut_faces(parts: Array[RigidBody2D], axis: Vector2) -> void:
+	# Start at the original cut and slide apart through the existing board
+	# physics. Only the new cut's camera-facing thickness needs clearance.
+	var exposed := 0.0
+	for part in parts:
+		var art := part.get_node("FoodArt")
+		if not art.has_method("volume_surfaces"): continue
+		for face in art.volume_surfaces():
+			var edge: Vector2 = (face.b-face.a).rotated(part.rotation)
+			if absf(edge.normalized().dot(axis)) > .03: continue
+			var depth: Vector2 = face.down.rotated(part.rotation)
+			exposed = maxf(exposed, absf(depth.dot(axis)))
+	if exposed <= 0: return
+	for part in parts:
+		# Account for the short hop then friction on wood. Bound the extra
+		# travel so a small sliver cannot shoot away from the blade.
+		var distance := minf(9.0, exposed*.5+1.9)
+		var brake := maxf(1.0, 180.0*float(part.response.friction))
+		var fall := sqrt(2.0*part.board_height/260.0)
+		var speed := sqrt(brake*brake*fall*fall+2.0*brake*distance)-brake*fall
+		var push: Vector2 = part.board_velocity
+		if push.length() < speed:
+			part.board_velocity = push.normalized()*minf(speed,32.0)
 
 func _clip_half(polygon: PackedVector2Array, normal: Vector2, distance: float) -> PackedVector2Array:
 	var output: = PackedVector2Array()
