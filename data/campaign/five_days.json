@@ -852,9 +852,14 @@
           ],
           "title_en": "Mail the reply",
           "outbox_item": "cici_closed",
+          "actions_zh": [
+            "把回函放进信封",
+            "封好信封",
+            "贴邮票"
+          ],
           "actions_en": [
-            "Put the reply in the envelope",
-            "Seal it",
+            "Put the reply inside",
+            "Seal the envelope",
             "Add a stamp"
           ]
         }
@@ -1982,10 +1987,15 @@
             "放回晚年信封"
           ],
           "title_en": "Put the letters back in order",
+          "actions_zh": [
+            "折好第一封信",
+            "用第二张信纸包好",
+            "把信放回信封"
+          ],
           "actions_en": [
             "Fold the first letter",
-            "Wrap it in the middle letter",
-            "Return them to the last envelope"
+            "Wrap it in the next sheet",
+            "Put both back in the envelope"
           ]
         }
       ],
@@ -3850,15 +3860,15 @@
             "贴邮票"
           ],
           "actions_zh": [
-            "把确认稿放进盒子",
-            "附上作品索引",
+            "把定稿放进盒子",
+            "放入作品索引",
             "合上盒盖",
             "贴邮票"
           ],
           "title_en": "Mail the approved draft",
           "outbox_item": "application_parcel",
           "actions_en": [
-            "Place the approved draft in the box",
+            "Put the draft in the box",
             "Add the portfolio index",
             "Close the lid",
             "Add a stamp"
@@ -4104,11 +4114,17 @@
             "写下 Dear Somewhere"
           ],
           "title_en": "The envelope",
+          "actions_zh": [
+            "折好信纸",
+            "放进信封",
+            "封好信封",
+            "写上收件人"
+          ],
           "actions_en": [
             "Fold the letter",
             "Slip it into the envelope",
-            "Seal it",
-            "Write the address"
+            "Seal the envelope",
+            "Write the recipient’s name"
           ],
           "finish": "放进发信格",
           "finish_en": "Put it in the outgoing slot"

@@ -2585,20 +2585,20 @@ func _task_summary()->String:
     if id.is_empty():
         return host._tr("回邮局交班。","Head back to the post office to clock out.")
     var item:Dictionary=journey.event(id)
-    if journey.token()=="future_self:1":return host._tr("照原样把信纸装回去。","Put the pages back in the same order.")
-    if journey.current_step().get("place")=="postal_loft":
+    var current:Dictionary=journey.current_step()
+    var place:=str(current.get("place",""))
+    if current.get("kind")=="sequence" and at(place):
+        var token:String=journey.token()
+        var saved:Dictionary=journey.work(id).get("answer",{})
+        var actions:=Paper.sequence_actions(token,current,saved)
+        return Paper.sequence_caption(token,current,actions.size(),host.preferences.values.language=="en")
+    if place=="postal_loft":
         return host._tr("到阁楼看那只信封。","Look for the envelope in the loft.")
     if has_mail_to_present():
         var heard:Array=_heard_referrals(journey.token(),journey.work(id))
         if not heard.is_empty() or journey.work(id).get("read_shop_note",false):
             return map_letter_note()
         return round_question()
-    var current:Dictionary=journey.current_step()
-    var place:=str(current.get("place",""))
-    var outbox_item:String=str(current.get("outbox_item",""))
-    if not outbox_item.is_empty() and at(place) and journey.work(id).get("answer",{}).get("actions",[])==current.actions:
-        if outbox_item in ["parcel","application_parcel"]:return host._tr("把包好的件放进待运托盘。","Set the wrapped parcel in the dispatch tray.")
-        return host._tr("把封好的信投进发信格。","Slide the sealed letter into the outgoing slot.")
     if can_inspect_here():
         var work:Dictionary=journey.work(id).get("answer",{})
         var token:String=journey.token()
@@ -2761,6 +2761,8 @@ func show_mail_records(scroll_position:=0.0,reading_chat:=false,chat_position:=0
 
 func localized_error(message:String)->String:
     if message.is_empty():return ""
+    if message in ["按物件当前状态继续操作。","邮件还在邮局桌上。"] and journey.current_step().get("kind")=="sequence":
+        return _task_summary()
     var statuses:Dictionary={
         "面包袋还在棋摊下。":["面包袋还在棋摊下。","The bread bag is still under the chess stall."],
         "这一步已经变化，请重新查看。":["事情有了变化，再看一眼。", "Something’s changed. Take another look."],
