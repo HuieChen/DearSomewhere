@@ -64,7 +64,9 @@ func _ready()->void:
 	bubble=cat
 	# Leave a lane above both silhouettes even when Anne walks past the keeper.
 	var clearance:=maxf(actor_height,preload("res://scripts/rebuild/authored_cast.gd").COURIER_WORLD_HEIGHT)
-	UI.place(bubble,self,Rect2(foot+Vector2(actor_size.x*.18,-clearance-84.0),Vector2(104,68.8)))
+	# Keep the tail above the chef's hat. The paper door tab is to the right.
+	var cue_x := -28.0 if character_id=="chef" else actor_size.x*.18
+	UI.place(bubble,self,Rect2(foot+Vector2(cue_x,-clearance-84.0),Vector2(104,68.8)))
 	var shadow:=TextureRect.new();shadow.texture=cat.texture_normal
 	shadow.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;shadow.stretch_mode=TextureRect.STRETCH_SCALE
 	shadow.modulate=Color(0.18,0.24,0.26,0.40);shadow.mouse_filter=Control.MOUSE_FILTER_IGNORE

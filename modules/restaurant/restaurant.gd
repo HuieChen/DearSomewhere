@@ -138,7 +138,10 @@ func _ready() -> void :
 		for guest: Dictionary in session.customers:
 			for field: String in ["name","quote","today_story","past_story","habit","role","leave_quote","schedule"]:
 				if guest.has(field): guest[field] = _word(str(guest[field]))
-	session.duration = clampf(float(context.get("shift_seconds", 720.0)), 30.0, 3600.0)
+	if context.get("food_truck", false):
+		session.guest_goal = 3
+	else:
+		session.duration = clampf(float(context.get("shift_seconds", 720.0)), 30.0, 3600.0)
 	if context.has("npc_profiles"):
 		session.set_customers(context["npc_profiles"])
 	if context.get("food_truck",false) and context.get("first_dish",false):
@@ -209,6 +212,11 @@ func _ready() -> void :
 		board_closeup.game = self
 		layer.add_child(board_closeup)
 		layer.move_child(board_closeup,modal.get_index())
+		# Keep the same non-interactive paper visible over both cooking cameras.
+		# The pause, photo and guest panels must still cover it.
+		var note: Control = hud.get_node("ShiftNote")
+		note.reparent(layer,false)
+		layer.move_child(note,modal.get_index())
 		prep = preload("res://modules/restaurant/ui/prep_transfer.gd").new()
 		prep.game = self
 		prep.english = pan_closeup.english
@@ -272,7 +280,10 @@ func _process(delta: float) -> void :
 			if is_instance_valid(food):
 				item["off_heat"] = food.get_meta("plated", false) or not world.pan.contains_food(food)
 				world.synchronize_body_state(food, item)
-		session.tick(delta, is_instance_valid(service))
+		var waiting: Dictionary = session.current_customer
+		session.tick(delta)
+		if is_instance_valid(service) and not waiting.is_empty() and session.current_customer.is_empty():
+			service.expired(waiting)
 	if session.phase == "closed" and not _result_emitted:
 		_settle()
 	_hud_elapsed += delta
@@ -739,7 +750,7 @@ func _close_modal() -> void :
 		return
 	_stash_recipe_draft()
 	if is_instance_valid(_plating_canvas): _plating_canvas.stop_gesture()
-	if session.phase == "closed" and _modal_kind != "intro":
+	if (session.phase == "closed" or session.all_guests_served()) and _modal_kind != "intro":
 		_settle()
 		return
 	modal.visible = false
@@ -1280,20 +1291,31 @@ func _first_dish_step() -> String:
 		return "Pick an ingredient to practise or open for orders." if english else "拿食材随便做，或点「开门营业」招待客人。"
 	return _word("打开右边的冰箱，挑你想用的菜。")
 
+func _service_caption() -> String:
+	var en := str(context.get("locale", "zh")) == "en"
+	var goal: int = session.guest_goal
+	if session.phase == "prep":
+		if goal > 0: return ("Serving %d guests" if en else "本班招待 %d 位客人") % goal
+		return "Prep" if en else "备菜"
+	if session.current_customer.is_empty() or session.phase == "closed":
+		var total := "%d/%d" % [session.served, goal] if goal > 0 else str(session.served)
+		return "%s served" % total if en else "已招待 %s 位" % total
+	var place := "%d/%d" % [session.served + 1, goal] if goal > 0 else str(session.served + 1)
+	var guest := ("Guest %s" if en else "客人 %s") % place
+	if session.unhurried_order():
+		return guest + (" · No rush" if en else " · 不限时")
+	return guest + ((" · %ds left" if en else " · 还可等 %d 秒") % ceili(session.customer_wait))
+
 func _update_hud() -> void :
 	if not is_instance_valid(clock_label):
 		return
+	clock_label.text = _service_caption()
+	if is_instance_valid(truck_room):
+		var focused := board_closeup.visible or pan_closeup.visible
+		layer.get_node("ShiftNote").visible = focused if is_instance_valid(service) else not focused or session.phase == "service"
 	if world.material_play.power_out and session.heating: session.set_heating(false)
 	if is_instance_valid(service): return
-	var start_minute := int(context.get("start_minute", 600))
-	var shift_minutes := int(context.get("shift_minutes", 240))
-	var shift_minute := start_minute + roundi(shift_minutes * clampf(session.elapsed / maxf(session.duration, 1.0), 0.0, 1.0))
-	clock_label.text = "备菜" if session.phase == "prep" else "%02d:%02d  收班 %02d:%02d" % [shift_minute / 60, shift_minute % 60, (start_minute + shift_minutes) / 60, (start_minute + shift_minutes) % 60]
-	if str(context.get("locale","zh"))=="en":
-		clock_label.text="Prep" if session.phase=="prep" else "%02d:%02d  Finish %02d:%02d" % [shift_minute/60,shift_minute%60,(start_minute+shift_minutes)/60,(start_minute+shift_minutes)%60]
 	_first_dish_hint = _first_dish_step()
-	if session.first_dish_pending and session.served == 0:
-		clock_label.text = _word("第一道菜 · 不计时")
 	var npc: Dictionary = session.current_customer
 	var preference := _word(_preference_text(npc))
 	if not npc.has("brief_kind"): preference += "\n" + _word(str(npc.get("habit", "")))
@@ -1455,6 +1477,7 @@ func _refresh_pantry() -> void :
 		thumbnail.position = Vector2(99, 42)
 		thumbnail.scale = Vector2.ONE * preload("res://modules/restaurant/assets/sprite_library.gd").physical_art_scale(str(entry.id))
 		if entry.id in ["oil","pepper"]: thumbnail.scale *= .73
+		if entry.id in ["cumin","curry"]: thumbnail.scale = Vector2.ONE
 		thumbnail.visible = stocked or can_return
 		button.add_child(thumbnail)
 		# Reserve a separate image area so wide quantities and ingredient names
@@ -1481,7 +1504,10 @@ func _take_from_pantry(entry: Dictionary) -> void:
 	# item has the same physical size whether chosen here or from its shelf.
 	var view := {"transform": thumbnail.get_global_transform_with_canvas()}
 	var id := str(entry.id)
-	if is_instance_valid(truck_room) and truck_room.buttons.has(id):
+	if id in ["cumin","curry"]:
+		var jar_scale := preload("res://modules/restaurant/assets/sprite_library.gd").physical_art_scale(id)
+		view["portion"] = {"transform": world._foods.get_global_transform_with_canvas() * Transform2D.IDENTITY.scaled(Vector2.ONE * jar_scale)}
+	elif is_instance_valid(truck_room) and truck_room.buttons.has(id):
 		if truck_room.buttons[id].get_parent() == truck_room.fridge and world.get_dispense_mode(entry).is_empty():
 			view["portion"] = truck_room.stock_paint(id)
 	_take_ingredient(entry, Vector2.INF, view)
@@ -1741,7 +1767,7 @@ func _show_serve_feedback() -> void:
 	reply_section.add_child(reply)
 	_button(reply_section, "保存回复", func(): _save_reply(letter_index, reply.text), 160)
 	var row := _row(modal_body)
-	_button(row, "继续招待下一位", _close_modal, 280)
+	_button(row, "收班" if session.all_guests_served() else "继续招待下一位", _close_modal, 280)
 	_button(row, "把这道菜写入菜谱", _show_recipe_editor, 320)
 
 func _new_diy_recipe() -> void :

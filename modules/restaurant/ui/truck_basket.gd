@@ -43,11 +43,6 @@ func _ready() -> void:
 		basket_tex = ImageTexture.create_from_image(pixels)
 	else:
 		basket_tex = load(BASKET)
-	var area := ColorRect.new()
-	area.color = Color("f3debb")
-	area.size = size
-	area.mouse_filter = MOUSE_FILTER_IGNORE
-	add_child(area)
 	slots.size = size
 	slots.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(slots)
@@ -58,7 +53,8 @@ func _ready() -> void:
 		button.position = Vector2(74+i*234,54)
 		button.size.y = 64
 		tabs.append(button)
-	order = _caption(Rect2(48,128,508,164),26)
+	order = _caption(Rect2(46,146,508,130),26)
+	order.add_theme_stylebox_override("normal",UI.Fittings.stock("ticket",Color("fff1ce"),Vector2(20,8)))
 	order.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	order.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	order.max_lines_visible = 4
@@ -83,6 +79,7 @@ func _caption(area:Rect2,points:int) -> Label:
 	text.position = area.position
 	text.size = area.size
 	text.add_theme_font_size_override("font_size",points)
+	text.add_theme_font_override("font",UI.ACTION_FONT)
 	text.add_theme_color_override("font_color",Color("624933"))
 	text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -129,15 +126,16 @@ func _turn(direction:int) -> void:
 func _draw() -> void:
 	var room := Art.texture("room")
 	var unit := room.get_size()/Vector2(1600,900)
-	# A continuous section of the existing counter grain, at its own aspect.
-	var wood := Rect2(Vector2(960,682)*unit,Vector2(82,123)*unit)
-	draw_texture_rect_region(room,Rect2(0,0,600,900),wood)
+	var wood := Art.texture("worktop")
+	var scale_to_cover := maxf(size.x/wood.get_width(),size.y/wood.get_height())
+	var surface := wood.get_size()*scale_to_cover
+	draw_texture_rect(wood,Rect2((size-surface)*.5,surface),false)
 	if tab==0:
 		var fridge := Art.texture("fridge_open")
 		draw_texture_rect(fridge,Rect2(575,0,1025,900),false)
 	else:
 		for i in 3:
-			draw_texture_rect_region(room,Rect2(592+336*i,-120,336,958),Rect2(Vector2.ZERO,Vector2(168,479)*unit))
+			draw_texture_rect_region(room,Rect2(603+306*i,-57,306,872.46),Rect2(Vector2.ZERO,Vector2(168,479)*unit))
 	draw_texture_rect(basket_tex,DROP,false,Color(1.06,1.06,1.02) if dragged and DROP.has_point(hand.position+grip) else Color.WHITE)
 
 func _rebuild() -> void:
@@ -164,8 +162,8 @@ func _rebuild() -> void:
 			area = Rect2(683+152*(i%3),bottom-height,146,height)
 		else:
 			var row := i%4
-			var bottom:float = [152,380,592,809][row]
-			area = Rect2(615+336*floori(i/4.0),bottom-172,282,172)
+			var bottom:float = [185,397,594,794][row]
+			area = Rect2(632+306*floori(i/4.0),bottom-149,244,149)
 		_item(key,area,false)
 	for i in selected.size():
 		var center := DROP.get_center()+Vector2((i-(selected.size()-1)*.5)*132,-27)
@@ -242,8 +240,8 @@ func _input(event:InputEvent) -> void:
 			cancel_drag()
 		elif event.button_index==MOUSE_BUTTON_LEFT and not event.pressed:
 			var key := picked
-			var tap := not dragged and event.position.distance_to(press)<=10
-			var valid := DROP.has_point(event.position) if key not in selected else event.position.x>588
+			var tap :bool = not dragged and event.position.distance_to(press)<=10
+			var valid :bool = DROP.has_point(event.position) if key not in selected else event.position.x>588
 			cancel_drag()
 			if tap or valid: _take(key)
 			get_viewport().set_input_as_handled()

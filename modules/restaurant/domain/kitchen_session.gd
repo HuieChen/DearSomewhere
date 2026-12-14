@@ -21,6 +21,8 @@ var elapsed: float = 0.0
 var duration: float = 720.0
 var phase: String = "prep"
 var served: int = 0
+# Zero keeps timed shifts for standalone hosts. The campaign truck counts meals instead.
+var guest_goal := 0
 var missed: int = 0
 var current_customer: Dictionary = {}
 var customer_wait: float = 0.0
@@ -124,12 +126,22 @@ func set_menu_recipes(records: Array) -> void :
 		if not contains_fish:
 			_menu_recipes.append(record.duplicate(true))
 
-func tick(delta: float, stay_for_meal := false) -> void :
+func unhurried_order() -> bool:
+	return served == 0 and (guest_goal > 0 or first_dish_pending)
+
+func all_guests_served() -> bool:
+	return guest_goal > 0 and served >= guest_goal
+
+func tick(delta: float) -> void :
 	if phase == "closed" or delta <= 0.0:
 		return
 
 	var step: float = delta
-	if phase == "service":
+	# Service resumes after the finished dish and the guest's response are put away.
+	if all_guests_served():
+		end_shift()
+		return
+	if phase == "service" and guest_goal == 0:
 		step = minf(delta, maxf(0.0, duration - elapsed))
 	if heating and heat_contact:
 		for item in dish:
@@ -155,23 +167,33 @@ func tick(delta: float, stay_for_meal := false) -> void :
 			var hydration: = clampf(float(item.get("hydration", 0.0)) + step * 0.11 * boil_factor, 0.0, 1.0)
 			item["hydration"] = hydration
 			item["softness"] = smoothstep(0.08, 0.88, hydration)
-	# A counter order stays with its guest through every preparation view.
-	if stay_for_meal or phase != "service" or first_dish_pending and served == 0:
+	if phase != "service" or first_dish_pending and served == 0:
 		return
 	first_dish_pending = false
 	elapsed += step
 	if not current_customer.is_empty():
+		if unhurried_order(): return
 		customer_wait = maxf(0.0, customer_wait - step)
 		if customer_wait <= 0.0:
 			last_notice = "%s：%s" % [str(current_customer.get("name", "客人")), str(current_customer.get("leave_quote", "等得有点久，我先走了。"))]
 			missed += 1
+			if guest_goal > 0:
+				# The guest can return after the rest of the queue has had a turn.
+				_visited.erase(str(current_customer.get("id", "")))
 			current_customer = {}
 			_arrival_delay = 2.0
 	else:
 		_arrival_delay = maxf(0.0, _arrival_delay - step)
-		if _arrival_delay <= 0.0 and elapsed < duration:
+		if _arrival_delay <= 0.0 and (guest_goal > 0 or elapsed < duration):
+			if guest_goal > 0 and _queue.is_empty():
+				_rebuild_queue()
+				# Small custom rosters may need another round.
+				if _queue.is_empty():
+					_visited.clear()
+					_rebuild_queue()
+				if _queue.is_empty(): _arrival_delay = 2.0
 			_arrive()
-	if elapsed >= duration:
+	if guest_goal == 0 and elapsed >= duration:
 		end_shift()
 
 func add_ingredient(id: String, physical_state: Dictionary = {}) -> bool:
@@ -422,7 +444,8 @@ func end_shift() -> Dictionary:
 		"served": served,
 		"missed": missed,
 		"elapsed_seconds": elapsed,
-		"duration_seconds": duration,
+		"duration_seconds": duration if guest_goal == 0 else elapsed,
+		"guest_goal": guest_goal,
 		"meals": served_meals.duplicate(true)
 	}
 	last_notice = "收班了，今天招待了 %d 位客人。" % served
@@ -468,6 +491,7 @@ func _rebuild_queue() -> void :
 		_queue.shuffle()
 
 func _arrive() -> void :
+	if phase != "service" or all_guests_served(): return
 	if _queue.is_empty() or not current_customer.is_empty():
 		return
 	current_customer = _queue.pop_front()
@@ -488,7 +512,10 @@ func _arrive() -> void :
 	var configured_wait: Variant = current_customer.get("patience", DEFAULT_CUSTOMER_WAIT)
 	var wait_budget: float = DEFAULT_CUSTOMER_WAIT
 	if (configured_wait is int or configured_wait is float) and is_finite(float(configured_wait)):
-		wait_budget = clampf(float(configured_wait), MIN_CUSTOMER_WAIT, MAX_CUSTOMER_WAIT)
+		if guest_goal > 0:
+			if float(configured_wait) > 0.0: wait_budget = float(configured_wait)
+		else:
+			wait_budget = clampf(float(configured_wait), MIN_CUSTOMER_WAIT, MAX_CUSTOMER_WAIT)
 	current_customer["patience"] = wait_budget
 	customer_wait = wait_budget
 	last_notice = "%s 来了，聊聊再决定今晚的主厨推荐。" % str(current_customer.get("name", "客人"))

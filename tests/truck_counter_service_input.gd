@@ -35,7 +35,7 @@ func _initialize()->void:
 	if not patch.is_empty() and not ProjectSettings.load_resource_pack(patch,true):
 		quit(3)
 		return
-	create_timer(151.0).timeout.connect(func():push_error("Shop test timeout at "+tag);quit(8))
+	create_timer(51.0 if OS.get_environment("SHOP_QA_DAYS").length()==1 else 151.0).timeout.connect(func():push_error("Shop test timeout at "+tag);quit(8))
 	run.call_deferred()
 
 func verify(ok:bool,label:String)->bool:
@@ -114,7 +114,9 @@ func finish_line(view:Control,stage:String) -> bool:
 	var game=view.kitchen
 	for i in 6:
 		if game.service.phase!=stage: break
-		await click_at(Vector2(840,725),view)
+		var talk=game.modal.get_node_or_null("GuestConversation")
+		if not is_instance_valid(talk):break
+		await click(talk.get_node(talk.advance_name),view)
 		await create_timer(.15).timeout
 	return verify(game.service.phase!=stage,"advance "+stage)
 

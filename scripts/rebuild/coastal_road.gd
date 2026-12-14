@@ -133,6 +133,19 @@ func _ready()->void:
   world.add_child(fountain_background)
   UI.place(fountain,world,Rect2(fountain_rect.position*1.5,fountain_rect.size*1.5))
   fountain.modulate={"morning":Color(0.97,0.97,1.0),"noon":Color.WHITE,"sunset":Color(1.0,0.87,0.72),"night":Color(0.45,0.47,0.72)}[period]
+ if family=="community":
+  # The same traffic cone is painted into all four community panoramas.
+  # Seat the post in its opening, behind walkers and outside the shop UI.
+  var marker:=Sprite2D.new()
+  marker.name="TruckWildlifeSign"
+  marker.texture=preload("res://scripts/rebuild/authored_bitmap.gd").texture("res://assets/authoring/truck_wildlife/no_gulls_or_raccoons.png")
+  marker.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+  marker.centered=false
+  marker.offset=-Vector2(611,1200)
+  marker.scale=Vector2.ONE*.145
+  marker.position=Vector2(7916,434)*1.5
+  world.add_child(marker)
+  ambient_figures.append(marker)
  courier=Walker.new()
  courier.actor_height=preload("res://scripts/rebuild/authored_cast.gd").COURIER_WORLD_HEIGHT
  # Non-destructive actor-only light tint, matched to the supplied time variants.

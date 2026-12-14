@@ -38,6 +38,7 @@ static func _prepared_texture(id: String) -> Texture2D:
 	var result := texture
 	if pixels != null and not pixels.is_empty():
 		if pixels.is_compressed(): pixels.decompress()
+		if id == "tomato": _clean_tomato_rim(pixels)
 		if pixels.generate_mipmaps() == OK:
 			var filtered := ImageTexture.create_from_image(pixels)
 			if filtered != null: result = filtered
@@ -68,7 +69,8 @@ static func support_rect(id: String) -> Rect2:
 	var result := Rect2(fitted.position + Vector2(used.position) * scale, Vector2(used.size) * scale)
 	_support_rects[id] = result
 	return result
-const CONTAINER_SCALES := {"oil":1.55, "pepper":1.13, "salt":0.68, "sugar":0.63, "soy_sauce":0.78,
+# A light powder still comes in a full jar. Keep its artwork and collision together.
+const CONTAINER_SCALES := {"cumin":1.16, "curry":1.16, "oil":1.55, "pepper":1.13, "salt":0.68, "sugar":0.63, "soy_sauce":0.78,
 	"ketchup":0.88, "mayonnaise":0.97, "mustard":0.90, "chili_sauce":0.90, "vinegar":0.92}
 const LONGEST_SIDE_PX := {
 	"tomato":76.0, "carrot":84.0, "cucumber":99.0, "zucchini":99.0, "corn":92.0,
@@ -252,6 +254,36 @@ static func _remove_atlas_gutter(pixels: Image) -> void:
 				if Geometry2D.is_point_in_polygon(Vector2(x,y), polygon): inside = true; break
 			if not inside: c.a = 0.0; pixels.set_pixel(x,y,c)
 
+# The tomato's pale backing extends several pixels into the opaque skin.
+# Sample only the outer band. Keep the original silhouette, stalk and glints.
+static func _clean_tomato_rim(image: Image) -> void:
+	var source := image.duplicate() as Image
+	var size := source.get_size()
+	var centre := Vector2(size)*.5
+	for y in size.y:
+		for x in size.x:
+			var at := Vector2i(x,y)
+			var pixel := source.get_pixelv(at)
+			if pixel.a <= .001 or pixel.b < .32 or pixel.g > pixel.r + .02: continue
+			var inward := (centre-Vector2(at)).normalized()
+			var outside := at-Vector2i((inward*7.0).round())
+			if Rect2i(Vector2i.ZERO,size).has_point(outside) and source.get_pixelv(outside).a > .97: continue
+			var sample_at := at+Vector2i((inward*8.0).round())
+			var skin := source.get_pixelv(sample_at)
+			if at.y < size.y*.22 and (skin.r < .8 or skin.r-skin.g < .24):
+				# Sample neighbouring red skin instead of extending a green leaf.
+				for dx in [-6,6,-12,12,-18,18]:
+					var near_at := sample_at+Vector2i(dx,0)
+					if near_at.x<0 or near_at.x>=size.x: continue
+					var nearby := source.get_pixelv(near_at)
+					if nearby.r > .8 and nearby.r-nearby.g > .24 and nearby.a>.97:
+						skin = nearby
+						break
+			if skin.a < .94 or skin.b >= pixel.b or skin.r <= skin.g: continue
+			skin.a = pixel.a
+			image.set_pixelv(at,skin)
+	image.fix_alpha_edges()
+
 static func supplied_tomato_food() -> Texture2D:
 	var prepared := _prepared_texture("tomato")
 	if prepared != null: return prepared
@@ -264,8 +296,7 @@ static func supplied_tomato_food() -> Texture2D:
 		source = ImageTexture.create_from_image(pixels)
 	var display := source.get_image()
 	if display.is_compressed(): display.decompress()
-	_clean_outline_fringe(display)
-	_bleed_matte_edge(display)
+	_clean_tomato_rim(display)
 	display.generate_mipmaps()
 	var result := ImageTexture.create_from_image(display)
 	_cache["supplied:tomato"] = result
@@ -435,7 +466,7 @@ static func food(id: String) -> Texture2D:
 	# Existing Solmere procurement art, shared by the street and the real kitchen.
 	if id in ["herbs", "sea_beans", "star_salt"]:
 		return load("res://modules/restaurant/assets/procurement/%s.png" % id)
-	# User-supplied tomato, cropped and given alpha without repainting its RGB.
+	# Keep the supplied tomato intact on disk. The cached texture has a cleaned edge.
 	# This shared source reaches storage, bodies, plating, photographs and pages.
 	if id == "tomato": return supplied_tomato_food()
 	var authored := handdrawn_food(id)

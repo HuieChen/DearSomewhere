@@ -40,6 +40,7 @@ func _ready() -> void:
 	room.fridge_name.hide()
 	room.window_note.hide()
 	game.hud.hide()
+	game.layer.get_node("ShiftNote").hide()
 	front.name = "GuestCounter"
 	front.size = Vector2(1600,900)
 	front.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -60,7 +61,7 @@ func _ready() -> void:
 	start.name = "StartCooking"
 	UI.apply_button_style(start,false,true)
 	start.size = Vector2(340,92)
-	start.position = Vector2(800,535)-start.size*.5
+	start.position = Vector2(800,568)-start.size*.5
 	start.pivot_offset = start.size*.5
 	start.hide()
 	repeat.hide()
@@ -98,8 +99,8 @@ func _install_tools() -> void:
 	plate.size.y = 68
 	UI.apply_button_style(plate,false,true)
 	rack.name = "SpiceRack"
-	rack.position = Vector2(1177,155)
-	rack.columns = 4
+	rack.position = Vector2(1173,161)
+	rack.columns = 5
 	rack.add_theme_constant_override("h_separation",8)
 	rack.add_theme_constant_override("v_separation",8)
 	rack.hide()
@@ -207,7 +208,7 @@ func shop() -> void:
 func _unpack(ids:Array) -> void:
 	if phase!="basket" or game.modal.visible: return
 	var w = game.world
-	var any_food := not game.prep.batches().is_empty() or not game.session.dish.is_empty()
+	var any_food :bool = not game.prep.batches().is_empty() or not game.session.dish.is_empty()
 	for id:String in ids:
 		var def:Dictionary = game._definition(id)
 		if not def.is_empty() and w.get_dispense_mode(def).is_empty() and game._stock.get(id,true): any_food = true
@@ -258,6 +259,14 @@ func dish() -> void:
 			all_food.append(b)
 	if not all_food.is_empty(): game._plate_bodies(all_food)
 
+func expired(guest: Dictionary) -> void:
+	game.session.clear_dish()
+	game.world.set_cooking(false)
+	game.prep.cancel()
+	_close_rack()
+	served({"customer_id":guest.id,"customer":guest.name,
+		"feedback":guest.get("leave_quote","I'll come back later." if english else "我晚点再来吧。")})
+
 func served(result:Dictionary) -> void:
 	phase = "feedback"
 	_pan_poses.clear()
@@ -297,7 +306,7 @@ func _spice_button(item:Dictionary) -> void:
 	var id := str(item.id)
 	var button := Button.new()
 	button.name = "Season_"+id
-	button.custom_minimum_size = Vector2(74,76)
+	button.custom_minimum_size = Vector2(66,68)
 	UI.apply_button_style(button)
 	button.tooltip_text = game.ingredient_label(id)
 	button.accessibility_name = button.tooltip_text
@@ -308,8 +317,8 @@ func _spice_button(item:Dictionary) -> void:
 	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	art.texture = Sprites.food(id)
-	art.size = Vector2(62,63)
-	art.position = Vector2(6,6)
+	art.size = Vector2(60,62)
+	art.position = Vector2(3,3)
 	art.pivot_offset = art.size*.5
 	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	button.add_child(art)
