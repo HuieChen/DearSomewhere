@@ -333,6 +333,15 @@ func slide_on_desk(from:Vector2,to:Vector2)->void:
     up.position=destination;up.global_position=destination;up.button_index=MOUSE_BUTTON_LEFT;up.pressed=false
     Input.parse_input_event(up);await settle()
 
+func unfold_return(work:Control)->void:
+    var frame:=work.get_global_transform()
+    var stock=work.folds
+    for i in 3:
+        if stock.turns[i]<1:
+            await slide_on_desk(frame*stock.grip(i),frame*stock.landing(i))
+    if not verify(stock.open_paper() and not work.finished,"the creases remain until smoothed"):return
+    await slide_on_desk(frame*stock.sweep_start(),frame*stock.sweep_end())
+
 func solve_address() -> void:
     var work=node("SealedAddressWork")
     if not is_instance_valid(work):
@@ -356,7 +365,7 @@ func solve_address() -> void:
         "mask":
             var grip:=Vector2(35,31)
             await slide_on_desk(frame*(work.mask_at+grip),frame*(work.ORIGIN+grip))
-        "flap":await slide_on_desk(frame*(work.home()),frame*(work.FOLD+work.OUT*95))
+        "flap":await unfold_return(work)
         "pieces":
             for i in work.pieces.size():await slide_on_desk(frame*work.pieces[i],frame*work.piece_target(i))
     await settle(.95)

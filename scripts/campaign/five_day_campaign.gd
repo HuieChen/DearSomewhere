@@ -2489,7 +2489,7 @@ func _short_task(full:String)->String:
             match exterior.KINDS[token]:
                 "dust":return host._tr("刷净信封地址","Brush the address")
                 "mask":return host._tr("对齐孔纸圆点","Align the paper dots")
-                "flap":return host._tr("沿折痕翻回外角","Fold the corner back")
+                "flap":return host._tr("展开纸角，抚平信封","Unfold and smooth the envelope")
                 "pieces":return host._tr("按断边拼合信封","Match the torn edges")
         var next:=_resume_inspection(token,work,true)
         if not next.is_empty():return next

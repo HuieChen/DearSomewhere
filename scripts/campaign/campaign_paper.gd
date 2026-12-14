@@ -922,7 +922,10 @@ func _inspection() -> void:
             answer.exterior=saved
             if work.mode=="pieces" and work.finished:answer.exterior_restored=true
             _persist())
+        if work.mode=="flap":
+            work.paper_moved.connect(func():sound.play("paper"))
         work.restored.connect(func():
+            if work.mode=="flap":answer.exterior=work.progress.duplicate(true)
             answer.exterior_restored=true
             if not _persist():answer.erase("exterior_restored")
             else:sound.play("paper")
