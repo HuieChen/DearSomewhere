@@ -9,7 +9,10 @@ func _initialize():
 	for arg:String in OS.get_cmdline_user_args():
 		if arg.begins_with("--qa-out="):out=arg.trim_prefix("--qa-out=")
 	if out.is_empty() or not str(OS.get_cmdline_user_args()).contains("--final-save=user://qa/"):quit(2);return
-	create_timer(150).timeout.connect(func():printerr("Cooking integration timed out");quit(2))
+	# The continuous three-order test keeps the same kitchen through two
+	# changeovers and three full cooking cycles. Other routes keep their cap.
+	var limit := 300 if "--all-three" in OS.get_cmdline_user_args() else 150
+	create_timer(limit).timeout.connect(func():printerr("Cooking integration timed out");quit(2))
 	run.call_deferred()
 func check(ok:bool,label:String):
 	checks+=1

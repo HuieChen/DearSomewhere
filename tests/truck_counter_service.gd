@@ -1,6 +1,7 @@
 extends "res://tests/truck_plating_hands.gd"
 ## Board inputs, pantry size and three successive guest responses on the actual counter.
-## This fixture accelerates waits and supplies one ingredient for each plating check.
+## --all-three gets all three orders via the controls. The short stress route supplies
+## one ingredient per order and advances waiting time to test queue exhaustion.
 var settlements := []
 
 func run() -> void:
@@ -196,18 +197,20 @@ func spice() -> void:
 func three_guests() -> void:
 	var model = game.session
 	game.shift_completed.connect(func(saved):settlements.append(saved.duplicate(true)))
+	var complete := "--all-three" in OS.get_cmdline_user_args()
+	report["orders"] = []
 	var guided := variant_id < 2
-	var stress := variant_id in [0,1]
+	var stress := guided and not complete
 	if guided:
 		await press_control(kitchen_view,room.window_note)
 		await press_control(kitchen_view,game.modal_body.find_child("FirstWarmOrder",true,false))
 	else:
 		await press_control(kitchen_view,room.open_service)
 	if not require(model.guest_goal==3 and model.unhurried_order(),"accept a three guest shift"):return
-	if variant_id==4:
+	if variant_id==4 and not complete:
 		for profile in model._queue:profile["patience"] = 83
 	var patience := float(model.customer_wait)
-	model.tick(900.0)
+	if not complete: model.tick(900.0)
 	await pause(.2)
 	check(model.phase=="service" and model.served==0 and model.missed==0 and is_equal_approx(model.customer_wait,patience),"first order untimed")
 	for index in 3:
@@ -227,7 +230,7 @@ func three_guests() -> void:
 			game._close_modal()
 			await pause(1.2)
 			check(model.customer_wait<paused,"current guest resumes")
-		if variant_id==4 and index>0:
+		if variant_id==4 and index>0 and not complete:
 			check(model.current_customer.patience==83 and model.customer_wait<=83,"guest's individual wait")
 		var caption := str(game.clock_label.text)
 		report.waits.append(caption)
@@ -246,14 +249,17 @@ func three_guests() -> void:
 			await escape()
 			await pause(.3)
 			check(not game.pan_closeup.visible and not game.modal.visible,"return from cooking view")
-		if not require(w.spawn_ingredient(game._definition(["carrot","mushroom","tomato"][index])),"prepare test order"):return
-		w.drop_into_pan()
-		await pause(1.25)
-		if not require(model.dish.size()==1,"one physical food"):return
-		game._show_plating()
-		await pause(.42)
-		await press_control(kitchen_view,game.modal_body.find_child("PlateAll",true,false))
-		game._serve(null,true)
+		if complete:
+			if not await cook_order(index):return
+		else:
+			if not require(w.spawn_ingredient(game._definition(["carrot","mushroom","tomato"][index])),"prepare test order"):return
+			w.drop_into_pan()
+			await pause(1.25)
+			if not require(model.dish.size()==1,"one physical food"):return
+			game._show_plating()
+			await pause(.42)
+			await press_control(kitchen_view,game.modal_body.find_child("PlateAll",true,false))
+			game._serve(null,true)
 		await pause(.38)
 		if not require(game._modal_kind=="dish_showcase" and model.served==index+1 and settlements.is_empty(),"show dish before settling"):return
 		if not await hit_action(kitchen_view,"看看客人的反馈  ▶"):return
@@ -274,9 +280,92 @@ func three_guests() -> void:
 			if not await hit_action(kitchen_view,"收班" if index==2 else "继续招待下一位"):return
 		await pause(2.4)
 	check(settlements.size()==1 and game._modal_kind=="result","one settlement after all feedback")
-	model.tick(30.0)
-	model._arrive()
+	if complete:
+		await pause(3.0)
+	else:
+		model.tick(30.0)
+		model._arrive()
 	check(model.phase=="closed" and model.served==3 and model.current_customer.is_empty(),"no fourth guest")
 	if not settlements.is_empty():
 		check(settlements[0].meals.size()==3 and settlements[0].missed==(14 if stress else 0),"three real meals, departures apart")
 	await capture_pan("settled")
+
+# Place and cook three different portions in one uninterrupted service.
+func cook_order(index: int) -> bool:
+	var id: String = ["tomato","carrot","zucchini"][index]
+	var board = game.board_closeup
+	var lens = game.pan_closeup
+	var session = game.session
+	var label := "order-%d-" % (index+1)
+	var current := str(session.current_customer.get("id",""))
+	stage(label+"prep")
+	if not require(not current.is_empty() and session.dish.is_empty() and not session.heating,"next order starts clean"):return false
+	await press_control(kitchen_view,game.hud.get_node("LookAtBoard"))
+	await pause(.25)
+	await press_control(kitchen_view,board.get_node("BoardStock"))
+	await pause(.28)
+	var slot := game._pantry_grid.get_node_or_null("Pantry_"+id) as Button
+	if not require(is_instance_valid(slot),"take "+id):return false
+	slot.get_parent().get_parent().ensure_control_visible(slot)
+	await pause(.15)
+	await press_control(kitchen_view,slot)
+	await pause(.55)
+	if not require(board.visible and board.faces.size()==1,"one ingredient on board"):return false
+	var centre: Vector2 = board.project(board.faces.values()[0].body.position)
+	await pointer(kitchen_view,centre,"down")
+	await pointer(kitchen_view,centre,"up")
+	await pause(.55)
+	await capture_pan(label+"cut")
+	if not require(board.faces.size()==2,"tap cuts "+id):return false
+	var batch := []
+	for piece in board.faces.values():batch.append(piece.body)
+	await press_control(kitchen_view,board.get_node("AddPrep"))
+	for t in 23:
+		await pause(.1)
+		if t not in [2,7,12,22]: continue
+		var points := []
+		for child in w._foods.get_children():
+			points.append([child.get_meta("id"),str(pan.local_point(child.position)),child.get_meta("enrolled",false),child.get_meta("on_board",false)])
+		if not game.prep.pending.is_empty():
+			var incoming:RigidBody2D = game.prep.pending.front()
+			print("LAND ", game.prep._landing(incoming)," bounds=",game.prep._pan_bounds(incoming)," gap=",game.prep._gap)
+		print("TRANSFER ",label,t," active=",lens.visible," visuals=",lens.pieces.size()," order=",session.dish.size()," pending=",game.prep.pending.size()," pieces=",points," note=",lens.hint.text)
+	await capture_pan(label+"drop")
+	if not require(lens.visible and lens.pieces.size()==2 and session.dish.size()==2,"same two portions reach the pan"):return false
+	stage(label+"heat")
+	var knob = lens.knob
+	var detent:Vector2 = knob.get_global_transform_with_canvas()*(knob.CENTER+Vector2.UP.rotated(knob.DETENTS[2])*32)
+	for action in ["move","down","up"]:await pointer(kitchen_view,detent,action)
+	await pause(.32)
+	if not require(session.heating and session.heat_level=="medium","ignite using the dial"):return false
+	var contact: Vector2 = lens.pieces.values()[0].art.position
+	await pointer(kitchen_view,contact-Vector2(42,0),"down")
+	for i in 15:await pointer(kitchen_view,contact+Vector2(6*i-42,6*sin(i*.22)),"move")
+	await pointer(kitchen_view,contact+Vector2(42,0),"up")
+	var seconds := 0.0
+	while seconds < 65.0 and not session.dish.all(func(item):return item.get("thermal",{}).get("cooked",0.0)>=.99):
+		await pause(.5)
+		seconds += .5
+	await capture_pan(label+"cooked")
+	if not require(seconds < 65.0 and session.dish.size()==2,"cooked without losing a piece"):return false
+	for body in batch:
+		if not require(is_instance_valid(body) and pan.contains_food(body) and body.get_meta("enrolled",false),"original half in the pan"):return false
+	await press_control(kitchen_view,lens.back)
+	await pause(.32)
+	await dial(0)
+	if not require(not session.heating and session.current_customer.get("id","")==current,"same guest waiting after cooking"):return false
+	stage(label+"plate")
+	await tap(w.plate.center)
+	await pause(.44)
+	if not require(game._modal_kind=="plating","open real dish"):return false
+	await press_control(kitchen_view,game.modal_body.find_child("PlateAll",true,false))
+	await pause(.34)
+	await capture_pan(label+"plate")
+	for body in batch:
+		if not require(is_instance_valid(body) and body.get_meta("plated",false),"plate the original half"):return false
+	await press_control(kitchen_view,game.modal_body.find_child("PlateServe",true,false))
+	await pause(.8)
+	await capture_pan(label+"showcase")
+	if not require(game._modal_kind=="dish_showcase","photograph and serve via plate button"):return false
+	report.orders.append({"guest":current,"ingredient":id,"seconds_on_heat":seconds,"score":game._pending_serve_result.get("score",0)})
+	return true

@@ -27,6 +27,7 @@ var _armed := false
 var _picked_up := false
 var _stroke := false
 var _bounce := 0.0
+var _draw_through := Vector2.ZERO
 var _contact_time := .14
 var _cut_resistance := .3
 var _lift := 0.0
@@ -201,6 +202,8 @@ func _knife_pose() -> Transform2D:
 	var rock := lerpf(.006,.028,_cut_resistance)*sink
 	var angle := _angle + rock + 2.0*(EDGE_TIP-EDGE_HEEL).angle()
 	var at := _blade + Vector2(0,-5*_lift+5*sink)
+	if _bounce > 0 and not _armed:
+		at += _draw_through * (smoothstep(0.0,1.0,1.0-_bounce/_contact_time)-.5)
 	var pose := Transform2D(angle,Vector2(1,-1)*KNIFE_SCALE,0.0,at)
 	pose.origin -= pose.basis_xform(Vector2(91,75).lerp(EDGE_CENTRE,_lift))
 	return pose
@@ -234,12 +237,15 @@ func _press_cut(p: Vector2) -> void:
 			var cross: Vector2 = body.get_meta("cut_axis",Vector2.ZERO)
 			if not cross.is_zero_approx():
 				axis = cross.rotated(body.rotation).normalized()
-				_travel_angle = cut_angle(axis)
-		var half_edge := axis * EDGE_HEEL.distance_to(EDGE_TIP) * KNIFE_SCALE * .5
-		var line: PackedVector2Array = game.world._knife_chord(body,unproject(p-half_edge),unproject(p+half_edge))
+		# The press selects a point, not necessarily the middle of the cut.
+		# Find both edges on this body only, then centre the knife on their span.
+		var reach := axis * BOARD_AREA.size.length()
+		var line: PackedVector2Array = game.world._knife_chord(body,unproject(p-reach),unproject(p+reach))
 		if line.is_empty():
-			note("顺着刀刃划过食材。","Slice all the way across.")
-		else: _split(body,line,axis)
+			note("换个位置再切。","Try a wider slice.")
+		else:
+			_travel_angle = cut_angle(axis)
+			_split(body,line,axis,true)
 		return
 
 func _try_cut(p: Vector2) -> void:
@@ -262,7 +268,7 @@ func _try_cut(p: Vector2) -> void:
 		_split(body,line,delta.normalized())
 		return
 
-func _split(body: RigidBody2D, line: PackedVector2Array, axis: Vector2) -> void:
+func _split(body: RigidBody2D, line: PackedVector2Array, axis: Vector2, press := false) -> void:
 	var midpoint := (line[0]+line[1])*.5
 	var response := Cutting.profile(body.get_meta("definition",{}),body.get_meta("thermal",{}))
 	var parts: Array = game.world.split_food(body,axis.orthogonal(),midpoint,6)
@@ -271,7 +277,13 @@ func _split(body: RigidBody2D, line: PackedVector2Array, axis: Vector2) -> void:
 	if parts.is_empty():
 		note("这里切不开，换个位置或整份下锅。","Try a wider slice, or add it whole.")
 	else:
-		_contact_time = response.contact
+		_draw_through = Vector2.ZERO
+		if press:
+			# When the cut is wider than the edge, draw the blade along it.
+			var span := project(game.world.to_local(line[1])).distance_to(project(game.world.to_local(line[0])))
+			var blade_length := EDGE_HEEL.distance_to(EDGE_TIP) * KNIFE_SCALE
+			_draw_through = axis * maxf(span - blade_length, 0.0)
+		_contact_time = response.contact + _draw_through.length()/1250.0
 		_cut_resistance = response.resistance
 		_bounce = _contact_time
 		_lift = 1.0
