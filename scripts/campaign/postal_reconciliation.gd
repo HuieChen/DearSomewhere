@@ -249,22 +249,22 @@ func _inventory() -> void:
     art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
     art.mouse_filter = MOUSE_FILTER_IGNORE
     UI.place(art,self,Rect2(-24,15,264,281))
-    var band := sheet(self,Rect2(3,276,235,160),Color("efdbc7"))
+    var band := sheet(self,Rect2(0,266,238,173),Color("efdbc7"))
     band.rotation = -.025
-    ink(band,tr2("盒内清单","Packing slip"),Rect2(15,7,212,35),24)
-    ink(band,tr2("杯、币各一套。\n4 至 7 各一张。\n其余已点齐。","Cups and coins.\nOne each, 4 to 7.\nRest checked."),Rect2(15,43,208,108),19)
+    ink(band,tr2("盒内清单","Packing slip"),Rect2(24,14,194,34),23)
+    ink(band,tr2("杯、币各一套。\n4 至 7 各一张。\n其余已点齐。","Cups and coins.\nOne each, 4 to 7.\nRest checked."),Rect2(24,49,194,98),19)
     var cards: Array = draft.cards
     var held := int(draft.get("held",-1))
     var gap := int(draft.get("gap",-1))
     for suit in 2:
-        var paper := sheet(self,Rect2(249,15+suit*188,777,176),Color("e6d4ae"))
-        ink(paper,tr2("杯","Cups") if suit == 0 else tr2("币","Coins"),Rect2(15,51,77,63),23)
+        var paper := sheet(self,Rect2(249,8+suit*193,777,190),Color("e6d4ae"),true)
+        ink(paper,tr2("杯","Cups") if suit == 0 else tr2("币","Coins"),Rect2(22,71,75,63),22)
         for col in 4:
             var index := suit*4+col
             var card := str(cards[index])
             var x := 102+col*166
-            ink(paper,str(col+4),Rect2(x+56,1,60,28),18,PENCIL)
-            var box := Rect2(x,34,126,127)
+            ink(paper,str(col+4),Rect2(x,10,126,28),20,INK).horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+            var box := Rect2(x,40,126,127)
             var place := CardPlace.new()
             place.board = self
             place.index = index
@@ -273,7 +273,7 @@ func _inventory() -> void:
                 for offset: Vector2 in [Vector2(0,9),Vector2(115,118)]:
                     var a := box.position+offset
                     rule(paper,[a+Vector2(0,9),a,a+Vector2(10,0)])
-                ink(paper,tr2("缺件","Missing") if gap == index else "·",Rect2(x+21,71,100,49),21,PENCIL)
+                ink(paper,tr2("缺件","Missing") if gap == index else "·",Rect2(x+12,78,102,49),21,PENCIL)
             else:
                 var leaf := sheet(paper,box,Color.WHITE,true)
                 leaf.rotation = -.025 if index == held else .008*(index%3-1)
@@ -305,7 +305,7 @@ func _inventory() -> void:
                 place.face.reparent(place,false)
                 place.face.position -= box.position
                 place.mouse_default_cursor_shape = CURSOR_DRAG
-    var record := sheet(self,Rect2(251,401,772,62),Color("f2e2c4"),true)
+    var record := sheet(self,Rect2(251,399,772,63),Color("f2e2c4"),true)
     var missing := tr2("空格待圈","Mark the empty space")
     if gap >= 0 and gap < cards.size() and str(cards[gap]).is_empty():
         missing = (tr2("杯","Cups") if gap<4 else tr2("币","Coins"))+"  "+str(gap%4+4)

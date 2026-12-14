@@ -486,11 +486,20 @@ func _read_at_desk(pages: Array) -> void:
 	_reading_at_desk = true
 	await _run_to_source(COUNTER_REVEALED)
 	if _skip_requested:return
+	# The last pan hands off to a live writing hand, not a paced shot.
+	# Ease back to the recorded cadence through the end of the stroke.
+	_shot_rate = 1.0
 	# Give the sound of the paper and sea room before the title and the guitar.
 	if _reading_music.playing:
 		_reading_fade = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 		_reading_fade.tween_property(_reading_music, "volume_linear", .12, _reading_seconds(pages[last_page]))
 	await _read_page(pages[last_page], false)
+	if _skip_requested:return
+	# Never leave the writing hand mid-stroke on Fast or on a slow decoder.
+	var tail_wait := 3.0
+	while not _skip_requested and not _desk_hold.visible and _video.is_playing() and tail_wait > 0.0:
+		await get_tree().process_frame
+		tail_wait -= get_process_delta_time()
 	if _skip_requested:return
 	await _clear_paper()
 	await _wait_or_skip(.32)
