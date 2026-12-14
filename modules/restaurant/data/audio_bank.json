@@ -140,5 +140,33 @@
   "oil_contact": [
     "res://modules/restaurant/assets/audio/recorded/oil_contact_01.tres",
     "res://modules/restaurant/assets/audio/recorded/oil_contact_02.tres"
+  ],
+  "chop_mushroom": [
+    "res://modules/restaurant/assets/audio/recorded/chop_mushroom_01.tres",
+    "res://modules/restaurant/assets/audio/recorded/chop_mushroom_02.tres"
+  ],
+  "chop_root": [
+    "res://modules/restaurant/assets/audio/recorded/chop_root_01.tres",
+    "res://modules/restaurant/assets/audio/recorded/chop_root_02.tres"
+  ],
+  "chop_crisp": [
+    "res://modules/restaurant/assets/audio/recorded/chop_crisp_01.tres",
+    "res://modules/restaurant/assets/audio/recorded/chop_crisp_02.tres"
+  ],
+  "chop_juicy": [
+    "res://modules/restaurant/assets/audio/recorded/chop_juicy_01.tres",
+    "res://modules/restaurant/assets/audio/recorded/chop_juicy_02.tres"
+  ],
+  "chop_protein": [
+    "res://modules/restaurant/assets/audio/recorded/chop_protein_01.tres",
+    "res://modules/restaurant/assets/audio/recorded/chop_protein_02.tres"
+  ],
+  "chop_leaf": [
+    "res://modules/restaurant/assets/audio/recorded/chop_leaf_01.tres",
+    "res://modules/restaurant/assets/audio/recorded/chop_leaf_02.tres"
+  ],
+  "chop_delicate": [
+    "res://modules/restaurant/assets/audio/recorded/chop_delicate_01.tres",
+    "res://modules/restaurant/assets/audio/recorded/chop_delicate_02.tres"
   ]
 }

@@ -1,6 +1,9 @@
 extends Node
 ## CC0 field recordings only. Material routing is a documented acoustic approximation.
 
+const Cutting = preload("res://modules/restaurant/domain/cutting_material.gd")
+var last_cut_profile: Dictionary = {}
+
 const LOOPS := {"runoff": -17.0, "flame": -23.0, "sizzle": -7.0, "sauce": -7.0, "boil": -7.0, "water": -9.0, "squeeze": -6.0, "pour": -7.0, "powder": -6.0}
 const EFFECT_BANKS := {"ignite": "ignite", "tap": "tap", "bell": "bell", "pan": "pan", "chop": "chop", "chop_soft": "chop_soft", "chop_hard": "chop_hard", "stir": "stir_wood", "stir_wet": "stir_wet", "stir_meat": "stir_wet", "stir_dry": "stir_dry", "stir_hard": "pan", "stir_water": "stir_water", "stir_sauce": "stir_sauce", "stir_pasta": "stir_pasta", "stir_wood": "stir_wood", "stir_metal": "stir_metal", "drop": "drop", "drop_dry": "drop_dry", "drop_water": "stir_water", "drain": "drain", "pour": "drain", "wipe": "wipe", "paper": "paper", "serve": "serve", "toss": "toss", "hot_drop": "hot_drop"}
 const TRUCK_FOLEY := {
@@ -70,6 +73,7 @@ func _ready() -> void:
 	if not truck_mix:
 		for variants in banks.values():
 			for path in variants: _samples[path] = load(path)
+	for bank: String in Cutting.BANKS:EFFECT_BANKS_RUNTIME[bank]=bank
 	EFFECT_BANKS_RUNTIME.merge({"oil_contact": "oil_contact", "wet_drop": "stir_water"})
 	for id in LOOPS:
 		var player := AudioStreamPlayer.new()
@@ -261,7 +265,7 @@ func play_effect(id: String, strength: float = 1.0, pitch: float = 1.0) -> void:
 	if truck_mix and TRUCK_FOLEY.has(id):
 		player.stream = TRUCK_FOLEY[id]
 		player.pitch_scale = pitch * (1.08 if id == "shelf_open" else 1.0)
-		player.volume_db = float(TRUCK_FOLEY_LEVELS[id]) + linear_to_db(clampf(strength, .2, 1.0))
+		player.volume_db = float(TRUCK_FOLEY_LEVELS[id]) + linear_to_db(clampf(strength, .02 if id == "board_contact" else .2, 1.0))
 		player.play(float(TRUCK_CUE_START.get(id, 0.0)))
 		return
 	var group: String = "lid_land" if id == "lid_rebound" else (id if LID_LEVELS.has(id) or id == "egg_crack" else EFFECT_BANKS_RUNTIME[id])
@@ -353,20 +357,15 @@ func food_stir_profile(body: RigidBody2D) -> String:
 	return "stir_" + stir_profile(definition)
 
 func chop_profile(definition: Dictionary, state: Dictionary = {}) -> String:
-	var id := str(definition.get("id", ""))
-	var material := preload("res://modules/restaurant/domain/material_response.gd").profile(definition)
-	if float(state.get("softness", 0.0)) > 0.5: return "chop_soft"
-	if material.family == "hard_root" or id in ["pumpkin", "onion"]: return "chop_hard"
-	if material.family in ["leaf","protein","gel","fat"] or id in ["tomato","egg","mushroom"]: return "chop_soft"
-	return "chop"
+	return str(Cutting.profile(definition,state).bank)
 
 func play_chop(definition: Dictionary, strength := 1.0, state: Dictionary = {}) -> void:
-	var bank := chop_profile(definition,state)
-	var tone:float = {"carrot":1.14,"potato":.93,"onion":1.04,"tomato":.93,"mushroom":1.12,"tofu":.86,"pumpkin":.83}.get(definition.get("id",""),1.0)
-	play_effect(bank,strength,tone if truck_mix else 1.0)
+	var response := Cutting.profile(definition,state)
+	last_cut_profile = response.duplicate()
+	last_cut_profile["ingredient"] = str(definition.get("id",""))
+	play_effect(response.bank,strength*response.gain,response.pitch)
 	if truck_mix:
-		var hard := bank=="chop_hard"
-		play_effect("board_contact",strength*(.62 if hard else .24),1.23 if hard else .83)
+		play_effect("board_contact",strength*response.board,lerpf(.86,1.18,response.resistance))
 
 func play_food_drop(body: RigidBody2D, on_wood := false) -> void:
 	if not is_instance_valid(body): return

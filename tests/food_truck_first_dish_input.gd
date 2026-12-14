@@ -386,7 +386,7 @@ func chop_and_transfer(view: Control) -> bool:
 		await pointer(view,w.get_global_transform_with_canvas()*(step),"move")
 	await pointer(view,w.get_global_transform_with_canvas()*(middle+offset+stroke),"up")
 	await create_timer(.3).timeout
-	check(w.audio._last_effect.has("knife_lift") and w.audio._last_effect.has("chop_hard"),"lifting and cutting play the original separate kitchen cues")
+	check(w.audio._last_effect.has("knife_lift") and w.audio._last_effect.has(w.audio.chop_profile(view.kitchen._definition("carrot"))),"lifting and cutting play the original separate kitchen cues")
 	var pieces: Array[RigidBody2D] = []
 	for part: RigidBody2D in w._foods.get_children():
 		if part.get_meta("cut",false) and not part.is_queued_for_deletion():pieces.append(part)
