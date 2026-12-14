@@ -94,7 +94,9 @@ func move_scrap(index: int, at: Vector2, seated: bool, held: bool) -> void:
     scrap.position = (at-position)/scale
     scrap.rotation = 0.0 if seated or held else ANGLES[index]
     scrap.z_index = 4 if held else (0 if seated else 1)
-    scrap.get_child(1).visible = not seated
+    var shadow := scrap.get_child(1) as Polygon2D
+    shadow.visible = not seated
+    shadow.position = faces[index].position + (Vector2(7,10) if held else Vector2(3,5))
 
 func holds_point(index: int, desk_point: Vector2) -> bool:
     var face := faces[index]

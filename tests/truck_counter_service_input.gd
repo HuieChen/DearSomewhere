@@ -258,6 +258,30 @@ func next_meal(view:Control,number:int) -> bool:
 	if not verify(game.session.served==number,"guest served once"):return false
 	return await finish_line(view,"feedback")
 
+# Judge visible pixels independently from the size of the interactive slot.
+func check_stock(basket, cupboard:bool) -> void:
+	var floors := [185,397,594,794] if cupboard else [262,458,622,779]
+	var stock:Array=basket.groups[1 if cupboard else 0]
+	for i in mini(12,stock.size()):
+		var button:Button=basket.slots.get_node(stock[i])
+		var icon:TextureRect=button.get_node("Art")
+		var pixels := icon.texture.get_image()
+		if pixels.is_compressed(): pixels.decompress()
+		var alpha := BitMap.new()
+		alpha.create_from_image_alpha(pixels,.20)
+		var bottom := 0
+		for y in range(pixels.get_height()-1,-1,-1):
+			for x in pixels.get_width():
+				if alpha.get_bit(x,y):
+					bottom = y+1
+					break
+			if bottom>0: break
+		var floor_y:float=floors[i%4 if cupboard else floori(i/3.0)]
+		var actual := button.position.y+icon.position.y+icon.size.y*float(bottom)/pixels.get_height()
+		print("SHELF ",stock[i]," floor ",floor_y," visible ",actual)
+		verify(bottom>0 and absf(actual-floor_y)<1.5,"paint sits on shelf "+stock[i])
+		verify(button.size.x>=65 and button.size.y>=65,"minimum hit area "+stock[i])
+
 func visit(day:int,place:String,minute:int)->void:
 	tag="%d-%s-%d"%[day,place,minute]
 	print("AT ",tag)
@@ -314,9 +338,12 @@ func visit(day:int,place:String,minute:int)->void:
 	verify(basket.label.is_visible_in_tree() and not basket.label.text.is_empty(),
 		"take-and-drag instruction appears in the basket")
 	await snap("fridge")
+	verify(basket.basket_frame.size.is_equal_approx(basket.basket_tex.get_size()*basket.basket_frame.size.x/basket.basket_tex.get_width()),"basket proportions")
+	if day==1: check_stock(basket,false)
 	await click(basket.tabs[1],view)
 	await create_timer(.19).timeout
 	await snap("shelf")
+	if day==1: check_stock(basket,true)
 	for key_id in ["sock","tennis_ball","eraser"]:
 		if not verify(basket.slots.has_node(key_id),"shelf object "+key_id):return
 		var art:TextureRect=basket.slots.get_node(key_id+"/Art")
@@ -336,6 +363,18 @@ func visit(day:int,place:String,minute:int)->void:
 	await create_timer(.2).timeout
 	await snap("chosen")
 	if day==1:
+		for extra in ["tomato","egg"]:
+			await click(basket.slots.get_node(extra),view)
+			await create_timer(.21).timeout
+		verify(basket.selected.size()==3,"three items fit in the same basket")
+		for item in basket.selected:
+			var slot:Button=basket.slots.get_node(item)
+			verify(basket.basket_frame.encloses(slot.get_rect()),"food inside basket "+item)
+		await snap("basket-full")
+		for extra in ["egg","tomato"]:
+			await click(basket.slots.get_node(extra),view)
+			await create_timer(.21).timeout
+		verify(basket.selected==["carrot"],"return tomato and egg")
 		key(KEY_ESCAPE)
 		await create_timer(.20).timeout
 		verify(game._modal_kind=="pause","basket pause")

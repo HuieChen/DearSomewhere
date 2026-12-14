@@ -221,7 +221,7 @@ func application() -> void:
         verify(sample.stretch_mode==TextureRect.STRETCH_KEEP_ASPECT_CENTERED and is_equal_approx(sample.size.aspect(),sample.texture.get_size().aspect()),"full composition with even margins")
     var english:bool=host.preferences.values.language=="en"
     verify(host.campaign.map_letter_note()==("Pack Saturday’s application at the post office." if english else "回邮局，把晓六的求职材料装好。"),"the map names the job and destination")
-    verify(node("PackingHint").text==("Click an item and put it in the box." if english else "点击材料，放进盒子。"),"packing prompt just asks to pack the papers")
+    verify(node("PackingHint").text==("Click a piece to pack it." if english else "点一下要装进去的材料。"),"packing prompt just asks to pack the papers")
     for id:String in ["cv","contact_slip"]:
         var leaf:=node("Pack_"+id).get_node("ApplicationDocument") as Control
         var printed:="Saturday" if english else ("周晓六" if id=="cv" else "晓六")
@@ -316,6 +316,12 @@ func gift() -> void:
     verify(host.modal.pieces.size()==5 and node("GiftTissue")!=null,"a lined carton and five actual gifts")
     var rope:=node("KnottedRope") as TextureRect
     verify(rope!=null and rope.texture!=null and rope.stretch_mode==TextureRect.STRETCH_KEEP_ASPECT_CENTERED,"the knotted rope keeps its aspect")
+    if rope!=null and rope.texture!=null:
+        var toy:Image=rope.texture.get_image()
+        verify(toy.get_width()>toy.get_height()*4,"the rope is the low, wide cut of the atlas")
+        for point:Vector2i in [Vector2i(200,130),Vector2i(586,180),Vector2i(970,130)]:
+            var paint:=toy.get_pixelv(point)
+            verify(paint.a>.97 and paint.r>paint.g+.20,"both knots and the middle are visible inside the crop")
     verify(node("BeefTreats")!=null,"the treat is a closed packet")
     await interrupted_pickup("knot",true)
     await interrupted_pickup("treat")

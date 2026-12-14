@@ -7,10 +7,15 @@ signal redraw
 const UI := preload("res://scripts/ui/paper_ui.gd")
 const Reconciliation := preload("res://scripts/campaign/postal_reconciliation.gd")
 const Bitmap := preload("res://scripts/rebuild/authored_bitmap.gd")
-const RADIO := Rect2(285,163,700,498.1)
-const SCALE := Rect2(365,362,540,44)
-const KNOB := Vector2(832,524)
-const KNOB_RADIUS := 79.0
+const Props := preload("res://scripts/campaign/desk_props.gd")
+# Local pixels of the blue radio cut. The glass, pointer, and hit areas
+# share the same uniform transform as the painted cabinet.
+const ORIGIN := Vector2(286,179)
+const ZOOM := .6
+const RADIO := Rect2(ORIGIN,Vector2(Props.RADIO_CUT.size)*ZOOM)
+const SCALE := Rect2(ORIGIN+Vector2(129,247)*ZOOM,Vector2(906,74)*ZOOM)
+const KNOB := ORIGIN+Vector2(919,540)*ZOOM
+const KNOB_RADIUS := 147.0*ZOOM
 const STATIONS := [.24,.48,.73]
 const SIGNALS := [
     "res://assets/audio/foley/wind_bed.ogg",
@@ -64,7 +69,13 @@ func configure(initial: float, in_english: bool, dismiss: Callable) -> void:
     contact.draw.connect(func():
         contact.draw_set_transform(Vector2(635,652),0,Vector2(1,.10))
         contact.draw_circle(Vector2.ZERO,314,Color(.17,.095,.057,.20),true,-1,true))
-    _prop("radio.png",RADIO)
+    var cabinet := TextureRect.new()
+    cabinet.name="RadioCabinet"
+    cabinet.texture=Props.radio()
+    cabinet.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+    cabinet.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+    cabinet.mouse_filter=Control.MOUSE_FILTER_IGNORE
+    UI.place(cabinet,self,RADIO)
     var print := Control.new()
     print.mouse_filter = Control.MOUSE_FILTER_IGNORE
     UI.place(print,self,Rect2(0,0,1600,900))
@@ -90,13 +101,6 @@ func configure(initial: float, in_english: bool, dismiss: Callable) -> void:
     _describe_signal()
     dial.grab_focus()
 
-func _prop(file: String, bounds: Rect2) -> void:
-    var image := TextureRect.new()
-    image.texture = preload("res://scripts/campaign/desk_props.gd").radio() if file=="radio.png" else Bitmap.texture("res://assets/authoring/arthur_radio_20261211/"+file)
-    image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-    image.mouse_filter = Control.MOUSE_FILTER_IGNORE
-    UI.place(image,self,bounds)
-
 func _input_surface(id: String, rect: Rect2, caption: String) -> Control:
     var control := Control.new()
     control.name = id
@@ -116,8 +120,8 @@ func _draw_dial(face: Control) -> void:
     var at := SCALE.position.x+SCALE.size.x*frequency
     face.draw_line(Vector2(at,SCALE.position.y-13),Vector2(at,SCALE.end.y+2),Color("9b3b31"),3.6,true)
     var angle := lerpf(-.78,.78,frequency)*PI
-    var marker := KNOB+Vector2.UP.rotated(angle)*52
-    face.draw_circle(marker,4.4,INK,true,-1,true)
+    var marker := KNOB+Vector2.UP.rotated(angle)*(KNOB_RADIUS*.68)
+    face.draw_circle(marker,5.0,INK,true,-1,true)
     var strength := _strength(_station)
     var gauge := SCALE.position+Vector2(0,44)
     for tick in 5:
