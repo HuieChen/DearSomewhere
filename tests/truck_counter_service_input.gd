@@ -1,0 +1,338 @@
+extends SceneTree
+## Real doors and buttons with a controlled street arrival on an isolated save.
+## SHOP_QA_DIR, SHOP_QA_LANG, optional SHOP_QA_PATCH, --final-save=user://qa/shops.json.
+var host
+var out := OS.get_environment("SHOP_QA_DIR")
+var lang := OS.get_environment("SHOP_QA_LANG")
+var issues:Array[String] = []
+var cues:Array[String] = []
+var count := 0
+var tag := ""
+var capture := AudioEffectCapture.new()
+var food_mix := AudioEffectCapture.new()
+
+func listen(name:String) -> void:
+	var frames:=food_mix.get_buffer(food_mix.get_frames_available())
+	var samples:=PackedByteArray()
+	samples.resize(frames.size()*2)
+	var peak:=0.0
+	for i in frames.size():
+		var mono:float = (frames[i].x+frames[i].y)*.5
+		peak=maxf(peak,absf(mono))
+		samples.encode_s16(i*2,clampi(roundi(mono*32767),-32768,32767))
+	if not verify(peak>.0001 and frames.size()>500,"rendered audio "+name):return
+	var clip:=AudioStreamWAV.new()
+	clip.format=AudioStreamWAV.FORMAT_16_BITS
+	clip.mix_rate=int(AudioServer.get_mix_rate())
+	clip.data=samples
+	verify(clip.save_to_wav(out+"/"+name+".wav")==OK,"captured "+name)
+
+func _initialize()->void:
+	if out.is_empty() or lang not in ["zh","en"] or "--final-save=user://qa/shops.json" not in OS.get_cmdline_user_args():
+		quit(2)
+		return
+	var patch := OS.get_environment("SHOP_QA_PATCH")
+	if not patch.is_empty() and not ProjectSettings.load_resource_pack(patch,true):
+		quit(3)
+		return
+	create_timer(151.0).timeout.connect(func():push_error("Shop test timeout at "+tag);quit(8))
+	run.call_deferred()
+
+func verify(ok:bool,label:String)->bool:
+	count+=1
+	if not ok:
+		issues.append(tag+" "+label)
+		printerr("MISS ",issues.back())
+	return ok
+
+func key(code:Key)->void:
+	for down:bool in [true,false]:
+		var event:=InputEventKey.new()
+		event.physical_keycode=code
+		event.keycode=code
+		event.pressed=down
+		root.push_input(event,true)
+
+func click(button:Control,inside:Control=null)->void:
+	await click_at(button.get_global_transform_with_canvas()*(button.size*.5),inside)
+
+func click_at(p:Vector2,inside:Control=null)->void:
+	if inside!=null:
+		p=inside.container.get_global_transform_with_canvas()*inside.viewport.get_final_transform()*p
+	for action:String in ["motion","press","release"]:
+		var event:InputEventMouse
+		if action=="motion":
+			event=InputEventMouseMotion.new()
+		else:
+			var b:=InputEventMouseButton.new()
+			b.button_index=MOUSE_BUTTON_LEFT
+			b.pressed=action=="press"
+			b.button_mask=MOUSE_BUTTON_MASK_LEFT if b.pressed else 0
+			event=b
+		event.position=p
+		event.global_position=p
+		root.push_input(event,true)
+		await process_frame
+
+func snap(which:String)->void:
+	await RenderingServer.frame_post_draw
+	var im:=root.get_texture().get_image()
+	verify(im.save_png(out+"/"+tag+"-"+which+".png")==OK,"capture "+which)
+
+func settle()->void:
+	var until:=Time.get_ticks_msec()+12000
+	await process_frame
+	while (host.busy or host.has_node("SceneTransition")) and Time.get_ticks_msec()<until:
+		await process_frame
+	await create_timer(.12).timeout
+	verify(not host.busy and not host.has_node("SceneTransition"),"no remaining input guard")
+
+func swipe(view:Control,points:Array) -> void:
+	var transform:Transform2D = view.container.get_global_transform_with_canvas()*view.viewport.get_final_transform()
+	for i in points.size():
+		var event:InputEventMouse
+		if i==0 or i==points.size()-1:
+			var press:=InputEventMouseButton.new()
+			press.button_index=MOUSE_BUTTON_LEFT
+			press.pressed=i==0
+			event=press
+		else: event=InputEventMouseMotion.new()
+		event.button_mask=0 if i==points.size()-1 else MOUSE_BUTTON_MASK_LEFT
+		event.position=transform*points[i]
+		event.global_position=event.position
+		root.push_input(event,true)
+		await process_frame
+
+func wait_stage(flow,stage:String,limit:=3.0) -> bool:
+	var until:=Time.get_ticks_msec()+roundi(limit*1000)
+	while flow.phase!=stage and Time.get_ticks_msec()<until: await process_frame
+	await create_timer(.24).timeout
+	if flow.phase!=stage: await snap("miss-"+stage)
+	return verify(flow.phase==stage,"Expected "+stage+", got "+str(flow.phase))
+
+func finish_line(view:Control,stage:String) -> bool:
+	var game=view.kitchen
+	for i in 6:
+		if game.service.phase!=stage: break
+		await click_at(Vector2(840,725),view)
+		await create_timer(.15).timeout
+	return verify(game.service.phase!=stage,"advance "+stage)
+
+func heat(view:Control,level:int)->void:
+	var knob:Control=view.kitchen.pan_closeup.knob
+	await click_at(knob.get_global_transform_with_canvas()*(knob.CENTER+Vector2.UP.rotated(knob.DETENTS[level])*32.0),view)
+	await create_timer(.16).timeout
+
+func visit(day:int,place:String,minute:int)->void:
+	tag="%d-%s-%d"%[day,place,minute]
+	print("AT ",tag)
+	host.campaign.journey.state.day=day
+	host.campaign.journey.state.minute=minute
+	host.core.state.minute=minute
+	host.core.state.location=host.campaign._district(place)
+	host._world(place)
+	await create_timer(.30).timeout
+	host.walker.foot=Vector2(float(host._shop_fronts[place].x),872)
+	host._refresh_shop_fronts()
+	var street=host._street_road
+	var before:=Engine.physics_ticks_per_second
+	var truck:=place=="food_truck"
+	var local:Control=street.world.get_node("Resident_"+host.SHOP_KEEPERS[place])
+	var contact:=local.portrait.get_node_or_null("KeeperContact") as Node2D
+	if verify(contact!=null and contact.show_behind_parent,"shadow sits behind the original figure"):
+		verify((local.portrait.position+contact.position).distance_to(local.foot)<.1,"shadow uses actual foot anchor")
+		verify(contact.is_visible_in_tree()==local.portrait.is_visible_in_tree(),"no orphaned shadow outside")
+	if truck:await snap("street")
+	key(KEY_E)
+	await settle()
+	var view:Control=host.modal
+	if not verify(is_instance_valid(view) and view.name=="FoodTruckKitchen","kitchen mounted"):return
+	var game=view.kitchen
+	var flow=game.service
+	var w=game.world
+	var pan=game.pan_closeup
+	var board=game.board_closeup
+	if not verify(is_instance_valid(flow),"service installed"):return
+	if not await wait_stage(flow,"order"):return
+	var guest:String=game.session.current_customer.id
+	var pan_at:Vector2=w.pan.rigid.position
+	await create_timer(.74).timeout
+	await snap("order")
+	if not await finish_line(view,"order"):return
+	if not await wait_stage(flow,"ready"):return
+	verify(not game.hud.is_visible_in_tree() and not game.truck_room.window_note.is_visible_in_tree(),"quiet counter")
+	for point in [Vector2(1498,466),Vector2(489,713),Vector2(1280,727),Vector2(89,410)]:
+		await click_at(point,view)
+	verify(not w.controls_enabled and not w.pan.active and not w.pan.faucet_on and game.truck_room.station=="room" and flow.phase=="ready","worktop is inert")
+	await snap("start")
+	await click(flow.start,view)
+	if not await wait_stage(flow,"basket"):return
+	var basket=flow.basket
+	verify(basket.next.disabled,"can't unpack an empty basket")
+	await snap("fridge")
+	await click(basket.tabs[1],view)
+	await create_timer(.19).timeout
+	await snap("shelf")
+	for key_id in ["sock","tennis_ball","eraser"]:
+		if not verify(basket.slots.has_node(key_id),"shelf object "+key_id):return
+		var art:TextureRect=basket.slots.get_node(key_id+"/Art")
+		verify(art.size.x>108,"shelf object enlarged "+key_id)
+	await click(basket.slots.get_node("tennis_ball"),view)
+	await create_timer(.22).timeout
+	verify(basket.selected.has("tennis_ball"),"add from cupboard")
+	await click(basket.slots.get_node("tennis_ball"),view)
+	await click(basket.tabs[0],view)
+	var id:String = ["","carrot","tomato","potato","onion","mushroom"][day]
+	var a:Button=basket.slots.get_node(id)
+	var pick_point:=a.position+a.size*.5
+	var end:Vector2=basket.DROP.get_center()
+	await swipe(view,[pick_point,pick_point-Vector2(0,32),Vector2(480,100)])
+	verify(basket.selected.is_empty() and game._stock.get(id,true),"miss and return never debit")
+	await swipe(view,[pick_point,pick_point.lerp(end,.5),end])
+	await create_timer(.2).timeout
+	await snap("chosen")
+	if not verify(basket.selected.size()==1 and id in basket.selected and not basket.next.disabled,"drag enters basket"):return
+	if day==5: await click(basket.slots.get_node("tomato"),view)
+	await click(basket.next,view)
+	if not await wait_stage(flow,"board"):return
+	await create_timer(.32).timeout
+	await snap("board")
+	if not verify(board.visible and board.faces.size()==(2 if day==5 else 1) and not w._held,"live food unpacked"):return
+	var food:RigidBody2D
+	for face in board.faces.values():
+		if face.body.get_meta("id")==id:food=face.body
+	if not verify(is_instance_valid(food),"original stock id"):return
+	var mass:=food.mass
+	var c:Vector2=board.project(food.position)
+	var uid:String=food.get_meta("batch_uid")
+	var n:=1
+	if day!=3:
+		await swipe(view,[c+Vector2(0,-180),c+Vector2(0,-30),c])
+		await create_timer(.22).timeout
+		verify(board.faces.size()==(2 if day==5 else 1),"a short stroke does not cut")
+		food_mix.clear_buffer()
+		if day==4: await swipe(view,[c+Vector2(0,-191),c+Vector2(0,191)])
+		elif day==2:
+			await swipe(view,[board.REST,c+Vector2(0,-191),c,c+Vector2(0,191)])
+		else: await swipe(view,[c+Vector2(0,-191),c+Vector2(0,-76),c,c+Vector2(0,191)])
+		n=2
+		await create_timer(.52).timeout
+		await snap("cut")
+		listen("cut-"+id)
+		if not verify(board.faces.size()==n+(1 if day==5 else 0),"slice into two pieces"):return
+		print("CUT ",id," ",w.audio.chop_profile(game._definition(id)))
+	if not verify(game.prep.batches().has(uid),"identity before transfer"):return
+	var batch:Array=game.prep.batches()[uid]
+	var total:=0.
+	for item in batch:total+=item.mass
+	verify(absf(total-mass)<.00001,"cut conserves mass")
+	await click(board.get_node("AddPrep"),view)
+	if day==5:
+		var choice:Button=board.find_child("Send_"+id,true,false)
+		if not verify(is_instance_valid(choice),"select real batch"):return
+		await click(choice,view)
+	if not await wait_stage(flow,"pan"):return
+	await create_timer(1.25).timeout
+	await snap("pan")
+	for part in batch:
+		verify(is_instance_valid(part) and part.get_meta("enrolled",false) and w.pan.contains_food(part),"same body in pan "+id)
+		verify(game.session.dish.filter(func(d):return d.get("physics_id")==part.get_instance_id()).size()==1,"unique registration")
+	if day==5:
+		await click(pan.get_node("AddPrep"),view)
+		await create_timer(.92).timeout
+		verify(game.prep.batches().is_empty() and game.session.dish.any(func(d):return d.id=="tomato"),"remaining whole food")
+	if day==3:
+		await click(pan.get_node("AddWater"),view)
+		await create_timer(.74).timeout
+		verify(absf(w.pan.water_ml-120)<.1,"measured water")
+	else:
+		await click(pan.get_node("SeasonFromPan"),view)
+		await snap("season")
+		if not verify(flow.rack.is_visible_in_tree(),"seasoning in pan"):return
+		await click(flow.rack.get_node("Season_oil"),view)
+		await create_timer(.8).timeout
+		verify(game.session.dish.any(func(d):return d.id=="oil"),"oil actually lands")
+		await click(pan.get_node("SeasonFromPan"),view)
+	await heat(view,3)
+	verify(game.session.heating,"burner on")
+	await create_timer(1.86).timeout
+	if not verify(pan.pieces.has(batch[0].get_instance_id()),"food is visible before stirring"): return
+	var target:Vector2=pan.pieces[batch[0].get_instance_id()].art.position
+	var work:=float(batch[0].get_meta("thermal",{}).get("stir_work",0.0))
+	await swipe(view,[pan.PARK,Vector2(483,420),target-Vector2(54,0),target,target+Vector2(46,0),target+Vector2(50,0)])
+	verify(float(batch[0].get_meta("thermal",{}).get("stir_work",0.0))>work,"parked spatula stirs by physical contact")
+	await create_timer(.66).timeout
+	await snap("stir")
+	for part in batch:verify(w.pan.contains_food(part),"stir stays in pan")
+	verify(w.pan.rigid.position.distance_to(pan_at)<.1,"fixed pan")
+	await heat(view,0)
+	verify(not game.session.heating,"burner off")
+	await click(flow.plate,view)
+	if not await wait_stage(flow,"plate"):return
+	await snap("plate")
+	if day==1:
+		key(KEY_ESCAPE)
+		if not await wait_stage(flow,"pan"):return
+		verify(not w.plated and not game.session.dish.is_empty(),"return to pan")
+		await create_timer(.54).timeout
+		await click(flow.plate,view)
+		if not await wait_stage(flow,"plate"):return
+	var serve:Button=game.modal.find_child("PlateServe",true,false)
+	if not verify(is_instance_valid(serve),"serve button"):return
+	await click(serve,view)
+	await create_timer(.4).timeout
+	var anyway:Button=game.modal.find_child("ServeAnyway",true,false)
+	if is_instance_valid(anyway) and anyway.is_visible_in_tree():await click(anyway,view)
+	if not await wait_stage(flow,"feedback"):return
+	verify(game.session.served==1 and game.truck_room.window_guest_id==guest,"same guest")
+	await create_timer(.59).timeout
+	await snap("feedback")
+	if not await finish_line(view,"feedback"):return
+	if not await wait_stage(flow,"order"):return
+	verify(game.session.current_customer.id!=guest and game.session.dish.is_empty() and game.prep.batches().is_empty(),"fresh next guest")
+	await snap("next")
+	key(KEY_ESCAPE)
+	await create_timer(.28).timeout
+	await click(view.get_node("CloseCooking"))
+	await create_timer(.26).timeout
+	var close:Button=game.modal_body.find_child("EndShift",true,false)
+	if not verify(is_instance_valid(close),"end shift"):return
+	await click(close,view)
+	await create_timer(.26).timeout
+	await click(view.get_node("CloseCooking"))
+	await settle()
+	verify(host.view=="world" and not is_instance_valid(host.modal) and host.walker.manual_enabled,"street control restored")
+	verify(host._street_road==street and host.stage.visible and Engine.physics_ticks_per_second==before,"restore street and physics")
+
+func run()->void:
+	change_scene_to_file("res://scenes/final_slice.tscn")
+	await scene_changed
+	host=current_scene
+	host.allow_display_changes=false
+	root.mode=Window.MODE_WINDOWED
+	root.size=Vector2i(1280,720) if OS.get_environment("SHOP_QA_LARGE")=="1" else Vector2i(960,540)
+	host.preferences.values.language=lang
+	host.core.new_game()
+	host.campaign.journey.new_journey()
+	host.campaign.journey.state.intro_seen=true
+	host.sound.cue_played.connect(func(kind,file):
+		if kind in ["door","door_close","flip"]:
+			# The first cold load can outlast the capture ring.
+			if kind!="flip":capture.clear_buffer()
+			cues.append(kind)
+			print("CUE ",kind," ",file))
+	capture.buffer_length=1.0
+	var bus:=AudioServer.get_bus_index(host.sound.SFX_BUS)
+	AudioServer.add_bus_effect(bus,capture)
+	food_mix.buffer_length = 2.5
+	AudioServer.add_bus_effect(0,food_mix)
+	var selected_days:=OS.get_environment("SHOP_QA_DAYS")
+	for day in ([1,2,3,4,5] if selected_days.is_empty() else [4,5,1,2,3]):
+		if not selected_days.is_empty() and not str(day) in selected_days:continue
+		if not issues.is_empty() and (host.busy or is_instance_valid(host.modal)):break
+		await visit(day,"food_truck",[0,780,860,1080,690,990][day])
+		if not issues.is_empty() and (host.busy or is_instance_valid(host.modal)):break
+	AudioServer.remove_bus_effect(0,AudioServer.get_bus_effect_count(0)-1)
+	AudioServer.remove_bus_effect(bus,AudioServer.get_bus_effect_count(bus)-1)
+	print("ARRIVAL_RESULT ",lang," checks=",count," failures=",JSON.stringify(issues))
+	quit(0 if issues.is_empty() else 1)

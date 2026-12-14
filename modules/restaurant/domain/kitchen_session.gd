@@ -124,7 +124,7 @@ func set_menu_recipes(records: Array) -> void :
 		if not contains_fish:
 			_menu_recipes.append(record.duplicate(true))
 
-func tick(delta: float) -> void :
+func tick(delta: float, stay_for_meal := false) -> void :
 	if phase == "closed" or delta <= 0.0:
 		return
 
@@ -155,7 +155,8 @@ func tick(delta: float) -> void :
 			var hydration: = clampf(float(item.get("hydration", 0.0)) + step * 0.11 * boil_factor, 0.0, 1.0)
 			item["hydration"] = hydration
 			item["softness"] = smoothstep(0.08, 0.88, hydration)
-	if phase != "service" or first_dish_pending and served == 0:
+	# A counter order stays with its guest through every preparation view.
+	if stay_for_meal or phase != "service" or first_dish_pending and served == 0:
 		return
 	first_dish_pending = false
 	elapsed += step

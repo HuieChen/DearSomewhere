@@ -45,6 +45,7 @@ func _ready() -> void:
 	add_child(_hand)
 	_hand.draw.connect(_paint_knife)
 	var back:Button = game._dock_button(self,"Back to counter" if english else "回到台面",leave,194,29)
+	back.name = "BoardBack"
 	back.position = Vector2(43,44)
 	var stock:Button = game._dock_button(self,"Ingredients" if english else "取食材",_stock,194)
 	stock.name = "BoardStock"
@@ -53,6 +54,9 @@ func _ready() -> void:
 	set_process(false)
 
 func _stock() -> void:
+	if is_instance_valid(game.service):
+		game.service.shop()
+		return
 	stop_gesture()
 	game._board_stock = true
 	game._show_pantry()
@@ -101,7 +105,7 @@ func leave() -> void:
 		record.shadow.queue_free()
 	faces.clear()
 	game.world.set_meta("closeup_live",false)
-	game.world.set_controls_enabled(not game.modal.visible)
+	game.world.set_controls_enabled(not game.modal.visible and not is_instance_valid(game.service))
 	game._next_step()
 
 func _notification(what:int) -> void:
@@ -167,7 +171,8 @@ func _process(dt:float) -> void:
 	if not lifted: _blade = _blade.lerp(REST,1-exp(-dt*25.0))
 	if _tip_for<=0:
 		if faces.is_empty():
-			hint.text = "Choose an ingredient to put on the board." if english else "点「取食材」，挑一样放上案板。"
+			if is_instance_valid(game.service): hint.text = "Take more from the fridge or cupboard." if english else "可以再去冰箱或柜子拿一些。"
+			else: hint.text = "Choose an ingredient to put on the board." if english else "点「取食材」，挑一样放上案板。"
 		else:
 			hint.text = "Swipe across the food to slice. Or send it whole." if english else "按住划过食材切开，也可以整份下锅。"
 	_hand.queue_redraw()
@@ -238,6 +243,7 @@ func _gui_input(event:InputEvent) -> void:
 	if event is InputEventMouseButton:
 		if event.button_index==MOUSE_BUTTON_RIGHT and event.pressed:
 			if _armed: stop_gesture()
+			elif is_instance_valid(game.service): game.service.shop()
 			else: leave()
 			accept_event()
 			return

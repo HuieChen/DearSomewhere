@@ -49,6 +49,7 @@ var _stove_knob: Control
 var pan_closeup: Control
 var board_closeup: Control
 var prep: Node
+var service: Node
 var _board_stock := false
 var _previous_stock := {}
 var _pan_view_button: Button
@@ -225,7 +226,12 @@ func _ready() -> void :
 		# must agree before the first click, including restored shifts.
 		_update_hud()
 		_sync_footer()
-		truck_room.introduce_storage()
+		if context.get("counter_service",false):
+			service = preload("res://modules/restaurant/ui/counter_service.gd").new()
+			service.game = self
+			add_child(service)
+		else:
+			truck_room.introduce_storage()
 	else:
 		world.set_controls_enabled(false)
 		_show_intro()
@@ -266,7 +272,7 @@ func _process(delta: float) -> void :
 			if is_instance_valid(food):
 				item["off_heat"] = food.get_meta("plated", false) or not world.pan.contains_food(food)
 				world.synchronize_body_state(food, item)
-		session.tick(delta)
+		session.tick(delta, is_instance_valid(service))
 	if session.phase == "closed" and not _result_emitted:
 		_settle()
 	_hud_elapsed += delta
@@ -281,7 +287,7 @@ func _process(delta: float) -> void :
 		if session.phase == "service":
 			_notify(last_model_notice)
 	var customer_id: String = str(session.current_customer.get("id", ""))
-	if customer_id != last_customer:
+	if customer_id != last_customer and not (is_instance_valid(service) and service.phase=="feedback"):
 		last_customer = customer_id
 		world.set_customer(session.current_customer)
 		if is_instance_valid(truck_room): truck_room.refresh_guest()
@@ -295,6 +301,7 @@ func _process(delta: float) -> void :
 		_update_recipe_guide()
 
 func _unhandled_input(event: InputEvent) -> void :
+	if is_instance_valid(service): return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.ctrl_pressed or event.alt_pressed or event.meta_pressed: return
 		if is_instance_valid(board_closeup) and board_closeup.visible and not modal.visible:
@@ -737,6 +744,9 @@ func _close_modal() -> void :
 		return
 	modal.visible = false
 	_modal_kind = ""
+	if is_instance_valid(service):
+		service.resume()
+		return
 	var in_truck_room := is_instance_valid(truck_room) and truck_room.visible
 	var browsing:bool = in_truck_room and (truck_room.station!="room" or truck_room.moving)
 	world.set_controls_enabled(not browsing, browsing)
@@ -875,10 +885,10 @@ func _show_pause() -> void :
 	_button(modal_body, "继续操作", _close_modal)
 	if session.phase == "prep":
 		_button(modal_body, "准备好了，开始营业", _start_shift)
-	_button(modal_body, "操作说明", _show_help)
+	if not is_instance_valid(service): _button(modal_body, "操作说明", _show_help)
 	var sound := _button(modal_body, "声音：关" if world.audio.muted else "声音：开", func(): world.audio.muted = not world.audio.muted; _show_pause())
 	sound.tooltip_text = "厨房里的声音"
-	_button(modal_body, "提前收班" if session.phase == "service" else "收起围裙", _settle if session.phase == "service" else _request_exit)
+	_button(modal_body, "提前收班" if session.phase == "service" else "收起围裙", _settle if session.phase == "service" else _request_exit).name = "EndShift"
 
 func _show_notes() -> void:
 	_open_modal("notes", "厨房手记", 620)
@@ -950,6 +960,7 @@ func _focus(title: String, hint: String) -> void :
 	hint_label.accessibility_description = _word(hint) if not hint.is_empty() else ""
 
 func _sync_footer() -> void:
+	if is_instance_valid(service): return
 	if not is_instance_valid(_guide_bar) or not is_instance_valid(modal): return
 	var available := not modal.visible
 	hint_label.text = _hover_caption if _first_dish_hint.is_empty() else _first_dish_hint
@@ -1008,6 +1019,9 @@ func _season_label() -> String:
 	return "Oil & salt" if context.get("locale","zh") == "en" else "油盐调料"
 
 func _season_action(for_plate := false) -> void:
+	if is_instance_valid(service):
+		service.season(for_plate)
+		return
 	if modal.visible: return
 	var en: bool = context.get("locale","zh") == "en"
 	if is_instance_valid(world._held) or world._knife_held or world.has_active_utensil():
@@ -1027,6 +1041,7 @@ func _season_action(for_plate := false) -> void:
 	_show_pantry()
 
 func _interact(action: String, payload: String = "") -> void :
+	if is_instance_valid(service) and action not in ["notice","truck_charred"]: return
 	if modal.visible:
 		return
 	match action:
@@ -1106,6 +1121,7 @@ func _food_entered(id: String, cut: bool, body: RigidBody2D) -> void :
 		_notify(session.last_notice)
 
 func _next_step() -> void:
+	if is_instance_valid(service): return
 	_toast_for_held=false
 	toast_time=0.0
 	_first_dish_hint=_first_dish_step()
@@ -1268,6 +1284,7 @@ func _update_hud() -> void :
 	if not is_instance_valid(clock_label):
 		return
 	if world.material_play.power_out and session.heating: session.set_heating(false)
+	if is_instance_valid(service): return
 	var start_minute := int(context.get("start_minute", 600))
 	var shift_minutes := int(context.get("shift_minutes", 240))
 	var shift_minute := start_minute + roundi(shift_minutes * clampf(session.elapsed / maxf(session.duration, 1.0), 0.0, 1.0))
@@ -1633,6 +1650,9 @@ func _serve(status: Label = null, serving_confirmed := false) -> void:
 	last_model_notice = session.last_notice
 	toast_time = 0.0
 	toast_label.hide()
+	if is_instance_valid(service):
+		service.served(result)
+		return
 	_open_modal("dish_showcase", "这道菜，做好了", 1020)
 	_show_dish_counter(25.0)
 
@@ -2581,9 +2601,10 @@ func _show_plating(review_before_serving := false) -> void :
 	_plating_canvas.mode_changed.connect(follow_tool)
 	follow_tool.call(_plating_canvas.mode)
 	var rack := _tool_button(modes, "取调料", func():
-		_close_modal()
+		if not is_instance_valid(service): _close_modal()
 		_season_action(true), 116)
 	rack.name = "PlateSeasoningRack"
+	if is_instance_valid(service): rack.hide()
 	var sauces: = OptionButton.new()
 	UI.apply_button_style(sauces, true)
 	sauces.custom_minimum_size = Vector2(300, 42)
@@ -2645,8 +2666,9 @@ func _show_plating(review_before_serving := false) -> void :
 	_plating_canvas.status.connect( func(message: String): status_label.text = _word(message); status_label.show())
 	var return_to_stove := _button(check_row, "回锅再煮", func():
 		_close_modal()
-		_interact("cook"), 145)
+		if not is_instance_valid(service): _interact("cook"), 145)
 	var serve_anyway := _button(check_row, "照样端上去", Callable(), 150)
+	serve_anyway.name = "ServeAnyway"
 	# Let the two choices claim their full translated width. The note can wrap.
 	for choice: Button in [return_to_stove, serve_anyway]:
 		choice.custom_minimum_size.x = 258
@@ -2667,7 +2689,8 @@ func _show_plating(review_before_serving := false) -> void :
 		await _photograph_and_serve(status_label, return_to_stove, serve_anyway), 280)
 	serve.name = "PlateServe"
 	_button(actions, "拍照并加入菜谱", func(): await _photograph_and_recipe(status_label), 280)
-	_button(actions, "完成摆盘，回厨房", _close_modal, 280)
+	var back_to_work := _button(actions, "完成摆盘，回厨房", _close_modal, 280)
+	if is_instance_valid(service): back_to_work.text = "Back to pan" if service.english else "回到锅里"
 	# PaperAction normally uses transparent ink inside a book. On the bare
 	# worktop give each live target a paper edge, and emphasize the next action.
 	for tab: Button in modal_body.find_children("*", "Button", true, false):
