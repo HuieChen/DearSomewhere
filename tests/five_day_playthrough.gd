@@ -855,7 +855,7 @@ func operate(journey,current:Dictionary,token:String,language:String,quarrel_cho
                 await click_at(fold)
                 await settle(.5)
             elif current.get("desk_work","") == "inventory":
-                for slot in [1,6,1,7,1]:await click("CardSlot_"+str(slot))
+                for slot in [2,5,1,6,1,7,1]:await click("CardSlot_"+str(slot))
                 await click("CampaignFinish")
             elif token=="blank:1":
                 verify(journey.token()=="blank:2" and is_instance_valid(node("AdvanceDialogue")),"showing the sealed cloth envelope starts Chenyuan's own reply")

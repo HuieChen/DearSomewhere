@@ -122,10 +122,11 @@ func configure(owner_node:Node,data:Dictionary,kept:bool=false)->void:
         var paper_size:Vector2=STORY_PAPER_SIZES[expected_token]
         bounds=Rect2((Vector2(1600,900)-paper_size)*.5,paper_size)
     elif expected_token in ["theo:2","radio:2"] or step.has("desk_work"):bounds=Rect2(230,90,1140,720)
+    elif expected_token=="visible:1":bounds=Rect2(230,90,1140,720)
     elif compact_choice:
         var height:float = 224+step.options.size()*(105 if expected_token=="returned_mayor:2" else 75)
         bounds = Rect2(388,(900-height)*0.5,824,height)
-    on_counter=handled_envelope or at_letter_desk or step.has("desk_work") or expected_token in ["theo:2","radio:2"] or str(step.kind) in ["inspect","read","sequence","pack","strike","cook","write","order"]
+    on_counter=expected_token=="visible:1" or handled_envelope or at_letter_desk or step.has("desk_work") or expected_token in ["theo:2","radio:2"] or str(step.kind) in ["inspect","read","sequence","pack","strike","cook","write","order"]
     if on_counter:
         if expected_token=="radio:2":
             var shelving := TextureRect.new()
@@ -1243,6 +1244,29 @@ func _page(direction:int,animate:=true)->void:
 
 func _choices()->void:
     finish_button.visible=false
+    if expected_token=="visible:1":
+        title_label.hide()
+        area.position=Vector2.ZERO
+        area.size=surface.size
+        notice.position=Vector2(576,532)
+        notice.size=Vector2(469,76)
+        notice.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+        notice.add_theme_color_override("font_color",Color("913f30"))
+        var letter:Dictionary=controller.journey.event(event_id).steps[0]
+        var routing:=Reconciliation.new()
+        UI.place(routing,area,Rect2(Vector2.ZERO,area.size))
+        routing.exchange_application(letter,step,controller.host.preferences.values.language=="en",func(id:String):
+            if locked:return
+            if id=="turn":
+                sound.play("paper")
+                return
+            if id!="music":
+                sound.play("paper")
+                notice.text=_tr("预约要写明哪一天来录。","A booking needs a recording date.") if id=="studio" else _tr("信里没附歌词。","There are no lyrics enclosed.")
+                return
+            answer.choice=id
+            _submit())
+        return
     if expected_token in ["theo:2","radio:2"]:
         _parcel_shelf()
         return
