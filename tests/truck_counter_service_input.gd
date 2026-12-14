@@ -354,7 +354,9 @@ func visit(day:int,place:String,minute:int)->void:
 		if face.body.get_meta("id")==id:food=face.body
 	if not verify(is_instance_valid(food),"original stock id"):return
 	var mass:=food.mass
-	var c:Vector2=board.project(food.position)
+	var c:Vector2=board.project(food.position,food)
+	print("BOARD_SIZE ",id," zoom ",board._zoom," factor ",board._zoom/3.08)
+	verify(board._zoom>3.08,"actual food larger than the previous board lens")
 	var uid:String=food.get_meta("batch_uid")
 	var n:=1
 	if day!=3:

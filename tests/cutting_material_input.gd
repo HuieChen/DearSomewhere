@@ -219,7 +219,47 @@ func run()->void:
             board.leave();await create_timer(.24).timeout;await snap("mushroom-normal-view")
             board.enter();await create_timer(.24).timeout
     await blade_end_contact(view,board)
+    await full_board(view,board)
     await finish()
+
+func full_board(view:Control,board:Control)->void:
+    for body in game.world._foods.get_children():body.queue_free()
+    await process_frame;await process_frame
+    board.stop_gesture()
+    var ids:=["tomato","onion","mushroom","potato","carrot","cucumber"]
+    for id in ids:
+        check(game.world.spawn_ingredient(game._definition(id)),"stock "+id)
+        if game.truck_room.buttons.has(id):
+            game.world.fit_stock_ingredient(game.truck_room.stock_paint(id))
+        game.prep.place_held()
+    await create_timer(.65).timeout
+    await snap("full-board")
+    check(board.faces.size()==ids.size(),"all six ingredients visible")
+    var bounds:Array[Rect2]=[]
+    var positions:Dictionary={}
+    var target:=Vector2.ZERO
+    for face in board.faces.values():
+        var body:RigidBody2D=face.body
+        var id:String=body.get_meta("id")
+        var box:=Rect2(face.outline[0],Vector2.ZERO)
+        for v in face.outline:box=box.expand(v)
+        check(board.BOARD_AREA.encloses(box),"inside wood "+id)
+        for previous in bounds:check(not previous.intersects(box),"separate whole ingredients "+id)
+        bounds.append(box)
+        positions[id]=face.art.position
+        if id=="tomato":target=board.project(body.position,body)
+    var handle:Vector2=board.handle_point()
+    mouse(view,handle,true);await process_frame;mouse(view,handle,false)
+    await process_frame
+    mouse(view,target,true);await process_frame;mouse(view,target,false)
+    await create_timer(.55).timeout
+    var pieces:=0
+    for face in board.faces.values():
+        var id:String=face.body.get_meta("id")
+        if id=="tomato" and face.body.get_meta("cut",false):pieces+=1
+        elif id!="tomato":check(face.art.position.distance_to(positions[id])<1,"neighbour remains still "+id)
+    check(pieces==2 and board.faces.size()==7,"only the touched tomato was cut")
+    await snap("full-board-cut")
 
 func blade_end_contact(view:Control,board:Control)->void:
     for body in game.world._foods.get_children():body.queue_free()
