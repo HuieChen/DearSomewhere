@@ -185,6 +185,8 @@ func run()->void:
         root.push_input(rest,true)
         await create_timer(.16).timeout
         check(not board._armed,"put down real knife "+id)
+        await create_timer(1.7).timeout
+        check(board.hint.text.begins_with("Ready for the pan." if english else "切好了，可以下锅"),"parked cut pieces advertise the next cooking step "+id)
         await snap(id+"-section")
         var total:=0.0
         var side_area:=0.0
