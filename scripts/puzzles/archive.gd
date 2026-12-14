@@ -104,7 +104,7 @@ func hints() -> Array:
     if move=="book1":
         return [tr2("缺了一角的书皮比下面的标签新。","One jacket is newer than its label."),tr2("核对字母和数字的顺序，有个数字被盖住了。","Check the letter and digit order. A digit is covered."),tr2("取出左起第二本，看看标签。","Take the second book from the left and check its label.")]
     if move in ["turn_l","turn_r","l","r"]:
-        return [tr2("两半红章应该拼成一个圆。","Both red arcs make one circle."),tr2("点印有背面字样的残票翻面，纸齿要相对。","Tap a stub to turn it. The torn edges face each other."),tr2("把带编号的放左边，另一半放右边。也能先点票，再点下方夹角。","Number on the left, return mark on the right. Tap a stub and its slot.")]
+        return [tr2("两半红章应该拼成一个圆。","Both red arcs make one circle."),tr2("点印有背面字样的残票翻面，纸齿要相对。","Tap a stub to turn it. The torn edges face each other."),tr2("有编号的半张放左边。","Put the numbered half on the left.")]
     if move=="late":
         return [tr2("同一天的票，入场时间却不一样。","The tickets share a date but not a curtain time."),tr2("凭单下面一折写着场次。","Check the bottom fold for the show."),tr2("在账本左页选周四晚场。","Mark Thursday’s late show on the left page.")]
     var detail := {
@@ -627,7 +627,7 @@ func act(key:String,at:Vector2,drag:bool) -> void:
                 _place_half(key,side)
             elif d.get("picked","")!=key and not _back(key):
                 d.picked=key
-                note(tr2("点纸夹下方的空位，再点残票可翻面。","Tap a slot to place it, or tap the stub again to turn."))
+                note(tr2("放进纸夹，或再点一下翻面。","File the stub or tap it again to flip it."))
             else:_turn_half(key)
         "slot_l","slot_r":
             if d.get("picked","") in ["l","r"]:_place_half(d.picked,key.right(1))

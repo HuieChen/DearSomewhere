@@ -84,7 +84,7 @@ func configure(owner_campaign) -> void:
     title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     note = UI.paper_leaf(self,Rect2(478,770,644,96))
     note.name = "StashNote"
-    goal_text = host._tr("让面包袋从下方的缺口滑出来","Slide the bread bag through the gap below")
+    goal_text = host._tr("从下方的缺口取出面包袋","Slide the bread bag out through the bottom")
     goal = UI.paper_heading(note,goal_text,Rect2(18,8,608,42),24)
     goal.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     hint = UI.label(note,"",Rect2(15,49,614,34),20,UI.ACTION_INK)
@@ -171,7 +171,7 @@ func _deselect() -> void:
     pending_target = Vector2i.ZERO
     mouse_default_cursor_shape = CURSOR_ARROW
     landing.clear()
-    hint.text = campaign.host._tr("拖动物件，或先点物件再点空位","Drag an object, or click it and then a free space")
+    hint.text = campaign.host._tr("点击或拖动，挪开杂物。","Click or drag to clear a path.")
     queue_redraw()
 
 func _focus_piece(index:int) -> void:
@@ -200,9 +200,9 @@ func _select(index:int,keyboard:=false) -> void:
     elif keyboard:
         hint.text = campaign.host._tr("Tab 换物件 · 方向键移动 · Ctrl+Z 撤销","Tab to choose · Arrows to slide · Ctrl+Z to undo")
     elif landing.has(GAP):
-        hint.text = campaign.host._tr("向下拖，或点下方缺口","Drag down or click the gap below")
+        hint.text = campaign.host._tr("路通了！","The way is clear!")
     else:
-        hint.text = campaign.host._tr("点空位上的圆点，或直接拖动","Click a dot or drag the object")
+        hint.text = campaign.host._tr("可以挪到圆点处。","Click a dot to move.")
 
 func _target_at(point:Vector2) -> Vector2i:
     for rect:Rect2 in landing:
