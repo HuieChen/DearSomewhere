@@ -1049,6 +1049,9 @@ func food_hit(body: RigidBody2D, pos: Vector2) -> bool:
 	if visual:
 		var p := visual.to_local(to_global(pos))
 		if body.get_meta("cut", false) and "art_offset" in visual:
+			if visual.has_method("fluid_hit"):
+				if visual.fluid_hit(p): return true
+				p = visual.solid_point(p)
 			var polygon: PackedVector2Array = body.get_meta("fragment_polygon", PackedVector2Array())
 			if not Geometry2D.is_point_in_polygon(p, polygon): return false
 			var definition: Dictionary = body.get_meta("definition")
@@ -1059,8 +1062,11 @@ func food_hit(body: RigidBody2D, pos: Vector2) -> bool:
 		if float(thermal.get("liquid_kg", 0.0)) > 0.000001:
 			var initial := maxf(0.000001, float(thermal.initial_kg))
 			var liquid := clampf(float(thermal.liquid_kg) / initial, 0.0, 1.0)
-			if ((p - Vector2(0, 13)) / Vector2(22 + liquid * 19, 9 + liquid * 12)).length() <= 1.0: return true
-			var solid := clampf(1.0 - (float(thermal.converted_kg) + float(thermal.evaporated_kg)) / initial, 0.0, 1.0)
+			var id := Sprites.art_id(body.get_meta("definition",{}))
+			var rect := Sprites.fit(Sprites.food(id),Vector2.ZERO,Vector2(78,78))
+			var at := Vector2(0,rect.size.y*.085*(1.-liquid))
+			if preload("res://modules/restaurant/assets/ingredient_finish.gd").contains(p,thermal,str(body.get_meta("id","")),at,rect.size*(.35+.16*sqrt(liquid))): return true
+			var solid := clampf(1.0 - (float(thermal.converted_kg) + float(thermal.evaporated_kg)+float(thermal.get("released_kg",0.))) / initial, 0.0, 1.0)
 			if solid < 0.025: return false
 			p /= sqrt(solid)
 		if str(body.get_meta("id", "")) == "egg" and bool(thermal.get("egg_opened", false)):
@@ -2687,7 +2693,9 @@ func split_food(body: RigidBody2D, normal: = Vector2.RIGHT, world_cut: = Vector2
 		if body.has_meta("sponge_water_ml"):
 			visual.self_modulate = body.get_node("FoodArt").self_modulate
 		visual.heat = float(body.get_meta("saved_heat", 0.0))
-		visual.thermal = fragment.get_meta("thermal",{}).duplicate(true)
+		# Share the child's own state with both camera views as juice beads on the cut.
+		# split_state above already gave each sibling a separate mass ledger.
+		visual.thermal = reactions.ensure_state(fragment)
 		visual.coating = coating.duplicate(true)
 		fragment.add_child(visual)
 		_foods.add_child(fragment)

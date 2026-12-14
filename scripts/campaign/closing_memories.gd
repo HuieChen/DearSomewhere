@@ -62,7 +62,14 @@ static func cancel_preparation() -> void:
 # paths or put the player's message, save file or file names on screen.
 static func print_files(game) -> Array[String]:
 	var chosen: Array[String] = []
-	var files: Array = game.campaign.journey.state.get("closing_photos",[]).duplicate()
+	var state:Dictionary=game.campaign.journey.state
+	var album:Variant=state.get("closing_photos",[])
+	var files:Array=album.duplicate() if album is Array else []
+	# The children asked what the town looked like. End the same four-print
+	# sequence on the answer the player kept, even after later takes at that spot.
+	var chosen_reply:String=str(state.get("flags",{}).get("town_reply_photo",""))
+	if not chosen_reply.is_empty() and state.get("events",{}).get("solmere",{}).get("done",false):
+		files.append(chosen_reply)
 	if files.is_empty():return chosen
 	var directory:String = game._photo_directory()
 	var available:=Camera.photo_paths(directory)

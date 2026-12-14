@@ -7,6 +7,21 @@ class NoSpace extends Ledger:
 
 var desk:Lab
 
+func pointer(at:Vector2,button:int=0,down:bool=true)->void:
+    var e:InputEventMouse
+    if button:
+        var press:=InputEventMouseButton.new()
+        press.button_index=button
+        press.pressed=down
+        e=press
+    else:
+        e=InputEventMouseMotion.new()
+        e.button_mask=MOUSE_BUTTON_MASK_LEFT
+    e.position=root.get_final_transform()*(desk.puzzle.global_position+at)
+    e.global_position=e.position
+    Input.parse_input_event(e)
+    await process_frame
+
 func exercise()->void:
     for order:String in ["ABC","ACB","BAC","BCA","CAB","CBA"]:
         var state:=Ledger.new()
@@ -93,6 +108,24 @@ func run()->void:
     await click("Case2")
     await review("map")
     await click("Turn")
+    var centre:=desk.point
+    var corner:=centre+Vector2(6,122)
+    var travel_by:=Vector2(-180,27)
+    var before:=desk.ledger.logbook.size()
+    for use_mouse in [true,false]:
+        await pointer(corner,MOUSE_BUTTON_LEFT)
+        await pointer(corner+travel_by)
+        verify(desk.held and desk.point.distance_to(centre+travel_by)<2,"drag a portrait edge without a jump")
+        verify(desk.print_shadow.size==Vector2(Ledger.PIECE.y,Ledger.PIECE.x) and desk.contact.shadow_offset.y==7,"portrait contact follows the raised print")
+        if use_mouse:await shot("portrait-grip")
+        await key(KEY_R)
+        verify(desk.turn==2 and desk.point.distance_to(corner+travel_by+Vector2(122,-6))<2,"turn around the actual grip")
+        if use_mouse:
+            await pointer(corner+travel_by,MOUSE_BUTTON_RIGHT)
+            await pointer(corner+travel_by,MOUSE_BUTTON_RIGHT,false)
+        else:await key(KEY_ESCAPE)
+        await pointer(corner+travel_by,MOUSE_BUTTON_LEFT,false)
+        verify(not desk.held and desk.turn==1 and desk.point==centre and desk.ledger.logbook.size()==before,"withdraw restores angle and centre without a commit")
     await click_at(desk.puzzle.global_position+Vector2(66,93))
     verify(desk.stage==0 and desk.turn==1,"wrong turn")
     for j in 3:await click("Turn")
@@ -101,6 +134,7 @@ func run()->void:
         await settle(.6)
         verify(desk.stage==j+1,"picture transfer "+str(j))
         await review("photo"+str(j))
+    verify(not desk.print_shadow.visible,"the fitted photograph lies flat")
     await click("office")
     verify(not desk.ledger.facts().has("redirect"),"old site refused")
     await click("market")

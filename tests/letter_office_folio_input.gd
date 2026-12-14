@@ -75,6 +75,7 @@ func run()->void:
 				var ink:=action.get_theme_font("font").get_string_size(action.text,HORIZONTAL_ALIGNMENT_LEFT,-1,action.get_theme_font_size("font_size")).x
 				check(ink+action.get_theme_stylebox("normal").get_minimum_size().x<=action.size.x,key+" complete label on "+id_name)
 			var guide:Control=desk.ui.get_node("CollageGuide")
+			check(guide.get_child_count()==1 and guide.has_node("DeskHint"),key+" one quiet hint")
 			var toggle:Button=desk.ui.get_node("ToggleGuide")
 			check(guide.visible and guide.get_rect().end.y<folio_bounds.position.y,key+" steps before crafting with folio unobstructed")
 			for child:Label in guide.get_children():
@@ -96,17 +97,41 @@ func run()->void:
 				check(desk.status.text.is_empty(),key+" cancelling clears the tape hint")
 			check(desk.stocks.any(func(stock):return stock.id=="hometown") and desk.stocks.any(func(stock):return stock.id=="garden"),key+" both literature languages")
 			var id:String=folio.data.id
+			check(folio.visible_indices()==range(8) and folio.page_count()==2,key+" eight items on each literary page")
+			if day==1:
+				for stock:Dictionary in desk.stocks:
+					if stock.cuts.size()<8:continue
+					check(stock.cuts.size()%8==0 and folio.last_page(stock)==stock.cuts.size()/8-1,key+" no short page "+stock.id)
+				for slot:int in range(8):
+					var rect:Rect2=folio.region_rect(slot)
+					check(rect.position.y>=90 and rect.end.y<450 and rect.size.y>=68,key+" row clears header and buttons "+str(slot))
+					for j:int in range(slot):check(not rect.intersects(folio.region_rect(j)),key+" individual targets")
 			var variants:Dictionary={}
 			for i in folio.visible_indices():variants[folio.data.cuts[i].get("print_variant",-1)]=true
 			check(variants.size()==6 and not variants.has(-1),key+" distinct stocks on the first literary page")
 			var print_stock:int=folio.data.cuts[0].print_variant
 			if day==1:await shot(key+"-literature")
+			if day==1 or day==5:
+				for slot:int in [6,7]:
+					await click(folio.get_transform()*folio.region_rect(slot).get_center())
+					check(desk.composer.fragments.size()==1 and desk.composer.fragments[0].data.cut_index==slot,key+" bottom row "+str(slot))
+					desk.return_cut()
+					await process_frame
+					check(folio.removed.is_empty() and desk.composer.fragments.is_empty(),key+" bottom row restored")
 			await click(folio.get_transform()*folio.region_rect(0).get_center())
 			check(folio.data.id==id and desk.modal==null and folio.is_visible_in_tree(),key+" the folio remains in place")
 			check(desk.composer.fragments.size()==1,key+" a cut reaches the letter")
 			check(desk.composer.fragments[0].data.print_variant==print_stock,key+" the pasted word keeps its ink")
 			await click(desk.ui.get_node("NextMaterial").get_global_rect().get_center())
 			check(folio.data.id!=id or folio.page>0,key+" next turns the scaled folio")
+			check(folio.visible_indices()==range(8,16) and folio.region_rect(8)==folio.region_rect(0),key+" second page begins at index eight")
+			if day==1:
+				await shot(key+"-second")
+				await click(folio.get_transform()*folio.region_rect(15).get_center())
+				check(folio.removed==[0,15] and desk.composer.fragments.back().data.cut_index==15,key+" last piece on page two")
+				desk.return_cut()
+				await process_frame
+				check(folio.removed==[0],key+" previous hole unchanged")
 			await click(desk.ui.get_node("PreviousMaterial").get_global_rect().get_center())
 			check(folio.data.id==id and folio.page==0,key+" previous returns to the same cut page")
 			await click(desk.ui.get_node("RandomMaterial").get_global_rect().get_center())
@@ -117,8 +142,12 @@ func run()->void:
 					check(desk.stock_index>=0,key+" "+name+" is available")
 					if desk.stock_index<0:continue
 					desk._show_stock(0)
+					check(folio.visible_indices().size()==6 and folio.region_rect(5).size.y>74,key+" pictures keep three generous rows")
 					check(folio.data.cuts.all(func(cut):return Art.texture(cut)!=null),key+" "+name+" loads")
 					await shot(key+"-"+name)
+					if name=="current_town_views" and day==1:
+						await click(desk.ui.get_node("PreviousMaterial").get_global_rect().get_center())
+						check(folio.page==1 and folio.visible_indices()==range(8,16),key+" previous material selects the last text page")
 				if day==1:
 					var ornament:Dictionary=folio.data.cuts[0]
 					await click(folio.get_transform()*folio.region_rect(0).get_center())
