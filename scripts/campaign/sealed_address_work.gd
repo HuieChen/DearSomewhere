@@ -20,6 +20,10 @@ const ORIGIN:=Vector2(165,107)
 const PLATE:=Vector2(346,142)
 const Folds=preload("res://scripts/campaign/return_folds.gd")
 signal paper_moved
+signal fragment_contact(cue_name:String)
+const FRAGMENT_FIT := 25.0
+var fragment_return:Tween
+var returning_fragment:=-1
 var folds:Folds
 var start_grip:Vector2
 var carrying_corner:=false
@@ -281,7 +285,7 @@ func _gui_input(event:InputEvent)->void:
             if mode=="flap" and not grabbed:
                 pointer=home()
                 folds.invite()
-            mouse_drag=mode=="dust" and grabbed
+            mouse_drag=mode in ["dust","pieces"] and grabbed
         elif mode=="flap" and grabbed and not event.canceled and not pulled_corner and event.position.distance_to(start_grip)<=7.0:
             # A tap lifts and holds the same corner until a second tap.
             carrying_corner=true
@@ -317,12 +321,15 @@ func _input(event:InputEvent)->void:
         cancel_fold()
         get_viewport().set_input_as_handled()
         return
-    if mode!="dust" or not mouse_drag:return
+    if not mouse_drag:return
     if event is InputEventMouseMotion:
         move_to(make_input_local(event).position)
     elif event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and not event.pressed:
-        if not event.canceled:move_to(make_input_local(event).position)
-        drop()
+        if event.canceled and mode=="pieces":
+            return_fragment()
+        else:
+            if not event.canceled:move_to(make_input_local(event).position)
+            drop()
     else:return
     get_viewport().set_input_as_handled()
 
@@ -331,6 +338,7 @@ func _notification(what:int)->void:
         if mode=="dust":drop()
         elif mode=="mask":cancel_mask()
         elif mode=="flap":cancel_fold()
+        elif mode=="pieces":return_fragment()
 
 func cancel_mask()->void:
     grabbed=false
@@ -367,10 +375,15 @@ func take(pos:Vector2)->void:
         "pieces":
             for i in range(pieces.size()-1,-1,-1):
                 if i not in progress.done and torn_mail.holds_point(i,pos):
+                    if returning_fragment==i:
+                        fragment_return.kill()
+                        returning_fragment=-1
                     selected=i
                     var grip:=torn_mail.scraps[i].to_local(get_global_transform()*pos)
                     offset=-grip*torn_mail.scale
                     grabbed=true
+                    pieces[i]=pos+offset
+                    fragment_contact.emit("letter_lift")
                     break
 
 func move_to(pos:Vector2)->void:
@@ -386,7 +399,11 @@ func move_to(pos:Vector2)->void:
                 mask_at=ORIGIN if next.distance_to(ORIGIN)<=SNAP else next
             "flap":
                 folds.follow(pos)
-            "pieces":pieces[selected]=pos+offset
+            "pieces":
+                var desired:=pos+offset
+                var target:=piece_target(selected)
+                var pull:=1.0-smoothstep(6.0,FRAGMENT_FIT,desired.distance_to(target))
+                pieces[selected]=desired.lerp(target,pull)
     queue_ink()
 
 func _sweep(from:Vector2,to:Vector2)->void:
@@ -433,15 +450,34 @@ func drop()->void:
                 if folds.open_paper():
                     accessibility_name="Smooth the creases." if en else "抚平折痕。"
         "pieces":
-            if pieces[selected].distance_to(piece_target(selected))<25:
+            if pieces[selected].distance_to(piece_target(selected))<FRAGMENT_FIT:
                 pieces[selected]=piece_target(selected)
                 progress.done.append(selected)
                 if progress.done.size()==3:complete()
-            else:pieces[selected]=TornMail.RESTING[selected]
+                else:fragment_contact.emit("letter_slide")
+            else:
+                return_fragment()
+                return
     if not finished:save_progress()
     queue_ink()
 
 func save_progress()->void:checkpoint.emit(progress.duplicate(true))
+
+func return_fragment()->void:
+    grabbed=false
+    mouse_drag=false
+    if returning_fragment>=0:
+        fragment_return.custom_step(1.0)
+    var index:=selected
+    returning_fragment=index
+    fragment_return=create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+    fragment_return.tween_method(func(at:Vector2):
+        pieces[index]=at
+        place_fragments(),pieces[index],TornMail.RESTING[index],.20)
+    fragment_return.tween_callback(func():
+        returning_fragment=-1
+        fragment_contact.emit("letter_return"))
+    queue_ink()
 
 func complete()->void:
     if finished:return

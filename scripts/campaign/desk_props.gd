@@ -2,6 +2,8 @@ extends RefCounted
 ## Native paper edges and a single mip chain shared across the desk, mail and gift.
 const Bitmap=preload("res://scripts/rebuild/authored_bitmap.gd")
 const ROOT="res://assets/authoring/parcel_counter_1214/"
+const RADIO_CUT := Rect2i(44,60,1164,800)
+const KNOT_CUT := Rect2i(31,925,1196,264)
 static var _cuts:Dictionary={}
 
 static func _piece(rect:Rect2i)->Texture2D:
@@ -14,10 +16,10 @@ static func _piece(rect:Rect2i)->Texture2D:
     return _cuts[rect]
 
 static func radio()->Texture2D:
-    return _piece(Rect2i(96,22,1054,750))
+    return _piece(RADIO_CUT)
 
 static func knot()->Texture2D:
-    return _piece(Rect2i(30,928,1194,307))
+    return _piece(KNOT_CUT)
 
 static func card(code:String)->Texture2D:
     if not _cuts.has(code):

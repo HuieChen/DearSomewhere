@@ -31,6 +31,54 @@ func _move(page:Archive,key:String,point:Vector2=Vector2.ZERO) -> void:
 func _initialize() -> void:
     _verify.call_deferred()
 
+func _pickup_routes(en:bool) -> void:
+    var orders := [
+        ["voucher","left","stub"],["left","voucher","stub"],
+        ["voucher","stub","left"],["left","stub","voucher"],
+        ["stub","left","voucher"],["stub","voucher","left"]
+    ]
+    for order:Array in orders:
+        for lamp_first:bool in [false,true]:
+            persisted={}
+            var page := _page(en)
+            if lamp_first:
+                _move(page,"lamp")
+                _move(page,"lamp")
+            _move(page,"shelf")
+            _move(page,"book1")
+            check(page._next_move()=="peel","Inspect a loose jacket even before looking at the ledger")
+            _move(page,"peel")
+            check(page._next_move()=="open","The wrapper exposes a number without assuming a ledger match")
+            _move(page,"open")
+            var label := str(order)+" lamp first="+str(lamp_first)
+            for key:String in order:
+                var destination := "counter" if key=="stub" else "bind"
+                if page._view()!=destination:_move(page,destination)
+                _move(page,key)
+                var move := page._next_move()
+                check(page.message().ends_with(page.prompt()) and move not in order.slice(0,order.find(key)+1),"Pickup feedback must point to pending work "+label)
+                if key=="voucher" and not page.d.get("l",false):
+                    check(move=="left" and page.message().contains("inside the book" if en else "封底"),"Slip taken first, still one stub inside the book "+label)
+                    _move(page,"close_book")
+                    check(page._next_move()=="open","Reopening must not require a new book "+label)
+                    _move(page,"open")
+                    page.free()
+                    page=_page(en)
+                    check(page._next_move()=="left" and page.hints()[2].contains("scrap" if en else "残票"),"Reload directs the player to the remaining stub "+label)
+                if page.d.get("l",false) and page.d.get("voucher",false) and not page.d.get("r",false):
+                    check(move=="stub" and page.message().contains("counter ledger" if en else "柜台账本"),"No joining before fetching the right page stub "+label)
+            _move(page,"counter")
+            if not lamp_first:
+                check(page._next_move()=="lamp","The book cannot replace the lamp "+label)
+                _move(page,"lamp")
+                _move(page,"lamp")
+                check(page.message().ends_with(page.prompt()) and page._next_move()=="turn_l","The lamp must not suggest retrieving the collected stub "+label)
+            for n:int in 18:
+                if not page._result.is_empty():break
+                page.run(page.assist)
+            check(page._result==page._record(),"Each route still files the same public record "+label)
+            page.free()
+
 func _verify() -> void:
     for a:int in range(0,81,5):
         var p := Vector2(426,350)
@@ -40,7 +88,15 @@ func _verify() -> void:
         check(joint.x>278 and joint.y>20,"No lamp joint enters navigation at %d degrees"%a)
     check(Archive.strength(0)==0 and Archive.strength(35)==1 and Archive.strength(65)==1 and Archive.strength(80)==0,"R1-T01: raking light gives a wide range")
     check(Archive.strength(10)<Archive.strength(20) and Archive.strength(20)<Archive.strength(30),"Shadow relief is continuous")
+    check(not Archive.legible(0) and not Archive.legible(25) and Archive.legible(50),"only the full lamp sweep reveals the number")
+    var joint_page:=_page(false)
+    joint_page.grab=Vector2(450,120)
+    _move(joint_page,"joint",Vector2(315,120))
+    check(joint_page.d.get("read",false),"dragging the brass hinge can reveal the imprint")
+    joint_page.free()
+    persisted={}
     for en:bool in [false,true]:
+        _pickup_routes(en)
         persisted={}
         var page := _page(en)
         check(page._record().contains("Thursday, late show" if en else "周四晚场"),"Use Maya’s authored public programme")

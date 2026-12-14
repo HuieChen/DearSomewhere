@@ -70,7 +70,7 @@ func _words(pair:Array)->String:
 	return tr2(pair[0],pair[1])
 
 func prompt()->String:
-	if _page_no()==0:return tr2("一个引开咸鱼，一个偷薯条。再一起分赃。","Distract Xianyu, steal the fries, then share the loot.")
+	if _page_no()==0:return tr2("谁按铃都行，另一个趁机拿薯条。最后一起分。","Either one can ring. The other grabs the fries. Then they share.")
 	return tr2("让两个小偷都把最后一根让给对方，再一起吃。","Each thief offers the last fry to the other. Then they share it.")
 
 func _process(dt:float)->void:

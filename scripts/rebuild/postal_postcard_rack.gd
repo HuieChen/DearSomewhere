@@ -12,7 +12,7 @@ static var _textures:Dictionary={}
 static var _inspection_textures:Dictionary={}
 static func inspection_texture(path:String)->Texture2D:
 	if not _inspection_textures.has(path):
-		var pixels:=Image.load_from_file(path)
+		var pixels:=preload("res://scripts/rebuild/raw_art.gd").read(path)
 		if pixels==null:return null
 		pixels.premultiply_alpha()
 		_inspection_textures[path]=ImageTexture.create_from_image(pixels)
@@ -20,7 +20,7 @@ static func inspection_texture(path:String)->Texture2D:
 
 static func texture(path:String)->Texture2D:
 	if not _textures.has(path):
-		var pixels:=Image.load_from_file(path)
+		var pixels:=preload("res://scripts/rebuild/raw_art.gd").read(path)
 		if pixels==null:return null
 		pixels.generate_mipmaps()
 		_textures[path]=ImageTexture.create_from_image(pixels)

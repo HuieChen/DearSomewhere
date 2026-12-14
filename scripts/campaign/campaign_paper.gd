@@ -937,6 +937,8 @@ func _inspection() -> void:
             _persist())
         if work.mode=="flap":
             work.paper_moved.connect(func():sound.play("paper"))
+        elif work.mode=="pieces":
+            work.fragment_contact.connect(func(cue_name:String):sound.play(cue_name))
         work.restored.connect(func():
             if work.mode=="flap":answer.exterior=work.progress.duplicate(true)
             answer.exterior_restored=true
@@ -983,6 +985,9 @@ func _inspection() -> void:
         var record: Dictionary = pages[page].duplicate(true)
         var prepared_pages: Array = answer.get("prepared_pages", [])
         record.prepared = page in prepared_pages
+        if expected_token=="cici_forward:0" and answer.get("exterior_restored",false):
+            # Preserve just the reading on the paper the player actually aligned.
+            record.forwarding_mark="PIER · %d"%preload("res://scripts/campaign/postal_reconciliation_rules.gd").FORWARDING_REFERENCE if answer.get("case_verified",false) else "CICI"
         if expected_token=="offer:0":record.repaired=answer.get("leaf",{}).get("fixed",false)
         desk.trace_prepared.connect(func():
             if page not in prepared_pages:
@@ -2840,7 +2845,7 @@ static func prepare_last_sheet(tree:SceneTree,state:Dictionary)->Array[Texture2D
     if not samples.is_empty():
         var decode:=func():
             for path:String in samples:
-                var item:=Image.load_from_file(path)
+                var item:=preload("res://scripts/rebuild/raw_art.gd").read(path)
                 if item:item.generate_mipmaps()
                 pixels.append(item)
         var job:=WorkerThreadPool.add_task(decode,false,"Letter decorations")
