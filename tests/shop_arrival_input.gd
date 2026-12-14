@@ -138,16 +138,27 @@ func towel_input(view:Control,day:int)->void:
 	await process_frame
 	verify(not lens._hovered,"cloth beside grip does not hover")
 	var hover_point:Vector2=grip if day%2 else park
+	# Send the motion on a process tick, not from the previous screenshot's
+	# frame_post_draw. Check the painted peak even if a frame takes >100 ms.
+	await process_frame
 	turner_event(view,hover_point,"move")
-	await create_timer(.098).timeout
-	await RenderingServer.frame_post_draw
-	var height:float=park.y-lens._painted_head.y
-	verify(lens._hovered and height>7,"hover gives one upward pulse")
+	var height:=0.0
+	var heights:=PackedFloat32Array()
+	var end_at:=Time.get_ticks_msec()+550
+	for frame in 36:
+		await RenderingServer.frame_post_draw
+		heights.append(park.y-lens._painted_head.y)
+		height=maxf(height,heights[-1])
+		if height>14 or Time.get_ticks_msec()>=end_at: break
+	print("HOVER_FRAMES ",day," ",heights," active=",lens._hovered)
+	verify(lens._hovered and height>14,"hover gives one upward pulse")
+	# Read the outer viewport after its subviewport has been composited.
 	await snap("hover")
 	for i in 3:
 		turner_event(view,hover_point+Vector2(i,0),"move")
 		await process_frame
-	await create_timer(.24).timeout
+	await create_timer(.29).timeout
+	await RenderingServer.frame_post_draw
 	var settle:float=park.y-lens._painted_head.y
 	verify(absf(settle-6)<.2 and height>settle,"hover settles under a steady pointer")
 	if day==2 or day==4:

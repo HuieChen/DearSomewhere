@@ -414,7 +414,12 @@ func _set_hover(value:bool) -> void:
 	mouse_default_cursor_shape = CURSOR_POINTING_HAND if value else CURSOR_ARROW
 
 func _update_hover(dt:float) -> void:
-	_hover_at += dt
+	# A long frame on entry must still present the raised tool once.
+	# Never delay a pickup or a mouse-out while finishing the pulse.
+	if _hovered and _hover_at < .105:
+		_hover_at = minf(.105,_hover_at + dt)
+	else:
+		_hover_at += dt
 	if not _hovered:
 		_hover_height = _hover_start*(1.0-smoothstep(0.0,.12,_hover_at))
 	elif _hover_at<.105:
