@@ -216,6 +216,18 @@ func cancel_hand()->void:
     _dragging=false
     queue_redraw()
 
+# A fast drag can deliver the final position only on button-up. Keep the
+# press anchor, and commit the same position we would preview on motion.
+func _track_drag()->void:
+    if _down.is_empty():return
+    if not _dragging:
+        var index:=_index(_down)
+        if index<0 or not _hits[index].move or pointer.distance_squared_to(grab)<=25.0:return
+        held=_down
+        _dragging=true
+        audio.call("paper")
+    preview(held,pointer)
+
 func _gui_input(event:InputEvent)->void:
     if not _result.is_empty():return
     if event is InputEventKey:
@@ -247,12 +259,7 @@ func _gui_input(event:InputEvent)->void:
     mouse_default_cursor_shape=CURSOR_ARROW if idx<0 else (CURSOR_DRAG if _hits[idx].move else CURSOR_POINTING_HAND)
     queue_redraw()
     if event is InputEventMouseMotion:
-        var index:=_index(_down)
-        if index>=0 and _hits[index].move and (pointer.distance_to(grab)>5 or _dragging):
-            if not _dragging:audio.call("paper")
-            held=_down
-            _dragging=true
-            preview(held,pointer)
+        _track_drag()
     elif event.button_index==MOUSE_BUTTON_RIGHT:
         cancel_hand()
     elif event.button_index==MOUSE_BUTTON_LEFT:
@@ -263,6 +270,7 @@ func _gui_input(event:InputEvent)->void:
             _down=_under
             _cursor=_down
         elif _down!="":
+            _track_drag()
             var key:=_down
             var moved:=_dragging
             if moved or _under==key:run(act.bind(key,pointer,moved))

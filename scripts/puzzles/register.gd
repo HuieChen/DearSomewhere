@@ -195,9 +195,12 @@ func _place(p:Vector2)->void:
     d.pattern=2
     d.x=p.x
     d.y=p.y
-    d.erase("word")
-    d.erase("row")
-    d.erase("mail")
+    # A nudge that settles on the same four letters doesn't invalidate the
+    # transcription or the player's lookup. A different reading still does.
+    if not d.has("word") or sample(p,d.get("reverse",false))!=d.word:
+        d.erase("word")
+        d.erase("row")
+        d.erase("mail")
     d.selected=false
     note(prompt(),"snap" if _aligned() else "paper")
 
