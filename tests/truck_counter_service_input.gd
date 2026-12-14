@@ -389,6 +389,15 @@ func visit(day:int,place:String,minute:int)->void:
 	var total:=0.
 	for item in batch:total+=item.mass
 	verify(absf(total-mass)<.00001,"cut conserves mass")
+	var observe:=day==2 and OS.get_environment("SHOP_QA_HOLD")=="1"
+	if observe:
+		await put_down_knife(view,c)
+		var first:float = batch[0].get_meta("thermal",{}).get("beads_kg",0.)
+		await create_timer(4.2).timeout
+		await snap("rest")
+		var dew:float = batch[0].get_meta("thermal",{}).get("beads_kg",0.)
+		print("REST ",first," -> ",dew)
+		verify(dew>first,"cut tomato weeps while waiting")
 	await click(board.get_node("AddPrep"),view)
 	if day==5:
 		var choice:Button=board.find_child("Send_"+id,true,false)
@@ -440,6 +449,23 @@ func visit(day:int,place:String,minute:int)->void:
 	verify(float(batch[0].get_meta("thermal",{}).get("stir_work",0.0))>work,"parked spatula stirs by physical contact")
 	await create_timer(.66).timeout
 	await snap("stir")
+	if observe:
+		await heat(view,2)
+		for tick in 6:
+			await create_timer(6.0).timeout
+			var drained:=0.
+			var pulp:=0.
+			for part in batch:
+				var s:Dictionary=part.get_meta("thermal")
+				drained+=float(s.get("released_kg",0.))
+				pulp+=float(s.liquid_kg)
+				print("PART ",part.get_instance_id()," temperature ",s.core_c," contacts ",s.faces_c," tender ",s.get("tender_time",0.)," mass ",part.mass)
+				verify(w.pan.contains_food(part),"slow simmer holds each cut inside")
+				verify(s.liquid_kg<=part.mass+.00001,"converted liquid is carried by the portion")
+			print("HOLD ",tick," shed=",drained," pulp=",pulp," pan=",w.pan.water_ml)
+			await snap("simmer%d"%tick)
+			if tick==5:
+				verify(drained>.002 and pulp>.01,"juices leave food and flesh softens")
 	for part in batch:verify(w.pan.contains_food(part),"stir stays in pan")
 	verify(w.pan.rigid.position.distance_to(pan_at)<.1,"fixed pan")
 	await heat(view,0)
@@ -472,6 +498,22 @@ func visit(day:int,place:String,minute:int)->void:
 			var plate_point:Vector2=(piece.position-w.plate.center)/game._plating_canvas.PLATE_WORLD_RADII
 			verify(plate_point.length()<=1.0,"plate anchor survived the pan physics tick")
 	await snap("plate")
+	if observe:
+		var seen_oil:=false
+		for record in game._plating_canvas._visuals.values():
+			if record.get("oil",false):
+				seen_oil=true
+				verify(record.art.overhead,"top-down oil at service")
+				var oil_bounds:Rect2=game._plating_canvas._paint_bounds(record)
+				var touching:=false
+				for piece in batch:
+					var other=game._plating_canvas._visuals[piece.get_instance_id()]
+					if oil_bounds.intersects(game._plating_canvas._paint_bounds(other)):touching=true
+				verify(touching,"oil under food, not isolated on china")
+		print("REMAINING OIL PORTION ",seen_oil)
+		for piece in batch:
+			var target_record:Dictionary=game._plating_canvas._visuals[piece.get_instance_id()]
+			verify(target_record.art.thermal==piece.get_meta("thermal"),"plated pulp state retained")
 	if is_instance_valid(airborne) and "--drag-cut-face" in OS.get_cmdline_user_args():
 		await drag_cut_face(view,batch)
 	if day==1:

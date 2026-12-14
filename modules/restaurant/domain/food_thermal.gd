@@ -158,7 +158,12 @@ static func shape(s: Dictionary, definition: Dictionary) -> Vector2:
 	var released := float(s.get("released_kg",0.0))/maxf(.000001,float(s.get("initial_kg",.1)))
 	shrink += minf(.11,released*.67)
 	var tender := smoothstep(.1,1.3,float(s.get("tender_time",0.0)))
-	var deform := Vector2(1.0-shrink*.42+phase*.48,1.0-shrink-phase*.67)
+	# A liquid spreads across the cooking surface. Its lost height is not a
+	# scale factor on the top-down depth axis. Keep the contact hull usable.
+	var width := 1.0-shrink*.42
+	var height := 1.0-shrink
+	var fluid := smoothstep(.02,.76,phase)
+	var deform := Vector2(width+phase*.32,lerpf(height,.83+.12*float(s.spread),fluid))
 	match id:
 		"shrimp","squid": deform *= Vector2(1.0-.22*tender,1.0+.055*tender)
 		"spinach","lettuce","herbs","seaweed": deform *= Vector2(1.0-.14*tender,1.0-.23*tender)

@@ -242,10 +242,12 @@ func refresh_foods(arrivals: Array[RigidBody2D] = []) -> void:
 			if source == null: continue
 			var art := copy_paint(source)
 			var is_sauce: bool = body.has_meta("liquid_state")
+			var oil: bool = is_sauce and body.get_meta("id","") in ["oil","sesame_oil"] and art.has_method("footprint")
+			if oil: art.set("overhead",true)
 			art.z_index = 0 if is_sauce else 1
 			add_child(art)
-			_visuals[id] = {"body": body, "art": art, "outline":_piece_outline(body),
-				"source_scale":source.scale, "liquid":is_sauce}
+			_visuals[id] = {"body": body, "art": art, "outline":art.call("footprint") if oil else _piece_outline(body),
+				"source_scale":Vector2.ONE if oil else source.scale, "liquid":is_sauce, "oil":oil}
 	for id in _visuals.keys():
 		var record: Dictionary = _visuals[id]
 		if not is_instance_valid(record.body) or not record.body.get_meta("plated", false):
@@ -293,6 +295,23 @@ func _arrange_arrivals(arrivals: Array[RigidBody2D]) -> void:
 			record.art.position = _serving_spot(record,occupied,solids)
 			occupied.append(_paint_bounds(record).grow(clearance))
 		_commit_piece_position(record,record.art.position)
+	# Oil drains off a portion. Settle it once underneath the food, after
+	# the solids have found their positions. Moving food need not tow the oil.
+	if solids==0: return
+	var portions := _visuals.values().filter(func(item): return not item.liquid)
+	var index := 0
+	for body in arrivals:
+		var oil: Dictionary = _visuals.get(body.get_instance_id(),{})
+		if not oil.get("oil",false): continue
+		var food: Dictionary = portions[index%portions.size()]
+		var bounds := _paint_bounds(food)
+		var band := _contact_band(food,bounds)
+		var at := Vector2(band.get_center().x,bounds.end.y-minf(8.0,bounds.size.y*.14))
+		oil.art.rotation = 0.0
+		body.rotation = 0.0
+		oil.art.position = _fit_piece(oil,at)
+		_commit_piece_position(oil,oil.art.position)
+		index+=1
 
 func add_to_plate(body: RigidBody2D) -> void:
 	add_portions([body])
@@ -362,6 +381,11 @@ func _gui_input(event: InputEvent) -> void :
 				if source == null: source = record.body.get_node_or_null("SauceBlob")
 				if source == null: continue
 				var art_point: Vector2 = record.art.transform.affine_inverse() * event.position
+				if record.get("oil",false):
+					if Geometry2D.is_point_in_polygon(art_point,record.outline):
+						selected = record.body
+						break
+					continue
 				var world_point: Vector2 = game.world.to_local(source.to_global(art_point))
 				if game.world.food_hit(record.body, world_point) or _side_hit(record, art_point):
 					selected = record.body

@@ -95,14 +95,16 @@ static func rest(s: Dictionary, id: String, dt: float, salted: bool) -> void:
 static func heat(s: Dictionary, id: String, dt: float, hot_face: float, wet: bool) -> void:
 	var p := for_id(id)
 	if p.is_empty(): return
-	var warmth := smoothstep(48.0,96.0,float(s.core_c)*.74+hot_face*.26)
-	if warmth <= 0.0: return
+	# Exposed cells at a hot cut start leaking before the centre is tender.
 	var area := cut_factor(s)
-	var rate := (.62+area*1.14) * warmth / float(p.seconds)
+	var surface := lerpf(float(s.core_c),hot_face,.27+.42*area)
+	var warmth := smoothstep(38.0,89.0,surface)
+	if warmth <= 0.0: return
+	var rate := (.62+area*1.38) * warmth / float(p.seconds)
 	s.tender_time = minf(4.0,float(s.get("tender_time",0.0)) + dt*rate)
 	var tender := float(s.tender_time)
 	if p.pattern in ["veins","layers","stems","gills"] or p.yield_ratio>0:
-		s.softness = maxf(float(s.softness), smoothstep(.08,1.35,tender)*(.88 if id!="potato" else .61))
+		s.softness = maxf(float(s.softness), smoothstep(.08,1.18,tender)*(.88 if id!="potato" else .61))
 	if p.release <= 0.0 or wet: return
 	var cap := float(s.initial_kg)*float(p.release)*clampf(.56+area*1.2,.56,1.12)
 	var mobile := float(s.get("beads_kg",0.0))
@@ -126,7 +128,7 @@ static func drain(s: Dictionary, native: float, dt: float) -> float:
 static func pulp_limit(s: Dictionary,id: String) -> float:
 	var p := for_id(id)
 	if p.is_empty() or float(p.yield_ratio)<=0: return 0.0
-	var simmer := smoothstep(.38,2.2,float(s.get("tender_time",0.0)))
+	var simmer := smoothstep(.32,1.86,float(s.get("tender_time",0.0)))
 	var crushed := clampf(float(s.stir_work)/3.0,0,1)
 	# A whole fruit takes longer to collapse. Stirring breaks the softened flesh.
 	return float(s.initial_kg)*float(p.yield_ratio)*maxf(simmer,crushed)

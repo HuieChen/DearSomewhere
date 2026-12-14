@@ -78,7 +78,8 @@ func _step(dt: float) -> void:
 			Behavior.rest(state,str(definition.get("id","")),dt,float(seasoning.get("salt",0.0))>0.0)
 		# Exact thermal equilibrium does no work. Preserve live state and resume
 		# immediately when metal, water or neighbours become warm.
-		if pan_c <= 22.001 and world.pan.water_heat <= 22.001 and absf(float(state.core_c)-22.0)<0.001 and absf(float(state.faces_c[0])-22.0)<0.001 and absf(float(state.faces_c[1])-22.0)<0.001 and float(Thermal.profile(definition).melt_c) != 2.0 and float(state.softness)<0.6:
+		var dripping := in_pan and float(state.get("beads_kg",0)) > float(state.initial_kg)*.002 + .0000001
+		if not dripping and pan_c <= 22.001 and world.pan.water_heat <= 22.001 and absf(float(state.core_c)-22.0)<0.001 and absf(float(state.faces_c[0])-22.0)<0.001 and absf(float(state.faces_c[1])-22.0)<0.001 and float(Thermal.profile(definition).melt_c) != 2.0 and float(state.softness)<0.6:
 			if in_pan:
 				if body.has_meta("liquid_state"): liquids.append(body)
 				else: solids.append(body)
@@ -98,7 +99,12 @@ func _step(dt: float) -> void:
 		var before := float(state.evaporated_kg)
 		var film: Dictionary = body.get_meta("surface_sauce",{})
 		var native := maxf(0.000001,body.mass-float(film.get("mass_kg",0.0)))
-		var exposed := minf(100.0, lerpf(22.0, pan_c, 0.62)) if covered and in_pan else 22.0
+		var exposed := 22.0
+		if in_pan and not wet:
+			# A second piece can rest on top of the first. It feels warm vapour,
+			# not direct metal. Charge this heat to the same pan.
+			var steam := smoothstep(.0,6.0,world.pan.water_ml)
+			exposed = minf(100.0,lerpf(22.0,pan_c,.62 if covered else .19+.23*steam))
 		var absorbed_heat := Thermal.advance(state,definition,dt,env,world.pan.water_heat,wet,native,exposed,0.65 if covered and in_pan else 1.0,1.0 if contact else 0.055)
 		if in_pan:
 			vapor_ml += (float(state.evaporated_kg)-before)*1000.0
@@ -106,10 +112,11 @@ func _step(dt: float) -> void:
 		if in_pan:
 			if wet:
 				world.pan.water_heat=maxf(22.0,world.pan.water_heat-absorbed_heat/maxf(1.0,world.pan.water_ml*4.18))
-			elif contact or covered: pan_c=maxf(22.0,pan_c-absorbed_heat/450.0)
+			elif contact or exposed>22.0: pan_c=maxf(22.0,pan_c-absorbed_heat/450.0)
 		var lost_mass := float(state.evaporated_kg)-before
 		if lost_mass > 0.000000001: body.mass=maxf(0.000001,body.mass-lost_mass)
-		if in_pan and not body.has_meta("liquid_state") and (contact or wet) and float(state.get("beads_kg",0))>0:
+		# Gravity carries juice down even when this slice rests on another one.
+		if in_pan and not body.has_meta("liquid_state") and float(state.get("beads_kg",0))>0:
 			var expressed := Behavior.drain(state,native-lost_mass,dt)
 			if expressed > 0:
 				# The pan's normal water, heat, steam and ladle paths own this water now.

@@ -2,6 +2,9 @@ extends Node2D
 const Volume = preload("res://modules/restaurant/domain/cut_volume.gd")
 const Finish = preload("res://modules/restaurant/assets/ingredient_finish.gd")
 var _detail: Node2D
+var _pool: Node2D
+var _center := Vector2.ZERO
+var _rim := PackedVector2Array()
 var _bounds: Rect2
 var _last_liquid := -1.0
 
@@ -40,6 +43,11 @@ func _ready() -> void:
 	source_rect = Rect2(source_rect.position * source_scale, source_rect.size * source_scale)
 	# Direct polygon UVs cut the original silhouette in one draw. Each fragment
 	# used to allocate a separate clipping surface containing a full food image.
+	for vertex in polygon: _center+=vertex
+	if polygon.size()>0: _center/=polygon.size()
+	_pool = Node2D.new()
+	_pool.draw.connect(_paint_pool)
+	add_child(_pool)
 	_volume_root = Node2D.new()
 	_volume_root.name = "FoodVolume"
 	add_child(_volume_root)
@@ -88,8 +96,20 @@ func _update_face() -> void:
 	if appearance == _last_appearance and liquid == _last_liquid: return
 	_last_liquid = liquid
 	var softened := Finish.breakdown(thermal)
-	_skin.self_modulate.a = 1.0-softened
-	_volume_root.modulate.a = 1.0-softened
+	# Retreat into the portion's own juice. Its physical hull already models
+	# the softened solids and the fluid remaining in this same portion.
+	var fraction := float(thermal.get("converted_kg",0.0))/maxf(.000001,float(thermal.get("initial_kg",.1)))
+	var solid := sqrt(maxf(.012,1.0-fraction))
+	var size := Vector2(1.-.48*softened,1.-.65*softened)*solid
+	var alpha := 1.-.83*softened
+	if liquid>.000001:
+		if _rim.is_empty(): _rim = Finish.boundary(polygon,_center)
+		alpha *= 1.-.85*smoothstep(.72,.96,fraction)
+	for node:Node2D in [_skin,_volume_root,_detail]:
+		node.scale = size
+		node.position = _center*(Vector2.ONE-size)
+		node.modulate.a = alpha
+	_pool.queue_redraw()
 	_detail.queue_redraw()
 	for key in appearance:
 		if appearance[key] != _last_appearance.get(key): _skin.material.set_shader_parameter(key, appearance[key])
@@ -131,7 +151,10 @@ func _refresh_volume() -> void:
 		else:
 			var cooked:float=float(_last_appearance.get("cooked",0.0))
 			var charred:float=float(_last_appearance.get("charred",0.0))
-			face.color=(_volume_profile.flesh as Color).lerp(Color("b5a181"),cooked*.3).lerp(Color("3c3026"),charred)
+			var browning := float(_last_appearance.get("browned",0.0))
+			var flesh := _volume_profile.flesh as Color
+			var tint := Color("f1c79b") if _last_appearance.get("food_profile")==1 else Color("ba944f")
+			face.color=flesh.lerp(tint,cooked*.52).lerp(Color("97542d"),browning*.72).lerp(Color("3c3026"),charred)
 	_detail.queue_redraw()
 	queue_redraw()
 
@@ -142,12 +165,27 @@ func _paint_interior() -> void:
 		if Finish.breakdown(thermal)<.70:
 			for section:Dictionary in _visible_volume:
 				Finish.section(_detail,section,_volume_profile,_inside!=null,wet,cooked)
+
+func _paint_pool() -> void:
 	if _last_liquid > .000001:
-		Finish.pool(_detail,thermal,definition,_bounds.get_center(),_bounds.size*.49)
+		Finish.pool(_pool,thermal,definition,_center,_bounds.size*.49,_rim)
+
+func fluid_hit(point: Vector2) -> bool:
+	return Finish.contains(point,thermal,str(definition.get("id","")),_center,_bounds.size*.49,_rim)
+
+func solid_point(point: Vector2) -> Vector2:
+	return _skin.transform.affine_inverse()*point if is_instance_valid(_skin) else point
 
 func volume_surfaces() -> Array:
 	if not is_instance_valid(_skin):return []
 	if not is_finite(_view_angle) or absf(angle_difference(_view_angle,global_rotation))>.004:
 		_refresh_volume()
-	return _visible_volume.duplicate(true)
-
+	var surfaces := _visible_volume.duplicate(true)
+	if _volume_root.scale.is_equal_approx(Vector2.ONE): return surfaces
+	for section in surfaces:
+		section.a = _volume_root.transform * section.a
+		section.b = _volume_root.transform * section.b
+		section.polygon = _volume_root.transform * section.polygon
+		section.down = _volume_root.transform.basis_xform(section.down)
+		section.depth = section.down.length()
+	return surfaces
