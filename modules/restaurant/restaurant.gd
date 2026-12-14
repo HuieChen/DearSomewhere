@@ -333,7 +333,11 @@ func _unhandled_input(event: InputEvent) -> void :
 				KEY_P: _show_poster()
 
 func release_pointer_gesture(keep_placement := false) -> bool:
-	if modal.visible: return false
+	if modal.visible:
+		if _modal_kind == "plating" and is_instance_valid(_plating_canvas) and (_plating_canvas.dragging or _plating_canvas.drawing):
+			_plating_canvas.stop_gesture()
+			return true
+		return false
 	if is_instance_valid(board_closeup) and board_closeup.visible:
 		if keep_placement: board_closeup.stop_gesture()
 		elif not prep.cancel(): board_closeup.leave()
@@ -2711,9 +2715,7 @@ func _offer_return_to_stove(message: String, status_label: Label, return_to_stov
 func _plate_bodies(bodies: Array) -> void:
 	if not is_instance_valid(_plating_canvas): return
 	_plating_canvas.mode = "move"
-	for body in bodies:
-		if is_instance_valid(body) and body.get_meta("enrolled", false):
-			_plating_canvas.add_to_plate(body)
+	_plating_canvas.add_portions(bodies)
 
 func _photograph_and_serve(status_label: Label, return_to_stove: Button, serve_anyway: Button, confirmed := false) -> void:
 	if _plating_photo_pending or _modal_kind != "plating": return

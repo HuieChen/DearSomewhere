@@ -1,0 +1,305 @@
+extends "res://tests/truck_supper_rounds.gd"
+## Quick controls repro or the full order, with the same events sent through the embedded kitchen.
+
+func run() -> void:
+	if "--full-plate" in OS.get_cmdline_user_args():
+		await super.run()
+		return
+	english = "--english" in OS.get_cmdline_user_args()
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--round="): variant_id = int(arg.trim_prefix("--round="))
+	root.unfocusable = true
+	root.content_scale_size = Vector2i(1600,900)
+	root.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+	root.size = Vector2i(960,540) if english else Vector2i(1280,720)
+	if "--wide-plate" in OS.get_cmdline_user_args(): root.size = Vector2i(1920,1080)
+	host = Host.new()
+	host.allow_display_changes = false
+	root.add_child(host)
+	host.size = Vector2(1600,900)
+	host.preferences.values.language = "en" if english else "zh"
+	host.core.save_path = out.path_join("counter.json")
+	host.core.new_game()
+	var journey = host.campaign.journey
+	journey.path = out.path_join("day.json")
+	check(journey.new_journey(),"isolated journey")
+	journey.state.intro_seen = true
+	journey.state.day = 1 + variant_id % 5
+	journey.state.minute = 780
+	host.core.state.minute = 780
+	host.core.state.location = "food_truck"
+	host._world("food_truck")
+	await pause(.65)
+	host.walker.foot = Vector2(host._shop_fronts.food_truck.x,872)
+	host._refresh_shop_fronts()
+	await pause(.28)
+	await click_root_control(host._shop_fronts.food_truck.door)
+	await wait_for_truck_door()
+	kitchen_view = host.modal
+	if not check_entry_view(kitchen_view): finish(); return
+	game = kitchen_view.kitchen
+	w = game.world
+	pan = w.pan
+	await pause(.5)
+	report = {"day":journey.state.day,"en":english,"setup":"two whole foods and one bottle"}
+	if "--board-click" in OS.get_cmdline_user_args():
+		await board_click()
+		finish()
+		return
+	# Only this short test supplies ingredients. The --full-plate path cooks a real order.
+	for id in ["carrot","mushroom"]:
+		if not require(w.spawn_ingredient(game._definition(id)),"spawn "+id): finish(); return
+		w.drop_into_pan()
+		await pause(1.1)
+	if not require(game.session.dish.size()==2,"both ingredients enter the pan"): finish(); return
+	var sauce := "mustard" if english else "ketchup"
+	if not require(w.spawn_ingredient(game._definition(sauce)),"take bottle"): finish(); return
+	var bottle: RigidBody2D = w._held
+	w.drop_held(false,false)
+	game._show_plating()
+	await pause(.38)
+	var revision: int = game._plating_revision
+	var all_food := game.modal_body.find_child("PlateAll",true,false) as Button
+	await press_control(kitchen_view,all_food)
+	check(game._plating_revision==revision+1,"one batch is one edit")
+	await exercise_plate()
+	if not game.modal.visible:
+		game._show_plating()
+		await pause(.4)
+	if await hit_action(kitchen_view,"成品淋酱"):
+		await exercise_bottle(bottle)
+	finish()
+
+func move_food_on_plate() -> bool:
+	await exercise_plate()
+	if not game.modal.visible: return false
+	return await super.move_food_on_plate()
+
+func escape() -> void:
+	for down: bool in [true,false]:
+		var key := InputEventKey.new()
+		key.keycode = KEY_ESCAPE
+		key.physical_keycode = KEY_ESCAPE
+		key.pressed = down
+		root.push_input(key,true)
+		await process_frame
+	await pause(.08)
+
+func right_click(at: Vector2) -> void:
+	for down: bool in [true,false]:
+		var button := InputEventMouseButton.new()
+		button.position = at
+		button.global_position = at
+		button.button_index = MOUSE_BUTTON_RIGHT
+		button.button_mask = MOUSE_BUTTON_MASK_LEFT | (MOUSE_BUTTON_MASK_RIGHT if down else 0)
+		button.pressed = down
+		kitchen_view.viewport.push_input(button,true)
+		await process_frame
+
+func exercise_plate() -> void:
+	var plate = game._plating_canvas
+	var foods: Array = plate._visuals.values()
+	if not require(foods.size()>=2,"multiple plated ingredients"): return
+	foods.sort_custom(func(a,b): return a.art.get_index()>b.art.get_index())
+	var top: Dictionary = foods.front()
+	var bottom: Dictionary = foods.back()
+	var original: Vector2 = top.body.position
+	var start: Vector2 = top.art.position
+	var revision: int = game._plating_revision
+	var projection: Transform2D = plate.get_global_transform_with_canvas()
+	var footprint_list: Array[Rect2] = []
+	var worst := 0.0
+	for item in foods:
+		var outline: PackedVector2Array = item.outline
+		var bounds := Rect2(item.art.transform*outline[0],Vector2.ZERO)
+		for vertex in outline:
+			var tip: Vector2 = item.art.transform*vertex
+			bounds = bounds.expand(tip)
+			check(((tip-plate.center())/plate.radius()).length()<=.98,"automatic arrangement fits on the ceramic")
+		for other in footprint_list:
+			worst = maxf(worst,bounds.intersection(other).get_area()/maxf(1.0,minf(bounds.get_area(),other.get_area())))
+		footprint_list.append(bounds)
+	report["footprints"] = str(footprint_list)
+	report["largest_pair_overlap"] = worst
+	check(worst < .18,"each serving has a visible place on the plate")
+	await capture_pan("plate-start")
+	var press := exposed_face(top,top.outline)
+	if not require(press.is_finite(),"top ingredient has an opaque handle"): return
+	var crossing: Vector2 = bottom.art.position + (press-start) + Vector2(0,-12)
+	var target: Vector2 = plate.center()+Vector2(.45,-.47)*plate.radius()
+	await pointer(kitchen_view,projection*press,"down")
+	if not require(plate.dragging and plate.selected==top.body,"slide the visible ingredient"): return
+	await pointer(kitchen_view,projection*crossing,"move")
+	check(top.art.z_index>bottom.art.z_index or (top.art.z_index==bottom.art.z_index and top.art.get_index()>bottom.art.get_index()),"held piece stays above the resting one")
+	await capture_pan("crossing")
+	await pointer(kitchen_view,projection*target,"move")
+	await pointer(kitchen_view,projection*(press+Vector2(1,0)),"move")
+	check(top.art.position.distance_to(start)<2,"returning to the pickup point does not strand the preview")
+	await pointer(kitchen_view,projection*press,"up")
+	check(original.is_equal_approx(top.body.position) and revision==game._plating_revision,"return to origin keeps original arrangement")
+	await pointer(kitchen_view,projection*press,"down")
+	await pointer(kitchen_view,projection*target,"move")
+	await pointer(kitchen_view,Vector2(-12,200),"up")
+	check(not plate.dragging and top.art.position.is_equal_approx(start),"window margin cancels the drag")
+	if plate.dragging: await right_click(projection*target)
+	await pointer(kitchen_view,projection*press,"down")
+	await pointer(kitchen_view,projection*target,"move")
+	await escape()
+	check(game.modal.visible and game._modal_kind=="plating" and not plate.dragging,"first Escape cancels only the drag")
+	await pointer(kitchen_view,projection*target,"up")
+	check(original.is_equal_approx(top.body.position) and game._plating_revision==revision,"late release cannot change the dish")
+	if not game.modal.visible: return
+	check(top.art.position.is_equal_approx(start),"Escape restores painted position")
+	await capture_pan("plate-restored")
+	check(top.art.z_index==bottom.art.z_index,"resting depth after cancellation")
+	# A fast move may have only the press and release. Do not use the last motion.
+	await pointer(kitchen_view,projection*press,"down")
+	await pointer(kitchen_view,projection*target,"up")
+	await pause(.14)
+	var moved: Vector2 = top.body.position
+	var visible: Vector2 = top.art.position
+	check(not moved.is_equal_approx(original) and game._plating_revision==revision+1,"fast release moves just this piece")
+	var all_food := game.modal_body.find_child("PlateAll",true,false) as Button
+	await press_control(kitchen_view,all_food)
+	check(game._plating_revision==revision+1 and top.body.position.is_equal_approx(moved) and top.art.position.is_equal_approx(visible),"repeated plate all leaves a hand arrangement unchanged")
+	await capture_pan("after-fast-release")
+
+func exercise_bottle(bottle: RigidBody2D) -> void:
+	var plate = game._plating_canvas
+	if not require(plate.mode=="sauce" and plate.sauce_id==bottle.get_meta("id"),"select the stocked bottle"): return
+	var projection: Transform2D = plate.get_global_transform_with_canvas()
+	var balance := float(bottle.get_meta("remaining_ml"))
+	var initial_ml := balance
+	for i in 3:
+		var from: Vector2 = projection*(plate.center()+plate.radius()*Vector2(-.48,-.24+i*.24))
+		await pointer(kitchen_view,from,"down")
+		await pause(.14)
+		for step in 8: await pointer(kitchen_view,from+Vector2(step*23,step*3),"move")
+		var after := float(bottle.get_meta("remaining_ml"))
+		check(after<balance and plate.drawing,"real squeeze removes sauce")
+		balance = after
+		if i==0: await right_click(from)
+		elif i==1: await pointer(kitchen_view,Vector2(-10,200),"up")
+		else: await escape()
+		await pause(.18)
+		check(not plate.drawing and w.audio.ui_dispense_mode=="" and not plate.get_node("PouringBottle").visible,"cancel hides nozzle and stops sound %d"%i)
+		check(is_equal_approx(float(bottle.get_meta("remaining_ml")),balance),"no flow after cancelling %d"%i)
+		await pointer(kitchen_view,from,"up")
+		if not require(game.modal.visible and game._modal_kind=="plating","cancel keeps the dish open %d"%i): return
+	var saved: Array = game.session.presentation.strokes.duplicate(true)
+	var ml := 0.0
+	for stroke: Dictionary in saved: ml += float(stroke.amount_ml)
+	report["sauce"] = {"used_ml":initial_ml-balance,"plated_ml":ml}
+	check(ml>0 and absf(initial_ml-balance-ml)<.01,"used bottle amount equals sauce on the plate")
+	check(saved.size()==3,"three distinct strokes remain on the plate")
+	await capture_pan("after-sauce")
+	if await game._photograph_plating():
+		var picture := Image.new()
+		check(picture.load_png_from_buffer(Marshalls.base64_to_raw(game._photo))==OK,"actual receipt decodes")
+		check(picture.save_png(out.path_join("sauce-receipt.png"))==OK,"receipt saved")
+	else: check(false,"the shutter captures the current arrangement")
+	await escape()
+	check(not game.modal.visible,"idle Escape leaves the workbench")
+	game._show_plating()
+	await pause(.4)
+	check(saved==game.session.presentation.strokes,"sauce survives reopening the plate")
+	await capture_pan("reopened")
+
+# Real customer-area coordinates remapped through the same 1600x900 viewport.
+func board_click() -> void:
+	var cabinet := Vector2(905,562.5)
+	var destination := Vector2(771.25,726.25)
+	var board: Vector2 = w.get_global_transform_with_canvas().affine_inverse()*destination
+	var mode := variant_id%5
+	report["setup"] = "fridge to board"
+	report["mode"] = mode
+	await press_control(kitchen_view,room.fridge_entry)
+	check(room.station=="fridge","open storage")
+	if not require(w.cutting_board.rect().has_point(board),"the recorded click is on the painted board"):return
+	for action in ["move","down","up"]: await pointer(kitchen_view,cabinet,action)
+	await pause(1.6)
+	if not require(is_instance_valid(w._held) and w._held.get_meta("id")=="carrot","take a real whole carrot at the recorded point"):return
+	var carrot: RigidBody2D = w._held
+	await capture_pan("held")
+	if mode in [2,3,4]:
+		var above: Vector2 = pan.point(Vector2(810,510))
+		await act(above,"move")
+		await pause(.35)
+		await act(pan.point(Vector2(810,580)),"move")
+		await pause(.6)
+	if mode == 4:
+		await tap(pan.point(Vector2(810,580)))
+		await pause(.95)
+		if not require(carrot.get_meta("enrolled",false),"intentionally place carrot in pan"):return
+		var grip := Vector2(1045,605)
+		if not w.food_hit(carrot,w.get_global_transform_with_canvas().affine_inverse()*grip):
+			grip = w.get_global_transform_with_canvas()*carrot.position
+		if not require(w.food_hit(carrot,w.get_global_transform_with_canvas().affine_inverse()*grip),"visible grip point in pan"):return
+		await pointer(kitchen_view,grip,"down")
+		destination = Vector2(767.5,722.5)
+		await pointer(kitchen_view,destination,"move")
+		check(w._held==carrot,"actual carrot gripped")
+	if mode in [1,3]:
+		w.notification(Node.NOTIFICATION_WM_WINDOW_FOCUS_OUT)
+		await pause(.55)
+		w.notification(Node.NOTIFICATION_WM_WINDOW_FOCUS_IN)
+	await capture_pan("before-click")
+	var samples: Array = []
+	var start_time := Engine.get_physics_frames()
+	report["before"] = [str(carrot.position),str(w.held_grip.target)]
+	if mode!=4: await pointer(kitchen_view,destination,"down")
+	await pointer(kitchen_view,destination,"up")
+	if mode==4: await act(pan.point(Vector2(810,582)),"move")
+	while Engine.get_physics_frames()-start_time < 330 and is_instance_valid(w._held):
+		if samples.size()<40 and Engine.get_physics_frames()-start_time > samples.size()*9:
+			samples.append([Engine.get_physics_frames()-start_time,str(carrot.position),str(w.held_grip.target),w._pending_drop,pan.contains(carrot.position),str(pan.local_point(carrot.position)),str(carrot.to_global(w.held_grip.local_anchor)),w._pending_drop_elapsed])
+		await physics_frame
+	report["samples"] = samples
+	report["ticks"] = Engine.get_physics_frames()-start_time
+	await pause(.32)
+	report["after"] = [str(carrot.position),str(board),carrot.get_meta("on_board",false),carrot.get_meta("enrolled",false)]
+	await capture_pan("after-click")
+	check(not is_instance_valid(w._held) and carrot.get_meta("on_board",false),"board click completes on board")
+	check(carrot.position.distance_to(board)<27,"food stays under board click")
+	check(not carrot.get_meta("enrolled",false) and game.session.dish.is_empty(),"no accidental pan entry")
+	check(int(report["ticks"])<120,"no two-second fallback drop")
+
+# Measure the same physical portion in each camera. The longest chord of
+# its painted footprint ignores rotation and the texture's transparent gutter.
+const FoodSurface := preload("res://modules/restaurant/ui/plating_canvas.gd")
+
+func _measure_food(label: String, body: RigidBody2D, face: Node2D, surface_width: float) -> void:
+	if body.has_meta("liquid_state") or body.get_meta("is_container",false):return
+	var outline := FoodSurface._piece_outline(body)
+	var points: PackedVector2Array = face.transform*outline
+	var span := 0.0
+	for a in points:
+		for b in points:span=maxf(span,a.distance_to(b))
+	var size_ratio := span/surface_width
+	var id := str(body.get_instance_id())
+	if not report.has("portions"):report["portions"]={}
+	if not report.portions.has(label):report.portions[label]={}
+	report.portions[label][id]={"food":body.get_meta("id",""),"width":surface_width,"span":span,"ratio":size_ratio,"cut":body.get_meta("cut",false)}
+	if label in ["03-board","after-click"] and body.get_meta("id")=="carrot" and not body.get_meta("cut",false):
+		check(size_ratio>.39 and size_ratio<.67,"whole cupboard carrot fits the board beside the knife")
+	if label=="11-near-raw" and body.get_meta("id")=="mushroom":
+		check(size_ratio>.17 and size_ratio<.43,"the mushroom fits the pan and stays visible")
+	if label=="plate-start" and report.portions.has("12-near-cooked"):
+		var cooked: Dictionary = report.portions["12-near-cooked"].get(id,{})
+		check(not cooked.is_empty(),"the same cooked portion reaches the dish")
+		if not cooked.is_empty():
+			var comparison:float = size_ratio/cooked.ratio
+			check(comparison>.97 and comparison<1.30,"serving the food preserves scale relative to the smaller dish")
+
+func capture_pan(filename: String) -> void:
+	await super.capture_pan(filename)
+	if filename in ["03-board","04-cut","after-click"]:
+		for body: RigidBody2D in w._foods.get_children():
+			if body.get_meta("on_board",false) and body.has_node("FoodArt"):
+				_measure_food(filename,body,body.get_node("FoodArt"),w.cutting_board.rect().size.x)
+	elif filename in ["11-near-raw","12-near-cooked"]:
+		for record in game.pan_closeup.pieces.values():
+			_measure_food(filename,record.body,record.art,2.0*game.pan_closeup.RIM)
+	elif filename=="plate-start":
+		for record in game._plating_canvas._visuals.values():
+			_measure_food(filename,record.body,record.art,game._plating_canvas._ceramic_rect().size.x)

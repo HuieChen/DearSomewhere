@@ -26,6 +26,7 @@ var drawing: = false
 var _pointer: = Vector2.ZERO
 var _grab_offset: = Vector2.ZERO
 var _press_point := Vector2.ZERO
+var _lifted := false
 var _visuals: Dictionary = {}
 var _stroke: Dictionary = {}
 var _seasoned_this_press := false
@@ -99,6 +100,46 @@ func _fit_piece(record: Dictionary, target: Vector2) -> Vector2:
 		limit = minf(limit,sqrt(maxf(room,0.0))-parallel)
 	return center()+direction*well*clampf(desired.length(),0.0,maxf(limit,0.0))
 
+func _paint_bounds(record: Dictionary) -> Rect2:
+	var trans: Transform2D = record.art.transform
+	var footprint: PackedVector2Array = record.outline
+	var bounds := Rect2(trans*footprint[0], Vector2.ZERO)
+	for vertex in footprint: bounds = bounds.expand(trans*vertex)
+	return bounds
+
+# A cut can have empty space at its pivot. Find a spot for the actual painted
+# part, keeping earlier placements (including the player's own edits) in place.
+func _serving_spot(record: Dictionary, occupied: Array[Rect2], solo: bool) -> Vector2:
+	var well := radius().max(Vector2.ONE)
+	var bounds := _paint_bounds(record)
+	var pivot: Vector2 = record.art.position - bounds.get_center()
+	var anchor := Vector2.ZERO
+	match occupied.size():
+		0: anchor = Vector2.ZERO if solo else Vector2(-.31,-.18)
+		1: anchor = Vector2(.33,-.14)
+		2: anchor = Vector2(.02,.35)
+	var best: Vector2 = record.art.position
+	var best_cost := INF
+	# Prefer a compact triangle. Sample around the well only if another
+	# serving occupies that spot. A crowded plate may still stack naturally.
+	for i in 25:
+		var aim := anchor
+		if i > 0:
+			var step := i-1
+			aim = Vector2.from_angle(step*TAU/12.0)*(.40 if step < 12 else .69)
+		var spot := _fit_piece(record,center()+aim*well+pivot)
+		var trial := Rect2(spot-pivot-bounds.size*.5,bounds.size)
+		var distance := ((trial.get_center()-center())/well).distance_squared_to(anchor)
+		var overlap := 0.0
+		for other in occupied:
+			overlap += trial.intersection(other).get_area()/maxf(1.0,minf(trial.get_area(),other.get_area()))
+		var cost := distance + 10.0*overlap
+		if cost < best_cost:
+			best = spot
+			best_cost = cost
+		if i == 0 and is_zero_approx(overlap): break
+	return best
+
 func _commit_piece_position(record: Dictionary, point: Vector2) -> void:
 	var body: RigidBody2D = record.body
 	var pose: Vector2 = game.world.plate.center + (point-center())/radius().max(Vector2.ONE)*PLATE_WORLD_RADII
@@ -114,7 +155,7 @@ static func copy_paint(source: Node2D) -> Node2D:
 			art.set(property.name, source.get(property.name))
 	return art
 
-func refresh_foods() -> void :
+func refresh_foods(arrivals: Array[RigidBody2D] = []) -> void:
 	for body in game.world._foods.get_children():
 		if body.is_queued_for_deletion() or not body.get_meta("plated", false) or not body.get_meta("enrolled", false): continue
 		var id: int = body.get_instance_id()
@@ -138,6 +179,8 @@ func refresh_foods() -> void :
 			record.art.scale = record.base_scale*maxf(radius().x/320.0,.001)
 			record.art.rotation = record.body.rotation
 			record.art.position = _fit_piece(record,center()+p*radius())
+	if not arrivals.is_empty():
+		_arrange_arrivals(arrivals)
 	_order_pieces()
 	queue_redraw()
 
@@ -150,35 +193,55 @@ func _order_pieces() -> void:
 		return a.art.get_instance_id() < b.art.get_instance_id())
 	for record in ordered: move_child(record.art, get_child_count() - 1)
 
-func add_to_plate(body: RigidBody2D) -> void :
-	if not is_instance_valid(body) or not body.get_meta("enrolled", false): return
-	var added := not bool(body.get_meta("plated",false))
-	if added:
+func _arrange_arrivals(arrivals: Array[RigidBody2D]) -> void:
+	var occupied: Array[Rect2] = []
+	var clearance := radius().y*.05
+	var solids := 0
+	for other in _visuals.values():
+		if other.body.has_meta("liquid_state"): continue
+		solids += 1
+		if other.body not in arrivals:
+			occupied.append(_paint_bounds(other).grow(clearance))
+	for body in arrivals:
+		var record: Dictionary = _visuals.get(body.get_instance_id(),{})
+		if record.is_empty(): continue
+		if not body.has_meta("liquid_state"):
+			record.art.position = _serving_spot(record,occupied,solids==1)
+			occupied.append(_paint_bounds(record).grow(clearance))
+		_commit_piece_position(record,record.art.position)
+
+func add_to_plate(body: RigidBody2D) -> void:
+	add_portions([body])
+
+func add_portions(bodies: Array) -> void:
+	var arrivals: Array[RigidBody2D] = []
+	var drops := 0
+	for other in _visuals.values():
+		if is_instance_valid(other.body) and other.body.has_meta("liquid_state"): drops += 1
+	for body: RigidBody2D in bodies:
+		if not is_instance_valid(body) or body.is_queued_for_deletion() or not body.get_meta("enrolled",false): continue
+		if body.get_meta("plated",false): continue
 		game.world.leave_pan_residue(body)
-		var is_sauce: bool = body.has_meta("liquid_state")
-		var index := 0
-		for record in _visuals.values():
-			if is_instance_valid(record.body) and record.body.get_meta("plated", false) and record.body.has_meta("liquid_state") == is_sauce:
-				index += 1
 		body.set_meta("plated", true)
 		body.set_meta("container_location", "plate")
 		body.freeze = true
 		body.linear_velocity = Vector2.ZERO
 		body.angular_velocity = 0.0
-		var solid_places := [Vector2(-27, -5), Vector2(13, -6), Vector2(-3, 6), Vector2(36, 4), Vector2(-43, 5), Vector2(24, 7), Vector2(-19, -11), Vector2(6, -11)]
-		var sauce_places := [Vector2(-48, 10), Vector2(-27, 10), Vector2(-6, 11), Vector2(16, 10), Vector2(38, 9), Vector2(53, 6), Vector2(-57, 2), Vector2(56, -3)]
-		var places: Array = sauce_places if is_sauce else solid_places
-		var placement: Vector2 = places[index % places.size()]
-		if index >= places.size(): placement += Vector2((index / places.size()) % 3 - 1, (index / places.size()) % 2) * 3.0
-		body.position = game.world.plate.center + (placement / PLATE_WORLD_RADII).limit_length(0.72) * PLATE_WORLD_RADII
-		game.world._update_plated_flag()
-		game.world.audio.play_effect("drop")
-	selected = body
-	refresh_foods()
-	if added and _visuals.has(body.get_instance_id()):
-		var record: Dictionary = _visuals[body.get_instance_id()]
-		_commit_piece_position(record,record.art.position)
+		body.position = game.world.plate.center
+		if body.has_meta("liquid_state"):
+			var places := [Vector2(-48, 10), Vector2(-27, 10), Vector2(-6, 11), Vector2(16, 10), Vector2(38, 9), Vector2(53, 6), Vector2(-57, 2), Vector2(56, -3)]
+			var placement: Vector2 = places[drops % places.size()]
+			if drops >= places.size(): placement += Vector2((drops / places.size()) % 3 - 1, (drops / places.size()) % 2) * 3.0
+			body.position += (placement / PLATE_WORLD_RADII).limit_length(0.72) * PLATE_WORLD_RADII
+			drops += 1
+		arrivals.append(body)
+	if arrivals.is_empty(): return
+	# One plate action, one layout revision and one ceramic contact.
+	selected = arrivals.back()
+	game.world._update_plated_flag()
+	refresh_foods(arrivals)
 	_commit_layout()
+	game.world.audio.play_effect("drop")
 
 func _gui_input(event: InputEvent) -> void :
 	if render_only: return
@@ -218,7 +281,7 @@ func _gui_input(event: InputEvent) -> void :
 				_grab_offset = _visuals[selected.get_instance_id()].art.position - event.position
 			queue_redraw()
 		accept_event()
-	elif not dragging and event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+	elif not dragging and not drawing and event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 		rotate_selected(0.15 if event.button_index == MOUSE_BUTTON_WHEEL_DOWN else -0.15)
 		accept_event()
 
@@ -231,11 +294,13 @@ func _input(event: InputEvent) -> void :
 			if not _over_dish():
 				_stroke = {}
 				game.world.audio.ui_dispense_mode = ""
-		if dragging and is_instance_valid(selected) and _pointer.distance_to(_press_point) > 4.0:
+		if dragging and is_instance_valid(selected) and (_lifted or _pointer.distance_to(_press_point) > 4.0):
 			var record: Dictionary = _visuals.get(selected.get_instance_id(),{})
 			if not record.is_empty():
+				# The threshold only applies when picking up. Track the way back, too.
+				_lifted = true
+				record.art.z_index = 3
 				record.art.position = _fit_piece(record,_pointer+_grab_offset)
-				_order_pieces()
 				queue_redraw()
 		get_viewport().set_input_as_handled()
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed and (dragging or drawing):
@@ -378,6 +443,12 @@ func clear_sauce() -> void :
 
 func stop_gesture() -> void :
 	var was_dragging := dragging
+	if _lifted and is_instance_valid(selected):
+		var record: Dictionary = _visuals.get(selected.get_instance_id(),{})
+		if not record.is_empty():
+			record.art.z_index = 0 if selected.has_meta("liquid_state") else 1
+	_lifted = false
+	squeeze_pressure = 0.0
 	drawing = false
 	dragging = false
 	_stroke = {}
@@ -428,10 +499,7 @@ func _draw() -> void :
 	# and don't invent any pieces for the receipt photo.
 	for record in _visuals.values():
 		if not is_instance_valid(record.body) or record.body.has_meta("liquid_state"):continue
-		var footprint: PackedVector2Array = record.outline
-		var trans: Transform2D = record.art.transform
-		var bounds := Rect2(trans*footprint[0],Vector2.ZERO)
-		for vertex in footprint: bounds = bounds.expand(trans*vertex)
+		var bounds := _paint_bounds(record)
 		var emphasis := .08 if selected==record.body and not render_only and mode=="move" else .055
 		var shade := Vector2(maxf(2.0,bounds.size.x*.36),maxf(1.5,bounds.size.y*.13))
 		var contact := bounds.get_center()+Vector2(1.5,bounds.size.y*.16)
