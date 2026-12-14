@@ -71,7 +71,7 @@ func configure(value: Control, record: Dictionary) -> void:
         points -= 1
         recipient.add_theme_font_size_override("font_size", points)
     recipient.size.y = 47
-    var proof := UI.body(paper, _local(record, "proof"), Rect2(311, 204, 376, 76), 22)
+    var proof := UI.body(paper, _local(record, "proof"), Rect2(311, 197, 383, 84), 22)
     proof.name = "DeliveryNextStep"
     proof.scroll_active = false
     proof.selection_enabled = false
@@ -79,6 +79,9 @@ func configure(value: Control, record: Dictionary) -> void:
     proof.add_theme_font_override("normal_font", _font())
     proof.add_theme_color_override("default_color", INK)
     proof.add_theme_constant_override("line_separation", 2)
+    if event=="radio" and host.preferences.values.language!="en":
+        # Do not break a mixed-script line immediately after Arthur.
+        proof.autowrap_mode=TextServer.AUTOWRAP_ARBITRARY
     _allow_proof_scroll.call_deferred(proof)
 
     if event == "mayor":
@@ -166,7 +169,10 @@ static func _cutout(parent: Control, image: Texture2D, region: Rect2, box: Rect2
 
 func _allow_proof_scroll(proof:RichTextLabel)->void:
     if not is_instance_valid(proof):return
-    if proof.get_content_height() <= proof.size.y:return
+    for pt in [21,20,19]:
+        if proof.get_content_height()<=proof.size.y:return
+        proof.add_theme_font_size_override("normal_font_size",pt)
+    if proof.get_content_height()<=proof.size.y:return
     proof.scroll_active = true
     proof.mouse_filter = MOUSE_FILTER_STOP
     proof.focus_mode = FOCUS_ALL

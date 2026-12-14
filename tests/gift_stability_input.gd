@@ -336,10 +336,11 @@ func gift() -> void:
     if not await open_current():return
     verify(host.modal.answer.positions.toy==[2,1,false],"rearrangement survives leaving the desk")
     var frame := node("Pack_frame")
-    var inscriptions := frame.find_children("*", "Label", true, false).filter(func(label: Label): return label.clip_contents)
-    if verify(inscriptions.size()==1, "the frame has one fitted caption"):
-        var caption := inscriptions[0] as Label
-        verify_print(caption.get_parent(), caption)
+    var photo:=frame.find_child("GlazedPhotograph",true,false) as Control
+    verify(is_instance_valid(photo) and photo.is_visible_in_tree(),"the chosen photograph is under glass")
+    verify(frame.find_children("*","Label",true,false).all(func(line):return line.text not in ["在院子里","在书桌旁","In the garden","By the desk"]),"the frame carries the picture, not the caption")
+    if is_instance_valid(photo):
+        verify(is_equal_approx(photo.size.aspect(),1.5) or absf(photo.size.aspect()-1.5)<.11,"the frame keeps its proportions")
     verify(not node("PackUndo").visible,"reopening never undoes an earlier session")
     check_counter()
     await shot("gift-protected")

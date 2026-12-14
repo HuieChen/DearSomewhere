@@ -89,9 +89,11 @@ func open_leaf(parent_paper,info:Array)->void:
     detail.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
     detail.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
     detail.add_theme_font_override("font",UI.ACTION_FONT)
-    undo=UI.paper_action(self,"",Rect2(1004,757,131,57),leaf.undo_one)
-    reset=UI.paper_action(self,"",Rect2(1148,757,133,57),leaf.reset_leaf)
+    undo=UI.ink_action(self,"",Rect2(1004,757,131,57),leaf.undo_one)
+    reset=UI.ink_action(self,"",Rect2(1148,757,133,57),leaf.reset_leaf)
     guide=UI.paper_action(self,"",Rect2(1294,757,198,57),leaf.help_next,true)
+    guide.pivot_offset=guide.size*.5
+    guide.rotation=-.016
     undo.name="UndoMove"
     reset.name="ReplaceObjects"
     guide.name="Hint"
@@ -163,6 +165,11 @@ func filed()->void:
     done.grab_focus()
 
 func _done_label()->String:
+    match item[0]:
+        "S1":return paper._tr("合上漫画","Close comic")
+        "R1":return paper._tr("收好节目单","Keep programme")
+        "G1":return paper._tr("对照刊印本","Compare in print")
+        "H1":return paper._tr("核对迁出日期","Check move date")
     return paper._tr("放回原件","Put back")
 
 func _return_record()->void:

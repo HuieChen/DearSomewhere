@@ -87,7 +87,17 @@ func _ledger()->void:
     for i in MARKS.size():
         var mid:Vector2=MARKS[i]
         var shade:Color=[Color("4d413a"),Color("33333a"),Color("73503d"),Color("524034"),Color("344345")][(i*13+5)%5]
+        # A paper lip casts a soft shadow on half-hidden strokes. It reacts
+        # to every aperture equally, including all the false starts.
+        var distance:=INF
+        for aperture_no in 4:
+            distance=minf(distance,mid.distance_to(_pos()+_hole(aperture_no)))
+        var fringe:=smoothstep(TOLERANCE,RADIUS,distance)*(1.0-smoothstep(RADIUS,RADIUS+19.0,distance))
+        shade.a*=1.0-.54*fringe
         draw_set_transform(mid,.17*sin(i*23.16+.54))
+        if fringe>.05:
+            for delta in [-1.6,1.6]:
+                ink(Rect2(-21+delta,-20,42,40),INK[i],28+(i*17)%5,Color(shade,.19*fringe))
         if i%6==4 or i%7==1:
             draw_line(Vector2(-14,14),Vector2(16,12),Color("755c4050"),1.7,true)
         ink(Rect2(-21,-20,42,40),INK[i],28+(i*17)%5,shade)
