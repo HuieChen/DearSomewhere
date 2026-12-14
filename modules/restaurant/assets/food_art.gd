@@ -86,13 +86,10 @@ func _draw() -> void :
 		if not thermal.is_empty() and float(thermal.get("liquid_kg",0.0))>0.000001:
 			var initial := maxf(0.000001,float(thermal.initial_kg))
 			var liquid := clampf(float(thermal.liquid_kg)/initial,0.0,1.0)
-			var solid := clampf(1.0-(float(thermal.converted_kg)+float(thermal.evaporated_kg))/initial,0.0,1.0)
-			var pool := PackedVector2Array()
-			for i in 32:
-				var angle := i*TAU/32.0
-				pool.append(Vector2(cos(angle)*(22.0+liquid*19.0),sin(angle)*(9.0+liquid*12.0)+13.0))
-			draw_colored_polygon(pool,base.lightened(0.06))
-			draw_arc(Vector2(2,11),12.0+liquid*12.0,0.3,2.3,18,base.lightened(0.24),1.8,true)
+			var loss := float(thermal.evaporated_kg)+float(thermal.get("released_kg",0.))
+			var solid := clampf(1.0-(float(thermal.converted_kg)+loss)/initial,0.0,1.0)
+			var spread := .35+.16*sqrt(liquid)
+			preload("res://modules/restaurant/assets/ingredient_finish.gd").pool(self,thermal,definition,Vector2(0,rect.size.y*.085*(1.-liquid)),rect.size*spread)
 			if solid<0.025: return
 			rect=Rect2(rect.position*sqrt(solid),rect.size*sqrt(solid))
 		_draw_supported_texture(painted, rect, pressure_ink())

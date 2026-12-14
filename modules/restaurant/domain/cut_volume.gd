@@ -19,6 +19,13 @@ static func profile(definition:Dictionary)->Dictionary:
     elif family=="protein":result={"depth":.12,"flesh":Color("d9a497"),"inner":Color("edd0ae"),"feature":"fibres"}
     elif family in ["gel","fat"]:result={"depth":.18,"flesh":Color("e7dbb5"),"inner":Color("f1e7c8"),"feature":"plain"}
     result["roundness"] = .12 if family in ["gel","fat"] else (.25 if family=="protein" else .5)
+    var variety := preload("res://modules/restaurant/domain/ingredient_behavior.gd").for_id(id)
+    if not variety.is_empty():
+        result.merge(variety,true)
+        if id=="egg":result.inner=Color("f5b34a")
+        elif id=="century_egg":result.inner=Color("394339")
+        elif id=="carrot":result.inner=Color("f3a749")
+        else:result.inner=variety.flesh.lightened(.28)
     result["sample_row"] = .32 if id=="tomato" else .5
     return result
 

@@ -637,12 +637,12 @@ func _draw() -> void:
 	if _wet>0.0:
 		var broth: Color = game.world.pan.medium.appearance(game.world.pan.water_ml)
 		broth.a = clampf(broth.a*(.62+.26*sqrt(_wet)),.15,.8)
-		var radius := lerpf(257,346,sqrt(_wet))
+		var radius := _pool_radius()
 		draw_circle(CENTER,radius,broth,true,-1,true)
-		draw_arc(CENTER,radius-3,3.43,4.92,48,Color(1,.96,.77,.4),4,true)
+		if radius>5: draw_arc(CENTER,radius-3,3.43,4.92,48,Color(1,.96,.77,.4),4,true)
 		for i in 4:
 			var start := i*1.57+_time*.26
-			draw_arc(CENTER,radius-12-i*5-sin(_time*3+i)*5,start,start+.58,18,Color(1,1,.9,.09+.21*_splash),3,true)
+			if radius>33: draw_arc(CENTER,radius-12-i*5-sin(_time*3+i)*5,start,start+.58,18,Color(1,1,.9,.09+.21*_splash),3,true)
 	_draw_oil()
 	if game.world.pan.water_ml < 12.0:
 		for record in pieces.values():
@@ -665,17 +665,21 @@ func _draw() -> void:
 		draw_colored_polygon(outline,Color(.07,.04,.02,.13))
 	draw_set_transform(Vector2.ZERO)
 
+func _pool_radius() -> float:
+	# A teaspoon of moisture collects at the bottom before covering the pan.
+	return lerpf(257,346,sqrt(_wet))*sqrt(clampf(_wet/.24,0.0,1.0))
+
 func _paint_surface() -> void:
 	# A shallow wash over the submerged part joins the food to the liquid.
 	# Its strength follows the quantity left, including after ladling.
 	if _wet>0:
 		var tint: Color = game.world.pan.medium.appearance(game.world.pan.water_ml)
 		tint.a = .14*sqrt(_wet)
-		_top.draw_circle(CENTER,lerpf(257,346,sqrt(_wet)),tint,true,-1,true)
+		_top.draw_circle(CENTER,_pool_radius(),tint,true,-1,true)
 	if _wet>0 and _steam>0:
 		for i in int(44*_steam):
 			var phase := fposmod(_time*(.8+i%4*.13)+i*.31,1.0)
-			var at := CENTER+Vector2.from_angle(i*2.39996)*(94+i%9*20)
+			var at := CENTER+Vector2.from_angle(i*2.39996)*minf(_pool_radius()*.83,94+i%9*20)
 			_top.draw_arc(at,1+phase*(5+i%5),.1,5.4,14,Color(1,1,.88,(1.0-phase)*.7),1.9,true)
 	if _steam>.01:
 		for i in 7:
