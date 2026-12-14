@@ -30,6 +30,14 @@ func sea_player(road:Control)->AudioStreamPlayer:
  for source:Dictionary in road.field_sound.sources:
   if source.id=="sea":return source.player
  return null
+# The standalone fixture bypasses the production host's audio shutdown.
+# Observe the mixer's actual playback objects without retaining them.
+var voices:Array[WeakRef]=[]
+func watch_audio(road:Control)->void:
+ for source:Dictionary in road.field_sound.sources:
+  var player:AudioStreamPlayer=source.player
+  if player.has_stream_playback():voices.append(weakref(player.get_stream_playback()))
+
 func run():
  if out.is_empty():quit(2);return
  DirAccess.make_dir_recursive_absolute(out)
@@ -50,7 +58,9 @@ func run():
   if family=="community":
    first_mask=weakref(cache_texture)
    first_patch=weakref(a.fountain_background.period_textures[0])
-  var original:=Image.load_from_file("res://assets/authoring/street_motion_masks_20261103/%s_foliage_clearance.png"%family)
+  var original:=Image.new()
+  var mask_bytes:=FileAccess.get_file_as_bytes("res://assets/authoring/street_motion_masks_20261103/%s_foliage_clearance.png"%family)
+  check(original.load_png_from_buffer(mask_bytes)==OK,family+" original mask decodes")
   check(cache_texture.get_image().get_data()==original.get_data(),family+" cached mask preserves original bytes")
   var samples:Array[Vector3]=[Vector3(720,1.25,.34),Vector3(1120,5.5,.68),Vector3(1200,2.0,0)]
   var expected:Array[Image]=[]
@@ -58,6 +68,7 @@ func run():
    a.set_time_of_day(s.x);a.set_weather_time(s.y);a.set_fountain_time(s.z);expected.append(await capture(view))
   var previous_sea:=sea_player(a)
   check(is_instance_valid(previous_sea) and previous_sea.stream==recording,family+" plays the prepared recording")
+  watch_audio(a)
   view.remove_child(a)
   var b=make_road(family,view)
   var next_sea:=sea_player(b)
@@ -80,11 +91,16 @@ func run():
    if i==0:actual.save_png(out+family+".png")
   check(Cache._families.size()<=2,"Only two street families retained after "+family)
   observed[family]={"cold_ms":a.get_meta("ready_ms"),"repeat_ms":b.get_meta("ready_ms")}
+  watch_audio(b)
   view.remove_child(b);a.free();b.free();cache_texture=null;original=null;expected.clear()
   await process_frame
  check(first_mask!=null and first_mask.get_ref()==null,"Evicted family's masks release after its last road closes")
  check(first_patch!=null and first_patch.get_ref()==null,"Evicted family's runtime patch releases after its last road closes")
  view.queue_free();await process_frame
+ var deadline:=Time.get_ticks_msec()+1800
+ var alive:=func(ref:WeakRef)->bool:return ref.get_ref()!=null
+ while voices.any(alive) and Time.get_ticks_msec()<deadline:await process_frame
+ check(not voices.is_empty() and not voices.any(alive),"Street playback retired after removing all eight roads")
  FileAccess.open(out+"receipt.json",FileAccess.WRITE).store_string(JSON.stringify({"checks":checks,"failures":failures,"observed_entry_ms":observed,"method":"Actual Road repeated entry; source-mask byte identity, three framebuffer phases, shared immutable textures and two-family lifetime. Timings describe this QA process, not promised FPS."},"  "))
  print("STREET_ASSET_REUSE ",checks," checks / ",failures.size()," failures")
  quit(0 if failures.is_empty() else 1)

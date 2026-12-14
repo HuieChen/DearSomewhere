@@ -64,7 +64,7 @@ class Decode:
 		path=file
 		job=WorkerThreadPool.add_task(read_image)
 	func read_image()->void:
-		image=Image.load_from_file(path)
+		image=preload("res://scripts/rebuild/raw_art.gd").read(path)
 		image.generate_mipmaps()
 	func finish()->Image:
 		WorkerThreadPool.wait_for_task_completion(job)
@@ -136,7 +136,7 @@ func build(entry:Dictionary)->void:
 			image=incoming_chart.finish()
 			incoming_chart=null
 		else:
-			image=Image.load_from_file(path)
+			image=preload("res://scripts/rebuild/raw_art.gd").read(path)
 			image.generate_mipmaps()
 		var texture:=ImageTexture.create_from_image(image)
 		var aim:=heading(i)
