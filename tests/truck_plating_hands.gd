@@ -60,6 +60,10 @@ func run() -> void:
 	var sauce := "mustard" if english else "ketchup"
 	if not require(w.spawn_ingredient(game._definition(sauce)),"take bottle"): finish(); return
 	var bottle: RigidBody2D = w._held
+	if english:
+		for spice: String in ["salt","oil","mustard"]:
+			var translated: String = game._word("调料已拿到锅边。"+w.ingredient_operation_hint(game._definition(spice)))
+			check((translated.to_ascii_buffer().get_string_from_ascii()==translated and translated.contains("Esc")),"English bottle hint "+spice)
 	w.drop_held(false,false)
 	game._show_plating()
 	await pause(.38)
@@ -77,9 +81,50 @@ func run() -> void:
 	finish()
 
 func move_food_on_plate() -> bool:
+	var initial: Dictionary = {}
+	var plate = game._plating_canvas
+	for id in plate._visuals:
+		initial[id] = plate._visuals[id].art.position
 	await exercise_plate()
-	if not game.modal.visible: return false
-	return await super.move_food_on_plate()
+	if not game.modal.visible or not await super.move_food_on_plate(): return false
+	# The edge gesture deliberately stacks pieces. Pick them apart again
+	# by the exposed paint before handing the plate to the guest.
+	await capture_pan("rim-drag")
+	var projection: Transform2D = plate.get_global_transform_with_canvas()
+	var pieces: Array = plate._visuals.values()
+	pieces.sort_custom(func(a,b):return a.art.get_index()>b.art.get_index())
+	for item in pieces:
+		var delta: Vector2 = initial[item.body.get_instance_id()]-item.art.position
+		if delta.length()<=4:continue
+		var grasp := _reachable_face(item,plate)
+		if not require(grasp.is_finite(),"visible handle remains after a deliberate stack"):return false
+		await pointer(kitchen_view,projection*grasp,"down")
+		if not require(plate.dragging and plate.selected==item.body,"grip one piece after overlap"):return false
+		await pointer(kitchen_view,projection*(grasp+delta),"move")
+		await pointer(kitchen_view,projection*(grasp+delta),"up")
+		await pause(.12)
+		check(item.art.position.distance_to(initial[item.body.get_instance_id()])<2,"hand returns the piece before service")
+	return true
+
+func _reachable_face(item: Dictionary, plate: Control) -> Vector2:
+	var vertices: PackedVector2Array = item.art.transform*item.outline
+	var area := Rect2(vertices[0],Vector2.ZERO)
+	for p in vertices:area=area.expand(p)
+	for y in range(1,12):
+		for x in range(1,12):
+			var at := area.position+area.size*Vector2(x,y)/12.0
+			if not _ink_at(item,at):continue
+			var clear := true
+			for other in plate._visuals.values():
+				if other.art.get_index()>item.art.get_index() and _ink_at(other,at):
+					clear=false
+					break
+			if clear:return at
+	return Vector2.INF
+
+func _ink_at(item: Dictionary, at: Vector2) -> bool:
+	var art: Node2D = item.body.get_node("FoodArt")
+	return w.food_hit(item.body,w.to_local(art.to_global(item.art.transform.affine_inverse()*at)))
 
 func escape() -> void:
 	for down: bool in [true,false]:

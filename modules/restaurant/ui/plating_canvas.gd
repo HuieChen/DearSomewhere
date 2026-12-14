@@ -109,36 +109,74 @@ func _paint_bounds(record: Dictionary) -> Rect2:
 
 # A cut can have empty space at its pivot. Find a spot for the actual painted
 # part, keeping earlier placements (including the player's own edits) in place.
-func _serving_spot(record: Dictionary, occupied: Array[Rect2], solo: bool) -> Vector2:
+func _serving_spot(record: Dictionary, occupied: Array[Rect2], solids: int) -> Vector2:
 	var well := radius().max(Vector2.ONE)
-	var bounds := _paint_bounds(record)
-	var pivot: Vector2 = record.art.position - bounds.get_center()
+	var start_angle: float = record.art.rotation
+	var best_angle := start_angle
 	var anchor := Vector2.ZERO
-	match occupied.size():
-		0: anchor = Vector2.ZERO if solo else Vector2(-.31,-.18)
-		1: anchor = Vector2(.33,-.14)
-		2: anchor = Vector2(.02,.35)
+	var space := Vector2(2,2)
+	# For a pair, use both tall halves of the oval. For three pieces, leave
+	# the tall left side for the shortest one and stagger the others on the right.
+	if solids == 2:
+		anchor = Vector2(-.46,-.04) if occupied.is_empty() else Vector2(.46,.04)
+		space = Vector2(.82,1.52)
+	elif solids == 3:
+		if occupied.is_empty():
+			anchor = Vector2(-.51,-.02)
+			space = Vector2(.67,1.37)
+		else:
+			anchor = Vector2(.29,-.44) if occupied.size()==1 else Vector2(.27,.44)
+			space = Vector2(1.20,.79)
 	var best: Vector2 = record.art.position
 	var best_cost := INF
-	# Prefer a compact triangle. Sample around the well only if another
-	# serving occupies that spot. A crowded plate may still stack naturally.
-	for i in 25:
-		var aim := anchor
-		if i > 0:
-			var step := i-1
-			aim = Vector2.from_angle(step*TAU/12.0)*(.40 if step < 12 else .69)
-		var spot := _fit_piece(record,center()+aim*well+pivot)
-		var trial := Rect2(spot-pivot-bounds.size*.5,bounds.size)
-		var distance := ((trial.get_center()-center())/well).distance_squared_to(anchor)
-		var overlap := 0.0
-		for other in occupied:
-			overlap += trial.intersection(other).get_area()/maxf(1.0,minf(trial.get_area(),other.get_area()))
-		var cost := distance + 10.0*overlap
-		if cost < best_cost:
-			best = spot
-			best_cost = cost
-		if i == 0 and is_zero_approx(overlap): break
+	# Only turn new arrivals. A crowded plate may still stack naturally.
+	var turns := 12 if solids in [2,3] else 1
+	for index in turns:
+		var turn := (index if index<=6 else index-12)*TAU/12.0
+		record.art.rotation = start_angle + turn
+		var bounds := _paint_bounds(record)
+		var pivot: Vector2 = record.art.position - bounds.get_center()
+		var excess := (bounds.size/well-space).max(Vector2.ZERO)
+		var fit_cost := 1.8*excess.length_squared()+.012*absf(turn)
+		if fit_cost>=best_cost:continue
+		var samples := 8 if turns>1 else 25
+		for i in samples:
+			var aim := anchor
+			if i>0:
+				var step := i-1
+				if turns>1:
+					aim += Vector2.from_angle(step*TAU/7.0)*.21
+				else:
+					aim = Vector2.from_angle(step*TAU/12.0)*(.40 if step<12 else .69)
+			var spot := _fit_piece(record,center()+aim*well+pivot)
+			var trial := Rect2(spot-pivot-bounds.size*.5,bounds.size)
+			var cost := fit_cost + ((trial.get_center()-center())/well).distance_squared_to(anchor)
+			for other in occupied:
+				cost += 10.0*trial.intersection(other).get_area()/maxf(1.0,minf(trial.get_area(),other.get_area()))
+			if cost<best_cost:
+				best = spot
+				best_angle = start_angle+turn
+				best_cost = cost
+			if is_equal_approx(cost,fit_cost): break
+	record.art.rotation = best_angle
+	record.body.rotation = best_angle
 	return best
+
+# A diagonal slice can have most of its lower half on one side of its
+# bounding box. Place its shadow under a cross section of the actual cut.
+func _contact_band(record: Dictionary, bounds: Rect2) -> Rect2:
+	var y := bounds.position.y + bounds.size.y*.66
+	var points: PackedVector2Array = record.art.transform*record.outline
+	var left := bounds.end.x
+	var right := bounds.position.x
+	var a := points[-1]
+	for b in points:
+		if (a.y < y) != (b.y < y):
+			var x := lerpf(a.x,b.x,inverse_lerp(a.y,b.y,y))
+			left = minf(left,x)
+			right = maxf(right,x)
+		a = b
+	return Rect2(left,y,maxf(0,right-left),0)
 
 func _commit_piece_position(record: Dictionary, point: Vector2) -> void:
 	var body: RigidBody2D = record.body
@@ -216,11 +254,16 @@ func _arrange_arrivals(arrivals: Array[RigidBody2D]) -> void:
 		solids += 1
 		if other.body not in arrivals:
 			occupied.append(_paint_bounds(other).grow(clearance))
+	if solids==3 and occupied.is_empty() and arrivals.size()==3:
+		arrivals.sort_custom(func(a,b):
+			var aa := _paint_bounds(_visuals[a.get_instance_id()])
+			var bb := _paint_bounds(_visuals[b.get_instance_id()])
+			return aa.size.length_squared()<bb.size.length_squared())
 	for body in arrivals:
 		var record: Dictionary = _visuals.get(body.get_instance_id(),{})
 		if record.is_empty(): continue
 		if not body.has_meta("liquid_state"):
-			record.art.position = _serving_spot(record,occupied,solids==1)
+			record.art.position = _serving_spot(record,occupied,solids)
 			occupied.append(_paint_bounds(record).grow(clearance))
 		_commit_piece_position(record,record.art.position)
 
@@ -515,13 +558,14 @@ func _draw() -> void :
 		if not is_instance_valid(record.body) or record.body.has_meta("liquid_state"):continue
 		var bounds := _paint_bounds(record)
 		var emphasis := .08 if selected==record.body and not render_only and mode=="move" else .055
-		var shade := Vector2(maxf(2.0,bounds.size.x*.36),maxf(1.5,bounds.size.y*.13))
-		var contact := bounds.get_center()+Vector2(1.5,bounds.size.y*.16)
+		var band := _contact_band(record,bounds)
+		var shade := Vector2(maxf(2.0,band.size.x*.42),maxf(1.5,bounds.size.y*.13))
+		var contact := band.get_center()+Vector2(1.5,1.5)
 		_ellipse(contact,shade*1.16,Color(.25,.16,.09,emphasis*.55))
 		_ellipse(contact,shade,Color(.25,.16,.09,emphasis))
 		if float(presentation.get("broth_ml", 0.0)) <= .001:
 			var margin := (1.0-((contact-center())/radius()).length())*radius().y
-			var spread := minf(margin, bounds.size.x*.36)
+			var spread := minf(margin, shade.x)
 			Reactions.draw_food_juices(self,record.body,contact,Vector2(spread,spread*.32))
 
 func _ellipse(at: Vector2, r: Vector2, color: Color) -> void :
