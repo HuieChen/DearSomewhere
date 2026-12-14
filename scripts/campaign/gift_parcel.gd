@@ -96,16 +96,14 @@ static func dog_treat(parent:Control,rect:Rect2,english:bool)->Control:
     # A printed beef motif on a closed packet, never a loose piece of meat.
     var pouch:=Paper.paper_leaf(parent,rect.grow(-1),Color("eaa965"))
     pouch.name="BeefTreats"
+    pouch.accessibility_name="Jerky" if english else "肉干"
     var w:=pouch.size.x
     var h:=pouch.size.y
     swatch(pouch,Rect2(3,3,w-6,h*.09),FRONT)
     swatch(pouch,Rect2(3,h*.86,w-6,h*.09),FRONT)
-    var cut:=Paper.texture(pouch,"",Rect2(w*.24,h*.15,w*.52,h*.39))
+    var cut:=Paper.texture(pouch,"",Rect2(w*.18,h*.21,w*.64,h*.58))
+    cut.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
     cut.texture=preload("res://modules/restaurant/assets/prepared_food/beef.png")
-    var title:=Paper.label(pouch,"Jerky" if english else "肉干",Rect2(2,h*.51,w-4,h*.35),14,Color("5f3426"))
-    title.autowrap_mode=TextServer.AUTOWRAP_OFF
-    title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-    title.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
     return pouch
 
 static func packing_insert(parent: Control, rect: Rect2) -> void:

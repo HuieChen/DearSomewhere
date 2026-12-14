@@ -221,7 +221,7 @@ func application() -> void:
         verify(sample.stretch_mode==TextureRect.STRETCH_KEEP_ASPECT_CENTERED and is_equal_approx(sample.size.aspect(),sample.texture.get_size().aspect()),"full composition with even margins")
     var english:bool=host.preferences.values.language=="en"
     verify(host.campaign.map_letter_note()==("Pack Saturday’s application at the post office." if english else "回邮局，把晓六的求职材料装好。"),"the map names the job and destination")
-    verify(node("PackingHint").text==("Click a piece to pack it." if english else "点一下要装进去的材料。"),"packing prompt just asks to pack the papers")
+    verify(node("PackingHint").text==("Pick a document, then click an empty spot in the box." if english else "选一份材料，再点盒内空位。"),"packing explains both clicks")
     for id:String in ["cv","contact_slip"]:
         var leaf:=node("Pack_"+id).get_node("ApplicationDocument") as Control
         var printed:="Saturday" if english else ("周晓六" if id=="cv" else "晓六")
@@ -235,6 +235,7 @@ func application() -> void:
     await interrupted_pickup("cv",true)
     await try_turns(["cv","attachments","process_template","portfolio"],"application-rotated")
     await click("Pack_cv")
+    verify(("Rotate" if english else "旋转") in node("PackingHint").text,"selected document shows placement and rotation")
     var box:=node("PackingBox")
     var edge:=InputEventMouseMotion.new()
     edge.position=root.get_final_transform()*(box.get_global_rect().end-Vector2(10,10))
@@ -323,6 +324,8 @@ func gift() -> void:
             var paint:=toy.get_pixelv(point)
             verify(paint.a>.97 and paint.r>paint.g+.20,"both knots and the middle are visible inside the crop")
     verify(node("BeefTreats")!=null,"the treat is a closed packet")
+    verify(node("BeefTreats").find_children("*","Label",true,false).is_empty(),"no loose text below the packet")
+    verify(not node("Pack_treat").accessibility_name.is_empty() and not node("BeefTreats").accessibility_name.is_empty(),"packet remains named for keyboard and screen reader users")
     await interrupted_pickup("knot",true)
     await interrupted_pickup("treat")
     await try_turns(["bone","frame","knot","treat"],"gift-rotated")
@@ -387,6 +390,7 @@ func gift() -> void:
     verify(j.token()=="dog_gift:3","a supported frame advances to the sealing sequence")
     verify_carton()
     verify(node("Packed_knot")!=null and node("Packed_treat")!=null and node("GiftTissue")!=null,"same five gifts and spacers before sealing")
+    verify(node("Packed_treat").find_children("*","Label",true,false).is_empty(),"the sealed packet has no floating caption")
     await shot("gift-lid")
     await do_sealing_action()
     await do_sealing_action()

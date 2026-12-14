@@ -211,7 +211,7 @@ func act(key:String,at:Vector2,drag:bool)->void:
         _place(MARKS[int(key.substr(4))]-_hole(0))
     elif key=="card":
         d.selected=true
-        note(tr2("点簿上的一笔，让最左边的孔落在那儿。","Choose an entry to put under the leftmost hole."))
+        note(tr2("点簿上的字母，最左边的孔会对准它。","Tap a letter to line up the leftmost hole."))
     elif key=="turn":
         var here:=_pos()
         d.reverse=not d.get("reverse",false)
@@ -243,21 +243,21 @@ func act(key:String,at:Vector2,drag:bool)->void:
         else:
             d.mail=false
             d.mail_route_verified=true
-            solve(tr2("转递 47 已查到。还要核对迁出日期。","Record 47 found. Check the move date next."))
+            solve(tr2("OLD PIER · 47 号格","OLD PIER · Tray 47"))
 
 func prompt()->String:
-    if _aligned() and not _ready_word():return tr2("四个孔都对上了。从左往右读，接在 OLD 后面，点索引里对应的一行。","All four letters fit. Read left to right, add them after OLD and pick the matching index entry.")
-    if not _ready_word():return tr2("退件上只剩 OLD。让黄纸的四个孔各露出一个完整的字，沿纸从左往右读。","Only OLD remains. Move the yellow paper until each hole frames a whole letter. Read left to right.")
-    if int(d.get("row",-1)) in [0,2,3]:return tr2("这一行和退件上的字母不同。保留抄好的字，换一行试试。","That line differs from the return. Keep the copied letters and try another entry.")
-    if int(d.get("row",-1))!=1:return tr2("把抄下的四个字母和 OLD 拼起来，在索引里核对。","Add the four letters to OLD and check the index.")
-    return tr2("把退件放进对应编号的格口。","Put the return in the numbered tray shown in the index.")
+    if _aligned() and not _ready_word():return tr2("从左往右读这四个字母，去索引里找地名。","Read left to right. Which name in the index fits?")
+    if not _ready_word():return tr2("挪动黄纸，让每个孔都露出一个完整的字母。","Move the yellow sheet to frame one letter in each hole.")
+    if int(d.get("row",-1)) in [0,2,3]:return tr2("这一行的拼法不同，换一行。","The spelling differs from the return.")
+    if int(d.get("row",-1))!=1:return tr2("接在 OLD 后面，查查索引。","Add the letters to OLD and check the index.")
+    return tr2("把退件放进同号的格口。","Put the return in the matching tray.")
 
 func hints()->Array:
     if _aligned() and not _ready_word():
-        return [tr2("别再挪黄纸了。四个孔里的字就是地名的后半截。","Leave the paper there. The holes show the second half of the name."),tr2("点「抄写」记在退件上，也可以直接在索引里点地名。","Use Copy to write on the return or select the name directly in the index."),tr2("四个孔读作 PIER。在索引里找 OLD PIER。","The holes read PIER. Find OLD PIER in the index.")]
-    if not _ready_word():return [tr2("先找索引里几个地名共有的开头。","Which part of the four names is still on the envelope?"),tr2("分别试试 M、P、F、H 作首字母。另三个孔也得对上。","Try M, P, F or H on the left. Check the other three holes, too."),tr2("让第二个孔低于第一个，再找簿子左半边的 P。","Keep the second hole lower than the first. Try a P on the left of the page.")]
+        return [tr2("四个孔里的字母就接在 OLD 后面。","The letters in the holes go after OLD."),tr2("点「抄写」记在退件上，也可以直接在索引里点地名。","Use Copy to write on the return or select the name directly in the index."),tr2("四个孔读作 PIER。在索引里找 OLD PIER。","The holes read PIER. Find OLD PIER in the index.")]
+    if not _ready_word():return [tr2("左边第一个孔对着地名的首字母。","The leftmost hole frames the first letter after OLD."),tr2("试试 M、P、F、H。四个孔都要对准。","Try M, P, F or H. Check all four holes."),tr2("把最左孔对准簿子左半边的 P。其余三孔若偏了，翻面再对准这个 P。","Line up the leftmost hole with the P on the left. If the others miss, turn over and try that P again.")]
     if int(d.get("row",-1))!=1:
-        return [tr2("原信上的 OLD 还读得清。","OLD is still legible on the return."),tr2("对照索引左栏。","Compare the left column."),tr2("在索引里点 OLD PIER。","Select OLD PIER in the index.")]
+        return [tr2("索引里有四个 OLD，只有一个后半截也对得上。","All four start with OLD. Only one ending fits."),tr2("对照索引左栏。","Compare the left column."),tr2("在索引里点 OLD PIER。","Select OLD PIER in the index.")]
     return [tr2("旧线名旁还有一串数字。","There’s a number beside the route."),tr2("格口和索引用同一套编号。","Match the tray number to that line."),tr2("拿起退件，放进 47 号格口。","Put the return in tray 47.")]
 
 func assist()->void:
