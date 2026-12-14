@@ -527,7 +527,16 @@ func board_meal(view:Control,day:int) -> void:
 	var work:=float(batch[0].get_meta("thermal",{}).get("stir_work",0.0))
 	await swipe(view,[pan.PARK,Vector2(483,420),target-Vector2(54,0),target,target+Vector2(46,0),target+Vector2(50,0)])
 	verify(float(batch[0].get_meta("thermal",{}).get("stir_work",0.0))>work,"parked spatula stirs by physical contact")
-	await create_timer(.62).timeout
+	# Capture the lift away from food as well as the settled tool. Nothing
+	# in this visible arc should be able to register another stroke.
+	var after_sweep:=float(batch[0].get_meta("thermal").stir_work)
+	if day==1 or day==3:
+		await create_timer(.15).timeout
+		await snap("withdraw")
+		await create_timer(.47).timeout
+	else: await create_timer(.62).timeout
+	verify(is_equal_approx(after_sweep,float(batch[0].get_meta("thermal").stir_work)),"return arc never stirs")
+	verify(pan._painted_head.distance_to(pan.PARK)<.1,"turner rests on cloth after full drag")
 	for part in batch: verify(w.pan.contains_food(part),"stir stays in pan")
 	await check_flick(view,day)
 	verify(w.pan.rigid.position.distance_to(pan_at)<6.0,"no counter drift")
