@@ -1488,7 +1488,7 @@ func _take_ingredient(entry: Dictionary, press_position := Vector2.INF, source_v
 		if is_instance_valid(storage_display):
 			storage_display.reveal_ingredient(id)
 			storage_display.set_available(id, false)
-		var to_board := _board_stock and world.get_dispense_mode(entry).is_empty()
+		var to_board:bool = _board_stock and world.get_dispense_mode(entry).is_empty()
 		_close_modal()
 		if to_board:
 			var rect:Rect2 = world.cutting_board.rect()
