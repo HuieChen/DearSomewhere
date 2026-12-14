@@ -106,9 +106,8 @@ var _held_proxy_source: Node2D
 var storage_pickup_view: Dictionary = {}
 var _storage_lift_time := 0.0
 
-func start_storage_lift(view: Dictionary) -> void:
+func fit_stock_ingredient(view: Dictionary) -> void:
 	if view.is_empty() or not is_instance_valid(_held): return
-	storage_pickup_view = view.duplicate()
 	var pose: Transform2D = view.transform
 	var size_at_pickup := (_foods.get_global_transform_with_canvas().affine_inverse() * pose).get_scale().abs()
 	var definition: Dictionary = _held.get_meta("definition")
@@ -131,6 +130,11 @@ func start_storage_lift(view: Dictionary) -> void:
 		_held.get_node("CollisionShape2D").shape = shape
 		_held.set_meta("fragment_polygon", fitted)
 	if is_instance_valid(_held_proxy): _held_proxy.set("definition", definition)
+
+func start_storage_lift(view: Dictionary) -> void:
+	if view.is_empty() or not is_instance_valid(_held): return
+	storage_pickup_view = view.duplicate()
+	fit_stock_ingredient(view)
 	if view.get("align_grip", false):
 		# A shelf in the room view and the workstation share viewport coordinates.
 		# Start the body and its visible lift at the same item, even after a return.
@@ -517,6 +521,12 @@ func _apply_carry_grip(hand: RefCounted, body: RigidBody2D, dt: float, landing: 
 	if not body.get_meta("is_container",false):
 		var target_local: Vector2 = pan.local_point(to_local(requested))
 		var body_local: Vector2 = pan.local_point(body.position)
+		# On the way back to the board, a direct diagonal pulls the ingredient
+		# against the inside of the pan. Clear the rim with the physical grip
+		# before crossing to the left. Keep the original click as the drop target.
+		if backdrop_context.get("food_truck",false) and pan.on_stove() and not lid.covered and _stations.chop.has_point(to_local(requested)) and body_local.x > 662.0 and body_local.x < 945.0 and body_local.y < 620.0:
+			var lift_at := clampf(body_local.x, 750.0, 870.0) if body_local.y > 501.0 and body_local.x > 696.0 else 600.0
+			hand.target = to_global(pan.point(Vector2(lift_at,475.0))) + hand.local_anchor.rotated(body.rotation)
 		# The visible near half of the bowl is a valid drop target too. First
 		# lift above the wall, then cross at that height, then lower the food.
 		# A diagonal chase toward the near rim used to shove the whole pan.

@@ -1485,6 +1485,9 @@ func _take_ingredient(entry: Dictionary, press_position := Vector2.INF, source_v
 	else:
 		success = world.spawn_ingredient(entry)
 	if success:
+		if source_view.is_empty() and is_instance_valid(truck_room) and truck_room.buttons.has(id):
+			if truck_room.buttons[id].get_parent() == truck_room.fridge and world.get_dispense_mode(entry).is_empty():
+				world.fit_stock_ingredient(truck_room.stock_paint(id))
 		if not source_view.has("shelf_texture") and is_instance_valid(truck_room) and truck_room.visible:
 			truck_room.reveal()
 			hud.show()

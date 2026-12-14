@@ -71,7 +71,7 @@ static func support_rect(id: String) -> Rect2:
 const CONTAINER_SCALES := {"oil":1.55, "pepper":1.13, "salt":0.68, "sugar":0.63, "soy_sauce":0.78,
 	"ketchup":0.88, "mayonnaise":0.97, "mustard":0.90, "chili_sauce":0.90, "vinegar":0.92}
 const LONGEST_SIDE_PX := {
-	"carrot":84.0, "cucumber":99.0, "zucchini":99.0, "corn":92.0,
+	"tomato":76.0, "carrot":84.0, "cucumber":99.0, "zucchini":99.0, "corn":92.0,
 	"eggplant":88.0, "banana":88.0, "noodles":78.0,
 	"cabbage":94.0, "lettuce":86.0, "pumpkin":108.0,
 	"watermelon":116.0, "durian":115.0,

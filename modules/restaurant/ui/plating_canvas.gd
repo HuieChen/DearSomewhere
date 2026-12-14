@@ -10,6 +10,10 @@ const POINTS_PER_STROKE := 24
 const PLATE_WORLD_RADII := Vector2(100, 20)
 const PLATE_RIM := .96
 const CERAMIC_WELL := Vector2(.45,.425)
+# The serving dish is smaller than the skillet. Use the same camera ratio
+# for whole food, every surviving cut and the photograph, at any resolution.
+const PanGeometry := preload("res://modules/restaurant/world/pan_geometry.gd")
+const DISH_WIDTH := 2.0 * PanGeometry.PROJECTED_RADIUS.x * .86
 var game: Node
 var render_only: = false
 var mode := "move":
@@ -155,6 +159,18 @@ static func copy_paint(source: Node2D) -> Node2D:
 			art.set(property.name, source.get(property.name))
 	return art
 
+# A long, uncut item needs to fit across the short axis even when it is
+# turned upright. Compute one limit for every orientation, not a live zoom
+# that makes the vegetable pulse as it is turned or dragged to the lip.
+func _paint_zoom(record: Dictionary) -> float:
+	if record.liquid: return 1.25*radius().x/320.0
+	var farthest := 0.0
+	for vertex: Vector2 in record.outline:
+		farthest = maxf(farthest,(vertex*record.source_scale).length())
+	var well := radius()
+	var room := minf(well.x,well.y)*PLATE_RIM
+	return minf(_ceramic_rect().size.x/DISH_WIDTH,room/maxf(1.0,farthest))
+
 func refresh_foods(arrivals: Array[RigidBody2D] = []) -> void:
 	for body in game.world._foods.get_children():
 		if body.is_queued_for_deletion() or not body.get_meta("plated", false) or not body.get_meta("enrolled", false): continue
@@ -168,7 +184,7 @@ func refresh_foods(arrivals: Array[RigidBody2D] = []) -> void:
 			art.z_index = 0 if is_sauce else 1
 			add_child(art)
 			_visuals[id] = {"body": body, "art": art, "outline":_piece_outline(body),
-				"base_scale":source.scale*(1.25 if is_sauce else 2.35)}
+				"source_scale":source.scale, "liquid":is_sauce}
 	for id in _visuals.keys():
 		var record: Dictionary = _visuals[id]
 		if not is_instance_valid(record.body) or not record.body.get_meta("plated", false):
@@ -176,7 +192,7 @@ func refresh_foods(arrivals: Array[RigidBody2D] = []) -> void:
 			_visuals.erase(id)
 		else:
 			var p: Vector2 = (record.body.position - game.world.plate.center) / PLATE_WORLD_RADII
-			record.art.scale = record.base_scale*maxf(radius().x/320.0,.001)
+			record.art.scale = record.source_scale*maxf(_paint_zoom(record),.001)
 			record.art.rotation = record.body.rotation
 			record.art.position = _fit_piece(record,center()+p*radius())
 	if not arrivals.is_empty():

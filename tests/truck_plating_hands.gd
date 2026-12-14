@@ -40,8 +40,13 @@ func run() -> void:
 	game = kitchen_view.kitchen
 	w = game.world
 	pan = w.pan
+	room = game.truck_room
 	await pause(.5)
 	report = {"day":journey.state.day,"en":english,"setup":"two whole foods and one bottle"}
+	if "--portion-size" in OS.get_cmdline_user_args():
+		await board_size()
+		finish()
+		return
 	if "--board-click" in OS.get_cmdline_user_args():
 		await board_click()
 		finish()
@@ -66,7 +71,8 @@ func run() -> void:
 	if not game.modal.visible:
 		game._show_plating()
 		await pause(.4)
-	if await hit_action(kitchen_view,"成品淋酱"):
+	var condiment := "盘面调味" if game.modal_body.find_child("PlateSeasoningRack",true,false) else "成品淋酱"
+	if await hit_action(kitchen_view,condiment):
 		await exercise_bottle(bottle)
 	finish()
 
@@ -303,3 +309,89 @@ func capture_pan(filename: String) -> void:
 	elif filename=="plate-start":
 		for record in game._plating_canvas._visuals.values():
 			_measure_food(filename,record.body,record.art,game._plating_canvas._ceramic_rect().size.x)
+
+# A focused comparison of the same physical food, without serving it raw.
+func board_size() -> void:
+	var id: String = ["carrot","tomato","potato","onion","mushroom"][variant_id%5]
+	report.setup = "ingredient continuity"
+	report.ingredient = id
+	var board = game.board_closeup
+	await press_control(kitchen_view,game.hud.get_node("LookAtBoard"))
+	await pause(.3)
+	await press_control(kitchen_view,board.get_node("BoardStock"))
+	await pause(.3)
+	var slot: Button = game._pantry_grid.get_node_or_null("Pantry_"+id)
+	if not require(game.modal.visible and is_instance_valid(slot),"stocked board item "+id):return
+	slot.get_parent().get_parent().ensure_control_visible(slot)
+	await pause(.12)
+	await press_control(kitchen_view,slot)
+	await pause(.6)
+	if not require(board.visible and board.faces.size()==1,"board holds one real item"):return
+	var entry_face: Dictionary = board.faces.values()[0]
+	var whole: RigidBody2D = entry_face.body
+	_measure_food("board-lens",whole,entry_face.art,w.cutting_board.rect().size.x*board.ZOOM)
+	_measure_food("board-world",whole,whole.get_node("FoodArt"),w.cutting_board.rect().size.x)
+	var portion: Dictionary = report.portions["board-lens"][str(whole.get_instance_id())]
+	var shared: Dictionary = report.portions["board-world"][str(whole.get_instance_id())]
+	check(absf(portion.ratio-shared.ratio)<.001,"the board and its lens agree")
+	if room.buttons.has(id):
+		var texture_size: Vector2 = room.buttons[id].moving_art.size
+		var world_paint: Vector2 = whole.get_node("FoodArt").scale*FoodSurface.Sprites.fit(room.buttons[id].art,Vector2.ZERO,Vector2(78,78)).size
+		var drawn: Vector2 = world_paint*w.get_global_transform_with_canvas().get_scale().abs()
+		report.cabinet = [str(texture_size),str(drawn)]
+		check(texture_size.distance_to(drawn)<1,"fridge and board use the same portion of "+id)
+	await capture_pan("board-lens")
+	var location: Vector2 = board.project(whole.position)
+	var mass := whole.mass
+	var uid: String = whole.get_meta("batch_uid")
+	if id!="potato" and variant_id!=5:
+		await pointer(kitchen_view,location-Vector2(0,205),"down")
+		for dy: int in [-102,-33,0,31,122,205]:
+			await pointer(kitchen_view,location+Vector2(0,dy),"move")
+		await pointer(kitchen_view,location+Vector2(0,206),"up")
+		await pause(.55)
+	if not require(board.faces.size()==(1 if id=="potato" or variant_id==5 else 2),"knife splits the actual painted food"):return
+	var total := 0.0
+	for part in board.faces.values():
+		total+=part.body.mass
+		_measure_food("prepared",part.body,part.art,w.cutting_board.rect().size.x*board.ZOOM)
+	check(absf(total-mass)<.00001,"cut preserves mass")
+	await capture_pan("prepared")
+	var batch: Array = game.prep.batches()[uid]
+	await press_control(kitchen_view,board.get_node("AddPrep"))
+	await pause(2.3)
+	if not require(game.pan_closeup.visible and game.pan_closeup.pieces.size()==batch.size(),"board batch reaches the pan"):return
+	await capture_pan("11-near-raw")
+	for body in batch:
+		var key := str(body.get_instance_id())
+		if not require(report.portions["11-near-raw"].has(key),"original piece in pan"):return
+		var in_pan:float = report.portions["11-near-raw"][key].ratio
+		var on_board:float = report.portions.prepared[key].ratio
+		check(absf(in_pan-on_board)<.04,"pan and board project each piece at comparable scale")
+	await press_control(kitchen_view,game.pan_closeup.back)
+	await pause(.4)
+	await tap(w.plate.center)
+	await pause(.38)
+	var all_food: Control = game.modal_body.find_child("PlateAll",true,false)
+	if not require(is_instance_valid(all_food),"plate the same batch"):return
+	await press_control(kitchen_view,all_food)
+	await pause(.26)
+	await capture_pan("plate-start")
+	for body in batch:
+		var key := str(body.get_instance_id())
+		if not require(report.portions["plate-start"].has(key),"same piece served to plate"):return
+		var change:float = report.portions["plate-start"][key].ratio/report.portions["11-near-raw"][key].ratio
+		check(change>(.87 if variant_id==5 else 1.04) and change<1.29,"portion fits the serving dish")
+		if variant_id!=5:continue
+		var canvas = game._plating_canvas
+		var item: Dictionary = canvas._visuals[body.get_instance_id()]
+		var first_scale: Vector2 = item.art.scale
+		var maximum := 0.0
+		for i in 24:
+			canvas.rotate_selected(TAU/24)
+			for tip in item.outline:
+				maximum=maxf(maximum,((item.art.transform*tip-canvas.center())/canvas.radius()).length())
+			check(item.art.scale.is_equal_approx(first_scale),"turning never changes the original size")
+			if i==5:await capture_pan("turned")
+		report.max_rim = maximum
+		check(maximum<.97,"an upright whole carrot clears the painted rim")
