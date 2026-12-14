@@ -105,6 +105,93 @@ func read_foley(direction:String)->void:
 		clip.data=samples
 		verify(clip.save_to_wav(out+"/"+direction+".wav")==OK,"capture "+direction)
 
+func turner_event(view:Control,p:Vector2,kind:String) -> void:
+	var event:InputEventMouse
+	if kind=="move" or kind=="drag":
+		event=InputEventMouseMotion.new()
+	else:
+		var button:=InputEventMouseButton.new()
+		button.button_index=MOUSE_BUTTON_LEFT
+		button.pressed=kind=="down"
+		event=button
+	event.button_mask=MOUSE_BUTTON_MASK_LEFT if kind in ["down","drag"] else 0
+	event.position=view.container.get_global_transform_with_canvas()*view.viewport.get_final_transform()*p
+	event.global_position=event.position
+	root.push_input(event,true)
+
+func towel_input(view:Control,day:int)->void:
+	var lens=view.kitchen.pan_closeup
+	var pan=view.kitchen.world.pan
+	var pan_at:Vector2=pan.rigid.position
+	var rest:Transform2D=lens._rest_pose(0.0)
+	var grip_x:float=[0.0,157.0,208.0,104.0,50.0,185.0][day]
+	var handle:Transform2D=lens.Turner.turner_handle_pose(rest,lens._neck(),lens.PARK_ANGLE,lens.REST_PITCH,lens.REST_ROLL,lens.CAMERA_ELEVATION,lens.REST_SCALE)
+	var grip:Vector2=(rest if grip_x<=lens._neck() else handle)*Vector2(grip_x,0)
+	var park:Vector2=lens.PARK
+	var shoulder:Vector2=rest*Vector2(50,0)
+	var tip:Vector2=handle*Vector2(224,0)
+	verify(lens._painted_head.distance_to(park)<.1,"turner begins on the cloth")
+	for p:Vector2 in [park,shoulder,grip,tip]:
+		verify(lens._tool_hit(p),"metal accepts pickup")
+		for n in ["SeasonFromPan","AddPrep","SwapView"]:
+			verify(not lens.get_node(n).get_rect().has_point(p),"buttons clear towel "+n)
+	turner_event(view,grip+Vector2(72,0),"move")
+	await process_frame
+	verify(not lens._hovered,"cloth beside grip does not hover")
+	var hover_point:Vector2=grip if day%2 else park
+	# Send the motion on a process tick, not from the previous screenshot's
+	# frame_post_draw. Check the painted peak even if a frame takes >100 ms.
+	await process_frame
+	turner_event(view,hover_point,"move")
+	var height:=0.0
+	var heights:=PackedFloat32Array()
+	var end_at:=Time.get_ticks_msec()+550
+	for frame in 36:
+		await RenderingServer.frame_post_draw
+		heights.append(park.y-lens._painted_head.y)
+		height=maxf(height,heights[-1])
+		if height>14 or Time.get_ticks_msec()>=end_at: break
+	print("HOVER_FRAMES ",day," ",heights," active=",lens._hovered)
+	verify(lens._hovered and height>14,"hover gives one upward pulse")
+	# Read the outer viewport after its subviewport has been composited.
+	await snap("hover")
+	for i in 3:
+		turner_event(view,hover_point+Vector2(i,0),"move")
+		await process_frame
+	await create_timer(.29).timeout
+	await RenderingServer.frame_post_draw
+	var settle:float=park.y-lens._painted_head.y
+	verify(absf(settle-6)<.2 and height>settle,"hover settles under a steady pointer")
+	if day==2 or day==4:
+		turner_event(view,grip+Vector2(96,0),"move")
+		await create_timer(.17).timeout
+		verify(not lens._hovered and lens._painted_head.distance_to(park)<.1,"mouse out rests on cloth")
+	turner_event(view,grip,"down")
+	await create_timer(.17).timeout
+	verify(lens._lifting and not lens._turner_on_pan(),"handle lifts without stirring")
+	var pose:Transform2D=lens.Turner.turner_projection(lens._carry_angle,lens._carry_pitch,lens._carry_roll,lens.CAMERA_ELEVATION,lens._carry_scale)
+	var raised:Vector2=lens.Turner.metal_point(Vector2(grip_x,0),lens._neck(),lens._carry_angle,lens._carry_pitch,lens._carry_roll,lens.CAMERA_ELEVATION,lens._carry_scale)
+	verify((lens._painted_head+raised).distance_to(grip)<24.0,"hand stays on the selected grip")
+	verify(lens._painted_head.distance_to(park)<30,"grabbing the raised handle does not pull the blade down")
+	for corner in [Vector2(-40,-31.5),Vector2(-40,31.5),Vector2(40,-31.5),Vector2(40,31.5)]:
+		verify(not lens.back.get_rect().has_point(lens._painted_head+pose*corner),"raised blade clears Back")
+	await snap("lift")
+	turner_event(view,Vector2(344,439),"drag")
+	await create_timer(.12).timeout
+	verify(lens._lifting and not lens._turner_on_pan(),"blade is raised before the rim")
+	await snap("approach")
+	turner_event(view,Vector2(344,439),"up")
+	await create_timer(.36).timeout
+	verify(lens._painted_head.distance_to(park)<.1,"aborted pickup returns to cloth")
+	turner_event(view,lens.CENTER,"down")
+	turner_event(view,lens.CENTER+Vector2(3,2),"drag")
+	await create_timer(.14).timeout
+	verify(not lens._turner_on_pan() and lens._painted_head.distance_to(park)<.1,"tap or wobble cannot summon the turner")
+	turner_event(view,lens.CENTER+Vector2(3,2),"up")
+	await create_timer(.10).timeout
+	verify(lens._painted_head.distance_to(park)<.1 and pan.rigid.position.distance_to(pan_at)<2,"tap leaves the stove and turner alone")
+	print("TOWEL ",day," peak=",height," settled=",settle," grip=",grip," tip=",tip)
+
 func season_and_inspect(view:Control,day:int)->void:
 	var game = view.kitchen
 	var w = game.world
@@ -119,6 +206,7 @@ func season_and_inspect(view:Control,day:int)->void:
 	await create_timer(.24).timeout
 	if not verify(lens.visible and not game.session.heating,"visible button opens the actual pan without ignition"):return
 	await snap("inspect")
+	await towel_input(view,day)
 	await click(lens.get_node("SeasonFromPan"),view)
 	await create_timer(.18).timeout
 	if not verify(game.modal.visible and game._modal_kind=="pantry" and not lens.visible and game._pantry_category=="seasoning","season from pan opens real stock"):return
@@ -437,6 +525,7 @@ func board_meal(view:Control,day:int) -> void:
 		return
 	if day==5: verify(game.prep.batches().size()==1,"unchosen food stays")
 	await snap("added")
+	verify(not pan.hint.visible and pan.hint.text.is_empty(),"no stirring prompt or empty paper")
 	for part in batch:
 		verify(is_instance_valid(part) and part.get_meta("enrolled",false) and w.pan.contains_food(part),"same body in pan "+id)
 		verify(game.session.dish.filter(func(d):return d.get("physics_id")==part.get_instance_id()).size()==1,"no duplicate registration")
@@ -452,7 +541,16 @@ func board_meal(view:Control,day:int) -> void:
 	var work:=float(batch[0].get_meta("thermal",{}).get("stir_work",0.0))
 	await swipe(view,[pan.PARK,Vector2(483,420),target-Vector2(54,0),target,target+Vector2(46,0),target+Vector2(50,0)])
 	verify(float(batch[0].get_meta("thermal",{}).get("stir_work",0.0))>work,"parked spatula stirs by physical contact")
-	await create_timer(.62).timeout
+	# Capture the lift away from food as well as the settled tool. Nothing
+	# in this visible arc should be able to register another stroke.
+	var after_sweep:=float(batch[0].get_meta("thermal").stir_work)
+	if day==1 or day==3:
+		await create_timer(.15).timeout
+		await snap("withdraw")
+		await create_timer(.47).timeout
+	else: await create_timer(.62).timeout
+	verify(is_equal_approx(after_sweep,float(batch[0].get_meta("thermal").stir_work)),"return arc never stirs")
+	verify(pan._painted_head.distance_to(pan.PARK)<.1,"turner rests on cloth after full drag")
 	for part in batch: verify(w.pan.contains_food(part),"stir stays in pan")
 	await check_flick(view,day)
 	verify(w.pan.rigid.position.distance_to(pan_at)<6.0,"no counter drift")
