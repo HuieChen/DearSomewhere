@@ -219,22 +219,24 @@ func run()->void:
             board.leave();await create_timer(.24).timeout;await snap("mushroom-normal-view")
             board.enter();await create_timer(.24).timeout
     await blade_end_contact(view,board)
-    await full_board(view,board)
+    await full_board(view,board,["tomato","mushroom","carrot"],"basket-board")
+    await full_board(view,board,["tomato","onion","mushroom","potato","carrot","cucumber"],"full-board")
     await finish()
 
-func full_board(view:Control,board:Control)->void:
+func full_board(view:Control,board:Control,ids:Array,tag:String)->void:
     for body in game.world._foods.get_children():body.queue_free()
     await process_frame;await process_frame
     board.stop_gesture()
-    var ids:=["tomato","onion","mushroom","potato","carrot","cucumber"]
     for id in ids:
         check(game.world.spawn_ingredient(game._definition(id)),"stock "+id)
         if game.truck_room.buttons.has(id):
             game.world.fit_stock_ingredient(game.truck_room.stock_paint(id))
         game.prep.place_held()
     await create_timer(.65).timeout
-    await snap("full-board")
-    check(board.faces.size()==ids.size(),"all six ingredients visible")
+    await snap(tag)
+    print("BOARD_LOAD ",tag," scale ",board._zoom)
+    if ids.size()==3:check(board._zoom>3.08,"larger food with a full basket")
+    check(board.faces.size()==ids.size(),"all selected ingredients visible "+tag)
     var bounds:Array[Rect2]=[]
     var positions:Dictionary={}
     var target:=Vector2.ZERO
@@ -258,8 +260,8 @@ func full_board(view:Control,board:Control)->void:
         var id:String=face.body.get_meta("id")
         if id=="tomato" and face.body.get_meta("cut",false):pieces+=1
         elif id!="tomato":check(face.art.position.distance_to(positions[id])<1,"neighbour remains still "+id)
-    check(pieces==2 and board.faces.size()==7,"only the touched tomato was cut")
-    await snap("full-board-cut")
+    check(pieces==2 and board.faces.size()==ids.size()+1,"only the touched tomato was cut")
+    await snap(tag+"-cut")
 
 func blade_end_contact(view:Control,board:Control)->void:
     for body in game.world._foods.get_children():body.queue_free()

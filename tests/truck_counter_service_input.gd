@@ -399,10 +399,18 @@ func visit(day:int,place:String,minute:int)->void:
 	var uid:String=food.get_meta("batch_uid")
 	var n:=1
 	if day!=3:
+		# Cross the actual visible vegetable, including the tallest leaf tips.
+		var top:=c.y-191
+		var bottom:=c.y+191
+		for point in board.faces[food.get_instance_id()].outline:
+			top=minf(top,point.y-18)
+			bottom=maxf(bottom,point.y+18)
+		var above:=Vector2(c.x,top)
+		var below:=Vector2(c.x,bottom)
 		var bare_count:int=board.faces.size()
 		var bare_sound:Dictionary=w.audio.last_cut_profile.duplicate(true)
 		await click_at(c,view)
-		await board_swipe(view,[c+Vector2(0,-191),c+Vector2(0,191)])
+		await board_swipe(view,[above,below])
 		await create_timer(.12).timeout
 		verify(board.faces.size()==bare_count and not board._armed and w.audio.last_cut_profile==bare_sound,"empty hands never slice or invent a knife")
 		await click_at(board.handle_point(),view)
@@ -413,11 +421,11 @@ func visit(day:int,place:String,minute:int)->void:
 		food_mix.clear_buffer()
 		if day in [1,2] and "--press-board" in OS.get_cmdline_user_args():
 			await click_at(c,view)
-		elif day==4: await board_swipe(view,[c+Vector2(0,-191),c+Vector2(0,191)])
+		elif day==4: await board_swipe(view,[above,below])
 		elif day==2:
 			await put_down_knife(view,c)
 			await drag_parked_knife(view,board,c)
-		else: await board_swipe(view,[c+Vector2(0,-191),c+Vector2(0,-76),c,c+Vector2(0,191)])
+		else: await board_swipe(view,[above,c+Vector2(0,-76),c,below])
 		n=2
 		await create_timer(.52).timeout
 		await snap("cut")

@@ -188,7 +188,7 @@ func _frame_food() -> void:
 	for i in columns.size():
 		var height := _column_size(columns[i],boxes).y*_zoom
 		var space := minf(88,(BOARD_AREA.size.y-height)/columns[i].size())
-		var y := CENTER.y-(height+space*(columns[i].size()-1))*.5
+		var y:float = CENTER.y-(height+space*(columns[i].size()-1))*.5
 		for key in columns[i]:
 			var box:Rect2 = boxes[key]
 			var at := Vector2(x+widths[i]*.5,y+box.size.y*_zoom*.5)
