@@ -1452,12 +1452,36 @@ func _handle_first_sheet(handling:String)->void:
     sheet.focus_mode=Control.FOCUS_ALL
     sheet.accessibility_name=caption
 
+# The slip and the paper both follow the last saved gesture. Reading the
+# slip must not rewrite legacy answers or mark the item as dispatched.
+static func sequence_actions(token:String, page:Dictionary, saved:Dictionary)->Array:
+    var actions:Array=saved.get("actions",[])
+    if token=="portfolio:2":
+        # Older saves counted a redundant fold and insertion before sealing.
+        return actions.filter(func(action:String): return action in page.actions)
+    return actions
+
+static func sequence_caption(token:String, page:Dictionary, count:int, english:bool)->String:
+    if count < page.actions.size():
+        var labels:Array=page.get("actions_en" if english else "actions_zh",page.actions)
+        return str(labels[count])
+    match str(page.get("outbox_item","")):
+        "parcel","application_parcel":
+            return "Use the Outgoing parcels tray" if english else "放进待运包裹区"
+        "":
+            if token=="somewhere:1":return "Post your letter" if english else "投进发信格"
+            return "File the mail" if english else "收好邮件"
+        _:
+            return "Drop it in “Outgoing mail”" if english else "投进发信格"
+
 func _sequence() -> void:
-    var actions: Array = answer.get("actions", [])
-    if expected_token == "portfolio:2":
-        # Older saves included a redundant fold and insertion before sealing.
-        actions = actions.filter(func(action: String): return action in step.actions)
-        answer.actions = actions
+    # The usual counter ink is cream on wood. This notice has its own paper.
+    notice.add_theme_stylebox_override("normal",UI.label_stock(Color("f4e9d4"),Vector2(16,5)))
+    notice.add_theme_color_override("font_color",Color("843f39"))
+    notice.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+    notice.visible=not notice.text.is_empty()
+    var actions:=sequence_actions(expected_token,step,answer)
+    if expected_token=="portfolio:2":answer.actions=actions
     if event_id=="cover_letter" and preview_cover:
         _cover_draft(false)
         return
@@ -1475,10 +1499,7 @@ func _sequence() -> void:
     var hand := LetterHandling.new()
     hand.name = "LetterHandling"
     UI.place(hand,area,Rect2(Vector2.ZERO,area.size))
-    var caption: String = _tr("投进发信格","Slide into the outgoing slot") if count == total else str(_labels("actions")[count])
-    if outgoing and outbox_item in ["parcel","application_parcel"]:
-        caption = _tr("把包裹放进待运托盘","Set the parcel in the dispatch tray")
-    if last_letter and count == 3: caption = _tr("写上收件人","Write the address")
+    var caption:=sequence_caption(expected_token,step,count,controller.host.preferences.values.language=="en")
     if event_id=="solmere":
         var public_letter:Dictionary = controller.journey.event("solmere").steps[0]
         var leaves:Array = public_letter.letter_pages_en if controller.host.preferences.values.language=="en" else public_letter.letter_pages
@@ -1538,7 +1559,8 @@ func revise_letter(hand:LetterHandling)->void:
     if locked or hand.committing or hand.tracking or controller.host.modal!=self:return
     if not controller.journey.revise_unsealed_letter():
         notice.text=controller.localized_error(controller.journey.last_error)
-        notice.add_theme_color_override("font_color",Color("fff0dd"))
+        notice.add_theme_color_override("font_color",Color("843f39"))
+        notice.show()
         return
     locked=true
     sound.play("letter_return")
@@ -3226,12 +3248,16 @@ func _persist()->bool:
         if expected_token=="somewhere:0":_stop_draft_fade()
         last_save_notice=controller.localized_error(controller.journey.last_error)
         notice.text=last_save_notice
-        if step.kind=="cook":notice.show()
-        notice.add_theme_color_override("font_color",Color("a34c48"))
+        if step.kind in ["cook","sequence"]:notice.show()
+        notice.add_theme_color_override("font_color",Color("843f39") if step.kind=="sequence" else Color("a34c48"))
     elif not last_save_notice.is_empty():
         if notice.text==last_save_notice:notice.text=""
         last_save_notice=""
     if step.kind=="pack":_packing_note()
+    if success and step.kind=="sequence" and not kept_letter:
+        notice.text=""
+        notice.hide()
+        controller._refresh_task_caption()
     return success
 
 func checkpoint_for_quit()->bool:
@@ -3285,7 +3311,7 @@ func _submit()->void:
         error=controller.complete(expected_token,submitted,str(step.place))
     if not error.is_empty():
         if expected_token=="somewhere:0":_stop_draft_fade()
-        if step.kind=="cook":notice.show()
+        if step.kind in ["cook","sequence"]:notice.show()
         if State.DELIVERY_MILESTONES.has(expected_token) and error==controller.journey.last_error:
             notice.text=controller.host._tr("回执没存好，再试一次。","Couldn’t save the receipt. Try again.")
         else:

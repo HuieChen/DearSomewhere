@@ -8,7 +8,7 @@ func run()->void:
     var english := "--english" in OS.get_cmdline_user_args()
     root.unfocusable=true
     root.mode=Window.MODE_WINDOWED
-    root.size=Vector2i(960,540) if english else Vector2i(1280,720)
+    root.size=Vector2i(960,540) if english or "--proof-width=960" in OS.get_cmdline_user_args() else Vector2i(1280,720)
     root.content_scale_size=Vector2i(1600,900)
     DirAccess.make_dir_recursive_absolute(evidence)
     host=Host.new()
@@ -31,19 +31,62 @@ func run()->void:
         for step: Dictionary in journey.event(id).steps:
             if step.kind=="sequence":
                 verify(journey.validate(step,{"actions":step.actions}).is_empty(),"restoring a personal letter does not dispatch it")
+    check_saved_actions(english)
     for item: Array in CASES:
         await replay(str(item[0]),int(item[1]))
-    print("OUTGOING_MAIL checks=%d failures=%d"%[checks,errors.size()])
+    await check_loft_resume(english)
     host.sound.shutdown()
+    var deadline:=Time.get_ticks_msec()+1300
+    while host.sound.has_pending_playbacks() and Time.get_ticks_msec()<deadline:
+        await process_frame
+    verify(not host.sound.has_pending_playbacks(),"mail sounds retired before shutdown")
+    print("OUTGOING_MAIL checks=%d failures=%d"%[checks,errors.size()])
     host.queue_free()
+    await process_frame
     await process_frame
     quit(int(not errors.is_empty()))
 
-func select_case(id:String,index:int)->void:
+# Exercise all five days without assuming the last displayed task was saved.
+# The five outgoing items below also get physical input, close and reload.
+func check_saved_actions(english:bool)->void:
+    var by_day:Dictionary={}
+    var previous_view:String=host.view
+    for event:Dictionary in journey.catalog.events:
+        for index in event.steps.size():
+            var page:Dictionary=event.steps[index]
+            if page.kind!="sequence":continue
+            select_case(event.id,index,false)
+            host.view="postal_loft" if page.place=="postal_loft" else "post_office_room"
+            var token:String=journey.token()
+            var labels:Array=page.actions_en if english else page.get("actions_zh",page.actions)
+            if not verify(labels.size()==page.actions.size(),"each gesture has words "+token):continue
+            var day:=int(event.day)
+            for n in page.actions.size():
+                var saved:Dictionary={"actions":page.actions.slice(0,n)}
+                if token=="portfolio:2":saved.actions=["合上文件夹","放进外封"]+saved.actions
+                journey.state.events[event.id].work[str(index)]={"answer":saved}
+                var before:Dictionary=saved.duplicate(true)
+                if page.place=="residential":
+                    # The street position is not in this desk fixture.
+                    verify(host.campaign.Paper.sequence_caption(token,page,n,english)==labels[n],"resealing caption "+token)
+                else:
+                    var task:String=host.campaign._task_summary()
+                    verify(task==labels[n] and host.campaign._short_task(task)==task,"next action %s/%d"%[token,n])
+                verify(before==saved,"reading the slip preserves the save "+token)
+                by_day[day]=int(by_day.get(day,0))+1
+            if event.id=="somewhere":
+                journey.state.events[event.id].work[str(index)].answer.actions=page.actions.duplicate()
+                verify(host.campaign._task_summary()==("Post your letter" if english else "投进发信格"),"the addressed letter is ready to post")
+    host.view=previous_view
+    verify(by_day.size()==5,"every day has a paper interaction")
+    print("MAIL_STEP_HINTS ",by_day)
+
+func select_case(id:String,index:int,show_desk:=true)->void:
     journey.state=fresh.duplicate(true)
     var chapter:Dictionary=journey.event(id)
     journey.state.intro_seen=true
     journey.state.day=chapter.day
+    journey.state.briefings={str(int(chapter.day)):true}
     journey.state.minute=chapter.minute
     journey.state.selected=id
     for earlier: String in chapter.get("after",[]):
@@ -61,14 +104,50 @@ func select_case(id:String,index:int)->void:
         journey.state.flags.mayor_reply=chapter.steps[2].options[0].id
     host.core.state.minute=chapter.minute
     host.core.state.location="post_office"
-    host._post_office_room(1)
+    if show_desk:host._post_office_room(1)
+
+func check_loft_resume(english:bool)->void:
+    # Pre-manuscript saves with no read_sheets intentionally reopen at the
+    # first page. Commit the real three-sheet checkpoint before folding.
+    select_case("future_self",0,false)
+    var read:Dictionary={"read_sheets":journey.current_step().manuscripts.duplicate()}
+    if not verify(journey.submit("future_self:0",read,"postal_loft")=="" and journey.token()=="future_self:1","loft manuscripts read before folding"):return
+    host.campaign._build_loft()
+    await settle(.45)
+    var page:Dictionary=journey.current_step()
+    var labels:Array=page.actions_en if english else page.actions_zh
+    for n in 2:
+        host.campaign._open_paper(page)
+        await settle(.45)
+        if not await click("SequenceAction"):return
+        if not await click("SequenceTarget"):return
+        await settle(.55)
+        await click("CampaignClose")
+        await settle(.4)
+        verify(journey.load_journey() and journey.token()=="future_self:1","the loft letter can wait")
+        verify(host.campaign._task_summary()==labels[n+1],"resume the right layer of the loft letter")
+        await check_slip(labels[n+1],"loft "+str(n+1))
+        await shot("loft-next-"+str(n+1))
+
+func check_slip(expected:String,where:String)->void:
+    var slip:=node("OpenTasks")
+    if not verify(is_instance_valid(slip) and slip.is_visible_in_tree(),"return to a visible task slip "+where):return
+    verify(slip.get_meta("current_task")==expected,"current task updated "+where)
+    # A just-ticked task may still be fading out.
+    if slip.transition:await settle(1.2)
+    var lines:PackedStringArray=[]
+    for row:Label in slip.rows:lines.append(row.text)
+    if "待运包裹" in expected:verify(lines[0]==expected,"the whole parcel label fits on one row")
+    var printed:="".join(lines).replace("\n","").replace(" ","")
+    verify(printed==expected.replace(" ",""),"legible and complete on the slip "+where)
 
 func replay(id:String,index:int)->void:
     select_case(id,index)
     var token := "%s:%d"%[id,index]
     var step:Dictionary=journey.current_step()
     if not verify(journey.token()==token and step.has("outbox_item"),"assigned outgoing work "+token):return
-    verify(not journey.validate(step,{"actions":step.actions}).is_empty(),"preparation cannot skip the slot "+token)
+    var unsent:String=journey.validate(step,{"actions":step.actions})
+    verify(not unsent.is_empty(),"preparation cannot skip the slot "+token)
     host.campaign._open_paper(step)
     await settle(.45)
     if id=="dog_gift":
@@ -78,9 +157,19 @@ func replay(id:String,index:int)->void:
     if id=="maya_private":
         verify(not journey.may_extract(token) and node("DrawOutLetter")==null,"a private letter never offers a reading action")
     for action: String in step.actions:
+        var task:String=host.campaign._task_summary()
+        verify(node("LetterHandling").caption==task,"desk and slip agree before "+token+" "+action)
         if not await click("SequenceAction"):return
         if not await click("SequenceTarget"):return
         await settle(.57)
+        if id=="portfolio" and action=="封口":
+            await key(KEY_ESCAPE)
+            await settle(.4)
+            var stamp:String=host._tr("贴邮票","Add a stamp")
+            await check_slip(stamp,"after closing the lid")
+            await shot("portfolio-next-stamp")
+            host.campaign._open_paper(journey.current_step())
+            await settle(.45)
     if not verify(journey.token()==token and node("SequenceAction")!=null,"prepared mail stays on desk "+token):return
     var frame:=node("DispatchFrame").get_global_rect()
     verify(frame.end.x+14<=node("LoupeDock").get_global_rect().position.x,"the outgoing rim leaves room for the magnifier "+token)
@@ -89,6 +178,10 @@ func replay(id:String,index:int)->void:
     var inscription:=node("DispatchInk") as Label
     var plaque:=node("DispatchPlaque").get_global_rect()
     verify(inscription!=null and inscription.get_line_count()==1 and plaque.grow(1).encloses(inscription.get_global_rect()),"engraving fits one line on the plaque "+token)
+    verify(not node("CampaignNotice").visible,"no blank notice on a prepared item")
+    var posting:String=host.campaign._task_summary()
+    verify(inscription!=null and inscription.text in posting and node("LetterHandling").caption==posting,"the slip names the actual receiver "+token)
+    verify(host.campaign.localized_error(unsent)==posting,"an unsent item names the same destination "+token)
     await shot(id+"-ready")
     await click("SequenceTarget")
     verify(journey.token()==token,"empty tray does not send "+token)
@@ -98,7 +191,10 @@ func replay(id:String,index:int)->void:
         "a release beside the receiver returns the same item "+token)
     await click("CampaignClose")
     await settle(.42)
+    await check_slip(posting,"ready to post "+token)
+    await shot(id+"-next")
     verify(journey.load_journey() and journey.token()==token,"a prepared item survives closing and reload "+token)
+    verify(host.campaign._task_summary()==posting,"the dispatch hint survives reload "+token)
     host.campaign._open_paper(journey.current_step())
     await settle(.48)
     var path: String = journey.path
@@ -107,6 +203,11 @@ func replay(id:String,index:int)->void:
     await click("SequenceTarget")
     await settle(.52)
     verify(journey.token()==token and node("SequenceAction")!=null and not host.modal.answer.has("dispatched"),"failed save returns the same prepared item "+token)
+    verify(host.campaign._task_summary()==posting,"a failed save leaves the dispatch instruction in place "+token)
+    var retry:=node("CampaignNotice") as Label
+    verify(retry.is_visible_in_tree() and retry.has_theme_stylebox_override("normal") and retry.text==host._tr("没能保存，请再试一次。","Couldn’t save. Try again."),"retry stays readable against dark wood "+token)
+    verify(retry.get_theme_color("font_color").get_luminance()<0.4,"dark ink on the light retry slip "+token)
+    if id=="portfolio":await shot("save-retry")
     journey.path=path
     if node("SequenceAction")==null or node("SequenceTarget")==null:return
     await slide_on_desk(node("SequenceAction").get_global_rect().get_center(),node("SequenceTarget").get_global_rect().get_center())
