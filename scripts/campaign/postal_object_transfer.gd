@@ -34,6 +34,20 @@ class Source extends Button:
 # without changing pickup, sorting or map drags that share Source.
 class OfferedLetter extends Source:
     var lift_motion:Tween
+    var comparing:=false
+
+    func _ready()->void:
+        set_process_input(false)
+
+    func _input(event:InputEvent)->void:
+        var back:bool=event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_RIGHT
+        # Keep the quick Esc exit when no page or active gesture would be lost.
+        if not back:
+            if not event.is_action_pressed("ui_cancel"):return
+            if not comparing and not in_transit and not station.get_meta("offering",false):return
+        get_viewport().set_input_as_handled()
+        if in_transit:get_viewport().gui_cancel_drag()
+        else:returned.emit()
 
     func _get_drag_data(at:Vector2)->Variant:
         if station.get_meta("offering",false):return null
@@ -43,6 +57,13 @@ class OfferedLetter extends Source:
 class Destination extends Button:
     signal received(item:Source)
     var station:Control
+
+    # Keep the label at hand height, but accept the paper over the resident
+    # too. Other stations have no portrait and retain their exact old bounds.
+    var portrait_hit:=Rect2()
+
+    func _has_point(at:Vector2)->bool:
+        return Rect2(Vector2.ZERO,size).has_point(at) or portrait_hit.has_point(at)
 
     # A receiving mark appears only while the player has the letter in hand.
     func enable_receiving_mark() -> void:
