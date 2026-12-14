@@ -209,7 +209,7 @@ func _palette(chapter: int, photo: Texture2D) -> void:
 		_sticker(lens,"lens")
 		draw_texture_rect_region(Stage.CAMERA,Rect2(1045,492,77,63),Stage.CASE)
 		var print_at := Vector2(1168,487+(_pulse*17 if _camera_index() == _changed else 0.0))
-		sheet(Rect2(print_at,Vector2(200,99)),Color("fff9e5"))
+		sheet(Rect2(print_at,Vector2(200,99)),Color("faebcb"))
 		var print_frame := Rect2(print_at+Vector2(6,6),Vector2(188,74))
 		if photo: draw_texture_rect(photo,print_frame,false)
 		else: ink(print_frame,tr2("还没拍","No photo yet"),21)

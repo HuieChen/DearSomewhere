@@ -92,7 +92,7 @@ func paint()->void:
             if d.get("selected",false):hot("cell"+str(row*5+col),cell)
     _marks(FIRST+Vector2.ONE*CELL-OFFSET,true)
     ink(Rect2(117,520,432,39),tr2("按孔号抄录    1  —  2  —  3  —  4","Copy in order    1  —  2  —  3  —  4"),21,PENCIL)
-    sheet(Rect2(625,33,332,230),Color("fff4d6"))
+    sheet(Rect2(625,33,332,230),Color("faebcb"))
     ink(Rect2(636,44,310,36),tr2("转递索引","FORWARDING INDEX"),24,GREEN)
     for i in 4:
         var row:=Rect2(635,82+42*i,313,42)

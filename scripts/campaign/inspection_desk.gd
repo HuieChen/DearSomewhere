@@ -126,7 +126,7 @@ func configure_comparison(texts: Array, records: Array, seen: Array, en: bool) -
     var titles := ["Original draft","In print"] if en else ["未刊出的原稿","刊出的文字"]
     for i in 2:
         var paper := UI.paper_leaf(self, Rect2(12 + 376*i, -56, 360, 481),
-                Color.WHITE if i == 0 else Color("f1e7d5"))
+                UI.STOCK_TINT if i == 0 else Color("f1e7d5"))
         var title := Label.new()
         title.name = "ComparisonHeading"
         title.text = titles[i]
@@ -400,7 +400,7 @@ func _paper(record: Dictionary) -> void:
             print_node.name="YesterdayForepaw"
         _image(sheet, UI.NOTEBOOK_PAPER, Rect2(274,13,454,337), UI.NOTEBOOK_GRAIN)
     elif kind != "object":
-        UI.paper_leaf(sheet,Rect2(8,0,714,365),Color("f3deba") if kind=="programme" else Color.WHITE)
+        UI.paper_leaf(sheet,Rect2(8,0,714,365),Color("f3deba") if kind=="programme" else UI.STOCK_TINT)
     var side := 66.0 if kind != "kraft" else 112.0
     if record.get("direct_lookup", false): side = 300.0
     if kind == "portrait":

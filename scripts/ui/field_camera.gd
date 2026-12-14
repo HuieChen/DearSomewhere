@@ -146,7 +146,7 @@ class PhotoPaper extends Control:
 		var shadow:=PackedVector2Array()
 		for point:Vector2 in paper:shadow.append(point+Vector2(3,5))
 		draw_colored_polygon(shadow,Color(0.14,0.13,0.10,0.16))
-		draw_colored_polygon(paper,Color("fffaf0"))
+		draw_colored_polygon(paper,Color("f7e7c7"))
 		var edge:=paper.duplicate();edge.append(paper[0])
 		draw_polyline(edge,Color("e5d9c5"),1.5,true)
 		var square:=image!=null and image.get_width()<=image.get_height()*1.1

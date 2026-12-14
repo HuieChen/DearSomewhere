@@ -193,7 +193,7 @@ func _sleeve(r:Rect2)->void:
     var photo:=Rect2(r.position+Vector2(29,26),Vector2(296,222))
     var center:=r.position+Vector2(470,124)
     sheet(Rect2(photo.position+Vector2(10,-6),photo.size),Color("d9bc90"))
-    sheet(photo,Color("fff6de"))
+    sheet(photo,Color("faebcb"))
     var shop:=Bitmap.texture(BOOKSHOP)
     if shop:
         draw_texture_rect_region(shop,photo.grow_individual(-11,-11,-11,-50),Rect2(1395,283,645,379),Color("fff2df"))
@@ -205,7 +205,7 @@ func _sleeve(r:Rect2)->void:
     # A second postcard underneath shows the view through the post office door.
     # Picking up the paper frame leaves the same ink in place.
     var print_box:=Rect2(center-Vector2(94,88),Vector2(188,210))
-    sheet(print_box,Color("fff5dc"))
+    sheet(print_box,Color("faebcb"))
     draw_texture_rect_region(ROOM,print_box.grow_individual(-9,-9,-9,-40),Rect2(91,240,640,609),Color("fff5df"))
     if d.get("lifted",false) or held=="frame" or d.get("detail",false):
         ink(Rect2(print_box.position+Vector2(0,171),Vector2(188,34)),tr2("邮局门口","Front door"),20,PEN)

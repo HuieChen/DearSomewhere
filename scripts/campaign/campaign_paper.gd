@@ -1640,7 +1640,7 @@ func _packing()->void:
     pack_hint.name="PackingHint"
     pack_hint.add_theme_stylebox_override("normal",UI.Fittings.stock("paper",Color("fff1d7"),Vector2(18,4)))
     pack_hint.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-    pack_hint.text=_tr("点选材料，再点盒里空着的地方。也可以直接拖放。","Click a paper, then an empty spot in the box. Or drag it in.")
+    pack_hint.text=_tr("把材料放进盒里。","Pack the papers.")
     # Each centre has room for both orientations. A gift has the same scale
     # on the counter, under the pointer and against the carton walls.
     const CENTRES := {
@@ -1737,23 +1737,29 @@ func _packing()->void:
     finish_button.visible=not finish_button.disabled
     _packing_note()
     if expected_token=="dog_gift:2":
-        pack_hint.text=_tr("让胶球和箱壁抵住相框，骨头别碰玻璃。","Brace the frame with the ball and box wall. Keep the bone clear.")
+        pack_hint.text=_tr("用球卡住相框，骨头别碰玻璃。","Wedge the frame with the ball. Keep the bone off the glass.")
         if not finish_button.disabled:finish_button.text=_tr("试晃一下","Test the packing")
     elif not finish_button.disabled:
-        pack_hint.text=_tr("没有一角露在外面了。","All the corners are tucked in.")
+        pack_hint.text=_tr("装箱完成","Packed")
+        # Keep the tick on this slip. The signed delivery is a later event.
+        pack_hint.draw.connect(func():
+            var font:=pack_hint.get_theme_font("font")
+            var width:=font.get_string_size(pack_hint.text,HORIZONTAL_ALIGNMENT_LEFT,-1,pack_hint.get_theme_font_size("font_size")).x
+            var at:=Vector2((pack_hint.size.x+width)*.5+14,pack_hint.size.y*.5)
+            pack_hint.draw_polyline(PackedVector2Array([at,at+Vector2(6,6),at+Vector2(18,-8)]),Color("386955"),3.5,true))
 
 func _shake_gift_box() -> bool:
     var issue := State.gift_test(step,answer.get("positions",{}))
     if issue.is_empty():return true
     match issue:
         "scrape":
-            notice.text=_tr("骨头蹭到玻璃了。","The bone’s scraping the glass.")
+            notice.text=_tr("骨头碰到玻璃了。","The bone touches the glass.")
         "slide":
-            notice.text=_tr("相框还在滑，胶球没抵住。","The frame still slides. The ball isn’t touching it.")
+            notice.text=_tr("让球抵住相框。","Press the ball against the frame.")
         "pivot":
-            notice.text=_tr("相框还是会转。试着让另一边靠住箱壁。","The frame can still turn. Rest another edge against a box wall.")
+            notice.text=_tr("相框还在转，再靠紧箱壁。","Rest another edge against the box.")
         _:
-            notice.text=_tr("还有物件没放进去。","Something is still outside the box.")
+            notice.text=_tr("还没装完。","Keep packing.")
             _packing_note()
             return false
     _packing_note()

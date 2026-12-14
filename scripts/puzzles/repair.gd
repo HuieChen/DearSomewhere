@@ -76,27 +76,53 @@ func _piece(at:Vector2,angle:float,small:bool)->void:
         draw_arc(Vector2(442,196),47,1.05,4.1,32,Color(.57,.36,.27,.18+.36*damp),2,true)
     draw_set_transform(Vector2.ZERO)
 
+# The grip and the two spring arms share the loupe's walnut and brass.
+# The tip is the local origin both in the tray and under the pointer.
+func _tool_shape(points:PackedVector2Array,tint:Color)->void:
+    draw_colored_polygon(points,tint)
+    draw_polyline(points+PackedVector2Array([points[0]]),Color("573a29"),1.9,true)
+
+func _tweezers(tip:Vector2,pinch:bool)->void:
+    var gap:=1.2 if pinch else 5.5
+    draw_set_transform(tip,-.09)
+    for side:float in [1.0,-1.0]:
+        var arm:=PackedVector2Array([Vector2(0,side*gap),Vector2(5,side*(gap+3)),Vector2(28,side*17),
+            Vector2(45,side*17),Vector2(121,side*8),Vector2(132,0),Vector2(104,side*2),
+            Vector2(41,side*9),Vector2(29,side*10),Vector2(7,side*(gap-1.6))])
+        draw_colored_polygon(Transform2D(0,Vector2(2,4))*arm,Color("572d203d"))
+        _tool_shape(arm,Color("c1c5b1") if side<0 else Color("83948b"))
+        draw_line(Vector2(28,side*14),Vector2(82,side*10),Color("efe3bc" if side<0 else "acb9a6"),2.5,true)
+    var wood:=PackedVector2Array([Vector2(82,-10),Vector2(144,-11),Vector2(151,-8),Vector2(155,-3),
+        Vector2(155,5),Vector2(150,10),Vector2(145,11),Vector2(82,10)])
+    draw_colored_polygon(Transform2D(0,Vector2(2,5))*wood,Color("572d2044"))
+    _tool_shape(wood,Color("985831"))
+    draw_line(Vector2(94,-6),Vector2(143,-7),Color("c78348"),3.4,true)
+    _tool_shape(PackedVector2Array([Vector2(78,-11),Vector2(89,-11),Vector2(89,11),Vector2(78,11)]),Color("cf994c"))
+    draw_circle(Vector2(140,0),4.6,Color("663a23"),true,-1,true)
+    draw_circle(Vector2(140,-.6),3.5,Color("e6b862"),true,-1,true)
+    draw_set_transform(Vector2.ZERO)
+
 func _tool(i:int,r:Rect2)->void:
     var c:=r.get_center()
     match i:
         0:
-            sheet(r.grow(-9),Color("c8d8d3"))
-            for k in 8:
-                var a:=r.position+Vector2(15,15+k*6)
-                draw_line(a,a+Vector2(r.size.x-30,0),Color("50766d4c"),1)
-            if d.get("dry",false):draw_circle(c,17,Color("9c684354"))
+            var paper:=Rect2(c-Vector2(66,30),Vector2(132,56))
+            sheet(Rect2(paper.position+Vector2(-3,4),paper.size),Color("8e9d89"))
+            sheet(paper,Color("c3d2bc"))
+            draw_line(paper.position+Vector2(9,4),paper.position+Vector2(9,53),Color("828f77"),2,true)
+            var wet:=1.0 if d.get("dry",false) else _pressure
+            if wet>0.0:
+                for spot:Vector2 in [Vector2(3,1),Vector2(-9,-6),Vector2(-5,7)]:
+                    draw_circle(c+spot,10*wet,Color("9255384d"),true,-1,true)
         1:
-            for side in [-1,1]:
-                var points:=PackedVector2Array([c+Vector2(69,0),c+Vector2(17,5*side),c+Vector2(-46,13*side),c+Vector2(-67,5*side)])
-                draw_polyline(points,Color("5d564d"),8,true)
-                draw_polyline(points,Color("c2c7b6"),4,true)
-                for k in 6:
-                    var a:=c+Vector2(25+k*5,3*side)
-                    draw_line(a,a+Vector2(1,4*side),Color("494038"),2)
+            var carrying:=held=="tongs"
+            _tweezers(pointer if carrying else c+Vector2(-77,6),carrying and target(pointer)=="scrap")
         2:
             var span:=TAPE.get_size()
             var s:=span*minf(137/span.x,80/span.y)
-            draw_texture_rect(TAPE,Rect2(c-s*.5,s),false)
+            var dst:=Rect2(c-s*.5,s)
+            draw_texture_rect(TAPE,Rect2(dst.position+Vector2(2,4),s),false,Color("48291952"))
+            draw_texture_rect(TAPE,dst,false)
 
 func paint()->void:
     sheet(Rect2(54,68,637,456),Color("ab7f55"))
@@ -146,19 +172,18 @@ func paint()->void:
     ink(Rect2(1115,43,220,37),tr2("修补工具","REPAIR KIT"),22,DEEP)
     for i in 3:
         var r:=Rect2(1127,88+121*i,195,77)
-        if d.get("tool","")==TOOLS[i]:draw_rect(r.grow(3),DEEP,false,2)
-        if held!=TOOLS[i]:_tool(i,r)
+        var lift:=6 if d.get("tool","")==TOOLS[i] else (3 if _under==TOOLS[i] else 0)
+        if held!=TOOLS[i]:_tool(i,Rect2(r.position-Vector2(0,lift),r.size))
         ink(Rect2(r.position+Vector2(0,77),Vector2(195,31)),[tr2("吸水纸","Blotter"),tr2("镊子","Tweezers"),tr2("修补带","Mending tape")][i],21)
         hot(TOOLS[i],r.grow_individual(6,4,6,31),true)
     if held=="corner":_piece(at,tilt,true)
     if held in TOOLS:
         var idx:=TOOLS.find(held)
         var in_hand:=Rect2(Vector2(1127,88+121*idx)+pointer-grab,Vector2(195,77))
-        if held=="tongs":in_hand.position=pointer-Vector2(30,38)
         _tool(idx,in_hand)
         if held=="blot" and _pressing:
             draw_circle(in_hand.get_center(),4+18*_pressure,Color("90634266"))
-    if d.get("fixed",false):
+    if d.get("fixed",false) and not d.get("repair_done",false):
         ink(Rect2(56,525,600,56),tr2("红底上金色的图案是什么？","What is the gold shape on the red paper?"),25,DEEP)
         for i in 3:
             var r:=Rect2(695+i*222,516,206,66)
@@ -174,8 +199,8 @@ func act(key:String,at:Vector2,drag:bool)->void:
     if key.begins_with("proof"):
         if d.get("fixed",false) and key=="proof1":
             d.repair_done=true
-            solve(tr2("笔杆和邮戳都接上了。可以拿给认得这支笔的人看了。","The pencil and postmark line up. Who might know that pencil?"))
-        else:note(tr2("看看红底上那一道细长的金色图案。","Look at the long gold shape on the red background."))
+            solve(tr2("拼好了。信封上画的好像是支铅笔……这会是谁的信呢？","There. That looks like a pencil on the envelope. Who’s it for?"))
+        else:note(tr2("再看看尖的那头。","Look at the tip again."))
         return
     if key=="turn":
         var previous:=_angle()
@@ -197,27 +222,27 @@ func act(key:String,at:Vector2,drag:bool)->void:
         d.clean=true
         _lift=1.0
         d.tool=""
-        note(tr2("纸屑底下露出了一点金色。","There’s a fleck of gold under the scrap."),"tool")
+        note(prompt(),"tool")
     elif tool=="blot" and dest=="corner":
         if drag and _pressure<.8:
-            note(tr2("水还没吸透，压半秒再松手。也可以点纸，再点碎片。","Hold for half a second, or tap the blotter and then the corner."))
+            note(tr2("再按一会儿。","Hold a little longer."))
             return
         d.dry=true
         d.tool=""
-        note(tr2("水印还在，墨已经干了。","The ink is dry. A watermark remains."))
+        note(prompt())
     elif tool=="blot" and dest=="gap":
-        note(tr2("这里已经干了，水印在右边的碎片上。","This side is dry. The watermark is on the loose piece."))
+        note(tr2("湿的是右边那片。","Try the damp piece on the right."))
     elif tool=="tape" and dest=="gap" and d.get("joined",false):
         d.fixed=true
         _roll=0.01
         d.tool=""
         note(prompt())
-    elif tool=="tape":note(tr2("还没压实。先把两边的断口接好。","The tape peels back. Match the torn edges first."))
+    elif tool=="tape":note(tr2("先拼好碎片。","Fit the corner first."))
     elif key=="corner" and not drag:
         d.tool="corner"
-        note(tr2("点红单缺角处，把碎片放回去。","Touch the missing corner of the flyer."))
+        note(tr2("点缺口。","Tap the gap."))
     elif tool=="corner" and (dest in ["gap","scrap"] or (drag and (LOOSE+at-grab).distance_to(BASE+JOIN*Z)<82)):
-        if d.get("turned",false):note(tr2("邮戳倒着呢。把纸转半圈。","The postmark is upside down. Give it half a turn."))
+        if d.get("turned",false):note(tr2("邮戳倒了。","The postmark’s upside down."))
         elif not d.get("clean",false) or not d.get("dry",false):note(prompt())
         else:
             d.joined=true
@@ -226,11 +251,11 @@ func act(key:String,at:Vector2,drag:bool)->void:
     else:note(prompt())
 
 func prompt()->String:
-    if d.get("fixed",false):return tr2("沿着胶带看，把金色的图案认出来。","Follow the tape and identify the gold shape.")
-    if not d.get("clean",false):return tr2("红单的断边上粘着纸屑。用镊子夹住它。","Use the tweezers on the flake stuck to the torn edge.")
-    if not d.get("dry",false):return tr2("用吸水纸轻压碎片半秒，或点纸再点碎片。","Hold the blotter for half a second or tap it, then the corner.")
-    if not d.get("joined",false):return tr2("试试把两边的金线接成一笔。","Can you make the gold lines meet across the tear?")
-    return tr2("用修补带固定接缝。","Apply mending tape to the seam.")
+    if d.get("fixed",false):return ""
+    if not d.get("clean",false):return tr2("用镊子夹掉纸屑。","Lift the scrap with the tweezers.")
+    if not d.get("dry",false):return tr2("用吸水纸压住湿墨。","Blot the wet ink.")
+    if not d.get("joined",false):return tr2("对齐断口。","Match the torn edges.")
+    return tr2("贴好接缝。","Tape the seam.")
 
 func hints()->Array:
     if d.get("fixed",false):
