@@ -142,9 +142,17 @@ func run()->void:
     var give:=comparison.finish_button as Button
     verify(give.get_theme_font("font").get_string_size(give.text,HORIZONTAL_ALIGNMENT_LEFT,-1,give.get_theme_font_size("font_size")).x+give.get_theme_stylebox("normal").get_minimum_size().x<=give.size.x,"the full return caption fits")
     await shot("two-sources")
-    print("DESK_CONTINUITY checks=",checks," failures=",errors.size())
+    await click("CampaignClose")
+    await wait_ready()
+    verify(not is_instance_valid(host.modal),"the comparison sheet closes before teardown")
     host.sound.shutdown()
+    var deadline:=Time.get_ticks_msec()+1500
+    while host.sound.has_pending_playbacks() and Time.get_ticks_msec()<deadline:
+        await process_frame
+    verify(not host.sound.has_pending_playbacks(),"desk audio retired before teardown")
     host.queue_free()
     await process_frame
+    await process_frame
+    print("DESK_CONTINUITY checks=",checks," failures=",errors.size())
     quit(0 if errors.is_empty() else 1)
 
