@@ -766,6 +766,8 @@ func mount(spread_arrival:bool=false)->void:
         var interior:Node=host.stage.get_node_or_null("PostOfficeInterior")
         if interior!=null and not interior.room_changed.is_connected(_show_room_objects):
             interior.room_changed.connect(_show_room_objects)
+        if interior!=null and journey.state.events.solmere.done:
+            preload("res://scripts/campaign/kept_letter_viewer.gd").post_town_letter(host,interior)
         _mount_maya_letter()
         host._mount_morning_mossner()
         _show_room_objects(host.post_office_room_index)
@@ -949,6 +951,8 @@ func refresh_stage_language()->void:
         var title:String=host._tr("周三出摊","Wednesday stall")
         notice.get_node("Caption").text=title
         notice.accessibility_name=title
+    var posted:=host.stage.find_child("TownLetter",true,false) as Button
+    if posted!=null:posted.accessibility_name=host._tr("重读《致 Solmere》","Read the letter to Solmere again")
     var attic:Button=host.stage.find_child("AtticEntry",true,false) as Button
     if attic!=null:UI.NavigationMark.caption(attic,host._tr("▲ 二楼","▲ Upstairs"))
     if is_instance_valid(supplied_actor):
