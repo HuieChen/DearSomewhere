@@ -2,13 +2,14 @@ extends Control
 signal changed
 signal status(message: String)
 signal bottle_used(id: String, remaining_ml: float)
+signal mode_changed(value: String)
 const Sprites := preload("res://modules/restaurant/assets/sprite_library.gd")
 const Reactions := preload("res://modules/restaurant/world/cooking_reactions.gd")
 const MAX_STROKES := 24
 const POINTS_PER_STROKE := 24
 const PLATE_WORLD_RADII := Vector2(100, 20)
 const PLATE_RIM := .96
-const CERAMIC_WELL := Vector2(.42,.40)
+const CERAMIC_WELL := Vector2(.45,.425)
 var game: Node
 var render_only: = false
 var mode := "move":
@@ -16,6 +17,7 @@ var mode := "move":
 		if value == mode: return
 		stop_gesture()
 		mode = value
+		mode_changed.emit(value)
 		queue_redraw()
 var sauce_id: = "ketchup"
 var selected: RigidBody2D
@@ -26,6 +28,8 @@ var _grab_offset: = Vector2.ZERO
 var _press_point := Vector2.ZERO
 var _visuals: Dictionary = {}
 var _stroke: Dictionary = {}
+var _seasoned_this_press := false
+var _held_at_start := 0.0
 var squeeze_pressure: = 0.0
 var _bottle_preview: Sprite2D
 var _ceramic: Texture2D
@@ -35,10 +39,12 @@ func _ready() -> void :
 	custom_minimum_size = custom_minimum_size.max(Vector2(680, 360))
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	clip_contents = true
-	var ink: = preload("res://modules/restaurant/world/plate_sauce.gd").new()
-	ink.canvas = self
-	ink.z_index = 2 # Finish the food surface, below the nozzle in hand.
-	add_child(ink)
+	for underneath in [true, false]:
+		var ink := preload("res://modules/restaurant/world/plate_sauce.gd").new()
+		ink.canvas = self
+		ink.under_food = underneath
+		ink.z_index = 0 if underneath else 2
+		add_child(ink)
 	# Container layout assigns the final size after _ready. Reproject existing
 	# food then, otherwise opening the workbench places it at the top-left.
 	resized.connect(func():
@@ -48,7 +54,7 @@ func _ready() -> void :
 
 func center() -> Vector2: return size * 0.5
 func _ceramic_rect() -> Rect2:
-	var space := size.max(Vector2.ONE)*Vector2(.96,.93)
+	var space := size.max(Vector2.ONE)*Vector2(.98,.965)
 	if _ceramic == null:return Rect2(center()-space*.5,space)
 	return Sprites.fit(_ceramic,center(),space)
 
@@ -182,13 +188,16 @@ func _gui_input(event: InputEvent) -> void :
 		if mode == "sauce":
 			var bottle: RigidBody2D = game._plating_bottle(sauce_id)
 			if bottle == null or float(bottle.get_meta("remaining_ml", 0.0)) <= 0.001:
-				status.emit("先从调料架取出有余量的酱瓶，再给成品淋酱。")
+				status.emit("先从调料架取一种调料。")
 				return
 			if game.session.presentation.get("strokes", []).size() >= MAX_STROKES:
 				status.emit("成品最多保留 24 笔酱汁，可清除后重淋。")
 				return
 			drawing = true
 			_stroke = {}
+			_seasoned_this_press = false
+			_held_at_start = 0.0
+			squeeze_pressure = 0.0
 			_show_bottle()
 		else:
 			selected = null
@@ -231,6 +240,11 @@ func _input(event: InputEvent) -> void :
 		get_viewport().set_input_as_handled()
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed and (dragging or drawing):
 		var point: Vector2 = get_global_transform_with_canvas().affine_inverse() * event.position
+		if drawing and not event.canceled and not _seasoned_this_press:
+			_pointer = point
+			if _over_dish():
+				var spice := _seasoning_mode()
+				_apply_seasoning(.20 if spice == "powder" else .35, spice)
 		if dragging and is_instance_valid(selected) and not event.canceled and point.distance_to(_press_point) > 4.0:
 			var record: Dictionary = _visuals.get(selected.get_instance_id(), {})
 			if not record.is_empty():
@@ -238,29 +252,36 @@ func _input(event: InputEvent) -> void :
 				_commit_layout()
 		stop_gesture()
 		get_viewport().set_input_as_handled()
-	elif dragging and event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
+	elif (dragging or drawing) and event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
 		stop_gesture()
 		get_viewport().set_input_as_handled()
 
 func _over_dish() -> bool:
 	# Keep the whole drop inside the rim, without moving it away from the nozzle.
-	return ((_pointer - center()) / (radius() - Vector2(24, 20))).length_squared() <= 1.0
+	return ((_pointer - center()) / (radius() - Vector2(28, 22)).max(Vector2.ONE)).length_squared() <= 1.0
 
 func _show_bottle() -> void:
-	if not game.context.get("food_truck", false) or sauce_id not in ["ketchup", "mustard"]: return
+	var body: RigidBody2D = game._plating_bottle(sauce_id)
+	if not is_instance_valid(body): return
+	var definition: Dictionary = body.get_meta("definition", {})
+	var texture := Sprites.food(Sprites.art_id(definition))
+	if texture == null: return
 	if not is_instance_valid(_bottle_preview):
 		_bottle_preview = Sprite2D.new()
 		_bottle_preview.name = "PouringBottle"
 		_bottle_preview.centered = false
 		_bottle_preview.z_index = 3
 		add_child(_bottle_preview)
-	_bottle_preview.texture = preload("res://modules/restaurant/assets/truck_art.gd").texture(sauce_id)
-	var tex_size := _bottle_preview.texture.get_size()
-	# The ketchup nozzle points up on the supplied drawing, the mustard cap down.
-	var nozzle := Vector2(.405, .012) if sauce_id == "ketchup" else Vector2(.59, .988)
+	_bottle_preview.texture = texture
+	var tex_size := texture.get_size()
+	var geometry := Sprites.dispenser_geometry(sauce_id)
+	var uv: Array = geometry.get("nozzle_uv", [.5, .03])
+	var nozzle := Vector2(uv[0], uv[1])
+	var turn := PI if nozzle.y < .5 else 0.0
+	if geometry.has("dispense_rotation_degrees"): turn = deg_to_rad(float(geometry.dispense_rotation_degrees))
 	_bottle_preview.offset = -nozzle * tex_size
-	_bottle_preview.scale = Vector2.ONE * (108.0 / tex_size.y)
-	_bottle_preview.rotation = .45 - PI if sauce_id == "ketchup" else .45
+	_bottle_preview.scale = Vector2.ONE * (108.0 / maxf(tex_size.x, tex_size.y))
+	_bottle_preview.rotation = turn + .45
 	_bottle_preview.position = _pointer
 	_bottle_preview.show()
 
@@ -272,41 +293,62 @@ func _process(delta: float) -> void :
 	var flowing := drawing and _over_dish()
 	squeeze_pressure = move_toward(squeeze_pressure, 1.0 if flowing else 0.0, delta * (3.2 if flowing else 5.0))
 	if flowing:
-		var p := (_pointer - center()) / radius()
-		var xy := [snappedf(p.x, 0.001), snappedf(p.y, 0.001)]
-		var points: Array = _stroke.get("points", [])
-		var extend_line := points.is_empty() or Vector2(points[-1][0], points[-1][1]).distance_to(p) > 0.025
-		if extend_line and points.size() >= POINTS_PER_STROKE:
-			# Keep the last point when a continuous squeeze needs another segment.
-			points = [points[-1]]
-			_stroke = {}
-		if _stroke.is_empty() and game.session.presentation.get("strokes", []).size() >= MAX_STROKES:
-			stop_gesture()
-			status.emit("成品最多保留 24 笔酱汁，可清除后重淋。")
-			return
-		var amount: float = game._dispense_plating_sauce(sauce_id, delta * lerpf(2.0, 18.0, squeeze_pressure))
-		if amount <= 0:
-			stop_gesture()
-			var bottle: RigidBody2D = game._plating_bottle(sauce_id)
-			if bottle == null or float(bottle.get_meta("remaining_ml", 0.0)) <= .001:
-				status.emit("这瓶酱已经挤完了。")
-			else:
-				status.emit("盘里的酱已经有 120 ml 了。")
-			return
-		if _stroke.is_empty():
-			_stroke = {"id": sauce_id, "color": game._definition(sauce_id).get("color", "d96143"), "width": 4.0, "points": points, "amount_ml": 0.0, "pressure_samples": [], "colour_model": "weighted_srgb_visual_approximation"}
-			if not game.session.presentation.has("strokes"): game.session.presentation["strokes"] = []
-			game.session.presentation.strokes.append(_stroke)
-		_stroke.amount_ml = float(_stroke.amount_ml) + amount
-		_stroke.pressure_samples.append(snappedf(squeeze_pressure, 0.01))
-		if _stroke.pressure_samples.size() > 48: _stroke.pressure_samples.pop_front()
-		if extend_line: points.append(xy)
-		_stroke.width = clampf(3.0 + squeeze_pressure * 13.0 + sqrt(float(_stroke.amount_ml)) * 0.8, 3.0, 24.0)
-		game.world.audio.ui_dispense_mode = game.world.get_dispense_mode(game._definition(sauce_id))
-		game.world.audio.ui_dispense_id = sauce_id
-		game.world.audio.ui_pressure = squeeze_pressure
-		changed.emit()
+		_held_at_start += delta
+		if _held_at_start < .075: return
+		var spice := _seasoning_mode()
+		var flow := float(game._definition(sauce_id).get("flow_ml_s", 12.0))
+		var rate := flow*lerpf(.10, .66 if spice == "powder" else .88, squeeze_pressure)
+		if _apply_seasoning(minf(delta, .05) * rate, spice):
+			game.world.audio.ui_dispense_mode = spice
+			game.world.audio.ui_dispense_id = sauce_id
+			game.world.audio.ui_pressure = squeeze_pressure
 	elif drawing: game.world.audio.ui_dispense_mode = ""
+
+func _seasoning_mode() -> String:
+	return game.world.get_dispense_mode(game._definition(sauce_id))
+
+func _apply_seasoning(requested: float, spice: String) -> bool:
+	var p := (_pointer - center()) / radius()
+	var points: Array = _stroke.get("points", [])
+	var previous := Vector2.ZERO if points.is_empty() else Vector2(points[-1][0], points[-1][1])
+	var new_point := points.is_empty() or previous.distance_to(p) > (0.06 if spice == "powder" else 0.025)
+	var join: Array = []
+	if new_point and points.size() >= POINTS_PER_STROKE:
+		if spice != "powder":
+			join = [points[-1], _stroke.deposits[-1]]
+		_stroke = {}
+		points = []
+	if _stroke.is_empty() and game.session.presentation.get("strokes", []).size() >= MAX_STROKES:
+		stop_gesture()
+		status.emit("成品最多保留 24 笔调味，可擦掉后重来。")
+		return false
+	var amount: float = game._dispense_plating_sauce(sauce_id, requested)
+	if amount <= 0.0:
+		stop_gesture()
+		status.emit("调料用完了，或盘里的调料已到上限。")
+		return false
+	_seasoned_this_press = true
+	if _stroke.is_empty():
+		var ingredient: Dictionary = game._definition(sauce_id)
+		_stroke = {"id": sauce_id, "kind": spice, "color": ingredient.get("color", "d96143"),
+			"under_food": not game.world.plated,
+			"viscosity": ingredient.get("viscosity", .65),
+			"width": 4.0, "points": points, "amount_ml": 0.0, "pressure_samples": [], "deposits": [],
+			"colour_model": "weighted_srgb_visual_approximation"}
+		if not join.is_empty():
+			points.append(join[0])
+			_stroke.deposits.append(join[1])
+		if not game.session.presentation.has("strokes"): game.session.presentation["strokes"] = []
+		game.session.presentation.strokes.append(_stroke)
+	if new_point:
+		points.append([snappedf(p.x,.001), snappedf(p.y,.001)])
+		_stroke.deposits.append(0.0)
+	_stroke.deposits[-1] += amount
+	_stroke.amount_ml = float(_stroke.amount_ml) + amount
+	_stroke.pressure_samples.append(snappedf(squeeze_pressure, .01))
+	if _stroke.pressure_samples.size() > 48: _stroke.pressure_samples.pop_front()
+	changed.emit()
+	return true
 
 func rotate_selected(by: float) -> void :
 	if is_instance_valid(selected):

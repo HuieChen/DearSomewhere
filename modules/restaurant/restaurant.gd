@@ -959,13 +959,13 @@ func _look_in_pan() -> void:
 func _season_label() -> String:
 	return "Oil & salt" if context.get("locale","zh") == "en" else "油盐调料"
 
-func _season_action() -> void:
+func _season_action(for_plate := false) -> void:
 	if modal.visible: return
 	var en: bool = context.get("locale","zh") == "en"
 	if is_instance_valid(world._held) or world._knife_held or world.has_active_utensil():
 		_notify("Free your hand first." if en else "先放下手里的东西。", true)
 		return
-	if world.plated:
+	if world.plated and not for_plate:
 		_notify("Season on the plate or return it to the pan." if en else "点餐盘淋酱，或回锅再调味。")
 		return
 	if not world.lid.parked:
@@ -2500,23 +2500,39 @@ func _show_plating(review_before_serving := false) -> void :
 		var title := ingredient_label(str(batch_bodies[0].get_meta("id", "food")))
 		_tool_button(groups, "%s × %d" % [title, batch_bodies.size()], func(): _plate_bodies(batch_bodies), 204)
 	var modes: = _row(tools)
-	_tool_button(modes, "移动食物", func(): _plating_canvas.mode = "move", 144)
-	var sauce_action := _tool_button(modes, "成品淋酱", func(): _plating_canvas.mode = "sauce", 144)
+	var arrange_action := _tool_button(modes, "摆食材", func(): _plating_canvas.mode = "move", 126)
+	arrange_action.tooltip_text = _word("拖动食物，按钮或滚轮旋转。")
+	var sauce_action := _tool_button(modes, "盘面调味", func(): _plating_canvas.mode = "sauce", 144)
+	var follow_tool := func(value: String):
+		arrange_action.set_pressed_no_signal(value == "move")
+		sauce_action.set_pressed_no_signal(value == "sauce")
+	var plate_tool := ButtonGroup.new()
+	for mode_button in [arrange_action, sauce_action]:
+		mode_button.toggle_mode = true
+		mode_button.button_group = plate_tool
+	_plating_canvas.mode_changed.connect(follow_tool)
+	follow_tool.call(_plating_canvas.mode)
+	var rack := _tool_button(modes, "取调料", func():
+		_close_modal()
+		_season_action(true), 116)
+	rack.name = "PlateSeasoningRack"
 	var sauces: = OptionButton.new()
 	UI.apply_button_style(sauces, true)
 	sauces.custom_minimum_size = Vector2(300, 42)
 	var first_available_sauce := -1
-	for id in ["ketchup", "mayonnaise", "mustard", "chili_sauce", "soy_sauce", "honey"]:
+	for id in ["ketchup", "mayonnaise", "mustard", "chili_sauce", "soy_sauce", "honey", "sesame_oil",
+		"vinegar", "salt", "pepper", "cumin", "curry"]:
 		var bottle := _plating_bottle(id)
-		var remaining := float(bottle.get_meta("remaining_ml", 0.0)) if bottle != null else 0.0
-		sauces.add_item("%s  %.0f ml" % [_word(str(_definition(id).get("name", id))), remaining])
+		if bottle == null: continue
+		var remaining := float(bottle.get_meta("remaining_ml", 0.0))
+		sauces.add_item(_plating_seasoning_label(id, remaining))
 		sauces.set_item_metadata(sauces.item_count - 1, id)
 		sauces.set_item_disabled(sauces.item_count - 1, remaining <= 0.001)
 		if first_available_sauce < 0 and remaining > 0.001: first_available_sauce = sauces.item_count - 1
 	_plating_canvas.bottle_used.connect(func(id: String, remaining: float):
 		var index := sauces.selected
 		if index < 0 or sauces.get_item_metadata(index) != id: return
-		var label := "%s  %.0f ml" % [_word(str(_definition(id).get("name", id))), remaining]
+		var label := _plating_seasoning_label(id, remaining)
 		if sauces.get_item_text(index) != label: sauces.set_item_text(index, label)
 		if remaining <= 0.001:
 			sauces.set_item_disabled(index, true)
@@ -2531,22 +2547,21 @@ func _show_plating(review_before_serving := false) -> void :
 		_plating_canvas.sauce_id = str(sauces.get_item_metadata(first_available_sauce))
 	sauce_action.disabled = first_available_sauce < 0
 	sauces.disabled = sauce_action.disabled
-	if sauces.disabled:
-		sauces.add_item(_word("先从架上取出酱瓶。"))
-		sauces.select(sauces.item_count - 1)
-	sauces.tooltip_text = _word("先从架上取出酱瓶。") if sauces.disabled else ""
+	sauce_action.tooltip_text = _word("轻点落一滴，拖动淋线。盐和胡椒可以撒开。")
+	rack.tooltip_text = _word("去架上取调料。摆好的菜会留在盘里。")
+	sauces.tooltip_text = _word("轻点落一滴，拖动淋线。盐和胡椒可以撒开。")
 	sauces.item_selected.connect( func(index: int): _plating_canvas.stop_gesture();_plating_canvas.sauce_id = str(sauces.get_item_metadata(index));_plating_canvas.mode = "sauce")
 	tools.add_child(sauces)
 	# A bottle on the counter enables the sauce station. Leave rotation
 	# available for dry dishes, and preserve wiping after the last drop.
-	modes.visible = first_available_sauce >= 0
-	sauces.visible = modes.visible
+	sauce_action.visible = first_available_sauce >= 0
+	sauces.visible = sauce_action.visible
 	var rotation_row: = _row(tools)
 	_tool_button(rotation_row, "逆时针", func(): _plating_canvas.rotate_selected( - PI / 12), 160)
 	_tool_button(rotation_row, "顺时针", func(): _plating_canvas.rotate_selected(PI / 12), 160)
-	var wipe := _tool_button(tools, "清除酱汁", _plating_canvas.clear_sauce, 200)
-	wipe.visible = modes.visible or not session.presentation.get("strokes",[]).is_empty()
-	_plating_canvas.accessibility_description = _word("拖动食物；按钮或滚轮旋转。\n先从架上取出酱瓶，淋酱会扣瓶内余量。\n淋酱时按住鼠标，松手停止。")
+	var wipe := _tool_button(tools, "擦掉调味", _plating_canvas.clear_sauce, 200)
+	wipe.visible = sauce_action.visible or not session.presentation.get("strokes",[]).is_empty()
+	_plating_canvas.accessibility_description = "%s\n%s" % [_word("拖动食物，按钮或滚轮旋转。"), _word("轻点落一滴，拖动淋线。盐和胡椒可以撒开。")]
 	var request_hint := GuestRequests.plating_hint(session.current_customer)
 	var check_row := _row(modal_body)
 	var status_label := _label(check_row, request_hint, Vector2.ZERO, 25, UI.INK)
@@ -2575,7 +2590,13 @@ func _show_plating(review_before_serving := false) -> void :
 		var checked: int = serve_anyway.get_meta("checked_revision", -1)
 		await _photograph_and_serve(status_label, return_to_stove, serve_anyway, checked == _plating_revision))
 	var actions := _row(modal_body)
-	var serve := _button(actions, "拍照并交给顾客", func(): await _photograph_and_serve(status_label, return_to_stove, serve_anyway), 280)
+	var can_quick_plate := func() -> bool:
+		return session.phase == "service" and not session.current_customer.is_empty() and all_food.any(
+			func(body): return is_instance_valid(body) and not body.get_meta("plated", false))
+	var serve := _button(actions, "拍照并交给顾客", func():
+		if not _plating_photo_pending and can_quick_plate.call():
+			_plate_bodies(all_food.filter(func(body): return is_instance_valid(body) and not body.get_meta("plated", false)))
+		await _photograph_and_serve(status_label, return_to_stove, serve_anyway), 280)
 	serve.name = "PlateServe"
 	_button(actions, "拍照并加入菜谱", func(): await _photograph_and_recipe(status_label), 280)
 	_button(actions, "完成摆盘，回厨房", _close_modal, 280)
@@ -2599,6 +2620,7 @@ func _show_plating(review_before_serving := false) -> void :
 	# The same layout may be edited after a warning (e.g. by adding hot broth).
 	# A previous confirmation must not apply to that new plate.
 	var refresh := func():
+		serve.text = _word("直接装盘出餐" if can_quick_plate.call() else "拍照并交给顾客")
 		if serve_anyway.visible or return_to_stove.visible:
 			return_to_stove.hide()
 			serve_anyway.hide()
@@ -2616,6 +2638,13 @@ func _show_plating(review_before_serving := false) -> void :
 		_offer_return_to_stove(_serving_warning(session.plate()), status_label, return_to_stove, serve_anyway)
 	else:
 		refresh.call()
+
+func _plating_seasoning_label(id: String, remaining: float) -> String:
+	var entry := _definition(id)
+	var name_on_shelf := _word(str(entry.get("name", id)))
+	if world.get_dispense_mode(entry) == "powder":
+		return name_on_shelf if remaining > .001 else "%s · %s" % [name_on_shelf, _word("已用完")]
+	return "%s  %.0f ml" % [name_on_shelf, ceilf(remaining)]
 
 func _offer_return_to_stove(message: String, status_label: Label, return_to_stove: Button, serve_anyway: Button) -> void:
 	_show_serve_problem(message, status_label)

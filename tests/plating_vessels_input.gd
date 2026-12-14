@@ -41,9 +41,9 @@ func run() -> void:
 	if not await hit_action(view,"汤倒回锅"):finish();return
 	check(is_equal_approx(game.world.pan.water_ml,235.0),"broth returns to the pan")
 	if not await hit_action(view,"平盘"):finish();return
-	if not await hit_action(view,"成品淋酱"):finish();return
+	if not await hit_action(view,"盘面调味"):finish();return
 	check(game._plating_canvas.mode=="sauce","a bottle enables sauce")
-	if not await hit_action(view,"移动食物"):finish();return
+	if not await hit_action(view,"摆食材"):finish();return
 	check(game._plating_canvas.mode=="move","back to moving")
 	await capture_pan("back-to-plate")
 	for size in [Vector2i(1280,720),Vector2i(1920,1080),Vector2i(2560,1440)]:

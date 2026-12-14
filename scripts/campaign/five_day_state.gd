@@ -11,7 +11,7 @@ const OLD_RECIPE_STOCK := {"甜菜":"胡萝卜","柠檬":"蘑菇","罗勒":"西�
 # receipt are separate operations and must never imply delivery.
 const DELIVERY_MILESTONES := {
     "mayor:4":{"recipient":"南星","recipient_en":"Star South","item":"粉色公函","item_en":"Official letter","proof":"南星把右前爪按在了回执上。","proof_en":"Star South pressed his right forepaw onto the receipt.","next":"回邮局归档回执。","next_en":"Return to the post office to file the receipt."},
-    "offer:1":{"recipient":"周晓六","recipient_en":"Xiaoliu","item":"红色广告单","item_en":"Red flyer","proof":"晓六收下广告单，说正好拿去垫桌脚。","proof_en":"Xiaoliu took the flyer. She has a wobbly table it’ll fit under."},
+    "offer:1":{"recipient":"周晓六","recipient_en":"Saturday","item":"红色广告单","item_en":"Red flyer","proof":"晓六收下广告单，说正好拿去垫桌脚。","proof_en":"Saturday took the flyer. She has a wobbly table it’ll fit under."},
     "theo:3":{"recipient":"Theo","recipient_en":"Theo","item":"生日卡","item_en":"Birthday card","proof":"Theo 收下了生日卡，想留着自己拆。","proof_en":"Theo took the birthday card to open himself."},
     "blank:2":{"recipient":"尘缘","recipient_en":"Chenyuan","item":"空白信","item_en":"Blank letter","proof":"尘缘收下了。没什么可写的时候，他们也会寄信。","proof_en":"Chenyuan took the letter. They write even when there’s nothing to say."},
     "visible:2":{"signer":"cici","recipient":"cici · 音乐交流","recipient_en":"cici · Music exchange","item":"音乐交流申请","item_en":"Music exchange application","proof":"cici 留下申请，说交流组会给 Visible 回信。","proof_en":"cici took the application. The music group will write back to Visible."},

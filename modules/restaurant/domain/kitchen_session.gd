@@ -634,7 +634,7 @@ func _recipe_match(snapshot: Dictionary, recipe: Dictionary) -> float:
 
 func add_garnish(id: String, ml: float) -> float:
 	if phase == "closed" or not _catalog.has(id) or ml <= 0 or not is_finite(ml): return 0.0
-	if not str(_catalog[id].get("dispense_mode", "")) in ["squeeze", "pour"]: return 0.0
+	if not str(_catalog[id].get("dispense_mode", "")) in ["squeeze", "pour", "powder"]: return 0.0
 	var total: = 0.0
 	var existing: Dictionary = {}
 	for item in garnishes:

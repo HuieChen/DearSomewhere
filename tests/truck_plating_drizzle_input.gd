@@ -39,7 +39,7 @@ func run() -> void:
 	canvas = kitchen._plating_canvas
 	var balance := float(bottle.get_meta("remaining_ml"))
 	for action: Button in kitchen.modal_body.find_children("*", "Button", true, false):
-		if action.text == kitchen._word("成品淋酱"):
+		if action.text == kitchen._word("盘面调味"):
 			await click(action)
 			break
 	check(canvas.mode == "sauce" and canvas.sauce_id == id, "choose the available sauce in the regular controls")
