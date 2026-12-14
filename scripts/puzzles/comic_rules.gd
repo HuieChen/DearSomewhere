@@ -12,7 +12,7 @@ static func panel(place: String, cast: int) -> Dictionary:
 # Use the same replay for a changed cast, a swapped scene, undo and loading JSON.
 # The photo is the actual exposure, never a second editable copy of the evidence.
 static func play(chapter: int, panels: Array, camera: int = -1) -> Dictionary:
-	var state := {"aprons":0, "key":0, "mailbag":false, "server":0,
+	var state := {"hired":0, "key":0, "mailbag":false, "server":0,
 		"bag":0, "eaten":0, "blamed":false, "apology":false}
 	var frames: Array[Dictionary] = []
 	var exposure := {}
@@ -31,7 +31,7 @@ static func play(chapter: int, panels: Array, camera: int = -1) -> Dictionary:
 		frames.append(frame)
 		if chapter == 1 and i == camera:
 			exposure = frame
-	# An apron and a key alone aren't a reversal. The post scene has to show it.
+	# A hiring and a key alone aren't a reversal. The post scene has to show it.
 	var reversal: bool = frames.back().action == "reversal" and state.key == G and state.server == R
 	return {"frames":frames, "photo":exposure, "won":reversal if chapter == 0 else state.apology}
 
@@ -43,16 +43,16 @@ static func _shift(place: String, cast: int, s: Dictionary) -> String:
 			if s.key == G:
 				return "reversal" if s.server == R else "no_shift"
 			if s.key == R: return "double_boss"
-			return "on_duty" if (int(s.aprons) & G) else "letters_only"
+			return "on_duty" if (int(s.hired) & G) else "letters_only"
 		"hire":
 			if (int(s.key) & cast) != 0: return "overqualified"
 			if s.key != 0: return "owner_away"
-			var fresh := cast & ~int(s.aprons)
-			s.aprons = int(s.aprons) | cast
+			var fresh := cast & ~int(s.hired)
+			s.hired = int(s.hired) | cast
 			match fresh:
 				R: return "small_apron"
-				G: return "crooked_hat"
-				BOTH: return "two_aprons"
+				G: return "hired_gull"
+				BOTH: return "hired_both"
 			return "already_hired"
 		"key":
 			# A nonzero key holder also means the owner is out. Meeting the
@@ -62,7 +62,7 @@ static func _shift(place: String, cast: int, s: Dictionary) -> String:
 				s.server = 0
 				return "key_returned"
 			if s.key != 0: return "one_key"
-			var candidates := int(s.aprons) & cast
+			var candidates := int(s.hired) & cast
 			if candidates == 0: return "unhired"
 			if candidates == BOTH: return "tug_of_war"
 			s.key = candidates
@@ -71,7 +71,7 @@ static func _shift(place: String, cast: int, s: Dictionary) -> String:
 			if (int(s.key) & cast) == 0: return "one_rag" if cast == BOTH else "empty_counter"
 			if cast != BOTH: return "solo"
 			s.server = BOTH ^ int(s.key)
-			s.aprons = BOTH
+			s.hired = BOTH
 			return "wipe" if s.server == R else "dishes"
 	return "waiting"
 

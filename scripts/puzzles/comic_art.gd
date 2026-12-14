@@ -21,7 +21,7 @@ const CASE := Rect2(461,88,1027,840)
 # same local coordinates on the palette, in a frame, and in a photograph.
 const GULL_INK := Rect2(144,154,958,992)
 
-static func cutout(c: CanvasItem, actor: int, box: Rect2, tilt := 0.0, origin := Vector2.ZERO) -> void:
+static func cutout(c: CanvasItem, actor: int, box: Rect2, tilt := 0.0, origin := Vector2.ZERO, away:=false) -> void:
 	var center := origin + box.get_center()
 	if actor == Rules.R:
 		var extent := Vector2(box.size.y * 263 / 274, box.size.y)
@@ -32,7 +32,7 @@ static func cutout(c: CanvasItem, actor: int, box: Rect2, tilt := 0.0, origin :=
 	else:
 		var size := GULL_INK.size * minf(box.size.x / GULL_INK.size.x,box.size.y / GULL_INK.size.y)
 		var dst := Rect2(-size * .5,size)
-		c.draw_set_transform(center,tilt)
+		c.draw_set_transform(center,tilt,Vector2(-1,1) if away else Vector2.ONE)
 		c.draw_texture_rect_region(GULL,Rect2(dst.position+Vector2(2,3),size),GULL_INK,SHADOW)
 		c.draw_texture_rect_region(GULL,dst,GULL_INK)
 	c.draw_set_transform(origin)
@@ -47,6 +47,15 @@ static func backdrop(c: CanvasItem, place: String, rect: Rect2) -> void:
 			c.draw_texture_rect_region(Truck.texture("room"),rect,crop,Color("b3a4bc") if late else Color.WHITE)
 		"beach":
 			c.draw_texture_rect_region(Truck.texture("window_noon"),rect,Rect2(0,119,456,178))
+			c.draw_rect(Rect2(rect.position+rect.size*Vector2(0,.79),rect.size*Vector2(1,.21)),Color("eed296"))
+			for line in 2:
+				var surf:=PackedVector2Array()
+				for i in 47:surf.append(rect.position+rect.size*Vector2(i/46.0,.78+sin(i*.41)*.027-line*.09))
+				c.draw_polyline(surf,Color("fdf5dcba"),maxf(1.0,rect.size.y*.022),true)
+		"blame":
+			c.draw_texture_rect_region(POST,rect,Rect2(2630,407,2100,822))
+		"show":
+			c.draw_texture_rect_region(POST,rect,Rect2(655,395,1960,767))
 		"":
 			c.draw_rect(rect,Color("eddcbc"))
 			c.draw_texture_rect(PAPER,rect,false)
@@ -54,6 +63,19 @@ static func backdrop(c: CanvasItem, place: String, rect: Rect2) -> void:
 			c.draw_texture_rect_region(POST,rect,Rect2(40,228,2440,955))
 	# A faint paper wash only on the set. Keep the character ink untouched.
 	c.draw_rect(rect,Color("fff3dc2d"))
+
+static func sticker(c: CanvasItem, place:String, rect:Rect2)->void:
+	backdrop(c,place,rect)
+	var m:=rect.get_center()
+	match place:
+		"bag":c.draw_texture_rect_region(STASH,Rect2(m-Vector2(23,26),Vector2(46,52)),Rect2(19,6,217,244))
+		"beach":c.draw_texture_rect(BREAD,Rect2(m-Vector2(31,20),Vector2(62,40)),false)
+		"blame":
+			c.draw_texture_rect(WRAP,Rect2(m-Vector2(42,8),Vector2(84,24)),false)
+			for i in 4:c.draw_circle(m+Vector2(10*i-14,-12+i%2*5),3,Color("a35f2e"))
+		"show":c.draw_texture_rect_region(CAMERA,Rect2(m-Vector2(30,24),Vector2(60,48)),CASE)
+		"key":c.draw_texture_rect(KEY,Rect2(m-Vector2(32,22),Vector2(64,44)),false)
+		"post":c.draw_texture_rect_region(MAIL,Rect2(m-Vector2(20,26),Vector2(40,52)),Rect2(625,96,678,883))
 
 static func _apron(c: CanvasItem, at: Vector2) -> void:
 	# The check is sampled from the wrapper by the gull, not painted over the animal's face.
@@ -79,6 +101,14 @@ static func draw_panel(c: CanvasItem, frame: Dictionary, bounce: float, print_te
 	backdrop(c,place,STAGE)
 	var r := Rect2(44,27,141,147)
 	var g := Rect2(266,32,148,141)
+	if place == "show":
+		r.position.x=9
+		g.position.x=299
+	elif place == "blame":
+		r.position.x=74
+		g.position.x=294
+	elif place == "bag":
+		g.position.x=243
 	if place == "post":
 		r.position += Vector2(-7,-10)
 	if action == "sorry":
@@ -88,7 +118,7 @@ static func draw_panel(c: CanvasItem, frame: Dictionary, bounce: float, print_te
 		r.position.y -= bounce * (2 if action == "big_key" else 10)
 		var tilt := .19 if action == "sorry" else (-.15 if action == "accuse" else 0.0)
 		cutout(c,Rules.R,r,tilt+.05*bounce,origin)
-		if int(props.aprons) & Rules.R: _apron(c,r.position+Vector2(84,76))
+		if int(props.hired) & Rules.R: _apron(c,r.position+Vector2(84,76))
 		if props.key == Rules.R:
 			c.draw_texture_rect(KEY,Rect2(r.position+Vector2(76,72),Vector2(92,63)),false)
 	if place == "post":
@@ -97,13 +127,7 @@ static func draw_panel(c: CanvasItem, frame: Dictionary, bounce: float, print_te
 		_foot_shadow(c,origin+g.position+Vector2(60,138),50)
 		g.position.y -= bounce * (13 if action == "bell" else 6)
 		var lean := .06*bounce + (.11 if action == "accuse" else 0.0)
-		cutout(c,Rules.G,g,lean,origin)
-		# An apron comes down from the breast. The short neck tie, body
-		# and borrowed key rotate around the same pivot as the bird.
-		c.draw_set_transform(origin+g.get_center(),lean)
-		if int(props.aprons) & Rules.G:
-			c.draw_polyline([Vector2(-48,-11),Vector2(-37,-24),Vector2(-19,-19),Vector2(-16,-8)],Color("8b4634"),3.0,true)
-			_apron(c,Vector2(-33,-10))
+		cutout(c,Rules.G,g,lean,origin,action=="bite_r")
 		if props.key == Rules.G:
 			var beak := g.get_center() + Vector2(-60,-54).rotated(lean)
 			c.draw_set_transform(origin+beak,lean+.94)
@@ -115,25 +139,28 @@ static func draw_panel(c: CanvasItem, frame: Dictionary, bounce: float, print_te
 			c.draw_texture_rect_region(MAIL,Rect2(bag_at,Vector2(52,68)),Rect2(625,96,678,883))
 	if (int(props.bag) & cast) != 0:
 		if not props.eaten:
-			var x := 355.0 if props.bag == Rules.G else 146.0
+			var x := 224.0 if props.bag == Rules.G else 146.0
 			if action == "handover": x = lerpf(x,146,lift)
 			c.draw_texture_rect_region(STASH,Rect2(x,110,57,64),Rect2(19,6,217,244))
-		else:
-			c.draw_texture_rect(WRAP,Rect2(256,145,119,30),false)
+		elif action not in ["bite_r","bite_g"]:
+			c.draw_texture_rect(WRAP,Rect2(180,141,98,25),false)
 	if action == "bite_r" or action == "bite_g":
-		var mouth := r.position+Vector2(111,56) if action == "bite_r" else g.position+Vector2(-33,14)
-		mouth = mouth.lerp(Vector2(350,123),lift) if action == "bite_r" else mouth.lerp(Vector2(320,130),lift)
-		mouth.y -= bounce * 9.0
-		c.draw_texture_rect(BREAD,Rect2(mouth,Vector2(57,39)),false)
-		c.draw_texture_rect(WRAP,Rect2(mouth+Vector2(-9,19),Vector2(77,20)),false)
+		var raccoon:=action=="bite_r"
+		var mouth:=r.position+Vector2(99,54) if raccoon else g.position+Vector2(9,21)
+		var food:=mouth+Vector2(-6 if raccoon else -55,-6)
+		food=food.lerp(Vector2(199,117),lift)
+		c.draw_texture_rect(BREAD,Rect2(food,Vector2(61,41)),false)
+		c.draw_texture_rect(WRAP,Rect2(food+Vector2(-4,24),Vector2(68,17)),false)
+		for i in 4:
+			c.draw_circle(mouth+Vector2(6*i-11,14+9*i),2.4+(i%2),Color("b87736"),true,-1,true)
 	elif action in ["one_rag","wipe","dishes"]:
 		var cloth_x := 197.0 + 28.0*bounce
 		if action == "wipe": cloth_x = lerpf(155.0,275.0,lift)
 		if action == "dishes": cloth_x = lerpf(266.0,145.0,lift)
 		c.draw_texture_rect_region(Truck.texture("room"),Rect2(cloth_x,118,62,53),Rect2(690,1210,210,180))
-	if place == "show" and print_texture and cast & Rules.G:
-		c.draw_set_transform(origin+Vector2(74*lift,-9*bounce))
-		c.draw_rect(Rect2(170,81,147,76),SHADOW)
-		c.draw_rect(Rect2(168,78,147,76),Color("fffbf0"))
-		c.draw_texture_rect(print_texture,Rect2(173,83,137,54),false)
+	if place == "show" and action in ["sorry","beak","portrait","glare","no_proof"] and print_texture and cast & Rules.G:
+		c.draw_set_transform(origin+Vector2(24*lift,-9*bounce))
+		c.draw_rect(Rect2(149,55,174,85),SHADOW)
+		c.draw_rect(Rect2(147,52,174,85),Color("fffbf0"))
+		c.draw_texture_rect(print_texture,Rect2(153,58,162,63),false)
 	c.draw_set_transform(Vector2.ZERO)

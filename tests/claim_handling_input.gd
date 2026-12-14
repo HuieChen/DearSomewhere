@@ -255,7 +255,8 @@ func _trial(id:String)->void:
         if i==1:await slide_on_desk(_mid("Choice_"+str(keys[i])),spot)
         else:await slide_on_desk(spot,_mid("Choice_"+str(keys[i])))
         verify(node("Choice_"+str(keys[i])).get_node("Face").modulate.a==1.0,"no residual translucency")
-        if i<keys.size()-1:verify(not desk.bag.visible and "" in desk.pair,"pack only after the last manual tag")
+        if i<keys.size()-1:
+            verify(desk.bag.visible==(id=="radio" and i>=2) and "" in desk.pair,"one checked repair suffices, all three letters required")
     verify(desk.pair==keys and desk.bag.visible,"alternate both drag directions, pack after last tag")
     _rests(node(second),id+" ledger accepted a piece")
     # A player who doesn't drag can pick the attached paper, not just the
@@ -288,7 +289,7 @@ func _trial(id:String)->void:
     await shot(id+"-ready")
     var last:=_mid("Choice_"+str(keys.back()))
     await _right(last)
-    verify(not desk.bag.visible and desk.pair.back()=="" and desk.pair[0]==keys[0],"undo the last row without losing the first")
+    verify(desk.bag.visible==(id=="radio") and desk.pair.back()=="" and desk.pair[0]==keys[0],"undo the last row without losing the first")
     await slide_on_desk(_mid("LedgerMatch%d"%(keys.size()-1))+Vector2(253,0),last)
     verify(desk.pair==keys and j.token()==id+":1","retry without a hidden advance")
     await click("CampaignClose")

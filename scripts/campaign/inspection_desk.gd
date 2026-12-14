@@ -120,13 +120,28 @@ func configure(record: Dictionary, observed: bool, en: bool) -> void:
     _mount_search()
     _refresh_note()
 
+func _print_stock(page:Control,index:int)->void:
+    var rect:=Rect2(Vector2.ZERO,page.size)
+    page.draw_rect(Rect2(Vector2(4,5),rect.size),Color("44220f37"))
+    page.draw_rect(rect,Color("fff3d5") if index==0 else Color("efdfbf"))
+    preload("res://scripts/ui/paper_fibre.gd").rect(page,rect)
+    page.draw_line(Vector2(27,44),Vector2(rect.end.x-27,44),Color("785a4769"),1.5)
+    if index==0:
+        page.draw_line(Vector2(22,8),Vector2(22,rect.end.y-9),Color("ab665d60"),1.5)
+    else:
+        page.draw_line(Vector2(27,40),Vector2(rect.end.x-27,40),Color("785a474d"),1.0)
+
 func configure_comparison(texts: Array, records: Array, seen: Array, en: bool) -> void:
     english = en
     mouse_filter = MOUSE_FILTER_IGNORE
     var titles := ["Original draft","In print"] if en else ["未刊出的原稿","刊出的文字"]
     for i in 2:
-        var paper := UI.paper_leaf(self, Rect2(12 + 376*i, -56, 360, 481),
-                Color.WHITE if i == 0 else Color("f1e7d5"))
+        var paper:=Control.new()
+        var extent:=Vector2(725,([236,202] if en else [186,165])[i])
+        var top:=(-42 if en else 0) if i==0 else (211 if en else 206)
+        UI.place(paper,self,Rect2(Vector2(16+18*i,top),extent))
+        paper.mouse_filter=MOUSE_FILTER_IGNORE
+        paper.draw.connect(_print_stock.bind(paper,i))
         var title := Label.new()
         title.name = "ComparisonHeading"
         title.text = titles[i]
@@ -135,11 +150,11 @@ func configure_comparison(texts: Array, records: Array, seen: Array, en: bool) -
         title.add_theme_font_size_override("font_size",22)
         title.add_theme_font_override("font",UI.ACTION_FONT)
         title.add_theme_color_override("font_color",INK)
-        UI.place(title,paper,Rect2(29,24,302,50))
-        var ink := UI.body(paper,str(texts[i]),Rect2(22,69,316,390),23)
+        UI.place(title,paper,Rect2(33,6,638,39))
+        var ink := UI.body(paper,str(texts[i]),Rect2(34,51,655,extent.y-58),22 if en else 25)
         ink.name = "ComparisonText"+str(i)
         ink.scroll_active = false
-        ink.add_theme_constant_override("line_separation",5)
+        ink.add_theme_constant_override("line_separation",2)
         # This is printed ink. Pass clicks through to the same lens pickup as
         # the rest of the sheet, including the first line on either side.
         ink.selection_enabled = false

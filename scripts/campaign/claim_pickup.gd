@@ -607,12 +607,14 @@ func _idle_caption()->void:
         elif envelopes:
             caption.text=paper._tr("签都对上了。把姑妈的信拖进右边的邮袋。","Tags matched. Drag the aunt’s letter to the mailbag.")
         else:
-            caption.text=paper._tr("签都对上了。把收音机拖进右边的邮袋。","Tags matched. Drag the radio to the mailbag.")
+            caption.text=paper._tr("返修件已核对。把收音机拖进右边的邮袋。","Repair checked. Drag the radio to the mailbag.")
+    elif not envelopes and conflict_row<0:
+        caption.text=paper._tr("点箱子看侧面区名，数盖上的封带。只给收音机贴「返修」签。","Turn boxes to check the wing. Count the bands. Only the radio needs a Repair tag.")
     elif chosen!=null and conflict_row<0:
         caption.text=paper._tr("点登记纸上的一行，给它贴签。","Tap a line in the ledger to label this item.")
     elif conflict_row>=0:
         caption.add_theme_color_override("font_color",Color("8d4026"))
-        var action:String=paper._tr(" 拖动已贴的签互换。"," Drag a tag to swap.") if chosen==null else paper._tr(" 点一行换签。"," Tap a row to swap.")
+        var action:String=paper._tr(" 拖动纸签重贴。"," Move the tag.") if chosen==null else paper._tr(" 点一行换签。"," Tap a row to swap.")
         caption.text=Book.conflict(paper.event_id,pair,locale)+action
     elif "" in pair:
         if pair.count("")==1:
@@ -628,6 +630,10 @@ func _show_comparison()->void:
     if paper.locked or not is_visible_in_tree() or get_viewport().gui_is_dragging():return
     if conflict_row>=0:
         _touch(tabs[conflict_row])
+        return
+    if not envelopes:
+        caption.text=paper._tr("西区有两个 17 号。查 B 架那行的封带数。","Two boxes are West 17. Check the band count for shelf B.")
+        _touch(loose[2] if loose[2].visible else register.reference_paper)
         return
     if pair.count("")==1:
         _touch(loose[pair.find("")])
@@ -711,6 +717,7 @@ func _refresh()->void:
     var placed:=pair.size()-pair.count("")
     progress_ink.text=paper._tr("已贴 %d/%d","%d/%d tags")%[placed,pair.size()]
     if conflict_row>=0:progress_ink.text=paper._tr("待核对","Recheck")
+    if not envelopes and conflict_row<0:progress_ink.text=paper._tr("取一件","Collect one")
     if bag.visible:progress_ink.text=paper._tr("已核对","Matched")
     progress_ink.add_theme_color_override("font_color",Color("954228") if conflict_row>=0 else Color("345d54"))
     for index in pieces.size():

@@ -469,8 +469,7 @@ func submit(expected_token:String,answer:Dictionary,place:String)->String:
         var mismatch:=validate(event(id).steps[2],{"choice":answer.claim_piece})
         if not mismatch.is_empty():return mismatch
     var personal_pickup:bool=expected_token=="grandmother:1" and answer.get("addressed_pickup")==true and state.events[id].get("collected")==true
-    var sealed_check:bool=expected_token=="war_letter:1" and PublicRoute.proven(answer) and PublicRoute.proven(work(id).get("answer",{})) and state.events[id].choices.get("0",{}).get("seen",[]).any(func(n):return int(n)==0)
-    var error:="" if personal_pickup or sealed_check else validate(step,answer)
+    var error:="" if personal_pickup else validate(step,answer)
     if not error.is_empty():return error
     if expected_token=="dog_gift:2" and not gift_test(step,answer.get("positions",{})).is_empty():
         return "箱内相框还没固定好。"
@@ -498,11 +497,9 @@ func submit(expected_token:String,answer:Dictionary,place:String)->String:
         for detail:String in answer.heard_mail:news["mail/"+detail]=true
         state.heard_town_news=news
     for key:String in step.get("gives",{}):state.evidence[key]=step.gives[key]
-    if expected_token=="war_letter:1" and not sealed_check:
+    if expected_token=="war_letter:1":
+        state.flags.erase("war_sealed")
         state.flags.war_opened=true
-    if sealed_check:
-        state.flags.war_sealed=true
-        state.evidence.war_identity=PublicRoute.NOTE[0]
     if step.has("flag"):state.flags[step.flag]=answer.get("choice",answer.get("strikes",true))
     progress.step=int(progress.step)+1
     var item:=event(id)

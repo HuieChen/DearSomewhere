@@ -81,13 +81,13 @@ func _next_move() -> String:
 
 func prompt() -> String:
     match _next_move():
-        "lamp":return tr2("书店的入库卡不见了，账页上还留着压痕。","The index card is gone. Something dented the paper underneath.")
-        "stub":return tr2("账页上夹着半张回执。","Half a receipt is still clipped to the ledger.")
-        "peel":return tr2("这本书有一角翘起来了。","One corner of this jacket is loose.")
+        "lamp":return tr2("要找 Maya 演出的节目单。转动台灯，看清账页上压出的书号。","Find Maya’s programme. Tilt the lamp to read the book number pressed into the ledger.")
+        "stub":return tr2("取下右页夹着的半张回执。书架上同号的合订本里也许有另一半。","Take the stub from the right page. The volume on the shelf may hold its other half.")
+        "peel":return tr2("掀开书皮右下角，核对里面的原编号。","Lift the lower right corner of the wrapper to check the old number.")
         "open":return tr2("编号对上了。书里夹着什么？","The number matches. What’s tucked inside?")
         "book1":return tr2("照着入库编号，找出重包过的书。","Which rewrapped book matches the ledger number?")
         "left","voucher":return tr2("看看封底里夹着什么。","Check the pockets inside the back cover.")
-        "turn_l","turn_r","l","r":return tr2("在装订台翻正两张残票，沿着齿口拼好。","At the bench, turn the stubs face up and match their torn edges.")
+        "turn_l","turn_r","l","r":return tr2("在装订台把残票移到纸夹下。齿口朝里，拼成一张。","At the bench, turn the stubs face up and match their torn edges.")
         "unfold":return tr2("回到柜台，把折好的凭单展开。","Unfold the slip by the lamp at the counter.")
         "late":return tr2("那天有两场演出。凭单对应账本上的哪一行？","Two shows that night. Which ledger entry matches the slip?")
         "file":return tr2("把展开的凭单和回执收进资料袋。","Slip the ticket into the pocket with the receipt.")
@@ -104,7 +104,7 @@ func hints() -> Array:
     if move=="book1":
         return [tr2("缺了一角的书皮比下面的标签新。","One jacket is newer than its label."),tr2("核对字母和数字的顺序，有个数字被盖住了。","Check the letter and digit order. A digit is covered."),tr2("取出左起第二本，看看标签。","Take the second book from the left and check its label.")]
     if move in ["turn_l","turn_r","l","r"]:
-        return [tr2("两半红章应该拼成一个圆。","Both red arcs make one circle."),tr2("点印有背面字样的残票翻面，纸齿要相对。","Tap a stub to turn it. The torn edges face each other."),tr2("把带编号的放左边，另一半放右边。也能先点票，再点下方夹角。","Number on the left, return mark on the right. Tap a stub and its slot.")]
+        return [tr2("两半红章应该拼成一个圆。","Both red arcs make one circle."),tr2("点印有背面字样的残票翻面，纸齿要相对。","Tap a stub to turn it. The torn edges face each other."),tr2("有编号的半张放左边。","Put the numbered half on the left.")]
     if move=="late":
         return [tr2("同一天的票，入场时间却不一样。","The tickets share a date but not a curtain time."),tr2("凭单下面一折写着场次。","Check the bottom fold for the show."),tr2("在账本左页选周四晚场。","Mark Thursday’s late show on the left page.")]
     var detail := {
@@ -384,28 +384,44 @@ func _bench() -> void:
     elif i==1 and not d.get("open",false):
         var cover := Rect2(397,42,401,511)
         draw_rect(Rect2(cover.position+Vector2(3,10),cover.size),EDGE)
-        draw_rect(cover,Color("557164"))
         var peeled := bool(d.get("peeled",false))
-        if not peeled:
-            draw_rect(cover,CLOTH[1])
-            _corner(cover.end,clampf(123-(_offset.x+_offset.y)*.5,90,390) if held=="peel" else 123)
-        else:
-            var stamp_box := Rect2(596,390,157,94)
+        sheet(cover,Color("557164"))
+        var jacket:=cover.grow(-4)
+        var reach:=clampf(121-(_offset.x+_offset.y)*.5,90,346) if held=="peel" else 121.0
+        if peeled:reach=lerpf(_from,348.0,_ease) if _motion=="peel" else 348.0
+        var tip:=jacket.end-Vector2(0,reach)
+        var base:=jacket.end-Vector2(reach,0)
+        var fold:=PackedVector2Array([jacket.position,Vector2(jacket.end.x,jacket.position.y),tip,base,Vector2(jacket.position.x,jacket.end.y)])
+        if peeled:
+            var stamp_box := Rect2(607,410,146,91)
             sheet(stamp_box)
             ink(stamp_box,CODES[1],34,SEAL)
-            var width := lerpf(_from,397.0,_ease) if _motion=="peel" else 397.0
-            var tip := cover.end-Vector2(0,width)
-            var base := cover.end-Vector2(width,0)
-            draw_colored_polygon(PackedVector2Array([cover.position,Vector2(798,42),tip,base,Vector2(397,553)]),CLOTH[1])
-            draw_line(tip,base,EDGE,7,true)
-            draw_line(tip-Vector2(0,6),base-Vector2(0,6),Color("f1d49b"),5,true)
-        Fibres.rect(self,cover)
-        draw_line(Vector2(420,44),Vector2(420,550),EDGE,6)
-        var label := Rect2(448,112,289,83)
-        sheet(label)
-        ink(label,tr2("书店  /  合订本","Bookshop  /  Bound"),25)
+        draw_colored_polygon(fold,Color("d6b17f"))
+        var uv:=PackedVector2Array()
+        for v in fold:uv.append((v-jacket.position)/jacket.size)
+        Fibres.polygon(self,fold,uv)
+        draw_line(Vector2(421,46),Vector2(421,548),Color("8c684d"),16)
+        draw_line(Vector2(431,47),Vector2(431,548),Color("f4d597"),2)
+        for y in range(69,539,26):
+            draw_circle(Vector2(419,y),3.7,Color("573822"))
+            draw_line(Vector2(419,y),Vector2(419,y+17),Color("efd7a0"),2.4,true)
+        var label:=Rect2(464,79,284,99)
+        sheet(label,Color("f7e4b6"))
+        ink(Rect2(478,90,256,44),tr2("剧场旧藏  ·  合订本","Theatre programmes"),25,TEAL)
+        ink(Rect2(478,135,256,28),"S O L M E R E   ·   B   /   02",16,SEAL)
+        if not peeled:
+            sheet(Rect2(468,218,274,168),Color("fae6bc"))
+            draw_texture_rect_region(Bitmap.texture(ROOM),Rect2(476,227,258,149),CROP[1],Color("e2c7a7"))
+        var inn:=jacket.end-Vector2(reach,reach)
+        if not peeled:
+            for fact in [.18,.37,.61]:
+                draw_line(tip.lerp(inn,fact*.14),base.lerp(inn,fact*.14),Color("b08658"),1.8,true)
+        draw_line(tip,base,Color("58301968"),6,true)
+        var curl:=tip.lerp(base,.5)-Vector2.ONE*minf(38,reach*.28)
+        draw_colored_polygon(PackedVector2Array([tip,base,curl]),Color("f9dda6"))
+        draw_polyline(PackedVector2Array([tip,curl,base]),Color("ffebc7"),2,true)
         hot("open" if peeled else "peel",cover,not peeled)
-        if peeled:_tag("wrap",Rect2(425,213,157,54),tr2("包回去","Rewrap"))
+        if peeled:_tag("wrap",Rect2(443,204,154,48),tr2("包回去","Rewrap"))
         ink(Rect2(404,555,414,52),tr2("翻开封底","Open back cover") if peeled else tr2("掀起纸角","Lift the corner"),23,TEAL)
         hot("cover_tab",Rect2(404,551,414,54))
     else:
@@ -528,7 +544,7 @@ func _light(angle:float) -> void:
     d.angle=angle
     if strength(angle)>.86:
         d.read=true
-        note(tr2("旧卡片的笔迹压在下一页上。","The old card left a clear impression."),"tool")
+        note(tr2("压痕里是 B-27。取下右页的半张回执。","B-27. Take the receipt stub on the right."),"tool")
     else:
         note(tr2("斜光掠过纸面时，压痕最深。","Skim the page with light to see the grooves."),"tool")
 
@@ -563,7 +579,7 @@ func act(key:String,at:Vector2,drag:bool) -> void:
     if key.begins_with("book") and _view()=="shelf":
         d.book=clampi(int(key.right(1)),0,4)
         d.view="bind"
-        note(prompt() if _book()==1 else tr2("这本是原装书皮。","This book still has its original cover."),"wood")
+        note(prompt() if _book()==1 else tr2("这本的编号和账页不符。放回书架，对照封脊上的编号。","A different number. Go back to the shelves and check the spines."),"wood")
         return
     match key:
         "lamp","handle":
@@ -575,7 +591,13 @@ func act(key:String,at:Vector2,drag:bool) -> void:
         "stub","left","voucher":
             if key!="stub" and (_book()!=1 or not d.get("open",false)):return
             d[{"stub":"r","left":"l","voucher":"voucher"}[key]]=true
-            note(tr2("凭单先放在灯座旁。","The folded slip is beside the lamp.") if key=="voucher" else tr2("残票放在装订台上了。","The stub is on the binding bench."))
+            if key=="stub":
+                note(tr2("半张回执放在装订台了。按账页压痕去书架找合订本。","The stub is on the bench. Look for the ledger number on the shelves."))
+                return
+            if key=="left":
+                note(tr2("拿到另一半了。再取出夹着的折页。","Now take the folded programme from the other pocket."))
+                return
+            note(tr2("凭单放回柜台了。看看右侧两张残票，拼好齿口。","The slip is by the lamp. Join the torn edges of the two stubs here.") if key=="voucher" else tr2("残票放在装订台上了。","The stub is on the binding bench."))
         "carry","find_r":
             act("counter",at,false)
         "shelf_return","shelf_take":
@@ -605,7 +627,7 @@ func act(key:String,at:Vector2,drag:bool) -> void:
                 _place_half(key,side)
             elif d.get("picked","")!=key and not _back(key):
                 d.picked=key
-                note(tr2("点纸夹下方的空位，再点残票可翻面。","Tap a slot to place it, or tap the stub again to turn."))
+                note(tr2("放进纸夹，或再点一下翻面。","File the stub or tap it again to flip it."))
             else:_turn_half(key)
         "slot_l","slot_r":
             if d.get("picked","") in ["l","r"]:_place_half(d.picked,key.right(1))

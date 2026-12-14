@@ -1752,7 +1752,7 @@ func map_letter_note()->String:
         "cover_letter:3":return host._tr("晓六读过这份了。带回邮局，把她点头的那一稿寄走。","Saturday has read this draft. Take the copy she chose to the post office and send it.")
         "performance:0":return host._tr("Rae 昨天答应带录音来。去观景台找她。","Rae said yesterday she’d bring the recording. Meet her at the lookout.")
         "offer:0":return host._tr("红色广告单右下角有小字。回邮局拿放大镜看看，再收进邮袋。","There’s fine print at the bottom right of the red flyer. Check it with the lens at the post office before packing it.")
-        "portfolio:1":return host._tr("回邮局，把晓六的求职材料平放进同一个盒子。","Back at the post office, pack Saturday’s application materials flat in the same box.")
+        "portfolio:1":return host._tr("回邮局，把晓六的求职材料装好。","Pack Saturday’s application at the post office.")
         "maya_truth:1":return host._tr("Jo 的信读完了。Maya 说，回书店就把那两份稿子摊给我看。","I’ve read Jo’s letter. Maya said she’d lay out both copies when I came back to the bookshop.")
         "maya_truth:letter":
             return host._tr("Maya 说可以读。外婆的信在邮局书桌上。","Maya said I could read it. Grandma’s letter is on the post office desk.")
@@ -1946,13 +1946,21 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
     if not extra.is_empty():
         # The existing advance arrow always continues the delivery. Asking is
         # an optional line of conversation and never acknowledges the letter.
-        ask=UI.tool_action(dialogue,"",Rect2(350,838,363,48),func():
+        var words:=dialogue.get_node("SpokenLine") as RichTextLabel
+        var ink_height:=words.size.y
+        # The first short line shares the paper with the question. Reserve its
+        # own full hit area, and give the following reply the whole page back.
+        var question_rect:=Rect2(387,805,337,47) if first_handoff else Rect2(365,834,350,43)
+        if first_handoff:words.size.y=minf(ink_height,question_rect.position.y-words.position.y-5.0)
+        ask=UI.tool_action(dialogue,"",question_rect,func():
             var button:Button=dialogue.get_node("AskResident")
             if dialogue._locked or dialogue._closing or button.disabled:return
             button.disabled=true
             button.hide()
             cursor.asked=true
-            if first_handoff:dialogue.get_node("PersonalLetterHandoff").hide()
+            if first_handoff:
+                words.size.y=ink_height
+                dialogue.get_node("PersonalLetterHandoff").hide()
             for language:String in ["zh","en"]:
                 pages[language]=_dialogue_pages(extra,language)
             var first_extra:Dictionary=pages[dialogue.locale][0]
@@ -1967,7 +1975,7 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
     var update_question:=func(index:int):
         if not is_instance_valid(ask) or ask.disabled:return
         ask.text=question[int(dialogue.locale=="en")]
-        UI.fit_action(ask,31,24)
+        UI.fit_action(ask,26,21)
         ask.visible=index==pages[dialogue.locale].size()-1
         if ask.visible:
             var next_button:Button=dialogue.get_node(dialogue.advance_name)
@@ -2438,7 +2446,9 @@ func _resume_inspection(token:String,work:Dictionary,brief:bool)->String:
     var page:=int(work.get("page",0))
     var first:=0 in seen or 0.0 in seen
     var second:=1 in seen or 1.0 in seen
-    if token in ["theo:1","radio:1"]:
+    if token=="radio:1":
+        return host._tr("西区 B 架 17 号","West B–17") if brief else host._tr("转箱看区名，按登记簿核对封带，把返修件带给 Arthur。","Turn the boxes and check the bands in the ledger. Pack Arthur’s repair.")
+    if token=="theo:1":
         return host._tr("按取件条装袋","Match the slip") if brief else host._tr("照登记簿把取件签配回去，再替人取件。","Match the loose tags to the mail before packing the requested piece.")
     if token=="returned_mayor:0":
         if not first:

@@ -54,6 +54,11 @@ func run()->void:
 	for group:Array in scenes:
 		expected.append_array(group)
 	var misplaced:=false
+	var scroll_low:=1.0
+	var interrupted:=false
+	var speed_delta:=0.0
+	var last_rate:=-1.0
+	var joined_samples:=0
 	var deadline:=Time.get_ticks_msec()+150000
 	while Time.get_ticks_msec()<deadline:
 		await RenderingServer.frame_post_draw
@@ -86,6 +91,14 @@ func run()->void:
 		var pages:Array=film.EN_LINES[-1] if english else film.ZH_LINES[-1]
 		var page:=pages.find(film._copy.text)
 		var seconds:float=film._video.stream_position
+		if not film._envelope.visible and not film._closing_title and not film._revealed:
+			var rate:float=film._video.speed_scale
+			if last_rate>=0.0:speed_delta=maxf(speed_delta,absf(last_rate-rate))
+			last_rate=rate
+			if page_order.size()>=1 and page_order.size()<8:
+				scroll_low=minf(scroll_low,film._roll.modulate.a)
+				if film._copy.text.is_empty():joined_samples+=1
+				if film._roll.modulate.a<.94:interrupted=true
 		if not clear_text.is_empty() and not layout.has(clear_text):
 			var copy:=film._copy as Label
 			var font:=copy.get_theme_font("font")
@@ -152,6 +165,9 @@ func run()->void:
 			observed[label]={"source_seconds":seconds,"page":page,"ink_opacity":ink}
 			var error:=root.get_texture().get_image().save_png(evidence+label+".png")
 			verify(error==OK,"record "+label)
+	lens["continuity"]={"scroll_min":scroll_low,"blank_ink_frames":joined_samples,"max_speed_step":speed_delta}
+	verify(not interrupted and joined_samples>4,"same scroll stays through the shop, street, loft and dusk")
+	verify(speed_delta<.12 and speed_delta>.0001,"picture ramps in and out of the original wipes")
 	lens["framing_errors"]=framing_errors
 	lens["sampled_frames"]=frames
 	lens["uncaptioned_seconds"]=letter_seconds

@@ -16,20 +16,20 @@ const LINES := {
 	"no_scene":["选一张场景贴进来","Pick a backdrop."],
 	"no_gull":["信袋呢？跑腿的呢？","One bag. No courier."],
 	"no_boss":["老大还没来？","Where’s the boss?"],
-	"reversal":["围裙归你管，信归我管！","Your kitchen. My mail!"],
+	"reversal":["餐车听你的，邮局听我的！","Your kitchen. My mail!"],
 	"no_shift":["你管餐车，我可没上班。","Your truck. I’m off duty."],
 	"double_boss":["怎么哪儿都是你管我？","You’re my boss here too?"],
 	"letters_only":["信送完了，午饭呢？","Mail’s out. Any lunch?"],
-	"on_duty":["围裙里可装不下信。","Mail won’t fit in an apron."],
+	"on_duty":["今天还得送信呢。","Still on mail duty today."],
 	"overqualified":["带着店钥匙来应聘？","Applying with the shop key?"],
 	"owner_away":["老板去采购了，晚班再来。","She’s out. Try the night shift."],
 	"small_apron":["给尾巴也留个洞啊！","Where does my tail go?"],
-	"crooked_hat":["围裙有了，鱼呢？","Got an apron. Where’s the fish?"],
-	"two_aprons":["围裙正好一人一件。","Two aprons. Just enough."],
-	"already_hired":["一天只发一条围裙。","One apron each. Nice try."],
+	"hired_gull":["我来应聘，管饭吗？","Does the job include lunch?"],
+	"hired_both":["两位都来应聘？","Two applicants?"],
+	"already_hired":["已经登记过了呀。","You already signed up."],
 	"key_returned":["老板回来了，钥匙还她。","She’s back. Key, please."],
 	"one_key":["店里只有一把钥匙。","Only one key to the truck."],
-	"unhired":["没领围裙，不能代班。","No apron? No key."],
+	"unhired":["先应聘，才能代班。","Apply before taking the key."],
 	"tug_of_war":["两位帮工，只能留一位。","Two helpers. One key."],
 	"big_key":["这把钥匙比我尾巴还重。","Heavier than my tail!"],
 	"bell":["老板去采购，今天听我的！","She’s out. I’m in charge!"],
@@ -51,10 +51,10 @@ const LINES := {
 	"no_witness":["得叫上另一位。","We need the other one."],
 	"where":["午饭呢？明明还没吃。","Lunch? Nobody’s eaten yet."],
 	"again":["这话你刚才说过啦！","You said that already!"],
-	"accuse":["海鸥，是你吃的吧！","Gull! You ate it!"],
+	"accuse":["小浣熊：海鸥，是你吃的吧！","Raccoon: Gull ate it!"],
 	"caught":["你嘴边还有面包屑。","Crumbs on your beak."],
 	"no_accusation":["我还什么都没说呢。","I haven’t accused anyone."],
-	"sorry":["好吧，是我吃的。对不起。","It was me. I’m sorry."],
+	"sorry":["小浣熊：是我吃的，对不起。","Raccoon: It was me. Sorry."],
 	"beak":["这张嘴是你的呀，海鸥。","That’s your beak, Gull."],
 	"portrait":["只拍到了交接，没拍到吃。","That’s the handoff, not the bite."],
 	"glare":["瞪得挺凶，没拍到吃。","A fierce stare. No bite."],
@@ -83,7 +83,7 @@ func _panels() -> Array:
 	var row: Variant = d.get("row"+str(_page_no()),[])
 	if row is Array and row.size() == 4 and row.all(func(p): return p is Dictionary):
 		return row.duplicate(true)
-	var board := [Plot.panel("post" if _page_no() == 0 else "",0)]
+	var board := [Plot.panel("",0)]
 	for i in 3: board.append(Plot.panel("",0))
 	return board
 
@@ -98,8 +98,8 @@ func _words(pair: Array) -> String:
 
 func prompt() -> String:
 	if _page_no() == 0:
-		return tr2("假如小浣熊给海鸥打晚工，回到邮局却还是老大？","What if Raccoon works for Gull at night but is boss at the post office?")
-	return tr2("假如小浣熊偷吃三明治又冤枉海鸥，怎样让它亲口道歉？","Raccoon steals lunch and blames Gull. Make Raccoon apologise.")
+		return tr2("排出海鸥当上餐车代班的经过。晚班小浣熊听它的，回到邮局正好相反。","Gull gets the truck key and directs Raccoon at night. At the post office their roles reverse.")
+	return tr2("排好午餐前后的四格。相机只能拍一次，要拍到谁偷吃，才能替海鸥洗清冤枉。","Put the lunch story in order. You have one photo to prove who ate the sandwich.")
 
 func _process(delta: float) -> void:
 	if _pulse > 0:
@@ -152,7 +152,7 @@ func paint() -> void:
 		sheet(card,Color("fff3d7"))
 		ink(Rect2(pos+Vector2(5,1),Vector2(37,29)),str(i+1),24,RUSSET)
 		ink(Rect2(pos+Vector2(64,0),Vector2(340,31)),_words(LOCATIONS[frame.place]),23,PINE)
-		Stage.draw_panel(self,frame,pulse,photo,pos+Vector2(4,31),lift*lift)
+		Stage.draw_panel(self,frame,pulse,photo if i>_camera_index() else null,pos+Vector2(4,31),lift*lift)
 		if frame.cast == 0 and frame.place.is_empty():
 			for corner in [Vector2.ZERO,Vector2.RIGHT,Vector2.DOWN,Vector2.ONE]:
 				var along: Vector2 = Vector2.ONE - corner*2
@@ -186,14 +186,14 @@ func paint() -> void:
 	_drag_cutout(story,photo)
 
 func _palette(chapter: int, photo: Texture2D) -> void:
-	ink(Rect2(1000,6,384,41),tr2("把贴纸拖进格子，或先点贴纸","Drag a sticker or pick one first"),24,PINE)
-	ink(Rect2(1000,48,384,35),tr2("再放一次可取下，拖格子可互换","Repeat to remove · Drag to swap"),20)
+	ink(Rect2(1000,6,384,41),tr2("拖入场景，再放角色","Place scenes, then animals") if chapter==0 else tr2("排好场景，再放相机","Order scenes, then add a camera"),24,PINE)
+	ink(Rect2(1000,48,384,35),tr2("同一张再点可取下，拖格子互换","Repeat to remove · Drag to swap") if chapter==0 else tr2("角色会跟来，也能单独换掉","Both join in. Tap to change the cast."),20)
 	var places: Array = Plot.SHIFT if chapter == 0 else Plot.LUNCH
 	for i in 4:
 		var rect := Rect2(1010+(i%2)*186,97+floori(i/2.0)*115,174,104)
 		var place: String = places[[0,3,1,2][i]]
 		_sticker(rect,place)
-		Stage.backdrop(self,place,Rect2(rect.position+Vector2(8,7),Vector2(158,60)))
+		Stage.sticker(self,place,Rect2(rect.position+Vector2(8,7),Vector2(158,60)))
 	# Keep both original actors available. A pair is two ordinary cast bits in the save.
 	var actors := ["r","g"] if chapter == 0 else ["r","pair","g"]
 	var stride := 186 if chapter == 0 else 124
@@ -249,17 +249,17 @@ func _drag_cutout(story: Dictionary, photo: Texture2D) -> void:
 	elif held == "lens":
 		draw_texture_rect_region(Stage.CAMERA,Rect2(lifted.position+Vector2(34,11),Vector2(77,63)),Stage.CASE)
 	else:
-		Stage.backdrop(self,held,Rect2(lifted.position+Vector2(8,7),Vector2(158,60)))
+		Stage.sticker(self,held,Rect2(lifted.position+Vector2(8,7),Vector2(158,60)))
 	ink(Rect2(lifted.position+Vector2(6,lifted.size.y-37),Vector2(lifted.size.x-12,34)),_words(LOCATIONS[held]),23)
 
 func _role(actor: int, props: Dictionary) -> String:
 	if props.key == actor: return tr2("代班","in charge")
-	if int(props.aprons) & actor: return tr2("帮工","helper")
+	if int(props.hired) & actor: return tr2("帮工","helper")
 	return tr2("未上工","off duty")
 
 func _inspect(frame: Dictionary) -> void:
 	if frame.cast == 0 or frame.place.is_empty():
-		note(tr2("先点右边的贴纸，再点这里。","Pick a sticker on the right, then tap here."))
+		note(tr2("先挑一张贴纸。","Pick a sticker first."))
 	elif _page_no() == 0:
 		note(tr2("邮局归小浣熊管。餐车里，小浣熊%s，海鸥%s。","Raccoon runs the post. At the truck, Raccoon is %s and Gull is %s.") % [
 			_role(Plot.R,frame.props),_role(Plot.G,frame.props)])
@@ -310,6 +310,8 @@ func act(key: String, at: Vector2, drag: bool) -> void:
 		var bit := Plot.R if sticker == "r" else Plot.G
 		row[i].cast = int(row[i].cast) ^ bit
 	elif not sticker.is_empty() and sticker in LOCATIONS:
+		if _page_no()==1 and row[i].place=="" and int(row[i].cast)==0:
+			row[i].cast=Plot.BOTH
 		row[i].place = "" if row[i].place == sticker else sticker
 	else:
 		_inspect(_replay().frames[i])
@@ -333,7 +335,10 @@ func _apply(row: Array, snap: int, i: int) -> void:
 	elif old.won:
 		note(tr2("结尾变了！想拿回上一版，可以撤销。","A different ending! Undo to get the old one back."),"camera" if shutter else "flip")
 	elif shutter:
-		note("","camera")
+		var shot:Dictionary=updated.photo
+		note(tr2("洗出来的照片里没拍到偷吃。再选一格。","The print missed the bite. Move the camera.") if shot.action!="bite_r" else tr2("照片里有面包屑。谁还没看到它？","Crumbs in the picture. Who still needs to see it?"),"camera")
+	elif updated.frames[i].action in ["unhired","no_food","no_picture","no_witness","tug_of_war","no_accusation","no_scene"]:
+		note(_words(LINES[updated.frames[i].action]))
 	elif updated.frames[i].action == "bell":
 		note("","bell")
 	else: note("","paper")
@@ -342,7 +347,7 @@ func hints() -> Array:
 	if _page_no() == 0:
 		return [
 			tr2("邮局和餐车，谁说了算？点一格看看各自的差事。","Tap a panel. Who is in charge at each workplace?"),
-			tr2("先领围裙才能接钥匙。交接两次，老板就回来了。","Only a helper can take the key. A second handover gives it back."),
+			tr2("先应聘才能接钥匙。交接两次，老板就回来了。","Only a helper can take the key. A second handover gives it back."),
 			tr2("海鸥应聘再接班，晚班雇小浣熊，最后一起回邮局。","Hire Gull, give Gull the key, then put both on nights and back on mail.")]
 	return [
 		tr2("小浣熊为什么肯认错？谁能证明它吃了午饭？","What could prove who ate lunch?"),

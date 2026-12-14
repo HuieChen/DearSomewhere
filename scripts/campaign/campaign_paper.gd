@@ -122,10 +122,11 @@ func configure(owner_node:Node,data:Dictionary,kept:bool=false)->void:
         var paper_size:Vector2=STORY_PAPER_SIZES[expected_token]
         bounds=Rect2((Vector2(1600,900)-paper_size)*.5,paper_size)
     elif expected_token in ["theo:2","radio:2"] or step.has("desk_work"):bounds=Rect2(230,90,1140,720)
+    elif expected_token=="visible:1":bounds=Rect2(230,90,1140,720)
     elif compact_choice:
         var height:float = 224+step.options.size()*(105 if expected_token=="returned_mayor:2" else 75)
         bounds = Rect2(388,(900-height)*0.5,824,height)
-    on_counter=handled_envelope or at_letter_desk or step.has("desk_work") or expected_token in ["theo:2","radio:2"] or str(step.kind) in ["inspect","read","sequence","pack","strike","cook","write","order"]
+    on_counter=expected_token=="visible:1" or handled_envelope or at_letter_desk or step.has("desk_work") or expected_token in ["theo:2","radio:2"] or str(step.kind) in ["inspect","read","sequence","pack","strike","cook","write","order"]
     if on_counter:
         if expected_token=="radio:2":
             var shelving := TextureRect.new()
@@ -443,20 +444,25 @@ func _build_contents()->void:
             var pull:=preload("res://scripts/campaign/letter_pull.gd").new()
             UI.place(pull,area,Rect2(Vector2.ZERO,area.size))
             pull.configure(AuthoredMail.sealed_for(event_id),step.pull_sheet,controller.host.preferences.values.language=="en",
-                answer.get("flap_open",false),AuthoredMail.letter_tint(event_id))
+                answer.get("flap_open",false),AuthoredMail.letter_tint(event_id),
+                Rect2(12,120,450,255) if expected_token=="war_letter:1" else pull.POCKET)
             pull.mark_sheet(event_id)
             if event_id in ["visible","last_letter"]:title_label.hide()
             if event_id=="visible":pull.mark_cover(["申请资料","Application papers"])
             elif event_id=="last_letter":pull.mark_cover(["Anne 亲启","For Anne"])
-            elif expected_token=="war_letter:1" and not answer.get("flap_open",false):
-                pull.mark_cover(["收件人亲启","For the recipient only"])
+            elif expected_token=="war_letter:1":
+                title_label.hide()
+                pull.mark_cover(["车站路 12 号    ·    艾琳寄","12 Station Rd   ·   From Irene"])
+                pull.outer_note.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
+                var slip:=preload("res://scripts/puzzles/public_route.gd").new()
+                slip.mount(area,pull.english)
+                slip.pressed.connect(func():sound.play("paper"))
             pull.unsealed.connect(func():
                 answer.flap_open=true
                 if not _persist():
                     answer.erase("flap_open")
                     _build()
                     return
-                if expected_token=="war_letter:1" and is_instance_valid(case_tab):case_tab.hide()
                 sound.play("letter_fold"))
             pull.rustled.connect(func():sound.play("paper"))
             pull.extracted.connect(func():
@@ -486,7 +492,8 @@ func _build_contents()->void:
             _music_card()
         "listen":_listening()
     if step.has("letter_pages"):
-        var read_letter:=UI.paper_action(area,_tr("读信","Read letter"),Rect2(802,385,150,48),_enclosure_page.bind(0))
+        var read_letter:=UI.paper_action(area,_tr("读信","Read letter"),Rect2(776,385,202,48),_enclosure_page.bind(0))
+        UI.fit_action(read_letter,25,20)
         read_letter.name="ReadEnclosedLetter"
 
 func _enclosure_page(index:int)->void:
@@ -1238,6 +1245,29 @@ func _page(direction:int,animate:=true)->void:
 
 func _choices()->void:
     finish_button.visible=false
+    if expected_token=="visible:1":
+        title_label.hide()
+        area.position=Vector2.ZERO
+        area.size=surface.size
+        notice.position=Vector2(576,532)
+        notice.size=Vector2(469,76)
+        notice.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+        notice.add_theme_color_override("font_color",Color("913f30"))
+        var letter:Dictionary=controller.journey.event(event_id).steps[0]
+        var routing:=Reconciliation.new()
+        UI.place(routing,area,Rect2(Vector2.ZERO,area.size))
+        routing.exchange_application(letter,step,controller.host.preferences.values.language=="en",func(id:String):
+            if locked:return
+            if id=="turn":
+                sound.play("paper")
+                return
+            if id!="music":
+                sound.play("paper")
+                notice.text=_tr("预约要写明哪一天来录。","A booking needs a recording date.") if id=="studio" else _tr("信里没附歌词。","There are no lyrics enclosed.")
+                return
+            answer.choice=id
+            _submit())
+        return
     if expected_token in ["theo:2","radio:2"]:
         _parcel_shelf()
         return
@@ -1616,7 +1646,7 @@ func _packing()->void:
     pack_hint.name="PackingHint"
     pack_hint.add_theme_stylebox_override("normal",UI.Fittings.stock("paper",Color("fff1d7"),Vector2(18,4)))
     pack_hint.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-    pack_hint.text=_tr("点选材料，再点盒里空着的地方。也可以直接拖放。","Click a paper, then an empty spot in the box. Or drag it in.")
+    pack_hint.text=_tr("点击材料，放进盒子。","Click an item and put it in the box.")
     # Each centre has room for both orientations. A gift has the same scale
     # on the counter, under the pointer and against the carton walls.
     const CENTRES := {
@@ -1713,17 +1743,23 @@ func _packing()->void:
     finish_button.visible=not finish_button.disabled
     _packing_note()
     if expected_token=="dog_gift:2":
-        pack_hint.text=_tr("让胶球和箱壁抵住相框，骨头别碰玻璃。","Brace the frame with the ball and box wall. Keep the bone clear.")
+        pack_hint.text=_tr("相框正面是玻璃。用胶球抵住相框，骨头放远些。","The photo is under glass. Brace it with the ball, away from the bone.")
         if not finish_button.disabled:finish_button.text=_tr("试晃一下","Test the packing")
     elif not finish_button.disabled:
-        pack_hint.text=_tr("没有一角露在外面了。","All the corners are tucked in.")
+        pack_hint.text=_tr("装箱完成","Packed")
+        # Keep the tick on this slip. The signed delivery is a later event.
+        pack_hint.draw.connect(func():
+            var font:=pack_hint.get_theme_font("font")
+            var width:=font.get_string_size(pack_hint.text,HORIZONTAL_ALIGNMENT_LEFT,-1,pack_hint.get_theme_font_size("font_size")).x
+            var at:=Vector2((pack_hint.size.x+width)*.5+14,pack_hint.size.y*.5)
+            pack_hint.draw_polyline(PackedVector2Array([at,at+Vector2(6,6),at+Vector2(18,-8)]),Color("386955"),3.5,true))
 
 func _shake_gift_box() -> bool:
     var issue := State.gift_test(step,answer.get("positions",{}))
     if issue.is_empty():return true
     match issue:
         "scrape":
-            notice.text=_tr("骨头蹭到玻璃了。","The bone’s scraping the glass.")
+            notice.text=_tr("骨头碰到相框的玻璃面了。","The bone touches the glass on the photo frame.")
         "slide":
             notice.text=_tr("相框还在滑，胶球没抵住。","The frame still slides. The ball isn’t touching it.")
         "pivot":
@@ -1819,13 +1855,44 @@ func _piece_art(piece: Control, id: String, dimensions: Vector2) -> void:
         ball.texture=preload("res://modules/restaurant/assets/truck_art.gd").texture("tennis_ball")
         art=ball
     elif id=="frame":
-        art=UI.paper_leaf(piece,box,Color("bf986e"))
-        UI.paper_leaf(art,box.grow(-6),Color("ede2c7"))
-        # Show the caption on the back of the selected group photo in its frame.
-        var garden:bool = controller.journey.state.flags.get("dog_photo","garden")=="garden"
-        var where := _tr("在院子里","In the garden") if garden else _tr("在书桌旁","By the desk")
-        _packing_ink(art, where, Rect2(dimensions * .13, dimensions * .74), 16, Color("614e40"))
+        art=Control.new()
+        art.name="GlazedPhotograph"
+        UI.place(art,piece,box)
+        var garden:bool=controller.journey.state.flags.get("dog_photo","garden")=="garden"
+        art.draw.connect(_draw_gift_print.bind(art,garden))
     art.mouse_filter=MOUSE_FILTER_IGNORE
+
+func _draw_gift_print(frame:Control,garden:bool)->void:
+    var bitmap:=preload("res://scripts/rebuild/authored_bitmap.gd")
+    var person:=bitmap.texture("res://assets/authoring/cast_20261105/community_portrait.png")
+    var dog:=bitmap.texture("res://assets/authoring/cast_20261119/nanxing_smile.png")
+    var outside:Texture2D=preload("res://assets/faefever_v2/pelican_20261018/BG_community_center.png")
+    var inside:Texture2D=preload("res://assets/authoring/post_office_20261120/post_office_base_no_clock.png")
+    var box:=Rect2(Vector2.ZERO,frame.size)
+    var w:=box.size.y*.073
+    frame.draw_rect(box,Color("77513b"))
+    frame.draw_rect(box.grow(-1.7),Color("b77846"))
+    frame.draw_rect(box.grow(-3.0),Color("d49861"),false,2.3)
+    frame.draw_rect(box.grow(-w),Color("ffefce"))
+    var inner:=box.grow(-1.52*w)
+    var bg:=outside if garden else inside
+    var crop:=bg.get_size().x*(.63 if garden else .28)
+    var centre:=bg.get_size()*Vector2(.5 if garden else .73,.53)
+    var factor:=minf(crop/inner.size.x,bg.get_height()*.90/inner.size.y)
+    frame.draw_texture_rect_region(bg,inner,Rect2(centre-inner.size*factor*.5,inner.size*factor),Color("f9e1bf"))
+    var h:=inner.size.y
+    var ratio:=person.get_width()/(person.get_height()*.51)
+    var face:=Vector2(h*ratio,h)
+    frame.draw_texture_rect_region(person,Rect2(inner.position+Vector2(inner.size.x*.14,0),face),Rect2(Vector2.ZERO,person.get_size()*Vector2(1,.51)))
+    var pup:=dog.get_size()*(h*1.02/dog.get_height())
+    frame.draw_texture_rect(dog,Rect2(inner.position+Vector2(inner.size.x*.68-pup.x*.5,h*.086),pup),false)
+    frame.draw_rect(inner,Color("63462c88"),false,1.4)
+    # Two faint window reflections on the glass, inside the wooden rebate.
+    for portion in [.76,.83]:
+        var from:=inner.position+Vector2(inner.size.x*portion,1)
+        var to:=from+Vector2(-h*.59,h-2)
+        frame.draw_line(from,to,Color("fefff931"),h*(.07 if portion<.8 else .022),true)
+    frame.draw_line(inner.position,inner.position+Vector2(inner.size.x,0),Color("ffffffbb"),1.5)
 
 func _packing_piece_leaf(piece: Control, footprint: Vector2, rotated: bool) -> Control:
     var extent := Vector2(footprint.y, footprint.x) if rotated else footprint

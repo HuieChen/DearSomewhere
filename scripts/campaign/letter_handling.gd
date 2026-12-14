@@ -26,8 +26,10 @@ const CENTRE := Rect2(169, 0, 698, 400)
 const INSERT_SHEET := Rect2(36, 84, 414, 288)
 const INSERT_ENVELOPE := Rect2(490, 31, 382, 391)
 const GiftCarton = preload("res://scripts/campaign/gift_parcel.gd")
-const APPLICATION_STOCK = preload("res://assets/authoring/campaign_mail_20261204/zhou_address.jpg")
-const APPLICATION_POSTAGE := Rect2(298,635,68,66)
+const Marks=preload("res://scripts/campaign/postal_marks.gd")
+var dock_quad:=PackedVector2Array()
+var loose_quad:=PackedVector2Array()
+var loose_mark:Polygon2D
 signal handled
 var from_piece: Button
 var to_piece: Button
@@ -96,7 +98,7 @@ func configure(event_id: String, index: int, words: String, tr_text: Callable, s
     var destination: String = pair[1]
     packing_step = index
     placement_cue = _material_cue(source, destination)
-    postage = source == "stamp"
+    postage = source in ["stamp","tag"]
     crease = destination in ["fold","unfold"] or source == "flap"
     unfolding = destination == "unfold"
     inserting = event_id=="rae" or (source in ["folded","cici_sheet","zhou_sheet","zhou_note"]
@@ -113,7 +115,8 @@ func configure(event_id: String, index: int, words: String, tr_text: Callable, s
     if dispatching and parcel:
         target_rect.position.x -= 68
     if postage:
-        source_rect = Rect2(SOURCE.get_center() - Vector2(35, 35), Vector2(70, 70))
+        var extent:=Vector2(110,68) if source=="tag" else Vector2(86,86)
+        source_rect=Rect2(SOURCE.get_center()-extent*.5,extent)
     if event_id=="rae":
         source_rect=Mail.RAE_ENCLOSURE
         target_rect=Mail.RAE_ENVELOPE
@@ -156,16 +159,10 @@ func configure(event_id: String, index: int, words: String, tr_text: Callable, s
                 envelope_mouth=Vector2(outline.get_center().x,outline.position.y+outline.size.y*.64)
                 target_rect=Rect2(outline.position+outline.size*Vector2(.15,.09),outline.size*Vector2(.70,.57))
         if postage:
-            target_rect = Rect2(DEST.position+DEST.size*Vector2(.63,.14),Vector2(116,100))
-            if destination=="application_parcel":
-                target_rect=Rect2(DEST.position+DEST.size*Vector2(.57,.25),Vector2(106,79))
-            if destination == "zhou_address":
-                # Reuse the paper immediately below the original stamp for
-                # the unstamped state. Put the original stamp back at its
-                # authored corner when the player applies it.
-                var postage_on_paper := Rect2(DEST.position+DEST.size*Vector2(.075,.020),Vector2(73,72))
-                _postage_texture(self,postage_on_paper,Rect2(298,708,68,66))
-                target_rect = postage_on_paper.grow(13)
+            dock_quad=receiver.get_transform()*_mark_on(receiver,destination)
+            target_rect=Rect2(dock_quad[0],Vector2.ZERO)
+            for v in dock_quad:target_rect=target_rect.expand(v)
+            target_rect=target_rect.grow(9)
     to_piece = _handle("SequenceTarget", target_rect, caption)
     from_piece = _handle("SequenceAction", source_rect, caption)
     if postage:
@@ -175,9 +172,8 @@ func configure(event_id: String, index: int, words: String, tr_text: Callable, s
         from_piece.z_index = 4
     if not crease:
         moving_art = _render(from_piece, source, Rect2(Vector2.ZERO, source_rect.size))
-    if dispatching and source != "parcel":
-        var stamp_pos := moving_art.size * (Vector2(.69,.37) if parcel else Vector2(.70,.31))
-        _postage_texture(moving_art,Rect2(stamp_pos,Vector2(33,33)),APPLICATION_POSTAGE)
+    if dispatching:
+        Marks.print_mark(moving_art,writer,_mark_on(moving_art,source))
     if inserting:
         # Fit the visible paper, not its much wider invisible handhold.
         var paper := _insert_paper_bounds()
@@ -296,18 +292,28 @@ func _handle(id: String, rect: Rect2, words: String) -> Button:
     UI.place(button, self, rect)
     return button
 
+func _mark_on(art:Control,role:String)->PackedVector2Array:
+    if role in ["parcel","application_parcel"]:return Marks.on_carton(art.size,role=="parcel")
+    var paper:=art.get_child(0) as Control
+    return Marks.on_paper(paper.get_transform()*Mail.stock_bounds(paper))
+
+func _pose_mark(fraction:float)->void:
+    var quad:=PackedVector2Array()
+    var offset:=from_piece.size*.5-to_piece.get_rect().get_center()
+    for i in 4:quad.append(loose_quad[i].lerp(dock_quad[i]+offset,fraction))
+    loose_mark.polygon=quad
+
 func _prepare_stamp_guide(center: Vector2) -> void:
-    stamp_guide = Control.new()
-    stamp_guide.name = "StampCorners"
-    stamp_guide.mouse_filter = MOUSE_FILTER_IGNORE
-    UI.place(stamp_guide, self, Rect2(center - Vector2(28, 27), Vector2(56, 54)))
+    stamp_guide=Control.new()
+    stamp_guide.name="StampCorners"
+    stamp_guide.mouse_filter=MOUSE_FILTER_IGNORE
+    UI.place(stamp_guide,self,Rect2(center-to_piece.size*.5,to_piece.size))
     stamp_guide.draw.connect(func():
-        for corner: Vector2 in [Vector2.ZERO, Vector2.RIGHT, Vector2.DOWN, Vector2.ONE]:
-            var point := stamp_guide.size * corner
-            var inward := Vector2.ONE - corner * 2.0
-            var marks := PackedVector2Array([point + Vector2(6 * inward.x, 0), point, point + Vector2(0, 6 * inward.y)])
-            stamp_guide.draw_polyline(marks, Color("6d5039"), 3.0, true)
-            stamp_guide.draw_polyline(marks, Color("f5dfb6"), 1.4, true))
+        for i in 4:
+            var v:=dock_quad[i]-stamp_guide.position
+            var line:=PackedVector2Array([v+dock_quad[i].direction_to(dock_quad[(i+1)%4])*10,v,v+dock_quad[i].direction_to(dock_quad[(i+3)%4])*10])
+            stamp_guide.draw_polyline(line,Color("614127"),4.0,true)
+            stamp_guide.draw_polyline(line,Color("fff3cf"),2.0,true))
     stamp_guide.hide()
 
 func _material_cue(source: String, destination: String) -> String:
@@ -330,7 +336,7 @@ func _describe_handles() -> void:
         if unfolding: instruction = localized.call("把下沿往上展开", "Lift the lower edge up")
     elif postage:
         stamp_guide.visible = held
-        instruction = localized.call("把邮票贴在预留的位置", "Set the stamp within the corner marks")
+        instruction = localized.call("把标签贴到箱侧","Stick the tag on the side") if writer=="dog_gift" else localized.call("把邮票贴在预留的位置", "Set the stamp within the corner marks")
     elif held:
         instruction = caption
     else:
@@ -437,10 +443,12 @@ func _place() -> void:
         motion.tween_property(from_piece,"position",target,.16)
         motion.tween_property(moving_art,"rotation",0.0,.16)
         if postage:
-            var tint:=moving_art.self_modulate
+            motion.tween_property(moving_art,"position",Vector2.ZERO,.16)
+            motion.tween_method(_pose_mark,0.0,1.0,.16)
+            var tint:=moving_art.modulate
             motion.chain().tween_callback(_contact)
-            motion.chain().tween_property(moving_art,"self_modulate",tint*Color(.90,.85,.75),.055)
-            motion.chain().tween_property(moving_art,"self_modulate",tint,.10)
+            motion.chain().tween_property(moving_art,"modulate",tint*Color(.90,.85,.75),.055)
+            motion.chain().tween_property(moving_art,"modulate",tint,.10)
         elif dispatching:
             var parcel := placement_cue == "letter_wood"
             moving_art.pivot_offset=moving_art.size*.5
@@ -573,7 +581,7 @@ func _render(parent: Control, role: String, frame: Rect2) -> Control:
             Mail.place(art,"war_sheet",Rect2(8,20,box.size.x-16,box.size.y-20))
             _strip(art,mid+Vector2(-64,-53),Vector2(128,13),Color("a89168"))
         "parcel","lid":
-            GiftCarton.place(art,box,packing_step if writer=="dog_gift" else 0,role=="lid")
+            GiftCarton.place(art,box,mini(2,packing_step) if writer=="dog_gift" else 0,role=="lid")
         "outbox","dispatch_tray":
             var parcel := role=="dispatch_tray"
             var outside := Vector2(408,230) if parcel else Vector2(272,108)
@@ -610,14 +618,8 @@ func _render(parent: Control, role: String, frame: Rect2) -> Control:
                 label.mouse_filter=MOUSE_FILTER_IGNORE
                 UI.place(label,brass,Rect2(Vector2.ZERO,plate.size))
         "stamp","tag":
-            var tag := role == "tag"
-            var rect := Rect2(mid-Vector2(55,33),Vector2(110,66)) if tag else Rect2(mid-Vector2(25.5,25),Vector2(51,50))
-            if tag:
-                GiftCarton.swatch(art,rect,GiftCarton.LABEL)
-                _strip(art,rect.position+Vector2(14,26),Vector2(63,2),Color("78654f"))
-                _strip(art,rect.position+Vector2(14,39),Vector2(49,2),Color("78654f"))
-            else:
-                _postage_texture(art,rect,APPLICATION_POSTAGE)
+            loose_quad=Marks.corners(box.grow(-3))
+            loose_mark=Marks.print_mark(art,writer,loose_quad)
         "band": GiftCarton.swatch(art,Rect2(mid-Vector2(108,10),Vector2(216,20)),[GiftCarton.BAND[3],GiftCarton.BAND[0],GiftCarton.BAND[1],GiftCarton.BAND[2]])
         "pin":
             _strip(art,mid-Vector2(2,5),Vector2(4,34),Color("b6afa1"))
@@ -663,18 +665,6 @@ func _render(parent: Control, role: String, frame: Rect2) -> Control:
                     preload("res://scripts/campaign/letter_ink.gd").impression(stock,"dog",edges.position+edges.size*Vector2(.77,.83),edges.size.x*.15,-11,.75)
                 else:preload("res://scripts/campaign/letter_ink.gd").margin_art(stock,edges,writer,0)
     return art
-
-func _postage_texture(parent: Control, bounds: Rect2, region: Rect2) -> void:
-    var crop := AtlasTexture.new()
-    crop.atlas = APPLICATION_STOCK
-    crop.region = region
-    crop.filter_clip = true
-    var ink := TextureRect.new()
-    ink.texture = crop
-    ink.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-    ink.mouse_filter = MOUSE_FILTER_IGNORE
-    Mail.filter_paper(ink)
-    UI.place(ink,parent,bounds)
 
 # The pencil put down next to Anne's draft is the one used for the address.
 func place_pencil(parent:Control,centre:Vector2)->Control:
