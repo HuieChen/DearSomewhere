@@ -1082,10 +1082,16 @@ func observe_end()->void:
                 if film.clock>3:mark="title"
             "credits":
                 if node("StudioCredit")!=null and node("StudioCredit").modulate.a>.99:mark="studio"
-                elif node("ClosingCredits")!=null and node("ClosingCredits").position.y<320:mark="walk"
+                # The credits node is mounted behind the title before the beach is visible.
+                elif is_instance_valid(film.flight) and film.flight.promenade>=9.5 and node("ClosingCredits")!=null and node("ClosingCredits").modulate.a>.99:
+                    mark="walk"
         if mark!="" and not seen.has(mark):
             seen[mark]=true
+            if mark=="walk":
+                verify(node("ClosingBlack").modulate.a<.01 and film.flight.promenade<19.1,"uncovered promenade with the credits rolling")
+                print("WALK_OBSERVED ",film.flight.promenade)
             if mark=="studio":
+                verify(seen.has("walk"),"the promenade is shown before the studio credit")
                 var note:=node("TownOrigins") as Label
                 if verify(note!=null and note.is_visible_in_tree(),"production note appears at the end of the full journey"):
                     verify(note.modulate.a>.99 and note.get_line_count()==2,"both lines are readable")
