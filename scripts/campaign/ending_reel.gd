@@ -341,13 +341,13 @@ void fragment() {
         // Light reaches the near edge of the desk before the details of
         // the room do. Composite the two weights in one pass so that a
         // dark item (photo or phone) cannot stain the incoming wall.
-        float distance_to_window = length((UV-vec2(.57,.065))*vec2(.61,.98));
-        float centre = .26 + .445*min(distance_to_window,1.0);
-        float room = smoothstep(centre-.174,centre+.174,arrival);
+        float distance_to_window = length((UV-vec2(.57,.085))*vec2(.31,.93));
+        float centre = .172 + .51*min(distance_to_window,1.0);
+        float room = smoothstep(centre-.156,centre+.143,arrival);
         float spill = smoothstep(0.,centre,arrival);
-        float wash = .55*spill*spill*(1.-room);
+        float wash = .52*spill*spill*(1.-room);
         float coverage = room+wash;
-        vec3 paper_light = vec3(.91,.825,.714);
+        vec3 paper_light = vec3(.94,.866,.76);
         COLOR.rgb = mix(paper_light,COLOR.rgb,room/max(.00001,coverage));
         COLOR.a *= coverage;
     }
@@ -636,10 +636,12 @@ func _launch()->void:
                 captured=true
         if captured:
             flight.pose(clock)
-            var chase:=smoothstep(4.27,7.1,clock)
+            # Keep the right edge of the desk in frame. The photo and
+            # wood leave together, ahead of the incoming bookshelf.
+            var chase:=smoothstep(4.27,6.98,clock)
             desk.pivot_offset=Vector2(1040,0)
-            desk.scale=Vector2.ONE*(1.0+.154*chase)
-            desk.position.x=-68.0*chase
+            desk.scale=Vector2.ONE*(1.0+.253*chase)
+            desk.position.x=-125.0*chase
         if sound_mark<marks.size() and clock>=marks[sound_mark][0]:
             game.sound.play(marks[sound_mark][1],-7.0)
             sound_mark+=1

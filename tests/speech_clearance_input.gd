@@ -90,7 +90,7 @@ func run() -> void:
         await settle(.25)
         inspect_prompt(actor.get_global_rect())
         if day<=2:await shot("speech-%d"%day)
-        if day==1:await nearby(actor)
+        if day==2:await nearby(actor)
         if day==1:await click("DismissTalkPrompt")
         elif day==2:await key(KEY_ESCAPE)
         else:await click("TalkPrompt")
