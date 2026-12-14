@@ -103,6 +103,7 @@ func run()->void:
         while j.work("somewhere").get("answer",{}).get("text","")!=message and Time.get_ticks_msec()<deadline:
             await process_frame
         verify(j.work("somewhere").get("answer",{}).get("text","")==message,"latest draft checkpoint acknowledged")
+        print("DRAFT_ACK_MS ",Time.get_ticks_msec()-(deadline-4000))
         verify(saved.load_journey() and saved.work("somewhere").get("answer",{}).get("text","")==message,"local draft reload")
         await click("ForMyself")
         await click("ForSomeone")

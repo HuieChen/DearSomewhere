@@ -1,0 +1,1164 @@
+{
+  "runtime": "b8363e5a16e982f9d88b438f02d604ab994909f0",
+  "sha256": {
+    "DearSomewhere.pck": "3b4e92537a017cb39e5e97ae697d97639a4e87773adf53c68aadf221719a9ea0",
+    "DearSomewhere.exe": "d34d36f3be1a6c49c56525ae86469b92e4f417ddf0b43cf00dd80c385c4b0562",
+    "DearSomewhereUpdate.zip": "1b14048bfba39a3465546bce6ad51b9944c77b3f381cffbfb5ed1860b6c21b46",
+    "override.cfg": "c5e43ca593c2f34f85954f0b293fbc49079b6a810b79a7e8f7a46dfc6ae5691f",
+    "dear_update_mount.gd": "db332dada56c133e4ca58965fce4f5d7b3eededd79fdbb3fea88a57ca92592eb"
+  },
+  "runs": {
+    "zh": {
+      "dispatch_count": 5,
+      "physical": [
+        [
+          "portfolio:2",
+          "application_parcel"
+        ],
+        [
+          "returned_mayor:3",
+          "cici_closed"
+        ],
+        [
+          "maya_private:1",
+          "thanks_closed"
+        ],
+        [
+          "dog_gift:3",
+          "parcel"
+        ],
+        [
+          "cover_letter:3",
+          "application_parcel"
+        ]
+      ],
+      "dedication": "你在小镇遇见的大多数人， 都以创作组成员为原型。",
+      "master": {
+        "hz": 48000,
+        "samples_per_channel": 54612992,
+        "seconds": 1137.771,
+        "active_seconds": 1138,
+        "peak_dbfs": -7.456,
+        "clipped_samples": 0,
+        "discarded_frames": 0,
+        "sha256": "d342a6193aa9284d1e3bf8a71aa7f36c9d5562b3197c96defdf5fcf863fe8fba"
+      },
+      "result": "FIVE_DAY_INPUT checks=2156 failures=0",
+      "time": 1143.45,
+      "frame_count": 161
+    },
+    "en": {
+      "dispatch_count": 5,
+      "physical": [
+        [
+          "portfolio:2",
+          "application_parcel"
+        ],
+        [
+          "returned_mayor:3",
+          "cici_closed"
+        ],
+        [
+          "maya_private:1",
+          "thanks_closed"
+        ],
+        [
+          "dog_gift:3",
+          "parcel"
+        ],
+        [
+          "cover_letter:3",
+          "application_parcel"
+        ]
+      ],
+      "dedication": "Most of the people you met in town were based on members of our team.",
+      "master": {
+        "hz": 48000,
+        "samples_per_channel": 58217472,
+        "seconds": 1212.864,
+        "active_seconds": 1213,
+        "peak_dbfs": -7.45,
+        "clipped_samples": 0,
+        "discarded_frames": 0,
+        "sha256": "15c055aa80dbc1833f7e9258e8255d0a86a83dd44428299f62c77cf9722e25bc"
+      },
+      "result": "FIVE_DAY_INPUT checks=2194 failures=0",
+      "time": 1211.18,
+      "frame_count": 166
+    }
+  },
+  "primary": [
+    {
+      "suite": "v5_complete",
+      "language": "zh",
+      "checks": 2156,
+      "seconds": 1143.45,
+      "warnings": 0,
+      "log_sha256": "aefaa1957e0d2f9ac864217bdeffa107a40420ba1e80b1d16b55038bdc0d959c"
+    },
+    {
+      "suite": "v5_complete",
+      "language": "en",
+      "checks": 2194,
+      "seconds": 1211.18,
+      "warnings": 0,
+      "log_sha256": "edf14bcad18814063a9bac3e2ca9c335cbda9f59598434142f81dc44a45cc83f"
+    },
+    {
+      "suite": "five_day_playthrough",
+      "language": "zh",
+      "checks": 1831,
+      "seconds": 60.03,
+      "warnings": 606,
+      "log_sha256": "ce544155a8b2c9641100db6a4d9119f645f1c06a36930653607317d512256204"
+    },
+    {
+      "suite": "five_day_playthrough",
+      "language": "en",
+      "checks": 1878,
+      "seconds": 61.05,
+      "warnings": 606,
+      "log_sha256": "0e0b6b209c77c46abfc690f08e6c3796715129ff6a3aa497bc2e0b351f5b047b"
+    },
+    {
+      "suite": "recipe_trial_input",
+      "language": "zh",
+      "checks": 92,
+      "seconds": 24.66,
+      "warnings": 0,
+      "log_sha256": "187ab5b828d227fda917d9b81c637b72d4faceb4f5afb3620085714e80a05020"
+    },
+    {
+      "suite": "recipe_trial_input",
+      "language": "en",
+      "checks": 92,
+      "seconds": 24.65,
+      "warnings": 0,
+      "log_sha256": "187ab5b828d227fda917d9b81c637b72d4faceb4f5afb3620085714e80a05020"
+    },
+    {
+      "suite": "truck_worktop_input",
+      "language": "zh",
+      "checks": 49,
+      "seconds": 15.92,
+      "warnings": 0,
+      "log_sha256": "c6645320b3dd8e9a8d8801515fce34dc17ad77f3e3199aff6d59b143d6b67ae9"
+    },
+    {
+      "suite": "truck_worktop_input",
+      "language": "en",
+      "checks": 49,
+      "seconds": 15.9,
+      "warnings": 0,
+      "log_sha256": "c58e946ce2f11e5e9c3781970c91690ffa61627a61e89ee428d44101d694d910"
+    }
+  ],
+  "coverage": {
+    "zh": {
+      "days": {
+        "1": [
+          "grandmother:0",
+          "grandmother:1",
+          "grandmother:2",
+          "grandmother:3",
+          "mayor:0",
+          "mayor:1",
+          "mayor:2",
+          "mayor:3",
+          "mayor:4",
+          "mayor:5",
+          "offer:0",
+          "offer:1",
+          "portfolio:0",
+          "portfolio:1",
+          "portfolio:2",
+          "xanni:0",
+          "xanni:1",
+          "music_found:0",
+          "music_found:1",
+          "music_found:2"
+        ],
+        "2": [
+          "returned_mayor:0",
+          "returned_mayor:1",
+          "returned_mayor:2",
+          "returned_mayor:3",
+          "cat_letter:0",
+          "cat_letter:1",
+          "cat_letter:2",
+          "cat_letter:3",
+          "cat_letter:4",
+          "cat_letter:5",
+          "food_application:0",
+          "food_application:1",
+          "food_application:2",
+          "food_application:3",
+          "theo:0",
+          "theo:1",
+          "theo:3",
+          "recipe:0",
+          "recipe:1",
+          "recipe:2",
+          "recipe:3",
+          "tarot_damage:0",
+          "tarot_damage:1",
+          "tarot_damage:2"
+        ],
+        "3": [
+          "war_letter:0",
+          "war_letter:1",
+          "war_letter:2",
+          "cici_forward:0",
+          "cici_forward:1",
+          "cici_forward:2",
+          "future_self:0",
+          "future_self:1",
+          "blank:0",
+          "blank:1",
+          "blank:2",
+          "maya_fracture:0",
+          "maya_fracture:1"
+        ],
+        "4": [
+          "maya_truth:0",
+          "maya_truth:letter",
+          "maya_truth:1",
+          "maya_truth:2",
+          "old_quarrel:0",
+          "old_quarrel:1",
+          "old_quarrel:2",
+          "old_quarrel:5",
+          "old_quarrel:6",
+          "old_quarrel:7",
+          "maya_private:0",
+          "maya_private:1",
+          "visible:0",
+          "visible:1",
+          "visible:2",
+          "solmere:0",
+          "solmere:1",
+          "solmere:2",
+          "solmere:3",
+          "solmere:4",
+          "solmere:5",
+          "solmere:6",
+          "rae:0",
+          "rae:1",
+          "rae:2",
+          "radio:0",
+          "radio:1",
+          "radio:3"
+        ],
+        "5": [
+          "dog_gift:0",
+          "dog_gift:1",
+          "dog_gift:2",
+          "dog_gift:3",
+          "dog_gift:4",
+          "music_home:0",
+          "music_home:1",
+          "music_home:2",
+          "cover_letter:0",
+          "cover_letter:1",
+          "cover_letter:2",
+          "cover_letter:3",
+          "last_letter:0",
+          "last_letter:1",
+          "last_letter:2",
+          "performance:0",
+          "performance:1",
+          "somewhere:0"
+        ]
+      },
+      "visits": 107,
+      "pictures": 161,
+      "save_sha256": "c7645f5461a46eeda368cfdae489ba56eb291e44ebd986dff32427ac743a4f00",
+      "retained": [
+        "offer:0",
+        "food_application:0",
+        "war_letter:1",
+        "cici_forward:0",
+        "maya_fracture:0",
+        "maya_truth:1"
+      ]
+    },
+    "en": {
+      "days": {
+        "1": [
+          "grandmother:0",
+          "grandmother:1",
+          "grandmother:2",
+          "grandmother:3",
+          "mayor:0",
+          "mayor:1",
+          "mayor:2",
+          "mayor:3",
+          "mayor:4",
+          "mayor:5",
+          "offer:0",
+          "offer:1",
+          "portfolio:0",
+          "portfolio:1",
+          "portfolio:2",
+          "xanni:0",
+          "xanni:1",
+          "music_found:0",
+          "music_found:1",
+          "music_found:2"
+        ],
+        "2": [
+          "returned_mayor:0",
+          "returned_mayor:1",
+          "returned_mayor:2",
+          "returned_mayor:3",
+          "cat_letter:0",
+          "cat_letter:1",
+          "cat_letter:2",
+          "cat_letter:3",
+          "cat_letter:4",
+          "cat_letter:5",
+          "food_application:0",
+          "food_application:1",
+          "food_application:2",
+          "food_application:3",
+          "theo:0",
+          "theo:1",
+          "theo:3",
+          "recipe:0",
+          "recipe:1",
+          "recipe:2",
+          "recipe:3",
+          "tarot_damage:0",
+          "tarot_damage:1",
+          "tarot_damage:2"
+        ],
+        "3": [
+          "war_letter:0",
+          "war_letter:1",
+          "war_letter:2",
+          "cici_forward:0",
+          "cici_forward:1",
+          "cici_forward:2",
+          "future_self:0",
+          "future_self:1",
+          "blank:0",
+          "blank:1",
+          "blank:2",
+          "maya_fracture:0",
+          "maya_fracture:1"
+        ],
+        "4": [
+          "maya_truth:0",
+          "maya_truth:letter",
+          "maya_truth:1",
+          "maya_truth:2",
+          "old_quarrel:0",
+          "old_quarrel:1",
+          "old_quarrel:2",
+          "old_quarrel:3",
+          "old_quarrel:7",
+          "maya_private:0",
+          "maya_private:1",
+          "visible:0",
+          "visible:1",
+          "visible:2",
+          "solmere:0",
+          "solmere:1",
+          "solmere:2",
+          "solmere:3",
+          "solmere:4",
+          "solmere:5",
+          "solmere:6",
+          "rae:0",
+          "rae:1",
+          "rae:2",
+          "radio:0",
+          "radio:1",
+          "radio:3"
+        ],
+        "5": [
+          "dog_gift:0",
+          "dog_gift:1",
+          "dog_gift:2",
+          "dog_gift:3",
+          "dog_gift:4",
+          "music_home:0",
+          "music_home:1",
+          "music_home:2",
+          "cover_letter:0",
+          "cover_letter:1",
+          "cover_letter:2",
+          "cover_letter:3",
+          "last_letter:0",
+          "last_letter:1",
+          "last_letter:2",
+          "performance:0",
+          "performance:1",
+          "somewhere:0"
+        ]
+      },
+      "visits": 106,
+      "pictures": 166,
+      "save_sha256": "0a56b47ac0a031eb4a127dc86d6aad59240322d254cba789f76547dd8b4f3f58",
+      "retained": [
+        "offer:0",
+        "food_application:0",
+        "war_letter:1",
+        "cici_forward:0",
+        "maya_fracture:0",
+        "maya_truth:1"
+      ]
+    }
+  },
+  "extras": [
+    {
+      "label": "giftfresh-air-zh",
+      "checks": 269201,
+      "failures": 0,
+      "windows_exe": false,
+      "elapsed_seconds": 2.68,
+      "log_sha256": "a36933774bf4fb2b7def0ea03f1437af09267ece677737b84c69ccc69f2feb28",
+      "warnings": 0
+    },
+    {
+      "label": "giftfresh-book-en",
+      "checks": 149,
+      "failures": 0,
+      "windows_exe": true,
+      "elapsed_seconds": 53.7,
+      "log_sha256": "89bd4d5c736d7d0f4a0e6825fb26e8df89cf3bbe53ec3cf7d4f099af808928ad",
+      "warnings": 0
+    },
+    {
+      "label": "giftfresh-book-zh",
+      "checks": 149,
+      "failures": 0,
+      "windows_exe": true,
+      "elapsed_seconds": 53.84,
+      "log_sha256": "34c4f01acd88c2f79348b69364c419816bc771617605d751d2e70aa404c9d939",
+      "warnings": 0
+    },
+    {
+      "label": "giftfresh-box-en",
+      "checks": 659,
+      "failures": 0,
+      "windows_exe": true,
+      "elapsed_seconds": 41.78,
+      "log_sha256": "56f1045b6afd204702ab5ea5ccc5a673f88ad18f44a1119313bef3f2c532e12d",
+      "warnings": 0
+    },
+    {
+      "label": "giftfresh-box-zh",
+      "checks": 662,
+      "failures": 0,
+      "windows_exe": true,
+      "elapsed_seconds": 42.66,
+      "log_sha256": "56c0fd08de9e609193d9126fc0ad4c44c8c22478e88997291005545fe0f61b74",
+      "warnings": 0
+    },
+    {
+      "label": "giftfresh-claim-en",
+      "checks": 311,
+      "failures": 0,
+      "windows_exe": true,
+      "elapsed_seconds": 55.33,
+      "log_sha256": "0f5452b33a13b88630fbf6a1df7f36912a70614798c98d4a88bc7bf03a9dc14f",
+      "warnings": 0
+    },
+    {
+      "label": "giftfresh-claim-zh",
+      "checks": 311,
+      "failures": 0,
+      "windows_exe": true,
+      "elapsed_seconds": 54.65,
+      "log_sha256": "bafb9a2daaf85819e61fa29eb137f103ac29c30ff84d1dec312252a4733b5cf4",
+      "warnings": 0
+    },
+    {
+      "label": "giftfresh-clear-zh",
+      "checks": 42,
+      "failures": 0,
+      "windows_exe": true,
+      "elapsed_seconds": 26.75,
+      "log_sha256": "143370ce4dd57d58c53c27d53da4175f959d4feced09564098e5e54fae7a3426",
+      "warnings": 0
+    },
+    {
+      "label": "giftfresh-cold-en",
+      "checks": 121,
+      "failures": 0,
+      "windows_exe": true,
+      "elapsed_seconds": 137.11,
+      "log_sha256": "a0a63d3b119c98f9fd67f67710151addd8890752a1d75a21df269ca1a6b67463",
+      "warnings": 0
+    },
+    {
+      "label": "giftfresh-comic-zh",
+      "checks": 34,
+      "failures": 0,
+      "windows_exe": false,
+      "elapsed_seconds": 5.91,
+      "log_sha256": "88816bb737a5ceb43d2a7e640ce149ced52a7a1dceb2466950b6e4636e29a3e2",
+      "warnings": 0
+    },
+    {
+      "label": "giftfresh-committed-zh",
+      "checks": 15,
+      "failures": 0,
+      "windows_exe": false,
+      "elapsed_seconds": 4.65,
+      "log_sha256": "1b7273fd674a1459b7291768889867298029e4f998bd380211ae90894a7adb55",
+      "warnings": 6
+    },
+    {
+      "label": "giftfresh-corner-en",
+      "checks": 28,
+      "failures": 0,
+      "windows_exe": true,
+      "elapsed_seconds": 20.86,
+      "log_sha256": "5dca694b4a460c607d422dc93845392f0d82c1ba27ef3d156a9440caf9ccebc9",
+      "warnings": 0
+    },
+    {
+      "label": "giftfresh-corner-zh",
+      "checks": 28,
+      "failures": 0,
+      "windows_exe": true,
+      "elapsed_seconds": 20.34,
+      "log_sha256": "5dca694b4a460c607d422dc93845392f0d82c1ba27ef3d156a9440caf9ccebc9",
+      "warnings": 0
+    },
+    {
+      "label": "giftfresh-dry-en",
+      "checks": 99,
+      "failures": 0,
+      "windows_exe": true,
+      "elapsed_seconds": 74.54,
+      "log_sha256": "dbd468c725bc2e7a4d47758eb2aecd5b474b122382b6d0eaf08f9e327ddabe76",
+      "warnings": 0
+    },
+    {
+      "label": "giftfresh-edge-zh",
+      "checks": 97,
+      "failures": 0,
+      "windows_exe": true,
+      "elapsed_seconds": 28.1,
+      "log_sha256": "614143329ede05e2025f24c85d5376c744887bc3fd0dcc4fabbbee71f9b446f4",
+      "warnings": 0
+    },
+    {
+      "label": "giftfresh-first-en",
+      "checks": 157,
+      "failures": 0,
+      "windows_exe": true,
+      "elapsed_seconds": 33.27,
+      "log_sha256": "129689f2606355efd5242d38748eb7f01d451dab89b885bd12be656481ea3269",
+      "warnings": 0
+    },
+    {
+      "label": "giftfresh-first-zh",
+      "checks": 156,
+      "failures": 0,
+      "windows_exe": true,
+      "elapsed_seconds": 33.34,
+      "log_sha256": "1bf5994a9844da649da93587bcb495c8222f2f6af65a23d7663fcebad7c759b7",
+      "warnings": 0
+    },
+    {
+      "label": "giftfresh-flick-zh",
+      "checks": 147,
+      "failures": 0,
+      "windows_exe": true,
+      "elapsed_seconds": 70.46,
+      "log_sha256": "900a2780d1c5ac1c65942504cf249f79310192abb425a0cc198d7a1e44f561f1",
+      "warnings": 0
+    },
+    {
+      "label": "giftfresh-focus-en",
+      "checks": 126,
+      "failures": 0,
+      "windows_exe": true,
+      "elapsed_seconds": 25.08,
+      "log_sha256": "c8703a452b5cfefaeb9cfc957bc2ed19eae4f1eee84159107bbfa7c2cefb6c01",
+      "warnings": 0
+    },
+    {
+      "label": "giftfresh-focus-zh",
+      "checks": 126,
+      "failures": 0,
+      "windows_exe": true,
+      "elapsed_seconds": 25.54,
+      "log_sha256": "c8703a452b5cfefaeb9cfc957bc2ed19eae4f1eee84159107bbfa7c2cefb6c01",
+      "warnings": 0
+    },
+    {
+      "label": "giftfresh-heat-zh",
+      "checks": 135,
+      "failures": 0,
+      "windows_exe": true,
+      "elapsed_seconds": 158.18,
+      "log_sha256": "4a002b726e445afd55275ec0200736c5aa79292eccafe99b38732335e7093fa1",
+      "warnings": 0
+    },
+    {
+      "label": "giftfresh-introduction-en",
+      "checks": 76,
+      "failures": 0,
+      "windows_exe": true,
+      "elapsed_seconds": 98.62,
+      "log_sha256": "52d5279f584a958b89f05662c571d4d46c3828474899094254cdacc558064d4e",
+      "warnings": 0
+    },
+    {
+      "label": "giftfresh-introduction-zh",
+      "checks": 76,
+      "failures": 0,
+      "windows_exe": true,
+      "elapsed_seconds": 72.18,
+      "log_sha256": "52d5279f584a958b89f05662c571d4d46c3828474899094254cdacc558064d4e",
+      "warnings": 0
+    },
+    {
+      "label": "giftfresh-map-en",
+      "checks": 70,
+      "failures": 0,
+      "windows_exe": true,
+      "elapsed_seconds": 20.79,
+      "log_sha256": "065c526f692a09f75f6c5e42c45efd05747eddfc75ba0453f37d682aff948b74",
+      "warnings": 0
+    },
+    {
+      "label": "giftfresh-map-zh",
+      "checks": 70,
+      "failures": 0,
+      "windows_exe": true,
+      "elapsed_seconds": 20.84,
+      "log_sha256": "e73b31742a83cd7d93f9dd07fb65ece8390e66e7376d3f65b103ae4fbfe6ad67",
+      "warnings": 0
+    },
+    {
+      "label": "giftfresh-pan-en",
+      "checks": 58,
+      "failures": 0,
+      "windows_exe": false,
+      "elapsed_seconds": 24.05,
+      "log_sha256": "bc71c8fc699c65731c78f3a8e45e3522200f8946f9bcdc1c0a4678a947a1214b",
+      "warnings": 19
+    },
+    {
+      "label": "giftfresh-pan-zh",
+      "checks": 58,
+      "failures": 0,
+      "windows_exe": false,
+      "elapsed_seconds": 24.25,
+      "log_sha256": "9cca64c0f6c2b44d29501b4070088c2c35fb62864838126c995803e32a408160",
+      "warnings": 19
+    },
+    {
+      "label": "giftfresh-post-en",
+      "checks": 122,
+      "failures": 0,
+      "windows_exe": true,
+      "elapsed_seconds": 48.06,
+      "log_sha256": "3cf5729be66f5ecb6d8dd337aad4c50e9182e2a6c80b7beccfe61bf04464a79e",
+      "warnings": 0
+    },
+    {
+      "label": "giftfresh-post-zh",
+      "checks": 122,
+      "failures": 0,
+      "windows_exe": true,
+      "elapsed_seconds": 48.76,
+      "log_sha256": "3cf5729be66f5ecb6d8dd337aad4c50e9182e2a6c80b7beccfe61bf04464a79e",
+      "warnings": 0
+    },
+    {
+      "label": "giftfresh-resume-en",
+      "checks": 77,
+      "failures": 0,
+      "windows_exe": true,
+      "elapsed_seconds": 43.22,
+      "log_sha256": "63833ef54b25b1fb88aa57f7dc81cfa9d15d52508bad23ade0967b708bc152d0",
+      "warnings": 0
+    },
+    {
+      "label": "giftfresh-round0-zh",
+      "checks": 131,
+      "failures": 0,
+      "windows_exe": true,
+      "elapsed_seconds": 68.57,
+      "log_sha256": "855fd23d630f592a1cce202cece8b96c56e71f3415726baa9d74610642e4f612",
+      "warnings": 0
+    },
+    {
+      "label": "giftfresh-round1-en",
+      "checks": 123,
+      "failures": 0,
+      "windows_exe": true,
+      "elapsed_seconds": 63.91,
+      "log_sha256": "9ed5d6208d225dedb637730523819023b5c01a4379998c89ef6f4fcf08d6cc5f",
+      "warnings": 0
+    },
+    {
+      "label": "giftfresh-round2-zh",
+      "checks": 124,
+      "failures": 0,
+      "windows_exe": true,
+      "elapsed_seconds": 67.61,
+      "log_sha256": "9130631346286759b4eb756563d0b7fb35e665c12cc85ff04e7540bc447e61cf",
+      "warnings": 0
+    },
+    {
+      "label": "giftfresh-round3-en",
+      "checks": 124,
+      "failures": 0,
+      "windows_exe": true,
+      "elapsed_seconds": 65.37,
+      "log_sha256": "fa59ac24af5945e21281d6279c3039fa9e86f6386ba48755e520ce7a1df752f8",
+      "warnings": 0
+    },
+    {
+      "label": "giftfresh-round4-zh",
+      "checks": 141,
+      "failures": 0,
+      "windows_exe": true,
+      "elapsed_seconds": 70.61,
+      "log_sha256": "262862345bef91dc616bb837a61464d58f8faeef63d25fb8f1582440c1ec82d5",
+      "warnings": 0
+    },
+    {
+      "label": "giftfresh-routes-en",
+      "checks": 88,
+      "failures": 0,
+      "windows_exe": false,
+      "elapsed_seconds": 39.11,
+      "log_sha256": "36b03c8082a371ea575b531179c035f0c0906892ce579fc940174ed47a8039ae",
+      "warnings": 56
+    },
+    {
+      "label": "giftfresh-routes-zh",
+      "checks": 88,
+      "failures": 0,
+      "windows_exe": false,
+      "elapsed_seconds": 38.49,
+      "log_sha256": "e98c417143a5a50bff1d0667f2aa9c248c50d422dac4e878b70387d6f5afe03f",
+      "warnings": 56
+    },
+    {
+      "label": "giftfresh-sign-en",
+      "checks": 16,
+      "failures": 0,
+      "windows_exe": true,
+      "elapsed_seconds": 14.91,
+      "log_sha256": "c8d39dbd3580f61aaa796c4628ee626d2274a43c011e02b30a39d0dbdf0092f5",
+      "warnings": 0
+    },
+    {
+      "label": "giftfresh-sign-zh",
+      "checks": 16,
+      "failures": 0,
+      "windows_exe": true,
+      "elapsed_seconds": 14.85,
+      "log_sha256": "2ae6cf702189365909a17c3cb559ab8304dceefde5efcadeb4fba92d3dbeeb54",
+      "warnings": 0
+    },
+    {
+      "label": "giftfresh-skip-en",
+      "checks": 7,
+      "failures": 0,
+      "windows_exe": true,
+      "elapsed_seconds": 18.44,
+      "log_sha256": "e3b7605919a5ccdfc52aeeca1f9edfa4dffa40e4d7cb17fd45237a573cd48303",
+      "warnings": 0
+    },
+    {
+      "label": "giftfresh-skip-zh",
+      "checks": 7,
+      "failures": 0,
+      "windows_exe": true,
+      "elapsed_seconds": 10.52,
+      "log_sha256": "e3b7605919a5ccdfc52aeeca1f9edfa4dffa40e4d7cb17fd45237a573cd48303",
+      "warnings": 0
+    },
+    {
+      "label": "giftfresh-stack-en",
+      "checks": 99,
+      "failures": 0,
+      "windows_exe": true,
+      "elapsed_seconds": 69.24,
+      "log_sha256": "02377f25fbf8887b008e0c1a08781e7afda6e5ebec53054d0bee064217b985d0",
+      "warnings": 0
+    },
+    {
+      "label": "giftfresh-stack-zh",
+      "checks": 100,
+      "failures": 0,
+      "windows_exe": true,
+      "elapsed_seconds": 66.97,
+      "log_sha256": "e2f64092c3ab0d85ce63052663a884840e113c5f73bdf24b8c1000c869f57c2f",
+      "warnings": 0
+    },
+    {
+      "label": "giftfresh-store-en",
+      "checks": 291,
+      "failures": 0,
+      "windows_exe": true,
+      "elapsed_seconds": 56.24,
+      "log_sha256": "2e774135b9b1704cdf47a3f693efa108796a78bd63141e00803a3e246636c660",
+      "warnings": 0
+    },
+    {
+      "label": "giftfresh-store-zh",
+      "checks": 291,
+      "failures": 0,
+      "windows_exe": true,
+      "elapsed_seconds": 56.01,
+      "log_sha256": "d15d86c6ee0640b47f32121a52a06a88712398c514296bd0eb101bc6f700fa12",
+      "warnings": 0
+    },
+    {
+      "label": "giftfresh-surface-en",
+      "checks": 50,
+      "failures": 0,
+      "windows_exe": true,
+      "elapsed_seconds": 44.48,
+      "log_sha256": "c181a9466b0dbd686b031e78e2947c22045ecb70c3c8583365763f98f65dc786",
+      "warnings": 0
+    },
+    {
+      "label": "giftfresh-surface-zh",
+      "checks": 50,
+      "failures": 0,
+      "windows_exe": true,
+      "elapsed_seconds": 44.96,
+      "log_sha256": "c181a9466b0dbd686b031e78e2947c22045ecb70c3c8583365763f98f65dc786",
+      "warnings": 0
+    },
+    {
+      "label": "giftfresh-transfer-zh",
+      "checks": 2,
+      "failures": 0,
+      "windows_exe": false,
+      "elapsed_seconds": 6.3,
+      "log_sha256": "18b3e102c089d89e69966be6a04e87242fc020a116bed6166ec489142080a2c7",
+      "warnings": 0
+    },
+    {
+      "label": "giftfresh-unwind-zh",
+      "checks": 94,
+      "failures": 0,
+      "windows_exe": false,
+      "elapsed_seconds": 41.68,
+      "log_sha256": "b7f82c5e0175295571b5471160db0e271d92085836764404944a9a1964d09390",
+      "warnings": 0
+    },
+    {
+      "label": "giftfresh-vessels-en",
+      "checks": 91,
+      "failures": 0,
+      "windows_exe": true,
+      "elapsed_seconds": 15.08,
+      "log_sha256": "cc6ba1896e8b78e394da871f4bbbf09bdadf035a687c877cb769c0dd049597a3",
+      "warnings": 0
+    },
+    {
+      "label": "giftfresh-vessels-zh",
+      "checks": 91,
+      "failures": 0,
+      "windows_exe": true,
+      "elapsed_seconds": 15.43,
+      "log_sha256": "cc6ba1896e8b78e394da871f4bbbf09bdadf035a687c877cb769c0dd049597a3",
+      "warnings": 0
+    },
+    {
+      "label": "giftfresh-working-en",
+      "checks": 280,
+      "failures": 0,
+      "windows_exe": true,
+      "elapsed_seconds": 48.64,
+      "log_sha256": "6c4f19c3cc929e80d8cbdae90fdaba66ebd58caed124f02c2bb1253f479adbae",
+      "warnings": 0
+    },
+    {
+      "label": "giftfresh-working-zh",
+      "checks": 278,
+      "failures": 0,
+      "windows_exe": true,
+      "elapsed_seconds": 48.89,
+      "log_sha256": "117b74a0a4ff041f386f8d69adcdc770966b9de4823006304bf7f88a5db54c09",
+      "warnings": 0
+    },
+    {
+      "label": "giftdraft-long-en",
+      "checks": 119,
+      "failures": 0,
+      "windows_exe": true,
+      "elapsed_seconds": 78.09,
+      "log_sha256": "cf25509a408eb02b4b9841179abf11037716624ff22de45c57e6df9666f85b1a",
+      "warnings": 0
+    },
+    {
+      "label": "giftdraft-long-zh",
+      "checks": 114,
+      "failures": 0,
+      "windows_exe": true,
+      "elapsed_seconds": 76.28,
+      "log_sha256": "8aaba50f02a66b42547d5033e5305702aabd9f4ab7b5be62647ee7f69389d37b",
+      "warnings": 0
+    }
+  ],
+  "local_evidence_sha256": {
+    "change-recheck.json": "703061dd237faece7fd9d757426dfa79cb3a5e8c52e43fa7abbeacbaa3f4a000",
+    "integrated-readback.json": "22bfeb30874892f480780a9bd6a61ecc212e7e0f8c3577de4e96a6867fdf66f2",
+    "source-readback.json": "bc2ae977bb380c1acc812336f7b54721488e9047d3778721d50eaa9f79827e25",
+    "author-text.json": "ce16f89c46fe1b1ea6bbbf16f2deb8c37eaa6d0418dfe8a1f22404165e456f2d",
+    "completion-and-audio.json": "f3ca5184f0dbc0dcf8e753d72e4eede8e4a4149505b9b1257fdd89f4babca68c",
+    "playthrough.html": "3bf012fd2acbc50ec1a9942e83f3435ebcf8916281a06105db7b39ce322d09a3",
+    "supplement.html": "5a73778e5210c46b572a2c1b7418e3c9e7ba3fae1c556fd1a088925790f01e80",
+    "subtitles.html": "7cc9e30554d4994edfa545cb1a6710080aef20db4b678a5afe0205d5356970c7"
+  },
+  "regression_comparison": {
+    "before": "863e442b0f5281d600cae51a9ecfe2e76bf196aa",
+    "after": "b8363e5a16e982f9d88b438f02d604ab994909f0",
+    "pck": "3b4e92537a017cb39e5e97ae697d97639a4e87773adf53c68aadf221719a9ea0",
+    "previous_update": "e248c4a90ab720ebcc96a454a330ab517fa8874b3f6438d661472bde0e346df9",
+    "release_update": "1b14048bfba39a3465546bce6ad51b9944c77b3f381cffbfb5ed1860b6c21b46",
+    "cases": {
+      "giftdec-seven-zh": {
+        "status": 1,
+        "log_sha256": "ed0094c9cf0b0fd2699ad68551eb2396d1235c7de3fde9b1e5aa7771704101e0",
+        "fixture_sha256": "b34239550672ba318a0bb816a80a401ed443bca614accab5ab3f99bd69d56c6e",
+        "finished_on_disk": true,
+        "errors": [
+          "ERROR: input completes somewhere:0",
+          "ERROR: visit 107 should complete at somewhere:0",
+          "ERROR: full input route reaches Dear Somewhere"
+        ]
+      },
+      "giftack-seven-zh": {
+        "status": 0,
+        "log_sha256": "cc4238e6becfda336cabc40f04f4e0e34f4888957836c012fe509a9f33f90982",
+        "fixture_sha256": "2c4352dffdfdce63dad08b588e8f6a5ca53dcacfebbe7ae8ec4f2da2245a7906",
+        "actual_extra_wait_ms": 44
+      },
+      "giftack-seven-en": {
+        "status": 0,
+        "log_sha256": "0ba95f6bae1f39872ad8bd52da57d53acc4fea563f0ebaaaf0ac681b70b7a73b",
+        "fixture_sha256": "2c4352dffdfdce63dad08b588e8f6a5ca53dcacfebbe7ae8ec4f2da2245a7906",
+        "actual_extra_wait_ms": 42
+      },
+      "giftack-dry-en": {
+        "status": 1,
+        "log_sha256": "84614decacf7a84c741c8ba564212f516c3598934b860f44bcebaa4291e383d5",
+        "fixture_sha256": "2c4352dffdfdce63dad08b588e8f6a5ca53dcacfebbe7ae8ec4f2da2245a7906",
+        "score": null,
+        "failures": [
+          "actual food contact then release utensil"
+        ],
+        "stirred": 0,
+        "checks": 55,
+        "stacked_stirred": null,
+        "stacked_touched": null
+      },
+      "giftblade-stroke-en": {
+        "status": 1,
+        "log_sha256": "93931add4f62c0978cc5ac53c58b34e11d42ca56d0564ee04575915470210244",
+        "fixture_sha256": "069869dd88cbcebe016596e878cd2785e5f5032688a57bf137c4bcaa2a7d6c2c",
+        "samples": 303,
+        "face_contacts": 153,
+        "centre_inside": 0,
+        "score": null,
+        "failures": [
+          "actual food contact then release utensil"
+        ],
+        "stirred": 0,
+        "checks": 55,
+        "stacked_stirred": null,
+        "stacked_touched": null
+      },
+      "giftblade-stroke-zh": {
+        "status": 1,
+        "log_sha256": "cf8575950c9fdb82c4ee096eb9a3e705e65b8078795e473bc2a7c9080cdcd2c8",
+        "fixture_sha256": "069869dd88cbcebe016596e878cd2785e5f5032688a57bf137c4bcaa2a7d6c2c",
+        "samples": 303,
+        "face_contacts": 152,
+        "centre_inside": 0,
+        "score": null,
+        "failures": [
+          "actual food contact then release utensil"
+        ],
+        "stirred": 0,
+        "checks": 55,
+        "stacked_stirred": null,
+        "stacked_touched": null
+      },
+      "giftblade-dry-en": {
+        "status": 1,
+        "log_sha256": "c70ae9f7d23ea5e8b6d99610773870be5d38df77285c67ade2cfa97732759a7f",
+        "fixture_sha256": "2c4352dffdfdce63dad08b588e8f6a5ca53dcacfebbe7ae8ec4f2da2245a7906",
+        "score": null,
+        "failures": [
+          "actual food contact then release utensil"
+        ],
+        "stirred": 0,
+        "checks": 55,
+        "stacked_stirred": null,
+        "stacked_touched": null
+      },
+      "giftfresh-stack-zh": {
+        "status": 0,
+        "log_sha256": "f61c1ad0476ac2db2a771686c847f70f31e305272ba02f8af1de5d8faa14dcbe",
+        "fixture_sha256": "40cb329757712a1356821fe1e5f36d8bfe0e0434ed18e8b8f7a99d65fe58d229",
+        "score": 95,
+        "failures": [],
+        "stirred": 2,
+        "checks": 100,
+        "stacked_stirred": 1,
+        "stacked_touched": 1
+      },
+      "giftfresh-stack-en": {
+        "status": 0,
+        "log_sha256": "a424eb9046dd14d2befccbf9e9ae7dd0fca66cd1d8fffbd6536c01fbe6cb23c3",
+        "fixture_sha256": "40cb329757712a1356821fe1e5f36d8bfe0e0434ed18e8b8f7a99d65fe58d229",
+        "score": 95,
+        "failures": [],
+        "stirred": 1,
+        "checks": 99,
+        "stacked_stirred": 1,
+        "stacked_touched": 1
+      },
+      "giftfresh-dry-en": {
+        "status": 0,
+        "log_sha256": "7c12031316c3e591331c88887d219b47a9e41141b9e24601a916d22d9073f931",
+        "fixture_sha256": "40cb329757712a1356821fe1e5f36d8bfe0e0434ed18e8b8f7a99d65fe58d229",
+        "score": 95,
+        "failures": [],
+        "stirred": 1,
+        "checks": 99,
+        "stacked_stirred": 1,
+        "stacked_touched": 1
+      },
+      "giftfresh-store-zh": {
+        "status": 0,
+        "log_sha256": "639a9d2d1ad09a86ceceb22d64fd76f6a514bc8cb43923463eab5ca4318290ef",
+        "fixture_sha256": "40cb329757712a1356821fe1e5f36d8bfe0e0434ed18e8b8f7a99d65fe58d229",
+        "oil_loss": 6.4413585115673,
+        "coated": 6.21798588610442,
+        "pool": 0.22337262546287,
+        "mass_added": 0.00565818697214,
+        "seasoning": [
+          [
+            "oil",
+            "240.0",
+            "233.558641488433",
+            "6.4413585115673"
+          ],
+          [
+            "salt",
+            "70.0",
+            "68.3889575826286",
+            "1.61104241737143"
+          ],
+          [
+            "pepper",
+            "60.0",
+            "58.9788539177477",
+            "1.02114608225233"
+          ],
+          [
+            "soy_sauce",
+            "200.0",
+            "192.762419716562",
+            "7.23758028343843"
+          ],
+          [
+            "sesame_oil",
+            "120.0",
+            "115.444079372399",
+            "4.55592062760091"
+          ]
+        ]
+      },
+      "giftfresh-store-en": {
+        "status": 0,
+        "log_sha256": "7bf630502e9bfe67b03e289ca007b55318fb8c2e10f430929e204cdd7720861f",
+        "fixture_sha256": "40cb329757712a1356821fe1e5f36d8bfe0e0434ed18e8b8f7a99d65fe58d229",
+        "oil_loss": 6.4413585115673,
+        "coated": 6.21798588610442,
+        "pool": 0.22337262546287,
+        "mass_added": 0.00565818697214,
+        "seasoning": [
+          [
+            "oil",
+            "240.0",
+            "233.558641488433",
+            "6.4413585115673"
+          ],
+          [
+            "salt",
+            "70.0",
+            "68.3889575826286",
+            "1.61104241737143"
+          ],
+          [
+            "pepper",
+            "60.0",
+            "58.9788539177477",
+            "1.02114608225233"
+          ],
+          [
+            "soy_sauce",
+            "200.0",
+            "192.762419716562",
+            "7.23758028343843"
+          ],
+          [
+            "sesame_oil",
+            "120.0",
+            "115.444079372399",
+            "4.55592062760091"
+          ]
+        ]
+      },
+      "giftfresh-long-en": {
+        "status": 1,
+        "log_sha256": "451d6a202a5292faf149972487f4ddcba8b29c4a897632096bba358939c86a7e",
+        "fixture_sha256": "40cb329757712a1356821fe1e5f36d8bfe0e0434ed18e8b8f7a99d65fe58d229",
+        "errors": [
+          "ERROR: local draft reload"
+        ]
+      },
+      "giftdraft-long-en": {
+        "status": 0,
+        "log_sha256": "c11b512e147493df3477d351aa92753c1162ae9bfc3d95bb606305e3add4e004",
+        "fixture_sha256": "c16e2e4a93405011417217a8b63cfc5677c926e72e12a54895cd3b27f8bf06ab",
+        "confirmed_ms": 848,
+        "checks": 119
+      },
+      "giftdraft-long-zh": {
+        "status": 0,
+        "log_sha256": "ecaaf511a377909e97edfcc7c17e642b296e8e441b9f15febb13dfd14166fef4",
+        "fixture_sha256": "c16e2e4a93405011417217a8b63cfc5677c926e72e12a54895cd3b27f8bf06ab",
+        "confirmed_ms": 865,
+        "checks": 114
+      }
+    },
+    "data": {},
+    "assets": {
+      "scripts/ui/opening_cinematic.gd": "b760b89fc0263ac362f8ef8dbfff878de07eeb8c095aed229656a5ac01d87c52",
+      "scripts/puzzles/comic_art.gd": "3929dffc137380541909c60b43debd380ff25a10a3b97aea6b16f13aa09a45ad",
+      "scripts/puzzles/album.gd": "3e1ce3e609628545c994cccff05f24207a6cc1e54740d414e23357f3fec96438",
+      "scripts/campaign/ending_reel.gd": "50dcd5cf5c92ba019c09162377efacd0adea888afcfa27c2fdb540a05d636e2d",
+      "modules/restaurant/assets/pan_above.png": "3ec2d8667156f830b4f1ddf66654067195f030f59456d8b16ca1b4831340fac1",
+      "modules/restaurant/world/spatula_tool.gd": "a352f237fc67da070237f4f7ec517bcdcae9d6a2ef399484c77e5eacf403dfe5",
+      "assets/authoring/paper_comic_20261213/gull.png": "36b750029f27675652e92a1971e590450ca27b22c70e7bfe20f4993f84a443ff",
+      ".godot/imported/gull.png-f1392355f067dc8e2a84666433133917.ctex": "c0d852324863010db99220841d3b3ad2af4f85507a1a24d649c72c53d30556f9"
+    }
+  },
+  "runtime_readback": {
+    "readable_sources": 398,
+    "import_count": 644,
+    "problems": [],
+    "original_paragraphs": 20
+  }
+}
