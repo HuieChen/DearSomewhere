@@ -136,6 +136,8 @@ func unproject(p:Vector2) -> Vector2:
 	return game.world.to_global(game.world.cutting_board.rect().get_center()+(p-CENTER)/ZOOM)
 
 func _process(dt:float) -> void:
+	if game.modal.visible and _armed: stop_gesture()
+	mouse_default_cursor_shape = Control.CURSOR_CROSS if _armed else (Control.CURSOR_POINTING_HAND if _handle_hit(get_local_mouse_position()) else Control.CURSOR_ARROW)
 	if game.world.truck_burner.charred or game.world.material_play.power_out:
 		leave()
 		return
@@ -156,6 +158,9 @@ func _process(dt:float) -> void:
 		if not source: continue
 		live[id] = true
 		if not faces.has(id):
+			# Prepare the registered inside material while the ingredient is put
+			# on the board, not during the first physical knife contact.
+			preload("res://modules/restaurant/assets/cut_state_library.gd").interior_texture(str(body.get_meta("id","")))
 			var art := Plate.copy_paint(source)
 			# The original alpha preserves gaps between leaves and cut faces.
 			var shadow := Plate.copy_paint(source)
@@ -310,6 +315,16 @@ func handle_point() -> Vector2:
 func _handle_hit(p:Vector2) -> bool:
 	return Geometry2D.is_point_in_polygon(_knife_pose().affine_inverse()*p,PackedVector2Array(HANDLE))
 
+func _food_hit(p:Vector2) -> bool:
+	for record in faces.values():
+		var body:RigidBody2D=record.body
+		if not game.prep.available(body) or not Geometry2D.is_point_in_polygon(p,record.outline):continue
+		var definition:Dictionary=body.get_meta("definition",{})
+		var at:Vector2=record.art.transform.affine_inverse()*p
+		if body.get_meta("cut",false):at=(at-record.art.art_offset)/Sprites.displayed_scale(definition)
+		if Sprites.alpha_at(Sprites.art_id(definition),at)>.35:return true
+	return false
+
 func _pick_knife(p:Vector2) -> void:
 	var grip := handle_point()
 	_armed = true
@@ -345,7 +360,9 @@ func _grip_motion(p:Vector2) -> Vector2:
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		if event.button_index==MOUSE_BUTTON_RIGHT and event.pressed:
-			if _armed: stop_gesture()
+			if _armed:
+				game.world.audio.play_effect("knife_rest",.6)
+				stop_gesture()
 			elif is_instance_valid(game.service): game.service.shop()
 			else: leave()
 			accept_event()
@@ -358,6 +375,15 @@ func _gui_input(event: InputEvent) -> void:
 			if not _armed:
 				if _handle_hit(event.position): _pick_knife(event.position)
 				elif BOARD_AREA.has_point(event.position): note("先拿起右侧的刀柄。","Pick up the knife by its handle first.")
+			elif _handle_hit(event.position) and not _food_hit(event.position):
+				var grip:=handle_point()
+				_grip_mode = true
+				_picked_up = true
+				_anchor = GRIP
+				_blade = grip
+				_grip_offset = grip-event.position
+				_origin = Vector2.INF
+				_stroke = false
 			elif BOARD_AREA.has_point(event.position):
 				_picked_up = false
 				_grip_mode = false

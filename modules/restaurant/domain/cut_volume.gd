@@ -4,7 +4,7 @@ extends RefCounted
 static func profile(definition:Dictionary)->Dictionary:
     var id:String=str(definition.get("id",""))
     var family:String=str(preload("res://modules/restaurant/domain/material_response.gd").profile(definition).get("family","soft_produce"))
-    var result:={"depth":.15,"flesh":Color("d5be8e"),"inner":Color("bd9e72"),"feature":"plain"}
+    var result:={"depth":.15,"flesh":Color(str(definition.get("color","d5be8e"))).lightened(.10),"inner":Color("bd9e72"),"feature":"plain"}
     if id=="mushroom":result={"depth":.17,"flesh":Color("d9cba9"),"inner":Color("b8a082"),"feature":"fibres"}
     elif id=="carrot":result={"depth":.19,"flesh":Color("df772a"),"inner":Color("f3a749"),"feature":"core"}
     elif id in ["potato","lotus_root","ginger","garlic"]:result={"depth":.21,"flesh":Color("e4cf9b"),"inner":Color("f0dfb6"),"feature":"core"}
@@ -12,6 +12,9 @@ static func profile(definition:Dictionary)->Dictionary:
     elif id=="tomato":result={"depth":.18,"flesh":Color("d95c36"),"inner":Color("efa153"),"feature":"pulp"}
     elif id in ["onion","leek"]:result={"depth":.20,"flesh":Color("ded7b4"),"inner":Color("bdc096"),"feature":"layers"}
     elif id.begins_with("bell_pepper") or id=="chili":result={"depth":.07,"flesh":Color(str(definition.get("color","d9ac52"))).lightened(.13),"inner":Color("d9c794"),"feature":"plain"}
+    elif id in ["cabbage","lettuce"]:result={"depth":.18,"flesh":Color("b5c582"),"inner":Color("d0d8a7"),"feature":"layers"}
+    elif id=="corn":result={"depth":.20,"flesh":Color("dcb954"),"inner":Color("edda96"),"feature":"core"}
+    elif family in ["paper","cloth"]:result={"depth":.006 if family=="paper" else .025,"flesh":Color(str(definition.get("color","d9ccb0"))),"inner":Color("c4b795"),"feature":"plain"}
     elif family=="leaf":result={"depth":.025,"flesh":Color("879d53"),"inner":Color("a6ad68"),"feature":"plain"}
     elif family=="protein":result={"depth":.12,"flesh":Color("d9a497"),"inner":Color("edd0ae"),"feature":"fibres"}
     elif family in ["gel","fat"]:result={"depth":.18,"flesh":Color("e7dbb5"),"inner":Color("f1e7c8"),"feature":"plain"}

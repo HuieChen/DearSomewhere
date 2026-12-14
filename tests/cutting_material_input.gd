@@ -147,12 +147,15 @@ func run()->void:
         await snap(id+"-cut")
         check(board.faces.size()==2 and board._armed,"real split retains held knife "+id)
         var total:=0.0
+        var side_area:=0.0
         for face in board.faces.values():
             total+=face.body.mass
             var art:Node=face.body.get_node("FoodArt")
             check(art.has_method("volume_surfaces"),"cut owns material cross-section geometry "+id)
             check(art.get_node_or_null("FoodVolume")!=null,"side wall sits below original skin "+id)
+            for section:Dictionary in art.volume_surfaces():side_area+=absf((section.b-section.a).cross(section.down))
         check(absf(total-mass)<.00001,"mass conserved "+id)
+        check(side_area>1.0,"finite visible cross-section "+id)
         check(game.world.audio.last_cut_profile.get("ingredient","")==id,"cut cue belongs to real contact "+id)
         entries.append({"ingredient":id,"profile":game.world.audio.last_cut_profile.duplicate(),"milliseconds":Time.get_ticks_msec()})
         if id=="mushroom":

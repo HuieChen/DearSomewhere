@@ -94,7 +94,15 @@ func _refresh_volume() -> void:
 		face.polygon=PackedVector2Array([section.a,section.b,section.b+section.down,section.a+section.down])
 		if _inside:
 			var dimensions:Vector2=_inside.get_size()
-			face.uv=PackedVector2Array([Vector2.ZERO,Vector2(dimensions.x,0),dimensions,Vector2(0,dimensions.y)])
+			# Keep a repeated cut on the same interior, rather than putting a
+			# complete new seed pattern on every tiny fragment.
+			var axis:Vector2=(section.b-section.a).normalized()
+			if axis.y<-.001 or (absf(axis.y)<.001 and axis.x<0):axis=-axis
+			var extent:float=absf(axis.x)*source_rect.size.x+absf(axis.y)*source_rect.size.y
+			var origin:Vector2=art_offset+source_rect.get_center()
+			var u0:float=clampf(.5+(section.a-origin).dot(axis)/maxf(extent,.001),0,1)
+			var u1:float=clampf(.5+(section.b-origin).dot(axis)/maxf(extent,.001),0,1)
+			face.uv=PackedVector2Array([Vector2(u0*dimensions.x,0),Vector2(u1*dimensions.x,0),Vector2(u1*dimensions.x,dimensions.y),Vector2(u0*dimensions.x,dimensions.y)])
 			face.color=Color(.87,.85,.81,1)
 		else:
 			var cooked:float=float(_last_appearance.get("cooked",0.0))
@@ -108,5 +116,8 @@ func _refresh_volume() -> void:
 	queue_redraw()
 
 func volume_surfaces() -> Array:
+	if not is_instance_valid(_skin):return []
+	if not is_finite(_view_angle) or absf(angle_difference(_view_angle,global_rotation))>.004:
+		_refresh_volume()
 	return _visible_volume.duplicate(true)
 
