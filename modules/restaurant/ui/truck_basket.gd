@@ -30,6 +30,8 @@ var press:Vector2
 var grip:Vector2
 var dragged := false
 var basket_tex:Texture2D
+var basket_frame:Rect2
+var _stock_bottom := {}
 var saved := false
 var remaining := 0
 
@@ -40,9 +42,12 @@ func _ready() -> void:
 	english = game.context.get("locale","zh")=="en"
 	var pixels := Image.new()
 	if FileAccess.file_exists(BASKET) and pixels.load_png_from_buffer(FileAccess.get_file_as_bytes(BASKET))==OK:
+		pixels.generate_mipmaps()
 		basket_tex = ImageTexture.create_from_image(pixels)
 	else:
 		basket_tex = load(BASKET)
+	# The front lip sits below the cloth. Keep the lining under the selected food.
+	basket_frame = Sprites.fit(basket_tex,DROP.get_center()-Vector2(0,12),DROP.size)
 	slots.size = size
 	slots.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(slots)
@@ -71,6 +76,7 @@ func _ready() -> void:
 	hand.mouse_filter = MOUSE_FILTER_IGNORE
 	hand.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	hand.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	hand.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	hand.hide()
 	add_child(hand)
 
@@ -136,7 +142,7 @@ func _draw() -> void:
 	else:
 		for i in 3:
 			draw_texture_rect_region(room,Rect2(603+306*i,-57,306,872.46),Rect2(Vector2.ZERO,Vector2(168,479)*unit))
-	draw_texture_rect(basket_tex,DROP,false,Color(1.06,1.06,1.02) if dragged and DROP.has_point(hand.position+grip) else Color.WHITE)
+	draw_texture_rect(basket_tex,basket_frame,false,Color(1.06,1.06,1.02) if dragged and DROP.has_point(hand.position+grip) else Color.WHITE)
 
 func _rebuild() -> void:
 	for node in slots.get_children():
@@ -180,6 +186,22 @@ func _default_label() -> void:
 	else:
 		label.text = ("Basket  %d / %d" if english else "菜篮  %d / %d")%[selected.size(),mini(remaining,3)]
 
+# Measure the painting once per item. Transparent padding differs even between
+# neighbours on the same shelf. Keep the minimum pointer target for thin food.
+func _paint_bottom(key:String,texture:Texture2D) -> float:
+	if _stock_bottom.has(key): return _stock_bottom[key]
+	var pixels := texture.get_image()
+	if pixels == null or pixels.is_empty(): return 1.0
+	if pixels.is_compressed() and pixels.decompress()!=OK: return 1.0
+	var used := pixels.get_used_rect()
+	# Skip nearly transparent resampling fringes below the painted edge.
+	for y in range(used.end.y-1,used.position.y-1,-1):
+		for x in range(used.position.x,used.end.x):
+			if pixels.get_pixel(x,y).a > .20:
+				_stock_bottom[key] = float(y+1)/pixels.get_height()
+				return _stock_bottom[key]
+	return 1.0
+
 func _item(key:String,area:Rect2,inside:bool) -> void:
 	var button := Button.new()
 	button.name = key
@@ -193,12 +215,15 @@ func _item(key:String,area:Rect2,inside:bool) -> void:
 	var bounds := texture.get_size()*minf(ratios.x,ratios.y)
 	button.size = bounds.max(Vector2(65,65))
 	button.position = area.get_center()-button.size*.5
-	if not inside: button.position.y = area.end.y-button.size.y
+	if not inside:
+		var inset := (button.size.y-bounds.y)*.5
+		button.position.y = area.end.y-inset-bounds.y*_paint_bottom(key,texture)
 	var icon := TextureRect.new()
 	icon.name = "Art"
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	icon.texture = texture
+	icon.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	icon.mouse_filter = MOUSE_FILTER_IGNORE
 	icon.size = bounds
 	icon.position = (button.size-bounds)*.5
