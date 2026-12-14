@@ -48,6 +48,7 @@ var drag_item:=""
 var drag_origin:=Vector2.ZERO
 var keyboard_cell := Vector2i.ZERO
 var keyboard_packing := false
+var trial_keys := false
 var pointer_placement := false
 var packing_drag_start := Vector2.ZERO
 var moving_piece := false
@@ -2079,6 +2080,8 @@ func _input(input: InputEvent) -> void:
     if is_instance_valid(case_page):return
     if is_instance_valid(repair_dialogue):return
     if step.get("kind")=="cook":
+        if input is InputEventMouse:trial_keys=false
+        elif input is InputEventKey or input is InputEventJoypadButton:trial_keys=true
         _trial_transfer_release(input)
     if turn_scan.is_valid():
         var turn := 0

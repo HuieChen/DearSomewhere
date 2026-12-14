@@ -7,7 +7,8 @@ const RACCOON := preload("res://assets/authoring/music_card_20261208/raccoon.web
 const GULL := preload("res://assets/authoring/paper_comic_20261213/gull.png")
 const STASH := preload("res://assets/food_stash/stash_objects.png")
 const SHADOW := Color("42291850")
-const TREE := preload("res://assets/faefever_v2/backgrounds/BG_chess_stall.png")
+const Bitmap := preload("res://scripts/rebuild/authored_bitmap.gd")
+const TREE := "res://assets/faefever_v2/backgrounds/BG_chess_stall.png"
 const STAGE := Rect2(0,0,460,180)
 
 # Ink bounds of the transparent print. The feet and the beak stay in the
@@ -38,7 +39,7 @@ static func backdrop(c:CanvasItem,place:String,rect:Rect2)->void:
 		elif place=="bell":crop=Rect2(1030,344,1450,567)
 		c.draw_texture_rect_region(Truck.texture("room"),rect,crop)
 	else:
-		c.draw_texture_rect_region(TREE,rect,Rect2(0,204,1672,654))
+		c.draw_texture_rect_region(Bitmap.texture(TREE),rect,Rect2(0,204,1672,654))
 	c.draw_rect(rect,Color("f4deb83a"))
 
 static func _chip(c:CanvasItem,at:Vector2,angle:float,length:float)->void:
