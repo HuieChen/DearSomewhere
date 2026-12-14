@@ -1992,7 +1992,9 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
     # question and the folio. Native scrolling stays inside the ink area.
     var words:=dialogue.get_node("SpokenLine") as RichTextLabel
     var footer_y:float=dialogue.get_node(dialogue.advance_name).position.y
-    words.size.y=minf(words.size.y,footer_y-words.position.y-2.0)
+    # Mossner's English handwriting needs the full two-line height at 960.
+    # Use the space below the name tag instead of clipping the last row.
+    words.position.y=footer_y-words.size.y-2.0
     var cursor:Dictionary={"language":dialogue.locale,"group":0,"part":0,"asked":false}
     var ask:Button
     if not extra.is_empty():

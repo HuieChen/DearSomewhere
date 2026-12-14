@@ -31,6 +31,9 @@ func _layout(label:String)->void:
     var back:=node("PreviousSpokenLine") as Button
     var count:=node("SpokenPageNumber") as Label
     if not verify(count!=null,label+" paper has folio"):return
+    var ink:=node("SpokenLine") as RichTextLabel
+    verify(not ink.get_global_rect().intersects(node("Speaker").get_global_rect()),label+" clear of name")
+    verify(ink.get_content_height()<=ink.size.y+1,label+" no extra click for a short line")
     verify(count.visible==(total>1) and count.text=="%d / %d"%[_page()+1,total],label+" course of conversation")
     verify(back.visible==(_page()>0),label+" review availability")
     verify(back.text==("Back" if panel.locale=="en" else "回看"),label+" localized review")
