@@ -264,7 +264,9 @@ func visit(day:int,place:String,minute:int)->void:
 		await create_timer(.22).timeout
 		verify(board.faces.size()==(2 if day==5 else 1),"a short stroke does not cut")
 		food_mix.clear_buffer()
-		if day==4: await swipe(view,[c+Vector2(0,-191),c+Vector2(0,191)])
+		if day in [1,2] and "--press-board" in OS.get_cmdline_user_args():
+			await click_at(c,view)
+		elif day==4: await swipe(view,[c+Vector2(0,-191),c+Vector2(0,191)])
 		elif day==2:
 			await swipe(view,[board.REST,c+Vector2(0,-191),c,c+Vector2(0,191)])
 		else: await swipe(view,[c+Vector2(0,-191),c+Vector2(0,-76),c,c+Vector2(0,191)])
@@ -302,9 +304,18 @@ func visit(day:int,place:String,minute:int)->void:
 		await click(pan.get_node("SeasonFromPan"),view)
 		await snap("season")
 		if not verify(flow.rack.is_visible_in_tree(),"seasoning in pan"):return
+		var rack_rect: Rect2 = flow.rack.get_rect()
+		verify(rack_rect.position.y >= flow.plate.get_rect().end.y and rack_rect.end.x <= 1600 and rack_rect.end.y < pan.knob.position.y,"rack leaves plate and heat controls clear")
+		for jar_id in ["cumin","curry"]:
+			var jar: TextureRect = flow._spices[jar_id]
+			verify(jar.size.x>=80 and jar.size.y>=80 and jar.stretch_mode==TextureRect.STRETCH_KEEP_ASPECT_CENTERED,"readable "+jar_id)
 		await click(flow.rack.get_node("Season_oil"),view)
 		await create_timer(.8).timeout
 		verify(game.session.dish.any(func(d):return d.id=="oil"),"oil actually lands")
+		if day==2 and "--press-board" in OS.get_cmdline_user_args():
+			await click(flow.rack.get_node("Season_cumin"),view)
+			await create_timer(.7).timeout
+			verify(game.session.dish.any(func(d):return d.id=="cumin"),"brown jar adds cumin")
 		verify(w.audio.ui_dispense_mode.is_empty(),"oil sound stops")
 		await click(pan.get_node("SeasonFromPan"),view)
 	await heat(view,3)
