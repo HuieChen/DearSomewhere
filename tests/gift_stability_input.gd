@@ -221,7 +221,7 @@ func application() -> void:
         verify(sample.stretch_mode==TextureRect.STRETCH_KEEP_ASPECT_CENTERED and is_equal_approx(sample.size.aspect(),sample.texture.get_size().aspect()),"full composition with even margins")
     var english:bool=host.preferences.values.language=="en"
     verify(host.campaign.map_letter_note()==("Pack Saturday’s application at the post office." if english else "回邮局，把晓六的求职材料装好。"),"the map names the job and destination")
-    verify(node("PackingHint").text==("Click a piece to pack it." if english else "点一下要装进去的材料。"),"packing prompt just asks to pack the papers")
+    verify(node("PackingHint").text==("Pick a document, then click an empty spot in the box." if english else "选一份材料，再点盒内空位。"),"packing explains both clicks")
     for id:String in ["cv","contact_slip"]:
         var leaf:=node("Pack_"+id).get_node("ApplicationDocument") as Control
         var printed:="Saturday" if english else ("周晓六" if id=="cv" else "晓六")
@@ -235,6 +235,7 @@ func application() -> void:
     await interrupted_pickup("cv",true)
     await try_turns(["cv","attachments","process_template","portfolio"],"application-rotated")
     await click("Pack_cv")
+    verify(("Rotate" if english else "旋转") in node("PackingHint").text,"selected document shows placement and rotation")
     var box:=node("PackingBox")
     var edge:=InputEventMouseMotion.new()
     edge.position=root.get_final_transform()*(box.get_global_rect().end-Vector2(10,10))

@@ -36,6 +36,14 @@ func run()->void:
             verify(not hint.is_empty(),"a next stop is available for "+token)
             if hint.is_empty():continue
             verify(hint not in host.campaign._presentation_sources(),"not filed as a witness for "+token)
+            var preview:String=host.campaign._short_task(host.campaign._task_summary())
+            if token in ["blank:1","war_letter:2"]:
+                var stop:String=host._tr("公交站","Bus stop") if token=="blank:1" else host._tr("棋摊","Chess stall")
+                verify(stop in preview,"known stop appears directly "+token)
+                continue
+            if not verify(host.campaign.ROUND_CUES.has(token),"specific clue on the folded task slip "+token):continue
+            verify(preview.begins_with(host.campaign.ROUND_CUES[token][int(host.preferences.values.language=="en")]),"folded slip refers to this letter "+token)
+            verify(hint not in preview,"the next stop stays optional "+token)
             days[event.day]=int(days.get(event.day,0))+1
             if int(days[event.day])>1:continue
             var task:String=host.campaign._task_summary()
@@ -55,5 +63,6 @@ func run()->void:
                 await shot("after-"+str(event.day))
             host._close()
             await process_frame
+    verify(days.size()==5,"one interactive hint per day, including the forwarding label on day three")
     print("DIRECTIONS ",days," checks ",checks," errors ",errors)
     quit(0 if errors.is_empty() else 1)

@@ -29,12 +29,16 @@ func check_inserts()->void:
         for token:String in Folio.CASES:
             verify(inspected.has(token),"filed during continuous journey "+token)
 
+func run_campaign()->void:
+    var args:=OS.get_cmdline_user_args()
+    continuous="--qa-v5" in args
+    _lang="en" if "--english" in args or "--qa-language=en" in args else "zh"
+    await super.run()
+
 func run()->void:
     var args:=OS.get_cmdline_user_args()
     if "--qa-v5" in args:
-        continuous=true
-        _lang="en" if "--english" in args else "zh"
-        await super.run()
+        await run_campaign()
         return
     root.mode=Window.MODE_WINDOWED
     root.unfocusable="--native" not in args
@@ -185,6 +189,7 @@ func solve_insert(token:String)->bool:
     var j=host.campaign.journey
     var id:=token.get_slice(":",0)
     var code:String=Folio.CASES[token][0]
+    if not verify(node("ObjectTab"+code)!=null,"available inside the host letter "+code):return false
     if code=="G1":
         var button_rect:Rect2=node("ObjectTabG1").get_global_rect()
         for page_index in 2:
@@ -234,7 +239,7 @@ func solve_insert(token:String)->bool:
     verify(_leaf.scale==Vector2.ONE and _leaf.position.is_zero_approx(),"reset print without displacement")
     await click("Hint")
     if pace_checks:
-        if code=="R1":verify(_leaf.prompt()!=_leaf.message(),"first hint adds evidence "+code)
+        verify(_leaf.prompt()!=_leaf.message(),"first hint adds evidence "+code)
         host.preferences.values.language="zh" if _lang=="en" else "en"
         host.modal.refresh_language()
         verify(_leaf._stage==1 and folio.detail.text==_leaf.hints()[0],"language preserves the current clue "+code)
@@ -250,6 +255,7 @@ func solve_insert(token:String)->bool:
             verify(_leaf._stage==3 and not _leaf.d.is_empty(),"last hint before resetting")
             await click("ReplaceObjects")
             verify(_leaf._stage==0 and _leaf.d.is_empty(),"reset clears assistance")
+            verify(folio.detail.text==_leaf.prompt() and not folio.detail.text.is_empty(),"reset restores the goal")
             await click("Hint")
             verify(_leaf._stage==1 and _leaf.d.is_empty(),"reset plus first hint never takes over")
         await move_keys(["tape","gap","tongs","scrap"])
@@ -372,6 +378,7 @@ func solve_insert(token:String)->bool:
             await shot(_prefix+"-raid")
             await move_keys(["keep"])
             await shot(_prefix+"-last-fry")
+            verify(not ("让给" if _lang=="zh" else "offers") in _leaf.prompt(),"the last fry is open to experimentation")
             await move_keys(["pass","frame1","r","frame1","bite","frame2","g","frame2","split","frame3"])
             verify(not _leaf._replay().won,"an eaten fry cannot be split")
             await move_keys(["pass","frame2"])

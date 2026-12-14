@@ -226,7 +226,7 @@ func _label_transfer(slip: Control) -> void:
 func forwarding_docket(title: String) -> void:
     var docket := sheet(self,Rect2(21,322,484,152),Color("ebd7bc"),true)
     ink(docket,title,Rect2(21,10,446,32),23)
-    ink(docket,tr2("勾出重投当天生效的记录和下一次变更。\n按门牌图补上单元号。","Mark the active order and the next change.\nUse the plan to add the unit number."),Rect2(21,47,450,64),17,PENCIL)
+    ink(docket,tr2("同一凭号，勾出重投时有效的记录和下一条。\n按门牌图补上单元号。","For this ID, mark the active order and the next.\nFind the unit on the plan."),Rect2(21,47,450,64),17,PENCIL)
     rule(docket,[Vector2(21,114),Vector2(462,114)],Color("af8c6f62"))
 
 static func carry_forwarding_label(face:Control,offset:Vector2,native_size:Vector2,ratio:float,decision:Dictionary,english:bool)->void:

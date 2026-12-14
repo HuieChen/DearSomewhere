@@ -171,7 +171,7 @@ func reset_leaf()->void:
     reset_transient()
     var stage_before:=_stage
     _stage=0
-    run(func():d.clear();note(tr2("已放回。","Reset."),"flip"))
+    run(func():d.clear();note("","flip"))
     if not d.is_empty():
         _stage=stage_before
         changed.emit()
