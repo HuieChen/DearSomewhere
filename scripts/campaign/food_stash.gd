@@ -171,7 +171,7 @@ func _deselect() -> void:
     pending_target = Vector2i.ZERO
     mouse_default_cursor_shape = CURSOR_ARROW
     landing.clear()
-    hint.text = campaign.host._tr("把挡路的东西挪开，看看底下。","Click or drag things aside and look underneath.")
+    hint.text = campaign.host._tr("拖动物件，或选中后点圆点移动。","Drag an object or select it and tap a dot.") if positions==START and not finished else ""
     queue_redraw()
 
 func _focus_piece(index:int) -> void:

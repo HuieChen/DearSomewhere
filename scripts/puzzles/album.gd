@@ -17,13 +17,13 @@ func _ready()->void:
     shop=Bitmap.texture(BOOKSHOP)
 
 func prompt()->String:
-    if Order.ready(d):return tr2("合照后面夹着一份折好的原稿。点开它，或拉开折角。","A folded draft was tucked behind the photo. Tap it or pull the folded corner.")
+    if Order.ready(d):return tr2("照片后面还夹着张纸。","There’s a folded sheet behind the photo.")
     if d.get("reverse",false):return tr2("翻回正面，认认背景。","Turn it over. Where was it taken?")
-    if Order.valid(d):return tr2("对照背景和背面的字，把照片放回对应的相袋。","Match the background and the note. Slip the print into its pocket.")
+    if Order.valid(d):return tr2("这张合照该放进哪个相袋？","Which pocket does the photo belong in?")
     return tr2("点一下合照，看看背面写了什么。","Tap the photo to read the back.")
 
 func hints()->Array:
-    if Order.ready(d):return [tr2("Maya 留下了折角的那一份。","Maya kept the copy with the folded corner."),tr2("原稿的折痕还在。","The draft still has a crease."),tr2("点一下左边折好的原稿。","Tap the folded draft on the left.")]
+    if Order.ready(d):return [tr2("看左边露出的纸角。","Look for the loose corner on the left."),tr2("捏住折角往外拉。","Pull the folded corner out."),tr2("也可以直接点开左边的原稿。","Or tap the draft on the left to open it.")]
     return [tr2("合照里两个人身后有什么？背面的字提到了什么事？","Look behind the two people. What did they meet for?"),
         tr2("有两张书店底片，但只有一张跟采访有关。","There are two bookshop views, but only one interview in that room."),
         tr2("翻回正面，选书架下面写着「人物访谈」的相袋。","Face up, choose the interview pocket with the bookshelves.")]
@@ -147,7 +147,7 @@ func act(key:String,at:Vector2,drag:bool)->void:
     if Order.ready(d):
         if key=="draft":
             d.draft=true
-            solve(tr2("同一场访谈，刊出来时，哪些话不见了？","It was the same interview. What was left out of the printed story?"))
+            solve(tr2("刊印版里没提那两个月的工钱。","Not a word in print about the two months’ pay."))
         return
     if key=="photo" and drag:
         key=""

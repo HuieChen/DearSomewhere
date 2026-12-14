@@ -322,17 +322,17 @@ func _refresh()->void:
     elif register!=null and register.lens.visible:
         caption.text=""
     elif register!=null and envelopes and active_tag<0:
-        caption.text=paper._tr("选出姑妈的信，再按件号装袋。","Select the entry, then pack the letter with that number.")
+        caption.text=paper._tr("在签收单上点选姑妈寄的那一行。","Select the row for Theo’s aunt in the log.")
     elif chosen!=null:
         var id:String=chosen.get_meta("claim")
         var detail:String=Book.LINES[paper.event_id][Book.RETURNED[id]][locale]
-        caption.text=detail if not envelopes else paper._tr("把信放进邮袋。","Put the letter in the bag.")
+        caption.text=detail if not envelopes else paper._tr("点「装袋」，或把信拖进邮袋。","Click Pack or drag the letter into the bag.")
     elif active_tag>=0:
-        caption.text=paper._tr("按件号取件，放进邮袋。","Match the number and pack the item.")
+        caption.text=paper._tr("找同件号的信封。","Find the envelope with that number.") if envelopes else paper._tr("核对寄件方，找同件号的包裹。","Check the sender and match the parcel number.")
     elif envelopes:
         caption.text=paper._tr("把姑妈的信装进邮袋。","Pack the letter from Theo’s aunt.")
     else:
-        caption.text=paper._tr("从箱里取出 Arthur 的包裹，装进邮袋。","Pack Arthur’s parcel from the crate.")
+        caption.text=paper._tr("核对寄件方，找出 Arthur 的包裹。","Check the sender to find Arthur’s parcel.")
 
 func _pack_selection()->void:
     _put_away(chosen)
