@@ -2003,11 +2003,9 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
     if not extra.is_empty():
         # The existing advance arrow always continues the delivery. Asking is
         # an optional line of conversation and never acknowledges the letter.
-        var ink_height:=words.size.y
-        # The first short line shares the paper with the question. Reserve its
-        # own full hit area, and give the following reply the whole page back.
-        var question_rect:=Rect2(387,805,337,47) if first_handoff else Rect2(365,footer_y,350,43)
-        if first_handoff:words.size.y=minf(ink_height,question_rect.position.y-words.position.y-5.0)
+        # Even the first handoff wraps at small sizes. It needs the same
+        # writing area as the other mornings, with the question underneath.
+        var question_rect:=Rect2(387,footer_y,337,43) if first_handoff else Rect2(365,footer_y,350,43)
         ask=UI.tool_action(dialogue,"",question_rect,func():
             var button:Button=dialogue.get_node("AskResident")
             if dialogue._locked or dialogue._closing or button.disabled:return
@@ -2015,7 +2013,6 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
             button.hide()
             cursor.asked=true
             if first_handoff:
-                words.size.y=ink_height
                 dialogue.get_node("PersonalLetterHandoff").hide()
             for language:String in ["zh","en"]:
                 pages[language]=_dialogue_pages(extra,language)
