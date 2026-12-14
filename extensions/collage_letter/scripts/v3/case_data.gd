@@ -46,14 +46,14 @@ static func objects() -> Array:
 static func library() -> Array:
  # Original modern town ephemera, not quotations or invented attributed literature.
  var entries=[
- ["daily","索尔米尔日报 · 日常","本周的海港，晴天多了一点。",2,["QUIETER","ANOTHER JUNE","REMEMBERED","今天","慢一点","明天","有人","生活","每一步","有答案","来不及","总担心"]],
- ["novel","玛雅书店 · 留言卡","读者留下的日常便条。",1,["I REMEMBER","HERE","still","你","我","没说完的","话","留给","可以","不必","也可以换一种模样","只是"]],
- ["flyer","唱片店 · 周末演出单","演出结束以后，我们还在这里。",4,["STILL","RETURN","HERE","一起","听见","再一次","不完美","也没关系","这一刻","唱完","我的歌","声音"]],
- ["menu","柠檬咖啡馆 · 桌边小卡","六号桌，靠窗的位置。",1,["some places stay","LEMON","TWO","六号桌","给你","留了位置","喝一杯","柠檬汽水","我们","先","再","。"]],
- ["coast","海岸站 · 天气便条","往海边的公交，今天照常发车。",6,["看海","下雨的时候","太阳","还会","出来","海风","把","带走","等一等","出发","停下来","呼吸"]],
- ["neighbor","居民公告栏 · 小事","来自街坊的留言。",21,["给","那个","的","你","不用","一个人","撑着","我在","身边","有空","坐一会儿","吧"]],
- ["thanks","邮局 · 心意小条","不擅长开口，也可以慢慢拼。",3,["谢谢你","记得","那一天","一点点","勇气","已经","很好了","还有","新的","可能","想念","。"]],
- ["common","连接词与标点","剪字、换顺序，用现成的纸片表达。",1,["我","你","我们","是","的","也","和","但","因为","所以","只是","可以","不必","了","在","再","把","给","。","，","？","！","……","一起","都"]]
+ ["daily","索尔米尔日报 · 日常","本周的海港，晴天多了一点。",2,["QUIETER","ANOTHER JUNE","REMEMBERED","今天","慢一点","明天","有人","生活","每一步","有答案","来不及","总担心","早班车","细雨","周三","小镇"]],
+ ["novel","玛雅书店 · 留言卡","读者留下的日常便条。",1,["I REMEMBER","HERE","still","你","我","没说完的","话","留给","可以","不必","也可以换一种模样","只是","读到","那一页","还有","再见"]],
+ ["flyer","唱片店 · 周末演出单","演出结束以后，我们还在这里。",4,["STILL","RETURN","HERE","一起","听见","再一次","不完美","也没关系","这一刻","唱完","我的歌","声音","第一首","散场","听见了","下一次"]],
+ ["menu","柠檬咖啡馆 · 桌边小卡","六号桌，靠窗的位置。",1,["some places stay","LEMON","TWO","六号桌","给你","留了位置","喝一杯","柠檬汽水","我们","先","再","。","靠窗","热的","半杯","留给你"]],
+ ["coast","海岸站 · 天气便条","往海边的公交，今天照常发车。",6,["看海","下雨的时候","太阳","还会","出来","海风","把","带走","等一等","出发","停下来","呼吸","海风里","傍晚","灯亮了","回去"]],
+ ["neighbor","居民公告栏 · 小事","来自街坊的留言。",21,["给","那个","的","你","不用","一个人","撑着","我在","身边","有空","坐一会儿","吧","明早","楼下","见面","顺路"]],
+ ["thanks","邮局 · 心意小条","不擅长开口，也可以慢慢拼。",3,["谢谢你","记得","那一天","一点点","勇气","已经","很好了","还有","新的","可能","想念","。","记住了","一声","问好","也好"]],
+ ["common","连接词与标点","剪字、换顺序，用现成的纸片表达。",1,["我","你","我们","是","的","也","和","但","因为","所以","只是","可以","不必","了","在","再","把","给","。","，","？","！","……","一起","都","这","那","在一起","和你","等到","也许","吧"]]
  ]
  var result:=literary_library()
  result.append_array(picture_library())
@@ -64,16 +64,16 @@ static func library() -> Array:
    if word in ["ANOTHER JUNE","REMEMBERED","I REMEMBER","那一天"]:tags={"SHARED_MEMORY":2}
    if word=="RETURN":tags={"RETURN":3}
    if word=="谢谢你":tags={"GRATITUDE":3}
-   var cut=region(word,tags);cut.print_variant=(result.size()+i/3)%7;d.cuts.append(cut)
+   var cut=region(word,tags);cut.print_variant=(result.size()+i/3)%7;cut.book_print=true;d.cuts.append(cut)
   result.append(d)
  return result
 static func literary_library()->Array:
  var titles=[
-  ["hometown","故乡 · 鲁迅","My Old Home · Lu Xun","1921  ·  鲁迅","1921  ·  Lu Xun",["希望","他们","一起","生活","地上","走","的人","多了","也","成了","路","新的"],"https://zh.wikisource.org/zh-hans/故乡"],
-  ["rush_days","匆匆 · 朱自清","Rush · Zhu Ziqing","1922  ·  朱自清","1922  ·  Zhu Ziqing",["日子","过去","早上","太阳","我","手边","的时候","眼前","伸出手","看","又","回来"],"https://zh.wikisource.org/zh-hans/匆匆"],
-  ["garden","秘密花园 · 伯内特","The Secret Garden","1911  ·  弗朗西丝·伯内特","1911  ·  Frances Hodgson Burnett",["it","was","the key","a door","the garden","home","her hands","slowly","once","glad","I will","come"],"https://www.gutenberg.org/ebooks/17396"],
-  ["green_gables","绿山墙的安妮 · 蒙哥马利","Anne of Green Gables","1908  ·  露西·蒙哥马利","1908  ·  L. M. Montgomery",["one day","I think","time","here","morning","come back","letters","little","a friend","my","dreams","tomorrow"],"https://www.gutenberg.org/ebooks/45"],
-  ["wind_willows","柳林风声 · 格雷厄姆","The Wind in the Willows","1908  ·  肯尼思·格雷厄姆","1908  ·  Kenneth Grahame",["the river","water","on the way","light","garden","back","old","house","friend","with","and","return"],"https://www.gutenberg.org/ebooks/289"]
+  ["hometown","故乡 · 鲁迅","My Old Home · Lu Xun","1921  ·  鲁迅","1921  ·  Lu Xun",["希望","他们","一起","生活","地上","走","的人","多了","也","成了","路","新的","月亮","海边","记得","远近"],"https://zh.wikisource.org/zh-hans/故乡"],
+  ["rush_days","匆匆 · 朱自清","Rush · Zhu Ziqing","1922  ·  朱自清","1922  ·  Zhu Ziqing",["日子","过去","早上","太阳","我","手边","的时候","眼前","伸出手","看","又","回来","燕子","桃花","微风","痕迹"],"https://zh.wikisource.org/zh-hans/匆匆"],
+  ["garden","秘密花园 · 伯内特","The Secret Garden","1911  ·  弗朗西丝·伯内特","1911  ·  Frances Hodgson Burnett",["it","was","the key","a door","the garden","home","her hands","slowly","once","glad","I will","come","spring","a robin","the sun","quiet"],"https://www.gutenberg.org/ebooks/17396"],
+  ["green_gables","绿山墙的安妮 · 蒙哥马利","Anne of Green Gables","1908  ·  露西·蒙哥马利","1908  ·  L. M. Montgomery",["one day","I think","time","here","morning","come back","letters","little","a friend","my","dreams","tomorrow","October","flowers","trees","happy"],"https://www.gutenberg.org/ebooks/45"],
+  ["wind_willows","柳林风声 · 格雷厄姆","The Wind in the Willows","1908  ·  肯尼思·格雷厄姆","1908  ·  Kenneth Grahame",["the river","water","on the way","light","garden","back","old","house","friend","with","and","return","spring","willows","boats","the road"],"https://www.gutenberg.org/ebooks/289"]
  ]
  var out:Array=[]
  var swatches:=[1,4,3,6,0,5]
@@ -86,6 +86,7 @@ static func literary_library()->Array:
    # The clipping carries its print stock from the folio onto the letter.
    var clipping:=region(word)
    clipping.print_variant=swatches[(page.cuts.size()+out.size())%swatches.size()]
+   clipping.book_print=true
    page.cuts.append(clipping)
   out.append(page)
  return out
