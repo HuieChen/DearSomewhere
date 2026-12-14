@@ -6,6 +6,7 @@ const Plate = preload("res://modules/restaurant/ui/plating_canvas.gd")
 const Pan = preload("res://modules/restaurant/world/pan_geometry.gd")
 const Art = preload("res://modules/restaurant/assets/truck_art.gd")
 const Reactions = preload("res://modules/restaurant/world/cooking_reactions.gd")
+const Turner = preload("res://modules/restaurant/world/spatula_tool.gd")
 const CENTER := Vector2(791,436)
 const RIM := 349.0
 # Match the diameter of the opening, not the empty margins of the painting.
@@ -24,6 +25,7 @@ var hint: Label
 var backdrop: Texture2D
 var pieces: Dictionary = {}
 var _top: Node2D
+var _blade_below_food: Node2D
 var _transition: Tween
 var _leaving := false
 var _last := Vector2.INF
@@ -40,8 +42,26 @@ var _from_grip := Vector2.ZERO
 var _return_from := PARK
 var _return_angle := PARK_ANGLE
 var _return_time := 0.0
+# The OS can deliver an entire stroke between paints. Keep only the part
+# the player has yet to see. Playback never invokes _sweep a second time.
+const RETURN_SECONDS := .22
+const END_BEAT := .065
+var _unpainted := PackedVector2Array()
+var _finish_time := 0.0
+var _finish_duration := 0.0
+var _path_length := 0.0
+var _painted_head := PARK
 var _lifting := false
 var _tip_for := 0.0
+const WRIST := Vector2(1104,843)
+const CAMERA_ELEVATION := .12
+const BLADE_SPLIT := .338
+var _wrist_pitch := .15
+var _wrist_roll := .36
+var _stroke_roll := .36
+var _lift_time := 0.0
+var _last_flip := {}
+var _stroke_at := -1.0
 
 func note(zh:String,en:String) -> void:
 	hint.text = en if english else zh
@@ -54,6 +74,9 @@ func _ready() -> void:
 	pivot_offset = CENTER
 	clip_contents = true
 	english = game.context.get("locale","zh") == "en"
+	_blade_below_food = Node2D.new()
+	add_child(_blade_below_food)
+	_blade_below_food.draw.connect(_paint_blade_under_food)
 	_top = Node2D.new()
 	add_child(_top)
 	_top.draw.connect(_paint_surface)
@@ -103,14 +126,39 @@ func enter() -> void:
 	_transition = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	_transition.tween_property(self,"scale",Vector2.ONE,.18)
 
-func stop_gesture() -> void:
+func _follow_head(p:Vector2) -> void:
+	_last = p
+	if _unpainted.is_empty() or _unpainted[-1].distance_squared_to(p)>.25:
+		_unpainted.append(p)
+
+func _finish_point() -> Vector2:
+	if _finish_time<=0 or _finish_duration<=0: return _return_from
+	var along := _path_length*clampf(1.0-_finish_time/_finish_duration,0.0,1.0)
+	for i in range(1,_unpainted.size()):
+		var length := _unpainted[i-1].distance_to(_unpainted[i])
+		if along<=length and length>.001:
+			return _unpainted[i-1].lerp(_unpainted[i],along/length)
+		along -= length
+	return _return_from
+
+func stop_gesture(released := false) -> void:
+	_finish_time = 0.0
+	_path_length = 0.0
 	if _last.is_finite():
 		_return_from = _last
 		_return_angle = PARK_ANGLE if _lifting else _turner_angle(_last)
-		_return_time = .19
+		_return_time = RETURN_SECONDS
+		if released and not _lifting:
+			for i in range(1,_unpainted.size()):
+				_path_length += _unpainted[i-1].distance_to(_unpainted[i])
+			_finish_duration = clampf(_path_length/2400.0,.065,.145) if _path_length>5 else 0.0
+			_finish_time = _finish_duration
+			_return_time += END_BEAT
+	if _finish_time<=0.0: _unpainted.clear()
 	_lifting = false
 	_last = Vector2.INF
 	_touched.clear()
+	_stroke_at = -1.0
 	knob.finish_turn()
 
 func leave(immediate := false) -> void:
@@ -126,6 +174,15 @@ func leave(immediate := false) -> void:
 	_transition.tween_callback(_finish)
 
 func _finish() -> void:
+	_return_time = 0.0
+	_finish_time = 0.0
+	_unpainted.clear()
+	_painted_head = PARK
+	_wrist_pitch = .15
+	_wrist_roll = .36
+	_stroke_roll = .36
+	_lift_time = 0.0
+	_last_flip.clear()
 	hide()
 	set_process(false)
 	for record in pieces.values(): record.art.queue_free()
@@ -145,7 +202,17 @@ func _process(dt: float) -> void:
 		leave(true)
 		return
 	_time += dt
-	_return_time = maxf(0,_return_time-dt)
+	# A long frame must still show a pass across the food before the lift.
+	if _finish_time>0.0:
+		_finish_time = maxf(0,_finish_time-minf(dt,_finish_duration*.34))
+		if _finish_time<=0: _unpainted.clear()
+	else:
+		_return_time = maxf(0,_return_time-dt)
+	_lift_time = maxf(0.0,_lift_time-dt)
+	var lift := smoothstep(0.0,.19,_lift_time)
+	_stroke_roll = move_toward(_stroke_roll,.36,dt*1.35)
+	_wrist_roll = move_toward(_wrist_roll,lerpf(_stroke_roll,.80,lift),dt*7.2)
+	_wrist_pitch = move_toward(_wrist_pitch,lerpf(.15,.57,lift),dt*6.5)
 	_splash = maxf(0.0,_splash-dt*1.7)
 	var heat: String = game.session.heat_level if game.session.heating else "off"
 	knob.sync_heat(heat,w.reactions.pan_c,not _leaving and w.truck_burner.wet_seconds<=0.0)
@@ -220,6 +287,7 @@ func _process(dt: float) -> void:
 		if not live.has(id):
 			pieces[id].art.queue_free()
 			pieces.erase(id)
+			_last_flip.erase(id)
 	if _top.get_index()!=get_child_count()-1: move_child(_top,-1)
 	var cold_pan: bool = not game.session.heating and w.reactions.pan_c < 80.0
 	var offer_oil: bool = pieces.is_empty() and _wet<=0.0 and cold_pan and game.session.current_customer.get("brief_kind","") not in ["fresh","sweet"]
@@ -235,6 +303,7 @@ func _process(dt: float) -> void:
 	else:
 		hint.text = "Drag to stir" if english else "按住划动，翻拌"
 	queue_redraw()
+	_blade_below_food.queue_redraw()
 	_top.queue_redraw()
 
 func _inside_rim(at: Vector2, hull: PackedVector2Array) -> Vector2:
@@ -266,7 +335,7 @@ func _free_depth(at: Vector2, hull: PackedVector2Array) -> float:
 	return best
 
 func _turner_angle(at: Vector2) -> float:
-	return lerpf(.67,1.32,smoothstep(CENTER.x,CENTER.x+RIM,at.x))
+	return (WRIST-at).angle()
 
 func _head_point(cursor: Vector2) -> Vector2:
 	return CENTER+(cursor-CENTER).limit_length(RIM-HEAD_HALF.length())
@@ -277,8 +346,12 @@ func _blade_sweep(a: Vector2, b: Vector2) -> PackedVector2Array:
 	var face := PackedVector2Array([Vector2(-.94,-.9), Vector2(.72,-.9),
 		Vector2(.97,-.6),Vector2(.97,.6),Vector2(.72,.9),Vector2(-.94,.9)])
 	for i in face.size(): face[i] *= HEAD_HALF
-	var swept: PackedVector2Array = Transform2D(_turner_angle(a),a)*face
-	swept.append_array(Transform2D(_turner_angle(b),b)*face)
+	var first := Turner.turner_projection(_turner_angle(a),_wrist_pitch,_wrist_roll,CAMERA_ELEVATION,1.0)
+	var last := Turner.turner_projection(_turner_angle(b),_wrist_pitch,_wrist_roll,CAMERA_ELEVATION,1.0)
+	first.origin = a
+	last.origin = b
+	var swept: PackedVector2Array = first*face
+	swept.append_array(last*face)
 	return Geometry2D.convex_hull(swept)
 
 func _gui_input(event: InputEvent) -> void:
@@ -293,16 +366,20 @@ func _gui_input(event: InputEvent) -> void:
 				game.prep.cancel()
 				accept_event()
 				return
-			if not event.pressed and not event.canceled and _last.is_finite() and not _lifting:
-				_sweep(_last,_head_point(event.position))
-			stop_gesture()
+			if not event.pressed and not event.canceled and _last.is_finite():
+				if _lifting: _lower_turner(event.position)
+				if not _lifting:
+					var end := _head_point(event.position)
+					_sweep(_last,end)
+					_follow_head(end)
+			stop_gesture(not event.pressed and not event.canceled)
 			if event.pressed and Rect2(-HEAD_SIZE*.5-Vector2(8,10),_tool.get_size()+Vector2(16,20)).has_point((event.position-PARK).rotated(-PARK_ANGLE)/REST_SCALE):
 				_from_grip = PARK-event.position
 				_lifting = true
 				_last = PARK
 				game.world.audio.play_effect("knife_lift",.47,.82)
 			elif event.pressed and event.position.distance_to(CENTER)<RIM:
-				_last = _head_point(event.position)
+				_follow_head(_head_point(event.position))
 			elif event.pressed and Rect2(1170,390,372,93).has_point(event.position): leave()
 		accept_event()
 	elif event is InputEventMouseMotion and _last.is_finite():
@@ -310,42 +387,68 @@ func _gui_input(event: InputEvent) -> void:
 			stop_gesture()
 			return
 		if _lifting:
-			var reach := smoothstep(PARK.x,CENTER.x-RIM,event.position.x)
-			_last = event.position + _from_grip*(1-reach)
-			if event.position.distance_to(CENTER)<RIM:
-				_lifting = false
-				_last = _head_point(event.position)
-			accept_event()
-			return
+			_lower_turner(event.position)
+			if _lifting:
+				accept_event()
+				return
 		var p: Vector2 = _head_point(event.position)
 		_sweep(_last,p)
-		_last = p
+		_follow_head(p)
 		accept_event()
+
+func _lower_turner(cursor:Vector2) -> void:
+	if cursor.distance_to(CENTER)>=RIM:
+		_last = cursor+_from_grip*(1-smoothstep(PARK.x,CENTER.x-RIM,cursor.x))
+		return
+	# A drag straight from the towel may have no intermediate move.
+	# Only the segment after crossing the inner rim can reach food.
+	var entry := Geometry2D.segment_intersects_circle(_last,cursor,CENTER,RIM-HEAD_HALF.length())
+	_lifting = false
+	_follow_head(_last.lerp(cursor,entry) if entry>=0.0 else _head_point(cursor))
 
 func _sweep(a: Vector2,b: Vector2) -> void:
 	var step := (b-a).limit_length(68)
 	if step.length()<.5: return
 	var w = game.world
 	var contact := false
+	var shaft := Vector2.RIGHT.rotated(_turner_angle(a))
+	var forward := maxf(0.0,-step.dot(shaft))
+	var cross := step.normalized().dot(shaft.orthogonal())
+	var elapsed := clampf(_time-_stroke_at,1.0/90.0,.20) if _stroke_at>=0.0 else 1.0/60.0
+	_stroke_at = _time
+	var forward_speed := forward/elapsed
+	_stroke_roll = .36 + cross*.16
 	var blade := _blade_sweep(a,b)
 	for id in pieces:
 		var record: Dictionary = pieces[id]
 		var body: RigidBody2D = record.body
 		if not is_instance_valid(body) or body.freeze or not body.get_meta("enrolled",false) or not w.pan.contains_food(body): continue
-		if Geometry2D.intersect_polygons(record.surface,blade).is_empty(): continue
+		if Geometry2D.intersect_polygons(record.surface,blade).is_empty():
+			_touched.erase(id)
+			continue
 		var distance := step.length()/2.55
 		if body.has_meta("thermal"):
 			w.reactions.stir(body,distance,false)
-			_touched[id] = float(_touched.get(id,0.0))+distance
-			if not body.has_meta("liquid_state") and _touched[id]>38.0 and step.y < -3.0 and body.has_method("turn_over"):
-				body.turn_over(w,step.length())
-				_touched[id] = -1000.0
-		record.depth = clampf(record.depth+step.y*.65,-105.0,105.0)
+			var supported := forward > step.length()*.68 and step.y < -3.0
+			var travel := float(_touched.get(id,0.0))
+			_touched[id] = travel + forward if supported else maxf(0.0,travel-step.length())
+			if w.pan.water_ml<80.0 and not body.has_meta("liquid_state") and _touched[id]>83.0 and forward_speed>420.0 and _time-float(_last_flip.get(id,-1.0))>.36 and body.has_method("turn_over") and not body.get("turning"):
+				body.turn_over(w,forward)
+				_touched[id] = 0.0
+				if body.get("turning"):
+					_last_flip[id] = _time
+					_lift_time = .24
+					w.audio.play_effect("toss",.40)
+		record.depth = clampf(record.depth+step.y*.43,-105.0,105.0)
 		var pos: Vector2 = w.pan.local_point(body.position)-Pan.CENTER
 		# No forced teleport. Push tangentially, taper at the walls and
 		# leave the existing contacts in charge of the landing.
 		var toward := step.x if step.x*pos.x<=0.0 else step.x*(1.0-smoothstep(45.0,86.0,absf(pos.x)))
-		body.apply_central_impulse(Vector2(clampf(toward*.58,-14,14),0)*body.mass)
+		# One short horizontal push must overcome static friction too.
+		# Bound the total wrist speed across multiple events, with no lift.
+		var lateral:float = body.linear_velocity.x-w.pan.rigid.linear_velocity.x
+		var room := maxf(0.0,52.0-maxf(0.0,lateral*signf(toward)))
+		body.apply_central_impulse(Vector2(clampf(toward*.8,-room,room),0)*body.mass)
 		if not contact:
 			w.audio.play_effect(w.audio.food_stir_profile(body),.65)
 			w.audio.play_effect("stir_metal",.42)
@@ -456,18 +559,35 @@ func _paint_surface() -> void:
 				var phase := fposmod(_time*2.4+i*.37,1.0)
 				var at := shape[(i*7+int(_time*2.4+i*.37))%shape.size()]
 				_top.draw_arc(at,1.3+phase*4,0.4,5.6,10,Color(1,.88,.53,.68*(1-phase)),1.8,true)
-	if not _last.is_finite():
-		var f := smoothstep(0,.19,_return_time)
-		_top.draw_set_transform(PARK.lerp(_return_from,f),lerp_angle(PARK_ANGLE,_return_angle,f),Vector2.ONE*lerpf(REST_SCALE,TOOL_SCALE,f))
-		var rest := Rect2(-HEAD_SIZE*.5,_tool.get_size())
-		_top.draw_texture_rect(_tool,Rect2(rest.position+Vector2(6,-5),rest.size),false,Color(.12,.09,.08,.3))
-		_top.draw_texture_rect(_tool,rest,false)
-		_top.draw_set_transform(Vector2.ZERO)
-	if _last.is_finite():
-		# The very same slotted turner as the one in the cup. Match its
-		# 53-unit head width to this view and keep the grip towards the cook.
-		_top.draw_set_transform(_last,PARK_ANGLE if _lifting else _turner_angle(_last),Vector2.ONE*TOOL_SCALE)
-		var rect := Rect2(-HEAD_SIZE*.5,_tool.get_size())
-		_top.draw_texture_rect(_tool,Rect2(rect.position+Vector2(5,7),rect.size),false,Color(.12,.09,.08,.3))
-		_top.draw_texture_rect(_tool,rect,false)
-		_top.draw_set_transform(Vector2.ZERO)
+	_paint_turner(_top,false)
+	if _last.is_finite() and not _lifting:
+		_unpainted = PackedVector2Array([_last])
+
+func _paint_blade_under_food() -> void:
+	if _turner_on_pan(): _paint_turner(_blade_below_food,true)
+
+func _turner_on_pan() -> bool:
+	return (_last.is_finite() and not _lifting) or _finish_time>0.0
+
+func _paint_turner(layer: Node2D, below_food: bool) -> void:
+	if _tool == null: return
+	var f := smoothstep(0,RETURN_SECONDS,_return_time)
+	var angle := lerp_angle(PARK_ANGLE,_return_angle,f)
+	var tool_scale := lerpf(REST_SCALE,TOOL_SCALE,f)
+	var on_pan := _turner_on_pan()
+	var pitch := lerpf(.07,.44,sin(PI*f))
+	var roll := lerpf(.16,.62,sin(PI*f))
+	_painted_head = PARK.lerp(_return_from,f)
+	if _last.is_finite() or _finish_time>0:
+		_painted_head = _last if _last.is_finite() else _finish_point()
+		angle = PARK_ANGLE if _lifting else _turner_angle(_painted_head)
+		tool_scale = TOOL_SCALE
+		pitch = .48 if _lifting else _wrist_pitch
+		roll = .56 if _lifting else _wrist_roll
+	else:
+		_painted_head.y -= sin(PI*f)*38.0
+	var section := Vector2(0.0,1.0)
+	if on_pan: section = Vector2(0.0,BLADE_SPLIT) if below_food else Vector2(BLADE_SPLIT,1.0)
+	var shadow := Vector2(3,5).lerp(Vector2(7,14),smoothstep(.15,.57,pitch))
+	Turner.paint_metal(layer,_tool,Rect2(-HEAD_SIZE*.5,_tool.get_size()),_painted_head,
+		angle,pitch,roll,CAMERA_ELEVATION,tool_scale,shadow,section)

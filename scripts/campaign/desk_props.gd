@@ -16,9 +16,6 @@ static func _piece(rect:Rect2i)->Texture2D:
 static func radio()->Texture2D:
     return _piece(Rect2i(494,39,776,397))
 
-static func carton()->Texture2D:
-    return _piece(Rect2i(233,444,279,416))
-
 static func knot()->Texture2D:
     return _piece(Rect2i(844,562,765,206))
 

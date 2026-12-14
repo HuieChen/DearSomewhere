@@ -61,15 +61,24 @@ func _test()->void:
         var step:Dictionary=model.event(token.get_slice(":",0)).steps[int(token.get_slice(":",1))]
         check(step.kind=="inspect","all cases are inspection materials")
         check(Folio.finding(token,{},true)=="","no premature evidence")
-    check(not Folio.CASES.has("war_letter:0") and not Folio.CASES.has("war_letter:1"),"Irene has no alternate ledger")
-    check(Register.read_grid(Vector2i.ONE)=="PIER" and Register.read_grid(Vector2i.ZERO)=="LPBO","H1-T01,T02")
-    var winners:=[]
-    for turn in [false,true]:
-        for i in 8:
-            var origin:=Vector2i(i%2,i>>1)
-            var code:=Register.read_grid(origin,turn)
-            if code in Register.ROUTES:winners.append(code)
-    check(winners==["PIER"],"only one index is legible")
+    check(not Folio.CASES.has("war_letter:0") and not Folio.CASES.has("war_letter:1"),"no private reading gate")
+    # Continuous positions: any valid reading must be within 11 of its first
+    # letter, so all other centres lie within 22 of the same translated key.
+    var possibilities:=[]
+    for a:Vector2 in Register.MARKS:
+        for b:Vector2 in Register.MARKS:
+            if a!=b:check(a.distance_to(b)>Register.RADIUS*2,"two centres cannot share a window")
+        for turn in [false,true]:
+            var origin:=a-Register.aperture(0,turn)
+            var full:=true
+            for i in range(1,4):
+                var close:=false
+                for b:Vector2 in Register.MARKS:
+                    if (origin+Register.aperture(i,turn)).distance_to(b)<=Register.TOLERANCE*2:close=true
+                if not close:full=false
+            if full:possibilities.append(Register.sample(origin,turn))
+    check(possibilities==["PIER"],"only one complete four-letter reading for either turn at any offset")
+    check(Register.sample(Vector2(170,212))=="PIER","ink at actual holes")
     for lang in [false,true]:
         saved={}
         var r:Repair=_new(Repair,lang)
@@ -91,11 +100,11 @@ func _test()->void:
         saved={}
         receipt=false
         var h:Register=_new(Register,lang)
-        _tap(h,["card","cell0","copy","row1","mail","tray1"])
-        check(not receipt and h.d.word=="LPBO","guessing 47 on a wrong overlay does not work")
-        _tap(h,["card","cell6","turn","copy","row1","tray1"])
+        _tap(h,["card","mark4","copy","row1","mail","tray1"])
+        check(not receipt and not h.d.has("word"),"guessing 47 on a wrong overlay does not work")
+        _tap(h,["card","mark0","turn","copy","row1","tray1"])
         check(not receipt,"wrong face")
-        _tap(h,["turn","copy","row1","tray0"])
+        _tap(h,["turn","copy","row1","mail","tray0"])
         check(not receipt and h.d.word=="PIER","H1-T03 wrong pocket")
         h.free()
         h=_new(Register,not lang)

@@ -40,6 +40,7 @@ func run() -> void:
         await shot("pickup-interrupted")
         quit(1);return
     verify(node("LoopBusTicket")==null and node("SealedAddressWork")==null and node("ClothRouteInk")!=null,"the route is printed on the cloth, no loose ticket")
+    if node("ClothRouteInk")!=null:verify(node("ClothRouteInk").text==("Town Loop" if en else "环镇线　LOOP"),"inscription matches the selected language")
     var desk = node("InspectMark").get_parent()
     verify(node("CampaignDocument")==null and node("DrawOutLetter")==null,"exterior inspection keeps private correspondence sealed")
     verify(not desk.found and node("CampaignFinish").disabled,"quiet desk before inspection")

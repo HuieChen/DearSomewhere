@@ -138,6 +138,23 @@ func solve_insert(token:String)->bool:
     var j=host.campaign.journey
     var id:=token.get_slice(":",0)
     var code:String=Folio.CASES[token][0]
+    if code=="W":
+        await check_renumbering()
+        await shot(_prefix+"-back")
+        if not continuous:
+            await key(KEY_ESCAPE)
+            await wait_ready()
+        return errors.is_empty()
+    if code=="G1":
+        var button_rect:Rect2=node("ObjectTabG1").get_global_rect()
+        for page_index in 2:
+            var sheet_rect:Rect2=node("ComparisonText"+str(page_index)).get_parent().get_global_rect()
+            verify(not button_rect.grow(5).intersects(sheet_rect),"the album tab clears both interview sheets")
+    if code=="S1":
+        var read:=node("ReadEnclosedLetter") as Button
+        if read!=null and read.is_visible_in_tree():
+            var available:=read.size.x-read.get_theme_stylebox("normal").get_minimum_size().x
+            verify(read.get_theme_font("font").get_string_size(read.text,HORIZONTAL_ALIGNMENT_LEFT,-1,read.get_theme_font_size("font_size")).x<=available,"read letter fits its tab")
     if not await click("ObjectTab"+code):return false
     _leaf=node("Object"+code)
     if not verify(is_instance_valid(_leaf),"open "+code):return false
@@ -203,8 +220,8 @@ func solve_insert(token:String)->bool:
         verify(not _leaf.d.get("joined",false),"upside down stays loose")
         await move_keys(["turn"])
     elif code=="H1":
-        var shift:Vector2=_leaf.FIRST+Vector2.ONE*_leaf.CELL-_leaf.OFFSET-_leaf.START
-        var at:Vector2=_leaf.get_global_transform_with_canvas()*_leaf.START+Vector2(141,190)
+        var shift:Vector2=Vector2(170,212)-_leaf.START
+        var at:Vector2=_leaf.get_global_transform_with_canvas()*(_leaf.START+Vector2(141,115))
         await slide_on_desk(at,at+shift)
         if pace_checks:
             await move_keys(["copy"])
@@ -222,11 +239,10 @@ func solve_insert(token:String)->bool:
         await move_keys(["lamp","lamp","stub","shelf","book1"])
     elif code=="G1":
         await move_keys(["photo"])
-        if pace_checks:
-            await click("Hint")
-            verify(("合照" if _lang=="zh" else "photograph") in _leaf.message(),"return the print before working the rails")
+        verify(_leaf.d.get("reverse",false),"turn print to read the note")
         await shot(_prefix+"-print")
-        await move_keys(["photo","frame","slot","tile1","tile0"])
+        await move_keys(["photo","sleeve0","sleeve1"])
+        verify(not _leaf.d.has("sleeve"),"wrong occasion and wrong room return print")
     else:
         await move_keys(["g","frame1"])
     if "--layouts" in OS.get_cmdline_user_args():
@@ -249,6 +265,13 @@ func solve_insert(token:String)->bool:
         if not verify(j.load_journey() and j.token()==token,"resume same event "+token):return false
         host.campaign._open_paper(j.current_step())
         await settle(.3)
+    if code=="W":
+        await check_renumbering()
+        await shot(_prefix+"-back")
+        if not continuous:
+            await key(KEY_ESCAPE)
+            await wait_ready()
+        return errors.is_empty()
     if not await click("ObjectTab"+code):return false
     _leaf=node("Object"+code)
     if not verify(is_instance_valid(_leaf),"reopen "+code):return false
@@ -272,15 +295,7 @@ func solve_insert(token:String)->bool:
             else:
                 await move_keys(["peel","open","left","voucher","l","slot_l","r","slot_r","carry","unfold","unfold","late","file","seal"])
         "G1":
-            await move_keys(["mail"])
-            await turn_emerging_tag()
-            if pace_checks:
-                await move_keys(["pouch"])
-                await click("Hint")
-                verify(("手续" if _lang=="zh" else "last mark") in _leaf.message(),"one final stamp after filing")
-                await move_keys(["stamp"])
-            else:
-                await move_keys(["pouch","stamp"])
+            await move_keys(["sleeve2","draft"])
         "S1":
             await move_keys(["g","frame2","pair","frame3"])
             verify(not _leaf._replay().won,"the lookout cannot lift the carton")
@@ -362,42 +377,6 @@ func check_resizing(folio:Control)->void:
 # Tap the leading edge as soon as the card is painted, before it settles.
 # This covers both the right-hand edge and the absence of a ghost hit box
 # to the left. No direct writes to the album state.
-func turn_emerging_tag()->void:
-    var index:int=_leaf._index("mail")
-    if not verify(index>=0,"moving envelope visible"):return
-    await click_at(_leaf.get_global_transform_with_canvas()*_leaf._hits[index].rect.get_center())
-    for i in 90:
-        await process_frame
-        if _leaf._index("tag")>=0:break
-    index=_leaf._index("tag")
-    if not verify(index>=0,"route card appears without another pointer motion"):return
-    var bounds:Rect2=_leaf._hits[index].rect
-    var free_edge:=bounds.get_center()+Vector2(bounds.size.x*.39,0)
-    var center:Vector2=_leaf._tag_center()
-    if bounds.get_center().x>center.x+36:
-        verify(_leaf.target(center-Vector2(bounds.size.x*.45,0))!="tag","no invisible hit at the resting edge")
-    var point:Vector2=root.get_final_transform()*(_leaf.get_global_transform_with_canvas()*free_edge)
-    var move:=InputEventMouseMotion.new()
-    move.position=point
-    move.global_position=point
-    Input.parse_input_event(move)
-    var button:=InputEventMouseButton.new()
-    button.position=point
-    button.global_position=point
-    button.pressed=true
-    button.button_index=MOUSE_BUTTON_LEFT
-    Input.parse_input_event(button)
-    await settle(.33)
-    var now:int=_leaf._index("tag")
-    verify(now>=0 and _leaf._hits[now].rect.has_point(free_edge),"pressed paper stays under the pointer")
-    await shot(_prefix+"-press")
-    var up:=button.duplicate() as InputEventMouseButton
-    up.pressed=false
-    Input.parse_input_event(up)
-    await settle(.45)
-    verify(_leaf.d.get("back",false),"turn the card from its exposed moving edge")
-    print("ALBUM_EDGE ",_prefix," dx=",bounds.get_center().x-center.x," back=",_leaf.d.get("back",false))
-
 func move_keys(keys:Array)->void:
     for tag:String in keys:
         if _leaf._result!="":return

@@ -625,6 +625,8 @@ func play_one_visit(language:String,quarrel_choice:String,check_map:bool,toured:
     if not verify(inspected_ok,"inspect insert if present "+token):return false
     if journey.token()==token:
         await operate(journey,current,token,language,quarrel_choice)
+    else:
+        verify(false,"a lookup cannot skip the current step "+token)
     if not errors.is_empty():return false
     await settle(.4)
     if node("DeliveryContinue")!=null:
@@ -763,7 +765,10 @@ func operate(journey,current:Dictionary,token:String,language:String,quarrel_cho
                 await click("EchoHole3")
             if token in ["theo:1","radio:1"]:pass
             elif current.get("folio","") == "comparison":
+                await shot("interview-comparison")
                 for index in 2:
+                    var transcript:RichTextLabel=node("ComparisonText"+str(index))
+                    verify(transcript.get_content_height()<=transcript.size.y+1,"full passage fits "+str(index))
                     await click("LoupeDock")
                     await click_at(node("ComparisonText"+str(index)).get_global_rect().get_center())
             else:

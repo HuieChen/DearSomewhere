@@ -44,11 +44,20 @@ func configure(initial: float, in_english: bool, dismiss: Callable) -> void:
     locale = in_english
     _dismiss = dismiss
     frequency = clampf(initial,0,1)
-    var shade := ColorRect.new()
-    shade.color = Color(.065,.05,.042,.48)
-    shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
-    UI.place(shade,self,Rect2(0,0,1600,900))
-    _prop("tabletop.png",Rect2(-205,422,2010,720))
+    # Approach the chess table before tuning. Crop the centre of the painted
+    # table to the camera field so the street never cuts across the dial.
+    var desk:=TextureRect.new()
+    desk.name="ChessTableCloseup"
+    var top:=AtlasTexture.new()
+    top.atlas=Bitmap.texture("res://assets/authoring/arthur_radio_20261211/tabletop.png")
+    top.region=Rect2(top.atlas.get_size()*Vector2(.14,.27),top.atlas.get_size()*Vector2(.72,.47))
+    desk.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+    desk.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
+    desk.texture=top
+    desk.mouse_filter=Control.MOUSE_FILTER_IGNORE
+    UI.place(desk,self,Rect2(0,0,1600,900))
+    modulate.a=0.0
+    create_tween().set_trans(Tween.TRANS_SINE).tween_property(self,"modulate:a",1.0,.27)
     var contact := Control.new()
     contact.mouse_filter=Control.MOUSE_FILTER_IGNORE
     UI.place(contact,self,Rect2(0,0,1600,900))
@@ -65,15 +74,16 @@ func configure(initial: float, in_english: bool, dismiss: Callable) -> void:
     scale_input.gui_input.connect(_radio_input.bind(0))
     var dial := _input_surface("TuneRadioDial",Rect2(KNOB-Vector2.ONE*KNOB_RADIUS,Vector2.ONE*KNOB_RADIUS*2.0),text("转动调谐旋钮","Turn the tuning knob"))
     dial.gui_input.connect(_radio_input.bind(1))
-    var note := UI.paper_leaf(self,Rect2(1074,552,270,182),Color("f5ebd6"))
+    var note := UI.paper_leaf(self,Rect2(1050,373,347,232),Color("f5ebd6"))
     note.pivot_offset=note.size*.5
     note.rotation=-.035
-    Reconciliation.ink(note,text("试音单","Radio check"),Rect2(22,8,223,38),23)
-    Reconciliation.ink(note,text("给 Arthur，调到晚间曲。","For Arthur. Evening tune."),Rect2(22,48,228,49),16,INK)
-    _status=Reconciliation.ink(note,"",Rect2(22,87,229,37),17,INK)
-    var confirm := UI.ink_action(note,text("记下频率","Save frequency"),Rect2(22,127,222,41),_keep_station)
+    Reconciliation.ink(note,text("棋摊   ·   Arthur","Chess table  ·  Arthur"),Rect2(22,12,303,39),25)
+    var directions:=Reconciliation.ink(note,text("转动右边的旋钮，\n找回他常听的那首曲子。","Turn the dial on the right.\nFind Arthur’s favourite tune."),Rect2(22,51,303,68),20,INK)
+    directions.name="RadioDirections"
+    _status=Reconciliation.ink(note,"",Rect2(22,121,303,41),20,INK)
+    var confirm := UI.ink_action(note,text("记下频率","Save frequency"),Rect2(22,166,303,50),_keep_station)
     confirm.name="ConfirmRadioStation"
-    var close := UI.ink_action(self,"×",Rect2(1443,185,67,61),request_close)
+    var close := UI.paper_action(self,"×",Rect2(1420,110,75,66),request_close)
     close.name="CloseRadioTuner"
     close.accessibility_name=text("放下收音机","Put the radio down")
     _install_audio()
@@ -217,7 +227,7 @@ func request_close() -> void:
     if _dismiss.is_valid():_dismiss.call()
 
 func recover_save() -> void:
-    _status.text=text("频率没记上，再试一次。","Frequency not saved. Try again.")
+    _status.text=text("频率没记上，再试一次。","Not saved. Try again.")
 
 func finish() -> void:
     _completed=true

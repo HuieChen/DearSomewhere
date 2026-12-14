@@ -300,7 +300,7 @@ class CardPlace extends Button:
 
 func _inventory() -> void:
     var art := TextureRect.new()
-    art.texture = Props.carton()
+    art.texture = preload("res://assets/ui/inspection/bent_case.png")
     art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
     art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
     art.mouse_filter = MOUSE_FILTER_IGNORE

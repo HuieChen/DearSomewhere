@@ -152,6 +152,9 @@ func verify_legacy_letters(saved:RefCounted)->void:
 
 func solve_current()->void:
     var j=host.campaign.journey
+    if j.token()=="war_letter:0":
+        if not verify(j.collect_mail("war_letter",["war_letter","cici_forward","blank"]),"pick up the old letter"):return
+        return
     var step:Dictionary=j.current_step()
     if j.token()=="food_application:2" and not j.work("food_application").get("stash_recovered",false):
         if not verify(j.remember("food_application","stash_recovered",true),"prepare Arthur’s recovered bread bag"):return

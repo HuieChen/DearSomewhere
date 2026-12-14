@@ -161,7 +161,7 @@ static func ordinary_on_surface(parent: Control, corners: PackedVector2Array, pe
     parent.add_child(drawing)
     return drawing
 
-static func place(parent: Control, role: String, box: Rect2, show_rae_ink := false) -> Control:
+static func place(parent: Control, role: String, box: Rect2, show_rae_ink := false, english := false) -> Control:
     if role=="music_open":
         return place_music_card(parent,true,box)
     if role in ["jo_sheet","music_folded"]:
@@ -259,7 +259,7 @@ static func place(parent: Control, role: String, box: Rect2, show_rae_ink := fal
     frame.add_child(shape)
     if role == "cloth_closed":
         var fitted:=dimensions*ratio
-        var route:=UI.label(frame,"环镇线　LOOP",Rect2(padding+fitted*Vector2(.10,.22),Vector2(235,54)),30,Color("50382e"))
+        var route:=UI.label(frame,"Town Loop" if english else "环镇线　LOOP",Rect2(padding+fitted*Vector2(.10,.22),Vector2(235,54)),30,Color("50382e"))
         route.name="ClothRouteInk"
         route.mouse_filter=Control.MOUSE_FILTER_IGNORE
         route.scale=Vector2.ONE*fitted.x/520.0

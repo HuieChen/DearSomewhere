@@ -11,6 +11,9 @@ func seed_until(event_id:String)->void:
         if journey.day_complete():
             for i in journey.catalog.nights[int(journey.state.day)-1].objects.size():journey.inspect_attic(i)
             journey.sleep();continue
+        if journey.token()=="war_letter:0":
+            if not verify(journey.collect_mail("war_letter",["war_letter","cici_forward","blank"]),"pick up the old letter"):return
+            continue
         var current:Dictionary=journey.current_step()
         if current.get("handoff_item","")=="bone":
             if not verify(journey.give_bone(journey.token(),current.place),"fixture bone handoff"):return

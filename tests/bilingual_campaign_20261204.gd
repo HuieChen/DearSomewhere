@@ -63,6 +63,9 @@ func check_complete_story(language:String)->void:
                 check(journey.inspect_attic(index),"read attic objects before day "+str(day+1))
             check(journey.sleep(),"finish day "+str(day)+" in "+language)
             continue
+        if journey.token()=="war_letter:0":
+            check(journey.collect_mail("war_letter",["war_letter","cici_forward","blank"]),"pick up the old letter")
+            continue
         var step:Dictionary=journey.current_step()
         if step.is_empty():break
         var token:String=journey.token()
@@ -108,6 +111,7 @@ func run()->void:
     for event:Dictionary in host.campaign.journey.catalog.events:
         for index:int in event.steps.size():
             var step:Dictionary=event.steps[index]
+            if step.kind=="retired":continue
             var id:String="%s:%d"%[event.id,index]
             prepare(event,index)
             if step.kind=="talk":

@@ -15,6 +15,7 @@ static func solve(step:Dictionary,variant:int=0)->Dictionary:
     if step.has("card_match"):return {"seen":range(step.pages.size()),"card_listened":true,"card_match":step.card_match}
     if step.get("desk_work","")=="inventory":return {"cards":["c4","","c6","c7","m4","m5","m6","m7"],"gap":1,"choice":"box"}
     if step.get("desk_work","")=="forward":return {"entry":2,"boundary":3,"door":2,"stub_seen":true,"actions":step.actions.duplicate()}
+    if step.get("pull_sheet","")=="war_sheet":return {"seen":range(step.pages.size()),"extracted":true}
     match str(step.kind):
         "talk":return {"heard":true}
         "purchase":return {"quantity":2}
@@ -108,7 +109,6 @@ func run()->void:
             if current.is_empty():break
             var expected:String=state.token()
             var answer:=solve(current,variant)
-            if expected=="war_letter:1":answer.extracted=true
             if expected=="returned_mayor:0":answer.return_disposition="signed_return"
             var before:Dictionary=state.state.duplicate(true)
             if expected in ["cat_letter:2","old_quarrel:2"] and answer.get("choice") in ["open","edit"]:
@@ -189,7 +189,9 @@ func run()->void:
             check(result.is_empty(),"complete "+expected+": "+result)
             if not result.is_empty():break
             check(int(resumed.state.minute)>=int(before.minute),"the sky advances with story progress "+expected)
-            if answer.get("extracted",false):
+            if expected=="war_letter:1":
+                check(resumed.state.flags.get("war_opened",false),"Irene’s letter has been read before the visit")
+            elif answer.get("extracted",false):
                 check(resumed.work(resumed.current_id()).get("answer",{}).get("extracted",false),"physical extraction remains exposed at the next step")
             if expected in State.DELIVERY_MILESTONES:
                 check(not resumed.delivery_record(expected).is_empty(),"committed recipient acknowledgement records delivery "+expected)

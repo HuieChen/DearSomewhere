@@ -24,7 +24,7 @@ const ENVELOPE = preload("res://assets/ui/inspection/envelope.png")
 const EVIDENCE = {
     "paw_seal": [preload("res://assets/ui/inspection/paw_seal.png"), Rect2(290,113,145,125), Rect2(92,28,49,54)],
     "parcel_dent": [preload("res://assets/ui/inspection/parcel_dent.png"), Rect2(137,26,454,300), Rect2(43,213,94,76)],
-    "bent_case": [null, Rect2(255,14,223,333), Rect2(163,267,59,65)],
+    "bent_case": [preload("res://assets/ui/inspection/bent_case.png"), Rect2(246,18,240,327), Rect2(181,12,50,61)],
 }
 const OBJECT = Rect2(22, 15, 730, 365)
 const LETTER_BOX:=Rect2(15,0,688,359)
@@ -113,13 +113,28 @@ func configure(record: Dictionary, observed: bool, en: bool) -> void:
     _mount_search()
     _refresh_note()
 
+func _print_stock(page:Control,index:int)->void:
+    var rect:=Rect2(Vector2.ZERO,page.size)
+    page.draw_rect(Rect2(Vector2(4,5),rect.size),Color("44220f37"))
+    page.draw_rect(rect,Color("fff3d5") if index==0 else Color("efdfbf"))
+    preload("res://scripts/ui/paper_fibre.gd").rect(page,rect)
+    page.draw_line(Vector2(27,44),Vector2(rect.end.x-27,44),Color("785a4769"),1.5)
+    if index==0:
+        page.draw_line(Vector2(22,8),Vector2(22,rect.end.y-9),Color("ab665d60"),1.5)
+    else:
+        page.draw_line(Vector2(27,40),Vector2(rect.end.x-27,40),Color("785a474d"),1.0)
+
 func configure_comparison(texts: Array, records: Array, seen: Array, en: bool) -> void:
     english = en
     mouse_filter = MOUSE_FILTER_IGNORE
     var titles := ["Original draft","In print"] if en else ["未刊出的原稿","刊出的文字"]
     for i in 2:
-        var paper := UI.paper_leaf(self, Rect2(12 + 376*i, -56, 360, 481),
-                UI.STOCK_TINT if i == 0 else Color("f1e7d5"))
+        var paper:=Control.new()
+        var extent:=Vector2(725,([236,202] if en else [186,165])[i])
+        var top:=(-42 if en else 0) if i==0 else (211 if en else 206)
+        UI.place(paper,self,Rect2(Vector2(16+18*i,top),extent))
+        paper.mouse_filter=MOUSE_FILTER_IGNORE
+        paper.draw.connect(_print_stock.bind(paper,i))
         var title := Label.new()
         title.name = "ComparisonHeading"
         title.text = titles[i]
@@ -128,11 +143,11 @@ func configure_comparison(texts: Array, records: Array, seen: Array, en: bool) -
         title.add_theme_font_size_override("font_size",22)
         title.add_theme_font_override("font",UI.ACTION_FONT)
         title.add_theme_color_override("font_color",INK)
-        UI.place(title,paper,Rect2(29,24,302,50))
-        var ink := UI.body(paper,str(texts[i]),Rect2(22,69,316,390),23)
+        UI.place(title,paper,Rect2(33,6,638,39))
+        var ink := UI.body(paper,str(texts[i]),Rect2(34,51,655,extent.y-58),22 if en else 25)
         ink.name = "ComparisonText"+str(i)
         ink.scroll_active = false
-        ink.add_theme_constant_override("line_separation",5)
+        ink.add_theme_constant_override("line_separation",2)
         # This is printed ink. Pass clicks through to the same lens pickup as
         # the rest of the sheet, including the first line on either side.
         ink.selection_enabled = false
@@ -406,8 +421,7 @@ func _paper(record: Dictionary) -> void:
         var specimen: Array = EVIDENCE[record.detail]
         var object_box: Rect2 = specimen[1]
         var detail_box: Rect2 = specimen[2]
-        var face:Texture2D = preload("res://scripts/campaign/desk_props.gd").carton() if record.detail=="bent_case" else specimen[0]
-    var object := _image(sheet, face, object_box)
+        var object := _image(sheet, specimen[0], object_box)
         object.name = "EvidenceObject"
         object.accessibility_description = record.ink[1 if english else 0]
         mark = Rect2(OBJECT.position + object_box.position + detail_box.position, detail_box.size)
@@ -525,7 +539,7 @@ func _authored_paper(sheet: Control, record: Dictionary, role: String) -> void:
         return
     var with_transcription:=kind.is_empty() and not ink.is_empty() and role!="cloth_closed"
     var art_box:=Rect2(5,14,510,336) if with_transcription else LETTER_BOX
-    var art:=AuthoredMail.place(sheet,role,art_box,role=="rae_closed")
+    var art:=AuthoredMail.place(sheet,role,art_box,role=="rae_closed",english)
     if kind=="civic":AuthoredMail.add_civic_address(art,english)
     var surface:=art.get_child(0)
     var image_bounds:=Rect2(Vector2.ZERO,art_box.size)

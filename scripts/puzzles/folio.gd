@@ -7,8 +7,8 @@ const CASES={
     "offer:0":["A2","repair","补好破角","Mend the corner","信封右下角画着一支铅笔。","There’s a pencil in the bottom right corner of the envelope."],
     "food_application:0":["S1","comic","薯条大盗","The Fry Thieves","海鸥和小浣熊分了最后一根薯条。","The gull and the raccoon shared the last fry."],
     "cici_forward:0":["H1","register","查转递簿","Route register","孔纸上的四个字母对应转递登记 47。","The four windows match forwarding record 47."],
-    "maya_fracture:0":["R1","archive","查旧装订","Old binding","票根和节目单都指向周四晚场。","The stub and the programme agree on Thursday’s late show."],
-    "maya_truth:1":["G1","album","相册夹页","Album insert","邮路卡背面的戳和袋口的对上了。","The postmark matches the one on the pocket."]
+    "maya_fracture:0":["R1","archive","找演出节目单","Find the programme","票根和节目单都指向周四晚场。","The stub and the programme agree on Thursday’s late show."],
+    "maya_truth:1":["G1","album","相册夹页","Album insert","书店的合照与 Maya 的访谈原稿收在一起。","The bookshop photograph was filed with Maya’s interview draft."]
 }
 var paper:Control
 var leaf:Leaf
@@ -47,7 +47,9 @@ static func attach(owner_paper)->Button:
     if a.get("case_verified",false):
         label=owner_paper._tr("重看 · ","Revisit · ")+label
     elif not a.get("leaf",{}).is_empty():label=owner_paper._tr("继续 · ","Resume · ")+label
-    var tab:=UI.paper_action(owner_paper.surface,label,Rect2(Vector2(80,115)-owner_paper.surface.position,Vector2(315,64)),func():
+    # Attach the album tab to the free margin above both manuscript layouts.
+    var pin:=Vector2(298,73) if info[0]=="G1" else Vector2(80,115)
+    var tab:=UI.paper_action(owner_paper.surface,label,Rect2(pin-owner_paper.surface.position,Vector2(315,64)),func():
         if owner_paper.locked or is_instance_valid(owner_paper.case_page):return
         var view=load("res://scripts/puzzles/folio.gd").new()
         owner_paper.case_page=view
@@ -85,9 +87,11 @@ func open_leaf(parent_paper,info:Array)->void:
     detail.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
     detail.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
     detail.add_theme_font_override("font",UI.ACTION_FONT)
-    undo=UI.paper_action(self,"",Rect2(1004,757,131,57),leaf.undo_one)
-    reset=UI.paper_action(self,"",Rect2(1148,757,133,57),leaf.reset_leaf)
+    undo=UI.ink_action(self,"",Rect2(1004,757,131,57),leaf.undo_one)
+    reset=UI.ink_action(self,"",Rect2(1148,757,133,57),leaf.reset_leaf)
     guide=UI.paper_action(self,"",Rect2(1294,757,198,57),leaf.help_next,true)
+    guide.pivot_offset=guide.size*.5
+    guide.rotation=-.016
     undo.name="UndoMove"
     reset.name="ReplaceObjects"
     guide.name="Hint"
@@ -159,6 +163,11 @@ func filed()->void:
     done.grab_focus()
 
 func _done_label()->String:
+    match item[0]:
+        "S1":return paper._tr("合上漫画","Close comic")
+        "R1":return paper._tr("收好节目单","Keep programme")
+        "G1":return paper._tr("对照刊印本","Compare in print")
+        "H1":return paper._tr("核对迁出日期","Check move date")
     return paper._tr("放回原件","Put back")
 
 func _return_record()->void:
