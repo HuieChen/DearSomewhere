@@ -2685,3 +2685,10 @@ Chinese samples include D1 offer and record shop, D2 Siri at chess, D3 Arthur an
 
 Removed empty recorder playback/library entries until saved audio exists. Native recorder recovery passed 18 checks. Inspected 43 Chinese/English UI states across days 1–5, recording 373 visible button instances. Supplementary five-day driver stopped at mayor:0 and remains failed, not full-route acceptance. Detailed scope, screenshots, limitations and logs are in docs/testing/UI_FUNCTIONAL_AUDIT_20261215.md.
 
+
+
+## 2026-12-15 — 先拿刀、两条切法与切面体积
+
+刀组65257b08：空手不切；拿起后保留持刀，支持真实刀柄落刃与持刀划切；空白起划不误判重抓。整段有限刀刃可接触，宽件仍保留实际压中后的抽切；取消/失焦保护不放开。原图切面加材质厚度、圆收口和连续内芯纹理，不画外沿描边，叶/根/菌/蛋白等保持差异。放刀后已有切块优先提示下锅。
+
+最终联合包 D:/CodexDeliveries/DearSomewhere-TruckHands-2d6b800c，ZIP2025455aa37411a79911fe35a37107db11c2674a2b30d7acc337457e36727e5b。中文五材153/0（体积与先拿刀）、新提示中文单菌70/0；最终英文单菌+刃端反例76/0，实际系统鼠标同旧失败轨迹现1→2、再持刀空白划切2→3，放刀提示正确，退出0/五文件不变。锅组同最终包D3/D5渲染159/0、EXE冷启0。原生中文整单来自前一只改提示前候选，不能混成最终同版双语整单；最终整部游戏由主测另验。极薄菌片仍有原图窄碎片局限，不以局部PASS冒称美术全过。详细来源/截图/已知失败保存在 docs/testing/KNIFE_GRIP_VOLUME_20261215.md。
