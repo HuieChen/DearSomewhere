@@ -21,7 +21,7 @@ const ALIASES={
 	"monster":"Mossner","mauser":"Mossner","monssner":"Mossner","邮局管理员":"Mossner",
 	"chenyuan":"尘缘","foodtruckguest":"尘缘","石泳琪":"咸鱼","餐车摊主":"咸鱼","餐车老板":"咸鱼","chef":"咸鱼","xianyu":"咸鱼","shi_yongqi":"咸鱼",
 	"tarotguest":"夏透明","塔罗师":"夏透明","xia touming":"夏透明","xia_touming":"夏透明","yu xingqing":"宇星晴","yuxingqing":"宇星晴",
-	"naonao":"闹闹","mingming":"冥冥","grocer":"冥冥","xiaoliu":"周晓六","zhou xiaoliu":"周晓六","zhou_xiaoliu":"周晓六",
+	"naonao":"闹闹","mingming":"冥冥","grocer":"冥冥","saturday":"周晓六","xiaoliu":"周晓六","zhou xiaoliu":"周晓六","zhou_xiaoliu":"周晓六",
 	"record_clerk":"Xanni","lookout":"Rae","bookseller":"Maya","resident":"Arthur","老爷爷":"Arthur","老先生":"Arthur",
 	"黄毛乐队男":"guitarist","吉他手":"guitarist","star south":"南星","mayor star south":"南星","nanxing":"南星","mayor nanxing":"南星","南星镇长":"南星",
 	"raccoon":"小浣熊","gull":"海鸥","seagull":"海鸥","irene":"艾琳","eileen":"艾琳","金帅":"Visible","child":"小孩","neighbor":"邻居","niangao":"年糕",

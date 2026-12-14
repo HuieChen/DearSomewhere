@@ -1866,7 +1866,7 @@ func _application_document(piece:Control,item:Dictionary,footprint:Vector2,rotat
         "cv":
             UI.paper_leaf(leaf,Rect2(2,3,extent.x-2,extent.y-3),Color("d2b897"))
             UI.paper_leaf(leaf,Rect2(Vector2.ZERO,extent-Vector2(2,3)),Color("f5ebd9"))
-            _packing_ink(leaf, _tr("周晓六","Zhou Xiaoliu"), Rect2(12, 59, extent.x - 24, 36), 18, Color("624c37"))
+            _packing_ink(leaf, _tr("周晓六","Saturday"), Rect2(12, 59, extent.x - 24, 36), 18, Color("624c37"))
             for row in 5:
                 var rule:=ColorRect.new()
                 rule.color=Color("ad9473")
@@ -1875,14 +1875,13 @@ func _application_document(piece:Control,item:Dictionary,footprint:Vector2,rotat
         "portfolio":
             UI.paper_leaf(leaf,Rect2(Vector2(0,9),extent-Vector2(0,9)),Color("d4aa73"))
             UI.paper_leaf(leaf,Rect2(12,0,extent.x*.39,24),Color("d4aa73"))
-            # A mounted town print from the Letter Office folio. It turns
-            # with the folder and stays on the folder under the open lid.
-            UI.paper_leaf(leaf,Rect2(18,72,159,103),Color("b98b60"))
-            UI.paper_leaf(leaf,Rect2(23,65,159,103),Color("fbefd9"))
-            var sample:=UI.texture(leaf,"",Rect2(32,74,141,79))
+            # Morisot, Hanging the Laundry out to Dry (NGA 1985.64.28).
+            # The print and its mat rotate with the folder, including under the lid.
+            var mat:=Rect2(23,56,158,131)
+            UI.paper_leaf(leaf,Rect2(mat.position+Vector2(-3,4),mat.size),Color("b98b60"))
+            UI.paper_leaf(leaf,mat,Color("fbefd9"))
+            var sample:=UI.texture(leaf,"res://assets/authoring/portfolio/morisot_1875.jpg",mat.grow(-7))
             sample.name="PortfolioPrint"
-            sample.texture=preload("res://modules/letter_office/studio/asset_texture.gd").get_texture(
-                "res://modules/letter_office/studio/assets/open_pack/photos/morning-lemon-stall.webp",384)
             sample.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
         "attachments":
             UI.paper_leaf(leaf,Rect2(Vector2(4,5),extent-Vector2(4,5)),Color("d4c9b7"))
@@ -1912,7 +1911,7 @@ func _application_document(piece:Control,item:Dictionary,footprint:Vector2,rotat
         "contact_slip":
             UI.paper_leaf(leaf,Rect2(4,3,extent.x-8,extent.y-7),Color("e4cfa9"))
             _packing_ink(leaf, _tr("联系卡", "Contact"), Rect2(10, 14, extent.x - 20, 18), 15)
-            _packing_ink(leaf, _tr("晓六", "Xiaoliu"), Rect2(10, 32, extent.x - 20, 18), 14, Color("624c37"))
+            _packing_ink(leaf, _tr("晓六", "Saturday"), Rect2(10, 32, extent.x - 20, 18), 14, Color("624c37"))
             return
     var slim := str(item.id) == "attachments"
     var ink_bounds := Rect2((extent.x - 22) * .5, extent.y - 10, extent.y - 20, 22) if slim else Rect2(14, 20, extent.x - 28, 34)

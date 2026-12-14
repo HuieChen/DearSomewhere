@@ -333,12 +333,12 @@ func run()->void:
     var flyer_note:=node("MapLetterLead") as Label
     var pager:=node("TurnMapTestimony") as Button
     if not verify(pager!=null and flyer_note!=null and ("Xianyu" if english else "咸鱼") in flyer_note.text,"the map opens at the latest source"):quit(1);return
-    verify(not ("Xiaoliu" in flyer_note.text or "晓六" in flyer_note.text),"the witness describes the sketch without naming the recipient")
+    verify(not ("Saturday" in flyer_note.text or "Xiaoliu" in flyer_note.text or "晓六" in flyer_note.text),"the witness describes the sketch without naming the recipient")
     verify(("sketches" if english else "画我的餐车") in flyer_note.text,"the testimony connects the neighbourhood to a habit")
     await shot("flyer-two-sources")
     await click("TurnMapTestimony")
     verify("Maya" in flyer_note.text and "2 / 2" in pager.text,"the earlier witness can be reread on the map")
-    verify(("ducklings" if english else "小鸭子") in flyer_note.text and not ("Xiaoliu" in flyer_note.text or "晓六" in flyer_note.text),"the bookshop supplies a different observation, not the answer")
+    verify(("ducklings" if english else "小鸭子") in flyer_note.text and not ("Saturday" in flyer_note.text or "Xiaoliu" in flyer_note.text or "晓六" in flyer_note.text),"the bookshop supplies a different observation, not the answer")
     await shot("flyer-first-witness")
     await key(KEY_PAGEUP)
     verify("1 / 2" in pager.text and j.token()=="offer:1" and host.campaign.current_hunch()==chosen_stop,"paging returns to the latest source without changing the chosen destination")

@@ -330,7 +330,7 @@ const COOKING := {
 	"手账写完啦。今晚想吃点温柔的、略甜的。":"My journal's done. I'd like something gentle and a little sweet.",
 	"有时熬夜看剧，记得最清楚的是一小份甜点。":"After a late night watching a show, it's the little dessert I remember.",
 	"甜味别太腻":"Just a little sweetness.",
-	"周晓六":"Zhou Xiaoliu",
+	"周晓六":"Saturday",
 	"散步时聊着天，差点忘记自己还没吃晚饭。":"I got talking on my walk and nearly forgot about dinner.",
 	"跑完一小段路，想吃口热的，别太辣。":"I've been out for a run. Something warm, and not too spicy.",
 	"社区里总能碰到熟人，热饭也是一种招呼。":"You always run into someone in town. A hot meal is a kind of hello, too.",
