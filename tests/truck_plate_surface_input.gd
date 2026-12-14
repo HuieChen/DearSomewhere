@@ -154,7 +154,8 @@ func run() -> void:
 	await create_timer(.35).timeout
 	print("TABLE visible kitchen")
 	var world: Node2D = game.world
-	await burner(game)
+	if "--record-burner" in OS.get_cmdline_user_args():
+		await burner(game)
 	var food: Array[RigidBody2D] = []
 	for id in ["carrot","mushroom"]:
 		var definition: Dictionary=game._definition(id)
