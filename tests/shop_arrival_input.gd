@@ -243,6 +243,84 @@ func swipe(view:Control,points:Array) -> void:
 		root.push_input(event,true)
 		await process_frame
 
+func flick(view:Control,a:Vector2,b:Vector2,abort:=false) -> void:
+	# No await between down and up. The OS can flush both in one frame.
+	var transform:Transform2D=view.container.get_global_transform_with_canvas()*view.viewport.get_final_transform()
+	for down:bool in [true,false]:
+		var e:=InputEventMouseButton.new()
+		e.button_index=MOUSE_BUTTON_LEFT
+		e.pressed=down
+		e.canceled=not down and abort
+		e.button_mask=MOUSE_BUTTON_MASK_LEFT if down else 0
+		e.position=transform*(a if down else b)
+		e.global_position=e.position
+		root.push_input(e,true)
+
+func check_flick(view:Control,day:int) -> void:
+	var pan=view.kitchen.pan_closeup
+	var w=view.kitchen.world
+	var work:={}
+	var food:={}
+	var left:Vector2=Vector2.INF
+	for part in pan.pieces.values():
+		var body:RigidBody2D=part.body
+		if body.has_meta("liquid_state"):continue
+		food[body]=body.position
+		work[body]=float(body.get_meta("thermal").stir_work)
+		if part.art.position.x<left.x:left=part.art.position
+	if not verify(not food.is_empty(),"solid for quick swipe"):return
+	var center:Vector2=pan.CENTER
+	var a:Vector2=pan._head_point(left-Vector2(160,0))
+	var b:Vector2=pan._head_point(left-Vector2(34,0))
+	if day==3:
+		# Same kitchen-space endpoints as the 17.2 ms native pointer swipe.
+		# Omit the intervening frame as a stricter test of release delivery.
+		a=Vector2(602.5,436.25)
+		b=Vector2(857.5,466.25)
+	var empty_a:=center+Vector2(-56,-235)
+	var empty_b:=center+Vector2(56,-235)
+	var entirely_free:=true
+	for part in pan.pieces.values():
+		if not part.body.has_meta("liquid_state") and not Geometry2D.intersect_polygons(part.surface,pan._blade_sweep(empty_a,empty_b)).is_empty():
+			entirely_free=false
+	if entirely_free:
+		flick(view,empty_a,empty_b)
+		for body in food:verify(work[body]==body.get_meta("thermal").stir_work,"empty swipe cannot stir")
+	flick(view,a,b,true)
+	for body in food:verify(work[body]==body.get_meta("thermal").stir_work,"cancel cannot stir")
+	var expected:={}
+	for part in pan.pieces.values():
+		if not food.has(part.body):continue
+		expected[part.body]=not Geometry2D.intersect_polygons(part.surface,pan._blade_sweep(a,b)).is_empty()
+	flick(view,a,b)
+	var hit:=0
+	for body in food:
+		var gained:float=body.get_meta("thermal").stir_work-work[body]
+		if gained>0:hit+=1
+		verify((gained>0)==expected[body],"only real head contacts stir")
+		verify(gained<=.167,"one stroke cannot stir the same body twice")
+		work[body]=body.get_meta("thermal").stir_work
+	var samples:PackedVector2Array=[]
+	var moved:=0.0
+	for frame in 8:
+		await RenderingServer.frame_post_draw
+		var head:Vector2=pan._painted_head
+		if head.distance_to(center)<pan.RIM:
+			samples.append(head)
+		for body in food:
+			if expected[body]:moved=maxf(moved,absf(body.position.x-food[body].x))
+		if frame==1 or (day==3 and frame in [0,3]):
+			verify(root.get_texture().get_image().save_png(out+"/"+tag+"-flick"+str(frame)+".png")==OK,"quick swipe frame")
+	await create_timer(.41).timeout
+	for body in food:
+		verify(is_equal_approx(work[body],body.get_meta("thermal").stir_work),"visible follow through cannot add heat work")
+		verify(w.pan.contains_food(body) and body.get_meta("enrolled",false),"quick swipe stays in pan")
+	print("FLICK ",day," hit=",hit,"/",food.size()," moved=",moved," empty=",entirely_free," poses=",samples)
+	verify(hit>0 and samples.size()>=2,"released swipe has active head on multiple frames")
+	verify(pan._painted_head.distance_to(pan.PARK)<.1,"turner rests after quick stroke")
+	if day==3:
+		verify(moved>.4 and samples.size()>1 and samples[0].distance_to(samples[-1])>35,"real pan displacement and visible fast swipe")
+
 func board_item(view:Control,id:String) -> bool:
 	var game = view.kitchen
 	var board = game.board_closeup
@@ -376,6 +454,7 @@ func board_meal(view:Control,day:int) -> void:
 	verify(float(batch[0].get_meta("thermal",{}).get("stir_work",0.0))>work,"parked spatula stirs by physical contact")
 	await create_timer(.62).timeout
 	for part in batch: verify(w.pan.contains_food(part),"stir stays in pan")
+	await check_flick(view,day)
 	verify(w.pan.rigid.position.distance_to(pan_at)<6.0,"no counter drift")
 	await click(pan.back,view)
 	await create_timer(.24).timeout

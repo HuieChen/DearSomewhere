@@ -2745,19 +2745,19 @@
           "title": "交给哪个项目？",
           "options": [
             {
+              "id": "studio",
+              "label": "录音室预约",
+              "label_en": "Studio bookings"
+            },
+            {
               "id": "music",
               "label": "社区音乐交流",
               "label_en": "Community music exchange"
             },
             {
-              "id": "tax",
-              "label": "税务",
-              "label_en": "Tax office"
-            },
-            {
-              "id": "repair",
-              "label": "道路维修",
-              "label_en": "Road maintenance"
+              "id": "lyrics",
+              "label": "歌词转交",
+              "label_en": "Lyrics for Xanni"
             }
           ],
           "correct": "music",
