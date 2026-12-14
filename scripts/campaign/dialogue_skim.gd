@@ -50,13 +50,31 @@ func _stop()->void:
     keyboard=false
     arrow.queue_redraw()
 
+func _browse(back:bool)->void:
+    if dialogue._locked or dialogue._entering or dialogue._closing or dialogue._showing_choices:return
+    if back:
+        if dialogue.scroll_passage(-1):return
+        var previous:=dialogue.get_node_or_null("PreviousSpokenLine") as Button
+        if previous!=null and previous.visible and not previous.disabled:previous.pressed.emit()
+    elif ink.visible_characters>=0 or int(dialogue.get_meta("campaign_page"))<pages[dialogue.locale].size()-1:
+        dialogue._advance()
+    else:
+        # A reading key must never take a letter, sign for mail or choose a reply.
+        dialogue.scroll_passage(1)
+
 func _notification(what:int)->void:
     if what==NOTIFICATION_WM_WINDOW_FOCUS_OUT and is_processing():_stop()
 
 func _input(event:InputEvent)->void:
-    if not (event is InputEventKey) or event.echo:return
+    if not (event is InputEventKey) or event.echo or not dialogue.is_visible_in_tree():return
+    if event.pressed and (event.alt_pressed or event.ctrl_pressed or event.meta_pressed):return
     if event.keycode!=KEY_SPACE:
-        if event.pressed and is_processing():_stop()
+        if event.pressed and is_processing():
+            if not keyboard:suppress_click=true
+            _stop()
+        if event.pressed and event.keycode in [KEY_PAGEUP,KEY_PAGEDOWN]:
+            get_viewport().set_input_as_handled()
+            _browse(event.keycode==KEY_PAGEUP)
         return
     if not event.pressed:
         if keyboard:

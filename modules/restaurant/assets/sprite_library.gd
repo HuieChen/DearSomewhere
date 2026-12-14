@@ -282,7 +282,51 @@ static func _clean_tomato_rim(image: Image) -> void:
 			if skin.a < .94 or skin.b >= pixel.b or skin.r <= skin.g: continue
 			skin.a = pixel.a
 			image.set_pixelv(at,skin)
+	_round_tomato_edge(image)
 	image.fix_alpha_edges()
+
+# Smooth only the silhouette of the supplied sprite. Average neighbouring
+# radii, not the paint, so the stem, brush marks and highlight stay sharp.
+static func _round_tomato_edge(image:Image) -> void:
+	const COUNT := 96
+	var center := Vector2(image.get_size())*.5
+	var radii := PackedFloat32Array()
+	for i in COUNT:
+		var ray := Vector2.from_angle(TAU*i/COUNT)
+		var r := 0.0
+		while r<maxf(center.x,center.y):
+			var at := Vector2i(center+ray*r)
+			if not Rect2i(Vector2i.ZERO,image.get_size()).has_point(at) or image.get_pixelv(at).a<.5: break
+			r += .5
+		if r<center.y*.6: return
+		radii.append(r)
+	var rounded := PackedFloat32Array()
+	for i in COUNT:
+		var total := 0.0
+		for k in range(-6,7):
+			total += radii[posmod(i+k,COUNT)]*(7-absi(k))
+		rounded.append(clampf(total/49.0,radii[i]-5.0,radii[i]+4.0))
+	for y in image.get_height():
+		for x in image.get_width():
+			var v := Vector2(x+.5,y+.5)-center
+			var dist := v.length()
+			if dist<center.y*.58: continue
+			var sample := fposmod(v.angle()/TAU,1.0)*COUNT
+			var j := floori(sample)
+			var edge := lerpf(rounded[j%COUNT],rounded[(j+1)%COUNT],sample-j)
+			var col := image.get_pixel(x,y)
+			if dist<edge-6.0 or (dist>edge+1 and col.a==0.0): continue
+			# Keep the original point of the small green calyx.
+			if col.g>col.r and y<center.y*.4: continue
+			var cover := smoothstep(-.85,.85,edge-dist)
+			if cover>0:
+				# A partly opaque original matte can leave a broken dark seam
+				# just inside the newly rounded edge in the magnified board view.
+				var inner := image.get_pixelv(Vector2i(center+v.normalized()*(edge-8.0)))
+				if inner.a>.95 and inner.r>inner.g:
+					col = col.lerp(inner,1.0 if col.a<.96 else smoothstep(-6.0,-2.0,dist-edge))
+			col.a = cover
+			image.set_pixel(x,y,col)
 
 static func supplied_tomato_food() -> Texture2D:
 	var prepared := _prepared_texture("tomato")

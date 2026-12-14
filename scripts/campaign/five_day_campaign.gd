@@ -914,12 +914,16 @@ func _mount_maya_letter()->void:
     address.mouse_filter=Control.MOUSE_FILTER_IGNORE
     address.add_theme_font_override("font",preload("res://assets/fonts/Caveat.ttf"))
 
+func _morning_prompt(index:int)->void:
+    var speaking:bool=is_instance_valid(host.modal) and host.modal.is_inside_tree() and host.modal.has_meta("morning_closeup")
+    for item_name:String in ["OpeningMossnerBubble","TalkToOpeningMossner"]:
+        var cue:=host.stage.find_child(item_name,true,false) as Control
+        if cue!=null:cue.visible=index==0 and not speaking and not _morning_seen()
+
 func _show_room_objects(index:int)->void:
     var mossner:=host.stage.find_child("OpeningMossnerLayer",true,false) as Control
     if mossner!=null:mossner.visible=index==0
-    for item_name:String in ["OpeningMossnerBubble","TalkToOpeningMossner"]:
-        var cue:=host.stage.find_child(item_name,true,false) as Control
-        if cue!=null:cue.visible=index==0 and not _morning_seen()
+    _morning_prompt(index)
     var pile:=host.stage.get_node_or_null("CounterMailPile") as Control
     var attic:=host.stage.get_node_or_null("AtticEntry") as Control
     if pile!=null:pile.visible=index==0
@@ -1969,6 +1973,17 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
     if host.view == "world":
         host._hide_courier_for_closeup(true)
     host._track_conversation_actors(dialogue, str(ACTORS.find_key(str(current.speaker))))
+    if counter:
+        # The counter portrait takes over from the small figure just like a
+        # street conversation. The prompt and the body target are siblings.
+        var small:=host.stage.find_child("OpeningMossner",true,false) as TextureRect
+        if small!=null:
+            dialogue.track_scene_actors(null,small)
+            dialogue.set_meta("morning_closeup",true)
+            _morning_prompt(host.post_office_room_index)
+            dialogue.tree_exited.connect(func():
+                if is_instance_valid(small) and small.is_inside_tree() and active():
+                    _morning_prompt(host.post_office_room_index))
     # The approved room painting and the conversational cast are separate layers.
     # Keep Anne and the resident visible through replies and language changes.
     dialogue.configure(first.speaker,first.text,[],"courier_source.jpg",portrait)
@@ -2002,17 +2017,21 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
     dialogue.direct_page(first,host.sound)
     var skim:=preload("res://scripts/campaign/dialogue_skim.gd").new()
     skim.install(dialogue,pages)
+    # Reserve the same lower paper margin for the hand-drawn arrow, the
+    # question and the folio. Native scrolling stays inside the ink area.
+    var words:=dialogue.get_node("SpokenLine") as RichTextLabel
+    var footer_y:float=dialogue.get_node(dialogue.advance_name).position.y
+    # Mossner's English handwriting needs the full two-line height at 960.
+    # Use the space below the name tag instead of clipping the last row.
+    words.position.y=footer_y-words.size.y-2.0
     var cursor:Dictionary={"language":dialogue.locale,"group":0,"part":0,"asked":false}
     var ask:Button
     if not extra.is_empty():
         # The existing advance arrow always continues the delivery. Asking is
         # an optional line of conversation and never acknowledges the letter.
-        var words:=dialogue.get_node("SpokenLine") as RichTextLabel
-        var ink_height:=words.size.y
-        # The first short line shares the paper with the question. Reserve its
-        # own full hit area, and give the following reply the whole page back.
-        var question_rect:=Rect2(387,805,337,47) if first_handoff else Rect2(365,834,350,43)
-        if first_handoff:words.size.y=minf(ink_height,question_rect.position.y-words.position.y-5.0)
+        # Even the first handoff wraps at small sizes. It needs the same
+        # writing area as the other mornings, with the question underneath.
+        var question_rect:=Rect2(387,footer_y,337,43) if first_handoff else Rect2(365,footer_y,350,43)
         ask=UI.tool_action(dialogue,"",question_rect,func():
             var button:Button=dialogue.get_node("AskResident")
             if dialogue._locked or dialogue._closing or button.disabled:return
@@ -2020,7 +2039,6 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
             button.hide()
             cursor.asked=true
             if first_handoff:
-                words.size.y=ink_height
                 dialogue.get_node("PersonalLetterHandoff").hide()
             for language:String in ["zh","en"]:
                 pages[language]=_dialogue_pages(extra,language)
@@ -2038,22 +2056,26 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
         ask.text=question[int(dialogue.locale=="en")]
         UI.fit_action(ask,26,21)
         ask.visible=index==pages[dialogue.locale].size()-1
-        if ask.visible:
-            var next_button:Button=dialogue.get_node(dialogue.advance_name)
-            var back_button:Button=dialogue.get_node("CloseDialogue")
-            next_button.focus_next=next_button.get_path_to(ask)
-            ask.focus_previous=ask.get_path_to(next_button)
-            ask.focus_next=ask.get_path_to(back_button)
-            back_button.focus_previous=back_button.get_path_to(ask)
-    var previous_button:=Dialogue.paper_button(dialogue,"◀",Rect2(1060,818,68,48))
+    var previous_button:=Dialogue.paper_button(dialogue,"",Rect2(966,footer_y,114,43))
     previous_button.name="PreviousSpokenLine"
-    previous_button.add_theme_font_size_override("font_size",23)
+    previous_button.add_theme_font_size_override("font_size",25)
     previous_button.hide()
+    var folio:=UI.label(dialogue,"",Rect2(1086,footer_y,107,43),24,Dialogue.WORDS)
+    folio.name="SpokenPageNumber"
+    folio.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+    folio.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+    folio.mouse_filter=Control.MOUSE_FILTER_IGNORE
     var review:=func(index:int):
+        var total:int=pages[dialogue.locale].size()
+        var en:bool=dialogue.locale=="en"
+        folio.visible=total>1
+        folio.text="%d / %d"%[index+1,total]
         previous_button.visible=index>0
-        previous_button.tooltip_text=host._tr("回看上一页","Previous page")
+        UI.NavigationMark.caption(previous_button,"◀ Back" if en else "◀ 回看",20)
+        previous_button.tooltip_text="Previous page · Page Up" if en else "上一页 · 向上翻页键"
         previous_button.accessibility_name=previous_button.tooltip_text
         update_question.call(index)
+        dialogue._focus_paper()
     var restore_page:=func(index:int):
         var entry:Dictionary=pages[dialogue.locale][index]
         cursor.group=entry.group
@@ -2062,13 +2084,14 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
         review.call(index)
         dialogue.direct_page(entry,host.sound,true)
         dialogue.set_line_immediately(entry.speaker,entry.text)
-        dialogue.get_node(dialogue.advance_name).grab_focus()
     previous_button.pressed.connect(func():
-        if dialogue._locked or dialogue._closing or dialogue._entering:return
-        restore_page.call(maxi(0,int(dialogue.get_meta("campaign_page"))-1)))
+        if not previous_button.visible or dialogue._locked or dialogue._closing or dialogue._entering:return
+        dialogue.cue.emit("flip")
+        restore_page.call(int(dialogue.get_meta("campaign_page"))-1))
     review.call(0)
     if is_instance_valid(ask):
-        ask.pressed.connect(func():previous_button.hide())
+        ask.pressed.connect(func():
+            if cursor.asked:review.call(0))
     dialogue.refresh_language=func():
         var localized:Array=pages[dialogue.locale]
         var index:int=0
