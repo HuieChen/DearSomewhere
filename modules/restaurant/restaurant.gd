@@ -333,7 +333,11 @@ func _unhandled_input(event: InputEvent) -> void :
 				KEY_P: _show_poster()
 
 func release_pointer_gesture(keep_placement := false) -> bool:
-	if modal.visible: return false
+	if modal.visible:
+		if _modal_kind == "plating" and is_instance_valid(_plating_canvas) and (_plating_canvas.dragging or _plating_canvas.drawing):
+			_plating_canvas.stop_gesture()
+			return true
+		return false
 	if is_instance_valid(board_closeup) and board_closeup.visible:
 		if keep_placement: board_closeup.stop_gesture()
 		elif not prep.cancel(): board_closeup.leave()
@@ -1456,7 +1460,14 @@ func _refresh_pantry() -> void :
 
 func _take_from_pantry(entry: Dictionary) -> void:
 	var thumbnail: Node2D = _pantry_grid.get_node("Pantry_" + str(entry.id) + "/FoodArt")
-	_take_ingredient(entry, Vector2.INF, {"transform": thumbnail.get_global_transform_with_canvas()})
+	# The button gives the pickup animation its starting pose only. A fridge
+	# item has the same physical size whether chosen here or from its shelf.
+	var view := {"transform": thumbnail.get_global_transform_with_canvas()}
+	var id := str(entry.id)
+	if is_instance_valid(truck_room) and truck_room.buttons.has(id):
+		if truck_room.buttons[id].get_parent() == truck_room.fridge and world.get_dispense_mode(entry).is_empty():
+			view["portion"] = truck_room.stock_paint(id)
+	_take_ingredient(entry, Vector2.INF, view)
 
 func _return_from_pantry() -> void:
 	if is_instance_valid(world._held) and _return_to_storage(world._held, true):
@@ -1493,6 +1504,7 @@ func _take_ingredient(entry: Dictionary, press_position := Vector2.INF, source_v
 		var to_board:bool = _board_stock and world.get_dispense_mode(entry).is_empty()
 		_close_modal()
 		if to_board:
+			world.fit_stock_ingredient(source_view.get("portion",{}))
 			prep.place_held()
 			board_closeup.enter()
 			return
@@ -2423,7 +2435,7 @@ func _set_serving_vessel(vessel: String) -> void:
 		return
 	session.presentation["vessel"] = vessel
 	world.plate.queue_redraw()
-	_plating_canvas.queue_redraw()
+	_plating_canvas.refresh_foods()
 	_plating_canvas.changed.emit()
 	_plating_canvas.status.emit("已换成汤碗，可以盛汤。" if vessel == "bowl" else "已换成平盘。")
 
@@ -2711,9 +2723,7 @@ func _offer_return_to_stove(message: String, status_label: Label, return_to_stov
 func _plate_bodies(bodies: Array) -> void:
 	if not is_instance_valid(_plating_canvas): return
 	_plating_canvas.mode = "move"
-	for body in bodies:
-		if is_instance_valid(body) and body.get_meta("enrolled", false):
-			_plating_canvas.add_to_plate(body)
+	_plating_canvas.add_portions(bodies)
 
 func _photograph_and_serve(status_label: Label, return_to_stove: Button, serve_anyway: Button, confirmed := false) -> void:
 	if _plating_photo_pending or _modal_kind != "plating": return
