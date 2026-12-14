@@ -36,9 +36,9 @@ var _steam := 0.0
 var _touched := {}
 var _tool: Texture2D
 # The rolled edge of the striped towel runs under the handle.
-const PARK := Vector2(84,196)
-const PARK_ANGLE := 1.397
-const REST_SCALE := TOOL_SCALE*.815
+const PARK := Vector2(84,201)
+const PARK_ANGLE := 1.408
+const REST_SCALE := TOOL_SCALE*.775
 const REST_PITCH := .055
 const REST_ROLL := .12
 const HOVER_HEIGHT := 15.0
@@ -440,9 +440,11 @@ func _update_carry() -> void:
 	var t := maxf(lift,reach)
 	var from_hover := _pick_height/HOVER_HEIGHT
 	_carry_angle = lerp_angle(lerpf(PARK_ANGLE-.032*from_hover,1.48,t),_turner_angle(_head_point(_grip_cursor)),reach)
-	_carry_pitch = lerpf(lerpf(REST_PITCH+.105*from_hover,.52,t),_wrist_pitch,reach)
+	_carry_pitch = lerpf(lerpf(REST_PITCH+.105*from_hover,.60,t),_wrist_pitch,reach)
 	_carry_roll = lerpf(lerpf(REST_ROLL+.085*from_hover,.63,t),_wrist_roll,reach)
-	_carry_scale = lerpf(REST_SCALE,TOOL_SCALE,t)
+	# Keep the end of the handle anchored and clear the Back button even
+	# when grabbed mid-bounce. Reach full working size only over the pan.
+	_carry_scale = lerpf(lerpf(REST_SCALE,TOOL_SCALE*.925,t),TOOL_SCALE,reach)
 	var pose := Turner.turner_projection(_carry_angle,_carry_pitch,_carry_roll,CAMERA_ELEVATION,_carry_scale)
 	_last = _grip_cursor-(pose*_from_grip+Vector2(0,10*lift))*(1.0-reach)
 
