@@ -419,21 +419,19 @@ func _place() -> void:
         var clear_y := minf(from_piece.position.y,envelope_mouth.y-paper.end.y-12.0)
         var clear := Vector2(from_piece.position.x,clear_y)
         var above := Vector2(envelope_mouth.x-paper.get_center().x,clear_y)
-        motion.tween_property(from_piece,"position",clear,.12)
+        motion.tween_property(from_piece,"position",clear,minf(.12,from_piece.position.distance_to(clear)/1800.0))
         motion.tween_property(moving_art,"rotation",0.0,.09)
         motion.tween_property(moving_art,"position",Vector2.ZERO,.09)
-        motion.chain().tween_property(from_piece,"position",above,.14)
+        motion.chain().tween_property(from_piece,"position",above,minf(.14,clear.distance_to(above)/1600.0))
         motion.chain().tween_callback(func():from_piece.z_index=0)
         var lip := Vector2(above.x,envelope_mouth.y-paper.end.y)
-        motion.chain().tween_property(from_piece,"position",lip,.10)
+        motion.chain().tween_property(from_piece,"position",lip,minf(.10,above.distance_to(lip)/1250.0))
         motion.chain().tween_callback(_contact)
         var depth:float=-18.0 if writer=="somewhere" else 6.0
-        motion.chain().tween_property(from_piece,"position",Vector2(above.x,envelope_mouth.y-paper.position.y+depth),.36 if writer=="rae" else .13)
+        motion.chain().tween_property(from_piece,"position",Vector2(above.x,envelope_mouth.y-paper.position.y+depth),.24 if writer=="rae" else .13)
         if writer=="rae":
             motion.chain().tween_callback(from_piece.hide)
-            motion.chain().tween_interval(.16)
-            motion.chain().tween_method(reusable_envelope._pose,1.0,0.0,.38)
-            motion.chain().tween_interval(.20)
+            motion.chain().tween_method(reusable_envelope._pose,1.0,0.0,.26)
     elif boxing:
         var target:=envelope_bounds.get_center()-moving_art.size*moving_art.scale*.5
         if writer=="cover_letter" and packing_step==1:target.y+=34
