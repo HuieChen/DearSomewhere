@@ -54,7 +54,11 @@ func _initialize()->void:
 				quit(4)
 				return
 		archive.close()
-	create_timer(81.0 if OS.get_environment("SHOP_QA_DAYS").length()==1 else 151.0).timeout.connect(func():push_error("Shop test timeout at "+tag);quit(8))
+	var timeout := 81.0 if OS.get_environment("SHOP_QA_DAYS").length()==1 else 151.0
+	# The optional slow simmer deliberately holds the board and burner for
+	# just over forty seconds. It does not change the normal service gestures.
+	if OS.get_environment("SHOP_QA_HOLD")=="1": timeout+=41.
+	create_timer(timeout).timeout.connect(func():push_error("Shop test timeout at "+tag);quit(8))
 	run.call_deferred()
 
 func verify(ok:bool,label:String)->bool:
