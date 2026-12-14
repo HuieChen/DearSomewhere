@@ -2449,7 +2449,9 @@ func _notification(what: int) -> void :
 	if what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
 		_cancel_food_press()
 		_pan_press = Vector2.INF
-		_event_pointer = Vector2.INF
+		# A click-carried item keeps the last in-window wrist target. Falling
+		# back to the global mouse here would drag it behind another app.
+		_event_pointer = held_grip.target if is_instance_valid(_held) else Vector2.INF
 		if _dragging: _finish_food_drag(true)
 		_stop_squeezing()
 		if _knife_held and is_instance_valid(_knife_visual):
