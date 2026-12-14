@@ -1969,7 +1969,8 @@ func _workshop_target(id:String,caption:String,bounds:Rect2,kind:String) -> Butt
 		overlay.name="CreativeWorkshop"
 		overlay.set_script(preload("res://modules/letter_office/workshop_host.gd"))
 		overlay.closed.connect(_close.bind(true))
-		overlay.open(kind,preferences.values.language,int(campaign.journey.state.day),bool(campaign.journey.state.finished),campaign.round_postmarks() if kind=="seated" else [])
+		overlay.open(kind,preferences.values.language,int(campaign.journey.state.day),bool(campaign.journey.state.finished),
+			campaign.round_postmarks() if kind=="seated" else [],campaign.heard_round_visits() if kind=="seated" else [])
 		overlay.desk.keepsake_action.connect(func(word:String,source:String):preload("res://scripts/campaign/heirloom_words.gd").earn(campaign,word,source))
 	var hit:=_surface_hotspot(stage,id,caption,bounds,action)
 	hit.accessibility_name=caption

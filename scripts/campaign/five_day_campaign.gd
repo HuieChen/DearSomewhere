@@ -1222,6 +1222,15 @@ func round_postmarks()->Array[String]:
         if not journey.delivery_record(token).is_empty():signed_mail.append(token)
     return signed_mail
 
+func heard_round_visits()->Array[String]:
+    # The desk receives only public event IDs, never dialogue or the text of a letter.
+    var heard:Array[String]=[]
+    var news:Dictionary=journey.state.get("heard_town_news",{})
+    for token:String in ROUND_VISITS:
+        var visit:Array=ROUND_VISITS[token]
+        if news.has(_news_key(visit[0],visit[1][0][1])):heard.append(token)
+    return heard
+
 func _round_conversation(id:String)->Array:
     var day:int=int(journey.state.day)
     for token:String in ROUND_VISITS:

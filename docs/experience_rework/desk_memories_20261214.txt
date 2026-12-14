@@ -1,0 +1,44 @@
+d3c078e57a0e6484036c3b0fa7f0089b223a9dcf
+Godot 4.7.2 · Windows · OpenGL Compatibility · local QA log excerpts
+
+zh / engine.log d81dd13878effd6a94ebad9a12d0a2cc8663855ce7fdf4639258c9d98b71ee45
+Warnings 18
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+OpenGL API 3.3.0 NVIDIA 566.24 - Compatibility - Using Device: NVIDIA - NVIDIA GeForce RTX 4050 Laptop GPU
+MEMORY_DAY 1 mayor:4 还有一份爪印，签在了袖口上。
+MEMORY_DAY 2 theo:3 星期六，唱机也要过二十岁生日了。
+MEMORY_DAY 3 blank:2 我问另一杯给谁。结果就递给了我。
+MEMORY_DAY 4 radio:3 他哼了个开头，对面的人接完了那首歌。
+MEMORY_DAY 5 music_home:2 Siri 的贺卡一合上，南星就用鼻子拱开。
+MEMORY_REPLIES zh_or_en=0 done
+WORKSHOP_RESULT {"checks":174,"errors":[]}
+
+en / engine.log 9f859a597b08960bb651f8296a3a2918a496e26bc1f37ea8c1ae80ade293c143
+Warnings 18
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+OpenGL API 3.3.0 NVIDIA 566.24 - Compatibility - Using Device: NVIDIA - NVIDIA GeForce RTX 4050 Laptop GPU
+MEMORY_DAY 1 mayor:4 Star South signed Cici’s sleeve, too.
+MEMORY_DAY 2 theo:3 The record player turns twenty on Saturday.
+MEMORY_DAY 3 blank:2 I asked who the second glass was for. Me.
+MEMORY_DAY 4 radio:3 Across the board, someone finished his tune.
+MEMORY_DAY 5 music_home:2 Star South kept nosing Siri’s card open.
+MEMORY_REPLIES zh_or_en=1 done
+WORKSHOP_RESULT {"checks":174,"errors":[]}
+
+waxzh / engine.log 070af81ca80c91ece3029524413cd273a957901affe7132450fc43d8be169e4c
+Warnings 18
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+OpenGL API 3.3.0 NVIDIA 566.24 - Compatibility - Using Device: NVIDIA - NVIDIA GeForce RTX 4050 Laptop GPU
+WORKSHOP_RESULT {"checks":95,"errors":[]}
+
+waxen / engine.log 274962ecb45126ed1c259b3dfdd7d75fe881c7cae469875b2faf06669f712600
+Warnings 18
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+OpenGL API 3.3.0 NVIDIA 566.24 - Compatibility - Using Device: NVIDIA - NVIDIA GeForce RTX 4050 Laptop GPU
+WORKSHOP_RESULT {"checks":95,"errors":[]}
+
+title / engine.log 8f8fa31d6800356a18fa3e95d6f1c33df9504c542f2270ebe87dece43e8f65be
+Warnings 0
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+OpenGL API 3.3.0 NVIDIA 566.24 - Compatibility - Using Device: NVIDIA - NVIDIA GeForce RTX 4050 Laptop GPU
+window.png 6bcbe4a553ae87b810d75493b1921fbcf974ceaf8693e9cd0597a00f3fec39e7

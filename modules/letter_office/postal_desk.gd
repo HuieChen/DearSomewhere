@@ -23,6 +23,7 @@ var status:Label
 var state:Dictionary={"draft":{},"sent":[]}
 var stocks:Array=[]
 var postmarks:Array=[]
+var heard_visits:Array=[]
 var stock_index:=0
 var drawer_page := 0
 var lifted_scrap: Control
@@ -53,23 +54,24 @@ func draft()->Dictionary:return state.draft
 func _round_sheet()->Dictionary:
 	var sheet:=Source.item("on_my_round",t("沿路收来的小东西","Along my route"),"","printed","",2)
 	sheet.cuts.append(Source.region(t("见字如面","With love")))
+	sheet.notes={}
 	for token:String in postmarks:
+		if not Letters.ROUTE_NOTES.has(token):continue
+		var line:Array=Letters.ROUTE_NOTES[token][int(token in heard_visits)]
+		sheet.body=t(line[0],line[1])
+		# Store captions on the folio, never in a saved or sent clipping.
+		sheet.notes[sheet.cuts.size()]=sheet.body
 		match token:
 			"mayor:4":
-				sheet.body=t("南星签的名，右前爪。","Signed by Star South, right front paw.")
 				sheet.cuts.append(Source.image_scrap(t("南星的爪印","A paw print"),"ornament","res://assets/ui/inspection/paw_seal.png",[0,0,1,1]))
 			"theo:3":
-				sheet.body=t("送生日卡那天，唱片店。","The record shop on the day of the birthday card.")
 				sheet.cuts.append(Source.image_scrap(t("唱片店","Record shop"),"photo","res://assets/authoring/coastal_shop_interiors_20261206/record_store.webp",[.11,.12,.78,.74]))
 			"blank:2":
-				sheet.body=t("餐车边的柠檬水，一壶分两杯。","One jug of lemonade, two glasses at the truck.")
 				sheet.cuts.append(Source.image_scrap(t("柠檬","Lemon"),"ornament","res://modules/restaurant/assets/prepared_food/lemon.png",[0,0,1,1]))
 			"radio:3":
-				sheet.body=t("树下的棋摊又听得见报时了。","The radio chimes at the chess table again.")
 				sheet.cuts.append(Source.image_scrap(t("收音机","Radio"),"ornament","res://assets/authoring/arthur_radio_20261211/radio.png",[0,0,1,1]))
 			"music_home:2":
-				sheet.body=t("今天，树底下的小怪兽收到信了。","The little monster under the tree got mail today.")
-				sheet.cuts.append(Source.image_scrap(t("小浣熊","Raccoon"),"ornament","res://assets/authoring/music_card_20261208/raccoon.webp",[0,0,1,1]))
+				sheet.cuts.append(Source.image_scrap("Siri","ornament","res://assets/authoring/music_card_20261208/raccoon.webp",[0,0,1,1]))
 	return sheet
 
 func load_page()->void:
@@ -89,9 +91,7 @@ func load_page()->void:
 		if not postmarks.is_empty():stocks.push_front(_round_sheet())
 	else:stocks.append_array(catalogue)
 	for word in state.get("rewards",[]):
-		var saved_piece=Source.item("reply_"+str(word),t("回信里夹着的纸片","A scrap from a reply"),"","note")
-		saved_piece.cuts=[Source.region(word)]
-		stocks.append(saved_piece)
+		stocks.append(_reply_sheet(str(word)))
 	stock_index=0
 	composer=Composer.new()
 	composer.name="LetterOnWritingDesk"
@@ -219,7 +219,8 @@ func surface_tools()->void:
 	for control: Control in [printed, previous, next, random, stored]:
 		control.position = Desk.folio_point(control.position)
 		control.scale = Vector2.ONE * Desk.FOLIO_SCALE
-	var requests:=button(ui,t("看代写来信","Requests"),Desk.LETTERS,open_requests)
+	var pending:=_pending_reply()
+	var requests:=button(ui,t("看回信","Read reply") if pending>=0 else t("看代写来信","Requests"),Desk.LETTERS,_read_incoming)
 	requests.name="ResidentLetters"
 	for tool in [["knife","DeskKnife",t("拿起刻刀","Pick up the craft knife"),tape_work.take_knife],["tape","DeskTape",t("拉出胶带","Unroll the tape"),tape_work.start_strip],["seal","DeskSeal",t("火漆章 · 折信封缄","Wax seal · Fold and seal"),begin_packaging]]:
 		var hit:=button(ui,"",Tools.AREAS[tool[0]],tool[3],true)
@@ -294,10 +295,16 @@ func _folio_key(event:InputEvent,sheet:CutSheet)->void:
 	if not event is InputEventKey or not event.pressed or event.echo:return
 	match event.keycode:
 		KEY_ENTER,KEY_SPACE:
-			for index:int in sheet.visible_indices():
-				if index not in sheet.removed:
-					sheet.take_region(index)
-					break
+			if sheet.browsing>=0:
+				sheet.take_region(sheet.browsing)
+			else:
+				for index:int in sheet.visible_indices():
+					if index not in sheet.removed:
+						sheet.take_region(index)
+						break
+		KEY_UP,KEY_DOWN:
+			if not sheet.data.has("notes"):return
+			sheet.browse_next(1 if event.keycode==KEY_DOWN else -1)
 		KEY_LEFT,KEY_PAGEUP:_turn_folio(-1)
 		KEY_RIGHT,KEY_PAGEDOWN:_turn_folio(1)
 		_:return
@@ -591,7 +598,7 @@ func return_cut()->void:
 	var source:String=str(data.get("source",""))
 	if not source.is_empty():
 		# The first release stored the cut number only at the end of its ID.
-		var index:int=int(data.get("cut_index",str(data.id).get_slice("_",1).to_int()))
+		var index:int=int(data.get("cut_index",str(data.id).rsplit("_",true,1)[-1].to_int()))
 		var last_piece:=true
 		for kept:Dictionary in draft().get("scrap_drawer",[]):
 			if kept.data.get("source","")==source and int(kept.data.get("cut_index",-1))==index:last_piece=false
@@ -769,6 +776,63 @@ func filed(who:String)->Dictionary:
 		if str(envelope.get("correspondent","own"))==who:return envelope
 	return {}
 
+func _arrived(sent:Dictionary)->bool:
+	return not sent.is_empty() and (day>int(sent.day) or (day==5 and bool(get_meta("round_complete",false))))
+
+func _pending_reply()->int:
+	# Use the existing posting order. Turning to another letter remains free.
+	for sent:Dictionary in state.sent:
+		var who:=str(sent.get("correspondent","own"))
+		if Source.CASES.has(who) and _arrived(sent) and Source.CASES[who].reward not in state.get("rewards",[]):
+			return Source.CASES.keys().find(who)
+	return -1
+
+func _read_incoming()->void:
+	var pending:=_pending_reply()
+	if pending>=0:request_index=pending
+	open_requests()
+
+func _reply_sheet(word:String)->Dictionary:
+	var title:=t("回信里夹着的纸片","A scrap from a reply")
+	for who:String in Source.CASES:
+		if Source.CASES[who].reward==word:
+			title=t("%s 的回信","A reply from %s")%Text.show(who)
+			break
+	var note:Array=Letters.REPLY_NOTES.get(word,["",""])
+	var sheet:=Source.item("reply_"+word,title,t(note[0],note[1]))
+	var cut:=Source.region(word)
+	cut.print_variant=CutSheet.CutStyle.variant(sheet)
+	sheet.cuts=[cut]
+	return sheet
+
+func _show_enclosure(pick:Button,word:String)->void:
+	var sheet:=_reply_sheet(word)
+	var data:Dictionary=sheet.cuts[0].duplicate()
+	data.merge({"id":sheet.id+"_0","fragment":true})
+	# Let the paper itself be the target, immediately below the reply.
+	pick.position=Vector2(51,309)
+	pick.size=Vector2(171,99)
+	var piece=Composer.Piece.new()
+	piece.name="EnclosedWord"
+	piece.setup(data,Vector2(6,8),Vector2(159,55))
+	piece.rotation_degrees=-4
+	piece.movable=false
+	piece.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	pick.add_child(piece)
+	pick.accessibility_name=pick.text+" · "+Text.show(word)
+	var hint:=label(pick,pick.text,Rect2(0,69,171,28),19,Color("37665d"))
+	hint.name="KeepHint"
+	hint.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	pick.text=""
+	for style:String in ["normal","hover","pressed","hover_pressed","focus"]:
+		pick.add_theme_stylebox_override(style,StyleBoxEmpty.new())
+	var lift:=func():
+		var held:=pick.has_focus() or pick.is_hovered()
+		piece.position.y=3 if held else 8
+		hint.add_theme_color_override("font_color",Color("874327") if held else Color("37665d"))
+	for event:Signal in [pick.mouse_entered,pick.mouse_exited,pick.focus_entered,pick.focus_exited]:
+		event.connect(lift)
+
 func open_requests(review:=false,boundary:=false)->void:
 	close_modal()
 	ui.hide()
@@ -821,6 +885,7 @@ func open_requests(review:=false,boundary:=false)->void:
 	var subject:String
 	var message:String
 	var caption:String
+	var enclosure:=""
 	var action:Callable
 	var english:=int(Text.locale=="en")
 	if Source.CASES.has(who):
@@ -833,11 +898,16 @@ func open_requests(review:=false,boundary:=false)->void:
 		elif sent.is_empty():
 			message=Letters.STORIES[who][english]
 			caption=t("铺开这封信","Work on this letter");action=switch_letter.bind(who)
-		elif day>int(sent.day) or (day==5 and bool(get_meta("round_complete",false))):
+		elif _arrived(sent):
+			subject=t("%s 的回信","A reply from %s")%Text.show(who)
 			message=Letters.REPLIES[who] if english else commission.reply
 			if str(commission.reward) not in state.get("rewards",[]):
-				caption=t("收下纸片","Keep the scrap")+" · "+Text.show(commission.reward)
-				action=keep_reward.bind(str(commission.reward))
+				enclosure=str(commission.reward)
+				caption=t("收下纸片","Keep the scrap")
+				action=keep_reward.bind(enclosure)
+			else:
+				caption=t("翻到这张纸片","Find the scrap")
+				action=_find_reply.bind(str(commission.reward))
 		else:message=t("寄出了。回信还没到。","Posted. The reply hasn't arrived yet.")
 	elif who=="own":
 		subject=t("自己的信","My letter")
@@ -856,6 +926,7 @@ func open_requests(review:=false,boundary:=false)->void:
 	body.size=Vector2(535,325)
 	if action.is_valid():
 		var take:=button(leaf,caption,Rect2(210,448,355,54),action,true)
+		if not enclosure.is_empty():_show_enclosure(take,enclosure)
 		take.name="TakeLetter";take.grab_focus()
 	button(leaf,"◀",Rect2(42,453,54,48),turn_request.bind(-1),true).accessibility_name=t("上一封","Previous letter")
 	button(leaf,"▶",Rect2(104,453,54,48),turn_request.bind(1),true).accessibility_name=t("下一封","Next letter")
@@ -886,16 +957,30 @@ func lay_out_sea_letter(leaf:Control,entry:Dictionary)->void:
 			break
 
 func keep_reward(word:String)->void:
+	var who:String=Source.CASES.keys()[request_index] if request_index in range(Source.CASES.size()) else ""
+	if who.is_empty() or Source.CASES[who].reward!=word or not _arrived(filed(who)):return
 	if not state.has("rewards"):state.rewards=[]
 	if word in state.rewards:return
 	state.rewards.append(word)
 	if not write_state():
-		state.rewards.erase(word);return
+		state.rewards.erase(word)
+		if is_instance_valid(modal):
+			var hint:=modal.find_child("KeepHint",true,false) as Label
+			if hint:hint.text=t("没存好，再试一次","Try again")
+		return
 	keepsake_action.emit("Exchange","reply_scrap")
-	var piece=Source.item("reply_"+word,t("回信里夹着的纸片","A scrap from a reply"),"","note")
-	piece.cuts=[Source.region(word)]
-	stocks.append(piece)
-	close_modal()
+	stocks.append(_reply_sheet(word))
+	ui.get_node("ResidentLetters").text=t("看回信","Read reply") if _pending_reply()>=0 else t("看代写来信","Requests")
+	_find_reply(word)
+
+func _find_reply(word:String)->void:
+	for i:int in stocks.size():
+		if stocks[i].id!="reply_"+word:continue
+		stock_index=i
+		close_modal()
+		ui.get_node("PrintedStock").grab_focus()
+		audio.play("PAGE_TURN")
+		return
 
 func turn_request(delta:int)->void:
 	request_index=posmod(request_index+delta,Source.CASES.size()+2)
