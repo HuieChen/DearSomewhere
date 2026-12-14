@@ -92,16 +92,17 @@ func visit(day:int,place:String,minute:int) -> void:
 	verify(plate.hits(plate.center) and not plate.hits(plate.hit_rect().position), "pick plate rim correctly")
 	key(KEY_ESCAPE)
 	await create_timer(.32).timeout
-	await click(view.get_node("CloseCooking"))
-	await create_timer(.28).timeout
+	if not verify(game.modal.visible and game._modal_kind == "pause", "pause from cupboard"): return
 	var close:Button = game.modal_body.find_child("EndShift",true,false)
-	if not verify(is_instance_valid(close),"exit shift"): return
+	if not verify(is_instance_valid(close) and close.is_visible_in_tree(),"exit shift"): return
 	await click(close,view)
 	await create_timer(.28).timeout
+	if not verify(game._modal_kind == "result","end shift recap"): return
 	await click(view.get_node("CloseCooking"))
 	await settle()
 	verify(host.view == "world" and not is_instance_valid(host.modal),"street restored")
 	var days := OS.get_environment("SHOP_QA_DAYS")
-	if day == (5 if days.is_empty() else int(days.right(1))):
+	var route := [1,2,3,4,5] if days.is_empty() else [4,5,1,2,3].filter(func(d):return str(d) in days)
+	if day == route.back():
 		host.sound.shutdown()
 		await create_timer(.45).timeout
