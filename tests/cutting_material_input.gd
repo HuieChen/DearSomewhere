@@ -71,6 +71,10 @@ func run()->void:
     game=view.kitchen
     game._start_shift()
     await create_timer(.3).timeout
+    if is_instance_valid(game.service):
+        game.service.front.hide()
+        game.service.phase="board"
+        if game.modal.visible:game._close_modal()
     var board:Control=game.board_closeup
     board.enter();await create_timer(.4).timeout
     root.title="Dear Somewhere - Cutting review "+("EN" if english else "ZH")
@@ -108,21 +112,29 @@ func run()->void:
     for id:String in ["mushroom","carrot","cucumber","tomato","onion"]:
         for body in game.world._foods.get_children():body.queue_free()
         await process_frame;await process_frame
-        await click(view,board.get_node("BoardStock"))
-        var slot:Button=game._pantry_grid.get_node_or_null("Pantry_"+id)
-        if slot==null:check(false,"visible pantry "+id);continue
-        slot.get_parent().get_parent().ensure_control_visible(slot)
-        await process_frame;await click(view,slot)
+        board.stop_gesture()
+        check(game.world.spawn_ingredient(game._definition(id)),"isolated material checkpoint "+id)
+        game.prep.place_held()
         await create_timer(.6).timeout
         check(board.visible and board.faces.size()==1,"menu places one "+id)
         if board.faces.size()!=1:continue
         var body:RigidBody2D=board.faces.values()[0].body
         var center:Vector2=board.project(body.position)
         var mass:float=body.mass
-        var before:Dictionary=game.world.audio._last_effect.duplicate()
+        var before:Dictionary=game.world.audio.last_cut_profile.duplicate(true)
+        swipe(view,center+Vector2(0,-220),center+Vector2(0,220))
+        await create_timer(.12).timeout
+        check(board.faces.size()==1 and not board._armed and game.world.audio.last_cut_profile==before,"empty hand cannot cut "+id)
+        var grip:Vector2=board.handle_point()
+        mouse(view,grip,true);await process_frame;mouse(view,grip,false)
+        await create_timer(.12).timeout
+        check(board._armed,"take handle persists after release "+id)
         swipe(view,center+Vector2(0,-220),center+Vector2(0,220),true)
         await create_timer(.1).timeout
-        check(board.faces.size()==1 and not game.world.audio.last_cut_profile.get("ingredient","")==id,"cancel does not slice or play cut")
+        check(board.faces.size()==1 and not board._armed and game.world.audio.last_cut_profile==before,"cancel puts knife down without a cut")
+        grip=board.handle_point()
+        mouse(view,grip,true);await process_frame;mouse(view,grip,false)
+        await create_timer(.12).timeout
         swipe(view,center+Vector2(-240,-240),center+Vector2(-170,-240))
         await create_timer(.1).timeout
         check(board.faces.size()==1,"empty board swipe does not slice")
@@ -133,12 +145,13 @@ func run()->void:
         check(absf(axis.dot(Vector2.UP))>.99,"knife edge points through "+id)
         await create_timer(.42).timeout
         await snap(id+"-cut")
-        check(board.faces.size()==2,"real split "+id)
+        check(board.faces.size()==2 and board._armed,"real split retains held knife "+id)
         var total:=0.0
         for face in board.faces.values():
             total+=face.body.mass
             var art:Node=face.body.get_node("FoodArt")
-            check(not art.has_method("_build_cut_edges"),"no generated cut-edge extrusion "+id)
+            check(art.has_method("volume_surfaces"),"cut owns material cross-section geometry "+id)
+            check(art.get_node_or_null("FoodVolume")!=null,"side wall sits below original skin "+id)
         check(absf(total-mass)<.00001,"mass conserved "+id)
         check(game.world.audio.last_cut_profile.get("ingredient","")==id,"cut cue belongs to real contact "+id)
         entries.append({"ingredient":id,"profile":game.world.audio.last_cut_profile.duplicate(),"milliseconds":Time.get_ticks_msec()})

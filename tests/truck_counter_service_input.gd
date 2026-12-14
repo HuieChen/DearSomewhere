@@ -260,6 +260,14 @@ func visit(day:int,place:String,minute:int)->void:
 	var uid:String=food.get_meta("batch_uid")
 	var n:=1
 	if day!=3:
+		var bare_count:int=board.faces.size()
+		var bare_sound:Dictionary=w.audio.last_cut_profile.duplicate(true)
+		await click_at(c,view)
+		await swipe(view,[c+Vector2(0,-191),c+Vector2(0,191)])
+		await create_timer(.12).timeout
+		verify(board.faces.size()==bare_count and not board._armed and w.audio.last_cut_profile==bare_sound,"empty hands never slice or invent a knife")
+		await click_at(board.handle_point(),view)
+		verify(board._armed,"take actual knife handle before cutting")
 		await swipe(view,[c+Vector2(0,-180),c+Vector2(0,-30),c])
 		await create_timer(.22).timeout
 		verify(board.faces.size()==(2 if day==5 else 1),"a short stroke does not cut")
@@ -268,11 +276,14 @@ func visit(day:int,place:String,minute:int)->void:
 			await click_at(c,view)
 		elif day==4: await swipe(view,[c+Vector2(0,-191),c+Vector2(0,191)])
 		elif day==2:
-			await swipe(view,[board.REST,c+Vector2(0,-191),c,c+Vector2(0,191)])
+			var grip:Vector2=board.handle_point()
+			var target:Vector2=c-board._knife_pose().basis_xform(board.EDGE_CENTRE-board.GRIP)
+			await swipe(view,[grip,grip.lerp(target,.5),target])
 		else: await swipe(view,[c+Vector2(0,-191),c+Vector2(0,-76),c,c+Vector2(0,191)])
 		n=2
 		await create_timer(.52).timeout
 		await snap("cut")
+		verify(board._armed,"knife remains held between cuts")
 		listen("cut-"+id)
 		if not verify(board.faces.size()==n+(1 if day==5 else 0),"slice into two pieces"):return
 		print("CUT ",id," ",w.audio.chop_profile(game._definition(id)))
