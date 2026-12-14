@@ -2445,7 +2445,7 @@ func _resume_inspection(token:String,work:Dictionary,brief:bool)->String:
             if page==1:return host._tr("翻回退件看外封","Check the envelope") if brief else host._tr("翻回退件，用镜片看看收件栏旁边。","Turn back to the envelope and examine the address area.")
             return ""
         if not second:
-            return host._tr("对照昨日签收簿","Check the register") if brief else host._tr("对照退件和昨天的签收簿，点选相符的那一行。","Compare the envelope with yesterday’s register. Pick the matching entry.")
+            return host._tr("对照昨日签收簿","Check the register") if brief else host._tr("在昨日签收簿里找出这封退件。","Find the returned letter in yesterday’s register.")
         if not work.has("return_disposition"):
             return host._tr("选一张归档签","Pick a filing slip") if brief else host._tr("翻到签收簿，选一张归档签说明退件原因。","Choose a filing slip beside the register to explain the return.")
         return host._tr("确认退件处理","File the return") if brief else host._tr("核对选好的归档签，收好退件。","Check your filing slip and put the returned letter away.")
@@ -2735,19 +2735,19 @@ func localized_error(message:String)->String:
         "还有一页没有看过。":["还有一页没有看过。", "There is still a page to read."],
         "先听完这段交谈。":["等他们把话说完。", "Let them finish first."],
         "请选择一个处理方向。":["这件事，你打算怎么办？", "What would you like to do?"],
-        "记录还对不上，再看看信封上的信息。":["和信封上写的对不上，再看一眼。", "That doesn’t match the envelope. Take another look."],
-        "还有物件没有装好。":["还有东西在盒子外面。", "There’s still something outside the box."],
-        "摆放位置无效。":["这里放不下，挪个地方试试。", "It won’t fit here. Try another spot."],
-        "物件要完整放进箱内。":["露出盒边了，往里挪一点。", "It’s sticking out. Move it a little farther in."],
-        "内衬占了这个位置。":["碰到纸板内衬了。", "It catches on the cardboard lining."],
-        "物件重叠了，挪开一点再封装。":["两件东西压在一起了，挪开一点。", "Those two are on top of each other. Slide one over."],
+        "记录还对不上，再看看信封上的信息。":["和信封对不上。", "That doesn’t match the envelope."],
+        "还有物件没有装好。":["还没装完。", "Keep packing."],
+        "摆放位置无效。":["这里放不下。", "It won’t fit here."],
+        "物件要完整放进箱内。":["往里挪一点。", "Move it further in."],
+        "内衬占了这个位置。":["避开内衬。", "Keep clear of the lining."],
+        "物件重叠了，挪开一点再封装。":["别叠放。", "Keep items separate."],
         "按物件当前状态继续操作。":["还差一步，再看一眼手里的东西。", "Take another look at what you’re holding."],
         "邮件还在邮局桌上。":["邮件还在邮局桌上。", "The mail is still on the counter."],
-        "味道还没对上，再看看菜摊记录，可以重新试做。":["味道不太对，再看一眼菜摊的配方。", "That tastes a little off. Check the recipe from the stall."],
+        "味道还没对上，再看看菜摊记录，可以重新试做。":["再对一下菜摊的配方。", "Check the recipe from the stall."],
         "这一份还没有完成。":["这一份还没有完成。", "This batch isn't finished yet."],
         "录音还在播放。":["录音还在播放。", "The recording is still playing."],
         "先听到贺卡里的那声怪兽吼。":["先听到贺卡里的那声怪兽吼。","Listen until the monster roars."],
-        "声音没对上，再打开听一次。":["声音没对上，再打开听一次。","The sounds don't match. Fold it and listen again."],
+        "声音没对上，再打开听一次。":["声音不对，再听一次。","Not a match. Listen again."],
         "划改位置无效。":["这行得留着。", "Keep this line."],
         "写下一句话就好。":["写一句就好。", "One line is enough."],
         "这张纸最多容纳两千字。":["这张纸最多容纳两千字。", "This sheet can hold up to 2,000 characters."],

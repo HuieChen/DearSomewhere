@@ -6,11 +6,11 @@ const Leaf=preload("res://scripts/puzzles/leaf.gd")
 const PublicRoute=preload("res://scripts/puzzles/public_route.gd")
 const CASES={
     "war_letter:1":["W","public","不拆信 · 查旧址","Keep sealed · Check address",PublicRoute.NOTE[0],PublicRoute.NOTE[1]],
-    "offer:0":["A2","repair","补好破角","Mend the corner","断角接上了铅笔和邮戳。","The tear runs through the pencil and the postmark."],
+    "offer:0":["A2","repair","补好破角","Mend the corner","信封右下角画着一支铅笔。","There’s a pencil in the bottom right corner of the envelope."],
     "food_application:0":["S1","comic","袋里的漫画","Comic in the bag","申请袋里夹着两则动物漫画。","Two animal comics were tucked into the bag."],
     "cici_forward:0":["H1","register","查转递簿","Route register","孔纸上的四个字母对应转递登记 47。","The four windows match forwarding record 47."],
     "maya_fracture:0":["R1","archive","查旧装订","Old binding","票根和节目单都指向周四晚场。","The stub and the programme agree on Thursday’s late show."],
-    "maya_truth:1":["G1","album","相册夹页","Album insert","袋口和邮路卡背面的半枚戳拼成了整印。","The two halves of the postmark line up on the card and pocket."]
+    "maya_truth:1":["G1","album","相册夹页","Album insert","邮路卡背面的戳和袋口的对上了。","The postmark matches the one on the pocket."]
 }
 var paper:Control
 var leaf:Leaf

@@ -121,7 +121,7 @@ func _has_point(point:Vector2)->bool:
     var pixel:=BODY.position+point/size*BODY.size
     # Ignore the fastened cord and the opaque paper faces. Any visible fibre
     # of the free end has the same grip, even at small window sizes.
-    if ((pixel-WINDING_CENTER)/Vector2(65,58)).length_squared()<=1.0:return false
+    if moving_strand.is_empty() and ((pixel-WINDING_CENTER)/Vector2(65,58)).length_squared()<=1.0:return false
     if moving_strand.is_empty() and ((pixel-LOWER_BUTTON)/Vector2(66,59)).length_squared()<=1.0:return false
     var scale_factor:float=(get_global_transform_with_canvas().x*size.x/BODY.size.x).length()
     var tolerance:=maxf(18.0,13.0/maxf(scale_factor,.1))

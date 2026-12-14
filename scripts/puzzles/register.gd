@@ -178,7 +178,7 @@ func act(key:String,at:Vector2,drag:bool)->void:
         var origin:=_origin()
         if (_pos()+OFFSET-FIRST-Vector2(origin)*CELL).length()>16 or read_grid(origin).contains("·"):
             d.selected=true
-            note(tr2("有孔没落在字上。拖动纸片，或点一个起始格。","A window misses the type. Drag the paper or pick the first square."))
+            note(tr2("把孔对准字母。","Line up the windows with the letters."))
             return
         d.word=read_grid(origin,d.get("reverse",false))
         note(prompt() if _ready_word() else tr2("抄下的字没有对上索引，看看两处红印。","No entry matches. Check the two red marks."))
@@ -193,7 +193,7 @@ func act(key:String,at:Vector2,drag:bool)->void:
         var to:=target(at) if drag else key
         if not _ready_word() or int(d.get("row",-1))!=1:note(prompt())
         elif not drag and not d.get("mail",false):note(tr2("先拿起退件。","Pick up the return first."))
-        elif to!="tray1":note(tr2("再看一眼索引的末尾。换个格口就行。","Check the end of the index line and try another tray."),"wood")
+        elif to!="tray1":note(tr2("核对索引末尾的格号。","Check the tray number in the index."),"wood")
         else:
             d.mail=false
             d.mail_route_verified=true

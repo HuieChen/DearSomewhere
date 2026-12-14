@@ -65,6 +65,6 @@ func finish()->void:
     if not host.campaign.persist():
         host.campaign.journey.state["intro_seen"]=false
         turn=mini(turn,2);closing=false
-        save_notice.text=host._tr("暂时没能保存，画面会留在这里。准备好后可以再试一次。","The journey couldn't be saved. Try again when you're ready.")
+        save_notice.text=host._tr("保存失败，请重试。","Couldn’t save. Try again.")
         return
     finished.emit()
