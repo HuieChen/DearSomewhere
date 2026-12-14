@@ -73,7 +73,7 @@ static func pool(canvas: CanvasItem, s: Dictionary, definition: Dictionary, cent
 	var ink := Color(colour.lightened(.45),.62*dissolved)
 	var shade := Color(colour.darkened(.29),.8*dissolved)
 	# Vary the broken strands with mixing, while keeping them still off heat.
-	var strands := phase=="puree" and p.pattern not in ["paste","core"]
+	var strands: bool = phase=="puree" and p.pattern not in ["paste","core"]
 	for j in (9 if strands else 5):
 		var pos := center+Vector2.from_angle(j*2.4)*size*(.26+.077*(j%5))
 		var t := float(j)*1.6+spread*2.0
