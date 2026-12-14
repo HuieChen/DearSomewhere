@@ -3,7 +3,7 @@ extends RefCounted
 ## The carton comes from the same print as the empty boxes under the tree.
 const Rules := preload("res://scripts/puzzles/comic_rules.gd")
 const Truck := preload("res://modules/restaurant/assets/truck_art.gd")
-const RACCOON := preload("res://assets/authoring/music_card_20261208/raccoon.webp")
+const CardInk := preload("res://scripts/campaign/music_card_ink.gd")
 const GULL := preload("res://assets/authoring/paper_comic_20261213/gull.png")
 const STASH := preload("res://assets/food_stash/stash_objects.png")
 const SHADOW := Color("42291850")
@@ -18,11 +18,12 @@ const GULL_INK := Rect2(144,154,958,992)
 static func cutout(c: CanvasItem, actor: int, box: Rect2, tilt := 0.0, origin := Vector2.ZERO) -> void:
 	var center := origin + box.get_center()
 	if actor == Rules.R:
-		var extent := RACCOON.get_size()*minf(box.size.x/RACCOON.get_width(),box.size.y/RACCOON.get_height())
+		var ink := CardInk.raccoon()
+		var extent := ink.get_size()*minf(box.size.x/ink.get_width(),box.size.y/ink.get_height())
 		var rect := Rect2(-extent * .5,extent)
 		c.draw_set_transform(center,tilt)
-		c.draw_texture_rect(RACCOON,Rect2(rect.position+Vector2(2,4),extent),false,SHADOW)
-		c.draw_texture_rect(RACCOON,rect,false)
+		c.draw_texture_rect(ink,Rect2(rect.position+Vector2(2,4),extent),false,SHADOW)
+		c.draw_texture_rect(ink,rect,false)
 	else:
 		var size := GULL_INK.size * minf(box.size.x / GULL_INK.size.x,box.size.y / GULL_INK.size.y)
 		var dst := Rect2(-size * .5,size)

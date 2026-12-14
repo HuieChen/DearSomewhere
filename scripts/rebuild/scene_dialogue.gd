@@ -258,7 +258,7 @@ func _image(key:String,rect:Rect2,keep:bool=false) -> TextureRect:
 		return portrait
 	var image:=TextureRect.new()
 	image.name=key
-	image.texture=preload("res://assets/authoring/music_card_20261208/raccoon.webp") if key=="chess_raccoon" else Art.texture(key)
+	image.texture=preload("res://scripts/campaign/music_card_ink.gd").raccoon() if key=="chess_raccoon" else Art.texture(key)
 	image.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	image.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED if keep else TextureRect.STRETCH_SCALE
 	image.mouse_filter=Control.MOUSE_FILTER_IGNORE

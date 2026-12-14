@@ -402,7 +402,8 @@ func _show_bottle() -> void:
 	var turn := PI if nozzle.y < .5 else 0.0
 	if geometry.has("dispense_rotation_degrees"): turn = deg_to_rad(float(geometry.dispense_rotation_degrees))
 	_bottle_preview.offset = -nozzle * tex_size
-	_bottle_preview.scale = Vector2.ONE * (108.0 / maxf(tex_size.x, tex_size.y))
+	var length := 162.0 if sauce_id in ["cumin","curry"] else 108.0
+	_bottle_preview.scale = Vector2.ONE * (length / maxf(tex_size.x, tex_size.y))
 	_bottle_preview.rotation = turn + .45
 	_bottle_preview.position = _pointer
 	_bottle_preview.show()
