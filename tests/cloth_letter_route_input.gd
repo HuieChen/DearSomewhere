@@ -89,6 +89,7 @@ func run() -> void:
     var cue := "milk-tea" if en else "环镇线"
     verify(host.modal._authored_text.contains(cue),"chef answers the evidence that was actually inspected")
     verify(journey.token()=="blank:1" and journey.delivery_record("blank:2").is_empty(),"asking the chef retains the letter")
+    await settle(.72)
     await shot("03-ask-the-chef")
     for turn in 8:
         if node("AdvanceDialogue")==null:break
@@ -103,6 +104,7 @@ func run() -> void:
     if not await click("PresentEnvelope") or not await click("OfferToResident"):quit(1);return
     verify(journey.token()=="blank:2" and node("AdvanceDialogue")!=null,"guest begins the authored conversation after seeing the envelope")
     verify(journey.delivery_record("blank:2").is_empty(),"receipt waits for the recipient's confirmation")
+    await settle(.72)
     await shot("04-recipient")
     for turn in 30:
         if journey.token()!="blank:2":break

@@ -46,7 +46,7 @@ func run()->void:
     var target:=node("Choice_studio").get_global_rect().get_center()
     await slide_on_desk(start,target)
     await settle(.3)
-    verify(journey.token()=="visible:1" and ("date" if en else "日期") in notice.text,"a question about recording is not a booking")
+    verify(journey.token()=="visible:1" and ("date" if en else "哪一天") in notice.text,"a question about recording is not a booking")
     verify(sheet.get_global_rect().encloses(notice.get_global_rect()),"mismatch stays on the register")
     await shot("no-booking")
     var correct:=node("Choice_music")
@@ -60,6 +60,13 @@ func run()->void:
     if not is_instance_valid(host.modal):
         host.campaign.open_current()
         await settle(.65)
+    if node("PresentEnvelope")!=null:
+        await click("PresentEnvelope")
+        await click("OfferToResident")
+        await settle(.6)
+    if node("TalkPrompt")!=null:await click("TalkPrompt")
+    await settle(.55)
+    verify(node("ReadDialogue")!=null,"community staff confirm the request in person")
     await shot("application-filed")
     var reload_state=load("res://scripts/campaign/five_day_state.gd").new()
     reload_state.path=journey.path
