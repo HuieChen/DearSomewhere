@@ -14,6 +14,7 @@ var action:Button
 var previous:Button
 var next:Button
 var camera:Button
+var problem:Control
 var clip:Control
 var motion:Tween
 var cached:Texture2D
@@ -154,6 +155,14 @@ func configure(game:Control,last_sheet:Control)->void:
     camera.add_theme_constant_override("h_separation",7)
     camera.icon_alignment=HORIZONTAL_ALIGNMENT_LEFT
     camera.expand_icon=true
+    # Keep a rejected choice beside the print. It must never cover the
+    # children's words or travel to another room with Anne.
+    problem=UI.paper_leaf(self,Rect2(2,-82,346,64))
+    problem.name="PhotoSaveProblem"
+    var message:=UI.label(problem,host._tr("没存上，再试一次。","Couldn’t save. Try again."),Rect2(8,0,330,64),21,Color("844635"))
+    message.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+    message.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+    problem.hide()
     camera.size.x=275
     camera.position.x=36
     visible=false
@@ -162,9 +171,11 @@ func reveal(on_last_page:bool)->void:
     if holding and not on_last_page:_put_back(false)
     visible=on_last_page
     if visible:_refresh()
+    else:problem.hide()
 
 func _browse(direction:int)->void:
     if choices.size()<2 or holding:return
+    problem.hide()
     index=posmod(index+direction,choices.size())
     _refresh()
     _settle_print(.975)
@@ -232,9 +243,10 @@ func _toggle()->void:
     if not journey.save():
         if old.is_empty():journey.state.flags.erase(KEY)
         else:journey.state.flags[KEY]=old
-        host._show_save_problem(host._tr("照片没能夹好，请再试一次。","Couldn’t save the photo here. Try again."),journey.last_error)
+        host.set_meta("last_save_diagnostic",journey.last_error)
+        problem.show()
         return
-    host._clear_save_problem()
+    problem.hide()
     var pin:=host.stage.find_child("TownLetter",true,false) as Control
     if pin:update_wall(host,pin,cached)
     if old!=file:host.sound.play("snap",-6.0)

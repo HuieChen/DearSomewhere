@@ -39,7 +39,7 @@ func carry_print(target:Vector2,canceled:=false,lose_focus:=false)->void:
         await process_frame
     verify((paper.get_global_transform()*(paper.size*.5)).distance_to(target)<5,"photo stays beneath pointer")
     verify(host.campaign.journey.state.flags.get("town_reply_photo","")==old,"no change until release")
-    if lose_focus:reply.notification(NOTIFICATION_WM_WINDOW_FOCUS_OUT)
+    if lose_focus:reply.notification(Node.NOTIFICATION_WM_WINDOW_FOCUS_OUT)
     if not canceled and not lose_focus and target.x<1100:
         verify(reply.clip.visible,"paper clip shows a valid drop")
         await shot("over-letter")
@@ -155,8 +155,12 @@ func run()->void:
     j.path=save_path+"/reject.json"
     await carry_print(Vector2(999,478))
     verify(j.state.flags.get("town_reply_photo","")==first and not node("TownReply").clip.visible,"failed replacement keeps both prints in place")
+    var warning:=node("PhotoSaveProblem")
+    verify(warning.is_visible_in_tree() and not warning.get_global_rect().intersects(node("TownReply").page.get_global_rect()),"failed save notice beside print leaves handwriting readable")
+    await shot("try-again")
     j.path=save_path
     await carry_print(Vector2(999,478))
+    verify(not warning.visible,"successful retry clears photo slip")
     var second:=str(j.state.flags.get("town_reply_photo",""))
     verify(not second.is_empty() and second!=first,"replace")
     verify(node("TownReply").clip.visible and node("PinnedPrint").size.y>70,"clip and square print updated")
