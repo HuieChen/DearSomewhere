@@ -493,6 +493,17 @@ func _set_room_zoom(zoom_level: float) -> void:
 		if button.get_parent() == canvas:
 			button.scale = Vector2.ONE / zoom_level
 
+# The board's pantry and the painted fridge supply the very same vegetable.
+# Use the shelf's visible size, but leave the pickup anchor to the active view.
+func stock_paint(id: String) -> Dictionary:
+	var button: PartButton = buttons.get(id)
+	if not is_instance_valid(button): return {}
+	var from_slot := button.moving_art.get_global_transform_with_canvas()
+	var art_size := Sprites.fit(button.art, Vector2.ZERO, Vector2(78, 78)).size
+	var pose := from_slot.scaled_local(button.moving_art.size / art_size)
+	pose.origin = from_slot * (button.moving_art.size * 0.5)
+	return {"transform":pose,"shelf_texture":button.art}
+
 func select(id:String, press_position:Vector2 = Vector2.INF)->void:
 	if moving:return
 	if not kitchen._stock.get(id,true):
@@ -509,12 +520,9 @@ func select(id:String, press_position:Vector2 = Vector2.INF)->void:
 		prep("counter")
 		return
 	# The same sprite leaves the painted slot and becomes the physical ingredient.
-	var button: PartButton = buttons[id]
-	var from_slot := button.moving_art.get_global_transform_with_canvas()
-	var art_size := preload("res://modules/restaurant/assets/sprite_library.gd").fit(button.art, Vector2.ZERO, Vector2(78, 78)).size
-	var pose := from_slot.scaled_local(button.moving_art.size / art_size)
-	pose.origin = from_slot * (button.moving_art.size * 0.5)
-	kitchen._take_ingredient(kitchen._definition(id), press_position, {"transform": pose, "shelf_texture": button.art, "align_grip": true})
+	var view := stock_paint(id)
+	view.align_grip = true
+	kitchen._take_ingredient(kitchen._definition(id), press_position, view)
 	if is_instance_valid(kitchen.world._held) and kitchen.world._held.get_meta("id") == id:
 		if id == "confetti": kitchen.world.audio.play_effect("paper", .42)
 		prep("counter")
