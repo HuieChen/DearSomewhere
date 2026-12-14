@@ -34,6 +34,18 @@ var flame_time := 0.0
 var _cooked_faces: Array[TextureRect] = []
 var _faces_pending := false
 
+# Ease into the second-day tasting with the same ingredients the player
+# will see in the pan. One region or utensil per frame, never a hidden order.
+static func prepare_tasting(index:int)->void:
+    if index<9:
+        Cuts.texture(STOCK[floori(index / 3.0)],"slice",index % 3)
+    elif index==9:
+        FoodArt.gear(1)
+    elif index==10:
+        FoodArt.gear(5)
+    else:
+        TruckArt.texture(["skillet","burner","board","knife","prep","worktop"][index-11])
+
 func _ready() -> void:
     set_process(role == "burner" and filled)
 

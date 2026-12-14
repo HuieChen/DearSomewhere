@@ -1960,9 +1960,10 @@ func _piece_art(piece: Control, id: String, dimensions: Vector2) -> void:
     art.mouse_filter=MOUSE_FILTER_IGNORE
 
 func _draw_gift_print(frame:Control,garden:bool)->void:
-    var bitmap:=preload("res://scripts/rebuild/authored_bitmap.gd")
-    var person:=bitmap.texture("res://assets/authoring/cast_20261105/community_portrait.png")
-    var dog:=bitmap.texture("res://assets/authoring/cast_20261119/nanxing_smile.png")
+    # Use the complete backing images of the dialogue atlases. The gift
+    # needs the original margins, unlike the cropped conversation portraits.
+    var person:Texture2D=preload("res://scripts/rebuild/authored_dialogue_art.gd").texture("cast/community_portrait.png").atlas
+    var dog:Texture2D=preload("res://scripts/rebuild/supplied_character_art.gd").texture("nanxing_smile").atlas
     var outside:Texture2D=preload("res://assets/faefever_v2/pelican_20261018/BG_community_center.png")
     var inside:Texture2D=preload("res://assets/authoring/post_office_20261120/post_office_base_no_clock.png")
     var box:=Rect2(Vector2.ZERO,frame.size)

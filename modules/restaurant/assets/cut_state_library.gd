@@ -14,6 +14,9 @@ const BOUNDS := [
 	[[58,762,217,209],[337,784,186,174],[616,821,119,120],[860,819,134,139],[1130,826,127,132],[1369,845,123,113]]]
 const PEPPER_COLORS := {"bell_pepper_lavender":"b55da9", "bell_pepper_gold":"efa923", "bell_pepper_purple":"5b254e", "bell_pepper_brown":"9a642d", "bell_pepper_white":"e7e5ca", "bell_pepper_orange":"df632d", "bell_pepper_green":"629531"}
 static var _cache: Dictionary = {}
+# The three slice variants are regions of just two fixed sheets. Keep their
+# CPU pixels, never a reference to a live item, pan, or shader material.
+static var _slice_pixels: Dictionary = {}
 const PANTRY_ROWS := {"cheese":[0,0],"blue_cheese":[0,0],"bread":[1,0],"tofu":[2,0],"stinky_tofu":[2,0],"sausage":[0,1],"cabbage":[1,1],"corn":[2,1]}
 
 static func interior_texture(id: String) -> Texture2D:
@@ -57,13 +60,19 @@ static func texture(id: String, style: String, variant: int = 0) -> Texture2D:
 	if not ROWS.has(id): return null
 	var key := "%s_%s_%d" % [id, style, posmod(variant, 3)]
 	if _cache.has(key): return _cache[key]
-	var sheet: Texture2D = load(SHEETS[ROWS[id][0]])
-	if sheet == null: return null
+	var source: String = SHEETS[ROWS[id][0]]
+	if not _slice_pixels.has(source):
+		var sheet: Texture2D = load(source)
+		if sheet == null: return null
+		var decoded := sheet.get_image()
+		if decoded == null or decoded.is_empty(): return null
+		_slice_pixels[source] = decoded
+	var sheet_image: Image = _slice_pixels[source]
 	var column := posmod(variant, 3) + (3 if style == "dice" else 0)
 	var box: Array = BOUNDS[ROWS[id][0] * 4 + ROWS[id][1]][column]
 	var region := Rect2i(box[0]-2,box[1]-2,box[2]+4,box[3]+4)
 	# Trim transparent gutters in memory; never modify the generated PNG or team art.
-	var pixels := sheet.get_image().get_region(region)
+	var pixels := sheet_image.get_region(region)
 	# Polygon2D uses pixel UVs on its texture RID; an AtlasTexture here samples
 	# unrelated cells from the full sheet. Give every face its own runtime region.
 	if PEPPER_COLORS.has(id):

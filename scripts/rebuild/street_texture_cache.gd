@@ -3,6 +3,8 @@ extends RefCounted
 ## Callers own the returned array, so replacing a registered period cannot
 ## change the originals seen by another street instance.
 const MAX_FAMILIES:=2
+const SIGN:="res://assets/authoring/truck_wildlife/no_gulls_or_raccoons.png"
+const Bitmap=preload("res://scripts/rebuild/authored_bitmap.gd")
 static var _families:Dictionary={}
 # The three transparent spray frames are identical across all streets.
 # Share only these originals. Each painted background still belongs to its street.
@@ -46,8 +48,13 @@ static func paths_for(family:String)->Array[String]:
 static func prepare_arrival(tree:SceneTree,family:String)->void:
  const Sea = preload("res://scripts/ui/street_sea_recording.gd")
  Sea.queue_load()
+ if family=="community" and not Bitmap.textures.has(SIGN):Bitmap.prepare_image(SIGN)
  await preload("res://scripts/rebuild/final_walker.gd").prepare_street(tree)
  await Sea.wait_ready(tree)
+ if family=="community" and not Bitmap.textures.has(SIGN):
+  while Bitmap.queued(SIGN) and not Bitmap.ready_to_upload(SIGN):await tree.process_frame
+  var sign_pixels:=Bitmap.take_image(SIGN)
+  if sign_pixels!=null:Bitmap.textures[SIGN]=ImageTexture.create_from_image(sign_pixels)
  while _preparing and not _families.has(family):
   await tree.process_frame
  if _families.has(family):return

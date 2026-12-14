@@ -463,7 +463,18 @@ func give_bone(expected_token:String,place:String)->bool:
     state.flags = before
     return false
 
-func submit(expected_token:String,answer:Dictionary,place:String)->String:
+func record_location(snapshot:Dictionary)->void:
+    if snapshot.is_empty():return
+    state.location=snapshot.location
+    state.room=snapshot.room
+    state.view=snapshot.view
+    state.exploration=snapshot.exploration
+    if snapshot.has("street_checkpoint"):
+        state.street_checkpoint=snapshot.street_checkpoint
+    else:
+        state.erase("street_checkpoint")
+
+func submit(expected_token:String,answer:Dictionary,place:String,location_snapshot:Dictionary={})->String:
     var id:=current_id()
     if id.is_empty() or token(id)!=expected_token:return "这一步已经变化，请重新查看。"
     var step:=current_step(id)
@@ -495,6 +506,9 @@ func submit(expected_token:String,answer:Dictionary,place:String)->String:
     if expected_token=="dog_gift:2" and not gift_test(step,answer.get("positions",{})).is_empty():
         return "箱内相框还没固定好。"
     var before:=state.duplicate(true)
+    # The signature and Anne's position share one verified transaction.
+    # Neither the old slot nor the current location changes on failure.
+    record_location(location_snapshot)
     if expected_token in ["maya_truth:letter","maya_truth:permission"]:
         var flag:="maya_letter_read" if expected_token=="maya_truth:letter" else "maya_letter_permission"
         state.flags[flag]=true
@@ -553,7 +567,7 @@ func submit(expected_token:String,answer:Dictionary,place:String)->String:
         state.selected=""
         if id=="somewhere":state.finished=true
     state.minute=progress_minute()
-    if expected_token=="somewhere:0" and state.has("exploration"):
+    if (not location_snapshot.is_empty() or expected_token=="somewhere:0") and state.has("exploration"):
         state.exploration.minute=state.minute
     if save_with_mark("step:"+expected_token):return ""
     state=before
@@ -946,9 +960,14 @@ func save()->bool:
     var temporary:=path+".tmp"
     var file:=FileAccess.open(temporary,FileAccess.WRITE)
     if file==null:last_error="暂时无法写入旅程记录。";return false
-    file.store_string(JSON.stringify(state,"\t"));file.flush()
+    # Serialize once. Check the exact bytes and parse the disk copy before
+    # backing up the last valid slot. Chapter histories grow throughout the week.
+    var payload:=JSON.stringify(state,"",false).to_utf8_buffer()
+    file.store_buffer(payload)
+    file.flush()
     var write_error:=file.get_error();file.close()
-    if write_error!=OK or JSON.parse_string(FileAccess.get_file_as_string(temporary))!=JSON.parse_string(JSON.stringify(state)):
+    var written:=FileAccess.get_file_as_bytes(temporary)
+    if write_error!=OK or written!=payload or not JSON.parse_string(written.get_string_from_utf8()) is Dictionary:
         last_error="旅程记录未能完整写入，原文件已保留。";return false
     var destination:=ProjectSettings.globalize_path(path)
     var backup:=ProjectSettings.globalize_path(path+".bak")
