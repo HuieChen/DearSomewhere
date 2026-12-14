@@ -8,7 +8,7 @@ func run()->void:
     var english := "--english" in OS.get_cmdline_user_args()
     root.unfocusable=true
     root.mode=Window.MODE_WINDOWED
-    root.size=Vector2i(960,540) if english else Vector2i(1280,720)
+    root.size=Vector2i(960,540) if english or "--proof-width=960" in OS.get_cmdline_user_args() else Vector2i(1280,720)
     root.content_scale_size=Vector2i(1600,900)
     DirAccess.make_dir_recursive_absolute(evidence)
     host=Host.new()
@@ -178,6 +178,7 @@ func replay(id:String,index:int)->void:
     var inscription:=node("DispatchInk") as Label
     var plaque:=node("DispatchPlaque").get_global_rect()
     verify(inscription!=null and inscription.get_line_count()==1 and plaque.grow(1).encloses(inscription.get_global_rect()),"engraving fits one line on the plaque "+token)
+    verify(not node("CampaignNotice").visible,"no blank notice on a prepared item")
     var posting:String=host.campaign._task_summary()
     verify(inscription!=null and inscription.text in posting and node("LetterHandling").caption==posting,"the slip names the actual receiver "+token)
     verify(host.campaign.localized_error(unsent)==posting,"an unsent item names the same destination "+token)
@@ -203,6 +204,9 @@ func replay(id:String,index:int)->void:
     await settle(.52)
     verify(journey.token()==token and node("SequenceAction")!=null and not host.modal.answer.has("dispatched"),"failed save returns the same prepared item "+token)
     verify(host.campaign._task_summary()==posting,"a failed save leaves the dispatch instruction in place "+token)
+    var retry:=node("CampaignNotice") as Label
+    verify(retry.is_visible_in_tree() and retry.has_theme_stylebox_override("normal") and retry.text==host._tr("没能保存，请再试一次。","Couldn’t save. Try again."),"retry stays readable against dark wood "+token)
+    if id=="portfolio":await shot("save-retry")
     journey.path=path
     if node("SequenceAction")==null or node("SequenceTarget")==null:return
     await slide_on_desk(node("SequenceAction").get_global_rect().get_center(),node("SequenceTarget").get_global_rect().get_center())

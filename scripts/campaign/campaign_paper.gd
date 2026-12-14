@@ -193,6 +193,9 @@ func configure(owner_node:Node,data:Dictionary,kept:bool=false)->void:
     notice.add_theme_font_override("font",UI.ACTION_FONT)
     notice.add_theme_font_size_override("font_size",21)
     notice.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+    if step.kind=="sequence":
+        notice.add_theme_stylebox_override("normal",UI.label_stock(Color("f4e9d4"),Vector2(16,5)))
+        notice.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
     var finish_label:=_localized(step,"finish",_tr("收好","Put away"))
     if expected_token=="somewhere:1":
         finish_label=controller.host._tr("放进发信格","Post the letter")
@@ -1462,6 +1465,7 @@ static func sequence_caption(token:String, page:Dictionary, count:int, english:b
             return "Drop it in “Outgoing mail”" if english else "投进发信格"
 
 func _sequence() -> void:
+    notice.visible=not notice.text.is_empty()
     var actions:=sequence_actions(expected_token,step,answer)
     if expected_token=="portfolio:2":answer.actions=actions
     if event_id=="cover_letter" and preview_cover:
@@ -1541,7 +1545,8 @@ func revise_letter(hand:LetterHandling)->void:
     if locked or hand.committing or hand.tracking or controller.host.modal!=self:return
     if not controller.journey.revise_unsealed_letter():
         notice.text=controller.localized_error(controller.journey.last_error)
-        notice.add_theme_color_override("font_color",Color("fff0dd"))
+        notice.add_theme_color_override("font_color",Color("843f39"))
+        notice.show()
         return
     locked=true
     sound.play("letter_return")
@@ -3229,13 +3234,15 @@ func _persist()->bool:
         if expected_token=="somewhere:0":_stop_draft_fade()
         last_save_notice=controller.localized_error(controller.journey.last_error)
         notice.text=last_save_notice
-        if step.kind=="cook":notice.show()
-        notice.add_theme_color_override("font_color",Color("a34c48"))
+        if step.kind in ["cook","sequence"]:notice.show()
+        notice.add_theme_color_override("font_color",Color("843f39") if step.kind=="sequence" else Color("a34c48"))
     elif not last_save_notice.is_empty():
         if notice.text==last_save_notice:notice.text=""
         last_save_notice=""
     if step.kind=="pack":_packing_note()
     if success and step.kind=="sequence" and not kept_letter:
+        notice.text=""
+        notice.hide()
         controller._refresh_task_caption()
     return success
 
@@ -3290,7 +3297,7 @@ func _submit()->void:
         error=controller.complete(expected_token,submitted,str(step.place))
     if not error.is_empty():
         if expected_token=="somewhere:0":_stop_draft_fade()
-        if step.kind=="cook":notice.show()
+        if step.kind in ["cook","sequence"]:notice.show()
         if State.DELIVERY_MILESTONES.has(expected_token) and error==controller.journey.last_error:
             notice.text=controller.host._tr("回执没存好，再试一次。","Couldn’t save the receipt. Try again.")
         else:

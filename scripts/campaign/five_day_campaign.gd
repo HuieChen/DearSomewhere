@@ -2761,6 +2761,8 @@ func show_mail_records(scroll_position:=0.0,reading_chat:=false,chat_position:=0
 
 func localized_error(message:String)->String:
     if message.is_empty():return ""
+    if message==journey.last_error and journey.current_step().get("kind")=="sequence":
+        return host._tr("没能保存，请再试一次。","Couldn’t save. Try again.")
     if message in ["按物件当前状态继续操作。","邮件还在邮局桌上。"] and journey.current_step().get("kind")=="sequence":
         return _task_summary()
     var statuses:Dictionary={
