@@ -173,23 +173,30 @@ func _landing(piece:RigidBody2D) -> Vector2:
 	for other in w._foods.get_children():
 		if other.is_queued_for_deletion() or not other.get_meta("enrolled",false) or other.has_meta("liquid_state"): continue
 		occupied.append(_pan_bounds(other))
-	var best := -INF
-	var landing := Vector2.INF
-	for x:float in [810.,765.,855.,785.,835.]:
-		var aim := Vector2(x,506)
-		var incoming := Rect2(aim+bounds.position,bounds.size)
-		if incoming.position.x<702 or incoming.end.x>918: continue
-		var clearance := INF
-		for box in occupied:
-			var gap := (box.get_center()-incoming.get_center()).abs()-(box.size+incoming.size)*.5
-			if gap.x<4 and gap.y<4:
-				clearance = -INF
-				break
-			clearance = minf(clearance,gap.max(Vector2.ZERO).length_squared())
-		if clearance>best:
-			best = clearance
-			landing = aim
-	return landing
+	# A long piece may block the centre at release height even when the
+	# pan is almost empty. Try a lane beside it, then lift just enough for
+	# the full incoming outline to clear it. Retain the guard at both rims.
+	var lanes := [810.0,765.0,855.0,785.0,835.0]
+	for lift: float in [0.0,8.0,16.0,24.0,32.0]:
+		var best := -INF
+		var landing := Vector2.INF
+		for x:float in lanes:
+			var aim := Vector2(x,506.0-lift)
+			var incoming := Rect2(aim+bounds.position,bounds.size)
+			if incoming.position.x<702 or incoming.end.x>918: continue
+			var clearance := INF
+			for box in occupied:
+				var gap := (box.get_center()-incoming.get_center()).abs()-(box.size+incoming.size)*.5
+				if gap.x<4 and gap.y<4:
+					clearance = -INF
+					break
+				clearance = minf(clearance,gap.max(Vector2.ZERO).length_squared())
+			if clearance>best:
+				best = clearance
+				landing = aim
+		if landing.is_finite(): return landing
+		if lift==0.0: lanes.append_array([704.0-bounds.position.x,916.0-bounds.end.x])
+	return Vector2.INF
 
 func _process(dt:float) -> void:
 	_settling = maxf(0,_settling-dt)

@@ -102,10 +102,11 @@ func _install_tools() -> void:
 	plate.size.y = 68
 	UI.apply_button_style(plate,false,true)
 	rack.name = "SpiceRack"
-	rack.position = Vector2(1173,161)
-	rack.columns = 5
+	# Keep all fourteen jars between the plating button and the heat dial.
+	rack.position = Vector2(1180,162)
+	rack.columns = 4
 	rack.add_theme_constant_override("h_separation",8)
-	rack.add_theme_constant_override("v_separation",8)
+	rack.add_theme_constant_override("v_separation",4)
 	rack.hide()
 	lens.add_child(rack)
 	for id:String in ["oil","salt","pepper","soy_sauce","sesame_oil","vinegar","sugar","cumin","ketchup","mayonnaise","mustard","chili_sauce","curry","honey"]:
@@ -341,7 +342,7 @@ func _spice_button(item:Dictionary) -> void:
 	var id := str(item.id)
 	var button := Button.new()
 	button.name = "Season_"+id
-	button.custom_minimum_size = Vector2(66,68)
+	button.custom_minimum_size = Vector2(90,90)
 	UI.apply_button_style(button)
 	button.tooltip_text = game.ingredient_label(id)
 	button.accessibility_name = button.tooltip_text
@@ -352,8 +353,8 @@ func _spice_button(item:Dictionary) -> void:
 	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	art.texture = Sprites.food(id)
-	art.size = Vector2(60,62)
-	art.position = Vector2(3,3)
+	art.size = Vector2(82,82)
+	art.position = Vector2(4,4)
 	art.pivot_offset = art.size*.5
 	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	button.add_child(art)
