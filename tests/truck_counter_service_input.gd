@@ -112,6 +112,26 @@ func swipe(view:Control,points:Array) -> void:
 		root.push_input(event,true)
 		await process_frame
 
+func board_swipe(view:Control,points:Array) -> void:
+	# Real pointer motion reaches the start before the button goes down.
+	# Keep this scoped to the knife regression; other tools own their gestures.
+	var hover:=InputEventMouseMotion.new()
+	hover.position=view.container.get_global_transform_with_canvas()*view.viewport.get_final_transform()*points[0]
+	hover.global_position=hover.position
+	root.push_input(hover,true)
+	await process_frame
+	await swipe(view,points)
+
+func put_down_knife(view:Control,p:Vector2) -> void:
+	for down:bool in [true,false]:
+		var event:=InputEventMouseButton.new()
+		event.button_index=MOUSE_BUTTON_RIGHT
+		event.pressed=down
+		event.position=view.container.get_global_transform_with_canvas()*view.viewport.get_final_transform()*p
+		event.global_position=event.position
+		root.push_input(event,true)
+		await process_frame
+
 func wait_stage(flow,stage:String,limit:=3.0) -> bool:
 	var until:=Time.get_ticks_msec()+roundi(limit*1000)
 	while flow.phase!=stage and Time.get_ticks_msec()<until: await process_frame
@@ -272,23 +292,24 @@ func visit(day:int,place:String,minute:int)->void:
 		var bare_count:int=board.faces.size()
 		var bare_sound:Dictionary=w.audio.last_cut_profile.duplicate(true)
 		await click_at(c,view)
-		await swipe(view,[c+Vector2(0,-191),c+Vector2(0,191)])
+		await board_swipe(view,[c+Vector2(0,-191),c+Vector2(0,191)])
 		await create_timer(.12).timeout
 		verify(board.faces.size()==bare_count and not board._armed and w.audio.last_cut_profile==bare_sound,"empty hands never slice or invent a knife")
 		await click_at(board.handle_point(),view)
 		verify(board._armed,"take actual knife handle before cutting")
-		await swipe(view,[c+Vector2(0,-180),c+Vector2(0,-30),c])
+		await board_swipe(view,[c+Vector2(0,-180),c+Vector2(0,-30),c])
 		await create_timer(.22).timeout
 		verify(board.faces.size()==(2 if day==5 else 1),"a short stroke does not cut")
 		food_mix.clear_buffer()
 		if day in [1,2] and "--press-board" in OS.get_cmdline_user_args():
 			await click_at(c,view)
-		elif day==4: await swipe(view,[c+Vector2(0,-191),c+Vector2(0,191)])
+		elif day==4: await board_swipe(view,[c+Vector2(0,-191),c+Vector2(0,191)])
 		elif day==2:
+			await put_down_knife(view,c)
 			var grip:Vector2=board.handle_point()
 			var target:Vector2=c-board._knife_pose().basis_xform(board.EDGE_CENTRE-board.GRIP)
-			await swipe(view,[grip,grip.lerp(target,.5),target])
-		else: await swipe(view,[c+Vector2(0,-191),c+Vector2(0,-76),c,c+Vector2(0,191)])
+			await board_swipe(view,[grip,grip.lerp(target,.5),target])
+		else: await board_swipe(view,[c+Vector2(0,-191),c+Vector2(0,-76),c,c+Vector2(0,191)])
 		n=2
 		await create_timer(.52).timeout
 		await snap("cut")
