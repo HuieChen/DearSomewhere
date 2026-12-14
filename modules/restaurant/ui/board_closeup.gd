@@ -271,6 +271,28 @@ func _press_cut(p: Vector2) -> void:
 			_split(body,line,axis,true)
 		return
 
+func _drop_edge_cut() -> void:
+	if not _armed or not _picked_up: return
+	var pose:=_knife_pose()
+	var a:Vector2=pose*EDGE_HEEL
+	var b:Vector2=pose*EDGE_TIP
+	var axis:Vector2=(b-a).normalized()
+	for record in faces.values():
+		var body:RigidBody2D=record.body
+		if not game.prep.available(body) or not game.world._board_cut_candidate(body):continue
+		# Only the finite, visible blade may press through this ingredient.
+		# Its midpoint need not land inside a small mushroom or narrow slice.
+		var chord:PackedVector2Array=game.world._knife_chord(body,unproject(a),unproject(b))
+		if chord.is_empty():continue
+		var touches:=false
+		for fraction:float in [.2,.4,.6,.8]:
+			var at:Vector2=project(game.world.to_local(chord[0].lerp(chord[1],fraction)))
+			if _art_hit(record,at):touches=true;break
+		if not touches:continue
+		_travel_angle=cut_angle(axis)
+		_split(body,chord,axis,true)
+		return
+
 func _try_cut(p: Vector2) -> void:
 	if not _armed or not _origin.is_finite() or not _stroke: return
 	var delta := p-_origin
@@ -326,11 +348,14 @@ func _food_hit(p:Vector2) -> bool:
 	for record in faces.values():
 		var body:RigidBody2D=record.body
 		if not game.prep.available(body) or not Geometry2D.is_point_in_polygon(p,record.outline):continue
-		var definition:Dictionary=body.get_meta("definition",{})
-		var at:Vector2=record.art.transform.affine_inverse()*p
-		if body.get_meta("cut",false):at=(at-record.art.art_offset)/Sprites.displayed_scale(definition)
-		if Sprites.alpha_at(Sprites.art_id(definition),at)>.35:return true
+		if _art_hit(record,p):return true
 	return false
+
+func _art_hit(record:Dictionary,p:Vector2) -> bool:
+	var definition:Dictionary=record.body.get_meta("definition",{})
+	var at:Vector2=record.art.transform.affine_inverse()*p
+	if record.body.get_meta("cut",false):at=(at-record.art.art_offset)/Sprites.displayed_scale(definition)
+	return Sprites.alpha_at(Sprites.art_id(definition),at)>.35
 
 func _pick_knife(p:Vector2) -> void:
 	var grip := handle_point()
@@ -415,7 +440,7 @@ func _gui_input(event: InputEvent) -> void:
 				var edge := _grip_motion(event.position)
 				if _origin.is_finite(): _try_cut(edge)
 				# Dropping the edge onto the food is the second physical cutting path.
-				if _picked_up and BOARD_AREA.has_point(edge): _press_cut(edge)
+				if _picked_up: _drop_edge_cut()
 			elif _origin.is_finite():
 				_try_cut(event.position)
 				if _stroke and event.position.distance_to(_origin)<5: _press_cut(event.position)

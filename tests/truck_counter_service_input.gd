@@ -122,6 +122,37 @@ func board_swipe(view:Control,points:Array) -> void:
 	await process_frame
 	await swipe(view,points)
 
+func drag_parked_knife(view:Control,board:Control,center:Vector2) -> void:
+	var to_window:Transform2D=view.container.get_global_transform_with_canvas()*view.viewport.get_final_transform()
+	var grip:Vector2=board.handle_point()
+	var hover:=InputEventMouseMotion.new()
+	hover.position=to_window*grip
+	hover.global_position=hover.position
+	root.push_input(hover,true)
+	await process_frame
+	var press:=InputEventMouseButton.new()
+	press.button_index=MOUSE_BUTTON_LEFT
+	press.pressed=true
+	press.button_mask=MOUSE_BUTTON_MASK_LEFT
+	press.position=to_window*grip
+	press.global_position=press.position
+	root.push_input(press,true)
+	await process_frame
+	# Measure the picked-up knife. Its edge is no longer where it was at rest.
+	var target:Vector2=center-board._knife_pose().basis_xform(board.EDGE_CENTRE-board.GRIP)
+	var move:=InputEventMouseMotion.new()
+	move.button_mask=MOUSE_BUTTON_MASK_LEFT
+	move.position=to_window*grip.lerp(target,.5)
+	move.global_position=move.position
+	root.push_input(move,true)
+	await process_frame
+	var release:=InputEventMouseButton.new()
+	release.button_index=MOUSE_BUTTON_LEFT
+	release.position=to_window*target
+	release.global_position=release.position
+	root.push_input(release,true)
+	await process_frame
+
 func put_down_knife(view:Control,p:Vector2) -> void:
 	for down:bool in [true,false]:
 		var event:=InputEventMouseButton.new()
@@ -306,9 +337,7 @@ func visit(day:int,place:String,minute:int)->void:
 		elif day==4: await board_swipe(view,[c+Vector2(0,-191),c+Vector2(0,191)])
 		elif day==2:
 			await put_down_knife(view,c)
-			var grip:Vector2=board.handle_point()
-			var target:Vector2=c-board._knife_pose().basis_xform(board.EDGE_CENTRE-board.GRIP)
-			await board_swipe(view,[grip,grip.lerp(target,.5),target])
+			await drag_parked_knife(view,board,c)
 		else: await board_swipe(view,[c+Vector2(0,-191),c+Vector2(0,-76),c,c+Vector2(0,191)])
 		n=2
 		await create_timer(.52).timeout

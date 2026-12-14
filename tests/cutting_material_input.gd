@@ -218,7 +218,56 @@ func run()->void:
         if id=="mushroom":
             board.leave();await create_timer(.24).timeout;await snap("mushroom-normal-view")
             board.enter();await create_timer(.24).timeout
+    await blade_end_contact(view,board)
     await finish()
+
+func blade_end_contact(view:Control,board:Control)->void:
+    for body in game.world._foods.get_children():body.queue_free()
+    await process_frame;await process_frame
+    board.stop_gesture()
+    check(game.world.spawn_ingredient(game._definition("mushroom")),"finite blade mushroom checkpoint")
+    game.prep.place_held()
+    await create_timer(.6).timeout
+    if not check_and_one(board):return
+    var body:RigidBody2D=board.faces.values()[0].body
+    var center:Vector2=board.project(body.position)
+    var grip:Vector2=board.handle_point()
+    mouse(view,grip,true);await process_frame
+    var pose:Transform2D=board._knife_pose()
+    var axis:Vector2=(pose*board.EDGE_TIP-pose*board.EDGE_HEEL).normalized()
+    var half:float=(pose*board.EDGE_TIP).distance_to(pose*board.EDGE_HEEL)*.5
+    var best:PackedVector2Array=PackedVector2Array()
+    var widest:=0.0
+    for y in range(-160,161,8):
+        var p:Vector2=center+Vector2(0,y)
+        var chord:PackedVector2Array=game.world._knife_chord(body,board.unproject(p-axis*800),board.unproject(p+axis*800))
+        if chord.is_empty():continue
+        var a:Vector2=board.project(game.world.to_local(chord[0]))
+        var b:Vector2=board.project(game.world.to_local(chord[1]))
+        var span:=a.distance_to(b)
+        if span>widest and span<half-22 and board._food_hit((a+b)*.5):
+            widest=span;best=PackedVector2Array([a,b])
+    check(not best.is_empty(),"visible food fits near the finite blade end")
+    if best.is_empty():return
+    var contact:Vector2=best[1]+axis*10
+    check(not board._food_hit(contact),"blade midpoint is outside visible food in regression")
+    var target:Vector2=contact-pose.basis_xform(board.EDGE_CENTRE-board.GRIP)
+    mouse(view,target,false)
+    await create_timer(.45).timeout
+    check(board.faces.size()==2,"full finite edge cuts when only its end crosses food")
+    var rest:=InputEventMouseButton.new()
+    rest.button_index=MOUSE_BUTTON_RIGHT;rest.pressed=true
+    rest.position=view.container.get_global_transform_with_canvas()*view.viewport.get_final_transform()*center
+    rest.global_position=rest.position;root.push_input(rest,true)
+    await process_frame
+    rest=rest.duplicate();rest.pressed=false;root.push_input(rest,true)
+    await create_timer(1.8).timeout
+    await snap("mushroom-blade-end-section")
+
+func check_and_one(board:Control)->bool:
+    var one:bool=board.faces.size()==1
+    check(one,"finite blade starts from one whole ingredient")
+    return one
 
 func finish()->void:
     if finishing:return
