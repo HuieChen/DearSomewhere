@@ -56,7 +56,7 @@ func snap(name:String)->void:
     check(root.get_texture().get_image().save_png(out+"/"+name+".png")==OK,"screenshot "+name)
 
 func run()->void:
-    root.mode=Window.MODE_WINDOWED;root.size=Vector2i(1280,720)
+    root.mode=Window.MODE_WINDOWED;root.size=Vector2i(960,540) if english and not native else Vector2i(1280,720)
     root.content_scale_size=Vector2i(1600,900)
     root.content_scale_mode=Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
     root.position=Vector2i(30,40) if native else Vector2i(-9800,-9800);root.unfocusable=false
@@ -139,6 +139,12 @@ func run()->void:
         await create_timer(.12).timeout
         check(board.faces.size()==1 and not board._armed and game.world.audio.last_cut_profile==before,"empty hand cannot cut "+id)
         var grip:Vector2=board.handle_point()
+        if id=="mushroom":
+            var parked:Transform2D=board._knife_pose()
+            check((parked*board.EDGE_HEEL).distance_to(parked*board.EDGE_TIP)>305,"longer kitchen blade")
+            check(grip.distance_to(Vector2(1448.46,597))<.2 and board._handle_hit(grip),"fixed grip")
+            check(not board._handle_hit(parked*board.EDGE_TIP),"tip cannot pick up the knife")
+            await snap("knife-rest")
         mouse(view,grip,true);await process_frame;mouse(view,grip,false)
         await create_timer(.12).timeout
         check(board._armed,"take handle persists after release "+id)

@@ -80,21 +80,29 @@ func drag_from_towel() -> void:
 	await create_timer(.11).timeout
 	pointer(first,"down")
 	var min_gap := INF
+	var tail_gap := INF
 	for i in 9:
 		await RenderingServer.frame_post_draw
-		var held:Transform2D=lens.Turner.turner_projection(lens._carry_angle,lens._carry_pitch,lens._carry_roll,lens.CAMERA_ELEVATION,lens.TOOL_SCALE)
+		var held=lens._carry_pose()
+		for v:Vector2 in held._ring(230,17.5): tail_gap=minf(tail_gap,lens.PAN_ACTIONS_AT.x-v.x)
 		for corner in [Vector2(-40,31.5),Vector2(-40,-31.5)]:
-			var y:float=(lens._painted_head+held*corner).y
+			var y:float=held.face(corner).y
 			min_gap=minf(min_gap,y-lens.back.get_rect().end.y)
 	check(min_gap>4.0,"raised tip clears back throughout lift")
 	samples["clearance"]=min_gap
+	samples["tail_clearance"]=tail_gap
+	check(tail_gap>4.0,"raised grip clears oil controls throughout lift")
 	await snap("01-pickup")
 	check(lens._lifting and lens._painted_head.distance_to(lens.PARK)<30,"far grip stays over towel on pickup")
+	var raised = lens._carry_pose()
+	check(raised.end_height()>310.0,"grip stands off the towel before dragging")
+	check(raised.face(lens._from_grip).distance_to(first)<3.0,"hovered grip remains in hand")
+	samples["pickup_error"] = raised.face(lens._from_grip).distance_to(first)
 	var prev:Vector2 = lens._painted_head
 	var backwards := 0.0
 	var prev_min := 9999.0
 	var trace:Array = []
-	var approach := Vector2(center.x-lens.RIM+lens.HEAD_HALF.length()-2.0,center.y)
+	var approach := Vector2(center.x-lens.LIP_RANGE-2.0,center.y)
 	for i in range(1,25):
 		var cursor := first.lerp(approach,i/24.0)
 		pointer(cursor,"drag")
