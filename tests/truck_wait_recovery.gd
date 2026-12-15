@@ -22,6 +22,11 @@ func wait_for_replacement(view: Control) -> bool:
 	verify(label.is_visible_in_tree() and "2/3" in label.text and ":" not in label.text,"position instead of time of day")
 	verify(session.customer_wait > 0 and session.customer_wait <= expected_wait,"customer owns wait")
 	if not await repeat_cut(view): return false
+	# Esc cancels the held tool before opening the pause menu.
+	if not verify(game.board_closeup._armed,"knife still held after the second cut"): return false
+	key(KEY_ESCAPE)
+	await process_frame
+	if not verify(not game.board_closeup._armed and not game.modal.visible and game.board_closeup.visible,"first escape puts the knife down and stays at the board"): return false
 	key(KEY_ESCAPE)
 	await create_timer(.18).timeout
 	if not verify(game._modal_kind == "pause","pause a timed order"): return false
@@ -51,11 +56,23 @@ func repeat_cut(view: Control) -> bool:
 	var board = view.kitchen.board_closeup
 	if not verify(board.faces.size() == 1,"one tomato on the board"): return false
 	var food: RigidBody2D = board.faces.values()[0].body
-	var centre: Vector2 = board.project(food.position)
+	var centre: Vector2 = board.project(food.position,food)
 	var mass := food.mass
-	await click_at(board.REST,view)
+	var to_window: Transform2D = view.container.get_global_transform_with_canvas()*view.viewport.get_final_transform()
+	var press := InputEventMouseButton.new()
+	press.position = to_window*board.handle_point()
+	press.global_position = press.position
+	press.button_index = MOUSE_BUTTON_LEFT
+	press.button_mask = MOUSE_BUTTON_MASK_LEFT
+	press.pressed = true
+	root.push_input(press,true)
+	await process_frame
+	if not verify(board._armed and board.faces.size()==1,"take the handle without slicing the tomato"): return false
+	# The hand now holds the grip. Place the blade midpoint over the tomato.
+	var target: Vector2 = centre - board._knife_pose().basis_xform(board.EDGE_CENTRE - board.GRIP)
 	var move := InputEventMouseMotion.new()
-	move.position = view.container.get_global_transform_with_canvas()*view.viewport.get_final_transform()*centre
+	move.position = to_window*target
+	move.button_mask = MOUSE_BUTTON_MASK_LEFT
 	move.global_position = move.position
 	root.push_input(move,true)
 	await create_timer(.42).timeout
@@ -64,12 +81,16 @@ func repeat_cut(view: Control) -> bool:
 	verify((pose*board.EDGE_TIP).x < (pose*board.EDGE_HEEL).x and (pose*Vector2(118,42)).y<edge.y-20,"blade edge down, handle right")
 	verify(edge.distance_to(centre)<8,"knife follows the selected point")
 	await snap("knife-over-tomato")
-	await click_at(centre,view)
+	var release := InputEventMouseButton.new()
+	release.button_index = MOUSE_BUTTON_LEFT
+	release.position = move.position
+	release.global_position = release.position
+	root.push_input(release,true)
 	await create_timer(.52).timeout
 	if not verify(board.faces.size()==2,"press to split a tomato"):return false
 	await snap("first-cut")
 	var half: RigidBody2D = board.faces.values()[0].body
-	await click_at(board.project(half.position),view)
+	await click_at(board.project(half.position,half),view)
 	await create_timer(.52).timeout
 	if not verify(board.faces.size()==3,"tap the half again"):return false
 	await snap("second-cut")
