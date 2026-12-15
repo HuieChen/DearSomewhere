@@ -566,7 +566,7 @@ func open_shelf() -> void:
 		Paper.place(tag,sleeve,Rect2(9,side+20,side-4,38))
 		sleeve.mouse_entered.connect(sleeve.set_raised.bind(true))
 		sleeve.pressed.connect(_listen_to_record.bind(record))
-		var revise:=button(t("换封面","Change cover"),edit_sleeve.bind(record))
+		var revise:=button(t("改名或换封面","Edit title or cover"),edit_sleeve.bind(record))
 		revise.name="ReviseSleeve"
 		revise.custom_minimum_size=Vector2(230,48)
 		revise.size_flags_horizontal=SIZE_SHRINK_CENTER

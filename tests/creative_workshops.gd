@@ -542,7 +542,12 @@ func _exercise_records(journey:RefCounted)->void:
 	await studio.begin_press()
 	if not check(is_instance_valid(studio.press),"mix is loaded onto the original pressing table"):finish();return
 	var press=studio.press
-	press.title_input.text="Harbour";press.artist_input.text="Anne"
+	check(press.title_input.text.is_empty(),"naming starts with a clean label")
+	await click_at(press.next_button.get_global_rect().get_center())
+	check(press.step==0 and press.title_input.has_focus(),"a name is required before printing")
+	await click_at(press.title_input.get_global_rect().get_center())
+	press.title_input.insert_text_at_caret("Harbour")
+	press.artist_input.text="Anne"
 	await press.advance()
 	await wait_for(.3)
 	if use_camera:
@@ -624,6 +629,7 @@ func _exercise_records(journey:RefCounted)->void:
 			if not check(change!=null,"day %d can revise a saved jacket"%day):finish();return
 			await click_at(change.get_global_rect().get_center())
 			if not check(is_instance_valid(shared.press) and shared.press.step==1,"day %d opens the proof"%day):finish();return
+			check(shared.press.picker.title_line.text=="Harbour","day %d restores the name on the sleeve"%day)
 			if use_camera:
 				check(shared.press.cover_source=="photo" and shared.press.source_photo_id==photo_path.get_file() and shared.press.pending_photo!=null,"day %d restores the exposure before editing"%day)
 			await click_at(shared.press.picker._tiles[0].get_global_rect().get_center())

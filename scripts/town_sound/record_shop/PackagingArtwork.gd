@@ -70,7 +70,7 @@ static func label(c: CanvasItem, center: Vector2, radius:=36.0) -> void:
 	c.draw_circle(center,radius,Color("bc6e70"))
 	c.draw_arc(center,radius-3,0,TAU,96,Color("ebc7ac"),.8,true)
 	var record: Dictionary=c.get_meta("album_record",{})
-	var title:=fitted(c,str(record.get("title","SOLMERE")),9,58)
+	var title:=fitted(c,str(record.get("title","")),9,58)
 	var by:=fitted(c,str(record.get("artist","FIELD RECORDINGS")),7,52)
 	var font: Font=c.get_theme_default_font()
 	words(c,center+Vector2(-font.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,9).x*.5,-13),title,9,Color("fff3dd"))
@@ -186,9 +186,18 @@ static func paint(c: Control) -> void:
 		c.draw_texture_rect_region(UI.NOTEBOOK_PAPER,note,grain,Color("fff6e5"))
 		c.draw_texture_rect(preload("res://scripts/ui/paper_fibre.gd").MASK,note,false,Color(1,1,1,.10))
 		c.draw_colored_polygon(PackedVector2Array([Vector2(390,358),Vector2(593,356),Vector2(596,384),Vector2(388,382)]),Color("c6b77f",.75))
-		words(c,Vector2(170,420),c.room.studio.t("留给这段声音的话","A note for this recording"),26)
+		words(c,Vector2(170,420),c.room.studio.t("给唱片起个名字","Name your record"),29)
+		if c.missing_title:
+			words(c,Vector2(546,706),c.room.studio.t("先写下唱片名","Enter a title first"),21,Color("8b4136"))
+		# Preview the actual centre label while the player writes.
+		c.draw_set_transform(Vector2(1192,554),0,Vector2(2.17,2.17))
+		disc(c,Vector2.ZERO)
+		c.draw_set_transform(Vector2.ZERO)
 		return
-	if c.step==1:return
+	if c.step==1:
+		if c.missing_title:
+			words(c,Vector2(174,856),c.room.studio.t("先写下唱片名","Enter a title first"),21,Color("8b4136"))
+		return
 	if c.step==10:
 		_file(c)
 		return
