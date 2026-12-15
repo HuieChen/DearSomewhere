@@ -1655,6 +1655,7 @@ func _present_letter(current:Dictionary,other_person:String="")->void:
             var words := _referral_words(presented_token,person)
             var reply := {"speaker":person,"ambient":true,"referral_token":presented_token,
                 "turns":[{"speaker":person,"zh":words[0],"en":words[1]}]}
+            RoundReplies.connect_clues(reply,journey)
             _start_conversation(reply)
         elif presented_token=="blank:1":
             var error:=complete(presented_token,{"choice":"chen"},"bus_stop")

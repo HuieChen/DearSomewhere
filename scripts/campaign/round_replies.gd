@@ -90,6 +90,58 @@ static func adapt(step:Dictionary,token:String,journey)->void:
                     else:
                         _words(line,"嗯。她听完说，这一段，海也得署名。","Mm. She listened back and said the sea deserved a credit on this one.")
 
+# Optional second question. The first witness has to have finished speaking.
+# The envelope still carries exactly the original direction, in either order.
+const SECOND_QUESTIONS:={
+    "offer:1":{
+        "咸鱼":["Maya","鸭子也在车上？","Any ducks on it?",
+            "Maya 说她爱画小鸭子。那辆车上也有吗？","Maya saw her draw ducklings. Any on the truck?",
+            "有，坐我那把椅子上。倒是我，站在外头排队。","One in my chair. She drew me outside, waiting in line."],
+        "Maya":["咸鱼","她还画过餐车？","And the truck?",
+            "咸鱼说，她给餐车画了四个轮子。","Xianyu said she put four wheels on the food truck.",
+            "画过。那张小票太窄，车头画在正面，车尾在背面。","Yes. The receipt was so narrow she put the cab on one side and the back of the truck on the other."]},
+    "cat_letter:1":{
+        "冥冥":["咸鱼","两只碗挨着吗？","Side by side?",
+            "咸鱼说两家门口都摆着碗。挨着放的？","Xianyu saw two bowls. Are they side by side?",
+            "隔了一级台阶。上头那只缺个口，孩子拿贝壳补的。","A step apart. One of the kids patched a chip in the top one with a shell."],
+        "咸鱼":["冥冥","谁给你开门？","Who lets you in?",
+            "冥冥说那几个孩子认得每只猫。你去送饭，谁给你开门？","Mingming says the kids know every cat. Who lets you in at lunchtime?",
+            "个子最小的那个。开一条缝，先伸两只手出来拦。","The littlest one. Opens the door a crack and sticks both arms out to block the gap."]},
+    "old_quarrel:1":{
+        "Xanni":["Maya","擦了两回？","Twice?",
+            "Maya 那张节目单上，铅笔字擦了两回。","Maya’s copy was rubbed out twice.",
+            "第二回是我。把她的名字擦掉了，才想起来，错的是我那一行。","The second time was me. I rubbed her name out, then realised it was my line that was wrong."],
+        "Maya":["Xanni","谁先换的？","Who went first?",
+            "Xanni 说，她们到现在还在争谁先提的。","Xanni says they still argue over whose idea it was.",
+            "我只记得开场报幕的时候，两个人一起走上去了。","All I remember is the announcer calling the first name. They both walked out."]},
+    "music_home:2":{
+        "咸鱼":["cici","面包袋呢？","The bread bag?",
+            "cici 说 Siri 听见怪兽叫，把面包袋都扔了。袋子呢？","Cici said Siri dropped the bread bag at the first roar. Where did it go?",
+            "我捡的。里头就半块面包，还夹着一张写了“明早”的纸。","I picked it up. Half a roll left, with a little note tucked inside. “Breakfast.”"],
+        "cici":["咸鱼","隔多远听见的？","How far did it carry?",
+            "咸鱼在餐车都听见 Siri 学怪兽了。","Xianyu heard Siri’s roar all the way over at the truck.",
+            "那我得去问问隔壁。刚刚有人来借梯子，说屋顶上有东西。","I’d better go next door. They just borrowed a ladder to see what was on the roof."]}
+}
+
+static func connect_clues(reply:Dictionary,journey)->void:
+    var token:String=reply.referral_token
+    var person:String=reply.speaker
+    var pair:Array=SECOND_QUESTIONS.get(token,{}).get(person,[])
+    if token=="anonymous:3" and person=="cici":
+        var receipts:Dictionary=journey.state.events.anonymous.choices
+        if not receipts.get("2",{}).get("heard",false) or not receipts.get("0",{}).has("first"):return
+        pair=["","蓝布怎么收？","How does she pack up?",
+            "咸鱼说，她把牌裹进蓝布里，一张都不会落下。","Xianyu said she wraps every card in that cloth.",
+            "四个角对着打结。上回她教我包饭盒，我到中午也没解开。","She knots the opposite corners. She showed me how to wrap my lunch. Come noon, I couldn’t get it open."]
+    else:
+        if pair.is_empty():return
+        var heard:Array=journey.work(token.get_slice(":",0)).get("heard_referrals",[])
+        if pair[0] not in heard or person in heard:return
+    reply.optional_question=[pair[1],pair[2]]
+    reply.turns[0].round_line=true
+    reply.turns.append({"speaker":"Anne","asked_line":true,"zh":pair[3],"en":pair[4]})
+    reply.turns.append({"speaker":person,"asked_line":true,"zh":pair[5],"en":pair[6]})
+
 # Closed loops, one per witness. Only a completed handoff AND a conversation
 # with this particular neighbour can unlock their answer. Keys name the first
 # inquiry, not the later step where somebody finally takes the letter.

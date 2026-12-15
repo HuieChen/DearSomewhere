@@ -101,6 +101,38 @@ func read_through()->void:
         await settle(.15)
     await settle(.55)
 
+func crossed_clues()->void:
+    var j=host.campaign.journey
+    for token:String in Stories.SECOND_QUESTIONS:
+        for speaker:String in Stories.SECOND_QUESTIONS[token]:
+            j.new_journey()
+            var id:=token.get_slice(":",0)
+            var index:=token.get_slice(":",1)
+            stage(id,int(index))
+            var pair:Array=Stories.SECOND_QUESTIONS[token][speaker]
+            var work:={"asked":pair[0],"hypothesis":pair[0]}
+            j.state.events[id].work[index]=work
+            var reply:={"referral_token":token,"speaker":speaker,"turns":[{"zh":"原话","en":"Original"}]}
+            Stories.connect_clues(reply,j)
+            verify(not reply.has("optional_question"),"guess stays private "+token)
+            work.heard_referrals=["Theo"]
+            Stories.connect_clues(reply,j)
+            verify(not reply.has("optional_question"),"unrelated neighbour "+token)
+            work.heard_referrals.append(pair[0])
+            Stories.connect_clues(reply,j)
+            verify(reply.get("optional_question",[])==[pair[1],pair[2]],"question follows source "+speaker+token)
+            if verify(reply.turns.size()==3 and reply.turns[0].zh=="原话","first directions intact "+token):
+                verify(reply.turns[1].speaker=="Anne" and reply.turns[2].speaker==speaker and not reply.turns[2].en.is_empty(),"answered by second resident "+speaker)
+    j.new_journey()
+    stage("anonymous",3)
+    var cici:={"referral_token":"anonymous:3","speaker":"cici","turns":[{}]}
+    j.state.events.anonymous.choices={"0":{"first":2}}
+    Stories.connect_clues(cici,j)
+    verify(not cici.has("optional_question"),"sorting is not a meal delivery")
+    j.state.events.anonymous.choices["2"]={"heard":true}
+    Stories.connect_clues(cici,j)
+    verify(cici.turns.size()==3,"blue cloth after visiting the cook")
+
 func ask_maya()->void:
     var c=host.campaign
     var j=c.journey
@@ -110,11 +142,24 @@ func ask_maya()->void:
     j.state.minute=720
     host._shop_room("bookstore")
     await wait_ready()
+    if not verify(j.remember("offer","heard_referrals",["咸鱼"]),"first witness checkpoint"):return
     if not await click("ShopConversation"):return
     await settle(.55)
     if node("PresentEnvelope"):await click("PresentEnvelope")
     if not await click("OfferToResident"):return
     await settle(.55)
+    for page in 8:
+        if node("AskResident") and node("AskResident").visible:break
+        await key(KEY_SPACE)
+        await settle(.15)
+    if not verify(node("AskResident") and node("AskResident").visible,"second witness can answer"):return
+    await shot("second")
+    if not await click("AskResident"):return
+    await settle(.5)
+    if not verify(j.token()=="offer:1" and "Maya" not in j.work("offer").heard_referrals,"asking has no side effect"):return
+    await key(KEY_SPACE)
+    await settle(.35)
+    await shot("receipt")
     await read_through()
     if not verify("Maya" in j.work("offer").get("heard_referrals",[]),"actually asked Maya"):return
     verify("试笔纸" in str(j.current_step().turns),"Anne can recall the pen tester")
@@ -205,6 +250,7 @@ func run()->void:
     host.sound.set_muted("--mute" in OS.get_cmdline_user_args())
     branches()
     unsigned_rounds()
+    crossed_clues()
     await ask_maya()
     await quiet_visits()
     host._close()
