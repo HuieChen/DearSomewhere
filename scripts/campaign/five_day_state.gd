@@ -617,15 +617,25 @@ static func _packing_end_contact(a: Rect2i, b: Rect2i) -> bool:
     return (a.end.y == b.position.y or b.end.y == a.position.y) and maxi(a.position.x, b.position.x) < mini(a.end.x, b.end.x)
 
 static func gift_test(step: Dictionary, positions: Dictionary) -> String:
-    var layout: Dictionary = {}
+    # Posting still requires every item, even when a partial trial felt firm.
     for item: Dictionary in step.items:
         var position: Array = positions.get(item.id, [])
-        if position.size() != 3 or int(position[0]) < 0:
-            return "unpacked"
-        layout[item.id] = packing_rect(item, position)
+        if position.size()!=3 or int(position[0])<0:return "unpacked"
+    return gift_support(step,positions)
+
+static func gift_support(step: Dictionary, positions: Dictionary) -> String:
+    var layout: Dictionary = {}
+    var needs_knot:=false
+    for item: Dictionary in step.items:
+        if item.id=="knot":needs_knot=true
+        var position: Array = positions.get(item.id, [])
+        if position.size()==3 and int(position[0])>=0:
+            layout[item.id]=packing_rect(item,position)
+    if not layout.has("frame"):return "unpacked"
     var frame: Rect2i = layout.frame
-    if _packing_side_contact(frame, layout.bone) or _packing_end_contact(frame, layout.bone):
+    if layout.has("bone") and (_packing_side_contact(frame, layout.bone) or _packing_end_contact(frame, layout.bone)):
         return "scrape"
+    if not layout.has("toy"):return "slide"
     var ball_at_side := _packing_side_contact(frame, layout.toy)
     var ball_at_end := _packing_end_contact(frame, layout.toy)
     if not ball_at_side and not ball_at_end:
@@ -636,7 +646,7 @@ static func gift_test(step: Dictionary, positions: Dictionary) -> String:
         return "pivot"
     # A soft knot stops the ball from rolling. The piece must share an
     # edge, since touching only a corner leaves space for it to move.
-    if layout.has("knot") and not (_packing_side_contact(layout.toy,layout.knot) or _packing_end_contact(layout.toy,layout.knot)):
+    if needs_knot and (not layout.has("knot") or not (_packing_side_contact(layout.toy,layout.knot) or _packing_end_contact(layout.toy,layout.knot))):
         return "roll"
     return ""
 

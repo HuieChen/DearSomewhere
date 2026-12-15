@@ -4,13 +4,12 @@ extends Control
 const UI=preload("res://scripts/ui/paper_ui.gd")
 const Leaf=preload("res://scripts/puzzles/leaf.gd")
 const CASES={
-    "offer:0":["A2","repair","补好破角","Mend the corner","信封右下角画着一支铅笔。","There’s a pencil in the bottom right corner of the envelope."],
-    "food_application:0":["S1","comic","薯条大盗","The Fry Thieves","海鸥和小浣熊分了最后一根薯条。","The gull and the raccoon shared the last fry."],
+    "offer:0":["A2","repair","补好破角","Mend the corner","红色广告单的右下角印着一支铅笔。","A pencil is printed in the bottom right corner of the red flyer."],
     "cici_forward:0":["H1","register","查转递簿","Route register","孔纸上的四个字母对应转递登记 47。","The four windows match forwarding record 47."],
     "maya_fracture:0":["R1","archive","找演出节目单","Find the programme","票根和节目单都指向周四晚场。","The stub and the programme agree on Thursday’s late show."],
-    "maya_truth:1":["G1","album","相册夹页","Album insert","书店的合照与 Maya 的访谈原稿收在一起。","The bookshop photograph was filed with Maya’s interview draft."]
 }
 var paper:Control
+var note_paper:Control
 var leaf:Leaf
 var heading:Label
 var detail:Label
@@ -26,9 +25,7 @@ var idle:Timer
 const SCENES={
     "repair":preload("res://scripts/puzzles/repair.gd"),
     "register":preload("res://scripts/puzzles/register.gd"),
-    "album":preload("res://scripts/puzzles/album.gd"),
     "archive":preload("res://scripts/puzzles/archive.gd"),
-    "comic":preload("res://scripts/puzzles/comic.gd")
 }
 
 static func finding(token:String,answer:Dictionary,en:bool)->String:
@@ -38,17 +35,14 @@ static func finding(token:String,answer:Dictionary,en:bool)->String:
 static func attach(owner_paper)->Button:
     var token:String=owner_paper.expected_token
     if not CASES.has(token) or owner_paper.kept_letter:return null
-    if token=="maya_truth:1" and not owner_paper.controller.journey.state.evidence.has("maya_photo"):return null
     var info:Array=CASES[token]
     var a:Dictionary=owner_paper.answer
     if token=="cici_forward:0" and a.get("exterior_restored",false):return null
-    if token=="food_application:0" and (not owner_paper.controller.journey.may_extract(token) or not (a.get("extracted",false) or not a.get("seen",[]).is_empty()) or owner_paper.manuscript_page>=0):return null
     var label:String=owner_paper._tr(info[2],info[3])
     if a.get("case_verified",false):
         label=owner_paper._tr("重看 · ","Revisit · ")+label
     elif not a.get("leaf",{}).is_empty():label=owner_paper._tr("继续 · ","Resume · ")+label
-    # Attach the album tab to the free margin above both manuscript layouts.
-    var pin:=Vector2(298,73) if info[0]=="G1" else Vector2(80,115)
+    var pin:=Vector2(80,115)
     var tab:=UI.paper_action(owner_paper.surface,label,Rect2(pin-owner_paper.surface.position,Vector2(315,64)),func():
         if owner_paper.locked or is_instance_valid(owner_paper.case_page):return
         var view=load("res://scripts/puzzles/folio.gd").new()
@@ -66,9 +60,17 @@ func open_leaf(parent_paper,info:Array)->void:
     paper.surface.process_mode=Node.PROCESS_MODE_DISABLED
     paper.surface.hide()
     mouse_filter=MOUSE_FILTER_STOP
-    var back:=UI.paper_leaf(self,Rect2(59,30,1482,837),Color("f4e5c9"))
-    back.name="WorkPaper"
-    heading=UI.paper_heading(self,"",Rect2(108,54,1090,60),30)
+    var on_counter:bool=item[0] in ["H1","A2"]
+    if on_counter:
+        # The actual postal counter is already under the inspection. Leave the
+        # wood visible between the book, return and index, as on the next page.
+        UI.paper_leaf(self,Rect2(105,45,343,67))
+        note_paper=UI.paper_leaf(self,Rect2(104,739,880,85))
+    else:
+        var back:=UI.paper_leaf(self,Rect2(59,30,1482,837),Color("f4e5c9"))
+        back.name="WorkPaper"
+    heading=UI.paper_heading(self,"",Rect2(126,48,310,60) if on_counter else Rect2(108,54,1090,60),28 if on_counter else 30)
+    if on_counter:heading.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
     exit_tab=UI.tool_close(self,Vector2(1430,50),put_back)
     exit_tab.name="CloseFolio"
     zoom=UI.paper_action(self,"",Rect2(1220,54,183,56),func():
@@ -90,6 +92,10 @@ func open_leaf(parent_paper,info:Array)->void:
     undo=UI.ink_action(self,"",Rect2(1004,757,131,57),leaf.undo_one)
     reset=UI.ink_action(self,"",Rect2(1148,757,133,57),leaf.reset_leaf)
     guide=UI.paper_action(self,"",Rect2(1294,757,198,57),leaf.help_next,true)
+    if on_counter:
+        detail.position.x+=17
+        detail.size.x-=34
+        for action in [undo,reset]:UI.apply_button_style(action)
     guide.pivot_offset=guide.size*.5
     guide.rotation=-.016
     undo.name="UndoMove"
@@ -106,7 +112,7 @@ func open_leaf(parent_paper,info:Array)->void:
     leaf.changed.connect(refresh)
     get_window().focus_exited.connect(func():panning=false)
     leaf.finished.connect(filed)
-    var filed_already:bool=paper.answer.get("case_verified",false) and item[0]!="S1"
+    var filed_already:bool=paper.answer.get("case_verified",false)
     if filed_already:leaf._result=finding(paper.expected_token,paper.answer,leaf.english)
     localize()
     if filed_already:filed()
@@ -132,6 +138,7 @@ func play(cue:String)->void:
 
 func refresh()->void:
     detail.text=leaf.message()
+    if is_instance_valid(note_paper):note_paper.visible=not detail.text.is_empty()
     detail.add_theme_font_size_override("font_size",21 if detail.text.length()>(115 if leaf.english else 62) else 24)
     guide.text=paper._tr("帮我一步","Help me") if leaf._stage>=3 else paper._tr("提示","Hint")+("  %d/3"%leaf._stage if leaf._stage else "")
     undo.disabled=leaf._past.is_empty()
@@ -143,7 +150,7 @@ func checkpoint(data:Dictionary,complete:bool)->bool:
     if paper.controller.journey.token()!=paper.expected_token:return false
     var old:Dictionary=paper.answer.duplicate(true)
     # A replay may alter the artwork without losing the original evidence.
-    if old.get("case_verified",false) and item[0]!="S1" and not complete:return true
+    if old.get("case_verified",false) and not complete:return true
     if leaf.assisting:paper.answer.case_assisted=true
     paper.answer.leaf=data
     if complete:
@@ -164,9 +171,7 @@ func filed()->void:
 
 func _done_label()->String:
     match item[0]:
-        "S1":return paper._tr("合上漫画","Close comic")
         "R1":return paper._tr("收好节目单","Keep programme")
-        "G1":return paper._tr("对照刊印本","Compare in print")
         "H1":return paper._tr("核对迁出日期","Check move date")
     return paper._tr("放回原件","Put back")
 

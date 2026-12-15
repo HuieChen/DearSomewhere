@@ -9,6 +9,8 @@ const Visual = preload("res://scripts/town_sound/visual/VisualCanvas.gd")
 const Words = preload("res://extensions/collage_letter/scripts/v3/chinese.gd")
 const Paper = preload("res://scripts/ui/paper_ui.gd")
 const LiftedObject = preload("res://scripts/ui/bag_object_item.gd")
+const Camera=preload("res://scripts/ui/field_camera.gd")
+var photo_directory:="user://photos"
 const SAVED := "user://postal_record_studio"
 var locale := "zh"
 var day := 1
@@ -68,22 +70,22 @@ func _ready() -> void:
 	mixer.size=size
 	add_child(mixer)
 	var worktop:=TextureRect.new()
-	worktop.texture=load("res://scripts/rebuild/authored_bitmap.gd").texture("res://assets/record_craft_20261215/worktop.png")
+	worktop.texture=load("res://scripts/rebuild/authored_bitmap.gd").texture("res://assets/record_craft_20261215/counter.png")
 	worktop.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	worktop.mouse_filter=MOUSE_FILTER_IGNORE
 	place(worktop,Rect2(Vector2.ZERO,size))
-	var heading:=Paper.paper_heading(mixer,t("声音剪接","Sound cutting"),Rect2(110,210,500,50),32)
+	var heading:=Paper.paper_heading(mixer,t("声音剪接","Sound cutting"),Rect2(110,238,500,44),28)
 	heading.mouse_filter=MOUSE_FILTER_IGNORE
 	load_samples()
 	samples.name="RecordSamples"
-	place(samples,Rect2(110,290,252,52))
+	place(samples,Rect2(110,295,252,52))
 	samples.item_selected.connect(func(_index:int):player.stop();_playing_mix=false;_sync_actions())
 	audition_button=button(t("听一听","Audition"),audition_sample)
 	audition_button.name="AuditionSample"
 	place(audition_button,Rect2(110,355,252,48))
 	for i in 4:track.add_item(t("纸带 ","Tape ")+str(i+1))
 	track.name="RecordTrack"
-	track.item_selected.connect(func(_index:int):_sync_track_controls())
+	track.item_selected.connect(_choose_tape)
 	place(track,Rect2(110,435,252,48))
 	add_button=button(t("放上纸带","Add to tape"),add_sample)
 	add_button.name="AddRecordSample"
@@ -110,6 +112,7 @@ func _ready() -> void:
 	timeline.edited.connect(edited)
 	timeline.selected_changed.connect(func(_index:int):_sync_actions())
 	timeline.seek_requested.connect(_seek)
+	timeline.tape_chosen.connect(_choose_tape)
 	place(timeline,Rect2(410,278,1072,318))
 	mix_button=button(t("试听","Listen"),play_mix)
 	mix_button.name="ListenArrangement"
@@ -207,6 +210,7 @@ func add_sample() -> void:
 	var index:int=model.add_sample(sample_items[samples.selected],track.selected,timeline.playhead)
 	if index<0:return
 	timeline.selected=index
+	_choose_tape(track.selected)
 	timeline.playhead=minf(59.8,model.length())
 	edited()
 
@@ -240,12 +244,13 @@ func _restore(state:Dictionary)->void:
 	edited()
 
 func undo_edit()->void:
+	if not timeline.drag_mode.is_empty():timeline.cancel_drag();return
 	if undo_stack.is_empty() or mixing:return
-	timeline.cancel_drag()
 	redo_stack.append(_snapshot())
 	_restore(undo_stack.pop_back())
 
 func redo_edit()->void:
+	if not timeline.drag_mode.is_empty():timeline.cancel_drag();return
 	if redo_stack.is_empty() or mixing:return
 	undo_stack.append(_snapshot())
 	_restore(redo_stack.pop_back())
@@ -307,7 +312,7 @@ func audition_sample()->void:
 
 
 func remove_clip() -> void:
-	if mixing or timeline.selected<0 or timeline.selected>=model.clips.size():return
+	if mixing or not timeline.drag_mode.is_empty() or timeline.selected<0 or timeline.selected>=model.clips.size():return
 	_remember()
 	model.clips.remove_at(timeline.selected)
 	timeline.selected=-1
@@ -357,6 +362,8 @@ func begin_press() -> void:
 	add_child(press)
 
 func return_to_mixer() -> void:
+	player.stop()
+	_playing_mix=false
 	if is_instance_valid(press):
 		remove_child(press)
 		press.queue_free()
@@ -394,19 +401,81 @@ func panel(heading:String,paper_size:=Vector2(760,525)) -> VBoxContainer:
 	return column
 
 func choose_photo(callback:Callable) -> void:
-	var column:=panel(t("选一张照片","Choose a photograph"))
-	var folder:=DirAccess.open("user://photos")
+	var paths:=Camera.photo_paths(photo_directory)
+	var folder:=DirAccess.open(photo_directory)
 	if folder:
 		for file in folder.get_files():
-			if file.get_extension().to_lower() not in ["png","jpg","webp"]:continue
-			var path:="user://photos/"+file
-			var choice:=button(file.get_basename(),func():
-				var photo:=Image.load_from_file(path)
-				if photo!=null:callback.call(photo,{"photo_id":file});close_drawer())
-			choice.custom_minimum_size.y=48
-			column.add_child(choice)
-	if column.get_child_count()==0:
+			var path:=photo_directory.path_join(file)
+			if file.get_extension().to_lower() in ["jpg","jpeg","webp","png"] and not paths.has(path):paths.append(path)
+	var paper_size:=Vector2(560,320) if paths.is_empty() else Vector2(126+mini(3,paths.size())*256,215+mini(3,ceili(paths.size()/3.0))*184)
+	var column:=panel(t("我的照片","My photographs"),paper_size)
+	if paths.is_empty():
 		column.add_child(label(t("用相机拍下的照片会放在这里。","Photos taken with your camera appear here.")))
+		return
+	var grid=preload("res://scripts/ui/photo_pocket_grid.gd").new()
+	grid.columns=mini(3,paths.size())
+	grid.scroller=column.get_parent()
+	grid.scroller.follow_focus=true
+	grid.unavailable_text=t("照片无法打开","Photo unavailable")
+	grid.add_theme_constant_override("h_separation",26)
+	grid.add_theme_constant_override("v_separation",14)
+	grid.caption_loader=func(path:String):
+		var data:=Camera.photo_metadata(path)
+		var name_on_paper:=str(data.get("caption",""))
+		if name_on_paper.is_empty():name_on_paper=Camera.Metadata.location_label(data,locale)
+		return ("★ " if data.get("favorite",false) else "")+name_on_paper
+	column.add_child(grid)
+	paths.reverse()
+	for path:String in paths:
+		var item:=Button.new()
+		item.name="CoverPhoto_%d"%grid.get_child_count()
+		item.set_meta("photo_path",path)
+		item.custom_minimum_size=Vector2(230,170)
+		item.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+		item.flat=true
+		for state in ["normal","hover","pressed"]:item.add_theme_stylebox_override(state,StyleBoxEmpty.new())
+		item.add_theme_stylebox_override("focus",Paper.ink_focus())
+		grid.add_child(item)
+		var print_art:=Camera.PhotoPaper.new()
+		print_art.name="PhotoPrint"
+		print_art.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		Paper.place(print_art,item,Rect2(5,2,220,151))
+		var caption:=label("",17)
+		caption.name="PhotoCaption"
+		caption.autowrap_mode=TextServer.AUTOWRAP_OFF
+		caption.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+		caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		Paper.place(caption,print_art,Rect2(15,124,190,24))
+		item.pressed.connect(func():
+			var photo:=Image.new()
+			if photo.load(path)!=OK or photo.is_empty():
+				caption.text=grid.unavailable_text
+				return
+			callback.call(photo,{"photo_id":path.get_file()})
+			close_drawer())
+
+func edit_sleeve(record:Dictionary)->void:
+	var master:=AudioStreamWAV.load_from_file(record.final_audio_path)
+	if master==null:
+		if is_instance_valid(shelf_status):shelf_status.text=t("唱片暂时读不到。","Record unavailable.")
+		return
+	close_drawer()
+	if is_instance_valid(press):return_to_mixer()
+	var saved:=Arrangement.new()
+	saved.clips.assign(record.get("mv_clips",[]))
+	saved.muted=record.get("mv_muted",saved.muted).duplicate()
+	saved.gains=record.get("mv_gains",saved.gains).duplicate()
+	saved.prompt=str(record.get("visual_prompt",saved.prompt))
+	saved.seed_value=int(record.get("visual_seed",saved.seed_value))
+	press=Press.new()
+	press.room=self
+	press.audio=master
+	press.model=saved
+	press.seed_value=saved.seed_value
+	press.profile=record.get("visual_profile",Visual.parse_prompt(saved.prompt,saved.seed_value))
+	press.editing=record
+	mixer.hide()
+	add_child(press)
 
 func open_shelf() -> void:
 	close_drawer()
@@ -436,30 +505,33 @@ func open_shelf() -> void:
 	Paper.place(shelf_status,drawer,Rect2(480,724,640,44))
 	var records:Array=library.list_records()
 	if records.is_empty():
-		shelf_status.text=""
+		shelf_status.text=t("做好的唱片会放在这里。","Finished records will go here.")
 		return
 	var columns:=mini(3,records.size())
-	var side:=332.0 if columns==1 else 274.0
+	var side:=376.0 if columns==1 else 302.0
 	var pitch:=side+35.0
 	var width:=pitch*columns+22.0
 	var browsable:=ScrollContainer.new()
 	browsable.name="BrowseSleeves"
 	browsable.follow_focus=true
 	browsable.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
-	Paper.place(browsable,drawer,Rect2((size.x-width)*.5,210,width,495))
+	Paper.place(browsable,drawer,Rect2((size.x-width)*.5,200,width,514))
 	var grid:=GridContainer.new()
 	grid.columns=columns
 	grid.add_theme_constant_override("h_separation",21)
 	grid.add_theme_constant_override("v_separation",22)
 	browsable.add_child(grid)
 	for record in records:
+		var cell:=VBoxContainer.new()
+		cell.add_theme_constant_override("separation",3)
+		grid.add_child(cell)
 		var sleeve:=LiftedObject.new()
 		sleeve.name="RecordSleeve"
 		sleeve.custom_minimum_size=Vector2(side+14,side+67)
 		sleeve.accessibility_name=t("试听 ","Listen to ")+str(record.title)
 		sleeve.tooltip_text=str(record.title)+" · "+str(record.artist)
 		sleeve.mouse_default_cursor_shape=CURSOR_POINTING_HAND
-		grid.add_child(sleeve,true)
+		cell.add_child(sleeve,true)
 		var cover_box:=Rect2(12,16,side-10,side-10)
 		var shadow:=ColorRect.new()
 		shadow.color=Color(.20,.12,.16,.35)
@@ -479,6 +551,11 @@ func open_shelf() -> void:
 		Paper.place(tag,sleeve,Rect2(9,side+20,side-4,38))
 		sleeve.mouse_entered.connect(sleeve.set_raised.bind(true))
 		sleeve.pressed.connect(_listen_to_record.bind(record))
+		var revise:=button(t("换封面","Change cover"),edit_sleeve.bind(record))
+		revise.name="ReviseSleeve"
+		revise.custom_minimum_size=Vector2(230,48)
+		revise.size_flags_horizontal=SIZE_SHRINK_CENTER
+		cell.add_child(revise)
 
 func _listen_to_record(record:Dictionary)->void:
 	var path:=str(record.final_audio_path)
@@ -510,7 +587,18 @@ func close_drawer() -> void:
 
 func step_back() -> bool:
 	if is_instance_valid(drawer):close_drawer();return true
-	if is_instance_valid(press):return_to_mixer();return true
+	if is_instance_valid(press):
+		if press.locked:return true
+		if press.dragging or press.holding or press.picker.positioning:
+			press.cancel_gesture()
+			return true
+		var to_shelf:bool=not press.editing.is_empty()
+		return_to_mixer()
+		if to_shelf:open_shelf()
+		return true
+	if not timeline.drag_mode.is_empty():
+		timeline.cancel_drag()
+		return true
 	return false
 
 func save_game() -> bool:
@@ -541,6 +629,12 @@ func _sync_track_controls()->void:
 		at=gain_options.item_count-1
 		gain_options.set_item_metadata(at,level)
 	gain_options.select(at)
+
+func _choose_tape(index:int)->void:
+	track.select(index)
+	timeline.active_track=index
+	timeline.queue_redraw()
+	_sync_track_controls()
 
 func toggle_track_mute()->void:
 	if mixing:return

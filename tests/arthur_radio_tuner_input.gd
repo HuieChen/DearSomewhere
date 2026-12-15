@@ -48,7 +48,45 @@ func run() -> void:
     verify(art.get_pixel(520,115).a<.02,"the opening inside the handle shows the table")
     var scale:Rect2 = board.get_global_transform()*board.SCALE
     var knob:Vector2=board.get_global_transform()*board.KNOB
+    var replay:=node("ReplayArthurTune") as Button
+    verify(replay!=null and not replay.accessibility_name.is_empty(),"reference can be read or replayed on the paper")
+    verify(board._audio.size()==5 and board._sample.stream!=null,"five tunable stations and a separate reference")
     var before:float=board.frequency
+    await click("ReplayArthurTune")
+    verify(board._sample.playing and board.frequency==before,"replay neither moves the needle nor records a station")
+    var sample:AudioStreamWAV=board._sample.stream
+    var guitar:AudioStreamWAV=board._audio[2].stream
+    var from:=roundi(board.SAMPLE_AT*guitar.mix_rate)*2
+    verify(sample.data==guitar.data.slice(from,from+sample.data.size()),"the paper plays the real opening of a complete four-second bar")
+    await shot("reference-playing")
+    for station in [3,4]:
+        await click_at(scale.position+scale.size*Vector2(board.STATIONS[station],.5))
+        await settle(.48)
+        verify(not board._sample.playing and board._receiving and board._station==station,"tuning cuts off the example and brings in another guitarist")
+        var other:AudioStreamWAV=board._audio[station].stream
+        verify(other!=null and board._audio[station].playing and other.data!=sample.data,"alternate guitar can actually be heard")
+        var stride:=roundi(board.STEP*guitar.mix_rate)*2
+        for i in 6:
+            var offset:int=board.PHRASES[station-2][i]*stride
+            verify(other.data.slice(i*stride+600,i*stride+1700)==sample.data.slice(offset+600,offset+1700),"printed contour matches pluck "+str(i))
+        verify(board._status.text.is_empty() and not board._status.accessibility_name.is_empty(),"muted players get a second readable phrase")
+        await shot("guitar-"+str(station))
+        await click("ConfirmRadioStation")
+        verify(j.token()=="radio:3" and not j.work("radio").get("radio_tuned",false) and not board._status.text.is_empty(),"similar songs cannot turn into a false delivery")
+    # A drag coalesced to down and up still ends where the user let go.
+    var down:=InputEventMouseButton.new()
+    down.position=root.get_final_transform()*(scale.position+scale.size*Vector2(.73,.5))
+    down.button_index=MOUSE_BUTTON_LEFT
+    down.pressed=true
+    Input.parse_input_event(down)
+    await process_frame
+    var up:=down.duplicate() as InputEventMouseButton
+    up.pressed=false
+    up.position=root.get_final_transform()*(scale.position+scale.size*Vector2(.08,.5))
+    Input.parse_input_event(up)
+    await settle(.13)
+    verify(absf(board.frequency-.08)<.01 and board._held==-1,"fast release leaves the needle at the last scale position")
+    before=board.frequency
     await slide_on_desk(knob+Vector2(0,-35),knob+Vector2(35,0))
     verify(board.frequency>before+.17,"a circular drag moves the same printed needle")
     await click_at(scale.position+scale.size*Vector2(.48,.5))
@@ -73,6 +111,7 @@ func run() -> void:
     for row:String in directions.text.split("\n"):
         verify(hand.get_string_size(row,HORIZONTAL_ALIGNMENT_LEFT,-1,directions.get_theme_font_size("font_size")).x<=directions.size.x,"each line stays on the tuning note")
     verify(directions.get_line_count()*directions.get_line_height()<=directions.size.y,"both lines fit the tuning note")
+    verify(board._status.accessibility_name==("low, middle, high, low, middle, high" if english else "低, 中, 高, 低, 中, 高"),"correct arpeggios can be identified with no sound")
     await shot("arthur-radio-verified")
     await click("ConfirmRadioStation")
     verify(j.work("radio").get("radio_tuned",false) and is_instance_valid(node("AdvanceDialogue")),"a verified tune is saved before Arthur’s original conversation continues")

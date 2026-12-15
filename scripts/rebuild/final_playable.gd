@@ -1782,6 +1782,11 @@ func _camera()->void:
 	sound.play("paper")
 	_camera_hidden_ui.clear()
 	var candidates:Array=[clock,status,_footer_shade]
+	# Shop actions share the scenery's canvas. Keep them out of the saved
+	# photograph as well as the jacket that can later be printed from it.
+	if view in SHOP_INTERIORS:
+		for action:String in ["LeaveShop","ShopConversation","CampaignInteract"]:
+			candidates.append(stage.get_node_or_null(action))
 	for node_name:String in ["AuthoredQuickbar","CarriedLetter","RoadMapReturn","PostOfficeEntryHint","ToWorkroom","ToCounter","FindStarChart","LeaveTelescope","HideObservationUI","ExplainNebula"]:
 		candidates.append_array(stage.find_children(node_name,"",true,false))
 	for node in candidates:

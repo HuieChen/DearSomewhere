@@ -64,13 +64,14 @@ func run() -> void:
 	for yaw: float in [-.32,.65,1.40]:
 		for pose_angles: Vector2 in [Vector2(Turner.STIR_PITCH,Turner.STIR_ROLL),
 				Vector2(Turner.LIFT_PITCH,Turner.LIFT_ROLL)]:
-			var pose := Turner.turner_projection(yaw,pose_angles.x,pose_angles.y,0.0,1.0)
-			var tip := pose*Vector2(-40,0)
-			var neck := pose*Vector2(51,0)
-			var grip := pose*Vector2(229,0)
-			check(absf((neck-tip).angle_to(grip-neck))<.001,"the shaft and blade stay on the same axis")
-			check((grip-neck).length()>164.0,"the lift retains the authored handle length")
-			check(absf(angle_difference(yaw,pose.x.angle()))<.001,"the projected shaft follows the visible heading")
+			var orientation := Turner._turner_basis(yaw,pose_angles.x,pose_angles.y)
+			check(is_equal_approx(orientation.x.angle_to(Turner._handle_axis(orientation)),Turner.NECK_ANGLE),
+				"the neck is rigid through the wrist motion")
+			var face := Turner.turner_projection(yaw,pose_angles.x,pose_angles.y,0.0,1.0)
+			var handle := Turner.turner_handle_pose(face,51.0,yaw,pose_angles.x,pose_angles.y,0.0,1.0)
+			check((face*Vector2(51,4)).distance_to(handle*Vector2(51,4))<.001,
+				"the painted shoulder meets along its full width")
+			check(handle.x.length()>.82,"the working pose retains the handle length")
 	await create_timer(.35).timeout
 	var world: Node2D = game.world
 	check(world.spawn_ingredient(game._definition("carrot")), "take a real carrot")
@@ -84,7 +85,8 @@ func run() -> void:
 	check(lens.visible and lens.pieces.has(carrot.get_instance_id()),"same ingredient in the overhead shot")
 	if not lens.pieces.has(carrot.get_instance_id()): await finish(game);return
 	await capture("resting-on-cloth")
-	var rest_grip: Vector2 = lens._rest_pose(0.0)*Vector2(178,0)
+	var rest_grip: Vector2 = Turner.metal_point(Vector2(178,0),lens._neck(),lens.PARK_ANGLE,
+		lens.REST_PITCH,lens.REST_ROLL,lens.CAMERA_ELEVATION,lens.REST_SCALE)+lens.PARK
 	check(lens._tool_hit(rest_grip) and lens._rest_grip(rest_grip,0.0).distance_to(Vector2(178,0))<.01,
 		"pickup uses the same intact handle seen on the towel")
 	input(rest_grip,"down")
@@ -106,35 +108,44 @@ func run() -> void:
 	angles.push_roll = rad_to_deg(lens._wrist_roll)
 	var push_yaw: float = lens._turner_angle(lens._painted_head)
 	var push_pose := Turner.turner_projection(push_yaw,lens._wrist_pitch,lens._wrist_roll,lens.CAMERA_ELEVATION,1.0)
-	angles.push_heading = rad_to_deg(push_pose.x.angle())
-	check(lens._wrist_roll >= deg_to_rad(34) and lens._wrist_roll <= deg_to_rad(52),
-		"the blade works on its edge during a side push")
-	check(angles.push_heading >= 39.0 and angles.push_heading <= 51.0 and push_pose.x.length()>.96,
-		"the grip stays diagonal and retains its length during the push")
+	var push_handle := Turner.turner_handle_pose(push_pose,lens._neck(),push_yaw,
+		lens._wrist_pitch,lens._wrist_roll,lens.CAMERA_ELEVATION,1.0)
+	angles.push_face = rad_to_deg(push_pose.x.angle())
+	angles.push_handle = rad_to_deg(push_handle.x.angle())
+	check(angles.push_face >= -54.0 and angles.push_face <= -25.0,
+		"the blade enters at an angle across the food")
+	check(absf(angles.push_handle) <= 13.0 and push_handle.x.length()>.82,
+		"the pushing grip extends almost horizontally from the right")
 	check(float(carrot.get_meta("thermal",{}).get("stir_work",0.0))>dry,"low sweep moves the actual food")
 	check(lens._last_flip.is_empty() and not carrot.get("turning"),"horizontal sweep never launches a piece")
 	check(lens._turner_on_pan() and lens._blade_below_food.get_index()<part.art.get_index(),"food can overlap the working face")
 	input(at+Vector2(32,0),"up")
 	await create_timer(.38).timeout
 	at = part.art.position
-	var forward := -Vector2.RIGHT.rotated(lens._turner_angle(at))
+	var forward: Vector2 = lens._scoop_direction(at)
 	var entry := at-forward*60.0
 	var exit := at+forward*59.0
 	input(entry,"down")
-	var shallowest: float = lens._wrist_roll
+	var open_face: float = absf(lens._wrist_roll)
 	for step in range(1,15):
 		input(entry.lerp(exit,step/14.0),"move")
 		await process_frame
-		shallowest = minf(shallowest,lens._wrist_roll)
-	angles.scoop_roll = rad_to_deg(shallowest)
+		open_face = minf(open_face,absf(lens._wrist_roll))
+	angles.scoop_roll = rad_to_deg(open_face)
 	check(angles.scoop_roll < 33.0,"the leading edge lowers below food before the turn")
 	var lifted: bool = lens._last_flip.has(carrot.get_instance_id())
 	check(lifted,"a loaded forward scoop can lift and turn the same carrot")
 	await create_timer(.08).timeout
 	await capture("loaded-lift")
 	angles.lift_roll = rad_to_deg(lens._wrist_roll)
+	var lift_yaw: float = lens._turner_angle(lens._painted_head)
+	var lift_pose := Turner.turner_projection(lift_yaw,lens._wrist_pitch,lens._wrist_roll,lens.CAMERA_ELEVATION,1.0)
+	var lift_handle := Turner.turner_handle_pose(lift_pose,lens._neck(),lift_yaw,
+		lens._wrist_pitch,lens._wrist_roll,lens.CAMERA_ELEVATION,1.0)
+	angles.lift_handle = rad_to_deg(lift_handle.x.angle())
 	if lifted:
-		check(angles.lift_roll >= 44.0, "the blade rises further to turn the food")
+		check(absf(angles.lift_roll) <= 24.0 and angles.lift_handle >= 32.0 and angles.lift_handle <= 58.0,
+			"the grip approaches from the lower right as the face opens to support food")
 	input(at+forward*59.0,"up")
 	await create_timer(.82).timeout
 	check(world.pan.contains_food(carrot) and not carrot.get("turning"),"flipped piece lands back in the skillet")
@@ -151,7 +162,7 @@ func run() -> void:
 	await create_timer(.45).timeout
 	await capture("counter-grip")
 	angles.counter_roll = rad_to_deg(tool._metal_roll)
-	check(tool.active and tool._metal_roll >= deg_to_rad(37),
+	check(tool.active and absf(tool._metal_roll) >= deg_to_rad(37),
 		"counter grip keeps the same raised working blade")
 	tool.release_tool()
 	await finish(game)

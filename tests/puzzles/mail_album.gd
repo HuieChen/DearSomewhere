@@ -26,7 +26,7 @@ var stash_steps := -1
 
 func run()->void:
     # The base campaign's insert hook is empty. Route --qa-v5 through the
-    # actual folio inputs and require all five findings in this same save.
+    # actual folio inputs and require all three findings in this same save.
     await run_campaign()
 
 func record(tag:String,once:=false)->void:

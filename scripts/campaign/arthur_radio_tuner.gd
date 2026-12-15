@@ -15,15 +15,21 @@ const RADIO := Rect2(ORIGIN,Vector2(Props.RADIO_CUT.size)*ZOOM)
 const SCALE := Rect2(ORIGIN+Vector2(129,247)*ZOOM,Vector2(906,74)*ZOOM)
 const KNOB := ORIGIN+Vector2(919,540)*ZOOM
 const KNOB_RADIUS := 147.0*ZOOM
-const STATIONS := [.24,.48,.73]
+# Same three local pitches, in different orders. The two halves matter.
+const STATIONS := [.24,.48,.73,.355,.89]
+const SONG := 2
+const PHRASES := [[0,1,2,0,1,2],[0,1,2,2,1,0],[2,0,1,0,1,2]]
+const BAR := 4.0
+const STEP := .56
+const SAMPLE_AT := 16.0
 const SIGNALS := [
     "res://assets/audio/foley/wind_bed.ogg",
     "res://assets/audio/bell.wav",
     "res://assets/audio/afternoon.wav",
 ]
-const AUDIO_LEVELS := [-27.0,-30.0,-23.0]
-const WIDTH := .10
-const HOLD_SECONDS := .62
+const AUDIO_LEVELS := [-27.0,-30.0,-21.0,-21.0,-21.0]
+const WIDTH := .092
+const HOLD_SECONDS := .26
 const INK := Color("62422e")
 
 var locale: bool
@@ -37,6 +43,11 @@ var _receiving := false
 var _bell_wait := 0.0
 var _audio: Array[AudioStreamPlayer] = []
 var _noise: AudioStreamPlayer
+var _sample: AudioStreamPlayer
+var _listen: Button
+var _air: Control
+var _last_signal := -1
+var _visited: Dictionary = {}
 var _status: Label
 var _completed := false
 var _dismiss: Callable
@@ -84,14 +95,27 @@ func configure(initial: float, in_english: bool, dismiss: Callable) -> void:
     scale_input.gui_input.connect(_radio_input.bind(0))
     var dial := _input_surface("TuneRadioDial",Rect2(KNOB-Vector2.ONE*KNOB_RADIUS,Vector2.ONE*KNOB_RADIUS*2.0),text("转动调谐旋钮","Turn the tuning knob"))
     dial.gui_input.connect(_radio_input.bind(1))
-    var note := UI.paper_leaf(self,Rect2(1050,373,347,232),Color("f5ebd6"))
+    var note := UI.paper_leaf(self,Rect2(1036,286,378,360),Color("f5ebd6"))
     note.pivot_offset=note.size*.5
     note.rotation=-.035
-    Reconciliation.ink(note,text("棋摊   ·   Arthur","Chess table  ·  Arthur"),Rect2(22,12,303,39),25)
-    var directions:=Reconciliation.ink(note,text("转动右边的旋钮，\n找回他常听的那首曲子。","Turn the dial on the right.\nFind Arthur’s favourite tune."),Rect2(22,51,303,68),20,INK)
+    Reconciliation.ink(note,text("棋摊   ·   Arthur","Chess table  ·  Arthur"),Rect2(24,12,330,39),25)
+    var directions:=Reconciliation.ink(note,text("转动旋钮，找这段曲子。","Tune in to this melody."),Rect2(24,54,330,38),21,INK)
     directions.name="RadioDirections"
-    _status=Reconciliation.ink(note,"",Rect2(22,121,303,41),20,INK)
-    var confirm := UI.ink_action(note,text("记下频率","Save frequency"),Rect2(22,166,303,50),_keep_station)
+    _listen=UI.ink_action(note,"",Rect2(19,101,340,76),_hear_again)
+    _listen.name="ReplayArthurTune"
+    _listen.accessibility_name=text("试听曲子。低中高，低中高。","Play tune. Low, middle, high. Low, middle, high.")
+    _listen.draw.connect(_draw_phrase.bind(_listen,true))
+    redraw.connect(_listen.queue_redraw)
+    Reconciliation.ink(note,text("收音机","On air"),Rect2(24,181,330,34),19,INK)
+    _air=Control.new()
+    _air.name="BroadcastNotes"
+    _air.mouse_filter=Control.MOUSE_FILTER_IGNORE
+    UI.place(_air,note,Rect2(19,213,340,76))
+    _air.draw.connect(_draw_phrase.bind(_air,false))
+    redraw.connect(_air.queue_redraw)
+    _status=Reconciliation.ink(note,"",Rect2(24,226,330,46),20,INK)
+    _status.name="RadioReception"
+    var confirm := UI.ink_action(note,text("记下频率","Save frequency"),Rect2(22,294,334,53),_keep_station)
     confirm.name="ConfirmRadioStation"
     var close := UI.paper_action(self,"×",Rect2(1420,110,75,66),request_close)
     close.name="CloseRadioTuner"
@@ -110,12 +134,53 @@ func _input_surface(id: String, rect: Rect2, caption: String) -> Control:
     UI.place(control,self,rect)
     return control
 
+func _hear_again() -> void:
+    if _completed or not _sample.stream:return
+    if _sample.playing:
+        _sample.stop()
+    else:
+        _sample.play()
+    _describe_signal()
+
+func _draw_phrase(paper: Control, example: bool) -> void:
+    if not is_instance_valid(_sample):return
+    var ink := INK if example else Color("3f5a50")
+    var playing := _sample.playing
+    if example:
+        var button_ink := Color("9b4332") if _listen.is_hovered() or playing else ink
+        if playing:
+            for x in [20,30]:
+                paper.draw_line(Vector2(x,27),Vector2(x,49),button_ink,5,true)
+        else:
+            paper.draw_colored_polygon(PackedVector2Array([Vector2(17,25),Vector2(37,38),Vector2(17,51)]),button_ink)
+    elif not _receiving or _station<SONG or not _status.text.is_empty():
+        return
+    var order:Array=PHRASES[0 if example else _station-SONG]
+    var source:AudioStreamPlayer=_sample if example else _audio[_station]
+    var t:=fposmod(source.get_playback_position(),BAR)
+    var beat:=int(t/STEP) if source.playing and example==playing else -1
+    for i in 3:
+        var y:=55.0-16*i
+        paper.draw_line(Vector2(54,y),Vector2(322,y),Color(ink,.29),1.6,true)
+    for i in 6:
+        var at:=Vector2(78+i*42+(12 if i>=3 else 0),55-int(order[i])*16)
+        var current:bool=beat==i
+        var pen:=Color("9b4332") if current else ink
+        paper.draw_line(at+Vector2(6,0),at+Vector2(6,-17),pen,2.4,true)
+        paper.draw_set_transform(at,-.24,Vector2(1.2,.88))
+        paper.draw_circle(Vector2.ZERO,7.6 if current else 6,pen,true,-1,true)
+        paper.draw_set_transform(Vector2.ZERO)
+        if current:paper.draw_line(Vector2(at.x-8,67),Vector2(at.x+8,67),pen,3,true)
+
 func _draw_dial(face: Control) -> void:
     var line := SCALE.position+Vector2(0,25)
     face.draw_line(line,line+Vector2(SCALE.size.x,0),INK,2,true)
     for tick in 25:
         var x := SCALE.position.x + SCALE.size.x*tick/24.0
         face.draw_line(Vector2(x,line.y),Vector2(x,line.y-(15 if tick%4==0 else 7)),INK,2,true)
+    # Faint pencil dots mark stations already heard, never the solution.
+    for i:int in _visited:
+        face.draw_circle(Vector2(SCALE.position.x+SCALE.size.x*STATIONS[i],line.y+10),2.6,INK,true,-1,true)
     var at := SCALE.position.x+SCALE.size.x*frequency
     face.draw_line(Vector2(at,SCALE.position.y-13),Vector2(at,SCALE.end.y+2),Color("9b3b31"),3.6,true)
     var angle := lerpf(-.78,.78,frequency)*PI
@@ -148,26 +213,36 @@ func _radio_input(event: InputEvent, widget: int) -> void:
         if event.pressed:
             source.grab_focus()
             _held = widget
-            _last_angle = (point-KNOB).angle()
-            if widget==0:_tune(inverse_lerp(SCALE.position.x,SCALE.end.x,point.x))
+            _last_angle = (point-KNOB).angle() if point.distance_squared_to(KNOB)>81 else INF
+            if widget==0:_sweep(point,widget)
         elif _held==widget:
+            if not event.canceled:_sweep(point,widget)
             _held=-1
         accept_event()
     elif event is InputEventMouseMotion and event.button_mask&MOUSE_BUTTON_MASK_LEFT and _held==widget:
-        var point:Vector2 = source.get_transform()*event.position
-        if widget==0:
-            _tune(inverse_lerp(SCALE.position.x,SCALE.end.x,point.x))
-        else:
-            var r:=point-KNOB
-            if r.length_squared()>81:
-                var angle := r.angle()
-                _tune(frequency+wrapf(angle-_last_angle,-PI,PI)/(PI*1.56))
-                _last_angle=angle
+        _sweep(source.get_transform()*event.position,widget)
         accept_event()
+
+func _notification(what: int) -> void:
+    if what==NOTIFICATION_WM_WINDOW_FOCUS_OUT:_held=-1
+
+func _sweep(point:Vector2,widget:int) -> void:
+    if widget==0:
+        _tune(inverse_lerp(SCALE.position.x,SCALE.end.x,point.x))
+        return
+    var r:=point-KNOB
+    if r.length_squared()<=81:
+        _last_angle=INF
+        return
+    var angle:=r.angle()
+    if is_finite(_last_angle):
+        _tune(frequency+wrapf(angle-_last_angle,-PI,PI)/(PI*1.56))
+    _last_angle=angle
 
 func _tune(value: float) -> void:
     var next := clampf(value,0,1)
     if is_equal_approx(next,frequency):return
+    if _sample.playing:_sample.stop()
     frequency = next
     _settled = 0.0
     _station = -1
@@ -185,11 +260,16 @@ func _process(delta: float) -> void:
     var station := -1
     for i in _audio.size():
         var strength := _strength(i)
-        _audio[i].volume_db = lerpf(-58.0,AUDIO_LEVELS[i],strength*strength)
+        _audio[i].volume_db = -70.0 if _sample.playing else lerpf(-58.0,AUDIO_LEVELS[i],strength*strength)
         if strength>best:
             best = strength
             station = i
-    _noise.volume_db = lerpf(-39.0,-67.0,best)
+    _noise.volume_db = -70.0 if _sample.playing else lerpf(-39.0,-67.0,best)
+    if best>.38 and station!=_last_signal:
+        _last_signal=station
+        if station>=SONG and _audio[station].stream:
+            _audio[station].play(SAMPLE_AT if station==SONG else 0.0)
+    elif best<.05:_last_signal=-1
     _bell_wait-=delta
     if station==1 and best>.38 and _bell_wait<=0.0:
         _audio[1].play()
@@ -202,27 +282,32 @@ func _process(delta: float) -> void:
     var receiving := _settled>=HOLD_SECONDS
     if receiving!=_receiving:
         _receiving=receiving
+        if receiving:_visited[station]=true
         _describe_signal()
     redraw.emit()
 
 func _describe_signal() -> void:
     if not is_instance_valid(_status):return
+    _status.accessibility_name=""
     if not _receiving:
-        _status.text=text("杂音","Static")
-        return
-    var heard := [
-        text("风声","Wind"),
-        text("报时钟","Time bell"),
-        text("吉他","Guitar")
-    ]
-    _status.text=heard[_station]
+        _status.text=text("沙沙声","Static")
+    elif _station<SONG:
+        _status.text=text("风声","Wind") if _station==0 else text("报时钟","Time bell")
+    else:
+        _status.text=""
+        var pitches:PackedStringArray=[]
+        for n:int in PHRASES[_station-SONG]:
+            pitches.append(text(["低","中","高"][n],["low","middle","high"][n]))
+        _status.accessibility_name=", ".join(pitches)
 
 func _keep_station() -> void:
     if _completed:return
     if not _receiving:
         _status.text=text("还没听清。","Not clear yet.")
-    elif _station!=2:
+    elif _station<SONG:
         _status.text=text("这台没有曲子。","No tune on this station.")
+    elif _station!=SONG:
+        _status.text=text("后半段不一样。","The ending is different.") if _station==3 else text("开头不一样。","The opening is different.")
     else:
         tuned.emit()
 
@@ -253,6 +338,14 @@ func _install_audio() -> void:
         var player := _player(stream,AudioFeedback.AMBIENT_BUS)
         _audio.append(player)
         if index!=1 and stream!=null:player.play()
+    var guitar:=_audio[SONG].stream as AudioStreamWAV
+    _sample=_player(_phrase_stream(guitar,0),AudioFeedback.AMBIENT_BUS)
+    _sample.volume_db=AUDIO_LEVELS[SONG]
+    _sample.finished.connect(func():
+        if _receiving and _station>=SONG and _audio[_station].stream:
+            _audio[_station].play(SAMPLE_AT if _station==SONG else 0.0))
+    for index in range(1,PHRASES.size()):
+        _audio.append(_player(_phrase_stream(guitar,index),AudioFeedback.AMBIENT_BUS))
     var stream := AudioStreamWAV.new()
     stream.mix_rate=12000
     stream.format=AudioStreamWAV.FORMAT_16_BITS
@@ -269,6 +362,39 @@ func _install_audio() -> void:
     stream.data=data
     _noise=_player(stream,AudioFeedback.AMBIENT_BUS)
     _noise.play()
+
+# In afternoon.wav each four-second bar has two ascending arpeggios.
+# Keep the original recording on Arthur's station. Replay a clean bar and
+# rearrange only its six plucks for the two neighbouring guitar broadcasts.
+static func _phrase_stream(guitar: AudioStreamWAV,index:int) -> AudioStreamWAV:
+    if guitar==null or guitar.stereo or guitar.format!=AudioStreamWAV.FORMAT_16_BITS:return null
+    var rate:=guitar.mix_rate
+    var data:=guitar.data
+    var start:=roundi(SAMPLE_AT*rate)
+    var length:=roundi(BAR*rate)
+    if data.size()<(start+length)*2:return null
+    var result:=AudioStreamWAV.new()
+    result.mix_rate=rate
+    result.format=AudioStreamWAV.FORMAT_16_BITS
+    var pcm:=PackedByteArray()
+    if index==0:
+        pcm=data.slice(start*2,(start+length)*2)
+    else:
+        var frames:=roundi(STEP*rate)
+        var fade:=roundi(.008*rate)
+        for n:int in PHRASES[index]:
+            var offset:=start+n*frames
+            var note:=data.slice(offset*2,(offset+frames)*2)
+            for sample in fade:
+                var gain:=float(sample)/fade
+                for at:int in [sample*2,(frames-1-sample)*2]:
+                    note.encode_s16(at,roundi(note.decode_s16(at)*gain))
+            pcm.append_array(note)
+        pcm.resize(length*2)
+        result.loop_mode=AudioStreamWAV.LOOP_FORWARD
+        result.loop_end=length
+    result.data=pcm
+    return result
 
 func _player(stream: AudioStream, bus: String) -> AudioStreamPlayer:
     var player := AudioStreamPlayer.new()

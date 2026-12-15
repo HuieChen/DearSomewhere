@@ -39,8 +39,8 @@ var _tool: Texture2D
 const PARK := Vector2(84,215)
 const PARK_ANGLE := 1.408
 const REST_SCALE := TOOL_SCALE*.775
-const REST_PITCH := .055
-const REST_ROLL := .12
+const REST_PITCH := -.36
+const REST_ROLL := 0.0
 const HOVER_HEIGHT := 15.0
 const HOVER_YAW := .014
 const HOVER_PITCH := .033
@@ -76,7 +76,8 @@ var _path_length := 0.0
 var _painted_head := PARK
 var _lifting := false
 var _tip_for := 0.0
-const WRIST := CENTER+Vector2(365,365)
+const PUSH_WRIST := CENTER+Vector2(520,30)
+const SCOOP_WRIST := CENTER+Vector2(405,395)
 const CAMERA_ELEVATION := 0.0
 const BLADE_SPLIT := Turner.TURNER_SHOULDER
 var _wrist_pitch := Turner.STIR_PITCH
@@ -389,10 +390,17 @@ func _free_depth(at: Vector2, hull: PackedVector2Array) -> float:
 			if hits==0: break
 	return best
 
+func _scoop_direction(at: Vector2) -> Vector2:
+	return (at-SCOOP_WRIST).normalized()
+
 func _turner_angle(at: Vector2) -> float:
-	# Keep the hand in a comfortable diagonal while the working edge tracks
-	# the pointer. The same screen heading drives the visible stroke and hit.
-	return clampf((WRIST-at).angle(),deg_to_rad(34),deg_to_rad(57))
+	# Edge-on pushes enter from the right. A scoop rolls the face upward
+	# and brings the hand to the lower right, using the same rigid neck.
+	var openness := 1.0-smoothstep(absf(Turner.SCOOP_ROLL),absf(Turner.STIR_ROLL),absf(_wrist_roll))
+	var wrist := PUSH_WRIST.lerp(SCOOP_WRIST,openness)
+	var heading := clampf((wrist-at).angle(),
+		lerpf(-.20,.55,openness),lerpf(.22,1.0,openness))
+	return heading-Turner.overhead_handle_offset(_wrist_pitch,_wrist_roll)
 
 func _head_point(cursor: Vector2) -> Vector2:
 	return CENTER+(cursor-CENTER).limit_length(RIM-HEAD_HALF.length())
@@ -417,8 +425,17 @@ func _rest_pose(height:float) -> Transform2D:
 	pose.origin = PARK-Vector2(0,height)
 	return pose
 
+func _neck() -> float:
+	return _tool.get_width()*BLADE_SPLIT-HEAD_SIZE.x*.5
+
 func _rest_grip(p:Vector2, height:float) -> Vector2:
-	return _rest_pose(height).affine_inverse()*p
+	var blade := _rest_pose(height)
+	var local := blade.affine_inverse()*p
+	if local.x<=_neck(): return local
+	var hover := height/HOVER_HEIGHT
+	var handle := Turner.turner_handle_pose(blade,_neck(),PARK_ANGLE-HOVER_YAW*hover,
+		REST_PITCH+HOVER_PITCH*hover,REST_ROLL+HOVER_ROLL*hover,CAMERA_ELEVATION,REST_SCALE)
+	return handle.affine_inverse()*p
 
 func _tool_hit(p:Vector2) -> bool:
 	# Never treat the broad gap on either side of the thin handle as metal.
@@ -468,12 +485,12 @@ func _update_carry() -> void:
 	var t := maxf(lift,reach)
 	var from_hover := _pick_height/HOVER_HEIGHT
 	_carry_angle = lerp_angle(lerpf(PARK_ANGLE-HOVER_YAW*from_hover,1.44,t),_turner_angle(_head_point(_grip_cursor)),reach)
-	_carry_pitch = lerpf(lerpf(REST_PITCH+HOVER_PITCH*from_hover,.23,t),_wrist_pitch,reach)
-	_carry_roll = lerpf(lerpf(REST_ROLL+HOVER_ROLL*from_hover,.5,t),_wrist_roll,reach)
+	_carry_pitch = lerpf(lerpf(REST_PITCH+HOVER_PITCH*from_hover,-.30,t),_wrist_pitch,reach)
+	_carry_roll = lerpf(lerpf(REST_ROLL+HOVER_ROLL*from_hover,-.12,t),_wrist_roll,reach)
 	# Keep the end of the handle anchored and clear the Back button even
 	# when grabbed mid-bounce. Reach full working size only over the pan.
 	_carry_scale = lerpf(REST_SCALE,TOOL_SCALE,reach)
-	var grip := Turner.turner_projection(_carry_angle,_carry_pitch,_carry_roll,CAMERA_ELEVATION,_carry_scale)*_from_grip
+	var grip := Turner.metal_point(_from_grip,_neck(),_carry_angle,_carry_pitch,_carry_roll,CAMERA_ELEVATION,_carry_scale)
 	_last = _grip_cursor-grip*(1.0-reach)
 
 func _start_direct_drag(p:Vector2) -> void:
@@ -541,7 +558,7 @@ func _sweep(a: Vector2,b: Vector2) -> void:
 	var w = game.world
 	var contact := false
 	var shaft := Vector2.RIGHT.rotated(_turner_angle(a))
-	var forward := maxf(0.0,-step.dot(shaft))
+	var forward := maxf(0.0,step.dot(_scoop_direction(a)))
 	var cross := step.normalized().dot(shaft.orthogonal())
 	var elapsed := clampf(_time-_stroke_at,1.0/90.0,.20) if _stroke_at>=0.0 else 1.0/60.0
 	_stroke_at = _time
@@ -558,7 +575,7 @@ func _sweep(a: Vector2,b: Vector2) -> void:
 		var distance := step.length()/2.55
 		if body.has_meta("thermal"):
 			w.reactions.stir(body,distance,false)
-			var supported := forward > step.length()*.68 and step.y < -3.0
+			var supported := forward > step.length()*.88 and step.y < -3.0
 			if supported: _scoop_time = .14
 			var travel := float(_touched.get(id,0.0))
 			_touched[id] = travel + forward if supported else maxf(0.0,travel-step.length())
@@ -724,6 +741,7 @@ func _paint_turner(layer: Node2D, below_food: bool) -> void:
 		_painted_head.y -= arc*45.0+hover*HOVER_HEIGHT
 	var section := Vector2(0.0,1.0)
 	if on_pan: section = Vector2(0.0,BLADE_SPLIT) if below_food else Vector2(BLADE_SPLIT,1.0)
-	var shadow := Vector2(2,3).lerp(Vector2(7,16),maxf(smoothstep(REST_PITCH,Turner.LIFT_PITCH,pitch),hover*.82))
+	var raised := maxf(smoothstep(0.0,.19,_lift_time),maxf(arc,hover*.82))
+	var shadow := Vector2(2,3).lerp(Vector2(7,16),raised)
 	Turner.paint_metal(layer,_tool,Rect2(-HEAD_SIZE*.5,_tool.get_size()),_painted_head,
 		angle,pitch,roll,CAMERA_ELEVATION,tool_scale,shadow,section)

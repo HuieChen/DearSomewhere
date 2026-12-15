@@ -22,5 +22,106 @@
       "prompt": "Single game-ready illustrated prop on a clean fully transparent background. A small vintage tabletop paper jacket printing press, a broad low rectangular sage-green enameled machine with softly stepped silhouette, one wide narrow BLACK OUTPUT SLOT along the lower front edge, and a single large muted olive-green circular pushbutton on the upper right of the front face. The whole prop is wide and low, approximately 3.8 times wider than tall. Gentle elevated frontal view. NO paper protruding, no letters, no branding, no wires, no detached parts, no controls other than the one round green button. Simple broad clean FLAT painterly shapes with one broad plum shadow plane and one cream highlight plane, the exact simple pastel painted style of the attached record-shop illustration. Minimal pigment texture, smooth tidy contour with no distressing or flecks outside shape, no realistic metallic gradient, no 3D rendering. Entire object fits inside the image with clear transparent margin. This will be the physical green-button press for printing the player's record sleeve."
     }
   ],
-  "rendering": "Sprites retain generated source bytes. Press frame parts and printer use source regions, excluding disconnected marks outside the prop. Record, lever, platen, sleeves and player cover remain layered during physical interaction."
+  "rendering": "Sprites retain generated source bytes. Press frame parts and printer use source regions, excluding disconnected marks outside the prop. Record, lever, platen, sleeves and player cover remain layered during physical interaction.",
+  "open_access": {
+    "source": "The Metropolitan Museum of Art, Open Access",
+    "license": "CC0 1.0",
+    "url": "https://www.metmuseum.org/policies/image-resources",
+    "files": [
+      {
+        "objectID": 45434,
+        "title": "Under the Wave off Kanagawa (Kanagawa oki nami ura), also known as The Great Wave, from the series Thirty-six Views of Mount Fuji (Fugaku sanjūrokkei)",
+        "artistDisplayName": "Katsushika Hokusai",
+        "objectDate": "ca. 1830–32",
+        "isPublicDomain": true,
+        "primaryImageSmall": "https://images.metmuseum.org/CRDImages/as/web-large/DP130155.jpg",
+        "objectURL": "https://www.metmuseum.org/art/collection/search/45434",
+        "creditLine": "H. O. Havemeyer Collection, Bequest of Mrs. H. O. Havemeyer, 1929",
+        "sha256": "b76ccf0710b8e4b32e778a45e5398a0cf4777994523116f994a0430f4ee6a841",
+        "api": "https://collectionapi.metmuseum.org/public/collection/v1/objects/45434",
+        "path": "met_45434.jpg"
+      },
+      {
+        "objectID": 36721,
+        "title": "Swallows and Kingfisher with Rose Mallows",
+        "artistDisplayName": "Utagawa Hiroshige",
+        "objectDate": "ca. 1838",
+        "isPublicDomain": true,
+        "primaryImageSmall": "https://images.metmuseum.org/CRDImages/as/web-large/DP121492.jpg",
+        "objectURL": "https://www.metmuseum.org/art/collection/search/36721",
+        "creditLine": "Purchase, Joseph Pulitzer Bequest, 1918",
+        "sha256": "1b79049375917dc46d94b00b297f853ae4c80509aa8b8fde31a13148a4c34b6f",
+        "api": "https://collectionapi.metmuseum.org/public/collection/v1/objects/36721",
+        "path": "met_36721.jpg"
+      },
+      {
+        "objectID": 55433,
+        "title": "Sudden Shower over Shin-Ōhashi Bridge and Atake (Ōhashi Atake no yūdachi), from the series One Hundred Famous Views of Edo (Meisho Edo hyakkei)",
+        "artistDisplayName": "Utagawa Hiroshige",
+        "objectDate": "1857",
+        "isPublicDomain": true,
+        "primaryImageSmall": "https://images.metmuseum.org/CRDImages/as/web-large/DP130156.jpg",
+        "objectURL": "https://www.metmuseum.org/art/collection/search/55433",
+        "creditLine": "The Howard Mansfield Collection, Purchase, Rogers Fund, 1936",
+        "sha256": "e1ba3c493d12588376677dc4cf3b02eaa592c2ef422c150f369a734349a7e2e1",
+        "api": "https://collectionapi.metmuseum.org/public/collection/v1/objects/55433",
+        "path": "met_55433.jpg"
+      },
+      {
+        "objectID": 36937,
+        "title": "A Snowy Evening at Kanbara Station",
+        "artistDisplayName": "Utagawa Hiroshige",
+        "objectDate": "ca. 1833–34",
+        "isPublicDomain": true,
+        "primaryImageSmall": "https://images.metmuseum.org/CRDImages/as/web-large/DP122189.jpg",
+        "objectURL": "https://www.metmuseum.org/art/collection/search/36937",
+        "creditLine": "Rogers Fund, 1918",
+        "sha256": "9d1e4facf00c154de1531d3678dbcbac7ce3cb40c7766bf25ab7816e0e0ee48f",
+        "api": "https://collectionapi.metmuseum.org/public/collection/v1/objects/36937",
+        "path": "met_36937.jpg"
+      },
+      {
+        "objectID": 36490,
+        "title": "South Wind, Clear Sky (Gaifū kaisei), also known as Red Fuji, from the series Thirty-six Views of Mount Fuji (Fugaku sanjūrokkei)",
+        "artistDisplayName": "Katsushika Hokusai",
+        "objectDate": "ca. 1830–32",
+        "isPublicDomain": true,
+        "primaryImageSmall": "https://images.metmuseum.org/CRDImages/as/web-large/DP141062.jpg",
+        "objectURL": "https://www.metmuseum.org/art/collection/search/36490",
+        "creditLine": "Rogers Fund, 1914",
+        "sha256": "681728adc3d32bb3cd106b789b16b4ce8aca6c52d511afb74174021c0228017c",
+        "api": "https://collectionapi.metmuseum.org/public/collection/v1/objects/36490",
+        "path": "met_36490.jpg"
+      },
+      {
+        "objectID": 56897,
+        "title": "Evening Snow on Mount Hira",
+        "artistDisplayName": "Utagawa Hiroshige",
+        "objectDate": "ca. 1832",
+        "isPublicDomain": true,
+        "primaryImageSmall": "https://images.metmuseum.org/CRDImages/as/web-large/DP122130.jpg",
+        "objectURL": "https://www.metmuseum.org/art/collection/search/56897",
+        "creditLine": "The Howard Mansfield Collection, Purchase, Rogers Fund, 1936",
+        "sha256": "bf6707a4a7809c841b177573196951c270a3d3635c338671006de60669d173ad",
+        "api": "https://collectionapi.metmuseum.org/public/collection/v1/objects/56897",
+        "path": "met_56897.jpg"
+      }
+    ]
+  },
+  "shop_revision": [
+    {
+      "path": "counter.png",
+      "sha256": "9c3653cf241f89871121ff89ccd03f542b16437e7e1fc7b971c5d2ab01f9cfa5",
+      "prompt": "Paint a wide 16:9 gameplay background, with NO UI, no letters, no people, no graphical frame, using the supplied record-store painting as the exact source and continuing that scene. The camera is now close to the record maker's counter, slightly looking down. The rear wall shows a tightly cropped low row of the EXACT same record spines leaning inside the same muted peach wooden shelves against grey plum recesses as the source image, taking ONLY THE TOP ONE FIFTH OF THE IMAGE. Vary the leaning, grouped dusty cream, blush pink and blue lavender album spines, leave a little empty shelf to the right and a simple earthenware pink coffee mug in the very upper right. The entire LOWER FOUR FIFTHS of this landscape canvas is one big pale peach maple work surface the same pinkish peach hue as the LIT TOP of the desk in the source image, framed by a narrow deeper salmon wood lip at the very bottom. This is a working texture: KEEP ALL OF THE DESK EMPTY. A little soft ivory window light just along the far left and a quiet long diagonal patch of diffuse light. The center is completely clear and soft, basically flat peach. Very restrained dry brush strokes only at the edges following the horizontal wood grain. Keep colors light and low contrast. Simple flat gouache illustration, large flat opaque shapes with one muted lavender shadow face and imperfect brush-cut edges, exactly the supplied scene's gentle paint technique. NO cinematic gradients or glow. NO saturated red, brown, orange or yellow desk. NO machines, loose records, pens, papers, plants, lamp, keyboard, computer or any other objects sitting on the actual desk. No type, no text or writing, no watermark.",
+      "tool": "Built-in ImageGen",
+      "reference": "assets/authoring/coastal_shop_interiors_20261206/record_store.webp"
+    },
+    {
+      "path": "machines.png",
+      "sha256": "eb597eed6b3dc5330c17128b626b132931df2490e3625aa8c85e76e63ec2231f",
+      "prompt": "Draw an ORIGINAL 2D game prop sprite sheet with transparent background, using the attached record shop illustration ONLY as a precise art style and palette reference. Match its flat opaque painted cut-paper shapes and broad soft lavender shadow planes, almost no outlines, simple slightly irregular matte edges and quiet light coming from upper left. NO distressed grunge, glossy realistic rendering or metallic gradients. TWO separate non-overlapping machines arranged ONE ABOVE THE OTHER, centered on a square canvas. Top half: an old tabletop vinyl record press FRAME, full width to height ratio 2:1, front view very slightly from above, full silhouette visible. Dusky blue-grey lilac enamel square base with TWO stout matching uprights and a cream bar connecting them across the top. Large EMPTY see-through rectangular hole in the middle where the moving piston will go later. On the front of the right-hand upright down at the base a single circular rose pivot. No lever or handle, NO piston or press plate, NO record: they will be animated in game. Bottom half: a separate compact vintage record jacket printing machine, front view in a low rounded block shape very wide and squat (width to height 3:1). Dusty lavender body and pink-peach lid, a single long straight dark horizontal slot across 80% of front just above the bottom, and ONE single big round red-coral button on the upper RIGHT corner. No paper, no stray objects, no words or symbols, no background scenery, no floor or cast shadows. Each machine should fill most of the width, fully within its own half of the transparent canvas, empty transparent space between them. Keep the visual simplicity of the computer and record player in the supplied painting.",
+      "tool": "Built-in ImageGen",
+      "reference": "assets/authoring/coastal_shop_interiors_20261206/record_store.webp"
+    }
+  ]
 }
