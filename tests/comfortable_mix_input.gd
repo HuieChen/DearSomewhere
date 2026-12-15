@@ -6,6 +6,7 @@ var sound: AudioFeedback
 var out := ""
 var taps := {}
 var levels := {}
+var contacts := []
 var failed: Array[String] = []
 var checks := 0
 
@@ -87,9 +88,12 @@ func run() -> void:
     await wait_s(.22)
     start()
     for cue:String in ["paper","flip","snap","stamp","door","door_close","tarot_shuffle","tarot_deal","tarot_slide","tarot_place","tarot_settle"]:
+        var onset:int=taps["Master"].get_frames_available()
         sound.play(cue)
+        var shot:AudioStreamPlayer=sound._shots.back()
+        contacts.append({"cue":cue,"at":onset,"gain_db":shot.volume_db})
         if not baseline and cue in ["door","tarot_slide","tarot_deal","tarot_place"]:
-            check(sound._shots.back().volume_db<=-12.0 and sound._shots.back().volume_db>=-24.0,cue+" keeps a soft, audible contact")
+            check(shot.volume_db<=-12.0 and shot.volume_db>=-24.0,cue+" keeps a soft, audible contact")
         await wait_s(.57)
     finish_clip("contacts")
     await wait_s(.24)
@@ -159,6 +163,6 @@ func run() -> void:
         AudioServer.remove_bus_effect(idx,AudioServer.get_bus_effect_count(idx)-1)
     sound.shutdown()
     await wait_s(.38)
-    FileAccess.open(out.path_join("mix.json"),FileAccess.WRITE).store_string(JSON.stringify({"checks":checks,"failures":failed,"driver":AudioServer.get_driver_name(),"levels":levels},"  "))
+    FileAccess.open(out.path_join("mix.json"),FileAccess.WRITE).store_string(JSON.stringify({"checks":checks,"failures":failed,"driver":AudioServer.get_driver_name(),"levels":levels,"contacts":contacts},"  "))
     print("COMFORT_MIX ",checks," failures=",failed)
     quit(0 if failed.is_empty() else 1)
