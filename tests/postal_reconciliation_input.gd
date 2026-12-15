@@ -133,6 +133,15 @@ func run() -> void:
     verify(host.modal.answer.held==-1 and host.modal.answer.gap==-1 and node("CardSlot_6")==fixed_target,"putting the card back does not replace nearby controls")
     await click("CardSlot_1")
     verify(node("CardSlot_6")==fixed_target and host.modal.answer.held==1,"the next destination survives the first press")
+    var moving: String="Tap a slot, or tap again to cancel." if en else "再点一格换位，点原牌放下。"
+    verify(node("MissingCardRecord").text==moving and node("CampaignFinish").disabled,
+        "a lifted card replaces the stale gap with a move, without supplying the missing rank")
+    var pending: Dictionary = host.modal.answer.duplicate(true)
+    pending.gap=7
+    var resumed:=Work.initial("inventory",pending,{})
+    verify(resumed.cards==pending.cards and resumed.held==1 and resumed.gap==-1 and pending.gap==7,
+        "resume a lifted card from an older marked docket without moving any card")
+    await shot("inventory-moving")
     await click("CardSlot_6")
     await key(KEY_ESCAPE)
     await settle(.4)

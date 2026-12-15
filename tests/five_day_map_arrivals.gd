@@ -64,13 +64,21 @@ func run():
 			else:game._map()
 			await settle(.18)
 			var button=game.modal.find_child("Map_"+dest,true,false)
+			var old_road_id:int=game._street_road.get_instance_id() if is_instance_valid(game._street_road) else 0
+			var same_street:bool=old_road_id!=0 and game._street_road.family==game._street_family(Routes[dest])
+			var started:=Time.get_ticks_usec()
 			await click(button)
 			await wait_arrival()
+			var spent:=Time.get_ticks_usec()-started
 			await settle(.25)
 			if game.view!="world" or is_instance_valid(game.modal):
 				print("MISSED ",day," ",dest)
 				quit(1)
 				return
+			check((game._street_road.get_instance_id()==old_road_id)==same_street,"reuse only within the same street "+dest)
+			check(not game.busy and game.walker.manual_enabled,"can walk again at "+dest)
+			check(game._nearest_landmark()==dest and j.state.location==dest,"save matches the actual arrival at "+dest)
+			print("ARRIVAL_US ",day," ",dest," kept=",same_street," ",spent)
 			var neighbour:=nearest_resident(game)
 			if day==3 and dest in ["record_store","chess_stall","community_center"]:
 				await RenderingServer.frame_post_draw
@@ -79,8 +87,11 @@ func run():
 			check((game.campaign.at(dest) or (dest=="post_office" and game._street_road.entry_ready)) and neighbour.gap>=270,"spacing "+dest)
 			if dest in game.SHOP_INTERIORS:
 				check(game._near_shop_front(dest),"day %d · use the door on arrival at %s"%[day,dest])
-	print("failures=",failures)
-	root.propagate_notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+	print("MAP_ARRIVALS checks=",checks," failures=",failures)
+	game.sound.shutdown()
+	view.queue_free()
+	await process_frame
+	quit(0 if failures.is_empty() else 1)
 
 
 static func nearest_resident(game:Control)->Dictionary:

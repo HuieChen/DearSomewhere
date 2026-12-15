@@ -36,7 +36,7 @@ var _faces_pending := false
 
 # Ease into the second-day tasting with the same ingredients the player
 # will see in the pan. One region or utensil per frame, never a hidden order.
-static func prepare_tasting(index:int)->void:
+static func prepare_tasting(index:int)->bool:
     if index<9:
         Cuts.texture(STOCK[floori(index / 3.0)],"slice",index % 3)
     elif index==9:
@@ -44,7 +44,20 @@ static func prepare_tasting(index:int)->void:
     elif index==10:
         FoodArt.gear(5)
     else:
-        TruckArt.texture(["skillet","burner","board","knife","prep","worktop"][index-11])
+        # These six layers use unmodified source pixels. Share the entry
+        # queue so walking near the truck never waits on a WebP decode.
+        const Images=preload("res://scripts/rebuild/authored_bitmap.gd")
+        var id:String=["skillet","burner","board","knife","prep","worktop"][index-11]
+        var path:String=TruckArt.DIRECTORY+id+".webp"
+        if not Images.queued(path):
+            if Images.textures.has(path):return true
+            Images.prepare_image(path)
+            return false
+        if Images.preparing(path):return false
+        var pixels:=Images.take_image(path)
+        if not Images.textures.has(path) and pixels!=null and not pixels.is_empty():
+            Images.textures[path]=ImageTexture.create_from_image(pixels)
+    return true
 
 func _ready() -> void:
     set_process(role == "burner" and filled)

@@ -440,6 +440,8 @@ func _build_contents()->void:
         if not controller.journey.may_extract(expected_token):
             finish_button.hide()
             return
+        if expected_token=="war_letter:1" and controller.host.preferences.values.language=="en":
+            _prepare_facsimiles()
         # Old saves with a read page or a revision already have the paper out.
         if not answer.get("extracted",false) and answer.get("seen",[]).is_empty() and answer.get("strikes",[]).is_empty():
             finish_button.hide()
@@ -686,6 +688,30 @@ func _folio_arrow(glyph:String,at:Vector2,direction:int,on_turn:=Callable())->Bu
     arrow.add_theme_color_override("font_disabled_color",Color("8e7c6366"))
     return arrow
 
+# The seven original scans form one physical stack. Start reading them while
+# the envelope is in hand, after permission and before the pull. They remain
+# private to this reader and never change the persisted page or seen list.
+var _pending_facsimiles:Dictionary={}
+
+func _prepare_facsimiles()->void:
+    for i in 7:
+        var path:=AuthoredMail.ROOT+("war_facsimile_%d.png"%(i+1))
+        if _pending_facsimiles.has(path) or ResourceLoader.has_cached(path):continue
+        if ResourceLoader.load_threaded_request(path,"Texture2D")==OK:
+            _pending_facsimiles[path]=true
+
+func _facsimile(index:int)->Texture2D:
+    var path:=AuthoredMail.ROOT+("war_facsimile_%d.png"%(index+1))
+    if _pending_facsimiles.erase(path):
+        var scan:=ResourceLoader.load_threaded_get(path) as Texture2D
+        if scan!=null:return scan
+    return load(path) as Texture2D
+
+func _exit_tree()->void:
+    # Closing the envelope before pulling it out still ends each request.
+    for path:String in _pending_facsimiles:ResourceLoader.load_threaded_get(path)
+    _pending_facsimiles.clear()
+
 func _war_reader(pages: Array, seen: Array) -> void:
     var object := READING_WELL
     var english: bool = controller.host.preferences.values.language == "en"
@@ -704,7 +730,7 @@ func _war_reader(pages: Array, seen: Array) -> void:
             UI.place(scroll,tray,box)
             var page_art:=TextureRect.new()
             var scan:=AtlasTexture.new()
-            scan.atlas=load(AuthoredMail.ROOT+("war_facsimile_%d.png"%(i+1)))
+            scan.atlas=_facsimile(i)
             scan.region=Rect2(31,14,831,1235)
             scan.filter_clip=true
             page_art.texture=scan
