@@ -187,18 +187,32 @@ func load_samples() -> void:
 		if wav:
 			var names:Dictionary={"wind":t("风","Wind"),"water":t("流水","Water"),"fire":t("炉火","Fire")}
 			register_sample("shop_"+kind,names[kind],wav.get_length(),kind)
-	var folder:=DirAccess.open("user://recordings")
-	if folder:
-		for file in folder.get_files():
-			if file.get_extension().to_lower()!="wav":continue
-			var wav:=AudioStreamWAV.load_from_file("user://recordings/"+file)
-			if wav:
-				var metadata:Dictionary=preload("res://scripts/ui/media_metadata.gd").read("user://recordings/"+file+".json")
-				var title:=str(metadata.get("name",""))
-				if title.is_empty():
-					title=preload("res://scripts/ui/media_metadata.gd").location_label(metadata,locale)
-				if title.is_empty():title=t("随身录音 ","Field recording ")+str(sample_items.size()-2)
-				register_sample("field_"+file,title,wav.get_length(),"pulse")
+	# Open a take on demand. Reading every full-length WAV at entry can stall the shop.
+	var directory:String=model.recording_directory
+	if not DirAccess.dir_exists_absolute(directory):return
+	var files:=DirAccess.get_files_at(directory)
+	files.sort()
+	files.reverse()
+	var first_field:=sample_items.size()
+	for file:String in files:
+		if file.get_extension().to_lower()!="wav" or file.ends_with(".pending.wav"):continue
+		var path:=directory.path_join(file)
+		var metadata:Dictionary=Camera.Metadata.read(path+".json")
+		var duration:=float(metadata.get("seconds",0.0))
+		if duration<=0 or not is_finite(duration):
+			var wav:=AudioStreamWAV.load_from_file(path)
+			if wav==null:continue
+			duration=wav.get_length()
+		if duration<=0:continue
+		var title:=str(metadata.get("name",""))
+		if title.is_empty():
+			var detail:=preload("res://scripts/ui/recorder_details.gd").label_for(metadata,locale)
+			var place:=Camera.Metadata.location_label(metadata,locale)
+			title=place+" · "+detail if not place.is_empty() and not detail.is_empty() else place+detail
+		if title.is_empty():title=t("随身录音 ","Field recording ")+str(sample_items.size()-first_field+1)
+		register_sample("field_"+file,title,duration,"pulse")
+		samples.set_item_tooltip(samples.item_count-1,title+" · %ds"%ceili(duration))
+	if sample_items.size()>first_field:samples.select(first_field)
 
 func register_sample(id:String,caption:String,duration:float,kind:String) -> void:
 	sample_items.append({"id":id,"name":caption,"duration":minf(duration,60.0),"sound_kind":kind})
@@ -296,6 +310,7 @@ func audition_sample()->void:
 	player.stop()
 	_playing_mix=false
 	var preview_model:=Arrangement.new()
+	preview_model.recording_directory=model.recording_directory
 	preview_model.cache=model.cache
 	var index:int=preview_model.add_sample(sample_items[samples.selected],0,0)
 	preview_model.clips[index].length=minf(8.0,preview_model.clips[index].length)

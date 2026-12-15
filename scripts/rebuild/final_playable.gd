@@ -1206,6 +1206,11 @@ func _track_conversation_actors(dialogue: SceneDialogue, actor_id: String) -> vo
 		courier = walker
 		var actor: Control = _street_road.world.get_node_or_null("Resident_" + actor_id)
 		if is_instance_valid(actor): resident = actor.portrait
+		# The chess visitor and street resident have separate nodes. When
+		# the speaker is already at the board, blend the visible guest.
+		var visitor = _street_road.world.get_node_or_null("ChessVisitor")
+		if visitor != null and not actor_id.is_empty() and visitor.guest == actor_id and is_instance_valid(visitor.figure) and visitor.figure.is_visible_in_tree():
+			resident = visitor.figure
 	elif view in SHOP_INTERIORS:
 		resident = stage.get_node_or_null("ShopResident") as TextureRect
 		# Close-ups have no walker to sample once the street is unmounted.
@@ -1714,6 +1719,9 @@ func _quickbar_action(action:String) -> void:
 		"recorder":_recorder()
 		"settings":_settings_page(false)
 
+func _recording_directory()->String:
+	return core.save_path.get_base_dir()+"/recordings" if core.save_path.contains("/qa/") else "user://recordings"
+
 func _recorder()->void:
 	if busy or is_instance_valid(modal) or view not in SHOP_INTERIORS and view not in ["world","counter","post_office_room","observatory"]:return
 	var postal_room:=stage.get_node_or_null("PostOfficeInterior")
@@ -1723,7 +1731,8 @@ func _recorder()->void:
 	var recorder:=preload("res://scripts/ui/field_recorder.gd").new()
 	recorder.locale=preferences.values.language
 	recorder.location_caption=_tr(PaperMap.DESTINATION_NAMES.get(_nearest_landmark(),["邮局","Post office"])[0],PaperMap.DESTINATION_NAMES.get(_nearest_landmark(),["邮局","Post office"])[1])
-	recorder.directory=core.save_path.get_base_dir()+"/recordings" if core.save_path.contains("/qa/") else "user://recordings"
+	recorder.directory=_recording_directory()
+	recorder.details.room="writing_room" if view=="post_office_room" and post_office_room_index==1 else view
 	recorder.road=_street_road if is_instance_valid(_street_road) and view=="world" else null
 	recorder.location_provider=func():
 		var names:Array=PaperMap.DESTINATION_NAMES.get(_nearest_landmark(),["邮局","Post office"])
@@ -2258,6 +2267,8 @@ func _bag(focus_letter:String="",feedback:bool=true,campaign_mode:bool=false) ->
 	var rebuilding_bag:=is_instance_valid(modal) and modal.name in ["MailBag","CampaignSatchel"]
 	var root:=_overlay(not rebuilding_bag)
 	root.name="CampaignSatchel" if campaign_mode else "MailBag"
+	if view=="world" and is_instance_valid(walker):
+		PaperPresentation.bind_street(root,walker,_closeup_hidden_residents)
 	if _bag_photos_visible:
 		var photos:Array[String]=FieldCamera.photo_paths(_photo_directory())
 		var width:=clampf(104+mini(photos.size(),4)*250,856,1112)
@@ -2496,7 +2507,7 @@ func _collect_bag_entries()->Array[Dictionary]:
 		if label.is_empty():label=_tr("照片","Photo")
 		var place:String=FieldCamera.Metadata.location_label(data,preferences.values.language).strip_edges()
 		entries.append({"kind":"photo","id":path,"path":path,"label":label,"description":label if place.is_empty() else label+" · "+place})
-	var record_directory:String=core.save_path.get_base_dir()+"/recordings" if core.save_path.contains("/qa/") else "user://recordings"
+	var record_directory:String=_recording_directory()
 	if not DirAccess.dir_exists_absolute(record_directory):return entries
 	var recorded_paths:=preload("res://scripts/ui/field_recorder.gd").saved_paths(record_directory)
 	for index:int in recorded_paths.size():

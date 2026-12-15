@@ -169,8 +169,8 @@ func towel_input(view:Control,day:int)->void:
 	turner_event(view,grip,"down")
 	await create_timer(.17).timeout
 	verify(lens._lifting and not lens._turner_on_pan(),"handle lifts without stirring")
-	var pose:Transform2D=lens.Turner.turner_projection(lens._carry_angle,lens._carry_pitch,lens._carry_roll,lens.CAMERA_ELEVATION,lens._carry_scale)
-	var raised:Vector2=lens.Turner.metal_point(Vector2(grip_x,0),lens._neck(),lens._carry_angle,lens._carry_pitch,lens._carry_roll,lens.CAMERA_ELEVATION,lens._carry_scale)
+	var pose:Transform2D=lens.Turner.turner_projection(lens._carry_angle,lens._carry_pitch,lens._carry_roll,lens.CAMERA_ELEVATION,lens.TOOL_SCALE)
+	var raised:Vector2=lens.Turner.metal_point(Vector2(grip_x,0),lens._neck(),lens._carry_angle,lens._carry_pitch,lens._carry_roll,lens.CAMERA_ELEVATION,lens.TOOL_SCALE)
 	verify((lens._painted_head+raised).distance_to(grip)<24.0,"hand stays on the selected grip")
 	verify(lens._painted_head.distance_to(park)<30,"grabbing the raised handle does not pull the blade down")
 	for corner in [Vector2(-40,-31.5),Vector2(-40,31.5),Vector2(40,-31.5),Vector2(40,31.5)]:

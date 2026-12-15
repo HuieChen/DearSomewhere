@@ -9,6 +9,7 @@ var seed_value := 23817
 var cache: Dictionary = {}
 var error := ""
 var hosted_role := ""
+var recording_directory := "user://recordings"
 var project_path := "user://projects/current.json"
 
 func length() -> float:
@@ -90,7 +91,7 @@ func load_pcm(sample_id: String) -> Dictionary:
 	if sample_id in ["shop_wind","shop_water","shop_fire"]:
 		wav = load("res://art/town_sound_cc0/"+sample_id.trim_prefix("shop_")+".wav")
 	elif sample_id.begins_with("field_") and sample_id == sample_id.get_file():
-		var path := "user://recordings/"+sample_id.trim_prefix("field_")
+		var path := recording_directory.path_join(sample_id.trim_prefix("field_"))
 		if FileAccess.file_exists(path):
 			wav = AudioStreamWAV.load_from_file(path)
 	if wav == null or wav.format != AudioStreamWAV.FORMAT_16_BITS:
@@ -167,6 +168,7 @@ func mix_async():
 	# Packed PCM arrays are copy-on-write, so this reuses decoded samples without
 	# copying their buffers or allowing the worker to mutate the live cache.
 	snapshot.cache = cache.duplicate(true)
+	snapshot.recording_directory = recording_directory
 	snapshot.project_path = project_path
 	var worker := Thread.new()
 	var start_error := worker.start(Callable(snapshot, "mix"))

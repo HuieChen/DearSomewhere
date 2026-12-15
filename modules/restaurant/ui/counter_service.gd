@@ -91,14 +91,14 @@ func _install_tools() -> void:
 	board_view.get_node("SwapView").position.y = 178
 	lens.back.hide()
 	var back_to_board:Button = lens.get_node("SwapView")
-	back_to_board.position = Vector2(43,44)
+	back_to_board.position = lens.BACK_AT
 	back_to_board.text = "Chop" if english else "回案板"
 	back_to_board.accessibility_name = back_to_board.text
-	lens.get_node("SeasonFromPan").position = Vector2(43,555)
-	lens.get_node("AddPrep").position = Vector2(43,622)
+	lens.get_node("SeasonFromPan").position = lens.PAN_ACTIONS_AT
+	lens.get_node("AddPrep").position = lens.PAN_ACTIONS_AT+lens.PAN_ACTION_STEP
 	var water:Button = game._dock_button(lens,"Add water" if english else "加水",water_in,194)
 	water.name = "AddWater"
-	water.position = Vector2(43,689)
+	water.position = lens.PAN_ACTIONS_AT+lens.PAN_ACTION_STEP*2
 	plate = game._dock_button(lens,"Plate up" if english else "装盘",dish,224,32)
 	plate.name = "PlateMeal"
 	plate.position = Vector2(1214,82)
@@ -331,9 +331,7 @@ func request_close() -> bool:
 	if phase=="board" and game.board_closeup._armed:
 		game.board_closeup.stop_gesture()
 		return true
-	if phase=="pan" and game.pan_closeup._last.is_finite():
-		game.pan_closeup.stop_gesture()
-		return true
+	if phase=="pan" and game.pan_closeup.cancel_turner(): return true
 	if phase=="pan": _close_rack()
 	game._show_pause()
 	return true

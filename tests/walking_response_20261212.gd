@@ -124,6 +124,48 @@ func run()->void:
     walker._process(.1)
     check(walker.velocity.is_zero_approx(),"cancel discards a direction buffered on the same frame")
     reset()
+    for modifier:Key in [KEY_CTRL,KEY_ALT,KEY_META]:
+        for code:Key in [KEY_A,KEY_D,KEY_S,KEY_W,KEY_LEFT,KEY_RIGHT,KEY_UP,KEY_DOWN]:
+            reset()
+            var origin:Vector2=walker.foot
+            var combo:=InputEventKey.new()
+            combo.keycode=code
+            combo.physical_keycode=code
+            combo.ctrl_pressed=modifier==KEY_CTRL
+            combo.alt_pressed=modifier==KEY_ALT
+            combo.meta_pressed=modifier==KEY_META
+            combo.pressed=true
+            key(modifier,true)
+            Input.parse_input_event(combo)
+            Input.flush_buffered_events()
+            walker._process(.05)
+            var stayed:bool=walker.foot==origin
+            key(modifier,false)
+            walker._process(.05)
+            key(code,false)
+            var label:=OS.get_keycode_string(modifier)+"+"+OS.get_keycode_string(code)
+            check(stayed and walker.foot==origin,"shortcut stays still through modifier release "+label)
+            key(code,true)
+            key(code,false)
+            walker._process(.05)
+            check(walker.foot!=origin,"fresh movement after "+label)
+    reset()
+    walker.set_tool_movement(KEY_D,true)
+    walker.notification(Node.NOTIFICATION_WM_WINDOW_FOCUS_OUT)
+    var before_loss:Vector2=walker.foot
+    walker._process(.05)
+    walker.notification(Node.NOTIFICATION_WM_WINDOW_FOCUS_IN)
+    walker._process(.05)
+    check(walker.foot==before_loss,"a forwarded direction cannot survive switching applications")
+    walker.set_tool_movement(KEY_D,false)
+    reset()
+    key(KEY_SHIFT,true)
+    key(KEY_D,true)
+    walker._process(.05)
+    check(walker.velocity.x>0 and walker._shift_blend>0,"shift still accelerates a normal step")
+    key(KEY_D,false)
+    key(KEY_SHIFT,false)
+    reset()
     var stale:Array=[]
     walker.walk_to(walker.foot+Vector2(600,0),func():stale.append("old"))
     walker.set_process(false)
