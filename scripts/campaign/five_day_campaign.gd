@@ -734,10 +734,20 @@ func _task_hud_expected_mark()->String:
         if next_object>=0:return "attic:%d:%d"%[int(journey.state.day),next_object]
     return ""
 
+var _slip_stop:=""
+var _slip_near:=false
+
 func _refresh_task_caption()->void:
     if not is_instance_valid(host.stage):return
     var button:=host.stage.find_child("OpenTasks",true,false) as TaskSlip.TaskPreview
     if button!=null:TaskSlip.refresh(button,self)
+    _slip_stop=""
+    if active() and host.view=="world":
+        var step:Dictionary=journey.current_step()
+        var place:=str(step.get("place",""))
+        if journey.token() in ["music_found:0","food_application:2","mayor:3"] or (step.get("kind")=="talk" and place in host.SHOP_INTERIORS and not has_mail_to_present()):
+            _slip_stop=place
+            _slip_near=at(place)
 
 # Keep a single full-resolution portrait in preparation at a time. The
 # supplied art includes several 2480 x 3508 poses for the mayor. Decoding
@@ -797,8 +807,8 @@ func mount(spread_arrival:bool=false)->void:
             var attic:=UI.paper_action(host.stage,host._tr("▲ 二楼","▲ Upstairs"),Rect2(1330,113,170,54),open_attic)
             attic.name="AtticEntry";attic.z_index=3
         var interior:Node=host.stage.get_node_or_null("PostOfficeInterior")
-        if interior!=null and not interior.room_changed.is_connected(_show_room_objects):
-            interior.room_changed.connect(_show_room_objects)
+        if interior!=null and not interior.room_changed.is_connected(_office_room_changed):
+            interior.room_changed.connect(_office_room_changed)
         if interior!=null and journey.state.events.solmere.done:
             preload("res://scripts/campaign/kept_letter_viewer.gd").post_town_letter(host,interior)
         _mount_maya_letter()
@@ -948,6 +958,12 @@ func _morning_prompt(index:int)->void:
     for item_name:String in ["OpeningMossnerBubble","TalkToOpeningMossner"]:
         var cue:=host.stage.find_child(item_name,true,false) as Control
         if cue!=null:cue.visible=index==0 and not speaking and not _morning_seen()
+
+# The panorama changes without a new scene or a completed step.
+# Host has already switched the active counter, desk and exit.
+func _office_room_changed(index:int)->void:
+    _show_room_objects(index)
+    _refresh_task_caption()
 
 func _show_room_objects(index:int)->void:
     var mossner:=host.stage.find_child("OpeningMossnerLayer",true,false) as Control
@@ -1822,6 +1838,12 @@ func map_letter_note()->String:
             var turns:Array = journey.event("solmere").steps[index-1].turns
             var lead:=_relay_line(turns)
             return host._tr(lead.zh,lead.en)
+    # The next piece of mail may still be on the counter. Don't describe
+    # its marks to someone who hasn't collected it.
+    if _awaiting_pickup():
+        if not _morning_seen():return ""
+        if not at("post_office"):return host._tr("回邮局柜台取信。","Collect the mail at the post office counter.")
+        return ""
     # These directions are only known after finishing the preceding conversation.
     match journey.token():
         "war_letter:1":
@@ -1840,7 +1862,7 @@ func map_letter_note()->String:
         "dog_gift:4":return host._tr("回社区中心，把寄件号报给 cici。","Take the tracking number to the community centre so Cici can write it down for Star South.")
         "cover_letter:3":return host._tr("晓六读过这份了。带回邮局，把她点头的那一稿寄走。","Saturday has read this draft. Take the copy she chose to the post office and send it.")
         "performance:0":return host._tr("Rae 昨天答应带录音来。去观景台找她。","Rae said yesterday she’d bring the recording. Meet her at the lookout.")
-        "offer:0":return host._tr("回邮局柜台，用放大镜看红纸右下角。","At the post office counter, use the lens on the bottom right of the red sheet.")
+        "offer:0":return host._tr("在邮局柜台看看红色广告单。","Examine the red flyer at the post office counter.")
         "portfolio:1":return host._tr("回邮局，把晓六的求职材料装好。","Pack Saturday’s application at the post office.")
         "maya_truth:1":return host._tr("回书店，和 Maya 对照两份访谈。","Compare the two interviews with Maya at the bookshop.")
         "maya_truth:letter":
@@ -1866,9 +1888,6 @@ func map_letter_note()->String:
     if not _morning_seen():return ""
     var current:Dictionary = journey.current_step()
     if current.is_empty():return ""
-    if _awaiting_pickup():
-        if not at("post_office"):return host._tr("回邮局柜台取信。","Collect the mail at the post office counter.")
-        return ""
     if current.place=="post_office" and not at("post_office") and str(current.kind) not in ["talk","write"]:
         if current.kind=="inspect":return host._tr("回邮局柜台 · %s","Post office counter · %s") % host._tr(str(current.title),str(current.title_en))
         return host._tr("回邮局 · %s","Post office · %s") % host._tr(str(current.title),str(current.title_en))
@@ -2570,7 +2589,7 @@ func _resume_inspection(token:String,work:Dictionary,brief:bool)->String:
     if token=="theo:1":
         return host._tr("查签收单","Check the log") if brief else host._tr("查签收单，按件号取出姑妈的信。","Check the receipt log and collect the letter from Theo’s aunt.")
     if token=="radio:1":
-        return host._tr("找收音机","Find the radio") if brief else host._tr("从西区 B 架 17 号箱里取出 Arthur 的包裹。","Find Arthur’s parcel in crate 17 on shelf B, west section.")
+        return host._tr("核对寄件方","Check the sender") if brief else host._tr("对照寄件方，找出 Arthur 的包裹。","Check the sender to find Arthur’s parcel.")
     if token=="returned_mayor:0":
         if not first:
             if page==1:return host._tr("翻回退件看外封","Check the envelope") if brief else host._tr("翻回信封，用放大镜看收件栏旁的印记。","Turn back to the envelope. Check the mark by the address with the lens.")
@@ -2622,15 +2641,54 @@ const ROUND_CUES := {
     "music_home:2":["Siri 跑哪儿去了？","Where’s Siri?"]
 }
 
+# Point back to the physical counter only for work that happens there.
+# Jo's letter, the sorting tray and the stairs belong to the other room.
+func _counter_direction()->String:
+    if host.view!="post_office_room" or host.post_office_room_index!=1:return ""
+    var token:String=journey.token()
+    if token in ["maya_truth:letter","somewhere:0"] or token.is_empty():return ""
+    if not _morning_seen():return host._tr("到左边柜台找 Mossner","See Mossner at the left counter")
+    if _awaiting_pickup():return host._tr("到左边柜台取信","Collect mail at the left counter")
+    if journey.current_step().get("place","")=="post_office":
+        return host._tr("回左边的分信柜台","Return to the left counter")
+    return ""
+
+# Offer navigation in the existing tool slot. Never complete a step by
+# opening the task list or moving through the doorway.
+func task_room()->int:
+    if host.view!="post_office_room":return -1
+    if not _counter_direction().is_empty():return 0
+    if host.post_office_room_index!=0:return -1
+    if journey.token() in ["maya_truth:letter","somewhere:0"]:return 1
+    if journey.current_step().get("place","")=="postal_loft":return 1
+    if journey.current_id().is_empty() and int(journey.state.day)<5 and journey.day_complete():return 1
+    return -1
+
+func go_to_task_room()->void:
+    var next:=task_room()
+    if next<0 or host.busy:return
+    var room:Node=host.stage.get_node_or_null("PostOfficeInterior")
+    if room==null or room.transitioning:return
+    host._close()
+    room.show_room(next)
+
 # On the clipped three-line slip lead with the place, person or object.
 # Its opened sheet and accessible description retain the complete instruction.
 func _short_task(full:String)->String:
     var token:String=journey.token()
+    if not _counter_direction().is_empty():return full
     if not _morning_seen() and not full.is_empty():
         return host._tr("邮局柜台找 Mossner","Meet Mossner at the counter")
+    if _awaiting_pickup() and not at("post_office"):return host._tr("回邮局取信","Collect mail at the post office")
+    if token=="somewhere:0":
+        if at("post_office") and host.post_office_room_index==1:return host._tr("窗下的分信格","Tray by the window")
+        return host._tr("邮局右间 · 分信格","Post office · Right room")
+    if token=="food_application:2" and _needs_food_stash():
+        return host._tr("树下的薯条盒","Fry carton by the tree") if at("chess_stall") else host._tr("跟 Siri 去棋摊","Follow Siri to the chess stall")
+    if token=="music_found:0" and at("chess_stall"):return host._tr("拾起地上的贺卡","Pick up the card")
     if token=="grandmother:1" and _awaiting_pickup():
         return host._tr("拿起 Anne 的绳扣信","Pick up Anne’s envelope")
-    if token=="grandmother:2":
+    if token=="grandmother:2" and at("post_office"):
         match str(journey.work("grandmother").get("answer",{}).get("handling","sealed")):
             "inside":return host._tr("捏住纸边抽信","Pull out the letter")
             "folded":return host._tr("展开信纸","Unfold the letter")
@@ -2689,7 +2747,10 @@ func _task_summary()->String:
         if at("post_office") and host.post_office_room_index==1:
             return host._tr("读书桌上 Jo 的信。","Read Jo’s letter on the desk.")
         return host._tr("去邮局右边的工作间读 Jo 的信。","Read Jo’s letter in the room on the right at the post office.")
+    var way_back:=_counter_direction()
+    if not way_back.is_empty():return way_back
     if journey.token()=="grandmother:2":
+        if not at("post_office"):return host._tr("回邮局柜台拆外婆的信。","Open Grandma’s letter at the post office counter.")
         match str(journey.work("grandmother").get("answer",{}).get("handling","sealed")):
             "inside":return host._tr("捏住纸边，抽出外婆的信。","Pull Grandma’s letter out by the edge.")
             "folded":return host._tr("展开外婆折好的信纸。","Unfold Grandma’s letter.")
@@ -2698,10 +2759,10 @@ func _task_summary()->String:
         if host.view=="post_office_room" and host.post_office_room_index==0:
             return host._tr("找 Mossner 取今天的信。","Ask Mossner for today’s mail.")
         return host._tr("回邮局柜台，找 Mossner 接信。","Meet Mossner at the post office counter.")
-    if journey.token()=="music_home:0":return map_letter_note()
+    if journey.token()=="music_home:0" and not at("lookout"):return map_letter_note()
     if _awaiting_pickup():
-        if journey.token()=="grandmother:1":return host._tr("拿起柜台上写着 Anne 的绳扣信。","Pick up the string envelope marked Anne.")
         if not at("post_office"):return map_letter_note()
+        if journey.token()=="grandmother:1":return host._tr("拿起柜台上写着 Anne 的绳扣信。","Pick up the string envelope marked Anne.")
         return host._tr("拿上柜台的信。","Pick up the mail at the counter.")
     var id:String=journey.current_id()
     if id.is_empty():
@@ -2715,6 +2776,7 @@ func _task_summary()->String:
         var actions:=Paper.sequence_actions(token,current,saved)
         return Paper.sequence_caption(token,current,actions.size(),host.preferences.values.language=="en")
     if place=="postal_loft":
+        if at("post_office") and host.post_office_room_index==1:return host._tr("从书桌旁上楼。","Go upstairs by the writing desk.")
         if at(place):return host._tr("拆开书桌右边那封「给将来的我」。","Open “For my future self” on the right of the desk.")
         return host._tr("从邮局右边的工作间上楼。","Go upstairs from the room on the right at the post office.")
     if has_mail_to_present():
@@ -2722,6 +2784,18 @@ func _task_summary()->String:
         if not heard.is_empty() or journey.work(id).get("read_shop_note",false):
             return map_letter_note()
         return round_question()
+    if at(place):
+        if _needs_food_stash():return _interaction_label(current)
+        if host.view in host.SHOP_INTERIORS:
+            match journey.token():
+                "maya_fracture:0","maya_truth:2":return _interaction_label(current)
+                "xanni:1":return host._tr("看看柜台上的照片。","Look at the photo on the counter.")
+                "tarot_damage:0":return host._tr("和夏透明一起检查包裹。","Check the parcel with Xia Touming.")
+                "mayor:2":return host._tr("看看值班台上的照片。","Check the photo at the duty desk.")
+        if journey.token()=="mayor:3":return host._tr("在窗口买根骨头。","Buy a bone at the window.")
+        if journey.token()=="radio:2":return host._tr("核对包裹件号。","Match the parcel number.")
+        if journey.token()=="portfolio:1":return host._tr("装好晓六的求职材料。","Pack Saturday’s application.")
+        if journey.token()=="dog_gift:2":return host._tr("帮南星装好礼盒。","Pack Star South’s gift.")
     if journey.token()=="maya_truth:1" and host.view=="bookstore":
         var pages_seen:Array=journey.work(id).get("answer",{}).get("seen",[])
         if pages_seen.size()>=2:return host._tr("收好两份访谈。","Put both copies away.")
@@ -2983,6 +3057,10 @@ func replay_recording()->void:
         host._tr("吉他演奏","Guitar recording"),host._tr("Rae 留给 Anne 的一份","A copy for Anne, from Rae"))
 
 func _process(delta:float)->void:
+    # Walking to a stop never remounts the HUD. Only reprint on crossing
+    # the same arrival boundary used by interaction, not on every footstep.
+    if not _slip_stop.is_empty() and host.view=="world" and not host.busy and not is_instance_valid(host.modal) and at(_slip_stop)!=_slip_near:
+        _refresh_task_caption()
     if _paper_index<_paper_count and active() and not host.busy and host.view not in ["title","ending_still"]:
         if _portrait_day==1:
             if preload("res://scripts/campaign/campaign_art.gd").prepare_layer(_paper_index):_paper_index+=1
