@@ -93,15 +93,15 @@ func _init(host: Control) -> void: g=host
 func active() -> bool: return g.stage in ["ENVELOPE","WAX_SEAL"]
 func hint() -> String:
 	if g.stage=="ENVELOPE":
-		return "把折好的信放进信封，轻轻送入一半就好。" if not inserted else "拖住上方三角翻盖，向下拉到封口。"
+		return "把折好的信推入袋口，先留一半在外面。" if not inserted else "把三角封舌合下来。"
 	match phase:
-		"MATCH": return "拖起火柴，在火柴盒侧面划过，再把火苗移到烛芯。"
-		"PELLETS": return "拖一份蜡粒到小勺的凹槽里。"
-		"MELT": return "将勺子放在烛火上方，让蜡粒完全融化。"
-		"POUR": return "把融蜡勺移到封口圆标上方后松手。倒下的蜡无法收回。"
-		"POURING": return "正在倾倒。蜡迹会永久留在落下的位置。"
-		"STAMP": return "拖起印章，将底座压在蜡上，按住至少一秒再松开。" if pour_good else "蜡倒偏了，痕迹会保留。仍可盖章并寄出这封信。"
-		_: return "等待火漆冷却。印记已定型，不能重盖。"
+		"MATCH": return "在盒侧划亮火柴，再凑近烛芯。"
+		"PELLETS": return "把蜡粒放进勺里。"
+		"MELT": return "把勺子移到火上，等蜡化开。"
+		"POUR": return "勺口对着封口的圆标，松手倒蜡。蜡落下就收不回了。"
+		"POURING": return "蜡流下来了。"
+		"STAMP": return "把印章压在蜡上，按住一秒再抬起。" if pour_good else "蜡落偏了。就在这儿压章，信还是能寄。"
+		_: return "等蜡凉下来，印就定了。"
 func say() -> void: g.say(hint())
 func mouse_move(p: Vector2) -> void:
 	previous=pointer;pointer=p
