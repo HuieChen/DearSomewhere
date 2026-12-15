@@ -863,7 +863,14 @@ func operate(journey,current:Dictionary,token:String,language:String,quarrel_cho
                 await click_at(fold)
                 await settle(.5)
             elif current.get("desk_work","") == "inventory":
-                for slot in [2,5,1,6,1,7,1]:await click("CardSlot_"+str(slot))
+                for slot in [2,5,1,6,1,7,1]:
+                    var before:Dictionary=host.modal.answer.duplicate(true)
+                    await click("CardSlot_"+str(slot))
+                    var until:=Time.get_ticks_msec()+1800
+                    while host.modal.answer==before and Time.get_ticks_msec()<until:await process_frame
+                    var inventory:Dictionary=host.modal.answer
+                    print("INVENTORY ",slot," ",inventory.cards," held=",inventory.get("held",-1)," gap=",inventory.get("gap",-1))
+                    if not verify(inventory!=before,"each tap registers on the inventory slip "+str(slot)):return
                 await click("CampaignFinish")
             elif token=="blank:1":
                 verify(journey.token()=="blank:2" and is_instance_valid(node("AdvanceDialogue")),"showing the sealed cloth envelope starts Chenyuan's own reply")
