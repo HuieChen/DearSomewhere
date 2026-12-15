@@ -19,6 +19,7 @@ const DELIVERY_MILESTONES := {
     "music_home:2":{"recipient":"小浣熊","recipient_en":"Raccoon","item":"音乐贺卡","item_en":"Musical card","proof":"小浣熊听见怪兽吼，认出了朋友寄来的贺卡。","proof_en":"Raccoon heard the roar and recognised the card from their friend."}
 }
 const PublicRoute=preload("res://scripts/puzzles/public_route.gd")
+const Replies=preload("res://scripts/campaign/round_replies.gd")
 const PERSONAL_LETTERS := ["grandmother","last_letter","somewhere"]
 
 signal task_marked(key: String)
@@ -150,6 +151,15 @@ func journal_note(id:String,english:bool,fallback:String="")->String:
     var flags:Dictionary=state.get("flags",{})
     var line:Array=[]
     match id:
+        "anonymous":
+            line=Replies.last_stop(state.events.anonymous.choices)
+        "theo":
+            var card:Dictionary=state.events.theo.choices.get("3",{})
+            if card.get("heard",false) and not Replies.read_phrase(card).is_empty():
+                line=["我敲了四下。轮到 Theo，那四下就快了些。他说 Rae 还记得外婆怎么敲。","I tapped four beats. Theo played them a little faster. He says Rae remembers how Grandma played them."]
+        "performance":
+            if state.events.performance.choices.get("0",{}).get("rae_played",false):
+                line=["还是那四下。Rae 敲得慢些。我把那晚的录音收进了本子里。","The same four beats, a little slower in Rae’s hands. I tucked the recording into my notebook."]
         "war_letter":
             if flags.get("war_sealed",false):
                 line=["门牌换了，旧职务还在。Arthur 收到信时，封口是好的。","The number had changed, but the old job title was still there. I gave Arthur the letter unopened."]
@@ -160,7 +170,7 @@ func journal_note(id:String,english:bool,fallback:String="")->String:
         "cat_letter":
             match flags.get("cat_open",""):
                 "outside":line=["孩子认出了年糕的爪印。信送到豆包家时，封蜡还是好好的。","The child recognised Niangao’s paw print. The seal was intact when I handed it to Doubao’s family."]
-                "open":line=["我拆了年糕的信，又把它封了回去。豆包家说，它三点钟是去找布球的。","I opened Niangao’s letter and sealed it again. Doubao’s family say the three o’clock visits are about a cloth ball."]
+                "open":line=["我拆了年糕的信，又封了回去。封口翘了一角。邻居说：“下回留给我自己拆吧。”","I opened Niangao’s letter and resealed it. A corner lifted. The neighbour asked to open the next one in person."]
         "old_quarrel":
             match flags.get("quarrel_route",""):
                 "edit":line=["Xanni 一眼就看见了墨迹。她问我，那几句是谁涂掉的？","Xanni noticed the ink straight away. She asked who’d blacked out those lines."]
@@ -225,14 +235,10 @@ func current_step(id:String="")->Dictionary:
     if id == "maya_truth" and index == 1:
         if not state.flags.get("maya_letter_permission",false):return item.steps[0].duplicate(true)
         if not state.flags.get("maya_letter_read",false):return item.desk_reading.duplicate(true)
-    if id=="anonymous" and index==1 and state.events[id].choices.has("2") and state.events[id].choices.has("3"):
-        # Last stop. Do not ask Anne to check letters that have already been received.
-        var turns:Array=current.turns
-        turns=turns.filter(func(turn:Dictionary):return not str(turn.zh).contains("剩下的请继续核对") and turn.get("source_id","")!="c16_0462")
-        turns.insert(2,{"speaker":"宇星晴","zh":"给我呀？那天我在旁边笑，Rae 说回头能剪掉。","en":"For me? I was laughing right next to the mic. Rae said she could cut it out."})
-        current.turns=turns
     if id == "anonymous" and index == 3 and int(state.day) != 3:
         current.place = "tarot_shop"
+    if current.get("kind")=="talk" and current.has("turns"):
+        Replies.adapt(current,id+":"+str(index),self)
     return current
 
 func token(id:String="")->String:
@@ -549,6 +555,10 @@ func submit(expected_token:String,answer:Dictionary,place:String,location_snapsh
         state["flight_pending"]=true
     if id=="anonymous":
         var pending:=unsigned_remaining()
+        if pending.is_empty():
+            # JSON keys need not be in receipt order. Keep this inside the same
+            # transaction as the final handoff. No new save slot or migration.
+            progress.choices[expected_token.get_slice(":",1)].last_stop=true
         progress.step=item.steps.size() if pending.is_empty() else pending[0]
     while int(progress.step)<item.steps.size():
         var next:Dictionary=item.steps[int(progress.step)]
