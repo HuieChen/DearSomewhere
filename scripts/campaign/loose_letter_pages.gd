@@ -11,6 +11,7 @@ var current:=0
 var held:Control
 var start:=Vector2.ZERO
 var at_rest:=Vector2.ZERO
+var grip_offset:=Vector2.ZERO
 var direction:=0
 var motion:Tween
 var returning:Control
@@ -25,6 +26,7 @@ var active_folio:StringName=&"PageNumber"
 var turn_motion:Tween
 var page_actions:Array[Control]=[]
 var lifted:=false
+var scan_layout:Callable
 
 # The folio is printed on the moving sheet. Don't leave its buttons on the wood.
 func _lift(active:bool)->void:
@@ -88,7 +90,21 @@ func configure(pages:Array,id:String,role:String,english:bool,index:int,document
     current=clampi(index,0,leaves.size()-1)
     _arrange()
 
+func configure_scans(scans:Array[ScrollContainer],index:int,layout:Callable)->void:
+    # Keep each original scroll container alive so it retains its own offset.
+    mouse_filter=MOUSE_FILTER_IGNORE
+    scan_layout=layout
+    for i in scans.size():
+        leaves.append(scans[i])
+        scans[i].gui_input.connect(_handle.bind(i))
+        scans[i].mouse_default_cursor_shape=CURSOR_DRAG
+    current=clampi(index,0,leaves.size()-1)
+    _arrange()
+
 func _arrange()->void:
+    if scan_layout.is_valid():
+        scan_layout.call(current)
+        return
     var step:=minf(32.0,92.0/maxi(1,leaves.size()-1))
     for i in leaves.size():
         var leaf:=leaves[i]
@@ -129,34 +145,67 @@ func _finish_return()->void:
     if is_instance_valid(returning):
         returning.position=at_rest
         returning=null
+        _stack_in_order()
         _lift(false)
 
 func turn(step:int)->void:
+    if held!=null:return
+    _turn_sheet(step,null)
+
+func _turn_sheet(step:int,dragged:Control)->void:
     if turn_motion and turn_motion.is_running():return
     var next:=clampi(current+step,0,leaves.size()-1)
     if next==current:return
     _finish_return()
-    held=null
-    var moving:=leaves[current if step>0 else next]
+    # A rightward pull on the current page slides it off the previous
+    # page. Pulling the exposed left edge still moves that actual sheet.
+    var moving:=dragged if dragged!=null else leaves[current if step>0 else next]
     var from:=moving.position
     var angle:=moving.rotation
+    var revealed:=leaves[next] if moving!=leaves[next] else leaves[current]
+    var under_from:=revealed.position
+    var under_angle:=revealed.rotation
     current=next
     _arrange()
     var landing:=moving.position
     var tilt:=moving.rotation
+    var under_to:=revealed.position
+    var under_tilt:=revealed.rotation
     move_child(moving,-1)
     _lift(true)
     turn_motion=create_tween()
     var travel:=func(t:float):
         var lift:=sin(PI*t)
-        moving.position=from.lerp(landing,t)+Vector2(-30,-22)*lift
-        moving.rotation=lerpf(angle,tilt,t)-.045*lift
-        if t>.72:_stack_in_order()
+        var side:=1.0 if step<0 and moving!=leaves[current] else -1.0
+        moving.position=from.lerp(landing,t)+Vector2(side*30,-22)*lift
+        moving.rotation=lerpf(angle,tilt,t)+side*.045*lift
+        revealed.position=under_from.lerp(under_to,t)
+        revealed.rotation=lerpf(under_angle,under_tilt,t)
+        if t>.58:_stack_in_order()
     travel.call(0.0)
-    turn_motion.tween_method(travel,0.0,1.0,.29).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+    var duration:=.18 if scan_layout.is_valid() else (.23 if dragged!=null else .29)
+    turn_motion.tween_method(travel,0.0,1.0,duration).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
     turn_motion.tween_callback(_stack_in_order)
     turn_motion.tween_callback(_lift.bind(false))
     changed.emit(current)
+
+func _pull_direction(index:int,delta:Vector2)->int:
+    if delta.x>0 and current>0:return -1
+    if delta.x<0 and index==current and current+1<leaves.size():return 1
+    return 0
+
+func _preview(index:int,delta:Vector2)->void:
+    var side:=_pull_direction(index,delta)
+    if not lifted or direction!=side:
+        direction=side
+        _lift(true)
+        _stack_in_order()
+        if index==current and side<0:move_child(leaves[current-1],-1)
+        if index==current or side!=0:move_child(held,-1)
+    # At either end the stack gives a little without exposing a blank desk.
+    var dx:=clampf(delta.x,-260,260) if direction else 18.0*tanh(delta.x/95.0)
+    var dy:=grip_offset.y+(delta.y-grip_offset.y)*.32
+    held.position=at_rest+Vector2(dx,clampf(dy,-26,26))
 
 func _handle(event:InputEvent,index:int)->void:
     if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
@@ -164,36 +213,45 @@ func _handle(event:InputEvent,index:int)->void:
             if turn_motion and turn_motion.is_running():
                 accept_event()
                 return
-            _finish_return()
+            grip_offset=Vector2.ZERO
+            if returning==leaves[index]:
+                if motion and motion.is_valid():motion.kill()
+                grip_offset=returning.position-at_rest
+                returning=null
+            else:
+                _finish_return()
+                at_rest=leaves[index].position
+                direction=0
             held=leaves[index]
-            direction=1 if index==current else -1
-            start=event.global_position
-            at_rest=held.position
+            start=get_global_transform().affine_inverse()*event.global_position
         elif held!=null:
             accept_event()
-            var travel:float=(start.x-event.global_position.x)*direction
+            var gesture:Vector2=get_global_transform().affine_inverse()*event.global_position-start
+            var delta:=gesture+grip_offset
+            direction=_pull_direction(index,delta)
             var card:=held
             held=null
-            if not event.canceled and travel>77 and current+direction>=0 and current+direction<leaves.size():
-                turn(direction)
+            var horizontal:=absf(gesture.x)>maxf(4.0,absf(gesture.y))
+            if not event.canceled and horizontal and direction!=0 and absf(delta.x)>77:
+                _turn_sheet(direction,card)
+            elif not lifted:
+                return
             else:
-                _stack_in_order()
                 returning=card
-                motion=create_tween()
+                motion=create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
                 motion.tween_property(card,"position",at_rest,.16)
                 motion.tween_callback(func():
                     returning=null
+                    _stack_in_order()
                     _lift(false))
             return
         accept_event()
     elif event is InputEventMouseMotion and held!=null:
-        if not lifted:
-            if event.global_position.distance_to(start)<4.0:return
-            _lift(true)
-            move_child(held,-1)
-        held.position=at_rest+Vector2(clampf(event.global_position.x-start.x,-260,260),clampf(event.global_position.y-start.y,-38,38))
+        var delta:Vector2=get_global_transform().affine_inverse()*event.global_position-start
+        if not lifted and absf(delta.x)<maxf(4.0,absf(delta.y)):return
+        _preview(index,delta+grip_offset)
         accept_event()
-    elif event.is_action_pressed("ui_accept"):
+    elif event.is_action_pressed("ui_accept") and not event.is_echo():
         accept_event()
         turn(1 if index==current else -1)
 

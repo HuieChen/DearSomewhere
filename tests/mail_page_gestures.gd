@@ -1,0 +1,235 @@
+extends "res://tests/five_day_playthrough.gd"
+## Pointer routes and printed text on real letter controls. Each day is staged.
+const Paper = preload("res://scripts/campaign/campaign_paper.gd")
+const CASES := {"grandmother":3,"food_application":0,"war_letter":1,"visible":0,"last_letter":1}
+var english := false
+var compare := false
+var actions:Array[String]=[]
+var observations:Dictionary={}
+
+func mouse(point:Vector2,state:String) -> void:
+    var pos:=root.get_final_transform()*point
+    var event:InputEventMouse
+    if state in ["down","up","cancel"]:
+        var press:=InputEventMouseButton.new()
+        press.button_index=MOUSE_BUTTON_LEFT
+        press.pressed=state=="down"
+        press.canceled=state=="cancel"
+        event=press
+    else:
+        event=InputEventMouseMotion.new()
+    event.position=pos
+    event.global_position=pos
+    if state in ["down","move"]:event.button_mask=MOUSE_BUTTON_MASK_LEFT
+    Input.parse_input_event(event)
+    await process_frame
+
+func grab(point:Vector2)->void:
+    await mouse(point,"hover")
+    await mouse(point,"down")
+
+func frame(tag:String)->void:
+    await RenderingServer.frame_post_draw
+    verify(root.get_texture().get_image().save_png(evidence+tag+".png")==OK,tag+" captured")
+
+func stage_mail(id:String,open:bool)->Control:
+    var j=host.campaign.journey
+    var item:Dictionary=j.event(id)
+    for prior in item.get("after",[]):
+        j.state.events[prior].done=true
+        j.state.events[prior].step=j.event(prior).steps.size()
+    j.state.selected=id
+    j.state.day=item.day
+    j.state.briefings[str(item.day)]=true
+    var entry:Dictionary=j.state.events[id]
+    entry.done=false
+    entry.collected=true
+    entry.step=CASES[id]
+    entry.work[str(entry.step)]={"answer":{"extracted":true}} if open else {}
+    var paper:=Paper.new()
+    host.modal=paper
+    host.add_child(paper)
+    paper.size=Vector2(1600,900)
+    paper.configure(host.campaign,item.steps[entry.step])
+    await settle(.41)
+    return paper
+
+func pocket()->void:
+    var paper:=await stage_mail("food_application",false)
+    var pull=node("DrawOutLetter")
+    if not verify(is_instance_valid(pull),"Day 2 authorised envelope on counter"):return
+    var point:Vector2=pull.get_global_transform()*pull.grip()
+    actions.clear()
+    await grab(point)
+    await mouse(point-Vector2(0,118),"move")
+    await mouse(point,"move")
+    await mouse(point,"up")
+    await settle(.37)
+    observations["returned_flap_opens"]=pull.opened
+    if not compare:
+        verify(not pull.opened and not paper.answer.get("flap_open",false),"return to sender position cancels")
+        verify("letter_fold" not in actions and "paper" not in actions,"no false opening sound")
+    if not pull.opened:await click_at(point)
+    await settle(.38)
+    verify(pull.opened and pull.sheet.visible,"tap lifts seal")
+    point=pull.get_global_transform()*pull.grip()
+    actions.clear()
+    await grab(point)
+    await mouse(point-Vector2(0,110),"move")
+    await mouse(point,"up")
+    await settle(.45)
+    observations["returned_paper_extracted"]=paper.answer.get("extracted",false)
+    if compare:return
+    if not verify(is_instance_valid(pull) and not paper.answer.get("extracted",false),"draw back cancels extraction"):return
+    verify("paper" not in actions and "flip" not in actions,"no paper confirmation on cancellation")
+    await frame("02-rest")
+    var up:=point-Vector2(0,64)
+    await grab(point)
+    await mouse(up,"move")
+    await frame("02-insert")
+    await mouse(up,"up")
+    await mouse(point,"down")
+    var pose:float=pull.fold_position
+    await mouse(point-Vector2(0,8),"move")
+    verify(pull.dragging and absf(pull.fold_position-pose-8.0/144.0)<.035,"regrab follows the point on the returning sheet")
+    await mouse(point-Vector2(0,130),"up")
+    await settle(.52)
+    verify(paper.answer.get("extracted",false) and node("DrawOutLetter")==null,"fast release extracts exactly once")
+    verify(actions.count("paper")==1,"one rustle for successful extraction")
+
+func sheets(id:String)->void:
+    var paper:=await stage_mail(id,true)
+    var scan:=id=="war_letter" and english
+    var first:Control=node("WarFacsimileScroll" if scan else "Leaf_0")
+    if not verify(first!=null,id+" mounted"):return
+    var home:=first.position
+    var center:=first.get_global_rect().get_center()
+    var page_step:=Vector2(166,5)
+    var scroll_y:=0
+    if scan:
+        first.scroll_vertical=120
+        await process_frame
+        scroll_y=first.scroll_vertical
+        verify(scroll_y>0,"a section of the scan has been read")
+    actions.clear()
+    await grab(center)
+    await mouse(center+page_step,"move")
+    await process_frame
+    observations[id+"_end_travel"]=absf(first.position.x-home.x)
+    if not compare:verify(absf(first.position.x-home.x)<21,id+" first page resists wrong direction")
+    await mouse(center+page_step,"up")
+    await settle(.25)
+    verify(first.position.is_equal_approx(home) and paper.page==0,id+" first edge stays put")
+    await grab(center)
+    await mouse(center+Vector2(-95,166),"move")
+    await mouse(center+Vector2(-95,166),"up")
+    await settle(.37)
+    observations[id+"_vertical"]=paper.page
+    if not compare:verify(paper.page==0,id+" vertical gesture cannot mark a sheet read")
+    if paper.page!=0:
+        await key(KEY_LEFT)
+        await settle(.32)
+    actions.clear()
+    await grab(center)
+    await mouse(center-page_step,"move")
+    await mouse(center-page_step,"cancel")
+    if id=="grandmother" and not compare:
+        await mouse(center,"down")
+        await mouse(center,"up")
+    await settle(.28)
+    verify(paper.page==0 and first.position.is_equal_approx(home) and not actions.has("sheet_turn"),id+" cancelled drag")
+    await grab(center)
+    await mouse(center-page_step,"move")
+    if not compare:verify(absf(first.position.x-home.x+page_step.x)<2.0 and first.scale==Vector2.ONE,id+" paper follows hand")
+    await mouse(center-page_step,"up")
+    await settle(.36)
+    if compare and paper.page!=1:
+        observations[id+"_forward"]=paper.page
+        return
+    if not verify(paper.page==1 and actions.count("sheet_turn")==1,id+" turns once"):return
+    var second:Control=node("WarFacsimileScroll" if scan else "Leaf_1")
+    if not verify(is_instance_valid(second) and second!=first,id+" second sheet is separate"):return
+    center=second.get_global_rect().get_center()
+    await grab(center)
+    await mouse(center+page_step,"move")
+    if not compare:await frame(id+"-return")
+    await mouse(center+page_step,"up")
+    await settle(.35)
+    observations[id+"_reverse"]=paper.page
+    if compare:return
+    verify(paper.page==0 and actions.count("sheet_turn")==2,id+" same page can be dragged right")
+    verify(first.position.is_equal_approx(home) and first.scale==Vector2.ONE,id+" returns to same registration")
+    verify(0 in paper.answer.seen and 1 in paper.answer.seen,id+" reading progress retained")
+    await frame(id+"-rest")
+    if scan:verify(first.scroll_vertical==scroll_y,"returns to the same handwriting")
+    await grab(center)
+    await mouse(center-page_step,"up")
+    await settle(.38)
+    verify(paper.page==1 and actions.count("sheet_turn")==3,id+" down/up without intermediate motion")
+    await key(KEY_LEFT)
+    await settle(.16)
+    verify(paper.page==0 and actions.count("sheet_turn")==4,id+" arrow after swipe")
+    if id=="grandmother":
+        await grab(center)
+        await mouse(center-Vector2(56,0),"move")
+        await mouse(center-Vector2(56,0),"up")
+        await mouse(center,"down")
+        var x:=first.position.x
+        await mouse(center-Vector2(10,0),"move")
+        verify(absf(first.position.x-x+10)<2,"the same point stays held on regrab")
+        await mouse(center-page_step,"move")
+        paper.reading_stack.notification(Node.NOTIFICATION_WM_WINDOW_FOCUS_OUT)
+        await mouse(center-page_step,"up")
+        await settle(.3)
+        verify(paper.page==0 and first.position.is_equal_approx(home) and not paper.reading_stack.lifted,"focus loss restores paper and controls")
+        verify(node("PageNext").modulate.a==1 and actions.count("sheet_turn")==4,"no stray turn on release")
+    if id=="last_letter":
+        await slide_on_desk(center,center-page_step)
+        await settle(.20)
+        await slide_on_desk(center,center-page_step)
+        await settle(.20)
+        verify(paper.page==2 and actions.count("sheet_turn")==6,"day five third page reached once")
+        await slide_on_desk(center,center+page_step)
+        await settle(.20)
+        verify(paper.page==1 and actions.count("sheet_turn")==7,"day five returns to the middle sheet")
+        await frame("05-middle")
+
+func run()->void:
+    var args:=OS.get_cmdline_user_args()
+    if not str(args).contains("--final-save=user://qa/") or not str(args).contains("--qa-out="):
+        quit(2)
+        return
+    english="--english" in args
+    compare="--compare-original" in args
+    root.unfocusable=true
+    root.size=Vector2i(960,540) if english else Vector2i(1280,720)
+    root.content_scale_size=Vector2i(1600,900)
+    root.content_scale_mode=Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+    host=Host.new()
+    host.allow_display_changes=false
+    root.add_child(host)
+    host.size=Vector2(1600,900)
+    host.preferences.values.language="en" if english else "zh"
+    host.preferences.values.text_speed="instant"
+    host.core.new_game()
+    var journey=host.campaign.journey
+    journey.path="user://qa/hand/journey.json"
+    verify(journey.new_journey(),"isolated save")
+    journey.state.intro_seen=true
+    host._post_office_room(0)
+    await settle(.4)
+    host.sound.cue_played.connect(func(kind:String,_sample:String):actions.append(kind))
+    for id:String in CASES:
+        print("HAND ",id)
+        if id=="food_application":await pocket()
+        else:await sheets(id)
+        host._close()
+        await settle(.18)
+    FileAccess.open(evidence+"hand.json",FileAccess.WRITE).store_string(JSON.stringify({"checks":checks,"failures":errors,"observations":observations},"  "))
+    print("MAIL_HAND ",host.preferences.values.language," ",checks," failures=",errors)
+    host.sound.shutdown()
+    await settle(.45)
+    host.queue_free()
+    await process_frame
+    await process_frame
+    quit(0 if errors.is_empty() else 1)
