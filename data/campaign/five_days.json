@@ -688,14 +688,14 @@
           "title": "cici",
           "speaker": "cici",
           "lines": [
-            "南星把信带回来了。里面是配对评估的要求。",
+            "昨天刚按完爪印，今天又把信叼回来了。邻镇想给它找个伴。",
             "南星，你不想参加吗？"
           ],
           "turns": [
             {
               "speaker": "cici",
-              "zh": "南星把信带回来了。里面是配对评估的要求。",
-              "en": "Star South brought it back. They’re asking him to take a matchmaking assessment.",
+              "zh": "昨天刚按完爪印，今天又把信叼回来了。邻镇想给它找个伴。",
+              "en": "He signed it with his paw yesterday. Today he brought it right back. The next town wants to find him a match.",
               "speaker_en": "cici"
             },
             {
@@ -2647,6 +2647,7 @@
             },
             {
               "speaker": "cici",
+              "awaiting_mayor_reply": true,
               "zh": "对了，邻镇寄来的信要是到了，替南星留着啊。它这两天一听见你邮袋响就往门口跑。",
               "en": "Oh, keep an eye out for a letter from the next town for Star South, will you? The minute he hears your bag jingle, he’s at the door."
             }
@@ -3189,8 +3190,8 @@
             },
             {
               "speaker": "cici",
-              "zh": "两张合照我都喜欢，你替南星挑一张吧。放进礼盒，挨着玩具，别叫骨头把照片压弯了。",
-              "en": "I like both pictures. Pick one for Star South, would you? Put it in the gift box beside the toy, where the bone won’t bend it."
+              "zh": "相框只有一个。你替它挑一张，另一张留给我吧。",
+              "en": "There’s only one frame. Pick one for him. Can I keep the other?"
             }
           ],
           "title_en": "cici"
@@ -3562,7 +3563,7 @@
             "Anne，抽屉里这封也是你的。你外婆叫我等一等，说等你在这儿住惯了再给你。",
             "我在这儿读，可以吗？",
             "当然。坐这儿吧，灯开着呢。",
-            "待会儿要是也想写一封，老地方有纸和信封。写好了搁发信格，我替你寄。"
+            "对了，刚才有人推门进来，问我：「Anne 今天不在啊？」"
           ],
           "turns": [
             {
@@ -3582,8 +3583,8 @@
             },
             {
               "speaker": "Mossner",
-              "zh": "待会儿要是也想写一封，老地方有纸和信封。写好了搁发信格，我替你寄。",
-              "en": "You know where the paper and envelopes are if you feel like writing. Leave it with the outgoing mail and I’ll post it for you."
+              "zh": "对了，刚才有人推门进来，问我：「Anne 今天不在啊？」",
+              "en": "Oh, someone came in just now and asked me, “Is Anne off today?”"
             }
           ],
           "title_en": "Mossner"
@@ -3814,12 +3815,12 @@
       "title": "第二晚",
       "objects": [
         {
-          "title": "夹在书下的照片",
-          "title_en": "Photograph by the book",
-          "room_hint": "左边书下面露出了一个照片角。",
-          "room_hint_en": "A corner of a photo sticks out from under the book on the left.",
-          "text": "第二晚，在邮局阁楼的旧书下面找到的照片。那时候，她也想过离开。",
-          "text_en": "I found this beneath an old book in the post office attic on my second evening. She had thought about leaving, too.",
+          "title": "阁楼里的照片",
+          "title_en": "Photograph in the loft",
+          "room_hint": "左边有一张外婆的照片。",
+          "room_hint_en": "There’s a photo of Grandma on the left.",
+          "text": "第二晚，我在阁楼找到了这张照片。那时候，她也想过离开。",
+          "text_en": "I found this in the loft on my second evening. She had thought about leaving, too.",
           "photo": "departure_photo"
         },
         {

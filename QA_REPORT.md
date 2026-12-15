@@ -2929,3 +2929,7 @@ Windows EXE、OpenGL、WASAPI，隔离存档和外部测试脚本，单进程串
 - Windows 独立包 D:/CodexDeliveries/DearSomewhere-PaperTouch-baefc623，运行 baefc6237020a2eb29fcdb249cf4e318e7450eb8，更新包 2b5c2d9472133299884e1d27ab978ed6f459369a2cb44b3c40dbc0ccf8d24870。五个文件哈希及 510 个更新条目已回读。QA/index.html 有双语 20 张截图，QA/hand-checks.json 与首轮 first-pass-*.json 分存。
 - mail_page_gestures.gd 在 OpenGL 窗口模拟鼠标和按键，按天独立布置，中文 1280×720 78 项、英文 960×540 80 项全过。D1 外婆的两张信纸含失焦、取消与重抓，D2 申请袋含开封前后拖回，D3 艾琳的信含英文原件滚动保位，D4 Visible 的信前后翻，D5 末信第三张退回中页。各页保留原尺寸，斜向纵拖不记已读。
 - war_facsimile_input 英文 105 项及 kept_letter_viewer_input 中文 39 项全过，含七页旧信与阁楼解绳、抽纸、重读、退出时存档不变。四次退出 0，未见引擎错误。仅专项模拟输入，未在这份包连续通关或招募真人。截图中首信中文的 Solmere 仍有跨行，另核排版。
+
+## 2026-12-15 · 南星的回信与礼盒合照
+
+[五日两条路线和纸面检查](docs/testing/MAIL_CHOICES_20261215.md)。在 602055d3 上，中文和英文从新档走完各 106 步，1592 / 1578 项通过。窗口输入各 69 项通过。最初回信文字越出纸面，已修正并检查实际画面。Windows 启动退出 0，未作真人盲测。
