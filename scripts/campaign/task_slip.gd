@@ -357,7 +357,6 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
             caption.hide()
             var ask:=UI.tool_action(paper,slot.text,Rect2(caption.position+Vector2(0,5),Vector2(ROW_LABEL_WIDTH,ROW_TEXT_HEIGHT-10)),func():
                 root.set_meta("asked_route",true)
-                campaign.note_direction_request()
                 _show_page(campaign,root,page_index))
             ask.name="AskForDirection"
             continue

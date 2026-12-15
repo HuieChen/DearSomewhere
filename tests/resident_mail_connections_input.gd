@@ -43,7 +43,8 @@ func run()->void:
                         recalls+=1
                         var details:Array[String]=[]
                         verify(j.mail_turns(step.turns,details).has(turn),"heard detail returns in the later conversation "+id)
-        verify(mentions==1 and recalls==1,"one first-hand source and one later exchange "+id)
+        # The flyer keeps Cici's field note, without making Anne repeat it to Saturday.
+        verify(mentions==1 and recalls==(0 if id=="offer" else 1),"single source and no redundant reply "+id)
     j.new_journey()
     stage_event("grandmother",1)
     j.state.intro_seen=true
