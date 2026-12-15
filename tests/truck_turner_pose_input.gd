@@ -72,6 +72,11 @@ func run() -> void:
 			check((face*Vector2(51,4)).distance_to(handle*Vector2(51,4))<.001,
 				"the painted shoulder meets along its full width")
 			check(handle.x.length()>.82,"the working pose retains the handle length")
+			var left := Turner.neck_center(face,handle,50.5,51.0,20.0)
+			var middle := Turner.neck_center(face,handle,51.0,51.0,20.0)
+			var right := Turner.neck_center(face,handle,51.5,51.0,20.0)
+			check(absf((middle-left).angle_to(right-middle)) < .03,
+				"the visible neck turns smoothly across its center")
 	await create_timer(.35).timeout
 	var world: Node2D = game.world
 	check(world.spawn_ingredient(game._definition("carrot")), "take a real carrot")
@@ -112,10 +117,10 @@ func run() -> void:
 		lens._wrist_pitch,lens._wrist_roll,lens.CAMERA_ELEVATION,1.0)
 	angles.push_face = rad_to_deg(push_pose.x.angle())
 	angles.push_handle = rad_to_deg(push_handle.x.angle())
-	check(angles.push_face >= -54.0 and angles.push_face <= -25.0,
+	check(angles.push_face >= -65.0 and angles.push_face <= -38.0,
 		"the blade enters at an angle across the food")
-	check(absf(angles.push_handle) <= 13.0 and push_handle.x.length()>.82,
-		"the pushing grip extends almost horizontally from the right")
+	check(angles.push_handle >= -30.0 and angles.push_handle <= -9.0 and push_handle.x.length()>.82,
+		"the pushing grip angles up and right like the reference")
 	check(float(carrot.get_meta("thermal",{}).get("stir_work",0.0))>dry,"low sweep moves the actual food")
 	check(lens._last_flip.is_empty() and not carrot.get("turning"),"horizontal sweep never launches a piece")
 	check(lens._turner_on_pan() and lens._blade_below_food.get_index()<part.art.get_index(),"food can overlap the working face")
@@ -144,8 +149,8 @@ func run() -> void:
 		lens._wrist_pitch,lens._wrist_roll,lens.CAMERA_ELEVATION,1.0)
 	angles.lift_handle = rad_to_deg(lift_handle.x.angle())
 	if lifted:
-		check(absf(angles.lift_roll) <= 24.0 and angles.lift_handle >= 32.0 and angles.lift_handle <= 58.0,
-			"the grip approaches from the lower right as the face opens to support food")
+		check(absf(angles.lift_roll) <= 24.0 and angles.lift_handle >= -35.1 and angles.lift_handle <= -8.0,
+			"the face opens to support food while the grip stays in the right hand")
 	input(at+forward*59.0,"up")
 	await create_timer(.82).timeout
 	check(world.pan.contains_food(carrot) and not carrot.get("turning"),"flipped piece lands back in the skillet")
