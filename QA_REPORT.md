@@ -2773,3 +2773,8 @@ Removed empty recorder playback/library entries until saved audio exists. Native
 - 第 4 天调台中英文各 40 项通过。检查手柄内透出木面、刻度与旋钮命中、调错频道、离开后再调和正确频道入档。保留原广播音轨，未做耳机听评。
 - Windows OpenGL 的隔离存档与模拟输入，复核两语画面。测试驱动在原用例上增加两张频道截图和一条重复的装箱完成短句检查，未改运行逻辑。此次未重跑连续五日或招募真人试玩。
 - 独立包 `D:/CodexDeliveries/DearSomewhere-Sage-1fdc98c1`。五个发行文件已重算 SHA-256，更新包 411 个条目 CRC 正常，20 个替换文件与提交逐个比对。原图 SHA-256 见 `assets/authoring/parcel_counter_1214/SOURCES.md`。实机截图和读回记录在同目录 `QA/palette-checks.json`。
+
+
+## 2026-12-15 · 唱片封面与大幅上架画面
+
+运行提交 462676b9。中文、英文制作各 69 项，正式唱机入口与分日复核各 56 项。独立启动与哈希通过。另用游戏相机实拍并印上封套，中英文各 71 项（含店铺共用步骤）。本轮未连续通关，未做耳机听感检查。详见[唱片制作与换封面](docs/testing/RECORD_SLEEVES_20261215.md)。
