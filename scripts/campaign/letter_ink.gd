@@ -43,7 +43,7 @@ static func _fit_names(body:RichTextLabel)->void:
     var best:=INF
     # Try the normal layout first. A style change can affect pagination, so
     # never accept a layout that needs scrolling or a smaller type size.
-    for attempt in 10:
+    for attempt in 21:
         body.autowrap_mode=wrap if attempt==0 else TextServer.AUTOWRAP_ARBITRARY
         body.size.x=width-maxi(0,attempt-1)*4
         if body.get_content_height()>body.size.y:continue
