@@ -422,6 +422,8 @@ func _notification(what: int) -> void:
 		_fast_held=false
 		_shift_blend=0.0
 		_window_focused = false
+		_fresh_movement_keys.clear()
+		_tool_movement_keys.clear()
 		# Native FLAG_NO_FOCUS still permits pointer input. A late focus-out event
 		# must not discard an accepted mouse approach in a window which cannot own
 		# focus; ordinary playable windows retain their focus-loss cancellation.
@@ -643,10 +645,15 @@ func _input(event:InputEvent)->void:
 	var code: Key = event.physical_keycode
 	if code not in [KEY_W,KEY_A,KEY_S,KEY_D]:
 		code = event.keycode if event.keycode in [KEY_UP,KEY_LEFT,KEY_DOWN,KEY_RIGHT] else KEY_NONE
-	if event.pressed and not event.echo and code in MOVEMENT_KEYS and manual_enabled and _window_focused and not _blocked_movement_keys.has(code) and not (event.ctrl_pressed or event.alt_pressed or event.meta_pressed):
-		# Polling alone loses a tap which begins and ends between two frames.
-		# Consume each fresh direction once, using the ordinary movement solver.
-		_fresh_movement_keys[code] = true
+	if event.pressed and not event.echo and code in MOVEMENT_KEYS:
+		if event.ctrl_pressed or event.alt_pressed or event.meta_pressed:
+			# The physical key stays down even when the shortcut modifier is
+			# released first. Keep it out of polling until its own release.
+			_blocked_movement_keys[code] = true
+			_fresh_movement_keys.erase(code)
+		elif manual_enabled and _window_focused and not _blocked_movement_keys.has(code):
+			# Polling alone loses a tap which begins and ends between frames.
+			_fresh_movement_keys[code] = true
 	if not event.pressed:
 		# Catch release/repress between frames as well as the polling fallback.
 		if event.physical_keycode in [KEY_W, KEY_A, KEY_S, KEY_D]:
