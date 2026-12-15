@@ -37,6 +37,9 @@ var back: Button
 var hint: Label
 var backdrop: Texture2D
 var pieces: Dictionary = {}
+# Physics supplies sideways travel and height. This overhead depth is the
+# remaining axis. Keep only numeric offsets, never sprites or body references.
+var _pan_depth: Dictionary = {}
 var _top: Node2D
 var _blade_below_food: Node2D
 var _transition: Tween
@@ -165,6 +168,7 @@ func enter() -> void:
 	show()
 	set_process(true)
 	_process(0.0)
+	_pan_depth.clear()
 	# Keep the room completely behind the new shot. A crossfade would put
 	# the guest in the pan and briefly expose two competing stove dials.
 	# A little overscan keeps the frame covered throughout the settle.
@@ -241,7 +245,11 @@ func _finish() -> void:
 	_last_flip.clear()
 	hide()
 	set_process(false)
-	for record in pieces.values(): record.art.queue_free()
+	_pan_depth.clear()
+	for id in pieces:
+		var record: Dictionary = pieces[id]
+		_pan_depth[id] = Vector2(record.lane,record.depth)
+		record.art.queue_free()
 	pieces.clear()
 	_leaving = false
 	game.world.set_meta("closeup_live",false)
@@ -275,7 +283,7 @@ func _process(dt: float) -> void:
 	else:
 		_return_time = maxf(0,_return_time-dt)
 	_lift_time = maxf(0.0,_lift_time-dt)
-	var lift := smoothstep(0.0,.19,_lift_time)
+	var lift := _lift_amount()
 	_scoop_time = maxf(0.0,_scoop_time-dt)
 	var scoop := smoothstep(0.0,.10,_scoop_time)
 	_stroke_roll = move_toward(_stroke_roll,PUSH_ROLL,dt*1.35)
@@ -311,7 +319,8 @@ func _process(dt: float) -> void:
 			# Reuse the plate's paint-space outline. Collision polygons for
 			# whole vegetables already include scale and cannot be scaled twice.
 			var outline := Geometry2D.convex_hull(Plate._piece_outline(body))
-			pieces[id] = {"body":body,"art":art,"depth":0.0,"lane":INF,"outline":outline}
+			var placement: Vector2 = _pan_depth.get(id,Vector2(INF,0))
+			pieces[id] = {"body":body,"art":art,"depth":placement.y,"lane":placement.x,"outline":outline}
 		var record: Dictionary = pieces[id]
 		var face: Node2D = record.art
 		var liquid := body.has_meta("liquid_state")
@@ -430,9 +439,14 @@ func _working_pitch(contact:Vector2) -> float:
 	var min_pitch := ray+acos(clampf(reach*cos(ray)*(1.0-edge_height/Hand.FOCAL)/span,0.0,1.0))
 	return maxf(_wrist_pitch,min_pitch)
 
+func _lift_amount() -> float:
+	# The low edge stays underneath until the first part of the stroke
+	# has been drawn. A press and release in one frame still get a lift.
+	return smoothstep(0.0,.19,_lift_time)*smoothstep(0.0,.095,.30-_lift_time)
+
 func _working_pose(contact: Vector2) -> Hand:
 	var model := Hand.new(_turner_angle(contact),_working_pitch(contact),_wrist_roll,Vector2.ZERO)
-	model.origin = contact-model.face(BLADE_LIP)-Vector2(0,22.0*smoothstep(0.0,.19,_lift_time))
+	model.origin = contact-model.face(BLADE_LIP)-Vector2(0,22.0*_lift_amount())
 	return model
 
 func _carry_pose() -> Hand:
@@ -761,8 +775,18 @@ func _draw() -> void:
 		# Packed arrays are shared. Stripping a closing vertex from the live
 		# outline every frame used to erase even the spatula's contact area.
 		outline = outline.slice(0,outline.size()-1)
-		draw_set_transform(record.art.position+Vector2(3,6),record.art.rotation,record.art.scale)
-		draw_colored_polygon(outline,Color(.07,.04,.02,.13))
+		# A lifted ingredient casts its shadow back onto the skillet. Its
+		# shadow separates only after the rigid body has actually risen.
+		var center: Vector2 = record.art.position+Vector2(3,6)
+		var alpha := .13
+		if record.body.get("turning") == true:
+			var height := minf(record.body.height_above_pan(),42.0)
+			var ground := center-CENTER+Vector2(.28,1.38)*height
+			var projection := Transform2D(record.art.rotation,record.art.scale,0.0,Vector2.ZERO)
+			center = CENTER+_inside_rim(ground,projection*outline)
+			alpha = lerpf(.13,.062,smoothstep(0,27,height))
+		draw_set_transform(center,record.art.rotation,record.art.scale)
+		draw_colored_polygon(outline,Color(.07,.04,.02,alpha))
 	draw_set_transform(Vector2.ZERO)
 
 func _pool_radius() -> float:
@@ -833,6 +857,6 @@ func _paint_turner(layer: Node2D, below_food: bool) -> void:
 	if below_food or not on_pan:
 		var above := maxf(hover*24.0,arc*82.0)
 		if _lifting: above = maxf(above,smoothstep(0.0,.125,_pick_time)*56.0)
-		if on_pan: above = 48.0*smoothstep(0.0,.19,_lift_time)
+		if on_pan: above = 48.0*_lift_amount()
 		hand.paint_shadow(layer,_tool,above)
 	hand.paint(layer,_tool,below_food or not on_pan,not below_food)
