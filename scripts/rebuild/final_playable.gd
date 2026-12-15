@@ -1959,7 +1959,7 @@ func _post_office_room(index:int=0, spread_arrival:bool=false) -> void:
 	UI.place(exit,stage,Rect2(door_rect.position*source_scale,door_rect.size*source_scale))
 	exit.activated.connect(func():
 		if busy or is_instance_valid(modal) or room.transitioning:return
-		sound.play("door")
+		sound.play("door_close")
 		_change_scene(func():core.state.location="post_office";_world("post_office");_save(),false,"postal"))
 	var reference:=_surface_hotspot(stage,"CounterReferenceBook","",Rect2(Vector2(430,730)*source_scale,Vector2(420,240)*source_scale),func():
 		if busy or is_instance_valid(modal) or room.transitioning:return
@@ -3185,6 +3185,7 @@ func _visit_map_destination(destination:String)->void:
 
 func _change_scene(build:Callable, overnight:=false, arrival_family:="", interior:="")->void:
 	if busy or not build.is_valid():return
+	var from_street:=view=="world"
 	var leaving_shop:bool=view in SHOP_INTERIORS or (is_instance_valid(modal) and modal.name==&"FoodTruckKitchen")
 	busy=true
 	if is_instance_valid(walker):walker.cancel();walker.manual_enabled=false
@@ -3218,9 +3219,12 @@ func _change_scene(build:Callable, overnight:=false, arrival_family:="", interio
 	_close()
 	build.call()
 	fade.move_to_front()
-	if not overnight and (leaving_shop or view in SHOP_INTERIORS):
+	if not overnight and (leaving_shop or view in SHOP_INTERIORS or (from_street and view=="post_office_room")):
 		await _reveal_doorway(fade,not leaving_shop)
 	else:
+		# The office exit and the travel map already played their own
+		# contact. A street crossfade has no second sheet of paper.
+		if not arrival_family.is_empty() and view=="world":fade.sound=null
 		await fade.uncover(false)
 	if is_instance_valid(fade):remove_child(fade);fade.queue_free()
 	busy=false
