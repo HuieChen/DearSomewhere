@@ -144,7 +144,10 @@ func run() -> void:
 	var tool: Node2D = world._spatula
 	var from: Vector2 = world.to_local(tool.to_global(Vector2(-7,0)))
 	check(tool.can_pick(from),"counter still has the original physical turner")
-	tool.take(from)
+	# Match the click pickup in truck_interior. A drag without a held button
+	# ends as soon as Windows delivers a hover, even during a screenshot.
+	tool.take(from,true)
+	check(tool.active and tool.click_carry,"click pickup holds the turner without a drag")
 	await create_timer(.45).timeout
 	await capture("counter-grip")
 	angles.counter_roll = rad_to_deg(tool._metal_roll)
