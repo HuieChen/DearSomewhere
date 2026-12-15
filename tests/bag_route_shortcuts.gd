@@ -75,7 +75,7 @@ func compare(day:int,first:String,other:String)->void:
     await key(KEY_M)
     await settle(.5)
     if not verify(j.current_id()==other and node("MapInspection")!=null,"M follows "+other):return
-    verify(node("Map_community_center").accessibility_description!="" and node("Map_chess_stall").accessibility_description=="","only the highlighted address is circled "+other)
+    verify(node("Map_community_center").accessibility_description=="" and node("Map_chess_stall").accessibility_description=="","no legacy marks follow the letter "+other)
     verify(node("MapLetterLead").text.contains("02"),"correct notebook leaf for "+other)
     var sources:Array=host.campaign._presentation_sources()
     var witness:String=host.campaign.map_letter_note()
@@ -135,7 +135,11 @@ func run()->void:
     print("BAG_ROUTES checks=",checks," failures=",errors.size())
     if errors.is_empty():
         # Use the game's save and audio shutdown instead of freeing the host mid-mix.
-        host._close_window_after_save()
-        await create_timer(5.0).timeout
+        # Mixer retirement uses elapsed time. A fixed-FPS replay can run well
+        # over five simulated seconds during one second of real playback.
+        var deadline:=Time.get_ticks_msec()+5000
+        root.propagate_notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+        while Time.get_ticks_msec()<deadline:
+            await process_frame
         push_error("Closing the post office did not finish")
     quit(1)
