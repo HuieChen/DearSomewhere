@@ -8,6 +8,7 @@ const StoryRecording=preload("res://scripts/campaign/story_recording.gd")
 const CLOSING_STORY_EVENTS:=["maya_fracture","maya_truth","maya_private","rae","last_letter","performance","somewhere"]
 const BoneTrade=preload("res://scripts/campaign/campaign_bone_trade.gd")
 const DeliveryReceipt=preload("res://scripts/campaign/delivery_receipt.gd")
+const SaturdayComic=preload("res://scripts/campaign/saturday_comic.gd")
 const Photos=preload("res://scripts/campaign/grandma_photos.gd")
 const PhotoView=preload("res://scripts/ui/kept_photo_view.gd")
 const UI=preload("res://scripts/ui/paper_ui.gd")
@@ -130,9 +131,6 @@ var journey:RefCounted=State.new()
 const TaskSlip = preload("res://scripts/campaign/task_slip.gd")
 var task_hud_day:=0
 var task_hud_text:=""
-# Session-only. Asking for a direction teaches the control, never a fact
-# about a resident or a destination. Keep it discoverable in each locale.
-var _asked_on_day:Dictionary={}
 var task_hud_mark:=""
 var task_hud_checks:Array[String]=[]
 var target:Button
@@ -719,7 +717,6 @@ func at(place:String)->bool:
 func _task_hud_completed(key:String)->void:
     if key=="step:somewhere:0":return
     var completed:=task_hud_text if key==task_hud_mark else TaskSlip.Marks.describe(self,key)
-    completed=completed.trim_suffix(_ask_prompt())
     if not completed.is_empty():task_hud_checks.append(completed)
     _refresh_task_caption()
 
@@ -1749,13 +1746,6 @@ func _referral_words(token:String,person:String)->Array:
     return LOCAL_REPLIES.get(person,["这封我认不出。别拆，留给收信的人吧。","I can’t place it. Let’s leave it sealed for whoever it’s for."])
 
 # An optional next stop, never filed as something Anne has witnessed.
-func _ask_prompt()->String:
-    return host._tr("\n点任务单问路","\nTap for a hint")
-
-func note_direction_request()->void:
-    _asked_on_day[host.preferences.values.language]=int(journey.state.day)
-    _refresh_task_caption()
-
 func route_suggestion()->String:
     var token:String=journey.token()
     if not ROUND_LEADS.has(token) or not _morning_seen() or not has_mail_to_present() or _awaiting_pickup():return ""
@@ -1999,6 +1989,8 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
     host._close()
     if is_instance_valid(host.walker):host.walker.cancel();host.walker.manual_enabled=false
     var turns:Array=current.turns
+    if journey.token()=="offer:1" and current.speaker=="周晓六" and not current.get("ambient",false):
+        SaturdayComic.prepare()
     var variant:Dictionary=current.get("variants",{})
     if not variant.is_empty() and journey.state.get("flags",{}).get(variant.flag)==variant.value:
         turns=variant.turns
@@ -2360,7 +2352,13 @@ func _after_committed_step(expected:String,world_saved:=false)->void:
         host._save()
     var next:Dictionary=journey.current_step() if journey.current_id()==finished_event else {}
     var delivery:Dictionary=journey.delivery_record(expected)
-    if not delivery.is_empty():
+    if expected=="offer:1" and not delivery.is_empty():
+        # The strip takes the place of the receipt. The signed entry is still in the log.
+        host._close();mount()
+        var strip:Control=host._overlay(true,.48,true)
+        strip.set_script(SaturdayComic)
+        strip.present(host,func():_show_next_step(next))
+    elif not delivery.is_empty():
         host._close();mount()
         var root:Control=host._overlay(false,0.0)
         root.name="DeliveryAcknowledgement"
@@ -2738,9 +2736,7 @@ func _short_task(full:String)->String:
     if token in ROUND_LEADS and has_mail_to_present() and full==round_question():
         if not route_suggestion().is_empty():
             var cue:Array=ROUND_CUES.get(token,["拿信问街坊","Ask a neighbour"])
-            var clue:String=host._tr(cue[0],cue[1])
-            if _asked_on_day.get(host.preferences.values.language,0)==int(journey.state.day):return clue
-            return clue+_ask_prompt()
+            return host._tr(cue[0],cue[1])
     if full.is_empty() or full!=map_letter_note():return full
     match token:
         # Only the small preview needs a two-line form. The expanded

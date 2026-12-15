@@ -319,17 +319,31 @@ func run()->void:
         await slide_on_desk(held_at,cheek)
     await settle(.20) # Allow the receiving animation to hand control to the resident.
     verify(node("TalkPrompt")==null and node("ReadDialogue")!=null and j.token()=="offer:1","physically offering the item starts the receiving resident's reply")
-    for page in 64:
+    var reply:Array[String]=[]
+    for page in 8:
         if j.token()!="offer:1" or node("ReadDialogue")==null:break
+        var line:String=node("SpokenLine").get_parsed_text()
+        if reply.is_empty() or reply.back()!=line:
+            reply.append(line)
+            verify(node("Speaker").text==("Saturday" if english else "周晓六"),"only the artist speaks")
+            verify(node("AskResident")==null and node("SaturdayStrip")==null,"no detour or premature reveal")
+            if not evidence.is_empty():await shot("saturday-"+str(reply.size()))
         await click(host.modal.advance_name)
     verify(j.state.events.offer.done,"addressee confirms the sealed item")
-    var delivered:=node("DeliveredEnvelope")
-    verify(delivered!=null and delivered.get_meta("authored_role")=="zhou_ad","the signed record shows Saturday's original red envelope")
-    var check:=node("DeliveryCheck")
-    verify(check!=null and node("DeliveryReceiptPaper").get_global_rect().encloses(check.get_global_rect()) and not node("DeliveryNextStep").get_global_rect().intersects(check.get_global_rect()),"the check is on the delivery slip and clear of its writing")
-    verify(node("DeliveryReceiptPaper").get_global_rect().get_center().distance_to(Vector2(800,450))<16.0,"signed receipt has balanced vertical and horizontal margins")
-    if not evidence.is_empty():await shot("signed")
-    host._close()
+    verify(reply.size()==3 and ("comic" if english else "四格漫画") in reply.back(),"two quick reactions and one invitation")
+    verify(not j.delivery_record("offer:1").is_empty() and node("DeliveryReceipt")==null,"saved receipt without a second prompt")
+    var strip:=node("SaturdayStrip") as TextureRect
+    var sign:=node("TruckWildlifeSign") as TextureRect
+    if not verify(strip!=null and sign!=null,"one strip with the street sign"):quit(1);return
+    var rect:=strip.get_global_rect()
+    verify(rect.get_center().distance_to(Vector2(800,450))<1 and strip.texture.get_size()==Vector2(1536,1024),"whole strip centred")
+    verify(Rect2(rect.get_center(),rect.size*.5).encloses(sign.get_global_rect()),"sign confined to last panel")
+    verify(not rect.intersects(node("CloseSaturdayComic").get_global_rect()),"close tab outside the ink")
+    if not evidence.is_empty():await shot("saturday-comic")
+    if root.size.x<=960:await key(KEY_ESCAPE)
+    else:await click("CloseSaturdayComic")
+    await settle(.32)
+    verify(host.modal==null and host.view=="world" and j.load_journey() and j.state.events.offer.done,"back to street, no replay on reload")
     j.state.day=2;j.state.selected="";j.state.minute=540
     host._post_office_room(0)
     await settle()
@@ -345,7 +359,43 @@ func run()->void:
     verify(host.modal.get_node("DeskLetter_returned_mayor").find_child("Authored_cici_closed",true,false)!=null,"the returned official letter keeps its original pink envelope")
     var restored=load("res://scripts/campaign/five_day_state.gd").new();restored.path=j.path
     verify(restored.load_journey() and restored.state.events.offer.done and restored.state.briefings.get("2",false),"handoff and delivery survive restart")
+    await check_bookshop_print()
     print("MAIL_ROUND ",checks," checks / ",errors.size()," failures")
     host.sound.shutdown();host.queue_free();await process_frame;await process_frame
     quit(0 if errors.is_empty() else 1)
+
+func check_bookshop_print()->void:
+    host._close()
+    var j=host.campaign.journey
+    j.path="user://qa/maya-snapshot/story.json"
+    j.new_journey()
+    var story:Dictionary=j.event("maya_fracture")
+    for dep:String in story.get("after",[]):
+        j.state.events[dep].done=true
+        j.state.events[dep].step=j.event(dep).steps.size()
+    j.state.day=story.day
+    j.state.selected=story.id
+    j.state.intro_seen=true
+    j.state.briefings={str(story.day):true}
+    j.state.events[story.id].step=1
+    j.state.events[story.id].collected=true
+    host._shop_room("bookstore")
+    await wait_ready()
+    var owned:Array=host.campaign.Photos.owned(j.state)
+    if not verify(j.token()=="maya_fracture:1" and "maya_photo" not in owned,"before Maya shares the print"):return
+    host.campaign.open_current(false,true)
+    await settle(.55)
+    for step in 20:
+        if node("ReadDialogue")==null:break
+        await click(host.modal.advance_name)
+    await settle(.45)
+    var viewer:=node("KeptPhotoViewer")
+    if not verify(viewer!=null and viewer.photo_id=="maya_photo","from Maya directly to one real photo"):return
+    verify(viewer.find_children("KeptPhoto_*","TextureRect",true,false).size()==1,"one photograph on screen")
+    verify(host.campaign.Photos.owned(j.state).size()==owned.size()+1,"only one print added")
+    if not evidence.is_empty():await shot("bookshop-print")
+    await click("SheetAction_0")
+    await settle(.42)
+    verify(host.modal==null and host.view=="bookstore","no album or insert after putting the photograph away")
+    verify(j.load_journey() and "maya_photo" in host.campaign.Photos.owned(j.state),"bookshop photograph persists")
 
