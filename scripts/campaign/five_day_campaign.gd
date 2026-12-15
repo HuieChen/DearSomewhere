@@ -130,6 +130,9 @@ var journey:RefCounted=State.new()
 const TaskSlip = preload("res://scripts/campaign/task_slip.gd")
 var task_hud_day:=0
 var task_hud_text:=""
+# Session-only. Asking for a direction teaches the control, never a fact
+# about a resident or a destination. Keep it discoverable in each locale.
+var _asked_on_day:Dictionary={}
 var task_hud_mark:=""
 var task_hud_checks:Array[String]=[]
 var target:Button
@@ -1748,6 +1751,10 @@ func _referral_words(token:String,person:String)->Array:
     return LOCAL_REPLIES.get(person,["这封我认不出。别拆，留给收信的人吧。","I can’t place it. Let’s leave it sealed for whoever it’s for."])
 
 # An optional next stop, never filed as something Anne has witnessed.
+func note_direction_request()->void:
+    _asked_on_day[host.preferences.values.language]=int(journey.state.day)
+    _refresh_task_caption()
+
 func route_suggestion()->String:
     var token:String=journey.token()
     if not ROUND_LEADS.has(token) or not _morning_seen() or not has_mail_to_present() or _awaiting_pickup():return ""
@@ -2730,7 +2737,9 @@ func _short_task(full:String)->String:
     if token in ROUND_LEADS and has_mail_to_present() and full==round_question():
         if not route_suggestion().is_empty():
             var cue:Array=ROUND_CUES.get(token,["拿信问街坊","Ask a neighbour"])
-            return host._tr(cue[0],cue[1])+host._tr("\n点任务单问路","\nTap for a hint")
+            var clue:String=host._tr(cue[0],cue[1])
+            if _asked_on_day.get(host.preferences.values.language,0)==int(journey.state.day):return clue
+            return clue+host._tr("\n点任务单问路","\nTap for a hint")
     if full.is_empty() or full!=map_letter_note():return full
     match token:
         # Only the small preview needs a two-line form. The expanded
@@ -2806,6 +2815,7 @@ func _task_summary()->String:
         return round_question()
     if at(place):
         if _needs_food_stash():return _interaction_label(current)
+        if journey.token()=="cat_letter:2":return host._tr("怎么核对收件人？","How can I check the addressee?")
         if host.view in host.SHOP_INTERIORS:
             match journey.token():
                 "maya_fracture:0","maya_truth:2":return _interaction_label(current)
