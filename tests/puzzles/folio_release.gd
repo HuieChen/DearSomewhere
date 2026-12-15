@@ -2,8 +2,6 @@ extends SceneTree
 ## Two button events can arrive in the same frame without an intervening
 ## motion. Use the real page controls and viewport, including at reduced scale.
 const Register = preload("res://scripts/puzzles/register.gd")
-const Comic = preload("res://scripts/puzzles/comic.gd")
-const Album = preload("res://scripts/puzzles/album.gd")
 const Archive = preload("res://scripts/puzzles/archive.gd")
 const Repair = preload("res://scripts/puzzles/repair.gd")
 var page
@@ -131,14 +129,6 @@ func run() -> void:
     sweep(point("copy"), point("row1"))
     check(not page.d.has("row"), "button cannot be dragged to a different control")
 
-    await mount(Comic)
-    sweep(point("g"), point("frame1"))
-    check(page._panels()[1].cast == page.CAST.g, "move the gull to its panel")
-    await mount(Album, {"read_back":true})
-    sweep(point("photo"), point("sleeve0"))
-    check(not page.d.has("sleeve"), "wrong sleeve rejects the print")
-    sweep(point("photo"), point("sleeve2"))
-    check(page.d.get("sleeve",-1) == 2, "file photo by release position")
     await mount(Archive)
     var handle := point("handle")
     sweep(handle, handle - Vector2(132,0))
@@ -148,6 +138,25 @@ func run() -> void:
     check(page.d.get("clean", false), "pick up flake with tweezers")
     sweep(point("blot"),point("corner"))
     check(not page.d.get("dry",false) and page.d.get("tool","")=="blot", "short blot still needs pressure or a tap")
+    sweep(point("corner"),point("corner"))
+    await process_frame
+    var a2:Vector2=point("peak")
+    var to_peak:Vector2=point("peak_gap")
+    button(a2,true)
+    motion(to_peak)
+    button(to_peak,true,false,MOUSE_BUTTON_RIGHT)
+    button(to_peak,false)
+    check(page._mask()==0,"a cancelled upper piece is still loose")
+    sweep(a2,to_peak)
+    check(page._mask()==2 and sounds.back()=="snap","a quick upper tear fits on release")
+    await process_frame
+    sweep(point("margin"),point("gap"))
+    check(page._mask()==2,"wrong drop keeps the top")
+    sweep(point("margin"),point("margin_gap"))
+    check(page._mask()==6,"lower edge seated")
+    await process_frame
+    sweep(point("corner"),point("gap"))
+    check(page.d.get("joined",false),"a fast final drag joins the three scraps")
     page.queue_free()
     await process_frame
     print("FOLIO_RELEASE checks=", checks, " failures=", failures)

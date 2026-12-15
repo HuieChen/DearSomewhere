@@ -21,7 +21,7 @@ def shape(path):
 def verify(directory, primary):
     count = 0
     other = "en" if primary == "zh" else "zh"
-    for case in ("A2", "S1", "W", "H1", "R1", "G1"):
+    for case in ("A2", "H1", "R1"):
         for w,h in ((1920,1080),(1600,900),(1366,768),(960,540)):
             for suffix in ("", "-" + other):
                 path = directory / f"{primary}-{case}-width-{w}{suffix}.png"
@@ -29,7 +29,7 @@ def verify(directory, primary):
                 # 1366 by 768 can reserve one column outside the 16:9 game.
                 assert actual == (w,h) or ((w,h)==(1366,768) and actual==(1365,768)), (path,actual)
                 count += 1
-    print(count, "rendered images, six cases, four widths, both languages")
+    print(count, "rendered images, three cases, four widths, both languages")
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()

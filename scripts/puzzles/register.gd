@@ -23,7 +23,11 @@ const RADIUS=24.0
 const TOLERANCE=11.0
 const ROUTES=["MILL","PIER","FARM","HILL"]
 const INDEX=[74,Rules.FORWARDING_REFERENCE,0,-1]
-const RED=Color("87342b")
+const Art=preload("res://scripts/campaign/campaign_art.gd")
+const HAND=preload("res://modules/restaurant/assets/fonts/lxgw_wenkai_lite.ttf")
+const STOCK_DRAWER="res://assets/faefever_v2/props/drawer_open.png"
+var _drawer:ImageTexture
+const RED=Color("78342a")
 const GREEN=Color("27584d")
 const PENCIL=Color("715740")
 var _mask:ImageTexture
@@ -62,12 +66,10 @@ func _hole(i:int)->Vector2:
     return aperture(i,d.get("reverse",false))
 
 func _cut()->void:
-    var raster:=Image.create(336,210,false,Image.FORMAT_RGBA8)
-    raster.fill(Color("f0ce70"))
-    var grain:=FibreLayer.MASK.get_image()
-    if grain.is_compressed():grain.decompress()
-    grain.convert(Image.FORMAT_RGBA8)
-    raster.blend_rect(grain,Rect2i(30,60,336,210),Vector2i.ZERO)
+    # Cut the four real holes in the same painted stock as the forwarding stub.
+    var raster:=Art.texture("grandmother_sheet").get_image().get_region(Rect2i(448,235,504,315))
+    raster.convert(Image.FORMAT_RGBA8)
+    raster.resize(336,210,Image.INTERPOLATE_LANCZOS)
     for center:Vector2 in WINDOWS:
         for y in range(-26,27):
             for x in range(-26,27):
@@ -110,26 +112,59 @@ func _ledger()->void:
             var u:=(b-a).normalized()
             draw_line(a+u*21,b-u*22,Color("70513b66"),1.9,true)
 
-func paint()->void:
-    if _mask==null:_cut()
-    sheet(Rect2(45,23,540,560),Color("8e4e36"))
-    for n in 3:sheet(Rect2(73-n*3,29+n*2,501,535),Color("f9ecca"))
-    draw_line(Vector2(111,36),Vector2(111,568),Color("bc765f"),2)
-    for y in [100,218,336,454]:
-        draw_circle(Vector2(89,y),10,Color("9d663f"))
-        draw_circle(Vector2(89,y),7,Color("493827"))
-        draw_line(Vector2(50,y),Vector2(88,y),Color("65594a"),6,true)
-        draw_line(Vector2(50,y-1),Vector2(88,y-1),Color("d8c6a2"),2,true)
-    ink(Rect2(126,43,427,44),tr2("旧邮路登记簿   /   04","ROUTE REGISTER   /   04"),28,GREEN)
+func _stock(rect:Rect2,trimmed:=false,tint:=Color.WHITE)->void:
+    var source:=Rect2(448,235,513,710) if trimmed else Rect2(317,93,880,1138)
+    var paper:=Art.texture("grandmother_sheet")
+    draw_texture_rect_region(paper,Rect2(rect.position+Vector2(2,5),rect.size),source,Color("2a160a50"))
+    draw_texture_rect_region(paper,rect,source,tint)
 
+func _tray(i:int)->void:
+    var tray:=Rect2(1005,215+i*188,352,163)
+    var crop:=Rect2(46,102,1605,742)
+    draw_texture_rect_region(_drawer,Rect2(tray.position+Vector2(2,6),tray.size),crop,Color("2a150c59"))
+    draw_texture_rect_region(_drawer,tray,crop)
+    if i==1 and d.get("mail_route_verified",false):
+        # A real return slips behind the rail. Paint only the rail again so
+        # that neither the seal nor the bottom edge covers the number label.
+        envelope(self,tray.position+Vector2(176,75),246,.72)
+        var rail:=Rect2(tray.position+Vector2(0,99),Vector2(tray.size.x,64))
+        var depth:=crop.size.y*99.0/tray.size.y
+        draw_texture_rect_region(_drawer,rail,Rect2(crop.position+Vector2(0,depth),Vector2(crop.size.x,crop.size.y-depth)))
+    var label:=Rect2(tray.position+Vector2(34,116),Vector2(101,34))
+    _stock(label,true)
+    ink(label,"№ "+str(INDEX[i]),24,Color("442e21"))
+    hot("tray"+str(i),tray)
+
+func paint()->void:
+    _ink_font=HAND
+    if _mask==null:_cut()
+    if _drawer==null:
+        var original:=preload("res://scripts/rebuild/raw_art.gd").read(STOCK_DRAWER)
+        if original==null:
+            push_error("Missing forwarding drawer: "+STOCK_DRAWER)
+            return
+        _drawer=ImageTexture.create_from_image(original)
+    _stock(Rect2(53,28,528,553),false,Color("bb845c"))
+    _stock(Rect2(60,21,522,553),false,Color("ebddbc"))
+    _stock(Rect2(53,13,530,553))
+    draw_line(Vector2(112,29),Vector2(112,551),Color("9e554873"),1.6,true)
+    for y in [100,218,336,454]:
+        draw_circle(Vector2(87,y),7,Color("9d6943"),true,-1,true)
+        draw_circle(Vector2(87,y),5,Color("563322"),true,-1,true)
+        draw_arc(Vector2(70,y),17,-.18,PI+.18,18,Color("492c1e85"),6,true)
+        draw_arc(Vector2(70,y-2),17,-.18,PI+.18,18,Color("c19b65"),4,true)
+        draw_arc(Vector2(70,y-3),17,.12,PI*.7,12,Color("edcf96"),1.3,true)
+    ink(Rect2(130,40,330,43),tr2("旧邮路登记簿","Route register"),28,Color("4f413c"),false)
+    ink(Rect2(467,40,80,43),"04",23,PENCIL)
+    draw_line(Vector2(126,86),Vector2(553,86),Color("9852388a"),1.4,true)
     _ledger()
-    sheet(Rect2(625,33,332,230),Color("f7e5bf"))
-    ink(Rect2(636,44,310,36),tr2("转递索引","FORWARDING INDEX"),24,GREEN)
+    _stock(Rect2(614,24,356,249))
+    ink(Rect2(636,44,310,36),tr2("转递索引","Forwarding index"),25,Color("4f413c"))
     for i in 4:
         var row:=Rect2(635,82+42*i,313,42)
         if int(d.get("row",-1))==i:draw_line(row.position+Vector2(8,37),row.end-Vector2(16,6),PENCIL,1.8,true)
         draw_line(row.position,Vector2(row.end.x,row.position.y),Color("93765277"),1)
-        ink(Rect2(row.position,Vector2(160,42)),"OLD  "+ROUTES[i],21)
+        ink(Rect2(row.position,Vector2(160,42)),"OLD  "+ROUTES[i],22)
         ink(Rect2(row.position+Vector2(166,0),Vector2(141,42)),["№ 74","№ 47",tr2("暂存","Hold"),tr2("退回","Return")][i],21,RED)
         hot("row"+str(i),row)
     var env:=Rect2(1050,14,258,184)
@@ -137,31 +172,20 @@ func paint()->void:
     if not moving_mail and not d.get("mail_route_verified",false):
         envelope(self,env.get_center(),258)
         var slip:=Rect2(1074,149,210,38)
-        sheet(slip)
+        _stock(slip,true)
         ink(slip,"OLD  "+str(d.word) if d.has("word") else tr2("退件   /   OLD …","RETURN   /   OLD …"),20,RED)
     if not d.get("mail_route_verified",false):hot("mail",env,true)
+    for i in 2:_tray(i)
     for i in 2:
-        var tray:=Rect2(1015,232+i*174,333,143)
-        sheet(tray,Color("8e5b3d"))
-        draw_rect(tray.grow(-9),Color("5c3928"))
-        draw_rect(Rect2(tray.position+Vector2(15,20),Vector2(303,95)),Color("af7952"))
-        if i==1 and d.get("mail_route_verified",false):
-            envelope(self,tray.position+Vector2(165,73),258,.62)
-        var band:=Rect2(tray.position+Vector2(0,82),Vector2(333,61))
-        sheet(band,Color("c58b5d"))
-        sheet(band.grow_individual(-71,-7,-71,-6))
-        ink(band,"№  "+str([74,47][i]),27)
-        hot("tray"+str(i),tray)
-    for i in 2:
-        var tab:=Rect2(625+176*i,274,155,53)
-        sheet(tab,Color("e6cc9e"))
+        var tab:=Rect2(625+176*i,281,155,51)
+        draw_texture_rect(Stock.CONTROL_PAPER,tab,false,Stock.STOCK_TINT)
         ink(tab,[tr2("翻转","Turn over"),tr2("抄写","Copy")][i],22)
         hot(["turn","copy"][i],tab)
     var a:=_pos()
     var flip:=bool(d.get("reverse",false))
     draw_set_transform(a+CARD*.5,PI if flip else 0.0)
-    draw_texture(_mask,-CARD*.5+Vector2(4,9)*(1 if held!="" else .4),Color(.19,.1,.05,.31))
-    draw_texture(_mask,-CARD*.5)
+    draw_texture(_mask,-CARD*.5+Vector2(4,9)*(1 if held=="card" or held.begins_with("hole") else .4),Color(.19,.1,.05,.31))
+    draw_texture(_mask,-CARD*.5,Color("ffdf8e"))
     draw_line(Vector2(-168,-104),Vector2(168,-104),Color("ffedac"),1.4)
     draw_line(Vector2(-52,-104),Vector2(-45,104),Color("845d2427"),2.0,true)
     draw_line(Vector2(-51,-104),Vector2(-44,104),Color("fffce751"),1.5,true)
@@ -172,7 +196,7 @@ func paint()->void:
         var centre:=a+_hole(i)
         if exposed[i]!="·":
             # Mark every fully visible character, including false starts.
-            draw_arc(centre,RADIUS+1.5,0,TAU,40,Color("30564bc9"),2.6,true)
+            draw_arc(centre,RADIUS+1.5,0,TAU,40,Color("28584dcc"),2.2,true)
         hot("hole"+str(i),Rect2(centre-Vector2.ONE*24,Vector2.ONE*48),true)
 
     if moving_mail:_moving_return()
@@ -276,5 +300,5 @@ func _moving_return()->void:
     if held=="mail":mid+=pointer-grab
     envelope(self,mid,258)
     var slip:=Rect2(mid+Vector2(-105,43),Vector2(210,38))
-    sheet(slip)
+    _stock(slip,true)
     ink(slip,"OLD   "+str(d.get("word","…")),22,RED)
