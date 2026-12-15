@@ -789,6 +789,64 @@ func visit(day:int,place:String,minute:int)->void:
 	await click(serve,view)
 	await create_timer(.4).timeout
 	var anyway:Button=game.modal.find_child("ServeAnyway",true,false)
+	if day==5 and "--finish-mushroom" in OS.get_cmdline_user_args():
+		if not verify(is_instance_valid(anyway) and anyway.is_visible_in_tree() and game.session.plate().raw_count>0,"short cook offers a second try"):return
+		await snap("raw-warning")
+		var return_button: Button
+		for choice in anyway.get_parent().get_children():
+			if choice is Button and choice!=anyway and choice.is_visible_in_tree():
+				return_button=choice
+		if not verify(is_instance_valid(return_button),"return action is usable"):return
+		# Watch the same physical pieces through release, not just a screenshot
+		# of the plate or the first frame before the solver has stepped.
+		var returning:Array=[]
+		for body in w._foods.get_children():
+			if body.get_meta("plated",false) and body.get_meta("id","") in ["mushroom","tomato"]:
+				returning.append(body)
+		if not verify(returning.size()==3 and returning.has(batch[0]) and returning.has(batch[1]),"tomato and both mushroom slices on plate"):return
+		await click(return_button,view)
+		if not await wait_stage(flow,"pan"):return
+		var stable:=true
+		for frame in ceili(.42*Engine.physics_ticks_per_second):
+			await physics_frame
+			for part in returning:
+				if not is_instance_valid(part) or not part.position.is_finite() or not w.pan.contains_food(part):
+					stable=false
+					break
+			if not stable:break
+		await snap("after-retry")
+		if not verify(stable,"all three pieces remain in the pan after physics resumes"):return
+		verify(game.session.served==0 and game.session.current_customer.id==guest,"the customer waits for the correction")
+		for part in returning:
+			if not verify(pan.pieces.has(part.get_instance_id()) and part.get_meta("enrolled",false) and not part.get_meta("plated",false) and not part.freeze,"same live piece back in the pan"):return
+		await heat(view,2)
+		var prior_work:float=batch[0].get_meta("thermal").stir_work
+		var turns:=0
+		for attempt in 22:
+			await create_timer(.78).timeout
+			var current:RigidBody2D=batch[attempt%batch.size()]
+			if not verify(pan.pieces.has(current.get_instance_id()),"slice stays in pan while finishing"):return
+			var center:Vector2=pan.pieces[current.get_instance_id()].art.position
+			var into:Vector2=pan._scoop_direction(center)
+			await swipe(view,[center-into*67,center-into*25,center+into*22,center+into*69])
+			await create_timer(.51).timeout
+			turns+=1
+			var state:Dictionary=game.session.plate()
+			if state.burnt or (turns>=2 and state.raw_count==0 and not game._cool_order()):break
+		verify(float(batch[0].get_meta("thermal").stir_work)>prior_work,"stirring on second attempt contacts food")
+		await heat(view,0)
+		await snap("finished-pan")
+		await click(flow.plate,view)
+		if not await wait_stage(flow,"plate"):return
+		var finished:Dictionary=game.session.plate()
+		if not verify(finished.raw_count==0 and not finished.burnt and game._serving_warning(finished).is_empty(),"ready without forcing service"):return
+		await snap("finished-plate")
+		serve=game.modal.find_child("PlateServe",true,false)
+		if not verify(is_instance_valid(serve),"second serving button"):return
+		await click(serve,view)
+		await create_timer(.40).timeout
+		anyway=game.modal.find_child("ServeAnyway",true,false)
+		if not verify(not is_instance_valid(anyway) or not anyway.is_visible_in_tree(),"no confirmation after cooking"):return
 	if is_instance_valid(anyway) and anyway.is_visible_in_tree():await click(anyway,view)
 	if not await wait_stage(flow,"feedback"):return
 	verify(game.session.served==1 and game.truck_room.window_guest_id==guest,"same guest")

@@ -177,6 +177,9 @@ func resume() -> void:
 			for body in w._foods.get_children():
 				if not body.get_meta("plated",false) or not _pan_poses.has(body.get_instance_id()): continue
 				body.transform = _pan_poses[body.get_instance_id()]
+				# Publish each pose while the whole batch is still frozen. A plate
+				# anchor must never be the start of a live sweep back to the pan.
+				body.force_update_transform()
 				body.linear_velocity = Vector2.ZERO
 				body.angular_velocity = 0.0
 				body.set_meta("container_location","pan")
