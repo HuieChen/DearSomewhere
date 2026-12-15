@@ -58,6 +58,10 @@ func _initialize()->void:
 	# The optional slow simmer deliberately holds the board and burner for
 	# just over forty seconds. It does not change the normal service gestures.
 	if OS.get_environment("SHOP_QA_HOLD")=="1": timeout+=41.
+	# In the five-day focus suite each visit additionally suspends the game.
+	# Keep the original per-action deadlines and the single-day limit.
+	if "--qa-away" in OS.get_cmdline_user_args() and OS.get_environment("SHOP_QA_DAYS").is_empty():
+		timeout += 110.
 	create_timer(timeout).timeout.connect(func():push_error("Shop test timeout at "+tag);quit(8))
 	run.call_deferred()
 

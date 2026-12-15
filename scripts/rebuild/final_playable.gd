@@ -1206,6 +1206,11 @@ func _track_conversation_actors(dialogue: SceneDialogue, actor_id: String) -> vo
 		courier = walker
 		var actor: Control = _street_road.world.get_node_or_null("Resident_" + actor_id)
 		if is_instance_valid(actor): resident = actor.portrait
+		# The chess visitor and street resident have separate nodes. When
+		# the speaker is already at the board, blend the visible guest.
+		var visitor = _street_road.world.get_node_or_null("ChessVisitor")
+		if visitor != null and not actor_id.is_empty() and visitor.guest == actor_id and is_instance_valid(visitor.figure) and visitor.figure.is_visible_in_tree():
+			resident = visitor.figure
 	elif view in SHOP_INTERIORS:
 		resident = stage.get_node_or_null("ShopResident") as TextureRect
 		# Close-ups have no walker to sample once the street is unmounted.

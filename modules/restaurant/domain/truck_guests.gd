@@ -8,11 +8,12 @@ const PORTRAITS := {
 	"chenyuan":"supplied/chenyuan_portrait", "maya":"cast/bookseller_portrait.png",
 	"mingming":"cast/grocer_portrait.png", "zhou_xiaoliu":"supplied/zhou_portrait",
 	"xia_touming":"supplied/xia_portrait", "yuxingqing":"supplied/yu_portrait",
-	"naonao":"figure/Naonao", "wu_wu":"cast/community_portrait.png"
+	"naonao":preload("res://scripts/rebuild/supplied_character_art.gd").NAONAO_PORTRAIT, "wu_wu":"cast/community_portrait.png"
 }
+## Naonao uses her dialogue portrait at the counter as well as on the order.
 const CHIBIS := {"beetman":"BEETMAN","xanni":"record_clerk","chenyuan":"FoodTruckGuest",
 	"maya":"bookseller","mingming":"grocer","zhou_xiaoliu":"周晓六",
-	"xia_touming":"TarotGuest","yuxingqing":"宇星晴","naonao":"Naonao","wu_wu":"community"}
+	"xia_touming":"TarotGuest","yuxingqing":"宇星晴","wu_wu":"community"}
 
 static func profiles(source: Array, day := 1, english := false) -> Array:
 	var result: Array = []
