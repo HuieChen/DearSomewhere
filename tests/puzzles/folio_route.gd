@@ -9,9 +9,7 @@ var _prefix:=""
 var _lang:=""
 var _steps:int
 
-# Optional exploration and shorter casting route. Keep the original individual stickers covered.
 var pace_checks:bool="--qa-pace" in OS.get_cmdline_user_args()
-var pair_shortcut:bool="--qa-pair" in OS.get_cmdline_user_args()
 var continuous:=false
 var inspected:Dictionary={}
 
@@ -84,6 +82,7 @@ func run()->void:
     for token:String in Folio.CASES:
         if "--only=" in " ".join(args) and ("--only="+str(Folio.CASES[token][0])) not in args:continue
         if not await route(token):continue
+    if "--original-papers" in args:await check_original_papers()
     if not quiet and bus>=0:
         capture.set_recording_active(false)
         var clip:=capture.get_recording()
@@ -98,6 +97,71 @@ func run()->void:
         root.propagate_notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
     else:
         quit(1)
+
+# Open both primary inspections with a saved optional result from an older build.
+func check_original_papers()->void:
+    var j=host.campaign.journey
+    const Photos=preload("res://scripts/campaign/grandma_photos.gd")
+    for id:String in ["food_application","maya_truth"]:
+        var visiting:=id=="maya_truth"
+        var step:=int(visiting)
+        var token:=id+":"+str(step)
+        var event:Dictionary=j.event(id)
+        prepare_event(j,event,id,step)
+        if visiting:
+            j.state.flags.maya_letter_permission=true
+            j.state.flags.maya_letter_read=true
+            j.state.events.maya_fracture.done=true
+            j.state.events.maya_fracture.step=2
+            Photos.restore_earned(j.state)
+            verify("maya_photo" in Photos.owned(j.state),"Maya's original print is still in the bag")
+            host._shop_room("bookstore")
+            await wait_ready()
+        else:
+            host._post_office_room(0)
+            await wait_ready()
+        verify(host.campaign.at(event.steps[step].place),"correct location "+token)
+        var prior:={"case_verified":true,"leaf":{"page":1},"seen":[]}
+        if not visiting:
+            prior.extracted=true
+            prior.flap_open=true
+        j.remember(id,"answer",prior)
+        verify(j.load_journey() and j.token()==token,"resume original paper "+token)
+        host.campaign._open_paper(j.current_step())
+        await settle(.45)
+        if not verify(is_instance_valid(host.modal),"paper present "+id):return
+        verify(not is_instance_valid(host.modal.case_tab) and not is_instance_valid(host.modal.case_page),"no added task on "+id)
+        for lang in [false,true]:
+            verify(Folio.finding(token,prior,lang).is_empty(),"no old observation "+token)
+        await shot(id+"-before")
+        if visiting:
+            for index in 2:
+                var line:=node("ComparisonText"+str(index)) as RichTextLabel
+                if not verify(is_instance_valid(line),"interview copy "+str(index)):return
+                await click("LoupeDock")
+                await click_at(line.get_global_rect().get_center())
+        else:
+            if not verify(node("InspectMark")!=null,"original menu is exposed"):return
+            await inspect_detail()
+        await settle(.32)
+        verify(not is_instance_valid(host.modal.case_tab) and not host.modal.finish_button.disabled,"the original evidence is enough "+token)
+        # Put the lens back so the passage and all its ink are readable.
+        var loupe=node("InspectionLoupe")
+        if is_instance_valid(loupe) and loupe.visible:
+            await key(KEY_ESCAPE)
+            await settle(.25)
+        verify(not is_instance_valid(loupe) or not loupe.visible,"return the loupe "+id)
+        await shot(id+"-after")
+        await click("CampaignFinish")
+        await settle(.4)
+        if j.token()==token:
+            print("ORIGINAL_BLOCKED ",token," -> ",j.token()," location ",host.core.state.location," view ",host.view," save error ",j.last_error)
+            if is_instance_valid(host.modal):print("PAPER ",host.modal.answer," / ",host.modal.notice.text)
+            await shot(id+"-blocked")
+        verify(j.token()!=token,"can leave inspection "+token)
+        if is_instance_valid(host.modal):host._close()
+        await wait_ready()
+
 
 func prepare_event(j,event:Dictionary,id:String,index:int)->void:
     j.new_journey()
@@ -123,13 +187,6 @@ func route(token:String)->bool:
         host._close()
         await wait_ready()
     prepare_event(j,event,id,index)
-    if code=="G1":
-        j.state.flags.maya_letter_permission=true
-        j.state.flags.maya_letter_read=true
-        j.state.events.maya_fracture.done=true
-        j.state.events.maya_fracture.step=2
-        j.state.evidence.maya_photo="在书店。"
-    if code=="S1":j.remember(id,"answer",{"extracted":true,"flap_open":true})
     if event.steps[index].place=="bookstore" and host.view!="bookstore":
         host._shop_room("bookstore")
         await wait_ready()
@@ -190,16 +247,6 @@ func solve_insert(token:String)->bool:
     var id:=token.get_slice(":",0)
     var code:String=Folio.CASES[token][0]
     if not verify(node("ObjectTab"+code)!=null,"available inside the host letter "+code):return false
-    if code=="G1":
-        var button_rect:Rect2=node("ObjectTabG1").get_global_rect()
-        for page_index in 2:
-            var sheet_rect:Rect2=node("ComparisonText"+str(page_index)).get_parent().get_global_rect()
-            verify(not button_rect.grow(5).intersects(sheet_rect),"the album tab clears both interview sheets")
-    if code=="S1":
-        var read:=node("ReadEnclosedLetter") as Button
-        if read!=null and read.is_visible_in_tree():
-            var available:=read.size.x-read.get_theme_stylebox("normal").get_minimum_size().x
-            verify(read.get_theme_font("font").get_string_size(read.text,HORIZONTAL_ALIGNMENT_LEFT,-1,read.get_theme_font_size("font_size")).x<=available,"read letter fits its tab")
     if not await click("ObjectTab"+code):return false
     _leaf=node("Object"+code)
     if not verify(is_instance_valid(_leaf),"open "+code):return false
@@ -279,6 +326,13 @@ func solve_insert(token:String)->bool:
         await move_keys(["turn","corner","gap"])
         verify(not _leaf.d.get("joined",false),"upside down stays loose")
         await move_keys(["turn"])
+        await move_keys(["margin","peak_gap"])
+        verify(_leaf._mask()==0,"the white margin does not fit the top")
+        await move_keys(["margin_gap"])
+        verify(_leaf._mask()==4 and not _leaf.d.joined,"bottom first, other two pieces still loose")
+        await shot(_prefix+"-margin")
+        await move_keys(["tape","gap"])
+        verify(not _leaf.d.get("fixed",false),"one piece cannot unlock the evidence")
     elif code=="H1":
         var shift:Vector2=Vector2(170,212)-_leaf.START
         var at:Vector2=_leaf.get_global_transform_with_canvas()*(_leaf.START+Vector2(141,115))
@@ -310,14 +364,6 @@ func solve_insert(token:String)->bool:
         await move_keys(["lamp"])
         verify(_leaf.d.get("read",false),"the visible ledger number is registered")
         await move_keys(["stub","shelf","book1"])
-    elif code=="G1":
-        await move_keys(["photo"])
-        verify(_leaf.d.get("reverse",false),"turn print to read the note")
-        await shot(_prefix+"-print")
-        await move_keys(["photo","sleeve0","sleeve1"])
-        verify(not _leaf.d.has("sleeve"),"wrong occasion and wrong room return print")
-    else:
-        await move_keys(["g","frame1"])
     if "--layouts" in OS.get_cmdline_user_args():
         await check_resizing(folio)
     await shot(_prefix+"-mid")
@@ -345,13 +391,27 @@ func solve_insert(token:String)->bool:
     verify(JSON.parse_string(JSON.stringify(saved))==JSON.parse_string(JSON.stringify(_leaf.d)),"restored puzzle "+code)
     match code:
         "A2":
+            verify(_leaf._mask()==4 and _leaf._index("margin")==-1,"the bottom edge survives reopening")
+            var space:Transform2D=_leaf.get_global_transform_with_canvas()
+            var upper:Vector2=_leaf._hits[_leaf._index("peak")].rect.get_center()
+            var peak_gap:Vector2=_leaf._hits[_leaf._index("peak_gap")].rect.get_center()
+            await slide_on_desk(space*upper,space*peak_gap)
+            verify(_leaf._mask()==6 and not _leaf.d.joined,"upper and lower edges stay in place")
+            await shot(_prefix+"-peak")
+            await move_keys(["corner","gap"])
+            verify(_leaf.d.get("joined",false) and not _leaf.d.get("fixed",false),"three actual fits precede taping")
+            await click("UndoMove")
+            verify(_leaf._mask()==6 and not _leaf.d.joined,"undo lifts only the last piece")
+            await move_keys(["corner","gap"])
+            await shot(_prefix+"-joined")
             if pace_checks:
-                await move_keys(["corner","gap"])
                 await click("Hint")
                 verify(("粘牢" if _lang=="zh" else "slip") in _leaf.message(),"only the tape remains")
-                await move_keys(["tape","gap","proof0","proof1"])
-            else:
-                await move_keys(["corner","gap","tape","gap","proof0","proof1"])
+            await move_keys(["tape","gap"])
+            await settle(.35)
+            verify(not folio.note_paper.visible or not folio.detail.text.is_empty(),"no blank hint under the proof choices")
+            await shot(_prefix+"-taped")
+            await move_keys(["proof0","proof1"])
         "H1":await move_keys(["tray1"])
         "R1":
             if pace_checks:
@@ -363,32 +423,6 @@ func solve_insert(token:String)->bool:
                 await move_keys(["left","l","slot_l","r","slot_r","carry","unfold","unfold","late","file","seal"])
             else:
                 await move_keys(["peel","open","left","voucher","l","slot_l","r","slot_r","carry","unfold","unfold","late","file","seal"])
-        "G1":
-            await move_keys(["sleeve2"])
-            if pace_checks:
-                var edge:Vector2=_leaf.get_global_transform_with_canvas()*(_leaf.FOLD.position+Vector2(504,42))
-                await slide_on_desk(edge,edge+Vector2(0,-106))
-                verify(_leaf.d.get("draft",false),"lift the creased corner to read the interview")
-            else:
-                await move_keys(["draft"])
-        "S1":
-            await move_keys(["g","frame2","pair","frame3"])
-            verify(not _leaf._replay().won,"the lookout cannot lift the carton")
-            await move_keys(["r","frame2"])
-            verify(_leaf._replay().won,"other thief takes the fries")
-            await shot(_prefix+"-raid")
-            await move_keys(["keep"])
-            await shot(_prefix+"-last-fry")
-            verify(not ("让给" if _lang=="zh" else "offers") in _leaf.prompt(),"the last fry is open to experimentation")
-            await move_keys(["pass","frame1","r","frame1","bite","frame2","g","frame2","split","frame3"])
-            verify(not _leaf._replay().won,"an eaten fry cannot be split")
-            await move_keys(["pass","frame2"])
-            verify(_leaf._replay().won,"the fry comes back before both share it")
-            await move_keys(["g","frame0"])
-            verify(not _leaf._replay().won,"changing the first actor rewrites the ending")
-            await click("UndoMove")
-            verify(_leaf._replay().won,"undo restores the ending")
-            await move_keys(["keep"])
     await settle(.45)
     await shot(_prefix+"-finish")
     verify(folio.detail.get_line_count()<=3,"result fits "+code)
@@ -404,6 +438,11 @@ func solve_insert(token:String)->bool:
     verify(copy.load_journey() and copy.work(id).get("answer",{}).get("case_verified",false),"disk proof "+code)
     verify(Folio.finding(token,host.modal.answer,_lang=="en") in host.campaign._observed_facts(id,_lang=="en"),"recorded fact "+code)
     await shot(_prefix+"-back")
+    if code=="A2" and not continuous:
+        await click("LoupeDock")
+        await click_at(node("InspectMark").get_global_rect().get_center())
+        await shot("offer-seen")
+        await click("LoupeDock")
     if code=="H1" and "--repeat-forwarding" in OS.get_cmdline_user_args():
         await check_forwarding("PIER · 47")
     if continuous:return true
@@ -452,9 +491,6 @@ func check_resizing(folio:Control)->void:
     await process_frame
     await process_frame
 
-# Tap the leading edge as soon as the card is painted, before it settles.
-# This covers both the right-hand edge and the absence of a ghost hit box
-# to the left. No direct writes to the album state.
 func move_keys(keys:Array)->void:
     for tag:String in keys:
         if _leaf._result!="":return
@@ -468,7 +504,6 @@ func move_keys(keys:Array)->void:
                 if _leaf.target(point)!=tag:point=rect.position+rect.size*Vector2(fx,fy)
         if not verify(_leaf.target(point)==tag,_prefix+" unobstructed "+tag):return
         await click_at(_leaf.get_global_transform_with_canvas()*point)
-        if _prefix.ends_with("G1"):await settle(.18)
         _steps+=1
         if _lang=="zh" and "--steps" in OS.get_cmdline_user_args():await shot(_prefix+"-%02d-"%_steps+tag)
 
