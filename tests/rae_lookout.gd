@@ -24,14 +24,19 @@ func run() -> void:
             verify(turn.zh == original.text and turn.speaker == original.speaker, "authored words and speaker " + str(turn.source_id))
             verify(not turn.en.is_empty() and not seen.has(turn.source_id), "one bilingual reading of " + str(turn.source_id))
             seen[turn.source_id] = true
-    verify(seen.size() == manuscript.size() and seen.size() == 34, "all 34 supplied chapter turns are reachable")
+    verify(manuscript.size() == 34, "the supplied manuscript is intact")
+    var expected := [48,49,51,52,55,58,59,61,62,63,64,65,69,71,76]
+    for n in expected:
+        verify(seen.has("c24_%04d" % n), "retained chapter turn %s" % n)
+    verify(seen.size() == expected.size(), "only selected original lines play in the campaign")
+    for scene: Array in scenes:
+        for turn: Dictionary in scene:
+            verify("鼓" not in turn.zh and "drum" not in turn.en.to_lower(), "no drum references on repeat visits")
     for language: String in ["zh", "en"]:
         await visit(language)
     print("RAE_LOOKOUT checks=%d failures=%d" % [checks, errors.size()])
-    host.queue_free()
-    await process_frame
-    await process_frame
-    quit(0 if errors.is_empty() else 1)
+    if errors.is_empty():host._close_window_after_save()
+    else:quit(1)
 
 func visit(language: String) -> void:
     var journey = host.campaign.journey
@@ -41,18 +46,20 @@ func visit(language: String) -> void:
     seed_until("rae")
     verify(not journey.finish_rae_memory(0), "no private recollection before delivery")
     seed_until("somewhere")
+    var leave_photo:=language=="en"
+    if not verify(journey.decide_last_photo("rae" if leave_photo else "keep") and journey.load_journey(), "save the photograph decision before revisiting"):return
     host.core.state.location = "lookout"
     host._world("lookout")
     await settle()
     var story_token: String = journey.token()
     for i in 4:
-        verify(host._supplied_conversation("lookout"), "Rae answers at the rail")
+        verify(host._supplied_conversation("lookout",true), "Rae answers at the rail")
         await settle()
         if not verify(is_instance_valid(host.modal), "the conversation opens"): return
         if i == 0:
             await key(KEY_ESCAPE)
             verify(not journey.state.flags.has("rae_memories_heard"), "stepping away leaves the conversation available")
-            host._supplied_conversation("lookout")
+            host._supplied_conversation("lookout",true)
             await settle()
         var conversation: Control = host.modal
         if i == 1:
@@ -71,7 +78,15 @@ func visit(language: String) -> void:
         verify(not is_instance_valid(host.modal), "finishing the part returns to the railing")
         verify(journey.token() == story_token and journey.state.flags.get("rae_memories_heard", 0) == i + 1, "only the heard memory advances")
         verify(journey.load_journey() and journey.state.flags.rae_memories_heard == i + 1, "reopening the save retains the next recollection")
-    verify(host._supplied_conversation("lookout"), "after the four memories Rae has her ordinary conversation")
+    if leave_photo:
+        verify(not journey.state.evidence.has("last_photo"), "talks never force acceptance of a deferred photograph")
+        verify(host._supplied_conversation("lookout",true), "the print is still available after the conversations")
+        await settle()
+        if not verify(is_instance_valid(host.modal) and host.modal.name=="LastPhotoInvitation", "the deferred print can still be collected"):return
+        await key(KEY_ESCAPE)
+        await settle()
+        verify(journey.decide_last_photo("keep"),"accept after talking")
+    verify(host._supplied_conversation("lookout",true), "after the four memories Rae has her ordinary conversation")
     await settle()
     verify(is_instance_valid(host.modal), "Rae is still around")
     await key(KEY_ESCAPE)
