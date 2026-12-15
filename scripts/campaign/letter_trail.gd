@@ -93,6 +93,9 @@ class LandmarkVoice extends AudioStreamPlayer:
 var voice:LandmarkVoice
 var latched:=false
 var strip:Control
+var compare:Button
+var impressions:Dictionary={}
+var comparing:=false
 
 func install(owner_map:Map,mail:Control)->void:
     map=owner_map
@@ -131,6 +134,13 @@ func install(owner_map:Map,mail:Control)->void:
     strip.mouse_filter=MOUSE_FILTER_IGNORE
     # The pencil marks sit on the same stock as the evidence below.
     strip.draw.connect(_print_signs)
+    map.draw_route_ink.connect(_draw_matches)
+    compare=UI.ink_action(strip,"",Rect2(6,6,376,76),_toggle_impressions)
+    compare.name="ComparePrints"
+    compare.mouse_entered.connect(strip.queue_redraw)
+    compare.mouse_exited.connect(strip.queue_redraw)
+    compare.focus_entered.connect(strip.queue_redraw)
+    compare.focus_exited.connect(strip.queue_redraw)
     caption=UI.label(strip,"",Rect2(4,78,380,44),23,INK)
     caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
     caption.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
@@ -138,7 +148,8 @@ func install(owner_map:Map,mail:Control)->void:
     _caption()
 
 func _caption()->void:
-    var hint:String=host._tr("拖信到地图上，比比图案","Drag mail to compare marks")
+    var hint:String=host._tr("拖信到想去的地方","Drag the letter to travel")
+    compare.accessibility_name=host._tr("收起印记","Hide marks") if comparing else host._tr("找相同印记","Find matching marks")
     if held:hint=host._tr("选个地方","Choose a stop")
     if not place.is_empty():
         var names:Array=Map.DESTINATION_NAMES[place]
@@ -229,10 +240,49 @@ func _preview(target:Button)->void:
 
 func _process(delta:float)->void:
     if not is_visible_in_tree():return
+    for key:String in impressions:
+        if impressions[key]<1.0:
+            impressions[key]=minf(1.0,impressions[key]+delta*6.5)
+            map.queue_redraw()
     if not held:
         _preview(map._focused_destination if map._keyboard_navigation else map._hovered_destination)
         return
-    if moving:voice.sample(host.sound,place,delta)
+    if moving:
+        voice.sample(host.sound,place,delta)
+        # A passing glimpse does not leave ink. Give silent play the same dwell.
+        if voice.played==place and not impressions.has(place) and motif in PLACES.get(place,[]):
+            impressions[place]=0.0
+            queue_redraw()
+            strip.queue_redraw()
+
+func _toggle_impressions()->void:
+    if held or host.busy:return
+    comparing=not comparing
+    impressions.clear()
+    if comparing:
+        # Compare only the symbols a player can already inspect on each roof.
+        # Never consult the recipient, saved guess or delivery destination.
+        for key:String in PLACES:
+            if motif in PLACES[key]:impressions[key]=-impressions.size()*.26
+    host.sound.play("paper" if comparing else "letter_return",-6.0)
+    _preview(null)
+    _caption()
+    map.queue_redraw()
+
+func _draw_matches()->void:
+    for key:String in impressions:
+        var roof:=map.get_node_or_null("Map_"+key) as Button
+        if not roof:continue
+        var point:=roof.position+roof.size*Vector2(.76,.77)
+        if key=="post_office" or key=="lookout":point.x-=roof.size.x*.5
+        var active:=place==key
+        var progress:float=impressions[key]
+        if progress<=0:continue
+        var ratio:=lerpf(.78,1.0,ease(progress,.45))
+        map.draw_circle(point+Vector2(1,3),23*ratio,Color("58351755"),true,-1,true)
+        map.draw_circle(point,23*ratio,Color("faebce"),true,-1,true)
+        Motif.print_mark(map,point,motif,RED if active else INK,(.81 if active else .73)*ratio,-.16)
+
 
 func _draw()->void:
     if not moving:
@@ -254,9 +304,13 @@ func _print_signs()->void:
     var symbols:Array=PLACES.get(place,[])
     strip.draw_line(Vector2(91,15),Vector2(91,75),Color("ad936b"),2)
     Motif.print_mark(strip,Vector2(47,45),motif,RED)
-    if symbols.is_empty():
-        for i in 3:
-            strip.draw_arc(Vector2(157+i*80,45),25,0,TAU,40,Color("b39e7f"),2.0,true)
+    if symbols.is_empty() or (compare.is_hovered() and not held):
+        var ink:=RED if compare.is_hovered() or compare.has_focus() else INK
+        var font:Font=UI.ACTION_FONT
+        var words:=compare.accessibility_name
+        strip.draw_string(font,Vector2(98,54),words,HORIZONTAL_ALIGNMENT_CENTER,278,24,ink)
+        var line:=minf(125.0,font.get_string_size(words,HORIZONTAL_ALIGNMENT_LEFT,-1,24).x*.5)
+        strip.draw_line(Vector2(237-line,65),Vector2(237+line,64),Color(ink,.6),1.6,true)
         return
     var step:=minf(78,280.0/symbols.size())
     for i in symbols.size():

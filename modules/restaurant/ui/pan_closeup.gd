@@ -80,10 +80,11 @@ var _path_length := 0.0
 var _painted_head := PARK
 var _lifting := false
 var _tip_for := 0.0
-const PUSH_WRIST := CENTER+Vector2(520,30)
+const PUSH_WRIST := CENTER+Vector2(520,-176)
+const OPEN_WRIST := CENTER+Vector2(475,-110)
 const SCOOP_WRIST := CENTER+Vector2(405,395)
 const CAMERA_ELEVATION := 0.0
-const BLADE_SPLIT := Turner.TURNER_SHOULDER
+const BLADE_SPLIT := Turner.TURNER_NECK_START
 var _wrist_pitch := Turner.STIR_PITCH
 var _wrist_roll := Turner.STIR_ROLL
 var _stroke_roll := Turner.STIR_ROLL
@@ -397,12 +398,12 @@ func _scoop_direction(at: Vector2) -> Vector2:
 	return (at-SCOOP_WRIST).normalized()
 
 func _turner_angle(at: Vector2) -> float:
-	# Edge-on pushes enter from the right. A scoop rolls the face upward
-	# and brings the hand to the lower right, using the same rigid neck.
+	# The grip stays above the near side of the stroke. Rolling the spatula
+	# opens the face for scooping while the shaft still points up and right.
 	var openness := 1.0-smoothstep(absf(Turner.SCOOP_ROLL),absf(Turner.STIR_ROLL),absf(_wrist_roll))
-	var wrist := PUSH_WRIST.lerp(SCOOP_WRIST,openness)
-	var heading := clampf((wrist-at).angle(),
-		lerpf(-.20,.55,openness),lerpf(.22,1.0,openness))
+	var wrist := PUSH_WRIST.lerp(OPEN_WRIST,openness)
+	wrist.y -= 80.0*smoothstep(0.0,.19,_lift_time)
+	var heading := clampf((wrist-at).angle(),-.61,-.10)
 	return heading-Turner.overhead_handle_offset(_wrist_pitch,_wrist_roll)
 
 func _head_point(cursor: Vector2) -> Vector2:
@@ -429,7 +430,7 @@ func _rest_pose(height:float) -> Transform2D:
 	return pose
 
 func _neck() -> float:
-	return _tool.get_width()*BLADE_SPLIT-HEAD_SIZE.x*.5
+	return _tool.get_width()*Turner.TURNER_SHOULDER-HEAD_SIZE.x*.5
 
 func _rest_grip(p:Vector2, height:float) -> Vector2:
 	var blade := _rest_pose(height)
