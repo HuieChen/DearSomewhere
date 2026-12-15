@@ -1349,8 +1349,8 @@
             {
               "speaker": "Anne",
               "asked_line": true,
-              "zh": "照片里你笑成这样。跟我外婆说什么呢？",
-              "en": "Look at that grin. What were you and Grandma talking about?"
+              "zh": "外婆笑得这么开心。那天你们聊什么呢？",
+              "en": "Look at Grandma grinning. What were you talking about that day?"
             },
             {
               "speaker": "Theo",
@@ -1364,17 +1364,6 @@
               "round_line": true,
               "zh": "你外婆坚持那首歌该慢一点，我总嫌慢。可我们还会一起听。照片背面有当时的日期。",
               "en": "Your grandmother always wanted that song a little slower. I thought it dragged. We still listened to it together. The date's on the back of the photo."
-            },
-            {
-              "speaker": "Anne",
-              "zh": "最后你们到底照谁的弹了？",
-              "en": "So whose tempo did you play it at?"
-            },
-            {
-              "speaker": "Theo",
-              "round_line": true,
-              "zh": "问 Rae 去，她准能敲给你听。我弹那么长一段吉他，她听完只顾在膝盖上打你外婆的鼓点。",
-              "en": "Ask Rae. She could tap it out for you. I played this whole guitar solo, and afterwards there she was, tapping your grandma’s part on her knees."
             }
           ],
           "title_en": "Theo",
@@ -1383,13 +1372,13 @@
           }
         }
       ],
-      "memory": "生日卡交给 Theo 了。他说 Rae 听他弹完吉他，敲的却是外婆的鼓点。",
+      "memory": "Theo 的姑妈在生日卡上画了只猫。他给了我一张外婆演出时的照片，日期写在背面。",
       "after": [
         "food_application"
       ],
       "minute": 825,
       "title_en": "Theo's birthday card",
-      "memory_en": "Theo has his birthday card. He said Rae listened to his whole guitar part, then tapped out Grandma’s drumbeat."
+      "memory_en": "Theo’s aunt drew a cat on his birthday card. He gave me a photo of Grandma on stage. The date’s on the back."
     },
     {
       "id": "recipe",
