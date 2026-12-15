@@ -1,5 +1,6 @@
 extends RefCounted
 ## Exact supplied PNGs; atlas bounds omit only distant paint marks.
+const NAONAO_PORTRAIT := "cast/naonao_portrait.png"
 const MANIFEST = "res://assets/authoring/cast_20261119/provenance.json"
 const PORTRAITS = {"Mossner":"mossner_portrait", "Monssner":"mossner_portrait", "周晓六":"zhou_portrait", "Xiaoliu":"zhou_portrait", "宇星晴":"yu_portrait", "Yu Xingqing":"yu_portrait", "BEETMAN":"beetman_portrait", "南星":"nanxing_smile", "尘缘":"chenyuan_portrait", "夏透明":"xia_portrait"}
 const CHIBIS = {"周晓六":"zhou_chibi", "宇星晴":"yu_chibi", "BEETMAN":"beetman_chibi", "南星":"nanxing_world"}
@@ -8,6 +9,7 @@ static var entries:Dictionary = {}
 static var cache:Dictionary = {}
 
 static func portrait_key(speaker:String)->String:
+	if speaker in ["闹闹", "Naonao"]:return NAONAO_PORTRAIT
 	var name:String=SPEAKER_ALIASES.get(speaker,speaker)
 	return "supplied/"+str(PORTRAITS[name]) if PORTRAITS.has(name) else ""
 

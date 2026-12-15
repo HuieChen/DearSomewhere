@@ -14,6 +14,8 @@ var previous_ticks := 60
 var previous_steps := 8
 var submitting := false
 var _installed := false
+var _paused_for_switch := false
+var _app_active := true
 var _street_stage: Control
 var _street_visibility := true
 var _street_process_mode := Node.PROCESS_MODE_INHERIT
@@ -84,6 +86,38 @@ func _ready() -> void:
 	resized.connect(_fit)
 	_fit()
 
+func _notification(what: int) -> void:
+	# Window focus still releases the knife, turner and unfinished drags.
+	# Only leaving the application suspends an active board or pan. Rebuilding
+	# a pause menu here would discard a batch halfway through its transfer.
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		_app_active = false
+		_check_switch()
+	elif what == NOTIFICATION_APPLICATION_FOCUS_IN:
+		# On Windows an activation can arrive inside the minimize operation.
+		# Wait for the native mode to settle before advancing the burner.
+		_app_active = true
+		_check_switch.call_deferred()
+
+func _check_switch() -> void:
+	if not is_inside_tree(): return
+	if _app_active and get_window().mode != Window.MODE_MINIMIZED:
+		_resume_after_switch()
+		return
+	if not is_instance_valid(kitchen) or submitting or get_tree().paused: return
+	if not is_instance_valid(kitchen.service) or kitchen.service.phase not in ["board", "pan"]: return
+	if kitchen.modal.visible or not kitchen.world.simulation_running: return
+	_paused_for_switch = true
+	get_tree().paused = true
+	# A restore from the taskbar need not send a second activation.
+	get_tree().process_frame.connect(_check_switch)
+
+func _resume_after_switch() -> void:
+	if not _paused_for_switch: return
+	_paused_for_switch = false
+	get_tree().process_frame.disconnect(_check_switch)
+	get_tree().paused = false
+
 func _press_close_button() -> void:
 	if kitchen._modal_kind in ["intro", "result"]:
 		kitchen._request_exit()
@@ -147,6 +181,7 @@ func shutdown_audio_for_quit() -> void:
 	if audio.has_pending_playbacks():push_warning("Kitchen audio retirement reached the bounded quit deadline.")
 
 func checkpoint_for_quit() -> bool:
+	_resume_after_switch()
 	if not kitchen._result_emitted:kitchen._settle(false)
 	var error := _save_receipt()
 	if not error.is_empty():
@@ -191,6 +226,7 @@ func _save_receipt() -> String:
 	return Archive.write(path, receipts, saved.primary_valid)
 
 func _exit_tree() -> void:
+	_resume_after_switch()
 	if _installed:
 		Engine.physics_ticks_per_second = previous_ticks
 		Engine.max_physics_steps_per_frame = previous_steps

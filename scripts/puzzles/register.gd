@@ -25,8 +25,6 @@ const ROUTES=["MILL","PIER","FARM","HILL"]
 const INDEX=[74,Rules.FORWARDING_REFERENCE,0,-1]
 const Art=preload("res://scripts/campaign/campaign_art.gd")
 const HAND=preload("res://modules/restaurant/assets/fonts/lxgw_wenkai_lite.ttf")
-const STOCK_DRAWER="res://assets/faefever_v2/props/drawer_open.png"
-var _drawer:ImageTexture
 const RED=Color("78342a")
 const GREEN=Color("27584d")
 const PENCIL=Color("715740")
@@ -120,40 +118,42 @@ func _stock(rect:Rect2,trimmed:=false,tint:=Color.WHITE)->void:
 
 func _tray(i:int)->void:
     var tray:=Rect2(1005,215+i*188,352,163)
-    var crop:=Rect2(46,102,1605,742)
-    draw_texture_rect_region(_drawer,Rect2(tray.position+Vector2(2,6),tray.size),crop,Color("2a150c59"))
-    draw_texture_rect_region(_drawer,tray,crop)
+    draw_set_transform(tray.position)
+    # Shallow pigeonholes in the same ochre and chestnut as the counter.
+    # The thumb cut-out sits above the number, clear of the filed envelope.
+    var box:=PackedVector2Array([Vector2(1,96),Vector2(20,4),Vector2(24,0),
+        Vector2(329,0),Vector2(333,4),Vector2(351,96),Vector2(347,159),
+        Vector2(342,163),Vector2(10,163),Vector2(5,159)])
+    draw_colored_polygon(Transform2D(0,Vector2(1,7))*box,Color("431d154c"))
+    draw_colored_polygon(box,Color("cd8549"))
+    draw_colored_polygon(PackedVector2Array([Vector2(31,10),Vector2(321,10),
+        Vector2(338,107),Vector2(14,107)]),Color("763c25"))
+    draw_colored_polygon(PackedVector2Array([Vector2(31,53),Vector2(321,53),
+        Vector2(339,116),Vector2(13,116)]),Color("a85a33"))
     if i==1 and d.get("mail_route_verified",false):
-        # A real return slips behind the rail. Paint only the rail again so
-        # that neither the seal nor the bottom edge covers the number label.
-        envelope(self,tray.position+Vector2(176,75),246,.72)
-        var rail:=Rect2(tray.position+Vector2(0,99),Vector2(tray.size.x,64))
-        var depth:=crop.size.y*99.0/tray.size.y
-        draw_texture_rect_region(_drawer,rail,Rect2(crop.position+Vector2(0,depth),Vector2(crop.size.x,crop.size.y-depth)))
-    var label:=Rect2(tray.position+Vector2(34,116),Vector2(101,34))
-    _stock(label,true)
-    ink(label,"№ "+str(INDEX[i]),24,Color("442e21"))
+        envelope(self,Vector2(176,75),246,.76)
+    var lip:=PackedVector2Array([Vector2(1,96),Vector2(122,96),Vector2(131,98),
+        Vector2(144,109),Vector2(152,111),Vector2(200,111),Vector2(208,109),
+        Vector2(221,98),Vector2(230,96),Vector2(351,96)])
+    draw_colored_polygon(lip+PackedVector2Array([box[6],box[7],box[8],box[9]]),Color("bf703b"))
+    draw_polyline(lip,Color("ecac60"),6.0,true)
+    draw_line(Vector2(10,160),Vector2(342,160),Color("a65730"),5.0,true)
+    var label:=Rect2(111,117,130,37)
+    draw_texture_rect(Stock.CONTROL_PAPER,label,false,Color("fff0c7"))
+    ink(label,"№ "+str(INDEX[i]),27,Color("4c3023"))
+    draw_set_transform(Vector2.ZERO)
     hot("tray"+str(i),tray)
 
 func paint()->void:
     _ink_font=HAND
     if _mask==null:_cut()
-    if _drawer==null:
-        var original:=preload("res://scripts/rebuild/raw_art.gd").read(STOCK_DRAWER)
-        if original==null:
-            push_error("Missing forwarding drawer: "+STOCK_DRAWER)
-            return
-        _drawer=ImageTexture.create_from_image(original)
     _stock(Rect2(53,28,528,553),false,Color("bb845c"))
     _stock(Rect2(60,21,522,553),false,Color("ebddbc"))
     _stock(Rect2(53,13,530,553))
     draw_line(Vector2(112,29),Vector2(112,551),Color("9e554873"),1.6,true)
     for y in [100,218,336,454]:
-        draw_circle(Vector2(87,y),7,Color("9d6943"),true,-1,true)
-        draw_circle(Vector2(87,y),5,Color("563322"),true,-1,true)
-        draw_arc(Vector2(70,y),17,-.18,PI+.18,18,Color("492c1e85"),6,true)
-        draw_arc(Vector2(70,y-2),17,-.18,PI+.18,18,Color("c19b65"),4,true)
-        draw_arc(Vector2(70,y-3),17,.12,PI*.7,12,Color("edcf96"),1.3,true)
+        draw_circle(Vector2(84,y),6,Color("784531"),true,-1,true)
+        draw_arc(Vector2(68,y),16,0,PI,12,Color("b56640"),5.5,true)
     ink(Rect2(130,40,330,43),tr2("旧邮路登记簿","Route register"),28,Color("4f413c"),false)
     ink(Rect2(467,40,80,43),"04",23,PENCIL)
     draw_line(Vector2(126,86),Vector2(553,86),Color("9852388a"),1.4,true)

@@ -22,6 +22,70 @@ func _drag(point:Vector2,by:Vector2)->void:
 func _arrival()->void:
     arrivals+=1
 
+func _people_match(alpha:float)->bool:
+    var courier:Control=host.walker
+    var anne:=courier.self_modulate.a if courier.is_visible_in_tree() else 0.0
+    if absf(anne+alpha-1.0)>.01 or absf(courier.modulate.a-1.0)>.01:return false
+    var chef:=node("Resident_chef")
+    if chef:
+        var resident:=chef.modulate.a if chef.is_visible_in_tree() else 0.0
+        if absf(resident+alpha-1.0)>.01:return false
+    return true
+
+func _sample_bag(day:int)->void:
+    if not is_instance_valid(host.modal) or DisplayServer.get_name()=="headless":return
+    var frames:Array[Image]=[]
+    var curve:=PackedFloat32Array()
+    var smooth:=true
+    var people:=_people_match(host.modal.modulate.a)
+    var last_shot:=-1.0
+    var deadline:=Time.get_ticks_msec()+1000
+    while Time.get_ticks_msec()<deadline:
+        await RenderingServer.frame_post_draw
+        if not is_instance_valid(host.modal):break
+        var alpha:float=host.modal.modulate.a
+        if curve.size()>0 and alpha<curve[-1]:smooth=false
+        if not _people_match(alpha):people=false
+        curve.append(alpha)
+        if day==1 and curve.size()==1:frames.append(root.get_texture().get_image())
+        if day==5 and (alpha-last_shot>.10 or alpha>=.999):
+            frames.append(root.get_texture().get_image())
+            last_shot=alpha
+        if alpha>=.999:break
+    verify(smooth and not curve.is_empty() and curve[-1]>=.999,"bag reveal never flashes back to clear")
+    verify(people,"the bag takes over from Anne and the chef in the same frames")
+    print("BAG_INK ",day," ",curve)
+    for i in frames.size():frames[i].save_png(evidence+("bag-ink-%02d.png"%i if day==5 else "bag-first.png"))
+
+func _recorder_key(pressed:bool, modified:=false, repeated:=false)->void:
+    var event:=InputEventKey.new()
+    event.keycode=KEY_D
+    event.physical_keycode=KEY_D
+    event.pressed=pressed
+    event.ctrl_pressed=modified
+    event.echo=repeated
+    root.push_input(event,true)
+
+func _recorder_shortcut(day:int)->void:
+    host._recorder()
+    await settle(.32)
+    if not verify(is_instance_valid(host.modal) and host.modal.name=="FieldRecorder","recorder on day "+str(day)):return
+    var walker=host.walker
+    var start:Vector2=walker.foot
+    _recorder_key(true,true)
+    # Ctrl comes up before D. A long-held D now repeats without a modifier.
+    _recorder_key(true,false,true)
+    await settle(.14)
+    _recorder_key(false)
+    verify(walker.foot==start,"recorder ignores the tail of a shortcut on day "+str(day))
+    var after_shortcut:Vector2=walker.foot
+    _recorder_key(true)
+    await settle(.14)
+    _recorder_key(false)
+    verify(walker.foot.x>after_shortcut.x,"recorder still forwards a fresh direction on day "+str(day))
+    host._close()
+    await settle(.28)
+
 func _walk(day:int)->void:
     var j=host.campaign.journey
     j.state.day=day
@@ -68,6 +132,14 @@ func _walk(day:int)->void:
     var over_door:=door.get_global_rect().get_center()
     _mouse(over_door,true,MOUSE_BUTTON_RIGHT)
     _mouse(over_door,false,MOUSE_BUTTON_RIGHT)
+    var ink:float=marker.alpha
+    var fading:=true
+    for i in 12:
+        await process_frame
+        if marker.alpha>ink:fading=false
+        ink=marker.alpha
+        if ink<=0.0:break
+    verify(fading,"stopping never brightens the destination")
     await settle(.18)
     verify(not walker.walking and not marker.active and marker.alpha<.01,"cancel over a door clears destination")
     verify(arrivals==before and not is_instance_valid(host.modal),"cancel discards the pending interaction")
@@ -86,16 +158,33 @@ func _walk(day:int)->void:
     _mouse(bag_hit.get_center(),true)
     verify(bag.get_global_rect()==bag_hit,"press keeps a fixed hit area")
     _mouse(bag_hit.get_center(),false)
+    await _sample_bag(day)
     await settle(.35)
     verify(is_instance_valid(host.modal) and host.modal.name in ["MailBag","CampaignSatchel"],"single click opens bag")
     if is_instance_valid(host.modal):
         var old_target:Vector2=walker.target
+        verify(not walker.visible and not walker.manual_enabled,"fully open bag covers the small courier and blocks movement")
         _mouse(Vector2(320,868),true)
         _mouse(Vector2(320,868),false)
         verify(walker.target==old_target and not marker.active,"bag blocks ground clicks")
         if day in [1,5]:await shot("bag-"+str(day))
-        host._close()
+        var page:Control=host.modal
+        host._dismiss_modal()
+        var dimming:=true
+        var restoring:=true
+        var previous:=1.0
+        var until:=Time.get_ticks_msec()+1000
+        while is_instance_valid(host.modal) and Time.get_ticks_msec()<until:
+            await process_frame
+            if not is_instance_valid(page):break
+            if not _people_match(page.modulate.a):restoring=false
+            if page.modulate.a>previous:dimming=false
+            previous=page.modulate.a
+        verify(dimming and not is_instance_valid(host.modal),"dismissal dims once and clears its input shield")
+        verify(restoring and _people_match(0.0) and walker.manual_enabled,"closing restores full visibility and input without a flash")
+        verify(not is_instance_valid(node("PaperDismissInputShield")),"street regains input")
     await settle(.12)
+    await _recorder_shortcut(day)
     print("FEEL_DAY ",day," checks=",checks," errors=",errors)
 
 func run()->void:

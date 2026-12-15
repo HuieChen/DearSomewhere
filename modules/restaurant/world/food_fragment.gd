@@ -33,6 +33,7 @@ var _volume_root:Node2D
 var _inside:Texture2D
 var _view_angle:=INF
 var _view_soft:=-1.0
+var _edge_soft:=-1.0
 var _visible_volume:Array=[]
 
 func _ready() -> void:
@@ -73,20 +74,26 @@ func _ready() -> void:
 func _textured_face(texture: Texture2D) -> Polygon2D:
 	var face := Polygon2D.new()
 	face.antialiased = true
-	face.polygon = polygon
 	face.texture = texture
-	var uv := PackedVector2Array()
-	for point in polygon: uv.append((point - art_offset - source_rect.position) / source_rect.size * texture.get_size())
-	face.uv = uv
+	_shape_skin(face,0.)
 	var shader := ShaderMaterial.new()
 	shader.shader = preload("res://modules/restaurant/assets/cooking_surface.gdshader")
 	face.material = shader
 	add_child(face)
 	return face
 
+func _shape_skin(face: Polygon2D, soft: float) -> void:
+	_edge_soft = soft
+	var points := Volume.cut_skin(polygon,_sections,_center,art_offset,_volume_profile,soft)
+	face.polygon = points
+	var uv := PackedVector2Array()
+	var size := face.texture.get_size()
+	for point in points: uv.append((point - art_offset - source_rect.position) / source_rect.size * size)
+	face.uv = uv
+
 func _process(_delta: float) -> void:
 	_update_face()
-	var soft:float=float(_last_appearance.get("softened",0.0))
+	var soft:=_edge_softness()
 	if not is_finite(_view_angle) or absf(angle_difference(_view_angle,global_rotation))>.004 or absf(soft-_view_soft)>.01:
 		_refresh_volume()
 
@@ -116,9 +123,14 @@ func _update_face() -> void:
 	_last_appearance = appearance
 	queue_redraw()
 
+func _edge_softness() -> float:
+	return clampf(maxf(softness,float(_last_appearance.get("softened",0.0))),0.,1.)
+
 func _refresh_volume() -> void:
 	_view_angle=global_rotation
-	_view_soft=float(_last_appearance.get("softened",0.0))
+	_view_soft=_edge_softness()
+	if absf(_view_soft-_edge_soft)>.015:
+		_shape_skin(_skin,_view_soft)
 	_visible_volume=Volume.visible(_sections,global_rotation,source_rect,art_offset,_volume_profile,_last_appearance)
 	for i in _volume_faces.size():
 		var face:Polygon2D=_volume_faces[i]
@@ -178,7 +190,7 @@ func solid_point(point: Vector2) -> Vector2:
 
 func volume_surfaces() -> Array:
 	if not is_instance_valid(_skin):return []
-	if not is_finite(_view_angle) or absf(angle_difference(_view_angle,global_rotation))>.004:
+	if not is_finite(_view_angle) or absf(angle_difference(_view_angle,global_rotation))>.004 or absf(_edge_softness()-_view_soft)>.01:
 		_refresh_volume()
 	var surfaces := _visible_volume.duplicate(true)
 	if _volume_root.scale.is_equal_approx(Vector2.ONE): return surfaces

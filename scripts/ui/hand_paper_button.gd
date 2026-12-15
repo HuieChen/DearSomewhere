@@ -52,9 +52,9 @@ func _press()->void:
 	if disabled or not is_visible_in_tree():return
 	_held=true
 	set_process(true)
-	shade=.94
-	lift=1.0
-	_animate(.91,2.0,.055)
+	shade=move_toward(shade,.91,.045)
+	lift=move_toward(lift,2.0,.55)
+	_animate(.91,2.0,.062)
 func _release()->void:
 	if not _held:return
 	_held=false
@@ -65,7 +65,7 @@ func _process(_delta:float)->void:
 func _animate(amount:float,y:float,duration:float=0.14)->void:
 	if disabled:return
 	if _motion and _motion.is_valid():_motion.kill()
-	_motion=create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_motion=create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	_motion.tween_property(self,"shade",amount,duration)
 	_motion.tween_property(self,"lift",y,duration)
 func _settle()->void:
@@ -93,7 +93,8 @@ func _draw()->void:
 		if is_instance_valid(_icon) and _icon.texture!=art:
 			_icon.texture=art
 		# A soft contact shadow anchors the original cutout above its paper label.
-		draw_texture_rect(art,Rect2(base+Vector2(size.x*.5,34)-icon_size*.5,icon_size),false,Color(.20,.24,.19,.13)*tint)
+		var shadow_alpha:=clampf(.13+.018*lift,.09,.17)
+		draw_texture_rect(art,Rect2(base+Vector2(size.x*.5,34-lift)-icon_size*.5,icon_size),false,Color(.20,.24,.19,shadow_alpha)*tint)
 		if is_instance_valid(_icon):
 			_icon.size=icon_size
 			_icon.position=Vector2(size.x*.5,31+lift)-icon_size*.5

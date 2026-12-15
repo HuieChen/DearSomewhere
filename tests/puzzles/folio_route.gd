@@ -314,7 +314,7 @@ func solve_insert(token:String)->bool:
         if pace_checks:
             var frame:Transform2D=_leaf.get_global_transform_with_canvas()
             var blot:Vector2=frame*_leaf._hits[_leaf._index("blot")].rect.get_center()
-            var mark:Vector2=frame*_leaf._scrap_bounds().get_center()
+            var mark:Vector2=frame*_leaf._stain_at()
             await slide_on_desk(blot,mark)
             verify(not _leaf.d.get("dry",false) and _leaf.d.get("tool","")=="blot","quick release selects the blotter without drying the ink")
             await shot(_prefix+"-quick-release")
@@ -323,7 +323,9 @@ func solve_insert(token:String)->bool:
             await shot(_prefix+"-dry")
         else:
             await move_keys(["blot","corner"])
-        await move_keys(["turn","corner","gap"])
+        await move_keys(["turn"])
+        await shot(_prefix+"-flipped")
+        await move_keys(["corner","gap"])
         verify(not _leaf.d.get("joined",false),"upside down stays loose")
         await move_keys(["turn"])
         await move_keys(["margin","peak_gap"])
@@ -393,8 +395,8 @@ func solve_insert(token:String)->bool:
         "A2":
             verify(_leaf._mask()==4 and _leaf._index("margin")==-1,"the bottom edge survives reopening")
             var space:Transform2D=_leaf.get_global_transform_with_canvas()
-            var upper:Vector2=_leaf._hits[_leaf._index("peak")].rect.get_center()
-            var peak_gap:Vector2=_leaf._hits[_leaf._index("peak_gap")].rect.get_center()
+            var upper:Vector2=_leaf._transform(1,false)*Vector2(477,35)
+            var peak_gap:Vector2=_leaf.BASE+Vector2(477,35)*_leaf.Z
             await slide_on_desk(space*upper,space*peak_gap)
             verify(_leaf._mask()==6 and not _leaf.d.joined,"upper and lower edges stay in place")
             await shot(_prefix+"-peak")
