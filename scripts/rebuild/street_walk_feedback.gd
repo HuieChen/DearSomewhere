@@ -10,6 +10,10 @@ const STEER_THRESHOLD:=8.0
 
 func _ready()->void:
 	mouse_filter=Control.MOUSE_FILTER_IGNORE
+	# Keep a real local drawing rect at the footfall. On the long panorama the
+	# road's origin itself can be several screens outside the canvas.
+	size=Vector2(68,24)
+	z_index=1
 	road.world.gui_input.connect(_ground_input)
 
 func _can_steer()->bool:
@@ -70,6 +74,7 @@ func _steer(at:Vector2)->void:
 
 func _show_target(at:Vector2,pulse:=true)->void:
 	target=at
+	position=target-size*.5
 	if pulse:age=0.0
 	active=true
 	alpha=1.0
@@ -90,11 +95,17 @@ func _process(delta:float)->void:
 		if alpha<=0:return
 		alpha=move_toward(alpha,0.0,delta*8.0)
 	queue_redraw()
+
 func _draw()->void:
 	if alpha<=0:return
-	var radius:=13.0+8.0*exp(-age*9.0)
-	var color:=Color(.35,.32,.26,alpha*.7)
+	var center:=size*.5
+	var radius:=11.0+8.0*exp(-age*9.0)
+	var ink:=Color(.35,.25,.18,alpha*.84)
+	var light:=Color(1.0,.94,.79,alpha*.83)
 	for side in [-1,1]:
-		draw_line(target+Vector2(side*radius,-3),target+Vector2(side*(radius+7),0),color,2,true)
-		draw_line(target+Vector2(side*radius,3),target+Vector2(side*(radius+7),0),color,2,true)
-	draw_circle(target,2.5,color)
+		var tip:=center+Vector2(side*radius,0)
+		var marks:=PackedVector2Array([tip+Vector2(side*7,-4),tip,tip+Vector2(side*7,4)])
+		draw_polyline(marks,light,5,true)
+		draw_polyline(marks,ink,2.7,true)
+	draw_circle(center,5.2,light,true,-1,true)
+	draw_circle(center,3.5,ink,true,-1,true)

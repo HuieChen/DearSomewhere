@@ -51,7 +51,15 @@ func _walk(day:int)->void:
     _mouse(release,false)
     verify(absf(walker.target.x-destination.x)<1 and not marker.holding_ground,"release point wins after a fast flick")
     await settle(.09)
-    if day in [1,5]:await shot("street-"+str(day))
+    if day in [1,5]:
+        await RenderingServer.frame_post_draw
+        var frame:=root.get_texture().get_image()
+        var point:Vector2=root.get_final_transform()*(road.world.get_global_transform_with_canvas()*walker.target)
+        print("FALL_MARK day=",day," foot=",walker.foot," target=",walker.target," point=",point," active=",marker.active," visible=",marker.is_visible_in_tree()," alpha=",marker.alpha)
+        frame.save_png(evidence+"street-"+str(day)+".png")
+        if verify(marker.active and Rect2(Vector2.ZERO,Vector2(frame.get_size())).has_point(point),"in-frame destination"):
+            var core:=frame.get_pixelv(Vector2i(point))
+            verify(core.r<.69 and core.g<.56,"dark ink visible against the sunlit ground")
     var before:=arrivals
     walker.walk_to(walker.foot-Vector2(325,0),_arrival)
     await settle(.08)
