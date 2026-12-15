@@ -15,6 +15,18 @@ static func read_phrase(record:Dictionary)->Array[int]:
         notes.append(int(gap))
     return notes
 
+static func last_stop(choices:Dictionary)->Array:
+    # The older format never recorded the order. Give those players a true
+    # shared memory without inventing a final stop or assuming they heard a clue.
+    for id:String in ["1","2","3"]:
+        var receipt:Dictionary=choices.get(id,{})
+        if not receipt.get("last_stop",false) or not receipt.get("heard",false):continue
+        match id:
+            "1":return ["最后一封交给了宇星晴。站在观景台上，忽然觉得包轻了。","Yu Xingqing took the last one. Up on the lookout, my bag suddenly felt lighter."]
+            "2":return ["最后一封送到了餐车。咸鱼的柜台底下，给晚来的人留着一份饭。","The last one went to Xianyu. Under the counter was a meal for whoever came late."]
+            "3":return ["最后一封交给了夏透明。我记住了那块蓝布。","Xia Touming took the last one. I’ll remember that blue cloth."]
+    return ["三封都送到了。望远镜、留给晚来的那份饭，还有那块蓝布。","All three delivered. A telescope, a meal set aside and a blue cloth."]
+
 static func adapt(step:Dictionary,token:String,journey)->void:
     var events:Dictionary=journey.state.events
     var turns:Array=step.turns
@@ -34,11 +46,27 @@ static func adapt(step:Dictionary,token:String,journey)->void:
                     _words(line,"cici 说你等餐时掉了支笔。我一看见你鞋上的小黄鸭就认出来了。",
                         "Cici told me you dropped a pen at lunch. The ducks on your shoes gave you away.")
                 break
+        "anonymous:1":
+            # Do not ask Anne to check envelopes that were already delivered.
+            if events.anonymous.choices.has("2") and events.anonymous.choices.has("3"):
+                for line:Dictionary in turns:
+                    if line.line_id=="anonymous:1/2":
+                        _words(line,"望远镜说的是我。那天我在旁边笑，Rae 说回头能剪掉。这封我收啦。",
+                            "The telescope? That’s me. I was laughing right next to the mic. Rae said she could cut it out. I’ll take the letter.")
+            else:
+                for line:Dictionary in turns:
+                    if line.line_id=="anonymous:1/2":line.en="The telescope? That’s me. I’ll take this one. Better check the others, too."
+            # A stranded agreement without an intervening question.
+            step.turns=turns.filter(func(line:Dictionary):return line.line_id!="c16_0462")
         "anonymous:3":
             if step.place=="tarot_shop":
                 _words(turns.front(),"蓝布在这儿呢。只有周三下午我才把它带去社区中心。",
                     "Here’s the blue cloth. I only take it to the community center on Wednesday afternoons.")
-            if not journey.heard_mail_detail("anonymous"):
+            if not journey.heard_mail_detail("anonymous") and events.anonymous.choices.get("2",{}).get("heard",false) and events.anonymous.choices.get("0",{}).has("first"):
+                turns[1].erase("recalls_mail")
+                _words(turns[1],"咸鱼说，你用它一裹，桌上的牌一张也没落下。","Xianyu said you wrapped every last card in it.")
+                _words(turns.back(),"今天多裹一封信。你看，刚好。","One more thing to wrap up today. See? Your letter fits.")
+            elif not journey.heard_mail_detail("anonymous"):
                 _words(turns.back(),"信给我吧。刚好拿这只茶杯压个角。","I’ll take it. My cup can hold this corner down.")
             else:
                 _words(turns[1],"咸鱼给你留的那杯茶，一点糖都没放。","Xianyu saved you a cup of tea. Not a grain of sugar in it.")

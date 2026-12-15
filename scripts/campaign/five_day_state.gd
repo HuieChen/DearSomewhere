@@ -19,6 +19,7 @@ const DELIVERY_MILESTONES := {
     "music_home:2":{"recipient":"小浣熊","recipient_en":"Raccoon","item":"音乐贺卡","item_en":"Musical card","proof":"小浣熊听见怪兽吼，认出了朋友寄来的贺卡。","proof_en":"Raccoon heard the roar and recognised the card from their friend."}
 }
 const PublicRoute=preload("res://scripts/puzzles/public_route.gd")
+const Replies=preload("res://scripts/campaign/round_replies.gd")
 const PERSONAL_LETTERS := ["grandmother","last_letter","somewhere"]
 
 signal task_marked(key: String)
@@ -150,9 +151,11 @@ func journal_note(id:String,english:bool,fallback:String="")->String:
     var flags:Dictionary=state.get("flags",{})
     var line:Array=[]
     match id:
+        "anonymous":
+            line=Replies.last_stop(state.events.anonymous.choices)
         "theo":
             var card:Dictionary=state.events.theo.choices.get("3",{})
-            if card.get("heard",false) and not preload("res://scripts/campaign/round_replies.gd").read_phrase(card).is_empty():
+            if card.get("heard",false) and not Replies.read_phrase(card).is_empty():
                 line=["我敲了四下。轮到 Theo，那四下就快了些。他说 Rae 还记得外婆怎么敲。","I tapped four beats. Theo played them a little faster. He says Rae remembers how Grandma played them."]
         "performance":
             if state.events.performance.choices.get("0",{}).get("rae_played",false):
@@ -232,16 +235,10 @@ func current_step(id:String="")->Dictionary:
     if id == "maya_truth" and index == 1:
         if not state.flags.get("maya_letter_permission",false):return item.steps[0].duplicate(true)
         if not state.flags.get("maya_letter_read",false):return item.desk_reading.duplicate(true)
-    if id=="anonymous" and index==1 and state.events[id].choices.has("2") and state.events[id].choices.has("3"):
-        # Last stop. Do not ask Anne to check letters that have already been received.
-        var turns:Array=current.turns
-        turns=turns.filter(func(turn:Dictionary):return not str(turn.zh).contains("剩下的请继续核对") and turn.get("source_id","")!="c16_0462")
-        turns.insert(2,{"speaker":"宇星晴","zh":"给我呀？那天我在旁边笑，Rae 说回头能剪掉。","en":"For me? I was laughing right next to the mic. Rae said she could cut it out."})
-        current.turns=turns
     if id == "anonymous" and index == 3 and int(state.day) != 3:
         current.place = "tarot_shop"
     if current.get("kind")=="talk" and current.has("turns"):
-        preload("res://scripts/campaign/round_replies.gd").adapt(current,id+":"+str(index),self)
+        Replies.adapt(current,id+":"+str(index),self)
     return current
 
 func token(id:String="")->String:
@@ -558,6 +555,10 @@ func submit(expected_token:String,answer:Dictionary,place:String,location_snapsh
         state["flight_pending"]=true
     if id=="anonymous":
         var pending:=unsigned_remaining()
+        if pending.is_empty():
+            # JSON keys need not be in receipt order. Keep this inside the same
+            # transaction as the final handoff. No new save slot or migration.
+            progress.choices[expected_token.get_slice(":",1)].last_stop=true
         progress.step=item.steps.size() if pending.is_empty() else pending[0]
     while int(progress.step)<item.steps.size():
         var next:Dictionary=item.steps[int(progress.step)]

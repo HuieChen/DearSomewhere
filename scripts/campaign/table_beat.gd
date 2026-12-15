@@ -90,7 +90,10 @@ func _knock(at:int,other:bool)->void:
     lit=at
     flash=1.0
     if not sound.muted and sound.get_volumes().effects>0:
-        sound.play("chess_stone" if other else "wood",-4.0 if at==0 else -7.0)
+        # A fingertip on card stock, answered by a harder counter tap.
+        # Both cues are game foley with a direct WAV path in the export.
+        if other:sound.play("chess_stone",-4.0 if at==0 else -7.0)
+        else:sound.play("tarot_place",-9.0 if at==0 else -12.0)
     queue_redraw()
 
 func _tap()->void:
@@ -124,6 +127,7 @@ func _process(delta:float)->void:
     if index==4:
         replying=false
         answered=true
+        if has_focus():panel.get_node(panel.advance_name).grab_focus()
         _caption()
         return
     _knock(index,true)

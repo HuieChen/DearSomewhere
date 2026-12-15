@@ -72,6 +72,31 @@ func branches()->void:
         verify(Stories.read_phrase({"knocks":value}).is_empty(),"ignore invalid phrase")
     verify(j.catalog==manuscript,"authored lines unchanged")
 
+func unsigned_rounds()->void:
+    var j=host.campaign.journey
+    for order:Array in [[1,2,3],[2,1,3],[3,1,2],[1,3,2],[2,3,1],[3,2,1]]:
+        j.new_journey()
+        stage("anonymous",0)
+        for index:int in order:
+            if not verify(j.sort_unsigned(index),"choose "+str(order)):return
+            var step:Dictionary=j.current_step()
+            var new_facts:Array[String]=[]
+            var heard:Array=j.mail_turns(step.turns,new_facts)
+            var lines:=str(heard)
+            if index==1:
+                verify(("剩下的" in lines)==(order.back()!=1),"no remaining envelopes at last stop")
+            if index==3:
+                verify("糖" not in lines and "sugar" not in lines,"no tea hint when unknown")
+                verify(("Xianyu" in lines)==(order.find(2)<order.find(3)),"only refer to a prior meal stop")
+            var err:String=j.submit(j.token(),{"heard":true,"heard_mail":new_facts},step.place)
+            if not verify(err.is_empty() and j.load_journey(),"round saved "+str(order)+err):return
+        var last:int=order.back()
+        verify(j.state.events.anonymous.done,"three signed "+str(order))
+        verify(["","宇星晴","餐车","夏透明"][last] in j.journal_note("anonymous",false),"last visit "+str(order))
+        verify(["","Yu Xingqing","Xianyu","Xia Touming"][last] in j.journal_note("anonymous",true),"last visit EN "+str(order))
+        j.state.events.anonymous.choices[str(last)].erase("last_stop")
+        verify("最后" not in j.journal_note("anonymous",false),"legacy receipt order unknown")
+
 func read_through()->void:
     for i in 22:
         if not node("CampaignConversation"):break
@@ -84,9 +109,11 @@ func ask_maya()->void:
     var j=c.journey
     j.new_journey()
     stage("offer",1)
+    host.core.state.minute=720
+    j.state.minute=720
     host._shop_room("bookstore")
     await wait_ready()
-    if not verify(c.intercept_actor("bookseller",true),"Maya at her counter"):return
+    if not await click("ShopConversation"):return
     await settle(.55)
     if node("PresentEnvelope"):await click("PresentEnvelope")
     if not await click("OfferToResident"):return
@@ -97,10 +124,14 @@ func ask_maya()->void:
     var err:String=j.submit("offer:1",{"heard":true},j.current_step().place)
     if not verify(err.is_empty() and j.load_journey(),"delivery saved "+err):return
     stage("portfolio",0)
+    host.core.state.minute=785
+    j.state.minute=785
+    host._shop_room("bookstore")
+    await wait_ready()
     var reply:Array=Stories.visit(c,"bookseller")
     if not verify(reply.size()==3,"Maya remembers after a reload"):return
     for attempt in 2:
-        if not verify(c.intercept_actor("bookseller",true),"bookshop chat after delivery"):return
+        if not await click("ShopConversation"):return
         await settle(.6)
         var talk=node("CampaignConversation")
         if not verify(talk!=null and reply[0]["en" if en else "zh"] in talk._spoken.get_parsed_text(),"the right neighbour remembers"):return
@@ -155,6 +186,7 @@ func rhythm()->void:
     verify(beat.answered and beat.index==4 and j.token()=="theo:3","Theo answers without advancing")
     print("THEO ",pattern," ",taps)
     verify(taps.size()==(0 if host.sound.muted else 8),"Theo audio follows settings")
+    verify(host.sound.muted or (taps.count("tarot_place")==4 and taps.count("chess_stone")==4),"both sets of four notes")
     await key(KEY_ESCAPE)
     await settle(.55)
     if not verify(j.load_journey() and Stories.read_phrase(j.work("theo").get("bookmark",{}))==pattern,"finished rhythm bookmarked"):return
@@ -222,8 +254,9 @@ func run()->void:
     host.core.new_game()
     host.sound.set_muted("--mute" in OS.get_cmdline_user_args())
     host.sound.cue_played.connect(func(kind:String,_sample:String):
-        if kind in ["wood","chess_stone"]:taps.append(kind))
+        if kind in ["tarot_place","chess_stone"]:taps.append(kind))
     branches()
+    unsigned_rounds()
     await ask_maya()
     await rhythm()
     host._close()
