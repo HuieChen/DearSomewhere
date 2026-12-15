@@ -154,6 +154,7 @@ func _gui_input(event: InputEvent) -> void:
             queue_redraw()
         return
     if event is InputEventMouseMotion:
+        if _key_mode: queue_redraw()
         _key_mode = false
         hovering = _slot(event.position.x) if Rect2(Vector2.ZERO, size).has_point(event.position) else -1
         if down < 0: return
@@ -240,6 +241,17 @@ func _process(dt: float) -> void:
             _lifts[group] = move_toward(old, aim, 126*dt)
             queue_redraw()
 
+static func light_at(amount: float, index: int, count: int, strength := 1.0) -> float:
+    var fraction := (index+.5) / count
+    var bend := .84 * sin(PI * amount / 3.0)
+    return clampf(amount + bend*strength*(.5 - fraction), 0.0, 3.0)
+
+static func paint(surface: CanvasItem, photos: Array, leaf: Rect2, src: Rect2, amount: float) -> void:
+    var phase := mini(2, int(amount))
+    surface.draw_texture_rect_region(photos[phase], leaf, src)
+    if amount > phase:
+        surface.draw_texture_rect_region(photos[phase+1], leaf, src, Color(1,1,1,amount-phase))
+
 func _draw() -> void:
     if pictures.is_empty(): return
     var complete := print_data.whole()
@@ -273,15 +285,11 @@ func _draw() -> void:
             var amount := print_data.light
             if complete:
                 # Light travels across the folds in order, in both directions.
-                var fraction := (index+.5) / print_data.order.size()
-                var bend := .84 * sin(PI * amount / 3.0)
+                var strength := 1.0
                 if _sweep >= 0 and _sweep_origin > 0.0:
-                    bend *= smoothstep(0.0, .7, _sweep)
-                amount = clampf(amount + bend*(.5 - fraction), 0.0, 3.0)
-            var phase := mini(2, int(amount))
-            draw_texture_rect_region(pictures[phase], leaf, src)
-            if amount > phase:
-                draw_texture_rect_region(pictures[phase+1], leaf, src, Color(1,1,1,amount-phase))
+                    strength = smoothstep(0.0, .7, _sweep)
+                amount = light_at(amount, index, print_data.order.size(), strength)
+            paint(self, pictures, leaf, src, amount)
             if not complete:
                 draw_rect(leaf, Color(.23,.09,.04,.06 if part%2 else .015))
             if part > 0:

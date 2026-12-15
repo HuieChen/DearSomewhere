@@ -130,6 +130,12 @@ static func _prepare_family(tree: SceneTree, family: String) -> void:
  if not registered.is_empty():retain_derived(family,"postal_morning",[textures[0]],registered)
  if water.size()==4:retain_derived(family,"fountain_background",fountain_sources,water,str(Paint.placement(family)))
 
+# A paper keepsake can borrow a view of the street without a second decode,
+# a GPU readback, or changing which family the next trip will evict.
+static func loaded_periods(family:String)->Array[Texture2D]:
+ if not _families.has(family) or _families[family].paths!=paths_for(family):return []
+ return _copy(_families[family].textures)
+
 static func acquire(family:String,paths:Array[String],selected_index:int)->Array[Texture2D]:
  var empty:Array[Texture2D]=[]
  if paths.size()!=4 or selected_index<0 or selected_index>=paths.size():return empty

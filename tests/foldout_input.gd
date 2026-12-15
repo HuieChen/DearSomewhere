@@ -19,6 +19,8 @@ func click(id: String) -> bool:
         if has_picture:
             var day: int = host.campaign.journey.state.day
             var next: String = host.campaign.journey.token()
+            var pocket = node("FoldoutPocket")
+            verify(pocket.preview.photos.size() == 4, "street ready on the first receipt frame "+key)
             await shot("signed-"+str(day))
             if not english:
                 await _hit("FoldoutPocket")
@@ -166,11 +168,37 @@ func _day(day: int) -> void:
         old_kept = kept
         await _receipt(token)
     if day in [1,5]: await shot("receipt-"+str(day))
-    var pocket := node("FoldoutPocket")
+    var pocket = node("FoldoutPocket")
     var caption := node("FoldoutPocketCaption")
     print("POCKET ",pocket.get_global_rect()," ",caption.get_global_rect()," local=",caption.position," ",caption.size)
     verify(Rect2(Vector2.ZERO,pocket.size).encloses(caption.get_rect()), "foldout title stays on its paper")
-    await _hit("FoldoutPocket")
+    if day == 1:
+        var tab_center: Vector2 = pocket.get_global_transform() * (pocket.size * .5)
+        var pull := tab_center - Vector2(128,8)
+        _button(tab_center,true)
+        _move(pull,true)
+        await settle(.12)
+        await shot("pull")
+        verify(pocket.position.x < pocket.home.x-48, "the paper comes out under a finger")
+        await _press(KEY_ESCAPE)
+        _button(pull,false)
+        await settle(.22)
+        verify(not node("ReceiptFoldout") and not pocket.holding and kept == old_kept, "put back mid pull")
+        _button(tab_center,true)
+        _move(pull,true)
+        pocket.notification(Control.NOTIFICATION_APPLICATION_FOCUS_OUT)
+        _button(pull,false)
+        await settle(.2)
+        verify(not node("ReceiptFoldout") and not pocket.holding, "focus loss releases the paper")
+        _button(tab_center,true)
+        _move(pull,true)
+        await settle(.1)
+        _button(pull,false)
+    elif day == 3:
+        pocket.grab_focus()
+        await _press(KEY_ENTER)
+    else:
+        await _hit("FoldoutPocket")
     if not await _wait_print(token): return
     var page = node("ScenicStrips")
     await shot("deal-"+str(day))
@@ -250,6 +278,8 @@ func _day(day: int) -> void:
     await _press(KEY_ESCAPE)
     await settle(.24)
     verify(not node("ReceiptFoldout") and node("DeliveryContinue").is_visible_in_tree() and kept == old_kept, "returns to same receipt without signing twice")
+    verify(is_equal_approx(pocket.preview.item.light, saved_light), "receipt miniature retains the exact hour")
+    if day == 1: await shot("kept")
     var cold := Journey.new()
     cold.path = j.path
     verify(cold.load_journey() and cold.state.has("scenic_foldouts"), "read back folded paper")

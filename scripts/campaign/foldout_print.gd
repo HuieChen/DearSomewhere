@@ -12,12 +12,28 @@ var _pictures: Array[Texture2D] = []
 
 func begin(token: String, plate: Array) -> void:
     _token = token
+    # Cut directly from the present street. Keep these large textures only
+    # for the life of the open paper, never in the two-print notebook cache.
+    var box: Rect2i = plate[1]
+    var paintings := Streets.loaded_periods(plate[0])
+    if paintings.size() == 4:
+        for texture in paintings:
+            if not texture or not Rect2i(Vector2i.ZERO, Vector2i(texture.get_size())).encloses(box): break
+            var panel := AtlasTexture.new()
+            panel.atlas = texture
+            panel.region = Rect2(box)
+            panel.filter_clip = true
+            _pictures.append(panel)
+        if _pictures.size() == 4:
+            developed.emit(_pictures)
+            queue_free()
+            return
+        _pictures.clear()
     if _album.has(token):
         developed.emit(_album[token])
         queue_free()
         return
     var paths := Streets.paths_for(plate[0])
-    var box: Rect2i = plate[1]
     _job = WorkerThreadPool.add_task(_develop.bind(paths, box))
 
 func _develop(paths: Array[String], box: Rect2i) -> void:

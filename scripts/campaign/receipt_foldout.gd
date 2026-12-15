@@ -8,25 +8,78 @@ const Print := preload("res://scripts/campaign/foldout_print.gd")
 const Writing := preload("res://scripts/rebuild/character_handwriting.gd")
 const KEY := "scenic_foldouts"
 
+class Miniature extends Control:
+    var photos: Array = []
+    var item: Strips
+
+    func _draw() -> void:
+        if photos.is_empty(): return
+        # The player can keep the few seconds between two colours, too.
+        var n := item.order.size()
+        for i in n:
+            var left := roundf(size.x*i/n)
+            var right := roundf(size.x*(i+1)/n)
+            var box := Rect2(left, 0, right-left, size.y)
+            var src := Rect2(View.PAGE.x*i/n, 0, View.PAGE.x/n, View.PAGE.y)
+            View.paint(self, photos, box, src, View.light_at(item.light, i, n))
+
 class Pocket extends Button:
     var host: Control
     var keys: Array
-    var preview: TextureRect
+    var preview: Miniature
     var paper: Control
     var home: Vector2
     var lift := 0.0
+    var holding := false
+    var start: Vector2
+    var pull := Vector2.ZERO
 
     func display(photos: Array) -> void:
         if photos.is_empty(): return
         var saved: Variant = host.campaign.journey.state.get(KEY)
-        var item := Strips.new(keys.back(), saved.get(keys.back()) if saved is Dictionary else null)
-        preview.texture = photos[roundi(item.light)]
+        preview.item = Strips.new(keys.back(), saved.get(keys.back()) if saved is Dictionary else null)
+        preview.photos = photos
+        preview.queue_redraw()
+        get_node("FoldoutPocketCaption").position.y = 82
+
+    func _release() -> void:
+        holding = false
+        mouse_default_cursor_shape = CURSOR_POINTING_HAND
+
+    func _notification(what: int) -> void:
+        if what == NOTIFICATION_APPLICATION_FOCUS_OUT: _release()
+
+    func _gui_input(event: InputEvent) -> void:
+        if holding and (event.is_action_pressed("ui_cancel") or (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT and event.pressed)):
+            _release()
+            accept_event()
+        elif event is InputEventMouseMotion and holding:
+            var travel: Vector2 = event.global_position - start
+            pull = Vector2(clampf(travel.x, -74, 0), clampf(travel.y*.32, -21, 21))
+            mouse_default_cursor_shape = CURSOR_DRAG
+            accept_event()
+        elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+            accept_event()
+            if event.pressed:
+                grab_focus()
+                holding = true
+                start = event.global_position
+            elif holding:
+                var delta: Vector2 = event.global_position - start
+                var extracted := delta.x < -38 and absf(delta.y) < -delta.x
+                var tap := Rect2(Vector2.ZERO, size).grow(6).has_point(event.position) and delta.x < 38 and absf(delta.y) < 42
+                _release()
+                if (tap or extracted) and get_viewport_rect().has_point(event.global_position):
+                    pull = Vector2.ZERO
+                    position = home
+                    pressed.emit()
 
     func _process(dt: float) -> void:
         var wanted := 1.0 if is_hovered() or has_focus() else 0.0
-        if lift == wanted: return
+        if not holding: pull = pull.move_toward(Vector2.ZERO, 600*dt)
         lift = move_toward(lift, wanted, dt*7.0)
-        position = home - Vector2(9.0 * smoothstep(0, 1, lift), 0)
+        position = home + pull - Vector2(9.0 * smoothstep(0, 1, lift), 0)
+        rotation = -.075 + pull.x * .00065
 
 static func _print(host: Control, key: String, ready_callback: Callable) -> void:
     var id := "FoldoutPrint_" + key.get_slice(":", 0)
@@ -51,6 +104,8 @@ static func tuck(host: Control, paper: Control, keys: Array) -> void:
     UI.place(tab, paper, Rect2(tab.home, Vector2(188, 128)))
     paper.move_child(tab, 0)
     tab.flat = false
+    tab.button_mask = 0 # Handle the pull and tap once. Keep native ui_accept.
+    tab.focus_exited.connect(tab._release)
     tab.rotation = -.075
     tab.mouse_default_cursor_shape = CURSOR_POINTING_HAND
     tab.set_meta("owns_interaction_feedback", true)
@@ -58,11 +113,10 @@ static func tuck(host: Control, paper: Control, keys: Array) -> void:
     tab.accessibility_name = words
     for tag in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
         tab.add_theme_stylebox_override(tag, UI.label_stock(Color("fff6dd") if tag == "normal" else Color.WHITE, Vector2.ZERO))
-    tab.preview = TextureRect.new()
+    tab.preview = Miniature.new()
     tab.preview.mouse_filter = MOUSE_FILTER_IGNORE
-    tab.preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
     UI.place(tab.preview, tab, Rect2(14, 13, 140, 67))
-    var title := UI.label(tab, words, Rect2(10, 82, 145, 36), 23)
+    var title := UI.label(tab, words, Rect2(10, 46, 145, 36), 23)
     title.name = "FoldoutPocketCaption"
     UI.contain_caption(title)
     title.size = Vector2(145, 36)
@@ -106,7 +160,7 @@ func open(origin: Pocket) -> void:
     if _prior is Dictionary: progress = _prior.duplicate(true)
     tab.paper.hide()
     paper = UI.stationery(self, Rect2(164, 82, 1272, 736))
-    paper.pivot_offset = paper.size * .5
+    paper.pivot_offset = Vector2(75, paper.size.y * .5)
     paper.name = "PrintedFoldout"
     page = View.new()
     UI.place(page, paper, Rect2(60, 65, 1152, 552))
@@ -134,7 +188,7 @@ func open(origin: Pocket) -> void:
             arrow.accessibility_name = _host._tr("上一张","Previous") if previous else _host._tr("下一张","Next")
     _host.sound.play("flip", -3)
     _show(tab.keys.size()-1)
-    paper.scale = Vector2(.84,.92)
+    paper.scale = Vector2(.78,.93)
     paper.modulate.a = .25
     _entrance = create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
     _entrance.tween_property(paper, "scale", Vector2.ONE, .23)
