@@ -26,16 +26,16 @@ func _draw() -> void:
 	draw_set_transform(Vector2(size.x*0.5,23),-0.10 if is_hovered() else 0.0)
 	match tool_id:
 		"brush","pen","write":
-			var file := "water_brush.webp" if tool_id == "brush" else "dip_pen.webp"
-			draw_texture_rect(Desk.Bitmap.texture(Desk.ART+file),Rect2(-19,-18,37,37),false)
+			var file := "brush" if tool_id == "brush" else "pen"
+			draw_texture_rect(Desk.Art.get_art(file),Rect2(-22,-5,44,10),false)
 		"glue":
-			draw_texture_rect(Desk.Bitmap.texture(Desk.ART+"glue_stick.webp"),Rect2(-6,-18,12,36),false)
+			draw_texture_rect(Desk.Art.get_art("glue"),Rect2(-14,-16,28,32),false)
 		"stock":
-			draw_texture_rect(preload("res://modules/letter_office/loose_sheet.png"),Rect2(-17,-18,33,37),false)
+			draw_texture_rect(Desk.Art.get_art("sheet1"),Rect2(-17,-18,33,37),false)
 		"tape":
-			draw_texture_rect(preload("res://modules/letter_office/desk_tape.png"),Rect2(-22,-13,44,26),false)
+			draw_texture_rect(Desk.Art.get_art("tape"),Rect2(-22,-13,44,26),false)
 		"rect","free":
-			draw_texture_rect(preload("res://modules/letter_office/craft_knife.png"),Rect2(-23,-11,43,8),false)
+			draw_texture_rect(Desk.Art.get_art("knife"),Rect2(-23,-11,43,8),false)
 			if tool_id=="rect":draw_rect(Rect2(-6,1,15,11),ink,false,1.5)
 			else:draw_arc(Vector2(0,7),7,.1,4.9,18,ink,1.5,true)
 		"move":

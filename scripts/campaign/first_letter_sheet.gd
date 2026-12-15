@@ -209,6 +209,16 @@ func _draw() -> void:
     draw_texture_rect_region(paper, upper, FRONT)
     _draw_ink(upper,0)
     var tip := hinge - half_height * cos(PI * t)
+    # The two leaves used to coincide exactly, making a closed fold look
+    # like one blank sheet. Leave a narrow lip of the same stock showing.
+    # Keep the writing covered until the player actually starts unfolding.
+    var lip:=10.0*(1.0-smoothstep(0.0,.32,t))
+    if lip>.1:
+        var edge:=Rect2(x,upper.position.y,width,lip+1.0)
+        var sample:=Rect2(FRONT.position,Vector2(FRONT.size.x,FRONT.size.y*edge.size.y/half_height))
+        draw_texture_rect_region(paper,edge,sample)
+        draw_texture_rect_region(paper,Rect2(x,edge.end.y-3.0,width,2.0),sample,Color(.73,.69,.63))
+        tip+=lip
     var panel := Rect2(x, minf(tip, hinge), width, absf(tip - hinge))
     if panel.size.y < .1:
         return

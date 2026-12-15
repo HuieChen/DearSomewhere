@@ -113,12 +113,12 @@ func add_tape_path(points:PackedVector2Array):
  if points.size()<2:return
  var bounds:=Rect2(points[0],Vector2.ZERO)
  for pt in points:bounds=bounds.expand(pt)
- bounds=bounds.grow(7)
+ bounds=bounds.grow(9)
  var local:Array=[]
  for pt in points:
   var offset:=pt-bounds.position
   local.append([offset.x,offset.y])
- var tape=add_fragment({"kind":"tape","id":"tape","word":"","fragment":true,"path":local,"extent":[bounds.size.x,bounds.size.y]},bounds.position)
+ var tape=add_fragment({"kind":"tape","id":"tape","word":"","fragment":true,"fitted_tape":true,"path":local,"extent":[bounds.size.x,bounds.size.y]},bounds.position)
  selected=tape
  return tape
 
@@ -128,7 +128,7 @@ func slice_tape_at(a:Vector2,b:Vector2)->bool:
   var part=fragments[i]
   if not is_instance_valid(part) or part.data.get("kind","")!="tape":continue
   var coords:PackedVector2Array=[]
-  for pt:Array in part.data.get("path",[]):coords.append(part.get_transform()*Vector2(pt[0],pt[1]))
+  for pt:Vector2 in part.tape_line:coords.append(part.get_transform()*pt)
   for j in range(1,coords.size()):
    var cross=Geometry2D.segment_intersects_segment(a,b,coords[j-1],coords[j])
    if cross==null:continue

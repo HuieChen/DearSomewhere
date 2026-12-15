@@ -6,14 +6,36 @@ const DIALOGUE_PAPER_AREA := Rect2i(90,192,2624,745)
 const REPLACEMENTS={"chef_source.jpg":"chef_portrait.png","chef_chibi_source.jpg":"chef_chibi.png","courier_source.jpg":"courier_portrait.png","cast/record_clerk_chibi.png":"record_clerk_source_20261105.png"}
 static var cache:Dictionary={}
 static var bubble_mask:BitMap
-static var _opening_prepared := false
+const OPENING_IMAGES = {
+	"cat_bubble.png":BASE+"cat_bubble.png",
+	"paper_dialogue.png":DIALOGUE_PAPER_FILE,
+	"courier_source.jpg":CAST_BASE+"courier_portrait.png"
+}
 static func prepare_first_conversation() -> void:
-	if _opening_prepared:return
-	_opening_prepared=true
+	# A previous scene can exit after queuing the images but before uploading
+	# them. Only the live texture cache survives that cancellation.
 	var images=preload("res://scripts/rebuild/authored_bitmap.gd")
-	for path:String in [BASE+"cat_bubble.png",CAST_BASE+"courier_portrait.png",DIALOGUE_PAPER_FILE]:
-		images.prepare_image(path)
+	for file:String in OPENING_IMAGES:
+		if not cache.has(file+str(file!="paper_dialogue.png")):
+			images.prepare_image(OPENING_IMAGES[file])
 	preload("res://scripts/rebuild/supplied_character_art.gd").prepare_portrait("mossner_portrait")
+
+static func upload_first_conversation(host:Node)->void:
+	const Images=preload("res://scripts/rebuild/authored_bitmap.gd")
+	const Cast=preload("res://scripts/rebuild/supplied_character_art.gd")
+	var tree:=host.get_tree()
+	for file:String in OPENING_IMAGES:
+		var path:String=OPENING_IMAGES[file]
+		await tree.process_frame
+		if not is_instance_valid(host) or not host.is_inside_tree():return
+		while Images.preparing(path):
+			await tree.process_frame
+			if not is_instance_valid(host) or not host.is_inside_tree():return
+		texture(file,file!="paper_dialogue.png")
+	await tree.process_frame
+	while is_instance_valid(host) and host.is_inside_tree():
+		if Cast.prepare_one("mossner_portrait"):return
+		await tree.process_frame
 
 # Use the whole cue, including its dismiss button, for edge clearance.
 # Measure in the parent canvas so zoom and the courier's camera cancel out.
