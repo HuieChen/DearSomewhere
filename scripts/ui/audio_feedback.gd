@@ -375,7 +375,7 @@ func play(kind: String = "paper", gain_offset_db:float=0.0) -> void:
 	elif kind == "cord_friction": gain = -15.0
 	elif kind == "cord_release": gain = -16.0
 	elif kind == "stamp": gain = -14.0
-	elif kind == "door":gain=-18.0
+	elif kind == "door":gain=-23.0
 	elif kind == "door_close":gain=-19.0
 	elif kind == "tram": gain = -25.0
 	elif kind in ["water","drawer"]:gain=-22.0
@@ -403,7 +403,14 @@ func play(kind: String = "paper", gain_offset_db:float=0.0) -> void:
 	elif kind=="chess_wood_take":
 		_spawn(kind,str(variants[index]),-15.0+gain_offset_db,SFX_BUS,.77)
 	elif kind.begins_with("tarot_"):
-		var contact_gain := -14.0 if kind=="tarot_settle" else -5.0
+		# The fan and the tight slides are much denser than a shuffle.
+		# Keep the first contact distinct from the quieter return to the deck.
+		var contact_gain := -12.0
+		match kind:
+			"tarot_shuffle": contact_gain = -10.0
+			"tarot_deal": contact_gain = -16.0
+			"tarot_slide": contact_gain = -14.0
+			"tarot_settle": contact_gain = -19.0
 		# The first placing take is ~5 dB denser; do not boost the quiet take.
 		if str(variants[index])=="tarot/place-tight-1.wav":contact_gain-=5.0
 		_spawn(kind, str(variants[index]), contact_gain + gain_offset_db, SFX_BUS, 1.0)
@@ -490,6 +497,19 @@ func _spawn(kind: String, file: String, gain: float, bus: String, pitch: float =
 	if resource == null: return
 	if _shots.size() >= MAX_ACTION_VOICES and not _make_voice_room(_voice_priority(kind,bus)):return
 	var shot := AudioStreamPlayer.new()
+	# Several different actions can share the same paper take on one frame.
+	# Keep the first touch crisp, attenuate just the overlapping attacks.
+	if bus==SFX_BUS and (file.begins_with("paper_") or file.begins_with("tarot/")):
+		var family := "cards" if file.begins_with("tarot/") else "paper"
+		var overlap := 0.0
+		for previous in _shots:
+			if previous.get_meta("material_group","")!=family or not previous.playing:continue
+			var age := _elapsed - float(previous.get_meta("contact_time"))
+			var weight := 1.0 - smoothstep(.04,.32,age)
+			overlap += weight * (2.0 if previous.stream==resource else 1.0)
+		gain -= minf(9.0,overlap*3.0)
+		shot.set_meta("contact_time",_elapsed)
+		shot.set_meta("material_group",family)
 	shot.set_meta("contact_priority",_voice_priority(kind,bus))
 	shot.stream = resource
 	shot.bus = bus
@@ -641,7 +661,12 @@ func _process(delta: float) -> void:
 	# the background sources while the card is open, never its own output.
 	if story_listening:
 		story_listening = _ambience_volume > 0.0 if recording.bus == AMBIENT_BUS else _music_volume > 0.0
-	var card_playing := story_listening and recording.bus == AMBIENT_BUS
+	# A second guitar makes the six-note comparison hard to hear. Use the
+	# music card mix while tuning, leaving the radio's own bus untouched.
+	var surface := _surface.get_ref() as Control if focused else null
+	var radio_open := is_instance_valid(surface) and surface.name==&"ArthurRadioTuner" and _ambience_volume>0.0
+	var card_playing := radio_open or (story_listening and recording.bus == AMBIENT_BUS)
+	story_listening = story_listening or radio_open
 	var bed_level := .5 if card_playing else (.71 if focused else 1.0)
 	_elapsed += delta
 	for file: String in _beds:
