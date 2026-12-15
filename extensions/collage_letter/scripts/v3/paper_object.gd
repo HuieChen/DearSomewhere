@@ -24,8 +24,14 @@ var held_scale=Vector2.ONE
 var cut_indices:Array=[]
 var turn=0.0
 var artwork:Texture2D
+var tape_line:=PackedVector2Array()
 func setup(d:Dictionary,at:Vector2,dimensions:Vector2=Vector2(162,128)) -> void:
  data=d.duplicate(true);position=at;size=dimensions;pivot_offset=size/2
+ if data.get("kind","")=="tape" and data.has("path"):
+  for v:Array in data.path:tape_line.append(Vector2(v[0],v[1]))
+  # Old saves contain raw pointer samples. Keep the authored arrays intact.
+  if not data.get("fitted_tape",false):
+   tape_line=preload("res://modules/letter_office/tape_ribbon.gd").relax(tape_line)
  if data.has("asset_path"):artwork=FolioPicture.texture(data)
  source_ids=d.get("source_ids",[d.id]).duplicate()
  mouse_filter=Control.MOUSE_FILTER_STOP
@@ -40,7 +46,7 @@ func _gui_input(e:InputEvent) -> void:
    if e.double_click:examined.emit(self);accept_event();return
    if not movable:return
    state=State.HELD;start=get_global_transform()*e.position;offset=start-global_position;held_scale=scale
-   resizing=resizable and e.position.x>size.x-minf(14,size.x*0.25) and e.position.y>size.y-minf(14,size.y*0.25)
+   resizing=data.get("kind","")!="tape" and resizable and e.position.x>size.x-minf(14,size.x*0.25) and e.position.y>size.y-minf(14,size.y*0.25)
    lift=8;move_to_front();picked.emit(self);queue_redraw();accept_event()
   elif e.button_index==MOUSE_BUTTON_RIGHT and e.pressed and not data.get("fragment",false):
    flip();accept_event()
@@ -81,14 +87,12 @@ func _draw() -> void:
   draw_held_outline(r);return
  if data.get("kind","")=="tape":
   if data.has("path"):
-   var points:=PackedVector2Array()
-   for pt:Array in data.path:points.append(Vector2(pt[0],pt[1]-lift))
-   if points.size()>1:
-    draw_polyline(points,Color("b6905d99"),15,true)
-    draw_polyline(points,Color("eddaaece"),11,true)
+   draw_set_transform(Vector2(0,-lift))
+   preload("res://modules/letter_office/tape_ribbon.gd").paint(self,tape_line)
+   draw_set_transform(Vector2.ZERO)
    return
-  draw_rect(r,Color(0.46,0.60,0.66,0.55))
-  for x in range(0,int(size.x),14):draw_line(r.position+Vector2(x,0),r.position+Vector2(x+12,size.y),Color(0.9,0.87,0.76,0.47),5)
+  draw_rect(r,Color("d1ad665f"))
+  draw_line(r.position,Vector2(r.end.x,r.position.y),Color("fff3cf94"),1)
   draw_held_outline(r);return
  if str(data.get("kind","")).begins_with("tear") and not reverse:
   var poly=PackedVector2Array();var edge=[]
@@ -138,9 +142,9 @@ func draw_held_outline(r:Rect2) -> void:
 
 func _has_point(point:Vector2)->bool:
  if data.get("kind","")=="tape" and data.has("path"):
-  for i in range(1,data.path.size()):
-   var a:Vector2=Vector2(data.path[i-1][0],data.path[i-1][1])
-   var b:Vector2=Vector2(data.path[i][0],data.path[i][1])
+  for i in range(1,tape_line.size()):
+   var a:=tape_line[i-1]
+   var b:=tape_line[i]
    if a!=b and Geometry2D.get_closest_point_to_segment(point,a,b).distance_to(point)<=10:return true
   return false
  return Rect2(Vector2.ZERO,size).has_point(point)
