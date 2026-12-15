@@ -66,7 +66,8 @@ func check_visit(day:int,event_id:String,index:int,place:String)->void:
 func run() -> void:
     root.content_scale_size=Vector2i(1600,900)
     root.content_scale_mode=Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
-    var width:=1920 if OS.get_environment("CARD_TEST_LANG")=="en" else 1280
+    var english:="--english" in OS.get_cmdline_user_args() or OS.get_environment("CARD_TEST_LANG")=="en"
+    var width:=1920 if english else 1280
     root.size=Vector2i(width,width*9/16)
     host=Host.new()
     host.allow_display_changes=false
@@ -75,7 +76,7 @@ func run() -> void:
         mix_capture=AudioEffectCapture.new()
         AudioServer.add_bus_effect(0,mix_capture)
         process_frame.connect(measure_mix_peak)
-    host.preferences.values.language="en" if OS.get_environment("CARD_TEST_LANG")=="en" else "zh"
+    host.preferences.values.language="en" if english else "zh"
     var journey=host.campaign.journey
     var saved: String="user://qa/music-%d/campaign.json"%Time.get_ticks_usec()
     journey.path=saved
@@ -171,8 +172,12 @@ func run() -> void:
         "opening the card doesn't collect it before the roar")
     verify(street.card_player.stream is AudioStreamWAV and is_equal_approx(street.card_player.stream.get_length(),8.0),
         "the card plays the eight-second Monster Battle Sounds excerpt")
-    await settle(.55)
-    verify(street.card_player.get_playback_position()>.2,"the short cue advances in engine")
+    # The audio mixer runs in wall time even with --fixed-fps.
+    var deadline_ms:=Time.get_ticks_msec()+1300
+    while street.card_player.playing and street.card_player.get_playback_position()<=.2 and Time.get_ticks_msec()<deadline_ms:
+        await process_frame
+    print("PARTIAL_CUE_SECONDS ",street.card_player.get_playback_position())
+    verify(street.card_player.playing and street.card_player.get_playback_position()>.2,"the short cue advances in engine")
     verify(street.finish_button.disabled,"a partial cue does not count")
     await click("MusicCardFold")
     verify(street.finish_button.disabled and not street.answer.has("card_listened"),"closing early leaves the sound unrecorded")
@@ -298,7 +303,8 @@ func run() -> void:
         "day five manually unfolds the same card and plays the same sound")
     verify(is_equal_approx(claim.card_player.volume_db,-11.0),"final sound comparison uses the same gain as the counter")
     await inspect_detail()
-    verify(0 in claim.answer.seen and claim.finish_button.disabled,"seeing the chip is not proof of a matching sound")
+    verify(0 in claim.answer.seen and claim.finish_button.disabled,"reading the waveform is not a match")
+    verify(not node("EvidenceDesk").lens.visible,"the glass clears the notes after the inspection")
     await wait_for_card_cue("EchoHole0")
     var audio_save: String=FileAccess.get_sha256(saved)
     verify(node("CardMatch_single_roar")==null and node("CardMatch_roars_with_pauses")==null,
@@ -308,10 +314,20 @@ func run() -> void:
             "the original two onsets line up with the five holes"):
         await report("MUSICAL_CARD ")
         return
+    var attempts:Array[String]=[]
+    echo.retry.connect(func(reason:String):attempts.append(reason))
+    for i in echo.holes.size():
+        var wave:Vector2=echo.get_global_transform()*(echo._centre(i)-Vector2(0,19))
+        verify(not echo.holes[i].get_global_rect().has_point(wave),"inspecting the wave cannot play hole "+str(i))
     await click("EchoHole0")
     await click("EchoHole1")
+    verify(attempts==["early"],"both presses reach the holes after looking through the glass")
+    await shot("kept-first")
     verify(claim.finish_button.disabled and not claim.answer.has("card_match") and FileAccess.get_sha256(saved)==audio_save,
         "ignoring the breath replays the recording without changing the save")
+    verify(echo.first==0 and not node("EchoHole3").disabled,"an early second note keeps the correct first tap")
+    await click("EchoListen")
+    verify(echo.first==-1,"a deliberate replay clears the kept note")
     await click("EchoHole2")
     await click("EchoHole3")
     verify(echo.first==-1 and claim.finish_button.disabled and FileAccess.get_sha256(saved)==audio_save,

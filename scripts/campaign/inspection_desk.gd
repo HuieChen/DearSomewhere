@@ -67,6 +67,11 @@ var reference_paper: Control
 var comparison_tab:Button
 var steady_origin := Vector2.ZERO
 const STEADY_TIME := .42
+# A deliberate tap is a shortcut on actual readable ink. The wider hover
+# affordance is only for picking up the lens, never for discovering a clue.
+var tap_origin := Vector2.ZERO
+var tap_detail := -1
+var on_echo_leaf := false
 var steady_target := -1
 var steady_reported := false
 var steady_seconds := 0.0
@@ -290,6 +295,9 @@ func _mount_search()->void:
                 var local_point:Vector2=touch.position+event.position
                 read_print_at(local_point)
                 pointer_down=false
+                if pickup_rows.is_empty() and ledger_hits.is_empty():
+                    tap_origin=local_point
+                    tap_detail=_readable_detail(local_point)
                 touch.accept_event())
         var light:=func(active:bool):
             if is_instance_valid(dock) and not lens.visible:
@@ -306,7 +314,7 @@ func _mount_search()->void:
         _pencil_state()
     _position_tool_tag()
     _update_tool_tag()
-    tool_tag.accessibility_description="Move the lens. Pause over a detail to read it." if english else "移动镜片，在笔迹或痕迹上停一下。"
+    tool_tag.accessibility_description="Tap a detail or hold the lens over it." if english else "点一下痕迹，或把镜片停在上面。"
     dock.mouse_entered.connect(func():dock.self_modulate=Color(1.12,1.10,1.02))
     dock.mouse_exited.connect(func():dock.self_modulate=Color.WHITE)
 
@@ -366,7 +374,10 @@ func _nearby_ink(point:Vector2)->void:
     var reach:=minf(lens.size.x,lens.size.y)*.60
     var distance:=reach
     if inspect_rect.grow(10).has_point(point):
-        for region:Rect2 in search_regions:
+        for i in search_regions.size():
+            if i<spread.size() and i in read_spots:continue
+            if spread.is_empty() and found and i==0 and mark.has_area():continue
+            var region:=search_regions[i]
             var direction:=point.clamp(region.position,region.end)-point
             if direction.length()<distance:
                 closest=direction
@@ -523,9 +534,66 @@ func _opened_insert(surface: Control, record: Dictionary) -> void:
     target.mouse_filter = MOUSE_FILTER_IGNORE
     UI.place(target,self,mark)
 
+func _draw_cancellation(stamp:Control)->void:
+    var ink:=Color("482b24cd")
+    var center:=Vector2(138,38)
+    stamp.draw_arc(center,34,-.15,5.98,46,ink,2.4,true)
+    stamp.draw_arc(center,29,.16,TAU,40,ink,1.5,true)
+    for y:float in [24.0,51.0]:
+        stamp.draw_line(Vector2(111,y),Vector2(164,y),ink,1.6,true)
+    for y:float in [12.0,18.0]:
+        stamp.draw_polyline(PackedVector2Array([Vector2(4,y),Vector2(27,y-4),Vector2(60,y+1),Vector2(84,y-3),Vector2(108,y)]),ink,2,true)
+
+# These are ruled entries. Establish their width before setting text so a
+# first-frame autowrap at zero width cannot displace the lens target.
+func _archive_ink(parent:Control,words:String,box:Rect2,px:int,tint:Color,handwritten:=false)->Label:
+    var label:=UI.label(parent,"",box,px,tint)
+    label.autowrap_mode=TextServer.AUTOWRAP_OFF
+    if handwritten:label.add_theme_font_override("font",Trace.HAND)
+    label.clip_text=true
+    label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+    label.text=words
+    label.size=box.size
+    return label
+
+# The repaired enclosure is back in its envelope. Read the two actual
+# witnesses on the counter, keeping the show title in sight on both sides.
+func _listening_archive(sheet:Control,record:Dictionary,ink:String)->void:
+    var loan:bool=record.listening_log==1
+    var lines:=ink.split("\n")
+    var first:=UI.paper_leaf(sheet,Rect2(28,45,331,247),Color("fff4d8"))
+    first.name="GrandmaNote"
+    first.rotation=-.043
+    _archive_ink(first,"Grandma’s notebook" if english else "外婆的手记",Rect2(30,32,284,40),21,Color("74402d"))
+    var words:String=record.notebook_line
+    _archive_ink(first,words.replace(", ",",\n"),Rect2(32,98,283,94),25 if english else 29,INK,true)
+    var slip:=UI.paper_leaf(sheet,Rect2(378,58,341,233),Color("f4e2bd"))
+    slip.name="RaeLoan" if loan else "RaeIndex"
+    var title:String=record.header[int(english)] if loan else ("Concert index" if english else "演出索引")
+    _archive_ink(slip,title,Rect2(25,19,296,48),18 if english else 23,Color("72402e"),true)
+    for y:float in [69.0,75.0,191.0]:
+        var rule:=ColorRect.new()
+        rule.color=Color("8d695580")
+        rule.mouse_filter=MOUSE_FILTER_IGNORE
+        UI.place(rule,slip,Rect2(26,y,288,1.6))
+    var show:String=lines[0] if loan else lines[1].split(" · ")[0].split("　")[0]
+    var index:=_archive_ink(slip,show.replace(" · ","\n"),Rect2(26,79,292,64),22 if english else 26,Color("254d47"),english)
+    var focus:=index
+    if loan:
+        index.name="ShowTitle"
+        focus=_archive_ink(slip,lines[1],Rect2(26,150,284,40),25,INK,true)
+    focus.name="DocumentInk"
+    var font:=focus.get_theme_font("font")
+    var px:=focus.get_theme_font_size("font_size")
+    var width:=font.get_string_size(focus.text,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x
+    mark=Rect2(OBJECT.position+slip.position+focus.position,Vector2(clampf(width+10,90,focus.size.x),focus.size.y))
+
 func _authored_paper(sheet: Control, record: Dictionary, role: String) -> void:
     var kind: String = record.get("trace","")
     var ink:String=record.ink[1 if english else 0]
+    if record.has("listening_log"):
+        _listening_archive(sheet,record,ink)
+        return
     if role in ["music_open","music_folded"]:
         var opened := role=="music_open"
         var card := AuthoredMail.place_music_card(sheet,opened,Rect2(-13,-58,741,451))
@@ -536,6 +604,12 @@ func _authored_paper(sheet: Control, record: Dictionary, role: String) -> void:
             card.set_open(opened,true)
         # Examine the lifted figures or the painted cover with the same loupe.
         mark=Rect2(OBJECT.position+Vector2(254,103),Vector2(232,151))
+        if opened and record.get("echo_pattern",false):
+            on_echo_leaf=true
+            # Keep the playable pads on top. Aim at the trace on this leaf,
+            # rather than the pop-up monster we already examined on day one.
+            var contour:=preload("res://scripts/campaign/card_echo.gd").print_bounds(card.size)
+            mark=Rect2(OBJECT.position+card.position+contour.position,contour.size)
         return
     var with_transcription:=kind.is_empty() and not ink.is_empty() and role!="cloth_closed"
     var art_box:=Rect2(5,14,510,336) if with_transcription else LETTER_BOX
@@ -570,6 +644,18 @@ func _authored_paper(sheet: Control, record: Dictionary, role: String) -> void:
         "cloth_closed":clue=Rect2(.10,.22,.45,.20)
         "cici_open":clue=Rect2(.18,.42,.56,.23)
     mark=Rect2(OBJECT.position+art_box.position+image_bounds.position+image_bounds.size*clue.position,image_bounds.size*clue.size)
+    if record.get("historic_stamp",false):
+        var stamp:=Control.new()
+        stamp.name="HistoricPostmark"
+        stamp.mouse_filter=MOUSE_FILTER_IGNORE
+        UI.place(stamp,art,Rect2(image_bounds.position+image_bounds.size*Vector2(.085,.69),Vector2(174,76)))
+        stamp.rotation=-.055
+        stamp.draw.connect(_draw_cancellation.bind(stamp))
+        _archive_ink(stamp,"N. → X.",Rect2(4,24,112,38),25,Color("382a23"),true)
+        var office:=_archive_ink(stamp,"POST",Rect2(109,25,57,26),16,Color("493126"))
+        office.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+        office.mouse_filter=MOUSE_FILTER_IGNORE
+        mark=Rect2(OBJECT.position+art_box.position+stamp.position,stamp.size)
     if not kind.is_empty():
         trace = Trace.new()
         UI.place(trace,sheet,Rect2(art_box.position+image_bounds.position,image_bounds.size))
@@ -605,8 +691,12 @@ func _authored_paper(sheet: Control, record: Dictionary, role: String) -> void:
         transcription.add_theme_color_override("default_color",INK)
         art.accessibility_description=record.forwarding_mark+" "+art.accessibility_description
     else:
-        transcription=UI.body(sheet,ink,Rect2(533,75,188,218),19)
-        transcription.add_theme_color_override("default_color",MailDesk.INK)
+        var note:=UI.paper_leaf(sheet,Rect2(521,90,210,174))
+        note.name="InscriptionSlip"
+        note.rotation=.024
+        transcription=UI.body(note,ink,Rect2(17,22,177,135),19)
+        transcription.add_theme_color_override("default_color",INK)
+        note.visible=found
     transcription.name="DocumentInk"
     transcription.mouse_filter=MOUSE_FILTER_IGNORE
     transcription.scroll_active=false
@@ -698,7 +788,9 @@ func _image(parent: Control, texture: Texture2D, box: Rect2, region := Rect2(), 
     return image
 
 func _refresh_note() -> void:
-    if is_instance_valid(transcription):transcription.visible=found
+    if is_instance_valid(transcription):
+        transcription.visible=found
+        if transcription.get_parent().name=="InscriptionSlip":transcription.get_parent().visible=found
     var observed:=last_comparison if not last_comparison.is_empty() else (finding if found else "")
     dock.accessibility_description=tool_directions if observed.is_empty() else tool_directions+" "+observed
     if is_instance_valid(ledger_margin):
@@ -739,6 +831,7 @@ func take_from_tray() -> void:
     _carry(tray_rect.position + tray_rect.size * Loupe.CENTER)
 
 func _carry(point: Vector2) -> void:
+    tap_detail=-1
     lifted_once=true
     if loupe_hint:loupe_hint.kill()
     lift_preview=0.0
@@ -808,6 +901,10 @@ func _process(delta:float)->void:
         steady_reported=false
         lens.set_reading_progress(-1.0)
     if detail<0 or steady_reported:return
+    # Already read ink can be revisited on click, without running a
+    # second progress arc or firing another checkpoint while passing by.
+    if detail<spread.size() and detail in read_spots:return
+    if spread.is_empty() and found and detail==other_rows.size() and pickup_rows.is_empty():return
     steady_seconds += delta
     if steady_seconds < STEADY_TIME:
         lens.set_reading_progress(steady_seconds/STEADY_TIME)
@@ -817,6 +914,7 @@ func _process(delta:float)->void:
     _observe_at(point)
 
 func _place_lens(point: Vector2) -> void:
+    tap_detail=-1
     grip_offset=Vector2.ZERO
     _move_lens(point)
     lens.set_reading_progress(-1.0)
@@ -874,6 +972,7 @@ func _observe_at(point: Vector2) -> void:
         examined.emit()
 
 func _return_lens() -> void:
+    tap_detail=-1
     grip_offset=Vector2.ZERO
     carrying = false
     pointer_down = false
@@ -893,6 +992,14 @@ func _notification(what: int) -> void:
             _pencil_state()
         _return_lens()
 
+func _over_note(point:Vector2)->bool:
+    var echo:=find_child("CardEcho",true,false)
+    if not is_instance_valid(echo) or not echo.is_visible_in_tree():return false
+    var at:=get_global_transform()*point
+    for control in echo.get_children():
+        if control is Button and not control.disabled and control.get_global_rect().has_point(at):return true
+    return false
+
 func _input(event: InputEvent) -> void:
     if not is_visible_in_tree() or not is_instance_valid(lens):return
     if pencilling and event.is_action_pressed("ui_cancel",false):
@@ -910,6 +1017,20 @@ func _input(event: InputEvent) -> void:
     var point := get_local_mouse_position()
     if event is InputEventMouse:
         point = get_global_transform_with_canvas().affine_inverse() * event.position
+    if tap_detail>=0:
+        if event is InputEventMouseMotion and point.distance_to(tap_origin)>14.0:
+            tap_detail=-1
+        elif event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and not event.pressed:
+            var target:=tap_detail
+            tap_detail=-1
+            if event.canceled:
+                _return_lens()
+            elif point.distance_to(tap_origin)<=14.0 and _readable_detail(point)==target:
+                _place_lens(point)
+            elif not inspect_rect.has_point(point):
+                _return_lens()
+            viewport.set_input_as_handled()
+            return
     if is_instance_valid(tool_tag) and tool_tag.get_rect().has_point(point) and event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:return
     var optical_point:=point+grip_offset
     if event is InputEventMouseMotion and carrying:
@@ -921,6 +1042,9 @@ func _input(event: InputEvent) -> void:
             _return_lens()
         elif event.button_index != MOUSE_BUTTON_LEFT:
             return
+        elif event.pressed and not carrying and on_echo_leaf and _over_note(point):
+            _return_lens()
+            return # The visible music key receives this same press.
         elif event.pressed and not carrying and dock._has_point(point - lens.position):
             # The handle can hang over the wood even while the glass rests on the paper.
             var center := lens.position + lens.size * Loupe.CENTER

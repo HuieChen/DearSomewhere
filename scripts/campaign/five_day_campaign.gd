@@ -2529,7 +2529,10 @@ func _observed_facts(id:String, english:bool)->Array:
         var pages:Array=observation.get("pages",[])
         var answer:Dictionary=examined[saved_index]
         var observation_note:=preload("res://scripts/puzzles/folio.gd").finding(id+":"+saved_index,answer,english)
-        if not observation_note.is_empty():records.append(observation_note)
+        if not observation_note.is_empty():
+            records.append(observation_note)
+            # The mended flyer identifies the same drawing more precisely.
+            if id=="offer" and saved_index=="0":continue
         for seen_page in answer.get("seen",[]):
             var index:=int(seen_page)
             if index<0 or index>=pages.size():continue
@@ -2611,7 +2614,7 @@ func _resume_inspection(token:String,work:Dictionary,brief:bool)->String:
         var matched:bool=work.get("card_match")!=null and work.get("card_match")==journey.current_step().get("card_match")
         if not work.get("unfolded",false) and (not first or not matched):return host._tr("重新打开贺卡","Reopen the card")
         if not matched:return host._tr("照着吼声敲卡上的小孔","Tap the holes to echo the roars")
-        if not first:return host._tr("用放大镜看贺卡内页","Check inside with the lens")
+        if not first:return host._tr("用放大镜看孔边的声纹","Check the waves above the holes")
     if token=="rae:0" and work.get("exterior_restored",false) and not work.get("enclosure_returned",false) and seen.is_empty():
         return host._tr("把信装回信封","Put the letter back")
     if seen.is_empty():return ""

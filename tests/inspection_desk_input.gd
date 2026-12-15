@@ -2,6 +2,66 @@ extends "res://tests/five_day_playthrough.gd"
 ## Exercise every observation page with the production paper, optics and campaign catalog.
 const Paper = preload("res://scripts/campaign/campaign_paper.gd")
 
+func shot(label:String)->void:
+    if evidence.is_empty():return
+    var journey=host.campaign.journey
+    var prefix:="%s-d%d-%s-"%[host.preferences.values.language,int(journey.state.day),journey.token().replace(":","-")]
+    await super.shot(prefix+label)
+
+func _mount_inspection()->Paper:
+    var paper:=Paper.new()
+    host.modal=paper
+    host.add_child(paper)
+    paper.size=Vector2(1600,900)
+    paper.configure(host.campaign,host.campaign.journey.current_step())
+    await settle(.3)
+    return paper
+
+func _quick_flyer()->void:
+    # Separate checkpoint so a quick tap cannot pre-solve the held-lens case.
+    var journey=host.campaign.journey
+    var original:Dictionary=journey.state
+    var saved_path:String=journey.path
+    journey.state=original.duplicate(true)
+    journey.path=saved_path.get_base_dir()+"/quick-flyer.json"
+    var paper:=await _mount_inspection()
+    var desk:=node("EvidenceDesk")
+    var face:=desk.find_child("EvidenceObject",true,false) as Polygon2D
+    if verify(face!=null,"flyer present for quick input"):
+        var bounds:=Rect2(face.polygon[0],Vector2.ZERO)
+        for vertex in face.polygon:bounds=bounds.expand(vertex)
+        var pencil:=face.to_global(bounds.position+bounds.size*Vector2(.79,.60))
+        var address:=face.to_global(bounds.position+bounds.size*Vector2(.30,.88))
+        await slide_on_desk(pencil,address)
+        verify(not desk.found and paper.answer.seen.is_empty() and paper.finish_button.disabled,"releasing over the address is not a tap on the illustration")
+        if desk.lens.visible:await key(KEY_ESCAPE)
+        verify(not desk.lens.visible and paper.answer.seen.is_empty(),"the cancelled sweep leaves no finding")
+        await click("ObjectEdge")
+        verify(desk.carrying and not paper.notice.text.is_empty() and paper.answer.seen.is_empty(),"a premature corner click offers the glass without solving the flyer")
+        await key(KEY_ESCAPE)
+        verify(not desk.carrying and paper.notice.text.is_empty(),"returning the glass clears only its invitation")
+        var target:=root.get_final_transform()*pencil
+        var move:=InputEventMouseMotion.new()
+        move.position=target
+        move.global_position=target
+        Input.parse_input_event(move)
+        for pressed:bool in [true,false]:
+            var event:=InputEventMouseButton.new()
+            event.position=target
+            event.global_position=target
+            event.button_index=MOUSE_BUTTON_LEFT
+            event.pressed=pressed
+            Input.parse_input_event(event)
+            await process_frame
+            if pressed:verify(desk.carrying and paper.answer.seen.is_empty(),"the first press lifts the glass without banking a clue")
+        verify(desk.found and not desk.carrying and paper.answer.seen==[0] and not paper.finish_button.disabled,"one quick release on the print sets down the glass and records it")
+        verify(journey.work("offer").get("answer",{}).get("seen",[])==[0],"the quick finding is checkpointed once")
+        await shot("tap")
+    paper.request_close()
+    journey.path=saved_path
+    journey.state=original
+    await process_frame
+
 func run() -> void:
     var en := "--english" in OS.get_cmdline_user_args()
     root.unfocusable = true
@@ -43,12 +103,8 @@ func run() -> void:
                 journey.state.flags.maya_letter_permission = true
                 journey.state.flags.maya_letter_read = true
             if not verify(journey.current_step().get("kind") == "inspect", "active inspection for "+str(story.id)):break
-            var paper := Paper.new()
-            host.modal = paper
-            host.add_child(paper)
-            paper.size = Vector2(1600,900)
-            paper.configure(host.campaign, journey.current_step())
-            await settle(.3)
+            if journey.token()=="offer:0":await _quick_flyer()
+            var paper:=await _mount_inspection()
             if journey.token()=="music_home:1":
                 if not paper.unfolded_music_card:await click("DayFiveMusicCardFold")
                 await wait_for_card_cue("EchoHole0")
@@ -64,11 +120,14 @@ func run() -> void:
                 verify(counter==null and field!=null and field.color.a<.6,"field inspections keep the town behind the actual object")
             verify(paper.surface.find_child("PaperStock", true, false) == null, "no backing panel between mail and wood")
             for page_index in step.pages.size():
+                var tag:="page%d"%(page_index+1)
                 if step.get("folio","") == "comparison":
+                    await shot(tag+"-before")
                     if page_index==0:verify(node("ObservationNote")==null,"no finding before the two sources have been examined")
                     await click("LoupeDock")
                     await click_at(node("ComparisonText"+str(page_index)).get_global_rect().get_center())
                     verify(page_index in paper.answer.seen, "independent comparison sheet")
+                    await shot(tag+"-after")
                     continue
                 if page_index > 0: await click("PageNext")
                 var dock := node("LoupeDock")
@@ -101,7 +160,7 @@ func run() -> void:
                     else:
                         verify(node("ClaimPickup").highlighted==-1 and not desk.last_comparison.is_empty(),"the unpaired entry exposes no solution")
                     verify(not desk.ledger_margin.get_global_rect().intersects(node("InspectMark").get_global_rect()),"the margin leaves the original entry readable")
-                    if not evidence.is_empty():await shot(str(story.id)+"-wrong-row")
+                    await shot(tag+"-wrong-row")
                     var cancel := InputEventMouseButton.new()
                     cancel.button_index = MOUSE_BUTTON_RIGHT
                     cancel.pressed = true
@@ -121,10 +180,35 @@ func run() -> void:
                 if physical:
                     var specimen := node("EvidenceObject")
                     verify(specimen != null and specimen.get_global_rect().has_point(node("InspectMark").get_global_rect().get_center()), "damage is on the actual object")
-                var tag := str(story.id) if not physical else "%s-%d" % [story.id, page_index]
-                var capture: bool = not evidence.is_empty() and (physical or story.id == "returned_mayor" or (page_index == 0 and story.id in ["grandmother","offer","theo","radio","blank","returned_mayor","mayor"]))
-                if story.id == "returned_mayor": tag += "-" + str(page_index)
-                if capture: await shot(tag+"-before")
+                var capture:=not evidence.is_empty()
+                if story.id in ["rae","old_quarrel"]:
+                    var expected:String=["RaeIndex","RaeLoan"][page_index] if story.id=="rae" else "HistoricPostmark"
+                    var clue:=node(expected)
+                    var hit:=node("InspectMark").get_global_rect()
+                    if verify(is_instance_valid(clue) and clue.is_visible_in_tree(),"visible original "+expected):
+                        verify(clue.get_global_rect().has_point(hit.get_center()),"inspection lands on "+expected)
+                    if story.id=="rae":
+                        var tab:=node("PagePrevious" if page_index==1 else "PageNext") as Button
+                        var target:=["演出索引","借听登记"] if not en else ["Concert index","Listening register"]
+                        verify(tab.accessibility_name==target[1-page_index],"short destination on listening register")
+                        verify(node("DocumentInk").get_global_rect().has_point(hit.get_center()),"glass lands on visible text")
+                        for line in clue.get_children():
+                            if line is Label:
+                                verify(clue.get_global_rect().encloses(line.get_global_rect()),"register holds "+line.text)
+                                verify(line.get_visible_line_count()==line.get_line_count(),"register lines fit "+line.text)
+                                var font:Font=line.get_theme_font("font")
+                                for row in line.text.split("\n"):
+                                    verify(font.get_string_size(row,HORIZONTAL_ALIGNMENT_LEFT,-1,line.get_theme_font_size("font_size")).x<=line.size.x,"register width "+row)
+                        if page_index==1:
+                            verify(node("ShowTitle").get_global_rect().end.y<=node("DocumentInk").get_global_rect().position.y,"borrower below show")
+                    if story.id=="old_quarrel":
+                        var wax:=node("EvidenceObject").get_global_rect().get_center()
+                        verify(not hit.has_point(wax),"the historic postmark is separate from the central seal")
+                        await click("LoupeDock")
+                        await click_at(wax)
+                        verify(not desk.found and paper.answer.seen.is_empty(),"the wax cannot reveal the old postmark")
+                        if desk.lens.visible:await key(KEY_ESCAPE)
+                await shot(tag+"-before")
                 if story.id == "returned_mayor" and page_index == 1:
                     await click("RegisterEntry0")
                     verify(not desk.found and page_index not in paper.answer.seen, "an unsigned parcel does not prove receipt")
@@ -160,9 +244,11 @@ func run() -> void:
                         verify(not (paper.accessibility_name+desk.finding).contains(person),"the evidence identifies a mark, not the addressee")
                 if capture:
                     await shot(tag+"-after")
-                    print("LENS_CENTER ",tag," ",root.get_final_transform()*node("InspectMark").get_global_rect().get_center())
+                    print("LENS_CENTER ",journey.token()," ",tag," ",root.get_final_transform()*node("InspectMark").get_global_rect().get_center())
             if journey.token()=="returned_mayor:0":
                 verify(paper.finish_button.disabled,"reading both records leaves the filing decision to the player")
+                await click("ObjectEdge")
+                verify(not paper.notice.text.is_empty() and not paper.answer.has("return_disposition"),"the corner asks for a filing slip without choosing one")
                 await click("ReturnDisposition_signed_return")
             if story.id in ["theo","radio"]:
                 verify(not paper.finish_button.visible and node("PickupBag")!=null,"the bag replaces the inspection confirm button")

@@ -313,14 +313,28 @@ func _select(item:Transfer.Source)->void:
     _refresh()
     paper.sound.play("paper",-5)
 
+func _row_conflict(item:Transfer.Source)->String:
+    # The radio can be collected directly. A row the player did mark must
+    # agree with the physical label, even after reopening the register.
+    if register==null or active_tag<0:return ""
+    if envelopes and active_tag==0:return Book.NOTES.theo[0][locale]
+    if not is_instance_valid(item) or active_tag==int(item.get_meta("row")):return ""
+    var marked:String=Book.CELLS[paper.event_id][active_tag][0][0]
+    var label:String=Book.TICKETS[item.get_meta("claim")]
+    return paper._tr("%s 和 %s 对不上。换一件，或再点本行取消。","%s vs %s. Switch items or tap the row to clear.")%[marked,label]
+
 func _refresh()->void:
     for tab in tabs:tab.queue_redraw()
     for piece in pieces:_lift(piece,false)
     caption.add_theme_color_override("font_color",Color("315e55"))
+    var conflict:=_row_conflict(chosen)
     if register!=null and register.pencilling:
         caption.text=paper._tr("点一下划去，再点恢复。","Tap to cross out or restore a row.")
     elif register!=null and register.lens.visible:
         caption.text=""
+    elif not conflict.is_empty():
+        caption.text=conflict
+        caption.add_theme_color_override("font_color",Color("8d4026"))
     elif register!=null and envelopes and active_tag<0:
         caption.text=paper._tr("在签收单上点选姑妈寄的那一行。","Select the row for Theo’s aunt in the log.")
     elif chosen!=null:
@@ -344,22 +358,23 @@ func _reject(reason:String)->void:
 
 func _put_away(item:Transfer.Source)->void:
     if paper.locked:return
+    var conflict:=_row_conflict(item)
+    if not conflict.is_empty():
+        _reject(conflict)
+        return
     if not is_instance_valid(item):
         _reject(paper._tr("先选一件邮件。","Choose an item first."))
         return
     var id:String=item.get_meta("claim")
-    if register!=null and envelopes:
-        if active_tag<0:
-            _reject(paper._tr("先选签收单上的记录。","Select a receipt entry first."))
-            return
-        if active_tag!=int(Book.RETURNED[id]):
-            _reject(paper._tr("件号不符。","The numbers don’t match.") if active_tag!=0 else Book.NOTES.theo[0][locale])
-            return
+    if register!=null and envelopes and active_tag<0:
+        _reject(paper._tr("先选签收单上的记录。","Select a receipt entry first."))
+        return
     if id!=str(order.correct):
         _reject(Book.NOTES[paper.event_id][Book.RETURNED[id]][locale])
         return
     var before:Dictionary=paper.answer.duplicate(true)
     if register!=null:
+        paper.answer.receipt=Book.TICKETS[id]
         paper.answer.claim_piece=id
         paper.answer.seen=[0]
         paper.answer.ties=[Book.TICKETS[id],id]

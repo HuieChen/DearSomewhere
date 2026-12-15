@@ -41,7 +41,9 @@ func mount(card: PopUp, player: AudioStreamPlayer, seconds: float, en: bool, lis
         starts.append(floori(call_span.x * COUNT / cue))
     if not listen_only:
         for i in COUNT:
-            var pad := _target("EchoHole" + str(i), _centre(i), Vector2(43, 52))
+            # The wave starts 13 units above the hole. Leave it available
+            # for the loupe instead of turning a look into a mistimed note.
+            var pad := _target("EchoHole" + str(i), _centre(i)+Vector2(0,10), Vector2(43,42))
             pad.accessibility_name = ("Hole %d of 5" if en else "第 %d 孔，共五孔") % (i+1)
             pad.pressed.connect(_tap.bind(i))
             holes.append(pad)
@@ -76,8 +78,16 @@ func _target(id: String, centre: Vector2, extent: Vector2) -> Button:
 
 # Open pose of music_pop_up.gd's right leaf. Never draw over a moving cover.
 func _point(x: float, z: float) -> Vector2:
-    var unit := minf(size.x / 2.21, size.y / 1.72)
-    return size * Vector2(.50, .71) + Vector2(x + .081*z, .66*z - .039*x) * (unit/(1.0 + .085*z))
+    return _printed(size,x,z)
+
+static func print_bounds(extent:Vector2)->Rect2:
+    var start:=_printed(extent,.14,.56)
+    var end:=_printed(extent,.14+.184*(COUNT-1),.56)
+    return Rect2(start,end-start).abs().grow_individual(17,33,17,-11)
+
+static func _printed(extent:Vector2,x:float,z:float)->Vector2:
+    var unit := minf(extent.x / 2.21, extent.y / 1.72)
+    return extent * Vector2(.50, .71) + Vector2(x + .081*z, .66*z - .039*x) * (unit/(1.0 + .085*z))
 
 func _centre(index: int) -> Vector2:
     return _point(.14 + .184 * index, .56)
@@ -109,6 +119,9 @@ func _tap(i: int) -> void:
         elif previous != starts[0]:
             retry.emit("start")
         else:
+            # Keep the player's first correct onset. The replay button
+            # remains an explicit way to clear both and start over.
+            first=previous
             retry.emit("early" if i < starts[1] else "late")
     queue_redraw()
 

@@ -21,6 +21,92 @@ func open_job(id: String) -> void:
         host.campaign.open_current()
         await settle(.4)
 
+func _date_point(id:int) -> Vector2:
+    # Read the printed date, not the explicit check cell. Each ref. retains
+    # its original ID even when two entries have the same calendar day.
+    var body := node("ForwardDates")
+    var x := (body.get_global_transform()*Vector2(28,0)).x
+    return Vector2(x,node("Register_"+str(id)).get_global_rect().get_center().y)
+
+func _date_button(point:Vector2,down:bool,button:MouseButton=MOUSE_BUTTON_LEFT,cancelled:=false) -> void:
+    var event := InputEventMouseButton.new()
+    event.position = root.get_final_transform()*point
+    event.global_position = event.position
+    event.button_index = button
+    event.pressed = down
+    event.canceled = cancelled
+    Input.parse_input_event(event)
+    await process_frame
+
+func _date_move(point:Vector2) -> void:
+    var motion := InputEventMouseMotion.new()
+    motion.position = root.get_final_transform()*point
+    motion.global_position = motion.position
+    motion.button_mask = MOUSE_BUTTON_MASK_LEFT
+    Input.parse_input_event(motion)
+    await process_frame
+
+func _date_gestures() -> bool:
+    var j = host.campaign.journey
+    var guide := node("ForwardingInstructions") as Label
+    for line in guide.text.split("\n"):
+        var width := guide.get_theme_font("font").get_string_size(line,HORIZONTAL_ALIGNMENT_LEFT,-1,guide.get_theme_font_size("font_size")).x
+        verify(width<=guide.size.x,"date gesture directions fit the paper")
+    await click_at(_date_point(2))
+    verify(host.modal.answer.get("entry",-1)==2 and host.modal.answer.get("boundary",-1)==-1,"first date tap marks only the active order")
+    await click_at(_date_point(2))
+    verify(host.modal.answer.get("boundary",-1)==-1,"a double tap cannot mark the same day twice")
+    await click("Register_2")
+    verify(node("CampaignFinish").disabled,"an address and entrance alone cannot file a forwarding case")
+    await click_at(_date_point(3))
+    verify(host.modal.answer.get("entry",-1)==2 and host.modal.answer.get("boundary",-1)==3,"two taps fill separate dates")
+    var before := FileAccess.get_file_as_bytes(j.path)
+    var start := _date_point(0)
+    var stop := _date_point(4)
+    var outside := start-Vector2(0,42)
+    await slide_on_desk(start,outside)
+    await slide_on_desk(outside,stop)
+    await slide_on_desk(start,start+Vector2(92,0))
+    verify(before==FileAccess.get_file_as_bytes(j.path),"empty space and a sideways stroke cannot change a mark")
+    for reason in ["right","escape","focus","outside","cancel"]:
+        var body := node("ForwardDates")
+        await _date_button(start,true)
+        await _date_move(stop)
+        if not verify(is_instance_valid(body) and body.dragging and body.first!=body.last,"preview a pencil bracket before "+reason):return false
+        if reason=="right":await shot("forward-drag")
+        verify(before==FileAccess.get_file_as_bytes(j.path),"the pencil preview is never committed")
+        match reason:
+            "right":
+                await _date_button(stop,true,MOUSE_BUTTON_RIGHT)
+                await _date_button(stop,false,MOUSE_BUTTON_RIGHT)
+            "escape":await key(KEY_ESCAPE)
+            "focus":body.notification(Node.NOTIFICATION_WM_WINDOW_FOCUS_OUT)
+            "outside":
+                await _date_move(outside)
+                await _date_move(stop)
+        await _date_button(stop,false,MOUSE_BUTTON_LEFT,reason=="cancel")
+        await settle(.08)
+        if not verify(is_instance_valid(body) and body.first<0 and before==FileAccess.get_file_as_bytes(j.path),"cancel without changing either date: "+reason):return false
+    var revisions := []
+    node("Reconciliation").revised.connect(func(changes:Dictionary,_cue:String,_target:String):revisions.append(changes))
+    await slide_on_desk(_date_point(3),_date_point(2))
+    verify(revisions==[{"entry":3,"boundary":2}] and j.token()=="cici_forward:1","reverse drag is one editable revision, never sorted or submitted")
+    await click("CampaignFinish")
+    verify(j.token()=="cici_forward:1" and not node("CampaignNotice").text.is_empty(),"backwards dates can be corrected")
+    await slide_on_desk(_date_point(1),_date_point(2))
+    verify(host.modal.answer.get("entry",-1)==1 and host.modal.answer.get("boundary",-1)==2,"different records on June 9 remain separate")
+    node("Register_0").grab_focus()
+    await key(KEY_ENTER)
+    verify(host.modal.answer.get("entry",-1)==0 and host.modal.answer.get("boundary",-1)==2,"keyboard can correct the first date independently")
+    node("Boundary_4").grab_focus()
+    await key(KEY_ENTER)
+    verify(host.modal.answer.get("entry",-1)==0 and host.modal.answer.get("boundary",-1)==4,"keyboard can correct the second date independently")
+    await slide_on_desk(_date_point(2),_date_point(3))
+    var stored:Dictionary = j.work("cici_forward").get("answer",{})
+    verify(stored.get("entry",-1)==2 and stored.get("boundary",-1)==3 and j.token()=="cici_forward:1","connecting dates saves the pair without applying the label")
+    await shot("forward-pair")
+    return true
+
 func run() -> void:
     var en := "--english" in OS.get_cmdline_user_args()
     root.size = Vector2i(1600,900) if en else Vector2i(1280,720)
@@ -49,8 +135,11 @@ func run() -> void:
     await shot("register-start")
     await click("PeelStub")
     await click("Door_2")
-    await click("Register_2")
-    verify(node("CampaignFinish").disabled,"an address and entrance alone cannot file a forwarding case")
+    if not await _date_gestures():
+        print("POSTAL_RECONCILIATION checks=",checks," failures=",errors)
+        host.sound.shutdown()
+        quit(1)
+        return
     await click("Boundary_4")
     await click("CampaignFinish")
     verify(j.token()=="cici_forward:1" and not node("CampaignNotice").text.is_empty(),"a later entry for another reference cannot supply the boundary")

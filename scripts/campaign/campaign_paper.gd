@@ -898,10 +898,14 @@ func _card_match_actions()->void:
         _play_card_again()
         if not last_save_notice.is_empty():return
         if reason=="start":notice.text=_tr("第一孔没对上。听开头那一声。","The first hole was off. Listen for the first roar.")
-        elif reason=="early":notice.text=_tr("第二下往右挪，不用抢拍。","Try a hole farther right for the second tap. Take your time.")
-        else:notice.text=_tr("第二下往左挪，不用抢拍。","Try a hole farther left for the second tap. Take your time."))
-    # After the magnifier reads the chip, keep its two playable notes available.
-    desk.examined.connect(_refresh_card_evidence)
+        elif reason=="early":notice.text=_tr("第一声对了。再往右听听。","First note kept. Try farther right.")
+        else:notice.text=_tr("第一声对了。再往左听听。","First note kept. Try farther left."))
+    # The glass over the wave covers the next three notes. Put it back
+    # after recording the clue, so the next press actually plays a note.
+    desk.examined.connect(func():
+        if 0 in answer.get("seen",[]) and is_instance_valid(desk) and desk.get_parent()==area:
+            desk._return_lens()
+            _refresh_card_evidence())
 
 func _play_card_again()->void:
     if locked or not unfolded_music_card:return
@@ -938,9 +942,9 @@ func _refresh_card_evidence()->void:
             if not matched:
                 notice.text=_tr("听两声吼叫，依次点它们起音的小孔。","Tap the holes where the two roars start, in order.")
             elif examined:
-                notice.text=_tr("这下我也会学了。","Now I can do it too.")
+                notice.text=InspectionPages.data[expected_token].pages[0].note[int(controller.host.preferences.values.language=="en")]
             else:
-                notice.text=_tr("用放大镜看贺卡内页。","Check inside the card with the lens.")
+                notice.text=_tr("用放大镜看孔边的两道声纹。","Look at the two traces above the holes with the lens.")
     if not last_save_notice.is_empty():notice.text=last_save_notice
 
 func _inspection() -> void:
@@ -1014,10 +1018,20 @@ func _inspection() -> void:
         var record: Dictionary = pages[page].duplicate(true)
         var prepared_pages: Array = answer.get("prepared_pages", [])
         record.prepared = page in prepared_pages
+        if expected_token=="rae:0":
+            record.listening_log=page
+            record.notebook_line=pages[0].ink[int(english)].get_slice("\n",0)
+        elif expected_token=="old_quarrel:0":
+            record.historic_stamp=true
+        elif expected_token=="music_home:1":
+            record.echo_pattern=true
         if expected_token=="cici_forward:0" and answer.get("exterior_restored",false):
             # Preserve just the reading on the paper the player actually aligned.
             record.forwarding_mark="PIER · %d"%preload("res://scripts/campaign/postal_reconciliation_rules.gd").FORWARDING_REFERENCE if answer.get("case_verified",false) else "CICI"
-        if expected_token=="offer:0":record.repaired=answer.get("leaf",{}).get("fixed",false)
+        if expected_token=="offer:0":
+            record.repaired=answer.get("leaf",{}).get("fixed",false)
+            if answer.get("case_verified",false):
+                record.note=[preload("res://scripts/puzzles/folio.gd").finding(expected_token,answer,false),preload("res://scripts/puzzles/folio.gd").finding(expected_token,answer,true)]
         desk.trace_prepared.connect(func():
             if page not in prepared_pages:
                 prepared_pages.append(page)
@@ -1131,6 +1145,13 @@ func _inspection() -> void:
         var pagination := UI.label(area, "%d / %d" % [page+1,pages.size()], Rect2(295,411,140,50),21)
         pagination.add_theme_color_override("font_color",MailDesk.INK)
         pagination.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+        var update_marks:=func():
+            if is_instance_valid(pagination):
+                pagination.text="%d / %d" % [page+1,pages.size()]
+                if page in seen and seen.size()<pages.size():
+                    pagination.text+="  "+_tr("已查","Seen")
+        update_marks.call()
+        desk.examined.connect(update_marks)
         var next := _action(area, "▶", Rect2(450,411,100,50),func():_page(1))
         next.name = "PageNext"
         next.disabled = page == pages.size()-1
@@ -1141,11 +1162,20 @@ func _inspection() -> void:
         edge.name="ObjectEdge"
         edge.flat=true;MailDesk.bare(edge)
         edge.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
-        edge.accessibility_name=_tr("翻看下一面","Turn over") if page+1<pages.size() else _tr("收起物件","Put away")
+        edge.accessibility_name=_tr("翻看下一面","Turn over") if page+1<pages.size() else _tr("查看漏看的那面或收好","Check a missed side or put away")
         UI.place(edge,area,Rect2(Desk.OBJECT.end-Vector2(95,57),Vector2(95,57)))
         edge.pressed.connect(func():
             if page+1<pages.size():_page(1)
-            elif not finish_button.disabled:_submit())
+            elif not finish_button.disabled:_submit()
+            elif page in seen:
+                for earlier in page:
+                    if earlier not in seen:
+                        _page(earlier-page)
+                        return
+                if expected_token=="returned_mayor:0" and last_save_notice.is_empty():
+                    _check_return_disposition()
+            else:
+                _invite_inspection(desk))
     finish_button.text = _localized(step,"finish","Put away" if english else "收好")
     finish_button.disabled = seen.size() < pages.size()
     notice.position=Vector2(306,745)-surface.position
@@ -1176,7 +1206,7 @@ func _inspection() -> void:
             return
         notice.text=""
         # The two marked-up passages already show the comparison on the sheets.
-        if folio=="comparison":return
+        if folio=="comparison" or expected_token=="old_quarrel:0":return
         if page in seen and not is_instance_valid(desk.ledger_margin):
             var fact:String=desk.finding
             if fact.is_empty():fact=pages[page].get("field_note",["",""])[int(english)]
@@ -1190,6 +1220,20 @@ func _inspection() -> void:
         _card_match_actions()
         _refresh_card_evidence()
         if page in seen and answer.get("card_match","")!=step.card_match:read_detail.call()
+
+func _invite_inspection(desk:Desk)->void:
+    if not last_save_notice.is_empty() or not is_instance_valid(desk):return
+    if is_instance_valid(desk.trace) and not desk.trace.ready_to_read:
+        if is_instance_valid(desk.trace.handle):desk.trace.handle.grab_focus()
+        return
+    # A player who reaches for the corner too soon can inspect without
+    # travelling back to the tool tray. Never centre the lens on the answer.
+    var hint:=_tr("把镜片移到纸上的痕迹。","Move the lens over a mark.")
+    if not desk.carrying:desk.take_from_tray()
+    notice.text=hint
+    desk.lens.visibility_changed.connect(func():
+        if is_instance_valid(desk) and desk.get_parent()==area and notice.text==hint:
+            notice.text="",CONNECT_ONE_SHOT)
 
 func _return_work() -> void:
     var comparison: Array = answer.get("seen",[])
@@ -1240,7 +1284,7 @@ func _flip_returning_card()->void:
     animate_card_turn=false
 
 func _label_source_tab(button:Button, record:Dictionary, previous:bool, english:bool)->void:
-    var sides:Array = record.get("header",["另一面","Other side"])
+    var sides:Array = record.get("tab",record.get("header",["另一面","Other side"]))
     var caption:String = str(sides[int(english)]) if sides.size()>int(english) else ""
     if caption.strip_edges().is_empty():caption=_tr("另一面","Other side")
     button.position.x = -5 if previous else 437
@@ -1362,6 +1406,11 @@ func _choices()->void:
 func _handled_envelope_choice()->void:
     title_label.hide()
     var cat:=event_id=="cat_letter"
+    # On the undecided private letter only a deliberate extraction commits
+    # the route. A flap-only draft from an older version is still reversible.
+    if not cat and not answer.get("extracted",false) and answer.has("flap_open"):
+        answer.erase("flap_open")
+        _persist()
     var sheet_index:=3 if cat else 5
     var next_step:Dictionary=controller.journey.event(event_id).steps[sheet_index]
     var pocket:=Rect2(190,130,620,320) if cat else Rect2(388,130,620,320)
@@ -1371,6 +1420,9 @@ func _handled_envelope_choice()->void:
         controller.host.preferences.values.language=="en",answer.get("flap_open",false),
         AuthoredMail.letter_tint(event_id),pocket)
     pull.unsealed.connect(func():
+        if not cat:
+            sound.play("letter_fold")
+            return
         answer.flap_open=true
         if _persist():sound.play("letter_fold")
         else:
@@ -1379,11 +1431,13 @@ func _handled_envelope_choice()->void:
     pull.rustled.connect(func():sound.play("paper"))
     pull.extracted.connect(func():
         answer.choice="open" if cat else "edit"
+        answer.flap_open=true
         answer.extracted=true
         _submit()
         if not locked:
             answer.erase("choice")
             answer.erase("extracted")
+            if not cat:answer.erase("flap_open")
             _build())
     if not cat:
         for i in 3:

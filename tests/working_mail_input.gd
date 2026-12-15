@@ -97,13 +97,40 @@ func _claims(id:String)->void:
         await click("PickupBag")
         verify(j.token()==token and not station.caption.text.is_empty(),"the letter alone cannot skip a manual receipt check")
         await click("LedgerMatch0")
+        verify(station.caption.text==Claims.NOTES.theo[0][int(english)],"a signed receipt never sends the player looking for absent 6138")
+        verify(station.caption.get_line_count()*station.caption.get_line_height()<=station.caption.size.y,"signed receipt feedback fits the margin")
+        await shot("theo-signed")
         await click(right)
+        verify(station.caption.text==Claims.NOTES.theo[0][int(english)],"lifting a letter does not hide the signature warning")
         await click("PickupBag")
         verify(j.token()==token and station.caption.text==Claims.NOTES.theo[0][int(english)],"same origin and name, but already signed for")
         await click("LedgerMatch1")
         await click("Choice_c")
         await click("PickupBag")
         verify(j.token()==token and station.caption.text==Claims.NOTES.theo[1][int(english)],"matching stock number, wrong addressee")
+    else:
+        await click("LedgerMatch0")
+        await click("CampaignClose")
+        verify(j.load_journey(),"reload a mistaken waybill")
+        host.campaign.open_current()
+        await settle(.4)
+        station=node("ClaimPickup")
+        if not verify(is_instance_valid(station) and station.active_tag==0,"3914 remains marked on resume"):return
+        original=FileAccess.get_file_as_bytes(j.path)
+        await click("Choice_wa17")
+        verify("3914" in station.caption.text and "4012" in station.caption.text and "3941" not in station.caption.text,"a mismatch never reveals the unselected parcel")
+        await click(right)
+        var conflict:String=station.caption.text
+        verify("3914" in conflict and "3941" in conflict,"compare only the marked and lifted numbers")
+        await shot("radio-wrong-row")
+        await click("PickupBag")
+        if not verify(j.token()==token and FileAccess.get_file_as_bytes(j.path)==original,"3914 cannot collect 3941 or change the save"):return
+        verify(station.caption.text==conflict and station.active_tag==0 and not is_instance_valid(station.chosen),"return the parcel without quietly changing the marked row")
+        await click("LedgerMatch0")
+        verify(station.active_tag<0 and host.modal.answer.receipt=="","tap the same row to clear")
+        await click("LedgerMatch2")
+        await slide_on_desk(node(right).get_global_rect().get_center(),node("PickupBag").get_global_rect().get_center())
+        if not verify(j.token()==token and station.active_tag==2,"dragging cannot bypass a conflicting waybill"):return
     await click("LedgerMatch2" if id=="theo" else "LedgerMatch1")
     await click("CampaignClose")
     verify(j.load_journey(),"reload an unfinished lookup")
@@ -112,7 +139,7 @@ func _claims(id:String)->void:
     station=node("ClaimPickup")
     if not verify(is_instance_valid(station),"restore the current register"):return
     verify(station.lanes==beginning,"same order on resume")
-    if id=="theo":verify(station.active_tag==2,"restore checked stock number")
+    verify(station.active_tag==(2 if id=="theo" else 1),"restore corrected stock number")
     bag=node("PickupBag")
     await shot(id+"-pack-now")
     original=FileAccess.get_file_as_bytes(j.path)
@@ -123,6 +150,9 @@ func _claims(id:String)->void:
         verify(feed.get_line_count()*feed.get_line_height()<=feed.size.y,"comparison fits ledger")
         verify(j.token()==token and FileAccess.get_file_as_bytes(j.path)==original,"no false evidence or pickup")
         await shot(id+"-"+item)
+    if id=="radio" and english:
+        await click("LedgerMatch1")
+        verify(station.active_tag<0,"a cleared register still permits direct parcel pickup")
     var path:String=j.path
     j.path=path+"/fail"
     await click(right)
@@ -139,6 +169,8 @@ func _claims(id:String)->void:
     verify(j.load_journey() and j.token()==id+":3","one handoff, no second answer screen")
     var answers:Dictionary=j.state.events[id].choices
     verify(answers.get("1",{}).get("seen",[]).size()==1 and answers.get("2",{}).get("choice")==j.event(id).steps[2].correct,"both snapshots persisted")
+    var ticket:String=Claims.TICKETS[j.event(id).steps[2].correct]
+    verify(answers["1"].get("receipt")==ticket and answers["1"].get("ties",[])==[ticket,answers["2"].choice],"saved receipt, comparison and item agree")
 
 func _drop_mail(index:int,destination:String)->bool:
     var source:=node("MapEnvelope%d"%index)

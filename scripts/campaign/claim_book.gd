@@ -23,7 +23,7 @@ const TICKETS:={"a":"6165","b":"6172","c":"6156","wb17":"3941","wa17":"4012","eb
 const RETURNED:={"a":2,"b":3,"c":1,"wb17":1,"wa17":2,"eb17":0}
 const ADDRESS:={"wb17":"Arthur","wa17":"Mossner","eb17":"Xanni"}
 const NOTES:={
-    "theo":[["这封已由本人签收。","Already signed for."],["这封是寄给商店的。","Addressed to the shop."],["",""],["这封要退回。","Marked for return."]],
+    "theo":[["这封已由本人签收。换一行，或再点本行取消。","Signed for. Switch rows or tap again to clear."],["这封是寄给商店的。","Addressed to the shop."],["",""],["这封要退回。","Marked for return."]],
     "radio":[["这是裁缝铺寄来的外套。","That’s a coat from the tailor."],["",""],["这是五金行寄来的工具。","Those are tools from the hardware shop."]]}
 # The common inspection desk uses these strings for the glass and accessible names.
 static var LINES:Dictionary=_lines()

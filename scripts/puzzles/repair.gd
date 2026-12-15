@@ -172,8 +172,15 @@ static func draw_tape(canvas:CanvasItem,progress:float,base:=Vector2.ZERO,zoom:=
             canvas.draw_line(tape.end-Vector2(2,4*k),tape.end-Vector2(0,2+4*k),Color("edddb5aa"),2)
     canvas.draw_set_transform(Vector2.ZERO)
 
+# Use the very same grip and tolerance on motion and on release. Preview
+# the actual print lying flat, without marking the puzzle or playing a snap.
+func _at_join(i:int,at:Vector2)->bool:
+    if not d.get("clean",false) or d.get(TURNS[i],false):return false
+    if i==0 and not d.get("dry",false):return false
+    return (LOOSE[i]+at-grab).distance_to(BASE+CENTRES[i]*Z)<=56.0
+
 func _draw_part(i:int,dragging:bool=false)->void:
-    var home:=_placed(i)
+    var home:=_placed(i) or (dragging and _at_join(i,pointer))
     var path:PackedVector2Array=_paths[i]
     var selected:bool=d.get("tool","")==PIECES[i] or (_under=="turn" and i==_active())
     var pose:=_transform(i,home,pointer-grab if dragging else Vector2.ZERO)
@@ -404,7 +411,7 @@ func act(key:String,at:Vector2,drag:bool)->void:
         elif d.get(TURNS[i],false):
             d.tool=tool
             note(tr2("这片倒了，转半圈。","This piece is upside down. Turn it halfway."))
-        elif (not drag and dest==GAPS[i]) or (drag and (LOOSE[i]+at-grab).distance_to(BASE+CENTRES[i]*Z)<=56):
+        elif (not drag and dest==GAPS[i]) or (drag and _at_join(i,at)):
             _fit(i)
         else:
             d.tool=tool

@@ -8,6 +8,7 @@
     "pages": [
       {
         "material": "kraft",
+        "tab": ["邮局留交", "Hold for collection"],
         "header": [
           "索尔梅尔邮局　留交",
           "Solmere Post Office · Hold for collection"
@@ -76,6 +77,7 @@
     "pages": [
       {
         "material": "portrait",
+        "tab": ["照片题签", "Photo caption"],
         "header": [
           "镇长室 · 照片题签",
           "Mayor’s office · Photo caption"
@@ -91,6 +93,7 @@
       },
       {
         "material": "paw_stub",
+        "tab": ["签收存根", "Delivery stub"],
         "header": [
           "社区中心　签收存根",
           "Community centre · Delivery stub"
@@ -230,6 +233,7 @@
       {
         "material": "slip",
         "direct_lookup": true,
+        "tab": ["昨日签收簿", "Delivery book"],
         "header": [
           "昨日签收簿",
           "Yesterday’s delivery book"
@@ -666,6 +670,7 @@
     "pages": [
       {
         "material": "slip",
+        "tab": ["演出索引", "Concert index"],
         "header": [
           "外婆的手记 ／ 店里的索引",
           "Grandma’s notebook / Shop index"
@@ -681,6 +686,7 @@
       },
       {
         "material": "slip",
+        "tab": ["借听登记", "Listening register"],
         "header": [
           "唱片店的借听登记",
           "Record shop listening register"
@@ -761,8 +767,8 @@
           "There are tiny round holes by the fold."
         ],
         "note": [
-          "发声片就夹在合页里。",
-          "The sound chip is tucked into the fold."
+          "两道声纹中间空了一小截。怪兽还得喘口气。",
+          "A gap between the two waves. Even monsters need a breath."
         ]
       }
     ]

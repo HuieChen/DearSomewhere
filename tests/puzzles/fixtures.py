@@ -32,6 +32,11 @@ def test():
         # Direct bus, retired shopping stop, register and music routing,
         # five gift objects, new packing layout and bilingual task wording.
         "787ee4adf613366b0420890860d2c92be5c87d55",
+        # Only offer:1 / theo:3 dialogue and memories differ from 787ee4ad.
+        "315c2d5ba3dfc3a6e7030ac153ef2f78b54d0c19",
+        # Route-aware conversations and three bedside notes. Inspection records,
+        # letters, choices, and the 31-event sequence match 315c2d5b.
+        "69bbfabbdfcb38b5f5d716240e2838fda59bf611",
     }
     assert origin_blob("scripts/campaign/heirloom_words.gd") == "12ab06e59cc40ff7adc93f546dacdca3d5d77157"
     assert origin_blob("assets/authoring/heirloom/lock_top.png") == "8192b1cdc74d2dd10e79bc01720efef3c8a0eb84"
