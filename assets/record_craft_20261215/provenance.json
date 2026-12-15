@@ -356,5 +356,85 @@
         "path": "heijnsbroek_4.jpg"
       }
     ]
+  },
+  "kandinsky": {
+    "source": "Wikimedia Commons, PD-Art. Unmodified 960 px reproductions. Artworks are framed in the player’s sleeve at runtime.",
+    "files": [
+      {
+        "selection_id": 20000001,
+        "title": "Composition 8",
+        "title_zh": "构成八号",
+        "year": 1923,
+        "artist": "Wassily Kandinsky",
+        "path": "kandinsky_composition_8.jpg",
+        "public_domain_mark": "https://creativecommons.org/publicdomain/mark/1.0/",
+        "url": "https://commons.wikimedia.org/wiki/File%3AWassily_Kandinsky_Composition_VIII.jpg",
+        "image": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ad/Wassily_Kandinsky_Composition_VIII.jpg/960px-Wassily_Kandinsky_Composition_VIII.jpg",
+        "sha256": "620a988baa0d09bd31784fbd982bdd4a068ce882fdea4926c7f14e9b1d8b1bca",
+        "museum": "Solomon R. Guggenheim Museum, New York",
+        "accession": "37.262",
+        "catalogue": "https://www.guggenheim.org/artwork/1924"
+      },
+      {
+        "selection_id": 20000002,
+        "title": "Several Circles",
+        "title_zh": "几个圆",
+        "year": 1926,
+        "artist": "Wassily Kandinsky",
+        "path": "kandinsky_several_circles.jpg",
+        "public_domain_mark": "https://creativecommons.org/publicdomain/mark/1.0/",
+        "url": "https://commons.wikimedia.org/wiki/File%3AVassily_Kandinsky%2C_1926_-_Several_Circles%2C_Gugg_0910_25.jpg",
+        "image": "https://upload.wikimedia.org/wikipedia/commons/thumb/0/0e/Vassily_Kandinsky%2C_1926_-_Several_Circles%2C_Gugg_0910_25.jpg/960px-Vassily_Kandinsky%2C_1926_-_Several_Circles%2C_Gugg_0910_25.jpg",
+        "sha256": "7877da928a41aa2b11704cac33ac4d07fc0eb505d8f34cd713280a4dcb456ae7"
+      },
+      {
+        "selection_id": 20000003,
+        "title": "Yellow–Red–Blue",
+        "title_zh": "黄、红、蓝",
+        "year": 1925,
+        "artist": "Wassily Kandinsky",
+        "path": "kandinsky_yellow_red_blue.jpg",
+        "public_domain_mark": "https://creativecommons.org/publicdomain/mark/1.0/",
+        "url": "https://commons.wikimedia.org/wiki/File%3AGelb-Rot-Blau%2C_by_Wassily_Kandinsky%2C_Centre_Pompidou.jpg",
+        "image": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/e8/Gelb-Rot-Blau%2C_by_Wassily_Kandinsky%2C_Centre_Pompidou.jpg/960px-Gelb-Rot-Blau%2C_by_Wassily_Kandinsky%2C_Centre_Pompidou.jpg",
+        "sha256": "27186d838d1b6d53bc503190b726fcaabd6852b30bc4c8b5e0d48a0a87a36180"
+      },
+      {
+        "selection_id": 20000004,
+        "title": "Squares with Concentric Circles",
+        "title_zh": "方格中的同心圆",
+        "year": 1913,
+        "artist": "Wassily Kandinsky",
+        "path": "kandinsky_color_study.jpg",
+        "public_domain_mark": "https://creativecommons.org/publicdomain/mark/1.0/",
+        "url": "https://commons.wikimedia.org/wiki/File%3AWassily_Kandinsky_Color_Study._Squares_with_Concentric_Circles.jpg",
+        "image": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/e9/Wassily_Kandinsky_Color_Study._Squares_with_Concentric_Circles.jpg/960px-Wassily_Kandinsky_Color_Study._Squares_with_Concentric_Circles.jpg",
+        "sha256": "28f05f54dfd29e847613cab5edb52e7bdebe22df13651fea0c4a7fa720c8b1ad"
+      },
+      {
+        "selection_id": 20000005,
+        "title": "Composition 7",
+        "title_zh": "构成七号",
+        "year": 1913,
+        "artist": "Wassily Kandinsky",
+        "path": "kandinsky_composition_7.jpg",
+        "public_domain_mark": "https://creativecommons.org/publicdomain/mark/1.0/",
+        "url": "https://commons.wikimedia.org/wiki/File%3AComposition_VII_-_Wassily_Kandinsky%2C_GAC.jpg",
+        "image": "https://upload.wikimedia.org/wikipedia/commons/thumb/0/01/Composition_VII_-_Wassily_Kandinsky%2C_GAC.jpg/960px-Composition_VII_-_Wassily_Kandinsky%2C_GAC.jpg",
+        "sha256": "d71f908cdc9652ad6c02a313a48c65047fbb1df7267e44c1c271799038533982"
+      },
+      {
+        "selection_id": 20000006,
+        "title": "Circles in a Circle",
+        "title_zh": "圆中圆",
+        "year": 1923,
+        "artist": "Wassily Kandinsky",
+        "path": "kandinsky_circles_in_a_circle.jpg",
+        "public_domain_mark": "https://creativecommons.org/publicdomain/mark/1.0/",
+        "url": "https://commons.wikimedia.org/wiki/File%3AKandinsky_-_Circles_in_a_Circle%2C_1923%2C_1950-134-104.jpg",
+        "image": "https://upload.wikimedia.org/wikipedia/commons/thumb/0/05/Kandinsky_-_Circles_in_a_Circle%2C_1923%2C_1950-134-104.jpg/960px-Kandinsky_-_Circles_in_a_Circle%2C_1923%2C_1950-134-104.jpg",
+        "sha256": "235cc216fd478c705df919daba5d70a10c411a04f9252d11da807dcf8c345916"
+      }
+    ]
   }
 }

@@ -5,9 +5,24 @@ const UI=preload("res://scripts/ui/paper_ui.gd")
 const Raw=preload("res://scripts/rebuild/raw_art.gd")
 const Lift=preload("res://scripts/ui/bag_object_item.gd")
 const PER_PAGE:=6
-# Mix periods on every spread. Keep earlier saved IDs independent of the display order.
+# Saved IDs are independent of display order.
 # Negative Chicago object IDs keep a separate namespace from the original Met IDs.
+# This new series opens with the whole original, including the outer circles.
+const KANDINSKY_FILES:={
+	20000001:"kandinsky_composition_8.jpg",
+	20000002:"kandinsky_several_circles.jpg",
+	20000003:"kandinsky_yellow_red_blue.jpg",
+	20000004:"kandinsky_color_study.jpg",
+	20000005:"kandinsky_composition_7.jpg",
+	20000006:"kandinsky_circles_in_a_circle.jpg"
+}
 const PRINTS=[
+	[20000001,"构成八号","Composition 8",.5,"康定斯基","Kandinsky","1923"],
+	[20000002,"几个圆","Several Circles",.5,"康定斯基","Kandinsky","1926"],
+	[20000003,"黄、红、蓝","Yellow–Red–Blue",.5,"康定斯基","Kandinsky","1925"],
+	[20000004,"方格中的同心圆","Squares with Concentric Circles",.5,"康定斯基","Kandinsky","1913"],
+	[20000005,"构成七号","Composition 7",.5,"康定斯基","Kandinsky","1913"],
+	[20000006,"圆中圆","Circles in a Circle",.5,"康定斯基","Kandinsky","1923"],
 	[-8987,"绿色中心","Painting with Green Center",.5,"康定斯基","Kandinsky","1913"],
 	[36721,"燕子与芙蓉","Swallows and Rose Mallows",.22,"歌川广重","Hiroshige","1838"],
 	[437881,"持水壶的女子","Woman with a Water Pitcher",.36,"维米尔","Vermeer","1662"],
@@ -40,6 +55,9 @@ const PROOF:=Rect2(153,264,512,512)
 var table
 var proof:=Album.new()
 var slider:=HSlider.new()
+var framing:Button
+var _whole:Dictionary={}
+var whole_art:=false
 var caption:Label
 var choices:=HBoxContainer.new()
 var positioning:=false
@@ -65,6 +83,10 @@ func _ready()->void:
 	slider.tooltip_text=studio.t("拖动图片取景","Drag the picture to frame it")
 	slider.value_changed.connect(func(_v:float):refresh())
 	UI.place(slider,self,Rect2(165,788,488,44))
+	framing=studio.button("",_toggle_frame)
+	framing.name="PrintFraming"
+	UI.place(framing,self,Rect2(165,784,168,48))
+	framing.hide()
 	UI.place(choices,self,Rect2(790,278,666,54))
 	choices.add_theme_constant_override("separation",24)
 	var generated:Button=studio.button(studio.t("声音画面","Sound image"),use_sound)
@@ -129,10 +151,15 @@ func _show_page(index:int)->void:
 		if thumb.texture==null:
 			var pixels:=_pixels(i)
 			if pixels!=null:
-				var frame:=AtlasTexture.new()
-				frame.atlas=ImageTexture.create_from_image(pixels)
-				frame.region=Rect2(_frame(pixels.get_size(),PRINTS[i][3]))
-				thumb.texture=frame
+				var picture:=ImageTexture.create_from_image(pixels)
+				if _full_by_default(i):
+					thumb.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+					thumb.texture=picture
+				else:
+					var frame:=AtlasTexture.new()
+					frame.atlas=picture
+					frame.region=Rect2(_frame(pixels.get_size(),PRINTS[i][3]))
+					thumb.texture=frame
 		tile.modulate.a=.28
 		_page_motion.tween_property(tile,"modulate:a",1.0,.13).set_delay((i%3)*.018)
 	queue_redraw()
@@ -151,10 +178,14 @@ func _draw()->void:
 		draw_rect(Rect2(r.position+Vector2(4,6),r.size),Color("663e58",.19))
 		if _selected==i:draw_rect(r.grow(5),Color("864756"),3)
 
+func _full_by_default(i:int)->bool:
+	return i>=0 and KANDINSKY_FILES.has(PRINTS[i][0])
+
 func _pixels(i:int)->Image:
 	var id:int=PRINTS[i][0]
 	var file:="aic_%d.jpg"%(-id) if id<0 else "met_%d.jpg"%id
-	if id>=10000001:file="heijnsbroek_%d.jpg"%(id-10000001)
+	if KANDINSKY_FILES.has(id):file=KANDINSKY_FILES[id]
+	elif id>=10000001:file="heijnsbroek_%d.jpg"%(id-10000001)
 	var image:=Raw.read("res://assets/record_craft_20261215/"+file)
 	if id==-8983 and image!=null and image.get_size()==Vector2i(843,619):
 		return image.get_region(Rect2i(32,33,777,552))
@@ -184,12 +215,15 @@ func use_photo(pixels:Image,id:String)->void:
 	_set_source(pixels,"photo",id,0,-1,.5)
 
 func _set_source(pixels:Image,kind:String,photo_id:String,art_id:int,index:int,initial:float)->void:
-	if proof.picture!=null:_memo[_key()]=slider.value
+	if proof.picture!=null:
+		_memo[_key()]=slider.value
+		if _selected>=0:_whole[_key()]=whole_art
 	_selected=index
 	table.pending_photo=pixels
 	table.cover_source=kind
 	table.source_photo_id=photo_id
 	table.source_art_id=art_id
+	whole_art=index>=0 and bool(_whole.get(_key(),_full_by_default(index)))
 	proof.picture=ImageTexture.create_from_image(pixels) if pixels!=null else table.cover_viewport.get_texture()
 	table.cover_viewport.render_target_update_mode=SubViewport.UPDATE_ALWAYS if pixels==null else SubViewport.UPDATE_DISABLED
 	slider.value=float(_memo.get(_key(),initial))
@@ -201,17 +235,33 @@ func _set_source(pixels:Image,kind:String,photo_id:String,art_id:int,index:int,i
 	refresh()
 	queue_redraw()
 
+func _toggle_frame()->void:
+	if table.locked or positioning or _selected<0 or is_instance_valid(table.room.studio.drawer):return
+	whole_art=not whole_art
+	refresh()
+	var sound=table.room.studio.sound_feedback
+	if is_instance_valid(sound):sound.play("paper")
+
 func refresh()->void:
 	if proof.picture==null:return
 	proof.album_title=table.title_input.text
 	proof.artist=table.artist_input.text
 	proof.serial=table.serial
 	proof.crop=Rect2(region(Vector2i(proof.picture.get_size())))
+	var studio=table.room.studio
+	framing.visible=_selected>=0
+	if framing.visible:
+		framing.text=studio.t("局部取景","Crop") if whole_art else studio.t("显示全图","Full artwork")
+		framing.accessibility_name=framing.text
+		framing.position.x=325 if whole_art else 165
+	slider.position.x=353 if framing.visible else 165
+	slider.size.x=300 if framing.visible else 488
 	slider.visible=proof.crop.size!=proof.picture.get_size()
 	proof.mouse_default_cursor_shape=CURSOR_DRAG if slider.visible else CURSOR_ARROW
 	proof.queue_redraw()
 
 func region(dims:Vector2i)->Rect2i:
+	if whole_art:return Rect2i(Vector2i.ZERO,dims)
 	return _frame(dims,slider.value)
 
 func _frame(dims:Vector2i,position_ratio:float)->Rect2i:
