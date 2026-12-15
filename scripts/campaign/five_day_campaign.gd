@@ -1701,22 +1701,22 @@ func _last_informed_witness(token:String,heard:Array)->String:
 # A first miss draws attention to something already on the outside.
 # Only LETTER_REFERRALS are eyewitness accounts that belong on the map.
 const SECOND_LOOK := {
-    "mayor:1":["这爪子可真够大的。戳上那行小字，你念念看？","That’s quite a paw! Can you read the little words on the stamp?"],
-    "offer:1":["这么大的‘恭喜你’，差点把角落里那支笔给看漏了。谁会先注意到它呀？","That big ‘Congratulations’ nearly made me miss the pen in the corner. Who’d spot that first?"],
+    "mayor:1":["好大的爪印。咦，邮戳上还有一行小字。","That’s a big paw. Oh, there’s tiny writing on the postmark."],
+    "offer:1":["光顾着看那几个大字了。角上还画了支笔呢。","I got as far as “Congratulations.” Didn’t even see the pen in the corner."],
     "returned_mayor:1":["名字涂掉了，爪印倒清楚。昨天签收那张，还在你手上吗？","The name’s gone, but the paw’s clear. Still got yesterday’s receipt?"],
     "cat_letter:1":["别拿袖子蹭。蜡里那根毛要是掉了，就只剩个爪印啦。","Careful with your sleeve. Lose that hair in the wax and all you’ve got is a paw print."],
-    "food_application:1":["这纸角可把我看饿了。撕下来以前，旁边还排着什么菜呀？","That scrap’s making me hungry. What else was on the menu before it tore?"],
-    "cici_forward:2":["这回贴了新门牌。你上次见她，是去给谁送信来着？","A fresh address label. Who were you delivering to the last time you saw her?"],
+    "food_application:1":["菜单就剩这么一角，我可认不出是哪家的。","There’s barely a corner of the menu left. I can’t tell whose it is."],
+    "cici_forward:2":["门牌换了呀。怪不得眼生。","Oh, that’s a new number. No wonder I didn’t recognise it."],
     "war_letter:2":["找 Arthur？他在树下摆棋呢。","Arthur? He’s setting up his chessboard under the tree."],
     "blank:1":["环镇线　LOOP","Town Loop"],
-    "anonymous:1":["在巷子里看晚霞，屋檐总把云切成一条条的。哪儿能看见一整片呢？","In the lanes the rooftops cut the clouds into strips. Where could you see the whole sky?"],
+    "anonymous:1":["我家窗外全是屋顶，晚霞就看得见一小条。","All I see of the sunset from my window is a sliver between the roofs."],
     "anonymous:2":["留一份饭不稀奇。都要收摊了还给留着，那得有多熟呀。","Saving a meal is one thing. Keeping it till closing? They must know each other well."],
     "anonymous:3":["擦牌还得铺块布？我们打完牌，在裤腿上蹭两下就收了。","A cloth just for the cards? We wipe ours on our trousers and put them away."],
-    "old_quarrel:1":["两个字母挤在邮戳边上。光认出一个，恐怕还得问另一个。","Two initials beside the postmark. If you find one of them, ask about the other."],
+    "old_quarrel:1":["戳边上这两个字母，倒像两个人的签名。","Those initials by the postmark look like two people signed it."],
     "visible:1":["办音乐交流也得填申请呀？我还以为带上琴就能去呢。","You have to apply for the music exchange? I thought you just turned up with an instrument."],
-    "solmere:1":["全镇都能看？那得找张谁路过都能停下来读两行的桌子。","For the whole town? You’d need a table where anyone passing could stop and read a line or two."],
-    "rae:1":["节目单上写的都是上台的人。那天在底下听的人呢？","The programme lists the performers. What about the people who came to listen?"],
-    "music_home:2":["找小浣熊？面包边一响，它耳朵就竖起来。还记得那袋面包在哪儿找着的吗？","Looking for Raccoon? His ears perk up at a bread bag. Remember where you found that bag?"]
+    "solmere:1":["给全镇的？放我这儿可没几个人看得见。","For the whole town? Hardly anyone would see it here."],
+    "rae:1":["节目单可没写台下坐着谁。","A programme won’t tell you who was in the audience."],
+    "music_home:2":["找 Siri？面包袋一响，它耳朵就竖起来了。","Looking for Siri? One rustle of a bread bag and his ears prick right up."]
 }
 
 const LOCAL_REPLIES := {
@@ -1743,7 +1743,7 @@ func _referral_words(token:String,person:String)->Array:
     if _heard_referrals(token,saved).is_empty() and SECOND_LOOK.has(token):
         return SECOND_LOOK[token]
     if person=="尘缘" and int(journey.state.day)==3:return ["不是我的。你收好，车来了。","That one’s not mine. Put it away, here comes the bus."]
-    return LOCAL_REPLIES.get(person,["这封我认不出。别拆，留给收信的人吧。","I can’t place it. Let’s leave it sealed for whoever it’s for."])
+    return LOCAL_REPLIES.get(person,["这封我也认不出。","I don’t recognise this one either."])
 
 # An optional next stop, never filed as something Anne has witnessed.
 func route_suggestion()->String:
