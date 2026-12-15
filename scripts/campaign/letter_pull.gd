@@ -273,13 +273,16 @@ func _gui_input(event: InputEvent) -> void:
 
 func _settle(lift: bool, take_out: bool) -> void:
     if motion:motion.kill()
-    if lift and not opened:
+    var opening_flap:=lift and not opened
+    if opening_flap:
         opened = true
         unsealed.emit()
         # Saving the lifted flap can fail. The owner rebuilds from its checkpoint.
         if not is_inside_tree():return
         _update_grip()
-    finishing = lift
+    # A partial pull on an open envelope returns the insert. It is still
+    # reachable throughout the return, even above the flap's lift threshold.
+    finishing = opening_flap or take_out
     if take_out:rustled.emit()
     var target := 2.0 if take_out else 1.0 if opened else 0.0
     var distance := absf(target-fold_position)
