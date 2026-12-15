@@ -381,11 +381,9 @@ func _inventory() -> void:
                 place.mouse_default_cursor_shape = CURSOR_DRAG
     var record := sheet(self,DOCKET,Color("f4e7cb"),true)
     record.name="CardDocket"
-    var marked:=gap>=0 and gap<cards.size() and str(cards[gap]).is_empty()
-    var missing:=tr2("按花色和点数排好，点空位。","Sort by suit and rank. Tap the gap.")
-    if held>=0 and held<cards.size() and not str(cards[held]).is_empty():
-        missing=tr2("再点一张牌或空位。","Tap another card or the gap.")
-    elif marked:
+    var marked:=held<0 and gap>=0 and gap<cards.size() and str(cards[gap]).is_empty()
+    var missing:=_card_prompt(held)
+    if marked:
         missing=(tr2("杯","Cups") if gap<4 else tr2("币","Coins"))+"  "+str(gap%4+4)
     ink(record,tr2("缺牌","Missing card"),Rect2(21,9,150,48),22)
     ink(record,missing,Rect2(174,7,106 if marked else 410,45),21,PENCIL).name="MissingCardRecord"
@@ -418,6 +416,21 @@ func place_docket_controls(surface:Control,notice:Label,finish:Button)->void:
     notice.add_theme_constant_override("outline_size",0)
     notice.mouse_filter=Control.MOUSE_FILTER_IGNORE
 
+func _card_prompt(held: int) -> String:
+    if held>=0:return tr2("再点一格换位，点原牌放下。","Tap a slot, or tap again to cancel.")
+    return tr2("按花色和点数排好，点空位。","Sort by suit and rank. Tap the gap.")
+
+func show_selection(previous: int) -> void:
+    var held := int(draft.get("held",-1))
+    for i in [previous, held]:
+        if i < 0:continue
+        var place := find_child("CardSlot_"+str(i),true,false) as CardPlace
+        if place == null or not is_instance_valid(place.face):continue
+        place.face.position.y = -7 if i == held else 0
+        place.face.rotation = -.045 if i == held else .011*(int(i)%3-1)
+    var entry := find_child("MissingCardRecord",true,false) as Label
+    entry.text = _card_prompt(held)
+
 func _exchange(source: int, destination: int) -> void:
     var cards: Array = draft.cards.duplicate()
     if source==destination or str(cards[source]).is_empty():return
@@ -439,7 +452,6 @@ func _move_card(slot: int) -> void:
         changes.gap = -1 if int(draft.get("gap",-1)) == slot else slot
     else:
         changes.held = slot
-        # The player is moving a card again. Do not offer to file the old gap.
-        changes.gap = -1
+        if int(draft.get("gap",-1)) >= 0:changes.gap = -1
     revised.emit(changes,"paper","CardSlot_"+str(slot))
 

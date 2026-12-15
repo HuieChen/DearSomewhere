@@ -32,6 +32,9 @@ func run()->void:
                 j.state.events[event.id].choices["1"]={"entry":2,"boundary":3,"door":2,"peeled":true}
             if not host.campaign.has_mail_to_present():continue
             var token:String=j.token()
+            if token=="cici_forward:2":
+                var recall:String=host.campaign.round_question()
+                verify(host._tr("爪印","paw print") in recall and host._tr("社区中心","community centre") not in recall,"recall the paw print before revealing the destination")
             var hint:String=host.campaign.route_suggestion()
             verify(not hint.is_empty(),"a next stop is available for "+token)
             if hint.is_empty():continue

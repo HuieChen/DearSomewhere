@@ -58,6 +58,10 @@ func _initialize()->void:
 	# The optional slow simmer deliberately holds the board and burner for
 	# just over forty seconds. It does not change the normal service gestures.
 	if OS.get_environment("SHOP_QA_HOLD")=="1": timeout+=41.
+	# Five extra hover, pickup and cancel sequences plus the two captures.
+	# Keep the timeouts for each individual gesture and handoff unchanged.
+	if OS.get_environment("SHOP_QA_TOWEL")=="1" and OS.get_environment("SHOP_QA_DAYS").is_empty():
+		timeout += 5.0
 	# In the five-day focus suite each visit additionally suspends the game.
 	# Keep the original per-action deadlines and the single-day limit.
 	if "--qa-away" in OS.get_cmdline_user_args() and OS.get_environment("SHOP_QA_DAYS").is_empty():
@@ -123,7 +127,7 @@ func settle()->void:
 	await create_timer(.12).timeout
 	verify(not host.busy and not host.has_node("SceneTransition"),"no remaining input guard")
 
-func swipe(view:Control,points:Array) -> void:
+func swipe(view:Control,points:Array,held_frame := "") -> void:
 	var transform:Transform2D = view.container.get_global_transform_with_canvas()*view.viewport.get_final_transform()
 	for i in points.size():
 		var event:InputEventMouse
@@ -138,6 +142,8 @@ func swipe(view:Control,points:Array) -> void:
 		event.global_position=event.position
 		root.push_input(event,true)
 		await process_frame
+		if not held_frame.is_empty() and i==points.size()-3:
+			await snap(held_frame)
 
 func turner_pointer(view:Control,p:Vector2,kind:String)->void:
 	var event:InputEventMouse
@@ -163,7 +169,13 @@ func towel_grip(view:Control,day:int,food:RigidBody2D)->void:
 	var upper:Rect2=pan.get_node("SwapView").get_rect()
 	var lower:Rect2=pan.get_node("SeasonFromPan").get_rect()
 	var tip:Vector2=rest*Vector2(230,0)
-	verify(tip.y+18<lower.position.y and tip.x>20,"grip has space above the seasoning controls")
+	verify(tip.y<pan.size.y-24 and tip.x>20 and tip.x+34<lower.position.x,"grip fits beside the controls")
+	for key in ["SeasonFromPan","AddPrep","AddWater"]:
+		var area:Rect2=pan.get_node(key).get_rect()
+		var clear:bool=not pan._tool_hit(area.get_center())
+		for i in range(40,231,5):
+			if area.grow(36.).has_point(rest*Vector2(i,0)):clear=false
+		verify(clear,"grip clears "+key)
 	for step in range(1,11):
 		var t:=step/10.0
 		var raised:Vector2=pan._rest_pose(pan.HOVER_HEIGHT*t)*Vector2(230,0)
@@ -632,13 +644,16 @@ func visit(day:int,place:String,minute:int)->void:
 			paused=false
 	await create_timer(1.86).timeout
 	if day==1:
-		var by:=Time.get_ticks_msec()+13500
-		while game._cool_order() and Time.get_ticks_msec()<by: await process_frame
+		# The kitchen warms in simulation seconds. A fixed-fps run can
+		# render many simulated seconds inside one wall-clock second.
+		var deadline := create_timer(13.5)
+		while game._cool_order() and deadline.time_left>0.: await process_frame
 		verify(not game._cool_order(),"first hot order warms through")
 	if not verify(pan.pieces.has(batch[0].get_instance_id()),"food is visible before stirring"): return
 	var target:Vector2=pan.pieces[batch[0].get_instance_id()].art.position
 	var work:=float(batch[0].get_meta("thermal",{}).get("stir_work",0.0))
-	await swipe(view,[pan.PARK,Vector2(483,420),target-Vector2(54,0),target,target+Vector2(46,0),target+Vector2(50,0)])
+	await swipe(view,[pan.PARK,Vector2(483,420),target-Vector2(54,0),target,target+Vector2(46,0),target+Vector2(50,0)],
+		"held-push" if OS.get_environment("SHOP_QA_TOWEL")=="1" else "")
 	verify(float(batch[0].get_meta("thermal",{}).get("stir_work",0.0))>work,"parked spatula stirs by physical contact")
 	await create_timer(.66).timeout
 	await snap("stir")
@@ -663,12 +678,29 @@ func visit(day:int,place:String,minute:int)->void:
 	verify(w.pan.rigid.position.distance_to(pan_at)<.1,"fixed pan")
 	await heat(view,0)
 	verify(not game.session.heating,"burner off")
+	if observe and "--turn-pulp" in OS.get_cmdline_user_args():
+		var pulp:RigidBody2D
+		for part in batch:
+			if not part.holds_shape_for_turn(): pulp=part
+		if not verify(is_instance_valid(pulp),"tomato has broken down enough to stir as pulp"): return
+		var center:Vector2=pan.pieces[pulp.get_instance_id()].art.position
+		var forward:Vector2=pan._scoop_direction(center)
+		var before_pulp:float=pulp.get_meta("thermal").stir_work
+		var hot_face:int=pulp.get_meta("thermal").contact_face
+		await swipe(view,[center-forward*62,center-forward*30,center,center+forward*25,center+forward*62])
+		verify(not pulp.turning and not pan._last_flip.has(pulp.get_instance_id()),"pulp stays on the pan during a fast lift")
+		await create_timer(.53).timeout
+		verify(pulp.get_meta("thermal").stir_work>before_pulp and pulp.get_meta("thermal").contact_face==hot_face,"stir the softened tomato without flipping its liquid")
+		await snap("stir-pulp")
 	var airborne: RigidBody2D
+	var resting: Dictionary = {}
+	var front_back: Dictionary = {}
 	if day==2 and "--plate-mid-turn" in OS.get_cmdline_user_args():
 		# Flick away from the wrist. Use real tool contact and hit the plate
 		# button before the slice has finished rotating back to face up.
 		target=pan.pieces[batch[0].get_instance_id()].art.position
-		var dir:Vector2=(pan.WRIST-target).normalized()
+		for part in batch: resting[part.get_instance_id()] = part.position
+		var dir:Vector2=-pan._scoop_direction(target)
 		await swipe(view,[target+dir*111,target+dir*70,target+dir*25,target-dir*28,target-dir*82])
 		for part in batch:
 			if part.turning: airborne=part
@@ -678,6 +710,10 @@ func visit(day:int,place:String,minute:int)->void:
 			await physics_frame
 		print("TOSS before ", airborne._roll_scale)
 		verify(airborne.turning and airborne._roll_scale<.85,"plate while a portion is edge-on")
+	if is_instance_valid(airborne):
+		for part in batch:
+			var current:Dictionary=pan.pieces[part.get_instance_id()]
+			front_back[part.get_instance_id()]=current.depth+current.lane
 	await click(flow.plate,view)
 	if not await wait_stage(flow,"plate"):return
 	if is_instance_valid(airborne):
@@ -685,6 +721,10 @@ func visit(day:int,place:String,minute:int)->void:
 		var expected:Vector2=airborne._base_art_scale*thermal_model.shape(airborne.get_meta("thermal"),airborne.get_meta("definition"))
 		print("TOSS plate ",shown.source_scale," expected ",expected)
 		verify(not airborne.turning,"no pending turn on plate")
+		var saved:Transform2D=flow._pan_poses[airborne.get_instance_id()]
+		var original:Vector2=resting[airborne.get_instance_id()]
+		print("TOSS return saved ", saved.origin, " original ", original)
+		verify(absf(saved.origin.y-original.y)<7.0,"return pose is supported, not frozen in flight")
 		verify(shown.source_scale.distance_to(expected)<.003,"plated food keeps its cooked thickness")
 		verify(airborne.get_node("FoodArt").scale.distance_to(expected)<.003,"underlying food keeps its cooked thickness")
 		for piece in batch:
@@ -724,11 +764,23 @@ func visit(day:int,place:String,minute:int)->void:
 		await snap("pulp-moved")
 	if is_instance_valid(airborne) and "--drag-cut-face" in OS.get_cmdline_user_args():
 		await drag_cut_face(view,batch)
-	if day==1:
+	if day==1 or is_instance_valid(airborne):
 		key(KEY_ESCAPE)
 		if not await wait_stage(flow,"pan"):return
 		verify(not w.plated and not game.session.dish.is_empty(),"return to pan")
 		for part in batch:verify(w.pan.contains_food(part) and part.get_meta("enrolled",false),"return does not relaunch food")
+		if is_instance_valid(airborne):
+			for part in batch:
+				var current:Dictionary=pan.pieces[part.get_instance_id()]
+				var shift:float=current.depth+current.lane-front_back[part.get_instance_id()]
+				print("TOSS depth change ",shift)
+				verify(absf(shift)<6.0,"overhead placement survives plating and return")
+			var y:float=airborne.position.y
+			var face:int=airborne.get_meta("thermal").contact_face
+			await create_timer(.20).timeout
+			verify(absf(airborne.position.y-y)<7.0,"returned slice stays supported without a second drop")
+			verify(not airborne.turning and airborne.get_meta("thermal").contact_face==face,"return cannot finish the abandoned roll")
+			await snap("returned-pan")
 		await create_timer(.54).timeout
 		await click(flow.plate,view)
 		if not await wait_stage(flow,"plate"):return

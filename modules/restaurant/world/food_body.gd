@@ -1,6 +1,7 @@
 extends RigidBody2D
 
 const Response = preload("res://modules/restaurant/domain/material_response.gd")
+const Ingredient = preload("res://modules/restaurant/domain/ingredient_behavior.gd")
 const Spring = preload("res://modules/restaurant/third_party/spring_damper/spring_damper.gd")
 var board_velocity := Vector2.ZERO
 var board_spin := 0.0
@@ -24,12 +25,45 @@ var turning := false
 var _flight := 0.0
 var _flight_time := 0.0
 var _turned := false
-var _launch_y := 0.0
+var _launch_pose := Transform2D.IDENTITY
 var _roll_scale := 1.0
 var _apex := 0.0
+var _edge_ratio := 0.0
+
+func _turn_thickness() -> float:
+	# The material profile describes the cut, not the diameter of the
+	# intact ingredient. A round potato rolls without becoming a thin disc.
+	var key := str(get_meta("id", ""))
+	var profile := Ingredient.for_id(key)
+	var depth := float(profile.get("depth", .15))
+	if get_meta("cut", false):
+		var fraction := clampf(float(get_meta("source_fraction", .5)), .0, 1.0)
+		return clampf(depth * (1.25 + sqrt(fraction)), .12, .52)
+	if response.get("rolling",false) or key in ["carrot", "onion", "potato", "tomato", "zucchini"]:
+		return .92
+	if key == "mushroom": return .74
+	return clampf(depth * 3.5, .16, .84)
+
+func pan_rest_pose() -> Transform2D:
+	# The cook can open the plate while a toss is in flight. Returning the
+	# portion to the stove should not replay the drop from mid-air.
+	return _launch_pose if turning else transform
+
+func height_above_pan() -> float:
+	return maxf(0.0, _launch_pose.origin.y-position.y) if turning else 0.0
+
+func holds_shape_for_turn() -> bool:
+	if has_meta("liquid_state"): return false
+	var state: Dictionary = get_meta("thermal", {})
+	if state.is_empty(): return true
+	# Match the loss of the solid face used by FoodFragment. At this
+	# point a sweep still stirs the pulp, but there is no slice to toss.
+	return preload("res://modules/restaurant/assets/ingredient_finish.gd").breakdown(state) < .90
 
 func turn_over(world, speed: float) -> void:
-	if turning or freeze or not world.pan.contains(position): return
+	if turning or freeze or not world.pan.contains_food(self): return
+	if not holds_shape_for_turn(): return
+	_edge_ratio = _turn_thickness() if world.get_meta("closeup_live", false) else sqrt(.06)
 	# Launch the actual piece. Its weight and damping affect the arc.
 	var rise := clampf(248.0+speed*.16-mass*38.0,220.0,320.0)
 	var cross_speed := clampf((world.pan.point(Vector2(810,580)).x-position.x)*.35,-32,32)
@@ -37,7 +71,7 @@ func turn_over(world, speed: float) -> void:
 	turning = true
 	_turned = false
 	_flight = 0.0
-	_launch_y = position.y
+	_launch_pose = transform
 	_apex = 0.0
 	_flight_time = clampf(2.0*rise/(980.0+rise*linear_damp*.55),.31,.58)
 	sleeping = false
@@ -47,7 +81,7 @@ func turn_over(world, speed: float) -> void:
 func _roll(world, dt: float) -> float:
 	if not turning: return 1.0
 	_flight += dt
-	_apex = maxf(_apex,_launch_y-position.y)
+	_apex = maxf(_apex,height_above_pan())
 	var progress := minf(_flight / _flight_time,1.0)
 	if world._held == self or get_meta("plated",false) or get_meta("on_board",false):
 		turning = false
@@ -58,13 +92,15 @@ func _roll(world, dt: float) -> float:
 			turning = false
 			return 1.0
 		_turned = true
-		world.reactions.stir(self,0.0,true)
+		# The sweep already counted the full path on the way in.
+		world.reactions.stir(self,0.0,true,true)
 	if progress >= 1.0 or (_turned and linear_velocity.y >= -1 and get_colliding_bodies().has(world.pan.rigid)):
 		turning = false
 		return 1.0
 	# Orthographic view of a rolling slice. Preserve the original thickness
 	# and the collision shape even at the instant the other side is revealed.
-	return sqrt(1.0-.94*pow(sin(PI*progress),2))
+	var edge_on := sin(PI*progress) * smoothstep(.0,5.0,_apex)
+	return sqrt(1.0-(1.0-_edge_ratio*_edge_ratio)*edge_on*edge_on)
 
 func settle_for_plate() -> void:
 	# The plating view pauses physics, so the last roll pose can otherwise

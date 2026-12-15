@@ -47,7 +47,16 @@ func run()->void:
 	if quick:Engine.time_scale=3.0
 	host._close_last_shift()
 	var until:=Time.get_ticks_msec()+300000
-	while not node("ClosingCredits") and Time.get_ticks_msec()<until:await process_frame
+	var last_view_scale:=0.0
+	var sea_moves:=false
+	while not host.stage.has_meta("closing_frames") and Time.get_ticks_msec()<until:
+		await process_frame
+		var reel=node("EndingReel")
+		if is_instance_valid(reel) and reel.phase=="title" and reel.clock<1.0:
+			var scale_x:float=reel.current.get_child(0).scale.x
+			if last_view_scale>0.0 and scale_x<last_view_scale:sea_moves=true
+			last_view_scale=scale_x
+	verify(sea_moves,"last pan continues under the salutation")
 	if not verify(node("ClosingCredits")!=null,"reaches promenade"):quit(1);return
 	var road:=node("Coast")
 	var actor:=node("AnneOnThePromenade")
@@ -63,7 +72,16 @@ func run()->void:
 		verify(not "PRIVATE_BODY" in text.text and text.get_line_count()==1 and text.get_combined_minimum_size().x<=520.0,"private body stays private, unbroken credit "+text.name)
 	var initial:=road.position
 	var original_y:=roll.position.y
-	await settle(5.2)
+	var walking_under_paper:=false
+	var reveal:=create_timer(.94)
+	while reveal.time_left>0.0:
+		await process_frame
+		var paper:Control=node("EndingReel").cover
+		if paper.modulate.a>.08 and paper.modulate.a<.92 and actor.walking and road.position.x<initial.x-5:
+			if not walking_under_paper:await shot("00-walk-through-paper")
+			walking_under_paper=true
+	verify(walking_under_paper,"Anne and the camera move during the paper dissolve")
+	await settle(4.26)
 	verify(road.position.x<initial.x-200 and actor.walking and not actor.manual_enabled,"camera follows authored steps")
 	verify(roll.position.y<original_y-200 and night.modulate.a<.08,"opening credits rise over dusk")
 	verify(host.stage.get_meta("closing_score",false) and host.sound.emotional_music.playing,"end music active")
@@ -113,8 +131,24 @@ func run()->void:
 	await wait_ready()
 	verify(host.view=="ending_still" and host.stage.get_child_count()==1 and node("ClosingBlack")!=null,"fade completes before any menu")
 	verify(j.state==before and not host.stage.get_meta("closing_score"),"no save changes and score released")
-	if english:await settle(4.5)
-	else:await key(KEY_ESCAPE)
+	if not english:await key(KEY_ESCAPE)
+	# Simulated frames can outpace the background decoder by a large margin.
+	# Check the authored hold separately from the wall time to fetch the cover.
+	var tail:=create_timer(.68)
+	while not host.busy and host.view=="ending_still" and tail.time_left>0.0:await process_frame
+	verify(host.busy,"cover handoff starts within one beat after the final fade")
+	var return_limit:=Time.get_ticks_msec()+8000
+	var reveal_time:=0.0
+	var returned:=false
+	while Time.get_ticks_msec()<return_limit:
+		await process_frame
+		var passage=node("SceneTransition")
+		if host.view=="title":reveal_time+=host.get_process_delta_time()
+		if is_instance_valid(passage) and host.view=="title" and passage.coverage<.98 and passage.coverage>.03:
+			if not returned and passage.coverage<.6:await shot("05-return")
+			if passage.coverage<.6:returned=passage.blackout and not passage.loading_enabled and host.busy
+		if host.view=="title" and not host.busy:break
+	verify(returned and not host.busy and reveal_time<1.35,"direct black dissolve to title, no extra paper turn or long hold")
 	await wait_ready()
 	verify(host.view=="title" and node("NewShift")!=null,"automatic and manual return restore focus")
 	host._close_last_shift()
@@ -122,11 +156,12 @@ func run()->void:
 	if verify(node("EndingReel")!=null and node("LetterText")==null,"can return on replay without displaying text"):
 		await key(KEY_ESCAPE)
 		await click("SkipFilm")
-		await settle(1.75)
+		await wait_ready()
 		verify(node("LastWalk")==null and node("ClosingBlack")!=null and not host.busy,"skip fades without pressing through")
 		await key(KEY_ESCAPE)
 		await wait_ready()
 		verify(host.view=="title" and node("NewShift")!=null,"skip restores the title")
 	Engine.time_scale=1.0
 	print("CLOSING_WALK checks=%d failures=%d"%[checks,errors.size()])
-	quit(1 if errors.size() else 0)
+	if errors.is_empty():root.propagate_notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+	else:quit(1)
