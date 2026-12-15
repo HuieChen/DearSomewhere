@@ -57,6 +57,35 @@ func _sample_bag(day:int)->void:
     print("BAG_INK ",day," ",curve)
     for i in frames.size():frames[i].save_png(evidence+("bag-ink-%02d.png"%i if day==5 else "bag-first.png"))
 
+func _recorder_key(pressed:bool, modified:=false, repeated:=false)->void:
+    var event:=InputEventKey.new()
+    event.keycode=KEY_D
+    event.physical_keycode=KEY_D
+    event.pressed=pressed
+    event.ctrl_pressed=modified
+    event.echo=repeated
+    root.push_input(event,true)
+
+func _recorder_shortcut(day:int)->void:
+    host._recorder()
+    await settle(.32)
+    if not verify(is_instance_valid(host.modal) and host.modal.name=="FieldRecorder","recorder on day "+str(day)):return
+    var walker=host.walker
+    var start:Vector2=walker.foot
+    _recorder_key(true,true)
+    # Ctrl comes up before D. A long-held D now repeats without a modifier.
+    _recorder_key(true,false,true)
+    await settle(.14)
+    _recorder_key(false)
+    verify(walker.foot==start,"recorder ignores the tail of a shortcut on day "+str(day))
+    var after_shortcut:Vector2=walker.foot
+    _recorder_key(true)
+    await settle(.14)
+    _recorder_key(false)
+    verify(walker.foot.x>after_shortcut.x,"recorder still forwards a fresh direction on day "+str(day))
+    host._close()
+    await settle(.28)
+
 func _walk(day:int)->void:
     var j=host.campaign.journey
     j.state.day=day
@@ -155,6 +184,7 @@ func _walk(day:int)->void:
         verify(restoring and _people_match(0.0) and walker.manual_enabled,"closing restores full visibility and input without a flash")
         verify(not is_instance_valid(node("PaperDismissInputShield")),"street regains input")
     await settle(.12)
+    await _recorder_shortcut(day)
     print("FEEL_DAY ",day," checks=",checks," errors=",errors)
 
 func run()->void:

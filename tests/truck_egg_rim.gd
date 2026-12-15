@@ -98,6 +98,9 @@ func visit(day:int,place:String,minute:int)->void:
 	await create_timer(.16).timeout
 	verify(egg.get_meta("egg_cracking",false),"shell opens on strike")
 	await snap("crack")
+	if "--qa-away" in OS.get_cmdline_user_args():
+		await check_away(view,"pan",egg)
+		verify(egg.get_meta("egg_cracking",false),"return during shell opening")
 	await click_at(aim,view)
 	await create_timer(.23).timeout
 	await snap("pour")

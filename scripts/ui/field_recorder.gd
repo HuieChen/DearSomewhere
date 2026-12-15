@@ -155,8 +155,10 @@ func _input(event:InputEvent)->void:
 		_set_library_visible(false);get_viewport().set_input_as_handled();return
 	var focus:=get_viewport().gui_get_focus_owner()
 	if focus==title_edit or focus==library or event.ctrl_pressed or event.alt_pressed or event.meta_pressed:return
-	if key in MOVEMENT_KEYS and is_instance_valid(road) and allows_world_walk() and is_instance_valid(road.courier):
-		road.courier.set_tool_movement(key,event.pressed)
+	# Only a new press can start a walk. Echoes may outlive a shortcut,
+	# a title edit or a trip to another window. Key-up was handled above.
+	if key in MOVEMENT_KEYS and event.pressed and not event.echo and allows_world_walk() and is_instance_valid(road.courier):
+		road.courier.set_tool_movement(key,true)
 	# The walker reads these physical keys. Prevent buttons from also navigating.
 	if key in [KEY_LEFT,KEY_RIGHT,KEY_UP,KEY_DOWN,KEY_W,KEY_A,KEY_S,KEY_D,KEY_E]:get_viewport().set_input_as_handled()
 func _unhandled_key_input(event:InputEvent)->void:

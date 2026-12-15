@@ -198,15 +198,15 @@ func run()->void:
             for section:Dictionary in art.volume_surfaces():
                 side_area+=absf((section.b-section.a).cross(section.down))
                 var boundary:PackedVector2Array=section.get("polygon",PackedVector2Array())
-                check(boundary.size()>=8 and boundary[0].is_equal_approx(section.a) and boundary[1].is_equal_approx(section.b),"rounded section meets original cut without end spurs "+id)
+                check(boundary.size()>=8 and boundary[0].is_equal_approx(section.a) and boundary[section.rim_end].is_equal_approx(section.b),"rounded section meets original cut without end spurs "+id)
             for plane:Polygon2D in art.get_node("FoodVolume").get_children():
                 if not plane.visible or plane.texture==null or plane.uv.size()<3:continue
                 var texture_height:=0.0
                 for uv_point:Vector2 in plane.uv:texture_height=maxf(texture_height,uv_point.y-plane.uv[0].y)
-                var edge:Vector2=plane.polygon[1]-plane.polygon[0]
                 var volume:Dictionary=art.volume_surfaces()[plane.get_index()]
+                var edge:Vector2=plane.polygon[volume.rim_end]-plane.polygon[0]
                 var material_height:float=volume.depth
-                var along_density:float=absf(plane.uv[1].x-plane.uv[0].x)/maxf(edge.length(),.001)
+                var along_density:float=absf(plane.uv[volume.rim_end].x-plane.uv[0].x)/maxf(edge.length(),.001)
                 # Compare the two material axes. Do not squash a full seeded
                 # texture into a thin edge; the projected wall may foreshorten.
                 var side_density:float=texture_height/maxf(material_height,.001)
