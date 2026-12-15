@@ -425,7 +425,10 @@ func refresh_guest() -> void:
 	window_guest.texture = texture
 	window_guest.visible = texture != null
 	if texture == null: return
-	window_guest.size = Vector2(610.0*texture.get_size().aspect(),610.0)
+	# Keep the portrait's waist at the painted sill and her headphones
+	# below the awning. Street sprites have a different head/body ratio.
+	var height := 815.0 if id == "naonao" else 610.0
+	window_guest.size = Vector2(height*texture.get_size().aspect(),height)
 	window_guest.position.x = GUEST_CENTER.x - window_guest.size.x*.5
 	window_guest.material.set_shader_parameter("figure_size",window_guest.size)
 	window_guest.set_meta("guest_id",id)
