@@ -62,6 +62,21 @@ func cross_fountain()->void:
     verify(host.campaign.at("community_center"),"community centre receives the first click")
     await shot("centre-arrival")
 
+func check_short_routes()->void:
+    var preview=node("OpenTasks")
+    var campaign=host.campaign
+    for item in [["cat_letter",5,"隔壁","next door"],["food_application",3,"餐车","Food truck"],
+            ["theo",1,"北岸","North Shore"],["radio",1,"17","17"],["dog_gift",4,"寄件号","tracking"],
+            ["music_home",1,"贺卡","musical"],["cover_letter",3,"晓六","Saturday"],["maya_truth",1,"书店","Bookshop"]]:
+        setup_step(item[0],item[1])
+        var note:String=campaign.map_letter_note()
+        var folded:String=campaign._short_task(note)
+        preview._print(folded,false)
+        var visible_ink:=""
+        for line:Label in preview.rows:visible_ink+=line.text
+        verify(host._tr(item[2],item[3]) in visible_ink and "…" not in visible_ink,"readable destination / action "+item[0]+" "+visible_ink)
+        verify(campaign.map_letter_note()==note,"the longer account survives on the map "+item[0])
+
 func run()->void:
     root.unfocusable=true
     root.size=Vector2i(960,540)
@@ -161,6 +176,9 @@ func run()->void:
     await check_slip("final-desk","窗下","window")
     await switch_room(false)
     await check_slip("final-back","右","right")
+    host._shop_room("record_store")
+    await wait_ready()
+    check_short_routes()
     host.sound.shutdown()
     await settle(.35)
     host.queue_free()
