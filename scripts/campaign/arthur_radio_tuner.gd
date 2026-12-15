@@ -27,7 +27,7 @@ const SIGNALS := [
     "res://assets/audio/bell.wav",
     "res://assets/audio/afternoon.wav",
 ]
-const AUDIO_LEVELS := [-27.0,-30.0,-21.0,-21.0,-21.0]
+const AUDIO_LEVELS := [-25.0,-26.0,-17.0,-17.0,-17.0]
 const WIDTH := .092
 const HOLD_SECONDS := .26
 const INK := Color("62422e")
@@ -41,6 +41,8 @@ var _settled := 0.0
 var _station := -1
 var _receiving := false
 var _bell_wait := 0.0
+var _idle_time := 0.0
+var _reference_on := false
 var _audio: Array[AudioStreamPlayer] = []
 var _noise: AudioStreamPlayer
 var _sample: AudioStreamPlayer
@@ -136,16 +138,18 @@ func _input_surface(id: String, rect: Rect2, caption: String) -> Control:
 
 func _hear_again() -> void:
     if _completed or not _sample.stream:return
-    if _sample.playing:
-        _sample.stop()
-    else:
+    _reference_on = not _reference_on
+    if _reference_on:
+        _sample.volume_db = -48.0
         _sample.play()
+    else:
+        _last_signal = -1
     _describe_signal()
 
 func _draw_phrase(paper: Control, example: bool) -> void:
     if not is_instance_valid(_sample):return
     var ink := INK if example else Color("3f5a50")
-    var playing := _sample.playing
+    var playing := _reference_on
     if example:
         var button_ink := Color("9b4332") if _listen.is_hovered() or playing else ink
         if playing:
@@ -242,7 +246,8 @@ func _sweep(point:Vector2,widget:int) -> void:
 func _tune(value: float) -> void:
     var next := clampf(value,0,1)
     if is_equal_approx(next,frequency):return
-    if _sample.playing:_sample.stop()
+    _reference_on = false
+    _idle_time = 0.0
     frequency = next
     _settled = 0.0
     _station = -1
@@ -254,26 +259,41 @@ func _strength(index: int) -> float:
     if index < 0:return 0.0
     return 1.0-smoothstep(.011,WIDTH,absf(STATIONS[index]-frequency))
 
+# Ease amplitude, not decibels. Distant stations fall silent even while their
+# playback cursor advances. Never cut a pluck at full level when moving the dial.
+func _blend(player:AudioStreamPlayer, target_db:float, delta:float) -> void:
+    var level := db_to_linear(player.volume_db)
+    var target := db_to_linear(target_db)
+    var speed := 62.0 if target<level else 33.0
+    player.volume_db = linear_to_db(lerpf(level,target,1.0-exp(-speed*delta)))
+
 func _process(delta: float) -> void:
     if _audio.is_empty() or _completed:return
+    _idle_time += delta
+    if _sample.playing:
+        _blend(_sample,AUDIO_LEVELS[SONG] if _reference_on else -80.0,delta)
+        if not _reference_on and _sample.volume_db < -65.0:_sample.stop()
     var best := 0.0
     var station := -1
     for i in _audio.size():
         var strength := _strength(i)
-        _audio[i].volume_db = -70.0 if _sample.playing else lerpf(-58.0,AUDIO_LEVELS[i],strength*strength)
+        var station_db := lerpf(-66.0,AUDIO_LEVELS[i],strength*strength)
+        _blend(_audio[i],-80.0 if _reference_on else station_db,delta)
         if strength>best:
             best = strength
             station = i
-    _noise.volume_db = -70.0 if _sample.playing else lerpf(-39.0,-67.0,best)
-    if best>.38 and station!=_last_signal:
+    # Leave a soft tuning texture on motion, then let the desk become quiet.
+    var hiss := lerpf(-42.0,-72.0,best) - 11.0*smoothstep(.65,2.2,_idle_time)
+    _blend(_noise,-80.0 if _reference_on else hiss,delta)
+    if not _reference_on and best>.38 and station!=_last_signal:
         _last_signal=station
         if station>=SONG and _audio[station].stream:
             _audio[station].play(SAMPLE_AT if station==SONG else 0.0)
     elif best<.05:_last_signal=-1
     _bell_wait-=delta
-    if station==1 and best>.38 and _bell_wait<=0.0:
+    if not _reference_on and station==1 and best>.38 and _bell_wait<=0.0:
         _audio[1].play()
-        _bell_wait=2.15
+        _bell_wait=7.5
     _station=station
     if best>.83 and _held<0:
         _settled+=delta
@@ -340,10 +360,9 @@ func _install_audio() -> void:
         if index!=1 and stream!=null:player.play()
     var guitar:=_audio[SONG].stream as AudioStreamWAV
     _sample=_player(_phrase_stream(guitar,0),AudioFeedback.AMBIENT_BUS)
-    _sample.volume_db=AUDIO_LEVELS[SONG]
     _sample.finished.connect(func():
-        if _receiving and _station>=SONG and _audio[_station].stream:
-            _audio[_station].play(SAMPLE_AT if _station==SONG else 0.0))
+        _reference_on=false
+        _last_signal=-1)
     for index in range(1,PHRASES.size()):
         _audio.append(_player(_phrase_stream(guitar,index),AudioFeedback.AMBIENT_BUS))
     var stream := AudioStreamWAV.new()
