@@ -501,6 +501,33 @@ func _exercise_records(journey:RefCounted)->void:
 	journey.state.minute=13*60
 	host._shop_room("record_store")
 	await wait_for(.45)
+	var use_camera:=OS.get_cmdline_user_args().has("--record-shutter")
+	var photo_path:=""
+	var original_hash:=""
+	if use_camera:
+		var door=host.stage.get_node_or_null("LeaveShop")
+		if not check(door!=null and door.is_visible_in_tree(),"shop exit is present before using the camera"):finish();return
+		host._camera()
+		await wait_for(.4)
+		var camera=host.modal
+		if not check(is_instance_valid(camera) and camera.name=="FieldCamera","the shop opens its camera"):finish();return
+		var previous:String=camera.last_photo_path
+		var hidden:=true
+		for action:String in ["LeaveShop","ShopConversation","CampaignInteract"]:
+			var control=host.stage.get_node_or_null(action)
+			if control!=null and control.is_visible_in_tree():hidden=false
+		check(hidden,"the full camera frame excludes shop actions, including the edges")
+		await shot("camera-view")
+		await click_at(camera.shutter.get_global_rect().get_center())
+		var deadline:=Time.get_ticks_msec()+7000
+		while (camera.capture_busy or camera.last_photo_path==previous) and Time.get_ticks_msec()<deadline:await process_frame
+		photo_path=camera.last_photo_path
+		if not check(not camera.capture_busy and photo_path!=previous and not photo_path.is_empty() and FileAccess.file_exists(photo_path),"the shutter saves a real in-game photograph"):finish();return
+		original_hash=FileAccess.get_sha256(photo_path)
+		if not out.is_empty():DirAccess.copy_absolute(ProjectSettings.globalize_path(photo_path),ProjectSettings.globalize_path(out.path_join("camera-exposure.png")))
+		camera.request_close()
+		await wait_for(.4)
+		if not check(not is_instance_valid(host.modal) and door.is_visible_in_tree(),"the camera restores the shop exit and painted turntable"):finish();return
 	var music=host.stage.find_child("RecordWorktable",true,false)
 	if not check(music!=null,"record player is available during shop hours"):finish();return
 	await click_at(music.get_global_rect().get_center())
@@ -518,6 +545,18 @@ func _exercise_records(journey:RefCounted)->void:
 	press.title_input.text="Harbour";press.artist_input.text="Anne"
 	await press.advance()
 	await wait_for(.3)
+	if use_camera:
+		await click_at(press.picker.choices.get_child(1).get_global_rect().get_center())
+		if not check(is_instance_valid(studio.drawer),"open the album at the record printer"):finish();return
+		var item=studio.drawer.find_child("CoverPhoto_0",true,false)
+		if not check(item!=null and item.get_meta("photo_path")==photo_path,"the most recent photo is the new shop exposure"):finish();return
+		var until:=Time.get_ticks_msec()+6000
+		while item.get_node("PhotoPrint").image==null and Time.get_ticks_msec()<until:await process_frame
+		check(item.get_node("PhotoPrint").image!=null,"the actual exposure has a thumbnail")
+		await shot("camera-album")
+		await click_at(item.get_global_rect().get_center())
+		if not check(press.cover_source=="photo" and press.source_photo_id==photo_path.get_file(),"the chosen exposure reaches the proof"):finish();return
+		await shot("camera-proof")
 	await press.advance()
 	if not check(press.step==2 and press.cover!=null,"cover frozen and printed with the player's title"):finish();return
 	await shot("04-record-press")
@@ -538,6 +577,9 @@ func _exercise_records(journey:RefCounted)->void:
 	check(journey.state.heirloom.origins.Make=={"day":3,"source":"pressed_record"},"Make records the pressed disc on shelving")
 	if check(records.size()==1,"one record persists on the shelf"):
 		check(AudioStreamWAV.load_from_file(records[0].final_audio_path)!=null and FileAccess.file_exists(records[0].cover_path),"saved master and sleeve can be replayed")
+		if use_camera:
+			check(records[0].cover_source=="photo" and records[0].source_photo_id==photo_path.get_file(),"the sleeve remembers the captured photo")
+			check(FileAccess.get_sha256(photo_path)==original_hash,"the press leaves the original photograph untouched")
 	await wait_for(.55)
 	await shot("05-record-shelf")
 	await press.advance()
@@ -576,6 +618,8 @@ func _exercise_records(journey:RefCounted)->void:
 			if not check(change!=null,"day %d can revise a saved jacket"%day):finish();return
 			await click_at(change.get_global_rect().get_center())
 			if not check(is_instance_valid(shared.press) and shared.press.step==1,"day %d opens the proof"%day):finish();return
+			if use_camera:
+				check(shared.press.cover_source=="photo" and shared.press.source_photo_id==photo_path.get_file() and shared.press.pending_photo!=null,"day %d restores the exposure before editing"%day)
 			await click_at(shared.press.picker._tiles[day].get_global_rect().get_center())
 			check(shared.press.cover_source=="print","day %d selects a public print"%day)
 			await shot("day-%d-proof"%day)
