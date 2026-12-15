@@ -75,7 +75,7 @@ func compare(day:int,first:String,other:String)->void:
     await key(KEY_M)
     await settle(.5)
     if not verify(j.current_id()==other and node("MapInspection")!=null,"M follows "+other):return
-    verify(node("Map_community_center").accessibility_description!="" and node("Map_chess_stall").accessibility_description=="","only the highlighted address is circled "+other)
+    verify(node("Map_community_center").accessibility_description=="" and node("Map_chess_stall").accessibility_description=="","no legacy marks follow the letter "+other)
     verify(node("MapLetterLead").text.contains("02"),"correct notebook leaf for "+other)
     var sources:Array=host.campaign._presentation_sources()
     var witness:String=host.campaign.map_letter_note()

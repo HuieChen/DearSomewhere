@@ -30,10 +30,8 @@ func run()->void:
     if "--claims-only" not in args:await _map_trial()
     print("HANDLING_WINDOW ",root.size," before=",baseline," simulated=1")
     print("TAG_HANDLING checks=%d failures=%d"%[checks,errors.size()])
-    host.sound.shutdown()
-    host.queue_free()
-    await process_frame
-    quit(int(not errors.is_empty()))
+    if errors.is_empty():root.propagate_notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+    else:quit(1)
 
 func _mouse(at:Vector2,down:bool,button:=MOUSE_BUTTON_LEFT)->void:
     var event:=InputEventMouseButton.new()
@@ -182,8 +180,7 @@ func _map_trial()->void:
     await _hold(a,b)
     _check_grip(b)
     await shot("preview-wrong-shop")
-    var trace:=node("WorkingMail").get("trial") as Line2D if not baseline else null
-    if not baseline:verify(is_instance_valid(trace) and trace.visible,"possible destination is readable even for wrong guess")
+    if not baseline:verify(node("WorkingMail").hovered==node("Map_bookstore") and root.find_child("PencilTrial",true,false)==null,"the name identifies the drop target without an arc")
     verify(old==FileAccess.get_file_as_bytes(j.path),"preview alone leaves no guess")
     if baseline:
         await _mouse(b,false)
@@ -241,9 +238,9 @@ func _map_trial()->void:
     await slide_on_desk(_mid("MapEnvelope1"),_mid("Pet_BookCat"))
     await settle(.4)
     verify(host.campaign.current_hunch()=="bookstore" and host.view=="post_office_room","no teleport or auto-correction")
-    await click("MapHunch")
+    await click("MapEnvelope1")
     await key(KEY_ESCAPE)
-    if not verify(node("MapEnvelope1")!=null and not host.modal.get_meta("pinning_hunch",false),"cancel only the pending pencil stroke"):return
+    if not verify(node("MapEnvelope1")!=null and node("WorkingMail").lifted==null,"cancel only the held envelope"):return
     await _hold(_mid("MapEnvelope1"),_mid("Map_lookout"))
     _check_grip(_mid("Map_lookout"))
     await shot("preview-lookout")
@@ -253,7 +250,7 @@ func _map_trial()->void:
     await _motion(sign,sign-_mid("Map_lookout"))
     await settle(.18)
     _check_grip(sign)
-    verify(node("WorkingMail").get("hovered")==node("Map_lookout"),"crossing onto the name preserves the same pencil stroke")
+    verify(node("WorkingMail").get("hovered")==node("Map_lookout"),"crossing onto the name preserves the same destination")
     await shot("preview-name")
     await _mouse(sign,false)
     await settle(.5)

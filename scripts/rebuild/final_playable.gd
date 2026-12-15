@@ -3026,11 +3026,6 @@ func _nearest_landmark()->String:
 		if d<distance:distance=d;nearest=id
 	return nearest
 
-func _hunch_caption(selecting:bool)->String:
-	if campaign.current_hunch().is_empty():
-		return _tr("画圈或点选","Draw or tap") if selecting else _tr("圈个地方","Circle a place")
-	return _tr("移圈或擦掉","Move / erase") if selecting else _tr("改动标记","Edit circle")
-
 func _map(return_to_paper:Callable=Callable(),from_bag:=true,restore_source:String="",replacing:=false,spread:int=-1) -> void:
 	if busy:return
 	var root:=_overlay(not replacing)
@@ -3076,29 +3071,19 @@ func _map(return_to_paper:Callable=Callable(),from_bag:=true,restore_source:Stri
 		map_letter=campaign.place_carried_exterior(root,held_id,Rect2(72,308,325,184))
 	if not field_notes.is_empty():bounds.position.y=39
 	UI.place(map,root,bounds)
-	var hunch_button:Button
 	if investigating:
-		var pin_rect:=Rect2(46,704,386,62)
 		if can_spread:
-			pin_rect=Rect2(242,704,190,62)
-			var toggle:=UI.tool_action(root,_tr("单封比对","Trace one") if sorting else _tr("摊开信","Spread mail"),Rect2(46,704,184,62),
+			var toggle:=UI.tool_action(root,_tr("看这封","View letter") if sorting else _tr("摊开信","Spread mail"),Rect2(147,704,184,62),
 				_map.bind(return_to_paper,from_bag,"",true,0 if sorting else 1))
 			toggle.name="MapSpread"
 		elif campaign.can_excerpt():
-			pin_rect=Rect2(242,704,190,62)
-			var book:=UI.tool_action(root,campaign.book_caption(),Rect2(46,704,184,62),func():
+			var book:=UI.tool_action(root,campaign.book_caption(),Rect2(147,704,184,62),func():
 				var source:=root.get_node_or_null("MapSourcePaper/MapLetterLead") as Label
 				var before:=source.text if source!=null else ""
 				var resume:=func():
 					_map(return_to_paper,from_bag,before if campaign.current_excerpt()==excerpt else "")
 				preload("res://scripts/campaign/grandma_notebook.gd").show_book(self,resume,true))
 			book.name="BookFromMap"
-		hunch_button=UI.tool_action(root,_hunch_caption(false),pin_rect,func():
-			var selecting:bool=not root.get_meta("pinning_hunch",false)
-			root.set_meta("pinning_hunch",selecting)
-			var pin:=root.get_node("MapHunch") as Button
-			pin.text=_hunch_caption(selecting))
-		hunch_button.name="MapHunch"
 	var close:=UI.tool_close(root,Vector2(1484,30),_dismiss_modal.bind(true))
 	close.name="ClosePaperMap"
 	close.accessibility_name=_tr("收起地图","Fold the map")
@@ -3110,27 +3095,13 @@ func _map(return_to_paper:Callable=Callable(),from_bag:=true,restore_source:Stri
 		var destination:String=entry[0]
 		var area:Rect2=entry[1]
 		var button:=UI.button(map,"",Rect2(origin+area.position*scale_factor,area.size*scale_factor),func():
-			if root.get_meta("pinning_hunch",false):
-				# In pencil mode a second stroke over the same place rubs it out.
-				var next_mark:String="" if campaign.current_hunch()==destination else destination
-				if campaign.journey.current_id()!=held_id or not campaign.remember_map_guess(next_mark):return
-				map.mark_letter_destination(next_mark)
-				root.set_meta("pinning_hunch",false)
-				hunch_button.text=_hunch_caption(false)
-				if sorting:mail.refresh_pencil(next_mark)
-				sound.play("paper")
-				return
 			if sorting and not mail.before_travel(destination):return
 			_visit_map_destination(destination))
 		button.name="Map_"+destination
 		var names:Array=PaperMap.DESTINATION_NAMES[destination]
 		button.accessibility_name=_tr(names[0],names[1])
 		for state:String in ["normal","hover","pressed","focus"]:button.add_theme_stylebox_override(state,StyleBoxEmpty.new())
-	if campaign.active():
-		map.mark_letter_destination(campaign.current_hunch())
 	map.install_pet_regions()
-	if investigating:
-		preload("res://scripts/campaign/map_pencil.gd").new().install(map)
 	if sorting:
 		root.add_child(mail)
 		mail.configure(self,map,root,_map.bind(return_to_paper,from_bag,"",true,1))

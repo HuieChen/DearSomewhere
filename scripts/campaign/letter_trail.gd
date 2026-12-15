@@ -1,6 +1,5 @@
 extends Control
 ## A held letter previews a place and can take Anne there.
-## Only the player's pencil writes a guess.
 const Map = preload("res://scripts/rebuild/final_paper_map.gd")
 const UI = preload("res://scripts/ui/paper_ui.gd")
 const SOUNDS := {
@@ -143,9 +142,7 @@ func _input(event:InputEvent)->void:
         var chosen:=place
         var depart:bool=moving and not chosen.is_empty() and not host.busy and token==host.campaign.journey.token()
         _return_home(depart)
-        if depart:
-            get_parent().set_meta("pinning_hunch",false)
-            host._visit_map_destination(chosen)
+        if depart:host._visit_map_destination(chosen)
 
 func _notification(what:int)->void:
     if what==NOTIFICATION_WM_WINDOW_FOCUS_OUT and held:_return_home()

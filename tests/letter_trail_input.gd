@@ -79,12 +79,7 @@ func run()->void:
         verify(node("MapLetterLead")!=null,"keep the source text "+route)
         if id=="mayor":
             await shot("ready")
-            await click("MapHunch")
-            await click("Map_bookstore")
-            verify(c.current_hunch()=="bookstore" and root.find_child("LetterPencilMark",true,false)!=null,"only a deliberate pencil stroke appears")
-            await click("MapHunch")
-            await click("Map_bookstore")
-            _clean_map("erased by player")
+            verify(node("Map_bookstore").accessibility_description=="","no mark in the spoken description")
         if id in ["cici_forward","returned_mayor"]:await shot("ready-"+id)
         await pointer(start,"down")
         verify(trail.held,"pick up "+route)
@@ -137,6 +132,7 @@ func run()->void:
 
 func _clean_map(where:String)->void:
     verify(is_instance_valid(host.modal) and host.modal.name=="MapInspection" and node("ComparePrints")==null and node("StampBook")==null and node("RoundImprints")==null,"no extra map tools "+where)
+    verify(node("MapHunch")==null and node("RoutePencil")==null and not host.modal.has_meta("pinning_hunch"),"no circle tool "+where)
     verify(root.find_child("LetterPencilMark",true,false)==null and not node("Map_bookstore").get_parent().has_signal("draw_route_ink"),"no automatic ink "+where)
 
 func _check_history()->void:
