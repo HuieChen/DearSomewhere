@@ -54,12 +54,28 @@ func _motion(at:Vector2,delta:Vector2=Vector2.ZERO)->void:
     Input.parse_input_event(event)
     await process_frame
 
-func _hold(a:Vector2,b:Vector2)->void:
+func _hold(a:Vector2,b:Vector2,sample:=false)->void:
     await _motion(a)
     await _mouse(a,true)
     var delta:=(b-a)/7
-    for tick in 7:await _motion(a+delta*(tick+1),delta)
+    var frames:Array[Image]=[]
+    var scales:=PackedFloat32Array()
+    var smooth:=true
+    for tick in 7:
+        await _motion(a+delta*(tick+1),delta)
+        if sample and DisplayServer.get_name()!="headless":
+            await RenderingServer.frame_post_draw
+            var grip:=node("HeldPost")
+            if grip:
+                var scale:float=grip.get_child(0).scale.x
+                if scale<.519 or (not scales.is_empty() and scale>scales[-1]):smooth=false
+                scales.append(scale)
+                frames.append(root.get_texture().get_image())
     await settle(.19)
+    if not frames.is_empty():
+        print("PICKUP_SCALE ",scales)
+        verify(smooth and is_equal_approx(node("HeldPost").get_child(0).scale.x,.52),"picked letter settles without scale reversal")
+        for i in frames.size():frames[i].save_png(evidence+"letter-lift-%02d.png"%i)
 
 func _check_grip(point:Vector2)->void:
     if baseline:return
@@ -127,9 +143,19 @@ func _trial(id:String)->void:
     if not baseline:
         await _edge_and_blur(node(target),id)
         verify(desk.chosen==null and j.token()==id+":1",id+" - interruption leaves the receipt editable")
-    await _hold(start,neutral)
+    await _hold(start,neutral,id=="theo" and not baseline)
     _check_grip(neutral)
     await _mouse(neutral,false)
+    if not baseline:
+        var stock:=node(target).get_node("Face") as Control
+        var previous:=stock.modulate.a
+        var resting:=true
+        var until:=Time.get_ticks_msec()+450
+        while previous<1.0 and Time.get_ticks_msec()<until:
+            await process_frame
+            if stock.modulate.a<previous:resting=false
+            previous=stock.modulate.a
+        verify(resting and is_equal_approx(previous,1.0),"return settles to one opaque original")
     await settle(.25)
     _rests(node(target),"cancel off bag")
     await click(target)

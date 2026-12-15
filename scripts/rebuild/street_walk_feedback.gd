@@ -4,6 +4,7 @@ var target:=Vector2.ZERO
 var active:=false
 var alpha:=0.0
 var age:=0.0
+var _fade:=0.0
 var holding_ground:=false
 var last_pointer:=Vector2.ZERO
 const STEER_THRESHOLD:=8.0
@@ -73,10 +74,12 @@ func _steer(at:Vector2)->void:
 	_show_target(road.courier.target,not active)
 
 func _show_target(at:Vector2,pulse:=true)->void:
+	var fresh:=not active or target.distance_to(at)>STEER_THRESHOLD
 	target=at
 	position=target-size*.5
-	if pulse:age=0.0
+	if pulse and fresh:age=0.0
 	active=true
+	_fade=0.0
 	alpha=1.0
 	queue_redraw()
 
@@ -93,13 +96,14 @@ func _process(delta:float)->void:
 	else:
 		active=false
 		if alpha<=0:return
-		alpha=move_toward(alpha,0.0,delta*8.0)
+		_fade=minf(1.0,_fade+delta/.125)
+		alpha=1.0-smoothstep(0.0,1.0,_fade)
 	queue_redraw()
 
 func _draw()->void:
 	if alpha<=0:return
 	var center:=size*.5
-	var radius:=11.0+8.0*exp(-age*9.0)
+	var radius:=11.0+8.0*exp(-age*9.0)-3.0*(1.0-alpha)
 	var ink:=Color(.35,.25,.18,alpha*.84)
 	var light:=Color(1.0,.94,.79,alpha*.83)
 	for side in [-1,1]:

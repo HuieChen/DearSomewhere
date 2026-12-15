@@ -139,6 +139,59 @@ func swipe(view:Control,points:Array) -> void:
 		root.push_input(event,true)
 		await process_frame
 
+func turner_pointer(view:Control,p:Vector2,kind:String)->void:
+	var event:InputEventMouse
+	if kind=="hover":
+		event=InputEventMouseMotion.new()
+	else:
+		var b:=InputEventMouseButton.new()
+		b.button_index=MOUSE_BUTTON_LEFT
+		b.pressed=kind=="down"
+		b.button_mask=MOUSE_BUTTON_MASK_LEFT if b.pressed else 0
+		event=b
+	event.position=view.container.get_global_transform_with_canvas()*view.viewport.get_final_transform()*p
+	event.global_position=event.position
+	root.push_input(event,true)
+
+func towel_grip(view:Control,day:int,food:RigidBody2D)->void:
+	var pan=view.kitchen.pan_closeup
+	var rest:Transform2D=pan._rest_pose(0.0)
+	var grip_x:float=[0.,207.,0.,142.,49.,222.][day]
+	var grip:Vector2=pan.PARK+pan.Turner.metal_point(Vector2(grip_x,0),pan._neck(),pan.PARK_ANGLE,
+		pan.REST_PITCH,pan.REST_ROLL,pan.CAMERA_ELEVATION,pan.TOOL_SCALE)
+	var dry:float=food.get_meta("thermal").get("stir_work",0.)
+	verify(is_equal_approx(rest.y.length(),pan.TOOL_SCALE),"the blade keeps its working width on the towel")
+	var upper:Rect2=pan.get_node("SwapView").get_rect()
+	var lower:Rect2=pan.get_node("SeasonFromPan").get_rect()
+	var tip:Vector2=pan.PARK+pan.Turner.metal_point(Vector2(230,0),pan._neck(),pan.PARK_ANGLE,
+		pan.REST_PITCH,pan.REST_ROLL,pan.CAMERA_ELEVATION,pan.TOOL_SCALE)
+	verify(tip.y+18<lower.position.y and tip.x>20,"grip has space above the seasoning controls")
+	for step in range(1,11):
+		var t:=step/10.0
+		var raised:Vector2=pan.PARK+pan.Turner.metal_point(Vector2(230,0),pan._neck(),pan.PARK_ANGLE-pan.HOVER_YAW*t,
+			pan.REST_PITCH+pan.HOVER_PITCH*t,pan.REST_ROLL+pan.HOVER_ROLL*t,pan.CAMERA_ELEVATION,pan.TOOL_SCALE)
+		verify(absf(raised.x-tip.x)<1.0,"hover keeps the grip centered at "+str(step))
+	for corner in [Vector2(-40,31.5),Vector2(-40,-31.5)]:
+		var at:Vector2=pan._rest_pose(pan.HOVER_HEIGHT)*corner
+		verify(at.y>upper.end.y+6 and at.x>8,"hover clears the upper button and crop")
+	turner_pointer(view,grip+Vector2(96,0),"hover")
+	await process_frame
+	verify(not pan._hovered,"empty cloth stays quiet")
+	turner_pointer(view,grip,"hover")
+	await create_timer(.10).timeout
+	verify(pan._hovered and pan._hover_height>0,"metal responds at the selected grip")
+	if day==1:await snap("towel-hover")
+	turner_pointer(view,grip,"down")
+	await create_timer(.16).timeout
+	verify(pan._lifting and pan._painted_head.distance_to(pan.PARK)<32,"raised grip keeps the blade on the cloth")
+	if day==1:await snap("towel-lift")
+	if day%2==1:await put_down_knife(view,grip)
+	else:key(KEY_ESCAPE)
+	turner_pointer(view,grip,"up")
+	await create_timer(.30).timeout
+	verify(pan.visible and not view.kitchen.modal.visible and not pan._lifting and pan._painted_head.distance_to(pan.PARK)<1,"cancel puts only the utensil away")
+	verify(float(food.get_meta("thermal").get("stir_work",0.))==dry,"canceled grip does not stir")
+
 func board_swipe(view:Control,points:Array) -> void:
 	# Real pointer motion reaches the start before the button goes down.
 	# Keep this scoped to the knife regression; other tools own their gestures.
@@ -535,6 +588,8 @@ func visit(day:int,place:String,minute:int)->void:
 	if not await wait_stage(flow,"pan"):return
 	await create_timer(1.25).timeout
 	await snap("pan")
+	if OS.get_environment("SHOP_QA_TOWEL")=="1":
+		await towel_grip(view,day,batch[0])
 	for part in batch:
 		verify(is_instance_valid(part) and part.get_meta("enrolled",false) and w.pan.contains_food(part),"same body in pan "+id)
 		verify(game.session.dish.filter(func(d):return d.get("physics_id")==part.get_instance_id()).size()==1,"unique registration")

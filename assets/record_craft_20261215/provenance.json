@@ -105,6 +105,97 @@
         "sha256": "bf6707a4a7809c841b177573196951c270a3d3635c338671006de60669d173ad",
         "api": "https://collectionapi.metmuseum.org/public/collection/v1/objects/56897",
         "path": "met_56897.jpg"
+      },
+      {
+        "objectID": 436535,
+        "title": "Wheat Field with Cypresses",
+        "artistDisplayName": "Vincent van Gogh",
+        "objectDate": "1889",
+        "objectURL": "https://www.metmuseum.org/art/collection/search/436535",
+        "isPublicDomain": true,
+        "primaryImageSmall": "https://images.metmuseum.org/CRDImages/ep/web-large/DP-42549-001.jpg",
+        "medium": "Oil on canvas",
+        "sha256": "af0e3486621c210b54932d055294051b5601aa3362af4b84ab97e2831f8163bc",
+        "path": "met_436535.jpg",
+        "api": "https://collectionapi.metmuseum.org/public/collection/v1/objects/436535"
+      },
+      {
+        "objectID": 437881,
+        "title": "Young Woman with a Water Pitcher",
+        "artistDisplayName": "Johannes Vermeer",
+        "objectDate": "ca. 1662",
+        "objectURL": "https://www.metmuseum.org/art/collection/search/437881",
+        "isPublicDomain": true,
+        "primaryImageSmall": "https://images.metmuseum.org/CRDImages/ep/web-large/DP353257.jpg",
+        "medium": "Oil on canvas",
+        "sha256": "13120aa067755f1f50d2b900417807ef9da3f8b2b63a1bbea428fe3f2d8d00a9",
+        "path": "met_437881.jpg",
+        "api": "https://collectionapi.metmuseum.org/public/collection/v1/objects/437881"
+      },
+      {
+        "objectID": 436819,
+        "title": "Mäda Primavesi (1903–2000)",
+        "artistDisplayName": "Gustav Klimt",
+        "objectDate": "1912–13",
+        "objectURL": "https://www.metmuseum.org/art/collection/search/436819",
+        "isPublicDomain": true,
+        "primaryImageSmall": "https://images.metmuseum.org/CRDImages/ep/web-large/DP243354.jpg",
+        "medium": "Oil on canvas",
+        "sha256": "40bdd22fda58a7cd5195c3b26cd3954db2104f6025ebcce01239179639589ff0",
+        "path": "met_436819.jpg",
+        "api": "https://collectionapi.metmuseum.org/public/collection/v1/objects/436819"
+      },
+      {
+        "objectID": 436575,
+        "title": "View of Toledo",
+        "artistDisplayName": "El Greco (Domenikos Theotokopoulos)",
+        "objectDate": "ca. 1599–1600",
+        "objectURL": "https://www.metmuseum.org/art/collection/search/436575",
+        "isPublicDomain": true,
+        "primaryImageSmall": "https://images.metmuseum.org/CRDImages/ep/web-large/DP349564.jpg",
+        "medium": "Oil on canvas",
+        "sha256": "5f30ee908910e71a789447fa8b0c3eda0070602d9ddd1daa1145554d617deaef",
+        "path": "met_436575.jpg",
+        "api": "https://collectionapi.metmuseum.org/public/collection/v1/objects/436575"
+      },
+      {
+        "objectID": 437853,
+        "title": "Venice, from the Porch of Madonna della Salute",
+        "artistDisplayName": "Joseph Mallord William Turner",
+        "objectDate": "ca. 1835",
+        "objectURL": "https://www.metmuseum.org/art/collection/search/437853",
+        "isPublicDomain": true,
+        "primaryImageSmall": "https://images.metmuseum.org/CRDImages/ep/web-large/DP169568.jpg",
+        "medium": "Oil on canvas",
+        "sha256": "6f1c4b129cc7302098a4bfc3c835e5b932c3b0fa8566544bdb54a694ab4c7656",
+        "path": "met_437853.jpg",
+        "api": "https://collectionapi.metmuseum.org/public/collection/v1/objects/437853"
+      },
+      {
+        "objectID": 437654,
+        "title": "Circus Sideshow (Parade de cirque)",
+        "artistDisplayName": "Georges Seurat",
+        "objectDate": "1887–88",
+        "objectURL": "https://www.metmuseum.org/art/collection/search/437654",
+        "isPublicDomain": true,
+        "primaryImageSmall": "https://images.metmuseum.org/CRDImages/ep/web-large/DP375450_cropped.jpg",
+        "medium": "Oil on canvas",
+        "sha256": "66cfa744803eca9129f6d0c03de831e68f5ff401207e92aad04d272486782d02",
+        "path": "met_437654.jpg",
+        "api": "https://collectionapi.metmuseum.org/public/collection/v1/objects/437654"
+      },
+      {
+        "objectID": 436947,
+        "title": "Boating",
+        "artistDisplayName": "Edouard Manet",
+        "objectDate": "1874",
+        "objectURL": "https://www.metmuseum.org/art/collection/search/436947",
+        "isPublicDomain": true,
+        "primaryImageSmall": "https://images.metmuseum.org/CRDImages/ep/web-large/DP-25466-001.jpg",
+        "medium": "Oil on canvas",
+        "sha256": "eb3ef8e65748596a08b28ae89c4ef778c38293c0e9b27d6ba72193129c067dd5",
+        "path": "met_436947.jpg",
+        "api": "https://collectionapi.metmuseum.org/public/collection/v1/objects/436947"
       }
     ]
   },
@@ -123,5 +214,147 @@
       "tool": "Built-in ImageGen",
       "reference": "assets/authoring/coastal_shop_interiors_20261206/record_store.webp"
     }
-  ]
+  ],
+  "chicago": {
+    "source": "Art Institute of Chicago",
+    "url": "https://www.artic.edu/open-access/open-access-images",
+    "api": "https://api.artic.edu/api/v1/artworks/",
+    "license": "Public domain images (CC0)",
+    "files": [
+      {
+        "id": 8987,
+        "title": "Painting with Green Center",
+        "date_display": "1913",
+        "is_public_domain": true,
+        "artist_title": "Vasily Kandinsky",
+        "image_id": "c68f33ec-feb1-5277-334b-b71ac15ae394",
+        "objectURL": "https://www.artic.edu/artworks/8987",
+        "download": "https://www.artic.edu/iiif/2/c68f33ec-feb1-5277-334b-b71ac15ae394/full/843,/0/default.jpg",
+        "path": "aic_8987.jpg",
+        "sha256": "a7b0c71a45ee1365aacc0798fc6326bb1f081c5ca50c7df9a13cf5061899b00b",
+        "selection_id": -8987
+      },
+      {
+        "id": 129849,
+        "title": "Houses at Murnau",
+        "date_display": "1909",
+        "is_public_domain": true,
+        "artist_title": "Vasily Kandinsky",
+        "image_id": "3f732b69-0ae7-7d1e-ad53-e20b0cc2de72",
+        "objectURL": "https://www.artic.edu/artworks/129849",
+        "download": "https://www.artic.edu/iiif/2/3f732b69-0ae7-7d1e-ad53-e20b0cc2de72/full/843,/0/default.jpg",
+        "path": "aic_129849.jpg",
+        "sha256": "cbc697676fc5766ebffe5d3f999812d00c31d48d1a67dfc00def28b4bef419c6",
+        "selection_id": -129849
+      },
+      {
+        "id": 8991,
+        "title": "Improvisation No. 30 (Cannons)",
+        "date_display": "1913",
+        "is_public_domain": true,
+        "artist_title": "Vasily Kandinsky",
+        "image_id": "b5bc6b66-9e6e-fe57-dcec-fc49e820e904",
+        "objectURL": "https://www.artic.edu/artworks/8991",
+        "download": "https://www.artic.edu/iiif/2/b5bc6b66-9e6e-fe57-dcec-fc49e820e904/full/843,/0/default.jpg",
+        "path": "aic_8991.jpg",
+        "sha256": "d426aa505a1d71d7dd89d9c5320b77dddef0019795b5d0cabdfd7dc0943c9245",
+        "selection_id": -8991
+      },
+      {
+        "id": 8980,
+        "title": "Landscape with Two Poplars",
+        "date_display": "1912",
+        "is_public_domain": true,
+        "artist_title": "Vasily Kandinsky",
+        "image_id": "9694ca0c-c4c4-e48d-566f-4d248990cff4",
+        "objectURL": "https://www.artic.edu/artworks/8980",
+        "download": "https://www.artic.edu/iiif/2/9694ca0c-c4c4-e48d-566f-4d248990cff4/full/843,/0/default.jpg",
+        "path": "aic_8980.jpg",
+        "sha256": "da07132c7b2dcaf6c5773a172a56643fad862c1f2ea20cdd69b380d7f79cb151",
+        "selection_id": -8980
+      },
+      {
+        "id": 8983,
+        "title": "Painting with Troika",
+        "date_display": "January 18, 1911",
+        "is_public_domain": true,
+        "artist_title": "Vasily Kandinsky",
+        "image_id": "a45e5f55-d02b-ce98-8bab-3af549684f58",
+        "objectURL": "https://www.artic.edu/artworks/8983",
+        "download": "https://www.artic.edu/iiif/2/a45e5f55-d02b-ce98-8bab-3af549684f58/full/843,/0/default.jpg",
+        "path": "aic_8983.jpg",
+        "sha256": "e5290f1e1779058963758001f922bf5e0268787e11728de5bd6f7559339c42fc",
+        "selection_id": -8983
+      },
+      {
+        "id": 150806,
+        "title": "Untitled",
+        "date_display": "September 1, 1916",
+        "is_public_domain": true,
+        "artist_title": "Vasily Kandinsky",
+        "image_id": "49386c47-95b8-f868-e849-5dd583e2026a",
+        "objectURL": "https://www.artic.edu/artworks/150806",
+        "download": "https://www.artic.edu/iiif/2/49386c47-95b8-f868-e849-5dd583e2026a/full/843,/0/default.jpg",
+        "path": "aic_150806.jpg",
+        "sha256": "e7cecee616f6d85488820d473caf27f7f2acabc8399ab0f2951d768b30d5a956",
+        "selection_id": -150806
+      }
+    ]
+  },
+  "contemporary": {
+    "source": "Wikimedia Commons",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "files": [
+      {
+        "url": "https://commons.wikimedia.org/wiki/File%3AThe_One_-_abstract_watercolor_on_paper_-_artist_Fons_Heijnsbroek.jpg",
+        "image": "https://upload.wikimedia.org/wikipedia/commons/thumb/c/c4/The_One_-_abstract_watercolor_on_paper_-_artist_Fons_Heijnsbroek.jpg/960px-The_One_-_abstract_watercolor_on_paper_-_artist_Fons_Heijnsbroek.jpg",
+        "license": "CC0",
+        "sha256": "56db4904ed5d094b4c225e52d9b81038a1298f6bb679ff90baf5a3ae966ebbba",
+        "title": "The One Walking",
+        "author": "Fons Heijnsbroek",
+        "year": 2012,
+        "path": "heijnsbroek_0.jpg"
+      },
+      {
+        "url": "https://commons.wikimedia.org/wiki/File%3A%27Abstract_sky%27%2C_1993_-_small_acrylic_painting_by_Dutch_artist_Fons_Heijnsbroek%3B_free_download_abstract_art_image%2C_CCO.jpg",
+        "image": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/e5/%27Abstract_sky%27%2C_1993_-_small_acrylic_painting_by_Dutch_artist_Fons_Heijnsbroek%3B_free_download_abstract_art_image%2C_CCO.jpg/960px-%27Abstract_sky%27%2C_1993_-_small_acrylic_painting_by_Dutch_artist_Fons_Heijnsbroek%3B_free_download_abstract_art_image%2C_CCO.jpg",
+        "license": "CC0",
+        "sha256": "14e902ec0a193f6318af0477a106aa02c5ac3678dbf93515613c342ad1907dd4",
+        "title": "Abstract Sky",
+        "author": "Fons Heijnsbroek",
+        "year": 1993,
+        "path": "heijnsbroek_1.jpg"
+      },
+      {
+        "url": "https://commons.wikimedia.org/wiki/File%3A%27Beauty_%26_Truth_12._%28on_Fr._von_Schiller%29%27_-_gouache_painting_on_paper_-_abstract_expressionism_art%2C_made_in_2007_by_Dutch_painter_artist_Fons_Heijnsbroek.jpg",
+        "image": "https://upload.wikimedia.org/wikipedia/commons/thumb/7/75/%27Beauty_%26_Truth_12._%28on_Fr._von_Schiller%29%27_-_gouache_painting_on_paper_-_abstract_expressionism_art%2C_made_in_2007_by_Dutch_painter_artist_Fons_Heijnsbroek.jpg/960px-%27Beauty_%26_Truth_12._%28on_Fr._von_Schiller%29%27_-_gouache_painting_on_paper_-_abstract_expressionism_art%2C_made_in_2007_by_Dutch_painter_artist_Fons_Heijnsbroek.jpg",
+        "license": "CC0",
+        "sha256": "871b52b91f5351033810313f260b1da9cdd188ba4a1eb48cb3962ff517a30157",
+        "title": "Beauty & Truth 12",
+        "author": "Fons Heijnsbroek",
+        "year": 2007,
+        "path": "heijnsbroek_2.jpg"
+      },
+      {
+        "url": "https://commons.wikimedia.org/wiki/File%3A%27Something_Else%27_large_abstract_painting_on_canvas%2C_created_together_by_artists_Ben_Vollers_%26_Fons_Heijnsbroek_in_2008%3B_modern_wall_art_painting_-_free_download_art_image_CC0%2C_high_resolutions_TIFF.jpg",
+        "image": "https://upload.wikimedia.org/wikipedia/commons/thumb/6/6c/%27Something_Else%27_large_abstract_painting_on_canvas%2C_created_together_by_artists_Ben_Vollers_%26_Fons_Heijnsbroek_in_2008%3B_modern_wall_art_painting_-_free_download_art_image_CC0%2C_high_resolutions_TIFF.jpg/960px-%27Something_Else%27_large_abstract_painting_on_canvas%2C_created_together_by_artists_Ben_Vollers_%26_Fons_Heijnsbroek_in_2008%3B_modern_wall_art_painting_-_free_download_art_image_CC0%2C_high_resolutions_TIFF.jpg",
+        "license": "CC0",
+        "sha256": "3540e9ae568ee5f5c8331f2dc69be13337892a3b048ca9635c024068a1687d0e",
+        "title": "Something Else",
+        "author": "Ben Vollers & Fons Heijnsbroek",
+        "year": 2008,
+        "path": "heijnsbroek_3.jpg"
+      },
+      {
+        "url": "https://commons.wikimedia.org/wiki/File%3AAbstract_modern_painting_art_in_strong_contrasting_color_shapes_in_reds_and_broken_white_-_on_canvas_and_oil_paint_-_title%2C_%27no._5.089%27_-_painted_in_1999_by_artist_Fons_Heijnsbroek_-_free_download_art_image_in_high_resolution.jpg",
+        "image": "https://upload.wikimedia.org/wikipedia/commons/thumb/c/c2/Abstract_modern_painting_art_in_strong_contrasting_color_shapes_in_reds_and_broken_white_-_on_canvas_and_oil_paint_-_title%2C_%27no._5.089%27_-_painted_in_1999_by_artist_Fons_Heijnsbroek_-_free_download_art_image_in_high_resolution.jpg/960px-Abstract_modern_painting_art_in_strong_contrasting_color_shapes_in_reds_and_broken_white_-_on_canvas_and_oil_paint_-_title%2C_%27no._5.089%27_-_painted_in_1999_by_artist_Fons_Heijnsbroek_-_free_download_art_image_in_high_resolution.jpg",
+        "license": "CC0",
+        "sha256": "430f507ec84f17e91590c425edd7d19514890391d82e44ab338a21c8368a42d5",
+        "title": "No. 5.089",
+        "author": "Fons Heijnsbroek",
+        "year": 1999,
+        "path": "heijnsbroek_4.jpg"
+      }
+    ]
+  }
 }

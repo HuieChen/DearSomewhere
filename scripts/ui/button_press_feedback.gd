@@ -26,8 +26,9 @@ func _press()->void:
 	_rest_ink=_button.self_modulate if _motion==null else _rest_ink
 	# A press and release may both arrive before the next rendered frame.
 	# Leave a visible contact even then, without scaling the label or hitbox.
-	_button.self_modulate=_rest_ink*Color(.94,.95,.92)
-	_animate(_rest_ink*Color(.90,.92,.88),.055)
+	var contact:=_rest_ink*Color(.90,.92,.88)
+	_button.self_modulate=_button.self_modulate.lerp(contact,.45)
+	_animate(contact,.055)
 
 func _release()->void:
 	if not _pressing:return

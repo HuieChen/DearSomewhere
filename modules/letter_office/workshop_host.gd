@@ -50,6 +50,7 @@ func open(kind: String, locale: String, day: int, round_complete := false, postm
 		desk.day = day
 		if is_instance_valid(get_parent()):
 			desk.sound_feedback=get_parent().get("sound")
+			if get_parent().has_method("_recording_directory"):desk.model.recording_directory=get_parent()._recording_directory()
 			if get_parent().has_method("_photo_directory"):desk.photo_directory=get_parent()._photo_directory()
 		desk.set_meta("round_complete",round_complete)
 		room_view.add_child(desk)
