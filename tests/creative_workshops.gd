@@ -527,7 +527,7 @@ func _exercise_records(journey:RefCounted)->void:
 	await drag_at(press.source_rect().get_center(),press.target_rect().get_center())
 	await wait_for(1.45)
 	if not check(press.step==4,"move the label to the centre"):finish();return
-	await drag_hold(Vector2(813,513),Vector2(813,660),.8)
+	await drag_hold(press.lever_knob(),press.lever_knob()+Vector2(0,147),.8)
 	await wait_for(4.8)
 	if not check(press.step==5,"the press responds to the red handle"):finish();return
 	for stage in range(5,11):
@@ -538,6 +538,7 @@ func _exercise_records(journey:RefCounted)->void:
 	check(journey.state.heirloom.origins.Make=={"day":3,"source":"pressed_record"},"Make records the pressed disc on shelving")
 	if check(records.size()==1,"one record persists on the shelf"):
 		check(AudioStreamWAV.load_from_file(records[0].final_audio_path)!=null and FileAccess.file_exists(records[0].cover_path),"saved master and sleeve can be replayed")
+	await wait_for(.55)
 	await shot("05-record-shelf")
 	await press.advance()
 	studio.open_shelf()
@@ -556,6 +557,33 @@ func _exercise_records(journey:RefCounted)->void:
 	check(not is_instance_valid(studio.drawer) and studio.mixer.visible and is_instance_valid(host.modal),"close returns from the shelf to the sound desk")
 	await click_at(host.modal.exit_button.get_global_rect().get_center())
 	check(host.view=="record_store" and not is_instance_valid(host.modal),"returns to the record shop")
+	if records_only:
+		for day:int in [1,2,4,5]:
+			journey.state.day=day
+			host.core.state.minute=13*60
+			journey.state.minute=13*60
+			host._shop_room("record_store")
+			await wait_for(.48)
+			var player=host.stage.find_child("RecordWorktable",true,false)
+			if not check(player!=null,"day %d turntable is present"%day):finish();return
+			await click_at(player.get_global_rect().get_center())
+			if not check(is_instance_valid(host.modal) and host.modal.name=="CreativeWorkshop","day %d opens the workshop"%day):finish();return
+			var shared=host.modal.desk
+			check(shared.day==day and shared.model.clips.size()==2,"day %d restores both tapes"%day)
+			shared.open_shelf()
+			await wait_for(.22)
+			var change=shared.drawer.find_child("ReviseSleeve",true,false)
+			if not check(change!=null,"day %d can revise a saved jacket"%day):finish();return
+			await click_at(change.get_global_rect().get_center())
+			if not check(is_instance_valid(shared.press) and shared.press.step==1,"day %d opens the proof"%day):finish();return
+			await click_at(shared.press.picker._tiles[day].get_global_rect().get_center())
+			check(shared.press.cover_source=="print","day %d selects a public print"%day)
+			await shot("day-%d-proof"%day)
+			await click_at(host.modal.exit_button.get_global_rect().get_center())
+			check(is_instance_valid(shared.drawer) and shared.library.list_records().size()==1,"day %d cancels to shelf without another record"%day)
+			await click_at(host.modal.exit_button.get_global_rect().get_center())
+			await click_at(host.modal.exit_button.get_global_rect().get_center())
+			check(host.view=="record_store" and not is_instance_valid(host.modal),"day %d returns to shop"%day)
 	finish()
 
 

@@ -2,6 +2,10 @@ extends Control
 const Arrangement=preload("res://scripts/town_sound/studio/Arrangement.gd")
 
 signal edit_started
+signal tape_chosen(index:int)
+var _moved:=false
+var active_track:=0
+var _snap_x:=-1.0
 signal selected_changed(index: int)
 signal edited
 signal seek_requested(seconds: float)
@@ -21,7 +25,7 @@ var pixels_per_second := 30.0
 var view_seconds := 60.0
 var hovered_clip := -1
 var locale:="zh"
-const COLORS := [Color("ddd2af"), Color("d8bd9f"), Color("ead4b8"), Color("ccb7af")]
+const COLORS := [Color("edbeac"), Color("c3c6d6"), Color("e6cca0"), Color("d7b7ca")]
 
 func _ready() -> void:
 	custom_minimum_size = Vector2(700, 290)
@@ -39,28 +43,30 @@ func _draw() -> void:
 		return
 	for second in range(0, int(view_seconds)+1, 2 if view_seconds<=24 else 5):
 		var x := float(second) / view_seconds * size.x
-		draw_line(Vector2(x, 24), Vector2(x, 302), Color("d5d2c5"))
+		draw_line(Vector2(x, 24), Vector2(x, 302), Color("775760",.35))
 		draw_string(get_theme_default_font(), Vector2(minf(x+2,size.x-27), 17), str(second), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color("5b665d"))
 	for track in 4:
 		var strip:=Rect2(0,32+track*66,size.x,62)
 		draw_rect(Rect2(strip.position+Vector2(1,3),strip.size),Color(0.18,0.11,0.09,.16))
-		draw_rect(strip,Color("efe3c9"))
+		draw_rect(strip,Color("fff5df") if track==active_track else Color("f2e1d5"))
 		draw_texture_rect(preload("res://scripts/ui/paper_fibre.gd").MASK,strip,false,Color(1,1,1,.12))
 		draw_string(get_theme_default_font(),Vector2(-23,70+track*66),str(track+1),HORIZONTAL_ALIGNMENT_LEFT,24,19,Color("51483d"))
 	for i in arrangement.clips.size():
 		var clip := arrangement.clips[i]
 		var rect := clip_rect(clip)
+		if selected==i and _moved:
+			draw_rect(Rect2(rect.position+Vector2(3,5),rect.size),Color("5d405c",.20))
 		var color: Color = COLORS[int(clip.track)]
 		if arrangement.muted[int(clip.track)]:
 			color.a = 0.3
 		var paper:=StyleBoxFlat.new(); paper.bg_color=color; paper.set_corner_radius_all(5)
 		if i==hovered_clip or i==selected:
 			paper.set_border_width_all(2)
-			paper.border_color=Color("fff8e3") if i==hovered_clip else Color("526d61")
+			paper.border_color=Color("fff8e3") if i==hovered_clip else Color("65536a")
 		draw_style_box(paper,rect)
 		if i == selected:
-			draw_rect(Rect2(rect.position, Vector2(minf(12, rect.size.x / 3), rect.size.y)), Color("526d61"))
-			draw_rect(Rect2(rect.end.x - minf(12, rect.size.x / 3), rect.position.y, minf(12, rect.size.x / 3), rect.size.y), Color("526d61"))
+			draw_rect(Rect2(rect.position, Vector2(minf(12, rect.size.x / 3), rect.size.y)), Color("65536a"))
+			draw_rect(Rect2(rect.end.x - minf(12, rect.size.x / 3), rect.position.y, minf(12, rect.size.x / 3), rect.size.y), Color("65536a"))
 		var source := arrangement.load_pcm(clip.sample_id)
 		if not source.is_empty():
 			var key := str(clip.sample_id)
@@ -85,17 +91,23 @@ func _draw() -> void:
 				source_time = float(clip.source_start) + (fposmod(source_time, span) if clip.loop else source_time)
 				var height := float(peak_cache[key][clampi(int(source_time / duration * 300), 0, 299)]) / display_peak * 17
 				var center := rect.position + Vector2(pixel, 35)
-				draw_line(center - Vector2(0, maxf(1, height)), center + Vector2(0, maxf(1, height)), Color("506052"), 1)
-		if rect.size.x>=42.0:
-			draw_string(get_theme_default_font(), rect.position + Vector2(5, 17), clip_caption(clip), HORIZONTAL_ALIGNMENT_LEFT, rect.size.x - 10, 16, Color("273d31"))
+				draw_line(center - Vector2(0, maxf(1, height)), center + Vector2(0, maxf(1, height)), Color("56475d"), 1)
+		var inset:=15.0 if i==selected else 5.0
+		var available:=rect.size.x-2*inset
+		if available>=26:
+			var caption:=clip_caption(clip)
+			while not caption.is_empty() and get_theme_default_font().get_string_size(caption,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x>available:
+				caption=caption.left(caption.length()-1)
+			draw_string(get_theme_default_font(),rect.position+Vector2(inset,17),caption,HORIZONTAL_ALIGNMENT_LEFT,available,16,Color("3f3448"))
 	if range_begin >= 0 and range_end >= 0:
 		var begin := minf(range_begin, range_end)
 		var end := maxf(range_begin, range_end)
 		var region := Rect2(begin / view_seconds * size.x, 32 + range_track * 66, (end - begin) / view_seconds * size.x, 62)
 		draw_rect(region, Color(0.95, 0.67, 0.22, 0.32))
-		draw_rect(region, Color("526d61"), false, 2)
+		draw_rect(region, Color("65536a"), false, 2)
+	if _snap_x>=0:draw_line(Vector2(_snap_x,28),Vector2(_snap_x,299),Color("b9585a"),2)
 	var cursor := playhead / view_seconds * size.x
-	draw_line(Vector2(cursor, 22), Vector2(cursor, 302), Color("526d61"), 2)
+	draw_line(Vector2(cursor, 22), Vector2(cursor, 302), Color("65536a"), 2)
 
 func _get_drag_data(_at: Vector2) -> Variant:
 	return null
@@ -121,8 +133,13 @@ func _gui_input(event: InputEvent) -> void:
 				drag_mode = ""
 				return
 			if not drag_mode.is_empty():
-				if selected>=0: _apply_drag(event.position)
-				edited.emit()
+				if _moved and selected>=0:
+					_apply_drag(event.position)
+					tape_chosen.emit(int(arrangement.clips[selected].track))
+					if arrangement.clips[selected]!=original:edited.emit()
+				_snap_x=-1
+				_moved=false
+				queue_redraw()
 			drag_mode = ""
 			return
 		grab_focus()
@@ -146,10 +163,10 @@ func _gui_input(event: InputEvent) -> void:
 			if rect.has_point(down):
 				selected = i
 				original = arrangement.clips[i].duplicate(true)
-				edit_started.emit()
 				var handle := minf(12, rect.size.x / 3)
 				drag_mode = "left" if down.x - rect.position.x < handle else ("right" if rect.end.x - down.x < handle else "move")
 				break
+		tape_chosen.emit(clampi(int((down.y-32)/66),0,3))
 		selected_changed.emit(selected)
 		if selected < 0:
 			seek_requested.emit(clampf(down.x / size.x * view_seconds, 0, 60))
@@ -158,6 +175,10 @@ func _gui_input(event: InputEvent) -> void:
 		range_end = clampf(event.position.x / size.x * view_seconds, 0, 60)
 		queue_redraw()
 	elif event is InputEventMouseMotion and not drag_mode.is_empty() and selected >= 0:
+		if not _moved:
+			if down.distance_to(event.position)<5.0:return
+			_moved=true
+			edit_started.emit()
 		_apply_drag(event.position)
 	elif event is InputEventMouseMotion:
 		_clear_hover()
@@ -185,6 +206,19 @@ func _apply_drag(at:Vector2) -> void:
 	if drag_mode == "move":
 		clip.start = clampf(snappedf(float(original.start) + delta, 0.05), 0, 60 - float(clip.length))
 		clip.track = clampi(int((at.y - 32) / 66), 0, 3)
+		_snap_x=-1
+		var nearest:=8.0*view_seconds/size.x
+		var wanted:=float(clip.start)
+		for j in arrangement.clips.size():
+			if j==selected:continue
+			var other:=arrangement.clips[j]
+			for mark:float in [float(other.start),float(other.start)+float(other.length)]:
+				for candidate:float in [mark,mark-float(clip.length)]:
+					var distance:=absf(candidate-wanted)
+					if distance<nearest and candidate>=0 and candidate+float(clip.length)<=60:
+						nearest=distance
+						clip.start=candidate
+						_snap_x=mark*size.x/view_seconds
 	elif drag_mode == "right":
 		var maximum := 60.0 - float(clip.start)
 		if not clip.loop:
@@ -214,7 +248,8 @@ func cancel_drag()->void:
 	drag_mode=""
 	range_begin=-1
 	range_end=-1
-	edited.emit()
+	_moved=false
+	_snap_x=-1
 	queue_redraw()
 
 func _unhandled_key_input(event:InputEvent)->void:
