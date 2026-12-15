@@ -7,7 +7,7 @@ signal redraw
 const UI := preload("res://scripts/ui/paper_ui.gd")
 const Reconciliation := preload("res://scripts/campaign/postal_reconciliation.gd")
 const Props := preload("res://scripts/campaign/desk_props.gd")
-# Local pixels of the blue radio cut. The glass, pointer, and hit areas
+# Local pixels of the radio cut. The glass, pointer, and hit areas
 # share the same uniform transform as the painted cabinet.
 const ORIGIN := Vector2(286,179)
 const ZOOM := .6
