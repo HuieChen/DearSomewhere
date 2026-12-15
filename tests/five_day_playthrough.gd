@@ -609,6 +609,18 @@ func play_one_visit(language:String,quarrel_choice:String,check_map:bool,toured:
     var current:Dictionary=journey.current_step()
     if token in host.campaign.ROUND_POSTMARKS:
         verify(token not in host.campaign.round_postmarks(),"no souvenir before the signature "+token)
+    var signup:bool="--qa-star-signup" in OS.get_cmdline_user_args()
+    if token in ["cici_forward:2","solmere:1","dog_gift:0","dog_gift:1","dog_gift:4"]:
+        verify(journey.state.flags.get("mayor_reply","")==("ask" if signup else "decline"),"reply still present "+token)
+        if token=="cici_forward:2":
+            verify("南星" in current.turns[0].zh and "Star South" in current.turns[0].en,"Cici expects mail for the dog")
+        if token=="solmere:1":
+            verify(("报名" if signup else "活动") in current.turns.back().zh,"the postbag reminds Cici of Anne's question")
+        if token=="dog_gift:0":
+            verify(("几个人" if signup else "野餐") in current.turns[0].zh,"the neighbour replies to the actual question")
+        if token=="dog_gift:4":
+            verify(journey.state.flags.get("dog_photo","")==("desk" if signup else "garden"),"correct print sent")
+            verify(("院子" if signup else "办公桌") in current.turns[0].zh.split("？")[-1],"Cici has the remaining photo")
     print("ROUTE "+token+" "+str(current.kind)+" "+str(current.place))
     print("ROUTE_MS ",token," ",Time.get_ticks_msec())
     if token=="somewhere:0" or token=="maya_truth:letter":
@@ -664,7 +676,15 @@ func play_one_visit(language:String,quarrel_choice:String,check_map:bool,toured:
             if "--qa-round-saves" in OS.get_cmdline_user_args():
                 var archive:=evidence+"signed-"+token.get_slice(":",0)+".json"
                 verify(DirAccess.copy_absolute(journey.path,archive)==OK,"keep the committed postal checkpoint")
+        if token=="offer:1":
+            verify(node("SaturdayStrip")!=null and node("DeliveryReceipt")==null,"directly to Saturday’s drawing")
+            await shot("saturday-comic")
         await click("DeliveryContinue")
+        if token=="offer:1":verify(host.modal==null,"no second prompt after the comic")
+    if token=="maya_fracture:1":
+        var print_view:=node("KeptPhotoViewer")
+        verify(print_view!=null and print_view.photo_id=="maya_photo" and node("KeptPhoto_maya_photo")!=null,"Maya hands over her single print directly")
+        await shot("maya-print")
     if node("LastPhotoInvitation")!=null:
         await click("LastPhotoOfferContinue");await click("Choice_keep")
     if node("KeptPhotoViewer")!=null:
@@ -755,7 +775,7 @@ func operate(journey,current:Dictionary,token:String,language:String,quarrel_cho
                     verify(ask.text==current.optional_question[int(language=="en")],"question belongs to this letter "+token)
                     var spoken:=node("SpokenLine")
                     verify(not ask.get_global_rect().intersects(node("AdvanceDialogue").get_global_rect()) and not ask.get_global_rect().intersects(spoken.get_global_rect()),"question leaves the letter and continue readable "+token)
-                    if token in ["offer:1","war_letter:2","rae:2","performance:0"]:await shot("ask-"+token.get_slice(":",0))
+                    if token in ["offer:1","war_letter:2","radio:3"]:await shot("ask-"+token.get_slice(":",0))
                     if "--qa-ask-residents" in OS.get_cmdline_user_args():
                         if token=="war_letter:2":
                             node("AdvanceDialogue").grab_focus()
@@ -766,7 +786,7 @@ func operate(journey,current:Dictionary,token:String,language:String,quarrel_cho
                         await settle(.36)
                         var expected_pages:Array=host.campaign._dialogue_pages(current.turns.filter(func(turn:Dictionary):return turn.get("asked_line",false)),language)
                         verify(journey.token()==token and not ask.visible and str(expected_pages[0].text).strip_edges()==str(node("SpokenLine").get_parsed_text()).strip_edges(),"asking changes the answer without advancing or signing "+token)
-                        if token in ["offer:1","war_letter:2","rae:2","performance:0"]:await shot("heard-"+token.get_slice(":",0))
+                        if token in ["offer:1","war_letter:2","radio:3"]:await shot("heard-"+token.get_slice(":",0))
                 await key(KEY_SPACE)
                 await settle(.3)
             if has_topic:
@@ -846,6 +866,9 @@ func operate(journey,current:Dictionary,token:String,language:String,quarrel_cho
                 await wait_ready()
             var chosen:String=current.get("correct",current.options[0].id)
             if token=="old_quarrel:2":chosen=quarrel_choice
+            if "--qa-star-signup" in OS.get_cmdline_user_args():
+                if token=="returned_mayor:2":chosen="ask"
+                if token=="dog_gift:1":chosen="desk"
             if token=="grandmother:2":
                 verify(not host.modal.title_label.is_visible_in_tree(),"the cord presents its own grip without a caption")
                 await shot("grandma-cord")

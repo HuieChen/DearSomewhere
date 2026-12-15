@@ -100,16 +100,8 @@ func run()->void:
 				var action:Button=desk.ui.get_node(id_name)
 				var ink:=action.get_theme_font("font").get_string_size(action.text,HORIZONTAL_ALIGNMENT_LEFT,-1,action.get_theme_font_size("font_size")).x
 				check(ink+action.get_theme_stylebox("normal").get_minimum_size().x<=action.size.x,key+" complete label on "+id_name)
-			var guide:Control=desk.ui.get_node("CollageGuide")
-			check(guide.get_child_count()==1 and guide.has_node("DeskHint"),key+" one quiet hint")
-			var toggle:Button=desk.ui.get_node("ToggleGuide")
-			check(guide.visible and guide.get_rect().end.y<folio_bounds.position.y,key+" steps before crafting with folio unobstructed")
-			for child:Label in guide.get_children():
-				check(child.get_rect().end.x<=guide.size.x and child.get_line_count()==1,key+" guide label fits "+child.name)
-			await click(toggle.get_global_rect().get_center())
-			check(not guide.visible,key+" hide guide")
-			await click(toggle.get_global_rect().get_center())
-			check(guide.visible,key+" recall guide")
+			for name:String in ["CollageGuide","DeskHint","ToggleGuide"]:
+				check(desk.ui.find_child(name,true,false)==null,key+" no guide or hidden target "+name)
 			if day==1:
 				for sheet:Dictionary in desk.stocks:
 					if sheet.id not in ["receipt","train","mic","record","literature"]:continue
@@ -119,6 +111,7 @@ func run()->void:
 					for row in fields:check(folio.FONT.get_string_size(row,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x<=416,key+" caption width "+sheet.id)
 				await click(desk.ui.get_node("DeskTape").get_global_rect().get_center())
 				check(not desk.status.text.is_empty(),key+" touching the tape reveals its own hint")
+				await shot(key+"-tape")
 				desk.tape_work.cancel()
 				check(desk.status.text.is_empty(),key+" cancelling clears the tape hint")
 			check(desk.stocks.any(func(stock):return stock.id=="hometown") and desk.stocks.any(func(stock):return stock.id=="garden"),key+" both literature languages")
@@ -154,6 +147,7 @@ func run()->void:
 			await click(folio.get_transform()*folio.region_rect(0).get_center())
 			check(folio.data.id==id and desk.modal==null and folio.is_visible_in_tree(),key+" the folio remains in place")
 			check(desk.composer.fragments.size()==1,key+" a cut reaches the letter")
+			check(not desk.ui.has_node("CollageGuide") and not desk.ui.has_node("ToggleGuide"),key+" editing never restores a banner")
 			check(desk.composer.fragments[0].data.print_variant==print_stock,key+" the pasted word keeps its ink")
 			await click(desk.ui.get_node("NextMaterial").get_global_rect().get_center())
 			check(folio.data.id!=id or folio.page>0,key+" next turns the scaled folio")

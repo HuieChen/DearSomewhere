@@ -23,16 +23,16 @@ func _init(game) -> void:
 	grain=preload("res://modules/letter_office/studio/asset_texture.gd").get_texture("res://modules/letter_office/studio/assets/open_pack/paper/fibre-kraft.png").get_image();grain.resize(256,256)
 	bloom=preload("res://modules/letter_office/studio/asset_texture.gd").get_texture("res://modules/letter_office/studio/assets/open_pack/paper/watercolor_11_0.jpg").get_image();bloom.resize(256,256)
 func dip(index: int) -> void:
-	color_index=clampi(index,0,COLORS.size()-1);load_amount=1.0;g.audio.play("PAPER_PRESS",0.35);g.say("蘸好颜料了。可以落笔。")
+	color_index=clampi(index,0,COLORS.size()-1);load_amount=1.0;g.audio.play("PAPER_PRESS",0.35);g.say("笔上有颜料了。")
 func begin(at: Vector2) -> void:
-	if load_amount<=0.02:g.say("笔上还没有颜料，先到文具盒蘸取颜色。");return
+	if load_amount<=0.02:g.say("笔干了，到文具盒再蘸一点。");return
 	source_id=-1;target=null;page_piece=false
 	if scope=="material":
 		if g.shelf_open and g.source_preview_id>=0 and g.sources[g.source_preview_id].has_point(at):
 			source_id=g.source_preview_id;image=g.get_material_texture(source_id).get_image().duplicate()
 		else:
 			target=g.pick(at)
-			if not is_instance_valid(target) or (target.source_id<0 and target.source_id!=-5):g.say("请选择一张纸片或照片，只涂素材会锁住它的边缘。");return
+			if not is_instance_valid(target) or (target.source_id<0 and target.source_id!=-5):g.say("先点一张纸片或照片，颜色就只画在它上面。");return
 			image=target.texture.get_image().duplicate()
 	else:
 		if not g.LETTER.has_point(at):return
@@ -86,7 +86,7 @@ func end() -> void:
 	if not active:return
 	active=false
 	if is_instance_valid(target):target.painted_png=Marshalls.raw_to_base64(image.save_png_to_buffer())
-	g.changed();g.save_game();g.say("颜料留在纸上了。整页可覆盖纸片，只涂素材会留在边缘内。")
+	g.changed();g.save_game();g.say("画好了。")
 func undo() -> void:
 	if not previous:return
 	if page_piece and is_instance_valid(target):g.pieces_root.remove_child(target);target.queue_free()

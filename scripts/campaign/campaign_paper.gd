@@ -125,10 +125,12 @@ func configure(owner_node:Node,data:Dictionary,kept:bool=false)->void:
         bounds=Rect2((Vector2(1600,900)-paper_size)*.5,paper_size)
     elif expected_token in ["theo:2","radio:2"] or step.has("desk_work"):bounds=Rect2(230,90,1140,720)
     elif expected_token=="visible:1":bounds=Rect2(230,90,1140,720)
+    elif expected_token in ["returned_mayor:2","dog_gift:1"]:
+        bounds=Rect2(100,198,1400,654)
     elif compact_choice:
-        var height:float = 224+step.options.size()*(105 if expected_token=="returned_mayor:2" else 75)
+        var height:float = 224+step.options.size()*75
         bounds = Rect2(388,(900-height)*0.5,824,height)
-    on_counter=expected_token=="visible:1" or handled_envelope or at_letter_desk or step.has("desk_work") or expected_token in ["theo:2","radio:2"] or str(step.kind) in ["inspect","read","sequence","pack","strike","cook","write","order"]
+    on_counter=expected_token in ["visible:1","returned_mayor:2","dog_gift:1"] or handled_envelope or at_letter_desk or step.has("desk_work") or expected_token in ["theo:2","radio:2"] or str(step.kind) in ["inspect","read","sequence","pack","strike","cook","write","order"]
     if on_counter:
         if expected_token=="radio:2":
             var shelving := TextureRect.new()
@@ -440,6 +442,8 @@ func _build_contents()->void:
         if not controller.journey.may_extract(expected_token):
             finish_button.hide()
             return
+        if expected_token=="war_letter:1" and controller.host.preferences.values.language=="en":
+            _prepare_facsimiles()
         # Old saves with a read page or a revision already have the paper out.
         if not answer.get("extracted",false) and answer.get("seen",[]).is_empty() and answer.get("strikes",[]).is_empty():
             finish_button.hide()
@@ -686,6 +690,30 @@ func _folio_arrow(glyph:String,at:Vector2,direction:int,on_turn:=Callable())->Bu
     arrow.add_theme_color_override("font_disabled_color",Color("8e7c6366"))
     return arrow
 
+# The seven original scans form one physical stack. Start reading them while
+# the envelope is in hand, after permission and before the pull. They remain
+# private to this reader and never change the persisted page or seen list.
+var _pending_facsimiles:Dictionary={}
+
+func _prepare_facsimiles()->void:
+    for i in 7:
+        var path:=AuthoredMail.ROOT+("war_facsimile_%d.png"%(i+1))
+        if _pending_facsimiles.has(path) or ResourceLoader.has_cached(path):continue
+        if ResourceLoader.load_threaded_request(path,"Texture2D")==OK:
+            _pending_facsimiles[path]=true
+
+func _facsimile(index:int)->Texture2D:
+    var path:=AuthoredMail.ROOT+("war_facsimile_%d.png"%(index+1))
+    if _pending_facsimiles.erase(path):
+        var scan:=ResourceLoader.load_threaded_get(path) as Texture2D
+        if scan!=null:return scan
+    return load(path) as Texture2D
+
+func _exit_tree()->void:
+    # Closing the envelope before pulling it out still ends each request.
+    for path:String in _pending_facsimiles:ResourceLoader.load_threaded_get(path)
+    _pending_facsimiles.clear()
+
 func _war_reader(pages: Array, seen: Array) -> void:
     var object := READING_WELL
     var english: bool = controller.host.preferences.values.language == "en"
@@ -694,7 +722,9 @@ func _war_reader(pages: Array, seen: Array) -> void:
         object=_mount_pages(pages,"war_sheet",page,Rect2(-8,-168,780,804))
         turn_scan=reading_stack.turn
     else:
-        var tray:=_new_page_leaf()
+        var tray:=LooseSheets.new()
+        tray.name="OriginalLetterScans"
+        UI.place(tray,_new_page_leaf(),Rect2(Vector2.ZERO,area.size))
         var print_size:=Vector2(698,1037)
         var box:=Rect2(READING_WELL.position+Vector2(30,0),Vector2(print_size.x+24,READING_WELL.size.y-54))
         var scans:Array[ScrollContainer]=[]
@@ -704,7 +734,7 @@ func _war_reader(pages: Array, seen: Array) -> void:
             UI.place(scroll,tray,box)
             var page_art:=TextureRect.new()
             var scan:=AtlasTexture.new()
-            scan.atlas=load(AuthoredMail.ROOT+("war_facsimile_%d.png"%(i+1)))
+            scan.atlas=_facsimile(i)
             scan.region=Rect2(31,14,831,1235)
             scan.filter_clip=true
             page_art.texture=scan
@@ -737,9 +767,9 @@ func _war_reader(pages: Array, seen: Array) -> void:
             previous.disabled=index==0
             next.disabled=index==6
             count.text="%d / 7"%(index+1)
-        turn_scan=func(direction:int):
-            var next_index:=clampi(facsimile_page+direction,0,6)
-            if next_index==facsimile_page:return
+        tray.configure_scans(scans,facsimile_page,arrange)
+        turn_scan=tray.turn
+        tray.changed.connect(func(next_index:int):
             var prior:=answer.duplicate(true)
             var read_pages:Array=answer.get("seen",[]).duplicate()
             if next_index not in read_pages:read_pages.append(next_index)
@@ -747,14 +777,12 @@ func _war_reader(pages: Array, seen: Array) -> void:
             answer.page=next_index
             if not kept_letter and not _persist():
                 answer=prior
+                _build()
                 return
             page=next_index
             finish_button.disabled=read_pages.size()<pages.size()
             facsimile_page=next_index
-            arrange.call(next_index)
-            sound.play("sheet_turn",-3.0)
-        facsimile_page=clampi(facsimile_page,0,scans.size()-1)
-        arrange.call(facsimile_page)
+            sound.play("sheet_turn",-3.0))
     var lens := Desk.new()
     UI.place(lens,area,Rect2(Vector2.ZERO,area.size))
     lens.configure_reader(english,object)
@@ -1303,6 +1331,14 @@ func _choices()->void:
     if expected_token=="grandmother:2":
         _first_envelope()
         return
+    if expected_token in ["returned_mayor:2","dog_gift:1"]:
+        title_label.hide()
+        area.position=Vector2.ZERO
+        area.size=surface.size
+        var replies:=preload("res://scripts/campaign/star_south_reply.gd").new()
+        UI.place(replies,area,Rect2(Vector2.ZERO,area.size))
+        replies.configure(self)
+        return
     if expected_token=="mayor:4":
         _signature_choices()
         return
@@ -1317,7 +1353,6 @@ func _choices()->void:
     for i:int in step.options.size():
         var option:Dictionary=step.options[i]
         var box:=Rect2(0,8+i*75,button_width,58)
-        if expected_token=="returned_mayor:2":box=Rect2(0,10+i*105,button_width,93)
         var button:=UI.ink_action(area,_localized(option,"label"),box,func():answer.choice=option.id;_submit())
         button.add_theme_font_size_override("font_size",22)
         button.alignment=HORIZONTAL_ALIGNMENT_LEFT
@@ -2020,32 +2055,45 @@ func _piece_art(piece: Control, id: String, dimensions: Vector2) -> void:
         art.draw.connect(_draw_gift_print.bind(art,garden))
     art.mouse_filter=MOUSE_FILTER_IGNORE
 
-func _draw_gift_print(frame:Control,garden:bool)->void:
+func _draw_gift_print(frame:Control,garden:bool,loose:=false,empty:=false)->void:
     # Use the complete backing images of the dialogue atlases. The gift
     # needs the original margins, unlike the cropped conversation portraits.
     var person:Texture2D=preload("res://scripts/rebuild/authored_dialogue_art.gd").texture("cast/community_portrait.png").atlas
-    var dog:Texture2D=preload("res://scripts/rebuild/supplied_character_art.gd").texture("nanxing_smile").atlas
+    var dog:Texture2D=preload("res://scripts/rebuild/supplied_character_art.gd").texture("nanxing_happy" if garden else "nanxing_neutral").atlas
     var outside:Texture2D=preload("res://assets/faefever_v2/pelican_20261018/BG_community_center.png")
     var inside:Texture2D=preload("res://assets/authoring/post_office_20261120/post_office_base_no_clock.png")
     var box:=Rect2(Vector2.ZERO,frame.size)
     var w:=box.size.y*.073
-    frame.draw_rect(box,Color("77513b"))
-    frame.draw_rect(box.grow(-1.7),Color("b77846"))
-    frame.draw_rect(box.grow(-3.0),Color("d49861"),false,2.3)
-    frame.draw_rect(box.grow(-w),Color("ffefce"))
-    var inner:=box.grow(-1.52*w)
+    if not loose:
+        frame.draw_rect(box,Color("77513b"))
+        frame.draw_rect(box.grow(-1.7),Color("b77846"))
+        frame.draw_rect(box.grow(-3.0),Color("d49861"),false,2.3)
+        box=box.grow(-w)
+    frame.draw_rect(box,Color("ffefce"))
+    var inner:=box.grow(-.52*w)
+    if empty:
+        frame.draw_rect(inner,Color("d6b288"))
+        frame.draw_rect(inner,Color("765539"),false,1.8)
+        return
     var bg:=outside if garden else inside
     var crop:=bg.get_size().x*(.63 if garden else .28)
     var centre:=bg.get_size()*Vector2(.5 if garden else .73,.53)
     var factor:=minf(crop/inner.size.x,bg.get_height()*.90/inner.size.y)
     frame.draw_texture_rect_region(bg,inner,Rect2(centre-inner.size*factor*.5,inner.size*factor),Color("f9e1bf"))
     var h:=inner.size.y
-    var ratio:=person.get_width()/(person.get_height()*.51)
-    var face:=Vector2(h*ratio,h)
-    frame.draw_texture_rect_region(person,Rect2(inner.position+Vector2(inner.size.x*.14,0),face),Rect2(Vector2.ZERO,person.get_size()*Vector2(1,.51)))
-    var pup:=dog.get_size()*(h*1.02/dog.get_height())
-    frame.draw_texture_rect(dog,Rect2(inner.position+Vector2(inner.size.x*.68-pup.x*.5,h*.086),pup),false)
+    var cut:=.56 if garden else .50
+    var face:=Vector2(h*person.get_width()/(person.get_height()*cut),h)
+    var face_left:=inner.size.x*(.56 if garden else .09)
+    frame.draw_texture_rect_region(person,Rect2(inner.position+Vector2(face_left,0),face),Rect2(Vector2.ZERO,person.get_size()*Vector2(1,cut)))
+    # A closer portrait at the desk. Crop below the shoulders so the dog
+    # cannot appear to be sitting on the far edge of the painted table.
+    var pup_crop:=.86 if garden else .68
+    var pup:=dog.get_size()*(h*.94/(dog.get_height()*pup_crop))
+    pup.y*=pup_crop
+    var left:=inner.size.x*(.32 if garden else .67)-pup.x*.5
+    frame.draw_texture_rect_region(dog,Rect2(inner.position+Vector2(left,h-pup.y),pup),Rect2(Vector2.ZERO,dog.get_size()*Vector2(1,pup_crop)))
     frame.draw_rect(inner,Color("63462c88"),false,1.4)
+    if loose:return
     # Two faint window reflections on the glass, inside the wooden rebate.
     for portion in [.76,.83]:
         var from:=inner.position+Vector2(inner.size.x*portion,1)

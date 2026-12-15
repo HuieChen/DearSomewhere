@@ -1745,23 +1745,17 @@ func _show_serve_feedback() -> void:
 			if action == "recipe": _show_recipe_editor()
 			else: conversation.finish())
 		return
-	_open_modal("feedback", "这一口，客人怎么说", 1000)
+	_open_modal("feedback", "客人留言", 1000)
 	_paper_modal()
 	var content := _reading_scroll(550)
 	var feedback_head := _row(content)
 	var sketch = preload("res://modules/restaurant/ui/customer_sketch.gd").new()
 	sketch.customer_id = str(result.get("customer_id", "guest"))
 	feedback_head.add_child(sketch)
-	var feedback_title := VBoxContainer.new()
-	feedback_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	feedback_title.add_theme_constant_override("separation", 8)
-	feedback_head.add_child(feedback_title)
-	_reading_line(feedback_title, _word(str(result.get("customer", "客人"))), 25, ACCENT)
-	var taste := _reading_section(content, "这一餐的感受")
-	_spoken_leaf(taste, _word(str(result.get("customer", "客人"))), _word(str(result.get("feedback", "谢谢招待。"))), 880)
-	_review_bullets(taste, str(result.get("detail", "")))
+	_spoken_leaf(feedback_head, _word(str(result.get("customer", "客人"))), _word(str(result.get("feedback", "谢谢招待。"))), 750)
+	_review_bullets(content, str(result.get("detail", "")))
 	if not str(result.get("ordered_recipe_title", "")).is_empty():
-		_reading_bullets(taste, [("Asked for: %s" if context.get("locale", "zh") == "en" else "想吃的是：%s") % result.ordered_recipe_title])
+		_reading_bullets(content, [("Asked for: %s" if context.get("locale", "zh") == "en" else "想吃的是：%s") % result.ordered_recipe_title])
 	var mood := _reading_section(content, "餐前与餐后")
 	var mood_row := _row(mood)
 	var before_icon := MoodIcon.new()
@@ -1789,7 +1783,7 @@ func _new_diy_recipe() -> void :
 
 func _show_recipe_editor(record: Dictionary = {}, illustrated: bool = false) -> void :
 	world.audio.play_effect("paper")
-	_open_authoring("recipe_editor", "厨房手作：留住这一餐")
+	_open_authoring("recipe_editor", "写菜谱")
 	illustrated=illustrated or record.get("poster",{}).has("recipe_sheet")
 	_editing_recipe_id = str(record.get("id", ""))
 	_active_recipe_draft_key = _editing_recipe_id if not _editing_recipe_id.is_empty() else ("new_illustrated" if illustrated else "new")
@@ -2296,7 +2290,7 @@ func _update_recipe_guide() -> void:
 	if not recipe_guide.active: return
 	recipe_guide.update(_recipe_snapshot())
 	if recipe_guide.index >= recipe_guide.sequence.size():
-		_guide_text.text = "这一餐做好了。可以拍照留作菜谱，或出餐给客人。"
+		_guide_text.text = _word("菜好了。拍照记进菜谱，或端给客人。")
 	else:
 		var step: Dictionary = recipe_guide.sequence[recipe_guide.index]
 		_guide_text.text = "%d / %d  %s：%s" % [recipe_guide.index + 1, recipe_guide.sequence.size(), step.title, step.detail]

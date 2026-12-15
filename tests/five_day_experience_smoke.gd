@@ -19,7 +19,9 @@ func seed_until(event_id:String)->void:
             if not verify(journey.give_bone(journey.token(),current.place),"fixture bone handoff"):return
         if journey.token()=="food_application:2":
             if not verify(journey.remember("food_application","stash_recovered",true),"fixture recovers the food stash"):return
-        var error:String=journey.submit(journey.token(),Solutions.solve(current),current.place)
+        var answer:=Solutions.solve(current)
+        if journey.token()=="returned_mayor:0":answer.return_disposition="signed_return"
+        var error:String=journey.submit(journey.token(),answer,current.place)
         if not verify(error.is_empty(),"fixture checkpoint "+journey.token()):break
     host.campaign.sync_time()
 func run()->void:

@@ -10,7 +10,7 @@ const OLD_RECIPE_STOCK := {"甜菜":"胡萝卜","柠檬":"蘑菇","罗勒":"西�
 # receipt are separate operations and must never imply delivery.
 const DELIVERY_MILESTONES := {
     "mayor:4":{"recipient":"南星","recipient_en":"Star South","item":"粉色公函","item_en":"Official letter","proof":"南星把右前爪按在了回执上。","proof_en":"Star South pressed his right forepaw onto the receipt.","next":"回邮局归档回执。","next_en":"Return to the post office to file the receipt."},
-    "offer:1":{"recipient":"周晓六","recipient_en":"Saturday","item":"红色广告单","item_en":"Red flyer","proof":"晓六收下广告单，说正好拿去垫桌脚。","proof_en":"Saturday took the flyer. She has a wobbly table it’ll fit under."},
+    "offer:1":{"recipient":"周晓六","recipient_en":"Saturday","item":"红色广告单","item_en":"Red flyer","proof":"晓六收下了红色广告单。","proof_en":"Saturday took the red flyer."},
     "theo:3":{"recipient":"Theo","recipient_en":"Theo","item":"生日卡","item_en":"Birthday card","proof":"Theo 收下了生日卡，想留着自己拆。","proof_en":"Theo took the birthday card to open himself."},
     "blank:2":{"recipient":"尘缘","recipient_en":"Chenyuan","item":"空白信","item_en":"Blank letter","proof":"尘缘收下了。没什么可写的时候，他们也会寄信。","proof_en":"Chenyuan took the letter. They write even when there’s nothing to say."},
     "visible:2":{"signer":"cici","recipient":"cici · 音乐交流","recipient_en":"cici · Music exchange","item":"音乐交流申请","item_en":"Music exchange application","proof":"cici 留下申请，说交流组会给 Visible 回信。","proof_en":"cici took the application. The music group will write back to Visible."},
@@ -44,6 +44,7 @@ func save_with_mark(key: String) -> bool:
     return false
 
 var catalog:Dictionary = {}
+var _events_by_id:Dictionary = {}
 var mail_details:Dictionary = {}
 var state:Dictionary = {}
 var path := "user://final_v2/five_days.json"
@@ -54,6 +55,7 @@ func _init()->void:
     var parsed:Variant=JSON.parse_string(FileAccess.get_file_as_string(CATALOG))
     if parsed is Dictionary:catalog=parsed
     for story:Dictionary in catalog.get("events",[]):
+        _events_by_id[story.id]=story
         for step:Dictionary in story.steps:
             for turn:Dictionary in step.get("turns",[]):
                 if turn.has("mentions_mail"):
@@ -137,9 +139,7 @@ func select_chapter(day:int)->bool:
     return false
 
 func event(id:String)->Dictionary:
-    for entry:Dictionary in catalog.get("events",[]):
-        if str(entry.id)==id:return entry
-    return {}
+    return _events_by_id.get(id,{})
 
 # These are Anne’s printed notes. Resolve them from the committed choice so an
 # older save and a language change describe the same journey, without rewriting it.
@@ -153,6 +153,10 @@ func journal_note(id:String,english:bool,fallback:String="")->String:
         "war_letter":
             if flags.get("war_sealed",false):
                 line=["门牌换了，旧职务还在。Arthur 收到信时，封口是好的。","The number had changed, but the old job title was still there. I gave Arthur the letter unopened."]
+        "dog_gift":
+            match flags.get("dog_photo",""):
+                "desk":line=["桌边那张寄走了。cici 留下了院子里那张。","I sent the desk photo. Cici kept the garden one."]
+                "garden":line=["院子里那张寄走了。cici 留下了桌边那张。","I sent the garden photo. Cici kept the desk one."]
         "returned_mayor":
             match flags.get("mayor_reply",""):
                 "ask":line=["替南星问了一句，狗也能报名吗？","I asked if dogs could sign up too."]
@@ -160,7 +164,7 @@ func journal_note(id:String,english:bool,fallback:String="")->String:
         "cat_letter":
             match flags.get("cat_open",""):
                 "outside":line=["孩子认出了年糕的爪印。信送到豆包家时，封蜡还是好好的。","The child recognised Niangao’s paw print. The seal was intact when I handed it to Doubao’s family."]
-                "open":line=["我拆了年糕的信，又把它封了回去。豆包家说，它三点钟是去找布球的。","I opened Niangao’s letter and sealed it again. Doubao’s family say the three o’clock visits are about a cloth ball."]
+                "open":line=["我拆了年糕的信，又把它封了回去。邻居看见封口翘起来了。","I opened Niangao’s letter and sealed it again. The neighbour noticed the loose seal."]
         "old_quarrel":
             match flags.get("quarrel_route",""):
                 "edit":line=["Xanni 一眼就看见了墨迹。她问我，那几句是谁涂掉的？","Xanni noticed the ink straight away. She asked who’d blacked out those lines."]
@@ -213,26 +217,81 @@ func current_id()->String:
         if int(entry.day)==int(state.day) and not entry.get("optional",false) and available(entry.id) and not state.events[entry.id].done:return entry.id
     return ""
 
-func current_step(id:String="")->Dictionary:
-    if id.is_empty():id=current_id()
+# Read only. A street may check several doors and the music radius in one
+# frame. Resolve the actual appointment without building any dialogue turns.
+func _step_source(id:String)->Dictionary:
     if not available(id) or state.events[id].done:return {}
     var item:=event(id)
     var index:=int(state.events[id].step)
     if index>=item.steps.size():return {}
-    var current: Dictionary = item.steps[index].duplicate(true)
+    if id=="maya_truth" and index==1:
+        if not state.flags.get("maya_letter_permission",false):return item.steps[0]
+        if not state.flags.get("maya_letter_read",false):return item.desk_reading
+    if id=="anonymous" and index==3 and int(state.day)!=3:
+        var visit:Dictionary=item.steps[index].duplicate()
+        visit.place="tarot_shop"
+        return visit
+    return item.steps[index]
+
+func step_place(kind:String="")->String:
+    var source:=_step_source(current_id())
+    if not kind.is_empty() and source.get("kind")!=kind:return ""
+    return source.get("place","")
+
+func _waiting_for_mail(current:Dictionary,id:String)->void:
+    var reply:String=state.flags.get("mayor_reply","")
+    if reply not in ["ask","decline"]:return
+    if id=="cici_forward":
+        var first:Dictionary=current.turns.front()
+        first.zh="给我的呀？我还当是南星的回信呢。你最后用的哪个地址？"
+        first.en="For me? I thought it was the reply for Star South. Which address did you end up using?"
+        if not current.get("lines",[]).is_empty():current.lines[0]=first.zh
+        return
+    for turn:Dictionary in current.turns:
+        if not turn.get("awaiting_mayor_reply",false):continue
+        if reply=="ask":
+            turn.zh="邻镇回话了吗？就那句「狗也能报名吗」。你邮袋一响，它就往门口跑。"
+            turn.en="Have they written back about dogs signing up? Every time your bag jingles, he runs to the door."
+        else:
+            turn.zh="邻镇还有什么活动，打听到了吗？你邮袋一响，南星就往门口跑。"
+            turn.en="Any word about other events in the next town? Every time your bag jingles, Star South runs to the door."
+
+# Only the committed reply and the print that went into the parcel count.
+# Older chapter saves with neither choice keep the neutral lines.
+func _personalise_gift(current:Dictionary,index:int)->void:
+    var first:Dictionary=current.turns.front()
+    if index==0:
+        match state.flags.get("mayor_reply",""):
+            "ask":
+                first.zh="邻镇回信了！「狗当然能报名。请问它来，要带几个人？」南星想给人家回个礼。"
+                first.en="They wrote back! “Of course dogs can sign up. How many people will he be bringing?” Star South wants to send a present."
+            "decline":
+                first.zh="你替南星问还有什么活动，他们寄了张野餐请帖来。南星想给人家回个礼。"
+                first.en="You asked what else was on. They sent Star South an invitation to a picnic! He wants to send a present back."
+    else:
+        match state.flags.get("dog_photo",""):
+            "garden":
+                first.zh="院子里那张寄走啦？那办公桌这张归我。寄件号我记在背面了。"
+                first.en="You sent the garden one? Then the desk photo’s mine. I wrote the tracking number on the back."
+            "desk":
+                first.zh="办公桌那张寄走啦？那院子里这张归我。寄件号我记在背面了。"
+                first.en="You sent the desk one? Then the garden photo’s mine. I wrote the tracking number on the back."
+    current.lines[0]=first.zh
+
+func current_step(id:String="")->Dictionary:
+    if id.is_empty():id=current_id()
+    var current:=_step_source(id).duplicate(true)
+    if current.is_empty():return current
+    var index:=int(state.events[id].step)
+    if id=="maya_truth" and index==1 and (not state.flags.get("maya_letter_permission",false) or not state.flags.get("maya_letter_read",false)):return current
     if current.get("kind")=="talk" and current.has("turns"):
         preload("res://scripts/campaign/conversation_direction.gd").prepare(current,id+":"+str(index))
-    if id == "maya_truth" and index == 1:
-        if not state.flags.get("maya_letter_permission",false):return item.steps[0].duplicate(true)
-        if not state.flags.get("maya_letter_read",false):return item.desk_reading.duplicate(true)
-    if id=="anonymous" and index==1 and state.events[id].choices.has("2") and state.events[id].choices.has("3"):
-        # Last stop. Do not ask Anne to check letters that have already been received.
-        var turns:Array=current.turns
-        turns=turns.filter(func(turn:Dictionary):return not str(turn.zh).contains("剩下的请继续核对") and turn.get("source_id","")!="c16_0462")
-        turns.insert(2,{"speaker":"宇星晴","zh":"给我呀？那天我在旁边笑，Rae 说回头能剪掉。","en":"For me? I was laughing right next to the mic. Rae said she could cut it out."})
-        current.turns=turns
-    if id == "anonymous" and index == 3 and int(state.day) != 3:
-        current.place = "tarot_shop"
+    if (id=="cici_forward" and index==2) or (id=="solmere" and index==1):
+        _waiting_for_mail(current,id)
+    if id=="dog_gift" and index in [0,4]:_personalise_gift(current,index)
+    if id=="anonymous" and index==2 and state.events.anonymous.choices.has("3"):
+        # No need for the cook to identify a letter Anne already delivered.
+        current.turns.pop_back()
     return current
 
 func token(id:String="")->String:

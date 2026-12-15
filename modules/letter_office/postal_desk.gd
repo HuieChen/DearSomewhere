@@ -181,15 +181,11 @@ func _draw()->void:
 	var cleared := is_instance_valid(packing)
 	Desk.draw_surface(self,cleared)
 	if cleared:return
-	var cover := Desk.Bitmap.texture(Desk.ART+"open_folio.webp")
+	var cover := Desk.Art.get_art("folio")
 	if cover:
 		var footprint := Rect2(Desk.folio_point(Desk.FOLIO.position), Desk.FOLIO.size * Desk.FOLIO_SCALE)
-		draw_texture_rect(cover, footprint, false)
-	draw_set_transform_matrix(Desk.LETTER_POSE)
-	Ink.shadow(self,Composer.PAGE,1.0)
-	draw_set_transform(Vector2.ZERO)
-	Ink.shadow(self,Rect2(Desk.OUTGOING.position+Vector2(4,8),Desk.OUTGOING.size),1.2)
-	for offset in [Vector2(4,8),Vector2(2,4),Vector2.ZERO]:
+		Desk.Art.place(self,"folio",footprint,5.0)
+	for offset in [Vector2(3,5),Vector2.ZERO]:
 		Supplies.paint_envelope(self,Rect2(Desk.OUTGOING.position+offset,Desk.OUTGOING.size),str(draft().get("envelope_stock","cream")))
 	for id:String in Tools.AREAS:
 		if id=="knife" and is_instance_valid(tape_work) and tape_work.holding=="knife":continue
@@ -262,15 +258,16 @@ func surface_tools()->void:
 	var random:=button(ui,t("随机换页","Shuffle"),Rect2(248,631,162,48),_random_material,true)
 	random.name="RandomMaterial"
 	# The tab on the open cover is also the drop target for saved pieces.
-	var stored:=button(ui,t("留存","Saved"),Rect2(592,405,55,60),open_saved_scraps,true)
+	var stored:=button(ui,t("留存","Saved"),Rect2(592,398,52,55),open_saved_scraps,true)
 	stored.name="SavedScraps"
-	stored.add_theme_font_size_override("font_size",19 if Text.locale=="zh" else 16)
+	stored.add_theme_font_size_override("font_size",16 if Text.locale=="zh" else 14)
 	_wood_caption(stored)
 	for control: Control in [printed, previous, next, random, stored]:
 		control.position = Desk.folio_point(control.position)
 		control.scale = Vector2.ONE * Desk.FOLIO_SCALE
 	var pending:=_pending_reply()
-	var requests:=button(ui,t("看回信","Read reply") if pending>=0 else t("看代写来信","Requests"),Desk.LETTERS,_read_incoming)
+	var requests:=button(ui,t("看回信","Read reply") if pending>=0 else t("看代写来信","Requests"),Desk.LETTERS,_read_incoming,true)
+	Desk.Art.label(requests,"label")
 	requests.name="ResidentLetters"
 	if pending>=0:requests.add_theme_color_override("font_color",Color("873c2a"))
 	for tool in [["knife","DeskKnife",t("拿起刻刀","Pick up the craft knife"),tape_work.take_knife],["tape","DeskTape",t("拉出胶带","Unroll the tape"),tape_work.start_strip],["seal","DeskSeal",t("火漆章 · 折信封缄","Wax seal · Fold and seal"),begin_packaging]]:
@@ -281,47 +278,14 @@ func surface_tools()->void:
 	pull.name="StationeryDrawer"
 	_wood_caption(pull)
 	# Keep the brass pull clickable and set its caption just below it.
-	pull.size.y+=16
 	for style:String in ["normal","hover","pressed","hover_pressed","disabled"]:
-		pull.get_theme_stylebox(style).content_margin_top=14.0
+		pull.get_theme_stylebox(style).content_margin_top=19.0
 	pull.accessibility_name=t("换信纸 / 信封","Change paper or envelope")
-	_build_desk_guide()
-	status=label(ui,"",Rect2(648,125,668,35),20,Ink.IVORY)
+	status=label(ui,"",Rect2(604,114,749,39),20,Ink.IVORY)
+	status.add_theme_color_override("font_outline_color",Color("643c28"))
+	status.add_theme_constant_override("outline_size",4)
 	status.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 	ui.accessibility_description=t("从左侧素材夹剪下纸片，贴到中间的信纸上。","Cut from the folio and arrange the pieces on the letter.")
-
-func _build_desk_guide()->void:
-	var strip:=Panel.new()
-	strip.name="CollageGuide"
-	strip.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	strip.position=Vector2(116,62)
-	strip.size=Vector2(1068,52)
-	strip.add_theme_stylebox_override("panel",StyleBoxEmpty.new())
-	ui.add_child(strip)
-	var hint:=label(strip,"",Rect2(0,0,1068,52),22,Color("f2e4c8"))
-	hint.name="DeskHint"
-	hint.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-	var toggle:=button(ui,"",Rect2(1194,64,121,48),func():
-		state.guide_hidden=not state.get("guide_hidden",false)
-		_sync_desk_guide()
-		defer_save(),true)
-	toggle.name="ToggleGuide"
-	_wood_caption(toggle)
-	_sync_desk_guide()
-
-func _sync_desk_guide()->void:
-	if not is_instance_valid(ui):return
-	var strip:=ui.get_node_or_null("CollageGuide") as Panel
-	if not strip:return
-	strip.visible=not state.get("guide_hidden",false)
-	ui.get_node("ToggleGuide").text=t("收起提示","Hide hint") if strip.visible else t("显示提示","Show hint")
-	var hint:=strip.get_node("DeskHint") as Label
-	if not composer.fragments.is_empty():
-		hint.text=t("拖动纸片摆好位置。拼好后，点右上方的火漆章。","Drag the pieces into place. When you're ready, click the wax stamp at the top right.")
-	elif Source.CASES.has(active_letter()):
-		hint.text=t("照来信挑几片。点一下就能剪下，也可以沿虚线裁。","Pick a piece for the letter. Click to cut it out or trace its edge.")
-	else:
-		hint.text=t("从左边挑一片。点一下剪下来，或沿虚线裁。","Pick a piece on the left. Click to cut it out or trace its edge.")
 
 func _show_stock(page:int)->void:
 	var printed:=ui.get_node_or_null("PrintedStock") as CutSheet
@@ -514,7 +478,7 @@ func show_kept_scraps() -> void:
 	tray.size = SCRAP_TRAY.size
 	tray.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	modal.add_child(tray)
-	tray.draw.connect(func():tray.draw_texture_rect(Desk.Bitmap.texture(Desk.ART+"scrap_tray.webp"),Rect2(Vector2.ZERO,tray.size),false))
+	tray.draw.connect(func():tray.draw_texture_rect(Desk.Art.get_art("tray"),Rect2(Vector2.ZERO,tray.size),false))
 	for index in kept.size():
 		var record: Dictionary = kept[index]
 		var cell := int(record.cell)
@@ -677,7 +641,6 @@ func _unhandled_key_input(event:InputEvent)->void:
 	get_viewport().set_input_as_handled()
 
 func _edited_sheet()->void:
-	_sync_desk_guide()
 	draft().erase("folding")
 	defer_save()
 
@@ -702,6 +665,7 @@ func begin_packaging()->void:
 	if not save_game():return
 	busy=true
 	var capture:=SubViewport.new()
+	capture.transparent_bg=true
 	capture.size=Vector2i(1440,810);capture.render_target_update_mode=SubViewport.UPDATE_ALWAYS
 	add_child(capture)
 	var copy=Composer.new()
@@ -919,12 +883,11 @@ func open_requests(review:=false,boundary:=false)->void:
 		envelope.pivot_offset=slot.size*.5
 		envelope.rotation=deg_to_rad([-5.0,2.0,-2.0,3.0][depth])
 		envelope.accessibility_name=sender
-		var paper:=preload("res://scripts/campaign/authored_mail.gd").place(envelope,"ordinary_closed",Rect2(Vector2.ZERO,slot.size))
-		var contact:=paper.duplicate() as Control
-		envelope.add_child(contact)
-		envelope.move_child(contact,0)
-		contact.position+=Vector2(2,5)
-		contact.modulate=Color(.21,.14,.08,.19)
+		var front:="cream_front" if depth%2==0 else "kraft_front"
+		var motif:=correspondent if correspondent in ["Theo","June"] else ("Lemon" if correspondent=="Mara" else "Lighthouse")
+		envelope.draw.connect(func():
+			Desk.Art.place(envelope,front,Rect2(Vector2.ZERO,slot.size),5)
+			Ink.postage(envelope,Vector2(255,45),motif,.52))
 		var name_tag:=label(envelope,sender,Rect2(49,39,155,36),19)
 		name_tag.mouse_filter=Control.MOUSE_FILTER_IGNORE
 		var resting_y:=envelope.position.y
@@ -991,9 +954,9 @@ func open_requests(review:=false,boundary:=false)->void:
 	body.text=Text.show(message)
 	body.size=Vector2(535,325)
 	if action.is_valid():
-		var take:=button(leaf,caption,Rect2(234,460,355,54),action,true)
+		var take:=button(leaf,caption,Rect2(195,460,270,54),action,true)
 		if not enclosure.is_empty():_show_enclosure(take,enclosure)
-		else:take.add_theme_color_override("font_color",Color("784634"))
+		else:Desk.Art.label(take,"label")
 		take.name="TakeLetter";take.grab_focus()
 	button(leaf,"◀",Rect2(42,463,54,48),turn_request.bind(-1),true).accessibility_name=t("上一封","Previous letter")
 	button(leaf,"▶",Rect2(104,463,54,48),turn_request.bind(1),true).accessibility_name=t("下一封","Next letter")

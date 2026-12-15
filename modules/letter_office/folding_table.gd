@@ -5,7 +5,8 @@ signal checkpoint
 const Finish=preload("res://modules/letter_office/finishing.gd")
 const Paper=preload("res://extensions/collage_letter/scripts/letter_paper.gd")
 const Text=preload("res://extensions/collage_letter/scripts/v3/chinese.gd")
-const WAX=preload("res://modules/letter_office/wax_imprint.png")
+const Art = preload("res://modules/letter_office/seaside_art.gd")
+const WorkshopText=preload("res://modules/letter_office/studio/localization.gd")
 const LETTER=Rect2(556,92,328,464)
 const NAMES=["Lemon","Lighthouse","Train"]
 var stage:="FOLDING"
@@ -52,27 +53,23 @@ func _exit_tree()->void:
 func say(_hint:String)->void:
 	if not working:return
 	var english:=Text.locale=="en"
-	var cues:Dictionary={
-		"FOLDING":["从下沿向上对折信纸。","Lift the bottom edge to fold the sheet."],
-		"ENVELOPE":["把折好的信送进信封。","Slide the folded letter into the envelope."],
-		"FLAP":["捏住三角翻盖，往下合。","Pull the triangular flap down."],
-		"POURING":["等蜡流到封口。","Let the wax settle."],
-		"MATCH":["在火柴盒边划火柴，把火移到烛芯。","Strike a match and touch it to the wick."],
-		"PELLETS":["把蜡粒放进勺里。","Place the wax beads in the spoon."],
-		"MELT":["把勺底停在火尖上方。","Hold the bowl above the flame."],
-		"POUR":["对准封口，倾勺倒蜡。","Pour at the flap seam."],
-		"STAMP":["把印章压在蜡上，数一秒再松手。","Hold the stamp on the wax for one second."],
-		"COOL":["等封蜡冷却。","Let the seal cool."]}
 	var phase:String=working.phase if stage=="WAX_SEAL" else stage
-	if phase=="ENVELOPE" and working.inserted:phase="FLAP"
-	var row:Array=cues.get(phase,["",""])
+	var spoken: String
+	if stage=="FOLDING":
+		spoken="Lift the bottom edge to fold the sheet." if english else "从纸的下沿往上折。"
+	elif stage in ["ENVELOPE","WAX_SEAL"]:
+		spoken=working.hint()
+		if english:
+			WorkshopText.initialize()
+			spoken=str(WorkshopText.table.get(spoken,spoken))
 	if working.retry_key==phase:
-		row={
+		var retry:Array={
 			"MELT":["把勺底移回火尖，等蜡化开。","Hold the bowl over the flame until the wax melts."],
 			"POUR":["勺口对准翻盖尖端，再松手。","Line up the spout with the flap tip, then let go."],
 			"STAMP":["章底贴住蜡面，停一秒再提起。","Hold the stamp in the wax for one second."]
-		}.get(phase,row)
-	accessibility_description=row[int(english)]
+		}.get(phase,[])
+		if not retry.is_empty():spoken=retry[int(english)]
+	accessibility_description=spoken
 	var line:=get_node_or_null("FoldingCue") as Label
 	if not line:
 		var paper:=preload("res://scripts/ui/paper_ui.gd")
@@ -85,7 +82,7 @@ func say(_hint:String)->void:
 		line.add_theme_color_override("font_shadow_color",Color("3e24199d"))
 		line.add_theme_constant_override("shadow_offset_y",1)
 	line.text=accessibility_description
-	line.visible=not line.text.is_empty()
+	line.visible=not line.text.is_empty() and phase!="POURING"
 
 func changed()->void:
 	queue_redraw()
@@ -227,7 +224,7 @@ func imprint_at(contact:Vector2,wax:PackedVector2Array,depth:float)->void:
 		if mark.size()<3:continue
 		var uv:=PackedVector2Array()
 		for point in mark:uv.append((point-die.position)/die.size)
-		draw_polygon(mark,PackedColorArray([pigment]),uv,WAX)
+		draw_polygon(mark,PackedColorArray([pigment]),uv,Art.get_art("wax"))
 
 func folded_sheet(at:Vector2,half:Vector2,inside:=false)->void:
 	var r:=Rect2(at-half,half*2)
@@ -300,7 +297,6 @@ func _draw()->void:
 		for i in NAMES.size():
 			var r:=postage_rect(i)
 			if stamp==NAMES[i]:r.position.y-=7
-			Paper.paint(self,r,i,false)
 			draw_stamp(r.get_center(),i,.62)
 
 func draw_stamp(at:Vector2,kind:int,factor:float) -> void:

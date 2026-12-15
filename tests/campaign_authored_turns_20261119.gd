@@ -43,8 +43,8 @@ func run():
         host._close();await create_timer(.15).timeout
         check(host.campaign.journey.token()=="grandmother:0","interruption does not advance "+lang)
     var offer:Dictionary=host.campaign.journey.event("offer").steps[1]
-    check(offer.turns.size()==14,"offer manuscript turns connected")
-    check(offer.turns[0].speaker=="周晓六" and offer.turns[6].speaker=="Anne","distinct speakers retained")
+    check(offer.turns.size()==3,"two reactions and a strip")
+    check(offer.turns.all(func(turn:Dictionary):return turn.speaker=="周晓六"),"Saturday shares her strip without a reply")
     check(not offer.turns[0].en.is_empty(),"offer English available")
     for lang:String in ["zh","en"]:
         host.preferences.values.language=lang;host.campaign._talk(offer);await create_timer(.5).timeout

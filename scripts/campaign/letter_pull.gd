@@ -13,6 +13,8 @@ var flap_inside: Polygon2D
 var front: Polygon2D
 var bounds: Rect2
 var down_at: Vector2
+var furthest := 0.0
+var grip_rise := 0.0
 var progress := 0.0
 var fold_position := 0.0
 var opened := false
@@ -21,6 +23,8 @@ var finishing := false
 var english := false
 var motion: Tween
 var old_address:=false
+var _wax_cover:=false
+var _rest_y:=0.0
 var outer_note:Label
 var outer_words:Array=[]
 
@@ -58,9 +62,11 @@ func mark_sheet(writer:String)->void:
 func configure(envelope_role: String, sheet_role: String, en: bool, already_open := false, tint:=Color.WHITE, pocket:=POCKET) -> void:
     name = "DrawOutLetter"
     old_address=envelope_role=="war_closed"
+    _wax_cover=envelope_role=="ordinary_closed"
     focus_mode = FOCUS_ALL
     english = en
     face = Mail.place(self,envelope_role,pocket,envelope_role=="rae_closed")
+    _rest_y=face.position.y
     var surface := face.get_child(0)
     var texture: Texture2D
     var region: Rect2
@@ -97,6 +103,9 @@ func configure(envelope_role: String, sheet_role: String, en: bool, already_open
         lip[1]=Vector2(.5,.64)
         lip_uv=lip
     front = _piece(texture,region,lip,lip_uv)
+    # The ordinary envelope's lip is unprinted stock. The wax and folds
+    # belong above it until the flap swings behind the insert.
+    if _wax_cover:move_child(flap,-1)
     if envelope_role=="rae_closed":
         var lower_ink:=face.find_child("RaeSignature",true,false).get_parent().duplicate() as Control
         lower_ink.get_node("RaeDedication").free()
@@ -204,7 +213,6 @@ func _has_point(point: Vector2) -> bool:
     if not is_instance_valid(sheet):return false
     # The pocket is in front of the insert. Only paper visible above its lip can be picked up.
     if Geometry2D.is_point_in_polygon(front.get_transform().affine_inverse()*point,front.polygon):return false
-    if not is_instance_valid(sheet):return false
     var surface := sheet.get_child(0)
     var on_sheet := sheet.get_transform().affine_inverse()*point
     if surface is Polygon2D and Geometry2D.is_point_in_polygon(on_sheet,surface.polygon):return true
@@ -223,7 +231,10 @@ func _pose(value: float) -> void:
     fold_position = value
     var hinge := clampf(value,0.0,1.0)
     progress = maxf(value-1.0,0.0)
-    face.visible = value < .005
+    # Keyboard focus previews a closed letter as soon as the viewer opens.
+    # Lift the original face a few pixels without hiding its red seal.
+    face.visible = value < (.04 if _wax_cover else .005)
+    if _wax_cover and face.visible:face.position.y=_rest_y-hinge*70.0
     lining.visible = not face.visible
     flap.visible = lining.visible
     front.visible = lining.visible
@@ -241,38 +252,47 @@ func _pose(value: float) -> void:
 func _gui_input(event: InputEvent) -> void:
     if finishing:return
     if event.is_action_pressed("ui_accept") and not event.is_echo():
-        _settle(true,opened)
+        if not dragging:_settle(true,opened)
         accept_event()
     elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
         if event.pressed:
             if motion:motion.kill()
             down_at = event.position
+            furthest = 0.0
+            # Regrabbing a returning insert keeps the point under the finger.
+            grip_rise = progress*144.0 if opened else minf(fold_position,1.0)*62.0 + progress*110.0
             dragging = true
             grab_focus()
             if not opened:_pose(maxf(fold_position,.045))
         elif dragging:
             dragging = false
-            var rise: float = down_at.y-event.position.y
-            var tap := down_at.distance_to(event.position)<6
-            var take_out: bool = rise>=92 or (opened and tap)
+            # A drag back to the start is a cancellation, never a tap.
+            # A fast swipe can arrive as a down/up pair with no motion.
+            var tap := maxf(furthest,down_at.distance_to(event.position))<6
+            var rise: float = grip_rise + down_at.y-event.position.y
+            var take_out: bool = opened if tap else rise>=92
             var lift: bool = take_out or tap or rise>=48
             _settle(lift and not event.canceled,take_out and not event.canceled)
         accept_event()
     elif event is InputEventMouseMotion and dragging:
-        var rise := maxf(down_at.y-event.position.y,0)
-        var value := 1.0+rise/145.0 if opened else minf(rise/62.0,1.0)+maxf(rise-62.0,0)/110.0
+        furthest = maxf(furthest,down_at.distance_to(event.position))
+        var rise := maxf(grip_rise+down_at.y-event.position.y,0)
+        var value := 1.0+rise/144.0 if opened else minf(rise/62.0,1.0)+maxf(rise-62.0,0)/110.0
         _pose(clampf(value,0.0,2.0))
         accept_event()
 
 func _settle(lift: bool, take_out: bool) -> void:
     if motion:motion.kill()
-    if lift and not opened:
+    var opening_flap:=lift and not opened
+    if opening_flap:
         opened = true
         unsealed.emit()
         # Saving the lifted flap can fail. The owner rebuilds from its checkpoint.
         if not is_inside_tree():return
         _update_grip()
-    finishing = lift
+    # A partial pull on an open envelope returns the insert. It is still
+    # reachable throughout the return, even above the flap's lift threshold.
+    finishing = opening_flap or take_out
     if take_out:rustled.emit()
     var target := 2.0 if take_out else 1.0 if opened else 0.0
     var distance := absf(target-fold_position)

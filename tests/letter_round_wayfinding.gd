@@ -516,7 +516,10 @@ func run()->void:
         for k in range(index-2):
             var last:Dictionary=relay[index-1-k].turns.back()
             verify(str(last[locale_key]) in recalled[k],"the relay preserves each later speaker's last line")
-    for pair:Array in [["chef","solmere"],["bookseller","maya_private"],["guitarist","theo"],["lookout","performance"]]:
+    for pair:Array in [["chef","solmere"],["guitarist","theo"],["lookout","performance"]]:
+        j.state.events[pair[1]].done=true
+        verify(host.campaign._resident_after_work(pair[0]).is_empty(),"no unrelated encore "+str(pair[0]))
+    for pair:Array in [["bookseller","maya_private"]]:
         var actor:String=pair[0]
         j.state.events[pair[1]].done=true
         var story:Array=host.campaign._resident_after_work(actor)

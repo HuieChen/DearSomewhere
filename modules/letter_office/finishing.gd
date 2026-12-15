@@ -19,22 +19,23 @@ const POUR_ANGLE:=-.46
 const KIT_ZOOM:=440.0/preload("res://modules/letter_office/desk_view.gd").LETTERS.size.x
 const SPOON_SIZE:Vector2=Tools.AREAS.spoon.size*KIT_ZOOM
 const SEAL_SIZE:Vector2=Tools.AREAS.seal.size*KIT_ZOOM
-const BEADS_SIZE:Vector2=Tools.AREAS.beads.size*KIT_ZOOM
-const SPOON_BOWL:=Vector2(50.0/320,34.0/97)
+const BEADS_SIZE:Vector2=Tools.AREAS.beads.size*KIT_ZOOM*.74
+const SPOON_BOWL:=Vector2(60.0/320,26.0/97)
 const SPOON_REST:=Vector2(124,238)
 const MIN_CONTACT:=.12
 const SEAM_REACH:=80.0
 # Coordinates in the authored spoon sprite. The grip stays at its existing anchor.
 const SPOON_SOURCE:=Vector2(320,97)
-const SPOON_OPENING:=[Vector2(8,33),Vector2(14,26),Vector2(26,20),Vector2(42,17),
-	Vector2(58,17),Vector2(74,21),Vector2(87,27),Vector2(93,34),
-	Vector2(89,41),Vector2(76,47),Vector2(60,50),Vector2(49,51),
-	Vector2(33,49),Vector2(20,45),Vector2(11,40)]
-const SPOON_LIP:=(Vector2(9,34)/SPOON_SOURCE-SPOON_BOWL)*SPOON_SIZE
-const BEAD_PILE:=Vector2(254,566)
+const SPOON_OPENING:=[Vector2(9,25),Vector2(16,16),Vector2(34,10),Vector2(60,8),
+	Vector2(88,10),Vector2(105,15),Vector2(114,25),Vector2(105,34),
+	Vector2(87,40),Vector2(60,42),Vector2(40,46),Vector2(31,40),Vector2(15,34)]
+const SPOON_LIP:=(Vector2(36,56)/SPOON_SOURCE-SPOON_BOWL)*SPOON_SIZE
+const BEAD_PILE:=Vector2(278,500)
+# The centre of the left bead stays solid under both mouse and Enter.
+const PELLET_GRIP:=Vector2(.095,.76)
 const STAMP_REST:=Vector2(1160,490)
 const DIE_HALF:=Vector2(31,24)
-const MATCH_REST:=Vector2(425,640)
+const MATCH_REST:=Vector2(445,633)
 const DROP_HEIGHT:=55.0
 var letter_pos:=REST
 var returning_sheet:=false
@@ -88,20 +89,20 @@ func can_pour()->bool:
 	return candle and pellets and heat>=1 and pour_target().distance_to(SEAM)<=SEAM_REACH
 const SEAM=Vector2(720,525)
 const WICK=Vector2(160,461)
-const BOX=Rect2(240,626,107,18)
+const BOX=Rect2(302,626,107,18)
 func _init(host: Control) -> void: g=host
 func active() -> bool: return g.stage in ["ENVELOPE","WAX_SEAL"]
 func hint() -> String:
 	if g.stage=="ENVELOPE":
-		return "把折好的信放进信封，轻轻送入一半就好。" if not inserted else "拖住上方三角翻盖，向下拉到封口。"
+		return "把折好的信推入袋口，先留一半在外面。" if not inserted else "把三角封舌合下来。"
 	match phase:
-		"MATCH": return "拖起火柴，在火柴盒侧面划过，再把火苗移到烛芯。"
-		"PELLETS": return "拖一份蜡粒到小勺的凹槽里。"
-		"MELT": return "将勺子放在烛火上方，让蜡粒完全融化。"
-		"POUR": return "把融蜡勺移到封口圆标上方后松手。倒下的蜡无法收回。"
-		"POURING": return "正在倾倒。蜡迹会永久留在落下的位置。"
-		"STAMP": return "拖起印章，将底座压在蜡上，按住至少一秒再松开。" if pour_good else "蜡倒偏了，痕迹会保留。仍可盖章并寄出这封信。"
-		_: return "等待火漆冷却。印记已定型，不能重盖。"
+		"MATCH": return "在盒侧划亮火柴，再凑近烛芯。"
+		"PELLETS": return "把蜡粒放进勺里。"
+		"MELT": return "把勺子移到火上，等蜡化开。"
+		"POUR": return "勺口对着封口的圆标，松手倒蜡。蜡落下就收不回了。"
+		"POURING": return "蜡流下来了。"
+		"STAMP": return "把印章压在蜡上，按住一秒再抬起。" if pour_good else "蜡落偏了。就在这儿压章，信还是能寄。"
+		_: return "等蜡凉下来，印就定了。"
 func say() -> void: g.say(hint())
 func mouse_move(p: Vector2) -> void:
 	previous=pointer;pointer=p
@@ -301,21 +302,15 @@ func tool_hit(id:String,point:Vector2,origin:Vector2,extent:Vector2)->bool:
 	if not Rect2(Vector2.ZERO,Vector2.ONE).has_point(uv):return false
 	if not tool_masks.has(id):
 		var mask:=BitMap.new()
-		mask.create_from_image_alpha(Tools.ART[id].get_image(),.16)
+		mask.create_from_image_alpha(Tools.art(id).get_image(),.16)
 		tool_masks[id]=mask
 	var mask:BitMap=tool_masks[id]
 	return mask.get_bitv(Vector2i(uv*Vector2(mask.get_size())))
 
-func bead(at: Vector2, size: float = 1.0, seed_value: int = 0) -> void:
-	var points:=PackedVector2Array()
-	for i in 7:
-		var angle:=TAU*i/7+seed_value*0.21
-		points.append(at+Vector2(cos(angle)*9,sin(angle)*6)*size)
-	g.draw_colored_polygon(points,Color("893d35"))
-	ellipse(at+Vector2(-1,-2)*size,Vector2(6,3)*size,Color("b6634a"))
-	g.draw_line(at+Vector2(-4,-3)*size,at+Vector2(1,-4)*size,Color("d18d6a"),1.2)
+func bead(at: Vector2, size: float = 1.0, _seed_value: int = 0) -> void:
+	Tools.Art.place(g,"pellet",Rect2(at-Vector2(10,8)*size,Vector2(20,16)*size))
 func candle_art() -> void:
-	var extent:Vector2=Tools.AREAS.candle.size*KIT_ZOOM
+	var extent:Vector2=Tools.AREAS.candle.size*KIT_ZOOM*.82
 	var scale:=extent.x/146.0
 	var cover:=1.0-smoothstep(0,48,spoon.distance_to(WICK-Vector2(0,37)))
 	Tools.paint_candle(g,Rect2(WICK-Tools.WICK_SOURCE*scale,extent),candle,time,cover,lerpf(.35,1.0,smoothstep(0,.18,burn_age)))
@@ -384,6 +379,11 @@ func touches_flap(p:Vector2)->bool:
 func paper_ink(cream:String,kraft:String)->Color:
 	return Color(kraft if g.envelope_stock=="kraft" else cream)
 
+func envelope_piece(vertices:PackedVector2Array, paper:Texture2D, origin:Vector2, size:Vector2, tint:Color)->void:
+	var uv:=PackedVector2Array()
+	for point in vertices:uv.append((point-origin)/size)
+	g.draw_polygon(vertices,PackedColorArray([tint]),uv,paper)
+
 func draw_flap(tip:Vector2,front:bool)->void:
 	var left:=Vector2(POCKET_LEFT,MOUTH_Y)
 	var right:=Vector2(POCKET_RIGHT,MOUTH_Y)
@@ -391,11 +391,12 @@ func draw_flap(tip:Vector2,front:bool)->void:
 		g.draw_line(left,right,paper_ink("bba886","aa8057"),1.5,true)
 		return
 	if front:
-		var lift:=maxf(0.0,sin(flap*PI))
-		var shadow_tip:=tip+Vector2(2,6)*lift
-		g.draw_colored_polygon(PackedVector2Array([left,right,shadow_tip]),Color(.27,.21,.13,.18))
-	envelope_paper([left,right,tip],paper_ink("e8e5d8","d9b586") if front else paper_ink("e6e3d6","e4c799"),true)
-	g.draw_polyline(PackedVector2Array([left,tip,right]),paper_ink("bdac90","a7784d"),1.4,true)
+		var shadow:=tip+Vector2(0,6)
+		g.draw_colored_polygon(PackedVector2Array([left,right,shadow]),paper_ink("a9531b69","7d220e92"))
+	var face:=Tools.art("kraft" if g.envelope_stock=="kraft" else "cream")
+	var tint:=Color.WHITE if front else Color("fff2d8")
+	g.draw_polygon(PackedVector2Array([left,right,tip]),PackedColorArray([tint]),PackedVector2Array([Vector2(.01,.01),Vector2(.99,.01),Vector2(.5,.6)]),face)
+	g.draw_polyline(PackedVector2Array([left,tip,right]),paper_ink("e7b777","be713e"),1.4,true)
 
 static func pour_offset()->Vector2:
 	return SPOON_LIP.rotated(POUR_ANGLE)+Vector2.DOWN*DROP_HEIGHT
@@ -405,32 +406,30 @@ func wax_in_pool()->float:
 
 func envelope(at: Vector2 = Vector2(720,545), scale: float = 1.0, show_letter: bool = false) -> void:
 	g.draw_set_transform(at-Vector2(720,545)*scale,0,Vector2.ONE*scale)
-	preload("res://modules/letter_office/desk_ink.gd").shadow(g,Rect2(500,430,440,245),1.75)
-	g.paper(Rect2(500,430,440,245),paper_ink("cbc5b6","b2916b"))
 	var tip:=flap_tip()
+	var stock:="kraft_front" if g.envelope_stock=="kraft" else "cream_front"
+	var face:=Tools.art(stock)
+	var extent:=Vector2(440,245)
+	var corner:=Vector2(POCKET_LEFT,MOUTH_Y)
+	var right:=Vector2(POCKET_RIGHT,MOUTH_Y)
+	var down:=Vector2(0,extent.y)
+	var notch:=Vector2(720,504)
+	Tools.Art.place(g,stock,Rect2(corner,extent),6.0)
 	if tip.y<=MOUTH_Y:draw_flap(tip,false)
-	g.draw_rect(Rect2(510,431,420,213),paper_ink("e3cfa8","d3ad79") if flap>=0.95 else paper_ink("ae9879","90724f"))
+	g.draw_colored_polygon(PackedVector2Array([corner,right,notch]),paper_ink("cfac80","a75f3a"))
 	if show_letter and (in_pocket or inserted):g.folded_sheet(letter_pos, HALF_PAPER,true)
-	# Fold seams sit on a continuous front face so the insert cannot show through them.
-	envelope_paper([Vector2(500,MOUTH_Y),Vector2(940,MOUTH_Y),Vector2(940,675),Vector2(500,675)],paper_ink("dedbcf","c7a278"))
-	envelope_paper([Vector2(500,430),Vector2(748,525),Vector2(500,675)],paper_ink("dedbcf","c7a278"))
-	envelope_paper([Vector2(940,430),Vector2(692,525),Vector2(940,675)],paper_ink("dedbcf","c7a278"))
-	envelope_paper([Vector2(500,675),Vector2(720,500),Vector2(940,675)],paper_ink("edeadd","e1c298"))
-	g.draw_line(Vector2(503,672),Vector2(720,501),paper_ink("c3ac86","ab835c"),1.4)
-	g.draw_line(Vector2(937,672),Vector2(720,501),paper_ink("c3ac86","ab835c"),1.4)
+	# Both side folds come from unwarped paper. Only the top flap rotates.
+	envelope_piece(PackedVector2Array([corner,notch,corner+down]),face,corner,extent,Color("fff4e9"))
+	envelope_piece(PackedVector2Array([right,right+down,notch]),face,corner,extent,Color("f8eadc"))
+	envelope_piece(PackedVector2Array([corner+down,notch,right+down]),face,corner,extent,Color.WHITE)
+	var seam:=paper_ink("d49751a3","a3502ea0")
+	g.draw_polyline(PackedVector2Array([corner+down+Vector2(5,-6),notch,right+down-Vector2(5,6)]),seam,3.5,true)
 	if tip.y>MOUTH_Y:draw_flap(tip,true)
 	if show_letter and not in_pocket and not inserted:g.folded_sheet(letter_pos,HALF_PAPER)
 	if Rect2(500,430,440,245).has_point(pool): wax_art()
 	g.draw_set_transform(Vector2.ZERO)
-func envelope_paper(vertices: Array, color: Color, flap_face:=false) -> void:
-	var points:=PackedVector2Array(vertices)
-	g.draw_colored_polygon(points,color)
-	var coords:=PackedVector2Array()
-	for point in points:coords.append((point-Vector2(500,430))/Vector2(440,245))
-	if flap_face:coords=PackedVector2Array([Vector2.ZERO,Vector2.RIGHT,Vector2(.5,.60)])
-	preload("res://scripts/ui/paper_fibre.gd").polygon(g,points,coords,.45)
 func bead_origin()->Vector2:
-	return BEAD_PILE-Vector2(.19,.76)*BEADS_SIZE
+	return BEAD_PILE-PELLET_GRIP*BEADS_SIZE
 
 func draw() -> void:
 	# All four tools already occupy the wood when the sheet is folded.
@@ -448,24 +447,18 @@ func draw() -> void:
 
 func draw_kit()->void:
 	candle_art()
-	# Matchbox: lid, drawer and rough striking surface are separate visible layers.
-	var lid:=Rect2(BOX.position-Vector2(0,25),Vector2(BOX.size.x,26))
-	g.paper(lid.grow(3),Color("c38c5f"))
-	g.draw_rect(lid,Color("e9d4a6"))
-	g.draw_rect(BOX,Color("725b48"))
-	for x in range(int(BOX.position.x)+4,int(BOX.end.x)-3,5):
-		g.draw_line(Vector2(x,BOX.position.y+3),Vector2(x+3,BOX.end.y-3),Color("a58a67"),1,true)
-	g.draw_line(match_pos+Vector2(45,17),match_pos,Color("b9a079"),4,true)
-	g.draw_circle(match_pos,4,Color("9c4b39"),true,-1,true)
+	# Keep the painted striker on BOX, including during a missed strike.
+	Tools.Art.place(g,"matches",Rect2(BOX.position-Vector2(4,51),Vector2(115,72)),4)
+	g.draw_line(match_pos+Vector2(45,17),match_pos,Color("ffd497"),5,true)
+	g.draw_circle(match_pos,5,Color("852f1f"),true,-1,true)
+	g.draw_circle(match_pos-Vector2(1,1),3,Color("cf5532"),true,-1,true)
 	if match_lit:Tools.paint_flame(g,match_pos,.53,time)
-	# Use the original packet and its three beads at every stage.
-	var source:Texture2D=Tools.ART.beads
-	var bag:=Rect2(151,0,169,135)
-	var scale:=BEADS_SIZE/Vector2(source.get_size())
-	g.draw_texture_rect_region(source,Rect2(bead_origin()+bag.position*scale,bag.size*scale),bag)
+	var size:=BEADS_SIZE
+	var packet:=Rect2(bead_origin()+Vector2(.47,0)*size,size*Vector2(.53,.83))
+	Tools.Art.place(g,"packet",packet,3)
 	if not pellets and not pour_committed:
-		var origin:=pointer-BEADS_SIZE*Vector2(.26,.57) if drag=="pellets" else bead_origin()
-		g.draw_texture_rect_region(source,Rect2(origin,Vector2(151,135)*scale),Rect2(0,0,151,135))
+		var origin:=pointer-size*PELLET_GRIP if drag=="pellets" else bead_origin()
+		Tools.Art.place(g,"pellets",Rect2(origin+size*Vector2(0,.25),size*Vector2(.47,.75)),3.0)
 	var tilt:=0.0
 	if phase=="POURING":tilt=POUR_ANGLE*smoothstep(0,.2,pour)*(1.0-smoothstep(.83,1,pour))
 	var lip:=spoon+SPOON_LIP.rotated(tilt)
@@ -491,7 +484,7 @@ func draw_spoon_wax()->void:
 		var opening:=PackedVector2Array()
 		for point:Vector2 in SPOON_OPENING:opening.append(spoon_point(point))
 		var pool_points:=PackedVector2Array()
-		var center:=Vector2(50-11*smoothstep(.0,.67,pour),41)
+		var center:=Vector2(60-17*smoothstep(.0,.67,pour),27)
 		var radii:=Vector2(36,12)*sqrt(liquid)
 		for index in 36:
 			var edge:=center+Vector2.from_angle(TAU*index/36)*radii
@@ -500,5 +493,5 @@ func draw_spoon_wax()->void:
 			g.draw_colored_polygon(region,Color("a65343"))
 	if heat<.98:
 		for index in 3:
-			var pixel:=Vector2(32+18*index,35)
+			var pixel:=Vector2(36+23*index,25)
 			bead(spoon_point(pixel),.86*(1.0-heat),index)

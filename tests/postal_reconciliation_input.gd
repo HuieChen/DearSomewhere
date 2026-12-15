@@ -123,6 +123,15 @@ func run() -> void:
     verify(node("CardDocket").get_global_rect().encloses(correction) and not correction.intersects(node("CampaignFinish").get_global_rect()),"miscount feedback fits on the docket")
     verify(not correction.intersects(node("MissingCardRecord").get_global_rect()),"the correction never covers the rank")
     await click("CardSlot_1")
+    var moving: String="Tap another card or the gap." if en else "再点一张牌或空位。"
+    verify(node("MissingCardRecord").text==moving and node("CampaignFinish").disabled,
+        "a lifted card replaces the stale gap with a move, without supplying the missing rank")
+    var pending: Dictionary = host.modal.answer.duplicate(true)
+    pending.gap=7
+    var resumed:=Work.initial("inventory",pending,{})
+    verify(resumed.cards==pending.cards and resumed.held==1 and resumed.gap==-1 and pending.gap==7,
+        "resume a lifted card from an older marked docket without moving any card")
+    await shot("inventory-moving")
     await click("CardSlot_6")
     await key(KEY_ESCAPE)
     await settle(.4)

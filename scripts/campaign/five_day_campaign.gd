@@ -8,6 +8,7 @@ const StoryRecording=preload("res://scripts/campaign/story_recording.gd")
 const CLOSING_STORY_EVENTS:=["maya_fracture","maya_truth","maya_private","rae","last_letter","performance","somewhere"]
 const BoneTrade=preload("res://scripts/campaign/campaign_bone_trade.gd")
 const DeliveryReceipt=preload("res://scripts/campaign/delivery_receipt.gd")
+const SaturdayComic=preload("res://scripts/campaign/saturday_comic.gd")
 const Photos=preload("res://scripts/campaign/grandma_photos.gd")
 const PhotoView=preload("res://scripts/ui/kept_photo_view.gd")
 const UI=preload("res://scripts/ui/paper_ui.gd")
@@ -48,7 +49,7 @@ const LETTER_REFERRALS := {
         "咸鱼":["爪子签的？昨天你不是为了那张回执，特地来我这儿拿骨头么？","A paw signature? You came to my truck for a bone for that receipt yesterday, remember?"]
     },
     "war_letter:2": {
-        "cici":["咦，这门牌比我还老！上回换号码，树下下棋的那位把整条街背了一遍。我还偷偷对了表，全对耶。","That house number’s older than me! The man who plays chess under the tree knew the whole street by heart. I checked. Every single one!"]
+        "cici":["树下那位 Arthur 记得旧门牌。你拿给他看看。","Arthur remembers the old house numbers. Show him the envelope. He’s under the tree."]
     },
     "old_quarrel:1": {
         "Maya":["我那份节目单上，出场顺序也改了。铅笔写的，擦过两回，斜着看还看得见。","The running order changed on my copy too. Pencil, rubbed out twice. You can still see it at an angle."],
@@ -61,16 +62,16 @@ const LETTER_REFERRALS := {
         "咸鱼":["全镇的人都能读？我这儿只来吃饭的。要是放到社区中心，来办事的人也能看见。","Everyone in town can read it? I only see the lunch crowd. At the community center, anyone coming in on an errand would see it."]
     },
     "rae:1": {
-        "Maya":["那晚风大得很。有人把节目单塞在录音机下面，我走了老远，还听见她喊我回来拿。","It was terribly windy. Someone pinned my programme under a recorder. I was halfway down the hill when she called me back for it."],
+        "Maya":["Rae 要借听的，是晚场那一份。","Rae asked to hear the late show."],
         "Xanni":["节目单我收过一份。你想问那晚听起来是什么样，去观景台吧。那边有人比我记得清楚。","I kept a programme. If you want to know what it sounded like, try the lookout. Someone there remembers it better than I do."]
     },
     "music_home:2": {
-        "cici":["昨天我学怪兽叫，南星都没理我。倒是树下的小家伙，连面包袋都扔了，跑来听第二声。","I did my monster roar yesterday. Star South ignored me. The little fellow under the tree dropped his bag of bread and came running for an encore."],
+        "cici":["小浣熊常去树下找 Arthur。","Raccoon often goes to see Arthur under the tree."],
         "咸鱼":["小浣熊？它刚往棋摊那边跑，嘴里还学怪兽叫呢。","Raccoon? It just ran towards the chess corner, doing its best monster impression."]
     },
     "offer:1": {
         "Maya":["我记得这支笔。有人在我店里试过，试笔纸上画了一排小鸭子。","I know that pen. Someone tried one here and left a whole row of ducklings on the scrap paper."],
-        "咸鱼":["海阶居民楼有个姑娘，等三明治的时候老爱画我的餐车。上回给我画了四个轮子，我说这下可跑得快了。","A girl from the Sea Steps flats sketches my truck while she waits for lunch. Gave it four wheels last time. I told her I’d fly."]
+        "咸鱼":["海阶居民楼有个姑娘，等三明治的时候老爱画我的餐车。","A girl from the Sea Steps flats sketches my truck while she waits for her sandwich."]
     }
 }
 # First line is Anne's question before choosing a place. The second is a
@@ -130,9 +131,6 @@ var journey:RefCounted=State.new()
 const TaskSlip = preload("res://scripts/campaign/task_slip.gd")
 var task_hud_day:=0
 var task_hud_text:=""
-# Session-only. Asking for a direction teaches the control, never a fact
-# about a resident or a destination. Keep it discoverable in each locale.
-var _asked_on_day:Dictionary={}
 var task_hud_mark:=""
 var task_hud_checks:Array[String]=[]
 var target:Button
@@ -262,7 +260,7 @@ func _counter_exchange(day:int)->Array:
         4:
             return [{"speaker":"Mossner","zh":"你瞧，这戳都快看不清了。碰见写信的人，问一句，还寄不寄？台角写着「音乐交流」的那封，送社区中心就好。","en":"You can barely read that postmark. If you run into whoever wrote it, ask if they still want it sent. The one marked ‘Music Exchange’ goes to the community centre."}]
         5:
-            return [{"speaker":"Mossner","zh":"待认领那格还剩张贺卡。打开听听，说不定你认得这调子。","en":"There’s a card left in the unclaimed tray. Open it up. You might know the tune."}]
+            return [{"speaker":"Mossner","zh":"待认领那格还剩张贺卡。","en":"There’s still a card in the unclaimed tray."}]
     return []
 
 # The question on the paper is Anne's first line. Only a completed exchange
@@ -272,16 +270,14 @@ const COUNTER_QUESTIONS := {
     2:["缺了一件呢？","What if one’s missing?"],
     3:["搬过两次呢？","Moved twice?"],
     4:["要是改主意了呢？","Second thoughts?"],
-    5:["你还记得曲子吗？","Remember the tune?"]
+    5:["头一天捡的那张？","The one I found on my first day?"]
 }
 
 func _counter_reply(day:int)->Array:
     match day:
         1:
             return [
-                {"speaker":"Mossner","zh":"嗯。刚替她看店那阵，谁推门进来都要问我一句：「她今天不在啊？」","en":"Yes. For weeks, everyone asked, ‘Is she off today?’"},
-                {"speaker":"Anne","zh":"我今年休学，本来想来收拾她的东西。现在倒想背上她的邮袋，走一趟她走过的路。","en":"I took a year off school. I came to sort her things. Now I want to walk her route."},
-                {"speaker":"Mossner","zh":"那你可得多带支笔。她出门带一支，回来也带一支。十回有九回，带回来的是别人的。","en":"Take a spare pen. She’d leave with one and come home with someone else’s."}]
+                {"speaker":"Mossner","zh":"嗯。刚替她看店那阵，谁推门进来都要问我一句：「她今天不在啊？」","en":"Yes. For weeks, everyone asked, ‘Is she off today?’"}]
         2:
             return [
                 {"speaker":"Mossner","zh":"那格就空着。上回我挪了一件去补，数到最后，倒像是少了只箱子。","en":"Leave its space empty. I shifted everything along once. By the end it looked as though we’d lost a whole crate."}]
@@ -290,13 +286,10 @@ func _counter_reply(day:int)->Array:
                 {"speaker":"Mossner","zh":"上回我也碰上过。两个地址都没错，就差了一个星期。幸亏我又看了一眼存根上重投的日子。","en":"Both were right, a week apart. The date on the stub settled it."}]
         4:
             return [
-                {"speaker":"Mossner","zh":"那就把信还回去。有人写完信，往邮筒里一塞，心里就好受了。","en":"Then we give it back. Sometimes just dropping a letter in the box is enough."},
-                {"speaker":"Anne","zh":"走到下一个街口，又想追回来？","en":"And by the next corner you want it back?"},
-                {"speaker":"Mossner","zh":"嗯。你外婆走头一段路，特意走得慢。","en":"Mm. Your grandma always took that first block nice and slow."}]
+                {"speaker":"Mossner","zh":"还没寄出去的话，就还给写信的人。","en":"If it hasn’t gone out yet, give it back to the sender."}]
         5:
             return [
-                {"speaker":"Mossner","zh":"前半段会。后半段我一哼，就拐到邮局门铃上去了。","en":"The first half. Somewhere in the middle I always end up humming the post office doorbell."},
-                {"speaker":"Anne","zh":"那我找人接着哼。听听从哪儿开始跑调的。","en":"I’ll get someone to finish it. Let’s see where you go off key."}]
+                {"speaker":"Mossner","zh":"嗯，一直没人来领。","en":"Yes. Nobody’s come for it yet."}]
     return []
 
 func _morning_words(day:int)->Array:
@@ -511,7 +504,7 @@ func resident_present(id:String)->bool:
 
 func _wednesday_stall()->bool:
     if not active():return false
-    var place:String=journey.current_step().get("place","")
+    var place:String=journey.step_place()
     var minute:=int(host.core.state.minute)
     if journey.token()=="anonymous:3" and place=="community_center":return true
     return int(journey.state.day)==3 and minute>=720 and minute<990 and place!="tarot_shop"
@@ -523,10 +516,10 @@ func shop_open(place: String) -> bool:
         var keepsake:=preload("res://scripts/campaign/heirloom_words.gd").read(journey)
         if keepsake.disc or (journey.state.finished and "Hear" not in keepsake.words):return true
     if active() and place=="bookstore" and int(journey.state.day)==5 and journey.state.events.last_letter.done:return true
-    if active() and journey.current_step().get("place")==place:
+    if active() and journey.step_place()==place:
         # A visit written into the story is an appointment with that resident.
         return true
-    if place=="tarot_shop" and active() and journey.token()=="anonymous:3" and journey.current_step().get("place")!="tarot_shop":
+    if place=="tarot_shop" and active() and journey.token()=="anonymous:3":
         return false
     return ShopHours.regular_open(place,day,minute)
 
@@ -719,7 +712,6 @@ func at(place:String)->bool:
 func _task_hud_completed(key:String)->void:
     if key=="step:somewhere:0":return
     var completed:=task_hud_text if key==task_hud_mark else TaskSlip.Marks.describe(self,key)
-    completed=completed.trim_suffix(_ask_prompt())
     if not completed.is_empty():task_hud_checks.append(completed)
     _refresh_task_caption()
 
@@ -746,7 +738,7 @@ func _refresh_task_caption()->void:
     if active() and host.view=="world":
         var step:Dictionary=journey.current_step()
         var place:=str(step.get("place",""))
-        if journey.token() in ["music_found:0","food_application:2","mayor:3"] or (step.get("kind")=="talk" and place in host.SHOP_INTERIORS and not has_mail_to_present()):
+        if journey.token() in ["music_found:0","food_application:2","mayor:3"] or (place in host.SHOP_INTERIORS and not has_mail_to_present()):
             _slip_stop=place
             _slip_near=at(place)
 
@@ -893,11 +885,15 @@ func _mount_dropped_card(place: String) -> void:
     for changed:Signal in [button.mouse_entered,button.mouse_exited,button.focus_entered,button.focus_exited,button.button_up]:
         changed.connect(feel)
     button.button_down.connect(card.feel_edge.bind(0.0))
-    var pick:=_lift_ground_card.bind(card,x)
-    button.pressed.connect(func():
-        if host.busy or is_instance_valid(host.modal) or card.lifting:return
-        if absf(host.walker.foot.x-x)<CARD_PICKUP_DISTANCE:pick.call()
-        else:host.walker.walk_to(Vector2(x-42 if host.walker.foot.x<x else x+42,872),pick))
+    button.pressed.connect(_approach_ground_card.bind(card,x))
+
+func _approach_ground_card(card:MusicPopUp,x:float)->void:
+    if host.busy or is_instance_valid(host.modal) or card.lifting:return
+    if absf(host.walker.foot.x-x)<CARD_PICKUP_DISTANCE:
+        _lift_ground_card(card,x)
+    else:
+        var stop:=Vector2(x-42 if host.walker.foot.x<x else x+42,872)
+        host.walker.walk_to(stop,_lift_ground_card.bind(card,x))
 
 func _lift_ground_card(card:MusicPopUp,x:float)->void:
     if not is_instance_valid(card) or not card.is_inside_tree() or card.get_parent()!=target:return
@@ -1126,7 +1122,7 @@ func _add_xiaoliu_bubble(hit:Button)->void:
     cue.position.y=-cue.size.y*cue.scale.y-12.0
     cue.pressed.connect(hit.pressed.emit)
 
-func interact_here()->bool:
+func interact_here(approach_card:bool=false)->bool:
     if not active() or opening or host.busy or is_instance_valid(host.modal):return false
     if at("post_office"):
         var room:Node=host.stage.get_node_or_null("PostOfficeInterior")
@@ -1148,10 +1144,11 @@ func interact_here()->bool:
     if current.is_empty() or not at(str(current.place)):return false
     if current.kind=="sound":
         var x:=_anchor(current.place)
-        if absf(host.walker.foot.x-x)>=CARD_PICKUP_DISTANCE or not is_instance_valid(target):return false
+        if not is_instance_valid(target):return false
+        if not approach_card and absf(host.walker.foot.x-x)>=CARD_PICKUP_DISTANCE:return false
         var card:=target.get_node_or_null("DroppedMusicCard") as MusicPopUp
         if card==null:return false
-        _lift_ground_card(card,x)
+        _approach_ground_card(card,x)
         return true
     open_current()
     return true
@@ -1179,7 +1176,7 @@ func intercept_actor(id:String, from_dialogue_cue:=false)->bool:
             return true
     if id=="resident" and not (active() and journey.current_step().get("speaker","")=="Arthur" and at(str(journey.current_step().place))):
         _talk({"speaker":"Arthur","lines":[],"ambient":true,"casual":true,"turns":[
-            {"speaker":"Arthur","zh":"棋摊还要开。今天还没人输给我。","en":"I still have to open the chess stall. Nobody’s lost to me yet today."}
+            {"speaker":"Arthur","zh":"坐吧。","en":"Have a seat."}
         ]},Callable(),from_dialogue_cue)
         return true
     if active():
@@ -1204,14 +1201,18 @@ func intercept_actor(id:String, from_dialogue_cue:=false)->bool:
             host._close(true)
             return true,from_dialogue_cue)
         return true
-    if active() and id=="lookout" and journey.last_photo_available() and not journey.state.evidence.has("last_photo"):
-        if from_dialogue_cue:offer_last_photo()
-        else:host.offer_dialogue_cue("Rae",Vector2(1104,304),offer_last_photo)
-        return true
-    if active() and id == "lookout" and journey.state.events.rae.done:
+    if active() and id=="lookout":
         var memories: Array = journey.event("rae").get("revisits", [])
         var heard := int(journey.state.flags.get("rae_memories_heard", 0))
-        if heard >= 0 and heard < memories.size():
+        var can_talk:bool=journey.state.events.rae.done and heard>=0 and heard<memories.size()
+        # If Anne left the photo with Rae, let them talk without making
+        # the player accept it first. The print is still there afterwards.
+        var left_with_rae:bool=journey.state.flags.get("last_photo_choice","")=="rae"
+        if journey.last_photo_available() and not journey.state.evidence.has("last_photo") and not (left_with_rae and can_talk):
+            if from_dialogue_cue:offer_last_photo()
+            else:host.offer_dialogue_cue("Rae",Vector2(1104,304),offer_last_photo)
+            return true
+        if can_talk:
             _talk({"speaker":"Rae", "ambient":true, "revisit":heard, "turns":memories[heard]},Callable(),from_dialogue_cue)
             return true
     if id=="TarotGuest" and offer_tarot_return():
@@ -1240,15 +1241,15 @@ func _habit_words(id:String)->Array:
     var minute:=int(host.core.state.minute)
     if host.view=="world" and KEEPER_SHOPS.has(id) and keeper_location(KEEPER_SHOPS[id])=="doorstep":
         match id:
-            "bookseller":return ["你摸摸这本的书脊，还有点潮。摊开吹一会儿，合上才不会黏。","Feel the spine. Still damp. If I shut it now the pages will stick."]
-            "TarotGuest":return ["帮我捏住这个角？上回饼干掉了些屑，我一收牌，全兜进布里了。","Hold this corner? My biscuit crumbled last time. I folded all the crumbs up with the cards."]
-            "record_clerk":return ["在店里看着像一道划痕。你看，对着天光转半圈……是根头发。Theo 说下回来听这面。","I thought it was scratched. Tilt it towards the sky like this… Oh. Just a hair. Theo asked to hear this side next time."]
+            "bookseller":return ["书脊还有点潮，得摊开晾一会儿。","The spine’s still damp. I’ll leave it open to dry."]
+            "TarotGuest":return ["等一下，我把牌收好。","Just a second, let me put these away."]
+            "record_clerk":return ["还好，是根头发。我以为唱片划了。","Oh, it’s a hair. I thought the record was scratched."]
     match id:
         "community":
             if int(journey.state.day)==2 and journey.state.events.cat_letter.done and not journey.state.events.food_application.done:
                 return ["给中心买点橘子。南星鼻子可灵了，我得把袋口系好。","I’m getting oranges for the center. Star South can sniff these out. I’d better tie the bag shut."]
             if journey.state.events.mayor.done:
-                return ["昨天那枚小爪印，我晾了好一会儿才敢夹进本子里。你看，这一角可一点都没蹭花。","I let that little paw print dry before I tucked it into my book. Look, this corner didn’t smudge at all."] if int(journey.state.day)==2 else ["这张我先夹起来。南星一看见纸就想往上按爪子，可勤快了。","Let me put this one away. Star South sees a sheet of paper and he’s ready to stamp it. Such a diligent little clerk."]
+                return ["昨天那枚爪印晾了好久才干。","That paw print took ages to dry yesterday."] if int(journey.state.day)==2 else ["等我把这张收好，别又让南星踩上去了。","Let me put this away before Star South steps on it again."]
         "bookseller":
             if host.view=="bookstore":return ["梯子旁边的书刚收回来，书脊还潮着。你先翻架上那本吧。","The books by the ladder just came in. The spines are still damp. Try the one on the shelf."]
         "TarotGuest":
@@ -1258,26 +1259,20 @@ func _habit_words(id:String)->Array:
             if minute<720:return ["叶子朝里放。这边早上晒得快，摆反了，中午就蔫。","Leaves facing in. The sun hits this side early. Other way round and they’ll wilt by lunch."]
         "FoodTruckGuest":
             if int(journey.state.day)==3:return ["你也等环镇线？我替你往那头瞧着。","Waiting for the Loop too? I’ll keep an eye out."]
-            if minute>=720 and minute<780:return ["我的那份先搁着，它还冒气呢。我每天都忍不住先咬一口，每天都烫。","Mine can sit a minute. Still steaming. Every day I bite too soon and burn my tongue."]
+            if minute>=720 and minute<780:return ["我的那份先搁着，还烫呢。","I’ll let mine cool a bit."]
     return []
 
 # Neighbours talk about something Anne actually delivered. Let the player
 # leave mid-conversation and pick it up later, like any other town news.
 const ROUND_VISITS := {
     "mayor:4": ["community", [
-        ["cici","这张给你。南星签完名，又往我的便签上踩了一脚。","This one’s yours. Star South signed, then stepped right on my notepad."],
-        ["Anne","一式两份？","One for the files and one for me?"],
-        ["cici","嗯！本来还有第三份，在我袖子上。","Mm-hm! There’s a third one, too. On my sleeve."]
+        ["cici","南星签完名，又往我的便签上踩了一脚。","Star South signed, then stepped right on my notepad."]
     ]],
     "theo:3": ["record_clerk", [
-        ["Xanni","你送来生日卡以后，Theo 问我，店里下一个过生日的是谁。","After you brought that card, Theo asked whose birthday was next here."],
-        ["Anne","轮到谁了？","Whose is it?"],
-        ["Xanni","这台唱机。星期六满二十岁。他说那也得弹一首。","The record player turns twenty on Saturday. He says that counts. He’s playing it a song."]
+        ["Xanni","Theo 收到他姑妈那张卡了。谢谢你帮他找。","Theo got his aunt’s card. Thanks for finding it."]
     ]],
     "radio:3": ["record_clerk", [
-        ["Xanni","Arthur 打电话来，问店里有没有刚才广播里那张唱片。","Arthur rang to ask if I had the record they’d just played on the radio."],
-        ["Anne","他说曲名了吗？","Did he give you a title?"],
-        ["Xanni","他哼了两句。后面半首，是跟他下棋的人接着哼完的。","He hummed a few bars. The fellow across the chessboard finished the tune for him."]
+        ["Xanni","Arthur 打电话来，问店里有没有刚才广播里那张唱片。","Arthur called to ask if I had the record he’d just heard on the radio."]
     ]],
     "music_home:2": ["community", [
         ["cici","小浣熊把贺卡举到南星耳朵边上了。","Raccoon held the card right up to Star South’s ear."],
@@ -1328,28 +1323,11 @@ func _resident_after_work(id: String) -> Array:
 func _after_work_story(id:String)->Array:
     var events: Dictionary = journey.state.events
     match id:
-        "chef":
-            if events.solmere.done:
-                return [{"speaker":"咸鱼","zh":"Arthur 借走我的夹子，说要夹一张信纸。你看我现在怎么翻鱼。","en":"Arthur borrowed my tongs to hold a sheet of paper flat. Now watch me turn this fish."},
-                    {"speaker":"Anne","zh":"用两把勺？","en":"With two spoons?"},
-                    {"speaker":"咸鱼","zh":"嘘。快翻过去了。","en":"Shh. Nearly got it."}]
         "bookseller":
             if events.maya_private.done:
                 return [{"speaker":"Maya","zh":"伸一下手。就托住最底下那本。","en":"Give me a hand? Just hold the bottom book."},
                     {"speaker":"Anne","zh":"这本？","en":"This one?"},
                     {"speaker":"Maya","zh":"嗯。好了。谢谢你，Anne。","en":"Mm. There we go. Thanks, Anne."}]
-        "guitarist":
-            if events.theo.done:
-                return [{"speaker":"Theo","zh":"你把这一段再哼一次。我总把最后一个音唱早。","en":"Hum that bit again, would you? I keep coming in early on the last note."},
-                    {"speaker":"Anne","zh":"我也不知道该在哪儿进。","en":"I don’t know when it comes in either."},
-                    {"speaker":"Theo","zh":"那正好。咱俩各唱各的，我听听哪个顺耳。","en":"Perfect. You do yours, I’ll do mine. Let’s hear which one works."}]
-        "lookout":
-            if events.performance.done:
-                return [{"speaker":"Anne","zh":"刚才我连咳嗽都忍着。忘了这是录下来的。","en":"I was holding in a cough just now. I forgot it was a recording."},
-                    {"speaker":"Rae","zh":"我也这样。一放，手就去找琴弦了。","en":"I do that too. Soon as it starts, my fingers go looking for the strings."},
-                    {"speaker":"Rae","zh":"你走里面。靠栏杆这块木板，一踩就溅一裤脚的水。","en":"Take the inside. Step on that board by the rail and you’ll get a trouser leg full of water."},
-                    {"speaker":"Anne","zh":"你怎么知道？","en":"How do you know?"},
-                    {"speaker":"Rae","zh":"你看我这只袜子。","en":"Look at my sock."}]
     return []
 
 const Invitation=preload("res://scripts/campaign/resident_invitation.gd")
@@ -1361,6 +1339,7 @@ func open_current(during_passage:bool=false, from_dialogue_cue := false)->void:
     if not at(str(current.place)):satchel();return
     if current.kind=="sound" and absf(host.walker.foot.x-_anchor(current.place))>=CARD_PICKUP_DISTANCE:
         host._close()
+        interact_here(true)
         return
     if host.view=="world" and str(current.place) in host.SHOP_INTERIORS:
         host._enter_shop(str(current.place))
@@ -1704,37 +1683,37 @@ func _last_informed_witness(token:String,heard:Array)->String:
 # A first miss draws attention to something already on the outside.
 # Only LETTER_REFERRALS are eyewitness accounts that belong on the map.
 const SECOND_LOOK := {
-    "mayor:1":["这爪子可真够大的。戳上那行小字，你念念看？","That’s quite a paw! Can you read the little words on the stamp?"],
-    "offer:1":["这么大的‘恭喜你’，差点把角落里那支笔给看漏了。谁会先注意到它呀？","That big ‘Congratulations’ nearly made me miss the pen in the corner. Who’d spot that first?"],
-    "returned_mayor:1":["名字涂掉了，爪印倒清楚。昨天签收那张，还在你手上吗？","The name’s gone, but the paw’s clear. Still got yesterday’s receipt?"],
-    "cat_letter:1":["别拿袖子蹭。蜡里那根毛要是掉了，就只剩个爪印啦。","Careful with your sleeve. Lose that hair in the wax and all you’ve got is a paw print."],
-    "food_application:1":["这纸角可把我看饿了。撕下来以前，旁边还排着什么菜呀？","That scrap’s making me hungry. What else was on the menu before it tore?"],
-    "cici_forward:2":["这回贴了新门牌。你上次见她，是去给谁送信来着？","A fresh address label. Who were you delivering to the last time you saw her?"],
+    "mayor:1":["爪印旁边还有一行小字。","There’s small print beside the paw print."],
+    "offer:1":["右下角印的是支笔。","There’s a pen printed in the bottom right corner."],
+    "returned_mayor:1":["名字涂掉了，爪印倒清楚。","The name’s gone, but the paw print is clear."],
+    "cat_letter:1":["封蜡里粘了根毛。","There’s a hair in the wax."],
+    "food_application:1":["像是从菜单上撕下来的。","It looks like a scrap of a menu."],
+    "cici_forward:2":["这张门牌号是后来贴的。","This address label was added later."],
     "war_letter:2":["找 Arthur？他在树下摆棋呢。","Arthur? He’s setting up his chessboard under the tree."],
     "blank:1":["环镇线　LOOP","Town Loop"],
-    "anonymous:1":["在巷子里看晚霞，屋檐总把云切成一条条的。哪儿能看见一整片呢？","In the lanes the rooftops cut the clouds into strips. Where could you see the whole sky?"],
-    "anonymous:2":["留一份饭不稀奇。都要收摊了还给留着，那得有多熟呀。","Saving a meal is one thing. Keeping it till closing? They must know each other well."],
-    "anonymous:3":["擦牌还得铺块布？我们打完牌，在裤腿上蹭两下就收了。","A cloth just for the cards? We wipe ours on our trousers and put them away."],
-    "old_quarrel:1":["两个字母挤在邮戳边上。光认出一个，恐怕还得问另一个。","Two initials beside the postmark. If you find one of them, ask about the other."],
-    "visible:1":["办音乐交流也得填申请呀？我还以为带上琴就能去呢。","You have to apply for the music exchange? I thought you just turned up with an instrument."],
-    "solmere:1":["全镇都能看？那得找张谁路过都能停下来读两行的桌子。","For the whole town? You’d need a table where anyone passing could stop and read a line or two."],
-    "rae:1":["节目单上写的都是上台的人。那天在底下听的人呢？","The programme lists the performers. What about the people who came to listen?"],
-    "music_home:2":["找小浣熊？面包边一响，它耳朵就竖起来。还记得那袋面包在哪儿找着的吗？","Looking for Raccoon? His ears perk up at a bread bag. Remember where you found that bag?"]
+    "anonymous:1":["傍晚看云？得找个屋顶挡不住的地方。","Watching clouds at dusk? Somewhere above the rooftops."],
+    "anonymous:2":["收摊了还留着一份饭。","Someone set aside a meal at closing time."],
+    "anonymous:3":["你说的那块蓝布，我没见过。","I haven’t seen that blue cloth."],
+    "old_quarrel:1":["邮戳边上有两个字母。","There are two initials beside the postmark."],
+    "visible:1":["是报名表。上面写着「音乐交流」。","It’s an application. It says “Music Exchange.”"],
+    "solmere:1":["给全镇的？放我这儿可没几个人看得见。","For the whole town? Hardly anyone would see it here."],
+    "rae:1":["节目单可没写台下坐着谁。","A programme won’t tell you who was in the audience."],
+    "music_home:2":["找 Siri？面包袋一响，它耳朵就竖起来了。","Looking for Siri? One rustle of a bread bag and his ears prick right up."]
 }
 
 const LOCAL_REPLIES := {
-    "闹闹":["我跟人下棋，认得出谁爱走哪一步。这封可猜不着。","I can tell who I’m playing by their opening move. This one beats me."],
-    "尘缘":["哎，先别搁这儿，杯底有水。认不出来，还是你收好吧。","Oh, mind the wet ring under my cup. I can’t place this one."],
-    "BEETMAN":["我手上全是泥，就这么看吧。唔，没见过。","Dirt all over my hands. Hold it there… No, I haven’t seen it."],
-    "Maya":["我这儿只有借书人的字迹。光凭这点儿，我可不敢替人认。","I know the handwriting on my loan slips. I wouldn’t risk a guess from this."],
-    "咸鱼":["唔，认不出。你拿高点，我手上全是油。","Can’t place it. Hold it up a bit, I’ve got grease on my hands."],
-    "cici":["等一下，我翻过来瞧瞧。唔……还给你，边角我可一点都没折哦。","Let me see the back. Hmm… Here you go. Look, I didn’t bend a single corner!"],
-    "Xanni":["我连唱片翻个面都认得。这封嘛，正反两面都难住我了。","I can tell a record by its B-side. This one’s got me stumped on both sides."],
-    "Arthur":["猜错一步棋还能悔。信可不敢替人乱收。","I can take back a bad move. Can’t do that with somebody else’s mail."],
-    "冥冥":["先收好，菜筐底下漏水呢。这里头可没我的信。","Keep that clear of the dripping crates. No mail for me there."],
-    "Rae":["风大，捏紧点。这封我认不出。","Hold tight, the wind’s picking up. I don’t know this one."],
-    "Theo":["能哼出来的我倒记得住。这个……我帮不上忙了。","If I can hum it, I remember it. This one’s beyond me."],
-    "夏透明":["我可不敢靠抽牌给人送信。你还是留着它吧。","I wouldn’t trust a card draw with someone’s post. Better hang on to it."]
+    "闹闹":["没见过这笔迹。","I’ve never seen that handwriting."],
+    "尘缘":["小心，杯底有水。你先拿着吧。","Careful, the table’s wet. Hang on to it."],
+    "BEETMAN":["我手上全是泥，先别给我。","My hands are muddy. You hold it."],
+    "Maya":["我也认不出来。","I can’t place it either."],
+    "咸鱼":["拿高点，我手上全是油。嗯，不是我的。","Hold it up a little. My hands are greasy. No, that’s not mine."],
+    "cici":["我看看背面……还是认不出来。","Let me see the back… No, I can’t tell."],
+    "Xanni":["我也没见过。","I haven’t seen it either."],
+    "Arthur":["这封你得再问问。","You’ll have to ask around."],
+    "冥冥":["我没见过。别放这儿，筐底下有水。","I haven’t seen it. Mind the water under the crate."],
+    "Rae":["拿稳了，风大。我也认不出来。","Hold on tight, it’s windy. I can’t place it."],
+    "Theo":["抱歉，帮不上忙。","Sorry, I can’t help with that one."],
+    "夏透明":["这封不是给我的。","That one isn’t for me."]
 }
 
 func _referral_words(token:String,person:String)->Array:
@@ -1745,17 +1724,10 @@ func _referral_words(token:String,person:String)->Array:
     var saved:Dictionary=journey.work(token.get_slice(":",0))
     if _heard_referrals(token,saved).is_empty() and SECOND_LOOK.has(token):
         return SECOND_LOOK[token]
-    if person=="尘缘" and int(journey.state.day)==3:return ["不是我的。你收好，车来了。","That one’s not mine. Put it away, here comes the bus."]
-    return LOCAL_REPLIES.get(person,["这封我认不出。别拆，留给收信的人吧。","I can’t place it. Let’s leave it sealed for whoever it’s for."])
+    if person=="尘缘" and int(journey.state.day)==3:return ["不是我的。","It’s not mine."]
+    return LOCAL_REPLIES.get(person,["这封我也认不出。","I don’t recognise this one either."])
 
 # An optional next stop, never filed as something Anne has witnessed.
-func _ask_prompt()->String:
-    return host._tr("\n点任务单问路","\nTap for a hint")
-
-func note_direction_request()->void:
-    _asked_on_day[host.preferences.values.language]=int(journey.state.day)
-    _refresh_task_caption()
-
 func route_suggestion()->String:
     var token:String=journey.token()
     if not ROUND_LEADS.has(token) or not _morning_seen() or not has_mail_to_present() or _awaiting_pickup():return ""
@@ -1999,6 +1971,8 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
     host._close()
     if is_instance_valid(host.walker):host.walker.cancel();host.walker.manual_enabled=false
     var turns:Array=current.turns
+    if journey.token()=="offer:1" and current.speaker=="周晓六" and not current.get("ambient",false):
+        SaturdayComic.prepare()
     var variant:Dictionary=current.get("variants",{})
     if not variant.is_empty() and journey.state.get("flags",{}).get(variant.flag)==variant.value:
         turns=variant.turns
@@ -2045,7 +2019,11 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
     if current.speaker=="小浣熊":portrait=""
     if host.view == "world":
         host._hide_courier_for_closeup(true)
-    host._track_conversation_actors(dialogue, str(ACTORS.find_key(str(current.speaker))))
+        # Saturday's street figure is supplied by the story, outside the resident registry.
+        if current.speaker=="周晓六" and is_instance_valid(supplied_actor) and supplied_actor.get_meta("depicted_speaker","")==current.speaker:
+            dialogue.track_scene_actors(host.walker,supplied_actor)
+        else:
+            host._track_conversation_actors(dialogue, str(ACTORS.find_key(str(current.speaker))))
     if counter:
         # The counter portrait takes over from the small figure just like a
         # street conversation. The prompt and the body target are siblings.
@@ -2360,7 +2338,13 @@ func _after_committed_step(expected:String,world_saved:=false)->void:
         host._save()
     var next:Dictionary=journey.current_step() if journey.current_id()==finished_event else {}
     var delivery:Dictionary=journey.delivery_record(expected)
-    if not delivery.is_empty():
+    if expected=="offer:1" and not delivery.is_empty():
+        # The strip takes the place of the receipt. The signed entry is still in the log.
+        host._close();mount()
+        var strip:Control=host._overlay(true,.48,true)
+        strip.set_script(SaturdayComic)
+        strip.present(host,func():_show_next_step(next))
+    elif not delivery.is_empty():
         host._close();mount()
         var root:Control=host._overlay(false,0.0)
         root.name="DeliveryAcknowledgement"
@@ -2738,9 +2722,7 @@ func _short_task(full:String)->String:
     if token in ROUND_LEADS and has_mail_to_present() and full==round_question():
         if not route_suggestion().is_empty():
             var cue:Array=ROUND_CUES.get(token,["拿信问街坊","Ask a neighbour"])
-            var clue:String=host._tr(cue[0],cue[1])
-            if _asked_on_day.get(host.preferences.values.language,0)==int(journey.state.day):return clue
-            return clue+_ask_prompt()
+            return host._tr(cue[0],cue[1])
     if full.is_empty() or full!=map_letter_note():return full
     match token:
         # Only the small preview needs a two-line form. The expanded
@@ -2815,6 +2797,8 @@ func _task_summary()->String:
             return map_letter_note()
         return round_question()
     if at(place):
+        if host.view=="world" and place in host.SHOP_INTERIORS:
+            return host._tr("到门口进店。","Go in through the shop door.")
         if _needs_food_stash():return _interaction_label(current)
         if journey.token()=="cat_letter:2":return host._tr("怎么核对收件人？","How can I check the addressee?")
         if host.view in host.SHOP_INTERIORS:
@@ -2846,8 +2830,6 @@ func _task_summary()->String:
             return host._tr("用放大镜对照两页。","Compare both pages with the lens.")
         return host._tr("拿起柜台上的放大镜。","Pick up the lens on the counter.")
     if at(place) and current.kind=="talk":
-        if host.view=="world" and place in host.SHOP_INTERIORS:
-            return host._tr("到门口进店。","Go in through the shop door.")
         if journey.token() in ["cat_letter:5","cici_forward:2","theo:3","radio:3","dog_gift:4","performance:0"]:
             return map_letter_note()
         return _satchel_action(current)
@@ -3096,17 +3078,16 @@ func _process(delta:float)->void:
     elif not _upcoming_portraits.is_empty() and active() and host.view!="title" and host.view!="ending_still":
         if SuppliedCast.prepare_one(_upcoming_portraits[0]):_upcoming_portraits.pop_front()
     elif _near_trial and _tasting_art<17 and not host.busy and host.view not in ["title","ending_still"]:
-        preload("res://scripts/campaign/kitchen_piece.gd").prepare_tasting(_tasting_art)
-        _tasting_art+=1
+        if preload("res://scripts/campaign/kitchen_piece.gd").prepare_tasting(_tasting_art):
+            _tasting_art+=1
     if not is_instance_valid(music):return
     if not active() or host.view!="world" or not is_instance_valid(host.walker) or is_instance_valid(host.modal):
         music.stop()
         street_music_gain=0.0
         return
-    var current:Dictionary=journey.current_step()
     var aim:=0.0
-    if current.get("kind")=="sound" and is_instance_valid(host._street_road):
-        var place:=str(current.place)
+    var place:String=journey.step_place("sound")
+    if not place.is_empty() and is_instance_valid(host._street_road):
         if host._street_road.family==FAMILIES.get(place,""):
             var distance := absf(host.walker.foot.x-_anchor(place))
             var proximity := clampf(1.0-distance/CARD_HEARING_DISTANCE,0.0,1.0)

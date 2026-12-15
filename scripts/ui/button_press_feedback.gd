@@ -14,6 +14,8 @@ func _ready()->void:
 	_button.button_down.connect(_press)
 	_button.button_up.connect(_release)
 	_button.focus_exited.connect(_reset)
+	_button.mouse_exited.connect(_outside)
+	_button.mouse_entered.connect(_inside)
 	_button.visibility_changed.connect(_visibility_changed)
 	# A method on this child automatically disconnects when the button is freed.
 	get_window().focus_exited.connect(_reset)
@@ -29,6 +31,14 @@ func _press()->void:
 	var contact:=_rest_ink*Color(.90,.92,.88)
 	_button.self_modulate=_button.self_modulate.lerp(contact,.45)
 	_animate(contact,.055)
+
+func _outside()->void:
+	if not _pressing or not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):return
+	_cancel_motion()
+	_button.self_modulate=_rest_ink
+
+func _inside()->void:
+	if _pressing and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):_press()
 
 func _release()->void:
 	if not _pressing:return

@@ -383,7 +383,9 @@ func _inventory() -> void:
     record.name="CardDocket"
     var marked:=gap>=0 and gap<cards.size() and str(cards[gap]).is_empty()
     var missing:=tr2("按花色和点数排好，点空位。","Sort by suit and rank. Tap the gap.")
-    if marked:
+    if held>=0 and held<cards.size() and not str(cards[held]).is_empty():
+        missing=tr2("再点一张牌或空位。","Tap another card or the gap.")
+    elif marked:
         missing=(tr2("杯","Cups") if gap<4 else tr2("币","Coins"))+"  "+str(gap%4+4)
     ink(record,tr2("缺牌","Missing card"),Rect2(21,9,150,48),22)
     ink(record,missing,Rect2(174,7,106 if marked else 410,45),21,PENCIL).name="MissingCardRecord"
@@ -437,5 +439,7 @@ func _move_card(slot: int) -> void:
         changes.gap = -1 if int(draft.get("gap",-1)) == slot else slot
     else:
         changes.held = slot
+        # The player is moving a card again. Do not offer to file the old gap.
+        changes.gap = -1
     revised.emit(changes,"paper","CardSlot_"+str(slot))
 
