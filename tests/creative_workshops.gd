@@ -256,14 +256,33 @@ func run() -> void:
 	var page:Vector2=desk.composer.get_global_transform()*(desk.composer.PAGE.get_center())
 	await drag_path([area.get_center()*fit,(page+Vector2(-72,-25))*fit,(page+Vector2(-34,-48))*fit,(page+Vector2(15,-49))*fit,(page+Vector2(46,-28))*fit,(page+Vector2(31,-4))*fit,(page+Vector2(-16,6))*fit,(page+Vector2(-55,-5))*fit,(page+Vector2(-72,-25))*fit])
 	if not check(tape.anchored and tape.path.size()>=6,"pull the tape around a real loop"):finish();return
+	var loop:PackedVector2Array=tape.path.duplicate()
+	check(loop[0].is_equal_approx(loop[-1]),"a deliberate loop closes without a misplaced end")
+	var turn:=0.0
+	for i in range(1,loop.size()-1):
+		turn=maxf(turn,absf((loop[i]-loop[i-1]).angle_to(loop[i+1]-loop[i])))
+	check(turn<.72,"the ribbon rounds corners instead of kinking")
+	await shot("02-curve")
+	check(tape.roll_tip().x<area.get_center().x and loop[0].distance_to(tape.roll_tip())<=loop[loop.size()/2].distance_to(tape.roll_tip()),"the loose tape exits towards the paper without crossing the loop")
 	var cut:Vector2=(tape.roll_tip()+tape.path[0])*.5
 	await drag_path([tape.Tools.AREAS.knife.get_center()*fit,(cut-Vector2(0,32))*fit,(cut+Vector2(0,35))*fit])
 	if not check(not tape.anchored and desk.composer.fragments.size()==1,"cross the taut end with the craft knife"):finish();return
+	var strip=desk.composer.fragments[0]
+	var stays:bool=strip.data.path.size()==loop.size()
+	for i in mini(strip.data.path.size(),loop.size()):
+		var v:Array=strip.data.path[i]
+		var mounted:Vector2=strip.get_global_transform()*Vector2(v[0],v[1])
+		stays=stays and mounted.distance_to(loop[i])<.03 and strip._has_point(Vector2(v[0],v[1]))
+	check(stays,"the knife detaches the same centreline, with no jump or change to hit testing")
+	check(desk.status.text.is_empty(),"mounted tape has no leftover knife hint")
 	await shot("02-letter")
 	# A second, straight strip can be torn by hand, then cut into two movable pieces.
 	var first:Vector2=page+Vector2(-81,52)
 	var last:Vector2=page+Vector2(85,52)
-	await drag_path([area.get_center()*fit,first*fit,last*fit])
+	var beyond:=last+Vector2(41,0)
+	await drag_path([area.get_center()*fit,first*fit,(first+Vector2(33,1))*fit,(last-Vector2(11,1))*fit,beyond*fit,last*fit],"02-before-return",4,true)
+	check(tape.path.size()==2 and tape.path[-1].distance_to(first)<.5 and tape.path[0].distance_to(last)<.5,"reversing the drag takes up excess tape, even on mouse-up")
+	await shot("02-after-return")
 	if not check(tape.anchored,"fresh strip stays on the roll"):finish();return
 	var pinch:Vector2=(tape.roll_tip()+tape.path[0])*.5
 	var perpendicular:Vector2=(tape.path[0]-tape.roll_tip()).normalized().orthogonal()
@@ -272,6 +291,17 @@ func run() -> void:
 	var mid:Vector2=(first+last)*.5
 	await drag_path([tape.Tools.AREAS.knife.get_center()*fit,(mid+Vector2(0,27))*fit,(mid-Vector2(0,15))*fit])
 	if not check(desk.composer.fragments.size()==3,"slicing an attached strip leaves two independently movable pieces"):finish();return
+	var left=desk.composer.fragments[1]
+	var right=desk.composer.fragments[2]
+	var tail:Array=left.data.path[-1]
+	var head:Array=right.data.path[0]
+	check((left.get_global_transform()*Vector2(tail[0],tail[1])).distance_to(right.get_global_transform()*Vector2(head[0],head[1]))<.05,"both cut ends stay together until moved")
+	var vintage=desk.Composer.Piece.new()
+	var raw:=[[10,9],[34,10],[59,9],[105,9]]
+	vintage.setup({"kind":"tape","id":"tape","path":raw},Vector2.ZERO,Vector2(118,20))
+	check(vintage.data.path==raw and vintage.tape_line.size()==2 and vintage._has_point(Vector2(57,9)),"old draft keeps its raw samples while its visible line and hits agree")
+	vintage.free()
+	await shot("02-cut")
 	await click_at(host.modal.exit_button.get_global_rect().get_center())
 	check(not is_instance_valid(host.modal) and host.post_office_room_index==1,"close returns to the painted desk")
 	await click_at(Vector2(426,635))
@@ -430,7 +460,12 @@ func run() -> void:
 	if not check(is_instance_valid(desk.packing),"Mara approves the June 17 clipping and her sheet can be folded"):finish();return
 	await key(KEY_ENTER);await wait_for(.45)
 	await key(KEY_ENTER);await key(KEY_ENTER);await wait_for(.32)
-	await key(KEY_ENTER);await key(KEY_ENTER);await key(KEY_ENTER);await wait_for(3.6)
+	await key(KEY_ENTER)
+	check(desk.packing.working.phase=="PELLETS","keyboard lights the candle")
+	await key(KEY_ENTER)
+	check(desk.packing.working.phase=="MELT","keyboard picks the centre of a solid wax bead")
+	await key(KEY_ENTER);await wait_for(3.6)
+	check(desk.packing.working.phase=="POUR","keyboard holds the wax above the flame")
 	await key(KEY_ENTER);await wait_for(1.5)
 	if not check(is_instance_valid(desk.packing) and desk.packing.working.phase=="STAMP","keyboard feeds, closes, melts and pours on the commissioned envelope"):finish();return
 	var wax=desk.packing.working
@@ -542,7 +577,15 @@ func _exercise_records(journey:RefCounted)->void:
 	await studio.begin_press()
 	if not check(is_instance_valid(studio.press),"mix is loaded onto the original pressing table"):finish();return
 	var press=studio.press
-	press.title_input.text="Harbour";press.artist_input.text="Anne"
+	check(press.title_input.text.is_empty(),"naming starts with a clean label")
+	await click_at(press.next_button.get_global_rect().get_center())
+	check(press.step==0 and press.title_input.has_focus(),"a name is required before printing")
+	await click_at(press.title_input.get_global_rect().get_center())
+	var typed:="Harbour"
+	var keys:=[KEY_H,KEY_A,KEY_R,KEY_B,KEY_O,KEY_U,KEY_R]
+	for i in keys.size():await key(keys[i],typed.unicode_at(i))
+	if not check(press.title_input.text==typed and press.get_meta("album_record").title==typed,"workshop routes keyboard input to the record label"):finish();return
+	press.artist_input.text="Anne"
 	await press.advance()
 	await wait_for(.3)
 	if use_camera:
@@ -624,6 +667,7 @@ func _exercise_records(journey:RefCounted)->void:
 			if not check(change!=null,"day %d can revise a saved jacket"%day):finish();return
 			await click_at(change.get_global_rect().get_center())
 			if not check(is_instance_valid(shared.press) and shared.press.step==1,"day %d opens the proof"%day):finish();return
+			check(shared.press.picker.title_line.text=="Harbour","day %d restores the name on the sleeve"%day)
 			if use_camera:
 				check(shared.press.cover_source=="photo" and shared.press.source_photo_id==photo_path.get_file() and shared.press.pending_photo!=null,"day %d restores the exposure before editing"%day)
 			await click_at(shared.press.picker._tiles[0].get_global_rect().get_center())

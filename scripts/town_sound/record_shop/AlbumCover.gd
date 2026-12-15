@@ -34,11 +34,15 @@ func _draw() -> void:
 		var panel_rect:=Rect2((PANEL.get_center()-extent*.5).round(),extent)
 		draw_texture_rect_region(picture,panel_rect,region)
 	draw_texture_rect(preload("res://scripts/ui/paper_fibre.gd").MASK,Rect2(0,0,512,512),false,Color(1,1,1,.10))
-	var point:=30
-	while point>18 and font.get_string_size(album_title,HORIZONTAL_ALIGNMENT_LEFT,-1,point).x>470:point-=1
+	var point:=title_size(font,album_title)
 	draw_string(font,Vector2(20,456),_fit(font,album_title,point,470),HORIZONTAL_ALIGNMENT_LEFT,470,point,BLUE)
 	draw_string(font,Vector2(21,489),_fit(font,artist,18,296),HORIZONTAL_ALIGNMENT_LEFT,296,18,BLUE)
 	draw_string(font,Vector2(318,488),"33⅓ RPM   /   %04d"%serial,HORIZONTAL_ALIGNMENT_RIGHT,174,15,BLUE)
+
+static func title_size(font:Font,value:String)->int:
+	var point:=30
+	while point>18 and font.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,point).x>470:point-=1
+	return point
 
 func _fit(font:Font,value:String,point:int,width:float)->String:
 	var clipped:=value

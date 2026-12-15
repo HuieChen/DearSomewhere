@@ -23,6 +23,8 @@ var finishing := false
 var english := false
 var motion: Tween
 var old_address:=false
+var _wax_cover:=false
+var _rest_y:=0.0
 var outer_note:Label
 var outer_words:Array=[]
 
@@ -60,9 +62,11 @@ func mark_sheet(writer:String)->void:
 func configure(envelope_role: String, sheet_role: String, en: bool, already_open := false, tint:=Color.WHITE, pocket:=POCKET) -> void:
     name = "DrawOutLetter"
     old_address=envelope_role=="war_closed"
+    _wax_cover=envelope_role=="ordinary_closed"
     focus_mode = FOCUS_ALL
     english = en
     face = Mail.place(self,envelope_role,pocket,envelope_role=="rae_closed")
+    _rest_y=face.position.y
     var surface := face.get_child(0)
     var texture: Texture2D
     var region: Rect2
@@ -99,6 +103,9 @@ func configure(envelope_role: String, sheet_role: String, en: bool, already_open
         lip[1]=Vector2(.5,.64)
         lip_uv=lip
     front = _piece(texture,region,lip,lip_uv)
+    # The ordinary envelope's lip is unprinted stock. The wax and folds
+    # belong above it until the flap swings behind the insert.
+    if _wax_cover:move_child(flap,-1)
     if envelope_role=="rae_closed":
         var lower_ink:=face.find_child("RaeSignature",true,false).get_parent().duplicate() as Control
         lower_ink.get_node("RaeDedication").free()
@@ -224,7 +231,10 @@ func _pose(value: float) -> void:
     fold_position = value
     var hinge := clampf(value,0.0,1.0)
     progress = maxf(value-1.0,0.0)
-    face.visible = value < .005
+    # Keyboard focus previews a closed letter as soon as the viewer opens.
+    # Lift the original face a few pixels without hiding its red seal.
+    face.visible = value < (.04 if _wax_cover else .005)
+    if _wax_cover and face.visible:face.position.y=_rest_y-hinge*70.0
     lining.visible = not face.visible
     flap.visible = lining.visible
     front.visible = lining.visible

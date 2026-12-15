@@ -1,13 +1,14 @@
 extends RefCounted
 
+const Art = preload("res://modules/letter_office/seaside_art.gd")
 const Bitmap = preload("res://scripts/rebuild/authored_bitmap.gd")
 const ART := "res://modules/letter_office/"
 const SURFACE := Rect2(0, 0, 1440, 810)
 const SCRAPS := Rect2(40, 180, 555, 506)
-const FOLIO := Rect2(24, 161, 662, 566)
+const FOLIO := Rect2(24, 153, 638, 570)
 const FOLIO_SCALE := 0.96
 const LETTERS := Rect2(1165, 604, 174, 43)
-const DRAWER_PULL := Rect2(600, 749, 240, 44)
+const DRAWER_PULL := Rect2(600, 749, 240, 60)
 const OUTGOING := Rect2(1096, 434, 267, 143)
 const OLD_LETTER_POSE := Transform2D(-.035, Vector2(1,.789), 0, Vector2(-109,123))
 const LETTER_POSE := Transform2D(-.017, Vector2.ONE*.89, 0, Vector2(130,60))
@@ -16,18 +17,13 @@ static func folio_point(point: Vector2) -> Vector2:
 	return FOLIO.get_center().lerp(point, FOLIO_SCALE)
 
 static func draw_surface(canvas: CanvasItem, close_up := false) -> void:
-	if close_up:
-		var wood := Bitmap.texture(ART + "chair_table.webp")
-		canvas.draw_texture_rect_region(wood, SURFACE, Rect2(wood.get_size() * .08, wood.get_size() * .80))
-		return
-	var cabinet := Bitmap.texture(ART + "seated_rolltop.webp")
-	# The chair faces the cabinet. Crop both sides equally to keep its central pull aligned.
-	# The back shelf meets the three paper slots. The drawer pull stays on the front rail.
-	var pixel_size := cabinet.get_size()
-	var source_y := [0.0, .345, .875, 1.0]
-	var surface_y := [0.0, 174.0, 717.0, 810.0]
-	for i in 3:
-		var source := Rect2(Vector2(.07,source_y[i])*pixel_size,Vector2(.86,source_y[i+1]-source_y[i])*pixel_size)
-		var target := Rect2(0,surface_y[i],SURFACE.size.x,surface_y[i+1]-surface_y[i])
-		canvas.draw_texture_rect_region(cabinet,target,source)
-
+	# Use the same window, awning and front rail as the right-hand room.
+	var room:=preload("res://assets/authoring/post_office_20261120/post_office_base_no_clock.png")
+	canvas.draw_rect(SURFACE,Color("7b4223"))
+	if close_up:return
+	canvas.draw_texture_rect_region(room,Rect2(0,0,1440,111),Rect2(3100,398,1380,148))
+	canvas.draw_rect(Rect2(0,111,1440,30),Color("704022"))
+	canvas.draw_rect(Rect2(0,141,1440,18),Color("68381e"))
+	canvas.draw_texture_rect_region(room,Rect2(0,718,1440,92),Rect2(3450,1295,1430,145))
+	canvas.draw_rect(Rect2(673,744,95,15),Color("4f2919"))
+	canvas.draw_rect(Rect2(674,741,93,12),Color("d5a86b"))

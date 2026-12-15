@@ -18,7 +18,7 @@ func _draw() -> void:
 		draw_stationery_box(Rect2(Vector2.ZERO,size),false)
 
 func draw_folio(w: float,h: float) -> void:
-	draw_texture_rect(Desk.Bitmap.texture(Desk.ART + "scrap_folio.webp"), Rect2(0,0,w,h), false)
+	draw_texture_rect(Desk.Art.get_art("case"), Rect2(0,0,w,h), false)
 
 func draw_stationery_box(rect:Rect2,opened:bool) -> void:
 	preload("res://modules/letter_office/studio/stationery_box.gd").paint(self,rect,opened)
