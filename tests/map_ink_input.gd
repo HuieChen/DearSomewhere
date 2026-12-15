@@ -30,6 +30,21 @@ func run()->void:
     await wait_ready()
     initial=j.state.duplicate(true)
     verify(Album.earned(j).is_empty(),"no advance information")
+    var prior:=OS.get_environment("MAP_PRIOR_QA")
+    if not prior.is_empty():
+        verify(DirAccess.copy_absolute(prior,j.path)==OK and j.load_journey(),"read a copy of completed playthrough")
+        var actual:Dictionary=Album.earned(j)
+        verify(j.state.finished and actual.size()==5 and actual[5]["anonymous:3"].place=="tarot_shop","loaded ending retains late deliveries")
+        host._map()
+        await settle(.3)
+        if verify(node("Print_anonymous_3")!=null,"late blue cloth appears in the right chapter"):
+            await click("Print_anonymous_3")
+            await click("Map_tarot_shop")
+            await settle(.28)
+            verify(node("RoundImprints").solved.has("anonymous:3"),"postgame answer lands on the correct table")
+            await shot("late-visit")
+        host._close()
+        await settle(.18)
     await _draw_route()
     await _album()
     print("INK_RESULT ",root.size," en=",english," checks=",checks," failures=",errors.size())
@@ -113,9 +128,17 @@ func _album()->void:
         var id:=token.get_slice(":",0)
         var index:=token.get_slice(":",1)
         var progress:Dictionary=j.state.events[id]
-        progress.choices[index]={"heard":true}
+        var step:Dictionary=j.event(id).steps[int(index)]
+        progress.choices[index]={"choice":step.correct} if step.kind=="sort" else {"heard":true}
         progress.step=int(index)+1
         progress.work[index]={"hypothesis":"residential" if id=="mayor" else j.event(id).steps[int(index)].place}
+    j.state.task_marks={"3":["step:anonymous:3"]}
+    var marks:Dictionary=Album.earned(j)
+    verify(marks[3]["anonymous:3"].place=="community_center","Wednesday’s table")
+    j.state.task_marks={"5":["step:anonymous:3"]}
+    marks=Album.earned(j)
+    verify(marks[5]["anonymous:3"].place=="tarot_shop" and not marks[3].has("anonymous:3"),"late visit belongs to the shop on day five")
+    j.state.task_marks={"3":["step:anonymous:3"]}
     j.state.selected="last_letter"
     for p:String in j.event("last_letter").get("after",[]):j.state.events[p].done=true
     var before:Dictionary=j.state.duplicate(true)
@@ -126,6 +149,7 @@ func _album()->void:
     var count:=0
     for d:int in [5,1,2,3,4]:
         if not verify(book.day==d,"turn to day "+str(d)):return
+        verify(book.clue.get_minimum_size().y<=115,"prompt fits page "+str(d))
         await shot("sheet-"+str(d))
         for token:String in book.pages[d]:
             var handle:="Print_"+token.replace(":","_")
@@ -168,6 +192,7 @@ func _album()->void:
             if not verify(is_instance_valid(book) and book.solved.has(token),"print lands "+token):
                 await shot("failed")
                 return
+            verify(book.slip.get_global_rect().encloses(book.clue.get_global_rect()),"clue contained "+token)
             verify("stamp" in sounds and Trail.SOUNDS[target] in sounds,"audible clue then stamp "+token+" "+str(sounds))
             verify(book.clue.get_line_count()<=4 and book.clue.get_minimum_size().y<=116,"answer fits paper "+token)
             if token in ["mayor:1","anonymous:3","music_home:2"]:await shot("placed-"+handle)

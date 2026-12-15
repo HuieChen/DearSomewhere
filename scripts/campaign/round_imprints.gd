@@ -30,6 +30,30 @@ const HINT := {
     "tarot_shop":["洗牌的声音","Shuffling cards"]
 }
 
+# Anne's recollections, available only after reaching the corresponding stop.
+const MEMORY := {
+    "mayor:1":["收信的居然是条狗！","A letter for a dog!"],
+    "offer:1":["那张传单垫了桌脚。","The flyer fixed a wobbly table."],
+    "returned_mayor:1":["南星又把信叼回来了。","Back it came in his mouth."],
+    "cat_letter:1":["年糕的爪印。","A paw in the wax."],
+    "food_application:1":["Siri，等等我！","Wait up, Siri!"],
+    "war_letter:2":["Arthur 接过了信。","Arthur took it."],
+    "cici_forward:2":["这回门牌对了。","Right door at last."],
+    "blank:1":["是给尘缘的。","For Chenyuan."],
+    "anonymous:1":["电池盖掉在缝里了。","A battery cap in the crack."],
+    "anonymous:2":["饭在最下面一层。","A meal on the bottom shelf."],
+    "anonymous:3":["她的茶里不放糖。","No sugar in her tea."],
+    "old_quarrel:1":["那封信，闹闹还记得。","Naonao remembered."],
+    "visible:1":["报的是音乐交流。","Music exchange."],
+    "solmere:1":["这封信，全镇一起读。","One letter for the whole town."],
+    "rae:1":["是给 Rae 的。","This one’s for Rae."],
+    "music_home:2":["怪兽吼完还得歇口气。","One roar, then a breather."]
+}
+const SHORT := {"residential":"the flats","community_center":"the center","chess_stall":"the chess stall",
+    "record_store":"the record shop","market":"the market","tarot_shop":"the tarot shop",
+    "lookout":"the lookout","statue":"the fountain","food_truck":"the truck","grocery":"the grocer",
+    "bus_stop":"the bus stop","post_office":"the post office","bookstore":"the bookshop"}
+
 var map:Control
 var host
 var pages:Dictionary={}
@@ -42,6 +66,7 @@ var picked:=""
 var solved:Dictionary={}
 var dragging:=false
 var result:String
+var printed_at:String
 var press:Tween
 var amount:=0.0
 var failed:Dictionary={}
@@ -50,18 +75,30 @@ var backing:Control
 
 static func earned(journey)->Dictionary:
     var book:={}
+    var dates:Dictionary={}
+    # A carried letter may be delivered later than its chapter, even in free play.
+    for day_key:String in journey.state.get("task_marks",{}):
+        for mark:String in journey.state.task_marks[day_key]:
+            if mark.begins_with("step:"):dates[mark.trim_prefix("step:")]=int(day_key)
     for token:String in LABELS:
         var id:=token.get_slice(":",0)
         var index:=token.get_slice(":",1)
         var progress:Dictionary=journey.state.events.get(id,{})
         if not progress.get("choices",{}).has(index):continue
         var event:Dictionary=journey.event(id)
-        var day_number:=int(event.day)
-        if day_number>int(journey.state.day):continue
-        var place:String=event.steps[int(index)].place
+        var day_number:int=dates.get(token,int(event.day))
+        if day_number>int(journey.state.day) or day_number<int(event.day):continue
+        var step:Dictionary=event.steps[int(index)]
+        var answer:Dictionary=progress.choices[index]
+        if step.kind=="sort" and answer.get("choice","")!=step.correct:continue
+        if step.kind=="talk" and not answer.get("heard",false):continue
+        var place:String=step.place
+        if token=="anonymous:3" and day_number!=3:place="tarot_shop"
         if not Trail.SOUNDS.has(place):continue
         if not book.has(day_number):book[day_number]={}
-        book[day_number][token]={"place":place,"guess":progress.get("work",{}).get(index,{}).get("hypothesis","")}
+        book[day_number][token]={"place":place,"guess":progress.get("work",{}).get(index,{}).get("hypothesis",""),
+            "undated":token=="anonymous:3" and not dates.has(token) and int(journey.state.day)>3}
+    book.sort()
     return book
 
 func install(chart:Control)->void:
@@ -153,6 +190,8 @@ func _turn()->void:
         i+=1
     clue=_label("",Rect2(12,height-132,216,115),21)
     clue.name="StampClue"
+    clue.add_theme_constant_override("line_spacing",-4)
+    clue.add_theme_font_size_override("font_size",20 if en else 21)
     _prompt()
 
 func _label(words:String,rect:Rect2,points:int)->Label:
@@ -165,7 +204,7 @@ func _label(words:String,rect:Rect2,points:int)->Label:
     return label
 
 func _prompt()->void:
-    clue.text=host._tr("还记得去哪儿了？\n把邮戳盖回地图。","Remember the stop?\nStamp it on the map.")
+    clue.text=host._tr("记得是哪儿吗？\n把戳盖上去。","Stamp the place\nyou visited.")
 
 func _draw_stamp(button:Button,key:String)->void:
     var center:=Vector2(53,34)
@@ -194,6 +233,7 @@ func _pick(key:String)->void:
     voice.sample(host.sound,place,.2)
     clue.text=host._tr("「%s」\n那天去了哪儿？","%s\nWhere did we go?")%LABELS[key][en]
     if failed.has(key):clue.text=_hint(place)
+    _fit_ink()
 
 func _drag(_at:Vector2,key:String)->Variant:
     if host.busy:return null
@@ -216,26 +256,38 @@ func choose(place:String)->bool:
     voice.finish()
     picked=""
     var stop:Dictionary=pages[day][key]
-    if place!=stop.place:
+    # Very old saves omit the weekday. Either of her two tables is fair.
+    var possible:bool=stop.undated and place=="tarot_shop"
+    if place!=stop.place and not possible:
         failed[key]=true
         host.sound.play("letter_return",-4.0)
         clue.text=host._tr("再想想……\n","Try again…\n")+_hint(stop.place)
     else:
         solved[key]=true
         result=key
+        printed_at=place
         host.sound.play("stamp")
         var where:String=map.DESTINATION_NAMES[place][en]
         var guess:String=stop.guess
-        clue.text=where
-        if guess==place:clue.text=host._tr("圈对了！\n","Right on the mark!\n")+where
+        clue.text=MEMORY[key][en]
+        if guess==place:
+            clue.text=host._tr("圈对了！","Right on the mark!")+"\n"+clue.text
         elif map.DESTINATION_NAMES.has(guess):
-            clue.text=host._tr("先圈了%s\n后来去了%s","Marked %s\nVisited %s")%[map.DESTINATION_NAMES[guess][en],where]
+            clue.text="I circled %s."%SHORT[guess] if en else "先圈了%s"%map.DESTINATION_NAMES[guess][0]
+            clue.text+="\n"+(where if en else "后来去了"+where)
         if press:press.kill()
         amount=0
         press=create_tween()
         press.tween_method(_press,0.0,1.0,.28).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+    _fit_ink()
     _redraw()
     return true
+
+func _fit_ink()->void:
+    for size_pt in range(20 if en else 21,16,-1):
+        clue.add_theme_font_size_override("font_size",size_pt)
+        if clue.get_minimum_size().y<=108:break
+    clue.size=Vector2(216,115)
 
 func _press(t:float)->void:
     amount=t
@@ -243,8 +295,7 @@ func _press(t:float)->void:
 
 func _draw()->void:
     if result.is_empty():return
-    var stop:Dictionary=pages[day][result]
-    var roof:=map.get_node("Map_"+str(stop.place)) as Button
+    var roof:=map.get_node("Map_"+printed_at) as Button
     var point:=map.position+roof.position+roof.size*Vector2(.70,.72)
     var scale_mark:=1.0+.32*(1.0-amount)
     draw_circle(point,32*scale_mark,Color("f6e5c4e6"),true,-1,true)
