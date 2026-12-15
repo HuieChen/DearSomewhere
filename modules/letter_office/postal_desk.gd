@@ -261,8 +261,11 @@ func surface_tools()->void:
 	next.accessibility_name=t("下一页素材","Next material page")
 	var random:=button(ui,t("随机换页","Shuffle"),Rect2(248,631,162,48),_random_material,true)
 	random.name="RandomMaterial"
-	var stored:=button(ui,t("留存","Saved"),Rect2(64,690,98,36),open_saved_scraps)
+	# The tab on the open cover is also the drop target for saved pieces.
+	var stored:=button(ui,t("留存","Saved"),Rect2(592,405,55,60),open_saved_scraps,true)
 	stored.name="SavedScraps"
+	stored.add_theme_font_size_override("font_size",19 if Text.locale=="zh" else 16)
+	_wood_caption(stored)
 	for control: Control in [printed, previous, next, random, stored]:
 		control.position = Desk.folio_point(control.position)
 		control.scale = Vector2.ONE * Desk.FOLIO_SCALE

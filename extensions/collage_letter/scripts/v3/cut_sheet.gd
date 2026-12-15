@@ -29,6 +29,12 @@ func _ready()->void:
  paper_background.draw.connect(func():Paper.sheet(paper_background,Rect2(Vector2.ZERO,size),int(data.get("style",1)),false))
 
 func remaining_paper(rect:Rect2)->void:
+ if inline_folio:
+  # The photographed leaf sits inside the spine and is narrower than
+  # the rectangular Control. Leave the original edge visible on every page.
+  rect=rect.intersection(Rect2(61,18,465,467))
+  if rect.has_area():draw_texture_rect_region(paper_face.get_texture(),rect,rect,Color(1,1,1,.32))
+  return
  draw_texture_rect_region(paper_face.get_texture(),rect,rect)
 
 var scissors=false
@@ -60,8 +66,8 @@ func region_rect(index:int) -> Rect2:
    var col:int=local if local<3 else local-5
    return Rect2(65+col*150,155 if local<3 else 340,138,82)
   return Rect2(62+(local%2)*227,126+(local/2)*78,218,72)
- if slots_per_page==TEXT_SLOTS:return Rect2(27+(local%2)*254,98+(local/2)*85,244,74)
- if inline_folio:return Rect2(27+(local%2)*254,104+(local/2)*112,244,96)
+ if slots_per_page==TEXT_SLOTS:return Rect2(63+(local%2)*226,106+(local/2)*84,220,74)
+ if inline_folio:return Rect2(63+(local%2)*226,112+(local/2)*111,220,96)
  return Rect2(30+(local%2)*254,198+(local/2)*86,241,62)
 func visible_indices() -> Array:
  var first:int=page*slots_per_page
@@ -180,11 +186,13 @@ func _caption_lines(note:String,point:int)->PackedStringArray:
 
 func _folio_heading(title:String)->void:
  if data.has("source_url"):title=title.get_slice(" · ",0)
- var point:=27
- while point>18 and FONT.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,point).x>415:point-=1
- draw_string(FONT,Vector2(35,39),title,HORIZONTAL_ALIGNMENT_LEFT,415,point,Color("544537"))
+ var heading:Font=CutStyle.BRUSH if Text.locale=="zh" else CutStyle.PEN
+ var point:=34
+ var space:=344 if page_count()>1 else 430
+ while point>18 and heading.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,point).x>space:point-=1
+ draw_string(heading,Vector2(68,47),title,HORIZONTAL_ALIGNMENT_LEFT,space,point,Color("39372d"))
  if page_count()>1:
-  draw_string(FONT,Vector2(432,39),str(page+1)+" / "+str(page_count()),HORIZONTAL_ALIGNMENT_RIGHT,84,18,Color("756858"))
+  draw_string(FONT,Vector2(420,47),str(page+1)+" / "+str(page_count()),HORIZONTAL_ALIGNMENT_RIGHT,79,18,Color("84674f"))
  var source:=description()
  var note:="  ·  ".join(source.split("\n",false))
  var small:=19
@@ -192,11 +200,11 @@ func _folio_heading(title:String)->void:
  if source.contains("\n") and FONT.get_string_size(note,HORIZONTAL_ALIGNMENT_LEFT,-1,small).x>416:
   var lines:=_caption_lines(source,small)
   for i in lines.size():
-   draw_string(FONT,Vector2(33,61+20*i),lines[i],HORIZONTAL_ALIGNMENT_LEFT,416,small,Color("6c513e"))
+   draw_string(FONT,Vector2(68,67+20*i),lines[i],HORIZONTAL_ALIGNMENT_LEFT,416,small,Color("6c513e"))
  elif FONT.get_string_size(note,HORIZONTAL_ALIGNMENT_LEFT,-1,small).x>416:
-  draw_multiline_string(FONT,Vector2(33,61),note,HORIZONTAL_ALIGNMENT_LEFT,416,small,TextServer.BREAK_MANDATORY|TextServer.BREAK_WORD_BOUND,Color("6c513e"),2)
- else:draw_string(FONT,Vector2(33,70),note,HORIZONTAL_ALIGNMENT_LEFT,416,small,Color("6c513e"))
- draw_line(Vector2(33,89),Vector2(519,89),Color("95745077"),1.0,true)
+  draw_multiline_string(FONT,Vector2(68,67),note,HORIZONTAL_ALIGNMENT_LEFT,416,small,TextServer.BREAK_MANDATORY|TextServer.BREAK_WORD_BOUND,Color("6c513e"),2)
+ else:draw_string(FONT,Vector2(68,77),note,HORIZONTAL_ALIGNMENT_LEFT,416,small,Color("6c513e"))
+ draw_line(Vector2(68,96),Vector2(501,96),Color("966b4366"),1,true)
 
 func _draw() -> void:
  # Paint only the remaining strips: cut-outs really reveal the desk below.
@@ -268,7 +276,7 @@ func _draw_clippings()->void:
     draw_set_transform(up+stock.get_center()-stock.get_center().rotated(turn),turn)
    elif inline_folio:
     var angle:float=[-.033,.013,.005,-.017,-.014,.026,.02,-.006][i%8]
-    var width:=clampf(face.get_string_size(word,HORIZONTAL_ALIGNMENT_LEFT,-1,fs).x+48,100,228)
+    var width:=clampf(face.get_string_size(word,HORIZONTAL_ALIGNMENT_LEFT,-1,fs).x+36,92,r.size.x-12)
     var height:float=[54,50,53,56][i%4]
     var shift:float=[-6,7,5,-8,4,1,-2,5][i%8]
     var offset:=Vector2(shift,-3 if selected and not tracing else 0)

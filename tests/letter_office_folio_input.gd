@@ -94,7 +94,9 @@ func run()->void:
 			var pull:Rect2=desk.ui.get_node("StationeryDrawer").get_rect()
 			check(absf(pull.get_center().x-720)<2 and pull.position.y>=749 and pull.end.y<=810,key+" replacement control sits on the drawer pull")
 			check(desk.status.text.is_empty(),key+" glue instructions stay hidden before touching the tape")
-			for id_name:String in ["ResidentLetters","RandomMaterial","StationeryDrawer"]:
+			var tab:Button=desk.ui.get_node("SavedScraps")
+			check(tab.get_transform().origin.x>=folio_bounds.end.x-4 and (tab.get_transform()*Rect2(Vector2.ZERO,tab.size)).end.x<paper.position.x,key+" saved tab sits outside page and letter")
+			for id_name:String in ["ResidentLetters","RandomMaterial","StationeryDrawer","SavedScraps"]:
 				var action:Button=desk.ui.get_node(id_name)
 				var ink:=action.get_theme_font("font").get_string_size(action.text,HORIZONTAL_ALIGNMENT_LEFT,-1,action.get_theme_font_size("font_size")).x
 				check(ink+action.get_theme_stylebox("normal").get_minimum_size().x<=action.size.x,key+" complete label on "+id_name)
@@ -174,6 +176,7 @@ func run()->void:
 					if desk.stock_index<0:continue
 					desk._show_stock(0)
 					check(folio.visible_indices().size()==6 and folio.region_rect(5).size.y>74,key+" pictures keep three generous rows")
+					check(folio.region_rect(0).position.x>60 and folio.region_rect(5).end.x<=516,key+" pictures stay inside the original leaf")
 					check(folio.data.cuts.all(func(cut):return Art.texture(cut)!=null),key+" "+name+" loads")
 					await shot(key+"-"+name)
 					if name=="current_town_views" and day==1:
