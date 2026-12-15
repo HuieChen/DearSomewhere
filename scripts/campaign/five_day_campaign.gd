@@ -78,13 +78,13 @@ const LETTER_REFERRALS := {
 const SORTING_NOTES = preload("res://scripts/campaign/map_mail.gd").SLIPS
 const ROUND_LEADS := {
     "cici_forward:2": ["新门牌贴好了。上次见她，是在等南星按爪印的时候。","The new address is on. I last saw her while I was waiting for Star South’s paw print.",
-        "社区中心的值班台旁边，南星一听见纸袋响就抬头。","Star South perks up at the rustle of a paper bag by the community center duty desk."],
+        "社区中心的值班台旁边，南星一听见纸袋响就抬头。","Star South’s by the community centre desk."],
     "mayor:1": ["哪儿有「社区值班」的柜台？","Where is the community duty desk?",
         "值班台在社区中心。","The duty desk is at the community centre."],
     "offer:1": ["谁认得右下角那支笔？","Who might recognise the pen in the corner?",
         "拿红纸去餐车，问问咸鱼。","Show the red flyer to Xianyu at the food truck."],
     "returned_mayor:1": ["这枚爪印，昨天在哪儿签过？","Where did I see this paw print yesterday?",
-        "就在社区中心，昨天签收的地方。","At the community centre, where the letter was signed for."],
+        "就在社区中心，昨天签收的地方。","At the community centre duty desk."],
     "cat_letter:1": ["蜡上粘着短毛。谁家养猫？","Fur caught in the wax. Who has a cat at home?",
         "拿给海阶居民楼的孩子认认。","Try the children at the Sea Steps flats."],
     "food_application:1": ["菜单只剩一角。谁认得它？","Who would recognise this scrap of menu?",
