@@ -43,11 +43,17 @@ class TaskPreview extends TextureButton:
     var condensed:FontVariation
 
     func show_current(current_day:int)->void:
-        if day!=current_day:
+        # Several actions can save behind the same dialogue or receipt.
+        # Check the latest one once. All marks remain in the day's history.
+        if day!=current_day or campaign.task_hud_checks.size()>1:
             if transition:transition.kill()
             transition=null
             set_process(false)
             day=current_day
+            if campaign.task_hud_checks.size()>1:
+                var latest:String=campaign.task_hud_checks.back()
+                campaign.task_hud_checks.clear()
+                campaign.task_hud_checks.append(latest)
         if transition:return
         if campaign.task_hud_checks.is_empty():
             _print(campaign.task_hud_text,false)
@@ -280,9 +286,16 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
             rows.append(host._tr("去哪儿问问？","Where could I ask?"))
         mail_ids.append("")
     var investigation:Dictionary=preload("res://data/campaign/inspection_pages.json").data.get(journey.token(),{})
-    if not investigation.is_empty() and not campaign._awaiting_pickup():
-        rows.append(investigation.question[int(host.preferences.values.language=="en")])
-        mail_ids.append("")
+    # Don't describe a hidden page or ask an already settled question.
+    # Irene's envelope must stay closed during the address check.
+    var step:Dictionary=journey.current_step()
+    var here:bool=campaign.can_inspect_here() or (host.view in host.SHOP_INTERIORS and host.view==step.get("place",""))
+    if here and not investigation.is_empty() and not campaign._awaiting_pickup() and journey.token()!="war_letter:0":
+        var seen:Array=journey.work(active_id).get("answer",{}).get("seen",[])
+        var question:String=investigation.question[int(host.preferences.values.language=="en")]
+        if (seen.is_empty() or seen.size()<step.get("pages",[]).size()) and question not in rows:
+            rows.append(question)
+            mail_ids.append("")
     for item:Dictionary in journey.catalog.events:
         var progress:Dictionary=journey.state.events[item.id]
         if item.id in campaign.State.PERSONAL_LETTERS:continue
@@ -344,6 +357,7 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
             caption.hide()
             var ask:=UI.tool_action(paper,slot.text,Rect2(caption.position+Vector2(0,5),Vector2(ROW_LABEL_WIDTH,ROW_TEXT_HEIGHT-10)),func():
                 root.set_meta("asked_route",true)
+                campaign.note_direction_request()
                 _show_page(campaign,root,page_index))
             ask.name="AskForDirection"
             continue
@@ -388,7 +402,11 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
     var away:bool=not current.is_empty() and not campaign.at(str(current.place))
     var next_action:Callable=campaign.satchel
     var caption_text:String=host._tr("背包","Bag")
-    if away and host.view!="postal_loft":
+    var room:int=campaign.task_room()
+    if room>=0:
+        caption_text=host._tr("去柜台","Counter") if room==0 else host._tr("去工作间","Workroom")
+        next_action=campaign.go_to_task_room
+    elif away and host.view!="postal_loft":
         caption_text=host._tr("地图","Map")
         next_action=host._map.bind(campaign.show_tasks,false)
     elif campaign.can_inspect_here():
@@ -396,7 +414,8 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
         next_action=campaign.open_current
     var bag:=UI.tool_action(paper,caption_text,Rect2(Vector2(874,729)-region.position,Vector2(159,52)),next_action)
     bag.name="TasksToMap" if away and host.view!="postal_loft" else "TasksToBag"
-    if campaign.can_inspect_here():bag.name="TasksToInspect"
+    if room>=0:bag.name="TasksToRoom"
+    elif campaign.can_inspect_here():bag.name="TasksToInspect"
     var notes:=UI.tool_action(paper,host._tr("随信手记","Notes"),Rect2(Vector2(1046,729)-region.position,Vector2(160,52)),campaign.show_mail_records)
     notes.name="OpenMailRecords"
     notes.accessibility_name=host._tr("随信手记","Field notes")

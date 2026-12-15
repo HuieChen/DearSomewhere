@@ -67,11 +67,13 @@ func configure(value: Control, record: Dictionary) -> void:
     # The handwritten faces have different ascenders. Reserve a clear line
     # below even the tallest signature before laying out the receipt text.
     var points := recipient.get_theme_font_size("font_size")
-    while points > 24 and recipient.get_line_height() > 54:
+    const PROOF_TOP := 197
+    var available := PROOF_TOP - recipient.position.y - 6.0
+    while points > 24 and maxf(recipient.get_line_height(), recipient.get_minimum_size().y) > available:
         points -= 1
         recipient.add_theme_font_size_override("font_size", points)
     recipient.size.y = 47
-    var proof := UI.body(paper, _local(record, "proof"), Rect2(311, 197, 383, 84), 22)
+    var proof := UI.body(paper, _local(record, "proof"), Rect2(311, PROOF_TOP, 383, 84), 22)
     proof.name = "DeliveryNextStep"
     proof.scroll_active = false
     proof.selection_enabled = false
