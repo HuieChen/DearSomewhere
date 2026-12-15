@@ -160,7 +160,7 @@ func journal_note(id:String,english:bool,fallback:String="")->String:
         "cat_letter":
             match flags.get("cat_open",""):
                 "outside":line=["孩子认出了年糕的爪印。信送到豆包家时，封蜡还是好好的。","The child recognised Niangao’s paw print. The seal was intact when I handed it to Doubao’s family."]
-                "open":line=["我拆了年糕的信，又封了回去。封口翘了一角，邻居说，下回让自己来拆。","I opened Niangao’s letter and resealed it. A corner lifted. The neighbour asked to open the next one in person."]
+                "open":line=["我拆了年糕的信，又封了回去。封口翘了一角。邻居说：“下回留给我自己拆吧。”","I opened Niangao’s letter and resealed it. A corner lifted. The neighbour asked to open the next one in person."]
         "old_quarrel":
             match flags.get("quarrel_route",""):
                 "edit":line=["Xanni 一眼就看见了墨迹。她问我，那几句是谁涂掉的？","Xanni noticed the ink straight away. She asked who’d blacked out those lines."]

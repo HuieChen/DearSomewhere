@@ -31,7 +31,7 @@ const LETTER_REFERRALS := {
         "咸鱼":["我还纳闷菜单怎么缺了个角。早上来送菜的空筐里，有只爪子扒着筐沿不肯走。","I did wonder what happened to my menu. When the vegetables came this morning, a paw was clinging to the rim of a crate."]
     },
     "cat_letter:1": {
-        "咸鱼":["浅色的？送午饭到海阶那边，隔壁两家门口都摆着碗。有一只吃完这家就去那家。","Pale fur? I deliver lunch to two neighbours at Sea Steps. Each puts out a bowl. One cat eats at both."],
+        "咸鱼":["浅色的？送午饭到海阶那边，隔壁两家门口都摆着碗。有一只吃完这家就去那家。","Pale fur? I deliver lunch to two neighbours at Sea Steps. Each puts out a bowl. Someone eats at both."],
         "冥冥":["粘在蜡上的？我家菜筐里可没这颜色的毛。海阶居民楼那几个孩子，哪只猫都认得。","Caught in the wax? The fur in my vegetable crates is a different colour. The kids at the seaside residences know every cat."]
     },
     "anonymous:1": {
