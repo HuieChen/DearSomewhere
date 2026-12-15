@@ -7,7 +7,7 @@ const Paper=preload("res://extensions/collage_letter/scripts/letter_paper.gd")
 const FONT=preload("res://assets/fonts/grandma_20261205/Xiaolai-Regular.ttf")
 var preview:Texture2D
 const Tools=preload("res://modules/letter_office/desk_tools.gd")
-const WAX=preload("res://modules/letter_office/wax_imprint.png")
+const Art = preload("res://modules/letter_office/seaside_art.gd")
 enum Wax { DRY, LOADED, MELTED, POURED }
 var wax := Wax.DRY
 var carried := ""
@@ -164,7 +164,7 @@ func _draw() -> void:
   paint_oval(Rect2(env.position+Vector2(156,112),Vector2(52,28)),Color("a64a37"))
  kit_art()
  if stage==5:
-  draw_texture_rect(WAX,Rect2(env.position+Vector2(153,108),Vector2(58,38)),false)
+  draw_texture_rect(Art.get_art("wax"),Rect2(env.position+Vector2(153,108),Vector2(58,38)),false)
 
 func draw_stamp(at:Vector2,kind:int,factor:float) -> void:
  draw_set_transform(at,0,Vector2.ONE*factor)

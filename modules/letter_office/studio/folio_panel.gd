@@ -33,9 +33,9 @@ func _draw() -> void:
 				draw_set_transform(Vector2.ZERO)
 				draw_polyline(trail,Color("665443"),1.6,true)
 			draw_set_transform(tip,-0.48)
-			draw_texture_rect(preload("res://modules/letter_office/gripped_knife.png"),Rect2(-1,-4,94,15),false)
+			draw_texture_rect(preload("res://modules/letter_office/seaside_art.gd").get_art("knife"),Rect2(-1,-4,94,15),false)
 			draw_set_transform(Vector2.ZERO)
 
 func draw_open_folio() -> void:
 	const Desk = preload("res://modules/letter_office/desk_view.gd")
-	draw_texture_rect(Desk.Bitmap.texture(Desk.ART + "open_folio.webp"), Rect2(Vector2.ZERO,size), false)
+	draw_texture_rect(Desk.Art.get_art("folio"), Rect2(Vector2.ZERO,size), false)

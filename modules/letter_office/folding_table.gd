@@ -5,7 +5,7 @@ signal checkpoint
 const Finish=preload("res://modules/letter_office/finishing.gd")
 const Paper=preload("res://extensions/collage_letter/scripts/letter_paper.gd")
 const Text=preload("res://extensions/collage_letter/scripts/v3/chinese.gd")
-const WAX=preload("res://modules/letter_office/wax_imprint.png")
+const Art = preload("res://modules/letter_office/seaside_art.gd")
 const LETTER=Rect2(556,92,328,464)
 const NAMES=["Lemon","Lighthouse","Train"]
 var stage:="FOLDING"
@@ -227,7 +227,7 @@ func imprint_at(contact:Vector2,wax:PackedVector2Array,depth:float)->void:
 		if mark.size()<3:continue
 		var uv:=PackedVector2Array()
 		for point in mark:uv.append((point-die.position)/die.size)
-		draw_polygon(mark,PackedColorArray([pigment]),uv,WAX)
+		draw_polygon(mark,PackedColorArray([pigment]),uv,Art.get_art("wax"))
 
 func folded_sheet(at:Vector2,half:Vector2,inside:=false)->void:
 	var r:=Rect2(at-half,half*2)
@@ -300,7 +300,6 @@ func _draw()->void:
 		for i in NAMES.size():
 			var r:=postage_rect(i)
 			if stamp==NAMES[i]:r.position.y-=7
-			Paper.paint(self,r,i,false)
 			draw_stamp(r.get_center(),i,.62)
 
 func draw_stamp(at:Vector2,kind:int,factor:float) -> void:
