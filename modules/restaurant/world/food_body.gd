@@ -19,6 +19,8 @@ var _previous_velocity := Vector2.ZERO
 var _previous_position := Vector2.ZERO
 var _sampled := false
 var _impact_cooldown := 0.0
+var _supports: Array[RID] = []
+var _contacts: Array[RID] = []
 var _base_art_scale := Vector2.ZERO
 var _response_elapsed := 0.0
 var turning := false
@@ -151,6 +153,7 @@ func refresh_response() -> void:
 	_compression.damp = response.spring_damping
 
 func reset_motion_sample() -> void:
+	_supports.clear()
 	_sampled = false
 	_previous_velocity = Vector2.ZERO
 	_slosh.pos = 0.0
@@ -276,9 +279,19 @@ func _physics_process(delta: float) -> void:
 
 func _integrate_forces(state: PhysicsDirectBodyState2D) -> void:
 	var speed := 0.0
+	# Gravity can leave a stationary root reporting 18.8 px/s against
+	# the skillet each step. Only a newly touched surface can be struck.
+	# Two contact points on one surface still make a single landing.
+	_contacts.clear()
 	for i in state.get_contact_count():
+		var other := state.get_contact_collider(i)
+		if not _contacts.has(other): _contacts.append(other)
+		if _supports.has(other): continue
 		var relative := state.get_contact_local_velocity_at_position(i) - state.get_contact_collider_velocity_at_position(i)
 		speed = maxf(speed, absf(relative.dot(state.get_contact_local_normal(i))))
+	var previous := _supports
+	_supports = _contacts
+	_contacts = previous
 	if speed > 18.0: impact.call_deferred(speed)
 	state.linear_velocity = state.linear_velocity.limit_length(1100.0)
 	state.angular_velocity = clampf(state.angular_velocity, -8.0, 8.0)

@@ -245,15 +245,38 @@ func mixed_batch() -> void:
 		check(not part.turning and game.world.pan.contains_food(part),"each piece settled")
 	check(lens._painted_head.distance_to(lens.PARK)<1,"turner back on towel")
 
+func last_landing_ms() -> int:
+	var latest := -1
+	for key in ["drop","drop_dry"]:
+		latest = maxi(latest, int(game.world.audio._last_effect.get(key,-1)))
+	return latest
+
+func quiet_pan(item:String) -> int:
+	# Wait past the audible landing and any real rebound. Watch the audio
+	# event, not just velocity: a resting contact can report a nonzero speed.
+	await create_timer(.92).timeout
+	var began := last_landing_ms()
+	var point:Vector2 = food.position
+	await create_timer(1.1).timeout
+	print("REST ",item," shift=",food.position.distance_to(point)," last=",began," -> ",last_landing_ms())
+	check(last_landing_ms()==began,item+" no further drop while resting")
+	return began
+
 func run() -> void:
 	root.size=Vector2i(960,540) if english else Vector2i(1280,720)
 	root.content_scale_size=Vector2i(1600,900)
 	root.content_scale_mode=Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
 	for item:String in ["carrot","mushroom","potato","onion","tomato"]:
 		if await start_food(item):
+			var listen := "--landing-audio" in OS.get_cmdline_user_args()
+			var before := -1
+			if listen:before=await quiet_pan(item)
 			for trial in 3:
 				await try_turn(item+"-"+str(trial),trial!=1,trial==0 and item in ["carrot","potato"])
 				if not is_instance_valid(food) or not lens.pieces.has(food.get_instance_id()):break
+			if listen and is_instance_valid(food):
+				check(last_landing_ms()>before,item+" a new landing still sounds")
+				await quiet_pan(item+" after tosses")
 			if is_instance_valid(food) and lens.pieces.has(food.get_instance_id()):await check_return(item)
 			lens.leave(true)
 		game.world.audio.stop_all()
