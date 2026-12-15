@@ -568,7 +568,7 @@ func _make_voice_room(incoming: int) -> bool:
 	return true
 
 func play_water_touch(point:Vector2,strength:float=1.0,body_contact:bool=false)->void:
-	if muted or _sfx_volume<=0.0 or _shutdown_complete:return
+	if muted or _sfx_volume<=0.0 or _shutdown_complete or AudioServer.is_bus_mute(0):return
 	var value:=clampf(strength,0.1,1.0)
 	if _settings_feedback_mode:
 		_play_settings_water_touch(point,value,body_contact)

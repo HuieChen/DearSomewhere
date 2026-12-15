@@ -105,6 +105,12 @@ func compare_field(n:int,voice:String,kitchen:=false) -> void:
 	if not compare:
 		check(behind<before*.015,voice+" yields to foreground")
 		if kitchen:check(not item.player.playing,"street stove retired under real kitchen")
+		if not item.loop:
+			item.player.stop()
+			item.next=field._clock-.5
+			await process_frame
+			await process_frame
+			check(not item.player.playing and item.next>field._clock+.45,voice+" defers a missed cue")
 	if kitchen or n==4:await shot("day-"+str(n))
 	if kitchen and is_instance_valid(game.modal) and game.modal.has_method("shutdown_audio_for_quit"):
 		await game.modal.shutdown_audio_for_quit()
@@ -216,8 +222,14 @@ func run() -> void:
 	game.preferences.set_value("master",0.0)
 	events.clear()
 	sound.play("letter_lift")
+	sound.settings_music(true)
+	sound.play_water_touch(Vector2(620,460))
 	if not compare:check(events.is_empty() and sound._shots.is_empty(),"no old sound on master unmute")
 	game.preferences.set_value("master",.6)
+	events.clear()
+	sound.play_water_touch(Vector2(620,460))
+	if not compare:check(events==["water"],"first lemon touch after unmute is audible")
+	sound.settings_music(false)
 	check(sound.music.get_stream_playback().get_instance_id()==guitar,"one continuous score through all visits")
 	AudioServer.remove_bus_effect(bus,AudioServer.get_bus_effect_count(bus)-1)
 	game._street_road.field_sound.shutdown()
