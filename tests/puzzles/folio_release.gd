@@ -72,6 +72,14 @@ func sweep(a: Vector2, b: Vector2) -> void:
 
 func run() -> void:
     await mount(Register)
+    for i in 2:
+        var bay:Rect2=Register.POCKETS[i]
+        var origin:Vector2=Register.TRAY_ORIGIN
+        check(page.target(origin+Register.LABELS[i])=="tray"+str(i),"number and compartment agree")
+        for dx in [40,176,316]:
+            check(page.target(origin+bay.position+Vector2(dx,75))=="tray"+str(i),"the entire painted bay receives mail")
+    check(page.target(Register.TRAY_ORIGIN+Vector2(180,-5))=="","desk between mail and wood is clear")
+    check(page.target(Register.TRAY_ORIGIN+Vector2(180,373))=="","shadow is outside the tray")
     var a: Vector2 = page.START + Vector2(140, 100)
     var b: Vector2 = a + Vector2(170, 212) - page.START
     check(page.target(a) == "card", "grab on yellow stock")
@@ -102,8 +110,20 @@ func run() -> void:
     page.undo_one()
     check(page._ready_word() and page.d.get("row",-1)==1, "one undo restores both letters and row")
     await process_frame
+    var label_74:Vector2=Register.TRAY_ORIGIN+Register.LABELS[0]
+    var label_47:Vector2=Register.TRAY_ORIGIN+Register.LABELS[1]
+    sweep(point("mail"),label_74)
+    check(not page.d.get("mail_route_verified",false) and page._ready_word(),"a wrong label retains the reading")
+    await process_frame
+    var retry:Dictionary=page.d.duplicate(true)
     sweep(point("mail"), point("tray1"))
     check(page.d.get("mail_route_verified", false), "place in the correct tray")
+    await mount(Register,retry)
+    sweep(point("mail"),label_47)
+    check(page.d.get("mail_route_verified",false),"drop on the paper number after reopening")
+    await process_frame
+    await process_frame
+    check(page.target(label_47)=="" and page.target(label_74)=="","no active corners on filed mail")
 
     await mount(Register)
     button(a, true)

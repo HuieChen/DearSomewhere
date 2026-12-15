@@ -1,8 +1,5 @@
 extends Control
 ## Exact supplied map: destination feedback stays on a small paper caption.
-# Let the active letter or the day's impressions draw on the paper,
-# underneath the printed post office badge and every moving place label.
-signal draw_route_ink
 
 const PhysicalArt=preload("res://scripts/rebuild/physical_art.gd")
 const SOURCE_REGION:=Rect2(128,12,1875,1341)
@@ -58,46 +55,6 @@ static func hotspot_entries()->Array:
 	var entries:=SOURCE_HOTSPOTS.duplicate(true)
 	for entry in entries:entry[1].position-=SOURCE_REGION.position
 	return entries
-
-var _marked_letter_destination:= ""
-func mark_letter_destination(destination:String)->void:
-	var previous_mark:=get_node_or_null("LetterPencilMark")
-	if previous_mark:
-		remove_child(previous_mark)
-		previous_mark.queue_free()
-	var previous:=get_node_or_null("Map_"+_marked_letter_destination) as Button
-	if previous:previous.accessibility_description=""
-	_marked_letter_destination=destination
-	if not DESTINATION_NAMES.has(destination):return
-	var building:=get_node("Map_"+destination) as Button
-	var mark:=pencil_circle(building)
-	mark.name="LetterPencilMark"
-	add_child(mark)
-	building.accessibility_description=_host()._tr("我为这封信圈的地方。","The place I circled for this letter.")
-
-# Additional pencil circles use the actual building bounds, just like the
-# active one. Never add another hit target over a roof.
-func pencil_circle(building:Button)->Line2D:
-	var mark:=Line2D.new()
-	mark.width=2.85
-	mark.default_color=Color("8c4036e6")
-	mark.antialiased=true
-	mark.begin_cap_mode=Line2D.LINE_CAP_ROUND
-	mark.end_cap_mode=Line2D.LINE_CAP_ROUND
-	mark.joint_mode=Line2D.LINE_JOINT_ROUND
-	var pressure:=Curve.new()
-	for sample:Vector2 in [Vector2(0,.18),Vector2(.11,.8),Vector2(.35,.95),Vector2(.68,.74),Vector2(.84,1),Vector2(1,.08)]:
-		pressure.add_point(sample,0,0,Curve.TANGENT_LINEAR,Curve.TANGENT_LINEAR)
-	mark.width_curve=pressure
-	var bounds:=building.get_rect().grow(4)
-	var radius:=bounds.size*.495
-	for i in 81:
-		var t:=i/80.0
-		var angle:=lerpf(-1.14,TAU-.78,t)
-		var stroke:=Vector2(cos(angle)*radius.x,sin(angle)*radius.y)
-		stroke*=1.0+.012*sin(3.0*angle)+.056*smoothstep(.87,1.0,t)
-		mark.add_point(bounds.get_center()+stroke.rotated(-.095))
-	return mark
 
 var _focused_destination:Button
 var _hovered_destination:Button
@@ -369,7 +326,6 @@ func _draw()->void:
 	if art!=null:
 		var ratio:=minf(size.x/art.get_width(),size.y/art.get_height())
 		preload("res://scripts/ui/paper_presentation.gd").draw_map_sheet(self, art, Rect2((size-art.get_size()*ratio)*0.5,art.get_size()*ratio))
-	draw_route_ink.emit()
 	_draw_post_office_hub_marker()
 	var here:=get_node_or_null("Map_"+current_destination) as Control
 	if here!=null:

@@ -27,16 +27,15 @@ func run()->void:
     initial=j.state.duplicate(true)
     verify(Claims.complete("theo",["c","a","b"]) and Claims.complete("radio",["eb17","wa17","wb17","ea17"]),"old completed classifications still load")
     verify(not Claims.complete("theo",["6138","a"]) and not Claims.complete("radio",["3914","wb17"]),"unrelated stock numbers do not verify")
-    await _claims("theo")
-    await _claims("radio")
+    if "--map-only" not in OS.get_cmdline_user_args():
+        await _claims("theo")
+        await _claims("radio")
     if "--claims-only" not in OS.get_cmdline_user_args():
         await _map_check()
         await _ordinary()
     print("SORT_AND_ROUTE checks=%d failures=%d"%[checks,errors.size()])
-    host.sound.shutdown()
-    host.queue_free()
-    await process_frame
-    quit(0 if errors.is_empty() else 1)
+    if errors.is_empty():root.propagate_notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+    else:quit(1)
 
 func _at_counter(id:String,step:int)->void:
     host._close()
@@ -182,7 +181,8 @@ func _map_check()->void:
     verify(j.remember("anonymous","read_shop_note",true),"actual Wednesday note checkpoint")
     if not await _drop_mail(1,"lookout"):return
     if not await _drop_mail(2,"food_truck"):return
-    await shot("three-hunches")
+    verify(node("MapHunch")==null and root.find_child("OtherPencil_*",true,false)==null and root.find_child("LetterPencilMark",true,false)==null,"no circles in the sorting view")
+    await shot("sorted-mail")
     await click("MapSpread")
     verify(node("TraceLetter")!=null and node("MapEnvelope1")==null,"compare one")
     var carried:=node("OutsideAddress") as Label
@@ -209,7 +209,7 @@ func _map_check()->void:
     j.path=file
     await click("MapEnvelope3")
     verify(j.token()=="anonymous:3" and j.work("anonymous").read_shop_note and j.work("anonymous").hypothesis=="tarot_shop","keep the clue and the wrong guess separately")
-    await click("MapHunch")
+    await click("MapEnvelope3")
     await click("Map_community_center")
     verify(j.work("anonymous").hypothesis=="community_center","correct the hunch without changing the other letters")
     await key(KEY_ESCAPE)
@@ -240,8 +240,18 @@ func _ordinary()->void:
     verify(host.campaign.at("bookstore"),"follow the single working letter")
     host._map()
     await settle(.5)
-    verify(j.token()=="offer:1" and j.load_journey() and host.campaign.current_hunch()=="bookstore","ordinary mail can be marked without writing a delivery")
-    await shot("single-hunch")
-    await click("MapHunch")
-    await click("Map_bookstore")
-    verify(host.campaign.current_hunch().is_empty(),"same place erases the pencil mark")
+    verify(j.token()=="offer:1" and j.load_journey() and host.campaign.current_hunch().is_empty() and root.find_child("LetterPencilMark",true,false)==null,"travel leaves the letter unmarked")
+    verify(node("MapHunch")==null and node("RoutePencil")==null,"a single letter has no marking mode")
+    await shot("single-letter")
+    await click("ClosePaperMap")
+    verify(j.record_guess("bookstore"),"load an old save with a previous mark")
+    verify(j.load_journey() and j.work("offer").hypothesis=="bookstore","old save intact")
+    var saved:=FileAccess.get_file_as_bytes(j.path)
+    host._map()
+    await settle(.44)
+    verify(node("MapHunch")==null and root.find_child("LetterPencilMark",true,false)==null and node("Map_bookstore").accessibility_description=="","no obsolete circle in an old save")
+    verify(("My hunch:" if english else "暂记：") not in host.campaign.mailbag_note("offer"),"no guess in the bag")
+    verify(("On the map I marked" if english else "我在地图上圈了") not in host.campaign._letter_history(english),"no guess in the journal")
+    await shot("old-save")
+    await click("ClosePaperMap")
+    verify(FileAccess.get_file_as_bytes(j.path)==saved,"opening the old map cannot edit the save")

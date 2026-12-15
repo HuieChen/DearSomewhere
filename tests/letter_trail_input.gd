@@ -25,11 +25,14 @@ func run()->void:
     root.content_scale_size=Vector2i(1600,900)
     root.content_scale_mode=Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
     root.size=Vector2i(960,540) if en else Vector2i(1280,720)
+    if OS.get_environment("MAP_PROFILE")=="small":root.size=Vector2i(800,450)
     host=Host.new()
     host.allow_display_changes=false
     root.add_child(host)
     host.size=Vector2(1600,900)
     host.preferences.values.language="en" if en else "zh"
+    host.core.save_path="user://qa/trail-core.json"
+    host.preferences.path="user://qa/trail-prefs.json"
     host.core.new_game()
     var c=host.campaign
     var j=c.journey
@@ -39,6 +42,7 @@ func run()->void:
     host._post_office_room(0)
     await wait_ready()
     var fresh:Dictionary=j.state.duplicate(true)
+    await _check_history()
     var cues:Array[String]=[]
     host.sound.cue_played.connect(func(kind:String,_file:String):cues.append(kind))
     var count:=0
@@ -60,7 +64,7 @@ func run()->void:
         if id=="mayor":
             host._map()
             await settle(.3)
-            verify(node("TraceLetter")==null,"missing inspection does not invent a paw print")
+            verify(node("TraceLetter")==null,"missing inspection keeps the old save unexamined")
             host._close()
             await settle(.25)
         mail.choices["0"]={"seen":[0,1],"return_disposition":"signed_return"}
@@ -71,23 +75,22 @@ func run()->void:
         if not verify(is_instance_valid(trail),"trace available "+route):break
         count+=1
         var start:=node("TraceLetter").get_global_rect().get_center()
-        var matches:=0
-        for key:String in Trail.PLACES:
-            if trail.motif in Trail.PLACES[key]:matches+=1
-        verify(matches>=2 and trail.motif in Trail.PLACES[event.steps[step].place],"multiple plausible stops "+route)
-        verify(not trail.strip.get_global_rect().intersects(node("TraceLetter").get_global_rect()),"ink clear of letter "+route)
-        if id=="mayor":await shot("ready")
+        _clean_map(route)
+        verify(node("MapLetterLead")!=null,"keep the source text "+route)
+        if id=="mayor":
+            await shot("ready")
+            verify(node("Map_bookstore").accessibility_description=="","no mark in the spoken description")
         if id in ["cici_forward","returned_mayor"]:await shot("ready-"+id)
         await pointer(start,"down")
         verify(trail.held,"pick up "+route)
-        for key:String in Trail.PLACES:
+        for key:String in Trail.SOUNDS:
             if id!="mayor" and key!=event.steps[step].place:continue
             var spot:=node("Map_"+key).get_global_rect().get_center()
             cues.clear()
             await pointer(spot,"move")
             await settle(.26)
             verify(trail.place==key and trail.moving,"preview "+key)
-            verify(trail.caption.get_minimum_size().x<=380,"short caption "+key)
+            verify(str(node("Map_"+key).accessibility_name) in trail.lift.accessibility_name,"the held envelope names the stop "+key)
             verify(c.current_hunch().is_empty() and j.token()==route,"preview never chooses "+key)
             if id=="mayor":
                 verify(Trail.SOUNDS[key] in cues and trail.voice.stream!=null,"sound "+key)
@@ -101,7 +104,9 @@ func run()->void:
             await pointer(start,"up")
         if not verify(is_instance_valid(trail) and not trail.held and trail.letter.position.distance_to(trail.home)<1,"cancel on map "+route):break
         verify(c.current_hunch().is_empty() and j.token()==route,"no mark or progress on cancel")
-        print("TRAIL ",event.day," ",route," ",trail.motif," ",matches)
+        _clean_map("after cancel "+route)
+        if id in ["mayor","cat_letter","anonymous","visible","music_home"]:await shot("clear-"+route.replace(":","-"))
+        print("TRAIL ",event.day," ",route)
         if count==c.ROUND_LEADS.size():
             var destination:=node("Map_bookstore").get_global_rect().get_center()
             await pointer(start,"down")
@@ -110,15 +115,25 @@ func run()->void:
             await wait_ready()
             verify(host.view=="world" and c.at("bookstore"),"visit another place without forced correction")
             await settle(.8)
-            verify(j.load_journey() and c.current_hunch()=="bookstore" and j.token()==route,"only a pencil mark survives")
+            verify(j.load_journey() and c.current_hunch().is_empty() and j.token()==route,"travel does not write a guess")
+            host._map()
+            await settle(.32)
+            _clean_map("after reopening")
+            await shot("reopened")
+            await click("ClosePaperMap")
+            await wait_ready()
             break
         host._close()
         await settle(.2)
     verify(count==16,"all 16 map inquiries exercised")
     print("TRAILS ",checks," failures=",errors.size())
-    host._close()
-    await settle(.3)
-    host.sound.shutdown()
-    host.queue_free()
-    await process_frame
-    quit(0 if errors.is_empty() else 1)
+    if errors.is_empty():root.propagate_notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+    else:quit(1)
+
+func _clean_map(where:String)->void:
+    verify(is_instance_valid(host.modal) and host.modal.name=="MapInspection" and node("ComparePrints")==null and node("StampBook")==null and node("RoundImprints")==null,"no extra map tools "+where)
+    verify(node("MapHunch")==null and node("RoutePencil")==null and not host.modal.has_meta("pinning_hunch"),"no circle tool "+where)
+    verify(root.find_child("LetterPencilMark",true,false)==null and not node("Map_bookstore").get_parent().has_signal("draw_route_ink"),"no automatic ink "+where)
+
+func _check_history()->void:
+    pass

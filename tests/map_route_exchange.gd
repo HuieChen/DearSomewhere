@@ -26,10 +26,8 @@ func run()->void:
     initial=j.state.duplicate(true)
     await _spread()
     print("ROUTE_PENCIL ",root.size," english=",english," checks=",checks," failures=",errors.size())
-    host.sound.shutdown()
-    host.queue_free()
-    await process_frame
-    quit(0 if errors.is_empty() else 1)
+    if errors.is_empty():root.propagate_notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+    else:quit(1)
 
 func _guess(index:int)->String:
     return j.state.events.anonymous.work.get(str(index),{}).get("hypothesis","")
@@ -67,7 +65,8 @@ func _spread()->void:
     verify(node("MapLetterLead").text==clue,"shared clue still visible on the last letter")
     await shot("three-before-swap")
     var mail=node("WorkingMail")
-    verify(root.find_child("OtherPencil_lookout",true,false)!=null and root.find_child("OtherPencil_food_truck",true,false)!=null,"all three places stay on the scroll")
+    verify(root.find_child("OtherPencil_*",true,false)==null and root.find_child("LetterPencilMark",true,false)==null and node("MapHunch")==null,"no marks on buildings")
+    verify(not _ink(1).is_empty() and not _ink(2).is_empty() and not _ink(3).is_empty(),"all destinations stay on the envelopes")
     if OS.get_environment("MAP_PENCIL_TEST")=="before":return
     if not verify(mail!=null and mail.has_method("_exchange"),"route exchange available"):return
     verify(clue.begins_with("02") and mail.map._source_index==1,"current file cannot shuffle the postal register")
@@ -84,7 +83,7 @@ func _spread()->void:
     var ink2:=_ink(2)
     await _motion(a)
     await settle(.2)
-    verify(root.find_child("OtherPencil_food_truck",true,false).modulate.a>.95,"point at a letter to see its own place")
+    verify(_ink(1)==ink1 and root.find_child("OtherPencil_*",true,false)==null,"hover leaves the map clear")
     await _hold(a,b)
     verify(_ink(2)==ink1 and _guess(2)=="lookout","preview is ink only")
     verify(FileAccess.get_file_as_bytes(j.path)==old,"no speculative write on hover")
@@ -113,22 +112,22 @@ func _spread()->void:
     j.path=path
     verify(_guess(1)=="lookout" and _guess(3)=="tarot_shop" and old==FileAccess.get_file_as_bytes(path),"failed exchange is atomic")
     # A player who uses only clicks can also edit the current pencil mark.
-    await click("MapHunch")
+    await click("MapEnvelope3")
     await click("MapEnvelope1")
-    verify(_guess(1)=="tarot_shop" and _guess(3)=="lookout" and not host.modal.get_meta("pinning_hunch",false),"exchange by pointing at a second envelope")
-    await click("MapHunch")
+    verify(_guess(1)=="tarot_shop" and _guess(3)=="lookout" and mail.lifted==null,"exchange by pointing at a second envelope")
+    await click("MapEnvelope3")
     node("MapEnvelope1").grab_focus()
     await key(KEY_ENTER)
     verify(_guess(1)=="lookout" and _guess(3)=="tarot_shop","keyboard can reverse it")
-    await click("MapHunch")
+    await click("MapEnvelope3")
     await click("Map_tarot_shop")
-    verify(_guess(3)=="" and _ink(3)=="" and mail.other_marks.size()==2,"erase only the current mark")
+    verify(_guess(3)=="" and _ink(3)=="" and _ink(1)==ink2 and _ink(2)==ink1,"erase only the current mark")
     old=FileAccess.get_file_as_bytes(path)
     await slide_on_desk(a,_mid("MapEnvelope3"))
     verify(old==FileAccess.get_file_as_bytes(path),"never move a guess to an unmarked envelope")
     if not await _drop_mail(3,"lookout"):return
     mail=node("WorkingMail")
-    verify(_guess(1)=="lookout" and _guess(3)=="lookout" and mail.other_marks.size()==1,"independent duplicate guesses share one circle")
+    verify(_guess(1)=="lookout" and _guess(3)=="lookout" and _ink(1)==_ink(3) and root.find_child("OtherPencil_*",true,false)==null,"duplicate addresses stay on the envelopes")
     await shot("same-place")
     old=FileAccess.get_file_as_bytes(path)
     heard.clear()
@@ -167,4 +166,4 @@ func _spread()->void:
     await shot("two-left")
     await click("Map_food_truck")
     await wait_ready()
-    verify(j.token()=="anonymous:2" and host.campaign.at("food_truck"),"walking to the circled food truck brings the matching letter")
+    verify(j.token()=="anonymous:2" and host.campaign.at("food_truck"),"walking to the food truck brings the matching letter")
