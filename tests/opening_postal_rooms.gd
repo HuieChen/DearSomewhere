@@ -152,7 +152,9 @@ func run()->void:
 			progress[state]+=1
 		var ink:float=film._copy.modulate.a
 		var label:=""
-		if film._envelope.is_visible_in_tree() and film.modulate.a>.98 and film._envelope.modulate.a>.98:
+		if attic_alpha>.36 and attic_alpha<.64:
+			label="loft-exit" if hill_cued else "loft-enter"
+		elif film._envelope.is_visible_in_tree() and film.modulate.a>.98 and film._envelope.modulate.a>.98:
 			var address:=film._envelope.find_child("OutsideAddress",true,false) as Control
 			var collection:=film._envelope.find_child("HoldForCollection",true,false) as Control
 			if is_instance_valid(address) and is_instance_valid(collection) and address.is_visible_in_tree() and collection.is_visible_in_tree():

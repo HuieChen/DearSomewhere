@@ -78,6 +78,7 @@ func run()->void:
 		await process_frame
 		var paper:Control=node("EndingReel").cover
 		if paper.modulate.a>.08 and paper.modulate.a<.92 and actor.walking and road.position.x<initial.x-5:
+			if not walking_under_paper:await shot("00-walk-through-paper")
 			walking_under_paper=true
 	verify(walking_under_paper,"Anne and the camera move during the paper dissolve")
 	await settle(4.26)
@@ -137,7 +138,8 @@ func run()->void:
 		await process_frame
 		var passage=node("SceneTransition")
 		if is_instance_valid(passage) and host.view=="title" and passage.coverage<.98 and passage.coverage>.03:
-			returned=passage.blackout and not passage.loading_enabled and host.busy
+			if not returned and passage.coverage<.6:await shot("05-return")
+			if passage.coverage<.6:returned=passage.blackout and not passage.loading_enabled and host.busy
 		if host.view=="title" and not host.busy:break
 	verify(returned and not host.busy,"direct black dissolve to title, no extra paper turn or long hold")
 	await wait_ready()
