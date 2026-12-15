@@ -132,6 +132,9 @@ func sheets(id:String)->void:
     await grab(center)
     await mouse(center-page_step,"move")
     await mouse(center-page_step,"cancel")
+    if id=="grandmother" and not compare:
+        await mouse(center,"down")
+        await mouse(center,"up")
     await settle(.28)
     verify(paper.page==0 and first.position.is_equal_approx(home) and not actions.has("sheet_turn"),id+" cancelled drag")
     await grab(center)
