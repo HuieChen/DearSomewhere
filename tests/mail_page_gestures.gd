@@ -82,6 +82,7 @@ func pocket()->void:
     if compare:return
     if not verify(is_instance_valid(pull) and not paper.answer.get("extracted",false),"draw back cancels extraction"):return
     verify("paper" not in actions and "flip" not in actions,"no paper confirmation on cancellation")
+    await frame("02-rest")
     var up:=point-Vector2(0,64)
     await grab(point)
     await mouse(up,"move")
@@ -151,7 +152,7 @@ func sheets(id:String)->void:
     center=second.get_global_rect().get_center()
     await grab(center)
     await mouse(center+page_step,"move")
-    if not compare and id in ["grandmother","war_letter","last_letter"]:await frame(id+"-return")
+    if not compare:await frame(id+"-return")
     await mouse(center+page_step,"up")
     await settle(.35)
     observations[id+"_reverse"]=paper.page
@@ -159,6 +160,7 @@ func sheets(id:String)->void:
     verify(paper.page==0 and actions.count("sheet_turn")==2,id+" same page can be dragged right")
     verify(first.position.is_equal_approx(home) and first.scale==Vector2.ONE,id+" returns to same registration")
     verify(0 in paper.answer.seen and 1 in paper.answer.seen,id+" reading progress retained")
+    await frame(id+"-rest")
     if scan:verify(first.scroll_vertical==scroll_y,"returns to the same handwriting")
     await grab(center)
     await mouse(center-page_step,"up")
