@@ -186,7 +186,9 @@ func rhythm()->void:
     verify(beat.answered and beat.index==4 and j.token()=="theo:3","Theo answers without advancing")
     print("THEO ",pattern," ",taps)
     verify(taps.size()==(0 if host.sound.muted else 8),"Theo audio follows settings")
-    verify(host.sound.muted or (taps.count("tarot_place")==4 and taps.count("chess_stone")==4),"both sets of four notes")
+    verify(host.sound.muted or (taps.count("wood")==4 and taps.count("chess_stone")==4),"both sets of four notes")
+    verify(beat.finger.stream!=null and beat.answer.stream!=null and beat.finger.bus==host.sound.SFX_BUS,"both instrument samples routed")
+    verify(root.gui_get_focus_owner()==node("AdvanceDialogue"),"reading resumes after the last beat")
     await key(KEY_ESCAPE)
     await settle(.55)
     if not verify(j.load_journey() and Stories.read_phrase(j.work("theo").get("bookmark",{}))==pattern,"finished rhythm bookmarked"):return
@@ -254,7 +256,12 @@ func run()->void:
     host.core.new_game()
     host.sound.set_muted("--mute" in OS.get_cmdline_user_args())
     host.sound.cue_played.connect(func(kind:String,_sample:String):
-        if kind in ["tarot_place","chess_stone"]:taps.append(kind))
+        if kind in ["wood","chess_stone"]:
+            var strip=node("TableBeat")
+            if not is_instance_valid(strip):return
+            var player=strip.get_node_or_null(kind)
+            print("KNOCK ",kind," ",_sample," playing=",player!=null and player.playing)
+            if player!=null and player.playing:taps.append(kind))
     branches()
     unsigned_rounds()
     await ask_maya()

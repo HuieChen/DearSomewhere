@@ -2,11 +2,14 @@ extends Button
 ## Anne taps a short phrase for Theo. Only the three spaces between notes
 ## travel with the signed card. Rae keeps the phrasing and takes it slower.
 const UI=preload("res://scripts/ui/paper_ui.gd")
+const Stories=preload("res://scripts/campaign/round_replies.gd")
 const WOOD:=Color("78472c")
 const SEA:=Color("316660")
 const INK:=Color("5e4737")
 var panel:Control
 var sound:Node
+var finger:AudioStreamPlayer
+var answer:AudioStreamPlayer
 var by_rae:=false
 var phrase:Array[int]=[]
 var draft:Array[int]=[]
@@ -19,7 +22,15 @@ var delay:=0.0
 var index:=0
 var in_focus:=true
 
-const Stories=preload("res://scripts/campaign/round_replies.gd")
+func _instrument(cue:String,pitch:float)->AudioStreamPlayer:
+    var voice:=AudioStreamPlayer.new()
+    voice.name=cue
+    voice.stream=sound._stream(sound.POOLS[cue][0])
+    voice.pitch_scale=pitch
+    voice.max_polyphony=2
+    voice.bus=sound.SFX_BUS
+    add_child(voice)
+    return voice
 
 func attach(dialogue:Control,game:Control,journey)->void:
     panel=dialogue
@@ -46,6 +57,10 @@ func attach(dialogue:Control,game:Control,journey)->void:
     var paper:=UI.paper_leaf(self,Rect2(0,0,436,64))
     paper.show_behind_parent=true
     paper.mouse_filter=MOUSE_FILTER_IGNORE
+    # Use the same mixer and cached recordings as the map's landmark sounds.
+    # Reserve the short tails for this instrument, even during a fast page turn.
+    if not by_rae:finger=_instrument("wood",1.06)
+    answer=_instrument("chess_stone",.88 if by_rae else 1.03)
     pressed.connect(_tap)
     mouse_entered.connect(queue_redraw)
     mouse_exited.connect(queue_redraw)
@@ -75,6 +90,8 @@ func _caption()->void:
 
 func _cancel()->void:
     replying=false
+    if is_instance_valid(finger):finger.stop()
+    if is_instance_valid(answer):answer.stop()
     draft.clear()
     lit=-1
     flash=0.0
@@ -90,10 +107,13 @@ func _knock(at:int,other:bool)->void:
     lit=at
     flash=1.0
     if not sound.muted and sound.get_volumes().effects>0:
-        # A fingertip on card stock, answered by a harder counter tap.
-        # Both cues are game foley with a direct WAV path in the export.
-        if other:sound.play("chess_stone",-4.0 if at==0 else -7.0)
-        else:sound.play("tarot_place",-9.0 if at==0 else -12.0)
+        var voice:=answer if other else finger
+        if voice.stream:
+            voice.volume_db=-16.0 if at==0 else -19.0
+            voice.play()
+            if voice.playing:
+                var cue:=String(voice.name)
+                sound.cue_played.emit(cue,sound.POOLS[cue][0])
     queue_redraw()
 
 func _tap()->void:
@@ -126,11 +146,11 @@ func _process(delta:float)->void:
     if delay>0:return
     if index==4:
         replying=false
-        answered=true
         if has_focus():panel.get_node(panel.advance_name).grab_focus()
         _caption()
         return
     _knock(index,true)
+    if index==3:answered=true
     delay=phrase[index]*.001*(1.22 if by_rae else .90-.05*index) if index<3 else .58
     index+=1
 
