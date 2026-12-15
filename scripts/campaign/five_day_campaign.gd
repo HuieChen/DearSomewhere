@@ -2988,6 +2988,7 @@ func show_mail_records(scroll_position:=0.0,reading_chat:=false,chat_position:=0
     elif not has_map:task_box=Rect2(199,550,222,54)
     var tasks:=UI.tool_action(paper,host._tr("任务单","Tasks"),task_box,show_tasks)
     tasks.name="BackToTasks"
+    preload("res://scripts/campaign/receipt_foldout.gd").tuck(host, paper, round_postmarks())
     preload("res://scripts/ui/paper_presentation.gd").enter(paper)
 
 func localized_error(message:String)->String:

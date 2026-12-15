@@ -267,7 +267,7 @@ func dish() -> void:
 	var all_food: Array = []
 	for b in game.world._foods.get_children():
 		if b.get_meta("enrolled",false) and not b.is_queued_for_deletion():
-			_pan_poses[b.get_instance_id()] = b.transform
+			_pan_poses[b.get_instance_id()] = b.pan_rest_pose() if b.has_method("pan_rest_pose") else b.transform
 			all_food.append(b)
 	if not all_food.is_empty(): game._plate_bodies(all_food)
 

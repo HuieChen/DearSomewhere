@@ -678,11 +678,28 @@ func visit(day:int,place:String,minute:int)->void:
 	verify(w.pan.rigid.position.distance_to(pan_at)<.1,"fixed pan")
 	await heat(view,0)
 	verify(not game.session.heating,"burner off")
+	if observe and "--turn-pulp" in OS.get_cmdline_user_args():
+		var pulp:RigidBody2D
+		for part in batch:
+			if not part.holds_shape_for_turn(): pulp=part
+		if not verify(is_instance_valid(pulp),"tomato has broken down enough to stir as pulp"): return
+		var center:Vector2=pan.pieces[pulp.get_instance_id()].art.position
+		var forward:Vector2=pan._scoop_direction(center)
+		var before_pulp:float=pulp.get_meta("thermal").stir_work
+		var hot_face:int=pulp.get_meta("thermal").contact_face
+		await swipe(view,[center-forward*62,center-forward*30,center,center+forward*25,center+forward*62])
+		verify(not pulp.turning and not pan._last_flip.has(pulp.get_instance_id()),"pulp stays on the pan during a fast lift")
+		await create_timer(.53).timeout
+		verify(pulp.get_meta("thermal").stir_work>before_pulp and pulp.get_meta("thermal").contact_face==hot_face,"stir the softened tomato without flipping its liquid")
+		await snap("stir-pulp")
 	var airborne: RigidBody2D
+	var resting: Dictionary = {}
+	var front_back: Dictionary = {}
 	if day==2 and "--plate-mid-turn" in OS.get_cmdline_user_args():
 		# Flick away from the wrist. Use real tool contact and hit the plate
 		# button before the slice has finished rotating back to face up.
 		target=pan.pieces[batch[0].get_instance_id()].art.position
+		for part in batch: resting[part.get_instance_id()] = part.position
 		var dir:Vector2=-pan._scoop_direction(target)
 		await swipe(view,[target+dir*111,target+dir*70,target+dir*25,target-dir*28,target-dir*82])
 		for part in batch:
@@ -693,6 +710,10 @@ func visit(day:int,place:String,minute:int)->void:
 			await physics_frame
 		print("TOSS before ", airborne._roll_scale)
 		verify(airborne.turning and airborne._roll_scale<.85,"plate while a portion is edge-on")
+	if is_instance_valid(airborne):
+		for part in batch:
+			var current:Dictionary=pan.pieces[part.get_instance_id()]
+			front_back[part.get_instance_id()]=current.depth+current.lane
 	await click(flow.plate,view)
 	if not await wait_stage(flow,"plate"):return
 	if is_instance_valid(airborne):
@@ -700,6 +721,10 @@ func visit(day:int,place:String,minute:int)->void:
 		var expected:Vector2=airborne._base_art_scale*thermal_model.shape(airborne.get_meta("thermal"),airborne.get_meta("definition"))
 		print("TOSS plate ",shown.source_scale," expected ",expected)
 		verify(not airborne.turning,"no pending turn on plate")
+		var saved:Transform2D=flow._pan_poses[airborne.get_instance_id()]
+		var original:Vector2=resting[airborne.get_instance_id()]
+		print("TOSS return saved ", saved.origin, " original ", original)
+		verify(absf(saved.origin.y-original.y)<7.0,"return pose is supported, not frozen in flight")
 		verify(shown.source_scale.distance_to(expected)<.003,"plated food keeps its cooked thickness")
 		verify(airborne.get_node("FoodArt").scale.distance_to(expected)<.003,"underlying food keeps its cooked thickness")
 		for piece in batch:
@@ -739,11 +764,23 @@ func visit(day:int,place:String,minute:int)->void:
 		await snap("pulp-moved")
 	if is_instance_valid(airborne) and "--drag-cut-face" in OS.get_cmdline_user_args():
 		await drag_cut_face(view,batch)
-	if day==1:
+	if day==1 or is_instance_valid(airborne):
 		key(KEY_ESCAPE)
 		if not await wait_stage(flow,"pan"):return
 		verify(not w.plated and not game.session.dish.is_empty(),"return to pan")
 		for part in batch:verify(w.pan.contains_food(part) and part.get_meta("enrolled",false),"return does not relaunch food")
+		if is_instance_valid(airborne):
+			for part in batch:
+				var current:Dictionary=pan.pieces[part.get_instance_id()]
+				var shift:float=current.depth+current.lane-front_back[part.get_instance_id()]
+				print("TOSS depth change ",shift)
+				verify(absf(shift)<6.0,"overhead placement survives plating and return")
+			var y:float=airborne.position.y
+			var face:int=airborne.get_meta("thermal").contact_face
+			await create_timer(.20).timeout
+			verify(absf(airborne.position.y-y)<7.0,"returned slice stays supported without a second drop")
+			verify(not airborne.turning and airborne.get_meta("thermal").contact_face==face,"return cannot finish the abandoned roll")
+			await snap("returned-pan")
 		await create_timer(.54).timeout
 		await click(flow.plate,view)
 		if not await wait_stage(flow,"plate"):return
