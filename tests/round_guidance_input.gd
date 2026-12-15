@@ -1,0 +1,143 @@
+extends "res://tests/five_day_playthrough.gd"
+## Simulated player actions in an isolated, running game. Check the visible HUD,
+## not just the text builder, after crossing rooms without a scene reload.
+var fresh:Dictionary
+
+func setup_step(id:String,index:int,collected:bool=true)->void:
+    var j=host.campaign.journey
+    j.state=fresh.duplicate(true)
+    var event:Dictionary=j.event(id)
+    j.state.day=int(event.day)
+    host.core.state.day=int(event.day)
+    j.state.selected=id
+    j.state.briefings={str(int(event.day)):true}
+    for dependency:String in event.get("after",[]):j.state.events[dependency].done=true
+    j.state.events[id].collected=collected
+    j.state.events[id].step=index
+    verify(j.token()==id+":"+str(index),"fixture "+id)
+
+func check_slip(id:String,zh:String,en:String)->void:
+    var c=host.campaign
+    var slip=node("OpenTasks")
+    if not verify(is_instance_valid(slip) and slip.is_visible_in_tree(),"visible slip at "+id):return
+    var cue:String=slip.get_meta("current_task","")
+    var ink:=""
+    for line:Label in slip.rows:ink+=line.text
+    print("GUIDE ",id," ",cue," / ",ink," / ",c._task_summary())
+    verify(cue==c._task_summary() and cue==slip.accessibility_description,"same current task after "+id)
+    verify(host._tr(zh,en).to_lower() in cue.to_lower(),"next action at "+id)
+    verify(not ink.strip_edges().is_empty(),"folded slip has ink "+id)
+    await shot(id)
+
+func switch_room(right:bool)->void:
+    var before:Dictionary=host.campaign.journey.state.duplicate(true)
+    if not await click("ToWorkroom" if right else "ToCounter"):return
+    await settle(.92)
+    verify(host.post_office_room_index==int(right),"physical room switch")
+    verify(before==host.campaign.journey.state,"room switch does not advance or record a clue")
+
+func run()->void:
+    root.unfocusable=true
+    root.size=Vector2i(960,540)
+    root.content_scale_size=Vector2i(1600,900)
+    root.content_scale_mode=Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+    host=Host.new()
+    host.allow_display_changes=false
+    root.add_child(host)
+    host.preferences.values.language="en" if "--english" in OS.get_cmdline_user_args() else "zh"
+    host.preferences.values.text_speed="instant"
+    host.core.new_game()
+    var j=host.campaign.journey
+    j.path="user://qa/wayfinding.json"
+    j.new_journey()
+    j.state.intro_seen=true
+    fresh=j.state.duplicate(true)
+    setup_step("grandmother",1,false)
+    host._post_office_room(0)
+    await wait_ready()
+    await check_slip("first-mail","绳扣","string")
+    await switch_room(true)
+    await check_slip("wrong-room","左","left")
+    if await click("OpenTasks"):
+        await settle(.35)
+        await shot("wrong-room-open")
+        var before:Dictionary=j.state.duplicate(true)
+        if await click("TasksToRoom"):
+            await settle(.95)
+            verify(host.post_office_room_index==0 and not is_instance_valid(host.modal),"wrong turn shortcut returns to the live counter")
+            verify(before==j.state,"shortcut cannot pick mail up")
+        else:
+            await key(KEY_ESCAPE)
+            await switch_room(false)
+    await check_slip("first-return","绳扣","string")
+    setup_step("offer",0,false)
+    host.core.state.location="chess_stall"
+    host._world("chess_stall")
+    await wait_ready()
+    await check_slip("uncollected","取信","mail")
+    verify(host._tr("右下角","bottom right") not in host.campaign.map_letter_note(),"no coordinates for an uncollected flyer")
+    setup_step("food_application",2)
+    host.core.state.location="chess_stall"
+    host._world("chess_stall")
+    await wait_ready()
+    verify(is_instance_valid(node("StashAtTree")),"physical carton is available")
+    await check_slip("chess","薯条盒","carton")
+    setup_step("maya_fracture",0)
+    host._shop_room("bookstore")
+    await wait_ready()
+    await check_slip("programme","节目单","programme")
+    var action:=node("CampaignInteract") as Button
+    if verify(is_instance_valid(action),"programme has an action at the bookshop"):
+        var face:Font=action.get_theme_font("font")
+        var extent:float=face.get_string_size(action.text,HORIZONTAL_ALIGNMENT_LEFT,-1,action.get_theme_font_size("font_size")).x
+        verify(extent+action.get_theme_stylebox("normal").get_minimum_size().x<=action.size.x,"full programme label fits")
+        verify(is_equal_approx(action.position.x+action.size.x*.5,785.0),"button centre unchanged")
+    setup_step("war_letter",0,false)
+    host._post_office_room(0)
+    await wait_ready()
+    if await click("OpenTasks"):
+        await settle(.35)
+        var early:String=preload("res://data/campaign/inspection_pages.json").data["war_letter:0"].question[int(host.preferences.values.language=="en")]
+        for line in host.modal.find_children("*","Label",true,false):
+            verify(early not in line.text,"keep the address check on the closed envelope")
+        await shot("address-first")
+        await key(KEY_ESCAPE)
+        await wait_ready()
+    setup_step("war_letter",1)
+    host._post_office_room(0)
+    await wait_ready()
+    await check_slip("address-lookup","变更单","notice")
+    setup_step("radio",1)
+    host._post_office_room(0)
+    await wait_ready()
+    await check_slip("radio","寄件","sender")
+    await switch_room(true)
+    await check_slip("radio-right","左","left")
+    await switch_room(false)
+    await check_slip("radio-return","寄件","sender")
+    setup_step("music_home",0,false)
+    host._post_office_room(0)
+    await wait_ready()
+    await check_slip("lookout-before-card","观景台","lookout")
+    await switch_room(true)
+    await check_slip("lookout-not-counter","观景台","lookout")
+    verify(host.campaign.task_room()==-1,"never offer the absent card at the counter")
+    setup_step("somewhere",0)
+    host._post_office_room(0)
+    await wait_ready()
+    await check_slip("final-left","右","right")
+    if await click("OpenTasks"):
+        await settle(.35)
+        await shot("final-tray-direction")
+        if await click("TasksToRoom"):await settle(.95)
+        verify(host.post_office_room_index==1 and not is_instance_valid(host.modal),"tray shortcut does not open or write the final letter")
+    await check_slip("final-desk","窗下","window")
+    await switch_room(false)
+    await check_slip("final-back","右","right")
+    host.sound.shutdown()
+    await settle(.35)
+    host.queue_free()
+    await process_frame
+    await process_frame
+    print("WAYFINDING ",checks," errors ",errors)
+    quit(0 if errors.is_empty() else 1)

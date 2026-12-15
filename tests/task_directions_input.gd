@@ -35,6 +35,12 @@ func run()->void:
             var hint:String=host.campaign.route_suggestion()
             verify(not hint.is_empty(),"a next stop is available for "+token)
             if hint.is_empty():continue
+            # The optional answer occupies one ruled slot. A long address
+            # on a sorting slip must not push it onto the next page.
+            var locale:String=host.preferences.values.language
+            var slip=host.campaign.TaskSlip
+            verify(slip._row_text(hint,locale).size()==1,"direction fits one entry "+token)
+            verify(slip._row_text(host.campaign._task_summary(),locale).size()<slip.ROW_TOP.size(),"direction stays with the clue "+token)
             verify(hint not in host.campaign._presentation_sources(),"not filed as a witness for "+token)
             var preview:String=host.campaign._short_task(host.campaign._task_summary())
             if token in ["blank:1","war_letter:2"]:
@@ -60,7 +66,18 @@ func run()->void:
                 await settle(.28)
                 verify(node("AskForDirection")==null,"hint revealed "+token)
                 verify(saved==j.state,"viewing a suggestion preserves work and observations "+token)
+                var brief:String=host.campaign._short_task(task)
+                verify(brief==host.campaign.ROUND_CUES[token][int(host.preferences.values.language=="en")],"asking once leaves only this letter's clue on the slip "+token)
+                verify(host.campaign.route_suggestion()==hint,"the suggestion stays available "+token)
+                verify(hint not in host.campaign._presentation_sources(),"directions are never a witness statement "+token)
                 await shot("after-"+str(event.day))
+                host._close()
+                await settle(.35)
+                await shot("quiet-"+str(event.day))
+                host.campaign.TaskSlip.open(host.campaign)
+                await settle(.32)
+                verify(node("AskForDirection")!=null,"the reopened paper still offers help "+token)
+                verify(saved==j.state,"opening help twice does not change progress "+token)
             host._close()
             await process_frame
     verify(days.size()==5,"one interactive hint per day, including the forwarding label on day three")

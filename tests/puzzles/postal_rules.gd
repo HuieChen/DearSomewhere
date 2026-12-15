@@ -102,14 +102,44 @@ func _test()->void:
         saved={}
         receipt=false
         var area:=0.0
+        var base:=Repair._backing()
+        var total:=0.0
+        check(not Geometry2D.triangulate_polygon(base).is_empty(),"the left side can be drawn")
+        for k in base.size():total+=base[k-1].cross(base[k])
+        var parts:=[base]
         for i in 3:
             var face:=Repair._fragment(i)
             check(not Geometry2D.triangulate_polygon(face).is_empty(),"fragment can be drawn")
-            for k in face.size():area+=face[k-1].cross(face[k])
-        var missing:=PackedVector2Array(Repair.TEAR+[Vector2(508,336)])
-        var expected:=0.0
-        for k in missing.size():expected+=missing[k-1].cross(missing[k])
-        check(is_equal_approx(area,expected),"three fragments cover the original cut exactly")
+            var piece:=0.0
+            for k in face.size():piece+=face[k-1].cross(face[k])
+            for other in parts:
+                check(Geometry2D.intersect_polygons(face,other).is_empty(),"no double-printed paper")
+            parts.append(face)
+            check(absf(piece)*.5>=508*336*.15,"each piece carries a substantial part of the print")
+            area+=piece
+        check(is_equal_approx((absf(area)+absf(total))*.5,508.0*336.0),"four surfaces reconstruct the entire ad")
+        check(absf(area) > absf(total),"more than half of the print comes loose")
+        check(Repair.TEAR.front().y==0 and Repair.TEAR.back().y==336,"tear reaches both edges")
+        for mask in 8:
+            saved={"clean":true,"dry":true}
+            for i in 3:saved[Repair.TURNS[i]]=bool(mask & (1<<i))
+            r=_new(Repair,lang)
+            for i in 3:
+                var bounds:=r._bounds(i,false)
+                check(Rect2(696,58,400,544).encloses(bounds),"piece stays clear of tools and turn tab")
+                check(r.target(bounds.get_center())==Repair.PIECES[i],"tap reaches the paper")
+                check(r.target(r._bounds(i,true).get_center())==Repair.GAPS[i],"tap reaches the matching space")
+                for j in i:check(not bounds.intersects(r._bounds(j,false)),"loose pieces do not obscure one another")
+            check(r._touches_ink(r._stain_at()) and r._touches_ink(r._bounds(0,false).get_center()),"blotting works on either turn")
+            r.free()
+        for mask in range(1,7):
+            saved={"clean":true,"dry":true,"fitted":mask}
+            r=_new(Repair,not lang)
+            check(r._mask()==mask,"saved partial fits retain their positions")
+            for i in 3:
+                if not r._placed(i):_tap(r,[Repair.PIECES[i],Repair.GAPS[i]])
+            check(r._mask()==7,"a partial save can be completed")
+            r.free()
         for order in [[0,1,2],[0,2,1],[1,0,2],[1,2,0],[2,0,1],[2,1,0]]:
             saved={"clean":true}
             r=_new(Repair,lang)

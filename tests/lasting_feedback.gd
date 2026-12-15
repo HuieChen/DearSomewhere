@@ -80,6 +80,23 @@ func run()->void:
 	host.preferences.values.language="en" if english else "zh"
 	root.size=Vector2i(960,540)
 	await settle(.12)
+	# A fast reader can finish several actions before the paper is visible.
+	# Keep every saved mark, but never replay a queue of stale instructions.
+	host._overlay(false,0.0)
+	var newest:="Paw print" if english else "爪印"
+	for action:String in ["grandmother:1","grandmother:2","mayor:1"]:
+		campaign.task_hud_mark="step:"+action
+		campaign.task_hud_text=newest+("\nTap for a hint" if english else "\n点任务单问路") if action=="mayor:1" else action
+		verify(j.save_with_mark(campaign.task_hud_mark),"fast completion "+action)
+	verify(j.state.task_marks["5"].size()==5,"every quick completion is kept on file")
+	verify(campaign.task_hud_checks.size()==1,"only one check awaits the player")
+	host._close()
+	await settle(.38)
+	verify(tick.visible and node("TaskPreview0").text==newest and node("TaskPreview1").text.is_empty(),"tick only the latest clue, never the help control")
+	await shot("burst-latest")
+	await settle(.85)
+	verify(not tick.visible and campaign.task_hud_checks.is_empty(),"the new direction appears after one tick")
+	await shot("burst-current")
 	# Inspect the authored text of every receipt without granting another delivery.
 	for token:String in j.DELIVERY_MILESTONES:
 		var record:Dictionary=j.DELIVERY_MILESTONES[token].duplicate()
@@ -93,6 +110,7 @@ func run()->void:
 		var nameplate:=page.paper.get_node("DeliveryRecipient") as Label
 		var pen:=nameplate.get_theme_font("font")
 		var width:=pen.get_string_size(nameplate.text,HORIZONTAL_ALIGNMENT_LEFT,-1,nameplate.get_theme_font_size("font_size")).x
+		print("SIGNATURE ",token," width ",width,"/",nameplate.size.x," gap ",field.position.y-nameplate.get_rect().end.y)
 		verify(width<=nameplate.size.x and nameplate.get_rect().end.y+6<=field.position.y,"signature fits "+token)
 		verify(field.get_content_height()<=field.size.y and not field.scroll_active,"proof fits "+token)
 		if token=="offer:1" and not english:
