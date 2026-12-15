@@ -56,7 +56,9 @@ func run()->void:
 		if day==1:
 			await RenderingServer.frame_post_draw
 			root.get_texture().get_image().save_png(out+"/door.png")
-		await point(Vector2(367,330),"move")
+		var edge:Rect2=door.get_global_rect()
+		print("DOOR_BOUNDS ",edge)
+		await point(Vector2(edge.end.x+96.0,edge.get_center().y),"move")
 		check(cue.amount<.01,"leave "+str(day))
 		door.grab_focus()
 		await create_timer(.2).timeout
