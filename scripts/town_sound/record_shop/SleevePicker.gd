@@ -3,16 +3,39 @@ extends Control
 const Album=preload("res://scripts/town_sound/record_shop/AlbumCover.gd")
 const UI=preload("res://scripts/ui/paper_ui.gd")
 const Raw=preload("res://scripts/rebuild/raw_art.gd")
-const Bitmap=preload("res://scripts/rebuild/authored_bitmap.gd")
 const Lift=preload("res://scripts/ui/bag_object_item.gd")
+const PER_PAGE:=6
+# Mix periods on every spread. Keep earlier saved IDs independent of the display order.
+# Negative Chicago object IDs keep a separate namespace from the original Met IDs.
 const PRINTS=[
-	[45434,"神奈川冲浪里","The Great Wave",.20],
-	[36721,"燕子与芙蓉","Swallows and Rose Mallows",.22],
-	[55433,"大桥骤雨","Sudden Shower",.69],
-	[36937,"蒲原夜雪","Snow at Kanbara",.55],
-	[36490,"凯风快晴","Red Fuji",.96],
-	[56897,"比良暮雪","Snow on Mount Hira",.48]
+	[-8987,"绿色中心","Painting with Green Center",.5,"康定斯基","Kandinsky","1913"],
+	[36721,"燕子与芙蓉","Swallows and Rose Mallows",.22,"歌川广重","Hiroshige","1838"],
+	[437881,"持水壶的女子","Woman with a Water Pitcher",.36,"维米尔","Vermeer","1662"],
+	[436535,"麦田与柏树","Wheat Field with Cypresses",.86,"梵高","Van Gogh","1889"],
+	[45434,"神奈川冲浪里","The Great Wave",.20,"葛饰北斋","Hokusai","1830–32"],
+	[10000001,"行走的人","The One Walking",.5,"Heijnsbroek","Heijnsbroek","2012"],
+	[-8991,"即兴曲第30号","Improvisation No. 30",.48,"康定斯基","Kandinsky","1913"],
+	[436575,"托莱多风景","View of Toledo",.42,"格列柯","El Greco","1599–1600"],
+	[10000002,"抽象的天空","Abstract Sky",.5,"Heijnsbroek","Heijnsbroek","1993"],
+	[36490,"凯风快晴","Red Fuji",.96,"葛饰北斋","Hokusai","1830–32"],
+	[-8980,"两棵白杨的风景","Landscape with Two Poplars",.5,"康定斯基","Kandinsky","1912"],
+	[437654,"马戏团的巡演","Circus Sideshow",.50,"修拉","Seurat","1887–88"],
+	[-8983,"三驾马车","Painting with Troika",.42,"康定斯基","Kandinsky","1911"],
+	[437853,"威尼斯","Venice",.45,"透纳","Turner","1835"],
+	[36937,"蒲原夜雪","Snow at Kanbara",.55,"歌川广重","Hiroshige","1833–34"],
+	[436819,"梅达肖像","Mäda Primavesi",.015,"克里姆特","Klimt","1912–13"],
+	[10000003,"美与真 12","Beauty & Truth 12",.5,"Heijnsbroek","Heijnsbroek","2007"],
+	[56897,"比良暮雪","Snow on Mount Hira",.48,"歌川广重","Hiroshige","1832"],
+	[-129849,"穆尔瑙的房屋","Houses at Murnau",.46,"康定斯基","Kandinsky","1909"],
+	[436947,"泛舟","Boating",.42,"马奈","Manet","1874"],
+	[55433,"大桥骤雨","Sudden Shower",.69,"歌川广重","Hiroshige","1857"],
+	[10000004,"别样","Something Else",.5,"Vollers & Heijnsbroek","Vollers & Heijnsbroek","2008"],
+	[-150806,"无题","Untitled",.44,"康定斯基","Kandinsky","1916"],
+	[10000005,"第 5.089 号","No. 5.089",.5,"Heijnsbroek","Heijnsbroek","1999"]
 ]
+var page:=0
+var page_number:Label
+var _page_motion:Tween
 const PROOF:=Rect2(153,264,512,512)
 var table
 var proof:=Album.new()
@@ -58,13 +81,13 @@ func _ready()->void:
 		tile.tooltip_text=studio.t(item[1],item[2])
 		tile.accessibility_name=tile.tooltip_text
 		tile.mouse_default_cursor_shape=CURSOR_POINTING_HAND
-		UI.place(tile,self,Rect2(788+(index%3)*221,370+int(index/3)*158,194,140))
+		UI.place(tile,self,Rect2(788+(index%3)*221,370+int((index%PER_PAGE)/3)*158,194,140))
 		var mount:=ColorRect.new()
 		mount.color=Color("fff5df")
 		mount.mouse_filter=MOUSE_FILTER_IGNORE
 		UI.place(mount,tile,Rect2(0,0,194,140))
 		var thumb:=TextureRect.new()
-		thumb.texture=Bitmap.texture(_path(index))
+		thumb.name="Thumbnail"
 		thumb.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 		thumb.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
 		thumb.mouse_filter=MOUSE_FILTER_IGNORE
@@ -75,17 +98,72 @@ func _ready()->void:
 		_tiles.append(tile)
 	caption=studio.label("",21,true)
 	UI.place(caption,self,Rect2(790,678,650,56))
+	for direction in [-1,1]:
+		var turn:Button=studio.button("◀" if direction<0 else "▶",_turn.bind(direction))
+		turn.name="PrevPrints" if direction<0 else "NextPrints"
+		turn.tooltip_text=studio.t("上一组","Previous prints") if direction<0 else studio.t("下一组","Next prints")
+		turn.accessibility_name=turn.tooltip_text
+		UI.place(turn,self,Rect2(1230 if direction<0 else 1374,756,62,60))
+	page_number=studio.label("",20,true)
+	page_number.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	UI.place(page_number,self,Rect2(1292,756,82,60))
+	_show_page(0)
 	get_window().focus_exited.connect(cancel_drag)
+
+func _turn(direction:int)->void:
+	if table.locked or positioning or is_instance_valid(table.room.studio.drawer):return
+	_show_page(wrapi(page+direction,0,ceili(float(PRINTS.size())/PER_PAGE)))
+	var sound=table.room.studio.sound_feedback
+	if is_instance_valid(sound):sound.play("paper")
+
+func _show_page(index:int)->void:
+	page=index
+	page_number.text="%d / %d"%[page+1,ceili(float(PRINTS.size())/PER_PAGE)]
+	if _page_motion:_page_motion.kill()
+	_page_motion=create_tween().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	for i in _tiles.size():
+		var tile:=_tiles[i]
+		tile.visible=int(i/PER_PAGE)==page
+		if not tile.visible:continue
+		var thumb:=tile.artwork.get_node("Thumbnail") as TextureRect
+		if thumb.texture==null:
+			var pixels:=_pixels(i)
+			if pixels!=null:
+				var frame:=AtlasTexture.new()
+				frame.atlas=ImageTexture.create_from_image(pixels)
+				frame.region=Rect2(_frame(pixels.get_size(),PRINTS[i][3]))
+				thumb.texture=frame
+		tile.modulate.a=.28
+		_page_motion.tween_property(tile,"modulate:a",1.0,.13).set_delay((i%3)*.018)
+	queue_redraw()
+
+func _unhandled_key_input(event:InputEvent)->void:
+	if not is_visible_in_tree() or is_instance_valid(table.room.studio.drawer):return
+	if event is InputEventKey and event.pressed and event.keycode in [KEY_PAGEUP,KEY_PAGEDOWN]:
+		_turn(-1 if event.keycode==KEY_PAGEUP else 1)
+		get_viewport().set_input_as_handled()
 
 func _draw()->void:
 	draw_rect(Rect2(PROOF.position+Vector2(6,9),PROOF.size),Color("663e58",.20))
 	for i in _tiles.size():
+		if not _tiles[i].visible:continue
 		var r:=_tiles[i].get_rect()
 		draw_rect(Rect2(r.position+Vector2(4,6),r.size),Color("663e58",.19))
 		if _selected==i:draw_rect(r.grow(5),Color("864756"),3)
 
-func _path(i:int)->String:
-	return "res://assets/record_craft_20261215/met_%d.jpg"%PRINTS[i][0]
+func _pixels(i:int)->Image:
+	var id:int=PRINTS[i][0]
+	var file:="aic_%d.jpg"%(-id) if id<0 else "met_%d.jpg"%id
+	if id>=10000001:file="heijnsbroek_%d.jpg"%(id-10000001)
+	var image:=Raw.read("res://assets/record_craft_20261215/"+file)
+	if id==-8983 and image!=null and image.get_size()==Vector2i(843,619):
+		return image.get_region(Rect2i(32,33,777,552))
+	# The museum photograph of this canvas includes a black registration margin.
+	if id==436947 and image!=null and image.get_size()==Vector2i(600,453):
+		return image.get_region(Rect2i(19,21,562,414))
+	if id==436535 and image!=null and image.get_size()==Vector2i(599,477):
+		return image.get_region(Rect2i(18,20,559,439))
+	return image
 
 func _key()->String:
 	return table.cover_source+str(table.source_art_id)+table.source_photo_id
@@ -96,7 +174,8 @@ func use_sound()->void:
 
 func use_art(i:int)->void:
 	if table.locked:return
-	var pixels:=Raw.read(_path(i))
+	if page!=int(i/PER_PAGE):_show_page(int(i/PER_PAGE))
+	var pixels:=_pixels(i)
 	if pixels==null:return
 	_set_source(pixels,"print","",PRINTS[i][0],i,PRINTS[i][3])
 
@@ -118,8 +197,7 @@ func _set_source(pixels:Image,kind:String,photo_id:String,art_id:int,index:int,i
 	caption.text=studio.t("拖动图片调整取景","Drag the picture to frame it")
 	if index>=0:
 		var item:Array=PRINTS[index]
-		var author:String=studio.t("葛饰北斋","Hokusai") if art_id in [36490,45434] else studio.t("歌川广重","Hiroshige")
-		caption.text=studio.t(item[1],item[2])+"   ·   "+author
+		caption.text=studio.t(item[1],item[2])+"   ·   "+studio.t(item[4],item[5])+"   ·   "+item[6]
 	refresh()
 	queue_redraw()
 
@@ -134,8 +212,11 @@ func refresh()->void:
 	proof.queue_redraw()
 
 func region(dims:Vector2i)->Rect2i:
+	return _frame(dims,slider.value)
+
+func _frame(dims:Vector2i,position_ratio:float)->Rect2i:
 	var extent:=Vector2i((Album.PANEL.size*minf(float(dims.x)/Album.PANEL.size.x,float(dims.y)/Album.PANEL.size.y)).round()).max(Vector2i.ONE)
-	return Rect2i(Vector2i((Vector2(dims-extent)*slider.value).round()),extent)
+	return Rect2i(Vector2i((Vector2(dims-extent)*position_ratio).round()),extent)
 
 func cancel_drag()->void:
 	if positioning:slider.value=_before

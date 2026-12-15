@@ -23,7 +23,9 @@ func run():
     var original_buses:=AudioServer.bus_count
     for name:String in ["SolmereAmbience","SolmereFoley"]:
         if AudioServer.get_bus_index(name)<0:AudioServer.add_bus();AudioServer.set_bus_name(AudioServer.bus_count-1,name)
-    var good:=folder.path_join("qa/recordings");DirAccess.make_dir_recursive_absolute(good)
+    # Every invocation starts in an empty directory, even when --qa-out is reused.
+    var good:=folder.path_join("qa/recordings-%s-%d"%[str(Time.get_unix_time_from_system()),OS.get_process_id()])
+    DirAccess.make_dir_recursive_absolute(good)
     var empty:=Recorder.new()
     var empty_sound:=Sound.new()
     root.add_child(empty_sound)
