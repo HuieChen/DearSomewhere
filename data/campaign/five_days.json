@@ -1349,8 +1349,8 @@
             {
               "speaker": "Anne",
               "asked_line": true,
-              "zh": "照片里你笑成这样。跟我外婆说什么呢？",
-              "en": "Look at that grin. What were you and Grandma talking about?"
+              "zh": "外婆笑得这么开心。那天你们聊什么呢？",
+              "en": "Look at Grandma grinning. What were you talking about that day?"
             },
             {
               "speaker": "Theo",
@@ -1372,13 +1372,13 @@
           }
         }
       ],
-      "memory": "Theo 的姑妈在生日卡上画了只猫。他给了我一张和外婆的合照，日期写在背面。",
+      "memory": "Theo 的姑妈在生日卡上画了只猫。他给了我一张外婆演出时的照片，日期写在背面。",
       "after": [
         "food_application"
       ],
       "minute": 825,
       "title_en": "Theo's birthday card",
-      "memory_en": "Theo’s aunt drew a cat on his birthday card. He gave me a photo of him and Grandma. The date’s on the back."
+      "memory_en": "Theo’s aunt drew a cat on his birthday card. He gave me a photo of Grandma on stage. The date’s on the back."
     },
     {
       "id": "recipe",
