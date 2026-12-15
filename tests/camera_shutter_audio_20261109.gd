@@ -66,7 +66,7 @@ func run():
   game.sound.play(kind)
   var door:AudioStreamPlayer=game.sound._shots.back()
   check(door.bus==game.sound.SFX_BUS and door.has_stream_playback(),kind+" uses active effects voice")
-  check(door.volume_db==(-18.0 if kind=="door" else -19.0),kind+" quieter independent gain")
+  check(door.volume_db==(-23.0 if kind=="door" else -19.0),kind+" quieter independent gain")
   check(door.stream==game.sound._stream("door_open_soft.wav" if kind=="door" else "door_close_soft.wav"),kind+" uses softened recording")
  game.sound.shutdown();await create_timer(.35).timeout;game.queue_free();await process_frame;await process_frame
  FileAccess.open(out+"receipt.json",FileAccess.WRITE).store_string(JSON.stringify({"checks":checks,"failures":failures,"waveform_peak":peak,"method":"Actual Host camera and native playback; isolated QA data/offscreen GPU, not human listening acceptance."},"  "))
