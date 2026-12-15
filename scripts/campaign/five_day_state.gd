@@ -160,7 +160,7 @@ func journal_note(id:String,english:bool,fallback:String="")->String:
         "cat_letter":
             match flags.get("cat_open",""):
                 "outside":line=["孩子认出了年糕的爪印。信送到豆包家时，封蜡还是好好的。","The child recognised Niangao’s paw print. The seal was intact when I handed it to Doubao’s family."]
-                "open":line=["我拆了年糕的信，又把它封了回去。豆包家说，它三点钟是去找布球的。","I opened Niangao’s letter and sealed it again. Doubao’s family say the three o’clock visits are about a cloth ball."]
+                "open":line=["我拆了年糕的信，又封了回去。封口翘了一角，邻居说，下回让自己来拆。","I opened Niangao’s letter and resealed it. A corner lifted. The neighbour asked to open the next one in person."]
         "old_quarrel":
             match flags.get("quarrel_route",""):
                 "edit":line=["Xanni 一眼就看见了墨迹。她问我，那几句是谁涂掉的？","Xanni noticed the ink straight away. She asked who’d blacked out those lines."]
@@ -233,6 +233,8 @@ func current_step(id:String="")->Dictionary:
         current.turns=turns
     if id == "anonymous" and index == 3 and int(state.day) != 3:
         current.place = "tarot_shop"
+    if current.get("kind")=="talk" and current.has("turns"):
+        preload("res://scripts/campaign/round_replies.gd").adapt(current,id+":"+str(index),self)
     return current
 
 func token(id:String="")->String:
