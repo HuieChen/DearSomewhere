@@ -69,7 +69,7 @@ func _ready()->void:
 	_page=Control.new();UI.place(_page,self,Rect2(0,0,1600,900));_page.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	var surface:=Control.new();surface.name="RecordingWalkSurface";UI.place(surface,_page,Rect2(0,0,1600,900));surface.mouse_default_cursor_shape=Control.CURSOR_CROSS;surface.gui_input.connect(_aim_input)
 	# Match the camera's small actions and edge anchors; leave the panorama clear.
-	ToolUI.heading(_page,t("录音机","Recorder")).name="RecorderHeading"
+	ToolUI.heading(_page,t("录音回听","Playback") if library_only else t("录音机","Recorder")).name="RecorderHeading"
 	location_label=ToolUI.label(_page,location_caption,ToolUI.LOCATION,22)
 	location_label.name="RecordingLocation"
 	UI.paper_leaf(_page,ToolUI.STATUS).name="RecorderDock"
@@ -132,6 +132,8 @@ func _ready()->void:
 	if is_instance_valid(road):road.field_sound.set_focus(true,_world_aim())
 	_refresh_library();get_window().focus_exited.connect(_focus_lost)
 	if library_only:
+		location_label.hide()
+		surface.mouse_default_cursor_shape=Control.CURSOR_ARROW
 		record_button.hide()
 		record_hint.hide()
 	else:record_button.grab_focus()

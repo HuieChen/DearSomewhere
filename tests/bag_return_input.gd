@@ -113,6 +113,8 @@ func _upstairs(locale:String,day:int)->void:
 	if _is("FieldRecorder"):
 		_verify_tape(label,older)
 		check(not game.modal.record_button.is_visible_in_tree(),label+" playback only")
+		check(not game.modal.location_label.is_visible_in_tree(),label+" no location text across the prints")
+		check(not game.stage.find_child("LoftDownstairs",true,false).is_visible_in_tree(),label+" no inactive stairs behind playback")
 		await key(KEY_R)
 		check(not game.modal.recording and game.modal.library.get_parent().visible,label+" R cannot record upstairs")
 		if day in [1,5]:
@@ -129,6 +131,7 @@ func _upstairs(locale:String,day:int)->void:
 		await key(KEY_ENTER)
 		await create_timer(.25).timeout
 		check(not is_instance_valid(game.modal) and game.view=="postal_loft" and game._modal_dismissing_id==0,label+" fast confirm cannot reopen an outgoing item")
+		check(game.stage.find_child("LoftDownstairs",true,false).is_visible_in_tree(),label+" stairs restored after leaving the bag")
 	check(j.token()==previous,label+" preserves story position")
 	game._close()
 

@@ -1740,14 +1740,13 @@ func _recorder(from_bag:bool=false)->void:
 	recorder.details.room="writing_room" if view=="post_office_room" and post_office_room_index==1 else view
 	recorder.road=_street_road if is_instance_valid(_street_road) and view=="world" else null
 	recorder.location_provider=func():
-		if upstairs:return _tr("邮局二楼","Upstairs")
 		var names:Array=PaperMap.DESTINATION_NAMES.get(_nearest_landmark(),["邮局","Post office"])
 		return _tr(names[0],names[1])
 	recorder.sound=sound;modal=recorder
 	UI.place(recorder,self,Rect2(0,0,1600,900))
 	PaperPresentation.fade_in(recorder)
 	recorder.closed.connect(_close);recorder.cue.connect(sound.play)
-	for node_name:String in ["AuthoredQuickbar","RoadMapReturn","PostOfficeEntryHint"]:
+	for node_name:String in ["AuthoredQuickbar","RoadMapReturn","PostOfficeEntryHint","LoftDownstairs"]:
 		for node:Node in stage.find_children(node_name,"",true,false):
 			if node is CanvasItem and node.visible:_camera_hidden_ui.append(weakref(node));node.hide()
 
