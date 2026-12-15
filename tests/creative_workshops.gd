@@ -557,6 +557,12 @@ func _exercise_records(journey:RefCounted)->void:
 		await click_at(item.get_global_rect().get_center())
 		if not check(press.cover_source=="photo" and press.source_photo_id==photo_path.get_file(),"the chosen exposure reaches the proof"):finish();return
 		await shot("camera-proof")
+		await click_at(press.picker._tiles[0].get_global_rect().get_center())
+		check(press.source_art_id==20000001 and press.picker.whole_art,"day 3 selects the full Composition 8")
+		await shot("day-3-proof")
+		await click_at(press.picker.choices.get_child(1).get_global_rect().get_center())
+		await click_at(studio.drawer.find_child("CoverPhoto_0",true,false).get_global_rect().get_center())
+		check(press.cover_source=="photo" and not press.picker.whole_art,"day 3 photo framing restored after artwork")
 	await press.advance()
 	if not check(press.step==2 and press.cover!=null,"cover frozen and printed with the player's title"):finish();return
 	await shot("04-record-press")
@@ -620,8 +626,8 @@ func _exercise_records(journey:RefCounted)->void:
 			if not check(is_instance_valid(shared.press) and shared.press.step==1,"day %d opens the proof"%day):finish();return
 			if use_camera:
 				check(shared.press.cover_source=="photo" and shared.press.source_photo_id==photo_path.get_file() and shared.press.pending_photo!=null,"day %d restores the exposure before editing"%day)
-			await click_at(shared.press.picker._tiles[day].get_global_rect().get_center())
-			check(shared.press.cover_source=="print","day %d selects a public print"%day)
+			await click_at(shared.press.picker._tiles[0].get_global_rect().get_center())
+			check(shared.press.cover_source=="print" and shared.press.source_art_id==20000001 and shared.press.picker.whole_art,"day %d selects the full Composition 8"%day)
 			await shot("day-%d-proof"%day)
 			await click_at(host.modal.exit_button.get_global_rect().get_center())
 			check(is_instance_valid(shared.drawer) and shared.library.list_records().size()==1,"day %d cancels to shelf without another record"%day)
