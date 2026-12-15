@@ -671,15 +671,16 @@ func mailbag_note(id:String="")->String:
 
 func persist()->bool:
     if not active():return true
-    journey.state.location=host._nearest_landmark() if host.view=="world" or host.view in host.SHOP_INTERIORS else "post_office"
-    journey.state.room=host.post_office_room_index
-    journey.state["view"]=host.view
-    journey.state["exploration"]=host.core.state.duplicate(true)
-    if host.view=="world":
-        journey.state["street_checkpoint"]=preload("res://scripts/rebuild/street_arrival.gd").checkpoint(host._street_road)
-    else:
-        journey.state.erase("street_checkpoint")
+    journey.record_location(_location_snapshot())
     return journey.save()
+
+func _location_snapshot()->Dictionary:
+    var place:String=host._nearest_landmark() if host.view=="world" or host.view in host.SHOP_INTERIORS else "post_office"
+    var current:={"location":place,"room":host.post_office_room_index,"view":host.view,
+        "exploration":host.core.state.duplicate(true)}
+    if host.view=="world":
+        current["street_checkpoint"]=preload("res://scripts/rebuild/street_arrival.gd").checkpoint(host._street_road)
+    return current
 
 func resume()->bool:
     if not journey.load_journey():host._show_save_problem(localized_error(journey.last_error));return false
@@ -738,8 +739,36 @@ func _refresh_task_caption()->void:
     var button:=host.stage.find_child("OpenTasks",true,false) as TaskSlip.TaskPreview
     if button!=null:TaskSlip.refresh(button,self)
 
+# Keep a single full-resolution portrait in preparation at a time. The
+# supplied art includes several 2480 x 3508 poses for the mayor. Decoding
+# those during a drag made his first reaction look like a missed gesture.
+var _upcoming_portraits:Array[String]=[]
+var _portrait_day:=0
+var _paper_index:=0
+var _paper_count:=0
+var _tasting_art:=0
+var _near_trial:=false
+func _queue_portraits()->void:
+    var day:=int(journey.state.day)
+    if _portrait_day==day:return
+    _portrait_day=day
+    _paper_index=0
+    match day:
+        1:_paper_count=preload("res://scripts/campaign/campaign_art.gd").LETTER_LAYERS.size()
+        2:_paper_count=preload("res://scripts/campaign/postal_reconciliation_rules.gd").INITIAL.size()
+        4:_paper_count=2
+        _:_paper_count=0
+    match day:
+        1:_upcoming_portraits.assign(["nanxing_smile","nanxing_neutral","nanxing_happy","zhou_portrait"])
+        2:_upcoming_portraits.assign(["xia_portrait"])
+        3:_upcoming_portraits.assign(["chenyuan_portrait"])
+        5:_upcoming_portraits.assign(["nanxing_smile","yu_portrait","zhou_portrait"])
+        _:_upcoming_portraits.clear()
+
 func mount(spread_arrival:bool=false)->void:
     if not active():return
+    _queue_portraits()
+    _near_trial=int(journey.state.day)==2 and journey.current_id() in ["food_application","theo","recipe"]
     _refresh_task_caption()
     if is_instance_valid(target):target.get_parent().remove_child(target);target.queue_free()
     target=null
@@ -2232,9 +2261,9 @@ func _dialogue_pages(turns:Array,language:String)->Array:
 
 func complete(expected:String,answer:Dictionary,place:String)->String:
     if not at(place):return "请回到这封信所对应的地点。"
-    var error:String=journey.submit(expected,answer,place)
+    var error:String=journey.submit(expected,answer,place,_location_snapshot())
     if not error.is_empty():return error
-    _after_committed_step(expected)
+    _after_committed_step(expected,true)
     return ""
 
 func complete_last_letter(sheet:Control,answer:Dictionary,place:String)->String:
@@ -2280,7 +2309,11 @@ func _after_committed_step(expected:String,world_saved:=false)->void:
         host.busy=false
         host._close_last_shift()
         return
-    host._save()
+    if world_saved:
+        host._clear_save_problem()
+        host._refresh_time_of_day()
+    else:
+        host._save()
     var next:Dictionary=journey.current_step() if journey.current_id()==finished_event else {}
     var delivery:Dictionary=journey.delivery_record(expected)
     if not delivery.is_empty():
@@ -2946,6 +2979,16 @@ func replay_recording()->void:
         host._tr("吉他演奏","Guitar recording"),host._tr("Rae 留给 Anne 的一份","A copy for Anne, from Rae"))
 
 func _process(delta:float)->void:
+    if _paper_index<_paper_count and active() and not host.busy and host.view not in ["title","ending_still"]:
+        if _portrait_day==1:
+            if preload("res://scripts/campaign/campaign_art.gd").prepare_layer(_paper_index):_paper_index+=1
+        elif preload("res://scripts/campaign/desk_props.gd").prepare_one(_portrait_day,_paper_index):
+            _paper_index+=1
+    elif not _upcoming_portraits.is_empty() and active() and host.view!="title" and host.view!="ending_still":
+        if SuppliedCast.prepare_one(_upcoming_portraits[0]):_upcoming_portraits.pop_front()
+    elif _near_trial and _tasting_art<17 and not host.busy and host.view not in ["title","ending_still"]:
+        preload("res://scripts/campaign/kitchen_piece.gd").prepare_tasting(_tasting_art)
+        _tasting_art+=1
     if not is_instance_valid(music):return
     if not active() or host.view!="world" or not is_instance_valid(host.walker) or is_instance_valid(host.modal):
         music.stop()

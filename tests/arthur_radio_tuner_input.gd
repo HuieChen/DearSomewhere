@@ -40,7 +40,11 @@ func run() -> void:
     for point:Vector2 in [board.SCALE.position,board.SCALE.end,board.KNOB,board.KNOB+Vector2.RIGHT*60,board.KNOB+Vector2.UP*60]:
         var at:=Vector2i((point-body.position)/factor)
         var pigment:=art.get_pixelv(at)
-        verify(pigment.a>.97 and pigment.r>pigment.b+.20,"the moving indicator stays on the yellow paint at "+str(at))
+        verify(pigment.a>.97 and pigment.r>.78 and pigment.r>pigment.g and pigment.g>pigment.b and pigment.s<.31,"the moving indicator stays on the pale parchment at "+str(at))
+    var enamel:=art.get_pixel(766,615)
+    verify(enamel.a>.97 and enamel.g>enamel.r and enamel.g>enamel.b and enamel.s<.22,"the cabinet uses muted sage")
+    var foot:=art.get_pixel(576,750)
+    verify(foot.a>.97 and foot.r>foot.g and foot.g>foot.b and foot.r<.72,"the walnut trim stays darker than the dial")
     verify(art.get_pixel(520,115).a<.02,"the opening inside the handle shows the table")
     var scale:Rect2 = board.get_global_transform()*board.SCALE
     var knob:Vector2=board.get_global_transform()*board.KNOB
@@ -80,5 +84,5 @@ func run() -> void:
     var notes:Array=host.campaign._observed_facts("radio",english)
     verify(notes.any(func(line:String):return "radio is set" in line or "收音机调好了" in line),"the local tune is in Anne’s field notes after delivery")
     print("RADIO_INPUT checks=",checks," failures=",errors)
-    host.sound.shutdown()
-    quit(0 if errors.is_empty() else 1)
+    if errors.is_empty():root.propagate_notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+    else:quit(1)

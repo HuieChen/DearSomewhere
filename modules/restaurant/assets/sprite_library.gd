@@ -497,7 +497,7 @@ static func prepare_truck_stock(tree: SceneTree) -> void:
 		if Time.get_ticks_usec() - started >= 4000:
 			await tree.process_frame
 			started = Time.get_ticks_usec()
-	# Plate, wooden turner and spoon are cropped from the shared prop sheet.
+	# Warm the three shared serving textures before they are picked up.
 	for index in [1, 4, 5]:
 		gear(index)
 		if Time.get_ticks_usec() - started >= 4000:
@@ -519,7 +519,10 @@ static func food(id: String) -> Texture2D:
 	if team_source != null: return team_source
 	var new_art := supplementary_food(id)
 	if new_art != null: return new_art
-	if id in MYSTERY and id!="sock": return mapped_sprite("odd_objects",str(MYSTERY.find(id)))
+	if id in MYSTERY and id != "sock":
+		var painted := _prepared_texture(id)
+		if painted != null: return painted
+		return mapped_sprite("odd_objects", str(MYSTERY.find(id)))
 	# The original atlas has a fixed authored order. Catalog additions and
 	# removals must never shift another ingredient onto the wrong painting.
 	if _legacy_atlas_ids.is_empty():
@@ -591,7 +594,27 @@ static func prepared_region(path: String,rect: Rect2i) -> Texture2D:
 	_cache[key] = result
 	return result
 
+# Match the plate surface and the wooden tool heads to the working projection.
+# Both hit masks and the visible tools come from these same transparent cutouts.
+const TABLEWARE := {
+	1: ["ceramic", Vector2i(362,250)],
+	4: ["turner", Vector2i(425,124)],
+	5: ["spoon", Vector2i(426,111)],
+}
+
 static func gear(index: int) -> Texture2D:
+	if TABLEWARE.has(index):
+		var key := "tableware:" + str(index)
+		if not _cache.has(key):
+			var path := "res://modules/restaurant/assets/counter_objects/%s.png" % TABLEWARE[index][0]
+			var texture: Texture2D = load(path)
+			var pixels := texture.get_image()
+			if pixels.is_compressed(): pixels.decompress()
+			var footprint: Vector2i = TABLEWARE[index][1]
+			pixels.resize(footprint.x, footprint.y, Image.INTERPOLATE_LANCZOS)
+			pixels.generate_mipmaps()
+			_cache[key] = ImageTexture.create_from_image(pixels)
+		return _cache[key]
 	var id: String = {2:"board",3:"spatula",6:"knife"}.get(index,"")
 	if not id.is_empty():return TruckArt.texture(id)
 	return mapped_sprite("kitchen_props",str(index))

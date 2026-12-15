@@ -29,6 +29,21 @@ static func prepare_portrait(key:String)->void:
 	if not entry.is_empty() and not cache.has(key):
 		preload("res://scripts/rebuild/authored_bitmap.gd").prepare_image(str(entry.get("display_path",entry.path)))
 
+# Poll only the next pose. The ordinary texture path remains the only
+# uploader, including if a resume needs the portrait before the job finishes.
+static func prepare_one(key:String)->bool:
+	if cache.has(key):return true
+	var entry:=_asset(key)
+	if entry.is_empty():return true
+	var path:=str(entry.get("display_path",entry.path))
+	const Bitmap=preload("res://scripts/rebuild/authored_bitmap.gd")
+	if not Bitmap.queued(path):
+		prepare_portrait(key)
+		return false
+	if not Bitmap.ready_to_upload(path):return false
+	texture(key)
+	return true
+
 static func texture(key:String)->Texture2D:
 	key=key.trim_prefix("supplied/")
 	if cache.has(key):return cache[key]

@@ -141,7 +141,7 @@ func _ready()->void:
   # The sign and its shadow share this world anchor behind the pedestrians.
   var marker:=Sprite2D.new()
   marker.name="TruckWildlifeSign"
-  marker.texture=preload("res://scripts/rebuild/authored_bitmap.gd").texture("res://assets/authoring/truck_wildlife/no_gulls_or_raccoons.png")
+  marker.texture=preload("res://scripts/rebuild/authored_bitmap.gd").texture(TextureCache.SIGN)
   marker.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
   marker.centered=false
   marker.offset=-Vector2(611,1200)

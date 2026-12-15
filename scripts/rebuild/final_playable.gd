@@ -288,6 +288,11 @@ func _close_window_after_save()->void:
 		if not is_inside_tree() or _window_close_pending:return
 	if busy and (view!="ending_still" or campaign.journey.landing_in_progress()):
 		_window_close_deferred=true
+		# A window-close request during the opening follows Escape's short
+		# handoff. Saving still waits for the first morning to be ready.
+		var film:=get_node_or_null("OpeningCinematic")
+		if is_instance_valid(film) and film.has_method("_request_skip"):
+			film._request_skip()
 		return
 	_window_close_deferred=false
 	if not _prepare_quit():return
@@ -542,6 +547,9 @@ func _save() -> void:
 	if (campaign.persist() if campaign.active() else core.save_game()):
 		_clear_save_problem()
 	elif campaign.active():_show_save_problem(campaign.localized_error(campaign.journey.last_error))
+	_refresh_time_of_day()
+
+func _refresh_time_of_day()->void:
 	for painted:CanvasItem in get_tree().get_nodes_in_group("town_room_light"):
 		RoomLight.set_minute(painted,int(core.state.minute),true)
 	if is_instance_valid(sound):sound.set_time_of_day(int(core.state.minute))
@@ -1075,6 +1083,7 @@ func _approach_shop_door(place: String) -> void:
 		else:walker.walk_to(Vector2(float(_shop_fronts[place].arrival),872),_serve_bone_order)
 	elif _shop_door_ready(place):
 		if place=="food_truck":_request_truck_script()
+		if place in SHOP_INTERIORS:_queue_interior(place)
 		var x: float = _shop_fronts[place].x
 		walker.walk_to(Vector2(x,872),_enter_shop.bind(place))
 
@@ -1176,6 +1185,7 @@ func _begin_shop_escort(place: String) -> void:
 	if not is_instance_valid(keeper):
 		return
 	if place=="food_truck":_request_truck_script()
+	if place in SHOP_INTERIORS:_queue_interior(place)
 	front.admission = "escorting"
 	var arrived := func():
 		if view == "world" and _shop_fronts.get(place, {}) == front:
@@ -1263,7 +1273,8 @@ func _enter_shop(place:String)->void:
 		if campaign.active() and campaign.journey.token()=="recipe:2":campaign.open_current()
 		else:_open_food_truck_kitchen()
 	else:
-		_change_scene(func():_shop_room(place);_save())
+		_queue_interior(place)
+		_change_scene(func():_shop_room(place);_save(),false,"",place)
 
 func _process(_delta:float)->void:
 	if is_instance_valid(modal) and modal.has_meta("cue_anchor"):_position_resident_cue(modal)
@@ -1274,6 +1285,25 @@ func _shop_actor(place:String)->String:
 	var current:Dictionary=campaign.journey.current_step()
 	if place=="record_store" and current.get("place")==place and current.get("speaker")=="Theo":return "guitarist"
 	return {"bookstore":"bookseller","record_store":"record_clerk","tarot_shop":"TarotGuest"}[place]
+
+# Keep only the last shop. A change of speaker can rebuild the counter
+# without changing the painting behind it. Decode the next one on the walk.
+var _interior_id:=""
+var _interior_texture:Texture2D
+func _queue_interior(place:String)->void:
+	if place!=_interior_id:
+		preload("res://scripts/rebuild/authored_bitmap.gd").prepare_image(SHOP_ART+place+".webp")
+
+func _interior_for(place:String)->Texture2D:
+	if place==_interior_id:return _interior_texture
+	var path:=SHOP_ART+place+".webp"
+	var pixels:=preload("res://scripts/rebuild/authored_bitmap.gd").take_image(path)
+	if pixels==null:
+		push_error("Could not open artwork: "+path)
+		return null
+	_interior_texture=ImageTexture.create_from_image(pixels)
+	_interior_id=place
+	return _interior_texture
 
 func _shop_room(place: String) -> void:
 	if place not in SHOP_INTERIORS:return
@@ -1286,7 +1316,7 @@ func _shop_room(place: String) -> void:
 	var art:=TextureRect.new()
 	art.name="AuthoredShopInterior"
 	var whereabouts:String=campaign.keeper_location(place)
-	art.texture=preload("res://scripts/rebuild/authored_bitmap.gd").texture(SHOP_ART+place+".webp",false)
+	art.texture=_interior_for(place)
 	art.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	art.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
@@ -3157,13 +3187,20 @@ func _visit_map_destination(destination:String)->void:
 	# Preserve the current leisurely map semantics: no hidden time charge.
 	_change_scene(func():core.state.location=location;_world(destination);_save(),false,_street_family(location))
 
-func _change_scene(build:Callable, overnight:=false, arrival_family:="")->void:
+func _change_scene(build:Callable, overnight:=false, arrival_family:="", interior:="")->void:
 	if busy or not build.is_valid():return
 	var leaving_shop:bool=view in SHOP_INTERIORS or (is_instance_valid(modal) and modal.name==&"FoodTruckKitchen")
 	busy=true
 	if is_instance_valid(walker):walker.cancel();walker.manual_enabled=false
 	var fade:=_make_scene_passage(false)
 	fade.blackout=overnight
+	if not interior.is_empty() and interior!=_interior_id:
+		const Bitmap=preload("res://scripts/rebuild/authored_bitmap.gd")
+		var path:=SHOP_ART+interior+".webp"
+		while Bitmap.queued(path) and not Bitmap.ready_to_upload(path):
+			await get_tree().process_frame
+			if not is_inside_tree():return
+		_interior_for(interior)
 	if not arrival_family.is_empty():
 		_street_loading=_street_scene_script==null and ResourceLoader.load_threaded_request(STREET_SCENE_SCRIPT,"Script")==OK
 		if arrival_family=="postal":preload("res://scripts/rebuild/authored_quickbar.gd").queue_entry_sign()
@@ -3308,7 +3345,11 @@ func _cancel_quit(from_title:bool,from_settings:bool=false,return_pause:bool=tru
 		modal.get_node("SettingsQuitGame").grab_focus.call_deferred()
 	elif from_title:
 		var button:=stage.get_node_or_null("QuitGame") as Button
-		if button!=null:button.grab_focus.call_deferred()
+		# ModalFocus unblocks the cover on its next process frame. Remember
+		# the opener instead of grabbing a still-disabled background button.
+		if button!=null:
+			get_node("ModalFocus").remember_opener(button)
+			_focus_title_default.call_deferred("QuitGame")
 	else:
 		_pause()
 		modal.get_node("PaperSheet/SheetAction_3").grab_focus.call_deferred()

@@ -322,7 +322,10 @@ func gift() -> void:
         verify(toy.get_width()>toy.get_height()*4,"the rope is the low, wide cut of the atlas")
         for point:Vector2i in [Vector2i(200,130),Vector2i(586,180),Vector2i(970,130)]:
             var paint:=toy.get_pixelv(point)
-            verify(paint.a>.97 and paint.r>paint.g+.20,"both knots and the middle are visible inside the crop")
+            verify(paint.a>.97 and paint.r>paint.g and paint.g>paint.b and paint.s<.58,"the flax knots and braid stay inside the crop")
+        for at:Vector2i in [Vector2i(300,130),Vector2i(850,130)]:
+            var thread:=toy.get_pixelv(at)
+            verify(thread.a>.97 and thread.g>thread.r and thread.s<.28,"muted green bindings are visible at both ends")
     verify(node("BeefTreats")!=null,"the treat is a closed packet")
     verify(node("BeefTreats").find_children("*","Label",true,false).is_empty(),"no loose text below the packet")
     verify(not node("Pack_treat").accessibility_name.is_empty() and not node("BeefTreats").accessibility_name.is_empty(),"packet remains named for keyboard and screen reader users")

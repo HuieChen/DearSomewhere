@@ -76,8 +76,8 @@ var _path_length := 0.0
 var _painted_head := PARK
 var _lifting := false
 var _tip_for := 0.0
-const WRIST := Vector2(1104,843)
-const CAMERA_ELEVATION := .33
+const WRIST := CENTER+Vector2(365,365)
+const CAMERA_ELEVATION := 0.0
 const BLADE_SPLIT := Turner.TURNER_SHOULDER
 var _wrist_pitch := Turner.STIR_PITCH
 var _wrist_roll := Turner.STIR_ROLL
@@ -390,7 +390,9 @@ func _free_depth(at: Vector2, hull: PackedVector2Array) -> float:
 	return best
 
 func _turner_angle(at: Vector2) -> float:
-	return (WRIST-at).angle()
+	# Keep the hand in a comfortable diagonal while the working edge tracks
+	# the pointer. The same screen heading drives the visible stroke and hit.
+	return clampf((WRIST-at).angle(),deg_to_rad(34),deg_to_rad(57))
 
 func _head_point(cursor: Vector2) -> Vector2:
 	return CENTER+(cursor-CENTER).limit_length(RIM-HEAD_HALF.length())
@@ -415,17 +417,8 @@ func _rest_pose(height:float) -> Transform2D:
 	pose.origin = PARK-Vector2(0,height)
 	return pose
 
-func _neck() -> float:
-	return _tool.get_width()*BLADE_SPLIT-HEAD_SIZE.x*.5
-
 func _rest_grip(p:Vector2, height:float) -> Vector2:
-	var face := _rest_pose(height)
-	var local := face.affine_inverse()*p
-	if local.x<=_neck(): return local
-	var hover := height/HOVER_HEIGHT
-	var handle := Turner.turner_handle_pose(face,_neck(),PARK_ANGLE-HOVER_YAW*hover,
-		REST_PITCH+HOVER_PITCH*hover,REST_ROLL+HOVER_ROLL*hover,CAMERA_ELEVATION,REST_SCALE)
-	return handle.affine_inverse()*p
+	return _rest_pose(height).affine_inverse()*p
 
 func _tool_hit(p:Vector2) -> bool:
 	# Never treat the broad gap on either side of the thin handle as metal.
@@ -479,9 +472,9 @@ func _update_carry() -> void:
 	_carry_roll = lerpf(lerpf(REST_ROLL+HOVER_ROLL*from_hover,.5,t),_wrist_roll,reach)
 	# Keep the end of the handle anchored and clear the Back button even
 	# when grabbed mid-bounce. Reach full working size only over the pan.
-	_carry_scale = lerpf(lerpf(REST_SCALE,TOOL_SCALE*.895,t),TOOL_SCALE,reach)
-	var grip := Turner.metal_point(_from_grip,_neck(),_carry_angle,_carry_pitch,_carry_roll,CAMERA_ELEVATION,_carry_scale)
-	_last = _grip_cursor-(grip+Vector2(0,10*lift))*(1.0-reach)
+	_carry_scale = lerpf(REST_SCALE,TOOL_SCALE,reach)
+	var grip := Turner.turner_projection(_carry_angle,_carry_pitch,_carry_roll,CAMERA_ELEVATION,_carry_scale)*_from_grip
+	_last = _grip_cursor-grip*(1.0-reach)
 
 func _start_direct_drag(p:Vector2) -> void:
 	if not _pan_press.is_finite() or p.distance_to(_pan_press)<DRAG_SLOP: return
@@ -718,8 +711,8 @@ func _paint_turner(layer: Node2D, below_food: bool) -> void:
 	var tool_scale := lerpf(REST_SCALE,_return_scale,f)
 	var on_pan := _turner_on_pan()
 	var arc := sin(PI*f)*smoothstep(16.0,270.0,_return_from.distance_to(PARK))
-	var pitch := lerpf(lerpf(REST_PITCH+HOVER_PITCH*hover,_return_pitch,f),.55,arc)
-	var roll := lerpf(lerpf(REST_ROLL+HOVER_ROLL*hover,_return_roll,f),.69,arc)
+	var pitch := lerpf(lerpf(REST_PITCH+HOVER_PITCH*hover,_return_pitch,f),Turner.LIFT_PITCH,arc)
+	var roll := lerpf(lerpf(REST_ROLL+HOVER_ROLL*hover,_return_roll,f),Turner.STIR_ROLL,arc)
 	_painted_head = PARK.lerp(_return_from,f)
 	if _last.is_finite() or _finish_time>0:
 		_painted_head = _last if _last.is_finite() else _finish_point()

@@ -224,7 +224,7 @@ func _build() -> void:
         if letter_id=="solmere":
             reply=TownReply.new()
             UI.place(reply,area,Rect2(1184,178,350,544))
-            reply.configure(host)
+            reply.configure(host,stack.leaves.back())
         var refresh:=func(i:int):
             if reply:reply.reveal(i==pages.size()-1)
             previous.disabled=i==0

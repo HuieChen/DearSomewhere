@@ -68,9 +68,14 @@ func run():
    a.set_time_of_day(s.x);a.set_weather_time(s.y);a.set_fountain_time(s.z);expected.append(await capture(view))
   var previous_sea:=sea_player(a)
   check(is_instance_valid(previous_sea) and previous_sea.stream==recording,family+" plays the prepared recording")
+  var field_samples:Dictionary={}
+  for source:Dictionary in a.field_sound.sources:
+   field_samples[source.id]=source.player.stream
   watch_audio(a)
   view.remove_child(a)
   var b=make_road(family,view)
+  for source:Dictionary in b.field_sound.sources:
+   check(source.player.stream!=null and source.player.stream==field_samples.get(source.id),family+" reuses "+source.id)
   var next_sea:=sea_player(b)
   check(next_sea!=null and next_sea!=previous_sea and next_sea.stream==recording and next_sea.playing,family+" starts its own player on re-entry")
   check(previous_sea!=null and not previous_sea.playing and previous_sea.stream==null,family+" closes the previous player")

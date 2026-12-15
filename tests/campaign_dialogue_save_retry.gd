@@ -26,6 +26,9 @@ func _run()->void:
 		for briefing:bool in [false,true]:
 			await _attempt(language,briefing)
 	print("CAMPAIGN DIALOGUE SAVE RETRY: %d checks, %d failures"%[checks,failures.size()])
+	game.sound.shutdown()
+	var drain_until:=Time.get_ticks_msec()+1600
+	while game.sound.has_pending_playbacks() and Time.get_ticks_msec()<drain_until:await process_frame
 	game.queue_free();await process_frame;await process_frame
 	quit(0 if failures.is_empty() else 1)
 
@@ -97,6 +100,10 @@ func _attempt(language:String,briefing:bool)->void:
 		var first:Control=game.modal.get_node_or_null("DeskLetter_"+str(journey.current_id()))
 		if first!=null:
 			if language=="en":
+				# The desk guards the triggering key for 180 ms of wall time.
+				# Fixed-step tests can simulate half a second faster than that.
+				var deliberate_pickup:=Time.get_ticks_msec()+210
+				while Time.get_ticks_msec()<deliberate_pickup:await process_frame
 				first.grab_focus()
 				await _key(KEY_ENTER)
 			else:await _click(first)

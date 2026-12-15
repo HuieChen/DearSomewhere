@@ -207,6 +207,8 @@ func run()->void:
     report.close()
     print("READBACK ",checks," failures=",errors.size())
     host.sound.shutdown()
+    var drain_until:=Time.get_ticks_msec()+1600
+    while host.sound.has_pending_playbacks() and Time.get_ticks_msec()<drain_until:await process_frame
     host.queue_free()
     await process_frame
     quit(0 if errors.is_empty() else 1)

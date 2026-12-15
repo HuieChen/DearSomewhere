@@ -11,8 +11,9 @@ const SHOP_VOICES := {
 const Sea := preload("res://scripts/ui/street_sea_recording.gd")
 var road:Control
 var sources:Array[Dictionary]=[]
-# Multiple sources share the same sample. Players and spatial effects stay independent.
-var _samples:Dictionary={}
+# The street inventory is fixed. Keep only its immutable recordings across
+# visits, keyed by playback mode. Players, buses and effects belong to the road.
+static var _samples:Dictionary={}
 var focused:=false
 var aim:=Vector2.ZERO
 var _clock:=0.0
