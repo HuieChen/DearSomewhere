@@ -1,8 +1,5 @@
 extends Control
 ## Exact supplied map: destination feedback stays on a small paper caption.
-# Let the active letter or the day's impressions draw on the paper,
-# underneath the printed post office badge and every moving place label.
-signal draw_route_ink
 
 const PhysicalArt=preload("res://scripts/rebuild/physical_art.gd")
 const SOURCE_REGION:=Rect2(128,12,1875,1341)
@@ -369,7 +366,6 @@ func _draw()->void:
 	if art!=null:
 		var ratio:=minf(size.x/art.get_width(),size.y/art.get_height())
 		preload("res://scripts/ui/paper_presentation.gd").draw_map_sheet(self, art, Rect2((size-art.get_size()*ratio)*0.5,art.get_size()*ratio))
-	draw_route_ink.emit()
 	_draw_post_office_hub_marker()
 	var here:=get_node_or_null("Map_"+current_destination) as Control
 	if here!=null:

@@ -3120,8 +3120,6 @@ func _map(return_to_paper:Callable=Callable(),from_bag:=true,restore_source:Stri
 				if sorting:mail.refresh_pencil(next_mark)
 				sound.play("paper")
 				return
-			var book:=root.get_node_or_null("RoundImprints")
-			if book!=null and book.choose(destination):return
 			if sorting and not mail.before_travel(destination):return
 			_visit_map_destination(destination))
 		button.name="Map_"+destination
@@ -3133,8 +3131,6 @@ func _map(return_to_paper:Callable=Callable(),from_bag:=true,restore_source:Stri
 	map.install_pet_regions()
 	if investigating:
 		preload("res://scripts/campaign/map_pencil.gd").new().install(map)
-	elif campaign.active() and not sorting and map_letter==null:
-		preload("res://scripts/campaign/round_imprints.gd").new().install(map)
 	if sorting:
 		root.add_child(mail)
 		mail.configure(self,map,root,_map.bind(return_to_paper,from_bag,"",true,1))
