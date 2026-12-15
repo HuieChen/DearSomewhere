@@ -92,6 +92,10 @@ var _scoop_time := 0.0
 var _lift_time := 0.0
 var _last_flip := {}
 var _stroke_at := -1.0
+var _stroke_forward := 0.0
+var _stroke_interval := 0.0
+const MAX_PUSH_TRAVEL := 68.0
+const CONTACT_SAMPLE := 12.0
 
 func note(zh:String,en:String) -> void:
 	hint.text = en if english else zh
@@ -484,17 +488,26 @@ func _pick_up(p:Vector2) -> void:
 
 func _update_carry() -> void:
 	var lift := smoothstep(0.0,.125,_pick_time)
-	var reach := smoothstep(212.0,CENTER.x-RIM+HEAD_HALF.length(),_grip_cursor.x)
+	var reach := smoothstep(PARK.x+HEAD_HALF.y+18.0,CENTER.x-RIM+HEAD_HALF.length(),_grip_cursor.x)
 	var t := maxf(lift,reach)
-	var from_hover := _pick_height/HOVER_HEIGHT
-	# Ease into the raised grip without swinging the blade sideways when
-	# the player lifts by the far end. The wrist turns on the way to the pan.
-	var working := _working_pose(_head_point(_grip_cursor))
-	_carry_angle = lerp_angle(PARK_ANGLE-HOVER_YAW*from_hover,_turner_angle(_head_point(_grip_cursor)),reach)
-	_carry_pitch = lerpf(lerpf(REST_PITCH+HOVER_PITCH*from_hover,-.30,t),_wrist_pitch,reach)
-	_carry_roll = lerpf(lerpf(REST_ROLL+HOVER_ROLL*from_hover,-.12,t),_wrist_roll,reach)
-	var carried := Turner.turner_projection(_carry_angle,_carry_pitch,_carry_roll,CAMERA_ELEVATION,TOOL_SCALE)
-	_last = (_grip_cursor-carried*_from_grip).lerp(working.origin,reach)
+	var hover := _pick_height/HOVER_HEIGHT
+	var resting := PARK_ANGLE-HOVER_YAW*hover
+	var pitch := lerpf(REST_PITCH+HOVER_PITCH*hover,.34,t)
+	var roll := lerpf(REST_ROLL+HOVER_ROLL*hover,-.18,t)
+	var contact := _head_point(_grip_cursor)
+	_carry_angle = lerp_angle(resting,_turner_angle(contact),reach)
+	_carry_pitch = lerpf(pitch,_wrist_pitch,reach)
+	_carry_roll = lerpf(roll,_wrist_roll,reach)
+	# Pivot around the lifted blade, not a grip a full handle away. Using
+	# the rotating handle here makes the head travel backwards mid-drag.
+	var grip := Turner.turner_projection(resting,pitch,roll,CAMERA_ELEVATION,TOOL_SCALE)
+	var raised := _grip_cursor-grip*_from_grip
+	# A high grab at the tail can briefly straighten the tool. Leave
+	# clearance for the top button even at the longest projection.
+	var margin := back.position.y+back.size.y+6.0+HEAD_HALF.x+6.0
+	raised.y = maxf(raised.y,lerpf(margin,HEAD_HALF.length()+4.0,reach))
+	raised.x = maxf(raised.x,HEAD_HALF.y+4.0)
+	_last = raised.lerp(_working_pose(contact).origin,reach)
 
 func _start_direct_drag(p:Vector2) -> void:
 	if not _pan_press.is_finite() or p.distance_to(_pan_press)<DRAG_SLOP: return
@@ -556,61 +569,99 @@ func _lower_turner(cursor:Vector2) -> void:
 		return
 	# A drag straight from the towel may have no intermediate move.
 	# Only the segment after crossing the inner rim can reach food.
-	var entry := Geometry2D.segment_intersects_circle(_last,cursor,CENTER,RIM-HEAD_HALF.length())
+	# _last is the projected center of the lifted blade. Only the lip
+	# follows the pointer, so the previous pointer defines rim entry.
+	var entry := Geometry2D.segment_intersects_circle(_grip_cursor,cursor,CENTER,RIM-HEAD_HALF.length())
 	_lifting = false
-	_follow_head(_last.lerp(cursor,entry) if entry>=0.0 else _head_point(cursor))
+	_follow_head(_grip_cursor.lerp(cursor,entry) if entry>=0.0 else _head_point(cursor))
 
 func _sweep(a: Vector2,b: Vector2) -> void:
-	var step := (b-a).limit_length(68)
-	if step.length()<.5: return
+	var step := b-a
+	var length := step.length()
+	if length<.5: return
 	var w = game.world
-	var contact := false
+	var direction := step/length
+	var forward := maxf(0.0,direction.dot(_scoop_direction(a)))
+	# Multiple OS packets can arrive during one rendered frame. Keep the
+	# speed of the whole stroke, independent of packet count.
+	if _stroke_at!=_time:
+		_stroke_interval = maxf(_time-_stroke_at,1.0/240.0) if _stroke_at>=0.0 else 1.0/60.0
+		_stroke_at = _time
+		_stroke_forward = 0.0
+	var scooping := forward>.88 and direction.y<-.30
+	_stroke_forward = _stroke_forward+forward*length if scooping else 0.0
+	var speed := _stroke_forward/_stroke_interval
 	var shaft := Vector2.RIGHT.rotated(_turner_angle(a))
-	var forward := maxf(0.0,step.dot(_scoop_direction(a)))
-	var cross := step.normalized().dot(shaft.orthogonal())
-	var elapsed := clampf(_time-_stroke_at,1.0/90.0,.20) if _stroke_at>=0.0 else 1.0/60.0
-	_stroke_at = _time
-	var forward_speed := forward/elapsed
-	_stroke_roll = Turner.STIR_ROLL + cross*.07
-	var blade := _blade_sweep(a,b)
+	_stroke_roll = Turner.STIR_ROLL + direction.dot(shaft.orthogonal())*.07
+	# Keep one bounded physical push per body and tick, but measure the
+	# actual path under each slice. A long flick must not claim the whole
+	# pan as contact or lose all travel beyond its first 68 pixels.
+	var segments := ceili(length/CONTACT_SAMPLE)
+	var increment := step/float(segments)
+	var sample := length/float(segments)
+	var contact := false
+	var tick := Engine.get_physics_frames()
+	var candidates: Array[Dictionary] = []
 	for id in pieces:
 		var record: Dictionary = pieces[id]
 		var body: RigidBody2D = record.body
-		if not is_instance_valid(body) or body.freeze or not body.get_meta("enrolled",false) or not w.pan.contains_food(body): continue
-		if Geometry2D.intersect_polygons(record.surface,blade).is_empty():
+		if not is_instance_valid(body) or body.freeze or body.get("turning")==true or not body.get_meta("enrolled",false) or not w.pan.contains_food(body):
 			_touched.erase(id)
 			continue
-		var distance := step.length()/2.55
+		candidates.append(record)
+	var travel := {}
+	# The lip can reach and leave a slice within a single device packet.
+	# Keep the crossing even if the final sample is past the lifted bite.
+	var lifted := {}
+	for i in segments:
+		if candidates.is_empty(): break
+		var start := a+increment*i
+		var blade := _blade_sweep(start,start+increment)
+		for record in candidates:
+			var id: int = record.body.get_instance_id()
+			if Geometry2D.intersect_polygons(record.surface,blade).is_empty():
+				_touched.erase(id)
+				continue
+			travel[id] = float(travel.get(id,0.0))+sample
+			var prior := float(_touched.get(id,0.0))
+			_touched[id] = prior+sample*forward if scooping else maxf(0.0,prior-sample)
+			if scooping and _touched[id]>83.0: lifted[id] = true
+	for id in travel:
+		var record: Dictionary = pieces[id]
+		var body: RigidBody2D = record.body
+		if record.get("push_tick",-1)!=tick:
+			record.push_tick = tick
+			record.push_travel = 0.0
+		var moved := minf(float(travel[id]),maxf(0.0,MAX_PUSH_TRAVEL-record.push_travel))
+		record.push_travel += moved
+		var solid := not body.has_meta("liquid_state")
 		if body.has_meta("thermal"):
-			w.reactions.stir(body,distance,false)
-			var supported := forward > step.length()*.88 and step.y < -3.0
-			if supported: _scoop_time = .14
-			var travel := float(_touched.get(id,0.0))
-			_touched[id] = travel + forward if supported else maxf(0.0,travel-step.length())
-			if w.pan.water_ml<80.0 and not body.has_meta("liquid_state") and _touched[id]>83.0 and forward_speed>420.0 and _time-float(_last_flip.get(id,-1.0))>.36 and body.has_method("turn_over") and not body.get("turning"):
-				body.turn_over(w,forward)
-				_touched[id] = 0.0
+			if moved>0.0: w.reactions.stir(body,moved/2.55,false,true)
+			if solid and scooping and _touched.has(id): _scoop_time = .14
+			if w.pan.water_ml<80.0 and solid and lifted.has(id) and speed>420.0 and _time-float(_last_flip.get(id,-1.0))>.36 and body.has_method("turn_over"):
+				body.turn_over(w,minf(MAX_PUSH_TRAVEL,speed/60.0))
+				_touched.erase(id)
 				if body.get("turning"):
 					_last_flip[id] = _time
 					_lift_time = .30
 					w.audio.play_effect("toss",.40)
-		record.depth = clampf(record.depth+step.y*.43,-105.0,105.0)
-		var pos: Vector2 = w.pan.local_point(body.position)-Pan.CENTER
-		# No forced teleport. Push tangentially, taper at the walls and
-		# leave the existing contacts in charge of the landing.
-		var toward := step.x if step.x*pos.x<=0.0 else step.x*(1.0-smoothstep(45.0,86.0,absf(pos.x)))
-		# One short horizontal push must overcome static friction too.
-		# Bound the total wrist speed across multiple events, with no lift.
-		var lateral:float = body.linear_velocity.x-w.pan.rigid.linear_velocity.x
-		var room := maxf(0.0,52.0-maxf(0.0,lateral*signf(toward)))
-		body.apply_central_impulse(Vector2(clampf(toward*.8,-room,room),0)*body.mass)
+		# Avoid a second kick after the pan has supplied the launch impulse.
+		if body.get("turning")!=true and moved>0.0:
+			record.depth = clampf(record.depth+direction.y*moved*.43,-105.0,105.0)
+			var pos: Vector2 = w.pan.local_point(body.position)-Pan.CENTER
+			var toward := direction.x*moved
+			if toward*pos.x>0.0: toward *= 1.0-smoothstep(45.0,86.0,absf(pos.x))
+			var lateral: float = body.linear_velocity.x-w.pan.rigid.linear_velocity.x
+			var room := maxf(0.0,52.0-maxf(0.0,lateral*signf(toward)))
+			body.apply_central_impulse(Vector2(clampf(toward*.8,-room,room),0)*body.mass)
 		if not contact:
 			w.audio.play_effect(w.audio.food_stir_profile(body),.65)
 			w.audio.play_effect("stir_metal",.42)
 			contact = true
 	if _wet>0.0:
-		_splash = minf(1.0,_splash+step.length()*.013)
-		w.pan.medium.stir(step.length()*.3)
+		var water_step := minf(length,MAX_PUSH_TRAVEL)
+		_splash = minf(1.0,_splash+water_step*.013)
+		w.pan.medium.stir(water_step*.3)
 		if not contact: w.audio.play_effect("stir_water",.53)
 
 func _draw_oil() -> void:
@@ -750,6 +801,7 @@ func _paint_turner(layer: Node2D, below_food: bool) -> void:
 	var section := Vector2(0.0,1.0)
 	if on_pan: section = Vector2(0.0,BLADE_SPLIT) if below_food else Vector2(BLADE_SPLIT,1.0)
 	var raised := maxf(smoothstep(0.0,.19,_lift_time),maxf(arc,hover*.82))
+	if _lifting: raised = maxf(raised,smoothstep(0.0,.125,_pick_time)*.82)
 	var shadow := Vector2(1,1.5).lerp(Vector2(7,16),raised)
 	var pose := Turner.turner_projection(angle,pitch,roll,CAMERA_ELEVATION,TOOL_SCALE)
 	pose.origin = _painted_head
