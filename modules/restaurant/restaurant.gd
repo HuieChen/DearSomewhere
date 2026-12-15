@@ -724,7 +724,9 @@ func _open_modal(kind: String, title: String, width: float = 800, translate_titl
 	heading.add_theme_font_size_override("font_size", 30)
 	heading.text = _word(title) if translate_title else title
 	title_row.add_child(heading)
-	if kind != "intro" and kind != "result" and kind != "dish_showcase":
+	# In the truck the top-right paper tab already resumes the paused order.
+	var host_close:bool = kind == "pause" and is_instance_valid(service) and context.get("host_handles_escape",false) == true
+	if kind not in ["intro", "result", "dish_showcase"] and not host_close:
 		if kind in ["recipe", "cookbook", "recipe_editor", "poster", "order_paper"]: _paper_action(title_row, "合上手记", _close_modal, "arrow", 175)
 		else:
 			var close:=_button(title_row,"×",_close_modal,52)
@@ -892,11 +894,20 @@ func _start_shift(first_guest: Dictionary = {}) -> void :
 		_sync_footer()
 
 func _show_pause() -> void :
-	_open_modal("pause", "歇一会儿", 640)
+	var taking_orders := is_instance_valid(service)
+	_open_modal("pause", "歇一会儿", 396 if taking_orders else 640)
 	_paper_modal()
-	modal_panel.position.y = 125
-	_text("火和时钟都停在这里，回来接着做。", 20)
-	_button(modal_body, "继续操作", _close_modal)
+	if taking_orders:
+		# Leave the guest, basket and stock visible beneath the pause sheet.
+		modal_panel.position = Vector2(1172, 184)
+		_text(_service_caption(), 24, DARK).name = "PausedOrder"
+	else:
+		modal_panel.position.y = 125
+		_text("火和时钟都停在这里，回来接着做。", 20)
+	var resume := _button(modal_body, "继续操作", _close_modal)
+	if taking_orders:
+		resume.name = "ResumeOrder"
+		resume.grab_focus.call_deferred()
 	if session.phase == "prep":
 		_button(modal_body, "准备好了，开始营业", _start_shift)
 	if not is_instance_valid(service): _button(modal_body, "操作说明", _show_help)

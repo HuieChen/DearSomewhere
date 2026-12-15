@@ -26,6 +26,15 @@ static func profile(definition:Dictionary)->Dictionary:
         elif id=="century_egg":result.inner=Color("394339")
         elif id=="carrot":result.inner=Color("f3a749")
         else:result.inner=variety.flesh.lightened(.28)
+    # The same material classes drive cutting resistance and the fresh edge.
+    # Only registered foods can yield. A tool, wrapper or sponge keeps its hull.
+    if not variety.is_empty() and id!="egg":
+        var kind:String=preload("res://modules/restaurant/domain/cutting_material.gd").profile(definition).kind
+        var give:float={"juicy":.85,"mushroom":.68,"leaf":.58,"protein":.38,"delicate":.92}.get(kind,0.)
+        if id in ["broccoli","bean_sprout","houttuynia","chocolate","lemon","bitter_melon"]:give=0.
+        elif id in ["fish","salmon","bread","mango","durian","miso","natto"]:give=.76
+        result["edge_give"]=give
+        result["edge_seed"]=float(id.hash()%991)*.013
     result["sample_row"] = .32 if id=="tomato" else .5
     return result
 
@@ -47,9 +56,48 @@ static func sections(polygon:PackedVector2Array,offset:Vector2,scale:Vector2,def
             var inside:bool=j<count and minf(library.alpha_at(id,(at+outward*1.35-offset)/scale),library.alpha_at(id,(at-outward*1.35-offset)/scale))>.52
             if inside and first<0:first=j
             if not inside and first>=0:
-                result.append({"a":a.lerp(b,float(first)/count),"b":a.lerp(b,float(j)/count),"normal":outward})
+                result.append({"edge":i,"a":a.lerp(b,float(first)/count),"b":a.lerp(b,float(j)/count),"normal":outward})
                 first=-1
     return result
+
+# Dent only the intervals with flesh on both sides. Their ends, the outer
+# silhouette and the collision polygon stay on the original knife stroke.
+static func cut_skin(hull:PackedVector2Array,sections:Array,center:Vector2,offset:Vector2,profile:Dictionary,softness:float)->PackedVector2Array:
+    if sections.is_empty() or not profile.has("edge_give"):return hull
+    var raw:float=profile.edge_give
+    var give:=lerpf(raw,1.,smoothstep(.18,.94,softness))
+    for cut:Dictionary in sections:cut.erase("rim")
+    if give<.015:return hull
+    var skin:=PackedVector2Array()
+    var index:=0
+    for i in hull.size():
+        skin.append(hull[i])
+        while index<sections.size() and sections[index].edge==i:
+            var cut:Dictionary=sections[index]
+            index+=1
+            var a:Vector2=cut.a
+            var b:Vector2=cut.b
+            var length:=a.distance_to(b)
+            # A slender shaving has less room to compress than a thick slice.
+            var room:float=absf((center-a).dot(cut.normal))
+            if length<5. or room<.65:continue
+            var seed:float=profile.edge_seed+((a+b)*.5-offset).dot(Vector2(.137,.209))
+            var amount:=give*minf(2.45,minf(length*.061,room*.26))
+            var rim:=PackedVector2Array([a])
+            var samples:=clampi(ceili(length*.46),8,24)
+            for k in range(1,samples):
+                var u:=float(k)/samples
+                var wave:=.52+.28*sin(u*11.8+seed)+.16*sin(u*23.1-seed*1.7)+.07*sin(u*37.4+seed*.8)
+                var dent:=amount*sqrt(sin(PI*u))*maxf(.04,wave)
+                # Pull toward the interior, tapering away from narrow corners.
+                var at:=a.lerp(b,u)
+                rim.append(at.move_toward(center,dent))
+            rim.append(b)
+            cut.rim=rim
+            if not skin[-1].is_equal_approx(a):skin.append(a)
+            for k in range(1,samples):skin.append(rim[k])
+            if not b.is_equal_approx(hull[(i+1)%hull.size()]):skin.append(b)
+    return skin
 
 static func visible(sections:Array,rotation:float,source:Rect2,offset:Vector2,profile:Dictionary,appearance:Dictionary)->Array:
     var result:Array=[]
@@ -64,17 +112,29 @@ static func visible(sections:Array,rotation:float,source:Rect2,offset:Vector2,pr
         var depth:float=minf(height*(.50+.50*sqrt(maxf(0.0,1.0-rho*rho))),a.distance_to(b)*.50)
         var down:Vector2=direction*depth
         if absf((b-a).cross(down))<1.0:continue
-        var outline:=PackedVector2Array([a,b])
+        var outline:PackedVector2Array=face.get("rim",PackedVector2Array([a,b])).duplicate()
+        var last:=outline.size()-1
         # The cross-section returns to the original silhouette at both ends.
         # A rectangular extrusion leaves a spur at the end of a rounded fruit.
         for j in range(11,0,-1):
             var u:float=float(j)/12.0
-            outline.append(a.lerp(b,u)+down*pow(maxf(0.0,sin(PI*u)),float(profile.get("roundness",.5))))
-        result.append({"a":a,"b":b,"down":down,"depth":depth,"polygon":outline})
+            var height_scale:=pow(maxf(0.0,sin(PI*u)),float(profile.get("roundness",.5)))
+            if last>1:
+                var inset:float=(outline[roundi(u*last)]-a.lerp(b,roundf(u*last)/last)).length()
+                height_scale*=1.-minf(.28,inset/maxf(1.,depth)*.84)
+            outline.append(a.lerp(b,u)+down*height_scale)
+        result.append({"a":a,"b":b,"down":down,"depth":depth,"rim_end":last,"polygon":outline})
     return result
 
 static func point(face:Dictionary,u:float,v:float)->Vector2:
-    return face.a.lerp(face.b,u)+face.down*v
+    var top:Vector2=face.a.lerp(face.b,u)
+    var last:int=face.get("rim_end",1)
+    if last>1:
+        var s:=clampf(u,0.,1.)*last
+        var idx:=mini(floori(s),last-1)
+        var rim:Vector2=face.polygon[idx].lerp(face.polygon[idx+1],s-idx)
+        top=top.lerp(rim,clampf(1.-v,0.,1.))
+    return top+face.down*v
 
 static func oval(face:Dictionary,centre:Vector2,radius:Vector2)->PackedVector2Array:
     var points:=PackedVector2Array()

@@ -58,6 +58,10 @@ func _initialize()->void:
 	# The optional slow simmer deliberately holds the board and burner for
 	# just over forty seconds. It does not change the normal service gestures.
 	if OS.get_environment("SHOP_QA_HOLD")=="1": timeout+=41.
+	# In the five-day focus suite each visit additionally suspends the game.
+	# Keep the original per-action deadlines and the single-day limit.
+	if "--qa-away" in OS.get_cmdline_user_args() and OS.get_environment("SHOP_QA_DAYS").is_empty():
+		timeout += 110.
 	create_timer(timeout).timeout.connect(func():push_error("Shop test timeout at "+tag);quit(8))
 	run.call_deferred()
 
@@ -299,6 +303,35 @@ func drag_cut_face(view:Control, batch:Array)->void:
 		await process_frame
 	verify(false,"find exposed cut face after rotating")
 
+# Send the same notification twice, as Windows can on Alt-Tab and minimize.
+# The test timer runs independently of the kitchen. No elapsed seconds may be
+# made up from the wall clock when the original player view returns.
+func check_away(view:Control, stage:String, piece:RigidBody2D=null)->void:
+	var game=view.kitchen
+	var session=game.session
+	var guest:String=session.current_customer.id
+	var wait_before:float=session.customer_wait
+	var at:float=session.elapsed
+	var water:float=game.world.pan.water_ml
+	var thermal:Dictionary=piece.get_meta("thermal",{}).duplicate(true) if piece!=null else {}
+	var had_heat:bool=session.heating
+	var minimize:=stage=="pan" and "--qa-minimize" in OS.get_cmdline_user_args()
+	for i in 2: view.propagate_notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	if minimize: root.mode=Window.MODE_MINIMIZED
+	await create_timer(.47,true).timeout
+	verify(game.service.phase==stage and not game.modal.visible,"stay in "+stage)
+	verify(session.current_customer.get("id","")==guest,"away keeps guest")
+	verify(wait_before==session.customer_wait and at==session.elapsed,"no guest time lost in "+stage)
+	verify(water==game.world.pan.water_ml,"no water loss or continued pour")
+	if not thermal.is_empty():
+		verify(is_instance_valid(piece) and piece.get_meta("thermal")==thermal,"same heat and texture while away")
+	print("RETURN_CHECK ",tag," ",stage," paused=",paused," wait=",wait_before,"->",session.customer_wait," heat=",thermal.get("core_c"),"->",piece.get_meta("thermal",{}).get("core_c") if is_instance_valid(piece) else "-")
+	if minimize: root.mode=Window.MODE_WINDOWED
+	for i in 2: view.propagate_notification(Node.NOTIFICATION_APPLICATION_FOCUS_IN)
+	await process_frame
+	verify(not paused and session.heating==had_heat,"return restores original burner and progress")
+	if paused: paused=false # recover a failed run before the next order
+
 func next_meal(view:Control,number:int) -> bool:
 	var game=view.kitchen
 	var flow=game.service
@@ -315,6 +348,25 @@ func next_meal(view:Control,number:int) -> bool:
 	await click(basket.next,view)
 	if not await wait_stage(flow,"board"):return false
 	verify(game.layer.get_node("ShiftNote").is_visible_in_tree() and game.session.customer_wait>0,"current guest time")
+	if "--qa-away" in OS.get_cmdline_user_args():
+		await check_away(view,"board")
+		if number==2:
+			key(KEY_ESCAPE)
+			await create_timer(.24).timeout
+			var left:float=game.session.customer_wait
+			view.propagate_notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+			await create_timer(.24).timeout
+			view.propagate_notification(Node.NOTIFICATION_APPLICATION_FOCUS_IN)
+			verify(game._modal_kind=="pause" and game.session.customer_wait==left,"manual pause stays up")
+			var label:Label=game.modal_body.get_node_or_null("PausedOrder")
+			verify(label!=null and label.text==game._service_caption() and "2/3" in label.text,"paused order uses same guest and time")
+			var sheet:Rect2=game.modal_panel.get_rect()
+			verify(sheet.position.x>flow.repeat.get_rect().end.x and sheet.end.x<1600,"pause leaves the guest visible")
+			verify(game.modal_body.get_node("ResumeOrder").has_focus(),"resume by keyboard")
+			await snap("pause-order")
+			key(KEY_ENTER)
+			await create_timer(.24).timeout
+			verify(board.visible and not game.modal.visible,"manual return to same board")
 	var before:float = game.session.customer_wait
 	await create_timer(.33).timeout
 	verify(game.session.customer_wait<before,"guest clock is live")
@@ -455,6 +507,10 @@ func visit(day:int,place:String,minute:int)->void:
 		key(KEY_ESCAPE)
 		await create_timer(.20).timeout
 		verify(game._modal_kind=="pause","basket pause")
+		if "--qa-away" in OS.get_cmdline_user_args():
+			var label:Label=game.modal_body.get_node_or_null("PausedOrder")
+			verify(label!=null and label.text==game._service_caption() and ("No rush" if lang=="en" else "不限时") in label.text,"first guest has no deadline")
+			await snap("pause-basket")
 		key(KEY_ESCAPE)
 		await create_timer(.25).timeout
 		verify(flow.phase=="basket" and not game.modal.visible and basket.visible,"resume same basket")
@@ -565,6 +621,18 @@ func visit(day:int,place:String,minute:int)->void:
 		await click(pan.get_node("SeasonFromPan"),view)
 	await heat(view,3)
 	verify(game.session.heating,"burner on")
+	if "--qa-away" in OS.get_cmdline_user_args():
+		await check_away(view,"pan",batch[0])
+		var resumed:Dictionary=batch[0].get_meta("thermal").duplicate(true)
+		await create_timer(.14).timeout
+		verify(batch[0].get_meta("thermal")!=resumed,"cooking resumes on this portion")
+		if day==1:
+			paused=true
+			view.propagate_notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+			view.propagate_notification(Node.NOTIFICATION_APPLICATION_FOCUS_IN)
+			await process_frame
+			verify(paused,"external pause stays owned by its caller")
+			paused=false
 	await create_timer(1.86).timeout
 	if day==1:
 		var by:=Time.get_ticks_msec()+13500

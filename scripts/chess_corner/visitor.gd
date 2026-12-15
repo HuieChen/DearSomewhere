@@ -7,7 +7,7 @@ const Dialogue:=preload("res://scripts/rebuild/scene_dialogue.gd")
 const FOOT:=Vector2(814,832)
 const PROFILES:={
 	"resident":["Arthur","Arthur",2,"cast/resident_portrait.png"],
-	"Naonao":["闹闹","Naonao",1,"figure/Naonao"],
+	"Naonao":["闹闹","Naonao",1,preload("res://scripts/rebuild/supplied_character_art.gd").NAONAO_PORTRAIT],
 	"南星":["南星","Star South",0,"supplied/nanxing_smile"],
 	"chef":["咸鱼","Xianyu",0,"chef_source.jpg"],
 	"community":["cici","cici",0,"cast/community_portrait.png"]
