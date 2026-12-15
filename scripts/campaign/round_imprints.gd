@@ -65,8 +65,8 @@ var title:Button
 var picked:=""
 var solved:Dictionary={}
 var dragging:=false
+var retrying:=false
 var result:String
-var printed_at:String
 var press:Tween
 var amount:=0.0
 var failed:Dictionary={}
@@ -219,10 +219,11 @@ func _draw_stamp(button:Button,key:String)->void:
 
 func _pick(key:String)->void:
     if host.busy or dragging:return
-    if picked==key:
+    if picked==key and not retrying:
         _reset()
         return
     result=""
+    retrying=false
     picked=key
     _redraw()
     var place:String=pages[day][key].place
@@ -237,7 +238,7 @@ func _pick(key:String)->void:
 
 func _drag(_at:Vector2,key:String)->Variant:
     if host.busy:return null
-    if picked!=key:_pick(key)
+    if picked!=key or retrying:_pick(key)
     dragging=true
     var preview:=Control.new()
     preview.mouse_filter=MOUSE_FILTER_IGNORE
@@ -254,18 +255,21 @@ func choose(place:String)->bool:
     if picked.is_empty():return false
     var key:=picked
     voice.finish()
-    picked=""
     var stop:Dictionary=pages[day][key]
     # Very old saves omit the weekday. Either of her two tables is fair.
     var possible:bool=stop.undated and place=="tarot_shop"
     if place!=stop.place and not possible:
+        # The next press still belongs to this stamp. A second try must
+        # never walk Anne out of the map. Re-lifting replays the sound.
+        retrying=true
         failed[key]=true
         host.sound.play("letter_return",-4.0)
         clue.text=host._tr("再想想……\n","Try again…\n")+_hint(stop.place)
     else:
-        solved[key]=true
+        picked=""
+        retrying=false
+        solved[key]=place
         result=key
-        printed_at=place
         host.sound.play("stamp")
         var where:String=map.DESTINATION_NAMES[place][en]
         var guess:String=stop.guess
@@ -273,8 +277,8 @@ func choose(place:String)->bool:
         if guess==place:
             clue.text=host._tr("圈对了！","Right on the mark!")+"\n"+clue.text
         elif map.DESTINATION_NAMES.has(guess):
-            clue.text="I circled %s."%SHORT[guess] if en else "先圈了%s"%map.DESTINATION_NAMES[guess][0]
-            clue.text+="\n"+(where if en else "后来去了"+where)
+            if en:clue.text="I guessed %s.\nIt was %s."%[SHORT[guess],SHORT[place]]
+            else:clue.text="先圈了%s\n后来去了%s"%[map.DESTINATION_NAMES[guess][0],where]
         if press:press.kill()
         amount=0
         press=create_tween()
@@ -293,13 +297,46 @@ func _press(t:float)->void:
     amount=t
     queue_redraw()
 
+# Keep an impression on each place in the order the player recalled it.
+# Two letters can visit the same desk. Fan their marks instead of covering one.
 func _draw()->void:
-    if result.is_empty():return
-    var roof:=map.get_node("Map_"+printed_at) as Button
-    var point:=map.position+roof.position+roof.size*Vector2(.70,.72)
-    var scale_mark:=1.0+.32*(1.0-amount)
-    draw_circle(point,32*scale_mark,Color("f6e5c4e6"),true,-1,true)
-    Motif.print_mark(self,point,Trail.TRACE[result],RUST,scale_mark,-.16)
+    if pages.is_empty():return
+    var groups:Dictionary={}
+    for key:String in solved:
+        if not pages[day].has(key):continue
+        var place:String=solved[key]
+        if not groups.has(place):groups[place]=[]
+        groups[place].append(key)
+    var last:=Vector2.ZERO
+    var anchors:Dictionary={}
+    for place:String in groups:
+        var roof:=map.get_node("Map_"+place) as Button
+        var center:=map.position+roof.position+roof.size*Vector2(.65,.78)
+        if place=="lookout":center.x-=roof.size.x*.38
+        anchors[place]=center
+        if last!=Vector2.ZERO:
+            _draw_trail(last,center)
+        last=center
+    for place:String in groups:
+        var center:Vector2=anchors[place]
+        var count:int=groups[place].size()
+        for i in count:
+            var point:=center+Vector2((i-(count-1)*.5)*40,4*(i%2))
+            var key:String=groups[place][i]
+            var scale_mark:=.82 if count>1 else .94
+            if key==result:scale_mark*=1.0+.32*(1.0-amount)
+            draw_circle(point+Vector2(1,3),32*scale_mark,Color("58351755"),true,-1,true)
+            draw_circle(point,32*scale_mark,Color("f6e5c4"),true,-1,true)
+            Motif.print_mark(self,point,Trail.TRACE[key],RUST,scale_mark,-.16+.24*(i%2))
+
+func _draw_trail(a:Vector2,b:Vector2)->void:
+    var middle:=(a+b)*.5+Vector2(0,minf(76,a.distance_to(b)*.18))
+    var n:=maxi(1,roundi(a.distance_to(b)/16.0))
+    for i in range(1,n):
+        var t:=float(i)/n
+        var dot:=a.lerp(middle,t).lerp(middle.lerp(b,t),t)
+        draw_circle(dot,3.6,Color("f8e5bdc4"),true,-1,true)
+        draw_circle(dot,2.3,RUST,true,-1,true)
 
 func _redraw()->void:
     for child in slip.get_children():
@@ -310,12 +347,17 @@ func _reset()->void:
     voice.finish()
     picked=""
     dragging=false
+    retrying=false
     result=""
     _redraw()
     _prompt()
 
 func _input(event:InputEvent)->void:
     if picked.is_empty():return
+    if not dragging and event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
+        if not slip.get_global_rect().has_point(event.position) and not map._hotspot_at(event.position):
+            _reset()
+            return
     if event.is_action_pressed("ui_cancel") or (event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_RIGHT):
         if dragging and get_viewport().gui_is_dragging():get_viewport().gui_cancel_drag()
         _reset()
