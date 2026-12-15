@@ -1,0 +1,203 @@
+extends SceneTree
+## Feed actual mouse events into the skillet at small and wide sizes.
+## Change packet density without changing the path or rendered frame budget.
+var out := OS.get_environment("SHOP_QA_DIR")
+var english := OS.get_environment("SHOP_QA_LANG")=="en"
+var issues:Array[String] = []
+var checks := 0
+var lens:Control
+var game:Node
+var food:RigidBody2D
+var samples := {}
+
+func _initialize() -> void:
+	var patch := OS.get_environment("SHOP_QA_PATCH")
+	if out.is_empty() or not "--final-save=user://qa/shops.json" in OS.get_cmdline_user_args():
+		quit(2)
+		return
+	if not patch.is_empty() and not ProjectSettings.load_resource_pack(patch,true):
+		quit(3)
+		return
+	create_timer(64).timeout.connect(func():quit(8))
+	run.call_deferred()
+
+func check(ok:bool, label:String) -> void:
+	checks += 1
+	if not ok:
+		issues.append(label)
+		printerr("MISS ",label)
+
+func pointer(at:Vector2, kind:String) -> void:
+	var e: InputEventMouse
+	if kind in ["drag","move"]:
+		e = InputEventMouseMotion.new()
+	else:
+		var b := InputEventMouseButton.new()
+		b.button_index = MOUSE_BUTTON_RIGHT if kind.begins_with("right") else MOUSE_BUTTON_LEFT
+		b.pressed = kind in ["down","right-down"]
+		e = b
+	if kind in ["down","drag"]: e.button_mask = MOUSE_BUTTON_MASK_LEFT
+	e.position = at
+	e.global_position = at
+	root.push_input(e,true)
+
+func snap(tag:String) -> void:
+	await RenderingServer.frame_post_draw
+	check(root.get_texture().get_image().save_png(out.path_join(tag+".png"))==OK,"captured "+tag)
+
+func fresh() -> void:
+	game = load("res://modules/restaurant/restaurant.tscn").instantiate()
+	game.configure({"food_truck":true,"locale":"en" if english else "zh","repository_path":"user://qa/gesture.json"})
+	root.add_child(game)
+	await create_timer(.35).timeout
+	check(game.world.spawn_ingredient(game._definition("carrot")), "take carrot")
+	food = game.world._held
+	game.world.drop_into_pan()
+	await create_timer(1.18).timeout
+	lens = game.pan_closeup
+	lens.enter()
+	await create_timer(.35).timeout
+	check(lens.pieces.has(food.get_instance_id()),"project same carrot")
+
+func close_scene() -> void:
+	lens.leave(true)
+	game.world.audio.stop_all()
+	game.queue_free()
+	await process_frame
+
+func work() -> float:
+	return food.get_meta("thermal").stir_work
+
+func position_of_bite() -> Vector2:
+	return lens.pieces[food.get_instance_id()].art.position
+
+func drag_from_towel() -> void:
+	var center:Vector2 = lens.CENTER
+	var first:Vector2 = lens._rest_pose(0.0)*Vector2(210,0)
+	var target := position_of_bite()
+	var dry := work()
+	pointer(first,"move")
+	await create_timer(.11).timeout
+	pointer(first,"down")
+	var min_gap := INF
+	for i in 9:
+		await RenderingServer.frame_post_draw
+		var held:Transform2D=lens.Turner.turner_projection(lens._carry_angle,lens._carry_pitch,lens._carry_roll,lens.CAMERA_ELEVATION,lens.TOOL_SCALE)
+		for corner in [Vector2(-40,31.5),Vector2(-40,-31.5)]:
+			var y:float=(lens._painted_head+held*corner).y
+			min_gap=minf(min_gap,y-lens.back.get_rect().end.y)
+	check(min_gap>4.0,"raised tip clears back throughout lift")
+	samples["clearance"]=min_gap
+	await snap("01-pickup")
+	check(lens._lifting and lens._painted_head.distance_to(lens.PARK)<30,"far grip stays over towel on pickup")
+	var prev:Vector2 = lens._painted_head
+	var backwards := 0.0
+	var prev_min := 9999.0
+	var trace:Array = []
+	var approach := Vector2(center.x-lens.RIM+lens.HEAD_HALF.length()-2.0,center.y)
+	for i in range(1,25):
+		var cursor := first.lerp(approach,i/24.0)
+		pointer(cursor,"drag")
+		await process_frame
+		if i in [7,13,17,24]: await snap("02-transfer-%02d"%i)
+		var head:Vector2 = lens._last
+		trace.append([cursor.x,cursor.y,head.x,head.y,lens._carry_angle])
+		backwards = maxf(backwards,prev.x-head.x)
+		prev_min = minf(prev_min,head.y)
+		prev = head
+	check(lens._lifting and work()==dry,"no invisible stir over rim")
+	check(backwards<1.0 and prev_min>60.0,"forward movement does not hook back or leave frame")
+	var inside := approach+Vector2(6,0)
+	pointer(inside,"drag")
+	await process_frame
+	await snap("03-rim")
+	var rim_error:float = lens._painted_head.distance_to(prev)
+	check(rim_error<12.0 and not lens._lifting,"blade keeps contact on entry")
+	check(work()==dry,"small rim crossing does not touch distant food")
+	samples["transfer"] = {"backwards":backwards,"rim_error":rim_error,"trace":trace}
+	var stop := target+Vector2(20,0)
+	var start_x := food.position.x
+	for i in range(1,17):
+		pointer(inside.lerp(stop,i/16.0),"drag")
+		await process_frame
+	await snap("04-push")
+	check(work()>dry and not food.turning,"cloth to bite under one press")
+	await create_timer(.14).timeout
+	check(absf(food.position.x-start_x)>.5,"actual lateral push")
+	pointer(stop,"right-down")
+	pointer(stop,"right-up")
+	pointer(stop,"up")
+	await create_timer(.34).timeout
+	await snap("05-rest")
+	check(lens.visible and lens._painted_head.distance_to(lens.PARK)<1 and not food.turning,"right click settles on cloth")
+	var before := work()
+	pointer(first,"down")
+	pointer(Vector2(288,285),"drag")
+	await process_frame
+	root.propagate_notification(Node.NOTIFICATION_WM_WINDOW_FOCUS_OUT)
+	pointer(target,"up")
+	await create_timer(.31).timeout
+	check(lens._painted_head.distance_to(lens.PARK)<1 and work()==before,"focus loss before entry releases without a stroke")
+	root.propagate_notification(Node.NOTIFICATION_WM_WINDOW_FOCUS_IN)
+
+func stroke(label:String, offset:Vector2, packets:int, frames:int, flip:bool) -> float:
+	var target := position_of_bite()
+	var start := target-offset*.5
+	var dry := work()
+	var face:int = food.get_meta("thermal").contact_face
+	var id := food.get_instance_id()
+	var finish := start+offset
+	var gain := 0.0
+	pointer(start,"move")
+	pointer(start,"down")
+	for f in frames:
+		for i in range(1,packets+1):
+			pointer(start.lerp(finish,(f*packets+i)/float(packets*frames)),"drag")
+		if frames>1: await process_frame
+		if label=="draw" and f==5: await snap("06-under")
+	if frames==1 and packets==1:
+		# The final motion and release share a frame.
+		pointer(finish,"up")
+	gain = work()-dry
+	var lifted:bool = lens._last_flip.has(id)
+	check(lifted==flip,label+" physical takeoff")
+	if flip:
+		await create_timer(.065).timeout
+		await snap("07-"+label)
+		if lifted: check(food.turning and lens.pieces[id].art.z_index>lens._top.z_index,label+" lifted above handle")
+	if frames!=1 or packets!=1: pointer(finish,"up")
+	await create_timer(.84).timeout
+	var after:int = food.get_meta("thermal").contact_face
+	check(after!=face if flip else after==face,label+" actual change of side")
+	check(game.world.pan.contains_food(food) and not food.turning and lens.pieces.has(id),label+" landed in same pan")
+	check(lens._painted_head.distance_to(lens.PARK)<1,label+" returned to towel")
+	check(gain>0.0,label+" measurable contact")
+	samples[label]={"gain":gain,"lifted":lifted,"before":face,"after":after}
+	if label=="draw":await snap("08-landing")
+	return gain
+
+func run() -> void:
+	root.size = Vector2i(960,540) if english else Vector2i(1280,720)
+	root.content_scale_size = Vector2i(1600,900)
+	root.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+	await fresh()
+	await drag_from_towel()
+	await close_scene()
+	var low := 0.0
+	for n:int in [1,12]:
+		await fresh()
+		var gain := await stroke("flat-"+str(n),Vector2(-64,0),n,1,false)
+		if n==1: low=gain
+		else: check(absf(gain-low)<.012,"identical push with one or twelve packets")
+		await close_scene()
+	for mode:String in ["draw","fast","dense","slow"]:
+		await fresh()
+		var direction:Vector2=lens._scoop_direction(position_of_bite())
+		var frames := 1 if mode=="fast" else (40 if mode=="slow" else 12)
+		await stroke(mode,direction*119.0,5 if mode=="dense" else 1,frames,mode!="slow")
+		await close_scene()
+	var file := FileAccess.open(out.path_join("stroke.json"),FileAccess.WRITE)
+	file.store_string(JSON.stringify({"checks":checks,"issues":issues,"metrics":samples},"  "))
+	file.close()
+	print("GRIP_RESULT ",checks," ",issues)
+	quit(int(not issues.is_empty()))
