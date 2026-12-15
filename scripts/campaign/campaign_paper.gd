@@ -1681,6 +1681,8 @@ func _packing_piece_art(piece: Control, item: Dictionary, footprint: Vector2, ro
         _piece_art(leaf, item.id, leaf.size)
 
 func _packing_note() -> void:
+    # The notice and the opening hint share one pale paper strip.
+    notice.add_theme_color_override("font_color",Color("554132") if last_save_notice.is_empty() else Color("843f39"))
     notice.visible = not notice.text.is_empty()
     var hint := area.get_node_or_null("PackingHint") as Label
     if hint:hint.visible = not notice.visible
