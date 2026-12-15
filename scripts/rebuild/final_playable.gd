@@ -3017,8 +3017,8 @@ func _nearest_landmark()->String:
 
 func _hunch_caption(selecting:bool)->String:
 	if campaign.current_hunch().is_empty():
-		return _tr("标在哪里？","Where?") if selecting else _tr("圈个地方","Circle a place")
-	return _tr("移动或擦掉","Move / erase") if selecting else _tr("改动标记","Edit circle")
+		return _tr("画圈或点选","Draw or tap") if selecting else _tr("圈个地方","Circle a place")
+	return _tr("移圈或擦掉","Move / erase") if selecting else _tr("改动标记","Edit circle")
 
 func _map(return_to_paper:Callable=Callable(),from_bag:=true,restore_source:String="",replacing:=false,spread:int=-1) -> void:
 	if busy:return
@@ -3109,6 +3109,8 @@ func _map(return_to_paper:Callable=Callable(),from_bag:=true,restore_source:Stri
 				if sorting:mail.refresh_pencil(next_mark)
 				sound.play("paper")
 				return
+			var book:=root.get_node_or_null("RoundImprints")
+			if book!=null and book.choose(destination):return
 			if sorting and not mail.before_travel(destination):return
 			_visit_map_destination(destination))
 		button.name="Map_"+destination
@@ -3118,6 +3120,10 @@ func _map(return_to_paper:Callable=Callable(),from_bag:=true,restore_source:Stri
 	if campaign.active():
 		map.mark_letter_destination(campaign.current_hunch())
 	map.install_pet_regions()
+	if investigating:
+		preload("res://scripts/campaign/map_pencil.gd").new().install(map)
+	elif campaign.active() and not sorting and map_letter==null:
+		preload("res://scripts/campaign/round_imprints.gd").new().install(map)
 	if sorting:
 		root.add_child(mail)
 		mail.configure(self,map,root,_map.bind(return_to_paper,from_bag,"",true,1))
