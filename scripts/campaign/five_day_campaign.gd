@@ -77,7 +77,7 @@ const LETTER_REFERRALS := {
 # concrete next stop she can write down after showing the outside to someone.
 const SORTING_NOTES = preload("res://scripts/campaign/map_mail.gd").SLIPS
 const ROUND_LEADS := {
-    "cici_forward:2": ["新门牌贴好了。上次见她，是在等南星按爪印的时候。","The new address is on. I last saw her while I was waiting for Star South’s paw print.",
+    "cici_forward:2": ["上次她陪南星按爪印，是在哪儿来着？","Where was she when Star South left that paw print?",
         "社区中心的值班台旁边，南星一听见纸袋响就抬头。","Star South’s by the community centre desk."],
     "mayor:1": ["哪儿有「社区值班」的柜台？","Where is the community duty desk?",
         "值班台在社区中心。","The duty desk is at the community centre."],
