@@ -47,6 +47,8 @@ func shot(name:String):
 func run():
     DirAccess.make_dir_recursive_absolute(out)
     root.unfocusable=true;root.size=Vector2i(1280,720);root.content_scale_size=Vector2i(1600,900);root.content_scale_mode=Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+    if not OS.get_user_data_dir().contains("workshop-qa"):
+        push_error("Use isolated workshop-qa userdata");quit(2);return
     studio=Studio.new();studio.locale=locale;root.add_child(studio)
     await wait(.4)
     verify(studio.model.clips.is_empty() and not studio.press_button.visible and not studio.undo_button.visible,"empty desk contains no inactive press/remove actions")
@@ -106,6 +108,9 @@ func run():
     verify(not studio.player.playing,"source audition toggles off independently")
     await studio.play_mix()
     verify(studio.player.playing and studio._playing_mix,"mix preview plays the actual mixed PCM")
+    var before_click:int=studio._revision
+    await click(studio.timeline.get_global_transform()*studio.timeline.clip_rect(studio.model.clips[0]).get_center())
+    verify(studio.player.playing and studio._revision==before_click and studio.track.selected==0,"selecting a clip keeps playback running without writing a project")
     studio._seek(.2)
     await wait(.1)
     verify(studio.timeline.playhead>=.19,"mix playhead follows playback and seeking")
@@ -124,18 +129,52 @@ func run():
     await shot("03-title-card")
     await click(p.next_button.get_global_rect().get_center())
     verify(p.step==1,"naming hands over to cover framing")
+    var picker=p.picker
+    verify(picker.choices.get_child(0).size.x>=252 and picker.choices.get_child(1).size.x>=252,"both cover sources have readable click targets")
+    await click(picker.choices.get_child(1).get_global_rect().get_center())
+    verify(is_instance_valid(studio.drawer) and studio.drawer.find_child("CoverPhoto_0",true,false)==null,"an empty album offers a return path without bogus photos")
+    studio.close_drawer()
+    var img:Image=load("res://scripts/rebuild/raw_art.gd").read("res://assets/authoring/coastal_shop_interiors_20261206/record_store.webp")
+    var file:="DearSomewhere_20261215_120000_1.png"
+    DirAccess.make_dir_recursive_absolute(studio.photo_directory)
+    img.save_png(studio.photo_directory.path_join(file))
+    studio.Camera.Metadata.write(studio.photo_directory.path_join(file)+".json",{"location_id":"record_store","caption":"Anne","favorite":true})
+    await click(picker.choices.get_child(1).get_global_rect().get_center())
+    var item=studio.drawer.find_child("CoverPhoto_0",true,false)
+    if item==null:verify(false,"camera photo visible");quit(1);return
+    var ready:=Time.get_ticks_msec()+6000
+    while item.get_node("PhotoPrint").image==null and Time.get_ticks_msec()<ready:await process_frame
+    verify(item.get_node("PhotoPrint").image!=null and item.get_node("PhotoPrint/PhotoCaption").text.contains("Anne"),"camera photo and sidecar are displayed")
+    await shot("04-album")
+    await click(item.get_global_rect().get_center())
+    verify(p.cover_source=="photo" and p.source_photo_id==file and p.pending_photo!=null,"camera photo applied to sleeve")
+    await drag(picker.PROOF.get_center(),picker.PROOF.get_center()+Vector2(102,0))
+    verify(p.step==1 and picker.slider.value<.49,"dragging a landscape proof moves its crop without printing")
+    await shot("04-photo")
+    for i in picker.PRINTS.size():
+        await click(picker._tiles[i].get_global_rect().get_center())
+        verify(p.source_art_id==picker.PRINTS[i][0] and p.cover_source=="print" and p.source_photo_id=="","switch to public print "+str(i))
+    await click(picker._tiles[2].get_global_rect().get_center())
+    var old_crop:float=picker.slider.value
+    await drag(picker.PROOF.get_center(),picker.PROOF.get_center()+Vector2(0,78))
+    verify(picker.slider.value<old_crop,"portrait drag moves the vertical crop")
+    await click(picker.choices.get_child(0).get_global_rect().get_center())
+    verify(p.cover_source=="visual" and p.pending_photo==null and p.source_art_id==0,"return to the sound visual without leaving stale credit")
+    await click(picker._tiles[1].get_global_rect().get_center())
     await shot("04-cover")
-    verify(p.cover_sources.get_child(0).size.x>=252 and p.cover_sources.get_child(1).size.x>=252,"both cover source choices have readable click targets")
-    p.crop_slider.value=.75
-    verify(p._cover_region(Vector2i(400,800))==Rect2i(0,300,400,400),"portrait crop follows the visible vertical framing")
-    verify(p._cover_region(Vector2i(800,400))==Rect2i(300,0,400,400),"landscape crop follows the visible horizontal framing")
-    p.crop_slider.value=.5
-    await click(p.COVER_VIEW.get_center())
+    await click(p.next_button.get_global_rect().get_center())
     var deadline:=Time.get_ticks_msec()+10000
     while p.step==1 and Time.get_ticks_msec()<deadline:await process_frame
     verify(p.step==2 and p.texture!=null,"cover is printed from the selected frame")
+    await click(p.change_button.get_global_rect().get_center())
+    verify(p.step==1 and p.source_art_id==36721,"return from printer preserves artwork and title")
+    await click(p.next_button.get_global_rect().get_center())
+    await wait(.25)
     for stage in range(2,11):
         if p.step!=stage:break
+        if stage==10:
+            verify(not p.helper.get_global_rect().intersects(p.source_rect()),"help leaves the whole jacket available for dragging")
+            verify(p.source_rect().size.x>=480 and p.target_rect().size.x>=560,"the final drop uses a large jacket and full rack")
         await shot("press-%02d"%stage)
         if stage==2:await click(p.PRINT_BUTTON.get_center())
         elif stage==4:
@@ -147,15 +186,21 @@ func run():
             var source:Vector2=p.source_rect().get_center()
             if stage==5:source+=Vector2(104,0)
             if stage==3:
-                await drag(source,source+Vector2(30,0))
+                await drag(source,source+Vector2(45,0))
                 await wait(.35)
                 verify(p.step==3 and not p.dragging and not p.returning,"a missed label placement returns without advancing")
-            await drag(source,p.target_rect().get_center()+(source-p.source_rect().get_center()))
+            var allowance:=Vector2(36,83) if stage in [5,7] else (Vector2(-62,30) if stage==6 else Vector2.ZERO)
+            await drag(source,p.target_rect().get_center()+(source-p.source_rect().get_center())+allowance)
         deadline=Time.get_ticks_msec()+12000
         while p.step==stage and p.locked and Time.get_ticks_msec()<deadline:await process_frame
         verify(p.step==stage+1,"physical stage "+str(stage)+" completes once")
     verify(p.step==11 and studio.library.list_records().size()==1,"exactly one playable record is shelved")
+    await wait(.6)
     await shot("05-finished-record")
+    await click(p.Artwork.FINISHED.get_center())
+    verify(studio.player.playing,"the finished jacket plays the master")
+    await click(p.replay.get_global_rect().get_center())
+    verify(not studio.player.playing,"stop the master without leaving the enlarged result")
     var records=studio.library.list_records()
     if not records.is_empty():
         verify(AudioStreamWAV.load_from_file(records[0].final_audio_path)!=null and FileAccess.file_exists(records[0].cover_path),"saved record includes actual audio and jacket art")
@@ -163,14 +208,31 @@ func run():
     studio.open_shelf();await wait();await shot("06-record-shelf")
     var sleeve:=studio.drawer.find_child("RecordSleeve",true,false) as Button
     if sleeve==null:
-        for item in studio.drawer.find_children("*","BaseButton",true,false):
-            if item.name.begins_with("RecordSleeve"):sleeve=item;break
+        for candidate in studio.drawer.find_children("*","BaseButton",true,false):
+            if candidate.name.begins_with("RecordSleeve"):sleeve=candidate;break
     verify(sleeve!=null,"the shelf offers the saved record")
     if sleeve!=null:
         await click(sleeve.get_global_rect().get_center())
         verify(studio.player.playing,"the shelved record can really be heard")
         await click(sleeve.get_global_rect().get_center())
         verify(not studio.player.playing,"clicking the same sleeve stops playback")
+    var money:int=studio.library.money()
+    var master_hash:=FileAccess.get_sha256(records[0].final_audio_path)
+    var cover_hash:=FileAccess.get_sha256(records[0].cover_path)
+    var change=studio.drawer.find_child("ReviseSleeve",true,false)
+    await click(change.get_global_rect().get_center())
+    var revision=studio.press
+    verify(revision.step==1 and revision.source_art_id==36721,"shelf opens the stored print in the cover editor")
+    await click(revision.picker.choices.get_child(1).get_global_rect().get_center())
+    item=studio.drawer.find_child("CoverPhoto_0",true,false)
+    await click(item.get_global_rect().get_center())
+    await click(revision.next_button.get_global_rect().get_center())
+    await wait(.4)
+    var reload=studio.library.list_records()
+    verify(reload.size()==1 and reload[0].record_id==records[0].record_id and studio.library.money()==money,"new jacket does not issue another payment or record")
+    verify(reload[0].cover_source=="photo" and reload[0].source_photo_id==file and FileAccess.get_sha256(reload[0].cover_path)!=cover_hash,"new photograph persists in the library")
+    verify(FileAccess.get_sha256(reload[0].final_audio_path)==master_hash,"replacing a sleeve leaves the audio byte-identical")
+    await shot("07-replaced")
     studio.close_drawer()
     FileAccess.open(out+"/result.json",FileAccess.WRITE).store_string(JSON.stringify({"checks":checks,"errors":errors,"language":locale},"  "))
     print("RECORD_CRAFT checks=",checks," errors=",errors)

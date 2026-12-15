@@ -17,7 +17,9 @@ func list_records() -> Array[Dictionary]:
 				var state := tree.root.get_node_or_null("GameState") if tree!=null else null
 				if root_path=="user://records" and state!=null and str(item.get("created_by","")) in ["A","B"] and not state.shared_state.get("credited_record_ids",[]).has(str(item.record_id)): continue
 				item.final_audio_path = root_path.path_join(id) + "/audio.wav"
-				item.cover_path = root_path.path_join(id) + "/cover.png"
+				var leaf:=str(item.get("cover_file","cover.png"))
+				if leaf.get_file()!=leaf or not leaf.ends_with(".png") or not FileAccess.file_exists(root_path.path_join(id).path_join(leaf)):leaf="cover.png"
+				item.cover_path = root_path.path_join(id).path_join(leaf)
 				result.append(item)
 	return result
 
@@ -62,3 +64,36 @@ func money() -> int:
 	var total := 0
 	for record in list_records(): total += int(record.get("payment", 0))
 	return total
+
+# The artwork is written first. The single metadata rename publishes it without
+# touching the master, the original sleeve or the payment ledger.
+func replace_cover(record:Dictionary,image:Image,details:Dictionary)->bool:
+	var id:=str(record.get("record_id",""))
+	if not id.begins_with("rec_") or id.get_file()!=id or image==null or image.is_empty():return false
+	var folder:=root_path.path_join(id)
+	var path:=folder.path_join("record.json")
+	var current:Variant=JSON.parse_string(FileAccess.get_file_as_string(path))
+	if not current is Dictionary or str(current.get("record_id",""))!=id:return false
+	var leaf:="sleeve_"+Crypto.new().generate_random_bytes(8).hex_encode()+".png"
+	var destination:=folder.path_join(leaf)
+	if image.save_png(destination)!=OK:return false
+	var previous:=str(current.get("cover_file",""))
+	for key:String in ["cover_source","source_photo_id","source_art_id","cover_layout_version","crop_position"]:
+		current[key]=details[key]
+	current.cover_file=leaf
+	current.cover_path=destination
+	var temp:=path+".sleeve"
+	var file:=FileAccess.open(temp,FileAccess.WRITE)
+	if not file:return false
+	var encoded:=JSON.stringify(current,"\t")
+	file.store_string(encoded)
+	file.flush()
+	var ok:=file.get_error()==OK
+	file.close()
+	if not ok or FileAccess.get_file_as_string(temp)!=encoded or DirAccess.rename_absolute(temp,path)!=OK:
+		DirAccess.remove_absolute(destination)
+		return false
+	record.merge(current,true)
+	if previous.begins_with("sleeve_") and previous.get_file()==previous and previous.ends_with(".png") and previous!=leaf:
+		DirAccess.remove_absolute(folder.path_join(previous))
+	return true

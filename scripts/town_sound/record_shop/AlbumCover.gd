@@ -1,22 +1,14 @@
 extends Control
 ## A printed sleeve, baked into the saved cover PNG rather than a UI-only caption.
 const PAPER:=Color("f6f0df")
-const BLUE:=Color("315675")
+const BLUE:=Color("524358")
+var crop:=Rect2()
+const PANEL:=Rect2(18,18,476,400)
 var picture: Texture2D
 var album_title := ""
 var artist := ""
 var serial := 1
 var print_font: Font
-
-static func lines_for(text: String, font: Font, point: int, width: float) -> Array[String]:
-	var result: Array[String]=[]
-	var line:=""
-	for letter in text:
-		if letter=="\n" or (not line.is_empty() and font.get_string_size(line+letter,HORIZONTAL_ALIGNMENT_LEFT,-1,point).x>width):
-			result.append(line.strip_edges()); line=""
-		if letter!="\n": line+=letter
-	if not line.is_empty(): result.append(line.strip_edges())
-	return result
 
 static func bake(host: Control, source: Image, title: String, by: String, number: int) -> Image:
 	var viewport:=SubViewport.new()
@@ -34,22 +26,18 @@ static func bake(host: Control, source: Image, title: String, by: String, number
 func _draw() -> void:
 	draw_rect(Rect2(0,0,512,512),PAPER)
 	var font:Font=print_font if print_font!=null else get_theme_default_font()
-	draw_string(font,Vector2(32,30),"SOLMERE  /  FIELD RECORDINGS",HORIZONTAL_ALIGNMENT_LEFT,448,11,BLUE)
-	var point:=48
-	var lines:=lines_for(album_title,font,point,448)
-	while lines.size()*(point+4)>92 and point>18:
-		point-=2; lines=lines_for(album_title,font,point,448)
-	var baseline:=float(56+point)
-	for line in lines:
-		draw_string(font,Vector2(32,baseline),line,HORIZONTAL_ALIGNMENT_LEFT,448,point,BLUE)
-		baseline+=point+4
-	var by:=artist
-	while font.get_string_size(by,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x>448 and by.length()>1: by=by.left(by.length()-2)+"…"
-	draw_string(font,Vector2(33,161),by,HORIZONTAL_ALIGNMENT_LEFT,448,14,BLUE)
 	if picture!=null:
-		# A centered crop preserves image proportions in the printed image panel.
-		var source_size:=picture.get_size()
-		var source_height:=source_size.x*282.0/448.0
-		draw_texture_rect_region(picture,Rect2(32,178,448,282),Rect2(0,(source_size.y-source_height)*.5,source_size.x,source_height))
-	draw_line(Vector2(32,474),Vector2(480,474),Color(BLUE,.3),1)
-	draw_string(font,Vector2(32,495),"LOCAL-%04d    •    12-inch / 33⅓ RPM"%serial,HORIZONTAL_ALIGNMENT_LEFT,448,11,BLUE)
+		var region:=crop if crop.has_area() else Rect2(Vector2.ZERO,picture.get_size())
+		draw_texture_rect_region(picture,PANEL,region)
+	draw_texture_rect(preload("res://scripts/ui/paper_fibre.gd").MASK,Rect2(0,0,512,512),false,Color(1,1,1,.10))
+	var point:=30
+	while point>18 and font.get_string_size(album_title,HORIZONTAL_ALIGNMENT_LEFT,-1,point).x>470:point-=1
+	draw_string(font,Vector2(20,456),_fit(font,album_title,point,470),HORIZONTAL_ALIGNMENT_LEFT,470,point,BLUE)
+	draw_string(font,Vector2(21,489),_fit(font,artist,18,296),HORIZONTAL_ALIGNMENT_LEFT,296,18,BLUE)
+	draw_string(font,Vector2(318,488),"33⅓ RPM   /   %04d"%serial,HORIZONTAL_ALIGNMENT_RIGHT,174,15,BLUE)
+
+func _fit(font:Font,value:String,point:int,width:float)->String:
+	var clipped:=value
+	while clipped.length()>1 and font.get_string_size(clipped,HORIZONTAL_ALIGNMENT_LEFT,-1,point).x>width:
+		clipped=clipped.left(clipped.length()-2)+"…"
+	return clipped
