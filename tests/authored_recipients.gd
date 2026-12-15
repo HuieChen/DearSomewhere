@@ -20,7 +20,8 @@ func run() -> void:
     for dep in journey.event("anonymous").after:
         journey.state.events[dep].step = journey.event(dep).steps.size()
         journey.state.events[dep].done = true
-    journey.state.events.anonymous.step = 2
+    if not verify(journey.sort_unsigned(1),"choose the lookout first"):return
+    if not verify(journey.submit("anonymous:1",{"heard":true},"lookout").is_empty(),"first receipt is in the same save"):return
     verify(journey.event("cat_letter").steps[5].speaker == "邻居", "Doubao’s household accepts the complaint")
     verify(journey.event("cat_letter").steps[3].pages[0].contains("致豆包家"), "private and intact routes have the same addressee")
     verify(not journey.DELIVERY_MILESTONES.has("dog_gift:4"), "posting a gift never signs it for the sender")
@@ -49,6 +50,6 @@ func run() -> void:
     journey.state.day = 5
     verify(journey.current_step("anonymous").place == "tarot_shop","a late delivery finds her back at her shop")
     print("AUTHORED_RECIPIENTS checks=", checks, " failures=",errors.size())
-    host.sound.shutdown()
-    quit(0 if errors.is_empty() else 1)
+    if errors.is_empty():host._close_window_after_save()
+    else:quit(1)
 

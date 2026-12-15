@@ -1238,13 +1238,13 @@
           "title_en": "Xianyu"
         }
       ],
-      "memory": "Siri 领我去了棋摊。申请交给咸鱼了，他说海鸥还记着上回面包给少了。",
+      "memory": "Siri 领我去了棋摊。我把申请交给了咸鱼。",
       "after": [
         "cat_letter"
       ],
       "minute": 720,
       "title_en": "The animals' request for food",
-      "memory_en": "Siri led me to the chess table. Xianyu took the request. Apparently the gulls still remember being short a piece of bread."
+      "memory_en": "Siri led me to the chess table. I gave the request to Xianyu."
     },
     {
       "id": "theo",
@@ -2296,11 +2296,11 @@
           "title_en": "Back to Maya"
         }
       ],
-      "memory": "Maya 把原稿给我看了。合上之前，她用手把折角压了压。",
+      "memory": "我在书店看了 Maya 留下的两份访谈稿。",
       "after": [],
       "minute": 540,
       "title_en": "What didn't make it into print",
-      "memory_en": "Maya let me see the original interview. Before folding it up, she pressed the creased corner flat.",
+      "memory_en": "I read both copies of the interview at Maya’s bookshop.",
       "desk_reading": {
         "kind": "manuscript",
         "place": "post_office",
@@ -3646,13 +3646,13 @@
           ]
         }
       ],
-      "memory": "晓六要我把划掉的字留着。寄出前，她把求职信又读了一遍。",
+      "memory": "寄出前，晓六把求职信又读了一遍。",
       "after": [
         "music_home"
       ],
       "minute": 780,
       "title_en": "Saturday's cover letter",
-      "memory_en": "Saturday wanted to see the words under the crossings-out. She read the letter once more before I posted it."
+      "memory_en": "Saturday read her letter once more before I posted it."
     },
     {
       "id": "last_letter",
@@ -3755,7 +3755,7 @@
           "title_en": "Where shall I keep it?"
         }
       ],
-      "memory": "外婆最后还问我，家里的柠檬是不是还在。",
+      "memory": "Mossner 把外婆的信留在抽屉里，等我住惯了才给我。",
       "after": [
         "cover_letter"
       ],
@@ -3790,11 +3790,6 @@
               "speaker": "Rae",
               "zh": "这份就是给你的。",
               "en": "That copy’s yours."
-            },
-            {
-              "speaker": "Rae",
-              "zh": "这张照片也给你。",
-              "en": "This photo’s for you, too."
             }
           ],
           "title_en": "Rae"
