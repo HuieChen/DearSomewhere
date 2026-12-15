@@ -20,6 +20,8 @@ var dropped := false
 var cover: Image
 var texture: ImageTexture
 var title_input: LineEdit
+var missing_title:=false
+var _original_frame:Dictionary={}
 var artist_input: LineEdit
 var note_input: LineEdit
 var instructions: Label
@@ -76,22 +78,27 @@ func _ready() -> void:
 	instructions.add_theme_constant_override("shadow_offset_y",2)
 	Paper.place(instructions,self,Rect2(74,253,730,57))
 	title_input = LineEdit.new()
-	title_input.placeholder_text = room.studio.t("唱片标题","Record title")
+	title_input.name="RecordTitle"
+	title_input.placeholder_text=room.studio.t("唱片名","Record title")
+	title_input.accessibility_name=title_input.placeholder_text
+	title_input.add_theme_font_size_override("font_size",23)
 	title_input.max_length = 60
 	title_input.position=Vector2(170,456); title_input.size=Vector2(660,48); add_child(title_input)
 	artist_input = LineEdit.new()
-	artist_input.placeholder_text = room.studio.t("作者","Artist")
+	artist_input.placeholder_text=room.studio.t("署名（选填）","Artist (optional)")
+	artist_input.add_theme_font_size_override("font_size",20)
 	artist_input.max_length = 40
 	artist_input.position=Vector2(170,525); artist_input.size=Vector2(660,48); add_child(artist_input)
 	note_input = LineEdit.new()
 	note_input.placeholder_text = room.studio.t("留句话，也可以空着","A note, if you like")
 	note_input.max_length = 160
+	note_input.add_theme_font_size_override("font_size",20)
 	note_input.position=Vector2(170,594); note_input.size=Vector2(660,48); add_child(note_input)
 
 	picker.table=self
 	Paper.place(picker,self,Rect2(Vector2.ZERO,size))
 	picker.hide()
-	change_button=room.studio.button(room.studio.t("换封面","Change cover"),_choose_again)
+	change_button=room.studio.button(room.studio.t("改名或换封面","Edit title or cover"),_choose_again)
 	change_button.name="ChangeCover"
 	Paper.place(change_button,self,Rect2(1090,560,300,54))
 	change_button.hide()
@@ -100,7 +107,7 @@ func _ready() -> void:
 	Paper.place(replay,self,Rect2(862,794,240,54))
 	replay.hide()
 	room.studio.player.finished.connect(_sync_replay)
-	next_button = room.studio.button("写好了，挑封面 ▶", advance)
+	next_button=room.studio.button(room.studio.t("挑选封面","Choose a cover"),advance)
 	next_button.position=Vector2(170,676); next_button.size=Vector2(350,46); add_child(next_button)
 	helper=room.studio.button("需要操作帮助？",func():
 		assisted=not assisted
@@ -124,10 +131,15 @@ func _ready() -> void:
 	sound.bus = "SolmereFoley" if AudioServer.get_bus_index("SolmereFoley") >= 0 else ("SoundEffects" if AudioServer.get_bus_index("SoundEffects") >= 0 else "Master")
 	sound.volume_db = -12.0
 	add_child(sound)
-	title_input.text_submitted.connect(func(_text:String):artist_input.grab_focus())
+	title_input.text_changed.connect(_label_changed)
+	artist_input.text_changed.connect(_label_changed)
+	title_input.text_submitted.connect(func(_text:String):
+		if _accept_title(title_input):artist_input.grab_focus())
 	artist_input.text_submitted.connect(func(_text:String):note_input.grab_focus())
 	note_input.text_submitted.connect(func(_text:String):next_button.grab_focus())
-	if editing.is_empty():title_input.grab_focus()
+	if editing.is_empty():
+		_label_changed("")
+		title_input.grab_focus()
 	else:
 		title_input.text=editing.title
 		artist_input.text=editing.artist
@@ -135,14 +147,33 @@ func _ready() -> void:
 		advance()
 	queue_redraw()
 
+func _label_changed(_value:String)->void:
+	var title:=LocalRecordLibrary.clean_title(title_input.text)
+	if not title.is_empty():missing_title=false
+	set_meta("album_record",{"title":title,"artist":artist_input.text.strip_edges(),"serial":serial})
+	queue_redraw()
+
+func _accept_title(field:LineEdit)->bool:
+	var title:=LocalRecordLibrary.clean_title(field.text)
+	if title.is_empty():
+		missing_title=true
+		field.clear()
+		field.grab_focus()
+		queue_redraw()
+		return false
+	missing_title=false
+	field.text=title
+	title_input.text=title
+	_label_changed("")
+	return true
+
 func advance() -> void:
 	if locked or returning:return
 	if step == 0:
-		title_input.text = title_input.text.strip_edges()
-		artist_input.text = artist_input.text.strip_edges()
-		if title_input.text.is_empty(): title_input.text = room.studio.word("今天听见的东西")
-		if artist_input.text.is_empty(): artist_input.text = "Anonymous"
-		set_meta("album_record",{"title":title_input.text,"artist":artist_input.text,"serial":serial})
+		if editing.is_empty() and not _accept_title(title_input):return
+		artist_input.text=artist_input.text.strip_edges()
+		if artist_input.text.is_empty():artist_input.text="Anonymous"
+		_label_changed("")
 		title_input.editable = false
 		artist_input.editable = false
 		note_input.editable = false
@@ -161,12 +192,20 @@ func advance() -> void:
 				if FileAccess.file_exists(file):
 					var old:=Image.load_from_file(file)
 					if old!=null:picker.use_photo(old,photo_id)
+			# A missing exposure or a live visual must not replace the printed artwork on rename.
+			if pending_photo==null and FileAccess.file_exists(str(editing.get("cover_path",""))):
+				var jacket:=Image.load_from_file(editing.cover_path)
+				if jacket!=null and jacket.get_size()==Vector2i(512,512):
+					picker.restore_printed_art(jacket,editing)
 			if source_art_id!=0 and editing.has("whole_art"):
 				picker.whole_art=bool(editing.whole_art)
 			picker.slider.value=float(editing.get("crop_position",picker.slider.value))
 			picker.refresh()
+			_original_frame=_source_data()
 	elif step == 1:
+		if not _accept_title(picker.title_line):return
 		locked=true
+		picker.title_line.editable=false
 		next_button.disabled=true
 		await RenderingServer.frame_post_draw
 		var frame:Image=pending_photo if pending_photo!=null else cover_viewport.get_texture().get_image()
@@ -174,8 +213,17 @@ func advance() -> void:
 		cover=await preload("res://scripts/town_sound/record_shop/AlbumCover.gd").bake(self,cropped,title_input.text,artist_input.text,serial)
 		locked=false
 		next_button.disabled=false
+		picker.title_line.editable=true
 		if not editing.is_empty():
-			if library.replace_cover(editing,cover,_source_data()):
+			var details:=_source_data()
+			# Preserve the exact original image, even if the photograph is no longer in the album.
+			if details==_original_frame and title_input.text!=editing.title and FileAccess.file_exists(editing.cover_path):
+				var prior:=Image.load_from_file(editing.cover_path)
+				if prior!=null and prior.get_size()==cover.get_size():
+					prior.convert(cover.get_format())
+					cover.blit_rect(prior,Rect2i(0,0,512,418),Vector2i.ZERO)
+			details.title=title_input.text
+			if library.replace_cover(editing,cover,details):
 				room.studio.return_to_mixer()
 				room.studio.open_shelf()
 			else:picker.caption.text=room.studio.t("封面未保存，可以重试。","Could not save the cover. Try again.")
@@ -276,6 +324,7 @@ func _choose_again()->void:
 		room.studio.edit_sleeve(saved_record)
 		return
 	step=1
+	picker.title_line.text=title_input.text
 	picker.show()
 	if picker.proof.picture==null:picker.use_sound()
 	else:
@@ -285,7 +334,7 @@ func _choose_again()->void:
 	change_button.hide()
 	next_button.position=Vector2(790,756)
 	next_button.size=Vector2(414,60)
-	next_button.text=room.studio.t("印制这张封面","Print this cover") if editing.is_empty() else room.studio.t("换上这张封面","Save new cover")
+	next_button.text=room.studio.t("印制这张封面","Print this cover") if editing.is_empty() else room.studio.t("保存修改","Save changes")
 	next_button.show()
 	picker.choices.get_child(0).grab_focus()
 	instructions.text=""
