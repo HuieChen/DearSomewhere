@@ -2648,9 +2648,10 @@ func _counter_direction()->String:
     var token:String=journey.token()
     if token in ["maya_truth:letter","somewhere:0"] or token.is_empty():return ""
     if not _morning_seen():return host._tr("到左边柜台找 Mossner","See Mossner at the left counter")
-    if token=="music_home:0":return ""
+    if token=="music_home:0" or host.modal is Paper:return ""
     if _awaiting_pickup():return host._tr("到左边柜台取信","Collect mail at the left counter")
-    if journey.current_step().get("place","")=="post_office":
+    var step:Dictionary=journey.current_step()
+    if step.get("place","")=="post_office" and step.get("kind","")=="inspect":
         return host._tr("回左边的分信柜台","Return to the left counter")
     return ""
 
