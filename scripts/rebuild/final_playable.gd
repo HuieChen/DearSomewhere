@@ -3423,10 +3423,6 @@ func _failure() -> void:
 # The authored food-truck encounter is a complete, re-enterable conversation.
 # It does not award invented case evidence or overwrite campaign progress.
 func _chef_conversation(index:int,offer_cooking:bool=true,via_cue:=false)->void:
-	# Only the explicit chat option can take a detour after the delivery.
-	# Do not intercept the order or the kitchen entrance.
-	if index==0 and not offer_cooking and via_cue and campaign.active() and not campaign.has_mail_to_present():
-		if not campaign.RoundReplies.visit(campaign,"chef").is_empty() and campaign.intercept_actor("chef",true):return
 	if index==0 and offer_cooking:
 		if _bone_order_due() and view=="world" and _shop_fronts.has("food_truck"):
 			if is_instance_valid(modal) and modal.name=="ResidentDialogueCue":_close()

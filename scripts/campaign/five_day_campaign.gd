@@ -12,7 +12,6 @@ const Photos=preload("res://scripts/campaign/grandma_photos.gd")
 const PhotoView=preload("res://scripts/ui/kept_photo_view.gd")
 const UI=preload("res://scripts/ui/paper_ui.gd")
 const Dialogue=preload("res://scripts/rebuild/scene_dialogue.gd")
-const RoundReplies=preload("res://scripts/campaign/round_replies.gd")
 const Arrival=preload("res://scripts/rebuild/street_arrival.gd")
 const AuthoredCast=preload("res://scripts/rebuild/authored_cast.gd")
 const SuppliedCast=preload("res://scripts/rebuild/supplied_character_art.gd")
@@ -30,7 +29,7 @@ const LETTER_REFERRALS := {
         "咸鱼":["我还纳闷菜单怎么缺了个角。早上来送菜的空筐里，有只爪子扒着筐沿不肯走。","I did wonder what happened to my menu. When the vegetables came this morning, a paw was clinging to the rim of a crate."]
     },
     "cat_letter:1": {
-        "咸鱼":["浅色的？送午饭到海阶那边，隔壁两家门口都摆着碗。有一只吃完这家就去那家。","Pale fur? I deliver lunch to two neighbours at Sea Steps. Each puts out a bowl. Someone eats at both."],
+        "咸鱼":["浅色的？送午饭到海阶那边，隔壁两家门口都摆着碗。有一只吃完这家就去那家。","Pale fur? I deliver lunch to two neighbours at Sea Steps. Each puts out a bowl. One cat eats at both."],
         "冥冥":["粘在蜡上的？我家菜筐里可没这颜色的毛。海阶居民楼那几个孩子，哪只猫都认得。","Caught in the wax? The fur in my vegetable crates is a different colour. The kids at the seaside residences know every cat."]
     },
     "anonymous:1": {
@@ -1325,8 +1324,6 @@ func _round_conversation(id:String)->Array:
 func _resident_after_work(id: String) -> Array:
     var local_news:=_round_conversation(id)
     if not local_news.is_empty():return local_news
-    var followup:=RoundReplies.visit(self,id)
-    if not followup.is_empty():return followup
     var story:=_after_work_story(id)
     if story.is_empty() or journey.state.get("heard_town_news",{}).has(_news_key(id,story[0].zh)):return []
     return story
@@ -1655,7 +1652,6 @@ func _present_letter(current:Dictionary,other_person:String="")->void:
             var words := _referral_words(presented_token,person)
             var reply := {"speaker":person,"ambient":true,"referral_token":presented_token,
                 "turns":[{"speaker":person,"zh":words[0],"en":words[1]}]}
-            RoundReplies.connect_clues(reply,journey)
             _start_conversation(reply)
         elif presented_token=="blank:1":
             var error:=complete(presented_token,{"choice":"chen"},"bus_stop")
