@@ -4,7 +4,7 @@ extends Control
 const UI=preload("res://scripts/ui/paper_ui.gd")
 const Leaf=preload("res://scripts/puzzles/leaf.gd")
 const CASES={
-    "offer:0":["A2","repair","补好破角","Mend the corner","红色广告单的右下角印着一支铅笔。","A pencil is printed in the bottom right corner of the red flyer."],
+    "offer:0":["A2","repair","拼好红单","Mend the flyer","红色广告单的右下角印着一支铅笔。","A pencil is printed in the bottom right corner of the red flyer."],
     "cici_forward:0":["H1","register","查转递簿","Route register","孔纸上的四个字母对应转递登记 47。","The four windows match forwarding record 47."],
     "maya_fracture:0":["R1","archive","找演出节目单","Find the programme","票根和节目单都指向周四晚场。","The stub and the programme agree on Thursday’s late show."],
 }
