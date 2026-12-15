@@ -36,8 +36,9 @@ func _verify_tape(label:String,path:String)->void:
 	var recorder=game.modal
 	check(recorder.selected_path==path,label+" opened the requested file")
 	var row:int=recorder.paths.find(path)
-	check(row>=0 and recorder.library.is_selected(row) and recorder.library.get_current()==row,label+" library highlights the playing file")
+	check(row>=0 and recorder.library.get_selected_items()==PackedInt32Array([row]),label+" library highlights the playing file")
 	check(recorder.title_edit.text==path.get_file().get_basename().trim_prefix("Recording_"),label+" shows the right name")
+	check(row>=0 and recorder.library.get_item_text(row)==recorder.title_edit.text+" · 1s",label+" no empty place separator")
 
 func _at_counter(locale:String)->void:
 	game._post_office_room()
@@ -75,6 +76,13 @@ func _at_counter(locale:String)->void:
 		await key(KEY_UP)
 		await process_frame
 		_verify_tape(locale+" move to newer tape",newer)
+		var recorder=game.modal
+		recorder.title_edit.text="Z2"
+		await key(KEY_ESCAPE)
+		check(recorder.library.get_item_text(0)=="Z2 · 1s",locale+" renamed tape keeps a clean caption")
+		check(not recorder.open_library(older+".missing") and recorder.selected_path.is_empty() and recorder._selected_seconds==0.0,locale+" no substitute or previous duration for a missing tape")
+		check(recorder.open_library(newer) and recorder.status.text.is_empty(),locale+" reopen the saved tape after a missing file")
+		recorder.title_edit.text="Z"
 		await key(KEY_ESCAPE)
 		check(_is("FieldRecorder") and not game.modal.library.get_parent().visible,locale+" field recorder still folds its list first")
 		await key(KEY_ESCAPE)

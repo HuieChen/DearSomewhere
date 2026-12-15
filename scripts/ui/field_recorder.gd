@@ -317,14 +317,22 @@ func _persist_metadata()->bool:
 	if _pending_metadata_path.is_empty():return true
 	if not Metadata.write(_pending_metadata_path+".json",_pending_metadata):status.text=t("录音存好了，重试保存备注","Audio saved. Retry notes.");return false
 	_pending_metadata.clear();_pending_metadata_path="";status.text=t("已保存","Saved");return true
+func _library_caption(data:Dictionary,index:int)->String:
+	var title:String=data.get("name","")
+	if title.is_empty():title=Details.label_for(data,locale)
+	if title.is_empty():title=t("录音 ","Recording ")+str(paths.size()-index)
+	var parts:=PackedStringArray([title])
+	var place:=Metadata.location_label(data,locale).strip_edges()
+	if not place.is_empty():parts.append(place)
+	var duration:=ceili(float(data.get("seconds",0)))
+	if duration>0:parts.append("%ds"%duration)
+	return " · ".join(parts)
+
 func _refresh_library()->void:
 	paths.clear();library.clear()
 	paths=saved_paths(directory)
 	for i in paths.size():
-		var data:=_metadata(paths[i]);var name:String=data.get("name","")
-		if name.is_empty():name=Details.label_for(data,locale)
-		if name.is_empty():name=t("录音 ","Recording ")+str(paths.size()-i)
-		var entry:=name+" · "+Metadata.location_label(data,locale)+" · %ds"%maxi(1,ceili(float(data.get("seconds",0))))
+		var entry:=_library_caption(_metadata(paths[i]),i)
 		library.add_item(entry);library.set_item_tooltip(i,entry)
 	if not paths.is_empty():
 		if selected_path not in paths:selected_path=paths[0]
@@ -341,6 +349,7 @@ func _select(index:int)->void:
 		if selected_path in paths:library.select(paths.find(selected_path))
 		return
 	if index<0 or index>=paths.size():return
+	status.text=""
 	stop_playback();selected_path=paths[index];title_edit.text=str(_metadata(selected_path).get("name",""));_selected_seconds=float(_metadata(selected_path).get("seconds",0.0))
 func toggle_playback()->void:
 	if recording or _closing:return
@@ -397,9 +406,7 @@ func _save_name()->bool:
 	status.text=t("已保存","Saved")
 	var i:=paths.find(selected_path)
 	if i>=0:
-		var fallback:=Details.label_for(data,locale)
-		if fallback.is_empty():fallback=t("录音","Recording")
-		var entry:=(title_edit.text if not title_edit.text.is_empty() else fallback)+" · "+Metadata.location_label(data,locale)+" · %ds"%maxi(1,ceili(float(data.get("seconds",0))))
+		var entry:=_library_caption(data,i)
 		library.set_item_text(i,entry);library.set_item_tooltip(i,entry)
 	return true
 func _focus_lost()->void:
