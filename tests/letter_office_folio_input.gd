@@ -22,6 +22,30 @@ func check(ok:bool,message:String)->void:
 		errors.append(message)
 		push_error(message)
 
+func check_book_pages(folio,stocks:Array,key:String)->void:
+	var original:Dictionary=folio.data
+	var total:=0
+	for book:Dictionary in stocks:
+		if book.cuts.is_empty() or not book.cuts[0].get("book_print",false):continue
+		for page:int in range(folio.last_page(book)+1):
+			folio.show_stock(book,[],page)
+			total+=1
+			var safe:=true
+			var hits:Array[Rect2]=[]
+			for i:int in folio.visible_indices():
+				var piece:Rect2=folio._paper_rect(i)
+				var typeface:Font=folio.CutStyle.font_for(book.cuts[i])
+				var word:String=folio.Text.show(book.cuts[i].word)
+				var point:int=folio._word_size(i,typeface,word)
+				var width:=typeface.get_string_size(word,HORIZONTAL_ALIGNMENT_LEFT,-1,point).x
+				safe=safe and width+8<=piece.size.x and folio._hit(i,piece.get_center())
+				safe=safe and Rect2(50,110,474,334).encloses(piece.grow(6))
+				for other:Rect2 in hits:safe=safe and not other.intersects(piece.grow(6))
+				hits.append(piece.grow(6))
+			check(safe and hits.size()==8,key+" isolated paper and legible type "+book.id+" "+str(page))
+	check(total==28,key+" every printed page checked")
+	folio.show_stock(original,[],0)
+
 func click(at:Vector2)->void:
 	var point:=root.get_final_transform()*(at*(1600.0/1440.0))
 	var move:=InputEventMouseMotion.new()
@@ -70,7 +94,9 @@ func run()->void:
 			var pull:Rect2=desk.ui.get_node("StationeryDrawer").get_rect()
 			check(absf(pull.get_center().x-720)<2 and pull.position.y>=749 and pull.end.y<=810,key+" replacement control sits on the drawer pull")
 			check(desk.status.text.is_empty(),key+" glue instructions stay hidden before touching the tape")
-			for id_name:String in ["ResidentLetters","RandomMaterial","StationeryDrawer"]:
+			var tab:Button=desk.ui.get_node("SavedScraps")
+			check(tab.get_transform().origin.x>=folio_bounds.end.x-4 and (tab.get_transform()*Rect2(Vector2.ZERO,tab.size)).end.x<paper.position.x,key+" saved tab sits outside page and letter")
+			for id_name:String in ["ResidentLetters","RandomMaterial","StationeryDrawer","SavedScraps"]:
 				var action:Button=desk.ui.get_node(id_name)
 				var ink:=action.get_theme_font("font").get_string_size(action.text,HORIZONTAL_ALIGNMENT_LEFT,-1,action.get_theme_font_size("font_size")).x
 				check(ink+action.get_theme_stylebox("normal").get_minimum_size().x<=action.size.x,key+" complete label on "+id_name)
@@ -99,6 +125,7 @@ func run()->void:
 			var id:String=folio.data.id
 			check(folio.visible_indices()==range(8) and folio.page_count()==2,key+" eight items on each literary page")
 			if day==1:
+				check_book_pages(folio,desk.stocks,key)
 				for stock:Dictionary in desk.stocks:
 					if stock.cuts.size()<8:continue
 					check(stock.cuts.size()%8==0 and folio.last_page(stock)==stock.cuts.size()/8-1,key+" no short page "+stock.id)
@@ -111,6 +138,12 @@ func run()->void:
 			check(variants.size()==6 and not variants.has(-1),key+" distinct stocks on the first literary page")
 			var print_stock:int=folio.data.cuts[0].print_variant
 			if day==1:await shot(key+"-literature")
+			if day==1:
+				var far_corner:Vector2=folio.region_rect(0).end-Vector2(2,2)
+				await click(folio.get_transform()*far_corner)
+				check(desk.composer.fragments.is_empty(),key+" blank paper does not cut a word")
+				var last:Rect2=folio._paper_rect(7)
+				check(folio.path(7)[0].distance_to(last.position)<5,key+" bottom cut follows the paper edge")
 			if day==1 or day==5:
 				for slot:int in [6,7]:
 					await click(folio.get_transform()*folio.region_rect(slot).get_center())
@@ -143,6 +176,7 @@ func run()->void:
 					if desk.stock_index<0:continue
 					desk._show_stock(0)
 					check(folio.visible_indices().size()==6 and folio.region_rect(5).size.y>74,key+" pictures keep three generous rows")
+					check(folio.region_rect(0).position.x>60 and folio.region_rect(5).end.x<=516,key+" pictures stay inside the original leaf")
 					check(folio.data.cuts.all(func(cut):return Art.texture(cut)!=null),key+" "+name+" loads")
 					await shot(key+"-"+name)
 					if name=="current_town_views" and day==1:

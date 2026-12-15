@@ -238,6 +238,9 @@ func surface_tools()->void:
 	if packing!=null:return
 
 	var printed:=CutSheet.new()
+	for sheet:Dictionary in stocks:
+		for clip:Dictionary in sheet.cuts:
+			if clip.get("book_print",false):clip.reader_leaf=true
 	printed.name="PrintedStock"
 	printed.size=Desk.SCRAPS.size
 	printed.position=Desk.SCRAPS.position
@@ -250,16 +253,19 @@ func surface_tools()->void:
 	printed.gui_input.connect(_folio_key.bind(printed))
 	_show_stock(0)
 
-	var previous:=button(ui,"◀",Rect2(66,637,54,37),func():_turn_folio(-1),true)
+	var previous:=button(ui,"◀",Rect2(101,637,54,37),func():_turn_folio(-1),true)
 	previous.name="PreviousMaterial"
 	previous.accessibility_name=t("上一页素材","Previous material page")
-	var next:=button(ui,"▶",Rect2(520,637,54,37),func():_turn_folio(1),true)
+	var next:=button(ui,"▶",Rect2(503,637,54,37),func():_turn_folio(1),true)
 	next.name="NextMaterial"
 	next.accessibility_name=t("下一页素材","Next material page")
-	var random:=button(ui,t("随机换页","Shuffle"),Rect2(242,631,162,48),_random_material,true)
+	var random:=button(ui,t("随机换页","Shuffle"),Rect2(248,631,162,48),_random_material,true)
 	random.name="RandomMaterial"
-	var stored:=button(ui,t("留存","Saved"),Rect2(64,690,98,36),open_saved_scraps)
+	# The tab on the open cover is also the drop target for saved pieces.
+	var stored:=button(ui,t("留存","Saved"),Rect2(592,405,55,60),open_saved_scraps,true)
 	stored.name="SavedScraps"
+	stored.add_theme_font_size_override("font_size",19 if Text.locale=="zh" else 16)
+	_wood_caption(stored)
 	for control: Control in [printed, previous, next, random, stored]:
 		control.position = Desk.folio_point(control.position)
 		control.scale = Vector2.ONE * Desk.FOLIO_SCALE
