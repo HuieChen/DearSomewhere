@@ -334,11 +334,21 @@ func set_volumes(music_level: float, effects_level: float, ambient_level: float 
 			var gain := float(pair[1]) * (_playback_duck if pair[0] == AMBIENT_BUS else 1.0)
 			AudioServer.set_bus_volume_db(index, linear_to_db(maxf(gain, 0.0001)))
 			AudioServer.set_bus_mute(index, muted or float(pair[1]) <= 0.0)
+	# Do not bring back the tail of a door, slide or splash when the slider
+	# comes back up. Persistent music and room players keep their position.
+	var all_off := muted or AudioServer.is_bus_mute(0)
+	if all_off or _sfx_volume <= 0.0 or _ambience_volume <= 0.0:
+		for shot:AudioStreamPlayer in _shots + _fading_shots:
+			if not is_instance_valid(shot) or shot.is_queued_for_deletion():continue
+			var level := _ambience_volume if shot.bus == AMBIENT_BUS else _sfx_volume
+			if all_off or level <= 0.0:
+				shot.stop()
+				shot.queue_free()
+		_clean_shots()
 
 
 func play(kind: String = "paper", gain_offset_db:float=0.0) -> void:
-	if muted or _shutdown_complete: return
-	if kind in ["cat","dog","camera"] and _sfx_volume<=0.0:return
+	if muted or _shutdown_complete or _sfx_volume<=0.0 or AudioServer.is_bus_mute(0):return
 	var settings_cue:bool=_settings_feedback_mode and kind in ["paper","snap"]
 	var feedback_key:String="settings_"+kind if settings_cue else kind
 	var cooldown: float = 0.16 if kind == "step" else 0.11
@@ -366,7 +376,13 @@ func play(kind: String = "paper", gain_offset_db:float=0.0) -> void:
 	var gain: float = -13.0
 	# Actual street-mix review found the original soft contacts masked by
 	# guitar and birds. Preserve their cadence/takes; lift only the contact.
-	if kind == "step": gain = -16.0
+	if kind == "step":
+		gain = -16.0
+		# Keep the different surfaces. Only the two louder grass recordings
+		# jumped by 4–6 dB relative to the first at each change of foot.
+		match str(variants[index]):
+			"step_grass_2.wav":gain-=4.5
+			"step_grass_3.wav":gain-=3.3
 	elif kind == "bell": gain = -23.0
 	elif kind in ["snap", "tool", "repair"]: gain = -18.0
 	elif kind == "journal_clasp": gain = -19.0
@@ -491,7 +507,8 @@ func _stream(file: String) -> AudioStream:
 
 
 func _spawn(kind: String, file: String, gain: float, bus: String, pitch: float = 1.0) -> void:
-	if _shutdown_complete:return
+	if _shutdown_complete or muted or AudioServer.is_bus_mute(0):return
+	if (_ambience_volume if bus==AMBIENT_BUS else _sfx_volume)<=0.0:return
 	_clean_shots()
 	var resource: AudioStream = _stream(file)
 	if resource == null: return
