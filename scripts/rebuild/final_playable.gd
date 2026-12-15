@@ -1722,13 +1722,18 @@ func _quickbar_action(action:String) -> void:
 func _recording_directory()->String:
 	return core.save_path.get_base_dir()+"/recordings" if core.save_path.contains("/qa/") else "user://recordings"
 
-func _recorder()->void:
-	if busy or is_instance_valid(modal) or view not in SHOP_INTERIORS and view not in ["world","counter","post_office_room","observatory"]:return
+func _recorder(from_bag:bool=false)->void:
+	if busy:return
+	if is_instance_valid(modal) and (not from_bag or modal.name not in ["MailBag","CampaignSatchel"]):return
+	var upstairs:=from_bag and view=="postal_loft"
+	if not upstairs and view not in SHOP_INTERIORS and view not in ["world","counter","post_office_room","observatory"]:return
 	var postal_room:=stage.get_node_or_null("PostOfficeInterior")
 	if is_instance_valid(postal_room) and postal_room.transitioning:return
 	if is_instance_valid(_street_road) and _street_road.get("_entering")==true:return
+	if from_bag:_close()
 	if is_instance_valid(walker):walker.cancel();walker.manual_enabled=false
 	var recorder:=preload("res://scripts/ui/field_recorder.gd").new()
+	recorder.library_only=upstairs
 	recorder.locale=preferences.values.language
 	recorder.location_caption=_tr(PaperMap.DESTINATION_NAMES.get(_nearest_landmark(),["邮局","Post office"])[0],PaperMap.DESTINATION_NAMES.get(_nearest_landmark(),["邮局","Post office"])[1])
 	recorder.directory=_recording_directory()
@@ -1741,7 +1746,7 @@ func _recorder()->void:
 	UI.place(recorder,self,Rect2(0,0,1600,900))
 	PaperPresentation.fade_in(recorder)
 	recorder.closed.connect(_close);recorder.cue.connect(sound.play)
-	for node_name:String in ["AuthoredQuickbar","RoadMapReturn","PostOfficeEntryHint"]:
+	for node_name:String in ["AuthoredQuickbar","RoadMapReturn","PostOfficeEntryHint","LoftDownstairs"]:
 		for node:Node in stage.find_children(node_name,"",true,false):
 			if node is CanvasItem and node.visible:_camera_hidden_ui.append(weakref(node));node.hide()
 
@@ -2382,7 +2387,6 @@ func _bag(focus_letter:String="",feedback:bool=true,campaign_mode:bool=false) ->
 		UI.place(caption,slot,Rect2(4,item_size.y-62,item_size.x-8,62))
 		slot.tooltip_text=str(entry.get("label",""));slot.set_meta("bag_index",index)
 		slot.pressed.connect(func():_bag_select_entry(index,false);_bag_open_selected())
-		slot.mouse_entered.connect(_bag_select_entry.bind(index,false))
 		slot.focus_entered.connect(_bag_select_entry.bind(index,false))
 		slot.focus_entered.connect(_reveal_bag_slot.bind(scroll,slot),CONNECT_DEFERRED)
 	_bag_title_label=UI.label(contents,"",Rect2(392,575,520,38),27,Color("624c37"));_bag_title_label.name="BagItemTitle"
@@ -2681,11 +2685,14 @@ func _bag_inspect_item(entry:Dictionary)->void:
 	root.configure(self,entry)
 
 func _bag_recordings(path:String="")->void:
-	_close();_recorder()
-	if not is_instance_valid(modal):return
+	_recorder(true)
+	if not is_instance_valid(modal) or modal.name!="FieldRecorder":return
 	modal.open_library(path)
 	modal.closed.disconnect(_close)
-	modal.closed.connect(func():_close();_bag(path,false))
+	modal.closed.connect(func():
+		var selected:String=modal.selected_path
+		_close()
+		_bag(path if selected.is_empty() else selected,false))
 
 func _switch_bag_tab(photos:bool)->void:
 	if busy or not is_instance_valid(modal) or modal.name!="MailBag" or _bag_photos_visible==photos:return
