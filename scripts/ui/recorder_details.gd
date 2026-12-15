@@ -3,8 +3,9 @@ extends AudioStreamPlayer
 ## Its signal passes through the same environment bus as the real street sounds.
 const FOLEY:="res://assets/audio/foley/"
 const KITCHEN:="res://modules/restaurant/assets/audio/recorded/"
-const DISC:="res://assets/audio/afternoon.wav"
-# Each event is a field recording, level in dB and time to the next contact.
+# The Cynic Project, Vaporware (CC0). Credits and fingerprint in assets/audio/settings-music-provenance.json.
+const DISC:="res://assets/audio/settings_vaporware.ogg"
+# Each event specifies its source, level in dB and time to the next contact.
 # The last gap leaves room for the original, continuously running ambience.
 const GESTURES:={
 	"chess":[["chess_gather.wav",-15,.54],["chess_stone.wav",-13,1.15],["chess_stone.wav",-16,5.8]],
@@ -62,7 +63,7 @@ func _nearby(road:Control,aim:Vector2)->String:
 	target_gain=0.0
 	if not is_instance_valid(road):
 		if room=="record_store" and aim.distance_to(Vector2(192,798))<260:
-			target_gain=1.0
+			target_gain=1.0-.85*smoothstep(100.0,260.0,aim.distance_to(Vector2(192,798)))
 			return "disc"
 		if not INSIDE.has(room):return ""
 		target_gain=.84
@@ -87,7 +88,7 @@ func _stream(path:String)->AudioStream:
 	if not _loaded.has(path):
 		var sample:AudioStream
 		var source:=path if path.begins_with("res://") else FOLEY+path
-		if FileAccess.file_exists(source) and not source.begins_with(KITCHEN):
+		if source.ends_with(".wav") and FileAccess.file_exists(source) and not source.begins_with(KITCHEN):
 			sample=AudioStreamWAV.load_from_file(source)
 		elif ResourceLoader.exists(source):
 			sample=load(source) as AudioStream
@@ -116,7 +117,7 @@ func listen(delta:float,road:Control,aim:Vector2,enabled:bool,taking:bool)->void
 		if stream==null:return
 		_gain=0.0 if current=="disc" else target_gain*_level
 		volume_db=linear_to_db(maxf(.0001,_gain))
-		# A single four-second phrase from the town's own record, only at the stylus.
+		# One four-second piano phrase at the stylus. The rest of the shop stays quiet.
 		play(8.0 if current=="disc" else 0.0)
 	if not playing:return
 	_age+=delta
