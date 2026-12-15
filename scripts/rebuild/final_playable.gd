@@ -610,7 +610,7 @@ func _close_last_shift() -> void:
 		return
 	# A short breathing space for the last chord. Return even without a keypress.
 	var finished_stage:=stage
-	await get_tree().create_timer(3.0).timeout
+	await get_tree().create_timer(.72).timeout
 	if not busy and is_instance_valid(finished_stage) and stage==finished_stage and view=="ending_still":
 		_change_scene(_title)
 
@@ -3212,7 +3212,14 @@ func _change_scene(build:Callable, overnight:=false, arrival_family:="", interio
 				if not is_inside_tree() or not _street_loading:return
 			_street_scene_script=ResourceLoader.load_threaded_get(STREET_SCENE_SCRIPT) as Script
 			_street_loading=false
-	await fade.cover(false)
+	# Both the completed walk and Skip already delivered a solid black frame.
+	# Raise the title under it directly, without a snapshot or a page turn.
+	var from_credits:=view=="ending_still" and stage.get_meta("closing_finished",false)==true
+	if from_credits:
+		fade.blackout=true
+		fade.coverage=1.0
+	else:
+		await fade.cover(false)
 	if not is_inside_tree():
 		busy=false
 		return
@@ -3225,7 +3232,7 @@ func _change_scene(build:Callable, overnight:=false, arrival_family:="", interio
 		# The office exit and the travel map already played their own
 		# contact. A street crossfade has no second sheet of paper.
 		if not arrival_family.is_empty() and view=="world":fade.sound=null
-		await fade.uncover(false)
+		await fade.uncover(false,0.0,.72 if from_credits else -1.0)
 	if is_instance_valid(fade):remove_child(fade);fade.queue_free()
 	busy=false
 	if is_instance_valid(walker):walker.manual_enabled=view=="world"
