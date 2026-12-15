@@ -86,7 +86,9 @@ func _test()->void:
         check(not receipt and not r.d.get("fixed",false),"no premature tape")
         _tap(r,["blot","corner","turn","tongs","scrap","corner","gap"])
         check(r.d.dry and r.d.clean and not r.d.get("joined",false),"blot first and recover wrong orientation")
-        _tap(r,["turn","corner","gap","tape","gap","proof0"])
+        _tap(r,["turn","corner","gap","tape","gap","proof1"])
+        check(not receipt and r._mask()==1 and not r.d.get("fixed",false),"one fragment is not the whole repair")
+        _tap(r,["peak","peak_gap","margin","margin_gap","tape","gap","proof0"])
         check(not receipt and r.d.fixed,"a false identification keeps the repair")
         r.free()
         r=_new(Repair,not lang)
@@ -99,6 +101,39 @@ func _test()->void:
         r.free()
         saved={}
         receipt=false
+        var area:=0.0
+        for i in 3:
+            var face:=Repair._fragment(i)
+            check(not Geometry2D.triangulate_polygon(face).is_empty(),"fragment can be drawn")
+            for k in face.size():area+=face[k-1].cross(face[k])
+        var missing:=PackedVector2Array(Repair.TEAR+[Vector2(508,336)])
+        var expected:=0.0
+        for k in missing.size():expected+=missing[k-1].cross(missing[k])
+        check(is_equal_approx(area,expected),"three fragments cover the original cut exactly")
+        for order in [[0,1,2],[0,2,1],[1,0,2],[1,2,0],[2,0,1],[2,1,0]]:
+            saved={"clean":true}
+            r=_new(Repair,lang)
+            for i:int in order:
+                if i==0:_tap(r,["blot","corner"])
+                _tap(r,[Repair.PIECES[i],Repair.GAPS[i]])
+            check(r.d.get("joined",false) and r._mask()==7,"all orders, including dry pieces before blotting "+str(order))
+            r.free()
+        saved={"clean":true,"dry":true,"joined":true}
+        r=_new(Repair,lang)
+        _tap(r,["tape","gap","proof1"])
+        check(receipt and saved.repair_done,"old glued-corner progress goes straight to tape")
+        r.free()
+        receipt=false
+        saved={"clean":true,"dry":true,"tool":"corner","turned":true}
+        r=_new(Repair,lang)
+        _tap(r,["turn","gap"])
+        check(r._mask()==1,"a rotated unjoined legacy corner keeps its tool")
+        fail=true
+        _tap(r,["peak","peak_gap"])
+        check(r._mask()==1 and not receipt,"failed save restores the partial repair")
+        fail=false
+        r.free()
+        saved={}
         var h:Register=_new(Register,lang)
         _tap(h,["card","mark4","copy","row1","mail","tray1"])
         check(not receipt and not h.d.has("word"),"guessing 47 on a wrong overlay does not work")

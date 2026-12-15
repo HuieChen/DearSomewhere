@@ -563,15 +563,9 @@ func _authored_paper(sheet: Control, record: Dictionary, role: String) -> void:
             art.add_child(seam)
             var repaired:bool=record.get("repaired",false)
             seam.draw.connect(func():
-                var edge:=PackedVector2Array(preload("res://scripts/puzzles/repair.gd").TEAR)
-                seam.draw_polyline(edge,Color("754e36aa"),2.4,true)
-                seam.draw_polyline(Transform2D(0,Vector2(2,0))*edge,Color("ffe8bead"),2.1,true)
-                if repaired:
-                    for strip:Vector2 in [Vector2(362,236),Vector2(410,141)]:
-                        seam.draw_set_transform(strip,-.42)
-                        seam.draw_rect(Rect2(-41,-10,82,20),Color("eed89384"))
-                        seam.draw_rect(Rect2(-41,-10,82,20),Color("fff6e5bf"),false,1,true)
-                    seam.draw_set_transform(Vector2.ZERO))
+                const Repair=preload("res://scripts/puzzles/repair.gd")
+                Repair.draw_torn_lines(seam,repaired)
+                if repaired:Repair.draw_tape(seam,1.0))
         "food_closed":clue=Rect2(.73,.79,.24,.19)
         "cloth_closed":clue=Rect2(.10,.22,.45,.20)
         "cici_open":clue=Rect2(.18,.42,.56,.23)

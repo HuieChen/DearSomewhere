@@ -11,8 +11,7 @@
       "download_filename": "sources/gull.jpg",
       "original_sha256": "43315f91460cab11a3acada619697a9c1069005c39e9f12f11297fcc044c31f6",
       "local_derivatives": [
-        "p04.png",
-        "gull_for_comic.jpg"
+        "p04.png"
       ]
     },
     "singers": {
