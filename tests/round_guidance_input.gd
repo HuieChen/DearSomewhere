@@ -14,6 +14,10 @@ func setup_step(id:String,index:int,collected:bool=true)->void:
     for dependency:String in event.get("after",[]):j.state.events[dependency].done=true
     j.state.events[id].collected=collected
     j.state.events[id].step=index
+    if id=="maya_truth" and index==1:
+        # Only the post-reading interview uses the ordinary numeric token.
+        j.state.flags.maya_letter_permission=true
+        j.state.flags.maya_letter_read=true
     verify(j.token()==id+":"+str(index),"fixture "+id)
 
 func check_slip(id:String,zh:String,en:String)->void:
@@ -35,6 +39,47 @@ func switch_room(right:bool)->void:
     await settle(.92)
     verify(host.post_office_room_index==int(right),"physical room switch")
     verify(before==host.campaign.journey.state,"room switch does not advance or record a clue")
+
+func cross_fountain()->void:
+    # A new player scanning across the fountain must still be able to
+    # select the community centre, even while its neighbour's label is up.
+    setup_step("mayor",1)
+    await key(KEY_M)
+    var fountain:=node("Map_statue") as Button
+    var centre:=node("Map_community_center") as Button
+    if not verify(fountain!=null and centre!=null,"street map with civic mail"):return
+    var move:=InputEventMouseMotion.new()
+    move.position=root.get_final_transform()*fountain.get_global_rect().get_center()
+    move.global_position=move.position
+    Input.parse_input_event(move)
+    await settle(.3)
+    var caption:=node("DestinationNameHit") as Button
+    var roof:=centre.get_global_rect().get_center()
+    var area:=caption.get_global_rect()
+    print("CROSSING ",area," centre ",roof," resolves ",fountain.get_parent()._hotspot_at(roof).name)
+    verify(caption.is_visible_in_tree() and fountain.get_parent()._hotspot_at(area.get_center())==fountain,"fountain label is a real target")
+    verify(not area.grow(12).has_point(roof),"leave the community centre clear")
+    verify(fountain.get_parent()._hotspot_at(roof)==centre,"hover crosses from fountain to community centre")
+    await shot("fountain-to-centre")
+    await click_at(roof)
+    await wait_ready()
+    verify(host.campaign.at("community_center"),"community centre receives the first click")
+    await shot("centre-arrival")
+
+func check_short_routes()->void:
+    var preview=node("OpenTasks")
+    var campaign=host.campaign
+    for item in [["cat_letter",5,"隔壁","next door"],["food_application",3,"餐车","Food truck"],
+            ["theo",1,"北岸","North Shore"],["radio",1,"17","17"],["dog_gift",4,"寄件号","Tracking ID"],
+            ["music_home",1,"贺卡","musical"],["cover_letter",3,"晓六","Saturday"],["maya_truth",1,"书店","Bookshop"]]:
+        setup_step(item[0],item[1])
+        var note:String=campaign.map_letter_note()
+        var folded:String=campaign._short_task(note)
+        preview._print(folded,false)
+        var visible_ink:=""
+        for line:Label in preview.rows:visible_ink+=line.text
+        verify(host._tr(item[2],item[3]) in visible_ink and "…" not in visible_ink,"readable destination / action "+item[0]+" "+visible_ink)
+        verify(campaign.map_letter_note()==note,"the longer account survives on the map "+item[0])
 
 func run()->void:
     root.unfocusable=true
@@ -76,6 +121,7 @@ func run()->void:
     await wait_ready()
     await check_slip("uncollected","取信","mail")
     verify(host._tr("右下角","bottom right") not in host.campaign.map_letter_note(),"no coordinates for an uncollected flyer")
+    await cross_fountain()
     setup_step("food_application",2)
     host.core.state.location="chess_stall"
     host._world("chess_stall")
@@ -134,6 +180,9 @@ func run()->void:
     await check_slip("final-desk","窗下","window")
     await switch_room(false)
     await check_slip("final-back","右","right")
+    host._shop_room("record_store")
+    await wait_ready()
+    check_short_routes()
     host.sound.shutdown()
     await settle(.35)
     host.queue_free()

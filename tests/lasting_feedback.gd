@@ -86,7 +86,7 @@ func run()->void:
 	var newest:="Paw print" if english else "爪印"
 	for action:String in ["grandmother:1","grandmother:2","mayor:1"]:
 		campaign.task_hud_mark="step:"+action
-		campaign.task_hud_text=newest+("\nTap for a hint" if english else "\n点任务单问路") if action=="mayor:1" else action
+		campaign.task_hud_text=newest if action=="mayor:1" else action
 		verify(j.save_with_mark(campaign.task_hud_mark),"fast completion "+action)
 	verify(j.state.task_marks["5"].size()==5,"every quick completion is kept on file")
 	verify(campaign.task_hud_checks.size()==1,"only one check awaits the player")

@@ -122,8 +122,18 @@ func run() -> void:
     var correction:Rect2=node("CampaignNotice").get_global_rect()
     verify(node("CardDocket").get_global_rect().encloses(correction) and not correction.intersects(node("CampaignFinish").get_global_rect()),"miscount feedback fits on the docket")
     verify(not correction.intersects(node("MissingCardRecord").get_global_rect()),"the correction never covers the rank")
+    verify(node("CampaignNotice").text==("Two suits in one row." if en else "同一排里混了两种花色。"),"redirect to a mixed row without naming the missing card")
+    await shot("mixed-row")
     await click("CardSlot_1")
-    var moving: String="Tap another card or the gap." if en else "再点一张牌或空位。"
+    verify(node("CampaignFinish").disabled and host.modal.answer.gap==-1,"lifting a card retracts the old report")
+    verify(("cancel" if en else "放下") in node("MissingCardRecord").text,"lift cues the second tap on the slip")
+    await shot("selected-slot")
+    var fixed_target:=node("CardSlot_6")
+    await click("CardSlot_1")
+    verify(host.modal.answer.held==-1 and host.modal.answer.gap==-1 and node("CardSlot_6")==fixed_target,"putting the card back does not replace nearby controls")
+    await click("CardSlot_1")
+    verify(node("CardSlot_6")==fixed_target and host.modal.answer.held==1,"the next destination survives the first press")
+    var moving: String="Tap a slot, or tap again to cancel." if en else "再点一格换位，点原牌放下。"
     verify(node("MissingCardRecord").text==moving and node("CampaignFinish").disabled,
         "a lifted card replaces the stale gap with a move, without supplying the missing rank")
     var pending: Dictionary = host.modal.answer.duplicate(true)

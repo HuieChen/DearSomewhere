@@ -1622,6 +1622,14 @@ func _reconciliation() -> void:
         notice.add_theme_font_size_override("font_size",19)
         notice.add_theme_color_override("font_color",Reconciliation.PENCIL)
     board.revised.connect(func(changes: Dictionary, cue: String, focus_name: String):
+        # A lift alone is transient. Keep both hit regions alive for the next
+        # tap. Exchanges and changed reports still use the saved draft below.
+        if job=="inventory" and changes.size()==1 and changes.has("held") and int(answer.get("gap",-1))<0:
+            var old_slot:=int(answer.get("held",-1))
+            answer.held=changes.held
+            board.show_selection(old_slot)
+            sound.play(cue)
+            return
         var previous := answer.duplicate(true)
         var had_focus := get_viewport().gui_get_focus_owner() != null
         answer.merge(changes,true)
@@ -1637,7 +1645,7 @@ func _reconciliation() -> void:
         finish_button.disabled = not answer.get("stub_seen",false) or int(answer.get("entry",-1))<0 or int(answer.get("boundary",-1))<0 or int(answer.get("door",-1))<0
     else:
         title_label.hide()
-        finish_button.disabled = int(answer.get("gap",-1))<0
+        finish_button.disabled = int(answer.get("gap",-1))<0 or int(answer.get("held",-1))>=0
         finish_button.text=_tr("登记","Record")
         finish_button.accessibility_name=_tr("记下缺的牌","Note missing card")
         board.place_docket_controls(area,notice,finish_button)
@@ -1655,7 +1663,13 @@ func _check_work() -> bool:
         "early":notice.text=_tr("重投当天，这条还没生效。","They hadn’t moved here on the redelivery date.")
         "expired":notice.text=_tr("重投前，又改过一次地址。","They’d already moved by the redelivery date.")
         "door":notice.text=_tr("这扇门和登记簿上写的对不上。","That door doesn’t match the register.")
-        "sort":notice.text=_tr("再看看花色和点数。","Check the suit and the number again.")
+        "sort":
+            notice.text=_tr("对照上方的点数。","Check the numbers above.")
+            for index in answer.cards.size():
+                var card:=str(answer.cards[index])
+                if not card.is_empty() and card.begins_with("c") != (index<4):
+                    notice.text=_tr("同一排里混了两种花色。","Two suits in one row.")
+                    break
         "gap":notice.text=_tr("哪一格空着？再数一遍。","Count again. Which space is empty?")
     if not reason.is_empty():return false
     if job=="forward":answer.actions=step.actions.duplicate()

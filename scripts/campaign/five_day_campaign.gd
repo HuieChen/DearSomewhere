@@ -78,7 +78,7 @@ const LETTER_REFERRALS := {
 # concrete next stop she can write down after showing the outside to someone.
 const SORTING_NOTES = preload("res://scripts/campaign/map_mail.gd").SLIPS
 const ROUND_LEADS := {
-    "cici_forward:2": ["新门牌贴好了。上次见她，是在等南星按爪印的时候。","The new address is on. I last saw her while I was waiting for Star South’s paw print.",
+    "cici_forward:2": ["上次她陪南星按爪印，是在哪儿来着？","Where was she when Star South left that paw print?",
         "社区中心的值班台旁边，南星一听见纸袋响就抬头。","Star South’s by the community centre desk."],
     "mayor:1": ["哪儿有「社区值班」的柜台？","Where is the community duty desk?",
         "值班台在社区中心。","The duty desk is at the community centre."],
@@ -2697,7 +2697,18 @@ func _short_task(full:String)->String:
         return host._tr("邮局右间 · 分信格","Post office · Right room")
     if token=="food_application:2" and _needs_food_stash():
         return host._tr("地上的红色薯条盒","Red fry carton on the ground") if at("chess_stall") else host._tr("跟 Siri 去棋摊","Follow Siri to the chess stall")
-    if token=="music_found:0" and at("chess_stall"):return host._tr("拾起地上的贺卡","Pick up the card")
+    if token=="music_found:0":
+        if at("chess_stall"):return host._tr("拾起地上的贺卡","Pick up the card")
+        return host._tr("去树下的棋摊","Chess table\nUnder the tree")
+    if token=="future_self:0":
+        if at("postal_loft"):return host._tr("拆开书桌右侧的信","Open the letter\non the right")
+        if at("post_office") and host.post_office_room_index==1:return host._tr("从书桌旁上楼","Stairs by the desk")
+        return host._tr("邮局右间\n从书桌旁上楼","Post office\nStairs on right")
+    if token=="maya_truth:letter" and not (at("post_office") and host.post_office_room_index==1):
+        return host._tr("邮局右间\n读 Jo 的信","Post office\nRight room\nJo’s letter")
+    if token=="maya_truth:1" and host.view=="bookstore":
+        var seen:Array=journey.work("maya_truth").get("answer",{}).get("seen",[])
+        if seen.is_empty():return host._tr("用放大镜对照两份访谈","Compare copies\nwith the lens")
     if token=="grandmother:1" and _awaiting_pickup():
         return host._tr("拿起 Anne 的绳扣信","Pick up Anne’s envelope")
     if token=="grandmother:2" and at("post_office"):
@@ -2712,7 +2723,7 @@ func _short_task(full:String)->String:
             match exterior.KINDS[token]:
                 "dust":return host._tr("刷净信封地址","Brush the address")
                 "mask":return host._tr("对齐孔纸角标","Align the corner marks")
-                "flap":return host._tr("展开纸角，抚平折痕","Unfold the corner and smooth the crease")
+                "flap":return host._tr("展开纸角，抚平折痕","Smooth the folds")
                 "pieces":return host._tr("按断边拼合信封","Match the torn edges")
         var next:=_resume_inspection(token,work,true)
         if not next.is_empty():return next
@@ -2733,6 +2744,14 @@ func _short_task(full:String)->String:
         "solmere:5":return host._tr("树下找 Arthur","Find Arthur\nby the tree")
         "solmere:6":return host._tr("贴到邮局公开栏","Post office\nNoticeboard")
         "dog_gift:0":return host._tr("社区中心看南星","Community centre\nSee Star South")
+        "dog_gift:4":return host._tr("社区中心\n给 cici 寄件号","Community centre\nTracking ID")
+        "cat_letter:5":return host._tr("海阶居民楼\n敲隔壁豆包家的门","Sea Steps flats\nDoubao lives\nnext door")
+        "food_application:3":return host._tr("餐车\n交清单给咸鱼","Food truck\nList for Xianyu")
+        "theo:1","theo:2":return host._tr("邮局查上周\n北岸来信","Post office\nLast week’s\nNorth Shore mail")
+        "maya_truth:1":return host._tr("书店找 Maya\n对照两份访谈","Bookshop\nCompare copies\nwith Maya")
+        "radio:1","radio:2":return host._tr("邮局柜台\n查西区 B 架 17 号箱","Post office\nWest shelf B\nCrate 17")
+        "music_home:1":return host._tr("邮局柜台\n取音乐贺卡","Post office\nGet musical card")
+        "cover_letter:3":return host._tr("回邮局寄出\n晓六选的那一稿","Post office\nPost Saturday’s\nchosen draft")
         "recipe:0":return host._tr("餐车找咸鱼","Food truck\nMeet Xianyu")
         "recipe:2":return host._tr("餐车试菜","Cook with Xianyu")
         "mayor:3":return host._tr("餐车窗口买骨头","Food truck\nBuy a bone")
