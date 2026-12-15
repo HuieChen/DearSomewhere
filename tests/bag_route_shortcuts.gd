@@ -135,7 +135,11 @@ func run()->void:
     print("BAG_ROUTES checks=",checks," failures=",errors.size())
     if errors.is_empty():
         # Use the game's save and audio shutdown instead of freeing the host mid-mix.
-        host._close_window_after_save()
-        await create_timer(5.0).timeout
+        # Mixer retirement uses elapsed time. A fixed-FPS replay can run well
+        # over five simulated seconds during one second of real playback.
+        var deadline:=Time.get_ticks_msec()+5000
+        root.propagate_notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+        while Time.get_ticks_msec()<deadline:
+            await process_frame
         push_error("Closing the post office did not finish")
     quit(1)
