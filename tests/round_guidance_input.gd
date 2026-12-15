@@ -36,6 +36,32 @@ func switch_room(right:bool)->void:
     verify(host.post_office_room_index==int(right),"physical room switch")
     verify(before==host.campaign.journey.state,"room switch does not advance or record a clue")
 
+func cross_fountain()->void:
+    # A new player scanning across the fountain must still be able to
+    # select the community centre, even while its neighbour's label is up.
+    setup_step("mayor",1)
+    await key(KEY_M)
+    var fountain:=node("Map_statue") as Button
+    var centre:=node("Map_community_center") as Button
+    if not verify(fountain!=null and centre!=null,"street map with civic mail"):return
+    var move:=InputEventMouseMotion.new()
+    move.position=root.get_final_transform()*fountain.get_global_rect().get_center()
+    move.global_position=move.position
+    Input.parse_input_event(move)
+    await settle(.3)
+    var caption:=node("DestinationNameHit") as Button
+    var roof:=centre.get_global_rect().get_center()
+    var area:=caption.get_global_rect()
+    print("CROSSING ",area," centre ",roof," resolves ",fountain.get_parent()._hotspot_at(roof).name)
+    verify(caption.is_visible_in_tree() and fountain.get_parent()._hotspot_at(area.get_center())==fountain,"fountain label is a real target")
+    verify(not area.grow(12).has_point(roof),"leave the community centre clear")
+    verify(fountain.get_parent()._hotspot_at(roof)==centre,"hover crosses from fountain to community centre")
+    await shot("fountain-to-centre")
+    await click_at(roof)
+    await wait_ready()
+    verify(host.campaign.at("community_center"),"community centre receives the first click")
+    await shot("centre-arrival")
+
 func run()->void:
     root.unfocusable=true
     root.size=Vector2i(960,540)
@@ -76,6 +102,7 @@ func run()->void:
     await wait_ready()
     await check_slip("uncollected","取信","mail")
     verify(host._tr("右下角","bottom right") not in host.campaign.map_letter_note(),"no coordinates for an uncollected flyer")
+    await cross_fountain()
     setup_step("food_application",2)
     host.core.state.location="chess_stall"
     host._world("chess_stall")
