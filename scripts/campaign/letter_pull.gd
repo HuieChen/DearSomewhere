@@ -13,6 +13,8 @@ var flap_inside: Polygon2D
 var front: Polygon2D
 var bounds: Rect2
 var down_at: Vector2
+var furthest := 0.0
+var grip_rise := 0.0
 var progress := 0.0
 var fold_position := 0.0
 var opened := false
@@ -204,7 +206,6 @@ func _has_point(point: Vector2) -> bool:
     if not is_instance_valid(sheet):return false
     # The pocket is in front of the insert. Only paper visible above its lip can be picked up.
     if Geometry2D.is_point_in_polygon(front.get_transform().affine_inverse()*point,front.polygon):return false
-    if not is_instance_valid(sheet):return false
     var surface := sheet.get_child(0)
     var on_sheet := sheet.get_transform().affine_inverse()*point
     if surface is Polygon2D and Geometry2D.is_point_in_polygon(on_sheet,surface.polygon):return true
@@ -241,26 +242,32 @@ func _pose(value: float) -> void:
 func _gui_input(event: InputEvent) -> void:
     if finishing:return
     if event.is_action_pressed("ui_accept") and not event.is_echo():
-        _settle(true,opened)
+        if not dragging:_settle(true,opened)
         accept_event()
     elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
         if event.pressed:
             if motion:motion.kill()
             down_at = event.position
+            furthest = 0.0
+            # Regrabbing a returning insert keeps the point under the finger.
+            grip_rise = progress*144.0 if opened else minf(fold_position,1.0)*62.0 + progress*110.0
             dragging = true
             grab_focus()
             if not opened:_pose(maxf(fold_position,.045))
         elif dragging:
             dragging = false
-            var rise: float = down_at.y-event.position.y
-            var tap := down_at.distance_to(event.position)<6
+            # A drag back to the start is a cancellation, never a tap.
+            # A fast swipe can arrive as a down/up pair with no motion.
+            var tap := maxf(furthest,down_at.distance_to(event.position))<6
+            var rise: float = grip_rise + down_at.y-event.position.y
             var take_out: bool = rise>=92 or (opened and tap)
             var lift: bool = take_out or tap or rise>=48
             _settle(lift and not event.canceled,take_out and not event.canceled)
         accept_event()
     elif event is InputEventMouseMotion and dragging:
-        var rise := maxf(down_at.y-event.position.y,0)
-        var value := 1.0+rise/145.0 if opened else minf(rise/62.0,1.0)+maxf(rise-62.0,0)/110.0
+        furthest = maxf(furthest,down_at.distance_to(event.position))
+        var rise := maxf(grip_rise+down_at.y-event.position.y,0)
+        var value := 1.0+rise/144.0 if opened else minf(rise/62.0,1.0)+maxf(rise-62.0,0)/110.0
         _pose(clampf(value,0.0,2.0))
         accept_event()
 

@@ -694,7 +694,9 @@ func _war_reader(pages: Array, seen: Array) -> void:
         object=_mount_pages(pages,"war_sheet",page,Rect2(-8,-168,780,804))
         turn_scan=reading_stack.turn
     else:
-        var tray:=_new_page_leaf()
+        var tray:=LooseSheets.new()
+        tray.name="OriginalLetterScans"
+        UI.place(tray,_new_page_leaf(),Rect2(Vector2.ZERO,area.size))
         var print_size:=Vector2(698,1037)
         var box:=Rect2(READING_WELL.position+Vector2(30,0),Vector2(print_size.x+24,READING_WELL.size.y-54))
         var scans:Array[ScrollContainer]=[]
@@ -737,9 +739,9 @@ func _war_reader(pages: Array, seen: Array) -> void:
             previous.disabled=index==0
             next.disabled=index==6
             count.text="%d / 7"%(index+1)
-        turn_scan=func(direction:int):
-            var next_index:=clampi(facsimile_page+direction,0,6)
-            if next_index==facsimile_page:return
+        tray.configure_scans(scans,facsimile_page,arrange)
+        turn_scan=tray.turn
+        tray.changed.connect(func(next_index:int):
             var prior:=answer.duplicate(true)
             var read_pages:Array=answer.get("seen",[]).duplicate()
             if next_index not in read_pages:read_pages.append(next_index)
@@ -747,14 +749,12 @@ func _war_reader(pages: Array, seen: Array) -> void:
             answer.page=next_index
             if not kept_letter and not _persist():
                 answer=prior
+                _build()
                 return
             page=next_index
             finish_button.disabled=read_pages.size()<pages.size()
             facsimile_page=next_index
-            arrange.call(next_index)
-            sound.play("sheet_turn",-3.0)
-        facsimile_page=clampi(facsimile_page,0,scans.size()-1)
-        arrange.call(facsimile_page)
+            sound.play("sheet_turn",-3.0))
     var lens := Desk.new()
     UI.place(lens,area,Rect2(Vector2.ZERO,area.size))
     lens.configure_reader(english,object)
