@@ -1,7 +1,6 @@
 extends "res://tests/resident_mail_guidance.gd"
 ## Staged checkpoints, then routed key and pointer events with a private save.
 const Stories=preload("res://scripts/campaign/round_replies.gd")
-var taps:Array[String]=[]
 
 func stage(id:String,step:int)->void:
     stage_event(id,step)
@@ -68,8 +67,6 @@ func branches()->void:
     verify("风" in j.current_step().optional_question[0],"no battery clue")
     j.state.events.anonymous.choices["1"]={"heard":true}
     verify("风" not in j.current_step().optional_question[0],"battery clue retained")
-    for value:Variant in [null,"123",[200],[200,400,501,800],[200,false,400],[200,-1,400],[200,NAN,500],[500,951,600]]:
-        verify(Stories.read_phrase({"knocks":value}).is_empty(),"ignore invalid phrase")
     verify(j.catalog==manuscript,"authored lines unchanged")
 
 func unsigned_rounds()->void:
@@ -155,7 +152,7 @@ func last_page()->bool:
         await settle(.12)
     return verify(false,"question reached "+j.token())
 
-func rhythm()->void:
+func quiet_visits()->void:
     var j=host.campaign.journey
     j.new_journey()
     stage("theo",3)
@@ -164,39 +161,14 @@ func rhythm()->void:
     host._shop_room("record_store")
     await wait_ready()
     if not await last_page():return
-    if not await click("TableBeat"):return
+    await shot("birthday")
     await key(KEY_ESCAPE)
     await settle(.6)
-    if not verify(j.load_journey() and j.token()=="theo:3" and not j.work("theo").get("bookmark",{}).has("knocks"),"one tap earns nothing"):return
-    if not await last_page():return
-    taps.clear()
-    await click("TableBeat")
-    var beat=node("TableBeat")
-    if not verify(beat and beat.draft.size()==1,"first downbeat"):return
-    await key(KEY_SPACE)
-    await settle(.27)
-    await key(KEY_ENTER)
-    await click("TableBeat")
-    if not verify(is_instance_valid(beat) and beat.phrase.size()==3 and beat.replying,"four notes via mouse and keyboard"):return
-    var pattern:Array=beat.phrase.duplicate()
-    verify(pattern[1]>pattern[0],"own pauses recorded")
-    await settle(.45)
-    await shot("theo")
-    await settle(4.2)
-    verify(beat.answered and beat.index==4 and j.token()=="theo:3","Theo answers without advancing")
-    print("THEO ",pattern," ",taps)
-    verify(taps.size()==(0 if host.sound.muted else 8),"Theo audio follows settings")
-    verify(host.sound.muted or (taps.count("wood")==4 and taps.count("chess_stone")==4),"both sets of four notes")
-    verify(beat.finger.stream!=null and beat.answer.stream!=null and beat.finger.bus==host.sound.SFX_BUS,"both instrument samples routed")
-    verify(root.gui_get_focus_owner()==node("AdvanceDialogue"),"reading resumes after the last beat")
-    await key(KEY_ESCAPE)
-    await settle(.55)
-    if not verify(j.load_journey() and Stories.read_phrase(j.work("theo").get("bookmark",{}))==pattern,"finished rhythm bookmarked"):return
+    if not verify(j.load_journey() and j.token()=="theo:3","can return to the birthday card"):return
     if not await last_page():return
     await click("AdvanceDialogue")
     await wait_ready()
-    if not verify(j.load_journey() and Stories.read_phrase(j.state.events.theo.choices.get("3",{}))==pattern,"only the signed card travels"):return
-    verify("四下" in j.journal_note("theo",false) and "four beats" in j.journal_note("theo",true),"my rhythm travels into the diary")
+    if not verify(j.load_journey() and j.state.events.theo.choices.get("3",{}).get("heard",false),"card signed without a detour"):return
     stage("performance",0)
     j.state.evidence.recording_promised=true
     host.core.state.minute=1050
@@ -205,36 +177,12 @@ func rhythm()->void:
     host._world("lookout")
     await wait_ready()
     if not await last_page():return
-    beat=node("TableBeat")
-    if not verify(beat and beat.visible and beat.by_rae and beat.phrase==pattern,"Rae recognises this exact rhythm"):return
-    await shot("rae-invite")
-    taps.clear()
-    await click("TableBeat")
-    await settle(.3)
-    await shot("rae")
-    await settle(4.6)
-    verify(beat.answered and beat.index==4 and j.token()=="performance:0","four notes, never auto-advance")
-    print("RAE ",beat.phrase," ",taps)
-    verify(taps.size()==(0 if host.sound.muted else 4),"Rae respects mute")
-    await click("AdvanceDialogue")
-    await wait_ready()
-    verify(j.load_journey() and j.token()=="performance:1" and "四下" in j.journal_note("performance",false),"only a heard reply earns the recollection")
-    stage("performance",0)
-    j.state.events.performance.choices.erase("0")
-    verify("四下" not in j.journal_note("performance",false),"no recollection before listening")
-    if not await last_page():return
-    await click("TableBeat")
-    await key(KEY_ESCAPE)
-    await settle(.55)
-    verify(not j.state.events.performance.choices.has("0"),"leaving while Rae taps is not a receipt")
-    j.state.events.theo.choices["3"].erase("knocks")
-    if not await last_page():return
-    verify(not node("TableBeat").visible,"no recording, no invitation")
+    await shot("lookout")
     await click("AskResident")
     await settle(.45)
     await shot("wind")
     await read_through()
-    verify(j.token()!="performance:0","can always skip playing")
+    verify(j.token()!="performance:0","wind question does not block the recording")
 
 func run()->void:
     en="--english" in OS.get_cmdline_user_args()
@@ -255,17 +203,10 @@ func run()->void:
     host.preferences.path=folder+"prefs.json"
     host.core.new_game()
     host.sound.set_muted("--mute" in OS.get_cmdline_user_args())
-    host.sound.cue_played.connect(func(kind:String,_sample:String):
-        if kind in ["wood","chess_stone"]:
-            var strip=node("TableBeat")
-            if not is_instance_valid(strip):return
-            var player=strip.get_node_or_null(kind)
-            print("KNOCK ",kind," ",_sample," playing=",player!=null and player.playing)
-            if player!=null and player.playing:taps.append(kind))
     branches()
     unsigned_rounds()
     await ask_maya()
-    await rhythm()
+    await quiet_visits()
     host._close()
     await wait_ready()
     await settle(.8)

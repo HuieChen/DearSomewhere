@@ -6,15 +6,6 @@ static func _words(line:Dictionary,zh:String,en:String)->void:
     line.zh=zh
     line.en=en
 
-static func read_phrase(record:Dictionary)->Array[int]:
-    var notes:Array[int]=[]
-    var raw:Variant=record.get("knocks")
-    if not raw is Array or raw.size()!=3:return notes
-    for gap in raw:
-        if not (gap is int or gap is float) or not is_finite(gap) or gap<185 or gap>950:return []
-        notes.append(int(gap))
-    return notes
-
 static func last_stop(choices:Dictionary)->Array:
     # The older format never recorded the order. Give those players a true
     # shared memory without inventing a final stop or assuming they heard a clue.
