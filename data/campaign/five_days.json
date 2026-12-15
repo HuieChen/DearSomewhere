@@ -301,116 +301,39 @@
           "place": "residential",
           "title": "周晓六",
           "speaker": "周晓六",
-          "lines": [
-            "哇，这标题……“恭喜你”！不会是我投的那家回信了吧？",
-            "……\n“专属优惠”？哦……原来是折扣啊。",
-            "这桌子一直晃。正好，拿它垫桌脚。"
-          ],
-          "optional_question": ["等多久了？", "How long have you been waiting?"],
           "turns": [
             {
               "speaker": "周晓六",
-              "round_line": true,
-              "zh": "哇，这标题……“恭喜你”！不会是我投的那家回信了吧？",
-              "en": "“Congratulations!” Wait, is this from the studio I applied to?",
-              "speaker_en": "Saturday"
+              "speaker_en": "Saturday",
+              "source_id": "offer:1/0",
+              "zh": "“恭喜你”……是我投的那家工作室回信了？",
+              "en": "“Congratulations” … Did that studio write back?"
             },
             {
               "speaker": "周晓六",
-              "zh": "我等这个消息等快半个月了，简历石沉大海，作品集改得我头都秃了！谢谢你帮我拿过来，我赶紧看看！",
-              "en": "I've been waiting nearly two weeks! My résumé vanished into the void, and I've revised my portfolio so much I'm going bald. Thanks for bringing it—let me see!",
-              "speaker_en": "Saturday"
+              "speaker_en": "Saturday",
+              "source_id": "offer:1/2",
+              "zh": "……哦。画画软件打折。",
+              "en": "Oh. It’s a discount on drawing software."
             },
             {
               "speaker": "周晓六",
-              "round_line": true,
-              "zh": "……\n“专属优惠”？哦……原来是折扣啊。",
-              "en": "...Exclusive Offer? Oh. Exclusive... discount?",
-              "speaker_en": "Saturday"
-            },
-            {
-              "speaker": "周晓六",
-              "zh": "我的天，等了这么久，等来一张软件订阅优惠券。",
-              "en": "It's not a job offer. It's a discount on a software subscription. Oh my god.",
-              "speaker_en": "Saturday"
-            },
-            {
-              "speaker": "周晓六",
-              "zh": "连我的名字、住址都印得一字不差，这营销也太会唬人了。",
-              "en": "They even got my name and address exactly right. Marketing really knows how to get your hopes up.",
-              "speaker_en": "Saturday"
-            },
-            {
-              "speaker": "Anne",
-              "round_line": true,
-              "zh": "小黄鸭！cici 说起过你这双鞋。",
-              "en": "The little yellow ducks! Cici told me about those shoes.",
-              "recalls_mail": "offer"
-            },
-            {
-              "speaker": "周晓六",
-              "zh": "求职就是这样，路漫漫其修远兮，十个邮件九个广，剩下一封不合适。",
-              "en": "That's job hunting for you. Nine emails out of ten are ads, and the last one's a rejection.",
-              "speaker_en": "Saturday"
-            },
-            {
-              "speaker": "Anne",
-              "zh": "慢慢投，总会等到录用通知的！",
-              "en": "Keep at it. A real offer's bound to land sooner or later!"
-            },
-            {
-              "speaker": "周晓六",
-              "zh": "好了好了，这场空欢喜到此为止。接着打磨作品集！说到底作品集才是硬底气！",
-              "en": "All right, enough excitement for one day. Back to the portfolio! That's what really counts.",
-              "speaker_en": "Saturday"
-            },
-            {
-              "speaker": "Anne",
-              "zh": "加油，你的画那么棒，肯定能遇到赏识你的人！",
-              "en": "You've got this. Your art's wonderful—someone's going to see that."
-            },
-            {
-              "speaker": "周晓六",
-              "asked_line": true,
-              "zh": "快半个月了。",
-              "en": "Nearly two weeks.",
-              "speaker_en": "Saturday"
-            },
-            {
-              "speaker": "周晓六",
-              "zh": "结果是软件广告，资本家太懂求职人的痛点了，专挑我们这种等录用通知的美术狗下手。",
-              "en": "And it's a software ad. They know exactly how to get us art students waiting for an offer.",
-              "speaker_en": "Saturday"
-            },
-            {
-              "speaker": "周晓六",
-              "zh": "不过算了，至少它没骗我钱，就当是一场短暂的美梦。",
-              "en": "Oh well. At least it didn't cost me anything. A nice little dream while it lasted.",
-              "speaker_en": "Saturday"
-            },
-            {
-              "speaker": "Anne",
-              "zh": "就当提前练习拆信啦，下回说不定就是真的。",
-              "en": "Call it a dress rehearsal. The real offer can't be far behind."
-            },
-            {
-              "speaker": "周晓六",
-              "round_line": true,
-              "zh": "这桌子一直晃。正好，拿它垫桌脚。",
-              "en": "This table wobbles. I’ll put it under the short leg.",
-              "speaker_en": "Saturday"
+              "speaker_en": "Saturday",
+              "source_id": "offer:1/14",
+              "zh": "对了，给你看看我刚画的四格漫画。",
+              "en": "Oh, here. I just drew this little comic."
             }
           ],
           "title_en": "Saturday"
         }
       ],
-      "memory": "晓六等的回信还没来。那张打折广告，她拿去垫桌脚了。",
+      "memory": "晓六等的是录用通知，等来一张打折广告。",
       "after": [
         "mayor"
       ],
       "minute": 720,
       "title_en": "Congratulations",
-      "memory_en": "Saturday’s still waiting for a reply. She used the flyer to steady her table."
+      "memory_en": "Saturday was waiting for a job offer. She got a discount instead."
     },
     {
       "id": "portfolio",

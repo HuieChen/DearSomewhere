@@ -664,7 +664,15 @@ func play_one_visit(language:String,quarrel_choice:String,check_map:bool,toured:
             if "--qa-round-saves" in OS.get_cmdline_user_args():
                 var archive:=evidence+"signed-"+token.get_slice(":",0)+".json"
                 verify(DirAccess.copy_absolute(journey.path,archive)==OK,"keep the committed postal checkpoint")
+        if token=="offer:1":
+            verify(node("SaturdayStrip")!=null and node("DeliveryReceipt")==null,"directly to Saturday’s drawing")
+            await shot("saturday-comic")
         await click("DeliveryContinue")
+        if token=="offer:1":verify(host.modal==null,"no second prompt after the comic")
+    if token=="maya_fracture:1":
+        var print_view:=node("KeptPhotoViewer")
+        verify(print_view!=null and print_view.photo_id=="maya_photo" and node("KeptPhoto_maya_photo")!=null,"Maya hands over her single print directly")
+        await shot("maya-print")
     if node("LastPhotoInvitation")!=null:
         await click("LastPhotoOfferContinue");await click("Choice_keep")
     if node("KeptPhotoViewer")!=null:
