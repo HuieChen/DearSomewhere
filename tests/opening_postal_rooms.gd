@@ -36,6 +36,9 @@ func run()->void:
 	var right_paper_min:=1.0
 	var desk_visible_alone:=0.0
 	var framing_errors:=0
+	var hill_cued:=false
+	var ink_join:=false
+	var hill_wipe:=false
 	var caption_on_letter:=false
 	var letter_seconds:=0.0
 	var letter_transform:=Transform2D.IDENTITY
@@ -91,6 +94,13 @@ func run()->void:
 		var pages:Array=film.EN_LINES[-1] if english else film.ZH_LINES[-1]
 		var page:=pages.find(film._copy.text)
 		var seconds:float=film._video.stream_position
+		var attic_alpha:float=film._loft_scene.modulate.a
+		var hill_start:float=film.SOURCE_SHOTS[3].x
+		if attic_alpha>.999 and film._copy.text==scenes[2][-1] and film._video.paused and seconds>=hill_start:
+			hill_cued=true
+		if hill_cued and attic_alpha>.01 and attic_alpha<.99:
+			hill_wipe=hill_wipe or seconds>hill_start and not film._video.paused
+			ink_join=ink_join or (film._copy.text==scenes[3][0] and film._copy.modulate.a>.001)
 		if not film._envelope.visible and not film._closing_title and not film._revealed:
 			var rate:float=film._video.speed_scale
 			if last_rate>=0.0:speed_delta=maxf(speed_delta,absf(last_rate-rate))
@@ -142,7 +152,9 @@ func run()->void:
 			progress[state]+=1
 		var ink:float=film._copy.modulate.a
 		var label:=""
-		if film._envelope.is_visible_in_tree() and film.modulate.a>.98 and film._envelope.modulate.a>.98:
+		if attic_alpha>.36 and attic_alpha<.64:
+			label="loft-exit" if hill_cued else "loft-enter"
+		elif film._envelope.is_visible_in_tree() and film.modulate.a>.98 and film._envelope.modulate.a>.98:
 			var address:=film._envelope.find_child("OutsideAddress",true,false) as Control
 			var collection:=film._envelope.find_child("HoldForCollection",true,false) as Control
 			if is_instance_valid(address) and is_instance_valid(collection) and address.is_visible_in_tree() and collection.is_visible_in_tree():
@@ -166,6 +178,8 @@ func run()->void:
 			var error:=root.get_texture().get_image().save_png(evidence+label+".png")
 			verify(error==OK,"record "+label)
 	lens["continuity"]={"scroll_min":scroll_low,"blank_ink_frames":joined_samples,"max_speed_step":speed_delta}
+	verify(hill_cued and hill_wipe,"hill pre-rolled under the loft, moving through the dissolve")
+	verify(ink_join,"next ink appears as the loft clears")
 	verify(not interrupted and joined_samples>4,"same scroll stays through the shop, street, loft and dusk")
 	verify(speed_delta<.12 and speed_delta>.0001,"picture ramps in and out of the original wipes")
 	lens["framing_errors"]=framing_errors
@@ -200,5 +214,6 @@ func run()->void:
 	var receipt={"readable_seconds":exposure,"line_widths":layout,"camera":lens,"source_motion":moving,"page_order":page_order,"wall_seconds":film_seconds,"source_paused_seconds":held_seconds,"language":"en" if english else "zh","checks":checks,"failures":errors,"frames":observed}
 	FileAccess.open(evidence+"postal-rooms.json",FileAccess.WRITE).store_string(JSON.stringify(receipt,"  "))
 	print("OPENING_POSTAL_ROOMS checks=%d failures=%d"%[checks,errors.size()])
-	quit(1 if errors.size() else 0)
+	if errors.is_empty():root.propagate_notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+	else:quit(1)
 

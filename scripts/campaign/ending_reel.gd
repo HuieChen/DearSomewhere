@@ -402,9 +402,11 @@ func _change(i:int)->void:
         if file not in [LOFT,Closing.NIGHT] and file not in row and (i+1==plan.size() or file not in plan[i+1]):prepared.erase(file)
     index=i
 
+const SALUTATION_DISSOLVE := 1.18
+
 func _pan(item:Control,i:int,t:float)->void:
     var row:Array=plan[i]
-    var end:float=plan[i+1][0]+1.4 if i+1<plan.size() else duration
+    var end:float=plan[i+1][0]+1.4 if i+1<plan.size() else duration+SALUTATION_DISSOLVE
     var start:=float(row[0])-(room_lead if i==0 else 0.0)
     var u:=clampf((t-start)/(end-start),0.0,1.0)
     var frame:TextureRect=item.get_child(0)
@@ -434,7 +436,13 @@ func _pan(item:Control,i:int,t:float)->void:
     var end_zoom:=maxf(float(row[4]),need/width_factor)
     var zoom:=lerpf(start_zoom,end_zoom,u)
     var margin:=minf(start_zoom,end_zoom)*frame.size.x*safe-1600.0
-    var pan:=minf(margin*.96, distance)
+    # Frame both ends first. Clamping a moving focal point on every frame
+    # makes a zoom suddenly change direction when it hits a print border.
+    var pan:=maxf(0.0,minf(margin*.96,distance))
+    var w0:=frame.size.x*start_zoom
+    var w1:=frame.size.x*end_zoom
+    var first:=clampf(800.0-w0*float(row[2]),1600.0-w0*(1.0-trim.y)+pan*.5,-w0*trim.x-pan*.5)
+    var last:=clampf(800.0-w1*float(row[2]),1600.0-w1*(1.0-trim.y)+pan*.5,-w1*trim.x-pan*.5)
     # Follow a point on the page with a small delay, keeping the subtitle still.
     var air:=maxf(0.0,flight.seconds-Flight.CLEAR_DESK) if phase=="lift" else flight.air_seconds
     var lag:=Flight.breeze(maxf(0.0,air-.32))
@@ -442,9 +450,11 @@ func _pan(item:Control,i:int,t:float)->void:
     var extent:=frame.size*zoom
     var left:=1600.0-extent.x*(1.0-trim.y)
     var right:=-extent.x*trim.x
-    var aim:=clampf(800.0-extent.x*float(row[2]),left+pan*.5,right-pan*.5)
-    var x:=aim+pan*(.5-u)-lag.x*.22
-    var y:=(900.0-extent.y)*height_bias-lag.y*.27
+    var x:=lerpf(first+pan*.5,last-pan*.5,u)
+    var y:=(900.0-extent.y)*height_bias
+    # Let the wind settle as the available overscan runs out.
+    x-=lag.x*.22*smoothstep(0.0,34.0,minf(x-left,right-x))
+    y-=lag.y*.27*smoothstep(0.0,52.0,minf(y+extent.y-900.0,-y))
     frame.position=Vector2(clampf(x,left,right),clampf(y,900.0-extent.y,0.0))
     if frame.has_node("Tide"):frame.get_node("Tide").material.set_shader_parameter("weather_time",t)
     if item.has_node("ReadNotebook"):
@@ -678,17 +688,15 @@ func _launch()->void:
     desk.queue_free()
     desk=null
 
-func uncover(_from_dark:bool,_delay:float,span:float)->void:
-    var age:=0.0
-    while age<span:
-        await get_tree().process_frame
-        age+=_dt()
-        cards.modulate.a=1-smoothstep(0,span,age)
-        scenery.modulate.a=cards.modulate.a
-        cover.modulate.a=cards.modulate.a
-    cards.hide()
-    scenery.hide()
-    cover.hide()
+func reveal_walk(seconds:float)->void:
+    if not cover.visible:return
+    # The moving walk is already underneath. Let the writing leave the
+    # paper slightly before the paper disappears into the sunset.
+    cards.modulate.a=1.0-smoothstep(0,.58,seconds)
+    cover.modulate.a=1.0-smoothstep(.08,.88,seconds)
+    if seconds>=.88:
+        cards.hide()
+        cover.hide()
 
 func play(owner_node,letter:Control)->void:
     game=owner_node
@@ -750,11 +758,11 @@ func play(owner_node,letter:Control)->void:
             var dt:=_dt()
             clock+=dt
             flight.advance(dt)
-            if clock<1.18:_image(duration)
+            if clock<SALUTATION_DISSOLVE:_image(duration+clock)
             else:scenery.hide()
             cover.scale=Vector2.ONE*1.105
             cover.position=Vector2(-18.0-13.2*clock,-33.0)
-            cover.modulate.a=smoothstep(0,1.18,clock)
+            cover.modulate.a=smoothstep(0,SALUTATION_DISSOLVE,clock)
             title.modulate.a=smoothstep(1.15,2.07,clock)
             comma.modulate.a=smoothstep(1.56,2.48,clock)
             game.stage.set_meta("score_gain",.84*smoothstep(.5,5.8,clock))

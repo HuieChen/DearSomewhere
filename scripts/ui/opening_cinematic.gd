@@ -50,6 +50,9 @@ const LOFT_LIGHT_LEFT := Color("#e0c9b6")
 const LOFT_LIGHT_RIGHT := Color("#f2ddc6")
 const LOFT_ENTER := .68
 const LOFT_EXIT := .72
+# The old ink clears at the start of a dissolve. The next page comes up
+# just before the picture settles, with its full reading time still ahead.
+const INK_OVERLAP := .22
 const LETTER_DISSOLVE := .76
 const FADE_INK := .22
 const APPEAR_INK := .36
@@ -291,6 +294,7 @@ func _page_budget(pages: Array) -> float:
 
 
 func _run_to_source(seconds: float) -> void:
+	if _skip_requested: return
 	_source_limit = -1.0
 	# Don't accelerate at the join between the two pages at the same desk.
 	# Brake at the end of a wipe before the much slower next reading interval.
@@ -305,7 +309,7 @@ func _run_to_source(seconds: float) -> void:
 
 func _pace_source(until: float, duration: float) -> void:
 	_source_limit = until
-	_shot_rate = clampf((until - _video.stream_position) / maxf(duration, .1), .08, 1.0)
+	_shot_rate = clampf((until - _video.stream_position) / maxf(duration, .1), .04, 1.0)
 	if _envelope.visible:
 		_video.speed_scale = _shot_rate
 	_video.paused = false
@@ -316,7 +320,7 @@ func _show_film_memory(scene: int, pages: Array) -> void:
 	await _run_to_source(shot.x)
 	if _skip_requested:
 		return
-	var duration := _page_budget(pages)
+	var duration := _page_budget(pages) - FADE_INK
 	if scene == WRITING_SCENE:
 		# In both postal shots the letters are on the near edge of the desk.
 		# Lower the parchment while it is invisible, leaving the type at full size.
@@ -325,20 +329,27 @@ func _show_film_memory(scene: int, pages: Array) -> void:
 		_copy.position.y += 40.0
 	var lead := LETTER_DISSOLVE if scene == 0 else (LOFT_EXIT if scene == LOFT_SCENE_INDEX + 1 else 0.0)
 	var tail := FADE_SCROLL if scene == 4 else FADE_INK
-	_pace_source(shot.y, duration + lead + tail)
-	if scene == 0 or scene == LOFT_SCENE_INDEX + 1:
+	if scene == LOFT_SCENE_INDEX - 1 or scene == WRITING_SCENE: tail = 0.0
+	var under_loft := scene == LOFT_SCENE_INDEX + 1
+	var overlap := INK_OVERLAP if under_loft else 0.0
+	_pace_source(shot.y, duration + lead - overlap + tail + (.28 if scene == 4 else 0.0))
+	if scene == 0 or under_loft:
 		var outgoing := _envelope if scene == 0 else _loft_scene
 		_scene_cut = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 		_scene_cut.tween_property(outgoing, "modulate:a", 0.0, lead)
 		_scene_cut.tween_callback(outgoing.hide)
-		await _wait_for_motion(_scene_cut)
+		if under_loft:
+			await _clear_paper(true)
+			await _wait_or_skip(lead - FADE_INK - overlap)
+		else:
+			await _wait_for_motion(_scene_cut)
 	elif scene == 4:
 		await _wait_or_skip(.28)
 	for index in pages.size():
 		if _skip_requested:
 			return
 		await _read_page(pages[index], index == 0)
-	if not _skip_requested and scene != WRITING_SCENE:
+	if not _skip_requested and scene not in [LOFT_SCENE_INDEX - 1, WRITING_SCENE]:
 		# One continuous piece of stationery through the street, the loft
 		# and the hill. Only clear it for the source dip and desk change.
 		await _clear_paper(scene < 4)
@@ -346,7 +357,7 @@ func _show_film_memory(scene: int, pages: Array) -> void:
 
 func _process(delta: float) -> void:
 	if _revealed:return
-	# The film pauses in the loft, but the original recording has its own clock.
+	# The original recording has its own clock, including during the loft insert.
 	if is_instance_valid(_music) and _music.playing and not _revealed:
 		var beat := _music.get_playback_position() + AudioServer.get_time_since_last_mix()
 		var left := _music.stream.get_length() - beat
@@ -362,6 +373,8 @@ func _process(delta: float) -> void:
 	var speed := move_toward(_video.speed_scale, target, RATE_SLEW * minf(delta, .05))
 	if _source_limit >= 0.0 and position_seconds >= _source_limit:
 		_video.paused = true
+		if _loft_scene.modulate.a >= .999:
+			_shot_rate = .12
 	if not is_equal_approx(_video.speed_scale, speed) or (speed == 1.0 and _video.speed_scale != 1.0):
 		_video.speed_scale = speed
 	_update_paper_light(DESK_HOLD_FROM if _desk_hold.visible else position_seconds)
@@ -391,12 +404,14 @@ func _show_loft_interlude(pages: Array) -> void:
 	_loft_scene.show()
 	_loft_blend = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	_loft_blend.tween_property(_loft_scene, "modulate:a", 1.0, LOFT_ENTER)
-	await _wait_for_motion(_loft_blend)
+	# Only run the hidden brush wipe once the opaque loft covers the film.
+	# The same forward-only decoder then holds at the first hill frame.
+	_loft_blend.tween_callback(_pace_source.bind(SOURCE_SHOTS[LOFT_SCENE_INDEX + 1].x, 1.0))
+	await _clear_paper(true)
+	await _wait_or_skip(LOFT_ENTER - FADE_INK - INK_OVERLAP)
 	for index in pages.size():
 		if _skip_requested: return
 		await _read_page(pages[index], index == 0)
-		if _skip_requested:return
-	await _clear_paper(true)
 
 
 func _reading_seconds(copy: String) -> float:

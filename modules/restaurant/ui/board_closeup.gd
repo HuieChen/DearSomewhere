@@ -6,7 +6,8 @@ const Plate = preload("res://modules/restaurant/ui/plating_canvas.gd")
 const Cutting = preload("res://modules/restaurant/domain/cutting_material.gd")
 const Board = "res://modules/restaurant/assets/board_above.png"
 const CENTER := Vector2(793,445)
-const REST := Vector2(1451,461)
+# Scale from the grip so the original pickup point stays under the hand.
+const REST := Vector2(1448.46,597)
 # A single optical scale per board. A mushroom alone can use more room
 # than a full basket, but neighbours keep their relative physical sizes.
 const ZOOM := 4.14
@@ -16,7 +17,7 @@ var _origins := {}
 const EDGE_HEEL := Vector2(79,101)
 const EDGE_TIP := Vector2(178,8)
 const EDGE_CENTRE := (EDGE_HEEL + EDGE_TIP)*.5
-const KNIFE_SCALE := 1.9
+const KNIFE_SCALE := 2.30
 const GRIP := Vector2(37,122)
 const PICKUP_SLOP := 9.0
 const HANDLE := [Vector2(1,141),Vector2(16,149),Vector2(83,102),Vector2(64,85)]
@@ -35,7 +36,7 @@ var _armed := false
 var _picked_up := false
 var _stroke := false
 var _grip_mode := false
-var _anchor := Vector2(91,75)
+var _anchor := GRIP
 var _grip_offset := Vector2.ZERO
 var _pickup_at := Vector2.INF
 var _bounce := 0.0
@@ -106,7 +107,7 @@ func stop_gesture() -> void:
 	_picked_up = false
 	_grip_mode = false
 	_armed = false
-	_anchor = Vector2(91,75)
+	_anchor = GRIP
 	_blade = REST
 	_bounce = 0
 	_angle = -.76

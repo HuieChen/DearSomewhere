@@ -6,16 +6,29 @@ const Plate = preload("res://modules/restaurant/ui/plating_canvas.gd")
 const Pan = preload("res://modules/restaurant/world/pan_geometry.gd")
 const Art = preload("res://modules/restaurant/assets/truck_art.gd")
 const Reactions = preload("res://modules/restaurant/world/cooking_reactions.gd")
-const Turner = preload("res://modules/restaurant/world/spatula_tool.gd")
+const Hand = preload("res://modules/restaurant/ui/turner_in_hand.gd")
+const PUSH_PITCH := 1.20
+const PUSH_ROLL := -.13
+const SCOOP_PITCH := .88
+const SCOOP_ROLL := -.04
+const LIFT_PITCH := 1.25
+const LIFT_ROLL := -.43
+const MIN_PICK_PITCH := .32
+# Screen allowance for the end of the grip at its closest to the eye.
+const GRIP_MARGIN := 65.0
+const HEAT_LABEL := Rect2(1220,783,212,49)
 const CENTER := Vector2(791,436)
 const RIM := 349.0
+# The pointer follows the leading lip. Only the lip clearance is needed,
+# not half the diagonal of the head, which would move the first hit inwards.
+const LIP_RANGE := RIM-44.0
 # Match the diameter of the opening, not the empty margins of the painting.
 const MAGNIFICATION := RIM / Pan.PROJECTED_RADIUS.x
 # Width of the solid head on the authored 270 × 63 turner. The narrow
 # shaft and handle can cross an ingredient without flipping it.
 const HEAD_SIZE := Vector2(80,63)
-const TOOL_SCALE := 53.0 * MAGNIFICATION / HEAD_SIZE.y
-const HEAD_HALF := HEAD_SIZE * (TOOL_SCALE * .5)
+const TOOL_SCALE := Hand.WIDTH
+const HEAD_HALF := HEAD_SIZE * Vector2(Hand.LENGTH,Hand.WIDTH) * .5
 var game: Node
 var english: bool
 var knob: Control
@@ -37,19 +50,15 @@ var _touched := {}
 var _tool: Texture2D
 # Keep a single physical length. The blade lies on the wide fold and the
 # grip points toward the lower left so it stays on the cloth at full size.
-const PARK := Vector2(88,169)
+const PARK := Vector2(127,202)
 const PARK_ANGLE := 1.645
-const REST_SCALE := TOOL_SCALE
 const BACK_AT := Vector2(43,16)
-const PAN_ACTIONS_AT := Vector2(43,591)
+const PAN_ACTIONS_AT := Vector2(164,591)
 const PAN_ACTION_STEP := Vector2(0,67)
-const REST_PITCH := -.36
+const REST_PITCH := 0.0
 const REST_ROLL := 0.0
 const HOVER_HEIGHT := 15.0
 # Lift under a stationary pointer without swinging the long grip sideways.
-const HOVER_YAW := 0.0
-const HOVER_PITCH := .012
-const HOVER_ROLL := .026
 const DRAG_SLOP := 9.0
 var _hovered := false
 var _hover_at := 0.0
@@ -79,15 +88,12 @@ var _path_length := 0.0
 var _painted_head := PARK
 var _lifting := false
 var _tip_for := 0.0
-const PUSH_WRIST := CENTER+Vector2(520,-176)
-const OPEN_WRIST := CENTER+Vector2(475,-110)
-const SCOOP_WRIST := CENTER+Vector2(405,395)
-const CAMERA_ELEVATION := 0.0
-const BLADE_SPLIT := .32
-const BLADE_LIP := Vector2(-.88,.64)*HEAD_SIZE*.5
-var _wrist_pitch := Turner.STIR_PITCH
-var _wrist_roll := Turner.STIR_ROLL
-var _stroke_roll := Turner.STIR_ROLL
+# The cook stands at the bottom, with the right hand on the near side.
+const WRIST := CENTER+Vector2(480,503)
+const BLADE_LIP := Hand.LIP
+var _wrist_pitch := PUSH_PITCH
+var _wrist_roll := PUSH_ROLL
+var _stroke_roll := PUSH_ROLL
 var _scoop_time := 0.0
 var _lift_time := 0.0
 var _last_flip := {}
@@ -124,8 +130,8 @@ func _ready() -> void:
 	knob.position = Vector2(1326,673)-knob.CENTER*knob.scale
 	knob.heat_selected.connect(game._change_heat)
 	add_child(knob)
-	heat_name = game.truck_room.object_caption(self,"",Rect2(1220,783,212,49),28)
-	hint = game.truck_room.object_caption(self,"",Rect2(44,793,298,50),26)
+	heat_name = game.truck_room.object_caption(self,"",HEAT_LABEL,28)
+	hint = game.truck_room.object_caption(self,"",Rect2(150,793,298,50),26)
 	mouse_exited.connect(_set_hover.bind(false))
 	set_process(false)
 
@@ -148,7 +154,7 @@ func enter() -> void:
 		if backdrop == null: return
 	_tool = Art.texture("spatula")
 	# Keep Back consistent with the board. Leave the cloth clear for the
-	# whole tool and group the three cooking actions on the wood below it.
+	# whole tool and group the three cooking actions beside the grip.
 	for i in 3:
 		var action := get_node_or_null(["SeasonFromPan","AddPrep","SwapView"][i]) as Button
 		if action and not is_instance_valid(game.service): action.position = PAN_ACTIONS_AT+PAN_ACTION_STEP*i
@@ -189,7 +195,7 @@ func stop_gesture(released := false) -> void:
 	if _last.is_finite():
 		_return_from = _last if _lifting else _working_pose(_last).origin
 		_return_angle = _carry_angle if _lifting else _turner_angle(_last)
-		_return_pitch = _carry_pitch if _lifting else _wrist_pitch
+		_return_pitch = _carry_pitch if _lifting else _working_pitch(_last)
 		_return_roll = _carry_roll if _lifting else _wrist_roll
 		_return_time = RETURN_SECONDS
 		if released and not _lifting:
@@ -227,9 +233,9 @@ func _finish() -> void:
 	_painted_head = PARK
 	_hover_height = 0.0
 	_hover_start = 0.0
-	_wrist_pitch = Turner.STIR_PITCH
-	_wrist_roll = Turner.STIR_ROLL
-	_stroke_roll = Turner.STIR_ROLL
+	_wrist_pitch = PUSH_PITCH
+	_wrist_roll = PUSH_ROLL
+	_stroke_roll = PUSH_ROLL
 	_scoop_time = 0.0
 	_lift_time = 0.0
 	_last_flip.clear()
@@ -264,7 +270,7 @@ func _process(dt: float) -> void:
 			_return_from = _working_pose(last_contact).origin
 			_unpainted.clear()
 			# The wrist may have rolled during a fast stroke's visible tail.
-			_return_pitch = _wrist_pitch
+			_return_pitch = _working_pitch(last_contact)
 			_return_roll = _wrist_roll
 	else:
 		_return_time = maxf(0,_return_time-dt)
@@ -272,11 +278,11 @@ func _process(dt: float) -> void:
 	var lift := smoothstep(0.0,.19,_lift_time)
 	_scoop_time = maxf(0.0,_scoop_time-dt)
 	var scoop := smoothstep(0.0,.10,_scoop_time)
-	_stroke_roll = move_toward(_stroke_roll,Turner.STIR_ROLL,dt*1.35)
-	var pitch := lerpf(Turner.STIR_PITCH,Turner.SCOOP_PITCH,scoop)
-	var roll := lerpf(_stroke_roll,Turner.SCOOP_ROLL,scoop)
-	_wrist_pitch = move_toward(_wrist_pitch,lerpf(pitch,Turner.LIFT_PITCH,lift),dt*6.5)
-	_wrist_roll = move_toward(_wrist_roll,lerpf(roll,Turner.LIFT_ROLL,lift),dt*10.0)
+	_stroke_roll = move_toward(_stroke_roll,PUSH_ROLL,dt*1.35)
+	var pitch := lerpf(PUSH_PITCH,SCOOP_PITCH,scoop)
+	var roll := lerpf(_stroke_roll,SCOOP_ROLL,scoop)
+	_wrist_pitch = move_toward(_wrist_pitch,lerpf(pitch,LIFT_PITCH,lift),dt*6.5)
+	_wrist_roll = move_toward(_wrist_roll,lerpf(roll,LIFT_ROLL,lift),dt*10.0)
 	_splash = maxf(0.0,_splash-dt*1.7)
 	var heat: String = game.session.heat_level if game.session.heating else "off"
 	knob.sync_heat(heat,w.reactions.pan_c,not _leaving and w.truck_burner.wet_seconds<=0.0)
@@ -404,24 +410,36 @@ func _free_depth(at: Vector2, hull: PackedVector2Array) -> float:
 	return best
 
 func _scoop_direction(at: Vector2) -> Vector2:
-	return (at-SCOOP_WRIST).normalized()
+	return -Vector2.RIGHT.rotated(_turner_angle(at))
 
 func _turner_angle(at: Vector2) -> float:
-	# Cook on the lower edge. Give the wrist a little room to scoop while
-	# keeping the face off the pan and the shaft aimed toward the right hand.
-	var openness := 1.0-smoothstep(absf(Turner.SCOOP_ROLL),absf(Turner.STIR_ROLL),absf(_wrist_roll))
-	var wrist := PUSH_WRIST.lerp(OPEN_WRIST,openness)
-	wrist.y -= 80.0*smoothstep(0.0,.19,_lift_time)
-	var heading := clampf((wrist-at).angle(),-.61,-.10)
-	return heading
+	# From the middle the hand reaches diagonally over the near rim.
+	# Bring the wrist closer to vertical on the burner-control side.
+	var corner := Vector2(HEAT_LABEL.position.x-GRIP_MARGIN-3.0,size.y-GRIP_MARGIN)
+	var low := lerpf(.79,1.31,smoothstep(778.,1045.,at.x))
+	return minf(1.52,maxf((corner-at).angle(),maxf(low,(WRIST-at).angle())))
 
-func _working_pose(contact: Vector2) -> Transform2D:
-	var pose := Turner.turner_projection(_turner_angle(contact),_wrist_pitch,_wrist_roll,CAMERA_ELEVATION,TOOL_SCALE)
-	pose.origin = contact-pose*BLADE_LIP-Vector2(0,22.0*smoothstep(0.0,.19,_lift_time))
-	return pose
+func _working_pitch(contact:Vector2) -> float:
+	# At the near rim draw the wrist upwards towards the eye. Inverting
+	# the perspective projection keeps the end cap in frame without
+	# shortening the shaft or nudging the lip off its contact point.
+	var reach := (size.y-GRIP_MARGIN-contact.y)/sin(_turner_angle(contact))
+	var ray := atan(reach/Hand.FOCAL)
+	var span := (Hand.TIP-BLADE_LIP.x)*Hand.LENGTH
+	var edge_height := absf(sin(_wrist_roll))*cos(_wrist_pitch)*Hand.WIDTH*24.0
+	var min_pitch := ray+acos(clampf(reach*cos(ray)*(1.0-edge_height/Hand.FOCAL)/span,0.0,1.0))
+	return maxf(_wrist_pitch,min_pitch)
+
+func _working_pose(contact: Vector2) -> Hand:
+	var model := Hand.new(_turner_angle(contact),_working_pitch(contact),_wrist_roll,Vector2.ZERO)
+	model.origin = contact-model.face(BLADE_LIP)-Vector2(0,22.0*smoothstep(0.0,.19,_lift_time))
+	return model
+
+func _carry_pose() -> Hand:
+	return Hand.new(_carry_angle,_carry_pitch,_carry_roll,_last)
 
 func _head_point(cursor: Vector2) -> Vector2:
-	return CENTER+(cursor-CENTER).limit_length(RIM-HEAD_HALF.length())
+	return CENTER+(cursor-CENTER).limit_length(LIP_RANGE)
 
 func _blade_sweep(a: Vector2, b: Vector2) -> PackedVector2Array:
 	# Inset the corners to clear the rounded ends and the shoulder at
@@ -431,14 +449,17 @@ func _blade_sweep(a: Vector2, b: Vector2) -> PackedVector2Array:
 	for i in face.size(): face[i] *= HEAD_SIZE*.5
 	var first := _working_pose(a)
 	var last := _working_pose(b)
-	var swept: PackedVector2Array = first*face
-	swept.append_array(last*face)
+	var swept := PackedVector2Array()
+	for corner in face:
+		swept.append(first.face(corner))
+		swept.append(last.face(corner))
 	return Geometry2D.convex_hull(swept)
 
 func _rest_pose(height:float) -> Transform2D:
-	var lift := height/HOVER_HEIGHT
-	var pose := Turner.turner_projection(PARK_ANGLE-HOVER_YAW*lift,REST_PITCH+HOVER_PITCH*lift,REST_ROLL+HOVER_ROLL*lift,CAMERA_ELEVATION,REST_SCALE)
-	pose.origin = PARK-Vector2(0,height)
+	# Flat on the cloth. The hover moves the complete object vertically.
+	var pose := Transform2D(PARK_ANGLE,PARK-Vector2(0,height))
+	pose.x *= Hand.LENGTH
+	pose.y *= Hand.WIDTH
 	return pose
 
 func _rest_grip(p:Vector2, height:float) -> Vector2:
@@ -488,25 +509,35 @@ func _pick_up(p:Vector2) -> void:
 
 func _update_carry() -> void:
 	var lift := smoothstep(0.0,.125,_pick_time)
-	var reach := smoothstep(PARK.x+HEAD_HALF.y+18.0,CENTER.x-RIM+HEAD_HALF.length(),_grip_cursor.x)
+	var reach := smoothstep(PARK.x+HEAD_HALF.y+18.0,CENTER.x-LIP_RANGE,_grip_cursor.x)
 	var t := maxf(lift,reach)
-	var hover := _pick_height/HOVER_HEIGHT
-	var resting := PARK_ANGLE-HOVER_YAW*hover
-	var pitch := lerpf(REST_PITCH+HOVER_PITCH*hover,.34,t)
-	var roll := lerpf(REST_ROLL+HOVER_ROLL*hover,-.18,t)
+	var resting := PARK_ANGLE
+	var grip_distance := (_from_grip.x-Hand.LIP.x)*Hand.LENGTH
+	# A grip at distance d has its flat reach again at pitch 2 atan(d/f).
+	# Correct once for the distance between the blade centre and its lip.
+	var pivot := 2.0*atan(grip_distance/Hand.FOCAL)
+	var reach_at_grip := grip_distance-Hand.LIP.x*Hand.LENGTH*cos(pivot)
+	var take_angle := maxf(MIN_PICK_PITCH,2.0*atan(reach_at_grip/Hand.FOCAL))
+	var pitch := lerpf(REST_PITCH,take_angle,t)
+	var roll := lerpf(REST_ROLL,-.035,t)
 	var contact := _head_point(_grip_cursor)
 	_carry_angle = lerp_angle(resting,_turner_angle(contact),reach)
-	_carry_pitch = lerpf(pitch,_wrist_pitch,reach)
+	_carry_pitch = lerpf(pitch,_working_pitch(contact),reach)
 	_carry_roll = lerpf(roll,_wrist_roll,reach)
 	# Pivot around the lifted blade, not a grip a full handle away. Using
 	# the rotating handle here makes the head travel backwards mid-drag.
-	var grip := Turner.turner_projection(resting,pitch,roll,CAMERA_ELEVATION,TOOL_SCALE)
-	var raised := _grip_cursor-grip*_from_grip
-	# A high grab at the tail can briefly straighten the tool. Leave
-	# clearance for the top button even at the longest projection.
-	var margin := back.position.y+back.size.y+6.0+HEAD_HALF.x+6.0
-	raised.y = maxf(raised.y,lerpf(margin,HEAD_HALF.length()+4.0,reach))
-	raised.x = maxf(raised.x,HEAD_HALF.y+4.0)
+	var grip := Hand.new(resting,pitch,roll,Vector2.ZERO)
+	var flat := _rest_pose(_pick_height)
+	var start := flat*_from_grip
+	var offset := (start-grip.face(_from_grip)-flat.origin).limit_length(28.0)
+	var picked := flat.origin+offset
+	var raised := picked+(_grip_cursor-start)
+	var margin := back.get_rect().end.y+9.0
+	# Include the near blade corners from the actual perspective view.
+	for y:float in [-31.5,31.5]:
+		var lip := grip.face(Vector2(-40,y))
+		raised.y = maxf(raised.y,margin-lip.y)
+		raised.x = maxf(raised.x,7.0-lip.x)
 	_last = raised.lerp(_working_pose(contact).origin,reach)
 
 func _start_direct_drag(p:Vector2) -> void:
@@ -563,7 +594,7 @@ func _gui_input(event: InputEvent) -> void:
 		accept_event()
 
 func _lower_turner(cursor:Vector2) -> void:
-	if cursor.distance_to(CENTER)>RIM-HEAD_HALF.length():
+	if cursor.distance_to(CENTER)>LIP_RANGE:
 		_grip_cursor = cursor
 		_update_carry()
 		return
@@ -571,7 +602,7 @@ func _lower_turner(cursor:Vector2) -> void:
 	# Only the segment after crossing the inner rim can reach food.
 	# _last is the projected center of the lifted blade. Only the lip
 	# follows the pointer, so the previous pointer defines rim entry.
-	var entry := Geometry2D.segment_intersects_circle(_grip_cursor,cursor,CENTER,RIM-HEAD_HALF.length())
+	var entry := Geometry2D.segment_intersects_circle(_grip_cursor,cursor,CENTER,LIP_RANGE)
 	_lifting = false
 	_follow_head(_grip_cursor.lerp(cursor,entry) if entry>=0.0 else _head_point(cursor))
 
@@ -588,11 +619,11 @@ func _sweep(a: Vector2,b: Vector2) -> void:
 		_stroke_interval = maxf(_time-_stroke_at,1.0/240.0) if _stroke_at>=0.0 else 1.0/60.0
 		_stroke_at = _time
 		_stroke_forward = 0.0
-	var scooping := forward>.88 and direction.y<-.30
+	var scooping := forward>.83 and direction.y<-.30
 	_stroke_forward = _stroke_forward+forward*length if scooping else 0.0
 	var speed := _stroke_forward/_stroke_interval
 	var shaft := Vector2.RIGHT.rotated(_turner_angle(a))
-	_stroke_roll = Turner.STIR_ROLL + direction.dot(shaft.orthogonal())*.07
+	_stroke_roll = PUSH_ROLL + direction.dot(shaft.orthogonal())*.07
 	# Keep one bounded physical push per body and tick, but measure the
 	# actual path under each slice. A long flick must not claim the whole
 	# pan as contact or lose all travel beyond its first 68 pixels.
@@ -783,30 +814,25 @@ func _paint_turner(layer: Node2D, below_food: bool) -> void:
 	if _tool == null: return
 	var f := smoothstep(0,RETURN_SECONDS,_return_time)
 	var hover := _hover_height/HOVER_HEIGHT if _return_time<=0 else 0.0
-	var angle := lerp_angle(PARK_ANGLE-HOVER_YAW*hover,_return_angle,f)
+	var angle := lerp_angle(PARK_ANGLE,_return_angle,f)
 	var on_pan := _turner_on_pan()
 	var arc := sin(PI*f)*smoothstep(16.0,270.0,_return_from.distance_to(PARK))
-	var pitch := lerpf(lerpf(REST_PITCH+HOVER_PITCH*hover,_return_pitch,f),Turner.LIFT_PITCH,arc)
-	var roll := lerpf(lerpf(REST_ROLL+HOVER_ROLL*hover,_return_roll,f),Turner.STIR_ROLL,arc)
+	var pitch := lerpf(lerpf(REST_PITCH,_return_pitch,f),LIFT_PITCH,arc)
+	var roll := lerpf(lerpf(REST_ROLL,_return_roll,f),PUSH_ROLL,arc)
 	_painted_head = PARK.lerp(_return_from,f)
 	if _last.is_finite() or _finish_time>0:
 		_painted_head = _last if _last.is_finite() else _finish_point()
 		angle = _carry_angle if _lifting else _turner_angle(_painted_head)
-		pitch = _carry_pitch if _lifting else _wrist_pitch
+		pitch = _carry_pitch if _lifting else _working_pitch(_painted_head)
 		roll = _carry_roll if _lifting else _wrist_roll
 		if on_pan:
 			_painted_head = _working_pose(_painted_head).origin
 	else:
 		_painted_head.y -= arc*45.0+hover*HOVER_HEIGHT
-	var section := Vector2(0.0,1.0)
-	if on_pan: section = Vector2(0.0,BLADE_SPLIT) if below_food else Vector2(BLADE_SPLIT,1.0)
-	var raised := maxf(smoothstep(0.0,.19,_lift_time),maxf(arc,hover*.82))
-	if _lifting: raised = maxf(raised,smoothstep(0.0,.125,_pick_time)*.82)
-	var shadow := Vector2(1,1.5).lerp(Vector2(7,16),raised)
-	var pose := Turner.turner_projection(angle,pitch,roll,CAMERA_ELEVATION,TOOL_SCALE)
-	pose.origin = _painted_head
-	var art_rect := Rect2(-HEAD_SIZE*.5,_tool.get_size())
+	var hand := Hand.new(angle,pitch,roll,_painted_head)
 	if below_food or not on_pan:
-		Turner.paint_metal_shadow(layer,_tool,art_rect,pose,Vector2(pitch,roll),
-			BLADE_LIP if on_pan else Vector2.ZERO,shadow,TOOL_SCALE)
-	Turner.paint_metal(layer,_tool,art_rect,pose,angle,pitch,roll,CAMERA_ELEVATION,TOOL_SCALE,section)
+		var above := maxf(hover*24.0,arc*82.0)
+		if _lifting: above = maxf(above,smoothstep(0.0,.125,_pick_time)*56.0)
+		if on_pan: above = 48.0*smoothstep(0.0,.19,_lift_time)
+		hand.paint_shadow(layer,_tool,above)
+	hand.paint(layer,_tool,below_food or not on_pan,not below_food)

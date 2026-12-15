@@ -254,7 +254,6 @@ static func play(game,outgoing)->void:
 	UI.place(black,stage,Screen)
 	black.modulate.a=0
 	outgoing.move_to_front()
-	await outgoing.uncover(false,0.0,.8)
 	anne.walk_to(Vector2(destination,752))
 	var gain_on_entry:float=stage.get_meta("score_gain",.84)
 	var seconds:=0.0
@@ -269,6 +268,7 @@ static func play(game,outgoing)->void:
 			anne.set_process(not waiting)
 			if waiting:continue
 		seconds+=dt
+		outgoing.reveal_walk(seconds)
 		# Losing window focus cancels ordinary trips. Complete this authored walk on return.
 		if not anne.walking and anne.foot.x<destination-1.0:anne.walk_to(Vector2(destination,752))
 		if stage.get_meta("skip_closing",false) and not skipping:
