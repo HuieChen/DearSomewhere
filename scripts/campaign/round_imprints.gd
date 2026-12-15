@@ -42,7 +42,7 @@ const MEMORY := {
     "blank:1":["是给尘缘的。","For Chenyuan."],
     "anonymous:1":["电池盖掉在缝里了。","A battery cap in the crack."],
     "anonymous:2":["饭在最下面一层。","A meal on the bottom shelf."],
-    "anonymous:3":["她的茶里不放糖。","No sugar in her tea."],
+    "anonymous:3":["我认得那块蓝布。","I recognised the blue cloth."],
     "old_quarrel:1":["那封信，闹闹还记得。","Naonao remembered."],
     "visible:1":["报的是音乐交流。","Music exchange."],
     "solmere:1":["这封信，全镇一起读。","One letter for the whole town."],

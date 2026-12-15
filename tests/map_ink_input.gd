@@ -44,6 +44,8 @@ func run()->void:
             await click("Map_tarot_shop")
             await settle(.28)
             verify(node("RoundImprints").solved.has("anonymous:3"),"postgame answer lands on the correct table")
+            var late:=node("RoundImprints") as Album
+            verify(not ("糖" in late.clue.text or "sugar" in late.clue.text),"a late visit does not invent the optional tea conversation")
             await shot("late-visit")
         host._close()
         await settle(.18)
@@ -95,7 +97,9 @@ func _draw_route()->void:
         if not verify(trail!=null and node("ComparePrints")!=null,"comparison on "+token):return
         var before:Dictionary=j.state.duplicate(true)
         if profile=="keys":
-            trail.compare.grab_focus()
+            if count==0:
+                if not await _tab_to("ComparePrints"):return
+            else:trail.compare.grab_focus()
             await key(KEY_ENTER)
         else:await click("ComparePrints")
         var matches:=0
@@ -116,6 +120,14 @@ func _draw_route()->void:
         else:await click("ComparePrints")
         verify(trail.impressions.is_empty() and not trail.comparing,"put comparison away "+token)
         if count==0:
+            if profile=="tap":
+                if not await _tab_to("ComparePrints"):return
+                await key(KEY_ENTER)
+                verify(trail.comparing,"keyboard can bring the matching marks back")
+                await key(KEY_ENTER)
+                verify(not trail.comparing,"keyboard can hide matching marks again")
+                host.sound.set_muted(true)
+                sounds.clear()
             var home:=trail.lift.get_global_rect().get_center()
             await pointer(home,"down")
             for candidate:String in ["residential","record_store","market"]:
@@ -126,6 +138,9 @@ func _draw_route()->void:
             verify(trail.impressions.size()==2 and trail.impressions.has("market") and trail.impressions.has("residential"),"compare two roofs without a third, even muted")
             verify(host.view=="post_office_room" and j.state==before,"comparison is not a guess")
             await shot("sweep")
+            if profile=="tap":
+                verify("cat" not in sounds and "birds" not in sounds,"the two roof marks appear without audio")
+                host.sound.set_muted(false)
         await click("MapHunch")
         if count==0:
             await _loop(center,Vector2(50,45),PI)
@@ -163,6 +178,20 @@ func _draw_route()->void:
         await settle(.2)
         count+=1
     verify(count==16,"all postal stops")
+
+func _drag_print(book:Album,source:Vector2,center:Vector2)->void:
+    await pointer(source,"down")
+    var motion:=InputEventMouseMotion.new()
+    motion.position=root.get_final_transform()*(source+Vector2(32,3))
+    motion.global_position=motion.position
+    motion.button_mask=MOUSE_BUTTON_MASK_LEFT
+    motion.relative=Vector2(32,3)
+    Input.parse_input_event(motion)
+    await process_frame
+    await process_frame
+    verify(book.dragging,"drag began "+book.picked)
+    await pointer(center,"move")
+    await pointer(center,"up")
 
 func _album()->void:
     # Reconstruct only committed visits for the layout matrix. Do not treat
@@ -220,21 +249,29 @@ func _album()->void:
                 await click("Map_residential")
                 await key(KEY_ESCAPE)
                 verify(book.picked.is_empty() and book.solved.get(token)==target,"Esc after a miss retains the first print")
+                if profile in ["drag","tap"]:
+                    var wrong:=node("Map_residential").get_global_rect().get_center()
+                    await _drag_print(book,source,wrong)
+                    if not verify(book.retrying and not book.dragging and book.picked==token,"miss by drag can retry immediately"):return
+                    await click_at(Vector2(444,610))
+                    if not verify(book.picked.is_empty() and host.view=="post_office_room","tap blank clears a missed stamp"):return
+                    await _drag_print(book,source,wrong)
+                    for down:bool in [true,false]:
+                        var button:=InputEventMouseButton.new()
+                        button.button_index=MOUSE_BUTTON_RIGHT
+                        button.position=root.get_final_transform()*wrong
+                        button.global_position=button.position
+                        button.pressed=down
+                        Input.parse_input_event(button)
+                        await process_frame
+                    if not verify(is_instance_valid(book) and book.picked.is_empty() and book.solved.has(token),"right click returns stamp, keeps the day's ink"):return
+                    await _drag_print(book,source,wrong)
+                    await click_at(center)
+                    if not verify(is_instance_valid(book) and book.picked.is_empty() and not book.retrying and book.solved.get(token)==target,"drag miss followed by single tap"):return
             sounds.clear()
             var mode:int={"tap":2,"keys":1,"drag":0}.get(profile,count%3)
             if mode==0:
-                await pointer(source,"down")
-                var motion:=InputEventMouseMotion.new()
-                motion.position=root.get_final_transform()*(source+Vector2(32,3))
-                motion.global_position=motion.position
-                motion.button_mask=MOUSE_BUTTON_MASK_LEFT
-                motion.relative=Vector2(32,3)
-                Input.parse_input_event(motion)
-                await process_frame
-                await process_frame
-                verify(book.dragging,"drag began "+token)
-                await pointer(center,"move")
-                await pointer(center,"up")
+                await _drag_print(book,source,center)
             elif mode==1:
                 node(handle).grab_focus()
                 await key(KEY_ENTER)
@@ -253,6 +290,9 @@ func _album()->void:
             else:
                 verify("stamp" in sounds and Trail.SOUNDS[target] in sounds,"audible clue then stamp "+token+" "+str(sounds))
             verify(book.clue.get_line_count()<=4 and book.clue.get_minimum_size().y<=116,"answer fits paper "+token)
+            if token=="anonymous:3":
+                var words:="I recognised the blue cloth." if english else "我认得那块蓝布。"
+                verify(words in book.clue.text,"only the shared sight of the cloth in the memory")
             if token in ["mayor:1","anonymous:3","music_home:2"]:await shot("placed-"+handle)
             count+=1
         for previous:String in book.pages[d]:
@@ -266,6 +306,24 @@ func _album()->void:
     host._map()
     await settle(.28)
     verify(node("RoundImprints")!=null and node("RoundImprints").solved.is_empty(),"fresh replay on next map")
+    if profile=="tap":
+        host._close()
+        await settle(.26)
+        host.preferences.values.language="zh" if english else "en"
+        host._map()
+        await settle(.34)
+        var reopened:=node("RoundImprints") as Album
+        if not verify(is_instance_valid(reopened),"reread stamps in the other language"):return
+        for turn in 3:await click("TurnPostmarks")
+        if not verify(reopened.day==3,"find the table in the Wednesday chapter"):return
+        await click("Print_anonymous_3")
+        await click("Map_community_center")
+        await settle(.32)
+        var translated:="我认得那块蓝布。" if english else "I recognised the blue cloth."
+        verify(translated in reopened.clue.text and reopened.clue.get_minimum_size().y<=116,"blue cloth after changing language")
+        verify(j.state==before,"language change and another stamp leave actual visits alone")
+        await shot("blue-cloth-other-language")
+        host.preferences.values.language="en" if english else "zh"
     await click("Map_bookstore")
     await wait_ready()
     verify(host.view=="world" and host.campaign.at("bookstore"),"regular map still travels")
