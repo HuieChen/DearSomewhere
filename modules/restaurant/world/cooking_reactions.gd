@@ -271,10 +271,12 @@ func coat_phase(source: RigidBody2D,food: RigidBody2D,requested: float) -> float
 	_apply(food,ensure_state(food))
 	return moved*1000.0
 
-func stir(body: RigidBody2D, distance: float, lift: bool) -> void:
+func stir(body: RigidBody2D, distance: float, lift: bool, continuous: bool = false) -> void:
 	if world.pan.contains_food(body): world.pan.medium.stir(distance)
 	var state := ensure_state(body)
-	Thermal.stir(state,clampf(distance/160.0,0.05,0.7),lift)
+	# A sampled drag has measurable distance; per-event minimums would
+	# make the same stroke puree food faster on a high polling rate mouse.
+	Thermal.stir(state,clampf(distance/160.0,0.0 if continuous else 0.05,0.7),lift)
 	var coating: Dictionary = body.get_meta("surface_sauce",{})
 	coating.spread=clampf(float(coating.get("spread",0.0))+distance/500.0,0.0,1.0)
 	Sauce.agitate(coating,distance/700.0)
