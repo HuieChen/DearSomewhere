@@ -25,24 +25,23 @@ const ACTING := {
 	"last_letter:0/0":"thoughtful","last_letter:0/1":"hesitant","last_letter:0/2":"warm",
 	"offer:1/6":"thoughtful","offer:1/8":"relieved","offer:1/10":"wry",
 	"c09_0393":"question","c09_0394":"wry","c09_0395":"reserved","c09_0397":"playful",
-	"food_application:2/17":"warm","rae:2/5":"hesitant","rae:2/7":"warm","rae:2/9":"thoughtful",
-	"c24_0077":"question","anonymous:1/5":"surprised","performance:0/2":"warm",
+	"food_application:2/17":"warm","rae:2/4":"thoughtful","performance:0/1":"warm",
 	"xanni:0/1":"question","xanni:0/2":"warm","xanni:0/15":"thoughtful",
 	"xanni:0/9":"question","xanni:0/10":"wry","xanni:0/4":"warm",
 	"mayor:1/0":"reserved","mayor:1/4":"playful","mayor:1/8":"wry",
 	"returned_mayor:1/0":"thoughtful","food_application:3/0":"warm",
-	"theo:0/0":"wry","theo:3/0":"reserved","c10_0153":"warm","theo:3/6":"playful",
+	"theo:0/0":"wry","theo:3/0":"reserved","theo:3/2":"warm",
 	"recipe:0/0":"hopeful","recipe:3/0":"relieved","tarot_damage:2/0":"reserved",
 	"tarot_damage:2/3":"playful","blank:2/1":"thoughtful","c17_0522":"warm",
 	"maya_fracture:1/0":"question","maya_fracture:1/1":"reserved","maya_fracture:1/4":"warm",
 	"maya_truth:0/0":"thoughtful","maya_private:0/0":"hesitant","c16_0456":"playful",
-	"anonymous:2/0":"question","anonymous:3/0":"reserved","anonymous:3/2":"surprised",
+	"anonymous:2/0":"question","anonymous:3/0":"reserved",
 	"cici_forward:2/0":"surprised","cici_forward:2/2":"warm","old_quarrel:7/0":"warm",
 	"solmere:1/0":"question","c23_0818":"thoughtful","solmere:1/4":"warm",
 	"solmere:2/0":"warm","solmere:3/0":"question","solmere:4/0":"warm",
 	"dog_gift:0/0":"hopeful","dog_gift:4/0":"warm","music_home:0/0":"question",
 	"music_home:0/2":"playful","c13_0196":"question","c13_0201":"thoughtful",
-	"c24_0048":"question","rae:2/6":"warm","rae:2/8":"surprised","c24_0080":"warm"
+	"c24_0048":"question","c24_0076":"warm"
 }
 # Eye aperture, brow lift, smile curvature, asymmetry.
 const POSE := {

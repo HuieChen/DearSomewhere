@@ -2,16 +2,16 @@ extends RefCounted
 ## Presentation only. Never change the catalogue or infer a mood from translated text.
 ## Offsets are local to the authored step. Keep cross-mail leads on the delivery path.
 const ROUTES={
-    "xanni:0":[[1,2,15,16,17,18],[9,10,11,12,4,19]],
-    "war_letter:2":[[2,3,14,17,21],[7,8,9,10,11,26,27]],
-    "radio:3":[[0,8,10],[11,12,13,14,2,3,4,5,6,7]],
+    "xanni:0":[[1,2,15,16,17,18],[10,11,12]],
+    "war_letter:2":[[2,3,14,17,21],[7,8,9,26,27]],
+    "radio:3":[[0,8],[7]],
 }
 # Local sound sources only. Leave the private exchange and Rae's recording alone.
 const BEATS={
     "offer:1/0":["hopeful",""],
     "offer:1/2":["disappointed",""],
     "offer:1/14":["wry","paper_slide.wav"],
-    "returned_mayor:1/2":["question","puppy_bark_cc0.wav"],
+    "returned_mayor:1/1":["question","puppy_bark_cc0.wav"],
     "c09_0392":["surprised",""],
     "c09_0398":["playful",""],
     "c13_0181":["thoughtful",""],

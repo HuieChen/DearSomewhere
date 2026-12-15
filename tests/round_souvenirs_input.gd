@@ -72,7 +72,7 @@ func run()->void:
                 host._shop_room(stop)
             else:host._world(stop)
             await wait_ready()
-            verify(campaign._round_conversation(who).size()==3,"short local news "+id)
+            verify(campaign._round_conversation(who).size()==1,"single response "+id)
             verify(campaign.resident_present(who),"resident present "+id)
             if not verify(campaign.intercept_actor(who,true) and node("ReadDialogue")!=null,"start local conversation "+id):break
             await settle(.4)

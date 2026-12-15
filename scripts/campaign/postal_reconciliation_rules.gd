@@ -80,4 +80,10 @@ static func initial(job: String, saved: Dictionary, step: Dictionary) -> Diction
             result.cards = FILED.duplicate() if saved.get("choice","") == "box" else INITIAL.duplicate()
             result.gap = 1 if saved.get("choice","") == "box" else -1
             result.held = -1
+        else:
+            # Older checkpoints could have both a lifted card and a marked
+            # vacancy. Preserve every card and resume the unfinished move.
+            var held:=int(result.get("held",-1))
+            if held>=0 and held<result.cards.size() and not str(result.cards[held]).is_empty():
+                result.gap = -1
     return result

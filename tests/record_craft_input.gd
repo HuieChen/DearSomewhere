@@ -41,6 +41,23 @@ func shortcut(code:Key):
         root.push_input(event,true)
         await process_frame
     await wait()
+func write_title(field:LineEdit,value:String):
+    await click(field.get_global_rect().get_center())
+    # Deliver key events. insert_text_at_caret neither replaces a selection nor
+    # notifies text_changed observers, unlike user input.
+    await shortcut(KEY_A)
+    for character:String in value:
+        var event:=InputEventKey.new()
+        event.pressed=true
+        event.unicode=character.unicode_at(0)
+        event.keycode=KEY_SPACE if character==" " else KEY_UNKNOWN
+        root.push_input(event,true)
+        var release:=event.duplicate()
+        release.pressed=false
+        root.push_input(release,true)
+    await process_frame
+    await wait(.1)
+
 func shot(name:String):
     await RenderingServer.frame_post_draw
     root.get_texture().get_image().save_png(out+"/"+name+".png")
@@ -124,12 +141,28 @@ func run():
     await studio.begin_press()
     var p=studio.press
     verify(is_instance_valid(p) and not studio.mixer.visible,"the same mixed audio moves to the workbench")
-    p.title_input.text="海风来信" if locale=="zh" else "Letters in the sea breeze"
-    p.artist_input.text="Anne"
+    verify(p.title_input.text.is_empty() and p.title_input.has_focus(),"new record opens with a blank focused name")
+    await shot("03-empty-name")
+    await click(p.next_button.get_global_rect().get_center())
+    verify(p.step==0 and p.missing_title and p.title_input.has_focus(),"blank title focuses the writer instead of inventing a name")
+    await write_title(p.title_input," 　\u200b ")
+    await click(p.next_button.get_global_rect().get_center())
+    verify(p.step==0 and p.title_input.text.is_empty() and studio.library.list_records().is_empty(),"spaces and invisible characters cannot name a record")
+    var chosen:="潮声停在三点" if locale=="zh" else "Between  Two Tides"
+    var renamed:="风停以后" if locale=="zh" else "After the Wind"
+    await write_title(p.title_input,"  "+chosen+"  ")
+    await write_title(p.artist_input,"Anne")
+    verify(not p.missing_title and p.get_meta("album_record").title==chosen,"centre label carries the player's literal title")
     await shot("03-title-card")
     await click(p.next_button.get_global_rect().get_center())
     verify(p.step==1,"naming hands over to cover framing")
     var picker=p.picker
+    verify(picker.title_line.text==chosen and p.title_input.text==chosen,"player title reaches the sleeve")
+    await write_title(picker.title_line," ")
+    await click(p.next_button.get_global_rect().get_center())
+    verify(p.step==1 and p.missing_title and picker.title_line.has_focus(),"blank proof cannot be printed")
+    if p.step!=1:quit(1);return
+    await write_title(picker.title_line,chosen)
     verify(picker.choices.get_child(0).size.x>=252 and picker.choices.get_child(1).size.x>=252,"both cover sources have readable click targets")
     await click(picker.choices.get_child(1).get_global_rect().get_center())
     verify(is_instance_valid(studio.drawer) and studio.drawer.find_child("CoverPhoto_0",true,false)==null,"an empty album offers a return path without bogus photos")
@@ -242,6 +275,7 @@ func run():
     await click(p.replay.get_global_rect().get_center())
     verify(not studio.player.playing,"stop the master without leaving the enlarged result")
     var records=studio.library.list_records()
+    verify(records.size()==1 and records[0].title==chosen and records[0].spine_title==chosen,"shelf and spine use the player title")
     if not records.is_empty():
         verify(AudioStreamWAV.load_from_file(records[0].final_audio_path)!=null and FileAccess.file_exists(records[0].cover_path),"saved record includes actual audio and jacket art")
     await p.advance();verify(studio.press==null and studio.mixer.visible,"return restores the unchanged sound desk")
@@ -263,6 +297,29 @@ func run():
     await click(change.get_global_rect().get_center())
     var revision=studio.press
     verify(revision.step==1 and revision.source_art_id==20000001 and revision.picker.whole_art,"shelf opens the stored print in the cover editor")
+    await write_title(revision.picker.title_line,"  "+renamed+"  ")
+    await shot("06-rename-proof")
+    await click(revision.next_button.get_global_rect().get_center())
+    await wait(.35)
+    var disk=preload("res://scripts/town_sound/network/LocalRecordLibrary.gd").new()
+    disk.root_path=studio.library.root_path
+    var persisted=disk.list_records()
+    verify(persisted.size()==1 and persisted[0].record_id==records[0].record_id and persisted[0].title==renamed and persisted[0].spine_title==renamed,"renamed record survives a fresh library read")
+    verify(disk.money()==money and FileAccess.get_sha256(persisted[0].final_audio_path)==master_hash,"renaming preserves payment and master")
+    var front:=Image.load_from_file(records[0].cover_path)
+    var after:=Image.load_from_file(persisted[0].cover_path)
+    verify(front.get_region(Rect2i(0,0,512,418)).get_data()==after.get_region(Rect2i(0,0,512,418)).get_data() and FileAccess.get_sha256(persisted[0].cover_path)!=cover_hash,"rename reprints lettering but preserves the artwork")
+    verify(studio.drawer.find_child("SleeveTitle",true,false).text==renamed,"player-selected title appears on shelf")
+    await shot("06-renamed")
+    await click(studio.drawer.find_child("ReviseSleeve",true,false).get_global_rect().get_center())
+    revision=studio.press
+    verify(revision.picker.title_line.text==renamed,"renamed jacket can be edited again")
+    await write_title(revision.picker.title_line,"discard")
+    studio.step_back()
+    await wait(.25)
+    verify(disk.list_records()[0].title==renamed,"cancel discards an uncommitted rename")
+    await click(studio.drawer.find_child("ReviseSleeve",true,false).get_global_rect().get_center())
+    revision=studio.press
     await click(revision.picker.framing.get_global_rect().get_center())
     await click(revision.next_button.get_global_rect().get_center())
     await wait(.4)
@@ -280,6 +337,7 @@ func run():
     verify(reload.size()==1 and reload[0].record_id==records[0].record_id and studio.library.money()==money,"new jacket does not issue another payment or record")
     verify(reload[0].cover_source=="photo" and reload[0].source_photo_id==file and FileAccess.get_sha256(reload[0].cover_path)!=cover_hash,"new photograph persists in the library")
     verify(FileAccess.get_sha256(reload[0].final_audio_path)==master_hash,"replacing a sleeve leaves the audio byte-identical")
+    verify(reload[0].title==renamed and reload[0].spine_title==renamed,"switching from museum print to photo does not overwrite the name")
     await shot("07-replaced")
     studio.close_drawer()
     FileAccess.open(out+"/result.json",FileAccess.WRITE).store_string(JSON.stringify({"checks":checks,"errors":errors,"language":locale},"  "))

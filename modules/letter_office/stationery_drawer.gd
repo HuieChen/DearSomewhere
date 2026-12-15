@@ -31,8 +31,10 @@ func _ready()->void:
 	tray.draw.connect(_paint_tray)
 	office.label(tray,office.t("信封","Envelopes"),Rect2(74,149,200,32),20,Color("f3ddaf"))
 	office.label(tray,office.t("信纸","Paper"),Rect2(425,149,128,32),20,Color("f3ddaf"))
-	var close:Button=office.button(tray,"×",Rect2(536,7,42,34),office.close_modal,true)
+	var close:Button=office.button(tray,"×",Rect2(551,6,36,34),office.close_modal,true)
 	close.name="CloseStationery"
+	close.text=""
+	Desk.Art.label(close,"close")
 	close.accessibility_name=office.t("合上抽屉","Close the drawer")
 	add_item("cream",office.t("暖白信封","Cream envelope"))
 	add_item("kraft",office.t("牛皮信封","Kraft envelope"))
@@ -59,20 +61,10 @@ func take(kind:String)->void:
 	shut.tween_callback(func():office.take_supply.call_deferred(kind))
 
 static func paint_envelope(canvas:CanvasItem,r:Rect2,kind:String)->void:
-	var kraft:=kind=="kraft"
-	var left:=r.position
-	var right:=Vector2(r.end.x,left.y)
-	var tip:=left+r.size*Vector2(.5,.60)
-	var bottom_left:=Vector2(left.x,r.end.y)
-	canvas.draw_rect(Rect2(left+Vector2(1.5,3),r.size),Color(.26,.17,.09,.23))
-	canvas.draw_rect(r,Color("c7a278") if kraft else Color("dedbcf"))
-	canvas.draw_colored_polygon(PackedVector2Array([bottom_left,left+r.size*Vector2(.5,.37),r.end]),Color("e1c298") if kraft else Color("edeadd"))
-	canvas.draw_colored_polygon(PackedVector2Array([left,right,tip]),Color("d9b586") if kraft else Color("e8e5d8"))
-	canvas.draw_texture_rect(preload("res://scripts/ui/paper_fibre.gd").MASK,r,false,Color(1,1,1,.45))
-	canvas.draw_polyline(PackedVector2Array([left,tip,right]),Color("a7784d") if kraft else Color("bdac90"),maxf(1,r.size.x*.005),true)
+	Desk.Art.place(canvas,"kraft" if kind=="kraft" else "cream",r,3.0)
 
 func _paint_tray()->void:
-	var wood := Desk.Bitmap.texture(Desk.ART+"supply_drawer.webp")
+	var wood := Desk.Art.get_art("drawer")
 	tray.draw_texture_rect(wood,Rect2(Vector2.ZERO,APERTURE.size),false)
 	for kind:String in SUPPLIES:
 		var bounds:Rect2=SUPPLIES[kind]

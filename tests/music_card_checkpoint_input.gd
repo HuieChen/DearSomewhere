@@ -94,6 +94,7 @@ func run() -> void:
         await report("CAMPAIGN_VISIT day=%d " % day)
         return
     journey.state.events.xanni.done=true
+    journey.state.briefings={"1":true}
     journey.state.selected="music_found"
     host.core.state.location="chess_stall"
     host._world("chess_stall")
@@ -105,10 +106,12 @@ func run() -> void:
     host.walker.foot.x=anchor+610
     await settle(.45)
     var far_gain:float=host.campaign.street_music_gain
+    verify(not host.campaign.interact_here(true),"hearing alone never starts a walk or reveals the card")
     verify(far_gain>0.0 and host.campaign.music.playing,"audible kaiju cue at a distance")
     verify(is_equal_approx(host.campaign.music.volume_db,linear_to_db(far_gain)+2.0),"street cue is two decibels louder without changing rolloff")
     host.walker.foot.x=anchor+196
     await settle(.55)
+    verify(host.campaign._short_task(host.campaign._task_summary())==host._tr("拾起地上的贺卡","Pick up the card"),"the slip and E agree at the edge of the chess stop")
     verify(host.campaign.street_music_gain>far_gain*2.0,"the sound grows with proximity")
     verify(not host.campaign.interact_here(),"cannot pick up the card from out of reach")
     host.campaign._show_next_step(journey.current_step())
@@ -190,7 +193,12 @@ func run() -> void:
     street.request_close()
     await settle()
     verify(is_instance_valid(node("DroppedMusicCard")) and node("DroppedMusicCard").is_visible_in_tree(),"cancel restores the card on the street")
+    host.walker.foot.x=anchor-245
+    await settle(.15)
     await key(KEY_E)
+    var approach_limit:=Time.get_ticks_msec()+5000
+    while not is_instance_valid(host.modal) and Time.get_ticks_msec()<approach_limit:await process_frame
+    verify(absf(host.walker.foot.x-anchor)<host.campaign.CARD_PICKUP_DISTANCE,"E walks into reach before the restored card opens")
     street=host.modal
     if not verify(is_instance_valid(street) and node("MusicCardFold")!=null,"E picks up the restored card"):
         quit(1)
@@ -265,6 +273,7 @@ func run() -> void:
         verify(host.modal.name=="CampaignSatchel","day %d returns to the bag"%day)
     host._close()
     journey.state.day=5
+    journey.state.briefings["5"]=true
     journey.state.events.dog_gift.done=true
     journey.state.selected="music_home"
     var event:Dictionary=journey.event("music_home")

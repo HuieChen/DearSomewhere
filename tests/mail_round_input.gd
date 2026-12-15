@@ -335,18 +335,36 @@ func run()->void:
     verify(j.state.events.offer.done,"addressee confirms the sealed item")
     verify(reply.size()==3 and ("comic" if english else "四格漫画") in reply.back(),"two quick reactions and one invitation")
     verify(not j.delivery_record("offer:1").is_empty() and node("DeliveryReceipt")==null,"saved receipt without a second prompt")
-    var strip:=node("SaturdayStrip") as TextureRect
+    var strip:=node("SaturdayStrip") as Control
     var sign:=node("TruckWildlifeSign") as TextureRect
     if not verify(strip!=null and sign!=null,"one strip with the street sign"):quit(1);return
     var rect:=strip.get_global_rect()
-    verify(rect.get_center().distance_to(Vector2(800,450))<1 and strip.texture.get_size()==Vector2(1536,1024),"whole strip centred")
+    verify(rect.get_center().distance_to(Vector2(800,450))<1 and strip.size==Vector2(1536,1024),"whole strip centred")
+    verify(strip.get_child_count()==4 and strip.get_node("Approach/Siri").texture==preload("res://scripts/campaign/music_card_ink.gd").raccoon(),"four panels begin with the original music card")
+    for actor in ["Siri","Gull"]:
+        var before:=strip.get_node("Approach/"+actor) as TextureRect
+        var after:=strip.get_node("Fries/"+actor) as TextureRect
+        verify(before.texture==after.texture and before.modulate==Color.WHITE and after.modulate==Color.WHITE,actor+" keeps the same drawing and colours")
+    verify(strip.get_node("Fries/Carton").texture==strip.get_node("MissingFries/Carton").texture and strip.get_node("MissingFries/Question").text=="?","the same fries carton is empty when the chef looks")
+    verify(sign.texture==preload("res://scripts/rebuild/authored_bitmap.gd").textures[preload("res://scripts/rebuild/street_texture_cache.gd").SIGN],"original street sign")
+    for panel in strip.get_children():
+        var pointer:=InputEventMouseMotion.new()
+        pointer.position=root.get_final_transform()*panel.get_global_rect().get_center()
+        pointer.global_position=pointer.position
+        Input.parse_input_event(pointer)
+        await process_frame
+        await process_frame
+        verify(root.gui_get_hovered_control()==node("DeliveryContinue"),"one click target across "+str(panel.name))
     verify(Rect2(rect.get_center(),rect.size*.5).encloses(sign.get_global_rect()),"sign confined to last panel")
     verify(not rect.intersects(node("CloseSaturdayComic").get_global_rect()),"close tab outside the ink")
+    var print_bird:WeakRef=weakref(strip.get_node("Fries/Gull").texture)
+    var print_truck:WeakRef=weakref(strip.get_node("Approach/Truck").texture.atlas)
     if not evidence.is_empty():await shot("saturday-comic")
     if root.size.x<=960:await key(KEY_ESCAPE)
     else:await click("CloseSaturdayComic")
     await settle(.32)
     verify(host.modal==null and host.view=="world" and j.load_journey() and j.state.events.offer.done,"back to street, no replay on reload")
+    verify(not is_instance_valid(strip) and not is_instance_valid(sign) and print_bird.get_ref()==null and print_truck.get_ref()==null,"closing releases the comic and its local atlas regions")
     j.state.day=2;j.state.selected="";j.state.minute=540
     host._post_office_room(0)
     await settle()

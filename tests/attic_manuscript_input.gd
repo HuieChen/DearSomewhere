@@ -4,6 +4,8 @@ const Desk=preload("res://scripts/campaign/daily_mail_desk.gd")
 
 func run()->void:
     var en:="--qa-language=en" in OS.get_cmdline_user_args()
+    for arg:String in OS.get_cmdline_user_args():
+        if arg.begins_with("--qa-out="):evidence=arg.trim_prefix("--qa-out=").trim_suffix("/")+"/"
     root.unfocusable=true
     root.size=Vector2i(960,540) if en else Vector2i(1440,810)
     root.content_scale_size=Vector2i(1600,900)
@@ -36,6 +38,11 @@ func run()->void:
         await wait_ready()
     await click("AtticSelfLetters")
     verify(node("DrawOutLetter")!=null and node("KeptLetterDocument")==null,"pick up sealed envelope")
+    await settle(.25)
+    var cover=node("DrawOutLetter")
+    verify(cover.face.is_visible_in_tree() and not cover.sheet.is_visible_in_tree(),
+        "automatic focus preserves the closed wax seal and keeps the letter private")
+    await shot("attic-wax-before-opening")
     await key(KEY_ESCAPE)
     verify(j.token()=="future_self:0","closing without reading grants no progress")
     await click("AtticSelfLetters")
