@@ -18,8 +18,10 @@ var lift:=0.0:
 	set(value):lift=value;queue_redraw()
 var _motion:Tween
 var _hover:=false
+var _held:=false
 func _ready()->void:
 	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	set_process(false)
 	flat=true
 	mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 	for state in ["normal","hover","pressed","focus","disabled"]:add_theme_stylebox_override(state,StyleBoxEmpty.new())
@@ -27,8 +29,11 @@ func _ready()->void:
 	mouse_exited.connect(func():_hover=false;_settle())
 	focus_entered.connect(_settle)
 	focus_exited.connect(_settle)
-	button_down.connect(func():_animate(0.91,2.0,0.07))
-	button_up.connect(_settle)
+	button_down.connect(_press)
+	button_up.connect(_release)
+	visibility_changed.connect(func():
+		if not is_visible_in_tree():_reset())
+	get_window().focus_exited.connect(_reset)
 	resized.connect(queue_redraw)
 	if texture_normal:
 		_icon=TextureRect.new()
@@ -36,6 +41,27 @@ func _ready()->void:
 		_icon.texture=texture_normal
 		_icon.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 		add_child(_icon)
+func _reset()->void:
+	if _motion and _motion.is_valid():_motion.kill()
+	_held=false
+	_hover=false
+	shade=1.0
+	lift=0.0
+	set_process(false)
+func _press()->void:
+	if disabled or not is_visible_in_tree():return
+	_held=true
+	set_process(true)
+	shade=.94
+	lift=1.0
+	_animate(.91,2.0,.055)
+func _release()->void:
+	if not _held:return
+	_held=false
+	set_process(false)
+	_settle()
+func _process(_delta:float)->void:
+	if disabled:_reset()
 func _animate(amount:float,y:float,duration:float=0.14)->void:
 	if disabled:return
 	if _motion and _motion.is_valid():_motion.kill()
@@ -43,12 +69,13 @@ func _animate(amount:float,y:float,duration:float=0.14)->void:
 	_motion.tween_property(self,"shade",amount,duration)
 	_motion.tween_property(self,"lift",y,duration)
 func _settle()->void:
-	if button_pressed:
-		_animate(.91,2.0,.07)
-		return
-	var active:=_hover or has_focus()
-	_animate(1.04 if active else 1.0,-2.0 if active else 0.0,.17)
-func keyboard_press()->void:_animate(0.91,2.0,0.07)
+	if disabled or not is_visible_in_tree():_reset();return
+	if _held:return
+	var active:=_hover or has_focus(true)
+	_animate(1.04 if active else 1.0,-2.0 if active else 0.0,.12)
+func keyboard_press()->void:
+	_press()
+	if _held:_motion.chain().tween_callback(_release)
 func _draw()->void:
 	draw_set_transform(size*.5+Vector2(0,lift))
 	var base:=-size*.5

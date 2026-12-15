@@ -8,6 +8,7 @@ const CutStyle=preload("res://extensions/collage_letter/scripts/v3/cutout_style.
 const Picture=preload("res://extensions/collage_letter/scripts/v3/folio_picture.gd")
 const TEXT_SLOTS:=8
 const PICTURE_SLOTS:=6
+const SHORE=preload("res://modules/letter_office/studio/assets/open_pack/photos/lookout_approach.webp")
 var inline_folio:=false
 var paper_background:Node2D
 var data:Dictionary={}
@@ -28,6 +29,12 @@ func _ready()->void:
  paper_background.draw.connect(func():Paper.sheet(paper_background,Rect2(Vector2.ZERO,size),int(data.get("style",1)),false))
 
 func remaining_paper(rect:Rect2)->void:
+ if inline_folio:
+  # The photographed leaf sits inside the spine and is narrower than
+  # the rectangular Control. Leave the original edge visible on every page.
+  rect=rect.intersection(Rect2(61,18,465,467))
+  if rect.has_area():draw_texture_rect_region(paper_face.get_texture(),rect,rect,Color(1,1,1,.32))
+  return
  draw_texture_rect_region(paper_face.get_texture(),rect,rect)
 
 var scissors=false
@@ -50,9 +57,17 @@ static func last_page(entry:Dictionary)->int:
  return maxi(0,ceili(float(entry.get("cuts",[]).size())/capacity(entry))-1)
 
 func region_rect(index:int) -> Rect2:
- var local=index%slots_per_page
- if slots_per_page==TEXT_SLOTS:return Rect2(27+(local%2)*254,98+(local/2)*85,244,74)
- if inline_folio:return Rect2(27+(local%2)*254,104+(local/2)*112,244,96)
+ var local:int=index%slots_per_page
+ if _book_page():
+  if _short_lines():
+   # Three narrow words on either side of a longer pair. The inside
+   # margin follows the stitched spine of open_folio.webp.
+   if local in [3,4]:return Rect2(85+(local-3)*210,248,192,82)
+   var col:int=local if local<3 else local-5
+   return Rect2(65+col*150,155 if local<3 else 340,138,82)
+  return Rect2(62+(local%2)*227,126+(local/2)*78,218,72)
+ if slots_per_page==TEXT_SLOTS:return Rect2(63+(local%2)*226,106+(local/2)*84,220,74)
+ if inline_folio:return Rect2(63+(local%2)*226,112+(local/2)*111,220,96)
  return Rect2(30+(local%2)*254,198+(local/2)*86,241,62)
 func visible_indices() -> Array:
  var first:int=page*slots_per_page
@@ -94,8 +109,66 @@ func browse_next(direction:int)->void:
  if start<0 and direction<0:start=0
  _browse(slots[posmod(start+direction,slots.size())])
 func path(index:int) -> Array:
- var r=region_rect(index)
+ var r:=_paper_rect(index).grow(3) if _book_page() else region_rect(index)
  return [r.position,Vector2(r.end.x,r.position.y),r.end,Vector2(r.position.x,r.end.y),r.position]
+
+func _book_page()->bool:
+ return inline_folio and slots_per_page==TEXT_SLOTS and data.get("cuts",[]).size()>=8 and data.cuts[0].get("book_print",false)
+
+func _short_lines()->bool:
+ return Text.locale=="zh" and data.id in ["hometown","rush_days","common","neighbor","thanks","coast"]
+
+func _word_size(index:int,face:Font,word:String)->int:
+ var limit:=region_rect(index).size.x-28
+ var point:int=[32,29,31,32,30,29,32,30][index%8]
+ while point>13 and face.get_string_size(word,HORIZONTAL_ALIGNMENT_LEFT,-1,point).x>limit:point-=1
+ return point
+
+func _paper_rect(index:int)->Rect2:
+ var slot:=region_rect(index)
+ var clip:Dictionary=data.cuts[index]
+ var word:=Text.show(str(clip.word))
+ var face:=CutStyle.font_for(clip)
+ var point:=_word_size(index,face,word)
+ var span:=face.get_string_size(word,HORIZONTAL_ALIGNMENT_LEFT,-1,point).x
+ var width:=minf(slot.size.x-12,maxf(56,span+[28,20,22,28,18,25,25,22][index%8]))
+ var height:float=[51,45,48,50,43,46,52,47][index%8]
+ var dx:float=[2,-9,1,13,-17,8,1,-5][index%8]
+ var dy:float=[2,-5,4,0,5,4,-2,2][index%8]
+ var room:float=(slot.size.x-width)*.5-6
+ return Rect2(slot.get_center()+Vector2(clampf(dx,-room,room),dy)-Vector2(width,height)*.5,Vector2(width,height))
+
+func _hit(index:int,at:Vector2)->bool:
+ if _book_page():return _paper_rect(index).grow(6).has_point(at)
+ return region_rect(index).has_point(at)
+
+func _reader_title(title:String)->void:
+ var cn:=Text.locale=="zh"
+ var face:Font=CutStyle.BRUSH if cn else CutStyle.PEN
+ var point:=40
+ if data.has("source_url"):title=title.get_slice(" · ",0)
+ while point>22 and face.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,point).x>347:point-=1
+ draw_string(face,Vector2(68,56),title,HORIZONTAL_ALIGNMENT_LEFT,347,point,Color("39372d"))
+ var note:=description().replace("\n","  ")
+ var note_size:=18
+ var end:=70+face.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,point).x
+ var beside:=end+CutStyle.READER.get_string_size(note,HORIZONTAL_ALIGNMENT_LEFT,-1,note_size).x<407
+ var note_pos:=Vector2(end+16,54) if beside else Vector2(70,80)
+ while note_size>13 and CutStyle.READER.get_string_size(note,HORIZONTAL_ALIGNMENT_LEFT,-1,note_size).x>421:note_size-=1
+ draw_string(CutStyle.READER,note_pos,note,HORIZONTAL_ALIGNMENT_LEFT,421,note_size,Color("77583f"))
+ draw_string(FONT,Vector2(420,51),str(page+1)+" / "+str(page_count()),HORIZONTAL_ALIGNMENT_RIGHT,79,18,Color("84674f"))
+ if data.has("source_url"):
+  var top:=76 if beside else 89
+  var height:=58 if _short_lines() else 113-top
+  var source:=Rect2(0,0,SHORE.get_width(),SHORE.get_height()*.80)
+  var shown:=Rect2(66,top,434,height)
+  var crop_width:=minf(source.size.x,source.size.y*shown.size.aspect())
+  source.position.x=source.size.x-crop_width
+  source.size.x=crop_width
+  source.size.y=crop_width/shown.size.aspect()
+  draw_texture_rect_region(SHORE,shown,source,Color(1,.96,.84,.84))
+ else:
+  draw_line(Vector2(68,96),Vector2(501,96),Color("966b4366"),1,true)
 
 func _caption_lines(note:String,point:int)->PackedStringArray:
  var fields:=note.split("\n",false)
@@ -113,11 +186,13 @@ func _caption_lines(note:String,point:int)->PackedStringArray:
 
 func _folio_heading(title:String)->void:
  if data.has("source_url"):title=title.get_slice(" · ",0)
- var point:=27
- while point>18 and FONT.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,point).x>415:point-=1
- draw_string(FONT,Vector2(35,39),title,HORIZONTAL_ALIGNMENT_LEFT,415,point,Color("544537"))
+ var heading:Font=CutStyle.BRUSH if Text.locale=="zh" else CutStyle.PEN
+ var point:=34
+ var space:=344 if page_count()>1 else 430
+ while point>18 and heading.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,point).x>space:point-=1
+ draw_string(heading,Vector2(68,47),title,HORIZONTAL_ALIGNMENT_LEFT,space,point,Color("39372d"))
  if page_count()>1:
-  draw_string(FONT,Vector2(432,39),str(page+1)+" / "+str(page_count()),HORIZONTAL_ALIGNMENT_RIGHT,84,18,Color("756858"))
+  draw_string(FONT,Vector2(420,47),str(page+1)+" / "+str(page_count()),HORIZONTAL_ALIGNMENT_RIGHT,79,18,Color("84674f"))
  var source:=description()
  var note:="  ·  ".join(source.split("\n",false))
  var small:=19
@@ -125,16 +200,20 @@ func _folio_heading(title:String)->void:
  if source.contains("\n") and FONT.get_string_size(note,HORIZONTAL_ALIGNMENT_LEFT,-1,small).x>416:
   var lines:=_caption_lines(source,small)
   for i in lines.size():
-   draw_string(FONT,Vector2(33,61+20*i),lines[i],HORIZONTAL_ALIGNMENT_LEFT,416,small,Color("6c513e"))
+   draw_string(FONT,Vector2(68,67+20*i),lines[i],HORIZONTAL_ALIGNMENT_LEFT,416,small,Color("6c513e"))
  elif FONT.get_string_size(note,HORIZONTAL_ALIGNMENT_LEFT,-1,small).x>416:
-  draw_multiline_string(FONT,Vector2(33,61),note,HORIZONTAL_ALIGNMENT_LEFT,416,small,TextServer.BREAK_MANDATORY|TextServer.BREAK_WORD_BOUND,Color("6c513e"),2)
- else:draw_string(FONT,Vector2(33,70),note,HORIZONTAL_ALIGNMENT_LEFT,416,small,Color("6c513e"))
- draw_line(Vector2(33,89),Vector2(519,89),Color("95745077"),1.0,true)
+  draw_multiline_string(FONT,Vector2(68,67),note,HORIZONTAL_ALIGNMENT_LEFT,416,small,TextServer.BREAK_MANDATORY|TextServer.BREAK_WORD_BOUND,Color("6c513e"),2)
+ else:draw_string(FONT,Vector2(68,77),note,HORIZONTAL_ALIGNMENT_LEFT,416,small,Color("6c513e"))
+ draw_line(Vector2(68,96),Vector2(501,96),Color("966b4366"),1,true)
 
 func _draw() -> void:
  # Paint only the remaining strips: cut-outs really reveal the desk below.
  # Draw a perforated sheet as strips around each cut, leaving genuine holes.
  if not paper_face:return
+ if not _book_page():_remaining_sheet()
+ _draw_clippings()
+
+func _remaining_sheet()->void:
  var row_rect:=region_rect(0)
  remaining_paper(Rect2(0,0,size.x,row_rect.position.y))
  var rows:=slots_per_page/2
@@ -149,8 +228,11 @@ func _draw() -> void:
    if not removed.has(idx):remaining_paper(region_rect(idx))
   var bottom:=region_rect((row+1)*2).position.y if row+1<rows else size.y
   remaining_paper(Rect2(0,left.end.y,size.x,bottom-left.end.y))
+
+func _draw_clippings()->void:
  var title:=str(data.get("title_en",data.title)) if Text.locale=="en" else Text.show(str(data.title))
- if inline_folio:_folio_heading(title)
+ if _book_page():_reader_title(title)
+ elif inline_folio:_folio_heading(title)
  else:
   draw_string(FONT,Vector2(33,44),title,HORIZONTAL_ALIGNMENT_LEFT,size.x-66,24,Color("455c56"))
   draw_multiline_string(FONT,Vector2(34,76),description(),HORIZONTAL_ALIGNMENT_LEFT,size.x-70,18,3,Color("6a6657"),2)
@@ -160,8 +242,13 @@ func _draw() -> void:
  for i in visible_indices():
   var r=region_rect(i)
   var selected:bool=browsing==i or (active==i and tracing)
-  if selected:draw_rect(r,Color("bf8a4320"))
+  if selected and not _book_page():draw_rect(r,Color("bf8a4320"))
   if removed.has(i):
+   if _book_page():
+    var trace:=_paper_rect(i)
+    draw_rect(trace,Color("a27e5010"))
+    draw_line(trace.position,trace.position+Vector2(trace.size.x,0),Color("9c744639"),1,true)
+    continue
    draw_rect(Rect2(r.position,Vector2(r.size.x,4)),Color("49291335"))
    draw_rect(Rect2(r.position+Vector2(0,4),Vector2(3,r.size.y-4)),Color("49291320"))
    continue
@@ -180,15 +267,22 @@ func _draw() -> void:
    var fs=32 if inline_folio else 27
    while fs>13 and face.get_string_size(word,HORIZONTAL_ALIGNMENT_LEFT,-1,fs).x>r.size.x-28:fs-=1
    var stock:=r.grow(-6)
-   if inline_folio:
+   if _book_page():
+    fs=_word_size(i,face,word)
+    stock=_paper_rect(i)
+    r=Rect2(stock.get_center()-r.size*.5,r.size)
+    var turn:float=[-.061,.038,-.012,-.025,.06,.021,-.047,-.018][i%8]
+    var up:=Vector2(0,-3 if selected and not tracing else 0)
+    draw_set_transform(up+stock.get_center()-stock.get_center().rotated(turn),turn)
+   elif inline_folio:
     var angle:float=[-.033,.013,.005,-.017,-.014,.026,.02,-.006][i%8]
-    var width:=clampf(face.get_string_size(word,HORIZONTAL_ALIGNMENT_LEFT,-1,fs).x+48,100,228)
+    var width:=clampf(face.get_string_size(word,HORIZONTAL_ALIGNMENT_LEFT,-1,fs).x+36,92,r.size.x-12)
     var height:float=[54,50,53,56][i%4]
     var shift:float=[-6,7,5,-8,4,1,-2,5][i%8]
     var offset:=Vector2(shift,-3 if selected and not tracing else 0)
     stock=Rect2(r.get_center()-Vector2(width,height)*.5,Vector2(width,height))
     draw_set_transform(offset+r.get_center()-r.get_center().rotated(angle),angle)
-   CutStyle.paint(self,stock,appearance)
+   CutStyle.paint(self,stock,appearance,6.0 if selected and not tracing and _book_page() else 0.0)
    draw_string(face,r.position+Vector2(14,(r.size.y-face.get_height(fs))*.5+face.get_ascent(fs)),word,HORIZONTAL_ALIGNMENT_CENTER,r.size.x-28,fs,CutStyle.ink(appearance))
    draw_set_transform(Vector2.ZERO)
   if scissors and (selected or not inline_folio):
@@ -218,16 +312,16 @@ func _gui_input(e:InputEvent) -> void:
  if (inline_folio or data.has("notes")) and not tracing and (e is InputEventMouseMotion or e is InputEventMouseButton):
   var slot:=-1
   for i:int in visible_indices():
-   if region_rect(i).has_point(e.position):
+   if _hit(i,e.position):
     slot=i
     break
   _browse(slot)
  if e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_LEFT:
   if e.pressed:
    for i in visible_indices():
-    if not removed.has(i) and e.position.distance_to(path(i)[0])<26:
+    if not removed.has(i) and e.position.distance_to(path(i)[0])<(14 if _book_page() else 26):
      active=i;node_index=0;tracing=true;blade=path(i)[0];sounded=blade;sound.emit("TOOL_PICK");queue_redraw();accept_event();return
-    elif not removed.has(i) and region_rect(i).has_point(e.position):
+    elif not removed.has(i) and _hit(i,e.position):
      take_region(i);accept_event();return
   else:tracing=false;active=-1;queue_redraw()
  elif e is InputEventMouseMotion and tracing and active>=0:

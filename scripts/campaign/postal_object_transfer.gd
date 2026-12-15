@@ -22,6 +22,10 @@ class Source extends Button:
         return self
 
     func _notification(what:int)->void:
+        if what==NOTIFICATION_WM_WINDOW_FOCUS_OUT and in_transit and is_inside_tree():
+            var viewport:=get_viewport()
+            if viewport.gui_is_dragging() and viewport.gui_get_drag_data()==self:
+                viewport.gui_cancel_drag()
         # Viewport broadcasts DRAG_END even to other mail left on this counter.
         if what==NOTIFICATION_DRAG_END and in_transit:
             in_transit=false
