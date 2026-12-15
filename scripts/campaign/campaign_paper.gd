@@ -56,6 +56,7 @@ var pieces:Dictionary={}
 var packing_guide: PackingGuide
 # A closed parcel keeps its saved contents, never a previous visit's undo stack.
 var packing_history: Array[Dictionary] = []
+var gift_trials:Dictionary={}
 var grid_origin:=Vector2(380,95)
 var cell_size:=70.0
 
@@ -1814,11 +1815,14 @@ func _packing()->void:
     finish_button.visible=not finish_button.disabled
     _packing_note()
     if expected_token=="dog_gift:2":
-        pack_hint.text=_tr("用球抵住相框，绳结挡住球。骨头别碰玻璃。","Ball against frame, rope against ball. Keep the bone off the glass.")
+        var frame_in:=int(answer.positions.get("frame",[-1])[0])>=0
+        finish_button.visible=frame_in
+        finish_button.disabled=not frame_in
+        finish_button.text=_tr("试晃一下","Test the packing")
+        pack_hint.text=_tr("装好礼物，别让相框磕着。","Pack the gifts. Keep the glass safe.")
+        if frame_in:
+            pack_hint.text=_tr("相框稳了吗？","Is the frame secure?") if packed==step.items.size() else _tr("先晃晃看，哪里没垫稳？","Give it a shake. What’s loose?")
         pack_hint.add_theme_font_size_override("font_size",20 if controller.host.preferences.values.language=="en" else 23)
-        if not finish_button.disabled:
-            finish_button.text=_tr("试晃一下","Test the packing")
-            pack_hint.text=_tr("相框稳了吗？","Is the frame secure?")
     elif not finish_button.disabled:_packed_mark(pack_hint)
 
 func _application_hint()->String:
@@ -1836,21 +1840,48 @@ func _packed_mark(pack_hint:Label)->void:
         var at:=Vector2((pack_hint.size.x+width)*.5+14,pack_hint.size.y*.5)
         pack_hint.draw_polyline(PackedVector2Array([at,at+Vector2(6,6),at+Vector2(18,-8)]),Color("386955"),3.5,true))
 
+# Only move the loose piece, up to the first wall, lining or adjacent gift.
+# Work from resting positions so a quick second shake never drifts.
+func _gift_travel(id:String) -> Vector2:
+    var piece:Control=pieces[id]
+    var box:=Rect2(grid_origin,Vector2(step.columns,step.rows)*cell_size)
+    var rest:=Rect2(piece.get_meta("resting_position"),piece.size)
+    var free:=Vector2.ZERO
+    var stops:Array[Rect2]=[]
+    for insert:Rect2i in State.packing_inserts(step):
+        stops.append(Rect2(grid_origin+Vector2(insert.position)*cell_size,Vector2(insert.size)*cell_size))
+    for other:String in pieces:
+        if other==id or int(answer.positions.get(other,[-1])[0])<0:continue
+        stops.append(Rect2(pieces[other].get_meta("resting_position"),pieces[other].size))
+    for direction:Vector2 in [Vector2.RIGHT,Vector2.LEFT,Vector2.DOWN,Vector2.UP]:
+        for travel in range(24,0,-2):
+            if travel<=free.length():break
+            var candidate:=Rect2(rest.position+direction*travel,rest.size)
+            if box.encloses(candidate) and not stops.any(func(r:Rect2):return r.intersects(candidate)):
+                free=direction*travel
+                break
+    return free
+
 func _shake_gift_box() -> bool:
-    var issue := State.gift_test(step,answer.get("positions",{}))
-    if issue.is_empty():return true
+    if not drag_item.is_empty():return false
+    var issue := State.gift_support(step,answer.positions)
+    if issue.is_empty():
+        if State.gift_test(step,answer.positions).is_empty():return true
+        notice.text=_tr("相框稳了。把剩下的也装上吧。","Frame’s snug. Pack the rest.")
+        _packing_note()
+        sound.play("snap",-5.0)
+        return false
+    gift_trials[issue]=gift_trials.get(issue,0)+1
     match issue:
         "scrape":
             notice.text=_tr("骨头碰到玻璃了。","The bone touches the glass.")
         "slide":
-            notice.text=_tr("相框在滑，用球抵住。","The frame slides. Brace it with the ball.")
+            notice.text=_tr("相框在滑。","The frame slides.") if gift_trials[issue]==1 else _tr("相框在滑，用球抵住。","The frame slides. Brace it with the ball.")
         "roll":
-            notice.text=_tr("球会滚，用绳结挡住。","The ball rolls. Wedge it with the rope.")
+            notice.text=_tr("球会滚。","The ball rolls.") if gift_trials[issue]==1 else _tr("球会滚，用绳结挡住。","The ball rolls. Wedge it with the rope.")
         "pivot":
-            notice.text=_tr("相框还在转，贴紧箱壁。","The frame turns. Rest another edge against the box.")
+            notice.text=_tr("相框还在转，贴紧箱壁。","The frame turns. Rest it against the box.")
         _:
-            notice.text=_tr("还没装完。","Keep packing.")
-            _packing_note()
             return false
     _packing_note()
     var piece:Button=pieces["toy" if issue=="roll" else "frame"]
@@ -1862,19 +1893,26 @@ func _shake_gift_box() -> bool:
     piece.set_meta("packing_motion",motion)
     piece.position = home
     piece.rotation = 0.0
-    if issue in ["pivot","roll"]:
-        piece.pivot_offset = piece.size * .5
-        var angle:=.25 if issue=="roll" else .027
-        motion.tween_property(piece, "rotation", angle, .10)
-        motion.tween_property(piece, "rotation", -angle*.5, .10)
+    piece.pivot_offset = piece.size * .5
+    if issue=="pivot":
+        motion.tween_property(piece, "rotation", .027, .10)
+        motion.tween_property(piece, "rotation", -.013, .10)
         motion.tween_property(piece, "rotation", 0.0, .14)
     else:
-        var toward: Vector2 = pieces["bone" if issue=="scrape" else "toy"].get_meta("resting_position")
-        var nudge:=home.direction_to(toward)*4.0
-        var limit:=grid_origin+Vector2(step.columns,step.rows)*cell_size-piece.size
-        motion.tween_property(piece, "position", (home+nudge).clamp(grid_origin,limit), .09)
-        motion.tween_property(piece, "position", (home-nudge*.4).clamp(grid_origin,limit), .10)
-        motion.tween_property(piece, "position", home, .14)
+        var drift:=_gift_travel("toy" if issue=="roll" else "frame")
+        if issue=="scrape":
+            var bone:=Rect2(pieces.bone.get_meta("resting_position"),pieces.bone.size)
+            var frame:=Rect2(home,piece.size)
+            # Close the actual six-pixel gap on the shared edge only.
+            if frame.end.x<=bone.position.x:drift=Vector2.RIGHT*6
+            elif bone.end.x<=frame.position.x:drift=Vector2.LEFT*6
+            elif frame.end.y<=bone.position.y:drift=Vector2.DOWN*6
+            else:drift=Vector2.UP*6
+        motion.tween_property(piece,"position",home+drift,.14)
+        var angle:=drift.length()/(piece.size.x*.5)*signf(drift.x+drift.y)
+        if issue=="roll":motion.parallel().tween_property(piece,"rotation",angle,.14)
+        motion.tween_property(piece,"position",home,.21)
+        if issue=="roll":motion.parallel().tween_property(piece,"rotation",0.0,.21)
     sound.play("letter_wood" if issue == "scrape" else "paper")
     return false
 
@@ -1885,6 +1923,10 @@ func _steady_gift_box() -> void:
     var box := area.get_node("PackingBox") as Control
     var objects: Array[Control] = [box]
     for piece: Control in pieces.values():
+        var movement:Tween=piece.get_meta("packing_motion") if piece.has_meta("packing_motion") else null
+        if movement and movement.is_running():movement.kill()
+        piece.position=piece.get_meta("resting_position")
+        piece.rotation=0.0
         objects.append(piece)
     var tween := create_tween().set_parallel().set_trans(Tween.TRANS_SINE)
     for object: Control in objects:
@@ -1899,6 +1941,19 @@ func _steady_gift_box() -> void:
         tween.tween_property(object, "position", object.position, .095)
     sound.play("letter_wood", -2.0)
     await tween.finished
+
+# A bone and a rope can trade places in a full carton. Only exchange
+# equal footprints already in the box, never a partial overlap or a turn.
+func _swap_partner(item:Dictionary,pos:Array) -> String:
+    if event_id!="dog_gift" or not (moving_piece or keyboard_packing):return ""
+    var old:Array=answer.positions.get(item.id,[-1,-1,false])
+    if int(old[0])<0 or old[2]!=pos[2]:return ""
+    var destination:=State.packing_rect(item,pos)
+    for other:Dictionary in step.items:
+        if other.id==item.id:continue
+        var placed:Array=answer.positions.get(other.id,[-1,-1,false])
+        if int(placed[0])>=0 and destination==State.packing_rect(other,placed):return other.id
+    return ""
 
 func _preview_placement(cell: Vector2i) -> void:
     if selected_item.is_empty():return
@@ -1916,6 +1971,8 @@ func _preview_placement(cell: Vector2i) -> void:
     var previous:Array = answer.positions.get(selected_item,[-1,-1,false])
     var attempt := [cell.x,cell.y,previous[2]]
     var footprint := State.packing_rect(selected,attempt)
+    var partner:=_swap_partner(selected,attempt)
+    if not partner.is_empty():occupied.erase(footprint)
     # Mark the lip that catches the piece. The guide stays inside the box,
     # even when most of the piece is outside it over the tools or buttons.
     var inside := board.intersection(footprint)
@@ -1931,7 +1988,9 @@ func _preview_placement(cell: Vector2i) -> void:
             if over_x or over_y or occupied.any(func(rect:Rect2i):return rect.has_point(tile)):
                 packing_guide.blocked.append(Rect2(Vector2(x,y)*cell_size,Vector2.ONE*cell_size))
     var error := State.packing_error(step,selected,attempt,answer.positions)
-    packing_guide.get_parent().accessibility_description = _localized(selected,"label") + " · " + (_tr("放得下","Fits here") if error.is_empty() else controller.localized_error(error))
+    var result:String=_tr("放得下","Fits here") if error.is_empty() else controller.localized_error(error)
+    if not partner.is_empty():result=_tr("交换位置","Swap places")
+    packing_guide.get_parent().accessibility_description = _localized(selected,"label") + " · " + result
     packing_guide.queue_redraw()
 
 func _piece_art(piece: Control, id: String, dimensions: Vector2) -> void:
@@ -2209,8 +2268,10 @@ func _input(input: InputEvent) -> void:
             return
         drag_item = ""
         piece.z_index = 2
-        if moving_piece:
+        if moving_piece or input.position.distance_to(packing_drag_start)>5.0:
+            moving_piece=true
             var local: Vector2 = area.get_global_transform_with_canvas().affine_inverse() * input.position
+            piece.position=local-drag_origin
             if Rect2(-68, 53, 438, 378).has_point(local):
                 var previous: Array = answer.positions.get(selected_item, [-1, -1, false])
                 _set_piece([-1, -1, previous[2]], true)
@@ -2230,14 +2291,18 @@ func _set_piece(pos: Array, on_tray := false) -> void:
     if locked:return
     for item: Dictionary in step.items:
         if item.id != selected_item:continue
+        var partner:="" if on_tray else _swap_partner(item,pos)
         var error := State.packing_error(step, item, pos, answer.positions)
-        if on_tray:
+        if on_tray or not partner.is_empty():
             error = ""
         var carried := moving_piece
         var released_at: Vector2 = pieces[selected_item].position
         moving_piece = false
         if error.is_empty():
             var previous: Dictionary = answer.positions.duplicate(true)
+            if not partner.is_empty():
+                var old_slot:Array=previous[selected_item]
+                answer.positions[partner]=[old_slot[0],old_slot[1],previous[partner][2]]
             answer.positions[selected_item] = pos
             notice.text = ""
             if _persist():
@@ -2246,7 +2311,9 @@ func _set_piece(pos: Array, on_tray := false) -> void:
                 if int(old[0])!=int(pos[0]) or int(old[1])!=int(pos[1]) or bool(old[2])!=bool(pos[2]):
                     _remember_packing(previous)
                     sound.play("letter_wood" if selected_item=="frame" else "snap")
-            else:answer.positions = previous
+            else:
+                answer.positions = previous
+                partner=""
         else:
             var piece:Control=pieces[selected_item]
             var attempted:Vector2=piece.position if not piece.position.is_equal_approx(piece.get_meta("resting_position")) else grid_origin+Vector2(pos[0],pos[1])*cell_size
@@ -2266,6 +2333,13 @@ func _set_piece(pos: Array, on_tray := false) -> void:
             return_motion.tween_property(returned,"position",rest,.16)
             return
         _build()
+        if not partner.is_empty():
+            var other:Control=pieces[partner]
+            var rest:Vector2=other.position
+            var returning:=other.create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+            other.set_meta("packing_motion",returning)
+            other.position+=(grid_origin+Vector2(pos[0],pos[1])*cell_size-rest).limit_length(16)
+            returning.tween_property(other,"position",rest,.15)
         if carried and pieces.has(selected_item):
             var seated: Control = pieces[selected_item]
             var destination := seated.position
