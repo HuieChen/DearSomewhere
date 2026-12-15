@@ -74,6 +74,7 @@ const _KITCHEN_MATERIALS := [
 const STREET_SCENE_SCRIPT := "res://scripts/rebuild/coastal_road.gd"
 var _street_scene_script:Script
 var _street_loading := false
+var _passage_backdrop:=""
 const TRUCK_IMPL := "res://modules/restaurant/restaurant.gd"
 const TRUCK_SCRIPT := "res://scripts/campaign/food_truck_cooking.gd"
 var _truck_script:GDScript
@@ -168,9 +169,12 @@ func _ready() -> void:
 	add_child(preload("res://scripts/ui/modal_focus.gd").new())
 	add_child(preload("res://scripts/ui/background_frame_budget.gd").new())
 
+var _warming_arrival:=false
+
 func _warm_arrival_art()->void:
 	preload("res://scripts/campaign/campaign_art.gd").prepare_first_letter()
 	preload("res://scripts/campaign/task_slip.gd").prepare_clipped()
+	_warming_arrival=true
 	await AuthoredQuickbar.prepare_first_room(self)
 	if not is_inside_tree():return
 	await get_tree().process_frame
@@ -178,15 +182,16 @@ func _warm_arrival_art()->void:
 	if preferences.values.language=="zh":
 		preload("res://scripts/rebuild/character_handwriting.gd").font_for("外婆",false)
 	# Resolve one original at a time while the title or movie is on screen.
-	var art=preload("res://scripts/rebuild/authored_dialogue_art.gd")
-	for file:String in ["cat_bubble.png","paper_dialogue.png","courier_source.jpg","supplied/mossner_portrait"]:
-		await get_tree().process_frame
-		if not is_inside_tree():return
-		art.texture(file,file!="paper_dialogue.png")
+	await preload("res://scripts/rebuild/authored_dialogue_art.gd").upload_first_conversation(self)
+	_warming_arrival=false
+	if not is_inside_tree():return
 	await get_tree().process_frame
 	if is_inside_tree():PaperMap.prepare_map(self)
 
 func _exit_tree()->void:
+	if not _passage_backdrop.is_empty():
+		ResourceLoader.load_threaded_get(_passage_backdrop)
+		_passage_backdrop=""
 	if _street_loading:
 		ResourceLoader.load_threaded_get(STREET_SCENE_SCRIPT)
 		_street_loading=false
@@ -422,7 +427,7 @@ func _input(event:InputEvent)->void:
 		var telescope:=stage.find_child("LookoutTelescope",true,false) if is_instance_valid(stage) else null
 		if is_instance_valid(telescope) and not busy and not is_instance_valid(modal) and telescope.try_shortcut():
 			get_viewport().set_input_as_handled();return
-		if _use_nearby_shop() or _use_chess_bubble() or (is_instance_valid(campaign) and campaign.interact_here()):
+		if _use_nearby_shop() or _use_chess_bubble() or (is_instance_valid(campaign) and campaign.interact_here(true)):
 			get_viewport().set_input_as_handled()
 
 func _remember_tool_opener(action:String)->void:
@@ -565,10 +570,12 @@ func _sprite(parent:Node, key:String, rect:Rect2, preserve_aspect:bool=false) ->
 	UI.place(art,parent,rect)
 	return art
 
+const COVER_BACKGROUND:="res://assets/authoring/opening_cover_20261204/cover_background_2x.png"
+
 func _place_cover_art() -> void:
 	var cover:=TextureRect.new()
 	cover.name="UserCoverArt"
-	cover.texture=load("res://assets/authoring/opening_cover_20261204/cover_background_2x.png") as Texture2D
+	cover.texture=load(COVER_BACKGROUND) as Texture2D
 	cover.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	cover.stretch_mode=TextureRect.STRETCH_SCALE
 	cover.mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -1129,7 +1136,7 @@ func _shop_entry_range(place:String)->Vector2:
 	var high := maxf(front.x + SHOP_DOOR_REACH, front.arrival + arrival_reach)
 	# The food-truck story speaks to the chef by the service hatch. The
 	# physical entry remains a separate interaction by the door.
-	if place == "food_truck" and campaign.active() and campaign.journey.current_step().get("place") == place:
+	if place == "food_truck" and campaign.active() and campaign.journey.step_place() == place:
 		low = float(front.x) - SHOP_DOOR_REACH
 	return Vector2(low,high)
 
@@ -1988,6 +1995,10 @@ func _post_office_room(index:int=0, spread_arrival:bool=false) -> void:
 		desk.visible=campaign.active() and next_index==1)
 	if spread_arrival:
 		await get_tree().process_frame
+		# Keep the transition moving during an immediate skip or Continue.
+		while _warming_arrival and is_inside_tree():
+			await get_tree().process_frame
+		if not is_inside_tree():return
 	_hud("post_office",false)
 	_footer()
 	if spread_arrival:
@@ -3180,10 +3191,28 @@ func _visit_map_destination(destination:String)->void:
 		"community_center","grocery","market","food_truck":location="community_center"
 		"residential","lookout","bus_stop","chess_stall":pass
 		_:location="tarot_shop"
+	# Stops along one panorama share the same people, sky and soundscape.
+	# Keep the map's input guard and checkpoint, but don't tear down the road.
+	if campaign.active() and view=="world" and is_instance_valid(_street_road) and _street_road.family==_street_family(location):
+		_change_scene(_move_along_street.bind(location,destination),false,"","",true)
+		return
 	# Preserve the current leisurely map semantics: no hidden time charge.
-	_change_scene(func():core.state.location=location;_world(destination);_save(),false,_street_family(location))
+	_change_scene(func():core.state.location=location;_world(destination),false,_street_family(location),"",true)
 
-func _change_scene(build:Callable, overnight:=false, arrival_family:="", interior:="")->void:
+func _move_along_street(location:String,destination:String)->void:
+	const Arrival = preload("res://scripts/rebuild/street_arrival.gd")
+	core.state.location=location
+	campaign.sync_time()
+	Arrival.place(_street_road,destination)
+	# The bag may have selected a different letter while the map was open.
+	campaign.mount()
+	var reach:=_shop_entry_range(destination) if destination in SHOP_INTERIORS and _shop_fronts.has(destination) else Vector2(-INF,INF)
+	Arrival.make_room(_street_road,reach)
+	_street_road.camera_director.frame_foot(walker.foot.x,_street_road.world.size.x,true)
+	_street_road.world.position.x=-_street_road.camera_director.scroll
+	sound.set_location(location,int(core.state.minute),false)
+
+func _change_scene(build:Callable, overnight:=false, arrival_family:="", interior:="", save_arrival:=false)->void:
 	if busy or not build.is_valid():return
 	var from_street:=view=="world"
 	var leaving_shop:bool=view in SHOP_INTERIORS or (is_instance_valid(modal) and modal.name==&"FoodTruckKitchen")
@@ -3191,6 +3220,22 @@ func _change_scene(build:Callable, overnight:=false, arrival_family:="", interio
 	if is_instance_valid(walker):walker.cancel();walker.manual_enabled=false
 	var fade:=_make_scene_passage(false)
 	fade.blackout=overnight
+	# The loft and cover are full-size imports. Decode while the previous
+	# view is still live. The transition only holds the resource until the
+	# new TextureRect takes it, including when leaving the credits early.
+	var backdrop:=""
+	if build==_title:
+		backdrop=COVER_BACKGROUND
+	elif build==Callable(campaign,"_build_loft"):
+		backdrop=str(preload("res://scripts/campaign/campaign_art.gd").get_binding("loft_background"))
+	if not backdrop.is_empty() and not ResourceLoader.has_cached(backdrop):
+		if ResourceLoader.load_threaded_request(backdrop,"Texture2D")==OK:
+			_passage_backdrop=backdrop
+			while ResourceLoader.load_threaded_get_status(backdrop)==ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+				await get_tree().process_frame
+				if not is_inside_tree() or _passage_backdrop.is_empty():return
+			fade.set_meta("backdrop",ResourceLoader.load_threaded_get(backdrop))
+			_passage_backdrop=""
 	if not interior.is_empty() and interior!=_interior_id:
 		const Bitmap=preload("res://scripts/rebuild/authored_bitmap.gd")
 		var path:=SHOP_ART+interior+".webp"
@@ -3212,13 +3257,22 @@ func _change_scene(build:Callable, overnight:=false, arrival_family:="", interio
 				if not is_inside_tree() or not _street_loading:return
 			_street_scene_script=ResourceLoader.load_threaded_get(STREET_SCENE_SCRIPT) as Script
 			_street_loading=false
-	await fade.cover(false)
+	var preparing_resume:=_warming_arrival and build==_resume
+	await fade.cover(preparing_resume)
+	while preparing_resume and _warming_arrival and is_inside_tree():
+		await get_tree().process_frame
 	if not is_inside_tree():
 		busy=false
 		return
 	_close()
 	build.call()
 	fade.move_to_front()
+	if save_arrival:
+		# Let the new street draw before the verified disk write. The passage
+		# keeps input and window-close requests guarded until that write ends.
+		await get_tree().process_frame
+		if not is_inside_tree():return
+		_save()
 	if not overnight and (leaving_shop or view in SHOP_INTERIORS or (from_street and view=="post_office_room")):
 		await _reveal_doorway(fade,not leaving_shop)
 	else:
@@ -3498,7 +3552,7 @@ func _supplied_conversation(actor_id:String,via_cue:=false)->bool:
 
 # Optional cooking never consumes a letter, advances the day or bypasses a story task.
 func _bone_order_due()->bool:
-	return campaign.active() and campaign.journey.current_step("mayor").get("kind","")=="purchase" and campaign.journey.token("mayor")=="mayor:3"
+	return campaign.active() and campaign.journey.token("mayor")=="mayor:3" and campaign.journey.current_step("mayor").get("kind","")=="purchase"
 
 func _serve_bone_order()->void:
 	if busy or not _bone_order_due() or not campaign.at("food_truck"):return

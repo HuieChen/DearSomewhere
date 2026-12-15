@@ -44,6 +44,7 @@ func save_with_mark(key: String) -> bool:
     return false
 
 var catalog:Dictionary = {}
+var _events_by_id:Dictionary = {}
 var mail_details:Dictionary = {}
 var state:Dictionary = {}
 var path := "user://final_v2/five_days.json"
@@ -54,6 +55,7 @@ func _init()->void:
     var parsed:Variant=JSON.parse_string(FileAccess.get_file_as_string(CATALOG))
     if parsed is Dictionary:catalog=parsed
     for story:Dictionary in catalog.get("events",[]):
+        _events_by_id[story.id]=story
         for step:Dictionary in story.steps:
             for turn:Dictionary in step.get("turns",[]):
                 if turn.has("mentions_mail"):
@@ -137,9 +139,7 @@ func select_chapter(day:int)->bool:
     return false
 
 func event(id:String)->Dictionary:
-    for entry:Dictionary in catalog.get("events",[]):
-        if str(entry.id)==id:return entry
-    return {}
+    return _events_by_id.get(id,{})
 
 # These are Anne’s printed notes. Resolve them from the committed choice so an
 # older save and a language change describe the same journey, without rewriting it.
@@ -213,23 +213,38 @@ func current_id()->String:
         if int(entry.day)==int(state.day) and not entry.get("optional",false) and available(entry.id) and not state.events[entry.id].done:return entry.id
     return ""
 
-func current_step(id:String="")->Dictionary:
-    if id.is_empty():id=current_id()
+# Read only. A street may check several doors and the music radius in one
+# frame. Resolve the actual appointment without building any dialogue turns.
+func _step_source(id:String)->Dictionary:
     if not available(id) or state.events[id].done:return {}
     var item:=event(id)
     var index:=int(state.events[id].step)
     if index>=item.steps.size():return {}
-    var current: Dictionary = item.steps[index].duplicate(true)
+    if id=="maya_truth" and index==1:
+        if not state.flags.get("maya_letter_permission",false):return item.steps[0]
+        if not state.flags.get("maya_letter_read",false):return item.desk_reading
+    if id=="anonymous" and index==3 and int(state.day)!=3:
+        var visit:Dictionary=item.steps[index].duplicate()
+        visit.place="tarot_shop"
+        return visit
+    return item.steps[index]
+
+func step_place(kind:String="")->String:
+    var source:=_step_source(current_id())
+    if not kind.is_empty() and source.get("kind")!=kind:return ""
+    return source.get("place","")
+
+func current_step(id:String="")->Dictionary:
+    if id.is_empty():id=current_id()
+    var current:=_step_source(id).duplicate(true)
+    if current.is_empty():return current
+    var index:=int(state.events[id].step)
+    if id=="maya_truth" and index==1 and (not state.flags.get("maya_letter_permission",false) or not state.flags.get("maya_letter_read",false)):return current
     if current.get("kind")=="talk" and current.has("turns"):
         preload("res://scripts/campaign/conversation_direction.gd").prepare(current,id+":"+str(index))
-    if id == "maya_truth" and index == 1:
-        if not state.flags.get("maya_letter_permission",false):return item.steps[0].duplicate(true)
-        if not state.flags.get("maya_letter_read",false):return item.desk_reading.duplicate(true)
     if id=="anonymous" and index==2 and state.events.anonymous.choices.has("3"):
         # No need for the cook to identify a letter Anne already delivered.
         current.turns.pop_back()
-    if id == "anonymous" and index == 3 and int(state.day) != 3:
-        current.place = "tarot_shop"
     return current
 
 func token(id:String="")->String:
