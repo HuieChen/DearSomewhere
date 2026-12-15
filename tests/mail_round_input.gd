@@ -145,19 +145,11 @@ func run()->void:
     await click("CampaignFinish")
     verify(j.token()=="offer:1" and j.state.events.grandmother.done,"only the letter Anne handled advances")
     await key(KEY_M)
-    await click("MapHunch")
-    await click("Map_bookstore")
-    verify(node("MapHunch")!=null and host.view=="post_office_room" and j.work("offer").get("hypothesis","")=="bookstore","marking a hunch keeps the map and does not travel")
-    await click("MapHunch")
-    await click("Map_bookstore")
-    verify(host.campaign.current_hunch().is_empty() and host.modal.find_child("LetterPencilMark",true,false)==null and node("Map_bookstore").accessibility_description=="" and host.view=="post_office_room","second pencil stroke clears a guess without travelling")
-    verify(j.load_journey() and host.campaign.current_hunch().is_empty() and j.token()=="offer:1","only the pencil mark is removed on disk")
-    await click("MapHunch")
-    await click("Map_food_truck")
-    verify(node("Map_bookstore").accessibility_description=="" and node("Map_food_truck").accessibility_description!="","revising marks one spot on the open map")
+    verify(node("MapHunch")==null and node("RoutePencil")==null and host.view=="post_office_room","no marking mode in the post office")
+    verify(node("Map_bookstore").accessibility_description=="" and node("Map_food_truck").accessibility_description=="","a new letter has no map guesses")
     await key(KEY_ESCAPE)
     if not await travel("food_truck"):quit(1);return
-    verify(host.modal==null and j.work("offer").get("hypothesis","")=="food_truck","a visit does not start speech or replace the written hunch")
+    verify(host.modal==null and host.campaign.current_hunch().is_empty(),"a visit does not start speech or mark a place")
     var chef := node("Resident_chef").get_node("TalkToChef") as Button
     var chef_bubble := node("Resident_chef").get_node("ChefCatBubble") as TextureButton
     await click_at(chef.get_global_rect().get_center())
@@ -203,14 +195,7 @@ func run()->void:
     await key(KEY_M)
     var lead:=node("MapLetterLead") as Label
     verify(lead!=null and lead.text.contains("Sea Steps" if english else "海阶居民楼"),"the actual travel map recalls the heard lead")
-    var mark:=host.modal.find_child("LetterPencilMark",true,false) as Line2D
-    var truck:=node("Map_food_truck")
-    var flats:=node("Map_residential")
-    verify(mark!=null and truck.accessibility_description!="" and flats.accessibility_description=="","Anne circles her own stop, even when the witness names a different one")
-    if mark!=null:
-        var ink:=Rect2(mark.points[0],Vector2.ZERO)
-        for point:Vector2 in mark.points:ink=ink.expand(point)
-        verify(ink.has_point(truck.get_rect().get_center()) and not ink.has_point(flats.get_rect().get_center()),"the pencil stroke surrounds the chosen building on the supplied map")
+    verify(host.modal.find_child("LetterPencilMark",true,false)==null and node("Map_food_truck").accessibility_description=="" and node("Map_residential").accessibility_description=="","a witness does not mark a destination")
     if not evidence.is_empty():await shot("map-after-asking")
     await key(KEY_ESCAPE)
     await key(KEY_T)
@@ -219,10 +204,10 @@ func run()->void:
     var phrase:String=host.campaign.LETTER_REFERRALS["offer:1"]["咸鱼"][int(english)]
     verify(notes!=null and notes.text.contains(phrase),"the journal records what was said in the current language")
     var stamp_text:="On the map I marked" if english else "我在地图上圈了"
-    verify(notes.text.count(phrase)==1 and notes.text.find(phrase)<notes.text.find(stamp_text),"the current witness comes before the hunch and is written only once")
+    verify(notes.text.count(phrase)==1 and stamp_text not in notes.text,"keep the witness once and omit map guesses")
     var record_page:=node("DeliveryRecordsPaper")
-    verify(record_page!=null and notes!=null and record_page.get_global_rect().encloses(notes.get_global_rect()) and (notes.get_content_height()<=notes.size.y+1.0 or notes.scroll_active),"the map mark, reply and printed observation stay readable on the records page")
-    verify(j.work("offer").get("hypothesis","")=="food_truck","the heard reply does not change Anne's destination choice")
+    verify(record_page!=null and notes!=null and record_page.get_global_rect().encloses(notes.get_global_rect()) and (notes.get_content_height()<=notes.size.y+1.0 or notes.scroll_active),"the reply and printed observation stay readable on the records page")
+    verify(host.campaign.current_hunch().is_empty(),"the heard reply does not change Anne's destination choice")
     if not evidence.is_empty():await shot("heard-referral")
     await click("BackToTasks")
     verify(node("TasksToMap")!=null,"the task slip offers a map when away from the active handoff")
@@ -253,13 +238,11 @@ func run()->void:
         await key(KEY_ESCAPE)
     if not verify(not is_instance_valid(host.modal),"the chef's reply can be closed back to the street"):quit(1);return
     if not await travel("residential"):quit(1);return
-    verify(j.work("offer").get("hypothesis","")=="food_truck" and host.modal==null,"investigating a different street does not overwrite the hunch")
+    verify(host.campaign.current_hunch().is_empty() and host.modal==null,"investigating a different street does not overwrite the hunch")
     await key(KEY_M)
-    await click("MapHunch")
-    await click("Map_residential")
-    verify(j.work("offer").get("hypothesis","")=="residential","Anne can revise her hunch deliberately")
+    verify(node("MapHunch")==null and node("MapLetterLead")!=null,"the original clue remains")
     verify(host.campaign.toggle_excerpt("offer:1",1,4),"carry the same passage to the house")
-    verify(node("Map_residential").accessibility_description!="" and node("Map_food_truck").accessibility_description=="","revising the destination moves the single pencil mark")
+    verify(node("Map_residential").accessibility_description=="" and node("Map_food_truck").accessibility_description=="","carrying the passage cannot circle a place")
     await key(KEY_ESCAPE)
     await key(KEY_E);await settle()
     verify(node("PresentEnvelope")!=null and node("ReadDialogue")==null,"approaching offers a physical handoff before story dialogue")

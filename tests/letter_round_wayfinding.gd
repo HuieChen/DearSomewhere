@@ -59,7 +59,7 @@ func run()->void:
                 await settle(.35)
                 var slip:=node("MapObservationSlip")
                 var card:=node("MapObservedMarks") as Label
-                verify(slip!=null and slip.position.y>=195 and slip.get_rect().end.y<node("MapHunch").position.y,"full envelope and proof fit between the upper edge and actions: "+j.token())
+                verify(slip!=null and slip.position.y>=195 and slip.get_rect().end.y<704 and node("MapHunch")==null,"full envelope and proof fit between the upper edge and actions: "+j.token())
                 verify(card!=null and card.get_line_count()==card.get_visible_line_count(),"all proof lines stay visible: "+j.token())
                 if event.id=="cici_forward":verify(node("FiledForwardingLabel")!=null,"the physical address travels with the dated record")
                 await shot("proof-"+str(event.id))
