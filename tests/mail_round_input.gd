@@ -270,35 +270,22 @@ func run()->void:
     var hand_target:=node("OfferToResident").get_global_rect()
     verify(Rect2(0,0,1600,900).encloses(envelope_button.get_global_rect()) and not envelope_button.get_global_rect().has_point(hand_target.get_center()),"both the letter and the resident's receiving point remain reachable")
     verify(host.walker.visible,"Anne remains in the street while showing the letter")
-    verify(not node("CarriedObservationSlip").is_visible_in_tree(),"the player decides whether to review evidence")
-    await click("ReadCarriedObservations")
-    var slip:=node("CarriedObservationSlip")
-    verify(slip!=null and slip.visible,"the red flyer can be checked against its observation in front of Saturday")
-    var recalled:=node("FieldComparison") as Label
-    if not verify(recalled!=null and host.campaign.current_excerpt().text in recalled.text,"the chosen passage is alongside the mark"):quit(1);return
-    if not evidence.is_empty():await shot("present-with-excerpt")
-    await click("NextFieldSource")
-    verify(("Xianyu" if english else "咸鱼") in recalled.text,"the chef's actual reply follows the passage in the street")
-    var testimony:=recalled.text
-    await key(KEY_PAGEUP)
-    verify(host.campaign.current_excerpt().text in recalled.text,"keyboard can revisit the quote")
+    var evidence_before:Array=host.campaign._presentation_sources()
+    verify(evidence_before.size()>=3 and host.campaign.current_excerpt().text in evidence_before[1] and ("Xianyu" if english else "咸鱼") in evidence_before[2],"the chosen passage and chef's reply remain in the record")
+    verify(node("CarriedObservationSlip")==null and node("ReadCarriedObservations")==null,"no written clue or notes tab at Saturday's handoff")
     await key(KEY_PAGEDOWN)
-    verify(testimony==recalled.text,"keyboard can compare the testimony again")
-    if not evidence.is_empty():await shot("present-with-notes")
-    await click("ReadCarriedObservations")
+    verify(node("FieldObservation")==null and node("FieldComparison")==null and root.gui_get_focus_owner()==envelope_button,"paging cannot summon a hidden clue")
     if not evidence.is_empty():await shot("present")
-    await click("ReadCarriedObservations")
     var saved_before:=FileAccess.get_file_as_bytes(j.path)
     var held_at:=envelope_button.get_global_rect().get_center()
-    var reading_position:=slip.get_global_rect()
     var hand_label:=node("ReceiveLabel")
     verify((hand_label as Label).text==("Show to Saturday" if english else "给周晓六看"),"asking the recipient does not give away the answer")
     await click("PresentEnvelope")
     verify(hand_label.is_visible_in_tree() and hand_target.encloses(hand_label.get_global_rect()),"the receiving caption is fully clickable")
-    verify(not slip.is_visible_in_tree() and node("LetterAction").text==("Put down" if english else "放回"),"a second click can put the letter back")
+    verify(node("LetterAction").text==("Put down" if english else "放回"),"a second click can put the letter back")
     if not evidence.is_empty():await shot("held")
     await click("PresentEnvelope")
-    verify(slip.is_visible_in_tree() and recalled.text==testimony and slip.get_global_rect()==reading_position and not node("OfferToResident").visible,"a second click restores the same place in the notes")
+    verify(node("CarriedObservationSlip")==null and not node("OfferToResident").visible,"a second click puts down only the flyer")
     verify(FileAccess.get_file_as_bytes(j.path)==saved_before,"putting down before offering records no attempt")
     verify(envelope_button.accessibility_name==node("LetterAction").text,"the visible flyer and spoken pickup action agree")
     var resident:Control=host.resident_portrait("周晓六")
@@ -311,30 +298,38 @@ func run()->void:
     await settle(.10)
     print("FACE_HIT ",cheek," ",hand_target," ",root.gui_get_hovered_control())
     verify(root.gui_get_hovered_control()==node("OfferToResident"),"Saturday's face and label accept the same letter")
-    await key(KEY_ESCAPE)
-    if not verify(is_instance_valid(slip) and slip.is_visible_in_tree() and recalled.text==testimony,"Esc restores the previously open comparison"):quit(1);return
+    for down in [true,false]:
+        var back:=InputEventMouseButton.new()
+        back.position=hover_face.position
+        back.global_position=back.position
+        back.button_index=MOUSE_BUTTON_RIGHT
+        back.pressed=down
+        Input.parse_input_event(back)
+        await process_frame
+    await settle(.15)
+    if not verify(is_instance_valid(envelope_button) and node("ReadCarriedObservations")==null,"right-click returns to the flyer alone"):quit(1);return
     verify(root.gui_get_focus_owner()==envelope_button and not node("OfferToResident").visible,"the next Enter picks the flyer back up")
     await key(KEY_ENTER)
     await interrupt_flight(hand_target.get_center(),null)
-    if not verify(is_instance_valid(slip) and slip.is_visible_in_tree() and recalled.text==testimony and not node("OfferToResident").visible,"a mid-flight withdrawal restores the same notes"):quit(1);return
+    if not verify(is_instance_valid(envelope_button) and not node("OfferToResident").visible and node("CarriedObservationSlip")==null,"a mid-flight withdrawal restores just the flyer"):quit(1);return
     var restored_face:Control=envelope_button.get_node("Face")
     verify(restored_face.scale==Vector2.ONE and is_zero_approx(restored_face.rotation) and node("LetterAction").is_visible_in_tree(),"the original can be picked up again at full size")
     verify(FileAccess.get_file_as_bytes(j.path)==saved_before and j.work("offer").get("asked","")=="咸鱼","cancel does not replace the previous witness")
     if not evidence.is_empty():await shot("withdrawn")
     await escape_during_drag(held_at,hand_target.get_center())
-    if not verify(not root.gui_is_dragging() and is_instance_valid(slip) and slip.is_visible_in_tree() and recalled.text==testimony,"release over the resident after Esc does not give them the letter"):quit(1);return
+    if not verify(not root.gui_is_dragging() and is_instance_valid(envelope_button) and node("CarriedObservationSlip")==null,"release over the resident after Esc does not give them the letter"):quit(1);return
     verify(FileAccess.get_file_as_bytes(j.path)==saved_before and node("ReadDialogue")==null,"a cancelled drag leaves no reply or disk changes")
     await tap_twice(held_at)
     var returned_face:=envelope_button.get_node("Face") as Control
     verify(not node("OfferToResident").visible and returned_face.position.y>=-5.0 and is_zero_approx(returned_face.rotation),"rapid cancellation stops the lift")
-    verify(slip.is_visible_in_tree() and recalled.text==testimony and FileAccess.get_file_as_bytes(j.path)==saved_before,"rapid cancellation keeps the same quote without writing")
+    verify(host.campaign._presentation_sources()==evidence_before and FileAccess.get_file_as_bytes(j.path)==saved_before,"rapid cancellation keeps all journal sources without writing")
     await slide_on_desk(held_at,Vector2(80,805))
-    verify(slip.is_visible_in_tree() and recalled.is_visible_in_tree() and recalled.text==testimony,"a missed drop brings back the comparison")
+    verify(node("CarriedObservationSlip")==null and node("ReadCarriedObservations")==null,"a missed drop never adds clues")
     verify(not node("OfferToResident").visible and j.token()=="offer:1" and FileAccess.get_file_as_bytes(j.path)==saved_before,"putting the envelope down in the street does not sign or save a delivery")
     if english:
         verify(root.gui_get_focus_owner()==envelope_button,"the failed drop leaves the keyboard on the letter")
         await key(KEY_ENTER)
-        verify(not slip.is_visible_in_tree() and not node("ReadCarriedObservations").is_visible_in_tree(),"notes leave the receiving area clear")
+        verify(node("CarriedObservationSlip")==null and node("ReadCarriedObservations")==null,"the receiving area stays clear")
         verify(node("OfferToResident").visible and root.gui_get_focus_owner()==node("OfferToResident"),"the resident is reachable by keyboard while holding the original")
         await key(KEY_ENTER)
     else:

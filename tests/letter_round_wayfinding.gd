@@ -80,6 +80,7 @@ func run()->void:
             var before_read:=FileAccess.get_file_as_bytes(j.path)
             # Use each actual speaker, and a possible witness on sorting steps.
             var person:String=j.current_step().get("speaker","Theo")
+            if event.id=="offer":person="Maya" # Saturday's handoff has no comparison sheet.
             host.campaign._present_letter(j.current_step(),person)
             await settle(.25)
             verify(not node("CarriedObservationSlip").visible,"no automatic reading on approach "+j.token())
@@ -456,15 +457,14 @@ func run()->void:
     verify(host.campaign.toggle_excerpt("offer:1",1,4),"restore reference before the next delivery")
     var street_sources:Array=host.campaign._presentation_sources()
     verify(street_sources[0].contains(pen) and quote in street_sources[1] and street_sources.slice(2,2+host.campaign.map_letter_notes().size())==host.campaign.map_letter_notes(),"same inspection, chosen passage and ordered witnesses as the map")
-    if not await travel("residential"):quit(1);return
-    await key(KEY_E)
+    # Witnesses retain the full comparison, including the player's own bookmark.
+    host.campaign._present_letter(j.current_step(),"Xanni")
     await settle()
     if not await click("ReadCarriedObservations"):quit(1);return
     var original_ink:=node("FieldObservation") as Label
     var source_row:=node("FieldComparison") as Label
-    var proof_before:=FileAccess.get_file_as_bytes(j.path)
-    verify(pen in original_ink.text and quote in source_row.text,"the flyer can be checked against Grandma's own words at the house")
-    await shot("house-quote")
+    verify(pen in original_ink.text and quote in source_row.text,"the flyer can still be checked against Grandma's words with a witness")
+    await shot("witness-quote")
     var compared:=source_row.text
     var source_count:int=node("FieldNotes").pages.size()
     for tab_index in range(1,source_count):
@@ -472,12 +472,20 @@ func run()->void:
         else:await key(KEY_PAGEDOWN)
         verify(pen in original_ink.text and source_row.get_line_count()==source_row.get_visible_line_count(),"keep the pen and a full witness page visible")
         compared+=source_row.text
-        if ("Xianyu" if english else "咸鱼") in source_row.text:await shot("house-chef")
-        if "Maya" in source_row.text:await shot("house-bookseller")
+        if ("Xianyu" if english else "咸鱼") in source_row.text:await shot("witness-chef")
+        if "Maya" in source_row.text:await shot("witness-bookseller")
     verify(compared.replace(" ","")=="".join(street_sources.slice(1)).replace(" ",""),"complete witness accounts in reading order")
     await click("PreviousFieldSource")
     for back in range(2,source_count):await key(KEY_PAGEUP)
     verify(quote in source_row.text,"go back to Grandma without changing the delivery")
+    await key(KEY_ESCAPE)
+    if not await travel("residential"):quit(1);return
+    await key(KEY_E)
+    await settle()
+    var proof_before:=FileAccess.get_file_as_bytes(j.path)
+    verify(node("PresentEnvelope")!=null and node("ReadCarriedObservations")==null and node("CarriedObservationSlip")==null,"no clue sheet or tab beside Saturday")
+    verify(host.campaign._presentation_sources()==street_sources,"leaving clues out of the handoff preserves all journal sources")
+    await shot("house-flyer")
     await key(KEY_ESCAPE)
     verify(host.modal==null and j.token()=="offer:1" and FileAccess.get_file_as_bytes(j.path)==proof_before,"leaving with the flyer signs nothing")
     j.state.day=4
