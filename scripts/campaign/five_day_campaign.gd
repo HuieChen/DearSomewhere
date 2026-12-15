@@ -61,11 +61,11 @@ const LETTER_REFERRALS := {
         "咸鱼":["全镇的人都能读？我这儿只来吃饭的。要是放到社区中心，来办事的人也能看见。","Everyone in town can read it? I only see the lunch crowd. At the community center, anyone coming in on an errand would see it."]
     },
     "rae:1": {
-        "Maya":["那晚风大得很。有人把节目单塞在录音机下面，我走了老远，还听见她喊我回来拿。","It was terribly windy. Someone pinned my programme under a recorder. I was halfway down the hill when she called me back for it."],
+        "Maya":["Rae 要借听的，是晚场那一份。","Rae asked to hear the late show."],
         "Xanni":["节目单我收过一份。你想问那晚听起来是什么样，去观景台吧。那边有人比我记得清楚。","I kept a programme. If you want to know what it sounded like, try the lookout. Someone there remembers it better than I do."]
     },
     "music_home:2": {
-        "cici":["昨天我学怪兽叫，南星都没理我。倒是树下的小家伙，连面包袋都扔了，跑来听第二声。","I did my monster roar yesterday. Star South ignored me. The little fellow under the tree dropped his bag of bread and came running for an encore."],
+        "cici":["小浣熊常去树下找 Arthur。","Raccoon often goes to see Arthur under the tree."],
         "咸鱼":["小浣熊？它刚往棋摊那边跑，嘴里还学怪兽叫呢。","Raccoon? It just ran towards the chess corner, doing its best monster impression."]
     },
     "offer:1": {
@@ -262,7 +262,7 @@ func _counter_exchange(day:int)->Array:
         4:
             return [{"speaker":"Mossner","zh":"你瞧，这戳都快看不清了。碰见写信的人，问一句，还寄不寄？台角写着「音乐交流」的那封，送社区中心就好。","en":"You can barely read that postmark. If you run into whoever wrote it, ask if they still want it sent. The one marked ‘Music Exchange’ goes to the community centre."}]
         5:
-            return [{"speaker":"Mossner","zh":"待认领那格还剩张贺卡。打开听听，说不定你认得这调子。","en":"There’s a card left in the unclaimed tray. Open it up. You might know the tune."}]
+            return [{"speaker":"Mossner","zh":"待认领那格还剩张贺卡。","en":"There’s still a card in the unclaimed tray."}]
     return []
 
 # The question on the paper is Anne's first line. Only a completed exchange
@@ -272,16 +272,14 @@ const COUNTER_QUESTIONS := {
     2:["缺了一件呢？","What if one’s missing?"],
     3:["搬过两次呢？","Moved twice?"],
     4:["要是改主意了呢？","Second thoughts?"],
-    5:["你还记得曲子吗？","Remember the tune?"]
+    5:["头一天捡的那张？","The one I found on my first day?"]
 }
 
 func _counter_reply(day:int)->Array:
     match day:
         1:
             return [
-                {"speaker":"Mossner","zh":"嗯。刚替她看店那阵，谁推门进来都要问我一句：「她今天不在啊？」","en":"Yes. For weeks, everyone asked, ‘Is she off today?’"},
-                {"speaker":"Anne","zh":"我今年休学，本来想来收拾她的东西。现在倒想背上她的邮袋，走一趟她走过的路。","en":"I took a year off school. I came to sort her things. Now I want to walk her route."},
-                {"speaker":"Mossner","zh":"那你可得多带支笔。她出门带一支，回来也带一支。十回有九回，带回来的是别人的。","en":"Take a spare pen. She’d leave with one and come home with someone else’s."}]
+                {"speaker":"Mossner","zh":"嗯。刚替她看店那阵，谁推门进来都要问我一句：「她今天不在啊？」","en":"Yes. For weeks, everyone asked, ‘Is she off today?’"}]
         2:
             return [
                 {"speaker":"Mossner","zh":"那格就空着。上回我挪了一件去补，数到最后，倒像是少了只箱子。","en":"Leave its space empty. I shifted everything along once. By the end it looked as though we’d lost a whole crate."}]
@@ -290,13 +288,10 @@ func _counter_reply(day:int)->Array:
                 {"speaker":"Mossner","zh":"上回我也碰上过。两个地址都没错，就差了一个星期。幸亏我又看了一眼存根上重投的日子。","en":"Both were right, a week apart. The date on the stub settled it."}]
         4:
             return [
-                {"speaker":"Mossner","zh":"那就把信还回去。有人写完信，往邮筒里一塞，心里就好受了。","en":"Then we give it back. Sometimes just dropping a letter in the box is enough."},
-                {"speaker":"Anne","zh":"走到下一个街口，又想追回来？","en":"And by the next corner you want it back?"},
-                {"speaker":"Mossner","zh":"嗯。你外婆走头一段路，特意走得慢。","en":"Mm. Your grandma always took that first block nice and slow."}]
+                {"speaker":"Mossner","zh":"还没寄出去的话，就还给写信的人。","en":"If it hasn’t gone out yet, give it back to the sender."}]
         5:
             return [
-                {"speaker":"Mossner","zh":"前半段会。后半段我一哼，就拐到邮局门铃上去了。","en":"The first half. Somewhere in the middle I always end up humming the post office doorbell."},
-                {"speaker":"Anne","zh":"那我找人接着哼。听听从哪儿开始跑调的。","en":"I’ll get someone to finish it. Let’s see where you go off key."}]
+                {"speaker":"Mossner","zh":"嗯，一直没人来领。","en":"Yes. Nobody’s come for it yet."}]
     return []
 
 func _morning_words(day:int)->Array:
@@ -1268,19 +1263,13 @@ func _habit_words(id:String)->Array:
 # leave mid-conversation and pick it up later, like any other town news.
 const ROUND_VISITS := {
     "mayor:4": ["community", [
-        ["cici","这张给你。南星签完名，又往我的便签上踩了一脚。","This one’s yours. Star South signed, then stepped right on my notepad."],
-        ["Anne","一式两份？","One for the files and one for me?"],
-        ["cici","嗯！本来还有第三份，在我袖子上。","Mm-hm! There’s a third one, too. On my sleeve."]
+        ["cici","南星签完名，又往我的便签上踩了一脚。","Star South signed, then stepped right on my notepad."]
     ]],
     "theo:3": ["record_clerk", [
-        ["Xanni","你送来生日卡以后，Theo 问我，店里下一个过生日的是谁。","After you brought that card, Theo asked whose birthday was next here."],
-        ["Anne","轮到谁了？","Whose is it?"],
-        ["Xanni","这台唱机。星期六满二十岁。他说那也得弹一首。","The record player turns twenty on Saturday. He says that counts. He’s playing it a song."]
+        ["Xanni","Theo 收到他姑妈那张卡了。谢谢你帮他找。","Theo got his aunt’s card. Thanks for finding it."]
     ]],
     "radio:3": ["record_clerk", [
-        ["Xanni","Arthur 打电话来，问店里有没有刚才广播里那张唱片。","Arthur rang to ask if I had the record they’d just played on the radio."],
-        ["Anne","他说曲名了吗？","Did he give you a title?"],
-        ["Xanni","他哼了两句。后面半首，是跟他下棋的人接着哼完的。","He hummed a few bars. The fellow across the chessboard finished the tune for him."]
+        ["Xanni","Arthur 打电话来，问店里有没有刚才广播里那张唱片。","Arthur called to ask if I had the record he’d just heard on the radio."]
     ]],
     "music_home:2": ["community", [
         ["cici","小浣熊把贺卡举到南星耳朵边上了。","Raccoon held the card right up to Star South’s ear."],
@@ -1331,28 +1320,11 @@ func _resident_after_work(id: String) -> Array:
 func _after_work_story(id:String)->Array:
     var events: Dictionary = journey.state.events
     match id:
-        "chef":
-            if events.solmere.done:
-                return [{"speaker":"咸鱼","zh":"Arthur 借走我的夹子，说要夹一张信纸。你看我现在怎么翻鱼。","en":"Arthur borrowed my tongs to hold a sheet of paper flat. Now watch me turn this fish."},
-                    {"speaker":"Anne","zh":"用两把勺？","en":"With two spoons?"},
-                    {"speaker":"咸鱼","zh":"嘘。快翻过去了。","en":"Shh. Nearly got it."}]
         "bookseller":
             if events.maya_private.done:
                 return [{"speaker":"Maya","zh":"伸一下手。就托住最底下那本。","en":"Give me a hand? Just hold the bottom book."},
                     {"speaker":"Anne","zh":"这本？","en":"This one?"},
                     {"speaker":"Maya","zh":"嗯。好了。谢谢你，Anne。","en":"Mm. There we go. Thanks, Anne."}]
-        "guitarist":
-            if events.theo.done:
-                return [{"speaker":"Theo","zh":"你把这一段再哼一次。我总把最后一个音唱早。","en":"Hum that bit again, would you? I keep coming in early on the last note."},
-                    {"speaker":"Anne","zh":"我也不知道该在哪儿进。","en":"I don’t know when it comes in either."},
-                    {"speaker":"Theo","zh":"那正好。咱俩各唱各的，我听听哪个顺耳。","en":"Perfect. You do yours, I’ll do mine. Let’s hear which one works."}]
-        "lookout":
-            if events.performance.done:
-                return [{"speaker":"Anne","zh":"刚才我连咳嗽都忍着。忘了这是录下来的。","en":"I was holding in a cough just now. I forgot it was a recording."},
-                    {"speaker":"Rae","zh":"我也这样。一放，手就去找琴弦了。","en":"I do that too. Soon as it starts, my fingers go looking for the strings."},
-                    {"speaker":"Rae","zh":"你走里面。靠栏杆这块木板，一踩就溅一裤脚的水。","en":"Take the inside. Step on that board by the rail and you’ll get a trouser leg full of water."},
-                    {"speaker":"Anne","zh":"你怎么知道？","en":"How do you know?"},
-                    {"speaker":"Rae","zh":"你看我这只袜子。","en":"Look at my sock."}]
     return []
 
 const Invitation=preload("res://scripts/campaign/resident_invitation.gd")
@@ -1707,22 +1679,22 @@ func _last_informed_witness(token:String,heard:Array)->String:
 # A first miss draws attention to something already on the outside.
 # Only LETTER_REFERRALS are eyewitness accounts that belong on the map.
 const SECOND_LOOK := {
-    "mayor:1":["这爪子可真够大的。戳上那行小字，你念念看？","That’s quite a paw! Can you read the little words on the stamp?"],
-    "offer:1":["这么大的‘恭喜你’，差点把角落里那支笔给看漏了。谁会先注意到它呀？","That big ‘Congratulations’ nearly made me miss the pen in the corner. Who’d spot that first?"],
-    "returned_mayor:1":["名字涂掉了，爪印倒清楚。昨天签收那张，还在你手上吗？","The name’s gone, but the paw’s clear. Still got yesterday’s receipt?"],
-    "cat_letter:1":["别拿袖子蹭。蜡里那根毛要是掉了，就只剩个爪印啦。","Careful with your sleeve. Lose that hair in the wax and all you’ve got is a paw print."],
-    "food_application:1":["这纸角可把我看饿了。撕下来以前，旁边还排着什么菜呀？","That scrap’s making me hungry. What else was on the menu before it tore?"],
-    "cici_forward:2":["这回贴了新门牌。你上次见她，是去给谁送信来着？","A fresh address label. Who were you delivering to the last time you saw her?"],
+    "mayor:1":["爪印旁边还有一行小字。","There’s small print beside the paw print."],
+    "offer:1":["右下角印的是支笔。","There’s a pen printed in the bottom right corner."],
+    "returned_mayor:1":["名字涂掉了，爪印倒清楚。","The name’s gone, but the paw print is clear."],
+    "cat_letter:1":["封蜡里粘了根毛。","There’s a hair in the wax."],
+    "food_application:1":["像是从菜单上撕下来的。","It looks like a scrap of a menu."],
+    "cici_forward:2":["这张门牌号是后来贴的。","This address label was added later."],
     "war_letter:2":["找 Arthur？他在树下摆棋呢。","Arthur? He’s setting up his chessboard under the tree."],
     "blank:1":["环镇线　LOOP","Town Loop"],
-    "anonymous:1":["在巷子里看晚霞，屋檐总把云切成一条条的。哪儿能看见一整片呢？","In the lanes the rooftops cut the clouds into strips. Where could you see the whole sky?"],
-    "anonymous:2":["留一份饭不稀奇。都要收摊了还给留着，那得有多熟呀。","Saving a meal is one thing. Keeping it till closing? They must know each other well."],
-    "anonymous:3":["擦牌还得铺块布？我们打完牌，在裤腿上蹭两下就收了。","A cloth just for the cards? We wipe ours on our trousers and put them away."],
-    "old_quarrel:1":["两个字母挤在邮戳边上。光认出一个，恐怕还得问另一个。","Two initials beside the postmark. If you find one of them, ask about the other."],
-    "visible:1":["办音乐交流也得填申请呀？我还以为带上琴就能去呢。","You have to apply for the music exchange? I thought you just turned up with an instrument."],
-    "solmere:1":["全镇都能看？那得找张谁路过都能停下来读两行的桌子。","For the whole town? You’d need a table where anyone passing could stop and read a line or two."],
-    "rae:1":["节目单上写的都是上台的人。那天在底下听的人呢？","The programme lists the performers. What about the people who came to listen?"],
-    "music_home:2":["找小浣熊？面包边一响，它耳朵就竖起来。还记得那袋面包在哪儿找着的吗？","Looking for Raccoon? His ears perk up at a bread bag. Remember where you found that bag?"]
+    "anonymous:1":["傍晚看云？得找个屋顶挡不住的地方。","Watching clouds at dusk? Somewhere above the rooftops."],
+    "anonymous:2":["收摊了还留着一份饭。","Someone set aside a meal at closing time."],
+    "anonymous:3":["擦牌用的蓝布？我没见过。","A blue cloth for the cards? I haven’t seen it."],
+    "old_quarrel:1":["邮戳边上有两个字母。","There are two initials beside the postmark."],
+    "visible:1":["是报名表。上面写着「音乐交流」。","It’s an application. It says “Music Exchange.”"],
+    "solmere:1":["给全镇的？得找个大伙儿常去的地方。","For the whole town? Try somewhere everyone goes."],
+    "rae:1":["节目单上只有演员的名字。","Only the performers are listed here."],
+    "music_home:2":["小浣熊？上次你在哪儿找到它的？","Raccoon? Where did you find him last time?"]
 }
 
 const LOCAL_REPLIES := {

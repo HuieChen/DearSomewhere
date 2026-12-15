@@ -755,7 +755,7 @@ func operate(journey,current:Dictionary,token:String,language:String,quarrel_cho
                     verify(ask.text==current.optional_question[int(language=="en")],"question belongs to this letter "+token)
                     var spoken:=node("SpokenLine")
                     verify(not ask.get_global_rect().intersects(node("AdvanceDialogue").get_global_rect()) and not ask.get_global_rect().intersects(spoken.get_global_rect()),"question leaves the letter and continue readable "+token)
-                    if token in ["offer:1","war_letter:2","rae:2","performance:0"]:await shot("ask-"+token.get_slice(":",0))
+                    if token in ["offer:1","war_letter:2","radio:3"]:await shot("ask-"+token.get_slice(":",0))
                     if "--qa-ask-residents" in OS.get_cmdline_user_args():
                         if token=="war_letter:2":
                             node("AdvanceDialogue").grab_focus()
@@ -766,7 +766,7 @@ func operate(journey,current:Dictionary,token:String,language:String,quarrel_cho
                         await settle(.36)
                         var expected_pages:Array=host.campaign._dialogue_pages(current.turns.filter(func(turn:Dictionary):return turn.get("asked_line",false)),language)
                         verify(journey.token()==token and not ask.visible and str(expected_pages[0].text).strip_edges()==str(node("SpokenLine").get_parsed_text()).strip_edges(),"asking changes the answer without advancing or signing "+token)
-                        if token in ["offer:1","war_letter:2","rae:2","performance:0"]:await shot("heard-"+token.get_slice(":",0))
+                        if token in ["offer:1","war_letter:2","radio:3"]:await shot("heard-"+token.get_slice(":",0))
                 await key(KEY_SPACE)
                 await settle(.3)
             if has_topic:

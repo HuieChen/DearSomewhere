@@ -23,15 +23,15 @@ const REPLIES := {
 const ROUTE_NOTES := {
 	"mayor:4": [
 		["南星签的名，右前爪。", "Signed by Star South, right front paw."],
-		["还有一份爪印，签在了袖口上。", "Star South signed Cici’s sleeve, too."]],
+		["cici 的便签上也有一枚爪印。", "A paw print on Cici’s notepad, too."]],
 	"theo:3": [
 		["送生日卡那天，唱片店。", "The record shop on the day of the birthday card."],
-		["星期六，唱机也要过二十岁生日了。", "The record player turns twenty on Saturday."]],
+		["Xanni 说，Theo 收到姑妈的卡了。", "Xanni said Theo got his aunt’s card."]],
 	"blank:2": [
 		["环镇线。尘缘说，空着也没关系。", "Town Loop. “It can be blank.”"]],
 	"radio:3": [
 		["树下的棋摊又听得见报时了。", "The radio chimes at the chess table again."],
-		["他哼了个开头，对面的人接完了那首歌。", "Across the board, someone finished his tune."]],
+		["Arthur 打电话去唱片店找那张唱片。", "Arthur called the shop about a record."]],
 	"music_home:2": [
 		["树底下，Siri 收到音乐贺卡了。", "Under the tree, Siri got a musical card."],
 		["Siri 的贺卡一合上，南星就用鼻子拱开。", "Star South kept nosing Siri’s card open."]]

@@ -49,7 +49,7 @@ func hover(index:int)->void:
 func hear(who:String,interrupt:bool)->void:
 	var c=host.campaign
 	var turns:Array=c._round_conversation(who)
-	if not check(turns.size()==3,"follow-up is available to its resident"):return
+	if not check(turns.size()==(3 if c.journey.state.day==5 else 1),"follow-up is available to its resident"):return
 	var key_id:String=c._news_key(who,turns[0].zh)
 	c._talk({"speaker":c.ACTORS[who],"ambient":true,"casual":true,"news_key":key_id,"turns":turns},Callable(),true)
 	await wait_for(.35)

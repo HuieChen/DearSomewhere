@@ -24,7 +24,14 @@ func run() -> void:
             verify(turn.zh == original.text and turn.speaker == original.speaker, "authored words and speaker " + str(turn.source_id))
             verify(not turn.en.is_empty() and not seen.has(turn.source_id), "one bilingual reading of " + str(turn.source_id))
             seen[turn.source_id] = true
-    verify(seen.size() == manuscript.size() and seen.size() == 34, "all 34 supplied chapter turns are reachable")
+    verify(manuscript.size() == 34, "the supplied manuscript is intact")
+    var expected := [48,49,51,52,55,58,59,61,62,63,64,65,69,71,76]
+    for n in expected:
+        verify(seen.has("c24_%04d" % n), "retained chapter turn %s" % n)
+    verify(seen.size() == expected.size(), "only selected original lines play in the campaign")
+    for scene: Array in scenes:
+        for turn: Dictionary in scene:
+            verify("鼓" not in turn.zh and "drum" not in turn.en.to_lower(), "no drum references on repeat visits")
     for language: String in ["zh", "en"]:
         await visit(language)
     print("RAE_LOOKOUT checks=%d failures=%d" % [checks, errors.size()])
