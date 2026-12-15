@@ -832,6 +832,7 @@ func mount(spread_arrival:bool=false)->void:
         if current.get("place","") == host.view and not talks_at_bubble:
             target=UI.paper_action(host.stage,_interaction_label(current),Rect2(665,690,240,52),open_current)
             target.name="CampaignInteract"
+            _fit_shop_action()
         return
     if current.is_empty() or host.view!="world":return
     var place:String=current.place
@@ -976,6 +977,15 @@ func _show_room_objects(index:int)->void:
     var letter:=host.stage.get_node_or_null("DeskMayaLetter") as Button
     if letter!=null:letter.visible=index==1
 
+# Fit both locales on the actual slip without reducing type or changing
+# the painted hit areas on streets. Preserve the original centre.
+func _fit_shop_action()->void:
+    target.clip_text=false
+    target.text_overrun_behavior=TextServer.OVERRUN_NO_TRIMMING
+    target.size.x=maxf(240.0,ceilf(target.get_combined_minimum_size().x)+8.0)
+    target.position.x=785.0-target.size.x*.5
+    target.pivot_offset=target.size*.5
+
 func _interaction_label(current:Dictionary)->String:
     if journey.token()=="offer:1":return host._tr("出示广告单","Show the flyer")
     match journey.token():
@@ -1019,7 +1029,9 @@ func refresh_stage_language()->void:
         if not step.is_empty():
             var label:=_interaction_label(step)
             target.accessibility_name=label
-            if not target.text.is_empty():target.text=label
+            if not target.text.is_empty():
+                target.text=label
+                if host.view in host.SHOP_INTERIORS and target.name=="CampaignInteract":_fit_shop_action()
 
 # Arthur's small drawing already includes Siri. Keep the card handoff
 # on the visible raccoon, including when the visitor changes during a visit.
@@ -1872,7 +1884,8 @@ func map_letter_note()->String:
         "somewhere:0":
             if at("post_office") and host.post_office_room_index==1:
                 return host._tr("点窗下的分信格，写自己的信。","Click the sorting tray under the window to write your letter.")
-            return host._tr("去邮局右边的工作间，找窗下的分信格。","Find the tray under the window in the room on the right at the post office.")
+            if at("post_office"):return host._tr("去右边工作间，找窗下的分信格。","The tray is in the room on the right.")
+            return host._tr("回邮局右边的工作间写信。","Write your letter in the post office workroom.")
         "music_home:1":
             return host._tr("回邮局柜台，取那张会响的贺卡。","Pick up the musical card at the post office counter.")
         "last_letter:0":

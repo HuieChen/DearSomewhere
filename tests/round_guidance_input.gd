@@ -86,6 +86,12 @@ func run()->void:
     host._shop_room("bookstore")
     await wait_ready()
     await check_slip("programme","节目单","programme")
+    var action:=node("CampaignInteract") as Button
+    if verify(is_instance_valid(action),"programme has an action at the bookshop"):
+        var face:Font=action.get_theme_font("font")
+        var extent:float=face.get_string_size(action.text,HORIZONTAL_ALIGNMENT_LEFT,-1,action.get_theme_font_size("font_size")).x
+        verify(extent+action.get_theme_stylebox("normal").get_minimum_size().x<=action.size.x,"full programme label fits")
+        verify(is_equal_approx(action.position.x+action.size.x*.5,785.0),"button centre unchanged")
     setup_step("war_letter",0,false)
     host._post_office_room(0)
     await wait_ready()
