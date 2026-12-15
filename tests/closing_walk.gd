@@ -49,7 +49,7 @@ func run()->void:
 	var until:=Time.get_ticks_msec()+300000
 	var last_view_scale:=0.0
 	var sea_moves:=false
-	while not node("ClosingCredits") and Time.get_ticks_msec()<until:
+	while not host.stage.has_meta("closing_frames") and Time.get_ticks_msec()<until:
 		await process_frame
 		var reel=node("EndingReel")
 		if is_instance_valid(reel) and reel.phase=="title" and reel.clock<1.0:
@@ -132,16 +132,23 @@ func run()->void:
 	verify(host.view=="ending_still" and host.stage.get_child_count()==1 and node("ClosingBlack")!=null,"fade completes before any menu")
 	verify(j.state==before and not host.stage.get_meta("closing_score"),"no save changes and score released")
 	if not english:await key(KEY_ESCAPE)
-	var window:=create_timer(1.6)
+	# Simulated frames can outpace the background decoder by a large margin.
+	# Check the authored hold separately from the wall time to fetch the cover.
+	var tail:=create_timer(.68)
+	while not host.busy and host.view=="ending_still" and tail.time_left>0.0:await process_frame
+	verify(host.busy,"cover handoff starts within one beat after the final fade")
+	var return_limit:=Time.get_ticks_msec()+8000
+	var reveal_time:=0.0
 	var returned:=false
-	while window.time_left>0.0:
+	while Time.get_ticks_msec()<return_limit:
 		await process_frame
 		var passage=node("SceneTransition")
+		if host.view=="title":reveal_time+=host.get_process_delta_time()
 		if is_instance_valid(passage) and host.view=="title" and passage.coverage<.98 and passage.coverage>.03:
 			if not returned and passage.coverage<.6:await shot("05-return")
 			if passage.coverage<.6:returned=passage.blackout and not passage.loading_enabled and host.busy
 		if host.view=="title" and not host.busy:break
-	verify(returned and not host.busy,"direct black dissolve to title, no extra paper turn or long hold")
+	verify(returned and not host.busy and reveal_time<1.35,"direct black dissolve to title, no extra paper turn or long hold")
 	await wait_ready()
 	verify(host.view=="title" and node("NewShift")!=null,"automatic and manual return restore focus")
 	host._close_last_shift()
