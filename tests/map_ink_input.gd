@@ -1,6 +1,7 @@
 extends "res://tests/letter_trail_input.gd"
 ## Replayable input simulations using isolated saves, not a blind playthrough.
 const Album = preload("res://scripts/campaign/round_imprints.gd")
+var profile:=OS.get_environment("MAP_PROFILE")
 var english:bool
 var j
 var initial:Dictionary
@@ -12,7 +13,7 @@ func run()->void:
     root.content_scale_size=Vector2i(1600,900)
     root.content_scale_mode=Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
     root.size=Vector2i(960,540) if english else Vector2i(1280,720)
-    if OS.get_environment("MAP_PROFILE")=="small":root.size=Vector2i(800,450)
+    if profile=="small":root.size=Vector2i(800,450)
     host=Host.new()
     host.allow_display_changes=false
     root.add_child(host)
@@ -21,6 +22,7 @@ func run()->void:
     host.core.save_path="user://qa/ink-core.json"
     host.preferences.path="user://qa/ink-prefs.json"
     host.core.new_game()
+    if profile=="silent":host.sound.set_muted(true)
     host.sound.cue_played.connect(func(cue:String,_file:String):sounds.append(cue))
     j=host.campaign.journey
     j.path="user://qa/ink.json"
@@ -45,9 +47,13 @@ func run()->void:
             await shot("late-visit")
         host._close()
         await settle(.18)
-    await _draw_route()
-    await _album()
-    print("INK_RESULT ",root.size," en=",english," checks=",checks," failures=",errors.size())
+    if profile=="chapters":
+        if verify(not prior.is_empty(),"requires a five-day input save with late anonymous letters"):
+            await _reopen_chapters()
+    else:
+        await _draw_route()
+        await _album()
+    print("INK_RESULT ",profile," ",root.size," en=",english," checks=",checks," failures=",errors.size())
     if errors.is_empty():root.propagate_notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
     else:quit(1)
 
@@ -98,7 +104,13 @@ func _draw_route()->void:
             await pointer(center,"up")
             verify(node("RoutePencil")!=null and host.campaign.current_hunch()=="","Esc stops pencil only")
             await click("MapHunch")
-        await _loop(center,Vector2(54,42))
+        if count>0 and profile=="keys":
+            node("Map_"+target).grab_focus()
+            await key(KEY_ENTER)
+        elif count>0 and profile=="tap":
+            await click_at(center)
+        else:
+            await _loop(center,Vector2(54,42),-TAU if profile=="silent" else TAU)
         verify(host.campaign.current_hunch()==target and root.find_child("LetterPencilMark",true,false)!=null,"circle on "+token)
         verify(j.token()==token and host.view=="post_office_room" and Album.earned(j).is_empty(),"pin is not a completed visit "+token)
         if count==0:
@@ -167,7 +179,8 @@ func _album()->void:
                 verify(book.failed.has(token) and book.solved.is_empty() and host.view=="post_office_room","miss gives a clue, never travels")
                 await shot("retry")
             sounds.clear()
-            if count%3==0:
+            var mode:int={"tap":2,"keys":1,"drag":0}.get(profile,count%3)
+            if mode==0:
                 await pointer(source,"down")
                 var motion:=InputEventMouseMotion.new()
                 motion.position=root.get_final_transform()*(source+Vector2(32,3))
@@ -180,7 +193,7 @@ func _album()->void:
                 verify(book.dragging,"drag began "+token)
                 await pointer(center,"move")
                 await pointer(center,"up")
-            elif count%3==1:
+            elif mode==1:
                 node(handle).grab_focus()
                 await key(KEY_ENTER)
                 node("Map_"+target).grab_focus()
@@ -193,7 +206,10 @@ func _album()->void:
                 await shot("failed")
                 return
             verify(book.slip.get_global_rect().encloses(book.clue.get_global_rect()),"clue contained "+token)
-            verify("stamp" in sounds and Trail.SOUNDS[target] in sounds,"audible clue then stamp "+token+" "+str(sounds))
+            if profile=="silent":
+                verify("stamp" not in sounds and Trail.SOUNDS[target] not in sounds,"muted clue and stamp "+token)
+            else:
+                verify("stamp" in sounds and Trail.SOUNDS[target] in sounds,"audible clue then stamp "+token+" "+str(sounds))
             verify(book.clue.get_line_count()<=4 and book.clue.get_minimum_size().y<=116,"answer fits paper "+token)
             if token in ["mayor:1","anonymous:3","music_home:2"]:await shot("placed-"+handle)
             count+=1
@@ -208,3 +224,51 @@ func _album()->void:
     await click("Map_bookstore")
     await wait_ready()
     verify(host.view=="world" and host.campaign.at("bookstore"),"regular map still travels")
+
+# Load the five actual chapters in non-chronological order. No event injection.
+func _reopen_chapters()->void:
+    var itinerary:={
+        1:{"mayor:1":"community_center","offer:1":"residential"},
+        2:{"returned_mayor:1":"community_center","cat_letter:1":"residential","food_application:1":"market"},
+        3:{"war_letter:2":"chess_stall","cici_forward:2":"community_center","blank:1":"bus_stop"},
+        4:{"old_quarrel:1":"chess_stall","visible:1":"community_center","solmere:1":"community_center","rae:1":"lookout"},
+        5:{"music_home:2":"chess_stall","anonymous:1":"lookout","anonymous:2":"food_truck","anonymous:3":"tarot_shop"}
+    }
+    for d:int in [4,1,3,2,5]:
+        if not verify(j.select_chapter(d) and j.load_journey() and j.state.day==d,"reload chapter "+str(d)):return
+        var before:Dictionary=j.state.duplicate(true)
+        host._map()
+        await settle(.42)
+        var book:=node("RoundImprints") as Album
+        if not verify(book!=null and book.day==d and book.pages.size()==d,"no later visits in chapter "+str(d)):return
+        for past:int in book.pages:
+            verify(book.pages[past].size()==itinerary[past].size(),"only completed visits in chapter "+str(past))
+            for token:String in itinerary[past]:
+                verify(book.pages[past].get(token,{}).get("place","")==itinerary[past][token],"place in saved route "+token)
+        for token:String in itinerary[d]:
+            var handle:="Print_"+token.replace(":","_")
+            if token=="mayor:1":
+                # Navigate from the building to the margin and back without
+                # granting the stamp focus programmatically.
+                if not await _tab_to(handle):return
+                await key(KEY_ENTER)
+                if not verify(book.picked==token,"Tab and Enter pick the first stamp"):return
+                if not await _tab_to("Map_community_center"):return
+                await key(KEY_ENTER)
+            else:
+                if not await click(handle):return
+                if not await click("Map_"+itinerary[d][token]):return
+            await settle(.3)
+            if not verify(is_instance_valid(book) and book.solved.has(token),"replay from chapter "+token):return
+        await shot("recalled-"+str(d))
+        await click("ClosePaperMap")
+        await wait_ready()
+        verify(j.state==before,"reading a past route leaves its checkpoint alone "+str(d))
+        print("INK_CHAPTER ",d," prints=",itinerary[d].size())
+
+func _tab_to(control:String)->bool:
+    for attempt in 36:
+        var target:=node(control)
+        if is_instance_valid(target) and target.has_focus():return true
+        await key(KEY_TAB)
+    return verify(false,"reach "+control+" with Tab")
