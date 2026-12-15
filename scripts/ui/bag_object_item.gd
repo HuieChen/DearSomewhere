@@ -26,6 +26,12 @@ func attach_art(node:Control)->void:
 	artwork=node
 	_rest=artwork.position
 
+func _gui_input(event:InputEvent)->void:
+	# Enter and the map/notebook shortcuts must act on the previewed item.
+	if disabled or not event is InputEventMouseMotion or event.button_mask!=0:return
+	if not has_focus():grab_focus()
+	else:set_raised(true)
+
 func set_raised(raised:bool)->void:
 	if not is_instance_valid(artwork) or raised==_raised:return
 	_raised=raised

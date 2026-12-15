@@ -23,6 +23,7 @@ var _wave_history:Array[float]=[]
 var _wave_clock:=0.0
 var _meter_peak:=Vector2.ZERO
 var directory:="user://recordings"
+var library_only:=false
 var road:Control
 var sound:Node
 var recording:=false
@@ -130,7 +131,10 @@ func _ready()->void:
 	sound.recorder_focus=true
 	if is_instance_valid(road):road.field_sound.set_focus(true,_world_aim())
 	_refresh_library();get_window().focus_exited.connect(_focus_lost)
-	record_button.grab_focus()
+	if library_only:
+		record_button.hide()
+		record_hint.hide()
+	else:record_button.grab_focus()
 func label(text:String,rect:Rect2,px:int)->Label:
 	var value:=UI.label(_page,text,rect,px,UI.ACTION_INK);value.autowrap_mode=TextServer.AUTOWRAP_OFF;value.clip_text=true;value.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS;value.size=rect.size;value.mouse_filter=Control.MOUSE_FILTER_IGNORE;return value
 func button(text:String,rect:Rect2,callback:Callable)->Button:
@@ -155,7 +159,10 @@ func _input(event:InputEvent)->void:
 	# list. Otherwise its explicit movement cache outlives the physical key.
 	if key in MOVEMENT_KEYS and not event.pressed and is_instance_valid(road) and is_instance_valid(road.courier):road.courier.set_tool_movement(key,false)
 	if key==KEY_ESCAPE and event.pressed and not event.echo and library.get_parent().visible:
-		_set_library_visible(false);get_viewport().set_input_as_handled();return
+		get_viewport().set_input_as_handled()
+		if library_only:request_close()
+		else:_set_library_visible(false)
+		return
 	var focus:=get_viewport().gui_get_focus_owner()
 	if focus==title_edit or focus==library or event.ctrl_pressed or event.alt_pressed or event.meta_pressed:return
 	# Only a new press can start a walk. Echoes may outlive a shortcut,
@@ -175,7 +182,7 @@ func _unhandled_key_input(event:InputEvent)->void:
 			else:request_close()
 		elif key==KEY_R:toggle_recording();get_viewport().set_input_as_handled()
 		elif key==KEY_P:toggle_playback();get_viewport().set_input_as_handled()
-		elif key==KEY_H:visual_hint.button_pressed=not visual_hint.button_pressed;get_viewport().set_input_as_handled()
+		elif key==KEY_H and not library_only:visual_hint.button_pressed=not visual_hint.button_pressed;get_viewport().set_input_as_handled()
 func _process(delta:float)->void:
 	if _closing:return
 	if location_provider.is_valid():location_caption=location_provider.call()
@@ -200,13 +207,14 @@ func _process(delta:float)->void:
 	record_button.tooltip_text=t("R · 重试保存","R · Retry saving") if waiting else t("R · 开始 / 停止录音","R · Start / stop recording")
 	record_button.accessibility_name=t("重试保存","Retry saving") if waiting else t("录音 / 停止","Record / stop")
 	mode_label.text=t("录制","REC") if recording else (t("待保存","UNSAVED") if pending_audio!=null else (t("待补记","DETAILS") if waiting else (t("回听","PLAY") if playback.playing else t("监听","MONITOR"))))
+	if library_only and not playback.playing:mode_label.text=t("录音","LIBRARY")
 	if recording:
 		elapsed+=delta
 		if elapsed>=MAX_SECONDS:stop_recording()
 	var seconds:=elapsed if recording else (pending_audio.get_length() if pending_audio!=null else (playback.get_playback_position() if playback.playing else _selected_seconds))
 	clock_label.text="%02d:%02d"%[int(seconds)/60,int(seconds)%60]
 	var has_recording:=not selected_path.is_empty() or not last_path.is_empty()
-	library_button.visible=has_recording
+	library_button.visible=has_recording and not library_only
 	play_button.visible=has_recording
 	library_button.disabled=recording or pending_audio!=null
 	play_button.disabled=recording or pending_audio!=null or not has_recording
@@ -243,9 +251,12 @@ func open_library(path:String="")->bool:
 	_refresh_library()
 	var index:=paths.find(path)
 	if index<0:
-		stop_playback();selected_path="";last_path="";title_edit.text="";library.deselect_all()
+		stop_playback();selected_path="";last_path="";title_edit.text="";_selected_seconds=0.0;library.deselect_all()
 		status.text=t("无法打开录音","Recording unavailable");return false
 	_select(index)
+	if selected_path==path:
+		library.select(index)
+		library.ensure_current_is_visible()
 	return selected_path==path
 func _release_movement()->void:
 	if not is_instance_valid(road) or not is_instance_valid(road.courier):return
@@ -266,6 +277,7 @@ func _set_library_visible(visible:bool)->bool:
 	else:library_button.grab_focus()
 	return true
 func toggle_recording()->void:
+	if library_only:return
 	if recording:stop_recording();return
 	# A retry completes the stopped take. Starting another take is a new press.
 	if _save_waiting():
@@ -320,7 +332,7 @@ func _refresh_library()->void:
 		_selected_seconds=float(_metadata(selected_path).get("seconds",0.0))
 	else:
 		selected_path="";last_path="";title_edit.text="";_selected_seconds=0.0
-	library_button.visible=not paths.is_empty()
+	library_button.visible=not paths.is_empty() and not library_only
 	play_button.visible=not paths.is_empty()
 	empty_library.visible=paths.is_empty()
 	title_edit.editable=not recording and not paths.is_empty()
