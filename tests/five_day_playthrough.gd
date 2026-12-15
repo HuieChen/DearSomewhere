@@ -609,6 +609,18 @@ func play_one_visit(language:String,quarrel_choice:String,check_map:bool,toured:
     var current:Dictionary=journey.current_step()
     if token in host.campaign.ROUND_POSTMARKS:
         verify(token not in host.campaign.round_postmarks(),"no souvenir before the signature "+token)
+    var signup:bool="--qa-star-signup" in OS.get_cmdline_user_args()
+    if token in ["cici_forward:2","solmere:1","dog_gift:0","dog_gift:1","dog_gift:4"]:
+        verify(journey.state.flags.get("mayor_reply","")==("ask" if signup else "decline"),"reply still present "+token)
+        if token=="cici_forward:2":
+            verify("南星" in current.turns[0].zh and "Star South" in current.turns[0].en,"Cici expects mail for the dog")
+        if token=="solmere:1":
+            verify(("报名" if signup else "活动") in current.turns.back().zh,"the postbag reminds Cici of Anne's question")
+        if token=="dog_gift:0":
+            verify(("几个人" if signup else "野餐") in current.turns[0].zh,"the neighbour replies to the actual question")
+        if token=="dog_gift:4":
+            verify(journey.state.flags.get("dog_photo","")==("desk" if signup else "garden"),"correct print sent")
+            verify(("院子" if signup else "办公桌") in current.turns[0].zh.split("？")[-1],"Cici has the remaining photo")
     print("ROUTE "+token+" "+str(current.kind)+" "+str(current.place))
     print("ROUTE_MS ",token," ",Time.get_ticks_msec())
     if token=="somewhere:0" or token=="maya_truth:letter":
@@ -854,6 +866,9 @@ func operate(journey,current:Dictionary,token:String,language:String,quarrel_cho
                 await wait_ready()
             var chosen:String=current.get("correct",current.options[0].id)
             if token=="old_quarrel:2":chosen=quarrel_choice
+            if "--qa-star-signup" in OS.get_cmdline_user_args():
+                if token=="returned_mayor:2":chosen="ask"
+                if token=="dog_gift:1":chosen="desk"
             if token=="grandmother:2":
                 verify(not host.modal.title_label.is_visible_in_tree(),"the cord presents its own grip without a caption")
                 await shot("grandma-cord")
