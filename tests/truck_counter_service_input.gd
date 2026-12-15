@@ -157,19 +157,16 @@ func towel_grip(view:Control,day:int,food:RigidBody2D)->void:
 	var pan=view.kitchen.pan_closeup
 	var rest:Transform2D=pan._rest_pose(0.0)
 	var grip_x:float=[0.,207.,0.,142.,49.,222.][day]
-	var grip:Vector2=pan.PARK+pan.Turner.metal_point(Vector2(grip_x,0),pan._neck(),pan.PARK_ANGLE,
-		pan.REST_PITCH,pan.REST_ROLL,pan.CAMERA_ELEVATION,pan.TOOL_SCALE)
+	var grip:Vector2=rest*Vector2(grip_x,0)
 	var dry:float=food.get_meta("thermal").get("stir_work",0.)
 	verify(is_equal_approx(rest.y.length(),pan.TOOL_SCALE),"the blade keeps its working width on the towel")
 	var upper:Rect2=pan.get_node("SwapView").get_rect()
 	var lower:Rect2=pan.get_node("SeasonFromPan").get_rect()
-	var tip:Vector2=pan.PARK+pan.Turner.metal_point(Vector2(230,0),pan._neck(),pan.PARK_ANGLE,
-		pan.REST_PITCH,pan.REST_ROLL,pan.CAMERA_ELEVATION,pan.TOOL_SCALE)
+	var tip:Vector2=rest*Vector2(230,0)
 	verify(tip.y+18<lower.position.y and tip.x>20,"grip has space above the seasoning controls")
 	for step in range(1,11):
 		var t:=step/10.0
-		var raised:Vector2=pan.PARK+pan.Turner.metal_point(Vector2(230,0),pan._neck(),pan.PARK_ANGLE-pan.HOVER_YAW*t,
-			pan.REST_PITCH+pan.HOVER_PITCH*t,pan.REST_ROLL+pan.HOVER_ROLL*t,pan.CAMERA_ELEVATION,pan.TOOL_SCALE)
+		var raised:Vector2=pan._rest_pose(pan.HOVER_HEIGHT*t)*Vector2(230,0)
 		verify(absf(raised.x-tip.x)<1.0,"hover keeps the grip centered at "+str(step))
 	for corner in [Vector2(-40,31.5),Vector2(-40,-31.5)]:
 		var at:Vector2=pan._rest_pose(pan.HOVER_HEIGHT)*corner
