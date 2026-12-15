@@ -10,6 +10,7 @@ class Accent extends Control:
     var amount := 0.0
     var held := false
     var pointer_over := false
+    var pointer_focus := false
     var motion: Tween
     var moving_art: Control
     var art_home := Vector2.ZERO
@@ -29,7 +30,7 @@ class Accent extends Control:
         target.mouse_entered.connect(_hover.bind(true))
         target.mouse_exited.connect(_hover.bind(false))
         target.focus_entered.connect(_refresh)
-        target.focus_exited.connect(_refresh)
+        target.focus_exited.connect(_forget_pointer_focus)
         target.visibility_changed.connect(_visibility)
         target.gui_input.connect(_input_on_target)
         if target is BaseButton:
@@ -47,30 +48,49 @@ class Accent extends Control:
         held = down
         _refresh()
 
-    func _visibility() -> void:
-        if not target.is_visible_in_tree():
-            held = false
-            pointer_over = false
+    func _forget_pointer_focus() -> void:
+        pointer_focus = false
         _refresh()
 
+    func _clear_touch() -> void:
+        held = false
+        pointer_over = false
+        pointer_focus = true
+        if motion and motion.is_valid():motion.kill()
+        _ink(0.0)
+
+    func _visibility() -> void:
+        if not target.is_visible_in_tree():
+            _clear_touch()
+        else:
+            _forget_pointer_focus()
+
     func _input_on_target(event: InputEvent) -> void:
-        if target is BaseButton:return
         if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
-            _press(event.pressed and not event.canceled)
+            if event.canceled:
+                _clear_touch()
+                return
+            if event.pressed:pointer_focus = true
+            if not target is BaseButton:_press(event.pressed)
+        elif event is InputEventMouseMotion and held and pointer_focus:
+            # A button continues receiving motions after a drag leaves it.
+            var inside := Rect2(Vector2.ZERO,target.size).has_point(event.position)
+            if pointer_over != inside:_hover(inside)
 
     func _notification(what: int) -> void:
-        if what == NOTIFICATION_WM_WINDOW_FOCUS_OUT and is_instance_valid(target):
-            held = false
-            pointer_over = false
-            _refresh()
+        if not is_instance_valid(target):return
+        if what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:_clear_touch()
+        elif what == NOTIFICATION_WM_WINDOW_FOCUS_IN and controller.keyboard_navigation:
+            _forget_pointer_focus()
 
     func _refresh() -> void:
         if not is_inside_tree():return
         if motion and motion.is_valid():motion.kill()
         var aim := 0.0
         if _enabled() and target.is_visible_in_tree():
-            if held:aim = .62
-            elif pointer_over or target.has_focus():aim = 1.0
+            if held and (pointer_over or not pointer_focus):aim = .62
+            elif pointer_over or (target.has_focus() and not pointer_focus):aim = 1.0
+        if is_zero_approx(aim) and is_zero_approx(amount):return
         motion = create_tween()
         motion.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
         motion.tween_method(_ink,amount,aim,.075 if held else .14)
@@ -126,7 +146,10 @@ func _input(event: InputEvent) -> void:
     var focused := get_viewport().gui_get_focus_owner()
     if focused:
         var accent := focused.get_node_or_null(NodePath(CUE_NAME)) as Control
-        if accent:accent.queue_redraw()
+        if accent is Accent:
+            accent.pointer_focus = not active
+            accent._refresh()
+            accent.queue_redraw()
 
 func _ready() -> void:
     get_tree().node_added.connect(_consider_later)

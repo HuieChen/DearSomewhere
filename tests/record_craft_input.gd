@@ -151,9 +151,22 @@ func run():
     await drag(picker.PROOF.get_center(),picker.PROOF.get_center()+Vector2(102,0))
     verify(p.step==1 and picker.slider.value<.49,"dragging a landscape proof moves its crop without printing")
     await shot("04-photo")
+    verify(picker.PRINTS.size()==24,"four groups of six works")
     for i in picker.PRINTS.size():
+        if i>0 and i%6==0:
+            var kept:int=p.source_art_id
+            await click(picker.get_node("NextPrints").get_global_rect().get_center())
+            verify(picker.page==int(i/6) and p.source_art_id==kept,"turn a page without changing the chosen proof")
         await click(picker._tiles[i].get_global_rect().get_center())
         verify(p.source_art_id==picker.PRINTS[i][0] and p.cover_source=="print" and p.source_photo_id=="","switch to public print "+str(i))
+        if i%6==0:
+            verify(picker.caption.text.contains("Kandinsky" if locale=="en" else "康定斯基"),"Kandinsky credit")
+            await shot("art-page-"+str(picker.page+1))
+    await click(picker.get_node("NextPrints").get_global_rect().get_center())
+    verify(picker.page==0,"last page wraps to the first")
+    await click(picker.get_node("PrevPrints").get_global_rect().get_center())
+    verify(picker.page==3,"back from the first sheet wraps to the last")
+    await click(picker.get_node("NextPrints").get_global_rect().get_center())
     await click(picker._tiles[2].get_global_rect().get_center())
     var old_crop:float=picker.slider.value
     await drag(picker.PROOF.get_center(),picker.PROOF.get_center()+Vector2(0,78))
@@ -161,13 +174,15 @@ func run():
     await click(picker.choices.get_child(0).get_global_rect().get_center())
     verify(p.cover_source=="visual" and p.pending_photo==null and p.source_art_id==0,"return to the sound visual without leaving stale credit")
     await click(picker._tiles[1].get_global_rect().get_center())
+    verify(p.source_art_id==36721,"original museum IDs remain selectable")
+    await click(picker._tiles[0].get_global_rect().get_center())
     await shot("04-cover")
     await click(p.next_button.get_global_rect().get_center())
     var deadline:=Time.get_ticks_msec()+10000
     while p.step==1 and Time.get_ticks_msec()<deadline:await process_frame
     verify(p.step==2 and p.texture!=null,"cover is printed from the selected frame")
     await click(p.change_button.get_global_rect().get_center())
-    verify(p.step==1 and p.source_art_id==36721,"return from printer preserves artwork and title")
+    verify(p.step==1 and p.source_art_id==-8987,"return from printer preserves artwork and title")
     await click(p.next_button.get_global_rect().get_center())
     await wait(.25)
     for stage in range(2,11):
@@ -222,7 +237,7 @@ func run():
     var change=studio.drawer.find_child("ReviseSleeve",true,false)
     await click(change.get_global_rect().get_center())
     var revision=studio.press
-    verify(revision.step==1 and revision.source_art_id==36721,"shelf opens the stored print in the cover editor")
+    verify(revision.step==1 and revision.source_art_id==-8987,"shelf opens the stored print in the cover editor")
     await click(revision.picker.choices.get_child(1).get_global_rect().get_center())
     item=studio.drawer.find_child("CoverPhoto_0",true,false)
     await click(item.get_global_rect().get_center())
