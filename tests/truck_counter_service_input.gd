@@ -731,6 +731,45 @@ func visit(day:int,place:String,minute:int)->void:
 			var plate_point:Vector2=(piece.position-w.plate.center)/game._plating_canvas.PLATE_WORLD_RADII
 			verify(plate_point.length()<=1.0,"plate anchor survived the pan physics tick")
 	await snap("plate")
+	if day==3 and "--bowl-retry" in OS.get_cmdline_user_args():
+		var stock:float=w.pan.water_ml
+		var serveware:Dictionary={}
+		for control in game.modal.find_children("*","Button",true,false):
+			for label in ["平盘","汤碗","从锅盛汤（100 ml）","汤倒回锅"]:
+				if control.text==game._word(label):
+					serveware[label]=control
+		if not verify(serveware.size()==4 and stock>=100,"vessel controls and measured water available"):return
+		var flat:Button=serveware["平盘"]
+		var bowl:Button=serveware["汤碗"]
+		var ladle:Button=serveware["从锅盛汤（100 ml）"]
+		if flow.english:verify(serveware["汤倒回锅"].text=="Pour broth back","distinguish broth transfer from returning to cook")
+		await click(bowl,view)
+		await create_timer(.15).timeout
+		if not verify(bowl.button_pressed and ladle.is_visible_in_tree(),"bowl opens ladle"):return
+		await click(ladle,view)
+		if not verify(is_equal_approx(game.session.presentation.get("broth_ml",0.0),100.) and is_equal_approx(w.pan.water_ml+100.,stock),"one ladle moves exactly 100 ml"):return
+		await snap("broth")
+		await click(flat,view)
+		await snap("keep-bowl")
+		verify(game.session.presentation.vessel=="bowl" and bowl.button_pressed and not flat.button_pressed and ladle.is_visible_in_tree(),"blocked switch keeps the bowl selected")
+		await click(ladle,view)
+		await click(ladle,view)
+		verify(absf(game.session.presentation.broth_ml-stock)<.01 and absf(w.pan.water_ml)<.01,"cannot ladle past the empty pan")
+		await click(serveware["汤倒回锅"],view)
+		verify(absf(w.pan.water_ml-stock)<.01 and not game.session.presentation.has("broth_ml"),"all broth returns once")
+		await click(flat,view)
+		verify(flat.button_pressed and not ladle.is_visible_in_tree(),"can use the plate again")
+		await click(bowl,view)
+		await create_timer(.15).timeout
+		await click(ladle,view)
+		key(KEY_ESCAPE)
+		if not await wait_stage(flow,"pan"):return
+		await create_timer(.45).timeout
+		verify(absf(w.pan.water_ml-stock)<.05 and not game.session.presentation.has("broth_ml"),"cancel with soup restores the pan")
+		verify(w.pan.contains_food(batch[0]) and pan.pieces.has(batch[0].get_instance_id()),"potato returns with the liquid")
+		await snap("broth-return")
+		await click(flow.plate,view)
+		if not await wait_stage(flow,"plate"):return
 	var served_weights:Dictionary={}
 	if observe:
 		var seen_oil:=false

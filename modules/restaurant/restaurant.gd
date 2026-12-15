@@ -2587,18 +2587,23 @@ func _show_plating(review_before_serving := false) -> void :
 	broth_row.add_theme_constant_override("separation", 8)
 	tools.add_child(broth_row)
 	var dishes := ButtonGroup.new()
+	var vessels := {}
+	# ButtonGroup deselects the previous tab before the click can be
+	# refused. Restore both tabs from the actual vessel even on refusal.
+	var sync_vessels := func():
+		var selected: String = session.presentation.get("vessel", "plate")
+		for id: String in vessels:
+			vessels[id].set_pressed_no_signal(id == selected)
+		broth_row.visible = selected == "bowl"
 	for choice in [["plate", "平盘"], ["bowl", "汤碗"]]:
 		var vessel_id: String = choice[0]
 		var control := _tool_button(vessel_row, choice[1], func(): _set_serving_vessel(vessel_id), 138)
 		control.button_group = dishes
 		control.toggle_mode = true
-		var sync := func():
-			var bowl: bool = session.presentation.get("vessel", "plate") == "bowl"
-			control.set_pressed_no_signal(bowl == (vessel_id == "bowl"))
-			broth_row.visible = bowl
-		control.pressed.connect(sync)
-		_plating_canvas.changed.connect(sync)
-		sync.call()
+		vessels[vessel_id] = control
+		control.pressed.connect(sync_vessels)
+	_plating_canvas.changed.connect(sync_vessels)
+	sync_vessels.call()
 	_tool_button(broth_row, "从锅盛汤（100 ml）", _pour_broth_action, 272)
 	_tool_button(broth_row, "汤倒回锅", _return_broth_action, 272)
 
