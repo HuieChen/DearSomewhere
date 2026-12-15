@@ -6,6 +6,15 @@ class Source extends Button:
     var station:Control
     var grip:Vector2
     var in_transit:=false
+    var _routed:=false
+    var _return_ink:Tween
+
+    func begin_routed_drag()->void:
+        # Take the full artwork, even when we caught it halfway back.
+        if _return_ink and _return_ink.is_valid():_return_ink.kill()
+        get_node("Face").modulate.a=1.0
+        in_transit=true
+        _routed=true
 
     func _get_drag_data(at:Vector2)->Variant:
         grip=at
@@ -31,8 +40,14 @@ class Source extends Button:
             in_transit=false
             if not is_instance_valid(get_node_or_null("Face")):return
             self_modulate.a=1.0
-            get_node("Face").modulate.a=1.0
-            if not is_drag_successful():returned.emit()
+            var face:=get_node("Face") as Control
+            var cancelled:=not is_drag_successful()
+            if _routed and cancelled and face.is_visible_in_tree():
+                _return_ink=face.create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+                _return_ink.tween_property(face,"modulate:a",1.0,.085)
+            else:face.modulate.a=1.0
+            _routed=false
+            if cancelled:returned.emit()
 
 # A delivery carries its own action slip. Keep it off the dragged artwork
 # without changing pickup, sorting or map drags that share Source.

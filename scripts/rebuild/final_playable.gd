@@ -2267,6 +2267,8 @@ func _bag(focus_letter:String="",feedback:bool=true,campaign_mode:bool=false) ->
 	var rebuilding_bag:=is_instance_valid(modal) and modal.name in ["MailBag","CampaignSatchel"]
 	var root:=_overlay(not rebuilding_bag)
 	root.name="CampaignSatchel" if campaign_mode else "MailBag"
+	if view=="world" and is_instance_valid(walker):
+		PaperPresentation.bind_street(root,walker,_closeup_hidden_residents)
 	if _bag_photos_visible:
 		var photos:Array[String]=FieldCamera.photo_paths(_photo_directory())
 		var width:=clampf(104+mini(photos.size(),4)*250,856,1112)

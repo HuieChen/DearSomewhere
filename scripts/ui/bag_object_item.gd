@@ -7,6 +7,7 @@ var _held:=false
 var _motion:Tween
 
 func _ready()->void:
+	set_process(false)
 	set_meta("owns_interaction_feedback",true)
 	var empty:=StyleBoxEmpty.new()
 	for state:String in ["normal","hover","pressed","hover_pressed","disabled","focus"]:
@@ -31,26 +32,37 @@ func set_raised(raised:bool)->void:
 	if not _held:_settle()
 
 func _press()->void:
-	if not is_instance_valid(artwork) or disabled:return
+	if not is_instance_valid(artwork) or disabled or not is_visible_in_tree():return
 	_held=true
-	if _motion:_motion.kill()
-	# Press the illustration against the lining. Keep the slot under the finger.
-	artwork.position=_rest+Vector2.DOWN
+	set_process(true)
+	# Keep contact immediate without jumping the full distance from hover.
+	var contact:=_rest+Vector2.DOWN
+	artwork.position=artwork.position.move_toward(contact,.65)
+	_move(contact,.068)
+
+func _process(_delta:float)->void:
+	if disabled:_reset()
 
 func _release()->void:
 	if not _held:return
 	_held=false
+	set_process(false)
 	_settle()
 
 func _reset()->void:
 	if _motion:_motion.kill()
+	set_process(false)
 	_held=false
 	_raised=false
 	if is_instance_valid(artwork):artwork.position=_rest
 
 func _settle()->void:
 	if not is_instance_valid(artwork):return
+	if disabled or not is_visible_in_tree():_reset();return
+	_move(_rest+Vector2.UP*(6 if _raised else 0),.115)
+
+func _move(destination:Vector2,duration:float)->void:
 	if _motion:_motion.kill()
-	_motion=create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	_motion.tween_property(artwork,"position",_rest+Vector2.UP*(6 if _raised else 0),.11)
+	_motion=create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_motion.tween_property(artwork,"position",destination,duration)
 
