@@ -3260,7 +3260,7 @@ func _change_scene(build:Callable, overnight:=false, arrival_family:="", interio
 	var preparing_resume:=_warming_arrival and build==_resume
 	# Both the completed walk and Skip already delivered a solid black frame.
 	# Raise the title under it directly, without a snapshot or a page turn.
-	var from_credits:=view=="ending_still" and stage.get_meta("closing_finished",false)==true
+	var from_credits:bool=view=="ending_still" and stage.get_meta("closing_finished",false)
 	if from_credits:
 		fade.blackout=true
 		fade.coverage=1.0
