@@ -226,8 +226,16 @@ static func paginate(document:RichTextLabel,paragraphs:Array)->Array:
     for item:String in paragraphs:
         if item in ["Jo","7月26日","艾琳"] and not groups.is_empty():groups[-1]+="\n\n"+item
         else:groups.append(item)
-    # Select complete paragraphs using this manuscript's actual font and paper.
+    # Each group starts on its own line on a fixed-width page. Shape it only
+    # once. Measure the blank line with the actual font, including its leading.
     var count:=groups.size()
+    if count<=1:return groups
+    var heights:=PackedInt32Array()
+    for group in groups:
+        document.text=group
+        heights.append(document.get_content_height())
+    document.text=groups[0]+"\n\n"+groups[1]
+    var spacing:=document.get_content_height()-heights[0]-heights[1]
     var costs:=PackedFloat64Array()
     costs.resize(count+1)
     costs.fill(INF)
@@ -235,11 +243,10 @@ static func paginate(document:RichTextLabel,paragraphs:Array)->Array:
     var ends:=PackedInt32Array()
     ends.resize(count)
     for start in range(count-1,-1,-1):
-        var words:=""
+        var height:=0
         for end in range(start+1,count+1):
-            words+=("" if end==start+1 else "\n\n")+groups[end-1]
-            document.text=words
-            var height:=document.get_content_height()
+            if end>start+1:height+=spacing
+            height+=heights[end-1]
             if height>document.size.y-5 and end>start+1:break
             var cost:=pow(height/document.size.y-.84,2)+costs[end]
             if cost<costs[start]:

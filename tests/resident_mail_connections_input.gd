@@ -13,7 +13,11 @@ func run()->void:
     var j=host.campaign.journey
     j.path="user://qa/town-mail-%d/campaign.json"%Time.get_ticks_usec()
     var ids:Array=j.mail_details.keys()
-    verify(ids.size()==7,"seven linked letters")
+    var linked:=["offer","theo","music_home","radio","cover_letter"]
+    verify(ids.size()==linked.size() and ids.all(func(id):return id in linked),"only witnessed links survive")
+    for token in ["theo:3","rae:2","performance:0"]:
+        var handoff:Dictionary=j.event(token.get_slice(":",0)).steps[int(token.get_slice(":",1))]
+        verify(not handoff.has("optional_question"),"no extra prompts at "+token)
     for id:String in ids:
         j.new_journey()
         var mentions:=0

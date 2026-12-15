@@ -204,7 +204,7 @@ func _layout_caption()->void:
 		# margin would put its name directly on the community centre.
 		# Straddle that upper edge. The strip stays between the neighbouring
 		# clock tower and the dog's eyes, with the same rect for the drop.
-		if spread_mail and selected.name==&"Map_statue":
+		if selected.name==&"Map_statue":
 			_caption.position.y=selected.position.y-_caption.size.y*.6
 	else:_caption.position=Vector2((size.x-_caption.size.x)*.5,42)
 
