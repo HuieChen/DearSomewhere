@@ -1,5 +1,5 @@
 extends "res://tests/five_day_playthrough.gd"
-## Skip during the address or, with --bookshop, between the two reading pages.
+## Skip at the address, the bookshop page turn or either side of the loft.
 func run()->void:
     var english:="--english" in OS.get_cmdline_user_args()
     root.unfocusable=true
@@ -13,7 +13,9 @@ func run()->void:
     host.preferences.set_value("text_speed","fast")
     await settle(.65)
     if not await click("NewShift"):quit(1);return
-    var deadline:=Time.get_ticks_msec()+22000
+    var entering:="--loft-in" in OS.get_cmdline_user_args()
+    var leaving:="--loft-out" in OS.get_cmdline_user_args()
+    var deadline:=Time.get_ticks_msec()+(65000 if entering or leaving else 22000)
     var film:Control
     var first:=""
     var shop_turn:="--bookshop" in OS.get_cmdline_user_args()
@@ -21,6 +23,12 @@ func run()->void:
         await process_frame
         film=node("OpeningCinematic")
         if not is_instance_valid(film):continue
+        if entering or leaving:
+            var alpha:float=film._loft_scene.modulate.a
+            if alpha>.15 and alpha<.85 and film._loft_scene.visible and (film._video.paused==entering):
+                first=film._copy.text
+                break
+            continue
         if not shop_turn:
             if film._envelope.visible and film.modulate.a>.96:break
             continue
@@ -28,7 +36,9 @@ func run()->void:
         if film._copy.modulate.a>=.99:first=film._copy.text
         if first!="" and film._copy.modulate.a<.99:break
     if not verify(is_instance_valid(film) and Time.get_ticks_msec()<deadline,"reach the chosen skip window"):quit(1);return
-    if not shop_turn:
+    if entering or leaving:
+        verify(film._roll.modulate.a>.94,"skip during a live loft dissolve")
+    elif not shop_turn:
         verify(film._copy.text.is_empty() and film._roll.modulate.a<.01,"skip while only the addressed letter is on the desk")
     else:
         verify(not first.is_empty(),"skip on the bookshop page turn")
@@ -55,20 +65,19 @@ func run()->void:
     var stale:=false
     var fading:=false
     var overlap:=false
-    var start_volume:float=film._music.volume_linear
+    var score:AudioStreamPlayer=film._music
+    if (entering or leaving) and film._reading_music.volume_linear>score.volume_linear:score=film._reading_music
+    var start_volume:float=score.volume_linear
     var initial_ink:float=film._copy.modulate.a
     while is_instance_valid(film) and Time.get_ticks_msec()<deadline:
         if film.visible:
             stale=stale or film._copy.text!=first or film._copy.modulate.a>initial_ink+.01
             overlap=overlap or host.sound.music.playing
-            fading=fading or (film._music.volume_linear<start_volume*.65 and film._music.volume_linear>start_volume*.1)
+            fading=fading or (score.volume_linear<start_volume*.65 and score.volume_linear>start_volume*.1)
         await process_frame
     verify(not stale and count[0]==1,"no late words or second transition under the loading sheet")
     verify(not overlap and fading and host.sound.music.playing,"recorded intro fades before the office guitar")
     verify(is_instance_valid(node("OpeningMossnerBubble")) and not is_instance_valid(node("CampaignConversation")),"Mossner waits for a click after skipping")
     print("OPENING_SKIP checks=%d failures=%d"%[checks,errors.size()])
-    host.sound.shutdown()
-    host.queue_free()
-    await process_frame
-    await process_frame
-    quit(0 if errors.is_empty() else 1)
+    if errors.is_empty():root.propagate_notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+    else:quit(1)

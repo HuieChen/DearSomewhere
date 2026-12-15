@@ -153,6 +153,10 @@ func journal_note(id:String,english:bool,fallback:String="")->String:
         "war_letter":
             if flags.get("war_sealed",false):
                 line=["门牌换了，旧职务还在。Arthur 收到信时，封口是好的。","The number had changed, but the old job title was still there. I gave Arthur the letter unopened."]
+        "dog_gift":
+            match flags.get("dog_photo",""):
+                "desk":line=["桌边那张寄走了。cici 留下了院子里那张。","I sent the desk photo. Cici kept the garden one."]
+                "garden":line=["院子里那张寄走了。cici 留下了桌边那张。","I sent the garden photo. Cici kept the desk one."]
         "returned_mayor":
             match flags.get("mayor_reply",""):
                 "ask":line=["替南星问了一句，狗也能报名吗？","I asked if dogs could sign up too."]
@@ -234,6 +238,46 @@ func step_place(kind:String="")->String:
     if not kind.is_empty() and source.get("kind")!=kind:return ""
     return source.get("place","")
 
+func _waiting_for_mail(current:Dictionary,id:String)->void:
+    var reply:String=state.flags.get("mayor_reply","")
+    if reply not in ["ask","decline"]:return
+    if id=="cici_forward":
+        var first:Dictionary=current.turns.front()
+        first.zh="给我的呀？我还当是南星的回信呢。你最后用的哪个地址？"
+        first.en="For me? I thought it was the reply for Star South. Which address did you end up using?"
+        if not current.get("lines",[]).is_empty():current.lines[0]=first.zh
+        return
+    for turn:Dictionary in current.turns:
+        if not turn.get("awaiting_mayor_reply",false):continue
+        if reply=="ask":
+            turn.zh="邻镇回话了吗？就那句「狗也能报名吗」。你邮袋一响，它就往门口跑。"
+            turn.en="Have they written back about dogs signing up? Every time your bag jingles, he runs to the door."
+        else:
+            turn.zh="邻镇还有什么活动，打听到了吗？你邮袋一响，南星就往门口跑。"
+            turn.en="Any word about other events in the next town? Every time your bag jingles, Star South runs to the door."
+
+# Only the committed reply and the print that went into the parcel count.
+# Older chapter saves with neither choice keep the neutral lines.
+func _personalise_gift(current:Dictionary,index:int)->void:
+    var first:Dictionary=current.turns.front()
+    if index==0:
+        match state.flags.get("mayor_reply",""):
+            "ask":
+                first.zh="邻镇回信了！「狗当然能报名。请问它来，要带几个人？」南星想给人家回个礼。"
+                first.en="They wrote back! “Of course dogs can sign up. How many people will he be bringing?” Star South wants to send a present."
+            "decline":
+                first.zh="你替南星问还有什么活动，他们寄了张野餐请帖来。南星想给人家回个礼。"
+                first.en="You asked what else was on. They sent Star South an invitation to a picnic! He wants to send a present back."
+    else:
+        match state.flags.get("dog_photo",""):
+            "garden":
+                first.zh="院子里那张寄走啦？那办公桌这张归我。寄件号我记在背面了。"
+                first.en="You sent the garden one? Then the desk photo’s mine. I wrote the tracking number on the back."
+            "desk":
+                first.zh="办公桌那张寄走啦？那院子里这张归我。寄件号我记在背面了。"
+                first.en="You sent the desk one? Then the garden photo’s mine. I wrote the tracking number on the back."
+    current.lines[0]=first.zh
+
 func current_step(id:String="")->Dictionary:
     if id.is_empty():id=current_id()
     var current:=_step_source(id).duplicate(true)
@@ -242,6 +286,9 @@ func current_step(id:String="")->Dictionary:
     if id=="maya_truth" and index==1 and (not state.flags.get("maya_letter_permission",false) or not state.flags.get("maya_letter_read",false)):return current
     if current.get("kind")=="talk" and current.has("turns"):
         preload("res://scripts/campaign/conversation_direction.gd").prepare(current,id+":"+str(index))
+    if (id=="cici_forward" and index==2) or (id=="solmere" and index==1):
+        _waiting_for_mail(current,id)
+    if id=="dog_gift" and index in [0,4]:_personalise_gift(current,index)
     if id=="anonymous" and index==2 and state.events.anonymous.choices.has("3"):
         # No need for the cook to identify a letter Anne already delivered.
         current.turns.pop_back()
