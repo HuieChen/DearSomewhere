@@ -4,9 +4,9 @@ const Desk = preload("res://modules/letter_office/desk_view.gd")
 
 static func paint(canvas:CanvasItem, rect:Rect2, opened:bool) -> void:
 	if not opened:
-		canvas.draw_texture_rect(Desk.Bitmap.texture(Desk.ART + "closed_kit.webp"), rect, false)
+		canvas.draw_texture_rect(Desk.Art.get_art("case"), rect, false)
 		return
-	var box := Desk.Bitmap.texture(Desk.ART + "open_kit.webp")
+	var box := Desk.Art.get_art("kit")
 	var size := box.get_size()
 	var rows := Rect2(rect.position, Vector2(rect.size.x, minf(rect.size.y,214)))
 	# The shallow lid and two rows of wells follow the accessible tool controls.

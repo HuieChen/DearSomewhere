@@ -1,6 +1,7 @@
 extends Node2D
 const Tools=preload("res://modules/letter_office/desk_tools.gd")
-const BLADE=preload("res://modules/letter_office/gripped_knife.png")
+const Ribbon=preload("res://modules/letter_office/tape_ribbon.gd")
+var strokes:=PackedVector2Array()
 var office
 var path:=PackedVector2Array()
 var holding:=""
@@ -17,13 +18,15 @@ func _ready()->void:
 	office=get_parent()
 	var saved:Array=office.draft().get("loose_tape",[])
 	for p:Array in saved:path.append(Vector2(p[0],p[1]))
-	if not path.is_empty():anchored=true
+	if path.size()>1:
+		if not office.draft().get("loose_tape_fitted",false):path=Ribbon.relax(path)
+		path=Ribbon.from_roll(path,roll_tip());anchored=path.size()>=2
 
 func enabled()->bool:
 	return is_visible_in_tree() and not is_instance_valid(office.modal) and not is_instance_valid(office.packing) and not office.busy
 
 func roll_tip()->Vector2:
-	return Tools.AREAS.tape.end-Vector2(3,11)
+	return Tools.AREAS.tape.position+Vector2(9,34)
 
 func on_page(p:Vector2)->bool:
 	return office.composer.PAGE.grow(-3).has_point(office.composer.get_global_transform().affine_inverse()*(p))
@@ -32,20 +35,23 @@ func persist()->void:
 	var coords:Array=[]
 	for p in path:coords.append([p.x,p.y])
 	office.draft().loose_tape=coords
+	office.draft().loose_tape_fitted=true
 	office.defer_save()
 
 func start_strip()->void:
 	if anchored:return
-	holding="tape";drawing=true;at=roll_tip();path.clear()
+	holding="tape";drawing=true;at=roll_tip();path.clear();strokes.clear()
 	tape_hint=true
-	set_hint("按住胶带末端，沿信纸拖出想要的形状。","Pull the tape across the letter. Curve it to make a loop.")
+	set_hint("沿信纸拖动，往回拉可以收短。","Pull across the paper. Pull back to shorten.")
 	queue_redraw()
 
 func take_knife()->void:
 	clear_tape_hint()
 	office.queue_redraw()
 	holding="knife";sliced=false;at=Tools.AREAS.knife.get_center();tip=at
-	set_hint("用刀尖划过胶带。","Draw the blade across the tape.")
+	if anchored:
+		tape_hint=true
+		set_hint("用刀尖划过胶带。","Draw the blade across the tape.")
 	queue_redraw()
 
 func set_hint(zh:String,en:String)->void:
@@ -58,8 +64,14 @@ func clear_tape_hint()->void:
 
 func push_point(p:Vector2)->void:
 	at=p
-	if on_page(p) and (path.is_empty() or p.distance_to(path[-1])>4) and path.size()<520:
-		path.append(p)
+	var pose:Transform2D=office.composer.get_global_transform()
+	var local:=pose.affine_inverse()*p
+	var area:Rect2=office.composer.PAGE.grow(-Ribbon.WIDTH*.5)
+	if area.has_point(local) or not strokes.is_empty():
+		var contact:=pose*local.clamp(area.position,area.end)
+		if strokes.size()>=520:strokes=Ribbon.relax(strokes)
+		Ribbon.feed(strokes,contact)
+		path=Ribbon.from_roll(Ribbon.relax(strokes),roll_tip())
 	queue_redraw()
 
 func rest_strip()->void:
@@ -74,7 +86,7 @@ func mounted()->void:
 	var points:=PackedVector2Array()
 	for p in path:points.append(office.composer.get_global_transform().affine_inverse()*(p))
 	office.composer.add_tape_path(points)
-	path.clear();anchored=false;persist()
+	path.clear();strokes.clear();anchored=false;persist()
 	office.audio.play("PAPER_CUT")
 	clear_tape_hint()
 	queue_redraw()
@@ -83,12 +95,19 @@ func distance_to_line(p:Vector2,a:Vector2,b:Vector2)->float:
 	if a.is_equal_approx(b):return p.distance_to(a)
 	return p.distance_to(Geometry2D.get_closest_point_to_segment(p,a,b))
 
+func over_tail(p:Vector2)->bool:
+	if not anchored or path.size()<2:return false
+	var loose:=Ribbon.tail(roll_tip(),path[0])
+	for i in range(1,loose.size()):
+		if distance_to_line(p,loose[i-1],loose[i])<=12:return true
+	return false
+
 func cross_tape(a:Vector2,b:Vector2)->bool:
 	if not anchored or path.size()<2 or a.distance_to(b)<3:return false
-	var segments:=PackedVector2Array([roll_tip()])
-	segments.append_array(path)
+	var segments:=Ribbon.tail(roll_tip(),path[0])
+	segments.append_array(path.slice(1))
 	for i in range(1,segments.size()):
-		if Geometry2D.segment_intersects_segment(a,b,segments[i-1],segments[i])!=null or distance_to_line(b,segments[i-1],segments[i])<13:
+		if Geometry2D.segment_intersects_segment(a,b,segments[i-1],segments[i])!=null or distance_to_line(b,segments[i-1],segments[i])<10:
 			mounted();return true
 	return false
 
@@ -108,10 +127,11 @@ func cut_print(a:Vector2,b:Vector2)->bool:
 	return false
 
 func cancel()->bool:
-	if holding.is_empty() and not tape_hint:return false
-	if holding=="tape":rest_strip()
+	if holding.is_empty() and not tape_hint and not anchored:return false
+	if holding=="tape" or (anchored and holding!="knife"):
+		path.clear();strokes.clear();anchored=false;persist()
 	clear_tape_hint()
-	holding="";drawing=false;queue_redraw()
+	holding="";drawing=false;queue_redraw();office.queue_redraw()
 	return true
 
 func _input(event:InputEvent)->void:
@@ -120,8 +140,8 @@ func _input(event:InputEvent)->void:
 		if holding=="tape":
 			var start:Vector2=office.composer.get_global_transform()*(office.composer.PAGE.position+Vector2(54,88))
 			push_point(start);push_point(start+Vector2(75,-4));rest_strip()
-		elif anchored:mounted();holding="";queue_redraw()
-		else:holding="";queue_redraw();office.open_stock()
+		elif anchored:mounted();holding="";queue_redraw();office.queue_redraw()
+		else:holding="";clear_tape_hint();queue_redraw();office.open_stock()
 		get_viewport().set_input_as_handled();return
 	if not event is InputEventMouse:return
 	var p:Vector2=event.position
@@ -145,7 +165,7 @@ func _input(event:InputEvent)->void:
 		if event.pressed:
 			if not Tools.AREAS.tape.has_point(p) and not anchored:clear_tape_hint()
 			if holding=="knife":drawing=true;tip=p
-			elif anchored and distance_to_line(p,roll_tip(),path[0])<=12:
+			elif over_tail(p):
 				holding="tear";pinch=p;at=p
 			elif Tools.AREAS.tape.has_point(p) and not anchored:start_strip()
 			elif Tools.AREAS.knife.grow(8).has_point(p):take_knife();tip=p;drawing=true
@@ -155,9 +175,9 @@ func _input(event:InputEvent)->void:
 		elif holding=="knife":
 			if not sliced:sliced=cross_tape(tip,p)
 			drawing=false
-			if sliced:holding="";queue_redraw();office.queue_redraw()
+			if sliced:holding="";clear_tape_hint();queue_redraw();office.queue_redraw()
 			elif not Tools.AREAS.knife.grow(16).has_point(p) and not anchored:
-				holding="";queue_redraw();office.open_stock()
+				holding="";clear_tape_hint();queue_redraw();office.open_stock()
 			else:tip=p;queue_redraw()
 		else:return
 	else:return
@@ -169,15 +189,15 @@ func _notification(what:int)->void:
 
 func _draw()->void:
 	if not enabled():return
-	var coords:=PackedVector2Array([roll_tip()])
-	if holding=="tear":coords.append(at)
-	coords.append_array(path)
-	if drawing and holding=="tape":coords.append(at)
-	if coords.size()>1:
-		draw_polyline(coords,Color("ac875c"),12,true)
-		draw_polyline(coords,Color("eeddb5"),9,true)
+	var scale_on_desk:float=office.composer.get_global_transform().get_scale().x
+	if path.size()>1:Ribbon.paint(self,path,scale_on_desk)
+	if not path.is_empty() or holding=="tape":
+		var contact:=path[0] if not path.is_empty() else at
+		if contact.distance_to(roll_tip())>1:
+			var grip:=at if holding=="tear" else Vector2.INF
+			Ribbon.paint(self,Ribbon.tail(roll_tip(),contact,grip),scale_on_desk,true)
 	if holding=="knife":
 		draw_set_transform(at,knife_angle)
-		var rect:=Rect2(Vector2(-2,-6),Tools.AREAS.knife.size)
-		draw_texture_rect(BLADE,rect,false)
+		var rect:=Rect2(Vector2(-2,-14),Tools.AREAS.knife.size)
+		draw_texture_rect(Tools.art("knife"),rect,false)
 

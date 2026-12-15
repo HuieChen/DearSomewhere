@@ -8,7 +8,6 @@ const CutStyle=preload("res://extensions/collage_letter/scripts/v3/cutout_style.
 const Picture=preload("res://extensions/collage_letter/scripts/v3/folio_picture.gd")
 const TEXT_SLOTS:=8
 const PICTURE_SLOTS:=6
-const SHORE=preload("res://modules/letter_office/studio/assets/open_pack/photos/lookout_approach.webp")
 var inline_folio:=false
 var paper_background:Node2D
 var data:Dictionary={}
@@ -29,12 +28,6 @@ func _ready()->void:
  paper_background.draw.connect(func():Paper.sheet(paper_background,Rect2(Vector2.ZERO,size),int(data.get("style",1)),false))
 
 func remaining_paper(rect:Rect2)->void:
- if inline_folio:
-  # The photographed leaf sits inside the spine and is narrower than
-  # the rectangular Control. Leave the original edge visible on every page.
-  rect=rect.intersection(Rect2(61,18,465,467))
-  if rect.has_area():draw_texture_rect_region(paper_face.get_texture(),rect,rect,Color(1,1,1,.32))
-  return
  draw_texture_rect_region(paper_face.get_texture(),rect,rect)
 
 var scissors=false
@@ -62,9 +55,9 @@ func region_rect(index:int) -> Rect2:
   if _short_lines():
    # Three narrow words on either side of a longer pair. The inside
    # margin follows the stitched spine of open_folio.webp.
-   if local in [3,4]:return Rect2(85+(local-3)*210,248,192,82)
+   if local in [3,4]:return Rect2(89+(local-3)*210,226,192,82)
    var col:int=local if local<3 else local-5
-   return Rect2(65+col*150,155 if local<3 else 340,138,82)
+   return Rect2(66+col*150,121 if local<3 else 332,138,82)
   return Rect2(62+(local%2)*227,126+(local/2)*78,218,72)
  if slots_per_page==TEXT_SLOTS:return Rect2(63+(local%2)*226,106+(local/2)*84,220,74)
  if inline_folio:return Rect2(63+(local%2)*226,112+(local/2)*111,220,96)
@@ -148,7 +141,7 @@ func _reader_title(title:String)->void:
  var point:=40
  if data.has("source_url"):title=title.get_slice(" · ",0)
  while point>22 and face.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,point).x>347:point-=1
- draw_string(face,Vector2(68,56),title,HORIZONTAL_ALIGNMENT_LEFT,347,point,Color("39372d"))
+ draw_string(face,Vector2(68,56),title,HORIZONTAL_ALIGNMENT_LEFT,347,point,Color("254d47"))
  var note:=description().replace("\n","  ")
  var note_size:=18
  var end:=70+face.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,point).x
@@ -157,18 +150,7 @@ func _reader_title(title:String)->void:
  while note_size>13 and CutStyle.READER.get_string_size(note,HORIZONTAL_ALIGNMENT_LEFT,-1,note_size).x>421:note_size-=1
  draw_string(CutStyle.READER,note_pos,note,HORIZONTAL_ALIGNMENT_LEFT,421,note_size,Color("77583f"))
  draw_string(FONT,Vector2(420,51),str(page+1)+" / "+str(page_count()),HORIZONTAL_ALIGNMENT_RIGHT,79,18,Color("84674f"))
- if data.has("source_url"):
-  var top:=76 if beside else 89
-  var height:=58 if _short_lines() else 113-top
-  var source:=Rect2(0,0,SHORE.get_width(),SHORE.get_height()*.80)
-  var shown:=Rect2(66,top,434,height)
-  var crop_width:=minf(source.size.x,source.size.y*shown.size.aspect())
-  source.position.x=source.size.x-crop_width
-  source.size.x=crop_width
-  source.size.y=crop_width/shown.size.aspect()
-  draw_texture_rect_region(SHORE,shown,source,Color(1,.96,.84,.84))
- else:
-  draw_line(Vector2(68,96),Vector2(501,96),Color("966b4366"),1,true)
+ draw_line(Vector2(68,96),Vector2(501,96),Color("966b4366"),1,true)
 
 func _caption_lines(note:String,point:int)->PackedStringArray:
  var fields:=note.split("\n",false)
@@ -190,7 +172,7 @@ func _folio_heading(title:String)->void:
  var point:=34
  var space:=344 if page_count()>1 else 430
  while point>18 and heading.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,point).x>space:point-=1
- draw_string(heading,Vector2(68,47),title,HORIZONTAL_ALIGNMENT_LEFT,space,point,Color("39372d"))
+ draw_string(heading,Vector2(68,47),title,HORIZONTAL_ALIGNMENT_LEFT,space,point,Color("254d47"))
  if page_count()>1:
   draw_string(FONT,Vector2(420,47),str(page+1)+" / "+str(page_count()),HORIZONTAL_ALIGNMENT_RIGHT,79,18,Color("84674f"))
  var source:=description()
@@ -210,7 +192,7 @@ func _draw() -> void:
  # Paint only the remaining strips: cut-outs really reveal the desk below.
  # Draw a perforated sheet as strips around each cut, leaving genuine holes.
  if not paper_face:return
- if not _book_page():_remaining_sheet()
+ if not inline_folio:_remaining_sheet()
  _draw_clippings()
 
 func _remaining_sheet()->void:
@@ -249,8 +231,7 @@ func _draw_clippings()->void:
     draw_rect(trace,Color("a27e5010"))
     draw_line(trace.position,trace.position+Vector2(trace.size.x,0),Color("9c744639"),1,true)
     continue
-   draw_rect(Rect2(r.position,Vector2(r.size.x,4)),Color("49291335"))
-   draw_rect(Rect2(r.position+Vector2(0,4),Vector2(3,r.size.y-4)),Color("49291320"))
+   draw_rect(r.grow(-6),Color("9350260c"))
    continue
   var appearance=data.cuts[i].duplicate();appearance.id=data.id;appearance.print_variant=appearance.get("print_variant",CutStyle.variant(data))
   var art:=Picture.texture(appearance)
@@ -298,7 +279,7 @@ func _draw_clippings()->void:
      draw_set_transform(Vector2.ZERO);draw_polyline(score,Color("735b48"),1.6,true)
  if tracing and active>=0:
   draw_set_transform(blade,-0.48)
-  draw_texture_rect(preload("res://modules/letter_office/gripped_knife.png"),Rect2(-1,-4,94,15),false)
+  draw_texture_rect(preload("res://modules/letter_office/seaside_art.gd").get_art("knife"),Rect2(-1,-4,94,15),false)
   draw_set_transform(Vector2.ZERO)
 func take_region(index:int)->void:
  if index not in visible_indices() or index in removed:return

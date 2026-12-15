@@ -1,9 +1,9 @@
 extends RefCounted
 ## Small two- and three-ink illustrations on the folio, correspondence and postage.
 ## The player's writing surface and the supplied illustrations stay unprinted.
-const JADE := Color("305c56")
+const JADE := Color("47635b")
 const SEA := Color("608982")
-const RED := Color("b45b3c")
+const RED := Color("ae5732")
 const GOLD := Color("e5ab49")
 const IVORY := Color("fff3d8")
 

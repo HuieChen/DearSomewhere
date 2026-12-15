@@ -28,5 +28,5 @@ func _draw() -> void:
 		if game.glue_drawing and piece.hit(game.glue_last):
 			draw_set_transform(game.glue_tip,PI-0.54)
 			const Desk = preload("res://modules/letter_office/desk_view.gd")
-			draw_texture_rect(Desk.Bitmap.texture(Desk.ART+"glue_stick.webp"),Rect2(-7,-1,14,39), false)
+			draw_texture_rect(Desk.Art.get_art("glue"),Rect2(-17,-1,34,39), false)
 			draw_set_transform(Vector2.ZERO)
