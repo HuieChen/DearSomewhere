@@ -299,25 +299,13 @@ func _lift(face:Control,y:float)->void:
 
 # Keep the input point on the building. Only the paper in Anne's hand
 # yields to a name strip, including when the pointer is over the strip.
-func _clear_sightline(delta:float,landmark:Button)->void:
-    var grip:=get_node_or_null("HeldPost") as Control
+func _clear_sightline(landmark:Button)->void:
+    var grip:=get_node_or_null("HeldPost") as Held
     if grip==null or not grip.is_visible_in_tree():return
-    var paper:=grip.get_child(0) as Control
-    if not is_equal_approx(paper.scale.x,Held.CARRY_SCALE):return
-    var offset:=Held.offset_for(paper.size)
-    if is_instance_valid(preview_target):
-        offset=Vector2(preview_target.get_global_rect().end.x-grip.global_position.x+10,-paper.size.y*Held.CARRY_SCALE*.5)
+    grip.exchange_with=preview_target.get_global_rect() if is_instance_valid(preview_target) else Rect2()
     var caption:Control=map._caption
     if landmark and landmark.name==&"Map_post_office":caption=map._postal_hit
-    if is_instance_valid(caption) and caption.modulate.a>.1:
-        var local:=grip.get_global_transform().affine_inverse()
-        var strip:Rect2=local*caption.get_global_rect().grow(10)
-        var hand:=Rect2(offset,paper.size*Held.CARRY_SCALE)
-        if strip.intersects(hand):
-            offset.x=strip.position.x-hand.size.x
-    # The grip follows each event exactly. Ease the small clearance movement
-    # independently so the envelope will not jump on entering a landmark.
-    paper.position=paper.position.move_toward(offset,3200.0*delta)
+    grip.clear_caption=caption.get_global_rect() if is_instance_valid(caption) and caption.modulate.a>.1 else Rect2()
 
 func _process(delta:float)->void:
     if not in_hand or not _live():return
@@ -328,7 +316,7 @@ func _process(delta:float)->void:
     var landmark:Button=drop_targets.get(hit)
     if hit!=null and hit==map._name_hit:landmark=map._caption_target
     voice.sample(host.sound,String(landmark.name).trim_prefix("Map_") if landmark else "",delta)
-    _clear_sightline(delta,landmark)
+    _clear_sightline(landmark)
     if landmark==hovered:return
     _clear_trial()
     if landmark==null:return

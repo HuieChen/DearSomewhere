@@ -1557,7 +1557,11 @@ func _present_letter(current:Dictionary,other_person:String="")->void:
     var notes:=preload("res://scripts/campaign/postal_object_transfer.gd").FieldNotes.new()
     UI.place(notes,root,Rect2(0,0,1600,900))
     var inside_shop:=is_instance_valid(actor) and actor.name=="ShopResident"
-    notes.setup(_presentation_sources(),item_rect,host.preferences.values.language=="en",inside_shop)
+    # Leave the flyer and Saturday in view. Keep the evidence in the journal.
+    var sources:Array[String]=[]
+    if not (is_flyer and person=="周晓六"):
+        sources=_presentation_sources()
+    notes.setup(sources,item_rect,host.preferences.values.language=="en",inside_shop)
     var lift:=func():
         if recipient.visible or root.get_meta("offering",false):return
         item.comparing=is_instance_valid(notes.slip) and notes.slip.is_visible_in_tree()

@@ -89,6 +89,23 @@ func _rests(source:Control,where:String)->void:
     verify(not source.get("in_transit") and is_equal_approx(face.modulate.a,1.0),where+" - opaque, no stale drag")
     verify(node("HeldPost")==null,where+" - no carried copy")
 
+func _edge_and_blur(source:Control,where:String)->void:
+    var start:=source.get_global_rect().get_center()
+    var corner:=Vector2(24,24)
+    await _hold(start,corner)
+    var hand:=node("HeldPost")
+    if not verify(is_instance_valid(hand),where+" - drag reaches the top left"):return
+    var art:=hand.get_child(0) as Control
+    verify(Rect2(0,0,1600,900).encloses(art.get_global_rect()),where+" - whole item remains visible")
+    verify(not art.get_global_rect().has_point(corner) and hand.global_position.distance_to(corner)<2.5,where+" - clear and accurate pointer")
+    # Exercise the same window notification without stealing desktop focus.
+    source.notification(Node.NOTIFICATION_WM_WINDOW_FOCUS_OUT)
+    await process_frame
+    await _mouse(corner,false)
+    await settle(.16)
+    verify(not root.gui_is_dragging(),where+" - focus loss cancels the drag")
+    _rests(source,where)
+
 func _trial(id:String)->void:
     await _at_counter(id,1)
     host.campaign.open_current()
@@ -107,6 +124,9 @@ func _trial(id:String)->void:
     await click(entry)
     var start:=_mid(target)
     var neutral:=Vector2(882,507)
+    if not baseline:
+        await _edge_and_blur(node(target),id)
+        verify(desk.chosen==null and j.token()==id+":1",id+" - interruption leaves the receipt editable")
     await _hold(start,neutral)
     _check_grip(neutral)
     await _mouse(neutral,false)
@@ -130,6 +150,9 @@ func _map_trial()->void:
     var old:=FileAccess.get_file_as_bytes(j.path)
     var a:=_mid("MapEnvelope1")
     var b:=_mid("Map_bookstore")
+    if not baseline:
+        await _edge_and_blur(node("MapEnvelope1"),"map")
+        verify(old==FileAccess.get_file_as_bytes(j.path),"focus loss doesn't record a guess")
     await _hold(a,b)
     _check_grip(b)
     await shot("preview-wrong-shop")

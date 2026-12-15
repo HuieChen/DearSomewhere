@@ -24,13 +24,16 @@ func _press()->void:
 	_pressing=true
 	set_process(true)
 	_rest_ink=_button.self_modulate if _motion==null else _rest_ink
-	_animate(_rest_ink*Color(.93,.94,.91),.075)
+	# A press and release may both arrive before the next rendered frame.
+	# Leave a visible contact even then, without scaling the label or hitbox.
+	_button.self_modulate=_rest_ink*Color(.94,.95,.92)
+	_animate(_rest_ink*Color(.90,.92,.88),.055)
 
 func _release()->void:
 	if not _pressing:return
 	_pressing=false
 	set_process(false)
-	_animate(_rest_ink,.12)
+	_animate(_rest_ink,.115)
 
 func _animate(target:Color,duration:float)->void:
 	_cancel_motion()
