@@ -46,7 +46,8 @@ func visit(language: String) -> void:
     seed_until("rae")
     verify(not journey.finish_rae_memory(0), "no private recollection before delivery")
     seed_until("somewhere")
-    if not verify(journey.decide_last_photo("keep"), "accept the final photograph before revisiting"):return
+    var leave_photo:=language=="en"
+    if not verify(journey.decide_last_photo("rae" if leave_photo else "keep") and journey.load_journey(), "save the photograph decision before revisiting"):return
     host.core.state.location = "lookout"
     host._world("lookout")
     await settle()
@@ -77,6 +78,14 @@ func visit(language: String) -> void:
         verify(not is_instance_valid(host.modal), "finishing the part returns to the railing")
         verify(journey.token() == story_token and journey.state.flags.get("rae_memories_heard", 0) == i + 1, "only the heard memory advances")
         verify(journey.load_journey() and journey.state.flags.rae_memories_heard == i + 1, "reopening the save retains the next recollection")
+    if leave_photo:
+        verify(not journey.state.evidence.has("last_photo"), "talks never force acceptance of a deferred photograph")
+        verify(host._supplied_conversation("lookout",true), "the print is still available after the conversations")
+        await settle()
+        if not verify(is_instance_valid(host.modal) and host.modal.name=="LastPhotoInvitation", "the deferred print can still be collected"):return
+        await key(KEY_ESCAPE)
+        await settle()
+        verify(journey.decide_last_photo("keep"),"accept after talking")
     verify(host._supplied_conversation("lookout",true), "after the four memories Rae has her ordinary conversation")
     await settle()
     verify(is_instance_valid(host.modal), "Rae is still around")

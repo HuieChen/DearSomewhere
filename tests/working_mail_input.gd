@@ -155,8 +155,10 @@ func _map_check()->void:
         for number:int in route:
             verify(j.sort_unsigned(number),"select order "+str(route))
             if number==1:
-                var last:bool=j.unsigned_remaining().size()==1
-                verify(str(j.current_step().turns).contains("剩下的请继续核对")!=last,"only mention other letters if still carried")
+                verify(j.current_step().turns.size()==2 and j.current_step().turns==j.event("anonymous").steps[1].turns,"same short thank-you at every stop order")
+            if number==2:
+                var blue_cloth:Dictionary=j.event("anonymous").steps[2].turns.back()
+                verify(j.current_step().turns.has(blue_cloth)==(route.find(2)<route.find(3)),"a clue is only offered for a letter still in the bag")
             if number==3:
                 var remembered:String=host.campaign._cook_memory(english)
                 verify(remembered.is_empty()==(route.find(2)>route.find(3)),"recall the cook only after the visit")

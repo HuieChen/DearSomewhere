@@ -115,67 +115,38 @@
             "事务一般由我处理。不过这封的收件人是南星。",
             "它在院子里。对，就是那只金毛。"
           ],
-          "optional_question": ["它怎么要骨头？", "How does he ask?"],
           "turns": [
             {
               "speaker": "cici",
-              "round_line": true,
               "zh": "事务一般由我处理。不过这封的收件人是南星。",
               "en": "I handle most of the day-to-day work. But this letter is for Star South.",
               "speaker_en": "cici"
             },
             {
-              "speaker": "Anne",
-              "zh": "南星……是人名？",
-              "en": "Star South... that's a person's name?"
-            },
-            {
               "speaker": "cici",
-              "round_line": true,
               "zh": "它在院子里。对，就是那只金毛。",
               "en": "He’s out in the yard. Yes, the golden retriever.",
               "speaker_en": "cici"
             },
             {
               "speaker": "Anne",
-              "round_line": true,
               "zh": "真正的镇长是一只狗？",
               "en": "The actual mayor is a dog?"
             },
             {
               "speaker": "cici",
-              "round_line": true,
               "zh": "嗯。它盖章比我稳。",
               "en": "Yes. He’s better with a stamp than I am.",
               "speaker_en": "cici"
             },
             {
-              "speaker": "Anne",
-              "zh": "……我明白了。\n那现在可以签收吗？",
-              "en": "…I see. Can he sign for it now?"
-            },
-            {
               "speaker": "cici",
-              "asked_line": true,
-              "zh": "它每次想要骨头，都这么看着我。",
-              "en": "He always gives me that look when he wants a bone.",
-              "speaker_en": "cici"
-            },
-            {
-              "speaker": "Anne",
-              "zh": "我没带。",
-              "en": "...I didn't."
-            },
-            {
-              "speaker": "cici",
-              "round_line": true,
               "zh": "带块骨头来，它就肯签了。餐车那边有，小块的就行。",
               "en": "He’ll sign for a bone. A small one from the food truck will do.",
               "speaker_en": "cici"
             },
             {
               "speaker": "cici",
-              "round_line": true,
               "zh": "上回等餐，旁边的姑娘掉了支笔。我低头一看，她鞋上有两只小黄鸭。",
               "en": "A girl dropped her pen while we were waiting at the truck. I looked down and saw two little yellow ducks on her shoes.",
               "mentions_mail": "offer",
@@ -1013,7 +984,7 @@
           "gives": {
             "arthur_thursday": "Arthur 周四在棋摊；本子里没写约见者的名字。"
           },
-          "optional_question": ["它还会怪兽叫？", "It does a monster roar?"],
+          "optional_question": ["Siri 也学过吗？", "Does Siri do it too?"],
           "turns": [
             {
               "speaker": "Anne",
@@ -1070,8 +1041,8 @@
                 "Arthur’s monster roar made Raccoon drop a bread bag."
               ],
               "small_talk": [
-                "哎，你鞋带。上回小浣熊叼走我的面包袋，我一学怪兽叫，它给我扔鞋上了。",
-                "Mind your shoelace. Raccoon ran off with my bread bag once. I did a monster roar and it dropped the thing right on my shoe."
+                "上回小浣熊叼走我的面包袋，我一学怪兽叫，它就松了嘴。",
+                "Siri ran off with my bread bag once. I did a monster roar and he dropped it."
               ]
             },
             {
@@ -1116,8 +1087,8 @@
             {
               "speaker": "Arthur",
               "asked_line": true,
-              "zh": "你别看它吃得乖。昨天不知道在哪儿看了怪兽片，就躲在我椅背后学它叫，吓得我撒了一地棋子。",
-              "en": "He looks innocent enough when he’s eating. Yesterday he came up behind my chair and did a roar from some monster film. I dropped half the chessmen."
+              "zh": "昨天它躲在我椅子后面吼了一声。我手里的棋子撒了一地。",
+              "en": "Yesterday he roared right behind my chair. I dropped all my stones."
             },
             {
               "speaker": "Arthur",
@@ -2106,8 +2077,8 @@
             },
             {
               "speaker": "咸鱼",
-              "zh": "蓝布我也见过。上回夏透明在这儿吃饭，还顺手拿它把桌上的牌包好了，连一张都没落下。",
-              "en": "I’ve seen that blue cloth, too. Last time Xia Touming ate here, she wrapped the whole deck up in it. Didn’t leave a single card on the table."
+              "zh": "那块蓝布？夏透明上回来吃饭，用它包着一副牌。",
+              "en": "That blue cloth? Xia Touming had a deck of cards wrapped in it last time she ate here."
             }
           ],
           "title_en": "Xianyu",
@@ -3189,13 +3160,13 @@
           }
         }
       ],
-      "memory": "Arthur 的收音机回到棋摊了。取件时，架号和包裹号得一起看。",
+      "memory": "Arthur 的收音机又响了。",
       "after": [
         "rae"
       ],
       "minute": 1185,
       "title_en": "Arthur's radio",
-      "memory_en": "Arthur’s radio is back at the chess table. I needed both the shelf and parcel numbers to find it."
+      "memory_en": "Arthur’s radio is working again."
     },
     {
       "id": "dog_gift",
@@ -3856,8 +3827,8 @@
           "title_en": "Crossed-out dates",
           "room_hint": "右边墙上那张纸，怎么有几个日子被划掉了？",
           "room_hint_en": "Why are some of the dates crossed out on that note on the right wall?",
-          "text": "这几天都划掉了，偏偏留了个周四。Arthur 说他周四在棋摊。我忘了问他，外婆下棋爱不爱悔棋。",
-          "text_en": "You crossed out all these dates but left Thursday. Arthur plays chess then. I forgot to ask him if you ever took a move back."
+          "text": "别的日子都划掉了，只剩周四。",
+          "text_en": "Every day but Thursday is crossed out."
         }
       ]
     },
@@ -3874,10 +3845,10 @@
         {
           "title": "节目单",
           "title_en": "The programme",
-          "room_hint": "那张节目单还钉在右边的墙上。",
+          "room_hint": "节目单钉在右边的墙上。",
           "room_hint_en": "The programme is still pinned to the wall on the right.",
-          "text": "手指又停在外婆的名字上。这回我顺着名单找下去，把 Maya 的名字也念了一遍。",
-          "text_en": "My finger went straight to Grandma’s name again. This time I found Maya’s too and read it aloud."
+          "text": "原来 Maya 的名字也在这儿。",
+          "text_en": "Maya’s name is here too."
         }
       ]
     },
@@ -3898,8 +3869,8 @@
           "title_en": "A space on the desk",
           "room_hint": "照片旁边，书桌上还空着一小块。",
           "room_hint_en": "There’s a little space beside the photo on the writing desk.",
-          "text": "我给 Maya 的节目单腾了个地方。水都烧开了，我还在替外婆想，她为什么要删那句话。",
-          "text_en": "I made room for Maya’s programme beside the photo. By the time the kettle boiled I was still trying to find an excuse for Grandma cutting that line."
+          "text": "外婆，你当时为什么删掉了那句话？",
+          "text_en": "Grandma, why did you cut that line?"
         }
       ]
     },

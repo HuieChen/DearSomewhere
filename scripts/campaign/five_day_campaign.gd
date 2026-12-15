@@ -49,7 +49,7 @@ const LETTER_REFERRALS := {
         "咸鱼":["爪子签的？昨天你不是为了那张回执，特地来我这儿拿骨头么？","A paw signature? You came to my truck for a bone for that receipt yesterday, remember?"]
     },
     "war_letter:2": {
-        "cici":["咦，这门牌比我还老！上回换号码，树下下棋的那位把整条街背了一遍。我还偷偷对了表，全对耶。","That house number’s older than me! The man who plays chess under the tree knew the whole street by heart. I checked. Every single one!"]
+        "cici":["树下那位 Arthur 记得旧门牌。你拿给他看看。","Arthur remembers the old house numbers. Show him the envelope. He’s under the tree."]
     },
     "old_quarrel:1": {
         "Maya":["我那份节目单上，出场顺序也改了。铅笔写的，擦过两回，斜着看还看得见。","The running order changed on my copy too. Pencil, rubbed out twice. You can still see it at an angle."],
@@ -71,7 +71,7 @@ const LETTER_REFERRALS := {
     },
     "offer:1": {
         "Maya":["我记得这支笔。有人在我店里试过，试笔纸上画了一排小鸭子。","I know that pen. Someone tried one here and left a whole row of ducklings on the scrap paper."],
-        "咸鱼":["海阶居民楼有个姑娘，等三明治的时候老爱画我的餐车。上回给我画了四个轮子，我说这下可跑得快了。","A girl from the Sea Steps flats sketches my truck while she waits for lunch. Gave it four wheels last time. I told her I’d fly."]
+        "咸鱼":["海阶居民楼有个姑娘，等三明治的时候老爱画我的餐车。","A girl from the Sea Steps flats sketches my truck while she waits for her sandwich."]
     }
 }
 # First line is Anne's question before choosing a place. The second is a
@@ -1171,7 +1171,7 @@ func intercept_actor(id:String, from_dialogue_cue:=false)->bool:
             return true
     if id=="resident" and not (active() and journey.current_step().get("speaker","")=="Arthur" and at(str(journey.current_step().place))):
         _talk({"speaker":"Arthur","lines":[],"ambient":true,"casual":true,"turns":[
-            {"speaker":"Arthur","zh":"棋摊还要开。今天还没人输给我。","en":"I still have to open the chess stall. Nobody’s lost to me yet today."}
+            {"speaker":"Arthur","zh":"坐吧。","en":"Have a seat."}
         ]},Callable(),from_dialogue_cue)
         return true
     if active():
@@ -1196,14 +1196,18 @@ func intercept_actor(id:String, from_dialogue_cue:=false)->bool:
             host._close(true)
             return true,from_dialogue_cue)
         return true
-    if active() and id=="lookout" and journey.last_photo_available() and not journey.state.evidence.has("last_photo"):
-        if from_dialogue_cue:offer_last_photo()
-        else:host.offer_dialogue_cue("Rae",Vector2(1104,304),offer_last_photo)
-        return true
-    if active() and id == "lookout" and journey.state.events.rae.done:
+    if active() and id=="lookout":
         var memories: Array = journey.event("rae").get("revisits", [])
         var heard := int(journey.state.flags.get("rae_memories_heard", 0))
-        if heard >= 0 and heard < memories.size():
+        var can_talk:bool=journey.state.events.rae.done and heard>=0 and heard<memories.size()
+        # If Anne left the photo with Rae, let them talk without making
+        # the player accept it first. The print is still there afterwards.
+        var left_with_rae:bool=journey.state.flags.get("last_photo_choice","")=="rae"
+        if journey.last_photo_available() and not journey.state.evidence.has("last_photo") and not (left_with_rae and can_talk):
+            if from_dialogue_cue:offer_last_photo()
+            else:host.offer_dialogue_cue("Rae",Vector2(1104,304),offer_last_photo)
+            return true
+        if can_talk:
             _talk({"speaker":"Rae", "ambient":true, "revisit":heard, "turns":memories[heard]},Callable(),from_dialogue_cue)
             return true
     if id=="TarotGuest" and offer_tarot_return():
@@ -1232,15 +1236,15 @@ func _habit_words(id:String)->Array:
     var minute:=int(host.core.state.minute)
     if host.view=="world" and KEEPER_SHOPS.has(id) and keeper_location(KEEPER_SHOPS[id])=="doorstep":
         match id:
-            "bookseller":return ["你摸摸这本的书脊，还有点潮。摊开吹一会儿，合上才不会黏。","Feel the spine. Still damp. If I shut it now the pages will stick."]
-            "TarotGuest":return ["帮我捏住这个角？上回饼干掉了些屑，我一收牌，全兜进布里了。","Hold this corner? My biscuit crumbled last time. I folded all the crumbs up with the cards."]
-            "record_clerk":return ["在店里看着像一道划痕。你看，对着天光转半圈……是根头发。Theo 说下回来听这面。","I thought it was scratched. Tilt it towards the sky like this… Oh. Just a hair. Theo asked to hear this side next time."]
+            "bookseller":return ["书脊还有点潮，得摊开晾一会儿。","The spine’s still damp. I’ll leave it open to dry."]
+            "TarotGuest":return ["等一下，我把牌收好。","Just a second, let me put these away."]
+            "record_clerk":return ["还好，是根头发。我以为唱片划了。","Oh, it’s a hair. I thought the record was scratched."]
     match id:
         "community":
             if int(journey.state.day)==2 and journey.state.events.cat_letter.done and not journey.state.events.food_application.done:
                 return ["给中心买点橘子。南星鼻子可灵了，我得把袋口系好。","I’m getting oranges for the center. Star South can sniff these out. I’d better tie the bag shut."]
             if journey.state.events.mayor.done:
-                return ["昨天那枚小爪印，我晾了好一会儿才敢夹进本子里。你看，这一角可一点都没蹭花。","I let that little paw print dry before I tucked it into my book. Look, this corner didn’t smudge at all."] if int(journey.state.day)==2 else ["这张我先夹起来。南星一看见纸就想往上按爪子，可勤快了。","Let me put this one away. Star South sees a sheet of paper and he’s ready to stamp it. Such a diligent little clerk."]
+                return ["昨天那枚爪印晾了好久才干。","That paw print took ages to dry yesterday."] if int(journey.state.day)==2 else ["等我把这张收好，别又让南星踩上去了。","Let me put this away before Star South steps on it again."]
         "bookseller":
             if host.view=="bookstore":return ["梯子旁边的书刚收回来，书脊还潮着。你先翻架上那本吧。","The books by the ladder just came in. The spines are still damp. Try the one on the shelf."]
         "TarotGuest":
@@ -1250,7 +1254,7 @@ func _habit_words(id:String)->Array:
             if minute<720:return ["叶子朝里放。这边早上晒得快，摆反了，中午就蔫。","Leaves facing in. The sun hits this side early. Other way round and they’ll wilt by lunch."]
         "FoodTruckGuest":
             if int(journey.state.day)==3:return ["你也等环镇线？我替你往那头瞧着。","Waiting for the Loop too? I’ll keep an eye out."]
-            if minute>=720 and minute<780:return ["我的那份先搁着，它还冒气呢。我每天都忍不住先咬一口，每天都烫。","Mine can sit a minute. Still steaming. Every day I bite too soon and burn my tongue."]
+            if minute>=720 and minute<780:return ["我的那份先搁着，还烫呢。","I’ll let mine cool a bit."]
     return []
 
 # Neighbours talk about something Anne actually delivered. Let the player
@@ -1683,7 +1687,7 @@ const SECOND_LOOK := {
     "blank:1":["环镇线　LOOP","Town Loop"],
     "anonymous:1":["傍晚看云？得找个屋顶挡不住的地方。","Watching clouds at dusk? Somewhere above the rooftops."],
     "anonymous:2":["收摊了还留着一份饭。","Someone set aside a meal at closing time."],
-    "anonymous:3":["擦牌用的蓝布？我没见过。","A blue cloth for the cards? I haven’t seen it."],
+    "anonymous:3":["你说的那块蓝布，我没见过。","I haven’t seen that blue cloth."],
     "old_quarrel:1":["邮戳边上有两个字母。","There are two initials beside the postmark."],
     "visible:1":["是报名表。上面写着「音乐交流」。","It’s an application. It says “Music Exchange.”"],
     "solmere:1":["给全镇的？放我这儿可没几个人看得见。","For the whole town? Hardly anyone would see it here."],
@@ -1692,18 +1696,18 @@ const SECOND_LOOK := {
 }
 
 const LOCAL_REPLIES := {
-    "闹闹":["我跟人下棋，认得出谁爱走哪一步。这封可猜不着。","I can tell who I’m playing by their opening move. This one beats me."],
-    "尘缘":["哎，先别搁这儿，杯底有水。认不出来，还是你收好吧。","Oh, mind the wet ring under my cup. I can’t place this one."],
-    "BEETMAN":["我手上全是泥，就这么看吧。唔，没见过。","Dirt all over my hands. Hold it there… No, I haven’t seen it."],
-    "Maya":["我这儿只有借书人的字迹。光凭这点儿，我可不敢替人认。","I know the handwriting on my loan slips. I wouldn’t risk a guess from this."],
-    "咸鱼":["唔，认不出。你拿高点，我手上全是油。","Can’t place it. Hold it up a bit, I’ve got grease on my hands."],
-    "cici":["等一下，我翻过来瞧瞧。唔……还给你，边角我可一点都没折哦。","Let me see the back. Hmm… Here you go. Look, I didn’t bend a single corner!"],
-    "Xanni":["我连唱片翻个面都认得。这封嘛，正反两面都难住我了。","I can tell a record by its B-side. This one’s got me stumped on both sides."],
-    "Arthur":["猜错一步棋还能悔。信可不敢替人乱收。","I can take back a bad move. Can’t do that with somebody else’s mail."],
-    "冥冥":["先收好，菜筐底下漏水呢。这里头可没我的信。","Keep that clear of the dripping crates. No mail for me there."],
-    "Rae":["风大，捏紧点。这封我认不出。","Hold tight, the wind’s picking up. I don’t know this one."],
-    "Theo":["能哼出来的我倒记得住。这个……我帮不上忙了。","If I can hum it, I remember it. This one’s beyond me."],
-    "夏透明":["我可不敢靠抽牌给人送信。你还是留着它吧。","I wouldn’t trust a card draw with someone’s post. Better hang on to it."]
+    "闹闹":["没见过这笔迹。","I’ve never seen that handwriting."],
+    "尘缘":["小心，杯底有水。你先拿着吧。","Careful, the table’s wet. Hang on to it."],
+    "BEETMAN":["我手上全是泥，先别给我。","My hands are muddy. You hold it."],
+    "Maya":["我也认不出来。","I can’t place it either."],
+    "咸鱼":["拿高点，我手上全是油。嗯，不是我的。","Hold it up a little. My hands are greasy. No, that’s not mine."],
+    "cici":["我看看背面……还是认不出来。","Let me see the back… No, I can’t tell."],
+    "Xanni":["我也没见过。","I haven’t seen it either."],
+    "Arthur":["这封你得再问问。","You’ll have to ask around."],
+    "冥冥":["我没见过。别放这儿，筐底下有水。","I haven’t seen it. Mind the water under the crate."],
+    "Rae":["拿稳了，风大。我也认不出来。","Hold on tight, it’s windy. I can’t place it."],
+    "Theo":["抱歉，帮不上忙。","Sorry, I can’t help with that one."],
+    "夏透明":["这封不是给我的。","That one isn’t for me."]
 }
 
 func _referral_words(token:String,person:String)->Array:
@@ -1714,7 +1718,7 @@ func _referral_words(token:String,person:String)->Array:
     var saved:Dictionary=journey.work(token.get_slice(":",0))
     if _heard_referrals(token,saved).is_empty() and SECOND_LOOK.has(token):
         return SECOND_LOOK[token]
-    if person=="尘缘" and int(journey.state.day)==3:return ["不是我的。你收好，车来了。","That one’s not mine. Put it away, here comes the bus."]
+    if person=="尘缘" and int(journey.state.day)==3:return ["不是我的。","It’s not mine."]
     return LOCAL_REPLIES.get(person,["这封我也认不出。","I don’t recognise this one either."])
 
 # An optional next stop, never filed as something Anne has witnessed.

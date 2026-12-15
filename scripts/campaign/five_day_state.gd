@@ -225,6 +225,9 @@ func current_step(id:String="")->Dictionary:
     if id == "maya_truth" and index == 1:
         if not state.flags.get("maya_letter_permission",false):return item.steps[0].duplicate(true)
         if not state.flags.get("maya_letter_read",false):return item.desk_reading.duplicate(true)
+    if id=="anonymous" and index==2 and state.events.anonymous.choices.has("3"):
+        # No need for the cook to identify a letter Anne already delivered.
+        current.turns.pop_back()
     if id == "anonymous" and index == 3 and int(state.day) != 3:
         current.place = "tarot_shop"
     return current
