@@ -18,6 +18,7 @@ var focused:=false
 var aim:=Vector2.ZERO
 var _clock:=0.0
 var _gain:=0.0
+var _next_bird:=0.0
 var _owned_buses:Array[String]=[]
 var _rng:=RandomNumberGenerator.new()
 
@@ -90,6 +91,10 @@ func set_focus(value:bool,target:Vector2=Vector2.ZERO)->void:
 func _process(delta:float)->void:
 	if not is_instance_valid(road.courier):return
 	_clock+=delta;_gain=move_toward(_gain,1.0,delta*1.5)
+	# The street remains mounted under letters, dialogue and the kitchen.
+	# Keep distant air, but let the foreground own its actions. A live
+	# microphone must still hear the original position and full dynamics.
+	var covered:bool=not focused and road.can_walk.is_valid() and not road.can_walk.call()
 	var ear:Vector2=road.courier.foot-Vector2(0,210)
 	var direction:Vector2=(aim-ear).normalized()
 	for source:Dictionary in sources:
@@ -102,13 +107,17 @@ func _process(delta:float)->void:
 		var pickup:=lerpf(.20,1.0,pow(alignment,2)) if focused else .40
 		var shop:Callable=source.is_open
 		var open_now:=not shop.is_valid() or bool(shop.call())
-		var near:=offset.length()<float(source.radius)*1.35 and open_now
+		var near:=offset.length()<float(source.radius)*(1.52 if source.near else 1.35) and open_now
 		if shop.is_valid():
-			if near and not source.near:source.next=_clock+float(source.wait)
+			# Stepping over the threshold and back must not re-arm a page
+			# turn or a needle tick which just played.
+			if near and not source.near:source.next=maxf(float(source.next),_clock+float(source.wait))
 			source.near=near
 			# Smoothly roll off the sound through the wall as the player leaves.
 			attenuation*=1.0-smoothstep(float(source.radius)*.7,float(source.radius)*2.0,offset.length())
 		var desired:float=db_to_linear(float(source.base))*attenuation*pickup*_gain if open_now else 0.0
+		if covered:
+			desired*=.36 if source.id in ["sea","leaves","lookout_wind","shore_wind","fountain"] else 0.0
 		if source.id in ["birds","market","grocery_bell","chess","post_stamp"] and (road.display_minute>=1140 or road.display_minute<360):desired=0.0
 		if source.id in ["leaves","lookout_wind","shore_wind"]:
 			desired*=lerpf(.45,1.15,preload("res://scripts/rebuild/street_atmosphere.gd").wind_at(road.weather_time,source.at.x/1.5))
@@ -121,10 +130,20 @@ func _process(delta:float)->void:
 		if shop.is_valid() and source.loop:
 			if not player.playing and desired>.0001:player.play()
 			elif player.playing and source.gain<.00002 and desired<.00002:player.stop()
-		if not source.loop and not player.playing and _clock>=source.next and (not shop.is_valid() or near):
+		if source.loop:continue
+		if covered:
+			# Defer overdue voices separately. Closing a letter should not
+			# release a queued chorus, bell and passing tram on the same beat.
+			if _clock+.45>=source.next:source.next=_clock+_rng.randf_range(1.2,4.2)
+			continue
+		if not player.playing and _clock>=source.next and (not shop.is_valid() or near):
+			if not focused and source.id=="birds" and _clock<_next_bird:
+				source.next=_next_bird+_rng.randf_range(.2,1.2)
+				continue
 			if attenuation>.06 and desired>0.00001:
 				player.pitch_scale=_rng.randf_range(.96,1.04) if source.id in ["birds","chess","book_pages","food_truck"] else 1.0
 				player.play()
+				if source.id=="birds":_next_bird=_clock+stream_length(player)/player.pitch_scale+1.2
 			var gap:=_rng.randf_range(10.0,22.0) if source.id=="birds" else _rng.randf_range(16.0,34.0)
 			if shop.is_valid():gap=_rng.randf_range(8.0,16.0)
 			if source.id=="tram":gap=_rng.randf_range(30.0,48.0)
