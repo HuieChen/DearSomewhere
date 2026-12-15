@@ -131,6 +131,7 @@ func customer_material_ids()->Array:
 
 func set_tool(value:String)->void:
 	if paint.active:paint.end()
+	_cancel_contact()
 	tool=value
 	dragging=false
 	cutting_source=-1
@@ -250,7 +251,29 @@ func select(piece: Node2D) -> void:
 		selected.selected = true
 		selected.queue_redraw()
 
+var _pickup_position:=Vector2.ZERO
+
+func _cancel_contact()->void:
+	if dragging and is_instance_valid(selected):
+		selected.position=_pickup_position
+		selected.release_lift()
+	dragging=false
+	glue_drawing=false
+	doodle_drawing=false
+	tape_drawing=false
+	cutting_source=-1
+	if paint and paint.active:paint.end()
+	queue_redraw()
+
+func _notification(what:int)->void:
+	if what==NOTIFICATION_WM_WINDOW_FOCUS_OUT or what==NOTIFICATION_APPLICATION_FOCUS_OUT:
+		_cancel_contact()
+
 func _input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.canceled:
+		_cancel_contact()
+		get_viewport().set_input_as_handled()
+		return
 	if stage!="WORKBENCH" or conversation_open:return
 	if event is InputEventMouse:event=make_input_local(event)
 	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and not event.pressed:
@@ -323,6 +346,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			elif tool == "move":
 				select(pick(mouse))
 				if selected:
+					_pickup_position=selected.position
 					selected.raise_paper()
 					dragging = true
 					drag_offset = selected.position-mouse

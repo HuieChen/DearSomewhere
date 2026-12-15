@@ -640,6 +640,13 @@ func _update_idle_transition(delta:float)->void:
 		_pose_mix=move_toward(_pose_mix,0.0,delta/0.10)
 
 
+# Only an unclaimed right click can stop an approach. Tools get first refusal.
+func _unhandled_input(event:InputEvent)->void:
+	if not manual_enabled or not walking or not is_visible_in_tree():return
+	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_RIGHT and event.pressed and not event.canceled:
+		cancel()
+		get_viewport().set_input_as_handled()
+
 func _input(event:InputEvent)->void:
 	if not event is InputEventKey:return
 	var code: Key = event.physical_keycode

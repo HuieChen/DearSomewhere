@@ -264,6 +264,16 @@ func _photo_row_rect(index:int) -> Rect2:
 
 func get_observation_snapshot() -> Dictionary:
 	return {"clue_id":effective_clue_id,"kind":str(_spec.get("kind","")),"photo_back":_page==1,"photo_zoom":_photo_zoom,"read_rows":_read_rows.duplicate(),"recorded":_recorded,"regions":interaction_regions()}
+func _cancel_plate()->void:
+	if not _dragging:return
+	_dragging=false
+	_plate_offset=_plate_start
+	queue_redraw()
+
+func _notification(what:int)->void:
+	if what==NOTIFICATION_WM_WINDOW_FOCUS_OUT or what==NOTIFICATION_APPLICATION_FOCUS_OUT:
+		_cancel_plate()
+
 func _gui_input(event: InputEvent) -> void:
 	if _leaving: return
 	if event is InputEventMouseButton and event.pressed and _spec.get("kind","")=="photo":
@@ -292,6 +302,11 @@ func _gui_input(event: InputEvent) -> void:
 				_plate_start = _plate_offset
 			elif not id.is_empty(): _activate(id)
 		elif _dragging:
+			if event.canceled:
+				_cancel_plate()
+				accept_event()
+				return
+			_plate_offset = clampf(_plate_start + point.x - _drag_origin.x, 0, 490)
 			_dragging = false
 			if _plate_offset >= OLD_PLATE.end.x - NEW_PLATE.position.x + 12: _record()
 		queue_redraw()
