@@ -38,18 +38,14 @@ var _residue: = {"volume_ml": 0.0, "composition_ml": {}, "mixedness": 0.0, "laye
 const TruckArt = preload("res://modules/restaurant/assets/truck_art.gd")
 const Bitmap = preload("res://scripts/rebuild/authored_bitmap.gd")
 const FACE_PATH := TruckArt.DIRECTORY + "spatula.webp"
-const TURNER_SHOULDER := .338
-const TURNER_NECK_BLEND := .075
-const TURNER_NECK_START := TURNER_SHOULDER-TURNER_NECK_BLEND
-const TURNER_NECK_END := TURNER_SHOULDER+TURNER_NECK_BLEND
-const NECK_ANGLE := .72
-# Roll about the shaft and pitch along it are separate wrist motions.
-const STIR_ROLL := -.92
-const STIR_PITCH := .24
-const SCOOP_ROLL := -.29
-const SCOOP_PITCH := -.26
-const LIFT_ROLL := -.14
-const LIFT_PITCH := -.43
+# Angles relative to the pan. Pitch raises the entire straight shaft;
+# roll turns the working face without bending the metal.
+const STIR_PITCH := .79
+const STIR_ROLL := -.74
+const SCOOP_PITCH := .56
+const SCOOP_ROLL := -.52
+const LIFT_PITCH := 1.00
+const LIFT_ROLL := -.92
 const COUNTER_ELEVATION := .65
 static var _metal_pick: Image
 var _pick_image: Image
@@ -201,96 +197,47 @@ static func turner_projection(heading: float, pitch: float, roll: float, elevati
 	return Transform2D(length_axis.rotated(correction)*scale_factor,
 		width_axis.rotated(correction)*scale_factor,Vector2.ZERO)
 
-static func _handle_axis(orientation: Basis) -> Vector3:
-	return orientation.x*cos(NECK_ANGLE)+orientation.z*sin(NECK_ANGLE)
-
-static func overhead_handle_offset(pitch: float, roll: float) -> float:
-	var shaft := _handle_axis(_turner_basis(0.0,pitch,roll))
-	return Vector2(shaft.x,shaft.y).angle()
-
-static func turner_handle_pose(face: Transform2D, neck: float, heading: float,
-		pitch: float, roll: float, elevation: float, scale_factor: float) -> Transform2D:
-	var orientation := _turner_basis(heading,pitch,roll)
-	var correction := heading-_project_turner(orientation.x,elevation).angle()
-	var shaft := _project_turner(_handle_axis(orientation),elevation).rotated(correction)*scale_factor
-	var join := Vector2(neck,0)
-	return Transform2D(shaft,face.y,face*join-shaft*neck)
-
-static func metal_point(at: Vector2, neck: float, heading: float,
-		pitch: float, roll: float, elevation: float, scale_factor: float) -> Vector2:
-	var face := turner_projection(heading,pitch,roll,elevation,scale_factor)
-	if at.x <= neck: return face*at
-	return turner_handle_pose(face,neck,heading,pitch,roll,elevation,scale_factor)*at
-
-static func neck_center(blade: Transform2D, handle: Transform2D, x: float, neck: float, half_width: float) -> Vector2:
-	var start := neck-half_width
-	var end := neck+half_width
-	if x <= start: return blade*Vector2(x,0)
-	if x >= end: return handle*Vector2(x,0)
-	# Bend the metal once at the neck. The curve leaves both surfaces
-	# along their original tangents and keeps the painted seam closed.
-	var t := inverse_lerp(start,end,x)
-	var at_neck := blade*Vector2(neck,0)
-	var from_blade := (blade*Vector2(start,0)).lerp(at_neck,t)
-	var to_handle := at_neck.lerp(handle*Vector2(end,0),t)
-	return from_blade.lerp(to_handle,t)
-
-static func paint_metal(target: CanvasItem, face: Texture2D, rect: Rect2, anchor: Vector2,
+static func paint_metal(target: CanvasItem, texture: Texture2D, rect: Rect2, pose: Transform2D,
 		heading: float, pitch: float, roll: float, elevation: float, scale_factor: float,
-		shadow: Vector2 = Vector2.ZERO, section: Vector2 = Vector2(0,1)) -> void:
-	if face == null: return
-	target.draw_set_transform(Vector2.ZERO)
-	var blade_pose := turner_projection(heading,pitch,roll,elevation,scale_factor)
-	blade_pose.origin = anchor
-	var neck := rect.position.x+rect.size.x*TURNER_SHOULDER
-	var handle_pose := turner_handle_pose(blade_pose,neck,heading,pitch,roll,elevation,scale_factor)
+		section: Vector2 = Vector2(0,1)) -> void:
+	if texture == null or absf(pose.determinant())<.0001: return
 	var orientation := _turner_basis(heading,pitch,roll)
-	var shaft := _handle_axis(orientation)
 	var correction := heading-_project_turner(orientation.x,elevation).angle()
-	var depth := scale_factor*rect.size.y
-	var blade_side := _project_turner(-orientation.z,elevation).rotated(correction)*depth*.072
-	var handle_side := _project_turner(-shaft.cross(orientation.y),elevation).rotated(correction)*depth*.128
-	var light := lerpf(1.02,.89,smoothstep(.22,1.0,absf(roll)))
-	# Use the same vertices for the face, neck and grip. Food can cover the
-	# tip without cutting the neck out of the visible silhouette.
-	var stops := PackedFloat32Array([section.x])
-	for column in 5:
-		var u := lerpf(TURNER_NECK_START,TURNER_NECK_END,column/4.0)
-		if u > section.x+.00001 and u < section.y-.00001: stops.append(u)
-	stops.append(section.y)
-	var centers := PackedVector2Array()
-	var sides := PackedVector2Array()
-	var shadow_offsets := PackedVector2Array()
-	var cast := Vector2(.18,.12)*scale_factor
-	for u in stops:
-		var x := rect.position.x+rect.size.x*u
-		var t := smoothstep(TURNER_NECK_START,TURNER_NECK_END,u)
-		centers.append(neck_center(blade_pose,handle_pose,x,neck,rect.size.x*TURNER_NECK_BLEND))
-		sides.append(blade_side.lerp(handle_side,t))
-		shadow_offsets.append(shadow+cast*(x-neck)*lerpf(orientation.x.z,shaft.z,t))
-	var top := blade_pose.y*rect.position.y
-	var bottom := blade_pose.y*rect.end.y
-	if shadow != Vector2.ZERO:
-		var shade := Color(.13,.09,.06,.23)
-		var slope := cast*orientation.y.z
-		_draw_turner_ribbon(target,face,stops,centers,shadow_offsets,1.0,top+slope*rect.position.y,bottom+slope*rect.end.y,shade)
-	for wall in range(6,0,-1):
-		var shade := .73 if wall<=3 else .58
-		_draw_turner_ribbon(target,face,stops,centers,sides,wall/6.0,top,bottom,Color(shade,shade*.92,shade*.82))
-	_draw_turner_ribbon(target,face,stops,centers,sides,0.0,top,bottom,Color(light,light,light))
+	var wall := _project_turner(-orientation.z,elevation).rotated(correction)*scale_factor*rect.size.y*.09
+	var corners := _metal_corners(rect,section)
+	for depth in range(4,0,-1):
+		var shifted := pose
+		shifted.origin += wall*(depth/4.0)
+		_draw_metal_quad(target, texture, section, shifted*corners, PackedColorArray([Color(.62,.55,.46)]))
+	var dark := lerpf(1.0,.82,sin(absf(pitch)))
+	var highlight := dark+sin(absf(pitch))*.13
+	var upper := Color(highlight,highlight,highlight)
+	var lower := Color(dark,dark,dark)
+	_draw_metal_quad(target,texture,section,pose*corners,PackedColorArray([upper,upper,lower,lower]))
 
-static func _draw_turner_ribbon(target: CanvasItem, face: Texture2D, stops: PackedFloat32Array,
-		centers: PackedVector2Array, offsets: PackedVector2Array, depth: float,
-		top: Vector2, bottom: Vector2, tint: Color) -> void:
-	var colors := PackedColorArray([tint])
-	for column in stops.size()-1:
-		var left := centers[column]+offsets[column]*depth
-		var right := centers[column+1]+offsets[column+1]*depth
-		if absf((right-left).cross(bottom-top)) < .01: continue
-		var points := PackedVector2Array([left+top,right+top,right+bottom,left+bottom])
-		var uvs := PackedVector2Array([Vector2(stops[column],0),Vector2(stops[column+1],0),
-			Vector2(stops[column+1],1),Vector2(stops[column],1)])
-		target.draw_polygon(points,colors,uvs,face)
+static func paint_metal_shadow(target: CanvasItem, texture: Texture2D, rect: Rect2, pose: Transform2D,
+		tilt: Vector2, contact: Vector2, ground_offset: Vector2, scale_factor: float) -> void:
+	if texture == null: return
+	var orientation := _turner_basis(0.0,tilt.x,tilt.y)
+	var height_axis := Vector2(orientation.x.z,orientation.y.z)*scale_factor
+	var corners := _metal_corners(rect,Vector2(0,1))
+	var points := pose*corners
+	for i in points.size():
+		var height := maxf(0.0,height_axis.dot(corners[i]-contact))
+		points[i] += ground_offset + Vector2(.16,.21)*height
+	_draw_metal_quad(target,texture,Vector2(0,1),points,PackedColorArray([Color(.13,.09,.06,.24)]))
+
+static func _metal_corners(rect: Rect2, section: Vector2) -> PackedVector2Array:
+	var left := rect.position.x+rect.size.x*section.x
+	var right := rect.position.x+rect.size.x*section.y
+	return PackedVector2Array([Vector2(left,rect.position.y),Vector2(right,rect.position.y),
+		Vector2(right,rect.end.y),Vector2(left,rect.end.y)])
+
+static func _draw_metal_quad(target: CanvasItem, texture: Texture2D, section:Vector2,
+		points: PackedVector2Array, colors: PackedColorArray) -> void:
+	var uvs := PackedVector2Array([Vector2(section.x,0),Vector2(section.y,0),
+		Vector2(section.y,1),Vector2(section.x,1)])
+	target.draw_polygon(points,colors,uvs,texture)
 
 func paint(target: Node2D) -> void :
 	var tex: = preload("res://modules/restaurant/assets/sprite_library.gd").gear({"black": 3, "wooden": 4, "spoon": 5}[kind])
@@ -302,15 +249,15 @@ func paint(target: Node2D) -> void :
 		var yaw := _working_yaw()
 		var pitch := _metal_pitch
 		var projection := turner_projection(yaw,pitch,_metal_roll,COUNTER_ELEVATION,1.0)
-		var anchor := edge-projection*edge
-		paint_metal(target,TruckArt.texture("spatula"),bounds,anchor,yaw,pitch,_metal_roll,COUNTER_ELEVATION,1.0)
+		projection.origin = edge-projection*edge
+		paint_metal(target,TruckArt.texture("spatula"),bounds,projection,yaw,pitch,_metal_roll,COUNTER_ELEVATION,1.0)
 		return
 	if tex:target.draw_texture_rect(tex,bounds,false)
 	if kind == "spoon" and float(_residue.get("volume_ml", 0.0)) > 0.01:
 		target.draw_circle(Vector2(-25, 4), clampf(3.0 + sqrt(float(_residue.volume_ml)) * 1.6, 3.0, 10.0), Color("a75d3d").lerp(Color("d0965a"), float(_residue.get("mixedness", 0.0)) * 0.4))
 
 func _working_yaw() -> float:
-	return lerpf(.20,.09,1.0-smoothstep(LIFT_PITCH,STIR_PITCH,_metal_pitch))
+	return lerpf(.20,.09,smoothstep(STIR_PITCH,LIFT_PITCH,_metal_pitch))
 
 func _input(event: InputEvent) -> void :
 	if event is InputEventKey and world.key_is(event,KEY_ESCAPE) and world.backdrop_context.get("host_handles_escape",false):return
