@@ -110,6 +110,7 @@ func run()->void:
 		var nameplate:=page.paper.get_node("DeliveryRecipient") as Label
 		var pen:=nameplate.get_theme_font("font")
 		var width:=pen.get_string_size(nameplate.text,HORIZONTAL_ALIGNMENT_LEFT,-1,nameplate.get_theme_font_size("font_size")).x
+		print("SIGNATURE ",token," width ",width,"/",nameplate.size.x," gap ",field.position.y-nameplate.get_rect().end.y)
 		verify(width<=nameplate.size.x and nameplate.get_rect().end.y+6<=field.position.y,"signature fits "+token)
 		verify(field.get_content_height()<=field.size.y and not field.scroll_active,"proof fits "+token)
 		if token=="offer:1" and not english:
