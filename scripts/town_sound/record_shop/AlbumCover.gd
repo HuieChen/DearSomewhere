@@ -28,7 +28,11 @@ func _draw() -> void:
 	var font:Font=print_font if print_font!=null else get_theme_default_font()
 	if picture!=null:
 		var region:=crop if crop.has_area() else Rect2(Vector2.ZERO,picture.get_size())
-		draw_texture_rect_region(picture,PANEL,region)
+		# A whole print keeps both edges. A section cut to the panel aspect fills it.
+		var scale_factor:=minf(PANEL.size.x/region.size.x,PANEL.size.y/region.size.y)
+		var extent:=(region.size*scale_factor).round()
+		var panel_rect:=Rect2((PANEL.get_center()-extent*.5).round(),extent)
+		draw_texture_rect_region(picture,panel_rect,region)
 	draw_texture_rect(preload("res://scripts/ui/paper_fibre.gd").MASK,Rect2(0,0,512,512),false,Color(1,1,1,.10))
 	var point:=30
 	while point>18 and font.get_string_size(album_title,HORIZONTAL_ALIGNMENT_LEFT,-1,point).x>470:point-=1

@@ -151,7 +151,9 @@ func run():
     await drag(picker.PROOF.get_center(),picker.PROOF.get_center()+Vector2(102,0))
     verify(p.step==1 and picker.slider.value<.49,"dragging a landscape proof moves its crop without printing")
     await shot("04-photo")
-    verify(picker.PRINTS.size()==24,"four groups of six works")
+    verify(picker.PRINTS.size()==30,"five groups of six works")
+    var ids:Dictionary={}
+    var kandinsky_count:=0
     for i in picker.PRINTS.size():
         if i>0 and i%6==0:
             var kept:int=p.source_art_id
@@ -159,30 +161,53 @@ func run():
             verify(picker.page==int(i/6) and p.source_art_id==kept,"turn a page without changing the chosen proof")
         await click(picker._tiles[i].get_global_rect().get_center())
         verify(p.source_art_id==picker.PRINTS[i][0] and p.cover_source=="print" and p.source_photo_id=="","switch to public print "+str(i))
+        verify(not ids.has(p.source_art_id),"unique saved artwork ID "+str(i))
+        ids[p.source_art_id]=true
+        if picker.PRINTS[i][5]=="Kandinsky":kandinsky_count+=1
+        if i<6:
+            verify(picker.whole_art and not picker.slider.visible and picker.proof.crop.size==picker.proof.picture.get_size(),"complete composition "+str(i))
+            verify(picker.PRINTS[i][5]=="Kandinsky" and picker.framing.visible,"first spread credits Kandinsky "+str(i))
         if i%6==0:
             verify(picker.caption.text.contains("Kandinsky" if locale=="en" else "康定斯基"),"Kandinsky credit")
             await shot("art-page-"+str(picker.page+1))
     await click(picker.get_node("NextPrints").get_global_rect().get_center())
+    verify(kandinsky_count==12,"twelve distinct Kandinsky prints")
     verify(picker.page==0,"last page wraps to the first")
     await click(picker.get_node("PrevPrints").get_global_rect().get_center())
-    verify(picker.page==3,"back from the first sheet wraps to the last")
+    verify(picker.page==4,"back from the first sheet wraps to the last")
     await click(picker.get_node("NextPrints").get_global_rect().get_center())
-    await click(picker._tiles[2].get_global_rect().get_center())
+    await click(picker.get_node("NextPrints").get_global_rect().get_center())
+    await click(picker._tiles[6].get_global_rect().get_center())
+    verify(p.source_art_id==-8987 and not picker.whole_art,"former first print retains its saved ID and framing")
+    await click(picker._tiles[8].get_global_rect().get_center())
     var old_crop:float=picker.slider.value
     await drag(picker.PROOF.get_center(),picker.PROOF.get_center()+Vector2(0,78))
     verify(picker.slider.value<old_crop,"portrait drag moves the vertical crop")
     await click(picker.choices.get_child(0).get_global_rect().get_center())
     verify(p.cover_source=="visual" and p.pending_photo==null and p.source_art_id==0,"return to the sound visual without leaving stale credit")
-    await click(picker._tiles[1].get_global_rect().get_center())
+    await click(picker._tiles[7].get_global_rect().get_center())
     verify(p.source_art_id==36721,"original museum IDs remain selectable")
+    await click(picker.get_node("PrevPrints").get_global_rect().get_center())
     await click(picker._tiles[0].get_global_rect().get_center())
+    verify(p.source_art_id==20000001 and picker.caption.text.contains("Composition 8" if locale=="en" else "构成八号"),"Composition 8 is first")
+    await click(picker.framing.get_global_rect().get_center())
+    verify(picker.slider.visible and not picker.whole_art,"crop mode exposes the adjuster")
+    await drag(picker.PROOF.get_center(),picker.PROOF.get_center()+Vector2(50,0))
+    var moved:float=picker.slider.value
+    verify(moved<.49 and picker.proof.crop.size.x<picker.proof.picture.get_width(),"move the crop without shrinking a circle")
+    await shot("04-detail")
+    await click(picker._tiles[1].get_global_rect().get_center())
+    await click(picker._tiles[0].get_global_rect().get_center())
+    verify(not picker.whole_art and is_equal_approx(picker.slider.value,moved),"per-print crop remembered")
+    await click(picker.framing.get_global_rect().get_center())
+    verify(picker.whole_art and picker.proof.crop.size==picker.proof.picture.get_size(),"restore both edges")
     await shot("04-cover")
     await click(p.next_button.get_global_rect().get_center())
     var deadline:=Time.get_ticks_msec()+10000
     while p.step==1 and Time.get_ticks_msec()<deadline:await process_frame
     verify(p.step==2 and p.texture!=null,"cover is printed from the selected frame")
     await click(p.change_button.get_global_rect().get_center())
-    verify(p.step==1 and p.source_art_id==-8987,"return from printer preserves artwork and title")
+    verify(p.step==1 and p.source_art_id==20000001 and picker.whole_art,"return from printer preserves artwork and title")
     await click(p.next_button.get_global_rect().get_center())
     await wait(.25)
     for stage in range(2,11):
@@ -237,7 +262,15 @@ func run():
     var change=studio.drawer.find_child("ReviseSleeve",true,false)
     await click(change.get_global_rect().get_center())
     var revision=studio.press
-    verify(revision.step==1 and revision.source_art_id==-8987,"shelf opens the stored print in the cover editor")
+    verify(revision.step==1 and revision.source_art_id==20000001 and revision.picker.whole_art,"shelf opens the stored print in the cover editor")
+    await click(revision.picker.framing.get_global_rect().get_center())
+    await click(revision.next_button.get_global_rect().get_center())
+    await wait(.4)
+    var cropped=studio.library.list_records()
+    verify(cropped.size()==1 and not cropped[0].whole_art and cropped[0].source_art_id==20000001 and FileAccess.get_sha256(cropped[0].cover_path)!=cover_hash,"saved crop updates the jacket")
+    await click(studio.drawer.find_child("ReviseSleeve",true,false).get_global_rect().get_center())
+    revision=studio.press
+    verify(not revision.picker.whole_art and is_equal_approx(revision.picker.slider.value,moved),"saved crop reopens in the same position")
     await click(revision.picker.choices.get_child(1).get_global_rect().get_center())
     item=studio.drawer.find_child("CoverPhoto_0",true,false)
     await click(item.get_global_rect().get_center())
