@@ -38,6 +38,12 @@ func _gui_input(event: InputEvent) -> void:
 	if not enabled:
 		return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		if event.canceled:
+			finish_turn()
+			accept_event()
+			return
+		if not event.pressed and turning and _has_point(event.position):
+			_turn_to(event.position)
 		turning = event.pressed
 		if turning:
 			grab_focus()

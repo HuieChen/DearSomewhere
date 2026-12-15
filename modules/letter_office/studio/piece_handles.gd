@@ -40,10 +40,26 @@ func _draw() -> void:
 	draw_line(remove+Vector2(-2.5,-2.5),remove+Vector2(2.5,2.5),ink,0.85,true)
 	draw_line(remove+Vector2(-2.5,2.5),remove+Vector2(2.5,-2.5),ink,0.85,true)
 func _process(_dt: float) -> void:queue_redraw()
+func _cancel_handle()->void:
+	if active.is_empty():return
+	active=""
+	if is_instance_valid(game) and is_instance_valid(game.selected):
+		game.selected.transform=original_transform
+		game.selected.release_lift()
+		game.changed()
+
+func _notification(what:int)->void:
+	if what==NOTIFICATION_WM_WINDOW_FOCUS_OUT or what==NOTIFICATION_APPLICATION_FOCUS_OUT:
+		_cancel_handle()
+
 func _input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.canceled and not active.is_empty():
+		_cancel_handle()
+		get_viewport().set_input_as_handled()
+		return
 	if not available():active="";return
 	if event is InputEventKey and event.pressed and event.keycode==KEY_ESCAPE and not active.is_empty():
-		game.selected.transform=original_transform;active="";game.changed();get_viewport().set_input_as_handled();return
+		_cancel_handle();get_viewport().set_input_as_handled();return
 	if not event is InputEventMouse:return
 	var at:Vector2=game.get_canvas_transform().affine_inverse()*event.position
 	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
