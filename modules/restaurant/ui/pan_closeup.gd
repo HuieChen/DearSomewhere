@@ -46,9 +46,11 @@ const PAN_ACTION_STEP := Vector2(0,67)
 const REST_PITCH := -.36
 const REST_ROLL := 0.0
 const HOVER_HEIGHT := 15.0
-const HOVER_YAW := .014
-const HOVER_PITCH := .033
-const HOVER_ROLL := .085
+# Counter the small roll at the neck so the long grip lifts under a
+# stationary pointer instead of swinging sideways by a handle width.
+const HOVER_YAW := -.014
+const HOVER_PITCH := .012
+const HOVER_ROLL := .026
 const DRAG_SLOP := 9.0
 var _hovered := false
 var _hover_at := 0.0

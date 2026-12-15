@@ -93,7 +93,7 @@ func run()->void:
 	check(cue.amount<.01,"pointer takes over")
 	await point(p,"move")
 	await point(p,"down")
-	root.propagate_notification(NOTIFICATION_WM_WINDOW_FOCUS_OUT)
+	root.propagate_notification(Node.NOTIFICATION_WM_WINDOW_FOCUS_OUT)
 	check(not cue.held and cue.amount==0.0,"lost window focus")
 	await point(away,"up")
 	print("PAINTED_FOCUS ",lang," ",checks," ",issues)

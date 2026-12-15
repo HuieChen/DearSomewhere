@@ -162,6 +162,11 @@ func towel_grip(view:Control,day:int,food:RigidBody2D)->void:
 	var tip:Vector2=pan.PARK+pan.Turner.metal_point(Vector2(230,0),pan._neck(),pan.PARK_ANGLE,
 		pan.REST_PITCH,pan.REST_ROLL,pan.CAMERA_ELEVATION,pan.TOOL_SCALE)
 	verify(tip.y+18<lower.position.y and tip.x>20,"grip has space above the seasoning controls")
+	for step in range(1,11):
+		var t:=step/10.0
+		var raised:Vector2=pan.PARK+pan.Turner.metal_point(Vector2(230,0),pan._neck(),pan.PARK_ANGLE-pan.HOVER_YAW*t,
+			pan.REST_PITCH+pan.HOVER_PITCH*t,pan.REST_ROLL+pan.HOVER_ROLL*t,pan.CAMERA_ELEVATION,pan.TOOL_SCALE)
+		verify(absf(raised.x-tip.x)<1.0,"hover keeps the grip centered at "+str(step))
 	for corner in [Vector2(-40,31.5),Vector2(-40,-31.5)]:
 		var at:Vector2=pan._rest_pose(pan.HOVER_HEIGHT)*corner
 		verify(at.y>upper.end.y+6 and at.x>8,"hover clears the upper button and crop")
