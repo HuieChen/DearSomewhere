@@ -25,6 +25,13 @@ const ROUTES=["MILL","PIER","FARM","HILL"]
 const INDEX=[74,Rules.FORWARDING_REFERENCE,0,-1]
 const Art=preload("res://scripts/campaign/campaign_art.gd")
 const HAND=preload("res://modules/restaurant/assets/fonts/lxgw_wenkai_lite.ttf")
+const Bitmap=preload("res://scripts/rebuild/authored_bitmap.gd")
+const TRAY_ART="res://modules/letter_office/scrap_tray.webp"
+const TRAY_ORIGIN=Vector2(1003,211)
+const TRAY_WIDTH=356
+# Each number stays on the rail below its own opening.
+const POCKETS=[Rect2(0,0,TRAY_WIDTH,185),Rect2(0,185,TRAY_WIDTH,182)]
+const LABELS=[Vector2(92,163),Vector2(96,346)]
 const RED=Color("78342a")
 const GREEN=Color("27584d")
 const PENCIL=Color("715740")
@@ -116,33 +123,35 @@ func _stock(rect:Rect2,trimmed:=false,tint:=Color.WHITE)->void:
     draw_texture_rect_region(paper,Rect2(rect.position+Vector2(2,5),rect.size),source,Color("2a160a50"))
     draw_texture_rect_region(paper,rect,source,tint)
 
-func _tray(i:int)->void:
-    var tray:=Rect2(1005,215+i*188,352,163)
-    draw_set_transform(tray.position)
-    # Shallow pigeonholes in the same ochre and chestnut as the counter.
-    # The thumb cut-out sits above the number, clear of the filed envelope.
-    var box:=PackedVector2Array([Vector2(1,96),Vector2(20,4),Vector2(24,0),
-        Vector2(329,0),Vector2(333,4),Vector2(351,96),Vector2(347,159),
-        Vector2(342,163),Vector2(10,163),Vector2(5,159)])
-    draw_colored_polygon(Transform2D(0,Vector2(1,7))*box,Color("431d154c"))
-    draw_colored_polygon(box,Color("cd8549"))
-    draw_colored_polygon(PackedVector2Array([Vector2(31,10),Vector2(321,10),
-        Vector2(338,107),Vector2(14,107)]),Color("763c25"))
-    draw_colored_polygon(PackedVector2Array([Vector2(31,53),Vector2(321,53),
-        Vector2(339,116),Vector2(13,116)]),Color("a85a33"))
-    if i==1 and d.get("mail_route_verified",false):
-        envelope(self,Vector2(176,75),246,.76)
-    var lip:=PackedVector2Array([Vector2(1,96),Vector2(122,96),Vector2(131,98),
-        Vector2(144,109),Vector2(152,111),Vector2(200,111),Vector2(208,109),
-        Vector2(221,98),Vector2(230,96),Vector2(351,96)])
-    draw_colored_polygon(lip+PackedVector2Array([box[6],box[7],box[8],box[9]]),Color("bf703b"))
-    draw_polyline(lip,Color("ecac60"),6.0,true)
-    draw_line(Vector2(10,160),Vector2(342,160),Color("a65730"),5.0,true)
-    var label:=Rect2(111,117,130,37)
-    draw_texture_rect(Stock.CONTROL_PAPER,label,false,Color("fff0c7"))
-    ink(label,"№ "+str(INDEX[i]),27,Color("4c3023"))
-    draw_set_transform(Vector2.ZERO)
-    hot("tray"+str(i),tray)
+# Reuse the Letter Office wooden tray. Keep both painted sides at their
+# original width, spanning the space between them with one bay of the lining.
+func _wood(wood:Texture2D,src_y:int,src_h:int,y:int,h:int)->void:
+    draw_texture_rect_region(wood,Rect2(0,y,38,h),Rect2(0,src_y,38,src_h))
+    # Take the lower lining from the right well to retain its softer light.
+    var lining:=204 if src_y==153 else 38
+    draw_texture_rect_region(wood,Rect2(38,y,TRAY_WIDTH-74,h),Rect2(lining,src_y,128,src_h))
+    draw_texture_rect_region(wood,Rect2(TRAY_WIDTH-36,y,36,h),Rect2(335,src_y,36,src_h))
+
+func _letter_tray()->void:
+    var wood:=Bitmap.texture(TRAY_ART)
+    draw_set_transform(TRAY_ORIGIN)
+    draw_texture_rect(wood,Rect2(2,7,TRAY_WIDTH,367),false,Color("361c0c44"))
+    _wood(wood,0,140,0,142)
+    _wood(wood,140,13,142,43)
+    _wood(wood,153,116,185,121)
+    if d.get("mail_route_verified",false):
+        # Same size as on the desk. Slip the lower edge behind the wooden lip.
+        envelope(self,Vector2(178,281),258,.70)
+    _wood(wood,269,45,306,61)
+    for i in 2:
+        var span:=Vector2(110,34) if i==0 else Vector2(103,32)
+        var paper:=Rect2(-span*.5,span)
+        draw_set_transform(TRAY_ORIGIN+LABELS[i],-.023 if i==0 else .014)
+        _stock(paper,false,Color("f7e7c8") if i==0 else Color("fff6db"))
+        ink(paper,"№ "+str(INDEX[i]),26,RED)
+        draw_set_transform(Vector2.ZERO)
+        if not d.get("mail_route_verified",false):
+            hot("tray"+str(i),Rect2(TRAY_ORIGIN+POCKETS[i].position,POCKETS[i].size))
 
 func paint()->void:
     _ink_font=HAND
@@ -175,7 +184,7 @@ func paint()->void:
         _stock(slip,true)
         ink(slip,"OLD  "+str(d.word) if d.has("word") else tr2("退件   /   OLD …","RETURN   /   OLD …"),20,RED)
     if not d.get("mail_route_verified",false):hot("mail",env,true)
-    for i in 2:_tray(i)
+    _letter_tray()
     for i in 2:
         var tab:=Rect2(625+176*i,281,155,51)
         draw_texture_rect(Stock.CONTROL_PAPER,tab,false,Stock.STOCK_TINT)
@@ -187,8 +196,15 @@ func paint()->void:
     draw_texture(_mask,-CARD*.5+Vector2(4,9)*(1 if held=="card" or held.begins_with("hole") else .4),Color(.19,.1,.05,.31))
     draw_texture(_mask,-CARD*.5,Color("ffdf8e"))
     draw_line(Vector2(-168,-104),Vector2(168,-104),Color("ffedac"),1.4)
-    draw_line(Vector2(-52,-104),Vector2(-45,104),Color("845d2427"),2.0,true)
-    draw_line(Vector2(-51,-104),Vector2(-44,104),Color("fffce751"),1.5,true)
+    # The fold travels with the stencil and stops at the punched edge.
+    var fold:=Vector2(-52,-104)
+    var slope:=Vector2(7.0/208.0,1)
+    var hole_y:float=WINDOWS[1].y-CARD.y*.5
+    for section:Vector2 in [Vector2(-104,hole_y-RADIUS-1),Vector2(hole_y+RADIUS+1,104)]:
+        var start:=fold+slope*(section.x-fold.y)
+        var end:=fold+slope*(section.y-fold.y)
+        draw_line(start,end,Color("845d2427"),2.0,true)
+        draw_line(start+Vector2.RIGHT,end+Vector2.RIGHT,Color("fffce751"),1.5,true)
     draw_set_transform(Vector2.ZERO)
     hot("card",Rect2(a,CARD),true)
     var exposed:=sample(a,flip)

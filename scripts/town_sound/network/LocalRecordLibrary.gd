@@ -80,6 +80,7 @@ func replace_cover(record:Dictionary,image:Image,details:Dictionary)->bool:
 	var previous:=str(current.get("cover_file",""))
 	for key:String in ["cover_source","source_photo_id","source_art_id","cover_layout_version","crop_position"]:
 		current[key]=details[key]
+	current.whole_art=bool(details.get("whole_art",false))
 	current.cover_file=leaf
 	current.cover_path=destination
 	var temp:=path+".sleeve"

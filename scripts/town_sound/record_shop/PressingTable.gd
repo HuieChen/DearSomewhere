@@ -161,7 +161,10 @@ func advance() -> void:
 				if FileAccess.file_exists(file):
 					var old:=Image.load_from_file(file)
 					if old!=null:picker.use_photo(old,photo_id)
+			if source_art_id!=0 and editing.has("whole_art"):
+				picker.whole_art=bool(editing.whole_art)
 			picker.slider.value=float(editing.get("crop_position",picker.slider.value))
+			picker.refresh()
 	elif step == 1:
 		locked=true
 		next_button.disabled=true
@@ -224,7 +227,7 @@ func complete_action() -> void:
 				"one_line_note": note_input.text, "duration": audio.get_length(), "visual_prompt": model.prompt,
 				"visual_profile": profile, "mv_clips": model.clips.duplicate(true), "mv_muted":model.muted.duplicate(), "mv_gains":model.gains.duplicate(), "sound_kinds":preload("res://scripts/town_sound/data/SoundAtlas.gd").audible_kinds(model), "visual_seed": seed_value, "visual_version": int(profile.get("visual_version", 2)), "source_sample_count": samples.size(),
 				"packaging_version":2, "record_format":"12-inch 33⅓ RPM / 180 g", "packaging_layers":["paper_inner","printed_jacket","resealable_pp_outer"],
-				"serial":serial,"cover_layout_version":2,"source_art_id":source_art_id,"crop_position":picker.slider.value,"spine_title":title_input.text,"spine_artist":artist_input.text,"shelf_orientation":"upright_spine",
+				"serial":serial,"cover_layout_version":2,"source_art_id":source_art_id,"crop_position":picker.slider.value,"whole_art":picker.whole_art,"spine_title":title_input.text,"spine_artist":artist_input.text,"shelf_orientation":"upright_spine",
 				"cover_source": cover_source, "source_photo_id": source_photo_id,
 				"payment": payment, "project_path": model.project_path, "created_by": role,
 				"game_day": day, "location": "record_store"}, audio, cover)
@@ -265,7 +268,7 @@ func complete_action() -> void:
 	queue_redraw()
 
 func _source_data()->Dictionary:
-	return {"source_art_id":source_art_id,"source_photo_id":source_photo_id,"cover_source":cover_source,"cover_layout_version":2,"crop_position":picker.slider.value}
+	return {"source_art_id":source_art_id,"source_photo_id":source_photo_id,"cover_source":cover_source,"cover_layout_version":2,"crop_position":picker.slider.value,"whole_art":picker.whole_art}
 
 func _choose_again()->void:
 	if locked:return
