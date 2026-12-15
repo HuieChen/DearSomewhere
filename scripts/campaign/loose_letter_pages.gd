@@ -204,7 +204,8 @@ func _preview(index:int,delta:Vector2)->void:
         if index==current or side!=0:move_child(held,-1)
     # At either end the stack gives a little without exposing a blank desk.
     var dx:=clampf(delta.x,-260,260) if direction else 18.0*tanh(delta.x/95.0)
-    held.position=at_rest+Vector2(dx,clampf(delta.y*.32,-26,26))
+    var dy:=grip_offset.y+(delta.y-grip_offset.y)*.32
+    held.position=at_rest+Vector2(dx,clampf(dy,-26,26))
 
 func _handle(event:InputEvent,index:int)->void:
     if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
@@ -225,11 +226,13 @@ func _handle(event:InputEvent,index:int)->void:
             start=get_global_transform().affine_inverse()*event.global_position
         elif held!=null:
             accept_event()
-            var delta:Vector2=get_global_transform().affine_inverse()*event.global_position-start+grip_offset
+            var gesture:Vector2=get_global_transform().affine_inverse()*event.global_position-start
+            var delta:=gesture+grip_offset
             direction=_pull_direction(index,delta)
             var card:=held
             held=null
-            if not event.canceled and direction!=0 and absf(delta.x)>maxf(77,absf(delta.y)):
+            var horizontal:=absf(gesture.x)>maxf(4.0,absf(gesture.y))
+            if not event.canceled and horizontal and direction!=0 and absf(delta.x)>77:
                 _turn_sheet(direction,card)
             elif not lifted:
                 return

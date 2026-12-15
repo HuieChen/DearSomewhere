@@ -260,7 +260,7 @@ func _gui_input(event: InputEvent) -> void:
             # A fast swipe can arrive as a down/up pair with no motion.
             var tap := maxf(furthest,down_at.distance_to(event.position))<6
             var rise: float = grip_rise + down_at.y-event.position.y
-            var take_out: bool = rise>=92 or (opened and tap)
+            var take_out: bool = opened if tap else rise>=92
             var lift: bool = take_out or tap or rise>=48
             _settle(lift and not event.canceled,take_out and not event.canceled)
         accept_event()
