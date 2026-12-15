@@ -89,9 +89,44 @@ func _draw_route()->void:
         host._map()
         await settle(.32)
         if not verify(node("RoutePencil")!=null and node("RoundImprints")==null,"only the held letter "+token):break
-        await click("MapHunch")
         var target:String=j.current_step().place
         var center:=node("Map_"+target).get_global_rect().get_center()
+        var trail:=node("LetterTrail") as Trail
+        if not verify(trail!=null and node("ComparePrints")!=null,"comparison on "+token):return
+        var before:Dictionary=j.state.duplicate(true)
+        if profile=="keys":
+            trail.compare.grab_focus()
+            await key(KEY_ENTER)
+        else:await click("ComparePrints")
+        var matches:=0
+        for place:String in Trail.PLACES:
+            var same:bool=trail.motif in Trail.PLACES[place]
+            if same:matches+=1
+            verify(trail.impressions.has(place)==same,"only visible symbols "+token+" "+place)
+        verify(matches>=2 and trail.impressions.has(target) and j.state==before,"no answer or auto travel "+token)
+        await settle(.21)
+        if DisplayServer.get_name()!="headless":
+            await RenderingServer.frame_post_draw
+            var frame:=root.get_texture().get_image()
+            for name:String in trail.impressions:
+                verify(_print_visible(frame,name),"visible stamp on "+name+" / "+token)
+        if token in ["mayor:1","war_letter:2","anonymous:3","visible:1","music_home:2"]:
+            await shot("matches-"+token.replace(":","-"))
+        if profile=="keys":await key(KEY_ENTER)
+        else:await click("ComparePrints")
+        verify(trail.impressions.is_empty() and not trail.comparing,"put comparison away "+token)
+        if count==0:
+            var home:=trail.lift.get_global_rect().get_center()
+            await pointer(home,"down")
+            for candidate:String in ["residential","record_store","market"]:
+                await pointer(node("Map_"+candidate).get_global_rect().get_center(),"move")
+                await settle(.33)
+            await pointer(Vector2(444,610),"up")
+            await settle(.34)
+            verify(trail.impressions.size()==2 and trail.impressions.has("market") and trail.impressions.has("residential"),"compare two roofs without a third, even muted")
+            verify(host.view=="post_office_room" and j.state==before,"comparison is not a guess")
+            await shot("sweep")
+        await click("MapHunch")
         if count==0:
             await _loop(center,Vector2(50,45),PI)
             verify(host.campaign.current_hunch()=="" and host.modal.get_meta("pinning_hunch"),"open arc cannot travel or guess")
@@ -178,6 +213,13 @@ func _album()->void:
                 await click("Map_residential")
                 verify(book.failed.has(token) and book.solved.is_empty() and host.view=="post_office_room","miss gives a clue, never travels")
                 await shot("retry")
+                verify(book.picked==token,"miss keeps the print in hand")
+                await click("Map_"+target)
+                if not verify(is_instance_valid(book) and book.solved.get(token)==target and host.view=="post_office_room","second click retries without leaving town"):return
+                await click(handle)
+                await click("Map_residential")
+                await key(KEY_ESCAPE)
+                verify(book.picked.is_empty() and book.solved.get(token)==target,"Esc after a miss retains the first print")
             sounds.clear()
             var mode:int={"tap":2,"keys":1,"drag":0}.get(profile,count%3)
             if mode==0:
@@ -213,6 +255,9 @@ func _album()->void:
             verify(book.clue.get_line_count()<=4 and book.clue.get_minimum_size().y<=116,"answer fits paper "+token)
             if token in ["mayor:1","anonymous:3","music_home:2"]:await shot("placed-"+handle)
             count+=1
+        for previous:String in book.pages[d]:
+            verify(book.solved.get(previous)==book.pages[d][previous].place,"all marks stay on their own roofs "+previous)
+        if d in [3,4]:await shot("page-complete-"+str(d))
         if d!=4:await click("TurnPostmarks")
     verify(count==16 and j.state==before,"replay all stamps without rewriting a letter")
     await click("ClosePaperMap")
@@ -272,3 +317,25 @@ func _tab_to(control:String)->bool:
         if is_instance_valid(target) and target.has_focus():return true
         await key(KEY_TAB)
     return verify(false,"reach "+control+" with Tab")
+
+# Check the actual paper and ink in the rendered scene. A collection can be
+# correct while the visual animation never starts on a tap-only route.
+func _print_visible(frame:Image,place:String)->bool:
+    var roof:=node("Map_"+place).get_global_rect()
+    var center:=roof.position+roof.size*Vector2(.76,.77)
+    if place in ["lookout","post_office"]:center.x-=roof.size.x*.5
+    var scale_factor:=frame.get_width()/1600.0
+    var point:=Vector2i(center*scale_factor)
+    var r:=roundi(23*scale_factor)
+    var paper:=0
+    var ink:=0
+    for dx in range(-r,r):
+        for dy in range(-r,r):
+            if dx*dx+dy*dy>r*r:continue
+            var pixel:=frame.get_pixelv(point+Vector2i(dx,dy))
+            if _near(pixel,Color("faebce")):paper+=1
+            if _near(pixel,Trail.INK) or _near(pixel,Trail.RED):ink+=1
+    return paper>r*r*.45 and ink>r*r*.04
+
+func _near(pixel:Color,ref:Color)->bool:
+    return absf(pixel.r-ref.r)<.075 and absf(pixel.g-ref.g)<.075 and absf(pixel.b-ref.b)<.075

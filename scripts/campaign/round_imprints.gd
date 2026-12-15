@@ -112,6 +112,7 @@ func install(chart:Control)->void:
     en=int(host.preferences.values.language=="en")
     mouse_filter=MOUSE_FILTER_IGNORE
     UI.place(self,map.get_parent(),Rect2(0,0,1600,900))
+    map.connect("draw_route_ink",_draw_impressions)
     voice=Trail.LandmarkVoice.new()
     add_child(voice)
     voice.bus=host.sound.SFX_BUS
@@ -295,12 +296,12 @@ func _fit_ink()->void:
 
 func _press(t:float)->void:
     amount=t
-    queue_redraw()
+    map.queue_redraw()
 
 # Keep an impression on each place in the order the player recalled it.
 # Two letters can visit the same desk. Fan their marks instead of covering one.
-func _draw()->void:
-    if pages.is_empty():return
+func _draw_impressions()->void:
+    if pages.is_empty() or not pages.has(day):return
     var groups:Dictionary={}
     for key:String in solved:
         if not pages[day].has(key):continue
@@ -311,7 +312,7 @@ func _draw()->void:
     var anchors:Dictionary={}
     for place:String in groups:
         var roof:=map.get_node("Map_"+place) as Button
-        var center:=map.position+roof.position+roof.size*Vector2(.65,.78)
+        var center:=roof.position+roof.size*Vector2(.65,.82)
         if place=="lookout":center.x-=roof.size.x*.38
         anchors[place]=center
         if last!=Vector2.ZERO:
@@ -325,9 +326,9 @@ func _draw()->void:
             var key:String=groups[place][i]
             var scale_mark:=.82 if count>1 else .94
             if key==result:scale_mark*=1.0+.32*(1.0-amount)
-            draw_circle(point+Vector2(1,3),32*scale_mark,Color("58351755"),true,-1,true)
-            draw_circle(point,32*scale_mark,Color("f6e5c4"),true,-1,true)
-            Motif.print_mark(self,point,Trail.TRACE[key],RUST,scale_mark,-.16+.24*(i%2))
+            map.draw_circle(point+Vector2(1,3),32*scale_mark,Color("58351755"),true,-1,true)
+            map.draw_circle(point,32*scale_mark,Color("f6e5c4"),true,-1,true)
+            Motif.print_mark(map,point,Trail.TRACE[key],RUST,scale_mark,-.16+.24*(i%2))
 
 func _draw_trail(a:Vector2,b:Vector2)->void:
     var middle:=(a+b)*.5+Vector2(0,minf(76,a.distance_to(b)*.18))
@@ -335,13 +336,13 @@ func _draw_trail(a:Vector2,b:Vector2)->void:
     for i in range(1,n):
         var t:=float(i)/n
         var dot:=a.lerp(middle,t).lerp(middle.lerp(b,t),t)
-        draw_circle(dot,3.6,Color("f8e5bdc4"),true,-1,true)
-        draw_circle(dot,2.3,RUST,true,-1,true)
+        map.draw_circle(dot,3.6,Color("f8e5bdc4"),true,-1,true)
+        map.draw_circle(dot,2.3,RUST,true,-1,true)
 
 func _redraw()->void:
     for child in slip.get_children():
         if child is Button:child.queue_redraw()
-    queue_redraw()
+    map.queue_redraw()
 
 func _reset()->void:
     voice.finish()
