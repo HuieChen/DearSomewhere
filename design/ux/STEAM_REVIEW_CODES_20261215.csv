@@ -1,0 +1,230 @@
+game,language,rank,review_id,include,actions,exploration,characters_or_feelings,relaxation,puzzle,repetition,friction
+A Short Hike,schinese,1,92191701,1,0,0,1,1,0,0,0
+A Short Hike,schinese,2,134809407,1,0,0,0,0,0,0,0
+A Short Hike,schinese,3,198612786,1,0,0,0,0,0,0,0
+A Short Hike,schinese,4,96224732,1,0,1,1,0,0,0,0
+A Short Hike,schinese,5,68035896,1,1,0,0,0,0,0,0
+A Short Hike,schinese,6,218622919,1,1,0,1,1,0,0,1
+A Short Hike,schinese,7,66671224,1,0,0,1,0,0,0,0
+A Short Hike,schinese,8,103656934,1,1,0,1,1,0,0,1
+A Short Hike,schinese,9,54374486,1,1,0,0,1,0,0,0
+A Short Hike,schinese,10,236871963,1,0,0,0,0,0,0,0
+A Short Hike,schinese,11,218260146,1,1,1,1,1,0,0,1
+A Short Hike,schinese,12,222857002,1,0,1,1,1,0,0,0
+A Short Hike,schinese,13,142704068,1,0,1,1,1,0,0,0
+A Short Hike,schinese,14,214049200,1,0,0,1,1,0,0,0
+A Short Hike,schinese,15,72085435,1,1,0,1,1,0,0,1
+A Short Hike,schinese,16,171380705,1,1,1,1,0,0,0,0
+A Short Hike,schinese,17,100023039,1,0,0,1,0,0,0,0
+A Short Hike,schinese,18,129673749,1,1,0,0,0,0,0,0
+A Short Hike,schinese,19,201505557,1,0,0,1,0,0,0,0
+A Short Hike,schinese,20,90392745,1,1,0,1,1,0,0,0
+A Short Hike,english,1,98204365,1,0,1,0,0,1,0,0
+A Short Hike,english,2,75224694,1,1,0,1,0,0,0,0
+A Short Hike,english,3,106798359,1,0,1,1,1,0,0,0
+A Short Hike,english,4,54372140,1,1,1,1,1,0,0,0
+A Short Hike,english,5,213999924,1,0,0,0,1,0,0,0
+A Short Hike,english,6,59933667,1,0,1,1,1,0,0,0
+A Short Hike,english,7,120967398,1,0,0,0,0,0,0,0
+A Short Hike,english,8,70075420,1,0,1,1,1,0,0,0
+A Short Hike,english,9,133749179,1,0,0,1,0,0,0,0
+A Short Hike,english,10,236843533,1,0,0,0,0,0,0,0
+A Short Hike,english,11,124788867,1,1,1,1,1,0,0,0
+A Short Hike,english,12,67031742,1,0,1,1,0,0,0,0
+A Short Hike,english,13,161914007,1,1,1,0,1,0,0,0
+A Short Hike,english,14,77921594,1,0,0,1,1,0,0,0
+A Short Hike,english,15,63945092,1,1,1,1,1,0,0,0
+A Short Hike,english,16,232584370,1,1,1,1,1,0,0,0
+A Short Hike,english,17,206737196,1,1,1,0,1,0,0,1
+A Short Hike,english,18,73030287,1,1,1,0,1,0,0,1
+A Short Hike,english,19,148973766,1,0,0,0,1,0,0,0
+A Short Hike,english,20,195035179,1,0,0,1,0,0,0,0
+TOEM,schinese,1,141912781,1,0,0,1,0,0,0,0
+TOEM,schinese,2,128532758,1,0,0,0,1,0,0,0
+TOEM,schinese,3,168601124,1,1,0,1,1,0,0,0
+TOEM,schinese,4,99634002,1,0,0,1,0,1,0,0
+TOEM,schinese,5,175240043,1,0,0,1,0,0,0,0
+TOEM,schinese,6,161067142,1,0,0,0,0,0,0,0
+TOEM,schinese,7,99505921,1,0,0,1,1,0,0,0
+TOEM,schinese,8,127183219,1,1,1,0,0,0,0,0
+TOEM,schinese,9,99631690,1,1,0,0,0,1,0,0
+TOEM,schinese,10,196631947,1,0,1,1,1,0,0,0
+TOEM,schinese,11,162650727,1,1,0,1,1,0,0,0
+TOEM,schinese,12,227687716,1,1,1,1,1,0,0,0
+TOEM,schinese,13,146275330,1,1,0,1,0,0,0,0
+TOEM,schinese,14,224004260,1,0,0,0,0,0,0,0
+TOEM,schinese,15,161214128,1,0,0,0,1,0,0,1
+TOEM,schinese,16,240841056,1,0,0,1,1,1,0,0
+TOEM,schinese,17,198610485,1,0,0,0,1,1,0,0
+TOEM,schinese,18,128580487,1,0,0,0,1,1,0,0
+TOEM,schinese,19,133923109,1,1,0,1,1,0,0,0
+TOEM,schinese,20,212900581,1,0,0,0,0,0,0,0
+TOEM,english,1,126777595,1,1,0,0,0,0,0,0
+TOEM,english,2,225857089,1,1,0,0,1,0,0,1
+TOEM,english,3,235679584,1,0,0,0,0,0,0,0
+TOEM,english,4,223571020,1,0,1,0,0,0,0,0
+TOEM,english,5,221964902,1,1,0,0,1,1,0,1
+TOEM,english,6,102106691,1,1,0,1,0,1,0,0
+TOEM,english,7,184737310,1,0,0,1,1,1,1,0
+TOEM,english,8,123001015,1,1,1,1,0,0,0,0
+TOEM,english,9,146196278,1,0,0,0,1,0,0,0
+TOEM,english,10,188003221,1,0,0,0,0,0,0,0
+TOEM,english,11,177038712,1,0,0,0,0,0,0,0
+TOEM,english,12,194708450,1,1,1,1,0,0,0,1
+TOEM,english,13,100082674,1,0,0,1,1,1,0,0
+TOEM,english,14,134237342,1,0,0,0,0,0,0,0
+TOEM,english,15,154293121,1,0,0,0,1,0,0,0
+TOEM,english,16,191609793,1,0,0,0,0,0,0,0
+TOEM,english,17,122201511,1,0,0,0,0,0,0,0
+TOEM,english,18,178846198,1,1,0,1,1,0,0,0
+TOEM,english,19,239465902,1,0,0,1,1,1,0,0
+TOEM,english,20,224705299,1,1,0,0,0,1,0,0
+Mail Time,schinese,1,137471491,1,0,0,0,0,0,0,1
+Mail Time,schinese,2,196162568,1,1,1,0,1,0,1,1
+Mail Time,schinese,3,137493184,1,0,0,0,0,0,0,1
+Mail Time,schinese,4,137713877,1,0,0,0,0,0,0,1
+Mail Time,schinese,5,165970797,1,1,0,0,0,0,0,0
+Mail Time,schinese,6,212994852,1,0,0,0,1,0,0,1
+Mail Time,schinese,7,197597882,1,0,0,0,0,0,0,1
+Mail Time,schinese,8,190335526,1,0,0,0,0,0,1,1
+Mail Time,schinese,9,151620505,1,1,0,0,0,0,0,0
+Mail Time,english,1,137384013,1,0,0,0,1,0,0,1
+Mail Time,english,2,137391071,1,0,0,0,0,0,0,1
+Mail Time,english,3,137380648,1,0,0,0,0,0,0,0
+Mail Time,english,4,137455660,1,1,1,0,1,0,0,1
+Mail Time,english,5,154487802,1,0,0,0,0,0,0,1
+Mail Time,english,6,137509014,1,0,0,0,0,0,0,1
+Mail Time,english,7,193351704,1,0,0,0,0,0,0,1
+Mail Time,english,8,139928565,1,0,0,0,0,0,0,1
+Mail Time,english,9,139458003,1,0,0,0,0,0,0,0
+Mail Time,english,10,162983221,1,0,0,0,1,0,0,0
+Mail Time,english,11,218965757,1,0,0,0,1,0,0,0
+Mail Time,english,12,144653315,1,0,0,0,0,0,0,1
+Mail Time,english,13,232305111,1,1,0,1,1,0,0,0
+Mail Time,english,14,137645263,1,0,0,0,0,0,0,0
+Mail Time,english,15,187515760,1,0,0,1,1,0,1,1
+Mail Time,english,16,137979578,1,0,0,1,1,0,0,1
+Mail Time,english,17,137713599,1,0,0,0,0,0,0,1
+Mail Time,english,18,137405876,1,0,0,1,0,0,0,1
+Mail Time,english,19,152616105,1,0,0,0,0,0,1,0
+Mail Time,english,20,203495296,1,0,0,0,0,0,1,0
+Lake,schinese,1,181229259,1,0,0,0,1,0,1,0
+Lake,schinese,2,116271458,1,0,0,1,0,0,1,1
+Lake,schinese,3,109723393,0,0,0,1,0,0,0,1
+Lake,schinese,4,150188649,1,0,0,0,1,0,0,0
+Lake,schinese,5,107201441,1,0,0,0,1,0,0,0
+Lake,schinese,6,196363849,1,0,0,1,0,0,0,1
+Lake,schinese,7,98721033,1,0,0,0,0,0,1,1
+Lake,schinese,8,206979193,1,0,0,0,1,0,1,0
+Lake,schinese,9,198908557,1,0,0,1,0,0,1,1
+Lake,schinese,10,98652599,1,0,1,0,1,1,0,1
+Lake,schinese,11,98811601,1,0,0,1,0,0,1,1
+Lake,schinese,12,138382740,1,0,0,0,1,0,1,1
+Lake,schinese,13,98691598,1,1,0,1,0,0,0,0
+Lake,schinese,14,115288432,1,1,0,0,0,0,0,0
+Lake,schinese,15,114784148,1,1,0,1,1,0,0,0
+Lake,schinese,16,124968310,1,0,0,0,0,0,0,1
+Lake,schinese,17,213056283,1,0,0,0,0,0,0,0
+Lake,schinese,18,148867424,1,0,0,1,1,0,0,0
+Lake,schinese,19,184595458,1,0,0,1,1,0,0,0
+Lake,schinese,20,217522174,1,0,0,0,0,0,1,0
+Lake,english,1,120605652,1,1,1,0,1,0,0,0
+Lake,english,2,98651600,1,1,0,1,1,0,1,1
+Lake,english,3,104910862,1,0,0,0,0,0,1,1
+Lake,english,4,98716763,1,0,0,1,0,0,0,1
+Lake,english,5,106741451,1,0,0,0,1,0,1,1
+Lake,english,6,99118815,1,1,0,1,1,0,1,1
+Lake,english,7,125100219,1,0,0,1,0,0,0,0
+Lake,english,8,242944297,1,1,0,0,1,0,1,0
+Lake,english,9,120578751,1,0,0,1,1,0,0,0
+Lake,english,10,210778647,1,0,0,0,1,0,1,0
+Lake,english,11,134481151,1,0,0,1,1,0,1,0
+Lake,english,12,98741435,1,1,0,0,1,0,0,0
+Lake,english,13,98638865,1,1,1,1,1,0,0,1
+Lake,english,14,231214175,1,0,0,1,0,0,1,1
+Lake,english,15,205005494,1,0,0,1,0,0,0,0
+Lake,english,16,145641870,1,0,0,0,1,0,0,0
+Lake,english,17,98639699,1,0,0,0,0,0,0,0
+Lake,english,18,98689907,1,0,0,1,1,0,1,1
+Lake,english,19,98807911,1,0,0,1,1,0,0,0
+Lake,english,20,211727465,1,0,0,0,1,0,0,0
+Carto,schinese,1,112530652,1,0,0,1,0,0,0,0
+Carto,schinese,2,92054795,1,0,0,1,1,0,0,0
+Carto,schinese,3,116258460,1,0,0,0,1,0,0,0
+Carto,schinese,4,116021808,1,0,0,0,0,1,0,0
+Carto,schinese,5,115721372,1,0,0,1,0,0,0,0
+Carto,schinese,6,193108780,1,1,0,1,1,0,1,0
+Carto,schinese,7,115080364,1,0,0,0,0,0,0,0
+Carto,schinese,8,120130931,1,0,0,1,0,0,0,0
+Carto,schinese,9,116866967,1,0,0,0,0,1,1,0
+Carto,schinese,10,120164437,1,0,0,0,1,0,0,0
+Carto,schinese,11,113360664,1,1,0,1,0,1,0,0
+Carto,schinese,12,78333962,1,1,0,1,1,0,0,0
+Carto,schinese,13,143373151,1,0,0,1,1,1,0,0
+Carto,schinese,14,157972915,1,0,0,1,0,0,1,0
+Carto,schinese,15,93753064,1,0,0,0,0,0,0,0
+Carto,schinese,16,138085321,1,0,0,1,0,0,0,1
+Carto,schinese,17,122844533,1,1,0,1,1,0,0,0
+Carto,schinese,18,152785462,1,0,0,0,1,1,1,1
+Carto,schinese,19,241532838,1,0,1,0,1,1,0,0
+Carto,schinese,20,236152674,1,0,0,1,1,1,0,0
+Carto,english,1,90876909,1,0,0,1,0,1,0,0
+Carto,english,2,91947193,1,0,0,1,0,0,0,0
+Carto,english,3,154400810,1,0,0,0,1,0,0,0
+Carto,english,4,78291692,1,0,0,1,0,0,0,0
+Carto,english,5,115741559,1,0,0,0,0,0,1,0
+Carto,english,6,79881550,1,0,0,0,0,1,0,0
+Carto,english,7,94276607,1,0,0,1,0,1,1,0
+Carto,english,8,87197735,1,0,0,0,0,1,0,0
+Carto,english,9,166740442,1,0,0,1,0,0,1,1
+Carto,english,10,83086637,1,0,0,1,0,1,0,0
+Carto,english,11,78329194,1,0,0,1,1,1,0,0
+Carto,english,12,161813680,1,1,0,1,1,1,0,0
+Carto,english,13,81149374,1,0,0,1,1,1,0,1
+Carto,english,14,108122418,1,0,0,0,0,0,1,1
+Carto,english,15,123739552,1,0,0,1,0,1,0,0
+Carto,english,16,84808742,1,0,0,0,0,0,1,1
+Carto,english,17,106061683,1,1,0,1,0,1,0,1
+Carto,english,18,160600708,1,0,0,1,1,1,0,0
+Carto,english,19,120367532,1,0,0,1,0,0,0,0
+Carto,english,20,153319350,1,0,0,0,0,0,1,1
+Wilmot Works It Out,schinese,1,222960910,1,1,1,1,0,1,0,0
+Wilmot Works It Out,schinese,2,222503646,1,0,1,0,0,1,0,0
+Wilmot Works It Out,schinese,3,178208548,1,0,0,0,1,1,0,0
+Wilmot Works It Out,schinese,4,178493200,1,1,1,1,1,1,0,0
+Wilmot Works It Out,schinese,5,200370700,1,0,0,0,0,0,0,0
+Wilmot Works It Out,schinese,6,187939879,1,1,0,0,0,0,0,1
+Wilmot Works It Out,schinese,7,214069212,1,0,0,0,0,1,0,1
+Wilmot Works It Out,schinese,8,209513096,1,0,0,1,1,0,0,0
+Wilmot Works It Out,schinese,9,230227803,1,1,0,0,0,1,0,0
+Wilmot Works It Out,schinese,10,198510405,1,0,0,0,0,1,0,0
+Wilmot Works It Out,schinese,11,237830566,1,0,0,0,0,0,0,1
+Wilmot Works It Out,schinese,12,230177363,1,0,0,1,0,1,0,0
+Wilmot Works It Out,schinese,13,215475917,1,1,0,1,1,0,0,0
+Wilmot Works It Out,schinese,14,239930671,1,1,0,0,0,1,1,0
+Wilmot Works It Out,schinese,15,203777965,1,0,1,1,0,1,0,0
+Wilmot Works It Out,schinese,16,237677174,1,0,0,0,1,1,0,0
+Wilmot Works It Out,schinese,17,206230887,1,0,0,1,0,1,0,1
+Wilmot Works It Out,schinese,18,240631331,1,0,0,1,0,1,0,0
+Wilmot Works It Out,schinese,19,237127356,1,0,0,0,0,1,0,0
+Wilmot Works It Out,schinese,20,236248983,1,1,0,0,1,1,0,0
+Wilmot Works It Out,english,1,177601257,1,1,0,0,1,1,0,0
+Wilmot Works It Out,english,2,192638073,1,0,0,0,1,0,0,0
+Wilmot Works It Out,english,3,177615171,1,0,0,1,1,0,0,0
+Wilmot Works It Out,english,4,177746373,1,0,0,0,0,1,0,0
+Wilmot Works It Out,english,5,213246881,1,1,0,1,0,1,0,0
+Wilmot Works It Out,english,6,189306115,1,1,0,1,1,1,0,0
+Wilmot Works It Out,english,7,196341559,1,0,0,0,1,0,0,0
+Wilmot Works It Out,english,8,178854608,1,1,0,0,1,1,0,0
+Wilmot Works It Out,english,9,198615184,1,1,1,0,0,1,0,0
+Wilmot Works It Out,english,10,240824504,1,0,0,0,0,1,0,0
+Wilmot Works It Out,english,11,178261546,1,0,0,1,0,1,0,0
+Wilmot Works It Out,english,12,202330371,1,0,0,0,0,0,0,0
+Wilmot Works It Out,english,13,177883320,1,0,0,0,1,1,0,0
+Wilmot Works It Out,english,14,239531247,1,1,0,1,0,1,0,0
+Wilmot Works It Out,english,15,180471280,1,0,0,0,0,1,0,0
+Wilmot Works It Out,english,16,209815861,1,0,0,0,0,0,0,0
+Wilmot Works It Out,english,17,177652234,1,0,0,0,0,0,0,0
+Wilmot Works It Out,english,18,190657242,1,0,1,0,1,0,0,0
+Wilmot Works It Out,english,19,222137128,1,0,1,0,0,1,0,0
+Wilmot Works It Out,english,20,215903528,1,0,0,0,0,0,0,1
