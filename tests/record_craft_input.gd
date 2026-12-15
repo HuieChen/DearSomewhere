@@ -43,8 +43,18 @@ func shortcut(code:Key):
     await wait()
 func write_title(field:LineEdit,value:String):
     await click(field.get_global_rect().get_center())
-    field.select_all()
-    field.insert_text_at_caret(value)
+    # Deliver key events. insert_text_at_caret neither replaces a selection nor
+    # notifies text_changed observers, unlike user input.
+    await shortcut(KEY_A)
+    for character:String in value:
+        var event:=InputEventKey.new()
+        event.pressed=true
+        event.unicode=character.unicode_at(0)
+        event.keycode=KEY_SPACE if character==" " else KEY_UNKNOWN
+        root.push_input(event,true)
+        var release:=event.duplicate()
+        release.pressed=false
+        root.push_input(release,true)
     await process_frame
     await wait(.1)
 
@@ -151,6 +161,7 @@ func run():
     await write_title(picker.title_line," ")
     await click(p.next_button.get_global_rect().get_center())
     verify(p.step==1 and p.missing_title and picker.title_line.has_focus(),"blank proof cannot be printed")
+    if p.step!=1:quit(1);return
     await write_title(picker.title_line,chosen)
     verify(picker.choices.get_child(0).size.x>=252 and picker.choices.get_child(1).size.x>=252,"both cover sources have readable click targets")
     await click(picker.choices.get_child(1).get_global_rect().get_center())

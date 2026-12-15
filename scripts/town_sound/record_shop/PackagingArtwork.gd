@@ -78,7 +78,38 @@ static func label(c: CanvasItem, center: Vector2, radius:=36.0) -> void:
 	words(c,center+Vector2(-font.get_string_size(by,HORIZONTAL_ALIGNMENT_LEFT,-1,7).x*.5,10),by,7,Color("f1d8c3"))
 	c.draw_circle(center,2.6,Color("c2ad91"))
 
-static func disc(c: CanvasItem, center: Vector2, shade:=true) -> void:
+# Draw the preview lettering at its final size. Scaling the tiny type on the
+# physical label made longer names illegible while they were being entered.
+static func _name_preview(c:Control)->void:
+	var center:=Vector2(1192,554)
+	const SCALE:=2.17
+	c.draw_set_transform(center,0,Vector2(SCALE,SCALE))
+	disc(c,Vector2.ZERO,true,false)
+	c.draw_set_transform(Vector2.ZERO)
+	c.draw_circle(center,78,Color("bc6e70"),true,-1,true)
+	c.draw_arc(center,72,0,TAU,128,Color("ebc7ac"),1.6,true)
+	var record:Dictionary=c.get_meta("album_record")
+	var font:Font=c.get_theme_default_font()
+	var title:String=record.title
+	var point:=21
+	while point>16 and font.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,point).x>116:point-=1
+	var ink:=Color("fff3dd")
+	if font.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,point).x<=116:
+		c.draw_string(font,center+Vector2(-58,-18),title,HORIZONTAL_ALIGNMENT_CENTER,116,point,ink)
+	else:
+		var cut:=title.length()/2
+		while cut>1 and font.get_string_size(title.left(cut),HORIZONTAL_ALIGNMENT_LEFT,-1,point).x>104:cut-=1
+		var split:=title.rfind(" ",cut)
+		if split>=cut-3 and split>0:cut=split
+		var top:=title.left(cut).strip_edges()
+		var bottom:=fitted(c,title.substr(cut).strip_edges(),point,124)
+		c.draw_string(font,center+Vector2(-52,-36),top,HORIZONTAL_ALIGNMENT_CENTER,104,point,ink)
+		c.draw_string(font,center+Vector2(-62,-14),bottom,HORIZONTAL_ALIGNMENT_CENTER,124,point,ink)
+	c.draw_circle(center,5.6,Color("c2ad91"),true,-1,true)
+	c.draw_string(font,center+Vector2(-60,28),fitted(c,record.artist,16,120),HORIZONTAL_ALIGNMENT_CENTER,120,16,ink)
+	c.draw_string(font,center+Vector2(-42,50),"SIDE A",HORIZONTAL_ALIGNMENT_CENTER,84,14,ink)
+
+static func disc(c: CanvasItem, center: Vector2, shade:=true, with_label:=true) -> void:
 	if shade:
 		for i in 5: c.draw_circle(center+Vector2(2,5),114+i,Color(0,0,0,.018))
 	c.draw_circle(center,113,Color("3e3348"))
@@ -87,7 +118,7 @@ static func disc(c: CanvasItem, center: Vector2, shade:=true) -> void:
 		c.draw_arc(center,radius,0,TAU,80,Color("56495f"),.9,true)
 		c.draw_arc(center,radius+.6,-1.25,-.75,18,Color("879381",.22),1.2,true)
 	c.draw_arc(center,39,0,TAU,64,Color("525d55"),.9,true)
-	label(c,center)
+	if with_label:label(c,center)
 
 static func paper_back(c: CanvasItem, center: Vector2) -> void:
 	var r:=Rect2(center-Vector2(123,125),Vector2(246,250))
@@ -189,10 +220,7 @@ static func paint(c: Control) -> void:
 		words(c,Vector2(170,420),c.room.studio.t("给唱片起个名字","Name your record"),29)
 		if c.missing_title:
 			words(c,Vector2(546,706),c.room.studio.t("先写下唱片名","Enter a title first"),21,Color("8b4136"))
-		# Preview the actual centre label while the player writes.
-		c.draw_set_transform(Vector2(1192,554),0,Vector2(2.17,2.17))
-		disc(c,Vector2.ZERO)
-		c.draw_set_transform(Vector2.ZERO)
+		_name_preview(c)
 		return
 	if c.step==1:
 		if c.missing_title:

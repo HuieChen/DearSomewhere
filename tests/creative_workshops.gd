@@ -546,7 +546,10 @@ func _exercise_records(journey:RefCounted)->void:
 	await click_at(press.next_button.get_global_rect().get_center())
 	check(press.step==0 and press.title_input.has_focus(),"a name is required before printing")
 	await click_at(press.title_input.get_global_rect().get_center())
-	press.title_input.insert_text_at_caret("Harbour")
+	var typed:="Harbour"
+	var keys:=[KEY_H,KEY_A,KEY_R,KEY_B,KEY_O,KEY_U,KEY_R]
+	for i in keys.size():await key(keys[i],typed.unicode_at(i))
+	if not check(press.title_input.text==typed and press.get_meta("album_record").title==typed,"workshop routes keyboard input to the record label"):finish();return
 	press.artist_input.text="Anne"
 	await press.advance()
 	await wait_for(.3)
