@@ -19,14 +19,7 @@ var delay:=0.0
 var index:=0
 var in_focus:=true
 
-static func read_phrase(record:Dictionary)->Array[int]:
-    var notes:Array[int]=[]
-    var raw:Variant=record.get("knocks")
-    if not raw is Array or raw.size()!=3:return notes
-    for gap in raw:
-        if not (gap is int or gap is float) or not is_finite(gap) or gap<185 or gap>950:return []
-        notes.append(int(gap))
-    return notes
+const Stories=preload("res://scripts/campaign/round_replies.gd")
 
 func attach(dialogue:Control,game:Control,journey)->void:
     panel=dialogue
@@ -34,10 +27,12 @@ func attach(dialogue:Control,game:Control,journey)->void:
     by_rae=journey.token()=="performance:0"
     if by_rae:
         var card:Dictionary=journey.state.events.theo.choices.get("3",{})
-        if card.get("heard",false):phrase=read_phrase(card)
+        if card.get("heard",false):phrase=Stories.read_phrase(card)
+        var mark:Dictionary=journey.work("performance").get("bookmark",{})
+        answered=not phrase.is_empty() and mark.get("token")=="performance:0" and mark.get("rae_played",false)==true
     else:
         var saved:Dictionary=journey.work("theo").get("bookmark",{})
-        if saved.get("token")=="theo:3":phrase=read_phrase(saved)
+        if saved.get("token")=="theo:3":phrase=Stories.read_phrase(saved)
     name="TableBeat"
     set_meta("owns_interaction_feedback",true)
     mouse_default_cursor_shape=CURSOR_POINTING_HAND
@@ -64,6 +59,7 @@ func offer(on_page:bool)->void:
 
 func keep(record:Dictionary)->void:
     if not by_rae and not phrase.is_empty():record.knocks=phrase.duplicate()
+    if by_rae and answered:record.rae_played=true
 
 func _caption()->void:
     var en:bool=panel.locale=="en"

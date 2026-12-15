@@ -1,7 +1,6 @@
 extends "res://tests/resident_mail_guidance.gd"
 ## Staged checkpoints, then routed key and pointer events with a private save.
 const Stories=preload("res://scripts/campaign/round_replies.gd")
-const Beat=preload("res://scripts/campaign/table_beat.gd")
 var taps:Array[String]=[]
 
 func stage(id:String,step:int)->void:
@@ -70,7 +69,7 @@ func branches()->void:
     j.state.events.anonymous.choices["1"]={"heard":true}
     verify("风" not in j.current_step().optional_question[0],"battery clue retained")
     for value:Variant in [null,"123",[200],[200,400,501,800],[200,false,400],[200,-1,400],[200,NAN,500],[500,951,600]]:
-        verify(Beat.read_phrase({"knocks":value}).is_empty(),"ignore invalid phrase")
+        verify(Stories.read_phrase({"knocks":value}).is_empty(),"ignore invalid phrase")
     verify(j.catalog==manuscript,"authored lines unchanged")
 
 func read_through()->void:
@@ -158,11 +157,12 @@ func rhythm()->void:
     verify(taps.size()==(0 if host.sound.muted else 8),"Theo audio follows settings")
     await key(KEY_ESCAPE)
     await settle(.55)
-    if not verify(j.load_journey() and Beat.read_phrase(j.work("theo").get("bookmark",{}))==pattern,"finished rhythm bookmarked"):return
+    if not verify(j.load_journey() and Stories.read_phrase(j.work("theo").get("bookmark",{}))==pattern,"finished rhythm bookmarked"):return
     if not await last_page():return
     await click("AdvanceDialogue")
     await wait_ready()
-    if not verify(j.load_journey() and Beat.read_phrase(j.state.events.theo.choices.get("3",{}))==pattern,"only the signed card travels"):return
+    if not verify(j.load_journey() and Stories.read_phrase(j.state.events.theo.choices.get("3",{}))==pattern,"only the signed card travels"):return
+    verify("四下" in j.journal_note("theo",false) and "four beats" in j.journal_note("theo",true),"my rhythm travels into the diary")
     stage("performance",0)
     j.state.evidence.recording_promised=true
     host.core.state.minute=1050
@@ -182,8 +182,17 @@ func rhythm()->void:
     verify(beat.answered and beat.index==4 and j.token()=="performance:0","four notes, never auto-advance")
     print("RAE ",beat.phrase," ",taps)
     verify(taps.size()==(0 if host.sound.muted else 4),"Rae respects mute")
+    await click("AdvanceDialogue")
+    await wait_ready()
+    verify(j.load_journey() and j.token()=="performance:1" and "四下" in j.journal_note("performance",false),"only a heard reply earns the recollection")
+    stage("performance",0)
+    j.state.events.performance.choices.erase("0")
+    verify("四下" not in j.journal_note("performance",false),"no recollection before listening")
+    if not await last_page():return
+    await click("TableBeat")
     await key(KEY_ESCAPE)
     await settle(.55)
+    verify(not j.state.events.performance.choices.has("0"),"leaving while Rae taps is not a receipt")
     j.state.events.theo.choices["3"].erase("knocks")
     if not await last_page():return
     verify(not node("TableBeat").visible,"no recording, no invitation")

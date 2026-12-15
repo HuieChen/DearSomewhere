@@ -150,6 +150,13 @@ func journal_note(id:String,english:bool,fallback:String="")->String:
     var flags:Dictionary=state.get("flags",{})
     var line:Array=[]
     match id:
+        "theo":
+            var card:Dictionary=state.events.theo.choices.get("3",{})
+            if card.get("heard",false) and not preload("res://scripts/campaign/round_replies.gd").read_phrase(card).is_empty():
+                line=["我敲了四下。轮到 Theo，那四下就快了些。他说 Rae 还记得外婆怎么敲。","I tapped four beats. Theo played them a little faster. He says Rae remembers how Grandma played them."]
+        "performance":
+            if state.events.performance.choices.get("0",{}).get("rae_played",false):
+                line=["还是那四下。Rae 敲得慢些。我把那晚的录音收进了本子里。","The same four beats, a little slower in Rae’s hands. I tucked the recording into my notebook."]
         "war_letter":
             if flags.get("war_sealed",false):
                 line=["门牌换了，旧职务还在。Arthur 收到信时，封口是好的。","The number had changed, but the old job title was still there. I gave Arthur the letter unopened."]
