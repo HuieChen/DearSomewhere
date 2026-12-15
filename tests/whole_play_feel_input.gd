@@ -22,6 +22,27 @@ func _drag(point:Vector2,by:Vector2)->void:
 func _arrival()->void:
     arrivals+=1
 
+func _sample_bag(day:int)->void:
+    if not is_instance_valid(host.modal) or DisplayServer.get_name()=="headless":return
+    var frames:Array[Image]=[]
+    var curve:=PackedFloat32Array()
+    var smooth:=true
+    var last_shot:=-1.0
+    var deadline:=Time.get_ticks_msec()+1000
+    while Time.get_ticks_msec()<deadline:
+        await RenderingServer.frame_post_draw
+        if not is_instance_valid(host.modal):break
+        var alpha:float=host.modal.modulate.a
+        if curve.size()>0 and alpha<curve[-1]:smooth=false
+        curve.append(alpha)
+        if day==1 and (alpha-last_shot>.10 or alpha>=.999):
+            frames.append(root.get_texture().get_image())
+            last_shot=alpha
+        if alpha>=.999:break
+    verify(smooth and not curve.is_empty() and curve[-1]>=.999,"bag reveal never flashes back to clear")
+    print("BAG_INK ",day," ",curve)
+    for i in frames.size():frames[i].save_png(evidence+"bag-ink-%02d.png"%i)
+
 func _walk(day:int)->void:
     var j=host.campaign.journey
     j.state.day=day
@@ -68,6 +89,14 @@ func _walk(day:int)->void:
     var over_door:=door.get_global_rect().get_center()
     _mouse(over_door,true,MOUSE_BUTTON_RIGHT)
     _mouse(over_door,false,MOUSE_BUTTON_RIGHT)
+    var ink:float=marker.alpha
+    var fading:=true
+    for i in 12:
+        await process_frame
+        if marker.alpha>ink:fading=false
+        ink=marker.alpha
+        if ink<=0.0:break
+    verify(fading,"stopping never brightens the destination")
     await settle(.18)
     verify(not walker.walking and not marker.active and marker.alpha<.01,"cancel over a door clears destination")
     verify(arrivals==before and not is_instance_valid(host.modal),"cancel discards the pending interaction")
@@ -86,6 +115,7 @@ func _walk(day:int)->void:
     _mouse(bag_hit.get_center(),true)
     verify(bag.get_global_rect()==bag_hit,"press keeps a fixed hit area")
     _mouse(bag_hit.get_center(),false)
+    await _sample_bag(day)
     await settle(.35)
     verify(is_instance_valid(host.modal) and host.modal.name in ["MailBag","CampaignSatchel"],"single click opens bag")
     if is_instance_valid(host.modal):
@@ -94,7 +124,18 @@ func _walk(day:int)->void:
         _mouse(Vector2(320,868),false)
         verify(walker.target==old_target and not marker.active,"bag blocks ground clicks")
         if day in [1,5]:await shot("bag-"+str(day))
-        host._close()
+        var page:Control=host.modal
+        host._dismiss_modal()
+        var dimming:=true
+        var previous:=1.0
+        var until:=Time.get_ticks_msec()+1000
+        while is_instance_valid(host.modal) and Time.get_ticks_msec()<until:
+            await process_frame
+            if not is_instance_valid(page):break
+            if page.modulate.a>previous:dimming=false
+            previous=page.modulate.a
+        verify(dimming and not is_instance_valid(host.modal),"dismissal dims once and clears its input shield")
+        verify(not is_instance_valid(node("PaperDismissInputShield")),"street regains input")
     await settle(.12)
     print("FEEL_DAY ",day," checks=",checks," errors=",errors)
 

@@ -9,28 +9,30 @@ static func cancel(surface:Control)->void:
 	surface.remove_meta(MOTION)
 
 static func fade_in(surface:Control)->void:
-	if not is_instance_valid(surface) or not surface.is_inside_tree():return
-	cancel(surface)
-	surface.modulate.a=0.0
-	var motion:=surface.create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	surface.set_meta(MOTION,motion)
-	motion.tween_property(surface,"modulate:a",1.0,.16)
+	_reveal(surface,.16)
 
 static func leave(surface:Control,finished:Callable)->void:
 	if not is_instance_valid(surface) or not surface.is_inside_tree():return
 	cancel(surface)
-	var motion:=surface.create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	var motion:=surface.create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	surface.set_meta(MOTION,motion)
-	motion.tween_property(surface,"modulate:a",0.0,.12)
-	motion.chain().tween_callback(finished)
+	motion.tween_property(surface,"modulate:a",0.0,.12*clampf(surface.modulate.a,.35,1.0))
+	motion.tween_callback(surface.remove_meta.bind(MOTION))
+	motion.tween_callback(finished)
 
 static func enter(surface:Control)->void:
-	if not is_instance_valid(surface):return
+	_reveal(surface,.18)
+
+static func _reveal(surface:Control,duration:float)->void:
+	if not is_instance_valid(surface) or not surface.is_inside_tree():return
+	# A second request or a reversed dismissal continues from the visible ink.
+	var continuing:=surface.has_meta(MOTION)
 	cancel(surface)
-	surface.modulate.a=0.0
-	var motion:=surface.create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	if not continuing:surface.modulate.a=0.0
+	var motion:=surface.create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	surface.set_meta(MOTION,motion)
-	motion.tween_property(surface,"modulate:a",1.0,.18)
+	motion.tween_property(surface,"modulate:a",1.0,duration*clampf(1.0-surface.modulate.a,.35,1.0))
+	motion.tween_callback(surface.remove_meta.bind(MOTION))
 
 static func backing(color:Color)->StyleBoxFlat:
 	var paper:=StyleBoxFlat.new()
