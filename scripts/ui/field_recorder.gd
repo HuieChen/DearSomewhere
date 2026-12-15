@@ -7,6 +7,8 @@ const ToolUI=preload("res://scripts/ui/field_tool_ui.gd")
 const Metadata=preload("res://scripts/ui/media_metadata.gd")
 const FONT=preload("res://assets/fonts/DearRounded.tres")
 const BUS:="SolmereAmbience"
+const Details=preload("res://scripts/ui/recorder_details.gd")
+var details:=Details.new()
 const MAX_SECONDS:=120.0
 const RECORD_TRIGGER:=Rect2(1060,128,88,88)
 const RECORD_HINT:=Rect2(1059,227,90,26)
@@ -124,6 +126,7 @@ func _ready()->void:
 	var bus:=AudioServer.get_bus_index(BUS)
 	if bus<0:record_button.disabled=true;status.text=t("声音暂不可用","Audio unavailable")
 	else:AudioServer.add_bus_effect(bus,effect);AudioServer.add_bus_effect(bus,meter)
+	add_child(details)
 	sound.recorder_focus=true
 	if is_instance_valid(road):road.field_sound.set_focus(true,_world_aim())
 	_refresh_library();get_window().focus_exited.connect(_focus_lost)
@@ -177,6 +180,7 @@ func _process(delta:float)->void:
 	if is_instance_valid(location_label) and location_label.text!=location_caption:location_label.text=location_caption
 	if recording and location_caption not in visited_locations:visited_locations.append(location_caption)
 	if is_instance_valid(road):road.field_sound.set_focus(true,_world_aim())
+	details.listen(delta,road,_world_aim(),not library.get_parent().visible and not playback.playing and not _replay_preparing,recording)
 	var peak:=Vector2.ZERO
 	if meter!=null:
 		var available:=meter.get_frames_available()
@@ -268,6 +272,7 @@ func toggle_recording()->void:
 	if effect==null or AudioServer.get_bus_index(BUS)<0:return
 	if not _save_name():return
 	if not _set_library_visible(false):return
+	details.arm()
 	stop_playback();_pending_take_details.clear();library.mouse_filter=Control.MOUSE_FILTER_IGNORE;library.focus_mode=Control.FOCUS_NONE;title_edit.editable=false;record_button.grab_focus();effect.set_recording_active(true);elapsed=0;visited_locations=[location_caption];recording=true;status.text="";record_button.queue_redraw();cue.emit("recorder_start")
 func _save_waiting()->bool:return pending_audio!=null or not _pending_metadata_path.is_empty()
 func stop_recording()->bool:
@@ -281,7 +286,7 @@ func _persist_pending()->bool:
 	if _pending_take_details.is_empty():
 		# Freeze the place while this is still the stopped take, before any I/O
 		# can fail. Walking elsewhere before retry must not relabel the sound.
-		_pending_take_details={"version":2,"name":"","location":location_caption,"location_id":Metadata.location_id(location_caption),"locations":visited_locations.duplicate(),"seconds":pending_audio.get_length(),"captured_bus":BUS}
+		_pending_take_details={"version":2,"name":"","location":location_caption,"location_id":Metadata.location_id(location_caption),"locations":visited_locations.duplicate(),"seconds":pending_audio.get_length(),"captured_bus":BUS,"field_details":details.captured.duplicate()}
 	if DirAccess.make_dir_recursive_absolute(directory)!=OK or not DirAccess.dir_exists_absolute(directory):status.text=t("未保存，请重试","Not saved. Retry.");return false
 	var stamp:=Time.get_datetime_string_from_system().replace(":","").replace("-","")
 	var path:=directory.path_join("Recording_"+stamp+"_"+str(Time.get_ticks_usec())+".wav")
@@ -303,6 +308,7 @@ func _refresh_library()->void:
 	paths=saved_paths(directory)
 	for i in paths.size():
 		var data:=_metadata(paths[i]);var name:String=data.get("name","")
+		if name.is_empty():name=Details.label_for(data,locale)
 		if name.is_empty():name=t("录音 ","Recording ")+str(paths.size()-i)
 		var entry:=name+" · "+Metadata.location_label(data,locale)+" · %ds"%maxi(1,ceili(float(data.get("seconds",0))))
 		library.add_item(entry);library.set_item_tooltip(i,entry)
@@ -377,7 +383,9 @@ func _save_name()->bool:
 	status.text=t("已保存","Saved")
 	var i:=paths.find(selected_path)
 	if i>=0:
-		var entry:=(title_edit.text if not title_edit.text.is_empty() else t("录音","Recording"))+" · "+Metadata.location_label(data,locale)+" · %ds"%maxi(1,ceili(float(data.get("seconds",0))))
+		var fallback:=Details.label_for(data,locale)
+		if fallback.is_empty():fallback=t("录音","Recording")
+		var entry:=(title_edit.text if not title_edit.text.is_empty() else fallback)+" · "+Metadata.location_label(data,locale)+" · %ds"%maxi(1,ceili(float(data.get("seconds",0))))
 		library.set_item_text(i,entry);library.set_item_tooltip(i,entry)
 	return true
 func _focus_lost()->void:
@@ -389,6 +397,7 @@ func request_close()->void:
 	if _closing or not checkpoint_for_quit():return
 	_closing=true;stop_playback();closed.emit()
 func _exit_tree()->void:
+	details.stop()
 	stop_playback()
 	_release_movement()
 	if effect!=null:effect.set_recording_active(false)
