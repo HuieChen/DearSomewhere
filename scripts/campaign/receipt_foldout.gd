@@ -33,6 +33,8 @@ class Pocket extends Button:
     var holding := false
     var start: Vector2
     var pull := Vector2.ZERO
+    var under := 0.0
+    var signed_at := 0.0
 
     func display(photos: Array) -> void:
         if photos.is_empty(): return
@@ -75,10 +77,15 @@ class Pocket extends Button:
                     pressed.emit()
 
     func _process(dt: float) -> void:
+        # A little of the print slips out when the stamp comes down. Once,
+        # only on a fresh receipt. Nothing keeps waving in the notebook.
+        if under > 0.0 and not holding:
+            signed_at += dt
+            under = 20.0 * (1.0 - smoothstep(.175, .37, signed_at))
         var wanted := 1.0 if is_hovered() or has_focus() else 0.0
         if not holding: pull = pull.move_toward(Vector2.ZERO, 600*dt)
         lift = move_toward(lift, wanted, dt*7.0)
-        position = home + pull - Vector2(9.0 * smoothstep(0, 1, lift), 0)
+        position = home + pull + Vector2(under - 9.0 * smoothstep(0, 1, lift), 0)
         rotation = -.075 + pull.x * .00065
 
 static func _print(host: Control, key: String, ready_callback: Callable) -> void:
@@ -93,7 +100,7 @@ static func _print(host: Control, key: String, ready_callback: Callable) -> void
     loader.developed.connect(ready_callback, CONNECT_ONE_SHOT)
     loader.begin(key, Strips.PRINTS[key])
 
-static func tuck(host: Control, paper: Control, keys: Array) -> void:
+static func tuck(host: Control, paper: Control, keys: Array, fresh := false) -> void:
     if keys.is_empty() or not Strips.PRINTS.has(keys.back()): return
     var tab := Pocket.new()
     tab.name = "FoldoutPocket"
@@ -101,7 +108,8 @@ static func tuck(host: Control, paper: Control, keys: Array) -> void:
     tab.keys = keys.duplicate()
     tab.paper = paper
     tab.home = Vector2(-160, 128 if keys.size() > 1 or paper.size.y > 400 else 105)
-    UI.place(tab, paper, Rect2(tab.home, Vector2(188, 128)))
+    if fresh: tab.under = 20.0
+    UI.place(tab, paper, Rect2(tab.home + Vector2(tab.under, 0), Vector2(188, 128)))
     paper.move_child(tab, 0)
     tab.flat = false
     tab.button_mask = 0 # Handle the pull and tap once. Keep native ui_accept.

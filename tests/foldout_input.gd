@@ -9,6 +9,9 @@ var notes: Array = []
 var english := false
 var round_directory := ""
 var follow_deliveries := false
+# First choices in the blind English still-image simulation. Exercise those
+# guesses through the viewport, then resume the deterministic solver.
+const OPENINGS := [[1,2], [4,2], [0,1], [6,2], [0,7]]
 
 func click(id: String) -> bool:
     if follow_deliveries and id == "DeliveryContinue":
@@ -108,9 +111,12 @@ func _solve(page, day: int) -> void:
         var runs: Array = data.groups()
         var a: int = runs[0].size() if runs[0][0] == 0 else 0
         var b: int = data.order.find(a)
+        if english and moves == 0 and day != 2 and data.edition == 0:
+            a = OPENINGS[day-1][0]
+            b = OPENINGS[day-1][1]
         var source := _at(page, a)
         var dest := _at(page, b)
-        if day == 2:
+        if day == 2 or (english and moves == 0 and data.edition == 0):
             await _tap(source)
             await _tap(dest)
         elif day == 3:
@@ -220,8 +226,8 @@ func _day(day: int) -> void:
         await _press(KEY_ESCAPE)
         verify(page.picked == -1 and page.visible and kept == old_kept, "escape puts just the held strip back")
     if day == 2:
-        await _tap(_at(page, 0))
-        await _tap(_at(page, 1))
+        await _tap(_at(page, OPENINGS[1][0] if english else 0))
+        await _tap(_at(page, OPENINGS[1][1] if english else 1))
         var partial: Array = page.print_data.order.duplicate()
         verify(host._prepare_quit(), "window close checkpoint for a partial puzzle")
         var fresh := Journey.new()
