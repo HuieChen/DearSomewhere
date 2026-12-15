@@ -1,0 +1,161 @@
+extends "res://tests/puzzles/folio_route.gd"
+## Run with --qa-v5. Measure wall time, even during an accelerated route.
+## Keep screenshots out of the sample and log slow frames with the active step.
+
+var _last_tick: int
+var _previous_step := ""
+var _samples: Dictionary = {}
+var _capture := false
+var _crossed_fountain := false
+
+func click(id: String) -> bool:
+    if id == "Map_community_center" and not _crossed_fountain:
+        _crossed_fountain = true
+        var fountain := node("Map_statue")
+        var civic := node(id)
+        if not verify(fountain != null and civic != null, "both neighbouring stops exist"): return false
+        var motion := InputEventMouseMotion.new()
+        motion.position = root.get_final_transform() * fountain.get_global_rect().get_center()
+        motion.global_position = motion.position
+        Input.parse_input_event(motion)
+        await settle(.18)
+        var label := node("DestinationNameHit")
+        if not verify(label != null and label.is_visible_in_tree() and fountain.get_parent()._caption_target == fountain,
+            "fountain caption appears before crossing to the centre"): return false
+        await shot("fountain-crossing")
+        verify(not label.get_global_rect().has_point(civic.get_global_rect().get_center()),
+            "a visible fountain label cannot intercept the community centre")
+    return await super.click(id)
+
+func enter_story_shop(place: String) -> bool:
+    if not host.campaign.has_mail_to_present() and host.campaign.at(place):
+        var door: String = host._tr("到门口进店。","Go in through the shop door.")
+        verify(host.campaign._task_summary() == door and host.campaign.task_hud_text == door,
+            "arrival names the next gesture at " + host.campaign.journey.token())
+        if host.campaign.journey.token() in ["xanni:0", "tarot_damage:0", "maya_fracture:0", "maya_truth:1"]:
+            # The preceding visit may still be getting its tick. A correct
+            # queued string alone does not prove the player can read it.
+            var slip = node("OpenTasks")
+            if not verify(slip != null and slip.is_visible_in_tree(), "task slip is visible at " + place): return false
+            for frame in 90:
+                if not slip.transition: break
+                await process_frame
+            var printed := ""
+            for row: Label in slip.rows:
+                if row.is_visible_in_tree() and row.modulate.a > 0.9:
+                    printed += row.text
+            verify(not slip.tick.visible and printed.replace(" ", "").replace("\n", "") == door.replace(" ", ""),
+                "after the check mark, the printed slip shows the whole gesture at " + place)
+            await shot("door-" + host.campaign.journey.token().replace(":", "-"))
+    return await super.enter_story_shop(place)
+
+func play_one_visit(language: String, quarrel_choice: String, check_map: bool, toured: Array[int]) -> bool:
+    var journey = host.campaign.journey
+    var step: Dictionary = journey.current_step()
+    verify(journey.step_place() == step.get("place", ""), "street matches " + journey.token())
+    verify(journey.step_place("sound") == (step.get("place", "") if step.get("kind") == "sound" else ""),
+        "sound belongs to this stop " + journey.token())
+    return await super.play_one_visit(language, quarrel_choice, check_map, toured)
+
+func run() -> void:
+    _check_street_queries()
+    process_frame.connect(_observe_frame)
+    await super.run()
+    process_frame.disconnect(_observe_frame)
+    for day in _samples:
+        var sorted: Array = _samples[day]
+        sorted.sort()
+        var thresholds := [0, 0, 0]
+        for usec in sorted:
+            if usec >= 50000: thresholds[0] += 1
+            if usec >= 100000: thresholds[1] += 1
+            if usec >= 250000: thresholds[2] += 1
+        print("FLOW_DAY ", day, " frames=", sorted.size(), " median_us=", sorted[sorted.size() / 2],
+            " p95_us=", sorted[int(sorted.size() * 0.95)], " max_us=", sorted[-1], " over_50_100_250_ms=", thresholds)
+
+func _check_street_queries() -> void:
+    # A separate, unsaved catalogue walk also covers the branches the route
+    # won't choose. Run the timed comparison outside the frame sample.
+    const Rules = preload("res://scripts/campaign/postal_reconciliation_rules.gd")
+    var saved := {"cards":["c4","m7","c6","c7","m4","m5","m6",""],"held":1,"gap":7}
+    var resumed := Rules.initial("inventory",saved,{})
+    verify(resumed.cards==saved.cards and resumed.held==1 and resumed.gap==-1 and saved.gap==7,
+        "restore a lifted card without filing the stale gap or changing the old checkpoint")
+    saved.held = -1
+    verify(Rules.initial("inventory",saved,{}).gap==7,
+        "leave a player's tentative count alone if no card is in hand")
+    var j := State.new()
+    var original := JSON.stringify(j.catalog)
+    var counts := [0, 0, 0, 0, 0]
+    for story: Dictionary in j.catalog.events:
+        j.state = j._first_morning()
+        j.state.day = int(story.day)
+        j.state.selected = story.id
+        for prior: String in story.get("after", []): j.state.events[prior].done = true
+        for i in story.steps.size():
+            j.state.events[story.id].step = i
+            if story.id == "maya_truth" and i == 1:
+                verify(j.step_place() == "bookstore", "permission before desk access")
+                j.state.flags.maya_letter_permission = true
+                verify(j.step_place() == "post_office", "letter available on Jo's desk")
+                j.state.flags.maya_letter_read = true
+            var raw: Dictionary = story.steps[i]
+            verify(j.step_place() == raw.get("place", ""), "authored location " + j.token())
+            verify(j.step_place("sound") == (raw.get("place", "") if raw.kind == "sound" else ""),
+                "only the music card changes the sound " + j.token())
+            counts[int(story.day) - 1] += 1
+            if story.id == "anonymous" and i == 3:
+                j.state.day = 4
+                verify(j.step_place() == "tarot_shop", "the Wednesday stall moves back")
+                j.state.day = 3
+            if story.id == "war_letter" and i == 2:
+                var begin := Time.get_ticks_usec()
+                for trial in 500: j.current_step().get("place")
+                var full := Time.get_ticks_usec() - begin
+                begin = Time.get_ticks_usec()
+                for trial in 500: j.step_place()
+                print("FLOW_LOOKUP_500_US full=", full, " place=", Time.get_ticks_usec() - begin)
+    verify(JSON.stringify(j.catalog) == original, "permission, labels and shop hours leave the original catalogue intact")
+    print("FLOW_SLOTS ", counts)
+
+func _observe_frame() -> void:
+    if not is_instance_valid(host) or not is_instance_valid(host.campaign) or _capture: return
+    var now := Time.get_ticks_usec()
+    var day := int(host.campaign.journey.state.get("day", 0))
+    var step := "%d %s %s" % [day, host.view, host.campaign.journey.token()]
+    if is_instance_valid(host.modal): step += " " + str(host.modal.name)
+    if _last_tick:
+        var elapsed := now - _last_tick
+        if not _samples.has(day): _samples[day] = []
+        _samples[day].append(elapsed)
+        if elapsed >= 50000:
+            print("FLOW_GAP ", elapsed, " ", _previous_step, " -> ", step)
+    _previous_step = step
+    _last_tick = now
+
+func extract_sheet() -> void:
+    if host.campaign.journey.token() == "future_self:0":
+        var pocket = node("DrawOutLetter")
+        verify(is_instance_valid(pocket) and pocket.face.is_visible_in_tree() and not pocket.sheet.is_visible_in_tree(),
+            "the first sealed letter in the loft shows its original wax before input")
+        await shot("loft-seal")
+    await super.extract_sheet()
+
+func shot(label: String) -> void:
+    if label.begins_with("irene-") and label.trim_prefix("irene-").is_valid_int() and host.preferences.values.language == "en":
+        var sheet := node("WarFacsimile") as TextureRect
+        var scan := sheet.texture as AtlasTexture if sheet != null else null
+        var original := "res://assets/authoring/campaign_mail_20261204/war_facsimile_%s.png" % label.trim_prefix("irene-")
+        verify(scan != null and scan.atlas != null and sheet.is_visible_in_tree() and scan.atlas == load(original),
+            "the numbered original is visible on " + label)
+    if label == "mode_manuscript":
+        verify(node("FirstLetterSheet") != null and node("KeptLetterDocument") == null,
+            "a separate folded sheet is ready to unfold before reading")
+    if label.begins_with("mode_") or label.begins_with("door-") or label in [
+        "opening-006", "opening-020", "opening-handoff", "arrival", "stairs_3", "stairs_5", "cover", "ending", "fountain-crossing", "loft-seal", "irene-1", "irene-7"]:
+        _capture = true
+        await super.shot(label)
+        _last_tick = 0
+        _capture = false
+    elif DisplayServer.get_name() != "headless":
+        await RenderingServer.frame_post_draw

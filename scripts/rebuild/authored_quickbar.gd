@@ -28,22 +28,36 @@ static var _entry_nameplate:Texture2D
 static var _icon_textures:Dictionary={}
 const Bitmap = preload("res://scripts/rebuild/authored_bitmap.gd")
 
-# Stage one unmodified toolbar sheet per frame. A quick skip or Continue
-# uses the same synchronous texture methods for anything not yet prepared.
+# Queue CPU work together so skipping the film cannot leave most of the bar
+# to decode in _ready. Only upload one sheet per frame on the main thread.
 static func prepare_first_room(host:Node)->void:
 	var tree:=host.get_tree()
-	for key:String in IDS + ["nameplate"]:
+	var sign:=ART+"nameplate.png"
+	var sheet:=ART+"display_sizes.png"
+	if _nameplate==null:Bitmap.prepare_image(sign,true,SIGN_TILE)
+	if _display_sheet==null:Bitmap.prepare_image(sheet,false)
+	for key:String in IDS:
+		if not _icon_textures.has(key):Bitmap.prepare_image(ART+key+".png")
+	for key:String in IDS:
 		if not is_instance_valid(host) or not host.is_inside_tree():return
-		if _icon_textures.has(key) or (key=="nameplate" and _nameplate!=null):continue
+		if _icon_textures.has(key):continue
 		var path:=ART+key+".png"
-		Bitmap.prepare_image(path, key != "nameplate")
-		while not Bitmap.ready_to_upload(path):
-			if _icon_textures.has(key) or (key=="nameplate" and _nameplate!=null):break
+		while Bitmap.preparing(path):
 			await tree.process_frame
 			if not is_instance_valid(host) or not host.is_inside_tree():return
-		if key=="nameplate":nameplate_texture()
-		else:_icon_texture(key)
+		_icon_texture(key)
 		await tree.process_frame
+	if not is_instance_valid(host) or not host.is_inside_tree():return
+	while Bitmap.preparing(sign,SIGN_TILE):
+		await tree.process_frame
+		if not is_instance_valid(host) or not host.is_inside_tree():return
+	nameplate_texture()
+	await tree.process_frame
+	if not is_instance_valid(host) or not host.is_inside_tree():return
+	while Bitmap.preparing(sheet):
+		await tree.process_frame
+		if not is_instance_valid(host) or not host.is_inside_tree():return
+	_prepare_display_sheet()
 
 static func _icon_texture(id:String)->Texture2D:
 	# The six fixed original images are shared; each button keeps its own atlas
@@ -63,6 +77,11 @@ const DISPLAY_CELL = 166
 static var _display_sheet:Texture2D
 static var _display_regions:Dictionary={}
 
+static func _prepare_display_sheet()->void:
+	if _display_sheet!=null:return
+	var image:=Bitmap.take_image(ART+"display_sizes.png",false)
+	if image!=null:_display_sheet=ImageTexture.create_from_image(image)
+
 static func small_art(pixels:float, column:int, content:Vector2, original:Texture2D)->Texture2D:
 	if pixels>DISPLAY_SIZES[-1]*1.25:return original
 	var row:=0
@@ -70,10 +89,8 @@ static func small_art(pixels:float, column:int, content:Vector2, original:Textur
 		row+=1
 	var key:=row*8+column
 	if not _display_regions.has(key):
-		if _display_sheet==null:
-			var image:=Bitmap.take_image(ART+"display_sizes.png",false)
-			if image==null:return original
-			_display_sheet=ImageTexture.create_from_image(image)
+		_prepare_display_sheet()
+		if _display_sheet==null:return original
 		var cropped:=AtlasTexture.new()
 		cropped.atlas=_display_sheet
 		var zoom:float=float(DISPLAY_SIZES[row])/maxf(content.x,content.y)
@@ -100,14 +117,7 @@ static func queue_entry_sign()->void:
 	if _entry_nameplate==null:Bitmap.prepare_image(ENTRY_SIGN,true,SIGN_TILE)
 
 static func _paper_sign(path:String,region:Rect2i)->AtlasTexture:
-	var tile:Image
-	if path==ENTRY_SIGN:
-		tile=Bitmap.take_image(path,true,SIGN_TILE)
-	else:
-		var original:=Bitmap.take_image(path,false)
-		if original==null or original.is_empty():return null
-		tile=original.get_region(SIGN_TILE)
-		Bitmap.prepare_mipmaps(tile)
+	var tile:=Bitmap.take_image(path,true,SIGN_TILE)
 	if tile==null or tile.is_empty():return null
 	var atlas:=AtlasTexture.new()
 	atlas.atlas=ImageTexture.create_from_image(tile)

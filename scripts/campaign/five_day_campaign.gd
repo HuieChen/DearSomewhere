@@ -509,7 +509,7 @@ func resident_present(id:String)->bool:
 
 func _wednesday_stall()->bool:
     if not active():return false
-    var place:String=journey.current_step().get("place","")
+    var place:String=journey.step_place()
     var minute:=int(host.core.state.minute)
     if journey.token()=="anonymous:3" and place=="community_center":return true
     return int(journey.state.day)==3 and minute>=720 and minute<990 and place!="tarot_shop"
@@ -521,10 +521,10 @@ func shop_open(place: String) -> bool:
         var keepsake:=preload("res://scripts/campaign/heirloom_words.gd").read(journey)
         if keepsake.disc or (journey.state.finished and "Hear" not in keepsake.words):return true
     if active() and place=="bookstore" and int(journey.state.day)==5 and journey.state.events.last_letter.done:return true
-    if active() and journey.current_step().get("place")==place:
+    if active() and journey.step_place()==place:
         # A visit written into the story is an appointment with that resident.
         return true
-    if place=="tarot_shop" and active() and journey.token()=="anonymous:3" and journey.current_step().get("place")!="tarot_shop":
+    if place=="tarot_shop" and active() and journey.token()=="anonymous:3":
         return false
     return ShopHours.regular_open(place,day,minute)
 
@@ -743,7 +743,7 @@ func _refresh_task_caption()->void:
     if active() and host.view=="world":
         var step:Dictionary=journey.current_step()
         var place:=str(step.get("place",""))
-        if journey.token() in ["music_found:0","food_application:2","mayor:3"] or (step.get("kind")=="talk" and place in host.SHOP_INTERIORS and not has_mail_to_present()):
+        if journey.token() in ["music_found:0","food_application:2","mayor:3"] or (place in host.SHOP_INTERIORS and not has_mail_to_present()):
             _slip_stop=place
             _slip_near=at(place)
 
@@ -890,11 +890,15 @@ func _mount_dropped_card(place: String) -> void:
     for changed:Signal in [button.mouse_entered,button.mouse_exited,button.focus_entered,button.focus_exited,button.button_up]:
         changed.connect(feel)
     button.button_down.connect(card.feel_edge.bind(0.0))
-    var pick:=_lift_ground_card.bind(card,x)
-    button.pressed.connect(func():
-        if host.busy or is_instance_valid(host.modal) or card.lifting:return
-        if absf(host.walker.foot.x-x)<CARD_PICKUP_DISTANCE:pick.call()
-        else:host.walker.walk_to(Vector2(x-42 if host.walker.foot.x<x else x+42,872),pick))
+    button.pressed.connect(_approach_ground_card.bind(card,x))
+
+func _approach_ground_card(card:MusicPopUp,x:float)->void:
+    if host.busy or is_instance_valid(host.modal) or card.lifting:return
+    if absf(host.walker.foot.x-x)<CARD_PICKUP_DISTANCE:
+        _lift_ground_card(card,x)
+    else:
+        var stop:=Vector2(x-42 if host.walker.foot.x<x else x+42,872)
+        host.walker.walk_to(stop,_lift_ground_card.bind(card,x))
 
 func _lift_ground_card(card:MusicPopUp,x:float)->void:
     if not is_instance_valid(card) or not card.is_inside_tree() or card.get_parent()!=target:return
@@ -1123,7 +1127,7 @@ func _add_xiaoliu_bubble(hit:Button)->void:
     cue.position.y=-cue.size.y*cue.scale.y-12.0
     cue.pressed.connect(hit.pressed.emit)
 
-func interact_here()->bool:
+func interact_here(approach_card:bool=false)->bool:
     if not active() or opening or host.busy or is_instance_valid(host.modal):return false
     if at("post_office"):
         var room:Node=host.stage.get_node_or_null("PostOfficeInterior")
@@ -1145,10 +1149,11 @@ func interact_here()->bool:
     if current.is_empty() or not at(str(current.place)):return false
     if current.kind=="sound":
         var x:=_anchor(current.place)
-        if absf(host.walker.foot.x-x)>=CARD_PICKUP_DISTANCE or not is_instance_valid(target):return false
+        if not is_instance_valid(target):return false
+        if not approach_card and absf(host.walker.foot.x-x)>=CARD_PICKUP_DISTANCE:return false
         var card:=target.get_node_or_null("DroppedMusicCard") as MusicPopUp
         if card==null:return false
-        _lift_ground_card(card,x)
+        _approach_ground_card(card,x)
         return true
     open_current()
     return true
@@ -1358,6 +1363,7 @@ func open_current(during_passage:bool=false, from_dialogue_cue := false)->void:
     if not at(str(current.place)):satchel();return
     if current.kind=="sound" and absf(host.walker.foot.x-_anchor(current.place))>=CARD_PICKUP_DISTANCE:
         host._close()
+        interact_here(true)
         return
     if host.view=="world" and str(current.place) in host.SHOP_INTERIORS:
         host._enter_shop(str(current.place))
@@ -2815,6 +2821,8 @@ func _task_summary()->String:
             return map_letter_note()
         return round_question()
     if at(place):
+        if host.view=="world" and place in host.SHOP_INTERIORS:
+            return host._tr("到门口进店。","Go in through the shop door.")
         if _needs_food_stash():return _interaction_label(current)
         if journey.token()=="cat_letter:2":return host._tr("怎么核对收件人？","How can I check the addressee?")
         if host.view in host.SHOP_INTERIORS:
@@ -2846,8 +2854,6 @@ func _task_summary()->String:
             return host._tr("用放大镜对照两页。","Compare both pages with the lens.")
         return host._tr("拿起柜台上的放大镜。","Pick up the lens on the counter.")
     if at(place) and current.kind=="talk":
-        if host.view=="world" and place in host.SHOP_INTERIORS:
-            return host._tr("到门口进店。","Go in through the shop door.")
         if journey.token() in ["cat_letter:5","cici_forward:2","theo:3","radio:3","dog_gift:4","performance:0"]:
             return map_letter_note()
         return _satchel_action(current)
@@ -3096,17 +3102,16 @@ func _process(delta:float)->void:
     elif not _upcoming_portraits.is_empty() and active() and host.view!="title" and host.view!="ending_still":
         if SuppliedCast.prepare_one(_upcoming_portraits[0]):_upcoming_portraits.pop_front()
     elif _near_trial and _tasting_art<17 and not host.busy and host.view not in ["title","ending_still"]:
-        preload("res://scripts/campaign/kitchen_piece.gd").prepare_tasting(_tasting_art)
-        _tasting_art+=1
+        if preload("res://scripts/campaign/kitchen_piece.gd").prepare_tasting(_tasting_art):
+            _tasting_art+=1
     if not is_instance_valid(music):return
     if not active() or host.view!="world" or not is_instance_valid(host.walker) or is_instance_valid(host.modal):
         music.stop()
         street_music_gain=0.0
         return
-    var current:Dictionary=journey.current_step()
     var aim:=0.0
-    if current.get("kind")=="sound" and is_instance_valid(host._street_road):
-        var place:=str(current.place)
+    var place:String=journey.step_place("sound")
+    if not place.is_empty() and is_instance_valid(host._street_road):
         if host._street_road.family==FAMILIES.get(place,""):
             var distance := absf(host.walker.foot.x-_anchor(place))
             var proximity := clampf(1.0-distance/CARD_HEARING_DISTANCE,0.0,1.0)

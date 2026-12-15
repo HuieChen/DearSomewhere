@@ -37,6 +37,12 @@ static func ready_to_upload(path: String) -> bool:
 	var job: PreparedImage = _pending[path]
 	return WorkerThreadPool.is_task_completed(job.task)
 
+static func preparing(path: String, region := Rect2i()) -> bool:
+	# A synchronous consumer can already have taken the result. In that
+	# case the preloader must use the cache, not wait on a removed task.
+	var key := "%s|%s" % [path,region] if region.has_area() else path
+	return queued(key) and not ready_to_upload(key)
+
 static func take_image(path: String, mipmaps := true, region := Rect2i()) -> Image:
 	var key := "%s|%s" % [path,region] if region.has_area() else path
 	if _pending.has(key):
