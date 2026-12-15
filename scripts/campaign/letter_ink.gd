@@ -26,6 +26,48 @@ static func set_writer(body:RichTextLabel,id:String,english:bool)->void:
     var author:String=AUTHORS[id]
     body.add_theme_font_override("normal_font",Hand.font_for(author,english))
     body.add_theme_color_override("default_color",Color(str(Hand.profile(author)[2])))
+    if not english and id not in WRITERS:_fit_names(body)
+
+# Some fonts wrap Chinese up to the first space, splitting a name such as
+# Solmere and leaving the rest on a line of its own. Fit the ink in the same
+# margins, keeping the original text intact for reading, saves and excerpts.
+static func _fit_names(body:RichTextLabel)->void:
+    var text:=body.get_parsed_text()
+    if text.to_upper()==text.to_lower():return
+    var names:=RegEx.create_from_string("[A-Za-z]{2,}").search_all(text)
+    if names.is_empty():return
+    var width:=body.size.x
+    var wrap:=body.autowrap_mode
+    var best_width:=width
+    var best_wrap:=wrap
+    var best:=INF
+    # Try the normal layout first. A style change can affect pagination, so
+    # never accept a layout that needs scrolling or a smaller type size.
+    for attempt in 10:
+        body.autowrap_mode=wrap if attempt==0 else TextServer.AUTOWRAP_ARBITRARY
+        body.size.x=width-maxi(0,attempt-1)*4
+        if body.get_content_height()>body.size.y:continue
+        var cost:=0
+        for name_match:RegExMatch in names:
+            var first:=name_match.get_start()
+            var last:=name_match.get_end()-1
+            var row:=body.get_character_line(first)
+            if row<0:return
+            if row!=body.get_character_line(last):
+                cost+=100
+            elif last+1<text.length() and text[last+1]!="\n":
+                var span:=body.get_line_range(row)
+                if text.substr(span.x,span.y-span.x).strip_edges()==name_match.get_string():cost+=10
+        for line in range(1,body.get_line_count()):
+            var at:=body.get_line_range(line).x
+            if at>0 and at<text.length() and text[at] in "，。！？、：；）】》”’…":cost+=1
+        if cost<best:
+            best=cost
+            best_width=body.size.x
+            best_wrap=body.autowrap_mode
+        if cost==0:break
+    body.autowrap_mode=best_wrap
+    body.size.x=best_width
 
 static func apply(body:RichTextLabel,leaf:Control,paper:Rect2,id:String,words:String,english:bool,index:int)->void:
     set_writer(body,id,english)
@@ -54,6 +96,7 @@ static func apply(body:RichTextLabel,leaf:Control,paper:Rect2,id:String,words:St
             safe="[color=#825644]"+safe+"[/color]"
         paragraphs.append(safe)
     body.text="\n\n".join(paragraphs)
+    if not english:_fit_names(body)
     if id!="last_letter":
         margin_art(leaf,paper,id,index,words)
 

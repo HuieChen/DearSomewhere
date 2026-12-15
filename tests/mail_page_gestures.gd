@@ -106,6 +106,16 @@ func sheets(id:String)->void:
     var center:=first.get_global_rect().get_center()
     var page_step:=Vector2(166,5)
     var scroll_y:=0
+    if not english and not compare and id in ["grandmother","visible","last_letter"]:
+        for document:RichTextLabel in paper.reading_stack.documents:
+            var source:=document.get_parsed_text()
+            verify(document.get_content_height()<=document.size.y,id+" all lines fit on the sheet")
+            for item:RegExMatch in RegEx.create_from_string("[A-Za-z]{2,}").search_all(source):
+                var line:=document.get_character_line(item.get_start())
+                verify(line>=0 and line==document.get_character_line(item.get_end()-1),id+" whole name "+item.get_string())
+                if id=="grandmother" and item.get_string()=="Solmere":
+                    var span:=document.get_line_range(line)
+                    verify(source.substr(span.x,span.y-span.x).strip_edges()!="Solmere","the town name stays with its sentence")
     if scan:
         first.scroll_vertical=120
         await process_frame
