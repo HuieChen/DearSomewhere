@@ -1,0 +1,9 @@
+# 袋里的漫画 · 海鸥
+
+2026-12-15 重新使用旧四格的同一文件，来源为 `c1021acc`。周晓六展示漫画时，`scripts/campaign/saturday_comic.gd` 的前两格共用一张海鸥图，取景仍为 `(144, 154, 958, 992)`。下方是旧版的原始记录。
+
+底稿参照本游戏的生日卡人物 `assets/authoring/music_card_20261208/raccoon.webp`。使用内置 ImageGen 生成独立透明图。原图 SHA-256 为 `36b750029f27675652e92a1971e590450ca27b22c70e7bfe20f4993f84a443ff`。使用 Godot 4.7.2 导入，显示取景由 `scripts/puzzles/comic_art.gd` 的 GULL_INK 决定。原手记、生日卡原件、围裙布样分别保留。
+
+## Prompt
+
+Use the attached original standing raccoon from our own game ONLY as the drawing-style reference. Create its new scene partner, a single gull by itself, standing upright, feet on the same baseline, in side profile facing LEFT, full body. Absolutely transparent canvas, entirely isolated with no shadow, border or ground. No other characters or objects. A funny matter-of-fact sea gull looking expectantly to its left at a sandwich, slightly chin up, longish yellow ochre gull beak with tiny rusty red dot at the lower tip. One small dark ink dot eye. A soft warm ivory head continuing into a chunky curved white breast, a single broad folded dove grey wing on the right side with a short dark charcoal tip, pointed tail to the right. Two short ochre legs with slightly splayed flat ochre webbed feet. One foot forward. Genuine simple seagull silhouette. Match the character of the little raccoon in drawing technique and economy: an actual child's quick thick uneven crayon scrap in a coastal town, fuzzy irregular dark charcoal-brown contours, soft grainy blocked-in flat color, just a few bold marks. Keep tiny 70-pixel gameplay readability. Around as tall as wide. No sketchy little lines within the big shapes. No feather detail, no gradients or lighting, no shiny eyes, no cheeks, no eyelashes, no clothing, no scarf, no apron, no accessories, wings NOT spread, NO flight, no food, no text, labels or signature. Center with a slim transparent margin around the entire silhouette including feet and beak.
