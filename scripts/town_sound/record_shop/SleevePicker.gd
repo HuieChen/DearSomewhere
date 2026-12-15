@@ -54,6 +54,7 @@ var _page_motion:Tween
 const PROOF:=Rect2(153,264,512,512)
 var table
 var proof:=Album.new()
+var title_line:=LineEdit.new()
 var slider:=HSlider.new()
 var framing:Button
 var _whole:Dictionary={}
@@ -75,6 +76,24 @@ func _ready()->void:
 	proof.mouse_default_cursor_shape=CURSOR_DRAG
 	proof.gui_input.connect(_drag)
 	UI.place(proof,self,PROOF)
+	# The title is edited on the sleeve itself. Only the printed lettering is baked.
+	title_line.name="SleeveTitleEdit"
+	title_line.placeholder_text=studio.t("在这里写唱片名","Enter a record title")
+	title_line.tooltip_text=studio.t("点这里改名","Edit the title")
+	title_line.accessibility_name=studio.t("唱片名","Record title")
+	title_line.max_length=table.title_input.max_length
+	title_line.add_theme_font_override("font",proof.print_font)
+	title_line.add_theme_color_override("font_color",Album.BLUE)
+	for state in ["normal","focus","read_only"]:
+		var underline:=StyleBoxFlat.new()
+		underline.draw_center=false
+		underline.border_width_bottom=2 if state=="focus" else 1
+		underline.border_color=Color("a36358") if state=="focus" else Color("524358",.22)
+		title_line.add_theme_stylebox_override(state,underline)
+	title_line.text_changed.connect(_title_changed)
+	title_line.text_submitted.connect(func(_text:String):
+		if table._accept_title(title_line):table.next_button.grab_focus())
+	UI.place(title_line,proof,Rect2(20,421,472,44))
 	slider.name="SleeveCrop"
 	slider.min_value=0
 	slider.max_value=1
@@ -199,6 +218,10 @@ func _pixels(i:int)->Image:
 func _key()->String:
 	return table.cover_source+str(table.source_art_id)+table.source_photo_id
 
+func restore_printed_art(jacket:Image,record:Dictionary)->void:
+	_set_source(jacket.get_region(Rect2i(Album.PANEL)),str(record.get("cover_source","visual")),
+		str(record.get("source_photo_id","")),int(record.get("source_art_id",0)),-1,.5)
+
 func use_sound()->void:
 	if table.locked:return
 	_set_source(null,"visual","",0,-1,.5)
@@ -242,9 +265,15 @@ func _toggle_frame()->void:
 	var sound=table.room.studio.sound_feedback
 	if is_instance_valid(sound):sound.play("paper")
 
+func _title_changed(value:String)->void:
+	title_line.add_theme_font_size_override("font_size",Album.title_size(proof.print_font,value))
+	if table.missing_title and not preload("res://scripts/town_sound/network/LocalRecordLibrary.gd").clean_title(value).is_empty():
+		table.missing_title=false
+		table.queue_redraw()
+
 func refresh()->void:
 	if proof.picture==null:return
-	proof.album_title=table.title_input.text
+	_title_changed(title_line.text)
 	proof.artist=table.artist_input.text
 	proof.serial=table.serial
 	proof.crop=Rect2(region(Vector2i(proof.picture.get_size())))

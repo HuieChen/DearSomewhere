@@ -23,8 +23,18 @@ func list_records() -> Array[Dictionary]:
 				result.append(item)
 	return result
 
+# Trim formatting-only edges from IMEs or pasted text. Preserve whitespace within the name.
+static var _title_edges:=RegEx.create_from_string("^[\\s\\p{Z}\\p{Cf}]+|[\\s\\p{Z}\\p{Cf}]+$")
+
+static func clean_title(value:String)->String:
+	return _title_edges.sub(value,"",true)
+
 func save_record(metadata: Dictionary, audio: AudioStreamWAV, cover: Image) -> Dictionary:
 	last_error = ""
+	var title:=clean_title(str(metadata.get("title","")))
+	if title.is_empty():
+		last_error="先写下唱片名"
+		return {}
 	if audio == null or audio.data.is_empty() or cover == null or cover.is_empty():
 		last_error = "成品声音或封面为空，请返回检查。"
 		return {}
@@ -40,6 +50,8 @@ func save_record(metadata: Dictionary, audio: AudioStreamWAV, cover: Image) -> D
 		last_error = "成品文件保存失败。工程仍保留，请重试。"
 		return {}
 	var record := metadata.duplicate(true)
+	record.title=title
+	record.spine_title=title
 	record.record_id = id
 	record.final_audio_path = path + "/audio.wav"
 	record.cover_path = path + "/cover.png"
@@ -74,6 +86,10 @@ func replace_cover(record:Dictionary,image:Image,details:Dictionary)->bool:
 	var path:=folder.path_join("record.json")
 	var current:Variant=JSON.parse_string(FileAccess.get_file_as_string(path))
 	if not current is Dictionary or str(current.get("record_id",""))!=id:return false
+	var title:=clean_title(str(details.get("title",current.title)))
+	if title.is_empty():return false
+	current.title=title
+	current.spine_title=title
 	var leaf:="sleeve_"+Crypto.new().generate_random_bytes(8).hex_encode()+".png"
 	var destination:=folder.path_join(leaf)
 	if image.save_png(destination)!=OK:return false

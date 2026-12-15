@@ -2885,3 +2885,11 @@ Removed empty recorder playback/library entries until saved audio exists. Native
 独立验证包 D:/CodexDeliveries/DearSomewhere-StreetMix-013d5b60，来源 013d5b60b05992a8e508ca7dfcd804ea01e84ab0，主线整合 393ca50d4e5383a4d67c2ed67552d35d7e8e9f25，三个声音相关脚本和新测试逐个无差异。PCK 3b4e92537a017cb39e5e97ae697d97639a4e87773adf53c68aadf221719a9ea0，更新 ZIP 838dd0b20d8687f0d12f334e7903d5c547d8d80860ca0fed28bd1ed551a05c41。五个运行文件和更新包 460 项回读。
 
 Windows EXE、OpenGL、WASAPI，隔离存档和外部测试脚本，单进程串行。tests/street_mix_input.gd 中英各 74 项，另有相机 23、声音分组与变体 86、录音 17、退出回收 42、场景连续 22，合计 338 项通过。旧包单独采样 56 项。QA/audio-evidence.json 保存各次运行日志、截图及采样。QA/compare.html 六段对照统一增加 12 dB 方便试听，游戏内录音机录下的片段保留原响度。原始录音分列 QA/original 和 QA/adjusted。480 与 1024 宽均载入七段音频。以上为分日布置、模拟引擎输入和录音复核。未进行连续五日人工通关、耳机盲听或更改三个 Latest。
+
+## 2026-12-15 · 玩家为唱片命名
+
+[唱片标题和唱片架复验](docs/testing/RECORD_NAMES_20261215.md)。空白不代填，封套可改名。中英文及五天分别到店共 502 项通过。改名后重读唱片、图像和音频，核对原编号及付款。运行源 c3aa91f76c34d9d316c7222e294f642f2e77ba1a。未连续重玩五天或实测 Windows 输入法候选窗。
+
+## 2026-12-15 · 周晓六递信与书店照片
+
+[四格漫画和照片检查](docs/testing/SATURDAY_STRIP_20261215.md)。初版英文 162 项、中文 156 项通过。实机画面发现立绘后重复露出晓六的小人，修后中文连同书店复验 158 项通过。第二轮英文看到漫画，38 秒测试超时，书店英文仍待统一实测。已核对候选包 8ceb7276 内的漫画资源及展示路径。
