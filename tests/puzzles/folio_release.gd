@@ -138,7 +138,9 @@ func run() -> void:
     check(page.d.get("clean", false), "pick up flake with tweezers")
     sweep(point("blot"),point("corner"))
     check(not page.d.get("dry",false) and page.d.get("tool","")=="blot", "short blot still needs pressure or a tap")
-    sweep(point("corner"),point("corner"))
+    var stain:Vector2=page._stain_at()
+    sweep(stain,stain+Vector2(12,4))
+    check(page.d.get("dry",false),"a shaky tap still blots with the selected tool")
     await process_frame
     var a2:Vector2=point("peak")
     var to_peak:Vector2=point("peak_gap")
@@ -155,8 +157,25 @@ func run() -> void:
     sweep(point("margin"),point("margin_gap"))
     check(page._mask()==6,"lower edge seated")
     await process_frame
+    sweep(point("corner"),Vector2(640,284))
+    check(page._mask()==6,"a sheet hanging over the board does not snap into place")
     sweep(point("corner"),point("gap"))
     check(page.d.get("joined",false),"a fast final drag joins the three scraps")
+    await process_frame
+    for join:Vector2 in [Repair.TEAR[4],Repair.UPPER[14],Repair.LOWER[15],Repair.TEAR[30]]:
+        check(page.target(Repair.BASE+join*Repair.Z)=="gap","any tear accepts tape")
+    check(page.target(Repair.BASE+Vector2(78,84)*Repair.Z)=="","intact paper is not a seam")
+    var offset:=Vector2(-61,0)
+    var seam:Vector2=Repair.BASE+Repair.TEAR[4]*Repair.Z
+    sweep(page._tool_rect(2).get_center()+offset,seam+offset)
+    check(page.d.get("fixed",false),"edge grip tapes the seam under the roll")
+    await mount(Repair)
+    var at:Vector2=page._stain_at()+offset
+    button(page._tool_rect(0).get_center()+offset,true)
+    motion(at)
+    await create_timer(.65).timeout
+    button(at,false)
+    check(page.d.get("dry",false),"edge grip blots the mark under the centre")
     page.queue_free()
     await process_frame
     print("FOLIO_RELEASE checks=", checks, " failures=", failures)
