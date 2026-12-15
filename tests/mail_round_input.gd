@@ -319,6 +319,9 @@ func run()->void:
         await slide_on_desk(held_at,cheek)
     await settle(.20) # Allow the receiving animation to hand control to the resident.
     verify(node("TalkPrompt")==null and node("ReadDialogue")!=null and j.token()=="offer:1","physically offering the item starts the receiving resident's reply")
+    await settle(.40)
+    var figure:Control=host.campaign.supplied_actor
+    verify(is_instance_valid(figure) and figure.self_modulate.a<.01,"the small figure fades behind Saturday's close-up")
     var reply:Array[String]=[]
     for page in 8:
         if j.token()!="offer:1" or node("ReadDialogue")==null:break

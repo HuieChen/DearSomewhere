@@ -2037,7 +2037,11 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
     if current.speaker=="小浣熊":portrait=""
     if host.view == "world":
         host._hide_courier_for_closeup(true)
-    host._track_conversation_actors(dialogue, str(ACTORS.find_key(str(current.speaker))))
+        # Saturday's street figure is supplied by the story, outside the resident registry.
+        if current.speaker=="周晓六" and is_instance_valid(supplied_actor) and supplied_actor.get_meta("depicted_speaker","")==current.speaker:
+            dialogue.track_scene_actors(host.walker,supplied_actor)
+        else:
+            host._track_conversation_actors(dialogue, str(ACTORS.find_key(str(current.speaker))))
     if counter:
         # The counter portrait takes over from the small figure just like a
         # street conversation. The prompt and the body target are siblings.
