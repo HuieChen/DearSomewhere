@@ -14,6 +14,10 @@ func setup_step(id:String,index:int,collected:bool=true)->void:
     for dependency:String in event.get("after",[]):j.state.events[dependency].done=true
     j.state.events[id].collected=collected
     j.state.events[id].step=index
+    if id=="maya_truth" and index==1:
+        # Only the post-reading interview uses the ordinary numeric token.
+        j.state.flags.maya_letter_permission=true
+        j.state.flags.maya_letter_read=true
     verify(j.token()==id+":"+str(index),"fixture "+id)
 
 func check_slip(id:String,zh:String,en:String)->void:
