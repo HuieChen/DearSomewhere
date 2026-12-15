@@ -37,6 +37,9 @@ def test():
         # Route-aware conversations and three bedside notes. Inspection records,
         # letters, choices, and the 31-event sequence match 315c2d5b.
         "69bbfabbdfcb38b5f5d716240e2838fda59bf611",
+        # 602055d3 rephrases the return and final counter dialogue, gates the
+        # reply, and names the loft print without requiring it to be under a book.
+        "6ec06fdf9a5f18ede2e3b2cab35c473f6eb4b33d",
     }
     assert origin_blob("scripts/campaign/heirloom_words.gd") == "12ab06e59cc40ff7adc93f546dacdca3d5d77157"
     assert origin_blob("assets/authoring/heirloom/lock_top.png") == "8192b1cdc74d2dd10e79bc01720efef3c8a0eb84"
