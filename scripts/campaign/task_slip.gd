@@ -43,11 +43,17 @@ class TaskPreview extends TextureButton:
     var condensed:FontVariation
 
     func show_current(current_day:int)->void:
-        if day!=current_day:
+        # Several actions can save behind the same dialogue or receipt.
+        # Check the latest one once. All marks remain in the day's history.
+        if day!=current_day or campaign.task_hud_checks.size()>1:
             if transition:transition.kill()
             transition=null
             set_process(false)
             day=current_day
+            if campaign.task_hud_checks.size()>1:
+                var latest:String=campaign.task_hud_checks.back()
+                campaign.task_hud_checks.clear()
+                campaign.task_hud_checks.append(latest)
         if transition:return
         if campaign.task_hud_checks.is_empty():
             _print(campaign.task_hud_text,false)

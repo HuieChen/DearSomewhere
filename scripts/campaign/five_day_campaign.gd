@@ -722,6 +722,7 @@ func at(place:String)->bool:
 func _task_hud_completed(key:String)->void:
     if key=="step:somewhere:0":return
     var completed:=task_hud_text if key==task_hud_mark else TaskSlip.Marks.describe(self,key)
+    completed=completed.trim_suffix(_ask_prompt())
     if not completed.is_empty():task_hud_checks.append(completed)
     _refresh_task_caption()
 
@@ -1751,6 +1752,9 @@ func _referral_words(token:String,person:String)->Array:
     return LOCAL_REPLIES.get(person,["这封我认不出。别拆，留给收信的人吧。","I can’t place it. Let’s leave it sealed for whoever it’s for."])
 
 # An optional next stop, never filed as something Anne has witnessed.
+func _ask_prompt()->String:
+    return host._tr("\n点任务单问路","\nTap for a hint")
+
 func note_direction_request()->void:
     _asked_on_day[host.preferences.values.language]=int(journey.state.day)
     _refresh_task_caption()
@@ -2739,7 +2743,7 @@ func _short_task(full:String)->String:
             var cue:Array=ROUND_CUES.get(token,["拿信问街坊","Ask a neighbour"])
             var clue:String=host._tr(cue[0],cue[1])
             if _asked_on_day.get(host.preferences.values.language,0)==int(journey.state.day):return clue
-            return clue+host._tr("\n点任务单问路","\nTap for a hint")
+            return clue+_ask_prompt()
     if full.is_empty() or full!=map_letter_note():return full
     match token:
         # Only the small preview needs a two-line form. The expanded

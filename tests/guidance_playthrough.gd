@@ -23,4 +23,4 @@ func trace_direction(phase:String)->void:
         "step":c.journey.token(),"place":host.view,"room":host.post_office_room_index,
         "goal":step.get("place",""),"expected":full,"hud":slip.get_meta("current_task",""),
         "folded":c._short_task(full),"ink":ink,"covered":is_instance_valid(host.modal),
-        "transition":slip.transition!=null,"shown":slip.is_visible_in_tree()}))
+        "pending":c.task_hud_checks.size(),"transition":slip.transition!=null,"shown":slip.is_visible_in_tree()}))
