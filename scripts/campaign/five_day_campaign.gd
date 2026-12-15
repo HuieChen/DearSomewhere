@@ -2765,7 +2765,7 @@ func _short_task(full:String)->String:
         "solmere:5":return host._tr("树下找 Arthur","Find Arthur\nby the tree")
         "solmere:6":return host._tr("贴到邮局公开栏","Post office\nNoticeboard")
         "dog_gift:0":return host._tr("社区中心看南星","Community centre\nSee Star South")
-        "dog_gift:4":return host._tr("社区中心\n给 cici 寄件号","Community centre\nGive Cici the\ntracking number")
+        "dog_gift:4":return host._tr("社区中心\n给 cici 寄件号","Community centre\nTracking ID")
         "cat_letter:5":return host._tr("海阶居民楼\n敲隔壁豆包家的门","Sea Steps flats\nDoubao lives\nnext door")
         "food_application:3":return host._tr("餐车\n交清单给咸鱼","Food truck\nList for Xianyu")
         "theo:1","theo:2":return host._tr("邮局查上周\n北岸来信","Post office\nLast week’s\nNorth Shore mail")
