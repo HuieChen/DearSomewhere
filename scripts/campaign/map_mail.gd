@@ -34,12 +34,10 @@ var page:Control
 var token:String
 var rebuild:Callable
 var switching:=false
-var trial:Line2D
+var lifted:Button
 var hovered:Button
 var drop_targets:Dictionary={}
 var in_hand:=false
-var letters:Dictionary={}
-var other_marks:Dictionary={}
 var preview_target:Button
 var carried:Button
 var voice:=Trail.LandmarkVoice.new()
@@ -59,7 +57,6 @@ func configure(game,chart:Control,surface:Control,refresh:Callable)->void:
     var remaining:Array=host.campaign.journey.unsigned_remaining()
     for slot in remaining.size():
         _habit(remaining[slot],slot,remaining.size())
-    _show_routes()
     for item in map.get_children():
         if not item is Button:continue
         if String(item.name).begins_with("Map_"):
@@ -85,7 +82,6 @@ func _bind_captions()->void:
 func _source(index:int,box:Rect2)->Transfer.Source:
     var item:=MapLetter.new()
     item.name="MapEnvelope%d"%index
-    letters[index]=item
     item.station=self
     item.set_meta("number",index)
     item.set_meta("owns_interaction_feedback",true)
@@ -98,17 +94,16 @@ func _source(index:int,box:Rect2)->Transfer.Source:
     face.mouse_filter=MOUSE_FILTER_IGNORE
     UI.place(face,item,Rect2(Vector2.ZERO,box.size))
     var raise:=func():
-        _lift(face,-6.0)
-        _emphasize(_guess(item))
+        if lifted!=item:_lift(face,-6.0)
     var rest:=func():
-        if not item.has_focus() and not item.is_hovered():_lift(face,0.0)
-        if not in_hand:_emphasize("")
+        if lifted!=item and not item.has_focus() and not item.is_hovered():_lift(face,0.0)
     item.mouse_entered.connect(raise)
     item.focus_entered.connect(raise)
     item.mouse_exited.connect(rest)
     item.focus_exited.connect(rest)
     item.picked.connect(func():
         host.sound.play("paper",-6.0)
+        _put_down()
         carried=item
         in_hand=true
         set_process(true))
@@ -156,44 +151,28 @@ func _habit(index:int,slot:int,total:int)->void:
     _pencil(sheet,item,hunch)
     item.pressed.connect(func():
         if not _live():return
-        var current:Button=letters.get(int(token.get_slice(":",1)))
+        if lifted:
+            var previous:=lifted
+            _put_down()
+            if previous==item:return
+            if _can_exchange(previous,item):
+                _exchange(previous,item)
+                return
         if front:
-            page.get_node("MapHunch").pressed.emit()
-        elif page.get_meta("pinning_hunch",false) and _can_exchange(current,item):
-            _exchange(current,item)
+            lifted=item
+            _lift(face,-18.0)
+            host.sound.play("letter_lift")
         else:_choose(index,""))
 
-func refresh_pencil(place:String)->void:
-    var item:=get_node("MapEnvelope"+token.get_slice(":",1)) as Button
-    _pencil(item.get_node("Face").get_child(0),item,place)
-    _show_routes()
+func _put_down()->void:
+    if not lifted:return
+    _lift(lifted.get_node("Face"),0.0)
+    lifted=null
 
 func _guess(letter:Button)->String:
     if not is_instance_valid(letter):return ""
     var work:Dictionary=host.campaign.journey.state.events.anonymous.work
     return work.get(str(letter.get_meta("number")),{}).get("hypothesis","")
-
-func _show_routes()->void:
-    for mark:Line2D in other_marks.values():
-        map.remove_child(mark)
-        mark.queue_free()
-    other_marks.clear()
-    for item:Button in letters.values():
-        var place:=_guess(item)
-        if place==map._marked_letter_destination or place in other_marks:continue
-        if not map.DESTINATION_NAMES.has(place):continue
-        var building:=map.get_node("Map_"+place) as Button
-        var mark:Line2D=map.pencil_circle(building)
-        mark.name="OtherPencil_"+place
-        map.add_child(mark)
-        other_marks[place]=mark
-    _emphasize("")
-
-func _emphasize(place:String)->void:
-    var active:=map.get_node_or_null("LetterPencilMark") as Line2D
-    if active:active.modulate.a=1.0 if place.is_empty() or map._marked_letter_destination==place else .48
-    for key:String in other_marks:
-        other_marks[key].modulate.a=1.0 if key==place else .48
 
 func _can_exchange(a:Button,b:Button)->bool:
     if not _live() or not is_instance_valid(a) or not is_instance_valid(b) or a==b:return false
@@ -209,11 +188,6 @@ func _exchange(a:Button,b:Button)->void:
         return
     for item:Button in [a,b]:
         _pencil(item.get_node("Face").get_child(0),item,_guess(item))
-    var current:String=host.campaign.current_hunch()
-    map.mark_letter_destination(current)
-    _show_routes()
-    if page.get_meta("pinning_hunch",false):
-        page.get_node("MapHunch").pressed.emit()
     host.sound.play("letter_slide")
 
 # Show the proposed exchange in the original handwriting. Until release,
@@ -317,43 +291,19 @@ func _process(delta:float)->void:
     if hit!=null and hit==map._name_hit:landmark=map._caption_target
     voice.sample(host.sound,String(landmark.name).trim_prefix("Map_") if landmark else "",delta)
     _clear_sightline(landmark)
-    if landmark==hovered:return
-    _clear_trial()
-    if landmark==null:return
-    # Pencil follows the current drop target, including an incorrect guess.
-    # Only the map itself draws the continuous stroke after a successful save.
     hovered=landmark
-    trial=Line2D.new()
-    trial.name="PencilTrial"
-    trial.default_color=Color("704536cc")
-    trial.width=3.0
-    trial.antialiased=true
-    trial.begin_cap_mode=Line2D.LINE_CAP_ROUND
-    trial.end_cap_mode=Line2D.LINE_CAP_ROUND
-    var box:=landmark.get_rect().grow(6)
-    for i in 33:
-        var a:=lerpf(.06,PI-.05,float(i)/32)
-        trial.add_point(box.get_center()+Vector2.from_angle(a)*box.size*.5)
-    map.add_child(trial)
-
-func _clear_trial()->void:
-    if is_instance_valid(trial):
-        trial.hide()
-        trial.queue_free()
-    trial=null
-    hovered=null
 
 func _notification(what:int)->void:
-    if what==NOTIFICATION_WM_WINDOW_FOCUS_OUT and in_hand and get_viewport().gui_is_dragging():
-        get_viewport().gui_cancel_drag()
+    if what==NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+        _put_down()
+        if in_hand and get_viewport().gui_is_dragging():get_viewport().gui_cancel_drag()
     if what==NOTIFICATION_DRAG_END and in_hand:
         _preview_exchange(null)
         carried=null
         voice.finish()
-        _emphasize("")
         in_hand=false
         set_process(false)
-        _clear_trial()
+        hovered=null
 
 func _input(event:InputEvent)->void:
     if not _live():return
@@ -363,15 +313,25 @@ func _input(event:InputEvent)->void:
     if in_hand and viewport.gui_is_dragging():
         viewport.gui_cancel_drag()
         viewport.set_input_as_handled()
-    elif page.get_meta("pinning_hunch",false):
-        page.get_node("MapHunch").pressed.emit()
+    elif lifted:
+        _put_down()
         viewport.set_input_as_handled()
 
 func before_travel(place:String)->bool:
     if not _live():return false
     var journey=host.campaign.journey
+    # The active envelope is also the keyboard alternative to dragging.
+    # Only its handwritten destination changes. The town map stays clear.
+    if lifted:
+        var item:=lifted
+        _put_down()
+        var next:="" if _guess(item)==place else place
+        if host.campaign.remember_map_guess(next):
+            _pencil(item.get_node("Face").get_child(0),item,next)
+            host.sound.play("paper")
+        return false
     if token=="anonymous:0" or host.campaign.current_hunch()==place:return true
-    # The player's mark, never the solution, decides which piece comes along.
+    # The destination on the envelope, never the solution, decides which piece comes along.
     var matching:Array[int]=[]
     for idx in journey.unsigned_remaining():
         if journey.state.events.anonymous.work.get(str(idx),{}).get("hypothesis","")==place:

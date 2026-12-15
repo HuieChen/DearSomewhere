@@ -125,11 +125,10 @@ func towel_input(view:Control,day:int)->void:
 	var pan_at:Vector2=pan.rigid.position
 	var rest:Transform2D=lens._rest_pose(0.0)
 	var grip_x:float=[0.0,157.0,208.0,104.0,50.0,185.0][day]
-	var handle:Transform2D=lens.Turner.turner_handle_pose(rest,lens._neck(),lens.PARK_ANGLE,lens.REST_PITCH,lens.REST_ROLL,lens.CAMERA_ELEVATION,lens.REST_SCALE)
-	var grip:Vector2=(rest if grip_x<=lens._neck() else handle)*Vector2(grip_x,0)
+	var grip:Vector2=rest*Vector2(grip_x,0)
 	var park:Vector2=lens.PARK
 	var shoulder:Vector2=rest*Vector2(50,0)
-	var tip:Vector2=handle*Vector2(224,0)
+	var tip:Vector2=rest*Vector2(224,0)
 	verify(lens._painted_head.distance_to(park)<.1,"turner begins on the cloth")
 	for p:Vector2 in [park,shoulder,grip,tip]:
 		verify(lens._tool_hit(p),"metal accepts pickup")
@@ -170,7 +169,7 @@ func towel_input(view:Control,day:int)->void:
 	await create_timer(.17).timeout
 	verify(lens._lifting and not lens._turner_on_pan(),"handle lifts without stirring")
 	var pose:Transform2D=lens.Turner.turner_projection(lens._carry_angle,lens._carry_pitch,lens._carry_roll,lens.CAMERA_ELEVATION,lens.TOOL_SCALE)
-	var raised:Vector2=lens.Turner.metal_point(Vector2(grip_x,0),lens._neck(),lens._carry_angle,lens._carry_pitch,lens._carry_roll,lens.CAMERA_ELEVATION,lens.TOOL_SCALE)
+	var raised:Vector2=pose*Vector2(grip_x,0)
 	verify((lens._painted_head+raised).distance_to(grip)<24.0,"hand stays on the selected grip")
 	verify(lens._painted_head.distance_to(park)<30,"grabbing the raised handle does not pull the blade down")
 	for corner in [Vector2(-40,-31.5),Vector2(-40,31.5),Vector2(40,-31.5),Vector2(40,31.5)]:
