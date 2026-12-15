@@ -667,9 +667,6 @@ func mailbag_note(id:String="")->String:
     if not facts.is_empty():notes.append(facts.front())
     var mark:=current_excerpt(id)
     if not mark.is_empty():notes.append(host._tr("外婆的本子 · 第 %02d 页","Grandma’s notebook · p. %02d") % (int(mark.page)+1))
-    var guess:=current_hunch(id)
-    var names:Array=preload("res://scripts/rebuild/final_paper_map.gd").DESTINATION_NAMES.get(guess,[])
-    if not names.is_empty():notes.append(host._tr("暂记：%s","My hunch: %s") % host._tr(names[0],names[1]))
     return "\n".join(notes)
 
 func persist()->bool:
@@ -2891,7 +2888,6 @@ func show_tasks()->void:
 func _letter_history(english:bool,marks:Dictionary={})->String:
     var selected:String=journey.current_id()
     var sections:Dictionary={}
-    var places:Dictionary=preload("res://scripts/rebuild/final_paper_map.gd").DESTINATION_NAMES
     for id:String in journey.state.events:
         if id in State.PERSONAL_LETTERS:continue
         var facts:=_observed_facts(id,english)
@@ -2915,9 +2911,6 @@ func _letter_history(english:bool,marks:Dictionary={})->String:
             if not _recognizes_letter(token,person):continue
             var words:=_referral_words(token,person)
             lines.append("%s\n%s" %[EN_SPEAKERS.get(person,person) if english else person,words[int(english)]])
-        var guess:String=saved.get("hypothesis","")
-        if places.has(guess):
-            lines.append(host._tr("我在地图上圈了%s。","On the map I marked %s.")%str(places[guess][int(english)]))
         if lines.is_empty():continue
         if id=="anonymous":
             var index:=int(token.get_slice(":",1))
