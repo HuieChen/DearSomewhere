@@ -35,10 +35,14 @@ var _wet := 0.0
 var _steam := 0.0
 var _touched := {}
 var _tool: Texture2D
-# The rolled edge of the striped towel runs under the handle.
-const PARK := Vector2(84,215)
-const PARK_ANGLE := 1.408
-const REST_SCALE := TOOL_SCALE*.775
+# Keep a single physical length. The blade lies on the wide fold and the
+# grip points toward the lower left so it stays on the cloth at full size.
+const PARK := Vector2(88,169)
+const PARK_ANGLE := 1.645
+const REST_SCALE := TOOL_SCALE
+const BACK_AT := Vector2(43,16)
+const PAN_ACTIONS_AT := Vector2(43,591)
+const PAN_ACTION_STEP := Vector2(0,67)
 const REST_PITCH := -.36
 const REST_ROLL := 0.0
 const HOVER_HEIGHT := 15.0
@@ -56,12 +60,10 @@ var _grip_cursor := Vector2.ZERO
 var _pick_time := 0.0
 var _pick_height := 0.0
 var _carry_angle := PARK_ANGLE
-var _carry_scale := REST_SCALE
 var _carry_pitch := REST_PITCH
 var _carry_roll := REST_ROLL
 var _return_pitch := REST_PITCH
 var _return_roll := REST_ROLL
-var _return_scale := REST_SCALE
 var _return_from := PARK
 var _return_angle := PARK_ANGLE
 var _return_time := 0.0
@@ -106,7 +108,7 @@ func _ready() -> void:
 	add_child(_top)
 	_top.draw.connect(_paint_surface)
 	back = game._dock_button(self, "Back to counter" if english else "回到台面", leave, 194, 29)
-	back.position = Vector2(43,44)
+	back.position = BACK_AT
 	knob = preload("res://modules/restaurant/ui/stove_knob.gd").new()
 	knob.english = english
 	knob.size = Vector2(114,92)
@@ -142,7 +144,7 @@ func enter() -> void:
 	# whole tool and group the three cooking actions on the wood below it.
 	for i in 3:
 		var action := get_node_or_null(["SeasonFromPan","AddPrep","SwapView"][i]) as Button
-		if action and not is_instance_valid(game.service): action.position = Vector2(43,569+i*67)
+		if action and not is_instance_valid(game.service): action.position = PAN_ACTIONS_AT+PAN_ACTION_STEP*i
 	_leaving = false
 	_tip_for = 0
 	w.set_controls_enabled(false,true)
@@ -182,7 +184,6 @@ func stop_gesture(released := false) -> void:
 		_return_angle = _carry_angle if _lifting else _turner_angle(_last)
 		_return_pitch = _carry_pitch if _lifting else _wrist_pitch
 		_return_roll = _carry_roll if _lifting else _wrist_roll
-		_return_scale = _carry_scale if _lifting else TOOL_SCALE
 		_return_time = RETURN_SECONDS
 		if released and not _lifting:
 			for i in range(1,_unpainted.size()):
@@ -484,13 +485,13 @@ func _update_carry() -> void:
 	var reach := smoothstep(212.0,CENTER.x-RIM+HEAD_HALF.length(),_grip_cursor.x)
 	var t := maxf(lift,reach)
 	var from_hover := _pick_height/HOVER_HEIGHT
-	_carry_angle = lerp_angle(lerpf(PARK_ANGLE-HOVER_YAW*from_hover,1.44,t),_turner_angle(_head_point(_grip_cursor)),reach)
+	# Ease into the raised grip without swinging the blade sideways when
+	# the player lifts by the far end. The wrist turns on the way to the pan.
+	var lifted_angle := PARK_ANGLE-Turner.overhead_handle_offset(-.30,-.12)
+	_carry_angle = lerp_angle(lerpf(PARK_ANGLE-HOVER_YAW*from_hover,lifted_angle,t),_turner_angle(_head_point(_grip_cursor)),reach)
 	_carry_pitch = lerpf(lerpf(REST_PITCH+HOVER_PITCH*from_hover,-.30,t),_wrist_pitch,reach)
 	_carry_roll = lerpf(lerpf(REST_ROLL+HOVER_ROLL*from_hover,-.12,t),_wrist_roll,reach)
-	# Keep the end of the handle anchored and clear the Back button even
-	# when grabbed mid-bounce. Reach full working size only over the pan.
-	_carry_scale = lerpf(REST_SCALE,TOOL_SCALE,reach)
-	var grip := Turner.metal_point(_from_grip,_neck(),_carry_angle,_carry_pitch,_carry_roll,CAMERA_ELEVATION,_carry_scale)
+	var grip := Turner.metal_point(_from_grip,_neck(),_carry_angle,_carry_pitch,_carry_roll,CAMERA_ELEVATION,TOOL_SCALE)
 	_last = _grip_cursor-grip*(1.0-reach)
 
 func _start_direct_drag(p:Vector2) -> void:
@@ -498,11 +499,16 @@ func _start_direct_drag(p:Vector2) -> void:
 	_follow_head(_head_point(_pan_press))
 	_pan_press = Vector2.INF
 
+func cancel_turner() -> bool:
+	if not _last.is_finite() and not _pan_press.is_finite(): return false
+	stop_gesture()
+	return true
+
 func _gui_input(event: InputEvent) -> void:
 	if _leaving: return
 	if event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
-			leave()
+			if not cancel_turner() and not game.prep.cancel(): leave()
 		elif event.button_index == MOUSE_BUTTON_LEFT:
 			# A short drag can have just a press and a release between frames.
 			# Lost focus, right-click and the return button cancel without a sweep.
@@ -725,7 +731,6 @@ func _paint_turner(layer: Node2D, below_food: bool) -> void:
 	var f := smoothstep(0,RETURN_SECONDS,_return_time)
 	var hover := _hover_height/HOVER_HEIGHT if _return_time<=0 else 0.0
 	var angle := lerp_angle(PARK_ANGLE-HOVER_YAW*hover,_return_angle,f)
-	var tool_scale := lerpf(REST_SCALE,_return_scale,f)
 	var on_pan := _turner_on_pan()
 	var arc := sin(PI*f)*smoothstep(16.0,270.0,_return_from.distance_to(PARK))
 	var pitch := lerpf(lerpf(REST_PITCH+HOVER_PITCH*hover,_return_pitch,f),Turner.LIFT_PITCH,arc)
@@ -734,7 +739,6 @@ func _paint_turner(layer: Node2D, below_food: bool) -> void:
 	if _last.is_finite() or _finish_time>0:
 		_painted_head = _last if _last.is_finite() else _finish_point()
 		angle = _carry_angle if _lifting else _turner_angle(_painted_head)
-		tool_scale = _carry_scale if _lifting else TOOL_SCALE
 		pitch = _carry_pitch if _lifting else _wrist_pitch
 		roll = _carry_roll if _lifting else _wrist_roll
 	else:
@@ -744,4 +748,4 @@ func _paint_turner(layer: Node2D, below_food: bool) -> void:
 	var raised := maxf(smoothstep(0.0,.19,_lift_time),maxf(arc,hover*.82))
 	var shadow := Vector2(2,3).lerp(Vector2(7,16),raised)
 	Turner.paint_metal(layer,_tool,Rect2(-HEAD_SIZE*.5,_tool.get_size()),_painted_head,
-		angle,pitch,roll,CAMERA_ELEVATION,tool_scale,shadow,section)
+		angle,pitch,roll,CAMERA_ELEVATION,TOOL_SCALE,shadow,section)
