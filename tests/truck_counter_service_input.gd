@@ -124,6 +124,12 @@ func snap(which:String)->void:
 		verify(roll.b>shelf.b+.2,"white roll visible in the open cupboard")
 		verify(worktop.r-worktop.b>basin.r-basin.b+.08,"steel sink visible beside the board")
 		verify(skillet.r<worktop.r-.28,"dark skillet visible on the stove")
+		# Check exposed wood ahead of each foot and the dial. The overhanging
+		# stove used to occlude both this strip and the bevel below it.
+		for x in [1003,1108,1200,1213]:
+			var timber := im.get_pixelv(Vector2i(Vector2(x,801)*scale_to_frame))
+			verify(timber.r > timber.g+.04 and timber.g > timber.b+.09 and timber.g > .60,
+				"unbroken wood in front of the cooker at "+str(x))
 	if which in ["shelf","fridge"]:
 		# A solid child once covered both storage and the basket while
 		# mouse actions still passed. Inspect the empty cloth and rim.
@@ -459,6 +465,19 @@ func check_counter_painting(game) -> void:
 	verify(utensils != null and cup != null and utensils.is_visible_in_tree() and cup.is_visible_in_tree()
 		and cup.get_index() > utensils.get_index() and cup.material == room.canvas.get_node("TruckWindowPainting").material,
 		"cup front hides parked handles in the same light as the room")
+	var stove := room.table.get_node("ParkedStove") as Sprite2D
+	var pan := room.table.get_node("ParkedSkillet") as Sprite2D
+	var footprint := stove.transform * stove.get_rect()
+	verify(footprint.end.y <= 790 and footprint.end.y > 755 and footprint.position.x > 968,
+		"stove feet rest inside the worktop with clearance from the knife board")
+	verify(is_equal_approx(stove.scale.x,stove.scale.y) and is_equal_approx(pan.scale.x,pan.scale.y),
+		"neither parked painting is stretched")
+	var sole := pan.transform * Vector2(648,715)
+	verify(sole.distance_to(stove.transform * Vector2(235,130)) < 2.0,
+		"skillet foot sits on the centre of the front supports")
+	verify(pan.is_visible_in_tree() and stove.is_visible_in_tree()
+		and pan.get_index() > stove.get_index() and pan.modulate == stove.modulate,
+		"skillet and stove share daylight and the skillet covers the grate")
 	for id in ["toilet_paper","toothpaste","tennis_ball","sock","eraser","confetti","soap_smooth"]:
 		var item = room.buttons[id]
 		verify(item.moving_art.is_visible_in_tree()==bool(game._stock.get(id,true))
