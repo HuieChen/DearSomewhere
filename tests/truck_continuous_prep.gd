@@ -117,12 +117,17 @@ func visit(day:int,place:String,minute:int) -> void:
 	await snap("all-in")
 	key(KEY_ESCAPE)
 	await create_timer(.28).timeout
-	await click(view.get_node("CloseCooking"))
-	await create_timer(.26).timeout
+	# With no tool in hand, Escape already opens the pause sheet. The
+	# corner button would dismiss it and leave EndShift hidden.
+	if not game.modal.visible:
+		await click(view.get_node("CloseCooking"))
+		await create_timer(.26).timeout
+	if not verify(game.modal.visible and game._modal_kind=="pause","one visible pause sheet"): return
 	var close:Button = game.modal_body.find_child("EndShift",true,false)
-	if not verify(is_instance_valid(close),"end shift"): return
+	if not verify(is_instance_valid(close) and close.is_visible_in_tree(),"end shift"): return
 	await click(close,view)
 	await create_timer(.26).timeout
+	if not verify(game._modal_kind=="result","end shift at tally"): return
 	await click(view.get_node("CloseCooking"))
 	await settle()
 	verify(host.view=="world" and not is_instance_valid(host.modal),"return to street")

@@ -142,13 +142,22 @@ func _trip() -> void:
 
 func _draw() -> void:
 	if strength<.012: return
+	var sources := 0
 	for key in _wisps:
+		if sources>=6: break
+		sources += 1
 		var point:Vector2 = _wisps[key].at
 		var density := minf(strength,_wisps[key].amount)
-		for i in 10:
-			var rise := fposmod(_clock*.52+i*.10+float(key%11)*.093,1.0)
-			var drift := Vector2(23*sin(8*rise+key%5)+14*cos(_clock),-225*rise)
-			var radius := 6.0+42.0*rise
-			var alpha := sin(PI*rise)*density*.32
-			draw_circle(point+drift,radius,Color(.16,.13,.11,alpha),true,-1,true)
-			draw_circle(point+drift-Vector2(5,4),radius*.8,Color(.62,.57,.51,alpha*.7),true,-1,true)
+		# Overlap two low-contrast plumes. Wind travels up the column, so
+		# adjacent wisps curl together without marching in lockstep.
+		for layer in 2:
+			var seed := float(key%17)*.73 + layer*2.9
+			for i in 22:
+				var rise := fposmod(_clock*(.43+.047*layer)+(i+seed)/22.0,1.0)
+				var wave := _clock*1.7-rise*7.2+seed
+				var drift := Vector2(sin(wave)*(6.0+18*rise)+12*cos(.86*_clock-rise*4.7)+7*layer,-rise*(189+21*layer))
+				var radius := (6.0+rise*36.0)*(1+.18*sin(wave*1.63))
+				var alpha := sin(PI*rise)*density*.058
+				draw_circle(point+drift,radius*1.4,Color(.21,.18,.15,alpha*.52),true,-1,true)
+				draw_circle(point+drift,radius,Color(.15,.13,.12,alpha),true,-1,true)
+				draw_circle(point+drift-Vector2(radius*.32,3),radius*.68,Color(.55,.53,.51,alpha*.56),true,-1,true)
