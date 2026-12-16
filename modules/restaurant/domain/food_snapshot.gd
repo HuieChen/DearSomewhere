@@ -27,6 +27,10 @@ static func thermal_valid(s: Variant) -> bool:
 		if not a is Array or a.size()!=2: return false
 		for v in a:
 			if not number(v,-100 if key=="faces_c" else 0,1000 if key=="faces_c" else 1): return false
+	if s.has("sear_load"):
+		if not s.sear_load is Array or s.sear_load.size()!=2: return false
+		for load_at_face in s.sear_load:
+			if not number(load_at_face,0,1.4): return false
 	for key in ["cooked","softness","spread","fraction"]:
 		if not number(s.get(key),0,1): return false
 	for key in ["initial_kg","water_kg","evaporated_kg","converted_kg","liquid_kg","phase_exported_kg","absorbed_water_kg","evap_rate","dose","stir_work"]:
