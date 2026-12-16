@@ -320,11 +320,11 @@ func refresh_heat_note() -> void:
 	# Keep the pan's one status line. The hottest unburnt underside takes
 	# priority, even if another piece has already been lost.
 	if risk>=game.Session.Thermal.TURN_NOW:
-		note = "Flip now or it'll burn!" if english else "快翻面，底下要糊了！"
+		note = "Edges browning" if english else "边上开始焦了"
 	elif risk>=game.Session.Thermal.TURN_SOON:
-		note = "Flip up to avoid burning" if english else "用铲往上挑，翻面防焦"
+		note = "Golden underneath" if english else "底下煎黄了"
 	elif scorched:
-		note = ("Burnt. Turn off heat" if english else "煎糊了，先关火") if frying else ("Burnt" if english else "已经煎糊了")
+		note = ("Burnt" if english else "煎糊了") if frying else ("Burnt" if english else "已经煎糊了")
 	var ink: Color = Color("852f1a") if scorched or risk>=game.Session.Thermal.TURN_NOW else UI.INK
 	if heat_note.get_theme_color("font_color")!=ink:
 		heat_note.add_theme_color_override("font_color",ink)

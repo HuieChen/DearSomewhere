@@ -97,7 +97,7 @@ func check_cooking(flip:bool) -> void:
 	var burned := -1
 	var turns := 0
 	var next := 0
-	var prompt := "Flip up to avoid burning" if lang=="en" else "用铲往上挑，翻面防焦"
+	var prompt := "Golden underneath" if lang=="en" else "底下煎黄了"
 	for i in range(1,145):
 		cooker.advance(.25)
 		await process_frame
@@ -109,7 +109,7 @@ func check_cooking(flip:bool) -> void:
 			verify(label.get_line_count()==1 and label.get_rect().end.y<=flow.plate.position.y,"instruction fits")
 			await snap("turn")
 			next=i+4
-		if label.text.begins_with("Flip now") or label.text.begins_with("快翻面"):
+		if label.text.begins_with("Edges browning") or label.text.begins_with("边上开始焦了"):
 			if urgent<0:
 				urgent=i
 				verify(label.get_line_count()==1,"urgent prompt fits")
