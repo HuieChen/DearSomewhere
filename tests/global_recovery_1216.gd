@@ -80,6 +80,13 @@ func test_save()->void:
 		bad.attic.clear()
 		bad.events.somewhere.choices["0"]=null
 		check(not j._valid_save(bad),"day %d null letter"%day)
+	var marks:Dictionary=morning.duplicate(true)
+	marks.task_marks={"3":false}
+	check(not j._valid_save(marks),"corrupt task checks")
+	marks.task_marks={}
+	marks.events.old_quarrel.step=3
+	marks.events.old_quarrel.choices["2"]={"choice":null}
+	check(not j._valid_save(marks),"invalid branch")
 	if j._valid_save(bad):return
 	var valid:=FileAccess.open(j.path+".bak",FileAccess.WRITE)
 	valid.store_string(JSON.stringify(morning))
@@ -87,6 +94,13 @@ func test_save()->void:
 	var file:=FileAccess.open(j.path,FileAccess.WRITE)
 	file.store_string(JSON.stringify(bad))
 	file.close()
+	if j.has_method("archive_before_restart"):
+		check(j.archive_before_restart(),"archive on restart")
+		var intact:=false
+		for name in DirAccess.get_files_at("user://"):
+			if name.begins_with("recovery-test.json.bak.before-new-"):
+				intact=FileAccess.get_sha256("user://"+name)==FileAccess.get_sha256(j.path+".bak")
+		check(intact,"archive includes the readable copy")
 	check(j.load_journey() and j.recovered_backup and j.state.day==1,"fall back to intact save")
 	var original:=FileAccess.get_file_as_string(j.path+".bak")
 	check(j.save() and FileAccess.get_file_as_string(j.path+".bak")==original,"keep known good backup")

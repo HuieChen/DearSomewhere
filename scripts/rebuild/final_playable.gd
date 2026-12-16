@@ -793,11 +793,9 @@ func _start() -> void:
 
 func _fresh() -> void:
 	# A separate campaign save leaves the old exploration/case save untouched.
-	if campaign.journey.has_save():
-		var old_path:String=ProjectSettings.globalize_path(campaign.journey.path)
-		if not FileAccess.file_exists(old_path):old_path+=".bak"
-		var backup_error:=DirAccess.copy_absolute(old_path,old_path+".before-new-"+str(Time.get_unix_time_from_system()))
-		if backup_error!=OK:_show_save_problem(_tr("旧旅程未能备份，暂未开始新旅程。","The previous journey could not be backed up. A new one hasn’t been started."));return
+	if not campaign.journey.archive_before_restart():
+		_show_save_problem(_tr("旧旅程未能备份，暂未开始新旅程。","The previous journey could not be backed up. A new one hasn’t been started."))
+		return
 	core.new_game()
 	corner_practice.clear()
 	if not campaign.journey.new_journey():_show_save_problem(campaign.localized_error(campaign.journey.last_error));return

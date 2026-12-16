@@ -840,6 +840,19 @@ func sleep()->bool:
 
 func has_save()->bool:return FileAccess.file_exists(path) or FileAccess.file_exists(path+".bak")
 
+func archive_before_restart()->bool:
+    # Starting from the cover need not call load_journey first. In that case
+    # the only readable journey may be .bak, which the next two saves rotate.
+    var suffix:=".before-new-"+str(Time.get_unix_time_from_system())
+    for source:String in [path,path+".bak"]:
+        if not FileAccess.file_exists(source):continue
+        var filename:=ProjectSettings.globalize_path(source)
+        var target:=filename+suffix
+        if FileAccess.file_exists(target) or DirAccess.copy_absolute(filename,target)!=OK:return false
+        var digest:=FileAccess.get_sha256(filename)
+        if digest.is_empty() or FileAccess.get_sha256(target)!=digest:return false
+    return true
+
 # JSON decodes even integer page numbers as floats. Validate the active
 # chapter before replacing state so a bad checkpoint can fall back to .bak.
 static func _index(value:Variant)->bool:
@@ -855,18 +868,27 @@ static func _readable_answer(data:Variant)->bool:
     if not data is Dictionary:return false
     for key in ["seen","prepared_pages","trace_marks"]:
         if data.has(key) and not _indices(data[key]):return false
+    if not data.get("actions",[]) is Array:return false
     return true
 
 func _valid_save(parsed:Variant)->bool:
     if not parsed is Dictionary or parsed.get("format")!=FORMAT or parsed.get("version")!=1:return false
     if not _index(parsed.get("day")) or parsed.day<1 or parsed.day>5:return false
     if not _index(parsed.get("room",0)) or not parsed.get("finished",false) is bool:return false
+    if not parsed.get("flight_pending",false) is bool:return false
+    for key in ["task_marks","heard_town_news","briefings","exploration"]:
+        if not parsed.get(key,{}) is Dictionary:return false
+    for marks in parsed.get("task_marks",{}).values():
+        if not marks is Array:return false
     if not parsed.get("events") is Dictionary or not parsed.get("flags") is Dictionary or not parsed.get("evidence") is Dictionary:return false
     for item:Dictionary in catalog.events:
         var progress:Variant=parsed.events.get(item.id)
         if not progress is Dictionary or not progress.get("work") is Dictionary or not progress.get("choices") is Dictionary:return false
         if not _index(progress.get("step")) or progress.step>item.steps.size():return false
         if not progress.get("done") is bool or progress.done!=(int(progress.step)==item.steps.size()):return false
+        if item.id in ["cat_letter","old_quarrel"] and not progress.done and progress.step>2:
+            var decision:Variant=progress.choices.get("2",{})
+            if not decision is Dictionary or not decision.get("choice",parsed.flags.get(item.steps[2].flag,"")) is String:return false
         for choice in progress.choices.values():
             if not _readable_answer(choice):return false
         for checkpoint in progress.work.values():
