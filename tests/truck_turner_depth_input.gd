@@ -9,7 +9,7 @@ const PUSHES := [
 	Vector4(584,276,671,276), Vector4(659,273,554,274),
 ]
 
-func gesture(start:Vector2, end:Vector2, quick:bool) -> void:
+func gesture(start:Vector2, end:Vector2, quick:bool, clear_report:RigidBody2D = null) -> void:
 	var begin := start/.6
 	var finish := end/.6
 	var hover := InputEventMouseMotion.new()
@@ -17,6 +17,12 @@ func gesture(start:Vector2, end:Vector2, quick:bool) -> void:
 	hover.global_position = begin
 	root.push_input(hover,true)
 	await process_frame
+	if clear_report!=null:
+		# One input tick without a previous contact report. Leave shapes,
+		# masks, current transforms and the physics solver untouched.
+		clear_report.contact_monitor=false
+		clear_report.contact_monitor=true
+		verify(clear_report.get_colliding_bodies().is_empty(),"missing contact sample")
 	var down := InputEventMouseButton.new()
 	down.button_index = MOUSE_BUTTON_LEFT
 	down.pressed = true
@@ -37,8 +43,8 @@ func gesture(start:Vector2, end:Vector2, quick:bool) -> void:
 	up.global_position = finish
 	root.push_input(up,true)
 
-# Fifth OS run, two pieces of the same potato. After the second hot
-# push, the lower slice shrinks out of the physics contact list for a tick.
+# Fifth OS run, two pieces of the same potato. The gap variant checks
+# whether a missed contact sample during heating can spoil the next scoop.
 # Keep the original time under heat. Move the aim with the actual slice so
 # that different frame rates and changes to push strength hit the same piece.
 func hot_scoop(view:Control,lower:Dictionary,upper:Dictionary) -> void:
@@ -65,7 +71,8 @@ func hot_scoop(view:Control,lower:Dictionary,upper:Dictionary) -> void:
 	if not verify(clear and game.session.heating,"heated halves are visibly separate"):return
 	await snap("hot-before")
 	var center:Vector2=lower.art.position*.6
-	await gesture(center+Vector2(36,62),center-Vector2(22,58),true)
+	var missing:bool="--contact-gap" in OS.get_cmdline_user_args()
+	await gesture(center+Vector2(36,62),center-Vector2(22,58),true,lower.body if missing else null)
 	var drift:=0.0
 	var height:=0.0
 	for i in 66:
@@ -133,15 +140,20 @@ func check_depth() -> void:
 	if "--hot-scoop" in OS.get_cmdline_user_args():
 		await hot_scoop(view,lower,upper)
 		return
+	var rightmost:float=lower.art.position.x
 	for step:Vector4 in PUSHES:
 		await gesture(Vector2(step.x,step.y),Vector2(step.z,step.w),true)
 		await create_timer(.86).timeout
+		rightmost=maxf(rightmost,lower.art.position.x)
 	var from:Vector2=upper.art.position
 	var target:Vector2=lower.art.position
 	print("DEPTH ",target," ",from," side ",lower.body.position," ",upper.body.position," velocity ",upper.body.linear_velocity," ",upper.pending)
 	verify(lower.body.get_colliding_bodies().has(upper.body),"side view has a stack")
 	verify(Geometry2D.intersect_polygons(lower.surface,upper.surface).is_empty(),"visible pieces separated")
-	verify(target.distance_to(Vector2(1014,441))<37,"right piece came back from rim")
+	# The turner's outward push now slows on the curved rim. Measure
+	# actual outward and return travel, not a previous version's endpoint.
+	print("RIM farthest ",rightmost," returned ",rightmost-target.x)
+	verify(rightmost>1030 and rightmost-target.x>18 and target.x>900 and absf(target.y-441)<37,"right piece came back from rim")
 	var side:int=lower.body.get_meta("thermal").contact_face
 	var work:float=upper.body.get_meta("thermal").stir_work
 	var changes:=0
@@ -186,7 +198,8 @@ func run() -> void:
 	host.campaign.journey.state.intro_seen=true
 	await check_depth()
 	print("GRIP_RESULT ",count," ",issues)
-	host.queue_free()
-	await process_frame
-	await process_frame
-	quit(int(not issues.is_empty()))
+	# Closing the game also retires the running pan and mixer voices.
+	if issues.is_empty():
+		root.propagate_notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+	else:
+		quit(1)
