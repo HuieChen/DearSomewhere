@@ -532,6 +532,11 @@ func _turner_angle(at: Vector2) -> float:
 	# Bring the wrist closer to vertical on the burner-control side.
 	var corner := Vector2(HEAT_LABEL.position.x-GRIP_MARGIN-3.0,size.y-GRIP_MARGIN)
 	var low := lerpf(.79,1.31,smoothstep(778.,1045.,at.x))
+	# Follow the bite with the cook's wrist on the left, too. A fixed
+	# diagonal would end the shorter grip inside the pan on a loaded lift.
+	# Ease away at the near rim where the hand is already close to us.
+	var left := smoothstep(62.0,165.0,CENTER.x-at.x)
+	low += .56*left*(1.0-smoothstep(0.0,178.0,at.y-CENTER.y))
 	return minf(1.52,maxf((corner-at).angle(),maxf(low,(WRIST-at).angle())))
 
 func _working_pitch(contact:Vector2) -> float:
