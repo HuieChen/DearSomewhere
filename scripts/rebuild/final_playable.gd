@@ -663,12 +663,17 @@ func _offer_landing_retry()->void:
 	var paper:=UI.paper_leaf(stage,Rect2(445,314,710,272))
 	paper.name="SaveFailureNotice"
 	paper.z_index=300
-	var message:=UI.label(paper,_tr("信已寄出，通关进度还没保存。","Letter sent. Progress couldn’t be saved."),Rect2(18,32,674,104),25)
+	# Lay out as one line from the start. A wrapped Label added at width 0
+	# can retain a tall minimum size and centre the message below the card.
+	var message:=Label.new()
 	message.name="LandingMessage"
-	message.autowrap_mode=TextServer.AUTOWRAP_OFF
-	message.z_index=1
+	message.text=_tr("信已寄出，通关进度还没保存。","Letter sent. Progress couldn’t be saved.")
+	message.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	message.add_theme_color_override("font_color",UI.INK)
+	message.add_theme_font_size_override("font_size",25)
 	message.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	message.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	UI.place(message,paper,Rect2(18,32,674,104))
 	var retry:=UI.paper_action(paper,_tr("重新保存","Retry save"),Rect2(95,151,240,67),func():
 		if busy:return
 		paper.hide()

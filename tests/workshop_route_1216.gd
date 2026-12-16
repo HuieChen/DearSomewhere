@@ -270,6 +270,7 @@ func run()->void:
         verify(j.state.get("flight_pending",false) and FileAccess.get_sha256(j.path)==sent,"sent letter unchanged")
         await shot("landing-retry")
         var message:=node("LandingMessage") as Label
+        if is_instance_valid(message):print("LANDING_MESSAGE ",message.get_global_rect()," ",message.get_visible_line_count()," ",message.is_visible_in_tree())
         verify(message!=null and message.is_visible_in_tree() and message.get_visible_line_count()==1 and message.get_parent().get_global_rect().encloses(message.get_global_rect()),"landing notice fits the paper")
         if DisplayServer.get_name()!="headless" and is_instance_valid(message):
             var frame:=root.get_texture().get_image()
