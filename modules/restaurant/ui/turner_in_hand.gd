@@ -32,6 +32,16 @@ func _init(yaw:float,pitch:float,roll:float,at:Vector2) -> void:
 	# edge as it rises, so the end cannot swing across the controls.
 	var aim := lerpf(253.0,LIP.x*LENGTH,smoothstep(.40,.91,axes.x.z))
 	focus = Vector2(axes.x.x,axes.x.y)*aim
+	# The near end of a long utensil can balloon halfway through a rotation.
+	# Shift the lens centre along the tool, keeping one projection for the
+	# handle, its neck and the contact geometry, with no scale jump on pickup.
+	if axes.x.z > .001:
+		var cap := (TIP-LIP.x)*LENGTH*(1.0+.115*smoothstep(0.0,1.2,pitch))
+		var near := FOCAL/(FOCAL-height-TIP*LENGTH*axes.x.z)
+		var far := FOCAL/(FOCAL-height-LIP.x*LENGTH*axes.x.z)
+		var span := cos(pitch)*LENGTH*(TIP*near-LIP.x*far) + _blade_offset(LIP.x*LENGTH).length()
+		var shift := (span-cap)/(near-far)
+		focus = Vector2.RIGHT.rotated(yaw)*maxf(aim*cos(pitch),shift)
 
 # Apply the same correction about the neck to the painting, contact
 # polygon and cast shadow. Points on the shaft keep their original pose.

@@ -13,6 +13,7 @@ var phase := "order"
 var front := Control.new()
 var start: Button
 var repeat: Button
+var recipes: Button
 var basket
 var plate: Button
 var heat_note := Label.new()
@@ -21,7 +22,7 @@ var pour_time := 0.0
 var pour_cooldown := 0.0
 var _order_text := ""
 var _arrival := 0.0
-var _water_left := 0.0
+var pours := preload("res://modules/restaurant/ui/pan_pours.gd").new()
 var _spices: Dictionary = {}
 var _pan_poses: Dictionary = {}
 var _dish_home: Vector2
@@ -67,6 +68,13 @@ func _ready() -> void:
 		repeat.add_theme_stylebox_override(state,StyleBoxEmpty.new())
 	repeat.pressed.connect(_order)
 	front.add_child(repeat)
+	# Use the clipped paper already hanging on the right of the service window.
+	# Its lettering and curled edge lift together. The click target stays put.
+	recipes = preload("res://modules/restaurant/ui/recipe_hook.gd").new()
+	recipes.english = english
+	recipes.pressed.connect(game._show_cookbook)
+	front.add_child(recipes)
+	recipes.hide()
 	start = game._dock_button(front,"Start cooking" if english else "开始烹饪",shop,276,34)
 	start.name = "StartCooking"
 	start.size = Vector2(292,66)
@@ -98,9 +106,11 @@ func _install_tools() -> void:
 	back_to_board.accessibility_name = back_to_board.text
 	lens.get_node("SeasonFromPan").position = lens.PAN_ACTIONS_AT
 	lens.get_node("AddPrep").position = lens.PAN_ACTIONS_AT+lens.PAN_ACTION_STEP
-	var water:Button = game._dock_button(lens,"Add water" if english else "加水",water_in,194)
+	var water:Button = game._dock_button(lens,"Hold to fill" if english else "按住加水",Callable(),194)
 	water.name = "AddWater"
 	water.position = lens.PAN_ACTIONS_AT+lens.PAN_ACTION_STEP*2
+	lens.add_child(pours)
+	pours.install(self, water)
 	plate = game._dock_button(lens,"Plate up" if english else "装盘",dish,224,32)
 	plate.name = "PlateMeal"
 	plate.position = Vector2(1214,82)
@@ -137,6 +147,7 @@ func _arrive() -> void:
 	front.show()
 	start.hide()
 	repeat.hide()
+	recipes.hide()
 	game.last_customer = str(game.session.current_customer.id)
 	game.world.set_customer(game.session.current_customer)
 	game.truck_room.refresh_guest()
@@ -151,6 +162,7 @@ func _order() -> void:
 	phase = "order"
 	start.hide()
 	repeat.hide()
+	recipes.hide()
 	var guest:Dictionary = game.session.current_customer
 	guest.preferences_known = true
 	_order_text = str(guest.get("quote",guest.get("today_story","")))
@@ -166,6 +178,7 @@ func resume() -> void:
 		front.show()
 		start.show()
 		repeat.show()
+		recipes.show()
 	elif phase == "feedback":
 		phase = "next"
 		front.show()
@@ -255,9 +268,6 @@ func _unpack(ids:Array) -> void:
 func board() -> void:
 	if game.modal.visible or phase not in ["board","basket","pan"]: return
 	if not game.prep.pending.is_empty() or game.prep._settling>0: return
-	# Add water is one measured dose. Finish it before switching away
-	# from the pan, even when the board is opened mid-stream.
-	if _water_left>0: _add_water(_water_left)
 	_close_rack()
 	if game.session.heating: game._change_heat("off")
 	game.pan_closeup.leave(true)
@@ -269,7 +279,7 @@ func pan() -> void:
 	game.board_closeup.leave()
 	phase = "pan"
 	game.pan_closeup.enter()
-	if _water_left>0 and pour_time>0: game.world.audio.ui_dispense_mode = "pour"
+	pours.refresh()
 	plate.disabled = not _can_plate()
 
 # Use the same per-piece test as the meal review. A hot neighbour
@@ -337,6 +347,7 @@ func served(result:Dictionary) -> void:
 	front.show()
 	start.hide()
 	repeat.hide()
+	recipes.hide()
 	_reply = result
 	if result.has("dish"):
 		# The plate and its actual portions sit on the front sill for the handoff.
@@ -367,7 +378,7 @@ func request_close() -> bool:
 		_open_reply()
 		return true
 	if game.modal.visible:
-		if game._modal_kind=="pause":
+		if game._modal_kind in ["pause","cookbook","recipe_editor","recipe"]:
 			game._close_modal()
 			return true
 		if game._modal_kind in ["counter_order","counter_feedback"]:
@@ -376,6 +387,7 @@ func request_close() -> bool:
 			return true
 		return false
 	if phase=="basket" and is_instance_valid(basket) and basket.cancel_drag(): return true
+	if phase=="pan" and pours.cancel(): return true
 	if phase=="pan" and rack.visible:
 		rack.hide()
 		return true
@@ -384,8 +396,6 @@ func request_close() -> bool:
 		game.board_closeup.stop_gesture()
 		return true
 	if phase=="pan" and game.pan_closeup.cancel_turner(): return true
-	# The modal stops the stream clock. Mute the sound without discarding
-	# the remainder of this order's water or issuing another full dose.
 	if phase=="pan": game.world.audio.ui_dispense_mode = ""
 	game._show_pause()
 	return true
@@ -397,10 +407,8 @@ func _spice_button(item:Dictionary) -> void:
 	button.name = "Season_"+id
 	button.custom_minimum_size = Vector2(90,90)
 	PaperAction.style(button)
-	button.tooltip_text = game.ingredient_label(id)
-	button.accessibility_name = button.tooltip_text
+	button.accessibility_name = game.ingredient_label(id)
 	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	button.pressed.connect(_pour.bind(id))
 	rack.add_child(button)
 	var art := TextureRect.new()
 	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -412,6 +420,7 @@ func _spice_button(item:Dictionary) -> void:
 	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	button.add_child(art)
 	_spices[id] = art
+	pours.attach(button,art,id)
 
 func _bottle(id:String) -> RigidBody2D:
 	var body:RigidBody2D = game._plating_bottle(id)
@@ -432,58 +441,44 @@ func season(for_plate:bool) -> void:
 	if for_plate or phase!="pan" or game.modal.visible: return
 	if game.prep.cancel(): return
 	game.pan_closeup.stop_gesture()
+	pours.cancel()
 	rack.visible = not rack.visible
+	pours.refresh()
 	game.world.audio.play_effect("paper",.42)
 
 func _close_rack() -> void:
+	pours.cancel()
 	rack.hide()
-	_water_left = 0
 	if pour_time>0:
 		game.world.audio.ui_dispense_mode = ""
 		pour_time = 0
 
-func _pour(id:String) -> void:
-	if pour_cooldown>0 or not rack.is_visible_in_tree(): return
+func _pour(id:String, at:Vector2, measured:bool) -> bool:
+	if phase!="pan" or game.modal.visible: return false
 	var w = game.world
 	var bottle := _bottle(id)
-	if not bottle: return
+	if not bottle: return false
 	var item:Dictionary = bottle.get_meta("definition")
 	var dose := minf(float(item.get("dispense_mass",.012))*1000.0,12.0)
+	if measured: dose *= .4
 	var portion:RigidBody2D = w._dispense_seasoning(dose,bottle)
 	if not is_instance_valid(portion):
 		game.pan_closeup.note("加不进去了。","No more room.")
-		return
-	pour_time = .37
-	pour_cooldown = .53
+		return false
+	game.pan_closeup.aim_portion(portion,at)
+	pour_time = .24
+	pour_cooldown = .32
 	w.audio.ui_dispense_id = id
 	w.audio.ui_dispense_mode = w.get_dispense_mode(item)
 	w.audio.ui_pressure = .85
-	var art:TextureRect = _spices[id]
-	var tween := art.create_tween().set_trans(Tween.TRANS_SINE)
-	tween.tween_property(art,"rotation",-.58,.1)
-	tween.tween_property(art,"rotation",0,.20)
-	var label:String = game.ingredient_label(id)
-	game.pan_closeup.note(label,label)
 	game.pan_closeup._splash = .7
-
-func water_in() -> void:
-	if phase!="pan" or _water_left>0 or game.modal.visible or pour_cooldown>0: return
-	_close_rack()
-	var w = game.world
-	_water_left = minf(120.0,w.pan_free_ml())
-	if _water_left<=.01:
-		_water_left = 0
-		game.pan_closeup.note("锅满了。","Pan full.")
-		return
-	w.audio.play_effect("drop_water",.72)
-	w.audio.ui_dispense_id = "water"
-	w.audio.ui_dispense_mode = "pour"
-	w.audio.ui_pressure = .95
-	pour_time = .5
-	pour_cooldown = .55
+	return true
 
 func _process(delta:float) -> void:
-	if game.modal.visible: return
+	if game.modal.visible:
+		pours.cancel()
+		return
+	pours.drain_spill(delta)
 	if phase in ["arrival","next"]:
 		_arrival -= delta
 		if _arrival<=0:
@@ -497,26 +492,8 @@ func _process(delta:float) -> void:
 	if phase!="pan": return
 	var w = game.world
 	w.pan.advance_water(delta)
-	if _water_left>0:
-		_add_water(delta*240)
-		if _water_left<=0:
-			var ml := roundi(w.pan.water_ml)
-			game.pan_closeup.note("水 %d 毫升"%ml,"Water · %d ml"%ml)
+	pours.advance(delta)
 	if pour_time>0:
 		pour_time -= delta
 		if pour_time<=0: w.audio.ui_dispense_mode = ""
-	plate.disabled = not _can_plate()
-	if game.pan_closeup.has_node("PreparedPortions"): rack.hide()
-
-func _add_water(limit:float) -> void:
-	var amount := minf(minf(_water_left,limit),game.world.pan_free_ml())
-	if amount<=0:
-		_water_left = 0
-		return
-	var pot = game.world.pan
-	pot.water_heat = (pot.water_heat*pot.water_ml+22*amount)/(pot.water_ml+amount)
-	pot.water_input_ml += amount
-	pot.water_ml += amount
-	pot.tap_aeration = .6
-	game.pan_closeup._splash = .85
-	_water_left = maxf(0,_water_left-amount)
+	plate.disabled = not _can_plate() or pours.busy()

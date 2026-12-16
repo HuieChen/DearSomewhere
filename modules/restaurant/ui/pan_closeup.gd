@@ -14,7 +14,6 @@ const SCOOP_ROLL := -.04
 # Keep the near grip past the rim even after sliding a slice away.
 const LIFT_PITCH := 1.224
 const LIFT_ROLL := -.43
-const MIN_PICK_PITCH := .32
 # Screen allowance for the end of the grip at its closest to the eye.
 const GRIP_MARGIN := 65.0
 const HEAT_LABEL := Rect2(1220,783,212,49)
@@ -53,6 +52,10 @@ var _contact_face := PackedVector2Array()
 var _time := 0.0
 var _splash := 0.0
 var _wet := 0.0
+var _flood := 0.0
+var _float_pan := Vector2.ZERO
+var _float_tool := Vector2.ZERO
+var _oil_spots:Array[Vector2] = []
 var _steam := 0.0
 # Contact history belongs to a bite, not a mouse packet. A turn can begin
 # on the side of a slice and continue around the corner in the same stroke.
@@ -322,12 +325,32 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_WINDOW_FOCUS_OUT and visible and is_instance_valid(knob):
 		stop_gesture()
 
+func aim_portion(portion:RigidBody2D, target:Vector2) -> void:
+	# The physical simulation owns lateral contact. Depth belongs to the
+	# overhead projection. Never teleport an existing merged portion.
+	var at := (target-CENTER-_float_pan).limit_length(RIM-14.0)
+	if not portion.get_meta("enrolled",false):
+		var x := clampf(at.x/(Pan.ART_SCALE.x*MAGNIFICATION),-73,73)
+		portion.position = game.world.pan.point(Vector2(Pan.CENTER.x+x,534))
+		portion.set_meta("pan_aim",at)
+	for key in pieces:
+		var r:Dictionary = pieces[key]
+		if not is_instance_valid(r.body) or r.body.has_meta("liquid_state") or not r.body.get_meta("enrolled",false): continue
+		if Geometry2D.is_point_in_polygon(target,r.surface):
+			# A pour directly on food leaves a coating on that actual piece.
+			var amount := float(portion.get_meta("volume_ml",0.0))
+			game.world.reactions.coat(portion,r.body,amount*.45)
+			break
+
 func _process(dt: float) -> void:
 	var w = game.world
 	if not w.pan.on_stove() or w.truck_burner.charred or w.material_play.power_out:
 		leave(true)
 		return
 	_time += dt
+	_flood = game.service.pours.flood_ml/game.service.pours.FLOOD_ML if is_instance_valid(game.service) else 0.0
+	_float_pan = Vector2(sin(_time*2.1)*7,cos(_time*2.7)*8-6)*smoothstep(.30,.92,_flood)
+	_float_tool = Vector2(sin(_time*1.9)*28,cos(_time*2.6)*24-15)*smoothstep(.45,.92,_flood)
 	_update_hover(dt)
 	if _lifting:
 		_pick_time += dt
@@ -361,12 +384,13 @@ func _process(dt: float) -> void:
 	_wrist_roll = move_toward(_wrist_roll,lerpf(roll,LIFT_ROLL,lift),dt*10.0)
 	_splash = maxf(0.0,_splash-dt*1.7)
 	var heat: String = game.session.heat_level if game.session.heating else "off"
-	knob.sync_heat(heat,w.reactions.pan_c,not _leaving and w.truck_burner.wet_seconds<=0.0)
+	knob.sync_heat(heat,w.reactions.pan_c,not _leaving and _flood<=0.0 and w.truck_burner.wet_seconds<=0.0)
 	heat_name.text = (["Heat off","Low heat","Medium heat","High heat"] if english else ["炉火已关","小火","中火","大火"])[knob.level_index]
-	if w.truck_burner.wet_seconds>0.0: heat_name.text = "Wet burner" if english else "炉头还没干"
+	if w.truck_burner.wet_seconds>0.0 or _flood>0: heat_name.text = "Wet burner" if english else "炉头还没干"
 	_wet = clampf(w.pan.water_ml/300.0,0,1)
 	_steam = smoothstep(61.0,99.0,w.pan.water_heat)*minf(1.0,_wet*6)
 	var live := {}
+	_oil_spots.clear()
 	var has_food := false
 	for body: RigidBody2D in w._foods.get_children():
 		if body.is_queued_for_deletion() or body.get_meta("plated",false) or body.get_meta("on_board",false): continue
@@ -427,12 +451,18 @@ func _process(dt: float) -> void:
 		record.slide += glide.x
 		record.depth += glide.y
 		if liquid:
-			record.slide = clampf(record.slide,-115.0,115.0)
-			record.depth = clampf(record.depth,-205.0,205.0)
+			record.slide = clampf(record.slide,-RIM,RIM)
+			record.depth = clampf(record.depth,-RIM,RIM)
 		face.rotation = body.rotation-w.pan.angle
 		# A landed drip has a foreshortened side view on the counter.
 		face.scale = (Vector2.ONE if liquid else source.scale)*MAGNIFICATION
 		var at := Vector2(pos.x*Pan.ART_SCALE.x*MAGNIFICATION,(pos.y+8.0)*1.6)
+		if liquid and body.has_meta("pan_aim"):
+			var aim:Vector2 = body.get_meta("pan_aim")
+			record.lane = 0.0
+			record.depth = aim.y-at.y
+			record.slide = aim.x-at.x
+			if body.get_meta("enrolled",false) and pos.y>3.0: body.remove_meta("pan_aim")
 		var basis := Transform2D(face.rotation,face.scale,0.0,Vector2.ZERO)
 		var hull: PackedVector2Array = basis * record.outline
 		if is_inf(record.lane):
@@ -456,7 +486,12 @@ func _process(dt: float) -> void:
 			var remaining:Vector2 = record.pending
 			if remaining.dot(outward)>0.0:
 				record.pending = remaining.slide(outward.normalized())
-		face.position = CENTER + bounded
+		if not liquid and not falling and w.pan.water_ml>=80:
+			var buoyancy := smoothstep(80,860,w.pan.water_ml)
+			var drift := Vector2(sin(_time*1.7+id%21)*15,cos(_time*2.65+id%19)*10)
+			bounded = _inside_rim(bounded+drift*buoyancy,hull)
+		face.position = CENTER + _float_pan + bounded
+		if liquid and not face.visible: _oil_spots.append(face.position)
 		# A launched bite travels above the tool; the resting pieces stay
 		# between the blade under them and the raised shaft.
 		face.z_index = 1 if body.get("turning") == true else 0
@@ -470,6 +505,8 @@ func _process(dt: float) -> void:
 			pieces.erase(id)
 			_loads.erase(id)
 			_last_flip.erase(id)
+	for record:Dictionary in pieces.values():
+		if not record.body.has_meta("liquid_state"): _contact_heat(record,dt)
 	if _top.get_index()!=get_child_count()-1: move_child(_top,-1)
 	var cold_pan: bool = not game.session.heating and w.reactions.pan_c < 80.0
 	var offer_oil: bool = pieces.is_empty() and _wet<=0.0 and cold_pan and game.session.current_customer.get("brief_kind","") not in ["fresh","sweet"]
@@ -477,7 +514,7 @@ func _process(dt: float) -> void:
 	hint.visible = not is_instance_valid(game.prep.rim_egg) and (_tip_for>0 or (not has_food and (not pieces.is_empty() or _wet>0.0 or offer_oil)))
 	if _tip_for>0: pass
 	elif offer_oil:
-		hint.text = "Frying? Add oil first." if english else "煎菜先点「油盐调料」"
+		hint.text = "Drag in some oil" if english else "先拖油瓶，倒点油"
 	elif not has_food and not pieces.is_empty():
 		hint.text = "Tap Add to pan" if english else "点「备菜下锅」"
 	elif pieces.is_empty() and _wet>0.0:
@@ -577,7 +614,7 @@ func _blade_sweep(a: Vector2, b: Vector2) -> PackedVector2Array:
 
 func _rest_pose(height:float) -> Transform2D:
 	# Flat on the cloth. The hover moves the complete object vertically.
-	var pose := Transform2D(PARK_ANGLE,PARK-Vector2(0,height))
+	var pose := Transform2D(PARK_ANGLE,PARK+_float_tool-Vector2(0,height))
 	pose.x *= Hand.FLAT_SIZE.x
 	pose.y *= Hand.FLAT_SIZE.y
 	return pose
@@ -616,8 +653,7 @@ func _update_hover(dt:float) -> void:
 		_hover_height = lerpf(HOVER_HEIGHT,6.0,smoothstep(.105,.265,_hover_at))
 
 func _pick_up(p:Vector2) -> void:
-	# Anchor the exact point on the metal under the cursor. Pitch the handle
-	# first, then guide the head towards the wrist pose as it clears the rim.
+	# Keep the exact hovered silhouette and grip until the hand approaches the pan.
 	_picked_at = p
 	_from_grip = _rest_grip(p,_hover_height)
 	_lifting = true
@@ -629,44 +665,26 @@ func _pick_up(p:Vector2) -> void:
 	game.world.audio.play_effect("knife_lift",.47,.82)
 
 func _update_carry() -> void:
-	var reach := smoothstep(PARK.x+HEAD_HALF.y+18.0,CENTER.x-LIP_RANGE,_grip_cursor.x)
+	# Moving up and down over the cloth never turns the wrist. Blend by
+	# distance from the actual circular opening, including diagonal arrivals.
+	var reach := 1.0-smoothstep(LIP_RANGE,RIM+175.0,_grip_cursor.distance_to(CENTER))
 	var contact := _head_point(_grip_cursor)
-	if reach >= 1.0:
-		# Over the pan, aim with the lip. Don't rebuild a pickup pose on
-		# every input packet or pull the lip back towards the towel.
-		_carry_angle = _turner_angle(contact)
-		_carry_pitch = _working_pitch(contact)
-		_carry_roll = _wrist_roll
-		_last = _aligned_hand(contact,_carry_angle,_carry_pitch,_carry_roll).origin
+	_carry_angle = lerp_angle(PARK_ANGLE,_turner_angle(contact),reach)
+	_carry_pitch = lerpf(REST_PITCH,_working_pitch(contact),reach)
+	_carry_roll = lerpf(REST_ROLL,_wrist_roll,reach)
+	var working := _aligned_hand(contact,_carry_angle,_carry_pitch,_carry_roll)
+	if reach>=1.0:
+		_last = working.origin
 		return
-	var t := maxf(smoothstep(0.0,.125,_pick_time),reach)
-	var resting := PARK_ANGLE
-	var grip_distance := (_from_grip.x-Hand.LIP.x)*Hand.LENGTH
-	# A grip at distance d has its flat reach again at pitch 2 atan(d/f).
-	# Correct once for the distance between the blade centre and its lip.
-	var pivot := 2.0*atan(grip_distance/Hand.FOCAL)
-	var reach_at_grip := grip_distance-Hand.LIP.x*Hand.LENGTH*cos(pivot)
-	var take_angle := maxf(MIN_PICK_PITCH,2.0*atan(reach_at_grip/Hand.FOCAL))
-	var pitch := lerpf(REST_PITCH,take_angle,t)
-	var roll := lerpf(REST_ROLL,-.035,t)
-	_carry_angle = lerp_angle(resting,_turner_angle(contact),reach)
-	_carry_pitch = lerpf(pitch,_working_pitch(contact),reach)
-	_carry_roll = lerpf(roll,_wrist_roll,reach)
-	# Pivot around the lifted blade, not a grip a full handle away. Using
-	# the rotating handle here makes the head travel backwards mid-drag.
-	var grip := Hand.new(resting,pitch,roll,Vector2.ZERO)
+	# Keep pickup 1:1, with only the contact shadow gaining some air.
+	# Ease the blade towards the pointer before its first real contact.
 	var flat := _rest_pose(_pick_height)
-	var start := flat*_from_grip
-	var offset := (start-grip.face(_from_grip)-flat.origin).limit_length(28.0)
-	var picked := flat.origin+offset
-	var raised := picked+(_grip_cursor-start)
-	var margin := back.get_rect().end.y+9.0
-	# Include the near blade corners from the actual perspective view.
+	var raised := flat.origin + (_grip_cursor-flat*_from_grip)
 	for y:float in [-31.5,31.5]:
-		var lip := grip.face(Vector2(-40,y))
-		raised.y = maxf(raised.y,margin-lip.y)
+		var lip := flat.basis_xform(Vector2(-40,y))
+		raised.y = maxf(raised.y,back.get_rect().end.y+9.0-lip.y)
 		raised.x = maxf(raised.x,7.0-lip.x)
-	_last = raised.lerp(_working_pose(contact).origin,reach)
+	_last = raised.lerp(working.origin,reach)
 
 func _start_direct_drag(p:Vector2) -> void:
 	if not _pan_press.is_finite() or p.distance_to(_pan_press)<DRAG_SLOP: return
@@ -699,10 +717,6 @@ func _gui_input(event: InputEvent) -> void:
 		elif event.button_index == MOUSE_BUTTON_LEFT:
 			# A short drag can have just a press and a release between frames.
 			# Lost focus, right-click and the return button cancel without a sweep.
-			if event.pressed and has_node("PreparedPortions"):
-				game.prep.cancel()
-				accept_event()
-				return
 			if _keep_grip and event.pressed:
 				stop_gesture()
 				if event.position.distance_to(CENTER)<RIM:
@@ -759,7 +773,7 @@ func _gui_input(event: InputEvent) -> void:
 				accept_event()
 				return
 			if _last.is_finite() or _pan_press.is_finite(): stop_gesture()
-			_set_hover(_return_time<=0 and not has_node("PreparedPortions") and _tool_hit(event.position))
+			_set_hover(_return_time<=0 and _tool_hit(event.position))
 			return
 		_start_direct_drag(event.position)
 		if not _last.is_finite(): return
@@ -831,6 +845,44 @@ func _load_bite(id:int, edge:Vector2, step:Vector2, center:Vector2) -> bool:
 	if delta.y < -7.0: _scoop_time = .14
 	var elapsed := maxf(.016,_time-float(path[0].t)+get_process_delta_time())
 	return load_path.rise>=42.0 or (-delta.y>=LIFT_RISE and delta.length()>=LIFT_TRAVEL and delta.length()/elapsed>LIFT_SPEED)
+
+func _contact_heat(record:Dictionary, dt:float) -> void:
+	# Adhesion is local to the dry face. Oil under this bite or on its
+	# surface releases it. Lifting and scraping also break the contact.
+	var food:RigidBody2D = record.body
+	var state:Dictionary = food.get_meta("thermal",{})
+	var sticky := float(record.get("stuck",0.0))
+	if state.is_empty() or not food.get_meta("enrolled",false) or food.get("turning")==true:
+		record.stuck = 0.0
+		return
+	var mixture:Dictionary = food.get_meta("surface_sauce",{}).get("composition_ml",{})
+	var oiled := float(mixture.get("oil",0.0))+float(mixture.get("sesame_oil",0.0))+float(mixture.get("butter",0.0))>.08
+	for pool in _oil_spots:
+		if record.bounds.grow(46).has_point(pool):
+			oiled = true
+			break
+	var temperature := float(state.faces_c[int(state.contact_face)])
+	if oiled or game.world.pan.water_ml>=12.0 or temperature<64:
+		record.stuck = move_toward(sticky,0.0,dt*4.0)
+		return
+	var food_id:String = food.get_meta("id","")
+	var adhesive := food_id in ["egg","fish","salmon","potato","cheese","noodles","tomato","tofu","chicken","pork","beef"]
+	var rate := (.43 if adhesive else .21)*smoothstep(64.0,121.0,temperature)
+	record.stuck = minf(1.0,sticky+rate*dt)
+	if sticky<.68 and record.stuck>=.68 and not record.has("felt"):
+		record.felt = true
+		note("有点粘锅，添点油","Sticking. Add oil.")
+
+func _pull_neighbours(bite:Dictionary, travel:Dictionary, push:Vector2) -> void:
+	# Soft surfaces clump where their actual painted footprints touch.
+	# The turner can still separate a pair by pushing between them.
+	if float(bite.get("stuck",0.0))<.18: return
+	for other:Dictionary in pieces.values():
+		var food:RigidBody2D = other.body
+		if not is_instance_valid(food) or travel.has(food.get_instance_id()) or food.get("turning")==true: continue
+		if float(other.get("stuck",0.0))<.18 or not bite.bounds.intersects(other.bounds): continue
+		if Geometry2D.intersect_polygons(bite.surface,other.surface).is_empty(): continue
+		other.pending = (Vector2(other.pending)+push*.44).limit_length(28.0)
 
 func _sweep(a: Vector2,b: Vector2) -> void:
 	var step := b-a
@@ -904,6 +956,10 @@ func _sweep(a: Vector2,b: Vector2) -> void:
 		var moved := minf(float(travel[id]),maxf(0.0,MAX_PUSH_TRAVEL-record.push_travel))
 		record.push_travel += moved
 		var solid := not body.has_meta("liquid_state")
+		if solid and moved>0:
+			var stuck := float(record.get("stuck",0.0))
+			record.stuck = maxf(0.0,stuck-moved/86.0)
+			moved *= 1.0-.68*stuck
 		if body.has_meta("thermal"):
 			if moved>0.0: w.reactions.stir(body,moved/2.55,false,true)
 			if solid and id==rider:
@@ -922,6 +978,7 @@ func _sweep(a: Vector2,b: Vector2) -> void:
 		if body.get("turning")!=true and moved>0.0:
 			var traction := clampf(.86-body.mass*.56,.51,.84)
 			var step_push := direction*Vector2(.62,1.0)*moved*traction
+			if solid: _pull_neighbours(record,travel,step_push)
 			var pending:Vector2 = record.pending
 			if solid and pending.dot(step_push)<0.0:
 				# A new opposite stroke takes up the slack from the previous
@@ -979,11 +1036,56 @@ func _draw_oil() -> void:
 			elif edge.y>.33:
 				draw_line(a,b,Color(tint,.50),1.6,true)
 
+func _draw_burner() -> void:
+	if knob.level_index<=0 or _flood>0: return
+	var power := knob.level_index/3.0
+	for i in 76:
+		var phi := i*TAU/76
+		if absf(sin(phi))<.14 and cos(phi)>0: continue
+		if absf(absf(sin(phi))-.707)<.091: continue
+		var axis := Vector2.from_angle(phi)
+		var base := Vector2(797,436)+axis*Vector2(384,394)
+		var glow := (8+18*power)*(.86+.14*sin(_time*14+phi*16))
+		var tip := base+axis*glow+axis.orthogonal()*sin(_time*9+i)*3
+		draw_line(base,tip,Color(.27,.60,.82,.29),14,true)
+		draw_colored_polygon(PackedVector2Array([base-axis.orthogonal()*6,tip,base+axis.orthogonal()*6]),Color(.19,.58,.93,.92))
+		draw_line(base,base.lerp(tip,.56),Color(.8,.99,1,.88),3,true)
+
+func _draw_flood(frame:Vector2) -> void:
+	# Reuse the painted rim and handle. Lift only the skillet, leaving the
+	# stove and the fixed emergency controls in their original places.
+	var surface := PackedVector2Array()
+	for i in 65:
+		surface.append(Vector2(25*i,900-940*_flood+11*sin(_time*3+i*.47)+5*cos(_time*4+i*.73)))
+	var pool := surface+PackedVector2Array([Vector2(1600,925),Vector2(0,925)])
+	draw_colored_polygon(pool,Color(.19,.59,.73,.54))
+	draw_polyline(surface,Color(.86,.99,1,.85),4,true)
+	for i in 76:
+		var phase := _time*1.54+i*2.4
+		var p := Vector2(fposmod(i*387.0,1600)+sin(phase)*8,fposmod(i*173.0,900)+cos(phase)*7)
+		if p.y < 930-940*_flood: continue
+		draw_line(p,p+Vector2(19+12*sin(phase),1.8),Color(.94,1,1,.26+.21*cos(phase)),2.2,true)
+	var mask := PackedVector2Array()
+	for i in 109:
+		var phi := lerpf(.111,TAU-.111,i/108.0)
+		mask.append(Vector2(797,436)+Vector2.from_angle(phi)*Vector2(383,393))
+	mask.append_array(PackedVector2Array([Vector2(1191,394),Vector2(1491,389),Vector2(1520,395),Vector2(1537,414),Vector2(1539,442),Vector2(1529,468),Vector2(1506,480),Vector2(1191,479)]))
+	var uv := PackedVector2Array()
+	for p in mask: uv.append((p-(size-frame)*.5)/frame)
+	draw_colored_polygon(Transform2D(0,_float_pan)*mask,Color.WHITE,uv,backdrop)
+	for i in 4:
+		var angle := i*1.57+.4
+		var p := Vector2(797,436)+Vector2.from_angle(angle)*391+_float_pan
+		if p.y>=900-940*_flood: draw_arc(p,18+sin(_time*4+i)*5,angle-.95,angle+.95,24,Color(.82,.94,1,.74),4,true)
+
 func _draw() -> void:
 	if not backdrop: return
 	var frame := backdrop.get_size()*maxf(size.x/backdrop.get_width(),size.y/backdrop.get_height())
 	draw_texture_rect(backdrop,Rect2((size-frame)*.5,frame),false)
+	if _flood>0: _draw_flood(frame)
+	else: _draw_burner()
 	if _wet>0.0:
+		draw_set_transform(_float_pan)
 		var broth: Color = game.world.pan.medium.appearance(game.world.pan.water_ml)
 		broth.a = clampf(broth.a*(.62+.26*sqrt(_wet)),.15,.8)
 		var radius := _pool_radius()
@@ -992,6 +1094,7 @@ func _draw() -> void:
 		for i in 4:
 			var start := i*1.57+_time*.26
 			if radius>33: draw_arc(CENTER,radius-12-i*5-sin(_time*3+i)*5,start,start+.58,18,Color(1,1,.9,.09+.21*_splash),3,true)
+		draw_set_transform(Vector2.ZERO)
 	_draw_oil()
 	if game.world.pan.water_ml < 12.0:
 		for record in pieces.values():
@@ -1033,7 +1136,7 @@ func _paint_surface() -> void:
 	if _wet>0:
 		var tint: Color = game.world.pan.medium.appearance(game.world.pan.water_ml)
 		tint.a = .14*sqrt(_wet)
-		_top.draw_circle(CENTER,_pool_radius(),tint,true,-1,true)
+		_top.draw_circle(CENTER+_float_pan,_pool_radius(),tint,true,-1,true)
 	if _wet>0 and _steam>0:
 		for i in int(44*_steam):
 			var phase := fposmod(_time*(.8+i%4*.13)+i*.31,1.0)
@@ -1106,9 +1209,9 @@ func _paint_turner(layer: Node2D, below_food: bool) -> void:
 	var hover := _hover_height/HOVER_HEIGHT if _return_time<=0 else 0.0
 	var angle := lerp_angle(PARK_ANGLE,_return_angle,f)
 	var arc := sin(PI*f)*smoothstep(16.0,270.0,_return_from.distance_to(PARK))
-	var pitch := lerpf(lerpf(REST_PITCH,_return_pitch,f),LIFT_PITCH,arc)
-	var roll := lerpf(lerpf(REST_ROLL,_return_roll,f),PUSH_ROLL,arc)
-	_painted_head = PARK.lerp(_return_from,f)
+	var pitch := lerpf(REST_PITCH,_return_pitch,f)
+	var roll := lerpf(REST_ROLL,_return_roll,f)
+	_painted_head = (PARK+_float_tool).lerp(_return_from,f)
 	if _lifting:
 		_painted_head = _last
 		angle = _carry_angle
@@ -1118,6 +1221,6 @@ func _paint_turner(layer: Node2D, below_food: bool) -> void:
 		_painted_head.y -= arc*45.0+hover*HOVER_HEIGHT
 	var hand := Hand.new(angle,pitch,roll,_painted_head)
 	var above := maxf(hover*24.0,arc*82.0)
-	if _lifting: above = maxf(above,smoothstep(0.0,.125,_pick_time)*56.0)
+	if _lifting: above = lerpf(_pick_height/HOVER_HEIGHT*24.0,39.0,smoothstep(0.0,.105,_pick_time))
 	hand.paint_shadow(layer,_tool,above)
 	hand.paint(layer,_tool,true,true)

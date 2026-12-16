@@ -49,6 +49,17 @@ var _travel_angle := cut_angle(Vector2.LEFT)
 var _tip_for := 0.0
 var _transition: Tween
 var _heat_shown := ""
+var _hover_height := 0.0
+var _hovered := false
+var _locked_axis := false
+var _aim := Vector2.INF
+var _press_at := Vector2.INF
+var _dwell := 0.0
+var _hits := 0
+var _held_batch := ""
+var _last_contact := Vector2.INF
+const HOLD_TIME := .26
+const CUT_SPACING := 48.0
 
 func _ready() -> void:
 	name = "BoardCloseup"
@@ -60,6 +71,7 @@ func _ready() -> void:
 	knife = Art.texture("knife")
 	add_child(_hand)
 	_hand.draw.connect(_paint_knife)
+	mouse_exited.connect(func(): _hovered = false)
 	var back:Button = game._dock_button(self,"Back to counter" if english else "回到台面",leave,194,29)
 	back.name = "BoardBack"
 	back.position = Vector2(43,44)
@@ -101,12 +113,13 @@ func enter() -> void:
 	_transition.tween_property(self,"scale",Vector2.ONE,.18)
 
 func stop_gesture() -> void:
-	_pickup_at = Vector2.INF
-	_stroke = false
-	_origin = Vector2.INF
-	_picked_up = false
-	_grip_mode = false
 	_armed = false
+	_end_stroke()
+	_locked_axis = false
+	_hover_height = 0.0
+	_hovered = false
+	_tip_for = 0.0
+	if is_instance_valid(hint): hint.text = ""
 	_anchor = GRIP
 	_blade = REST
 	_bounce = 0
@@ -133,7 +146,7 @@ func leave() -> void:
 	game._next_step()
 
 func _notification(what:int) -> void:
-	if what == NOTIFICATION_WM_WINDOW_FOCUS_OUT and visible: stop_gesture()
+	if what in [NOTIFICATION_WM_WINDOW_FOCUS_OUT,NOTIFICATION_APPLICATION_FOCUS_OUT] and visible: stop_gesture()
 
 func note(zh:String,en:String) -> void:
 	hint.text = en if english else zh
@@ -230,7 +243,9 @@ func unproject(p:Vector2,body:RigidBody2D=null) -> Vector2:
 
 func _process(dt:float) -> void:
 	if game.modal.visible and _armed: stop_gesture()
-	mouse_default_cursor_shape = Control.CURSOR_CROSS if _armed else (Control.CURSOR_POINTING_HAND if _handle_hit(get_local_mouse_position()) else Control.CURSOR_ARROW)
+	if game.modal.visible: _hovered = false
+	_hover_height = move_toward(_hover_height,1.0 if _hovered and not _armed else 0.0,dt*10)
+	mouse_default_cursor_shape = Control.CURSOR_CROSS if _armed else (Control.CURSOR_POINTING_HAND if _hovered else Control.CURSOR_ARROW)
 	if game.world.truck_burner.charred or game.world.material_play.power_out:
 		leave()
 		return
@@ -285,23 +300,23 @@ func _process(dt:float) -> void:
 	if _hand.get_index()!=get_child_count()-1: move_child(_hand,-1)
 	_tip_for -= dt
 	_bounce = maxf(0,_bounce-dt)
+	if _armed and _stroke and _aim.is_finite(): _hold_cut(dt)
 	var lifted := _armed or _bounce>0
 	_lift = move_toward(_lift,1.0 if lifted else 0.0,dt*7.2)
 	_angle = lerp_angle(_angle,_travel_angle if lifted else -.76,1-exp(-dt*22))
 	if not lifted: _blade = _blade.lerp(REST,1-exp(-dt*25.0))
 	if _tip_for<=0:
-		if faces.is_empty():
+		if _armed:
+			hint.text = "Hold to chop · R to turn · Tap wood to rest" if english else "按住连切 · R 转刀 · 点空处放下"
+		elif faces.is_empty():
 			if is_instance_valid(game.service): hint.text = "Take more from the fridge or cupboard." if english else "可以再去冰箱或柜子拿一些。"
 			else: hint.text = "Choose an ingredient to put on the board." if english else "点「取食材」，挑一样放上案板。"
-		elif has_egg and is_instance_valid(game.service) and not _armed:
-			hint.text = "Tap the egg, then tap the pan rim." if english else "点鸡蛋，再点锅沿磕开。"
+		elif has_egg and is_instance_valid(game.service):
+			hint.text = "Add to pan, then tap the rim to crack the egg." if english else "点「备菜下锅」，再点锅沿磕开鸡蛋。"
+		elif sliced:
+			hint.text = "Ready for the pan. Tap Add to pan." if english else "切好了，可以下锅。"
 		else:
-			if _armed:
-				hint.text = "Press or swipe to cut. Right-click to put the knife down." if english else "按下或划过切开，右键放下刀。"
-			elif sliced:
-				hint.text = "Ready for the pan. Pick up the knife to slice more." if english else "切好了，可以下锅；拿刀可继续切。"
-			else:
-				hint.text = "Pick up the knife by its handle first." if english else "先拿起右侧的刀柄。"
+			hint.text = "Pick up the knife by its handle." if english else "点一下或拖动右边的刀柄。"
 	_hand.queue_redraw()
 	queue_redraw()
 
@@ -326,7 +341,11 @@ func _knife_pose() -> Transform2D:
 	var rock := lerpf(.006,.028,_cut_resistance)*sink
 	var angle := _angle + rock + 2.0*(EDGE_TIP-EDGE_HEEL).angle()
 	var at := _blade + Vector2(0,5*sink)
-	if _bounce > 0 and not _armed:
+	if not _armed:
+		# Lift the grip against its own shadow without leaving its hit area.
+		at += Vector2(-3,-8)*_hover_height
+		angle -= .012*_hover_height
+	if _bounce > 0 and _armed:
 		at += _draw_through * (smoothstep(0.0,1.0,1.0-_bounce/_contact_time)-.5)
 	var pose := Transform2D(angle,Vector2(1,-1)*KNIFE_SCALE,0.0,at)
 	pose.origin -= pose.basis_xform(_anchor)
@@ -335,13 +354,13 @@ func _knife_pose() -> Transform2D:
 func _paint_knife() -> void:
 	if not knife: return
 	var pose := _knife_pose()
-	_hand.draw_set_transform_matrix(pose.translated(Vector2(2,4+3*_lift)))
+	_hand.draw_set_transform_matrix(pose.translated(Vector2(2,4+3*_lift+5*_hover_height)))
 	_hand.draw_texture(knife,Vector2.ZERO,Color(.25,.10,.02,.17))
 	_hand.draw_set_transform_matrix(pose)
 	_hand.draw_texture(knife,Vector2.ZERO)
 	_hand.draw_set_transform(Vector2.ZERO)
 
-func _press_cut(p: Vector2) -> void:
+func _press_cut(p: Vector2, continuous := false) -> void:
 	# A single fast drag can arrive as just down on the handle and up on the fruit.
 	# A tap and a handle drop must both land on visible food.
 	if not _armed or not BOARD_AREA.has_point(p): return
@@ -350,14 +369,11 @@ func _press_cut(p: Vector2) -> void:
 		var body: RigidBody2D = record.body
 		if not game.prep.available(body) or not game.world._board_cut_candidate(body): continue
 		if not Geometry2D.is_point_in_polygon(p,record.outline): continue
-		var definition: Dictionary = body.get_meta("definition")
-		var local: Vector2 = record.art.transform.affine_inverse()*p
-		if body.get_meta("cut",false):
-			local = (local - record.art.art_offset)/Sprites.displayed_scale(definition)
-		if Sprites.alpha_at(Sprites.art_id(definition),local)<.35: continue
+		if not _art_hit(record,p): continue
+		if continuous and not _held_batch.is_empty() and str(body.get_meta("batch_uid",""))!=_held_batch: continue
 		# A tap has no stroke direction. Cross the preceding cut so a second
 		# press separates the pieces instead of sliding one under its neighbour.
-		if not _picked_up and body.get_meta("cut",false):
+		if not _picked_up and not _locked_axis and not continuous and body.get_meta("cut",false):
 			var cross: Vector2 = body.get_meta("cut_axis",Vector2.ZERO)
 			if not cross.is_zero_approx():
 				axis = cross.rotated(body.rotation).normalized()
@@ -396,9 +412,25 @@ func _drop_edge_cut() -> void:
 
 func _try_cut(p: Vector2) -> void:
 	if not _armed or not _origin.is_finite() or not _stroke: return
+	if p.distance_to(_aim)>5.0:
+		_dwell = 0.0
+		_aim = p
 	var delta := p-_origin
 	if delta.length() < 12: return
-	_travel_angle = cut_angle(delta)
+	if _locked_axis:
+		# With the edge turned, feed the knife across the slices rather
+		# than changing the cut direction to match the mouse again.
+		var axis := (EDGE_TIP-EDGE_HEEL).rotated(_travel_angle).normalized()
+		if absf(delta.normalized().dot(axis))<.78:
+			var steps := mini(48,floori(delta.length()/CUT_SPACING))
+			var advance := delta.normalized()*CUT_SPACING
+			for i in steps:
+				_press_cut(_origin)
+				_origin += advance
+			return
+	elif not _grip_mode:
+		_travel_angle = cut_angle(delta)
+	var before := _hits
 	var w = game.world
 	for record in faces.values():
 		var body = record.body
@@ -411,16 +443,19 @@ func _try_cut(p: Vector2) -> void:
 		var last := project(w.to_local(line[1]),body)
 		if (p-last).dot(delta)<0 or (_origin-first).dot(delta)>0 and not Geometry2D.is_point_in_polygon(_origin,record.outline): continue
 		if delta.length()<maxf(16,first.distance_to(last)*.32): continue
-		_split(body,line,delta.normalized())
-		return
+		if _locked_axis:
+			_press_cut((first+last)*.5)
+		else:
+			_travel_angle = cut_angle(delta)
+			_split(body,line,delta.normalized())
+	# Continue from the far end of this sweep. The next sweep can start
+	# without a mouse release. Never replay the distance already travelled.
+	if _hits!=before: _origin = p
 
 func _split(body: RigidBody2D, line: PackedVector2Array, axis: Vector2, press := false) -> void:
 	var midpoint := (line[0]+line[1])*.5
 	var response := Cutting.profile(body.get_meta("definition",{}),body.get_meta("thermal",{}))
 	var parts: Array = game.world.split_food(body,axis.orthogonal(),midpoint,6)
-	_stroke = false
-	_picked_up = false
-	_grip_mode = false
 	if parts.is_empty():
 		note("这里切不开，换个位置或整份下锅。","Try a wider slice, or add it whole.")
 	else:
@@ -437,7 +472,73 @@ func _split(body: RigidBody2D, line: PackedVector2Array, axis: Vector2, press :=
 		_angle = _travel_angle
 		_anchor = EDGE_CENTRE
 		_blade = project(game.world.to_local(midpoint),body)
-		note("切好了。还可以再切，或点「备菜下锅」。","Slice again or tap Add to pan.")
+		_tip_for = 0.0
+		_hits += 1
+		_last_contact = _blade
+		_held_batch = str(body.get_meta("batch_uid",""))
+
+func _hold_cut(dt:float) -> void:
+	# Only a held press over an ingredient advances the edge. No chopping
+	# while lifting the handle, crossing bare wood, or resting off the food.
+	if _pickup_at.is_finite() or not BOARD_AREA.has_point(_aim): return
+	_dwell += dt
+	if _dwell<HOLD_TIME or _bounce>0: return
+	_dwell = 0.0
+	if _hits==0:
+		_press_cut(_aim,true)
+		return
+	if _aim.distance_to(_last_contact)>156.0: return
+	# Move across the same ingredient, following its actual separating
+	# halves. Wide pieces come first. Stop when only small dice remain.
+	var next := Vector2.INF
+	var widest := 0.0
+	var normal := (EDGE_TIP-EDGE_HEEL).rotated(_travel_angle).normalized().orthogonal()
+	for record in faces.values():
+		var body:RigidBody2D = record.body
+		if not game.prep.available(body) or str(body.get_meta("batch_uid",""))!=_held_batch: continue
+		if not game.world._board_cut_candidate(body) or float(body.get_meta("source_fraction",1.0))<.17: continue
+		var center := project(body.position,body)
+		if center.distance_to(_aim)>155.0 or not _art_hit(record,center): continue
+		var lo := INF
+		var hi := -INF
+		for vertex:Vector2 in record.outline:
+			var projection := vertex.dot(normal)
+			lo = minf(lo,projection)
+			hi = maxf(hi,projection)
+		if hi-lo>maxf(50.0,widest):
+			next = center
+			widest = hi-lo
+	if next.is_finite(): _press_cut(next,true)
+
+func _rotate_edge() -> void:
+	_locked_axis = true
+	_travel_angle = cut_angle((EDGE_TIP-EDGE_HEEL).rotated(_travel_angle+PI*.5))
+	_angle = _travel_angle
+	_bounce = 0.0
+	_dwell = 0.0
+	if _stroke:
+		if _grip_mode:
+			# The contact animation may have moved the pivot to the edge.
+			# Keep the actual grip fixed while turning the blade in the hand.
+			var grip := handle_point()
+			_anchor = GRIP
+			_blade = grip
+			_aim = _knife_pose()*EDGE_CENTRE
+		_origin = _aim
+	_hand.queue_redraw()
+
+func _rest_knife() -> void:
+	game.world.audio.play_effect("knife_rest",.6)
+	stop_gesture()
+
+func _input(event:InputEvent) -> void:
+	if not visible or not _armed or game.modal.visible: return
+	if not event is InputEventKey or not event.pressed or event.echo: return
+	if event.alt_pressed or event.ctrl_pressed or event.meta_pressed: return
+	if event.keycode==KEY_R or event.physical_keycode==KEY_R: _rotate_edge()
+	elif event.keycode==KEY_SPACE or event.physical_keycode==KEY_SPACE: _rest_knife()
+	else: return
+	get_viewport().set_input_as_handled()
 
 func handle_point() -> Vector2:
 	return _knife_pose()*GRIP
@@ -462,6 +563,9 @@ func _pick_knife(p:Vector2) -> void:
 	_pickup_at = p
 	var grip := handle_point()
 	_armed = true
+	_hovered = false
+	_hover_height = 0.0
+	_tip_for = 0.0
 	_picked_up = true
 	_grip_mode = true
 	_anchor = GRIP
@@ -472,21 +576,20 @@ func _pick_knife(p:Vector2) -> void:
 	_origin = Vector2.INF
 	_stroke = false
 	game.world.audio.play_effect("knife_lift",.55)
-	note("拿好了。拖动刀刃，或在食材上按下划切。","Knife in hand. Move its edge, or press and swipe on the food.")
+	_hand.queue_redraw()
 
 func _end_stroke() -> void:
 	_pickup_at = Vector2.INF
+	_press_at = Vector2.INF
+	_aim = Vector2.INF
+	_dwell = 0
+	_hits = 0
+	_held_batch = ""
+	_last_contact = Vector2.INF
 	_stroke = false
 	_origin = Vector2.INF
 	_picked_up = false
 	_grip_mode = false
-	# Keep the knife in hand between cuts. Its handle remains at the last grip,
-	# rather than teleporting to the parked knife after every release.
-	if _bounce<=0 and _armed:
-		var grip := handle_point()
-		_anchor = GRIP
-		_blade = grip
-		_grip_offset = grip-get_local_mouse_position()
 
 # Turning the parked knife into the hand can put its blade above nearby
 # food. That rotation must never count as the player lowering the edge.
@@ -497,15 +600,19 @@ func _still_lifting(p:Vector2) -> bool:
 	return false
 
 func _grip_motion(p:Vector2) -> Vector2:
+	_anchor = GRIP
 	_blade = p+_grip_offset
 	return _knife_pose()*EDGE_CENTRE
 
 func _gui_input(event: InputEvent) -> void:
+	if game.modal.visible: return
 	if event is InputEventMouseButton:
+		if event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN] and _armed:
+			if event.pressed: _rotate_edge()
+			accept_event()
+			return
 		if event.button_index==MOUSE_BUTTON_RIGHT and event.pressed:
-			if _armed:
-				game.world.audio.play_effect("knife_rest",.6)
-				stop_gesture()
+			if _armed: _rest_knife()
 			elif is_instance_valid(game.service): game.service.shop()
 			else: leave()
 			accept_event()
@@ -515,88 +622,65 @@ func _gui_input(event: InputEvent) -> void:
 			stop_gesture()
 		elif event.pressed:
 			if game.prep.cancel(): accept_event(); return
+			var p:Vector2 = event.position
 			if is_instance_valid(game.service):
 				for record in faces.values():
-					if not game.world._is_whole_egg(record.body) or not _art_hit(record,event.position): continue
-					if _armed:
-						note("鸡蛋不用切，右键放下刀。","Put the knife down with a right-click.")
-					else:
-						stop_gesture()
-						game.prep._send([record.body])
+					if not game.prep.available(record.body) or not game.world._is_whole_egg(record.body) or not _art_hit(record,p): continue
+					if _armed: _rest_knife()
+					else: game.prep._send([record.body])
 					accept_event()
 					return
+			_press_at = p
 			if not _armed:
-				if _handle_hit(event.position): _pick_knife(event.position)
-				elif BOARD_AREA.has_point(event.position): note("先拿起右侧的刀柄。","Pick up the knife by its handle first.")
-			elif BOARD_AREA.has_point(event.position):
-				var edge:Vector2=_knife_pose()*EDGE_CENTRE
-				# In hand, the handle follows the pointer. A blank start must
-				# not be mistaken for grabbing that same handle a second time.
-				# Use the real edge only when it is ALREADY touching visible food;
-				# otherwise the pointer's complete stroke is the intended cut.
-				if not _food_hit(event.position) and _food_hit(edge):
-					var grip:=handle_point()
-					_grip_mode = true
-					_picked_up = true
-					_anchor = GRIP
-					_blade = grip
-					_grip_offset = grip-event.position
-					_origin = edge
-					_stroke = true
-				else:
-					_picked_up = false
-					_grip_mode = false
-					_anchor = EDGE_CENTRE
-					_stroke = true
-					_origin = event.position
-					_blade = _origin
-			elif _handle_hit(event.position):
-				_grip_mode = true
-				_picked_up = true
-				_grip_offset = handle_point()-event.position
-				_anchor = GRIP
-				_blade = event.position+_grip_offset
+				if _handle_hit(p): _pick_knife(p)
+				elif BOARD_AREA.has_point(p): note("先拿起右侧的刀柄。","Pick up the knife by its handle first.")
+			elif BOARD_AREA.has_point(p):
+				_bounce = 0
+				_picked_up = false
+				_grip_mode = false
+				_anchor = EDGE_CENTRE
+				_stroke = true
+				_origin = p
+				_aim = p
+				_blade = p
+			else: _rest_knife()
 		elif _armed:
 			if _grip_mode:
-				if _still_lifting(event.position):
-					_end_stroke()
-					accept_event()
-					return
-				var edge := _grip_motion(event.position)
-				if _origin.is_finite(): _try_cut(edge)
-				# Dropping the edge onto the food is the second physical cutting path.
-				if _picked_up:
-					_drop_edge_cut()
-					# A wide ingredient may need the existing visible draw-through.
-					# That fallback still requires real food under the edge midpoint.
-					if _picked_up and BOARD_AREA.has_point(edge): _press_cut(edge)
+				if not _still_lifting(event.position):
+					var edge := _grip_motion(event.position)
+					if _origin.is_finite(): _try_cut(edge)
+					if _hits==0: _drop_edge_cut()
+					if _hits==0 and BOARD_AREA.has_point(edge): _press_cut(edge)
+					if _hits==0 and not _food_hit(edge): _press_cut(event.position)
 			elif _origin.is_finite():
 				_try_cut(event.position)
-				if _stroke and event.position.distance_to(_origin)<5: _press_cut(event.position)
+				if _hits==0 and event.position.distance_to(_press_at)<PICKUP_SLOP:
+					if _food_hit(event.position): _press_cut(event.position)
+					else: _rest_knife()
 			_end_stroke()
 		accept_event()
-	elif event is InputEventMouseMotion and _armed:
-		if _bounce>0 and not _stroke and not _grip_mode:
-			accept_event()
+	elif event is InputEventMouseMotion:
+		if not _armed:
+			_hovered = _handle_hit(event.position)
 			return
+		if (_grip_mode or _stroke) and not (event.button_mask & MOUSE_BUTTON_MASK_LEFT):
+			_end_stroke()
 		if _grip_mode:
 			if _still_lifting(event.position):
 				accept_event()
 				return
 			var edge := _grip_motion(event.position)
-			if event.button_mask&MOUSE_BUTTON_MASK_LEFT:
-				if not _origin.is_finite() and BOARD_AREA.has_point(edge):
-					_origin = edge
-					_stroke = true
-				_try_cut(edge)
-		elif event.button_mask&MOUSE_BUTTON_MASK_LEFT and _stroke:
+			if not _origin.is_finite() and BOARD_AREA.has_point(edge):
+				_origin = edge
+				_aim = edge
+				_stroke = true
+			_try_cut(edge)
+		elif _stroke:
 			_blade = event.position
 			_try_cut(_blade)
 		else:
-			if _anchor!=GRIP:
-				var grip := handle_point()
-				_anchor = GRIP
-				_blade = grip
-				_grip_offset = grip-event.position
-			_blade = event.position+_grip_offset
+			# Once the grip is released the tip of the cursor marks the next
+			# cut. A new aim immediately supersedes any residual contact pose.
+			_anchor = EDGE_CENTRE
+			_blade = event.position
 		accept_event()

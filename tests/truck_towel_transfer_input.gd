@@ -98,11 +98,14 @@ func drag_from_towel() -> void:
 	await snap("01-pickup")
 	check(lens._lifting and lens._painted_head.distance_to(lens.PARK)<30,"far grip stays over towel on pickup")
 	var raised = lens._carry_pose()
-	check(raised.end_height()>310.0,"grip stands off the towel before dragging")
+	check(is_zero_approx(raised.end_height()) and is_equal_approx(lens._carry_angle,lens.PARK_ANGLE),"waiting at pickup preserves the resting pitch and yaw")
+	var flat_length:float = lens.Hand.FLAT_SIZE.x*(lens.Hand.TIP-lens.Hand.LIP.x)
+	check(absf(raised.face(lens.Hand.LIP).distance_to(raised.face(Vector2(lens.Hand.TIP,0)))-flat_length)<.01,"no magnification at pickup")
 	check(raised.face(lens._from_grip).distance_to(first)<3.0,"hovered grip remains in hand")
 	samples["pickup_error"] = raised.face(lens._from_grip).distance_to(first)
 	var prev:Vector2 = lens._painted_head
 	var backwards := 0.0
+	var longest := 0.0
 	var prev_min := 9999.0
 	var trace:Array = []
 	var approach := Vector2(center.x-lens.LIP_RANGE-2.0,center.y)
@@ -112,10 +115,14 @@ func drag_from_towel() -> void:
 		await process_frame
 		if i in [7,13,17,24]: await snap("02-transfer-%02d"%i)
 		var head:Vector2 = lens._last
+		var model=lens._carry_pose()
+		longest=maxf(longest,model.face(lens.Hand.LIP).distance_to(model.face(Vector2(lens.Hand.TIP,0))))
 		trace.append([cursor.x,cursor.y,head.x,head.y,lens._carry_angle])
 		backwards = maxf(backwards,prev.x-head.x)
 		prev_min = minf(prev_min,head.y)
 		prev = head
+	samples["max_reach_ratio"]=longest/flat_length
+	check(longest/flat_length<1.116,"no perspective spike during transfer")
 	check(lens._lifting and work()==dry,"no invisible stir over rim")
 	check(backwards<1.0 and prev_min>60.0,"forward movement does not hook back or leave frame")
 	var inside := approach+Vector2(6,0)

@@ -470,13 +470,15 @@ func board_meal(view:Control,day:int) -> void:
 	var uid:String=food.get_meta("batch_uid")
 	var n:=1
 	if day!=3:
+		await click_at(board.handle_point(),view)
+		if not verify(board._armed,"take the knife by its handle"): return
 		await swipe(view,[c+Vector2(0,-180),c+Vector2(0,-30),c])
 		await create_timer(.22).timeout
 		verify(board.faces.size()==1,"a short stroke does not cut")
 		food_mix.clear_buffer()
 		if day==4: await swipe(view,[c+Vector2(0,-191),c+Vector2(0,191)])
 		elif day==2:
-			await swipe(view,[board.REST,c+Vector2(0,-191),c,c+Vector2(0,191)])
+			await click_at(c,view)
 		else: await swipe(view,[c+Vector2(0,-191),c+Vector2(0,-76),c,c+Vector2(0,191)])
 		n=2
 		await create_timer(.52).timeout
@@ -493,12 +495,11 @@ func board_meal(view:Control,day:int) -> void:
 	if day==5:
 		if not await board_item(view,"tomato"):return
 		verify(game.prep.batches().size()==2,"two prepared batches")
-		await click(board.get_node("AddPrep"),view)
+		await click(board.get_node("SwapView"),view)
 		await create_timer(.24).timeout
-		await snap("choose")
-		key(KEY_ESCAPE)
+		await click(pan.get_node("SwapView"),view)
 		await create_timer(.24).timeout
-		verify(board.visible and game.prep.batches().size()==2,"cancel leaves both batches")
+		verify(board.visible and game.prep.batches().size()==2,"previewing the pan leaves both batches untouched")
 	if day%2==1:
 		await click(board.get_node("SwapView"),view)
 		await create_timer(.24).timeout
@@ -507,9 +508,7 @@ func board_meal(view:Control,day:int) -> void:
 		await click(pan.get_node("AddPrep"),view)
 		if day==5:
 			await create_timer(.2).timeout
-			var choice:Button=pan.find_child("Send_"+id,true,false)
-			if not verify(is_instance_valid(choice),"pan offers chosen batch"):return
-			await click(choice,view)
+			verify(not pan.has_node("PreparedPortions") and not game.prep.pending.is_empty(),"one transfer for both batches")
 	else:
 		food_mix.clear_buffer()
 		await click(board.get_node("AddPrep"),view)
@@ -522,19 +521,17 @@ func board_meal(view:Control,day:int) -> void:
 	if not verify(pan.visible and not game.prep.batches().has(uid),"all selected food leaves board"):
 		await snap("miss")
 		return
-	if day==5: verify(game.prep.batches().size()==1,"unchosen food stays")
+	if day==5: verify(game.prep.batches().is_empty(),"both portions left the board")
 	await snap("added")
 	verify(not pan.hint.visible and pan.hint.text.is_empty(),"no stirring prompt or empty paper")
 	for part in batch:
 		verify(is_instance_valid(part) and part.get_meta("enrolled",false) and w.pan.contains_food(part),"same body in pan "+id)
 		verify(game.session.dish.filter(func(d):return d.get("physics_id")==part.get_instance_id()).size()==1,"no duplicate registration")
 	print("PREP ",id," parts=",n," landing=",w.audio.last_landing)
-	verify(w.audio.last_landing.begins_with(id+":"),"actual landing sound "+id)
+	verify(w.audio.last_landing.begins_with(id+":") or (day==5 and w.audio.last_landing.begins_with("tomato:")),"actual landing sound "+id)
 	if day==1:await oil_heat(view)
 	if day==5:
-		await click(pan.get_node("AddPrep"),view)
-		await create_timer(.92).timeout
-		verify(game.prep.batches().is_empty() and game.session.dish.any(func(d):return d.id=="tomato"),"add the remaining whole food")
+		verify(game.prep.pending.is_empty() and game.session.dish.filter(func(d):return d.id=="tomato").size()==1,"whole tomato added exactly once")
 	if not verify(pan.pieces.has(batch[0].get_instance_id()),"food is visible before stirring"): return
 	var target:Vector2=pan.pieces[batch[0].get_instance_id()].art.position
 	var work:=float(batch[0].get_meta("thermal",{}).get("stir_work",0.0))

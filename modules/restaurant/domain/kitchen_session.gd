@@ -581,6 +581,8 @@ func _evaluate(snapshot: Dictionary, customer: Dictionary) -> Dictionary:
 		const GuestRequests = preload("res://modules/restaurant/domain/guest_requests.gd")
 		if GuestRequests.review(snapshot, customer, _catalog, review):
 			final_score = mini(final_score + 8, 100)
+		elif review.reason in ["overdone","unexpected"]:
+			final_score = maxi(final_score-8,0)
 	review["score"] = final_score
 	var mood_before: = int(customer.get("mood_before", 50))
 	var requested_mood_delta: = clampi(roundi((final_score - 50) * 0.42), -24, 24)

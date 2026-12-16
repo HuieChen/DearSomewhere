@@ -639,8 +639,20 @@ func visit(day:int,place:String,minute:int)->void:
 		await board_swipe(view,[above,below])
 		await create_timer(.12).timeout
 		verify(board.faces.size()==bare_count and not board._armed and w.audio.last_cut_profile==bare_sound,"empty hands never slice or invent a knife")
+		turner_pointer(view,board.handle_point(),"hover")
+		await create_timer(.12).timeout
+		verify(board._hover_height>0.0 and board.handle_point().y<board.REST.y,"grip lifts a little on hover")
 		await click_at(board.handle_point(),view)
 		verify(board._armed,"take actual knife handle before cutting")
+		if day==1:
+			key(KEY_SPACE)
+			await process_frame
+			verify(not board._armed and board.visible and not game.modal.visible,"space rests the knife on the board")
+			await click_at(board.handle_point(),view)
+		if day==2:
+			await click_at(Vector2(318,138),view)
+			verify(not board._armed and board.visible and not game.modal.visible,"tap bare wood to put down")
+			await click_at(board.handle_point(),view)
 		await board_swipe(view,[c+Vector2(0,-180),c+Vector2(0,-30),c])
 		await create_timer(.22).timeout
 		verify(board.faces.size()==(2 if day==5 else 1),"a short stroke does not cut")
@@ -675,9 +687,7 @@ func visit(day:int,place:String,minute:int)->void:
 		verify(dew>first,"cut tomato weeps while waiting")
 	await click(board.get_node("AddPrep"),view)
 	if day==5:
-		var choice:Button=board.find_child("Send_"+id,true,false)
-		if not verify(is_instance_valid(choice),"select real batch"):return
-		await click(choice,view)
+		verify(not board.has_node("PreparedPortions") and flow.phase=="pan","one click transfers both ingredients")
 	if not await wait_stage(flow,"pan"):return
 	await create_timer(1.25).timeout
 	await snap("pan")
@@ -687,36 +697,51 @@ func visit(day:int,place:String,minute:int)->void:
 		verify(is_instance_valid(part) and part.get_meta("enrolled",false) and w.pan.contains_food(part),"same body in pan "+id)
 		verify(game.session.dish.filter(func(d):return d.get("physics_id")==part.get_instance_id()).size()==1,"unique registration")
 	if day==5:
-		await click(pan.get_node("AddPrep"),view)
-		await create_timer(.92).timeout
-		verify(game.prep.batches().is_empty() and game.session.dish.any(func(d):return d.id=="tomato"),"remaining whole food")
+		verify(game.prep.pending.is_empty() and game.prep.batches().is_empty() and game.session.dish.filter(func(d):return d.id=="tomato").size()==1,"one action also transfers the whole tomato once")
 	if day==3:
-		await click(pan.get_node("AddWater"),view)
-		await create_timer(.14).timeout
+		var inlet:Control=pan.get_node("AddWater")
+		var inlet_point:Vector2=inlet.get_global_transform_with_canvas()*(inlet.size*.5)
+		var outlet:Control=pan.get_node("DrainWater")
+		var outlet_point:Vector2=outlet.get_global_transform_with_canvas()*(outlet.size*.5)
+		if "--flood" in OS.get_cmdline_user_args():
+			turner_pointer(view,inlet_point,"down")
+			await create_timer(6.65).timeout
+			verify(flow.pours.flood_ml>1200 and pan._float_tool.length()>1 and not pan.knob.enabled,"spill reaches kitchen and lifts tools, wet burner locked")
+			await snap("kitchen-flood")
+			turner_pointer(view,inlet_point,"up")
+			turner_pointer(view,outlet_point,"down")
+			await create_timer(3.12).timeout
+			turner_pointer(view,outlet_point,"up")
+			await create_timer(.15).timeout
+			verify(w.pan.water_ml<.01 and flow.pours.flood_ml<=.001 and pan.knob.enabled,"drain restores dry kitchen and leaves portions")
+			await snap("kitchen-drained")
+			if flow.rack.visible: await click(pan.get_node("SeasonFromPan"),view)
+		turner_pointer(view,inlet_point,"down")
+		await create_timer(.26).timeout
+		turner_pointer(view,inlet_point,"up")
 		var partial:float = w.pan.water_ml
-		verify(partial>0 and partial<120,"interrupted one measured pour")
+		await create_timer(.2).timeout
+		verify(partial>100 and is_equal_approx(w.pan.water_ml,partial) and w.audio.ui_dispense_mode.is_empty(),"hold adds water and release stops it")
 		key(KEY_ESCAPE)
 		await create_timer(.6).timeout
 		verify(game._modal_kind=="pause" and w.pan.water_ml==partial and w.audio.ui_dispense_mode.is_empty(),"pause freezes pour and silences stream")
 		key(KEY_ESCAPE)
 		await process_frame
-		verify(pan.visible and not game.modal.visible and w.audio.ui_dispense_mode=="pour","resume a single unfinished pour")
-		await create_timer(.74).timeout
-		print("WATER_RESUME ",tag," paused=",partial," final=",w.pan.water_ml," input=",w.pan.water_input_ml)
-		verify(absf(w.pan.water_ml-120)<.1 and absf(w.pan.water_input_ml-120)<.1,"measured water")
-		verify(w.audio.ui_dispense_mode.is_empty() and flow.pour_cooldown<=0,"water stops after one dose")
+		verify(pan.visible and not game.modal.visible and w.audio.ui_dispense_mode.is_empty() and is_equal_approx(w.pan.water_ml,partial),"resume never reopens a released water control")
 		await snap("water-resumed")
 		if "--bowl-retry" in OS.get_cmdline_user_args():
 			await click(pan.get_node("AddWater"),view)
 			await click(pan.get_node("AddWater"),view)
+			var after_taps:float=w.pan.water_ml
+			var delivered:float=w.pan.water_input_ml
 			await click(pan.get_node("SwapView"),view)
 			if not await wait_stage(flow,"board"):return
 			await create_timer(.6).timeout
-			verify(absf(w.pan.water_ml-240)<.1 and flow._water_left==0 and w.audio.ui_dispense_mode.is_empty(),"fast repeat plus board switch completes exactly one more dose")
+			verify(after_taps>partial and is_equal_approx(w.pan.water_ml,after_taps) and not flow.pours.busy() and w.audio.ui_dispense_mode.is_empty(),"fast taps leave no running stream on board")
 			await click(board.get_node("SwapView"),view)
 			if not await wait_stage(flow,"pan"):return
 			await create_timer(.25).timeout
-			verify(absf(w.pan.water_input_ml-240)<.1 and flow.pour_cooldown<=0,"returning to pan does not repeat water or revive cooldown")
+			verify(is_equal_approx(w.pan.water_input_ml,delivered) and flow.pour_cooldown<=0,"returning to pan does not repeat water or revive cooldown")
 	else:
 		await click(pan.get_node("SeasonFromPan"),view)
 		await snap("season")
@@ -726,7 +751,17 @@ func visit(day:int,place:String,minute:int)->void:
 		for jar_id in ["cumin","curry"]:
 			var jar: TextureRect = flow._spices[jar_id]
 			verify(jar.size.x>=80 and jar.size.y>=80 and jar.stretch_mode==TextureRect.STRETCH_KEEP_ASPECT_CENTERED,"readable "+jar_id)
-		await click(flow.rack.get_node("Season_oil"),view)
+		if day==2:
+			var oil:Control=flow.rack.get_node("Season_oil")
+			var start_oil:Vector2=oil.get_global_transform_with_canvas()*(oil.size*.5)
+			var aim:Vector2=pan.CENTER+Vector2(121,-145)
+			await swipe(view,[start_oil,Vector2(1180,260),Vector2(1140,208)])
+			verify(not game.session.dish.any(func(d):return d.id=="oil") and not flow.pours.busy(),"release on the worktop cancels the pour")
+			await swipe(view,[start_oil,Vector2(1120,260),aim,aim],"seasoning-drag")
+			await create_timer(.23).timeout
+			verify(pan._oil_spots.any(func(p):return p.distance_to(aim)<50),"oil lands at the aimed point")
+		else:
+			await click(flow.rack.get_node("Season_oil"),view)
 		await create_timer(.8).timeout
 		verify(game.session.dish.any(func(d):return d.id=="oil"),"oil actually lands")
 		if day==2 and "--press-board" in OS.get_cmdline_user_args():
