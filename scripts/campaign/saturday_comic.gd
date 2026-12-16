@@ -164,7 +164,9 @@ static func _serving_window(page: Control, street: Texture2D, art: Dictionary, c
     _place(third, "Shelf", shelf, Vector2(76, 73), 102).self_modulate = Color("e4c8aa")
     _place(third, "Ketchup", art[KETCHUP], Vector2(103, 183), 45).self_modulate = Color("efdabc")
 
-    var opening := UI.place(Control.new(), third, Rect2(80, 76, 590, 355))
+    # Leave the fingers on the spoon visible, then clip the apron behind the ledge.
+    var sill_y := 434.0
+    var opening := UI.place(Control.new(), third, Rect2(80, 76, 590, sill_y - 76 + 6))
     opening.name = "Hatch"
     opening.clip_contents = true
     opening.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -176,16 +178,16 @@ static func _serving_window(page: Control, street: Texture2D, art: Dictionary, c
     question.add_theme_constant_override("outline_size", 9)
     question.rotation = .16
     # The near side frames the chef. The empty carton rests on the outer ledge.
-    var post := _cut(room, Rect2(463, 292, 110, 464))
+    var post := _cut(room, Rect2(463, 292, 110, 488))
     _place(third, "LeftPost", post, Vector2(0, 72), 82).self_modulate = Color("ffd994")
     var right := _place(third, "RightPost", post, Vector2(668, 72), 82)
     right.flip_h = true
     right.self_modulate = Color("ffd994")
     _place(third, "Awning", _cut(street, Rect2(525, 278, 290, 32)), Vector2.ZERO, PANEL.x)
     var sill := _cut(art[COUNTER], Rect2(415, 39, 1800, 152))
-    _place(third, "ServingSill", sill, Vector2(38, 410), 674).self_modulate = Color("ffe2ae")
-    _shadow(third, Vector2(545, 439), 84)
-    var empty := _place(third, "Carton", carton, Vector2(481, 313), 129)
+    _place(third, "ServingSill", sill, Vector2(38, sill_y), 674).self_modulate = Color("ffe2ae")
+    _shadow(third, Vector2(545, sill_y + 29), 84)
+    var empty := _place(third, "Carton", carton, Vector2(481, sill_y - 97), 129)
     empty.pivot_offset = empty.size * .5
     empty.rotation = -1.45
 
