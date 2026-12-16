@@ -84,6 +84,7 @@ var _hover_start := 0.0
 var _pan_press := Vector2.INF
 var _from_grip := Vector2.ZERO
 var _grip_cursor := Vector2.ZERO
+var _released_at := Vector2.INF
 var _pick_time := 0.0
 var _pick_height := 0.0
 var _carry_angle := PARK_ANGLE
@@ -231,6 +232,7 @@ func _finish_point() -> Vector2:
 	return _return_from
 
 func stop_gesture(released := false) -> void:
+	_released_at = Vector2.INF
 	_pan_press = Vector2.INF
 	_set_hover(false)
 	_hover_carry = false
@@ -544,7 +546,10 @@ func _lift_amount() -> float:
 	return smoothstep(0.0,.13,_lift_time)*smoothstep(0.0,.095,LIFT_DWELL-_lift_time)
 
 func _working_pose(contact: Vector2) -> Hand:
-	var model := Hand.new(_turner_angle(contact),_working_pitch(contact),_wrist_roll,Vector2.ZERO)
+	return _aligned_hand(contact, _turner_angle(contact), _working_pitch(contact), _wrist_roll)
+
+func _aligned_hand(contact:Vector2, angle:float, pitch:float, roll:float) -> Hand:
+	var model := Hand.new(angle,pitch,roll,Vector2.ZERO)
 	model.origin = contact-model.face(BLADE_LIP)-Vector2(0,22.0*_lift_amount())
 	return model
 
@@ -624,9 +629,21 @@ func _pick_up(p:Vector2) -> void:
 	game.world.audio.play_effect("knife_lift",.47,.82)
 
 func _update_carry() -> void:
-	var lift := smoothstep(0.0,.125,_pick_time)
 	var reach := smoothstep(PARK.x+HEAD_HALF.y+18.0,CENTER.x-LIP_RANGE,_grip_cursor.x)
-	var t := maxf(lift,reach)
+	var contact := _head_point(_grip_cursor)
+	var overhang := Vector2.ZERO
+	if _hover_carry:
+		var clearance := maxf(0.0,_grip_cursor.distance_to(CENTER)-RIM)
+		overhang = (_grip_cursor-contact).limit_length(minf(clearance,HEAD_HALF.y))
+	if reach >= 1.0:
+		# Over the pan, aim with the lip. Don't rebuild a pickup pose on
+		# every input packet or pull the lip back towards the towel.
+		_carry_angle = _turner_angle(contact)
+		_carry_pitch = _working_pitch(contact)
+		_carry_roll = _wrist_roll
+		_last = _aligned_hand(contact,_carry_angle,_carry_pitch,_carry_roll).origin+overhang
+		return
+	var t := maxf(smoothstep(0.0,.125,_pick_time),reach)
 	var resting := PARK_ANGLE
 	var grip_distance := (_from_grip.x-Hand.LIP.x)*Hand.LENGTH
 	# A grip at distance d has its flat reach again at pitch 2 atan(d/f).
@@ -636,7 +653,6 @@ func _update_carry() -> void:
 	var take_angle := maxf(MIN_PICK_PITCH,2.0*atan(reach_at_grip/Hand.FOCAL))
 	var pitch := lerpf(REST_PITCH,take_angle,t)
 	var roll := lerpf(REST_ROLL,-.035,t)
-	var contact := _head_point(_grip_cursor)
 	_carry_angle = lerp_angle(resting,_turner_angle(contact),reach)
 	_carry_pitch = lerpf(pitch,_working_pitch(contact),reach)
 	_carry_roll = lerpf(roll,_wrist_roll,reach)
@@ -654,7 +670,7 @@ func _update_carry() -> void:
 		var lip := grip.face(Vector2(-40,y))
 		raised.y = maxf(raised.y,margin-lip.y)
 		raised.x = maxf(raised.x,7.0-lip.x)
-	_last = raised.lerp(_working_pose(contact).origin,reach)
+	_last = raised.lerp(_working_pose(contact).origin+overhang,reach)
 
 func _start_direct_drag(p:Vector2) -> void:
 	if not _pan_press.is_finite() or p.distance_to(_pan_press)<DRAG_SLOP: return
@@ -662,6 +678,12 @@ func _start_direct_drag(p:Vector2) -> void:
 	_pan_press = Vector2.INF
 
 func _resume_grip() -> void:
+	# A new aim supersedes the visible tail of the old stroke. The physical
+	# push has already happened, so never replay it while lifting clear.
+	_finish_time = 0.0
+	_dwell = 0.0
+	_unpainted.clear()
+	_released_at = Vector2.INF
 	_hover_carry = true
 	_lifting = true
 	_return_time = 0.0
@@ -706,11 +728,14 @@ func _gui_input(event: InputEvent) -> void:
 				if _lifting: _lower_turner(event.position)
 				if not _lifting:
 					_follow_head(_head_point(event.position))
-			var resume:bool = _keep_grip and not event.pressed and not event.canceled and event.position.distance_to(CENTER)<RIM
+			# Forgive an overshoot of half a blade at the rim. Deliberately
+			# releasing on the cloth or cancelling still puts the tool away.
+			var resume:bool = _keep_grip and not event.pressed and not event.canceled and event.position.distance_to(CENTER)<RIM+HEAD_HALF.x*.5
 			stop_gesture(not event.pressed and not event.canceled)
 			if resume:
 				_keep_grip = true
 				_grip_cursor = event.position
+				_released_at = event.position
 			if event.pressed and _tool_hit(event.position):
 				_pick_up(event.position)
 			elif event.pressed and event.position.distance_to(CENTER)<RIM:
@@ -723,7 +748,10 @@ func _gui_input(event: InputEvent) -> void:
 		if not event.button_mask & MOUSE_BUTTON_MASK_LEFT:
 			if _hover_carry or (_keep_grip and _dwell>0):
 				_grip_cursor = event.position
-				if _hover_carry: _update_carry()
+				if _hover_carry:
+					_update_carry()
+				elif _released_at.distance_to(_grip_cursor) >= DRAG_SLOP:
+					_resume_grip()
 				accept_event()
 				return
 			if _last.is_finite() or _pan_press.is_finite(): stop_gesture()
@@ -750,6 +778,9 @@ func _lower_turner(cursor:Vector2) -> void:
 	# follows the pointer, so the previous pointer defines rim entry.
 	var entry := Geometry2D.segment_intersects_circle(_grip_cursor,cursor,CENTER,LIP_RANGE)
 	_lifting = false
+	# Reaching the cooking surface from the towel is a pickup too. A quick
+	# stroke started directly in the pan remains a one-shot shortcut.
+	_keep_grip = true
 	_follow_head(_grip_cursor.lerp(cursor,entry) if entry>=0.0 else _head_point(cursor),true)
 
 # Hold the last short stretch of *real* contact. A curve can start by
