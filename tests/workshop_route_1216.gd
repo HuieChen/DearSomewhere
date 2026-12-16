@@ -36,9 +36,10 @@ func run()->void:
         verify(host.modal.context=="personal_compose" and is_instance_valid(d.folio),"personal day "+str(day+1))
         if day==0:
             await shot("personal")
+            await check_quill(d)
             await press("move")
             await tap(Vector2(1024,543))
-            verify(d.front.tool=="type" and d.editor.has_focus(),"dip pen focuses writing")
+            verify(d.front.tool=="type" and d.editor.has_focus(),"quill focuses writing")
             await tap(Vector2(1325,466))
             verify(is_instance_valid(d.modal) and is_instance_valid(node("Postage0")),"envelope opens postage")
             await key(KEY_ESCAPE)
@@ -332,6 +333,91 @@ func drag(a:Vector2,b:Vector2)->void:
         Input.parse_input_event(e)
         await process_frame
     await settle(.22)
+
+func rapid_click(at:Vector2)->void:
+    var p:=root.get_final_transform()*(at*1600/1440)
+    var move:=InputEventMouseMotion.new()
+    move.position=p;move.global_position=p
+    Input.parse_input_event(move)
+    for down in [true,false]:
+        var edge:=InputEventMouseButton.new()
+        edge.button_index=MOUSE_BUTTON_LEFT
+        edge.pressed=down
+        edge.button_mask=MOUSE_BUTTON_MASK_LEFT if down else 0
+        edge.position=p;edge.global_position=p
+        Input.parse_input_event(edge)
+        await process_frame
+
+func keystroke(code:Key,letter:String)->void:
+    for down in [true,false]:
+        var event:=InputEventKey.new()
+        event.keycode=code
+        event.unicode=letter.unicode_at(0)
+        event.pressed=down
+        Input.parse_input_event(event)
+        await process_frame
+
+func interrupt_quill(d,escape:bool)->void:
+    var start:=root.get_final_transform()*(Vector2(1024,543)*1600/1440)
+    var end:=root.get_final_transform()*(Vector2(810,469)*1600/1440)
+    var down:=InputEventMouseButton.new()
+    down.button_index=MOUSE_BUTTON_LEFT;down.pressed=true;down.button_mask=1
+    down.position=start;down.global_position=start
+    Input.parse_input_event(down)
+    await process_frame
+    var move:=InputEventMouseMotion.new()
+    move.button_mask=1;move.position=end;move.global_position=end
+    Input.parse_input_event(move)
+    await process_frame
+    verify(d.quill.held and d.quill.offset.length()>50,"quill follows a fast stroke")
+    if escape:
+        await shot("quill")
+        await key(KEY_ESCAPE)
+    else:
+        d.notification(Node.NOTIFICATION_WM_WINDOW_FOCUS_OUT)
+    var up:=down.duplicate() as InputEventMouseButton
+    up.position=end;up.global_position=end;up.pressed=false;up.button_mask=0
+    Input.parse_input_event(up)
+    await process_frame
+    verify(is_instance_valid(d) and not d.quill.held and d.front.tool=="move" and d.quill.offset==Vector2.ZERO,"interrupted pen returns without writing")
+
+func check_quill(d)->void:
+    var plus:Rect2=node("NewPage").get_global_rect()
+    verify(plus.position.y>=d.PAGE.end.y+20 and plus.end.y<=810,"page button clear of paper and desk edge")
+    verify(not node("DeskPen").get_global_rect().intersects(plus),"pen clear of page button")
+    await press("move")
+    await tap(Vector2(993,430))
+    verify(d.front.tool=="move","clear corner beside feather is not a writing shortcut")
+    await drag(Vector2(1024,543),Vector2(1098,109))
+    verify(d.front.tool=="move" and not d.quill.held,"release off paper cancels")
+    await interrupt_quill(d,true)
+    await interrupt_quill(d,false)
+    await tap(Vector2(1154,503))
+    verify(d.address.has_focus(),"address focus before pen")
+    var before:=Engine.get_process_frames()
+    await rapid_click(Vector2(1005,648))
+    await keystroke(KEY_A,"a")
+    print("QUILL entry frames ",Engine.get_process_frames()-before)
+    verify(d.leaf().text=="a" and d.address.text=="" and d.editor.has_focus(),"nib to first key on next frame")
+    await press("move")
+    await drag(Vector2(1052,473),Vector2(604,177))
+    await keystroke(KEY_B,"b")
+    verify(d.leaf().text=="ba","feather to first character")
+    await rapid_click(plus.get_center())
+    await keystroke(KEY_C,"c")
+    verify(d.page_index()==1 and d.leaf().text=="c","type immediately on added page")
+    verify(plus==node("NewPage").get_global_rect(),"add control stays put after first sheet")
+    await shot("second")
+    await rapid_click(node("PreviousPage").get_global_rect().get_center())
+    await keystroke(KEY_D,"d")
+    verify(d.leaf().text=="bad" and d.work().pages[1].text=="c","switch back and write on the right page")
+    await rapid_click(node("NextPage").get_global_rect().get_center())
+    verify(d.page_index()==1 and d.leaf().text=="c" and d.editor.has_focus(),"next page remains writable")
+    for i in 8:
+        if d.history.is_empty():break
+        d.undo()
+    verify(d.work().pages.size()==1 and d.leaf().text=="","undo writing and adding pages")
+    await settle(.15)
 
 func edit(d)->void:
     await press("type")
