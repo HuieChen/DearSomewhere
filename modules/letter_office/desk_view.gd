@@ -16,58 +16,33 @@ const LETTER_POSE := Transform2D(-.017, Vector2.ONE*.89, 0, Vector2(130,60))
 static func folio_point(point: Vector2) -> Vector2:
 	return FOLIO.get_center().lerp(point, FOLIO_SCALE)
 
-# Late sun falling across the desk. The branch and its leaves are flat silhouettes.
-static func shade(canvas:CanvasItem,points:Array,ink:Color)->void:
-	var polygon:=PackedVector2Array()
-	for i in range(0,points.size(),2):polygon.append(Vector2(points[i],points[i+1]))
-	canvas.draw_colored_polygon(polygon,ink)
+# The letter counter and the roll-top use the same artist-painted walnut.
+# The seated crop ends below the window, parcels and telephone.
+const WALNUT=preload("res://assets/authoring/postal_sorting_20261208/sorting_counter_closeup.png")
+const STOCK=preload("res://assets/authoring/campaign_mail_20261204/cutouts/thanks_sheet.png")
+const STOCK_REGION=Rect2(216,48,647,820)
+const FRONT_CROP=Rect2(166,235,1420,669)
+const HAND_CROP=Rect2(168,271,1321,549)
 
-static func branch(canvas:CanvasItem,base:Vector2,tip:Vector2,leaves:Array)->void:
-	var ink:=Color("703b3123")
-	var line:=tip-base
-	var normal:=line.normalized().orthogonal()
-	canvas.draw_colored_polygon(PackedVector2Array([base-4*normal,base+3*normal,tip]),ink)
-	for leaf in leaves:
-		var start:Vector2=base+line*leaf[0]
-		var reach:=Vector2(leaf[1],leaf[2])
-		var width:=float(leaf[3])*reach.normalized().orthogonal()
-		var shape:=PackedVector2Array()
-		for i in 20:
-			var f:=i*.1 if i<=10 else 2-i*.1
-			var side:=1.0 if i<=10 else -.52
-			shape.append(start+reach*f+width*side*sin(PI*f)*(1.25-.55*f))
-		canvas.draw_colored_polygon(shape,ink)
+static func stock_color(warm:bool)->Color:
+	return Color("f9d9a4") if warm else Color("fbf3e6")
+
+static func sheet(canvas:CanvasItem,rect:Rect2,warm:=false)->void:
+	canvas.draw_texture_rect_region(STOCK,rect,STOCK_REGION,stock_color(warm))
+
+static func envelope_face(canvas:CanvasItem,rect:Rect2,kraft:bool)->void:
+	canvas.draw_texture_rect_region(STOCK,Rect2(rect.position+Vector2(-4,6),rect.size),STOCK_REGION,Color("2b150c68"))
+	canvas.draw_texture_rect_region(STOCK,rect,STOCK_REGION,Color("d4a66b") if kraft else Color("fcf2db"))
+	var line:=Color("89503285") if kraft else Color("a7806066")
+	for h in [.68,.81]:
+		canvas.draw_line(rect.position+rect.size*Vector2(.14,h),rect.position+rect.size*Vector2(.86,h),line,1.3,true)
 
 static func draw_surface(canvas: CanvasItem, close_up := false, seated := true) -> void:
 	if seated or close_up:
-		# A single uninterrupted desktop runs all the way past the viewport.
-		canvas.draw_rect(SURFACE,Color("c6865c"))
-		if close_up:canvas.draw_set_transform(Vector2(-191,-106),0,Vector2.ONE*1.28)
-		for y in [264,551]:
-			canvas.draw_line(Vector2(0,y),Vector2(1440,y),Color("92502d68"),1.5)
-			canvas.draw_line(Vector2(0,y+2),Vector2(1440,y+2),Color("ffc78472"),1.5)
-		for edge in [[-60,143,385],[691,91,272],[1070,125,485],[918,171,221],[27,260,259],[1306,301,214],[-94,367,302],[378,321,159],[914,374,241],[560,527,201],[1118,462,370],[-52,556,464],[48,575,175],[913,581,231],[1103,678,475],[1051,700,198],[332,654,438],[-21,710,279]]:
-			var points:=PackedVector2Array()
-			for i in 17:
-				var f:=i/16.0
-				points.append(Vector2(edge[0]+f*edge[2],edge[1]+sin(f*5.0+edge[1])*4.5))
-			canvas.draw_polyline(points,Color("97533445"),1.5,true)
-		shade(canvas,[159,0,809,0,194,810,-5,810,-5,210],Color("ffdf8739"))
-		shade(canvas,[886,0,1500,0,1500,80,945,810,271,810],Color("ffdf8739"))
-		branch(canvas,Vector2(-24,80),Vector2(202,253),[[.04,18,128,21],[.18,101,13,18],[.28,7,124,26],[.56,108,28,19],[.62,0,90,19],[.79,81,11,21],[.94,55,61,14]])
-		branch(canvas,Vector2(-10,277),Vector2(107,396),[[.17,84,9,19],[.24,21,107,23],[.61,81,6,14],[.73,10,71,20],[.99,56,52,15]])
-		branch(canvas,Vector2(1340,-25),Vector2(1113,113),[[.17,-105,9,19],[.38,-10,98,21],[.56,-97,5,18],[.65,-21,86,19],[.92,-115,22,22]])
-		branch(canvas,Vector2(1404,-19),Vector2(1306,116),[[.28,-93,56,20],[.51,23,85,20],[.86,-96,67,19],[.96,-3,80,23]])
-		canvas.draw_set_transform_matrix(Transform2D.IDENTITY)
-		if not close_up:
-			canvas.draw_rect(Rect2(0,0,1440,32),Color("965939"))
-			canvas.draw_rect(Rect2(0,0,1440,20),Color("af6d46"))
-			canvas.draw_rect(Rect2(0,18,1440,4),Color("e1a36d"))
-			canvas.draw_rect(Rect2(0,32,1440,15),Color("b77647"))
+		canvas.draw_texture_rect_region(WALNUT,SURFACE,HAND_CROP if close_up else FRONT_CROP)
 		return
 	var room:=preload("res://assets/authoring/post_office_20261120/post_office_base_no_clock.png")
 	canvas.draw_rect(SURFACE,Color("7b4223"))
-	if close_up:return
 	canvas.draw_texture_rect_region(room,Rect2(0,0,1440,111),Rect2(3100,398,1380,148))
 	canvas.draw_rect(Rect2(0,111,1440,30),Color("704022"))
 	canvas.draw_rect(Rect2(0,141,1440,18),Color("68381e"))
