@@ -360,14 +360,13 @@ func _process(dt: float) -> void:
 		if body.has_meta("from_board") and w._time-float(body.get_meta("from_board"))>1.1:
 			body.remove_meta("from_board")
 		var falling:bool = body.has_meta("from_board") and not body.get_meta("enrolled",false)
-		if not w.pan.contains_food(body) and not falling and not (pieces.has(id) and body.get("turning")==true):
-			# A resting neighbour can briefly lose the side-view support
-			# test during a turn. Keep its last visible contour, never a hit.
-			if pieces.has(id) and body.get_meta("enrolled",false) and not body.freeze and body!=w._held:
-				var old:Dictionary = pieces[id]
-				if _time-old.seen<.14:
-					live[id] = true
-			continue
+		if not w.pan.contains_food(body) and not falling:
+			# The lower slice can lift its neighbour above the side sensor.
+			# Follow that same body over the mouth until the world reports a
+			# true exit. _sweep still cannot push it while it is in the air.
+			if not pieces.has(id) or body.freeze or body==w._held: continue
+			if not body.get_meta("enrolled",false) or body.get_meta("plated",false) or body.get_meta("poured",false): continue
+			if absf(w.pan.local_point(body.position).x-Pan.CENTER.x)>=Pan.RADIUS.x: continue
 		var source := body.get_node_or_null("FoodArt") as Node2D
 		if source == null: source = body.get_node_or_null("SauceBlob") as Node2D
 		if source == null: continue
@@ -380,9 +379,8 @@ func _process(dt: float) -> void:
 			var outline := Geometry2D.convex_hull(Plate._piece_outline(body))
 			var placement: Vector3 = _pan_depth.get(id,Vector3(INF,0,0))
 			pieces[id] = {"body":body,"art":art,"depth":placement.y,"lane":placement.x,"outline":outline,
-				"slide":placement.z,"pending":Vector2.ZERO,"seen":_time}
+				"slide":placement.z,"pending":Vector2.ZERO}
 		var record: Dictionary = pieces[id]
-		record.seen = _time
 		var face: Node2D = record.art
 		var liquid := body.has_meta("liquid_state")
 		if not liquid: has_food = true
