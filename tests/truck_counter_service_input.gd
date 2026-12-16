@@ -396,6 +396,34 @@ func next_meal(view:Control,number:int) -> bool:
 	return await finish_line(view,"feedback")
 
 # Judge visible pixels independently from the size of the interactive slot.
+# A mouse drag and a key press can refer to the same stock button. A
+# refresh between them must not lose the drag or commit the item twice.
+func check_basket_drag(view:Control,basket,food_id:String) -> void:
+	var slot:Button = basket.slots.get_node(food_id)
+	var start := slot.position+slot.size*.5
+	turner_pointer(view,start,"down")
+	await process_frame
+	verify(slot.has_focus() and basket.picked==food_id,"drag owns focused ingredient")
+	key(KEY_ENTER)
+	await process_frame
+	await process_frame
+	print("BASKET_DRAG ",tag," selected=",basket.selected," held=",basket.picked," origin=",is_instance_valid(basket.origin))
+	verify(basket.selected.is_empty() and basket.picked==food_id and is_instance_valid(basket.origin),"Enter during pickup cannot replace the held slot")
+	key(KEY_ESCAPE)
+	turner_pointer(view,basket.DROP.get_center(),"up")
+	await process_frame
+	verify(basket.selected.is_empty() and basket.picked.is_empty() and not basket.hand.visible,"cancel and late release leave stock intact")
+	if not basket.selected.is_empty():
+		await click(basket.slots.get_node(food_id),view)
+	else:
+		key(KEY_ENTER)
+		await process_frame
+		verify(basket.selected==[food_id] and basket.slots.get_node(food_id).has_focus(),"keyboard can take the ingredient after cancellation")
+		key(KEY_ENTER)
+		await process_frame
+		verify(basket.selected.is_empty(),"second key returns the same ingredient")
+	await create_timer(.21).timeout
+
 func check_stock(basket, cupboard:bool) -> void:
 	var floors := [185,397,594,794] if cupboard else [262,458,622,779]
 	var stock:Array=basket.groups[1 if cupboard else 0]
@@ -492,6 +520,7 @@ func visit(day:int,place:String,minute:int)->void:
 	await click(basket.slots.get_node("tennis_ball"),view)
 	await click(basket.tabs[0],view)
 	var id:String = ["","carrot","tomato","potato","onion","mushroom"][day]
+	if day==3: await check_basket_drag(view,basket,id)
 	var a:Button=basket.slots.get_node(id)
 	var pick_point:=a.position+a.size*.5
 	var end:Vector2=basket.DROP.get_center()
@@ -608,8 +637,31 @@ func visit(day:int,place:String,minute:int)->void:
 		verify(game.prep.batches().is_empty() and game.session.dish.any(func(d):return d.id=="tomato"),"remaining whole food")
 	if day==3:
 		await click(pan.get_node("AddWater"),view)
+		await create_timer(.14).timeout
+		var partial:float = w.pan.water_ml
+		verify(partial>0 and partial<120,"interrupted one measured pour")
+		key(KEY_ESCAPE)
+		await create_timer(.6).timeout
+		verify(game._modal_kind=="pause" and w.pan.water_ml==partial and w.audio.ui_dispense_mode.is_empty(),"pause freezes pour and silences stream")
+		key(KEY_ESCAPE)
+		await process_frame
+		verify(pan.visible and not game.modal.visible and w.audio.ui_dispense_mode=="pour","resume a single unfinished pour")
 		await create_timer(.74).timeout
-		verify(absf(w.pan.water_ml-120)<.1,"measured water")
+		print("WATER_RESUME ",tag," paused=",partial," final=",w.pan.water_ml," input=",w.pan.water_input_ml)
+		verify(absf(w.pan.water_ml-120)<.1 and absf(w.pan.water_input_ml-120)<.1,"measured water")
+		verify(w.audio.ui_dispense_mode.is_empty() and flow.pour_cooldown<=0,"water stops after one dose")
+		await snap("water-resumed")
+		if "--bowl-retry" in OS.get_cmdline_user_args():
+			await click(pan.get_node("AddWater"),view)
+			await click(pan.get_node("AddWater"),view)
+			await click(pan.get_node("SwapView"),view)
+			if not await wait_stage(flow,"board"):return
+			await create_timer(.6).timeout
+			verify(absf(w.pan.water_ml-240)<.1 and flow._water_left==0 and w.audio.ui_dispense_mode.is_empty(),"fast repeat plus board switch completes exactly one more dose")
+			await click(board.get_node("SwapView"),view)
+			if not await wait_stage(flow,"pan"):return
+			await create_timer(.25).timeout
+			verify(absf(w.pan.water_input_ml-240)<.1 and flow.pour_cooldown<=0,"returning to pan does not repeat water or revive cooldown")
 	else:
 		await click(pan.get_node("SeasonFromPan"),view)
 		await snap("season")
@@ -630,6 +682,18 @@ func visit(day:int,place:String,minute:int)->void:
 		await click(pan.get_node("SeasonFromPan"),view)
 	await heat(view,3)
 	verify(game.session.heating,"burner on")
+	if day==3:
+		# The fixed pan sits under the condiment rack. An empty space or the
+		# painted handle must not act as the old free-kitchen exit.
+		await click_at(Vector2(1350,435),view)
+		await create_timer(.23).timeout
+		print("PAN_HANDLE ",tag," phase=",flow.phase," heating=",game.session.heating)
+		await snap("handle")
+		if not verify(flow.phase=="pan" and pan.visible and game.session.heating,"handle does not switch cameras or turn the stove off"):
+			if flow.phase!="board":return
+			await click(board.get_node("SwapView"),view)
+			if not await wait_stage(flow,"pan"):return
+			await heat(view,3)
 	if "--qa-away" in OS.get_cmdline_user_args():
 		await check_away(view,"pan",batch[0])
 		var resumed:Dictionary=batch[0].get_meta("thermal").duplicate(true)
@@ -920,8 +984,40 @@ func visit(day:int,place:String,minute:int)->void:
 		if not verify(is_instance_valid(close),"end shift"):return
 		await click(close,view)
 		await create_timer(.26).timeout
-	await click(view.get_node("CloseCooking"))
+	var ledger:String = view.storage_folder+"/shifts.json"
+	var shift_id:String = view.result.get("session_id","")
+	var served:int = game.session.served
+	if day in [1,3,4]:
+		verify(game._modal_kind=="result" and not shift_id.is_empty(),"completed tally is ready to save")
+		if day==4:
+			# Isolate an unreadable ledger from the real save and from earlier
+			# days of this run. Two close attempts must leave it untouched.
+			var folder:String = view.storage_folder
+			view.storage_folder = "user://qa/not-a-ledger-"+str(Time.get_ticks_usec())
+			DirAccess.make_dir_recursive_absolute(view.storage_folder)
+			var bad_path:String = view.storage_folder+"/shifts.json"
+			var bad := FileAccess.open(bad_path,FileAccess.WRITE)
+			bad.store_string("[]")
+			bad.close()
+			await click(view.get_node("CloseCooking"))
+			await process_frame
+			var note:Label = game.modal_body.get_node_or_null("SettlementSaveNotice")
+			verify(is_instance_valid(note) and not note.text.is_empty(),"unreadable ledger leaves tally and retry instructions")
+			key(KEY_ESCAPE)
+			await process_frame
+			verify(game._modal_kind=="result" and not game.world.controls_enabled and is_instance_valid(note) and note==game.modal_body.get_node_or_null("SettlementSaveNotice"),"failed retry keeps the same tally")
+			verify(FileAccess.get_file_as_string(bad_path)=="[]","failed retry never overwrites a damaged ledger")
+			await snap("retry-tally")
+			view.storage_folder = folder
+		key(KEY_ESCAPE)
+		await process_frame
+		if is_instance_valid(game) and game._modal_kind=="pause": await snap("closed-pause")
+		verify(not is_instance_valid(game) or game._modal_kind!="pause","Escape cannot resume an already closed shift")
+	else:
+		await click(view.get_node("CloseCooking"))
 	await settle()
+	var receipts:Variant = JSON.parse_string(FileAccess.get_file_as_string(ledger)) if FileAccess.file_exists(ledger) else {}
+	verify(receipts is Dictionary and receipts.get(shift_id,{}).get("served",-1)==served,"same guest count saved on exit")
 	verify(host.view=="world" and not is_instance_valid(host.modal) and host.walker.manual_enabled,"street control restored")
 	verify(host._street_road==street and host.stage.visible and Engine.physics_ticks_per_second==before,"restore street and physics")
 

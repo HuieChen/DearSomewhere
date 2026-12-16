@@ -611,7 +611,9 @@ func _gui_input(event: InputEvent) -> void:
 				_pick_up(event.position)
 			elif event.pressed and event.position.distance_to(CENTER)<RIM:
 				_pan_press = event.position
-			elif event.pressed and Rect2(1170,390,372,93).has_point(event.position): leave()
+			# Only the movable kitchen has a worktop to return to by its handle.
+			elif event.pressed and not is_instance_valid(game.service) and Rect2(1170,390,372,93).has_point(event.position):
+				leave()
 		accept_event()
 	elif event is InputEventMouseMotion:
 		if not event.button_mask & MOUSE_BUTTON_MASK_LEFT:
