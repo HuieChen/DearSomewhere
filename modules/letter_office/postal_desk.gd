@@ -75,7 +75,7 @@ func _round_sheet()->Dictionary:
 			"radio:3":
 				sheet.cuts.append(Source.image_scrap(t("收音机","Radio"),"ornament","res://assets/authoring/arthur_radio_20261211/radio.png",[0,0,1,1]))
 			"music_home:2":
-				sheet.cuts.append(Source.image_scrap("Siri","ornament","res://assets/authoring/music_card_20261208/raccoon.webp",[0,0,1,1]))
+				sheet.cuts.append(Source.image_scrap("Siri","ornament","res://assets/authoring/neighbours_20261109/siri.png",[0,0,1,1]))
 		sheet.cuts.back().postmark=token
 	return sheet
 
@@ -93,7 +93,7 @@ func _align_postmarks(sheet:Dictionary)->void:
 		if token.is_empty():
 			match str(piece.get("asset_path","")).get_file():
 				"radio.png":token="radio:3"
-				"raccoon.webp":token="music_home:2"
+				"raccoon.webp","siri.png":token="music_home:2"
 		if token.is_empty():continue
 		var slot:int=sheet.cuts.find_custom(func(cut):return cut.get("postmark","")==token)
 		var old:=int(piece.get("cut_index",-1))

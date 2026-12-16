@@ -10,8 +10,9 @@ const PORTRAITS := {
 	"xia_touming":"supplied/xia_portrait", "yuxingqing":"supplied/yu_portrait",
 	"naonao":preload("res://scripts/rebuild/supplied_character_art.gd").NAONAO_PORTRAIT, "wu_wu":"cast/community_portrait.png"
 }
-## Naonao uses her dialogue portrait at the counter as well as on the order.
-const CHIBIS := {"beetman":"BEETMAN","xanni":"record_clerk","chenyuan":"FoodTruckGuest",
+## The window and the order use the same figures as the streets and post office.
+const CHIBIS := {"shi_yongqi":"chef","mossner":"Mossner","naonao":"Naonao",
+	"beetman":"BEETMAN","xanni":"record_clerk","chenyuan":"FoodTruckGuest",
 	"maya":"bookseller","mingming":"grocer","zhou_xiaoliu":"周晓六",
 	"xia_touming":"TarotGuest","yuxingqing":"宇星晴","wu_wu":"community"}
 
@@ -28,7 +29,7 @@ static func profiles(source: Array, day := 1, english := false) -> Array:
 	return result
 
 static func texture(id: String, small := false) -> Texture2D:
-	if small and CHIBIS.has(id): return Cast.scene_texture(CHIBIS[id])
+	if small: return Cast.scene_texture(CHIBIS[id]) if CHIBIS.has(id) else null
 	var key: String = PORTRAITS.get(id,"")
 	if key.begins_with("figure/"): return Cast.scene_texture(key.trim_prefix("figure/"))
 	return Art.texture(key) if not key.is_empty() else null

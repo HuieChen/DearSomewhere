@@ -421,13 +421,11 @@ func refresh_guest() -> void:
 	window_guest_id = id
 	window_guest.visible = not id.is_empty()
 	if id.is_empty(): return
-	var texture: Texture2D = Cast.scene_texture("chef") if id == "shi_yongqi" else preload("res://modules/restaurant/domain/truck_guests.gd").texture(id,true)
+	var texture: Texture2D = preload("res://modules/restaurant/domain/truck_guests.gd").texture(id,true)
 	window_guest.texture = texture
 	window_guest.visible = texture != null
 	if texture == null: return
-	# Keep the portrait's waist at the painted sill and her headphones
-	# below the awning. Street sprites have a different head/body ratio.
-	var height := 815.0 if id == "naonao" else 610.0
+	var height := 610.0
 	window_guest.size = Vector2(height*texture.get_size().aspect(),height)
 	window_guest.position.x = GUEST_CENTER.x - window_guest.size.x*.5
 	window_guest.material.set_shader_parameter("figure_size",window_guest.size)

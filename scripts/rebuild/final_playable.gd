@@ -818,16 +818,11 @@ func _mount_morning_mossner()->void:
 	var room:=stage.get_node_or_null("PostOfficeInterior") as PostOfficeInterior
 	if not is_instance_valid(room) or not is_instance_valid(room.canvas):return
 	if room.canvas.get_node_or_null("OpeningMossnerLayer")!=null:return
-	var actor:=TextureRect.new()
+	var actor:=AuthoredCast.scene_figure("Mossner")
 	actor.name="OpeningMossner"
-	actor.texture=preload("res://assets/authoring/cast_20261119/mossner_postal_world.png") as Texture2D
 	if actor.texture==null:
 		actor.queue_free()
 		return
-	actor.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
-	actor.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	actor.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	actor.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	var head_y:=PostOfficeInterior.DOOR_RECT.position.y+18.0
 	var tabletop_y:=PostOfficeInterior.COUNTER_TOP_Y
 	# Row 645 of the 819-pixel cutout crosses the middle of the trouser legs.
@@ -1531,7 +1526,7 @@ func _world(arrival:String="") -> void:
 	# ambient neighbours; no invented dialogue or false interaction affordance.
 	var loop_day:bool=campaign.active() and int(campaign.journey.state.day)==3
 	var guest_place:=[ "residential","FoodTruckGuest",Vector2(9750,850),street_height ] if loop_day else [ "community","FoodTruckGuest",Vector2(11730,850),street_height ]
-	for figure:Array in [["postal","Naonao",Vector2(1060,850),street_height],guest_place,["community","Siri",AuthoredCast.SIRI_WORLD_FOOT,210.0]]:
+	for figure:Array in [["postal","Naonao",Vector2(1060,850),street_height],guest_place,["community","Siri",AuthoredCast.SIRI_WORLD_FOOT,AuthoredCast.SIRI_WORLD_HEIGHT]]:
 		if road.family!=figure[0]:continue
 		var neighbour := AuthoredCast.scene_figure(figure[1])
 		neighbour.name=figure[1]

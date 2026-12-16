@@ -2141,12 +2141,6 @@ func _piece_art(piece: Control, id: String, dimensions: Vector2) -> void:
     art.mouse_filter=MOUSE_FILTER_IGNORE
 
 func _draw_gift_print(frame:Control,garden:bool,loose:=false,empty:=false)->void:
-    # Use the complete backing images of the dialogue atlases. The gift
-    # needs the original margins, unlike the cropped conversation portraits.
-    var person:Texture2D=preload("res://scripts/rebuild/authored_dialogue_art.gd").texture("cast/community_portrait.png").atlas
-    var dog:Texture2D=preload("res://scripts/rebuild/supplied_character_art.gd").texture("nanxing_happy" if garden else "nanxing_neutral").atlas
-    var outside:Texture2D=preload("res://assets/faefever_v2/pelican_20261018/BG_community_center.png")
-    var inside:Texture2D=preload("res://assets/authoring/post_office_20261120/post_office_base_no_clock.png")
     var box:=Rect2(Vector2.ZERO,frame.size)
     var w:=box.size.y*.073
     if not loose:
@@ -2160,25 +2154,10 @@ func _draw_gift_print(frame:Control,garden:bool,loose:=false,empty:=false)->void
         frame.draw_rect(inner,Color("d6b288"))
         frame.draw_rect(inner,Color("765539"),false,1.8)
         return
-    var bg:=outside if garden else inside
-    var crop:=bg.get_size().x*(.63 if garden else .28)
-    var centre:=bg.get_size()*Vector2(.5 if garden else .73,.53)
-    var factor:=minf(crop/inner.size.x,bg.get_height()*.90/inner.size.y)
-    frame.draw_texture_rect_region(bg,inner,Rect2(centre-inner.size*factor*.5,inner.size*factor),Color("f9e1bf"))
-    var h:=inner.size.y
-    var cut:=.56 if garden else .50
-    var face:=Vector2(h*person.get_width()/(person.get_height()*cut),h)
-    var face_left:=inner.size.x*(.56 if garden else .09)
-    frame.draw_texture_rect_region(person,Rect2(inner.position+Vector2(face_left,0),face),Rect2(Vector2.ZERO,person.get_size()*Vector2(1,cut)))
-    # A closer portrait at the desk. Crop below the shoulders so the dog
-    # cannot appear to be sitting on the far edge of the painted table.
-    var pup_crop:=.86 if garden else .68
-    var pup:=dog.get_size()*(h*.94/(dog.get_height()*pup_crop))
-    pup.y*=pup_crop
-    var left:=inner.size.x*(.32 if garden else .67)-pup.x*.5
-    frame.draw_texture_rect_region(dog,Rect2(inner.position+Vector2(left,h-pup.y),pup),Rect2(Vector2.ZERO,dog.get_size()*Vector2(1,pup_crop)))
+    preload("res://scripts/campaign/gift_photo.gd").draw_pair(frame,inner,garden)
     frame.draw_rect(inner,Color("63462c88"),false,1.4)
     if loose:return
+    var h:=inner.size.y
     # Two faint window reflections on the glass, inside the wooden rebate.
     for portion in [.76,.83]:
         var from:=inner.position+Vector2(inner.size.x*portion,1)
