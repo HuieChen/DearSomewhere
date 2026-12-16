@@ -126,7 +126,9 @@ func check_depth() -> void:
 	var spud:RigidBody2D=board.faces.values()[0].body
 	var centre:Vector2=board.project(spud.position,spud)
 	await click_at(board.handle_point(),view)
-	await click_at(centre,view)
+	var args:=OS.get_cmdline_user_args()
+	var cut_offset:=Vector2(-6 if "--cut-left" in args else (6 if "--cut-right" in args else 0),0)
+	await click_at(centre+cut_offset/.6,view)
 	await create_timer(1.12).timeout
 	if not verify(board.faces.size()==2,"cut once before the bulk transfer"):return
 	await click(board.get_node("AddPrep"),view)
@@ -143,18 +145,33 @@ func check_depth() -> void:
 		if not verify(part.body.get_meta("id")=="potato" and part.body.get_meta("cut",false),"real cut potato"):return
 	await click_at(Vector2(60,295)/.6)
 	await create_timer(.7).timeout
-	if "--hot-scoop" in OS.get_cmdline_user_args():
+	# Fit the starting gesture to the actual landing. Do not push the
+	# left slice through its neighbour and then expect zero contact.
+	var abreast:bool=absf(lower.art.position.y-upper.art.position.y)<80.0
+	if abreast and upper.art.position.x>lower.art.position.x:
+		lower=parts[1]
+		upper=parts[0]
+	print("LAYOUT side by side ",abreast," cut offset ",cut_offset)
+	if "--hot-scoop" in args:
 		await hot_scoop(view,lower,upper)
 		return
 	var rightmost:float=lower.art.position.x
 	for step:Vector4 in PUSHES:
-		await gesture(Vector2(step.x,step.y),Vector2(step.z,step.w),true)
+		if abreast:
+			var mid:Vector2=lower.art.position*.6
+			var travel:=Vector2(step.z-step.x,step.w-step.y)
+			await gesture(mid-travel*.5,mid+travel*.5,true)
+		else:
+			await gesture(Vector2(step.x,step.y),Vector2(step.z,step.w),true)
 		await create_timer(.86).timeout
 		rightmost=maxf(rightmost,lower.art.position.x)
 	var from:Vector2=upper.art.position
 	var target:Vector2=lower.art.position
 	print("DEPTH ",target," ",from," side ",lower.body.position," ",upper.body.position," velocity ",upper.body.linear_velocity," ",upper.pending)
-	verify(lower.body.get_colliding_bodies().has(upper.body),"side view has a stack")
+	if abreast:
+		verify(target.x-from.x>140 and not lower.body.get_colliding_bodies().has(upper.body),"clear gap between side-by-side slices")
+	else:
+		verify(lower.body.get_colliding_bodies().has(upper.body),"side view has a stack")
 	verify(Geometry2D.intersect_polygons(lower.surface,upper.surface).is_empty(),"visible pieces separated")
 	# The turner's outward push now slows on the curved rim. Measure
 	# actual outward and return travel, not a previous version's endpoint.
@@ -168,7 +185,8 @@ func check_depth() -> void:
 	var over:=true
 	var present:=true
 	await snap("before")
-	await gesture(Vector2(611,318),Vector2(545,192),true)
+	var start:Vector2=target*.6+Vector2(33,63) if abreast else Vector2(611,318)
+	await gesture(start,start-Vector2(66,126),true)
 	for i in 66:
 		await RenderingServer.frame_post_draw
 		present=present and pan.pieces.size()==2
