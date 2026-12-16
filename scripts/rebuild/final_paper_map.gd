@@ -125,6 +125,27 @@ var current_destination:=""
 var current_index:=0
 var target_index:=0
 var _hub_phase:=0.0
+var _label_widths:Dictionary={}
+var _label_font:Font
+var _post_style:StyleBoxFlat
+
+func _label_width(value:String,pt:int)->float:
+	var font:=_caption.get_theme_font("font")
+	if font!=_label_font:
+		_label_font=font
+		_label_widths.clear()
+	if not _label_widths.has(pt):_label_widths[pt]={}
+	var at_size:Dictionary=_label_widths[pt]
+	if not at_size.has(value):
+		at_size[value]=font.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,pt).x
+	return at_size[value]
+
+func _notification(what:int)->void:
+	if what==NOTIFICATION_THEME_CHANGED:_label_widths.clear()
+	if what in [NOTIFICATION_WM_WINDOW_FOCUS_OUT,NOTIFICATION_APPLICATION_FOCUS_OUT]:
+		_pressed_destination=null
+		_hovered_destination=null
+		_pointer_in_gap=false
 var route_progress:=0.0:
 	set(value):route_progress=value;queue_redraw()
 
@@ -195,7 +216,7 @@ func _ready()->void:
 	_focus_destination.call_deferred()
 func _layout_caption()->void:
 	if not is_instance_valid(_caption):return
-	var text_width:=_caption.get_theme_font("font").get_string_size(_caption.text,HORIZONTAL_ALIGNMENT_LEFT,-1,_caption.get_theme_font_size("font_size")).x
+	var text_width:=_label_width(_caption.text,_caption.get_theme_font_size("font_size"))
 	_caption.size=Vector2(clampf(text_width+48.0,168.0,340.0),40)
 	var selected:=_caption_target
 	if is_instance_valid(selected):
@@ -298,7 +319,7 @@ func _input(event:InputEvent)->void:
 			queue_redraw()
 	elif event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
 		_keyboard_navigation=false
-		if not event.pressed and is_instance_valid(_pressed_destination) and not is_instance_valid(_hotspot_at(event.position)):
+		if event.canceled or (not event.pressed and is_instance_valid(_pressed_destination) and not is_instance_valid(_hotspot_at(event.position))):
 			# Releasing off the landmark explicitly cancels that click.
 			_pressed_destination=null
 			_hovered_destination=null
@@ -358,7 +379,7 @@ func _post_badge()->Rect2:
 	var center:=post.position+Vector2(post.size.x*.78,post.size.y*.22)
 	var host:=_host()
 	var label:String=host._tr("邮局","Post office") if host!=null else "邮局"
-	var width:=_caption.get_theme_font("font").get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,20).x
+	var width:=_label_width(label,20)
 	return Rect2(center+Vector2(18,-17),Vector2(maxf(84.0,width+28.0),34))
 
 func _draw_post_office_hub_marker()->void:
@@ -376,13 +397,14 @@ func _draw_post_office_hub_marker()->void:
 	var host:=_host()
 	var label:String=host._tr("邮局","Post office") if host!=null else "邮局"
 	var font:=_caption.get_theme_font("font")
-	var text_width:=font.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,20).x
+	var text_width:=_label_width(label,20)
 	var badge:=_post_badge()
-	var style:=StyleBoxFlat.new()
-	style.bg_color=POST_OFFICE_HUB_COLOR
-	style.border_color=POST_OFFICE_HUB_INK
-	style.set_border_width_all(2);style.set_corner_radius_all(10)
-	draw_style_box(style,badge)
+	if not _post_style:
+		_post_style=StyleBoxFlat.new()
+		_post_style.bg_color=POST_OFFICE_HUB_COLOR
+		_post_style.border_color=POST_OFFICE_HUB_INK
+		_post_style.set_border_width_all(2);_post_style.set_corner_radius_all(10)
+	draw_style_box(_post_style,badge)
 	var baseline:=badge.position+Vector2((badge.size.x-text_width)*.5,(badge.size.y-font.get_height(20))*.5+font.get_ascent(20))
 	draw_string(font,baseline,label,HORIZONTAL_ALIGNMENT_LEFT,-1,20,POST_OFFICE_HUB_INK)
 

@@ -406,9 +406,10 @@ func _unhandled_key_input(event:InputEvent)->void:
 	get_viewport().set_input_as_handled()
 
 func _notification(what:int)->void:
-	if what==NOTIFICATION_APPLICATION_FOCUS_OUT and is_instance_valid(front) and not is_story_job() and is_inside_tree():
-		folio.cancel();front.cancel()
-		if changed_since_save:save_game()
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT,NOTIFICATION_WM_WINDOW_FOCUS_OUT] and is_instance_valid(front) and not is_story_job() and is_inside_tree():
+		if folio.held!="" or folio.corner!=0:folio.cancel()
+		if front.active:front.release_hand()
+		if what==NOTIFICATION_APPLICATION_FOCUS_OUT and changed_since_save:save_game()
 
 func step_back()->bool:
 	if is_story_job():return super.step_back()
@@ -426,8 +427,10 @@ func step_back()->bool:
 		return true
 	if is_instance_valid(modal):close_modal();return true
 	if editor.has_ime_text() or address.has_ime_text():return true
+	if folio.corner!=0 or folio.held!="":
+		folio.cancel();return true
 	if folio.query.visible:folio.query.hide();folio.layout();return true
-	if not front.pending.is_empty() or front.active or folio.held!="":
+	if not front.pending.is_empty() or front.active:
 		folio.cancel();pick_tool("move");return true
 	if review:back_to_edit();return true
 	if menu!="main" or front.selected>=0:pick_tool("type");return true

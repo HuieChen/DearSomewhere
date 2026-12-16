@@ -305,6 +305,7 @@ func cancel()->void:
 func _gui_input(e:InputEvent)->void:
 	if office.review:return
 	if e is InputEventKey and e.pressed and not query.has_focus():
+		if corner!=0 or held!="":return
 		match e.keycode:
 			KEY_LEFT:turn(-1)
 			KEY_RIGHT:turn(1)
@@ -321,6 +322,12 @@ func _gui_input(e:InputEvent)->void:
 			tooltip_text=office.t("打开素材夹","Open the folio") if closed else ("" if key=="" else catalogue[key].title+" · "+catalogue[key].creator+" · "+catalogue[key].date+"\n"+catalogue[key].license+"   "+office.t("右键收藏","Right click to star"))
 		return
 	if not e is InputEventMouseButton:return
+	if e.canceled:
+		cancel()
+		return
+	if e.pressed and (corner!=0 or held!=""):
+		accept_event()
+		return
 	if not closed and e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
 		turn(1 if e.button_index==MOUSE_BUTTON_WHEEL_DOWN else -1)
 		accept_event()
@@ -340,7 +347,7 @@ func _gui_input(e:InputEvent)->void:
 		if corner!=0:
 			var direction:=corner
 			corner=0
-			if absf(flip)>.3 or absf(grab-mouse.x)<6:turn(direction)
+			if direction*(grab-mouse.x)>66 or absf(grab-mouse.x)<6:turn(direction)
 			else:
 				turning=create_tween()
 				turning.tween_method(show_edge,flip,0.0,.14)
