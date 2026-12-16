@@ -265,6 +265,17 @@ func run()->void:
         verify(not host.busy and host.view=="ending_still" and node("SaveFailureNotice")!=null,"landing error visible")
         verify(j.state.get("flight_pending",false) and FileAccess.get_sha256(j.path)==sent,"sent letter unchanged")
         await shot("landing-retry")
+        var message:=node("LandingMessage") as Label
+        verify(message!=null and message.is_visible_in_tree() and message.get_visible_line_count()==1 and message.get_parent().get_global_rect().encloses(message.get_global_rect()),"landing notice fits the paper")
+        if DisplayServer.get_name()!="headless" and is_instance_valid(message):
+            var frame:=root.get_texture().get_image()
+            var scale_px:=Vector2(frame.get_size())/Vector2(1600,900)
+            var box:=Rect2i(Rect2(Vector2(467,350)*scale_px,Vector2(666,95)*scale_px))
+            var pixels:=0
+            for y in range(box.position.y,box.end.y):
+                for x in range(box.position.x,box.end.x):
+                    if frame.get_pixel(x,y).get_luminance()<.54:pixels+=1
+            verify(pixels>60,"visible explanatory ink above retry buttons")
         verify(DirAccess.remove_absolute(temp_path)==OK,"allow saving again")
     if retry and en:await click("RetryLanding")
     else:await key(KEY_ENTER)
@@ -283,7 +294,8 @@ func run()->void:
     await shot("title")
     print("STATE ",host.view," ",j.token()," ",j.state.finished)
     print("DONE ",checks," ",errors)
-    quit(errors.size())
+    if errors.is_empty():root.propagate_notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+    else:quit(1)
 
 func tap(at:Vector2)->void:
     await click_at(at*1600/1440)

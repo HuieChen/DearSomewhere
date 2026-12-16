@@ -663,7 +663,10 @@ func _offer_landing_retry()->void:
 	var paper:=UI.paper_leaf(stage,Rect2(445,314,710,272))
 	paper.name="SaveFailureNotice"
 	paper.z_index=300
-	var message:=UI.label(paper,_tr("信已寄出。通关进度还没存上。","Your letter was sent. The game couldn’t save your progress."),Rect2(65,52,580,82),25)
+	var message:=UI.label(paper,_tr("信已寄出，通关进度还没保存。","Letter sent. Progress couldn’t be saved."),Rect2(18,32,674,104),25)
+	message.name="LandingMessage"
+	message.autowrap_mode=TextServer.AUTOWRAP_OFF
+	message.z_index=1
 	message.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	message.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	var retry:=UI.paper_action(paper,_tr("重新保存","Retry save"),Rect2(95,151,240,67),func():
