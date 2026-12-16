@@ -814,7 +814,7 @@ func _finish_opening(opening:Control)->void:
 	if _window_close_deferred:_close_window_after_save.call_deferred()
 
 func _mount_morning_mossner()->void:
-	if not campaign.active() or campaign._morning_seen() or not campaign.journey.state.get("intro_seen",false):return
+	if not campaign.active() or not campaign.counter_conversation_pending() or not campaign.journey.state.get("intro_seen",false):return
 	var room:=stage.get_node_or_null("PostOfficeInterior") as PostOfficeInterior
 	if not is_instance_valid(room) or not is_instance_valid(room.canvas):return
 	if room.canvas.get_node_or_null("OpeningMossnerLayer")!=null:return
@@ -903,8 +903,12 @@ func _mount_morning_mossner()->void:
 	campaign._show_room_objects(room.room_index)
 
 func _open_mossner_guide()->void:
-	if busy or is_instance_valid(modal) or not campaign.active() or campaign._morning_seen() or post_office_room_index!=0:return
-	campaign.open_desk()
+	if busy or is_instance_valid(modal) or not campaign.active() or post_office_room_index!=0:return
+	if not campaign.counter_conversation_pending():return
+	if campaign._morning_seen():
+		campaign.open_current(false,true)
+	else:
+		campaign.open_desk()
 
 func resident_portrait(speaker:String, actor_id:String="")->Control:
 	var indoor:=stage.get_node_or_null("ShopResident") as Control

@@ -951,11 +951,19 @@ func _mount_maya_letter()->void:
     address.mouse_filter=Control.MOUSE_FILTER_IGNORE
     address.add_theme_font_override("font",preload("res://assets/fonts/Caveat.ttf"))
 
+# Two later visits also begin with Mossner. The room can have been
+# rebuilt since the morning, so the speaker is derived from the live step.
+func counter_conversation_pending()->bool:
+    if not _morning_seen():return true
+    var current:Dictionary=journey.current_step()
+    return current.get("place")=="post_office" and current.get("kind")=="talk" and current.get("speaker")=="Mossner"
+
 func _morning_prompt(index:int)->void:
     var speaking:bool=is_instance_valid(host.modal) and host.modal.is_inside_tree() and host.modal.has_meta("morning_closeup")
+    var available:=index==0 and not speaking and counter_conversation_pending()
     for item_name:String in ["OpeningMossnerBubble","TalkToOpeningMossner"]:
         var cue:=host.stage.find_child(item_name,true,false) as Control
-        if cue!=null:cue.visible=index==0 and not speaking and not _morning_seen()
+        if cue!=null:cue.visible=available
 
 # The panorama changes without a new scene or a completed step.
 # Host has already switched the active counter, desk and exit.
@@ -2024,7 +2032,7 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
             dialogue.track_scene_actors(host.walker,supplied_actor)
         else:
             host._track_conversation_actors(dialogue, str(ACTORS.find_key(str(current.speaker))))
-    if counter:
+    if counter or (host.view=="post_office_room" and current.speaker=="Mossner"):
         # The counter portrait takes over from the small figure just like a
         # street conversation. The prompt and the body target are siblings.
         var small:=host.stage.find_child("OpeningMossner",true,false) as TextureRect
@@ -2594,6 +2602,17 @@ func _resume_inspection(token:String,work:Dictionary,brief:bool)->String:
     var page:=int(work.get("page",0))
     var first:=0 in seen or 0.0 in seen
     var second:=1 in seen or 1.0 in seen
+    if token in ["theo:1","radio:1"]:
+        # A saved row is a selection, even when wrong. Never substitute the
+        # correct number, or print arbitrary text from an older save.
+        var selected:=str(work.get("receipt",""))
+        var book:=preload("res://scripts/campaign/claim_book.gd")
+        for row:Array in book.CELLS[token.get_slice(":",0)]:
+            if selected!=row[0][0]:continue
+            if brief:return host._tr("核对所选件号 %s","Check your pick · %s") % selected
+            if token=="theo:1":
+                return host._tr("你标了 %s。和信封上的件号对得上吗？","You marked %s. Does it match the number on the envelope?") % selected
+            return host._tr("你标了 %s。和包裹上的运单号对得上吗？","You marked %s. Does it match the parcel label?") % selected
     if token=="theo:1":
         return host._tr("查签收单","Check the log") if brief else host._tr("查签收单，按件号取出姑妈的信。","Check the receipt log and collect the letter from Theo’s aunt.")
     if token=="radio:1":
@@ -2655,10 +2674,11 @@ func _counter_direction()->String:
     if host.view!="post_office_room" or host.post_office_room_index!=1:return ""
     var token:String=journey.token()
     if token in ["maya_truth:letter","somewhere:0"] or token.is_empty():return ""
-    if not _morning_seen():return host._tr("到左边柜台找 Mossner","See Mossner at the left counter")
+    if counter_conversation_pending():return host._tr("去左边柜台找 Mossner","Meet Mossner at the left counter")
     if token=="music_home:0" or host.modal is Paper:return ""
     if _awaiting_pickup():return host._tr("到左边柜台取信","Collect mail at the left counter")
     var step:Dictionary=journey.current_step()
+    if token=="war_letter:1":return host._tr("回左边柜台看艾琳的信","Irene’s letter at the left counter")
     if step.get("place","")=="post_office" and step.get("kind","")=="inspect":
         return host._tr("回左边的分信柜台","Return to the left counter")
     return ""
@@ -2694,6 +2714,7 @@ func _short_task(full:String)->String:
         if not letter.get("extracted",false) and not letter.get("flap_open",false):
             return host._tr("拆开艾琳的信","Open Irene’s letter")
     if token=="music_home:0":return host._tr("去观景台","Visit the lookout")
+    if at("post_office") and counter_conversation_pending():return host._tr("和 Mossner 聊聊","Talk to Mossner")
     if _awaiting_pickup() and not at("post_office"):return host._tr("回邮局取信","Collect mail at the post office")
     if token=="somewhere:0":
         if at("post_office") and host.post_office_room_index==1:return host._tr("窗下的分信格","Tray by the window")
@@ -2793,6 +2814,8 @@ func _task_summary()->String:
         if host.view=="post_office_room" and host.post_office_room_index==0:
             return host._tr("找 Mossner 取今天的信。","Ask Mossner for today’s mail.")
         return host._tr("回邮局柜台，找 Mossner 接信。","Meet Mossner at the post office counter.")
+    if at("post_office") and counter_conversation_pending():
+        return host._tr("和柜台后的 Mossner 聊聊。","Talk to Mossner at the counter.")
     if journey.token()=="music_home:0":return map_letter_note()
     if _awaiting_pickup():
         if not at("post_office"):return map_letter_note()
