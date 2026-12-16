@@ -2085,12 +2085,12 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
     words.position.y=footer_y-words.size.y-2.0
     var cursor:Dictionary={"language":dialogue.locale,"group":0,"part":0,"asked":false}
     var ask:Button
+    var question_rect:=Rect2(387,footer_y,337,43) if first_handoff else Rect2(365,footer_y,350,43)
     if not extra.is_empty():
         # The existing advance arrow always continues the delivery. Asking is
         # an optional line of conversation and never acknowledges the letter.
         # Even the first handoff wraps at small sizes. It needs the same
         # writing area as the other mornings, with the question underneath.
-        var question_rect:=Rect2(387,footer_y,337,43) if first_handoff else Rect2(365,footer_y,350,43)
         ask=UI.tool_action(dialogue,"",question_rect,func():
             var button:Button=dialogue.get_node("AskResident")
             if dialogue._locked or dialogue._closing or button.disabled:return
@@ -2113,6 +2113,14 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
     var update_question:=func(index:int):
         if not is_instance_valid(ask) or ask.disabled:return
         ask.text=question[int(dialogue.locale=="en")]
+        # Recompute from the original tab on language changes. Long questions
+        # can use the left margin without moving into the continue arrow.
+        var font:=ask.get_theme_font("font")
+        var padding:=ask.get_theme_stylebox("normal").get_minimum_size().x+4.0
+        var ink:=font.get_string_size(ask.text,HORIZONTAL_ALIGNMENT_LEFT,-1,21).x
+        ask.size.x=maxf(question_rect.size.x,ceilf(ink+padding))
+        ask.position.x=question_rect.end.x-ask.size.x
+        ask.pivot_offset=ask.size*.5
         UI.fit_action(ask,26,21)
         ask.visible=index==pages[dialogue.locale].size()-1
     var previous_button:=Dialogue.paper_button(dialogue,"",Rect2(966,footer_y,114,43))
