@@ -171,6 +171,7 @@ func run()->void:
     j.state.briefings={"5":true}
     for dependency:String in j.event("somewhere").get("after",[]):
         j.state.events[dependency].done=true
+        j.state.events[dependency].step=j.event(dependency).steps.size()
     host._post_office_room(1)
     await wait_ready()
     await settle(1)
@@ -189,6 +190,10 @@ func run()->void:
     await settle(1.55)
     await shot("plane")
     verify(host.view=="ending_still" and j.state.get("flight_pending",false),"flight launched")
+    var retry:bool="--qa-landing-retry" in OS.get_cmdline_user_args()
+    var temp_path:=ProjectSettings.globalize_path(j.path+".tmp")
+    var sent:=FileAccess.get_sha256(j.path)
+    if retry:verify(DirAccess.make_dir_absolute(temp_path)==OK,"block only the temporary file")
     verify(FileAccess.get_sha256("user://postal_writing_desk.json")==personal,"no cross-write")
     await settle(2.8)
     await key(KEY_ESCAPE)
@@ -196,10 +201,22 @@ func run()->void:
     await key(KEY_S)
     await settle(3)
     await shot("landing")
+    if retry:
+        await wait_ready()
+        verify(not host.busy and host.view=="ending_still" and node("SaveFailureNotice")!=null,"landing error visible")
+        verify(j.state.get("flight_pending",false) and FileAccess.get_sha256(j.path)==sent,"sent letter unchanged")
+        await shot("landing-retry")
+        verify(DirAccess.remove_absolute(temp_path)==OK,"allow saving again")
     await key(KEY_ENTER)
+    if retry:await wait_ready()
     await settle(1)
     await settle(1.2)
     verify(host.view=="title" and j.state.finished and not j.state.get("flight_pending",false),"returned to title")
+    if retry:
+        var saved=load("res://scripts/campaign/five_day_state.gd").new()
+        saved.path=j.path
+        verify(saved.load_journey() and saved.state.finished and not saved.state.get("flight_pending",false),"completion survived restart")
+        verify(node("SaveFailureNotice")==null and node("EndingReel")==null,"clean title after retry")
     await shot("title")
     print("STATE ",host.view," ",j.token()," ",j.state.finished)
     print("DONE ",checks," ",errors)

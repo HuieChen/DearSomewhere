@@ -174,6 +174,13 @@ func test_pages(scene:Control)->void:
 	var desk:=Desk.new()
 	desk.en="--english" in OS.get_cmdline_user_args()
 	scene.add_child(desk)
+	var start:=Time.get_ticks_usec()
+	var spreads:=desk.paginate_book("S06",20,5)
+	check(not spreads.is_empty(),"reader layout")
+	for i in 40:
+		check(desk.paginate_book("S06",20,5)==spreads,"repeat page "+str(i))
+	print("READER_LAYOUT_41_USEC ",Time.get_ticks_usec()-start)
+	check(desk.paginate_book("S06",32,7)!=spreads,"different type size")
 	desk.go("writing")
 	desk.page_edit(2)
 	check(desk.route.p==1 and desk.draft.pages.size()==2,"page 2")

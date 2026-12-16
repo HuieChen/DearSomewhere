@@ -397,7 +397,13 @@ func _input(event:InputEvent)->void:
 			return
 	if view=="ending_still":
 		var cancel:=event.is_action_pressed("ui_cancel")
-		var click:bool=event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.pressed
+		var click:bool=event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.pressed and not event.canceled
+		if stage.get_meta("retry_landing",false):
+			get_viewport().set_input_as_handled()
+			if busy:return
+			if cancel:_change_scene(_title)
+			elif click or event.is_action_pressed("ui_accept"):_finish_flight()
+			return
 		if busy:
 			var film:=stage.get_node_or_null("EndingReel")
 			if is_instance_valid(film):
@@ -609,18 +615,33 @@ func _close_last_shift() -> void:
 		return
 	await cinema.play(self,letter)
 	if not is_inside_tree() or view!="ending_still":return
-	if campaign.journey.state.get("flight_pending",false):
-		await campaign.journey.write_last_letter(get_tree(),"land")
-		if not is_inside_tree() or view!="ending_still":return
 	if is_instance_valid(cinema):
 		cinema.get_parent().remove_child(cinema)
 		cinema.queue_free()
+	await _finish_flight()
+
+func _finish_flight()->void:
+	# Sending and finishing the film are separate checkpoints. A failed
+	# second write must never submit the letter again or replay the film.
+	busy=true
+	var finished_stage:=stage
+	if campaign.journey.state.get("flight_pending",false):
+		var landed:bool=await campaign.journey.write_last_letter(get_tree(),"land")
+		if not is_inside_tree() or not is_instance_valid(finished_stage) or stage!=finished_stage:return
+		if not landed:
+			stage.set_meta("retry_landing",true)
+			busy=false
+			_show_save_problem(_tr("信已寄出，通关进度没存上。点击或按回车重试，Esc 返回标题。","Letter sent. Couldn’t save completion. Click or press Enter to retry, Esc for the title."),campaign.journey.last_error)
+			if _window_close_deferred:_close_window_after_save.call_deferred()
+			return
+	if stage.has_meta("retry_landing"):
+		stage.remove_meta("retry_landing")
+		_clear_save_problem()
 	busy = false
 	if _window_close_deferred:
 		_close_window_after_save.call_deferred()
 		return
 	# A short breathing space for the last chord. Return even without a keypress.
-	var finished_stage:=stage
 	await get_tree().create_timer(.72).timeout
 	if not busy and is_instance_valid(finished_stage) and stage==finished_stage and view=="ending_still":
 		_change_scene(_title)
