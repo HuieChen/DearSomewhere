@@ -112,6 +112,7 @@ class Destination extends Button:
 # Keep the first observation in view while comparing it with other sources.
 # This control only holds a snapshot. Reading and cancelling never touch the save.
 class FieldNotes extends Control:
+    signal paper_handled(kind:String)
     const UI=preload("res://scripts/ui/paper_ui.gd")
     const MapPaper=preload("res://scripts/rebuild/final_paper_map.gd")
     var slip:Control
@@ -189,14 +190,17 @@ class FieldNotes extends Control:
 
     func _toggle()->void:
         slip.visible=not slip.visible
+        paper_handled.emit("letter_fold" if slip.visible else "letter_return")
         _caption()
 
     func _caption()->void:
         tab.text=title+"  %d/%d"%[page+1,pages.size()] if slip.visible and pages.size()>1 else title
 
     func _turn(delta:int)->void:
+        if pages.size()<2:return
         page=posmod(page+delta,pages.size())
         comparison.text=pages[page]
+        paper_handled.emit("sheet_turn")
         _caption()
 
     func _input(event:InputEvent)->void:

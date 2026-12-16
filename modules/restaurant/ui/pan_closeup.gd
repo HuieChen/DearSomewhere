@@ -1010,15 +1010,30 @@ func _pull_neighbours(bite:Dictionary, travel:Dictionary, push:Vector2) -> void:
 		if Geometry2D.intersect_polygons(bite.surface,other.surface).is_empty(): continue
 		other.pending = (Vector2(other.pending)+push*.44).limit_length(28.0)
 
+# A warm slice can shrink clear of the other body for just one tick. Check
+# the space the rising slice will cross, not only contacts from the last tick.
+func _side_bounds(body:RigidBody2D) -> Rect2:
+	var hull:PackedVector2Array = body.get_meta("fragment_polygon", PackedVector2Array())
+	return _bounds(body.transform * hull) if not hull.is_empty() else Rect2(body.position,Vector2.ZERO)
+
 # The original stove is a side view. Two pieces can still support one
 # another there after a long horizontal push has separated their footprints.
 # Only the actual lift can use the free axis. A visible stack still blocks it.
 func _separate_lane(record:Dictionary) -> bool:
 	var separated := false
 	var body:RigidBody2D = record.body
-	for other in body.get_colliding_bodies():
-		var part:Dictionary = pieces.get(other.get_instance_id(),{})
-		if part.is_empty() or other.has_meta("liquid_state") or other.position.y>=body.position.y: continue
+	var touching := body.get_colliding_bodies()
+	# FoodBody limits launch to 320 upwards and 32 across for at most
+	# .58 s. Under gravity the undamped apex is less than 53 units away.
+	var corridor := _side_bounds(body).grow_individual(19.0,53.0,19.0,0.0)
+	for part:Dictionary in pieces.values():
+		# Physics can consume a seasoning drop just before the next pan redraw.
+		if not is_instance_valid(part.body): continue
+		var other:RigidBody2D = part.body
+		if other==body or other.is_queued_for_deletion() or other.has_meta("liquid_state") or other.position.y>=body.position.y: continue
+		if not touching.has(other) and not corridor.intersects(_side_bounds(other),true): continue
+		# When the overhead footprints really do overlap, keep the physical
+		# stack. Otherwise the extra height axis must also cover take-off.
 		if not Geometry2D.intersect_polygons(record.surface,part.surface).is_empty(): return false
 		separated = true
 	return separated
