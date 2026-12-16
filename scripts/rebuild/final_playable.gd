@@ -818,16 +818,11 @@ func _mount_morning_mossner()->void:
 	var room:=stage.get_node_or_null("PostOfficeInterior") as PostOfficeInterior
 	if not is_instance_valid(room) or not is_instance_valid(room.canvas):return
 	if room.canvas.get_node_or_null("OpeningMossnerLayer")!=null:return
-	var actor:=TextureRect.new()
+	var actor:=AuthoredCast.scene_figure("Mossner")
 	actor.name="OpeningMossner"
-	actor.texture=preload("res://assets/authoring/cast_20261119/mossner_postal_world.png") as Texture2D
 	if actor.texture==null:
 		actor.queue_free()
 		return
-	actor.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
-	actor.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	actor.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	actor.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	var head_y:=PostOfficeInterior.DOOR_RECT.position.y+18.0
 	var tabletop_y:=PostOfficeInterior.COUNTER_TOP_Y
 	# Row 645 of the 819-pixel cutout crosses the middle of the trouser legs.
@@ -1531,7 +1526,7 @@ func _world(arrival:String="") -> void:
 	# ambient neighbours; no invented dialogue or false interaction affordance.
 	var loop_day:bool=campaign.active() and int(campaign.journey.state.day)==3
 	var guest_place:=[ "residential","FoodTruckGuest",Vector2(9750,850),street_height ] if loop_day else [ "community","FoodTruckGuest",Vector2(11730,850),street_height ]
-	for figure:Array in [["postal","Naonao",Vector2(1060,850),street_height],guest_place,["community","Siri",AuthoredCast.SIRI_WORLD_FOOT,210.0]]:
+	for figure:Array in [["postal","Naonao",Vector2(1060,850),street_height],guest_place,["community","Siri",AuthoredCast.SIRI_WORLD_FOOT,AuthoredCast.SIRI_WORLD_HEIGHT]]:
 		if road.family!=figure[0]:continue
 		var neighbour := AuthoredCast.scene_figure(figure[1])
 		neighbour.name=figure[1]
@@ -3056,6 +3051,8 @@ func _map(return_to_paper:Callable=Callable(),from_bag:=true,restore_source:Stri
 	var held_id:String=campaign.journey.current_id() if campaign.active() else ""
 	var facts:Array=campaign.carried_observations(held_id) if not held_id.is_empty() else []
 	var investigating:bool=not held_id.is_empty() and campaign.has_mail_to_present(held_id)
+	const Trail=preload("res://scripts/campaign/letter_trail.gd")
+	var relay:=held_id=="solmere" and Trail.carrying_town_letter(campaign.journey)
 	var map_letter:Control
 	var bounds:=Rect2(175,80,1250,740)
 	var field_notes:Array[String]=[]
@@ -3081,6 +3078,9 @@ func _map(return_to_paper:Callable=Callable(),from_bag:=true,restore_source:Stri
 		for index:int in campaign.journey.unsigned_remaining():
 			var entry:Array=mail.SLIPS[index-1]
 			field_notes.append(_tr(entry[0],entry[1]))
+	elif relay:
+		bounds=Rect2(458,80,1090,740)
+		map_letter=Trail.town_sheet(self,root)
 	elif not facts.is_empty():
 		bounds=Rect2(458,80,1090,740)
 		map_letter=_place_map_letter(root,held_id,facts)
@@ -3123,8 +3123,8 @@ func _map(return_to_paper:Callable=Callable(),from_bag:=true,restore_source:Stri
 	if sorting:
 		root.add_child(mail)
 		mail.configure(self,map,root,_map.bind(return_to_paper,from_bag,"",true,1))
-	if investigating and map_letter!=null:
-		preload("res://scripts/campaign/letter_trail.gd").new().install(map,map_letter)
+	if (investigating or relay) and map_letter!=null:
+		Trail.new().install(map,map_letter)
 	if not field_notes.is_empty():
 		var paper:=UI.stationery(root,Rect2(46,782,1508,108))
 		paper.name="MapSourcePaper"
@@ -3174,6 +3174,19 @@ func _place_map_letter(root:Control,id:String,facts:Array)->Control:
 	letter.pivot_offset=letter.size*.5
 	letter.rotation=-.055
 	return letter
+
+func _carry_to_door(destination:String)->void:
+	# A drag brings the sheet into an open room. A map tap still visits the street.
+	# No hint, automatic conversation or delivery, even on the intended doorstep.
+	if busy:return
+	if destination=="post_office" and view!="post_office_room":
+		sound.play("paper")
+		_change_scene(_post_office_room,false,"","",true)
+	elif destination in SHOP_INTERIORS and destination!=view and campaign.can_enter_shop(destination) and campaign.keeper_location(destination)=="inside":
+		sound.play("paper")
+		_queue_interior(destination)
+		_change_scene(_shop_room.bind(destination),false,"",destination,true)
+	else:_visit_map_destination(destination)
 
 func _visit_map_destination(destination:String)->void:
 	if busy:return

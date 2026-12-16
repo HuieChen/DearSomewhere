@@ -2,6 +2,27 @@ extends Control
 ## A held letter previews a place and can take Anne there.
 const Map = preload("res://scripts/rebuild/final_paper_map.gd")
 const UI = preload("res://scripts/ui/paper_ui.gd")
+const Mail=preload("res://scripts/campaign/authored_mail.gd")
+
+static func carrying_town_letter(journey)->bool:
+    return journey.token() in ["solmere:2","solmere:3","solmere:4","solmere:5","solmere:6"]
+
+static func town_sheet(game:Control,parent:Control)->Control:
+    var original:Dictionary=game.campaign.journey.event("solmere").steps[0]
+    var pages:Array=original.letter_pages_en if game.preferences.values.language=="en" else original.letter_pages
+    var leaf:=Mail.place(parent,"thanks_sheet",Rect2(85,199,292,374))
+    var box:=Mail.stock_bounds(leaf)
+    leaf.name="CarriedTownLetter"
+    leaf.pivot_offset=leaf.size*.5
+    leaf.rotation=-.048
+    var paragraphs:=str(pages.back()).split("\n\n",false)
+    var words:="\n\n".join(paragraphs.slice(maxi(0,paragraphs.size()-2)))
+    var closing:=UI.label(leaf,words,Rect2(box.position+box.size*Vector2(.12,.17),box.size*Vector2(.76,.63)),21,UI.INK)
+    closing.name="TownLetterClosing"
+    closing.mouse_filter=Control.MOUSE_FILTER_IGNORE
+    closing.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+    preload("res://scripts/campaign/letter_ink.gd").margin_art(leaf,box,"solmere",0)
+    return leaf
 const SOUNDS := {
     "post_office":"stamp","chess_stall":"chess_stone","bookstore":"sheet_turn",
     "tarot_shop":"tarot_shuffle","record_store":"snap","statue":"water",
@@ -70,7 +91,7 @@ func install(owner_map:Map,mail:Control)->void:
     host=map._host()
     letter=mail
     token=host.campaign.journey.token()
-    if token not in host.campaign.ROUND_LEADS:
+    if token not in host.campaign.ROUND_LEADS and not carrying_town_letter(host.campaign.journey):
         queue_free()
         return
     # Old saves may lack the inspection even though the letter is in the bag.
@@ -142,7 +163,10 @@ func _input(event:InputEvent)->void:
         var chosen:=place
         var depart:bool=moving and not chosen.is_empty() and not host.busy and token==host.campaign.journey.token()
         _return_home(depart)
-        if depart:host._visit_map_destination(chosen)
+        if depart:
+            if carrying_town_letter(host.campaign.journey):
+                host._carry_to_door(chosen)
+            else:host._visit_map_destination(chosen)
 
 func _notification(what:int)->void:
     if what==NOTIFICATION_WM_WINDOW_FOCUS_OUT and held:_return_home()

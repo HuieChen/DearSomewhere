@@ -66,7 +66,7 @@ const LETTER_REFERRALS := {
         "Xanni":["节目单我收过一份。你想问那晚听起来是什么样，去观景台吧。那边有人比我记得清楚。","I kept a programme. If you want to know what it sounded like, try the lookout. Someone there remembers it better than I do."]
     },
     "music_home:2": {
-        "cici":["找 Siri 啊？去树下看看。它最喜欢往 Arthur 怀里钻。","Looking for Siri? Try under the tree. He loves to curl up in Arthur’s lap."],
+        "cici":["小浣熊常去树下找 Arthur。","Raccoon often goes to see Arthur under the tree."],
         "咸鱼":["小浣熊？它刚往棋摊那边跑，嘴里还学怪兽叫呢。","Raccoon? It just ran towards the chess corner, doing its best monster impression."]
     },
     "offer:1": {
@@ -124,7 +124,7 @@ const AMBIENT={
     "Siri":["Siri 看了看你，把尾巴收回菜筐旁。","Siri glances at you and tucks its tail in beside the vegetable basket."],
     "Naonao":["棋摊那边还有空位。","There's still a seat by the chessboard."],
     "BEETMAN":["别看那根萝卜，我还没想好拿它做什么呢。","Don't mind that radish. I haven't worked out what to do with it yet."],
-    "guitarist":["刚才那一段，我还想再弹一遍。你听着，会不会太快了？","I’d like to play that bit again. Did it sound too fast to you?"],
+    "guitarist":["有些曲子，我喜欢归喜欢。编曲有问题，我也照说。","I can like a song and still have a thing or two to say about the arrangement."],
 }
 var host:Control
 var journey:RefCounted=State.new()
@@ -138,7 +138,6 @@ var music:AudioStreamPlayer
 const MUSIC_CARD_TRACK := preload("res://assets/audio/story/kaiju_card.wav")
 const MUSIC_CARD_BOOST_DB := 2.0
 const MusicPopUp := preload("res://scripts/campaign/music_pop_up.gd")
-const CardInk := preload("res://scripts/campaign/music_card_ink.gd")
 const CARD_PICKUP_DISTANCE := 102.0
 const CARD_HEARING_DISTANCE := 1120.0
 var street_music_gain := 0.0
@@ -280,16 +279,16 @@ func _counter_reply(day:int)->Array:
                 {"speaker":"Mossner","zh":"嗯。刚替她看店那阵，谁推门进来都要问我一句：「她今天不在啊？」","en":"Yes. For weeks, everyone asked, ‘Is she off today?’"}]
         2:
             return [
-                {"speaker":"Mossner","zh":"先别往前挪，少的那一格空着。你念号，我来对，咱俩再数一遍。","en":"Don’t move anything along. Leave the gap. You read me the numbers and I’ll check them off. Let’s count again."}]
+                {"speaker":"Mossner","zh":"那格就空着。上回我挪了一件去补，数到最后，倒像是少了只箱子。","en":"Leave its space empty. I shifted everything along once. By the end it looked as though we’d lost a whole crate."}]
         3:
             return [
                 {"speaker":"Mossner","zh":"上回我也碰上过。两个地址都没错，就差了一个星期。幸亏我又看了一眼存根上重投的日子。","en":"Both were right, a week apart. The date on the stub settled it."}]
         4:
             return [
-                {"speaker":"Mossner","zh":"还没寄出去就能还。写信的人要是拿不定主意，先搁我这儿。","en":"If it hasn’t gone out, we can give it back. If they’re still making up their mind, I’ll hold it here."}]
+                {"speaker":"Mossner","zh":"还没寄出去的话，就还给写信的人。","en":"If it hasn’t gone out yet, give it back to the sender."}]
         5:
             return [
-                {"speaker":"Mossner","zh":"嗯。我给它单搁了一格，怕叫别的信压着。还没人来领。","en":"Yes. I gave it a slot of its own so the letters wouldn’t squash it. Nobody’s claimed it yet."}]
+                {"speaker":"Mossner","zh":"嗯，一直没人来领。","en":"Yes. Nobody’s come for it yet."}]
     return []
 
 func _morning_words(day:int)->Array:
@@ -1036,6 +1035,7 @@ func _sync_chess_siri()->void:
     var world:Control=host._street_road.world
     var floor_siri:=world.get_node_or_null("RaccoonAtChess") as TextureRect
     if floor_siri==null:return
+    if host.modal is Dialogue and host.modal.siri_holder==floor_siri:return
     var visitor=world.get_node_or_null("ChessVisitor")
     var held:bool=visitor!=null and visitor.guest=="resident" and is_instance_valid(visitor.figure)
     floor_siri.visible=not held
@@ -1068,14 +1068,14 @@ func _mount_supplied_actor()->void:
     if speaker=="小浣熊" and place=="chess_stall" and family=="postal":
         supplied_actor=host._street_road.world.get_node_or_null("RaccoonAtChess") as TextureRect
         if is_instance_valid(supplied_actor):return
-        supplied_actor=TextureRect.new()
-        supplied_actor.texture=CardInk.raccoon()
-        supplied_actor.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
-        supplied_actor.mouse_filter=Control.MOUSE_FILTER_IGNORE
+        supplied_actor=AuthoredCast.scene_figure("Siri")
         supplied_actor.name="RaccoonAtChess"
         supplied_actor.modulate=host.walker.modulate
         supplied_actor.z_index=1
-        UI.place(supplied_actor,host._street_road.world,Rect2(_anchor(place)-150,725,151,123))
+        var siri_size:=Vector2(supplied_actor.texture.get_size().aspect(),1.0)*AuthoredCast.SIRI_WORLD_HEIGHT
+        # Leave space for Anne at the handoff mark, clear of Siri's ears.
+        var siri_foot:=Vector2(_anchor(place)-193,848)
+        UI.place(supplied_actor,host._street_road.world,Rect2(siri_foot-siri_size*Vector2(.5,1),siri_size))
         host._street_road.ambient_figures.append(supplied_actor)
         return
     var arthur_at_chess:bool=speaker=="Arthur" and place=="chess_stall"
@@ -1176,7 +1176,7 @@ func intercept_actor(id:String, from_dialogue_cue:=false)->bool:
             return true
     if id=="resident" and not (active() and journey.current_step().get("speaker","")=="Arthur" and at(str(journey.current_step().place))):
         _talk({"speaker":"Arthur","lines":[],"ambient":true,"casual":true,"turns":[
-            {"speaker":"Arthur","zh":"坐这边吧，能看清。先说好，瞧见我走错了也别提醒我。","en":"Sit here, you’ll have a good view. Now, if you see me make a bad move, don’t you go telling me."}
+            {"speaker":"Arthur","zh":"坐吧。","en":"Have a seat."}
         ]},Callable(),from_dialogue_cue)
         return true
     if active():
@@ -1241,9 +1241,9 @@ func _habit_words(id:String)->Array:
     var minute:=int(host.core.state.minute)
     if host.view=="world" and KEEPER_SHOPS.has(id) and keeper_location(KEEPER_SHOPS[id])=="doorstep":
         match id:
-            "bookseller":return ["这本得再晾会儿。想看的话，我给你翻，书脊还有点潮。","This one needs a bit longer to dry. I’ll turn the pages for you if you like. The spine’s still damp."]
-            "TarotGuest":return ["等我把这叠收好啊。……哎，刚数到哪儿了？","Let me just put this stack away. …Oh, where did I get to?"]
-            "record_clerk":return ["吓我一跳。还好是根头发，我以为这么长一道划痕呢。","Gave me a fright. Just a hair, thank goodness. I thought that was a scratch the whole way across."]
+            "bookseller":return ["书脊还有点潮，得摊开晾一会儿。","The spine’s still damp. I’ll leave it open to dry."]
+            "TarotGuest":return ["等一下，我把牌收好。","Just a second, let me put these away."]
+            "record_clerk":return ["还好，是根头发。我以为唱片划了。","Oh, it’s a hair. I thought the record was scratched."]
     match id:
         "community":
             if int(journey.state.day)==2 and journey.state.events.cat_letter.done and not journey.state.events.food_application.done:
@@ -1702,18 +1702,18 @@ const SECOND_LOOK := {
 }
 
 const LOCAL_REPLIES := {
-    "闹闹":["这字我认得！……等会儿，我再看看。哎，认错了。","I know that hand! …Hang on, let me look again. Oh, no, I was wrong."],
+    "闹闹":["没见过这笔迹。","I’ve never seen that handwriting."],
     "尘缘":["小心，杯底有水。你先拿着吧。","Careful, the table’s wet. Hang on to it."],
-    "BEETMAN":["别往我手里塞，我这两只手都是泥。就这么看吧……没见过。","Don’t hand it to me, I’ve got dirt on both hands. Hold it there… No, I don’t know it."],
-    "Maya":["我拿不准。光看这几个字，我怕给你指错了人。","I can’t be sure from just those few words. I’d hate to send you to the wrong person."],
+    "BEETMAN":["我手上全是泥，先别给我。","My hands are muddy. You hold it."],
+    "Maya":["我也认不出来。","I can’t place it either."],
     "咸鱼":["拿高点，我手上全是油。嗯，不是我的。","Hold it up a little. My hands are greasy. No, that’s not mine."],
     "cici":["我看看背面……还是认不出来。","Let me see the back… No, I can’t tell."],
-    "Xanni":["朝亮处偏一点。对，就这样。唉，我也认不出。","Tilt it towards the light a little. There. No luck, I’m afraid."],
-    "Arthur":["我倒能猜一个。猜错了还得你跑回来，算了。","I could guess. But you’d be the one walking all the way back if I’m wrong."],
+    "Xanni":["我也没见过。","I haven’t seen it either."],
+    "Arthur":["这封你得再问问。","You’ll have to ask around."],
     "冥冥":["我没见过。别放这儿，筐底下有水。","I haven’t seen it. Mind the water under the crate."],
     "Rae":["拿稳了，风大。我也认不出来。","Hold on tight, it’s windy. I can’t place it."],
-    "Theo":["抱歉，我刚才走神了。你说这封？我没见过。","Sorry, my mind was wandering. This one? No, I haven’t seen it."],
-    "夏透明":["给我的？我看看。嗯，这回你可找错人了。","For me? Let’s see. Ah, you’ve got the wrong person this time."]
+    "Theo":["抱歉，帮不上忙。","Sorry, I can’t help with that one."],
+    "夏透明":["这封不是给我的。","That one isn’t for me."]
 }
 
 func _referral_words(token:String,person:String)->Array:
@@ -1724,7 +1724,7 @@ func _referral_words(token:String,person:String)->Array:
     var saved:Dictionary=journey.work(token.get_slice(":",0))
     if _heard_referrals(token,saved).is_empty() and SECOND_LOOK.has(token):
         return SECOND_LOOK[token]
-    if person=="尘缘" and int(journey.state.day)==3:return ["这封不是我的。你慢点儿收，别把角折了。","That one isn’t mine. Careful you don’t bend the corner putting it away."]
+    if person=="尘缘" and int(journey.state.day)==3:return ["不是我的。","It’s not mine."]
     return LOCAL_REPLIES.get(person,["这封我也认不出。","I don’t recognise this one either."])
 
 # An optional next stop, never filed as something Anne has witnessed.
@@ -2007,13 +2007,16 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
     dialogue.speaker_portraits=portraits.duplicate()
     for speaker:String in portraits:
         dialogue.speaker_portraits[EN_SPEAKERS.get(speaker,speaker)]=portraits[speaker]
-    if journey.token()==FoodStash.TOKEN:
+    var birthday:bool=journey.token()=="music_home:2" and current.speaker=="小浣熊"
+    if journey.token()==FoodStash.TOKEN or birthday:
         dialogue.speaker_portraits["小浣熊"]="chess_raccoon"
         dialogue.speaker_portraits["Raccoon"]="chess_raccoon"
         if host.view=="world":
             var visitor=host._street_road.world.get_node_or_null("ChessVisitor")
             if visitor!=null and visitor.guest=="resident":
                 dialogue.siri_holder=visitor.figure
+            elif birthday:
+                dialogue.siri_holder=host._street_road.world.get_node_or_null("RaccoonAtChess")
     var first:Dictionary=pages[dialogue.locale][0]
     var portrait:String=str(portraits.get(current.speaker,SuppliedCast.portrait_key(str(current.speaker))))
     if current.speaker=="小浣熊":portrait=""
@@ -2056,7 +2059,7 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
     dialogue.cue.connect(func(kind:String):
         if kind=="flip" and dialogue.get_meta("emotion","") in ["thoughtful","reserved","hesitant","disappointed"]:return
         host.sound.play(kind))
-    if journey.token()=="music_home:2" and current.speaker=="小浣熊":
+    if birthday:
         var card_sound:=AudioStreamPlayer.new()
         card_sound.stream=MUSIC_CARD_TRACK
         card_sound.bus=music.bus
