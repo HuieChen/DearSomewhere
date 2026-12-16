@@ -362,6 +362,10 @@ func run()->void:
         and awning.size.x==strip.get_node("MissingFries").size.x
         and awning.size.y>65,"same street awning spans the serving window")
     var portrait:=Rect2(hatch.position+cook.position,cook.size)
+    # The spoon crosses the fingers at row 411 in the original chef drawing.
+    var grip_y:float=portrait.position.y+411.0*portrait.size.y/cook.texture.get_height()
+    verify(portrait.position==Vector2(153,91) and grip_y<ledge.position.y
+        and ledge.get_rect().end.y<=strip.get_node("MissingFries").size.y,"spoon grip clears the sill without moving the chef or cutting off the ledge")
     verify(left_post.get_rect().end.x<portrait.position.x and right_post.position.x>portrait.end.x
         and portrait.position.y>awning.get_rect().end.y,"both window sides and the whole hat are visible")
     verify(ledge.position.x<left_post.get_rect().end.x and ledge.get_rect().end.x>right_post.position.x
