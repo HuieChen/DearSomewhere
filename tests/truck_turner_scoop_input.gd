@@ -29,7 +29,11 @@ func test_regrip() -> void:
 	check(lens._hover_carry and not lens._turner_on_pan(),"re-aim interrupts release on the next frame")
 	var lip:Vector2=lens._carry_pose().face(lens.BLADE_LIP)
 	check(lip.distance_to(a)<1.0,"no gap between handoff and next contact")
-	check(float(state.stir_work)==dry,"no food touched in flight")
+	hover(lens.pieces[food.get_instance_id()].art.position)
+	await RenderingServer.frame_post_draw
+	hover(a)
+	await RenderingServer.frame_post_draw
+	check(float(state.stir_work)==dry,"re-aiming across the carrot does not push it")
 	stroke(a,"down")
 	var margin:=center+Vector2(0,-lens.RIM-12)
 	stroke(margin,"up")
