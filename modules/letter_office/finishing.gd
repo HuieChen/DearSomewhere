@@ -21,7 +21,8 @@ const SPOON_SIZE:Vector2=Tools.AREAS.spoon.size*KIT_ZOOM
 const SEAL_SIZE:Vector2=Tools.AREAS.seal.size*KIT_ZOOM
 const BEADS_SIZE:Vector2=Tools.AREAS.beads.size*KIT_ZOOM*.74
 const SPOON_BOWL:=Vector2(60.0/320,26.0/97)
-const SPOON_REST:=Vector2(124,238)
+const SPOON_REST:=Vector2(108,164)
+const HEATING_POINT:=Vector2(160,252)
 const MIN_CONTACT:=.12
 const SEAM_REACH:=80.0
 # Coordinates in the authored spoon sprite. The grip stays at its existing anchor.
@@ -59,11 +60,11 @@ var pellets:=false
 var spoon:=SPOON_REST
 var heat:=0.0
 var pour:=0.0
-var pool:=Vector2(720,525)
+var pool:=Vector2(720,408)
 var pour_good:=false
 var pour_committed:=false
 var stamp:=STAMP_REST
-var stamp_contact:=Vector2(720,525)
+var stamp_contact:=Vector2(720,408)
 var press_time:=0.0
 var press_anchor:=Vector2.ZERO
 var coverage:=0.0
@@ -87,7 +88,7 @@ func pour_target()->Vector2:
 
 func can_pour()->bool:
 	return candle and pellets and heat>=1 and pour_target().distance_to(SEAM)<=SEAM_REACH
-const SEAM=Vector2(720,525)
+const SEAM=Vector2(720,408)
 const WICK=Vector2(160,461)
 const BOX=Rect2(302,626,107,18)
 func _init(host: Control) -> void: g=host
@@ -133,7 +134,11 @@ func mouse_move(p: Vector2) -> void:
 			elif not match_lit: strike=0
 			if not candle and match_lit and p.distance_to(WICK)<34:
 				candle=true;phase="PELLETS";g.audio.play("FIRE_LOOP");say()
-		"spoon": spoon=(p-spoon_grip).clamp(Vector2(75,210),Vector2(1250,750))
+		"spoon":
+			spoon=(p-spoon_grip).clamp(Vector2(94,142),Vector2(1250,690))
+			if absf(spoon.x-WICK.x)<105 and spoon.y>HEATING_POINT.y-16:
+				spoon.y=HEATING_POINT.y
+				if absf(spoon.x-WICK.x)<48:spoon.x=WICK.x
 		"stamp": move_stamp((p-stamp_grip).clamp(Vector2(400,270),Vector2(1240,730)))
 	g.queue_redraw()
 func input(p: Vector2, down: bool) -> void:
@@ -234,7 +239,7 @@ func tick(delta: float) -> void:
 		flap=move_toward(flap,0,delta*3.5)
 		returning_flap=flap>0
 	if inserted and g.stage=="ENVELOPE":letter_pos=letter_pos.lerp(Vector2(720,555),1-exp(-delta*8))
-	if phase in ["STAMP","COOL"]:spoon=spoon.lerp(SPOON_REST,1-exp(-delta*5))
+	if phase in ["STAMP","COOL"]:spoon=spoon.lerp(SPOON_REST,1-exp(-delta*9))
 	if match_lit:
 		match_life-=delta
 		if match_life<=0: match_lit=false
@@ -260,7 +265,7 @@ func tick(delta: float) -> void:
 		stamp=cooling_stamp_position()
 		if cool>=1.8 and g.stage=="WAX_SEAL": g.stage="SEND";g.build_ui();say();g.changed()
 func serialize() -> Dictionary:
-	var state: Dictionary={}
+	var state: Dictionary={"seam_y":SEAM.y}
 	for key in ["inserted","flap","phase","candle","pellets","heat","pour","pool","pour_good","pour_committed","impressed","impression_good","impression_depth","cool","letter_pos","spoon","in_pocket","stamp_contact"]:
 		var value=get(key)
 		state[key]=[value.x,value.y] if value is Vector2 else value
@@ -271,9 +276,13 @@ func serialize() -> Dictionary:
 	return state
 func restore(state: Dictionary) -> void:
 	for key in state:
-		if key not in serialize(): continue
+		if key=="seam_y" or key not in serialize(): continue
 		var value=state[key]
 		set(key,Vector2(value[0],value[1]) if value is Array else value)
+	if not state.has("seam_y"):
+		if state.has("pool"):pool.y+=SEAM.y-525
+		if state.has("stamp_contact"):stamp_contact.y+=SEAM.y-525
+		if phase in ["MELT","POUR"] and absf(spoon.x-WICK.x)<105 and spoon.y>HEATING_POINT.y:spoon=HEATING_POINT
 	if impressed and not state.has("impression_depth"):
 		impression_depth=1.0 if impression_good else .28
 	if candle:burn_age=1.0
@@ -288,8 +297,7 @@ func restore(state: Dictionary) -> void:
 func ellipse(center: Vector2, radius: Vector2, color: Color) -> void: g.draw_ellipse_custom(center,radius,color)
 func poly(points: Array, color: String) -> void: g.painted_polygon(PackedVector2Array(points),Color(color),0.22)
 func bowl_above_flame()->bool:
-	var offset:=spoon-WICK
-	return absf(offset.x)<SPOON_SIZE.x*.13 and offset.y>=-55 and offset.y<=-22
+	return absf(spoon.x-HEATING_POINT.x)<50 and absf(spoon.y-HEATING_POINT.y)<17
 
 func cooling_stamp_position()->Vector2:
 	var travel:=smoothstep(.22,.76,cool)
@@ -312,7 +320,7 @@ func bead(at: Vector2, size: float = 1.0, _seed_value: int = 0) -> void:
 func candle_art() -> void:
 	var extent:Vector2=Tools.AREAS.candle.size*KIT_ZOOM*.82
 	var scale:=extent.x/146.0
-	var cover:=1.0-smoothstep(0,48,spoon.distance_to(WICK-Vector2(0,37)))
+	var cover:=0.0
 	Tools.paint_candle(g,Rect2(WICK-Tools.WICK_SOURCE*scale,extent),candle,time,cover,lerpf(.35,1.0,smoothstep(0,.18,burn_age)))
 func stamp_art(at: Vector2) -> void:
 	# The wood and brass travel as a single rigid body. The wax carries the pressure.
@@ -426,7 +434,6 @@ func envelope(at: Vector2 = Vector2(720,545), scale: float = 1.0, show_letter: b
 	g.draw_polyline(PackedVector2Array([corner+down+Vector2(5,-6),notch,right+down-Vector2(5,6)]),seam,3.5,true)
 	if tip.y>MOUTH_Y:draw_flap(tip,true)
 	if show_letter and not in_pocket and not inserted:g.folded_sheet(letter_pos,HALF_PAPER)
-	if Rect2(500,430,440,245).has_point(pool): wax_art()
 	g.draw_set_transform(Vector2.ZERO)
 func bead_origin()->Vector2:
 	return BEAD_PILE-PELLET_GRIP*BEADS_SIZE
@@ -435,14 +442,21 @@ func draw() -> void:
 	# All four tools already occupy the wood when the sheet is folded.
 	if g.stage=="ENVELOPE":envelope(Vector2(720,545),1,true)
 	elif g.stage in ["WAX_SEAL","SEND"]:
-		envelope()
-		if not Rect2(500,430,440,245).has_point(pool):wax_art()
+		var travel:=smoothstep(0,.36,postage_time)
+		envelope(Vector2(720,545-117*travel))
+		if phase=="POUR":
+			var tint:=Color("a95a38") if can_pour() else Color("aa6d4eaa")
+			g.draw_arc(SEAM,18,0,TAU,36,tint,2.0,true)
+			if can_pour():g.draw_circle(SEAM,5,tint)
+		wax_art()
 		var kind:int=g.NAMES.find(g.stamp)
 		var start:Vector2=g.postage_rect(kind).get_center()-Vector2(0,7)
-		var travel:=smoothstep(0,.36,postage_time)
-		var center:=start.lerp(Vector2(892,466),travel)
-		g.Paper.paint(g,Rect2(center-Vector2(38,29),Vector2(76,58)),kind,false)
-		g.draw_stamp(center,kind,.62)
+		var center:=start.lerp(Vector2(892,357),travel)
+		if g.assigned_postage:
+			preload("atelier/postage.gd").paint(g,Rect2(center-Vector2(35,36),Vector2(70,72)),g.postage_id)
+		else:
+			g.Paper.paint(g,Rect2(center-Vector2(38,29),Vector2(76,58)),kind,false)
+			g.draw_stamp(center,kind,.62)
 	draw_kit()
 
 func draw_kit()->void:

@@ -1,0 +1,6 @@
+Squeaky Cork by iainmccurdy, 18 January 2024
+https://freesound.org/people/iainmccurdy/sounds/719664/
+Creative Commons Attribution 4.0 International
+https://creativecommons.org/licenses/by/4.0/
+Source audio https://cdn.freesound.org/previews/719/719664_3655844-hq.mp3
+Changes for Dear Somewhere: mono excerpts with gain, pitch, timing and edge fades. Insertion uses 37.496-37.702 and 29.249-29.480. Removal uses 31.738-32.170.

@@ -16,6 +16,9 @@ static func write(work:Dictionary,images:Array,catalogue:Dictionary)->String:
 	if DirAccess.make_dir_absolute(temp)!=OK:return ""
 	var words:=PackedStringArray()
 	var sources:={}
+	var postage:String=work.get("postage","")
+	var post=preload("postage.gd")
+	if post.stock.has(postage):sources[postage]=post.stock[postage]
 	var html:="<!doctype html><meta charset='utf-8'><title>Dear Somewhere</title><style>img{max-width:100%;display:block;break-after:page}</style>"
 	var zip:=ZIPPacker.new()
 	if zip.open(temp+"/pages.cbz")!=OK:return ""
@@ -39,7 +42,7 @@ static func write(work:Dictionary,images:Array,catalogue:Dictionary)->String:
 	var credits:="Dear Somewhere · Cropped and arranged by the writer\n"
 	for key in sources:
 		var s:Dictionary=sources[key]
-		if key.begins_with("ph_"):license_note=FileAccess.get_file_as_string("res://modules/letter_office/atelier/art/Phosphor-MIT.txt")
+		if key.begins_with("noto_"):license_note=FileAccess.get_file_as_string("res://modules/letter_office/atelier/art/Noto-LICENSE.txt")
 		credits+=s.title+" · "+s.creator+" · "+s.license+" "+s.source+"\n"
 	credits+="https://creativecommons.org/licenses/by/4.0/\nhttps://creativecommons.org/publicdomain/zero/1.0/"
 	if license_note!="":credits+="\n"+license_note
@@ -54,9 +57,11 @@ static func write(work:Dictionary,images:Array,catalogue:Dictionary)->String:
 			if sources[id].source.contains("chinese-poetry"):
 				backup["chinese-poetry-MIT.txt"]=FileAccess.get_file_as_string("res://modules/letter_office/studio/assets/licenses/chinese-poetry-MIT.txt")
 			continue
-		var raw:=FileAccess.get_file_as_bytes(sources[id].path)
+		var raw:PackedByteArray=post.bytes(sources[id])
 		if raw.is_empty():return ""
-		backup["assets/"+sources[id].path.get_file().trim_suffix(".bin")]=raw
+		var name:String=id+".webp" if sources[id].has("offset") else sources[id].path.get_file().trim_suffix(".bin")
+		backup["assets/"+name]=raw
+		if id.begins_with("noto_"):backup["Noto-LICENSE.txt"]=license_note
 	if not package(temp+"/project.zip",backup):return ""
 	if DirAccess.rename_absolute(temp,path)!=OK:return ""
 	return path
