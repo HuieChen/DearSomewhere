@@ -6,6 +6,7 @@ var FACE:Font=preload("res://scripts/bookshop/editions.gd").FACE
 const FLAGS=TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE
 func _initialize()->void:
 	var db:Dictionary=JSON.parse_string(FileAccess.get_file_as_string(DIR+"editions.json"))
+	db.merge(JSON.parse_string(FileAccess.get_file_as_string(DIR+"translations.json")))
 	var ts:=TextServerManager.get_primary_interface()
 	var fonts:=FACE.get_rids()
 	var start:=Time.get_ticks_msec()

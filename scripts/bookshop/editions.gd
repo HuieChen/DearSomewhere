@@ -19,6 +19,8 @@ static func edition(id:String)->Dictionary:
 	if manifest.is_empty() and FileAccess.file_exists(DIR+"editions.json"):
 		var obj=JSON.parse_string(FileAccess.get_file_as_string(DIR+"editions.json"))
 		if obj is Dictionary:manifest=obj
+		var extra=JSON.parse_string(FileAccess.get_file_as_string(DIR+"translations.json"))
+		if extra is Dictionary:manifest.merge(extra)
 	return manifest.get(id,{})
 
 static func available(id:String)->bool:
@@ -44,6 +46,9 @@ static func open(id:String)->bool:
 	layouts=index
 	body=text
 	return true
+
+static func translated(id:String)->bool:
+	return not edition(id+"-zh").is_empty() and available(id+"-zh")
 
 static func language(id:String,en:bool)->String:
 	if id=="008":return "Chinese · Four surviving volumes" if en else "中文 · 传世四卷本"
