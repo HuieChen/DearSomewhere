@@ -2,6 +2,7 @@ extends Control
 ## September letter-office folding gesture and finishing controller in the town workshop.
 signal finished(stamp:String)
 signal checkpoint
+const DeskArt=preload("res://modules/letter_office/desk_view.gd")
 const Finish=preload("res://modules/letter_office/finishing.gd")
 const Paper=preload("res://extensions/collage_letter/scripts/letter_paper.gd")
 const Text=preload("res://extensions/collage_letter/scripts/v3/chinese.gd")
@@ -45,6 +46,7 @@ func _ready()->void:
 	face.draw.connect(func():
 		var r:=Rect2(Vector2.ZERO,LETTER.size)
 		if custom_stock>=0:preload("res://modules/letter_office/studio/letter_paper.gd").paint(face,r,custom_stock,false)
+		elif assigned_postage:DeskArt.sheet(face,r,paper_style==3)
 		else:Paper.sheet(face,r,paper_style,false))
 	grab_focus()
 	say("")
@@ -81,7 +83,7 @@ func say(_hint:String)->void:
 		line.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		line.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 		line.mouse_filter=Control.MOUSE_FILTER_IGNORE
-		line.add_theme_stylebox_override("normal",paper.label_stock(Color("ffedcf"),Vector2(12,4)))
+		line.add_theme_stylebox_override("normal",paper.Fittings.stock("paper",paper.STOCK_TINT,Vector2(12,4)))
 		line.add_theme_color_override("font_shadow_color",Color.TRANSPARENT)
 		line.add_theme_constant_override("shadow_offset_y",1)
 	line.text=accessibility_description
@@ -313,5 +315,5 @@ func draw_stamp(at:Vector2,kind:int,factor:float) -> void:
 func draw_stock(rect:Rect2)->void:
 	if custom_stock>=0:
 		preload("res://modules/letter_office/studio/letter_paper.gd").paint(self,rect,custom_stock,false)
-	else:
-		Paper.sheet(self,rect,paper_style,false)
+	elif assigned_postage:DeskArt.sheet(self,rect,paper_style==3)
+	else:Paper.sheet(self,rect,paper_style,false)
