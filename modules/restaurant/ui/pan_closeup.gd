@@ -177,7 +177,7 @@ func _ready() -> void:
 	mouse_exited.connect(_set_hover.bind(false))
 	set_process(false)
 
-func enter() -> void:
+func enter(resuming := false) -> void:
 	var w = game.world
 	if visible or (not w.controls_enabled and not is_instance_valid(game.service)) or game.modal.visible or not w.pan.on_stove() or w.plated: return
 	if w._knife_held or is_instance_valid(w._held) or w.has_active_utensil() or w.lid.active or w.plate.active or w.pan.faucet_dragging: return
@@ -204,7 +204,9 @@ func enter() -> void:
 	_tip_for = 0
 	w.set_controls_enabled(false,true)
 	game.world.set_meta("closeup_live",true)
-	_spill.reset(w.pan)
+	# The pause sheet temporarily hides this same pan. A genuine trip to
+	# the board is different: its earlier runoff must not play a second time.
+	if not resuming: _spill.reset(w.pan)
 	show()
 	set_process(true)
 	_process(0.0)

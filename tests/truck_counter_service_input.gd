@@ -630,6 +630,7 @@ func check_rim_pour(view:Control,game)->void:
 	await create_timer(.19).timeout
 	verify(game._modal_kind=="pause" and lens._spill._head==frozen,"pause holds the crest")
 	key(KEY_ESCAPE)
+	verify(lens._spill._head>=frozen and lens._spill._volume>0,"resuming the same pan cannot reset the current crest")
 	# Resume has its own transition. Observe the leading edge each frame,
 	# keeping a real deadline even if the animation never restarts.
 	for i in 36:

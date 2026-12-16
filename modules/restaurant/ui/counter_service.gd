@@ -229,7 +229,7 @@ func resume() -> void:
 		board()
 		return
 	elif phase == "pan":
-		pan()
+		pan(true)
 		return
 	w.set_controls_enabled(false)
 
@@ -284,11 +284,11 @@ func board() -> void:
 	phase = "board"
 	game.board_closeup.enter()
 
-func pan() -> void:
+func pan(resuming := false) -> void:
 	if game.modal.visible or phase not in ["board","pan","plate"]: return
 	game.board_closeup.leave()
 	phase = "pan"
-	game.pan_closeup.enter()
+	game.pan_closeup.enter(resuming)
 	pours.refresh()
 	plate.disabled = not _can_plate()
 
