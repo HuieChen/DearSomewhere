@@ -3,6 +3,7 @@ import hashlib
 import json
 import sys
 import struct
+import zlib
 from collections import Counter
 from pathlib import Path
 
@@ -19,7 +20,9 @@ editions = read(library / "editions.json")
 assert len({v["sha256"] for v in credits.values()}) == len(records) == 182
 assert {r["book_id"] for r in records} == set(credits)
 translations = read(library / "translations.json")
-assert set(editions) | set(translations) == {p.stem for p in library.glob("*.txt")} == {p.stem for p in library.glob("*.idx")}
+folios = {k for k, meta in translations.items() if "folio" in meta}
+assert folios == {p.stem for p in library.glob("*.folio")}
+assert set(editions) | (set(translations) - folios) == {p.stem for p in library.glob("*.txt")} == {p.stem for p in library.glob("*.idx")}
 output = [
     "# 书店藏书和封面图录", "",
     "图录中的链接供开发和查验使用。游戏从本地读取正文，阅读时无需联网。年份按所选文本的出版年代设置，部分采用作品初版年。它也用来决定纸色和页边磨损。", "",
@@ -95,9 +98,9 @@ for record in records:
         status = "已售罄"
     if key + "-zh" in translations:
         cn = translations[key + "-zh"]
-        status = f'[中文 · {cn["scope"]}]({cn["sources"][0]}) / ' + status
-        year = f'{cn["year"]} / {year}'
-        note = f'{cn["translator"]} / {note}'
+        status = f'[中文 · {cn["scope"]}]({cn["sources"][0]})' + (" / " + status if key in editions else "")
+        year = str(cn["year"] or "—") + (f" / {year}" if key in editions else "")
+        note = (cn["translator"] or "原文") + (f" / {note}" if key in editions else "")
     name = picture["artwork"].replace("|", "｜").replace("\r", " ").replace("\n", " ")
     output.append(f'|{key}|{record["title"]}|{status}|{year}|{note}|[{name}]({picture["object"]})|')
 locales = read(library / "locales.json")
@@ -109,8 +112,43 @@ for key, entry in locales.items():
         assert hashlib.sha256(entry["body"].encode()).hexdigest() == entry["sha256"]
 for binding, meta in translations.items():
     key = binding.removesuffix("-zh")
-    assert binding == key + "-zh" and editions[key]["lang"] == "en"
-    assert meta["lang"] == "zh" and meta["translator"] and meta["died"] < 1976 and meta["sources"]
+    assert binding == key + "-zh" and key in credits and (key not in editions or editions[key]["lang"] == "en")
+    assert meta["lang"] == "zh" and meta["sources"]
+    if key == "015":
+        assert not meta["translator"] and len(meta["sections"]) == 33
+    else:
+        assert meta["translator"] and 0 < meta["died"] < 1976
+    if binding in folios:
+        path = library / (binding + ".folio")
+        offsets = meta["folio"]
+        assert sha(path) == meta["sha256"] and offsets[0] == 0 and offsets[-1] == path.stat().st_size
+        assert len(offsets) == meta["length"] + 1 and len(meta["source_ranges"]) == len(meta["sources"])
+        assert sum(b-a+1 for a,b in meta["source_ranges"]) - len(meta.get("source_blanks", [])) == meta["length"]
+        with path.open("rb") as f:
+            for a, b in zip(offsets, offsets[1:]):
+                assert f.tell() == a and b > a
+                page = f.read(b-a)
+                assert page.startswith(b"\x89PNG\r\n\x1a\n") and page.endswith(b"IEND\xaeB`\x82")
+                # Decode each grayscale scanline stream and verify CRCs, including interior pages.
+                index = 8
+                payload = bytearray()
+                while index < len(page):
+                    size, tag = struct.unpack_from(">I4s",page,index)
+                    end = index + 8 + size
+                    assert zlib.crc32(page[index+4:end]) == struct.unpack_from(">I",page,end)[0]
+                    if tag == b"IDAT":
+                        payload.extend(page[index+8:end])
+                    index = end + 4
+                width, height, depth, color = struct.unpack_from(">IIBB",page,16)
+                assert index == len(page) and depth == 1 and color == 0
+                assert len(zlib.decompress(payload)) == height * (1 + (width+7)//8)
+        previous = -1
+        for title, leaf in meta["sections"]:
+            assert title and previous < leaf < meta["length"], binding
+            previous = leaf
+        totals["影印页"] += meta["length"]
+        totals["影印本"] += 1
+        continue
     path = library / (binding + ".txt")
     text = path.read_text("utf8")
     assert sha(path) == meta["sha256"] and len(text) == meta["length"] and meta["translator"] in text[:100]
@@ -121,7 +159,7 @@ for binding, meta in translations.items():
         previous = position
     total_pages += verify_layouts(library / (binding + ".idx"), meta["sha256"], len(text))
     nchars += len(text)
-    totals["中译本"] += 1
+    totals["原文" if key == "015" else "中译本"] += 1
 doc = review / "CATALOGUE.md"
 table = "\n".join(output) + "\n"
 if "--write" in sys.argv:

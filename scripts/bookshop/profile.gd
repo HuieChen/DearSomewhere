@@ -34,7 +34,9 @@ static func uid()->String:
 
 static func readable(id:String)->bool:
 	var row:Dictionary=BOOKS.get(id,{})
-	if not id.begins_with("S"):return not row.is_empty() and preload("res://scripts/bookshop/editions.gd").available(id)
+	if not id.begins_with("S"):
+		const Editions=preload("res://scripts/bookshop/editions.gd")
+		return not row.is_empty() and (Editions.available(id) or Editions.translated(id))
 	return row.has("body") and not row.body.is_empty() and row.body.sha256_text()==row.sha256
 
 func _signature()->String:
