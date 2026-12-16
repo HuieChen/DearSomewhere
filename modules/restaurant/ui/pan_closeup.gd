@@ -587,9 +587,13 @@ func _free_depth(at: Vector2, hull: PackedVector2Array) -> float:
 	# move this slice. Prefer a partial overlap to crossing the actual rim.
 	var best := 0.0
 	var fewest := pieces.size()+1
-	for lane in [0.0, 64.0, -64.0, 128.0, -128.0, 192.0, -192.0, 256.0, -256.0]:
+	# The side solver lets the second slice rest on the first one, i.e.
+	# above it in y. Search behind the first piece before the near side.
+	for lane in [0.0, -64.0, 64.0, -128.0, 128.0, -192.0, 192.0, -256.0, 256.0]:
 		var target := _inside_rim(at+Vector2(0,lane),hull)
-		var shape := Transform2D(0,CENTER+_float_pan+target) * hull
+		# Leave enough space for one edge to rise independently. This
+		# clearance only affects the first drop, never a later stir.
+		var shape := Transform2D(0,Vector2.ONE*1.16,0.0,CENTER+_float_pan+target) * hull
 		var hits := 0
 		for other in pieces.values():
 			if not other.has("surface") or not is_instance_valid(other.body) or other.body.has_meta("liquid_state"): continue
@@ -771,8 +775,10 @@ func cancel_turner() -> bool:
 func _preview_contact(dt:float) -> void:
 	_poised = 0
 	_under = Vector2.INF
-	if _hover_carry and _lifting and not knob.turning and get_viewport().gui_get_hovered_control()!=knob and _grip_cursor.distance_to(CENTER)<RIM:
-		_poised = _solid_under(_grip_cursor)
+	if _hover_carry and _lifting and not knob.turning and _grip_cursor.distance_to(CENTER)<RIM:
+		var over := get_viewport().gui_get_hovered_control()
+		if over==null or over==self or not is_ancestor_of(over):
+			_poised = _solid_under(_grip_cursor)
 	for key in pieces:
 		var part:Dictionary = pieces[key]
 		var previous := float(part.get("edge_lift",0.0))
@@ -915,7 +921,7 @@ func _gui_input(event: InputEvent) -> void:
 				# A move over the bottom gutter or burner isn't an aim.
 				# Keep the last pose instead of pinning it to the near rim.
 				var in_reach:bool = event.position.distance_to(CENTER) <= RIM+DRAG_SLOP
-				var by_cloth:bool = event.position.x < CENTER.x-LIP_RANGE and event.position.y < CENTER.y+RIM
+				var by_cloth:bool = event.position.x < CENTER.x-LIP_RANGE and event.position.y < PAN_ACTIONS_AT.y
 				if not in_reach and not by_cloth:
 					accept_event()
 					return

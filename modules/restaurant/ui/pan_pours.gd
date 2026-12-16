@@ -171,7 +171,10 @@ func _notification(what:int) -> void:
 func _start_water(direction:int) -> void:
 	if service.phase!="pan" or game.modal.visible: return
 	cancel()
-	lens.stop_gesture()
+	# A free hand works the tap. Cancel a live stroke (e.g. keyboard
+	# interruption), but don't discard a grip between two stirs.
+	if not lens._keep_grip or (not lens._hover_carry and lens._dwell<=0):
+		lens.stop_gesture()
 	service.rack.hide()
 	tap = direction
 	game.world.audio.play_effect("drop_water",.72)
