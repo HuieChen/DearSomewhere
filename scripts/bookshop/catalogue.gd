@@ -186,7 +186,7 @@ const BOOKS = {
 }
 
 const WORDS = {
-	"shop.title": ["Solmere 书店","Solmere Bookshop"],
+	"shop.title": ["小镇书店","Solmere Bookshop"],
 	"shop.after": ["再待一会儿","Stay a Little Longer"],
 	"shop.index": ["索引册","Book Index"],
 	"shop.orders": ["已售罄","Sold out"],
@@ -437,7 +437,7 @@ const WORDS = {
 	"export.not_supported": ["此格式暂不支持当前作品。","This format isn’t supported for this work yet."],
 	"export.backup": ["导出项目备份","Export project backup"],
 	"export.restore": ["导入备份","Restore from backup"],
-	"export.conflict": ["已有同名或同ID内容，保留两份还是替换？","This item already exists. Keep both or replace it?"],
+	"export.conflict": ["已有同名或同编号内容，保留两份还是替换？","This item already exists. Keep both or replace it?"],
 	"personal.shelf": ["私人书架","My Bookshelf"],
 	"personal.bookmarks": ["书签册","My Bookmarks"],
 	"personal.notes": ["阅读笔记","Reading Notes"],

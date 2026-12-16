@@ -263,8 +263,12 @@ func towel_grip(view:Control,day:int,food:RigidBody2D)->void:
 	turner_pointer(view,grip+Vector2(96,0),"hover")
 	await process_frame
 	verify(not pan._hovered,"empty cloth stays quiet")
+	var sent_frame := Engine.get_process_frames()
+	var sent_at := Time.get_ticks_usec()
 	turner_pointer(view,grip,"hover")
+	var on_entry:bool=pan._hovered
 	await create_timer(.10).timeout
+	print("GRIP_HOVER ",tag," entry=",on_entry," hover=",pan._hovered," rise=",pan._hover_height," dt_us=",Time.get_ticks_usec()-sent_at," frames=",Engine.get_process_frames()-sent_frame," time=",pan._hover_at," cursor=",view.viewport.gui_get_hovered_control()," local=",grip," hit=",pan._tool_hit(grip))
 	verify(pan._hovered and pan._hover_height>0,"metal responds at the selected grip")
 	if day==1:await snap("towel-hover")
 	turner_pointer(view,grip,"down")

@@ -6,18 +6,20 @@
 
 表中“已售罄”表示本次未收录，包含未获授权、尚未核实特定译本或缺少必要图解的书。文本记录见[版次表](rights_manifest.json)。本次没有导入未经核实的现代译本或出版社封面。
 
+中文版只提供中文，英文版只提供英文。表格列出全部入库版本，当前语言缺书时显示已售罄。译本信息、核对范围和署名依据见[中文译本记录](TRANSLATIONS.md)。中英文选集篇目可能不同。
+
 |编号|书名|收录情况|文本年代|译者或版本|封面图像|
 |---|---|---|---|---|---|
 |001|罪与罚|[英文](https://www.gutenberg.org/ebooks/2554)|1866|Constance Garnett|[Prisoners on a Projecting Platform, Plate 10](https://www.clevelandart.org/art/1941.26.8)|
 |002|悲惨世界|[英文](https://www.gutenberg.org/ebooks/135)|1887|Isabel F. Hapgood|[Paris under Snow](https://www.clevelandart.org/art/1947.138)|
-|003|傲慢与偏见|[英文](https://www.gutenberg.org/ebooks/1342)|1894|—|[At the Ball (recto)](https://www.clevelandart.org/art/1942.927.a)|
+|003|傲慢与偏见|[中文 · 61 章](https://www.haodoo.net/index.php?M=book&P=1206) / [英文](https://www.gutenberg.org/ebooks/1342)|1955 / 1894|王科一 / —|[At the Ball (recto)](https://www.clevelandart.org/art/1942.927.a)|
 |004|莫泊桑短篇小说集|已售罄|—|—|[Banks of the Seine](https://www.clevelandart.org/art/1940.540)|
 |005|契诃夫短篇小说选|[英文](https://www.gutenberg.org/ebooks/1732)|1921|Constance Garnett|[Winter Landscape](https://www.clevelandart.org/art/1986.45)|
 |006|都柏林人|[英文](https://www.gutenberg.org/ebooks/2814)|1914|—|[A By-Road in Tipperary](https://www.clevelandart.org/art/1947.400)|
 |007|呐喊|[中文](https://www.gutenberg.org/ebooks/27166)|1923|—|[The Burning of the Houses of Lords and Commons, 16 October 1834](https://www.clevelandart.org/art/1942.647)|
 |008|浮生六记|[中文](https://www.gutenberg.org/ebooks/25192)|1877|传世四卷本|[View of Changmen Gate in Suzhou](https://www.clevelandart.org/art/2025.100)|
 |009|枕草子|已售罄|—|—|[A Prunus in the Moonlight](https://www.clevelandart.org/art/1974.26)|
-|010|罗生门及其他短篇|[英文](https://www.gutenberg.org/ebooks/78105)|1930|Glenn W. Shaw|[Sudden Shower over Shin-Ōhashi Bridge and Atake, from One Hundred Famous Views of Edo](https://www.clevelandart.org/art/1921.318)|
+|010|罗生门及其他短篇|[中文 · 两篇](https://zh.wikisource.org/wiki/羅生門) / [英文](https://www.gutenberg.org/ebooks/78105)|1923 / 1930|鲁迅 / Glenn W. Shaw|[Sudden Shower over Shin-Ōhashi Bridge and Atake, from One Hundred Famous Views of Edo](https://www.clevelandart.org/art/1921.318)|
 |011|理想国|[英文](https://www.gutenberg.org/ebooks/1497)|1892|Benjamin Jowett|[Interior of the Pantheon, Rome](https://www.clevelandart.org/art/1974.39)|
 |012|瓦尔登湖|[英文](https://www.gutenberg.org/ebooks/205)|1854|—|[View of Lake Pepin, Minnesota](https://www.clevelandart.org/art/1947.198)|
 |013|沉思录|[英文](https://www.gutenberg.org/ebooks/2680)|1634|Meric Casaubon|[Terminus, the Device of Erasmus](https://www.clevelandart.org/art/1971.166)|
@@ -36,7 +38,7 @@
 |026|圣诞颂歌|[英文](https://www.gutenberg.org/ebooks/46)|1843|—|[Star of Kings,  A Night Piece](https://www.clevelandart.org/art/2003.45)|
 |027|快乐王子|[英文](https://www.gutenberg.org/ebooks/902)|1888|—|[The Doge's Palace, Venice](https://www.clevelandart.org/art/1985.56)|
 |028|安提戈涅|[英文](https://www.gutenberg.org/ebooks/31)|1912|Francis Storr|[Funerary Portrait of a Young Girl](https://www.clevelandart.org/art/1971.137)|
-|029|李尔王|[英文](https://www.gutenberg.org/ebooks/1532)|1608|—|[Storm in the Mountains](https://www.clevelandart.org/art/1969.52)|
+|029|李尔王|[中文 · 五幕](https://www.shigeku.org/xlib/lingshidao/yishi/lear.htm) / [英文](https://www.gutenberg.org/ebooks/1532)|1947 / 1608|朱生豪 / —|[Storm in the Mountains](https://www.clevelandart.org/art/1969.52)|
 |030|斐多篇|[英文](https://www.gutenberg.org/ebooks/1658)|1871|Benjamin Jowett|[Interior of a Church](https://www.clevelandart.org/art/1971.1)|
 |031|论人生之短暂|[英文](https://www.gutenberg.org/ebooks/64576)|1889|Aubrey Stewart|[Sunny Autumn Day](https://www.clevelandart.org/art/1956.578)|
 |032|最后一片叶子|[英文](https://www.gutenberg.org/ebooks/3707)|1907|—|[Autumn, a Wood Path](https://www.clevelandart.org/art/1922.220)|
@@ -103,7 +105,7 @@
 |093|人间词话|[中文](https://www.gutenberg.org/ebooks/24112)|1908|六十四则|[The Poet Lin Bu Wandering in the Moonlight](https://www.clevelandart.org/art/1954.582)|
 |094|论艺术的精神|已售罄|—|—|[Mount Sainte-Victoire](https://www.clevelandart.org/art/1958.21)|
 |095|致青年诗人的信|已售罄|—|—|[Writing Books under the Pine Trees](https://www.clevelandart.org/art/1997.94)|
-|096|飞鸟集|[英文](https://www.gutenberg.org/ebooks/6524)|1916|—|[Birds Gather under the Spring Willow](https://www.clevelandart.org/art/1974.31)|
+|096|飞鸟集|[中文 · 325 首](https://www.shigeku.org/shiku/ws/wg/tagore2/004.htm) / [英文](https://www.gutenberg.org/ebooks/6524)|1956 / 1916|郑振铎 / —|[Birds Gather under the Spring Willow](https://www.clevelandart.org/art/1974.31)|
 |097|艾米莉·狄金森诗集|[英文](https://www.gutenberg.org/ebooks/12242)|1896|—|[Spring Flowers](https://www.clevelandart.org/art/1953.155)|
 |098|天真与经验之歌|[英文](https://www.gutenberg.org/ebooks/1934)|1794|—|[Gooseberries on a Table](https://www.clevelandart.org/art/1987.32)|
 |099|威尔弗雷德·欧文诗集|[英文](https://www.gutenberg.org/ebooks/1034)|1921|—|[The Park-Winter](https://www.clevelandart.org/art/1923.1339)|
@@ -180,13 +182,13 @@
 |R70|欢乐之家（Fun Home）|已售罄|—|—|[The Artist's Studio](https://www.clevelandart.org/art/2012.41)|
 |R71|父与子|已售罄|—|—|[Peasant Children Dancing](https://www.clevelandart.org/art/1958.175.2)|
 |R72|子恺漫画|已售罄|—|—|[Calligraphy with Willow and Swallows](https://www.clevelandart.org/art/2015.463)|
-|S01|养猪致富：从零头猪到财务自由|小镇印本 · 中文|—|Solmere|[Spring and Autumn Farming](https://www.clevelandart.org/art/2012.72)|
-|S02|如何与一只自以为是的浣熊共事|小镇印本 · 中文|—|Solmere|[The Monkey and the Cat](https://www.clevelandart.org/art/1979.82)|
-|S03|关于海鸥抢走薯条的长期观察报告|小镇印本 · 中文|—|Solmere|[Gulls Feeding](https://www.clevelandart.org/art/1928.214)|
-|S04|三明治的101种错误做法|小镇印本 · 中文|—|Solmere|[Still Life with Fish, Bread, and Kettle](https://www.clevelandart.org/art/1983.97)|
-|S05|如何优雅地输掉一盘棋|小镇印本 · 中文|—|Solmere|[House of Cards](https://www.clevelandart.org/art/1995.265)|
-|S06|如何假装读过一本名著|小镇印本 · 中文|—|某生者|[The Thinker](https://www.clevelandart.org/art/1979.138)|
-|S07|如何跟一棵柠檬树交朋友|小镇印本 · 中文|—|Solmere|[Hoopoe on a Citrus Tree Branch](https://www.clevelandart.org/art/1990.67)|
-|S08|怎样写一封不会被退回的信|小镇印本 · 中文|—|Solmere|[Courtesan Reading a Letter](https://www.clevelandart.org/art/1985.261)|
-|S09|Solmere旧地图集|小镇印本 · 中文|—|Solmere|[Sunset Glow over a Fishing Village, from Eight Views of Xiao-Xiang](https://www.clevelandart.org/art/2015.590)|
-|S10|什么都不做的一天|小镇印本 · 中文|—|Solmere|[Under the Trees (from "The Public Gardens")](https://www.clevelandart.org/art/1953.212)|
+|S01|养猪致富：从零头猪到财务自由|小镇印本 · 中文及英文|—|小镇印本|[Spring and Autumn Farming](https://www.clevelandart.org/art/2012.72)|
+|S02|如何与一只自以为是的浣熊共事|小镇印本 · 中文及英文|—|小镇印本|[The Monkey and the Cat](https://www.clevelandart.org/art/1979.82)|
+|S03|关于海鸥抢走薯条的长期观察报告|小镇印本 · 中文及英文|—|小镇印本|[Gulls Feeding](https://www.clevelandart.org/art/1928.214)|
+|S04|三明治的101种错误做法|小镇印本 · 中文及英文|—|小镇印本|[Still Life with Fish, Bread, and Kettle](https://www.clevelandart.org/art/1983.97)|
+|S05|如何优雅地输掉一盘棋|小镇印本 · 中文及英文|—|小镇印本|[House of Cards](https://www.clevelandart.org/art/1995.265)|
+|S06|如何假装读过一本名著|小镇印本 · 中文及英文|—|某生者 / Someone Alive|[The Thinker](https://www.clevelandart.org/art/1979.138)|
+|S07|如何跟一棵柠檬树交朋友|小镇印本 · 中文及英文|—|小镇印本|[Hoopoe on a Citrus Tree Branch](https://www.clevelandart.org/art/1990.67)|
+|S08|怎样写一封不会被退回的信|小镇印本 · 中文及英文|—|小镇印本|[Courtesan Reading a Letter](https://www.clevelandart.org/art/1985.261)|
+|S09|Solmere旧地图集|小镇印本 · 中文及英文|—|小镇印本|[Sunset Glow over a Fishing Village, from Eight Views of Xiao-Xiang](https://www.clevelandart.org/art/2015.590)|
+|S10|什么都不做的一天|小镇印本 · 中文及英文|—|小镇印本|[Under the Trees (from "The Public Gardens")](https://www.clevelandart.org/art/1953.212)|

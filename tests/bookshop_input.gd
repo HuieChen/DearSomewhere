@@ -73,7 +73,7 @@ func run()->void:
             var snippet:Label=node("Parcel"+title).find_child("ShopNote",true,false)
             var credit:Label=node("Parcel"+title).find_child("ResidentCredit",true,false)
             verify(credit!=null and credit.text==residents and credit.get_visible_line_count()==1,"resident credit "+title)
-            verify(snippet!=null and snippet.text==host.modal.SLIPS[title][int(en)] and not snippet.text.contains(host.modal.BOOKS[title].title) and snippet.get_visible_line_count()==snippet.get_line_count(),"shop note "+title)
+            verify(snippet!=null and snippet.text==host.modal.SLIPS[title][int(en)] and not snippet.text.contains(host.modal.volume(title).title) and snippet.get_visible_line_count()==snippet.get_line_count(),"shop note "+title)
         await click("ParcelS05")
         verify(host.modal.lib.data.blind.get("S05")==1,"untied parcel")
         await key(KEY_ESCAPE)
@@ -104,7 +104,7 @@ func run()->void:
         else:
             var credit:Label=node("Parcel"+title).find_child("ResidentCredit",true,false)
             verify(credit!=null and credit.text==residents and credit.get_visible_line_count()==1,"resident credit "+title)
-            verify(snippet!=null and snippet.text==host.modal.SLIPS[title][int(en)] and not snippet.text.contains(host.modal.BOOKS[title].title) and snippet.get_visible_line_count()==snippet.get_line_count(),"second note "+title)
+            verify(snippet!=null and snippet.text==host.modal.SLIPS[title][int(en)] and not snippet.text.contains(host.modal.volume(title).title) and snippet.get_visible_line_count()==snippet.get_line_count(),"second note "+title)
     await shot("second_tray")
     await click("QuickS03" if node("QuickS03") else "ParcelS03")
     if host.modal.route.screen=="inspect":await key(KEY_ESCAPE)
@@ -171,15 +171,15 @@ func run()->void:
         await click("Search")
         verify(node("EntryS06")!=null and node("EntryS01")==null,"find by pen name "+pen_name)
     await shot("author")
-    node("Query").text="Plato"
+    node("Query").text="Plato" if en else "傲慢与偏见"
     await click("Search")
-    verify(node("Entry011")!=null,"English search")
-    await click("Entry011")
+    verify(node("Entry011" if en else "Entry003")!=null,"English search")
+    await click("Entry011" if en else "Entry003")
     verify(node("ReadSolmereEdition")!=null,"historical translation available")
     await click("ReadTab")
     await shot("plato")
     await click("ReadTools")
-    node("FindText").text="the better way"
+    node("FindText").text="the better way" if en else "班纳特"
     await click("Find")
     if node("Find"):await key(KEY_ESCAPE)
     await key(KEY_ESCAPE)
@@ -215,9 +215,10 @@ func run()->void:
     await click("GuideTopic3")
     await shot("guide")
     await click("Visitread0")
-    verify(host.modal.route.id=="007","open historical text")
+    var historical:="003" if en else "007"
+    verify(host.modal.route.id==historical,"open historical text")
     await click("ReadTools")
-    node("FindText").text="孔乙己"
+    node("FindText").text="With the Gardiners they were always" if en else "孔乙己"
     await click("Find")
     verify(host.modal.route.screen=="reader" and host.modal.route.p>0,"find text beyond first page")
     await shot("lu")
@@ -225,12 +226,12 @@ func run()->void:
     var lines=node("Paragraph"+str(loc.index))
     verify(lines is RichTextLabel and lines.get_parsed_text().length()>0,"characters printed on the leaf")
     var quote:String=loc.text.substr(0,10)
-    host.modal.route.source=host.modal.anchor_at("007",loc.index)
+    host.modal.route.source=host.modal.anchor_at(historical,loc.index)
     host.modal.route.quote=quote
     await click("ReadTools")
     await click("Markhighlight")
     var ink:Dictionary=host.modal.lib.data.marks.values().back()
-    verify(ink.id=="007" and ink.quote==quote and ink.anchor.paragraph==loc.index,"saved highlight uses text offset")
+    verify(ink.id==historical and ink.quote==quote and ink.anchor.paragraph==loc.index,"saved highlight uses text offset")
     await click("ReadTools")
     await click("OpenSections")
     await shot("chapters")
@@ -245,7 +246,7 @@ func run()->void:
     await click("GoPage")
     verify(node("Next")==null and node("Prev")!=null,"last spread")
     await shot("end")
-    verify(str(host.modal.route.pages.back().parts.back().text).contains("一九二二年十月"),"last sentence and date of Village Opera")
+    verify(str(host.modal.route.pages.back().parts.back().text).contains("THE END" if en else "一九二二年十月"),"last line of local edition")
     await key(KEY_ESCAPE)
     await key(KEY_ESCAPE)
     await click("BookshopCounter")

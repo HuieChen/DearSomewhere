@@ -108,13 +108,13 @@ static func cover(parent:Control,n:int,title:String,author:String,back:String,en
 	card(board,Rect2(21,0,6,710),Color("160e0b30"))
 	card(board,Rect2(28,0,2,710),Color("ffeece53"))
 	card(board,Rect2(51,81,430,2),Color("ffe8bead"))
-	print_on(board,"SOLMERE     /     ÉDITIONS",Rect2(53,22,322,53),17,STOCK,false)
-	print_on(board,"N°  %02d"%(n+1),Rect2(390,22,95,53),19,STOCK)
+	print_on(board,"SOLMERE PRESS" if en else "小镇出版社",Rect2(53,22,322,53),17,STOCK,false)
+	print_on(board,("No. %02d" if en else "第 %02d 册")%(n+1),Rect2(390,22,95,53),19,STOCK)
 	if back!="":
 		print_on(board,back,Rect2(74,165,392,348),25,STOCK,false)
 		icon(board,MOTIFS[n],Rect2(222,560,88,88),STOCK)
 	elif n==5:
-		print_on(board,title,Rect2(44,89,445,65),40,STOCK)
+		print_on(board,title,Rect2(44,89,445,65),30 if en else 40,STOCK)
 		print_on(board,author,Rect2(55,153,424,43),21,STOCK).name="CoverAuthor"
 		var photo:=AtlasTexture.new()
 		photo.atlas=preload("res://assets/bookshop/rodin_1979_138.jpg")
@@ -130,7 +130,7 @@ static func cover(parent:Control,n:int,title:String,author:String,back:String,en
 	else:
 		var plates=preload("res://scripts/bookshop/plates.gd")
 		var original:Texture2D=plates.load_plate("S%02d"%(n+1))
-		print_on(board,title,Rect2(58,93,420,167),35 if title.length()>17 else 39,STOCK)
+		print_on(board,title,Rect2(58,93,420,167),30 if en else (35 if title.length()>17 else 39),STOCK)
 		var picture:=AtlasTexture.new()
 		picture.atlas=original
 		picture.region=plates.crop(original,Vector2(420,314),original.get_width()<original.get_height(),"S%02d"%(n+1))
@@ -138,7 +138,7 @@ static func cover(parent:Control,n:int,title:String,author:String,back:String,en
 		var print_art:=UI.texture(board,"",Rect2(57,274,420,314))
 		print_art.texture=picture
 		print_art.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-		print_on(board,"SOLMERE PRESS" if en else "Solmere   ·   小镇印本",Rect2(63,600,406,60),18,STOCK)
+		print_on(board,"SOLMERE PRESS" if en else "小镇印本",Rect2(63,600,406,60),18,STOCK)
 	card(board,Rect2(51,677,430,1),Color("fff4d799"))
 	grain(board,Rect2(Vector2.ZERO,size),.72)
 
@@ -204,7 +204,7 @@ static func wrapper(parcel:Button,variant:int,step:int,credit:String,message:Str
 	var header:=print_on(tag,credit,Rect2(x,13,200,36),18,tint,false)
 	header.name="ResidentCredit"
 	header.add_theme_constant_override("outline_size",0)
-	print_on(tag,"№  0%d"%number,Rect2(x+203,12,68,36),16,tint)
+	print_on(tag,("No. %d" if en else "第%d张")%number,Rect2(x+203,12,68,36),16,tint)
 	card(tag,Rect2(x,52,270,1),Color(tint,.55))
 	var quote:=print_on(tag,message,Rect2(x-2,57,282,158),16 if en else 21,INK,false)
 	quote.name="ShopNote"

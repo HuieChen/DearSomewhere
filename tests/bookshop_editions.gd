@@ -30,13 +30,13 @@ func run()->void:
 		desk.en=en
 		for id:String in Desk.BOOKS:
 			if id.begins_with("S"):continue
-			var open:=Desk.Library.readable(id)
+			var open:=desk.can_read(id)
 			desk.route={"screen":"inspect","id":id}
 			desk.draw_page()
 			await RenderingServer.frame_post_draw
 			var title:Label=desk.canvas.find_child("CoverTitle",true,false)
 			var secondary:Label=desk.canvas.find_child("Subtitle",true,false)
-			check(title!=null and title.text.replace("\n","")+(secondary.text if secondary else "")==Desk.BOOKS[id].title,"title "+id)
+			check(title!=null and (title.text.replace("\n","")+(secondary.text if secondary else "")).replace(" ","")==desk.volume(id).title.replace(" ",""),"title "+id)
 			check((desk.canvas.find_child("SoldOut",true,false)==null)==open,"stamp "+id)
 			check((desk.canvas.find_child("ReadTab",true,false)!=null)==open,"access "+id)
 			check((desk.canvas.find_child("Borrow",true,false)!=null)==open,"loan "+id)
@@ -50,6 +50,9 @@ func run()->void:
 	desk.en=false
 	for id:String in E.manifest:
 		if not E.open(id):check(false,"load "+id);continue
+		var book:=id.trim_suffix("-zh")
+		desk.en=E.edition(id).lang=="en"
+		desk.route={"id":book}
 		var source:=E.body
 		for key:int in E.layouts:
 			var pt:=floori(key/10.0)
@@ -68,13 +71,13 @@ func run()->void:
 					biggest=i
 				end=b
 				leaves+=1
-			var pages:=desk.paginate_book(id,pt,spacing)
+			var pages:=desk.paginate_book(book,pt,spacing)
 			check(pages.size()==ceili(starts.size()/2.0),"spread count "+id)
 			check(desk.spread_at(pages,E.anchor(id,source.length()-1))==pages.size()-1,"final "+id)
 			var samples:=[0,biggest>>1,pages.size()>>1,pages.size()-1]
 			for i:int in samples:
 				desk.lib.data.settings={"pt":pt,"spacing":spacing}
-				desk.route={"screen":"reader","id":id,"pages":pages,"layout":key,"anchor":pages[i].anchor}
+				desk.route={"screen":"reader","id":book,"pages":pages,"layout":key,"anchor":pages[i].anchor}
 				desk.draw_page()
 				for part:Dictionary in pages[i].parts:
 					var label:RichTextLabel=desk.canvas.get_node("Paragraph"+str(part.index))
@@ -84,6 +87,6 @@ func run()->void:
 					rendered+=1
 			audit+=1
 			if audit%8==0:await process_frame
-		if int(id)%10==0:print("THROUGH ",id," leaves ",leaves," failures ",errors)
+		if int(book)%10==0:print("THROUGH ",id," leaves ",leaves," failures ",errors)
 	print("BOOKS_END ",E.manifest.size()," boards ",boards," layouts ",audit," leaves ",leaves," sampled ",rendered," errors ",errors)
 	quit(1 if errors else 0)

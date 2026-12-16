@@ -97,7 +97,10 @@ func store(table:String,key:String,value:Variant)->bool:
 func remember(id:String,anchor:Dictionary)->bool:
 	if not readable(id):return false
 	var next:=data.duplicate(true)
-	next.anchors[id]=anchor
+	var key:=id+"-en" if id.begins_with("S") and anchor.get("language")=="en" else id
+	if anchor.get("language")=="zh" and preload("res://scripts/bookshop/editions.gd").translated(id):
+		key+="-zh"
+	next.anchors[key]=anchor
 	next.last=id
 	return commit(next)
 

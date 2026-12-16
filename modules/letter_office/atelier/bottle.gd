@@ -11,14 +11,14 @@ var image:Texture2D
 var dragging:=false
 var down:=Vector2.ZERO
 var tray:Control
-const SHORE=preload("res://assets/authoring/opening_cover_20261204/cover_background_2x.png")
+const Coast=preload("tide.gd")
+var water:TextureRect
 const StockUI=preload("res://scripts/ui/paper_ui.gd")
 var at_sea:=false
 var released:=false
 var distance:=0.0
 var tide:=0.0
 var cork_seated:=false
-var crossing:=0.0
 const TINT=["9fd4cc","b5d1df","64b69e","db9a52"]
 const LIMIT=[3,3,2,1]
 
@@ -53,7 +53,7 @@ func update_tray()->void:
 				if kind==i:b.draw_line(Vector2(22,94),Vector2(76,94),Color("ffebb9"),3,true))
 	if not opening and phase in [1,2,3]:
 		office.button(tray,office.t("系上 / 取下纸签","Toggle tag"),Rect2(485,526,238,55),func():tag=not tag;queue_redraw())
-	var hints:=[office.t("从下往上卷起信纸","Roll up from the bottom edge"),office.t("向左把纸卷送进瓶口","Slide the roll left into the bottle"),office.t("将木塞向上推至瓶口","Lift the cork to the mouth"),office.t("带去海边，还是留给自己？","Take it to the shore, or keep it?")]
+	var hints:=[office.t("从下往上卷起信纸","Roll up from the bottom edge"),office.t("向左把纸卷送进瓶口","Slide the roll left into the bottle"),office.t("将木塞向上推至瓶口","Lift the cork to the mouth"),office.t("瓶口封好了，去海边放流吧。","Corked and ready for the shore.")]
 	if opening:hints=[office.t("展开的信","Your letter"),office.t("向下展开信纸","Unroll the paper downwards"),office.t("向右抽出纸卷","Pull the scroll to the right"),office.t("向右拔出木塞","Pull the cork to the right")]
 	var hint=office.label(tray,hints[phase],Rect2(394,59,652,52),22,Color("573b29"))
 	hint.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
@@ -63,25 +63,31 @@ func update_tray()->void:
 	if opening:captions=[office.t("阅读","Read"),office.t("展开","Unroll"),office.t("取出","Draw out"),office.t("拔塞","Uncork")]
 	var ready_for_sea:=not opening and phase==3
 	if ready_for_sea:
-		office.button(tray,office.t("去海边","To the shore"),Rect2(854,651,250,57),go_to_sea).name="BottleSea"
+		office.button(tray,office.t("去海边放流","Take to shore"),Rect2(854,651,250,57),go_to_sea).name="BottleSea"
+		Coast.paper(tray,office.t(Coast.OFFLINE,Coast.OFFLINE_EN),Rect2(528,731,384,44),17)
 	office.button(tray,captions[phase],Rect2(580 if ready_for_sea else 817,651,249,57),advance).name="BottleNext"
 	office.button(tray,office.t("返回","Back"),Rect2(331,651,225,57),back).name="BottleBack"
 	queue_redraw()
 
 func go_to_sea()->void:
 	if phase!=3 or opening or at_sea:return
-	at_sea=true;dragging=false;distance=0;tide=0;crossing=0.0
+	at_sea=true;dragging=false;distance=0;tide=0
+	water=Coast.water(self,true)
+	queue_redraw()
 	update_tray()
 	office.audio.play("SEA_WAVE",.5)
 
 func shore_tray()->void:
 	if released and distance<1:return
-	var msg:String=office.t("把瓶子往海面轻轻一推","Push the bottle out over the water")
-	if released:msg=office.t("瓶子随潮水漂远了。私人信箱里留了一份信。","Adrift. A copy remains in your mailbox.")
+	var msg:String=office.t("向上推瓶子，或点「放入海中」","Push the bottle up or tap Set adrift")
+	if released:msg=office.t("已放流。私人信箱里留了一份副本。","Adrift. A copy remains in your mailbox.")
 	var hint=office.label(tray,msg,Rect2(383,52,674,55),21,Color("573b29"))
 	hint.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	hint.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	hint.add_theme_stylebox_override("normal",StockUI.Fittings.stock("paper",StockUI.STOCK_TINT,Vector2(9,3)))
+	var n:=Coast.list_mail(Coast.arrived(office.day),false).size()
+	office.button(tray,office.t("海上来信  %d","Sea mail (%d)")%n,Rect2(54,51,234,57),office.open_coast).name="ShoreLetters"
+	Coast.paper(tray,office.t(Coast.OFFLINE,Coast.OFFLINE_EN),Rect2(510,124,420,44),17)
 	if released:
 		office.button(tray,office.t("回到工作台","Back to the desk"),Rect2(583,701,274,59),office.close_bottle).name="ShoreDone"
 	else:
@@ -91,6 +97,7 @@ func shore_tray()->void:
 func leave_shore()->void:
 	if released:return
 	at_sea=false;dragging=false;distance=0
+	if is_instance_valid(water):remove_child(water);water.queue_free();water=null
 	update_tray();queue_redraw()
 
 func release_bottle()->void:
@@ -106,9 +113,8 @@ func release_bottle()->void:
 	tween.tween_callback(update_tray)
 
 func _process(delta:float)->void:
-	if not at_sea:return
+	if not at_sea or not visible:return
 	tide+=delta
-	crossing=minf(1,crossing+delta*2.4)
 	queue_redraw()
 
 func sea_input(e:InputEvent)->void:
@@ -118,7 +124,8 @@ func sea_input(e:InputEvent)->void:
 	if e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_LEFT:
 		if e.pressed:
 			down=e.position
-			dragging=Rect2(480,382,458,271).has_point(down)
+			var local:Vector2=(down-Vector2(702+16*sin(tide*1.4),534+7*sin(tide*2.2))).rotated(.31-.037*sin(tide*2.2))
+			dragging=Rect2(-180,-70,410,140).has_point(local)
 		elif dragging:
 			dragging=false
 			distance=clampf((down.y-e.position.y)/446.0,0,.45)
@@ -254,14 +261,11 @@ func _draw()->void:
 	var angle:=0.0
 	var ratio:=1.0
 	if at_sea:
-		var fade:=smoothstep(0,1,crossing)
-		var dims:=SHORE.get_size()
-		draw_texture_rect_region(SHORE,Rect2(Vector2.ZERO,size),Rect2(dims*Vector2(.014,.251),dims*Vector2(.432,.432)),Color(1,1,1,fade))
 		var travel:float=1-pow(1-distance,1.55)
 		var drift:=sin(tide*2.2)
-		center=center.lerp(Vector2(702+distance*237+16*sin(tide*1.4),534-209*travel+drift*7),fade)
-		ratio=lerpf(1,.68-.576*travel,fade)
-		angle=fade*(-.31+.13*travel+.037*drift)
+		center=Vector2(702+distance*237+16*sin(tide*1.4),534-209*travel+drift*7)
+		ratio=.68-.576*travel
+		angle=-.31+.13*travel+.037*drift
 		var foot:=center+Vector2(-25,61)*ratio
 		oval(foot,Vector2(253,23)*ratio,Color("17677666"))
 		for i in 3:

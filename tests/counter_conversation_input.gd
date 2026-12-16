@@ -84,6 +84,8 @@ func run()->void:
             var width:=font.get_string_size(question.text,HORIZONTAL_ALIGNMENT_LEFT,-1,question.get_theme_font_size("font_size")).x
             verify(width<=question.size.x-question.get_theme_stylebox("normal").get_minimum_size().x,"whole question is visible "+str(day))
             verify(not question.get_global_rect().intersects(node("SpokenLine").get_global_rect()),"question clear of dialogue")
+            var arrow:Control=host.modal.get_node(host.modal.advance_name)
+            verify(question.position.x>=300 and question.position.x+question.size.x<=arrow.position.x,"question stays on paper and clear of continue "+str(day))
             await shot("question-"+str(day))
             if not await click("AskResident"):break
             await settle(.4)

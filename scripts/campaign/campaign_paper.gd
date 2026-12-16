@@ -3495,7 +3495,9 @@ func request_close()->void:
     if is_instance_valid(recording):await recording.silence()
     if controller.host.modal==self:
         controller.host._close(true)
-        if not kept_letter and step.kind in ["inspect","sort"]:
+        # Reading can change the next action (sealed, flap lifted, pages out)
+        # without advancing the event. Refresh only after saving and closing.
+        if not kept_letter and step.kind in ["inspect","sort","read"]:
             controller._refresh_task_caption()
 
 func _submit()->void:
