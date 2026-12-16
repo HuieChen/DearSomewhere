@@ -480,6 +480,7 @@ func _place() -> void:
         var target := to_piece.position + (to_piece.size - from_piece.size) * .5
         if pin_paper.has_area():
             # Pin the unused margin, never the children's words or signature.
+            moving_art.queue_redraw()
             target = pin_paper.position + pin_paper.size*Vector2(pin_ratio,.058)-from_piece.size*.5+Vector2(0,5)
         elif is_instance_valid(receipt_lens):
             target += receipt_lens.size*(Vector2(.5,.5)-ReceiptLens.CENTER)
@@ -658,7 +659,7 @@ func _render(parent: Control, role: String, frame: Rect2) -> Control:
         "flap": pass
         "receipt":
             Mail.place(art,"cici_sheet",box)
-            preload("res://scripts/campaign/letter_ink.gd").impression(art,"dog",mid,72,-13,.83)
+            preload("res://scripts/campaign/letter_ink.gd").impression(art,"dog",mid,52,-13,.83)
         "loupe":
             receipt_lens=ReceiptLens.new()
             receipt_lens.name="ReceiptLens"
@@ -709,8 +710,16 @@ func _render(parent: Control, role: String, frame: Rect2) -> Control:
             loose_mark=Marks.print_mark(art,writer,loose_quad)
         "band": GiftCarton.swatch(art,Rect2(mid-Vector2(108,10),Vector2(216,20)),[GiftCarton.BAND[3],GiftCarton.BAND[0],GiftCarton.BAND[1],GiftCarton.BAND[2]])
         "pin":
-            _strip(art,mid-Vector2(2,5),Vector2(4,34),Color("b6afa1"))
-            _strip(art,mid-Vector2(10,13),Vector2(20,17),Color("9d5448"))
+            # The same round tack as the one seen on the wall the next morning.
+            art.draw.connect(func():
+                var cap:=mid-Vector2(0,5)
+                var tip:=cap+Vector2(0,27)
+                if not committing:
+                    art.draw_line(cap,tip,Color("71675a"),3,true)
+                    art.draw_line(cap-Vector2(1,0),tip-Vector2(1,0),Color("d9c7a9"),1.4,true)
+                art.draw_circle(cap+Vector2(1.6,2.5),13,Color("64383188"),true,-1,true)
+                art.draw_circle(cap,12,Color("9d5448"),true,-1,true)
+                art.draw_circle(cap-Vector2(4,4),4,Color("e89e79"),true,-1,true))
         "pencil": place_pencil(art,mid)
         "ordinary_closed":
             var envelope := Mail.place(art, role, box)
