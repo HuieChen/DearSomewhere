@@ -13,21 +13,25 @@ static func prepare_mipmaps(pixels: Image) -> void:
 
 class PreparedImage:
 	var pixels: Image
+	var detail: Image
 	var task: int
-	func decode(path: String, prepare: Callable, region: Rect2i) -> void:
+	func decode(path: String, prepare: Callable, region: Rect2i, transform: Callable) -> void:
 		pixels = preload("res://scripts/rebuild/raw_art.gd").read(path)
 		if pixels != null and region.has_area():
 			pixels = pixels.get_region(region)
+		# Finish any local retouching before building the mip chain. All
+		# returned pixels remain job-local until the main thread joins it.
+		if pixels != null and transform.is_valid(): detail = transform.call(pixels)
 		if prepare.is_valid(): prepare.call(pixels)
 
 static var _pending: Dictionary = {}
 
-static func prepare_image(path: String, mipmaps := true, region := Rect2i()) -> void:
+static func prepare_image(path: String, mipmaps := true, region := Rect2i(), transform := Callable()) -> void:
 	var key := "%s|%s" % [path,region] if region.has_area() else path
 	if _pending.has(key): return
 	var job := PreparedImage.new()
 	_pending[key] = job
-	job.task = WorkerThreadPool.add_task(job.decode.bind(path, prepare_mipmaps if mipmaps else Callable(), region))
+	job.task = WorkerThreadPool.add_task(job.decode.bind(path, prepare_mipmaps if mipmaps else Callable(), region, transform))
 
 static func queued(key: String) -> bool:
 	return _pending.has(key)
@@ -44,17 +48,18 @@ static func preparing(path: String, region := Rect2i()) -> bool:
 	return queued(key) and not ready_to_upload(key)
 
 static func take_image(path: String, mipmaps := true, region := Rect2i()) -> Image:
+	return take_prepared(path, mipmaps, region).pixels
+
+static func take_prepared(path: String, mipmaps := true, region := Rect2i(), transform := Callable()) -> PreparedImage:
 	var key := "%s|%s" % [path,region] if region.has_area() else path
 	if _pending.has(key):
 		var job: PreparedImage = _pending[key]
 		WorkerThreadPool.wait_for_task_completion(job.task)
 		_pending.erase(key)
-		return job.pixels
-	var pixels := preload("res://scripts/rebuild/raw_art.gd").read(path)
-	if pixels != null and region.has_area():
-		pixels = pixels.get_region(region)
-	if mipmaps: prepare_mipmaps(pixels)
-	return pixels
+		return job
+	var fallback := PreparedImage.new()
+	fallback.decode(path, prepare_mipmaps if mipmaps else Callable(), region, transform)
+	return fallback
 
 static func finish_pending() -> void:
 	for job: PreparedImage in _pending.values():

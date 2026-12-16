@@ -18,8 +18,8 @@ var alpha:Image
 var level:=.7
 var strokes:=0
 
-static func clear_floor(pixels:Image)->void:
-	if pixels.get_size()!=Vector2i(2560,1440):return
+static func clear_floor(pixels:Image)->Image:
+	if pixels.get_size()!=Vector2i(2560,1440):return null
 	if pixels.has_mipmaps():pixels.clear_mipmaps()
 	var shadow:=pixels.get_region(TILE)
 	shadow.convert(Image.FORMAT_RGBA8)
@@ -32,8 +32,7 @@ static func clear_floor(pixels:Image)->void:
 				if c.r<sample.r-.028:
 					pixels.set_pixel(x,y,sample)
 				elif light:shadow.set_pixel(x-rect.position.x,y-rect.position.y,Color.TRANSPARENT)
-	shade=ImageTexture.create_from_image(shadow)
-	pixels.generate_mipmaps()
+	return shadow
 
 func _ready()->void:
 	texture=IMAGE

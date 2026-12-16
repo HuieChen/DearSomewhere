@@ -1348,7 +1348,7 @@ func _enter_shop(place:String)->void:
 		else:_open_food_truck_kitchen()
 	else:
 		_queue_interior(place)
-		_change_scene(func():_shop_room(place);_save(),false,"",place)
+		_change_scene(_shop_room.bind(place),false,"",place,true)
 
 func _process(_delta:float)->void:
 	if is_instance_valid(modal) and modal.has_meta("cue_anchor"):_position_resident_cue(modal)
@@ -1366,17 +1366,18 @@ var _interior_id:=""
 var _interior_texture:Texture2D
 func _queue_interior(place:String)->void:
 	if place!=_interior_id:
-		preload("res://scripts/rebuild/authored_bitmap.gd").prepare_image(SHOP_ART+place+".webp")
+		preload("res://scripts/rebuild/authored_bitmap.gd").prepare_image(SHOP_ART+place+".webp",true,Rect2i(),Bookshop.Cat.clear_floor if place=="bookstore" else Callable())
 
 func _interior_for(place:String)->Texture2D:
 	if place==_interior_id:return _interior_texture
 	var path:=SHOP_ART+place+".webp"
-	var pixels:=preload("res://scripts/rebuild/authored_bitmap.gd").take_image(path)
-	if pixels==null:
+	var job:=preload("res://scripts/rebuild/authored_bitmap.gd").take_prepared(path,true,Rect2i(),Bookshop.Cat.clear_floor if place=="bookstore" else Callable())
+	if job.pixels==null:
 		push_error("Could not open artwork: "+path)
 		return null
-	if place=="bookstore":Bookshop.Cat.clear_floor(pixels)
-	_interior_texture=ImageTexture.create_from_image(pixels)
+	if place=="bookstore":
+		Bookshop.Cat.shade=ImageTexture.create_from_image(job.detail) if job.detail!=null else null
+	_interior_texture=ImageTexture.create_from_image(job.pixels)
 	_interior_id=place
 	return _interior_texture
 
@@ -1462,7 +1463,7 @@ func _shop_room(place: String) -> void:
 	var exit_x:=1350 if place=="record_store" else 42
 	var street_label:=_tr("回到街上","Leave shop")
 	var exit_label:=street_label+" ▶" if place=="record_store" else "◀ "+street_label
-	var exit_door:=UI.paper_action(stage,exit_label,Rect2(exit_x,817,208,50),func():_change_scene(func():_world(place);_save(),false,_street_family(str(core.state.location))))
+	var exit_door:=UI.paper_action(stage,exit_label,Rect2(exit_x,817,208,50),func():_change_scene(_world.bind(place),false,_street_family(str(core.state.location)),"",true))
 	exit_door.name="LeaveShop"
 	sound.set_location(str(core.state.location),int(core.state.minute),true)
 	_hud(place,false)
@@ -1591,7 +1592,7 @@ func _world(arrival:String="") -> void:
 	road.cat_requested.connect(func():sound.play("cat"))
 	road.ambience_changed.connect(sound.set_weather)
 	road.post_office_requested.connect(func():
-		_change_scene(func():core.state.location="post_office";_post_office_room();_save()))
+		_change_scene(func():core.state.location="post_office";_post_office_room(),false,"","",true))
 	road.courier.z_index=2
 	var street_height:float = AuthoredCast.NEIGHBOUR_WORLD_HEIGHT
 	# Supplied street figures retain their original transparent pixels. They are
@@ -2034,7 +2035,7 @@ func _post_office_room(index:int=0, spread_arrival:bool=false) -> void:
 	exit.activated.connect(func():
 		if busy or is_instance_valid(modal) or room.transitioning:return
 		sound.play("door_close")
-		_change_scene(func():core.state.location="post_office";_world("post_office");_save(),false,"postal"))
+		_change_scene(func():core.state.location="post_office";_world("post_office"),false,"postal","",true))
 	var reference:=_surface_hotspot(stage,"CounterReferenceBook","",Rect2(Vector2(430,730)*source_scale,Vector2(420,240)*source_scale),func():
 		if busy or is_instance_valid(modal) or room.transitioning:return
 		_book())
@@ -3328,6 +3329,9 @@ func _change_scene(build:Callable, overnight:=false, arrival_family:="", interio
 			await get_tree().process_frame
 			if not is_inside_tree():return
 		_interior_for(interior)
+		# Submit the large texture before capturing the outgoing scene.
+		await get_tree().process_frame
+		if not is_inside_tree():return
 	if not arrival_family.is_empty():
 		_street_loading=_street_scene_script==null and ResourceLoader.load_threaded_request(STREET_SCENE_SCRIPT,"Script")==OK
 		if arrival_family=="postal":preload("res://scripts/rebuild/authored_quickbar.gd").queue_entry_sign()
@@ -3366,7 +3370,7 @@ func _change_scene(build:Callable, overnight:=false, arrival_family:="", interio
 		build.call()
 	fade.move_to_front()
 	if save_arrival:
-		# Let the new street draw before the verified disk write. The passage
+		# Let the street or room draw before the verified disk write. The passage
 		# keeps input and window-close requests guarded until that write ends.
 		await get_tree().process_frame
 		if not is_inside_tree():return

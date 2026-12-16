@@ -7,6 +7,7 @@ var _previous_step := ""
 var _samples: Dictionary = {}
 var _capture := false
 var _crossed_fountain := false
+var _hotspots: Dictionary = {}
 
 func click(id: String) -> bool:
     if id == "Map_community_center" and not _crossed_fountain:
@@ -62,6 +63,8 @@ func run() -> void:
     process_frame.connect(_observe_frame)
     await super.run()
     process_frame.disconnect(_observe_frame)
+    for token in _hotspots:
+        print("FLOW_VISIT ", token, " frames=", _hotspots[token].count, " max_us=", _hotspots[token].peak, " at=", _hotspots[token].where)
     for day in _samples:
         var sorted: Array = _samples[day]
         sorted.sort()
@@ -130,6 +133,13 @@ func _observe_frame() -> void:
         var elapsed := now - _last_tick
         if not _samples.has(day): _samples[day] = []
         _samples[day].append(elapsed)
+        for key in ["theo:1","maya_fracture:0","dog_gift:2","future_self:1"]:
+            if key != token and not (" "+key) in _previous_step: continue
+            if not _hotspots.has(key): _hotspots[key] = {"count":0, "peak":0, "where":""}
+            _hotspots[key].count += 1
+            if elapsed > _hotspots[key].peak:
+                _hotspots[key].peak = elapsed
+                _hotspots[key].where = _previous_step + " -> " + step
         if "SaturdayComic" in step and "SaturdayComic" not in _previous_step:
             print("COMIC_LOAD_US ", elapsed)
         if elapsed >= 50000:
