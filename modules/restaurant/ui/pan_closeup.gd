@@ -631,17 +631,13 @@ func _pick_up(p:Vector2) -> void:
 func _update_carry() -> void:
 	var reach := smoothstep(PARK.x+HEAD_HALF.y+18.0,CENTER.x-LIP_RANGE,_grip_cursor.x)
 	var contact := _head_point(_grip_cursor)
-	var overhang := Vector2.ZERO
-	if _hover_carry:
-		var clearance := maxf(0.0,_grip_cursor.distance_to(CENTER)-RIM)
-		overhang = (_grip_cursor-contact).limit_length(minf(clearance,HEAD_HALF.y))
 	if reach >= 1.0:
 		# Over the pan, aim with the lip. Don't rebuild a pickup pose on
 		# every input packet or pull the lip back towards the towel.
 		_carry_angle = _turner_angle(contact)
 		_carry_pitch = _working_pitch(contact)
 		_carry_roll = _wrist_roll
-		_last = _aligned_hand(contact,_carry_angle,_carry_pitch,_carry_roll).origin+overhang
+		_last = _aligned_hand(contact,_carry_angle,_carry_pitch,_carry_roll).origin
 		return
 	var t := maxf(smoothstep(0.0,.125,_pick_time),reach)
 	var resting := PARK_ANGLE
@@ -670,7 +666,7 @@ func _update_carry() -> void:
 		var lip := grip.face(Vector2(-40,y))
 		raised.y = maxf(raised.y,margin-lip.y)
 		raised.x = maxf(raised.x,7.0-lip.x)
-	_last = raised.lerp(_working_pose(contact).origin+overhang,reach)
+	_last = raised.lerp(_working_pose(contact).origin,reach)
 
 func _start_direct_drag(p:Vector2) -> void:
 	if not _pan_press.is_finite() or p.distance_to(_pan_press)<DRAG_SLOP: return
@@ -747,6 +743,14 @@ func _gui_input(event: InputEvent) -> void:
 	elif event is InputEventMouseMotion:
 		if not event.button_mask & MOUSE_BUTTON_MASK_LEFT:
 			if _hover_carry or (_keep_grip and _dwell>0):
+				# Above the towel and pan a loose hand follows the mouse.
+				# A move over the bottom gutter or burner isn't an aim.
+				# Keep the last pose instead of pinning it to the near rim.
+				var in_reach:bool = event.position.distance_to(CENTER) <= RIM+DRAG_SLOP
+				var by_cloth:bool = event.position.x < CENTER.x-LIP_RANGE and event.position.y < CENTER.y+RIM
+				if not in_reach and not by_cloth:
+					accept_event()
+					return
 				_grip_cursor = event.position
 				if _hover_carry:
 					_update_carry()
@@ -817,7 +821,10 @@ func _load_bite(id:int, edge:Vector2, step:Vector2, center:Vector2) -> bool:
 		load_path.turn_until = -1.0
 		load_path.rise = 0.0
 	elif _time<load_path.turn_until and -step.y>absf(step.x)*1.2:
+		# The turn window limits the pause before an upward move, not the
+		# duration of a continuous scoop. Contact loss still clears this bite.
 		load_path.rise -= step.y
+		load_path.turn_until = maxf(load_path.turn_until,_time+.115)
 	if _time-load_path.under>.095 or step.y>=0.0: return false
 	var delta := Vector2.ZERO
 	for entry in path: delta += entry.delta

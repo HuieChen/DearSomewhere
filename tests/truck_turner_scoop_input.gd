@@ -61,6 +61,10 @@ func test_bite() -> void:
 	stroke(grip,"up")
 	await create_timer(.16).timeout
 	check(lens._hover_carry and lens._lifting,"tap lifts grip")
+	var raised:Vector2=lens._painted_head
+	hover(Vector2(lens.CENTER.x,888))
+	await RenderingServer.frame_post_draw
+	check(lens._hover_carry and lens._painted_head.distance_to(raised)<1.0,"no jump from towel to bottom gutter")
 	hover(origin)
 	await RenderingServer.frame_post_draw
 	check(lens._lifting and dry==heat.stir_work,"hover above food without pushing")
