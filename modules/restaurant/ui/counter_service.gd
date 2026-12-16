@@ -241,6 +241,9 @@ func _unpack(ids:Array) -> void:
 func board() -> void:
 	if game.modal.visible or phase not in ["board","basket","pan"]: return
 	if not game.prep.pending.is_empty() or game.prep._settling>0: return
+	# Add water is one measured dose. Finish it before switching away
+	# from the pan, even when the board is opened mid-stream.
+	if _water_left>0: _add_water(_water_left)
 	_close_rack()
 	if game.session.heating: game._change_heat("off")
 	game.pan_closeup.leave(true)
@@ -252,6 +255,7 @@ func pan() -> void:
 	game.board_closeup.leave()
 	phase = "pan"
 	game.pan_closeup.enter()
+	if _water_left>0 and pour_time>0: game.world.audio.ui_dispense_mode = "pour"
 	plate.disabled = not _can_plate()
 
 func _can_plate() -> bool:
@@ -328,14 +332,16 @@ func request_close() -> bool:
 		return false
 	if phase=="basket" and is_instance_valid(basket) and basket.cancel_drag(): return true
 	if phase=="pan" and rack.visible:
-		_close_rack()
+		rack.hide()
 		return true
 	if game.prep.cancel(): return true
 	if phase=="board" and game.board_closeup._armed:
 		game.board_closeup.stop_gesture()
 		return true
 	if phase=="pan" and game.pan_closeup.cancel_turner(): return true
-	if phase=="pan": _close_rack()
+	# The modal stops the stream clock. Mute the sound without discarding
+	# the remainder of this order's water or issuing another full dose.
+	if phase=="pan": game.world.audio.ui_dispense_mode = ""
 	game._show_pause()
 	return true
 
@@ -421,6 +427,7 @@ func water_in() -> void:
 	var w = game.world
 	_water_left = minf(120.0,w.pan_free_ml())
 	if _water_left<=.01:
+		_water_left = 0
 		game.pan_closeup.note("锅满了。","Pan full.")
 		return
 	w.audio.play_effect("drop_water",.72)
@@ -441,26 +448,30 @@ func _process(delta:float) -> void:
 				_arrive()
 			else: _order()
 		return
+	pour_cooldown = maxf(0,pour_cooldown-delta)
 	if phase!="pan": return
 	var w = game.world
 	w.pan.advance_water(delta)
 	if _water_left>0:
-		var amount := minf(minf(_water_left,delta*240),w.pan_free_ml())
-		if amount>0:
-			var pot = w.pan
-			pot.water_heat = (pot.water_heat*pot.water_ml+22*amount)/(pot.water_ml+amount)
-			pot.water_input_ml += amount
-			pot.water_ml += amount
-			pot.tap_aeration = .6
-			game.pan_closeup._splash = .85
-			_water_left = maxf(0,_water_left-amount)
-		else: _water_left = 0
+		_add_water(delta*240)
 		if _water_left<=0:
 			var ml := roundi(w.pan.water_ml)
 			game.pan_closeup.note("水 %d 毫升"%ml,"Water · %d ml"%ml)
 	if pour_time>0:
 		pour_time -= delta
 		if pour_time<=0: w.audio.ui_dispense_mode = ""
-	pour_cooldown = maxf(0,pour_cooldown-delta)
 	plate.disabled = not _can_plate()
 	if game.pan_closeup.has_node("PreparedPortions"): rack.hide()
+
+func _add_water(limit:float) -> void:
+	var amount := minf(minf(_water_left,limit),game.world.pan_free_ml())
+	if amount<=0:
+		_water_left = 0
+		return
+	var pot = game.world.pan
+	pot.water_heat = (pot.water_heat*pot.water_ml+22*amount)/(pot.water_ml+amount)
+	pot.water_input_ml += amount
+	pot.water_ml += amount
+	pot.tap_aeration = .6
+	game.pan_closeup._splash = .85
+	_water_left = maxf(0,_water_left-amount)

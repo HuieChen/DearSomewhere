@@ -75,7 +75,7 @@ func _ready() -> void:
 	kitchen.shift_completed.connect(func(value: Dictionary):result = value.duplicate(true))
 	kitchen.exit_requested.connect(_leave)
 	viewport.add_child(kitchen)
-	var close := UI.paper_close(self, Rect2(1516,17,69,64), _press_close_button)
+	var close := UI.paper_close(self, Rect2(1516,17,69,64), request_close)
 	close.name = "CloseCooking"
 	UI.apply_button_style(close)
 	close.clip_text = false
@@ -118,12 +118,6 @@ func _resume_after_switch() -> void:
 	get_tree().process_frame.disconnect(_check_switch)
 	get_tree().paused = false
 
-func _press_close_button() -> void:
-	if kitchen._modal_kind in ["intro", "result"]:
-		kitchen._request_exit()
-	else:
-		request_close()
-
 func _input(event:InputEvent) -> void:
 	if not is_instance_valid(viewport) or not is_instance_valid(kitchen):return
 	if event is InputEventKey and event.pressed and not event.echo and kitchen.world.key_is(event,KEY_ESCAPE):
@@ -155,18 +149,18 @@ func _fit() -> void:
 func request_close() -> void:
 	# The parent must not dismiss the whole cooking session on Escape.
 	if not is_instance_valid(kitchen):return
-	if is_instance_valid(kitchen.service) and kitchen.service.request_close(): return
-	if kitchen.release_pointer_gesture(): return
-	if kitchen._modal_kind == "result" and not kitchen._settlement_save_problem.is_empty():
+	# Escape and the corner button share the same save/retry path. The
+	# tally represents a closed shift and cannot resume a kitchen.
+	if kitchen._modal_kind in ["intro","result"]:
 		kitchen._request_exit()
 		return
+	if is_instance_valid(kitchen.service) and kitchen.service.request_close(): return
+	if kitchen.release_pointer_gesture(): return
 	if not kitchen.modal.visible and is_instance_valid(kitchen.truck_room) and kitchen.truck_room.visible and kitchen.truck_room.station!="room":
 		if not kitchen.truck_room.moving:kitchen.truck_room.zoom("room")
 		return
-	if kitchen.modal.visible and kitchen._modal_kind not in ["intro","result","pause"]:
-		kitchen._close_modal()
-	elif kitchen._modal_kind == "pause":kitchen._close_modal()
-	else:kitchen._show_pause()
+	if kitchen.modal.visible: kitchen._close_modal()
+	else: kitchen._show_pause()
 
 func close_safely() -> void:
 	request_close()
