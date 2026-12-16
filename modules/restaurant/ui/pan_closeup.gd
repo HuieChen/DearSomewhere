@@ -54,6 +54,8 @@ var _time := 0.0
 var _splash := 0.0
 var _wet := 0.0
 var _steam := 0.0
+var _brim := 0.0
+var _spill := preload("res://modules/restaurant/ui/pan_spill.gd").new()
 # Contact history belongs to a bite, not a mouse packet. A turn can begin
 # on the side of a slice and continue around the corner in the same stroke.
 var _loads := {}
@@ -84,6 +86,7 @@ var _hover_start := 0.0
 var _pan_press := Vector2.INF
 var _from_grip := Vector2.ZERO
 var _grip_cursor := Vector2.ZERO
+var _released_at := Vector2.INF
 var _pick_time := 0.0
 var _pick_height := 0.0
 var _carry_angle := PARK_ANGLE
@@ -121,6 +124,8 @@ const LIFT_TRAVEL := 57.0
 const LIFT_RISE := 29.0
 const LIFT_SPEED := 315.0
 const MAX_PUSH_TRAVEL := 68.0
+# A solid can slide up to about half a blade length further without extra force.
+const EXTRA_SLIDE := (Hand.NECK - Hand.LIP.x)*Hand.FLAT_SIZE.x*.56
 const CONTACT_SAMPLE := 12.0
 const BLADE_CORNERS := [
 	Vector2(-.94,-.9)*HEAD_SIZE*.5, Vector2(.72,-.9)*HEAD_SIZE*.5,
@@ -187,6 +192,7 @@ func enter() -> void:
 	_tip_for = 0
 	w.set_controls_enabled(false,true)
 	game.world.set_meta("closeup_live",true)
+	_spill.reset(w.pan)
 	show()
 	set_process(true)
 	_process(0.0)
@@ -231,6 +237,7 @@ func _finish_point() -> Vector2:
 	return _return_from
 
 func stop_gesture(released := false) -> void:
+	_released_at = Vector2.INF
 	_pan_press = Vector2.INF
 	_set_hover(false)
 	_hover_carry = false
@@ -363,6 +370,9 @@ func _process(dt: float) -> void:
 	heat_name.text = (["Heat off","Low heat","Medium heat","High heat"] if english else ["炉火已关","小火","中火","大火"])[knob.level_index]
 	if w.truck_burner.wet_seconds>0.0: heat_name.text = "Wet burner" if english else "炉头还没干"
 	_wet = clampf(w.pan.water_ml/300.0,0,1)
+	# Wetting the flat base and reaching the rim are different events.
+	_brim = smoothstep(.58,1.0,w.pan_fill_ratio()) if _wet>0.0 else 0.0
+	if dt>0 and not game.modal.visible: _spill.advance(w.pan,dt)
 	_steam = smoothstep(61.0,99.0,w.pan.water_heat)*minf(1.0,_wet*6)
 	var live := {}
 	var has_food := false
@@ -418,7 +428,8 @@ func _process(dt: float) -> void:
 		# The recovered world simulates a cross-section. Integrate the
 		# planar shove as well, even when two bodies block each other in
 		# that section. Do not spring everything back into the middle.
-		var glide:Vector2 = record.pending*(1.0-exp(-dt*26.0))
+		# Solids start moving on contact. Fluids retain their slower falloff.
+		var glide:Vector2 = record.pending*(1.0-exp(-dt*(26.0 if liquid else 39.0)))
 		record.pending -= glide
 		# A solid can move all the way to its own hull's contact with the
 		# round rim. A pool still has the original bounded spreading range.
@@ -431,6 +442,8 @@ func _process(dt: float) -> void:
 		# A landed drip has a foreshortened side view on the counter.
 		face.scale = (Vector2.ONE if liquid else source.scale)*MAGNIFICATION
 		var at := Vector2(pos.x*Pan.ART_SCALE.x*MAGNIFICATION,(pos.y+8.0)*1.6)
+		if not liquid and body.turning:
+			at.y -= body.lane_height()*1.6
 		var basis := Transform2D(face.rotation,face.scale,0.0,Vector2.ZERO)
 		var hull: PackedVector2Array = basis * record.outline
 		if is_inf(record.lane):
@@ -525,13 +538,21 @@ func _turner_angle(at: Vector2) -> float:
 	# Bring the wrist closer to vertical on the burner-control side.
 	var corner := Vector2(HEAT_LABEL.position.x-GRIP_MARGIN-3.0,size.y-GRIP_MARGIN)
 	var low := lerpf(.79,1.31,smoothstep(778.,1045.,at.x))
+	# Follow the bite with the cook's wrist on the left, too. A fixed
+	# diagonal would end the shorter grip inside the pan on a loaded lift.
+	# Ease away at the near rim where the hand is already close to us.
+	var left := smoothstep(62.0,165.0,CENTER.x-at.x)
+	low += .56*left*(1.0-smoothstep(0.0,178.0,at.y-CENTER.y))
 	return minf(1.52,maxf((corner-at).angle(),maxf(low,(WRIST-at).angle())))
 
 func _working_pitch(contact:Vector2) -> float:
 	# At the near rim draw the wrist upwards towards the eye. Inverting
 	# the perspective projection keeps the end cap in frame without
 	# shortening the shaft or nudging the lip off its contact point.
-	var reach := (size.y-GRIP_MARGIN-contact.y)/sin(_turner_angle(contact))
+	# Compare hand lengths in model space. Using the shorter screen
+	# distance here pins the blade upright even in the middle of the pan.
+	var reach := (size.y-GRIP_MARGIN-contact.y)/(sin(_turner_angle(contact))*Hand.SCALE)
+	reach -= (Hand.NECK-Hand.LIP.x)*Hand.LENGTH*(1.0-Hand.BLADE_PITCH_RATIO)
 	var ray := atan(reach/Hand.FOCAL)
 	var span := (Hand.TIP-BLADE_LIP.x)*Hand.LENGTH
 	var edge_height := absf(sin(_wrist_roll))*cos(_wrist_pitch)*Hand.WIDTH*24.0
@@ -544,7 +565,10 @@ func _lift_amount() -> float:
 	return smoothstep(0.0,.13,_lift_time)*smoothstep(0.0,.095,LIFT_DWELL-_lift_time)
 
 func _working_pose(contact: Vector2) -> Hand:
-	var model := Hand.new(_turner_angle(contact),_working_pitch(contact),_wrist_roll,Vector2.ZERO)
+	return _aligned_hand(contact, _turner_angle(contact), _working_pitch(contact), _wrist_roll)
+
+func _aligned_hand(contact:Vector2, angle:float, pitch:float, roll:float) -> Hand:
+	var model := Hand.new(angle,pitch,roll,Vector2.ZERO)
 	model.origin = contact-model.face(BLADE_LIP)-Vector2(0,22.0*_lift_amount())
 	return model
 
@@ -624,9 +648,17 @@ func _pick_up(p:Vector2) -> void:
 	game.world.audio.play_effect("knife_lift",.47,.82)
 
 func _update_carry() -> void:
-	var lift := smoothstep(0.0,.125,_pick_time)
 	var reach := smoothstep(PARK.x+HEAD_HALF.y+18.0,CENTER.x-LIP_RANGE,_grip_cursor.x)
-	var t := maxf(lift,reach)
+	var contact := _head_point(_grip_cursor)
+	if reach >= 1.0:
+		# Over the pan, aim with the lip. Don't rebuild a pickup pose on
+		# every input packet or pull the lip back towards the towel.
+		_carry_angle = _turner_angle(contact)
+		_carry_pitch = _working_pitch(contact)
+		_carry_roll = _wrist_roll
+		_last = _aligned_hand(contact,_carry_angle,_carry_pitch,_carry_roll).origin
+		return
+	var t := maxf(smoothstep(0.0,.125,_pick_time),reach)
 	var resting := PARK_ANGLE
 	var grip_distance := (_from_grip.x-Hand.LIP.x)*Hand.LENGTH
 	# A grip at distance d has its flat reach again at pitch 2 atan(d/f).
@@ -636,7 +668,6 @@ func _update_carry() -> void:
 	var take_angle := maxf(MIN_PICK_PITCH,2.0*atan(reach_at_grip/Hand.FOCAL))
 	var pitch := lerpf(REST_PITCH,take_angle,t)
 	var roll := lerpf(REST_ROLL,-.035,t)
-	var contact := _head_point(_grip_cursor)
 	_carry_angle = lerp_angle(resting,_turner_angle(contact),reach)
 	_carry_pitch = lerpf(pitch,_working_pitch(contact),reach)
 	_carry_roll = lerpf(roll,_wrist_roll,reach)
@@ -662,6 +693,12 @@ func _start_direct_drag(p:Vector2) -> void:
 	_pan_press = Vector2.INF
 
 func _resume_grip() -> void:
+	# A new aim supersedes the visible tail of the old stroke. The physical
+	# push has already happened, so never replay it while lifting clear.
+	_finish_time = 0.0
+	_dwell = 0.0
+	_unpainted.clear()
+	_released_at = Vector2.INF
 	_hover_carry = true
 	_lifting = true
 	_return_time = 0.0
@@ -706,11 +743,14 @@ func _gui_input(event: InputEvent) -> void:
 				if _lifting: _lower_turner(event.position)
 				if not _lifting:
 					_follow_head(_head_point(event.position))
-			var resume:bool = _keep_grip and not event.pressed and not event.canceled and event.position.distance_to(CENTER)<RIM
+			# Forgive an overshoot of half a blade at the rim. Deliberately
+			# releasing on the cloth or cancelling still puts the tool away.
+			var resume:bool = _keep_grip and not event.pressed and not event.canceled and event.position.distance_to(CENTER)<RIM+HEAD_HALF.x*.5
 			stop_gesture(not event.pressed and not event.canceled)
 			if resume:
 				_keep_grip = true
 				_grip_cursor = event.position
+				_released_at = event.position
 			if event.pressed and _tool_hit(event.position):
 				_pick_up(event.position)
 			elif event.pressed and event.position.distance_to(CENTER)<RIM:
@@ -722,8 +762,19 @@ func _gui_input(event: InputEvent) -> void:
 	elif event is InputEventMouseMotion:
 		if not event.button_mask & MOUSE_BUTTON_MASK_LEFT:
 			if _hover_carry or (_keep_grip and _dwell>0):
+				# Above the towel and pan a loose hand follows the mouse.
+				# A move over the bottom gutter or burner isn't an aim.
+				# Keep the last pose instead of pinning it to the near rim.
+				var in_reach:bool = event.position.distance_to(CENTER) <= RIM+DRAG_SLOP
+				var by_cloth:bool = event.position.x < CENTER.x-LIP_RANGE and event.position.y < CENTER.y+RIM
+				if not in_reach and not by_cloth:
+					accept_event()
+					return
 				_grip_cursor = event.position
-				if _hover_carry: _update_carry()
+				if _hover_carry:
+					_update_carry()
+				elif _released_at.distance_to(_grip_cursor) >= DRAG_SLOP:
+					_resume_grip()
 				accept_event()
 				return
 			if _last.is_finite() or _pan_press.is_finite(): stop_gesture()
@@ -750,6 +801,9 @@ func _lower_turner(cursor:Vector2) -> void:
 	# follows the pointer, so the previous pointer defines rim entry.
 	var entry := Geometry2D.segment_intersects_circle(_grip_cursor,cursor,CENTER,LIP_RANGE)
 	_lifting = false
+	# Reaching the cooking surface from the towel is a pickup too. A quick
+	# stroke started directly in the pan remains a one-shot shortcut.
+	_keep_grip = true
 	_follow_head(_grip_cursor.lerp(cursor,entry) if entry>=0.0 else _head_point(cursor),true)
 
 # Hold the last short stretch of *real* contact. A curve can start by
@@ -758,7 +812,7 @@ func _lower_turner(cursor:Vector2) -> void:
 func _load_bite(id:int, edge:Vector2, step:Vector2, center:Vector2) -> bool:
 	var load_path:Dictionary = _loads.get(id,{})
 	if load_path.is_empty() or _time-load_path.at>.115:
-		load_path = {"at":_time,"path":[],"under":-1.0,"cross":0.0,"rise":0.0,"turn_until":-1.0}
+		load_path = {"at":_time,"path":[],"under":-1.0,"cross":0.0,"rise":0.0,"turn_until":-1.0,"straight_y":INF}
 		_loads[id] = load_path
 	load_path.at = _time
 	var path:Array = load_path.path
@@ -775,7 +829,7 @@ func _load_bite(id:int, edge:Vector2, step:Vector2, center:Vector2) -> bool:
 	if absf(toward.cross(offset))<68.0 and absf(toward.dot(offset)+24.0)<67.0:
 		load_path.under = _time
 	# Allow a deliberate, slower scoop. Slide underneath, then tip the
-	# wrist up. A slow straight shove (even on a diagonal) only pushes.
+	# wrist up. Keep this hooked motion independent of a direct lift.
 	if absf(step.x)>absf(step.y)*1.45:
 		load_path.cross = clampf(load_path.cross+step.x,-50.0,50.0)
 		if absf(load_path.cross)>31.0:
@@ -786,18 +840,59 @@ func _load_bite(id:int, edge:Vector2, step:Vector2, center:Vector2) -> bool:
 		load_path.turn_until = -1.0
 		load_path.rise = 0.0
 	elif _time<load_path.turn_until and -step.y>absf(step.x)*1.2:
+		# The turn window limits the pause before an upward move, not the
+		# duration of a continuous scoop. Contact loss still clears this bite.
 		load_path.rise -= step.y
+		load_path.turn_until = maxf(load_path.turn_until,_time+.115)
+	# Support a slow straight scoop as well as a flick. The lip has to
+	# enter from the near half, then cross the original centre line while
+	# carrying that same piece. Brushing a corner or reversing cannot load it.
+	if step.y>0.0 or absf(offset.x)>HEAD_HALF.y*.78 or (-step.y<=absf(step.x)*1.7 and absf(step.x)>2.5):
+		load_path.straight_y = INF
+	elif is_inf(load_path.straight_y) and step.y<0.0 and edge.y>center.y+8.0:
+		load_path.straight_y = edge.y
+		load_path.centre_y = center.y
 	if _time-load_path.under>.095 or step.y>=0.0: return false
 	var delta := Vector2.ZERO
 	for entry in path: delta += entry.delta
 	if delta.y < -7.0: _scoop_time = .14
 	var elapsed := maxf(.016,_time-float(path[0].t)+get_process_delta_time())
+	if is_finite(load_path.straight_y) and load_path.straight_y-edge.y>=72.0 and edge.y<load_path.centre_y-10.0 and offset.y>=-24.0:
+		return true
 	return load_path.rise>=42.0 or (-delta.y>=LIFT_RISE and delta.length()>=LIFT_TRAVEL and delta.length()/elapsed>LIFT_SPEED)
+
+# A warm slice can shrink clear of the other body for just one tick. Check
+# the space the rising slice will cross, not only contacts from the last tick.
+func _side_bounds(body:RigidBody2D) -> Rect2:
+	var hull:PackedVector2Array = body.get_meta("fragment_polygon", PackedVector2Array())
+	return _bounds(body.transform * hull) if not hull.is_empty() else Rect2(body.position,Vector2.ZERO)
+
+func _separate_lane(record:Dictionary) -> bool:
+	var separated := false
+	var body:RigidBody2D = record.body
+	var touching := body.get_colliding_bodies()
+	# FoodBody limits launch to 320 upwards and 32 across for at most
+	# .58 s. Under gravity the undamped apex is less than 53 units away.
+	var corridor := _side_bounds(body).grow_individual(19.0,53.0,19.0,0.0)
+	for part:Dictionary in pieces.values():
+		var other:RigidBody2D = part.body
+		if not is_instance_valid(other) or other==body or other.has_meta("liquid_state") or other.position.y>=body.position.y: continue
+		if not touching.has(other) and not corridor.intersects(_side_bounds(other),true): continue
+		# When the overhead footprints really do overlap, keep the physical
+		# stack. Otherwise the extra height axis must also cover take-off.
+		if not Geometry2D.intersect_polygons(record.surface,part.surface).is_empty(): return false
+		separated = true
+	return separated
 
 func _sweep(a: Vector2,b: Vector2) -> void:
 	var step := b-a
 	var length := step.length()
 	if length<.5: return
+	# The lip is supporting the piece in the air. It cannot scrape a
+	# second piece on the bottom until it comes down or a new press begins.
+	if _last_support.is_finite() and _lift_time>.14:
+		_contact_face.clear()
+		return
 	var w = game.world
 	var direction := step/length
 	var shaft := Vector2.RIGHT.rotated(_turner_angle(a))
@@ -822,6 +917,8 @@ func _sweep(a: Vector2,b: Vector2) -> void:
 	# The lip can reach and leave a slice within a single device packet.
 	# Keep the crossing even if the final sample is past the lifted bite.
 	var lifted := {}
+	var contact_at_lift := {}
+	var caught: Array[int] = []
 	# Each pair of neighbours shares the same six projected points. Keep
 	# every sample and reject only provably disjoint bounds before clipping.
 	var face := _contact_face
@@ -834,6 +931,7 @@ func _sweep(a: Vector2,b: Vector2) -> void:
 		var blade := Geometry2D.convex_hull(face+next)
 		face = next
 		var bounds := _bounds(blade)
+		caught.clear()
 		for record in candidates:
 			var id: int = record.body.get_instance_id()
 			if not bounds.intersects(record.bounds,true) or Geometry2D.intersect_polygons(record.surface,blade).is_empty():
@@ -843,6 +941,13 @@ func _sweep(a: Vector2,b: Vector2) -> void:
 			if _lift_time<.14 and not lifted.has(id) and not record.body.has_meta("liquid_state") and w.pan.water_ml<80.0:
 				if _load_bite(id,edge,increment,record.art.position):
 					lifted[id] = edge
+					caught.append(id)
+		# A single mouse packet can extend well beyond the point of
+		# takeoff. Keep contacts through that sample, including simultaneous
+		# touches, but don't push along the airborne tail of the stroke.
+		if not caught.is_empty():
+			var grounded := travel.duplicate()
+			for id in caught: contact_at_lift[id] = grounded
 	_contact_face = face
 	# One turn of the wrist carries one bite. The shoulder can nudge
 	# neighbouring slices, but only the one closest to the lip rides it.
@@ -857,20 +962,27 @@ func _sweep(a: Vector2,b: Vector2) -> void:
 		if gap<nearest:
 			rider = id
 			nearest = gap
+	if rider:
+		travel = contact_at_lift[rider]
 	for id in travel:
 		var record: Dictionary = pieces[id]
 		var body: RigidBody2D = record.body
 		if record.get("push_tick",-1)!=tick:
 			record.push_tick = tick
 			record.push_travel = 0.0
-		var moved := minf(float(travel[id]),maxf(0.0,MAX_PUSH_TRAVEL-record.push_travel))
-		record.push_travel += moved
+		# A fast physical stroke may arrive as a single event. Cap the
+		# impulse and stir work as before, but preserve some of the remaining
+		# *contact* distance in the pan instead of letting the lip slip through.
+		var previous:float = record.push_travel
+		var distance:float = travel[id]
+		var moved := minf(distance,maxf(0.0,MAX_PUSH_TRAVEL-previous))
+		record.push_travel += distance
 		var solid := not body.has_meta("liquid_state")
 		if body.has_meta("thermal"):
 			if moved>0.0: w.reactions.stir(body,moved/2.55,false,true)
 			if solid and id==rider:
 				var speed := length/maxf(.008,get_process_delta_time())
-				body.turn_over(w,minf(MAX_PUSH_TRAVEL,speed/60.0))
+				body.turn_over(w,minf(MAX_PUSH_TRAVEL,speed/60.0),_separate_lane(record))
 				_loads.erase(id)
 				if body.get("turning"):
 					_loads.clear()
@@ -880,25 +992,40 @@ func _sweep(a: Vector2,b: Vector2) -> void:
 					_lift_time = LIFT_DWELL
 					_contact_face.clear()
 					w.audio.play_effect("toss",.40)
+		# A reversal brakes the old glide even if all of this tick's travel
+		# has already been spent. It doesn't grant extra work or impulse.
+		var pending:Vector2 = record.pending
+		if solid and pending.dot(direction)<0.0:
+			pending = pending.slide(direction)
+			record.pending = pending
 		# Avoid a second kick after the pan has supplied the launch impulse.
-		if body.get("turning")!=true and moved>0.0:
+		if body.get("turning")!=true and (moved>0.0 or (solid and previous<MAX_PUSH_TRAVEL+EXTRA_SLIDE)):
 			var traction := clampf(.86-body.mass*.56,.51,.84)
-			var step_push := direction*Vector2(.62,1.0)*moved*traction
-			var pending:Vector2 = record.pending
-			if solid and pending.dot(step_push)<0.0:
-				# A new opposite stroke takes up the slack from the previous
-				# stroke straight away, even in a single render interval.
-				pending = pending.slide(step_push.normalized())
-			record.pending = (pending+step_push).limit_length(62.0)
+			var sideways := .62*moved
+			if solid:
+				var passed := maxf(0.0,previous-MAX_PUSH_TRAVEL)
+				var extra := minf(distance-moved,maxf(0.0,EXTRA_SLIDE-passed))
+				sideways = .84*moved+.57*extra
+			var step_push := direction*Vector2(sideways,moved)*traction
+			if solid:
+				# The outer part of the pan curves uphill. Ease only the outward
+				# component of this contact. An inward stroke can gather a slice
+				# immediately, without a spring pulling idle food to the centre.
+				var radius:Vector2 = record.art.position-CENTER
+				var normal := radius.normalized()
+				var uphill := maxf(0.0,step_push.dot(normal))
+				step_push -= normal*uphill*.8*smoothstep(RIM*.57,RIM*.91,radius.length())
+			record.pending = (pending+step_push).limit_length(86.0 if solid else 62.0)
 			var pos: Vector2 = w.pan.local_point(body.position)-Pan.CENTER
 			var toward := direction.x*moved
 			if toward*pos.x>0.0: toward *= 1.0-smoothstep(45.0,86.0,absf(pos.x))
 			var lateral: float = body.linear_velocity.x-w.pan.rigid.linear_velocity.x
 			var room := maxf(0.0,52.0-maxf(0.0,lateral*signf(toward)))
 			body.apply_central_impulse(Vector2(clampf(toward*.8,-room,room),0)*body.mass)
-		if not contact:
-			w.audio.play_effect(w.audio.food_stir_profile(body),.65)
-			w.audio.play_effect("stir_metal",.42)
+		if not contact and moved>0.0:
+			var pressure := smoothstep(0.0,42.0,moved)
+			w.audio.play_effect(w.audio.food_stir_profile(body),lerpf(.46,.65,pressure))
+			w.audio.play_effect("stir_metal",lerpf(.22,.42,pressure))
 			contact = true
 	if _wet>0.0:
 		var water_step := minf(length,MAX_PUSH_TRAVEL)
@@ -948,12 +1075,17 @@ func _draw() -> void:
 	if _wet>0.0:
 		var broth: Color = game.world.pan.medium.appearance(game.world.pan.water_ml)
 		broth.a = clampf(broth.a*(.62+.26*sqrt(_wet)),.15,.8)
+		# At the brim the clear water reflects the same sky as the crest.
+		# Let pigmented soups keep their own colour.
+		var reflection := _brim*(1.0-smoothstep(.15,.54,broth.a))
+		broth = broth.lerp(Color("94bcb6"),reflection*.24)
 		var radius := _pool_radius()
 		draw_circle(CENTER,radius,broth,true,-1,true)
 		if radius>5: draw_arc(CENTER,radius-3,3.43,4.92,48,Color(1,.96,.77,.4),4,true)
 		for i in 4:
 			var start := i*1.57+_time*.26
 			if radius>33: draw_arc(CENTER,radius-12-i*5-sin(_time*3+i)*5,start,start+.58,18,Color(1,1,.9,.09+.21*_splash),3,true)
+	_spill.draw_on(self,CENTER)
 	_draw_oil()
 	if game.world.pan.water_ml < 12.0:
 		for record in pieces.values():
@@ -987,7 +1119,7 @@ func _draw() -> void:
 
 func _pool_radius() -> float:
 	# A teaspoon of moisture collects at the bottom before covering the pan.
-	return lerpf(257,346,sqrt(_wet))*sqrt(clampf(_wet/.24,0.0,1.0))
+	return lerpf(257,346+19*_brim,sqrt(_wet))*sqrt(clampf(_wet/.24,0.0,1.0))
 
 func _paint_surface() -> void:
 	# A shallow wash over the submerged part joins the food to the liquid.
@@ -1038,10 +1170,12 @@ func _shaft_start(hand:Hand) -> float:
 		var center := hand.face(Vector2(seam,0))
 		var left := hand.face(Vector2(seam,-8))
 		var right := hand.face(Vector2(seam,8))
+		var cross_bounds := Rect2(left,Vector2.ZERO).expand(right).expand(center)
 		var covered := false
 		for id in pieces:
 			var part:Dictionary = pieces[id]
-			if not is_instance_valid(part.body) or not part.art.visible or part.body.has_meta("liquid_state") or part.body.get("turning")==true: continue
+			if not is_instance_valid(part.body) or not cross_bounds.intersects(part.bounds,true): continue
+			if not part.art.visible or part.body.has_meta("liquid_state") or part.body.get("turning")==true: continue
 			var hull:PackedVector2Array = part.surface
 			if hull.size()<3: continue
 			if (Geometry2D.is_point_in_polygon(center,hull) or Geometry2D.is_point_in_polygon(left,hull)

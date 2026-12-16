@@ -8,6 +8,47 @@ func hover(point:Vector2) -> void:
 	event.global_position=point
 	root.push_input(event,true)
 
+func test_regrip() -> void:
+	# Stay above the food lane so a handoff cannot move the test ingredient.
+	var grip:Vector2=lens._rest_pose(0.0)*Vector2(170,0)
+	var center:Vector2=lens.CENTER
+	var a:=center+Vector2(-96,-186)
+	var b:=a+Vector2(115,0)
+	var state:Dictionary=food.get_meta("thermal")
+	var dry:=float(state.stir_work)
+	stroke(grip,"down")
+	await RenderingServer.frame_post_draw
+	stroke(Vector2(332,192),"drag")
+	stroke(a,"drag")
+	await RenderingServer.frame_post_draw
+	stroke(b,"up")
+	check(lens._keep_grip and lens._turner_on_pan(),"a drag from the towel also keeps the handle")
+	# Aim across the pan before the previous mouse-up has even painted.
+	hover(a)
+	await RenderingServer.frame_post_draw
+	check(lens._hover_carry and not lens._turner_on_pan(),"re-aim interrupts release on the next frame")
+	var lip:Vector2=lens._carry_pose().face(lens.BLADE_LIP)
+	check(lip.distance_to(a)<1.0,"no gap between handoff and next contact")
+	hover(lens.pieces[food.get_instance_id()].art.position)
+	await RenderingServer.frame_post_draw
+	hover(a)
+	await RenderingServer.frame_post_draw
+	check(float(state.stir_work)==dry,"re-aiming across the carrot does not push it")
+	stroke(a,"down")
+	var margin:=center+Vector2(0,-lens.RIM-12)
+	stroke(margin,"up")
+	await create_timer(.43).timeout
+	check(lens._hover_carry and not lens._turner_on_pan(),"a slight rim overshoot keeps the grip")
+	stroke(grip,"down")
+	stroke(grip,"up")
+	await create_timer(.31).timeout
+	check(not lens._hover_carry and lens._painted_head.distance_to(lens.PARK)<1.0,"cloth parks a dragged tool")
+	stroke(a,"down")
+	stroke(b,"up")
+	await create_timer(.60).timeout
+	check(not lens._hover_carry and lens._painted_head.distance_to(lens.PARK)<1.0,"direct skillet shortcut still returns")
+	check(float(state.stir_work)==dry,"empty callbacks never stir")
+
 func test_bite() -> void:
 	var id:=food.get_instance_id()
 	var record:Dictionary=lens.pieces[id]
@@ -20,6 +61,10 @@ func test_bite() -> void:
 	stroke(grip,"up")
 	await create_timer(.16).timeout
 	check(lens._hover_carry and lens._lifting,"tap lifts grip")
+	var raised:Vector2=lens._painted_head
+	hover(Vector2(lens.CENTER.x,888))
+	await RenderingServer.frame_post_draw
+	check(lens._hover_carry and lens._painted_head.distance_to(raised)<1.0,"no jump from towel to bottom gutter")
 	hover(origin)
 	await RenderingServer.frame_post_draw
 	check(lens._lifting and dry==heat.stir_work,"hover above food without pushing")
@@ -71,6 +116,32 @@ func test_bite() -> void:
 		await create_timer(.68).timeout
 		check(heat.contact_face!=face and not food.turning,"arc changes the cooking face")
 		check(lens._hover_carry and not lens._turner_on_pan(),"release restores hover grip")
+	# Start below the carrot, tuck the tip under it and travel more
+	# slowly than a flick. Don't make the player draw a sideways hook.
+	var low:Vector2 = record.art.position+Vector2(0,38)
+	var prior_face:=int(heat.contact_face)
+	stroke(low,"down")
+	for i in range(1,37):
+		stroke(low-Vector2(0,3*i),"drag")
+		await RenderingServer.frame_post_draw
+	stroke(low-Vector2(0,108),"up")
+	await create_timer(.82).timeout
+	check(heat.contact_face!=prior_face and not food.turning,"slow straight scoop lifts, turns and lands")
+	var start_x:float = record.art.position.x
+	var centre:Vector2 = record.art.position
+	stroke(centre-Vector2(90,0),"down")
+	stroke(centre+Vector2(90,0),"up")
+	await create_timer(.38).timeout
+	var across:float=record.art.position.x-start_x
+	print("FAST_PUSH ",across)
+	check(across>46.0 and across<125.0,"single-frame sweep carries the slice a bounded distance")
+	check(heat.contact_face!=prior_face and not food.turning,"single-frame push doesn't flip")
+	centre=record.art.position
+	stroke(centre+Vector2(80,0),"down")
+	stroke(centre-Vector2(108,0),"drag")
+	check(record.pending.x<0.0,"long inward stroke starts the glide")
+	stroke(centre+Vector2(20,0),"up")
+	check(record.pending.x>=-.01,"same-frame reversal brakes an exhausted push")
 	stroke(grip,"down")
 	stroke(grip,"up")
 	await create_timer(.35).timeout
@@ -134,6 +205,7 @@ func run() -> void:
 	root.content_scale_size=Vector2i(1600,900)
 	root.content_scale_mode=Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
 	if await start_food("carrot"):
+		await test_regrip()
 		await test_bite()
 		lens.leave(true)
 	game.world.audio.stop_all()

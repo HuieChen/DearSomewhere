@@ -2,13 +2,21 @@ extends Control
 signal closed
 
 var desk
+var context:="personal_compose"
+var book_data:Dictionary={}
+var bookmarks:Dictionary={}
+var save_parcel:Callable
+func checkpoint_for_quit()->bool:
+	return desk.save_game() if is_instance_valid(desk) and desk.has_method("save_game") and context!="records" else true
+
 var room_view: SubViewport
 var exit_button: Button
 
 
 func open(kind: String, locale: String, day: int, round_complete := false, postmarks:Array=[], heard_visits:Array=[]) -> void:
 	set_meta("owns_viewport_focus",true)
-	var letters := kind=="seated"
+	var letters := kind in ["seated","bookshop"]
+	context="personal_compose" if kind=="seated" else kind
 	var dimensions := Vector2i(1440,810) if letters else Vector2i(1600,900)
 	var surface := SubViewportContainer.new()
 	surface.name = "WorkshopSurface"
@@ -35,7 +43,9 @@ func open(kind: String, locale: String, day: int, round_complete := false, postm
 	get_viewport().size_changed.connect(fit_surface)
 	fit_surface.call()
 	if letters:
-		desk = preload("res://modules/letter_office/postal_desk.gd").new()
+		desk = preload("res://modules/letter_office/atelier/workbench.gd").new()
+		desk.session=self
+		desk.name="WritingWorkbench"
 		desk.set_meta("workshop_locale",locale)
 		desk.postmarks=postmarks.duplicate()
 		desk.heard_visits=heard_visits.duplicate()
@@ -43,7 +53,17 @@ func open(kind: String, locale: String, day: int, round_complete := false, postm
 		desk.set_meta("round_complete",round_complete)
 		room_view.add_child(desk)
 		surface.modulate.a=0.0
-		create_tween().tween_property(surface,"modulate:a",1.0,.16)
+		var normal:=surface.scale
+		surface.pivot_offset=surface.size*.5
+		surface.position=(normal-Vector2.ONE)*surface.pivot_offset
+		surface.scale=normal*.955
+		var entry:=create_tween().set_parallel().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		entry.tween_property(surface,"modulate:a",1.0,.2)
+		entry.tween_property(surface,"scale",normal,.26)
+		entry.chain().tween_callback(func():
+			surface.pivot_offset=Vector2.ZERO
+			surface.position=Vector2.ZERO
+			fit_surface.call())
 	else:
 		desk = preload("res://scripts/town_sound/record_shop/postal_studio.gd").new()
 		desk.locale = locale
@@ -57,6 +77,7 @@ func open(kind: String, locale: String, day: int, round_complete := false, postm
 	exit_button = preload("res://scripts/ui/paper_ui.gd").tool_close(self,Vector2(1516,14),request_close)
 	exit_button.name = "LeaveWorkshop"
 	exit_button.tooltip_text = ("回到邮局" if letters else "回到唱片店") if locale=="zh" else ("Back to the post office" if letters else "Back to the record shop")
+	if context=="bookshop":exit_button.tooltip_text="回到书店" if locale=="zh" else "Back to the bookshop"
 	exit_button.accessibility_name = exit_button.tooltip_text
 
 func request_close() -> void:

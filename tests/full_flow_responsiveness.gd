@@ -122,12 +122,16 @@ func _observe_frame() -> void:
     if not is_instance_valid(host) or not is_instance_valid(host.campaign) or _capture: return
     var now := Time.get_ticks_usec()
     var day := int(host.campaign.journey.state.get("day", 0))
-    var step := "%d %s %s" % [day, host.view, host.campaign.journey.token()]
+    # The title can precede the first journey, or follow a cleared save.
+    var token: String = host.campaign.journey.token() if host.campaign.journey.state.has("events") else ""
+    var step := "%d %s %s" % [day, host.view, token]
     if is_instance_valid(host.modal): step += " " + str(host.modal.name)
     if _last_tick:
         var elapsed := now - _last_tick
         if not _samples.has(day): _samples[day] = []
         _samples[day].append(elapsed)
+        if "SaturdayComic" in step and "SaturdayComic" not in _previous_step:
+            print("COMIC_LOAD_US ", elapsed)
         if elapsed >= 50000:
             print("FLOW_GAP ", elapsed, " ", _previous_step, " -> ", step)
     _previous_step = step

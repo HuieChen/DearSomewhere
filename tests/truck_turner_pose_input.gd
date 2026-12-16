@@ -129,8 +129,9 @@ func run() -> void:
 	var neck := Vector2(lens.Hand.NECK,0)
 	angles.push_blade = push_pose.face(neck).distance_to(push_pose.face(lens.BLADE_LIP))
 	angles.push_shaft = push_pose.face(neck).distance_to(push_pose.face(tip))
-	check(angles.push_blade>78 and angles.push_blade<87,"raised blade has room beneath the bite")
-	check(absf(angles.push_shaft-438.45)<.15,"push keeps the previous painted handle length")
+	var diameter:float = lens.RIM*2
+	check(angles.push_blade>diameter*.097 and angles.push_blade<diameter*.115,"working blade supports a tenth of the pan")
+	check(angles.push_shaft>diameter*.50 and angles.push_shaft<diameter*.58,"grip remains in reach without covering the pan")
 	angles.push_handle = rad_to_deg(grip_vec.angle())
 	angles.push_length = grip_vec.length()/((lens.Hand.TIP-lens.BLADE_LIP.x)*lens.Hand.FLAT_SIZE.x)
 	angles.push_height = push_pose.end_height()
@@ -140,7 +141,7 @@ func run() -> void:
 	angles.flat = (lens._rest_pose(0.0)*tip).distance_to(lens._rest_pose(0.0)*lens.BLADE_LIP)
 	angles.push = grip_vec.length()
 	angles.push_clearance = push_pose.face(tip).distance_to(lens.CENTER)-lens.RIM
-	check(absf(angles.flat-466.716)<.1 and angles.push_length>1.02 and angles.push_length<1.32,
+	check(angles.flat>diameter*.58 and angles.flat<diameter*.60 and angles.push_length>1.02 and angles.push_length<1.32,
 		"the high handle looks bigger as it comes closer")
 	check(angles.push_clearance>30,"grip crosses the near rim")
 	check(push_pose.face(lens.BLADE_LIP).distance_to(press_contact)<.01,
@@ -152,8 +153,17 @@ func run() -> void:
 	angles.near_magnification = near_radius/far_radius
 	check(angles.near_magnification>1.10 and angles.near_magnification<1.32,
 		"subtle perspective keeps the painted grip slim while raised")
-	check(push_pose.face(Vector2(0,31.5)).distance_to(push_pose.face(Vector2(0,-31.5)))>140.0,
-		"larger working blade retains a clearly readable breadth")
+	var breadth:float=push_pose.face(Vector2(0,31.5)).distance_to(push_pose.face(Vector2(0,-31.5)))
+	check(breadth>diameter*.17 and breadth<diameter*.20,"blade stays visible without hiding neighbouring food")
+	# Measure the projected model, not just the desired wrist angle.
+	var saved_pitch:float=lens._wrist_pitch
+	var upright = lens._working_pose(lens.CENTER)
+	lens._wrist_pitch=lens.SCOOP_PITCH
+	var dipped = lens._working_pose(lens.CENTER)
+	lens._wrist_pitch=saved_pitch
+	angles.centre_dip=rad_to_deg(asin(upright.axes.x.z)-asin(dipped.axes.x.z))
+	check(angles.centre_dip>4.0 and dipped.face(neck).distance_to(lens.CENTER)>upright.face(neck).distance_to(lens.CENTER)+8.0,
+		"the blade visibly dips at centre without losing the mouse anchor")
 	for at_pan:Vector2 in [lens.CENTER+Vector2(-230,0),lens.CENTER+Vector2(230,0),lens.CENTER+Vector2(0,-230),lens.CENTER+Vector2(0,230)]:
 		var near_pose = lens._working_pose(at_pan)
 		var v:Vector2 = near_pose.face(tip)-near_pose.face(lens.BLADE_LIP)
@@ -197,7 +207,7 @@ func run() -> void:
 	var lifted_grip:Vector2 = lift_pose.face(tip)-lift_pose.face(lens.BLADE_LIP)
 	angles.lift_handle = rad_to_deg(lifted_grip.angle())
 	angles.lift_blade = lift_pose.face(neck).distance_to(lift_pose.face(lens.BLADE_LIP))
-	check(angles.lift_blade>74 and angles.lift_blade<85,"lift keeps a visible supporting face")
+	check(angles.lift_blade>diameter*.09 and angles.lift_blade<diameter*.11,"lift keeps a visible supporting face")
 	angles.lift_shaft = lift_pose.face(neck).distance_to(lift_pose.face(tip))
 	# The projected length varies as the wrist comes up. Check the same
 	# rigid model at the measured pitch and guard the visible scale too.

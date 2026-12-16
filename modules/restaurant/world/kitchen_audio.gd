@@ -70,6 +70,7 @@ var _samples: Dictionary = {}
 var _retiring_playbacks: Array[WeakRef] = []
 var _rng := RandomNumberGenerator.new()
 var _ignition_tail: Tween
+var _plate_tail: Tween
 
 func _ready() -> void:
 	_rng.randomize()
@@ -95,6 +96,9 @@ func _ready() -> void:
 		var lift_player := AudioStreamPlayer.new()
 		add_child(lift_player)
 		effects["stock_lift"] = lift_player
+		var contact := AudioStreamPlayer.new()
+		add_child(contact)
+		effects["plate_contact"] = contact
 		var knob := AudioStreamPlayer.new()
 		add_child(knob)
 		effects["stove_detent"] = knob
@@ -323,6 +327,44 @@ func play_stove_detent(level: String) -> void:
 	player.volume_db = -12.0 if level == "off" else -14.0
 	player.play()
 
+# Take just the contact from the original recordings. Never trim or stop
+# the pan / pouring voices when the same sample is used at the plate.
+func play_plate_contact(bank: String, pitch: float, gain_db: float) -> void:
+	if muted or not focused: return
+	if not truck_mix:
+		play_effect("drop", .55, pitch)
+		return
+	var voice: AudioStreamPlayer = effects.plate_contact
+	if _plate_tail: _plate_tail.kill()
+	voice.stream = _stream(bank)
+	var offset := 0.0
+	match bank:
+		"drop": offset = .088
+		"wipe": offset = .344 if _last_variant[bank] == 0 else .14
+		"stir_wet": offset = .163 if _last_variant[bank] == 0 else .25
+		"stir_water": offset = 0.0 if _last_variant[bank] == 0 else .12
+		"stir_pasta":
+			offset = .157 if _last_variant[bank] == 0 else .668
+			if _last_variant[bank] == 1: gain_db += 3.0
+		"stir_sauce": offset = .407
+		# The bottle loop starts with air. A single squeeze gets the
+		# smaller, damp contact from within it, at a lower gain.
+		"squeeze":
+			offset = 2.214
+			gain_db -= 5.0
+		"powder":
+			offset = .001 if _last_variant[bank] == 0 else 2.353
+			gain_db -= 4.0
+		"powder_pepper": offset = .053
+		"pour": offset = .145
+	voice.pitch_scale = clampf(pitch,.76,1.32)
+	voice.volume_db = gain_db
+	voice.play(offset)
+	_plate_tail = voice.create_tween()
+	_plate_tail.tween_interval(.085 / voice.pitch_scale)
+	_plate_tail.tween_property(voice, "volume_db", -58.0, .125)
+	_plate_tail.tween_callback(voice.stop)
+
 func play_stock_lift(body: RigidBody2D) -> void:
 	if not truck_mix or muted or not focused: return
 	var group := "drop_dry"
@@ -430,10 +472,12 @@ func play_food_drop(body: RigidBody2D, on_wood := false) -> void:
 			play_effect("hot_drop", clampf(sqrt(energy), 0.35, 0.85))
 
 func stop_all() -> void:
+	if _plate_tail: _plate_tail.kill()
 	if _ignition_tail: _ignition_tail.kill()
 	for player in loops.values() + effects.values(): player.stop()
 
 func shutdown() -> void:
+	if _plate_tail: _plate_tail.kill()
 	if _ignition_tail: _ignition_tail.kill()
 	# Native voices retire on the audio thread after stop(). Observe only this
 	# kitchen's playbacks, without retaining them or touching shared buses.

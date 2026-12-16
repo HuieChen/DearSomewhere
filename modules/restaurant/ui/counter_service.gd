@@ -1,11 +1,14 @@
 extends Node
 ## One customer owns the conversation, basket, board, pan and plate until served.
 ## The street-facing view has no interactive working surface.
+const PaperAction = preload("res://modules/restaurant/ui/paper_action.gd")
 const UI = preload("res://scripts/ui/paper_ui.gd")
 const Basket = preload("res://modules/restaurant/ui/truck_basket.gd")
 const Sprites = preload("res://modules/restaurant/assets/sprite_library.gd")
 const PlateInk = preload("res://modules/restaurant/world/plate_sauce.gd")
-const START_CENTER := Vector2(800,756)
+# Keep the action between the guest and the board, clear of the dialogue arrow.
+const START_CENTER := Vector2(800,669)
+const START_SIZE := Vector2(336,74)
 var game: Node
 var english := false
 var phase := "order"
@@ -66,9 +69,9 @@ func _ready() -> void:
 		repeat.add_theme_stylebox_override(state,StyleBoxEmpty.new())
 	repeat.pressed.connect(_order)
 	front.add_child(repeat)
-	start = game._dock_button(front,"Start cooking" if english else "开始烹饪",shop,276,34)
+	start = game._dock_button(front,"Start cooking" if english else "开始烹饪",shop,START_SIZE.x,40)
 	start.name = "StartCooking"
-	start.size = Vector2(292,66)
+	start.size = START_SIZE
 	start.position = START_CENTER-start.size*.5
 	start.hide()
 	repeat.hide()
@@ -104,7 +107,7 @@ func _install_tools() -> void:
 	plate.name = "PlateMeal"
 	plate.position = Vector2(1214,82)
 	plate.size.y = 68
-	UI.apply_button_style(plate,false,true)
+	PaperAction.style(plate,false,true)
 	heat_note.name = "PanDoneness"
 	heat_note.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	heat_note.add_theme_font_override("font",UI.ACTION_FONT)
@@ -256,7 +259,9 @@ func board() -> void:
 	if not game.prep.pending.is_empty() or game.prep._settling>0: return
 	# Add water is one measured dose. Finish it before switching away
 	# from the pan, even when the board is opened mid-stream.
-	if _water_left>0: _add_water(_water_left)
+	if _water_left>0:
+		_add_water(_water_left)
+		game.world.pan.displace_excess()
 	_close_rack()
 	if game.session.heating: game._change_heat("off")
 	game.pan_closeup.leave(true)
@@ -285,12 +290,30 @@ func refresh_heat_note() -> void:
 	if phase!="pan": return
 	var note := ""
 	var cooked := false
+	var scorched := false
+	var risk := 0.0
+	var frying: bool = game.session.heating and game.world.pan.water_ml < 80.0 and game.world.reactions.pan_c>102.0
 	for item: Dictionary in game.session.dish:
+		if item.has("liquid_state"): continue
 		if game.Session.Thermal.is_scorched(item):
-			note = "Starting to burn" if english else "有点焦了"
-			break
+			scorched = true
+		elif frying and not item.get("off_heat",false):
+			var body = game._food_by_physics.get(int(item.get("physics_id",0)))
+			if is_instance_valid(body) and not body.get("turning"):
+				risk = maxf(risk,game.Session.Thermal.turn_risk(item.get("thermal",{})))
 		if game.session._catalog.get(item.get("id",""),{}).get("needs_cook",false):
 			cooked = true
+	# Keep the pan's one status line. The hottest unburnt underside takes
+	# priority, even if another piece has already been lost.
+	if risk>=game.Session.Thermal.TURN_NOW:
+		note = "Flip now or it'll burn!" if english else "快翻面，底下要糊了！"
+	elif risk>=game.Session.Thermal.TURN_SOON:
+		note = "Flip up to avoid burning" if english else "用铲往上挑，翻面防焦"
+	elif scorched:
+		note = ("Burnt. Turn off heat" if english else "煎糊了，先关火") if frying else ("Burnt" if english else "已经煎糊了")
+	var ink: Color = Color("852f1a") if scorched or risk>=game.Session.Thermal.TURN_NOW else UI.INK
+	if heat_note.get_theme_color("font_color")!=ink:
+		heat_note.add_theme_color_override("font_color",ink)
 	if note.is_empty() and cooked:
 		note = raw_note()
 		if note.is_empty(): note = "Cooked through" if english else "熟透了"
@@ -395,7 +418,7 @@ func _spice_button(item:Dictionary) -> void:
 	var button := Button.new()
 	button.name = "Season_"+id
 	button.custom_minimum_size = Vector2(90,90)
-	UI.apply_button_style(button)
+	PaperAction.style(button)
 	button.tooltip_text = game.ingredient_label(id)
 	button.accessibility_name = button.tooltip_text
 	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
@@ -469,11 +492,9 @@ func water_in() -> void:
 	if phase!="pan" or _water_left>0 or game.modal.visible or pour_cooldown>0: return
 	_close_rack()
 	var w = game.world
-	_water_left = minf(120.0,w.pan_free_ml())
-	if _water_left<=.01:
-		_water_left = 0
-		game.pan_closeup.note("锅满了。","Pan full.")
-		return
+	# One measure leaves the cup. The pan (including food displacement)
+	# decides what stays and what reaches the lip.
+	_water_left = 120.0
 	w.audio.play_effect("drop_water",.72)
 	w.audio.ui_dispense_id = "water"
 	w.audio.ui_dispense_mode = "pour"
@@ -493,12 +514,19 @@ func _process(delta:float) -> void:
 			else: _order()
 		return
 	pour_cooldown = maxf(0,pour_cooldown-delta)
+	if phase=="board" and game.world.pan.rim_water_ml>.0001:
+		# The board can open during a pour. Finish draining that measure
+		# while the camera is away, without starting a second pour.
+		game.world.pan.advance_water(delta)
 	if phase!="pan": return
 	var w = game.world
+	var pouring := _water_left>0
+	if pouring: _add_water(delta*240)
 	w.pan.advance_water(delta)
-	if _water_left>0:
-		_add_water(delta*240)
-		if _water_left<=0:
+	if pouring and _water_left<=0:
+		if w.pan_free_ml()<.01:
+			game.pan_closeup.note("锅满了。","Pan full.")
+		else:
 			var ml := roundi(w.pan.water_ml)
 			game.pan_closeup.note("水 %d 毫升"%ml,"Water · %d ml"%ml)
 	if pour_time>0:
@@ -508,10 +536,8 @@ func _process(delta:float) -> void:
 	if game.pan_closeup.has_node("PreparedPortions"): rack.hide()
 
 func _add_water(limit:float) -> void:
-	var amount := minf(minf(_water_left,limit),game.world.pan_free_ml())
-	if amount<=0:
-		_water_left = 0
-		return
+	var amount := minf(_water_left,limit)
+	if amount<=0: return
 	var pot = game.world.pan
 	pot.water_heat = (pot.water_heat*pot.water_ml+22*amount)/(pot.water_ml+amount)
 	pot.water_input_ml += amount

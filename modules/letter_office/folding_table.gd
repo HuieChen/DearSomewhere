@@ -2,6 +2,7 @@ extends Control
 ## September letter-office folding gesture and finishing controller in the town workshop.
 signal finished(stamp:String)
 signal checkpoint
+const DeskArt=preload("res://modules/letter_office/desk_view.gd")
 const Finish=preload("res://modules/letter_office/finishing.gd")
 const Paper=preload("res://extensions/collage_letter/scripts/letter_paper.gd")
 const Text=preload("res://extensions/collage_letter/scripts/v3/chinese.gd")
@@ -23,6 +24,8 @@ var reverse_page:SubViewport
 var start:=Vector2.ZERO
 var working
 var fold_tween:Tween
+var assigned_postage:=false
+var postage_id:=""
 var stamp:="Lighthouse"
 var envelope_stock:="cream"
 
@@ -43,6 +46,7 @@ func _ready()->void:
 	face.draw.connect(func():
 		var r:=Rect2(Vector2.ZERO,LETTER.size)
 		if custom_stock>=0:preload("res://modules/letter_office/studio/letter_paper.gd").paint(face,r,custom_stock,false)
+		elif assigned_postage:DeskArt.sheet(face,r,paper_style==3)
 		else:Paper.sheet(face,r,paper_style,false))
 	grab_focus()
 	say("")
@@ -62,6 +66,7 @@ func say(_hint:String)->void:
 		if english:
 			WorkshopText.initialize()
 			spoken=str(WorkshopText.table.get(spoken,spoken))
+	if phase=="MELT":spoken="Hold the bowl just above the tip of the flame." if english else "勺底靠近火尖，等蜡慢慢化开。"
 	if working.retry_key==phase:
 		var retry:Array={
 			"MELT":["把勺底移回火尖，等蜡化开。","Hold the bowl over the flame until the wax melts."],
@@ -73,13 +78,13 @@ func say(_hint:String)->void:
 	var line:=get_node_or_null("FoldingCue") as Label
 	if not line:
 		var paper:=preload("res://scripts/ui/paper_ui.gd")
-		line=paper.label(self,"",Rect2(386,21,668,52),22,Color("fff0d4"))
+		line=paper.label(self,"",Rect2(277,24,886,56),21,Color("573b29"))
 		line.name="FoldingCue"
 		line.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		line.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 		line.mouse_filter=Control.MOUSE_FILTER_IGNORE
-		line.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
-		line.add_theme_color_override("font_shadow_color",Color("3e24199d"))
+		line.add_theme_stylebox_override("normal",paper.Fittings.stock("paper",paper.STOCK_TINT,Vector2(12,4)))
+		line.add_theme_color_override("font_shadow_color",Color.TRANSPARENT)
 		line.add_theme_constant_override("shadow_offset_y",1)
 	line.text=accessibility_description
 	line.visible=not line.text.is_empty() and phase!="POURING"
@@ -94,7 +99,7 @@ func build_ui()->void:
 	else:say("")
 
 func _file_when_ready()->void:
-	if is_inside_tree() and stage=="SEND":finished.emit(stamp)
+	if is_inside_tree() and stage=="SEND":finished.emit(postage_id if assigned_postage else stamp)
 
 func _process(delta:float)->void:
 	if not working or stage=="SEND":return
@@ -134,7 +139,10 @@ func postage_rect(i:int)->Rect2:
 	return Rect2(1020+i*94,108,76,58)
 
 func _notification(what:int)->void:
-	if what!=NOTIFICATION_WM_WINDOW_FOCUS_OUT or not working or not is_inside_tree():return
+	if what not in [NOTIFICATION_WM_WINDOW_FOCUS_OUT,NOTIFICATION_APPLICATION_FOCUS_OUT] or not working or not is_inside_tree():return
+	_cancel_grip()
+
+func _cancel_grip()->void:
 	if pressing_edge:_fold_to(0.0)
 	working.cancel_drag()
 
@@ -143,13 +151,17 @@ func _gui_input(e:InputEvent)->void:
 	if e is InputEventKey and not e.echo:
 		if e.keycode in [KEY_ENTER,KEY_SPACE]:
 			key_action(e.pressed);accept_event()
-		elif e.pressed and stage in ["FOLDING","ENVELOPE"] and e.keycode in [KEY_1,KEY_2,KEY_3]:
+		elif e.pressed and not assigned_postage and stage in ["FOLDING","ENVELOPE"] and e.keycode in [KEY_1,KEY_2,KEY_3]:
 			stamp=NAMES[e.keycode-KEY_1];changed();accept_event()
 		return
 	if e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_LEFT:
+		if e.canceled:
+			_cancel_grip()
+			accept_event()
+			return
 		if e.pressed:
 			grab_focus();start=e.position
-			if stage in ["FOLDING","ENVELOPE"]:
+			if not assigned_postage and stage in ["FOLDING","ENVELOPE"]:
 				for i in NAMES.size():
 					if postage_rect(i).has_point(e.position):stamp=NAMES[i];audio.play("STAMP_RELEASE");changed();return
 		if stage=="FOLDING":
@@ -185,7 +197,7 @@ func key_action(down:bool)->void:
 			working.mouse_move(Vector2(720,292));working.mouse_move(Vector2(720,535))
 			working.input(Vector2(720,535),false)
 		else:
-			working.input(working.flap_tip(),true);working.mouse_move(Finish.SEAM);working.input(Finish.SEAM,false)
+			working.input(working.flap_tip(),true);working.mouse_move(Vector2(720,525));working.input(Vector2(720,525),false)
 	elif stage=="WAX_SEAL":
 		match working.phase:
 			"MATCH":
@@ -196,7 +208,7 @@ func key_action(down:bool)->void:
 			"PELLETS":
 				if down:working.input(Finish.BEAD_PILE,true);working.input(working.spoon,false)
 			"MELT":
-				if down:working.input(working.spoon,true);working.mouse_move(Finish.WICK-Vector2(0,40));working.input(working.spoon,false)
+				if down:working.input(working.spoon,true);working.mouse_move(Finish.HEATING_POINT);working.input(working.spoon,false)
 			"POUR":
 				if down:
 					working.input(working.spoon,true)
@@ -294,6 +306,11 @@ func _draw()->void:
 	working.draw()
 	if stage=="FOLDING":draw_turning_page()
 	if stage in ["FOLDING","ENVELOPE"]:
+		if assigned_postage:
+			if postage_id=="":return
+			var center:=postage_rect(NAMES.find(stamp)).get_center()-Vector2(0,7)
+			preload("atelier/postage.gd").paint(self,Rect2(center-Vector2(35,36),Vector2(70,72)),postage_id)
+			return
 		for i in NAMES.size():
 			var r:=postage_rect(i)
 			if stamp==NAMES[i]:r.position.y-=7
@@ -305,5 +322,5 @@ func draw_stamp(at:Vector2,kind:int,factor:float) -> void:
 func draw_stock(rect:Rect2)->void:
 	if custom_stock>=0:
 		preload("res://modules/letter_office/studio/letter_paper.gd").paint(self,rect,custom_stock,false)
-	else:
-		Paper.sheet(self,rect,paper_style,false)
+	elif assigned_postage:DeskArt.sheet(self,rect,paper_style==3)
+	else:Paper.sheet(self,rect,paper_style,false)

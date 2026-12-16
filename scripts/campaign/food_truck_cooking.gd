@@ -77,7 +77,7 @@ func _ready() -> void:
 	viewport.add_child(kitchen)
 	var close := UI.paper_close(self, Rect2(1516,17,69,64), request_close)
 	close.name = "CloseCooking"
-	UI.apply_button_style(close)
+	preload("res://modules/restaurant/ui/paper_action.gd").style(close)
 	close.clip_text = false
 	close.accessibility_name = host._tr("暂停或离开厨房", "Pause or leave the kitchen")
 	close.tooltip_text = close.accessibility_name

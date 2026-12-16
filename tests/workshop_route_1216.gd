@@ -1,0 +1,515 @@
+extends "res://tests/five_day_playthrough.gd"
+
+func run()->void:
+    if not OS.get_user_data_dir().contains("letter-office-qa"):
+        push_error("Use an isolated letter-office-qa profile")
+        quit(2)
+        return
+    root.unfocusable=true
+    root.mode=Window.MODE_WINDOWED
+    root.size=Vector2i(1280,720)
+    root.content_scale_size=Vector2i(1600,900)
+    root.content_scale_mode=Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+    host=Host.new()
+    host.allow_display_changes=false
+    root.add_child(host)
+    host.preferences.values.language="en" if "--english" in OS.get_cmdline_user_args() else "zh"
+    host.core.new_game()
+    var j=host.campaign.journey
+    j.path="user://qa/unified.json"
+    j.new_journey()
+    j.state.intro_seen=true
+    var en:bool="--english" in OS.get_cmdline_user_args()
+    if en:root.size=Vector2i(960,540)
+    for day in 5:
+        j.state.day=day+1
+        j.state.briefings={str(day+1):true}
+        j.state.selected=""
+        host._post_office_room(1)
+        await wait_ready()
+        await settle(.5)
+        if day==0:await shot("chair")
+        await click("WindowWritingChair")
+        await settle(.4)
+        if not verify(is_instance_valid(host.modal),"mounted day "+str(day+1)):quit(1);return
+        var d=host.modal.desk
+        verify(host.modal.context=="personal_compose" and is_instance_valid(d.folio),"personal day "+str(day+1))
+        if day==0:
+            await shot("personal")
+            await check_quill(d)
+            await press("move")
+            await tap(Vector2(1024,543))
+            verify(d.front.tool=="type" and d.editor.has_focus(),"quill focuses writing")
+            await tap(Vector2(1325,466))
+            verify(is_instance_valid(d.modal) and is_instance_valid(node("Postage0")),"envelope opens postage")
+            await key(KEY_ESCAPE)
+            await settle(.18)
+            verify(not is_instance_valid(d.modal) and d.draft().get("postage","")=="","leave blank stamp slot")
+            await press("StationeryDrawer")
+            await shot("stock")
+            await press("Supply_cream")
+            verify(not is_instance_valid(d.modal),"replace stock without a drawer")
+            verify(d.folio.closed,"material book starts closed")
+            await tap(Vector2(268,355))
+            await settle(.33)
+            verify(not d.folio.closed,"open mint cover")
+            for k in 4:
+                await tap(Vector2(506,246+k*66))
+                verify(d.folio.section==k,"tab "+str(k))
+                await shot("spread"+str(k))
+            d.folio.turn(d.folio.picture_spreads())
+            await settle(.4)
+            await shot("extracts")
+            await tap(Vector2(506,378))
+            await drag(Vector2(448,610),Vector2(315,610))
+            await settle(.3)
+            verify(d.folio.spread==1,"page corner to Kandinsky")
+            await shot("circles")
+            await tap(Vector2(506,312))
+            await tap(Vector2(136,346))
+            verify(d.front.item().get("id","")=="aic_13606","magazine on sheet")
+            await press("Undo")
+            await tap(Vector2(506,246))
+            await edit(d)
+            await more_cuts(d)
+            var total:=0
+            for section in d.folio.SETS:
+                verify(section.size()%6==0,"complete print spread")
+                total+=section.size()
+            verify(total>=600,"200+ illustrated pages")
+            await press("Typeface")
+            await shot("typefaces")
+            await press("SelectFace1")
+            await settle(.2)
+            verify(d.editor.has_focus() and d.leaf().face==1,"typeface and direct focus")
+            await press("Stamps")
+            await shot("animals")
+            for section in 8:
+                await press("NextStamps")
+                await shot("stamps"+str(section+1))
+            await press("NextStamps")
+            await press("Postage0")
+            verify(d.draft().get("postage","")=="noto_1f430","stamp placed")
+            await press("Undo")
+            verify(d.draft().get("postage","")=="","stamp undo")
+            await press("Redo")
+            await shot("posted")
+            verify(d.folio.texture("ph_piano-keys")==null and d.folio.texture("watercolor_1_0")==null,"no retired art")
+            await tap(Vector2(506,246))
+            await tap(Vector2(91,490))
+            verify(d.front.item().get("id","").begins_with("cma_"),"museum clipping")
+            await press("CampaignFinish")
+            await shot("review")
+            await press("Export")
+            await settle(.6)
+            await press("Envelope")
+            await settle(.3)
+            await shot("fold")
+            verify(is_instance_valid(d.packing),"envelope")
+            await key(KEY_ESCAPE);await settle(.45)
+            if not is_instance_valid(host.modal):quit(1);return
+            await press("Envelope")
+            await settle(.3)
+            for k in 3:
+                await key(KEY_ENTER)
+                await settle(.54)
+            verify(d.packing.postage_id=="noto_1f430","postage carried into wax")
+            verify(d.packing.stage=="WAX_SEAL" and d.packing.working.phase=="MATCH" and not d.packing.working.candle,"match first")
+            await shot("match")
+            await drag(Vector2(451,636),Vector2(160,461))
+            verify(not d.packing.working.candle,"unstruck match does not light candle")
+            await path_drag([Vector2(450,635),Vector2(400,635),Vector2(365,635),Vector2(310,635),Vector2(245,547),Vector2(160,461)])
+            await settle(.4)
+            verify(d.packing.working.candle and d.packing.working.phase=="PELLETS","mouse strike and light wick")
+            await shot("flame")
+            await key(KEY_ENTER)
+            await settle(.51)
+            var spoon=d.packing.working
+            await drag(spoon.spoon,Vector2(156,458))
+            verify(spoon.bowl_above_flame() and spoon.spoon.y+109<spoon.WICK.y-75,"spoon stays on flame tip")
+            await shot("melting")
+            for tick in 60:
+                if d.packing.working.phase=="POUR":break
+                await settle(.1)
+            if is_instance_valid(d.packing):
+                print("WAX ",d.packing.stage," ",d.packing.working.phase)
+                await shot("wax")
+                await key(KEY_ENTER)
+                for tick in 45:
+                    if d.packing.working.phase=="STAMP":break
+                    await settle(.1)
+            if is_instance_valid(d.packing):
+                await settle(.45)
+                await shot("stamp")
+                var hold:=InputEventKey.new()
+                hold.keycode=KEY_ENTER;hold.pressed=true
+                Input.parse_input_event(hold)
+                await settle(1.25)
+                var up:=hold.duplicate()
+                up.pressed=false
+                Input.parse_input_event(up)
+                await settle(2.35)
+            verify(not is_instance_valid(d.packing) and d.state.get("archive",[]).size()==1,"fold, insert, seal and file")
+            if is_instance_valid(d.packing):d.step_back()
+            await press("Bottle")
+            await settle(.4)
+            await shot("flat")
+            await drag(Vector2(1034,514),Vector2(1034,478))
+            await settle(.3)
+            verify(d.bottle.phase==0 and d.bottle.progress<.01,"release short roll")
+            for k in 3:
+                if k==0:await drag(Vector2(1034,515),Vector2(1034,281))
+                if k==1:await drag(Vector2(1041,332),Vector2(572,332))
+                if k==2:await drag(Vector2(1123,516),Vector2(996,335))
+                await settle(.86)
+                verify(d.bottle.phase==k+1,"bottle gesture "+str(k))
+                await shot("bottle"+str(k))
+            await press("BottleNext")
+            verify(d.state.get("archive",[]).size()>0,"bottle kept")
+            await press("Bottle")
+            await settle(.45)
+            for i in 3:
+                await press("BottleNext")
+                await settle(1)
+            verify(d.bottle.cork_seated and d.audio.last_clip=="cork_close","glass cork closure")
+            await press("BottleSea")
+            await settle(.75)
+            await shot("shore")
+            await drag(Vector2(703,533),Vector2(710,502))
+            verify(not d.bottle.released,"short movement keeps the bottle")
+            await press("ShoreBack")
+            verify(not d.bottle.at_sea,"return with bottle")
+            await press("BottleSea")
+            await settle(.55)
+            await drag(Vector2(709,521),Vector2(744,393))
+            await shot("waves")
+            await settle(4.95)
+            await shot("adrift")
+            verify(d.bottle.distance>=1.0,"bottle at sea")
+            verify(d.state.archive.back().meta.get("adrift",false),"archived at sea")
+            await press("ShoreDone")
+            await press("Edit")
+            await press("Mail")
+            await shot("mailbox")
+            if d.state.get("archive",[]).size()>=2:
+                await press("Read0")
+                await shot("seal")
+                await press("Unseal")
+                await settle(.5)
+                await press("Edit")
+                await press("Mail")
+            await press("Read"+str(d.state.archive.size()-1))
+            await settle(.4)
+            for k in 4:
+                await press("BottleNext")
+                await settle(.86)
+                if k==0:verify(d.audio.last_clip=="cork_pop","recorded cork withdrawal")
+            verify(d.reading and d.review and not is_instance_valid(d.bottle),"read")
+            await press("Reply")
+            verify(not d.reading and d.draft().has("reply_to"),"reply")
+            var long_text:="风从海边吹来。Letters at sea. ".repeat(22)+"\n\n"+"Somewhere ".repeat(45)
+            d.editor.insert_text_at_caret(long_text)
+            await settle(.4)
+            var joined:=""
+            for piece in d.work().pages:joined+=piece.text
+            verify(joined==long_text and d.work().pages.size()>1,"automatic pages, no lost text")
+            verify(d.answer().text==long_text,"no new breaks in sent text")
+            d.page_change(1,true)
+            verify(d.answer().text==long_text+"\n","manual sheet retains its break")
+            d.undo()
+            d.undo()
+            d.editor.insert_text_at_caret("Private reply")
+            await settle(.2)
+        else:verify(d.leaf().text=="Private reply","reply restored")
+        host.modal.request_close()
+        await settle(.45)
+    host._shop_room("bookstore")
+    await settle(.6)
+    host.stage.get_node("BookshopCounter").pressed.emit()
+    await settle(.45)
+    host.modal.go("mail",{"body":"From Maya"})
+    await settle(.5)
+    verify(host.modal.workshop.desk.leaf().text=="From Maya","bookshop route")
+    await shot("shop")
+    host.modal.workshop.leave()
+    await settle(.35)
+    verify(not host.modal.lib.data.outbox.is_empty(),"bookshop outbox")
+    host._close()
+    await settle(.6)
+    var personal:=FileAccess.get_sha256("user://postal_writing_desk.json")
+    j.state.day=5
+    j.state.selected="somewhere"
+    j.state.evidence.performance="recording"
+    j.state.briefings={"5":true}
+    for dependency:String in j.event("somewhere").get("after",[]):
+        j.state.events[dependency].done=true
+        j.state.events[dependency].step=j.event(dependency).steps.size()
+    host._post_office_room(1)
+    await wait_ready()
+    await settle(1)
+    print("ROUTE ",j.token()," ",host.view," ",host.post_office_room_index)
+    await click("OpenPostalDesk")
+    await settle(2)
+    print("MOUNT ",host.modal.get_path()," ",host.modal.get_script().resource_path)
+    await shot("ending")
+    verify(host.modal.name=="CampaignPaper" and node("LetterText")!=null and node("MaterialFolio")==null,"original campaign letter")
+    await click("Cutout_leaf")
+    await click_at(node("LetterText").get_global_rect().get_center())
+    node("LetterText").insert_text_at_caret("Dear Grandma, I will keep walking.")
+    await settle(.35)
+    await shot("ending-review")
+    await click("CampaignFinish")
+    await settle(1.55)
+    await shot("plane")
+    verify(host.view=="ending_still" and j.state.get("flight_pending",false),"flight launched")
+    var retry:bool="--qa-landing-retry" in OS.get_cmdline_user_args()
+    var temp_path:=ProjectSettings.globalize_path(j.path+".tmp")
+    var sent:=FileAccess.get_sha256(j.path)
+    if retry:verify(DirAccess.make_dir_absolute(temp_path)==OK,"block only the temporary file")
+    verify(FileAccess.get_sha256("user://postal_writing_desk.json")==personal,"no cross-write")
+    await settle(2.8)
+    await key(KEY_ESCAPE)
+    await settle(.4)
+    await key(KEY_S)
+    await settle(3)
+    await shot("landing")
+    if retry:
+        await wait_ready()
+        verify(not host.busy and host.view=="ending_still" and node("SaveFailureNotice")!=null,"landing error visible")
+        verify(j.state.get("flight_pending",false) and FileAccess.get_sha256(j.path)==sent,"sent letter unchanged")
+        await shot("landing-retry")
+        var message:=node("LandingMessage") as Label
+        if is_instance_valid(message):print("LANDING_MESSAGE ",message.get_global_rect()," ",message.get_visible_line_count()," ",message.is_visible_in_tree())
+        verify(message!=null and message.is_visible_in_tree() and message.get_visible_line_count()==1 and message.get_parent().get_global_rect().encloses(message.get_global_rect()),"landing notice fits the paper")
+        if DisplayServer.get_name()!="headless" and is_instance_valid(message):
+            var frame:=root.get_texture().get_image()
+            var scale_px:=Vector2(frame.get_size())/Vector2(1600,900)
+            var box:=Rect2i(Rect2(Vector2(467,350)*scale_px,Vector2(666,95)*scale_px))
+            var pixels:=0
+            for y in range(box.position.y,box.end.y):
+                for x in range(box.position.x,box.end.x):
+                    if frame.get_pixel(x,y).get_luminance()<.54:pixels+=1
+            verify(pixels>60,"visible explanatory ink above retry buttons")
+        verify(DirAccess.remove_absolute(temp_path)==OK,"allow saving again")
+    if retry and en:await click("RetryLanding")
+    else:await key(KEY_ENTER)
+    if retry:
+        var deadline:=Time.get_ticks_msec()+8000
+        while (host.view!="title" or host.busy) and Time.get_ticks_msec()<deadline:await process_frame
+        verify(not host.busy and host.view=="title" and node("NewShift")!=null,"retry opens a playable title within eight real seconds")
+    await settle(1)
+    await settle(1.2)
+    verify(host.view=="title" and j.state.finished and not j.state.get("flight_pending",false),"returned to title")
+    if retry:
+        var saved=load("res://scripts/campaign/five_day_state.gd").new()
+        saved.path=j.path
+        verify(saved.load_journey() and saved.state.finished and not saved.state.get("flight_pending",false),"completion survived restart")
+        verify(node("SaveFailureNotice")==null and node("EndingReel")==null,"clean title after retry")
+    await shot("title")
+    print("STATE ",host.view," ",j.token()," ",j.state.finished)
+    print("DONE ",checks," ",errors)
+    if errors.is_empty():root.propagate_notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+    else:quit(1)
+
+func tap(at:Vector2)->void:
+    await click_at(at*1600/1440)
+
+func press(id:String)->void:
+    var b=node(id)
+    if not verify(is_instance_valid(b) and b.is_visible_in_tree(),"visible "+id):return
+    await tap(b.get_global_rect().get_center())
+
+func drag(a:Vector2,b:Vector2)->void:
+    for i in 12:
+        var e:InputEventMouse
+        if i==0 or i==11:
+            e=InputEventMouseButton.new()
+            e.button_index=MOUSE_BUTTON_LEFT
+            e.pressed=i==0
+        else:e=InputEventMouseMotion.new()
+        e.button_mask=0 if i==11 else 1
+        e.position=root.get_final_transform()*(a.lerp(b,minf(i*.1,1))*1600/1440)
+        e.global_position=e.position
+        Input.parse_input_event(e)
+        await process_frame
+    await settle(.22)
+
+func rapid_click(at:Vector2)->void:
+    var p:=root.get_final_transform()*(at*1600/1440)
+    var move:=InputEventMouseMotion.new()
+    move.position=p;move.global_position=p
+    Input.parse_input_event(move)
+    for down in [true,false]:
+        var edge:=InputEventMouseButton.new()
+        edge.button_index=MOUSE_BUTTON_LEFT
+        edge.pressed=down
+        edge.button_mask=MOUSE_BUTTON_MASK_LEFT if down else 0
+        edge.position=p;edge.global_position=p
+        Input.parse_input_event(edge)
+        await process_frame
+
+func keystroke(code:Key,letter:String)->void:
+    for down in [true,false]:
+        var event:=InputEventKey.new()
+        event.keycode=code
+        event.unicode=letter.unicode_at(0)
+        event.pressed=down
+        Input.parse_input_event(event)
+        await process_frame
+
+func interrupt_quill(d,escape:bool)->void:
+    var start:=root.get_final_transform()*(Vector2(1024,543)*1600/1440)
+    var end:=root.get_final_transform()*(Vector2(810,469)*1600/1440)
+    var down:=InputEventMouseButton.new()
+    down.button_index=MOUSE_BUTTON_LEFT;down.pressed=true;down.button_mask=1
+    down.position=start;down.global_position=start
+    Input.parse_input_event(down)
+    await process_frame
+    var move:=InputEventMouseMotion.new()
+    move.button_mask=1;move.position=end;move.global_position=end
+    Input.parse_input_event(move)
+    await process_frame
+    verify(d.quill.held and d.quill.offset.length()>50,"quill follows a fast stroke")
+    if escape:
+        await shot("quill")
+        await key(KEY_ESCAPE)
+    else:
+        d.notification(Node.NOTIFICATION_WM_WINDOW_FOCUS_OUT)
+    var up:=down.duplicate() as InputEventMouseButton
+    up.position=end;up.global_position=end;up.pressed=false;up.button_mask=0
+    Input.parse_input_event(up)
+    await process_frame
+    verify(is_instance_valid(d) and not d.quill.held and d.front.tool=="move" and d.quill.offset==Vector2.ZERO,"interrupted pen returns without writing")
+
+func check_quill(d)->void:
+    var plus:Rect2=node("NewPage").get_global_rect()
+    verify(plus.position.y>=d.PAGE.end.y+20 and plus.end.y<=810,"page button clear of paper and desk edge")
+    verify(not node("DeskPen").get_global_rect().intersects(plus),"pen clear of page button")
+    await press("move")
+    await tap(Vector2(993,430))
+    verify(d.front.tool=="move","clear corner beside feather is not a writing shortcut")
+    await drag(Vector2(1024,543),Vector2(1098,109))
+    verify(d.front.tool=="move" and not d.quill.held,"release off paper cancels")
+    await interrupt_quill(d,true)
+    await interrupt_quill(d,false)
+    await tap(Vector2(1154,503))
+    verify(d.address.has_focus(),"address focus before pen")
+    var before:=Engine.get_process_frames()
+    await rapid_click(Vector2(1005,648))
+    await keystroke(KEY_A,"a")
+    print("QUILL entry frames ",Engine.get_process_frames()-before)
+    verify(d.leaf().text=="a" and d.address.text=="" and d.editor.has_focus(),"nib to first key on next frame")
+    await press("move")
+    await drag(Vector2(1052,473),Vector2(604,177))
+    await keystroke(KEY_B,"b")
+    verify(d.leaf().text=="ba","feather to first character")
+    await rapid_click(plus.get_center())
+    await keystroke(KEY_C,"c")
+    verify(d.page_index()==1 and d.leaf().text=="c","type immediately on added page")
+    verify(plus==node("NewPage").get_global_rect(),"add control stays put after first sheet")
+    await shot("second")
+    await rapid_click(node("PreviousPage").get_global_rect().get_center())
+    await keystroke(KEY_D,"d")
+    verify(d.leaf().text=="bad" and d.work().pages[1].text=="c","switch back and write on the right page")
+    await rapid_click(node("NextPage").get_global_rect().get_center())
+    verify(d.page_index()==1 and d.leaf().text=="c" and d.editor.has_focus(),"next page remains writable")
+    for i in 8:
+        if d.history.is_empty():break
+        d.undo()
+    verify(d.work().pages.size()==1 and d.leaf().text=="","undo writing and adding pages")
+    await settle(.15)
+
+func edit(d)->void:
+    await press("type")
+    verify(d.editor.has_focus(),"writing without second click")
+    var letter:=InputEventKey.new()
+    letter.keycode=KEY_D;letter.unicode=68;letter.pressed=true
+    Input.parse_input_event(letter)
+    await process_frame
+    var release:=letter.duplicate()
+    release.pressed=false
+    Input.parse_input_event(release)
+    await settle(.15)
+    verify(d.leaf().text=="D","real keystroke after Write")
+    d.editor.insert_text_at_caret("ear Grandma,\n今天有燕子飞过窗前。")
+    await settle(.2)
+    verify(d.leaf().text.begins_with("Dear"),"text")
+    await drag(Vector2(136,346),Vector2(773,421))
+    await shot("placed")
+    if not verify(d.front.selected==0,"real drag"):return
+    await press("right")
+    await press("larger")
+    await press("cut")
+    await press("box")
+    await drag(Vector2(724,362),Vector2(820,487))
+    await shot("cut")
+    await press("Inside")
+    verify(d.leaf().layers[0].masks.size()==1,"cut committed")
+    await press("Undo")
+    verify(d.leaf().layers[0].masks.is_empty(),"undo")
+    await press("Redo")
+    verify(d.leaf().layers[0].masks.size()==1,"redo")
+    await press("ink")
+    await drag(Vector2(681,539),Vector2(837,586))
+    verify(d.leaf().layers.size()==2,"pen")
+    await shot("art")
+    await press("NewPage")
+    await press("type")
+    d.editor.insert_text_at_caret("Anne")
+    await settle(.2)
+    await press("PreviousPage")
+    verify(d.work().pages.size()==2 and d.leaf().text.begins_with("Dear"),"two pages")
+
+func more_cuts(d)->void:
+    await press("move")
+    await tap(Vector2(773,421))
+    await press("cut")
+    await press("free")
+    for p in [Vector2(746,399),Vector2(800,399),Vector2(800,445),Vector2(746,445),Vector2(746,400)]:
+        var e:InputEventMouse
+        if p==Vector2(746,399):
+            e=InputEventMouseButton.new()
+            e.pressed=true
+            e.button_index=MOUSE_BUTTON_LEFT
+        else:e=InputEventMouseMotion.new()
+        e.position=root.get_final_transform()*(p*1600/1440)
+        e.global_position=e.position
+        e.button_mask=1
+        Input.parse_input_event(e)
+        await process_frame
+    var end:=InputEventMouseButton.new()
+    end.button_index=MOUSE_BUTTON_LEFT
+    end.position=root.get_final_transform()*(Vector2(746,400)*1600/1440)
+    end.global_position=end.position
+    Input.parse_input_event(end)
+    await settle(.3)
+    await press("Outside")
+    verify(d.leaf().layers[0].masks.size()==2,"reverse free cut")
+    await shot("hole")
+    await press("Undo")
+    for tool in ["line","tear"]:
+        await tap(Vector2(773,421))
+        await press("cut")
+        await press(tool)
+        await drag(Vector2(646,428),Vector2(898,415))
+        await press("Both")
+        verify(d.leaf().layers.size()==3,"two pieces "+tool)
+        await shot(tool)
+        await press("Undo")
+    await press("type")
+
+
+func path_drag(points:Array)->void:
+    for i in points.size()+1:
+        var e:InputEventMouse
+        if i==0 or i==points.size():
+            e=InputEventMouseButton.new()
+            e.button_index=MOUSE_BUTTON_LEFT
+            e.pressed=i==0
+        else:e=InputEventMouseMotion.new()
+        e.position=root.get_final_transform()*(points[mini(i,points.size()-1)]*1600/1440)
+        e.global_position=e.position
+        e.button_mask=0 if i==points.size() else 1
+        Input.parse_input_event(e)
+        await process_frame
+        await settle(.07)

@@ -43,9 +43,12 @@ static func surface(definition: Dictionary,heat: float,thermal: Dictionary,coati
 		result.retained_moisture = clampf(float(thermal.get("water_kg",0.0))/maxf(.0001,float(thermal.get("initial_kg",0.0))),0.0,1.0)
 		result.browned=float(thermal.get("brown",[0.0,0.0])[face])
 		result.charred=float(thermal.get("char",[0.0,0.0])[face])
-		# A low-angle view also catches a little of the contact edge.
-		result.browned=maxf(result.browned,float(thermal.get("brown",[0.0,0.0])[1-face])*0.2)
-		result.charred=maxf(result.charred,float(thermal.get("char",[0.0,0.0])[1-face])*0.2)
+		# A hint of the darkening underside shows at the edges. Most of
+		# the toasted pigment is revealed only when this piece turns over.
+		var bottom_brown := float(thermal.get("brown",[0.0,0.0])[1-face])
+		var bottom_char := float(thermal.get("char",[0.0,0.0])[1-face])
+		result.browned=maxf(sqrt(result.browned),bottom_brown*0.34)
+		result.charred=maxf(sqrt(result.charred),sqrt(bottom_char)*0.32)
 	result.juice_amount = juice_amount(definition, thermal)
 	var mix: Dictionary = coating.get("composition_ml",{})
 	var pigments := {"ketchup":Color("bf3924"),"chili_sauce":Color("bd472c"),"soy_sauce":Color("693b1e"),"mustard":Color("a3a138"),"mayonnaise":Color("f2dfac"),"cheese":Color("efd28a"),"blue_cheese":Color("dbd4a1"),"chocolate":Color("533223"),"tomato":Color("ce5034"),"honey":Color("b88624")}

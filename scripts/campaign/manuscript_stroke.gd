@@ -38,7 +38,15 @@ func text_span()->Vector2:
     var width:=minf(size.x-32,font.get_string_size(original_words if pen else text,HORIZONTAL_ALIGNMENT_LEFT,-1,get_theme_font_size("font_size")).x+12)
     return Vector2((size.x-width)*.5,(size.x+width)*.5)
 
+func _notification(what:int)->void:
+    if tracking and what in [NOTIFICATION_WM_WINDOW_FOCUS_OUT,NOTIFICATION_APPLICATION_FOCUS_OUT]:cancel_stroke()
+
 func _gui_input(event:InputEvent)->void:
+    if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.canceled:
+        cancel_stroke()
+        if pen:pen.put_back()
+        accept_event()
+        return
     if pen:
         _pen_input(event)
         return
@@ -59,7 +67,7 @@ func _gui_input(event:InputEvent)->void:
                 start_x=event.position.x
                 progress=0
                 moved=false
-        elif tracking and moved:
+        elif tracking and (moved or absf(event.position.x-start_x)>5):
             if _reached(t) and absf(event.position.y-size.y*.5)<size.y*.65:_finish()
             else:tracking=false
         queue_redraw()
@@ -154,7 +162,10 @@ class InkPen extends Button:
                 at_tip(lines[0].get_global_rect().get_center())
             accept_event()
         elif event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
-            if event.pressed:
+            if event.canceled:
+                for line in lines:line.cancel_stroke()
+                put_back()
+            elif event.pressed:
                 grab_focus()
                 if held:put_back()
                 else:
@@ -184,7 +195,7 @@ class InkPen extends Button:
             put_back()
 
     func _notification(what:int)->void:
-        if what==NOTIFICATION_WM_WINDOW_FOCUS_OUT and held:
+        if what in [NOTIFICATION_WM_WINDOW_FOCUS_OUT,NOTIFICATION_APPLICATION_FOCUS_OUT] and held:
             for line in lines:line.cancel_stroke()
             put_back()
 
@@ -210,7 +221,8 @@ func cancel_stroke()->void:
     tracking=false
     moved=false
     progress=0
-    blackout.queue_redraw()
+    if blackout:blackout.queue_redraw()
+    else:queue_redraw()
 
 func _pen_input(event:InputEvent)->void:
     if event.is_action_pressed("ui_accept",false):

@@ -260,6 +260,9 @@ func run()->void:
     verify(node("FieldObservation")==null and node("FieldComparison")==null and root.gui_get_focus_owner()==envelope_button,"paging cannot summon a hidden clue")
     if not evidence.is_empty():await shot("present")
     var saved_before:=FileAccess.get_file_as_bytes(j.path)
+    var handling:Array[String]=[]
+    var heard:=func(kind:String,_take:String):handling.append(kind)
+    host.sound.cue_played.connect(heard)
     var held_at:=envelope_button.get_global_rect().get_center()
     var hand_label:=node("ReceiveLabel")
     verify((hand_label as Label).text==("Show to Saturday" if english else "给周晓六看"),"asking the recipient does not give away the answer")
@@ -270,6 +273,7 @@ func run()->void:
     await click("PresentEnvelope")
     verify(node("CarriedObservationSlip")==null and not node("OfferToResident").visible,"a second click puts down only the flyer")
     verify(FileAccess.get_file_as_bytes(j.path)==saved_before,"putting down before offering records no attempt")
+    verify(handling.count("letter_lift")==1 and handling.count("letter_return")==1 and not handling.has("letter_slide"),"pick up and put back only, no handover sound")
     verify(envelope_button.accessibility_name==node("LetterAction").text,"the visible flyer and spoken pickup action agree")
     var resident:Control=host.resident_portrait("周晓六")
     var cheek:Vector2=resident.get_global_transform_with_canvas()*(resident.size*Vector2(.5,.29))
@@ -319,10 +323,19 @@ func run()->void:
         await slide_on_desk(held_at,cheek)
     await settle(.20) # Allow the receiving animation to hand control to the resident.
     verify(node("TalkPrompt")==null and node("ReadDialogue")!=null and j.token()=="offer:1","physically offering the item starts the receiving resident's reply")
+    verify(handling.count("letter_slide")==1,"only the completed handoff sounds like a slide")
     await settle(.40)
     var figure:Control=host.campaign.supplied_actor
     verify(is_instance_valid(figure) and figure.self_modulate.a<.01,"the small figure fades behind Saturday's close-up")
     var reply:Array[String]=[]
+    verify(host.campaign._strip_art.has("Siri") and host.campaign._strip_art.has(host.campaign.SaturdayComic.TRUCK),"street and performer already available during dialogue")
+    var last_frame_us := Time.get_ticks_usec()
+    var before_frames: Array[int] = [last_frame_us,0]
+    var sample_frame:=func():
+        var now:=Time.get_ticks_usec()
+        before_frames[1]=maxi(before_frames[1],now-before_frames[0])
+        before_frames[0]=now
+    process_frame.connect(sample_frame)
     for page in 8:
         if j.token()!="offer:1" or node("ReadDialogue")==null:break
         var line:String=node("SpokenLine").get_parsed_text()
@@ -331,12 +344,23 @@ func run()->void:
             verify(node("Speaker").text==("Saturday" if english else "周晓六"),"only the artist speaks")
             verify(node("AskResident")==null and node("SaturdayStrip")==null,"no detour or premature reveal")
             if not evidence.is_empty():await shot("saturday-"+str(reply.size()))
+        # The evidence PNG is encoded synchronously after the draw call.
+        # Start a fresh sample after that disk write, before the click.
+        before_frames[0]=Time.get_ticks_usec()
+        before_frames[1]=0
         await click(host.modal.advance_name)
+    process_frame.disconnect(sample_frame)
+    print("STRIP_SWITCH_MAX_US ",before_frames[1])
     verify(j.state.events.offer.done,"addressee confirms the sealed item")
     verify(reply.size()==3 and ("comic" if english else "四格漫画") in reply.back(),"two quick reactions and one invitation")
     verify(not j.delivery_record("offer:1").is_empty() and node("DeliveryReceipt")==null,"saved receipt without a second prompt")
     var strip:=node("SaturdayStrip") as Control
+    verify(is_instance_valid(figure) and figure==host.campaign.supplied_actor and figure.self_modulate.a>.95,"the same Saturday returns behind her drawing")
+    verify(host.campaign._strip_art.is_empty(),"temporary prefetch handed entirely to the comic")
+    verify(handling.count("letter_fold")==1,"one paper unfolding as the comic comes out")
+    handling.clear()
     if not verify(strip!=null,"one sheet opens"):quit(1);return
+    await settle(.16)
     var sign:=strip.get_node_or_null("Notice/Truck") as TextureRect
     if not verify(sign!=null,"one strip with the street sign"):quit(1);return
     var rect:=strip.get_global_rect()
@@ -387,6 +411,8 @@ func run()->void:
     else:await click("CloseSaturdayComic")
     await settle(.32)
     verify(host.modal==null and host.view=="world" and j.load_journey() and j.state.events.offer.done,"back to street, no replay on reload")
+    host.sound.cue_played.disconnect(heard)
+    verify(handling.count("letter_return")==1 and not handling.has("letter_fold"),"putting the comic away sounds once even on Escape")
     verify(not is_instance_valid(strip) and not is_instance_valid(sign) and print_bird.get_ref()==null and print_truck.get_ref()==null,"closing releases the comic and its local atlas regions")
     j.state.day=2;j.state.selected="";j.state.minute=540
     host._post_office_room(0)
@@ -405,8 +431,12 @@ func run()->void:
     verify(restored.load_journey() and restored.state.events.offer.done and restored.state.briefings.get("2",false),"handoff and delivery survive restart")
     await check_bookshop_print()
     print("MAIL_ROUND ",checks," checks / ",errors.size()," failures")
-    host.sound.shutdown();host.queue_free();await process_frame;await process_frame
-    quit(0 if errors.is_empty() else 1)
+    if errors.is_empty():
+        # Retire the resident voices and the street through the normal quit
+        # path. Two accelerated frames can end before the audio mixer runs.
+        root.propagate_notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+    else:
+        quit(1)
 
 func check_bookshop_print()->void:
     host._close()

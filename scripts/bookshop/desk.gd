@@ -1,0 +1,1431 @@
+extends Control
+## The host owns this single modal. Child activities return to their precise source leaf.
+signal closed
+signal cue(kind:String)
+const UI=preload("res://scripts/ui/paper_ui.gd")
+const Print=preload("res://scripts/bookshop/print.gd")
+const Stock=preload("res://assets/bookshop/binding.png")
+const Editions=preload("res://scripts/bookshop/editions.gd")
+const Library=preload("res://scripts/bookshop/profile.gd")
+const Catalogue=preload("res://scripts/bookshop/catalogue.gd")
+const BOOKS=Catalogue.BOOKS
+const Craft=preload("res://scripts/bookshop/craft.gd")
+const Export=preload("res://scripts/bookshop/export.gd")
+const INK=Color("49362d")
+const RUST=Color("924832")
+const GREEN=Color("386052")
+const GOLD=Color("fbe1a9")
+const GROUPS={"left":["lit","phil","life"],"right":["mystery","comic","daily","fantasy"],"rear":["women","identity","art","peace"],"high":["art","peace","fantasy"],"index":["all","available","indie","orders","wishes","read","loans","unread"]}
+var en:=false
+var workshop
+var initial:="counter"
+var lib:=Library.new()
+var history:Array[Dictionary]=[]
+var route:Dictionary
+var canvas:Control
+var idle:Timer
+var save_draft:Callable
+var dirty:=false
+var alert:Control
+var drag:Dictionary={}
+var next_turn:=0
+var last_pick:=""
+var rng:=RandomNumberGenerator.new()
+var timer_active:=false
+var seconds:=0.0
+var field:Control
+var last_text:RichTextLabel
+var duration:Label
+var draft:Dictionary
+var sketch:Control
+var turning:Tween
+var pagination:Dictionary={}
+var sound_bed:AudioStreamPlayer
+
+func _ready()->void:
+	set_meta("owns_interaction_feedback",true)
+	mouse_filter=MOUSE_FILTER_STOP
+	rng.randomize()
+	var shade:=ColorRect.new()
+	shade.color=Color("211917ad")
+	UI.place(shade,self,Rect2(0,0,1600,900))
+	idle=Timer.new()
+	idle.one_shot=true
+	idle.timeout.connect(checkpoint_for_quit)
+	add_child(idle)
+	sound_bed=AudioStreamPlayer.new()
+	sound_bed.bus="SolmereAmbience"
+	add_child(sound_bed)
+	get_window().size_changed.connect(cancel_drag)
+	route={"screen":initial}
+	draw_page()
+	if lib.blocked:notice(L("私人存档无法读取，已保留原文件。","Couldn’t read your library. The original file is intact."),true)
+	elif lib.recovered:notice(L("已恢复最近可用的备份。","Recovered the most recent readable backup."))
+
+func L(zh:String,english:String)->String:return english if en else zh
+func w(key:String)->String:return Catalogue.WORDS[key][int(en)]
+
+func _process(delta:float)->void:
+	if timer_active and route.screen=="reader" and get_window().has_focus():
+		seconds+=minf(delta,.2)
+		if is_instance_valid(duration):duration.text="%02d ∶ %02d"%[int(seconds/60),int(seconds)%60]
+
+func _notification(what:int)->void:
+	if what==NOTIFICATION_WM_WINDOW_FOCUS_OUT:cancel_drag()
+	if what==NOTIFICATION_APPLICATION_FOCUS_OUT or what==NOTIFICATION_APPLICATION_PAUSED:
+		cancel_drag()
+		if is_inside_tree() and dirty:checkpoint_for_quit()
+
+func cancel_drag()->void:
+	drag.clear()
+	if is_instance_valid(sketch):sketch.cancel()
+
+func _input(event:InputEvent)->void:
+	if is_instance_valid(workshop):
+		if event.is_action_pressed("ui_cancel"):
+			get_viewport().set_input_as_handled()
+			workshop.request_close()
+		return
+	if event.is_action_pressed("ui_cancel"):
+		get_viewport().set_input_as_handled()
+		request_close()
+		return
+	if event is InputEventKey and event.pressed:
+		var focus:=get_viewport().gui_get_focus_owner()
+		if event.is_command_or_control_pressed() and event.keycode==KEY_S:
+			if checkpoint_for_quit():notice(w("common.saved"))
+			get_viewport().set_input_as_handled()
+			return
+		if focus is LineEdit or focus is TextEdit:return
+		if route.screen=="craft" and event.is_command_or_control_pressed() and event.keycode==KEY_Z:
+			sketch.undo(event.shift_pressed)
+			get_viewport().set_input_as_handled()
+		if route.screen=="reader" and event.keycode in [KEY_LEFT,KEY_RIGHT]:
+			turn(1 if event.keycode==KEY_RIGHT else -1)
+			get_viewport().set_input_as_handled()
+	if not drag.is_empty() and event is InputEventMouseButton and not event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
+		get_viewport().set_input_as_handled()
+		var d:=drag
+		drag={}
+		if event.canceled:return
+		var pos:Vector2=get_global_transform().affine_inverse()*event.position
+		if not Rect2(Vector2.ZERO,size).has_point(pos):return
+		var delta:Vector2=pos-d.start
+		if d.has("side"):
+			if delta.length()<14 or delta.x*d.side < -210:turn(d.side)
+		elif delta.length()<14 or (delta.y>35 and absf(delta.x)<150):inspect(d.id)
+
+func request_close()->void:
+	if is_instance_valid(workshop):workshop.request_close();return
+	if not drag.is_empty():
+		cancel_drag()
+		return
+	if is_instance_valid(sketch) and sketch.cancel():return
+	if not checkpoint_for_quit():return
+	if history.is_empty():
+		closed.emit()
+		return
+	route=history.pop_back()
+	draw_page()
+
+func changed()->void:
+	dirty=true
+	idle.start(.55)
+
+func checkpoint_for_quit()->bool:
+	if is_instance_valid(workshop):return workshop.checkpoint_for_quit()
+	if not dirty:return true
+	if not save_draft.is_valid() or not save_draft.call():
+		notice(w("common.save_error"),true)
+		return false
+	dirty=false
+	idle.stop()
+	return true
+
+func ok(success:bool,kind:="")->bool:
+	if not success:
+		notice(w("common.save_error"),true)
+		return false
+	if kind!="":cue.emit(kind)
+	return true
+
+func go(screen:String,args:Dictionary={})->void:
+	if not checkpoint_for_quit():return
+	if screen=="mail":
+		if is_instance_valid(workshop):return
+		var key:String=args.get("key",Library.uid())
+		workshop=preload("res://modules/letter_office/workshop_host.gd").new()
+		workshop.name="CreativeWorkshop"
+		workshop.book_data=args.duplicate(true)
+		workshop.bookmarks=lib.data.bookmarks.duplicate(true)
+		workshop.save_parcel=func(parcel:Dictionary):return lib.store("outbox",key,parcel)
+		UI.place(workshop,self,Rect2(0,0,1600,900))
+		workshop.closed.connect(func():
+			remove_child(workshop);workshop.queue_free();workshop=null
+			draw_page())
+		workshop.open("bookshop","en" if en else "zh",1)
+		return
+	history.append(route)
+	route=args.duplicate(true)
+	route.screen=screen
+	draw_page()
+
+func redraw()->void:
+	if checkpoint_for_quit():draw_page()
+
+func notice(msg:String,sticky:=false)->void:
+	if is_instance_valid(alert):alert.queue_free()
+	alert=UI.paper_leaf(self,Rect2(335,793,930,83))
+	var line:=UI.label(alert,msg,Rect2(22,5,883,72),18,RUST)
+	line.clip_text=true
+	line.size=Vector2(883,72)
+	line.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	line.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	if sticky:
+		line.size.x=782
+		UI.paper_close(alert,Rect2(849,19,46,42),alert.queue_free)
+	else:alert.create_tween().tween_callback(alert.queue_free).set_delay(2.5)
+
+func art(tex:Texture2D,r:Rect2,parent:Control=null)->TextureRect:
+	var pic:=UI.texture(parent if parent!=null else canvas,"",r)
+	pic.texture=tex
+	pic.stretch_mode=TextureRect.STRETCH_SCALE
+	pic.texture_filter=TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	return pic
+
+func label(s:String,r:Rect2,pt:=23,col:=INK,center:=false)->Label:
+	var l:=UI.label(canvas,s,r,pt,col)
+	l.clip_text=true
+	l.size=r.size
+	l.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	if center:l.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	return l
+
+func action(id:String,s:String,r:Rect2,fn:Callable,tab:=false)->Button:
+	var b:=Button.new()
+	b.name=id
+	b.text=s
+	b.mouse_default_cursor_shape=CURSOR_POINTING_HAND
+	b.clip_text=true
+	b.set_meta("owns_interaction_feedback",true)
+	if tab:Print.tab(b)
+	else:
+		for style in ["normal","pressed","hover","disabled"]:b.add_theme_stylebox_override(style,StyleBoxEmpty.new())
+		b.add_theme_stylebox_override("focus",UI.ink_focus())
+		for state in ["font_color","font_focus_color","font_pressed_color"]:b.add_theme_color_override(state,GREEN)
+		b.add_theme_color_override("font_hover_color",RUST)
+	b.add_theme_font_size_override("font_size",21)
+	UI.place(b,canvas,r)
+	b.pressed.connect(fn)
+	return b
+
+func row(id:String,s:String,y:int,fn:Callable,right:=false)->Button:
+	var b:=action(id,s,Rect2(883 if right else 267,y,462,47),fn)
+	b.alignment=HORIZONTAL_ALIGNMENT_LEFT
+	Print.dress_row(b,id)
+	return b
+
+func head(a:String,b:="")->void:
+	label(a,Rect2(268,122,457,78),27,RUST)
+	for x in [268,882]:
+		Print.card(canvas,Rect2(x,204,454,2),Color("91502f78"))
+		Print.card(canvas,Rect2(x,208,454,1),Color("91502f43"))
+	if b!="":label(b,Rect2(882,122,465,78),25,RUST)
+
+func input(id:String,r:Rect2,value:String,placeholder:String,multi:=false)->Control:
+	var box:Control=TextEdit.new() if multi else LineEdit.new()
+	box.name=id
+	box.text=value
+	box.placeholder_text=placeholder
+	box.add_theme_font_size_override("font_size",22)
+	if multi:box.wrap_mode=TextEdit.LINE_WRAPPING_BOUNDARY
+	UI.place(box,canvas,r)
+	return box
+
+func turn_target(id:String,side:int)->void:
+	var b:=action(id,"◀" if side<0 else "▶",Rect2(226 if side<0 else 1319,680,70,59),turn.bind(side))
+	b.gui_input.connect(func(e:InputEvent):
+		if e is InputEventMouseButton and e.pressed and e.button_index==MOUSE_BUTTON_LEFT:
+			drag={"start":b.position+e.position,"side":side}
+			b.accept_event())
+
+func paper_material(leaf:=false)->ShaderMaterial:
+	var finish:=ShaderMaterial.new()
+	finish.shader=preload("res://scripts/bookshop/stationery.gdshader")
+	finish.set_shader_parameter("fibre",preload("res://scripts/ui/paper_fibre.gd").MASK)
+	finish.set_shader_parameter("leaf",leaf)
+	var book:Dictionary=BOOKS.get(route.get("id",""),{})
+	var id:String=route.get("id","")
+	var year:=int(book.get("edition_year",Editions.edition(id).get("year",0)))
+	var age:=clampf((2026-year)/230.0,0.0,1.0) if year>0 else 0.0
+	if id=="014":age=.78
+	if not book.is_empty():
+		finish.set_shader_parameter("seed",float((id+book.title).hash()%10007+1)/10008.0)
+		if not id.begins_with("S"):
+			finish.set_shader_parameter("cloth",preload("res://scripts/bookshop/jackets.gd").cloth_for(id,book.title,age))
+	if book.get("printing")=="old_guide" and year==0:age=.55
+	finish.set_shader_parameter("age",age)
+	return finish
+
+func draw_page()->void:
+	cancel_drag()
+	if is_instance_valid(canvas):
+		remove_child(canvas)
+		canvas.queue_free()
+	if is_instance_valid(alert):alert.queue_free()
+	save_draft=Callable()
+	field=null
+	sketch=null
+	duration=null
+	last_text=null
+	canvas=Control.new()
+	UI.place(canvas,self,Rect2(0,0,1600,900))
+	var screen:String=route.screen
+	if screen!="reader":sound_bed.stop()
+	if screen not in ["card","blind","slip","inspect"]:
+		art(Stock,Rect2(149,25,1302,854)).material=paper_material()
+	var close:=action("CloseLeaf","",Rect2(1444,64,69,66),request_close,true)
+	close.accessibility_name=w("common.close")
+	Print.icon(close,"x",Rect2(14,11,41,41),INK)
+	match screen:
+		"guide":preload("res://scripts/bookshop/guide.gd").draw(self)
+		"counter":counter()
+		"display":display()
+		"index","left","right","rear","high":browse()
+		"indie":spines()
+		"inspect":inspect_page()
+		"reader":reader()
+		"tools":tools()
+		"sections":section_list()
+		"note","rec":compose()
+		"card":card()
+		"blind":blind()
+		"slip":slip()
+		"list":items()
+		"box":box()
+		"craft":craft()
+		"writing":writing()
+		"preview":preview()
+		"formats":formats()
+		"themes":themes()
+		"binding":bind_pages()
+		"remove":confirm_remove()
+
+func counter()->void:
+	head(w("shop.title"),w("shop.personal"))
+	label(w("shop.preface"),Rect2(270,217,442,121),21)
+	row("OpenGuide",L("书店导览","Shop guide"),352,go.bind("guide"))
+	for j in 5:
+		var k:String=["shop.index","shop.orders","shop.workshop","write.new","shop.mail"][j]
+		var screen:String=["index","index","box","writing","list"][j]
+		var args:Dictionary=[{},{"group":"orders"},{},{},{"table":"outbox"}][j]
+		row("Desk"+str(j),w(k),415+j*52,go.bind(screen,args))
+	for j in 6:
+		var k:String=["personal.shelf","personal.notes","personal.bookmarks","personal.works","loan.history","shop.101"][j]
+		var table:String=["loans","marks","bookmarks","works","history","101"][j]
+		row("My"+str(j),w(k),238+56*j,personal.bind(table),true)
+	row("ReadingList",L("想读","Reading list"),575,go.bind("index",{"group":"wishes"}),true)
+	var level:float=lib.data.settings.get("cat",.7)
+	row("CatVolume",L("猫咪音量","Cat volume")+"   %d%%"%roundi(level*100),675,func():
+		if ok(lib.store("settings","cat",0.0 if level>=1 else minf(1,level+.25))):draw_page())
+	if Library.readable(lib.data.last):
+		row("Resume",w("book.resume")+"   ·   "+BOOKS[lib.data.last].title,644,read_book.bind(lib.data.last),true)
+
+func byline(book:Dictionary)->String:
+	return book.get("author_en",book.author) if en else book.author
+
+func display()->void:
+	head(w("rec.npc"),w("shop.indie"))
+	label(L("《理想国》里，格劳孔嫌苏格拉底给城邦安排的伙食太简陋，说那是给猪吃的。两本书就这样摆到了一起。","Glaucon objects to the plain meals in Socrates’ city. Is this a city of pigs? That’s how these two books became neighbours."),Rect2(268,223,448,143),20)
+	row("Plato","理想国    ·    柏拉图",371,inspect.bind("011"))
+	row("Hogs","养猪致富    ·    M. L. Bowersox",434,inspect.bind("079"))
+	row("Blind",w("blind.title"),536,go.bind("blind"))
+	row("Mood",w("book.mood"),602,go.bind("themes"))
+	row("Press",L("小镇印本   ·   十册","Solmere editions   ·   10"),241,go.bind("indie"),true)
+	row("Classic",BOOKS["S06"].title,315,inspect.bind("S06"),true)
+	label(SLIPS["S06"][int(en)].replace("\n",""),Rect2(883,360,440,156),20)
+	row("Picks",w("shop.readers"),524,go.bind("list",{"table":"recommendations"}),true)
+	row("Zine",w("shop.voices"),584,go.bind("writing",{"zine":true}),true)
+	row("All",w("shop.index"),644,go.bind("index"),true)
+
+func personal(table:String)->void:
+	if table=="loans":go("index",{"group":"loans"})
+	elif table=="101":go("writing",{"key":"101"})
+	else:go("list",{"table":table})
+
+func themes()->void:
+	head(w("book.mood"),"Solmere")
+	var pools:=["12346","56","78","123456789A","25A","39","7A","134","123456789A"]
+	for j in pools.size():
+		var key:String=["laugh","think","miss","short","other","art","life","odd","random"][j]
+		row("Mood"+str(j),w("mood."+key),235+(j%5)*82,pick.bind(pools[j]),j>=5)
+
+func pick(pool:String)->void:
+	var options:Array=[]
+	for ch:String in pool:
+		var id:="S%02d"%(10 if ch=="A" else int(ch))
+		if Library.readable(id) and id!=last_pick:options.append(id)
+	if options.is_empty():return
+	last_pick=options[rng.randi_range(0,options.size()-1)]
+	inspect(last_pick)
+
+
+func browse()->void:
+	var groups:Array=GROUPS[route.screen]
+	var category:String=route.get("group",groups[0])
+	var names:={"available":L("现在就能读","Available to read"),"all":w("shop.index"),"orders":w("shop.orders"),"wishes":L("想读","Reading list"),"read":L("翻过的书","Previously opened"),"loans":w("personal.shelf"),"unread":L("还没翻过","Unopened")}
+	head(w("shop.title"),names.get(category,w("cat."+category) if not names.has(category) else ""))
+	var q:=input("Query",Rect2(259,235,454,56),route.get("q",""),w("book.search"))
+	q.text_submitted.connect(search)
+	action("Search",L("查找","Search"),Rect2(260,300,190,50),func():search(q.text))
+	action("Reset",w("book.clear"),Rect2(451,300,260,50),search.bind(""))
+	for j in groups.size():
+		var k:String=groups[j]
+		var title:String=names[k] if names.has(k) else w("cat."+k)
+		row("Group"+k,("•  " if category==k else "    ")+title,352+j*47,switch_group.bind(k))
+	if route.screen!="index":
+		row("ToIndex",w("shop.index"),560,go.bind("index"))
+		row("ToPress",w("shop.indie"),616,go.bind("indie"))
+	var ids:Array=[]
+	for id:String in BOOKS:
+		var book:Dictionary=BOOKS[id]
+		var is_open:=Library.readable(id)
+		var matches:bool=category==book.category or category=="all"
+		match category:
+			"available":matches=is_open
+			"orders":matches=not is_open
+			"read":matches=lib.data.anchors.has(id)
+			"unread":matches=is_open and not lib.data.anchors.has(id)
+			"loans","wishes":matches=lib.data[category].has(id)
+		var terms:String=" ".join([id,book.title,book.author,book.get("author_en",""),book.get("alias",""),book.review,Catalogue.WORDS["cat."+book.category][0],Catalogue.WORDS["cat."+book.category][1],Editions.language(id,true)+" "+Editions.language(id,false) if is_open else ""])
+		if matches and (route.get("q","")=="" or terms.containsn(route.q)):ids.append(id)
+	if category=="all" and route.get("q","")=="":ids=ids.slice(172)+ids.slice(0,172)
+	if ids.is_empty():label(w("book.no_results") if route.has("q") else w("common.empty"),Rect2(885,240,446,150))
+	var start:=paginate(ids.size(),6)
+	for j in mini(6,ids.size()-start):
+		var id:String=ids[start+j]
+		var book:Dictionary=BOOKS[id]
+		var entry:=row("Entry"+id,book.title,216+j*74,read_book.bind(id) if category=="loans" else inspect.bind(id),true)
+		entry.tooltip_text=book.title
+		label(byline(book)+"   ·   "+(language_line(id) if Library.readable(id) else w("shop.orders")),Rect2(885,258+j*74,466,30),16,RUST)
+
+func paginate(count:int,per:int)->int:
+	var pages:=maxi(1,ceili(count/float(per)))
+	var p:=clampi(route.get("p",0),0,pages-1)
+	route.p=p
+	if pages>1:
+		if p>0:action("Earlier","◀",Rect2(880,682,75,58),page.bind(p-1))
+		label("%d   /   %d"%[p+1,pages],Rect2(993,687,220,45),20,INK,true)
+		if p+1<pages:action("Later","▶",Rect2(1260,682,74,58),page.bind(p+1))
+	return p*per
+
+func page(p:int)->void:
+	route.p=p
+	cue.emit("journal_turn")
+	draw_page()
+
+func switch_group(k:String)->void:
+	route.group=k
+	route.p=0
+	draw_page()
+
+func search(s:String)->void:
+	route.q=s.strip_edges()
+	route.p=0
+	draw_page()
+
+func spines()->void:
+	head(w("shop.indie"),L("小镇印本","Solmere editions"))
+	label(w("hint.pull"),Rect2(268,222,446,82))
+	var start:=paginate(10,5)
+	for j in 5:
+		var id:="S%02d"%(start+j+1)
+		var y:=307+72*j
+		var spine:=action("Spine"+id,"",Rect2(265,y,453,64),inspect.bind(id))
+		spine.accessibility_name=BOOKS[id].title
+		Print.spine(spine,start+j,BOOKS[id].title)
+		spine.mouse_entered.connect(func():spine.position.x=276)
+		spine.mouse_exited.connect(func():spine.position.x=265)
+		spine.gui_input.connect(func(e:InputEvent):
+			if e is InputEventMouseButton and e.pressed and e.button_index==MOUSE_BUTTON_LEFT:
+				drag={"id":id,"start":spine.position+e.position}
+				spine.accept_event())
+	label(w("shop.preface"),Rect2(885,294,436,250),24)
+	row("Catalogue",w("shop.index"),573,go.bind("index"),true)
+
+func inspect(id:String)->void:
+	cue.emit("letter_lift")
+	go("inspect",{"id":id})
+
+func flip_cover()->void:
+	route.back=not route.get("back",false)
+	cue.emit("journal_cover")
+	draw_page()
+
+func inspect_page()->void:
+	var id:String=route.id
+	var book:Dictionary=BOOKS[id]
+	var local:=id.begins_with("S")
+	var sold:=not Library.readable(id)
+	var back:bool=route.get("back",false)
+	if local:
+		var blurb:=L("本书特别适合没有读完本书的人推荐。","Especially recommended by those who haven’t finished it.") if id=="S06" else str(book.body.split("\n")[0])
+		Print.cover(canvas,int(id.right(2))-1,book.title,byline(book),blurb if back else "",en)
+	else:
+		Print.edition_cover(canvas,book.merged({"id":id}),en,int(Editions.edition(id).get("year",0)),language_line(id) if not sold else "",sold)
+	var tabs:=[]
+	if sold:
+		tabs.append(["Wish",L("移出想读","Remove from list") if lib.data.wishes.has(id) else w("book.wishlist"),"bookmark",wish.bind(id)])
+	else:
+		var open:=action("ReadSolmereEdition","",Rect2(540,60,510,710),read_book.bind(id))
+		open.tooltip_text=w("book.resume" if lib.data.anchors.has(id) else "book.open")
+		open.accessibility_name=open.tooltip_text
+		tabs.append(["ReadTab",open.tooltip_text,"book",read_book.bind(id)])
+		tabs.append(["Borrow",w("loan.return" if lib.data.loans.has(id) else "loan.borrow"),"id",borrow.bind(id)])
+		if local:tabs.append(["FlipCover",w("book.cover" if back else "book.backcover"),"refresh",flip_cover])
+		if SLIPS.has(id) and int(lib.data.blind.get(id,0))==3:
+			tabs.insert(1,["KeepSlip",w("rec.npc"),"mail-opened",open_slip.bind(id)])
+	tabs.append(["Recommend",w("rec.new"),"quote",go.bind("rec",{"id":id})])
+	tabs.append(["PutBack",w("book.return"),"books",request_close])
+	for j in tabs.size():
+		var a:Array=tabs[j]
+		var slip:=action(a[0],"",Rect2(1044,(143 if tabs.size()>5 else 180)+99*j,300,72),a[3])
+		slip.accessibility_name=a[1]
+		Print.tab(slip,[Color("eeb887"),Color("c7d5ad"),Color("f8e3b6"),Color("e1c4ac"),Color("e7dfc7"),Color("f2e0b9")][j])
+		Print.icon(slip,a[2],Rect2(23,17,36,36),GREEN)
+		Print.print_on(slip,a[1],Rect2(71,3,220,63),19,INK,false)
+		Print.grain(slip,Rect2(0,0,298,69),.39)
+		slip.mouse_entered.connect(func():slip.position.x=1056)
+		slip.mouse_exited.connect(func():slip.position.x=1044)
+
+func language_line(id:String)->String:
+	if id=="008":return Editions.language(id,en)
+	return Editions.language(id,en)+(L("文字本"," · Text edition") if id in ["074","077","083"] else L("全文"," · Full text"))
+
+func wish(id:String)->void:
+	if ok(lib.store("wishes",id,null if lib.data.wishes.has(id) else true),"paper"):draw_page()
+
+func borrow(id:String)->void:
+	if lib.data.card.is_empty():go("card",{"id":id})
+	else:register(id,lib.data.card)
+
+func register(id:String,nick:String)->void:
+	if nick.strip_edges().is_empty():
+		notice(w("loan.name"))
+		return
+	var take:bool=not lib.data.loans.has(id)
+	if ok(lib.loan(id,nick,take),"stamp"):
+		if route.screen=="card":request_close()
+		else:draw_page()
+		notice(w("loan.done" if take else "loan.returned"))
+
+func card()->void:
+	var base:=Print.card(canvas,Rect2(344,177,912,546),Color("faeac8"),14,14)
+	Print.grain(base,Rect2(0,0,912,546),.38)
+	Print.card(base,Rect2(0,18,912,76),GREEN,1)
+	Print.icon(base,"id",Rect2(42,29,54,54),Print.STOCK)
+	Print.print_on(base,w("loan.card"),Rect2(112,28,412,54),29,Print.STOCK,false)
+	Print.print_on(base,"SOLMERE     /     LIBRARY",Rect2(534,29,348,54),18,Print.STOCK)
+	for y in [188,298,404]:Print.card(base,Rect2(56,y,800,1),Color("a36c5155"))
+	label(w("loan.name"),Rect2(408,312,340,49),21,RUST)
+	var nick:=input("Nickname",Rect2(403,381,472,66),"Anne","Anne")
+	nick.max_length=40
+	label(BOOKS[route.id].title,Rect2(408,484,637,86),28)
+	label(w("loan.free"),Rect2(408,611,426,60),21,GREEN)
+	var stamp:=action("Stamp","",Rect2(965,340,206,222),func():register(route.id,nick.text))
+	stamp.accessibility_name=w("loan.stamp")
+	Print.icon(stamp,"rubber-stamp",Rect2(40,3,126,126),RUST)
+	Print.print_on(stamp,w("loan.stamp"),Rect2(0,132,206,65),21,RUST)
+	stamp.mouse_entered.connect(func():stamp.position.y=330)
+	stamp.mouse_exited.connect(func():stamp.position.y=340)
+
+# Fictional notes from the town’s residents, kept separate from the edition and from player writing.
+const TRAYS:=[["S06","S07","S05"],["S03","S08","S10"]]
+const SLIPS:={
+	"S06":["这本指南教你怎么聊一本\n没读过的书。第三章列了\n六个词，够应付一桌人。\n读到这里，我也有点心虚。","How do you talk about a book you’ve never read? Chapter three gives you six words to get through a dinner party. I felt a little guilty reading that bit."],
+	"S07":["有人想和车站的树交朋友。\n可以一起吃早饭，也可以\n好几天不见。读着读着，\n倒有点想念自己的老朋友。","Someone wants to befriend a tree at the station. They can share breakfast or go days without meeting. By the end I was missing an old friend of my own."],
+	"S05":["作者说，棋快输的时候，\n可以和对手聊聊天气。\n越往下读，越喜欢这位棋迷。\n他实在是太想赢了。","When you’re losing at chess, the author suggests chatting about the weather. I grew quite fond of him as I read. He wants to win so badly."],
+	"S03":["一只海鸥，一份薯条。\n研究员做了三次实验，\n总算找到了防盗的办法。\n他写得越严谨，我越想笑。","A gull and a portion of chips. Three experiments later, the researcher has a way to prevent theft. The more precise his prose, the funnier it gets."],
+	"S08":["邮局编了本寄信指南。\n姓名、地址，样样有规矩。\n我最喜欢其中一条例外，\n专为不打算寄出的信而写。","The post office has issued a little guide. There are rules for names and addresses. My favourite part is the exception it makes for letters you never plan to send."],
+	"S10":["我最喜欢这篇日记里那半叠\n没收拾的纸。搁着也不碍事，\n那就搁着吧。读到这里，\n我也想给自己放一天假。","My favourite bit in this diary is the pile of unsorted papers. They’re doing no harm, so there they stay. It made me want to take a day off too."]
+}
+
+func open_slip(id:String)->void:
+	go("slip",{"id":id,"key":"slip_"+id,"back":false})
+
+func flip_slip()->void:
+	if not checkpoint_for_quit():return
+	route.back=not route.back
+	cue.emit("letter_fold")
+	draw_page()
+
+func slip()->void:
+	var id:String=route.id
+	var key:String=route.key
+	var note:=Print.card(canvas,Rect2(448,185,704,495),Color("fff1d3"),3,10)
+	Print.grain(note,Rect2(0,0,704,495),.22)
+	Print.card(note,Rect2(50,95,604,2),Color("ac543872"))
+	Print.card(note,Rect2(50,393,604,1),Color("ac543872"))
+	var text:String=SLIPS[id][int(en)]
+	var number:=TRAYS.find_custom(func(tray):return tray.has(id))
+	var ref_no:int=number*3+TRAYS[number].find(id)+1
+	Print.print_on(note,"N°  %02d"%ref_no,Rect2(518,20,131,68),22,RUST)
+	if route.back:
+		Print.print_on(note,L("背面    ·    仅自己可见","On the back    ·    Only me"),Rect2(51,20,455,68),24,GREEN,false)
+		var body:String=lib.data.marks.get(key,{}).get("body","")
+		var pencil:=input("ReplyText",Rect2(501,301,598,252),body,L("写几行，夹回书里。","Write a few lines to keep in the book."),true)
+		pencil.text_changed.connect(changed)
+		save_draft=func():
+			var entry:Variant=null
+			if not pencil.text.strip_edges().is_empty():
+				entry={"id":id,"kind":"verso","body":pencil.text,"quote":"","anchor":lib.data.anchors.get(id,anchor_at(id,0))}
+			return lib.store("marks",key,entry)
+		pencil.grab_focus()
+	else:
+		Print.print_on(note,w("rec.npc"),Rect2(51,20,497,68),23,GREEN,false)
+		Print.print_on(note,text,Rect2(59,105,585,273),25 if en else 31,INK,false)
+		Print.icon(note,Print.MOTIFS[int(id.right(2))-1],Rect2(590,326,51,51),Color("97624796"))
+	var flip:=L("翻回正面","Turn over") if route.back else (L("看背面","Read the back") if lib.data.marks.has(key) else L("写在背面","Write on the back"))
+	action("TurnSlip",flip,Rect2(493,594,290,62),flip_slip)
+	action("TuckSlip",L("夹回书里","Tuck it back"),Rect2(829,594,246,62),request_close)
+
+func blind()->void:
+	var tray:=int(route.get("tray",0))
+	var choices:Array=TRAYS[tray]
+	var heading:=label(w("blind.title"),Rect2(353,78,894,78),33,Print.STOCK,true)
+	heading.add_theme_color_override("font_shadow_color",Color("251712"))
+	heading.add_theme_constant_override("shadow_offset_y",3)
+	var more:=action("ChangeTray",L("再看三本","Three more books"),Rect2(651,787,298,60),func():
+		route.tray=1-tray
+		cue.emit("journal_turn")
+		draw_page(),true)
+	more.accessibility_name=more.text
+	Print.icon(more,"refresh",Rect2(17,16,27,27),GREEN)
+	for j in choices.size():
+		var id:String=choices[j]
+		var note:String=SLIPS[id][int(en)]
+		var step:=clampi(int(lib.data.blind.get(id,0)),0,3)
+		var x:=198+j*420
+		var y:int=[219,201,225][j]
+		var parcel:=action("Parcel"+id,"",Rect2(x,y,366,457),unwrap.bind(id,mini(3,step+1)))
+		var caption:=w(["blind.string","blind.tape","blind.open","book.open"][step])
+		if step<3:
+			parcel.accessibility_name=w("rec.npc")+"   "+note+"   "+caption
+			Print.wrapper(parcel,j,step,w("rec.npc"),note,caption,en,tray*3+j+1)
+		else:
+			parcel.accessibility_name=BOOKS[id].title+"   "+caption
+			var no:=int(id.right(2))-1
+			Print.card(parcel,Rect2(0,0,366,457),Color(Print.PALETTE[no]),5,10)
+			Print.card(parcel,Rect2(16,0,5,457),Color("24160940"))
+			Print.grain(parcel,Rect2(0,0,366,457),.5)
+			Print.print_on(parcel,BOOKS[id].title,Rect2(37,49,298,112 if id=="S06" else 147),29,Print.STOCK)
+			if id=="S06":Print.print_on(parcel,byline(BOOKS[id]),Rect2(37,163,298,42),19,Print.STOCK)
+			var original:=preload("res://scripts/bookshop/plates.gd").load_plate(id)
+			var print_area:=Vector2(256,151)
+			var thumb:=AtlasTexture.new()
+			thumb.atlas=original
+			thumb.region=preload("res://scripts/bookshop/plates.gd").crop(original,print_area,original.get_width()<original.get_height(),id)
+			Print.card(parcel,Rect2(54,202,260,155),Print.STOCK)
+			var picture:=art(thumb,Rect2(56,204,256,151),parcel)
+			picture.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+			Print.print_on(parcel,caption,Rect2(22,357,322,67),21,Print.STOCK)
+		parcel.mouse_entered.connect(func():parcel.position.y=y-9)
+		parcel.mouse_exited.connect(func():parcel.position.y=y)
+		if step<2:
+			var fast:=action("Quick"+id,L("直接拆开","Unwrap now"),Rect2(x+79,711,208,57),unwrap.bind(id,3))
+			for state in ["font_color","font_hover_color","font_focus_color","font_pressed_color"]:
+				fast.add_theme_color_override(state,GOLD if state=="font_hover_color" else Print.STOCK)
+			Print.card(fast,Rect2(49,48,110,1),Color("fff1ccab"))
+
+
+func unwrap(id:String,step:int)->void:
+	if ok(lib.store("blind",id,step),"cord_release" if step==1 else "letter_fold"):
+		if step==3:inspect(id)
+		else:draw_page()
+
+
+func read_book(id:String)->void:
+	if not Library.readable(id):return
+	if not id.begins_with("S") and not Editions.open(id):
+		notice(w("book.catalog_only"))
+		return
+	var first:=anchor_at(id,0)
+	var anchor:Dictionary=lib.data.anchors.get(id,first)
+	if not id.begins_with("S") and anchor.get("edition")!=first.edition:anchor=first
+	if not ok(lib.remember(id,anchor),"journal_cover"):return
+	go("reader",{"id":id,"anchor":anchor})
+
+func chapters(id:String)->PackedStringArray:
+	var lines:PackedStringArray=BOOKS[id].body.split("\n",false)
+	if id=="S06":
+		lines.insert(1,"作者读过许多书的简介。\n未经阅读，亦可引用。")
+		lines.append("勘误\n初版曾误印为《如何读完一本名著》，现已更正。本社对因此真正阅读了名著的顾客深表歉意。")
+		lines.append("阅读完成证明\n兹证明 ______ 已具备谈论本书的资格。\n签名 ______")
+	return lines
+
+func anchor_at(id:String,n:int,offset:=0)->Dictionary:
+	if not id.begins_with("S"):return Editions.anchor(id,n+offset)
+	return {"edition":BOOKS[id].edition,"language":"zh","paragraph":n,"offset":offset}
+
+func paginate_book(id:String,pt:int,spacing:int)->Array:
+	if not id.begins_with("S"):return Editions.spreads(id,pt,spacing)
+	var font:=get_theme_default_font()
+	# Keep only the current read-only edition. Marks and selections live on
+	# the text controls and are painted again on every turn.
+	var key:=[id,pt,spacing,en,font]
+	if pagination.get("key")==key:return pagination.spreads
+	var lines:=chapters(id)
+	var spreads:Array=[]
+	var layout:Dictionary={}
+	var used:=[0,0]
+	var side:=0
+	for n in lines.size():
+		var text:=lines[n]
+		var h:=ceili(font.get_multiline_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,414,pt,-1,TextServer.BREAK_MANDATORY|TextServer.BREAK_WORD_BOUND|TextServer.BREAK_ADAPTIVE).y)
+		h+=ceili(h/font.get_height(pt))*(spacing+2)+15
+		var new_chapter:=(id=="S09" and n==1) or id=="S06" and (text.begins_with("第") or text=="结语" or text.begins_with("勘误") or text.begins_with("阅读完成证明"))
+		if used[side]+h>442 or (n>=ceili(lines.size()/2.0) and side==0 and spreads.is_empty() and id!="S06"):
+			side+=1
+		if id=="S06" and new_chapter and side==0 and n!=0 and n!=2:
+			new_chapter=false
+			side=1
+		if n==0 or new_chapter or side>1:
+			side=0
+			used=[0,0]
+			layout={"anchor":anchor_at(id,n),"parts":[]}
+			spreads.append(layout)
+		layout.parts.append({"side":side,"y":used[side],"index":n,"text":text,"height":h})
+		used[side]+=h
+	pagination={"key":key,"spreads":spreads}
+	return spreads
+
+func spread_at(pages:Array,anchor:Dictionary)->int:
+	var low:=0
+	var high:=pages.size()
+	while low+1<high:
+		var mid:=(low+high)>>1
+		if pages[mid].anchor.paragraph<=int(anchor.paragraph):low=mid
+		else:high=mid
+	return low
+
+func contents(pages:Array)->void:
+	# Link the type on this spread to paragraph anchors, including two
+	# chapters that share a spread. Page numbers follow the reader's font.
+	var line:=0
+	for p in pages.size():
+		for part:Dictionary in pages[p].parts:
+			var title:String=part.text
+			if not (title.begins_with("第") or title=="结语"):continue
+			var y:=235+line*62
+			var dest:=anchor_at("S06",part.index)
+			var entry:=action("Chapter"+str(line),title,Rect2(885,y,450,58),jump.bind(dest))
+			entry.alignment=HORIZONTAL_ALIGNMENT_LEFT
+			entry.accessibility_name=title+"   "+str(p+1)
+			Print.print_on(entry,"%02d"%(p+1),Rect2(382,0,66,58),21,INK)
+			for x in range(240,380,11):
+				Print.card(entry,Rect2(x,33,3,2),Color("80543485"),1)
+			line+=1
+	Print.icon(canvas,"building-bank",Rect2(443,485,86,86),GREEN)
+	label(byline(BOOKS["S06"]),Rect2(279,577,404,48),23,GREEN,true).name="TitlePageAuthor"
+	label("SOLMERE     /     ÉDITIONS     VI",Rect2(279,627,404,45),18,RUST,true)
+
+func reader()->void:
+	var id:String=route.id
+	var settings:Dictionary=lib.data.settings
+	var pt:=int(settings.get("pt",24))
+	var spacing:=int(settings.get("spacing",4))
+	var classic:=not id.begins_with("S")
+	if route.get("layout",0)!=pt*10+spacing:
+		route.pages=paginate_book(id,pt,spacing)
+		route.layout=pt*10+spacing
+	var pages:Array=route.pages
+	if pages.is_empty():
+		notice(w("book.catalog_only"))
+		return
+	var p:=spread_at(pages,route.anchor)
+	if classic:
+		pages[route.get("p",0) if int(route.get("p",0))<pages.size() else 0].parts=[]
+		pages[p].parts=Editions.leaves(id,pt,spacing,pages[p])
+	route.p=p
+	var has_contents:=id=="S06" and p==0
+	var running:=L("目   录","Contents") if has_contents else "Solmere   /   %02d"%[p+1]
+	if classic:
+		running=Editions.language(id,en)
+		var year:=int(Editions.edition(id).year)
+		if year>0 and id!="008":running+="     ·     "+str(year)
+	head(BOOKS[id].title,running)
+	if has_contents:contents(pages)
+	if settings.get("simple",false):
+		var sheet:=ColorRect.new()
+		sheet.color=Color("fff6df")
+		sheet.mouse_filter=MOUSE_FILTER_IGNORE
+		UI.place(sheet,canvas,Rect2(220,112,1160,635))
+		canvas.move_child(sheet,1)
+	for part:Dictionary in pages[p].parts:
+		var text:=RichTextLabel.new()
+		text.name="Paragraph"+str(part.index)
+		text.add_theme_font_size_override("normal_font_size",pt)
+		text.add_theme_color_override("default_color",RUST if id=="S06" and part.text.begins_with("第") else INK)
+		text.add_theme_color_override("selection_color",Color("c0a05c77"))
+		text.add_theme_constant_override("line_separation",spacing)
+		text.selection_enabled=true
+		text.mouse_filter=Control.MOUSE_FILTER_STOP
+		text.deselect_on_focus_loss_enabled=false
+		text.scroll_active=false
+		text.text=part.text
+		text.add_theme_font_override("normal_font",Editions.FACE if classic else get_theme_default_font())
+		if classic:text.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		text.set_meta("original",part.text)
+		text.set_meta("paragraph",part.index)
+		paint_marks(text,id)
+		UI.place(text,canvas,Rect2(272 if part.side==0 else 887,223+part.y,420,part.height))
+		text.gui_input.connect(func(event:InputEvent):
+			if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
+				if event.canceled:return
+				if event.pressed:text.set_meta("start",event.position)
+				else:capture_selection.call_deferred(text,id,part.index,event.position))
+	if id=="S09" and p==0:
+		Print.icon(canvas,"map",Rect2(1010,274,158,158),GREEN)
+		label(L("旧版小镇导览  ·  文字本","Town guide   /   Text edition"),Rect2(892,468,402,64),22,RUST,true)
+	if id=="S06" and pages[p].parts.any(func(part):return part.text.begins_with("第三章")):
+		row("OldNotes",L("页边的两行字","Two notes in the margin"),682,func():notice(L("旧读者    什么是异化？     /     你还没到那个层次。","Previous readers    What is alienation?    /    You’re not at that level yet.")),true)
+	if id=="S04" and p==0:
+		row("ChefNote",L("咸鱼留了一张纸条","A note from the cook"),682,func():notice(L("咸鱼    请不要让作者进入我的厨房。","The cook    Please keep the author out of my kitchen.")),true)
+	if p>0:turn_target("Prev", -1)
+	if p+1<pages.size():turn_target("Next",1)
+	label("%d   /   %d"%[p+1,pages.size()],Rect2(400,688,177,48),19,INK,true)
+	# Tool slips tuck under the outer edge. The ribbon remains unobstructed.
+	var keys:=["ReadTools","ReadBookmark","ReadLoan"]
+	var names:=[L("目录与笔记","Reading tools"),w("personal.bookmarks"),w("loan.return" if lib.data.loans.has(id) else "loan.borrow")]
+	var callbacks:=[reader_tools,go.bind("box",{"id":id,"anchor":pages[p].anchor}),borrow.bind(id)]
+	for j in 3:
+		var b:=action(keys[j],"",Rect2(30,224+140*j,145,107),callbacks[j])
+		Print.tab(b,[Color("f3e4bf"),Color("c6dbbd"),Color("efbd96")][j])
+		Print.icon(b,["notes","bookmarks","id"][j],Rect2(47,10,42,42),GREEN)
+		Print.print_on(b,names[j],Rect2(5,51,135,48),16,INK)
+		b.accessibility_name=names[j]
+	if SLIPS.has(id) and int(lib.data.blind.get(id,0))==3:
+		action("ReadSlip",L("纸条","Note"),Rect2(1376,657,117,58),open_slip.bind(id),true)
+	var index:=0
+	for key:String in lib.data.bookmarks:
+		var bookmark:Dictionary=lib.data.bookmarks[key]
+		if bookmark.get("book")!=id:continue
+		if index<5:
+			var b:=action("Ribbon"+str(index),str(spread_at(pages,bookmark.anchor)+1),Rect2(1376,194+88*index,88,64),jump.bind(bookmark.anchor),true)
+			b.tooltip_text=bookmark.title
+		index+=1
+	if timer_active:duration=label("",Rect2(1160,133,150,48),20,GREEN,true)
+	var bed:String=settings.get("sound","")
+	if bed!="" and not sound_bed.playing:
+		sound_bed.stream=preload("res://assets/audio/foley/sea_bed.ogg")
+		sound_bed.volume_db=float(settings.get("volume",-22))
+		sound_bed.play()
+	if not lib.data.seen.has("turn") and pages.size()>1:
+		if lib.store("seen","turn",true):notice(w("read.turn"))
+
+func turn(side:int)->void:
+	if route.screen!="reader" or Time.get_ticks_msec()<next_turn:return
+	var p:int=route.p+side
+	if p<0 or p>=route.pages.size():return
+	next_turn=Time.get_ticks_msec()+170
+	if not jump(route.pages[p].anchor):return
+	if lib.data.settings.get("reduce",false):return
+	var leaf:=AtlasTexture.new()
+	leaf.atlas=Stock
+	leaf.region=Rect2(Stock.get_width()*.51,Stock.get_height()*.04,Stock.get_width()*.44,Stock.get_height()*.9)
+	var paper:=art(leaf,Rect2(800 if side==1 else 246,105,554,644))
+	paper.material=paper_material(true)
+	paper.pivot_offset=Vector2(0 if side==1 else 554,322)
+	paper.mouse_filter=MOUSE_FILTER_STOP
+	turning=paper.create_tween().set_trans(Tween.TRANS_SINE)
+	turning.tween_property(paper,"scale:x",0.0,.12)
+	turning.tween_property(paper,"scale:x",-1.0,.11)
+	turning.parallel().tween_property(paper,"modulate:a",0.0,.11)
+	turning.tween_callback(paper.queue_free)
+
+func jump(anchor:Dictionary)->bool:
+	var depth:=history.size()
+	while depth>0 and route.screen!="reader":
+		depth-=1
+		if history[depth].screen=="reader":break
+	if route.screen!="reader" and (history.is_empty() or history[depth].screen!="reader"):return false
+	if not ok(lib.remember(route.id,anchor),"journal_turn"):return false
+	while history.size()>depth:route=history.pop_back()
+	route.anchor=anchor
+	route.erase("quote")
+	route.erase("source")
+	draw_page()
+	return true
+
+func paint_marks(text:RichTextLabel,id:String,selection:=Vector2i(-1,-1))->void:
+	var original:String=text.get_meta("original")
+	var spans:Array=[]
+	var boundaries:Array[int]=[0,original.length()]
+	for mark:Dictionary in lib.data.marks.values():
+		if mark.id!=id or mark.kind not in ["underline","highlight"] or mark.quote.is_empty():continue
+		var at:=int(mark.anchor.offset)
+		if id.begins_with("S"):
+			if int(mark.anchor.paragraph)!=text.get_meta("paragraph"):continue
+		else:
+			if mark.anchor.get("edition")!=Editions.edition(id).sha256:continue
+			at+=int(mark.anchor.paragraph)-int(text.get_meta("paragraph"))
+		var end:=mini(original.length(),at+mark.quote.length())
+		var skip:=maxi(0,-at)
+		at=maxi(at,0)
+		if end<=at or original.substr(at,end-at)!=mark.quote.substr(skip,end-at):continue
+		spans.append([at,end,mark.kind])
+		boundaries.append(at)
+		boundaries.append(end)
+	if selection.x>=0 and selection.y>selection.x:
+		spans.append([selection.x,selection.y,"select"])
+		boundaries.append(selection.x)
+		boundaries.append(selection.y)
+	boundaries.sort()
+	text.clear()
+	for i in range(1,boundaries.size()):
+		var a:=boundaries[i-1]
+		var b:=boundaries[i]
+		if a==b:continue
+		var tags:=0
+		for span:Array in spans:
+			if a<span[0] or b>span[1]:continue
+			if span[2]=="underline":text.push_underline()
+			else:text.push_bgcolor(Color("f7c34f77") if span[2]=="highlight" else Color("ac704c66"))
+			tags+=1
+		text.add_text(original.substr(a,b-a))
+		for j in tags:text.pop()
+
+# Some window backends report the full pointer drag but no native selection.
+# In that case measure the actual shaped, wrapped line under each endpoint.
+func offset_at(text:RichTextLabel,pos:Vector2)->int:
+	var original:String=text.get_meta("original")
+	var line:=0
+	for i in range(1,text.get_line_count()):
+		if text.get_line_offset(i)>pos.y:break
+		line=i
+	var bounds:Vector2i=text.get_line_range(line)
+	var font:=text.get_theme_font("normal_font")
+	var pt:=text.get_theme_font_size("normal_font_size")
+	var previous:=0.0
+	for i in range(bounds.x,mini(bounds.y,original.length())):
+		var width:=font.get_string_size(original.substr(bounds.x,i-bounds.x+1),HORIZONTAL_ALIGNMENT_LEFT,-1,pt).x
+		if pos.x<(width+previous)*.5:return i
+		previous=width
+	return mini(bounds.y,original.length())
+
+func capture_selection(text:RichTextLabel,id:String,n:int,pos:Vector2)->void:
+	if not is_instance_valid(text) or not text.is_inside_tree():return
+	if is_instance_valid(last_text) and text!=last_text:
+		last_text.deselect()
+		paint_marks(last_text,id)
+	last_text=text
+	var quote:=text.get_selected_text()
+	var start:=text.get_selection_from()
+	if quote.is_empty():
+		var first:Vector2=text.get_meta("start",pos)
+		var a:=offset_at(text,first)
+		var b:=offset_at(text,pos)
+		if first.distance_to(pos)>5 and a!=b and Rect2(Vector2.ZERO,text.size).has_point(pos):
+			start=mini(a,b)
+			quote=String(text.get_meta("original")).substr(start,absi(a-b))
+			paint_marks(text,id,Vector2i(start,maxi(a,b)))
+		else:paint_marks(text,id)
+	route.quote=quote
+	route.source=anchor_at(id,n,maxi(start,0))
+
+func section_list()->void:
+	var id:String=route.id
+	var spreads:Array=history.back().pages
+	var sections:Array=Editions.edition(id).sections
+	head(BOOKS[id].title,w("read.contents"))
+	row("BookStart",L("从头读","First page"),232,jump.bind(spreads.front().anchor))
+	row("BookEnd",L("翻到最后","Last page"),293,jump.bind(spreads.back().anchor))
+	var quick:=sections.is_empty()
+	var steps:=mini(10,spreads.size()) if quick else sections.size()
+	var start:=paginate(steps,7)
+	var info:=preload("res://scripts/bookshop/plates.gd").info(id)
+	var credit:String=info.artwork.left(72)+"\n"+info.collection+"  ·  CC0"
+	label(L("封面选自","Cover artwork"),Rect2(269,419,415,42),19,GREEN)
+	label(credit,Rect2(269,468,405,181),18,INK)
+	for j in mini(7,steps-start):
+		var ix:=start+j
+		var loc:Dictionary
+		var name_line:String
+		if quick:
+			var n:=roundi(ix*(spreads.size()-1.0)/maxi(steps-1,1))
+			loc=spreads[n].anchor
+			name_line=L("第 %s 页","Page %s")%(n+1)
+		else:
+			loc=anchor_at(id,int(sections[ix][1]))
+			name_line=sections[ix][0]
+		var dest:=spread_at(spreads,loc)
+		var short:=name_line if name_line.length()<=24 else name_line.left(23)+"…"
+		var btn:=row("Section"+str(ix),short,226+61*j,jump.bind(loc),true)
+		btn.tooltip_text=name_line
+		btn.add_theme_font_size_override("font_size",19)
+		if not quick:
+			btn.size.x=365
+			label(str(dest+1),Rect2(1250,226+61*j,89,50),17,RUST,true)
+
+func reader_tools()->void:
+	go("tools",{"id":route.id,"anchor":route.pages[route.p].anchor,"quote":route.get("quote",""),"source":route.get("source",{})})
+
+func setting(key:String,value:Variant)->void:
+	if ok(lib.store("settings",key,value)):request_close()
+
+func tools()->void:
+	head(w("read.contents"),w("personal.notes"))
+	var pages:Array=history.back().pages
+	var id:String=route.id
+	var num:=input("PageNumber",Rect2(265,225,126,55),"","1–%d"%pages.size())
+	action("GoPage",w("read.page"),Rect2(416,225,224,55),func():
+		if num.text.is_valid_int() and int(num.text)>0 and int(num.text)<=pages.size():jump(pages[int(num.text)-1].anchor)
+		else:notice(w("read.invalid_page").format({"max":pages.size()})))
+	var query:=input("FindText",Rect2(266,303,296,51),"",L("正文","Search the text"))
+	action("Find",L("查找","Find"),Rect2(572,300,132,54),func():
+		if not query.text.strip_edges().is_empty():
+			if not id.begins_with("S") and Editions.open(id):
+				var found:=Editions.body.findn(query.text.strip_edges())
+				if found>=0:
+					jump(anchor_at(id,found))
+					if route.screen=="reader":
+						for part:Dictionary in route.pages[route.p].parts:
+							var pos:int=found-part.index
+							if pos>=0 and pos<part.text.length():
+								var target:RichTextLabel=canvas.get_node("Paragraph"+str(part.index))
+								paint_marks(target,id,Vector2i(pos,mini(pos+query.text.strip_edges().length(),part.text.length())))
+					return
+			for spread:Dictionary in pages:
+				for part:Dictionary in spread.parts:
+					if part.text.containsn(query.text):jump(anchor_at(id,part.index,part.text.findn(query.text)));return
+		notice(L("正文中没有找到。","No matches in this edition.")))
+	var s:Dictionary=lib.data.settings
+	var pt:=int(s.get("pt",24))
+	for j in 3:
+		var n:int=[21,24,27][j]
+		action("Size"+str(n),("• " if pt==n else "")+str(n),Rect2(398+99*j,369,88,46),setting.bind("pt",n))
+	label(w("read.font"),Rect2(268,367,121,48),21)
+	row("Spacing",w("read.spacing")+"   "+str(s.get("spacing",4)),428,setting.bind("spacing",8 if s.get("spacing",4)==4 else 4))
+	row("Simple",w("read.simple")+("    ✓" if s.get("simple",false) else ""),482,setting.bind("simple",not s.get("simple",false)))
+	row("Reduce",L("减少动效","Reduce motion")+("    ✓" if s.get("reduce",false) else ""),536,setting.bind("reduce",not s.get("reduce",false)))
+	row("Sea",w("read.sound")+"   ·   "+w("read.sea" if s.get("sound","")!="" else "read.quiet"),590,setting.bind("sound","sea" if s.get("sound","")=="" else ""))
+	row("Timer",w("read.timer")+"   ·   "+w("read.pause" if timer_active else "read.start"),644,func():timer_active=not timer_active;request_close())
+	action("ResetTimer",w("read.reset"),Rect2(1195,652,147,47),func():seconds=0;request_close())
+	if not id.begins_with("S"):action("OpenSections",L("目录与跳页","Browse pages"),Rect2(881,652,258,47),func():
+		request_close()
+		go("sections",{"id":id}))
+	if id=="S06":action("BackToContents",L("回目录","Contents"),Rect2(881,652,212,47),jump.bind(pages[0].anchor))
+	label(route.quote.left(52) if route.quote!="" else L("选中一段文字后，可以划线或摘录。","Select text on a page to underline or save it."),Rect2(883,223,439,142),21)
+	for j in 4:
+		var kind:String=["underline","highlight","quote","note"][j]
+		var b:=row("Mark"+kind,w("read."+kind),384+50*j,mark.bind(kind),true)
+		b.disabled=route.quote=="" and kind!="note"
+	row("ViewNotes",w("personal.notes"),588,personal.bind("marks"),true)
+
+func mark(kind:String)->void:
+	var item:Dictionary={"id":route.id,"quote":route.quote,"anchor":route.source if route.quote!="" else route.anchor,"kind":kind,"body":""}
+	if kind=="note":go("note",item)
+	elif ok(lib.store("marks",Library.uid(),item),"paper"):request_close()
+
+
+func box()->void:
+	head(w("craft.pick"),w("personal.bookmarks"))
+	var start:=paginate(24,6)
+	for j in 6:
+		var n:=j+start
+		var title:String=L(Craft.TYPES[n],Craft.NAMES[n])
+		row("Design"+str(n),title,220+j*65,start_craft.bind(n,title))
+	var keys:Array=lib.data.bookmarks.keys()
+	if keys.is_empty():label(w("craft.hint"),Rect2(885,256,442,158))
+	for j in mini(5,keys.size()):
+		var key:String=keys[keys.size()-1-j]
+		var item:Dictionary=lib.data.bookmarks[key]
+		row("Owned"+str(j),item.title,223+63*j,edit_craft.bind(key),true)
+	row("Make",w("craft.make"),628,start_craft.bind(20,""))
+	row("AllMarks",w("personal.bookmarks")+"   ›",574,personal.bind("bookmarks"),true)
+
+func start_craft(style:int,title:String)->void:
+	go("craft",{"key":Library.uid(),"title":title,"style":style,"id":route.get("id",""),"anchor":route.get("anchor",{})})
+
+func edit_craft(key:String)->void:
+	go("craft",{"key":key,"id":route.get("id",""),"anchor":route.get("anchor",{})})
+
+func craft()->void:
+	head(w("shop.workshop"),w("craft.preview"))
+	var key:String=route.key
+	draft=lib.data.bookmarks.get(key,{"title":route.get("title",""),"design":Craft.make(route.get("style",20)),"draft":true}).duplicate(true)
+	var title:=input("BookmarkName",Rect2(263,230,439,53),draft.title,w("craft.untitled"))
+	title.max_length=32
+	title.text_changed.connect(func(s):draft.title=s;changed())
+	sketch=Craft.new()
+	sketch.name="BookmarkPaper"
+	sketch.design=draft.design
+	sketch.face=route.get("face",0)
+	sketch.mouse_default_cursor_shape=CURSOR_CROSS
+	UI.place(sketch,canvas,Rect2(1015,222,149,447))
+	sketch.edited.connect(func():draft.design=sketch.design;changed();cue.emit("stamp" if sketch.tool=="stamp" else "paper"))
+	sketch.invalid.connect(func(kind):notice(w(kind)))
+	var words:=input("BookmarkText",Rect2(263,297,439,52),sketch.design.words[sketch.face],w("craft.text"))
+	words.max_length=28
+	words.text_changed.connect(func(s):
+		sketch.design.words[sketch.face]=s
+		sketch.queue_redraw()
+		changed())
+	var keys:=["paper","pen","ink","stamp","hole","thread","cut","eraser"]
+	for j in keys.size():
+		var kind:String=keys[j]
+		var tool:=action("Tool"+kind,w("craft."+kind),Rect2(263+222*(j%2),362+48*(j/2),209,41),choose_tool.bind(kind))
+		Print.tab(tool,Color("efdfbe"))
+		Print.icon(tool,Print.TOOLS[kind],Rect2(8,5,29,29),RUST)
+		tool.add_theme_font_size_override("font_size",17)
+	action("Undo",w("common.undo"),Rect2(267,550,179,50),sketch.undo)
+	action("Redo",w("common.redo"),Rect2(478,550,197,50),sketch.undo.bind(true))
+	action("Flip",w("craft.reverse" if sketch.face==0 else "craft.front"),Rect2(915,675,170,55),func():route.face=1-sketch.face;redraw())
+	action("ArtExport",w("export.title"),Rect2(1115,675,197,55),export_bookmark)
+	row("Finish",w("craft.finish"),613,finish_craft.bind(false))
+	if route.id!="":row("Place",w("read.bookmark"),675,finish_craft.bind(true))
+	else:row("Copy",w("common.copy"),675,copy_craft)
+	if draft.get("book","")!="":action("Detach",w("read.bookmark_remove"),Rect2(1202,287,156,116),detach)
+	save_draft=func():return lib.store("bookmarks",key,draft.duplicate(true))
+
+func choose_tool(kind:String)->void:
+	if kind=="paper":sketch.cycle_paper();return
+	if kind=="ink":
+		sketch.ink=(sketch.ink+1)%4
+		canvas.get_node("Toolink").add_theme_color_override("font_color",Color(Craft.INKS[sketch.ink]))
+		return
+	if kind=="thread" and sketch.design.hole.is_empty():notice(w("craft.no_hole"));return
+	if kind=="cut":notice(L("从左到右裁掉底部的一截。","Cut across the bottom edge from left to right."))
+	if sketch.tool!="":canvas.get_node("Tool"+sketch.tool).text=w("craft."+sketch.tool)
+	sketch.tool=kind if sketch.tool!=kind else ""
+	if sketch.tool!="":canvas.get_node("Tool"+kind).text="•  "+w("craft."+kind)
+
+func finish_craft(place:bool)->void:
+	if place and draft.get("book","") not in ["",route.id]:
+		notice(w("read.bookmark_used"))
+		return
+	var result:=draft.duplicate(true)
+	result.draft=false
+	if result.title.strip_edges()=="":result.title=w("craft.untitled")
+	if place:
+		result.book=route.id
+		result.anchor=route.anchor
+	if not ok(lib.store("bookmarks",route.key,result),"letter_slot"):return
+	dirty=false
+	idle.stop()
+	if place:
+		while history.back().screen!="reader":history.pop_back()
+	request_close()
+	notice(w("craft.saved"))
+
+func detach()->void:
+	draft.erase("book")
+	draft.erase("anchor")
+	changed()
+	redraw()
+
+func copy_craft()->void:
+	var copy:=draft.duplicate(true)
+	copy.erase("book")
+	copy.erase("anchor")
+	copy.title=(copy.title if copy.title!="" else w("craft.untitled"))+"  ·  2"
+	if ok(lib.store("bookmarks",Library.uid(),copy),"paper"):request_close()
+
+func export_bookmark()->void:
+	if not checkpoint_for_quit():return
+	var button:Button=canvas.get_node("ArtExport")
+	button.disabled=true
+	var viewport:=SubViewport.new()
+	viewport.transparent_bg=true
+	viewport.size=Vector2i(591,1772)
+	var layer:=Craft.new()
+	layer.design=sketch.design.duplicate(true)
+	layer.face=sketch.face
+	layer.freeze=true
+	add_child(viewport)
+	viewport.add_child(layer)
+	layer.size=viewport.size
+	viewport.render_target_update_mode=SubViewport.UPDATE_ONCE
+	await RenderingServer.frame_post_draw
+	if not is_inside_tree():return
+	var img:=viewport.get_texture().get_image()
+	var hole:Array=layer.design.hole
+	viewport.queue_free()
+	if not hole.is_empty():
+		var center:=Vector2i(Vector2(hole[0],hole[1])*591/180)
+		for y in range(-27,28):
+			for x in range(-27,28):
+				if x*x+y*y<729:img.set_pixel(center.x+x,center.y+y,Color.TRANSPARENT)
+	if is_instance_valid(button):button.disabled=false
+	result_path(Export.image_file(img,"png"))
+
+
+func items()->void:
+	var table:String=route.table
+	var key:String={"marks":"personal.notes","works":"personal.works","bookmarks":"personal.bookmarks","outbox":"shop.mail","recommendations":"shop.readers","history":"loan.history"}[table]
+	head(w(key),w("common.private"))
+	var source:Variant=lib.data[table]
+	var keys:Array=range(source.size()) if table=="history" else source.keys()
+	keys.reverse()
+	if table=="works":
+		row("NewWork",w("write.new"),240,go.bind("writing"))
+		keys.erase("101")
+	elif table=="bookmarks":row("NewMark",w("craft.make"),239,go.bind("box"))
+	elif table in ["outbox","recommendations"]:
+		label(w("community.disabled"),Rect2(266,228,442,168),22)
+		row("AddDraft",w("rec.new" if table=="recommendations" else "mail.title"),459,go.bind("index" if table=="recommendations" else "mail"))
+	if keys.is_empty():label(w("common.empty"),Rect2(883,269,411,124))
+	var start:=paginate(keys.size(),5)
+	for j in mini(keys.size()-start,5):
+		var k:Variant=keys[start+j]
+		var item:Dictionary=source[k]
+		var y:=222+j*90
+		if table=="history":
+			label(BOOKS[item.book].title+"\n"+item.date+"  ·  "+w("loan.borrow" if item.borrow else "loan.return"),Rect2(886,y,442,87),20)
+			continue
+		var title:String=item.get("title","")
+		if title=="":title=w("craft.untitled" if table=="bookmarks" else "write.untitled")
+		if table in ["marks","outbox","recommendations"]:
+			title=item.body if item.body!="" else item.get("quote","")
+			if title=="":title=w("mail.local")
+		var entry:=row("Item"+str(j),title.replace("\n"," ").left(29),y,open_item.bind(table,k),true)
+		entry.tooltip_text=title.left(1000)
+		var subtitle:String=w("common.draft") if item.get("draft",false) else w("common.private")
+		if item.has("id") and BOOKS.has(item.id):subtitle=BOOKS[item.id].title
+		if table=="outbox":subtitle=w("mail.local")
+		label(subtitle,Rect2(885,y+48,447,39),16,RUST)
+
+func open_item(table:String,k:String)->void:
+	match table:
+		"works":go("writing",{"key":k})
+		"bookmarks":edit_craft(k)
+		_:
+			var item:Dictionary=lib.data[table][k].duplicate(true)
+			if item.get("kind")=="verso":
+				go("slip",{"id":item.id,"key":k,"back":true})
+				return
+			item.key=k
+			go({"marks":"note","recommendations":"rec","outbox":"mail"}[table],item)
+
+func compose()->void:
+	var table:String={"note":"marks","rec":"recommendations","mail":"outbox"}[route.screen]
+	route.key=route.get("key",Library.uid())
+	var key:String=route.key
+	var book:String=route.get("id","")
+	var title:String=BOOKS[book].title if BOOKS.has(book) else w("mail.title")
+	head(title,w("common.private"))
+	var prompt:String=w({"note":"read.note","rec":"rec.why","mail":"mail.message"}[route.screen])
+	label(route.get("quote","").left(128) if route.get("quote","")!="" else prompt,Rect2(266,242,447,271),21)
+	draft=route.duplicate(true)
+	draft.erase("screen")
+	draft.body=route.get("body","")
+	var box_edit:=input("Message",Rect2(882,237,438,314),draft.body,prompt,true)
+	box_edit.text_changed.connect(func():draft.body=box_edit.text;route.body=draft.body;changed())
+	save_draft=func():return lib.store(table,key,draft.duplicate(true))
+	row("Include",w("personal.add101"),558,func():add_101(draft.body))
+	row("Remove",w("common.delete"),618,go.bind("remove",{"table":table,"key":key}))
+	if table=="marks":row("ReturnToMark",w("read.bookmark_jump"),678,func():
+		if checkpoint_for_quit() and ok(lib.remember(book,draft.anchor)):read_book(book))
+	row("SaveMessage",w("common.draft"),570,func():
+		if table=="recommendations" and (draft.body.strip_edges()=="" or draft.body.length()>500):
+			notice(L("推荐语请写 1–500 字。","Write 1–500 characters."))
+			return
+		changed()
+		if checkpoint_for_quit():
+			request_close()
+			notice(w("mail.local" if table=="outbox" else "common.saved")),true)
+	row("ExportNote",w("export.title"),634,func():go("formats",{"title":w("personal.notes"),"author":"","pages":[draft.body]}),true)
+
+func confirm_remove()->void:
+	head(w("common.delete_q"))
+	row("Confirm",w("common.confirm"),321,func():
+		if ok(lib.store(route.table,route.key,null)):
+			history.pop_back()
+			request_close())
+	row("Cancel",w("common.cancel"),419,request_close)
+
+func add_101(body:String)->void:
+	if body.strip_edges().is_empty():notice(w("common.empty"));return
+	var work:Dictionary=lib.data.works.get("101",new_work(w("shop.101"))).duplicate(true)
+	if work.pages==[""]:work.pages=[]
+	work.pages.append(body)
+	if ok(lib.store("works","101",work),"paper"):notice(w("common.saved"))
+
+
+func new_work(title:String)->Dictionary:
+	return {"title":title,"author":"","pages":[""],"versions":[],"draft":true,"genre":0}
+
+func writing()->void:
+	route.key=route.get("key",Library.uid())
+	var key:String=route.key
+	var title:=w("shop.101") if key=="101" else ""
+	if route.get("zine",false):title=w("shop.voices")
+	draft=lib.data.works.get(key,new_work(title)).duplicate(true)
+	var p:=clampi(int(route.get("p",0)),0,draft.pages.size()-1)
+	route.p=p
+	head(w("write.title"),L("第 %d 页","Page %d")%(p+1))
+	var name_field:=input("WorkName",Rect2(267,225,432,56),draft.title,w("write.untitled"))
+	name_field.max_length=72
+	var author:=input("Byline",Rect2(267,301,432,55),draft.author,w("write.author"))
+	author.max_length=48
+	var editor:=input("Manuscript",Rect2(878,228,454,392),draft.pages[p],w("write.text"),true)
+	name_field.text_changed.connect(func(s):draft.title=s;changed())
+	author.text_changed.connect(func(s):draft.author=s;changed())
+	editor.text_changed.connect(func():route.erase("confirm");draft.pages[p]=editor.text;changed())
+	save_draft=func():return lib.store("works",key,draft.duplicate(true))
+	var genres:=L("小说,随笔,诗歌,信件,漫画,图文书,独立小志,菜谱,旅行手记,幽默读物,生活指南,日记,自由创作,科普,攻略","Fiction,Essays,Poetry,Letters,Comics,Illustrated books,Zines,Recipes,Travel notes,Humour,Guides,Journal,Freeform,Science,Walkthroughs").split(",")
+	row("Genre",w("write.type")+"   ·   "+genres[int(draft.genre)],367,func():
+		draft.genre=(int(draft.genre)+1)%genres.size()
+		changed()
+		redraw())
+	row("Keep",w("common.draft"),419,func():
+		changed()
+		if checkpoint_for_quit():notice(w("common.saved")))
+	row("Preview",w("write.preview"),469,show_work.bind("preview"))
+	row("Export",w("export.title"),519,show_work.bind("formats"))
+	row("Bind",w("write.print"),569,show_work.bind("binding"))
+	if key!="101":row("Add101",w("personal.add101"),619,func():add_101(draft.pages[p]))
+	if draft.versions.size()>0:row("Revisions",L("已装订版本","Bound editions"),671,show_work.bind("preview",0))
+	if p>0:
+		action("BackPage","◀",Rect2(860,641,70,48),page_edit.bind(-1))
+		action("Reorder",L("前移","Move up"),Rect2(930,642,124,48),page_edit.bind(-2))
+	if p+1<draft.pages.size():action("ForwardPage","▶",Rect2(1264,641,70,48),page_edit.bind(1))
+	action("NewPage",w("write.addpage"),Rect2(1055,641,190,48),page_edit.bind(2))
+	action("Duplicate",w("write.duplicate"),Rect2(865,694,209,46),page_edit.bind(3))
+	if draft.pages.size()>1:action("DeletePage",w("write.deletepage"),Rect2(1086,694,244,46),page_edit.bind(4))
+
+func page_edit(op:int)->void:
+	var p:int=route.p
+	if p<0 or p>=draft.pages.size():return
+	if (op in [-1,-2] and p==0) or (op==1 and p+1>=draft.pages.size()):return
+	if op==4 and draft.pages.size()<=1:return
+	var previous:Array=draft.pages.duplicate()
+	var unsaved:=dirty
+	match op:
+		-1,1:route.p+=op
+		-2:
+			draft.pages.insert(p-1,draft.pages.pop_at(p))
+			route.p-=1
+		2,3:
+			draft.pages.insert(p+1,draft.pages[p] if op==3 else "")
+			route.p+=1
+		4:
+			if not route.get("confirm",false):
+				route.confirm=true
+				notice(L("再按一次删除这一页。","Press again to delete this page."))
+				return
+			draft.pages.remove_at(p)
+	route.erase("confirm")
+	changed()
+	if not checkpoint_for_quit():
+		# The editor still has a callback for the original page index.
+		draft.pages=previous
+		route.p=p
+		dirty=unsaved
+		return
+	draw_page()
+
+func show_work(screen:String,version:=-1)->void:
+	changed()
+	if not checkpoint_for_quit():return
+	var args:=draft.duplicate(true)
+	args.key=route.key
+	args.version=version
+	go(screen,args)
+
+func preview()->void:
+	var version:=int(route.version)
+	var doc:Dictionary=route if version<0 else route.versions[version]
+	var p:=paginate(doc.pages.size(),1)
+	head(doc.title if doc.title!="" else w("write.untitled"),str(p+1))
+	label(doc.author,Rect2(266,233,435,150),22)
+	var text:=RichTextLabel.new()
+	text.text=doc.pages[p]
+	text.selection_enabled=true
+	text.add_theme_color_override("default_color",INK)
+	text.add_theme_font_size_override("normal_font_size",24)
+	UI.place(text,canvas,Rect2(885,234,443,423))
+	if version>=0:
+		row("Version",L("第 %d 版   ›","Edition %d   ›")%(version+1),436,func():route.version=(version+1)%route.versions.size();route.p=0;draw_page())
+	else:row("BindNow",w("write.bind"),445,save_edition)
+	row("SaveAs",w("export.title"),530,go.bind("formats",doc))
+
+func bind_pages()->void:
+	var count:int=route.pages.size()
+	var total:=count+posmod(-count,4)
+	var step:=int(route.get("step",0))
+	head(L("骑马订","Saddle stitch"),L("印张","Printer’s sheets") if step<2 else L("封面","Cover"))
+	label(route.title if route.title!="" else w("write.untitled"),Rect2(268,224,446,88),26,GREEN)
+	var caption:=L("%d 页正文，%d 张纸。","%d pages on %d sheets.")%[count,total/4]
+	if total>count:caption+="\n"+w("write.blank").format({"count":total-count})
+	label(caption,Rect2(268,316,444,111),20)
+	for i in 4:
+		Print.card(canvas,Rect2(269+103*i,444,92,5),GREEN if i<=step else Color("cbb191"))
+	var verbs:=[w("write.fold"),L("按页码套好","Nest the sheets"),L("沿书脊钉两针","Staple the spine"),L("收进我的作品","Save this edition")]
+	var take:=action("BindStep",str(verbs[step]),Rect2(269,481,418,74),func():
+		if step==3:save_edition()
+		else:route.step=step+1;cue.emit("letter_fold");draw_page())
+	Print.tab(take,Color("bdd1b3"))
+	if step<3:row("SkipBind",L("直接装订成册","Bind in one step"),600,save_edition)
+	if step<2:
+		label(L("纸张","Sheet"),Rect2(878,221,79,51),17,RUST,true)
+		label(L("正面","Front"),Rect2(969,221,160,51),18,RUST,true)
+		label(L("背面","Back"),Rect2(1164,221,160,51),18,RUST,true)
+		var start:=paginate(total/4,4)
+		for i in range(start,mini(start+4,total/4)):
+			var a:=total-2*i
+			var b:=1+2*i
+			var y:=277+(i-start)*96
+			label("%02d"%(i+1),Rect2(875,y,79,73),20,INK,true)
+			for face in 2:
+				var x:=963+face*194
+				var pair:Array=[a,b] if face==0 else [b+1,a-1]
+				var width:=153 if step==0 else 127
+				var board:=Print.card(canvas,Rect2(x+(153-width)/2,y,width,73),Color("fffaf0"),2,3)
+				for n in 2:
+					var sheet:=Print.card(board,Rect2(n*width*.5,0,width*.5,73),Color("f4debb") if pair[n]>count else Color("fff9e8"))
+					if step==1 and n==0:sheet.modulate=Color("e1c9ad")
+					var f:=L("空白","Blank") if pair[n]>count else str(pair[n])
+					Print.print_on(sheet,f,Rect2(0,0,width*.5,73),17,RUST if pair[n]>count else GREEN)
+				for y0 in range(0,73,9):
+					Print.card(board,Rect2(width*.5-1,y0,2,5),Color("bd8f5c"))
+	else:
+		var book:=Print.card(canvas,Rect2(963,247,287,393),Color("704333"),4,8)
+		for i in 4:Print.card(book,Rect2(0,-i*2,283-i,390),Color("f2e2c8").darkened(i*.055),3)
+		var face:=Print.card(book,Rect2(0,-8,278,390),Color("386052"),3)
+		Print.grain(face,Rect2(0,0,278,390),.62)
+		Print.card(face,Rect2(18,0,2,390),Color("244334"))
+		Print.print_on(face,"SOLMERE   /   %02d"%(route.versions.size()+1),Rect2(26,24,240,45),16,GOLD)
+		Print.card(face,Rect2(46,78,193,1),GOLD)
+		Print.print_on(face,route.title if route.title!="" else w("write.untitled"),Rect2(32,86,229,170),25,Print.STOCK)
+		Print.icon(face,"leaf",Rect2(128,258,37,37),GOLD)
+		Print.print_on(face,route.author,Rect2(33,304,227,56),17,Print.STOCK)
+		for y in [92,283]:
+			if step==3:
+				Print.card(face,Rect2(6,y,5,32),Color("d6c7ae"),2,1)
+			else:
+				for y0 in [y,y+32]:Print.card(face,Rect2(6,y0,5,5),GOLD,3)
+
+func save_edition()->void:
+	var work:Dictionary=lib.data.works[route.key].duplicate(true)
+	work.versions.append({"title":work.title,"author":work.author,"pages":work.pages.duplicate(),"date":Time.get_date_string_from_system()})
+	work.draft=false
+	if ok(lib.store("works",route.key,work),"letter_fold"):
+		request_close()
+		notice(L("小册子做好了。","Your booklet is ready."))
+
+func formats()->void:
+	head(w("export.title"),w("export.format"))
+	label(w("export.rights")+"\n\n"+w("export.txt_loss"),Rect2(263,246,442,276),22)
+	for j in 4:
+		var fmt:String=["txt","md","html","docx"][j]
+		row("Export"+fmt,fmt.to_upper(),236+78*j,write_export.bind(fmt),true)
+
+func write_export(fmt:String)->void:
+	var title:String=route.title if route.title!="" else w("write.untitled")
+	result_path(Export.generate(title,route.author,route.pages,fmt))
+
+func result_path(path:String)->void:
+	if path=="":notice(w("export.failed"),true)
+	else:notice(w("export.done").format({"path":path}),true)
+
