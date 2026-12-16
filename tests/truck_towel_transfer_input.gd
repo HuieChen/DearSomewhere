@@ -222,7 +222,8 @@ func tap_one() -> void:
 	var at:=position_of_bite()
 	var before:int=food.get_meta("thermal").contact_face
 	pointer(at,"move")
-	await process_frame
+	await create_timer(.18).timeout
+	check(lens._poised==food.get_instance_id() and lens._under.is_finite() and position_of_bite().y<at.y and not food.turning,"lip slips underneath without moving or flipping a bite")
 	await snap("tap-aim")
 	pointer(at,"down")
 	pointer(at,"up")

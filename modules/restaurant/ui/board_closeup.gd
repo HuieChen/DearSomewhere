@@ -356,17 +356,25 @@ func _knife_pose(parked := false) -> Transform2D:
 	pose.origin -= pose.basis_xform(_anchor)
 	return pose
 
+# A tap crosses the previous cut. A deliberate turn, held chop or handle
+# drag keeps the player's edge. The preview uses this same world-space axis.
+func _press_axis(body:RigidBody2D, continuous := false) -> Vector2:
+	if not _picked_up and not _locked_axis and not continuous and body.get_meta("cut",false):
+		var cross:Vector2 = body.get_meta("cut_axis",Vector2.ZERO)
+		if not cross.is_zero_approx(): return cross.rotated(body.rotation).normalized()
+	return (EDGE_TIP-EDGE_HEEL).rotated(_travel_angle).normalized()
+
 func _paint_knife() -> void:
 	if not knife: return
 	var pose := _knife_pose()
 	# Show only the segment that is actually resting over a cuttable
 	# ingredient. Turning the knife rotates this preview before pressing.
 	if _armed and not _stroke and not _grip_mode and _bounce<=0 and _anchor==EDGE_CENTRE:
-		var edge := (EDGE_TIP-EDGE_HEEL).rotated(_angle).normalized()
 		for part in faces.values():
 			if not part.has("outline") or not Geometry2D.is_point_in_polygon(_blade,part.outline): continue
-			if not game.world._board_cut_candidate(part.body) or not _art_hit(part,_blade): continue
-			var stroke := PackedVector2Array([_blade-edge*175,_blade+edge*175])
+			if not game.prep.available(part.body) or not game.world._board_cut_candidate(part.body) or not _art_hit(part,_blade): continue
+			var edge := _press_axis(part.body)*BOARD_AREA.size.length()
+			var stroke := PackedVector2Array([_blade-edge,_blade+edge])
 			for line in Geometry2D.intersect_polyline_with_polygon(stroke,part.outline):
 				if line.size()<2: continue
 				_hand.draw_polyline(line,Color("653624bc"),6.0,true)
@@ -382,19 +390,13 @@ func _press_cut(p: Vector2, continuous := false) -> void:
 	# A single fast drag can arrive as just down on the handle and up on the fruit.
 	# A tap and a handle drop must both land on visible food.
 	if not _armed or not BOARD_AREA.has_point(p): return
-	var axis := (EDGE_TIP-EDGE_HEEL).rotated(_travel_angle).normalized()
 	for record in faces.values():
 		var body: RigidBody2D = record.body
 		if not game.prep.available(body) or not game.world._board_cut_candidate(body): continue
 		if not Geometry2D.is_point_in_polygon(p,record.outline): continue
 		if not _art_hit(record,p): continue
 		if continuous and not _held_batch.is_empty() and str(body.get_meta("batch_uid",""))!=_held_batch: continue
-		# A tap has no stroke direction. Cross the preceding cut so a second
-		# press separates the pieces instead of sliding one under its neighbour.
-		if not _picked_up and not _locked_axis and not continuous and body.get_meta("cut",false):
-			var cross: Vector2 = body.get_meta("cut_axis",Vector2.ZERO)
-			if not cross.is_zero_approx():
-				axis = cross.rotated(body.rotation).normalized()
+		var axis := _press_axis(body,continuous)
 		# The press selects a point, not necessarily the middle of the cut.
 		# Find both edges on this body only, then centre the knife on their span.
 		var reach := axis * BOARD_AREA.size.length()

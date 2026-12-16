@@ -64,6 +64,8 @@ var _hover_carry := false
 var _keep_grip := false
 var _tap_start := Vector2.INF
 var _tap_id := 0
+var _poised := 0
+var _under := Vector2.INF
 var _tap_time := 0.0
 var _picked_at := Vector2.INF
 var _last_support := Vector2.INF
@@ -243,6 +245,8 @@ func _finish_point() -> Vector2:
 
 func stop_gesture(released := false) -> void:
 	_tap_id = 0
+	_poised = 0
+	_under = Vector2.INF
 	_released_at = Vector2.INF
 	_pan_press = Vector2.INF
 	_set_hover(false)
@@ -461,6 +465,7 @@ func _process(dt: float) -> void:
 		if liquid:
 			record.slide = clampf(record.slide,-RIM,RIM)
 			record.depth = clampf(record.depth,-RIM,RIM)
+		face.skew = 0.0
 		face.rotation = body.rotation-w.pan.angle
 		# A landed drip has a foreshortened side view on the counter.
 		face.scale = (Vector2.ONE if liquid else source.scale)*MAGNIFICATION
@@ -517,6 +522,7 @@ func _process(dt: float) -> void:
 			_last_flip.erase(id)
 	for record:Dictionary in pieces.values():
 		if not record.body.has_meta("liquid_state"): _contact_heat(record,dt)
+	_preview_contact(dt)
 	if _top.get_index()!=get_child_count()-1: move_child(_top,-1)
 	var cold_pan: bool = not game.session.heating and w.reactions.pan_c < 80.0
 	var offer_oil: bool = pieces.is_empty() and _wet<=0.0 and cold_pan and game.session.current_customer.get("brief_kind","") not in ["fresh","sweet"]
@@ -718,6 +724,35 @@ func cancel_turner() -> bool:
 	if not _keep_grip and not _last.is_finite() and not _pan_press.is_finite(): return false
 	stop_gesture()
 	return true
+
+# The resting polygon remains the target. The edge rises over the blade
+# without moving the body, counting a stir or switching the heated face.
+func _preview_contact(dt:float) -> void:
+	_poised = 0
+	_under = Vector2.INF
+	if _hover_carry and _lifting and _grip_cursor.distance_to(CENTER)<RIM:
+		_poised = _solid_under(_grip_cursor)
+	for key in pieces:
+		var part:Dictionary = pieces[key]
+		var previous := float(part.get("edge_lift",0.0))
+		if not previous and key!=_poised: continue
+		var art:Node2D = part.art
+		if part.body.turning:
+			part.edge_lift = 0.0
+			continue
+		var rise := move_toward(previous,1.0 if key==_poised else 0.0,dt*8.5)
+		part.edge_lift = rise
+		var foot:Rect2 = part.bounds
+		var lift := minf(6.0,foot.size.y*.105)*smoothstep(0.0,1.0,rise)
+		if key==_poised:
+			part.edge_sign = clampf((_grip_cursor.x-art.position.x)/maxf(16,foot.size.x*.42),-1,1)
+			_under = _head_point(_grip_cursor).lerp(_tap_support(_grip_cursor,part),rise*.55)
+		var tilt := -lift*float(part.get("edge_sign",0.0))/maxf(28,foot.size.x)
+		var pose := art.transform
+		pose.origin.y -= lift*.69
+		pose.x.y += tilt*pose.x.x
+		pose.y.y += tilt*pose.y.x
+		art.transform = pose
 
 func _solid_under(p:Vector2) -> int:
 	if game.world.pan.water_ml>=80 or _lift_time>0: return 0
@@ -1254,17 +1289,6 @@ func _paint_surface() -> void:
 				var phase := fposmod(_time*2.4+i*.37,1.0)
 				var at := shape[(i*7+int(_time*2.4+i*.37))%shape.size()]
 				_top.draw_arc(at,1.3+phase*4,0.4,5.6,10,Color(1,.88,.53,.68*(1-phase)),1.8,true)
-	# Preview the wrist motion on the bite itself. No permanent target,
-	# prompt or prescription about which ingredient to cook next.
-	if _hover_carry and _grip_cursor.distance_to(CENTER)<RIM and _solid_under(_grip_cursor):
-		var tip := _grip_cursor + Vector2(0,-19-sin(_time*4.8)*2.5)
-		var path := PackedVector2Array()
-		for step in 17:
-			path.append(tip+Vector2.from_angle(lerpf(PI,TAU,step/16.0))*Vector2(23,18))
-		var arrow := PackedVector2Array([path[-1]+Vector2(-8,-7),path[-1],path[-1]+Vector2(6,-10)])
-		for line in [path,arrow]:
-			_top.draw_polyline(line,Color("66351ee3"),7,true)
-			_top.draw_polyline(line,Color("fff0c7"),3,true)
 	_paint_turner(_top,false)
 	if _last.is_finite() and not _lifting:
 		_unpainted = PackedVector2Array([_last])
@@ -1273,7 +1297,7 @@ func _paint_blade_under_food() -> void:
 	if _turner_on_pan(): _paint_turner(_blade_below_food,true)
 
 func _turner_on_pan() -> bool:
-	return (_last.is_finite() and not _lifting) or _finish_time>0.0 or _dwell>0.0
+	return _under.is_finite() or (_last.is_finite() and not _lifting) or _finish_time>0.0 or _dwell>0.0
 
 # A whole ingredient may cover the blade and part of the neck. Keep
 # those first centimetres under it until the painted handle emerges.
@@ -1303,7 +1327,7 @@ func _paint_turner(layer: Node2D, below_food: bool) -> void:
 	# Resolve it once per redraw, independently of which layer draws first.
 	if _turner_on_pan():
 		if _draw_hand == null:
-			_draw_hand = _working_pose(_held_contact() if _last.is_finite() else _finish_point())
+			_draw_hand = _working_pose(_under if _under.is_finite() else (_held_contact() if _last.is_finite() else _finish_point()))
 			_painted_head = _draw_hand.origin
 			_draw_seam = _shaft_start(_draw_hand)
 		if below_food: _draw_hand.paint_shadow(layer,_tool,48.0*_lift_amount())

@@ -66,12 +66,31 @@ func visit(day:int,place:String,minute:int) -> void:
 	turner_pointer(view,aim,"hover")
 	await process_frame
 	var previous:float = board._angle
-	key(KEY_R)
-	await process_frame
-	verify(absf(cos(board._angle-previous))<.05,"rotate ninety degrees")
+	var largest_angle := largest.rotation
+	var expected:Vector2 = largest.get_meta("cut_axis")
+	var preview:Vector2 = board._press_axis(largest)
+	verify(absf(preview.dot(expected.rotated(largest.rotation)))>.999,"tap preview crosses previous slice")
+	if day!=2:
+		if day==4:
+			var wheel := InputEventMouseButton.new()
+			wheel.button_index = MOUSE_BUTTON_WHEEL_UP
+			wheel.pressed = true
+			wheel.position = view.container.get_global_transform_with_canvas()*view.viewport.get_final_transform()*aim
+			wheel.global_position = wheel.position
+			root.push_input(wheel,true)
+		else: key(KEY_R)
+		await process_frame
+		verify(absf(cos(board._angle-previous))<.05,"rotate ninety degrees")
+		preview = board._press_axis(largest)
+		var turned:Vector2 = (board.EDGE_TIP-board.EDGE_HEEL).rotated(board._angle).normalized()
+		verify(absf(preview.dot(turned))>.999,"explicit turn overrides automatic direction")
 	await click_at(aim,view)
 	await create_timer(.42).timeout
-	verify(board.faces.values().any(func(f):return f.body.get_meta("cut_style","")=="dice"),"crosscut makes dice")
+	var diced:Array = board.faces.values().filter(func(f):return f.body.get_meta("cut_style","")=="dice")
+	verify(diced.size()==2,"crosscut makes two dice")
+	for face in diced:
+		var normal:Vector2 = face.body.get_meta("cut_axis")
+		verify(absf(preview.dot(normal.rotated(largest_angle)))<.001,"actual split follows the preview")
 	await snap("dice")
 	key(KEY_SPACE)
 	await process_frame
