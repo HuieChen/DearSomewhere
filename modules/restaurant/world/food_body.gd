@@ -24,6 +24,11 @@ var _contacts: Array[RID] = []
 var _base_art_scale := Vector2.ZERO
 var _response_elapsed := 0.0
 var turning := false
+# The pan view has a second axis of rotation perpendicular to its surface.
+# Keep it separate from the side collider, especially for stacked slices.
+var pan_yaw := 0.0
+var _takeoff_yaw := 0.0
+var _twist := 0.0
 var _flight := 0.0
 var _flight_time := 0.0
 var _turned := false
@@ -80,6 +85,8 @@ func turn_over(world, speed: float, separate_lane := false) -> void:
 	var cross_speed := clampf((world.pan.point(Vector2(810,580)).x-position.x)*.35,-32,32)
 	var launch := Vector2(cross_speed,-rise)
 	turning = true
+	_takeoff_yaw = pan_yaw
+	_twist = signf(cross_speed+.001)*clampf(.38-mass*.65,.16,.36)
 	_turned = false
 	_flight = 0.0
 	_launch_pose = transform
@@ -102,6 +109,10 @@ func _roll(world, dt: float) -> float:
 	if world._held == self or get_meta("plated",false) or get_meta("on_board",false):
 		turning = false
 		return 1.0
+	# A blocked lift never rotates the food. The wrist turns through
+	# the arc and the slice keeps that angle where it lands.
+	if _apex>=5.0:
+		pan_yaw = _takeoff_yaw + _twist*smoothstep(.08,.94,progress)
 	if not _turned and progress >= .5:
 		if _apex < 5.0:
 			# A stack or a lid can block the actual toss.

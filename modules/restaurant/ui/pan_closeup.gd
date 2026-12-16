@@ -170,7 +170,10 @@ func _ready() -> void:
 	knob.heat_selected.connect(game._change_heat)
 	knob.gui_input.connect(func(event:InputEvent):
 		if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
-			cancel_turner()
+			# The free hand can turn the dial. Do not put a held spatula
+			# back on the towel, or finish the knob's drag on the same press.
+			_under = Vector2.INF
+			_poised = 0
 			if is_instance_valid(game.service): game.service._close_rack())
 	add_child(knob)
 	heat_name = game.truck_room.object_caption(self,"",HEAT_LABEL,28)
@@ -481,6 +484,9 @@ func _process(dt: float) -> void:
 			record.depth = clampf(record.depth,-RIM,RIM)
 		face.skew = 0.0
 		face.rotation = body.rotation-w.pan.angle
+		if not liquid:
+			# Carry the twist into the silhouette, hit polygon and shadow together.
+			face.rotation += body.pan_yaw
 		# A landed drip has a foreshortened side view on the counter.
 		face.scale = (Vector2.ONE if liquid else source.scale)*MAGNIFICATION
 		var at := Vector2(pos.x*Pan.ART_SCALE.x*MAGNIFICATION,(pos.y+8.0)*1.6)
@@ -500,7 +506,11 @@ func _process(dt: float) -> void:
 			if liquid:
 				var slot := int(body.get_meta("surface_slot",0))
 				record.lane = sin(slot*2.4)*19.0
-			else: record.lane = _free_depth(at,hull)
+			else:
+				# Reserve space on the cooking surface, not at the height
+				# where this piece first enters the shot from the board.
+				var landing := Vector2(at.x,0) if falling else at
+				record.lane = _free_depth(landing,hull)
 		at += Vector2(record.slide,record.depth+record.lane)
 		if falling:
 			at.y -= clampf((546-w.pan.local_point(body.position).y)*3.0,0,125)
@@ -577,9 +587,9 @@ func _free_depth(at: Vector2, hull: PackedVector2Array) -> float:
 	# move this slice. Prefer a partial overlap to crossing the actual rim.
 	var best := 0.0
 	var fewest := pieces.size()+1
-	for lane in [0.0, -64.0, 64.0, -128.0, 128.0, -192.0, 192.0, -256.0, 256.0]:
+	for lane in [0.0, 64.0, -64.0, 128.0, -128.0, 192.0, -192.0, 256.0, -256.0]:
 		var target := _inside_rim(at+Vector2(0,lane),hull)
-		var shape := Transform2D(0,CENTER+target) * hull
+		var shape := Transform2D(0,CENTER+_float_pan+target) * hull
 		var hits := 0
 		for other in pieces.values():
 			if not other.has("surface") or not is_instance_valid(other.body) or other.body.has_meta("liquid_state"): continue
@@ -761,7 +771,7 @@ func cancel_turner() -> bool:
 func _preview_contact(dt:float) -> void:
 	_poised = 0
 	_under = Vector2.INF
-	if _hover_carry and _lifting and _grip_cursor.distance_to(CENTER)<RIM:
+	if _hover_carry and _lifting and not knob.turning and get_viewport().gui_get_hovered_control()!=knob and _grip_cursor.distance_to(CENTER)<RIM:
 		_poised = _solid_under(_grip_cursor)
 	for key in pieces:
 		var part:Dictionary = pieces[key]
@@ -1225,7 +1235,11 @@ func _sweep(a: Vector2,b: Vector2) -> void:
 			if toward*pos.x>0.0: toward *= 1.0-smoothstep(45.0,86.0,absf(pos.x))
 			var lateral: float = body.linear_velocity.x-w.pan.rigid.linear_velocity.x
 			var room := maxf(0.0,52.0-maxf(0.0,lateral*signf(toward)))
-			body.apply_central_impulse(Vector2(clampf(toward*.8,-room,room),0)*body.mass)
+			# A slice far behind us in the overhead view can still rest on
+			# this body in the side solver. The planar push above is enough
+			# in that case. Sliding its support out would roll it away too.
+			if not solid or (not is_zero_approx(toward) and not _separate_lane(record)):
+				body.apply_central_impulse(Vector2(clampf(toward*.8,-room,room),0)*body.mass)
 		if not contact and moved>0.0:
 			var pressure := smoothstep(0.0,42.0,moved)
 			w.audio.play_effect(w.audio.food_stir_profile(body),lerpf(.46,.65,pressure))
