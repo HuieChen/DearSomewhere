@@ -602,7 +602,9 @@ func book_caption()->String:
     return host._tr("本子 · %02d","Book · %02d") % (int(mark.page)+1)
 
 func excerpt_line(mark:Dictionary)->String:
-    return host._tr("外婆 · %02d「%s」","Grandma · %02d “%s”") % [int(mark.page)+1,mark.text]
+    # The compact Chinese attribution belongs to the quotation. Ordinary
+    # spaces leave it alone on line one in the fallback line breaker.
+    return host._tr("外婆·%02d「%s」","Grandma · %02d “%s”") % [int(mark.page)+1,mark.text]
 
 func current_hunch(id:String="")->String:
     if id.is_empty():id=journey.current_id()
@@ -737,7 +739,7 @@ func _refresh_task_caption()->void:
     if active() and host.view=="world":
         var step:Dictionary=journey.current_step()
         var place:=str(step.get("place",""))
-        if journey.token() in ["music_found:0","food_application:2","mayor:3"] or (place in host.SHOP_INTERIORS and not has_mail_to_present()):
+        if journey.token() in ["music_found:0","food_application:2","mayor:1","mayor:2","mayor:3"] or (place in host.SHOP_INTERIORS and not has_mail_to_present()):
             _slip_stop=place
             _slip_near=at(place)
 
@@ -950,11 +952,19 @@ func _mount_maya_letter()->void:
     address.mouse_filter=Control.MOUSE_FILTER_IGNORE
     address.add_theme_font_override("font",preload("res://assets/fonts/Caveat.ttf"))
 
+# Two later visits also begin with Mossner. The room can have been
+# rebuilt since the morning, so the speaker is derived from the live step.
+func counter_conversation_pending()->bool:
+    if not _morning_seen():return true
+    var current:Dictionary=journey.current_step()
+    return current.get("place")=="post_office" and current.get("kind")=="talk" and current.get("speaker")=="Mossner"
+
 func _morning_prompt(index:int)->void:
     var speaking:bool=is_instance_valid(host.modal) and host.modal.is_inside_tree() and host.modal.has_meta("morning_closeup")
+    var available:=index==0 and not speaking and counter_conversation_pending()
     for item_name:String in ["OpeningMossnerBubble","TalkToOpeningMossner"]:
         var cue:=host.stage.find_child(item_name,true,false) as Control
-        if cue!=null:cue.visible=index==0 and not speaking and not _morning_seen()
+        if cue!=null:cue.visible=available
 
 # The panorama changes without a new scene or a completed step.
 # Host has already switched the active counter, desk and exit.
@@ -1640,6 +1650,9 @@ func _present_letter(current:Dictionary,other_person:String="")->void:
         if not journey.remember(journey.current_id(),"asked",person):
             put_back.call()
             host._show_save_problem(localized_error(journey.last_error));return
+        # Keep the search intact until the actual handoff. If the player
+        # closes the conversation, the same letter is still in the bag.
+        if presented_token=="mayor:1" and other_person.is_empty():_refresh_task_caption()
         # Hand-to-hand paper, never a signature or a verdict on this guess.
         host.sound.play("letter_slide",-3.0)
         if not other_person.is_empty():
@@ -2046,7 +2059,7 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
             dialogue.track_scene_actors(host.walker,supplied_actor)
         else:
             host._track_conversation_actors(dialogue, str(ACTORS.find_key(str(current.speaker))))
-    if counter:
+    if counter or (host.view=="post_office_room" and current.speaker=="Mossner"):
         # The counter portrait takes over from the small figure just like a
         # street conversation. The prompt and the body target are siblings.
         var small:=host.stage.find_child("OpeningMossner",true,false) as TextureRect
@@ -2099,12 +2112,12 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
     words.position.y=footer_y-words.size.y-2.0
     var cursor:Dictionary={"language":dialogue.locale,"group":0,"part":0,"asked":false}
     var ask:Button
+    var question_rect:=Rect2(387,footer_y,337,43) if first_handoff else Rect2(365,footer_y,350,43)
     if not extra.is_empty():
         # The existing advance arrow always continues the delivery. Asking is
         # an optional line of conversation and never acknowledges the letter.
         # Even the first handoff wraps at small sizes. It needs the same
         # writing area as the other mornings, with the question underneath.
-        var question_rect:=Rect2(387,footer_y,337,43) if first_handoff else Rect2(365,footer_y,350,43)
         ask=UI.tool_action(dialogue,"",question_rect,func():
             var button:Button=dialogue.get_node("AskResident")
             if dialogue._locked or dialogue._closing or button.disabled:return
@@ -2127,6 +2140,14 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
     var update_question:=func(index:int):
         if not is_instance_valid(ask) or ask.disabled:return
         ask.text=question[int(dialogue.locale=="en")]
+        # Recompute from the original tab on language changes. Long questions
+        # can use the left margin without moving into the continue arrow.
+        var font:=ask.get_theme_font("font")
+        var padding:=ask.get_theme_stylebox("normal").get_minimum_size().x+4.0
+        var ink:=font.get_string_size(ask.text,HORIZONTAL_ALIGNMENT_LEFT,-1,21).x
+        ask.size.x=maxf(question_rect.size.x,ceilf(ink+padding))
+        ask.position.x=question_rect.end.x-ask.size.x
+        ask.pivot_offset=ask.size*.5
         UI.fit_action(ask,26,21)
         ask.visible=index==pages[dialogue.locale].size()-1
     var previous_button:=Dialogue.paper_button(dialogue,"",Rect2(966,footer_y,114,43))
@@ -2620,6 +2641,17 @@ func _resume_inspection(token:String,work:Dictionary,brief:bool)->String:
     var page:=int(work.get("page",0))
     var first:=0 in seen or 0.0 in seen
     var second:=1 in seen or 1.0 in seen
+    if token in ["theo:1","radio:1"]:
+        # A saved row is a selection, even when wrong. Never substitute the
+        # correct number, or print arbitrary text from an older save.
+        var selected:=str(work.get("receipt",""))
+        var book:=preload("res://scripts/campaign/claim_book.gd")
+        for row:Array in book.CELLS[token.get_slice(":",0)]:
+            if selected!=row[0][0]:continue
+            if brief:return host._tr("核对所选件号 %s","You marked %s") % selected
+            if token=="theo:1":
+                return host._tr("你标了 %s。和信封上的件号对得上吗？","You marked %s. Does it match the number on the envelope?") % selected
+            return host._tr("你标了 %s。和包裹上的运单号对得上吗？","You marked %s. Does it match the parcel label?") % selected
     if token=="theo:1":
         return host._tr("查签收单","Check the log") if brief else host._tr("查签收单，按件号取出姑妈的信。","Check the receipt log and collect the letter from Theo’s aunt.")
     if token=="radio:1":
@@ -2681,10 +2713,11 @@ func _counter_direction()->String:
     if host.view!="post_office_room" or host.post_office_room_index!=1:return ""
     var token:String=journey.token()
     if token in ["maya_truth:letter","somewhere:0"] or token.is_empty():return ""
-    if not _morning_seen():return host._tr("到左边柜台找 Mossner","See Mossner at the left counter")
+    if counter_conversation_pending():return host._tr("去左边柜台找 Mossner","Meet Mossner at the left counter")
     if token=="music_home:0" or host.modal is Paper:return ""
     if _awaiting_pickup():return host._tr("到左边柜台取信","Collect mail at the left counter")
     var step:Dictionary=journey.current_step()
+    if token=="war_letter:1":return host._tr("回左边柜台看艾琳的信","Irene’s letter at the left counter")
     if step.get("place","")=="post_office" and step.get("kind","")=="inspect":
         return host._tr("回左边的分信柜台","Return to the left counter")
     return ""
@@ -2719,7 +2752,12 @@ func _short_task(full:String)->String:
         var letter:Dictionary=journey.work("war_letter").get("answer",{})
         if not letter.get("extracted",false) and not letter.get("flap_open",false):
             return host._tr("拆开艾琳的信","Open Irene’s letter")
+    if token=="mayor:1" and at("community_center") and journey.work("mayor").get("asked","")=="cici":
+        return host._tr("给 cici 看公函","Show cici the letter")
+    if token=="mayor:2" and at("community_center"):
+        return host._tr("看值班台上的照片","Check the desk photo")
     if token=="music_home:0":return host._tr("去观景台","Visit the lookout")
+    if at("post_office") and counter_conversation_pending():return host._tr("和 Mossner 聊聊","Talk to Mossner")
     if _awaiting_pickup() and not at("post_office"):return host._tr("回邮局取信","Collect mail at the post office")
     if token=="somewhere:0":
         if at("post_office") and host.post_office_room_index==1:return host._tr("窗下的分信格","Tray by the window")
@@ -2819,6 +2857,8 @@ func _task_summary()->String:
         if host.view=="post_office_room" and host.post_office_room_index==0:
             return host._tr("找 Mossner 取今天的信。","Ask Mossner for today’s mail.")
         return host._tr("回邮局柜台，找 Mossner 接信。","Meet Mossner at the post office counter.")
+    if at("post_office") and counter_conversation_pending():
+        return host._tr("和柜台后的 Mossner 聊聊。","Talk to Mossner at the counter.")
     if journey.token()=="music_home:0":return map_letter_note()
     if _awaiting_pickup():
         if not at("post_office"):return map_letter_note()
@@ -2839,6 +2879,8 @@ func _task_summary()->String:
         if at("post_office") and host.post_office_room_index==1:return host._tr("从书桌旁上楼。","Go upstairs by the writing desk.")
         if at(place):return host._tr("拆开书桌右边那封「给将来的我」。","Open “For my future self” on the right of the desk.")
         return host._tr("从邮局右边的工作间上楼。","Go upstairs from the room on the right at the post office.")
+    if journey.token()=="mayor:1" and at(place) and journey.work(id).get("asked","")=="cici":
+        return host._tr("再把公函递给 cici。","Show cici the letter again.")
     if has_mail_to_present():
         var heard:Array=_heard_referrals(journey.token(),journey.work(id))
         if not heard.is_empty() or journey.work(id).get("read_shop_note",false):
@@ -2854,7 +2896,7 @@ func _task_summary()->String:
                 "maya_fracture:0","maya_truth:2":return _interaction_label(current)
                 "xanni:1":return host._tr("看看柜台上的照片。","Look at the photo on the counter.")
                 "tarot_damage:0":return host._tr("和夏透明一起检查包裹。","Check the parcel with Xia Touming.")
-                "mayor:2":return host._tr("看看值班台上的照片。","Check the photo at the duty desk.")
+        if journey.token()=="mayor:2":return host._tr("看看值班台上的照片。","Check the photo at the duty desk.")
         if journey.token()=="mayor:3":return host._tr("在窗口买根骨头。","Buy a bone at the window.")
         if journey.token()=="radio:2":return host._tr("核对包裹件号。","Match the parcel number.")
         if journey.token()=="portfolio:1":return host._tr("装好晓六的求职材料。","Pack Saturday’s application.")
