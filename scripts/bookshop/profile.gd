@@ -34,7 +34,8 @@ static func uid()->String:
 
 static func readable(id:String)->bool:
 	var row:Dictionary=BOOKS.get(id,{})
-	return id.begins_with("S") and row.has("body") and not row.body.is_empty() and row.body.sha256_text()==row.sha256
+	if not id.begins_with("S"):return not row.is_empty() and preload("res://scripts/bookshop/editions.gd").available(id)
+	return row.has("body") and not row.body.is_empty() and row.body.sha256_text()==row.sha256
 
 func _signature()->String:
 	return FileAccess.get_sha256(path) if FileAccess.file_exists(path) else ""

@@ -16,7 +16,7 @@ def capture(source: Path) -> list[dict]:
     return pages
 
 
-def assemble(source: Path, dest: Path, revisit: Path | None = None) -> None:
+def assemble(source: Path, dest: Path, revisit: Path | None = None, covers: Path | None = None, reframed: Path | None = None) -> None:
     pages = capture(source)
     folders = {p["id"]: source for p in pages}
     if revisit:
@@ -24,6 +24,23 @@ def assemble(source: Path, dest: Path, revisit: Path | None = None) -> None:
         at = next(i for i, page in enumerate(pages) if page["id"] == "notes") + 1
         pages[at:at] = extra
         folders.update({p["id"]: revisit for p in extra})
+    if covers:
+        extra = capture(covers)
+        if len(extra) != 182 or any(not p["id"].startswith("jacket-") for p in extra):
+            raise ValueError("Missing cover plates")
+        if reframed:
+            changes = {p["id"]: p for p in capture(reframed)}
+            if not set(changes).issubset({p["id"] for p in extra}):
+                raise ValueError("Unknown replacement cover")
+            extra = [changes.get(p["id"], p) for p in extra]
+        museum = Path(__file__).resolve().parents[1] / "assets/bookshop/plates/credits.json"
+        credits = json.loads(museum.read_text(encoding="utf-8"))
+        for page in extra:
+            page["collection"] = credits[page["id"].removeprefix("jacket-")]["object"]
+        pages.extend(extra)
+        folders.update({p["id"]: covers for p in extra})
+        if reframed:
+            folders.update({key: reframed for key in changes})
     ids = [page["id"] for page in pages]
     if len(set(ids)) != len(ids) or not {"blind", "second", "returning"} <= set(ids):
         raise ValueError("Incomplete capture or duplicate page ID")
@@ -61,5 +78,7 @@ if __name__ == "__main__":
     parser.add_argument("source", type=Path)
     parser.add_argument("dest", type=Path)
     parser.add_argument("--revisit", type=Path, help="Optional separate capture of the saved notes")
+    parser.add_argument("--covers", type=Path, help="Separate in-engine capture of every volume")
+    parser.add_argument("--reframed", type=Path, help="Recapture of paintings with adjusted crop")
     args = parser.parse_args()
-    assemble(args.source, args.dest, args.revisit)
+    assemble(args.source, args.dest, args.revisit, args.covers, args.reframed)

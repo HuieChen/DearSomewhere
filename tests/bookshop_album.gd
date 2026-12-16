@@ -31,13 +31,28 @@ func run()->void:
     host.core.state.minute=610
     host._shop_room("bookstore")
     await settle(.75)
+    if debug_stage in ["plates","reframe"]:
+        await tap("BookshopCounter")
+        for id:String in host.modal.BOOKS:
+            if debug_stage=="reframe" and id not in ["005","010","035","057","073","077","079","091","092","096","R11","R22","R54","R66","S07","S09","S10"]:continue
+            chapter="封面 · "+("小镇印本" if id.begins_with("S") else ("想读清单" if id.begins_with("R") else "书架选藏"))
+            var info:Dictionary=preload("res://scripts/bookshop/plates.gd").info(id)
+            var book:Dictionary=host.modal.BOOKS[id]
+            host.modal.inspect(id)
+            var access:String=host.modal.language_line(id) if host.modal.Library.readable(id) else "已售罄"
+            verify(info.license=="CC0" and preload("res://scripts/bookshop/plates.gd").load_plate(id)!=null,"licensed art "+id)
+            verify((node("ReadTab")!=null)==host.modal.Library.readable(id),"stock "+id)
+            await snap("jacket-"+id,book.title,book.author+"   ·   "+access+"。封面选自克利夫兰艺术博物馆的《"+info.artwork+"》（CC0）。")
+            host.modal.request_close()
+            await process_frame
+        await leave_desk()
     if debug_stage=="revisit":
         chapter="借书与收藏"
         await tap("BookshopCounter")
         await tap("My1")
         await revisit_notes()
         await leave_desk()
-    for part:String in ["arrival","shelves","date","reading","crafting","pocket","writer","post"]:
+    for part:String in ["arrival","discover","shelves","date","reading","crafting","pocket","writer","post"]:
         if debug_stage!="" and debug_stage!=part:continue
         await call(part)
         await leave_desk()
@@ -108,17 +123,21 @@ func stroke(start:Vector2,stop:Vector2)->void:
 
 func arrival()->void:
     chapter="进店"
-    await snap("room","书店开门了","图中标出了书店的入口。中间是店员选书，左下方的柜台可以办借阅、做书签和写书。",[[90,384,"左架"],[1080,344,"后架"],[1520,395,"右架"],[854,374,"中间书架"],[1272,512,"梯子"],[188,617,"柜台"],[661,687,"黑猫"],[584,360,"店主"]])
+    await snap("room","书店开门了","柜台上立着一张导览。可以翻开看看，也可以直接去两边挑书。",[[90,384,"左架"],[1080,344,"后架"],[1520,395,"右架"],[854,374,"中间书架"],[1272,512,"梯子"],[188,617,"柜台"],[661,687,"黑猫"],[584,360,"店主"]])
     var cat=node("BookshopCat")
     var targets:={"head":[68,60,"头"],"rump":[99,213,"后腿"],"tail":[169,158,"尾巴"],"belly":[50,178,"腹部"]}
     var locations:=[]
     for area:String in targets:
         var spot:Array=targets[area]
         var point:Vector2=cat.position+Vector2(spot[0],spot[1])/1.6
+        verify(cat.region(point-cat.position)==area,"contact "+area)
         await click_at(point)
-        verify(cat.last==area,"cat "+area)
+        for tick in 12:
+            if cat.pending!=area:break
+            await process_frame
+        verify(cat.last==area,"cat "+area+" last "+cat.last+" pending "+cat.pending)
         locations.append([point.x,point.y,spot[2]])
-    await snap("pet","柜台前的黑猫","摸头会听见呼噜声，碰后腿会喵一声。碰尾巴或肚子时，它会低声抗议。四处触点合在这一张图里。",locations)
+    await snap("pet","柜台前的黑猫","摸头会听见呼噜声，碰后腿会喵一声。碰尾巴或肚子时，它会低声抗议。想看具体位置，可以在图册中点「显示标记」。",locations)
     await tap("BookshopCounter")
     await snap("counter","柜台上的索引册","左页找书、写作和收发件，右页收着借过的书、笔记和自己的作品。")
     await tap("CatVolume")
@@ -127,7 +146,7 @@ func arrival()->void:
     await tap("ShopConversation")
     await settle(2.4)
     if is_instance_valid(host.modal):
-        await snap("talk","和店主聊一会儿","点柜台后的人物或对话气泡。这一页保留游戏里的原对话。")
+        await snap("talk","和店主聊一会儿","点柜台后的人物或对话气泡。店主说起书架和街坊们包好的书。")
         for i in 10:
             if not node("AdvanceDialogue"):break
             await tap("AdvanceDialogue")
@@ -135,6 +154,55 @@ func arrival()->void:
         await key(KEY_ESCAPE)
         if is_instance_valid(host.modal):host._close()
     await settle(.45)
+
+func discover()->void:
+    chapter="柜台上的导览"
+    await tap("ShopGuide")
+    for i in 8:
+        if i>0:await tap("GuideTopic"+str(i))
+        var item:Array=preload("res://scripts/bookshop/guide.gd").TOPICS[i]
+        await snap("guide-"+str(i),item[0],item[2])
+    await tap("GuideTopic3")
+    await tap("Visitread0")
+    chapter="读完一本书"
+    if is_instance_valid(host.modal.alert):await settle(2.8)
+    await snap("nahan","《呐喊》自序","从导览进去便能读到自序，不用先办借书证。")
+    await tap("Next")
+    await snap("lu-next","翻过一张书页","两页的文字接着上一张往下排，页角的卷痕留在字外面。")
+    await tap("ReadTools")
+    await put("FindText","孔乙己")
+    await tap("Find")
+    await snap("lu-find","找到《孔乙己》","在整本书里查找，翻到这几个字出现的地方。")
+    await tap("ReadTools")
+    await put("PageNumber",str(host.modal.history.back().pages.size()))
+    await tap("GoPage")
+    await snap("lu-end","《社戏》的结尾","读到全书最后一页，右下角就没有下一页了。")
+    await tap("ReadTools")
+    await tap("OpenSections")
+    await snap("lu-contents","《呐喊》的目录","从自序到《社戏》，可以直接翻到想读的那一篇。")
+    await tap("Later")
+    await tap("Section9")
+    verify(host.modal.route.p>0,"jump to Ah Q")
+    await snap("ah-q","翻到《阿Q正传》","章节按正文里的位置定位，换了字号也能找到。")
+    await tap("ReadTools")
+    await tap("OpenSections")
+    await tap("BookStart")
+    await leave_desk()
+    await tap("BookshopCounter")
+    await tap("Desk0")
+    await tap("Groupavailable")
+    await snap("available","现在就能读","从这里找能整本读下去的书，书名下方标有语言。")
+    for id in ["007","008","003","023"]:
+        await put("Query",id)
+        await tap("Search")
+        await tap("Entry"+id)
+        var title:String=host.modal.BOOKS[id].title
+        await snap("cover-"+id,"《"+title+"》的装帧","书布、书脊和封面上的图案随书而变。")
+        if id!="007":
+            await tap("ReadTab")
+            await snap("page-"+id,"翻开《"+title+"》","《浮生六记》收录传世的四卷。" if id=="008" else "收录英文原文，字号、行距都可以自己调。")
+            await key(KEY_ESCAPE)
+        await key(KEY_ESCAPE)
 
 func shelves()->void:
     chapter="从书架找书"
@@ -148,12 +216,20 @@ func shelves()->void:
                 await tap("Later")
                 await snap("shelf-next","往后翻一页","右下角的箭头只在还有书目时出现。")
             await tap("ToIndex")
-            await snap("index","在总索引里找书","十册小镇印本可以直接读。其他条目列出书名和作者，暂时没有可借阅的正文。")
+            await snap("index","在总索引里找书","「现在就能读」列出有正文的书，书名下方标着实际收录的语言。")
             await put("Query","Plato")
             await tap("Search")
             await snap("query","输入 Plato 找柏拉图","书名、作者、编号和已有的英文别名都能用来检索。")
             await tap("Entry011")
-            await snap("order","《理想国》的目录卡","订书目录可以记下想读的书或写下推荐，没有收费或下单。")
+            await snap("republic","《理想国》的封面","可以直接翻开，也可以先借回去。")
+            await tap("ReadTab")
+            await snap("plato","翻开《理想国》","这里收的是本杰明·乔伊特的英译本，原文直接印在两页上。")
+            await key(KEY_ESCAPE)
+            await key(KEY_ESCAPE)
+            await put("Query","R08")
+            await tap("Search")
+            await tap("EntryR08")
+            await snap("order","《东方快车谋杀案》已售罄","封面上盖了章，还能把书名记在想读清单里。")
             await tap("Wish")
             await snap("wish","记在想读的书里","再点一次可以从清单移除。")
             await key(KEY_ESCAPE)
@@ -162,10 +238,10 @@ func shelves()->void:
             await snap("missing","没找到的时候","点清除筛选，回到全部书目。")
             await tap("Reset")
             await tap("Groupwishes")
-            await snap("wishes","翻开想读清单","从索引左页或柜台右页都能找到刚才记下的《理想国》。")
+            await snap("wishes","翻开想读清单","从索引左页或柜台右页都能找到刚才记下的《东方快车谋杀案》。")
         await leave_desk()
     await tap("BookshopDisplay")
-    await snap("display","为什么把这两本摆在一起","翻开店员选书页，左边是一组对读，右边是小镇印本和读者推荐。")
+    await snap("display","为什么把这两本摆在一起","翻开「小镇居民推荐」，左边是一组对读，右边是小镇印本和读者推荐。")
     await tap("Hogs")
     await snap("manual","同叫《养猪致富》","这是 Bowersox 的手册。小镇自己印的那一本在独立出版架上。")
     await key(KEY_ESCAPE)
@@ -194,7 +270,7 @@ func date()->void:
     chapter="与一本陌生的书约会"
     await tap("BookshopDisplay")
     await tap("Blind")
-    await snap("blind","与一本陌生的书约会","先读店员留在纸包上的话。想知道是哪本书，就点一下绳结。")
+    await snap("blind","与一本陌生的书约会","先读小镇居民留在纸包上的话。想知道是哪本书，就点一下绳结。")
     await tap("ChangeTray")
     await snap("second","再看三本","一份观察报告、一本邮局的小册子，还有一页日记。来回换不会丢掉拆封进度。")
     await tap("QuickS08")
@@ -209,7 +285,7 @@ func date()->void:
     await tap("ParcelS05")
     await snap("peeled","揭开胶带","退出再回来，刚才拆到哪里就还在哪里。再点纸包展开。")
     await tap("ParcelS05")
-    await snap("chess","《如何优雅地输掉一盘棋》","封面外侧多了一张店员的荐书笺。纸包拆掉后，这段话还留在书边。")
+    await snap("chess","《如何优雅地输掉一盘棋》","封面外侧多了一张居民写的荐书笺。纸包拆掉后，这段话还留在书边。")
     await tap("KeepSlip")
     await snap("slip","把推荐读完","打开纸笺，是刚才读到的那段话，右上角留着包书时的编号。")
     await tap("TurnSlip")
@@ -226,11 +302,11 @@ func date()->void:
     await tap("PutBack")
     await tap("QuickS07")
     await tap("ReadTab")
-    await snap("tree","车站那棵树","打开第二个纸包，对照店员喜欢的那句话。")
+    await snap("tree","车站那棵树","打开第二个纸包，看看居民提到的那顿早饭。")
     await key(KEY_ESCAPE)
     await tap("PutBack")
     await tap("QuickS06")
-    await snap("thinker","《如何假装读过一本名著》","第六册用了罗丹的《思想者》。翻到第三章，就能数数店员说的那六个词。")
+    await snap("thinker","《如何假装读过一本名著》","第六册署名「某生者」，封面用了罗丹的《思想者》。翻到第三章，就能数数纸笺上提到的那六个词。")
     await tap("FlipCover")
     await snap("back","翻到封底","再点「封面」就能翻回来。")
     await tap("FlipCover")
@@ -522,10 +598,16 @@ func post()->void:
     await tap("Desk4")
     await snap("post","柜台的收发件","这里能存放本机草稿。没有连接其他玩家，也不会把信发出去。")
     await tap("AddDraft")
-    await put("Message","阿公：\n\n上次你把票根夹在书里，我便照着做了一张书签。船已经换了时刻表，四点的那班现在四点一刻才开。\n\n阿澄")
-    if node("Enclose"):await tap("Enclose")
-    await snap("letter","把书签夹在信里","这是演示草稿。左页下方可以轮换已做好的书签。")
-    await tap("SaveMessage")
+    await settle(.5)
+    var board=host.modal.workshop.desk
+    board.editor.text="阿公：\n\n上次你把票根夹在书里，我便照着做了一张书签。船已经换了时刻表，四点的那班现在四点一刻才开。\n\n阿澄"
+    board.editor.text_changed.emit()
+    if not host.modal.lib.data.bookmarks.is_empty():board.attach_mark()
+    await settle(.45)
+    await snap("letter","把书签夹在信里","在信纸上写好草稿，还能附上自己做的书签。")
+    await tap("LeaveWorkshop")
+    await settle(.4)
+    verify(not host.modal.lib.data.outbox.is_empty(),"draft retained")
     await snap("outbox","回到草稿列表","点右页的开头几行，可以再把信打开。")
     await leave_desk()
     await tap("BookshopDisplay")

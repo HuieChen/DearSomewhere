@@ -5,6 +5,7 @@ signal cue(kind:String)
 const UI=preload("res://scripts/ui/paper_ui.gd")
 const Print=preload("res://scripts/bookshop/print.gd")
 const Stock=preload("res://assets/bookshop/binding.png")
+const Editions=preload("res://scripts/bookshop/editions.gd")
 const Library=preload("res://scripts/bookshop/profile.gd")
 const Catalogue=preload("res://scripts/bookshop/catalogue.gd")
 const BOOKS=Catalogue.BOOKS
@@ -14,7 +15,7 @@ const INK=Color("49362d")
 const RUST=Color("924832")
 const GREEN=Color("386052")
 const GOLD=Color("fbe1a9")
-const GROUPS={"left":["lit","phil","life"],"right":["mystery","comic","daily","fantasy"],"rear":["women","identity","art","peace"],"high":["art","peace","fantasy"],"index":["all","indie","orders","wishes","read","loans","unread"]}
+const GROUPS={"left":["lit","phil","life"],"right":["mystery","comic","daily","fantasy"],"rear":["women","identity","art","peace"],"high":["art","peace","fantasy"],"index":["all","available","indie","orders","wishes","read","loans","unread"]}
 var en:=false
 var workshop
 var initial:="counter"
@@ -251,9 +252,14 @@ func paper_material(leaf:=false)->ShaderMaterial:
 	finish.set_shader_parameter("fibre",preload("res://scripts/ui/paper_fibre.gd").MASK)
 	finish.set_shader_parameter("leaf",leaf)
 	var book:Dictionary=BOOKS.get(route.get("id",""),{})
-	# Use this printing, never the date of the original work or author's lifetime.
-	var year:=int(book.get("edition_year",0))
-	var age:=clampf((2026-year)/70.0,0.0,1.0) if year>0 else 0.0
+	var id:String=route.get("id","")
+	var year:=int(book.get("edition_year",Editions.edition(id).get("year",0)))
+	var age:=clampf((2026-year)/230.0,0.0,1.0) if year>0 else 0.0
+	if id=="014":age=.78
+	if not book.is_empty():
+		finish.set_shader_parameter("seed",float((id+book.title).hash()%10007+1)/10008.0)
+		if not id.begins_with("S"):
+			finish.set_shader_parameter("cloth",preload("res://scripts/bookshop/jackets.gd").cloth_for(id,book.title,age))
 	if book.get("printing")=="old_guide" and year==0:age=.55
 	finish.set_shader_parameter("age",age)
 	return finish
@@ -273,12 +279,13 @@ func draw_page()->void:
 	UI.place(canvas,self,Rect2(0,0,1600,900))
 	var screen:String=route.screen
 	if screen!="reader":sound_bed.stop()
-	if screen not in ["card","blind","slip"] and (screen!="inspect" or not Library.readable(route.id)):
+	if screen not in ["card","blind","slip","inspect"]:
 		art(Stock,Rect2(149,25,1302,854)).material=paper_material()
 	var close:=action("CloseLeaf","",Rect2(1444,64,69,66),request_close,true)
 	close.accessibility_name=w("common.close")
 	Print.icon(close,"x",Rect2(14,11,41,41),INK)
 	match screen:
+		"guide":preload("res://scripts/bookshop/guide.gd").draw(self)
 		"counter":counter()
 		"display":display()
 		"index","left","right","rear","high":browse()
@@ -286,6 +293,7 @@ func draw_page()->void:
 		"inspect":inspect_page()
 		"reader":reader()
 		"tools":tools()
+		"sections":section_list()
 		"note","rec":compose()
 		"card":card()
 		"blind":blind()
@@ -302,7 +310,8 @@ func draw_page()->void:
 
 func counter()->void:
 	head(w("shop.title"),w("shop.personal"))
-	label(w("shop.preface"),Rect2(270,213,442,184),21)
+	label(w("shop.preface"),Rect2(270,217,442,121),21)
+	row("OpenGuide",L("书店导览","Shop guide"),352,go.bind("guide"))
 	for j in 5:
 		var k:String=["shop.index","shop.orders","shop.workshop","write.new","shop.mail"][j]
 		var screen:String=["index","index","box","writing","list"][j]
@@ -319,15 +328,18 @@ func counter()->void:
 	if Library.readable(lib.data.last):
 		row("Resume",w("book.resume")+"   ·   "+BOOKS[lib.data.last].title,644,read_book.bind(lib.data.last),true)
 
+func byline(book:Dictionary)->String:
+	return book.get("author_en",book.author) if en else book.author
+
 func display()->void:
-	head(L("店员选书","Staff picks"),w("shop.indie"))
+	head(w("rec.npc"),w("shop.indie"))
 	label(L("《理想国》里，格劳孔嫌苏格拉底给城邦安排的伙食太简陋，说那是给猪吃的。两本书就这样摆到了一起。","Glaucon objects to the plain meals in Socrates’ city. Is this a city of pigs? That’s how these two books became neighbours."),Rect2(268,223,448,143),20)
 	row("Plato","理想国    ·    柏拉图",371,inspect.bind("011"))
 	row("Hogs","养猪致富    ·    M. L. Bowersox",434,inspect.bind("079"))
 	row("Blind",w("blind.title"),536,go.bind("blind"))
 	row("Mood",w("book.mood"),602,go.bind("themes"))
 	row("Press",L("小镇印本   ·   十册","Solmere editions   ·   10"),241,go.bind("indie"),true)
-	row("Classic","如何假装读过一本名著",315,inspect.bind("S06"),true)
+	row("Classic",BOOKS["S06"].title,315,inspect.bind("S06"),true)
 	label(SLIPS["S06"][int(en)].replace("\n",""),Rect2(883,360,440,156),20)
 	row("Picks",w("shop.readers"),524,go.bind("list",{"table":"recommendations"}),true)
 	row("Zine",w("shop.voices"),584,go.bind("writing",{"zine":true}),true)
@@ -358,7 +370,7 @@ func pick(pool:String)->void:
 func browse()->void:
 	var groups:Array=GROUPS[route.screen]
 	var category:String=route.get("group",groups[0])
-	var names:={"all":w("shop.index"),"orders":w("shop.orders"),"wishes":L("想读","Reading list"),"read":L("翻过的书","Previously opened"),"loans":w("personal.shelf"),"unread":L("还没翻过","Unopened")}
+	var names:={"available":L("现在就能读","Available to read"),"all":w("shop.index"),"orders":w("shop.orders"),"wishes":L("想读","Reading list"),"read":L("翻过的书","Previously opened"),"loans":w("personal.shelf"),"unread":L("还没翻过","Unopened")}
 	head(w("shop.title"),names.get(category,w("cat."+category) if not names.has(category) else ""))
 	var q:=input("Query",Rect2(259,235,454,56),route.get("q",""),w("book.search"))
 	q.text_submitted.connect(search)
@@ -377,11 +389,12 @@ func browse()->void:
 		var is_open:=Library.readable(id)
 		var matches:bool=category==book.category or category=="all"
 		match category:
+			"available":matches=is_open
 			"orders":matches=not is_open
 			"read":matches=lib.data.anchors.has(id)
 			"unread":matches=is_open and not lib.data.anchors.has(id)
 			"loans","wishes":matches=lib.data[category].has(id)
-		var terms:String=" ".join([id,book.title,book.author,book.get("alias",""),book.review,Catalogue.WORDS["cat."+book.category][0],Catalogue.WORDS["cat."+book.category][1],"中文 Chinese 短篇 short" if is_open else ""])
+		var terms:String=" ".join([id,book.title,book.author,book.get("author_en",""),book.get("alias",""),book.review,Catalogue.WORDS["cat."+book.category][0],Catalogue.WORDS["cat."+book.category][1],Editions.language(id,true)+" "+Editions.language(id,false) if is_open else ""])
 		if matches and (route.get("q","")=="" or terms.containsn(route.q)):ids.append(id)
 	if category=="all" and route.get("q","")=="":ids=ids.slice(172)+ids.slice(0,172)
 	if ids.is_empty():label(w("book.no_results") if route.has("q") else w("common.empty"),Rect2(885,240,446,150))
@@ -391,7 +404,7 @@ func browse()->void:
 		var book:Dictionary=BOOKS[id]
 		var entry:=row("Entry"+id,book.title,216+j*74,read_book.bind(id) if category=="loans" else inspect.bind(id),true)
 		entry.tooltip_text=book.title
-		label(book.author+"   ·   "+(L("中文全文","Chinese text") if Library.readable(id) else w("shop.orders")),Rect2(885,258+j*74,466,30),16,RUST)
+		label(byline(book)+"   ·   "+(language_line(id) if Library.readable(id) else w("shop.orders")),Rect2(885,258+j*74,466,30),16,RUST)
 
 func paginate(count:int,per:int)->int:
 	var pages:=maxi(1,ceili(count/float(per)))
@@ -449,41 +462,42 @@ func flip_cover()->void:
 func inspect_page()->void:
 	var id:String=route.id
 	var book:Dictionary=BOOKS[id]
-	if Library.readable(id):
-		var back:bool=route.get("back",false)
+	var local:=id.begins_with("S")
+	var sold:=not Library.readable(id)
+	var back:bool=route.get("back",false)
+	if local:
 		var blurb:=L("本书特别适合没有读完本书的人推荐。","Especially recommended by those who haven’t finished it.") if id=="S06" else str(book.body.split("\n")[0])
-		Print.cover(canvas,int(id.right(2))-1,book.title,blurb if back else "",en)
+		Print.cover(canvas,int(id.right(2))-1,book.title,byline(book),blurb if back else "",en)
+	else:
+		Print.edition_cover(canvas,book.merged({"id":id}),en,int(Editions.edition(id).get("year",0)),language_line(id) if not sold else "",sold)
+	var tabs:=[]
+	if sold:
+		tabs.append(["Wish",L("移出想读","Remove from list") if lib.data.wishes.has(id) else w("book.wishlist"),"bookmark",wish.bind(id)])
+	else:
 		var open:=action("ReadSolmereEdition","",Rect2(540,60,510,710),read_book.bind(id))
 		open.tooltip_text=w("book.resume" if lib.data.anchors.has(id) else "book.open")
 		open.accessibility_name=open.tooltip_text
-		var tabs:=[["ReadTab",open.tooltip_text,"book",read_book.bind(id)],
-			["Borrow",w("loan.return" if lib.data.loans.has(id) else "loan.borrow"),"id",borrow.bind(id)],
-			["FlipCover",w("book.cover" if back else "book.backcover"),"refresh",flip_cover],
-			["Recommend",w("rec.new"),"quote",go.bind("rec",{"id":id})],
-			["PutBack",w("book.return"),"books",request_close]]
+		tabs.append(["ReadTab",open.tooltip_text,"book",read_book.bind(id)])
+		tabs.append(["Borrow",w("loan.return" if lib.data.loans.has(id) else "loan.borrow"),"id",borrow.bind(id)])
+		if local:tabs.append(["FlipCover",w("book.cover" if back else "book.backcover"),"refresh",flip_cover])
 		if SLIPS.has(id) and int(lib.data.blind.get(id,0))==3:
-			tabs.insert(1,["KeepSlip",L("店员的荐书笺","Bookseller’s note"),"mail-opened",open_slip.bind(id)])
-		for j in tabs.size():
-			var a:Array=tabs[j]
-			var slip:=action(a[0],"",Rect2(1044,(143 if tabs.size()>5 else 180)+99*j,300,72),a[3])
-			slip.accessibility_name=a[1]
-			Print.tab(slip,[Color("eeb887"),Color("c7d5ad"),Color("f8e3b6"),Color("e1c4ac"),Color("e7dfc7"),Color("f2e0b9")][j])
-			Print.icon(slip,a[2],Rect2(23,17,36,36),GREEN)
-			Print.print_on(slip,a[1],Rect2(71,3,220,63),19,INK,false)
-			Print.grain(slip,Rect2(0,0,298,69),.39)
-			slip.mouse_entered.connect(func():slip.position.x=1056)
-			slip.mouse_exited.connect(func():slip.position.x=1044)
-	else:
-		head(w("shop.orders"),w("cat."+book.category))
-		label(book.title,Rect2(270,275,437,174),32)
-		label(book.author,Rect2(270,449,434,127),24,GREEN)
-		var review:String=book.review
-		if id=="011":review=L("欠债就该还，这算不算正义？几位朋友为弄明白这个问题，谈着谈着，竟凭空造出了一座城。","What makes a person just? A conversation about debts grows into a plan for an entire city.")
-		if id=="079":review=L("这是一本养猪手册。想看那位一头猪都没买过的作者，请翻小镇印本的第一册。","A pig-farming manual. For the writer who never owned a pig, see the first Solmere edition.")
-		label(review,Rect2(882,236,445,170),22)
-		label(w("book.catalog_only"),Rect2(882,415,450,103),20,RUST)
-		row("Wish",L("移出想读","Remove from reading list") if lib.data.wishes.has(id) else w("book.wishlist"),548,wish.bind(id),true)
-		row("Recommend",w("rec.new"),609,go.bind("rec",{"id":id}),true)
+			tabs.insert(1,["KeepSlip",w("rec.npc"),"mail-opened",open_slip.bind(id)])
+	tabs.append(["Recommend",w("rec.new"),"quote",go.bind("rec",{"id":id})])
+	tabs.append(["PutBack",w("book.return"),"books",request_close])
+	for j in tabs.size():
+		var a:Array=tabs[j]
+		var slip:=action(a[0],"",Rect2(1044,(143 if tabs.size()>5 else 180)+99*j,300,72),a[3])
+		slip.accessibility_name=a[1]
+		Print.tab(slip,[Color("eeb887"),Color("c7d5ad"),Color("f8e3b6"),Color("e1c4ac"),Color("e7dfc7"),Color("f2e0b9")][j])
+		Print.icon(slip,a[2],Rect2(23,17,36,36),GREEN)
+		Print.print_on(slip,a[1],Rect2(71,3,220,63),19,INK,false)
+		Print.grain(slip,Rect2(0,0,298,69),.39)
+		slip.mouse_entered.connect(func():slip.position.x=1056)
+		slip.mouse_exited.connect(func():slip.position.x=1044)
+
+func language_line(id:String)->String:
+	if id=="008":return Editions.language(id,en)
+	return Editions.language(id,en)+(L("文字本"," · Text edition") if id in ["074","077","083"] else L("全文"," · Full text"))
 
 func wish(id:String)->void:
 	if ok(lib.store("wishes",id,null if lib.data.wishes.has(id) else true),"paper"):draw_page()
@@ -522,7 +536,7 @@ func card()->void:
 	stamp.mouse_entered.connect(func():stamp.position.y=330)
 	stamp.mouse_exited.connect(func():stamp.position.y=340)
 
-# Fictional notes from the shop, kept separate from the edition and from player writing.
+# Fictional notes from the town’s residents, kept separate from the edition and from player writing.
 const TRAYS:=[["S06","S07","S05"],["S03","S08","S10"]]
 const SLIPS:={
 	"S06":["这本指南教你怎么聊一本\n没读过的书。第三章列了\n六个词，够应付一桌人。\n读到这里，我也有点心虚。","How do you talk about a book you’ve never read? Chapter three gives you six words to get through a dinner party. I felt a little guilty reading that bit."],
@@ -565,7 +579,7 @@ func slip()->void:
 			return lib.store("marks",key,entry)
 		pencil.grab_focus()
 	else:
-		Print.print_on(note,L("店员荐书    /    给下一位","Bookseller’s note"),Rect2(51,20,497,68),23,GREEN,false)
+		Print.print_on(note,w("rec.npc"),Rect2(51,20,497,68),23,GREEN,false)
 		Print.print_on(note,text,Rect2(59,105,585,273),25 if en else 31,INK,false)
 		Print.icon(note,Print.MOTIFS[int(id.right(2))-1],Rect2(590,326,51,51),Color("97624796"))
 	var flip:=L("翻回正面","Turn over") if route.back else (L("看背面","Read the back") if lib.data.marks.has(key) else L("写在背面","Write on the back"))
@@ -593,16 +607,24 @@ func blind()->void:
 		var parcel:=action("Parcel"+id,"",Rect2(x,y,366,457),unwrap.bind(id,mini(3,step+1)))
 		var caption:=w(["blind.string","blind.tape","blind.open","book.open"][step])
 		if step<3:
-			parcel.accessibility_name=note+"   "+caption
-			Print.wrapper(parcel,j,step,note,caption,en,tray*3+j+1)
+			parcel.accessibility_name=w("rec.npc")+"   "+note+"   "+caption
+			Print.wrapper(parcel,j,step,w("rec.npc"),note,caption,en,tray*3+j+1)
 		else:
 			parcel.accessibility_name=BOOKS[id].title+"   "+caption
 			var no:=int(id.right(2))-1
 			Print.card(parcel,Rect2(0,0,366,457),Color(Print.PALETTE[no]),5,10)
 			Print.card(parcel,Rect2(16,0,5,457),Color("24160940"))
 			Print.grain(parcel,Rect2(0,0,366,457),.5)
-			Print.print_on(parcel,BOOKS[id].title,Rect2(37,49,298,147),29,Print.STOCK)
-			Print.icon(parcel,Print.MOTIFS[no],Rect2(117,217,131,131),Print.STOCK)
+			Print.print_on(parcel,BOOKS[id].title,Rect2(37,49,298,112 if id=="S06" else 147),29,Print.STOCK)
+			if id=="S06":Print.print_on(parcel,byline(BOOKS[id]),Rect2(37,163,298,42),19,Print.STOCK)
+			var original:=preload("res://scripts/bookshop/plates.gd").load_plate(id)
+			var print_area:=Vector2(256,151)
+			var thumb:=AtlasTexture.new()
+			thumb.atlas=original
+			thumb.region=preload("res://scripts/bookshop/plates.gd").crop(original,print_area,original.get_width()<original.get_height(),id)
+			Print.card(parcel,Rect2(54,202,260,155),Print.STOCK)
+			var picture:=art(thumb,Rect2(56,204,256,151),parcel)
+			picture.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 			Print.print_on(parcel,caption,Rect2(22,357,322,67),21,Print.STOCK)
 		parcel.mouse_entered.connect(func():parcel.position.y=y-9)
 		parcel.mouse_exited.connect(func():parcel.position.y=y)
@@ -621,7 +643,12 @@ func unwrap(id:String,step:int)->void:
 
 func read_book(id:String)->void:
 	if not Library.readable(id):return
-	var anchor:Dictionary=lib.data.anchors.get(id,{"paragraph":0,"offset":0})
+	if not id.begins_with("S") and not Editions.open(id):
+		notice(w("book.catalog_only"))
+		return
+	var first:=anchor_at(id,0)
+	var anchor:Dictionary=lib.data.anchors.get(id,first)
+	if not id.begins_with("S") and anchor.get("edition")!=first.edition:anchor=first
 	if not ok(lib.remember(id,anchor),"journal_cover"):return
 	go("reader",{"id":id,"anchor":anchor})
 
@@ -634,9 +661,11 @@ func chapters(id:String)->PackedStringArray:
 	return lines
 
 func anchor_at(id:String,n:int,offset:=0)->Dictionary:
+	if not id.begins_with("S"):return Editions.anchor(id,n+offset)
 	return {"edition":BOOKS[id].edition,"language":"zh","paragraph":n,"offset":offset}
 
 func paginate_book(id:String,pt:int,spacing:int)->Array:
+	if not id.begins_with("S"):return Editions.spreads(id,pt,spacing)
 	var font:=get_theme_default_font()
 	var lines:=chapters(id)
 	var spreads:Array=[]
@@ -663,10 +692,13 @@ func paginate_book(id:String,pt:int,spacing:int)->Array:
 	return spreads
 
 func spread_at(pages:Array,anchor:Dictionary)->int:
-	var found:=0
-	for j in pages.size():
-		if pages[j].anchor.paragraph<=int(anchor.paragraph):found=j
-	return found
+	var low:=0
+	var high:=pages.size()
+	while low+1<high:
+		var mid:=(low+high)>>1
+		if pages[mid].anchor.paragraph<=int(anchor.paragraph):low=mid
+		else:high=mid
+	return low
 
 func contents(pages:Array)->void:
 	# Link the type on this spread to paragraph anchors, including two
@@ -686,19 +718,34 @@ func contents(pages:Array)->void:
 				Print.card(entry,Rect2(x,33,3,2),Color("80543485"),1)
 			line+=1
 	Print.icon(canvas,"building-bank",Rect2(443,485,86,86),GREEN)
-	label("SOLMERE     /     ÉDITIONS     VI",Rect2(279,578,404,53),18,RUST,true)
+	label(byline(BOOKS["S06"]),Rect2(279,577,404,48),23,GREEN,true).name="TitlePageAuthor"
+	label("SOLMERE     /     ÉDITIONS     VI",Rect2(279,627,404,45),18,RUST,true)
 
 func reader()->void:
 	var id:String=route.id
 	var settings:Dictionary=lib.data.settings
 	var pt:=int(settings.get("pt",24))
 	var spacing:=int(settings.get("spacing",4))
-	var pages:=paginate_book(id,pt,spacing)
+	var classic:=not id.begins_with("S")
+	if route.get("layout",0)!=pt*10+spacing:
+		route.pages=paginate_book(id,pt,spacing)
+		route.layout=pt*10+spacing
+	var pages:Array=route.pages
+	if pages.is_empty():
+		notice(w("book.catalog_only"))
+		return
 	var p:=spread_at(pages,route.anchor)
-	route.pages=pages
+	if classic:
+		pages[route.get("p",0) if int(route.get("p",0))<pages.size() else 0].parts=[]
+		pages[p].parts=Editions.leaves(id,pt,spacing,pages[p])
 	route.p=p
 	var has_contents:=id=="S06" and p==0
-	head(BOOKS[id].title,L("目   录","Contents") if has_contents else "Solmere   /   %02d"%[p+1])
+	var running:=L("目   录","Contents") if has_contents else "Solmere   /   %02d"%[p+1]
+	if classic:
+		running=Editions.language(id,en)
+		var year:=int(Editions.edition(id).year)
+		if year>0 and id!="008":running+="     ·     "+str(year)
+	head(BOOKS[id].title,running)
 	if has_contents:contents(pages)
 	if settings.get("simple",false):
 		var sheet:=ColorRect.new()
@@ -718,7 +765,8 @@ func reader()->void:
 		text.deselect_on_focus_loss_enabled=false
 		text.scroll_active=false
 		text.text=part.text
-		text.add_theme_font_override("normal_font",get_theme_default_font())
+		text.add_theme_font_override("normal_font",Editions.FACE if classic else get_theme_default_font())
+		if classic:text.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 		text.set_meta("original",part.text)
 		text.set_meta("paragraph",part.index)
 		paint_marks(text,id)
@@ -799,10 +847,17 @@ func paint_marks(text:RichTextLabel,id:String,selection:=Vector2i(-1,-1))->void:
 	var spans:Array=[]
 	var boundaries:Array[int]=[0,original.length()]
 	for mark:Dictionary in lib.data.marks.values():
-		if mark.id!=id or int(mark.anchor.paragraph)!=text.get_meta("paragraph") or mark.kind not in ["underline","highlight"]:continue
+		if mark.id!=id or mark.kind not in ["underline","highlight"] or mark.quote.is_empty():continue
 		var at:=int(mark.anchor.offset)
-		if mark.quote.is_empty() or original.substr(at,mark.quote.length())!=mark.quote:continue
-		var end:int=at+mark.quote.length()
+		if id.begins_with("S"):
+			if int(mark.anchor.paragraph)!=text.get_meta("paragraph"):continue
+		else:
+			if mark.anchor.get("edition")!=Editions.edition(id).sha256:continue
+			at+=int(mark.anchor.paragraph)-int(text.get_meta("paragraph"))
+		var end:=mini(original.length(),at+mark.quote.length())
+		var skip:=maxi(0,-at)
+		at=maxi(at,0)
+		if end<=at or original.substr(at,end-at)!=mark.quote.substr(skip,end-at):continue
 		spans.append([at,end,mark.kind])
 		boundaries.append(at)
 		boundaries.append(end)
@@ -863,6 +918,40 @@ func capture_selection(text:RichTextLabel,id:String,n:int,pos:Vector2)->void:
 	route.quote=quote
 	route.source=anchor_at(id,n,maxi(start,0))
 
+func section_list()->void:
+	var id:String=route.id
+	var spreads:Array=history.back().pages
+	var sections:Array=Editions.edition(id).sections
+	head(BOOKS[id].title,w("read.contents"))
+	row("BookStart",L("从头读","First page"),232,jump.bind(spreads.front().anchor))
+	row("BookEnd",L("翻到最后","Last page"),293,jump.bind(spreads.back().anchor))
+	var quick:=sections.is_empty()
+	var steps:=mini(10,spreads.size()) if quick else sections.size()
+	var start:=paginate(steps,7)
+	var info:=preload("res://scripts/bookshop/plates.gd").info(id)
+	var credit:String=info.artwork.left(72)+"\n"+info.collection+"  ·  CC0"
+	label(L("封面选自","Cover artwork"),Rect2(269,419,415,42),19,GREEN)
+	label(credit,Rect2(269,468,405,181),18,INK)
+	for j in mini(7,steps-start):
+		var ix:=start+j
+		var loc:Dictionary
+		var name_line:String
+		if quick:
+			var n:=roundi(ix*(spreads.size()-1.0)/maxi(steps-1,1))
+			loc=spreads[n].anchor
+			name_line=L("第 %s 页","Page %s")%(n+1)
+		else:
+			loc=anchor_at(id,int(sections[ix][1]))
+			name_line=sections[ix][0]
+		var dest:=spread_at(spreads,loc)
+		var short:=name_line if name_line.length()<=24 else name_line.left(23)+"…"
+		var btn:=row("Section"+str(ix),short,226+61*j,jump.bind(loc),true)
+		btn.tooltip_text=name_line
+		btn.add_theme_font_size_override("font_size",19)
+		if not quick:
+			btn.size.x=365
+			label(str(dest+1),Rect2(1250,226+61*j,89,50),17,RUST,true)
+
 func reader_tools()->void:
 	go("tools",{"id":route.id,"anchor":route.pages[route.p].anchor,"quote":route.get("quote",""),"source":route.get("source",{})})
 
@@ -880,6 +969,17 @@ func tools()->void:
 	var query:=input("FindText",Rect2(266,303,296,51),"",L("正文","Search the text"))
 	action("Find",L("查找","Find"),Rect2(572,300,132,54),func():
 		if not query.text.strip_edges().is_empty():
+			if not id.begins_with("S") and Editions.open(id):
+				var found:=Editions.body.findn(query.text.strip_edges())
+				if found>=0:
+					jump(anchor_at(id,found))
+					if route.screen=="reader":
+						for part:Dictionary in route.pages[route.p].parts:
+							var pos:int=found-part.index
+							if pos>=0 and pos<part.text.length():
+								var target:RichTextLabel=canvas.get_node("Paragraph"+str(part.index))
+								paint_marks(target,id,Vector2i(pos,mini(pos+query.text.strip_edges().length(),part.text.length())))
+					return
 			for spread:Dictionary in pages:
 				for part:Dictionary in spread.parts:
 					if part.text.containsn(query.text):jump(anchor_at(id,part.index,part.text.findn(query.text)));return
@@ -896,6 +996,9 @@ func tools()->void:
 	row("Sea",w("read.sound")+"   ·   "+w("read.sea" if s.get("sound","")!="" else "read.quiet"),590,setting.bind("sound","sea" if s.get("sound","")=="" else ""))
 	row("Timer",w("read.timer")+"   ·   "+w("read.pause" if timer_active else "read.start"),644,func():timer_active=not timer_active;request_close())
 	action("ResetTimer",w("read.reset"),Rect2(1195,652,147,47),func():seconds=0;request_close())
+	if not id.begins_with("S"):action("OpenSections",L("目录与跳页","Browse pages"),Rect2(881,652,258,47),func():
+		request_close()
+		go("sections",{"id":id}))
 	if id=="S06":action("BackToContents",L("回目录","Contents"),Rect2(881,652,212,47),jump.bind(pages[0].anchor))
 	label(route.quote.left(52) if route.quote!="" else L("选中一段文字后，可以划线或摘录。","Select text on a page to underline or save it."),Rect2(883,223,439,142),21)
 	for j in 4:
