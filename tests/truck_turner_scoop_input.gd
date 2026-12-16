@@ -8,6 +8,70 @@ func hover(point:Vector2) -> void:
 	event.global_position=point
 	root.push_input(event,true)
 
+func test_rim_and_hover() -> void:
+	# Drop on the annulus between the physical lip limit and the visible rim.
+	# A hand can wait there without either sweeping food or parking the tool.
+	var grip:Vector2 = lens._rest_pose(0.0)*Vector2(162,0)
+	var rim:Vector2 = lens.CENTER-Vector2(lens.RIM-12,0)
+	var apron:Vector2 = lens.CENTER-Vector2(lens.RIM+10,0)
+	var above:Vector2 = lens.CENTER-Vector2(205,133)
+	var state:Dictionary = food.get_meta("thermal")
+	var dry := float(state.stir_work)
+	for direct in [true,false]:
+		stroke(grip,"down")
+		if not direct:
+			await RenderingServer.frame_post_draw
+			stroke(grip.lerp(rim,.5),"drag")
+			stroke(rim,"drag")
+		stroke(rim,"up")
+		await create_timer(.37).timeout
+		check(lens._keep_grip and lens._hover_carry and lens._lifting,"a towel pickup can stop over the rim "+str(direct))
+		hover(above)
+		await RenderingServer.frame_post_draw
+		check(lens._lifting and lens._carry_pose().face(lens.BLADE_LIP).distance_to(above)<1.0,"re-aim without another pickup "+str(direct))
+		stroke(apron,"down")
+		check(lens._lifting and not lens._turner_on_pan(),"reach from just beyond the rim without a phantom hit")
+		stroke(above,"drag")
+		stroke(above,"up")
+		await create_timer(.52).timeout
+		check(lens._keep_grip and lens._hover_carry,"inward stroke keeps the grip "+str(direct))
+		stroke(grip,"down")
+		stroke(grip,"up")
+		await create_timer(.32).timeout
+	check(float(state.stir_work)==dry,"no stir on the empty rim")
+	# Return over the utensil in a single move, then hold still. Leaving
+	# the cloth or cancelling before the landing must clear this intention.
+	for stay in [true,false]:
+		stroke(grip,"down")
+		stroke(grip,"up")
+		hover(above)
+		await RenderingServer.frame_post_draw
+		stroke(grip,"down")
+		stroke(grip,"up")
+		hover(grip)
+		await create_timer(.05).timeout
+		check(not lens._hovered,"no bounce in flight")
+		if not stay: hover(grip+Vector2(115,0))
+		await create_timer(.26).timeout
+		check(lens._hovered==stay and (lens._hover_height>4.0)==stay,"hover on landing only if still above the metal "+str(stay))
+		hover(grip+Vector2(115,0))
+		await create_timer(.16).timeout
+	check(not lens._hovered and not lens._lifting and float(state.stir_work)==dry,"cloth and pan reset after repeated pickups")
+	# Measure the actual painted handle at a constant pointer speed.
+	var previous := Vector2.ZERO
+	var peak := 0.0
+	var error := 0.0
+	for y in [360,425,475,530]:
+		for x in range(550,795,4):
+			var point := Vector2(x,y)
+			var hand = lens._working_pose(point)
+			var end:Vector2 = hand.face(Vector2(lens.Hand.TIP,0))
+			if x!=550: peak=maxf(peak,previous.distance_to(end)/4.0)
+			error=maxf(error,hand.face(lens.BLADE_LIP).distance_to(point))
+			previous=end
+	print("WRIST_GAIN ",peak," LIP_ERROR ",error)
+	check(peak<3.8 and error<.01,"left wrist eases without pointer lag")
+
 func test_regrip() -> void:
 	# Stay above the food lane so a handoff cannot move the test ingredient.
 	var grip:Vector2=lens._rest_pose(0.0)*Vector2(170,0)
@@ -221,6 +285,7 @@ func run() -> void:
 	root.content_scale_size=Vector2i(1600,900)
 	root.content_scale_mode=Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
 	if await start_food("carrot"):
+		await test_rim_and_hover()
 		await test_regrip()
 		await test_bite()
 		lens.leave(true)
