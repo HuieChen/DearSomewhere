@@ -258,7 +258,9 @@ func board() -> void:
 	if not game.prep.pending.is_empty() or game.prep._settling>0: return
 	# Add water is one measured dose. Finish it before switching away
 	# from the pan, even when the board is opened mid-stream.
-	if _water_left>0: _add_water(_water_left)
+	if _water_left>0:
+		_add_water(_water_left)
+		game.world.pan.displace_excess()
 	_close_rack()
 	if game.session.heating: game._change_heat("off")
 	game.pan_closeup.leave(true)
@@ -489,11 +491,9 @@ func water_in() -> void:
 	if phase!="pan" or _water_left>0 or game.modal.visible or pour_cooldown>0: return
 	_close_rack()
 	var w = game.world
-	_water_left = minf(120.0,w.pan_free_ml())
-	if _water_left<=.01:
-		_water_left = 0
-		game.pan_closeup.note("锅满了。","Pan full.")
-		return
+	# One measure leaves the cup. The pan (including food displacement)
+	# decides what stays and what reaches the lip.
+	_water_left = 120.0
 	w.audio.play_effect("drop_water",.72)
 	w.audio.ui_dispense_id = "water"
 	w.audio.ui_dispense_mode = "pour"
@@ -513,12 +513,19 @@ func _process(delta:float) -> void:
 			else: _order()
 		return
 	pour_cooldown = maxf(0,pour_cooldown-delta)
+	if phase=="board" and game.world.pan.rim_water_ml>.0001:
+		# The board can open during a pour. Finish draining that measure
+		# while the camera is away, without starting a second pour.
+		game.world.pan.advance_water(delta)
 	if phase!="pan": return
 	var w = game.world
+	var pouring := _water_left>0
+	if pouring: _add_water(delta*240)
 	w.pan.advance_water(delta)
-	if _water_left>0:
-		_add_water(delta*240)
-		if _water_left<=0:
+	if pouring and _water_left<=0:
+		if w.pan_free_ml()<.01:
+			game.pan_closeup.note("锅满了。","Pan full.")
+		else:
 			var ml := roundi(w.pan.water_ml)
 			game.pan_closeup.note("水 %d 毫升"%ml,"Water · %d ml"%ml)
 	if pour_time>0:
@@ -528,10 +535,8 @@ func _process(delta:float) -> void:
 	if game.pan_closeup.has_node("PreparedPortions"): rack.hide()
 
 func _add_water(limit:float) -> void:
-	var amount := minf(minf(_water_left,limit),game.world.pan_free_ml())
-	if amount<=0:
-		_water_left = 0
-		return
+	var amount := minf(_water_left,limit)
+	if amount<=0: return
 	var pot = game.world.pan
 	pot.water_heat = (pot.water_heat*pot.water_ml+22*amount)/(pot.water_ml+amount)
 	pot.water_input_ml += amount
