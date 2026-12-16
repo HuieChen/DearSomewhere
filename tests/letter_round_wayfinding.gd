@@ -405,7 +405,12 @@ func run()->void:
     await shot("duck-shoes")
     await click("CloseGrandmaNotebook")
     await settle(.4)
-    if not verify(node("MapLetterLead")!=null and quote in node("MapLetterLead").text,"the quote returns to the original map"):quit(1);return
+    var mapped:=node("MapLetterLead") as Label
+    print("NOTEBOOK_RETURN ",host.modal," excerpt=",host.campaign.current_excerpt()," shown=",mapped.text if mapped else "<none>")
+    if not verify(mapped!=null and quote in mapped.text,"the quote returns to the original map"):
+        await shot("excerpt-return-failed")
+        quit(1)
+        return
     verify(node("MapLetterLead").get_line_count()<=3 and node("MapSourcePaper").get_global_rect().encloses(node("MapLetterLead").get_global_rect()),"full duck-shoe quote fits the paper")
     verify(j.load_journey() and j.token()=="offer:1" and host.campaign.current_excerpt().text==quote and host.campaign.current_hunch()==chosen_stop,"passage survives reload without changing the guess or stage")
     verify(host.campaign.current_excerpt("mayor").is_empty(),"no cross-letter quote")
