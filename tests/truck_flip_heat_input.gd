@@ -10,6 +10,8 @@ func material_checks() -> void:
 		var toss:Dictionary = flat.duplicate(true)
 		var water:Dictionary = flat.duplicate(true)
 		var raised:Dictionary = flat.duplicate(true)
+		var gentle:Dictionary = flat.duplicate(true)
+		var neighbour:Dictionary = flat.duplicate(true)
 		var warning := -1
 		var failed := -1
 		for frame in 600:
@@ -17,6 +19,8 @@ func material_checks() -> void:
 				thermal_model.advance(s,d,1.0/30,180.,22.,false,.1)
 			thermal_model.advance(water,d,1.0/30,180.,100.,true,.1)
 			thermal_model.advance(raised,d,1.0/30,180.,22.,false,.1,22.,1.,.055)
+			thermal_model.advance(gentle,d,1.0/30,121.,22.,false,.1)
+			thermal_model.advance(neighbour,d,1.0/30,180.,22.,false,.1)
 			if frame%120==119:
 				thermal_model.stir(flat,.3,false)
 				thermal_model.stir(toss,.3,true)
@@ -25,6 +29,8 @@ func material_checks() -> void:
 		print("FACE ",id," warning ",warning," burnt ",failed," left ",flat.char," turned ",toss.char)
 		verify(warning>=0 and failed-warning>=105,id+" time to react")
 		verify(flat.char[1]==0 and flat.char[0]>.15,id+" sliding does not cool the underside")
+		verify(flat.sear_load==neighbour.sear_load and flat.char==neighbour.char,id+" pushing cannot substitute for a turn")
+		verify(thermal_model.turn_risk(gentle)<thermal_model.turn_risk(flat) and gentle.char.max()==0,id+" a cooler pan gives more time")
 		verify(not thermal_model.is_scorched({"thermal":toss}) and minf(toss.brown[0],toss.brown[1])>0,id+" both sides golden")
 		verify(thermal_model.turn_risk(water)==0 and water.char.max()==0,id+" boiling is exempt")
 		verify(thermal_model.turn_risk(raised)==0 and raised.char.max()==0,id+" airborne is exempt")
@@ -32,6 +38,7 @@ func material_checks() -> void:
 		thermal_model.stir(flat,.0,true)
 		thermal_model.advance(flat,d,1.,100.,100.,true,.1)
 		verify(flat.char[0]==mark and thermal_model.turn_risk(flat)==0,id+" turning never erases scorch")
+		verify(neighbour.contact_face==0 and thermal_model.turn_risk(neighbour)>thermal_model.TURN_NOW,id+" turning one item leaves its neighbour exposed")
 		verify(snapshot.thermal_valid(flat),id+" stored exposure valid")
 		var child:Dictionary=thermal_model.split_state(flat,.5)
 		child.sear_load[0]=999.
@@ -91,7 +98,7 @@ func check_cooking(flip:bool) -> void:
 	var turns := 0
 	var next := 0
 	var prompt := "Flip up to avoid burning" if lang=="en" else "用铲往上挑，翻面防焦"
-	for i in range(1,121):
+	for i in range(1,145):
 		cooker.advance(.25)
 		await process_frame
 		if i%2==0:await process_frame
@@ -133,11 +140,35 @@ func check_cooking(flip:bool) -> void:
 	else:
 		verify(urgent>warned and burned-urgent>=5 and dish.burnt,"untouched warned before burning")
 		verify(s.char[1]==0,"opposite face has not burned")
+		# Reveal the actual contact side after the comparison has ended.
+		var at:Vector2=part.art.position
+		var dir:Vector2=pan._scoop_direction(at)
+		await swipe(view,[at-dir*69,at-dir*21,at+dir*22,at+dir*69])
+		await create_timer(.68).timeout
+		verify(s.contact_face==1 and game.session.plate().burnt,"a late turn reveals the scorched underside")
+		var paint := part.art.material as ShaderMaterial
+		verify(paint != null and float(paint.get_shader_parameter("charred"))>.35,"dark pigment visible on the exposed face")
+		await snap("underside")
 	await click(flow.plate,view)
 	if not await wait_stage(flow,"plate"):return
 	await create_timer(.28).timeout
 	verify(game.session.plate().burnt==dish.burnt,"plating keeps surface outcome")
 	await snap("plate")
+	var serve=game.modal.find_child("PlateServe",true,false)
+	if not verify(is_instance_valid(serve),"serve action"):return
+	await click(serve,view)
+	await create_timer(.40).timeout
+	var anyway=game.modal.find_child("ServeAnyway",true,false)
+	if is_instance_valid(anyway) and anyway.is_visible_in_tree():
+		await click(anyway,view)
+	if not await wait_stage(flow,"feedback"):return
+	await create_timer(.82).timeout
+	if not verify(game.session.served_meals.size()==1,"one serving"):return
+	var meal:Dictionary=game.session.served_meals[0]
+	verify(meal.dish.burnt==dish.burnt,"customer gets the same food")
+	verify(meal.dish.quality>.7 if flip else meal.dish.quality<.3,"different cooking outcome")
+	print("GUEST ",tag," ",meal.customer_id," ",meal.score," ",meal.feedback)
+	await snap("feedback")
 
 func run() -> void:
 	material_checks()
