@@ -602,7 +602,9 @@ func book_caption()->String:
     return host._tr("本子 · %02d","Book · %02d") % (int(mark.page)+1)
 
 func excerpt_line(mark:Dictionary)->String:
-    return host._tr("外婆 · %02d「%s」","Grandma · %02d “%s”") % [int(mark.page)+1,mark.text]
+    # The compact Chinese attribution belongs to the quotation. Ordinary
+    # spaces leave it alone on line one in the fallback line breaker.
+    return host._tr("外婆·%02d「%s」","Grandma · %02d “%s”") % [int(mark.page)+1,mark.text]
 
 func current_hunch(id:String="")->String:
     if id.is_empty():id=journey.current_id()

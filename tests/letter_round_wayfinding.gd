@@ -270,7 +270,8 @@ func run()->void:
     if not await click("PresentEnvelope") or not await click("OfferToResident"):quit(1);return
     await settle(.45)
     if not verify(node("ReadDialogue")!=null,"the grocer can notice the outside without identifying the addressee"):quit(1);return
-    verify(("little words" if english else "小字") in node("SpokenLine").get_parsed_text(),"the question refers to the stamp")
+    var outside_line:String=node("SpokenLine").get_parsed_text()
+    verify(("small print" if english else "小字") in outside_line and ("paw print" if english else "爪印") in outside_line,"the witness only notices the small print beside the stamp")
     await shot("first-miss")
     for i in 6:
         if node("ReadDialogue")==null:break
