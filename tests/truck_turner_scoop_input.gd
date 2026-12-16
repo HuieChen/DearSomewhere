@@ -84,6 +84,51 @@ func test_bite() -> void:
 	check(not lens._hover_carry and lens._painted_head.distance_to(lens.PARK)<1.0,"loss of focus releases tap carry")
 	root.propagate_notification(Node.NOTIFICATION_WM_WINDOW_FOCUS_IN)
 
+func test_neighbours() -> void:
+	if not await start_food("potato"): return
+	lens.leave(true)
+	if not check(game.world.spawn_ingredient(game._definition("mushroom")),"mushroom taken"): return
+	var mushroom:RigidBody2D=game.world._held
+	game.world.drop_into_pan()
+	await create_timer(1.4).timeout
+	lens.enter()
+	await create_timer(.3).timeout
+	if not check(lens.pieces.size()==2,"two distinct ingredients settled"): return
+	# Place the neighbouring slice at the shoulder of the visible blade.
+	# Both outlines must intersect, so merely shrinking the hit area fails.
+	var target:Dictionary=lens.pieces[mushroom.get_instance_id()]
+	var other:Dictionary=lens.pieces[food.get_instance_id()]
+	var old:Vector2=other.art.position
+	var aim:Vector2=target.art.position
+	var side:=1.0 if old.x>aim.x else -1.0
+	var correction:Vector2=(aim+Vector2(side*44.0,0)-old)*.5
+	other.slide+=correction.x
+	other.depth+=correction.y
+	target.slide-=correction.x
+	target.depth-=correction.y
+	await process_frame
+	await RenderingServer.frame_post_draw
+	aim=target.art.position
+	print("NEIGHBOURS ",aim," ",other.art.position," correction ",correction)
+	check((other.art.position-aim).distance_to(Vector2(side*44,0))<3,"matched shoulder fixture")
+	var a:=aim+Vector2(0,50)
+	var b:=aim-Vector2(0,87)
+	for piece in [target,other]:
+		check(not Geometry2D.intersect_polygons(piece.surface,lens._blade_sweep(a,b)).is_empty(),"both pieces touched")
+	var before:=int(mushroom.get_meta("thermal").contact_face)
+	var neighbour:=int(food.get_meta("thermal").contact_face)
+	var work:=float(food.get_meta("thermal").stir_work)
+	stroke(a,"down")
+	stroke(b,"up")
+	await RenderingServer.frame_post_draw
+	check(mushroom.turning and not food.turning,"only the centred bite lifts")
+	check(target.art.z_index>other.art.z_index,"raised mushroom over resting potato")
+	check(food.get_meta("thermal").stir_work>work,"potato nudged on the shoulder")
+	await create_timer(.86).timeout
+	check(mushroom.get_meta("thermal").contact_face!=before and food.get_meta("thermal").contact_face==neighbour,"only the aimed bite changes face")
+	check(not food.turning and not mushroom.turning and lens.pieces.size()==2,"both land in pan")
+	lens.leave(true)
+
 func run() -> void:
 	root.size=Vector2i(960,540) if english else Vector2i(1280,720)
 	root.content_scale_size=Vector2i(1600,900)
@@ -91,6 +136,10 @@ func run() -> void:
 	if await start_food("carrot"):
 		await test_bite()
 		lens.leave(true)
+	game.world.audio.stop_all()
+	game.queue_free()
+	await process_frame
+	await test_neighbours()
 	game.world.audio.stop_all()
 	game.queue_free()
 	await process_frame
