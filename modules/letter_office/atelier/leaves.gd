@@ -1,0 +1,252 @@
+extends Control
+## Page-local geometry. Saved masks stay in the unrotated source coordinate system.
+var office
+var selected:=-1
+var tool:="move"
+var stroke:=PackedVector2Array()
+var origin:=Vector2.ZERO
+var travel:=Vector2.ZERO
+var active:=false
+var pending:Dictionary={}
+var cache:Dictionary={}
+var color:="364556"
+var width:=3
+var before_text:=false
+
+func layers()->Array:return office.leaf().layers
+func item()->Dictionary:return layers()[selected] if selected>=0 and selected<layers().size() else {}
+func vec(a:Array)->Vector2:return Vector2(a[0],a[1])
+func pair(p:Vector2)->Array:return [p.x,p.y]
+func points(a:Array)->PackedVector2Array:
+	var out:=PackedVector2Array()
+	for p in a:out.append(vec(p))
+	return out
+func stored(a:PackedVector2Array)->Array:
+	var out:=[]
+	for p in a:out.append(pair(p))
+	return out
+func pose(d:Dictionary)->Transform2D:
+	return Transform2D(d.angle,Vector2.ONE*d.zoom,0,vec(d.at))
+func rect(d:Dictionary)->Rect2:
+	var dims:=vec(d.dims)
+	return Rect2(-dims*.5,dims)
+
+func texture(d:Dictionary)->Texture2D:
+	var source:Texture2D=office.folio.texture(d.id)
+	if not source or d.masks.is_empty():return source
+	var key:String=d.id+JSON.stringify(d.masks)
+	if cache.has(key):return cache[key]
+	var im:=source.get_image()
+	if im.is_compressed():im.decompress()
+	im.convert(Image.FORMAT_RGBA8)
+	var sz:=Vector2(im.get_size())
+	if maxf(sz.x,sz.y)>480:
+		sz=(sz*480/maxf(sz.x,sz.y)).round()
+		im.resize(int(sz.x),int(sz.y),Image.INTERPOLATE_LANCZOS)
+	for mask in d.masks:
+		var poly:=points(mask.path)
+		for i in poly.size():poly[i]=(poly[i]/vec(d.dims)+Vector2(.5,.5))*sz
+		for y in int(sz.y):
+			var edges:Array[float]=[]
+			var row:=y+.5
+			for i in poly.size():
+				var a:=poly[i-1]
+				var b:=poly[i]
+				if (a.y>row)!=(b.y>row):edges.append(a.x+(row-a.y)*(b.x-a.x)/(b.y-a.y))
+			edges.sort()
+			var erase:bool=not mask.outside
+			var start:=0
+			edges.append(sz.x)
+			for edge in edges:
+				var end:=clampi(roundi(edge),0,int(sz.x))
+				if erase and end>start:im.fill_rect(Rect2i(start,y,end-start,1),Color.TRANSPARENT)
+				start=end;erase=not erase
+	if not im.get_used_rect().has_area():return null
+	if cache.size()>32:cache.clear()
+	cache[key]=ImageTexture.create_from_image(im)
+	return cache[key]
+
+func grouped(d:Dictionary)->bool:
+	return is_same(d,item()) or (d.get("group",0)!=0 and d.get("group",0)==item().get("group",0))
+
+func _draw()->void:
+	for i in layers().size():
+		var d:Dictionary=layers()[i]
+		if d.get("back",false)!=before_text:continue
+		var tr:=pose(d)
+		if active and tool=="move" and grouped(d) and not d.get("locked",false):tr.origin+=travel
+		draw_set_transform_matrix(tr)
+		if d.has("ink"):
+			var path:=points(d.ink)
+			var tint:=Color(d.color)
+			if path.size()>1:draw_polyline(path,tint,d.width,true)
+			for p in path:draw_circle(p,d.width*.5,tint,true,-1,true)
+		else:
+			var tex:=texture(d)
+			if tex:draw_texture_rect(tex,rect(d),false,Color(1,1,1,d.get("opacity",1)))
+		if i==selected and not office.review:
+			var edge:=rect(d).grow(3)
+			var hue:=Color("ae5637") if d.get("locked",false) else Color("45766a")
+			draw_rect(edge,Color(hue,.55),false,1.4,true)
+			for p in [edge.position,edge.end]:draw_circle(p,4,hue)
+	draw_set_transform_matrix(Transform2D.IDENTITY)
+	if before_text:return
+	if not pending.is_empty():
+		draw_set_transform_matrix(pose(item()))
+		var shape:=points(pending.path)
+		if Geometry2D.triangulate_polygon(shape).size()>0:draw_colored_polygon(shape,Color("5497804d"))
+		shape.append(shape[0])
+		draw_polyline(shape,Color("944f39"),2,true)
+	elif stroke.size()>1:
+		draw_polyline(stroke,Color(color) if tool in ["ink","tape"] else Color("aa493d"),width if tool=="ink" else (20 if tool=="tape" else 2),true)
+
+func pick(at:Vector2)->int:
+	for i in range(layers().size()-1,-1,-1):
+		var d:Dictionary=layers()[i]
+		var p:=pose(d).affine_inverse()*at
+		var r:=rect(d)
+		if not r.has_point(p):continue
+		if d.has("ink"):
+			var line:=points(d.ink)
+			for j in line.size():
+				if Geometry2D.get_closest_point_to_segment(p,line[maxi(0,j-1)],line[j]).distance_to(p)<=d.width*.5+3:return i
+			continue
+		var tex:=texture(d)
+		if not tex:continue
+		var pixels:=tex.get_image()
+		if pixels and pixels.is_compressed():pixels.decompress()
+		var uv:=(p-r.position)/r.size
+		if pixels and pixels.get_pixelv(Vector2i(uv*Vector2(pixels.get_size()))).a>.08:return i
+	return -1
+
+func cancel()->void:
+	active=false;stroke.clear();travel=Vector2.ZERO;pending={}
+	office.refresh()
+
+func use(next:String)->void:
+	tool=next
+	if next in ["ink","tape","type"]:selected=-1
+	cancel()
+
+func change(op:String)->void:
+	var d:=item()
+	if d.is_empty() or (d.get("locked",false) and op!="lock"):return
+	if d.has("ink") and op in ["opacity","reset"]:return
+	office.record()
+	match op:
+		"larger","smaller":d.zoom=clampf(d.zoom*(1.15 if op=="larger" else .87),.24,3.0)
+		"left","right":d.angle+=.15 if op=="right" else -.15
+		"opacity":d.opacity=1.0 if d.get("opacity",1.0)<.6 else float(d.get("opacity",1))-.25
+		"reset":d.masks=[]
+		"lock":d.locked=not d.get("locked",false)
+		"back":d.back=not d.get("back",false)
+		"group":
+			if d.get("group",0)!=0:d.group=0
+			elif selected>0:
+				d.group=Time.get_ticks_usec()
+				layers()[selected-1].group=d.group
+		"copy":
+			var copied:=d.duplicate(true)
+			copied.at=pair((vec(d.at)+Vector2(15,15)).clamp(Vector2.ZERO,size))
+			layers().append(copied);selected=layers().size()-1
+		"up","down":
+			layers().remove_at(selected)
+			selected=clampi(selected+(1 if op=="up" else -1),0,layers().size())
+			layers().insert(selected,d)
+		"delete":layers().remove_at(selected);selected=-1
+	office.edited()
+	use("move")
+
+func prepare_cut()->void:
+	var d:=item()
+	if d.is_empty() or d.has("ink") or d.get("locked",false) or stroke.size()<2:return
+	var local:=PackedVector2Array()
+	for p in stroke:local.append(pose(d).affine_inverse()*p)
+	var a:=local[0]
+	var b:=local[-1]
+	if tool=="box":
+		var r:=Rect2(a,b-a).abs().intersection(rect(d))
+		if r.size.x<5 or r.size.y<5:return
+		local=PackedVector2Array([r.position,Vector2(r.end.x,r.position.y),r.end,Vector2(r.position.x,r.end.y)])
+	elif tool in ["line","tear"]:
+		if a.distance_to(b)<15:return
+		var bounds:=rect(d)
+		if bounds.has_point(a) or bounds.has_point(b):return
+		var direction:=a.direction_to(b)
+		var normal:=direction.orthogonal()
+		var mid:=(a+b)*.5
+		local=PackedVector2Array([mid-direction*700])
+		if tool=="tear":
+			for i in range(-40,41):local.append(mid+direction*i*5+normal*3*sin(i*12.71))
+		local.append(mid+direction*700)
+		local.append(local[-1]+normal*700)
+		local.append(local[0]+normal*700)
+	else:
+		if local.size()<5 or local.size()>384 or a.distance_to(b)*d.zoom>25:return
+		for i in local.size():
+			if not rect(d).grow(2).has_point(local[i]):return
+			for j in range(i+2,local.size()):
+				if i==0 and j==local.size()-1:continue
+				if Geometry2D.segment_intersects_segment(local[i],local[(i+1)%local.size()],local[j],local[(j+1)%local.size()]):return
+	if Geometry2D.triangulate_polygon(local).is_empty():return
+	var path:=stored(local)
+	for outside in [true,false]:
+		var trial:=d.duplicate(true)
+		trial.masks.append({"path":path,"outside":outside})
+		if texture(trial)==null:return
+	pending={"path":path,"outside":false}
+
+func confirm(outside:bool,both:bool)->void:
+	if pending.is_empty():return
+	office.record()
+	var d:=item()
+	pending.outside=outside
+	if both:
+		var other:=d.duplicate(true)
+		other.masks.append({"path":pending.path,"outside":not outside})
+		other.at=pair((vec(d.at)+Vector2(19,16)).clamp(Vector2.ZERO,size))
+		layers().append(other)
+	d.masks.append(pending)
+	office.menu="main"
+	office.audio.play("PAPER_CUT")
+	office.edited()
+	use("move")
+
+func _gui_input(e:InputEvent)->void:
+	if office.review or tool=="type" or not pending.is_empty():return
+	if e is InputEventMouseMotion and active:
+		var at:Vector2=e.position.clamp(Vector2.ONE,size-Vector2.ONE)
+		if tool=="move":travel=at-origin
+		elif tool in ["box","line","tear"]:stroke=PackedVector2Array([origin,at])
+		elif stroke[-1].distance_to(at)>2.8 and stroke.size()<1600:stroke.append(at)
+		office.back.travel=travel;queue_redraw();office.back.queue_redraw()
+	if not e is InputEventMouseButton or e.button_index!=MOUSE_BUTTON_LEFT:return
+	if e.pressed:
+		origin=e.position;travel=Vector2.ZERO
+		if tool=="move":
+			selected=pick(origin)
+			active=selected>=0 and not item().get("locked",false)
+			office.refresh()
+		else:
+			stroke=PackedVector2Array([origin]);active=true
+	elif active:
+		active=false
+		if tool=="move" and travel.length()>1:
+			office.record()
+			for d in layers():
+				if grouped(d) and not d.get("locked",false):d.at=pair((vec(d.at)+travel).clamp(Vector2.ONE,size-Vector2.ONE))
+			office.edited()
+		elif tool in ["ink","tape"]:
+			var r:=Rect2(stroke[0],Vector2.ONE)
+			for p in stroke:r=r.expand(p)
+			var center:=r.get_center()
+			for i in stroke.size():stroke[i]-=center
+			office.record()
+			layers().append({"ink":stored(stroke),"dims":pair(r.size+Vector2.ONE*12),"at":pair(center),"angle":0.0,"zoom":1.0,"color":"e8c26788" if tool=="tape" else color,"width":20 if tool=="tape" else width})
+			office.edited()
+		elif tool!="move":
+			prepare_cut()
+			if pending.is_empty():office.message(office.t("沿纸片重新剪一次","Try a new outline"))
+		stroke.clear();travel=Vector2.ZERO
+		office.refresh()
+
