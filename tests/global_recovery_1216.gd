@@ -7,6 +7,12 @@ const Trail=preload("res://scripts/campaign/letter_trail.gd")
 const Leaf=preload("res://modules/letter_office/atelier/leaves.gd")
 const Desk=preload("res://scripts/bookshop/desk.gd")
 const Craft=preload("res://scripts/bookshop/craft.gd")
+const Strip=preload("res://scripts/campaign/manuscript_stroke.gd")
+const Album=preload("res://scripts/campaign/receipt_foldout.gd")
+const Reply=preload("res://scripts/campaign/star_south_reply.gd")
+class MailPage extends Control:
+	var locked:=false
+	var sound:=Quiet.new()
 var errors:Array=[]
 var checks:=0
 class Quiet extends RefCounted:
@@ -31,6 +37,7 @@ func check(ok:bool,label:String)->void:
 func mouse(at:Vector2,down:bool,cancel:=false)->InputEventMouseButton:
 	var e:=InputEventMouseButton.new()
 	e.position=at
+	e.global_position=at
 	e.button_index=MOUSE_BUTTON_LEFT
 	e.pressed=down
 	e.canceled=cancel
@@ -48,6 +55,7 @@ func run()->void:
 	test_folds(scene,counter)
 	test_letter(scene,counter)
 	test_drawing(scene,counter)
+	test_replies(scene)
 	test_pages(scene)
 	scene.free()
 	await process_frame
@@ -169,6 +177,51 @@ func test_drawing(scene:Control,counter)->void:
 		front._gui_input(mouse(previous,true))
 		front._gui_input(mouse(previous+Vector2(30,0),false))
 		check(front.vec(counter.page.layers[0].at)==previous+Vector2(30,0),tool+" quick move")
+
+func test_replies(scene:Control)->void:
+	var a:=Vector2(8,30)
+	var b:=Vector2(352,30)
+	var hits:=[0]
+	var strip:=Strip.new()
+	scene.add_child(strip)
+	strip.text="Keep the little details."
+	strip.size=Vector2(360,60)
+	strip.revised.connect(func(_mark):hits[0]+=1)
+	strip._gui_input(mouse(a,true))
+	strip._gui_input(mouse(b,false,true))
+	check(not strip.tracking and hits[0]==0,"no ink after cancel")
+	strip._gui_input(mouse(a,true))
+	strip._gui_input(mouse(b,false))
+	check(not strip.tracking and hits[0]==1,"fast proofreading swipe")
+	strip._gui_input(mouse(a,true))
+	strip._gui_input(mouse(a,false))
+	strip._gui_input(mouse(b,true))
+	strip._gui_input(mouse(b,false))
+	check(hits[0]==2,"two tap alternative")
+	var pocket:=Album.Pocket.new()
+	scene.add_child(pocket)
+	pocket.size=strip.size
+	pocket.pressed.connect(func():hits[0]+=1)
+	var before:int=hits[0]
+	pocket._gui_input(mouse(b,true))
+	pocket._gui_input(mouse(a,false,true))
+	check(not pocket.holding and hits[0]==before,"cancel souvenir")
+	pocket._gui_input(mouse(b,true))
+	pocket._gui_input(mouse(a,false))
+	check(hits[0]==before+1,"pull souvenir after cancellation")
+	var post:=Reply.new()
+	scene.add_child(post)
+	post.page=MailPage.new()
+	post.add_child(post.page)
+	post.frame=Control.new()
+	post.add_child(post.frame)
+	var photo:=Button.new()
+	post.add_child(photo)
+	post.origin[photo]=photo.position
+	post.prints["photo"]=photo
+	post._handle(mouse(a,true),photo,"photo")
+	post._handle(mouse(a,false,true),photo,"photo")
+	check(not post.choosing and post.moving==null and photo.z_index==0,"cancel reply photo")
 
 func test_pages(scene:Control)->void:
 	var desk:=Desk.new()
