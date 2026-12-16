@@ -34,6 +34,7 @@ func run()->void:
     await click("SeaMail")
     await settle(.32)
     await shot("beach")
+    verify(host.modal.is_processing() and host.modal.clock>0.0,"bottles move when opened from the cover")
     verify(is_instance_valid(node("Drift0")),"first bottle at title shore")
     await key(KEY_ESCAPE)
     verify(not is_instance_valid(host.modal) and node("SeaMail").get_meta("unread")==1,"looking at water does not read mail")
@@ -63,9 +64,13 @@ func run()->void:
             var far_hull=node("Drift10").get_node("GlassAndSurf")
             var gap:Vector2=near_hull.global_position-far_hull.global_position
             verify(near_hull.material==node("ShoreBreak").material and far_hull.material==near_hull.material,"incoming glass uses moving shore for foreground waves")
-            await settle(1.40)
+            var motion:=0.0
+            for tick in 7:
+                await settle(.2)
+                motion=maxf(motion,gap.distance_to(near_hull.global_position-far_hull.global_position))
             await shot("many2")
-            verify(gap.distance_to(near_hull.global_position-far_hull.global_position)>2,"incoming bottles bob independently")
+            print("SEA MOTION ",motion," clock ",host.modal.clock)
+            verify(motion>2,"incoming bottles bob independently")
             await click("SeaNext")
             verify(is_instance_valid(node("Drift8")),"more than three arrivals")
             await click("SeaPrev")

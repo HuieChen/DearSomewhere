@@ -36,6 +36,9 @@ var pending:=false
 
 func open(locale:String,today:int,leave:Callable,outer_close:=false)->void:
 	name="SeaLetterShore"
+	# The cover/HUD attach this script after the overlay has entered the tree.
+	# Explicitly register the same float updates used by the desk instance.
+	set_process(true)
 	en=locale=="en"
 	day=today
 	close_action=leave
