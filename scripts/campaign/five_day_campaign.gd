@@ -1477,10 +1477,15 @@ func _show_manuscript(id:String)->void:
             envelope.hide()
             host.modal.tree_exited.connect(envelope.show,CONNECT_ONE_SHOT)
 
+var _strip_art: Dictionary = {}
+
 func _present_letter(current:Dictionary,other_person:String="")->void:
     var root:Control=host._overlay(false,.14,true)
     root.name="ShowCarriedLetter"
     var person:String=str(current.get("speaker","")) if other_person.is_empty() else other_person
+    if journey.token()=="offer:1" and person=="周晓六":
+        SaturdayComic.prepare(_strip_art)
+        _strip_art["pending"]=true
     var recipient_anchor:=Vector2(797,488)
     var portrait_area:=Rect2()
     var actor:Control=host.resident_portrait(person)
@@ -1579,6 +1584,7 @@ func _present_letter(current:Dictionary,other_person:String="")->void:
     if not (is_flyer and person=="周晓六"):
         sources=_presentation_sources()
     notes.setup(sources,item_rect,host.preferences.values.language=="en",inside_shop)
+    notes.paper_handled.connect(func(kind:String):host.sound.play(kind,-3.0))
     var lift:=func():
         if recipient.visible or root.get_meta("offering",false):return
         item.comparing=is_instance_valid(notes.slip) and notes.slip.is_visible_in_tree()
@@ -1589,7 +1595,7 @@ func _present_letter(current:Dictionary,other_person:String="")->void:
         instruction.text=host._tr("放回","Put down")
         item.accessibility_name=instruction.text
         recipient.show()
-        host.sound.play("paper")
+        host.sound.play("letter_lift")
     item.focus_entered.connect(func():face.position.y=-5.0)
     item.focus_exited.connect(func():face.position.y=-10.0 if recipient.visible else 0.0)
     # The held original turns toward the resident when their hand has focus.
@@ -1598,6 +1604,8 @@ func _present_letter(current:Dictionary,other_person:String="")->void:
     recipient.focus_exited.connect(func():face.rotation=0.0)
     item.picked.connect(lift)
     var put_back:=func():
+        if recipient.visible or root.get_meta("offering",false):
+            host.sound.play("letter_return",-2.0)
         if item.lift_motion!=null:item.lift_motion.kill()
         item.set_process_input(false)
         root.set_meta("offering",false)
@@ -1616,7 +1624,6 @@ func _present_letter(current:Dictionary,other_person:String="")->void:
         if root.get_meta("offering",false):return
         if recipient.visible:
             put_back.call()
-            host.sound.play("paper")
             return
         lift.call()
         item.lift_motion=item.create_tween()
@@ -1633,6 +1640,8 @@ func _present_letter(current:Dictionary,other_person:String="")->void:
         if not journey.remember(journey.current_id(),"asked",person):
             put_back.call()
             host._show_save_problem(localized_error(journey.last_error));return
+        # Hand-to-hand paper, never a signature or a verdict on this guess.
+        host.sound.play("letter_slide",-3.0)
         if not other_person.is_empty():
             var words := _referral_words(presented_token,person)
             var reply := {"speaker":person,"ambient":true,"referral_token":presented_token,
@@ -1981,7 +1990,8 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
     if is_instance_valid(host.walker):host.walker.cancel();host.walker.manual_enabled=false
     var turns:Array=current.turns
     if journey.token()=="offer:1" and current.speaker=="周晓六" and not current.get("ambient",false):
-        SaturdayComic.prepare()
+        SaturdayComic.prepare(_strip_art)
+        _strip_art["pending"]=true
     var variant:Dictionary=current.get("variants",{})
     if not variant.is_empty() and journey.state.get("flags",{}).get(variant.flag)==variant.value:
         turns=variant.turns
@@ -2324,7 +2334,7 @@ func complete_last_letter(sheet:Control,answer:Dictionary,place:String)->String:
 func _after_committed_step(expected:String,world_saved:=false)->void:
     var finished_event := expected.get_slice(":",0)
     var quiet_story:=finished_event in CLOSING_STORY_EVENTS or finished_event=="war_letter"
-    if not quiet_story and expected!="grandmother:2":
+    if not quiet_story and expected not in ["grandmother:2","offer:1"]:
         host.sound.play("paper")
     sync_time()
     if expected=="somewhere:0":
@@ -2353,10 +2363,13 @@ func _after_committed_step(expected:String,world_saved:=false)->void:
     var delivery:Dictionary=journey.delivery_record(expected)
     if expected=="offer:1" and not delivery.is_empty():
         # The strip takes the place of the receipt. The signed entry is still in the log.
-        host._close();mount()
+        # _overlay already retires the conversation. Keep the same street
+        # and Saturday behind the print until _show_next_step remounts once.
         var strip:Control=host._overlay(true,.48,true)
         strip.set_script(SaturdayComic)
-        strip.present(host,func():_show_next_step(next))
+        strip.connect("paper_handled",func(kind:String):host.sound.play(kind,-2.0))
+        strip.present(host,func():_show_next_step(next),_strip_art)
+        _strip_art.clear()
     elif not delivery.is_empty():
         host._close();mount()
         var root:Control=host._overlay(false,0.0)
@@ -3071,9 +3084,9 @@ func _sleep()->void:
             return
         host.core.state.minute=540
         host.core.state.location="post_office"
-        host._post_office_room(0)
-        # Leave the counter and Mossner visible. His bubble starts the new day’s briefing.
-        persist(),true)
+        # sleep() already saved the new day and the office location. Keep
+        # the previous night as the rollback point until the next action.
+        await host._post_office_room(0,true),true)
 
 func offer_tarot_return()->bool:
     if not (host.view=="tarot_shop" and active() and journey.state.events.tarot_damage.done and not journey.state.events.music_home.done and host.stage.has_node("TarotDeck")):return false
@@ -3102,6 +3115,11 @@ func replay_recording()->void:
         host._tr("吉他演奏","Guitar recording"),host._tr("Rae 留给 Anne 的一份","A copy for Anne, from Rae"))
 
 func _process(delta:float)->void:
+    if not _strip_art.is_empty():
+        if host.view=="title" or not active() or journey.token()!="offer:1":
+            _strip_art.clear()
+        elif _strip_art.get("pending",false):
+            SaturdayComic.warm_next(_strip_art)
     # Walking to a stop never remounts the HUD. Only reprint on crossing
     # the same arrival boundary used by interaction, not on every footstep.
     if not _slip_stop.is_empty() and host.view=="world" and not host.busy and not is_instance_valid(host.modal) and at(_slip_stop)!=_slip_near:

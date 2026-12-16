@@ -9,6 +9,7 @@ var travel:=Vector2.ZERO
 var active:=false
 var pending:Dictionary={}
 var cache:Dictionary={}
+var hit_masks:Dictionary={}
 var color:="364556"
 var width:=3
 var before_text:=false
@@ -113,14 +114,32 @@ func pick(at:Vector2)->int:
 			continue
 		var tex:=texture(d)
 		if not tex:continue
-		var pixels:=tex.get_image()
-		if pixels and pixels.is_compressed():pixels.decompress()
+		# Artwork and the output of a particular cut are immutable. Reuse a
+		# one-bit mask instead of reading the texture back on every press.
+		var key:=tex.get_instance_id()
+		if not hit_masks.has(key):
+			var pixels:=tex.get_image()
+			if not pixels:continue
+			if pixels.is_compressed() and pixels.decompress()!=OK:continue
+			var mask:=BitMap.new()
+			mask.create_from_image_alpha(pixels,.08)
+			if hit_masks.size()>=32:hit_masks.erase(hit_masks.keys()[0])
+			hit_masks[key]=mask
+		var bits:BitMap=hit_masks[key]
 		var uv:=(p-r.position)/r.size
-		if pixels and pixels.get_pixelv(Vector2i(uv*Vector2(pixels.get_size()))).a>.08:return i
+		if bits.get_bitv(Vector2i(uv*Vector2(bits.get_size())).min(bits.get_size()-Vector2i.ONE)):return i
 	return -1
 
+func release_hand()->void:
+	active=false;stroke.clear();travel=Vector2.ZERO
+	queue_redraw()
+	if is_instance_valid(office.back):
+		office.back.travel=Vector2.ZERO
+		office.back.queue_redraw()
+
 func cancel()->void:
-	active=false;stroke.clear();travel=Vector2.ZERO;pending={}
+	release_hand()
+	pending={}
 	office.refresh()
 
 func use(next:String)->void:
@@ -212,15 +231,21 @@ func confirm(outside:bool,both:bool)->void:
 	office.edited()
 	use("move")
 
+func track(at:Vector2)->void:
+	at=at.clamp(Vector2.ONE,size-Vector2.ONE)
+	if tool=="move":travel=at-origin
+	elif tool in ["box","line","tear"]:stroke=PackedVector2Array([origin,at])
+	elif stroke[-1].distance_to(at)>2.8 and stroke.size()<1600:stroke.append(at)
+	office.back.travel=travel;queue_redraw();office.back.queue_redraw()
+
 func _gui_input(e:InputEvent)->void:
 	if office.review or tool=="type" or not pending.is_empty():return
 	if e is InputEventMouseMotion and active:
-		var at:Vector2=e.position.clamp(Vector2.ONE,size-Vector2.ONE)
-		if tool=="move":travel=at-origin
-		elif tool in ["box","line","tear"]:stroke=PackedVector2Array([origin,at])
-		elif stroke[-1].distance_to(at)>2.8 and stroke.size()<1600:stroke.append(at)
-		office.back.travel=travel;queue_redraw();office.back.queue_redraw()
+		track(e.position)
 	if not e is InputEventMouseButton or e.button_index!=MOUSE_BUTTON_LEFT:return
+	if e.canceled:
+		release_hand()
+		return
 	if e.pressed:
 		origin=e.position;travel=Vector2.ZERO
 		if tool=="move":
@@ -230,6 +255,7 @@ func _gui_input(e:InputEvent)->void:
 		else:
 			stroke=PackedVector2Array([origin]);active=true
 	elif active:
+		track(e.position)
 		active=false
 		if tool=="move" and travel.length()>1:
 			office.record()
@@ -247,6 +273,6 @@ func _gui_input(e:InputEvent)->void:
 		elif tool!="move":
 			prepare_cut()
 			if pending.is_empty():office.message(office.t("沿纸片重新剪一次","Try a new outline"))
-		stroke.clear();travel=Vector2.ZERO
+		release_hand()
 		office.refresh()
 

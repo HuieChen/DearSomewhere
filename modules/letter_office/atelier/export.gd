@@ -8,13 +8,21 @@ static func store(path:String,data:PackedByteArray)->bool:
 	f.close()
 	return ok and FileAccess.get_file_as_bytes(path)==data
 
+static func text_sections(pages:Array)->PackedStringArray:
+	var sections:=PackedStringArray()
+	for page:Dictionary in pages:
+		if not sections.is_empty() and page.get("continuation",false):
+			sections[sections.size()-1]+=str(page.text)
+		else:sections.append(page.text)
+	return sections
+
 static func write(work:Dictionary,images:Array,catalogue:Dictionary)->String:
 	var root:=ProjectSettings.globalize_path("user://Letters/")
 	if DirAccess.make_dir_recursive_absolute(root)!=OK:return ""
 	var path:=root+Time.get_datetime_string_from_system(false).replace(":","-")+"-"+str(Time.get_ticks_usec())
 	var temp:=path+".part"
 	if DirAccess.make_dir_absolute(temp)!=OK:return ""
-	var words:=PackedStringArray()
+	var words:=text_sections(work.pages)
 	var sources:={}
 	var postage:String=work.get("postage","")
 	var post=preload("postage.gd")
@@ -24,7 +32,6 @@ static func write(work:Dictionary,images:Array,catalogue:Dictionary)->String:
 	if zip.open(temp+"/pages.cbz")!=OK:return ""
 	for i in images.size():
 		var page:Dictionary=work.pages[i]
-		words.append(page.text)
 		for layer in page.layers:
 			if layer.has("id"):
 				if not catalogue.has(layer.id):return ""

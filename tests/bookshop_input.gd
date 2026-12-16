@@ -55,6 +55,9 @@ func run()->void:
         if cat.pending==region:await settle(.2)
         verify(cat.last==region,region+" playback")
         print("PET ",cat.last," ",cat.strokes)
+    var taps:int=cat.strokes
+    await click_at(cat.position+hit.belly/1.6)
+    verify(cat.strokes==taps,"rapid repeat keeps the same cue")
     verify(cat.region(Vector2(54,92))=="","back excluded")
     var author_name:="Someone Alive" if en else "某生者"
     var residents:="Locals’ Picks" if en else "小镇居民推荐"
@@ -273,5 +276,8 @@ func run()->void:
         verify(greeting!=null and greeting.get_parent().get_global_rect().encloses(greeting.get_global_rect()) and greeting.get_visible_line_count()==greeting.get_line_count(),"guest greeting on paper")
         await shot("guest")
     await click("ReturnFromBookshop")
+    await wait_ready()
+    verify(host.view=="title","main menu is usable again")
     print("SHOP_RESULT ",checks," errors ",errors," ",OS.get_user_data_dir())
-    quit(0 if errors.is_empty() else 1)
+    if errors.is_empty():root.propagate_notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+    else:quit(1)

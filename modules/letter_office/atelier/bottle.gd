@@ -58,7 +58,7 @@ func update_tray()->void:
 	var hint=office.label(tray,hints[phase],Rect2(394,59,652,52),22,Color("573b29"))
 	hint.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	hint.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-	hint.add_theme_stylebox_override("normal",StockUI.label_stock(Color("ffedcf"),Vector2(9,3)))
+	hint.add_theme_stylebox_override("normal",StockUI.Fittings.stock("paper",StockUI.STOCK_TINT,Vector2(9,3)))
 	var captions:=[office.t("卷起","Roll"),office.t("装入","Insert"),office.t("塞上木塞","Cork"),office.t("留给自己","Keep locally")]
 	if opening:captions=[office.t("阅读","Read"),office.t("展开","Unroll"),office.t("取出","Draw out"),office.t("拔塞","Uncork")]
 	var ready_for_sea:=not opening and phase==3
@@ -81,7 +81,7 @@ func shore_tray()->void:
 	var hint=office.label(tray,msg,Rect2(383,52,674,55),21,Color("573b29"))
 	hint.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	hint.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-	hint.add_theme_stylebox_override("normal",StockUI.label_stock(Color("ffedcf"),Vector2(9,3)))
+	hint.add_theme_stylebox_override("normal",StockUI.Fittings.stock("paper",StockUI.STOCK_TINT,Vector2(9,3)))
 	if released:
 		office.button(tray,office.t("回到工作台","Back to the desk"),Rect2(583,701,274,59),office.close_bottle).name="ShoreDone"
 	else:
@@ -168,23 +168,30 @@ func _gui_input(e:InputEvent)->void:
 	if (opening and phase==0) or (not opening and phase==3):return
 	var step:=phase-1 if opening else phase
 	if e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_LEFT:
+		if e.canceled:
+			dragging=false;set_progress(phase)
+			return
 		if e.pressed:
 			down=e.position
 			var grips:=[Rect2(852,96,391,509),Rect2(832,260,418,179),Rect2(990,456,205,129)]
 			if opening:grips=[Rect2(822,242,434,198),Rect2(412,216,530,252),Rect2(902,245,194,170)]
 			dragging=grips[step].has_point(down)
 		elif dragging:
+			track(e.position,step)
 			dragging=false
 			if absf(progress-phase)>=.5:advance()
 			else:animate(phase)
 	if e is InputEventMouseMotion and dragging:
-		var motion:Vector2=e.position-down
-		var amt:float=-motion.y/214 if step==0 else (-motion.x/430 if step==1 else -motion.y/163)
-		if opening:amt=-amt if step!=2 else motion.x/107
-		set_progress(phase+clampf(amt,0,1)*(-1 if opening else 1))
+		track(e.position,step)
+
+func track(at:Vector2,step:int)->void:
+	var motion:Vector2=at-down
+	var amt:float=-motion.y/214 if step==0 else (-motion.x/430 if step==1 else -motion.y/163)
+	if opening:amt=-amt if step!=2 else motion.x/107
+	set_progress(phase+clampf(amt,0,1)*(-1 if opening else 1))
 
 func _notification(what:int)->void:
-	if what==NOTIFICATION_APPLICATION_FOCUS_OUT and dragging:
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT,NOTIFICATION_WM_WINDOW_FOCUS_OUT] and dragging:
 		dragging=false;set_progress(phase)
 		if at_sea and not released:distance=0
 

@@ -29,6 +29,9 @@ func _gui_input(event:InputEvent)->void:
 	if freeze or tool=="":return
 	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
 		accept_event()
+		if event.canceled:
+			cancel()
+			return
 		if event.pressed:path=[pair(event.position)]
 		elif not path.is_empty():
 			if Rect2(Vector2.ZERO,size).has_point(event.position):
@@ -36,7 +39,9 @@ func _gui_input(event:InputEvent)->void:
 				apply()
 			cancel()
 	elif event is InputEventMouseMotion and not path.is_empty():
-		path.append(pair(event.position))
+		var point:=pair(event.position)
+		if path[-1]==point:return
+		path.append(point)
 		queue_redraw()
 
 func pair(pos:Vector2)->Array:

@@ -114,7 +114,9 @@ func _handle(event:InputEvent,photo:Button,id:String)->void:
     if not (event is InputEventMouseButton or event is InputEventMouseMotion):return
     var here:Vector2=photo.get_transform()*event.position
     if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
-        if event.pressed and moving==null:
+        if event.canceled:
+            _put_back()
+        elif event.pressed and moving==null:
             moving=photo
             offset=here-photo.position
             down=here
@@ -147,7 +149,7 @@ func _put_back()->void:
     frame.modulate=Color.WHITE
 
 func _notification(what:int)->void:
-    if what==NOTIFICATION_WM_WINDOW_FOCUS_OUT and not choosing:_put_back()
+    if what in [NOTIFICATION_WM_WINDOW_FOCUS_OUT,NOTIFICATION_APPLICATION_FOCUS_OUT] and not choosing:_put_back()
 
 func _pick(id:String)->void:
     if choosing or page.locked or (moving!=null and moving!=prints[id]):return

@@ -186,7 +186,8 @@ func run() -> void:
 	host.campaign.journey.state.intro_seen=true
 	await check_cooking(flip)
 	print("GRIP_RESULT ",count," ",issues)
-	host.queue_free()
-	await process_frame
-	await process_frame
-	quit(int(not issues.is_empty()))
+	# Closing the game also retires the running pan and mixer voices.
+	if issues.is_empty():
+		root.propagate_notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+	else:
+		quit(1)

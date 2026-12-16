@@ -49,7 +49,7 @@ class Pocket extends Button:
         mouse_default_cursor_shape = CURSOR_POINTING_HAND
 
     func _notification(what: int) -> void:
-        if what == NOTIFICATION_APPLICATION_FOCUS_OUT: _release()
+        if what in [NOTIFICATION_APPLICATION_FOCUS_OUT,NOTIFICATION_WM_WINDOW_FOCUS_OUT]: _release()
 
     func _gui_input(event: InputEvent) -> void:
         if holding and (event.is_action_pressed("ui_cancel") or (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT and event.pressed)):
@@ -62,6 +62,9 @@ class Pocket extends Button:
             accept_event()
         elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
             accept_event()
+            if event.canceled:
+                _release()
+                return
             if event.pressed:
                 grab_focus()
                 holding = true

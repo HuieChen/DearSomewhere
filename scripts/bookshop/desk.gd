@@ -39,6 +39,7 @@ var duration:Label
 var draft:Dictionary
 var sketch:Control
 var turning:Tween
+var pagination:Dictionary={}
 var sound_bed:AudioStreamPlayer
 
 func _ready()->void:
@@ -70,6 +71,7 @@ func _process(delta:float)->void:
 		if is_instance_valid(duration):duration.text="%02d ∶ %02d"%[int(seconds/60),int(seconds)%60]
 
 func _notification(what:int)->void:
+	if what==NOTIFICATION_WM_WINDOW_FOCUS_OUT:cancel_drag()
 	if what==NOTIFICATION_APPLICATION_FOCUS_OUT or what==NOTIFICATION_APPLICATION_PAUSED:
 		cancel_drag()
 		if is_inside_tree() and dirty:checkpoint_for_quit()
@@ -105,6 +107,7 @@ func _input(event:InputEvent)->void:
 		get_viewport().set_input_as_handled()
 		var d:=drag
 		drag={}
+		if event.canceled:return
 		var pos:Vector2=get_global_transform().affine_inverse()*event.position
 		if not Rect2(Vector2.ZERO,size).has_point(pos):return
 		var delta:Vector2=pos-d.start
@@ -667,6 +670,10 @@ func anchor_at(id:String,n:int,offset:=0)->Dictionary:
 func paginate_book(id:String,pt:int,spacing:int)->Array:
 	if not id.begins_with("S"):return Editions.spreads(id,pt,spacing)
 	var font:=get_theme_default_font()
+	# Keep only the current read-only edition. Marks and selections live on
+	# the text controls and are painted again on every turn.
+	var key:=[id,pt,spacing,en,font]
+	if pagination.get("key")==key:return pagination.spreads
 	var lines:=chapters(id)
 	var spreads:Array=[]
 	var layout:Dictionary={}
@@ -689,6 +696,7 @@ func paginate_book(id:String,pt:int,spacing:int)->Array:
 			spreads.append(layout)
 		layout.parts.append({"side":side,"y":used[side],"index":n,"text":text,"height":h})
 		used[side]+=h
+	pagination={"key":key,"spreads":spreads}
 	return spreads
 
 func spread_at(pages:Array,anchor:Dictionary)->int:
@@ -773,6 +781,7 @@ func reader()->void:
 		UI.place(text,canvas,Rect2(272 if part.side==0 else 887,223+part.y,420,part.height))
 		text.gui_input.connect(func(event:InputEvent):
 			if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
+				if event.canceled:return
 				if event.pressed:text.set_meta("start",event.position)
 				else:capture_selection.call_deferred(text,id,part.index,event.position))
 	if id=="S09" and p==0:
@@ -819,7 +828,7 @@ func turn(side:int)->void:
 	var p:int=route.p+side
 	if p<0 or p>=route.pages.size():return
 	next_turn=Time.get_ticks_msec()+170
-	jump(route.pages[p].anchor)
+	if not jump(route.pages[p].anchor):return
 	if lib.data.settings.get("reduce",false):return
 	var leaf:=AtlasTexture.new()
 	leaf.atlas=Stock
@@ -834,13 +843,19 @@ func turn(side:int)->void:
 	turning.parallel().tween_property(paper,"modulate:a",0.0,.11)
 	turning.tween_callback(paper.queue_free)
 
-func jump(anchor:Dictionary)->void:
-	if not ok(lib.remember(route.id,anchor),"journal_turn"):return
-	while route.screen!="reader":route=history.pop_back()
+func jump(anchor:Dictionary)->bool:
+	var depth:=history.size()
+	while depth>0 and route.screen!="reader":
+		depth-=1
+		if history[depth].screen=="reader":break
+	if route.screen!="reader" and (history.is_empty() or history[depth].screen!="reader"):return false
+	if not ok(lib.remember(route.id,anchor),"journal_turn"):return false
+	while history.size()>depth:route=history.pop_back()
 	route.anchor=anchor
 	route.erase("quote")
 	route.erase("source")
 	draw_page()
+	return true
 
 func paint_marks(text:RichTextLabel,id:String,selection:=Vector2i(-1,-1))->void:
 	var original:String=text.get_meta("original")
@@ -1256,7 +1271,7 @@ func writing()->void:
 	var editor:=input("Manuscript",Rect2(878,228,454,392),draft.pages[p],w("write.text"),true)
 	name_field.text_changed.connect(func(s):draft.title=s;changed())
 	author.text_changed.connect(func(s):draft.author=s;changed())
-	editor.text_changed.connect(func():draft.pages[p]=editor.text;changed())
+	editor.text_changed.connect(func():route.erase("confirm");draft.pages[p]=editor.text;changed())
 	save_draft=func():return lib.store("works",key,draft.duplicate(true))
 	var genres:=L("小说,随笔,诗歌,信件,漫画,图文书,独立小志,菜谱,旅行手记,幽默读物,生活指南,日记,自由创作,科普,攻略","Fiction,Essays,Poetry,Letters,Comics,Illustrated books,Zines,Recipes,Travel notes,Humour,Guides,Journal,Freeform,Science,Walkthroughs").split(",")
 	row("Genre",w("write.type")+"   ·   "+genres[int(draft.genre)],367,func():
@@ -1281,6 +1296,11 @@ func writing()->void:
 
 func page_edit(op:int)->void:
 	var p:int=route.p
+	if p<0 or p>=draft.pages.size():return
+	if (op in [-1,-2] and p==0) or (op==1 and p+1>=draft.pages.size()):return
+	if op==4 and draft.pages.size()<=1:return
+	var previous:Array=draft.pages.duplicate()
+	var unsaved:=dirty
 	match op:
 		-1,1:route.p+=op
 		-2:
@@ -1297,7 +1317,13 @@ func page_edit(op:int)->void:
 			draft.pages.remove_at(p)
 	route.erase("confirm")
 	changed()
-	redraw()
+	if not checkpoint_for_quit():
+		# The editor still has a callback for the original page index.
+		draft.pages=previous
+		route.p=p
+		dirty=unsaved
+		return
+	draw_page()
 
 func show_work(screen:String,version:=-1)->void:
 	changed()

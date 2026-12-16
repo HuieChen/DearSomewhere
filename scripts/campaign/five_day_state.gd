@@ -112,7 +112,7 @@ func _valid_chapter(day:int)->bool:
     var slots:Variant=state.get("chapter_saves",{})
     if not slots is Dictionary:return false
     var entry:Variant=slots.get(str(day))
-    return entry is Dictionary and int(entry.get("day",0))==day and _valid_save(entry)
+    return entry is Dictionary and entry.get("day")==day and _valid_save(entry)
 
 func _snapshot()->Dictionary:
     var snapshot:=state.duplicate()
@@ -840,15 +840,67 @@ func sleep()->bool:
 
 func has_save()->bool:return FileAccess.file_exists(path) or FileAccess.file_exists(path+".bak")
 
+func archive_before_restart()->bool:
+    # Starting from the cover need not call load_journey first. In that case
+    # the only readable journey may be .bak, which the next two saves rotate.
+    var suffix:=".before-new-"+str(Time.get_unix_time_from_system())
+    for source:String in [path,path+".bak"]:
+        if not FileAccess.file_exists(source):continue
+        var filename:=ProjectSettings.globalize_path(source)
+        var target:=filename+suffix
+        if FileAccess.file_exists(target) or DirAccess.copy_absolute(filename,target)!=OK:return false
+        var digest:=FileAccess.get_sha256(filename)
+        if digest.is_empty() or FileAccess.get_sha256(target)!=digest:return false
+    return true
+
+# JSON decodes even integer page numbers as floats. Validate the active
+# chapter before replacing state so a bad checkpoint can fall back to .bak.
+static func _index(value:Variant)->bool:
+    return (value is int or value is float) and value>=0 and value<2147483648 and value==int(value)
+
+static func _indices(values:Variant)->bool:
+    if not values is Array:return false
+    for value in values:
+        if not _index(value):return false
+    return true
+
+static func _readable_answer(data:Variant)->bool:
+    if not data is Dictionary:return false
+    for key in ["seen","prepared_pages","trace_marks"]:
+        if data.has(key) and not _indices(data[key]):return false
+    if not data.get("actions",[]) is Array:return false
+    return true
+
 func _valid_save(parsed:Variant)->bool:
-    if not parsed is Dictionary or parsed.get("format")!=FORMAT or int(parsed.get("version",0))!=1:return false
-    if int(parsed.get("day",0))<1 or int(parsed.get("day",0))>5:return false
+    if not parsed is Dictionary or parsed.get("format")!=FORMAT or parsed.get("version")!=1:return false
+    if not _index(parsed.get("day")) or parsed.day<1 or parsed.day>5:return false
+    if not _index(parsed.get("room",0)) or not parsed.get("finished",false) is bool:return false
+    if not parsed.get("flight_pending",false) is bool:return false
+    for key in ["task_marks","heard_town_news","briefings","exploration"]:
+        if not parsed.get(key,{}) is Dictionary:return false
+    for marks in parsed.get("task_marks",{}).values():
+        if not marks is Array:return false
     if not parsed.get("events") is Dictionary or not parsed.get("flags") is Dictionary or not parsed.get("evidence") is Dictionary:return false
     for item:Dictionary in catalog.events:
         var progress:Variant=parsed.events.get(item.id)
-        if not progress is Dictionary or not progress.get("work") is Dictionary or not progress.get("choices") is Dictionary or int(progress.get("step",-1))<0 or int(progress.step)>item.steps.size():return false
-        if bool(progress.get("done",false))!=(int(progress.step)==item.steps.size()):return false
+        if not progress is Dictionary or not progress.get("work") is Dictionary or not progress.get("choices") is Dictionary:return false
+        if not _index(progress.get("step")) or progress.step>item.steps.size():return false
+        if not progress.get("done") is bool or progress.done!=(int(progress.step)==item.steps.size()):return false
+        if item.id in ["cat_letter","old_quarrel"] and not progress.done and progress.step>2:
+            var decision:Variant=progress.choices.get("2",{})
+            if not decision is Dictionary or not decision.get("choice",parsed.flags.get(item.steps[2].flag,"")) is String:return false
+        for choice in progress.choices.values():
+            if not _readable_answer(choice):return false
+        for checkpoint in progress.work.values():
+            if not checkpoint is Dictionary:return false
+            if checkpoint.has("answer") and not _readable_answer(checkpoint.answer):return false
+    var batch:Dictionary=parsed.events.recipe.work.get("2",{}).get("answer",{})
+    if not batch.get("trial_cuts",[]) is Array:return false
     if not parsed.get("attic") is Dictionary or not parsed.get("journal") is Array:return false
+    for seen in parsed.attic.values():
+        if not _indices(seen):return false
+    for note in parsed.journal:
+        if not note is Dictionary:return false
     return true
 
 func _restore_last_draft()->void:
@@ -881,7 +933,8 @@ func _restore_active_chapter()->void:
         future.choices.erase("0")
         future.work.erase("0")
         future.work.erase("1")
-    for id:String in state.events:
+    for record:Dictionary in catalog.events:
+        var id:String=record.id
         var progress:Dictionary=state.events[id]
         progress.step=int(progress.step)
         # JSON stores numeric indices as floats. Desk and resident code use integer membership.
@@ -1025,7 +1078,14 @@ func save()->bool:
     if not active():return true
     last_error=""
     var directory:=ProjectSettings.globalize_path(path.get_base_dir())
-    if DirAccess.make_dir_recursive_absolute(directory)!=OK:last_error="无法创建旅程记录目录。";return false
+    if not DirAccess.dir_exists_absolute(directory):
+        var parent:=directory
+        while not DirAccess.dir_exists_absolute(parent):
+            if FileAccess.file_exists(parent) or parent==parent.get_base_dir():
+                last_error="无法创建旅程记录目录。"
+                return false
+            parent=parent.get_base_dir()
+        if DirAccess.make_dir_recursive_absolute(directory)!=OK:last_error="无法创建旅程记录目录。";return false
     var temporary:=path+".tmp"
     var file:=FileAccess.open(temporary,FileAccess.WRITE)
     if file==null:last_error="暂时无法写入旅程记录。";return false

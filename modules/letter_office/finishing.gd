@@ -18,22 +18,20 @@ const POUR_ANGLE:=-.46
 # The same kit enlarges in proportion to the envelope when the player leans in.
 const KIT_ZOOM:=440.0/preload("res://modules/letter_office/desk_view.gd").LETTERS.size.x
 const SPOON_SIZE:Vector2=Tools.AREAS.spoon.size*KIT_ZOOM
-const SEAL_SIZE:Vector2=Tools.AREAS.seal.size*KIT_ZOOM
+const SEAL_SIZE:=Vector2(167,308)
 const BEADS_SIZE:Vector2=Tools.AREAS.beads.size*KIT_ZOOM*.74
-const SPOON_BOWL:=Vector2(60.0/320,26.0/97)
+const SPOON_BOWL:=Vector2(51.0/320,34.0/97)
 const SPOON_REST:=Vector2(108,164)
-const HEATING_POINT:=Vector2(160,252)
+const HEATING_POINT:=Vector2(160,273)
 const MIN_CONTACT:=.12
 const SEAM_REACH:=80.0
 # Coordinates in the authored spoon sprite. The grip stays at its existing anchor.
 const SPOON_SOURCE:=Vector2(320,97)
-const SPOON_OPENING:=[Vector2(9,25),Vector2(16,16),Vector2(34,10),Vector2(60,8),
-	Vector2(88,10),Vector2(105,15),Vector2(114,25),Vector2(105,34),
-	Vector2(87,40),Vector2(60,42),Vector2(40,46),Vector2(31,40),Vector2(15,34)]
-const SPOON_LIP:=(Vector2(36,56)/SPOON_SOURCE-SPOON_BOWL)*SPOON_SIZE
-const BEAD_PILE:=Vector2(278,500)
+const SPOON_OPENING:=[Vector2(10,34),Vector2(15,25),Vector2(30,20),Vector2(51,18),Vector2(74,21),Vector2(89,27),Vector2(92,34),Vector2(86,44),Vector2(67,49),Vector2(51,50),Vector2(30,48),Vector2(16,42)]
+const SPOON_LIP:=(Vector2(51,60)/SPOON_SOURCE-SPOON_BOWL)*SPOON_SIZE
+const BEAD_PILE:=Vector2(286,498)
 # The centre of the left bead stays solid under both mouse and Enter.
-const PELLET_GRIP:=Vector2(.095,.76)
+const PELLET_GRIP:=Vector2(.145,.66)
 const STAMP_REST:=Vector2(1160,490)
 const DIE_HALF:=Vector2(31,24)
 const MATCH_REST:=Vector2(445,633)
@@ -197,7 +195,7 @@ func wax_input(p: Vector2, down: bool) -> void:
 			drag="match";match_pos=p;strike=0
 		elif phase=="PELLETS" and p.x<bead_origin().x+BEADS_SIZE.x*.472 and tool_hit("beads",p,bead_origin(),BEADS_SIZE):drag="pellets"
 		elif phase in ["MELT","POUR"] and tool_hit("spoon",p,spoon-SPOON_BOWL*SPOON_SIZE,SPOON_SIZE): drag="spoon";spoon_grip=p-spoon
-		elif phase=="STAMP" and tool_hit("seal",p,stamp-Vector2(.45,.88)*SEAL_SIZE,SEAL_SIZE):
+		elif phase=="STAMP" and tool_hit("seal",p,stamp-Vector2(.5,.946)*SEAL_SIZE,SEAL_SIZE):
 			drag="stamp";stamp_grip=p-stamp;press_time=0
 			contact_heard=false;returning_stamp=false
 			press_anchor=stamp
@@ -316,15 +314,15 @@ func tool_hit(id:String,point:Vector2,origin:Vector2,extent:Vector2)->bool:
 	return mask.get_bitv(Vector2i(uv*Vector2(mask.get_size())))
 
 func bead(at: Vector2, size: float = 1.0, _seed_value: int = 0) -> void:
-	Tools.Art.place(g,"pellet",Rect2(at-Vector2(10,8)*size,Vector2(20,16)*size))
+	g.draw_texture_rect_region(Tools.art("beads"),Rect2(at-Vector2(10,8)*size,Vector2(20,16)*size),Rect2(69,23,63,56))
 func candle_art() -> void:
-	var extent:Vector2=Tools.AREAS.candle.size*KIT_ZOOM*.82
+	var extent:Vector2=Vector2(195,306)
 	var scale:=extent.x/146.0
 	var cover:=0.0
 	Tools.paint_candle(g,Rect2(WICK-Tools.WICK_SOURCE*scale,extent),candle,time,cover,lerpf(.35,1.0,smoothstep(0,.18,burn_age)))
 func stamp_art(at: Vector2) -> void:
 	# The wood and brass travel as a single rigid body. The wax carries the pressure.
-	Tools.paint(g,"seal",Rect2(at-Vector2(.45,.88)*SEAL_SIZE,SEAL_SIZE))
+	Tools.paint(g,"seal",Rect2(at-Vector2(.5,.946)*SEAL_SIZE,SEAL_SIZE))
 
 func move_stamp(at:Vector2)->void:
 	if stamp.is_equal_approx(at):return
@@ -468,11 +466,12 @@ func draw_kit()->void:
 	g.draw_circle(match_pos-Vector2(1,1),3,Color("cf5532"),true,-1,true)
 	if match_lit:Tools.paint_flame(g,match_pos,.53,time)
 	var size:=BEADS_SIZE
-	var packet:=Rect2(bead_origin()+Vector2(.47,0)*size,size*Vector2(.53,.83))
-	Tools.Art.place(g,"packet",packet,3)
+	var packet:=Rect2(bead_origin()+Vector2(.47,0)*size,size*Vector2(.53,1))
+	var grain:=Tools.art("beads")
+	g.draw_texture_rect_region(grain,packet,Rect2(150,0,170,135))
 	if not pellets and not pour_committed:
 		var origin:=pointer-size*PELLET_GRIP if drag=="pellets" else bead_origin()
-		Tools.Art.place(g,"pellets",Rect2(origin+size*Vector2(0,.25),size*Vector2(.47,.75)),3.0)
+		g.draw_texture_rect_region(grain,Rect2(origin,size*Vector2(.47,1)),Rect2(0,0,150,135))
 	var tilt:=0.0
 	if phase=="POURING":tilt=POUR_ANGLE*smoothstep(0,.2,pour)*(1.0-smoothstep(.83,1,pour))
 	var lip:=spoon+SPOON_LIP.rotated(tilt)
@@ -498,7 +497,7 @@ func draw_spoon_wax()->void:
 		var opening:=PackedVector2Array()
 		for point:Vector2 in SPOON_OPENING:opening.append(spoon_point(point))
 		var pool_points:=PackedVector2Array()
-		var center:=Vector2(60-17*smoothstep(.0,.67,pour),27)
+		var center:=Vector2(51-12*smoothstep(.0,.67,pour),35)
 		var radii:=Vector2(36,12)*sqrt(liquid)
 		for index in 36:
 			var edge:=center+Vector2.from_angle(TAU*index/36)*radii
@@ -507,5 +506,5 @@ func draw_spoon_wax()->void:
 			g.draw_colored_polygon(region,Color("a65343"))
 	if heat<.98:
 		for index in 3:
-			var pixel:=Vector2(36+23*index,25)
+			var pixel:=Vector2(29+22*index,33)
 			bead(spoon_point(pixel),.86*(1.0-heat),index)

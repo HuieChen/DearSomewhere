@@ -50,9 +50,16 @@ func _attempt(language:String,briefing:bool)->void:
 		game.campaign._talk(journey.current_step())
 		var cue:=game.modal.get_node_or_null("TalkPrompt") as Control
 		if not _check(is_instance_valid(cue),label+" opens the resident’s speech cue"):return
+		# Project the cue after the new room has placed its actor and
+		# committed the overlay. Still use exactly one down/up pair.
+		await process_frame
+		await process_frame
+		if not _check(is_instance_valid(cue) and cue.is_visible_in_tree(),label+" cue remains visible"):return
+		print("RETRY_CUE ",label," ",cue.get_global_rect()," ",game.modal.name)
 		await _click(cue)
 	await create_timer(.4).timeout
 	var dialogue:Control=game.modal
+	if not briefing:print("RETRY_OPEN ",label," ",dialogue.name if is_instance_valid(dialogue) else "none"," ",journey.token())
 	if not _check(is_instance_valid(dialogue) and dialogue.has_meta("campaign_page"),label+" opens the authored conversation"):return
 	var arrow:=dialogue.get_node_or_null(dialogue.advance_name) as Control
 	if not _check(is_instance_valid(arrow),label+" has a visible advance arrow"):return

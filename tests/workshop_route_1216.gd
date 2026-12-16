@@ -36,6 +36,15 @@ func run()->void:
         verify(host.modal.context=="personal_compose" and is_instance_valid(d.folio),"personal day "+str(day+1))
         if day==0:
             await shot("personal")
+            await check_quill(d)
+            await press("move")
+            await tap(Vector2(1024,543))
+            verify(d.front.tool=="type" and d.editor.has_focus(),"quill focuses writing")
+            await tap(Vector2(1325,466))
+            verify(is_instance_valid(d.modal) and is_instance_valid(node("Postage0")),"envelope opens postage")
+            await key(KEY_ESCAPE)
+            await settle(.18)
+            verify(not is_instance_valid(d.modal) and d.draft().get("postage","")=="","leave blank stamp slot")
             await press("StationeryDrawer")
             await shot("stock")
             await press("Supply_cream")
@@ -198,12 +207,16 @@ func run()->void:
             verify(d.reading and d.review and not is_instance_valid(d.bottle),"read")
             await press("Reply")
             verify(not d.reading and d.draft().has("reply_to"),"reply")
-            var long_text:="风从海边吹来。Letters at sea. ".repeat(44)
+            var long_text:="风从海边吹来。Letters at sea. ".repeat(22)+"\n\n"+"Somewhere ".repeat(45)
             d.editor.insert_text_at_caret(long_text)
             await settle(.4)
             var joined:=""
             for piece in d.work().pages:joined+=piece.text
             verify(joined==long_text and d.work().pages.size()>1,"automatic pages, no lost text")
+            verify(d.answer().text==long_text,"no new breaks in sent text")
+            d.page_change(1,true)
+            verify(d.answer().text==long_text+"\n","manual sheet retains its break")
+            d.undo()
             d.undo()
             d.editor.insert_text_at_caret("Private reply")
             await settle(.2)
@@ -230,6 +243,7 @@ func run()->void:
     j.state.briefings={"5":true}
     for dependency:String in j.event("somewhere").get("after",[]):
         j.state.events[dependency].done=true
+        j.state.events[dependency].step=j.event(dependency).steps.size()
     host._post_office_room(1)
     await wait_ready()
     await settle(1)
@@ -248,6 +262,10 @@ func run()->void:
     await settle(1.55)
     await shot("plane")
     verify(host.view=="ending_still" and j.state.get("flight_pending",false),"flight launched")
+    var retry:bool="--qa-landing-retry" in OS.get_cmdline_user_args()
+    var temp_path:=ProjectSettings.globalize_path(j.path+".tmp")
+    var sent:=FileAccess.get_sha256(j.path)
+    if retry:verify(DirAccess.make_dir_absolute(temp_path)==OK,"block only the temporary file")
     verify(FileAccess.get_sha256("user://postal_writing_desk.json")==personal,"no cross-write")
     await settle(2.8)
     await key(KEY_ESCAPE)
@@ -255,14 +273,43 @@ func run()->void:
     await key(KEY_S)
     await settle(3)
     await shot("landing")
-    await key(KEY_ENTER)
+    if retry:
+        await wait_ready()
+        verify(not host.busy and host.view=="ending_still" and node("SaveFailureNotice")!=null,"landing error visible")
+        verify(j.state.get("flight_pending",false) and FileAccess.get_sha256(j.path)==sent,"sent letter unchanged")
+        await shot("landing-retry")
+        var message:=node("LandingMessage") as Label
+        if is_instance_valid(message):print("LANDING_MESSAGE ",message.get_global_rect()," ",message.get_visible_line_count()," ",message.is_visible_in_tree())
+        verify(message!=null and message.is_visible_in_tree() and message.get_visible_line_count()==1 and message.get_parent().get_global_rect().encloses(message.get_global_rect()),"landing notice fits the paper")
+        if DisplayServer.get_name()!="headless" and is_instance_valid(message):
+            var frame:=root.get_texture().get_image()
+            var scale_px:=Vector2(frame.get_size())/Vector2(1600,900)
+            var box:=Rect2i(Rect2(Vector2(467,350)*scale_px,Vector2(666,95)*scale_px))
+            var pixels:=0
+            for y in range(box.position.y,box.end.y):
+                for x in range(box.position.x,box.end.x):
+                    if frame.get_pixel(x,y).get_luminance()<.54:pixels+=1
+            verify(pixels>60,"visible explanatory ink above retry buttons")
+        verify(DirAccess.remove_absolute(temp_path)==OK,"allow saving again")
+    if retry and en:await click("RetryLanding")
+    else:await key(KEY_ENTER)
+    if retry:
+        var deadline:=Time.get_ticks_msec()+8000
+        while (host.view!="title" or host.busy) and Time.get_ticks_msec()<deadline:await process_frame
+        verify(not host.busy and host.view=="title" and node("NewShift")!=null,"retry opens a playable title within eight real seconds")
     await settle(1)
     await settle(1.2)
     verify(host.view=="title" and j.state.finished and not j.state.get("flight_pending",false),"returned to title")
+    if retry:
+        var saved=load("res://scripts/campaign/five_day_state.gd").new()
+        saved.path=j.path
+        verify(saved.load_journey() and saved.state.finished and not saved.state.get("flight_pending",false),"completion survived restart")
+        verify(node("SaveFailureNotice")==null and node("EndingReel")==null,"clean title after retry")
     await shot("title")
     print("STATE ",host.view," ",j.token()," ",j.state.finished)
     print("DONE ",checks," ",errors)
-    quit(errors.size())
+    if errors.is_empty():root.propagate_notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+    else:quit(1)
 
 func tap(at:Vector2)->void:
     await click_at(at*1600/1440)
@@ -286,6 +333,91 @@ func drag(a:Vector2,b:Vector2)->void:
         Input.parse_input_event(e)
         await process_frame
     await settle(.22)
+
+func rapid_click(at:Vector2)->void:
+    var p:=root.get_final_transform()*(at*1600/1440)
+    var move:=InputEventMouseMotion.new()
+    move.position=p;move.global_position=p
+    Input.parse_input_event(move)
+    for down in [true,false]:
+        var edge:=InputEventMouseButton.new()
+        edge.button_index=MOUSE_BUTTON_LEFT
+        edge.pressed=down
+        edge.button_mask=MOUSE_BUTTON_MASK_LEFT if down else 0
+        edge.position=p;edge.global_position=p
+        Input.parse_input_event(edge)
+        await process_frame
+
+func keystroke(code:Key,letter:String)->void:
+    for down in [true,false]:
+        var event:=InputEventKey.new()
+        event.keycode=code
+        event.unicode=letter.unicode_at(0)
+        event.pressed=down
+        Input.parse_input_event(event)
+        await process_frame
+
+func interrupt_quill(d,escape:bool)->void:
+    var start:=root.get_final_transform()*(Vector2(1024,543)*1600/1440)
+    var end:=root.get_final_transform()*(Vector2(810,469)*1600/1440)
+    var down:=InputEventMouseButton.new()
+    down.button_index=MOUSE_BUTTON_LEFT;down.pressed=true;down.button_mask=1
+    down.position=start;down.global_position=start
+    Input.parse_input_event(down)
+    await process_frame
+    var move:=InputEventMouseMotion.new()
+    move.button_mask=1;move.position=end;move.global_position=end
+    Input.parse_input_event(move)
+    await process_frame
+    verify(d.quill.held and d.quill.offset.length()>50,"quill follows a fast stroke")
+    if escape:
+        await shot("quill")
+        await key(KEY_ESCAPE)
+    else:
+        d.notification(Node.NOTIFICATION_WM_WINDOW_FOCUS_OUT)
+    var up:=down.duplicate() as InputEventMouseButton
+    up.position=end;up.global_position=end;up.pressed=false;up.button_mask=0
+    Input.parse_input_event(up)
+    await process_frame
+    verify(is_instance_valid(d) and not d.quill.held and d.front.tool=="move" and d.quill.offset==Vector2.ZERO,"interrupted pen returns without writing")
+
+func check_quill(d)->void:
+    var plus:Rect2=node("NewPage").get_global_rect()
+    verify(plus.position.y>=d.PAGE.end.y+20 and plus.end.y<=810,"page button clear of paper and desk edge")
+    verify(not node("DeskPen").get_global_rect().intersects(plus),"pen clear of page button")
+    await press("move")
+    await tap(Vector2(993,430))
+    verify(d.front.tool=="move","clear corner beside feather is not a writing shortcut")
+    await drag(Vector2(1024,543),Vector2(1098,109))
+    verify(d.front.tool=="move" and not d.quill.held,"release off paper cancels")
+    await interrupt_quill(d,true)
+    await interrupt_quill(d,false)
+    await tap(Vector2(1154,503))
+    verify(d.address.has_focus(),"address focus before pen")
+    var before:=Engine.get_process_frames()
+    await rapid_click(Vector2(1005,648))
+    await keystroke(KEY_A,"a")
+    print("QUILL entry frames ",Engine.get_process_frames()-before)
+    verify(d.leaf().text=="a" and d.address.text=="" and d.editor.has_focus(),"nib to first key on next frame")
+    await press("move")
+    await drag(Vector2(1052,473),Vector2(604,177))
+    await keystroke(KEY_B,"b")
+    verify(d.leaf().text=="ba","feather to first character")
+    await rapid_click(plus.get_center())
+    await keystroke(KEY_C,"c")
+    verify(d.page_index()==1 and d.leaf().text=="c","type immediately on added page")
+    verify(plus==node("NewPage").get_global_rect(),"add control stays put after first sheet")
+    await shot("second")
+    await rapid_click(node("PreviousPage").get_global_rect().get_center())
+    await keystroke(KEY_D,"d")
+    verify(d.leaf().text=="bad" and d.work().pages[1].text=="c","switch back and write on the right page")
+    await rapid_click(node("NextPage").get_global_rect().get_center())
+    verify(d.page_index()==1 and d.leaf().text=="c" and d.editor.has_focus(),"next page remains writable")
+    for i in 8:
+        if d.history.is_empty():break
+        d.undo()
+    verify(d.work().pages.size()==1 and d.leaf().text=="","undo writing and adding pages")
+    await settle(.15)
 
 func edit(d)->void:
     await press("type")

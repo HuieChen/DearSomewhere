@@ -131,11 +131,15 @@ func _update_accessibility()->void:
 
 func _start(event:InputEvent)->void:
     if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.pressed:
-        if host.busy or held:return
+        if event.canceled or host.busy or held:return
         held=true
         origin=lift.position+event.position
         aim=origin
-        if tween:tween.kill()
+        if tween:
+            tween.kill()
+            letter.scale=Vector2.ONE
+            letter.rotation=tilt
+            letter.position=home
         letter.z_index=4
         host.sound.play("letter_lift")
         _update_accessibility()
@@ -153,6 +157,9 @@ func _input(event:InputEvent)->void:
         _move(event.position)
     elif event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
         get_viewport().set_input_as_handled()
+        if event.canceled:
+            _return_home()
+            return
         if event.pressed:return
         _move(event.position)
         if not moving and not latched:
@@ -169,7 +176,7 @@ func _input(event:InputEvent)->void:
             else:host._visit_map_destination(chosen)
 
 func _notification(what:int)->void:
-    if what==NOTIFICATION_WM_WINDOW_FOCUS_OUT and held:_return_home()
+    if what in [NOTIFICATION_WM_WINDOW_FOCUS_OUT,NOTIFICATION_APPLICATION_FOCUS_OUT] and held:_return_home()
 
 func _move(viewport_point:Vector2)->void:
     aim=get_global_transform_with_canvas().affine_inverse()*viewport_point
