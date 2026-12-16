@@ -58,25 +58,25 @@ func _drafts()->void:
     _caption(page._tr("替南星选一封回信，按上爪印。","Pick a reply for Star South’s paw print."),Rect2(358,26,684,64))
     for i in page.step.options.size():
         var option:Dictionary=page.step.options[i]
-        var paper:=Mail.place(self,"cici_sheet",Rect2(0,0,524,460))
+        var paper:=Mail.place(self,"cici_sheet",Rect2(0,0,426,374))
         var crop:=Mail.stock_bounds(paper)
-        var x:=700.0+(-1 if i==0 else 1)*(crop.size.x*.5+48)
-        var card:=_target(option,Rect2(Vector2(x,349)-crop.size*.5,crop.size))
+        var x:=700.0+(-1 if i==0 else 1)*(crop.size.x*.5+35)
+        var card:=_target(option,Rect2(Vector2(x,299)-crop.size*.5,crop.size))
         paper.reparent(card,false)
         paper.position=-crop.position
         paper.mouse_filter=MOUSE_FILTER_IGNORE
-        var line:=UI.label(card,"",Rect2(crop.size*Vector2(.115,.15),crop.size*Vector2(.77,.55)),26,Color("533c31"))
+        var line:=UI.label(card,"",Rect2(crop.size*Vector2(.08,.092),crop.size*Vector2(.84,.625)),26,Color("533c31"))
         line.name="ReplyText"
         line.text=page._localized(option,"label")
         line.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
         line.mouse_filter=MOUSE_FILTER_IGNORE
         line.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-        while line.get_minimum_size().y>crop.size.y*.54 and line.get_theme_font_size("font_size")>20:
+        while line.get_minimum_size().y>crop.size.y*.62 and line.get_theme_font_size("font_size")>20:
             line.add_theme_font_size_override("font_size",line.get_theme_font_size("font_size")-1)
-        line.size=crop.size*Vector2(.77,.55)
+        line.size=crop.size*Vector2(.84,.625)
         var stamp:=Ink.impression(card,"dog",crop.size*Vector2(.77,.824),crop.size.x*.15,-11,.15)
         stamp.name="Paw"
-        card.rotation=-.024 if i==0 else .026
+        card.rotation=-.046 if i==0 else .046
 
 func _photographs()->void:
     var tip:=_caption(page._tr("挑一张装进相框，另一张留给 cici。","Frame one photo to send. Cici keeps the other."),Rect2(324,35,752,68))
