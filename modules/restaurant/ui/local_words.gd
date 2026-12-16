@@ -502,7 +502,7 @@ const COOKING := {
 	"调料用完了，或盘里的调料已到上限。":"The bottle or plate has reached its limit.",
 	"直接装盘出餐":"Plate & serve",
 	"成品淋酱":"Drizzle sauce",
-	"趁热端上。想做汤的话，等锅里的汤热了再用汤碗盛。":"Serve it while it is warm. For soup, heat the broth before ladling it into a bowl.",
+	"趁热端上。盛汤先选「汤碗」，再点「从锅盛汤」。":"Serve it warm. For soup, choose Soup bowl, then Ladle.",
 	"让清鲜的食材做主味，少加一点调料。":"Let fresh ingredients lead. Go easy on the seasoning.",
 	"用本身带甜味的食材，酱汁少一点。":"Choose naturally sweet food and go easy on the sauce.",
 	"碗里的汤还是热的。":"The broth is still warm.",

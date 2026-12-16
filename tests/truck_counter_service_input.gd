@@ -840,6 +840,9 @@ func visit(day:int,place:String,minute:int)->void:
 			var plate_point:Vector2=(piece.position-w.plate.center)/game._plating_canvas.PLATE_WORLD_RADII
 			verify(plate_point.length()<=1.0,"plate anchor survived the pan physics tick")
 	await snap("plate")
+	if day==1:
+		var hint: String = game._word(game.GuestRequests.plating_hint({"brief_kind":"comfort"}))
+		verify((hint.contains("Soup bowl") and hint.contains("Ladle")) if flow.english else (hint.contains("汤碗") and hint.contains("从锅盛汤")),"plating explains the bowl and ladle in the active language")
 	if day==4: await check_quick_dressing(view)
 	if day==3 and "--bowl-retry" in OS.get_cmdline_user_args():
 		var stock:float=w.pan.water_ml

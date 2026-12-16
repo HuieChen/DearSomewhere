@@ -148,7 +148,7 @@ static func plate_contrast(snapshot: Dictionary, catalog: Dictionary) -> String:
 static func plating_hint(guest: Dictionary) -> String:
 	match guest.get("brief_kind", ""):
 		"contrast": return "让客人分开尝两口。可以分开放食材，也可以只给一边淋酱。"
-		"comfort": return "趁热端上。想做汤的话，等锅里的汤热了再用汤碗盛。"
+		"comfort": return "趁热端上。盛汤先选「汤碗」，再点「从锅盛汤」。"
 		"fresh": return "让清鲜的食材做主味，少加一点调料。"
 		"sweet": return "用本身带甜味的食材，酱汁少一点。"
 	return ""
