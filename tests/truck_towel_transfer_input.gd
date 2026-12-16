@@ -253,11 +253,14 @@ func run() -> void:
 		if n==1: low=gain
 		else: check(absf(gain-low)<.012,"identical push with one or twelve packets")
 		await close_scene()
-	for mode:String in ["draw","fast","dense","slow"]:
+	# A complete slow scoop is intentional too. A shallow version of
+	# that same stroke, with the same duration, must stay on the pan.
+	for mode:String in ["draw","fast","dense","slow","brush"]:
 		await fresh()
 		var direction:Vector2=lens._scoop_direction(position_of_bite())
-		var frames := 1 if mode=="fast" else (40 if mode=="slow" else 12)
-		await stroke(mode,direction*119.0,5 if mode=="dense" else 1,frames,mode!="slow")
+		var frames := 1 if mode=="fast" else (40 if mode in ["slow","brush"] else 12)
+		var span := 34.0 if mode=="brush" else 119.0
+		await stroke(mode,direction*span,5 if mode=="dense" else 1,frames,mode!="brush")
 		await close_scene()
 	var file := FileAccess.open(out.path_join("stroke.json"),FileAccess.WRITE)
 	file.store_string(JSON.stringify({"checks":checks,"issues":issues,"metrics":samples},"  "))
