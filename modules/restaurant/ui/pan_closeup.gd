@@ -532,7 +532,12 @@ func _process(dt: float) -> void:
 	elif offer_oil:
 		hint.text = "Drag in some oil" if english else "先拖油瓶，倒点油"
 	elif not has_food and not pieces.is_empty():
-		hint.text = "Tap Add to pan" if english else "点「备菜下锅」"
+		if not game.prep.pending.is_empty() or game.prep._settling>0.0:
+			hint.visible = false
+		elif game.prep.batches().is_empty():
+			hint.text = "The board is empty" if english else "案板上还没菜"
+		else:
+			hint.text = "Ready for the pan" if english else "菜可以下锅了"
 	elif pieces.is_empty() and _wet>0.0:
 		hint.text = "Salt to taste" if english else "做汤可加少许海盐"
 	else:
