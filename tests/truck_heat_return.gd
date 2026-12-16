@@ -132,7 +132,7 @@ func serve() -> void:
 	await pause(.8)
 	if not require(game.session.served==1 and game._modal_kind=="dish_showcase","one delivery"):return
 	report.review = str(game._pending_serve_result.feedback)
-	var reply := ("I was hoping for something warm. Bring it over hot next time." if english else "我还是想吃口热的。下次锅里热了再端。") if variant_id==2 else ("Still warm when it got here. Let me have a bite." if english else "端来的时候还热乎。先给我来一口。")
+	var reply := ("Oh, it's gone cold." if english else "怎么都凉了？") if variant_id==2 else ("I love mushrooms straight from the pan." if english else "蘑菇趁热吃真香。")
 	check(report.review==reply, "the guest responds to the actual temperature and player choice")
 	if not await hit_action(kitchen_view,"看看客人的反馈  ▶"):return
 	await pause(.5)

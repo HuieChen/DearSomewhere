@@ -220,16 +220,16 @@ func check_quick_dressing(view:Control) -> void:
 	var guest := {"brief_kind":"surprise","brief_en":game.service.english}
 	var reaction := {}
 	game.GuestRequests.review(sample,guest,game.session._catalog,reaction)
-	verify(reaction.feedback.contains("seasoning" if game.service.english else "调味"),"a dressed cucumber is not described as plain")
+	verify(reaction.feedback == ("What did you put on this cucumber? It's good." if game.service.english else "这黄瓜怎么拌的？挺好吃的。"),"a dressed cucumber is not described as plain")
 	sample.presentation.strokes.clear()
 	game.GuestRequests.review(sample,guest,game.session._catalog,reaction)
-	verify(reaction.feedback.contains("Just one" if game.service.english else "原味"),"undressed cucumber retains original reply")
+	verify(reaction.feedback == ("Just cucumber?" if game.service.english else "就黄瓜呀？"),"undressed cucumber retains original reply")
 	# A pour in the pan contributes a measured volume even with no plate strokes.
 	sample.ingredients.append({"id":"vinegar","liquid_state":{"volume_ml":.35}})
 	var review = load("res://modules/restaurant/domain/customer_review.gd")
 	reaction = review.compose(sample,guest,game.session._catalog,80)
 	game.GuestRequests.review(sample,guest,game.session._catalog,reaction)
-	verify(reaction.feedback.contains("seasoning" if game.service.english else "调味"),"vinegar applied in the pan counts too")
+	verify(reaction.feedback == ("What did you put on this cucumber? It's good." if game.service.english else "这黄瓜怎么拌的？挺好吃的。"),"vinegar applied in the pan counts too")
 	sample.ingredients[1].liquid_state.volume_ml = 90.0
 	reaction = review.compose(sample,guest,game.session._catalog,80)
 	game.GuestRequests.review(sample,guest,game.session._catalog,reaction)
@@ -1263,6 +1263,14 @@ func visit(day:int,place:String,minute:int)->void:
 		for piece in batch:
 			verify(is_instance_valid(piece) and absf(float(piece.mass)+float(piece.get_meta("thermal").evaporated_kg)-float(served_weights[piece.get_instance_id()]))<.00001,"service preserves weight after steam")
 	await create_timer(.59).timeout
+	var spoken: String = game._pending_serve_result.feedback
+	var bubble: RichTextLabel = game.modal.get_node_or_null("GuestConversation/SpokenLine")
+	if not verify(is_instance_valid(bubble) and bubble.is_visible_in_tree(), "the guest speaks at the counter"):return
+	var reply_deadline := Time.get_ticks_msec()+3200
+	while bubble.visible_characters>=0 and Time.get_ticks_msec()<reply_deadline:await process_frame
+	verify(bubble.get_parsed_text()==spoken and bubble.get_content_height()<=bubble.size.y+1,"meal reply fits the dialogue paper")
+	verify(game._letters[-1].feedback==spoken, "the guest note keeps the same reply")
+	print("TASTE ", tag, " ", guest, " ", spoken)
 	await snap("feedback")
 	if not await finish_line(view,"feedback"):return
 	if not await wait_stage(flow,"order"):return

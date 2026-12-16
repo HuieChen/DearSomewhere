@@ -27,13 +27,18 @@ var opened:=false
 var page:=0
 var reading:=-1
 var clock:=0.0
+var water:TextureRect
 var afloat:Array[Button]=[]
+var hulls:Array[Node2D]=[]
 var positions:Array[Vector2]=[]
 var unread_count:=0
 var pending:=false
 
 func open(locale:String,today:int,leave:Callable,outer_close:=false)->void:
 	name="SeaLetterShore"
+	# The cover/HUD attach this script after the overlay has entered the tree.
+	# Explicitly register the same float updates used by the desk instance.
+	set_process(true)
 	en=locale=="en"
 	day=today
 	close_action=leave
@@ -41,7 +46,7 @@ func open(locale:String,today:int,leave:Callable,outer_close:=false)->void:
 	canvas.size=Vector2(1440,810)
 	canvas.scale=size/canvas.size
 	add_child(canvas)
-	Coast.water(canvas)
+	water=Coast.water(canvas)
 	audio=Audio.new()
 	add_child(audio)
 	audio.bank["cork_pop"]=AudioStreamWAV.load_from_buffer(FileAccess.get_file_as_bytes("res://modules/letter_office/atelier/art/cork_out.wav.bin"))
@@ -57,11 +62,13 @@ func _process(delta:float)->void:
 	clock+=delta
 	for i in afloat.size():
 		var b:=afloat[i]
-		b.position=positions[i]+Vector2(7*sin(clock*.78+i),6*sin(1.96*clock+i*1.7))
-		b.queue_redraw()
+		var phase:=roll_phase(i)
+		b.position=positions[i]+Vector2(13*sin(clock*.87+i*3.9),9*sin(phase)+3*sin(.77*clock+i))
+	for hull in hulls:hull.queue_redraw()
 
 func clear_content()->void:
 	afloat.clear()
+	hulls.clear()
 	positions.clear()
 	if is_instance_valid(content):
 		canvas.remove_child(content)
@@ -93,7 +100,7 @@ func list_bottles()->void:
 	for i in count:
 		var id:=ids[page*3+i]
 		var x:=720+(i-(count-1)*.5)*390.0
-		var y:=447.0 if count==1 else (492.0 if i%2==0 else 356.0)
+		var y:float=447.0 if count==1 else [506.0,362.0,446.0][i]
 		add_float(id,Vector2(x,y),i)
 	if pages>1:
 		Coast.paper(content,"%d / %d"%[page+1,pages],Rect2(653,143,134,48))
@@ -111,6 +118,17 @@ func toggle_list()->void:
 	page=0
 	list_bottles()
 
+func roll_phase(i:int)->float:
+	return clock*(1.73+.11*i)+2.31*i
+
+func add_hull(host:Node)->Node2D:
+	var hull:=Node2D.new()
+	hull.name="GlassAndSurf"
+	hull.material=water.material
+	host.add_child(hull)
+	hulls.append(hull)
+	return hull
+
 func add_float(id:int,center:Vector2,i:int)->void:
 	var b:=Button.new()
 	b.name="Drift"+str(id)
@@ -122,18 +140,16 @@ func add_float(id:int,center:Vector2,i:int)->void:
 	UI.place(b,content,Rect2(origin,Vector2(314,204)))
 	positions.append(origin)
 	afloat.append(b)
+	var hull:=add_hull(b)
+	hull.show_behind_parent=true
+	var direction:float=-1.0 if i==1 else 1.0
+	var extent:float=.493 if center.y==447 else [.466,.322,.4][i]
+	hull.draw.connect(func():
+		var phase:=roll_phase(i)
+		var pitch:=(-.17+.084*sin(phase-.75)+.035*sin(phase*.65+i))*direction
+		Coast.afloat(hull,Vector2(157,102),b.position,extent,pitch,id,phase,direction))
 	b.draw.connect(func():
 		var pick:=b.is_hovered() or b.has_focus()
-		var point:=Vector2(157,100-(6 if pick else 0))
-		var angle:=-.27+.055*sin(clock*1.94+i)
-		var s:=2.22 if pick else 2.07
-		for j in 2:
-			var phase:=fposmod(clock*.45+j*.5+i*.23,1.0)
-			var arc:=PackedVector2Array()
-			for k in 31:
-				arc.append(point+Vector2(0,31)+Vector2.from_angle(PI*k/30.0)*Vector2(117+phase*58,11+phase*21))
-			b.draw_polyline(arc,Color(1,1,.95,(1.0-phase)*.9),4,true)
-		Coast.glass(b,point,s,angle,id)
 		var title:=("Read" if en else "已读") if opened else ("Open" if en else "拆开")
 		if pick or opened:
 			var band:=Rect2(103,166,108,35)
@@ -150,6 +166,12 @@ func show_letter(id:int)->void:
 	var back:=UI.paper_action(content,"Back to shore" if en else "回到海边",Rect2(598,706,244,58),request_close,true)
 	back.name="ReturnToTide"
 	back.grab_focus()
+	var empty:=add_hull(content)
+	empty.name="UncorkedBottle"
+	empty.draw.connect(func():
+		var phase:=roll_phase(0)
+		var at:=Vector2(238+12*sin(clock*.84),473+9*sin(phase))
+		Coast.afloat(empty,at,Vector2.ZERO,.406,-.23+.085*sin(phase-.75),id,phase,1.0,false,1,true))
 	var page_node:=Control.new()
 	page_node.name="SeaLetter"
 	UI.place(page_node,content,Rect2(406,65,628,607))
@@ -158,7 +180,6 @@ func show_letter(id:int)->void:
 		var area:=Rect2(Vector2.ZERO,page_node.size)
 		page_node.draw_texture_rect_region(STOCK.STOCK,Rect2(Vector2(-6,8),area.size),STOCK.STOCK_REGION,Color("18464f63"))
 		STOCK.sheet(page_node,area)
-		Coast.glass(page_node,Vector2(-75,432),1.83,-1.18,id)
 		page_node.draw_line(Vector2(65,93),Vector2(563,93),Color("aa916a66"),1.8))
 	var header:=Coast.caption_line(page_node,("Sea mail   /   %02d" if en else "海上来信   /   %02d")%(id+1),Rect2(63,35,498,49),25,Coast.INK)
 	header.add_theme_font_override("font",UI.ACTION_FONT)
