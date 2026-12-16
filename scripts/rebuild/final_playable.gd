@@ -86,6 +86,7 @@ var corner_practice:Dictionary={}
 var _shop_fronts:Dictionary={}
 var clock: Label
 var carried := ""
+const Bookshop=preload("res://scripts/bookshop/room.gd")
 var view := "title"
 var _observation:Control
 var _observation_hidden:Array=[]
@@ -335,6 +336,7 @@ func _prepare_quit() -> bool:
 	elif not core.state.active_operation.is_empty():
 		_show_save_problem(_tr("先把手里的纸收好，再退出。","Put the paper away before you quit."))
 		return false
+	if view=="bookshop_free":return true
 	if campaign.active():
 		if campaign.persist():return true
 		_show_save_problem(campaign.localized_error(campaign.journey.last_error))
@@ -373,6 +375,7 @@ func _update_preference_save_notice()->void:
 	notice.mouse_filter=Control.MOUSE_FILTER_IGNORE
 
 func _input(event:InputEvent)->void:
+	if is_instance_valid(modal) and modal.name=="SolmereBooks" and event is InputEventKey and event.keycode!=KEY_F11:return
 	if event is InputEventKey and event.pressed and not event.echo and is_instance_valid(preferences):
 		if not event.ctrl_pressed and not event.meta_pressed and not event.shift_pressed and ((not event.alt_pressed and event.keycode==KEY_F11) or (event.alt_pressed and event.keycode==KEY_ENTER)):
 			preferences.set_value("display_mode","windowed" if get_window().mode==Window.MODE_FULLSCREEN else "fullscreen")
@@ -499,6 +502,7 @@ func _unhandled_input(event:InputEvent) -> void:
 				elif modal.has_method("close_safely"): modal.close_safely()
 				elif not core.state.active_operation.is_empty(): return
 				else: _dismiss_modal(true)
+			elif view=="bookshop_free":_title()
 			elif view=="observatory":_observation.request_close()
 			elif view!="title": _pause()
 			else:_request_quit()
@@ -655,6 +659,10 @@ func _title() -> void:
 	var exit_button:=_cover_button("exit","QuitGame",Rect2(Vector2(6522,3616)*logical_scale,Vector2(680,417)*logical_scale),_tr("退出游戏","Exit"),_request_quit)
 	_refresh_cover_language()
 	var menu:Array=[start,resume,options,exit_button]
+	if Bookshop.Library.unlocked(campaign.journey):
+		var stay:=UI.paper_action(stage,_tr("再待一会儿","Stay a Little Longer"),Rect2(125,796,337,62),Bookshop.visit.bind(self))
+		stay.name="StayALittleLonger"
+		menu.insert(3,stay)
 	for i:int in range(menu.size()):
 		menu[i].focus_neighbor_top=menu[i].get_path_to(menu[posmod(i-1,menu.size())])
 		menu[i].focus_neighbor_bottom=menu[i].get_path_to(menu[(i+1)%menu.size()])
@@ -1308,6 +1316,7 @@ func _interior_for(place:String)->Texture2D:
 	if pixels==null:
 		push_error("Could not open artwork: "+path)
 		return null
+	if place=="bookstore":Bookshop.Cat.clear_floor(pixels)
 	_interior_texture=ImageTexture.create_from_image(pixels)
 	_interior_id=place
 	return _interior_texture
@@ -1330,11 +1339,15 @@ func _shop_room(place: String) -> void:
 	art.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	UI.place(art,stage,Rect2(0,0,1600,900))
 	RoomLight.attach(art,place,int(core.state.minute))
+	if place=="bookstore":Bookshop.install(self)
 	var actor:=_shop_actor(place)
 	stage.set_meta("keeper_location",whereabouts)
 	stage.set_meta("shop_actor",actor)
 	if whereabouts=="inside":
 		var resident:=_seat_shop_resident(place, actor, art)
+		# The cat sits on the customer side of the counter. The shelf targets
+		# stay behind the resident and her conversation bubble.
+		if place=="bookstore":stage.move_child(stage.get_node("BookshopCat"),-1)
 		var label: String = {
 			"bookseller": _tr("和 Maya 说话","Talk to Maya"),
 			"record_clerk": _tr("与店员交谈", "Speak to the clerk"),
