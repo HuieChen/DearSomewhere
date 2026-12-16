@@ -3,6 +3,8 @@ extends Control
 ## Cooking has its own camera. The service window never moves between stations.
 const Art = preload("res://modules/restaurant/assets/truck_art.gd")
 const Sink = preload("res://modules/restaurant/world/sink_faucet.gd")
+const RoomLight = preload("res://scripts/rebuild/room_light.gd")
+const CookerPaint = preload("res://modules/restaurant/assets/parked_cooker.gdshader")
 const VIEW := Transform2D(Vector2(.9,0), Vector2(0,.9), Vector2(40,61))
 const LID_FOOT := Vector2(530,646)
 const SILL := Rect2(350,631,862,28)
@@ -13,6 +15,10 @@ var _apron: Node2D
 var _serving_only := false
 const COUNTER := Rect2(0,708.75,1570,191.25)
 const GRAIN := Rect2(0,678,1570,131)
+# The painted counter ends at y=809. The worktop camera extends below it.
+const STOVE_FOOT := Vector2(1108,784)
+const STOVE_WIDTH := 250.0
+const RIM_WIDTH := 208.0
 
 func _ready() -> void:
 	name = "Worktop"
@@ -38,10 +44,13 @@ func _sync_apron() -> void:
 func present_service_surface() -> void:
 	if _serving_only: return
 	_serving_only = true
+	var tint := RoomLight.color_at(room.kitchen.context.get("minute",540), RoomLight.ROOM_COLORS)
+	_place_cooker(tint)
 	# Leave the cooking world hidden, even while the guest changes.
 	var lid := Node2D.new()
 	lid.name = "ParkedLid"
 	lid.transform = VIEW
+	lid.modulate = tint
 	lid.draw.connect(room.kitchen.world.lid.paint_parked.bind(lid))
 	add_child(lid)
 	var tools := Node2D.new()
@@ -63,6 +72,33 @@ func present_service_surface() -> void:
 	add_child(lip)
 	_sync_apron()
 	queue_redraw()
+
+func _place_cooker(tint:Color) -> void:
+	# Register both paintings by their actual contact points. A transparent
+	# margin below the pan and its long handle make the image centre unsuitable.
+	var stove := _parked_sprite("ParkedStove", Art.texture("burner"), tint, false)
+	var factor := STOVE_WIDTH / stove.texture.get_width()
+	stove.scale = Vector2.ONE * factor
+	stove.position = STOVE_FOOT - Vector2(STOVE_WIDTH * .5, stove.texture.get_height() * factor)
+	var pan := _parked_sprite("ParkedSkillet", Art.texture("skillet"), tint, true)
+	# Front grate on the 470 x 273 stove. The pan's 1040-wide lip and
+	# curved foot are measured in the original 1774 x 887 painting.
+	var grate := stove.position + Vector2(235,130) * factor
+	pan.scale = Vector2.ONE * (RIM_WIDTH / 1040.0)
+	pan.position = grate - Vector2(648,715) * pan.scale
+
+func _parked_sprite(label:String, art:Texture2D, tint:Color, skillet:bool) -> Sprite2D:
+	var sprite := Sprite2D.new()
+	sprite.name = label
+	sprite.texture = art
+	sprite.centered = false
+	sprite.modulate = tint
+	var ink := ShaderMaterial.new()
+	ink.shader = CookerPaint
+	ink.set_shader_parameter("skillet",skillet)
+	sprite.material = ink
+	add_child(sprite)
+	return sprite
 
 func _draw_parked_tools(target: Node2D) -> void:
 	# The painted cat is further left and higher than the movable worktop cup.
@@ -99,13 +135,13 @@ func _draw_sink_front() -> void:
 
 func _draw() -> void:
 	if _serving_only:
-		# Keep the original utensil pot, plates, sink, cloth and board. Only
-		# the hob and empty pan are separate layers of the window painting.
-		const Pan = preload("res://modules/restaurant/world/pan_geometry.gd")
-		var pan_rect: Rect2 = Pan.ART_RECT
-		pan_rect.position += room.kitchen.world.pan.home_offset()
-		draw_texture_rect(Art.texture("burner"),VIEW*room.BURNER_RECT,false)
-		draw_texture_rect(Pan.texture(),VIEW*pan_rect,false)
+		# Let the wood show between the feet and the bevel.
+		draw_set_transform(STOVE_FOOT + Vector2(3,-4),0,Vector2(1,.085))
+		draw_circle(Vector2.ZERO,STOVE_WIDTH*.51,Color("8e563324"))
+		for side in [-1,1]:
+			draw_set_transform(STOVE_FOOT + Vector2(side*STOVE_WIDTH*.42,0),0,Vector2(1,.19))
+			draw_circle(Vector2.ZERO,17,Color("78432640"))
+		draw_set_transform(Vector2.ZERO)
 		return
 	var paint := Art.texture("room")
 	# Replace only the still-life props baked into the lower part of the
