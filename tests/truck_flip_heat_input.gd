@@ -89,6 +89,8 @@ func check_cooking(flip:bool) -> void:
 	var s:Dictionary=food.get_meta("thermal")
 	var cooker=game.world.reactions
 	var label:Label=flow.heat_note
+	var prompt := "Golden. Flick up to flip." if lang=="en" else "底下煎黄了，往上挑就能翻面"
+	var urgent_prompt := "Flip now or it'll burn!" if lang=="en" else "快翻面，底下要糊了！"
 	if "--live-heat" in OS.get_cmdline_user_args():
 		# No manual simulation advance. Measure the same flame in the real pan.
 		var wall := Time.get_ticks_msec()
@@ -108,7 +110,11 @@ func check_cooking(flip:bool) -> void:
 			if game.session.plate().burnt:break
 			if game.Session.Thermal.turn_risk(s)>=game.Session.Thermal.TURN_SOON and last+1.0<seconds:
 				last=seconds
-				if first_gold<0: first_gold=seconds
+				if first_gold<0:
+					first_gold=seconds
+					await process_frame
+					verify(label.is_visible_in_tree() and label.text==prompt,"live pan shows how to turn the golden side")
+					await snap("live-prompt")
 				var old:int = s.contact_face
 				var point:Vector2=part.art.position
 				var direction:Vector2=pan._scoop_direction(point)
@@ -130,7 +136,6 @@ func check_cooking(flip:bool) -> void:
 	var burned := -1
 	var turns := 0
 	var next := 0
-	var prompt := "Golden underneath" if lang=="en" else "底下煎黄了"
 	for i in range(1,145):
 		cooker.advance(.25)
 		await process_frame
@@ -139,13 +144,13 @@ func check_cooking(flip:bool) -> void:
 		if label.text==prompt and warned<0:
 			warned=i
 			verify(not game.session.plate().burnt,"first prompt is early")
-			verify(label.get_line_count()==1 and label.get_rect().end.y<=flow.plate.position.y,"instruction fits")
+			verify(label.is_visible_in_tree() and label.get_line_count()==1 and label.get_rect().end.y<=flow.plate.position.y,"instruction fits")
 			await snap("turn")
 			next=i+4
-		if label.text.begins_with("Edges browning") or label.text.begins_with("边上开始焦了"):
+		if label.text==urgent_prompt:
 			if urgent<0:
 				urgent=i
-				verify(label.get_line_count()==1,"urgent prompt fits")
+				verify(label.is_visible_in_tree() and label.get_line_count()==1,"urgent prompt fits")
 				await snap("urgent")
 		if flip and next>0 and i==next:
 			var side:int=s.contact_face
@@ -167,7 +172,7 @@ func check_cooking(flip:bool) -> void:
 	await snap("final")
 	var dish:Dictionary=game.session.plate()
 	print("SEAR ",tag," warning ",warned*.25," urgent ",urgent*.25," burn ",burned*.25," turns ",turns," brown ",s.brown," char ",s.char," cooked ",s.cooked," status ",label.text)
-	verify(warned>0 and label.text!=prompt,"warning appears, resolves on shutoff")
+	verify(warned>0 and label.text not in [prompt,urgent_prompt],"warning appears, resolves on shutoff")
 	if flip:
 		verify(turns>=2 and not dish.burnt and dish.raw_count==0,"flipped meal ready")
 	else:
