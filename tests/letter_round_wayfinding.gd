@@ -270,7 +270,8 @@ func run()->void:
     if not await click("PresentEnvelope") or not await click("OfferToResident"):quit(1);return
     await settle(.45)
     if not verify(node("ReadDialogue")!=null,"the grocer can notice the outside without identifying the addressee"):quit(1);return
-    verify(("little words" if english else "小字") in node("SpokenLine").get_parsed_text(),"the question refers to the stamp")
+    var outside_line:String=node("SpokenLine").get_parsed_text()
+    verify(("small print" if english else "小字") in outside_line and ("paw print" if english else "爪印") in outside_line,"the witness only notices the small print beside the stamp")
     await shot("first-miss")
     for i in 6:
         if node("ReadDialogue")==null:break
@@ -308,6 +309,8 @@ func run()->void:
     if not verify(node("ReadDialogue")!=null,"cici still has the original conversation"):quit(1);return
     await key(KEY_ESCAPE)
     verify(j.token()=="mayor:1" and j.delivery_record("mayor:4").is_empty(),"leaving cici mid-conversation never signs the letter")
+    var retry_task:String=host.campaign._task_summary()
+    verify("cici" in retry_task and node("OpenTasks").get_meta("current_task","")==retry_task,"reoffer the letter after meeting cici")
     await key(KEY_E)
     await click("PresentEnvelope")
     await click("OfferToResident")
@@ -317,6 +320,8 @@ func run()->void:
         await click(host.modal.advance_name)
     verify(j.token()=="mayor:2" and j.delivery_record("mayor:4").is_empty(),"hearing cici unlocks the duty desk, before signature")
     verify(host.campaign.current_hunch().is_empty(),"the previous search ends when the duty desk is unlocked")
+    var desk_task:String=host.campaign._task_summary()
+    verify(host._tr("照片","photo") in desk_task and node("OpenTasks").get_meta("current_task","")==desk_task,"on the street, look at the duty desk photo next")
     j.state.selected="offer"
     j.state.events.mayor.done=true
     j.state.events.mayor.step=j.event("mayor").steps.size()
@@ -401,7 +406,12 @@ func run()->void:
     await shot("duck-shoes")
     await click("CloseGrandmaNotebook")
     await settle(.4)
-    if not verify(node("MapLetterLead")!=null and quote in node("MapLetterLead").text,"the quote returns to the original map"):quit(1);return
+    var mapped:=node("MapLetterLead") as Label
+    print("NOTEBOOK_RETURN ",host.modal," excerpt=",host.campaign.current_excerpt()," shown=",mapped.text if mapped else "<none>")
+    if not verify(mapped!=null and quote in mapped.text,"the quote returns to the original map"):
+        await shot("excerpt-return-failed")
+        quit(1)
+        return
     verify(node("MapLetterLead").get_line_count()<=3 and node("MapSourcePaper").get_global_rect().encloses(node("MapLetterLead").get_global_rect()),"full duck-shoe quote fits the paper")
     verify(j.load_journey() and j.token()=="offer:1" and host.campaign.current_excerpt().text==quote and host.campaign.current_hunch()==chosen_stop,"passage survives reload without changing the guess or stage")
     verify(host.campaign.current_excerpt("mayor").is_empty(),"no cross-letter quote")

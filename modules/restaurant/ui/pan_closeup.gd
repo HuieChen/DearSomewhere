@@ -54,6 +54,8 @@ var _time := 0.0
 var _splash := 0.0
 var _wet := 0.0
 var _steam := 0.0
+var _brim := 0.0
+var _spill := preload("res://modules/restaurant/ui/pan_spill.gd").new()
 # Contact history belongs to a bite, not a mouse packet. A turn can begin
 # on the side of a slice and continue around the corner in the same stroke.
 var _loads := {}
@@ -190,6 +192,7 @@ func enter() -> void:
 	_tip_for = 0
 	w.set_controls_enabled(false,true)
 	game.world.set_meta("closeup_live",true)
+	_spill.reset(w.pan)
 	show()
 	set_process(true)
 	_process(0.0)
@@ -367,6 +370,9 @@ func _process(dt: float) -> void:
 	heat_name.text = (["Heat off","Low heat","Medium heat","High heat"] if english else ["炉火已关","小火","中火","大火"])[knob.level_index]
 	if w.truck_burner.wet_seconds>0.0: heat_name.text = "Wet burner" if english else "炉头还没干"
 	_wet = clampf(w.pan.water_ml/300.0,0,1)
+	# Wetting the flat base and reaching the rim are different events.
+	_brim = smoothstep(.58,1.0,w.pan_fill_ratio()) if _wet>0.0 else 0.0
+	if dt>0 and not game.modal.visible: _spill.advance(w.pan,dt)
 	_steam = smoothstep(61.0,99.0,w.pan.water_heat)*minf(1.0,_wet*6)
 	var live := {}
 	var has_food := false
@@ -855,15 +861,25 @@ func _load_bite(id:int, edge:Vector2, step:Vector2, center:Vector2) -> bool:
 		return true
 	return load_path.rise>=42.0 or (-delta.y>=LIFT_RISE and delta.length()>=LIFT_TRAVEL and delta.length()/elapsed>LIFT_SPEED)
 
-# The original stove is a side view. Two pieces can still support one
-# another there after a long horizontal push has separated their footprints.
-# Only the actual lift can use the free axis. A visible stack still blocks it.
+# A warm slice can shrink clear of the other body for just one tick. Check
+# the space the rising slice will cross, not only contacts from the last tick.
+func _side_bounds(body:RigidBody2D) -> Rect2:
+	var hull:PackedVector2Array = body.get_meta("fragment_polygon", PackedVector2Array())
+	return _bounds(body.transform * hull) if not hull.is_empty() else Rect2(body.position,Vector2.ZERO)
+
 func _separate_lane(record:Dictionary) -> bool:
 	var separated := false
 	var body:RigidBody2D = record.body
-	for other in body.get_colliding_bodies():
-		var part:Dictionary = pieces.get(other.get_instance_id(),{})
-		if part.is_empty() or other.has_meta("liquid_state") or other.position.y>=body.position.y: continue
+	var touching := body.get_colliding_bodies()
+	# FoodBody limits launch to 320 upwards and 32 across for at most
+	# .58 s. Under gravity the undamped apex is less than 53 units away.
+	var corridor := _side_bounds(body).grow_individual(19.0,53.0,19.0,0.0)
+	for part:Dictionary in pieces.values():
+		var other:RigidBody2D = part.body
+		if not is_instance_valid(other) or other==body or other.has_meta("liquid_state") or other.position.y>=body.position.y: continue
+		if not touching.has(other) and not corridor.intersects(_side_bounds(other),true): continue
+		# When the overhead footprints really do overlap, keep the physical
+		# stack. Otherwise the extra height axis must also cover take-off.
 		if not Geometry2D.intersect_polygons(record.surface,part.surface).is_empty(): return false
 		separated = true
 	return separated
@@ -1059,12 +1075,17 @@ func _draw() -> void:
 	if _wet>0.0:
 		var broth: Color = game.world.pan.medium.appearance(game.world.pan.water_ml)
 		broth.a = clampf(broth.a*(.62+.26*sqrt(_wet)),.15,.8)
+		# At the brim the clear water reflects the same sky as the crest.
+		# Let pigmented soups keep their own colour.
+		var reflection := _brim*(1.0-smoothstep(.15,.54,broth.a))
+		broth = broth.lerp(Color("94bcb6"),reflection*.24)
 		var radius := _pool_radius()
 		draw_circle(CENTER,radius,broth,true,-1,true)
 		if radius>5: draw_arc(CENTER,radius-3,3.43,4.92,48,Color(1,.96,.77,.4),4,true)
 		for i in 4:
 			var start := i*1.57+_time*.26
 			if radius>33: draw_arc(CENTER,radius-12-i*5-sin(_time*3+i)*5,start,start+.58,18,Color(1,1,.9,.09+.21*_splash),3,true)
+	_spill.draw_on(self,CENTER)
 	_draw_oil()
 	if game.world.pan.water_ml < 12.0:
 		for record in pieces.values():
@@ -1098,7 +1119,7 @@ func _draw() -> void:
 
 func _pool_radius() -> float:
 	# A teaspoon of moisture collects at the bottom before covering the pan.
-	return lerpf(257,346,sqrt(_wet))*sqrt(clampf(_wet/.24,0.0,1.0))
+	return lerpf(257,346+19*_brim,sqrt(_wet))*sqrt(clampf(_wet/.24,0.0,1.0))
 
 func _paint_surface() -> void:
 	# A shallow wash over the submerged part joins the food to the liquid.

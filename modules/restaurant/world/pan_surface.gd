@@ -59,6 +59,16 @@ func _draw() -> void:
 		p.y += ((p.x-center.x)/radius.x) * clampf(controller.slosh*8.0, -5.0,5.0)
 		points.append(p)
 	draw_colored_polygon(points, controller.medium.appearance(controller.water_ml))
+	# In the side view join the visible pool to the same lip that emits
+	# the falling parcels. The foreground wall occludes the lower part.
+	if controller.outflow_ml_s>.65 and controller.world.backdrop_context.get("food_truck",false):
+		var side := -1.0 if controller.angle<-.02 else 1.0
+		var lip := Geometry.CENTER.x + side*106.0
+		var start := center+Vector2(side*radius.x*.81,radius.y*.36)
+		var end := Vector2(lip,Geometry.front_y(lip))
+		var water:Color = controller.medium.appearance(controller.water_ml)
+		draw_line(start,end,Color(water,.64),5.0,true)
+		draw_line(start,end,Color("fff8da91"),1.25,true)
 	_draw_oil(center, radius, true)
 	_draw_tap_air(center, radius)
 	# A few visible flecks belong to actual pepper, never a full-screen grain.
