@@ -7,6 +7,7 @@ const CHEF_WORLD_HEIGHT:=325.0
 const NANXING_WORLD_FOOT:=Vector2(3225,850)
 const BEETMAN_WORLD_FOOT:=Vector2(9685,850)
 const SIRI_WORLD_FOOT:=Vector2(9850,850)
+const SIRI_WORLD_HEIGHT:=210.0
 const NAMES:={"Siri":"Siri","TarotGuest":"夏透明","record_clerk":"Xanni","bookseller":"Maya","Naonao":"闹闹","lookout":"Rae","chef":"咸鱼","FoodTruckGuest":"尘缘","grocer":"冥冥","community":"cici"}
 static func speaker_name(value:String,locale:String="zh")->String:
 	if value in ["你","You","主角","Anne"]:return PLAYER_NAME
@@ -89,6 +90,8 @@ static func finish_street_cast(tree: SceneTree, jobs: Dictionary) -> void:
 static func scene_texture(id: String) -> Texture2D:
 	const Supplied = preload("res://scripts/rebuild/supplied_character_art.gd")
 	const DialogueArt = preload("res://scripts/rebuild/authored_dialogue_art.gd")
+	if id == "Mossner":
+		return preload("res://assets/authoring/cast_20261119/mossner_postal_world.png")
 	if NEIGHBOUR_ART.has(id):
 		var entry: Array = NEIGHBOUR_ART[id]
 		return Supplied.world_texture("res://assets/authoring/neighbours_20261109/" + str(entry[0]), entry[1])

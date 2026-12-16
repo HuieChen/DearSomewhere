@@ -52,8 +52,13 @@ func run()->void:
         var floor_siri=node("RaccoonAtChess")
         var tag:=lang+"-"+str(moment)+("-cancel" if visit==1 else "")
         if not verify(is_instance_valid(guest) and is_instance_valid(floor_siri),"chess street "+tag):break
+        verify(floor_siri.texture==preload("res://scripts/rebuild/authored_cast.gd").scene_texture("Siri"),"market figure at the chess stall "+tag)
+        verify(is_equal_approx(floor_siri.size.aspect(),floor_siri.texture.get_size().aspect()),"natural proportions "+tag)
         verify(guest.guest==("resident") if moment==860 else guest.guest!="resident","Arthur's shift "+tag)
         verify(floor_siri.is_visible_in_tree()==(moment==600) and guest.figure.is_visible_in_tree(),"one before opening "+tag)
+        if floor_siri.is_visible_in_tree():
+            verify(floor_siri.get_rect().end.x+90<host.walker.foot.x,"clear of Anne at the delivery mark "+tag)
+            verify(host.campaign.target.get_rect().is_equal_approx(floor_siri.get_rect()),"hit area follows Siri "+tag)
         RenderingServer.frame_post_draw.connect(count_siri)
         await shot(tag+"-street")
         host.campaign.open_current()
@@ -68,6 +73,7 @@ func run()->void:
         for page in 10:
             var face=node("chess_raccoon")
             if not verify(is_instance_valid(face) and face.is_visible_in_tree() and face.modulate.a>.1,"Siri is visible "+tag):break
+            verify(face.texture==preload("res://scripts/campaign/music_card_ink.gd").raccoon(),"card cutout only while talking "+tag)
             var ink=node("SpokenLine")
             var label=node("Speaker").text
             verify(not floor_siri.is_visible_in_tree() and (guest.guest!="resident" or not guest.figure.is_visible_in_tree()),"only the close-up "+tag)

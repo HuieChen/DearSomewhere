@@ -423,7 +423,7 @@ func _paper(record: Dictionary) -> void:
     var side := 66.0 if kind != "kraft" else 112.0
     if record.get("direct_lookup", false): side = 300.0
     if kind == "portrait":
-        var pic := _image(sheet, Cast.texture("nanxing_smile"), Rect2(25,15,290,331), Rect2(), true)
+        var pic := _image(sheet, Cast.chibi_texture("南星"), Rect2(25,15,290,331), Rect2(), true)
         pic.name = "MayorPhotograph"
         side = 330.0
     if not authored.is_empty():

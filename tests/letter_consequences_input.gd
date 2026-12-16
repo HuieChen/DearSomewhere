@@ -87,6 +87,30 @@ func check_in_hand(label:String,scene_before:Image)->void:
                 matched+=1
         verify(matched>=5,"%s same scenery at %.3f (%d/8)"%[label,edge,matched])
 
+func check_pair(photo:Control,garden:bool,framed:bool)->void:
+    if DisplayServer.get_name()=="headless":return
+    if not verify(is_instance_valid(photo) and photo.is_visible_in_tree(),"chosen photograph is visible"):return
+    var view:=root.get_texture().get_image()
+    var scale_to_pixels:=Vector2(view.get_size())/root.get_visible_rect().size
+    var mat:=photo.size.y*.073*(1.52 if framed else .52)
+    var inner:=Rect2(Vector2.ZERO,photo.size).grow(-mat)
+    var transform:=photo.get_global_transform_with_canvas()
+    var pink:=0
+    var gold:=0
+    # Check the actual ink on each side of the rotated print. The same pair
+    # changes sides between the courtyard and desk, even under glass.
+    for row in range(20,74,2):
+        for column in range(15,46,2):
+            var x:=column if garden else 100-column
+            var position:=inner.position+inner.size*Vector2(x,row)*.01
+            var dog:=view.get_pixelv(Vector2i((transform*position)*scale_to_pixels))
+            if dog.r>.65 and dog.g>.40 and dog.r-dog.b>.36:gold+=1
+            position.x=inner.end.x-(position.x-inner.position.x)
+            var cici:=view.get_pixelv(Vector2i((transform*position)*scale_to_pixels))
+            if cici.r>.68 and cici.r-cici.g>.18 and cici.b-cici.g>.075:pink+=1
+    var which:=("garden" if garden else "desk")+(" in parcel" if framed else " loose")
+    verify(pink>27 and gold>27,"Cici and Star South, "+which+" (%d pink, %d gold)"%[pink,gold])
+
 func loaded_flag(flag:String,expected:String)->void:
     var loaded:=State.new()
     loaded.path=j.path
@@ -156,6 +180,8 @@ func run()->void:
         var home:Vector2=garden.get_global_rect().get_center()
         if photo=="garden":
             await shot("photos")
+            check_pair(garden,true,false)
+            check_pair(desk,false,false)
             await slide_on_desk(home,home+Vector2(8,145))
             await settle()
             verify(j.token()=="dog_gift:1" and not j.state.flags.has("dog_photo"),"miss does not post")
@@ -190,6 +216,7 @@ func run()->void:
             await settle(.45)
             verify(node("FieldInspectionShade")==null and node("PostalCounter")!=null,"packing uses the post office")
             await shot("packing-"+photo)
+            check_pair(node("GlazedPhotograph"),photo=="garden",true)
     var visits:=[
         ["mayor",2],["xanni",1],["cat_letter",2],["cat_letter",3],["cat_letter",4],["tarot_damage",0],
         ["tarot_damage",1],["maya_fracture",0],["visible",1],["maya_truth",1],["cover_letter",1],
