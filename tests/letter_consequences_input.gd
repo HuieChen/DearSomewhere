@@ -37,7 +37,7 @@ func prepare_choice(id:String,index:int)->void:
     var room:String=place if place in host.SHOP_INTERIORS else "world"
     j.state.location=place
     j.state.view=room
-    if id=="cat_letter" and index==4:j.state.flags.cat_open="open"
+    if id=="cat_letter" and index>=3:j.state.flags.cat_open="open"
     # The second bookstore visit follows permission and the separate desk reading.
     if id=="maya_truth" and index==1:
         j.state.flags.maya_letter_permission=true
@@ -47,23 +47,45 @@ func prepare_choice(id:String,index:int)->void:
     await wait_ready()
     verify(host.view==room,"restored "+room+" for "+id)
     host._close()
+    var scene_before:Image
+    if DisplayServer.get_name()!="headless":
+        await RenderingServer.frame_post_draw
+        scene_before=root.get_texture().get_image()
+    var location_before:String=j.state.location
     host.campaign._open_paper(j.current_step())
-    var tabletop:=id in ["returned_mayor","dog_gift","cover_letter"] or (id=="cat_letter" and index==4)
-    if tabletop:await check_worktop("entry "+id)
+    await check_in_hand("entry "+id,scene_before)
     await settle(.4)
-    if tabletop:await check_worktop("settled "+id)
+    await check_in_hand("settled "+id,scene_before)
+    verify(host.view==room and j.state.location==location_before,"same visit throughout "+id)
+    if id in ["returned_mayor","dog_gift"]:
+        var dog:=node("NanxingWorld")
+        verify(host.walker.visible and dog!=null and dog.is_visible_in_tree(),"Anne remains with Star South")
+    elif room=="world":
+        verify(not host.walker.visible,"no feet under the large page "+id)
+        for figure in host._street_road.ambient_figures:
+            if is_instance_valid(figure) and figure.has_meta("campaign_resident"):
+                verify(not figure.is_visible_in_tree(),"no partial resident below "+id+" "+str(figure.name))
 
-func check_worktop(label:String)->void:
-    var wood:=node("FieldWorkSurface") as TextureRect
-    if not verify(wood!=null,label+" tabletop mounted"):return
-    verify(wood.get_global_rect().encloses(Rect2(0,0,1600,900)),label+" no exposed street")
-    verify(wood.mouse_filter==Control.MOUSE_FILTER_IGNORE and node("PostalCounter")==null,label+" single non-blocking surface")
-    if DisplayServer.get_name()=="headless":return
+func check_in_hand(label:String,scene_before:Image)->void:
+    var shade:=node("FieldInspectionShade") as ColorRect
+    if not verify(shade!=null,label+" held up in the scene"):return
+    verify(shade.mouse_filter==Control.MOUSE_FILTER_IGNORE and shade.color.a<.65,label+" transparent and non-blocking")
+    verify(node("FieldWorkSurface")==null and node("PostalCounter")==null and node("CounterMagnifier")==null,label+" no desk furniture")
+    if scene_before==null:return
     await RenderingServer.frame_post_draw
     var image:=root.get_texture().get_image()
-    for x:float in [.035,.5,.965]:
-        var pixel:=image.get_pixel(int(x*image.get_width()),int(.035*image.get_height()))
-        verify(pixel.r>pixel.b+.10 and pixel.r>pixel.g,label+" wood across upper edge "+str(x))
+    # Compare the actual street or room on either side of the paper, allowing
+    # for a moving cloud, a character, or the HUD hiding behind a modal.
+    for edge:float in [.025,.975]:
+        var matched:=0
+        var x:=int(edge*image.get_width())
+        for row in range(3,11):
+            var y:=int(row*image.get_height()/12.0)
+            var expected:=scene_before.get_pixel(x,y).blend(shade.color)
+            var observed:=image.get_pixel(x,y)
+            if maxf(absf(observed.r-expected.r),maxf(absf(observed.g-expected.g),absf(observed.b-expected.b)))<.065:
+                matched+=1
+        verify(matched>=5,"%s same scenery at %.3f (%d/8)"%[label,edge,matched])
 
 func loaded_flag(flag:String,expected:String)->void:
     var loaded:=State.new()
@@ -96,7 +118,7 @@ func run()->void:
             await shot("reply")
             await key(KEY_ESCAPE)
             await settle()
-            verify(host.view=="world" and node("FieldWorkSurface")==null,"street returns after putting down drafts")
+            verify(host.view=="world" and node("FieldInspectionShade")==null,"street returns after putting down drafts")
             await shot("street")
             verify(not j.state.flags.has("mayor_reply"),"cancel never chooses a reply")
             host.campaign._open_paper(j.current_step())
@@ -107,6 +129,8 @@ func run()->void:
             var card:Button=text.get_parent()
             var stamp:Control=card.get_node("Paw")
             verify(Rect2(Vector2.ZERO,card.size).encloses(text.get_rect()),"reply stays on real stock "+draft)
+            var bottom:Vector2=card.get_global_transform_with_canvas()*Vector2(0 if card.rotation<0 else card.size.x,card.size.y)
+            verify(bottom.y<524,"draft clears the crown "+draft)
             verify(not text.get_rect().intersects(stamp.get_rect()),"ink and paw separate "+draft)
         await click("Choice_"+reply)
         await settle(.4)
@@ -164,10 +188,10 @@ func run()->void:
             host._close()
             host.campaign._open_paper(j.current_step())
             await settle(.45)
-            verify(node("FieldWorkSurface")==null and node("PostalCounter")!=null,"packing uses the post office")
+            verify(node("FieldInspectionShade")==null and node("PostalCounter")!=null,"packing uses the post office")
             await shot("packing-"+photo)
     var visits:=[
-        ["mayor",2],["xanni",1],["cat_letter",2],["cat_letter",4],["tarot_damage",0],
+        ["mayor",2],["xanni",1],["cat_letter",2],["cat_letter",3],["cat_letter",4],["tarot_damage",0],
         ["tarot_damage",1],["maya_fracture",0],["visible",1],["maya_truth",1],["cover_letter",1],
     ]
     for visit:Array in visits:
@@ -175,11 +199,14 @@ func run()->void:
         var token:String=j.token()
         var original_view:String=host.view
         verify(token==visit[0]+":"+str(visit[1]),"correct location and task "+token)
-        if token not in ["cat_letter:4","cover_letter:1"]:
-            verify(node("FieldInspectionShade")!=null and node("FieldWorkSurface")==null and node("PostalCounter")==null,"held paper keeps its surroundings "+token)
         await shot(token.replace(":","-"))
         await click("CampaignClose")
         await settle()
+        if original_view=="world":verify(host.walker.visible,"courier returns after closing "+token)
+        if visit[0] in ["mayor","visible"]:
+            var dog:=node("NanxingWorld")
+            verify(dog!=null and dog.is_visible_in_tree(),"Star South visible after closing "+token)
+            if visit[0]=="visible":await shot("after-distribution")
         verify(host.view==original_view and node("FieldWorkSurface")==null and node("FieldInspectionShade")==null and j.token()==token,"put back without advancing "+token)
     host._close()
     print("LETTER_CHOICES ",locale," checks=",checks," failures=",errors.size())

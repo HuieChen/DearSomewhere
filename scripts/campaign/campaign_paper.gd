@@ -27,6 +27,7 @@ const MailDesk=preload("res://scripts/campaign/daily_mail_desk.gd")
 const READING_WELL:=Rect2(-8,-78,780,610)
 const CARD_RECORDING_ID := "monster_battle_sounds"
 var on_counter:=false
+var at_post_office_counter:=false
 var kept_letter:=false
 var at_letter_desk:=false
 var controller:Node
@@ -114,6 +115,7 @@ func configure(owner_node:Node,data:Dictionary,kept:bool=false)->void:
     if step.has("desk_work"):
         answer = Reconciliation.Rules.initial(step.desk_work,answer,step)
     name="CampaignPaper"
+    var with_star_south:=expected_token in ["returned_mayor:2","dog_gift:1"]
     var handled_envelope:=expected_token in ["cat_letter:2","old_quarrel:2"]
     var compact_choice:bool = str(step.kind) in ["choice","sort"] and expected_token!="grandmother:2" and not handled_envelope
     var roadside_card: bool = step.kind == "sound"
@@ -125,14 +127,16 @@ func configure(owner_node:Node,data:Dictionary,kept:bool=false)->void:
         bounds=Rect2((Vector2(1600,900)-paper_size)*.5,paper_size)
     elif expected_token in ["theo:2","radio:2"] or step.has("desk_work"):bounds=Rect2(230,90,1140,720)
     elif expected_token=="visible:1":bounds=Rect2(230,90,1140,720)
-    elif expected_token in ["returned_mayor:2","dog_gift:1"]:
-        bounds=Rect2(100,123,1400,654)
+    elif with_star_south:
+        # Keep the two sheets or prints just above the people outside.
+        bounds=Rect2(100,14,1400,654)
     elif compact_choice:
         var height:float = 224+step.options.size()*75
         bounds = Rect2(388,(900-height)*0.5,824,height)
     on_counter=expected_token in ["visible:1","returned_mayor:2","dog_gift:1"] or handled_envelope or at_letter_desk or step.has("desk_work") or expected_token in ["theo:2","radio:2"] or str(step.kind) in ["inspect","read","sequence","pack","strike","cook","write","order"]
+    at_post_office_counter=on_counter and str(step.place)=="post_office" and controller.host.view=="post_office_room"
     if on_counter:
-        if expected_token=="radio:2":
+        if at_post_office_counter and expected_token=="radio:2":
             var shelving := TextureRect.new()
             var crop := AtlasTexture.new()
             crop.atlas = preload("res://assets/authoring/post_office_20261120/post_office_base_no_clock.png")
@@ -145,29 +149,20 @@ func configure(owner_node:Node,data:Dictionary,kept:bool=false)->void:
             UI.place(shelving,self,Rect2(0,0,1600,900))
         elif step.kind=="cook":
             KitchenPiece.place_counter(self,int(controller.host.core.state.minute))
-        elif str(step.place)=="postal_loft" or (str(step.place)!="post_office" and (handled_envelope or str(step.kind) in ["inspect","read","order","sort"])):
+        elif at_post_office_counter:
+            MailDesk.counter(self)
+        else:
+            # Looking at an object in hand never moves the visit to a different room.
             var backdrop:=ColorRect.new()
             backdrop.name="FieldInspectionShade"
             backdrop.color=Color(.075,.10,.12,.54)
             backdrop.mouse_filter=MOUSE_FILTER_IGNORE
             UI.place(backdrop,self,Rect2(0,0,1600,900))
+            # The taller pages fill Anne's field of view. Use the usual close-up
+            # and let the host put the figures back on close, including Esc.
+            if controller.host.view=="world" and not with_star_south:
+                _look_at_held_page()
             _hide_street_target()
-        elif str(step.place)!="post_office":
-            # A tabletop close-up fills the view. Keep the painted front edge,
-            # excluding the post office window, parcels, telephone and cabinets.
-            var wood := AtlasTexture.new()
-            wood.atlas = MailDesk.COUNTER
-            wood.region = Rect2(200,182,1280,720)
-            wood.filter_clip = true
-            var worktop := TextureRect.new()
-            worktop.name="FieldWorkSurface"
-            worktop.texture = wood
-            worktop.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-            worktop.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-            worktop.mouse_filter = MOUSE_FILTER_IGNORE
-            add_child(worktop)
-            worktop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-        elif controller.host.view not in controller.host.SHOP_INTERIORS: MailDesk.counter(self)
         surface=Control.new()
         UI.place(surface,self,bounds)
     else:
@@ -290,11 +285,19 @@ func configure(owner_node:Node,data:Dictionary,kept:bool=false)->void:
         finish_button.position = area.position + Vector2(597,439)*area.scale
         finish_button.size = Vector2(203,54)*area.scale
         finish_button.pivot_offset = finish_button.size*.5
+    if with_star_south or expected_token in ["cover_letter:1","cat_letter:4"]:
+        UI.apply_button_style(close)
+        close.size=Vector2(74,66)
+        close.position=Vector2(1458,54)-surface.position
+        close.pivot_offset=close.size*.5
+        close.add_theme_font_size_override("font_size",38)
+        if expected_token=="cover_letter:1":
+            UI.apply_button_style(finish_button,false,true)
     if roadside_card:
         _layout_roadside_card(close)
     if has_meta("mounting_letter"):await get_tree().process_frame
     await _build()
-    if not on_counter:
+    if not on_counter or with_star_south or expected_token in ["cover_letter:1","cat_letter:4"]:
         Presentation.enter(surface)
 
 func _configure_story_paper()->void:
@@ -314,6 +317,17 @@ func _configure_story_paper()->void:
     finish_button.size=Vector2(250,46)
     finish_button.pivot_offset=finish_button.size*.5
     _hide_street_target()
+
+func _look_at_held_page() -> void:
+    var host=controller.host
+    host._hide_courier_for_closeup()
+    # Some original figures (including NanxingWorld) are separate from the
+    # actor layer. Restore only figures visible before this close-up.
+    if not is_instance_valid(host._street_road):return
+    for figure in host._street_road.ambient_figures:
+        if is_instance_valid(figure) and figure.visible and figure.has_meta("campaign_resident"):
+            host._closeup_hidden_residents.append(weakref(figure))
+            figure.hide()
 
 func _hide_street_target() -> void:
     if not is_instance_valid(controller.target):return
@@ -430,7 +444,7 @@ func _build()->void:
             back.add_theme_font_size_override("font_size",48)
     if area.has_node("SealedAddressWork") or area.has_node("ReturnRaeEnclosure") or is_instance_valid(repair_dialogue):return
     if step.get("desk_work","")=="forward":return
-    if not on_counter or str(step.place)!="post_office" or expected_token=="radio:2":return
+    if not at_post_office_counter or expected_token=="radio:2":return
     if expected_token=="somewhere:0":return
     # Keep the same tool beside the mail while opening, reading or filing it.
     # The shelf, street and residents' own tables have their own furnishings.
