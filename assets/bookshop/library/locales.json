@@ -1,0 +1,779 @@
+{
+  "001": {
+    "title": "Crime and Punishment",
+    "author": "Fyodor Dostoevsky"
+  },
+  "002": {
+    "title": "Les Misérables",
+    "author": "Victor Hugo"
+  },
+  "003": {
+    "title": "Pride and Prejudice",
+    "author": "Jane Austen"
+  },
+  "004": {
+    "title": "Collected Short Stories",
+    "author": "Guy de Maupassant"
+  },
+  "005": {
+    "title": "Selected Short Stories",
+    "author": "Anton Chekhov"
+  },
+  "006": {
+    "title": "Dubliners",
+    "author": "James Joyce"
+  },
+  "007": {
+    "title": "Call to Arms",
+    "author": "Lu Xun"
+  },
+  "008": {
+    "title": "Six Records of a Floating Life",
+    "author": "Shen Fu"
+  },
+  "009": {
+    "title": "The Pillow Book",
+    "author": "Sei Shōnagon"
+  },
+  "010": {
+    "title": "Rashomon and Other Stories",
+    "author": "Ryūnosuke Akutagawa"
+  },
+  "011": {
+    "title": "The Republic",
+    "author": "Plato"
+  },
+  "012": {
+    "title": "Walden",
+    "author": "Henry David Thoreau"
+  },
+  "013": {
+    "title": "Meditations",
+    "author": "Marcus Aurelius"
+  },
+  "014": {
+    "title": "Tao Te Ching",
+    "author": "Laozi"
+  },
+  "015": {
+    "title": "The Book of Zhuangzi",
+    "author": "Zhuang Zhou and his school"
+  },
+  "016": {
+    "title": "On Liberty",
+    "author": "John Stuart Mill"
+  },
+  "017": {
+    "title": "The Enchiridion",
+    "author": "Epictetus"
+  },
+  "018": {
+    "title": "Apology of Socrates",
+    "author": "Plato"
+  },
+  "019": {
+    "title": "Beyond Good and Evil",
+    "author": "Friedrich Nietzsche"
+  },
+  "020": {
+    "title": "Selected Essays",
+    "author": "Michel de Montaigne"
+  },
+  "021": {
+    "title": "The Post Office",
+    "author": "Rabindranath Tagore"
+  },
+  "022": {
+    "title": "The Death of Ivan Ilyich",
+    "author": "Leo Tolstoy"
+  },
+  "023": {
+    "title": "To the Lighthouse",
+    "author": "Virginia Woolf"
+  },
+  "024": {
+    "title": "Mrs Dalloway",
+    "author": "Virginia Woolf"
+  },
+  "025": {
+    "title": "The Garden Party",
+    "author": "Katherine Mansfield"
+  },
+  "026": {
+    "title": "A Christmas Carol",
+    "author": "Charles Dickens"
+  },
+  "027": {
+    "title": "The Happy Prince",
+    "author": "Oscar Wilde"
+  },
+  "028": {
+    "title": "Antigone",
+    "author": "Sophocles"
+  },
+  "029": {
+    "title": "King Lear",
+    "author": "William Shakespeare"
+  },
+  "030": {
+    "title": "Phaedo",
+    "author": "Plato"
+  },
+  "031": {
+    "title": "On the Shortness of Life",
+    "author": "Seneca"
+  },
+  "032": {
+    "title": "The Last Leaf",
+    "author": "O. Henry"
+  },
+  "033": {
+    "title": "Letter from an Unknown Woman",
+    "author": "Stefan Zweig"
+  },
+  "034": {
+    "title": "The Grandmother",
+    "author": "Božena Němcová"
+  },
+  "035": {
+    "title": "Three Deaths",
+    "author": "Leo Tolstoy"
+  },
+  "036": {
+    "title": "A Room of One’s Own",
+    "author": "Virginia Woolf"
+  },
+  "037": {
+    "title": "Little Women",
+    "author": "Louisa May Alcott"
+  },
+  "038": {
+    "title": "The Yellow Wallpaper",
+    "author": "Charlotte Perkins Gilman"
+  },
+  "039": {
+    "title": "The Awakening",
+    "author": "Kate Chopin"
+  },
+  "040": {
+    "title": "A Doll’s House",
+    "author": "Henrik Ibsen"
+  },
+  "041": {
+    "title": "A Vindication of the Rights of Woman",
+    "author": "Mary Wollstonecraft"
+  },
+  "042": {
+    "title": "The Subjection of Women",
+    "author": "John Stuart Mill"
+  },
+  "043": {
+    "title": "Herland",
+    "author": "Charlotte Perkins Gilman",
+    "zh_title": "她乡"
+  },
+  "044": {
+    "title": "The Blue Castle",
+    "author": "L. M. Montgomery"
+  },
+  "045": {
+    "title": "The Enchanted April",
+    "author": "Elizabeth von Arnim"
+  },
+  "046": {
+    "title": "Orlando",
+    "author": "Virginia Woolf"
+  },
+  "047": {
+    "title": "The Well of Loneliness",
+    "author": "Radclyffe Hall"
+  },
+  "048": {
+    "title": "Carmilla",
+    "author": "Sheridan Le Fanu"
+  },
+  "049": {
+    "title": "Mrs. Spring Fragrance",
+    "author": "Sui Sin Far",
+    "zh_title": "春香夫人",
+    "zh_author": "水仙花"
+  },
+  "050": {
+    "title": "American Indian Stories",
+    "author": "Zitkala-Ša",
+    "zh_author": "齐特卡拉·萨"
+  },
+  "051": {
+    "title": "Narrative of the Life of Frederick Douglass",
+    "author": "Frederick Douglass"
+  },
+  "052": {
+    "title": "Incidents in the Life of a Slave Girl",
+    "author": "Harriet Jacobs"
+  },
+  "053": {
+    "title": "The High-Caste Hindu Woman",
+    "author": "Pandita Ramabai"
+  },
+  "054": {
+    "title": "The Country of the Blind",
+    "author": "H. G. Wells",
+    "zh_author": "赫伯特·乔治·威尔斯"
+  },
+  "055": {
+    "title": "The Autobiography of an Ex-Colored Man",
+    "author": "James Weldon Johnson"
+  },
+  "056": {
+    "title": "The Adventures of Sherlock Holmes",
+    "author": "Arthur Conan Doyle"
+  },
+  "057": {
+    "title": "The Hound of the Baskervilles",
+    "author": "Arthur Conan Doyle"
+  },
+  "058": {
+    "title": "The Mystery of the Yellow Room",
+    "author": "Gaston Leroux"
+  },
+  "059": {
+    "title": "The Moonstone",
+    "author": "Wilkie Collins"
+  },
+  "060": {
+    "title": "The Woman in White",
+    "author": "Wilkie Collins"
+  },
+  "061": {
+    "title": "The Innocence of Father Brown",
+    "author": "G. K. Chesterton",
+    "zh_author": "吉尔伯特·基思·切斯特顿"
+  },
+  "062": {
+    "title": "Selected Tales of Detection",
+    "author": "Edgar Allan Poe"
+  },
+  "063": {
+    "title": "The Mystery of a Hansom Cab",
+    "author": "Fergus Hume"
+  },
+  "064": {
+    "title": "The Red Thumb Mark",
+    "author": "R. Austin Freeman",
+    "zh_author": "理查德·奥斯汀·弗里曼"
+  },
+  "065": {
+    "title": "The Leavenworth Case",
+    "author": "Anna Katharine Green"
+  },
+  "066": {
+    "title": "The Big Bow Mystery",
+    "author": "Israel Zangwill",
+    "zh_title": "弓区大谜案"
+  },
+  "067": {
+    "title": "The Lodger",
+    "author": "Marie Belloc Lowndes",
+    "zh_title": "房客"
+  },
+  "068": {
+    "title": "The Thirty-Nine Steps",
+    "author": "John Buchan"
+  },
+  "069": {
+    "title": "The Four Just Men",
+    "author": "Edgar Wallace"
+  },
+  "070": {
+    "title": "The Middle Temple Murder",
+    "author": "J. S. Fletcher",
+    "zh_author": "约瑟夫·史密斯·弗莱彻"
+  },
+  "071": {
+    "title": "Little Nemo in Slumberland",
+    "author": "Winsor McCay"
+  },
+  "072": {
+    "title": "Dream of the Rarebit Fiend",
+    "author": "Winsor McCay"
+  },
+  "073": {
+    "title": "Krazy Kat: Early Strips",
+    "author": "George Herriman"
+  },
+  "074": {
+    "title": "Max and Moritz",
+    "author": "Wilhelm Busch"
+  },
+  "075": {
+    "title": "The Adventures of Mr. Obadiah Oldbuck",
+    "author": "Rodolphe Töpffer"
+  },
+  "076": {
+    "title": "Hokusai Manga",
+    "author": "Katsushika Hokusai"
+  },
+  "077": {
+    "title": "The Tale of Peter Rabbit",
+    "author": "Beatrix Potter"
+  },
+  "078": {
+    "title": "Marriage A-la-Mode",
+    "author": "William Hogarth",
+    "zh_title": "时髦婚姻"
+  },
+  "079": {
+    "title": "Raising Hogs for Profit",
+    "author": "Martin Luther Bowersox",
+    "zh_title": "养猪致富",
+    "zh_author": "马丁·路德·鲍尔索克斯"
+  },
+  "080": {
+    "title": "Three Men in a Boat",
+    "author": "Jerome K. Jerome",
+    "zh_author": "杰罗姆·克拉普卡·杰罗姆"
+  },
+  "081": {
+    "title": "The Diary of a Nobody",
+    "author": "George and Weedon Grossmith"
+  },
+  "082": {
+    "title": "The Million-Pound Bank Note",
+    "author": "Mark Twain"
+  },
+  "083": {
+    "title": "A Book of Nonsense",
+    "author": "Edward Lear"
+  },
+  "084": {
+    "title": "The Book of Tea",
+    "author": "Kakuzō Okakura"
+  },
+  "085": {
+    "title": "Science in the Kitchen and the Art of Eating Well",
+    "author": "Pellegrino Artusi"
+  },
+  "086": {
+    "title": "Encyclopedia of Needlework",
+    "author": "Thérèse de Dillmont"
+  },
+  "087": {
+    "title": "Chess Fundamentals",
+    "author": "José Raúl Capablanca"
+  },
+  "088": {
+    "title": "The English Flower Garden",
+    "author": "William Robinson",
+    "zh_title": "英国花园"
+  },
+  "089": {
+    "title": "Anne of Green Gables",
+    "author": "L. M. Montgomery"
+  },
+  "090": {
+    "title": "Alice’s Adventures in Wonderland",
+    "author": "Lewis Carroll"
+  },
+  "091": {
+    "title": "The Wind in the Willows",
+    "author": "Kenneth Grahame"
+  },
+  "092": {
+    "title": "The Arabian Nights",
+    "author": "Traditional tales"
+  },
+  "093": {
+    "title": "Notes on Poetry",
+    "author": "Wang Guowei"
+  },
+  "094": {
+    "title": "Concerning the Spiritual in Art",
+    "author": "Wassily Kandinsky"
+  },
+  "095": {
+    "title": "Letters to a Young Poet",
+    "author": "Rainer Maria Rilke"
+  },
+  "096": {
+    "title": "Stray Birds",
+    "author": "Rabindranath Tagore"
+  },
+  "097": {
+    "title": "Collected Poems",
+    "author": "Emily Dickinson"
+  },
+  "098": {
+    "title": "Songs of Innocence and of Experience",
+    "author": "William Blake"
+  },
+  "099": {
+    "title": "Poems of Wilfred Owen",
+    "author": "Wilfred Owen"
+  },
+  "100": {
+    "title": "Lay Down Your Arms!",
+    "author": "Bertha von Suttner"
+  },
+  "R01": {
+    "title": "The Murder of Roger Ackroyd",
+    "author": "Agatha Christie"
+  },
+  "R02": {
+    "title": "The Mysterious Affair at Styles",
+    "author": "Agatha Christie"
+  },
+  "R03": {
+    "title": "The Murder at the Vicarage",
+    "author": "Agatha Christie"
+  },
+  "R04": {
+    "title": "The Murder on the Links",
+    "author": "Agatha Christie"
+  },
+  "R05": {
+    "title": "The Mystery of the Blue Train",
+    "author": "Agatha Christie"
+  },
+  "R06": {
+    "title": "The Man in the Brown Suit",
+    "author": "Agatha Christie"
+  },
+  "R07": {
+    "title": "The Seven Dials Mystery",
+    "author": "Agatha Christie"
+  },
+  "R08": {
+    "title": "Murder on the Orient Express",
+    "author": "Agatha Christie"
+  },
+  "R09": {
+    "title": "And Then There Were None",
+    "author": "Agatha Christie"
+  },
+  "R10": {
+    "title": "Death on the Nile",
+    "author": "Agatha Christie"
+  },
+  "R11": {
+    "title": "The Red Chamber",
+    "author": "Edogawa Rampo"
+  },
+  "R12": {
+    "title": "The Human Chair",
+    "author": "Edogawa Rampo"
+  },
+  "R13": {
+    "title": "The Two-Sen Copper Coin",
+    "author": "Edogawa Rampo"
+  },
+  "R14": {
+    "title": "The Case of the Murder on D Hill",
+    "author": "Edogawa Rampo"
+  },
+  "R15": {
+    "title": "The Stalker in the Attic",
+    "author": "Edogawa Rampo"
+  },
+  "R16": {
+    "title": "The Roman Hat Mystery",
+    "author": "Ellery Queen"
+  },
+  "R17": {
+    "title": "The French Powder Mystery",
+    "author": "Ellery Queen"
+  },
+  "R18": {
+    "title": "The Greek Coffin Mystery",
+    "author": "Ellery Queen"
+  },
+  "R19": {
+    "title": "The Egyptian Cross Mystery",
+    "author": "Ellery Queen"
+  },
+  "R20": {
+    "title": "The Tragedy of Y",
+    "author": "Ellery Queen"
+  },
+  "R21": {
+    "title": "The Second Sex",
+    "author": "Simone de Beauvoir"
+  },
+  "R22": {
+    "title": "The Inseparables",
+    "author": "Simone de Beauvoir"
+  },
+  "R23": {
+    "title": "The Ethics of Ambiguity",
+    "author": "Simone de Beauvoir"
+  },
+  "R24": {
+    "title": "Feminism from Scratch",
+    "author": "Chizuko Ueno and Eiko Tabusa"
+  },
+  "R25": {
+    "title": "Misogyny",
+    "author": "Chizuko Ueno"
+  },
+  "R26": {
+    "title": "At the Limit",
+    "author": "Chizuko Ueno and Suzumi Suzuki"
+  },
+  "R27": {
+    "title": "Invisible Women",
+    "author": "Caroline Criado Perez"
+  },
+  "R28": {
+    "title": "Fang Si-Chi’s First Love Paradise",
+    "author": "Lin Yi-Han"
+  },
+  "R29": {
+    "title": "Oranges Are Not the Only Fruit",
+    "author": "Jeanette Winterson"
+  },
+  "R30": {
+    "title": "The Color Purple",
+    "author": "Alice Walker"
+  },
+  "R31": {
+    "title": "A Very Easy Death",
+    "author": "Simone de Beauvoir"
+  },
+  "R32": {
+    "title": "The Coming of Age",
+    "author": "Simone de Beauvoir"
+  },
+  "R33": {
+    "title": "All Men Are Mortal",
+    "author": "Simone de Beauvoir"
+  },
+  "R34": {
+    "title": "Growing Old Alone",
+    "author": "Chizuko Ueno"
+  },
+  "R35": {
+    "title": "The White Book",
+    "author": "Han Kang"
+  },
+  "R36": {
+    "title": "Being Mortal",
+    "author": "Atul Gawande"
+  },
+  "R37": {
+    "title": "When Breath Becomes Air",
+    "author": "Paul Kalanithi"
+  },
+  "R38": {
+    "title": "Tuesdays with Morrie",
+    "author": "Mitch Albom"
+  },
+  "R39": {
+    "title": "The Temple of Earth and I",
+    "author": "Shi Tiesheng"
+  },
+  "R40": {
+    "title": "To Live",
+    "author": "Yu Hua"
+  },
+  "R41": {
+    "title": "The Human Condition",
+    "author": "Hannah Arendt"
+  },
+  "R42": {
+    "title": "Eichmann in Jerusalem",
+    "author": "Hannah Arendt"
+  },
+  "R43": {
+    "title": "Men in Dark Times",
+    "author": "Hannah Arendt"
+  },
+  "R44": {
+    "title": "Between Past and Future",
+    "author": "Hannah Arendt"
+  },
+  "R45": {
+    "title": "The Life of the Mind",
+    "author": "Hannah Arendt"
+  },
+  "R46": {
+    "title": "The Courage to Be Disliked",
+    "author": "Ichiro Kishimi and Fumitake Koga"
+  },
+  "R47": {
+    "title": "The Myth of Sisyphus",
+    "author": "Albert Camus"
+  },
+  "R48": {
+    "title": "Man’s Search for Meaning",
+    "author": "Viktor Frankl"
+  },
+  "R49": {
+    "title": "The Unbearable Lightness of Being",
+    "author": "Milan Kundera"
+  },
+  "R50": {
+    "title": "Immortality",
+    "author": "Milan Kundera"
+  },
+  "R51": {
+    "title": "Ignorance",
+    "author": "Milan Kundera"
+  },
+  "R52": {
+    "title": "Love in a Fallen City",
+    "author": "Eileen Chang"
+  },
+  "R53": {
+    "title": "The Young Drummer",
+    "author": "Can Xue"
+  },
+  "R54": {
+    "title": "Schoolgirl",
+    "author": "Osamu Dazai"
+  },
+  "R55": {
+    "title": "Life and Death Are Wearing Me Out",
+    "author": "Mo Yan"
+  },
+  "R56": {
+    "title": "Frog",
+    "author": "Mo Yan"
+  },
+  "R57": {
+    "title": "One Hundred Years of Solitude",
+    "author": "Gabriel García Márquez"
+  },
+  "R58": {
+    "title": "The Vegetarian",
+    "author": "Han Kang"
+  },
+  "R59": {
+    "title": "Convenience Store Woman",
+    "author": "Sayaka Murata"
+  },
+  "R60": {
+    "title": "The Summer Book",
+    "author": "Tove Jansson"
+  },
+  "R61": {
+    "title": "Paprika: The Manga",
+    "author": "Yasutaka Tsutsui and Reiji Hagiwara"
+  },
+  "R62": {
+    "title": "Akira",
+    "author": "Katsuhiro Otomo"
+  },
+  "R63": {
+    "title": "Nausicaä of the Valley of the Wind",
+    "author": "Hayao Miyazaki"
+  },
+  "R64": {
+    "title": "Phoenix",
+    "author": "Osamu Tezuka"
+  },
+  "R65": {
+    "title": "Monster",
+    "author": "Naoki Urasawa",
+    "zh_title": "怪物"
+  },
+  "R66": {
+    "title": "Mushishi",
+    "author": "Yuki Urushibara"
+  },
+  "R67": {
+    "title": "Our Little Sister",
+    "author": "Akimi Yoshida"
+  },
+  "R68": {
+    "title": "Maus",
+    "author": "Art Spiegelman",
+    "zh_title": "鼠族"
+  },
+  "R69": {
+    "title": "Persepolis",
+    "author": "Marjane Satrapi",
+    "zh_title": "我在伊朗长大"
+  },
+  "R70": {
+    "title": "Fun Home",
+    "author": "Alison Bechdel",
+    "zh_title": "欢乐之家"
+  },
+  "R71": {
+    "title": "Father and Son",
+    "author": "E. O. Plauen"
+  },
+  "R72": {
+    "title": "Zikai’s Cartoons",
+    "author": "Feng Zikai"
+  },
+  "S01": {
+    "title": "How to Get Rich with No Pigs",
+    "author": "Solmere Press",
+    "zh_author": "小镇出版社",
+    "body": "Small Business in Solmere, Vol. 1. We have yet to raise the money for Vol. 2.\nStep one. Set a goal. Own a great many pigs.\nStep two. Work out the cost. We suggest skipping this step for now, in the interests of morale.\nStep three. Buy your first pig. If funds are low, draw up a business plan showing a hundred pigs. Hang it in the office so visitors can see the scale of your operation.\nStep four. Wait for the pigs to make you rich. Attend industry lunches. Refer to the number of pigs you own as your asset allocation.\nAt the time of going to press we still have no pigs. For advice on keeping them, try the actual pig farming handbook in this shop.",
+    "sha256": "e565c094d88ed50a5b4cea8c2948cb489f3c7256aa28eaee3a7415fb09e8d030"
+  },
+  "S02": {
+    "title": "Working with a Smug Raccoon",
+    "author": "Solmere Press",
+    "zh_author": "小镇出版社",
+    "body": "Sent in by a seabird who prefers to remain anonymous\nLet the raccoon speak first at meetings. At least you’ll know in advance how the time is going to be wasted.\nIf it says the plan is complete, ask whether work has begun. If it says everything is under control, put your valuables away.\nNever correct its arithmetic in public. Wait till it offers to split the bill.\nEvery so often you must admit it’s done a good job. Once will do. Any more and it’ll want the incident in its biography.\nThe raccoon was to have reviewed this book. After careful thought, the author decided against it.",
+    "sha256": "e48558ac44e79615f54a82a9239b07fb10d40e4382dd5ad38f4b59e0d52a72dd"
+  },
+  "S03": {
+    "title": "A Field Study of Gulls and Chips",
+    "author": "Solmere Press",
+    "zh_author": "小镇出版社",
+    "body": "Subjects of this study: the gulls of Solmere and a portion of chips.\nIn our first trial we set the chips beside the food truck and prepared to time the approach of a gull. It took us a while to find our pen. By the time observations began, the subject was gone.\nIn the second trial we had the pen ready. The gull got the chips again.\nIn the third trial we brought no chips. A breakthrough at last. The gull failed to steal a single chip.\nWe have devised a wholly effective means of preventing theft. Its sole drawback is that we too have nothing to eat.",
+    "sha256": "aed1f8a1aae670f79987bf0a10da8168e4be56fff328cb0d30eda62d6e0c6168"
+  },
+  "S04": {
+    "title": "101 Ways to Ruin a Sandwich",
+    "author": "Solmere Press",
+    "zh_author": "小镇出版社",
+    "body": "1. Put the bread in your mouth. Remember the filling.\n2. Assume that two slices of bread can hold anything between them. They can’t. We’ve tried soup.\n3. Add a little of every condiment to show how inventive you are.\n4. Explain to the woman who runs the food truck how she ought to make a sandwich.\n5. Give a failed sandwich an expensive French name.\nWe are withholding the other ninety-six methods until the cook lets us back into the kitchen to finish our research.",
+    "sha256": "957f68b0bf9006a8a85d35bee9cc28418d236246ee6489aaa02152a2c88e391b"
+  },
+  "S05": {
+    "title": "How to Lose at Chess Gracefully",
+    "author": "Solmere Press",
+    "zh_author": "小镇出版社",
+    "body": "Look thoughtful before you move, even if all you’re trying to remember is how the knight goes.\nWhen things look bad, ask about the weather. If your opponent keeps playing, praise their powers of concentration. You may still be friends after the game.\nShake hands when you resign. Resist the urge to blame every mistake on the light, the height of the table or how you slept last night, unless you have a particularly good case.\nThe most graceful thing to do is ask for another game.\nThe least graceful is to go home and write a book about losing gracefully.",
+    "sha256": "dd9679ce414364c7dead1e0fe5672f0ed8cddb40b7d5a85f001d7f572729f20f"
+  },
+  "S06": {
+    "title": "How to Bluff a Classic",
+    "author": "Someone Alive",
+    "body": "For those with no time to read and plenty of time to talk about reading\nThe author has read about a great many books.\n1. Choosing\nChoose a thick, difficult book that very few people have actually finished.\nCrime and Punishment will do. The Critique of Pure Reason is better. Get it wrong and your listeners are likely to doubt their own understanding first.\nAvoid any book that genuinely interests you. That would be reading, which falls outside the scope of this guide.\n2. Reading\nRead the front cover. Then read the back.\nIf time permits, read the author’s Wikipedia entry.\nKeep a little distance from the text. Read too much and you may form an opinion of your own. Famous people’s opinions are generally handier.\n3. Discussion\nWhen asked what you thought, have these six words at the ready.\nAbsurdity, alienation, discipline, deconstruction, subjectivity, existentialism.\nOffer no definitions.\nIf someone looks puzzled, give a little smile. It will occur to them that the trouble may be on their end.\nIf they happen to have read the book, explain that the two of you understand it on different levels.\n4. Buying\nPut books where guests are most likely to see them.\nArrange them in order of the authors’ fame. Your own reading habits needn’t come into it.\nKeep the spines intact. Signs of use may diminish a book’s value as an ornament.\n5. Thinking\nQuote Nietzsche on thinking for yourself.\nQuote Beauvoir on women’s freedom.\nQuote Arendt on independent judgement.\nThen, when called upon to think for yourself, respect someone else or take responsibility, say as little as possible.\nAfter all, ideas are for discussion. Life is another matter.\nAfterword\nIf one day you find that you really want to read a book, or even begin to doubt something you’ve always believed, stop using this guide at once.\nI’m afraid you may already be reading.\nThis will seriously impair your efficiency in discussing books.\nSolmere Press\nThe author insists on anonymity in case anyone asks what they thought of the book.\nCorrection\nThe first printing was mistakenly titled How to Finish a Classic. Our apologies to anyone who did.\nCertificate of Completion\nThis certifies that ______ is now qualified to discuss this book. Signed ______",
+    "sha256": "85c69ef6ec8906cacab8a1ed160c144704bd1bbe3d688dd514357aa0e7459f87"
+  },
+  "S07": {
+    "title": "How to Befriend a Lemon Tree",
+    "author": "Solmere Press",
+    "zh_author": "小镇出版社",
+    "body": "Go to the station. Pick a day when you have no train to catch.\nSay nothing on your first visit if you like. Stand out of the way for a while and look at the leaves. Have a look each time you pass. Some days there’ll be a new leaf. Some days nothing will have changed.\nDon’t break off a twig to show how close you’ve grown. And you needn’t go every day. The tree has a life of its own.\nOne morning when you’ve nothing else to do, bring your breakfast and sit awhile. Take your rubbish home.\nThere’s no test in this book for deciding whether you’ve made a friend. So far the tree has offered no opinion.",
+    "sha256": "e0b2d2a462b78b68514759004d11f12c6970bfeb613daf1973ad7849b85ee6ee"
+  },
+  "S08": {
+    "title": "How to Keep a Letter from Coming Back",
+    "author": "Solmere Post",
+    "zh_author": "小镇邮局",
+    "body": "Printed by Solmere Post\nWrite the name and address in the space provided. Take care not to put your own address there. If anything is missing, ask the recipient or check a reliable record.\nPut what you mean to send in the envelope, check the seal and use the correct postage. It’s surprisingly easy to leave a bookmark on the desk and post an empty envelope.\nFor a letter you never intend to send, you may disregard all of the above.\nSometimes a letter comes back because the person has moved, even when the address is right. Please leave other people’s letters sealed. Bring them back to the post office. We’ll work it out together.",
+    "sha256": "38ab1245a2fe538a408e87028a791df299c1ae64698d357d56e58a482e53a59e"
+  },
+  "S09": {
+    "title": "An Old Atlas of Solmere",
+    "author": "Solmere Press",
+    "zh_title": "小镇旧地图集",
+    "zh_author": "小镇出版社",
+    "body": "Here are a few landmarks you’ll recognise. Some of the little paths may be missing. If you lose your way, ask someone.\nPost office. More comes and goes here than you’d think. Check the address on your way in.\nBookshop. Few shelves, plenty of books. Take your time choosing.\nStation. The lemon tree is still there. Don’t linger if you’ve a train to catch.\nChess stall. Two people playing and several more worrying on their behalf. Neither occupation ends quickly.\nFood truck. Stop for a bite if you’re tired.\nLookout. Go when you feel like admiring the view. You don’t always need a reason.",
+    "sha256": "c3ac8639010147c3aa19db310e1e8685ed12e7f01c87d31c0189bf3522675371"
+  },
+  "S10": {
+    "title": "A Day Doing Nothing",
+    "author": "Solmere Press",
+    "zh_author": "小镇出版社",
+    "body": "I had no plans for today.\nGot up later than usual, had something to eat and went for a walk. Looked in on the lemon tree at the station. On the way back I read a few pages in the bookshop. I can’t remember what I read.\nLunch was late. In the afternoon I sorted the papers on the desk. Half of them, anyway. The other half weren’t in anybody’s way, so I left them.\nIn the evening I heard voices outside and opened the window for a while. There was a lovely breeze.\nNothing of any consequence happened today that I can put in this diary. I liked today very much all the same.",
+    "sha256": "256e8562e0554d30f6ab3492b968f9354ec824b48cbf1855bd49ee1762c115d7"
+  }
+}

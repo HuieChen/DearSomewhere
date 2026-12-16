@@ -37,11 +37,11 @@ func run()->void:
             if debug_stage=="reframe" and id not in ["005","010","035","057","073","077","079","091","092","096","R11","R22","R54","R66","S07","S09","S10"]:continue
             chapter="封面 · "+("小镇印本" if id.begins_with("S") else ("想读清单" if id.begins_with("R") else "书架选藏"))
             var info:Dictionary=preload("res://scripts/bookshop/plates.gd").info(id)
-            var book:Dictionary=host.modal.BOOKS[id]
+            var book:Dictionary=host.modal.volume(id)
             host.modal.inspect(id)
-            var access:String=host.modal.language_line(id) if host.modal.Library.readable(id) else "已售罄"
+            var access:String=host.modal.language_line(id) if host.modal.can_read(id) else "已售罄"
             verify(info.license=="CC0" and preload("res://scripts/bookshop/plates.gd").load_plate(id)!=null,"licensed art "+id)
-            verify((node("ReadTab")!=null)==host.modal.Library.readable(id),"stock "+id)
+            verify((node("ReadTab")!=null)==host.modal.can_read(id),"stock "+id)
             await snap("jacket-"+id,book.title,book.author+"   ·   "+access+"。封面选自克利夫兰艺术博物馆的《"+info.artwork+"》（CC0）。")
             host.modal.request_close()
             await process_frame
@@ -191,16 +191,16 @@ func discover()->void:
     await tap("BookshopCounter")
     await tap("Desk0")
     await tap("Groupavailable")
-    await snap("available","现在就能读","从这里找能整本读下去的书，书名下方标有语言。")
-    for id in ["007","008","003","023"]:
+    await snap("available","现在就能读","从这里找能整本读下去的书，书名下方标有版次。")
+    for id in ["007","008","003","096"]:
         await put("Query",id)
         await tap("Search")
         await tap("Entry"+id)
-        var title:String=host.modal.BOOKS[id].title
+        var title:String=host.modal.volume(id).title
         await snap("cover-"+id,"《"+title+"》的装帧","书布、书脊和封面上的图案随书而变。")
         if id!="007":
             await tap("ReadTab")
-            await snap("page-"+id,"翻开《"+title+"》","《浮生六记》收录传世的四卷。" if id=="008" else "收录英文原文，字号、行距都可以自己调。")
+            await snap("page-"+id,"翻开《"+title+"》","《浮生六记》收录传世的四卷。" if id=="008" else "收录中文译文，字号、行距都可以自己调。")
             await key(KEY_ESCAPE)
         await key(KEY_ESCAPE)
 
@@ -216,14 +216,14 @@ func shelves()->void:
                 await tap("Later")
                 await snap("shelf-next","往后翻一页","右下角的箭头只在还有书目时出现。")
             await tap("ToIndex")
-            await snap("index","在总索引里找书","「现在就能读」列出有正文的书，书名下方标着实际收录的语言。")
-            await put("Query","Plato")
+            await snap("index","在总索引里找书","「现在就能读」列出有正文的书，书名下方标着作者和版本。")
+            await put("Query","李尔王")
             await tap("Search")
-            await snap("query","输入 Plato 找柏拉图","书名、作者、编号和已有的英文别名都能用来检索。")
-            await tap("Entry011")
-            await snap("republic","《理想国》的封面","可以直接翻开，也可以先借回去。")
+            await snap("query","输入书名找李尔王","书名、作者、译者和编号都能用来检索。")
+            await tap("Entry029")
+            await snap("republic","《李尔王》的封面","可以直接翻开，也可以先借回去。")
             await tap("ReadTab")
-            await snap("plato","翻开《理想国》","这里收的是本杰明·乔伊特的英译本，原文直接印在两页上。")
+            await snap("plato","翻开《李尔王》","从人物表读到第五幕，剧本直接印在两页上。")
             await key(KEY_ESCAPE)
             await key(KEY_ESCAPE)
             await put("Query","R08")

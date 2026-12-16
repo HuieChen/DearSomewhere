@@ -18,12 +18,14 @@ credits = read(plates / "credits.json")
 editions = read(library / "editions.json")
 assert len({v["sha256"] for v in credits.values()}) == len(records) == 182
 assert {r["book_id"] for r in records} == set(credits)
-assert set(editions) == {p.stem for p in library.glob("*.txt")} == {p.stem for p in library.glob("*.idx")}
+translations = read(library / "translations.json")
+assert set(editions) | set(translations) == {p.stem for p in library.glob("*.txt")} == {p.stem for p in library.glob("*.idx")}
 output = [
     "# 书店藏书和封面图录", "",
     "图录中的链接供开发和查验使用。游戏从本地读取正文，阅读时无需联网。年份按所选文本的出版年代设置，部分采用作品初版年。它也用来决定纸色和页边磨损。", "",
     "所有封面图片来自[克利夫兰艺术博物馆开放馆藏](https://www.clevelandart.org/open-access)。每件作品的馆藏记录均标注为 CC0。封面题字、装帧、取景和书脊由游戏排版。完整的作者、年代、原始图片来源和校验值见[图像清单](../../assets/bookshop/plates/credits.json)。", "",
     "表中“已售罄”表示本次未收录，包含未获授权、尚未核实特定译本或缺少必要图解的书。文本记录见[版次表](rights_manifest.json)。本次没有导入未经核实的现代译本或出版社封面。", "",
+    "中文版只提供中文，英文版只提供英文。表格列出全部入库版本，当前语言缺书时显示已售罄。译本信息、核对范围和署名依据见[中文译本记录](TRANSLATIONS.md)。中英文选集篇目可能不同。", "",
     "|编号|书名|收录情况|文本年代|译者或版本|封面图像|", "|---|---|---|---|---|---|"
 ]
 def verify_layouts(path, expected_sha, characters):
@@ -85,18 +87,45 @@ for record in records:
     elif key.startswith("S"):
         assert record["status"] == "PROJECT_ORIGINAL_DRAFT"
         totals["original"] += 1
-        status = "小镇印本 · 中文"
-        note = record["author"]
+        status = "小镇印本 · 中文及英文"
+        note = "某生者 / Someone Alive" if key=="S06" else "小镇印本"
     else:
         assert record["status"] in ("PENDING_EDITION", "ORDER_ONLY") and not record["text_source"]
         totals["sold"] += 1
         status = "已售罄"
+    if key + "-zh" in translations:
+        cn = translations[key + "-zh"]
+        status = f'[中文 · {cn["scope"]}]({cn["sources"][0]}) / ' + status
+        year = f'{cn["year"]} / {year}'
+        note = f'{cn["translator"]} / {note}'
     name = picture["artwork"].replace("|", "｜").replace("\r", " ").replace("\n", " ")
     output.append(f'|{key}|{record["title"]}|{status}|{year}|{note}|[{name}]({picture["object"]})|')
+locales = read(library / "locales.json")
+assert set(locales) == set(credits)
+for key, entry in locales.items():
+    assert entry["title"] and entry["author"]
+    assert not any("\u3400" <= c <= "\u9fff" for c in entry["title"] + entry["author"] + entry.get("body", ""))
+    if key.startswith("S"):
+        assert hashlib.sha256(entry["body"].encode()).hexdigest() == entry["sha256"]
+for binding, meta in translations.items():
+    key = binding.removesuffix("-zh")
+    assert binding == key + "-zh" and editions[key]["lang"] == "en"
+    assert meta["lang"] == "zh" and meta["translator"] and meta["died"] < 1976 and meta["sources"]
+    path = library / (binding + ".txt")
+    text = path.read_text("utf8")
+    assert sha(path) == meta["sha256"] and len(text) == meta["length"] and meta["translator"] in text[:100]
+    assert "http" not in text and "�" not in text
+    previous = -1
+    for title, position in meta["sections"]:
+        assert text.startswith(title, position) and position > previous, binding
+        previous = position
+    total_pages += verify_layouts(library / (binding + ".idx"), meta["sha256"], len(text))
+    nchars += len(text)
+    totals["中译本"] += 1
 doc = review / "CATALOGUE.md"
 table = "\n".join(output) + "\n"
 if "--write" in sys.argv:
     doc.write_bytes(table.encode("utf8"))
 assert doc.read_text("utf8") == table
-print("LEAVES", total_pages, "CREDITS", len(credits), "TEXTS", len(editions), "CHARACTERS", nchars, "CONTENTS", nsections,
+print("LEAVES", total_pages, "CREDITS", len(credits), "TEXTS", len(editions) + len(translations), "CHARACTERS", nchars, "CONTENTS", nsections,
       json.dumps(totals, ensure_ascii=True))

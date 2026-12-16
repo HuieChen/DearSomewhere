@@ -7,6 +7,7 @@ const TYPES=["灯塔","自行车","邮局","车站柠檬树","小浣熊","海鸥
 const NAMES=["Lighthouse","Bicycle","Post office","Lemon tree","Raccoon","Seagull","Retriever","Pig","Ginkgo","Flowers","Fern","Leaf","Geometry","Lines","Ink","Doodle","Stamp","Envelope","Postmark","Ticket","Blank","Checks","Stripes","Type"]
 const STOCK=["dbae72","fae8c3","e1d8c4","e6f1db99","f7d9ca","c8ddd5"]
 const INKS=["89432e","34665b","64526b","3f3941"]
+var english:=false
 var design:Dictionary
 var face:=0
 var tool:=""
@@ -123,7 +124,7 @@ func _draw()->void:
 		draw_texture_rect(preload("res://scripts/bookshop/engravings.gd").icon(motif),Rect2(54,107,72,72),false,c)
 		draw_string(get_theme_default_font(),Vector2(10,233),NAMES[idx].to_upper(),HORIZONTAL_ALIGNMENT_CENTER,160,16,c)
 	if idx==23:
-		draw_string(get_theme_default_font(),Vector2(12,164),"READ MORE" if face==0 else "TALK LESS",HORIZONTAL_ALIGNMENT_CENTER,156,22,c)
+		draw_string(get_theme_default_font(),Vector2(12,164),("READ MORE" if face==0 else "TALK LESS") if english else ("多读书" if face==0 else "少说话"),HORIZONTAL_ALIGNMENT_CENTER,156,22,c)
 	for mark:Dictionary in design.faces[face]:
 		var color:=Color(INKS[int(mark.ink)])
 		if mark.tool=="pen":line(mark.points,color)
