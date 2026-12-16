@@ -62,9 +62,9 @@ func run()->void:
     await click("Blind")
     await shot("blind")
     if "--resume" not in args:
-        for title in ["S03","S05","S06"]:
-            var snippet:Label=node("Parcel"+title).find_child("Excerpt",true,false)
-            verify(snippet!=null and (en or host.modal.BOOKS[title].body.contains(snippet.text.replace("\n",""))),"book excerpt "+title)
+        for title in ["S07","S05","S06"]:
+            var snippet:Label=node("Parcel"+title).find_child("ShopNote",true,false)
+            verify(snippet!=null and snippet.text==host.modal.SLIPS[title][int(en)] and not snippet.text.contains(host.modal.BOOKS[title].title) and snippet.get_visible_line_count()==snippet.get_line_count(),"shop note "+title)
         await click("ParcelS05")
         verify(host.modal.lib.data.blind.get("S05")==1,"untied parcel")
         await key(KEY_ESCAPE)
@@ -74,7 +74,26 @@ func run()->void:
         await shot("untaped")
         await click("ParcelS05")
         verify(host.modal.route.id=="S05","revealed correct book")
+        await click("KeepSlip")
+        await shot("slip")
+        await click("TurnSlip")
+        node("ReplyText").text="输棋以后还肯再来一局，确实比握手难。"
+        node("ReplyText").text_changed.emit()
+        await click("TuckSlip")
+        await click("KeepSlip")
+        await click("TurnSlip")
+        verify(node("ReplyText").text=="输棋以后还肯再来一局，确实比握手难。","private note on back")
+        await click("TuckSlip")
         await key(KEY_ESCAPE)
+    await click("ChangeTray")
+    verify(node("ParcelS08")!=null,"second tray")
+    for title in ["S03","S08","S10"]:
+        var snippet:Label=node("Parcel"+title).find_child("ShopNote",true,false)
+        if "--resume" in args and title=="S03":
+            verify(snippet==null and host.modal.lib.data.blind.get(title)==3 and not node("QuickS03"),"unwrapped cover after restart")
+        else:
+            verify(snippet!=null and snippet.text==host.modal.SLIPS[title][int(en)] and not snippet.text.contains(host.modal.BOOKS[title].title) and snippet.get_visible_line_count()==snippet.get_line_count(),"second note "+title)
+    await shot("second_tray")
     await click("QuickS03" if node("QuickS03") else "ParcelS03")
     if host.modal.route.screen=="inspect":await key(KEY_ESCAPE)
     await key(KEY_ESCAPE)
@@ -175,6 +194,11 @@ func run()->void:
     await click("StayALittleLonger")
     verify(host.view=="bookshop_free","free room")
     await shot("free")
+    if node("Guest0"):
+        await click("Guest0")
+        var greeting:Label=node("GuestGreeting")
+        verify(greeting!=null and greeting.get_parent().get_global_rect().encloses(greeting.get_global_rect()) and greeting.get_visible_line_count()==greeting.get_line_count(),"guest greeting on paper")
+        await shot("guest")
     await click("ReturnFromBookshop")
     print("SHOP_RESULT ",checks," errors ",errors," ",OS.get_user_data_dir())
     quit(0 if errors.is_empty() else 1)
