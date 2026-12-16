@@ -765,8 +765,9 @@ func _solid_under(p:Vector2) -> int:
 	var front := -1
 	for id in pieces:
 		var part:Dictionary = pieces[id]
+		if not is_instance_valid(part.body): continue
 		var body:RigidBody2D = part.body
-		if not is_instance_valid(body) or body.is_queued_for_deletion() or body.has_meta("liquid_state"): continue
+		if body.is_queued_for_deletion() or body.has_meta("liquid_state"): continue
 		if not body.get_meta("enrolled",false) or body.turning or not body.holds_shape_for_turn(): continue
 		if not part.bounds.has_point(p) or not Geometry2D.is_point_in_polygon(p,part.surface): continue
 		if part.art.get_index()>front and _tap_support(p,part).is_finite():
@@ -981,8 +982,9 @@ func _pull_neighbours(bite:Dictionary, travel:Dictionary, push:Vector2) -> void:
 	# The turner can still separate a pair by pushing between them.
 	if float(bite.get("stuck",0.0))<.18: return
 	for other:Dictionary in pieces.values():
+		if not is_instance_valid(other.body): continue
 		var food:RigidBody2D = other.body
-		if not is_instance_valid(food) or travel.has(food.get_instance_id()) or food.get("turning")==true: continue
+		if travel.has(food.get_instance_id()) or food.get("turning")==true: continue
 		if float(other.get("stuck",0.0))<.18 or not bite.bounds.intersects(other.bounds): continue
 		if Geometry2D.intersect_polygons(bite.surface,other.surface).is_empty(): continue
 		other.pending = (Vector2(other.pending)+push*.44).limit_length(28.0)
@@ -1024,8 +1026,11 @@ func _sweep(a: Vector2,b: Vector2) -> void:
 	var candidates: Array[Dictionary] = []
 	for id in pieces:
 		var record: Dictionary = pieces[id]
+		if not is_instance_valid(record.body):
+			_loads.erase(id)
+			continue
 		var body: RigidBody2D = record.body
-		if not is_instance_valid(body) or body.freeze or body.get("turning")==true or not body.get_meta("enrolled",false) or not w.pan.contains_food(body):
+		if body.freeze or body.get("turning")==true or not body.get_meta("enrolled",false) or not w.pan.contains_food(body):
 			_loads.erase(id)
 			continue
 		candidates.append(record)

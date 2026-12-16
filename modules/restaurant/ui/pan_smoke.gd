@@ -69,8 +69,11 @@ func _physics_process(delta:float) -> void:
 	_wisps.clear()
 	for key in lens.pieces:
 		var record:Dictionary = lens.pieces[key]
+		# A consumed drop may be freed in physics one tick before the
+		# close-up rebuilds its list. Validate before typed assignment.
+		if not is_instance_valid(record.body): continue
 		var food:RigidBody2D = record.body
-		if not is_instance_valid(food) or food.is_queued_for_deletion() or not food.get_meta("enrolled",false): continue
+		if food.is_queued_for_deletion() or not food.get_meta("enrolled",false): continue
 		if food.has_meta("liquid_state") or food.get_meta("plated",false): continue
 		var state:Dictionary = food.get_meta("thermal",{})
 		if state.is_empty(): continue
