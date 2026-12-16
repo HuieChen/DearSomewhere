@@ -53,7 +53,15 @@ var _time := 0.0
 var _splash := 0.0
 var _wet := 0.0
 var _steam := 0.0
-var _touched := {}
+# Contact history belongs to a bite, not a mouse packet. A turn can begin
+# on the side of a slice and continue around the corner in the same stroke.
+var _loads := {}
+var _hover_carry := false
+var _picked_at := Vector2.INF
+var _last_support := Vector2.INF
+var _support_until := 0.0
+var _rest_contact := Vector2.INF
+var _dwell := 0.0
 var _tool: Texture2D
 # Keep a single physical length. The blade lies on the wide fold and the
 # grip points toward the lower left so it stays on the cloth at full size.
@@ -87,7 +95,8 @@ var _return_time := 0.0
 # The OS can deliver an entire stroke between paints. Keep only the part
 # the player has yet to see. Playback never invokes _sweep a second time.
 const RETURN_SECONDS := .22
-const END_BEAT := .065
+const PUSH_DWELL := .135
+const LIFT_DWELL := .335
 var _unpainted := PackedVector2Array()
 var _finish_time := 0.0
 var _finish_duration := 0.0
@@ -106,9 +115,9 @@ var _stroke_roll := PUSH_ROLL
 var _scoop_time := 0.0
 var _lift_time := 0.0
 var _last_flip := {}
-var _stroke_at := -1.0
-var _stroke_forward := 0.0
-var _stroke_interval := 0.0
+const LIFT_TRAVEL := 57.0
+const LIFT_RISE := 29.0
+const LIFT_SPEED := 315.0
 const MAX_PUSH_TRAVEL := 68.0
 const CONTACT_SAMPLE := 12.0
 const BLADE_CORNERS := [
@@ -189,6 +198,8 @@ func enter() -> void:
 
 func _follow_head(p:Vector2, entering:=false) -> void:
 	if entering:
+		_last_support = Vector2.INF
+		_support_until = 0.0
 		_contact_from = p
 		_contact_face.clear()
 	elif _contact_from.distance_squared_to(p) >= .25:
@@ -199,6 +210,7 @@ func _follow_head(p:Vector2, entering:=false) -> void:
 		_unpainted.append(p)
 
 func _finish_point() -> Vector2:
+	if _finish_time<=0 and _dwell>0: return _rest_contact
 	if _finish_time<=0 or _finish_duration<=0: return _return_from
 	var along := _path_length*clampf(1.0-_finish_time/_finish_duration,0.0,1.0)
 	for i in range(1,_unpainted.size()):
@@ -211,6 +223,9 @@ func _finish_point() -> Vector2:
 func stop_gesture(released := false) -> void:
 	_pan_press = Vector2.INF
 	_set_hover(false)
+	_hover_carry = false
+	_picked_at = Vector2.INF
+	_dwell = 0.0
 	_finish_time = 0.0
 	_path_length = 0.0
 	if _last.is_finite():
@@ -220,18 +235,26 @@ func stop_gesture(released := false) -> void:
 		_return_roll = _carry_roll if _lifting else _wrist_roll
 		_return_time = RETURN_SECONDS
 		if released and not _lifting:
+			# A one-frame flick can end well past the food. Stay underneath
+			# the actual bite during takeoff instead of showing the far end
+			# of the stroke and already flying back across the food.
+			_rest_contact = _last
+			_dwell = PUSH_DWELL
+			if _last_support.is_finite() and _time<_support_until:
+				_rest_contact = _last_support
+				_unpainted = PackedVector2Array([_rest_contact])
+				_dwell = maxf(PUSH_DWELL,_support_until-_time)
 			for i in range(1,_unpainted.size()):
 				_path_length += _unpainted[i-1].distance_to(_unpainted[i])
-			_finish_duration = clampf(_path_length/2400.0,.065,.145) if _path_length>5 else 0.0
+			_finish_duration = clampf(_path_length/3000.0,.045,.115) if _path_length>5 else 0.0
 			_finish_time = _finish_duration
-			_return_time += END_BEAT
 	if _finish_time<=0.0: _unpainted.clear()
 	_lifting = false
 	_last = Vector2.INF
 	_contact_from = Vector2.INF
 	_contact_face.clear()
-	_touched.clear()
-	_stroke_at = -1.0
+	_loads.clear()
+	_last_support = Vector2.INF
 	knob.finish_turn()
 
 func leave(immediate := false) -> void:
@@ -250,6 +273,8 @@ func leave(immediate := false) -> void:
 	_transition.tween_callback(_finish)
 
 func _finish() -> void:
+	_dwell = 0.0
+	_hover_carry = false
 	_return_time = 0.0
 	_finish_time = 0.0
 	_unpainted.clear()
@@ -267,7 +292,7 @@ func _finish() -> void:
 	_pan_depth.clear()
 	for id in pieces:
 		var record: Dictionary = pieces[id]
-		_pan_depth[id] = Vector2(record.lane,record.depth)
+		_pan_depth[id] = Vector3(record.lane,record.depth,record.slide)
 		record.art.queue_free()
 	pieces.clear()
 	_leaving = false
@@ -291,14 +316,15 @@ func _process(dt: float) -> void:
 		_update_carry()
 	# A long frame must still show a pass across the food before the lift.
 	if _finish_time>0.0:
-		var last_contact := _unpainted[-1]
 		_finish_time = maxf(0,_finish_time-minf(dt,_finish_duration*.34))
 		if _finish_time<=0:
-			_return_from = _working_pose(last_contact).origin
 			_unpainted.clear()
-			# The wrist may have rolled during a fast stroke's visible tail.
-			_return_pitch = _working_pitch(last_contact)
-			_return_roll = _wrist_roll
+	elif _dwell>0.0:
+		_dwell = maxf(0,_dwell-dt)
+		_return_from = _working_pose(_rest_contact).origin
+		_return_angle = _turner_angle(_rest_contact)
+		_return_pitch = _working_pitch(_rest_contact)
+		_return_roll = _wrist_roll
 	else:
 		_return_time = maxf(0,_return_time-dt)
 	_lift_time = maxf(0.0,_lift_time-dt)
@@ -327,7 +353,14 @@ func _process(dt: float) -> void:
 		if body.has_meta("from_board") and w._time-float(body.get_meta("from_board"))>1.1:
 			body.remove_meta("from_board")
 		var falling:bool = body.has_meta("from_board") and not body.get_meta("enrolled",false)
-		if not w.pan.contains_food(body) and not falling and not (pieces.has(id) and body.get("turning")==true): continue
+		if not w.pan.contains_food(body) and not falling and not (pieces.has(id) and body.get("turning")==true):
+			# A resting neighbour can briefly lose the side-view support
+			# test during a turn. Keep its last visible contour, never a hit.
+			if pieces.has(id) and body.get_meta("enrolled",false) and not body.freeze and body!=w._held:
+				var old:Dictionary = pieces[id]
+				if _time-old.seen<.14:
+					live[id] = true
+			continue
 		var source := body.get_node_or_null("FoodArt") as Node2D
 		if source == null: source = body.get_node_or_null("SauceBlob") as Node2D
 		if source == null: continue
@@ -338,9 +371,11 @@ func _process(dt: float) -> void:
 			# Reuse the plate's paint-space outline. Collision polygons for
 			# whole vegetables already include scale and cannot be scaled twice.
 			var outline := Geometry2D.convex_hull(Plate._piece_outline(body))
-			var placement: Vector2 = _pan_depth.get(id,Vector2(INF,0))
-			pieces[id] = {"body":body,"art":art,"depth":placement.y,"lane":placement.x,"outline":outline}
+			var placement: Vector3 = _pan_depth.get(id,Vector3(INF,0,0))
+			pieces[id] = {"body":body,"art":art,"depth":placement.y,"lane":placement.x,"outline":outline,
+				"slide":placement.z,"pending":Vector2.ZERO,"seen":_time}
 		var record: Dictionary = pieces[id]
+		record.seen = _time
 		var face: Node2D = record.art
 		var liquid := body.has_meta("liquid_state")
 		if not liquid: has_food = true
@@ -361,7 +396,13 @@ func _process(dt: float) -> void:
 		# Lateral motion is the actual pan-local position. Depth is a bounded
 		# presentation coordinate for the side-view pile, never a second body.
 		var pos: Vector2 = w.pan.local_point(body.position)-Pan.CENTER
-		record.depth = move_toward(record.depth,0.0,dt*6.0)
+		# The recovered world simulates a cross-section. Integrate the
+		# planar shove as well, even when two bodies block each other in
+		# that section. Do not spring everything back into the middle.
+		var glide:Vector2 = record.pending*(1.0-exp(-dt*26.0))
+		record.pending -= glide
+		record.slide = clampf(record.slide+glide.x,-115.0,115.0)
+		record.depth = clampf(record.depth+glide.y,-205.0,205.0)
 		face.rotation = body.rotation-w.pan.angle
 		# A landed drip has a foreshortened side view on the counter.
 		face.scale = (Vector2.ONE if liquid else source.scale)*MAGNIFICATION
@@ -375,11 +416,17 @@ func _process(dt: float) -> void:
 				var slot := int(body.get_meta("surface_slot",0))
 				record.lane = sin(slot*2.4)*19.0
 			else: record.lane = _free_depth(at,hull)
-		at.y += record.depth + record.lane
+		at += Vector2(record.slide,record.depth+record.lane)
 		if falling:
 			at.y -= clampf((546-w.pan.local_point(body.position).y)*3.0,0,125)
 		elif body.has_meta("from_board"): body.remove_meta("from_board")
-		face.position = CENTER + _inside_rim(at,hull)
+		var bounded := _inside_rim(at,hull)
+		if not falling and not liquid and not body.turning:
+			# No stored spring against the rim. Reversing starts moving
+			# the piece back inwards on the very next stroke.
+			record.slide = clampf(record.slide+bounded.x-at.x,-115.0,115.0)
+			record.depth = clampf(record.depth+bounded.y-at.y,-205.0,205.0)
+		face.position = CENTER + bounded
 		# A launched bite travels above the tool; the resting pieces stay
 		# between the blade under them and the raised shaft.
 		face.z_index = 1 if body.get("turning") == true else 0
@@ -391,6 +438,7 @@ func _process(dt: float) -> void:
 		if not live.has(id):
 			pieces[id].art.queue_free()
 			pieces.erase(id)
+			_loads.erase(id)
 			_last_flip.erase(id)
 	if _top.get_index()!=get_child_count()-1: move_child(_top,-1)
 	var cold_pan: bool = not game.session.heating and w.reactions.pan_c < 80.0
@@ -537,6 +585,7 @@ func _update_hover(dt:float) -> void:
 func _pick_up(p:Vector2) -> void:
 	# Anchor the exact point on the metal under the cursor. Pitch the handle
 	# first, then guide the head towards the wrist pose as it clears the rim.
+	_picked_at = p
 	_from_grip = _rest_grip(p,_hover_height)
 	_lifting = true
 	_grip_cursor = p
@@ -601,6 +650,19 @@ func _gui_input(event: InputEvent) -> void:
 				game.prep.cancel()
 				accept_event()
 				return
+			if _hover_carry and event.pressed:
+				stop_gesture()
+				if event.position.distance_to(CENTER)<RIM:
+					_follow_head(_head_point(event.position),true)
+				accept_event()
+				return
+			if not event.pressed and not event.canceled and _lifting and _picked_at.distance_to(event.position)<DRAG_SLOP:
+				# Like the board knife, a tap picks the tool up. The tip
+				# hovers without stirring until the next press in the pan.
+				_hover_carry = true
+				_picked_at = Vector2.INF
+				accept_event()
+				return
 			if not event.pressed and not event.canceled: _start_direct_drag(event.position)
 			if not event.pressed and not event.canceled and _last.is_finite():
 				if _lifting: _lower_turner(event.position)
@@ -617,6 +679,11 @@ func _gui_input(event: InputEvent) -> void:
 		accept_event()
 	elif event is InputEventMouseMotion:
 		if not event.button_mask & MOUSE_BUTTON_MASK_LEFT:
+			if _hover_carry:
+				_grip_cursor = event.position
+				_update_carry()
+				accept_event()
+				return
 			if _last.is_finite() or _pan_press.is_finite(): stop_gesture()
 			_set_hover(_return_time<=0 and not has_node("PreparedPortions") and _tool_hit(event.position))
 			return
@@ -643,22 +710,41 @@ func _lower_turner(cursor:Vector2) -> void:
 	_lifting = false
 	_follow_head(_grip_cursor.lerp(cursor,entry) if entry>=0.0 else _head_point(cursor),true)
 
+# Hold the last short stretch of *real* contact. A curve can start by
+# pushing sideways, then lift as the cook turns their wrist. Slow movement
+# and stationary jitter cannot accumulate into a delayed launch.
+func _load_bite(id:int, edge:Vector2, step:Vector2, center:Vector2) -> bool:
+	var load_path:Dictionary = _loads.get(id,{})
+	if load_path.is_empty() or _time-load_path.at>.115:
+		load_path = {"at":_time,"path":[],"under":false}
+		_loads[id] = load_path
+	load_path.at = _time
+	var path:Array = load_path.path
+	if path.is_empty() or path[-1].t!=_time:
+		path.append({"t":_time,"delta":step})
+	else:
+		path[-1].delta += step
+	while path.size()>1 and _time-path[0].t>.155:
+		path.pop_front()
+	# The shoulder and corners may push; to scoop, the middle of the blade
+	# must actually pass under this bite. Use the same projected heading.
+	var toward := _scoop_direction(edge)
+	var offset := center-edge
+	if absf(toward.cross(offset))<68.0 and absf(toward.dot(offset)+24.0)<67.0:
+		load_path.under = true
+	if not load_path.under or step.y>=0.0: return false
+	var delta := Vector2.ZERO
+	for entry in path: delta += entry.delta
+	if delta.y < -7.0: _scoop_time = .14
+	var elapsed := maxf(.016,_time-float(path[0].t)+get_process_delta_time())
+	return -delta.y>=LIFT_RISE and delta.length()>=LIFT_TRAVEL and delta.length()/elapsed>LIFT_SPEED
+
 func _sweep(a: Vector2,b: Vector2) -> void:
 	var step := b-a
 	var length := step.length()
 	if length<.5: return
 	var w = game.world
 	var direction := step/length
-	var forward := maxf(0.0,direction.dot(_scoop_direction(a)))
-	# Multiple OS packets can arrive during one rendered frame. Keep the
-	# speed of the whole stroke, independent of packet count.
-	if _stroke_at!=_time:
-		_stroke_interval = maxf(_time-_stroke_at,1.0/240.0) if _stroke_at>=0.0 else 1.0/60.0
-		_stroke_at = _time
-		_stroke_forward = 0.0
-	var scooping := forward>.83 and direction.y<-.30
-	_stroke_forward = _stroke_forward+forward*length if scooping else 0.0
-	var speed := _stroke_forward/_stroke_interval
 	var shaft := Vector2.RIGHT.rotated(_turner_angle(a))
 	_stroke_roll = PUSH_ROLL + direction.dot(shaft.orthogonal())*.07
 	# Keep one bounded physical push per body and tick, but measure the
@@ -674,7 +760,7 @@ func _sweep(a: Vector2,b: Vector2) -> void:
 		var record: Dictionary = pieces[id]
 		var body: RigidBody2D = record.body
 		if not is_instance_valid(body) or body.freeze or body.get("turning")==true or not body.get_meta("enrolled",false) or not w.pan.contains_food(body):
-			_touched.erase(id)
+			_loads.erase(id)
 			continue
 		candidates.append(record)
 	var travel := {}
@@ -688,19 +774,20 @@ func _sweep(a: Vector2,b: Vector2) -> void:
 	elif face.is_empty(): face = _blade_face(a)
 	for i in segments:
 		if candidates.is_empty(): break
-		var next := _blade_face(b if i==segments-1 else a+increment*(i+1))
+		var edge := b if i==segments-1 else a+increment*(i+1)
+		var next := _blade_face(edge)
 		var blade := Geometry2D.convex_hull(face+next)
 		face = next
 		var bounds := _bounds(blade)
 		for record in candidates:
 			var id: int = record.body.get_instance_id()
 			if not bounds.intersects(record.bounds,true) or Geometry2D.intersect_polygons(record.surface,blade).is_empty():
-				_touched.erase(id)
+				_loads.erase(id)
 				continue
 			travel[id] = float(travel.get(id,0.0))+sample
-			var prior := float(_touched.get(id,0.0))
-			_touched[id] = prior+sample*forward if scooping else maxf(0.0,prior-sample)
-			if scooping and _touched[id]>83.0: lifted[id] = true
+			if not lifted.has(id) and not record.body.has_meta("liquid_state") and w.pan.water_ml<80.0:
+				if _load_bite(id,edge,increment,record.art.position):
+					lifted[id] = edge
 	_contact_face = face
 	for id in travel:
 		var record: Dictionary = pieces[id]
@@ -713,18 +800,22 @@ func _sweep(a: Vector2,b: Vector2) -> void:
 		var solid := not body.has_meta("liquid_state")
 		if body.has_meta("thermal"):
 			if moved>0.0: w.reactions.stir(body,moved/2.55,false,true)
-			if solid and scooping and _touched.has(id): _scoop_time = .14
-			if w.pan.water_ml<80.0 and solid and lifted.has(id) and speed>420.0 and _time-float(_last_flip.get(id,-1.0))>.36 and body.has_method("turn_over"):
+			if solid and lifted.has(id) and _time-float(_last_flip.get(id,-1.0))>.45 and body.has_method("turn_over"):
+				var speed := length/maxf(.008,get_process_delta_time())
 				body.turn_over(w,minf(MAX_PUSH_TRAVEL,speed/60.0))
-				_touched.erase(id)
+				_loads.erase(id)
 				if body.get("turning"):
 					_last_flip[id] = _time
+					_last_support = _head_point(record.art.position+_scoop_direction(lifted[id])*29.0)
+					_support_until = _time+LIFT_DWELL
 					_lift_time = .30
 					_contact_face.clear()
 					w.audio.play_effect("toss",.40)
 		# Avoid a second kick after the pan has supplied the launch impulse.
 		if body.get("turning")!=true and moved>0.0:
-			record.depth = clampf(record.depth+direction.y*moved*.43,-105.0,105.0)
+			var traction := clampf(.86-body.mass*.56,.51,.84)
+			var push:Vector2 = record.pending+direction*Vector2(.62,1.0)*moved*traction
+			record.pending = push.limit_length(62.0)
 			var pos: Vector2 = w.pan.local_point(body.position)-Pan.CENTER
 			var toward := direction.x*moved
 			if toward*pos.x>0.0: toward *= 1.0-smoothstep(45.0,86.0,absf(pos.x))
@@ -863,7 +954,7 @@ func _paint_blade_under_food() -> void:
 	if _turner_on_pan(): _paint_turner(_blade_below_food,true)
 
 func _turner_on_pan() -> bool:
-	return (_last.is_finite() and not _lifting) or _finish_time>0.0
+	return (_last.is_finite() and not _lifting) or _finish_time>0.0 or _dwell>0.0
 
 # A whole ingredient may cover the blade and part of the neck. Keep
 # those first centimetres under it until the painted handle emerges.
