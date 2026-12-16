@@ -16,6 +16,7 @@ const GREEN=Color("386052")
 const GOLD=Color("fbe1a9")
 const GROUPS={"left":["lit","phil","life"],"right":["mystery","comic","daily","fantasy"],"rear":["women","identity","art","peace"],"high":["art","peace","fantasy"],"index":["all","indie","orders","wishes","read","loans","unread"]}
 var en:=false
+var workshop
 var initial:="counter"
 var lib:=Library.new()
 var history:Array[Dictionary]=[]
@@ -77,6 +78,11 @@ func cancel_drag()->void:
 	if is_instance_valid(sketch):sketch.cancel()
 
 func _input(event:InputEvent)->void:
+	if is_instance_valid(workshop):
+		if event.is_action_pressed("ui_cancel"):
+			get_viewport().set_input_as_handled()
+			workshop.request_close()
+		return
 	if event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
 		request_close()
@@ -106,6 +112,7 @@ func _input(event:InputEvent)->void:
 		elif delta.length()<14 or (delta.y>35 and absf(delta.x)<150):inspect(d.id)
 
 func request_close()->void:
+	if is_instance_valid(workshop):workshop.request_close();return
 	if not drag.is_empty():
 		cancel_drag()
 		return
@@ -122,6 +129,7 @@ func changed()->void:
 	idle.start(.55)
 
 func checkpoint_for_quit()->bool:
+	if is_instance_valid(workshop):return workshop.checkpoint_for_quit()
 	if not dirty:return true
 	if not save_draft.is_valid() or not save_draft.call():
 		notice(w("common.save_error"),true)
@@ -139,6 +147,20 @@ func ok(success:bool,kind:="")->bool:
 
 func go(screen:String,args:Dictionary={})->void:
 	if not checkpoint_for_quit():return
+	if screen=="mail":
+		if is_instance_valid(workshop):return
+		var key:String=args.get("key",Library.uid())
+		workshop=preload("res://modules/letter_office/workshop_host.gd").new()
+		workshop.name="CreativeWorkshop"
+		workshop.book_data=args.duplicate(true)
+		workshop.bookmarks=lib.data.bookmarks.duplicate(true)
+		workshop.save_parcel=func(parcel:Dictionary):return lib.store("outbox",key,parcel)
+		UI.place(workshop,self,Rect2(0,0,1600,900))
+		workshop.closed.connect(func():
+			remove_child(workshop);workshop.queue_free();workshop=null
+			draw_page())
+		workshop.open("bookshop","en" if en else "zh",1)
+		return
 	history.append(route)
 	route=args.duplicate(true)
 	route.screen=screen
@@ -251,7 +273,7 @@ func draw_page()->void:
 	UI.place(canvas,self,Rect2(0,0,1600,900))
 	var screen:String=route.screen
 	if screen!="reader":sound_bed.stop()
-	if screen not in ["card","blind"] and (screen!="inspect" or not Library.readable(route.id)):
+	if screen not in ["card","blind","slip"] and (screen!="inspect" or not Library.readable(route.id)):
 		art(Stock,Rect2(149,25,1302,854)).material=paper_material()
 	var close:=action("CloseLeaf","",Rect2(1444,64,69,66),request_close,true)
 	close.accessibility_name=w("common.close")
@@ -264,9 +286,10 @@ func draw_page()->void:
 		"inspect":inspect_page()
 		"reader":reader()
 		"tools":tools()
-		"note","rec","mail":compose()
+		"note","rec":compose()
 		"card":card()
 		"blind":blind()
+		"slip":slip()
 		"list":items()
 		"box":box()
 		"craft":craft()
@@ -297,15 +320,15 @@ func counter()->void:
 		row("Resume",w("book.resume")+"   ·   "+BOOKS[lib.data.last].title,644,read_book.bind(lib.data.last),true)
 
 func display()->void:
-	head(w("rec.official"),w("shop.indie"))
-	label(L("一本教你建立理想的国家，另一本教你经营理想的猪圈。","One offers an ideal state. The other, an ideal pigsty."),Rect2(268,232,448,115),24)
+	head(L("店员选书","Staff picks"),w("shop.indie"))
+	label(L("《理想国》里，格劳孔嫌苏格拉底给城邦安排的伙食太简陋，说那是给猪吃的。两本书就这样摆到了一起。","Glaucon objects to the plain meals in Socrates’ city. Is this a city of pigs? That’s how these two books became neighbours."),Rect2(268,223,448,143),20)
 	row("Plato","理想国    ·    柏拉图",371,inspect.bind("011"))
 	row("Hogs","养猪致富    ·    M. L. Bowersox",434,inspect.bind("079"))
 	row("Blind",w("blind.title"),536,go.bind("blind"))
 	row("Mood",w("book.mood"),602,go.bind("themes"))
 	row("Press",L("小镇印本   ·   十册","Solmere editions   ·   10"),241,go.bind("indie"),true)
 	row("Classic","如何假装读过一本名著",315,inspect.bind("S06"),true)
-	label(L("本书特别适合没有读完本书的人推荐。","Especially recommended by those who haven’t finished it."),Rect2(883,370,440,120),21)
+	label(SLIPS["S06"][int(en)].replace("\n",""),Rect2(883,360,440,156),20)
 	row("Picks",w("shop.readers"),524,go.bind("list",{"table":"recommendations"}),true)
 	row("Zine",w("shop.voices"),584,go.bind("writing",{"zine":true}),true)
 	row("All",w("shop.index"),644,go.bind("index"),true)
@@ -438,11 +461,13 @@ func inspect_page()->void:
 			["FlipCover",w("book.cover" if back else "book.backcover"),"refresh",flip_cover],
 			["Recommend",w("rec.new"),"quote",go.bind("rec",{"id":id})],
 			["PutBack",w("book.return"),"books",request_close]]
+		if SLIPS.has(id) and int(lib.data.blind.get(id,0))==3:
+			tabs.insert(1,["KeepSlip",L("店员的荐书笺","Bookseller’s note"),"mail-opened",open_slip.bind(id)])
 		for j in tabs.size():
 			var a:Array=tabs[j]
-			var slip:=action(a[0],"",Rect2(1044,180+99*j,300,72),a[3])
+			var slip:=action(a[0],"",Rect2(1044,(143 if tabs.size()>5 else 180)+99*j,300,72),a[3])
 			slip.accessibility_name=a[1]
-			Print.tab(slip,[Color("eeb887"),Color("c7d5ad"),Color("f8e3b6"),Color("e1c4ac"),Color("e7dfc7")][j])
+			Print.tab(slip,[Color("eeb887"),Color("c7d5ad"),Color("f8e3b6"),Color("e1c4ac"),Color("e7dfc7"),Color("f2e0b9")][j])
 			Print.icon(slip,a[2],Rect2(23,17,36,36),GREEN)
 			Print.print_on(slip,a[1],Rect2(71,3,220,63),19,INK,false)
 			Print.grain(slip,Rect2(0,0,298,69),.39)
@@ -452,7 +477,10 @@ func inspect_page()->void:
 		head(w("shop.orders"),w("cat."+book.category))
 		label(book.title,Rect2(270,275,437,174),32)
 		label(book.author,Rect2(270,449,434,127),24,GREEN)
-		label(book.review,Rect2(882,244,445,160),24)
+		var review:String=book.review
+		if id=="011":review=L("欠债就该还，这算不算正义？几位朋友为弄明白这个问题，谈着谈着，竟凭空造出了一座城。","What makes a person just? A conversation about debts grows into a plan for an entire city.")
+		if id=="079":review=L("这是一本养猪手册。想看那位一头猪都没买过的作者，请翻小镇印本的第一册。","A pig-farming manual. For the writer who never owned a pig, see the first Solmere edition.")
+		label(review,Rect2(882,236,445,170),22)
 		label(w("book.catalog_only"),Rect2(882,415,450,103),20,RUST)
 		row("Wish",L("移出想读","Remove from reading list") if lib.data.wishes.has(id) else w("book.wishlist"),548,wish.bind(id),true)
 		row("Recommend",w("rec.new"),609,go.bind("rec",{"id":id}),true)
@@ -494,27 +522,79 @@ func card()->void:
 	stamp.mouse_entered.connect(func():stamp.position.y=330)
 	stamp.mouse_exited.connect(func():stamp.position.y=340)
 
+# Fictional notes from the shop, kept separate from the edition and from player writing.
+const TRAYS:=[["S06","S07","S05"],["S03","S08","S10"]]
+const SLIPS:={
+	"S06":["这本指南教你怎么聊一本\n没读过的书。第三章列了\n六个词，够应付一桌人。\n读到这里，我也有点心虚。","How do you talk about a book you’ve never read? Chapter three gives you six words to get through a dinner party. I felt a little guilty reading that bit."],
+	"S07":["有人想和车站的树交朋友。\n可以一起吃早饭，也可以\n好几天不见。读着读着，\n倒有点想念自己的老朋友。","Someone wants to befriend a tree at the station. They can share breakfast or go days without meeting. By the end I was missing an old friend of my own."],
+	"S05":["作者说，棋快输的时候，\n可以和对手聊聊天气。\n越往下读，越喜欢这位棋迷。\n他实在是太想赢了。","When you’re losing at chess, the author suggests chatting about the weather. I grew quite fond of him as I read. He wants to win so badly."],
+	"S03":["一只海鸥，一份薯条。\n研究员做了三次实验，\n总算找到了防盗的办法。\n他写得越严谨，我越想笑。","A gull and a portion of chips. Three experiments later, the researcher has a way to prevent theft. The more precise his prose, the funnier it gets."],
+	"S08":["邮局编了本寄信指南。\n姓名、地址，样样有规矩。\n我最喜欢其中一条例外，\n专为不打算寄出的信而写。","The post office has issued a little guide. There are rules for names and addresses. My favourite part is the exception it makes for letters you never plan to send."],
+	"S10":["我最喜欢这篇日记里那半叠\n没收拾的纸。搁着也不碍事，\n那就搁着吧。读到这里，\n我也想给自己放一天假。","My favourite bit in this diary is the pile of unsorted papers. They’re doing no harm, so there they stay. It made me want to take a day off too."]
+}
+
+func open_slip(id:String)->void:
+	go("slip",{"id":id,"key":"slip_"+id,"back":false})
+
+func flip_slip()->void:
+	if not checkpoint_for_quit():return
+	route.back=not route.back
+	cue.emit("letter_fold")
+	draw_page()
+
+func slip()->void:
+	var id:String=route.id
+	var key:String=route.key
+	var note:=Print.card(canvas,Rect2(448,185,704,495),Color("fff1d3"),3,10)
+	Print.grain(note,Rect2(0,0,704,495),.22)
+	Print.card(note,Rect2(50,95,604,2),Color("ac543872"))
+	Print.card(note,Rect2(50,393,604,1),Color("ac543872"))
+	var text:String=SLIPS[id][int(en)]
+	var number:=TRAYS.find_custom(func(tray):return tray.has(id))
+	var ref_no:int=number*3+TRAYS[number].find(id)+1
+	Print.print_on(note,"N°  %02d"%ref_no,Rect2(518,20,131,68),22,RUST)
+	if route.back:
+		Print.print_on(note,L("背面    ·    仅自己可见","On the back    ·    Only me"),Rect2(51,20,455,68),24,GREEN,false)
+		var body:String=lib.data.marks.get(key,{}).get("body","")
+		var pencil:=input("ReplyText",Rect2(501,301,598,252),body,L("写几行，夹回书里。","Write a few lines to keep in the book."),true)
+		pencil.text_changed.connect(changed)
+		save_draft=func():
+			var entry:Variant=null
+			if not pencil.text.strip_edges().is_empty():
+				entry={"id":id,"kind":"verso","body":pencil.text,"quote":"","anchor":lib.data.anchors.get(id,anchor_at(id,0))}
+			return lib.store("marks",key,entry)
+		pencil.grab_focus()
+	else:
+		Print.print_on(note,L("店员荐书    /    给下一位","Bookseller’s note"),Rect2(51,20,497,68),23,GREEN,false)
+		Print.print_on(note,text,Rect2(59,105,585,273),25 if en else 31,INK,false)
+		Print.icon(note,Print.MOTIFS[int(id.right(2))-1],Rect2(590,326,51,51),Color("97624796"))
+	var flip:=L("翻回正面","Turn over") if route.back else (L("看背面","Read the back") if lib.data.marks.has(key) else L("写在背面","Write on the back"))
+	action("TurnSlip",flip,Rect2(493,594,290,62),flip_slip)
+	action("TuckSlip",L("夹回书里","Tuck it back"),Rect2(829,594,246,62),request_close)
+
 func blind()->void:
-	var choices:=["S06","S03","S05"]
-	# Each slip quotes the actual edition. No joke or answer on the wrapper.
-	var lines:=[
-		L("首先阅读封面，其次阅读封底。","Read the front cover first, then the back."),
-		L("第二次实验中，研究员提前准备好钢笔。","For the second trial, the researcher had a pen ready."),
-		L("发现局势不利时，可以向对方询问天气。","If things look bad, ask your opponent about the weather.")
-	]
+	var tray:=int(route.get("tray",0))
+	var choices:Array=TRAYS[tray]
 	var heading:=label(w("blind.title"),Rect2(353,78,894,78),33,Print.STOCK,true)
 	heading.add_theme_color_override("font_shadow_color",Color("251712"))
 	heading.add_theme_constant_override("shadow_offset_y",3)
+	var more:=action("ChangeTray",L("再看三本","Three more books"),Rect2(651,787,298,60),func():
+		route.tray=1-tray
+		cue.emit("journal_turn")
+		draw_page(),true)
+	more.accessibility_name=more.text
+	Print.icon(more,"refresh",Rect2(17,16,27,27),GREEN)
 	for j in choices.size():
 		var id:String=choices[j]
+		var note:String=SLIPS[id][int(en)]
 		var step:=clampi(int(lib.data.blind.get(id,0)),0,3)
 		var x:=198+j*420
 		var y:int=[219,201,225][j]
 		var parcel:=action("Parcel"+id,"",Rect2(x,y,366,457),unwrap.bind(id,mini(3,step+1)))
 		var caption:=w(["blind.string","blind.tape","blind.open","book.open"][step])
 		if step<3:
-			parcel.accessibility_name=lines[j]+"   "+caption
-			Print.wrapper(parcel,j,step,lines[j],caption,en)
+			parcel.accessibility_name=note+"   "+caption
+			Print.wrapper(parcel,j,step,note,caption,en,tray*3+j+1)
 		else:
 			parcel.accessibility_name=BOOKS[id].title+"   "+caption
 			var no:=int(id.right(2))-1
@@ -634,25 +714,19 @@ func reader()->void:
 		text.add_theme_color_override("selection_color",Color("c0a05c77"))
 		text.add_theme_constant_override("line_separation",spacing)
 		text.selection_enabled=true
+		text.mouse_filter=Control.MOUSE_FILTER_STOP
+		text.deselect_on_focus_loss_enabled=false
 		text.scroll_active=false
 		text.text=part.text
 		text.add_theme_font_override("normal_font",get_theme_default_font())
-		for mark:Dictionary in lib.data.marks.values():
-			if mark.id==id and int(mark.anchor.paragraph)==part.index and mark.kind in ["underline","highlight"]:
-				var start:=int(mark.anchor.offset)
-				if part.text.substr(start,mark.quote.length())!=mark.quote:continue
-				text.clear()
-				text.add_text(part.text.left(start))
-				if mark.kind=="underline":text.push_underline()
-				else:text.push_bgcolor(Color("f7c34f77"))
-				text.add_text(mark.quote)
-				text.pop()
-				text.add_text(part.text.substr(start+mark.quote.length()))
-				break
+		text.set_meta("original",part.text)
+		text.set_meta("paragraph",part.index)
+		paint_marks(text,id)
 		UI.place(text,canvas,Rect2(272 if part.side==0 else 887,223+part.y,420,part.height))
 		text.gui_input.connect(func(event:InputEvent):
-			if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and not event.pressed:
-				capture_selection.call_deferred(text,id,part.index))
+			if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
+				if event.pressed:text.set_meta("start",event.position)
+				else:capture_selection.call_deferred(text,id,part.index,event.position))
 	if id=="S09" and p==0:
 		Print.icon(canvas,"map",Rect2(1010,274,158,158),GREEN)
 		label(L("旧版小镇导览  ·  文字本","Town guide   /   Text edition"),Rect2(892,468,402,64),22,RUST,true)
@@ -673,6 +747,8 @@ func reader()->void:
 		Print.icon(b,["notes","bookmarks","id"][j],Rect2(47,10,42,42),GREEN)
 		Print.print_on(b,names[j],Rect2(5,51,135,48),16,INK)
 		b.accessibility_name=names[j]
+	if SLIPS.has(id) and int(lib.data.blind.get(id,0))==3:
+		action("ReadSlip",L("纸条","Note"),Rect2(1376,657,117,58),open_slip.bind(id),true)
 	var index:=0
 	for key:String in lib.data.bookmarks:
 		var bookmark:Dictionary=lib.data.bookmarks[key]
@@ -718,13 +794,73 @@ func jump(anchor:Dictionary)->void:
 	route.erase("source")
 	draw_page()
 
-func capture_selection(text:RichTextLabel,id:String,n:int)->void:
+func paint_marks(text:RichTextLabel,id:String,selection:=Vector2i(-1,-1))->void:
+	var original:String=text.get_meta("original")
+	var spans:Array=[]
+	var boundaries:Array[int]=[0,original.length()]
+	for mark:Dictionary in lib.data.marks.values():
+		if mark.id!=id or int(mark.anchor.paragraph)!=text.get_meta("paragraph") or mark.kind not in ["underline","highlight"]:continue
+		var at:=int(mark.anchor.offset)
+		if mark.quote.is_empty() or original.substr(at,mark.quote.length())!=mark.quote:continue
+		var end:int=at+mark.quote.length()
+		spans.append([at,end,mark.kind])
+		boundaries.append(at)
+		boundaries.append(end)
+	if selection.x>=0 and selection.y>selection.x:
+		spans.append([selection.x,selection.y,"select"])
+		boundaries.append(selection.x)
+		boundaries.append(selection.y)
+	boundaries.sort()
+	text.clear()
+	for i in range(1,boundaries.size()):
+		var a:=boundaries[i-1]
+		var b:=boundaries[i]
+		if a==b:continue
+		var tags:=0
+		for span:Array in spans:
+			if a<span[0] or b>span[1]:continue
+			if span[2]=="underline":text.push_underline()
+			else:text.push_bgcolor(Color("f7c34f77") if span[2]=="highlight" else Color("ac704c66"))
+			tags+=1
+		text.add_text(original.substr(a,b-a))
+		for j in tags:text.pop()
+
+# Some window backends report the full pointer drag but no native selection.
+# In that case measure the actual shaped, wrapped line under each endpoint.
+func offset_at(text:RichTextLabel,pos:Vector2)->int:
+	var original:String=text.get_meta("original")
+	var line:=0
+	for i in range(1,text.get_line_count()):
+		if text.get_line_offset(i)>pos.y:break
+		line=i
+	var bounds:Vector2i=text.get_line_range(line)
+	var font:=text.get_theme_font("normal_font")
+	var pt:=text.get_theme_font_size("normal_font_size")
+	var previous:=0.0
+	for i in range(bounds.x,mini(bounds.y,original.length())):
+		var width:=font.get_string_size(original.substr(bounds.x,i-bounds.x+1),HORIZONTAL_ALIGNMENT_LEFT,-1,pt).x
+		if pos.x<(width+previous)*.5:return i
+		previous=width
+	return mini(bounds.y,original.length())
+
+func capture_selection(text:RichTextLabel,id:String,n:int,pos:Vector2)->void:
 	if not is_instance_valid(text) or not text.is_inside_tree():return
-	if is_instance_valid(last_text) and text!=last_text:last_text.deselect()
+	if is_instance_valid(last_text) and text!=last_text:
+		last_text.deselect()
+		paint_marks(last_text,id)
 	last_text=text
-	route.quote=text.get_selected_text()
-	var start:=text.text.find(route.quote)
-	if text.has_method("get_selection_from"):start=int(text.call("get_selection_from"))
+	var quote:=text.get_selected_text()
+	var start:=text.get_selection_from()
+	if quote.is_empty():
+		var first:Vector2=text.get_meta("start",pos)
+		var a:=offset_at(text,first)
+		var b:=offset_at(text,pos)
+		if first.distance_to(pos)>5 and a!=b and Rect2(Vector2.ZERO,text.size).has_point(pos):
+			start=mini(a,b)
+			quote=String(text.get_meta("original")).substr(start,absi(a-b))
+			paint_marks(text,id,Vector2i(start,maxi(a,b)))
+		else:paint_marks(text,id)
+	route.quote=quote
 	route.source=anchor_at(id,n,maxi(start,0))
 
 func reader_tools()->void:
@@ -947,6 +1083,9 @@ func open_item(table:String,k:String)->void:
 		"bookmarks":edit_craft(k)
 		_:
 			var item:Dictionary=lib.data[table][k].duplicate(true)
+			if item.get("kind")=="verso":
+				go("slip",{"id":item.id,"key":k,"back":true})
+				return
 			item.key=k
 			go({"marks":"note","recommendations":"rec","outbox":"mail"}[table],item)
 
@@ -965,22 +1104,10 @@ func compose()->void:
 	var box_edit:=input("Message",Rect2(882,237,438,314),draft.body,prompt,true)
 	box_edit.text_changed.connect(func():draft.body=box_edit.text;route.body=draft.body;changed())
 	save_draft=func():return lib.store(table,key,draft.duplicate(true))
-	if table=="outbox":
-		label(w("community.disabled"),Rect2(267,503,440,153),19)
-		var choices:Array=lib.data.bookmarks.keys()
-		if not choices.is_empty():
-			var selected:=choices.find(draft.get("attachment",""))
-			var detail:String=lib.data.bookmarks[choices[selected]].title if selected>=0 else w("personal.bookmarks")
-			row("Enclose",detail,660,func():
-				route.attachment=choices[(selected+1)%choices.size()]
-				draft.attachment=route.attachment
-				changed()
-				redraw())
-	else:
-		row("Include",w("personal.add101"),558,func():add_101(draft.body))
-		row("Remove",w("common.delete"),618,go.bind("remove",{"table":table,"key":key}))
-		if table=="marks":row("ReturnToMark",w("read.bookmark_jump"),678,func():
-			if checkpoint_for_quit() and ok(lib.remember(book,draft.anchor)):read_book(book))
+	row("Include",w("personal.add101"),558,func():add_101(draft.body))
+	row("Remove",w("common.delete"),618,go.bind("remove",{"table":table,"key":key}))
+	if table=="marks":row("ReturnToMark",w("read.bookmark_jump"),678,func():
+		if checkpoint_for_quit() and ok(lib.remember(book,draft.anchor)):read_book(book))
 	row("SaveMessage",w("common.draft"),570,func():
 		if table=="recommendations" and (draft.body.strip_edges()=="" or draft.body.length()>500):
 			notice(L("推荐语请写 1–500 字。","Write 1–500 characters."))
@@ -1095,20 +1222,60 @@ func preview()->void:
 	row("SaveAs",w("export.title"),530,go.bind("formats",doc))
 
 func bind_pages()->void:
-	var pad:=posmod(-route.pages.size(),4)
+	var count:int=route.pages.size()
+	var total:=count+posmod(-count,4)
 	var step:=int(route.get("step",0))
-	head(w("write.binding"),w("write.print"))
-	label(w("write.blank").format({"count":pad}),Rect2(268,245,440,148))
-	var total:int=pad+route.pages.size()
-	var start:=paginate(total/4,5)
-	for i in range(start,mini(start+5,total/4)):
-		var a:=total-2*i
-		var b:=1+2*i
-		label("%02d       %d  |  %d          %d  |  %d"%[i+1,a,b,b+1,a-1],Rect2(889,242+(i-start)*63,424,50))
-	row("BindStep",w(["write.fold","write.auto_sort","write.staple","write.keep"][step]),469,func():
+	head(L("骑马订","Saddle stitch"),L("印张","Printer’s sheets") if step<2 else L("封面","Cover"))
+	label(route.title if route.title!="" else w("write.untitled"),Rect2(268,224,446,88),26,GREEN)
+	var caption:=L("%d 页正文，%d 张纸。","%d pages on %d sheets.")%[count,total/4]
+	if total>count:caption+="\n"+w("write.blank").format({"count":total-count})
+	label(caption,Rect2(268,316,444,111),20)
+	for i in 4:
+		Print.card(canvas,Rect2(269+103*i,444,92,5),GREEN if i<=step else Color("cbb191"))
+	var verbs:=[w("write.fold"),L("按页码套好","Nest the sheets"),L("沿书脊钉两针","Staple the spine"),L("收进我的作品","Save this edition")]
+	var take:=action("BindStep",str(verbs[step]),Rect2(269,481,418,74),func():
 		if step==3:save_edition()
 		else:route.step=step+1;cue.emit("letter_fold");draw_page())
-	row("SkipBind",w("common.skip"),575,save_edition)
+	Print.tab(take,Color("bdd1b3"))
+	if step<3:row("SkipBind",L("直接装订成册","Bind in one step"),600,save_edition)
+	if step<2:
+		label(L("纸张","Sheet"),Rect2(878,221,79,51),17,RUST,true)
+		label(L("正面","Front"),Rect2(969,221,160,51),18,RUST,true)
+		label(L("背面","Back"),Rect2(1164,221,160,51),18,RUST,true)
+		var start:=paginate(total/4,4)
+		for i in range(start,mini(start+4,total/4)):
+			var a:=total-2*i
+			var b:=1+2*i
+			var y:=277+(i-start)*96
+			label("%02d"%(i+1),Rect2(875,y,79,73),20,INK,true)
+			for face in 2:
+				var x:=963+face*194
+				var pair:Array=[a,b] if face==0 else [b+1,a-1]
+				var width:=153 if step==0 else 127
+				var board:=Print.card(canvas,Rect2(x+(153-width)/2,y,width,73),Color("fffaf0"),2,3)
+				for n in 2:
+					var sheet:=Print.card(board,Rect2(n*width*.5,0,width*.5,73),Color("f4debb") if pair[n]>count else Color("fff9e8"))
+					if step==1 and n==0:sheet.modulate=Color("e1c9ad")
+					var f:=L("空白","Blank") if pair[n]>count else str(pair[n])
+					Print.print_on(sheet,f,Rect2(0,0,width*.5,73),17,RUST if pair[n]>count else GREEN)
+				for y0 in range(0,73,9):
+					Print.card(board,Rect2(width*.5-1,y0,2,5),Color("bd8f5c"))
+	else:
+		var book:=Print.card(canvas,Rect2(963,247,287,393),Color("704333"),4,8)
+		for i in 4:Print.card(book,Rect2(0,-i*2,283-i,390),Color("f2e2c8").darkened(i*.055),3)
+		var face:=Print.card(book,Rect2(0,-8,278,390),Color("386052"),3)
+		Print.grain(face,Rect2(0,0,278,390),.62)
+		Print.card(face,Rect2(18,0,2,390),Color("244334"))
+		Print.print_on(face,"SOLMERE   /   %02d"%(route.versions.size()+1),Rect2(26,24,240,45),16,GOLD)
+		Print.card(face,Rect2(46,78,193,1),GOLD)
+		Print.print_on(face,route.title if route.title!="" else w("write.untitled"),Rect2(32,86,229,170),25,Print.STOCK)
+		Print.icon(face,"leaf",Rect2(128,258,37,37),GOLD)
+		Print.print_on(face,route.author,Rect2(33,304,227,56),17,Print.STOCK)
+		for y in [92,283]:
+			if step==3:
+				Print.card(face,Rect2(6,y,5,32),Color("d6c7ae"),2,1)
+			else:
+				for y0 in [y,y+32]:Print.card(face,Rect2(6,y0,5,5),GOLD,3)
 
 func save_edition()->void:
 	var work:Dictionary=lib.data.works[route.key].duplicate(true)

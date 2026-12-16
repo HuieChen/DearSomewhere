@@ -3,10 +3,11 @@ extends RefCounted
 ## the dialogue bubble, and the HUD retain their existing targets.
 const UI=preload("res://scripts/ui/paper_ui.gd")
 const Library=preload("res://scripts/bookshop/profile.gd")
+const Print=preload("res://scripts/bookshop/print.gd")
 const Desk=preload("res://scripts/bookshop/desk.gd")
 const Cat=preload("res://scripts/bookshop/cat.gd")
 const ZONES=[
-	["Left","左侧书架","Left shelves",Rect2(0,176,180,259),"left"],
+	["Left","左侧书架","Left shelves",Rect2(0,332,181,118),"left"],
 	["Rear","后方书架","Back shelves",Rect2(963,190,242,335),"rear"],
 	["Right","右侧书架","Right shelves",Rect2(1450,189,150,526),"right"],
 	["Display","本店推荐","Bookshop picks",Rect2(760,247,186,194),"display"],
@@ -65,9 +66,9 @@ static func visit(game:Control)->void:
 		var foot:=Vector2([512,1078][n],774)
 		UI.place(npc,game.stage,Rect2(foot-Vector2(extent.x/2,extent.y),extent))
 		var say:=func():
-			var leaf:=UI.paper_leaf(game.stage,Rect2(foot.x-175,340,350,100))
-			var line:=UI.label(leaf,game._tr(info[1],info[2]),Rect2(20,7,310,86),18)
-			line.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+			var leaf:=UI.paper_leaf(game.stage,Rect2(foot.x-175,305,350,100))
+			var line:=Print.print_on(leaf,game._tr(info[1],info[2]),Rect2(20,7,310,86),18,UI.INK)
+			line.name="GuestGreeting"
 			leaf.create_tween().tween_callback(leaf.queue_free).set_delay(4)
 		var hit:Button=game._surface_hotspot(game.stage,"Guest"+str(n),info[0],Rect2(foot.x-62,456,124,270),say)
 		hit.accessibility_name=game._tr("打招呼","Say hello")

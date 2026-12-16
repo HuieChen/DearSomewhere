@@ -433,6 +433,8 @@ func _process(dt: float) -> void:
 		# A landed drip has a foreshortened side view on the counter.
 		face.scale = (Vector2.ONE if liquid else source.scale)*MAGNIFICATION
 		var at := Vector2(pos.x*Pan.ART_SCALE.x*MAGNIFICATION,(pos.y+8.0)*1.6)
+		if not liquid and body.turning:
+			at.y -= body.lane_height()*1.6
 		var basis := Transform2D(face.rotation,face.scale,0.0,Vector2.ZERO)
 		var hull: PackedVector2Array = basis * record.outline
 		if is_inf(record.lane):
@@ -832,10 +834,28 @@ func _load_bite(id:int, edge:Vector2, step:Vector2, center:Vector2) -> bool:
 	var elapsed := maxf(.016,_time-float(path[0].t)+get_process_delta_time())
 	return load_path.rise>=42.0 or (-delta.y>=LIFT_RISE and delta.length()>=LIFT_TRAVEL and delta.length()/elapsed>LIFT_SPEED)
 
+# The original stove is a side view. Two pieces can still support one
+# another there after a long horizontal push has separated their footprints.
+# Only the actual lift can use the free axis. A visible stack still blocks it.
+func _separate_lane(record:Dictionary) -> bool:
+	var separated := false
+	var body:RigidBody2D = record.body
+	for other in body.get_colliding_bodies():
+		var part:Dictionary = pieces.get(other.get_instance_id(),{})
+		if part.is_empty() or other.has_meta("liquid_state") or other.position.y>=body.position.y: continue
+		if not Geometry2D.intersect_polygons(record.surface,part.surface).is_empty(): return false
+		separated = true
+	return separated
+
 func _sweep(a: Vector2,b: Vector2) -> void:
 	var step := b-a
 	var length := step.length()
 	if length<.5: return
+	# The lip is supporting the piece in the air. It cannot scrape a
+	# second piece on the bottom until it comes down or a new press begins.
+	if _last_support.is_finite() and _lift_time>.14:
+		_contact_face.clear()
+		return
 	var w = game.world
 	var direction := step/length
 	var shaft := Vector2.RIGHT.rotated(_turner_angle(a))
@@ -860,6 +880,8 @@ func _sweep(a: Vector2,b: Vector2) -> void:
 	# The lip can reach and leave a slice within a single device packet.
 	# Keep the crossing even if the final sample is past the lifted bite.
 	var lifted := {}
+	var contact_at_lift := {}
+	var caught: Array[int] = []
 	# Each pair of neighbours shares the same six projected points. Keep
 	# every sample and reject only provably disjoint bounds before clipping.
 	var face := _contact_face
@@ -872,6 +894,7 @@ func _sweep(a: Vector2,b: Vector2) -> void:
 		var blade := Geometry2D.convex_hull(face+next)
 		face = next
 		var bounds := _bounds(blade)
+		caught.clear()
 		for record in candidates:
 			var id: int = record.body.get_instance_id()
 			if not bounds.intersects(record.bounds,true) or Geometry2D.intersect_polygons(record.surface,blade).is_empty():
@@ -881,6 +904,13 @@ func _sweep(a: Vector2,b: Vector2) -> void:
 			if _lift_time<.14 and not lifted.has(id) and not record.body.has_meta("liquid_state") and w.pan.water_ml<80.0:
 				if _load_bite(id,edge,increment,record.art.position):
 					lifted[id] = edge
+					caught.append(id)
+		# A single mouse packet can extend well beyond the point of
+		# takeoff. Keep contacts through that sample, including simultaneous
+		# touches, but don't push along the airborne tail of the stroke.
+		if not caught.is_empty():
+			var grounded := travel.duplicate()
+			for id in caught: contact_at_lift[id] = grounded
 	_contact_face = face
 	# One turn of the wrist carries one bite. The shoulder can nudge
 	# neighbouring slices, but only the one closest to the lip rides it.
@@ -895,6 +925,8 @@ func _sweep(a: Vector2,b: Vector2) -> void:
 		if gap<nearest:
 			rider = id
 			nearest = gap
+	if rider:
+		travel = contact_at_lift[rider]
 	for id in travel:
 		var record: Dictionary = pieces[id]
 		var body: RigidBody2D = record.body
@@ -908,7 +940,7 @@ func _sweep(a: Vector2,b: Vector2) -> void:
 			if moved>0.0: w.reactions.stir(body,moved/2.55,false,true)
 			if solid and id==rider:
 				var speed := length/maxf(.008,get_process_delta_time())
-				body.turn_over(w,minf(MAX_PUSH_TRAVEL,speed/60.0))
+				body.turn_over(w,minf(MAX_PUSH_TRAVEL,speed/60.0),_separate_lane(record))
 				_loads.erase(id)
 				if body.get("turning"):
 					_loads.clear()

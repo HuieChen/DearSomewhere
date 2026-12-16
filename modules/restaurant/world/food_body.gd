@@ -31,6 +31,9 @@ var _launch_pose := Transform2D.IDENTITY
 var _roll_scale := 1.0
 var _apex := 0.0
 var _edge_ratio := 0.0
+# The side-view solver cannot separate food in different rows of the pan.
+# In that case only, use the free height axis of this same body for the toss.
+var _lane_launch := 0.0
 
 func _turn_thickness() -> float:
 	# The material profile describes the cut, not the diameter of the
@@ -52,7 +55,13 @@ func pan_rest_pose() -> Transform2D:
 	return _launch_pose if turning else transform
 
 func height_above_pan() -> float:
-	return maxf(0.0, _launch_pose.origin.y-position.y) if turning else 0.0
+	if not turning: return 0.0
+	if _lane_launch>0.0: return lane_height()
+	return maxf(0.0, _launch_pose.origin.y-position.y)
+
+func lane_height() -> float:
+	if not turning or _lane_launch<=0.0: return 0.0
+	return _lane_launch*_flight*maxf(0.0,1.0-_flight/_flight_time)
 
 func holds_shape_for_turn() -> bool:
 	if has_meta("liquid_state"): return false
@@ -62,7 +71,7 @@ func holds_shape_for_turn() -> bool:
 	# point a sweep still stirs the pulp, but there is no slice to toss.
 	return preload("res://modules/restaurant/assets/ingredient_finish.gd").breakdown(state) < .90
 
-func turn_over(world, speed: float) -> void:
+func turn_over(world, speed: float, separate_lane := false) -> void:
 	if turning or freeze or not world.pan.contains_food(self): return
 	if not holds_shape_for_turn(): return
 	_edge_ratio = _turn_thickness() if world.get_meta("closeup_live", false) else sqrt(.06)
@@ -76,6 +85,11 @@ func turn_over(world, speed: float) -> void:
 	_launch_pose = transform
 	_apex = 0.0
 	_flight_time = clampf(2.0*rise/(980.0+rise*linear_damp*.55),.31,.58)
+	_lane_launch = rise if separate_lane else 0.0
+	if separate_lane:
+		# Same take-off speed, effective gravity and flight time. Never shove
+		# the slice above us in the cross-section when it is across the pan.
+		return
 	sleeping = false
 	apply_central_impulse((launch-linear_velocity)*mass)
 	apply_torque_impulse(mass*410.0*signf(cross_speed+0.001))
@@ -96,8 +110,9 @@ func _roll(world, dt: float) -> float:
 		_turned = true
 		# The sweep already counted the full path on the way in.
 		world.reactions.stir(self,0.0,true,true)
-	if progress >= 1.0 or (_turned and linear_velocity.y >= -1 and get_colliding_bodies().has(world.pan.rigid)):
+	if progress >= 1.0 or (_lane_launch==0.0 and _turned and linear_velocity.y >= -1 and get_colliding_bodies().has(world.pan.rigid)):
 		turning = false
+		if _lane_launch>0.0: impact(_lane_launch)
 		return 1.0
 	# Orthographic view of a rolling slice. Preserve the original thickness
 	# and the collision shape even at the instant the other side is revealed.

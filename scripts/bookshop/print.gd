@@ -170,7 +170,7 @@ static func tie(parent:Control,x:int,y:int,tint:Color,variant:int)->void:
 	strand(knot,[Vector2(0,0),Vector2(18,-15),Vector2(39,-24),Vector2(50,-23),Vector2(55,-16),Vector2(52,-8),Vector2(41,-2),Vector2(29,0),Vector2(9,0),Vector2(-2,-2)],tint,5)
 	strand(knot,[Vector2(-5,-6),Vector2(1,6)],tint.darkened(.12),11)
 
-static func wrapper(parcel:Button,variant:int,step:int,excerpt:String,caption:String,en:bool)->void:
+static func wrapper(parcel:Button,variant:int,step:int,message:String,caption:String,en:bool,number:int)->void:
 	var paper:=Color(["dbad73","c99868","eac38a"][variant])
 	var tint:=Color(["994830","446458","885735"][variant])
 	var left:bool=variant!=1
@@ -187,19 +187,18 @@ static func wrapper(parcel:Button,variant:int,step:int,excerpt:String,caption:St
 		var tape:=card(parcel,Rect2([156,182,147][variant],24,63,82),Color("ffefb990"),1)
 		tape.rotation=[.085,-.12,.035][variant]
 		card(tape,Rect2(2,0,2,82),Color("fff3d777"))
-	var tag:=card(parcel,Rect2(42,111,282,211),Color(["fff4d9","f3efda","fff0ce"][variant]),1,3)
-	tag.pivot_offset=Vector2(141,105)
+	var tag:=card(parcel,Rect2(16,67,334,282),Color(["fff4d9","f3efda","fff0ce"][variant]),1,3)
+	tag.pivot_offset=Vector2(167,141)
 	tag.rotation=[-.052,.035,-.018][variant]
-	grain(tag,Rect2(0,0,282,211),.24)
-	var x:=56 if left else 19
-	var header:=print_on(tag,"EXCERPT" if en else "书  摘",Rect2(x,12,142,36),17,tint,false)
+	grain(tag,Rect2(0,0,334,282),.24)
+	var x:=41 if left else 12
+	var header:=print_on(tag,"BOOKSELLER’S NOTE" if en else "店 员 荐 书",Rect2(x,13,214,36),16 if en else 18,tint,false)
 	header.add_theme_constant_override("outline_size",0)
-	print_on(tag,"№  0%d"%(variant+1),Rect2(x+136,12,68,36),16,tint)
-	card(tag,Rect2(x,49,204,1),Color(tint,.55))
-	var lines:=excerpt if en else excerpt.replace("，","，\n")
-	var quote:=print_on(tag,lines,Rect2(x,53,222,103),18 if en else 20,INK,false)
-	quote.name="Excerpt"
+	print_on(tag,"№  0%d"%number,Rect2(x+203,12,68,36),16,tint)
+	card(tag,Rect2(x,52,270,1),Color(tint,.55))
+	var quote:=print_on(tag,message,Rect2(x-2,57,282,158),16 if en else 21,INK,false)
+	quote.name="ShopNote"
 	quote.add_theme_constant_override("line_spacing",1)
-	if step==0:tie(parcel,77 if left else 292,307,tint,variant)
-	print_on(parcel,caption,Rect2(86 if left else 10,342,268,51),21,INK)
+	if step==0:tie(parcel,41 if left else 325,328,tint,variant)
+	print_on(parcel,caption,Rect2(86 if left else 10,351,268,51),21,INK)
 
