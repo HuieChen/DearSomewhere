@@ -344,6 +344,9 @@ func run()->void:
             verify(node("Speaker").text==("Saturday" if english else "周晓六"),"only the artist speaks")
             verify(node("AskResident")==null and node("SaturdayStrip")==null,"no detour or premature reveal")
             if not evidence.is_empty():await shot("saturday-"+str(reply.size()))
+        # The evidence PNG is encoded synchronously after the draw call.
+        # Start a fresh sample after that disk write, before the click.
+        before_frames[0]=Time.get_ticks_usec()
         before_frames[1]=0
         await click(host.modal.advance_name)
     process_frame.disconnect(sample_frame)
