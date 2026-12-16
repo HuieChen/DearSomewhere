@@ -138,7 +138,6 @@ var music:AudioStreamPlayer
 const MUSIC_CARD_TRACK := preload("res://assets/audio/story/kaiju_card.wav")
 const MUSIC_CARD_BOOST_DB := 2.0
 const MusicPopUp := preload("res://scripts/campaign/music_pop_up.gd")
-const CardInk := preload("res://scripts/campaign/music_card_ink.gd")
 const CARD_PICKUP_DISTANCE := 102.0
 const CARD_HEARING_DISTANCE := 1120.0
 var street_music_gain := 0.0
@@ -1077,14 +1076,14 @@ func _mount_supplied_actor()->void:
     if speaker=="小浣熊" and place=="chess_stall" and family=="postal":
         supplied_actor=host._street_road.world.get_node_or_null("RaccoonAtChess") as TextureRect
         if is_instance_valid(supplied_actor):return
-        supplied_actor=TextureRect.new()
-        supplied_actor.texture=CardInk.raccoon()
-        supplied_actor.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
-        supplied_actor.mouse_filter=Control.MOUSE_FILTER_IGNORE
+        supplied_actor=AuthoredCast.scene_figure("Siri")
         supplied_actor.name="RaccoonAtChess"
         supplied_actor.modulate=host.walker.modulate
         supplied_actor.z_index=1
-        UI.place(supplied_actor,host._street_road.world,Rect2(_anchor(place)-150,725,151,123))
+        var siri_size:=Vector2(supplied_actor.texture.get_size().aspect(),1.0)*AuthoredCast.SIRI_WORLD_HEIGHT
+        # Leave space for Anne at the handoff mark, clear of Siri's ears.
+        var siri_foot:=Vector2(_anchor(place)-193,848)
+        UI.place(supplied_actor,host._street_road.world,Rect2(siri_foot-siri_size*Vector2(.5,1),siri_size))
         host._street_road.ambient_figures.append(supplied_actor)
         return
     var arthur_at_chess:bool=speaker=="Arthur" and place=="chess_stall"

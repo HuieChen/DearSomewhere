@@ -211,6 +211,14 @@ func _follow_head(p:Vector2, entering:=false) -> void:
 	if _unpainted.is_empty() or _unpainted[-1].distance_squared_to(p)>.25:
 		_unpainted.append(p)
 
+# A fast stroke can cross the bite and end beyond it in a single event.
+# Support the launch on the held frame too. Only the drawing eases out
+# of the catch. Hit sampling always uses the original pointer segment.
+func _held_contact() -> Vector2:
+	if not _last_support.is_finite() or _time>=_support_until: return _last
+	var age := _time+LIFT_DWELL-_support_until
+	return _last_support.lerp(_last,smoothstep(.04,.11,age))
+
 func _finish_point() -> Vector2:
 	if _finish_time<=0 and _dwell>0: return _rest_contact
 	if _finish_time<=0 or _finish_duration<=0: return _return_from
@@ -243,10 +251,15 @@ func stop_gesture(released := false) -> void:
 			# of the stroke and already flying back across the food.
 			_rest_contact = _last
 			_dwell = PUSH_DWELL
-			if _last_support.is_finite() and _time<_support_until and (_last.distance_to(_last_support)<74.0 or _time+LIFT_DWELL-_support_until<.04):
-				_rest_contact = _last_support
-				_unpainted = PackedVector2Array([_rest_contact])
-				_dwell = maxf(PUSH_DWELL,_support_until-_time)
+			if _last_support.is_finite() and _time<_support_until:
+				var catch_age := _time+LIFT_DWELL-_support_until
+				if _last.distance_to(_last_support)<74.0 or catch_age<=.04:
+					_rest_contact = _last_support
+					_unpainted = PackedVector2Array([_held_contact(),_rest_contact])
+					_dwell = maxf(PUSH_DWELL,_support_until-_time)
+				elif catch_age<.11:
+					# Finish from where the lip is now, never jump back on release.
+					_unpainted = PackedVector2Array([_held_contact(),_last])
 			for i in range(1,_unpainted.size()):
 				_path_length += _unpainted[i-1].distance_to(_unpainted[i])
 			_finish_duration = clampf(_path_length/3000.0,.045,.115) if _path_length>5 else 0.0
@@ -407,8 +420,13 @@ func _process(dt: float) -> void:
 		# that section. Do not spring everything back into the middle.
 		var glide:Vector2 = record.pending*(1.0-exp(-dt*26.0))
 		record.pending -= glide
-		record.slide = clampf(record.slide+glide.x,-115.0,115.0)
-		record.depth = clampf(record.depth+glide.y,-205.0,205.0)
+		# A solid can move all the way to its own hull's contact with the
+		# round rim. A pool still has the original bounded spreading range.
+		record.slide += glide.x
+		record.depth += glide.y
+		if liquid:
+			record.slide = clampf(record.slide,-115.0,115.0)
+			record.depth = clampf(record.depth,-205.0,205.0)
 		face.rotation = body.rotation-w.pan.angle
 		# A landed drip has a foreshortened side view on the counter.
 		face.scale = (Vector2.ONE if liquid else source.scale)*MAGNIFICATION
@@ -427,11 +445,15 @@ func _process(dt: float) -> void:
 			at.y -= clampf((546-w.pan.local_point(body.position).y)*3.0,0,125)
 		elif body.has_meta("from_board"): body.remove_meta("from_board")
 		var bounded := _inside_rim(at,hull)
-		if not falling and not liquid and not body.turning:
-			# No stored spring against the rim. Reversing starts moving
-			# the piece back inwards on the very next stroke.
-			record.slide = clampf(record.slide+bounded.x-at.x,-115.0,115.0)
-			record.depth = clampf(record.depth+bounded.y-at.y,-205.0,205.0)
+		if not falling and not liquid and not body.turning and bounded != at:
+			var outward := at-bounded
+			record.slide -= outward.x
+			record.depth -= outward.y
+			# Remove only the residual travel into the wall. Keep the part
+			# that can still slide along it, and accept an immediate reversal.
+			var remaining:Vector2 = record.pending
+			if remaining.dot(outward)>0.0:
+				record.pending = remaining.slide(outward.normalized())
 		face.position = CENTER + bounded
 		# A launched bite travels above the tool; the resting pieces stay
 		# between the blade under them and the raised shaft.
@@ -861,8 +883,13 @@ func _sweep(a: Vector2,b: Vector2) -> void:
 		# Avoid a second kick after the pan has supplied the launch impulse.
 		if body.get("turning")!=true and moved>0.0:
 			var traction := clampf(.86-body.mass*.56,.51,.84)
-			var push:Vector2 = record.pending+direction*Vector2(.62,1.0)*moved*traction
-			record.pending = push.limit_length(62.0)
+			var step_push := direction*Vector2(.62,1.0)*moved*traction
+			var pending:Vector2 = record.pending
+			if solid and pending.dot(step_push)<0.0:
+				# A new opposite stroke takes up the slack from the previous
+				# stroke straight away, even in a single render interval.
+				pending = pending.slide(step_push.normalized())
+			record.pending = (pending+step_push).limit_length(62.0)
 			var pos: Vector2 = w.pan.local_point(body.position)-Pan.CENTER
 			var toward := direction.x*moved
 			if toward*pos.x>0.0: toward *= 1.0-smoothstep(45.0,86.0,absf(pos.x))
@@ -1031,7 +1058,7 @@ func _paint_turner(layer: Node2D, below_food: bool) -> void:
 	# Resolve it once per redraw, independently of which layer draws first.
 	if _turner_on_pan():
 		if _draw_hand == null:
-			_draw_hand = _working_pose(_last if _last.is_finite() else _finish_point())
+			_draw_hand = _working_pose(_held_contact() if _last.is_finite() else _finish_point())
 			_painted_head = _draw_hand.origin
 			_draw_seam = _shaft_start(_draw_hand)
 		if below_food: _draw_hand.paint_shadow(layer,_tool,48.0*_lift_amount())

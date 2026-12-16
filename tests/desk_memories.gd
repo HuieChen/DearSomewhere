@@ -165,8 +165,10 @@ func run()->void:
 	check(folio.browsing==5 and folio.description()==expected[4],"keyboard selects Siri")
 	await key(KEY_ENTER)
 	check(folio.removed.has(5) and desk.composer.fragments.size()==2,"keyboard cuts the selected clipping only")
-	var siri:=preload("res://scripts/campaign/music_card_ink.gd").raccoon()
-	check(desk.composer.fragments.back().artwork==siri,"the folio uses the same Siri as the musical card")
+	var siri:=preload("res://scripts/rebuild/authored_cast.gd").scene_texture("Siri")
+	check(desk.composer.fragments.back().artwork==siri,"the folio uses market Siri")
+	var old_cut:={"asset_path":"res://assets/authoring/music_card_20261208/raccoon.webp"}
+	check(preload("res://extensions/collage_letter/scripts/v3/folio_picture.gd").texture(old_cut)==siri,"old saved cut uses market Siri")
 	await key(KEY_ENTER)
 	check(desk.composer.fragments.size()==2,"second press does not cut a neighbour")
 	await key(KEY_DOWN)

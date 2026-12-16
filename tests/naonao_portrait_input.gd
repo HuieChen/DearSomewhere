@@ -25,7 +25,8 @@ func visit(day:int,place:String,minute:int)->void:
 	verify(guests.portrait("naonao")==art_key,"guest mapping")
 	portrait=guests.texture("naonao")
 	if not verify(portrait!=null and portrait.get_height()>1150,"original figure present"):return
-	verify(guests.texture("naonao",true)==portrait,"waiting guest art")
+	var small:Texture2D=preload("res://scripts/rebuild/authored_cast.gd").scene_texture("Naonao")
+	verify(guests.texture("naonao",true)==small and small!=portrait,"waiting guest uses street art")
 	var j=host.campaign.journey
 	var original:Dictionary=j.state.duplicate(true)
 	j.state.day=4
@@ -77,6 +78,32 @@ func visit(day:int,place:String,minute:int)->void:
 	var flow=game.service
 	if not await wait_stage(flow,"order"):return
 	if not await finish_line(view,"order") or not await wait_stage(flow,"ready"):return
+	var window=game.truck_room.window_guest
+	var roster=load("res://scripts/rebuild/authored_cast.gd")
+	for id in guests.PORTRAITS:
+		if not verify(guests.CHIBIS.has(id),"waiting art specified "+id):continue
+		game.session.current_customer={"id":id}
+		game.truck_room.refresh_guest()
+		var figure:Texture2D=roster.scene_texture(guests.CHIBIS[id])
+		verify(figure!=null and window.texture==figure and window.visible,"scene figure at window "+id)
+		verify(is_equal_approx(window.size.aspect(),figure.get_size().aspect()),"natural aspect "+id)
+		verify(figure!=guests.texture(id),"separate dialogue art "+id)
+		await snap("waiting-"+id)
+	var postmaster:Array=game.session.customers.filter(func(guest):return guest.id=="mossner")
+	if not verify(not postmaster.is_empty(),"Mossner visits the truck"):return
+	game.session.current_customer=postmaster[0].duplicate(true)
+	flow._arrive()
+	if not await wait_stage(flow,"order"):return
+	art_key=guests.portrait("mossner")
+	portrait=guests.texture("mossner")
+	await check_talk(game.modal.get_node_or_null("GuestConversation"),"mossner-order")
+	verify(window.self_modulate.a<.01,"no waiting figure behind the portrait")
+	if not await finish_line(view,"order") or not await wait_stage(flow,"ready"):return
+	await create_timer(.4).timeout
+	verify(window.texture==preload("res://assets/authoring/cast_20261119/mossner_postal_world.png") and window.self_modulate.a>.99,"post office figure returns on close")
+	await snap("mossner-ready")
+	art_key=guests.portrait("naonao")
+	portrait=guests.texture("naonao")
 	var found:Array=game.session.customers.filter(func(guest):return guest.id=="naonao")
 	if not verify(not found.is_empty(),"regular guest exists"):return
 	var guest:Dictionary=found[0].duplicate(true)
@@ -86,11 +113,10 @@ func visit(day:int,place:String,minute:int)->void:
 	await check_talk(game.modal.get_node_or_null("GuestConversation"),"order")
 	if not await finish_line(view,"order") or not await wait_stage(flow,"ready"):return
 	await create_timer(.4).timeout
-	var window=game.truck_room.window_guest
-	verify(window.texture==portrait and window.is_visible_in_tree() and window.modulate.a>.9,"portrait returns behind the sill")
-	verify(absf(window.size.aspect()-portrait.get_size().aspect())<.002,"window proportions")
+	verify(window.texture==small and window.is_visible_in_tree() and window.modulate.a>.9,"small figure returns behind the sill")
+	verify(absf(window.size.aspect()-small.get_size().aspect())<.002,"window proportions")
 	var covered:float=(631.-window.position.y)/window.size.y
-	verify(covered>.43 and covered<.55,"sill masks lower body")
+	verify(covered>.60 and covered<.70,"sill masks lower body")
 	await snap("window")
 	flow.served({"customer_id":guest.id,"customer":guest.name,"feedback":guest.past_story})
 	await check_talk(game.modal.get_node_or_null("GuestConversation"),"feedback")
