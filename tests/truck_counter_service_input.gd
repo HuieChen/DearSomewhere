@@ -594,6 +594,77 @@ func check_stock(basket, cupboard:bool) -> void:
 		verify(bottom>0 and absf(actual-floor_y)<1.5,"paint sits on shelf "+stock[i])
 		verify(button.size.x>=65 and button.size.y>=65,"minimum hit area "+stock[i])
 
+func check_rim_pour(view:Control,game)->void:
+	var w=game.world
+	var pot=w.pan
+	var lens=game.pan_closeup
+	var button:Button=lens.get_node("AddWater")
+	var baseline:float=pot.overflow_water_ml
+	# Keep the same displacement and runoff checks with a continuous tap.
+	var tap_at:Vector2=button.get_global_transform_with_canvas()*(button.size*.5)
+	turner_pointer(view,tap_at,"down")
+	for i in 420:
+		if w.pan_free_ml()<110:break
+		await process_frame
+	turner_pointer(view,tap_at,"up")
+	if not verify(w.pan_free_ml()<120 and absf(pot.overflow_water_ml-baseline)<.01 and lens._spill._volume==0,"no spill while the pan has room"):return
+	var room:float=w.pan_free_ml()
+	var before:float=pot.water_input_ml
+	var received:float=pot.runoff.received_ml
+	await snap("rim-0-full")
+	turner_pointer(view,tap_at,"down")
+	for i in 50:
+		if lens._spill._head>=.075:break
+		await process_frame
+	turner_pointer(view,tap_at,"up")
+	var released:float=pot.water_input_ml
+	if not verify(lens._spill._head>0 and lens._spill._head<.16 and lens._spill._landed==0,"crest starts inside with a dry stove"):return
+	await snap("rim-1-inside")
+	var frozen:float=lens._spill._head
+	key(KEY_ESCAPE)
+	await create_timer(.19).timeout
+	verify(game._modal_kind=="pause" and lens._spill._head==frozen,"pause holds the crest")
+	key(KEY_ESCAPE)
+	# Resume has its own transition. Observe the leading edge each frame,
+	# keeping a real deadline even if the animation never restarts.
+	for i in 36:
+		if lens._spill._head>=.218:break
+		await process_frame
+	verify(lens._spill._head>=.218 and lens._spill._head<.26 and lens._spill._landed==0,"water crosses the lip before landing")
+	await snap("rim-2-cross")
+	for i in 15:
+		if lens._spill._head>=.338:break
+		await process_frame
+	verify(lens._spill._head>=.338 and lens._spill._landed==0,"the stream falls before the puddle appears")
+	await snap("rim-3-fall")
+	await create_timer(.14).timeout
+	verify(lens._spill._landed>0,"water reaches the hob")
+	await snap("rim-4-hob")
+	await create_timer(.77).timeout
+	var poured:float=pot.water_input_ml-before
+	var escaped:float=pot.runoff.received_ml-received
+	print("RIM_FLOW room=",room," input=",poured," retained=",pot.water_ml," escaped=",escaped," waiting=",pot.rim_water_ml)
+	verify(poured>room and is_equal_approx(pot.water_input_ml,released) and absf(escaped+pot.rim_water_ml+game.service.pours.flood_ml+room-poured)<.05,"retained plus runoff equals the actual pour, release stops it")
+	verify(absf(w.pan_contents_ml()-w.PAN_CAPACITY_ML)<.05,"pot settles at capacity including ingredients")
+	verify(absf(pot.overflow_water_ml-baseline-escaped-game.service.pours.flood_ml)<.01,"runoff counted once")
+	await create_timer(1.5).timeout
+	await snap("rim-5-clear")
+	verify(lens._spill._volume==0,"the trail clears without another pour")
+	# Switch away with a fresh stream still crossing the lip.
+	turner_pointer(view,tap_at,"down")
+	await create_timer(.11).timeout
+	turner_pointer(view,tap_at,"up")
+	var added:float=pot.water_input_ml-released
+	await click(lens.get_node("SwapView"),view)
+	if not await wait_stage(game.service,"board"):return
+	await create_timer(.76).timeout
+	verify(added>0 and absf(pot.water_input_ml-released-added)<.05 and absf(pot.runoff.received_ml-received-escaped-added)<.1,"switch drains exactly the water that crossed the rim")
+	await click(game.board_closeup.get_node("SwapView"),view)
+	if not await wait_stage(game.service,"pan"):return
+	await create_timer(.25).timeout
+	verify(lens._spill._volume==0,"returning does not replay old spills")
+	await snap("rim-6-return")
+
 func visit(day:int,place:String,minute:int)->void:
 	tag="%d-%s-%d"%[day,place,minute]
 	print("AT ",tag)
@@ -639,13 +710,16 @@ func visit(day:int,place:String,minute:int)->void:
 	var actions: Array = flow.front.get_children().filter(func(node): return node is Button and node.is_visible_in_tree() and not node.text.is_empty())
 	verify(actions == [flow.start] and flow.start.position.y>=game.truck_room.Table.SILL.position.y
 		and flow.start.get_rect().end.y<=706,"single action between the guest and painted knife")
+	verify(flow.start.size==Vector2(336,74) and flow.start.get_theme_font_size("font_size")==40
+		and flow.start.get_rect().get_center().x==800,"larger centred cooking caption and hit area")
 	for point in [Vector2(1498,466),Vector2(489,713),Vector2(1280,727),Vector2(89,410),
 			Vector2(94,214),Vector2(130,334),Vector2(530,600),Vector2(1110,630),Vector2(815,750),
 			Vector2(168,526),Vector2(219,716)]:
 		await click_at(point,view)
 	verify(not w.controls_enabled and not w.pan.active and not w.pan.faucet_on and game.truck_room.station=="room" and flow.phase=="ready","worktop is inert")
 	await snap("start")
-	await click(flow.start,view)
+	# Alternate the new paper margins, both outside the previous 292px hit box.
+	await click_at(flow.start.get_global_transform_with_canvas()*(flow.start.size*.5+Vector2(-155 if day%2 else 155,0)),view)
 	if not await wait_stage(flow,"basket"):return
 	var basket=flow.basket
 	verify(basket.next.disabled,"can't unpack an empty basket")
@@ -822,6 +896,9 @@ func visit(day:int,place:String,minute:int)->void:
 		await process_frame
 		verify(pan.visible and not game.modal.visible and w.audio.ui_dispense_mode.is_empty() and is_equal_approx(w.pan.water_ml,partial),"resume never reopens a released water control")
 		await snap("water-resumed")
+		if "--qa-rim-pour" in OS.get_cmdline_user_args():
+			await check_rim_pour(view,game)
+			return
 		if "--bowl-retry" in OS.get_cmdline_user_args():
 			await click(pan.get_node("AddWater"),view)
 			await click(pan.get_node("AddWater"),view)

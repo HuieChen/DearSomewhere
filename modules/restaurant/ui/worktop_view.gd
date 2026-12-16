@@ -92,6 +92,7 @@ func _parked_sprite(label:String, art:Texture2D, tint:Color, skillet:bool) -> Sp
 	sprite.name = label
 	sprite.texture = art
 	sprite.centered = false
+	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	sprite.modulate = tint
 	var ink := ShaderMaterial.new()
 	ink.shader = CookerPaint
@@ -136,11 +137,18 @@ func _draw_sink_front() -> void:
 func _draw() -> void:
 	if _serving_only:
 		# Let the wood show between the feet and the bevel.
-		draw_set_transform(STOVE_FOOT + Vector2(3,-4),0,Vector2(1,.085))
-		draw_circle(Vector2.ZERO,STOVE_WIDTH*.51,Color("8e563324"))
+		# A short, offset cast shadow follows the bevel of the casing.
+		# The broad shadow meets the wood, with darker contact at the feet.
+		draw_set_transform(STOVE_FOOT,0,Vector2.ONE)
+		draw_colored_polygon(PackedVector2Array([
+			Vector2(-118,-25),Vector2(-84,-81),Vector2(104,-87),
+			Vector2(140,-19),Vector2(139,-2),Vector2(126,6),
+			Vector2(-98,6),Vector2(-114,2)]),Color("a060342e"))
+		draw_set_transform(STOVE_FOOT + Vector2(4,-5),0,Vector2(1,.085))
+		draw_circle(Vector2.ZERO,STOVE_WIDTH*.49,Color("8e56331c"),true,-1,true)
 		for side in [-1,1]:
-			draw_set_transform(STOVE_FOOT + Vector2(side*STOVE_WIDTH*.42,0),0,Vector2(1,.19))
-			draw_circle(Vector2.ZERO,17,Color("78432640"))
+			draw_set_transform(STOVE_FOOT + Vector2(side*STOVE_WIDTH*.42+2,-1),0,Vector2(1,.19))
+			draw_circle(Vector2.ZERO,16,Color("7843264a"),true,-1,true)
 		draw_set_transform(Vector2.ZERO)
 		return
 	var paint := Art.texture("room")

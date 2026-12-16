@@ -11,6 +11,9 @@ func surface_y(x: float) -> float:
 	return base - minf(925.0, world.flood_ratio() * 925.0) * smoothstep(0.0, 4.0, local)
 func _draw() -> void:
 	if not is_instance_valid(world) or not is_instance_valid(world.pan) or not is_instance_valid(world.pan.runoff): return
+	# In the truck the floor is below the camera. Show the actual parcels
+	# on the counter and at the lip, never a rising screen-wide waterline.
+	if world.backdrop_context.get("food_truck",false): return
 	var model=world.pan.runoff
 	if model.floor_ml<=0.01: return
 	var ratio: float=world.flood_ratio()

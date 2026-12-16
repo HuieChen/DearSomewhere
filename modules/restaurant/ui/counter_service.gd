@@ -7,7 +7,8 @@ const Basket = preload("res://modules/restaurant/ui/truck_basket.gd")
 const Sprites = preload("res://modules/restaurant/assets/sprite_library.gd")
 const PlateInk = preload("res://modules/restaurant/world/plate_sauce.gd")
 # Keep the action between the guest and the board, clear of the dialogue arrow.
-const START_CENTER := Vector2(800,671)
+const START_CENTER := Vector2(800,669)
+const START_SIZE := Vector2(336,74)
 var game: Node
 var english := false
 var phase := "order"
@@ -76,9 +77,9 @@ func _ready() -> void:
 	recipes.pressed.connect(game._show_cookbook)
 	front.add_child(recipes)
 	recipes.hide()
-	start = game._dock_button(front,"Start cooking" if english else "开始烹饪",shop,276,34)
+	start = game._dock_button(front,"Start cooking" if english else "开始烹饪",shop,START_SIZE.x,40)
 	start.name = "StartCooking"
-	start.size = Vector2(292,66)
+	start.size = START_SIZE
 	start.position = START_CENTER-start.size*.5
 	start.hide()
 	repeat.hide()
@@ -276,6 +277,7 @@ func _unpack(ids:Array) -> void:
 func board() -> void:
 	if game.modal.visible or phase not in ["board","basket","pan"]: return
 	if not game.prep.pending.is_empty() or game.prep._settling>0: return
+	game.world.pan.displace_excess()
 	_close_rack()
 	if game.session.heating: game._change_heat("off")
 	game.pan_closeup.leave(true)
@@ -523,6 +525,9 @@ func _process(delta:float) -> void:
 			else: _order()
 		return
 	pour_cooldown = maxf(0,pour_cooldown-delta)
+	if phase=="board" and game.world.pan.rim_water_ml>.0001:
+		# Switching views closes the tap. Only displaced broth drains off the lip.
+		game.world.pan.advance_water(delta)
 	if phase!="pan": return
 	var w = game.world
 	w.pan.advance_water(delta)

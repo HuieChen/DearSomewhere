@@ -57,6 +57,8 @@ var _float_pan := Vector2.ZERO
 var _float_tool := Vector2.ZERO
 var _oil_spots:Array[Vector2] = []
 var _steam := 0.0
+var _brim := 0.0
+var _spill := preload("res://modules/restaurant/ui/pan_spill.gd").new()
 # Contact history belongs to a bite, not a mouse packet. A turn can begin
 # on the side of a slice and continue around the corner in the same stroke.
 var _loads := {}
@@ -202,6 +204,7 @@ func enter() -> void:
 	_tip_for = 0
 	w.set_controls_enabled(false,true)
 	game.world.set_meta("closeup_live",true)
+	_spill.reset(w.pan)
 	show()
 	set_process(true)
 	_process(0.0)
@@ -402,6 +405,9 @@ func _process(dt: float) -> void:
 	heat_name.text = (["Heat off","Low heat","Medium heat","High heat"] if english else ["炉火已关","小火","中火","大火"])[knob.level_index]
 	if w.truck_burner.wet_seconds>0.0 or _flood>0: heat_name.text = "Wet burner" if english else "炉头还没干"
 	_wet = clampf(w.pan.water_ml/300.0,0,1)
+	# Wetting the flat base and reaching the rim are different events.
+	_brim = smoothstep(.58,1.0,w.pan_fill_ratio()) if _wet>0.0 else 0.0
+	if dt>0 and not game.modal.visible: _spill.advance(w.pan,dt)
 	_steam = smoothstep(61.0,99.0,w.pan.water_heat)*minf(1.0,_wet*6)
 	var live := {}
 	_oil_spots.clear()
@@ -1294,6 +1300,10 @@ func _draw() -> void:
 		draw_set_transform(_float_pan)
 		var broth: Color = game.world.pan.medium.appearance(game.world.pan.water_ml)
 		broth.a = clampf(broth.a*(.62+.26*sqrt(_wet)),.15,.8)
+		# At the brim the clear water reflects the same sky as the crest.
+		# Let pigmented soups keep their own colour.
+		var reflection := _brim*(1.0-smoothstep(.15,.54,broth.a))
+		broth = broth.lerp(Color("94bcb6"),reflection*.24)
 		var radius := _pool_radius()
 		draw_circle(CENTER,radius,broth,true,-1,true)
 		if radius>5: draw_arc(CENTER,radius-3,3.43,4.92,48,Color(1,.96,.77,.4),4,true)
@@ -1301,6 +1311,7 @@ func _draw() -> void:
 			var start := i*1.57+_time*.26
 			if radius>33: draw_arc(CENTER,radius-12-i*5-sin(_time*3+i)*5,start,start+.58,18,Color(1,1,.9,.09+.21*_splash),3,true)
 		draw_set_transform(Vector2.ZERO)
+	_spill.draw_on(self,CENTER)
 	_draw_oil()
 	if game.world.pan.water_ml < 12.0:
 		for record in pieces.values():
@@ -1334,7 +1345,7 @@ func _draw() -> void:
 
 func _pool_radius() -> float:
 	# A teaspoon of moisture collects at the bottom before covering the pan.
-	return lerpf(257,346,sqrt(_wet))*sqrt(clampf(_wet/.24,0.0,1.0))
+	return lerpf(257,346+19*_brim,sqrt(_wet))*sqrt(clampf(_wet/.24,0.0,1.0))
 
 func _paint_surface() -> void:
 	# A shallow wash over the submerged part joins the food to the liquid.

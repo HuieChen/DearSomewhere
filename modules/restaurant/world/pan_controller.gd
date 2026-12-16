@@ -657,13 +657,7 @@ func advance_water(dt: float) -> void:
 		var incoming := dt * Tuning.number("liquid","tap_ml_s") * faucet_amount
 		water_input_ml += incoming
 		world.receive_faucet_runoff(incoming)
-	var over_capacity: float = maxf(0.0, world.pan_contents_ml() - world.PAN_CAPACITY_ML)
-	var displaced := minf(water_ml,over_capacity)
-	var flow_tint: Color = medium.appearance(water_ml)
-	if displaced>0.0: rim_tint = (rim_tint*rim_water_ml+flow_tint*displaced)/(rim_water_ml+displaced)
-	medium.take_fraction(displaced / maxf(water_ml, 0.000001))
-	water_ml -= displaced
-	rim_water_ml += displaced
+	var flow_tint := displace_excess()
 	# Tilt reduces the volume below the low rim continuously, not at one angle.
 	var tilt := sin(clampf(absf(wrapf(angle, -PI, PI)) - 0.015, 0.0, PI * 0.5))
 	var solid_ml: float = maxf(0.0, world.pan_contents_ml() - water_ml)
@@ -688,6 +682,18 @@ func advance_water(dt: float) -> void:
 		runoff.emit_water(flow, rim, rigid.linear_velocity * 0.35 + Vector2(side * 22, 0),flow_tint)
 	overflowing = outflow_ml_s > 0.01
 	if water_ml < 0.001: draining = false
+
+# Transfer only the displaced broth. During a camera change this can
+# happen without a time step. The existing rim drain still owns outflow.
+func displace_excess() -> Color:
+	var tint: Color = medium.appearance(water_ml)
+	var displaced := clampf(world.pan_contents_ml() - world.PAN_CAPACITY_ML,0.0,water_ml)
+	if displaced>0.0:
+		rim_tint = (rim_tint*rim_water_ml+tint*displaced)/(rim_water_ml+displaced)
+		medium.take_fraction(displaced / water_ml)
+		water_ml -= displaced
+		rim_water_ml += displaced
+	return tint
 
 func _land() -> void:
 	falling = false
