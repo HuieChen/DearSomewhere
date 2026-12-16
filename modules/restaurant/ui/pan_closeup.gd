@@ -122,6 +122,8 @@ const LIFT_TRAVEL := 57.0
 const LIFT_RISE := 29.0
 const LIFT_SPEED := 315.0
 const MAX_PUSH_TRAVEL := 68.0
+# A solid can slide up to about half a blade length further without extra force.
+const EXTRA_SLIDE := (Hand.NECK - Hand.LIP.x)*Hand.FLAT_SIZE.x*.56
 const CONTACT_SAMPLE := 12.0
 const BLADE_CORNERS := [
 	Vector2(-.94,-.9)*HEAD_SIZE*.5, Vector2(.72,-.9)*HEAD_SIZE*.5,
@@ -420,7 +422,8 @@ func _process(dt: float) -> void:
 		# The recovered world simulates a cross-section. Integrate the
 		# planar shove as well, even when two bodies block each other in
 		# that section. Do not spring everything back into the middle.
-		var glide:Vector2 = record.pending*(1.0-exp(-dt*26.0))
+		# Solids start moving on contact. Fluids retain their slower falloff.
+		var glide:Vector2 = record.pending*(1.0-exp(-dt*(26.0 if liquid else 39.0)))
 		record.pending -= glide
 		# A solid can move all the way to its own hull's contact with the
 		# round rim. A pool still has the original bounded spreading range.
@@ -535,7 +538,10 @@ func _working_pitch(contact:Vector2) -> float:
 	# At the near rim draw the wrist upwards towards the eye. Inverting
 	# the perspective projection keeps the end cap in frame without
 	# shortening the shaft or nudging the lip off its contact point.
-	var reach := (size.y-GRIP_MARGIN-contact.y)/sin(_turner_angle(contact))
+	# Compare hand lengths in model space. Using the shorter screen
+	# distance here pins the blade upright even in the middle of the pan.
+	var reach := (size.y-GRIP_MARGIN-contact.y)/(sin(_turner_angle(contact))*Hand.SCALE)
+	reach -= (Hand.NECK-Hand.LIP.x)*Hand.LENGTH*(1.0-Hand.BLADE_PITCH_RATIO)
 	var ray := atan(reach/Hand.FOCAL)
 	var span := (Hand.TIP-BLADE_LIP.x)*Hand.LENGTH
 	var edge_height := absf(sin(_wrist_roll))*cos(_wrist_pitch)*Hand.WIDTH*24.0
@@ -795,7 +801,7 @@ func _lower_turner(cursor:Vector2) -> void:
 func _load_bite(id:int, edge:Vector2, step:Vector2, center:Vector2) -> bool:
 	var load_path:Dictionary = _loads.get(id,{})
 	if load_path.is_empty() or _time-load_path.at>.115:
-		load_path = {"at":_time,"path":[],"under":-1.0,"cross":0.0,"rise":0.0,"turn_until":-1.0}
+		load_path = {"at":_time,"path":[],"under":-1.0,"cross":0.0,"rise":0.0,"turn_until":-1.0,"straight_y":INF}
 		_loads[id] = load_path
 	load_path.at = _time
 	var path:Array = load_path.path
@@ -827,11 +833,21 @@ func _load_bite(id:int, edge:Vector2, step:Vector2, center:Vector2) -> bool:
 		# duration of a continuous scoop. Contact loss still clears this bite.
 		load_path.rise -= step.y
 		load_path.turn_until = maxf(load_path.turn_until,_time+.115)
+	# Support a slow straight scoop as well as a flick. The lip has to
+	# enter from the near half, then cross the original centre line while
+	# carrying that same piece. Brushing a corner or reversing cannot load it.
+	if -step.y <= absf(step.x)*1.7 or absf(offset.x)>HEAD_HALF.y*.78:
+		load_path.straight_y = INF
+	elif is_inf(load_path.straight_y) and edge.y>center.y+8.0:
+		load_path.straight_y = edge.y
+		load_path.centre_y = center.y
 	if _time-load_path.under>.095 or step.y>=0.0: return false
 	var delta := Vector2.ZERO
 	for entry in path: delta += entry.delta
 	if delta.y < -7.0: _scoop_time = .14
 	var elapsed := maxf(.016,_time-float(path[0].t)+get_process_delta_time())
+	if is_finite(load_path.straight_y) and load_path.straight_y-edge.y>=72.0 and edge.y<load_path.centre_y-10.0:
+		return true
 	return load_path.rise>=42.0 or (-delta.y>=LIFT_RISE and delta.length()>=LIFT_TRAVEL and delta.length()/elapsed>LIFT_SPEED)
 
 # The original stove is a side view. Two pieces can still support one
@@ -933,8 +949,13 @@ func _sweep(a: Vector2,b: Vector2) -> void:
 		if record.get("push_tick",-1)!=tick:
 			record.push_tick = tick
 			record.push_travel = 0.0
-		var moved := minf(float(travel[id]),maxf(0.0,MAX_PUSH_TRAVEL-record.push_travel))
-		record.push_travel += moved
+		# A fast physical stroke may arrive as a single event. Cap the
+		# impulse and stir work as before, but preserve some of the remaining
+		# *contact* distance in the pan instead of letting the lip slip through.
+		var previous:float = record.push_travel
+		var distance:float = travel[id]
+		var moved := minf(distance,maxf(0.0,MAX_PUSH_TRAVEL-previous))
+		record.push_travel += distance
 		var solid := not body.has_meta("liquid_state")
 		if body.has_meta("thermal"):
 			if moved>0.0: w.reactions.stir(body,moved/2.55,false,true)
@@ -951,24 +972,38 @@ func _sweep(a: Vector2,b: Vector2) -> void:
 					_contact_face.clear()
 					w.audio.play_effect("toss",.40)
 		# Avoid a second kick after the pan has supplied the launch impulse.
-		if body.get("turning")!=true and moved>0.0:
+		if body.get("turning")!=true and (moved>0.0 or (solid and previous<MAX_PUSH_TRAVEL+EXTRA_SLIDE)):
 			var traction := clampf(.86-body.mass*.56,.51,.84)
-			var step_push := direction*Vector2(.62,1.0)*moved*traction
+			var sideways := .62*moved
+			if solid:
+				var passed := maxf(0.0,previous-MAX_PUSH_TRAVEL)
+				var extra := minf(distance-moved,maxf(0.0,EXTRA_SLIDE-passed))
+				sideways = .84*moved+.57*extra
+			var step_push := direction*Vector2(sideways,moved)*traction
+			if solid:
+				# The outer part of the pan curves uphill. Ease only the outward
+				# component of this contact. An inward stroke can gather a slice
+				# immediately, without a spring pulling idle food to the centre.
+				var radius:Vector2 = record.art.position-CENTER
+				var normal := radius.normalized()
+				var uphill := maxf(0.0,step_push.dot(normal))
+				step_push -= normal*uphill*.8*smoothstep(RIM*.57,RIM*.91,radius.length())
 			var pending:Vector2 = record.pending
 			if solid and pending.dot(step_push)<0.0:
 				# A new opposite stroke takes up the slack from the previous
 				# stroke straight away, even in a single render interval.
 				pending = pending.slide(step_push.normalized())
-			record.pending = (pending+step_push).limit_length(62.0)
+			record.pending = (pending+step_push).limit_length(86.0 if solid else 62.0)
 			var pos: Vector2 = w.pan.local_point(body.position)-Pan.CENTER
 			var toward := direction.x*moved
 			if toward*pos.x>0.0: toward *= 1.0-smoothstep(45.0,86.0,absf(pos.x))
 			var lateral: float = body.linear_velocity.x-w.pan.rigid.linear_velocity.x
 			var room := maxf(0.0,52.0-maxf(0.0,lateral*signf(toward)))
 			body.apply_central_impulse(Vector2(clampf(toward*.8,-room,room),0)*body.mass)
-		if not contact:
-			w.audio.play_effect(w.audio.food_stir_profile(body),.65)
-			w.audio.play_effect("stir_metal",.42)
+		if not contact and moved>0.0:
+			var pressure := smoothstep(0.0,42.0,moved)
+			w.audio.play_effect(w.audio.food_stir_profile(body),lerpf(.46,.65,pressure))
+			w.audio.play_effect("stir_metal",lerpf(.22,.42,pressure))
 			contact = true
 	if _wet>0.0:
 		var water_step := minf(length,MAX_PUSH_TRAVEL)
@@ -1108,10 +1143,12 @@ func _shaft_start(hand:Hand) -> float:
 		var center := hand.face(Vector2(seam,0))
 		var left := hand.face(Vector2(seam,-8))
 		var right := hand.face(Vector2(seam,8))
+		var cross_bounds := Rect2(left,Vector2.ZERO).expand(right).expand(center)
 		var covered := false
 		for id in pieces:
 			var part:Dictionary = pieces[id]
-			if not is_instance_valid(part.body) or not part.art.visible or part.body.has_meta("liquid_state") or part.body.get("turning")==true: continue
+			if not is_instance_valid(part.body) or not cross_bounds.intersects(part.bounds,true): continue
+			if not part.art.visible or part.body.has_meta("liquid_state") or part.body.get("turning")==true: continue
 			var hull:PackedVector2Array = part.surface
 			if hull.size()<3: continue
 			if (Geometry2D.is_point_in_polygon(center,hull) or Geometry2D.is_point_in_polygon(left,hull)

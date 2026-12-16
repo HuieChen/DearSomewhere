@@ -116,6 +116,26 @@ func test_bite() -> void:
 		await create_timer(.68).timeout
 		check(heat.contact_face!=face and not food.turning,"arc changes the cooking face")
 		check(lens._hover_carry and not lens._turner_on_pan(),"release restores hover grip")
+	# Start below the carrot, tuck the tip under it and travel more
+	# slowly than a flick. Don't make the player draw a sideways hook.
+	var low:Vector2 = record.art.position+Vector2(0,38)
+	var prior_face:=int(heat.contact_face)
+	stroke(low,"down")
+	for i in range(1,37):
+		stroke(low-Vector2(0,3*i),"drag")
+		await RenderingServer.frame_post_draw
+	stroke(low-Vector2(0,108),"up")
+	await create_timer(.82).timeout
+	check(heat.contact_face!=prior_face and not food.turning,"slow straight scoop lifts, turns and lands")
+	var start_x:float = record.art.position.x
+	var centre:Vector2 = record.art.position
+	stroke(centre-Vector2(90,0),"down")
+	stroke(centre+Vector2(90,0),"up")
+	await create_timer(.38).timeout
+	var across:float=record.art.position.x-start_x
+	print("FAST_PUSH ",across)
+	check(across>46.0 and across<125.0,"single-frame sweep carries the slice a bounded distance")
+	check(heat.contact_face!=prior_face and not food.turning,"single-frame push doesn't flip")
 	stroke(grip,"down")
 	stroke(grip,"up")
 	await create_timer(.35).timeout
