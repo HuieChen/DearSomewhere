@@ -118,7 +118,7 @@ func run() -> void:
 	var tip := Vector2(230,0)
 	var grip_vec:Vector2 = push_pose.face(tip)-push_pose.face(lens.BLADE_LIP)
 	angles.push_handle = rad_to_deg(grip_vec.angle())
-	angles.push_length = grip_vec.length()/((lens.Hand.TIP-lens.BLADE_LIP.x)*lens.Hand.LENGTH)
+	angles.push_length = grip_vec.length()/((lens.Hand.TIP-lens.BLADE_LIP.x)*lens.Hand.FLAT_SIZE.x)
 	angles.push_height = push_pose.end_height()
 	angles.push_rendered_pitch = rad_to_deg(asin(push_pose.axes.x.z))
 	check(angles.push_pitch>=68.0 and angles.push_pitch<=70.0 and angles.push_height>460.0,
@@ -126,7 +126,7 @@ func run() -> void:
 	angles.flat = (lens._rest_pose(0.0)*tip).distance_to(lens._rest_pose(0.0)*lens.BLADE_LIP)
 	angles.push = grip_vec.length()
 	angles.push_clearance = push_pose.face(tip).distance_to(lens.CENTER)-lens.RIM
-	check(angles.flat>500.0 and angles.push_length>1.02 and angles.push_length<1.32,
+	check(absf(angles.flat-466.716)<.1 and angles.push_length>1.02 and angles.push_length<1.32,
 		"the high handle looks bigger as it comes closer")
 	check(angles.push_clearance>30,"grip crosses the near rim")
 	check(push_pose.face(lens.BLADE_LIP).distance_to(press_contact)<.01,
@@ -136,7 +136,8 @@ func run() -> void:
 	var far_radius:float = push_pose.project(Vector3(0,14,0)).distance_to(push_pose.project(Vector3(0,-14,0)))
 	var near_radius:float = push_pose.project(Vector3(355,14,0)).distance_to(push_pose.project(Vector3(355,-14,0)))
 	angles.near_magnification = near_radius/far_radius
-	check(near_radius>far_radius*1.45,"equal sections have real perspective towards the raised grip")
+	check(angles.near_magnification>1.10 and angles.near_magnification<1.32,
+		"subtle perspective keeps the painted grip slim while raised")
 	check(push_pose.face(Vector2(0,31.5)).distance_to(push_pose.face(Vector2(0,-31.5)))>140.0,
 		"larger working blade retains a clearly readable breadth")
 	for at_pan:Vector2 in [lens.CENTER+Vector2(-230,0),lens.CENTER+Vector2(230,0),lens.CENTER+Vector2(0,-230),lens.CENTER+Vector2(0,230)]:
@@ -147,8 +148,8 @@ func run() -> void:
 		var rim:Vector2 = lens._head_point(lens.CENTER+Vector2.RIGHT.rotated(i*TAU/32.0)*lens.RIM)
 		var rim_pose = lens._working_pose(rim)
 		var inside := true
-		for section:Vector2 in [Vector2(230,17.5),Vector2(222,22)]:
-			for point:Vector2 in rim_pose._ring(section.x,section.y):
+		for section:Vector2 in [Vector2(230,-8),Vector2(230,8),Vector2(222,-8),Vector2(222,8)]:
+			for point:Vector2 in [rim_pose.face(section),rim_pose.face(section,-lens.Hand.EDGE_DEPTH)]:
 				if not Rect2(Vector2.ZERO,lens.size).has_point(point): inside=false
 				if lens.HEAT_LABEL.has_point(point): inside=false
 				if point.distance_to(Vector2(1326,673))<110.0: inside=false

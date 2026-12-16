@@ -27,8 +27,8 @@ const MAGNIFICATION := RIM / Pan.PROJECTED_RADIUS.x
 # Width of the solid head on the authored 270 × 63 turner. The narrow
 # shaft and handle can cross an ingredient without flipping it.
 const HEAD_SIZE := Vector2(80,63)
-const TOOL_SCALE := Hand.WIDTH
-const HEAD_HALF := HEAD_SIZE * Vector2(Hand.LENGTH,Hand.WIDTH) * .5
+const TOOL_SCALE := Hand.FLAT_SIZE.y
+const HEAD_HALF := HEAD_SIZE * Hand.FLAT_SIZE * .5
 var game: Node
 var english: bool
 var knob: Control
@@ -472,8 +472,8 @@ func _blade_sweep(a: Vector2, b: Vector2) -> PackedVector2Array:
 func _rest_pose(height:float) -> Transform2D:
 	# Flat on the cloth. The hover moves the complete object vertically.
 	var pose := Transform2D(PARK_ANGLE,PARK-Vector2(0,height))
-	pose.x *= Hand.LENGTH
-	pose.y *= Hand.WIDTH
+	pose.x *= Hand.FLAT_SIZE.x
+	pose.y *= Hand.FLAT_SIZE.y
 	return pose
 
 func _rest_grip(p:Vector2, height:float) -> Vector2:

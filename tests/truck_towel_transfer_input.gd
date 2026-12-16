@@ -84,7 +84,10 @@ func drag_from_towel() -> void:
 	for i in 9:
 		await RenderingServer.frame_post_draw
 		var held=lens._carry_pose()
-		for v:Vector2 in held._ring(230,17.5): tail_gap=minf(tail_gap,lens.PAN_ACTIONS_AT.x-v.x)
+		for x:float in [222.0,230.0]:
+			for y:float in [-8.0,8.0]:
+				for d:float in [0.0,-lens.Hand.EDGE_DEPTH]:
+					tail_gap=minf(tail_gap,lens.PAN_ACTIONS_AT.x-held.face(Vector2(x,y),d).x)
 		for corner in [Vector2(-40,31.5),Vector2(-40,-31.5)]:
 			var y:float=held.face(corner).y
 			min_gap=minf(min_gap,y-lens.back.get_rect().end.y)
