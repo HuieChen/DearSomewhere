@@ -855,15 +855,25 @@ func _load_bite(id:int, edge:Vector2, step:Vector2, center:Vector2) -> bool:
 		return true
 	return load_path.rise>=42.0 or (-delta.y>=LIFT_RISE and delta.length()>=LIFT_TRAVEL and delta.length()/elapsed>LIFT_SPEED)
 
-# The original stove is a side view. Two pieces can still support one
-# another there after a long horizontal push has separated their footprints.
-# Only the actual lift can use the free axis. A visible stack still blocks it.
+# A warm slice can shrink clear of the other body for just one tick. Check
+# the space the rising slice will cross, not only contacts from the last tick.
+func _side_bounds(body:RigidBody2D) -> Rect2:
+	var hull:PackedVector2Array = body.get_meta("fragment_polygon", PackedVector2Array())
+	return _bounds(body.transform * hull) if not hull.is_empty() else Rect2(body.position,Vector2.ZERO)
+
 func _separate_lane(record:Dictionary) -> bool:
 	var separated := false
 	var body:RigidBody2D = record.body
-	for other in body.get_colliding_bodies():
-		var part:Dictionary = pieces.get(other.get_instance_id(),{})
-		if part.is_empty() or other.has_meta("liquid_state") or other.position.y>=body.position.y: continue
+	var touching := body.get_colliding_bodies()
+	# FoodBody limits launch to 320 upwards and 32 across for at most
+	# .58 s. Under gravity the undamped apex is less than 53 units away.
+	var corridor := _side_bounds(body).grow_individual(19.0,53.0,19.0,0.0)
+	for part:Dictionary in pieces.values():
+		var other:RigidBody2D = part.body
+		if not is_instance_valid(other) or other==body or other.has_meta("liquid_state") or other.position.y>=body.position.y: continue
+		if not touching.has(other) and not corridor.intersects(_side_bounds(other),true): continue
+		# When the overhead footprints really do overlap, keep the physical
+		# stack. Otherwise the extra height axis must also cover take-off.
 		if not Geometry2D.intersect_polygons(record.surface,part.surface).is_empty(): return false
 		separated = true
 	return separated

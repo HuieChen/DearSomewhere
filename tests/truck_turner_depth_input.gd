@@ -37,6 +37,49 @@ func gesture(start:Vector2, end:Vector2, quick:bool) -> void:
 	up.global_position = finish
 	root.push_input(up,true)
 
+# Fifth OS run, two pieces of the same potato. After the second hot
+# push, the lower slice shrinks out of the physics contact list for a tick.
+# Keep the original time under heat. Move the aim with the actual slice so
+# that different frame rates and changes to push strength hit the same piece.
+func hot_scoop(view:Control,lower:Dictionary,upper:Dictionary) -> void:
+	var game = view.kitchen
+	var pan = game.pan_closeup
+	for delta:Vector2 in [Vector2(75,0),Vector2(43,0),Vector2(-72,-111)]:
+		var origin:Vector2 = lower.art.position*.6-delta*.5
+		await gesture(origin,origin+delta,true)
+		await create_timer(.86).timeout
+	await heat(view,2)
+	var start:float=game.world.reactions.clock
+	for stroke:Vector3 in [Vector3(8.23,108,0),Vector3(14.65,127,0),Vector3(21.49,-52,-109)]:
+		while game.world.reactions.clock-start<stroke.x:await process_frame
+		var delta:=Vector2(stroke.y,stroke.z)
+		var origin:Vector2=lower.art.position*.6-delta*.5
+		await gesture(origin,origin+delta,true)
+	while game.world.reactions.clock-start<37.11:await process_frame
+	var other:Vector2=upper.art.position
+	var work:float=upper.body.get_meta("thermal").stir_work
+	var side:int=lower.body.get_meta("thermal").contact_face
+	var touching:bool=lower.body.get_colliding_bodies().has(upper.body)
+	var clear:bool=Geometry2D.intersect_polygons(lower.surface,upper.surface).is_empty()
+	print("HOT separated ",clear," contact ",touching," lane ",pan._separate_lane(lower)," centres ",lower.art.position," ",other)
+	if not verify(clear and game.session.heating,"heated halves are visibly separate"):return
+	await snap("hot-before")
+	var center:Vector2=lower.art.position*.6
+	await gesture(center+Vector2(36,62),center-Vector2(22,58),true)
+	var drift:=0.0
+	var height:=0.0
+	for i in 66:
+		await RenderingServer.frame_post_draw
+		drift=maxf(drift,upper.art.position.distance_to(other))
+		height=maxf(height,lower.body.height_above_pan())
+		if i in [2,6,12,32,65]:
+			root.get_texture().get_image().save_png(out.path_join("hot-%02d.png"%i))
+	print("HOT height ",height," drift ",drift," turned ",side!=lower.body.get_meta("thermal").contact_face)
+	verify(height>5 and side!=lower.body.get_meta("thermal").contact_face,"hot target actually flips")
+	verify(drift<8 and upper.body.get_meta("thermal").stir_work==work,"hot neighbour stays put")
+	verify(not lower.body.turning and pan.pieces.size()==2,"both hot pieces land in the pan")
+	await heat(view,0)
+
 func check_depth() -> void:
 	var state=host.campaign.journey.state
 	state.day=1
@@ -87,6 +130,9 @@ func check_depth() -> void:
 		if not verify(part.body.get_meta("id")=="potato" and part.body.get_meta("cut",false),"real cut potato"):return
 	await click_at(Vector2(60,295)/.6)
 	await create_timer(.7).timeout
+	if "--hot-scoop" in OS.get_cmdline_user_args():
+		await hot_scoop(view,lower,upper)
+		return
 	for step:Vector4 in PUSHES:
 		await gesture(Vector2(step.x,step.y),Vector2(step.z,step.w),true)
 		await create_timer(.86).timeout
