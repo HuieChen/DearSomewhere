@@ -56,7 +56,7 @@ func print_piece(id:String)->Texture2D:
 func furniture(file:String)->Texture2D:
 	var im:=Image.new()
 	if im.load_png_from_buffer(FileAccess.get_file_as_bytes("res://modules/letter_office/atelier/art/"+file+".png.bin"))!=OK:return null
-	return Swatch.from_image(im,1450)
+	return Swatch.from_image(im,0)
 
 func texture(id:String)->Texture2D:
 	if not catalogue.has(id):return null
@@ -76,14 +76,21 @@ func texture(id:String)->Texture2D:
 		if im.load_jpg_from_buffer(FileAccess.get_file_as_bytes(file))==OK:
 			if catalogue[id].get("mask","")=="black":
 				im.convert(Image.FORMAT_RGBA8)
-				# These six museum plates have black backdrops. Keep pixels intact in the backup.
-				var key:=Color(0,0,0,0)
-				for y in im.get_height():
-					for x in im.get_width():
-						var px:=im.get_pixel(x,y)
-						if id in ["aic_13160","aic_148997","aic_31322"]:
-							im.set_pixel(x,y,Color(1,.99,.95,smoothstep(.14,.88,px.v)))
-						elif px.v<.11:im.set_pixel(x,y,key)
+				# Remove only the outer dark field on marble. Recesses inside the sculpture stay intact.
+				if id in ["aic_13852","aic_286"]:
+					for y in im.get_height():
+						for side in [1,-1]:
+							var x:=0 if side==1 else im.get_width()-1
+							while x>=0 and x<im.get_width():
+								var value:=im.get_pixel(x,y).v
+								if value>.33:break
+								im.set_pixel(x,y,Color.TRANSPARENT)
+								x+=side
+				else:
+					for y in im.get_height():
+						for x in im.get_width():
+							var alpha:=smoothstep(.14,.88,im.get_pixel(x,y).v)
+							im.set_pixel(x,y,Color(1,.99,.95,alpha))
 			cache[id]=Swatch.from_image(im,720)
 	elif ResourceLoader.exists(file):cache[id]=load(file)
 	if cache.size()>36:cache.erase(cache.keys()[0])
@@ -188,6 +195,8 @@ func covers()->void:
 	draw_set_transform(Vector2(248,262),-.055)
 	var cover:=Rect2(-150,-236,300,547)
 	Ink.shadow(self,Rect2(-137,-231,276,431),2.3)
+	# The translucent cloth sits on a pale board. Do not let the desk shadow bleed through.
+	draw_rect(Rect2(-140,-225,280,447),Color("e0faf2"))
 	draw_texture_rect_region(jacket,cover,Rect2(125,94,774,1404))
 	draw_set_transform_matrix(Transform2D.IDENTITY)
 
@@ -295,7 +304,7 @@ func cancel()->void:
 
 func _gui_input(e:InputEvent)->void:
 	if office.review:return
-	if e is InputEventKey and e.pressed:
+	if e is InputEventKey and e.pressed and not query.has_focus():
 		match e.keycode:
 			KEY_LEFT:turn(-1)
 			KEY_RIGHT:turn(1)
