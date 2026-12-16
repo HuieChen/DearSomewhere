@@ -2,13 +2,21 @@ extends Control
 signal closed
 
 var desk
+var context:="personal_compose"
+var story
+func checkpoint_for_quit()->bool:
+	return desk.save_game() if is_instance_valid(desk) and desk.has_method("save_game") and context!="records" else true
+
+func flight_rect()->Rect2:
+	return Rect2(desk.PAGE.position*1600.0/1440,desk.PAGE.size*1600.0/1440)
 var room_view: SubViewport
 var exit_button: Button
 
 
 func open(kind: String, locale: String, day: int, round_complete := false, postmarks:Array=[], heard_visits:Array=[]) -> void:
 	set_meta("owns_viewport_focus",true)
-	var letters := kind=="seated"
+	var letters := kind in ["seated","ending_compose"]
+	context="personal_compose" if kind=="seated" else kind
 	var dimensions := Vector2i(1440,810) if letters else Vector2i(1600,900)
 	var surface := SubViewportContainer.new()
 	surface.name = "WorkshopSurface"
@@ -35,7 +43,9 @@ func open(kind: String, locale: String, day: int, round_complete := false, postm
 	get_viewport().size_changed.connect(fit_surface)
 	fit_surface.call()
 	if letters:
-		desk = preload("res://modules/letter_office/postal_desk.gd").new()
+		desk = preload("res://modules/letter_office/atelier/workbench.gd").new()
+		desk.session=self
+		desk.name="WritingWorkbench"
 		desk.set_meta("workshop_locale",locale)
 		desk.postmarks=postmarks.duplicate()
 		desk.heard_visits=heard_visits.duplicate()

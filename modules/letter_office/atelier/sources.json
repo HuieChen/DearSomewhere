@@ -1,0 +1,412 @@
+{
+  "met_45434": {
+    "path": "res://assets/record_craft_20261215/met_45434.jpg",
+    "title": "Under the Wave off Kanagawa (Kanagawa oki nami ura), also known as The Great Wave, from the series Thirty-six Views of Mount Fuji (Fugaku sanjūrokkei)",
+    "creator": "Katsushika Hokusai",
+    "date": "ca. 1830–32",
+    "source": "https://www.metmuseum.org/art/collection/search/45434",
+    "license": "CC0",
+    "sha256": "b76ccf0710b8e4b32e778a45e5398a0cf4777994523116f994a0430f4ee6a841",
+    "version": 1
+  },
+  "met_36721": {
+    "path": "res://assets/record_craft_20261215/met_36721.jpg",
+    "title": "Swallows and Kingfisher with Rose Mallows",
+    "creator": "Utagawa Hiroshige",
+    "date": "ca. 1838",
+    "source": "https://www.metmuseum.org/art/collection/search/36721",
+    "license": "CC0",
+    "sha256": "1b79049375917dc46d94b00b297f853ae4c80509aa8b8fde31a13148a4c34b6f",
+    "version": 1
+  },
+  "met_55433": {
+    "path": "res://assets/record_craft_20261215/met_55433.jpg",
+    "title": "Sudden Shower over Shin-Ōhashi Bridge and Atake (Ōhashi Atake no yūdachi), from the series One Hundred Famous Views of Edo (Meisho Edo hyakkei)",
+    "creator": "Utagawa Hiroshige",
+    "date": "1857",
+    "source": "https://www.metmuseum.org/art/collection/search/55433",
+    "license": "CC0",
+    "sha256": "e1ba3c493d12588376677dc4cf3b02eaa592c2ef422c150f369a734349a7e2e1",
+    "version": 1
+  },
+  "met_36937": {
+    "path": "res://assets/record_craft_20261215/met_36937.jpg",
+    "title": "A Snowy Evening at Kanbara Station",
+    "creator": "Utagawa Hiroshige",
+    "date": "ca. 1833–34",
+    "source": "https://www.metmuseum.org/art/collection/search/36937",
+    "license": "CC0",
+    "sha256": "9d1e4facf00c154de1531d3678dbcbac7ce3cb40c7766bf25ab7816e0e0ee48f",
+    "version": 1
+  },
+  "met_36490": {
+    "path": "res://assets/record_craft_20261215/met_36490.jpg",
+    "title": "South Wind, Clear Sky (Gaifū kaisei), also known as Red Fuji, from the series Thirty-six Views of Mount Fuji (Fugaku sanjūrokkei)",
+    "creator": "Katsushika Hokusai",
+    "date": "ca. 1830–32",
+    "source": "https://www.metmuseum.org/art/collection/search/36490",
+    "license": "CC0",
+    "sha256": "681728adc3d32bb3cd106b789b16b4ce8aca6c52d511afb74174021c0228017c",
+    "version": 1
+  },
+  "met_56897": {
+    "path": "res://assets/record_craft_20261215/met_56897.jpg",
+    "title": "Evening Snow on Mount Hira",
+    "creator": "Utagawa Hiroshige",
+    "date": "ca. 1832",
+    "source": "https://www.metmuseum.org/art/collection/search/56897",
+    "license": "CC0",
+    "sha256": "bf6707a4a7809c841b177573196951c270a3d3635c338671006de60669d173ad",
+    "version": 1
+  },
+  "met_436535": {
+    "path": "res://assets/record_craft_20261215/met_436535.jpg",
+    "title": "Wheat Field with Cypresses",
+    "creator": "Vincent van Gogh",
+    "date": "1889",
+    "source": "https://www.metmuseum.org/art/collection/search/436535",
+    "license": "CC0",
+    "sha256": "af0e3486621c210b54932d055294051b5601aa3362af4b84ab97e2831f8163bc",
+    "version": 1
+  },
+  "met_437881": {
+    "path": "res://assets/record_craft_20261215/met_437881.jpg",
+    "title": "Young Woman with a Water Pitcher",
+    "creator": "Johannes Vermeer",
+    "date": "ca. 1662",
+    "source": "https://www.metmuseum.org/art/collection/search/437881",
+    "license": "CC0",
+    "sha256": "13120aa067755f1f50d2b900417807ef9da3f8b2b63a1bbea428fe3f2d8d00a9",
+    "version": 1
+  },
+  "met_436819": {
+    "path": "res://assets/record_craft_20261215/met_436819.jpg",
+    "title": "Mäda Primavesi (1903–2000)",
+    "creator": "Gustav Klimt",
+    "date": "1912–13",
+    "source": "https://www.metmuseum.org/art/collection/search/436819",
+    "license": "CC0",
+    "sha256": "40bdd22fda58a7cd5195c3b26cd3954db2104f6025ebcce01239179639589ff0",
+    "version": 1
+  },
+  "met_436575": {
+    "path": "res://assets/record_craft_20261215/met_436575.jpg",
+    "title": "View of Toledo",
+    "creator": "El Greco (Domenikos Theotokopoulos)",
+    "date": "ca. 1599–1600",
+    "source": "https://www.metmuseum.org/art/collection/search/436575",
+    "license": "CC0",
+    "sha256": "5f30ee908910e71a789447fa8b0c3eda0070602d9ddd1daa1145554d617deaef",
+    "version": 1
+  },
+  "met_437853": {
+    "path": "res://assets/record_craft_20261215/met_437853.jpg",
+    "title": "Venice, from the Porch of Madonna della Salute",
+    "creator": "Joseph Mallord William Turner",
+    "date": "ca. 1835",
+    "source": "https://www.metmuseum.org/art/collection/search/437853",
+    "license": "CC0",
+    "sha256": "6f1c4b129cc7302098a4bfc3c835e5b932c3b0fa8566544bdb54a694ab4c7656",
+    "version": 1
+  },
+  "met_437654": {
+    "path": "res://assets/record_craft_20261215/met_437654.jpg",
+    "title": "Circus Sideshow (Parade de cirque)",
+    "creator": "Georges Seurat",
+    "date": "1887–88",
+    "source": "https://www.metmuseum.org/art/collection/search/437654",
+    "license": "CC0",
+    "sha256": "66cfa744803eca9129f6d0c03de831e68f5ff401207e92aad04d272486782d02",
+    "version": 1
+  },
+  "met_436947": {
+    "path": "res://assets/record_craft_20261215/met_436947.jpg",
+    "title": "Boating",
+    "creator": "Edouard Manet",
+    "date": "1874",
+    "source": "https://www.metmuseum.org/art/collection/search/436947",
+    "license": "CC0",
+    "sha256": "eb3ef8e65748596a08b28ae89c4ef778c38293c0e9b27d6ba72193129c067dd5",
+    "version": 1
+  },
+  "rococo": {
+    "path": "res://modules/letter_office/studio/assets/folio_sources/rococo.jpg",
+    "title": "Stomacher",
+    "creator": "The Met 2009.300.2210",
+    "date": "",
+    "source": "https://www.metmuseum.org/art/collection/search/157011",
+    "license": "CC0",
+    "sha256": "c1e8a351525cee7910aaae7b7fcf86e43a5cfcc3488ff4169a4d3deb5db34da8",
+    "version": 1
+  },
+  "roman": {
+    "path": "res://modules/letter_office/studio/assets/folio_sources/roman.jpg",
+    "title": "Mosaic pavement fragment",
+    "creator": "The Met 96.9.474",
+    "date": "",
+    "source": "https://www.metmuseum.org/art/collection/search/246470",
+    "license": "CC0",
+    "sha256": "fa37ebef98a8b152432e724e944328af719216cbfbe40fa75aa69b380b78684f",
+    "version": 1
+  },
+  "lace": {
+    "path": "res://modules/letter_office/studio/assets/folio_sources/lace.jpg",
+    "title": "Bobbin lace border with scallops",
+    "creator": "The Met 06.556",
+    "date": "",
+    "source": "https://www.metmuseum.org/art/collection/search/212776",
+    "license": "CC0",
+    "sha256": "8fa847fd8e2fa8e263aea996c11892a1646fb19ece749ebb7d3afd0c3a41b5fa",
+    "version": 1
+  },
+  "floral": {
+    "path": "res://modules/letter_office/studio/assets/folio_sources/floral.jpg",
+    "title": "Floral Border Design",
+    "creator": "Freeman Gage Delamotte",
+    "date": "",
+    "source": "https://www.metmuseum.org/art/collection/search/363553",
+    "license": "CC0",
+    "sha256": "ddbeb1adcb70002211241f1226e7f31ae20206c375f8ae8e301bd8247f3fb865",
+    "version": 1
+  },
+  "watercolor_10_0": {
+    "path": "res://modules/letter_office/studio/assets/open_pack/paper/watercolor_10_0.webp",
+    "title": "watercolor_10_0",
+    "creator": "PuzzleAndy",
+    "date": "",
+    "source": "https://opengameart.org/content/cc0-watercolor-textures",
+    "license": "CC0",
+    "sha256": "44ba5cb23c994cf9787df8452bc8593a289c378dba6c732d037277f9f39927e2",
+    "version": 1
+  },
+  "watercolor_11_0": {
+    "path": "res://modules/letter_office/studio/assets/open_pack/paper/watercolor_11_0.webp",
+    "title": "watercolor_11_0",
+    "creator": "PuzzleAndy",
+    "date": "",
+    "source": "https://opengameart.org/content/cc0-watercolor-textures",
+    "license": "CC0",
+    "sha256": "e0b76e743b50a3441f99d8e07ca42004cddd4d41bd0004a459ce1ba909f473c0",
+    "version": 1
+  },
+  "watercolor_12_0": {
+    "path": "res://modules/letter_office/studio/assets/open_pack/paper/watercolor_12_0.webp",
+    "title": "watercolor_12_0",
+    "creator": "PuzzleAndy",
+    "date": "",
+    "source": "https://opengameart.org/content/cc0-watercolor-textures",
+    "license": "CC0",
+    "sha256": "4a74335b368b219bff83d41f74c0f56c66520ff2c1cdcee99d1d265557333e43",
+    "version": 1
+  },
+  "watercolor_1_0": {
+    "path": "res://modules/letter_office/studio/assets/open_pack/paper/watercolor_1_0.webp",
+    "title": "watercolor_1_0",
+    "creator": "PuzzleAndy",
+    "date": "",
+    "source": "https://opengameart.org/content/cc0-watercolor-textures",
+    "license": "CC0",
+    "sha256": "82913242beba2693bb8c8b452870af314b8287e66d279985a2a749e26be28277",
+    "version": 1
+  },
+  "watercolor_2_0": {
+    "path": "res://modules/letter_office/studio/assets/open_pack/paper/watercolor_2_0.webp",
+    "title": "watercolor_2_0",
+    "creator": "PuzzleAndy",
+    "date": "",
+    "source": "https://opengameart.org/content/cc0-watercolor-textures",
+    "license": "CC0",
+    "sha256": "6ec61d49ae52bf4bdf8b026e815da2b6f32feb1d406e846ea416fce13f1dddb0",
+    "version": 1
+  },
+  "watercolor_3_0": {
+    "path": "res://modules/letter_office/studio/assets/open_pack/paper/watercolor_3_0.webp",
+    "title": "watercolor_3_0",
+    "creator": "PuzzleAndy",
+    "date": "",
+    "source": "https://opengameart.org/content/cc0-watercolor-textures",
+    "license": "CC0",
+    "sha256": "db7c7e16167008aa2b20fac270dee91659750b5db2ced1e27302830e3f343f1d",
+    "version": 1
+  },
+  "watercolor_4_0": {
+    "path": "res://modules/letter_office/studio/assets/open_pack/paper/watercolor_4_0.webp",
+    "title": "watercolor_4_0",
+    "creator": "PuzzleAndy",
+    "date": "",
+    "source": "https://opengameart.org/content/cc0-watercolor-textures",
+    "license": "CC0",
+    "sha256": "a64967ee15010a24767a662b8adb4effccd0e0cb2ad51da5acc64bb22904e8fe",
+    "version": 1
+  },
+  "watercolor_5_0": {
+    "path": "res://modules/letter_office/studio/assets/open_pack/paper/watercolor_5_0.webp",
+    "title": "watercolor_5_0",
+    "creator": "PuzzleAndy",
+    "date": "",
+    "source": "https://opengameart.org/content/cc0-watercolor-textures",
+    "license": "CC0",
+    "sha256": "d3e2282e07ab0739505e50cd7cac4d9e17a70636d1b5dcff62d511d9040366ec",
+    "version": 1
+  },
+  "watercolor_6_0": {
+    "path": "res://modules/letter_office/studio/assets/open_pack/paper/watercolor_6_0.webp",
+    "title": "watercolor_6_0",
+    "creator": "PuzzleAndy",
+    "date": "",
+    "source": "https://opengameart.org/content/cc0-watercolor-textures",
+    "license": "CC0",
+    "sha256": "50eacce3c3eb9396c5e94f9f11fb095a632535b51a83bd0b73c37e3fb54e17d1",
+    "version": 1
+  },
+  "watercolor_7_0": {
+    "path": "res://modules/letter_office/studio/assets/open_pack/paper/watercolor_7_0.webp",
+    "title": "watercolor_7_0",
+    "creator": "PuzzleAndy",
+    "date": "",
+    "source": "https://opengameart.org/content/cc0-watercolor-textures",
+    "license": "CC0",
+    "sha256": "bd72f1f4ebf6073ba613f29b04271640a57adb51bbe13f168352a72c514c18ca",
+    "version": 1
+  },
+  "watercolor_8_0": {
+    "path": "res://modules/letter_office/studio/assets/open_pack/paper/watercolor_8_0.webp",
+    "title": "watercolor_8_0",
+    "creator": "PuzzleAndy",
+    "date": "",
+    "source": "https://opengameart.org/content/cc0-watercolor-textures",
+    "license": "CC0",
+    "sha256": "95ffc1563b0689c12db97e844925a7eebe5e729d654f9904ed6c6a2eced9ec5e",
+    "version": 1
+  },
+  "watercolor_9_0": {
+    "path": "res://modules/letter_office/studio/assets/open_pack/paper/watercolor_9_0.webp",
+    "title": "watercolor_9_0",
+    "creator": "PuzzleAndy",
+    "date": "",
+    "source": "https://opengameart.org/content/cc0-watercolor-textures",
+    "license": "CC0",
+    "sha256": "adaee848e5f4c0b552c78fcc53b2bb0bd9e0ba7f588f495a8ccb43f03ec4b1b0",
+    "version": 1
+  },
+  "1f337": {
+    "path": "res://modules/letter_office/studio/assets/issuer_marks/1f337.svg",
+    "title": "Twemoji 1f337",
+    "creator": "Twitter, Inc. and other Twemoji contributors",
+    "date": "v16.0.1",
+    "source": "https://github.com/jdecked/twemoji/tree/v16.0.1/assets/svg/1f337.svg",
+    "license": "CC BY 4.0",
+    "sha256": "05254c2227ef2b6687508aa90bd06b4a789b771f3dad7ca702df5b9d9876fdae",
+    "version": 1
+  },
+  "1f33f": {
+    "path": "res://modules/letter_office/studio/assets/issuer_marks/1f33f.svg",
+    "title": "Twemoji 1f33f",
+    "creator": "Twitter, Inc. and other Twemoji contributors",
+    "date": "v16.0.1",
+    "source": "https://github.com/jdecked/twemoji/tree/v16.0.1/assets/svg/1f33f.svg",
+    "license": "CC BY 4.0",
+    "sha256": "14a06262e787c4bc68eb46cacee04ef8da65e8613f889d6f6e7ad7351d93a47f",
+    "version": 1
+  },
+  "1f34e": {
+    "path": "res://modules/letter_office/studio/assets/issuer_marks/1f34e.svg",
+    "title": "Twemoji 1f34e",
+    "creator": "Twitter, Inc. and other Twemoji contributors",
+    "date": "v16.0.1",
+    "source": "https://github.com/jdecked/twemoji/tree/v16.0.1/assets/svg/1f34e.svg",
+    "license": "CC BY 4.0",
+    "sha256": "b55a6ab3403f37e8404dab174ed26b5997f48a67df2ac317c442b86916343d3e",
+    "version": 1
+  },
+  "1f35e": {
+    "path": "res://modules/letter_office/studio/assets/issuer_marks/1f35e.svg",
+    "title": "Twemoji 1f35e",
+    "creator": "Twitter, Inc. and other Twemoji contributors",
+    "date": "v16.0.1",
+    "source": "https://github.com/jdecked/twemoji/tree/v16.0.1/assets/svg/1f35e.svg",
+    "license": "CC BY 4.0",
+    "sha256": "e4854fc34fa77c36e266eb9d7fe2b658d281d0adea7754a1994f238192a6269b",
+    "version": 1
+  },
+  "1f374": {
+    "path": "res://modules/letter_office/studio/assets/issuer_marks/1f374.svg",
+    "title": "Twemoji 1f374",
+    "creator": "Twitter, Inc. and other Twemoji contributors",
+    "date": "v16.0.1",
+    "source": "https://github.com/jdecked/twemoji/tree/v16.0.1/assets/svg/1f374.svg",
+    "license": "CC BY 4.0",
+    "sha256": "6ab679f6a3ad4a247e3f5f8bbd6c68b0a21654a1ea6d132f0dbf17a5cbee35f2",
+    "version": 1
+  },
+  "1f39e": {
+    "path": "res://modules/letter_office/studio/assets/issuer_marks/1f39e.svg",
+    "title": "Twemoji 1f39e",
+    "creator": "Twitter, Inc. and other Twemoji contributors",
+    "date": "v16.0.1",
+    "source": "https://github.com/jdecked/twemoji/tree/v16.0.1/assets/svg/1f39e.svg",
+    "license": "CC BY 4.0",
+    "sha256": "0b60541e169c852ec20813b5667d485a2ebe7a51a241d8884064cd59e05dbb23",
+    "version": 1
+  },
+  "1f4da": {
+    "path": "res://modules/letter_office/studio/assets/issuer_marks/1f4da.svg",
+    "title": "Twemoji 1f4da",
+    "creator": "Twitter, Inc. and other Twemoji contributors",
+    "date": "v16.0.1",
+    "source": "https://github.com/jdecked/twemoji/tree/v16.0.1/assets/svg/1f4da.svg",
+    "license": "CC BY 4.0",
+    "sha256": "64e045f1b9b28e511d03495cf793fcdf2cf9290de5f7a1ea5080182f99e3b73f",
+    "version": 1
+  },
+  "1f4ee": {
+    "path": "res://modules/letter_office/studio/assets/issuer_marks/1f4ee.svg",
+    "title": "Twemoji 1f4ee",
+    "creator": "Twitter, Inc. and other Twemoji contributors",
+    "date": "v16.0.1",
+    "source": "https://github.com/jdecked/twemoji/tree/v16.0.1/assets/svg/1f4ee.svg",
+    "license": "CC BY 4.0",
+    "sha256": "da7dd040cdeca0fff89d9e71a9bde01400ac82f38580764fa5a5f1da7ab9f07b",
+    "version": 1
+  },
+  "1f570": {
+    "path": "res://modules/letter_office/studio/assets/issuer_marks/1f570.svg",
+    "title": "Twemoji 1f570",
+    "creator": "Twitter, Inc. and other Twemoji contributors",
+    "date": "v16.0.1",
+    "source": "https://github.com/jdecked/twemoji/tree/v16.0.1/assets/svg/1f570.svg",
+    "license": "CC BY 4.0",
+    "sha256": "de024103ecad48dfb5e2395102dc11df21f7d400c23e33233d44e474c1775a35",
+    "version": 1
+  },
+  "1f686": {
+    "path": "res://modules/letter_office/studio/assets/issuer_marks/1f686.svg",
+    "title": "Twemoji 1f686",
+    "creator": "Twitter, Inc. and other Twemoji contributors",
+    "date": "v16.0.1",
+    "source": "https://github.com/jdecked/twemoji/tree/v16.0.1/assets/svg/1f686.svg",
+    "license": "CC BY 4.0",
+    "sha256": "ad5020cc839c56ab258e3b4e5937015d64409bd7a9719ca2ae59a6c2dc2679b6",
+    "version": 1
+  },
+  "1f9fa": {
+    "path": "res://modules/letter_office/studio/assets/issuer_marks/1f9fa.svg",
+    "title": "Twemoji 1f9fa",
+    "creator": "Twitter, Inc. and other Twemoji contributors",
+    "date": "v16.0.1",
+    "source": "https://github.com/jdecked/twemoji/tree/v16.0.1/assets/svg/1f9fa.svg",
+    "license": "CC BY 4.0",
+    "sha256": "534ee9b69dbce7ecf92dd9c7cb4759af5188b4a9a2c695dfac933d86fccdea5e",
+    "version": 1
+  },
+  "26f4": {
+    "path": "res://modules/letter_office/studio/assets/issuer_marks/26f4.svg",
+    "title": "Twemoji 26f4",
+    "creator": "Twitter, Inc. and other Twemoji contributors",
+    "date": "v16.0.1",
+    "source": "https://github.com/jdecked/twemoji/tree/v16.0.1/assets/svg/26f4.svg",
+    "license": "CC BY 4.0",
+    "sha256": "48f848ef9d67b5749dbdc726480f9688f6e8d359ea3c14dac27488c7fa9892c6",
+    "version": 1
+  }
+}

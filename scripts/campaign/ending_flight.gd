@@ -39,7 +39,7 @@ func _ready()->void:
 func take_paper(paper:Control)->void:
     # A single in-memory crop of the player's own visible page. Retire the
     # private texture once the centre closes, before either flight.
-    bounds=paper.area.get_global_transform()*paper.stock_rect
+    bounds=paper.flight_rect() if paper.has_method("flight_rect") else paper.area.get_global_transform()*paper.stock_rect
     if DisplayServer.get_name()!="headless":
         var viewport:=get_viewport()
         var image:=viewport.get_texture().get_image()

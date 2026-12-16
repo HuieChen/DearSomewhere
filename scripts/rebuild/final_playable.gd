@@ -585,7 +585,7 @@ func _close_last_shift() -> void:
 	if busy:return
 	busy=true
 	var letter:Control=null
-	if is_instance_valid(modal) and modal.name=="CampaignPaper" and modal.expected_token=="somewhere:0":
+	if is_instance_valid(modal) and modal.name=="CreativeWorkshop" and modal.context=="ending_compose":
 		letter=modal
 		modal=null
 	var cinema=letter.get_node_or_null("ReadyToFold") if letter else null
@@ -2021,17 +2021,29 @@ func _workshop_target(id:String,caption:String,bounds:Rect2,kind:String) -> Butt
 	var action:=func():
 		var interior:=stage.get_node_or_null("PostOfficeInterior")
 		if busy or is_instance_valid(modal) or (interior and interior.transitioning):return
-		var overlay:=_overlay(false,.35)
-		overlay.name="CreativeWorkshop"
-		overlay.set_script(preload("res://modules/letter_office/workshop_host.gd"))
-		overlay.closed.connect(_close.bind(true))
-		overlay.open(kind,preferences.values.language,int(campaign.journey.state.day),bool(campaign.journey.state.finished),
-			campaign.round_postmarks() if kind=="seated" else [],campaign.heard_round_visits() if kind=="seated" else [])
-		overlay.desk.keepsake_action.connect(func(word:String,source:String):preload("res://scripts/campaign/heirloom_words.gd").earn(campaign,word,source))
+		if kind=="seated" and campaign.journey.token()=="somewhere:0":
+			campaign._open_paper(campaign.journey.current_step())
+		else:open_workbench(kind)
 	var hit:=_surface_hotspot(stage,id,caption,bounds,action)
 	hit.accessibility_name=caption
 	hit.set_meta("feedback_light",Rect2(bounds.size*.08,bounds.size*.84))
 	return hit
+
+func open_workbench(kind:String)->void:
+	if busy or is_instance_valid(modal):return
+	var overlay:=_overlay(false,.35)
+	overlay.name="CreativeWorkshop"
+	overlay.set_script(preload("res://modules/letter_office/workshop_host.gd"))
+	overlay.story=campaign
+	overlay.closed.connect(_close.bind(true))
+	overlay.open(kind,preferences.values.language,int(campaign.journey.state.day),bool(campaign.journey.state.finished),
+		campaign.round_postmarks() if kind in ["seated","ending_compose"] else [],campaign.heard_round_visits() if kind in ["seated","ending_compose"] else [])
+	overlay.desk.keepsake_action.connect(func(word:String,source:String):preload("res://scripts/campaign/heirloom_words.gd").earn(campaign,word,source))
+	if kind=="ending_compose":
+		var reel=preload("res://scripts/campaign/ending_reel.gd").new()
+		reel.name="ReadyToFold"
+		overlay.add_child(reel)
+		reel.prepare_at_desk(campaign.journey.state,sound)
 
 func _inspect_postcard(card:Dictionary,origin:Rect2,room:Control)->void:
 	if busy or is_instance_valid(modal) or not is_instance_valid(room) or room.room_index!=0:return

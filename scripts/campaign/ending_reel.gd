@@ -619,17 +619,7 @@ func _dt()->float:
     return 0.0 if paused or away else minf(get_process_delta_time(),.1)
 
 func _launch()->void:
-    for field in [desk.editor,desk.address]:
-        field.release_focus()
-        field.deselect()
-        field.placeholder_text=""
-    var tools:Array=[desk.title_label,desk.notice,desk.finish_button,desk.surface.get_node("CampaignClose"),desk.area.get_node("WritingTools")]
-    if is_instance_valid(desk.recording):tools.append(desk.recording)
-    var private_draft:=desk.surface.get_node_or_null("UsePrivateSheet") as Control
-    if private_draft:tools.append(private_draft)
-    if desk.has_node("BesideLetter"):
-        for button in desk.get_node("BesideLetter").find_children("*","Button",true,false):
-            if button.name!="TurnDeskPhoto":tools.append(button)
+    var tools:Array=[desk.exit_button,desk.desk.controls,desk.desk.status]
     marks=[[.77,"letter_lift"],[1.48,"letter_fold"],[2.20,"sheet_turn"],[3.07,"letter_fold"],[4.42,"letter_slide"]]
     var captured:=false
     # A late room may postpone the dissolve, never the aircraft.
@@ -646,7 +636,7 @@ func _launch()->void:
                 if DisplayServer.get_name()!="headless":await RenderingServer.frame_post_draw
                 if paused or away or skipped:continue
                 flight.take_paper(desk)
-                desk.surface.hide()
+                desk.desk.sheet_frame.hide()
                 flight.show()
                 captured=true
         if captured:
