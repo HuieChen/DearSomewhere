@@ -95,10 +95,7 @@ func _resize_ink()->void:
 func _fit_counter_ink()->void:
 	if not is_instance_valid(_spoken) or not _spoken.is_inside_tree():return
 	var fit:=get_viewport().get_final_transform().get_scale().abs().x
-	var base:=Handwriting.dialogue_points(_speaker)
-	# Preserve the character's pen but keep it near 20 physical pixels in
-	# compact windows. Longer passages retain the paper's normal page scroll.
-	var points:=maxi(base,ceili(20.0/clampf(fit,.57,1.0)))
+	var points:=Handwriting.dialogue_points(_speaker,fit)
 	_spoken.add_theme_font_size_override("normal_font_size",points)
 
 func _replace_ink(speaker:String, line:String, instant:bool)->void:

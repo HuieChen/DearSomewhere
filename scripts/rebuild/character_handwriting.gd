@@ -127,8 +127,9 @@ static func is_latin_line(text:String)->bool:
 		if ch>=0x3400 and ch<=0x9fff:return false
 	return true
 
-static func dialogue_points(speaker:String)->int:
-	return int(profile(speaker)[1])+2
+static func dialogue_points(speaker:String,display_scale:float=1.0)->int:
+	# Use the same small-window minimum for measuring and drawing speech.
+	return maxi(int(profile(speaker)[1])+2,ceili(20.0/clampf(display_scale,.57,1.0)))
 
 static func apply(body:RichTextLabel,name_label:Label,speaker:String,text:String,locale:="")->void:
 	var p:=profile(speaker)
