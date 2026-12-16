@@ -19,7 +19,7 @@ var released:=false
 var distance:=0.0
 var tide:=0.0
 var cork_seated:=false
-const TINT=["9fd4cc","b5d1df","64b69e","db9a52"]
+const Art=preload("bottle_art.gd")
 const LIMIT=[3,3,2,1]
 
 func _ready()->void:
@@ -45,9 +45,9 @@ func update_tray()->void:
 			b.accessibility_name=office.t("瓶型","Bottle")+" "+str(i+1)
 			b.draw.connect(func():
 				b.draw_set_transform(Vector2(49,49),-PI*.5,Vector2(.15,.21))
-				var outline:=silhouette([78,86,73,69][i])
-				b.draw_colored_polygon(outline,Color(TINT[i]))
-				b.draw_rect(Rect2(225,-62,34,124),Color(TINT[i]).lightened(.27))
+				var outline:=Art.silhouette(Art.HEIGHT[i])
+				b.draw_colored_polygon(outline,Color(Art.TINT[i]))
+				b.draw_rect(Rect2(225,-62,34,124),Color(Art.TINT[i]).lightened(.27))
 				b.draw_line(Vector2(-184,-49),Vector2(72,-49),Color("fff9dcba"),12)
 				b.draw_set_transform_matrix(Transform2D.IDENTITY)
 				if kind==i:b.draw_line(Vector2(22,94),Vector2(76,94),Color("ffebb9"),3,true))
@@ -73,6 +73,7 @@ func go_to_sea()->void:
 	if phase!=3 or opening or at_sea:return
 	at_sea=true;dragging=false;distance=0;tide=0
 	water=Coast.water(self,true)
+	material=water.material
 	queue_redraw()
 	update_tray()
 	office.audio.play("SEA_WAVE",.5)
@@ -97,6 +98,7 @@ func shore_tray()->void:
 func leave_shore()->void:
 	if released:return
 	at_sea=false;dragging=false;distance=0
+	material=null
 	if is_instance_valid(water):remove_child(water);water.queue_free();water=null
 	update_tray();queue_redraw()
 
@@ -124,8 +126,8 @@ func sea_input(e:InputEvent)->void:
 	if e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_LEFT:
 		if e.pressed:
 			down=e.position
-			var local:Vector2=(down-Vector2(702+16*sin(tide*1.4),534+7*sin(tide*2.2))).rotated(.31-.037*sin(tide*2.2))
-			dragging=Rect2(-180,-70,410,140).has_point(local)
+			var local:Vector2=(down-sea_center(0)).rotated(-sea_angle(0))
+			dragging=Rect2(-163,-57,369,108).has_point(local)
 		elif dragging:
 			dragging=false
 			distance=clampf((down.y-e.position.y)/446.0,0,.45)
@@ -202,24 +204,6 @@ func _notification(what:int)->void:
 		dragging=false;set_progress(phase)
 		if at_sea and not released:distance=0
 
-func oval(at:Vector2,extent:Vector2,tint:Color)->void:
-	var path:=PackedVector2Array()
-	for j in 40:path.append(at+Vector2.from_angle(j*TAU/40)*extent)
-	draw_colored_polygon(path,tint)
-
-func silhouette(h:float)->PackedVector2Array:
-	# Bottle lies on its side. The rim and the inner scroll share one axis.
-	var top:=Curve2D.new()
-	top.add_point(Vector2(-250,0),Vector2.ZERO,Vector2(0,-h*.84))
-	top.add_point(Vector2(-224,-h),Vector2(-26,0),Vector2(88,-3))
-	top.add_point(Vector2(80,-h),Vector2(-87,0),Vector2(72,0))
-	top.add_point(Vector2(176,-52),Vector2(-43,0))
-	top.add_point(Vector2(256,-52))
-	var line:=top.tessellate(5,3)
-	var shape:=line.duplicate()
-	for j in range(line.size()-1,0,-1):shape.append(line[j]*Vector2(1,-1))
-	return shape
-
 func writing(roll:float,slide:float)->void:
 	# Keep a 400:562 sheet at constant scale, rolling from the foot up.
 	var x:=lerpf(392,-225,slide)
@@ -236,82 +220,29 @@ func writing(roll:float,slide:float)->void:
 		if image:draw_texture_rect_region(image,face,Rect2(Vector2.ZERO,image.get_size()*Vector2(1,1-roll)))
 	if radius<1:return
 	# The curved edge occludes a decreasing amount of the ink side.
-	var cap:=Vector2(x+325,axis)
-	var rib:=radius*.31
-	var body:=Rect2(x,axis-radius,325,2*radius)
-	oval(Vector2(x,axis),Vector2(rib,radius),Color("e6c995"))
-	draw_rect(body,Color("f4dbad"))
-	draw_rect(Rect2(x,body.position.y+radius*.14,325,radius*.67),Color("faebcc"))
-	draw_rect(Rect2(x,body.end.y-radius*.38,325,radius*.38),Color("d6ae78"))
-	draw_line(Vector2(x,body.end.y-radius*.38),cap+Vector2(0,radius*.62),Color("aa7b51"),1.7)
-	oval(cap,Vector2(rib,radius),Color("a87851"))
-	oval(cap,Vector2(rib*.9,radius*.93),Color("f8e8be"))
-	var winding:=PackedVector2Array()
-	for j in 89:
-		var t:=j/88.0
-		winding.append(cap+Vector2.from_angle(.7+t*TAU*2.55)*Vector2(rib,radius)*lerpf(.83,.09,t))
-	draw_polyline(winding,Color("ba8e5e"),2,true)
+	Art.scroll(self,x,axis,radius)
+
+func sea_center(travel:float)->Vector2:
+	return Vector2(702+distance*237+14*sin(tide*1.15),514-189*travel+(8-6*travel)*sin(tide*1.81))
+
+func sea_angle(travel:float)->float:
+	return -.18+.065*travel+.078*sin(tide*1.81-.75)
 
 func _draw()->void:
-	var glass:=Color(TINT[kind])
-	var h:float=[78,86,73,69][kind]
+	if at_sea:
+		var travel:float=1-pow(1-distance,1.55)
+		Coast.afloat(self,sea_center(travel),Vector2.ZERO,.61-.505*travel,sea_angle(travel),kind,tide*1.81,1.0,tag,office.work().pages.size())
+		return
+	var h:float=Art.HEIGHT[kind]
 	var slide:=clampf(progress-1,0,1)
 	var cork:=clampf(progress-2,0,1)
 	var center:=Vector2(478+215*smoothstep(.55,1.0,slide),338)
-	var angle:=0.0
-	var ratio:=1.0
-	if at_sea:
-		var travel:float=1-pow(1-distance,1.55)
-		var drift:=sin(tide*2.2)
-		center=Vector2(702+distance*237+16*sin(tide*1.4),534-209*travel+drift*7)
-		ratio=.68-.576*travel
-		angle=-.31+.13*travel+.037*drift
-		var foot:=center+Vector2(-25,61)*ratio
-		oval(foot,Vector2(253,23)*ratio,Color("17677666"))
-		for i in 3:
-			var ring:=fposmod(tide*.58+i*.33,1)
-			var curve:=PackedVector2Array()
-			for j in 31:
-				var point:=Vector2.from_angle(PI*j/30.0)
-				curve.append(foot+point*Vector2(235+ring*155,18+ring*36)*ratio)
-			draw_polyline(curve,Color(1,.99,.89,(1-ring)*.87),maxf(1,ratio*6),true)
-	draw_set_transform(center,angle,Vector2.ONE*ratio)
-	if not at_sea:oval(Vector2(-50,h),Vector2(210,12),Color("45271855"))
-	var shape:=silhouette(h)
-	draw_colored_polygon(shape,Color(glass,.66))
-	oval(Vector2(248,0),Vector2(14,52),Color("3f645b"))
-	oval(Vector2(248,0),Vector2(11,46),Color("4f584c"))
+	var pose:=Transform2D(0,center)
+	draw_set_transform_matrix(pose)
+	Art.oval(self,Vector2(-50,h),Vector2(210,12),Color("45271855"))
+	Art.back(self,kind)
 	writing(minf(progress,1),slide)
-	draw_colored_polygon(shape,Color(glass,.22))
-	shape.append(shape[0])
-	draw_polyline(shape,glass.darkened(.32),4,true)
-	draw_line(Vector2(-207,-h+13),Vector2(88,-h+13),Color("fcfff2af"),6,true)
-	draw_line(Vector2(-205,h-10),Vector2(77,h-10),Color(glass.darkened(.28),.66),7,true)
-	draw_line(Vector2(-230,-h+28),Vector2(-230,h-28),Color("f8fff277"),5,true)
-	draw_line(Vector2(174,-40),Vector2(237,-40),Color("f8fff286"),4,true)
 	var plug:=Vector2(741+342*smoothstep(.2,.92,progress),522)-center
 	plug=plug.lerp(Vector2(278,0),smoothstep(0,.68,cork)).lerp(Vector2(215,0),smoothstep(.68,1,cork))
-	draw_rect(Rect2(plug-Vector2(0,43),Vector2(93,86)),Color("c5834e"))
-	draw_rect(Rect2(plug+Vector2(0,18),Vector2(93,25)),Color("a56238"))
-	draw_rect(Rect2(plug+Vector2(0,-35),Vector2(93,12)),Color("e0a568"))
-	oval(plug+Vector2(93,0),Vector2(12,43),Color("855431"))
-	oval(plug+Vector2(93,0),Vector2(10,40),Color("da965b"))
-	for p in [Vector2(19,8),Vector2(54,-13),Vector2(76,17)]:draw_line(plug+p,plug+p+Vector2(6,-1),Color("96623f"),3)
-	draw_rect(Rect2(219,-59,33,118),Color(glass,.61))
-	draw_rect(Rect2(219,-59,33,118),glass.lightened(.26),false,4)
-	draw_line(Vector2(221,-43),Vector2(251,-43),Color("ffffefcc"),4)
-	if tag:
-		draw_rect(Rect2(185,-51,9,103),Color("987149"))
-		draw_line(Vector2(189,8),Vector2(160,91),Color("e7c18a"),4)
-		draw_set_transform(center+Vector2(158,96).rotated(angle)*ratio,.19+angle,Vector2.ONE*ratio)
-		draw_rect(Rect2(-42,-12,84,57),Color("fff0ce"))
-		draw_circle(Vector2.ZERO,5,Color("976a45"))
-		draw_line(Vector2(-24,22),Vector2(24,22),Color("c68e62"),2)
-	draw_set_transform(Vector2.ZERO,0)
-	if at_sea:
-		var wave:=PackedVector2Array()
-		for j in 31:
-			var f:=j/30.0
-			wave.append(center+Vector2(-234+f*360,67+sin(tide*2.4+f*10)*7)*ratio)
-		draw_polyline(wave,Color("e7fff1dd"),maxf(1,ratio*8),true)
-
+	Art.front(self,kind,plug,tag,false,pose)
+	draw_set_transform_matrix(Transform2D.IDENTITY)
