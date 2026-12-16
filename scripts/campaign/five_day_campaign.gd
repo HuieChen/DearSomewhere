@@ -737,7 +737,7 @@ func _refresh_task_caption()->void:
     if active() and host.view=="world":
         var step:Dictionary=journey.current_step()
         var place:=str(step.get("place",""))
-        if journey.token() in ["music_found:0","food_application:2","mayor:3"] or (place in host.SHOP_INTERIORS and not has_mail_to_present()):
+        if journey.token() in ["music_found:0","food_application:2","mayor:1","mayor:2","mayor:3"] or (place in host.SHOP_INTERIORS and not has_mail_to_present()):
             _slip_stop=place
             _slip_near=at(place)
 
@@ -1632,6 +1632,9 @@ func _present_letter(current:Dictionary,other_person:String="")->void:
         if not journey.remember(journey.current_id(),"asked",person):
             put_back.call()
             host._show_save_problem(localized_error(journey.last_error));return
+        # Keep the search intact until the actual handoff. If the player
+        # closes the conversation, the same letter is still in the bag.
+        if presented_token=="mayor:1" and other_person.is_empty():_refresh_task_caption()
         if not other_person.is_empty():
             var words := _referral_words(presented_token,person)
             var reply := {"speaker":person,"ambient":true,"referral_token":presented_token,
@@ -2725,6 +2728,10 @@ func _short_task(full:String)->String:
         var letter:Dictionary=journey.work("war_letter").get("answer",{})
         if not letter.get("extracted",false) and not letter.get("flap_open",false):
             return host._tr("拆开艾琳的信","Open Irene’s letter")
+    if token=="mayor:1" and at("community_center") and journey.work("mayor").get("asked","")=="cici":
+        return host._tr("给 cici 看公函","Show cici the letter")
+    if token=="mayor:2" and at("community_center"):
+        return host._tr("看值班台上的照片","Check the desk photo")
     if token=="music_home:0":return host._tr("去观景台","Visit the lookout")
     if at("post_office") and counter_conversation_pending():return host._tr("和 Mossner 聊聊","Talk to Mossner")
     if _awaiting_pickup() and not at("post_office"):return host._tr("回邮局取信","Collect mail at the post office")
@@ -2848,6 +2855,8 @@ func _task_summary()->String:
         if at("post_office") and host.post_office_room_index==1:return host._tr("从书桌旁上楼。","Go upstairs by the writing desk.")
         if at(place):return host._tr("拆开书桌右边那封「给将来的我」。","Open “For my future self” on the right of the desk.")
         return host._tr("从邮局右边的工作间上楼。","Go upstairs from the room on the right at the post office.")
+    if journey.token()=="mayor:1" and at(place) and journey.work(id).get("asked","")=="cici":
+        return host._tr("再把公函递给 cici。","Show cici the letter again.")
     if has_mail_to_present():
         var heard:Array=_heard_referrals(journey.token(),journey.work(id))
         if not heard.is_empty() or journey.work(id).get("read_shop_note",false):
@@ -2863,7 +2872,7 @@ func _task_summary()->String:
                 "maya_fracture:0","maya_truth:2":return _interaction_label(current)
                 "xanni:1":return host._tr("看看柜台上的照片。","Look at the photo on the counter.")
                 "tarot_damage:0":return host._tr("和夏透明一起检查包裹。","Check the parcel with Xia Touming.")
-                "mayor:2":return host._tr("看看值班台上的照片。","Check the photo at the duty desk.")
+        if journey.token()=="mayor:2":return host._tr("看看值班台上的照片。","Check the photo at the duty desk.")
         if journey.token()=="mayor:3":return host._tr("在窗口买根骨头。","Buy a bone at the window.")
         if journey.token()=="radio:2":return host._tr("核对包裹件号。","Match the parcel number.")
         if journey.token()=="portfolio:1":return host._tr("装好晓六的求职材料。","Pack Saturday’s application.")

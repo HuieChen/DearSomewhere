@@ -308,6 +308,8 @@ func run()->void:
     if not verify(node("ReadDialogue")!=null,"cici still has the original conversation"):quit(1);return
     await key(KEY_ESCAPE)
     verify(j.token()=="mayor:1" and j.delivery_record("mayor:4").is_empty(),"leaving cici mid-conversation never signs the letter")
+    var retry_task:String=host.campaign._task_summary()
+    verify("cici" in retry_task and node("OpenTasks").get_meta("current_task","")==retry_task,"reoffer the letter after meeting cici")
     await key(KEY_E)
     await click("PresentEnvelope")
     await click("OfferToResident")
@@ -317,6 +319,8 @@ func run()->void:
         await click(host.modal.advance_name)
     verify(j.token()=="mayor:2" and j.delivery_record("mayor:4").is_empty(),"hearing cici unlocks the duty desk, before signature")
     verify(host.campaign.current_hunch().is_empty(),"the previous search ends when the duty desk is unlocked")
+    var desk_task:String=host.campaign._task_summary()
+    verify(host._tr("照片","photo") in desk_task and node("OpenTasks").get_meta("current_task","")==desk_task,"on the street, look at the duty desk photo next")
     j.state.selected="offer"
     j.state.events.mayor.done=true
     j.state.events.mayor.step=j.event("mayor").steps.size()
