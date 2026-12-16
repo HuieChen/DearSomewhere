@@ -683,7 +683,7 @@ func _gui_input(event: InputEvent) -> void:
 				if _lifting: _lower_turner(event.position)
 				if not _lifting:
 					_follow_head(_head_point(event.position))
-			var resume := _keep_grip and not event.pressed and not event.canceled and event.position.distance_to(CENTER)<RIM
+			var resume:bool = _keep_grip and not event.pressed and not event.canceled and event.position.distance_to(CENTER)<RIM
 			stop_gesture(not event.pressed and not event.canceled)
 			if resume:
 				_keep_grip = true
