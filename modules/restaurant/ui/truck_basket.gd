@@ -3,6 +3,7 @@ extends Control
 signal stocked(ids: Array)
 const Art = preload("res://modules/restaurant/assets/truck_art.gd")
 const Sprites = preload("res://modules/restaurant/assets/sprite_library.gd")
+const PaperAction = preload("res://modules/restaurant/ui/paper_action.gd")
 const UI = preload("res://scripts/ui/paper_ui.gd")
 const BASKET := "res://modules/restaurant/assets/market_basket.png"
 const DROP := Rect2(28,300,542,338)
@@ -72,7 +73,7 @@ func _ready() -> void:
 	next.name = "ToBoard"
 	next.position = Vector2(146,742)
 	next.size.y = 76
-	UI.apply_button_style(next,false,true)
+	PaperAction.style(next,false,true)
 	hand.mouse_filter = MOUSE_FILTER_IGNORE
 	hand.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	hand.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -122,8 +123,12 @@ func _switch(kind:int,index:int) -> void:
 	tab = kind
 	page = index
 	for i in 2:
-		UI.apply_button_style(tabs[i],false,i==kind)
+		PaperAction.style(tabs[i],false,i==kind)
 		tabs[i].disabled = i==kind
+		# The current shelf is selected, not out of stock.
+		if i==kind:
+			tabs[i].add_theme_stylebox_override("disabled",tabs[i].get_theme_stylebox("normal"))
+			tabs[i].add_theme_color_override("font_disabled_color",PaperAction.INK)
 	_rebuild()
 
 func _turn(direction:int) -> void:
