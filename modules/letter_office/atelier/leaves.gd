@@ -33,7 +33,7 @@ func rect(d:Dictionary)->Rect2:
 
 func texture(d:Dictionary)->Texture2D:
 	var source:Texture2D=office.folio.texture(d.id)
-	if d.masks.is_empty():return source
+	if not source or d.masks.is_empty():return source
 	var key:String=d.id+JSON.stringify(d.masks)
 	if cache.has(key):return cache[key]
 	var im:=source.get_image()
@@ -106,9 +106,17 @@ func pick(at:Vector2)->int:
 		var p:=pose(d).affine_inverse()*at
 		var r:=rect(d)
 		if not r.has_point(p):continue
-		if d.has("ink"):return i
+		if d.has("ink"):
+			var line:=points(d.ink)
+			for j in line.size():
+				if Geometry2D.get_closest_point_to_segment(p,line[maxi(0,j-1)],line[j]).distance_to(p)<=d.width*.5+3:return i
+			continue
 		var tex:=texture(d)
-		if tex and tex.is_pixel_opaque(int((p.x-r.position.x)/r.size.x*tex.get_width()),int((p.y-r.position.y)/r.size.y*tex.get_height())):return i
+		if not tex:continue
+		var pixels:=tex.get_image()
+		if pixels and pixels.is_compressed():pixels.decompress()
+		var uv:=(p-r.position)/r.size
+		if pixels and pixels.get_pixelv(Vector2i(uv*Vector2(pixels.get_size()))).a>.08:return i
 	return -1
 
 func cancel()->void:
@@ -123,6 +131,7 @@ func use(next:String)->void:
 func change(op:String)->void:
 	var d:=item()
 	if d.is_empty() or (d.get("locked",false) and op!="lock"):return
+	if d.has("ink") and op in ["opacity","reset"]:return
 	office.record()
 	match op:
 		"larger","smaller":d.zoom=clampf(d.zoom*(1.15 if op=="larger" else .87),.24,3.0)
@@ -161,6 +170,8 @@ func prepare_cut()->void:
 		local=PackedVector2Array([r.position,Vector2(r.end.x,r.position.y),r.end,Vector2(r.position.x,r.end.y)])
 	elif tool in ["line","tear"]:
 		if a.distance_to(b)<15:return
+		var bounds:=rect(d)
+		if bounds.has_point(a) or bounds.has_point(b):return
 		var direction:=a.direction_to(b)
 		var normal:=direction.orthogonal()
 		var mid:=(a+b)*.5
@@ -196,6 +207,7 @@ func confirm(outside:bool,both:bool)->void:
 		other.at=pair((vec(d.at)+Vector2(19,16)).clamp(Vector2.ZERO,size))
 		layers().append(other)
 	d.masks.append(pending)
+	office.menu="main"
 	office.audio.play("PAPER_CUT")
 	office.edited()
 	use("move")

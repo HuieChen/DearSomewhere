@@ -16,6 +16,7 @@ const GREEN=Color("386052")
 const GOLD=Color("fbe1a9")
 const GROUPS={"left":["lit","phil","life"],"right":["mystery","comic","daily","fantasy"],"rear":["women","identity","art","peace"],"high":["art","peace","fantasy"],"index":["all","indie","orders","wishes","read","loans","unread"]}
 var en:=false
+var workshop
 var initial:="counter"
 var lib:=Library.new()
 var history:Array[Dictionary]=[]
@@ -77,6 +78,11 @@ func cancel_drag()->void:
 	if is_instance_valid(sketch):sketch.cancel()
 
 func _input(event:InputEvent)->void:
+	if is_instance_valid(workshop):
+		if event.is_action_pressed("ui_cancel"):
+			get_viewport().set_input_as_handled()
+			workshop.request_close()
+		return
 	if event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
 		request_close()
@@ -106,6 +112,7 @@ func _input(event:InputEvent)->void:
 		elif delta.length()<14 or (delta.y>35 and absf(delta.x)<150):inspect(d.id)
 
 func request_close()->void:
+	if is_instance_valid(workshop):workshop.request_close();return
 	if not drag.is_empty():
 		cancel_drag()
 		return
@@ -122,6 +129,7 @@ func changed()->void:
 	idle.start(.55)
 
 func checkpoint_for_quit()->bool:
+	if is_instance_valid(workshop):return workshop.checkpoint_for_quit()
 	if not dirty:return true
 	if not save_draft.is_valid() or not save_draft.call():
 		notice(w("common.save_error"),true)
@@ -139,6 +147,20 @@ func ok(success:bool,kind:="")->bool:
 
 func go(screen:String,args:Dictionary={})->void:
 	if not checkpoint_for_quit():return
+	if screen=="mail":
+		if is_instance_valid(workshop):return
+		var key:String=args.get("key",Library.uid())
+		workshop=preload("res://modules/letter_office/workshop_host.gd").new()
+		workshop.name="CreativeWorkshop"
+		workshop.book_data=args.duplicate(true)
+		workshop.bookmarks=lib.data.bookmarks.duplicate(true)
+		workshop.save_parcel=func(parcel:Dictionary):return lib.store("outbox",key,parcel)
+		UI.place(workshop,self,Rect2(0,0,1600,900))
+		workshop.closed.connect(func():
+			remove_child(workshop);workshop.queue_free();workshop=null
+			draw_page())
+		workshop.open("bookshop","en" if en else "zh",1)
+		return
 	history.append(route)
 	route=args.duplicate(true)
 	route.screen=screen
@@ -264,7 +286,7 @@ func draw_page()->void:
 		"inspect":inspect_page()
 		"reader":reader()
 		"tools":tools()
-		"note","rec","mail":compose()
+		"note","rec":compose()
 		"card":card()
 		"blind":blind()
 		"list":items()
@@ -965,22 +987,10 @@ func compose()->void:
 	var box_edit:=input("Message",Rect2(882,237,438,314),draft.body,prompt,true)
 	box_edit.text_changed.connect(func():draft.body=box_edit.text;route.body=draft.body;changed())
 	save_draft=func():return lib.store(table,key,draft.duplicate(true))
-	if table=="outbox":
-		label(w("community.disabled"),Rect2(267,503,440,153),19)
-		var choices:Array=lib.data.bookmarks.keys()
-		if not choices.is_empty():
-			var selected:=choices.find(draft.get("attachment",""))
-			var detail:String=lib.data.bookmarks[choices[selected]].title if selected>=0 else w("personal.bookmarks")
-			row("Enclose",detail,660,func():
-				route.attachment=choices[(selected+1)%choices.size()]
-				draft.attachment=route.attachment
-				changed()
-				redraw())
-	else:
-		row("Include",w("personal.add101"),558,func():add_101(draft.body))
-		row("Remove",w("common.delete"),618,go.bind("remove",{"table":table,"key":key}))
-		if table=="marks":row("ReturnToMark",w("read.bookmark_jump"),678,func():
-			if checkpoint_for_quit() and ok(lib.remember(book,draft.anchor)):read_book(book))
+	row("Include",w("personal.add101"),558,func():add_101(draft.body))
+	row("Remove",w("common.delete"),618,go.bind("remove",{"table":table,"key":key}))
+	if table=="marks":row("ReturnToMark",w("read.bookmark_jump"),678,func():
+		if checkpoint_for_quit() and ok(lib.remember(book,draft.anchor)):read_book(book))
 	row("SaveMessage",w("common.draft"),570,func():
 		if table=="recommendations" and (draft.body.strip_edges()=="" or draft.body.length()>500):
 			notice(L("推荐语请写 1–500 字。","Write 1–500 characters."))

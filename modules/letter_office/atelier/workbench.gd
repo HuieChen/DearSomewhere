@@ -4,7 +4,6 @@ const Leaves=preload("leaves.gd")
 const PAGE=Rect2(578,143,400,562)
 const PAPER=preload("res://extensions/collage_letter/scripts/letter_paper.gd")
 var session
-var ending:=false
 var original:Dictionary={}
 var folio
 var front
@@ -27,17 +26,13 @@ var menu:="main"
 var changed_since_save:=false
 var timer_notice:=0
 var bottle
-var box
+var open_mail:Control
 var scene_copy
-var private_note:=""
-var first_open:=true
-
 func _ready()->void:
-	ending=session.context=="ending_compose"
-	if ending:
-		original=session.story.journey.work("somewhere").get("answer",{}).duplicate(true)
+	if session.context=="bookshop":
+		original=session.book_data.duplicate(true)
 		state.draft=original.get("workbench",{}).duplicate(true)
-		private_note=session.story.journey.state.get("private_sheet","")
+		original.text=original.get("body","")
 		Text.locale=str(get_meta("workshop_locale","zh"))
 		audio=preload("res://extensions/collage_letter/scripts/audio_manager.gd").new()
 		add_child(audio)
@@ -66,19 +61,31 @@ func initialize()->void:
 	draft().recipient=original.get("address",original.get("recipient",""))
 	draft().myself=original.get("self_addressed",false)
 	draft().format_version=2
+	if session.bookmarks.has(original.get("attachment","")):
+		draft().attachment=original.attachment
+		draft().bookmark=session.bookmarks[original.attachment].duplicate(true)
+
+func attach_mark()->void:
+	var choices:Array=session.bookmarks.keys()
+	if choices.is_empty():message(t("还没有做好的书签。","No bookmarks yet."));return
+	var next:=choices.find(draft().get("attachment",""))+1
+	record()
+	if next>=choices.size():
+		draft().erase("attachment");draft().erase("bookmark")
+		message(t("已取下书签","Bookmark removed"))
+	else:
+		draft().attachment=choices[next]
+		draft().bookmark=session.bookmarks[choices[next]].duplicate(true)
+		message(t("已附书签 · ","Bookmark · ")+str(draft().bookmark.get("title","")).left(22))
+	edited()
 
 func _draw()->void:
 	if is_story_job():super._draw();return
-	Desk.draw_surface(self,is_instance_valid(packing))
+	Desk.draw_surface(self,is_instance_valid(packing),true)
 	if is_instance_valid(packing):return
-	for i in 3:
-		var r:=Rect2(0,159+186*i,1440,183)
-		draw_rect(r,Color(["914d2b","8d4927","894526"][i]))
-		draw_line(r.position,r.position+Vector2(1440,0),Color("ab6237"),2)
-		for j in 5:
-			var x:=posmod(j*321+i*118,1390)
-			draw_line(r.position+Vector2(x,22+28*j),r.position+Vector2(x+91+13*j,22+28*j),Color("6a381c44"),2)
 	if is_instance_valid(bottle):return
+	if not review:draw_rect(Rect2(0,109,577,50),Color("724628"))
+	draw_rect(Rect2(577,707,400,31),Color("6a351e"))
 	Ink.shadow(self,PAGE,2.0)
 	for i in mini(3,work().get("pages",[]).size()-1):
 		draw_rect(Rect2(PAGE.position+Vector2(7,4)*(i+1),PAGE.size),Color("dec495"))
@@ -132,16 +139,15 @@ func surface_tools()->void:
 		if not reading:
 			draft().recipient=value
 			edited())
-	status=label(ui,"",Rect2(376,106,688,37),20,Ink.IVORY)
+	status=label(ui,"",Rect2(376,44,688,44),20,Ink.IVORY)
 	status.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	status.add_theme_constant_override("outline_size",4)
 	status.add_theme_color_override("font_outline_color",Color("653721"))
 	bind_page()
-	if first_open:
-		first_open=false
-		if ending:editor.grab_focus()
+	paginate.call_deferred()
 
 func bind_page()->void:
+	menu="main"
 	front.selected=-1;front.active=false;front.pending={};front.stroke.clear()
 	editor.text=leaf().text
 	editor.add_theme_font_size_override("font_size",int(leaf().point))
@@ -156,6 +162,8 @@ func bind_page()->void:
 		scene_copy.scale=PAGE.size/Composer.PAGE.size;scene_copy.position=-Composer.PAGE.position*scene_copy.scale
 		sheet.add_child(scene_copy);sheet.move_child(scene_copy,1)
 		scene_copy.install_studio(work().get("studio_png",""));scene_copy.restore(work().get("pieces",[]))
+	if session.context=="bookshop" and draft().has("bookmark"):
+		message(t("已附书签 · ","Bookmark · ")+str(draft().bookmark.get("title","")).left(22))
 	address.text=t("自己","Myself") if work().myself else work().recipient
 	paper.queue_redraw()
 	refresh()
@@ -190,6 +198,46 @@ func typed()->void:
 	text_time=Time.get_ticks_msec()
 	leaf().text=editor.text
 	edited()
+	if not editor.has_ime_text():paginate.call_deferred()
+
+func paginate()->void:
+	if reading or review or not is_instance_valid(editor) or editor.has_ime_text():return
+	# Use the editor's own shaped rows rather than a character budget.
+	var rows:=maxi(1,floori((editor.size.y-5)/float(editor.get_line_height())))
+	var start:=page_index()
+	var original_page:=start
+	var at_end:=editor.get_caret_line()==editor.get_line_count()-1 and editor.get_caret_column()==editor.get_line(editor.get_caret_line()).length()
+	var overflow:=false
+	while editor.get_total_visible_line_count()>rows:
+		var pos:=0
+		var used:=0
+		for i in editor.get_line_count():
+			for line in editor.get_line_wrapped_text(i):
+				if used>=rows:break
+				pos+=line.length();used+=1
+			if used>=rows:break
+			pos+=1
+		if pos<=0 or pos>=editor.text.length():break
+		var text:=editor.text
+		var next:=fresh(text.substr(pos))
+		next.point=leaf().point;next.paper=leaf().paper
+		leaf().text=text.left(pos)
+		draft().pages.insert(start+1,next)
+		start+=1;draft().current=start
+		editor.text=next.text
+		overflow=true
+	if overflow:
+		draft().current=start if at_end else original_page
+		bind_page();edited()
+
+func shift_page(delta:int)->void:
+	var target:=page_index()+delta
+	if target<0 or target>=work().pages.size():return
+	record()
+	var current=work().pages.pop_at(page_index())
+	work().pages.insert(target,current)
+	draft().current=target
+	bind_page();edited()
 
 func edited()->void:
 	draft().erase("folding")
@@ -211,12 +259,16 @@ func answer()->Dictionary:
 
 func save_game()->bool:
 	if is_story_job():return super.save_game()
+	if is_instance_valid(editor) and (editor.has_ime_text() or address.has_ime_text()):return false
 	if busy_save:return false
 	delay.stop()
 	var ok:bool
-	if ending:
-		if session.story.journey.token()!="somewhere:0":return false
-		ok=session.story.journey.remember("somewhere","answer",answer())
+	if session.context=="bookshop":
+		var parcel:=original.duplicate(true)
+		parcel.body=answer().text
+		parcel.workbench=draft().duplicate(true)
+		parcel.attachment=draft().get("attachment","")
+		ok=session.save_parcel.call(parcel)
 	else:ok=write_state()
 	if not ok:message(t("未能保存，请重试。","Save failed. Try again."))
 	else:changed_since_save=false
@@ -227,7 +279,9 @@ func insert(id:String,at:Vector2)->void:
 	var tex:Texture2D=folio.texture(id)
 	if not tex:return
 	record()
-	var dims:=tex.get_size()*175/maxf(tex.get_width(),tex.get_height())
+	var long_side:=230 if id in Folio.SETS[1] else 175
+	var dims:=tex.get_size()*long_side/maxf(tex.get_width(),tex.get_height())
+	at=at.clamp(dims*.5,PAGE.size-dims*.5)
 	leaf().layers.append({"id":id,"at":[at.x,at.y],"dims":[dims.x,dims.y],"zoom":1.0,"angle":0.0,"masks":[]})
 	var recent:Array=state.get("recent",[])
 	recent.erase(id);recent.push_front(id);state.recent=recent.slice(0,30)
@@ -247,7 +301,7 @@ func page_change(delta:int,extra:=false)->void:
 func change_size()->void:
 	record()
 	leaf().point={18:21,21:25,25:18}[int(leaf().point)]
-	bind_page();edited()
+	bind_page();edited();paginate.call_deferred()
 
 func action(id:String,caption:String,r:Rect2,fn:Callable,light:=true)->Button:
 	var b:=button(controls,caption,r,fn,true)
@@ -281,24 +335,29 @@ func refresh()->void:
 	editor.editable=typing;editor.mouse_filter=Control.MOUSE_FILTER_STOP if typing else Control.MOUSE_FILTER_IGNORE
 	front.mouse_filter=Control.MOUSE_FILTER_IGNORE if typing or review else Control.MOUSE_FILTER_STOP
 	address.editable=not review and not work().myself
+	queue_redraw()
 	if is_instance_valid(controls):controls.get_parent().remove_child(controls);controls.queue_free()
 	controls=Control.new();controls.size=Desk.SURFACE.size;controls.mouse_filter=Control.MOUSE_FILTER_IGNORE;ui.add_child(controls)
-	action("PreviousPage","◀",Rect2(610,709,50,46),page_change.bind(-1))
-	action("NextPage","▶",Rect2(837,709,50,46),page_change.bind(1))
-	var num:=label(controls,"%d / %d"%[page_index()+1,work().pages.size()],Rect2(686,718,128,36),20,Ink.IVORY)
+	action("PreviousPage","‹",Rect2(610,705,50,46),page_change.bind(-1))
+	action("NextPage","›",Rect2(837,705,50,46),page_change.bind(1))
+	var num:=label(controls,"%d / %d"%[page_index()+1,work().pages.size()],Rect2(686,714,128,36),20,Ink.IVORY)
 	num.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	if review:
 		review_controls()
 		return
-	action("NewPage","＋",Rect2(900,709,58,46),page_change.bind(1,true))
+	if work().pages.size()>1:
+		action("Earlier","«",Rect2(573,705,42,44),shift_page.bind(-1)).tooltip_text=t("把这页向前移","Move page earlier")
+		action("Later","»",Rect2(876,705,42,44),shift_page.bind(1)).tooltip_text=t("把这页向后移","Move page later")
+	action("NewPage","＋",Rect2(922,705,50,46),page_change.bind(1,true))
 	action("ForSelf",t("写给别人","Someone") if draft().myself else t("写给自己","To myself"),Rect2(1140,575,174,42),func():
 		record();draft().myself=not draft().myself;bind_page();edited())
-	if not ending:
-		row([["Mail","私人信箱","My mail",archive],["ResidentLetters","委托","Requests",_read_incoming]],647,1024,183)
-	elif not private_note.is_empty():
-		action("UsePrivateSheet",t("带入阁楼草稿","Use loft draft"),Rect2(1060,643,295,46),func():
-			editor.insert_text_at_caret(private_note);typed();pick_tool("type"))
-	action("DeskSeal","",Tools.AREAS.seal,preview_work).accessibility_name=t("预览与封装","Review and pack")
+	if session.context=="bookshop":
+		action("Bookmark",t("附上书签","Add bookmark"),Rect2(1042,619,300,51),attach_mark)
+	else:
+		row([["Mail","私人信箱","My mail",archive],["ResidentLetters","委托","Requests",_read_incoming]],621,1024,183)
+	if session.context!="bookshop":
+		for tool in ["seal","spoon","candle","beads"]:
+			action("DeskSeal" if tool=="seal" else "Wax_"+tool,"",Tools.AREAS[tool],start_seal).accessibility_name=t("折信并盖火漆","Fold and seal")
 	action("StationeryDrawer",t("换信纸 / 信封","Stationery"),Desk.DRAWER_PULL,open_stationery)
 	row([["Undo","撤销","Undo",undo],["Redo","重做","Redo",undo.bind(true)],["SaveDraft","保存","Save",func():
 		if save_game():message(t("草稿已保存","Draft saved"))]],750,56,125)
@@ -354,14 +413,20 @@ func _notification(what:int)->void:
 func step_back()->bool:
 	if is_story_job():return super.step_back()
 	if busy or busy_save:return true
-	if is_instance_valid(bottle):close_bottle();return true
+	if is_instance_valid(open_mail):
+		open_mail.queue_free();open_mail=null;ui.show();back_to_edit();archive();return true
+	if is_instance_valid(bottle):
+		close_bottle()
+		if reading:back_to_edit();archive()
+		return true
 	if is_instance_valid(packing):
 		draft().folding=packing.snapshot()
 		remove_child(packing);packing.queue_free();packing=null
-		ui.show();queue_redraw();defer_save()
+		ui.show();approach(ui);queue_redraw();defer_save()
 		return true
 	if is_instance_valid(modal):close_modal();return true
 	if editor.has_ime_text() or address.has_ime_text():return true
+	if folio.query.visible:folio.query.hide();folio.layout();return true
 	if not front.pending.is_empty() or front.active or folio.held!="":
 		folio.cancel();pick_tool("move");return true
 	if review:back_to_edit();return true
@@ -388,12 +453,11 @@ func review_controls()->void:
 	if reading:
 		action("Reply",t("回信","Reply"),Rect2(1110,740,248,57),reply)
 		action("Export",t("导出","Export"),Rect2(215,746,155,52),export_work)
-	elif ending:
-		action("ConfirmFlight",t("折成纸飞机","Fold and fly"),Rect2(1093,740,283,57),finish_story)
+	elif session.context=="bookshop":
+		action("SaveParcel",t("收回书店草稿箱","Keep in bookshop"),Rect2(1032,739,331,59),session.leave)
 	else:
 		row([["Envelope","装信封","Envelope",pack],["Bottle","装漂流瓶","Bottle",open_bottle],["Keep","收藏","Keep",keep.bind("letter")],["Future","明年今天","In a year",keep.bind("future")],["Export","导出","Export",export_work]],746,205,198)
 		action("NewLetter",t("另写一封","New letter"),Rect2(1213,742,184,51),new_letter)
-		action("QuickSeal",t("直接封好","Quick seal"),Rect2(1102,617,262,50),keep.bind("sealed",{"wax":"plain"}))
 
 func has_content()->bool:
 	for p in work().pages:
@@ -405,36 +469,32 @@ func ready_to_pack()->bool:
 	message(t("先写点什么，或贴一片素材。","Write a line or add a clipping first."))
 	return false
 
-func finish_story()->void:
-	if busy_save or not ending or not review or session.story.journey.token()!="somewhere:0":return
-	var a:=answer()
-	if a.text.length()>2000 or a.address.length()>80:
-		message(t("正文最多 2000 字，称呼最多 80 字。","Limit 2,000 characters and an 80-character name."));return
-	if a.self_addressed:a.address=""
-	a.paper_flight=true
-	busy_save=true;delay.stop()
-	var error:String=await session.story.complete_last_letter(session,a,"post_office")
-	if not error.is_empty():
-		busy_save=false
-		message(session.story.localized_error(error))
+func approach(focus:Control)->void:
+	focus.pivot_offset=Desk.SURFACE.get_center()
+	focus.scale=Vector2.ONE*.94
+	focus.modulate.a=0.0
+	var motion:=focus.create_tween().set_parallel().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	motion.tween_property(focus,"scale",Vector2.ONE,.24)
+	motion.tween_property(focus,"modulate:a",1.0,.16)
 
 func open_bottle()->void:
 	if is_instance_valid(bottle) or not ready_to_pack():return
 	bottle=preload("bottle.gd").new()
 	bottle.office=self;bottle.opening=reading
-	bottle.image=sheet.get_texture()
+	bottle.image=ImageTexture.create_from_image(sheet.get_texture().get_image())
 	if reading:
 		bottle.kind=int(state.archive[shelf_index].meta.kind)
 		bottle.tag=state.archive[shelf_index].meta.tag
 	ui.hide()
 	add_child(bottle)
+	approach(bottle)
 	queue_redraw()
 
 func close_bottle()->void:
-	remove_child(bottle);bottle.queue_free();bottle=null;ui.show();queue_redraw()
+	remove_child(bottle);bottle.queue_free();bottle=null;ui.show();approach(ui);queue_redraw()
 
 func keep(kind:String,details:Dictionary={})->bool:
-	if ending or reading or not ready_to_pack():return false
+	if reading or not ready_to_pack():return false
 	if not state.has("archive"):state.archive=[]
 	var stamp:=int(Time.get_unix_time_from_system())
 	var entry:={"kind":kind,"meta":details,"created":stamp,"work":draft().duplicate(true)}
@@ -491,9 +551,52 @@ func read_entry(i:int)->void:
 	close_modal()
 	reading=true;review=true;shelf_index=i;reading_page=0
 	folio.closed=true;folio.query.hide();folio.layout();bind_page()
-	if state.archive[i].kind=="bottle":
+	if state.archive[i].kind in ["future","sealed"]:
+		show_seal(state.archive[i])
+	elif state.archive[i].kind=="draft":
+		var copy:Dictionary=work().duplicate(true)
+		back_to_edit()
+		if has_content() and not keep("draft"):return
+		state.draft=copy
+		history.clear();future.clear();bind_page();edited()
+	elif state.archive[i].kind=="bottle":
 		await RenderingServer.frame_post_draw
 		if is_inside_tree() and reading:open_bottle()
+
+func show_seal(entry:Dictionary)->void:
+	ui.hide()
+	open_mail=Control.new();open_mail.size=Desk.SURFACE.size;open_mail.name="ReceivedEnvelope"
+	add_child(open_mail)
+	var envelope:=Control.new()
+	envelope.size=Vector2(588,322);envelope.position=Vector2(430,216)
+	open_mail.add_child(envelope)
+	var sealed:bool=entry.meta.get("wax","plain")!="plain"
+	envelope.draw.connect(func():
+		Supplies.paint_envelope(envelope,Rect2(Vector2.ZERO,envelope.size),entry.work.get("envelope_stock","cream"))
+		if sealed:
+			var center:=envelope.size*.5
+			envelope.draw_circle(center,43,Color("8d3e27"))
+			envelope.draw_circle(center-Vector2(2,3),40,Color("b65335"))
+			envelope.draw_arc(center,31,0,TAU,48,Color("803921"),3,true)
+			envelope.draw_line(center+Vector2(-12,15),center+Vector2(10,-18),Color("ef9d65"),4,true)
+			for i in 3:envelope.draw_circle(center+Vector2(i*7-10,6-9*i),5,Color("ed9764")))
+	var seal:=button(open_mail,t("拆开","Unseal"),Rect2(577,580,301,58),func():
+		audio.play("PAPER_SLIDE")
+		var tween:=open_mail.create_tween()
+		tween.tween_property(envelope,"position:y",740,.35)
+		tween.tween_callback(func():
+			open_mail.queue_free();open_mail=null;ui.show()))
+	seal.name="Unseal"
+	var touch:=button(envelope,"",Rect2(Vector2.ZERO,envelope.size),seal.pressed.emit,true)
+	touch.accessibility_name=seal.text
+	seal.pressed.connect(func():seal.disabled=true;touch.disabled=true)
+
+func start_seal()->void:
+	if not ready_to_pack():return
+	preview_work()
+	if review:
+		await RenderingServer.frame_post_draw
+		if is_inside_tree() and review and not is_instance_valid(packing):pack()
 
 func pack()->void:
 	if not ready_to_pack() or is_instance_valid(packing):return
@@ -503,13 +606,14 @@ func pack()->void:
 	packing.finished.connect(filed_private)
 	ui.hide();add_child(packing)
 	packing.restore(draft().get("folding",{}))
+	approach(packing)
 	packing.checkpoint.connect(func():draft().folding=packing.snapshot();defer_save())
 	queue_redraw()
 
 func filed_private(mark:String)->void:
 	var details:={"stamp":mark,"wax":"sprig" if packing.working.impression_good else "partial","depth":packing.working.impression_depth}
 	remove_child(packing);packing.queue_free();packing=null
-	ui.show();queue_redraw()
+	ui.show();approach(ui);queue_redraw()
 	draft().erase("folding")
 	keep("sealed",details)
 

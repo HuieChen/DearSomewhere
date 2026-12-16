@@ -3,19 +3,19 @@ signal closed
 
 var desk
 var context:="personal_compose"
-var story
+var book_data:Dictionary={}
+var bookmarks:Dictionary={}
+var save_parcel:Callable
 func checkpoint_for_quit()->bool:
 	return desk.save_game() if is_instance_valid(desk) and desk.has_method("save_game") and context!="records" else true
 
-func flight_rect()->Rect2:
-	return Rect2(desk.PAGE.position*1600.0/1440,desk.PAGE.size*1600.0/1440)
 var room_view: SubViewport
 var exit_button: Button
 
 
 func open(kind: String, locale: String, day: int, round_complete := false, postmarks:Array=[], heard_visits:Array=[]) -> void:
 	set_meta("owns_viewport_focus",true)
-	var letters := kind in ["seated","ending_compose"]
+	var letters := kind in ["seated","bookshop"]
 	context="personal_compose" if kind=="seated" else kind
 	var dimensions := Vector2i(1440,810) if letters else Vector2i(1600,900)
 	var surface := SubViewportContainer.new()
@@ -53,7 +53,17 @@ func open(kind: String, locale: String, day: int, round_complete := false, postm
 		desk.set_meta("round_complete",round_complete)
 		room_view.add_child(desk)
 		surface.modulate.a=0.0
-		create_tween().tween_property(surface,"modulate:a",1.0,.16)
+		var normal:=surface.scale
+		surface.pivot_offset=surface.size*.5
+		surface.position=(normal-Vector2.ONE)*surface.pivot_offset
+		surface.scale=normal*.955
+		var entry:=create_tween().set_parallel().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		entry.tween_property(surface,"modulate:a",1.0,.2)
+		entry.tween_property(surface,"scale",normal,.26)
+		entry.chain().tween_callback(func():
+			surface.pivot_offset=Vector2.ZERO
+			surface.position=Vector2.ZERO
+			fit_surface.call())
 	else:
 		desk = preload("res://scripts/town_sound/record_shop/postal_studio.gd").new()
 		desk.locale = locale
@@ -67,6 +77,7 @@ func open(kind: String, locale: String, day: int, round_complete := false, postm
 	exit_button = preload("res://scripts/ui/paper_ui.gd").tool_close(self,Vector2(1516,14),request_close)
 	exit_button.name = "LeaveWorkshop"
 	exit_button.tooltip_text = ("回到邮局" if letters else "回到唱片店") if locale=="zh" else ("Back to the post office" if letters else "Back to the record shop")
+	if context=="bookshop":exit_button.tooltip_text="回到书店" if locale=="zh" else "Back to the bookshop"
 	exit_button.accessibility_name = exit_button.tooltip_text
 
 func request_close() -> void:

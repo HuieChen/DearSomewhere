@@ -29,11 +29,19 @@ func update_tray()->void:
 			b.name="Glass"+str(i)
 			b.accessibility_name=office.t("瓶型","Bottle")+" "+str(i+1)
 			b.draw.connect(func():
-				b.draw_circle(Vector2(49,49),41,Color(TINT[i],.45))
-				b.draw_rect(Rect2(39,10,20,24),Color(TINT[i]))
-				if kind==i:b.draw_arc(Vector2(49,49),44,0,TAU,40,Color("ffebb9"),3,true))
+				b.draw_set_transform(Vector2(49,49),-PI*.5,Vector2(.15,.21))
+				var outline:=silhouette([78,86,73,69][i])
+				b.draw_colored_polygon(outline,Color(TINT[i]))
+				b.draw_rect(Rect2(225,-62,34,124),Color(TINT[i]).lightened(.27))
+				b.draw_line(Vector2(-184,-49),Vector2(72,-49),Color("fff9dcba"),12)
+				b.draw_set_transform_matrix(Transform2D.IDENTITY)
+				if kind==i:b.draw_line(Vector2(22,94),Vector2(76,94),Color("ffebb9"),3,true))
 	if not opening and phase in [1,2,3]:
-		office.button(tray,office.t("系上 / 取下纸签","Toggle tag"),Rect2(874,542,238,55),func():tag=not tag;queue_redraw())
+		office.button(tray,office.t("系上 / 取下纸签","Toggle tag"),Rect2(485,526,238,55),func():tag=not tag;queue_redraw())
+	var hints:=[office.t("从下往上卷起信纸","Roll up from the bottom edge"),office.t("向左把纸卷送进瓶口","Slide the roll left into the bottle"),office.t("将木塞向上推至瓶口","Lift the cork to the mouth"),office.t("收好这封瓶中信","Keep your message in a bottle")]
+	if opening:hints=[office.t("展开的信","Your letter"),office.t("向下展开信纸","Unroll the paper downwards"),office.t("向右抽出纸卷","Pull the scroll to the right"),office.t("向右拔出木塞","Pull the cork to the right")]
+	var hint=office.label(tray,hints[phase],Rect2(250,30,940,45),23,Color("fff0d6"))
+	hint.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	var captions:=[office.t("卷起","Roll"),office.t("装入","Insert"),office.t("塞上木塞","Cork"),office.t("留给自己","Keep locally")]
 	if opening:captions=[office.t("阅读","Read"),office.t("展开","Unroll"),office.t("取出","Draw out"),office.t("拔塞","Uncork")]
 	office.button(tray,captions[phase],Rect2(817,651,264,57),advance).name="BottleNext"
@@ -42,12 +50,15 @@ func update_tray()->void:
 
 func back()->void:
 	if tween and tween.is_running():return
-	if opening or phase==0:office.close_bottle()
+	if opening:
+		office.close_bottle();office.back_to_edit();office.archive()
+	elif phase==0:office.close_bottle()
 	else:animate(phase-1)
 
 func advance()->void:
 	if tween and tween.is_running():return
 	if not opening and office.work().pages.size()>LIMIT[kind]:
+		set_progress(float(phase))
 		var line=office.label(tray,office.t("纸卷太宽了，换大瓶或减少页数。","Too many sheets. Try a bigger bottle."),Rect2(453,131,650,44),22,Color("fff1cf"))
 		get_tree().create_timer(2).timeout.connect(line.queue_free)
 		return
@@ -60,7 +71,8 @@ func advance()->void:
 func animate(to:int)->void:
 	office.audio.play("PAPER_SLIDE")
 	tween=create_tween()
-	tween.tween_method(set_progress,progress,float(to),.38).set_trans(Tween.TRANS_SINE)
+	var time:=.85 if mini(phase,to)==0 else .62
+	tween.tween_method(set_progress,progress,float(to),maxf(.12,time*absf(to-progress))).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	tween.tween_callback(func():phase=to;update_tray())
 
 func set_progress(value:float)->void:
@@ -69,60 +81,115 @@ func set_progress(value:float)->void:
 
 func _gui_input(e:InputEvent)->void:
 	if tween and tween.is_running():return
+	if (opening and phase==0) or (not opening and phase==3):return
+	var step:=phase-1 if opening else phase
 	if e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_LEFT:
 		if e.pressed:
 			down=e.position
-			dragging=Rect2(745,190,567,316).has_point(down) or (opening and phase==2 and Rect2(236,180,524,320).has_point(down))
+			var grips:=[Rect2(852,96,391,509),Rect2(832,260,418,179),Rect2(990,456,205,129)]
+			if opening:grips=[Rect2(822,242,434,198),Rect2(412,216,530,252),Rect2(902,245,194,170)]
+			dragging=grips[step].has_point(down)
 		elif dragging:
 			dragging=false
-			if absf(progress-phase)>=.6:advance()
+			if absf(progress-phase)>=.5:advance()
 			else:animate(phase)
 	if e is InputEventMouseMotion and dragging:
 		var motion:Vector2=e.position-down
-		var amt:float=absf(motion.y)/240 if (phase==0 or (opening and phase==1)) else (-motion.x if not opening else motion.x)/210
+		var amt:float=-motion.y/214 if step==0 else (-motion.x/430 if step==1 else -motion.y/163)
+		if opening:amt=-amt if step!=2 else motion.x/107
 		set_progress(phase+clampf(amt,0,1)*(-1 if opening else 1))
 
 func _notification(what:int)->void:
 	if what==NOTIFICATION_APPLICATION_FOCUS_OUT and dragging:
 		dragging=false;set_progress(phase)
 
+func oval(at:Vector2,extent:Vector2,tint:Color)->void:
+	var path:=PackedVector2Array()
+	for j in 40:path.append(at+Vector2.from_angle(j*TAU/40)*extent)
+	draw_colored_polygon(path,tint)
+
+func silhouette(h:float)->PackedVector2Array:
+	# Bottle lies on its side. The rim and the inner scroll share one axis.
+	var top:=Curve2D.new()
+	top.add_point(Vector2(-250,0),Vector2.ZERO,Vector2(0,-h*.84))
+	top.add_point(Vector2(-224,-h),Vector2(-26,0),Vector2(88,-3))
+	top.add_point(Vector2(80,-h),Vector2(-87,0),Vector2(72,0))
+	top.add_point(Vector2(176,-52),Vector2(-43,0))
+	top.add_point(Vector2(256,-52))
+	var line:=top.tessellate(5,3)
+	var shape:=line.duplicate()
+	for j in range(line.size()-1,0,-1):shape.append(line[j]*Vector2(1,-1))
+	return shape
+
+func writing(roll:float,slide:float)->void:
+	# Keep a 400:562 sheet at constant scale, rolling from the foot up.
+	var x:=lerpf(392,-225,slide)
+	var page_h:=456.6
+	var visible_h:=page_h*(1-roll)
+	var start:=-visible_h*.5
+	var radius:float=sqrt(roll)*(36+office.work().pages.size()*2.0)+smoothstep(.91,1.0,slide)*14
+	var axis:=start+visible_h
+	var face:=Rect2(x,start,325,visible_h)
+	if visible_h>1:
+		for sheet in range(office.work().pages.size()-1,0,-1):
+			draw_rect(Rect2(face.position+Vector2(-5,-3)*sheet,face.size),Color("dac39d"))
+		draw_rect(face,Color("faeacd"))
+		if image:draw_texture_rect_region(image,face,Rect2(Vector2.ZERO,image.get_size()*Vector2(1,1-roll)))
+	if radius<1:return
+	# The curved edge occludes a decreasing amount of the ink side.
+	var cap:=Vector2(x+325,axis)
+	var rib:=radius*.31
+	var body:=Rect2(x,axis-radius,325,2*radius)
+	oval(Vector2(x,axis),Vector2(rib,radius),Color("e6c995"))
+	draw_rect(body,Color("f4dbad"))
+	draw_rect(Rect2(x,body.position.y+radius*.14,325,radius*.67),Color("faebcc"))
+	draw_rect(Rect2(x,body.end.y-radius*.38,325,radius*.38),Color("d6ae78"))
+	draw_line(Vector2(x,body.end.y-radius*.38),cap+Vector2(0,radius*.62),Color("aa7b51"),1.7)
+	oval(cap,Vector2(rib,radius),Color("a87851"))
+	oval(cap,Vector2(rib*.9,radius*.93),Color("f8e8be"))
+	var winding:=PackedVector2Array()
+	for j in 89:
+		var t:=j/88.0
+		winding.append(cap+Vector2.from_angle(.7+t*TAU*2.55)*Vector2(rib,radius)*lerpf(.83,.09,t))
+	draw_polyline(winding,Color("ba8e5e"),2,true)
+
 func _draw()->void:
 	var glass:=Color(TINT[kind])
-	var h:float=[98,138,108,80][kind]
-	var shape:=PackedVector2Array()
-	for side in [-1,1]:
-		var half:=[Vector2(-247,0),Vector2(-244,h*.79),Vector2(-221,h),Vector2(32,h),Vector2(74,h*.88),Vector2(118,53),Vector2(135,39),Vector2(248,39),Vector2(248,0)]
-		if kind==1:
-			half=[]
-			for i in 21:half.append(Vector2(-64-178*cos(i*.142),h*sin(i*.142)))
-			half.append_array([Vector2(135,39),Vector2(248,39),Vector2(248,0)])
-		if side>0:half.reverse()
-		for p in half:shape.append(Vector2(p.x,p.y*side))
-	var filled:=clampf(progress-1,0,1)
+	var h:float=[78,86,73,69][kind]
+	var slide:=clampf(progress-1,0,1)
 	var cork:=clampf(progress-2,0,1)
-	var tilt:float=sin(filled*PI)*.19 if opening else 0.0
-	draw_set_transform(Vector2(508,352),tilt)
-	draw_rect(Rect2(-233,h-8,311,22),Color("57301e"))
-	draw_colored_polygon(shape,Color(glass,.59))
-	var roll:=minf(progress,1)
-	var r:=Rect2(Vector2(364,0).lerp(Vector2(-196,0),filled),Vector2(249,lerpf(350,48,roll)))
-	r.position.y-=r.size.y*.5
-	draw_rect(r,Color("f7e4bd"))
-	if image:draw_texture_rect_region(image,r,Rect2(Vector2.ZERO,image.get_size()*Vector2(1,r.size.y/350)))
-	draw_rect(Rect2(r.position.x,r.end.y-14*roll,r.size.x,14*roll),Color("dbb887"))
-	draw_line(Vector2(r.end.x,r.position.y),r.end,Color("af804c"),3,true)
-	draw_colored_polygon(shape,Color(glass,.28))
-	draw_polyline(shape,Color(glass.lightened(.24),.95),5,true)
-	draw_line(Vector2(-190,-h+22),Vector2(22,-h+22),Color("fffce6a8"),9,true)
-	draw_rect(Rect2(219,-48,37,96),Color(glass,.56))
-	draw_rect(Rect2(219,-48,37,96),glass.lightened(.29),4)
+	var center:=Vector2(478+215*smoothstep(.55,1.0,slide),338)
+	draw_set_transform(center)
+	oval(Vector2(-50,h),Vector2(210,12),Color("45271855"))
+	var shape:=silhouette(h)
+	draw_colored_polygon(shape,Color(glass,.66))
+	oval(Vector2(248,0),Vector2(14,52),Color("3f645b"))
+	oval(Vector2(248,0),Vector2(11,46),Color("4f584c"))
+	writing(minf(progress,1),slide)
+	draw_colored_polygon(shape,Color(glass,.22))
+	shape.append(shape[0])
+	draw_polyline(shape,glass.darkened(.32),4,true)
+	draw_line(Vector2(-207,-h+13),Vector2(88,-h+13),Color("fcfff2af"),6,true)
+	draw_line(Vector2(-205,h-10),Vector2(77,h-10),Color(glass.darkened(.28),.66),7,true)
+	draw_line(Vector2(-230,-h+28),Vector2(-230,h-28),Color("f8fff277"),5,true)
+	draw_line(Vector2(174,-40),Vector2(237,-40),Color("f8fff286"),4,true)
+	var plug:=Vector2(741+342*smoothstep(.2,.92,progress),522)-center
+	plug=plug.lerp(Vector2(278,0),smoothstep(0,.68,cork)).lerp(Vector2(215,0),smoothstep(.68,1,cork))
+	draw_rect(Rect2(plug-Vector2(0,43),Vector2(93,86)),Color("c5834e"))
+	draw_rect(Rect2(plug+Vector2(0,18),Vector2(93,25)),Color("a56238"))
+	draw_rect(Rect2(plug+Vector2(0,-35),Vector2(93,12)),Color("e0a568"))
+	oval(plug+Vector2(93,0),Vector2(12,43),Color("855431"))
+	oval(plug+Vector2(93,0),Vector2(10,40),Color("da965b"))
+	for p in [Vector2(19,8),Vector2(54,-13),Vector2(76,17)]:draw_line(plug+p,plug+p+Vector2(6,-1),Color("96623f"),3)
+	draw_rect(Rect2(219,-59,33,118),Color(glass,.61))
+	draw_rect(Rect2(219,-59,33,118),glass.lightened(.26),false,4)
+	draw_line(Vector2(221,-43),Vector2(251,-43),Color("ffffefcc"),4)
 	if tag:
-		draw_line(Vector2(182,-38),Vector2(177,81),Color("dab77a"),5)
-		draw_rect(Rect2(140,70,82,54),Color("f3dfb5"))
-		draw_circle(Vector2(180,81),5,Color("ac7555"))
+		draw_rect(Rect2(185,-51,9,103),Color("987149"))
+		draw_line(Vector2(189,8),Vector2(160,91),Color("e7c18a"),4)
+		draw_set_transform(center+Vector2(158,96),.19)
+		draw_rect(Rect2(-42,-12,84,57),Color("fff0ce"))
+		draw_circle(Vector2.ZERO,5,Color("976a45"))
+		draw_line(Vector2(-24,22),Vector2(24,22),Color("c68e62"),2)
 	draw_set_transform(Vector2.ZERO,0)
-	var plug:=Vector2(1069,505).lerp(Vector2(737,319),cork)
-	draw_rect(Rect2(plug,Vector2(91,66)),Color("c58951"))
-	draw_rect(Rect2(plug+Vector2(2,48),Vector2(87,16)),Color("996435"))
-	draw_line(plug+Vector2(68,3),plug+Vector2(68,63),Color("85562d"),4)
 

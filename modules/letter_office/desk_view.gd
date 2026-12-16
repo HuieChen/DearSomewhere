@@ -16,8 +16,13 @@ const LETTER_POSE := Transform2D(-.017, Vector2.ONE*.89, 0, Vector2(130,60))
 static func folio_point(point: Vector2) -> Vector2:
 	return FOLIO.get_center().lerp(point, FOLIO_SCALE)
 
-static func draw_surface(canvas: CanvasItem, close_up := false) -> void:
-	# Use the same window, awning and front rail as the right-hand room.
+static func draw_surface(canvas: CanvasItem, close_up := false, seated := true) -> void:
+	if seated and not close_up:
+		# Seated at the roll-top cabinet. Leave the window and mail tray to sorting.
+		var rolltop:=preload("res://modules/letter_office/seated_rolltop.webp")
+		canvas.draw_texture_rect_region(rolltop,Rect2(0,0,1440,159),Rect2(0,0,1672,356))
+		canvas.draw_texture_rect_region(rolltop,Rect2(0,159,1440,651),Rect2(0,356,1672,585))
+		return
 	var room:=preload("res://assets/authoring/post_office_20261120/post_office_base_no_clock.png")
 	canvas.draw_rect(SURFACE,Color("7b4223"))
 	if close_up:return

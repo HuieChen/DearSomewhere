@@ -1395,13 +1395,41 @@ func _open_paper(current:Dictionary)->void:
     if journey.token()=="anonymous:0":
         host._map()
         return
-    if journey.token()=="somewhere:0":
-        if not is_instance_valid(host.modal) and not host.busy:
-            host.open_workbench("ending_compose")
-        return
+    var prints:Array[Texture2D]=[]
+    var last:bool=journey.token()=="somewhere:0"
+    var previous:bool=host.busy
+    if last:
+        if has_meta("opening_last_sheet"):return
+        set_meta("opening_last_sheet",true)
+        host.busy=true
+        prints=await Paper.prepare_last_sheet(get_tree(),journey.state)
+        remove_meta("opening_last_sheet")
+        if not is_inside_tree():return
+        host.busy=previous
+        if host._window_close_deferred and not previous:
+            host._close_window_after_save.call_deferred()
+            return
+        if journey.token()!="somewhere:0":return
     var paper:=Paper.new();host.modal=paper
+    # Mount the sheet, type controls and photograph on separate frames.
+    # Expose them together, with the caret live on the first visible frame.
+    if last:
+        host.busy=true
+        paper.set_meta("mounting_letter",true)
+        paper.process_mode=Node.PROCESS_MODE_DISABLED
+        paper.modulate.a=0.0
     UI.place(paper,host,Rect2(0,0,1600,900))
     await paper.configure(self,current)
+    if last:
+        if not is_inside_tree():return
+        host.busy=previous
+        if is_instance_valid(paper) and host.modal==paper:
+            paper.remove_meta("mounting_letter")
+            paper.process_mode=Node.PROCESS_MODE_INHERIT
+            paper.modulate.a=1.0
+            paper.editor.grab_focus()
+        if host._window_close_deferred and not previous:host._close_window_after_save.call_deferred()
+    prints.clear()
     if journey.token() in ["grandmother:3","last_letter:1"]:
         host.sound.play_emotional(paper)
 
@@ -2672,8 +2700,8 @@ func _short_task(full:String)->String:
     if token=="music_home:0":return host._tr("去观景台","Visit the lookout")
     if _awaiting_pickup() and not at("post_office"):return host._tr("回邮局取信","Collect mail at the post office")
     if token=="somewhere:0":
-        if at("post_office") and host.post_office_room_index==1:return host._tr("窗下的书信工作台","Writing desk by the window")
-        return host._tr("邮局右间 · 书信工作台","Post office · Writing desk")
+        if at("post_office") and host.post_office_room_index==1:return host._tr("窗下的分信格","Tray by the window")
+        return host._tr("邮局右间 · 分信格","Post office · Right room")
     if token=="food_application:2" and _needs_food_stash():
         return host._tr("地上的红色薯条盒","Red fry carton on the ground") if at("chess_stall") else host._tr("跟 Siri 去棋摊","Follow Siri to the chess stall")
     if token=="music_found:0":
