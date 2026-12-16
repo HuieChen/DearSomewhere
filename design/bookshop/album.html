@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>书店的一天 · Dear Somewhere</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#23443b;--rust:#993e26;--line:#d7cbb7;--paper:#faf6eb}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.6 "Microsoft YaHei",system-ui,sans-serif}
+button,a,input{font:inherit;color:inherit}
+button,a{cursor:pointer}
+button{padding:0;border:none;background:none}
+a{text-underline-offset:4px}
+button:hover,a:hover{color:var(--rust)}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid #be7031;outline-offset:3px}
+[hidden]{display:none!important}
+main{display:grid;grid-template-columns:244px minmax(0,1fr);gap:clamp(24px,3vw,55px);max-width:1890px;margin:0 auto;padding:clamp(16px,2.5vw,46px)}
+aside{position:sticky;top:24px;align-self:start}
+em,.num,small{font:normal 14px Georgia,serif;letter-spacing:.06em;color:var(--rust)}
+em{letter-spacing:.14em;font-size:13px}
+h1,h2,h3{font-family:STSong,"Songti SC",SimSun,serif}
+h1{font-size:34px;letter-spacing:.07em;line-height:1.3;margin:9px 0 24px}
+h2{font-size:clamp(21px,2vw,31px);line-height:1.3;margin:0}
+nav{border-block:1px solid var(--line);padding:10px 0;margin-bottom:16px}
+nav button{position:relative;display:flex;gap:9px;width:100%;align-items:center;text-align:left;font-size:15px;padding:11px 4px}
+nav small{color:#857562;font-size:13px;margin-left:auto}
+nav [aria-current=true]{color:var(--rust);font-weight:700}
+nav [aria-current=true]:before{content:"";background:var(--rust);width:3px;height:17px;position:absolute;left:-7px}
+.pill{font-size:14px;padding:7px 12px;border:1px solid var(--line);border-radius:3px}
+.pill.primary{color:var(--paper);background:var(--ink);border-color:var(--ink)}
+.pill.primary:hover{background:var(--rust)}
+.subtle{color:#726958;font-size:13px;margin-top:16px}
+#viewer{margin:0 auto;max-width:100%;width:min(100%,max(740px,calc((100vh - 225px)*16/9)))}
+header,footer{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{min-height:46px;padding-bottom:12px}
+header .num{margin-left:auto;white-space:nowrap}
+#stage{position:relative;box-shadow:0 7px 20px #422c181e;background:#efe5d1;aspect-ratio:16/9}
+img{display:block;width:100%;aspect-ratio:16/9}
+#pins{pointer-events:none;position:absolute;inset:0}
+#pins span{position:absolute;display:grid;place-items:center;background:#fff5d8;color:#6c271b;box-shadow:0 1px 5px #18070588;border:2px solid var(--rust);border-radius:50%;transform:translate(-50%,-50%);font:bold clamp(9px,1vw,15px) Georgia;width:clamp(15px,2vw,26px);aspect-ratio:1}
+#legend{font-size:14px;color:var(--rust);padding-top:12px;word-spacing:.8em}
+#caption{margin:15px 0;color:#493e2f}
+#original{cursor:zoom-in}
+footer{border-top:1px solid var(--line);padding-top:13px;font-size:14px}
+footer a{margin-left:auto}
+button:disabled{opacity:.4;cursor:default}
+#tiles h3{font-size:22px;margin:30px 0 10px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,252px),1fr));gap:18px}
+.grid button{text-align:left;line-height:1.6}
+.grid img{margin-bottom:7px}
+input{width:min(100%,350px);background:transparent;border:none;border-bottom:1px solid var(--rust);padding:7px 0}
+details{margin:32px auto 0;font-size:14px;color:#6a5b47;border-top:1px solid var(--line);padding:15px 0;max-width:1100px}
+summary{cursor:pointer;color:var(--ink)}
+details a{display:inline-block;color:var(--rust);margin:4px 12px 4px 0}
+@media(max-width:900px){
+main{display:block;padding:16px}
+aside{position:static;margin-bottom:17px}
+nav{display:flex;overflow-x:auto;gap:18px;white-space:nowrap;margin-bottom:10px;padding:0}
+nav button{width:auto}
+nav small,aside .subtle{display:none}
+h1{font-size:26px;margin:0 0 10px}
+footer{gap:8px}
+.pill{padding:6px 9px}
+#viewer{width:100%}
+}
+@media(max-width:460px){header{gap:5px}h2{font-size:19px}header .num{font-size:12px}}
+</style>
+<main>
+<aside>
+<em>DEAR SOMEWHERE</em>
+<h1>书店的一天</h1>
+<nav id="chapter" aria-label="按章节浏览"></nav>
+<button id="all" class="pill primary">全部缩略图</button>
+<button id="start" class="pill">从头看</button>
+<div class="subtle">用 ← → 翻页，点画面看原图。<br>图片来自游戏内的实际操作。</div>
+</aside>
+<article>
+<section id="viewer">
+<header><h2 id="title"></h2><span id="count" class="num"></span></header>
+<div id="stage">
+<a id="original" target="_blank" rel="noopener"><img id="screen" alt=""></a>
+<div id="pins"></div></div>
+<div id="legend"></div>
+<p id="caption" aria-live="polite"></p>
+<footer>
+<button id="prev" class="pill">← 上一张</button>
+<button id="next" class="pill primary">下一张 →</button>
+<button id="toggle" class="pill">隐藏标记</button>
+<a id="raw" target="_blank" rel="noopener">查看原图 ↗</a>
+</footer>
+</section>
+<section id="tiles" hidden>
+<header><h2>全部操作</h2><span class="num" id="total"></span></header>
+<input id="search" type="search" aria-label="搜索操作" placeholder="找一找，比如借书、拆开、装订">
+<div id="results"></div>
+</section>
+<details><summary>关于荐书笺和这次拍摄</summary>
+<p>六个纸包里装的是小镇的原创短篇。没查到直接评论这些短篇的文章。店员的推荐根据原稿另写，同题材的书评仅供参考。按纸包顺序列在下面，打开外部链接需要联网。</p>
+<a href="https://culture.caixin.com/2016-05-23/100946414.html" target="_blank" rel="noopener">01 财新《读书装腔指南》</a>
+<a href="https://book.douban.com/review/8379817/" target="_blank" rel="noopener">02 《看不见的森林》书评</a>
+<a href="https://m.thepaper.cn/newsDetail_forward_29944017" target="_blank" rel="noopener">03 人民文学出版社谈《棋王》</a>
+<a href="https://book.douban.com/subject/1024846/" target="_blank" rel="noopener">04 《所罗门王的指环》读者短评</a>
+<a href="https://book.douban.com/review/9751033/" target="_blank" rel="noopener">05 《见字如面》书评</a>
+<a href="https://book.douban.com/review/17571041/" target="_blank" rel="noopener">06 《日日是好日》书评</a>
+<p>在独立测试存档里，从进店开始拍摄。借书人、读者留言、随笔和信件由测试脚本示范填写，内容留在本机。最后几张用预设通关状态检查再次进店。所有原图均为 1600 × 900 像素，位置标记可以关闭。</p>
+</details>
+</article>
+</main>
+<script>
+const pages=__ALBUM_JSON__;
+const el=id=>document.getElementById(id);
+const chapters=[...new Set(pages.map(p=>p.chapter))];
+const format=n=>String(n).padStart(2,'0');
+const src=p=>'images/'+p.id+'.png';
+let active=pages.findIndex(p=>p.id==='blind'), marks=true;
+function button(parent,label,fn){
+ const btn=document.createElement('button');
+ btn.textContent=label;
+ btn.onclick=fn;
+ parent.append(btn);
+ return btn;
+}
+chapters.forEach((name,i)=>{
+ const group=pages.filter(p=>p.chapter===name);
+ const btn=button(el('chapter'),name,()=>show(pages.indexOf(group[0])));
+ const number=document.createElement('span');
+ number.className='num';
+ number.textContent=format(i+1);
+ btn.prepend(number);
+ const size=document.createElement('small');
+ size.textContent=group.length;
+ btn.append(size);
+});
+function pins(){
+ const points=pages[active].points;
+ el('pins').replaceChildren();
+ el('toggle').hidden=!points.length;
+ el('toggle').textContent=marks?'隐藏标记':'显示标记';
+ el('legend').hidden=!marks||!points.length;
+ if(!marks)return;
+ el('legend').textContent=points.map((p,i)=>(i+1)+'·'+p[2]).join(' ');
+ points.forEach(([x,y],i)=>{
+  const pin=document.createElement('span');
+  pin.textContent=i+1;
+  pin.style.left=x/16+'%';
+  pin.style.top=y/9+'%';
+  el('pins').append(pin);
+ });
+}
+function show(i){
+ active=Math.min(pages.length-1,Math.max(0,i));
+ const p=pages[active];
+ el('viewer').hidden=false;
+ el('tiles').hidden=true;
+ el('all').textContent='全部缩略图';
+ el('title').textContent=el('screen').alt=p.title;
+ el('caption').textContent=p.caption;
+ el('count').textContent=String(active+1).padStart(3,'0')+' / '+pages.length;
+ el('original').href=el('raw').href=el('screen').src=src(p);
+ el('prev').disabled=!active;
+ el('next').disabled=active===pages.length-1;
+ Array.from(el('chapter').children).forEach((btn,j)=>btn.setAttribute('aria-current',String(chapters[j]===p.chapter)));
+ const tab=el('chapter').querySelector('[aria-current=true]');
+ if(tab&&el('chapter').scrollWidth>el('chapter').clientWidth){
+  el('chapter').scrollLeft=tab.offsetLeft-el('chapter').offsetLeft-8;
+ }
+ pins();
+ window.scrollTo(0,0);
+}
+function tiles(){
+ const q=el('search').value.trim().toLowerCase();
+ const results=el('results');
+ results.replaceChildren();
+ let total=0;
+ for(const name of chapters){
+  const matches=pages.filter(p=>p.chapter===name&&[p.chapter,p.title,p.caption].join(' ').toLowerCase().includes(q));
+  if(!matches.length)continue;
+  total+=matches.length;
+  const h=document.createElement('h3');
+  h.textContent=name;
+  const grid=document.createElement('div');
+  grid.className='grid';
+  results.append(h,grid);
+  matches.forEach(p=>{
+   const i=pages.indexOf(p);
+   const btn=button(grid,format(i+1)+'　'+p.title,()=>show(i));
+   const img=document.createElement('img');
+   img.alt='';
+   img.loading='lazy';
+   img.src=src(p);
+   btn.prepend(img);
+  });
+ }
+ el('total').textContent=total+' / '+pages.length;
+ if(!total)results.textContent='没找到这项操作，换个词试试。';
+}
+el('next').onclick=()=>show(active+1);
+el('prev').onclick=()=>show(active-1);
+el('start').onclick=()=>show(0);
+el('toggle').onclick=()=>{marks=!marks;pins()};
+el('all').onclick=()=>{
+ if(el('viewer').hidden)return show(active);
+ el('viewer').hidden=true;
+ el('tiles').hidden=false;
+ el('all').textContent='返回大图';
+ el('search').value='';
+ tiles();
+ window.scrollTo(0,0);
+};
+el('search').oninput=tiles;
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&el('viewer').hidden){show(active);return}
+ if(el('viewer').hidden||e.altKey||e.ctrlKey||e.metaKey)return;
+ const targets={ArrowRight:active+1,ArrowLeft:active-1,Home:0,End:pages.length-1};
+ if(Object.hasOwn(targets,e.key)){e.preventDefault();show(targets[e.key])}
+});
+const direct=pages.findIndex(p=>p.id===location.hash.slice(1));
+show(direct>=0?direct:active);
+</script>
+</html>
