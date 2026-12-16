@@ -40,7 +40,7 @@ func run()->void:
 	root.size=Vector2i(1280,720)
 	desk.en=false
 	for id:String in Desk.BOOKS:
-		if not Desk.Library.readable(id):continue
+		if not id.begins_with("S") or not Desk.Library.readable(id):continue
 		for pt in [21,24,27]:
 			desk.lib.data.settings={"pt":pt,"spacing":8}
 			var pages:=desk.paginate_book(id,pt,8)

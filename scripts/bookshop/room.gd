@@ -10,7 +10,7 @@ const ZONES=[
 	["Left","左侧书架","Left shelves",Rect2(0,332,181,118),"left"],
 	["Rear","后方书架","Back shelves",Rect2(963,190,242,335),"rear"],
 	["Right","右侧书架","Right shelves",Rect2(1450,189,150,526),"right"],
-	["Display","本店推荐","Bookshop picks",Rect2(760,247,186,194),"display"],
+	["Display",Desk.Catalogue.WORDS["rec.npc"][0],Desk.Catalogue.WORDS["rec.npc"][1],Rect2(760,247,186,194),"display"],
 	["Counter","柜台","Counter",Rect2(64,563,280,112),"counter"],
 	["High","高层书架","Upper shelves",Rect2(1216,327,115,400),"high"]
 ]
@@ -26,6 +26,7 @@ static func install(game:Control,standalone:=false)->void:
 		hit.accessibility_name=label
 		hit.add_theme_stylebox_override("focus",UI.ink_focus(Color("fff3c239")))
 		hit.set_meta("feedback_light",Rect2(Vector2(8,8),hit.size-Vector2(16,16)))
+	preload("res://scripts/bookshop/guide.gd").tent(game,open.bind(game,"guide","ShopGuide"))
 	if standalone:
 		UI.paper_action(game.stage,game._tr("◀  回主菜单","◀  Main menu"),Rect2(40,812,229,60),game._title).name="ReturnFromBookshop"
 

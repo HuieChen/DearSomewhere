@@ -1217,6 +1217,15 @@ func intercept_actor(id:String, from_dialogue_cue:=false)->bool:
             return true
     if id=="TarotGuest" and offer_tarot_return():
         return true
+    # Only the first idle conversation in the shop. Deliveries and story visits take precedence.
+    if id=="bookseller" and from_dialogue_cue and host.view=="bookstore":
+        var shelf:=preload("res://scripts/bookshop/profile.gd").new()
+        if not shelf.data.seen.has("maya_guide"):
+            shelf.store("seen","maya_guide",true)
+            _talk({"speaker":"Maya","ambient":true,"casual":true,"turns":[
+                {"speaker":"Maya","zh":"小说在左边，推理的得往右找。中间那几本是街坊们包的，连我也不知道书名。柜台上有份导览，你慢慢逛。","en":"Fiction on the left, mysteries on the right. The neighbours wrapped those in the middle. Even I don’t know the titles. There’s a guide on the counter. Take your time."}
+            ]},Callable(),true)
+            return true
     if active():
         var turns := _resident_after_work(id)
         if not turns.is_empty():

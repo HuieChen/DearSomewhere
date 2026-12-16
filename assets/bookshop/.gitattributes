@@ -1,0 +1,3 @@
+library/*.txt text eol=lf -whitespace
+library/*.idx binary
+plates/*.jpg.bin binary

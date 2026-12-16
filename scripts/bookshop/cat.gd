@@ -71,18 +71,21 @@ func _has_point(p:Vector2)->bool:return region(p)!=""
 
 func _gui_input(e:InputEvent)->void:
 	if e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_LEFT:
+		if e.canceled:
+			stop()
+			return
 		down=e.pressed
-		if down:touch(region(e.position))
-		elif last=="head" and player.get_playback_position()>.65:stop()
+		if down:touch(region(e.position),true)
+		elif pending.is_empty() and last=="head" and player.get_playback_position()>.65:stop()
 		accept_event()
 	elif e is InputEventMouseMotion and down:
 		var part:=region(e.position)
 		if part=="":stop()
 		elif part!=last:touch(part)
 
-func touch(part:String)->void:
+func touch(part:String,pressed:=false)->void:
 	var now:=Time.get_ticks_msec()
-	if part=="" or now<switched or now<cooldown.get(part,0) or level<=0:return
+	if part=="" or part==pending or (not pressed and now<switched) or now<cooldown.get(part,0) or level<=0:return
 	if part==last and player.playing:return
 	if transition and transition.is_valid():transition.kill()
 	pending=part
@@ -110,5 +113,5 @@ func stop()->void:
 	transition.tween_callback(player.stop)
 
 func _notification(what:int)->void:
-	if what==NOTIFICATION_APPLICATION_FOCUS_OUT:stop()
+	if what==NOTIFICATION_APPLICATION_FOCUS_OUT or what==NOTIFICATION_WM_WINDOW_FOCUS_OUT:stop()
 

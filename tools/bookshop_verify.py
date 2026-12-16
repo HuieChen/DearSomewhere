@@ -1,0 +1,102 @@
+"""Verify local reader sources. Optional --write refreshes the human-readable register."""
+import hashlib
+import json
+import sys
+import struct
+from collections import Counter
+from pathlib import Path
+
+root = Path(__file__).resolve().parents[1]
+art = root / "assets/bookshop"
+review = root / "design/bookshop"
+library = art / "library"
+plates = art / "plates"
+read = lambda path: json.loads(path.read_text("utf8"))
+sha = lambda path: hashlib.sha256(path.read_bytes()).hexdigest()
+records = read(review / "rights_manifest.json")
+credits = read(plates / "credits.json")
+editions = read(library / "editions.json")
+assert len({v["sha256"] for v in credits.values()}) == len(records) == 182
+assert {r["book_id"] for r in records} == set(credits)
+assert set(editions) == {p.stem for p in library.glob("*.txt")} == {p.stem for p in library.glob("*.idx")}
+output = [
+    "# 书店藏书和封面图录", "",
+    "图录中的链接供开发和查验使用。游戏从本地读取正文，阅读时无需联网。年份按所选文本的出版年代设置，部分采用作品初版年。它也用来决定纸色和页边磨损。", "",
+    "所有封面图片来自[克利夫兰艺术博物馆开放馆藏](https://www.clevelandart.org/open-access)。每件作品的馆藏记录均标注为 CC0。封面题字、装帧、取景和书脊由游戏排版。完整的作者、年代、原始图片来源和校验值见[图像清单](../../assets/bookshop/plates/credits.json)。", "",
+    "表中“已售罄”表示本次未收录，包含未获授权、尚未核实特定译本或缺少必要图解的书。文本记录见[版次表](rights_manifest.json)。本次没有导入未经核实的现代译本或出版社封面。", "",
+    "|编号|书名|收录情况|文本年代|译者或版本|封面图像|", "|---|---|---|---|---|---|"
+]
+def verify_layouts(path, expected_sha, characters):
+    # The Godot 4 store_var payload is a dictionary of six PackedInt32Arrays.
+    binary = path.read_bytes()
+    header = (expected_sha + "\n").encode("ascii")
+    assert binary.startswith(header)
+    pos = len(header)
+    size, kind, count = struct.unpack_from("<III", binary, pos)
+    pos += 12
+    assert size == len(binary) - len(header) - 4 and kind == 27 and count == 6
+    settings = set()
+    pages = 0
+    for _ in range(count):
+        key_type, key, value_type, n = struct.unpack_from("<IIII", binary, pos)
+        pos += 16
+        assert key_type == 2 and value_type == 30 and n > 0
+        settings.add(key)
+        offsets = struct.unpack_from(f"<{n}I", binary, pos)
+        pos += n * 4
+        assert offsets[0] == 0 and offsets[-1] < characters
+        assert all(a < b for a, b in zip(offsets, offsets[1:]))
+        pages += n
+    assert pos == len(binary) and settings == {214, 218, 244, 248, 274, 278}
+    return pages
+
+
+total_pages = 0
+totals = Counter()
+nchars = 0
+nsections = 0
+for record in records:
+    key = record["book_id"]
+    picture = credits[key]
+    source = art / "rodin_1979_138.jpg" if key == "S06" else plates / (key + ".jpg.bin")
+    assert picture["license"] == record["image_license"] == "CC0"
+    assert picture["object"] == record["image_source"]
+    assert source.read_bytes()[:2] == b"\xff\xd8" and sha(source) == picture["sha256"], key
+    year = "—"
+    note = record["translator"] or "—"
+    if key in editions:
+        meta = editions[key]
+        path = library / (key + ".txt")
+        assert record["status"] == "HISTORICAL_TEXT" and sha(path) == record["sha256"] == meta["sha256"], key
+        total_pages += verify_layouts(library / (key + ".idx"), meta["sha256"], meta["length"])
+        text = path.read_text("utf8")
+        assert len(text) == meta["length"] and "http://" not in text and "https://" not in text
+        previous = -1
+        for title, position in meta["sections"]:
+            assert text.startswith(title, position) and position > previous, key
+            previous = position
+        nchars += len(text)
+        nsections += bool(meta["sections"])
+        lang = {"zh":"中文","en":"英文","de":"德文","it":"意大利文"}[meta["lang"]]
+        totals[lang] += 1
+        status = "[" + lang + "](" + record["text_source"] + ")"
+        year = meta["year"] or "—"
+        note = {"008":"传世四卷本","074":"文字本","077":"文字本","083":"文字本","093":"六十四则","053":"文字本，含七章与附注"}.get(key, note)
+    elif key.startswith("S"):
+        assert record["status"] == "PROJECT_ORIGINAL_DRAFT"
+        totals["original"] += 1
+        status = "小镇印本 · 中文"
+        note = record["author"]
+    else:
+        assert record["status"] in ("PENDING_EDITION", "ORDER_ONLY") and not record["text_source"]
+        totals["sold"] += 1
+        status = "已售罄"
+    name = picture["artwork"].replace("|", "｜").replace("\r", " ").replace("\n", " ")
+    output.append(f'|{key}|{record["title"]}|{status}|{year}|{note}|[{name}]({picture["object"]})|')
+doc = review / "CATALOGUE.md"
+table = "\n".join(output) + "\n"
+if "--write" in sys.argv:
+    doc.write_bytes(table.encode("utf8"))
+assert doc.read_text("utf8") == table
+print("LEAVES", total_pages, "CREDITS", len(credits), "TEXTS", len(editions), "CHARACTERS", nchars, "CONTENTS", nsections,
+      json.dumps(totals, ensure_ascii=True))
