@@ -37,6 +37,10 @@ func enter_book(day: int, place: String, minute: int, again: bool) -> Control:
 	turner_pointer(view, at, "up")
 	await create_timer(.24).timeout
 	if not verify(game.modal.visible and game._modal_kind == "cookbook" and flow.phase == "ready", "release opens notebook without starting order"): return null
+	var binding := game.modal_body.find_child("RecipeBinding", true, false) as TextureRect
+	if not verify(is_instance_valid(binding) and binding.is_visible_in_tree() and binding.texture != null, "book has a visible binding on open and reentry"): return null
+	var finish := binding.material as ShaderMaterial
+	if not verify(finish != null and finish.shader != null and finish.get_shader_parameter("fibre") != null, "paper finish loads with the binding"): return null
 	return view
 
 func activate(view: Control, id: String) -> bool:

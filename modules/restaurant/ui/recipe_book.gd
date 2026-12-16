@@ -143,12 +143,15 @@ func tr2(zh: String, en: String) -> String:
 	return en if game.context.get("locale", "zh") == "en" else zh
 
 func _ready() -> void:
+	# The truck is parsed on a worker even if nobody opens the book.
+	# Load its cover and paper finish on the scene thread, on first use.
 	var binding := TextureRect.new()
-	binding.texture = preload("res://assets/bookshop/binding.png")
+	binding.name = "RecipeBinding"
+	binding.texture = load("res://assets/bookshop/binding.png")
 	binding.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	binding.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var finish := ShaderMaterial.new()
-	finish.shader = preload("res://scripts/bookshop/stationery.gdshader")
+	finish.shader = load("res://scripts/bookshop/stationery.gdshader")
 	finish.set_shader_parameter("fibre", preload("res://scripts/ui/paper_fibre.gd").MASK)
 	binding.material = finish
 	UI.place(binding, self, Rect2(149, 25, 1302, 854))
