@@ -258,7 +258,7 @@ func _counter_exchange(day:int)->Array:
         3:
             return [{"speaker":"Mossner","zh":"桌上有两封。一封写着旧地址，我给你贴了张条。另一封转了好几手，哪封顺手就先拿哪封。对了，楼上那封「给将来的我」，你外婆说过，你能拆。","en":"Two letters today. I stuck a note on the one with the old address. The other’s been forwarded a few times. Either one first. Oh, and that ‘For my future self’ letter upstairs? Your grandma said you could open it."}]
         4:
-            return [{"speaker":"Mossner","zh":"你瞧，这戳都快看不清了。碰见写信的人，问一句，还寄不寄？台角写着「音乐交流」的那封，送社区中心就好。","en":"You can barely read that postmark. If you run into whoever wrote it, ask if they still want it sent. The one marked ‘Music Exchange’ goes to the community centre."}]
+            return [{"speaker":"Mossner","zh":"你瞧，邮戳都快磨没了。见着寄信人，替我问问还寄不寄。台角写着「音乐交流」的那封，送社区中心就好。","en":"Look, the postmark’s nearly worn off. If you see the sender, ask if they still want it sent. The one marked ‘Music Exchange’ goes to the community centre."}]
         5:
             return [{"speaker":"Mossner","zh":"待认领那格还剩张贺卡。","en":"There’s still a card in the unclaimed tray."}]
     return []
@@ -1036,6 +1036,7 @@ func _sync_chess_siri()->void:
     var world:Control=host._street_road.world
     var floor_siri:=world.get_node_or_null("RaccoonAtChess") as TextureRect
     if floor_siri==null:return
+    if host.modal is Dialogue and host.modal.siri_holder==floor_siri:return
     var visitor=world.get_node_or_null("ChessVisitor")
     var held:bool=visitor!=null and visitor.guest=="resident" and is_instance_valid(visitor.figure)
     floor_siri.visible=not held
@@ -2007,13 +2008,16 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
     dialogue.speaker_portraits=portraits.duplicate()
     for speaker:String in portraits:
         dialogue.speaker_portraits[EN_SPEAKERS.get(speaker,speaker)]=portraits[speaker]
-    if journey.token()==FoodStash.TOKEN:
+    var birthday:bool=journey.token()=="music_home:2" and current.speaker=="小浣熊"
+    if journey.token()==FoodStash.TOKEN or birthday:
         dialogue.speaker_portraits["小浣熊"]="chess_raccoon"
         dialogue.speaker_portraits["Raccoon"]="chess_raccoon"
         if host.view=="world":
             var visitor=host._street_road.world.get_node_or_null("ChessVisitor")
             if visitor!=null and visitor.guest=="resident":
                 dialogue.siri_holder=visitor.figure
+            elif birthday:
+                dialogue.siri_holder=host._street_road.world.get_node_or_null("RaccoonAtChess")
     var first:Dictionary=pages[dialogue.locale][0]
     var portrait:String=str(portraits.get(current.speaker,SuppliedCast.portrait_key(str(current.speaker))))
     if current.speaker=="小浣熊":portrait=""
@@ -2056,7 +2060,7 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
     dialogue.cue.connect(func(kind:String):
         if kind=="flip" and dialogue.get_meta("emotion","") in ["thoughtful","reserved","hesitant","disappointed"]:return
         host.sound.play(kind))
-    if journey.token()=="music_home:2" and current.speaker=="小浣熊":
+    if birthday:
         var card_sound:=AudioStreamPlayer.new()
         card_sound.stream=MUSIC_CARD_TRACK
         card_sound.bus=music.bus
