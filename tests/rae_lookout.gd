@@ -13,6 +13,13 @@ func run() -> void:
     var manuscript := {}
     for row: Dictionary in preload("res://scripts/rebuild/supplied_dialogue.gd").catalog().records:
         if row.chapter == 24: manuscript[row.id] = row
+    # The manuscript stays verbatim. Only the performed reading was revised.
+    var ids := manuscript.keys()
+    ids.sort()
+    var transcript := PackedStringArray()
+    for id: String in ids:
+        transcript.append(id+"|"+manuscript[id].speaker+"|"+manuscript[id].text)
+    verify("\n".join(transcript).sha256_text()=="355dd6de51e5ba46782ace4026d8156e0e0965286e79bf5d6121acd97b4705ff", "all 34 original lines, names and source IDs stay intact")
     var rae: Dictionary = host.campaign.journey.event("rae")
     var seen := {}
     var scenes: Array = rae.revisits.duplicate()
@@ -21,14 +28,18 @@ func run() -> void:
         for turn: Dictionary in scene:
             if not turn.has("source_id"): continue
             var original: Dictionary = manuscript[turn.source_id]
-            verify(turn.zh == original.text and turn.speaker == original.speaker, "authored words and speaker " + str(turn.source_id))
+            verify(turn.speaker == original.speaker and not turn.zh.strip_edges().is_empty(), "spoken line belongs to its original speaker " + str(turn.source_id))
+            if turn.source_id == "c24_0048":
+                verify(turn.zh == original.text, "Anne's opening stays verbatim")
+            else:
+                verify(turn.zh != original.text, "edited performance stays separate from the manuscript " + str(turn.source_id))
             verify(not turn.en.is_empty() and not seen.has(turn.source_id), "one bilingual reading of " + str(turn.source_id))
             seen[turn.source_id] = true
     verify(manuscript.size() == 34, "the supplied manuscript is intact")
     var expected := [48,49,51,52,55,58,59,61,62,63,64,65,69,71,76]
     for n in expected:
         verify(seen.has("c24_%04d" % n), "retained chapter turn %s" % n)
-    verify(seen.size() == expected.size(), "only selected original lines play in the campaign")
+    verify(seen.size() == expected.size(), "only selected source turns play in the campaign")
     for scene: Array in scenes:
         for turn: Dictionary in scene:
             verify("鼓" not in turn.zh and "drum" not in turn.en.to_lower(), "no drum references on repeat visits")
@@ -62,6 +73,8 @@ func visit(language: String) -> void:
             host._supplied_conversation("lookout",true)
             await settle()
         var conversation: Control = host.modal
+        await settle(.34)
+        await shot("rae-"+language+"-"+str(i+1))
         if i == 1:
             var blocker := slot.get_base_dir() + "/not-a-directory"
             var file := FileAccess.open(blocker, FileAccess.WRITE)
