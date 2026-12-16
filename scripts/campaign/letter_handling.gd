@@ -224,6 +224,14 @@ func configure(event_id: String, index: int, words: String, tr_text: Callable, s
             _return_piece(false))
     _describe_handles()
 
+func use_counter_lens(rest:Rect2)->void:
+    var local:=get_global_transform().affine_inverse()*rest
+    base_position=local.position
+    from_piece.position=base_position
+    from_piece.size=local.size
+    moving_art.size=local.size
+    receipt_lens.size=local.size
+
 func _focus_art(button:Button, art:CanvasItem)->void:
     button.set_meta("owns_interaction_feedback",true)
     button.add_theme_stylebox_override("focus",StyleBoxEmpty.new())
@@ -362,6 +370,8 @@ func _describe_handles() -> void:
         instruction = localized.call("把标签贴到箱侧","Stick the tag on the side") if writer=="dog_gift" else localized.call("把邮票贴在预留的位置", "Set the stamp within the corner marks")
     elif held:
         instruction = caption
+    elif is_instance_valid(receipt_lens):
+        instruction=localized.call("用放大镜看爪印","Look at the paw print through the glass")
     else:
         instruction = localized.call("先拿起左边的物件", "Pick up the item on the left")
     from_piece.accessibility_name = caption if instruction==caption else caption + " · " + instruction
@@ -472,7 +482,7 @@ func _place() -> void:
             # Pin the unused margin, never the children's words or signature.
             target = pin_paper.position + pin_paper.size*Vector2(pin_ratio,.058)-from_piece.size*.5+Vector2(0,5)
         elif is_instance_valid(receipt_lens):
-            target += LENS_SIZE*(Vector2(.5,.5)-ReceiptLens.CENTER)
+            target += receipt_lens.size*(Vector2(.5,.5)-ReceiptLens.CENTER)
         motion.tween_property(from_piece,"position",target,.16)
         motion.tween_property(moving_art,"rotation",0.0,.16)
         if postage:
@@ -574,7 +584,7 @@ func _drop_fits(point:Vector2)->bool:
     if postage or pin_paper.has_area() or is_instance_valid(receipt_lens):
         var contact:=base_position+(point-down_at)+moving_art.get_transform()*(from_piece.size*.5)
         if is_instance_valid(receipt_lens):
-            contact+=moving_art.get_transform().basis_xform(LENS_SIZE*(ReceiptLens.CENTER-Vector2(.5,.5)))
+            contact+=moving_art.get_transform().basis_xform(receipt_lens.size*(ReceiptLens.CENTER-Vector2(.5,.5)))
         if not landing.has_point(point) and not landing.has_point(contact):return false
         if pin_paper.has_area():_pin_at(contact.x)
         return true
