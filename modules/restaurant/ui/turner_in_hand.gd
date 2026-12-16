@@ -3,7 +3,7 @@ extends RefCounted
 ## towards the cook and positive Z towards the eye. Units match the backdrop.
 # Match the original utensil drawing on the towel and in the cook's hand.
 # Frame the entire projection, including the blade's swept contact area.
-const SCALE := .92
+const SCALE := .81
 const LENGTH := 1.90
 const WIDTH := 2.55
 const FLAT_SIZE := Vector2(LENGTH,WIDTH)*SCALE
