@@ -77,12 +77,12 @@ func _ready() -> void:
 	# The base, parked lid and near prongs all sit behind the skillet.
 	_stand.z_index = 0
 	world.add_child(_stand)
-	_stand.draw.connect(_draw_stand)
+	_stand.draw.connect(_draw_stand.bind(_stand))
 	_stand_lip = Node2D.new()
 	_stand_lip.position = _stand.position
 	_stand_lip.z_index = 2
 	world.add_child(_stand_lip)
-	_stand_lip.draw.connect(_draw_stand_lip)
+	_stand_lip.draw.connect(_draw_stand_lip.bind(_stand_lip))
 	_atmosphere = Node2D.new()
 	_atmosphere.z_index = 32
 	world.add_child(_atmosphere)
@@ -401,14 +401,23 @@ func _exit_tree() -> void:
 	for node in [rigid,_stand,_stand_lip,_atmosphere,_shadow]:
 		if is_instance_valid(node): node.queue_free()
 
-func _draw_stand() -> void:
-	_stand.draw_style_box(_stand_style(), Rect2(-59, -8, 118, 15))
-	_stand.draw_polyline(PackedVector2Array([Vector2(36,-4), Vector2(22,-31), Vector2(12,-35)]), Color("5f5b55"), 5.0, true)
+func paint_parked(target: Node2D) -> void:
+	target.draw_set_transform(_stand.position)
+	_draw_stand(target)
+	target.draw_set_transform(HOME, REST_ANGLE, REST_SCALE)
+	paint(target)
+	target.draw_set_transform(_stand_lip.position)
+	_draw_stand_lip(target)
+	target.draw_set_transform(Vector2.ZERO)
 
-func _draw_stand_lip() -> void:
+func _draw_stand(target: Node2D) -> void:
+	target.draw_style_box(_stand_style(), Rect2(-59, -8, 118, 15))
+	target.draw_polyline(PackedVector2Array([Vector2(36,-4), Vector2(22,-31), Vector2(12,-35)]), Color("5f5b55"), 5.0, true)
+
+func _draw_stand_lip(target: Node2D) -> void:
 	var lip := PackedVector2Array([Vector2(-51,-20),Vector2(-48,-8),Vector2(-41,-3),Vector2(-16,-3),Vector2(-10,-7),Vector2(-8,-15)])
-	_stand_lip.draw_polyline(lip, Color("57524d"), 5.0, true)
-	_stand_lip.draw_polyline(lip, Color("a09a8d"), 2.0, true)
+	target.draw_polyline(lip, Color("57524d"), 5.0, true)
+	target.draw_polyline(lip, Color("a09a8d"), 2.0, true)
 
 func _stand_style() -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()

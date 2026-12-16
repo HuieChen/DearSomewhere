@@ -54,17 +54,20 @@ func _initialize()->void:
 				quit(4)
 				return
 		archive.close()
-	var timeout := 81.0 if OS.get_environment("SHOP_QA_DAYS").length()==1 else 151.0
+	var days := OS.get_environment("SHOP_QA_DAYS")
+	# An explicit five-day selection changes the visit order, not the workload.
+	var full_week := days.is_empty() or ["1","2","3","4","5"].all(func(d): return days.contains(d))
+	var timeout := 81.0 if days.length()==1 else 151.0
 	# The optional slow simmer deliberately holds the board and burner for
 	# just over forty seconds. It does not change the normal service gestures.
 	if OS.get_environment("SHOP_QA_HOLD")=="1": timeout+=41.
 	# Five extra hover, pickup and cancel sequences plus the two captures.
 	# Keep the timeouts for each individual gesture and handoff unchanged.
-	if OS.get_environment("SHOP_QA_TOWEL")=="1" and OS.get_environment("SHOP_QA_DAYS").is_empty():
+	if OS.get_environment("SHOP_QA_TOWEL")=="1" and full_week:
 		timeout += 5.0
 	# In the five-day focus suite each visit additionally suspends the game.
 	# Keep the original per-action deadlines and the single-day limit.
-	if "--qa-away" in OS.get_cmdline_user_args() and OS.get_environment("SHOP_QA_DAYS").is_empty():
+	if "--qa-away" in OS.get_cmdline_user_args() and full_week:
 		timeout += 110.
 	create_timer(timeout).timeout.connect(func():push_error("Shop test timeout at "+tag);quit(8))
 	run.call_deferred()
@@ -108,6 +111,18 @@ func click_at(p:Vector2,inside:Control=null)->void:
 func snap(which:String)->void:
 	await RenderingServer.frame_post_draw
 	var im:=root.get_texture().get_image()
+	if which=="start":
+		# An opaque worktop can hide the still life even with visible nodes.
+		# Compare the paper, steel basin and pan against nearby wood.
+		var scale_to_frame := Vector2(im.get_size())/Vector2(1600,900)
+		var roll := im.get_pixelv(Vector2i(Vector2(76,219)*scale_to_frame))
+		var shelf := im.get_pixelv(Vector2i(Vector2(18,219)*scale_to_frame))
+		var basin := im.get_pixelv(Vector2i(Vector2(390,756)*scale_to_frame))
+		var worktop := im.get_pixelv(Vector2i(Vector2(229,751)*scale_to_frame))
+		var skillet := im.get_pixelv(Vector2i(Vector2(1109,633)*scale_to_frame))
+		verify(roll.b>shelf.b+.2,"white roll visible in the open cupboard")
+		verify(worktop.r-worktop.b>basin.r-basin.b+.08,"steel sink visible beside the board")
+		verify(skillet.r<worktop.r-.28,"dark skillet visible on the stove")
 	if which in ["shelf","fridge"]:
 		# A solid child once covered both storage and the basket while
 		# mouse actions still passed. Inspect the empty cloth and rim.
@@ -396,6 +411,26 @@ func check_away(view:Control, stage:String, piece:RigidBody2D=null)->void:
 	verify(not paused and session.heating==had_heat,"return restores original burner and progress")
 	if paused: paused=false # recover a failed run before the next order
 
+func check_counter_painting(game) -> void:
+	var room = game.truck_room
+	verify(room.table._serving_only and room.table.is_visible_in_tree()
+		and room.table.has_node("ParkedLid") and not room._knife_cover.visible
+		and not room.fridge_entry.is_visible_in_tree() and not room.cupboard_entry.is_visible_in_tree(),
+		"original counter, parked cookware and closed cupboards at the window")
+	var utensils = room.table.get_node_or_null("ParkedUtensils")
+	var cup = room.table.get_node_or_null("CupFront")
+	verify(utensils != null and cup != null and utensils.is_visible_in_tree() and cup.is_visible_in_tree()
+		and cup.get_index() > utensils.get_index() and cup.material == room.canvas.get_node("TruckWindowPainting").material,
+		"cup front hides parked handles in the same light as the room")
+	for id in ["toilet_paper","toothpaste","tennis_ball","sock","eraser","confetti","soap_smooth"]:
+		var item = room.buttons[id]
+		verify(item.moving_art.is_visible_in_tree()==bool(game._stock.get(id,true))
+			and item.mouse_filter==Control.MOUSE_FILTER_IGNORE and item.focus_mode==Control.FOCUS_NONE
+			and item.tooltip_text.is_empty(),"painted stock stays passive: "+id)
+		if item.counter_anchor.is_finite():
+			verify((item.position+item.pivot_offset).is_equal_approx(item.counter_anchor),
+				"resting on original counter: "+id)
+
 func next_meal(view:Control,number:int) -> bool:
 	var game=view.kitchen
 	var flow=game.service
@@ -403,6 +438,7 @@ func next_meal(view:Control,number:int) -> bool:
 	if not await wait_stage(flow,"order"):return false
 	if not await finish_line(view,"order"):return false
 	if not await wait_stage(flow,"ready"):return false
+	check_counter_painting(game)
 	await click(flow.start,view)
 	if not await wait_stage(flow,"basket"):return false
 	var basket=flow.basket
@@ -543,12 +579,13 @@ func visit(day:int,place:String,minute:int)->void:
 	verify(not game.hud.is_visible_in_tree() and not game.truck_room.window_note.is_visible_in_tree(),"quiet counter")
 	verify(not game.layer.get_node("ShiftNote").is_visible_in_tree() and not w.is_visible_in_tree(),
 		"no cooking instructions, timer or loose tools at the serving window")
-	verify(game.truck_room.table._serving_only and not game.truck_room.fridge_entry.is_visible_in_tree(),
-		"only the wood surface and painted cabinet remain")
+	check_counter_painting(game)
 	var actions: Array = flow.front.get_children().filter(func(node): return node is Button and node.is_visible_in_tree() and not node.text.is_empty())
-	verify(actions == [flow.start] and flow.start.position.y>=game.truck_room.Table.GRAIN.position.y,
-		"one visible action sits on the counter below the guest")
-	for point in [Vector2(1498,466),Vector2(489,713),Vector2(1280,727),Vector2(89,410)]:
+	verify(actions == [flow.start] and flow.start.position.y>=game.truck_room.Table.SILL.position.y
+		and flow.start.get_rect().end.y<=706,"single action between the guest and painted knife")
+	for point in [Vector2(1498,466),Vector2(489,713),Vector2(1280,727),Vector2(89,410),
+			Vector2(94,214),Vector2(130,334),Vector2(530,600),Vector2(1110,630),Vector2(815,750),
+			Vector2(168,526),Vector2(219,716)]:
 		await click_at(point,view)
 	verify(not w.controls_enabled and not w.pan.active and not w.pan.faucet_on and game.truck_room.station=="room" and flow.phase=="ready","worktop is inert")
 	await snap("start")
@@ -1065,10 +1102,15 @@ func visit(day:int,place:String,minute:int)->void:
 		await create_timer(.40).timeout
 		anyway=game.modal.find_child("ServeAnyway",true,false)
 		if not verify(not is_instance_valid(anyway) or not anyway.is_visible_in_tree(),"no confirmation after cooking"):return
-	if is_instance_valid(anyway) and anyway.is_visible_in_tree():await click(anyway,view)
+	if is_instance_valid(anyway) and anyway.is_visible_in_tree():
+		await click(anyway,view)
+		await create_timer(.32).timeout
+	# Capture the actual space left for the dish before the feedback fades in.
+	await snap("dish-on-sill")
 	if not await wait_stage(flow,"feedback"):return
 	verify(game.session.served==1 and game.truck_room.window_guest_id==guest,"same guest")
 	verify(w.plate.center.x>800 and w.plate.center.x<900,"dish delivered to the counter")
+	check_counter_painting(game)
 	verify(w.plate.is_visible_in_tree() and not w.pan.pan_back.is_visible_in_tree() and
 		w._foods.get_children().all(func(body): return body.is_queued_for_deletion() or body.visible == bool(body.get_meta("plated",false))),
 		"only the served dish and its plated portions return to the window")
@@ -1082,7 +1124,8 @@ func visit(day:int,place:String,minute:int)->void:
 	if not await wait_stage(flow,"order"):return
 	verify(game.session.current_customer.id!=guest and game.session.dish.is_empty() and game.prep.batches().is_empty(),"fresh next guest")
 	verify(not w.is_visible_in_tree() and not game.layer.get_node("ShiftNote").is_visible_in_tree(),
-		"next guest sees a clean counter again")
+		"next guest sees no leftover dish or order note")
+	check_counter_painting(game)
 	await snap("next")
 	if day==1:
 		if not await next_meal(view,2):return
