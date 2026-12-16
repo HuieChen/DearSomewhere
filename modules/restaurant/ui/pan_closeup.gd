@@ -834,6 +834,27 @@ func _paint_blade_under_food() -> void:
 func _turner_on_pan() -> bool:
 	return (_last.is_finite() and not _lifting) or _finish_time>0.0
 
+# A whole ingredient may cover the blade and part of the neck. Keep
+# those first centimetres under it until the painted handle emerges.
+func _shaft_start(hand:Hand) -> float:
+	var seam := Hand.NECK
+	while seam<Hand.TIP:
+		var center := hand.face(Vector2(seam,0))
+		var left := hand.face(Vector2(seam,-8))
+		var right := hand.face(Vector2(seam,8))
+		var covered := false
+		for part in pieces.values():
+			if not is_instance_valid(part.body) or not part.art.visible or part.body.has_meta("liquid_state") or part.body.get("turning")==true: continue
+			var hull:PackedVector2Array = part.surface
+			if hull.size()<3: continue
+			if (Geometry2D.is_point_in_polygon(center,hull) or Geometry2D.is_point_in_polygon(left,hull)
+					or Geometry2D.is_point_in_polygon(right,hull)):
+				covered = true
+				break
+		if not covered: return seam
+		seam += 12.0
+	return Hand.TIP
+
 func _paint_turner(layer: Node2D, below_food: bool) -> void:
 	if _tool == null: return
 	var f := smoothstep(0,RETURN_SECONDS,_return_time)
@@ -859,4 +880,5 @@ func _paint_turner(layer: Node2D, below_food: bool) -> void:
 		if _lifting: above = maxf(above,smoothstep(0.0,.125,_pick_time)*56.0)
 		if on_pan: above = 48.0*_lift_amount()
 		hand.paint_shadow(layer,_tool,above)
-	hand.paint(layer,_tool,below_food or not on_pan,not below_food)
+	var seam := _shaft_start(hand) if on_pan else Hand.NECK
+	hand.paint(layer,_tool,below_food or not on_pan,not below_food,seam)

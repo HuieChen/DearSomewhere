@@ -115,6 +115,15 @@ func run() -> void:
 	angles.push_pitch = rad_to_deg(lens._wrist_pitch)
 	var press_contact: Vector2 = lens._last
 	var push_pose = lens._working_pose(press_contact)
+	# Place the *projected* neck under this whole ingredient without
+	# moving the food. The top layer must begin beyond its silhouette.
+	var covered_pose = lens._working_pose(at)
+	covered_pose.origin += at-covered_pose.face(Vector2(lens.Hand.NECK,0))
+	var seam:float = lens._shaft_start(covered_pose)
+	check(seam>lens.Hand.NECK and seam<lens.Hand.TIP,"whole food covers the root, not the entire grip")
+	for y:float in [-8,0,8]:
+		check(not Geometry2D.is_point_in_polygon(covered_pose.face(Vector2(seam,y)),part.surface),
+			"raised strip starts clear of food at "+str(y))
 	var tip := Vector2(230,0)
 	var grip_vec:Vector2 = push_pose.face(tip)-push_pose.face(lens.BLADE_LIP)
 	angles.push_handle = rad_to_deg(grip_vec.angle())

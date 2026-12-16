@@ -72,10 +72,10 @@ func paint_shadow(layer:Node2D,texture:Texture2D,above:float) -> void:
 	_strip(layer,texture,NECK,TIP,0.0,Color(.17,.10,.06,lerpf(.19,.065,air)),true)
 	layer.draw_set_transform(Vector2.ZERO,0.0)
 
-func paint(layer:Node2D,texture:Texture2D,blade:bool,shaft:bool) -> void:
+func paint(layer:Node2D,texture:Texture2D,blade:bool,shaft:bool,seam:=NECK) -> void:
 	for i in range(EDGE_DEPTH,-1,-1):
 		var shade := Color.WHITE if i==0 else Color(.73,.68,.63)
 		if blade: _strip(layer,texture,-40.0,NECK,-float(i),shade)
-		if shaft:
-			var tone := Color(1.06,1.04,1.01) if i==0 else shade
-			_strip(layer,texture,NECK,TIP,-float(i),tone)
+		var tone := Color(1.06,1.04,1.01) if i==0 else shade
+		if blade and seam>NECK: _strip(layer,texture,NECK,seam,-float(i),tone)
+		if shaft and seam<TIP: _strip(layer,texture,seam,TIP,-float(i),tone)
