@@ -15,7 +15,6 @@ const AREAS := {
 	"knife": Rect2(1172,675,185,27.75)
 }
 const WICK_SOURCE:=Vector2(58,66)
-static var candle_glow:GradientTexture2D
 
 # The painted wick is the same anchor in the idle and enlarged candle.
 static func paint_flame(canvas:CanvasItem,wick:Vector2,scale:float,clock:float,cover:=0.0,ignition:=1.0)->void:
@@ -32,25 +31,11 @@ static func paint_flame(canvas:CanvasItem,wick:Vector2,scale:float,clock:float,c
 static func paint_candle(canvas:CanvasItem,rect:Rect2,lit:bool,clock:=0.0,cover:=0.0,ignition:=1.0)->void:
 	var texture:=art("candle")
 	var scale:=rect.size.x/146.0
-	var body:=Rect2(rect.position+Vector2(-10,64)*scale,Vector2(169,165)*scale)
-	_foot(canvas,rect)
+	var body:=Rect2(rect.position+Vector2(-10,64)*scale,Vector2(169,191 if lit or scale>1 else 165)*scale)
+	_foot(canvas,Rect2(rect.position,rect.size+Vector2(0,26*scale if scale>1 else 0)))
 	var wick:=rect.position+WICK_SOURCE*scale
-	if lit:
-		# Keep the light pool still. Only the flame changes from frame to frame.
-		if candle_glow==null:
-			candle_glow=GradientTexture2D.new()
-			candle_glow.width=256
-			candle_glow.height=256
-			candle_glow.fill=GradientTexture2D.FILL_RADIAL
-			candle_glow.fill_from=Vector2(.5,.5)
-			candle_glow.fill_to=Vector2(1,.5)
-			var falloff:=Gradient.new()
-			falloff.offsets=PackedFloat32Array([0,.27,1])
-			falloff.colors=PackedColorArray([Color("ffc153a0"),Color("ffad3845"),Color("ffa33000")])
-			candle_glow.gradient=falloff
-		canvas.draw_texture_rect(candle_glow,Rect2(wick-Vector2(163,184)*scale,Vector2.ONE*326*scale),false)
 	canvas.draw_texture_rect(texture,body,false)
-	if lit:paint_flame(canvas,wick,scale,clock,cover,ignition)
+	if lit:paint_flame(canvas,wick,scale*1.64,clock,cover,ignition)
 	else:canvas.draw_line(wick+Vector2.DOWN*4*scale,wick-Vector2.DOWN*3*scale,Color("614535"),maxf(1,2.5*scale),true)
 
 static func _foot(canvas:CanvasItem,rect:Rect2)->void:

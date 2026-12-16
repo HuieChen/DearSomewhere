@@ -3,6 +3,9 @@ const Folio=preload("folio.gd")
 const Leaves=preload("leaves.gd")
 const PAGE=Rect2(578,143,400,562)
 const PAPER=preload("res://extensions/collage_letter/scripts/letter_paper.gd")
+const Post=preload("postage.gd")
+const StockUI=preload("res://scripts/ui/paper_ui.gd")
+const FACES=[preload("res://assets/fonts/grandma_20261205/Xiaolai-Regular.ttf"),preload("res://assets/fonts/handwriting/LXGWWenKaiTC-Regular.ttf"),preload("res://assets/fonts/handwriting/MaShanZheng-Regular.ttf"),preload("res://assets/fonts/ChillRoundF.ttf"),preload("res://assets/fonts/NotoSansSC.ttf")]
 var session
 var original:Dictionary={}
 var folio
@@ -27,7 +30,6 @@ var changed_since_save:=false
 var timer_notice:=0
 var bottle
 var open_mail:Control
-var scene_copy
 func _ready()->void:
 	if session.context=="bookshop":
 		original=session.book_data.duplicate(true)
@@ -84,13 +86,12 @@ func _draw()->void:
 	Desk.draw_surface(self,is_instance_valid(packing),true)
 	if is_instance_valid(packing):return
 	if is_instance_valid(bottle):return
-	if not review:draw_rect(Rect2(0,109,577,50),Color("724628"))
-	draw_rect(Rect2(577,707,400,31),Color("6a351e"))
 	Ink.shadow(self,PAGE,2.0)
 	for i in mini(3,work().get("pages",[]).size()-1):
 		draw_rect(Rect2(PAGE.position+Vector2(7,4)*(i+1),PAGE.size),Color("dec495"))
 	for id:String in ["beads","spoon","candle","seal"]:Tools.paint(self,id,Tools.AREAS[id])
 	Supplies.paint_envelope(self,Desk.OUTGOING,str(work().get("envelope_stock","cream")))
+	Post.paint(self,Rect2(1304,441,49,49),work().get("postage",""))
 
 func surface_tools()->void:
 	if is_story_job():super.surface_tools();return
@@ -139,29 +140,22 @@ func surface_tools()->void:
 		if not reading:
 			draft().recipient=value
 			edited())
-	status=label(ui,"",Rect2(376,44,688,44),20,Ink.IVORY)
+	status=label(ui,"",Rect2(665,58,655,56),19,Color("4d3827"))
 	status.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	status.add_theme_constant_override("outline_size",4)
-	status.add_theme_color_override("font_outline_color",Color("653721"))
+	status.hide()
+	status.add_theme_stylebox_override("normal",StockUI.label_stock(Color("ffefcf"),Vector2(9,4)))
 	bind_page()
 	paginate.call_deferred()
 
 func bind_page()->void:
 	menu="main"
 	front.selected=-1;front.active=false;front.pending={};front.stroke.clear()
+	editor.add_theme_font_override("font",FACES[clampi(int(leaf().get("face",0)),0,FACES.size()-1)])
 	editor.text=leaf().text
 	editor.add_theme_font_size_override("font_size",int(leaf().point))
 	editor.scroll_vertical=0
 	editor.set_caret_line(editor.get_line_count()-1)
 	editor.set_caret_column(editor.get_line(editor.get_caret_line()).length())
-	if is_instance_valid(scene_copy):sheet.remove_child(scene_copy);scene_copy.queue_free()
-	if page_index()==0 and (not work().get("pieces",[]).is_empty() or not work().get("studio_png","").is_empty()):
-		scene_copy=Composer.new()
-		scene_copy.read_only=true;scene_copy.paper_style=leaf().paper
-		scene_copy.custom_stock=int(work().get("custom_stock",-1))
-		scene_copy.scale=PAGE.size/Composer.PAGE.size;scene_copy.position=-Composer.PAGE.position*scene_copy.scale
-		sheet.add_child(scene_copy);sheet.move_child(scene_copy,1)
-		scene_copy.install_studio(work().get("studio_png",""));scene_copy.restore(work().get("pieces",[]))
 	if session.context=="bookshop" and draft().has("bookmark"):
 		message(t("已附书签 · ","Bookmark · ")+str(draft().bookmark.get("title","")).left(22))
 	address.text=t("自己","Myself") if work().myself else work().recipient
@@ -170,11 +164,11 @@ func bind_page()->void:
 	queue_redraw()
 
 func message(value:String)->void:
-	status.text=value
+	status.text=value;status.show()
 	timer_notice+=1
 	var ticket:=timer_notice
 	await get_tree().create_timer(3.2).timeout
-	if is_inside_tree() and is_instance_valid(status) and ticket==timer_notice:status.text=""
+	if is_inside_tree() and is_instance_valid(status) and ticket==timer_notice:status.text="";status.hide()
 
 func record()->void:
 	if reading:return
@@ -220,7 +214,7 @@ func paginate()->void:
 		if pos<=0 or pos>=editor.text.length():break
 		var text:=editor.text
 		var next:=fresh(text.substr(pos))
-		next.point=leaf().point;next.paper=leaf().paper
+		next.point=leaf().point;next.paper=leaf().paper;next.face=leaf().get("face",0)
 		leaf().text=text.left(pos)
 		draft().pages.insert(start+1,next)
 		start+=1;draft().current=start
@@ -279,7 +273,7 @@ func insert(id:String,at:Vector2)->void:
 	var tex:Texture2D=folio.texture(id)
 	if not tex:return
 	record()
-	var long_side:=230 if id in Folio.SETS[1] else 175
+	var long_side:=230 if id in folio.SETS[1] else 175
 	var dims:=tex.get_size()*long_side/maxf(tex.get_width(),tex.get_height())
 	at=at.clamp(dims*.5,PAGE.size-dims*.5)
 	leaf().layers.append({"id":id,"at":[at.x,at.y],"dims":[dims.x,dims.y],"zoom":1.0,"angle":0.0,"masks":[]})
@@ -292,7 +286,9 @@ func page_change(delta:int,extra:=false)->void:
 	if editor.has_ime_text():return
 	if extra:
 		record()
-		draft().pages.insert(page_index()+1,fresh())
+		var next:=fresh()
+		next.face=leaf().get("face",0);next.point=leaf().point;next.paper=leaf().paper
+		draft().pages.insert(page_index()+1,next)
 	var dest:=clampi(page_index()+delta,0,work().pages.size()-1)
 	if reading:reading_page=dest
 	else:draft().current=dest;defer_save()
@@ -303,20 +299,88 @@ func change_size()->void:
 	leaf().point={18:21,21:25,25:18}[int(leaf().point)]
 	bind_page();edited();paginate.call_deferred()
 
-func action(id:String,caption:String,r:Rect2,fn:Callable,light:=true)->Button:
+func action(id:String,caption:String,r:Rect2,fn:Callable,framed:=true)->Button:
 	var b:=button(controls,caption,r,fn,true)
 	b.name=id;b.accessibility_name=caption
-	if light:_wood_caption(b)
+	if framed and caption!="":
+		StockUI.apply_stationery_action(b,false)
+		if id=="CampaignFinish":b.add_theme_stylebox_override("normal",StockUI.label_stock(Color("bfd9c7"),Vector2(5,2)))
 	b.add_theme_font_size_override("font_size",19)
 	return b
 
+func strip(r:Rect2)->void:
+	var panel:=Panel.new()
+	panel.position=r.position;panel.size=r.size;panel.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	panel.add_theme_stylebox_override("panel",StockUI.label_stock(Color("ffedcf"),Vector2(2,2)))
+	controls.add_child(panel)
+
 func row(items:Array,y:float,x:float,w:float)->void:
+	if y==111:y=66;x=35
+	if y==599 and session.context!="bookshop":
+		strip(Rect2(x-8,594,items.size()*w+16,112))
+	elif y!=662:strip(Rect2(x-8,y-6,items.size()*w+16,57))
 	for i in items.size():
-		var a:Array=items[i]
-		var b:=action(a[0],t(a[1],a[2]),Rect2(x+i*w,y,w,45),a[3])
-		if a[0]==front.tool or a[0]==menu:
-			b.add_theme_color_override("font_color",Color("ffc977"))
-			b.draw.connect(func():b.draw_line(Vector2(14,41),Vector2(w-14,41),Color("ffc977"),2))
+		var item:Array=items[i]
+		var b:=action(item[0],t(item[1],item[2]),Rect2(x+i*w,y,w,45),item[3],false)
+		if item[0]==front.tool or item[0]==menu:
+			for key in ["normal","hover","pressed","focus"]:
+				b.add_theme_stylebox_override(key,StockUI.label_stock(Color("bad9c9"),Vector2(2,2)))
+			b.add_theme_color_override("font_color",Color("245750"))
+		if i>0:b.draw.connect(func():b.draw_line(Vector2(0,12),Vector2(0,33),Color("ad795655"),1.4))
+
+func tray_panel(title:String,bounds:Rect2)->void:
+	if is_instance_valid(modal):close_modal()
+	editor.release_focus()
+	modal=Control.new();modal.size=Desk.SURFACE.size;add_child(modal)
+	modal.draw.connect(func():
+		modal.draw_rect(Desk.SURFACE,Color("40211777"))
+		Ink.shadow(modal,bounds,2.0)
+		modal.draw_style_box(StockUI.label_stock(Color("fff0d1"),Vector2(8,6)),bounds))
+	label(modal,title,Rect2(bounds.position+Vector2(44,25),Vector2(bounds.size.x-121,42)),25)
+	button(modal,"×",Rect2(bounds.end.x-87,bounds.position.y+22,50,48),close_modal,true)
+
+func typefaces()->void:
+	tray_panel(t("选字体","Choose a typeface"),Rect2(466,120,510,545))
+	var names:=[t("小赖体","Xiaolai"),t("霞鹜文楷","WenKai"),t("马善政","Ma Shan Zheng"),t("粉圆体","Chill Round"),t("思源黑体","Noto Sans")]
+	for i in FACES.size():
+		var b:=button(modal,names[i]+t("　 亲爱的你","   Dear friend"),Rect2(506,211+i*83,430,66),select_face.bind(i),true)
+		b.name="SelectFace"+str(i)
+		b.add_theme_font_override("font",FACES[i])
+		b.add_theme_font_size_override("font_size",25)
+		if i==int(leaf().get("face",0)):b.add_theme_stylebox_override("normal",StockUI.label_stock(Color("c8dfcc"),Vector2(3,3)))
+
+func select_face(i:int)->void:
+	record();leaf().face=i;close_modal()
+	editor.add_theme_font_override("font",FACES[i])
+	pick_tool("type");edited();paginate.call_deferred()
+
+func set_postage(id:String)->void:
+	record()
+	draft().postage=id
+	close_modal();edited()
+	audio.play("STAMP_RELEASE")
+
+func stamps(page:=0)->void:
+	page=posmod(page,9)
+	var names:=[t("小动物","Animals"),t("海洋","Sea life"),t("甜味","Treats"),t("花园","Garden"),t("音乐与星空","Music & sky"),t("早期邮票","Early issues"),t("经典选集","Classics"),t("画廊","Paintings"),t("印花","Patterns")]
+	tray_panel(t("邮票　","Postage   ")+names[page]+"       %d / 9"%(page+1),Rect2(303,64,834,681))
+	var start:=page*12
+	var choices:=Post.stock.keys()
+	for i in 12:
+		var id:String=choices[start+i]
+		var info:Dictionary=Post.stock[id]
+		var b:=button(modal,"",Rect2(357+(i%4)*184,145+floori(i/4.0)*157,165,145),set_postage.bind(id),true)
+		b.name="Postage"+str(i)
+		b.tooltip_text=t(info.title,info.get("en",info.title))+" · "+info.creator+" · "+info.license
+		b.accessibility_name=b.tooltip_text
+		b.draw.connect(func():
+			var frame:=Rect2(Vector2.ZERO,b.size)
+			if id==draft().get("postage",""):b.draw_style_box(StockUI.label_stock(Color("bed9c6"),Vector2(2,2)),frame)
+			Post.paint(b,frame.grow(-12 if b.is_hovered() else -17),id))
+		b.mouse_entered.connect(b.queue_redraw);b.mouse_exited.connect(b.queue_redraw)
+	button(modal,"‹",Rect2(369,648,92,58),stamps.bind(page-1)).name="PrevStamps"
+	button(modal,"›",Rect2(976,648,92,58),stamps.bind(page+1)).name="NextStamps"
+	button(modal,t("取下邮票","Remove stamp"),Rect2(587,648,266,58),set_postage.bind(""),true).name="RemoveStamp"
 
 func mode(id:String)->void:
 	menu=id
@@ -324,7 +388,7 @@ func mode(id:String)->void:
 func pick_tool(id:String)->void:
 	menu="main"
 	front.use(id)
-	if id=="type":editor.grab_focus()
+	if id=="type" and not review:editor.grab_focus();editor.grab_focus.call_deferred()
 	if id=="tape":message(t("在纸上拉出胶带，松手贴下。","Drag across the page to lay tape."))
 
 func refresh()->void:
@@ -338,51 +402,72 @@ func refresh()->void:
 	queue_redraw()
 	if is_instance_valid(controls):controls.get_parent().remove_child(controls);controls.queue_free()
 	controls=Control.new();controls.size=Desk.SURFACE.size;controls.mouse_filter=Control.MOUSE_FILTER_IGNORE;ui.add_child(controls)
-	action("PreviousPage","‹",Rect2(610,705,50,46),page_change.bind(-1))
-	action("NextPage","›",Rect2(837,705,50,46),page_change.bind(1))
-	var num:=label(controls,"%d / %d"%[page_index()+1,work().pages.size()],Rect2(686,714,128,36),20,Ink.IVORY)
-	num.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	if work().pages.size()>1:
+		strip(Rect2(584,730,394,56))
+		action("PreviousPage","‹",Rect2(640,735,48,45),page_change.bind(-1),false)
+		action("NextPage","›",Rect2(823,735,46,45),page_change.bind(1),false)
+		var num:=label(controls,"%d / %d"%[page_index()+1,work().pages.size()],Rect2(688,735,132,45),20)
+		num.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	if review:
 		review_controls()
 		return
 	if work().pages.size()>1:
-		action("Earlier","«",Rect2(573,705,42,44),shift_page.bind(-1)).tooltip_text=t("把这页向前移","Move page earlier")
-		action("Later","»",Rect2(876,705,42,44),shift_page.bind(1)).tooltip_text=t("把这页向后移","Move page later")
-	action("NewPage","＋",Rect2(922,705,50,46),page_change.bind(1,true))
-	action("ForSelf",t("写给别人","Someone") if draft().myself else t("写给自己","To myself"),Rect2(1140,575,174,42),func():
-		record();draft().myself=not draft().myself;bind_page();edited())
+		action("Earlier","«",Rect2(593,735,43,45),shift_page.bind(-1),false).tooltip_text=t("把这页向前移","Move page earlier")
+		action("Later","»",Rect2(874,735,44,45),shift_page.bind(1),false).tooltip_text=t("把这页向后移","Move page later")
+	action("NewPage","＋",Rect2(918,731,58,53),page_change.bind(1,true),work().pages.size()==1).tooltip_text=t("加一张信纸","Add a sheet")
+	row([["ForSelf","写给别人" if draft().myself else "写给自己","Someone" if draft().myself else "To myself",func():
+		record();draft().myself=not draft().myself;bind_page();edited()],["Stamps","邮票","Stamps",stamps]],599,1081,148)
 	if session.context=="bookshop":
-		action("Bookmark",t("附上书签","Add bookmark"),Rect2(1042,619,300,51),attach_mark)
+		action("Bookmark",t("附上书签","Add bookmark"),Rect2(1075,659,310,51),attach_mark)
 	else:
-		row([["Mail","私人信箱","My mail",archive],["ResidentLetters","委托","Requests",_read_incoming]],621,1024,183)
+		row([["Mail","私人信箱","My mail",archive],["ResidentLetters","委托","Requests",_read_incoming]],653,1081,148)
 	if session.context!="bookshop":
 		for tool in ["seal","spoon","candle","beads"]:
 			action("DeskSeal" if tool=="seal" else "Wax_"+tool,"",Tools.AREAS[tool],start_seal).accessibility_name=t("折信并盖火漆","Fold and seal")
-	action("StationeryDrawer",t("换信纸 / 信封","Stationery"),Desk.DRAWER_PULL,open_stationery)
+	action("StationeryDrawer",t("换信纸 / 信封","Stationery"),Rect2(388,731,172,53),open_stationery)
 	row([["Undo","撤销","Undo",undo],["Redo","重做","Redo",undo.bind(true)],["SaveDraft","保存","Save",func():
-		if save_game():message(t("草稿已保存","Draft saved"))]],750,56,125)
-	action("CampaignFinish",t("完成","Done"),Rect2(1163,749,182,54),preview_work)
+		if save_game():message(t("草稿已保存","Draft saved"))]],735,47,101)
+	action("CampaignFinish",t("完成","Done"),Rect2(1128,731,202,54),preview_work)
 	if not front.pending.is_empty():
 		row([["Inside","剪下","Keep",front.confirm.bind(false,false)],["Outside","挖空","Hole",front.confirm.bind(true,false)],["Both","两片","Both",front.confirm.bind(false,true)],["Cancel","取消","Cancel",pick_tool.bind("move")]],111,30,124)
 	elif menu=="cut":
 		row([["box","矩形","Box",front.use.bind("box")],["free","轮廓","Trace",front.use.bind("free")],["line","直切","Split",front.use.bind("line")],["tear","撕开","Tear",front.use.bind("tear")],["reset","还原","Reset",front.change.bind("reset")],["Exit","返回","Back",pick_tool.bind("move")]],111,21,89)
 	elif menu=="layers":
 		row([["up","向上","Up"],["down","向下","Down"],["back","字后","Text"],["opacity","透明","Fade"],["copy","复制","Copy"],["lock","锁定","Lock"],["group","编组","Pair"]].map(func(a):return a+[front.change.bind(a[0])]),111,18,76)
-		action("ExitLayer","×",Rect2(540,110,38,44),pick_tool.bind("move"))
+		action("ExitLayer","×",Rect2(586,66,49,45),pick_tool.bind("move"))
 	elif front.selected>=0:
 		row([["smaller","－","−",front.change.bind("smaller")],["larger","＋","+",front.change.bind("larger")],["left","左旋","Left",front.change.bind("left")],["right","右旋","Right",front.change.bind("right")],["cut","剪裁","Cut",mode.bind("cut")],["layers","图层","Layer",mode.bind("layers")],["delete","删除","Del",front.change.bind("delete")]],111,20,76)
-		action("Deselect","×",Rect2(550,114,34,39),pick_tool.bind("type"))
+		action("Deselect","×",Rect2(586,66,49,45),pick_tool.bind("type"))
 	else:
-		row([["type","写字","Write",pick_tool.bind("type")],["move","移动","Move",pick_tool.bind("move")],["ink","画笔","Draw",pick_tool.bind("ink")],["tape","胶带","Tape",pick_tool.bind("tape")],["Size","字号","Size",change_size]],111,28,103)
+		row([["type","写字","Write",pick_tool.bind("type")],["move","移动","Move",pick_tool.bind("move")],["ink","画笔","Draw",pick_tool.bind("ink")],["tape","胶带","Tape",pick_tool.bind("tape")],["Typeface","字体","Font",typefaces],["Size","字号","Size",change_size]],111,28,93)
 	if front.tool=="ink":
 		for i in 4:
 			var tint:String=["364556","a03e2d","587757","dda340"][i]
-			var b:=action("Ink"+str(i),"",Rect2(1035+i*54,114,50,44),func():front.color=tint;refresh())
+			var b:=action("Ink"+str(i),"",Rect2(757+i*54,66,50,44),func():front.color=tint;refresh())
 			b.draw.connect(func():
 				b.draw_circle(b.size*.5,15,Ink.IVORY)
 				b.draw_circle(b.size*.5,12 if front.color==tint else 9,Color(tint)))
-		action("Width",str(front.width)+" px",Rect2(1260,112,98,45),func():front.width={3:6,6:10,10:3}[front.width];refresh())
+		action("Width",str(front.width)+" px",Rect2(1000,66,98,45),func():front.width={3:6,6:10,10:3}[front.width];refresh())
 
+
+func open_stationery()->void:
+	if is_story_job():super.open_stationery();return
+	tray_panel(t("选择信封或信纸","Choose stationery"),Rect2(353,227,734,340))
+	var options:=["cream","kraft","ivory_sheet","warm_sheet"]
+	var names:=[t("暖白信封","Cream"),t("牛皮信封","Kraft"),t("象牙白信纸","Ivory"),t("淡杏信纸","Apricot")]
+	for i in 4:
+		var stock:String=options[i]
+		var choice:=button(modal,"",Rect2(390+i*167,312,150,194),take_supply.bind(stock),true)
+		choice.name="Supply_"+stock
+		choice.accessibility_name=names[i]
+		choice.draw.connect(func():
+			if i<2:Supplies.paint_envelope(choice,Rect2(7,44,136,73),stock)
+			else:
+				Ink.shadow(choice,Rect2(30,14,90,126),1.8)
+				PAPER.sheet(choice,Rect2(30,14,90,126),Supplies.PAPER_STYLES[stock]))
+		var caption:=label(choice,names[i],Rect2(0,154,150,35),18)
+		caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		caption.mouse_filter=Control.MOUSE_FILTER_IGNORE
 
 func take_supply(kind:String)->void:
 	if is_story_job():super.take_supply(kind);return
@@ -416,6 +501,8 @@ func step_back()->bool:
 	if is_instance_valid(open_mail):
 		open_mail.queue_free();open_mail=null;ui.show();back_to_edit();archive();return true
 	if is_instance_valid(bottle):
+		if bottle.at_sea and not bottle.released:bottle.leave_shore();return true
+		if bottle.at_sea and bottle.distance<1:return true
 		close_bottle()
 		if reading:back_to_edit();archive()
 		return true
@@ -449,6 +536,8 @@ func back_to_edit()->void:
 	bind_page()
 
 func review_controls()->void:
+	if work().pages.size()>1:
+		for c in controls.get_children():c.position.y-=664
 	action("Edit",t("返回","Back"),Rect2(31,743,146,56),back_to_edit)
 	if reading:
 		action("Reply",t("回信","Reply"),Rect2(1110,740,248,57),reply)
@@ -461,8 +550,10 @@ func review_controls()->void:
 
 func has_content()->bool:
 	for p in work().pages:
-		if not p.text.strip_edges().is_empty() or not p.layers.is_empty():return true
-	return not work().get("pieces",[]).is_empty() or not work().get("studio_png","").is_empty()
+		if not p.text.strip_edges().is_empty():return true
+		for layer in p.layers:
+			if not layer.has("id") or folio.eligible(layer.id):return true
+	return false
 
 func ready_to_pack()->bool:
 	if has_content():return true
@@ -540,6 +631,7 @@ func archive()->void:
 	for i in range(entries.size()-1,-1,-1):
 		var entry:Dictionary=entries[i]
 		var title:String={"letter":t("信纸","Letter"),"draft":t("草稿","Draft"),"bottle":t("漂流瓶","Bottle"),"sealed":t("拆信","Unseal"),"future":t("未来信","Future")}[entry.kind]
+		if entry.get("meta",{}).get("adrift",false):title=t("漂流瓶 · 已放流","Bottle · Adrift")
 		var when:String=Time.get_date_string_from_unix_time(int(entry.get("due",entry.created)))
 		if entry.get("due",0)>Time.get_unix_time_from_system():title+=t(" · 提前打开"," · Open early")
 		var b:=button(stack,title+"    "+when+"    "+str(entry.work.recipient).left(12),Rect2(),read_entry.bind(i),true)
@@ -573,6 +665,7 @@ func show_seal(entry:Dictionary)->void:
 	var sealed:bool=entry.meta.get("wax","plain")!="plain"
 	envelope.draw.connect(func():
 		Supplies.paint_envelope(envelope,Rect2(Vector2.ZERO,envelope.size),entry.work.get("envelope_stock","cream"))
+		Post.paint(envelope,Rect2(472,14,99,98),entry.work.get("postage",""))
 		if sealed:
 			var center:=envelope.size*.5
 			envelope.draw_circle(center,43,Color("8d3e27"))
@@ -603,6 +696,8 @@ func pack()->void:
 	preview=ImageTexture.create_from_image(sheet.get_texture().get_image())
 	packing=Packing.new();packing.name="FoldAndSeal";packing.audio=audio;packing.preview=preview
 	packing.paper_style=int(leaf().paper);packing.envelope_stock=draft().get("envelope_stock","cream")
+	packing.assigned_postage=true
+	packing.postage_id=draft().get("postage","")
 	packing.finished.connect(filed_private)
 	ui.hide();add_child(packing)
 	packing.restore(draft().get("folding",{}))
@@ -619,8 +714,6 @@ func filed_private(mark:String)->void:
 
 func export_work()->void:
 	if busy:return
-	if not work().get("pieces",[]).is_empty() or not work().get("studio_png","").is_empty():
-		message(t("旧剪贴的许可尚未核实。","Older clippings need a rights check."));return
 	busy=true
 	controls.hide()
 	var old:=page_index()
@@ -635,7 +728,13 @@ func export_work()->void:
 	if reading:reading_page=old
 	else:draft().current=old
 	bind_page()
-	var path:=preload("export.gd").write(work(),frames,folio.catalogue)
+	# A pre-atelier save may contain a flattened collage. Preserve it in the
+	# user's original file, but never insert it into a new print or export.
+	var clean:=work().duplicate(true)
+	for key in ["pieces","studio_png","scrap_drawer","cuts"]:clean.erase(key)
+	for page in clean.pages:
+		page.layers=page.layers.filter(func(layer):return not layer.has("id") or folio.eligible(layer.id))
+	var path:=preload("export.gd").write(clean,frames,folio.catalogue)
 	busy=false
 	if path=="":message(t("导出失败，草稿已保留。","Export failed. Draft retained."))
 	else:
