@@ -1166,7 +1166,7 @@ func _draw_oil() -> void:
 
 func _draw_burner() -> void:
 	if knob.level_index<=0 or _flood>0: return
-	var power := knob.level_index/3.0
+	var power := float(knob.level_index)/3.0
 	for i in 76:
 		var phi := i*TAU/76
 		if absf(sin(phi))<.14 and cos(phi)>0: continue
