@@ -45,6 +45,10 @@ var _blade_below_food: Node2D
 var _transition: Tween
 var _leaving := false
 var _last := Vector2.INF
+# The rendered lip follows every event. Only advance the physical anchor
+# when the net motion clears the jitter threshold.
+var _contact_from := Vector2.INF
+var _contact_face := PackedVector2Array()
 var _time := 0.0
 var _splash := 0.0
 var _wet := 0.0
@@ -89,6 +93,8 @@ var _finish_time := 0.0
 var _finish_duration := 0.0
 var _path_length := 0.0
 var _painted_head := PARK
+var _draw_hand: Hand
+var _draw_seam := Hand.NECK
 var _lifting := false
 var _tip_for := 0.0
 # The cook stands at the bottom, with the right hand on the near side.
@@ -105,6 +111,11 @@ var _stroke_forward := 0.0
 var _stroke_interval := 0.0
 const MAX_PUSH_TRAVEL := 68.0
 const CONTACT_SAMPLE := 12.0
+const BLADE_CORNERS := [
+	Vector2(-.94,-.9)*HEAD_SIZE*.5, Vector2(.72,-.9)*HEAD_SIZE*.5,
+	Vector2(.97,-.6)*HEAD_SIZE*.5, Vector2(.97,.6)*HEAD_SIZE*.5,
+	Vector2(.72,.9)*HEAD_SIZE*.5, Vector2(-.94,.9)*HEAD_SIZE*.5,
+]
 
 func note(zh:String,en:String) -> void:
 	hint.text = en if english else zh
@@ -176,7 +187,13 @@ func enter() -> void:
 	_transition = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	_transition.tween_property(self,"scale",Vector2.ONE,.18)
 
-func _follow_head(p:Vector2) -> void:
+func _follow_head(p:Vector2, entering:=false) -> void:
+	if entering:
+		_contact_from = p
+		_contact_face.clear()
+	elif _contact_from.distance_squared_to(p) >= .25:
+		_sweep(_contact_from,p)
+		_contact_from = p
 	_last = p
 	if _unpainted.is_empty() or _unpainted[-1].distance_squared_to(p)>.25:
 		_unpainted.append(p)
@@ -211,6 +228,8 @@ func stop_gesture(released := false) -> void:
 	if _finish_time<=0.0: _unpainted.clear()
 	_lifting = false
 	_last = Vector2.INF
+	_contact_from = Vector2.INF
+	_contact_face.clear()
 	_touched.clear()
 	_stroke_at = -1.0
 	knob.finish_turn()
@@ -365,6 +384,7 @@ func _process(dt: float) -> void:
 		# between the blade under them and the raised shaft.
 		face.z_index = 1 if body.get("turning") == true else 0
 		record.surface = Transform2D(0,face.position) * hull
+		record.bounds = _bounds(record.surface)
 		if body.get_meta("egg_cracking",false) and is_instance_valid(game.prep.rim_egg):
 			game.prep.rim_egg.pour(body,face)
 	for id in pieces.keys():
@@ -386,6 +406,9 @@ func _process(dt: float) -> void:
 		hint.text = "Salt to taste" if english else "做汤可加少许海盐"
 	else:
 		hint.text = ""
+	_draw_hand = null
+	# Roll, pitch and lift can change between frames, never reuse an old lip.
+	_contact_face.clear()
 	queue_redraw()
 	_blade_below_food.queue_redraw()
 	_top.queue_redraw()
@@ -455,19 +478,21 @@ func _carry_pose() -> Hand:
 func _head_point(cursor: Vector2) -> Vector2:
 	return CENTER+(cursor-CENTER).limit_length(LIP_RANGE)
 
+static func _bounds(points:PackedVector2Array) -> Rect2:
+	if points.is_empty(): return Rect2()
+	var rect := Rect2(points[0],Vector2.ZERO)
+	for pt in points: rect = rect.expand(pt)
+	return rect
+
+func _blade_face(at:Vector2) -> PackedVector2Array:
+	# Inset the rounded corners and the shoulder at the handle.
+	var hand := _working_pose(at)
+	var points := PackedVector2Array()
+	for corner:Vector2 in BLADE_CORNERS: points.append(hand.face(corner))
+	return points
+
 func _blade_sweep(a: Vector2, b: Vector2) -> PackedVector2Array:
-	# Inset the corners to clear the rounded ends and the shoulder at
-	# the handle. Project both poses, even for a short, fast mouse flick.
-	var face := PackedVector2Array([Vector2(-.94,-.9), Vector2(.72,-.9),
-		Vector2(.97,-.6),Vector2(.97,.6),Vector2(.72,.9),Vector2(-.94,.9)])
-	for i in face.size(): face[i] *= HEAD_SIZE*.5
-	var first := _working_pose(a)
-	var last := _working_pose(b)
-	var swept := PackedVector2Array()
-	for corner in face:
-		swept.append(first.face(corner))
-		swept.append(last.face(corner))
-	return Geometry2D.convex_hull(swept)
+	return Geometry2D.convex_hull(_blade_face(a)+_blade_face(b))
 
 func _rest_pose(height:float) -> Transform2D:
 	# Flat on the cloth. The hover moves the complete object vertically.
@@ -556,7 +581,7 @@ func _update_carry() -> void:
 
 func _start_direct_drag(p:Vector2) -> void:
 	if not _pan_press.is_finite() or p.distance_to(_pan_press)<DRAG_SLOP: return
-	_follow_head(_head_point(_pan_press))
+	_follow_head(_head_point(_pan_press),true)
 	_pan_press = Vector2.INF
 
 func cancel_turner() -> bool:
@@ -580,9 +605,7 @@ func _gui_input(event: InputEvent) -> void:
 			if not event.pressed and not event.canceled and _last.is_finite():
 				if _lifting: _lower_turner(event.position)
 				if not _lifting:
-					var end := _head_point(event.position)
-					_sweep(_last,end)
-					_follow_head(end)
+					_follow_head(_head_point(event.position))
 			stop_gesture(not event.pressed and not event.canceled)
 			if event.pressed and _tool_hit(event.position):
 				_pick_up(event.position)
@@ -602,9 +625,7 @@ func _gui_input(event: InputEvent) -> void:
 			if _lifting:
 				accept_event()
 				return
-		var p: Vector2 = _head_point(event.position)
-		_sweep(_last,p)
-		_follow_head(p)
+		_follow_head(_head_point(event.position))
 		accept_event()
 
 func _lower_turner(cursor:Vector2) -> void:
@@ -618,7 +639,7 @@ func _lower_turner(cursor:Vector2) -> void:
 	# follows the pointer, so the previous pointer defines rim entry.
 	var entry := Geometry2D.segment_intersects_circle(_grip_cursor,cursor,CENTER,LIP_RANGE)
 	_lifting = false
-	_follow_head(_grip_cursor.lerp(cursor,entry) if entry>=0.0 else _head_point(cursor))
+	_follow_head(_grip_cursor.lerp(cursor,entry) if entry>=0.0 else _head_point(cursor),true)
 
 func _sweep(a: Vector2,b: Vector2) -> void:
 	var step := b-a
@@ -658,19 +679,27 @@ func _sweep(a: Vector2,b: Vector2) -> void:
 	# The lip can reach and leave a slice within a single device packet.
 	# Keep the crossing even if the final sample is past the lifted bite.
 	var lifted := {}
+	# Each pair of neighbours shares the same six projected points. Keep
+	# every sample and reject only provably disjoint bounds before clipping.
+	var face := _contact_face
+	if candidates.is_empty(): face = PackedVector2Array()
+	elif face.is_empty(): face = _blade_face(a)
 	for i in segments:
 		if candidates.is_empty(): break
-		var start := a+increment*i
-		var blade := _blade_sweep(start,start+increment)
+		var next := _blade_face(b if i==segments-1 else a+increment*(i+1))
+		var blade := Geometry2D.convex_hull(face+next)
+		face = next
+		var bounds := _bounds(blade)
 		for record in candidates:
 			var id: int = record.body.get_instance_id()
-			if Geometry2D.intersect_polygons(record.surface,blade).is_empty():
+			if not bounds.intersects(record.bounds,true) or Geometry2D.intersect_polygons(record.surface,blade).is_empty():
 				_touched.erase(id)
 				continue
 			travel[id] = float(travel.get(id,0.0))+sample
 			var prior := float(_touched.get(id,0.0))
 			_touched[id] = prior+sample*forward if scooping else maxf(0.0,prior-sample)
 			if scooping and _touched[id]>83.0: lifted[id] = true
+	_contact_face = face
 	for id in travel:
 		var record: Dictionary = pieces[id]
 		var body: RigidBody2D = record.body
@@ -689,6 +718,7 @@ func _sweep(a: Vector2,b: Vector2) -> void:
 				if body.get("turning"):
 					_last_flip[id] = _time
 					_lift_time = .30
+					_contact_face.clear()
 					w.audio.play_effect("toss",.40)
 		# Avoid a second kick after the pan has supplied the launch impulse.
 		if body.get("turning")!=true and moved>0.0:
@@ -762,8 +792,7 @@ func _draw() -> void:
 		for record in pieces.values():
 			var footprint: PackedVector2Array = record.surface
 			if footprint.is_empty() or not is_instance_valid(record.body) or record.body.get("turning") == true: continue
-			var bounds := Rect2(footprint[0], Vector2.ZERO)
-			for point in footprint: bounds = bounds.expand(point)
+			var bounds:Rect2 = record.bounds
 			var at := Vector2(bounds.get_center().x, bounds.end.y - bounds.size.y*.08)
 			var room := maxf(0.0, RIM - CENTER.distance_to(at) - 4.0)
 			var width := minf(room, clampf(bounds.size.x*.38,12.0,64.0))
@@ -843,7 +872,8 @@ func _shaft_start(hand:Hand) -> float:
 		var left := hand.face(Vector2(seam,-8))
 		var right := hand.face(Vector2(seam,8))
 		var covered := false
-		for part in pieces.values():
+		for id in pieces:
+			var part:Dictionary = pieces[id]
 			if not is_instance_valid(part.body) or not part.art.visible or part.body.has_meta("liquid_state") or part.body.get("turning")==true: continue
 			var hull:PackedVector2Array = part.surface
 			if hull.size()<3: continue
@@ -857,28 +887,32 @@ func _shaft_start(hand:Hand) -> float:
 
 func _paint_turner(layer: Node2D, below_food: bool) -> void:
 	if _tool == null: return
+	# Both layers must agree on the same neck seam even during a fast turn.
+	# Resolve it once per redraw, independently of which layer draws first.
+	if _turner_on_pan():
+		if _draw_hand == null:
+			_draw_hand = _working_pose(_last if _last.is_finite() else _finish_point())
+			_painted_head = _draw_hand.origin
+			_draw_seam = _shaft_start(_draw_hand)
+		if below_food: _draw_hand.paint_shadow(layer,_tool,48.0*_lift_amount())
+		_draw_hand.paint(layer,_tool,below_food,not below_food,_draw_seam)
+		return
 	var f := smoothstep(0,RETURN_SECONDS,_return_time)
 	var hover := _hover_height/HOVER_HEIGHT if _return_time<=0 else 0.0
 	var angle := lerp_angle(PARK_ANGLE,_return_angle,f)
-	var on_pan := _turner_on_pan()
 	var arc := sin(PI*f)*smoothstep(16.0,270.0,_return_from.distance_to(PARK))
 	var pitch := lerpf(lerpf(REST_PITCH,_return_pitch,f),LIFT_PITCH,arc)
 	var roll := lerpf(lerpf(REST_ROLL,_return_roll,f),PUSH_ROLL,arc)
 	_painted_head = PARK.lerp(_return_from,f)
-	if _last.is_finite() or _finish_time>0:
-		_painted_head = _last if _last.is_finite() else _finish_point()
-		angle = _carry_angle if _lifting else _turner_angle(_painted_head)
-		pitch = _carry_pitch if _lifting else _working_pitch(_painted_head)
-		roll = _carry_roll if _lifting else _wrist_roll
-		if on_pan:
-			_painted_head = _working_pose(_painted_head).origin
+	if _lifting:
+		_painted_head = _last
+		angle = _carry_angle
+		pitch = _carry_pitch
+		roll = _carry_roll
 	else:
 		_painted_head.y -= arc*45.0+hover*HOVER_HEIGHT
 	var hand := Hand.new(angle,pitch,roll,_painted_head)
-	if below_food or not on_pan:
-		var above := maxf(hover*24.0,arc*82.0)
-		if _lifting: above = maxf(above,smoothstep(0.0,.125,_pick_time)*56.0)
-		if on_pan: above = 48.0*_lift_amount()
-		hand.paint_shadow(layer,_tool,above)
-	var seam := _shaft_start(hand) if on_pan else Hand.NECK
-	hand.paint(layer,_tool,below_food or not on_pan,not below_food,seam)
+	var above := maxf(hover*24.0,arc*82.0)
+	if _lifting: above = maxf(above,smoothstep(0.0,.125,_pick_time)*56.0)
+	hand.paint_shadow(layer,_tool,above)
+	hand.paint(layer,_tool,true,true)
