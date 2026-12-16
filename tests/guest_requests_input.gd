@@ -12,6 +12,7 @@ func _initialize()->void:
 	var source:Array=model.customers.duplicate(true)
 	for english in [false,true]:
 		check_thermal_guest_review(model, english)
+		check_spoken_replies(model, english)
 		for day in range(1,6):
 			var guests=Guests.profiles(source,day,english)
 			check_first_orders(model, guests, english)
@@ -83,7 +84,8 @@ func check_first_orders(model, guests: Array, english: bool) -> void:
 func check_thermal_guest_review(model, english: bool) -> void:
 	var cases := [
 		{"heat": 5.9, "cooked": 1.0, "char": [0.0, 0.0], "reason": "guest_request"},
-		{"heat": 14.1, "cooked": 1.0, "char": [0.05, 0.0], "reason": "guest_request"},
+		{"heat": 14.1, "cooked": 1.0, "char": [0.0, 0.0], "reason": "guest_request"},
+		{"heat": 14.1, "cooked": 1.0, "char": [0.05, 0.0], "reason": "overdone"},
 		{"heat": 6.5, "cooked": .97, "char": [0.0, 0.0], "reason": "raw"},
 		{"heat": 8.0, "cooked": 1.0, "char": [0.2, 0.0], "reason": "burnt"},
 	]
@@ -95,6 +97,8 @@ func check_thermal_guest_review(model, english: bool) -> void:
 		}}]
 		var result: Dictionary = model.serve()
 		verify(result.get("reason") == test.reason, "a guest uses the same simulated doneness as the plate: " + test.reason)
+		if test.reason == "overdone":
+			verify(result.feedback == ("It's a bit tough around the edges." if english else "边上有点硬。"), "a dry edge is not a burnt dish")
 
 func check_plated_contrast(model, english: bool) -> void:
 	model.setup()
@@ -136,6 +140,7 @@ func check_temperature_and_seasoning(model, english: bool) -> void:
 	var guest := {"brief_kind": "comfort", "brief_en": english}
 	model.dish = [{"id": "tomato", "heat": 8.0, "mass_kg": 0.2}]
 	var cooled: Dictionary = model._evaluate(model.plate(), guest)
+	verify(cooled.feedback == ("Oh, it's gone cold." if english else "怎么都凉了？"), "cold dry food is not described as soup")
 	model.presentation = {"broth_ml": 100.0, "broth_c": 22.0}
 	verify(model._evaluate(model.plate(), guest).score == cooled.score, "cold water in the bowl gives no warmth bonus")
 	model.presentation.broth_c = 65.0
@@ -165,3 +170,37 @@ func check_temperature_and_seasoning(model, english: bool) -> void:
 	model.dish = [{"id": "tomato", "heat": 0.0, "mass_kg": 0.2}]
 	model.garnishes = [{"id": "ketchup", "amount_ml": 4.0}]
 	verify(naturally_sweet.score == model._evaluate(model.plate(), guest).score + 8, "a sweet sauce does not replace naturally sweet food")
+
+func check_spoken_replies(model, english: bool) -> void:
+	model.setup()
+	var guest := {"id":"chenyuan", "brief_kind":"comfort", "brief_en":english}
+	var dish := {"id":"mushroom", "heat":8.0, "thermal":{"cooked":1.0, "core_c":64.0, "char":[0.0, 0.0]}}
+	model.dish = [dish]
+	var hot: Dictionary = model._evaluate(model.plate(), guest)
+	verify(hot.feedback == ("I love mushrooms straight from the pan." if english else "蘑菇趁热吃真香。"), "warm dry mushrooms")
+	model.presentation = {"broth_ml":110.0, "broth_c":55.0}
+	var soup: Dictionary = model._evaluate(model.plate(), guest)
+	verify(soup.feedback != hot.feedback and soup.feedback.contains("broth" if english else "汤"), "only served broth prompts a soup remark")
+	model.presentation.broth_c = 29.0
+	var cooled: Dictionary = model._evaluate(model.plate(), guest)
+	verify(cooled.feedback == ("The soup's gone cold." if english else "汤都凉了。"), "cold soup despite the warm mushroom")
+	model.presentation.clear()
+	var flavours := {}
+	for id in ["vinegar", "salt", "oil"]:
+		model.garnishes = [{"id":id,"amount_ml":90.0}]
+		var strong: Dictionary = model._evaluate(model.plate(), guest)
+		verify(strong.reason == "seasoning" and strong.detail.is_empty(), "the guest does not read out the recipe")
+		flavours[strong.feedback] = true
+	verify(flavours.size() == 3, "vinegar, salt and oil have different tastes")
+	model.garnishes.clear()
+	model.dish.append({"id":"potato", "heat":0.0})
+	var raw: Dictionary = model._evaluate(model.plate(), guest)
+	verify(raw.reason=="raw" and raw.feedback.contains("potato" if english else "土豆"), "the guest notices the piece that is actually raw")
+	model.dish = [dish]
+	var replies := {}
+	for person in ["naonao", "maya", "chenyuan", "xanni"]:
+		var free := {"id":person,"brief_kind":"free","brief_en":english}
+		var first: Dictionary = model._evaluate(model.plate(),free)
+		verify(first.feedback == model._evaluate(model.plate(),free).feedback, "preview and serving keep the same words")
+		replies[first.feedback] = true
+	verify(replies.size()==4,"four neighbours can enjoy the same meal in their own words")

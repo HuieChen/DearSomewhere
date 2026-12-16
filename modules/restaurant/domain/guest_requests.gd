@@ -1,5 +1,6 @@
 extends RefCounted
 
+const Thermal = preload("res://modules/restaurant/domain/food_thermal.gd")
 const WARM_C := 45.0
 const SOUP_TASTE_ML := 70.0
 ## New cooking dialogue, not authored correspondence. No single recipe solves a brief.
@@ -168,6 +169,86 @@ static func warm_serving(foods: Array, catalog: Dictionary, broth_ml: float, bro
 		weighted_c += mass * float(item.get("thermal", {}).get("core_c", 22.0))
 	return total_kg > 0.0 and weighted_c / total_kg >= WARM_C
 
+# Keep the reaction tied to a bite the guest could actually take. In
+# particular, a raw or burnt piece need not be the main ingredient.
+static func _problem_line(reason: String, foods: Array, catalog: Dictionary, who: String) -> Array:
+	if reason == "seasoning":
+		var most := 0.0
+		var flavour := ""
+		var amounts := {}
+		for item: Dictionary in foods:
+			var id := str(item.get("id", ""))
+			if str(catalog.get(id, {}).get("dispense_mode", "")).is_empty(): continue
+			var ml := float(item.get("liquid_state", {}).get("volume_ml", item.get("amount_ml", 0.0)))
+			amounts[id] = float(amounts.get(id, 0.0)) + ml
+			if float(amounts[id]) > most:
+				most = amounts[id]
+				flavour = id
+		match flavour:
+			"vinegar": return ["好酸，醋放多了吧？", "Ooh, that's sour. How much vinegar went in?"]
+			"salt", "soy_sauce": return ["有点咸，我得喝口水。", "That's salty. I need some water."]
+			"oil", "sesame_oil": return ["吃了两口就有点腻了。", "It's a bit oily for me."]
+			"sugar": return ["太甜了，吃两口就够了。", "A couple of bites is plenty. It's so sweet."]
+			"pepper", "mustard", "chili_sauce": return ["呛着我了。", "Oof, that went straight up my nose."]
+		return ["味儿太重了。", "That's a bit strong for me."]
+	for item: Dictionary in foods:
+		var id := str(item.get("id", ""))
+		if reason == "raw" and catalog.get(id, {}).get("needs_cook", false) and not Thermal.is_cooked(item):
+			match id:
+				"potato": return ["这土豆还有点硬，没熟透吧？", "This potato's still crunchy in the middle."]
+				"chicken", "beef", "pork": return ["等等，这块肉中间还是生的。", "Hang on, this piece is raw in the middle."]
+				"mushroom": return ["这蘑菇好像没熟透。", "I don't think these mushrooms are cooked through."]
+				"shrimp": return ["这虾还没熟吧？", "Is this shrimp still raw?"]
+				"egg": return ["这蛋还没熟呢。", "This egg's still raw."]
+		if reason == "burnt" and Thermal.is_scorched(item):
+			match id:
+				"onion": return ["洋葱有点糊了，吃着发苦。", "The onion's burnt. It's gone bitter."]
+				"potato": return ["这块土豆有点糊。", "This potato's burnt on the bottom."]
+				"egg": return ["鸡蛋这面煎糊了。", "This side of the egg's burnt."]
+	if reason == "raw":
+		return ["这块还没熟，我先搁旁边了。", "This bit's still raw. I'll leave it."] if who == "chenyuan" else ["咦，里头还是生的。", "Oh, it's still raw inside."]
+	match who:
+		"xanni": return ["我说怎么有股糊味儿。", "So that's what I could smell burning."]
+		"naonao": return ["好苦！这块我不吃了。", "Ugh, that's bitter!"]
+		"chenyuan": return ["这块糊了，我就不吃了。", "I'll leave this bit. It's burnt."]
+	return ["这块有点苦。", "This bit tastes bitter."]
+
+static func _warm_words(ids: Dictionary, who: String, soup: bool, warm: bool) -> Array:
+	if not warm:
+		if soup: return ["汤都凉了。", "The soup's gone cold."]
+		return ["怎么都凉了？", "Oh, it's gone cold."]
+	if soup:
+		if ids.has("tomato"): return ["这汤酸酸的，挺开胃。", "I like that little bit of tang in the soup."]
+		if ids.has("mushroom"): return ["这蘑菇汤真鲜。", "The mushrooms make such a good broth."]
+		if ids.has("carrot"): return ["这汤喝着还有点甜呢。", "There's a little sweetness to the soup."]
+		if ids.has("potato"): return ["这汤挺好喝的。", "I like the broth."]
+		return ["喝完暖和多了。", "I needed that hot soup."]
+	if ids.has("mushroom"): return ["蘑菇趁热吃真香。", "I love mushrooms straight from the pan."]
+	if ids.has("potato"): return ["土豆还是得趁热吃。", "Potatoes are so good straight out of the pan."]
+	if ids.has("pumpkin"): return ["南瓜真甜。", "That pumpkin's so sweet."]
+	if ids.has("carrot"): return ["这胡萝卜还挺甜的。", "These carrots are really sweet."]
+	if who == "yuxingqing": return ["可算吃上热乎的了。", "Finally, a hot meal."]
+	return ["嗯，吃点热的舒服多了。", "A hot meal really hits the spot."]
+
+static func _free_words(who: String, good: bool) -> Array:
+	if not good:
+		match who:
+			"naonao": return ["还行吧，我吃饱了。", "It was okay. I'm full."]
+			"maya", "chenyuan": return ["我吃这些就够了，谢谢。", "That's plenty for me, thanks."]
+		return ["还行。", "It was okay."]
+	match who:
+		"mossner": return ["好吃。你给自己留了没？", "That's good. Did you save yourself some?"]
+		"xanni": return ["好吃啊。你也尝了没？", "This is good. Have you tried it?"]
+		"chenyuan": return ["幸亏听你的，真好吃。", "I'm glad I let you pick. That was good."]
+		"maya": return ["我还以为吃不完呢。", "I didn't think I'd finish all that."]
+		"mingming": return ["我光顾着吃，忘了画了。", "Oh, I forgot to draw it before I dug in."]
+		"zhou_xiaoliu": return ["这个我爱吃。", "I really like this."]
+		"xia_touming": return ["嗯，好吃。", "Mm, that's good."]
+		"naonao": return ["我还能再吃一盘！", "I could eat another plate of that!"]
+		"wu_wu": return ["我都吃撑了。", "I'm stuffed."]
+		"yuxingqing": return ["吃饱了，谢谢啊。", "I'm full. Thanks for lunch."]
+	return ["好吃，谢谢。", "That was good, thanks."]
+
 ## Returns whether the plate met a request with a gameplay bonus.
 static func review(snapshot: Dictionary, guest: Dictionary, catalog: Dictionary, result: Dictionary) -> bool:
 	var en: bool = guest.get("brief_en", false)
@@ -178,12 +259,8 @@ static func review(snapshot: Dictionary, guest: Dictionary, catalog: Dictionary,
 	elif int(snapshot.get("raw_count", 0)) > 0:
 		physical = "raw"
 	if physical in ["raw", "burnt", "seasoning"]:
-		var lines := {
-			"raw":["里面还生着，这一口我先不吃了。","It's still raw inside. I'll leave this bite."],
-			"burnt":["这口有点苦，底下焦了。","That bite's bitter. It's burnt underneath."],
-			"seasoning":["调料太多了，我尝不出原来的味道。","Too much seasoning. I can't taste what's underneath."]}
 		result.reason = physical
-		result.feedback = lines[physical][int(en)]
+		result.feedback = _problem_line(physical, snapshot.get("ingredients", []), catalog, str(guest.get("id", "")))[int(en)]
 		result.detail = ""
 		return false
 	var ids: Dictionary = {}
@@ -217,60 +294,76 @@ static func review(snapshot: Dictionary, guest: Dictionary, catalog: Dictionary,
 	var words: Array
 	var curious:bool = kind=="surprise" or guest.get("kind","")=="adventurous"
 	var unusual := float(snapshot.get("weirdness",0)) >= .48
+	var who := str(guest.get("id", ""))
 	if dry_edge:
-		words = ["边上这圈有点硬。我先把中间的吃了，下一份早点起锅吧。", "The edges are a bit tough. I’ll take the middle. A little less time on the heat next time?"]
+		words = ["边上这儿有点硬，嚼不动。", "The edges are a bit tough to chew."] if who == "chenyuan" else ["边上有点硬。", "It's a bit tough around the edges."]
 		result.reason = "overdone"
 	elif unusual and not curious:
-		words = ["咦，这一口我还真没猜到。下回给我做份家常的就好。", "Oh! I wasn’t expecting that. Could I have something more familiar next time?"]
+		words = ["啊，这个味儿我吃不惯。", "Oh, I don't think this one's for me."]
 		result.reason = "unexpected"
 	elif kind == "surprise":
 		var seasoned: bool = float(result.get("seasoning_ml", 0.0)) > 0.0 or not snapshot.get("presentation", {}).get("strokes", []).is_empty()
-		if guest.get("id","")=="beetman" and unusual:
+		if who == "beetman" and unusual:
 			matched = true
-			words = ["慢点收，给我再尝一口。嗯……那格罐头就装这个！", "Wait, one more bite. Mm… I think I’ve found what goes in that tin!"]
+			words = ["这个做成罐头肯定有人买。", "You know what? I'd put that in a tin."]
 		elif ids.size() >= 2:
 			matched = true
-			words = ["这两样居然能放一起。再给我一口。", "Those two actually go together. Let me try another bite."]
+			match who:
+				"beetman": words = ["这个味儿我喜欢。", "I like the taste of that."]
+				"naonao": words = ["一起吃更好吃！", "Hey, they're even better together!"]
+				"xia_touming": words = ["这么吃还挺不错。", "I've never had them together. I like it."]
+				_: words = ["没想到这么搭。", "I wouldn't have put those together. They're good."]
 		elif ids.size() == 1 and seasoned:
-			words = ["调味倒是有意思。下次再搭一样菜？", "I like the seasoning. What else could we add next time?"]
+			words = ["这黄瓜怎么拌的？挺好吃的。", "What did you put on this cucumber? It's good."] if ids.has("cucumber") else ["你放了什么呀？我没尝出来。", "What did you put in this? I can't quite place it."]
+		elif ids.has("cucumber"):
+			words = ["就黄瓜呀？", "Just cucumber?"]
 		else:
-			words = ["这回先吃原味的？也行。下次再试两样。", "Just one this time? All right. Try two next time."]
+			words = ["就这一样啊？", "Is that it?"]
 	elif kind == "palette":
-		words = ["这几个颜色放一起挺好看，先别收盘子。", "Those colours work together. Leave the plate here a moment."] if colours.size() >= 2 else ["只用了一个色调啊。我看看你摆的形状。", "Just one colour? Let me look at the shapes you've made."]
+		if colours.size() < 2:
+			words = ["我还以为颜色会多一点呢。", "I thought there'd be more colour."]
+		elif who == "mingming":
+			words = ["这盘真好看。", "Oh, that's pretty."]
+		elif who == "zhou_xiaoliu":
+			words = ["这几样摆一起还挺好看的。", "I like those colours together."]
+		else:
+			words = ["摆得真好看，都有点舍不得吃了。", "It's almost too pretty to eat."]
 	elif kind == "comfort":
 		var broth := float(snapshot.get("water_ml", 0.0))
 		var broth_temperature := float(snapshot.get("presentation", {}).get("broth_c", 22.0))
 		matched = warm_serving(snapshot.get("ingredients", []), catalog, broth, broth_temperature)
-		if matched and broth >= SOUP_TASTE_ML:
-			words = ["这一勺热汤喝下去，手也暖回来了。", "That warm spoonful even warmed my hands."]
-		elif matched:
-			words = ["端来的时候还热乎。先给我来一口。", "Still warm when it got here. Let me have a bite."]
-		else:
-			words = ["我还是想吃口热的。下次锅里热了再端。", "I was hoping for something warm. Bring it over hot next time."]
+		words = _warm_words(ids, who, broth >= SOUP_TASTE_ML, matched)
 	elif kind in ["fresh", "sweet"]:
 		var sweet := kind == "sweet"
 		var main_flavour_mass := sweet_mass if sweet else fresh_mass
 		if food_mass > 0.0 and float(result.get("seasoning_ml", 0.0)) > maxf(4.0, food_mass * 55.0):
-			words = ["酱味先到了。下次少一点，让我尝尝食材。", "The sauce came through first. Use a little less so I can taste the food."]
+			words = ["味儿有点重，我吃不太惯。", "A little strong for me."]
 		elif food_mass > 0.0 and main_flavour_mass >= food_mass * 0.4:
 			matched = true
-			words = ["甜味是从食材里出来的。刚刚好。", "The sweetness comes from the food itself. Just right."] if sweet else ["有一点清鲜味，还尝得出来是食材本身。", "Bright and light. I can still taste the food itself."]
+			if sweet:
+				words = ["这胡萝卜怎么这么甜呀？", "How did you get the carrots so sweet?"] if ids.has("carrot") else ["甜丝丝的，我喜欢。", "Just a little sweet. I like it."]
+			elif ids.has("tomato"):
+				words = ["我就爱吃这种带点酸的番茄。", "I love tomatoes with a bit of tang."]
+			elif ids.has("cucumber"):
+				words = ["还是黄瓜吃着清爽。", "That cucumber's so refreshing."]
+			else:
+				words = ["嗯，挺清爽的。", "Nice and light."]
 		else:
-			words = ["我本来想找一点自然的甜味。", "I was looking for a little natural sweetness."] if sweet else ["挺实在的一口。我下次想吃清爽一点。", "A hearty bite. Next time I'd like something a little lighter."]
+			words = ["我还以为会甜一点呢。", "I thought it'd be a little sweeter."] if sweet else ["我今天还是想吃清淡点儿。", "I was in the mood for something lighter."]
 	elif kind == "contrast":
 		var contrast := plate_contrast(snapshot, catalog)
 		matched = not contrast.is_empty()
 		match contrast:
 			"sauce":
-				words = ["这口沾点酱，那口吃原味。我还想比一比。", "Sauce on this bite, plain on that one. Let me try them again."]
+				words = ["我倒觉得不蘸酱更好吃。", "I like the ones without sauce better."] if who == "maya" else ["还是蘸了酱的好吃。", "I like it better with the sauce."]
 			"ingredients":
-				words = ["我先尝这边，再尝那边。嗯，确实不一样。", "This side first, then that side. Yes, they're different."]
+				words = ["我把好吃的都挑走了。", "I picked out all my favourites."] if who == "naonao" else ["我更喜欢这边的。", "I liked this side better."]
 			_:
-				words = ["我这一勺什么都舀到了。下次留一边让我单独尝尝。", "I got a bit of everything in one bite. Leave me a side to taste on its own next time."]
+				words = ["我怎么吃着都一个味儿？", "It all tasted pretty much the same to me."]
 	else:
-		words = ["嗯，再给我留一口。", "Mm. Leave me another bite."] if float(snapshot.get("quality", 0)) >= .65 else ["能吃。下次火候再试试，我还来。", "It's all right. Try the heat a little differently next time. I'll be back."]
+		words = _free_words(who, float(snapshot.get("quality", 0)) >= .65)
 	if matched and set_egg and kind=="comfort" and float(snapshot.get("water_ml",0.0)) < SOUP_TASTE_ML:
-		words = ["蛋白刚凝住，蛋黄还能蘸着吃。还有面包吗？", "The white’s just set and the yolk’s still runny. Any bread for dipping?"]
+		words = ["我就喜欢这种溏心蛋。", "I love a runny yolk."]
 	result.feedback = words[1 if en else 0]
 	result.detail = ""
 	if not dry_edge and (not unusual or curious): result.reason = "guest_request"

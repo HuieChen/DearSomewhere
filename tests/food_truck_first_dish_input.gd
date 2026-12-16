@@ -181,7 +181,7 @@ func run() -> void:
 	var food_result: String = game._pending_serve_result.feedback
 	print("FIRST_DISH_RESULT ",str(en)," ",str(hot)," ",game._pending_serve_result.score," ",food_result)
 	if hot:
-		check(food_result == ("Still warm when it got here. Let me have a bite." if en else "端来的时候还热乎。先给我来一口。"), "hot plate earns the warm reply, not a wish for warmer food")
+		check(food_result == ("I love mushrooms straight from the pan." if en else "蘑菇趁热吃真香。"), "hot plate earns the warm reply, not a wish for warmer food")
 	else:
 		check("清" in food_result or "light" in food_result,"the review responds to the ingredient mix")
 	await capture_pan("served")
