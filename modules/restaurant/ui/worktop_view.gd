@@ -4,7 +4,6 @@ extends Control
 const Art = preload("res://modules/restaurant/assets/truck_art.gd")
 const Sink = preload("res://modules/restaurant/world/sink_faucet.gd")
 const RoomLight = preload("res://scripts/rebuild/room_light.gd")
-const CookerPaint = preload("res://modules/restaurant/assets/parked_cooker.gdshader")
 const VIEW := Transform2D(Vector2(.9,0), Vector2(0,.9), Vector2(40,61))
 const LID_FOOT := Vector2(530,646)
 const SILL := Rect2(350,631,862,28)
@@ -13,6 +12,9 @@ var board: Rect2
 var painted_board: Rect2
 var _apron: Node2D
 var _serving_only := false
+# The kitchen script is parsed on a worker. Create the shared stove shader
+# only when this Control is constructed on the scene thread.
+var _cooker_paint: Shader = load("res://modules/restaurant/assets/parked_cooker.gdshader")
 const COUNTER := Rect2(0,708.75,1570,191.25)
 const GRAIN := Rect2(0,678,1570,131)
 # The painted counter ends at y=809. The worktop camera extends below it.
@@ -95,7 +97,7 @@ func _parked_sprite(label:String, art:Texture2D, tint:Color, skillet:bool) -> Sp
 	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	sprite.modulate = tint
 	var ink := ShaderMaterial.new()
-	ink.shader = CookerPaint
+	ink.shader = _cooker_paint
 	ink.set_shader_parameter("skillet",skillet)
 	sprite.material = ink
 	add_child(sprite)
