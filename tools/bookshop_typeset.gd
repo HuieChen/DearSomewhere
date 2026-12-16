@@ -12,6 +12,7 @@ func _initialize()->void:
 	var start:=Time.get_ticks_msec()
 	var total:=0
 	for id:String in db:
+		if db[id].has("folio"):continue
 		var text:=FileAccess.get_file_as_string(DIR+id+".txt")
 		var path:String=DIR+id+".idx"
 		var sha:=text.sha256_text()

@@ -53,6 +53,11 @@ func run()->void:
 		var book:=id.trim_suffix("-zh")
 		desk.en=E.edition(id).lang=="en"
 		desk.route={"id":book}
+		if E.edition(id).has("folio"):
+			for leaf in int(E.edition(id).length):
+				check(E.imprint(id,leaf)!=null,"folio "+id+" "+str(leaf))
+				leaves+=1
+			continue
 		var source:=E.body
 		for key:int in E.layouts:
 			var pt:=floori(key/10.0)

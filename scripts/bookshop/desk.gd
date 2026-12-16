@@ -116,6 +116,10 @@ func _input(event:InputEvent)->void:
 		elif delta.length()<14 or (delta.y>35 and absf(delta.x)<150):inspect(d.id)
 
 func request_close()->void:
+	if route.erase("focused_leaf"):
+		route.erase("enlarged")
+		draw_page()
+		return
 	if is_instance_valid(workshop):workshop.request_close();return
 	if not drag.is_empty():
 		cancel_drag()
@@ -531,13 +535,14 @@ func can_read(id:String)->bool:
 	if id.begins_with("S"):
 		var item:=volume(id)
 		return not en or item.body.sha256_text()==item.sha256
-	return Editions.edition(edition_key(id)).get("lang","")==("en" if en else "zh")
+	var binding:=edition_key(id)
+	return Editions.available(binding) and Editions.edition(binding).lang==("en" if en else "zh")
 
 func language_line(id:String)->String:
 	if id.begins_with("S"):return L("小镇印本","Solmere Press")
 	if not en and Editions.translated(id):
 		var cn:=Editions.edition(id+"-zh")
-		return cn.translator+"译 · "+cn.scope
+		return (cn.translator+"译 · " if cn.translator!="" else "")+cn.scope
 	if id=="008":return "传世四卷本"
 	if id in ["074","077","083"]:return L("文字本","Text edition")
 	return L("全文","Full text")
@@ -792,12 +797,18 @@ func reader()->void:
 		pages[route.get("p",0) if int(route.get("p",0))<pages.size() else 0].parts=[]
 		pages[p].parts=Editions.leaves(edition_key(id),pt,spacing,pages[p])
 	route.p=p
+	var facsimile:=classic and Editions.edition(edition_key(id)).has("folio")
+	if facsimile and route.has("focused_leaf"):
+		focused_page(edition_key(id))
+		return
 	var has_contents:=id=="S06" and p==0
 	var running:=L("目   录","Contents") if has_contents else L("小镇印本   /   %02d","Solmere   /   %02d")%[p+1]
 	if classic:
 		var binding:=edition_key(id)
 		running=Editions.language(binding,en)
-		if binding.ends_with("-zh"):running+=" · "+Editions.edition(binding).translator+"译"
+		if binding.ends_with("-zh"):
+			var who:String=Editions.edition(binding).translator
+			running+=" · "+(who+"译" if who!="" else "原文")
 		var year:=int(Editions.edition(binding).year)
 		if year>0 and id!="008":running+="     ·     "+str(year)
 	head(volume(id).title,running)
@@ -808,6 +819,19 @@ func reader()->void:
 		sheet.mouse_filter=MOUSE_FILTER_IGNORE
 		UI.place(sheet,canvas,Rect2(220,112,1160,635))
 		canvas.move_child(sheet,1)
+	if facsimile:
+		var binding:=edition_key(id)
+		var meta:=Editions.edition(binding)
+		for side in 2:
+			var n:=p*2+side
+			if n>=meta.length:break
+			var x:=882 if bool(meta.rtl)==(side==0) else 268
+			var rect:=Rect2(x,217,454,455)
+			place_ink(binding,n,rect,canvas)
+			var tap:=action("Leaf"+str(n),"",rect,focus_leaf.bind(n))
+			tap.accessibility_name="放大第%d页"%(n+1)
+			tap.tooltip_text=tap.accessibility_name
+		label(("从右往左读" if meta.rtl else "从左往右读")+"　·　轻点书页放大",Rect2(882,685,420,46),18,GREEN,true)
 	for part:Dictionary in pages[p].parts:
 		var text:=RichTextLabel.new()
 		text.name="Paragraph"+str(part.index)
@@ -871,8 +895,59 @@ func reader()->void:
 	if not lib.data.seen.has("turn") and pages.size()>1:
 		if lib.store("seen","turn",true):notice(w("read.turn"))
 
+func place_ink(binding:String,n:int,box:Rect2,parent:Control)->void:
+	var texture:=Editions.imprint(binding,n)
+	if texture==null:
+		notice(w("book.catalog_only"))
+		return
+	var pic:=art(texture,box,parent)
+	pic.name="Imprint"+str(n)
+	pic.mouse_filter=MOUSE_FILTER_IGNORE
+	pic.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	var mat:=CanvasItemMaterial.new()
+	mat.blend_mode=CanvasItemMaterial.BLEND_MODE_MUL
+	pic.material=mat
+	pic.texture_filter=TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+
+func focus_leaf(n:int)->void:
+	if not ok(lib.remember(route.id,anchor_at(route.id,n)),"journal_turn"):return
+	route.focused_leaf=n
+	route.anchor=anchor_at(route.id,n)
+	draw_page()
+
+func focused_page(binding:String)->void:
+	var n:=int(route.focused_leaf)
+	var count:=int(Editions.edition(binding).length)
+	var enlarged:bool=route.get("enlarged",false)
+	var shade:=ColorRect.new()
+	shade.color=Color("36231aed")
+	UI.place(shade,canvas,Rect2(0,0,1600,900))
+	canvas.move_child(canvas.get_node("CloseLeaf"),-1)
+	var scroll:=ScrollContainer.new()
+	scroll.name="PageView"
+	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+	UI.place(scroll,canvas,Rect2(231,23,1138,854))
+	var sheet:=ColorRect.new()
+	sheet.color=Color("fff1d7")
+	var extent:=Vector2(1100,1540 if enlarged else 854)
+	sheet.custom_minimum_size=extent
+	scroll.add_child(sheet)
+	place_ink(binding,n,Rect2(Vector2(18,18),extent-Vector2(36,36)),sheet)
+	label("%d  /  %d"%[n+1,count],Rect2(1385,220,186,60),22,Color("ffefce"),true)
+	action("Magnify","整页" if enlarged else "再放大",Rect2(1402,309,154,62),func():route.enlarged=not enlarged;draw_page(),true)
+	action("FoldBack","回到书里",Rect2(1402,645,154,64),request_close,true)
+	if n>0:action("Prev","上一页",Rect2(45,419,150,66),turn.bind(-1),true)
+	if n+1<count:action("Next","下一页",Rect2(1402,419,154,66),turn.bind(1),true)
+	if enlarged:label("滚动查看全页",Rect2(1379,535,200,62),18,Color("ffefce"),true)
+
 func turn(side:int)->void:
 	if route.screen!="reader" or Time.get_ticks_msec()<next_turn:return
+	if route.has("focused_leaf"):
+		var n:=int(route.focused_leaf)+side
+		if n>=0 and n<Editions.edition(edition_key(route.id)).length:
+			next_turn=Time.get_ticks_msec()+170
+			focus_leaf(n)
+		return
 	var p:int=route.p+side
 	if p<0 or p>=route.pages.size():return
 	next_turn=Time.get_ticks_msec()+170
@@ -1030,31 +1105,35 @@ func tools()->void:
 	action("GoPage",w("read.page"),Rect2(416,225,224,55),func():
 		if num.text.is_valid_int() and int(num.text)>0 and int(num.text)<=pages.size():jump(pages[int(num.text)-1].anchor)
 		else:notice(w("read.invalid_page").format({"max":pages.size()})))
-	var query:=input("FindText",Rect2(266,303,296,51),"",L("正文","Search the text"))
-	action("Find",L("查找","Find"),Rect2(572,300,132,54),func():
-		if not query.text.strip_edges().is_empty():
-			if not id.begins_with("S") and Editions.open(edition_key(id)):
-				var found:=Editions.body.findn(query.text.strip_edges())
-				if found>=0:
-					jump(anchor_at(id,found))
-					if route.screen=="reader":
-						for part:Dictionary in route.pages[route.p].parts:
-							var pos:int=found-part.index
-							if pos>=0 and pos<part.text.length():
-								var target:RichTextLabel=canvas.get_node("Paragraph"+str(part.index))
-								paint_marks(target,id,Vector2i(pos,mini(pos+query.text.strip_edges().length(),part.text.length())))
-					return
-			for spread:Dictionary in pages:
-				for part:Dictionary in spread.parts:
-					if part.text.containsn(query.text):jump(anchor_at(id,part.index,part.text.findn(query.text)));return
-		notice(L("正文中没有找到。","No matches in this edition.")))
 	var s:Dictionary=lib.data.settings
-	var pt:=int(s.get("pt",24))
-	for j in 3:
-		var n:int=[21,24,27][j]
-		action("Size"+str(n),("• " if pt==n else "")+str(n),Rect2(398+99*j,369,88,46),setting.bind("pt",n))
-	label(w("read.font"),Rect2(268,367,121,48),21)
-	row("Spacing",w("read.spacing")+"   "+str(s.get("spacing",4)),428,setting.bind("spacing",8 if s.get("spacing",4)==4 else 4))
+	var facsimile:=Editions.edition(edition_key(id)).has("folio")
+	if facsimile:
+		label("这本保留了原书的版式。\n轻点书页可以放大，翻到想记下的地方，\n就能在这一页留一条笔记。",Rect2(266,307,455,145),21)
+	else:
+		var query:=input("FindText",Rect2(266,303,296,51),"",L("正文","Search the text"))
+		action("Find",L("查找","Find"),Rect2(572,300,132,54),func():
+			if not query.text.strip_edges().is_empty():
+				if not id.begins_with("S") and Editions.open(edition_key(id)):
+					var found:=Editions.body.findn(query.text.strip_edges())
+					if found>=0:
+						jump(anchor_at(id,found))
+						if route.screen=="reader":
+							for part:Dictionary in route.pages[route.p].parts:
+								var pos:int=found-part.index
+								if pos>=0 and pos<part.text.length():
+									var target:RichTextLabel=canvas.get_node("Paragraph"+str(part.index))
+									paint_marks(target,id,Vector2i(pos,mini(pos+query.text.strip_edges().length(),part.text.length())))
+						return
+				for spread:Dictionary in pages:
+					for part:Dictionary in spread.parts:
+						if part.text.containsn(query.text):jump(anchor_at(id,part.index,part.text.findn(query.text)));return
+			notice(L("正文中没有找到。","No matches in this edition.")))
+		var pt:=int(s.get("pt",24))
+		for j in 3:
+			var n:int=[21,24,27][j]
+			action("Size"+str(n),("• " if pt==n else "")+str(n),Rect2(398+99*j,369,88,46),setting.bind("pt",n))
+		label(w("read.font"),Rect2(268,367,121,48),21)
+		row("Spacing",w("read.spacing")+"   "+str(s.get("spacing",4)),428,setting.bind("spacing",8 if s.get("spacing",4)==4 else 4))
 	row("Simple",w("read.simple")+("    ✓" if s.get("simple",false) else ""),482,setting.bind("simple",not s.get("simple",false)))
 	row("Reduce",L("减少动效","Reduce motion")+("    ✓" if s.get("reduce",false) else ""),536,setting.bind("reduce",not s.get("reduce",false)))
 	row("Sea",w("read.sound")+"   ·   "+w("read.sea" if s.get("sound","")!="" else "read.quiet"),590,setting.bind("sound","sea" if s.get("sound","")=="" else ""))
@@ -1064,9 +1143,10 @@ func tools()->void:
 		request_close()
 		go("sections",{"id":id}))
 	if id=="S06":action("BackToContents",L("回目录","Contents"),Rect2(881,652,212,47),jump.bind(pages[0].anchor))
-	label(route.quote.left(52) if route.quote!="" else L("选中一段文字后，可以划线或摘录。","Select text on a page to underline or save it."),Rect2(883,223,439,142),21)
+	label("影印本可按页作笔记。" if facsimile else route.quote.left(52) if route.quote!="" else L("选中一段文字后，可以划线或摘录。","Select text on a page to underline or save it."),Rect2(883,223,439,142),21)
 	for j in 4:
 		var kind:String=["underline","highlight","quote","note"][j]
+		if facsimile and kind!="note":continue
 		var b:=row("Mark"+kind,w("read."+kind),384+50*j,mark.bind(kind),true)
 		b.disabled=route.quote=="" and kind!="note"
 	row("ViewNotes",w("personal.notes"),588,personal.bind("marks"),true)

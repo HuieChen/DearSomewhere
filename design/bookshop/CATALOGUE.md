@@ -13,19 +13,19 @@
 |001|罪与罚|[英文](https://www.gutenberg.org/ebooks/2554)|1866|Constance Garnett|[Prisoners on a Projecting Platform, Plate 10](https://www.clevelandart.org/art/1941.26.8)|
 |002|悲惨世界|[英文](https://www.gutenberg.org/ebooks/135)|1887|Isabel F. Hapgood|[Paris under Snow](https://www.clevelandart.org/art/1947.138)|
 |003|傲慢与偏见|[中文 · 61 章](https://www.haodoo.net/index.php?M=book&P=1206) / [英文](https://www.gutenberg.org/ebooks/1342)|1955 / 1894|王科一 / —|[At the Ball (recto)](https://www.clevelandart.org/art/1942.927.a)|
-|004|莫泊桑短篇小说集|已售罄|—|—|[Banks of the Seine](https://www.clevelandart.org/art/1940.540)|
-|005|契诃夫短篇小说选|[英文](https://www.gutenberg.org/ebooks/1732)|1921|Constance Garnett|[Winter Landscape](https://www.clevelandart.org/art/1986.45)|
+|004|莫泊桑短篇小说集|[中文 · 十三篇影印本](https://commons.wikimedia.org/wiki/File:NLC416-06jh006603-1334_莫泊桑短篇小說集.pdf)|1926|李青崖|[Banks of the Seine](https://www.clevelandart.org/art/1940.540)|
+|005|契诃夫短篇小说选|[中文 · 八篇影印本](https://commons.wikimedia.org/wiki/File:SSID-13778271_文藝連叢_1_壞孩子和別的奇聞.pdf) / [英文](https://www.gutenberg.org/ebooks/1732)|1935 / 1921|鲁迅 / Constance Garnett|[Winter Landscape](https://www.clevelandart.org/art/1986.45)|
 |006|都柏林人|[英文](https://www.gutenberg.org/ebooks/2814)|1914|—|[A By-Road in Tipperary](https://www.clevelandart.org/art/1947.400)|
 |007|呐喊|[中文](https://www.gutenberg.org/ebooks/27166)|1923|—|[The Burning of the Houses of Lords and Commons, 16 October 1834](https://www.clevelandart.org/art/1942.647)|
 |008|浮生六记|[中文](https://www.gutenberg.org/ebooks/25192)|1877|传世四卷本|[View of Changmen Gate in Suzhou](https://www.clevelandart.org/art/2025.100)|
 |009|枕草子|已售罄|—|—|[A Prunus in the Moonlight](https://www.clevelandart.org/art/1974.26)|
 |010|罗生门及其他短篇|[中文 · 两篇](https://zh.wikisource.org/wiki/羅生門) / [英文](https://www.gutenberg.org/ebooks/78105)|1923 / 1930|鲁迅 / Glenn W. Shaw|[Sudden Shower over Shin-Ōhashi Bridge and Atake, from One Hundred Famous Views of Edo](https://www.clevelandart.org/art/1921.318)|
-|011|理想国|[英文](https://www.gutenberg.org/ebooks/1497)|1892|Benjamin Jowett|[Interior of the Pantheon, Rome](https://www.clevelandart.org/art/1974.39)|
+|011|理想国|[中文 · 五册影印本](https://commons.wikimedia.org/wiki/File:NCL-000025482_理想國_v.1.pdf) / [英文](https://www.gutenberg.org/ebooks/1497)|1929 / 1892|吴献书 / Benjamin Jowett|[Interior of the Pantheon, Rome](https://www.clevelandart.org/art/1974.39)|
 |012|瓦尔登湖|[英文](https://www.gutenberg.org/ebooks/205)|1854|—|[View of Lake Pepin, Minnesota](https://www.clevelandart.org/art/1947.198)|
 |013|沉思录|[英文](https://www.gutenberg.org/ebooks/2680)|1634|Meric Casaubon|[Terminus, the Device of Erasmus](https://www.clevelandart.org/art/1971.166)|
 |014|道德经|[中文](https://www.gutenberg.org/ebooks/7337)|—|—|[Scholar Watching the Waterfall](https://www.clevelandart.org/art/1975.95)|
-|015|庄子|[英文](https://www.gutenberg.org/ebooks/59709)|1889|Herbert A. Giles|[Cat and Butterfly](https://www.clevelandart.org/art/1985.71.5)|
-|016|论自由|[英文](https://www.gutenberg.org/ebooks/34901)|1859|—|[Sails and a Vista](https://www.clevelandart.org/art/1925.611)|
+|015|庄子|[中文 · 传世三十三篇](https://zh.wikisource.org/wiki/莊子) / [英文](https://www.gutenberg.org/ebooks/59709)|— / 1889|原文 / Herbert A. Giles|[Cat and Butterfly](https://www.clevelandart.org/art/1985.71.5)|
+|016|论自由|[中文 · 五篇影印本](https://commons.wikimedia.org/wiki/File:NLC416-17jh007846-103773_群己權界論.pdf) / [英文](https://www.gutenberg.org/ebooks/34901)|1906 / 1859|严复 / —|[Sails and a Vista](https://www.clevelandart.org/art/1925.611)|
 |017|手册|[英文](https://www.gutenberg.org/ebooks/45109)|1865|Thomas W. Higginson|[Pine Tree](https://www.clevelandart.org/art/1982.124)|
 |018|苏格拉底的申辩|[英文](https://www.gutenberg.org/ebooks/1656)|1871|Benjamin Jowett|[Ruins of an Ancient City](https://www.clevelandart.org/art/1981.13)|
 |019|善恶的彼岸|[英文](https://www.gutenberg.org/ebooks/4363)|1909|Helen Zimmern|[Knight, Death, and the Devil](https://www.clevelandart.org/art/1965.231)|
@@ -34,9 +34,9 @@
 |022|伊凡·伊里奇之死|[英文](https://www.gutenberg.org/ebooks/79990)|1915|Constance Garnett|[A Winter Sky](https://www.clevelandart.org/art/1927.388)|
 |023|到灯塔去|[英文](https://github.com/standardebooks/virginia-woolf_to-the-lighthouse)|1927|—|[Lighthouse Village (also known as Cape Elizabeth)](https://www.clevelandart.org/art/1930.851)|
 |024|达洛维夫人|[英文](https://www.gutenberg.org/ebooks/71865)|1925|—|[The Tuileries Garden](https://www.clevelandart.org/art/1941.539)|
-|025|园会|[英文](https://www.gutenberg.org/ebooks/1429)|1922|—|[The Garden of the Rousseau Family](https://www.clevelandart.org/art/1950.582)|
+|025|园会|[中文 · 单篇全文](https://ethanyet.blogspot.com/2016/04/blog-post_36.html) / [英文](https://www.gutenberg.org/ebooks/1429)|1923 / 1922|徐志摩 / —|[The Garden of the Rousseau Family](https://www.clevelandart.org/art/1950.582)|
 |026|圣诞颂歌|[英文](https://www.gutenberg.org/ebooks/46)|1843|—|[Star of Kings,  A Night Piece](https://www.clevelandart.org/art/2003.45)|
-|027|快乐王子|[英文](https://www.gutenberg.org/ebooks/902)|1888|—|[The Doge's Palace, Venice](https://www.clevelandart.org/art/1985.56)|
+|027|快乐王子|[中文 · 单篇影印本](https://commons.wikimedia.org/wiki/File:SSID-13367658_王爾德童話.pdf) / [英文](https://www.gutenberg.org/ebooks/902)|1922 / 1888|穆木天 / —|[The Doge's Palace, Venice](https://www.clevelandart.org/art/1985.56)|
 |028|安提戈涅|[英文](https://www.gutenberg.org/ebooks/31)|1912|Francis Storr|[Funerary Portrait of a Young Girl](https://www.clevelandart.org/art/1971.137)|
 |029|李尔王|[中文 · 五幕](https://www.shigeku.org/xlib/lingshidao/yishi/lear.htm) / [英文](https://www.gutenberg.org/ebooks/1532)|1947 / 1608|朱生豪 / —|[Storm in the Mountains](https://www.clevelandart.org/art/1969.52)|
 |030|斐多篇|[英文](https://www.gutenberg.org/ebooks/1658)|1871|Benjamin Jowett|[Interior of a Church](https://www.clevelandart.org/art/1971.1)|
@@ -49,7 +49,7 @@
 |037|小妇人|[英文](https://www.gutenberg.org/ebooks/514)|1869|—|[Portrait of the Ladies Amabel and Mary Jemima Yorke](https://www.clevelandart.org/art/1942.645)|
 |038|黄色墙纸|[英文](https://www.gutenberg.org/ebooks/1952)|1892|—|[Winter and Summer Flowers](https://www.clevelandart.org/art/1987.40)|
 |039|觉醒|[英文](https://www.gutenberg.org/ebooks/160)|1899|—|[Low Tide at Pourville, near Dieppe, 1882](https://www.clevelandart.org/art/1947.196)|
-|040|玩偶之家|[英文](https://www.gutenberg.org/ebooks/2542)|1910|R. Farquharson Sharp|[Interior](https://www.clevelandart.org/art/1982.6)|
+|040|玩偶之家|[中文 · 三幕影印本](https://commons.wikimedia.org/wiki/File:NLC404-00J012037-95089_新青年_1943年第四卷第六號.pdf) / [英文](https://www.gutenberg.org/ebooks/2542)|1918 / 1910|罗家伦、胡适 / R. Farquharson Sharp|[Interior](https://www.clevelandart.org/art/1982.6)|
 |041|女权辩护|[英文](https://www.gutenberg.org/ebooks/3420)|1792|—|[Reading](https://www.clevelandart.org/art/1950.89)|
 |042|妇女的屈从地位|[英文](https://www.gutenberg.org/ebooks/27083)|1869|—|[A Woman's Work](https://www.clevelandart.org/art/1964.160)|
 |043|她乡（Herland）|[英文](https://www.gutenberg.org/ebooks/32)|1915|—|[Women Meeting in the Shade](https://www.clevelandart.org/art/2022.434)|
@@ -101,7 +101,7 @@
 |089|绿山墙的安妮|[英文](https://www.gutenberg.org/ebooks/45)|1908|—|[Adeline Ravoux](https://www.clevelandart.org/art/1958.31)|
 |090|爱丽丝梦游仙境|[英文](https://www.gutenberg.org/ebooks/11)|1865|—|[The Snowy Garden](https://www.clevelandart.org/art/1940.989)|
 |091|柳林风声|[英文](https://www.gutenberg.org/ebooks/289)|1908|—|[Beneath the Willow](https://www.clevelandart.org/art/1985.273)|
-|092|一千零一夜|[英文](https://www.gutenberg.org/ebooks/5668)|1811|Jonathan Scott|[A Princess on a Terrace with Attendants at Night (recto)](https://www.clevelandart.org/art/2013.341.a)|
+|092|一千零一夜|[中文 · 四册影印本](https://commons.wikimedia.org/wiki/File:NLC416-05jh000052-654_天方夜譚.pdf) / [英文](https://www.gutenberg.org/ebooks/5668)|1914 / 1811|奚若 / Jonathan Scott|[A Princess on a Terrace with Attendants at Night (recto)](https://www.clevelandart.org/art/2013.341.a)|
 |093|人间词话|[中文](https://www.gutenberg.org/ebooks/24112)|1908|六十四则|[The Poet Lin Bu Wandering in the Moonlight](https://www.clevelandart.org/art/1954.582)|
 |094|论艺术的精神|已售罄|—|—|[Mount Sainte-Victoire](https://www.clevelandart.org/art/1958.21)|
 |095|致青年诗人的信|已售罄|—|—|[Writing Books under the Pine Trees](https://www.clevelandart.org/art/1997.94)|
