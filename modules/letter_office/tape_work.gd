@@ -162,7 +162,10 @@ func _input(event:InputEvent)->void:
 			tip=p;at=p;queue_redraw()
 		else:return
 	elif event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
-		if event.pressed:
+		if event.canceled:
+			if holding.is_empty():return
+			cancel()
+		elif event.pressed:
 			if not Tools.AREAS.tape.has_point(p) and not anchored:clear_tape_hint()
 			if holding=="knife":drawing=true;tip=p
 			elif over_tail(p):
@@ -184,7 +187,7 @@ func _input(event:InputEvent)->void:
 	get_viewport().set_input_as_handled()
 
 func _notification(what:int)->void:
-	if what==NOTIFICATION_WM_WINDOW_FOCUS_OUT and not holding.is_empty():
+	if what in [NOTIFICATION_WM_WINDOW_FOCUS_OUT,NOTIFICATION_APPLICATION_FOCUS_OUT] and not holding.is_empty():
 		cancel()
 
 func _draw()->void:

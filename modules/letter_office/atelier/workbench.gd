@@ -254,6 +254,9 @@ func paginate()->void:
 		if pos<=0 or pos>=editor.text.length():break
 		var text:=editor.text
 		var next:=fresh(text.substr(pos))
+		# A visual wrap may fall in the middle of a word. Only an explicit
+		# new sheet separates sections in the sent letter and text exports.
+		next.continuation=true
 		next.point=leaf().point;next.paper=leaf().paper;next.face=leaf().get("face",0)
 		leaf().text=text.left(pos)
 		draft().pages.insert(start+1,next)
@@ -268,6 +271,8 @@ func shift_page(delta:int)->void:
 	var target:=page_index()+delta
 	if target<0 or target>=work().pages.size():return
 	record()
+	for i in range(mini(target,page_index()),mini(work().pages.size(),maxi(target,page_index())+2)):
+		work().pages[i].erase("continuation")
 	var current=work().pages.pop_at(page_index())
 	work().pages.insert(target,current)
 	draft().current=target
@@ -281,9 +286,7 @@ func edited()->void:
 
 func answer()->Dictionary:
 	var a:=original.duplicate(true)
-	var words:=PackedStringArray()
-	for page in draft().pages:words.append(page.text)
-	a.text="\n".join(words)
+	a.text="\n".join(preload("export.gd").text_sections(draft().pages))
 	a.self_addressed=draft().myself
 	a.address=draft().recipient
 	a.recipient="Myself" if a.self_addressed else a.address
@@ -328,6 +331,7 @@ func page_change(delta:int,extra:=false)->void:
 		record()
 		var next:=fresh()
 		next.face=leaf().get("face",0);next.point=leaf().point;next.paper=leaf().paper
+		if page_index()+1<draft().pages.size():draft().pages[page_index()+1].erase("continuation")
 		draft().pages.insert(page_index()+1,next)
 	var dest:=clampi(page_index()+delta,0,work().pages.size()-1)
 	if reading:reading_page=dest
@@ -534,9 +538,10 @@ func _unhandled_key_input(event:InputEvent)->void:
 	get_viewport().set_input_as_handled()
 
 func _notification(what:int)->void:
-	if what==NOTIFICATION_APPLICATION_FOCUS_OUT and is_instance_valid(front) and not is_story_job() and is_inside_tree():
-		folio.cancel();front.cancel()
-		if changed_since_save:save_game()
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT,NOTIFICATION_WM_WINDOW_FOCUS_OUT] and is_instance_valid(front) and not is_story_job() and is_inside_tree():
+		if folio.held!="" or folio.corner!=0:folio.cancel()
+		if front.active:front.release_hand()
+		if what==NOTIFICATION_APPLICATION_FOCUS_OUT and changed_since_save:save_game()
 
 func step_back()->bool:
 	if is_story_job():return super.step_back()
@@ -556,8 +561,10 @@ func step_back()->bool:
 		return true
 	if is_instance_valid(modal):close_modal();return true
 	if editor.has_ime_text() or address.has_ime_text():return true
+	if folio.corner!=0 or folio.held!="":
+		folio.cancel();return true
 	if folio.query.visible:folio.query.hide();folio.layout();return true
-	if not front.pending.is_empty() or front.active or folio.held!="":
+	if not front.pending.is_empty() or front.active:
 		folio.cancel();pick_tool("move");return true
 	if review:back_to_edit();return true
 	if menu!="main" or front.selected>=0:pick_tool("type");return true

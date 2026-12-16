@@ -206,12 +206,16 @@ func run()->void:
             verify(d.reading and d.review and not is_instance_valid(d.bottle),"read")
             await press("Reply")
             verify(not d.reading and d.draft().has("reply_to"),"reply")
-            var long_text:="风从海边吹来。Letters at sea. ".repeat(44)
+            var long_text:="风从海边吹来。Letters at sea. ".repeat(22)+"\n\n"+"Somewhere ".repeat(45)
             d.editor.insert_text_at_caret(long_text)
             await settle(.4)
             var joined:=""
             for piece in d.work().pages:joined+=piece.text
             verify(joined==long_text and d.work().pages.size()>1,"automatic pages, no lost text")
+            verify(d.answer().text==long_text,"no new breaks in sent text")
+            d.page_change(1,true)
+            verify(d.answer().text==long_text+"\n","manual sheet retains its break")
+            d.undo()
             d.undo()
             d.editor.insert_text_at_caret("Private reply")
             await settle(.2)
@@ -238,6 +242,7 @@ func run()->void:
     j.state.briefings={"5":true}
     for dependency:String in j.event("somewhere").get("after",[]):
         j.state.events[dependency].done=true
+        j.state.events[dependency].step=j.event(dependency).steps.size()
     host._post_office_room(1)
     await wait_ready()
     await settle(1)
@@ -256,6 +261,10 @@ func run()->void:
     await settle(1.55)
     await shot("plane")
     verify(host.view=="ending_still" and j.state.get("flight_pending",false),"flight launched")
+    var retry:bool="--qa-landing-retry" in OS.get_cmdline_user_args()
+    var temp_path:=ProjectSettings.globalize_path(j.path+".tmp")
+    var sent:=FileAccess.get_sha256(j.path)
+    if retry:verify(DirAccess.make_dir_absolute(temp_path)==OK,"block only the temporary file")
     verify(FileAccess.get_sha256("user://postal_writing_desk.json")==personal,"no cross-write")
     await settle(2.8)
     await key(KEY_ESCAPE)
@@ -263,14 +272,43 @@ func run()->void:
     await key(KEY_S)
     await settle(3)
     await shot("landing")
-    await key(KEY_ENTER)
+    if retry:
+        await wait_ready()
+        verify(not host.busy and host.view=="ending_still" and node("SaveFailureNotice")!=null,"landing error visible")
+        verify(j.state.get("flight_pending",false) and FileAccess.get_sha256(j.path)==sent,"sent letter unchanged")
+        await shot("landing-retry")
+        var message:=node("LandingMessage") as Label
+        if is_instance_valid(message):print("LANDING_MESSAGE ",message.get_global_rect()," ",message.get_visible_line_count()," ",message.is_visible_in_tree())
+        verify(message!=null and message.is_visible_in_tree() and message.get_visible_line_count()==1 and message.get_parent().get_global_rect().encloses(message.get_global_rect()),"landing notice fits the paper")
+        if DisplayServer.get_name()!="headless" and is_instance_valid(message):
+            var frame:=root.get_texture().get_image()
+            var scale_px:=Vector2(frame.get_size())/Vector2(1600,900)
+            var box:=Rect2i(Rect2(Vector2(467,350)*scale_px,Vector2(666,95)*scale_px))
+            var pixels:=0
+            for y in range(box.position.y,box.end.y):
+                for x in range(box.position.x,box.end.x):
+                    if frame.get_pixel(x,y).get_luminance()<.54:pixels+=1
+            verify(pixels>60,"visible explanatory ink above retry buttons")
+        verify(DirAccess.remove_absolute(temp_path)==OK,"allow saving again")
+    if retry and en:await click("RetryLanding")
+    else:await key(KEY_ENTER)
+    if retry:
+        var deadline:=Time.get_ticks_msec()+8000
+        while (host.view!="title" or host.busy) and Time.get_ticks_msec()<deadline:await process_frame
+        verify(not host.busy and host.view=="title" and node("NewShift")!=null,"retry opens a playable title within eight real seconds")
     await settle(1)
     await settle(1.2)
     verify(host.view=="title" and j.state.finished and not j.state.get("flight_pending",false),"returned to title")
+    if retry:
+        var saved=load("res://scripts/campaign/five_day_state.gd").new()
+        saved.path=j.path
+        verify(saved.load_journey() and saved.state.finished and not saved.state.get("flight_pending",false),"completion survived restart")
+        verify(node("SaveFailureNotice")==null and node("EndingReel")==null,"clean title after retry")
     await shot("title")
     print("STATE ",host.view," ",j.token()," ",j.state.finished)
     print("DONE ",checks," ",errors)
-    quit(errors.size())
+    if errors.is_empty():root.propagate_notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+    else:quit(1)
 
 func tap(at:Vector2)->void:
     await click_at(at*1600/1440)

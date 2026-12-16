@@ -64,7 +64,7 @@ func cancel() -> void:
     queue_redraw()
 
 func _notification(what: int) -> void:
-    if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+    if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_WINDOW_FOCUS_OUT]:
         hovering = -1
         cancel()
 
@@ -178,6 +178,9 @@ func _gui_input(event: InputEvent) -> void:
         return
     if event.button_index != MOUSE_BUTTON_LEFT: return
     accept_event()
+    if event.canceled:
+        cancel()
+        return
     var slot := _slot(event.position.x)
     if event.pressed:
         grab_focus()

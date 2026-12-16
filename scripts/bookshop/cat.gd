@@ -73,6 +73,7 @@ func _gui_input(e:InputEvent)->void:
 	if e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_LEFT:
 		if e.canceled:
 			stop()
+			accept_event()
 			return
 		down=e.pressed
 		if down:touch(region(e.position),true)
@@ -85,6 +86,7 @@ func _gui_input(e:InputEvent)->void:
 
 func touch(part:String,pressed:=false)->void:
 	var now:=Time.get_ticks_msec()
+	# Only debounce region crossings during a stroke, not separate presses.
 	if part=="" or part==pending or (not pressed and now<switched) or now<cooldown.get(part,0) or level<=0:return
 	if part==last and player.playing:return
 	if transition and transition.is_valid():transition.kill()

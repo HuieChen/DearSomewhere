@@ -294,7 +294,7 @@ func _process(delta:float)->void:
     hovered=landmark
 
 func _notification(what:int)->void:
-    if what==NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+    if what in [NOTIFICATION_WM_WINDOW_FOCUS_OUT,NOTIFICATION_APPLICATION_FOCUS_OUT]:
         _put_down()
         if in_hand and get_viewport().gui_is_dragging():get_viewport().gui_cancel_drag()
     if what==NOTIFICATION_DRAG_END and in_hand:
@@ -308,7 +308,8 @@ func _notification(what:int)->void:
 func _input(event:InputEvent)->void:
     if not _live():return
     var right:bool=event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_RIGHT
-    if not (right or event.is_action_pressed("ui_cancel")):return
+    var interrupted:bool=event is InputEventMouseButton and event.canceled and event.button_index==MOUSE_BUTTON_LEFT
+    if not (interrupted or right or event.is_action_pressed("ui_cancel")):return
     var viewport:=get_viewport()
     if in_hand and viewport.gui_is_dragging():
         viewport.gui_cancel_drag()

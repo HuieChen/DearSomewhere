@@ -139,7 +139,10 @@ func postage_rect(i:int)->Rect2:
 	return Rect2(1020+i*94,108,76,58)
 
 func _notification(what:int)->void:
-	if what!=NOTIFICATION_WM_WINDOW_FOCUS_OUT or not working or not is_inside_tree():return
+	if what not in [NOTIFICATION_WM_WINDOW_FOCUS_OUT,NOTIFICATION_APPLICATION_FOCUS_OUT] or not working or not is_inside_tree():return
+	_cancel_grip()
+
+func _cancel_grip()->void:
 	if pressing_edge:_fold_to(0.0)
 	working.cancel_drag()
 
@@ -152,6 +155,10 @@ func _gui_input(e:InputEvent)->void:
 			stamp=NAMES[e.keycode-KEY_1];changed();accept_event()
 		return
 	if e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_LEFT:
+		if e.canceled:
+			_cancel_grip()
+			accept_event()
+			return
 		if e.pressed:
 			grab_focus();start=e.position
 			if not assigned_postage and stage in ["FOLDING","ENVELOPE"]:
