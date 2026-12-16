@@ -98,7 +98,7 @@ static func tab(b:Button,color:=STOCK)->void:
 	for key in ["font_color","font_hover_color","font_pressed_color","font_focus_color"]:
 		b.add_theme_color_override(key,INK if color.get_luminance()>.47 else STOCK)
 
-static func cover(parent:Control,n:int,title:String,back:String,en:bool)->void:
+static func cover(parent:Control,n:int,title:String,author:String,back:String,en:bool)->void:
 	var size:=Vector2(510,710)
 	var front:=Rect2(Vector2(540,60),size)
 	var c:=Color(PALETTE[n])
@@ -114,11 +114,12 @@ static func cover(parent:Control,n:int,title:String,back:String,en:bool)->void:
 		print_on(board,back,Rect2(74,165,392,348),25,STOCK,false)
 		icon(board,MOTIFS[n],Rect2(222,560,88,88),STOCK)
 	elif n==5:
-		print_on(board,"如何假装读过一本名著",Rect2(44,94,445,84),40,STOCK)
+		print_on(board,title,Rect2(44,89,445,65),40,STOCK)
+		print_on(board,author,Rect2(55,153,424,43),21,STOCK).name="CoverAuthor"
 		var photo:=AtlasTexture.new()
 		photo.atlas=preload("res://assets/bookshop/rodin_1979_138.jpg")
 		photo.region=Rect2(12,48,576,558)
-		var plate:=UI.texture(board,"",Rect2(55,189,424,411))
+		var plate:=UI.texture(board,"",Rect2(66,208,402,390))
 		plate.texture=photo
 		plate.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
 		var ink:=ShaderMaterial.new()
@@ -127,9 +128,17 @@ static func cover(parent:Control,n:int,title:String,back:String,en:bool)->void:
 		print_on(board,"An intellectual bestseller" if en else "知识界畅销读物",Rect2(55,618,321,51),19,STOCK,false)
 		print_on(board,"Copies sold: 3" if en else "销量：3",Rect2(352,618,130,51),17,STOCK)
 	else:
-		print_on(board,title,Rect2(66,119,402,201),41,STOCK)
-		icon(board,MOTIFS[n],Rect2(166,348,200,200),STOCK)
-		print_on(board,"SOLMERE PRESS" if en else "Solmere   ·   小镇印本",Rect2(63,597,406,60),18,STOCK)
+		var plates=preload("res://scripts/bookshop/plates.gd")
+		var original:Texture2D=plates.load_plate("S%02d"%(n+1))
+		print_on(board,title,Rect2(58,93,420,167),35 if title.length()>17 else 39,STOCK)
+		var picture:=AtlasTexture.new()
+		picture.atlas=original
+		picture.region=plates.crop(original,Vector2(420,314),original.get_width()<original.get_height(),"S%02d"%(n+1))
+		card(board,Rect2(54,271,426,320),STOCK)
+		var print_art:=UI.texture(board,"",Rect2(57,274,420,314))
+		print_art.texture=picture
+		print_art.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		print_on(board,"SOLMERE PRESS" if en else "Solmere   ·   小镇印本",Rect2(63,600,406,60),18,STOCK)
 	card(board,Rect2(51,677,430,1),Color("fff4d799"))
 	grain(board,Rect2(Vector2.ZERO,size),.72)
 
@@ -170,7 +179,7 @@ static func tie(parent:Control,x:int,y:int,tint:Color,variant:int)->void:
 	strand(knot,[Vector2(0,0),Vector2(18,-15),Vector2(39,-24),Vector2(50,-23),Vector2(55,-16),Vector2(52,-8),Vector2(41,-2),Vector2(29,0),Vector2(9,0),Vector2(-2,-2)],tint,5)
 	strand(knot,[Vector2(-5,-6),Vector2(1,6)],tint.darkened(.12),11)
 
-static func wrapper(parcel:Button,variant:int,step:int,message:String,caption:String,en:bool,number:int)->void:
+static func wrapper(parcel:Button,variant:int,step:int,credit:String,message:String,caption:String,en:bool,number:int)->void:
 	var paper:=Color(["dbad73","c99868","eac38a"][variant])
 	var tint:=Color(["994830","446458","885735"][variant])
 	var left:bool=variant!=1
@@ -192,7 +201,8 @@ static func wrapper(parcel:Button,variant:int,step:int,message:String,caption:St
 	tag.rotation=[-.052,.035,-.018][variant]
 	grain(tag,Rect2(0,0,334,282),.24)
 	var x:=41 if left else 12
-	var header:=print_on(tag,"BOOKSELLER’S NOTE" if en else "店 员 荐 书",Rect2(x,13,214,36),16 if en else 18,tint,false)
+	var header:=print_on(tag,credit,Rect2(x,13,200,36),18,tint,false)
+	header.name="ResidentCredit"
 	header.add_theme_constant_override("outline_size",0)
 	print_on(tag,"№  0%d"%number,Rect2(x+203,12,68,36),16,tint)
 	card(tag,Rect2(x,52,270,1),Color(tint,.55))
@@ -201,4 +211,12 @@ static func wrapper(parcel:Button,variant:int,step:int,message:String,caption:St
 	quote.add_theme_constant_override("line_spacing",1)
 	if step==0:tie(parcel,41 if left else 325,328,tint,variant)
 	print_on(parcel,caption,Rect2(86 if left else 10,351,268,51),21,INK)
+
+
+static func edition_cover(host:Control,book:Dictionary,en:bool,year:int,language:String,sold:bool)->void:
+	var jacket:=preload("res://scripts/bookshop/jackets.gd").new()
+	jacket.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	jacket.name="EditionJacket"
+	UI.place(jacket,host,Rect2(540,60,510,710))
+	jacket.set_type(book,en,year,language,sold)
 

@@ -77,19 +77,17 @@ func _gui_input(e:InputEvent)->void:
 			return
 		down=e.pressed
 		if down:touch(region(e.position),true)
-		elif last=="head" and player.get_playback_position()>.65:stop()
+		elif pending.is_empty() and last=="head" and player.get_playback_position()>.65:stop()
 		accept_event()
 	elif e is InputEventMouseMotion and down:
 		var part:=region(e.position)
 		if part=="":stop()
 		elif part!=last:touch(part)
 
-func touch(part:String,direct:=false)->void:
+func touch(part:String,pressed:=false)->void:
 	var now:=Time.get_ticks_msec()
-	# Crossing boundaries while stroking is debounced. A fresh press is
-	# intentional even when it lands before the previous fade has ended.
-	if part=="" or (not direct and now<switched) or now<cooldown.get(part,0) or level<=0:return
-	if part==pending:return
+	# Only debounce region crossings during a stroke, not separate presses.
+	if part=="" or part==pending or (not pressed and now<switched) or now<cooldown.get(part,0) or level<=0:return
 	if part==last and player.playing:return
 	if transition and transition.is_valid():transition.kill()
 	pending=part
@@ -117,5 +115,5 @@ func stop()->void:
 	transition.tween_callback(player.stop)
 
 func _notification(what:int)->void:
-	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT,NOTIFICATION_WM_WINDOW_FOCUS_OUT]:stop()
+	if what==NOTIFICATION_APPLICATION_FOCUS_OUT or what==NOTIFICATION_WM_WINDOW_FOCUS_OUT:stop()
 

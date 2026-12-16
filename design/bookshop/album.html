@@ -15,14 +15,14 @@ button:hover,a:hover{color:var(--rust)}
 button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid #be7031;outline-offset:3px}
 [hidden]{display:none!important}
 main{display:grid;grid-template-columns:244px minmax(0,1fr);gap:clamp(24px,3vw,55px);max-width:1890px;margin:0 auto;padding:clamp(16px,2.5vw,46px)}
-aside{position:sticky;top:24px;align-self:start}
+aside{position:sticky;top:20px;align-self:start;max-height:calc(100vh - 36px);overflow:auto;padding-left:9px}
 em,.num,small{font:normal 14px Georgia,serif;letter-spacing:.06em;color:var(--rust)}
 em{letter-spacing:.14em;font-size:13px}
 h1,h2,h3{font-family:STSong,"Songti SC",SimSun,serif}
 h1{font-size:34px;letter-spacing:.07em;line-height:1.3;margin:9px 0 24px}
 h2{font-size:clamp(21px,2vw,31px);line-height:1.3;margin:0}
 nav{border-block:1px solid var(--line);padding:10px 0;margin-bottom:16px}
-nav button{position:relative;display:flex;gap:9px;width:100%;align-items:center;text-align:left;font-size:15px;padding:11px 4px}
+nav button{position:relative;display:flex;gap:9px;width:100%;align-items:center;text-align:left;font-size:15px;padding:clamp(3px,calc(3.7vh - 24px),10px) 4px}
 nav small{color:#857562;font-size:13px;margin-left:auto}
 nav [aria-current=true]{color:var(--rust);font-weight:700}
 nav [aria-current=true]:before{content:"";background:var(--rust);width:3px;height:17px;position:absolute;left:-7px}
@@ -54,7 +54,7 @@ summary{cursor:pointer;color:var(--ink)}
 details a{display:inline-block;color:var(--rust);margin:4px 12px 4px 0}
 @media(max-width:900px){
 main{display:block;padding:16px}
-aside{position:static;margin-bottom:17px}
+aside{position:static;margin-bottom:17px;max-height:none;padding-left:0}
 nav{display:flex;overflow-x:auto;gap:18px;white-space:nowrap;margin-bottom:10px;padding:0}
 nav button{width:auto}
 nav small,aside .subtle{display:none}
@@ -85,24 +85,24 @@ footer{gap:8px}
 <footer>
 <button id="prev" class="pill">← 上一张</button>
 <button id="next" class="pill primary">下一张 →</button>
-<button id="toggle" class="pill">隐藏标记</button>
+<button id="toggle" class="pill">显示标记</button>
 <a id="raw" target="_blank" rel="noopener">查看原图 ↗</a>
 </footer>
 </section>
 <section id="tiles" hidden>
-<header><h2>全部操作</h2><span class="num" id="total"></span></header>
-<input id="search" type="search" aria-label="搜索操作" placeholder="找一找，比如借书、拆开、装订">
+<header><h2>全部操作和封面</h2><span class="num" id="total"></span></header>
+<input id="search" type="search" aria-label="搜索操作" placeholder="找操作、书名或作者，比如借书、呐喊、鲁迅">
 <div id="results"></div>
 </section>
 <details><summary>关于荐书笺和这次拍摄</summary>
-<p>六个纸包里装的是小镇的原创短篇。没查到直接评论这些短篇的文章。店员的推荐根据原稿另写，同题材的书评仅供参考。按纸包顺序列在下面，打开外部链接需要联网。</p>
+<p>六个纸包里装的是小镇的原创短篇。没查到直接评论这些短篇的文章。小镇居民的推荐根据原稿另写，同题材的书评仅供参考。按纸包顺序列在下面，打开外部链接需要联网。</p>
 <a href="https://culture.caixin.com/2016-05-23/100946414.html" target="_blank" rel="noopener">01 财新《读书装腔指南》</a>
 <a href="https://book.douban.com/review/8379817/" target="_blank" rel="noopener">02 《看不见的森林》书评</a>
 <a href="https://m.thepaper.cn/newsDetail_forward_29944017" target="_blank" rel="noopener">03 人民文学出版社谈《棋王》</a>
 <a href="https://book.douban.com/subject/1024846/" target="_blank" rel="noopener">04 《所罗门王的指环》读者短评</a>
 <a href="https://book.douban.com/review/9751033/" target="_blank" rel="noopener">05 《见字如面》书评</a>
 <a href="https://book.douban.com/review/17571041/" target="_blank" rel="noopener">06 《日日是好日》书评</a>
-<p>在独立测试存档里，从进店开始拍摄。借书人、读者留言、随笔和信件由测试脚本示范填写，内容留在本机。最后几张用预设通关状态检查再次进店。所有原图均为 1600 × 900 像素，位置标记可以关闭。</p>
+<p>在独立测试存档里，从进店开始拍摄。借书人、读者留言、随笔和信件由测试脚本示范填写，内容留在本机。再访一章使用已通关的测试存档。图册末尾收了全店 182 本书各自的封面。所有原图均为 1600 × 900 像素，操作标记仅在图册中按需开启。</p>
 </details>
 </article>
 </main>
@@ -112,7 +112,7 @@ const el=id=>document.getElementById(id);
 const chapters=[...new Set(pages.map(p=>p.chapter))];
 const format=n=>String(n).padStart(2,'0');
 const src=p=>'images/'+p.id+'.png';
-let active=pages.findIndex(p=>p.id==='blind'), marks=true;
+let active=0, marks=false;
 function button(parent,label,fn){
  const btn=document.createElement('button');
  btn.textContent=label;
@@ -155,12 +155,21 @@ function show(i){
  el('all').textContent='全部缩略图';
  el('title').textContent=el('screen').alt=p.title;
  el('caption').textContent=p.caption;
+ if(p.collection){
+  const link=document.createElement('a');
+  link.textContent=' 馆藏记录 ↗';
+  link.href=p.collection;
+  link.target='_blank';
+  link.rel='noopener';
+  el('caption').append(link);
+ }
  el('count').textContent=String(active+1).padStart(3,'0')+' / '+pages.length;
  el('original').href=el('raw').href=el('screen').src=src(p);
  el('prev').disabled=!active;
  el('next').disabled=active===pages.length-1;
  Array.from(el('chapter').children).forEach((btn,j)=>btn.setAttribute('aria-current',String(chapters[j]===p.chapter)));
  const tab=el('chapter').querySelector('[aria-current=true]');
+ if(tab && tab.offsetTop+tab.offsetHeight>el('chapter').parentElement.clientHeight)tab.scrollIntoView({block:'nearest'});
  if(tab&&el('chapter').scrollWidth>el('chapter').clientWidth){
   el('chapter').scrollLeft=tab.offsetLeft-el('chapter').offsetLeft-8;
  }
