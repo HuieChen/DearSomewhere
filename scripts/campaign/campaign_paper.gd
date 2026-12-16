@@ -126,7 +126,7 @@ func configure(owner_node:Node,data:Dictionary,kept:bool=false)->void:
     elif expected_token in ["theo:2","radio:2"] or step.has("desk_work"):bounds=Rect2(230,90,1140,720)
     elif expected_token=="visible:1":bounds=Rect2(230,90,1140,720)
     elif expected_token in ["returned_mayor:2","dog_gift:1"]:
-        bounds=Rect2(100,198,1400,654)
+        bounds=Rect2(100,123,1400,654)
     elif compact_choice:
         var height:float = 224+step.options.size()*75
         bounds = Rect2(388,(900-height)*0.5,824,height)
@@ -153,17 +153,20 @@ func configure(owner_node:Node,data:Dictionary,kept:bool=false)->void:
             UI.place(backdrop,self,Rect2(0,0,1600,900))
             _hide_street_target()
         elif str(step.place)!="post_office":
+            # A tabletop close-up fills the view. Keep the painted front edge,
+            # excluding the post office window, parcels, telephone and cabinets.
             var wood := AtlasTexture.new()
             wood.atlas = MailDesk.COUNTER
-            var stock := wood.atlas.get_size()
-            wood.region = Rect2(0,stock.y*.25,stock.x,stock.y*.75)
+            wood.region = Rect2(200,182,1280,720)
+            wood.filter_clip = true
             var worktop := TextureRect.new()
             worktop.name="FieldWorkSurface"
             worktop.texture = wood
             worktop.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
             worktop.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
             worktop.mouse_filter = MOUSE_FILTER_IGNORE
-            UI.place(worktop,self,Rect2(0,192,1600,708))
+            add_child(worktop)
+            worktop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
         elif controller.host.view not in controller.host.SHOP_INTERIORS: MailDesk.counter(self)
         surface=Control.new()
         UI.place(surface,self,bounds)
