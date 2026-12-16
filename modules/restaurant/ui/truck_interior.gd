@@ -3,6 +3,7 @@ extends Control
 const Art = preload("res://modules/restaurant/assets/truck_art.gd")
 const Table = preload("res://modules/restaurant/ui/worktop_view.gd")
 var table: Control
+var _knife_cover := Polygon2D.new()
 var counter_only: Array[Control] = []
 var service_counter := false
 const DESIGN := Vector2(1600,900)
@@ -252,14 +253,13 @@ func _ready()->void:
 	window.name = "TruckWindowPainting"
 	preload("res://scripts/rebuild/room_light.gd").attach(window,"food_truck",minute)
 	preload("res://scripts/rebuild/room_light.gd").seat(chef,"food_truck",minute,631.0)
-	var cleared:=Polygon2D.new()
-	cleared.texture=room
-	cleared.polygon=PackedVector2Array([Vector2(589,787),Vector2(691,693),Vector2(716,696),Vector2(673,753),Vector2(612,803)])
+	_knife_cover.texture=room
+	_knife_cover.polygon=PackedVector2Array([Vector2(589,787),Vector2(691,693),Vector2(716,696),Vector2(673,753),Vector2(612,803)])
 	var uv:=PackedVector2Array()
-	for point in cleared.polygon:uv.append((point+Vector2(368,0))*Vector2(room.get_size())/DESIGN)
-	cleared.uv=uv
-	cleared.material=window.material
-	canvas.add_child(cleared)
+	for point in _knife_cover.polygon:uv.append((point+Vector2(368,0))*Vector2(room.get_size())/DESIGN)
+	_knife_cover.uv=uv
+	_knife_cover.material=window.material
+	canvas.add_child(_knife_cover)
 	table = Table.new()
 	table.room = self
 	canvas.add_child(table)
@@ -381,6 +381,7 @@ func present_service_counter() -> void:
 	canvas.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_DISABLED
 	cupboard_entry.hide()
 	fridge_entry.hide()
+	_knife_cover.hide()
 	table.present_service_surface()
 	refresh()
 
@@ -390,6 +391,7 @@ func refresh()->void:
 	if is_instance_valid(open_service):
 		open_service.visible = station == "room" and kitchen.session.phase == "prep"
 	table.visible=(station=="room" and not moving) or fridge.get_parent()==kitchen.layer
+	var use_worktop := table.visible and not service_counter
 	for id:String in buttons:
 		var stocked:=bool(kitchen._stock.get(id,true))
 		var held:bool=is_instance_valid(kitchen.world._held) and kitchen.world._held.get_meta("id","")==id
@@ -397,16 +399,17 @@ func refresh()->void:
 		# Only tabletop items follow the change of view. The button carries
 		# both the painted item and its hit mask; always use the original anchor.
 		if b.counter_anchor.is_finite():
-			var foot:=Table.VIEW*b.counter_anchor if table.visible else b.counter_anchor
-			b.scale=Table.VIEW.get_scale() if table.visible else Vector2.ONE/canvas.scale
+			var foot:=Table.VIEW*b.counter_anchor if use_worktop else b.counter_anchor
+			b.scale=Table.VIEW.get_scale() if use_worktop else Vector2.ONE/canvas.scale
 			b.position=foot-b.pivot_offset
-		b.visible=not service_counter and (stocked or held)
+		# Leave the cupboard stocked in the painting. The basket owns picking.
+		b.visible = (b.get_parent()==canvas and stocked) if service_counter else (stocked or held)
 		# An adjacent bottle cannot take a return click meant for the item in hand.
-		var selectable := held or not is_instance_valid(kitchen.world._held)
+		var selectable := not service_counter and (held or not is_instance_valid(kitchen.world._held))
 		b.mouse_filter = Control.MOUSE_FILTER_STOP if selectable else Control.MOUSE_FILTER_IGNORE
 		b.focus_mode = Control.FOCUS_ALL if selectable else Control.FOCUS_NONE
 		b.moving_art.visible = stocked
-		b.tooltip_text=captions[id] if stocked else words("放回原位","Return to its place")
+		b.tooltip_text = "" if service_counter else (captions[id] if stocked else words("放回原位","Return to its place"))
 		b.accessibility_name = b.tooltip_text
 
 	for item in counter_only:item.visible=not service_counter and table.visible

@@ -5,7 +5,8 @@ const UI = preload("res://scripts/ui/paper_ui.gd")
 const Basket = preload("res://modules/restaurant/ui/truck_basket.gd")
 const Sprites = preload("res://modules/restaurant/assets/sprite_library.gd")
 const PlateInk = preload("res://modules/restaurant/world/plate_sauce.gd")
-const START_CENTER := Vector2(800,756)
+# Keep the action between the guest and the board, clear of the dialogue arrow.
+const START_CENTER := Vector2(800,671)
 var game: Node
 var english := false
 var phase := "order"
