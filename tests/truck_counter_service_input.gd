@@ -1098,6 +1098,20 @@ func visit(day:int,place:String,minute:int)->void:
 		await create_timer(.25).timeout
 		if not verify(game._modal_kind=="result" and game.session.served==3,"no fourth order"):return
 		await snap("shift")
+		var shift_actions := game.modal_body.get_child(-1) as HBoxContainer
+		if not verify(shift_actions != null and shift_actions.get_child_count() == 2, "two settlement actions"):return
+		var shift_leave := shift_actions.get_child(0) as Button
+		var shift_journal := shift_actions.get_child(1) as Button
+		for action:Button in [shift_leave, shift_journal]:
+			for state in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
+				var stock := action.get_theme_stylebox(state) as StyleBoxTexture
+				if not verify(stock != null, "paper edge on settlement " + state):return
+				var tint := stock.modulate_color
+				verify(tint.r > tint.g and tint.g > tint.b, "warm paper on settlement " + state)
+			var ink := action.get_theme_color("font_color")
+			verify(ink.r > ink.g and ink.g > ink.b, "warm dark text on settlement")
+		verify(shift_leave.get_theme_stylebox("normal").modulate_color != shift_journal.get_theme_stylebox("normal").modulate_color,
+			"primary action stands out from cookbook")
 	else:
 		key(KEY_ESCAPE)
 		await create_timer(.28).timeout

@@ -1,6 +1,7 @@
 extends Node
 ## One customer owns the conversation, basket, board, pan and plate until served.
 ## The street-facing view has no interactive working surface.
+const PaperAction = preload("res://modules/restaurant/ui/paper_action.gd")
 const UI = preload("res://scripts/ui/paper_ui.gd")
 const Basket = preload("res://modules/restaurant/ui/truck_basket.gd")
 const Sprites = preload("res://modules/restaurant/assets/sprite_library.gd")
@@ -105,7 +106,7 @@ func _install_tools() -> void:
 	plate.name = "PlateMeal"
 	plate.position = Vector2(1214,82)
 	plate.size.y = 68
-	UI.apply_button_style(plate,false,true)
+	PaperAction.style(plate,false,true)
 	heat_note.name = "PanDoneness"
 	heat_note.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	heat_note.add_theme_font_override("font",UI.ACTION_FONT)
@@ -396,7 +397,7 @@ func _spice_button(item:Dictionary) -> void:
 	var button := Button.new()
 	button.name = "Season_"+id
 	button.custom_minimum_size = Vector2(90,90)
-	UI.apply_button_style(button)
+	PaperAction.style(button)
 	button.tooltip_text = game.ingredient_label(id)
 	button.accessibility_name = button.tooltip_text
 	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND

@@ -23,7 +23,7 @@ const UI = preload("res://scripts/ui/paper_ui.gd")
 const Talk = preload("res://scripts/rebuild/scene_dialogue.gd")
 const CREAM: = UI.INK
 const MUTED: = Color("7b7060")
-const ACCENT: = UI.ACTION_INK
+const ACCENT := PaperAction.ACCENT
 const DARK: = Color("382e25")
 
 var session = Session.new()
@@ -404,7 +404,7 @@ func _build_ui() -> void :
 	theme.set_color("font_pressed_color", "Button", DARK)
 	theme.set_color("font_disabled_color", "Button", MUTED)
 	var sample := Button.new()
-	UI.apply_button_style(sample, true)
+	PaperAction.style(sample, true)
 	for state in ["normal","hover","pressed","hover_pressed","disabled","focus"]:
 		theme.set_stylebox(state, "Button", sample.get_theme_stylebox(state))
 	sample.free()
@@ -1715,7 +1715,7 @@ func _serve(status: Label = null, serving_confirmed := false) -> void:
 	var actions := _row(modal_body)
 	actions.alignment = BoxContainer.ALIGNMENT_CENTER
 	var feedback := _button(actions, "看看客人的反馈  ▶", _show_serve_feedback, 310)
-	UI.apply_button_style(feedback, false, true)
+	PaperAction.style(feedback, false, true)
 	feedback.custom_minimum_size.y = 58
 
 func _show_serve_problem(message: String, status: Label) -> void:
@@ -2392,7 +2392,7 @@ func _settle(show_result: bool = true) -> void :
 	var journal:=_button(actions,"翻开厨房手记",_show_cookbook,292)
 	for button:Button in [leave,journal]:
 		button.alignment=HORIZONTAL_ALIGNMENT_CENTER
-		UI.apply_stationery_action(button,button==leave)
+		PaperAction.style(button, false, button == leave)
 
 func _ledger_row(parent:Control,caption:String,value:String)->void:
 	var row:=_row(parent)
@@ -2653,7 +2653,7 @@ func _show_plating(review_before_serving := false) -> void :
 	rack.name = "PlateSeasoningRack"
 	if is_instance_valid(service): rack.hide()
 	var sauces: = OptionButton.new()
-	UI.apply_button_style(sauces, true)
+	PaperAction.style(sauces, true)
 	sauces.custom_minimum_size = Vector2(300, 42)
 	var first_available_sauce := -1
 	for id in ["ketchup", "mayonnaise", "mustard", "chili_sauce", "soy_sauce", "honey", "sesame_oil",
@@ -2751,17 +2751,19 @@ func _show_plating(review_before_serving := false) -> void :
 		if not (tools.is_ancestor_of(tab) or tab.get_parent() in [actions, check_row]):continue
 		var bottom := tab.get_parent() == actions
 		var primary := tab == serve or tab == return_to_stove or tab.name == "PlateAll"
-		UI.apply_button_style(tab, false, primary)
+		PaperAction.style(tab, false, primary)
 		tab.alignment = HORIZONTAL_ALIGNMENT_CENTER
 		tab.add_theme_font_size_override("font_size", 28 if bottom else 25)
 		tab.custom_minimum_size.y = 66 if bottom else 52
 		if bottom:tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		if tab.get_parent() == vessel_row:
-			UI.Fittings.dish_selector(tab, tab.get_index()==1)
+			UI.Fittings.dish_selector(tab, tab.get_index()==1, PaperAction.HONEY, PaperAction.ACCENT)
 		elif tab.get_parent() == groups:
 			UI.Fittings.surface(tab,"paper",Color("fff0d2"),UI.ACTION_INSET)
 		elif bottom and tab != serve:
 			UI.Fittings.surface(tab,"ticket",Color("fff2d7"),UI.ACTION_INSET)
+		if tab.get_parent() == groups or (bottom and tab != serve):
+			PaperAction.warm_focus(tab)
 	# The same layout may be edited after a warning (e.g. by adding hot broth).
 	# A previous confirmation must not apply to that new plate.
 	var refresh := func():
@@ -2957,7 +2959,7 @@ func _dock_button(parent: Node, text: String, callback: Callable, width: float, 
 	button.custom_minimum_size.y = 34
 	button.add_theme_font_size_override("font_size", 18)
 	if context.get("food_truck", false):
-		UI.apply_button_style(button)
+		PaperAction.style(button)
 		button.add_theme_font_size_override("font_size",truck_font_size)
 		for state: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 			button.add_theme_color_override(state, DARK)

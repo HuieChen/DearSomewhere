@@ -1,0 +1,70 @@
+[eyes.log]
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+OpenGL API 3.3.0 NVIDIA 566.24 - Compatibility - Using Device: NVIDIA - NVIDIA GeForce RTX 4050 Laptop GPU
+
+SHOP_BASELINE bookstore inside
+EYE_PIXELS 30
+PET head 1
+PET rump 2
+PET tail 3
+PET belly 4
+DAY 1 true
+DAY 2 false
+DAY 3 true
+DAY 4 true
+DAY 5 true
+SHOP_RESULT 86 errors []
+
+[restart.log]
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+OpenGL API 3.3.0 NVIDIA 566.24 - Compatibility - Using Device: NVIDIA - NVIDIA GeForce RTX 4050 Laptop GPU
+
+SHOP_BASELINE bookstore inside
+PET head 1
+PET rump 2
+PET tail 3
+PET belly 4
+DAY 1 true
+DAY 2 false
+DAY 3 true
+DAY 4 true
+DAY 5 true
+SHOP_RESULT 55 errors []
+
+[profiles2.log]
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+LIBRARY_CHECKS 182 FAILURES 0
+
+[layout3.log]
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+OpenGL API 3.3.0 NVIDIA 566.24 - Compatibility - Using Device: NVIDIA - NVIDIA GeForce RTX 4050 Laptop GPU
+
+TEXT_LAYOUT 252 FAILED 0
+
+[pack-shop.log]
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+RUNTIME_PACK_VERIFIED 4362.0 entries
+
+[boot.log]
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+OpenGL API 3.3.0 NVIDIA 566.24 - Compatibility - Using Device: NVIDIA - NVIDIA GeForce RTX 4050 Laptop GPU
+
+
+[game.log]
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+OpenGL API 3.3.0 NVIDIA 566.24 - Compatibility - Using Device: NVIDIA - NVIDIA GeForce RTX 4050 Laptop GPU
+
+SHOP_BASELINE bookstore inside
+EYE_PIXELS 30
+PET head 1
+PET rump 2
+PET tail 3
+PET belly 4
+DAY 1 true
+DAY 2 false
+DAY 3 true
+DAY 4 true
+DAY 5 true
+SHOP_RESULT 86 errors []
