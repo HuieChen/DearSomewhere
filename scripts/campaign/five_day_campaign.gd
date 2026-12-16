@@ -2609,7 +2609,7 @@ func _resume_inspection(token:String,work:Dictionary,brief:bool)->String:
         var book:=preload("res://scripts/campaign/claim_book.gd")
         for row:Array in book.CELLS[token.get_slice(":",0)]:
             if selected!=row[0][0]:continue
-            if brief:return host._tr("核对所选件号 %s","Check your pick · %s") % selected
+            if brief:return host._tr("核对所选件号 %s","You marked %s") % selected
             if token=="theo:1":
                 return host._tr("你标了 %s。和信封上的件号对得上吗？","You marked %s. Does it match the number on the envelope?") % selected
             return host._tr("你标了 %s。和包裹上的运单号对得上吗？","You marked %s. Does it match the parcel label?") % selected

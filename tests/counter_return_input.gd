@@ -37,21 +37,41 @@ func check_return(id:String,index:int)->void:
         await key(KEY_ESCAPE)
         await wait_ready()
 
+func check_ink(needle:String)->void:
+    var ink:=""
+    for row:Label in node("OpenTasks").rows:
+        ink+=row.text
+    verify(needle.to_lower() in ink.to_lower(),"visible task slip contains "+needle)
+
 func check_receipt(id:String,number:String)->void:
     setup_step(id,1)
     var j=host.campaign.journey
-    j.state.events[id].work["1"]={"answer":{"receipt":number}}
     host._post_office_room(0)
+    await wait_ready()
+    if not await click("OpenTasks"):return
+    if not await click("TasksToInspect"):return
+    await settle(.4)
+    if not await click("LedgerMatch1"):return
+    await key(KEY_ESCAPE)
     await wait_ready()
     var before:Dictionary=j.state.duplicate(true)
     await check_slip(id+"-marked",number,number)
+    check_ink(number)
     var clue:String=host.campaign._short_task(host.campaign._task_summary())
     verify(number in clue and not ("…" in clue),"show only the player's selected number")
     verify(j.state==before,"reading the receipt is not a claim")
     verify(node("OpeningMossnerBubble")==null or not node("OpeningMossnerBubble").is_visible_in_tree(),"no stale talk target during collection")
-    j.state.events[id].work["1"].answer.receipt=""
-    host.campaign._refresh_task_caption()
+    if not await click("OpenTasks"):return
+    if not await click("TasksToInspect"):return
+    await settle(.4)
+    if not await click("LedgerMatch1"):return
+    await key(KEY_ESCAPE)
+    await wait_ready()
+    verify(j.work(id).get("answer",{}).get("receipt","").is_empty(),"a second press clears the actual selection")
     verify(not number in host.campaign._task_summary(),"clearing a mark also clears the direction")
+    var stale:={"receipt":"old-9999"}
+    for brief in [false,true]:
+        verify(not "9999" in host.campaign._resume_inspection(j.token(),stale,brief),"do not copy a stale row from an old save")
 
 func check_irene()->void:
     setup_step("war_letter",1)
@@ -72,11 +92,47 @@ func check_irene()->void:
     verify(node("SenderInstruction")!=null and node("DrawOutLetter")!=null,"the original sealed envelope opens on the counter")
     verify(not j.work("war_letter").get("answer",{}).get("extracted",false) and j.token()=="war_letter:1","no automatic extraction")
     await shot("irene-counter")
+    if not await click("AddressChanges"):return
+    await shot("irene-street")
+    if not await click("AddressChanges"):return
+    verify(not node("DrawOutLetter").opened and j.token()=="war_letter:1","checking the address keeps the private letter sealed")
+    var pull:=node("DrawOutLetter")
+    await click_at(pull.get_global_transform()*pull.grip())
+    await settle(.35)
+    verify(pull.opened and not host.modal.answer.get("extracted",false),"only the flap opens")
+    await key(KEY_ESCAPE)
+    await wait_ready()
+    await check_slip("irene-flap","抽出","Pull out")
+    check_ink(host._tr("抽出","Pull"))
+    if not await click("OpenTasks"):return
+    if not await click("TasksToInspect"):return
+    await settle(.45)
+    if not verify(node("DrawOutLetter")!=null and node("DrawOutLetter").opened,"return to the opened envelope"):return
+    await extract_sheet()
+    verify(host.modal.answer.get("extracted",false),"the player pulls out the sheets")
+    if not await click("PageNext"):return
+    await wait_for_sheet(host.modal.get("reading_stack"))
+    await settle(.35)
+    verify(host.modal.page==1,"turn to the second original sheet")
+    await key(KEY_ESCAPE)
+    await wait_ready()
+    await check_slip("irene-paused","读完","Finish")
+    check_ink(host._tr("读完","Finish"))
+    verify(j.token()=="war_letter:1","leaving early does not finish the letter")
+    if not await click("OpenTasks"):return
+    await settle(.35)
+    await shot("irene-bookmark")
+    if not await click("TasksToInspect"):return
+    await settle(.45)
+    verify(node("DrawOutLetter")==null and host.modal.answer.get("extracted",false),"no repeat extraction after returning")
+    verify(host.modal.page==1 and j.token()=="war_letter:1","continue on the actual second sheet")
+    await shot("irene-resumed")
     await key(KEY_ESCAPE)
     await wait_ready()
 
 func run()->void:
     root.unfocusable=true
+    root.size=Vector2i(960,540) if "--english" in OS.get_cmdline_user_args() else Vector2i(1280,720)
     root.content_scale_size=Vector2i(1600,900)
     root.content_scale_mode=Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
     host=Host.new()
