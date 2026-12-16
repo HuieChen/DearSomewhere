@@ -73,6 +73,14 @@ func check_receipt(id:String,number:String)->void:
     for brief in [false,true]:
         verify(not "9999" in host.campaign._resume_inspection(j.token(),stale,brief),"do not copy a stale row from an old save")
 
+func check_letter_tab(expected:String)->void:
+    var action:=node("TasksToInspect") as Button
+    if not verify(action!=null and action.text==expected,"the action matches the state of the letter"):return
+    var width:=action.get_theme_font("font").get_string_size(action.text,HORIZONTAL_ALIGNMENT_LEFT,-1,action.get_theme_font_size("font_size")).x
+    var available:=action.size.x-action.get_theme_stylebox("normal").get_minimum_size().x
+    print("LETTER_TAB ",expected," width=",width," available=",available)
+    verify(width<=available and action.get_global_rect().end.x<=node("OpenMailRecords").get_global_rect().position.x,"full letter action fits beside Notes")
+
 func check_irene()->void:
     setup_step("war_letter",1)
     host._post_office_room(1)
@@ -86,6 +94,7 @@ func check_irene()->void:
     verify(j.state==prior and host.post_office_room_index==0,"return without reading")
     if not await click("OpenTasks"):return
     await settle(.4)
+    check_letter_tab(host._tr("查看信封","Envelope"))
     await shot("irene-slip")
     if not await click("TasksToInspect"):return
     await settle(.5)
@@ -121,6 +130,7 @@ func check_irene()->void:
     verify(j.token()=="war_letter:1","leaving early does not finish the letter")
     if not await click("OpenTasks"):return
     await settle(.35)
+    check_letter_tab(host._tr("继续读信","Resume"))
     await shot("irene-bookmark")
     if not await click("TasksToInspect"):return
     await settle(.45)
