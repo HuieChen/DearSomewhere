@@ -199,7 +199,12 @@ func run() -> void:
 	angles.lift_blade = lift_pose.face(neck).distance_to(lift_pose.face(lens.BLADE_LIP))
 	check(angles.lift_blade>74 and angles.lift_blade<85,"lift keeps a visible supporting face")
 	angles.lift_shaft = lift_pose.face(neck).distance_to(lift_pose.face(tip))
-	check(absf(angles.lift_shaft-429.72)<.15,"lift keeps the previous painted handle length")
+	# The projected length varies as the wrist comes up. Check the same
+	# rigid model at the measured pitch and guard the visible scale too.
+	var grip_model = lens.Hand.new(lens._turner_angle(lens._last),lens._working_pitch(lens._last),lens._wrist_roll,Vector2.ZERO)
+	var projected:float = grip_model.face(neck).distance_to(grip_model.face(tip))
+	check(absf(angles.lift_shaft-projected)<.15 and absf(angles.lift_shaft/angles.push_shaft-1.0)<.04,
+		"raised handle has a continuous rigid projection and stays within four percent of the push")
 	angles.lift = lifted_grip.length()
 	angles.lift_height = lift_pose.end_height()
 	angles.lift_rendered_pitch = rad_to_deg(asin(lift_pose.axes.x.z))
@@ -214,7 +219,11 @@ func run() -> void:
 	input(at+forward*59.0,"up")
 	await create_timer(.82).timeout
 	check(world.pan.contains_food(carrot) and not carrot.get("turning"),"flipped piece lands back in the skillet")
-	check(lens._painted_head.distance_to(lens.PARK)<2.0,"release puts the turner back on the towel")
+	check(lens._hover_carry and not lens._turner_on_pan(),"tap pickup stays in hand after a stroke")
+	input(rest_grip,"down")
+	input(rest_grip,"up")
+	await create_timer(.32).timeout
+	check(lens._painted_head.distance_to(lens.PARK)<2.0,"tap on the towel puts the turner back")
 	lens.leave(true)
 	await create_timer(.12).timeout
 	var tool: Node2D = world._spatula
