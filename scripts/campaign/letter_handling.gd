@@ -486,8 +486,10 @@ func _place() -> void:
             target += receipt_lens.size*(Vector2(.5,.5)-ReceiptLens.CENTER)
         motion.tween_property(from_piece,"position",target,.16)
         motion.tween_property(moving_art,"rotation",0.0,.16)
-        if postage:
+        # Set down the lifted object before centering the lens or seating the tack.
+        if postage or pin_paper.has_area() or is_instance_valid(receipt_lens):
             motion.tween_property(moving_art,"position",Vector2.ZERO,.16)
+        if postage:
             motion.tween_method(_pose_mark,0.0,1.0,.16)
             var tint:=moving_art.modulate
             motion.chain().tween_callback(_contact)
@@ -659,7 +661,7 @@ func _render(parent: Control, role: String, frame: Rect2) -> Control:
         "flap": pass
         "receipt":
             Mail.place(art,"cici_sheet",box)
-            preload("res://scripts/campaign/letter_ink.gd").impression(art,"dog",mid,52,-13,.83)
+            preload("res://scripts/campaign/letter_ink.gd").impression(art,"dog",mid,45,-13,.83)
         "loupe":
             receipt_lens=ReceiptLens.new()
             receipt_lens.name="ReceiptLens"
