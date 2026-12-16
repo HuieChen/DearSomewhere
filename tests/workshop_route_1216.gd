@@ -198,12 +198,16 @@ func run()->void:
             verify(d.reading and d.review and not is_instance_valid(d.bottle),"read")
             await press("Reply")
             verify(not d.reading and d.draft().has("reply_to"),"reply")
-            var long_text:="风从海边吹来。Letters at sea. ".repeat(44)
+            var long_text:="风从海边吹来。Letters at sea. ".repeat(22)+"\n\n"+"Somewhere ".repeat(45)
             d.editor.insert_text_at_caret(long_text)
             await settle(.4)
             var joined:=""
             for piece in d.work().pages:joined+=piece.text
             verify(joined==long_text and d.work().pages.size()>1,"automatic pages, no lost text")
+            verify(d.answer().text==long_text,"no new breaks in sent text")
+            d.page_change(1,true)
+            verify(d.answer().text==long_text+"\n","manual sheet retains its break")
+            d.undo()
             d.undo()
             d.editor.insert_text_at_caret("Private reply")
             await settle(.2)
