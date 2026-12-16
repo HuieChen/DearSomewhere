@@ -1,4 +1,5 @@
 extends "../postal_desk.gd"
+const Coast=preload("tide.gd")
 const Folio=preload("folio.gd")
 const Leaves=preload("leaves.gd")
 const PAGE=Rect2(578,143,400,562)
@@ -29,6 +30,8 @@ var menu:="main"
 var changed_since_save:=false
 var timer_notice:=0
 var bottle
+var coast
+var sea_button:Button
 var open_mail:Control
 # Use the same printed labels as the address slip on the last letter.
 # Changing the printed UI face never changes the player's handwriting.
@@ -101,10 +104,12 @@ func _draw()->void:
 	if is_story_job():super._draw();return
 	Desk.draw_surface(self,is_instance_valid(packing),true)
 	if is_instance_valid(packing):return
-	if is_instance_valid(bottle):return
-	draw_texture_rect_region(Desk.STOCK,Rect2(PAGE.position+Vector2(-5,8),PAGE.size),Desk.STOCK_REGION,Color("331b116e"))
+	if is_instance_valid(bottle) or is_instance_valid(coast):return
+	var corner:=sheet_frame.position
+	draw_texture_rect_region(Desk.STOCK,Rect2(corner+Vector2(-5,8),PAGE.size),Desk.STOCK_REGION,Color("331b116e"))
 	for i in range(mini(3,work().get("pages",[]).size()-1),0,-1):
-		Desk.sheet(self,Rect2(PAGE.position+Vector2(-4,3)*i,PAGE.size),true)
+		Desk.sheet(self,Rect2(corner+Vector2(-4,3)*i,PAGE.size),true)
+	if choosing():return
 	if review:Tools.pen(self)
 	for id:String in ["beads","spoon","candle","seal"]:
 		var r:Rect2=Tools.AREAS[id]
@@ -180,7 +185,10 @@ func surface_tools()->void:
 		if not reading:
 			draft().recipient=value
 			edited())
-	status=label(ui,"",Rect2(665,58,655,56),19,Color("4d3827"))
+	if session.context!="bookshop":
+		sea_button=Coast.badge(ui,Rect2(1183,18,104,104),day,Text.locale=="en",open_coast)
+		sea_button.name="DeskSeaMail"
+	status=label(ui,"",Rect2(606,58,548,56),19,Color("4d3827"))
 	status.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	status.hide()
 	status.add_theme_stylebox_override("normal",StockUI.Fittings.stock("paper",StockUI.STOCK_TINT,Vector2(9,4)))
@@ -465,6 +473,11 @@ func refresh()->void:
 	editor.editable=typing;editor.mouse_filter=Control.MOUSE_FILTER_STOP if typing else Control.MOUSE_FILTER_IGNORE
 	front.mouse_filter=Control.MOUSE_FILTER_IGNORE if typing or review else Control.MOUSE_FILTER_STOP
 	address.editable=not review and not work().myself
+	sheet_frame.position=Vector2(223,111) if choosing() else PAGE.position
+	address.visible=not choosing()
+	folio.visible=not choosing()
+	if is_instance_valid(sea_button):sea_button.visible=not review
+	status.position=Vector2(149,30) if choosing() else Vector2(606,58)
 	queue_redraw()
 	if is_instance_valid(controls):controls.get_parent().remove_child(controls);controls.queue_free()
 	controls=Control.new();controls.size=Desk.SURFACE.size;controls.mouse_filter=Control.MOUSE_FILTER_IGNORE;ui.add_child(controls)
@@ -506,7 +519,8 @@ func refresh()->void:
 			action("DeskSeal" if tool=="seal" else "Wax_"+tool,"",Tools.AREAS[tool],start_seal).accessibility_name=t("折信并盖火漆","Fold and seal")
 	row([["Undo","撤销","Undo",undo],["Redo","重做","Redo",undo.bind(true)],["SaveDraft","保存","Save",func():
 		if save_game():message(t("草稿已保存","Draft saved"))],["StationeryDrawer","换纸","Stationery",open_stationery]],735,49,118)
-	action("CampaignFinish",t("完成","Done"),Rect2(1128,731,202,54),preview_work)
+	if session.context=="bookshop":action("CampaignFinish",t("完成","Done"),Rect2(1128,731,202,54),preview_work)
+	else:action("CampaignFinish",t("写好了，选去向","Choose how to send"),Rect2(1087,729,284,58),preview_work)
 	if not front.pending.is_empty():
 		row([["Inside","剪下","Keep",front.confirm.bind(false,false)],["Outside","挖空","Hole",front.confirm.bind(true,false)],["Both","两片","Both",front.confirm.bind(false,true)],["Cancel","取消","Cancel",pick_tool.bind("move")]],66,35,124)
 	elif menu=="cut":
@@ -579,6 +593,7 @@ func _notification(what:int)->void:
 func step_back()->bool:
 	if is_story_job():return super.step_back()
 	if busy or busy_save:return true
+	if is_instance_valid(coast):coast.request_close();return true
 	if is_instance_valid(quill) and quill.held:quill.cancel();return true
 	if is_instance_valid(open_mail):
 		open_mail.queue_free();open_mail=null;ui.show();back_to_edit();archive();return true
@@ -606,7 +621,9 @@ func step_back()->bool:
 
 func preview_work()->void:
 	if editor.has_ime_text() or address.has_ime_text() or review:return
+	if session.context!="bookshop" and not ready_to_pack():return
 	if not save_game():return
+	status.hide()
 	review=true;menu="main"
 	editor.release_focus();address.release_focus()
 	editor.deselect();address.deselect()
@@ -619,7 +636,73 @@ func back_to_edit()->void:
 	folio.closed=false;folio.layout()
 	bind_page()
 
+func choosing()->bool:
+	return review and not reading and session.context!="bookshop"
+
+func route_card(id:String,title:String,detail:String,y:float,callback:Callable)->void:
+	var b:=action(id,"",Rect2(742,y,534,128),callback,false)
+	b.accessibility_name=title+" · "+detail
+	b.draw.connect(func():
+		var hovered:=b.is_hovered() or b.has_focus()
+		var shade:=Color("c1ded1") if hovered else (Color("cedfd3") if id=="Bottle" else Color("fff0d6"))
+		var cell:=Rect2(Vector2.ZERO,b.size)
+		b.draw_style_box(StockUI.Fittings.stock("paper",shade,Vector2.ZERO),cell)
+		if id=="Bottle":
+			Coast.glass(b,Vector2(84,64),.96,-.46)
+		elif id=="Envelope":
+			Supplies.paint_envelope(b,Rect2(33,37,102,57),str(work().get("envelope_stock","cream")))
+			Post.paint(b,Rect2(106,39,26,27),work().get("postage",""))
+		else:
+			Desk.sheet(b,Rect2(47,28,70,82),true)
+			Desk.sheet(b,Rect2(55,19,70,82))
+			for n in 3:b.draw_line(Vector2(68,44+13*n),Vector2(100 if n==2 else 112,44+13*n),Color("ad8058"),2,true)
+		b.draw_polyline(PackedVector2Array([Vector2(485,54),Vector2(496,64),Vector2(485,74)]),Coast.INK,3,true))
+	var head:=label(b,title,Rect2(166,18,305,47),27,Coast.INK)
+	var line:=label(b,detail,Rect2(166,65,309,44),18,Color("744b31"))
+	for note in [head,line]:note.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	b.mouse_entered.connect(b.queue_redraw)
+	b.mouse_exited.connect(b.queue_redraw)
+
+func destinations()->void:
+	var heading:=label(controls,t("这封信，想寄去哪里？","Where should it go?"),Rect2(741,76,550,68),34,Color("ffeed2"))
+	heading.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	route_card("Envelope",t("装进信封","Seal in an envelope"),t("折好信，盖上火漆","Fold the letter and seal it in wax"),168,pack)
+	route_card("Bottle",t("装进漂流瓶","Bottle the letter"),t("卷起信纸，去海边放流","Roll it up and go to the shore"),321,open_bottle)
+	route_card("Keep",t("留给自己","Keep it"),t("收进私人信箱，随时再读","Save it in your private mailbox"),474,keep.bind("letter"))
+	row([["Future","明年今天","In a year",keep.bind("future")],["Export","导出","Export",export_work],["NewLetter","另写一封","New letter",new_letter]],655,752,171)
+	action("Edit",t("继续写","Keep writing"),Rect2(27,732,168,56),back_to_edit)
+	Coast.paper(controls,t(Coast.OFFLINE,Coast.OFFLINE_EN),Rect2(806,729,394,45),17)
+
+func open_coast()->void:
+	if is_instance_valid(coast) or is_instance_valid(modal) or is_instance_valid(packing):return
+	if editor.has_ime_text() or address.has_ime_text():return
+	if is_instance_valid(bottle) and (not bottle.at_sea or (bottle.released and bottle.distance<1)):return
+	if not save_game():return
+	if is_instance_valid(bottle):bottle.hide()
+	ui.hide()
+	coast=preload("shore_mail.gd").new()
+	coast.size=Desk.SURFACE.size
+	add_child(coast)
+	coast.open(Text.locale,day,close_coast,true)
+	queue_redraw()
+
+func close_coast()->void:
+	remove_child(coast)
+	coast.queue_free()
+	coast=null
+	if is_instance_valid(bottle):
+		bottle.show()
+		bottle.update_tray()
+	else:
+		ui.show()
+		if front.tool=="type" and not review:focus_writer()
+	queue_redraw()
+
 func review_controls()->void:
+	if choosing():
+		for c in controls.get_children():c.position+=Vector2(-355,-2)
+		destinations()
+		return
 	if work().pages.size()>1:
 		for c in controls.get_children():c.position.y-=664
 	action("Edit",t("返回","Back"),Rect2(31,743,146,56),back_to_edit)
@@ -628,9 +711,7 @@ func review_controls()->void:
 		action("Export",t("导出","Export"),Rect2(215,746,155,52),export_work)
 	elif session.context=="bookshop":
 		action("SaveParcel",t("收回书店草稿箱","Keep in bookshop"),Rect2(1032,739,331,59),session.leave)
-	else:
-		row([["Envelope","装信封","Envelope",pack],["Bottle","装漂流瓶","Bottle",open_bottle],["Keep","收藏","Keep",keep.bind("letter")],["Future","明年今天","In a year",keep.bind("future")],["Export","导出","Export",export_work]],746,205,198)
-		action("NewLetter",t("另写一封","New letter"),Rect2(1213,742,184,51),new_letter)
+
 
 func has_content()->bool:
 	for p in work().pages:
@@ -721,7 +802,7 @@ func archive()->void:
 		var b:=button(stack,title+"    "+when+"    "+str(entry.work.recipient).left(12),Rect2(),read_entry.bind(i),true)
 		b.custom_minimum_size=Vector2(665,58);b.name="Read"+str(i)
 	if entries.is_empty():label(modal,t("还没有收藏的信。","No saved letters yet."),Rect2(392,271,540,58))
-	label(modal,t("线上收发暂不可用。可以先存草稿。","Online mail is unavailable. You can save a draft."),Rect2(380,614,692,59),19)
+	label(modal,t(Coast.OFFLINE,Coast.OFFLINE_EN),Rect2(380,614,692,59),19)
 
 func read_entry(i:int)->void:
 	close_modal()
