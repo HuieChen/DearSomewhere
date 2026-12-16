@@ -1,6 +1,7 @@
 extends Control
 ## Final-production flow. The previous GameSession and its save remain separate.
 ## Scene art is loaded from assets; code supplies only interaction and paper UI.
+const Coast=preload("res://modules/letter_office/atelier/tide.gd")
 const Core = preload("res://scripts/rebuild/final_case_state.gd")
 const PhysicalArt = preload("res://scripts/rebuild/physical_art.gd")
 const DraftStore = preload("res://scripts/rebuild/resolution_draft_store.gd")
@@ -719,7 +720,8 @@ func _title() -> void:
 	var options:=_cover_button("setting","OpenSettings",Rect2(Vector2(425,3016)*logical_scale,Vector2(1832,495)*logical_scale),_tr("设置","Settings"),_settings_page)
 	var exit_button:=_cover_button("exit","QuitGame",Rect2(Vector2(6522,3616)*logical_scale,Vector2(680,417)*logical_scale),_tr("退出游戏","Exit"),_request_quit)
 	_refresh_cover_language()
-	var menu:Array=[start,resume,options,exit_button]
+	var sea:=Coast.badge(stage,Rect2(1346,69,123,124),int(campaign.journey.state.get("day",1)),preferences.values.language=="en",_open_sea_mail)
+	var menu:Array=[start,resume,options,exit_button,sea]
 	if Bookshop.Library.unlocked(campaign.journey):
 		var stay:=UI.paper_action(stage,_tr("再待一会儿","Stay a Little Longer"),Rect2(125,796,337,62),Bookshop.visit.bind(self))
 		stay.name="StayALittleLonger"
@@ -1773,10 +1775,20 @@ func _hud(_id:String, show_carried:bool=true) -> void:
 	bar.buttons.camera.tooltip_text=_tr("相机 · C","Camera · C")
 	bar.buttons.recorder.tooltip_text=_tr("录音机 · R","Recorder · R")
 	bar.action_requested.connect(_quickbar_action)
+	if view in ["world","post_office_room"]:
+		Coast.badge(bar,Rect2(504,24,90,108),int(campaign.journey.state.get("day",1)),preferences.values.language=="en",_open_sea_mail)
 	if campaign.active():
 		bar.add_heirloom(campaign)
 		preload("res://scripts/campaign/task_slip.gd").mount(bar,campaign)
 	if show_carried:_refresh_selected_letter()
+
+func _open_sea_mail()->void:
+	if busy or _title_action_pending or is_instance_valid(modal):return
+	var room:=stage.get_node_or_null("PostOfficeInterior")
+	if is_instance_valid(room) and room.transitioning:return
+	var overlay:=_overlay(false,0)
+	overlay.set_script(preload("res://modules/letter_office/atelier/shore_mail.gd"))
+	overlay.open(preferences.values.language,int(campaign.journey.state.get("day",1)),_close.bind(true))
 
 func _quickbar_action(action:String) -> void:
 	if busy or is_instance_valid(modal):return
