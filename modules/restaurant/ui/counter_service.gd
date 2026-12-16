@@ -7,7 +7,8 @@ const Basket = preload("res://modules/restaurant/ui/truck_basket.gd")
 const Sprites = preload("res://modules/restaurant/assets/sprite_library.gd")
 const PlateInk = preload("res://modules/restaurant/world/plate_sauce.gd")
 # Keep the action between the guest and the board, clear of the dialogue arrow.
-const START_CENTER := Vector2(800,671)
+const START_CENTER := Vector2(800,669)
+const START_SIZE := Vector2(336,74)
 var game: Node
 var english := false
 var phase := "order"
@@ -68,9 +69,9 @@ func _ready() -> void:
 		repeat.add_theme_stylebox_override(state,StyleBoxEmpty.new())
 	repeat.pressed.connect(_order)
 	front.add_child(repeat)
-	start = game._dock_button(front,"Start cooking" if english else "开始烹饪",shop,276,34)
+	start = game._dock_button(front,"Start cooking" if english else "开始烹饪",shop,START_SIZE.x,40)
 	start.name = "StartCooking"
-	start.size = Vector2(292,66)
+	start.size = START_SIZE
 	start.position = START_CENTER-start.size*.5
 	start.hide()
 	repeat.hide()

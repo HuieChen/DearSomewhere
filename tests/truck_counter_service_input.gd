@@ -667,13 +667,16 @@ func visit(day:int,place:String,minute:int)->void:
 	var actions: Array = flow.front.get_children().filter(func(node): return node is Button and node.is_visible_in_tree() and not node.text.is_empty())
 	verify(actions == [flow.start] and flow.start.position.y>=game.truck_room.Table.SILL.position.y
 		and flow.start.get_rect().end.y<=706,"single action between the guest and painted knife")
+	verify(flow.start.size==Vector2(336,74) and flow.start.get_theme_font_size("font_size")==40
+		and flow.start.get_rect().get_center().x==800,"larger centred cooking caption and hit area")
 	for point in [Vector2(1498,466),Vector2(489,713),Vector2(1280,727),Vector2(89,410),
 			Vector2(94,214),Vector2(130,334),Vector2(530,600),Vector2(1110,630),Vector2(815,750),
 			Vector2(168,526),Vector2(219,716)]:
 		await click_at(point,view)
 	verify(not w.controls_enabled and not w.pan.active and not w.pan.faucet_on and game.truck_room.station=="room" and flow.phase=="ready","worktop is inert")
 	await snap("start")
-	await click(flow.start,view)
+	# Alternate the new paper margins, both outside the previous 292px hit box.
+	await click_at(flow.start.get_global_transform_with_canvas()*(flow.start.size*.5+Vector2(-155 if day%2 else 155,0)),view)
 	if not await wait_stage(flow,"basket"):return
 	var basket=flow.basket
 	verify(basket.next.disabled,"can't unpack an empty basket")
