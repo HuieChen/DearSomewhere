@@ -73,8 +73,9 @@ func set_type(book:Dictionary,en:bool,year:int,language:String,sold:bool)->void:
 	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	plate=Plates.load_plate(key)
 	assert(plate!=null,key)
-	tooltip_text=Plates.caption(key)
+	tooltip_text=Plates.caption(key) if en else "克利夫兰艺术博物馆 · 开放馆藏"
 	top_title=art in [Art.GARDEN,Art.WATER,Art.ORBIT] or (edition_seed%6==0 and art!=Art.SHOUT)
+	if art==Art.THREAD and en:art=Art.NOIR
 	if art==Art.THREAD:
 		image_rect=Rect2(9,11,445,688)
 		_vertical("CoverTitle",title,386,77,48,335,SOOT)
@@ -88,7 +89,15 @@ func set_type(book:Dictionary,en:bool,year:int,language:String,sold:bool)->void:
 		var lines:=parts[0]
 		if lines.length()>7:
 			var pivot:=ceili(lines.length()*.5)
-			lines=lines.left(pivot)+"\n"+lines.substr(pivot)
+			if en:
+				var best_break:=0
+				var best:=lines.length()
+				for i in lines.length():
+					if lines[i]==" " and absi(i-pivot)<best:
+						best=absi(i-pivot)
+						best_break=i
+				pivot=best_break if best_break>0 else lines.length()
+			if pivot<lines.length():lines=lines.left(pivot)+"\n"+lines.substr(pivot).strip_edges()
 		var subtitle:=parts.size()>1
 		_type("CoverTitle",lines,Rect2(65,top,410,102 if subtitle else 137),57,ink)
 		if subtitle:_type("Subtitle","（"+parts[1],Rect2(67,top+103,406,37),22,ink)
