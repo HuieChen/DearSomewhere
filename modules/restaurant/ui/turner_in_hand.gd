@@ -12,21 +12,31 @@ const PROFILE_PERSPECTIVE := .22
 const LIP := Vector2(-37,0)
 const TIP := 230.0
 const NECK := 49.0
+const BLADE_PITCH_RATIO := .91
 const EDGE_DEPTH := 5
 const CAST := Vector2(.26,-.13)
 var origin := Vector2.ZERO
 var axes: Basis
 var height := 0.0
 var focus := Vector2.ZERO
+var _blade_reach := Vector2.ZERO
 
 func _init(yaw:float,pitch:float,roll:float,at:Vector2) -> void:
 	axes = Basis(Vector3.BACK,yaw)*Basis(Vector3.UP,-pitch)*Basis(Vector3.RIGHT,roll)
 	height = maxf(0.0,-LIP.x*LENGTH*axes.x.z)+absf(axes.y.z)*WIDTH*24.0
 	origin = at
+	# The blade sits a little flatter than the raised grip. Only its
+	# length along the pan changes. Both lie flush when resting.
+	_blade_reach = Vector2.RIGHT.rotated(yaw)*(cos(pitch*BLADE_PITCH_RATIO)-cos(pitch))
 	# Frame the whole tool on the towel. Shift attention to the working
 	# edge as it rises, so the end cannot swing across the controls.
 	var aim := lerpf(253.0,LIP.x*LENGTH,smoothstep(.40,.91,axes.x.z))
 	focus = Vector2(axes.x.x,axes.x.y)*aim
+
+# Apply the same correction about the neck to the painting, contact
+# polygon and cast shadow. Points on the shaft keep their original pose.
+func _blade_offset(x:float) -> Vector2:
+	return _blade_reach*minf(x-NECK*LENGTH,0.0)
 
 func project(local:Vector3) -> Vector2:
 	# Keep the wrist's reach and the contact line. Use a near-parallel
@@ -38,14 +48,14 @@ func project(local:Vector3) -> Vector2:
 	var point := axis+cross_section
 	var full := focus+(Vector2(point.x,point.y)-focus)*(FOCAL/(distance-cross_section.z))
 	var flat := center+Vector2(cross_section.x,cross_section.y)
-	return origin+flat.lerp(full,PROFILE_PERSPECTIVE)*SCALE
+	return origin+(flat.lerp(full,PROFILE_PERSPECTIVE)+_blade_offset(local.x))*SCALE
 
 func face(at:Vector2,depth := 0.0) -> Vector2:
 	return project(Vector3(at.x*LENGTH,at.y*WIDTH,depth))
 
 func ground(local:Vector3) -> Vector2:
 	var p := axes*local
-	return origin+(Vector2(p.x,p.y)+CAST*maxf(0,height+p.z))*SCALE
+	return origin+(Vector2(p.x,p.y)+CAST*maxf(0,height+p.z)+_blade_offset(local.x))*SCALE
 
 func end_height() -> float:
 	return height+axes.x.z*LENGTH*TIP

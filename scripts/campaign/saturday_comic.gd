@@ -7,6 +7,7 @@ const NOTICE := "res://assets/authoring/truck_wildlife/notice_at_noon.png"
 const TRUCK := "res://assets/authoring/streets_20261101/community_noon.png"
 const GULL := "res://assets/authoring/paper_comic_20261213/gull.png"
 const CHEF := "res://assets/authoring/cast_20261105/chef_chibi.png"
+const ROOM := "res://assets/authoring/food_truck_20261206/room.webp"
 const COUNTER := "res://assets/authoring/food_truck_20261206/counter.webp"
 const STASH := preload("res://assets/food_stash/stash_objects.png")
 const PAGE := Rect2(182, 38, 1236, 824)
@@ -20,7 +21,7 @@ var _done: Callable
 static func prepare() -> void:
     # Only upload the part of the panorama that contains the food truck.
     Bitmap.prepare_image(TRUCK, true, STREET_CROP)
-    for path in [GULL, CHEF, NOTICE, COUNTER]:
+    for path in [GULL, CHEF, NOTICE, COUNTER, ROOM]:
         if not Bitmap.textures.has(path): Bitmap.prepare_image(path)
 
 static func _cut(source: Texture2D, region: Rect2) -> AtlasTexture:
@@ -143,24 +144,28 @@ static func _compose(page: Control, street: Texture2D, art: Dictionary) -> void:
     second.add_child(fries)
     fries.draw.connect(_fries.bind(fries, box))
 
-    # Look through the actual hatch. Its awning and sill are already painted
-    # at y=310 and y=372 of the street. Only the cook inside is clipped.
-    var hatch := Rect2(560, 298, 174, 174 * PANEL.y / PANEL.x)
-    var third := _panel(page, "MissingFries", Vector2(12, 518), _cut(street, hatch))
-    var zoom := PANEL.x / hatch.size.x
-    var opening := UI.place(Control.new(), third, Rect2(76, (310 - hatch.position.y)*zoom, 674, 62*zoom))
+    # The original truck room has a transparent window. Look in from outside,
+    # with the shelves behind the chef and the real awning and sill in front.
+    var room: Texture2D = art[ROOM]
+    var shelves := _cut(room, Rect2(0, 200, 550, 363))
+    var third := _panel(page, "MissingFries", Vector2(12, 518), shelves)
+    (third.get_node("Truck") as TextureRect).flip_h = true
+    var frame := _cut(room, Rect2(518, 227, 950, 626))
+    var opening := UI.place(Control.new(), third, Rect2(36, 45, 714, 380))
     opening.name = "Hatch"
     opening.clip_contents = true
     opening.mouse_filter = Control.MOUSE_FILTER_IGNORE
-    _place(opening, "Chef", art[CHEF], Vector2(82, 6), 190)
-    var question := UI.label(opening, "?", Rect2(253, -4, 102, 108), 86, Color("7c3127"))
+    _place(opening, "Chef", art[CHEF], Vector2(65, 12), 296)
+    var question := UI.label(opening, "?", Rect2(361, 1, 116, 133), 104, Color("7c3127"))
     question.name = "Question"
     question.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     question.add_theme_color_override("font_outline_color", UI.PAPER)
     question.add_theme_constant_override("outline_size", 9)
     question.rotation = .16
-    _shadow(third, Vector2(535, 336), 70)
-    var empty := _place(third, "Carton", carton, Vector2(483, 234), 106)
+    _place(third, "WindowFrame", frame, Vector2.ZERO, PANEL.x)
+    _place(third, "ServingSill", counter, Vector2(0, 394), PANEL.x)
+    _shadow(third, Vector2(564, 433), 84)
+    var empty := _place(third, "Carton", carton, Vector2(500, 307), 129)
     empty.pivot_offset = empty.size * .5
     empty.rotation = -1.45
 
@@ -171,7 +176,7 @@ func present(host: Control, done: Callable) -> void:
     name = "SaturdayComic"
     _done = done
     var art := {}
-    for path in [GULL, CHEF, NOTICE, COUNTER, TRUCK]:
+    for path in [GULL, CHEF, NOTICE, COUNTER, ROOM, TRUCK]:
         if Bitmap.textures.has(path) and path != TRUCK:
             art[path] = Bitmap.textures[path]
             continue
