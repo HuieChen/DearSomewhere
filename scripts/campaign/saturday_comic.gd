@@ -9,6 +9,8 @@ const GULL := "res://assets/authoring/paper_comic_20261213/gull.png"
 const CHEF := "res://assets/authoring/cast_20261105/chef_chibi.png"
 const ROOM := "res://assets/authoring/food_truck_20261206/room.webp"
 const COUNTER := "res://assets/authoring/food_truck_20261206/counter.webp"
+const KETCHUP := "res://assets/authoring/food_truck_20261206/ketchup.webp"
+const PANEL_ART := [GULL, CHEF, NOTICE, COUNTER, ROOM, KETCHUP]
 const STASH := preload("res://assets/food_stash/stash_objects.png")
 const PAGE := Rect2(182, 38, 1236, 824)
 const PRINT := Vector2(1536, 1024)
@@ -21,7 +23,7 @@ var _done: Callable
 static func prepare() -> void:
     # Only upload the part of the panorama that contains the food truck.
     Bitmap.prepare_image(TRUCK, true, STREET_CROP)
-    for path in [GULL, CHEF, NOTICE, COUNTER, ROOM]:
+    for path in PANEL_ART:
         if not Bitmap.textures.has(path): Bitmap.prepare_image(path)
 
 static func _cut(source: Texture2D, region: Rect2) -> AtlasTexture:
@@ -144,39 +146,54 @@ static func _compose(page: Control, street: Texture2D, art: Dictionary) -> void:
     second.add_child(fries)
     fries.draw.connect(_fries.bind(fries, box))
 
-    # The original truck room has a transparent window. Look in from outside,
-    # with the shelves behind the chef and the real awning and sill in front.
+    _serving_window(page, street, art, carton)
+
+    # One camera crop of the noon street, including the mounted sign and shadow.
+    _panel(page, "Notice", Vector2(774, 518), art[NOTICE])
+
+static func _serving_window(page: Control, street: Texture2D, art: Dictionary, carton: Texture2D) -> void:
+    # Keep the street painting on the outside. Inside, see past the cook
+    # to the rear window of the same kitchen the player can work in.
     var room: Texture2D = art[ROOM]
-    var shelves := _cut(room, Rect2(0, 200, 550, 363))
-    var third := _panel(page, "MissingFries", Vector2(12, 518), shelves)
-    (third.get_node("Truck") as TextureRect).flip_h = true
-    var frame := _cut(room, Rect2(518, 227, 950, 626))
-    var opening := UI.place(Control.new(), third, Rect2(36, 45, 714, 380))
+    var third := _panel(page, "MissingFries", Vector2(12, 518), _cut(street, Rect2(550, 243, 242, 160)))
+    var sky := _cut(street, Rect2(6, 312, 108, 55))
+    _place(third, "Daylight", sky, Vector2(72, 75), 606)
+    var frame := _cut(room, Rect2(317, 333, 2080, 1106))
+    _place(third, "WindowFrame", frame, Vector2(46, 75), 658).self_modulate = Color("c99877")
+    var shelf := _cut(room, Rect2(10, 184, 269, 596))
+    _place(third, "Shelf", shelf, Vector2(76, 73), 102).self_modulate = Color("e4c8aa")
+    _place(third, "Ketchup", art[KETCHUP], Vector2(103, 183), 45).self_modulate = Color("efdabc")
+
+    var opening := UI.place(Control.new(), third, Rect2(80, 76, 590, 355))
     opening.name = "Hatch"
     opening.clip_contents = true
     opening.mouse_filter = Control.MOUSE_FILTER_IGNORE
-    _place(opening, "Chef", art[CHEF], Vector2(65, 12), 296)
-    var question := UI.label(opening, "?", Rect2(361, 1, 116, 133), 104, Color("7c3127"))
+    _place(opening, "Chef", art[CHEF], Vector2(73, 15), 296)
+    var question := UI.label(opening, "?", Rect2(340, 8, 116, 133), 104, Color("7c3127"))
     question.name = "Question"
     question.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     question.add_theme_color_override("font_outline_color", UI.PAPER)
     question.add_theme_constant_override("outline_size", 9)
     question.rotation = .16
-    _place(third, "WindowFrame", frame, Vector2.ZERO, PANEL.x)
-    _place(third, "ServingSill", counter, Vector2(0, 394), PANEL.x)
-    _shadow(third, Vector2(564, 433), 84)
-    var empty := _place(third, "Carton", carton, Vector2(500, 307), 129)
+    # The near side frames the chef. The empty carton rests on the outer ledge.
+    var post := _cut(room, Rect2(463, 292, 110, 464))
+    _place(third, "LeftPost", post, Vector2(0, 72), 82).self_modulate = Color("ffd994")
+    var right := _place(third, "RightPost", post, Vector2(668, 72), 82)
+    right.flip_h = true
+    right.self_modulate = Color("ffd994")
+    _place(third, "Awning", _cut(street, Rect2(525, 278, 290, 32)), Vector2.ZERO, PANEL.x)
+    var sill := _cut(art[COUNTER], Rect2(415, 39, 1800, 152))
+    _place(third, "ServingSill", sill, Vector2(38, 410), 674).self_modulate = Color("ffe2ae")
+    _shadow(third, Vector2(545, 439), 84)
+    var empty := _place(third, "Carton", carton, Vector2(481, 313), 129)
     empty.pivot_offset = empty.size * .5
     empty.rotation = -1.45
-
-    # One camera crop of the noon street, including the mounted sign and shadow.
-    _panel(page, "Notice", Vector2(774, 518), art[NOTICE])
 
 func present(host: Control, done: Callable) -> void:
     name = "SaturdayComic"
     _done = done
     var art := {}
-    for path in [GULL, CHEF, NOTICE, COUNTER, ROOM, TRUCK]:
+    for path in PANEL_ART + [TRUCK]:
         if Bitmap.textures.has(path) and path != TRUCK:
             art[path] = Bitmap.textures[path]
             continue
