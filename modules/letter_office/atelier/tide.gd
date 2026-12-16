@@ -162,5 +162,7 @@ static func update_badge(b:Button)->void:
 	b.accessibility_name=b.tooltip_text
 	b.queue_redraw()
 
-static func refresh_badges(tree:SceneTree)->void:
-	for b in tree.get_nodes_in_group("SeaMailBadges"):update_badge(b)
+static func refresh_badges(tree:SceneTree,locale:="")->void:
+	for b in tree.get_nodes_in_group("SeaMailBadges"):
+		if not locale.is_empty():b.set_meta("mail_en",locale=="en")
+		update_badge(b)

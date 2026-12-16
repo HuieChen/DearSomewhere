@@ -213,6 +213,7 @@ func _apply_audio_preferences() -> void:
 	sound.set_volumes(preferences.values.music,preferences.values.sfx,preferences.values.get("ambience",preferences.values.sfx))
 func _apply_preference(key:String,_value:Variant) -> void:
 	if key=="language":
+		if is_inside_tree():Coast.refresh_badges(get_tree(),str(_value))
 		if is_instance_valid(_observation):_observation.refresh_language(str(_value))
 		if is_instance_valid(_street_road):_street_road.locale=str(_value)
 		if campaign!=null:campaign.refresh_stage_language()

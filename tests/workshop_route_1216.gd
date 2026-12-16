@@ -24,6 +24,12 @@ func run()->void:
     host._title()
     await settle(1.15)
     await shot("cover")
+    for locale in (["zh","en"] if en else ["en","zh"]):
+        host.preferences.values.language=locale
+        host._apply_preference("language",locale)
+        await settle(.12)
+        var prefix:String="Sea mail" if locale=="en" else "海上来信"
+        verify(node("SeaMail").tooltip_text.begins_with(prefix) and node("SeaMail").get_meta("unread")==1,"cover language change preserves count")
     verify(node("SeaMail")!=null and node("SeaMail").get_meta("unread")==1,"first arrival badge on cover")
     await click("SeaMail")
     await settle(.32)
