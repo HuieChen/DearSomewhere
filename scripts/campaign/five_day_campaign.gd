@@ -2266,10 +2266,11 @@ func _dialogue_pages(turns:Array,language:String)->Array:
             groups.append({"speaker":speaker,"speaker_en":turn.get("speaker_en",EN_SPEAKERS.get(speaker,speaker)),"text":text,"beat":beat,"line_id":line_id})
     var result:Array=[]
     var supply=preload("res://scripts/rebuild/supplied_dialogue.gd")
+    var fit:=get_viewport().get_final_transform().get_scale().abs().x if is_inside_tree() else 1.0
     for group:int in groups.size():
         var entry:Dictionary=groups[group]
         var who:String=entry.speaker_en if language=="en" else entry.speaker
-        var parts:Array=supply.paginate([{"speaker":who,"text":entry.text}],language)
+        var parts:Array=supply.paginate([{"speaker":who,"text":entry.text}],language,fit)
         for part:int in parts.size():
             # A separator between consecutive turns can land on a page edge.
             # It must not consume a third line in a two-line dialogue box.
