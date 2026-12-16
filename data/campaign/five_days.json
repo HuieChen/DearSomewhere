@@ -291,7 +291,7 @@
               "speaker": "周晓六",
               "speaker_en": "Saturday",
               "source_id": "offer:1/14",
-              "zh": "你先别走。我刚画完一篇四格，你来当头一个读者好不好？",
+              "zh": "你先别走，我刚画完一篇四格漫画。\n你当我头一个读者，好不好？",
               "en": "Wait, I’ve just finished a comic strip. Want to be my first reader?"
             }
           ],
@@ -3345,7 +3345,7 @@
             {
               "speaker": "宇星晴",
               "zh": "我托海鸥捎过去的。谁知道它飞过棋摊的时候没叼稳，卡掉到长椅边上了。",
-              "en": "I sent it with the gull. It lost its grip flying over the chess stall and the card fell by the bench."
+              "en": "I asked Gull to take it. Poor Gull dropped it over the chess stall, right by the bench."
             },
             {
               "speaker": "Anne",
@@ -3393,7 +3393,7 @@
           "speaker": "小浣熊",
           "lines": [
             "我的！你别合上，它还得喘口气呢。宇星晴知道我最喜欢这只怪兽了。",
-            "我在长椅边捡到的。海鸥飞过棋摊的时候没叼稳。",
+            "好，等它喘匀了再合上。生日快乐，Siri！",
             "我过生日，它怎么比我还大声？……再开一次！"
           ],
           "gives": {
@@ -3407,8 +3407,8 @@
             },
             {
               "speaker": "Anne",
-              "zh": "我在长椅边捡到的。海鸥飞过棋摊的时候没叼稳。",
-              "en": "I found it by the bench. The gull dropped it flying over the chess stall."
+              "zh": "好，等它喘匀了再合上。生日快乐，Siri！",
+              "en": "All right, I’ll wait till it catches its breath. Happy birthday, Siri!"
             },
             {
               "speaker": "小浣熊",
