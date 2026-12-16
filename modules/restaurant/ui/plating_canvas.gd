@@ -5,6 +5,7 @@ signal bottle_used(id: String, remaining_ml: float)
 signal mode_changed(value: String)
 const Sprites := preload("res://modules/restaurant/assets/sprite_library.gd")
 const Reactions := preload("res://modules/restaurant/world/cooking_reactions.gd")
+const Contact := preload("res://modules/restaurant/ui/plate_contact.gd")
 const MAX_STROKES := 24
 const POINTS_PER_STROKE := 24
 const PLATE_WORLD_RADII := Vector2(100, 20)
@@ -28,6 +29,7 @@ var _grab_offset: = Vector2.ZERO
 var _press_point := Vector2.ZERO
 var _lifted := false
 var _visuals: Dictionary = {}
+var _landings: Dictionary = {}
 var _stroke: Dictionary = {}
 var _seasoned_this_press := false
 # Keep the path before the first flow tick. A complete drag can arrive
@@ -36,6 +38,7 @@ var _nozzle_path := PackedVector2Array()
 var _held_at_start := 0.0
 var squeeze_pressure: = 0.0
 var _bottle_preview: Sprite2D
+var _bottle_angle := 0.0
 var _ceramic: Texture2D
 
 func _ready() -> void :
@@ -136,6 +139,19 @@ func _paint_bounds(record: Dictionary) -> Rect2:
 	for vertex in footprint: bounds = bounds.expand(trans*vertex)
 	return bounds
 
+func _face_visibility(record: Dictionary, bounds: Rect2) -> float:
+	# Compare the actually visible cross-section with the projected piece.
+	# The same polygons serve as the hit areas for the cut faces.
+	var area := 0.0
+	for side: PackedVector2Array in record.get("sides",[]):
+		var twice := 0.0
+		var previous := side[-1]
+		for vertex in side:
+			twice += previous.cross(vertex)
+			previous = vertex
+		area += absf(twice)*.5
+	return area * absf(record.art.transform.determinant()) / maxf(1.0,bounds.get_area())
+
 # A cut can have empty space at its pivot. Find a spot for the actual painted
 # part, keeping earlier placements (including the player's own edits) in place.
 func _serving_spot(record: Dictionary, occupied: Array[Rect2], solids: int) -> Vector2:
@@ -167,6 +183,10 @@ func _serving_spot(record: Dictionary, occupied: Array[Rect2], solids: int) -> V
 		var pivot: Vector2 = record.art.position - bounds.get_center()
 		var excess := (bounds.size/well-space).max(Vector2.ZERO)
 		var fit_cost := 1.8*excess.length_squared()+.012*absf(turn)
+		if turns>1 and record.art.has_method("volume_surfaces"):
+			# Prefer a readable cut to a flat silhouette, without overruling
+			# the rim, overlaps, or a pose the player has already committed.
+			fit_cost += .24*(1.0-smoothstep(.0,.13,_face_visibility(record,bounds)))
 		if fit_cost>=best_cost:continue
 		var samples := 8 if turns>1 else 25
 		for i in samples:
@@ -268,6 +288,11 @@ func refresh_foods(arrivals: Array[RigidBody2D] = []) -> void:
 			record.art.position = _fit_piece(record,center()+p*radius())
 	if not arrivals.is_empty():
 		_arrange_arrivals(arrivals)
+	# The modal's first Container pass can resize the ceramic a frame after
+	# the pan tips. Reproject the resting spots instead of jumping back.
+	for active_id in _landings:
+		if _visuals.has(active_id):
+			_landings[active_id].rest = _visuals[active_id].art.position
 	_order_pieces()
 	queue_redraw()
 
@@ -366,7 +391,46 @@ func add_portions(bodies: Array) -> void:
 	# the complete plate pose after that tick, including any manual rotation.
 	get_tree().process_frame.connect(_settle_arrivals, CONNECT_ONE_SHOT)
 	_commit_layout()
-	game.world.audio.play_effect("drop")
+	_land(arrivals)
+
+func _land(portions: Array, by_hand := false) -> void:
+	if render_only: return
+	var broth := float(presentation_data().get("broth_ml",0.0)) > .001
+	var heaviest := -1.0
+	var cue := {}
+	for body: RigidBody2D in portions:
+		var id := body.get_instance_id()
+		if not _visuals.has(id): continue
+		var touch := Contact.for_food(body,broth)
+		touch.rest = _visuals[id].art.position
+		# A fingertip puts things down more gently than a tipped pan.
+		if by_hand:
+			touch.lift *= .62
+			touch.drift *= .65
+			touch.duration *= .65
+			touch.db -= 2.0
+		_landings[id] = touch
+		if body.mass > heaviest:
+			heaviest = body.mass
+			cue = touch
+	if not cue.is_empty():
+		game.world.audio.play_plate_contact(cue.bank, cue.pitch, cue.db)
+
+func _advance_landings(delta: float, finish := false) -> void:
+	if _landings.is_empty(): return
+	for id in _landings.keys():
+		var touch: Dictionary = _landings[id]
+		var record: Dictionary = _visuals.get(id,{})
+		if record.is_empty() or not is_instance_valid(record.body):
+			_landings.erase(id)
+			continue
+		touch.age += delta
+		if finish or touch.age >= touch.duration:
+			record.art.position = touch.rest
+			_landings.erase(id)
+		else:
+			record.art.position = _fit_piece(record, touch.rest + Contact.offset(touch))
+	queue_redraw()
 
 func _settle_arrivals() -> void:
 	if not is_visible_in_tree() or render_only: return
@@ -411,10 +475,12 @@ func _gui_input(event: InputEvent) -> void :
 				if game.world.food_hit(record.body, world_point) or _side_hit(record, art_point):
 					selected = record.body
 					break
+			# Hit-test the visible paint first, then take it from that exact grip.
 			if is_instance_valid(selected):
 				dragging = true
 				_press_point = event.position
 				_grab_offset = _visuals[selected.get_instance_id()].art.position - event.position
+				_landings.erase(selected.get_instance_id())
 			queue_redraw()
 		accept_event()
 	elif not dragging and not drawing and event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
@@ -435,6 +501,8 @@ func _input(event: InputEvent) -> void :
 			var record: Dictionary = _visuals.get(selected.get_instance_id(),{})
 			if not record.is_empty():
 				# The threshold only applies when picking up. Track the way back, too.
+				if not _lifted and not selected.has_meta("liquid_state"):
+					game.world.audio.play_stock_lift(selected)
 				_lifted = true
 				record.art.z_index = 3
 				record.art.position = _fit_piece(record,_pointer+_grab_offset)
@@ -442,21 +510,46 @@ func _input(event: InputEvent) -> void :
 		get_viewport().set_input_as_handled()
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed and (dragging or drawing):
 		var point: Vector2 = get_global_transform_with_canvas().affine_inverse() * event.position
-		if drawing and not event.canceled and not _seasoned_this_press:
+		if drawing and not event.canceled:
 			_pointer = point
 			if _over_dish():
 				var spice := _seasoning_mode()
-				_apply_seasoning(.20 if spice == "powder" else .35, spice)
+				if not _seasoned_this_press:
+					if _apply_seasoning(.20 if spice == "powder" else .35, spice):
+						game.world.audio.play_plate_contact(game.world.audio._dispense_bank(spice,sauce_id),1.08,-15.0)
+				else:
+					_finish_drizzle(spice)
+		var moved := false
 		if dragging and is_instance_valid(selected) and not event.canceled and point.distance_to(_press_point) > 4.0:
 			var record: Dictionary = _visuals.get(selected.get_instance_id(), {})
 			if not record.is_empty():
 				_commit_piece_position(record, _fit_piece(record, point + _grab_offset))
 				_commit_layout()
+				moved = true
 		stop_gesture()
+		if moved: _land([selected], true)
 		get_viewport().set_input_as_handled()
 	elif (dragging or drawing) and event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
 		stop_gesture()
 		get_viewport().set_input_as_handled()
+
+func _finish_drizzle(spice: String) -> void:
+	# Release can be delivered between two simulation frames. Share only
+	# the last dose with that endpoint; never debit a second squeeze.
+	if _stroke.is_empty() or spice == "powder": return
+	var points: Array = _stroke.points
+	var deposits: Array = _stroke.deposits
+	if points.is_empty(): return
+	var p := (_pointer - center()) / radius()
+	var end := [snappedf(p.x,.001),snappedf(p.y,.001)]
+	if Vector2(points[-1][0],points[-1][1]).distance_to(p) <= .025: return
+	if points.size() >= POINTS_PER_STROKE:
+		points[-1] = end
+	else:
+		deposits[-1] *= .5
+		deposits.append(deposits[-1])
+		points.append(end)
+	changed.emit()
 
 func _trace_nozzle() -> void:
 	if not _over_dish():
@@ -493,17 +586,27 @@ func _show_bottle() -> void:
 	_bottle_preview.offset = -nozzle * tex_size
 	var length := 162.0 if sauce_id in ["cumin","curry"] else 108.0
 	_bottle_preview.scale = Vector2.ONE * (length / maxf(tex_size.x, tex_size.y))
-	_bottle_preview.rotation = turn + .45
+	_bottle_angle = turn + .45
+	_bottle_preview.rotation = _bottle_angle
 	_bottle_preview.position = _pointer
 	_bottle_preview.show()
 
 func _process(delta: float) -> void :
 	if render_only: return
 	if not is_visible_in_tree():
+		_advance_landings(0.0,true)
 		stop_gesture()
 		return
+	_advance_landings(delta)
 	var flowing := drawing and _over_dish()
 	squeeze_pressure = move_toward(squeeze_pressure, 1.0 if flowing else 0.0, delta * (3.2 if flowing else 5.0))
+	if drawing and is_instance_valid(_bottle_preview):
+		# Pivot at the authored mouth. The stream stays at the player's finger.
+		var tilt := -.055
+		match _seasoning_mode():
+			"powder": tilt = sin(_held_at_start*TAU*4.0)*.11
+			"pour": tilt = -.24
+		_bottle_preview.rotation = _bottle_angle + tilt*squeeze_pressure
 	if flowing:
 		_held_at_start += delta
 		if _held_at_start < .075: return
@@ -525,9 +628,11 @@ func _apply_seasoning(requested: float, spice: String) -> bool:
 	var previous := Vector2.ZERO if points.is_empty() else Vector2(points[-1][0], points[-1][1])
 	var new_point := points.is_empty() or previous.distance_to(p) > (0.06 if spice == "powder" else 0.025)
 	var join: Array = []
+	var previous_stroke: Dictionary = {}
 	if new_point and points.size() >= POINTS_PER_STROKE:
 		if spice != "powder":
-			join = [points[-1], _stroke.deposits[-1]]
+			previous_stroke = _stroke
+			join = [points[-1], previous_stroke.deposits[-1] * .5]
 		_stroke = {}
 		points = []
 	if _stroke.is_empty() and game.session.presentation.get("strokes", []).size() >= MAX_STROKES:
@@ -548,6 +653,10 @@ func _apply_seasoning(requested: float, spice: String) -> bool:
 			"width": 4.0, "points": points, "amount_ml": 0.0, "pressure_samples": [], "deposits": [],
 			"colour_model": "weighted_srgb_visual_approximation"}
 		if not join.is_empty():
+			# Share the drawing joint only once the next dose actually lands.
+			previous_stroke.deposits[-1] = join[1]
+			previous_stroke.amount_ml -= join[1]
+			_stroke.amount_ml = join[1]
 			points.append(join[0])
 			_stroke.deposits.append(join[1])
 		if not game.session.presentation.has("strokes"): game.session.presentation["strokes"] = []
@@ -574,6 +683,7 @@ func _apply_seasoning(requested: float, spice: String) -> bool:
 
 func rotate_selected(by: float) -> void :
 	if is_instance_valid(selected):
+		_advance_landings(0.0,true)
 		var record: Dictionary = _visuals.get(selected.get_instance_id(), {})
 		if record.is_empty(): return
 		selected.rotation += by
@@ -593,6 +703,8 @@ func _commit_layout() -> void :
 
 func clear_sauce() -> void :
 	stop_gesture()
+	if not game.session.presentation.get("strokes",[]).is_empty():
+		game.world.audio.play_effect("wipe",.58)
 	for garnish in game.session.garnishes:
 		game.session.plating_waste_ml += maxf(0.0, float(garnish.get("amount_ml", 0.0)))
 	game.session.garnishes.clear()
@@ -664,11 +776,27 @@ func _draw() -> void :
 		var band := _contact_band(record,bounds)
 		var shade := Vector2(maxf(2.0,band.size.x*.42),maxf(1.5,bounds.size.y*.13))
 		var contact := band.get_center()+Vector2(1.5,1.5)
+		if _lifted and selected == record.body:
+			# The ingredient follows the grab point; leave its shadow on the dish.
+			_ellipse(contact+Vector2(5,10),shade*1.24,Color(.25,.16,.09,.105))
+			continue
+		var touch: Dictionary = _landings.get(record.body.get_instance_id(),{})
+		if not touch.is_empty():
+			contact += touch.rest - record.art.position
+			var remaining: float = 1.0-touch.age/touch.duration
+			if touch.broth:
+				var wave: float = minf((1.0-((contact-center())/radius()).length())*radius().y,shade.x+32.0*(1.0-remaining))
+				if wave > 5.0:
+					draw_set_transform(contact,0,Vector2(1,.42))
+					draw_arc(Vector2.ZERO,wave,.32,2.63,18,Color(1,.91,.68,.56*remaining),2.5,true)
+					draw_set_transform(Vector2.ZERO)
+			emphasis += remaining*.10
 		_ellipse(contact,shade*1.16,Color(.25,.16,.09,emphasis*.55))
 		_ellipse(contact,shade,Color(.25,.16,.09,emphasis))
 		if float(presentation.get("broth_ml", 0.0)) <= .001:
 			var margin := (1.0-((contact-center())/radius()).length())*radius().y
 			var spread := minf(margin, shade.x)
+			if not touch.is_empty(): spread *= lerpf(.48,1.0,smoothstep(0.0,touch.duration,touch.age))
 			Reactions.draw_food_juices(self,record.body,contact,Vector2(spread,spread*.32))
 
 func _ellipse(at: Vector2, r: Vector2, color: Color) -> void :
