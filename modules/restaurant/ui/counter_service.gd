@@ -304,12 +304,30 @@ func refresh_heat_note() -> void:
 	if phase!="pan": return
 	var note := ""
 	var cooked := false
+	var scorched := false
+	var risk := 0.0
+	var frying: bool = game.session.heating and game.world.pan.water_ml < 80.0 and game.world.reactions.pan_c>102.0
 	for item: Dictionary in game.session.dish:
+		if item.has("liquid_state"): continue
 		if game.Session.Thermal.is_scorched(item):
-			note = "Starting to burn" if english else "有点焦了"
-			break
+			scorched = true
+		elif frying and not item.get("off_heat",false):
+			var body = game._food_by_physics.get(int(item.get("physics_id",0)))
+			if is_instance_valid(body) and not body.get("turning"):
+				risk = maxf(risk,game.Session.Thermal.turn_risk(item.get("thermal",{})))
 		if game.session._catalog.get(item.get("id",""),{}).get("needs_cook",false):
 			cooked = true
+	# Keep the pan's one status line. The hottest unburnt underside takes
+	# priority, even if another piece has already been lost.
+	if risk>=game.Session.Thermal.TURN_NOW:
+		note = "Flip now or it'll burn!" if english else "快翻面，底下要糊了！"
+	elif risk>=game.Session.Thermal.TURN_SOON:
+		note = "Flip up to avoid burning" if english else "用铲往上挑，翻面防焦"
+	elif scorched:
+		note = ("Burnt. Turn off heat" if english else "煎糊了，先关火") if frying else ("Burnt" if english else "已经煎糊了")
+	var ink: Color = Color("852f1a") if scorched or risk>=game.Session.Thermal.TURN_NOW else UI.INK
+	if heat_note.get_theme_color("font_color")!=ink:
+		heat_note.add_theme_color_override("font_color",ink)
 	if note.is_empty() and cooked:
 		note = raw_note()
 		if note.is_empty(): note = "Cooked through" if english else "熟透了"

@@ -5,6 +5,9 @@ const Behavior = preload("res://modules/restaurant/domain/ingredient_behavior.gd
 const AMBIENT := 22.0
 const LEGACY_COOKED_AT := 6.0
 const LEGACY_BURNT_AFTER := 14.0
+const TURN_SOON := 0.32
+const TURN_NOW := 0.72
+const SCORCH_AT := 0.15
 
 static func is_cooked(item: Dictionary) -> bool:
 	var state: Dictionary = item.get("thermal", {})
@@ -17,7 +20,34 @@ static func is_scorched(item: Dictionary) -> bool:
 	if state.is_empty():
 		return float(item.get("heat", 0.0)) > LEGACY_BURNT_AFTER
 	var faces: Array = state.get("char", [0.0, 0.0])
-	return maxf(float(faces[0]), float(faces[1])) > 0.15
+	return maxf(float(faces[0]), float(faces[1])) > SCORCH_AT
+
+# The small dry patches on the underside heat faster than the wet bulk.
+# Their heat can dissipate after a turn. The marks themselves never wash off.
+static func _sear(s: Dictionary, dt: float, metal: float, wet: bool, contact: int, scale: float) -> void:
+	var drive := 0.0
+	if not wet and metal > 102.0 and scale > 0.1:
+		var skin := float(s.faces_c[contact])
+		drive = clampf((metal-102.0)/56.0,0.0,1.5) * smoothstep(42.0,92.0,skin)
+	if not s.has("sear_load"):
+		if drive <= 0.0: return
+		s.sear_load = [0.0,0.0]
+	var loads: Array = s.sear_load
+	var cool := exp(-dt*(0.9 if wet else 0.27))
+	loads[1-contact] *= cool
+	if drive <= 0.0:
+		loads[contact] *= cool
+		return
+	var load_at_face := minf(1.4,float(loads[contact]) + dt*drive*0.10)
+	loads[contact] = load_at_face
+	s.brown[contact] = maxf(float(s.brown[contact]),minf(0.90,load_at_face*0.84))
+	var scorch := smoothstep(0.86,1.14,load_at_face)
+	s.char[contact] = minf(1.0,float(s.char[contact])+dt*drive*0.12*scorch)
+
+static func turn_risk(state: Dictionary) -> float:
+	if not state.has("sear_load"): return 0.0
+	var side := int(state.contact_face)
+	return float(state.sear_load[side])
 
 static var _profiles: Dictionary = {}
 const INERT := ["sock","paper","soap","eraser","button","spring","confetti","toy_brick","candle","baseball_bat","computer_mouse","slipper","perfume","doll","lipstick","rubber_duck","rock","resignation_letter","alarm_clock","yarn_ball","tennis_ball","dentures","sponge","toilet_paper","soap_smooth","toothpaste"]
@@ -96,10 +126,14 @@ static func advance(s: Dictionary, definition: Dictionary, dt: float, contact_c:
 		# temperatures. Cooling an egg never turns its cooked white clear again.
 		s.egg_white_set = clampf(float(s.get("egg_white_set",0)) + dt * maxf(0.0,hottest-60.0)/180.0,0,1)
 		s.egg_yolk_set = clampf(float(s.get("egg_yolk_set",0)) + dt * maxf(0.0,float(s.core_c)-66.0)/320.0,0,1)
+	var solid := Behavior.SOLIDS.has(id) and float(p.melt_c)<=0.0 and id!="miso"
+	var intact := float(s.converted_kg) < float(s.initial_kg)*.52
+	if solid:
+		_sear(s,dt,contact_c,wet or not intact,contact,contact_scale)
 	for f in 2:
 		if not wet and id not in ["salt","pepper","cumin","curry"]:
 			s.brown[f]=clampf(float(s.brown[f])+dt*maxf(0.0,float(s.faces_c[f])-125.0)/850.0,0.0,1.0)
-			if float(s.brown[f])>0.55:
+			if float(s.brown[f])>0.55 and (not solid or (intact and f==contact and contact_c>102.0 and contact_scale>0.1)):
 				s.char[f]=clampf(float(s.char[f])+dt*maxf(0.0,float(s.faces_c[f])-165.0)/1100.0,0.0,1.0)
 	s.softness=maxf(float(s.softness),float(p.soften)*smoothstep(45.0,92.0,float(s.core_c)))
 	# Water alone leaves the ingredient. Browning pigment and solids do not evaporate.
