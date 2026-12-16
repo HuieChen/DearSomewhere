@@ -110,6 +110,22 @@ func check_pair(photo:Control,garden:bool,framed:bool)->void:
             if cici.r>.68 and cici.r-cici.g>.18 and cici.b-cici.g>.075:pink+=1
     var which:=("garden" if garden else "desk")+(" in parcel" if framed else " loose")
     verify(pink>27 and gold>27,"Cici and Star South, "+which+" (%d pink, %d gold)"%[pink,gold])
+    # Cici's original orange bodice distinguishes her from the street sprite.
+    # Sample the tongue on the same aligned muzzle in both supplied dog poses.
+    var bodice:=0
+    var tongue:=0
+    for row in 7:
+        for col in 7:
+            var chest:=inner.position+Vector2(inner.size.x*(.56 if garden else .09),0)
+            chest+=inner.size.y*Vector2(.20+col*.019,.675+row*.011)
+            var dress:=view.get_pixelv(Vector2i((transform*chest)*scale_to_pixels))
+            if dress.r>.8 and dress.g<.74 and dress.b<.33:bodice+=1
+            var muzzle:=inner.position+Vector2(inner.size.x*(.055 if garden else .445),inner.size.y*.11)
+            muzzle+=inner.size.y*.89*Vector2(650+col*8,545+row*7)/1710.0
+            var mouth:=view.get_pixelv(Vector2i((transform*muzzle)*scale_to_pixels))
+            if mouth.r>.55 and mouth.r-mouth.g>.26 and mouth.g-mouth.b<.2:tongue+=1
+    verify(bodice>20,"original Cici crop "+which+" (%d)"%bodice)
+    verify((tongue>8 if garden else tongue==0),"Star South's expression "+which+" (%d)"%tongue)
 
 func loaded_flag(flag:String,expected:String)->void:
     var loaded:=State.new()
