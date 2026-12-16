@@ -584,12 +584,19 @@ func check_rim_pour(view:Control,game)->void:
 	await create_timer(.19).timeout
 	verify(game._modal_kind=="pause" and lens._spill._head==frozen,"pause holds the crest")
 	key(KEY_ESCAPE)
-	await create_timer(.12).timeout
-	verify(lens._spill._head>.17 and lens._spill._landed==0,"water crosses the lip before landing")
+	# Resume has its own transition. Observe the leading edge each frame,
+	# keeping a real deadline even if the animation never restarts.
+	for i in 36:
+		if lens._spill._head>=.218:break
+		await process_frame
+	verify(lens._spill._head>=.218 and lens._spill._head<.26 and lens._spill._landed==0,"water crosses the lip before landing")
 	await snap("rim-2-cross")
-	await create_timer(.11).timeout
+	for i in 15:
+		if lens._spill._head>=.338:break
+		await process_frame
+	verify(lens._spill._head>=.338 and lens._spill._landed==0,"the stream falls before the puddle appears")
 	await snap("rim-3-fall")
-	await create_timer(.25).timeout
+	await create_timer(.14).timeout
 	verify(lens._spill._landed>0,"water reaches the hob")
 	await snap("rim-4-hob")
 	await create_timer(.77).timeout

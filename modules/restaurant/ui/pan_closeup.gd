@@ -1024,6 +1024,10 @@ func _draw() -> void:
 	if _wet>0.0:
 		var broth: Color = game.world.pan.medium.appearance(game.world.pan.water_ml)
 		broth.a = clampf(broth.a*(.62+.26*sqrt(_wet)),.15,.8)
+		# At the brim the clear water reflects the same sky as the crest.
+		# Let pigmented soups keep their own colour.
+		var reflection := _brim*(1.0-smoothstep(.15,.54,broth.a))
+		broth = broth.lerp(Color("94bcb6"),reflection*.24)
 		var radius := _pool_radius()
 		draw_circle(CENTER,radius,broth,true,-1,true)
 		if radius>5: draw_arc(CENTER,radius-3,3.43,4.92,48,Color(1,.96,.77,.4),4,true)

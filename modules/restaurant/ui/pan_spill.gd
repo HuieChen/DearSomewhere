@@ -70,14 +70,29 @@ func draw_on(canvas:CanvasItem, center:Vector2) -> void:
 		if size>5.0:
 			canvas.draw_arc(Vector2.ZERO,size-3,2.94,4.55,14,Color(light,.66*fade),2.6,true)
 		canvas.draw_set_transform(Vector2.ZERO)
-	if _tail>=_head: return
-	var width := 6.0+flow*12.0
-	var path := PackedVector2Array()
+	if _head-_tail<.001: return
+	# A sheet gathering across the curved rim narrows as it falls.
+	# Use the same lateral axis along the bend so the banks never cross.
+	var side := Vector2(.58,-.815)
+	var edge := PackedVector2Array()
+	var shades := PackedColorArray()
+	var gleam := PackedVector2Array()
+	edge.resize(34)
+	shades.resize(34)
 	for i in 17:
-		path.append(center+_at(lerpf(_tail,_head,i/16.0)/TRAVEL))
-	canvas.draw_polyline(path,Color(water,.78),width,true)
-	for tip in [path[0],path[-1]]:
-		canvas.draw_circle(tip,width*.5,Color(water,.78),true,-1,true)
-	canvas.draw_set_transform(Vector2(width*.18,-width*.18))
-	canvas.draw_polyline(path,Color(light,.69),width*.16,true)
-	canvas.draw_set_transform(Vector2.ZERO)
+		var u := i/16.0
+		var t := lerpf(_tail,_head,u)/TRAVEL
+		var tip := sqrt(1.0-smoothstep(.81,1.0,u)*.995)
+		var width := (4.0+flow*7.0)*(1.0+2.45*(1.0-smoothstep(.12,.52,t)))
+		width *= tip*sqrt(smoothstep(0,.18,u)+.001)
+		var at := center+_at(t)
+		var paint := Color(water,lerpf(.12,.79,smoothstep(.04,.48,t)))
+		edge[i] = at+side*width
+		edge[33-i] = at-side*width*(.83+.17*sin(t*10))
+		shades[i] = paint
+		shades[33-i] = paint
+		if t>.32 and t<.86: gleam.append(at+side*width*.54)
+	canvas.draw_polygon(edge,shades)
+	if gleam.size()>1: canvas.draw_polyline(gleam,Color(light,.61),2.6,true)
+	if _head<TRAVEL:
+		canvas.draw_circle(center+_at(_head/TRAVEL)-Vector2(3,3),2.6,Color(light,.73),true,-1,true)
