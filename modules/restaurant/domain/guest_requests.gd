@@ -215,7 +215,7 @@ static func review(snapshot: Dictionary, guest: Dictionary, catalog: Dictionary,
 	var kind := str(guest.get("brief_kind", "free"))
 	var matched := false
 	var words: Array
-	var curious := kind=="surprise" or guest.get("kind","")=="adventurous"
+	var curious:bool = kind=="surprise" or guest.get("kind","")=="adventurous"
 	var unusual := float(snapshot.get("weirdness",0)) >= .48
 	if dry_edge:
 		words = ["边上这圈有点硬。我先把中间的吃了，下一份早点起锅吧。", "The edges are a bit tough. I’ll take the middle. A little less time on the heat next time?"]

@@ -62,6 +62,9 @@ var _steam := 0.0
 var _loads := {}
 var _hover_carry := false
 var _keep_grip := false
+var _tap_start := Vector2.INF
+var _tap_id := 0
+var _tap_time := 0.0
 var _picked_at := Vector2.INF
 var _last_support := Vector2.INF
 var _support_until := 0.0
@@ -158,6 +161,10 @@ func _ready() -> void:
 	knob.scale = Vector2.ONE*2.43
 	knob.position = Vector2(1326,673)-knob.CENTER*knob.scale
 	knob.heat_selected.connect(game._change_heat)
+	knob.gui_input.connect(func(event:InputEvent):
+		if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
+			cancel_turner()
+			if is_instance_valid(game.service): game.service._close_rack())
 	add_child(knob)
 	heat_name = game.truck_room.object_caption(self,"",HEAT_LABEL,28)
 	hint = game.truck_room.object_caption(self,"",Rect2(150,793,298,50),26)
@@ -235,6 +242,7 @@ func _finish_point() -> Vector2:
 	return _return_from
 
 func stop_gesture(released := false) -> void:
+	_tap_id = 0
 	_released_at = Vector2.INF
 	_pan_press = Vector2.INF
 	_set_hover(false)
@@ -711,6 +719,54 @@ func cancel_turner() -> bool:
 	stop_gesture()
 	return true
 
+func _solid_under(p:Vector2) -> int:
+	if game.world.pan.water_ml>=80 or _lift_time>0: return 0
+	var selected := 0
+	var front := -1
+	for id in pieces:
+		var part:Dictionary = pieces[id]
+		var body:RigidBody2D = part.body
+		if not is_instance_valid(body) or body.is_queued_for_deletion() or body.has_meta("liquid_state"): continue
+		if not body.get_meta("enrolled",false) or body.turning or not body.holds_shape_for_turn(): continue
+		if not part.bounds.has_point(p) or not Geometry2D.is_point_in_polygon(p,part.surface): continue
+		if part.art.get_index()>front and _tap_support(p,part).is_finite():
+			front = part.art.get_index()
+			selected = id
+	return selected
+
+# With the turner already picked up, a short tap lowers its lip under
+# exactly one visible piece. A drag or a long hold is still a free stroke.
+func _tap_support(p:Vector2,part:Dictionary) -> Vector2:
+	var start := _head_point(p)
+	var end := _head_point(p+_scoop_direction(p)*24.0)
+	# A long thin piece can rest beyond the centre stop of the blade.
+	# Let the leading edge reach it, without taking the wrist over the rim.
+	if p.distance_to(CENTER)>LIP_RANGE:
+		end = CENTER+(p-CENTER).limit_length(RIM-2.0)
+	if Geometry2D.intersect_polygons(_blade_sweep(start,end),part.surface).is_empty():
+		return Vector2.INF
+	return end
+
+func _turn_one(p:Vector2) -> void:
+	if not _tap_id or _tap_start.distance_to(p)>DRAG_SLOP or _time-_tap_time>.38: return
+	if _solid_under(p)!=_tap_id or _time-float(_last_flip.get(_tap_id,-1.0))<.48: return
+	var part:Dictionary = pieces[_tap_id]
+	var body:RigidBody2D = part.body
+	var edge := _tap_support(p,part)
+	if not edge.is_finite(): return
+	body.turn_over(game.world,38.0,_separate_lane(part))
+	if not body.turning: return
+	# FoodBody changes contact_face only at the apex of a real turn.
+	game.world.reactions.stir(body,4.0,false,true)
+	part.stuck = 0.0
+	_last_flip[_tap_id] = _time
+	_last_support = edge
+	_support_until = _time+LIFT_DWELL-.046
+	_lift_time = LIFT_DWELL
+	_scoop_time = .12
+	_contact_face.clear()
+	game.world.audio.play_effect("toss",.40)
+
 func _gui_input(event: InputEvent) -> void:
 	if _leaving: return
 	if event is InputEventMouseButton:
@@ -725,6 +781,9 @@ func _gui_input(event: InputEvent) -> void:
 					_keep_grip = true
 					_return_time = 0.0
 					_follow_head(_head_point(event.position),true)
+					_tap_start = event.position
+					_tap_time = _time
+					_tap_id = _solid_under(event.position)
 				accept_event()
 				return
 			if not event.pressed and not event.canceled and _lifting and _picked_at.distance_to(event.position)<DRAG_SLOP:
@@ -742,6 +801,7 @@ func _gui_input(event: InputEvent) -> void:
 					_follow_head(_head_point(event.position))
 			# Forgive an overshoot of half a blade at the rim. Deliberately
 			# releasing on the cloth or cancelling still puts the tool away.
+			if _tap_id and not event.pressed and not event.canceled: _turn_one(event.position)
 			var resume:bool = _keep_grip and not event.pressed and not event.canceled and event.position.distance_to(CENTER)<RIM+HEAD_HALF.x*.5
 			stop_gesture(not event.pressed and not event.canceled)
 			if resume:
@@ -757,6 +817,7 @@ func _gui_input(event: InputEvent) -> void:
 				leave()
 		accept_event()
 	elif event is InputEventMouseMotion:
+		if _tap_id and event.position.distance_to(_tap_start)>DRAG_SLOP: _tap_id = 0
 		if not event.button_mask & MOUSE_BUTTON_MASK_LEFT:
 			if _hover_carry or (_keep_grip and _dwell>0):
 				# Above the towel and pan a loose hand follows the mouse.
@@ -1193,6 +1254,17 @@ func _paint_surface() -> void:
 				var phase := fposmod(_time*2.4+i*.37,1.0)
 				var at := shape[(i*7+int(_time*2.4+i*.37))%shape.size()]
 				_top.draw_arc(at,1.3+phase*4,0.4,5.6,10,Color(1,.88,.53,.68*(1-phase)),1.8,true)
+	# Preview the wrist motion on the bite itself. No permanent target,
+	# prompt or prescription about which ingredient to cook next.
+	if _hover_carry and _grip_cursor.distance_to(CENTER)<RIM and _solid_under(_grip_cursor):
+		var tip := _grip_cursor + Vector2(0,-19-sin(_time*4.8)*2.5)
+		var path := PackedVector2Array()
+		for step in 17:
+			path.append(tip+Vector2.from_angle(lerpf(PI,TAU,step/16.0))*Vector2(23,18))
+		var arrow := PackedVector2Array([path[-1]+Vector2(-8,-7),path[-1],path[-1]+Vector2(6,-10)])
+		for line in [path,arrow]:
+			_top.draw_polyline(line,Color("66351ee3"),7,true)
+			_top.draw_polyline(line,Color("fff0c7"),3,true)
 	_paint_turner(_top,false)
 	if _last.is_finite() and not _lifting:
 		_unpainted = PackedVector2Array([_last])

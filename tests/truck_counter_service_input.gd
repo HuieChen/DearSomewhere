@@ -58,6 +58,7 @@ func _initialize()->void:
 	# An explicit five-day selection changes the visit order, not the workload.
 	var full_week := days.is_empty() or ["1","2","3","4","5"].all(func(d): return days.contains(d))
 	var timeout := 81.0 if days.length()==1 else 151.0
+	if "--smoke" in OS.get_cmdline_user_args(): timeout += 79.0
 	# The optional slow simmer deliberately holds the board and burner for
 	# just over forty seconds. It does not change the normal service gestures.
 	if OS.get_environment("SHOP_QA_HOLD")=="1": timeout+=41.
@@ -343,6 +344,42 @@ func heat(view:Control,level:int)->void:
 	var knob:Control=view.kitchen.pan_closeup.knob
 	await click_at(knob.get_global_transform_with_canvas()*(knob.CENTER+Vector2.UP.rotated(knob.DETENTS[level])*32.0),view)
 	await create_timer(.16).timeout
+
+func check_pan_smoke(view:Control, bite:RigidBody2D) -> void:
+	var game = view.kitchen
+	var pan = game.pan_closeup
+	var detector = pan.get_node("PanSmoke")
+	var audio = game.world.audio
+	var saved:bool = game.achievements.has_charred_truck()
+	var initial_id := bite.get_instance_id()
+	var alarm_before:int = audio._last_effect.get("bell",-1)
+	for i in 2:
+		await click(pan.get_node("CookingOil"),view)
+		await create_timer(.43).timeout
+	verify(detector.alarm_count==0 and game.session.heating,"extra oil does not trip the alarm on contact")
+	var clock := create_timer(65.0)
+	var seen := false
+	while detector.alarm_count==0 and clock.time_left>0 and pan.visible:
+		if not seen and detector.strength>.13:
+			seen = true
+			await snap("smoke-warning")
+		if detector.exposure<3.7: food_mix.clear_buffer()
+		await process_frame
+	print("PAN_SMOKE ",tag," c=",game.world.reactions.pan_c," oil=",detector.oil_ml," exposure=",detector.exposure," alarms=",detector.alarm_count)
+	if not verify(seen and detector.alarm_count==1 and not game.session.heating,"unturned hot oily food smokes before automatic shutoff"):return
+	await create_timer(1.12).timeout
+	await snap("smoke-alarm")
+	verify(detector.get_node("SmokedKitchen").visible and game.achievements.has_charred_truck(),"same soot treatment and saved achievement")
+	if not saved: verify(is_instance_valid(game._achievement_toast),"achievement paper only follows a successful save")
+	verify(int(audio._last_effect.get("bell",-1))>alarm_before,"kitchen bell reached the effects player")
+	if "--smoke-audio" in OS.get_cmdline_user_args(): listen(tag+"-alarm")
+	await create_timer(5.1).timeout
+	verify(not detector.get_node("SmokedKitchen").visible and detector.alarm_count==1,"alarm clears without a second unlock")
+	verify(pan.visible and pan.pieces.has(initial_id) and not game.world.truck_burner.charred,"same portion remains reachable")
+	await heat(view,1)
+	verify(game.session.heating and game.session.heat_level=="low","player can resume on low heat")
+	await heat(view,0)
+	await snap("smoke-recovered")
 
 func drag_cut_face(view:Control, batch:Array)->void:
 	var game=view.kitchen
@@ -807,8 +844,12 @@ func visit(day:int,place:String,minute:int)->void:
 			verify(game.session.dish.any(func(d):return d.id=="cumin"),"brown jar adds cumin")
 		verify(w.audio.ui_dispense_mode.is_empty(),"oil sound stops")
 		await click(pan.get_node("SeasonFromPan"),view)
+	var ignition := Time.get_ticks_msec()
 	await heat(view,3)
 	verify(game.session.heating,"burner on")
+	if day==1 and "--smoke" in OS.get_cmdline_user_args():
+		await check_pan_smoke(view,batch[0])
+		return
 	if day==3:
 		# The fixed pan sits under the condiment rack. An empty space or the
 		# painted handle must not act as the old free-kitchen exit.
@@ -839,6 +880,7 @@ func visit(day:int,place:String,minute:int)->void:
 		# render many simulated seconds inside one wall-clock second.
 		var deadline := create_timer(13.5)
 		while game._cool_order() and deadline.time_left>0.: await process_frame
+		print("HOT_SERVING ",tag," seconds=", (Time.get_ticks_msec()-ignition)*.001," warm=",not game._cool_order()," pan_c=",w.reactions.pan_c)
 		verify(not game._cool_order(),"first hot order warms through")
 	if not verify(pan.pieces.has(batch[0].get_instance_id()),"food is visible before stirring"): return
 	var target:Vector2=pan.pieces[batch[0].get_instance_id()].art.position

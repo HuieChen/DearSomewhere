@@ -11,6 +11,7 @@ var english := false
 var level_index := 0
 var enabled := true
 var turning := false
+var _centre_press := false
 
 func _ready() -> void:
 	name = "StoveKnob"
@@ -26,6 +27,7 @@ func sync_heat(level: String, temperature: float, available: bool) -> void:
 	if next != level_index or available != enabled:
 		level_index = next
 		enabled = available
+		mouse_default_cursor_shape = CURSOR_POINTING_HAND if enabled else CURSOR_ARROW
 		if not enabled: finish_turn()
 		queue_redraw()
 	var setting: String = (["Off", "Low", "Medium", "High"] if english else ["关火", "小火", "中火", "大火"])[level_index]
@@ -42,12 +44,18 @@ func _gui_input(event: InputEvent) -> void:
 			finish_turn()
 			accept_event()
 			return
-		if not event.pressed and turning and _has_point(event.position):
-			_turn_to(event.position)
-		turning = event.pressed
-		if turning:
+		if event.pressed:
+			turning = true
+			_centre_press = event.position.distance_to(CENTER)<10.0
 			grab_focus()
 			_turn_to(event.position)
+		elif turning:
+			if _has_point(event.position):
+				if _centre_press and event.position.distance_to(CENTER)<10.0:
+					_select((level_index+1)%LEVELS.size())
+				else: _turn_to(event.position)
+			finish_turn()
+		queue_redraw()
 		accept_event()
 	elif event is InputEventMouseMotion and turning:
 		if event.button_mask & MOUSE_BUTTON_MASK_LEFT:
@@ -67,6 +75,8 @@ func _gui_input(event: InputEvent) -> void:
 func finish_turn() -> bool:
 	var was_turning := turning
 	turning = false
+	_centre_press = false
+	if was_turning: queue_redraw()
 	return was_turning
 
 func _notification(what: int) -> void:
@@ -76,6 +86,7 @@ func _turn_to(point: Vector2) -> void:
 	var offset := point - CENTER
 	if offset.length() < 10.0:
 		return
+	_centre_press = false
 	var angle := clampf(atan2(offset.x, -offset.y), DETENTS[0], DETENTS[-1])
 	_select(roundi(inverse_lerp(DETENTS[0], DETENTS[-1], angle) * 3.0))
 
@@ -89,8 +100,12 @@ func _has_point(point: Vector2) -> bool:
 
 func _draw() -> void:
 	var ink := Color("ead8b3") if enabled else Color("9e9480")
-	if has_focus() or get_rect().has_point(get_parent().get_local_mouse_position()):
-		draw_arc(CENTER, 31, -PI, 0.0, 24, Color("edddc1"), 2.0, true)
+	if enabled and (has_focus(true) or _has_point(get_local_mouse_position())):
+		var rim := 29.5 if turning else 31.0
+		draw_arc(CENTER, rim, -PI, 0.0, 24, Color("ffedcb"), 2.0, true)
+		for side:float in [-1.0,1.0]:
+			var tip := CENTER+Vector2(side*rim,1)
+			draw_polyline(PackedVector2Array([tip+Vector2(-3,-4),tip,tip+Vector2(3,-4)]),Color("ffedcb"),1.8,true)
 	for i in DETENTS.size():
 		var tick := Vector2.UP.rotated(DETENTS[i])
 		draw_line(CENTER + tick * 33, CENTER + tick * 39, ink, 2.0, true)

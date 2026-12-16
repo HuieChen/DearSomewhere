@@ -71,6 +71,26 @@ func work() -> float:
 func position_of_bite() -> Vector2:
 	return lens.pieces[food.get_instance_id()].art.position
 
+func pickup_without_swivel() -> void:
+	for x:float in [0.0,115.0,211.0]:
+		var p:Vector2 = lens._rest_pose(0.0)*Vector2(x,0)
+		pointer(p,"move")
+		await create_timer(.16).timeout
+		var parked:Transform2D = lens._rest_pose(lens._hover_height)
+		pointer(p,"down")
+		var deviation := 0.0
+		for j in 14:
+			await RenderingServer.frame_post_draw
+			var model = lens._carry_pose()
+			for end in [lens.Hand.LIP,Vector2(230,0),Vector2(-20,-27),Vector2(18,28)]:
+				deviation = maxf(deviation,(parked*end).distance_to(model.face(end)))
+		check(deviation<.025,"stationary grip stays flat over cloth at "+str(x))
+		samples["deviation_"+str(x)]=deviation
+		pointer(p,"right-down")
+		pointer(p,"right-up")
+		pointer(p,"up")
+		await create_timer(.27).timeout
+
 func drag_from_towel() -> void:
 	var center:Vector2 = lens.CENTER
 	var first:Vector2 = lens._rest_pose(0.0)*Vector2(210,0)
@@ -194,12 +214,36 @@ func stroke(label:String, offset:Vector2, packets:int, frames:int, flip:bool) ->
 	if label=="draw":await snap("08-landing")
 	return gain
 
+func tap_one() -> void:
+	var p:Vector2 = lens._rest_pose(0.0)*Vector2(170,0)
+	pointer(p,"down")
+	pointer(p,"up")
+	await process_frame
+	var at:=position_of_bite()
+	var before:int=food.get_meta("thermal").contact_face
+	pointer(at,"move")
+	await process_frame
+	await snap("tap-aim")
+	pointer(at,"down")
+	pointer(at,"up")
+	check(food.turning and food.get_meta("thermal").contact_face==before,"tap lifts the intended bite without exchanging faces early")
+	await create_timer(.16).timeout
+	await snap("tap-edge")
+	await create_timer(.55).timeout
+	check(not food.turning and food.get_meta("thermal").contact_face!=before and game.world.pan.contains_food(food),"tap lands once on the other face in the pan")
+	pointer(at,"right-down")
+	pointer(at,"right-up")
+
 func run() -> void:
 	root.size = Vector2i(960,540) if english else Vector2i(1280,720)
 	root.content_scale_size = Vector2i(1600,900)
 	root.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
 	await fresh()
+	await pickup_without_swivel()
 	await drag_from_towel()
+	await close_scene()
+	await fresh()
+	await tap_one()
 	await close_scene()
 	var low := 0.0
 	for n:int in [1,12]:

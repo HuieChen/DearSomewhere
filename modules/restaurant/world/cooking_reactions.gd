@@ -16,7 +16,13 @@ func _physics_process(delta: float) -> void:
 		# Contact/CCD and hands remain at 120 Hz. Heat evolves slowly; consume
 		# its full elapsed time at 30 Hz rather than revisiting every body 120 times.
 		if _thermal_elapsed >= 1.0/30.0:
-			advance(_thermal_elapsed)
+			# Shorten the cold start on the service hob. Ease back towards
+			# normal time as the pan gets hot so the cook can still turn food.
+			# Never advance input, rigid bodies or turn animation faster.
+			var pace := 1.0
+			if world.cooking and world.get_meta("closeup_live",false) and world.pan.on_stove():
+				pace = lerpf(1.95,1.15,smoothstep(82.0,146.0,pan_c))
+			advance(_thermal_elapsed*pace)
 			_thermal_elapsed = 0.0
 	queue_redraw()
 
@@ -95,6 +101,7 @@ func _step(dt: float) -> void:
 				bottom = maxf(bottom, local.y + (local_pose.basis_xform(vertex)).y)
 		var touches_metal: bool = body.get_colliding_bodies().has(world.pan.rigid)
 		var contact: bool = in_pan and (touches_metal or bottom>=585.0) and not world.utensil_holds(body) and body.get("turning") != true
+		body.set_meta("on_hot_metal",contact and not wet)
 		var env := pan_c if contact else 22.0
 		var before := float(state.evaporated_kg)
 		var film: Dictionary = body.get_meta("surface_sauce",{})

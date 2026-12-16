@@ -51,6 +51,7 @@ var _transition: Tween
 var _heat_shown := ""
 var _hover_height := 0.0
 var _hovered := false
+var _invite := 0.0
 var _locked_axis := false
 var _aim := Vector2.INF
 var _press_at := Vector2.INF
@@ -244,7 +245,9 @@ func unproject(p:Vector2,body:RigidBody2D=null) -> Vector2:
 func _process(dt:float) -> void:
 	if game.modal.visible and _armed: stop_gesture()
 	if game.modal.visible: _hovered = false
-	_hover_height = move_toward(_hover_height,1.0 if _hovered and not _armed else 0.0,dt*10)
+	_invite = maxf(_invite-dt,0.0)
+	var near_handle := _hovered or (_invite>0.0 and _invite<.42)
+	_hover_height = move_toward(_hover_height,1.0 if near_handle and not _armed else 0.0,dt*10)
 	mouse_default_cursor_shape = Control.CURSOR_CROSS if _armed else (Control.CURSOR_POINTING_HAND if _hovered else Control.CURSOR_ARROW)
 	if game.world.truck_burner.charred or game.world.material_play.power_out:
 		leave()
@@ -256,7 +259,8 @@ func _process(dt:float) -> void:
 		_heat_shown = heat
 		var swap:Button = get_node("SwapView")
 		var labels := {"low":"Pan · Low","medium":"Pan · Med","high":"Pan · High"} if english else {"low":"看锅 · 小火","medium":"看锅 · 中火","high":"看锅 · 大火"}
-		swap.text = labels.get(heat,"Pan view" if english else "看锅里")
+		var idle := ("Oil / Pan" if english else "油和锅") if is_instance_valid(game.service) else ("Pan view" if english else "看锅里")
+		swap.text = labels.get(heat,idle)
 		swap.accessibility_name = swap.text
 	var live := {}
 	var sliced := false
@@ -303,7 +307,8 @@ func _process(dt:float) -> void:
 	if _armed and _stroke and _aim.is_finite(): _hold_cut(dt)
 	var lifted := _armed or _bounce>0
 	_lift = move_toward(_lift,1.0 if lifted else 0.0,dt*7.2)
-	_angle = lerp_angle(_angle,_travel_angle if lifted else -.76,1-exp(-dt*22))
+	if not _pickup_at.is_finite():
+		_angle = lerp_angle(_angle,_travel_angle if lifted else -.76,1-exp(-dt*22))
 	if not lifted: _blade = _blade.lerp(REST,1-exp(-dt*25.0))
 	if _tip_for<=0:
 		if _armed:
@@ -334,14 +339,14 @@ func cut_angle(travel: Vector2) -> float:
 		edge = -edge
 	return wrapf(edge.angle()-(EDGE_TIP-EDGE_HEEL).angle(),-PI,PI)
 
-func _knife_pose() -> Transform2D:
+func _knife_pose(parked := false) -> Transform2D:
 	# Reflect across the diagonal heel-to-tip axis, not the bitmap's x axis.
 	# The spine now stays above the cutting edge with the handle on the right.
 	var sink := sin(PI*clampf(_bounce/_contact_time,0,1))
 	var rock := lerpf(.006,.028,_cut_resistance)*sink
 	var angle := _angle + rock + 2.0*(EDGE_TIP-EDGE_HEEL).angle()
 	var at := _blade + Vector2(0,5*sink)
-	if not _armed:
+	if not _armed and not parked:
 		# Lift the grip against its own shadow without leaving its hit area.
 		at += Vector2(-3,-8)*_hover_height
 		angle -= .012*_hover_height
@@ -354,6 +359,19 @@ func _knife_pose() -> Transform2D:
 func _paint_knife() -> void:
 	if not knife: return
 	var pose := _knife_pose()
+	# Show only the segment that is actually resting over a cuttable
+	# ingredient. Turning the knife rotates this preview before pressing.
+	if _armed and not _stroke and not _grip_mode and _bounce<=0 and _anchor==EDGE_CENTRE:
+		var edge := (EDGE_TIP-EDGE_HEEL).rotated(_angle).normalized()
+		for part in faces.values():
+			if not part.has("outline") or not Geometry2D.is_point_in_polygon(_blade,part.outline): continue
+			if not game.world._board_cut_candidate(part.body) or not _art_hit(part,_blade): continue
+			var stroke := PackedVector2Array([_blade-edge*175,_blade+edge*175])
+			for line in Geometry2D.intersect_polyline_with_polygon(stroke,part.outline):
+				if line.size()<2: continue
+				_hand.draw_polyline(line,Color("653624bc"),6.0,true)
+				_hand.draw_polyline(line,Color("fff0c1"),2.5,true)
+			break
 	_hand.draw_set_transform_matrix(pose.translated(Vector2(2,4+3*_lift+5*_hover_height)))
 	_hand.draw_texture(knife,Vector2.ZERO,Color(.25,.10,.02,.17))
 	_hand.draw_set_transform_matrix(pose)
@@ -544,7 +562,9 @@ func handle_point() -> Vector2:
 	return _knife_pose()*GRIP
 
 func _handle_hit(p:Vector2) -> bool:
-	return Geometry2D.is_point_in_polygon(_knife_pose().affine_inverse()*p,PackedVector2Array(HANDLE))
+	var polygon := PackedVector2Array(HANDLE)
+	if Geometry2D.is_point_in_polygon(_knife_pose().affine_inverse()*p,polygon): return true
+	return _hover_height>0.0 and Geometry2D.is_point_in_polygon(_knife_pose(true).affine_inverse()*p,polygon)
 
 func _food_hit(p:Vector2) -> bool:
 	for record in faces.values():
@@ -572,7 +592,7 @@ func _pick_knife(p:Vector2) -> void:
 	_blade = grip
 	_grip_offset = grip-p
 	_travel_angle = cut_angle(Vector2.LEFT)
-	_angle = _travel_angle
+	_invite = 0.0
 	_origin = Vector2.INF
 	_stroke = false
 	game.world.audio.play_effect("knife_lift",.55)
@@ -633,7 +653,9 @@ func _gui_input(event: InputEvent) -> void:
 			_press_at = p
 			if not _armed:
 				if _handle_hit(p): _pick_knife(p)
-				elif BOARD_AREA.has_point(p): note("先拿起右侧的刀柄。","Pick up the knife by its handle first.")
+				elif BOARD_AREA.has_point(p):
+					_invite = .42
+					note("拿起刀柄。","Take the handle.")
 			elif BOARD_AREA.has_point(p):
 				_bounce = 0
 				_picked_up = false

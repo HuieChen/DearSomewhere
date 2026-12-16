@@ -99,7 +99,13 @@ func _install_tools() -> void:
 	more.text = "Basket" if english else "去菜篮"
 	more.accessibility_name = more.text
 	board_view.get_node("AddPrep").position.y = 111
-	board_view.get_node("SwapView").position.y = 178
+	var look:Button = board_view.get_node("SwapView")
+	look.position.y = 178
+	look.text = "Oil / Pan" if english else "油和锅"
+	look.accessibility_name = "Oil the pan" if english else "去锅里倒油"
+	look.icon = Sprites.food("oil")
+	look.expand_icon = true
+	look.add_theme_constant_override("icon_max_width",34)
 	lens.back.hide()
 	var back_to_board:Button = lens.get_node("SwapView")
 	back_to_board.position = lens.BACK_AT
@@ -112,6 +118,7 @@ func _install_tools() -> void:
 	water.position = lens.PAN_ACTIONS_AT+lens.PAN_ACTION_STEP*2
 	lens.add_child(pours)
 	pours.install(self, water)
+	lens.add_child(preload("res://modules/restaurant/ui/pan_smoke.gd").new())
 	plate = game._dock_button(lens,"Plate up" if english else "装盘",dish,224,32)
 	plate.name = "PlateMeal"
 	plate.position = Vector2(1214,82)
@@ -440,7 +447,7 @@ func _bottle(id:String) -> RigidBody2D:
 
 func season(for_plate:bool) -> void:
 	if for_plate or phase!="pan" or game.modal.visible: return
-	if game.prep.cancel(): return
+	if is_instance_valid(game.prep.rim_egg): return
 	game.pan_closeup.stop_gesture()
 	pours.cancel()
 	rack.visible = not rack.visible
@@ -474,6 +481,14 @@ func _pour(id:String, at:Vector2, measured:bool) -> bool:
 	w.audio.ui_pressure = .85
 	game.pan_closeup._splash = .7
 	return true
+
+func _input(event:InputEvent) -> void:
+	if not event is InputEventKey or phase!="pan" or game.modal.visible or event.echo: return
+	if event.keycode!=KEY_W or event.ctrl_pressed or event.meta_pressed or event.alt_pressed: return
+	if event.pressed:
+		if not pours.busy() and not is_instance_valid(game.prep.rim_egg): pours._start_water(1)
+	elif pours.tap>0: pours._stop_water()
+	get_viewport().set_input_as_handled()
 
 func _process(delta:float) -> void:
 	if game.modal.visible:
