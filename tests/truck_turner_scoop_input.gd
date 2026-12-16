@@ -136,6 +136,12 @@ func test_bite() -> void:
 	print("FAST_PUSH ",across)
 	check(across>46.0 and across<125.0,"single-frame sweep carries the slice a bounded distance")
 	check(heat.contact_face!=prior_face and not food.turning,"single-frame push doesn't flip")
+	centre=record.art.position
+	stroke(centre+Vector2(80,0),"down")
+	stroke(centre-Vector2(108,0),"drag")
+	check(record.pending.x<0.0,"long inward stroke starts the glide")
+	stroke(centre+Vector2(20,0),"up")
+	check(record.pending.x>=-.01,"same-frame reversal brakes an exhausted push")
 	stroke(grip,"down")
 	stroke(grip,"up")
 	await create_timer(.35).timeout

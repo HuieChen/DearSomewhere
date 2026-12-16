@@ -818,7 +818,7 @@ func _load_bite(id:int, edge:Vector2, step:Vector2, center:Vector2) -> bool:
 	if absf(toward.cross(offset))<68.0 and absf(toward.dot(offset)+24.0)<67.0:
 		load_path.under = _time
 	# Allow a deliberate, slower scoop. Slide underneath, then tip the
-	# wrist up. A slow straight shove (even on a diagonal) only pushes.
+	# wrist up. Keep this hooked motion independent of a direct lift.
 	if absf(step.x)>absf(step.y)*1.45:
 		load_path.cross = clampf(load_path.cross+step.x,-50.0,50.0)
 		if absf(load_path.cross)>31.0:
@@ -836,9 +836,9 @@ func _load_bite(id:int, edge:Vector2, step:Vector2, center:Vector2) -> bool:
 	# Support a slow straight scoop as well as a flick. The lip has to
 	# enter from the near half, then cross the original centre line while
 	# carrying that same piece. Brushing a corner or reversing cannot load it.
-	if -step.y <= absf(step.x)*1.7 or absf(offset.x)>HEAD_HALF.y*.78:
+	if step.y>0.0 or absf(offset.x)>HEAD_HALF.y*.78 or (-step.y<=absf(step.x)*1.7 and absf(step.x)>2.5):
 		load_path.straight_y = INF
-	elif is_inf(load_path.straight_y) and edge.y>center.y+8.0:
+	elif is_inf(load_path.straight_y) and step.y<0.0 and edge.y>center.y+8.0:
 		load_path.straight_y = edge.y
 		load_path.centre_y = center.y
 	if _time-load_path.under>.095 or step.y>=0.0: return false
@@ -846,7 +846,7 @@ func _load_bite(id:int, edge:Vector2, step:Vector2, center:Vector2) -> bool:
 	for entry in path: delta += entry.delta
 	if delta.y < -7.0: _scoop_time = .14
 	var elapsed := maxf(.016,_time-float(path[0].t)+get_process_delta_time())
-	if is_finite(load_path.straight_y) and load_path.straight_y-edge.y>=72.0 and edge.y<load_path.centre_y-10.0:
+	if is_finite(load_path.straight_y) and load_path.straight_y-edge.y>=72.0 and edge.y<load_path.centre_y-10.0 and offset.y>=-24.0:
 		return true
 	return load_path.rise>=42.0 or (-delta.y>=LIFT_RISE and delta.length()>=LIFT_TRAVEL and delta.length()/elapsed>LIFT_SPEED)
 
@@ -971,6 +971,12 @@ func _sweep(a: Vector2,b: Vector2) -> void:
 					_lift_time = LIFT_DWELL
 					_contact_face.clear()
 					w.audio.play_effect("toss",.40)
+		# A reversal brakes the old glide even if all of this tick's travel
+		# has already been spent. It doesn't grant extra work or impulse.
+		var pending:Vector2 = record.pending
+		if solid and pending.dot(direction)<0.0:
+			pending = pending.slide(direction)
+			record.pending = pending
 		# Avoid a second kick after the pan has supplied the launch impulse.
 		if body.get("turning")!=true and (moved>0.0 or (solid and previous<MAX_PUSH_TRAVEL+EXTRA_SLIDE)):
 			var traction := clampf(.86-body.mass*.56,.51,.84)
@@ -988,11 +994,6 @@ func _sweep(a: Vector2,b: Vector2) -> void:
 				var normal := radius.normalized()
 				var uphill := maxf(0.0,step_push.dot(normal))
 				step_push -= normal*uphill*.8*smoothstep(RIM*.57,RIM*.91,radius.length())
-			var pending:Vector2 = record.pending
-			if solid and pending.dot(step_push)<0.0:
-				# A new opposite stroke takes up the slack from the previous
-				# stroke straight away, even in a single render interval.
-				pending = pending.slide(step_push.normalized())
 			record.pending = (pending+step_push).limit_length(86.0 if solid else 62.0)
 			var pos: Vector2 = w.pan.local_point(body.position)-Pan.CENTER
 			var toward := direction.x*moved
