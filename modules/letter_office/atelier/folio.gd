@@ -179,7 +179,7 @@ func layout()->void:
 	queue_redraw()
 
 func word(caption:String,r:Rect2,tint:Color,point:=18)->void:
-	draw_string(office.FONT,Vector2(r.position.x,r.get_center().y+point*.34),caption,HORIZONTAL_ALIGNMENT_CENTER,r.size.x,point,tint)
+	draw_string(preload("res://assets/fonts/DearRounded.tres"),Vector2(r.position.x,r.get_center().y+point*.34),caption,HORIZONTAL_ALIGNMENT_CENTER,r.size.x,point,tint)
 
 func covers()->void:
 	draw_set_transform(Vector2(248,253),0)
@@ -187,7 +187,7 @@ func covers()->void:
 	Ink.shadow(self,Rect2(-137,-235,276,430),2.3)
 	# The translucent cloth sits on a pale board. Do not let the desk shadow bleed through.
 	draw_rect(Rect2(-134,-234,268,413),Color("e0faf2"))
-	draw_texture_rect_region(jacket,cover,Rect2(125,94,774,1404))
+	draw_texture_rect_region(jacket,cover,Rect2(125,94,774,1404),Color("fff7e7"))
 	draw_set_transform_matrix(Transform2D.IDENTITY)
 
 func _draw()->void:

@@ -58,7 +58,7 @@ func update_tray()->void:
 	var hint=office.label(tray,hints[phase],Rect2(394,59,652,52),22,Color("573b29"))
 	hint.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	hint.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-	hint.add_theme_stylebox_override("normal",StockUI.label_stock(Color("ffedcf"),Vector2(9,3)))
+	hint.add_theme_stylebox_override("normal",StockUI.Fittings.stock("paper",StockUI.STOCK_TINT,Vector2(9,3)))
 	var captions:=[office.t("卷起","Roll"),office.t("装入","Insert"),office.t("塞上木塞","Cork"),office.t("留给自己","Keep locally")]
 	if opening:captions=[office.t("阅读","Read"),office.t("展开","Unroll"),office.t("取出","Draw out"),office.t("拔塞","Uncork")]
 	var ready_for_sea:=not opening and phase==3
@@ -81,7 +81,7 @@ func shore_tray()->void:
 	var hint=office.label(tray,msg,Rect2(383,52,674,55),21,Color("573b29"))
 	hint.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	hint.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-	hint.add_theme_stylebox_override("normal",StockUI.label_stock(Color("ffedcf"),Vector2(9,3)))
+	hint.add_theme_stylebox_override("normal",StockUI.Fittings.stock("paper",StockUI.STOCK_TINT,Vector2(9,3)))
 	if released:
 		office.button(tray,office.t("回到工作台","Back to the desk"),Rect2(583,701,274,59),office.close_bottle).name="ShoreDone"
 	else:
