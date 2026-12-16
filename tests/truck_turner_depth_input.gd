@@ -109,21 +109,27 @@ func check_depth() -> void:
 	if not await wait_stage(flow,"ready"):return
 	await click(flow.start,view)
 	if not await wait_stage(flow,"basket"):return
-	# Keep the original two drags. Tap-to-add uses a different placement.
-	await gesture(Vector2(527,132),Vector2(147,261),false)
-	await create_timer(1.12).timeout
-	await gesture(Vector2(542,231),Vector2(212,273),false)
-	await create_timer(1.12).timeout
-	await click_at(Vector2(174,465)/.6)
+	# AddPrep transfers the entire board now. Use one potato, so this
+	# remains a two-piece contact test with no third body in the skillet.
+	var basket=flow.basket
+	var slot:Button=basket.slots.get_node("potato")
+	var pick:=slot.get_rect().get_center()
+	var drop:Vector2=basket.DROP.get_center()
+	await swipe(view,[pick,pick.lerp(drop,.5),drop])
+	await create_timer(.32).timeout
+	if not verify(basket.selected.size()==1 and basket.selected.has("potato"),"one potato in basket"):return
+	await click(basket.next,view)
 	if not await wait_stage(flow,"board"):return
 	await create_timer(1.12).timeout
-	await click_at(Vector2(869,351)/.6)
+	var board=view.kitchen.board_closeup
+	if not verify(board.faces.size()==1,"one potato on board"):return
+	var spud:RigidBody2D=board.faces.values()[0].body
+	var centre:Vector2=board.project(spud.position,spud)
+	await click_at(board.handle_point(),view)
+	await click_at(centre,view)
 	await create_timer(1.12).timeout
-	await gesture(Vector2(249,177),Vector2(423,336),false)
-	await create_timer(1.12).timeout
-	await click_at(Vector2(83,81)/.6)
-	await create_timer(1.12).timeout
-	await click_at(Vector2(78,205)/.6)
+	if not verify(board.faces.size()==2,"cut once before the bulk transfer"):return
+	await click(board.get_node("AddPrep"),view)
 	if not await wait_stage(flow,"pan"):return
 	await create_timer(4.0).timeout
 	var pan=view.kitchen.pan_closeup

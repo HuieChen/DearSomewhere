@@ -618,6 +618,7 @@ func check_rim_pour(view:Control,game)->void:
 		await process_frame
 	turner_pointer(view,tap_at,"up")
 	var released:float=pot.water_input_ml
+	verify(not game.service.rack.visible,"a small spill does not take over the controls")
 	if not verify(lens._spill._head>0 and lens._spill._head<.16 and lens._spill._landed==0,"crest starts inside with a dry stove"):return
 	await snap("rim-1-inside")
 	var frozen:float=lens._spill._head

@@ -888,6 +888,15 @@ func _gui_input(event: InputEvent) -> void:
 					return
 				_grip_cursor = event.position
 				if _hover_carry:
+					# Pointer events can arrive between the physics view and draw.
+					# Detach the lip immediately. Let the edge itself settle in
+					# _preview_contact without running its tilt twice in one frame.
+					if _under.is_finite() and (_grip_cursor.distance_to(CENTER)>=RIM or _solid_under(_grip_cursor)!=_poised):
+						_under = Vector2.INF
+						_poised = 0
+						_draw_hand = null
+						_blade_below_food.queue_redraw()
+						_top.queue_redraw()
 					_update_carry()
 				elif _released_at.distance_to(_grip_cursor) >= DRAG_SLOP:
 					_resume_grip()
