@@ -66,14 +66,23 @@ func _strip(layer:Node2D,texture:Texture2D,start:float,stop:float,depth:float,sh
 	# Split along the painted centre line. A single diagonal across all
 	# the transparent space either side of the handle kinks its outline.
 	var half_span := 31.5 if start<NECK else 10.5
-	for side:float in [-half_span,half_span]:
-		var vertices := PackedVector2Array()
-		var uv := PackedVector2Array()
-		for pt:Vector2 in [Vector2(start,0),Vector2(stop,0),Vector2(stop,side),Vector2(start,side)]:
-			var local := Vector3(pt.x*LENGTH,pt.y*WIDTH,depth)
-			vertices.append(ground(local) if shadow else project(local))
-			uv.append((pt+Vector2(40,31.5))/texture.get_size())
-		layer.draw_polygon(vertices,PackedColorArray([shade]),uv,texture)
+	var a := Vector3(start*LENGTH,0,depth)
+	var b := Vector3(stop*LENGTH,0,depth)
+	var mid_a := ground(a) if shadow else project(a)
+	var mid_b := ground(b) if shadow else project(b)
+	var size := texture.get_size()
+	var u := Vector2(start+40,31.5)/size
+	var v := Vector2(stop+40,31.5)/size
+	var colors := PackedColorArray([shade])
+	for side in 2:
+		var y := -half_span if side==0 else half_span
+		a.y = y*WIDTH
+		b.y = a.y
+		var edge_a := ground(a) if shadow else project(a)
+		var edge_b := ground(b) if shadow else project(b)
+		var row := (31.5+y)/size.y
+		var uv := PackedVector2Array([u,v,Vector2(v.x,row),Vector2(u.x,row)])
+		layer.draw_polygon(PackedVector2Array([mid_a,mid_b,edge_b,edge_a]),colors,uv,texture)
 
 func paint_shadow(layer:Node2D,texture:Texture2D,above:float) -> void:
 	layer.draw_set_transform(Vector2(2,3)+CAST*above,0.0)

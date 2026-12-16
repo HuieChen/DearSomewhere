@@ -248,7 +248,9 @@ func _item(key:String,area:Rect2,inside:bool) -> void:
 			button.accept_event()
 		elif e is InputEventKey and e.is_action_pressed("ui_accept"):
 			button.accept_event()
-			_take(key))
+			# Rebuilding the slots also frees the button held by the mouse.
+			# Let that gesture finish before a key can change the basket.
+			if picked.is_empty(): _take(key,true))
 	slots.add_child(button)
 
 func _input(event:InputEvent) -> void:
@@ -289,7 +291,7 @@ func cancel_drag() -> bool:
 	queue_redraw()
 	return true
 
-func _take(key:String) -> void:
+func _take(key:String,by_key:=false) -> void:
 	if key in selected:
 		selected.erase(key)
 	elif selected.size()<mini(remaining,3):
@@ -301,6 +303,7 @@ func _take(key:String) -> void:
 	_rebuild()
 	var item := slots.get_node_or_null(key) as Button
 	if item:
+		if by_key: item.grab_focus()
 		var end := item.position
 		item.position.y -= 13
 		item.create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT).tween_property(item,"position",end,.16)

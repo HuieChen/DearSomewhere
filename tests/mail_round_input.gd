@@ -353,7 +353,19 @@ func run()->void:
     verify(hatch.clip_contents and cook.position.y>0 and cook.position.y+cook.size.y>hatch.size.y,"cook is inside the truck behind the sill")
     var ledge:=strip.get_node("MissingFries/ServingSill") as TextureRect
     verify(ledge.get_index()>hatch.get_index() and ledge.position.y<hatch.position.y+hatch.size.y,"the sill overlaps the apron in front of the chef")
-    verify(cook.size.x>=285 and strip.get_node("MissingFries/WindowFrame").texture.get_width()>=750,"full resolution window and larger cook")
+    var frame:=strip.get_node("MissingFries/WindowFrame") as TextureRect
+    verify(is_equal_approx(cook.size.x,296.0) and frame.texture.get_width()>=750,"full resolution window and approved chef size")
+    var awning:=strip.get_node("MissingFries/Awning") as TextureRect
+    var left_post:=strip.get_node("MissingFries/LeftPost") as TextureRect
+    var right_post:=strip.get_node("MissingFries/RightPost") as TextureRect
+    verify((awning.texture as AtlasTexture).atlas==strip.get_node("Approach/Truck").texture.atlas
+        and awning.size.x==strip.get_node("MissingFries").size.x
+        and awning.size.y>65,"same street awning spans the serving window")
+    var portrait:=Rect2(hatch.position+cook.position,cook.size)
+    verify(left_post.get_rect().end.x<portrait.position.x and right_post.position.x>portrait.end.x
+        and portrait.position.y>awning.get_rect().end.y,"both window sides and the whole hat are visible")
+    verify(ledge.position.x<left_post.get_rect().end.x and ledge.get_rect().end.x>right_post.position.x
+        and strip.get_node("MissingFries/Carton").get_index()>ledge.get_index(),"outer ledge spans the hatch below the carton")
     for panel in strip.get_children():
         var pointer:=InputEventMouseMotion.new()
         pointer.position=root.get_final_transform()*panel.get_global_rect().get_center()
