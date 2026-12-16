@@ -30,6 +30,9 @@ var _lifted := false
 var _visuals: Dictionary = {}
 var _stroke: Dictionary = {}
 var _seasoned_this_press := false
+# Keep the path before the first flow tick. A complete drag can arrive
+# between two frames, including just the down and up positions.
+var _nozzle_path := PackedVector2Array()
 var _held_at_start := 0.0
 var squeeze_pressure: = 0.0
 var _bottle_preview: Sprite2D
@@ -207,8 +210,8 @@ func _contact_band(record: Dictionary, bounds: Rect2) -> Rect2:
 func _commit_piece_position(record: Dictionary, point: Vector2) -> void:
 	var body: RigidBody2D = record.body
 	var pose: Vector2 = game.world.plate.center + (point-center())/radius().max(Vector2.ONE)*PLATE_WORLD_RADII
-	record.plate_pose = pose
 	body.position = pose
+	record.plate_pose = body.transform
 
 # A second view owns paint only. Temperature, coating, cuts and mass always
 # belong to the same bodies, whether in the skillet, on the plate or on film.
@@ -258,7 +261,7 @@ func refresh_foods(arrivals: Array[RigidBody2D] = []) -> void:
 			_visuals.erase(id)
 		else:
 			if record.has("plate_pose") and record.body.freeze and not render_only:
-				record.body.position = record.plate_pose
+				record.body.transform = record.plate_pose
 			var p: Vector2 = (record.body.position - game.world.plate.center) / PLATE_WORLD_RADII
 			record.art.scale = record.source_scale*maxf(_paint_zoom(record),.001)
 			record.art.rotation = record.body.rotation
@@ -281,10 +284,23 @@ func _arrange_arrivals(arrivals: Array[RigidBody2D]) -> void:
 	var occupied: Array[Rect2] = []
 	var clearance := radius().y*.05
 	var solids := 0
+	# A second visit to the plate keeps each surviving portion where it was
+	# arranged. The stove has its own pose and can change the food's outline.
+	var placed := {}
+	for item: Dictionary in game.session.dish:
+		var id := int(item.get("physics_id",0))
+		var saved: Array = item.get("plate_position",[])
+		if saved.size()!=2 or not _visuals.has(id): continue
+		var record: Dictionary = _visuals[id]
+		if record.liquid or record.body not in arrivals: continue
+		record.body.rotation = float(item.get("plate_rotation",record.body.rotation))
+		record.art.rotation = record.body.rotation
+		record.art.position = _fit_piece(record,center()+radius()*Vector2(saved[0],saved[1]))
+		placed[id] = true
 	for other in _visuals.values():
 		if other.body.has_meta("liquid_state"): continue
 		solids += 1
-		if other.body not in arrivals:
+		if other.body not in arrivals or placed.has(other.body.get_instance_id()):
 			occupied.append(_paint_bounds(other).grow(clearance))
 	if solids==3 and occupied.is_empty() and arrivals.size()==3:
 		arrivals.sort_custom(func(a,b):
@@ -294,7 +310,7 @@ func _arrange_arrivals(arrivals: Array[RigidBody2D]) -> void:
 	for body in arrivals:
 		var record: Dictionary = _visuals.get(body.get_instance_id(),{})
 		if record.is_empty(): continue
-		if not body.has_meta("liquid_state"):
+		if not body.has_meta("liquid_state") and not placed.has(body.get_instance_id()):
 			record.art.position = _serving_spot(record,occupied,solids)
 			occupied.append(_paint_bounds(record).grow(clearance))
 		_commit_piece_position(record,record.art.position)
@@ -347,7 +363,7 @@ func add_portions(bodies: Array) -> void:
 	game.world._update_plated_flag()
 	refresh_foods(arrivals)
 	# Native input may precede the physics server's last pan sync. Restore
-	# the committed plate anchors after that tick, without rearranging again.
+	# the complete plate pose after that tick, including any manual rotation.
 	get_tree().process_frame.connect(_settle_arrivals, CONNECT_ONE_SHOT)
 	_commit_layout()
 	game.world.audio.play_effect("drop")
@@ -372,6 +388,8 @@ func _gui_input(event: InputEvent) -> void :
 			drawing = true
 			_stroke = {}
 			_seasoned_this_press = false
+			_nozzle_path.clear()
+			_trace_nozzle()
 			_held_at_start = 0.0
 			squeeze_pressure = 0.0
 			_show_bottle()
@@ -409,6 +427,7 @@ func _input(event: InputEvent) -> void :
 		_pointer = get_global_transform_with_canvas().affine_inverse() * event.position
 		if drawing:
 			if is_instance_valid(_bottle_preview): _bottle_preview.position = _pointer
+			_trace_nozzle()
 			if not _over_dish():
 				_stroke = {}
 				game.world.audio.ui_dispense_mode = ""
@@ -438,6 +457,15 @@ func _input(event: InputEvent) -> void :
 	elif (dragging or drawing) and event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
 		stop_gesture()
 		get_viewport().set_input_as_handled()
+
+func _trace_nozzle() -> void:
+	if not _over_dish():
+		_nozzle_path.clear()
+		return
+	if _seasoned_this_press or _nozzle_path.size() >= POINTS_PER_STROKE - 1: return
+	var p := (_pointer - center()) / radius()
+	if _nozzle_path.is_empty() or _nozzle_path[-1].distance_to(p) >= .06:
+		_nozzle_path.append(p)
 
 func _over_dish() -> bool:
 	# Keep the whole drop inside the rim, without moving it away from the nozzle.
@@ -525,9 +553,19 @@ func _apply_seasoning(requested: float, spice: String) -> bool:
 		if not game.session.presentation.has("strokes"): game.session.presentation["strokes"] = []
 		game.session.presentation.strokes.append(_stroke)
 	if new_point:
+		# A tap still leaves one drop. Split the same measured first dose
+		# over a swipe instead of charging another dose per mouse event.
+		if not _nozzle_path.is_empty() and _nozzle_path[-1].distance_to(p) < (.06 if spice == "powder" else .025):
+			_nozzle_path.resize(_nozzle_path.size()-1)
+		var share: float = amount / (_nozzle_path.size()+1)
+		for sample in _nozzle_path:
+			points.append([snappedf(sample.x,.001),snappedf(sample.y,.001)])
+			_stroke.deposits.append(share)
+		_nozzle_path.clear()
 		points.append([snappedf(p.x,.001), snappedf(p.y,.001)])
-		_stroke.deposits.append(0.0)
-	_stroke.deposits[-1] += amount
+		_stroke.deposits.append(share)
+	else:
+		_stroke.deposits[-1] += amount
 	_stroke.amount_ml = float(_stroke.amount_ml) + amount
 	_stroke.pressure_samples.append(snappedf(squeeze_pressure, .01))
 	if _stroke.pressure_samples.size() > 48: _stroke.pressure_samples.pop_front()
@@ -536,10 +574,12 @@ func _apply_seasoning(requested: float, spice: String) -> bool:
 
 func rotate_selected(by: float) -> void :
 	if is_instance_valid(selected):
+		var record: Dictionary = _visuals.get(selected.get_instance_id(), {})
+		if record.is_empty(): return
 		selected.rotation += by
+		record.plate_pose = selected.transform
 		refresh_foods()
-		var record: Dictionary = _visuals.get(selected.get_instance_id(),{})
-		if not record.is_empty():_commit_piece_position(record,record.art.position)
+		_commit_piece_position(record, record.art.position)
 		_commit_layout()
 
 func _commit_layout() -> void :
@@ -569,6 +609,7 @@ func stop_gesture() -> void :
 	_lifted = false
 	squeeze_pressure = 0.0
 	drawing = false
+	_nozzle_path.clear()
 	dragging = false
 	_stroke = {}
 	if is_instance_valid(_bottle_preview): _bottle_preview.hide()

@@ -14,6 +14,7 @@ var start: Button
 var repeat: Button
 var basket
 var plate: Button
+var heat_note := Label.new()
 var rack := GridContainer.new()
 var pour_time := 0.0
 var pour_cooldown := 0.0
@@ -104,6 +105,18 @@ func _install_tools() -> void:
 	plate.position = Vector2(1214,82)
 	plate.size.y = 68
 	UI.apply_button_style(plate,false,true)
+	heat_note.name = "PanDoneness"
+	heat_note.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	heat_note.add_theme_font_override("font",UI.ACTION_FONT)
+	heat_note.add_theme_font_size_override("font_size",26)
+	heat_note.add_theme_color_override("font_color",UI.INK)
+	heat_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	heat_note.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	heat_note.position = Vector2(1080,12)
+	heat_note.size = Vector2(406,62)
+	heat_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	heat_note.hide()
+	lens.add_child(heat_note)
 	rack.name = "SpiceRack"
 	# Keep all fourteen jars between the plating button and the heat dial.
 	rack.position = Vector2(1180,162)
@@ -257,6 +270,37 @@ func pan() -> void:
 	game.pan_closeup.enter()
 	if _water_left>0 and pour_time>0: game.world.audio.ui_dispense_mode = "pour"
 	plate.disabled = not _can_plate()
+
+# Use the same per-piece test as the meal review. A hot neighbour
+# cannot tell the player whether the inside of a mushroom has cooked.
+func raw_note() -> String:
+	for item: Dictionary in game.session.dish:
+		var id := str(item.get("id",""))
+		if game.session._catalog.get(id,{}).get("needs_cook",false) and not game.Session.Thermal.is_cooked(item):
+			var food: String = game.ingredient_label(id)
+			return ("%s still raw" if english else "%s还没熟") % food
+	return ""
+
+func refresh_heat_note() -> void:
+	if phase!="pan": return
+	var note := ""
+	var cooked := false
+	for item: Dictionary in game.session.dish:
+		if game.Session.Thermal.is_scorched(item):
+			note = "Starting to burn" if english else "有点焦了"
+			break
+		if game.session._catalog.get(item.get("id",""),{}).get("needs_cook",false):
+			cooked = true
+	if note.is_empty() and cooked:
+		note = raw_note()
+		if note.is_empty(): note = "Cooked through" if english else "熟透了"
+	if note.is_empty() and game.world.pan.water_ml >= game.GuestRequests.SOUP_TASTE_ML:
+		if game.world.pan.water_heat < game.GuestRequests.WARM_C:
+			note = "Broth still cold" if english else "汤还没热"
+		else:
+			note = "Broth is warm" if english else "汤热了"
+	heat_note.text = note
+	heat_note.visible = not note.is_empty()
 
 func _can_plate() -> bool:
 	if not game.prep.pending.is_empty() or game.prep._settling>0 or pour_cooldown>0: return false

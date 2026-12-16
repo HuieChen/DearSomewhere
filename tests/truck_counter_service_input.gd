@@ -159,6 +159,61 @@ func turner_pointer(view:Control,p:Vector2,kind:String)->void:
 	event.global_position=event.position
 	root.push_input(event,true)
 
+# A quick native drag can arrive in one frame with no motion event.
+func check_quick_dressing(view:Control) -> void:
+	var game = view.kitchen
+	var plate = game._plating_canvas
+	var sauce:Button
+	for button in game.modal.find_children("*","Button",true,false):
+		if button.text == game._word("盘面调味"): sauce = button
+	if not verify(is_instance_valid(sauce),"dressing control"):return
+	await click(sauce,view)
+	if not verify(plate.mode=="sauce","select dressing"):return
+	var bottle = game._plating_bottle(plate.sauce_id)
+	var initial:float = bottle.get_meta("remaining_ml")
+	var transform:Transform2D = plate.get_global_transform_with_canvas()
+	var a:Vector2 = transform*(plate.center()+plate.radius()*Vector2(-.42,.10))
+	var b:Vector2 = transform*(plate.center()+plate.radius()*Vector2(.29,-.10))
+	turner_pointer(view,a,"down")
+	turner_pointer(view,b,"up")
+	await process_frame
+	var strokes:Array = game.session.presentation.get("strokes",[])
+	if not verify(strokes.size()==1 and strokes[0].points.size()>=2,"fast release preserves the first and last nozzle positions"):return
+	var dots:Array = strokes[0].points
+	verify(absf(dots.front()[0]+.42)<.02 and absf(dots.back()[0]-.29)<.02,"sauce follows the drag")
+	var amount := 0.0
+	for ml in strokes[0].deposits:amount+=float(ml)
+	verify(absf(amount-.35)<.001 and absf(initial-float(bottle.get_meta("remaining_ml"))-amount)<.001,"fast swipe spends only one measured dose")
+	turner_pointer(view,b,"down")
+	turner_pointer(view,b,"up")
+	await process_frame
+	verify(strokes.size()==2 and strokes[1].points.size()==1,"tap leaves one dot")
+	var balance:float=bottle.get_meta("remaining_ml")
+	turner_pointer(view,a,"down")
+	turner_pointer(view,transform*(plate.center()+plate.radius()*Vector2(1.05,0)),"up")
+	await process_frame
+	verify(strokes.size()==2 and balance==float(bottle.get_meta("remaining_ml")),"release beyond rim spends nothing")
+	# Replay the one-ingredient request with the measured stroke from above.
+	var sample := {"ingredients":[{"id":"cucumber"}],"presentation":{"strokes":[strokes[0]]}}
+	var guest := {"brief_kind":"surprise","brief_en":game.service.english}
+	var reaction := {}
+	game.GuestRequests.review(sample,guest,game.session._catalog,reaction)
+	verify(reaction.feedback.contains("seasoning" if game.service.english else "调味"),"a dressed cucumber is not described as plain")
+	sample.presentation.strokes.clear()
+	game.GuestRequests.review(sample,guest,game.session._catalog,reaction)
+	verify(reaction.feedback.contains("Just one" if game.service.english else "原味"),"undressed cucumber retains original reply")
+	# A pour in the pan contributes a measured volume even with no plate strokes.
+	sample.ingredients.append({"id":"vinegar","liquid_state":{"volume_ml":.35}})
+	var review = load("res://modules/restaurant/domain/customer_review.gd")
+	reaction = review.compose(sample,guest,game.session._catalog,80)
+	game.GuestRequests.review(sample,guest,game.session._catalog,reaction)
+	verify(reaction.feedback.contains("seasoning" if game.service.english else "调味"),"vinegar applied in the pan counts too")
+	sample.ingredients[1].liquid_state.volume_ml = 90.0
+	reaction = review.compose(sample,guest,game.session._catalog,80)
+	game.GuestRequests.review(sample,guest,game.session._catalog,reaction)
+	verify(reaction.reason=="seasoning","too much vinegar still takes priority")
+	await snap("quick-dressing")
+
 func towel_grip(view:Control,day:int,food:RigidBody2D)->void:
 	var pan=view.kitchen.pan_closeup
 	var rest:Transform2D=pan._rest_pose(0.0)
@@ -795,6 +850,10 @@ func visit(day:int,place:String,minute:int)->void:
 			var plate_point:Vector2=(piece.position-w.plate.center)/game._plating_canvas.PLATE_WORLD_RADII
 			verify(plate_point.length()<=1.0,"plate anchor survived the pan physics tick")
 	await snap("plate")
+	if day==1:
+		var hint: String = game._word(game.GuestRequests.plating_hint({"brief_kind":"comfort"}))
+		verify((hint.contains("Soup bowl") and hint.contains("Ladle")) if flow.english else (hint.contains("汤碗") and hint.contains("从锅盛汤")),"plating explains the bowl and ladle in the active language")
+	if day==4: await check_quick_dressing(view)
 	if day==3 and "--bowl-retry" in OS.get_cmdline_user_args():
 		var stock:float=w.pan.water_ml
 		var serveware:Dictionary={}
@@ -868,6 +927,17 @@ func visit(day:int,place:String,minute:int)->void:
 	if is_instance_valid(airborne) and "--drag-cut-face" in OS.get_cmdline_user_args():
 		await drag_cut_face(view,batch)
 	if day==1 or is_instance_valid(airborne):
+		var layout := {}
+		if day==1:
+			var turn_button:Button
+			for button in game.modal.find_children("*","Button",true,false):
+				if button.text==game._word("顺时针"): turn_button=button
+			if not verify(is_instance_valid(turn_button),"plate rotation button"):return
+			var turning:RigidBody2D = game._plating_canvas.selected
+			var previous_angle := turning.rotation
+			await click(turn_button,view)
+			verify(absf(angle_difference(previous_angle,turning.rotation) - PI/12)<.01,"turn the selected food before returning it to the stove")
+			for part in batch: layout[part.get_instance_id()] = part.transform
 		key(KEY_ESCAPE)
 		if not await wait_stage(flow,"pan"):return
 		verify(not w.plated and not game.session.dish.is_empty(),"return to pan")
@@ -887,6 +957,10 @@ func visit(day:int,place:String,minute:int)->void:
 		await create_timer(.54).timeout
 		await click(flow.plate,view)
 		if not await wait_stage(flow,"plate"):return
+		for part in batch:
+			if not layout.has(part.get_instance_id()):continue
+			var arranged:Transform2D=layout[part.get_instance_id()]
+			verify(arranged.origin.distance_to(part.position)<1.0 and absf(angle_difference(arranged.get_rotation(),part.rotation))<.01,"replating the same food keeps its position and angle")
 	var serve:Button=game.modal.find_child("PlateServe",true,false)
 	if not verify(is_instance_valid(serve),"serve button"):return
 	await click(serve,view)
@@ -894,6 +968,8 @@ func visit(day:int,place:String,minute:int)->void:
 	var anyway:Button=game.modal.find_child("ServeAnyway",true,false)
 	if day==5 and "--finish-mushroom" in OS.get_cmdline_user_args():
 		if not verify(is_instance_valid(anyway) and anyway.is_visible_in_tree() and game.session.plate().raw_count>0,"short cook offers a second try"):return
+		var raw_message:Label=game.modal.find_child("PlateRequest",true,false)
+		verify(raw_message.text.contains(game.ingredient_label("mushroom")),"warning names the underdone mushroom")
 		await snap("raw-warning")
 		var return_button: Button
 		for choice in anyway.get_parent().get_children():
@@ -918,6 +994,8 @@ func visit(day:int,place:String,minute:int)->void:
 					break
 			if not stable:break
 		await snap("after-retry")
+		verify(flow.heat_note.is_visible_in_tree() and flow.heat_note.text.contains(game.ingredient_label("mushroom")),"same mushroom identified on return to stove")
+		verify(flow.heat_note.get_rect().end.y<=flow.plate.position.y and flow.heat_note.get_rect().end.x<=1500 and flow.heat_note.get_line_count()==1,"heat note clears plate and exit buttons")
 		if not verify(stable,"all three pieces remain in the pan after physics resumes"):return
 		verify(game.session.served==0 and game.session.current_customer.id==guest,"the customer waits for the correction")
 		for part in returning:
@@ -938,6 +1016,8 @@ func visit(day:int,place:String,minute:int)->void:
 			if state.burnt or (turns>=2 and state.raw_count==0 and not game._cool_order()):break
 		verify(float(batch[0].get_meta("thermal").stir_work)>prior_work,"stirring on second attempt contacts food")
 		await heat(view,0)
+		await create_timer(.08).timeout
+		verify(flow.heat_note.text==("Cooked through" if flow.english else "熟透了"),"note follows final piece")
 		await snap("finished-pan")
 		await click(flow.plate,view)
 		if not await wait_stage(flow,"plate"):return

@@ -1200,7 +1200,11 @@ func _cool_order() -> bool:
 # confirmation on a fresh order or for unserved water still in the pan.
 func _serving_warning(snapshot: Dictionary) -> String:
 	if not context.get("food_truck", false): return ""
-	if int(snapshot.raw_count) > 0: return "里面还没熟。回锅再煮一会儿。"
+	if int(snapshot.raw_count) > 0:
+		if is_instance_valid(service):
+			var note: String = service.raw_note()
+			if not note.is_empty(): return note
+		return "里面还没熟。回锅再煮一会儿。"
 	if snapshot.burnt or not _cool_order(): return ""
 	var physical: Dictionary = preload("res://modules/restaurant/domain/customer_review.gd").compose(snapshot, session.current_customer, session._catalog, 0)
 	if physical.reason == "seasoning": return ""
@@ -1328,7 +1332,9 @@ func _update_hud() -> void :
 		var focused := board_closeup.visible or pan_closeup.visible
 		layer.get_node("ShiftNote").visible = focused if is_instance_valid(service) else not focused or session.phase == "service"
 	if world.material_play.power_out and session.heating: session.set_heating(false)
-	if is_instance_valid(service): return
+	if is_instance_valid(service):
+		service.refresh_heat_note()
+		return
 	_first_dish_hint = _first_dish_step()
 	var npc: Dictionary = session.current_customer
 	var preference := _word(_preference_text(npc))
@@ -2693,6 +2699,9 @@ func _show_plating(review_before_serving := false) -> void :
 	wipe.visible = sauce_action.visible or not session.presentation.get("strokes",[]).is_empty()
 	_plating_canvas.accessibility_description = "%s\n%s" % [_word("拖动食物，按钮或滚轮旋转。"), _word("轻点落一滴，拖动淋线。盐和胡椒可以撒开。")]
 	var request_hint := GuestRequests.plating_hint(session.current_customer)
+	if is_instance_valid(service):
+		var raw: String = service.raw_note()
+		if not raw.is_empty(): request_hint = raw
 	var check_row := _row(modal_body)
 	var status_label := _label(check_row, request_hint, Vector2.ZERO, 25, UI.INK)
 	status_label.name = "PlateRequest"
