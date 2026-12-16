@@ -3,7 +3,7 @@ extends Control
 const UI = preload("res://scripts/ui/paper_ui.gd")
 const Bitmap = preload("res://scripts/rebuild/authored_bitmap.gd")
 const CardInk := preload("res://scripts/campaign/music_card_ink.gd")
-const SIGN := preload("res://scripts/rebuild/street_texture_cache.gd").SIGN
+const NOTICE := "res://assets/authoring/truck_wildlife/notice_at_noon.png"
 const TRUCK := "res://assets/authoring/streets_20261101/community_noon.png"
 const GULL := "res://assets/authoring/paper_comic_20261213/gull.png"
 const CHEF := "res://assets/authoring/cast_20261105/chef_chibi.png"
@@ -20,7 +20,7 @@ var _done: Callable
 static func prepare() -> void:
     # Only upload the part of the panorama that contains the food truck.
     Bitmap.prepare_image(TRUCK, true, STREET_CROP)
-    for path in [GULL, CHEF, SIGN, COUNTER]:
+    for path in [GULL, CHEF, NOTICE, COUNTER]:
         if not Bitmap.textures.has(path): Bitmap.prepare_image(path)
 
 static func _cut(source: Texture2D, region: Rect2) -> AtlasTexture:
@@ -54,14 +54,52 @@ static func _shadow(parent: Control, foot: Vector2, radius: float) -> void:
     shade.scale.y = .14
     shade.draw.connect(func(): shade.draw_circle(Vector2.ZERO, radius, Color("6b3c253d"), true, -1, true))
 
-static func _chip(parent: Control, start: Vector2, end: Vector2) -> void:
-    # The same simple two flat colours as the fries in the old strip.
-    var chip := Control.new()
-    chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-    parent.add_child(chip)
-    chip.draw.connect(func():
-        chip.draw_line(start, end, Color("c47b32"), 19, true)
-        chip.draw_line(start - Vector2(2, 1), end - Vector2(2, 1), Color("ffcf58"), 13, true))
+# Flat faces and a lightly browned edge. No stroke around the fries.
+static func _fry(c: CanvasItem, tip: Vector2, end: Vector2, width: float, bend: float, gold: Color) -> void:
+    var length := end.distance_to(tip)
+    var r := width * .5
+    var top := PackedVector2Array([
+        Vector2(0, -.45*r), Vector2(3, -.88*r), Vector2(length*.37, bend-r),
+        Vector2(length*.72, bend*.7-r*.91), Vector2(length-4, -r*.92),
+        Vector2(length, -r*.55), Vector2(length, r*.45), Vector2(length-3, r*.72),
+        Vector2(length*.64, bend*.72+r*.62), Vector2(length*.32, bend+r*.68),
+        Vector2(3, r*.58), Vector2(0, r*.24)])
+    var edge := Color("cf7c26")
+    c.draw_set_transform(tip + Vector2(1.7, 3.2), (end - tip).angle())
+    c.draw_colored_polygon(top, edge)
+    c.draw_polyline(top, edge, 1.4, true)
+    c.draw_set_transform(tip, (end - tip).angle())
+    c.draw_colored_polygon(top, gold)
+    c.draw_polyline(top, gold, 1.3, true)
+    # A narrow cut side and an uneven end catch the light.
+    c.draw_colored_polygon([top[0], top[1], top[2], top[3],
+        top[3]+Vector2(0, 1), top[2]+Vector2(0, 3), top[1]+Vector2(3, 4),
+        top[10]+Vector2(2, -1), top[11]], gold.lightened(.29))
+    c.draw_set_transform(Vector2.ZERO)
+
+static func _fries(c: CanvasItem, box: TextureRect) -> void:
+    # The rear row peeks out between the shorter fries in front.
+    _fry(c, Vector2(303, 246), Vector2(342, 339), 23, 3, Color("efad33"))
+    _fry(c, Vector2(340, 219), Vector2(355, 341), 24, -3, Color("f9c34f"))
+    _fry(c, Vector2(379, 206), Vector2(365, 345), 26, 4, Color("e9a434"))
+    _fry(c, Vector2(423, 238), Vector2(396, 341), 22, -3, Color("efa635"))
+    _fry(c, Vector2(396, 246), Vector2(381, 344), 22, -5, Color("ffd46c"))
+    _fry(c, Vector2(355, 262), Vector2(373, 345), 23, 4, Color("f5b337"))
+    _fry(c, Vector2(325, 262), Vector2(336, 337), 23, -3, Color("ffcf57"))
+
+    # Bring the printed lip of the actual stash carton back in front of the food.
+    # Positions follow the cut-out neckline in the 244 x 239 atlas region.
+    var rim := PackedVector2Array([Vector2(24, 8), Vector2(38, 42), Vector2(56, 70),
+        Vector2(80, 86), Vector2(106, 93), Vector2(120, 94), Vector2(135, 93),
+        Vector2(152, 89), Vector2(180, 75), Vector2(202, 48), Vector2(218, 8),
+        Vector2(218, 126), Vector2(24, 126)])
+    var uv := PackedVector2Array()
+    var face := PackedVector2Array()
+    var atlas := box.texture as AtlasTexture
+    for p in rim:
+        face.append(box.position + p * box.size / atlas.region.size)
+        uv.append((p + atlas.region.position) / atlas.atlas.get_size())
+    c.draw_colored_polygon(face, Color.WHITE, uv, atlas.atlas)
 
 static func _compose(page: Control, street: Texture2D, art: Dictionary) -> void:
     var siri := CardInk.raccoon()
@@ -89,41 +127,51 @@ static func _compose(page: Control, street: Texture2D, art: Dictionary) -> void:
     # Move closer to the same two drawings. The gull turns back towards Siri.
     var second := _panel(page, "Fries", Vector2(774, 12), window)
     _place(second, "Siri", siri, Vector2(-78, 28), 455)
+    # Give the bill the near edge. Siri's other end meets the raised paw.
+    var bites := Control.new()
+    bites.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    second.add_child(bites)
+    bites.draw.connect(func():
+        _fry(bites, Vector2(230, 197), Vector2(203, 248), 18, 1, Color("ffcb4f"))
+        _fry(bites, Vector2(402, 172), Vector2(479, 111), 21, 3, Color("ffc44d")))
     _place(second, "Gull", gull, Vector2(451, 53), 493)
     _place(second, "Counter", counter, Vector2(0, 384), PANEL.x)
     _shadow(second, Vector2(368, 439), 102)
-    _place(second, "Carton", carton, Vector2(280, 266), 177)
-    for i in 5:
-        _chip(second, Vector2(326 + i * 21, 323 - abs(i - 2) * 7),
-                Vector2(309 + i * 30, 241 - (i % 2) * 26))
-    # The near paw is just below Siri's mouth. Rest the fry in the paw,
-    # leaving the raised paw next to the carton. The other fry meets the bill.
-    _chip(second, Vector2(233, 198), Vector2(207, 251))
-    _chip(second, Vector2(468, 116), Vector2(407, 188))
+    var box := _place(second, "Carton", carton, Vector2(280, 266), 177)
+    var fries := Control.new()
+    fries.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    second.add_child(fries)
+    fries.draw.connect(_fries.bind(fries, box))
 
-    var third := _panel(page, "MissingFries", Vector2(12, 518), window)
-    _place(third, "Chef", art[CHEF], Vector2(130, 30), 252)
-    var question := UI.label(third, "?", Rect2(353, 6, 132, 154), 114, Color("7c3127"))
+    # Look through the actual hatch. Its awning and sill are already painted
+    # at y=310 and y=372 of the street. Only the cook inside is clipped.
+    var hatch := Rect2(560, 298, 174, 174 * PANEL.y / PANEL.x)
+    var third := _panel(page, "MissingFries", Vector2(12, 518), _cut(street, hatch))
+    var zoom := PANEL.x / hatch.size.x
+    var opening := UI.place(Control.new(), third, Rect2(76, (310 - hatch.position.y)*zoom, 674, 62*zoom))
+    opening.name = "Hatch"
+    opening.clip_contents = true
+    opening.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    _place(opening, "Chef", art[CHEF], Vector2(82, 6), 190)
+    var question := UI.label(opening, "?", Rect2(253, -4, 102, 108), 86, Color("7c3127"))
     question.name = "Question"
     question.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     question.add_theme_color_override("font_outline_color", UI.PAPER)
-    question.add_theme_constant_override("outline_size", 12)
+    question.add_theme_constant_override("outline_size", 9)
     question.rotation = .16
-    _place(third, "Counter", counter, Vector2(0, 384), PANEL.x)
-    _shadow(third, Vector2(564, 437), 99)
-    var empty := _place(third, "Carton", carton, Vector2(488, 296), 150)
+    _shadow(third, Vector2(535, 336), 70)
+    var empty := _place(third, "Carton", carton, Vector2(483, 234), 106)
     empty.pivot_offset = empty.size * .5
-    empty.rotation = -1.40
+    empty.rotation = -1.45
 
-    var last := _panel(page, "Notice", Vector2(774, 518), _cut(street, Rect2(140, 0, 972, 640)))
-    _shadow(last, Vector2(236, 447), 56)
-    _place(last, "TruckWildlifeSign", art[SIGN], Vector2(20, 74), 390)
+    # One camera crop of the noon street, including the mounted sign and shadow.
+    _panel(page, "Notice", Vector2(774, 518), art[NOTICE])
 
 func present(host: Control, done: Callable) -> void:
     name = "SaturdayComic"
     _done = done
     var art := {}
-    for path in [GULL, CHEF, SIGN, COUNTER, TRUCK]:
+    for path in [GULL, CHEF, NOTICE, COUNTER, TRUCK]:
         if Bitmap.textures.has(path) and path != TRUCK:
             art[path] = Bitmap.textures[path]
             continue
@@ -133,7 +181,6 @@ func present(host: Control, done: Callable) -> void:
             request_close.call_deferred()
             return
         art[path] = ImageTexture.create_from_image(pixels)
-        if path == SIGN: Bitmap.textures[path] = art[path]
 
     var sheet := UI.ink_action(self, "", PAGE, request_close)
     sheet.name = "DeliveryContinue"

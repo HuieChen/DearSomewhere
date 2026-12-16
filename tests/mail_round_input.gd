@@ -336,8 +336,9 @@ func run()->void:
     verify(reply.size()==3 and ("comic" if english else "四格漫画") in reply.back(),"two quick reactions and one invitation")
     verify(not j.delivery_record("offer:1").is_empty() and node("DeliveryReceipt")==null,"saved receipt without a second prompt")
     var strip:=node("SaturdayStrip") as Control
-    var sign:=node("TruckWildlifeSign") as TextureRect
-    if not verify(strip!=null and sign!=null,"one strip with the street sign"):quit(1);return
+    if not verify(strip!=null,"one sheet opens"):quit(1);return
+    var sign:=strip.get_node_or_null("Notice/Truck") as TextureRect
+    if not verify(sign!=null,"one strip with the street sign"):quit(1);return
     var rect:=strip.get_global_rect()
     verify(rect.get_center().distance_to(Vector2(800,450))<1 and strip.size==Vector2(1536,1024),"whole strip centred")
     verify(strip.get_child_count()==4 and strip.get_node("Approach/Siri").texture==preload("res://scripts/campaign/music_card_ink.gd").raccoon(),"four panels begin with the original music card")
@@ -345,8 +346,12 @@ func run()->void:
         var before:=strip.get_node("Approach/"+actor) as TextureRect
         var after:=strip.get_node("Fries/"+actor) as TextureRect
         verify(before.texture==after.texture and before.modulate==Color.WHITE and after.modulate==Color.WHITE,actor+" keeps the same drawing and colours")
-    verify(strip.get_node("Fries/Carton").texture==strip.get_node("MissingFries/Carton").texture and strip.get_node("MissingFries/Question").text=="?","the same fries carton is empty when the chef looks")
-    verify(sign.texture==preload("res://scripts/rebuild/authored_bitmap.gd").textures[preload("res://scripts/rebuild/street_texture_cache.gd").SIGN],"original street sign")
+    verify(strip.get_node("Fries/Carton").texture==strip.get_node("MissingFries/Carton").texture and strip.get_node("MissingFries/Hatch/Question").text=="?","the same fries carton is empty when the chef looks")
+    verify(sign.get_parent().get_child_count()==1 and sign.texture.get_size()==sign.size*2.0,"one street capture with no independently scaled sign")
+    var hatch:=strip.get_node("MissingFries/Hatch") as Control
+    var cook:=hatch.get_node("Chef") as Control
+    verify(hatch.clip_contents and cook.position.y>0 and cook.position.y+cook.size.y>hatch.size.y,"cook is inside the truck behind the sill")
+    verify(not strip.has_node("MissingFries/Counter"),"no second counter across the road")
     for panel in strip.get_children():
         var pointer:=InputEventMouseMotion.new()
         pointer.position=root.get_final_transform()*panel.get_global_rect().get_center()
