@@ -1172,17 +1172,29 @@ func _draw_oil() -> void:
 func _draw_burner() -> void:
 	if knob.level_index<=0 or _flood>0: return
 	var power := float(knob.level_index)/3.0
-	for i in 76:
-		var phi := i*TAU/76
-		if absf(sin(phi))<.14 and cos(phi)>0: continue
-		if absf(absf(sin(phi))-.707)<.091: continue
-		var axis := Vector2.from_angle(phi)
-		var base := Vector2(797,436)+axis*Vector2(384,394)
-		var glow := (8+18*power)*(.86+.14*sin(_time*14+phi*16))
-		var tip := base+axis*glow+axis.orthogonal()*sin(_time*9+i)*3
-		draw_line(base,tip,Color(.27,.60,.82,.29),14,true)
-		draw_colored_polygon(PackedVector2Array([base-axis.orthogonal()*6,tip,base+axis.orthogonal()*6]),Color(.19,.58,.93,.92))
-		draw_line(base,base.lerp(tip,.56),Color(.8,.99,1,.88),3,true)
+	# The metal hides the jets. Only a low wash and the occasional tip
+	# escape the gaps in the supports, with a dimmer halo at low heat.
+	for arc:Vector2 in [Vector2(.17,.65),Vector2(.93,2.21),Vector2(2.49,3.79),Vector2(4.07,5.36),Vector2(5.64,6.10)]:
+		var inner := PackedVector2Array()
+		var outer := PackedVector2Array()
+		var light := PackedColorArray()
+		var fade := PackedColorArray()
+		var steps := ceili((arc.y-arc.x)*58)
+		for i in steps+1:
+			var f := i/float(steps)
+			var phi := lerpf(arc.x,arc.y,f)
+			var axis := Vector2.from_angle(phi)
+			var base := Vector2(797,436)+axis*Vector2(384,394)
+			var flow := sin(phi*11.0+_time*4.6)*.16+.15*sin(phi*23.0-_time*6.8)
+			var flame := pow(maxf(0,sin(phi*52+flow*2.0)),2.0)
+			var intensity := smoothstep(0,.12,minf(f,1.0-f))*(.5+.42*power+flow)
+			var length := (5.0+power*14.0)*(.58+.63*flame+flow)
+			inner.append(base)
+			outer.append(base+axis*length)
+			light.append(Color(.16+.24*flame,.53+.20*flame,.78+.09*flame,.76*intensity))
+			fade.append(Color(.35,.69,.88,0))
+		outer.reverse()
+		draw_polygon(inner+outer,light+fade)
 
 func _draw_flood(frame:Vector2) -> void:
 	# Reuse the painted rim and handle. Lift only the skillet, leaving the

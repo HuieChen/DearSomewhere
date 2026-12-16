@@ -78,6 +78,9 @@ func visit(day:int,place:String,minute:int) -> void:
 			wheel.position = view.container.get_global_transform_with_canvas()*view.viewport.get_final_transform()*aim
 			wheel.global_position = wheel.position
 			root.push_input(wheel,true)
+			var lifted := wheel.duplicate() as InputEventMouseButton
+			lifted.pressed = false
+			root.push_input(lifted,true)
 		else: key(KEY_R)
 		await process_frame
 		verify(absf(cos(board._angle-previous))<.05,"rotate ninety degrees")
@@ -104,7 +107,15 @@ func visit(day:int,place:String,minute:int) -> void:
 		parts.append(face.body)
 		total += face.body.mass
 	verify(absf(kg-total)<.00001,"weight preserved")
-	await click(board.get_node("AddPrep"),view)
+	var add_button:Button=board.get_node("AddPrep")
+	var events := []
+	add_button.pressed.connect(func():events.append("transfer"))
+	await click(add_button,view)
+	if not verify(events.size()==1,"one release reaches the transfer button"):
+		await snap("miss-release")
+		return
+	if flow.phase!="pan":
+		print("TRANSFER ",tag," ",game.prep.batches().size()," ",board.hint.text," settling ",game.prep._settling)
 	if not await wait_stage(flow,"pan"): return
 	var deadline := Time.get_ticks_msec()+8000
 	while (not game.prep.pending.is_empty() or game.prep._settling>0) and Time.get_ticks_msec()<deadline:
