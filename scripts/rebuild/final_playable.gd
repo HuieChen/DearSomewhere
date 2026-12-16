@@ -3051,6 +3051,8 @@ func _map(return_to_paper:Callable=Callable(),from_bag:=true,restore_source:Stri
 	var held_id:String=campaign.journey.current_id() if campaign.active() else ""
 	var facts:Array=campaign.carried_observations(held_id) if not held_id.is_empty() else []
 	var investigating:bool=not held_id.is_empty() and campaign.has_mail_to_present(held_id)
+	const Trail=preload("res://scripts/campaign/letter_trail.gd")
+	var relay:=held_id=="solmere" and Trail.carrying_town_letter(campaign.journey)
 	var map_letter:Control
 	var bounds:=Rect2(175,80,1250,740)
 	var field_notes:Array[String]=[]
@@ -3076,6 +3078,9 @@ func _map(return_to_paper:Callable=Callable(),from_bag:=true,restore_source:Stri
 		for index:int in campaign.journey.unsigned_remaining():
 			var entry:Array=mail.SLIPS[index-1]
 			field_notes.append(_tr(entry[0],entry[1]))
+	elif relay:
+		bounds=Rect2(458,80,1090,740)
+		map_letter=Trail.town_sheet(self,root)
 	elif not facts.is_empty():
 		bounds=Rect2(458,80,1090,740)
 		map_letter=_place_map_letter(root,held_id,facts)
@@ -3118,8 +3123,8 @@ func _map(return_to_paper:Callable=Callable(),from_bag:=true,restore_source:Stri
 	if sorting:
 		root.add_child(mail)
 		mail.configure(self,map,root,_map.bind(return_to_paper,from_bag,"",true,1))
-	if investigating and map_letter!=null:
-		preload("res://scripts/campaign/letter_trail.gd").new().install(map,map_letter)
+	if (investigating or relay) and map_letter!=null:
+		Trail.new().install(map,map_letter)
 	if not field_notes.is_empty():
 		var paper:=UI.stationery(root,Rect2(46,782,1508,108))
 		paper.name="MapSourcePaper"
@@ -3169,6 +3174,19 @@ func _place_map_letter(root:Control,id:String,facts:Array)->Control:
 	letter.pivot_offset=letter.size*.5
 	letter.rotation=-.055
 	return letter
+
+func _carry_to_door(destination:String)->void:
+	# A drag brings the sheet into an open room. A map tap still visits the street.
+	# No hint, automatic conversation or delivery, even on the intended doorstep.
+	if busy:return
+	if destination=="post_office" and view!="post_office_room":
+		sound.play("paper")
+		_change_scene(_post_office_room,false,"","",true)
+	elif destination in SHOP_INTERIORS and destination!=view and campaign.can_enter_shop(destination) and campaign.keeper_location(destination)=="inside":
+		sound.play("paper")
+		_queue_interior(destination)
+		_change_scene(_shop_room.bind(destination),false,"",destination,true)
+	else:_visit_map_destination(destination)
 
 func _visit_map_destination(destination:String)->void:
 	if busy:return
