@@ -801,20 +801,40 @@ func _preview_contact(dt:float) -> void:
 		pose.y.y += tilt*pose.y.x
 		art.transform = pose
 
+# In a 960-wide window a cooked slice can be thinner than the pointer.
+# Allow a few pixels at its cut edge, only if the real blade can reach it.
+const CUT_EDGE_REACH := 16.0
+
+func _edge_gap(p:Vector2, part:Dictionary) -> float:
+	var surface:PackedVector2Array = part.surface
+	if not part.bounds.grow(CUT_EDGE_REACH).has_point(p): return INF
+	if Geometry2D.is_point_in_polygon(p,surface): return 0.0
+	if not part.body.get_meta("cut",false): return INF
+	var gap := INF
+	for i in surface.size():
+		var edge := Geometry2D.get_closest_point_to_segment(p,surface[i-1],surface[i])
+		gap = minf(gap,p.distance_squared_to(edge))
+	return gap if gap<=CUT_EDGE_REACH*CUT_EDGE_REACH else INF
+
 func _solid_under(p:Vector2) -> int:
 	if game.world.pan.water_ml>=80 or _lift_time>0: return 0
 	var selected := 0
 	var front := -1
+	var nearest := INF
 	for id in pieces:
 		var part:Dictionary = pieces[id]
 		if not is_instance_valid(part.body): continue
 		var body:RigidBody2D = part.body
 		if body.is_queued_for_deletion() or body.has_meta("liquid_state"): continue
 		if not body.get_meta("enrolled",false) or body.turning or not body.holds_shape_for_turn(): continue
-		if not part.bounds.has_point(p) or not Geometry2D.is_point_in_polygon(p,part.surface): continue
-		if part.art.get_index()>front and _tap_support(p,part).is_finite():
-			front = part.art.get_index()
-			selected = id
+		# An exact hit always outranks the edge of a neighbouring piece.
+		var gap := _edge_gap(p,part)
+		if not is_finite(gap) or gap>nearest: continue
+		if gap==nearest and part.art.get_index()<=front: continue
+		if not _tap_support(p,part).is_finite(): continue
+		nearest = gap
+		front = part.art.get_index()
+		selected = id
 	return selected
 
 # With the turner already picked up, a short tap lowers its lip under
