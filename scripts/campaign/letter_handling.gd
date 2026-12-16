@@ -27,6 +27,11 @@ const INSERT_SHEET := Rect2(36, 84, 414, 288)
 const INSERT_ENVELOPE := Rect2(490, 31, 382, 391)
 const GiftCarton = preload("res://scripts/campaign/gift_parcel.gd")
 const Marks=preload("res://scripts/campaign/postal_marks.gd")
+const ReceiptLens=preload("res://scripts/ui/inspection_loupe.gd")
+const LENS_SIZE:=Vector2(160,160)
+var pin_paper:=Rect2()
+var pin_ratio:=.5
+var receipt_lens:Control
 var dock_quad:=PackedVector2Array()
 var loose_quad:=PackedVector2Array()
 var loose_mark:Polygon2D
@@ -64,6 +69,8 @@ var inserting := false
 var boxing := false
 var fold_line := 0.0
 var envelope_mouth := Vector2.ZERO
+var inside_mouth:=false
+var insert_bounds:=Rect2()
 var envelope_bounds := Rect2()
 var envelope_face: Control
 var insert_cue: Control
@@ -112,6 +119,8 @@ func configure(event_id: String, index: int, words: String, tr_text: Callable, s
     if closing_carton:
         source_rect = PACKED_SOURCE
         target_rect = PACKED_DEST
+    if source=="pin":source_rect=Rect2(SOURCE.get_center()-Vector2(31,32),Vector2(62,64))
+    if source=="loupe":source_rect=Rect2(SOURCE.get_center()-LENS_SIZE*.5,LENS_SIZE)
     if dispatching and parcel:
         target_rect.position.x -= 68
     if postage:
@@ -141,6 +150,12 @@ func configure(event_id: String, index: int, words: String, tr_text: Callable, s
         if inserting and destination not in ["cici_open","collage_empty","rae_closed"]:
             receiver_role = "standard_envelope"
         receiver = _render(self, receiver_role, target_rect)
+        if source=="pin":
+            pin_paper=_mail_outline(receiver)
+            target_rect=pin_paper.grow(12.0)
+        elif source=="loupe":
+            # Aim at the print itself while leaving enough room to grip the handle.
+            target_rect=Rect2(target_rect.get_center()-Vector2(84,84),Vector2(168,168))
         if dispatching:
             var drop_size := Vector2(376,176) if parcel else Vector2(248,58)
             target_rect = Rect2(target_rect.get_center()-drop_size*.5,drop_size)
@@ -179,6 +194,7 @@ func configure(event_id: String, index: int, words: String, tr_text: Callable, s
         var paper := _insert_paper_bounds()
         var paper_fit := minf(1.0,envelope_bounds.size.x*.94/paper.size.x)
         moving_art.scale *= paper_fit
+        insert_bounds=_insert_paper_bounds(true)
         _mount_envelope_face(receiver)
     if boxing:
         moving_art.scale*=minf(1.0,minf(envelope_bounds.size.x/moving_art.size.x,envelope_bounds.size.y/moving_art.size.y))
@@ -191,6 +207,10 @@ func configure(event_id: String, index: int, words: String, tr_text: Callable, s
         _focus_art(to_piece,receiver)
     base_position = from_piece.position
     from_piece.gui_input.connect(_press_source)
+    if pin_paper.has_area():
+        to_piece.gui_input.connect(func(event:InputEvent):
+            if held and event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.pressed:
+                _pin_at(to_piece.position.x+event.position.x))
     from_piece.pressed.connect(func(): _pick())
     to_piece.pressed.connect(func():
         if held: _place()
@@ -408,6 +428,13 @@ func _place() -> void:
     motion = create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
     if crease:
         motion.tween_method(_pose_fold,hinge_amount,1.0,.22)
+    elif inside_mouth:
+        # The player's stroke has already crossed the lip. Never pull the
+        # sheet out to replay the two-click animation.
+        insert_cue.queue_redraw()
+        _contact()
+        var depth:float=-18.0 if writer=="somewhere" else 6.0
+        motion.tween_property(from_piece,"position:y",envelope_mouth.y-insert_bounds.position.y+depth,.14)
     elif inserting:
         insert_cue.queue_redraw()
         if reusable_envelope: reusable_envelope._pose(1.0)
@@ -441,6 +468,11 @@ func _place() -> void:
         motion.chain().tween_callback(func():from_piece.z_index=0)
     else:
         var target := to_piece.position + (to_piece.size - from_piece.size) * .5
+        if pin_paper.has_area():
+            # Pin the unused margin, never the children's words or signature.
+            target = pin_paper.position + pin_paper.size*Vector2(pin_ratio,.058)-from_piece.size*.5+Vector2(0,5)
+        elif is_instance_valid(receipt_lens):
+            target += LENS_SIZE*(Vector2(.5,.5)-ReceiptLens.CENTER)
         motion.tween_property(from_piece,"position",target,.16)
         motion.tween_property(moving_art,"rotation",0.0,.16)
         if postage:
@@ -458,12 +490,16 @@ func _place() -> void:
             if not parcel:
                 motion.chain().tween_property(moving_art,"scale:y",.08,.13)
                 motion.parallel().tween_property(moving_art,"modulate:a",.0,.13)
-        elif not closing_carton:
+        elif not closing_carton and not is_instance_valid(receipt_lens) and not pin_paper.has_area():
             motion.tween_property(moving_art,"modulate:a",.18 if placement_cue in ["letter_slide","letter_slot"] else .83,.16)
     if postage:
         stamp_guide.hide()
     elif not inserting and not dispatching:
         motion.chain().tween_callback(_contact)
+    if is_instance_valid(receipt_lens):
+        motion.chain().tween_interval(.48)
+    elif pin_paper.has_area():
+        motion.chain().tween_interval(.28)
     if is_instance_valid(writing_contact):
         motion.chain().tween_property(writing_contact,"visible_ratio",1.0,.23)
         motion.chain().tween_interval(.12)
@@ -475,6 +511,8 @@ func _contact() -> void:
     host_sound.play(placement_cue)
 
 func _return_piece(play_feedback: bool = true) -> void:
+    pin_ratio=.5
+    inside_mouth=false
     held = false
     tracking = false
     moving = false
@@ -508,6 +546,40 @@ func _notification(what: int) -> void:
     if what == NOTIFICATION_WM_WINDOW_FOCUS_OUT and (tracking or held) and not committing:
         _return_piece(false)
 
+func _pin_at(at_x:float)->void:
+    pin_ratio=clampf((at_x-pin_paper.position.x)/pin_paper.size.x,.17,.83)
+
+func _guide_sheet(point:Vector2)->void:
+    var center:=from_piece.position+insert_bounds.get_center()
+    var lip:=envelope_mouth.y
+    var distance:=absf(center.x-envelope_mouth.x)
+    var aligned:=distance<=envelope_bounds.size.x*(.24 if inside_mouth else .17)
+    inside_mouth=aligned and center.y+insert_bounds.size.y*.5>=lip-5.0 and point.y<=envelope_bounds.end.y+15.0
+    from_piece.z_index=0 if inside_mouth else 1
+    moving_art.position=Vector2.ZERO if inside_mouth else Vector2(0,-7)
+    moving_art.rotation=0.0 if inside_mouth else -.028
+    if not inside_mouth:return
+    if reusable_envelope:reusable_envelope._pose(1.0)
+    from_piece.position.x=envelope_mouth.x-insert_bounds.get_center().x
+    # Leave a finger-width of visible paper for a player who pulls back.
+    from_piece.position.y=clampf(from_piece.position.y,lip-insert_bounds.end.y,lip-insert_bounds.position.y-minf(38.0,insert_bounds.size.y*.48))
+
+func _drop_fits(point:Vector2)->bool:
+    var landing:=to_piece.get_rect()
+    if inside_mouth and landing.grow(15.0).has_point(point):return true
+    if crease:
+        # A long stroke across the hinge often ends just beyond the far edge.
+        var extra:=minf(64.0,landing.size.y*.36)
+        return landing.grow_side(SIDE_TOP if unfolding else SIDE_BOTTOM,extra).has_point(point)
+    if postage or pin_paper.has_area() or is_instance_valid(receipt_lens):
+        var contact:=base_position+(point-down_at)+moving_art.get_transform()*(from_piece.size*.5)
+        if is_instance_valid(receipt_lens):
+            contact+=moving_art.get_transform().basis_xform(LENS_SIZE*(ReceiptLens.CENTER-Vector2(.5,.5)))
+        if not landing.has_point(point) and not landing.has_point(contact):return false
+        if pin_paper.has_area():_pin_at(contact.x)
+        return true
+    return landing.has_point(point)
+
 func _input(event: InputEvent) -> void:
     if not tracking or committing: return
     var point: Vector2 = get_global_transform_with_canvas().affine_inverse() * event.position if event is InputEventMouse else Vector2.ZERO
@@ -521,6 +593,7 @@ func _input(event: InputEvent) -> void:
                 _pose_fold(clampf(travel/165.0,0,1))
             else:
                 from_piece.position = base_position + point-down_at
+                if inserting and writer!="rae":_guide_sheet(point)
             queue_redraw()
             get_viewport().set_input_as_handled()
     elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
@@ -528,7 +601,7 @@ func _input(event: InputEvent) -> void:
         set_process_input(false)
         if not moving: return
         get_viewport().set_input_as_handled()
-        if not event.canceled and to_piece.get_rect().has_point(point):
+        if not event.canceled and _drop_fits(point):
             _place()
         else:
             _return_piece()
@@ -576,7 +649,10 @@ func _render(parent: Control, role: String, frame: Rect2) -> Control:
         "receipt":
             Mail.place(art,"cici_sheet",box)
             preload("res://scripts/campaign/letter_ink.gd").impression(art,"dog",mid,72,-13,.83)
-        "loupe": UI.texture(art,"res://assets/ui/inspection/loupe.png",Rect2(mid-Vector2(80,80),Vector2(160,160))).mouse_filter=MOUSE_FILTER_IGNORE
+        "loupe":
+            receipt_lens=ReceiptLens.new()
+            receipt_lens.name="ReceiptLens"
+            UI.place(receipt_lens,art,Rect2(mid-LENS_SIZE*.5,LENS_SIZE))
         "file":
             Mail.place(art,"thanks_sheet",box)
             Mail.place(art,"war_sheet",Rect2(8,20,box.size.x-16,box.size.y-20))

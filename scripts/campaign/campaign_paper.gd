@@ -1644,9 +1644,11 @@ func _sequence() -> void:
         var updated := actions.duplicate()
         updated.append(step.actions[count])
         answer.actions = updated
+        if hand.pin_paper.has_area():answer["pin_ratio"]=hand.pin_ratio
         if updated.size() == total and not last_letter and outbox_item.is_empty():
             _submit()
             if locked:return
+            if hand.pin_paper.has_area():answer.erase("pin_ratio")
             answer.actions = actions
         elif not _persist():
             answer.actions = actions
