@@ -33,14 +33,37 @@ func prepare_choice(id:String,index:int)->void:
     verify(j.new_journey(),"clean choice")
     if id=="dog_gift" and index==1 and not pending_reply.is_empty():j.state.flags.mayor_reply=pending_reply
     j.state.intro_seen=true
-    j.state.view="world"
-    j.state.location="community_center"
+    var place:String=j.event(id).steps[index].place
+    var room:String=place if place in host.SHOP_INTERIORS else "world"
+    j.state.location=place
+    j.state.view=room
+    if id=="cat_letter" and index==4:j.state.flags.cat_open="open"
+    # The second bookstore visit follows permission and the separate desk reading.
+    if id=="maya_truth" and index==1:
+        j.state.flags.maya_letter_permission=true
+        j.state.flags.maya_letter_read=true
     stage_before(id,index)
-    verify(j.save() and host.campaign.resume(),"load street "+id)
+    verify(j.save() and host.campaign.resume(),"restore location for "+id)
     await wait_ready()
+    verify(host.view==room,"restored "+room+" for "+id)
     host._close()
     host.campaign._open_paper(j.current_step())
+    var tabletop:=id in ["returned_mayor","dog_gift","cover_letter"] or (id=="cat_letter" and index==4)
+    if tabletop:await check_worktop("entry "+id)
     await settle(.4)
+    if tabletop:await check_worktop("settled "+id)
+
+func check_worktop(label:String)->void:
+    var wood:=node("FieldWorkSurface") as TextureRect
+    if not verify(wood!=null,label+" tabletop mounted"):return
+    verify(wood.get_global_rect().encloses(Rect2(0,0,1600,900)),label+" no exposed street")
+    verify(wood.mouse_filter==Control.MOUSE_FILTER_IGNORE and node("PostalCounter")==null,label+" single non-blocking surface")
+    if DisplayServer.get_name()=="headless":return
+    await RenderingServer.frame_post_draw
+    var image:=root.get_texture().get_image()
+    for x:float in [.035,.5,.965]:
+        var pixel:=image.get_pixel(int(x*image.get_width()),int(.035*image.get_height()))
+        verify(pixel.r>pixel.b+.10 and pixel.r>pixel.g,label+" wood across upper edge "+str(x))
 
 func loaded_flag(flag:String,expected:String)->void:
     var loaded:=State.new()
@@ -73,6 +96,8 @@ func run()->void:
             await shot("reply")
             await key(KEY_ESCAPE)
             await settle()
+            verify(host.view=="world" and node("FieldWorkSurface")==null,"street returns after putting down drafts")
+            await shot("street")
             verify(not j.state.flags.has("mayor_reply"),"cancel never chooses a reply")
             host.campaign._open_paper(j.current_step())
             await settle(.35)
@@ -132,9 +157,30 @@ func run()->void:
             host._close()
             stage_before("dog_gift",2)
             j.state.location="post_office"
+            j.state.view="post_office_room"
+            verify(j.save() and host.campaign.resume(),"return to the post office to pack "+photo)
+            await wait_ready()
+            verify(host.view=="post_office_room","post office behind parcel")
+            host._close()
             host.campaign._open_paper(j.current_step())
             await settle(.45)
+            verify(node("FieldWorkSurface")==null and node("PostalCounter")!=null,"packing uses the post office")
             await shot("packing-"+photo)
+    var visits:=[
+        ["mayor",2],["xanni",1],["cat_letter",2],["cat_letter",4],["tarot_damage",0],
+        ["tarot_damage",1],["maya_fracture",0],["visible",1],["maya_truth",1],["cover_letter",1],
+    ]
+    for visit:Array in visits:
+        await prepare_choice(visit[0],visit[1])
+        var token:String=j.token()
+        var original_view:String=host.view
+        verify(token==visit[0]+":"+str(visit[1]),"correct location and task "+token)
+        if token not in ["cat_letter:4","cover_letter:1"]:
+            verify(node("FieldInspectionShade")!=null and node("FieldWorkSurface")==null and node("PostalCounter")==null,"held paper keeps its surroundings "+token)
+        await shot(token.replace(":","-"))
+        await click("CampaignClose")
+        await settle()
+        verify(host.view==original_view and node("FieldWorkSurface")==null and node("FieldInspectionShade")==null and j.token()==token,"put back without advancing "+token)
     host._close()
     print("LETTER_CHOICES ",locale," checks=",checks," failures=",errors.size())
     FileAccess.open(evidence+"receipt.json",FileAccess.WRITE).store_string(JSON.stringify({"checks":checks,"failures":errors}))
