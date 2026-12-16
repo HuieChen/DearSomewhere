@@ -71,6 +71,26 @@ func work() -> float:
 func position_of_bite() -> Vector2:
 	return lens.pieces[food.get_instance_id()].art.position
 
+func pickup_without_swivel() -> void:
+	for x:float in [0.0,115.0,211.0]:
+		var p:Vector2 = lens._rest_pose(0.0)*Vector2(x,0)
+		pointer(p,"move")
+		await create_timer(.16).timeout
+		var parked:Transform2D = lens._rest_pose(lens._hover_height)
+		pointer(p,"down")
+		var deviation := 0.0
+		for j in 14:
+			await RenderingServer.frame_post_draw
+			var model = lens._carry_pose()
+			for end in [lens.Hand.LIP,Vector2(230,0),Vector2(-20,-27),Vector2(18,28)]:
+				deviation = maxf(deviation,(parked*end).distance_to(model.face(end)))
+		check(deviation<.025,"stationary grip stays flat over cloth at "+str(x))
+		samples["deviation_"+str(x)]=deviation
+		pointer(p,"right-down")
+		pointer(p,"right-up")
+		pointer(p,"up")
+		await create_timer(.27).timeout
+
 func drag_from_towel() -> void:
 	var center:Vector2 = lens.CENTER
 	var first:Vector2 = lens._rest_pose(0.0)*Vector2(210,0)
@@ -98,11 +118,14 @@ func drag_from_towel() -> void:
 	await snap("01-pickup")
 	check(lens._lifting and lens._painted_head.distance_to(lens.PARK)<30,"far grip stays over towel on pickup")
 	var raised = lens._carry_pose()
-	check(raised.end_height()>310.0,"grip stands off the towel before dragging")
+	check(is_zero_approx(raised.end_height()) and is_equal_approx(lens._carry_angle,lens.PARK_ANGLE),"waiting at pickup preserves the resting pitch and yaw")
+	var flat_length:float = lens.Hand.FLAT_SIZE.x*(lens.Hand.TIP-lens.Hand.LIP.x)
+	check(absf(raised.face(lens.Hand.LIP).distance_to(raised.face(Vector2(lens.Hand.TIP,0)))-flat_length)<.01,"no magnification at pickup")
 	check(raised.face(lens._from_grip).distance_to(first)<3.0,"hovered grip remains in hand")
 	samples["pickup_error"] = raised.face(lens._from_grip).distance_to(first)
 	var prev:Vector2 = lens._painted_head
 	var backwards := 0.0
+	var longest := 0.0
 	var prev_min := 9999.0
 	var trace:Array = []
 	var approach := Vector2(center.x-lens.LIP_RANGE-2.0,center.y)
@@ -112,10 +135,14 @@ func drag_from_towel() -> void:
 		await process_frame
 		if i in [7,13,17,24]: await snap("02-transfer-%02d"%i)
 		var head:Vector2 = lens._last
+		var model=lens._carry_pose()
+		longest=maxf(longest,model.face(lens.Hand.LIP).distance_to(model.face(Vector2(lens.Hand.TIP,0))))
 		trace.append([cursor.x,cursor.y,head.x,head.y,lens._carry_angle])
 		backwards = maxf(backwards,prev.x-head.x)
 		prev_min = minf(prev_min,head.y)
 		prev = head
+	samples["max_reach_ratio"]=longest/flat_length
+	check(longest/flat_length<1.116,"no perspective spike during transfer")
 	check(lens._lifting and work()==dry,"no invisible stir over rim")
 	check(backwards<1.0 and prev_min>60.0,"forward movement does not hook back or leave frame")
 	var inside := approach+Vector2(6,0)
@@ -187,12 +214,37 @@ func stroke(label:String, offset:Vector2, packets:int, frames:int, flip:bool) ->
 	if label=="draw":await snap("08-landing")
 	return gain
 
+func tap_one() -> void:
+	var p:Vector2 = lens._rest_pose(0.0)*Vector2(170,0)
+	pointer(p,"down")
+	pointer(p,"up")
+	await process_frame
+	var at:=position_of_bite()
+	var before:int=food.get_meta("thermal").contact_face
+	pointer(at,"move")
+	await create_timer(.18).timeout
+	check(lens._poised==food.get_instance_id() and lens._under.is_finite() and position_of_bite().y<at.y and not food.turning,"lip slips underneath without moving or flipping a bite")
+	await snap("tap-aim")
+	pointer(at,"down")
+	pointer(at,"up")
+	check(food.turning and food.get_meta("thermal").contact_face==before,"tap lifts the intended bite without exchanging faces early")
+	await create_timer(.16).timeout
+	await snap("tap-edge")
+	await create_timer(.55).timeout
+	check(not food.turning and food.get_meta("thermal").contact_face!=before and game.world.pan.contains_food(food),"tap lands once on the other face in the pan")
+	pointer(at,"right-down")
+	pointer(at,"right-up")
+
 func run() -> void:
 	root.size = Vector2i(960,540) if english else Vector2i(1280,720)
 	root.content_scale_size = Vector2i(1600,900)
 	root.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
 	await fresh()
+	await pickup_without_swivel()
 	await drag_from_towel()
+	await close_scene()
+	await fresh()
+	await tap_one()
 	await close_scene()
 	var low := 0.0
 	for n:int in [1,12]:
@@ -201,11 +253,14 @@ func run() -> void:
 		if n==1: low=gain
 		else: check(absf(gain-low)<.012,"identical push with one or twelve packets")
 		await close_scene()
-	for mode:String in ["draw","fast","dense","slow"]:
+	# A complete slow scoop is intentional too. A shallow version of
+	# that same stroke, with the same duration, must stay on the pan.
+	for mode:String in ["draw","fast","dense","slow","brush"]:
 		await fresh()
 		var direction:Vector2=lens._scoop_direction(position_of_bite())
-		var frames := 1 if mode=="fast" else (40 if mode=="slow" else 12)
-		await stroke(mode,direction*119.0,5 if mode=="dense" else 1,frames,mode!="slow")
+		var frames := 1 if mode=="fast" else (40 if mode in ["slow","brush"] else 12)
+		var span := 34.0 if mode=="brush" else 119.0
+		await stroke(mode,direction*span,5 if mode=="dense" else 1,frames,mode!="brush")
 		await close_scene()
 	var file := FileAccess.open(out.path_join("stroke.json"),FileAccess.WRITE)
 	file.store_string(JSON.stringify({"checks":checks,"issues":issues,"metrics":samples},"  "))

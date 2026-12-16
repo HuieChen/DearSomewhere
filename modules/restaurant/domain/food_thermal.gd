@@ -174,8 +174,13 @@ static func split_state(s: Dictionary, ratio: float) -> Dictionary:
 static func shape(s: Dictionary, definition: Dictionary) -> Vector2:
 	var p := profile(definition)
 	if str(definition.get("id", "")) == "egg" and bool(s.get("egg_opened", false)):
-		# The white spreads as the shell appearance gives way to a fried egg.
-		return Vector2(1.0, 1.0)
+		# The unset white runs outwards before the protein tightens. Both
+		# the collision outline and the plated art read this same envelope.
+		var albumen := float(s.get("egg_white_set",0.0))
+		var yolk := float(s.get("egg_yolk_set",0.0))
+		var crisp := maxf(float(s.char[0]),float(s.char[1]))
+		var spread := sin(PI*albumen)*.067
+		return Vector2(1+spread-.045*yolk-.07*crisp,1+spread*.68-.10*yolk-.085*crisp)
 	var phase := clampf(float(s.get("converted_kg",0.0))/maxf(0.000001,float(s.get("initial_kg",0.1))),0.0,1.0)
 	var shrink := float(p.shrink)*float(s.get("softness",0.0))
 	# The cut face loses water first. Keep the loss proportional to remaining

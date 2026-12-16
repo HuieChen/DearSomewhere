@@ -15,6 +15,10 @@ class Accent extends Control:
     var moving_art: Control
     var art_home := Vector2.ZERO
     var surface_light := Rect2()
+    var paper: StyleBoxTexture
+    var paper_top := 0.0
+    var paper_bottom := 0.0
+    var local_hint := Vector2.ZERO
 
     func bind(control: Control, manager: Node) -> void:
         controller = manager
@@ -23,6 +27,15 @@ class Accent extends Control:
         name = CUE_NAME
         if control.has_meta("feedback_art"):moving_art = control.get_meta("feedback_art") as Control
         if moving_art != null:art_home = moving_art.position
+        if not moving_art and not surface_light.has_area() and target is Button and not target.flat:
+            var stock := target.get_theme_stylebox("hover")
+            # The paper edge moves independently of the hit rectangle and
+            # the label. Never edit another button's shared theme resource.
+            if stock is StyleBoxTexture and stock.texture != null and not target.text.is_empty():
+                paper = stock.duplicate()
+                paper_top = paper.expand_margin_top
+                paper_bottom = paper.expand_margin_bottom
+                target.add_theme_stylebox_override("hover",paper)
         mouse_filter = MOUSE_FILTER_IGNORE
         focus_mode = FOCUS_NONE
         z_index = 3
@@ -42,6 +55,7 @@ class Accent extends Control:
 
     func _hover(over: bool) -> void:
         pointer_over = over
+        if over:local_hint = target.get_local_mouse_position()
         _refresh()
 
     func _press(down: bool) -> void:
@@ -66,6 +80,9 @@ class Accent extends Control:
             _forget_pointer_focus()
 
     func _input_on_target(event: InputEvent) -> void:
+        if event is InputEventMouseMotion and pointer_over and not paper and not moving_art and not surface_light.has_area() and (target.size.x>210 or target.size.y>146):
+            local_hint = event.position
+            queue_redraw()
         if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
             if event.canceled:
                 _clear_touch()
@@ -97,6 +114,10 @@ class Accent extends Control:
 
     func _ink(value: float) -> void:
         amount = value
+        if paper and is_instance_valid(target) and target.get_theme_stylebox("hover")==paper:
+            var lift := minf(4.0,target.size.y*.09)*amount
+            paper.expand_margin_top = paper_top+lift
+            paper.expand_margin_bottom = paper_bottom-lift
         if is_instance_valid(moving_art):
             moving_art.position = art_home+Vector2.DOWN*amount*(3.0 if held else -6.0)
         queue_redraw()
@@ -105,6 +126,17 @@ class Accent extends Control:
         if amount < .01 or is_instance_valid(moving_art) or not is_instance_valid(target) or not _enabled():return
         if surface_light.has_area():
             controller.draw_local_light(self,surface_light.intersection(Rect2(Vector2.ZERO,target.size)),amount*(.85 if held else 1.0),held)
+            return
+        # Painted hotspots without a detachable drawing used to respond to
+        # keyboard focus only. Light just the point of contact on large art.
+        if pointer_over and not paper and target is BaseButton:
+            var area := Rect2(Vector2.ZERO,target.size)
+            if area.size.x<8.0 or area.size.y<8.0:return
+            var brush := area.size.min(Vector2(118,84))
+            var at := area.get_center()
+            if area.size.x>210 or area.size.y>146:
+                at = local_hint.clamp(brush*.5,area.size-brush*.5)
+            controller.draw_local_light(self,Rect2(at-brush*.5,brush),amount*(.74 if held else .68),held)
             return
         # Keep keyboard-only hotspots visible when navigating without a pointer.
         if not target.has_focus(true) or not controller.get("keyboard_navigation"):return
@@ -177,5 +209,5 @@ func _consider(node: Node) -> void:
         if surface.get_meta("owns_interaction_feedback",false):return
         surface=surface.get_parent()
     if control.mouse_filter == Control.MOUSE_FILTER_IGNORE or control.has_method("owns_interaction_feedback"):return
-    if control is Button or control.has_meta("feedback_art") or control.has_method("interaction_feedback_rect"):
+    if control is BaseButton or control.has_meta("feedback_art") or control.has_meta("feedback_light") or control.has_method("interaction_feedback_rect"):
         Accent.new().bind(control,self)

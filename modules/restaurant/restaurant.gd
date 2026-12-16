@@ -118,6 +118,7 @@ var recipe_guide = RecipeMethod.new()
 var _guide_bar: PanelContainer
 var _guide_text: Label
 var _guide_timer := 0.0
+const TruckRecipeBook = preload("res://modules/restaurant/ui/recipe_book.gd")
 var _first_orders: Array[Dictionary] = []
 var _first_dish_hint := ""
 var _hover_caption := ""
@@ -315,7 +316,14 @@ func _process(delta: float) -> void :
 		_update_recipe_guide()
 
 func _unhandled_input(event: InputEvent) -> void :
-	if is_instance_valid(service): return
+	if is_instance_valid(service):
+		if not modal.visible and event is InputEventKey and event.pressed and not event.echo and not (event.ctrl_pressed or event.alt_pressed or event.meta_pressed):
+			if event.keycode==KEY_J and service.phase=="ready":
+				_show_cookbook()
+				get_viewport().set_input_as_handled()
+			elif event.keycode==KEY_SPACE and service.phase=="pan" and pan_closeup.cancel_turner():
+				get_viewport().set_input_as_handled()
+		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.ctrl_pressed or event.alt_pressed or event.meta_pressed: return
 		if is_instance_valid(board_closeup) and board_closeup.visible and not modal.visible:
@@ -360,7 +368,7 @@ func release_pointer_gesture(keep_placement := false) -> bool:
 			return true
 		return false
 	if is_instance_valid(board_closeup) and board_closeup.visible:
-		if keep_placement: board_closeup.stop_gesture()
+		if keep_placement or board_closeup._armed: board_closeup.stop_gesture()
 		elif not prep.cancel(): board_closeup.leave()
 		return true
 	if is_instance_valid(pan_closeup) and pan_closeup.visible:
@@ -754,6 +762,9 @@ func _close_modal() -> void :
 		_show_serve_feedback()
 		return
 	_stash_recipe_draft()
+	if is_instance_valid(service) and service.phase=="plate" and _modal_kind in ["cookbook","recipe_editor","recipe"]:
+		_show_plating()
+		return
 	if is_instance_valid(_plating_canvas): _plating_canvas.stop_gesture()
 	if (session.phase == "closed" or session.all_guests_served()) and _modal_kind != "intro":
 		_settle()
@@ -1119,7 +1130,9 @@ func _interact(action: String, payload: String = "") -> void :
 			_notify("台面清好了，没用过的食材已放回去。" if is_instance_valid(_truck_cleanup) else "已清理锅、盘和台面上的食材与洒漏。")
 		"cookbook": _show_cookbook()
 		"poster": _show_poster()
-		"notice": _notify(payload)
+		"notice":
+			if is_instance_valid(service) and service.phase=="board" and payload.contains("拿起其中"): return
+			_notify(payload)
 		"burner_extinguished":
 			session.set_heating(false)
 			_notify("火被水浇灭了。等火口干一会儿，再转旋钮点火。")
@@ -1697,6 +1710,7 @@ func _serve(status: Label = null, serving_confirmed := false) -> void:
 	toast_time = 0.0
 	toast_label.hide()
 	if is_instance_valid(service):
+		TruckRecipeBook.remember(self, snapshot)
 		service.served(result)
 		return
 	_open_modal("dish_showcase", "这道菜，做好了", 1020)
@@ -2036,6 +2050,9 @@ func _recipe_page_preview(parent: Node, dimensions: Vector2) -> TextureRect:
 	return picture
 
 func _show_cookbook() -> void :
+	if is_instance_valid(service):
+		TruckRecipeBook.open(self)
+		return
 	_refresh_recipe_stand()
 	_open_modal("cookbook", "厨房手记", 1190)
 	_paper_modal()
@@ -2823,6 +2840,9 @@ func _photograph_and_serve(status_label: Label, return_to_stove: Button, serve_a
 func _photograph_and_recipe(status_label: Label) -> void:
 	if not await _photograph_current_plating(status_label): return
 	_last_dish = session.plate()
+	if is_instance_valid(service):
+		TruckRecipeBook.draw_dish(self, _last_dish, _photo)
+		return
 	_show_recipe_editor()
 	var canvas: Control = _recipe_canvas
 	await get_tree().process_frame

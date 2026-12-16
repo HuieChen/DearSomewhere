@@ -89,6 +89,39 @@ func check_cooking(flip:bool) -> void:
 	var s:Dictionary=food.get_meta("thermal")
 	var cooker=game.world.reactions
 	var label:Label=flow.heat_note
+	if "--live-heat" in OS.get_cmdline_user_args():
+		# No manual simulation advance. Measure the same flame in the real pan.
+		var wall := Time.get_ticks_msec()
+		var tick := Engine.get_physics_frames()
+		var start:float = cooker.clock
+		await heat(view,2)
+		var first_gold := -1.0
+		var ready := -1.0
+		var seconds := 0.0
+		var flipped := 0
+		var last := -1.0
+		while seconds<38 and Time.get_ticks_msec()-wall<65000:
+			await process_frame
+			seconds = (Engine.get_physics_frames()-tick)/float(Engine.physics_ticks_per_second)
+			if game.session.plate().raw_count==0 and ready<0:
+				ready=seconds
+			if game.session.plate().burnt:break
+			if game.Session.Thermal.turn_risk(s)>=game.Session.Thermal.TURN_SOON and last+1.0<seconds:
+				last=seconds
+				if first_gold<0: first_gold=seconds
+				var old:int = s.contact_face
+				var point:Vector2=part.art.position
+				var direction:Vector2=pan._scoop_direction(point)
+				await swipe(view,[point-direction*69,point-direction*21,point+direction*22,point+direction*69])
+				await create_timer(.65).timeout
+				if not verify(s.contact_face!=old,"real-time gesture turns one face"):return
+				flipped+=1
+			if flipped>0 and ready>0:break
+		print("REAL_COOK game_seconds=",seconds," wall_ms=",Time.get_ticks_msec()-wall," gold=",first_gold," ready=",ready," turns=",flipped," unpaced_seconds=",cooker.clock-start)
+		verify(flipped>0 and ready>0 and not game.session.plate().burnt and cooker.clock-start>seconds,"turned, ready and faster than unpaced heat")
+		await heat(view,0)
+		await snap("cooked")
+		return
 	cooker.set_physics_process(false)
 	await heat(view,2)
 	if not verify(game.session.heating and game.session.heat_level=="medium","selected medium"):return
@@ -97,7 +130,7 @@ func check_cooking(flip:bool) -> void:
 	var burned := -1
 	var turns := 0
 	var next := 0
-	var prompt := "Flip up to avoid burning" if lang=="en" else "用铲往上挑，翻面防焦"
+	var prompt := "Golden underneath" if lang=="en" else "底下煎黄了"
 	for i in range(1,145):
 		cooker.advance(.25)
 		await process_frame
@@ -109,7 +142,7 @@ func check_cooking(flip:bool) -> void:
 			verify(label.get_line_count()==1 and label.get_rect().end.y<=flow.plate.position.y,"instruction fits")
 			await snap("turn")
 			next=i+4
-		if label.text.begins_with("Flip now") or label.text.begins_with("快翻面"):
+		if label.text.begins_with("Edges browning") or label.text.begins_with("边上开始焦了"):
 			if urgent<0:
 				urgent=i
 				verify(label.get_line_count()==1,"urgent prompt fits")

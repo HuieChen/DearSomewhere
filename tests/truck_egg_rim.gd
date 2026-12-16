@@ -65,12 +65,10 @@ func visit(day:int,place:String,minute:int)->void:
 		board.stop_gesture()
 	if day in [2,5]:
 		await click(board.get_node("AddPrep"),view)
-		var send=board.find_child("Send_tomato",true,false)
-		if not verify(is_instance_valid(send),"choose tomato first"):return
-		await click(send,view)
+		if not verify(flow.phase=="pan" and not board.has_node("PreparedPortions"),"single tap tips tomato and reserves egg"):return
 		await create_timer(1.1).timeout
 		if not verify(game.session.dish.any(func(d):return d.id=="tomato"),"tomato in pan"):return
-		await click(pan.get_node("AddPrep"),view)
+		verify(game.prep.pending.size()==1 and game.prep.pending.front()==egg,"only the unbroken egg waits for a rim strike")
 	elif day==3:
 		await click(board.get_node("AddPrep"),view)
 	else: await click_at(pos,view)
@@ -92,7 +90,9 @@ func visit(day:int,place:String,minute:int)->void:
 		await click(pan.get_node("AddPrep"),view)
 		await create_timer(.23).timeout
 		held=game.prep.rim_egg
-	if day in [2,4]:await swipe(view,[held.at,aim])
+	if day==2:
+		await swipe(view,[held.at,aim-Vector2(12,0),aim],"egg-contact")
+	elif day==4:await swipe(view,[held.at,aim])
 	elif day==3:key(KEY_ENTER)
 	else:await click_at(aim,view)
 	await create_timer(.16).timeout

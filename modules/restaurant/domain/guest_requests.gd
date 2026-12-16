@@ -5,9 +5,9 @@ const SOUP_TASTE_ML := 70.0
 ## New cooking dialogue, not authored correspondence. No single recipe solves a brief.
 const REQUESTS := {
 	"beetman": [
-		["surprise", "来点怪的。我摊上那些罐头都吃腻了。", "Something odd. I'm bored of every tin on my stall."],
-		["surprise", "挑两样你觉得不该放一块儿的。我尝尝。", "Pick two things you wouldn't put together. I'll try it."],
-		["surprise", "先别说放了什么，我猜。", "Don't tell me what's in it. Let me guess."]],
+		["surprise", "我摊上还空着一格，想添个新口味的罐头。你给我做份怪的，越怪越好。", "I’ve got an empty spot on the shelf. I need a new flavour for my tins. The stranger the better."],
+		["surprise", "我连罐头纸都裁好了，里头装什么还没想好。挑两样不搭的给我尝尝？", "I’ve cut the labels already. Still no idea what goes in the tins. Pick two things that don’t go together?"],
+		["surprise", "这回我想试试怪味罐头。先别说放了什么，我猜。", "I want to try something unusual for my next tin. Don’t tell me what’s in it. I’ll guess."]],
 	"mossner": [
 		["free", "今天你想吃什么？给我也做一份。", "What would you have today? Make me one too."],
 		["comfort", "信还没分完。我坐一会儿，吃口热的。", "Still more letters to sort. I'll sit here for something warm."],
@@ -187,6 +187,8 @@ static func review(snapshot: Dictionary, guest: Dictionary, catalog: Dictionary,
 		result.detail = ""
 		return false
 	var ids: Dictionary = {}
+	var dry_edge := false
+	var set_egg := false
 	var colours: Dictionary = {}
 	var food_mass := 0.0
 	var fresh_mass := 0.0
@@ -204,14 +206,30 @@ static func review(snapshot: Dictionary, guest: Dictionary, catalog: Dictionary,
 		if "sweet" in tags:
 			sweet_mass += mass
 		ids[id] = true
+		var state: Dictionary = item.get("thermal", {})
+		var marks: Array = state.get("char", [0.0,0.0])
+		dry_edge = dry_edge or (marks.size()>=2 and maxf(float(marks[0]),float(marks[1]))>.03)
+		set_egg = set_egg or (id=="egg" and float(state.get("egg_white_set",0))>=.95 and float(state.get("egg_yolk_set",0))<.90)
 		var colour := Color(str(definition.get("color", "cccccc")))
 		colours[roundi(colour.h * 8.0)] = true
 	var kind := str(guest.get("brief_kind", "free"))
 	var matched := false
 	var words: Array
-	if kind == "surprise":
+	var curious:bool = kind=="surprise" or guest.get("kind","")=="adventurous"
+	var unusual := float(snapshot.get("weirdness",0)) >= .48
+	if dry_edge:
+		words = ["边上这圈有点硬。我先把中间的吃了，下一份早点起锅吧。", "The edges are a bit tough. I’ll take the middle. A little less time on the heat next time?"]
+		result.reason = "overdone"
+	elif unusual and not curious:
+		words = ["咦，这一口我还真没猜到。下回给我做份家常的就好。", "Oh! I wasn’t expecting that. Could I have something more familiar next time?"]
+		result.reason = "unexpected"
+	elif kind == "surprise":
 		var seasoned: bool = float(result.get("seasoning_ml", 0.0)) > 0.0 or not snapshot.get("presentation", {}).get("strokes", []).is_empty()
-		if ids.size() >= 2:
+		if guest.get("id","")=="beetman" and unusual:
+			matched = true
+			words = ["慢点收，给我再尝一口。嗯……那格罐头就装这个！", "Wait, one more bite. Mm… I think I’ve found what goes in that tin!"]
+		elif ids.size() >= 2:
+			matched = true
 			words = ["这两样居然能放一起。再给我一口。", "Those two actually go together. Let me try another bite."]
 		elif ids.size() == 1 and seasoned:
 			words = ["调味倒是有意思。下次再搭一样菜？", "I like the seasoning. What else could we add next time?"]
@@ -251,7 +269,9 @@ static func review(snapshot: Dictionary, guest: Dictionary, catalog: Dictionary,
 				words = ["我这一勺什么都舀到了。下次留一边让我单独尝尝。", "I got a bit of everything in one bite. Leave me a side to taste on its own next time."]
 	else:
 		words = ["嗯，再给我留一口。", "Mm. Leave me another bite."] if float(snapshot.get("quality", 0)) >= .65 else ["能吃。下次火候再试试，我还来。", "It's all right. Try the heat a little differently next time. I'll be back."]
+	if matched and set_egg and kind=="comfort" and float(snapshot.get("water_ml",0.0)) < SOUP_TASTE_ML:
+		words = ["蛋白刚凝住，蛋黄还能蘸着吃。还有面包吗？", "The white’s just set and the yolk’s still runny. Any bread for dipping?"]
 	result.feedback = words[1 if en else 0]
 	result.detail = ""
-	result.reason = "guest_request"
+	if not dry_edge and (not unusual or curious): result.reason = "guest_request"
 	return matched

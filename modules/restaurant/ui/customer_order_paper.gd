@@ -11,6 +11,9 @@ var mood: Control
 var full_text := ""
 var reading_sections: Array[Dictionary] = []
 var on_window := false
+var _turn_edge := 0.0
+var _edge_motion: Tween
+var _at_paper := false
 var english := false
 var page_lines := 6
 var can_ask_guest := false
@@ -59,9 +62,27 @@ func _setup_window_ink() -> void:
 	accessibility_description = oil_warning.text
 	for change:Signal in [mouse_entered,mouse_exited,focus_entered,focus_exited]:
 		change.connect(queue_redraw)
+	mouse_entered.connect(_touch_edge.bind(true))
+	mouse_exited.connect(_touch_edge.bind(false))
+	focus_entered.connect(_ease_edge)
+	focus_exited.connect(_ease_edge)
 	focus_exited.connect(_cancel_press)
 	visibility_changed.connect(_cancel_press)
 	get_window().focus_exited.connect(_cancel_press)
+
+func _touch_edge(over: bool) -> void:
+	_at_paper = over
+	_ease_edge()
+
+func _ease_edge() -> void:
+	if _edge_motion: _edge_motion.kill()
+	var active := _at_paper or has_focus(true)
+	_edge_motion = create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_edge_motion.tween_method(_edge_step,_turn_edge,1.0 if active else 0.0,.12)
+
+func _edge_step(value: float) -> void:
+	_turn_edge = value
+	queue_redraw()
 
 func _cancel_press() -> void:
 	press_on_note = false
@@ -294,7 +315,15 @@ func _draw() -> void:
 			var tip := Vector2(1.5, size.y - 2.0)
 			if amount > .01:
 				draw_line(tip, tip + Vector2(width, -1.5) * amount, Color("914936"), 3.0 if press_on_note else 1.8, true)
-		if focus_mode != Control.FOCUS_NONE and (has_focus() or Rect2(Vector2.ZERO, size).has_point(get_local_mouse_position())):
+		if focus_mode!=Control.FOCUS_NONE and _turn_edge>.01:
+			var corner := Vector2(size.x,size.y)
+			var reach := _turn_edge*(10.0 if press_on_note else 23.0)
+			var edge := corner-Vector2(reach,0)
+			var lip := corner-Vector2(0,reach)
+			draw_colored_polygon(PackedVector2Array([edge,corner-Vector2.ONE*reach,lip]),Color("99643973"))
+			draw_colored_polygon(PackedVector2Array([edge,corner-Vector2(.87,.92)*reach,lip]),Color("fff1cd"))
+			draw_line(edge,lip,Color("a78051"),1.6,true)
+		if focus_mode != Control.FOCUS_NONE and (has_focus(true) or _at_paper):
 			var tint := Color("91744b42") if press_on_note else Color("91744b25")
 			var hover_name := _return_hit(get_local_mouse_position()) and Rect2(Vector2.ZERO, size).has_point(get_local_mouse_position())
 			var target := Rect2(0, 0, size.x, 33) if hover_name or _care_line < 0 else footer.get_rect()

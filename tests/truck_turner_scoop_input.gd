@@ -113,6 +113,22 @@ func test_regrip() -> void:
 	check(not lens._hover_carry and lens._painted_head.distance_to(lens.PARK)<1.0,"direct skillet shortcut still returns")
 	check(float(state.stir_work)==dry,"empty callbacks never stir")
 
+func check_released(label:String) -> void:
+	# On a stationary pointer the edge of the bite may still be propped up.
+	# Check its exact identity and then slide off it without applying force.
+	var heat:Dictionary=food.get_meta("thermal")
+	var work:=float(heat.stir_work)
+	var face:=int(heat.contact_face)
+	var touching:bool=lens._turner_on_pan()
+	print("RELEASE ",label," hovering ",lens._hover_carry," edge ",touching," poised ",lens._poised==food.get_instance_id())
+	check(lens._keep_grip and lens._hover_carry and lens._lifting and lens._dwell==0.0 and lens._finish_time==0.0,label)
+	if touching:
+		check(lens._under.is_finite() and lens._poised==food.get_instance_id() and lens._solid_under(lens._grip_cursor)==lens._poised,"only the aimed bite rests on the lip")
+	hover(lens.CENTER+Vector2(-96,-186))
+	await RenderingServer.frame_post_draw
+	check(lens._hover_carry and not lens._turner_on_pan() and not lens._under.is_finite(),"blade clears the pan on moving away")
+	check(float(heat.stir_work)==work and int(heat.contact_face)==face and not food.turning,"lifting clear cannot stir or flip")
+
 func test_bite() -> void:
 	var id:=food.get_instance_id()
 	var record:Dictionary=lens.pieces[id]
@@ -146,7 +162,7 @@ func test_bite() -> void:
 	check(displacement>18.0,"the push moves food even after settling")
 	print("SLIDE ",displacement)
 	var idle:=float(heat.stir_work)
-	check(lens._hover_carry and not lens._turner_on_pan(),"tap grip stays lifted between strokes")
+	await check_released("tap grip stays lifted between strokes")
 	var original:Vector2=lens.CENTER+Vector2(-215,110)
 	var original_sweep:PackedVector2Array=lens._blade_sweep(original,original+Vector2(0,-160))
 	print("OLD LEFT PATH overlapped=",not Geometry2D.intersect_polygons(record.surface,original_sweep).is_empty())
@@ -179,7 +195,7 @@ func test_bite() -> void:
 		check(lens._turner_on_pan() and blade_under(record),"blade follows the release")
 		await create_timer(.68).timeout
 		check(heat.contact_face!=face and not food.turning,"arc changes the cooking face")
-		check(lens._hover_carry and not lens._turner_on_pan(),"release restores hover grip")
+		await check_released("release restores hover grip")
 	# Start below the carrot, tuck the tip under it and travel more
 	# slowly than a flick. Don't make the player draw a sideways hook.
 	var low:Vector2 = record.art.position+Vector2(0,38)

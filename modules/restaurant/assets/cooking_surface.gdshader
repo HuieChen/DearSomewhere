@@ -60,7 +60,19 @@ void fragment() {
 	} else {
 		done = source.rgb * vec3(1.02, 0.89, 0.70);
 	}
-	vec3 pigment = mix(source.rgb, done, cooked * (food_profile >= 3 ? 0.91 : 0.82));
+	// A hot face sets in islands while its cooler interior keeps the raw
+	// pigment. The transition is continuous and follows the cut texture.
+	float middle = cooked * (1.0-cooked) * 4.0;
+	float contact = contact_patch(UV * vec2(5.0,8.0));
+	float setting = clamp(cooked + middle * (contact-.45) * .72,0.0,1.0);
+	vec3 pigment = mix(source.rgb, done, setting * (food_profile >= 3 ? 0.95 : 0.89));
+	if (food_profile == 1) {
+		pigment += vec3(.11,.074,.044)*middle*smoothstep(.48,.80,contact);
+	} else if (food_profile == 2) {
+		pigment.g += .085*middle*(.65+contact);
+	} else if (food_profile == 6) {
+		pigment += vec3(.085,.062,.051)*middle*(.55+contact);
+	}
 	// Stable uneven contact browning. UV follows each original ingredient,
 	// including the same surface clipped into independently simulated slices.
 	float toast = smoothstep(0.2, 0.8, contact_patch(UV * 12.0));
@@ -77,7 +89,8 @@ void fragment() {
 		pigment = mix(pigment,vec3(1.0,0.86,0.61),juice_amount * (0.15*sheen+0.28*ridges));
 	}
 	pigment = mix(pigment, pigment * vec3(0.57, 0.34, 0.16), browned * (0.3 + 0.5 * toast));
-	pigment = mix(pigment, vec3(0.12, 0.09, 0.065) * (0.65 + luminance * 0.4), charred * (0.6 + 0.4 * toast));
+	float scorch = smoothstep(.025, .87, charred*(.72+.57*toast+.45*edge_sear));
+	pigment = mix(pigment, vec3(0.12, 0.09, 0.065) * (0.65 + luminance * 0.4), scorch);
 	float radius = mix(0.10,0.34,film_amount)+film_spread*0.65;
 	float distance_to_pour = length((UV-film_origin)*vec2(1.0,0.72));
 	float stripe = sin(UV.x*42.0+sin(UV.y*17.0))*0.03*(1.0-film_spread);

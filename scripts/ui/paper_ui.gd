@@ -220,6 +220,16 @@ static func paper_heading(parent:Node,text:String,rect:Rect2,points:int=28)->Lab
 static func label(parent: Node, text: String, rect: Rect2, font_size: int = 22, color: Color = INK) -> Label:
 	var l = Label.new()
 	l.text = text
+	# Small printed captions can use the spare space on their own paper.
+	# Keep the author's line breaks and the size of adjacent hit areas.
+	if font_size < 24 and font_size >= 15 and not text.is_empty() and not text.contains("\n") and rect.size.y >= 30:
+		var face:Font = parent.get_theme_default_font() if parent is Control else ThemeDB.fallback_font
+		if face:
+			for candidate in range(24,font_size,-1):
+				var extent := face.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,candidate)
+				if extent.x+6.0<=rect.size.x and extent.y<=rect.size.y:
+					font_size = candidate
+					break
 	l.add_theme_color_override("font_color", color)
 	l.add_theme_font_size_override("font_size", font_size)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -338,6 +348,9 @@ static func button(parent: Node, text: String, rect: Rect2, callback: Callable, 
 	b.text = text
 	b.add_theme_font_size_override("font_size", 21)
 	apply_button_style(b,false,primary)
+	var spare := rect.size-b.get_theme_stylebox("normal").get_minimum_size()
+	if not text.is_empty() and ACTION_FONT.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,24).x+6<=spare.x and ACTION_FONT.get_height(24)<=spare.y:
+		b.add_theme_font_size_override("font_size",24)
 	NavigationMark.caption(b,text)
 	if text=="×":
 		b.add_theme_font_size_override("font_size",36)

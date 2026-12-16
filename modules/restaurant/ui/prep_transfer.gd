@@ -7,7 +7,6 @@ var english: bool
 var pending: Array = []
 var _gap := 0.0
 var _last_drop: RigidBody2D
-var _menu: ScrollContainer
 var _settling := 0.0
 var rim_egg: Control
 
@@ -80,7 +79,7 @@ func switch_view() -> void:
 		game._look_in_pan()
 
 func cancel() -> bool:
-	var had_input := not pending.is_empty() or is_instance_valid(_menu) or is_instance_valid(rim_egg)
+	var had_input := not pending.is_empty() or is_instance_valid(rim_egg)
 	if is_instance_valid(rim_egg):
 		if rim_egg.opening and game.pan_closeup.visible and game.session.phase!="closed":
 			return true
@@ -91,14 +90,10 @@ func cancel() -> bool:
 		_last_drop.remove_meta("from_board")
 	_last_drop = null
 	pending.clear()
-	if is_instance_valid(_menu):
-		_menu.hide()
-		_menu.queue_free()
-		_menu = null
 	return had_input
 
 func choose(parent:Control) -> void:
-	if not pending.is_empty() or _settling>0: return
+	if not pending.is_empty() or _settling>0 or is_instance_valid(rim_egg): return
 	if cancel(): return
 	parent.stop_gesture()
 	var groups := batches()
@@ -107,31 +102,16 @@ func choose(parent:Control) -> void:
 		if is_instance_valid(game.service): game.service.shop()
 		else: game.board_closeup.note("案板上还没菜，点「取食材」挑一样。","Choose Ingredients to start.")
 		return
-	if not ready_pan(): return
-	if groups.size()==1:
-		_send(groups.values()[0])
-		return
-	_menu = ScrollContainer.new()
-	_menu.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_menu.size = Vector2(230,minf(425,groups.size()*68))
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation",9)
-	_menu.add_child(column)
-	_menu.name = "PreparedPortions"
-	if parent==game.pan_closeup:
-		_menu.position = Vector2(1210,176 if is_instance_valid(game.service) else 108)
-		_menu.size.y = minf(249,_menu.size.y)
-	else: _menu.position = Vector2(36,315)
-	parent.add_child(_menu)
+	# One press tips the whole board. Keep each cut's physics identity, and
+	# leave shells for last so a rim strike cannot block the other portions.
+	var pieces := []
+	var eggs := []
 	for batch in groups.values():
-		var def:Dictionary = batch[0].get_meta("definition")
-		var label:String = game._word(def.name)
-		if batch.size()>1: label += " × %d"%batch.size()
-		var choice:Button = game._dock_button(column,label,_send.bind(batch),205,24)
-		choice.custom_minimum_size = Vector2(207,54)
-		choice.clip_text = true
-		choice.tooltip_text = label
-		choice.name = "Send_"+str(def.id)
+		for body in batch:
+			if game.world._is_whole_egg(body): eggs.append(body)
+			else: pieces.append(body)
+	pieces.append_array(eggs)
+	_send(pieces)
 
 func _send(batch:Array) -> void:
 	if not pending.is_empty() or _settling>0 or not ready_pan(): return
@@ -222,6 +202,7 @@ func knock_egg() -> bool:
 func _process(dt:float) -> void:
 	_settling = maxf(0,_settling-dt)
 	if pending.is_empty(): return
+	if is_instance_valid(rim_egg) and rim_egg.opening: return
 	if not game.pan_closeup.visible or game.modal.visible or game.session.phase=="closed" or not ready_pan():
 		cancel()
 		return
@@ -271,5 +252,5 @@ func _process(dt:float) -> void:
 	piece.z_index = 0
 	w._soften_pan_release(piece)
 	_last_drop = piece
-	_gap = .28
+	_gap = .16
 	_settling = .38
