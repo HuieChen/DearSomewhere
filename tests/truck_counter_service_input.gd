@@ -198,10 +198,20 @@ func check_quick_dressing(view:Control) -> void:
 	var guest := {"brief_kind":"surprise","brief_en":game.service.english}
 	var reaction := {}
 	game.GuestRequests.review(sample,guest,game.session._catalog,reaction)
-	verify(reaction.feedback.contains("dressing" if game.service.english else "调味"),"a dressed cucumber is not described as plain")
+	verify(reaction.feedback.contains("seasoning" if game.service.english else "调味"),"a dressed cucumber is not described as plain")
 	sample.presentation.strokes.clear()
 	game.GuestRequests.review(sample,guest,game.session._catalog,reaction)
 	verify(reaction.feedback.contains("Just one" if game.service.english else "原味"),"undressed cucumber retains original reply")
+	# A pour in the pan contributes a measured volume even with no plate strokes.
+	sample.ingredients.append({"id":"vinegar","liquid_state":{"volume_ml":.35}})
+	var review = load("res://modules/restaurant/domain/customer_review.gd")
+	reaction = review.compose(sample,guest,game.session._catalog,80)
+	game.GuestRequests.review(sample,guest,game.session._catalog,reaction)
+	verify(reaction.feedback.contains("seasoning" if game.service.english else "调味"),"vinegar applied in the pan counts too")
+	sample.ingredients[1].liquid_state.volume_ml = 90.0
+	reaction = review.compose(sample,guest,game.session._catalog,80)
+	game.GuestRequests.review(sample,guest,game.session._catalog,reaction)
+	verify(reaction.reason=="seasoning","too much vinegar still takes priority")
 	await snap("quick-dressing")
 
 func towel_grip(view:Control,day:int,food:RigidBody2D)->void:

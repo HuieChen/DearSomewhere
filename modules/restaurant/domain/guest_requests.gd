@@ -210,9 +210,13 @@ static func review(snapshot: Dictionary, guest: Dictionary, catalog: Dictionary,
 	var matched := false
 	var words: Array
 	if kind == "surprise":
-		words = ["这两样居然能放一起。再给我一口。", "Those two actually go together. Let me try another bite."] if ids.size() >= 2 else ["这回先吃原味的？也行。下次再试两样。", "Just one this time? All right. Try two next time."]
-		if ids.size() == 1 and not snapshot.get("presentation", {}).get("strokes", []).is_empty():
-			words = ["调味倒是有意思。下次再搭一样菜？", "I can taste the dressing. How about another ingredient next time?"]
+		var seasoned: bool = float(result.get("seasoning_ml", 0.0)) > 0.0 or not snapshot.get("presentation", {}).get("strokes", []).is_empty()
+		if ids.size() >= 2:
+			words = ["这两样居然能放一起。再给我一口。", "Those two actually go together. Let me try another bite."]
+		elif ids.size() == 1 and seasoned:
+			words = ["调味倒是有意思。下次再搭一样菜？", "I like the seasoning. What else could we add next time?"]
+		else:
+			words = ["这回先吃原味的？也行。下次再试两样。", "Just one this time? All right. Try two next time."]
 	elif kind == "palette":
 		words = ["这几个颜色放一起挺好看，先别收盘子。", "Those colours work together. Leave the plate here a moment."] if colours.size() >= 2 else ["只用了一个色调啊。我看看你摆的形状。", "Just one colour? Let me look at the shapes you've made."]
 	elif kind == "comfort":
