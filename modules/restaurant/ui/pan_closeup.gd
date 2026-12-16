@@ -80,6 +80,7 @@ const HOVER_HEIGHT := 15.0
 # Lift under a stationary pointer without swinging the long grip sideways.
 const DRAG_SLOP := 9.0
 var _hovered := false
+var _hover_on_landing := false
 var _hover_at := 0.0
 var _hover_height := 0.0
 var _hover_start := 0.0
@@ -355,6 +356,8 @@ func _process(dt: float) -> void:
 		_return_roll = _wrist_roll
 	else:
 		_return_time = maxf(0,_return_time-dt)
+		if _return_time<=0.0 and _hover_on_landing:
+			_set_hover(not has_node("PreparedPortions"))
 	_lift_time = maxf(0.0,_lift_time-dt)
 	var lift := _lift_amount()
 	_scoop_time = maxf(0.0,_scoop_time-dt)
@@ -541,8 +544,10 @@ func _turner_angle(at: Vector2) -> float:
 	# Follow the bite with the cook's wrist on the left, too. A fixed
 	# diagonal would end the shorter grip inside the pan on a loaded lift.
 	# Ease away at the near rim where the hand is already close to us.
-	var left := smoothstep(62.0,165.0,CENTER.x-at.x)
-	low += .56*left*(1.0-smoothstep(0.0,178.0,at.y-CENTER.y))
+	# Spread the rotation over the reach. A short move across the left
+	# half should not whip the end cap across the pan. No pointer lag.
+	var left := smoothstep(19.0,212.0,CENTER.x-at.x)
+	low += .61*left*(1.0-smoothstep(0.0,178.0,at.y-CENTER.y))
 	return minf(1.52,maxf((corner-at).angle(),maxf(low,(WRIST-at).angle())))
 
 func _working_pitch(contact:Vector2) -> float:
@@ -614,6 +619,8 @@ func _tool_hit(p:Vector2) -> bool:
 	return false
 
 func _set_hover(value:bool) -> void:
+	# A leave, grab or cancellation must invalidate an earlier arrival.
+	_hover_on_landing = false
 	if _hovered==value: return
 	_hovered = value
 	_hover_start = _hover_height
@@ -722,7 +729,17 @@ func _gui_input(event: InputEvent) -> void:
 				game.prep.cancel()
 				accept_event()
 				return
+			var radius:float = event.position.distance_to(CENTER)
+			var rim_band:bool = radius>LIP_RANGE and radius<RIM+HEAD_HALF.x*.5
 			if _keep_grip and event.pressed:
+				# Starting a return stroke just outside the lip is a reach.
+				# The blade may not push until it crosses the inner boundary.
+				if rim_band:
+					_grip_cursor = event.position
+					_resume_grip()
+					_hover_carry = false
+					accept_event()
+					return
 				stop_gesture()
 				if event.position.distance_to(CENTER)<RIM:
 					_keep_grip = true
@@ -730,9 +747,11 @@ func _gui_input(event: InputEvent) -> void:
 					_follow_head(_head_point(event.position),true)
 				accept_event()
 				return
-			if not event.pressed and not event.canceled and _lifting and _picked_at.distance_to(event.position)<DRAG_SLOP:
-				# Like the board knife, a tap picks the tool up. The tip
-				# hovers without stirring until the next press in the pan.
+			if not event.pressed and not event.canceled and _lifting and (rim_band or _picked_at.distance_to(event.position)<DRAG_SLOP):
+				# Releasing a towel pickup at the rim keeps the tool raised.
+				# Aim with the actual release even when no motion was delivered.
+				_grip_cursor = event.position
+				_update_carry()
 				_hover_carry = true
 				_keep_grip = true
 				_picked_at = Vector2.INF
@@ -745,7 +764,7 @@ func _gui_input(event: InputEvent) -> void:
 					_follow_head(_head_point(event.position))
 			# Forgive an overshoot of half a blade at the rim. Deliberately
 			# releasing on the cloth or cancelling still puts the tool away.
-			var resume:bool = _keep_grip and not event.pressed and not event.canceled and event.position.distance_to(CENTER)<RIM+HEAD_HALF.x*.5
+			var resume:bool = _keep_grip and not event.pressed and not event.canceled and radius<RIM+HEAD_HALF.x*.5
 			stop_gesture(not event.pressed and not event.canceled)
 			if resume:
 				_keep_grip = true
@@ -778,7 +797,11 @@ func _gui_input(event: InputEvent) -> void:
 				accept_event()
 				return
 			if _last.is_finite() or _pan_press.is_finite(): stop_gesture()
-			_set_hover(_return_time<=0 and not has_node("PreparedPortions") and _tool_hit(event.position))
+			# A single motion over the handle during its return may be the
+			# last packet before the mouse stops. Pulse only after it lands.
+			var over_tool := not has_node("PreparedPortions") and _tool_hit(event.position)
+			_set_hover(_return_time<=0.0 and over_tool)
+			_hover_on_landing = _return_time>0.0 and over_tool
 			return
 		_start_direct_drag(event.position)
 		if not _last.is_finite(): return
