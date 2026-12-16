@@ -57,6 +57,7 @@ var _steam := 0.0
 # on the side of a slice and continue around the corner in the same stroke.
 var _loads := {}
 var _hover_carry := false
+var _keep_grip := false
 var _picked_at := Vector2.INF
 var _last_support := Vector2.INF
 var _support_until := 0.0
@@ -224,6 +225,7 @@ func stop_gesture(released := false) -> void:
 	_pan_press = Vector2.INF
 	_set_hover(false)
 	_hover_carry = false
+	_keep_grip = false
 	_picked_at = Vector2.INF
 	_dwell = 0.0
 	_finish_time = 0.0
@@ -240,7 +242,7 @@ func stop_gesture(released := false) -> void:
 			# of the stroke and already flying back across the food.
 			_rest_contact = _last
 			_dwell = PUSH_DWELL
-			if _last_support.is_finite() and _time<_support_until:
+			if _last_support.is_finite() and _time<_support_until and (_last.distance_to(_last_support)<74.0 or _time+LIFT_DWELL-_support_until<.04):
 				_rest_contact = _last_support
 				_unpainted = PackedVector2Array([_rest_contact])
 				_dwell = maxf(PUSH_DWELL,_support_until-_time)
@@ -321,6 +323,11 @@ func _process(dt: float) -> void:
 			_unpainted.clear()
 	elif _dwell>0.0:
 		_dwell = maxf(0,_dwell-dt)
+		if _keep_grip:
+			# A tapped tool stays in hand between strokes. Take the weight
+			# off the pan at the current cursor, never across the whole pan.
+			_rest_contact = _rest_contact.lerp(_head_point(_grip_cursor),smoothstep(.11,0.0,_dwell))
+			if _dwell<=0.0: _resume_grip()
 		_return_from = _working_pose(_rest_contact).origin
 		_return_angle = _turner_angle(_rest_contact)
 		_return_pitch = _working_pitch(_rest_contact)
@@ -513,7 +520,7 @@ func _working_pitch(contact:Vector2) -> float:
 func _lift_amount() -> float:
 	# The low edge stays underneath until the first part of the stroke
 	# has been drawn. A press and release in one frame still get a lift.
-	return smoothstep(0.0,.19,_lift_time)*smoothstep(0.0,.095,.30-_lift_time)
+	return smoothstep(0.0,.13,_lift_time)*smoothstep(0.0,.095,LIFT_DWELL-_lift_time)
 
 func _working_pose(contact: Vector2) -> Hand:
 	var model := Hand.new(_turner_angle(contact),_working_pitch(contact),_wrist_roll,Vector2.ZERO)
@@ -633,8 +640,15 @@ func _start_direct_drag(p:Vector2) -> void:
 	_follow_head(_head_point(_pan_press),true)
 	_pan_press = Vector2.INF
 
+func _resume_grip() -> void:
+	_hover_carry = true
+	_lifting = true
+	_return_time = 0.0
+	_pick_time = .125
+	_update_carry()
+
 func cancel_turner() -> bool:
-	if not _last.is_finite() and not _pan_press.is_finite(): return false
+	if not _keep_grip and not _last.is_finite() and not _pan_press.is_finite(): return false
 	stop_gesture()
 	return true
 
@@ -650,9 +664,11 @@ func _gui_input(event: InputEvent) -> void:
 				game.prep.cancel()
 				accept_event()
 				return
-			if _hover_carry and event.pressed:
+			if _keep_grip and event.pressed:
 				stop_gesture()
 				if event.position.distance_to(CENTER)<RIM:
+					_keep_grip = true
+					_return_time = 0.0
 					_follow_head(_head_point(event.position),true)
 				accept_event()
 				return
@@ -660,6 +676,7 @@ func _gui_input(event: InputEvent) -> void:
 				# Like the board knife, a tap picks the tool up. The tip
 				# hovers without stirring until the next press in the pan.
 				_hover_carry = true
+				_keep_grip = true
 				_picked_at = Vector2.INF
 				accept_event()
 				return
@@ -668,7 +685,11 @@ func _gui_input(event: InputEvent) -> void:
 				if _lifting: _lower_turner(event.position)
 				if not _lifting:
 					_follow_head(_head_point(event.position))
+			var resume := _keep_grip and not event.pressed and not event.canceled and event.position.distance_to(CENTER)<RIM
 			stop_gesture(not event.pressed and not event.canceled)
+			if resume:
+				_keep_grip = true
+				_grip_cursor = event.position
 			if event.pressed and _tool_hit(event.position):
 				_pick_up(event.position)
 			elif event.pressed and event.position.distance_to(CENTER)<RIM:
@@ -679,9 +700,9 @@ func _gui_input(event: InputEvent) -> void:
 		accept_event()
 	elif event is InputEventMouseMotion:
 		if not event.button_mask & MOUSE_BUTTON_MASK_LEFT:
-			if _hover_carry:
+			if _hover_carry or (_keep_grip and _dwell>0):
 				_grip_cursor = event.position
-				_update_carry()
+				if _hover_carry: _update_carry()
 				accept_event()
 				return
 			if _last.is_finite() or _pan_press.is_finite(): stop_gesture()
@@ -716,7 +737,7 @@ func _lower_turner(cursor:Vector2) -> void:
 func _load_bite(id:int, edge:Vector2, step:Vector2, center:Vector2) -> bool:
 	var load_path:Dictionary = _loads.get(id,{})
 	if load_path.is_empty() or _time-load_path.at>.115:
-		load_path = {"at":_time,"path":[],"under":false}
+		load_path = {"at":_time,"path":[],"under":-1.0,"cross":0.0,"rise":0.0,"turn_until":-1.0}
 		_loads[id] = load_path
 	load_path.at = _time
 	var path:Array = load_path.path
@@ -731,13 +752,26 @@ func _load_bite(id:int, edge:Vector2, step:Vector2, center:Vector2) -> bool:
 	var toward := _scoop_direction(edge)
 	var offset := center-edge
 	if absf(toward.cross(offset))<68.0 and absf(toward.dot(offset)+24.0)<67.0:
-		load_path.under = true
-	if not load_path.under or step.y>=0.0: return false
+		load_path.under = _time
+	# Allow a deliberate, slower scoop. Slide underneath, then tip the
+	# wrist up. A slow straight shove (even on a diagonal) only pushes.
+	if absf(step.x)>absf(step.y)*1.45:
+		load_path.cross = clampf(load_path.cross+step.x,-50.0,50.0)
+		if absf(load_path.cross)>31.0:
+			load_path.turn_until = _time+.55
+		load_path.rise = 0.0
+	elif step.y>0:
+		load_path.cross = 0.0
+		load_path.turn_until = -1.0
+		load_path.rise = 0.0
+	elif _time<load_path.turn_until and -step.y>absf(step.x)*1.2:
+		load_path.rise -= step.y
+	if _time-load_path.under>.095 or step.y>=0.0: return false
 	var delta := Vector2.ZERO
 	for entry in path: delta += entry.delta
 	if delta.y < -7.0: _scoop_time = .14
 	var elapsed := maxf(.016,_time-float(path[0].t)+get_process_delta_time())
-	return -delta.y>=LIFT_RISE and delta.length()>=LIFT_TRAVEL and delta.length()/elapsed>LIFT_SPEED
+	return load_path.rise>=42.0 or (-delta.y>=LIFT_RISE and delta.length()>=LIFT_TRAVEL and delta.length()/elapsed>LIFT_SPEED)
 
 func _sweep(a: Vector2,b: Vector2) -> void:
 	var step := b-a
@@ -808,7 +842,7 @@ func _sweep(a: Vector2,b: Vector2) -> void:
 					_last_flip[id] = _time
 					_last_support = _head_point(record.art.position+_scoop_direction(lifted[id])*29.0)
 					_support_until = _time+LIFT_DWELL
-					_lift_time = .30
+					_lift_time = LIFT_DWELL
 					_contact_face.clear()
 					w.audio.play_effect("toss",.40)
 		# Avoid a second kick after the pan has supplied the launch impulse.
