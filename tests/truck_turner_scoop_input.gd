@@ -98,6 +98,22 @@ func test_regrip() -> void:
 	hover(a)
 	await RenderingServer.frame_post_draw
 	check(float(state.stir_work)==dry,"re-aiming across the carrot does not push it")
+	# One hand stays on the spatula while the other turns the heat up
+	# and down. The knob must also retain its drag after button-down.
+	var dial:Vector2 = lens.knob.get_global_transform()*lens.knob.CENTER
+	for n in [2,0]:
+		var setting:Vector2 = dial + Vector2.UP.rotated(lens.knob.DETENTS[n])*48.0
+		hover(dial)
+		stroke(dial,"down")
+		check(lens.knob.turning,"dial holds the pointer throughout a heat adjustment")
+		stroke(setting,"drag")
+		stroke(setting,"up")
+		await RenderingServer.frame_post_draw
+		check(lens.knob.level_index==n and not lens.knob.turning,"dial follows the drag to "+str(n))
+		check(lens._keep_grip and lens._hover_carry,"heat adjustment leaves the spatula in hand")
+	hover(a)
+	await RenderingServer.frame_post_draw
+	check(lens._carry_pose().face(lens.BLADE_LIP).distance_to(a)<1 and float(state.stir_work)==dry,"resume aiming without moving the food")
 	stroke(a,"down")
 	var margin:=center+Vector2(0,-lens.RIM-12)
 	stroke(margin,"up")
@@ -278,6 +294,8 @@ func test_neighbours() -> void:
 	await create_timer(.86).timeout
 	check(mushroom.get_meta("thermal").contact_face!=before and food.get_meta("thermal").contact_face==neighbour,"only the aimed bite changes face")
 	check(not food.turning and not mushroom.turning and lens.pieces.size()==2,"both land in pan")
+	check(absf(mushroom.pan_yaw)>.12 and is_zero_approx(food.pan_yaw),"only the turned mushroom retains wrist rotation")
+	check(absf(angle_difference(target.art.rotation,mushroom.rotation-game.world.pan.angle+mushroom.pan_yaw))<.01,"touch follows the landed angle")
 	lens.leave(true)
 
 func run() -> void:
