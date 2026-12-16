@@ -351,7 +351,9 @@ func run()->void:
     var hatch:=strip.get_node("MissingFries/Hatch") as Control
     var cook:=hatch.get_node("Chef") as Control
     verify(hatch.clip_contents and cook.position.y>0 and cook.position.y+cook.size.y>hatch.size.y,"cook is inside the truck behind the sill")
-    verify(not strip.has_node("MissingFries/Counter"),"no second counter across the road")
+    var ledge:=strip.get_node("MissingFries/ServingSill") as TextureRect
+    verify(ledge.get_index()>hatch.get_index() and ledge.position.y<hatch.position.y+hatch.size.y,"the sill overlaps the apron in front of the chef")
+    verify(cook.size.x>=285 and strip.get_node("MissingFries/WindowFrame").texture.get_width()>=750,"full resolution window and larger cook")
     for panel in strip.get_children():
         var pointer:=InputEventMouseMotion.new()
         pointer.position=root.get_final_transform()*panel.get_global_rect().get_center()
