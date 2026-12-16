@@ -11,7 +11,8 @@ const PUSH_PITCH := 1.20
 const PUSH_ROLL := -.13
 const SCOOP_PITCH := .88
 const SCOOP_ROLL := -.04
-const LIFT_PITCH := 1.25
+# Keep the near grip past the rim even after sliding a slice away.
+const LIFT_PITCH := 1.224
 const LIFT_ROLL := -.43
 const MIN_PICK_PITCH := .32
 # Screen allowance for the end of the grip at its closest to the eye.
@@ -817,10 +818,23 @@ func _sweep(a: Vector2,b: Vector2) -> void:
 				_loads.erase(id)
 				continue
 			travel[id] = float(travel.get(id,0.0))+sample
-			if not lifted.has(id) and not record.body.has_meta("liquid_state") and w.pan.water_ml<80.0:
+			if _lift_time<.14 and not lifted.has(id) and not record.body.has_meta("liquid_state") and w.pan.water_ml<80.0:
 				if _load_bite(id,edge,increment,record.art.position):
 					lifted[id] = edge
 	_contact_face = face
+	# One turn of the wrist carries one bite. The shoulder can nudge
+	# neighbouring slices, but only the one closest to the lip rides it.
+	var rider := 0
+	var nearest := INF
+	for id in lifted:
+		var bite:Dictionary = pieces[id]
+		if _time-float(_last_flip.get(id,-1.0))<=.45 or not bite.body.has_method("turn_over"): continue
+		if not bite.body.holds_shape_for_turn(): continue
+		var at:Vector2 = bite.art.position
+		var gap := at.distance_squared_to(Geometry2D.get_closest_point_to_segment(at,a,b))
+		if gap<nearest:
+			rider = id
+			nearest = gap
 	for id in travel:
 		var record: Dictionary = pieces[id]
 		var body: RigidBody2D = record.body
@@ -832,11 +846,12 @@ func _sweep(a: Vector2,b: Vector2) -> void:
 		var solid := not body.has_meta("liquid_state")
 		if body.has_meta("thermal"):
 			if moved>0.0: w.reactions.stir(body,moved/2.55,false,true)
-			if solid and lifted.has(id) and _time-float(_last_flip.get(id,-1.0))>.45 and body.has_method("turn_over"):
+			if solid and id==rider:
 				var speed := length/maxf(.008,get_process_delta_time())
 				body.turn_over(w,minf(MAX_PUSH_TRAVEL,speed/60.0))
 				_loads.erase(id)
 				if body.get("turning"):
+					_loads.clear()
 					_last_flip[id] = _time
 					_last_support = _head_point(record.art.position+_scoop_direction(lifted[id])*29.0)
 					_support_until = _time+LIFT_DWELL

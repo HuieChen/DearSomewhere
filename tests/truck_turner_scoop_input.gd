@@ -1,0 +1,98 @@
+extends "res://tests/truck_turner_flight_input.gd"
+## Call the shipped input handlers. Contact is measured on the same body
+## throughout, including the first rendered frame after releasing the mouse.
+
+func hover(point:Vector2) -> void:
+	var event:=InputEventMouseMotion.new()
+	event.position=point
+	event.global_position=point
+	root.push_input(event,true)
+
+func test_bite() -> void:
+	var id:=food.get_instance_id()
+	var record:Dictionary=lens.pieces[id]
+	var heat:Dictionary=food.get_meta("thermal")
+	var dry:=float(heat.stir_work)
+	var before:=int(heat.contact_face)
+	var origin:Vector2=record.art.position
+	var grip:Vector2=lens._rest_pose(0.0)*Vector2(180,0)
+	stroke(grip,"down")
+	stroke(grip,"up")
+	await create_timer(.16).timeout
+	check(lens._hover_carry and lens._lifting,"tap lifts grip")
+	hover(origin)
+	await RenderingServer.frame_post_draw
+	check(lens._lifting and dry==heat.stir_work,"hover above food without pushing")
+	var a:=origin+Vector2(-42,-14)
+	var b:=a+Vector2(92,0)
+	hover(a)
+	stroke(a,"down")
+	for i in 40:
+		stroke(a.lerp(b,(i+1)/40.0),"drag")
+		await RenderingServer.frame_post_draw
+	stroke(b,"up")
+	await create_timer(.65).timeout
+	check(heat.stir_work>dry and heat.contact_face==before and lens._last_flip.is_empty(),"a slow push stays flat")
+	var displacement:float=record.art.position.x-origin.x
+	check(displacement>18.0,"the push moves food even after settling")
+	print("SLIDE ",displacement)
+	var idle:=float(heat.stir_work)
+	check(lens._hover_carry and not lens._turner_on_pan(),"tap grip stays lifted between strokes")
+	var original:Vector2=lens.CENTER+Vector2(-215,110)
+	var original_sweep:PackedVector2Array=lens._blade_sweep(original,original+Vector2(0,-160))
+	print("OLD LEFT PATH overlapped=",not Geometry2D.intersect_polygons(record.surface,original_sweep).is_empty())
+	var empty:Vector2=lens.CENTER+Vector2(222,94)
+	var path:PackedVector2Array=lens._blade_sweep(empty,empty+Vector2(0,-160))
+	check(Geometry2D.intersect_polygons(record.surface,path).is_empty(),"entire blade clears the bite")
+	stroke(empty,"down")
+	stroke(empty+Vector2(0,-160),"up")
+	await create_timer(.65).timeout
+	check(float(heat.stir_work)==idle and heat.contact_face==before,"empty arc neither stirs nor flips")
+	for attempt in 3:
+		var side:= -1 if attempt==1 else 1
+		var deliberate:=attempt==2
+		var center:Vector2=record.art.position
+		var face:=int(heat.contact_face)
+		var p:=center+Vector2(-side*46,18)
+		stroke(p,"down")
+		var strokes:=40 if deliberate else 8
+		for i in strokes:
+			var t:=(i+1)*PI/(2.0*strokes)
+			p=center+Vector2(side*(64*sin(t)-46),18-74*(1.0-cos(t)))
+			stroke(p,"drag")
+			await RenderingServer.frame_post_draw
+		stroke(p,"up")
+		await RenderingServer.frame_post_draw
+		print("ARC ",side," strokes ",strokes," turning ",food.turning," start ",center," at ",record.art.position)
+		check(food.turning and blade_under(record),"arc scoops from either side")
+		await create_timer(.08).timeout
+		check(food.height_above_pan()>4 and record.art.z_index>lens._top.z_index,"food rises over the shaft")
+		check(lens._turner_on_pan() and blade_under(record),"blade follows the release")
+		await create_timer(.68).timeout
+		check(heat.contact_face!=face and not food.turning,"arc changes the cooking face")
+		check(lens._hover_carry and not lens._turner_on_pan(),"release restores hover grip")
+	stroke(grip,"down")
+	stroke(grip,"up")
+	await create_timer(.35).timeout
+	check(not lens._hover_carry and lens._painted_head.distance_to(lens.PARK)<1.0,"tap the cloth to put it down")
+	stroke(grip,"down")
+	stroke(grip,"up")
+	hover(record.art.position)
+	await process_frame
+	root.propagate_notification(Node.NOTIFICATION_WM_WINDOW_FOCUS_OUT)
+	await create_timer(.37).timeout
+	check(not lens._hover_carry and lens._painted_head.distance_to(lens.PARK)<1.0,"loss of focus releases tap carry")
+	root.propagate_notification(Node.NOTIFICATION_WM_WINDOW_FOCUS_IN)
+
+func run() -> void:
+	root.size=Vector2i(960,540) if english else Vector2i(1280,720)
+	root.content_scale_size=Vector2i(1600,900)
+	root.content_scale_mode=Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+	if await start_food("carrot"):
+		await test_bite()
+		lens.leave(true)
+	game.world.audio.stop_all()
+	game.queue_free()
+	await process_frame
+	print("GRIP_RESULT ", checks, " ", errors)
+	quit(int(not errors.is_empty()))
