@@ -446,6 +446,11 @@ func _build()->void:
     if step.get("desk_work","")=="forward":return
     if not at_post_office_counter or expected_token=="radio:2":return
     if expected_token=="somewhere:0":return
+    # Anne uses the tool already lying on the counter, not a second glass.
+    var hand:=area.get_node_or_null("LetterHandling") as LetterHandling
+    if hand!=null and is_instance_valid(hand.receipt_lens):
+        hand.use_counter_lens(get_global_transform()*MailDesk.LOUPE_REST)
+        return
     # Keep the same tool beside the mail while opening, reading or filing it.
     # The shelf, street and residents' own tables have their own furnishings.
     for object:Node in area.get_children():
@@ -1658,9 +1663,11 @@ func _sequence() -> void:
         var updated := actions.duplicate()
         updated.append(step.actions[count])
         answer.actions = updated
+        if hand.pin_paper.has_area():answer["pin_ratio"]=hand.pin_ratio
         if updated.size() == total and not last_letter and outbox_item.is_empty():
             _submit()
             if locked:return
+            if hand.pin_paper.has_area():answer.erase("pin_ratio")
             answer.actions = actions
         elif not _persist():
             answer.actions = actions

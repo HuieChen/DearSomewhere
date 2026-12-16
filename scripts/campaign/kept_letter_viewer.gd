@@ -291,8 +291,13 @@ static func post_town_letter(game:Control,room:Control)->void:
     var leaf:=Control.new()
     leaf.mouse_filter=MOUSE_FILTER_IGNORE
     UI.place(leaf,pin,Rect2(9,15,100,139))
-    leaf.pivot_offset=Vector2(50,6)
-    leaf.rotation_degrees=-2.0
+    var decision:Dictionary=game.campaign.journey.state.events.solmere.choices.get("6",{})
+    var anchor:=clampf(float(decision.get("pin_ratio",.5)),.17,.83)
+    var pivot:=Vector2(100.0*anchor,6)
+    var rest_angle:=lerpf(4.0,-4.0,anchor) if decision.has("pin_ratio") else -2.0
+    leaf.name="PostedSheet"
+    leaf.pivot_offset=pivot
+    leaf.rotation_degrees=rest_angle
     var shadow:=Mail.place(leaf,"thanks_sheet",Rect2(3,4,100,139))
     shadow.modulate=Color("4b291d60")
     Mail.place(leaf,"thanks_sheet",Rect2(0,0,100,139))
@@ -313,9 +318,9 @@ static func post_town_letter(game:Control,room:Control)->void:
             var y:=43.0+8*j+(5 if j>3 else 0)
             writing.draw_line(Vector2(16,y),Vector2(16+lengths[j],y-.7),Color("805844ac"),2.0,true)
         writing.draw_line(Vector2(53,117),Vector2(81,116),Color("805844"),2.5,true)
-        writing.draw_circle(Vector2(51,7),7,Color("64383188"))
-        writing.draw_circle(Vector2(50,5),6,Color("9d5448"))
-        writing.draw_circle(Vector2(48,3),2,Color("e89e79")))
+        writing.draw_circle(pivot+Vector2(1,1),7,Color("64383188"))
+        writing.draw_circle(pivot-Vector2(0,1),6,Color("9d5448"))
+        writing.draw_circle(pivot-Vector2(2,3),2,Color("e89e79")))
     preload("res://scripts/campaign/letter_ink.gd").impression(writing,"pencils",Vector2(29,115),34,-5,.96)
     TownReply.update_wall(game,pin)
     var lean:=func(active:bool):
@@ -323,7 +328,7 @@ static func post_town_letter(game:Control,room:Control)->void:
         if prior and prior.is_valid():prior.kill()
         var motion:=leaf.create_tween().set_trans(Tween.TRANS_SINE)
         leaf.set_meta("sway",motion)
-        motion.tween_property(leaf,"rotation_degrees",1.5 if active else -2.0,.16)
+        motion.tween_property(leaf,"rotation_degrees",rest_angle+3.5 if active else rest_angle,.16)
     pin.mouse_entered.connect(lean.bind(true))
     pin.mouse_exited.connect(lean.bind(false))
     pin.pressed.connect(func():

@@ -28,15 +28,12 @@ func run() -> void:
         for turn: Dictionary in scene:
             if not turn.has("source_id"): continue
             var original: Dictionary = manuscript[turn.source_id]
-            verify(turn.speaker == original.speaker and not turn.zh.strip_edges().is_empty(), "spoken line belongs to its original speaker " + str(turn.source_id))
-            if turn.source_id == "c24_0048":
-                verify(turn.zh == original.text, "Anne's opening stays verbatim")
-            else:
-                verify(turn.zh != original.text, "edited performance stays separate from the manuscript " + str(turn.source_id))
+            verify(turn.speaker == original.speaker, "original speaker " + str(turn.source_id))
+            verify(turn.zh == original.text, "spoken line must match the manuscript " + str(turn.source_id))
             verify(not turn.en.is_empty() and not seen.has(turn.source_id), "one bilingual reading of " + str(turn.source_id))
             seen[turn.source_id] = true
     verify(manuscript.size() == 34, "the supplied manuscript is intact")
-    var expected := [48,49,51,52,55,58,59,61,62,63,64,65,69,71,76]
+    var expected := [48,49,50,51,52,55,58,59,61,62,63,64,65,69,71,76,77,78,79,80]
     for n in expected:
         verify(seen.has("c24_%04d" % n), "retained chapter turn %s" % n)
     verify(seen.size() == expected.size(), "only selected source turns play in the campaign")

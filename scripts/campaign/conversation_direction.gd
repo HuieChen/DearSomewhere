@@ -2,7 +2,7 @@ extends RefCounted
 ## Presentation only. Never change the catalogue or infer a mood from translated text.
 ## Offsets are local to the authored step. Keep cross-mail leads on the delivery path.
 const ROUTES={
-    "xanni:0":[[1,2,15,16,17,18],[10,11,12]],
+    "xanni:0":[[1,2,3,15,16,17,18],[9,10,11,12]],
     "war_letter:2":[[2,3,14,17,21],[7,8,9,26,27]],
     "radio:3":[[0,8],[7]],
 }
@@ -19,7 +19,7 @@ const BEATS={
     "c13_0202":["warm",""],
     "c13_0208":["wry","chess_stone.wav"],
     "c24_0049":["surprised",""],
-    "rae:2/3":["hesitant",""],
+    "rae:2/4":["hesitant",""],
     "radio:3/8":["relieved",""],
     "c25_0235":["thoughtful",""],
     "performance:0/0":["warm",""]
