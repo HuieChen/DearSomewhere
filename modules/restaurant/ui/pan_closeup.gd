@@ -433,6 +433,8 @@ func _process(dt: float) -> void:
 		# A landed drip has a foreshortened side view on the counter.
 		face.scale = (Vector2.ONE if liquid else source.scale)*MAGNIFICATION
 		var at := Vector2(pos.x*Pan.ART_SCALE.x*MAGNIFICATION,(pos.y+8.0)*1.6)
+		if not liquid and body.turning:
+			at.y -= body.lane_height()*1.6
 		var basis := Transform2D(face.rotation,face.scale,0.0,Vector2.ZERO)
 		var hull: PackedVector2Array = basis * record.outline
 		if is_inf(record.lane):
@@ -832,6 +834,19 @@ func _load_bite(id:int, edge:Vector2, step:Vector2, center:Vector2) -> bool:
 	var elapsed := maxf(.016,_time-float(path[0].t)+get_process_delta_time())
 	return load_path.rise>=42.0 or (-delta.y>=LIFT_RISE and delta.length()>=LIFT_TRAVEL and delta.length()/elapsed>LIFT_SPEED)
 
+# The original stove is a side view. Two pieces can still support one
+# another there after a long horizontal push has separated their footprints.
+# Only the actual lift can use the free axis. A visible stack still blocks it.
+func _separate_lane(record:Dictionary) -> bool:
+	var separated := false
+	var body:RigidBody2D = record.body
+	for other in body.get_colliding_bodies():
+		var part:Dictionary = pieces.get(other.get_instance_id(),{})
+		if part.is_empty() or other.has_meta("liquid_state") or other.position.y>=body.position.y: continue
+		if not Geometry2D.intersect_polygons(record.surface,part.surface).is_empty(): return false
+		separated = true
+	return separated
+
 func _sweep(a: Vector2,b: Vector2) -> void:
 	var step := b-a
 	var length := step.length()
@@ -908,7 +923,7 @@ func _sweep(a: Vector2,b: Vector2) -> void:
 			if moved>0.0: w.reactions.stir(body,moved/2.55,false,true)
 			if solid and id==rider:
 				var speed := length/maxf(.008,get_process_delta_time())
-				body.turn_over(w,minf(MAX_PUSH_TRAVEL,speed/60.0))
+				body.turn_over(w,minf(MAX_PUSH_TRAVEL,speed/60.0),_separate_lane(record))
 				_loads.erase(id)
 				if body.get("turning"):
 					_loads.clear()
