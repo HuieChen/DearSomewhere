@@ -15,6 +15,7 @@ var sheet_frame:SubViewportContainer
 var editor:TextEdit
 var address:LineEdit
 var paper:Control
+var quill:Tools.Quill
 var controls:Control
 var history:Array=[]
 var future:Array=[]
@@ -104,7 +105,7 @@ func _draw()->void:
 	draw_texture_rect_region(Desk.STOCK,Rect2(PAGE.position+Vector2(-5,8),PAGE.size),Desk.STOCK_REGION,Color("331b116e"))
 	for i in range(mini(3,work().get("pages",[]).size()-1),0,-1):
 		Desk.sheet(self,Rect2(PAGE.position+Vector2(-4,3)*i,PAGE.size),true)
-	Tools.pen(self)
+	if review:Tools.pen(self)
 	for id:String in ["beads","spoon","candle","seal"]:
 		var r:Rect2=Tools.AREAS[id]
 		var tilt:float={"seal":-.19,"spoon":-.13,"beads":.07,"candle":0.0}[id]
@@ -326,7 +327,7 @@ func insert(id:String,at:Vector2)->void:
 	menu="main";front.use("move");edited();audio.play("PAPER_SLIDE")
 
 func page_change(delta:int,extra:=false)->void:
-	if editor.has_ime_text():return
+	if editor.has_ime_text() or address.has_ime_text():return
 	if extra:
 		record()
 		var next:=fresh()
@@ -335,8 +336,15 @@ func page_change(delta:int,extra:=false)->void:
 		draft().pages.insert(page_index()+1,next)
 	var dest:=clampi(page_index()+delta,0,work().pages.size()-1)
 	if reading:reading_page=dest
-	else:draft().current=dest;defer_save()
-	bind_page();audio.play("PAPER_SLIDE")
+	else:
+		draft().current=dest
+		if extra:
+			front.tool="type"
+			edited()
+		else:defer_save()
+	bind_page()
+	if not review and front.tool=="type":focus_writer()
+	audio.play("PAPER_SLIDE")
 
 func change_size()->void:
 	record()
@@ -427,10 +435,26 @@ func stamps(page:=0)->void:
 func mode(id:String)->void:
 	menu=id
 	front.use("move")
+func focus_writer()->void:
+	address.release_focus()
+	folio.query.release_focus()
+	editor.grab_focus()
+
+func use_quill(at:Vector2)->void:
+	if at!=Vector2.INF and not PAGE.has_point(at):return
+	pick_tool("type")
+	if at==Vector2.INF or editor.has_ime_text():return
+	var spot:=Vector2i(at-PAGE.position-editor.position)
+	var caret:=editor.get_line_column_at_pos(spot,true)
+	if caret.y>=0:
+		editor.deselect()
+		editor.set_caret_line(caret.y)
+		editor.set_caret_column(caret.x)
+
 func pick_tool(id:String)->void:
 	menu="main"
 	front.use(id)
-	if id=="type" and not review:editor.grab_focus();editor.grab_focus.call_deferred()
+	if id=="type" and not review:focus_writer()
 	if id=="tape":message(t("在纸上拉出胶带，松手贴下。","Drag across the page to lay tape."))
 
 func refresh()->void:
@@ -457,11 +481,19 @@ func refresh()->void:
 		action("Earlier","«",Rect2(593,735,43,45),shift_page.bind(-1),false).tooltip_text=t("把这页向前移","Move page earlier")
 		action("Later","»",Rect2(874,735,44,45),shift_page.bind(1),false).tooltip_text=t("把这页向后移","Move page later")
 	var single:bool=work().pages.size()==1
-	var add:=action("NewPage","＋",Rect2(918,697 if single else 731,58,48),page_change.bind(1,true),false)
+	var add:=action("NewPage","＋",Rect2(918,734,58,48),page_change.bind(1,true),false)
 	add.tooltip_text=t("加一张信纸","Add a sheet")
 	if single:StockUI.Fittings.surface(add,"corner",StockUI.STOCK_TINT,Vector2(2,1))
 	add.add_theme_font_size_override("font_size",26)
-	action("DeskPen","",Tools.PEN_REST,pick_tool.bind("type")).accessibility_name=t("写字","Write")
+	quill=Tools.Quill.new()
+	quill.name="DeskPen"
+	quill.position=Tools.PEN_REST.position
+	quill.size=Tools.PEN_REST.size
+	quill.accessibility_name=t("羽毛笔，写字","Write with the quill")
+	quill.write_at.connect(use_quill)
+	quill.draw.connect(func():
+		Tools.pen(quill,quill.offset,quill.lift))
+	controls.add_child(quill)
 	action("PlacePostage","",Rect2(1298,441,56,51),stamps).accessibility_name=t("贴邮票","Add a stamp")
 	row([["ForSelf","写给别人" if draft().myself else "写给自己","Someone" if draft().myself else "To myself",func():
 		record();draft().myself=not draft().myself;bind_page();edited()],["Stamps","邮票","Stamps",stamps]],599,1081,148,57 if session.context=="bookshop" else 113)
@@ -539,6 +571,7 @@ func _unhandled_key_input(event:InputEvent)->void:
 
 func _notification(what:int)->void:
 	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT,NOTIFICATION_WM_WINDOW_FOCUS_OUT] and is_instance_valid(front) and not is_story_job() and is_inside_tree():
+		if is_instance_valid(quill) and quill.held:quill.cancel()
 		if folio.held!="" or folio.corner!=0:folio.cancel()
 		if front.active:front.release_hand()
 		if what==NOTIFICATION_APPLICATION_FOCUS_OUT and changed_since_save:save_game()
@@ -546,6 +579,7 @@ func _notification(what:int)->void:
 func step_back()->bool:
 	if is_story_job():return super.step_back()
 	if busy or busy_save:return true
+	if is_instance_valid(quill) and quill.held:quill.cancel();return true
 	if is_instance_valid(open_mail):
 		open_mail.queue_free();open_mail=null;ui.show();back_to_edit();archive();return true
 	if is_instance_valid(bottle):
