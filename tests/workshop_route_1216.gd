@@ -28,6 +28,7 @@ func run()->void:
         host._post_office_room(1)
         await wait_ready()
         await settle(.5)
+        if day==0:await shot("chair")
         await click("WindowWritingChair")
         await settle(.4)
         if not verify(is_instance_valid(host.modal),"mounted day "+str(day+1)):quit(1);return
@@ -35,6 +36,10 @@ func run()->void:
         verify(host.modal.context=="personal_compose" and is_instance_valid(d.folio),"personal day "+str(day+1))
         if day==0:
             await shot("personal")
+            await press("StationeryDrawer")
+            await shot("stock")
+            await press("Supply_cream")
+            verify(not is_instance_valid(d.modal),"replace stock without a drawer")
             verify(d.folio.closed,"material book starts closed")
             await tap(Vector2(268,355))
             await settle(.33)
@@ -43,7 +48,7 @@ func run()->void:
                 await tap(Vector2(506,246+k*66))
                 verify(d.folio.section==k,"tab "+str(k))
                 await shot("spread"+str(k))
-            d.folio.turn(4)
+            d.folio.turn(d.folio.picture_spreads())
             await settle(.4)
             await shot("extracts")
             await tap(Vector2(506,378))
@@ -58,6 +63,32 @@ func run()->void:
             await tap(Vector2(506,246))
             await edit(d)
             await more_cuts(d)
+            var total:=0
+            for section in d.folio.SETS:
+                verify(section.size()%6==0,"complete print spread")
+                total+=section.size()
+            verify(total>=600,"200+ illustrated pages")
+            await press("Typeface")
+            await shot("typefaces")
+            await press("SelectFace1")
+            await settle(.2)
+            verify(d.editor.has_focus() and d.leaf().face==1,"typeface and direct focus")
+            await press("Stamps")
+            await shot("animals")
+            for section in 8:
+                await press("NextStamps")
+                await shot("stamps"+str(section+1))
+            await press("NextStamps")
+            await press("Postage0")
+            verify(d.draft().get("postage","")=="noto_1f430","stamp placed")
+            await press("Undo")
+            verify(d.draft().get("postage","")=="","stamp undo")
+            await press("Redo")
+            await shot("posted")
+            verify(d.folio.texture("ph_piano-keys")==null and d.folio.texture("watercolor_1_0")==null,"no retired art")
+            await tap(Vector2(506,246))
+            await tap(Vector2(91,490))
+            verify(d.front.item().get("id","").begins_with("cma_"),"museum clipping")
             await press("CampaignFinish")
             await shot("review")
             await press("Export")
@@ -73,6 +104,7 @@ func run()->void:
             for k in 3:
                 await key(KEY_ENTER)
                 await settle(.54)
+            verify(d.packing.postage_id=="noto_1f430","postage carried into wax")
             verify(d.packing.stage=="WAX_SEAL" and d.packing.working.phase=="MATCH" and not d.packing.working.candle,"match first")
             await shot("match")
             await drag(Vector2(451,636),Vector2(160,461))
@@ -81,9 +113,12 @@ func run()->void:
             await settle(.4)
             verify(d.packing.working.candle and d.packing.working.phase=="PELLETS","mouse strike and light wick")
             await shot("flame")
-            for k in 2:
-                await key(KEY_ENTER)
-                await settle(.51)
+            await key(KEY_ENTER)
+            await settle(.51)
+            var spoon=d.packing.working
+            await drag(spoon.spoon,Vector2(156,458))
+            verify(spoon.bowl_above_flame() and spoon.spoon.y+109<spoon.WICK.y-75,"spoon stays on flame tip")
+            await shot("melting")
             for tick in 60:
                 if d.packing.working.phase=="POUR":break
                 await settle(.1)
@@ -95,6 +130,7 @@ func run()->void:
                     if d.packing.working.phase=="STAMP":break
                     await settle(.1)
             if is_instance_valid(d.packing):
+                await settle(.45)
                 await shot("stamp")
                 var hold:=InputEventKey.new()
                 hold.keycode=KEY_ENTER;hold.pressed=true
@@ -121,10 +157,32 @@ func run()->void:
                 await shot("bottle"+str(k))
             await press("BottleNext")
             verify(d.state.get("archive",[]).size()>0,"bottle kept")
+            await press("Bottle")
+            await settle(.45)
+            for i in 3:
+                await press("BottleNext")
+                await settle(1)
+            verify(d.bottle.cork_seated and d.audio.last_clip=="cork_close","glass cork closure")
+            await press("BottleSea")
+            await settle(.75)
+            await shot("shore")
+            await drag(Vector2(703,533),Vector2(710,502))
+            verify(not d.bottle.released,"short movement keeps the bottle")
+            await press("ShoreBack")
+            verify(not d.bottle.at_sea,"return with bottle")
+            await press("BottleSea")
+            await settle(.55)
+            await drag(Vector2(709,521),Vector2(744,393))
+            await shot("waves")
+            await settle(4.95)
+            await shot("adrift")
+            verify(d.bottle.distance>=1.0,"bottle at sea")
+            verify(d.state.archive.back().meta.get("adrift",false),"archived at sea")
+            await press("ShoreDone")
             await press("Edit")
             await press("Mail")
             await shot("mailbox")
-            if d.state.get("archive",[]).size()==2:
+            if d.state.get("archive",[]).size()>=2:
                 await press("Read0")
                 await shot("seal")
                 await press("Unseal")
@@ -136,6 +194,7 @@ func run()->void:
             for k in 4:
                 await press("BottleNext")
                 await settle(.86)
+                if k==0:verify(d.audio.last_clip=="cork_pop","recorded cork withdrawal")
             verify(d.reading and d.review and not is_instance_valid(d.bottle),"read")
             await press("Reply")
             verify(not d.reading and d.draft().has("reply_to"),"reply")
@@ -250,8 +309,18 @@ func drag(a:Vector2,b:Vector2)->void:
     await settle(.22)
 
 func edit(d)->void:
-    await tap(Vector2(651,218))
-    d.editor.insert_text_at_caret("Dear Grandma,\n今天有燕子飞过窗前。")
+    await press("type")
+    verify(d.editor.has_focus(),"writing without second click")
+    var letter:=InputEventKey.new()
+    letter.keycode=KEY_D;letter.unicode=68;letter.pressed=true
+    Input.parse_input_event(letter)
+    await process_frame
+    var release:=letter.duplicate()
+    release.pressed=false
+    Input.parse_input_event(release)
+    await settle(.15)
+    verify(d.leaf().text=="D","real keystroke after Write")
+    d.editor.insert_text_at_caret("ear Grandma,\n今天有燕子飞过窗前。")
     await settle(.2)
     verify(d.leaf().text.begins_with("Dear"),"text")
     await drag(Vector2(136,346),Vector2(773,421))

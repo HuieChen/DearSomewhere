@@ -1,13 +1,11 @@
 extends Control
 const Ink=preload("../desk_ink.gd")
 const Swatch=preload("../studio/asset_texture.gd")
-const SETS=[["aic_25825", "ph_vinyl-record", "aic_7631", "aic_51864", "ph_music-notes", "aic_41908", "aic_16568", "ph_headphones", "aic_16564", "aic_8496", "ph_planet", "aic_14620", "aic_120125", "ph_music-notes", "aic_200854", "aic_41908", "ph_sparkle", "aic_59541", "k_several_circles", "ph_shooting-star", "aic_13602", "aic_59541", "ph_planet", "aic_67170"],
-	["aic_13606", "aic_7631", "aic_200854", "aic_82287", "aic_67170", "aic_13598", "aic_13602", "aic_31892", "aic_14591", "aic_13404", "aic_154496", "aic_18642"],
-	["aic_286", "aic_19", "aic_219254", "aic_13852", "k_circles_in_a_circle", "k_composition_8", "k_yellow_red_blue", "k_several_circles", "aic_159136", "aic_22", "aic_262", "met_437853", "aic_14620", "aic_16564", "aic_87088", "aic_64818", "aic_81539", "aic_20545", "aic_59927", "aic_30361", "met_436535", "met_437881", "met_436819", "met_436947", "aic_20534", "aic_26650", "aic_12248", "aic_110982", "aic_121377", "aic_81537", "aic_16571", "aic_14624"],
-	["aic_13160", "aic_148997", "ph_butterfly", "aic_20534", "aic_18642", "aic_31322", "ph_ticket", "ph_camera", "ph_envelope-simple", "ph_cassette-tape", "ph_cherries", "ph_paper-plane-tilt", "aic_76033", "aic_202545", "aic_76706", "aic_202544", "aic_1943", "aic_8622", "aic_1978", "aic_47661", "aic_766", "aic_39146", "aic_102142", "aic_1979"]]
+static var SETS:Array=JSON.parse_string(FileAccess.get_file_as_string("res://modules/letter_office/atelier/spreads.json"))
+const Post=preload("postage.gd")
 const TAGS=["a2c8be","d6a6a0","abc1cb","dfc897","b6acc4","b4bba5"]
 const INK:=Color("274e4e")
-const WIDTHS:=[6,3,4,6,6,6]
+const PRINTS_PER_SPREAD:=6
 var jacket:Texture2D
 var binding:Texture2D
 var turning:Tween
@@ -17,7 +15,7 @@ var grab:=0.0
 var per_page:=6
 var page_count:=1
 var office
-var catalogue:Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://modules/letter_office/atelier/sources.json"))
+static var catalogue:Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://modules/letter_office/atelier/sources.json"))
 var cache:Dictionary={}
 var tiles:Array=[]
 var section:=0
@@ -58,19 +56,17 @@ func furniture(file:String)->Texture2D:
 	if im.load_png_from_buffer(FileAccess.get_file_as_bytes("res://modules/letter_office/atelier/art/"+file+".png.bin"))!=OK:return null
 	return Swatch.from_image(im,0)
 
+func eligible(id:String)->bool:
+	return catalogue.has(id) and not catalogue[id].get("legacy",false)
+
 func texture(id:String)->Texture2D:
-	if not catalogue.has(id):return null
+	if not eligible(id):return null
 	if catalogue[id].has("excerpt"):return print_piece(id)
 	if cache.has(id):return cache[id]
 	var file:String=catalogue[id].path
 	var im:=Image.new()
-	if file.trim_suffix(".bin").ends_with(".svg"):
-		var svg:=FileAccess.get_file_as_string(file)
-		if id.begins_with("ph_"):
-			var tone:="#193c45" if id not in ["ph_star-four","ph_music-notes","ph_cherries","ph_shooting-star","ph_butterfly"] else "#ae5146"
-			svg=svg.replace("currentColor",tone).replace("opacity=\"0.2\"","opacity=\"0.7\" fill=\"#a4c8c2\"")
-		if id=="ph_vinyl-record":svg=svg.replace("#a4c8c2","#25434a").replace("#193c45","#142f35").replace("opacity=\"0.7\"","opacity=\"1\"")
-		if im.load_svg_from_string(svg,2.0)==OK:cache[id]=Swatch.from_image(im,512)
+	if catalogue[id].has("offset"):
+		if im.load_webp_from_buffer(Post.bytes(catalogue[id]))==OK:cache[id]=Swatch.from_image(im,0)
 	elif file.ends_with(".webp"):cache[id]=Swatch.get_texture(file,480)
 	elif FileAccess.file_exists(file):
 		if im.load_jpg_from_buffer(FileAccess.get_file_as_bytes(file))==OK:
@@ -126,25 +122,19 @@ func _ready()->void:
 func is_scrapbook()->bool:
 	return not query.visible and section==0
 
+func picture_spreads()->int:
+	return floori(SETS[3].size()/float(PRINTS_PER_SPREAD))
+
 func slots()->Array:
-	# Slot coordinates belong to the binding. Selection uses the same transform as the print.
-	if not query.visible:
-		match section:
-			0:
-				return [[34,69,168,212,-3],[124,218,100,100,11],[32,292,143,109,-6],[277,78,162,218,4],[250,60,57,57,-14],[285,266,162,138,-9]]
-			1:
-				if spread%2==0:return [[23,67,193,292,-2],[263,63,175,124,4],[273,159,173,251,-4]]
-				return [[30,66,180,214,3],[76,222,135,189,-6],[261,86,192,286,1]]
-			2:
-				if spread in [0,2]:return [[46,57,150,224,0],[26,259,185,142,-3],[264,67,184,155,3],[277,216,160,185,-3]]
-				if spread%2==1:return [[25,61,186,182,0],[26,255,185,149,0],[263,60,187,145,0],[263,215,187,189,0]]
-				return [[27,64,177,213,-3],[42,248,168,144,4],[278,67,167,138,-2],[272,203,165,199,4]]
-			3:
-				if spread==0:return [[24,94,189,124,-7],[32,221,179,51,-3],[54,269,121,123,10],[268,72,172,138,5],[265,204,178,129,-6],[268,333,177,67,0]]
-				if spread==1:return [[41,76,150,110,-9],[49,189,123,98,8],[60,290,136,108,-9],[269,70,166,136,10],[314,198,106,89,-15],[285,292,139,110,-12]]
-				if spread<4:return [[25,61,183,200,0],[25,267,88,138,0],[119,267,89,138,0],[268,61,179,125,0],[268,192,179,112,0],[268,310,179,95,0]]
+	if not query.visible and section<4 and (section!=3 or spread<picture_spreads()):
+		# The same crop and transform drive both drawing and hit testing.
+		if spread%3==1:
+			return [[30,66,180,133,-1],[32,212,83,184,2],[125,210,85,188,-2],[268,67,85,164,-2],[365,66,80,165,2],[267,244,180,156,-1]]
+		if spread%3==2:
+			return [[28,67,181,100,-2],[29,177,181,121,1],[29,307,180,94,-1],[270,68,173,199,2],[264,274,94,124,-3],[366,274,84,126,3]]
+		return [[33,71,172,204,-2],[27,273,97,125,-4],[127,281,84,119,4],[274,69,166,197,2],[262,275,90,124,3],[360,268,90,132,-3]]
 	var out:=[]
-	if section==3 and spread>=4 and not query.visible:
+	if section==3 and spread>=picture_spreads() and not query.visible:
 		for j in 8:out.append([31+237*floori(j/4.0),58+(j%4)*90,175,79,[-1,1,0,-1][j%4]])
 		return out
 	for i in 6:out.append([30+238*floori(i/3.0),62+(i%3)*118,175,102,[-2,2,-1,1,-2,2][i]])
@@ -163,14 +153,14 @@ func layout()->void:
 	elif section<4:index=SETS[section]
 	else:
 		for id in office.state.get("stars" if section==4 else "recent",[]):
-			if catalogue.has(id) and not catalogue[id].get("legacy",false):index.append(id)
-	per_page=6 if query.visible else WIDTHS[section]
+			if eligible(id):index.append(id)
+	per_page=PRINTS_PER_SPREAD
 	page_count=maxi(1,ceili(float(index.size())/per_page))
-	if section==3 and not query.visible:page_count=4+ceili(float(extracts.size())/8)
+	if section==3 and not query.visible:page_count=picture_spreads()+ceili(float(extracts.size())/8)
 	spread=posmod(spread,page_count)
 	var start:=spread*per_page
-	if section==3 and spread>=4 and not query.visible:
-		start=24+(spread-4)*8
+	if section==3 and spread>=picture_spreads() and not query.visible:
+		start=SETS[3].size()+(spread-picture_spreads())*8
 		per_page=8
 	if not closed:
 		var boxes:=slots()
@@ -180,7 +170,7 @@ func layout()->void:
 			if not tex:continue
 			var b:Array=boxes[i]
 			var r:=Rect2(b[0],b[1],b[2],b[3])
-			var trim:bool=section==3 and spread in [2,3] and not query.visible
+			var trim:bool=not query.visible and section<4 and not catalogue[id].has("mask") and not catalogue[id].has("excerpt")
 			var dims:=r.size if trim else tex.get_size()*minf(r.size.x/tex.get_width(),r.size.y/tex.get_height())
 			var bounds:=Rect2(-dims*.5,dims)
 			var crop:=tex.get_size()
@@ -192,11 +182,11 @@ func word(caption:String,r:Rect2,tint:Color,point:=18)->void:
 	draw_string(office.FONT,Vector2(r.position.x,r.get_center().y+point*.34),caption,HORIZONTAL_ALIGNMENT_CENTER,r.size.x,point,tint)
 
 func covers()->void:
-	draw_set_transform(Vector2(248,262),-.055)
-	var cover:=Rect2(-150,-236,300,547)
-	Ink.shadow(self,Rect2(-137,-231,276,431),2.3)
+	draw_set_transform(Vector2(248,253),0)
+	var cover:=Rect2(-143,-241,286,516)
+	Ink.shadow(self,Rect2(-137,-235,276,430),2.3)
 	# The translucent cloth sits on a pale board. Do not let the desk shadow bleed through.
-	draw_rect(Rect2(-140,-225,280,447),Color("e0faf2"))
+	draw_rect(Rect2(-134,-234,268,413),Color("e0faf2"))
 	draw_texture_rect_region(jacket,cover,Rect2(125,94,774,1404))
 	draw_set_transform_matrix(Transform2D.IDENTITY)
 
@@ -205,7 +195,7 @@ func _draw()->void:
 		covers()
 		return
 	var labels:=[office.t("音乐","Mix"),office.t("杂志","Zine"),office.t("图版","Art"),office.t("纸片","Bits"),office.t("收藏","Stars"),office.t("最近","Last")]
-	Ink.shadow(self,Rect2(4,2,470,463),2)
+	Ink.shadow(self,Rect2(8,7,460,451),2)
 	for i in 6:
 		var y:=52+i*66
 		var w:=68 if section==i and not query.visible else 58
@@ -217,11 +207,11 @@ func _draw()->void:
 		word(labels[i],Rect2(473,y,w,48),INK,16)
 	draw_texture_rect_region(binding,Rect2(0,0,477,543),Rect2(9,25,1245,1202))
 	if not query.visible:
-		word(labels[section]+"   /   %02d"%(spread+1),Rect2(17,12,176,38),INK,18)
+		word(labels[section]+"   %02d – %02d  /  %d"%[spread*2+1,spread*2+2,page_count*2],Rect2(14,12,207,38),INK,16)
 		word(office.t("索引","Find"),Rect2(264,12,92,38),INK)
 	word("×",Rect2(410,11,44,39),INK,25)
 	if is_scrapbook():
-		draw_rect(Rect2(24,59,184,296),Color(["bfd5cb","d2ddeb","d9cbba","c3bed4"][spread]))
+		draw_rect(Rect2(24,59,184,296),Color(["bfd5cb","d2ddeb","d9cbba","c3bed4"][spread%4]))
 		for y in range(74,408,22):
 			draw_line(Vector2(267,y),Vector2(448,y),Color("9fb7b766"),1)
 	if not query.visible and section==2 and spread in [0,2]:
@@ -233,7 +223,7 @@ func _draw()->void:
 		var id:String=tile.id
 		draw_set_transform_matrix(tile.pose)
 		var r:Rect2=tile.area
-		var die_cut:bool=id.begins_with("ph_") or catalogue[id].has("mask")
+		var die_cut:bool=catalogue[id].has("mask")
 		if not die_cut:
 			if query.visible or section!=3 or spread not in [2,3]:
 				Ink.shadow(self,r.grow(3),1.1)
@@ -275,7 +265,7 @@ func hit(at:Vector2)->String:
 		var tile:Dictionary=tiles[i]
 		var spot:Vector2=tile.pose.affine_inverse()*at
 		if not tile.area.has_point(spot):continue
-		if catalogue[tile.id].has("mask") or tile.id.begins_with("ph_"):
+		if catalogue[tile.id].has("mask"):
 			if not tile.has("pixels"):tile.pixels=texture(tile.id).get_image()
 			var uv:Vector2=(spot-tile.area.position)/tile.area.size
 			if tile.pixels.get_pixelv(Vector2i(uv*Vector2(tile.pixels.get_size()))).a<.06:continue
