@@ -18,13 +18,34 @@ const PANEL := Vector2(750, 494)
 const STREET_CROP := Rect2i(7448, 0, 1112, 640)
 const WINDOW := Rect2(490, 244, 306, 202)
 
+signal paper_handled(kind: String)
 var _done: Callable
 
-static func prepare() -> void:
+static func prepare(stock: Dictionary = {}) -> void:
     # Only upload the part of the panorama that contains the food truck.
-    Bitmap.prepare_image(TRUCK, true, STREET_CROP)
+    if not stock.has(TRUCK): Bitmap.prepare_image(TRUCK, true, STREET_CROP)
     for path in PANEL_ART:
-        if not Bitmap.textures.has(path): Bitmap.prepare_image(path)
+        if not stock.has(path) and not Bitmap.textures.has(path): Bitmap.prepare_image(path)
+
+# Let the renderer take one ready layer while the player handles the flyer.
+# Never wait for a worker here. A fast reader can finish via present().
+static func warm_next(stock: Dictionary) -> void:
+    if not stock.has("Siri"):
+        stock["Siri"] = CardInk.raccoon()
+        return
+    for path in PANEL_ART + [TRUCK]:
+        if stock.has(path): continue
+        var region := STREET_CROP if path == TRUCK else Rect2i()
+        if Bitmap.preparing(path,region): continue
+        if path != TRUCK and Bitmap.textures.has(path):
+            stock[path] = Bitmap.textures[path]
+            continue
+        var pixels := Bitmap.take_image(path,true,region)
+        if pixels != null and not pixels.is_empty():
+            stock[path] = ImageTexture.create_from_image(pixels)
+        return
+    if stock.has(TRUCK) and PANEL_ART.all(func(path):return stock.has(path)):
+        stock["pending"] = false
 
 static func _cut(source: Texture2D, region: Rect2) -> AtlasTexture:
     var cut := AtlasTexture.new()
@@ -191,11 +212,14 @@ static func _serving_window(page: Control, street: Texture2D, art: Dictionary, c
     empty.pivot_offset = empty.size * .5
     empty.rotation = -1.45
 
-func present(host: Control, done: Callable) -> void:
+func present(host: Control, done: Callable, ready_art: Dictionary = {}) -> void:
     name = "SaturdayComic"
     _done = done
     var art := {}
     for path in PANEL_ART + [TRUCK]:
+        if ready_art.has(path):
+            art[path] = ready_art[path]
+            continue
         if Bitmap.textures.has(path) and path != TRUCK:
             art[path] = Bitmap.textures[path]
             continue
@@ -221,9 +245,14 @@ func present(host: Control, done: Callable) -> void:
     close.name = "CloseSaturdayComic"
     close.accessibility_name = sheet.accessibility_name
     sheet.grab_focus()
+    # Only the ink arrives. The sheet is immediately clickable at its final bounds.
+    ink.position.y = 14.0
+    ink.create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT).tween_property(ink, "position:y", 0.0, .15)
+    paper_handled.emit("letter_fold")
 
 func request_close() -> void:
     if not _done.is_valid(): return
     var leave := _done
     _done = Callable()
+    paper_handled.emit("letter_return")
     leave.call()
