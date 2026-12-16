@@ -399,10 +399,10 @@ func _input(event:InputEvent)->void:
 		var cancel:=event.is_action_pressed("ui_cancel")
 		var click:bool=event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.pressed and not event.canceled
 		if stage.get_meta("retry_landing",false):
-			get_viewport().set_input_as_handled()
-			if busy:return
-			if cancel:_change_scene(_title)
-			elif click or event.is_action_pressed("ui_accept"):_finish_flight()
+			if busy:get_viewport().set_input_as_handled()
+			elif cancel:
+				get_viewport().set_input_as_handled()
+				_change_scene(_title)
 			return
 		if busy:
 			var film:=stage.get_node_or_null("EndingReel")
@@ -581,6 +581,15 @@ func _sprite(parent:Node, key:String, rect:Rect2, preserve_aspect:bool=false) ->
 	return art
 
 const COVER_BACKGROUND:="res://assets/authoring/opening_cover_20261204/cover_background_2x.png"
+# These five small transparent cutouts are shared by the first menu, the
+# return from credits and the bookshop. The full backdrop stays streamed.
+const COVER_PIECES:={
+	"logo":preload("res://assets/authoring/opening_cover_20261204/elements/logo.png"),
+	"start":preload("res://assets/authoring/opening_cover_20261204/elements/start.png"),
+	"chapter":preload("res://assets/authoring/opening_cover_20261204/elements/chapter.png"),
+	"setting":preload("res://assets/authoring/opening_cover_20261204/elements/setting.png"),
+	"exit":preload("res://assets/authoring/opening_cover_20261204/elements/exit.png")
+}
 
 func _place_cover_art() -> void:
 	var cover:=TextureRect.new()
@@ -629,22 +638,45 @@ func _finish_flight()->void:
 		var landed:bool=await campaign.journey.write_last_letter(get_tree(),"land")
 		if not is_inside_tree() or not is_instance_valid(finished_stage) or stage!=finished_stage:return
 		if not landed:
-			stage.set_meta("retry_landing",true)
 			busy=false
-			_show_save_problem(_tr("信已寄出，通关进度没存上。点击或按回车重试，Esc 返回标题。","Letter sent. Couldn’t save completion. Click or press Enter to retry, Esc for the title."),campaign.journey.last_error)
+			_offer_landing_retry()
 			if _window_close_deferred:_close_window_after_save.call_deferred()
 			return
-	if stage.has_meta("retry_landing"):
+	var retry:=stage.has_meta("retry_landing")
+	if retry:
 		stage.remove_meta("retry_landing")
-		_clear_save_problem()
 	busy = false
 	if _window_close_deferred:
 		_close_window_after_save.call_deferred()
+		return
+	if retry:
+		_change_scene(_title)
 		return
 	# A short breathing space for the last chord. Return even without a keypress.
 	await get_tree().create_timer(.72).timeout
 	if not busy and is_instance_valid(finished_stage) and stage==finished_stage and view=="ending_still":
 		_change_scene(_title)
+
+func _offer_landing_retry()->void:
+	set_meta("last_save_diagnostic",campaign.journey.last_error)
+	stage.set_meta("retry_landing",true)
+	var paper:=UI.paper_leaf(stage,Rect2(445,314,710,272))
+	paper.name="SaveFailureNotice"
+	paper.z_index=300
+	var message:=UI.label(paper,_tr("信已寄出。通关进度还没存上。","Your letter was sent. The game couldn’t save your progress."),Rect2(65,52,580,82),25)
+	message.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	message.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	var retry:=UI.paper_action(paper,_tr("重新保存","Retry save"),Rect2(95,151,240,67),func():
+		if busy:return
+		paper.hide()
+		paper.queue_free()
+		_finish_flight(),true)
+	retry.name="RetryLanding"
+	var home:=UI.paper_action(paper,_tr("回主菜单","Main menu"),Rect2(370,151,242,67),func():
+		if not busy:_change_scene(_title))
+	retry.focus_neighbor_right=retry.get_path_to(home)
+	home.focus_neighbor_left=home.get_path_to(retry)
+	retry.grab_focus()
 
 func _ending_still() -> void:
 	_new_stage("ending_still")
@@ -663,7 +695,7 @@ func _title() -> void:
 	# The supplied transparent lettering is cropped into separate, full-resolution
 	# layers so the painted background stays still while each paper tag can respond.
 	var logo:=TextureRect.new();logo.name="AuthoredTitle"
-	logo.texture=load("res://assets/authoring/opening_cover_20261204/elements/logo.png") as Texture2D
+	logo.texture=COVER_PIECES.logo
 	logo.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;logo.stretch_mode=TextureRect.STRETCH_SCALE
 	logo.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	var logical_scale:=Vector2(1600.0/7262.0,900.0/4085.0)
@@ -700,7 +732,7 @@ func _title() -> void:
 func _cover_button(element:String,id:String,area:Rect2,label:String,action:Callable,unavailable:bool=false)->Button:
 	var button:=CoverPaperButton.new();button.name=id;button.disabled=unavailable
 	UI.place(button,stage,area)
-	var texture:=load("res://assets/authoring/opening_cover_20261204/elements/%s.png"%element) as Texture2D
+	var texture:Texture2D=COVER_PIECES[element]
 	button.configure(texture,Rect2(Vector2.ZERO,texture.get_size()),label)
 	button.paper_hovered.connect(func():sound.play("title_hover"))
 	button.pressed.connect(func():_activate_title_action(button,action))
@@ -3317,7 +3349,13 @@ func _change_scene(build:Callable, overnight:=false, arrival_family:="", interio
 		busy=false
 		return
 	_close()
-	build.call()
+	if overnight:
+		# The next day's envelopes are baked one by one under the same fade.
+		# Do not reenable the desk while it is only partially populated.
+		await build.call()
+		if not is_inside_tree():return
+	else:
+		build.call()
 	fade.move_to_front()
 	if save_arrival:
 		# Let the new street draw before the verified disk write. The passage

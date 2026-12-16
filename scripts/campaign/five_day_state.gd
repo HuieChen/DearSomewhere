@@ -1078,7 +1078,14 @@ func save()->bool:
     if not active():return true
     last_error=""
     var directory:=ProjectSettings.globalize_path(path.get_base_dir())
-    if DirAccess.make_dir_recursive_absolute(directory)!=OK:last_error="无法创建旅程记录目录。";return false
+    if not DirAccess.dir_exists_absolute(directory):
+        var parent:=directory
+        while not DirAccess.dir_exists_absolute(parent):
+            if FileAccess.file_exists(parent) or parent==parent.get_base_dir():
+                last_error="无法创建旅程记录目录。"
+                return false
+            parent=parent.get_base_dir()
+        if DirAccess.make_dir_recursive_absolute(directory)!=OK:last_error="无法创建旅程记录目录。";return false
     var temporary:=path+".tmp"
     var file:=FileAccess.open(temporary,FileAccess.WRITE)
     if file==null:last_error="暂时无法写入旅程记录。";return false

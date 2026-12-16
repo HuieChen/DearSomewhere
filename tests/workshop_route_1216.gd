@@ -207,8 +207,12 @@ func run()->void:
         verify(j.state.get("flight_pending",false) and FileAccess.get_sha256(j.path)==sent,"sent letter unchanged")
         await shot("landing-retry")
         verify(DirAccess.remove_absolute(temp_path)==OK,"allow saving again")
-    await key(KEY_ENTER)
-    if retry:await wait_ready()
+    if retry and en:await click("RetryLanding")
+    else:await key(KEY_ENTER)
+    if retry:
+        var deadline:=Time.get_ticks_msec()+8000
+        while (host.view!="title" or host.busy) and Time.get_ticks_msec()<deadline:await process_frame
+        verify(not host.busy and host.view=="title" and node("NewShift")!=null,"retry opens a playable title within eight real seconds")
     await settle(1)
     await settle(1.2)
     verify(host.view=="title" and j.state.finished and not j.state.get("flight_pending",false),"returned to title")

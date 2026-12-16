@@ -4,6 +4,7 @@ const Grip=preload("res://modules/letter_office/studio/piece_handles.gd")
 const Feedback=preload("res://scripts/ui/button_press_feedback.gd")
 class Plate extends "res://scripts/rebuild/field_observation.gd":
 	func _ready()->void:
+		focus_mode=Control.FOCUS_ALL
 		_spec={"kind":"plate"}
 	func _record()->void:_recorded=true
 	func _draw()->void:pass

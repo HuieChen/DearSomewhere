@@ -3062,9 +3062,9 @@ func _sleep()->void:
             return
         host.core.state.minute=540
         host.core.state.location="post_office"
-        host._post_office_room(0)
-        # Leave the counter and Mossner visible. His bubble starts the new day’s briefing.
-        persist(),true)
+        # sleep() already saved the new day and the office location. Keep
+        # the previous night as the rollback point until the next action.
+        await host._post_office_room(0,true),true)
 
 func offer_tarot_return()->bool:
     if not (host.view=="tarot_shop" and active() and journey.state.events.tarot_damage.done and not journey.state.events.music_home.done and host.stage.has_node("TarotDeck")):return false
