@@ -15,7 +15,16 @@ func run()->void:
     var ids:Array=j.mail_details.keys()
     var linked:=["offer","theo","music_home","radio","cover_letter"]
     verify(ids.size()==linked.size() and ids.all(func(id):return id in linked),"only witnessed links survive")
-    for token in ["theo:3","rae:2","performance:0"]:
+    # The restored photograph conversation follows the handoff. The anecdote
+    # belongs only to the optional reply, never to the instructions or notes.
+    var photo:Dictionary=j.event("theo").steps[3]
+    var main_lines:Array=photo.turns.filter(func(turn:Dictionary):return turn.get("round_line",false))
+    var follow_up:Array=photo.turns.filter(func(turn:Dictionary):return turn.get("asked_line",false))
+    verify(photo.get("optional_question",[])==["照片里笑什么？","What was so funny?"],"only the photo question is offered to Theo")
+    verify(not main_lines.is_empty() and "照片" in main_lines.back().zh and "photo" in main_lines.back().en,"Theo introduces the photo before the question")
+    verify(follow_up.size()==2 and follow_up[0].speaker=="Anne" and follow_up[1].get("source_id")=="c10_0153","the optional reply keeps Theo's original anecdote")
+    verify(main_lines.size()+follow_up.size()==photo.turns.size() and follow_up.all(func(turn:Dictionary):return not turn.get("round_line",false) and not turn.has("field_note")),"asking is independent of delivery and evidence")
+    for token in ["rae:2","performance:0"]:
         var handoff:Dictionary=j.event(token.get_slice(":",0)).steps[int(token.get_slice(":",1))]
         verify(not handoff.has("optional_question"),"no extra prompts at "+token)
     for id:String in ids:
