@@ -92,7 +92,7 @@ func check_depth() -> void:
 		await create_timer(.86).timeout
 	var from:Vector2=upper.art.position
 	var target:Vector2=lower.art.position
-	print("DEPTH ",target," ",from," side ",lower.body.position," ",upper.body.position)
+	print("DEPTH ",target," ",from," side ",lower.body.position," ",upper.body.position," velocity ",upper.body.linear_velocity," ",upper.pending)
 	verify(lower.body.get_colliding_bodies().has(upper.body),"side view has a stack")
 	verify(Geometry2D.intersect_polygons(lower.surface,upper.surface).is_empty(),"visible pieces separated")
 	verify(target.distance_to(Vector2(1014,441))<37,"right piece came back from rim")
@@ -116,6 +116,8 @@ func check_depth() -> void:
 		side=current
 		rise=maxf(rise,height)
 		drift=maxf(drift,from.distance_to(upper.art.position))
+		if i in [0,1,4,11,22,43,65]:
+			print("NEIGHBOR ",i," drift ",upper.art.position-from," position ",upper.body.position," glide ",upper.pending," work ",upper.body.get_meta("thermal").stir_work-work," launch ",lower.body.lane_height())
 		if i in [0,5,11,18,26,42,65]:
 			verify(root.get_texture().get_image().save_png(out.path_join("rim-%02d.png"%i))==OK,"capture lift")
 	print("LIFT height ",rise," drift ",drift," swaps ",changes)

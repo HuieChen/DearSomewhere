@@ -851,6 +851,11 @@ func _sweep(a: Vector2,b: Vector2) -> void:
 	var step := b-a
 	var length := step.length()
 	if length<.5: return
+	# The lip is supporting the piece in the air. It cannot scrape a
+	# second piece on the bottom until it comes down or a new press begins.
+	if _last_support.is_finite() and _lift_time>.14:
+		_contact_face.clear()
+		return
 	var w = game.world
 	var direction := step/length
 	var shaft := Vector2.RIGHT.rotated(_turner_angle(a))
@@ -875,6 +880,8 @@ func _sweep(a: Vector2,b: Vector2) -> void:
 	# The lip can reach and leave a slice within a single device packet.
 	# Keep the crossing even if the final sample is past the lifted bite.
 	var lifted := {}
+	var contact_at_lift := {}
+	var caught: Array[int] = []
 	# Each pair of neighbours shares the same six projected points. Keep
 	# every sample and reject only provably disjoint bounds before clipping.
 	var face := _contact_face
@@ -887,6 +894,7 @@ func _sweep(a: Vector2,b: Vector2) -> void:
 		var blade := Geometry2D.convex_hull(face+next)
 		face = next
 		var bounds := _bounds(blade)
+		caught.clear()
 		for record in candidates:
 			var id: int = record.body.get_instance_id()
 			if not bounds.intersects(record.bounds,true) or Geometry2D.intersect_polygons(record.surface,blade).is_empty():
@@ -896,6 +904,13 @@ func _sweep(a: Vector2,b: Vector2) -> void:
 			if _lift_time<.14 and not lifted.has(id) and not record.body.has_meta("liquid_state") and w.pan.water_ml<80.0:
 				if _load_bite(id,edge,increment,record.art.position):
 					lifted[id] = edge
+					caught.append(id)
+		# A single mouse packet can extend well beyond the point of
+		# takeoff. Keep contacts through that sample, including simultaneous
+		# touches, but don't push along the airborne tail of the stroke.
+		if not caught.is_empty():
+			var grounded := travel.duplicate()
+			for id in caught: contact_at_lift[id] = grounded
 	_contact_face = face
 	# One turn of the wrist carries one bite. The shoulder can nudge
 	# neighbouring slices, but only the one closest to the lip rides it.
@@ -910,6 +925,8 @@ func _sweep(a: Vector2,b: Vector2) -> void:
 		if gap<nearest:
 			rider = id
 			nearest = gap
+	if rider:
+		travel = contact_at_lift[rider]
 	for id in travel:
 		var record: Dictionary = pieces[id]
 		var body: RigidBody2D = record.body
