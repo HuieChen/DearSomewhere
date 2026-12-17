@@ -165,6 +165,23 @@ func check_temperature_and_seasoning(model, english: bool) -> void:
 	model.garnishes.clear()
 	model.dish.append({"id": "cheese", "heat": 0.0, "mass_kg": 0.6})
 	verify(model._evaluate(model.plate(), guest).score == light.score - 8, "a garnish amount of cucumber does not dominate a rich plate")
+	# Day two, two cuts from one block and one measured squeeze near the edge.
+	model.dish = [{"id":"tofu", "heat":8.0, "mass_kg":0.115}, {"id":"tofu", "heat":8.0, "mass_kg":0.115}]
+	var plain: Dictionary = model._evaluate(model.plate(), guest)
+	model.dish.append({"id":"ketchup", "amount_ml":4.0, "heat":0.0})
+	var dab: Dictionary = model._evaluate(model.plate(), guest)
+	verify(plain.feedback == ("The tofu's seasoned just right." if english else "这豆腐咸淡正好。") and dab.feedback == plain.feedback, "mild tofu with one dab satisfies a light order")
+	model.dish[2].amount_ml = 18.0
+	var heavy: Dictionary = model._evaluate(model.plate(), guest)
+	verify(heavy.score == dab.score - 8 and heavy.feedback != dab.feedback, "a heavy pour still matters on tofu")
+	model.dish = [{"id":"tofu", "mass_kg":0.23, "heat":18.0}]
+	verify(model._evaluate(model.plate(), guest).reason == "burnt", "a scorched block loses its light seasoning compliment")
+	model.dish = [{"id":"fish", "heat":0.0, "mass_kg":0.2}]
+	verify(model._evaluate(model.plate(), guest).reason == "raw", "light orders never forgive raw fish")
+	model.dish = [{"id":"bread", "heat":8.0, "mass_kg":0.2}]
+	var bread: Dictionary = model._evaluate(model.plate(), guest)
+	model.dish.append({"id":"tofu", "heat":8.0, "mass_kg":0.02})
+	verify(model._evaluate(model.plate(), guest).feedback == bread.feedback and bread.feedback != plain.feedback, "a token piece of tofu does not turn bread into a light main")
 	guest.brief_kind = "sweet"
 	model.dish = [{"id": "carrot", "heat": 0.0, "mass_kg": 0.2}]
 	var naturally_sweet: Dictionary = model._evaluate(model.plate(), guest)

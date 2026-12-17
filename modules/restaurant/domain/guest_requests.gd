@@ -282,7 +282,9 @@ static func review(snapshot: Dictionary, guest: Dictionary, catalog: Dictionary,
 		var mass := maxf(0.0, float(item.get("mass_kg", 0.15)))
 		var tags: Array = definition.get("tags", [])
 		food_mass += mass
-		if "fresh" in tags:
+		# A lightly dressed mild protein can carry a light order on its own.
+		# Keep sweet, rich and starchy sides out of this allowance.
+		if "fresh" in tags or ("mild" in tags and ("protein" in tags or "plant_protein" in tags) and "rich" not in tags):
 			fresh_mass += mass
 		if "sweet" in tags:
 			sweet_mass += mass
@@ -354,6 +356,8 @@ static func review(snapshot: Dictionary, guest: Dictionary, catalog: Dictionary,
 				words = ["我就爱吃这种带点酸的番茄。", "I love tomatoes with a bit of tang."]
 			elif ids.has("cucumber"):
 				words = ["还是黄瓜吃着清爽。", "That cucumber's so refreshing."]
+			elif ids.has("tofu"):
+				words = ["这豆腐咸淡正好。", "The tofu's seasoned just right."]
 			else:
 				words = ["嗯，挺清爽的。", "Nice and light."]
 		else:
