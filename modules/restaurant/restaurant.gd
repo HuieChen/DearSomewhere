@@ -213,7 +213,7 @@ func _ready() -> void :
 		board_closeup.game = self
 		layer.add_child(board_closeup)
 		layer.move_child(board_closeup,modal.get_index())
-		# Keep the same non-interactive paper visible over both cooking cameras.
+		# Keep the same shift paper visible over both cooking cameras.
 		# The pause, photo and guest panels must still cover it.
 		var note: Control = hud.get_node("ShiftNote")
 		note.reparent(layer,false)
@@ -923,7 +923,7 @@ func _show_pause() -> void :
 		_button(modal_body, "准备好了，开始营业", _start_shift)
 	if not is_instance_valid(service): _button(modal_body, "操作说明", _show_help)
 	var sound := _button(modal_body, "声音：关" if world.audio.muted else "声音：开", func(): world.audio.muted = not world.audio.muted; _show_pause())
-	sound.tooltip_text = "厨房里的声音"
+	sound.accessibility_description = _word("厨房里的声音")
 	_button(modal_body, "提前收班" if session.phase == "service" else "收起围裙", _settle if session.phase == "service" else _request_exit).name = "EndShift"
 
 func _show_notes() -> void:
@@ -2383,7 +2383,7 @@ func _show_settlement_save_problem(message: String) -> void:
 	_settle()
 
 func _settle(show_result: bool = true) -> void :
-	if is_instance_valid(service): service.phase = "settled"
+	if is_instance_valid(service): service.finish_shift()
 	var result: Dictionary = session.end_shift().duplicate(true)
 	result["session_id"] = session_id
 	result["player_id"] = str(context.get("player_id", "local_demo"))
@@ -2396,16 +2396,29 @@ func _settle(show_result: bool = true) -> void :
 	_paper_modal()
 	modal_panel.position.y = 188
 	var income:=_reading_section(modal_body,"Today's guests" if context.get("locale", "zh") == "en" else "今天来吃饭的人")
-	_reading_line(income,"成功招待 %d 位客人。"%result.get("served",0),19)
-	if int(result.get("missed",0))>0:
-		_reading_line(income,"离开 %d 位客人。"%result.get("missed",0),19)
+	var served:int = result.get("served",0)
+	var missed:int = result.get("missed",0)
+	var en:bool = context.get("locale","zh")=="en"
+	var tally := ("Served 1 guest." if served==1 else "Served %d guests."%served) if en else "成功招待 %d 位客人。"%served
+	_reading_line(income,tally,23)
+	if missed>0:
+		var left := ("1 guest left." if missed==1 else "%d guests left."%missed) if en else "离开 %d 位客人。"%missed
+		_reading_line(income,left,23)
 	if not _settlement_save_problem.is_empty():
 		var notice := _text(_settlement_save_problem, 20, Color("82482f"))
 		notice.name = "SettlementSaveNotice"
+	var unsaved := has_meta(TruckRecipeBook.PENDING) and not TruckRecipeBook.retry(self)
+	if unsaved:
+		var problem := _text("Cookbook not saved. Retry or check the cookbook." if en else "菜谱还没存好，可以重试或翻开手记查看。",22,Color("82482f"))
+		problem.name = "RecipeSaveNotice"
+		var abandon := _button(modal_body,"Leave without saving this recipe" if en else "放弃未存的菜谱并离开",_request_exit.bind(true))
+		abandon.name = "LeaveWithoutRecipe"
+		abandon.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var actions := _row(modal_body)
 	actions.alignment=BoxContainer.ALIGNMENT_CENTER
-	var leave := _button(actions,"收起围裙",_request_exit,292)
-	leave.tooltip_text = "Leave the kitchen." if context.get("locale", "zh") == "en" else "收起围裙，离开厨房。"
+	var retry_label := "Retry and leave" if en else "重试并离开"
+	var leave := _button(actions,retry_label if unsaved else "收起围裙",_request_exit,292)
+	leave.accessibility_description = "Leave the kitchen." if en else "收起围裙，离开厨房。"
 	var journal:=_button(actions,"翻开厨房手记",_show_cookbook,292)
 	for button:Button in [leave,journal]:
 		button.alignment=HORIZONTAL_ALIGNMENT_CENTER
@@ -2419,8 +2432,13 @@ func _ledger_row(parent:Control,caption:String,value:String)->void:
 	var total:=_label(row,value,Vector2.ZERO,26,ACCENT)
 	total.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 
-func _request_exit() -> void :
+func _request_exit(skip_recipe := false) -> void :
 	if _exit_emitted: return
+	if not skip_recipe and has_meta(TruckRecipeBook.PENDING):
+		if _modal_kind!="result" or not modal_body.has_node("RecipeSaveNotice"):
+			_settle()
+			return
+		if not TruckRecipeBook.retry(self): return
 	if not _persist_achievements():
 		_show_settlement_save_problem(_word("成就还没存上。再点一次「收起围裙」重试。"))
 		return
@@ -2566,6 +2584,9 @@ func _pour_broth_action() -> void:
 		_plating_canvas.status.emit("先选汤碗，并确认锅里有汤；汤碗最多盛 750 ml。")
 
 func _return_broth_action() -> void:
+	# Reset the old volume before changed.refresh restores any serving warning.
+	if session.presentation.get("broth_ml",0.0)>0.001:
+		_plating_canvas.status.emit("Broth returned to the pan." if context.get("locale","zh")=="en" else "汤已倒回锅里。")
 	if _return_broth_to_pan() <= 0.0:
 		_plating_canvas.status.emit("锅里空间不够，先倒出一些汤。" if float(session.presentation.get("broth_ml", 0.0)) > 0.001 else "汤碗里还没有汤。")
 
@@ -2692,8 +2713,11 @@ func _show_plating(review_before_serving := false) -> void :
 			var available := false
 			for i in sauces.item_count:
 				if not sauces.is_item_disabled(i): available = true
-			sauce_action.disabled = not available
+			sauce_action.disabled = true
 			sauces.disabled = not available
+			# The dispenser reports the debit before the canvas records the
+			# last drop. Finish that stroke before putting the bottle down.
+			_rest_empty_bottle.call_deferred(_plating_canvas,sauces,index,available)
 	)
 	if first_available_sauce >= 0:
 		sauces.select(first_available_sauce)
@@ -2703,7 +2727,12 @@ func _show_plating(review_before_serving := false) -> void :
 	sauce_action.tooltip_text = _word("轻点落一滴，拖动淋线。盐和胡椒可以撒开。")
 	rack.tooltip_text = _word("去架上取调料。摆好的菜会留在盘里。")
 	sauces.tooltip_text = _word("轻点落一滴，拖动淋线。盐和胡椒可以撒开。")
-	sauces.item_selected.connect( func(index: int): _plating_canvas.stop_gesture();_plating_canvas.sauce_id = str(sauces.get_item_metadata(index));_plating_canvas.mode = "sauce")
+	sauces.item_selected.connect(func(index:int):
+		_plating_canvas.stop_gesture()
+		_plating_canvas.sauce_id = str(sauces.get_item_metadata(index))
+		sauce_action.disabled = false
+		_plating_canvas.mode = "sauce"
+	)
 	tools.add_child(sauces)
 	# A bottle on the counter enables the sauce station. Leave rotation
 	# available for dry dishes, and preserve wiping after the last drop.
@@ -2802,6 +2831,17 @@ func _show_plating(review_before_serving := false) -> void :
 		_offer_return_to_stove(_serving_warning(session.plate()), status_label, return_to_stove, serve_anyway)
 	else:
 		refresh.call()
+
+func _rest_empty_bottle(canvas:Control, choices:OptionButton, index:int, available:bool) -> void:
+	if not is_instance_valid(canvas) or canvas!=_plating_canvas or not is_instance_valid(choices) or choices.selected!=index: return
+	canvas.stop_gesture()
+	canvas.mode = "move"
+	choices.select(-1)
+	choices.text = "Choose a bottle" if context.get("locale","zh")=="en" else "选调料"
+	if not available:
+		canvas.status.emit("Out of seasoning." if context.get("locale","zh")=="en" else "调料用完了。")
+	else:
+		canvas.status.emit("Empty. Choose another bottle." if context.get("locale","zh")=="en" else "这瓶用完了，换一瓶吧。")
 
 func _plating_seasoning_label(id: String, remaining: float) -> String:
 	var entry := _definition(id)

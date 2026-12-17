@@ -25,9 +25,24 @@ func _init(file:=PATH)->void:
 			blocked=true
 			return
 		data.merge(saved,true)
+		restore_preface(data)
 		recovered=candidate!=path
 		blocked=false
 		return
+
+# The old Dickinson file contained exactly the first 4,080 characters
+# of this edition. Its locations still refer to the same text.
+const PREFACE_SHA="53d8f28f8658b8b07b8fe554f9fb61ed7d7e8b5d0f9e48542bc05b64de02a434"
+static func restore_preface(profile:Dictionary)->void:
+	var places:=[profile.anchors.get("097",{})]
+	for table in ["bookmarks","marks"]:
+		for item in profile[table].values():
+			if item is Dictionary and item.get("book" if table=="bookmarks" else "id")=="097":
+				places.append(item.get("anchor",{}))
+	for place in places:
+		if place is Dictionary and place.get("edition")==PREFACE_SHA:
+			var book:=preload("res://scripts/bookshop/editions.gd").edition("097")
+			if book.has("sha256"):place.edition=book.sha256
 
 static func uid()->String:
 	return Crypto.new().generate_random_bytes(16).hex_encode()

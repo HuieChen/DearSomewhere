@@ -58,6 +58,7 @@ var _float_tool := Vector2.ZERO
 var _oil_spots:Array[Vector2] = []
 var _steam := 0.0
 var _brim := 0.0
+var _fill := 0.0
 var _spill := preload("res://modules/restaurant/ui/pan_spill.gd").new()
 # Contact history belongs to a bite, not a mouse packet. A turn can begin
 # on the side of a slice and continue around the corner in the same stroke.
@@ -211,7 +212,13 @@ func enter(resuming := false) -> void:
 	w.reactions.clear_underneath = _clear_underneath
 	# The pause sheet temporarily hides this same pan. A genuine trip to
 	# the board is different: its earlier runoff must not play a second time.
-	if not resuming: _spill.reset(w.pan)
+	if not resuming:
+		# Returning to the stove keeps any standing water, but never
+		# replays the pour that originally crossed the rim.
+		var standing := 0.0
+		if is_instance_valid(game.service):
+			standing = game.service.pours.flood_ml/game.service.pours.FLOOD_ML
+		_spill.reset(w.pan,standing)
 	show()
 	set_process(true)
 	_process(0.0)
@@ -224,6 +231,9 @@ func enter(resuming := false) -> void:
 	_transition.tween_property(self,"scale",Vector2.ONE,.18)
 
 func _follow_head(p:Vector2, entering:=false) -> void:
+	# A press on a bite is provisional. Do not stir it away under the
+	# pointer. Crossing the drag threshold replays the whole first segment.
+	if not entering and _tap_id: return
 	if entering:
 		_last_support = Vector2.INF
 		_support_until = 0.0
@@ -416,8 +426,11 @@ func _process(dt: float) -> void:
 	if w.truck_burner.wet_seconds>0.0 or _flood>0: heat_name.text = "Wet burner" if english else "炉头还没干"
 	_wet = clampf(w.pan.water_ml/300.0,0,1)
 	# Wetting the flat base and reaching the rim are different events.
-	_brim = smoothstep(.58,1.0,w.pan_fill_ratio()) if _wet>0.0 else 0.0
-	if dt>0 and not game.modal.visible: _spill.advance(w.pan,dt)
+	_fill = w.pan_fill_ratio() if _wet>0.0 else 0.0
+	_brim = smoothstep(.58,1.0,_fill)
+	if dt>0 and not game.modal.visible:
+		_spill.advance(w.pan,dt,_flood>=.999 and game.service.pours.tap>0)
+		_spill.spread_to(_flood,dt)
 	_steam = smoothstep(61.0,99.0,w.pan.water_heat)*minf(1.0,_wet*6)
 	var live := {}
 	_oil_spots.clear()
@@ -512,7 +525,10 @@ func _process(dt: float) -> void:
 				# Reserve space on the cooking surface, not at the height
 				# where this piece first enters the shot from the board.
 				var landing := Vector2(at.x,0) if falling else at
-				record.lane = _free_depth(landing,hull)
+				# Follow the relative positions of the cuts on the board.
+				# A narrow fan leaves room for the blade between neighbours.
+				var spread := float(body.get_meta("board_depth",0.0)) if falling else 0.0
+				record.lane = _free_depth(landing+Vector2.DOWN*spread,hull)+spread
 		at += Vector2(record.slide,record.depth+record.lane)
 		if falling:
 			at.y -= clampf((546-w.pan.local_point(body.position).y)*3.0,0,125)
@@ -537,6 +553,13 @@ func _process(dt: float) -> void:
 		# between the blade under them and the raised shaft.
 		face.z_index = 1 if body.get("turning") == true else 0
 		record.surface = Transform2D(0,face.position) * hull
+		# A following slice needs the projected landing place while the
+		# first is still in the air. Keep the visible hit surface separate.
+		if falling:
+			var resting := _inside_rim(Vector2(at.x,record.lane),hull)
+			record.landing = Transform2D(0,CENTER+_float_pan+resting) * hull
+		else:
+			record.erase("landing")
 		record.bounds = _bounds(record.surface)
 		if body.get_meta("egg_cracking",false) and is_instance_valid(game.prep.rim_egg):
 			game.prep.rim_egg.pour(body,face)
@@ -600,7 +623,7 @@ func _free_depth(at: Vector2, hull: PackedVector2Array) -> float:
 		var hits := 0
 		for other in pieces.values():
 			if not other.has("surface") or not is_instance_valid(other.body) or other.body.has_meta("liquid_state"): continue
-			if not Geometry2D.intersect_polygons(shape,other.surface).is_empty():
+			if not Geometry2D.intersect_polygons(shape,other.get("landing",other.surface)).is_empty():
 				hits += 1
 		if hits<fewest:
 			best = lane
@@ -869,7 +892,12 @@ func _tap_support(p:Vector2,part:Dictionary) -> Vector2:
 
 func _turn_one(p:Vector2) -> void:
 	if not _tap_id or _tap_start.distance_to(p)>DRAG_SLOP or _time-_tap_time>.38: return
-	if _solid_under(p)!=_tap_id or _time-float(_last_flip.get(_tap_id,-1.0))<.48: return
+	# The same bite must still be reachable. A few pixels of hand
+	# tremor at the cut edge cannot retarget the neighbouring slice.
+	if _time-float(_last_flip.get(_tap_id,-1.0))<.48: return
+	if _solid_under(p)!=_tap_id:
+		if _solid_under(_tap_start)!=_tap_id: return
+		p = _tap_start
 	var part:Dictionary = pieces[_tap_id]
 	var body:RigidBody2D = part.body
 	var edge := _tap_support(p,part)
@@ -928,7 +956,10 @@ func _gui_input(event: InputEvent) -> void:
 				_picked_at = Vector2.INF
 				accept_event()
 				return
-			if not event.pressed and not event.canceled: _start_direct_drag(event.position)
+			if not event.pressed and not event.canceled:
+				# A flick can arrive without motion packets between down and up.
+				if _tap_id and event.position.distance_to(_tap_start)>DRAG_SLOP: _tap_id = 0
+				_start_direct_drag(event.position)
 			if not event.pressed and not event.canceled and _last.is_finite():
 				if _lifting: _lower_turner(event.position)
 				if not _lifting:
@@ -1377,17 +1408,8 @@ func _draw_burner() -> void:
 func _draw_flood(frame:Vector2) -> void:
 	# Reuse the painted rim and handle. Lift only the skillet, leaving the
 	# stove and the fixed emergency controls in their original places.
-	var surface := PackedVector2Array()
-	for i in 65:
-		surface.append(Vector2(25*i,900-940*_flood+11*sin(_time*3+i*.47)+5*cos(_time*4+i*.73)))
-	var pool := surface+PackedVector2Array([Vector2(1600,925),Vector2(0,925)])
-	draw_colored_polygon(pool,Color(.19,.59,.73,.54))
-	draw_polyline(surface,Color(.86,.99,1,.85),4,true)
-	for i in 76:
-		var phase := _time*1.54+i*2.4
-		var p := Vector2(fposmod(i*387.0,1600)+sin(phase)*8,fposmod(i*173.0,900)+cos(phase)*7)
-		if p.y < 930-940*_flood: continue
-		draw_line(p,p+Vector2(19+12*sin(phase),1.8),Color(.94,1,1,.26+.21*cos(phase)),2.2,true)
+	_spill.draw_pool(self,CENTER,_time)
+	if _spill.pool_radius()<1: return
 	var mask := PackedVector2Array()
 	for i in 109:
 		var phi := lerpf(.111,TAU-.111,i/108.0)
@@ -1396,10 +1418,6 @@ func _draw_flood(frame:Vector2) -> void:
 	var uv := PackedVector2Array()
 	for p in mask: uv.append((p-(size-frame)*.5)/frame)
 	draw_colored_polygon(Transform2D(0,_float_pan)*mask,Color.WHITE,uv,backdrop)
-	for i in 4:
-		var angle := i*1.57+.4
-		var p := Vector2(797,436)+Vector2.from_angle(angle)*391+_float_pan
-		if p.y>=900-940*_flood: draw_arc(p,18+sin(_time*4+i)*5,angle-.95,angle+.95,24,Color(.82,.94,1,.74),4,true)
 
 func _draw() -> void:
 	if not backdrop: return
@@ -1414,15 +1432,18 @@ func _draw() -> void:
 		# At the brim the clear water reflects the same sky as the crest.
 		# Let pigmented soups keep their own colour.
 		var reflection := _brim*(1.0-smoothstep(.15,.54,broth.a))
-		broth = broth.lerp(Color("94bcb6"),reflection*.24)
+		broth = broth.lerp(Color("91c3bb"),reflection*.34)
 		var radius := _pool_radius()
 		draw_circle(CENTER,radius,broth,true,-1,true)
-		if radius>5: draw_arc(CENTER,radius-3,3.43,4.92,48,Color(1,.96,.77,.4),4,true)
+		if radius>12:
+			draw_arc(CENTER,radius-6,2.44,5.04,76,Color("b9e1d0",.17),10,true)
+			draw_arc(CENTER,radius-4,3.43,4.92,48,Color("fff3cf",.55),3.6,true)
+			draw_arc(CENTER,radius-6,.32,1.14,32,Color("f9f4d9",.28),4.2,true)
 		for i in 4:
 			var start := i*1.57+_time*.26
 			if radius>33: draw_arc(CENTER,radius-12-i*5-sin(_time*3+i)*5,start,start+.58,18,Color(1,1,.9,.09+.21*_splash),3,true)
 		draw_set_transform(Vector2.ZERO)
-	_spill.draw_on(self,CENTER)
+	_spill.draw_on(self,CENTER+_float_pan)
 	_draw_oil()
 	if game.world.pan.water_ml < 12.0:
 		for record in pieces.values():
@@ -1456,7 +1477,7 @@ func _draw() -> void:
 
 func _pool_radius() -> float:
 	# A teaspoon of moisture collects at the bottom before covering the pan.
-	return lerpf(257,346+19*_brim,sqrt(_wet))*sqrt(clampf(_wet/.24,0.0,1.0))
+	return lerpf(193,365,sqrt(_fill))*sqrt(clampf(_wet/.24,0.0,1.0))
 
 func _paint_surface() -> void:
 	# A shallow wash over the submerged part joins the food to the liquid.

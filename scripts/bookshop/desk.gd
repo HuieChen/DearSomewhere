@@ -90,6 +90,10 @@ func _input(event:InputEvent)->void:
 		get_viewport().set_input_as_handled()
 		request_close()
 		return
+	if route.screen=="reader" and not route.has("focused_leaf") and event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
+		if not event.canceled and drag.is_empty():turn(1 if event.button_index==MOUSE_BUTTON_WHEEL_DOWN else -1)
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventKey and event.pressed:
 		var focus:=get_viewport().gui_get_focus_owner()
 		if event.is_command_or_control_pressed() and event.keycode==KEY_S:
@@ -100,8 +104,8 @@ func _input(event:InputEvent)->void:
 		if route.screen=="craft" and event.is_command_or_control_pressed() and event.keycode==KEY_Z:
 			sketch.undo(event.shift_pressed)
 			get_viewport().set_input_as_handled()
-		if route.screen=="reader" and event.keycode in [KEY_LEFT,KEY_RIGHT]:
-			turn(1 if event.keycode==KEY_RIGHT else -1)
+		if route.screen=="reader" and event.keycode in [KEY_LEFT,KEY_RIGHT,KEY_PAGEUP,KEY_PAGEDOWN]:
+			turn(1 if event.keycode in [KEY_RIGHT,KEY_PAGEDOWN] else -1)
 			get_viewport().set_input_as_handled()
 	if not drag.is_empty() and event is InputEventMouseButton and not event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
 		get_viewport().set_input_as_handled()
@@ -250,7 +254,9 @@ func input(id:String,r:Rect2,value:String,placeholder:String,multi:=false)->Cont
 	return box
 
 func turn_target(id:String,side:int)->void:
-	var b:=action(id,"◀" if side<0 else "▶",Rect2(226 if side<0 else 1319,680,70,59),turn.bind(side))
+	var b:=action(id,"◀" if side<0 else "▶",Rect2(207 if side<0 else 1288,728,105,66),turn.bind(side))
+	b.accessibility_name=L("上一页","Previous page") if side<0 else L("下一页","Next page")
+	b.tooltip_text=b.accessibility_name
 	b.gui_input.connect(func(e:InputEvent):
 		if e is InputEventMouseButton and e.pressed and e.button_index==MOUSE_BUTTON_LEFT:
 			drag={"start":b.position+e.position,"side":side}
@@ -289,7 +295,13 @@ func draw_page()->void:
 	UI.place(canvas,self,Rect2(0,0,1600,900))
 	var screen:String=route.screen
 	if screen!="reader":sound_bed.stop()
-	if screen not in ["card","blind","slip","inspect"]:
+	if screen in ["reader","sections"]:
+		var volume_art:=preload("res://scripts/bookshop/binding_art.gd").new()
+		var id:String=route.id
+		var year:=int(Editions.edition(edition_key(id)).get("year",0))
+		volume_art.bind(id,volume(id).title,year,lib.data.settings.get("simple",false),en)
+		UI.place(volume_art,canvas,Rect2(0,0,1600,900))
+	elif screen not in ["card","blind","slip","inspect"]:
 		art(Stock,Rect2(149,25,1302,854)).material=paper_material()
 	var close:=action("CloseLeaf","",Rect2(1444,64,69,66),request_close,true)
 	close.accessibility_name=w("common.close")
@@ -486,6 +498,10 @@ func inspect_page()->void:
 		tabs.append(["Wish",L("移出想读","Remove from list") if lib.data.wishes.has(id) else w("book.wishlist"),"bookmark",wish.bind(id)])
 	else:
 		var open:=action("ReadSolmereEdition","",Rect2(540,60,510,710),read_book.bind(id))
+		if not local:
+			var cover:Control=canvas.get_node("EditionJacket")
+			open.position=cover.position+cover.pivot_offset*(Vector2.ONE-cover.scale)
+			open.size=cover.size*cover.scale
 		open.tooltip_text=w("book.resume" if lib.data.anchors.has(edition_key(id)) else "book.open")
 		open.accessibility_name=open.tooltip_text
 		tabs.append(["ReadTab",open.tooltip_text,"book",read_book.bind(id)])
@@ -779,6 +795,66 @@ func contents(pages:Array)->void:
 	label(byline(volume("S06")),Rect2(279,577,404,48),23,GREEN,true).name="TitlePageAuthor"
 	label(L("小镇印本  ·  第六册","SOLMERE PRESS    /    VI"),Rect2(279,627,404,45),18,RUST,true)
 
+func caption(copy:String,r:Rect2,pt:int,ink:Color)->Label:
+	var c:=label(copy,r,pt,ink,true)
+	while pt>16 and Editions.FACE.get_string_size(copy,HORIZONTAL_ALIGNMENT_LEFT,-1,pt).x>r.size.x-3:pt-=1
+	c.add_theme_font_size_override("font_size",pt)
+	c.add_theme_font_override("font",Editions.FACE)
+	c.add_theme_constant_override("outline_size",0)
+	c.autowrap_mode=TextServer.AUTOWRAP_OFF
+	c.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	c.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	return c
+
+# Some renderers break Chinese text at a closing mark even when the
+# typesetter did not. Try the available margin before accepting a bad break.
+# Leave the stored text and the selection's character offsets untouched.
+func fit_chinese(text:RichTextLabel,source:String)->void:
+	var best:=420
+	var score:=1000
+	for width:int in [420,432,411,438,405,425,415,400]:
+		text.size.x=width
+		if text.get_content_height()>text.size.y:continue
+		var penalty:=0
+		for line in range(1,text.get_line_count()):
+			var start:=text.get_line_range(line).x
+			if start>=source.length() or start<=0:continue
+			if "。，、？！；：）〉》】」』”’".contains(source[start]):penalty+=2
+			if "（〈《【「『“‘".contains(source[start-1]):penalty+=1
+		if penalty<score:
+			best=width
+			score=penalty
+		if score==0:break
+	text.size.x=best
+	text.position.x+=(420-best)*text.scale.x*.5
+
+# With fractional window scaling, font hinting can add a line to an
+# indexed page. Use the margin first and keep every character on its leaf.
+func fit_leaf(text:RichTextLabel)->void:
+	var height:=text.get_content_height()
+	if height<=text.size.y:return
+	var center:=text.position.x+text.size.x*text.scale.x*.5
+	if text.size.x<435:
+		text.size.x=435
+		height=text.get_content_height()
+	if height>text.size.y:
+		var foot:=text.position.y+text.size.y*text.scale.y
+		# Use any space above a vertically centered short poem first.
+		text.position.y=maxf(151.0,foot-height*text.scale.y)
+		text.size.y=height
+		text.scale=Vector2.ONE*minf(text.scale.y,(foot-text.position.y)/height)
+	text.position.x=center-text.size.x*text.scale.x*.5
+
+func change_type(pt:int)->void:
+	if ok(lib.store("settings","pt",pt)):draw_page()
+
+func section_name(id:String,section:Array,index:int)->String:
+	if id=="097":return "Series %d  ·  "%(floori(index/4.0)+1)+str(section[0]).get_slice(". ",1).trim_suffix(".").capitalize()
+	if id=="096":
+		var number:=str(section[0]).get_slice("　",0).get_slice(" ",0)
+		return L("第 %s 首","Poem %s")%number
+	return section[0]
+
 func reader()->void:
 	var id:String=route.id
 	var settings:Dictionary=lib.data.settings
@@ -811,32 +887,52 @@ func reader()->void:
 			running+=" · "+(who+"译" if who!="" else "原文")
 		var year:=int(Editions.edition(binding).year)
 		if year>0 and id!="008":running+="     ·     "+str(year)
-	head(volume(id).title,running)
+	var binding_art:=canvas.get_node("OpenVolume")
+	var accent:Color=binding_art.accent
+	var head_y:=91 if binding_art.top>=62 else 80
+	var title:String=volume(id).title
+	if classic and p>0:
+		var here:=int(pages[p].anchor.paragraph)
+		if pages[p].parts.size()==2:here=pages[p].parts[1].index
+		var chapters_here:Array=Editions.edition(edition_key(id)).sections
+		for ix in chapters_here.size():
+			var chapter:Array=chapters_here[ix]
+			if int(chapter[1])>here:break
+			running=section_name(id,chapter,ix)
+		if id=="096":
+			var numbers:=PackedStringArray()
+			for half:Dictionary in pages[p].parts:
+				var number:=str(half.text).get_slice("\n",0).get_slice("　",0).get_slice(" ",0)
+				if number.is_valid_int():numbers.append(number)
+			running=byline(volume(id)) if numbers.is_empty() else L("第 %s 首","Poems %s" if numbers.size()>1 else "Poem %s")%"–".join(numbers)
+	for j in 2:
+		var copy:=title if j==0 else running
+		var width:int=binding_art.header_width()
+		var r:=Rect2(480+j*640-width*.5,head_y,width,44)
+		caption(copy,r,21,accent)
+		if classic:
+			var toc:=action("Contents"+str(j),"",r,go.bind("sections",{"id":id}))
+			toc.tooltip_text=copy+"   ·   "+L("目录","Contents")
+			toc.accessibility_name=toc.tooltip_text
 	if has_contents:contents(pages)
-	if settings.get("simple",false):
-		var sheet:=ColorRect.new()
-		sheet.color=Color("fff6df")
-		sheet.mouse_filter=MOUSE_FILTER_IGNORE
-		UI.place(sheet,canvas,Rect2(220,112,1160,635))
-		canvas.move_child(sheet,1)
 	if facsimile:
 		var binding:=edition_key(id)
 		var meta:=Editions.edition(binding)
 		for side in 2:
 			var n:=p*2+side
 			if n>=meta.length:break
-			var x:=882 if bool(meta.rtl)==(side==0) else 268
-			var rect:=Rect2(x,217,454,455)
+			var x:=855 if bool(meta.rtl)==(side==0) else 215
+			var rect:=Rect2(x,146,530,575)
 			place_ink(binding,n,rect,canvas)
 			var tap:=action("Leaf"+str(n),"",rect,focus_leaf.bind(n))
 			tap.accessibility_name="放大第%d页"%(n+1)
 			tap.tooltip_text=tap.accessibility_name
-		label(("从右往左读" if meta.rtl else "从左往右读")+"　·　轻点书页放大",Rect2(882,685,420,46),18,GREEN,true)
+		label(("从右往左读" if meta.rtl else "从左往右读")+"　·　轻点书页放大",Rect2(926,834,380,46),18,Print.STOCK,true)
 	for part:Dictionary in pages[p].parts:
 		var text:=RichTextLabel.new()
 		text.name="Paragraph"+str(part.index)
 		text.add_theme_font_size_override("normal_font_size",pt)
-		text.add_theme_color_override("default_color",RUST if id=="S06" and chapter_heading(part.text) else INK)
+		text.add_theme_color_override("default_color",RUST if id=="S06" and chapter_heading(part.text) else binding_art.ink)
 		text.add_theme_color_override("selection_color",Color("c0a05c77"))
 		text.add_theme_constant_override("line_separation",spacing)
 		text.selection_enabled=true
@@ -849,12 +945,34 @@ func reader()->void:
 		text.set_meta("original",part.text)
 		text.set_meta("paragraph",part.index)
 		paint_marks(text,id)
-		UI.place(text,canvas,Rect2(272 if part.side==0 else 887,223+part.y,420,part.height))
+		var zoom:=1.23 if classic else (1.04 if has_contents else 1.15)
+		var y:float=151.0+part.y*zoom
+		if has_contents:y+=58
+		if id in ["096","097","098","099"]:
+			var rows:=Editions.FACE.get_multiline_string_size(part.text,HORIZONTAL_ALIGNMENT_LEFT,407,pt,-1,TextServer.BREAK_MANDATORY|TextServer.BREAK_WORD_BOUND|TextServer.BREAK_ADAPTIVE).y
+			y+=maxf(0,(430.0-rows*(1.0+spacing/Editions.FACE.get_height(pt)))*.46)
+		if id=="096" and en and str(part.text).begins_with("To\nT. HARA"):
+			text.set_meta("title_page",true)
+			paint_marks(text,id)
+		if id=="096" and not en and part.index==0:
+			y=424
+			text.add_theme_constant_override("line_separation",12)
+			text.set_meta("title_page",true)
+			paint_marks(text,id)
+		UI.place(text,canvas,Rect2(480+part.side*640-210*zoom,y,420,part.height if y<160 or not classic else minf(part.height,(733-y)/zoom)))
+		text.scale=Vector2.ONE*zoom
+		if classic and not en:fit_chinese(text,part.text)
+		if classic:fit_leaf(text)
 		text.gui_input.connect(func(event:InputEvent):
 			if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
 				if event.canceled:return
 				if event.pressed:text.set_meta("start",event.position)
 				else:capture_selection.call_deferred(text,id,part.index,event.position))
+	if id=="096" and not en and p==0:
+		var plate:=preload("res://scripts/bookshop/plates.gd").load_plate(id)
+		var vignette:=art(plate,Rect2(313,210,334,180),canvas)
+		vignette.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		vignette.mouse_filter=MOUSE_FILTER_IGNORE
 	if id=="S09" and p==0:
 		Print.icon(canvas,"map",Rect2(1010,274,158,158),GREEN)
 		label(L("旧版小镇导览  ·  文字本","Town guide   /   Text edition"),Rect2(892,468,402,64),22,RUST,true)
@@ -864,29 +982,59 @@ func reader()->void:
 		row("ChefNote",L("咸鱼留了一张纸条","A note from the cook"),682,func():notice(L("咸鱼    请不要让作者进入我的厨房。","The cook    Please keep the author out of my kitchen.")),true)
 	if p>0:turn_target("Prev", -1)
 	if p+1<pages.size():turn_target("Next",1)
-	label("%d   /   %d"%[p+1,pages.size()],Rect2(400,688,177,48),19,INK,true)
-	# Tool slips tuck under the outer edge. The ribbon remains unobstructed.
+	var progress:=Rect2(324,742,298,42)
+	caption("%d   /   %d"%[p+1,pages.size()],progress,19,binding_art.ink)
+	var rail:=action("ReadProgress","",Rect2(321,775,304,25),reader_tools)
+	rail.tooltip_text=L("点击跳页","Click to turn to a page")
+	rail.accessibility_name=rail.tooltip_text
+	Print.card(rail,Rect2(3,9,298,3),Color(accent,.2))
+	Print.card(rail,Rect2(3,9,298.0*(p+1)/pages.size(),3),accent)
+	rail.gui_input.connect(func(e:InputEvent):
+		if e is InputEventMouseButton and e.pressed and e.button_index==MOUSE_BUTTON_LEFT and not e.canceled:
+			var index:=roundi(clampf((e.position.x-3)/298.0,0,1)*(pages.size()-1))
+			rail.accept_event()
+			jump(pages[index].anchor))
 	var keys:=["ReadTools","ReadBookmark","ReadLoan"]
-	var names:=[L("目录与笔记","Reading tools"),w("personal.bookmarks"),w("loan.return" if lib.data.loans.has(id) else "loan.borrow")]
+	var names:=[L("笔记与设置","Tools"),w("personal.bookmarks"),w("loan.return" if lib.data.loans.has(id) else "loan.borrow")]
 	var callbacks:=[reader_tools,go.bind("box",{"id":id,"anchor":pages[p].anchor}),borrow.bind(id)]
-	for j in 3:
-		var b:=action(keys[j],"",Rect2(30,224+140*j,145,107),callbacks[j])
-		Print.tab(b,[Color("f3e4bf"),Color("c6dbbd"),Color("efbd96")][j])
-		Print.icon(b,["notes","bookmarks","id"][j],Rect2(47,10,42,42),GREEN)
-		Print.print_on(b,names[j],Rect2(5,51,135,48),16,INK)
+	if en:
+		names[1]="Bookmarks"
+		names[2]="Return" if lib.data.loans.has(id) else "Borrow"
+	var symbols:=["notes","bookmarks","id"]
+	if classic or id=="S06":
+		keys.push_front("ReadContents")
+		names.push_front(L("目录","Contents"))
+		callbacks.push_front(go.bind("sections",{"id":id}) if classic else jump.bind(pages[0].anchor))
+		symbols.push_front("books")
+	for j in keys.size():
+		var b:=action(keys[j],"",Rect2(9,173+114*j,120,94),callbacks[j])
+		Print.tab(b,Color("ebdbbb"))
+		Print.icon(b,symbols[j],Rect2(42,11,36,36),accent)
+		Print.print_on(b,names[j],Rect2(1,48,118,40),16,INK)
 		b.accessibility_name=names[j]
+	if not facsimile:
+		for j in 2:
+			var next_pt:=pt+(-3 if j==0 else 3)
+			var b:=action("Smaller" if j==0 else "Larger",L("小","a") if j==0 else L("大","A"),Rect2(1457+j*59,709,55,60),change_type.bind(next_pt),true)
+			b.add_theme_font_size_override("font_size",19+j*8)
+			b.tooltip_text=L("缩小字号","Smaller type") if j==0 else L("放大字号","Larger type")
+			b.accessibility_name=b.tooltip_text
+			b.disabled=next_pt<21 or next_pt>27
+			if b.disabled:
+				b.add_theme_color_override("font_disabled_color",Print.STOCK)
+				b.modulate.a=.56
 	if SLIPS.has(id) and int(lib.data.blind.get(id,0))==3:
-		action("ReadSlip",L("纸条","Note"),Rect2(1376,657,117,58),open_slip.bind(id),true)
+		action("ReadSlip",L("纸条","Note"),Rect2(1452,629,118,58),open_slip.bind(id),true)
 	var index:=0
 	for key:String in lib.data.bookmarks:
 		var bookmark:Dictionary=lib.data.bookmarks[key]
 		if bookmark.get("book")!=id:continue
 		if bookmark.anchor.get("edition")!=route.anchor.edition:continue
 		if index<5:
-			var b:=action("Ribbon"+str(index),str(spread_at(pages,bookmark.anchor)+1),Rect2(1376,194+88*index,88,64),jump.bind(bookmark.anchor),true)
+			var b:=action("Ribbon"+str(index),str(spread_at(pages,bookmark.anchor)+1),Rect2(1420,194+82*index,88,64),jump.bind(bookmark.anchor),true)
 			b.tooltip_text=bookmark.title
 		index+=1
-	if timer_active:duration=label("",Rect2(1160,133,150,48),20,GREEN,true)
+	if timer_active:duration=label("",Rect2(1446,794,150,48),20,Print.STOCK,true)
 	var bed:String=settings.get("sound","")
 	if bed!="" and not sound_bed.playing:
 		sound_bed.stream=preload("res://assets/audio/foley/sea_bed.ogg")
@@ -956,9 +1104,9 @@ func turn(side:int)->void:
 	var leaf:=AtlasTexture.new()
 	leaf.atlas=Stock
 	leaf.region=Rect2(Stock.get_width()*.51,Stock.get_height()*.04,Stock.get_width()*.44,Stock.get_height()*.9)
-	var paper:=art(leaf,Rect2(800 if side==1 else 246,105,554,644))
+	var paper:=art(leaf,Rect2(800 if side==1 else 184,68,616,743))
 	paper.material=paper_material(true)
-	paper.pivot_offset=Vector2(0 if side==1 else 554,322)
+	paper.pivot_offset=Vector2(0 if side==1 else 616,372)
 	paper.mouse_filter=MOUSE_FILTER_STOP
 	turning=paper.create_tween().set_trans(Tween.TRANS_SINE)
 	turning.tween_property(paper,"scale:x",0.0,.12)
@@ -1004,8 +1152,30 @@ func paint_marks(text:RichTextLabel,id:String,selection:=Vector2i(-1,-1))->void:
 		spans.append([selection.x,selection.y,"select"])
 		boundaries.append(selection.x)
 		boundaries.append(selection.y)
+	# Colour only exact ranges of the source so selection offsets survive.
+	if not id.begins_with("S"):
+		var start:=0
+		var base:=int(text.get_meta("paragraph"))
+		for line in original.split("\n"):
+			var count:=0
+			if start>0 or base==0 or Editions.body[base-1]=="\n":
+				if id=="096":
+					var num:=line.get_slice("　",0).get_slice(" ",0)
+					if num.is_valid_int():count=num.length()
+				if id in ["097","098","099"] and line==line.to_upper() and line.length()<46:count=line.length()
+				if id in ["028","029","040"]:
+					var name_end:=line.find(" ")
+					if en and line==line.to_upper() and line.length()<38:count=line.length()
+					elif not en and name_end>0 and name_end<8:count=name_end
+				if (base+start==0 or line.begins_with("Chapter ") or line.begins_with("ACT ") or line.begins_with("SCENE ") or line=="剧中人物" or (line.begins_with("第") and line.length()<24)) and line.length()<65:count=line.length()
+			if count>0:
+				spans.append([start,start+count,"ink"])
+				boundaries.append(start)
+				boundaries.append(start+count)
+			start+=line.length()+1
 	boundaries.sort()
 	text.clear()
+	if text.has_meta("title_page"):text.push_paragraph(HORIZONTAL_ALIGNMENT_CENTER)
 	for i in range(1,boundaries.size()):
 		var a:=boundaries[i-1]
 		var b:=boundaries[i]
@@ -1013,11 +1183,13 @@ func paint_marks(text:RichTextLabel,id:String,selection:=Vector2i(-1,-1))->void:
 		var tags:=0
 		for span:Array in spans:
 			if a<span[0] or b>span[1]:continue
-			if span[2]=="underline":text.push_underline()
+			if span[2]=="ink":text.push_color(canvas.get_node("OpenVolume").accent)
+			elif span[2]=="underline":text.push_underline()
 			else:text.push_bgcolor(Color("f7c34f77") if span[2]=="highlight" else Color("ac704c66"))
 			tags+=1
 		text.add_text(original.substr(a,b-a))
 		for j in tags:text.pop()
+	if text.has_meta("title_page"):text.pop()
 
 # Some window backends report the full pointer drag but no native selection.
 # In that case measure the actual shaped, wrapped line under each endpoint.
@@ -1061,16 +1233,26 @@ func section_list()->void:
 	var id:String=route.id
 	var spreads:Array=history.back().pages
 	var sections:Array=Editions.edition(edition_key(id)).sections
-	head(volume(id).title,w("read.contents"))
-	row("BookStart",L("从头读","First page"),232,jump.bind(spreads.front().anchor))
-	row("BookEnd",L("翻到最后","Last page"),293,jump.bind(spreads.back().anchor))
+	var style:=canvas.get_node("OpenVolume")
+	var width:int=style.header_width()
+	for j in 2:
+		var title:String=volume(id).title if j==0 else w("read.contents")
+		caption(title,Rect2(480+j*640-width*.5,91 if style.top>=62 else 80,width,44),21,style.accent)
+	row("BookStart",L("从头读","First page"),185,jump.bind(spreads.front().anchor))
+	row("BookEnd",L("翻到最后","Last page"),250,jump.bind(spreads.back().anchor))
 	var quick:=sections.is_empty()
 	var steps:=mini(10,spreads.size()) if quick else sections.size()
 	var start:=paginate(steps,7)
 	var info:=preload("res://scripts/bookshop/plates.gd").info(id)
 	var credit:String=info.artwork.left(72)+"\n"+info.collection+"  ·  CC0" if en else "克利夫兰艺术博物馆\n开放馆藏 · 公共领域"
-	label(L("封面选自","Cover artwork"),Rect2(269,419,415,42),19,GREEN)
-	label(credit,Rect2(269,468,405,181),18,INK)
+	var plate:=preload("res://scripts/bookshop/plates.gd").load_plate(id)
+	var frame:=Rect2(300,334,360,220)
+	Print.card(canvas,frame.grow(6),canvas.get_node("OpenVolume").accent)
+	Print.card(canvas,frame.grow(4),Print.STOCK)
+	var pic:=art(plate,frame,canvas)
+	pic.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	pic.mouse_filter=MOUSE_FILTER_IGNORE
+	label(credit,Rect2(262,578,438,147),17,INK,true)
 	for j in mini(7,steps-start):
 		var ix:=start+j
 		var loc:Dictionary
@@ -1081,15 +1263,15 @@ func section_list()->void:
 			name_line=L("第 %s 页","Page %s")%(n+1)
 		else:
 			loc=anchor_at(id,int(sections[ix][1]))
-			name_line=sections[ix][0]
+			name_line=section_name(id,sections[ix],ix)
 		var dest:=spread_at(spreads,loc)
 		var short:=name_line if name_line.length()<=24 else name_line.left(23)+"…"
-		var btn:=row("Section"+str(ix),short,226+61*j,jump.bind(loc),true)
+		var btn:=row("Section"+str(ix),short,181+68*j,jump.bind(loc),true)
 		btn.tooltip_text=name_line
 		btn.add_theme_font_size_override("font_size",19)
 		if not quick:
 			btn.size.x=365
-			label(str(dest+1),Rect2(1250,226+61*j,89,50),17,RUST,true)
+			label(str(dest+1),Rect2(1250,181+68*j,89,50),17,RUST,true)
 
 func reader_tools()->void:
 	go("tools",{"id":route.id,"anchor":route.pages[route.p].anchor,"quote":route.get("quote",""),"source":route.get("source",{})})
@@ -1562,4 +1744,3 @@ func write_export(fmt:String)->void:
 func result_path(path:String)->void:
 	if path=="":notice(w("export.failed"),true)
 	else:notice(w("export.done").format({"path":path}),true)
-

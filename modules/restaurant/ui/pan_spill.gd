@@ -12,9 +12,11 @@ var _tail := 0.0
 var _volume := 0.0
 var _settle := 0.0
 var _landed := 0.0
+var _spread := 0.0
 var _tint := Color.WHITE
 
-func reset(pot) -> void:
+func reset(pot,standing := 0.0) -> void:
+	_spread = standing
 	_epoch = pot.runoff.ledger_epoch
 	_previous = pot.overflow_water_ml
 	_head = 0.0
@@ -23,14 +25,14 @@ func reset(pot) -> void:
 	_settle = 0.0
 	_landed = 0.0
 
-func advance(pot, dt:float) -> void:
+func advance(pot, dt:float,full_flow := false) -> void:
 	if _epoch != pot.runoff.ledger_epoch or pot.overflow_water_ml < _previous:
 		reset(pot)
 	var amount:float = pot.overflow_water_ml - _previous
 	_previous = pot.overflow_water_ml
 	# Ignore the exponential drain's tiny numerical tail. A long frame
 	# must still show the crest inside the rim before any drop lands.
-	if amount > dt*.65:
+	if amount > dt*.65 or full_flow:
 		if _tail >= TRAVEL:
 			_head = 0.0
 			_volume = 0.0
@@ -96,3 +98,54 @@ func draw_on(canvas:CanvasItem, center:Vector2) -> void:
 	if gleam.size()>1: canvas.draw_polyline(gleam,Color(light,.61),2.6,true)
 	if _head<TRAVEL:
 		canvas.draw_circle(center+_at(_head/TRAVEL)-Vector2(3,3),2.6,Color(light,.73),true,-1,true)
+
+# The tabletop is fed by the end of the stream. The small footprint and
+# the wider sheet share a centre, with the skillet drawn over both.
+func spread_to(fill:float,dt:float) -> void:
+	if fill<=_spread:
+		_spread = fill
+	elif _landed>0:
+		_spread = minf(fill,_spread+minf(dt,.065)*.48)
+
+func pool_radius() -> float:
+	# Give the leading edge time to spread after reaching the hob, even
+	# when a long frame has already added a large amount to the ledger.
+	return 1590.0*pow(_spread,.84)
+
+func _shore(angle:float,time:float) -> float:
+	return 1.0+.047*sin(angle*5+time*1.2)+.025*cos(angle*9-time*.9)+.014*sin(angle*17+time*1.9)
+
+func draw_pool(canvas:CanvasItem,center:Vector2,time:float) -> void:
+	var radius := pool_radius()
+	if radius<1: return
+	var origin := center+LAND
+	var stretch := Vector2(1.16,.85)
+	var wash := Color("72b3b2").lerp(_tint,.26*smoothstep(.16,.8,_tint.a))
+	var sheen := Color("fff4d9")
+	var bank := PackedVector2Array()
+	var inner := PackedVector2Array()
+	for i in 144:
+		var angle := TAU*i/144.0
+		var v := Vector2.from_angle(angle)*stretch
+		var r := radius*_shore(angle,time)
+		bank.append(origin+v*r)
+		inner.append(origin+v*maxf(r*.6,r-10-5*sin(angle*8-time)))
+	var strength := smoothstep(0,19,radius)
+	canvas.draw_colored_polygon(bank,Color(wash,.38*strength))
+	canvas.draw_colored_polygon(inner,Color(wash,.28*strength))
+	bank.append(bank[0])
+	canvas.draw_polyline(bank,Color("508f90",.42*strength),3.4,true)
+	for i in [5,39,55,82,111,128]:
+		canvas.draw_polyline(bank.slice(i,i+8),Color(sheen,.76*strength),4.6,true)
+	# Short reflections stay behind the advancing bank.
+	for i in 42:
+		var phase := time*1.43+i*2.4
+		var p := Vector2(fposmod(i*387.0,1600)+sin(phase)*6,fposmod(i*173.0,900)+cos(phase)*4)
+		var offset := (p-origin)/stretch
+		var edge := radius*_shore(offset.angle(),time)-offset.length()
+		if edge<40: continue
+		var alpha := smoothstep(40,76,edge)*(.22+.11*cos(phase))
+		var streak := Vector2(12+5*sin(phase),1)
+		canvas.draw_line(p-streak,p+streak,Color(sheen,alpha),3.5,true)
+		if i%3==0:
+			canvas.draw_line(p+Vector2(-4,8),p+Vector2(5,9),Color(sheen,alpha*.84),2.8,true)
