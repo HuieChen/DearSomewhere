@@ -8,6 +8,7 @@ const CENTER := Vector2(57, 55)
 const FACE_RADIUS := 26.0
 const FONT = preload("res://modules/restaurant/ui/paper_ink.gd")
 var english := false
+var inline_help := false
 var level_index := 0
 var enabled := true
 var turning := false
@@ -34,7 +35,8 @@ func sync_heat(level: String, temperature: float, available: bool) -> void:
 	accessibility_name = ("%s, pan %d°" if english else "%s，锅温 %d°") % [setting, roundi(temperature)]
 	# Godot keeps an already-open tooltip's text until the pointer leaves.
 	# Keep instructions static; current heat stays on the moving dial and AX name.
-	tooltip_text = "Turn knob · ↑↓ heat · Home off" if english else "转动旋钮 · ↑↓ 调火 · Home 关火"
+	accessibility_description = "Turn knob · ↑↓ heat · Home off" if english else "转动旋钮 · ↑↓ 调火 · Home 关火"
+	tooltip_text = "" if inline_help else accessibility_description
 
 func _gui_input(event: InputEvent) -> void:
 	if not enabled:

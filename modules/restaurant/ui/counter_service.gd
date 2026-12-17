@@ -19,6 +19,8 @@ var recipes: Button
 var basket
 var plate: Button
 var heat_note := Label.new()
+var order_tab:Button
+var ticket := Label.new()
 var rack := GridContainer.new()
 var pour_time := 0.0
 var pour_cooldown := 0.0
@@ -78,6 +80,7 @@ func _ready() -> void:
 	front.add_child(recipes)
 	recipes.hide()
 	start = game._dock_button(front,"Start cooking" if english else "开始烹饪",shop,START_SIZE.x,40)
+	PaperAction.style(start,false,true)
 	start.name = "StartCooking"
 	start.size = START_SIZE
 	start.position = START_CENTER-start.size*.5
@@ -91,7 +94,50 @@ func _ready() -> void:
 	game.session.start_shift(first)
 	_arrive()
 
+func _install_ticket() -> void:
+	# Pin the customer's own words to the existing shift paper. The slip is
+	# outside its minimum size, so opening it never shifts a button or the dial.
+	var paper:Control = game.layer.get_node("ShiftNote")
+	paper.position = Vector2(267,12)
+	paper.add_theme_stylebox_override("panel",UI.Fittings.stock("ticket",Color("fff1ce"),Vector2(14,3)))
+	var row:HBoxContainer = game.clock_label.get_parent()
+	row.add_theme_constant_override("separation",14)
+	game.clock_label.add_theme_font_size_override("font_size",25)
+	game.clock_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	order_tab = game._dock_button(row,"Order" if english else "看点单",_toggle_order,130,25)
+	order_tab.name = "CheckOrder"
+	order_tab.toggle_mode = true
+	order_tab.custom_minimum_size.y = 48
+	row.move_child(order_tab,0)
+	ticket.name = "OrderSlip"
+	ticket.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ticket.position = Vector2(0,58)
+	ticket.custom_minimum_size.x = 552
+	ticket.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	ticket.add_theme_font_override("font",UI.ACTION_FONT)
+	ticket.add_theme_font_size_override("font_size",27)
+	ticket.add_theme_color_override("font_color",UI.INK)
+	ticket.add_theme_stylebox_override("normal",UI.Fittings.stock("ticket",Color("fff1ce"),Vector2(26,16)))
+	ticket.hide()
+	order_tab.add_child(ticket)
+	paper.hidden.connect(_fold_order)
+	game.modal.visibility_changed.connect(_fold_order)
+
+func _toggle_order() -> void:
+	if game.modal.visible or phase not in ["board","pan"] or pours.busy() or is_instance_valid(game.prep.rim_egg):
+		_fold_order()
+		return
+	ticket.text = game._word(_order_text)
+	ticket.reset_size()
+	ticket.visible = order_tab.button_pressed
+	game.world.audio.play_effect("paper",.35)
+
+func _fold_order() -> void:
+	ticket.hide()
+	order_tab.set_pressed_no_signal(false)
+
 func _install_tools() -> void:
+	_install_ticket()
 	var board_view = game.board_closeup
 	var lens = game.pan_closeup
 	board_view.get_node("BoardBack").hide()
@@ -99,7 +145,9 @@ func _install_tools() -> void:
 	more.position.y = 44
 	more.text = "Basket" if english else "去菜篮"
 	more.accessibility_name = more.text
-	board_view.get_node("AddPrep").position.y = 111
+	var transfer:Button = board_view.get_node("AddPrep")
+	transfer.position.y = 111
+	PaperAction.style(transfer,false,true)
 	var look:Button = board_view.get_node("SwapView")
 	look.position.y = 178
 	look.text = "Oil / Pan" if english else "油和锅"
@@ -137,6 +185,25 @@ func _install_tools() -> void:
 	heat_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	heat_note.hide()
 	lens.add_child(heat_note)
+	# Keep the keyboard reminder under the setting, clear of the knob and pan.
+	var hint := Label.new()
+	hint.name = "HeatKeys"
+	hint.position = Vector2(1130,838)
+	hint.size = Vector2(392,45)
+	hint.text = "↑ ↓  Heat    Home  Off" if english else "↑ ↓  调火    Home  关火"
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hint.add_theme_font_override("font",UI.ACTION_FONT)
+	hint.add_theme_font_size_override("font_size",23)
+	hint.add_theme_color_override("font_color",UI.INK)
+	hint.add_theme_stylebox_override("normal",UI.Fittings.stock("ticket",Color("fff1ce"),Vector2(8,2)))
+	hint.hide()
+	lens.add_child(hint)
+	lens.knob.inline_help = true
+	lens.knob.mouse_entered.connect(func(): hint.visible = lens.knob.enabled)
+	lens.knob.mouse_exited.connect(hint.hide)
+	lens.hidden.connect(hint.hide)
 	rack.name = "SpiceRack"
 	# Keep all fourteen jars between the plating button and the heat dial.
 	rack.position = Vector2(1180,162)
@@ -414,6 +481,9 @@ func request_close() -> bool:
 			if is_instance_valid(talk): talk.finish()
 			return true
 		return false
+	if ticket.visible:
+		_fold_order()
+		return true
 	if phase=="basket" and is_instance_valid(basket) and basket.cancel_drag(): return true
 	if phase=="pan" and pours.cancel(): return true
 	if phase=="pan" and rack.visible:
@@ -503,11 +573,20 @@ func _pour(id:String, at:Vector2, measured:bool) -> bool:
 	return true
 
 func _input(event:InputEvent) -> void:
-	if not event is InputEventKey or phase!="pan" or game.modal.visible or event.echo: return
-	if event.keycode!=KEY_W or event.ctrl_pressed or event.meta_pressed or event.alt_pressed: return
-	if event.pressed:
-		if not pours.busy() and not is_instance_valid(game.prep.rim_egg): pours._start_water(1)
-	elif pours.tap>0: pours._stop_water()
+	if ticket.visible:
+		# The same press can start the next cut or stir.
+		if event is InputEventMouseButton and event.pressed and not order_tab.get_global_rect().has_point(event.position):
+			_fold_order()
+		elif event is InputEventKey and event.pressed and event.keycode not in [KEY_ESCAPE,KEY_ENTER,KEY_KP_ENTER,KEY_SPACE]:
+			_fold_order()
+	if not event is InputEventKey or phase!="pan" or game.modal.visible or event.echo or event.keycode!=KEY_W: return
+	if not event.pressed:
+		if not pours.keyboard_tap: return
+		pours._stop_water()
+	elif event.ctrl_pressed or event.meta_pressed or event.alt_pressed or pours.busy() or is_instance_valid(game.prep.rim_egg):
+		return
+	else:
+		pours._start_water(1,true)
 	get_viewport().set_input_as_handled()
 
 func _process(delta:float) -> void:

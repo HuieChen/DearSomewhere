@@ -235,6 +235,15 @@ func check_quick_dressing(view:Control) -> void:
 	game.GuestRequests.review(sample,guest,game.session._catalog,reaction)
 	verify(reaction.reason=="seasoning","too much vinegar still takes priority")
 	await snap("quick-dressing")
+	# Only the last tenth of a millilitre remains. Don't drop or duplicate it.
+	bottle.set_meta("remaining_ml",.1)
+	turner_pointer(view,b,"down")
+	turner_pointer(view,b,"up")
+	await process_frame
+	await process_frame
+	verify(strokes.size()==3 and absf(strokes[-1].amount_ml-.1)<.001 and bottle.get_meta("remaining_ml")<.001,"last drop reaches plate")
+	verify(plate.mode=="move" and not plate.drawing and sauce.disabled,"empty bottle returns to arrange")
+	await snap("empty-bottle")
 
 func towel_grip(view:Control,day:int,food:RigidBody2D)->void:
 	var pan=view.kitchen.pan_closeup
@@ -549,6 +558,69 @@ func next_meal(view:Control,number:int) -> bool:
 # Judge visible pixels independently from the size of the interactive slot.
 # A mouse drag and a key press can refer to the same stock button. A
 # refresh between them must not lose the drag or commit the item twice.
+func wheel_shelf(view:Control,button:MouseButton) -> void:
+	var e:=InputEventMouseButton.new()
+	e.button_index=button
+	e.pressed=true
+	e.position=view.container.get_global_transform_with_canvas()*view.viewport.get_final_transform()*Vector2(800,350)
+	e.global_position=e.position
+	root.push_input(e,true)
+	await process_frame
+
+func check_shelves(view:Control,basket) -> void:
+	if not verify(basket.page_mark.visible and basket.page_mark.text.begins_with("1/"),"first shelf number"):return
+	await wheel_shelf(view,MOUSE_BUTTON_WHEEL_UP)
+	verify(basket.page==0,"wheel clamps to first shelf")
+	await wheel_shelf(view,MOUSE_BUTTON_WHEEL_DOWN)
+	verify(basket.page==1 and basket.page_mark.text.begins_with("2/"),"wheel over stock changes the shelf")
+	await click(basket.tabs[1],view)
+	await click(basket.tabs[0],view)
+	verify(basket.tab==0 and basket.page==1,"fridge remembers its shelf")
+	for id in ["pumpkin","cabbage","pumpkin"]:
+		var i:int=basket.groups[0].find(id)
+		if not verify(i>=0,"stock has "+id):return
+		var target:=floori(i/float(basket.PER_PAGE))
+		for n in absi(target-basket.page):
+			await click(basket.right if target>basket.page else basket.left,view)
+		var slot:Button=basket.slots.get_node_or_null(id)
+		if not verify(is_instance_valid(slot),"stock or basket slot "+id):return
+		await click(slot,view)
+		await create_timer(.2).timeout
+		if id=="cabbage":
+			verify(basket.selected==["pumpkin"] and basket.game._stock.get(id,true),"oversize pair stays on the shelf without a debit")
+			await snap("full-pan-note")
+	verify(basket.selected.is_empty(),"a single click can still put food back")
+	for i in basket.page: await click(basket.left,view)
+	await click(basket.slots.get_node("carrot"),view)
+	await create_timer(.25).timeout
+	var start:Vector2=basket.slots.get_node("carrot").get_rect().get_center()
+	await swipe(view,[start,start+Vector2.RIGHT*55,Vector2(912,849)])
+	verify(basket.selected==["carrot"],"page strip is not a return shelf")
+	await swipe(view,[start,start+Vector2.RIGHT*55,Vector2(756,187)])
+	verify(basket.selected.is_empty(),"return on stock cell")
+
+func check_order_tab(view:Control,flow) -> void:
+	await click(flow.order_tab,view)
+	await process_frame
+	verify(flow.ticket.is_visible_in_tree() and flow.ticket.text==flow.basket.order.text,"same guest order on "+flow.phase)
+	verify(flow.ticket.size.y>=flow.ticket.get_minimum_size().y and flow.ticket.get_global_rect().end.x<1080,"order leaves room for the stove")
+	await snap("request-"+flow.phase)
+	if flow.phase=="board":
+		key(KEY_ESCAPE)
+		await process_frame
+		verify(not flow.ticket.visible and not flow.game.modal.visible,"escape folds just the order")
+	else:
+		await click(flow.order_tab,view)
+		verify(not flow.ticket.visible and flow.game.pan_closeup.visible,"order folds without closing pan")
+
+func w_key(down:bool, ctrl:=false)->void:
+	var event:=InputEventKey.new()
+	event.physical_keycode=KEY_W
+	event.keycode=KEY_W
+	event.pressed=down
+	event.ctrl_pressed=ctrl
+	root.push_input(event,true)
+
 func check_basket_drag(view:Control,basket,food_id:String) -> void:
 	var slot:Button = basket.slots.get_node(food_id)
 	var start := slot.position+slot.size*.5
@@ -733,7 +805,9 @@ func visit(day:int,place:String,minute:int)->void:
 		"take-and-drag instruction appears in the basket")
 	await snap("fridge")
 	verify(basket.basket_frame.size.is_equal_approx(basket.basket_tex.get_size()*basket.basket_frame.size.x/basket.basket_tex.get_width()),"basket proportions")
-	if day==1: check_stock(basket,false)
+	if day==1:
+		check_stock(basket,false)
+		await check_shelves(view,basket)
 	await click(basket.tabs[1],view)
 	await create_timer(.19).timeout
 	await snap("shelf")
@@ -786,6 +860,7 @@ func visit(day:int,place:String,minute:int)->void:
 	if not await wait_stage(flow,"board"):return
 	await create_timer(.32).timeout
 	await snap("board")
+	if day==1: await check_order_tab(view,flow)
 	if not verify(board.visible and board.faces.size()==(2 if day==5 else 1) and not w._held,"live food unpacked"):return
 	var food:RigidBody2D
 	for face in board.faces.values():
@@ -864,6 +939,7 @@ func visit(day:int,place:String,minute:int)->void:
 	if not await wait_stage(flow,"pan"):return
 	await create_timer(1.25).timeout
 	await snap("pan")
+	if day==1: await check_order_tab(view,flow)
 	if OS.get_environment("SHOP_QA_TOWEL")=="1":
 		await towel_grip(view,day,batch[0])
 	for part in batch:
@@ -874,6 +950,12 @@ func visit(day:int,place:String,minute:int)->void:
 	if day==3:
 		var inlet:Control=pan.get_node("AddWater")
 		var inlet_point:Vector2=inlet.get_global_transform_with_canvas()*(inlet.size*.5)
+		w_key(true)
+		await process_frame
+		verify(flow.pours.tap==1 and flow.pours.keyboard_tap,"W starts filling")
+		w_key(false,true)
+		await process_frame
+		verify(not flow.pours.busy(),"Ctrl held during W release stops the stream")
 		var outlet:Control=pan.get_node("DrainWater")
 		var outlet_point:Vector2=outlet.get_global_transform_with_canvas()*(outlet.size*.5)
 		if "--flood" in OS.get_cmdline_user_args():
@@ -890,6 +972,8 @@ func visit(day:int,place:String,minute:int)->void:
 			await snap("kitchen-drained")
 			if flow.rack.visible: await click(pan.get_node("SeasonFromPan"),view)
 		turner_pointer(view,inlet_point,"down")
+		w_key(false)
+		verify(flow.pours.tap==1 and not flow.pours.keyboard_tap,"a stray W release does not stop pointer filling")
 		await create_timer(.26).timeout
 		turner_pointer(view,inlet_point,"up")
 		var partial:float = w.pan.water_ml
@@ -1066,6 +1150,10 @@ func visit(day:int,place:String,minute:int)->void:
 			var plate_point:Vector2=(piece.position-w.plate.center)/game._plating_canvas.PLATE_WORLD_RADII
 			verify(plate_point.length()<=1.0,"plate anchor survived the pan physics tick")
 	await snap("plate")
+	var recipes_before:int=game.repository.load_recipes().size()
+	if day==2:
+		# Simulate a temporarily unwritable cookbook in the isolated profile.
+		game.repository._write_allowed=false
 	if day==1:
 		var hint: String = game._word(game.GuestRequests.plating_hint({"brief_kind":"comfort"}))
 		verify((hint.contains("Soup bowl") and hint.contains("Ladle")) if flow.english else (hint.contains("汤碗") and hint.contains("从锅盛汤")),"plating explains the bowl and ladle in the active language")
@@ -1096,6 +1184,9 @@ func visit(day:int,place:String,minute:int)->void:
 		verify(absf(game.session.presentation.broth_ml-stock)<.01 and absf(w.pan.water_ml)<.01,"cannot ladle past the empty pan")
 		await click(serveware["汤倒回锅"],view)
 		verify(absf(w.pan.water_ml-stock)<.01 and not game.session.presentation.has("broth_ml"),"all broth returns once")
+		var message:Label=game.modal.find_child("PlateRequest",true,false)
+		verify(message.visible and not message.text.contains("ml"),"discard stale bowl volume after returning soup")
+		await snap("empty-bowl")
 		await click(flat,view)
 		verify(flat.button_pressed and not ladle.is_visible_in_tree(),"can use the plate again")
 		await click(bowl,view)
@@ -1308,6 +1399,19 @@ func visit(day:int,place:String,minute:int)->void:
 		if not verify(is_instance_valid(close),"end shift"):return
 		await click(close,view)
 		await create_timer(.26).timeout
+	if day==2:
+		var discard:Button=game.modal_body.get_node_or_null("LeaveWithoutRecipe")
+		verify(is_instance_valid(discard) and game.has_meta(game.TruckRecipeBook.PENDING),"failed recipe save offers a deliberate way out")
+		await snap("recipe-retry")
+		key(KEY_ESCAPE)
+		await process_frame
+		if not verify(is_instance_valid(game) and game._modal_kind=="result" and game.has_meta(game.TruckRecipeBook.PENDING),"Escape cannot discard an unsaved recipe"):return
+		game.repository._write_allowed=true
+		var repo=game.repository
+		await click(view.get_node("CloseCooking"))
+		await settle()
+		verify(repo.load_recipes().size()==recipes_before+1 and host.view=="world","saving again records the recipe once and returns to street")
+		return
 	var ledger:String = view.storage_folder+"/shifts.json"
 	var shift_id:String = view.result.get("session_id","")
 	var served:int = game.session.served

@@ -18,6 +18,9 @@ var selected:Array[String] = []
 var groups := [[],[]]
 var tab := 0
 var page := 0
+const PER_PAGE := 12
+var last_page := [0,0]
+var page_mark:Label
 var tabs:Array[Button] = []
 var next:Button
 var left:Button
@@ -54,7 +57,7 @@ func _ready() -> void:
 	add_child(slots)
 	for i in 2:
 		var caption:String = (["Fridge","Cupboard"] if english else ["冰箱","木柜"])[i]
-		var button:Button = game._dock_button(self,caption,_switch.bind(i,0),202,31)
+		var button:Button = game._dock_button(self,caption,_switch.bind(i),202,31)
 		button.name = ["Fridge","Cupboard"][i]
 		button.position = Vector2(74+i*234,54)
 		button.size.y = 64
@@ -69,6 +72,9 @@ func _ready() -> void:
 	right = game._dock_button(self,"Next" if english else "下一层",_turn.bind(1),165)
 	left.position = Vector2(697,816)
 	right.position = Vector2(952,816)
+	page_mark = _caption(Rect2(862,816,90,52),25)
+	page_mark.name = "ShelfPage"
+	page_mark.add_theme_stylebox_override("normal",UI.Fittings.stock("ticket",Color("fff1ce"),Vector2(4,4)))
 	next = game._dock_button(self,"To the board" if english else "去切菜",_unpack,306,34)
 	next.name = "ToBoard"
 	next.position = Vector2(146,742)
@@ -114,14 +120,21 @@ func open() -> void:
 	saved = remaining < game.Session.CAPACITY
 	order.text = game._word(game.service._order_text)
 	order.tooltip_text = order.text
-	_switch(0,0)
+	if not saved:
+		tab = 0
+		last_page = [0,0]
+	_switch(tab)
 	modulate.a = .15
 	create_tween().tween_property(self,"modulate:a",1.0,.14)
 
-func _switch(kind:int,index:int) -> void:
+func _pages() -> int:
+	return maxi(1,ceili(float(groups[tab].size())/PER_PAGE))
+
+func _switch(kind:int,index:=-1) -> void:
 	cancel_drag()
 	tab = kind
-	page = index
+	page = clampi(last_page[tab] if index<0 else index,0,_pages()-1)
+	last_page[tab] = page
 	for i in 2:
 		PaperAction.style(tabs[i],false,i==kind)
 		tabs[i].disabled = i==kind
@@ -132,7 +145,8 @@ func _switch(kind:int,index:int) -> void:
 	_rebuild()
 
 func _turn(direction:int) -> void:
-	_switch(tab,page+direction)
+	if picked.is_empty() and page+direction>=0 and page+direction<_pages():
+		_switch(tab,page+direction)
 
 func _draw() -> void:
 	var room := Art.texture("room")
@@ -149,33 +163,38 @@ func _draw() -> void:
 			draw_texture_rect_region(room,Rect2(603+306*i,-57,306,872.46),Rect2(Vector2.ZERO,Vector2(168,479)*unit))
 	draw_texture_rect(basket_tex,basket_frame,false,Color(1.06,1.06,1.02) if dragged and DROP.has_point(hand.position+grip) else Color.WHITE)
 
+func _cell(i:int) -> Rect2:
+	if tab==0:
+		var row := floori(i/3.0)
+		var bottom:float = [262,458,622,779][row]
+		var height:float = [153,160,135,110][row]
+		return Rect2(683+152*(i%3),bottom-height,146,height)
+	var shelf:float = [185,397,594,794][i%4]
+	return Rect2(632+306*floori(i/4.0),shelf-149,244,149)
+
+func _on_shelf(point:Vector2) -> bool:
+	for i in PER_PAGE:
+		if _cell(i).has_point(point): return true
+	return false
+
 func _rebuild() -> void:
 	for node in slots.get_children():
 		slots.remove_child(node)
 		node.queue_free()
-	var per := 12
 	var keys:Array = groups[tab]
-	var pages := maxi(1,ceili(float(keys.size())/per))
+	var pages := _pages()
+	page_mark.visible = pages>1
+	page_mark.text = "%d/%d"%[page+1,pages]
 	left.visible = pages>1
 	right.visible = pages>1
 	left.disabled = page<=0
 	right.disabled = page>=pages-1
-	for i in per:
-		var index := page*per+i
+	for i in PER_PAGE:
+		var index := page*PER_PAGE+i
 		if index>=keys.size(): break
 		var key:String = keys[index]
 		if key in selected: continue
-		var area:Rect2
-		if tab==0:
-			var row := floori(i/3.0)
-			var bottom:float = [262,458,622,779][row]
-			var height:float = [153,160,135,110][row]
-			area = Rect2(683+152*(i%3),bottom-height,146,height)
-		else:
-			var row := i%4
-			var bottom:float = [185,397,594,794][row]
-			area = Rect2(632+306*floori(i/4.0),bottom-149,244,149)
-		_item(key,area,false)
+		_item(key,_cell(i),false)
 	for i in selected.size():
 		var center := DROP.get_center()+Vector2((i-(selected.size()-1)*.5)*132,-27)
 		_item(selected[i],Rect2(center-Vector2(64,70),Vector2(128,140)),true)
@@ -184,7 +203,9 @@ func _rebuild() -> void:
 	queue_redraw()
 
 func _default_label() -> void:
-	if selected.size()>=mini(remaining,3):
+	if remaining<=0:
+		label.text = "All portions are on the counter" if english else "食材都在料理台上了"
+	elif selected.size()>=mini(remaining,3):
 		label.text = "Take one out to swap" if english else "取出一样就能换"
 	elif selected.is_empty():
 		label.text = "Drag into the basket" if english else "把食材拖进篮子"
@@ -206,6 +227,13 @@ func _paint_bottom(key:String,texture:Texture2D) -> float:
 				_stock_bottom[key] = float(y+1)/pixels.get_height()
 				return _stock_bottom[key]
 	return 1.0
+
+func _lift(icon:TextureRect, target:Vector2) -> void:
+	var old:Tween = icon.get_meta("lift") if icon.has_meta("lift") else null
+	if old: old.kill()
+	var lift := icon.create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	icon.set_meta("lift",lift)
+	lift.tween_property(icon,"position",target,.09)
 
 func _item(key:String,area:Rect2,inside:bool) -> void:
 	var button := Button.new()
@@ -237,10 +265,10 @@ func _item(key:String,area:Rect2,inside:bool) -> void:
 	button.mouse_entered.connect(func():
 		if not picked.is_empty(): return
 		label.text = button.accessibility_name
-		icon.create_tween().tween_property(icon,"position",rest+Vector2.UP*7,.09))
+		_lift(icon,rest+Vector2.UP*7))
 	button.mouse_exited.connect(func():
-		_default_label()
-		icon.create_tween().tween_property(icon,"position",rest,.08))
+		if picked.is_empty(): _default_label()
+		_lift(icon,rest))
 	button.gui_input.connect(func(e:InputEvent):
 		if e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_LEFT and e.pressed and picked.is_empty():
 			picked = key
@@ -259,7 +287,13 @@ func _item(key:String,area:Rect2,inside:bool) -> void:
 	slots.add_child(button)
 
 func _input(event:InputEvent) -> void:
-	if picked.is_empty() or not is_visible_in_tree() or game.modal.visible: return
+	if not is_visible_in_tree() or game.modal.visible: return
+	if event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
+		if event.position.x>=590 and _pages()>1:
+			_turn(1 if event.button_index==MOUSE_BUTTON_WHEEL_DOWN else -1)
+			get_viewport().set_input_as_handled()
+		return
+	if picked.is_empty(): return
 	if event is InputEventMouseMotion:
 		if not event.button_mask & MOUSE_BUTTON_MASK_LEFT:
 			cancel_drag()
@@ -276,7 +310,7 @@ func _input(event:InputEvent) -> void:
 		elif event.button_index==MOUSE_BUTTON_LEFT and not event.pressed:
 			var key := picked
 			var tap :bool = not dragged and event.position.distance_to(press)<=10
-			var valid :bool = DROP.has_point(event.position) if key not in selected else event.position.x>588
+			var valid :bool = DROP.has_point(event.position) if key not in selected else _on_shelf(event.position)
 			cancel_drag()
 			if not event.canceled and (tap or valid): _take(key)
 			get_viewport().set_input_as_handled()
@@ -300,6 +334,11 @@ func _take(key:String,by_key:=false) -> void:
 	if key in selected:
 		selected.erase(key)
 	elif selected.size()<mini(remaining,3):
+		# The board empties in one batch. Don't spend stock on a batch that
+		# cannot fit even after draining the water.
+		if not game.prep.fits_after_draining(selected+[key]):
+			label.text = "Too much for one pan" if english else "一锅放不下，换小一点的吧"
+			return
 		selected.append(key)
 	else:
 		_default_label()
