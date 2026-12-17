@@ -30,3 +30,21 @@
 
 - 更新 ZIP 的 SHA-256 为 `30d535e4537deb90a083d90783570e05c74208527f2ef3fa64e72c19bcf6935c`。
 - `modules/restaurant/domain/guest_requests.gd` 的 SHA-256 为 `e8a3cc2d05fe715ea5eba71343b1bde23035d3d07b8d52e76cf7e2fa77aad58d`。
+
+## 第二轮 · 接着点餐时说过的话聊
+
+保留简短的口味判断。有人会想起刚输的棋，有人吃完了还在听同一首歌。BEETMAN 点单时说要猜配料，才会在这餐猜。拿番茄和面包测试时他能猜出番茄，换成了没熟的土豆仍会先提土豆。只有盘里真有面包，客人才会说蘸蛋黄。保留原本的点单、剧情、评分和旧留言。
+
+此次独立包 `68dd39af` 基于 Skillet b6e74b85，65 份餐车脚本、着色器和数据与工作树逐项比对。更新 ZIP 的 SHA-256 为 `68dd39af8a5d94197960def901c342148d9be23809969f2df6ed6565b6ce6b9e`。用于测试的回复文件 SHA-256 为 `7ee035a55a018d48d0b9a59895b700b79a357246fbeade3ac2e2aeee5579a5c4`。这轮替换了前一轮的部分台词，下面是本次实际出餐记录。游戏自己抽取当天客人，两列不是互译。
+
+| 天 | 中文 | English |
+| --- | --- | --- |
+| 1 | chenyuan · 这胡萝卜哪儿买的？真甜。 | chenyuan · Where'd you get these carrots? They're so sweet. |
+| 2 | wu_wu · 还好没分它一半。 | yuxingqing · Finally, a hot meal. |
+| 3 | zhou_xiaoliu · 这土豆还有点硬，没熟透吧？ | wu_wu · This potato's still crunchy in the middle. |
+| 4 | zhou_xiaoliu · 我还以为颜色会多一点呢。 | chenyuan · Oh, it's gone cold. |
+| 5 | maya · 蘑菇配着番茄吃还挺鲜的。 | xanni · I'm done already? The song's still playing. |
+
+初次从带有启动配置的目录用外部脚本挂载 PCK，单测结果虽正常，但日志报 dear_update_mount.gd 缺失，未计作通过。重测从隔离目录使用相同 SHA-256 的 PCK，外置脚本只加载一次更新包。独立 EXE 则按真实启动入口另测。第一轮图形回放中，Maya 和夏透明分别在中、英文的第二天与第五天遇到单独的番茄和番茄加蘑菇，原本两天连说同一句。补上两位客人各自对蘑菇的反应，再用同样的两道菜复测两种语言，随后重新跑双语五天。重复上节的图形输入流程，隔离存档。五天 960×540 中文 993 项、1280×720 英文 993 项，显示的句子和写下的留言相同。两语单测 1646 项通过，另外保存了 11 人各五天、每人每天两份不同菜的对话样本。看过两语各五张出餐画面。原来的纸框、字形、音效未变。实机使用引擎脚本回放，未逐人手动重玩，未改统一发布入口。
+
+本机记录位于 `D:/Codex-build-cache/TruckAside-1217/final-*`。双语展示页位于 `D:/CodexDeliveries/DearSomewhere-TruckTalk-68dd39af/QA/index.html`。顶部是从单测导出的点餐、饭后文案对照，下方是这十份订单的实机原图。独立 EXE 启动加载了上述 ZIP，退出码 0。

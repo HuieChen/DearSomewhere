@@ -54,7 +54,8 @@ const REQUESTS := {
 static func apply(guest: Dictionary, day: int, english: bool) -> void:
 	var options: Array = REQUESTS.get(str(guest.get("id", "")), [])
 	if options.is_empty(): return
-	var request: Array = options[posmod(day - 1, options.size())]
+	var slot := posmod(day - 1, options.size())
+	var request: Array = options[slot]
 	guest["brief_kind"] = request[0]
 	guest["brief_en"] = english
 	guest["quote"] = request[2 if english else 1]
@@ -66,6 +67,7 @@ static func apply(guest: Dictionary, day: int, english: bool) -> void:
 		guest.likes_burnt = false
 		guest.cut_preference = ""
 		guest.review_voice = "deadpan"
+		guest["guess_ingredients"] = slot == 2  # “先别说放了什么，我猜。”
 
 static func first_orders(customers: Array, english: bool) -> Array[Dictionary]:
 	var orders: Array[Dictionary] = []
@@ -221,16 +223,16 @@ static func _warm_words(ids: Dictionary, who: String, soup: bool, warm: bool) ->
 		if ids.has("tomato"): return ["这汤酸酸的，挺开胃。", "I like that little bit of tang in the soup."]
 		if ids.has("mushroom"): return ["这蘑菇汤真鲜。", "The mushrooms make such a good broth."]
 		if ids.has("carrot"): return ["这汤喝着还有点甜呢。", "There's a little sweetness to the soup."]
-		if ids.has("potato"): return ["这汤挺好喝的。", "I like the broth."]
+		if ids.has("potato"): return ["汤还有吗？再来半碗就行。", "Any soup left? Just half a bowl."]
 		return ["喝完暖和多了。", "I needed that hot soup."]
 	if ids.has("mushroom"): return ["蘑菇趁热吃真香。", "I love mushrooms straight from the pan."]
 	if ids.has("potato"): return ["土豆还是得趁热吃。", "Potatoes are so good straight out of the pan."]
 	if ids.has("pumpkin"): return ["南瓜真甜。", "That pumpkin's so sweet."]
-	if ids.has("carrot"): return ["这胡萝卜还挺甜的。", "These carrots are really sweet."]
+	if ids.has("carrot"): return ["这胡萝卜哪儿买的？真甜。", "Where'd you get these carrots? They're so sweet."]
 	if who == "yuxingqing": return ["可算吃上热乎的了。", "Finally, a hot meal."]
 	return ["嗯，吃点热的舒服多了。", "A hot meal really hits the spot."]
 
-static func _free_words(who: String, good: bool) -> Array:
+static func _free_words(who: String, good: bool, ids: Dictionary) -> Array:
 	if not good:
 		match who:
 			"naonao": return ["还行吧，我吃饱了。", "It was okay. I'm full."]
@@ -238,15 +240,17 @@ static func _free_words(who: String, good: bool) -> Array:
 		return ["还行。", "It was okay."]
 	match who:
 		"mossner": return ["好吃。你给自己留了没？", "That's good. Did you save yourself some?"]
-		"xanni": return ["好吃啊。你也尝了没？", "This is good. Have you tried it?"]
-		"chenyuan": return ["幸亏听你的，真好吃。", "I'm glad I let you pick. That was good."]
-		"maya": return ["我还以为吃不完呢。", "I didn't think I'd finish all that."]
+		"xanni": return ["一首歌都没听完，我就吃完了。", "I'm done already? The song's still playing."]
+		"chenyuan": return ["下回还让你挑。", "You can pick for me next time, too."]
+		"maya": return ["刚才饿得我一行字看了三遍。", "I was so hungry I read the same line three times."]
 		"mingming": return ["我光顾着吃，忘了画了。", "Oh, I forgot to draw it before I dug in."]
-		"zhou_xiaoliu": return ["这个我爱吃。", "I really like this."]
-		"xia_touming": return ["嗯，好吃。", "Mm, that's good."]
-		"naonao": return ["我还能再吃一盘！", "I could eat another plate of that!"]
-		"wu_wu": return ["我都吃撑了。", "I'm stuffed."]
-		"yuxingqing": return ["吃饱了，谢谢啊。", "I'm full. Thanks for lunch."]
+		"zhou_xiaoliu": return ["刚才看你做就馋了。", "I was getting hungry just watching you cook."]
+		"xia_touming":
+			if ids.has("mushroom"): return ["蘑菇我还能再吃点儿。", "I could go for a few more mushrooms."]
+			return ["嗯，好吃。", "Mm, that's good."]
+		"naonao": return ["吃饱了！我得把刚才那局赢回来。", "Right, I'm full. Time for a rematch!"]
+		"wu_wu": return ["还好没分它一半。", "Glad I didn't split it with the dog."]
+		"yuxingqing": return ["咦？我还以为剩了一口呢。", "Oh, I thought I had one bite left."]
 	return ["好吃，谢谢。", "That was good, thanks."]
 
 ## Returns whether the plate met a request with a gameplay bonus.
@@ -305,13 +309,13 @@ static func review(snapshot: Dictionary, guest: Dictionary, catalog: Dictionary,
 		var seasoned: bool = float(result.get("seasoning_ml", 0.0)) > 0.0 or not snapshot.get("presentation", {}).get("strokes", []).is_empty()
 		if who == "beetman" and unusual:
 			matched = true
-			words = ["这个做成罐头肯定有人买。", "You know what? I'd put that in a tin."]
+			words = ["真做成罐头，我得给自己留两罐。", "If I do tin this, I'm keeping a couple for myself."]
 		elif ids.size() >= 2:
 			matched = true
 			match who:
-				"beetman": words = ["这个味儿我喜欢。", "I like the taste of that."]
-				"naonao": words = ["一起吃更好吃！", "Hey, they're even better together!"]
-				"xia_touming": words = ["这么吃还挺不错。", "I've never had them together. I like it."]
+				"beetman": words = ["你别说，这俩还挺搭。", "Those two go together surprisingly well."]
+				"naonao": words = ["咦？分开吃还没这么好吃。", "Hey, they're better together!"]
+				"xia_touming": words = ["你猜对了，我喜欢。", "You guessed right. I like it."]
 				_: words = ["没想到这么搭。", "I wouldn't have put those together. They're good."]
 		elif ids.size() == 1 and seasoned:
 			words = ["这黄瓜怎么拌的？挺好吃的。", "What did you put on this cucumber? It's good."] if ids.has("cucumber") else ["你放了什么呀？我没尝出来。", "What did you put in this? I can't quite place it."]
@@ -319,13 +323,15 @@ static func review(snapshot: Dictionary, guest: Dictionary, catalog: Dictionary,
 			words = ["就黄瓜呀？", "Just cucumber?"]
 		else:
 			words = ["就这一样啊？", "Is that it?"]
+		if matched and guest.get("guess_ingredients", false):
+			words = ["番茄我尝出来了。另一样呢？", "I got the tomato. What was the other one?"] if ids.size() == 2 and ids.has("tomato") else ["猜不出来，还是你说吧。", "I give up. What was in it?"]
 	elif kind == "palette":
-		if colours.size() < 2:
+		if who == "mingming":
+			words = ["我今天穿得有这么素吗？", "Is my outfit really that plain?"] if colours.size() < 2 else ["还真有点像我这身。", "It does look a bit like my outfit."]
+		elif colours.size() < 2:
 			words = ["我还以为颜色会多一点呢。", "I thought there'd be more colour."]
-		elif who == "mingming":
-			words = ["这盘真好看。", "Oh, that's pretty."]
 		elif who == "zhou_xiaoliu":
-			words = ["这几样摆一起还挺好看的。", "I like those colours together."]
+			words = ["这几个颜色我回去也试试。", "I might try those colours together when I get home."]
 		else:
 			words = ["摆得真好看，都有点舍不得吃了。", "It's almost too pretty to eat."]
 	elif kind == "comfort":
@@ -342,6 +348,8 @@ static func review(snapshot: Dictionary, guest: Dictionary, catalog: Dictionary,
 			matched = true
 			if sweet:
 				words = ["这胡萝卜怎么这么甜呀？", "How did you get the carrots so sweet?"] if ids.has("carrot") else ["甜丝丝的，我喜欢。", "Just a little sweet. I like it."]
+			elif ids.has("tomato") and ids.has("mushroom"):
+				words = ["蘑菇配着番茄吃还挺鲜的。", "I like the mushrooms with a bit of tomato."]
 			elif ids.has("tomato"):
 				words = ["我就爱吃这种带点酸的番茄。", "I love tomatoes with a bit of tang."]
 			elif ids.has("cucumber"):
@@ -355,15 +363,15 @@ static func review(snapshot: Dictionary, guest: Dictionary, catalog: Dictionary,
 		matched = not contrast.is_empty()
 		match contrast:
 			"sauce":
-				words = ["我倒觉得不蘸酱更好吃。", "I like the ones without sauce better."] if who == "maya" else ["还是蘸了酱的好吃。", "I like it better with the sauce."]
+				words = ["我倒更喜欢没蘸酱的。", "I like the ones without sauce better."] if who == "maya" else ["还是蘸了酱的好吃。", "I like it better with the sauce."]
 			"ingredients":
-				words = ["我把好吃的都挑走了。", "I picked out all my favourites."] if who == "naonao" else ["我更喜欢这边的。", "I liked this side better."]
+				words = ["我把喜欢的留到最后吃了。", "I saved the best bits for last."] if who == "naonao" else ["我更喜欢这边的。", "I liked this side better."]
 			_:
 				words = ["我怎么吃着都一个味儿？", "It all tasted pretty much the same to me."]
 	else:
-		words = _free_words(who, float(snapshot.get("quality", 0)) >= .65)
+		words = _free_words(who, float(snapshot.get("quality", 0)) >= .65, ids)
 	if matched and set_egg and kind=="comfort" and float(snapshot.get("water_ml",0.0)) < SOUP_TASTE_ML:
-		words = ["我就喜欢这种溏心蛋。", "I love a runny yolk."]
+		words = ["面包蘸着蛋黄，正好。", "That bread was perfect for the yolk."] if ids.has("bread") else ["我特意把蛋黄留到最后了。", "I saved the yolk for last."]
 	result.feedback = words[1 if en else 0]
 	result.detail = ""
 	if not dry_edge and (not unusual or curious): result.reason = "guest_request"

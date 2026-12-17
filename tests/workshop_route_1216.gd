@@ -36,6 +36,13 @@ func run()->void:
     await shot("beach")
     verify(host.modal.is_processing() and host.modal.clock>0.0,"bottles move when opened from the cover")
     verify(is_instance_valid(node("Drift0")),"first bottle at title shore")
+    await click("Drift0")
+    await settle(.42)
+    await click("BottleNext")
+    await settle(.52)
+    verify(host.modal.opener.phase==2 and node("SeaMail").get_meta("unread")==1,"uncorking alone is not reading")
+    await click("ShoreClose")
+    verify(is_instance_valid(node("Drift0")),"close tab cancels a half-open letter")
     await key(KEY_ESCAPE)
     verify(not is_instance_valid(host.modal) and node("SeaMail").get_meta("unread")==1,"looking at water does not read mail")
     for day in 5:
@@ -52,6 +59,7 @@ func run()->void:
             await click("SeaMail")
             await shot("two")
             await click("Drift2")
+            await open_incoming(true)
             await settle(.2)
             await shot("letter3")
             await key(KEY_ESCAPE)
@@ -63,7 +71,7 @@ func run()->void:
             var near_hull=node("Drift11").get_node("GlassAndSurf")
             var far_hull=node("Drift10").get_node("GlassAndSurf")
             var gap:Vector2=near_hull.global_position-far_hull.global_position
-            verify(near_hull.material==node("ShoreBreak").material and far_hull.material==near_hull.material,"incoming glass uses moving shore for foreground waves")
+            verify(near_hull.front.shader==node("ShoreBreak").material.shader and far_hull.front.shader==near_hull.front.shader,"incoming glass uses moving shore for foreground waves")
             var motion:=0.0
             for tick in 7:
                 await settle(.2)
@@ -80,10 +88,11 @@ func run()->void:
         if not verify(is_instance_valid(host.modal),"mounted day "+str(day+1)):quit(1);return
         var d=host.modal.desk
         verify(host.modal.context=="personal_compose" and is_instance_valid(d.folio),"personal day "+str(day+1))
+        verify(not is_instance_valid(d.composer) and not is_instance_valid(d.tape_work) and d.stocks.is_empty(),"one active editor")
         if day==0:
             await shot("personal")
             await press("DeskSeaMail")
-            verify(is_instance_valid(node("Drift0")),"desk shore access")
+            verify(is_instance_valid(node("Drift0")) and d.coast.audio==d.audio,"desk shore reuses audio")
             await key(KEY_ESCAPE)
             verify(not is_instance_valid(d.coast) and d.folio.closed,"return from shore to untouched sheet")
             await check_quill(d)
@@ -230,7 +239,7 @@ func run()->void:
             await shot("shore")
             await settle(.65)
             await shot("swell")
-            verify(is_instance_valid(node("ShoreBreak")) and d.bottle.material==node("ShoreBreak").material,"outgoing glass uses moving shore for foreground waves")
+            verify(is_instance_valid(node("ShoreBreak")) and d.bottle.floating.front.shader==node("ShoreBreak").material.shader,"outgoing glass uses moving shore for foreground waves")
             await press("ShoreLetters")
             verify(is_instance_valid(node("Drift0")),"can receive at launching spot")
             await key(KEY_ESCAPE)
@@ -238,7 +247,7 @@ func run()->void:
             await drag(Vector2(703,533),Vector2(710,502))
             verify(not d.bottle.released,"short movement keeps the bottle")
             await press("ShoreBack")
-            verify(not d.bottle.at_sea and d.bottle.material==null,"return to dry desk with bottle")
+            verify(not d.bottle.at_sea and not is_instance_valid(d.bottle.floating),"return to dry desk with bottle")
             await press("BottleSea")
             await settle(.55)
             await drag(Vector2(709,521),Vector2(744,393))
@@ -254,19 +263,36 @@ func run()->void:
             var blocked:=ProjectSettings.globalize_path("user://solmere_sea_mail.json.tmp")
             verify(DirAccess.make_dir_absolute(blocked)==OK,"isolate a tide log write failure")
             await press("Drift0")
+            await open_incoming(false)
             verify(node("DeskSeaMail").get_meta("unread")==1,"unsaved reading stays unread")
             await press("ReturnToTide")
             verify(DirAccess.remove_absolute(blocked)==OK,"clear the isolated obstruction")
             await press("Drift0")
+            await settle(.44)
+            await shot("uncork")
+            await drag(Vector2(941,340),Vector2(963,340))
+            await settle(.32)
+            verify(d.coast.opener.phase==3 and d.coast.opener.cork_seated,"return a short cork pull")
+            await drag(Vector2(941,340),Vector2(1056,340))
+            await settle(.3)
+            await shot("drawout")
+            verify(d.coast.opener.phase==2 and d.audio.last_clip=="cork_pop","physical cork release")
+            await drag(Vector2(684,340),Vector2(1143,340))
+            await settle(.28)
+            await shot("unroll")
+            verify(d.coast.opener.phase==1 and node("DeskSeaMail").get_meta("unread")==1,"rolled is unread")
+            await drag(Vector2(1027,336),Vector2(1027,572),"opening")
             await settle(.3)
             await shot("received")
-            verify(d.coast.hulls.size()==1 and d.coast.hulls[0].name=="UncorkedBottle" and d.coast.hulls[0].material==d.coast.water.material,"empty bottle remains in the same water")
+            verify(d.coast.hulls.size()==1 and d.coast.hulls[0].name=="UncorkedBottle" and d.coast.hulls[0].front.shader==d.coast.water.material.shader,"empty bottle remains in the same water")
             verify(is_instance_valid(node("SeaLetter")) and node("DeskSeaMail").get_meta("unread")==0,"read one bottle, clear one badge")
             await press("ReturnToTide")
             await shot("empty")
             await press("ToggleSeaArchive")
             await shot("kept")
             await press("Drift0")
+            await open_incoming(false)
+            verify(node("DeskSeaMail").get_meta("unread")==0,"reread does not decrement count twice")
             await key(KEY_ESCAPE)
             await key(KEY_ESCAPE)
             verify(not is_instance_valid(d.coast) and d.bottle.released and JSON.stringify(d.draft())==before_read,"return to launch without touching private writing")
@@ -318,6 +344,29 @@ func run()->void:
                 await settle(4.85)
                 await press("ShoreDone")
                 await press("Edit")
+            if day==4:
+                await press("ResidentLetters")
+                verify(not is_instance_valid(node("OfficeEnvelope_sea")),"no duplicate sea route among commissions")
+                await press("TakeLetter")
+                await settle(.3)
+                verify(d.is_story_job() and is_instance_valid(d.composer) and is_instance_valid(d.tape_work),"commission tools available")
+                d.switch_letter("own")
+                await settle(.3)
+                verify(d.leaf().text=="Private reply" and not is_instance_valid(d.composer),"restore private desk after commission")
+                var private_draft:=JSON.stringify(d.draft())
+                d._find_reply("STILL")
+                await settle(.24)
+                verify(d.folio.section==5 and not d.folio.closed and JSON.stringify(d.draft())==private_draft,"resident clipping stays in folio")
+                await press("DeskSeaMail")
+                await press("Drift11")
+                await open_incoming(false)
+                await press("SeaScrap2")
+                await settle(.4)
+                verify(d.active_letter()==d.Letters.sea_letters[11].letter_id and d.draft().get("shared_word")=="TOMORROW","keep a sea clipping")
+                verify(d.leaf().layers.size()==1 and d.folio.eligible(d.leaf().layers[0].id),"sea scrap in current editor")
+                d.switch_letter("own")
+                await settle(.34)
+                verify(d.leaf().text=="Private reply","keep private draft separate")
         host.modal.request_close()
         await settle(.45)
     host._shop_room("bookstore")
@@ -408,6 +457,14 @@ func run()->void:
     if errors.is_empty():root.propagate_notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
     else:quit(1)
 
+func open_incoming(outside:bool)->void:
+    await settle(.45)
+    for step in 3:
+        if outside:await click("BottleNext")
+        else:await press("BottleNext")
+        await settle(.84 if step==2 else .51)
+    verify(is_instance_valid(node("ReturnToTide")) and node("SeaLetter").is_visible_in_tree(),"fully unrolled letter")
+
 func tap(at:Vector2)->void:
     await click_at(at*1600/1440)
 
@@ -416,7 +473,7 @@ func press(id:String)->void:
     if not verify(is_instance_valid(b) and b.is_visible_in_tree(),"visible "+id):return
     await tap(b.get_global_rect().get_center())
 
-func drag(a:Vector2,b:Vector2)->void:
+func drag(a:Vector2,b:Vector2,capture:="")->void:
     for i in 12:
         var e:InputEventMouse
         if i==0 or i==11:
@@ -429,6 +486,10 @@ func drag(a:Vector2,b:Vector2)->void:
         e.global_position=e.position
         Input.parse_input_event(e)
         await process_frame
+        if i==5 and not capture.is_empty():
+            await shot(capture)
+            verify(node("SeaLetter").visible and node("SeaLetter").clip_contents,"paper follows hand halfway down")
+            verify(node("DeskSeaMail").get_meta("unread")==1,"half-unrolled paper stays unread")
     await settle(.22)
 
 func rapid_click(at:Vector2)->void:

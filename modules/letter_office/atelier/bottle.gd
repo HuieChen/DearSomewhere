@@ -1,6 +1,9 @@
 extends Control
 ## All movement is relative to the mouth, including the reverse reading sequence.
 var office
+var pages:=1
+var incoming:=false
+var floating:Coast.FloatGlass
 var phase:=0
 var kind:=0
 var tag:=false
@@ -27,14 +30,18 @@ func _ready()->void:
 	phase=3 if opening else 0
 	progress=phase
 	cork_seated=opening
-	for key:String in ["in","out"]:
-		var wav:=AudioStreamWAV.load_from_buffer(FileAccess.get_file_as_bytes("res://modules/letter_office/atelier/art/cork_"+key+".wav.bin"))
-		if wav:office.audio.bank["cork_close" if key=="in" else "cork_pop"]=wav
+	set_process(false)
+	office.audio.bank["cork_pop"]=Coast.cork("out")
+	if not opening:office.audio.bank["cork_close"]=Coast.cork("in")
 	update_tray()
 
 func update_tray()->void:
 	if is_instance_valid(tray):remove_child(tray);tray.queue_free()
 	tray=Control.new();tray.mouse_filter=MOUSE_FILTER_IGNORE;tray.size=size;add_child(tray)
+	if incoming:
+		if phase==0:office.finish_reading()
+		else:office.opening_controls(self,tray)
+		return
 	if at_sea:
 		shore_tray()
 		return
@@ -73,7 +80,9 @@ func go_to_sea()->void:
 	if phase!=3 or opening or at_sea:return
 	at_sea=true;dragging=false;distance=0;tide=0
 	water=Coast.water(self,true)
-	material=water.material
+	floating=Coast.afloat(self,water,kind,1.0,tag,pages)
+	set_process(true)
+	_process(0)
 	queue_redraw()
 	update_tray()
 	office.audio.play("SEA_WAVE",.5)
@@ -98,7 +107,8 @@ func shore_tray()->void:
 func leave_shore()->void:
 	if released:return
 	at_sea=false;dragging=false;distance=0
-	material=null
+	set_process(false)
+	remove_child(floating);floating.queue_free();floating=null
 	if is_instance_valid(water):remove_child(water);water.queue_free();water=null
 	update_tray();queue_redraw()
 
@@ -117,7 +127,8 @@ func release_bottle()->void:
 func _process(delta:float)->void:
 	if not at_sea or not visible:return
 	tide+=delta
-	queue_redraw()
+	var travel:float=1-pow(1-distance,1.55)
+	floating.pose(sea_center(travel),Vector2.ZERO,.61-.505*travel,sea_angle(travel),tide*1.81)
 
 func sea_input(e:InputEvent)->void:
 	if released:return
@@ -144,8 +155,8 @@ func back()->void:
 	else:animate(phase-1)
 
 func advance()->void:
-	if tween and tween.is_running():return
-	if not opening and office.work().pages.size()>LIMIT[kind]:
+	if (tween and tween.is_running()) or dragging:return
+	if not opening and pages>LIMIT[kind]:
 		set_progress(float(phase))
 		var line=office.label(tray,office.t("纸卷太宽了，换大瓶或减少页数。","Too many sheets. Try a bigger bottle."),Rect2(453,131,650,44),22,Color("fff1cf"))
 		get_tree().create_timer(2).timeout.connect(line.queue_free)
@@ -157,9 +168,12 @@ func advance()->void:
 	animate(phase+(-1 if opening else 1))
 
 func animate(to:int)->void:
-	if maxi(phase,to)<3:office.audio.play("PAPER_SLIDE")
+	if incoming and to==0:office.audio.play("PAGE_TURN",.79)
+	elif maxi(phase,to)<3:office.audio.play("PAPER_SLIDE")
 	tween=create_tween()
+	if incoming:tray.hide()
 	var time:=.85 if mini(phase,to)==0 else .62
+	if incoming:time=.76 if mini(phase,to)==0 else .43
 	tween.tween_method(set_progress,progress,float(to),maxf(.12,time*absf(to-progress))).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	tween.tween_callback(func():phase=to;update_tray())
 
@@ -169,11 +183,16 @@ func set_progress(value:float)->void:
 	elif value<=2.72 and cork_seated:
 		office.audio.play("CORK_OPEN",1.0);cork_seated=false
 	progress=value
+	if incoming and phase==1:
+		office.reveal_paper(1-progress)
+		self_modulate.a=smoothstep(.25,.98,progress)
+		tray.modulate.a=smoothstep(.75,1.0,progress)
 	queue_redraw()
 
 func _gui_input(e:InputEvent)->void:
 	if tween and tween.is_running():return
 	if at_sea:sea_input(e);return
+	if incoming and (phase==0 or not tray.visible):return
 	if (opening and phase==0) or (not opening and phase==3):return
 	var step:=phase-1 if opening else phase
 	if e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_LEFT:
@@ -188,7 +207,7 @@ func _gui_input(e:InputEvent)->void:
 		elif dragging:
 			track(e.position,step)
 			dragging=false
-			if absf(progress-phase)>=.5:advance()
+			if absf(progress-phase)>=.5 or (incoming and e.position.distance_to(down)<6):advance()
 			else:animate(phase)
 	if e is InputEventMouseMotion and dragging:
 		track(e.position,step)
@@ -210,11 +229,11 @@ func writing(roll:float,slide:float)->void:
 	var page_h:=456.6
 	var visible_h:=page_h*(1-roll)
 	var start:=-visible_h*.5
-	var radius:float=sqrt(roll)*(36+office.work().pages.size()*2.0)+smoothstep(.91,1.0,slide)*14
+	var radius:float=sqrt(roll)*(36+pages*2.0)+smoothstep(.91,1.0,slide)*14
 	var axis:=start+visible_h
 	var face:=Rect2(x,start,325,visible_h)
 	if visible_h>1:
-		for sheet in range(office.work().pages.size()-1,0,-1):
+		for sheet in range(pages-1,0,-1):
 			draw_rect(Rect2(face.position+Vector2(-5,-3)*sheet,face.size),Color("dac39d"))
 		draw_rect(face,Color("faeacd"))
 		if image:draw_texture_rect_region(image,face,Rect2(Vector2.ZERO,image.get_size()*Vector2(1,1-roll)))
@@ -229,10 +248,7 @@ func sea_angle(travel:float)->float:
 	return -.18+.065*travel+.078*sin(tide*1.81-.75)
 
 func _draw()->void:
-	if at_sea:
-		var travel:float=1-pow(1-distance,1.55)
-		Coast.afloat(self,sea_center(travel),Vector2.ZERO,.61-.505*travel,sea_angle(travel),kind,tide*1.81,1.0,tag,office.work().pages.size())
-		return
+	if at_sea:return
 	var h:float=Art.HEIGHT[kind]
 	var slide:=clampf(progress-1,0,1)
 	var cork:=clampf(progress-2,0,1)
@@ -241,8 +257,10 @@ func _draw()->void:
 	draw_set_transform_matrix(pose)
 	Art.oval(self,Vector2(-50,h),Vector2(210,12),Color("45271855"))
 	Art.back(self,kind)
-	writing(minf(progress,1),slide)
+	if not incoming or progress>=1.0:writing(minf(progress,1),slide)
 	var plug:=Vector2(741+342*smoothstep(.2,.92,progress),522)-center
 	plug=plug.lerp(Vector2(278,0),smoothstep(0,.68,cork)).lerp(Vector2(215,0),smoothstep(.68,1,cork))
+	if incoming and progress<2.32:
+		Art.oval(self,plug+Vector2(47,48),Vector2(49,6),Color("1839444d"))
 	Art.front(self,kind,plug,tag,false,pose)
 	draw_set_transform_matrix(Transform2D.IDENTITY)

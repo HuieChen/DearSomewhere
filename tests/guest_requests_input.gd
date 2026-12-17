@@ -13,6 +13,7 @@ func _initialize()->void:
 	for english in [false,true]:
 		check_thermal_guest_review(model, english)
 		check_spoken_replies(model, english)
+		check_order_callbacks(model, english)
 		for day in range(1,6):
 			var guests=Guests.profiles(source,day,english)
 			check_first_orders(model, guests, english)
@@ -204,3 +205,55 @@ func check_spoken_replies(model, english: bool) -> void:
 		verify(first.feedback == model._evaluate(model.plate(),free).feedback, "preview and serving keep the same words")
 		replies[first.feedback] = true
 	verify(replies.size()==4,"four neighbours can enjoy the same meal in their own words")
+
+func check_order_callbacks(model, english: bool) -> void:
+	var requests = preload("res://modules/restaurant/domain/guest_requests.gd")
+	model.setup()
+	var tomato := {"id":"tomato", "heat":8.0}
+	var bread := {"id":"bread", "heat":8.0}
+	model.dish = [tomato, bread]
+	var guest := {"id":"beetman"}
+	requests.apply(guest, 3, english)
+	var guessing: Dictionary = model._evaluate(model.plate(), guest)
+	verify(guessing.feedback.contains("tomato" if english else "番茄"), "the guess identifies one of the two ingredients")
+	requests.apply(guest, 4, english)
+	var regular: Dictionary = model._evaluate(model.plate(), guest)
+	verify(regular.feedback != guessing.feedback and regular.score == guessing.score, "the next order ends the guessing game without changing taste credit")
+	requests.apply(guest, 3, english)
+	model.dish = [tomato, {"id":"potato","heat":0.0}]
+	verify(model._evaluate(model.plate(),guest).reason == "raw", "the guessing game does not mask raw food")
+	model.dish = [tomato, bread]
+	for sample: Array in [["xanni",2,"song","歌"],["maya",1,"line","一行字"],["naonao",3,"rematch","赢回来"],["wu_wu",2,"dog","它"]]:
+		guest = {"id":sample[0]}
+		requests.apply(guest, sample[1], english)
+		var reply: Dictionary = model._evaluate(model.plate(),guest)
+		verify(reply.feedback.contains(sample[2] if english else sample[3]), "the meal follows the opening remark of " + str(guest.id))
+	guest = {"id":"mingming"}
+	requests.apply(guest, 1, english)
+	model.dish = [tomato]
+	var outfit: Dictionary = model._evaluate(model.plate(),guest)
+	requests.apply(guest, 2, english)
+	var sketch: Dictionary = model._evaluate(model.plate(),guest)
+	verify(outfit.feedback.contains("outfit" if english else "穿") and sketch.feedback.contains("draw" if english else "画"), "the same dish answers the current request")
+	guest = {"id":"chenyuan", "brief_kind":"comfort", "brief_en":english}
+	var egg := {"id":"egg", "heat":8.0, "thermal":{"core_c":65.0, "cooked":1.0, "char":[0.0,0.0], "egg_white_set":1.0, "egg_yolk_set":0.5}}
+	model.dish = [egg]
+	var alone: Dictionary = model._evaluate(model.plate(),guest)
+	model.dish.append({"id":"bread", "heat":8.0, "thermal":{"core_c":60.0, "cooked":1.0, "char":[0.0,0.0]}})
+	var together: Dictionary = model._evaluate(model.plate(),guest)
+	var bread_word := "bread" if english else "面包"
+	verify(alone.feedback.contains("yolk" if english else "蛋黄") and not alone.feedback.contains(bread_word) and together.feedback.contains(bread_word), "dipping bread in the egg requires bread on the plate")
+
+	# The same guest can get the same request again on day five.
+	for visitor in ["maya", "xia_touming"]:
+		guest = {"id":visitor}
+		requests.apply(guest, 2, english)
+		model.dish = [tomato]
+		var single: Dictionary = model._evaluate(model.plate(), guest)
+		requests.apply(guest, 5, english)
+		verify(single.feedback == model._evaluate(model.plate(), guest).feedback, "a repeat order alone does not invent a different meal")
+		model.dish.append({"id":"mushroom", "heat":8.0})
+		var paired: Dictionary = model._evaluate(model.plate(), guest)
+		var mushroom_word := "mushroom" if english else "蘑菇"
+		verify(not single.feedback.contains(mushroom_word) and paired.feedback.contains(mushroom_word), visitor + " notices mushrooms with the tomatoes only when served together")
+		print("TASTE_PAIR ", visitor, " ", single.feedback, " / ", paired.feedback)
