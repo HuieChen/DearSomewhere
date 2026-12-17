@@ -87,7 +87,7 @@ var opening_stills:Array[String]=[]
 # Keep the two opening images with this sheet. Queue them one at a time,
 # never block typing and hand the same node to the player on confirmation.
 func prepare_at_desk(state:Dictionary,audio)->void:
-    _warm_score(audio.emotional_music,audio.EMOTIONAL_TRACK)
+    warm_letter_score(audio)
     mouse_filter=MOUSE_FILTER_IGNORE
     opening_stills=[LOFT,PRINTS+"childhood_photo.png" if "childhood_photo" in state.evidence else SLEEP]
     _queue(LOFT)
@@ -96,13 +96,15 @@ func prepare_at_desk(state:Dictionary,audio)->void:
 # Read the original WAV while the desk is open. Do not play or change a
 # bus here. The usual location change still owns the start and fade-in.
 # The player outlives the desk if the writer changes language or cancels.
-static func _warm_score(player:AudioStreamPlayer,path:String)->void:
+static func warm_letter_score(audio:AudioFeedback)->void:
+    var player:=audio.emotional_music
+    var path:=audio.EMOTIONAL_TRACK
     if player.stream!=null or player.has_meta("loading_final_score"):return
     player.set_meta("loading_final_score",true)
     var tree:=player.get_tree()
     var result:Array[AudioStreamWAV]=[null]
     var read:=func():result[0]=AudioStreamWAV.load_from_file(path)
-    var job:=WorkerThreadPool.add_task(read,false,"Last letter score")
+    var job:=WorkerThreadPool.add_task(read,false,"Letter score")
     while not WorkerThreadPool.is_task_completed(job):
         await tree.process_frame
     WorkerThreadPool.wait_for_task_completion(job)

@@ -121,6 +121,8 @@ func _check_street_queries() -> void:
     verify(JSON.stringify(j.catalog) == original, "permission, labels and shop hours leave the original catalogue intact")
     print("FLOW_SLOTS ", counts)
 
+var _ready_at_fold := false
+
 func _observe_frame() -> void:
     if not is_instance_valid(host) or not is_instance_valid(host.campaign) or _capture: return
     var now := Time.get_ticks_usec()
@@ -129,6 +131,12 @@ func _observe_frame() -> void:
     var token: String = host.campaign.journey.token() if host.campaign.journey.state.has("events") else ""
     var step := "%d %s %s" % [day, host.view, token]
     if is_instance_valid(host.modal): step += " " + str(host.modal.name)
+    if token == "grandmother:2":
+        var cue:AudioStreamPlayer = host.sound.emotional_music
+        _ready_at_fold = cue.stream != null and not cue.playing
+    if token == "grandmother:3" and " grandmother:2 " in _previous_step:
+        print("FIRST_UNFOLD_US ", now - _last_tick, " ready_before=", _ready_at_fold)
+        verify(_ready_at_fold and host.sound.emotional_music.playing, "first score is silent until the sheet opens")
     if _last_tick:
         var elapsed := now - _last_tick
         if not _samples.has(day): _samples[day] = []

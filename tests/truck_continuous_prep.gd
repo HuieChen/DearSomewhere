@@ -22,6 +22,7 @@ func visit(day:int,place:String,minute:int) -> void:
 	if not await wait_stage(flow,"order"): return
 	await create_timer(.74).timeout
 	if not await finish_line(view,"order") or not await wait_stage(flow,"ready"): return
+	await snap("cupboard")
 	await click(flow.start,view)
 	if not await wait_stage(flow,"basket"): return
 	for id in ["tomato","carrot"]:
@@ -41,6 +42,24 @@ func visit(day:int,place:String,minute:int) -> void:
 	verify(board.handle_point().y<board.REST.y and not board._armed,"subtle hover without picking up")
 	await click_at(board.handle_point(),view)
 	if not verify(board._armed,"click picks up the knife"): return
+	var grip0:Vector2=board.handle_point()
+	turner_pointer(view,grip0+Vector2(-2,0),"hover")
+	await process_frame
+	verify(board.handle_point().distance_to(grip0)<12,"no centre jump after grip")
+	if day==4 or day==1:
+		# Traverse both sides of the old diagonal singularity on bare wood.
+		var at:=Vector2(433,145)
+		var delta:=Vector2(-70,66)
+		await board_swipe(view,[at,at+delta,at+Vector2(-70,74)])
+		await create_timer(.22).timeout
+		var direction:Vector2=board._knife_pose().basis_xform(board.EDGE_TIP-board.EDGE_HEEL)
+		await board_swipe(view,[at,at+Vector2(-72,67)])
+		await create_timer(.22).timeout
+		var final_dir:Vector2=board._knife_pose().basis_xform(board.EDGE_TIP-board.EDGE_HEEL)
+		verify(direction.normalized().dot(final_dir.normalized())>.97 and board.faces.size()==2,"no reversed handle or phantom hit at 45 degrees")
+		await put_down_knife(view,at)
+		await click_at(board.handle_point(),view)
+		await create_timer(.23).timeout
 	if day%2==1:
 		turner_pointer(view,aim,"hover")
 		turner_pointer(view,aim,"down")
@@ -53,6 +72,8 @@ func visit(day:int,place:String,minute:int) -> void:
 		await board_swipe(view,[Vector2(295,445),Vector2(1290,445)])
 		await create_timer(.34).timeout
 		verify(board.faces.size()==4,"one sweep crosses two ingredients")
+		var finish:Vector2 = board._knife_pose()*board.EDGE_CENTRE
+		verify(finish.distance_to(Vector2(1290,445))<3,"no snap back over the last slice")
 	var count_at_release:int = board.faces.size()
 	await create_timer(.43).timeout
 	if not verify(board.faces.size()==count_at_release and board._armed,"release stops repeat but retains the knife"): return
@@ -82,7 +103,17 @@ func visit(day:int,place:String,minute:int) -> void:
 			lifted.pressed = false
 			root.push_input(lifted,true)
 		else: key(KEY_R)
-		await process_frame
+		var anchor:Vector2=board._knife_pose()*board.EDGE_CENTRE
+		var saw_arc:=false
+		for frame in 15:
+			await process_frame
+			var turn:=absf(angle_difference(previous,board._angle))
+			if turn>.04 and turn<1.52:
+				if not saw_arc: await snap("wrist-turn")
+				saw_arc=true
+			verify((board._knife_pose()*board.EDGE_CENTRE).distance_to(anchor)<.5,"turn around the cut point")
+			if not board._turning: break
+		verify(saw_arc,"wrist turns through intermediate poses")
 		verify(absf(cos(board._angle-previous))<.05,"rotate ninety degrees")
 		preview = board._press_axis(largest)
 		var turned:Vector2 = (board.EDGE_TIP-board.EDGE_HEEL).rotated(board._angle).normalized()
@@ -126,6 +157,20 @@ func visit(day:int,place:String,minute:int) -> void:
 		verify(is_instance_valid(part) and part.get_meta("enrolled",false) and game.world.pan.contains_food(part),"physical piece inside pan")
 		verify(game.session.dish.filter(func(d):return d.get("physics_id")==part.get_instance_id()).size()==1,"one registration per piece")
 	await snap("all-in")
+	if day==4:
+		await click(game.pan_closeup.get_node("SeasonFromPan"),view)
+		await create_timer(.2).timeout
+		for jar_id:String in ["ketchup","honey","cumin","soy_sauce"]:
+			var jar:Control=flow.rack.get_node("Season_"+jar_id)
+			var from:Vector2=jar.get_global_transform_with_canvas()*(jar.size*.5)
+			var at:Vector2=game.pan_closeup.CENTER+Vector2.from_angle(jar.get_index()*1.45)*175
+			var path:=[from]
+			for j in 9:path.append(at)
+			await swipe(view,path,"pour-"+jar_id)
+			await create_timer(.26).timeout
+			verify(game.session.dish.any(func(d):return d.id==jar_id),"pan takes "+jar_id)
+		await snap("pan-flavours")
+		await click(game.pan_closeup.get_node("SeasonFromPan"),view)
 	key(KEY_ESCAPE)
 	await create_timer(.28).timeout
 	# With no tool in hand, Escape already opens the pause sheet. The

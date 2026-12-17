@@ -1,4 +1,5 @@
 extends Node2D
+const Marks = preload("res://modules/restaurant/world/seasoning_marks.gd")
 ## Fixed-counter pours. The side-view pan still owns temperature, inventory,
 ## capacity and portions. The player chooses the landing point in its top view.
 const UI = preload("res://scripts/ui/paper_ui.gd")
@@ -31,6 +32,8 @@ var _spray := 0.0
 var _drip := Vector2.ZERO
 var _tint := Color.WHITE
 var _powder := false
+var _thick := false
+var _last_spice := ""
 const KETTLE_PATH := "res://modules/restaurant/assets/enamel_kettle.png"
 const KETTLE_CENTRE := Vector2(581,515)
 const SPOUT := Vector2(1442,458)
@@ -183,6 +186,8 @@ func _splash(id:String, p:Vector2) -> void:
 	var item:Dictionary = game._definition(id)
 	_tint = Color.from_string(str(item.get("color","dca33a")),Color("dca33a"))
 	_powder = game.world.get_dispense_mode(item)=="powder"
+	_last_spice = id
+	_thick = game.world.get_dispense_mode(item)=="squeeze" or id in ["honey","yogurt"]
 	_drip = p
 	_spray = .23
 	queue_redraw()
@@ -388,9 +393,20 @@ func _draw() -> void:
 	if _stream>0: _draw_water()
 	if _spray>0:
 		var t := 1.0-_spray/.23
-		for i in 7:
-			var a := Vector2.from_angle(2.4*i)
-			draw_circle(_drip+a*(6+t*22),1.8 if _powder else 3.5,Color(_tint,1.0-t),true,-1,true)
+		var c := Color(_tint,1.0-t)
+		if _powder:
+			for i in 10:
+				var d := Vector2.from_angle(2.4*i)
+				Marks.grain(self,_last_spice,_drip+d*(5+t*(15+i)),2.6,i*.66+t,c)
+		elif _thick:
+			# Only the lip of a viscous fold moves on impact.
+			var at := _drip-Vector2(0,3.0*(1.0-t))
+			draw_circle(at,6.0+6.0*t,c,true,-1,true)
+			draw_arc(at,5+3*t,3.55,4.68,10,Color(c.lightened(.46),1.0-t),2.0,true)
+		else:
+			for i in 5:
+				var d := Vector2.from_angle(2.4*i)
+				draw_circle(_drip+d*(6+t*(16+i*2)),2.0+.64*(i%3),c,true,-1,true)
 	if not _drag or not is_instance_valid(_art): return
 	var texture := _art.texture
 	if texture==null: return
@@ -399,13 +415,39 @@ func _draw() -> void:
 	var angle := -2.22 if in_pan else -.34
 	var stream_origin := _point-Vector2(0,37)
 	if in_pan:
-		if _spray>0 or not _dosed:
-			if _powder:
-				for i in 11: draw_circle(stream_origin+Vector2(5*sin(75*i),fposmod(time*6+i*.13,1)*38),2.1,_tint)
-			else: draw_line(stream_origin,_point,_tint,5,true)
-		draw_arc(_point,11,.5,5.6,18,Color(1,.94,.78,.76),2,true)
+		if _dosed and _spray>0 and _last_spice==_id:
+			_ingredient_stream(_id,stream_origin,_point)
+		elif not _dosed:
+			draw_arc(_point,11,.5,5.6,18,Color(1,.94,.78,.76),2,true)
 	var pinch := 1.0-.13*smoothstep(.0,.19,_spray) if in_pan else 1.0
 	var origin := stream_origin if in_pan else _point-Vector2(0,extent.y*.43).rotated(angle)
 	draw_set_transform(origin,angle,Vector2(pinch,1))
 	draw_texture_rect(texture,Rect2(Vector2(-extent.x*.5,0),extent),false)
 	draw_set_transform(Vector2.ZERO)
+
+func _ingredient_stream(id:String,mouth:Vector2,landing:Vector2) -> void:
+	var item:Dictionary = game._definition(id)
+	var tone := Color.from_string(str(item.get("color","dca33a")),Color("dca33a"))
+	var mode := str(item.get("dispense_mode","pour"))
+	if mode=="powder":
+		for i in 13:
+			var u := fposmod(time*3.9+i*.077,1.0)
+			var at := mouth.lerp(landing,u*u)+Vector2((2+u*11)*sin(75*i),0)
+			Marks.grain(self,id,at,2.8 if id=="cumin" else 2.0,i*.47+u,tone)
+		return
+	var thick := mode=="squeeze"
+	var honey := id=="honey"
+	var width := 7.6 if thick else (2.4 if honey else 3.6)
+	var left := PackedVector2Array()
+	var right := PackedVector2Array()
+	for i in 14:
+		var u := i/13.0
+		var wobble := sin(PI*u)*sin(u*5-time*14)
+		var axis := mouth.lerp(landing,u)+Vector2(wobble*(1.0 if thick else 2.1),0)
+		var r := width*(1.0-.45*u+.13*wobble)
+		if thick or honey: r += width*smoothstep(.71,1.0,u)
+		left.append(axis-Vector2(r,0))
+		right.append(axis+Vector2(r,0))
+	right.reverse()
+	draw_colored_polygon(left+right,Color(tone,1.0 if thick else .79))
+	draw_polyline(left,Color(tone.lightened(.42),.86),1.7,true)

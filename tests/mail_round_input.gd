@@ -43,7 +43,7 @@ func escape_during_drag(origin:Vector2,over:Vector2)->void:
     Input.parse_input_event(up)
     await settle(.42)
 
-func interrupt_flight(point:Vector2,close_button:Control)->void:
+func interrupt_flight(point:Vector2,close_button:Control,lose_focus:=false)->void:
     # Release over the addressee, then withdraw before the paper reaches them.
     for down in [true,false]:
         var e:=InputEventMouseButton.new()
@@ -55,7 +55,10 @@ func interrupt_flight(point:Vector2,close_button:Control)->void:
         await process_frame
     await settle(.06)
     verify(is_instance_valid(host.modal) and host.modal.get_meta("offering",false),"interruption falls inside the actual handoff")
-    if is_instance_valid(close_button):await click_at(close_button.get_global_rect().get_center())
+    if lose_focus:
+        host.modal.propagate_notification(Node.NOTIFICATION_WM_WINDOW_FOCUS_OUT)
+        host.modal.propagate_notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+    elif is_instance_valid(close_button):await click_at(close_button.get_global_rect().get_center())
     else:await key(KEY_ESCAPE)
     await settle(.35)
 
@@ -169,6 +172,10 @@ func run()->void:
     var point_on_label:=chef_label.get_global_rect().end-Vector2(22,22)
     verify(node("OfferToResident").get_global_rect().has_point(point_on_label),"the far side of the caption receives mail")
     var before_asking:=FileAccess.get_file_as_bytes(j.path)
+    await interrupt_flight(point_on_label,null,true)
+    if not verify(node("PresentEnvelope")!=null and node("ReadDialogue")==null and not node("OfferToResident").visible and FileAccess.get_file_as_bytes(j.path)==before_asking,"switching windows in flight leaves the letter and the save alone"):
+        quit(1);return
+    await click("PresentEnvelope")
     await interrupt_flight(point_on_label,node("ClosePresentEnvelope"))
     verify(not is_instance_valid(host.modal) and node("ReadDialogue")==null,"closing mid-flight cannot start the reply")
     verify(not j.work("offer").has("asked") and FileAccess.get_file_as_bytes(j.path)==before_asking,"closing mid-flight leaves no question in the save")

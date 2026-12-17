@@ -1498,6 +1498,9 @@ func _parcel_shelf(register:Control=null) -> void:
     surface.get_node("CampaignClose").position=Vector2(1250,-55)
 
 func _first_envelope()->void:
+    # The cord and folded sheet leave time to read the score off-thread.
+    # Only the existing open-paper transition may start the music.
+    preload("res://scripts/campaign/ending_reel.gd").warm_letter_score(controller.host.sound)
     title_label.position=Vector2(152,688)
     title_label.size=Vector2(940,64)
     title_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER

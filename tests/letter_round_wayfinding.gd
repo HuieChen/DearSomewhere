@@ -1,5 +1,18 @@
 extends "res://tests/five_day_playthrough.gd"
 
+func back_click()->void:
+    var cancel:=InputEventMouseButton.new()
+    cancel.position=root.get_final_transform()*Vector2(800,781)
+    cancel.global_position=cancel.position
+    cancel.button_index=MOUSE_BUTTON_RIGHT
+    cancel.pressed=true
+    Input.parse_input_event(cancel)
+    await process_frame
+    cancel=cancel.duplicate() as InputEventMouseButton
+    cancel.pressed=false
+    Input.parse_input_event(cancel)
+    await settle(.15)
+
 func run()->void:
     var english:bool="--english" in OS.get_cmdline_user_args()
     root.size=Vector2i(1280,720) if english else Vector2i(1600,900)
@@ -33,10 +46,7 @@ func run()->void:
     if "--chess-handoff-only" in OS.get_cmdline_user_args():
         await chess_handoff(english)
         print("LETTER_CHESS ",checks," checks / ",errors.size()," failures")
-        host.sound.shutdown()
-        host.queue_free()
-        await process_frame
-        quit(0 if errors.is_empty() else 1)
+        await finish_wayfinding()
         return
     var fresh:Dictionary=j.state.duplicate(true)
     var routes:Array[String]=[]
@@ -110,6 +120,12 @@ func run()->void:
                     if page_index+1<count:await key(KEY_PAGEDOWN)
             verify(read_text.replace(" ","")=="".join(field_sources).replace(" ",""),"every word can be recovered "+j.token())
             verify(field_paper.get_global_rect()==note_bounds,"paging keeps the same paper bounds "+j.token())
+            var prior_page:int=node("FieldNotes").page
+            await key(KEY_ESCAPE)
+            if not verify(is_instance_valid(field_paper) and not field_paper.visible and root.gui_get_focus_owner()==node("PresentEnvelope"),"Esc folds the notes without losing the letter "+j.token()):
+                quit(1);return
+            await click("ReadCarriedObservations")
+            verify(field_paper.visible and node("FieldNotes").page==prior_page,"reopen at the same testimony "+j.token())
             await click("PresentEnvelope")
             var caption:=node("ReceiveLabel") as Label
             if j.token()=="music_home:2":
@@ -121,20 +137,12 @@ func run()->void:
             if routes.size()%2==0:
                 await key(KEY_ESCAPE)
             else:
-                var cancel:=InputEventMouseButton.new()
-                cancel.position=root.get_final_transform()*Vector2(800,781)
-                cancel.global_position=cancel.position
-                cancel.button_index=MOUSE_BUTTON_RIGHT
-                cancel.pressed=true
-                Input.parse_input_event(cancel)
-                await process_frame
-                cancel=cancel.duplicate() as InputEventMouseButton
-                cancel.pressed=false
-                Input.parse_input_event(cancel)
-                await settle(.15)
+                await back_click()
             if not verify(is_instance_valid(field_paper) and field_paper.is_visible_in_tree() and not node("OfferToResident").visible,"put down restores the paper "+j.token()):quit(1);return
             verify(node("FieldNotes").page==page_before and root.gui_get_focus_owner()==node("PresentEnvelope"),"same page and focus after withdrawal "+j.token())
             verify((node("LetterAction") as Label).text==node("PresentEnvelope").accessibility_name,"visible and accessible action agree "+j.token())
+            await back_click()
+            if not verify(is_instance_valid(field_paper) and not field_paper.visible and root.gui_get_focus_owner()==node("PresentEnvelope"),"right click returns to the envelope "+j.token()):quit(1);return
             await click("ClosePresentEnvelope")
             await settle(.25)
             verify(not is_instance_valid(host.modal) and FileAccess.get_file_as_bytes(j.path)==before_read,"close without asking or signing "+j.token())
@@ -154,10 +162,7 @@ func run()->void:
     verify(routes.size()==host.campaign.ROUND_LEADS.size(),"every authored lead belongs to a playable presentation")
     if "--handoffs-only" in OS.get_cmdline_user_args():
         print("LETTER_HANDOFFS ",checks," checks / ",errors.size()," failures")
-        host.sound.shutdown()
-        host.queue_free()
-        await process_frame
-        quit(0 if errors.is_empty() else 1)
+        await finish_wayfinding()
         return
     j.state=fresh.duplicate(true)
     j.state.day=3
@@ -476,6 +481,25 @@ func run()->void:
     verify(pen in original_ink.text and quote in source_row.text,"the flyer can still be checked against Grandma's words with a witness")
     await shot("witness-quote")
     var compared:=source_row.text
+    var carried_notes:=node("FieldNotes")
+    var slip_center:Vector2=node("CarriedObservationSlip").get_global_rect().get_center()
+    if not verify(carried_notes.pages.size()>1,"multiple witness pages for wheel recovery"):quit(1);return
+    var last_note:int=carried_notes.pages.size()-1
+    var wheel_page:=0
+    for wheel_step:int in [-1,1,1,-1,-1]:
+        wheel_page=clampi(wheel_page+wheel_step,0,last_note)
+        var wheel:=InputEventMouseButton.new()
+        wheel.position=root.get_final_transform()*slip_center
+        wheel.global_position=wheel.position
+        wheel.pressed=true
+        wheel.button_index=MOUSE_BUTTON_WHEEL_DOWN if wheel_step==1 else MOUSE_BUTTON_WHEEL_UP
+        Input.parse_input_event(wheel)
+        await process_frame
+        wheel=wheel.duplicate() as InputEventMouseButton
+        wheel.pressed=false
+        Input.parse_input_event(wheel)
+        await process_frame
+        verify(carried_notes.page==wheel_page and source_row.text==carried_notes.pages[wheel_page],"wheel on paper stops at the edge or turns one page")
     var source_count:int=node("FieldNotes").pages.size()
     for tab_index in range(1,source_count):
         if tab_index==1:await click("NextFieldSource")
@@ -488,6 +512,8 @@ func run()->void:
     await click("PreviousFieldSource")
     for back in range(2,source_count):await key(KEY_PAGEUP)
     verify(quote in source_row.text,"go back to Grandma without changing the delivery")
+    await key(KEY_ESCAPE)
+    verify(node("PresentEnvelope")!=null and not node("CarriedObservationSlip").visible,"one step back to the witness")
     await key(KEY_ESCAPE)
     if not await travel("residential"):quit(1);return
     await key(KEY_E)
@@ -541,10 +567,16 @@ func run()->void:
         verify(host.campaign._resident_after_work(actor).is_empty(),"a finished conversation retires "+actor)
     await chess_handoff(english)
     print("LETTER_WAYFINDING ",checks," checks / ",errors.size()," failures")
-    host.sound.shutdown()
-    host.queue_free()
-    await process_frame
-    quit(0 if errors.is_empty() else 1)
+    await finish_wayfinding()
+
+func finish_wayfinding()->void:
+    if errors.is_empty():
+        # Give the game its normal audio retirement and checkpoint path.
+        var deadline:=Time.get_ticks_msec()+5000
+        root.propagate_notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+        while Time.get_ticks_msec()<deadline:await process_frame
+        push_error("Closing the delivery screen did not finish")
+    quit(1)
 
 func chess_handoff(english:bool)->void:
     var j=host.campaign.journey

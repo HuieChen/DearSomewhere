@@ -95,6 +95,22 @@ func compare(day:int,first:String,other:String)->void:
     await key(KEY_ESCAPE)
     await settle(.4)
     verify(node("CampaignSatchel")!=null and highlighted()==first,"J returns focus to "+first)
+    # A route change writes the selected letter. Rechecking that same
+    # envelope must keep the *previous* route as the recovery copy.
+    var backup:=FileAccess.get_file_as_bytes(j.path+".bak")
+    var prior:Dictionary=JSON.parse_string(backup.get_string_from_utf8())
+    verify(prior.selected==other,"the switch keeps the previous route in reserve")
+    var pile:=node("CounterMailPile")
+    for shortcut in [KEY_M, KEY_J, KEY_ENTER]:
+        if not await focus_letter(first,false):return
+        await key(shortcut)
+        await settle(.40)
+        if not verify(node("GrandmaNotebookReader" if shortcut==KEY_J else "MapInspection")!=null,"same-letter reference opens "+str(shortcut)):return
+        verify(FileAccess.get_file_as_bytes(j.path+".bak")==backup,"same-letter consultation keeps the backup "+str(shortcut))
+        verify(is_instance_valid(pile) and node("CounterMailPile")==pile,"no rebuild behind the paper "+str(shortcut))
+        await key(KEY_ESCAPE)
+        await settle(.4)
+        if not verify(node("CampaignSatchel")!=null and highlighted()==first,"back to the same envelope "+str(shortcut)):return
     if not verify(j.load_journey() and j.current_id()==first,"restore the selected letter "+first):return
     # JSON restores page indices as floats. Check the complete serialized data and
     # the values the notebook and the map actually resolve after loading.

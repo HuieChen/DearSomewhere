@@ -21,6 +21,15 @@ const BURNER_DIAL_RADII_UV := Vector2(36.0 / 470.0, 37.0 / 273.0)
 const PAN_BOWL_X := 1223.0
 const PAN_WIDTH := 248.0
 const OPEN_FRIDGE_X := 575.0
+# The deep upper cubby was vacant. Giving the ball its own shelf leaves
+# room for the full tube below. Use the same buttons, masks and bottom
+# pivots for the room and its close view. These are 1600 x 900 art units.
+const OPEN_CUBBIES := {
+	"tennis_ball": Rect2(39,48,86,90),
+	"toothpaste": Rect2(11,270,140,87),
+	"sock": Rect2(0,383,94,82),
+	"eraser": Rect2(94,409,70,67),
+}
 const FOOD_SHELVES := [
 	{
 		"bounds": Rect2(688,114,447,154),
@@ -303,6 +312,7 @@ func _ready()->void:
 		b.stretch_mode=TextureButton.STRETCH_SCALE
 		b.name="Pick_"+id
 		var slot: Rect2 = fridge_slots.get(id,Rect2(pos,Vector2(r[2],r[3])*.625))
+		if OPEN_CUBBIES.has(id): slot = OPEN_CUBBIES[id]
 		if id == "confetti":
 			slot = Rect2(37, 703, 72, 58)
 		b.rotation_degrees = float(part.get("shelf_rotation_degrees", 0))
