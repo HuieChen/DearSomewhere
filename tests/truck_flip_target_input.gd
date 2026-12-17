@@ -3,6 +3,8 @@ extends "res://tests/truck_turner_depth_input.gd"
 ## Only the heat clock is stepped. The bodies, toss and contact face use the running pan.
 func check_cue(flow, target:Dictionary, other:Dictionary, urgent:bool) -> void:
 	var label:Label=flow.heat_note
+	verify(not flow.game.pan_closeup.hint.visible,"no second tip competes with a flip")
+	verify(flow.plate.get_theme_color("icon_normal_color")==Color.WHITE,"plate keeps its painted colour")
 	var delta:Vector2=target.bounds.get_center()-other.bounds.get_center()
 	var where:String
 	if absf(delta.x)>=absf(delta.y):
@@ -78,6 +80,7 @@ func hot_scoop(view:Control,lower:Dictionary,upper:Dictionary) -> void:
 	verify(two.contact_face!=neighbour and one.contact_face!=initial,"both rescued")
 	verify(not game.session.plate().burnt and "糊" not in label.text and "now" not in label.text,"no stale warning")
 	await snap("rescued")
+	check_support(pan,second)
 	# Let the other two faces brown. Switching the burner off should
 	# dismiss the hint without needing to put the turner down.
 	for i in 64:

@@ -134,13 +134,16 @@ func _install_tools() -> void:
 	lens.add_child(preload("res://modules/restaurant/ui/pan_smoke.gd").new())
 	plate = game._dock_button(lens,"Plate up" if english else "去装盘",dish,232,30)
 	plate.name = "PlateMeal"
-	plate.position = Vector2(1236,62)
+	plate.position = Vector2(1210,62)
 	plate.size = Vector2(232,74)
 	plate.icon = Sprites.gear(1)
 	plate.expand_icon = true
 	plate.add_theme_constant_override("icon_max_width",58)
 	plate.add_theme_constant_override("h_separation",12)
 	PaperAction.style(plate,false,true)
+	# The matching ceramic is already painted. Only the lettering needs ink.
+	for state in ["normal","hover","pressed","hover_pressed","focus"]:
+		plate.add_theme_color_override("icon_"+state+"_color",Color.WHITE)
 	lens.hint.position=PAN_NOTE.position
 	lens.hint.size=PAN_NOTE.size
 	heat_note.name = "PanDoneness"
@@ -175,7 +178,7 @@ func _set_season_tab() -> void:
 		_season.position=Vector2(1376,458)
 		_season.text="Put away" if english else "收起调料"
 	else:
-		_season.position=Vector2(1388,225)
+		_season.position=Vector2(1360,225)
 		_season.text="Season" if english else "调味料"
 	_season.accessibility_name=_season.text
 
@@ -379,10 +382,11 @@ func _turn_location(target: int) -> String:
 func _turn_note(urgent: bool) -> String:
 	var where := _turn_location(_turn_target)
 	if not where.is_empty():
-		if urgent: return ("Flip %s now!" if english else "%s要焦了，快翻面") % where
-		if game.pan_closeup._keep_grip:
-			return ("Tap %s to flip" if english else "%s，点一下翻面") % where
-		return ("Flip %s" if english else "拿铲翻一下%s") % where
+		if english:
+			return ("Flip %s now!" if urgent else "Flip %s") % where
+		if urgent: return "%s要焦了，快翻面" % where
+		if game.pan_closeup._keep_grip: return "%s，点一下翻面" % where
+		return "拿铲翻一下%s" % where
 	if urgent: return "Flip now or it'll burn!" if english else "快翻面，底下要糊了！"
 	return "Golden. Flick up to flip." if english else "底下煎黄了，往上挑翻面"
 
