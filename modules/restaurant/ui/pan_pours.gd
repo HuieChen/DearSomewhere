@@ -96,7 +96,7 @@ func draw_shelves() -> void:
 			rack.draw_set_transform(Vector2.ZERO)
 
 func attach(button:Button, art:TextureRect, id:String) -> void:
-	var on_shelf := button.get_parent()==service.rack
+	var on_shelf:bool = button.get_parent()==service.rack
 	for state:String in ["normal","pressed","hover","focus","hover_pressed"]:
 		if on_shelf:
 			var tint := Color("fff0c5",.0 if state=="normal" else .27)
@@ -119,6 +119,7 @@ func _unhighlight(art:TextureRect) -> void:
 	if _hover==art: _hover = null
 	art.scale = Vector2.ONE
 	art.rotation = 0.0
+	art.z_index = 0
 
 func _quick(id:String) -> void:
 	if busy() or not lens.visible or game.modal.visible: return
@@ -293,7 +294,10 @@ func advance(dt:float) -> void:
 		else: _next = .13
 	if is_instance_valid(_hover) and not busy():
 		_hover_age += dt
-		_hover.scale = Vector2.ONE*(1.0+.12*smoothstep(0,.12,_hover_age))
+		# Lift only the painted bottle. Neighbours keep their hit areas.
+		var raise_by:float = .12 if _hover.get_parent()==oil else .37
+		_hover.z_index = 1
+		_hover.scale = Vector2.ONE*(1.0+raise_by*smoothstep(0,.16,_hover_age))
 		_hover.rotation = -.085*smoothstep(0,.16,_hover_age)
 		if _hover_age>.45 and _hover_age-dt<=.45: lens.note(_hover_name,_hover_name)
 	_spray = maxf(_spray-dt,0)

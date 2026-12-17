@@ -926,7 +926,13 @@ func visit(day:int,place:String,minute:int)->void:
 		verify(rack_rect.position.y >= flow.plate.get_rect().end.y and rack_rect.end.x <= 1600 and rack_rect.end.y < pan.knob.position.y,"rack leaves plate and heat controls clear")
 		for jar_id in ["cumin","curry"]:
 			var jar: TextureRect = flow._spices[jar_id]
-			verify(jar.size.x>=80 and jar.size.y>=80 and jar.stretch_mode==TextureRect.STRETCH_KEEP_ASPECT_CENTERED,"readable "+jar_id)
+			var cell:Button = jar.get_parent()
+			var rest := cell.get_rect()
+			turner_pointer(view,cell.get_global_transform_with_canvas()*(cell.size*.5),"hover")
+			await create_timer(.22).timeout
+			var extent := jar.size*jar.scale
+			verify(extent.x>=80 and extent.y>=80 and jar.stretch_mode==TextureRect.STRETCH_KEEP_ASPECT_CENTERED,"readable "+jar_id)
+			verify(rest==cell.get_rect() and rest.size.x>=72 and rest.size.y>=64,"stable hit area "+jar_id)
 		if day==2:
 			var oil:Control=flow.rack.get_node("Season_oil")
 			var start_oil:Vector2=oil.get_global_transform_with_canvas()*(oil.size*.5)

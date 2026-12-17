@@ -122,7 +122,7 @@ func _install_tools() -> void:
 	lens.add_child(preload("res://modules/restaurant/ui/pan_smoke.gd").new())
 	plate = game._dock_button(lens,"Plate up" if english else "装盘",dish,224,32)
 	plate.name = "PlateMeal"
-	plate.position = Vector2(1214,82)
+	plate.position = Vector2(1214,70)
 	plate.size.y = 68
 	PaperAction.style(plate,false,true)
 	heat_note.name = "PanDoneness"

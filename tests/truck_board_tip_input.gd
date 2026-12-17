@@ -81,6 +81,39 @@ func visit(day:int,place:String,minute:int) -> void:
 	verify(absf(total-expected_mass)<.00001,"original weight including released juices")
 	verify(game.prep.batches().is_empty(),"nothing left behind")
 	await snap("together")
+	var skillet = game.pan_closeup
+	await click(skillet.get_node("SeasonFromPan"),view)
+	await create_timer(.16).timeout
+	var rack:Control = flow.rack
+	var wooden_edge := rack.get_rect().grow(12)
+	verify(rack.is_visible_in_tree() and flow._spices.size()==14,"all seasonings in one rack")
+	verify(wooden_edge.position.y>flow.plate.get_rect().end.y and wooden_edge.end.y<=389 and wooden_edge.end.x<=1600,"wood clear of plate and handle")
+	for jar in rack.get_children():
+		verify(jar.size.x>=72 and jar.size.y>=64 and wooden_edge.encloses(Rect2(jar.position+rack.position,jar.size)),"whole jar target within shelf")
+	await snap("season")
+	await click(skillet.get_node("SeasonFromPan"),view)
+	if day==4:
+		var probe = game.Session.new()
+		for i in 45: probe.dish.append({"liquid_state":{}})
+		verify(probe.has_portion_room(false,9) and not probe.has_portion_room(true,4),"45 liquid portions leave room for nine cuts")
+		for i in 9: probe.dish.append({})
+		verify(not probe.has_portion_room(false,40),"solid cap still enforced")
+	if day!=3:
+		await click_at(skillet.PARK,view)
+		var hit := Vector2.ZERO
+		var target = null
+		for id in skillet.pieces:
+			var part:Dictionary = skillet.pieces[id]
+			hit = part.bounds.get_center()
+			if skillet._solid_under(hit)==id:
+				target = part.body
+				break
+		if verify(is_instance_valid(target),"touchable cut after landing"):
+			await swipe(view,[hit,hit+Vector2(4,-1),hit+Vector2(5,-2)])
+			await create_timer(.46).timeout
+			verify(target._turned and skillet._keep_grip,"slight hand movement lifts and turns the intended cut, grip stays")
+			await snap("turned")
+		skillet.cancel_turner()
 	if day==3:
 		var lens = game.pan_closeup
 		var inlet:Button = lens.get_node("AddWater")
