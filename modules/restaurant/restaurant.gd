@@ -2403,7 +2403,7 @@ func _settle(show_result: bool = true) -> void :
 		var notice := _text(_settlement_save_problem, 20, Color("82482f"))
 		notice.name = "SettlementSaveNotice"
 	if has_meta(TruckRecipeBook.PENDING) and not TruckRecipeBook.retry(self):
-		var en := context.get("locale","zh")=="en"
+		var en:bool = context.get("locale","zh")=="en"
 		var problem := _text("Recipe not saved. Open the notebook to retry." if en else "菜谱还没存好，翻开厨房手记可以重试。",22,Color("82482f"))
 		problem.name = "RecipeSaveNotice"
 		var abandon := _button(modal_body,"Leave without saving this recipe" if en else "放弃未存的菜谱并离开",_request_exit.bind(true))
