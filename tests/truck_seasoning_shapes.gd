@@ -35,6 +35,11 @@ func check_seasoning_shapes(view:Control,selector:OptionButton) -> void:
 			var hold:Vector2=basis*(at-.36*dx)
 			turner_pointer(view,hold,"down")
 			await create_timer(.32).timeout
+			var tool:Sprite2D=plate._bottle_preview
+			var nozzle:Vector2=plate.Held.mouth(id)*tool.texture.get_size()
+			verify(tool.visible and tool.scale.is_equal_approx(Vector2.ONE*tool.scale.x) and tool.scale.y*tool.texture.get_height()>125.0,"recognisable held size "+id)
+			verify((basis*tool.transform*(tool.offset+nozzle)).distance_to(hold)<2,"painted tip on actual dose "+id)
+			if id in ["ketchup","mustard","soy_sauce","cumin","honey"]:await snap("plate-jar-"+id)
 			turner_pointer(view,hold,"up")
 			var a:Vector2=basis*(at-.13*dx)
 			turner_pointer(view,a,"down")

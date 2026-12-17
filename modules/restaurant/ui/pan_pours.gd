@@ -1,4 +1,5 @@
 extends Node2D
+const Held = preload("res://modules/restaurant/ui/held_seasoning.gd")
 const Marks = preload("res://modules/restaurant/world/seasoning_marks.gd")
 ## Fixed-counter pours. The side-view pan still owns temperature, inventory,
 ## capacity and portions. The player chooses the landing point in its top view.
@@ -221,23 +222,45 @@ func _over_pan() -> bool:
 # rather than swapping between two drawings on a one-pixel rim crossing.
 func _carry(dt:float) -> void:
 	var gap:float = _point.distance_to(lens.CENTER+lens._float_pan)-lens.RIM
-	_lift = move_toward(_lift,1.0,dt/.105)
+	# Fast drags can leave the shelf between consecutive frames. Lift by
+	# travel as well as time, and never shrink again on the way back.
+	var travel := clampf((_point.distance_to(_start)-DRAG_SLOP)/160.0,0.0,1.0)
+	_lift = maxf(travel,move_toward(_lift,1.0,dt/.105))
 	_tilt = move_toward(_tilt,1.0-smoothstep(-5,108,gap),dt/.115)
 	var lift := smoothstep(0,1,_lift)
 	var lean := smoothstep(0,1,_tilt)
-	var angle := lerpf(_start_angle,-.31,lift)-1.91*lean
 	var texture_size := _art.texture.get_size()
 	var fit := minf(_art.size.x/texture_size.x,_art.size.y/texture_size.y)
-	var scale_factor := lerpf(_start_scale,144.0/(fit*texture_size.y),lift)
-	var half_height := texture_size.y*fit*scale_factor*.5
-	var centre := _point+_grip_offset.lerp(Vector2(0,-13),lift)
-	var reach := Vector2(0,half_height).rotated(angle)
-	var drop := minf(37, maxf(12,_point.y+reach.y-half_height-9))
-	centre = centre.lerp(_point-Vector2(0,drop)+reach,lean)
-	_mouth = centre-reach
+	var nozzle := Held.mouth(_id)
+	var length := Held.length_for(_id)
+	# A wide jar held at the back of the pan needs room above its mouth.
+	# Ease the perspective over the last hand's breadth of the reach.
+	var rim_y:float = lens.CENTER.y+lens._float_pan.y-lens.RIM+3.0
+	var width_ratio := maxf(nozzle.x,1.0-nozzle.x)*texture_size.x/texture_size.y
+	var far_length := minf(length,(rim_y-17.0)/width_ratio)
+	length = lerpf(far_length,length,smoothstep(rim_y,rim_y+128.0,_point.y))
+	var scale_factor := lerpf(_start_scale,length/(fit*texture_size.y),lift)
+	var extent := texture_size*fit*scale_factor
+	# Keep the illustrated lip registered to the pour, including the tube
+	# stored cap down. A rigid glass jar never flexes while dispensing.
 	var pinch := 1.0
-	if _id==_last_spice and _dosed and _thick:
-		pinch -= lean*.13*smoothstep(0,.19,_spray)
+	if _id==_last_spice and _dosed and _thick and _id!="honey":
+		pinch -= lean*.055*smoothstep(0,.19,_spray)
+	extent.x *= pinch
+	var room := maxf(nozzle.x,1.0-nozzle.x)*extent.x
+	var drop := clampf(_point.y-room-6.0,11.0,37.0)
+	# At the far rim, lower the wrist towards horizontal. Let the mouth
+	# move closer to the pot rather than cropping or shrinking the bottle.
+	var rise := clampf((_point.y-drop-room-6.0)/extent.y,-.18,.605)
+	var pour_angle := -PI*.5-asin(rise)+(PI if nozzle.y>.5 else 0.0)
+	var angle := lerpf(lerpf(_start_angle,-.31,lift),pour_angle,lean)
+	var reach := ((Vector2(.5,.5)-nozzle)*extent).rotated(angle)
+	var centre := _point+_grip_offset.lerp(Vector2(0,-13),lift)
+	centre = centre.lerp(_point-Vector2(0,drop)+reach,lean)
+	var axis := Vector2.from_angle(angle).abs()
+	var inset := (axis*extent.x+Vector2(axis.y,axis.x)*extent.y)*.5+Vector2.ONE*4.0
+	centre = centre.clamp(inset,lens.size-inset)
+	_mouth = centre-reach
 	var button:Button = _art.get_parent()
 	var local:Transform2D = button.get_global_transform_with_canvas().affine_inverse()*lens.get_global_transform_with_canvas()
 	_art.position = local*centre-_art.pivot_offset
