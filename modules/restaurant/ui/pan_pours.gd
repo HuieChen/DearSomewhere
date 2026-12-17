@@ -15,6 +15,7 @@ var oil: Button
 var drain: Button
 var flood_ml := 0.0
 var tap := 0
+var keyboard_tap := false
 var time := 0.0
 var _id := ""
 var _art: TextureRect
@@ -205,7 +206,7 @@ func _notification(what:int) -> void:
 	if what==NOTIFICATION_WM_WINDOW_FOCUS_OUT or what==NOTIFICATION_APPLICATION_FOCUS_OUT or (what==NOTIFICATION_VISIBILITY_CHANGED and not is_visible_in_tree()):
 		cancel()
 
-func _start_water(direction:int) -> void:
+func _start_water(direction:int, from_key:=false) -> void:
 	if service.phase!="pan" or game.modal.visible: return
 	cancel()
 	# A free hand works the tap. Cancel a live stroke (e.g. keyboard
@@ -214,6 +215,7 @@ func _start_water(direction:int) -> void:
 		lens.stop_gesture()
 	service.rack.hide()
 	tap = direction
+	keyboard_tap = from_key
 	game.world.audio.play_effect("drop_water",.72)
 	game.world.audio.ui_dispense_id = "water"
 	game.world.audio.ui_dispense_mode = "pour"
@@ -225,6 +227,7 @@ func _start_water(direction:int) -> void:
 func _stop_water() -> void:
 	if tap==0: return
 	tap = 0
+	keyboard_tap = false
 	game.world.audio.ui_dispense_mode = ""
 	lens.note("水量 %d 毫升"%roundi(game.world.pan.water_ml),"%d ml"%roundi(game.world.pan.water_ml))
 

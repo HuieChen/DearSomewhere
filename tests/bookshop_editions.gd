@@ -89,6 +89,8 @@ func run()->void:
 					var h:=label.get_content_height()
 					check(label.get_parsed_text()==part.text,"lost text "+id)
 					check(h>0 and h<=label.size.y,"%s %s @ %s h %s"%[id,key,part.index,h])
+					check(label.position.y+label.size.y*label.scale.y<=734,"footer overlap "+id)
+					check(label.scale.x==label.scale.y and label.scale.x>=.86,"type squeezed "+id)
 					rendered+=1
 			audit+=1
 			if audit%8==0:await process_frame

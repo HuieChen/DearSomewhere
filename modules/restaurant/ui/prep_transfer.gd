@@ -117,6 +117,20 @@ func choose(parent:Control) -> void:
 	pieces.append_array(eggs)
 	_send(pieces)
 
+static func _volume(kg:float, definition:Dictionary) -> float:
+	return kg*1000.0/maxf(.2,float(definition.get("density_g_ml",1.0)))
+
+func fits_after_draining(ids:Array) -> bool:
+	var w = game.world
+	var space:float = w.PAN_CAPACITY_ML - (w.pan_contents_ml()-w.pan.water_ml)
+	for batch in batches().values():
+		for item in batch:
+			space -= _volume(item.mass,item.get_meta("definition"))
+	for id in ids:
+		var definition:Dictionary = game._definition(id)
+		space -= _volume(clampf(float(definition.get("mass",.15)),.01,3.0),definition)
+	return space>=-.001
+
 func _send(batch:Array) -> void:
 	if not pending.is_empty() or _settling>0 or not ready_pan(): return
 	var known := {}
@@ -129,9 +143,12 @@ func _send(batch:Array) -> void:
 			_message("回台面，拿鸡蛋在锅沿磕开。","Crack egg first.")
 			return
 		known[item.get_meta("batch_uid")] = true
-		volume -= item.mass*1000.0/maxf(.2,float(item.get_meta("definition").get("density_g_ml",1.0)))
-	if known.size()>Session.CAPACITY or not game.session.has_portion_room(false,batch.size()) or volume<0:
-		_message("锅里装不下了，先盛出一些。","Pan is full.")
+		volume -= _volume(item.mass,item.get_meta("definition"))
+	if known.size()>Session.CAPACITY or not game.session.has_portion_room(false,batch.size()) or volume<-.001:
+		if is_instance_valid(game.service) and volume<-.001 and volume+game.world.pan.water_ml>=-.001:
+			_message("锅太满了，先去锅里倒掉一点水。","Drain some water first.")
+		else:
+			_message("锅里装不下了，先盛出一些。","Pan is full.")
 		return
 	cancel()
 	if game.board_closeup.visible: switch_view()
