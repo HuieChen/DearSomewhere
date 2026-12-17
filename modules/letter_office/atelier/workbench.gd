@@ -64,7 +64,20 @@ func _ready()->void:
 func load_page()->void:
 	history.clear();future.clear()
 	review=false;reading=false;menu="main"
-	super.load_page()
+	# The resident commissions still need their own compositor. Never
+	# construct it underneath a personal sheet or a bookshop draft.
+	for old in [composer,tape_work]:
+		if is_instance_valid(old):
+			remove_child(old)
+			old.queue_free()
+	composer=null;tape_work=null
+	stocks.clear()
+	set_process_input(is_story_job())
+	if is_story_job():
+		front=null;editor=null;quill=null;folio=null;controls=null
+		super.load_page()
+	else:surface_tools()
+	queue_redraw()
 
 func is_story_job()->bool:return Source.CASES.has(active_letter())
 
@@ -130,18 +143,23 @@ func _draw()->void:
 func surface_tools()->void:
 	if is_story_job():super.surface_tools();return
 	if is_instance_valid(ui):remove_child(ui);ui.queue_free()
+	controls=null
 	ui=Control.new();ui.size=Desk.SURFACE.size;ui.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	add_child(ui)
 	if is_instance_valid(packing):return
 	initialize()
-	composer.hide();tape_work.hide()
 	folio=Folio.new();folio.name="MaterialFolio";folio.office=self;ui.add_child(folio)
+	# Restore the selected word from pre-atelier replies without instantiating an old desk.
+	if draft().has("shared_word") and not draft().get("word_attached",false):
+		var key:String=folio.received_word(draft().shared_word)
+		leaf().layers.append({"id":key,"at":[118,114],"dims":[156,101],"zoom":1.0,"angle":0.0,"masks":[]})
+		draft().word_attached=true
 	sheet_frame=SubViewportContainer.new()
 	sheet_frame.position=PAGE.position;sheet_frame.size=PAGE.size
 	ui.add_child(sheet_frame)
 	sheet=SubViewport.new()
 	sheet.size=Vector2i(PAGE.size);sheet.disable_3d=true;sheet.transparent_bg=true
-	sheet.render_target_update_mode=SubViewport.UPDATE_ALWAYS
+	sheet.render_target_update_mode=SubViewport.UPDATE_WHEN_VISIBLE
 	sheet_frame.add_child(sheet)
 	var writing_stock:=TextureRect.new()
 	var crop:=AtlasTexture.new()
@@ -244,7 +262,7 @@ func typed()->void:
 	if not editor.has_ime_text():paginate.call_deferred()
 
 func paginate()->void:
-	if reading or review or not is_instance_valid(editor) or editor.has_ime_text():return
+	if is_story_job() or reading or review or not is_instance_valid(editor) or editor.has_ime_text():return
 	# Use the editor's own shaped rows rather than a character budget.
 	var rows:=maxi(1,floori((editor.size.y-5)/float(editor.get_line_height())))
 	var start:=page_index()
@@ -329,8 +347,7 @@ func insert(id:String,at:Vector2)->void:
 	var dims:=tex.get_size()*long_side/maxf(tex.get_width(),tex.get_height())
 	at=at.clamp(dims*.5,PAGE.size-dims*.5)
 	leaf().layers.append({"id":id,"at":[at.x,at.y],"dims":[dims.x,dims.y],"zoom":1.0,"angle":0.0,"masks":[]})
-	var recent:Array=state.get("recent",[])
-	recent.erase(id);recent.push_front(id);state.recent=recent.slice(0,30)
+	remember_material(id)
 	front.selected=leaf().layers.size()-1
 	menu="main";front.use("move");edited();audio.play("PAPER_SLIDE")
 
@@ -569,14 +586,28 @@ func take_supply(kind:String)->void:
 	else:draft().envelope_stock=kind
 	close_modal();bind_page();edited();audio.play("PAPER_PICK")
 
-func close_modal()->void:
-	super.close_modal()
-	if not is_story_job():
-		composer.hide();tape_work.hide()
+func remember_material(id:String)->void:
+	var recent:Array=state.get("recent",[])
+	recent.erase(id)
+	recent.push_front(id)
+	state.recent=recent.slice(0,30)
+
+func _find_reply(word:String)->void:
+	if is_story_job():super._find_reply(word);return
+	close_modal()
+	# A resident's enclosure goes to the folio, never onto a private draft.
+	remember_material(folio.received_word(word))
+	folio.query.hide()
+	folio.closed=false
+	folio.section=5
+	folio.spread=0
+	folio.turn(0)
+	folio.grab_focus()
+	save_game()
 
 func _unhandled_key_input(event:InputEvent)->void:
 	if is_story_job():super._unhandled_key_input(event);return
-	if not event is InputEventKey or not event.pressed or event.echo or review or is_instance_valid(modal) or is_instance_valid(packing):return
+	if not event is InputEventKey or not event.pressed or event.echo or review or is_instance_valid(modal) or is_instance_valid(packing) or is_instance_valid(coast):return
 	if editor.has_focus() or address.has_focus() or folio.query.has_focus():return
 	if event.keycode==KEY_DELETE:front.change("delete")
 	elif event.ctrl_pressed and event.keycode in [KEY_Z,KEY_Y]:undo(event.keycode==KEY_Y or event.shift_pressed)
@@ -674,17 +705,43 @@ func destinations()->void:
 	Coast.paper(controls,t(Coast.OFFLINE,Coast.OFFLINE_EN),Rect2(806,729,394,45),17)
 
 func open_coast()->void:
-	if is_instance_valid(coast) or is_instance_valid(modal) or is_instance_valid(packing):return
+	if is_instance_valid(coast) or is_instance_valid(modal) or is_instance_valid(packing) or busy:return
 	if editor.has_ime_text() or address.has_ime_text():return
 	if is_instance_valid(bottle) and (not bottle.at_sea or (bottle.released and bottle.distance<1)):return
-	if not save_game():return
-	if is_instance_valid(bottle):bottle.hide()
+	if changed_since_save and not save_game():return
+	if is_instance_valid(bottle):
+		bottle.dragging=false
+		if not bottle.released:bottle.distance=0
+		bottle.hide()
+		bottle.set_process(false)
 	ui.hide()
 	coast=preload("shore_mail.gd").new()
 	coast.size=Desk.SURFACE.size
 	add_child(coast)
-	coast.open(Text.locale,day,close_coast,true)
+	if not is_instance_valid(bottle) and session.context=="personal_compose":
+		coast.scrap_taken.connect(_reply_from_sea)
+		coast.keepable=_available_scraps
+	coast.open(Text.locale,day,close_coast,true,audio)
 	queue_redraw()
+
+func _available_scraps(key:String)->String:
+	if not filed(key).is_empty():return ""
+	var saved:Dictionary=draft() if active_letter()==key else state.get("shelved",{}).get(key,{})
+	return saved.get("shared_word","*")
+
+func _reply_from_sea(key:String,word:String)->void:
+	if not is_instance_valid(coast) or _available_scraps(key) not in ["*",word]:return
+	# The current letter was saved before entering the shore. Save the new
+	# draft and its paper clipping together, without writing intermediate states.
+	close_coast()
+	select_draft(key)
+	var is_new:=not draft().has("shared_word")
+	if is_new:
+		draft().shared_word=word
+		draft().word_attached=true
+		insert(folio.received_word(word),Vector2(118,114))
+	if save_game() and is_new:keepsake_action.emit("Exchange","sea_scrap")
+	pick_tool("type")
 
 func close_coast()->void:
 	remove_child(coast)
@@ -692,6 +749,7 @@ func close_coast()->void:
 	coast=null
 	if is_instance_valid(bottle):
 		bottle.show()
+		bottle.set_process(true)
 		bottle.update_tray()
 	else:
 		ui.show()
@@ -736,8 +794,8 @@ func approach(focus:Control)->void:
 func open_bottle()->void:
 	if is_instance_valid(bottle) or not ready_to_pack():return
 	bottle=preload("bottle.gd").new()
-	bottle.office=self;bottle.opening=reading
-	bottle.image=ImageTexture.create_from_image(sheet.get_texture().get_image())
+	bottle.office=self;bottle.opening=reading;bottle.pages=work().pages.size()
+	bottle.image=sheet.get_texture()
 	if reading:
 		bottle.kind=int(state.archive[shelf_index].meta.kind)
 		bottle.tag=state.archive[shelf_index].meta.tag
@@ -858,7 +916,7 @@ func start_seal()->void:
 
 func pack()->void:
 	if not ready_to_pack() or is_instance_valid(packing):return
-	preview=ImageTexture.create_from_image(sheet.get_texture().get_image())
+	preview=sheet.get_texture()
 	packing=Packing.new();packing.name="FoldAndSeal";packing.audio=audio;packing.preview=preview
 	packing.paper_style=int(leaf().paper);packing.envelope_stock=draft().get("envelope_stock","cream")
 	packing.assigned_postage=true

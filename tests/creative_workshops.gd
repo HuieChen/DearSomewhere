@@ -487,16 +487,23 @@ func run() -> void:
 	var reply=desk.modal.find_child("TakeLetter",true,false)
 	if not check(is_instance_valid(reply),"the resident’s reply has arrived on day three"):finish();return
 	await click_at(reply.get_global_rect().get_center()*fit)
-	check("STILL" in desk.state.rewards and desk.stocks[-1].cuts[0].word=="STILL","the enclosed word can be cut into a future letter")
+	check("STILL" in desk.state.rewards and "STILL" in desk.state.kept_words.values(),"the enclosed word can be cut into a future letter")
 	check("Exchange" in preload("res://scripts/campaign/heirloom_words.gd").read(journey).words,"taking the actual reply enclosure collects Exchange")
 	check(journey.state.heirloom.origins.Exchange=={"day":3,"source":"reply_scrap"},"Exchange records the resident reply, not a sea letter")
-	desk.request_index=4
-	await click_at(desk.ui.get_node("ResidentLetters").get_global_rect().get_center()*fit)
+	desk.switch_letter("own")
+	await wait_for()
+	await click_at(desk.ui.get_node("DeskSeaMail").get_global_rect().get_center()*fit)
+	await click_at(desk.coast.afloat[0].get_global_rect().get_center()*fit)
+	var id:int=desk.coast.reading
+	for delay in [.48,.56,.56]:
+		await create_timer(delay).timeout
+		await click_at(desk.coast.opener.tray.get_node("BottleNext").get_global_rect().get_center()*fit)
+	await create_timer(.9).timeout
 	await shot("07-sea-letter")
-	var shared_button=desk.modal.find_child("SeaScrap0",true,false)
+	var shared_button=desk.coast.find_child("SeaScrap0",true,false)
 	if not check(is_instance_valid(shared_button),"the sea letter offers a real clipping"):finish();return
 	await click_at(shared_button.get_global_rect().get_center()*fit)
-	check(desk.active_letter()==str(desk.Letters.sea_letters[0].letter_id) and desk.composer.fragments.size()==1,"keep a fragment on its addressed reply")
+	check(desk.active_letter()==str(desk.Letters.sea_letters[id].letter_id) and desk.leaf().layers.size()==1,"keep a fragment on its addressed reply")
 	await click_at(host.modal.exit_button.get_global_rect().get_center())
 	if letters_only:finish();return
 	await _exercise_records(journey)
