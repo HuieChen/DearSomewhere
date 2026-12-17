@@ -31,7 +31,7 @@ class Source extends Button:
         return self
 
     func _notification(what:int)->void:
-        if what==NOTIFICATION_WM_WINDOW_FOCUS_OUT and in_transit and is_inside_tree():
+        if what in [NOTIFICATION_WM_WINDOW_FOCUS_OUT,NOTIFICATION_APPLICATION_FOCUS_OUT] and in_transit and is_inside_tree():
             var viewport:=get_viewport()
             if viewport.gui_is_dragging() and viewport.gui_get_drag_data()==self:
                 viewport.gui_cancel_drag()
@@ -54,6 +54,13 @@ class Source extends Button:
 class OfferedLetter extends Source:
     var lift_motion:Tween
     var comparing:=false
+
+    func _notification(what:int)->void:
+        # A drop schedules the handover after DRAG_END. During that gap
+        # and the flight itself the viewport no longer owns a drag.
+        if what not in [NOTIFICATION_WM_WINDOW_FOCUS_OUT,NOTIFICATION_APPLICATION_FOCUS_OUT]:return
+        if is_inside_tree() and is_processing_input() and not in_transit:
+            returned.emit()
 
     func _ready()->void:
         set_process_input(false)
@@ -163,7 +170,6 @@ class FieldNotes extends Control:
             forward.name="NextFieldSource"
             forward.accessibility_name="Next note" if english else "下一条"
             bottom+=74
-            set_process_input(true)
         slip.size.y=bottom+26
         # Portraits stand higher behind an indoor shop counter.
         slip.position.y=872-slip.size.y if inside_shop else roundf(266-slip.size.y*.5)
@@ -190,6 +196,7 @@ class FieldNotes extends Control:
 
     func _toggle()->void:
         slip.visible=not slip.visible
+        set_process_input(slip.visible)
         paper_handled.emit("letter_fold" if slip.visible else "letter_return")
         _caption()
 
@@ -205,6 +212,20 @@ class FieldNotes extends Control:
 
     func _input(event:InputEvent)->void:
         if not slip.is_visible_in_tree():return
+        if event.is_action_pressed("ui_cancel") or (event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_RIGHT):
+            get_viewport().set_input_as_handled()
+            _toggle()
+            var mail:=get_parent().get_node_or_null("PresentEnvelope") as Control
+            if mail:mail.grab_focus()
+            return
+        if pages.size()<2:return
+        if event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
+            if not slip.get_global_rect().has_point(event.position):return
+            # A trackpad coast should stop at the end, never wrap to page one.
+            var step:=1 if event.button_index==MOUSE_BUTTON_WHEEL_DOWN else -1
+            if page+step>=0 and page+step<pages.size():_turn(step)
+            get_viewport().set_input_as_handled()
+            return
         if event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_PAGEUP,KEY_PAGEDOWN]:
             _turn(1 if event.keycode==KEY_PAGEDOWN else -1)
             get_viewport().set_input_as_handled()
