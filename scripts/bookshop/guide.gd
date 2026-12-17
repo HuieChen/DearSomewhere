@@ -33,7 +33,7 @@ const TOPICS:=[
 	["书架在哪里","Around the room","左边是文学、哲学和谈生死的书。右边有推理、漫画、日常和幻想。想找女性写作、身份、艺术与战争，去看后排。够不着的那几本，梯子就在旁边。","Left for literature, philosophy, life and death. Right for mysteries, comics, everyday life and fantasy. Look along the back wall for women’s writing, identity, art and war. Use the ladder for the top shelf."],
 	["镇上人在读什么","Neighbours’ picks","中间那几本包得严严实实，连书名也藏起来了。先读纸笺，凭一句喜欢的话挑一本。拆开后翻到纸笺背面，还可以写下自己的读后感。","On the centre shelf, pick a wrapped book by a neighbour’s note. Unwrap it, turn the note over and add a few words of your own."],
 	["找书和借书","Find and borrow","书名只记得一半也能查。索引里选「现在就能读」，就能找到有货的书。借第一本时，在借书证上写个称呼，盖个章就好。已售罄的书可以先记在「想读」里。","Try part of a title or a pen name. Choose Available to read for books in stock. Stamp a free card on your first loan. Sold-out titles can go on your reading list."],
-	["翻页和做笔记","Read and annotate","点页角，或按左右方向键。拖过一段字，再翻开左边的「目录与笔记」，就能划线、摘录、写字。页码、查找、字号、行距、海浪声和计时也在那里。","Turn a corner or use the arrow keys. Drag across words and open Reading tools to mark or quote them. Find a page, search, adjust type and spacing, or set the sea sound and timer."],
+	["翻页和做笔记","Read and annotate","用滚轮或方向键翻页，点页码下的细线可以跳读。想记下一句话，就拖过那行字，打开左边的「笔记与设置」。右下角能调字号，影印本点书页就能放大。","Turn with the wheel or arrow keys. Click the line below the page number to skip ahead. Select a passage, then open Tools to save it. Resize type at the bottom right, or tap a scanned page to enlarge it."],
 	["做一枚书签","Make a bookmark","可以挑张现成的，也可以自己裁纸、画画、盖章。打过孔才穿得进绳子。要夹在某一页，先翻到那页，再打开书签册。点露在书边的标签就能翻回来。","Pick a design or draw, stamp and cut your own. Punch a hole before threading it. To keep a page, open Bookmarks while reading. Tap the tab to return."],
 	["写书和装订","Write and bind","名字自己起，署名可以空着。写好一页就添下一页，也可以调换顺序。预览过再装订，旧版仍在。想把不同日子写的字留在一起，就放进第 101 本书。","Name your book. Leave the byline blank if you like. Add or move pages, preview and bind an edition, or export your writing. Your private Book 101 collects pieces from different days."],
 	["柜台上的信","Letters at the counter","在收发件里写一封信，挑一枚自己做的书签夹进去。信和小刊的草稿都留在这里，不会寄出去。读者推荐册也只收你自己写的推荐。","Compose a letter at the counter and enclose a bookmark you made. Letters, zine drafts and your own recommendations stay on this device."],
@@ -45,15 +45,20 @@ static func draw(d)->void:
 	var lang:=int(d.en)
 	d.head(d.L("书店导览","Shop guide"),TOPICS[i][lang])
 	for j in TOPICS.size():
-		var btn:Button=d.row("GuideTopic"+str(j),TOPICS[j][lang],224+j*61,func():
+		var btn:Button=d.row("GuideTopic"+str(j),TOPICS[j][lang],217+j*65,func():
 			d.route.topic=j
 			d.cue.emit("journal_turn")
 			d.draw_page())
 		btn.add_theme_color_override("font_color",d.RUST if j==i else d.GREEN)
 		btn.add_theme_font_size_override("font_size",23 if j==i else 20)
-		if i==j:Print.icon(btn,"bookmark",Rect2(393,6,32,32),Print.RED)
+		if i==j:
+			Print.icon(btn,"bookmark",Rect2(393,6,32,32),Print.RED)
+			Print.card(btn,Rect2(-17,5,5,35),Print.RED,1)
 		Print.card(btn,Rect2(2,48,436,1),Color("9d6e4b47"))
-	d.label(TOPICS[i][2+lang],Rect2(883,216,448,240),19 if d.en else 22)
+	var copy:Label=d.label(TOPICS[i][2+lang],Rect2(884,203,464,249),20 if d.en else 23)
+	copy.add_theme_font_override("font",preload("res://scripts/bookshop/editions.gd").FACE)
+	copy.add_theme_constant_override("line_spacing",5)
+	copy.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	var links:Array
 	match i:
 		0:links=[["左侧书架","Left shelf","left"],["右侧书架","Right shelf","right"],["后排书架","Back shelf","rear"],["梯子上方","Top shelf","high"]]
@@ -72,7 +77,7 @@ static func draw(d)->void:
 			if not d.can_read(link[3]):continue
 			visit=d.read_book.bind(link[3])
 		else:visit=d.go.bind(dest,link[3] if link.size()>3 else {})
-		var btn:Button=d.row("Visit"+dest+str(j),link[lang],478+59*j,visit,true)
+		var btn:Button=d.row("Visit"+dest+str(j),link[lang],469+64*j,visit,true)
 		Print.icon(btn,"chevron-right",Rect2(409,9,25,25),Print.GREEN)
 		Print.card(btn,Rect2(2,48,436,1),Color("9d6e4b47"))
 

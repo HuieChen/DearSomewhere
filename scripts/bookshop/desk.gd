@@ -4,7 +4,7 @@ signal closed
 signal cue(kind:String)
 const UI=preload("res://scripts/ui/paper_ui.gd")
 const Print=preload("res://scripts/bookshop/print.gd")
-const Stock=preload("res://assets/bookshop/binding.png")
+const Binding=preload("res://scripts/bookshop/binding_art.gd")
 const Editions=preload("res://scripts/bookshop/editions.gd")
 const Library=preload("res://scripts/bookshop/profile.gd")
 const Catalogue=preload("res://scripts/bookshop/catalogue.gd")
@@ -231,17 +231,28 @@ func row(id:String,s:String,y:int,fn:Callable,right:=false)->Button:
 	var b:=action(id,s,Rect2(883 if right else 267,y,462,47),fn)
 	b.alignment=HORIZONTAL_ALIGNMENT_LEFT
 	Print.dress_row(b,id)
+	if canvas.has_node("ShopRegister"):
+		b.add_theme_font_override("font",Editions.FACE)
+		b.add_theme_font_size_override("font_size",22)
 	var pt:=b.get_theme_font_size("font_size")
 	while pt>13 and b.get_theme_font("font").get_string_size(b.text,HORIZONTAL_ALIGNMENT_LEFT,-1,pt).x>386:pt-=1
 	b.add_theme_font_size_override("font_size",pt)
 	return b
 
 func head(a:String,b:="")->void:
-	label(a,Rect2(268,122,457,78),27,RUST)
-	for x in [268,882]:
-		Print.card(canvas,Rect2(x,204,454,2),Color("91502f78"))
-		Print.card(canvas,Rect2(x,208,454,1),Color("91502f43"))
-	if b!="":label(b,Rect2(882,122,465,78),25,RUST)
+	var book:=canvas.get_node_or_null("ShopRegister") as Binding
+	if book==null:
+		label(a,Rect2(268,122,457,78),27,RUST)
+		if b!="":label(b,Rect2(882,122,465,78),25,RUST)
+		return
+	for j in 2:
+		var copy:=a if j==0 else b
+		if copy.is_empty():continue
+		var x:=480+640*j
+		caption(copy,Rect2(x-242,book.top+36,484,76),33,book.accent)
+		if route.screen in ["guide","indie","index","counter","left","right","rear","high"]:
+			var mark:String={"guide":"map","indie":"feather","counter":"building-store"}.get(route.screen,"books")
+			Print.icon(canvas,mark if j==0 else "book",Rect2(x-16,book.top+11,32,32),RUST)
 
 func input(id:String,r:Rect2,value:String,placeholder:String,multi:=false)->Control:
 	var box:Control=TextEdit.new() if multi else LineEdit.new()
@@ -262,24 +273,6 @@ func turn_target(id:String,side:int)->void:
 			drag={"start":b.position+e.position,"side":side}
 			b.accept_event())
 
-func paper_material(leaf:=false)->ShaderMaterial:
-	var finish:=ShaderMaterial.new()
-	finish.shader=preload("res://scripts/bookshop/stationery.gdshader")
-	finish.set_shader_parameter("fibre",preload("res://scripts/ui/paper_fibre.gd").MASK)
-	finish.set_shader_parameter("leaf",leaf)
-	var book:Dictionary=BOOKS.get(route.get("id",""),{})
-	var id:String=route.get("id","")
-	var year:=int(book.get("edition_year",Editions.edition(edition_key(id)).get("year",0)))
-	var age:=clampf((2026-year)/230.0,0.0,1.0) if year>0 else 0.0
-	if id=="014":age=.78
-	if not book.is_empty():
-		finish.set_shader_parameter("seed",float((id+book.title).hash()%10007+1)/10008.0)
-		if not id.begins_with("S"):
-			finish.set_shader_parameter("cloth",preload("res://scripts/bookshop/jackets.gd").cloth_for(id,book.title,age))
-	if book.get("printing")=="old_guide" and year==0:age=.55
-	finish.set_shader_parameter("age",age)
-	return finish
-
 func draw_page()->void:
 	cancel_drag()
 	if is_instance_valid(canvas):
@@ -295,14 +288,15 @@ func draw_page()->void:
 	UI.place(canvas,self,Rect2(0,0,1600,900))
 	var screen:String=route.screen
 	if screen!="reader":sound_bed.stop()
-	if screen in ["reader","sections"]:
-		var volume_art:=preload("res://scripts/bookshop/binding_art.gd").new()
-		var id:String=route.id
-		var year:=int(Editions.edition(edition_key(id)).get("year",0))
-		volume_art.bind(id,volume(id).title,year,lib.data.settings.get("simple",false),en)
+	if screen not in ["card","blind","slip","inspect"]:
+		var volume_art:=Binding.new()
+		if screen in ["reader","sections"]:
+			var id:String=route.id
+			var year:=int(Editions.edition(edition_key(id)).get("year",0))
+			volume_art.bind(id,volume(id).title,year,lib.data.settings.get("simple",false),en)
+		else:volume_art.register_book(screen)
 		UI.place(volume_art,canvas,Rect2(0,0,1600,900))
-	elif screen not in ["card","blind","slip","inspect"]:
-		art(Stock,Rect2(149,25,1302,854)).material=paper_material()
+		volume_art.apply_stock(volume_art,int(route.get("p",route.get("topic",0))),false)
 	var close:=action("CloseLeaf","",Rect2(1444,64,69,66),request_close,true)
 	close.accessibility_name=w("common.close")
 	Print.icon(close,"x",Rect2(14,11,41,41),INK)
@@ -394,14 +388,31 @@ func browse()->void:
 	var category:String=route.get("group",groups[0])
 	var names:={"available":L("现在就能读","Available to read"),"all":w("shop.index"),"orders":w("shop.orders"),"wishes":L("想读","Reading list"),"read":L("翻过的书","Previously opened"),"loans":w("personal.shelf"),"unread":L("还没翻过","Unopened")}
 	head(w("shop.title"),names.get(category,w("cat."+category) if not names.has(category) else ""))
-	var q:=input("Query",Rect2(259,235,454,56),route.get("q",""),w("book.search"))
+	var q:=input("Query",Rect2(246,199,469,55),route.get("q",""),w("book.search"))
+	var field_style:=StyleBoxFlat.new()
+	field_style.bg_color=Color("fff5db8a")
+	field_style.content_margin_left=51
+	field_style.border_width_bottom=2
+	field_style.border_color=GREEN
+	q.add_theme_stylebox_override("normal",field_style)
+	var focus_style:=field_style.duplicate() as StyleBoxFlat
+	focus_style.border_color=RUST
+	q.add_theme_stylebox_override("focus",focus_style)
+	q.add_theme_color_override("font_color",INK)
+	q.add_theme_color_override("font_placeholder_color",Color("6c6250"))
+	q.add_theme_color_override("caret_color",RUST)
+	q.add_theme_font_override("font",Editions.FACE)
+	Print.icon(q,"search",Rect2(11,13,29,29),GREEN)
 	q.text_submitted.connect(search)
-	action("Search",L("查找","Search"),Rect2(260,300,190,50),func():search(q.text))
-	action("Reset",w("book.clear"),Rect2(451,300,260,50),search.bind(""))
+	action("Search",L("查找","Search"),Rect2(252,259,190,50),func():search(q.text))
+	action("Reset",w("book.clear"),Rect2(451,259,260,50),search.bind(""))
 	for j in groups.size():
 		var k:String=groups[j]
 		var title:String=names[k] if names.has(k) else w("cat."+k)
-		row("Group"+k,("•  " if category==k else "    ")+title,352+j*47,switch_group.bind(k))
+		var category_button:=row("Group"+k,("•  " if category==k else "    ")+title,325+j*51,switch_group.bind(k))
+		if category==k:
+			category_button.add_theme_color_override("font_color",RUST)
+			Print.card(category_button,Rect2(-18,4,5,36),RUST,1)
 	if route.screen!="index":
 		row("ToIndex",w("shop.index"),560,go.bind("index"))
 		row("ToPress",w("shop.indie"),616,go.bind("indie"))
@@ -424,9 +435,32 @@ func browse()->void:
 	for j in mini(6,ids.size()-start):
 		var id:String=ids[start+j]
 		var book:Dictionary=volume(id)
-		var entry:=row("Entry"+id,book.title,216+j*74,read_book.bind(id) if category=="loans" and can_read(id) else inspect.bind(id),true)
+		var entry:=action("Entry"+id,"",Rect2(867,185+j*82,510,78),read_book.bind(id) if category=="loans" and can_read(id) else inspect.bind(id))
+		entry.accessibility_name=book.title
 		entry.tooltip_text=book.title
-		label(byline(book)+"   ·   "+(language_line(id) if can_read(id) else w("shop.orders")),Rect2(885,258+j*74,466,30),16,RUST)
+		var hover:=StyleBoxFlat.new()
+		hover.bg_color=Color("975b301a")
+		entry.add_theme_stylebox_override("hover",hover)
+		entry.add_theme_stylebox_override("pressed",hover)
+		var case_color:=Color(Print.PALETTE[int(id.right(2))-1]) if id.begins_with("S") else Binding.Jacket.cloth_for(id,book.title,.2)
+		Print.card(entry,Rect2(4,10,45,58),case_color.darkened(.22),1,2)
+		Print.card(entry,Rect2(5,8,44,58),case_color,1)
+		var picture:=preload("res://scripts/bookshop/plates.gd").load_plate(id)
+		if picture:
+			var plate:=art(picture,Rect2(11,13,34,48),entry)
+			plate.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
+			plate.mouse_filter=MOUSE_FILTER_IGNORE
+		Print.card(entry,Rect2(7,8,1,58),Color("ffdfa363"))
+		var title:=Print.print_on(entry,book.title,Rect2(67,1,426,42),23,GREEN,false)
+		var credit:=byline(book)+"   ·   "+(language_line(id) if can_read(id) else w("shop.orders"))
+		var author:=Print.print_on(entry,credit,Rect2(68,41,420,32),17,INK,false)
+		for line:Label in [title,author]:
+			line.add_theme_font_override("font",Editions.FACE)
+			line.autowrap_mode=TextServer.AUTOWRAP_OFF
+			line.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+			line.mouse_filter=MOUSE_FILTER_IGNORE
+		Print.card(entry,Rect2(66,77,420,1),Color("70401c42"))
+		Print.icon(entry,"chevron-right",Rect2(489,28,19,19),RUST)
 
 func paginate(count:int,per:int)->int:
 	var pages:=maxi(1,ceili(count/float(per)))
@@ -455,22 +489,43 @@ func search(s:String)->void:
 
 func spines()->void:
 	head(w("shop.indie"),L("小镇印本","Solmere editions"))
-	label(w("hint.pull"),Rect2(268,222,446,82))
+	caption(w("hint.pull"),Rect2(241,204,477,58),22,INK)
 	var start:=paginate(10,5)
 	for j in 5:
 		var id:="S%02d"%(start+j+1)
-		var y:=307+72*j
+		var y:=279+79*j
 		var spine:=action("Spine"+id,"",Rect2(265,y,453,64),inspect.bind(id))
 		spine.accessibility_name=volume(id).title
 		Print.spine(spine,start+j,volume(id).title)
-		spine.mouse_entered.connect(func():spine.position.x=276)
+		spine.mouse_entered.connect(func():
+			spine.position.x=276
+			press_sample(id))
+		spine.focus_entered.connect(press_sample.bind(id))
 		spine.mouse_exited.connect(func():spine.position.x=265)
 		spine.gui_input.connect(func(e:InputEvent):
 			if e is InputEventMouseButton and e.pressed and e.button_index==MOUSE_BUTTON_LEFT:
 				drag={"id":id,"start":spine.position+e.position}
 				spine.accept_event())
-	label(w("shop.preface"),Rect2(885,294,436,250),24)
-	row("Catalogue",w("shop.index"),573,go.bind("index"),true)
+	press_sample("S%02d"%(start+1))
+	row("Catalogue",w("shop.index"),614,go.bind("index"),true)
+
+func press_sample(id:String)->void:
+	if route.screen!="indie":return
+	var old:=canvas.get_node_or_null("PressProof")
+	if old:
+		if old.get_meta("id")==id:return
+		canvas.remove_child(old)
+		old.queue_free()
+	var sample:=action("PressProof","",Rect2(988,212,260,370),inspect.bind(id))
+	sample.set_meta("id",id)
+	sample.accessibility_name=volume(id).title
+	sample.pivot_offset=sample.size*.5
+	sample.rotation=.037 if int(id.right(2))%2 else -.046
+	var miniature:=Control.new()
+	miniature.mouse_filter=MOUSE_FILTER_IGNORE
+	UI.place(miniature,sample,Rect2(-270,-30,1600,900))
+	miniature.scale=Vector2(.5,.5)
+	Print.cover(miniature,int(id.right(2))-1,volume(id).title,byline(volume(id)),"",en)
 
 func inspect(id:String)->void:
 	cue.emit("letter_lift")
@@ -873,6 +928,7 @@ func reader()->void:
 		pages[route.get("p",0) if int(route.get("p",0))<pages.size() else 0].parts=[]
 		pages[p].parts=Editions.leaves(edition_key(id),pt,spacing,pages[p])
 	route.p=p
+	canvas.get_node("OpenVolume").open_at(p)
 	var facsimile:=classic and Editions.edition(edition_key(id)).has("folio")
 	if facsimile and route.has("focused_leaf"):
 		focused_page(edition_key(id))
@@ -1076,10 +1132,12 @@ func focused_page(binding:String)->void:
 	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
 	UI.place(scroll,canvas,Rect2(231,23,1138,854))
 	var sheet:=ColorRect.new()
-	sheet.color=Color("fff1d7")
+	var book:=canvas.get_node("OpenVolume") as Binding
+	sheet.color=book.paper
 	var extent:=Vector2(1100,1540 if enlarged else 854)
 	sheet.custom_minimum_size=extent
 	scroll.add_child(sheet)
+	book.apply_stock(sheet,n)
 	place_ink(binding,n,Rect2(Vector2(18,18),extent-Vector2(36,36)),sheet)
 	label("%d  /  %d"%[n+1,count],Rect2(1385,220,186,60),22,Color("ffefce"),true)
 	action("Magnify","整页" if enlarged else "再放大",Rect2(1402,309,154,62),func():route.enlarged=not enlarged;draw_page(),true)
@@ -1101,12 +1159,13 @@ func turn(side:int)->void:
 	next_turn=Time.get_ticks_msec()+170
 	if not jump(route.pages[p].anchor):return
 	if lib.data.settings.get("reduce",false):return
-	var leaf:=AtlasTexture.new()
-	leaf.atlas=Stock
-	leaf.region=Rect2(Stock.get_width()*.51,Stock.get_height()*.04,Stock.get_width()*.44,Stock.get_height()*.9)
-	var paper:=art(leaf,Rect2(800 if side==1 else 184,68,616,743))
-	paper.material=paper_material(true)
-	paper.pivot_offset=Vector2(0 if side==1 else 616,372)
+	var book:=canvas.get_node("OpenVolume") as Binding
+	var leaf_width:=800-book.edge
+	var paper:=ColorRect.new()
+	paper.color=book.paper
+	UI.place(paper,canvas,Rect2(800 if side==1 else book.edge,book.top,leaf_width,852-book.top*1.59))
+	book.apply_stock(paper,p)
+	paper.pivot_offset=Vector2(0 if side==1 else leaf_width,paper.size.y*.5)
 	paper.mouse_filter=MOUSE_FILTER_STOP
 	turning=paper.create_tween().set_trans(Tween.TRANS_SINE)
 	turning.tween_property(paper,"scale:x",0.0,.12)

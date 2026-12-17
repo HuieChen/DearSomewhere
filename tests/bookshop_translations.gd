@@ -86,6 +86,25 @@ func run()->void:
 	root.add_child(desk)
 	desk.size=Vector2(1600,900)
 	desk.lib.data.seen.turn=true
+	var materials:Dictionary={}
+	for id:String in Desk.BOOKS:
+		var stock:=Desk.Binding.new()
+		var year:=int(E.edition(desk.edition_key(id)).get("year",0))
+		stock.bind(id,desk.volume(id).title,year,false,false)
+		check(not materials.has(stock.grain),id+" distinct grain")
+		materials[stock.grain]=true
+		stock.apply_stock(stock,0,false)
+		check(stock.surface.material.get_shader_parameter("stock")==stock.finish,id+" stock")
+		stock.open_at(2)
+		check(stock.surface.material.get_shader_parameter("leaf")==2.,id+" page")
+		stock.free()
+	var old:=Desk.Binding.new()
+	var fresh:=Desk.Binding.new()
+	old.bind("003","",1894,false,true)
+	fresh.bind("003","",1955,false,false)
+	check(old.age>fresh.age and old.paper!=fresh.paper,"paper ages with printing")
+	old.free()
+	fresh.free()
 	var endings:={"003":"姻缘","010":"内供自己的心里说","029":"奏丧礼进行曲","015":"形与影竞走","025":"十月二十九日","096":"最后的话"}
 	var translations:Dictionary=JSON.parse_string(FileAccess.get_file_as_string(E.DIR+"translations.json"))
 	var facsimiles:=[]
@@ -144,7 +163,15 @@ func run()->void:
 			if screen=="index":
 				press("Groupavailable")
 				scan(desk.canvas,"stock")
-			if screen in ["index","indie","guide"]:await capture(prefix+screen)
+			if screen in ["index","indie","guide"]:
+				check(desk.canvas.has_node("ShopRegister/PaperFibre"),screen+" physical pages")
+				await capture(prefix+screen)
+			if screen=="indie":
+				desk.canvas.get_node("SpineS03").mouse_entered.emit()
+				check(desk.canvas.get_node("PressProof").get_meta("id")=="S03","sample follows spine")
+				press("PressProof")
+				check(desk.route.screen=="inspect" and desk.route.id=="S03","sample opens edition")
+				desk.request_close()
 			desk.request_close()
 		if en:
 			for id:String in ["056","097","098","099"]:
