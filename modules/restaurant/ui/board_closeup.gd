@@ -20,7 +20,12 @@ const EDGE_CENTRE := (EDGE_HEEL + EDGE_TIP)*.5
 const KNIFE_SCALE := 2.30
 const GRIP := Vector2(37,122)
 const PICKUP_SLOP := 9.0
-const HANDLE := [Vector2(1,141),Vector2(16,149),Vector2(83,102),Vector2(64,85)]
+# Include the flared sides and rounded butt of the wooden grip, with
+# a few pixels of tolerance at 960 wide. Keep the metal out of reach.
+const HANDLE := [
+	Vector2(-1,136),Vector2(-1,143),Vector2(10,156),
+	Vector2(18,156),Vector2(86,102),Vector2(67,79),
+]
 const BOARD_AREA := Rect2(269,89,1040,704)
 const Sprites = preload("res://modules/restaurant/assets/sprite_library.gd")
 var game: Node

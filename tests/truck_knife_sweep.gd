@@ -52,6 +52,20 @@ func visit(day:int,place:String,minute:int)->void:
 		weight+=face.body.mass
 		if face.body.get_meta("id")=="tomato":center=board.project(face.body.position,face.body)
 	var pickup:Vector2=board.handle_point()
+	# The old narrow trapezoid excluded painted wood near the rounded end.
+	var tip:Vector2=board._knife_pose()*board.EDGE_TIP
+	await click_at(tip,view)
+	verify(not board._armed,"a click on the blade cannot pick it up")
+	await click_at(pickup+Vector2(49,4),view)
+	verify(not board._armed,"a click clear of the handle is ignored")
+	for offset:Vector2 in [Vector2(-26,48),Vector2(25,40),Vector2(-8,89)]:
+		await click_at(pickup+offset,view)
+		verify(board._armed and board.faces.size()==2,"grab the sides and rounded end "+str(offset))
+		key(KEY_SPACE)
+		await process_frame
+	turner_pointer(view,pickup,"hover")
+	await create_timer(.18).timeout
+	await snap("handle")
 	await click_at(pickup,view)
 	await create_timer(.25).timeout
 	var from_grip:Vector2=board.handle_point()
