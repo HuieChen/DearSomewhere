@@ -157,6 +157,16 @@ func visit(day:int,place:String,minute:int)->void:
 		else:verify(not face.body.get_meta("cut",false),"neighbour untouched")
 	verify(absf(after-weight)<.00001,"mass conserved")
 	await snap("vertical")
+	# The vertical edge crosses the caption with the actual grip below it.
+	var low:=Vector2(790,716)
+	turner_pointer(view,low,"hover")
+	await create_timer(.24).timeout
+	verify(board.handle_point().y>board.size.y and board.hint.modulate.a<.02,"edge clears caption with handle below screen")
+	verify((board._knife_pose()*board.EDGE_CENTRE).distance_to(low)<2,"hint never shifts the edge")
+	await snap("low")
+	turner_pointer(view,center,"hover")
+	await create_timer(.24).timeout
+	verify(board.hint.modulate.a>.98 and board.faces.size()==3,"moving away restores caption without slicing")
 	key(KEY_SPACE)
 	await settle()
 	key(KEY_ESCAPE)

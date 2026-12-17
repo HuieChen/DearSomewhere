@@ -340,8 +340,15 @@ func _process(dt:float) -> void:
 			hint.text = "Ready for the pan. Tap Add to pan." if english else "切好了，可以下锅。"
 		else:
 			hint.text = "Pick up the knife by its handle." if english else "点一下或拖动右边的刀柄。"
-	# Keep lettering off the grip while reaching for the bottom row.
-	var over_hint := _armed and hint.get_rect().grow(42).has_point(handle_point())
+	# The grip can be off screen while the edge still covers the caption.
+	var over_hint := false
+	if _armed:
+		var pose := _knife_pose()
+		var strip := hint.get_rect().grow(52)
+		for point:Vector2 in [GRIP,EDGE_HEEL,EDGE_CENTRE,EDGE_TIP]:
+			if strip.has_point(pose*point):
+				over_hint = true
+				break
 	hint.modulate.a = move_toward(hint.modulate.a,0.0 if over_hint else 1.0,dt*10.0)
 	_hand.queue_redraw()
 	queue_redraw()
