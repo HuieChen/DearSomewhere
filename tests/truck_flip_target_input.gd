@@ -71,4 +71,14 @@ func hot_scoop(view:Control,lower:Dictionary,upper:Dictionary) -> void:
 	verify(two.contact_face!=neighbour and one.contact_face!=initial,"both rescued")
 	verify(not game.session.plate().burnt and "糊" not in label.text and "now" not in label.text,"no stale warning")
 	await snap("rescued")
+	# Let the other two faces brown. Switching the burner off should
+	# dismiss the hint without needing to put the turner down.
+	for i in 64:
+		cooker.advance(.25)
+		await process_frame
+		if maxf(thermal_model.turn_risk(a),thermal_model.turn_risk(b))>=thermal_model.TURN_SOON: break
+	await create_timer(.17).timeout
+	verify(flow.get("_turn_target") in [lower.body.get_instance_id(),upper.body.get_instance_id()],"new side can ask again")
 	await heat(view,0)
+	verify(flow.get("_turn_target")==0 and not game.session.heating,"shutoff clears target")
+	verify(pan._keep_grip,"dial preserves grip")

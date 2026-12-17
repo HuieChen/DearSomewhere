@@ -208,6 +208,7 @@ func enter(resuming := false) -> void:
 	_tip_for = 0
 	w.set_controls_enabled(false,true)
 	game.world.set_meta("closeup_live",true)
+	w.reactions.clear_underneath = _clear_underneath
 	# The pause sheet temporarily hides this same pan. A genuine trip to
 	# the board is different: its earlier runoff must not play a second time.
 	if not resuming: _spill.reset(w.pan)
@@ -341,6 +342,7 @@ func _finish() -> void:
 	pieces.clear()
 	_leaving = false
 	game.world.set_meta("closeup_live",false)
+	game.world.reactions.clear_underneath = Callable()
 	game.world.set_controls_enabled(not game.modal.visible and not is_instance_valid(game.service))
 	game._update_hud()
 
@@ -1093,6 +1095,24 @@ func _pull_neighbours(bite:Dictionary, travel:Dictionary, push:Vector2) -> void:
 func _side_bounds(body:RigidBody2D) -> Rect2:
 	var hull:PackedVector2Array = body.get_meta("fragment_polygon", PackedVector2Array())
 	return _bounds(body.transform * hull) if not hull.is_empty() else Rect2(body.position,Vector2.ZERO)
+
+# The solver sees just a side section. An upper body resting on another
+# in that section can have an entirely clear footprint on the actual pan.
+# Only a settled support can stand in for metal, never an airborne slice.
+func _clear_underneath(body:RigidBody2D, contacts:Array) -> bool:
+	var current:Dictionary = pieces.get(body.get_instance_id(),{})
+	if not current.has("bounds") or not current.bounds.has_area(): return false
+	var supported := false
+	for other in contacts:
+		if not is_instance_valid(other) or other.is_queued_for_deletion(): continue
+		var base:Dictionary = pieces.get(other.get_instance_id(),{})
+		if base.is_empty() or other.position.y<=body.position.y or other.has_meta("liquid_state"): continue
+		if not base.has("bounds") or not base.bounds.has_area(): return false
+		if current.bounds.intersects(base.bounds) and not Geometry2D.intersect_polygons(current.surface,base.surface).is_empty():
+			return false
+		if not other.turning and not other.freeze and other.get_meta("enrolled",false) and absf(other.linear_velocity.y)<18.0:
+			supported=true
+	return supported
 
 # The original stove is a side view. Two pieces can still support one
 # another there after a long horizontal push has separated their footprints.
