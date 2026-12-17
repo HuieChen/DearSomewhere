@@ -20,6 +20,7 @@ var basket
 var plate: Button
 var heat_note := Label.new()
 var _turn_target := 0
+var _turn_axis := -1
 var _season: Button
 const PAN_NOTE := Rect2(26,786,384,68)
 var _transfer_busy := false
@@ -443,6 +444,15 @@ func raw_note() -> String:
 
 # Describe only an unambiguous edge of the group, in the player's view.
 # The side-on physics bodies can be stacked while the overhead slices are apart.
+# On a diagonal, the neighbour's toss can briefly make the vertical gap
+# larger. Keep a clear direction for the same piece through that arc.
+static func _direction_axis(delta:Vector2, previous:int) -> int:
+	var gap := delta.abs()
+	if maxf(gap.x,gap.y)<42.0: return -1
+	if previous>=0 and gap[previous]>=maxf(42.0,gap[1-previous]*.68):
+		return previous
+	return Vector2.AXIS_X if gap.x>=gap.y else Vector2.AXIS_Y
+
 func _turn_location(target: int) -> String:
 	var pieces: Dictionary = game.pan_closeup.pieces
 	var bounds: Rect2 = pieces.get(target, {}).get("bounds", Rect2())
@@ -468,8 +478,9 @@ func _turn_location(target: int) -> String:
 		if not food.is_empty() and food.length()<=(11 if english else 6): return "the "+food.to_lower() if english else food
 	var at := bounds.get_center()
 	var delta := at-at.clamp(others.position,others.end)
-	if maxf(absf(delta.x),absf(delta.y))<42.0: return ""
-	if absf(delta.x)>=absf(delta.y):
+	_turn_axis = _direction_axis(delta,_turn_axis)
+	if _turn_axis<0: return ""
+	if _turn_axis==Vector2.AXIS_X:
 		if delta.x<0: return "the left piece" if english else "左边那片"
 		return "the right piece" if english else "右边那片"
 	if delta.y<0: return "the top piece" if english else "上方那片"
@@ -518,6 +529,7 @@ func refresh_heat_note() -> void:
 	var urgent: bool = risk>=game.Session.Thermal.TURN_NOW
 	if previous_risk>0 and risk-previous_risk<=.04 and (not urgent or previous_risk>=game.Session.Thermal.TURN_NOW):
 		target=_turn_target
+	if target!=_turn_target: _turn_axis=-1
 	_turn_target=target
 	if target!=0:
 		note = _turn_note(urgent)

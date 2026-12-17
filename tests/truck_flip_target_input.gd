@@ -20,6 +20,13 @@ func hot_scoop(view:Control,lower:Dictionary,upper:Dictionary) -> void:
 	var game=view.kitchen
 	var pan=game.pan_closeup
 	var flow=game.service
+	# The same lower-right potato during another slice's real toss and landing.
+	var axis:int=-1
+	for gap:Vector2 in [Vector2(180,177),Vector2(180,216),Vector2(180,202),Vector2(180,184)]:
+		axis=flow._direction_axis(gap,axis)
+		verify(axis==Vector2.AXIS_X,"neighbour in flight cannot rename the right slice")
+	verify(flow._direction_axis(Vector2(16,160),axis)==Vector2.AXIS_Y,"a real push across the pan changes direction")
+	verify(flow._direction_axis(Vector2(4,9),axis)<0,"no direction for a stack")
 	var cooker=game.world.reactions
 	var label:Label=flow.heat_note
 	# Use an outward stroke if the halves came to rest in a stack.
