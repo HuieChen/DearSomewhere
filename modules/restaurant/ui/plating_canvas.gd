@@ -3,6 +3,7 @@ signal changed
 signal status(message: String)
 signal bottle_used(id: String, remaining_ml: float)
 signal mode_changed(value: String)
+const Held = preload("res://modules/restaurant/ui/held_seasoning.gd")
 const Sprites := preload("res://modules/restaurant/assets/sprite_library.gd")
 const Reactions := preload("res://modules/restaurant/world/cooking_reactions.gd")
 const Contact := preload("res://modules/restaurant/ui/plate_contact.gd")
@@ -39,6 +40,7 @@ var _held_at_start := 0.0
 var squeeze_pressure: = 0.0
 var _bottle_preview: Sprite2D
 var _bottle_angle := 0.0
+var _pour_side := 1.0
 var _ceramic: Texture2D
 
 func _ready() -> void :
@@ -579,17 +581,26 @@ func _show_bottle() -> void:
 	_bottle_preview.texture = texture
 	var tex_size := texture.get_size()
 	var geometry := Sprites.dispenser_geometry(sauce_id)
-	var uv: Array = geometry.get("nozzle_uv", [.5, .03])
-	var nozzle := Vector2(uv[0], uv[1])
+	var nozzle := Held.mouth(sauce_id)
 	var turn := PI if nozzle.y < .5 else 0.0
 	if geometry.has("dispense_rotation_degrees"): turn = deg_to_rad(float(geometry.dispense_rotation_degrees))
 	_bottle_preview.offset = -nozzle * tex_size
-	var length := 162.0 if sauce_id in ["cumin","curry"] else 108.0
+	# Give the hand room on the near edge and keep its side for the
+	# entire stroke. The serving photo contains only the deposited food.
+	var length := Held.length_for(sauce_id)*clampf(radius().x/440.0,.64,.86)
 	_bottle_preview.scale = Vector2.ONE * (length / maxf(tex_size.x, tex_size.y))
-	_bottle_angle = turn + .45
-	_bottle_preview.rotation = _bottle_angle
+	_pour_side = -1.0 if _pointer.x>center().x else 1.0
+	_bottle_angle = turn
+	_bottle_preview.rotation = _plating_angle(0.0)
 	_bottle_preview.position = _pointer
 	_bottle_preview.show()
+
+func _plating_angle(tilt:float) -> float:
+	var extent := _bottle_preview.texture.get_size()*_bottle_preview.scale
+	# The plate canvas clips its children. Lower the bottle towards the
+	# horizontal at the top of the dish without shifting the tip.
+	var rise := clampf((_pointer.y-extent.x*.59)/extent.y,-.2,1.0)
+	return _bottle_angle + _pour_side*maxf(.64+tilt,acos(rise))
 
 func _process(delta: float) -> void :
 	if render_only: return
@@ -606,7 +617,7 @@ func _process(delta: float) -> void :
 		match _seasoning_mode():
 			"powder": tilt = sin(_held_at_start*TAU*4.0)*.11
 			"pour": tilt = -.24
-		_bottle_preview.rotation = _bottle_angle + tilt*squeeze_pressure
+		_bottle_preview.rotation = _plating_angle(tilt*squeeze_pressure)
 	if flowing:
 		_held_at_start += delta
 		if _held_at_start < .075: return

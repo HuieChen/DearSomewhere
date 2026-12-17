@@ -160,15 +160,48 @@ func visit(day:int,place:String,minute:int) -> void:
 	if day==4:
 		await click(game.pan_closeup.get_node("SeasonFromPan"),view)
 		await create_timer(.2).timeout
-		for jar_id:String in ["ketchup","honey","cumin","soy_sauce"]:
+		var samples := ["ketchup","honey","cumin","soy_sauce"]
+		if OS.get_environment("SHOP_QA_ALL_JARS")=="1":
+			samples.append_array(["mustard","oil","vinegar","pepper","salt","sugar","chili_sauce","mayonnaise","sesame_oil","curry","honey-rim"])
+		for probe:String in samples:
+			var jar_id:=probe.trim_suffix("-rim")
 			var jar:Control=flow.rack.get_node("Season_"+jar_id)
-			var from:Vector2=jar.get_global_transform_with_canvas()*(jar.size*.5)
+			var pickup:Vector2=jar.get_global_transform_with_canvas()*(jar.size*.5)
 			var at:Vector2=game.pan_closeup.CENTER+Vector2.from_angle(jar.get_index()*1.45)*175
-			var path:=[from]
-			for j in 9:path.append(at)
-			await swipe(view,path,"pour-"+jar_id)
+			var steady := jar.get_rect()
+			var art:TextureRect=flow._spices[jar_id]
+			if jar_id=="mustard": at=game.pan_closeup.CENTER+Vector2(0,-game.pan_closeup.RIM+25)
+			if probe=="honey-rim": at=game.pan_closeup.CENTER+Vector2(0,-game.pan_closeup.RIM+5)
+			turner_pointer(view,pickup,"down")
+			var move:=InputEventMouseMotion.new()
+			move.position=view.container.get_global_transform_with_canvas()*view.viewport.get_final_transform()*at
+			move.global_position=move.position
+			move.button_mask=MOUSE_BUTTON_MASK_LEFT
+			root.push_input(move,true)
+			if jar_id=="ketchup":
+				# A single mouse packet can cross the shelf before one process tick.
+				var tsize:=art.texture.get_size()
+				var drawn_height:=minf(art.size.x/tsize.x,art.size.y/tsize.y)*tsize.y
+				verify(art.scale.y*drawn_height>=300,"fast pickup leaves the small shelf pose immediately")
+			await create_timer(.225).timeout
+			var tex:=art.texture.get_size()
+			var drawn:=tex*minf(art.size.x/tex.x,art.size.y/tex.y)
+			var lens:Control=game.pan_closeup
+			var xform:Transform2D=lens.get_global_transform_with_canvas().affine_inverse()*art.get_global_transform_with_canvas()
+			var screen_length:=xform.y.length()*drawn.y
+			var spout:Vector2=xform*(art.size*.5+drawn*(flow.pours.Held.mouth(jar_id)-Vector2(.5,.5)))
+			if probe=="honey-rim":
+				verify(screen_length>=163 and screen_length<190,"wide jar clears back rim")
+			else:
+				verify(screen_length>=199 and screen_length<=lens.RIM*1.02 and absf(screen_length-flow.pours.Held.length_for(jar_id))<1,"visible height "+jar_id)
+			verify(absf(spout.x-at.x)<2 and at.y-spout.y>=10 and at.y-spout.y<40 and spout.distance_to(flow.pours._mouth)<2,"lip tracks target "+jar_id)
+			var bounds:Rect2=xform*Rect2((art.size-drawn)*.5,drawn)
+			verify(Rect2(Vector2.ZERO,lens.size).encloses(bounds),"whole bottle in frame "+jar_id)
+			await snap("pour-"+probe)
+			turner_pointer(view,at,"up")
 			await create_timer(.26).timeout
 			verify(game.session.dish.any(func(d):return d.id==jar_id),"pan takes "+jar_id)
+			verify(art.visible and jar.get_rect()==steady and not flow.pours.busy(),"one jar returned to its shelf "+jar_id)
 		await snap("pan-flavours")
 		await click(game.pan_closeup.get_node("SeasonFromPan"),view)
 	key(KEY_ESCAPE)
