@@ -58,6 +58,7 @@ var _heat_shown := ""
 var _hover_height := 0.0
 var _hovered := false
 var _locked_axis := false
+var _free_angle := 0.0
 var _aim := Vector2.INF
 var _press_at := Vector2.INF
 var _dwell := 0.0
@@ -324,7 +325,7 @@ func _process(dt:float) -> void:
 	if not lifted: _blade = _blade.lerp(REST,1-exp(-dt*25.0))
 	if _tip_for<=0:
 		if _armed:
-			hint.text = "Hold to chop · Wheel or R to turn · Tap wood to rest" if english else "按住连切 · 滚轮或 R 转刀 · 点空处放下"
+			hint.text = "Hold to chop · Wheel/R to turn · Tap wood to rest" if english else "按住连切 · 滚轮或 R 转刀 · 点空处放下"
 		elif faces.is_empty():
 			if is_instance_valid(game.service): hint.text = "Take more from the fridge or cupboard." if english else "可以再去冰箱或柜子拿一些。"
 			else: hint.text = "Choose an ingredient to put on the board." if english else "点「取食材」，挑一样放上案板。"
@@ -591,8 +592,10 @@ func _rotate_edge(clockwise := true) -> void:
 	# A deliberate turn has a direction, unlike a symmetric swipe cut.
 	# Chain quick notches from the last goal, without moving the pivot.
 	var start := _angle if _grip_mode and not _turning else _travel_angle
-	_locked_axis = true
+	if not _locked_axis: _free_angle = start
 	_travel_angle = wrapf(start + (PI*.5 if clockwise else -PI*.5),-PI,PI)
+	# Undoing a turn restores the previous free sweep as well as its pose.
+	_locked_axis = absf(angle_difference(_free_angle,_travel_angle)) > .001
 	_turning = true
 	_bounce = 0.0
 	_dwell = 0.0

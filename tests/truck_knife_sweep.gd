@@ -100,6 +100,7 @@ func visit(day:int,place:String,minute:int)->void:
 		verify(absf(amount-(-PI*.5 if reverse else PI*.5))<.03,"keyboard turns in both directions")
 		verify((board._knife_pose()*board.EDGE_CENTRE).distance_to(center)<2,"keyboard turn stays on target")
 	verify(absf(angle_difference(original,board._angle))<.03 and board.faces.size()==2,"keyboard restores grip")
+	verify(not board._locked_axis,"turning back releases the fixed angle")
 	# Begin in clear wood. A bent path must never cut along the diagonal
 	# connecting the ends. Repeat the same path with different event densities.
 	var u:=center+Vector2(-197,-204)
@@ -107,8 +108,9 @@ func visit(day:int,place:String,minute:int)->void:
 	var end:=center+Vector2(197,204)
 	if not verify(board.BOARD_AREA.has_point(end),"turn is on board"):return
 	for density:int in [1,12,48]:
-		key(KEY_SPACE)
-		await click_at(board.handle_point(),view)
+		if density>1:
+			key(KEY_SPACE)
+			await click_at(board.handle_point(),view)
 		turner_pointer(view,u,"hover")
 		turner_pointer(view,u,"down")
 		for i in range(1,density+1):pull(view,u.lerp(corner,float(i)/density))
