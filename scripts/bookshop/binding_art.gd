@@ -16,18 +16,30 @@ var simple:bool
 var grain:int
 var edge:int
 var top:int
+enum Finish { LAID, LINEN, BAST, PULP, WOVE }
+var finish:int
+var pitch:float
+var strength:float
+var surface:ColorRect
+var ledger:=false
 var rng:=RandomNumberGenerator.new()
 
 func bind(key:String,title:String,year:int,plain:bool,english:bool)->void:
 	id=key
 	name="OpenVolume"
 	mouse_filter=MOUSE_FILTER_IGNORE
-	grain=(id+title).hash()
+	grain=(id+"-"+str(year)).hash()
 	kind=Jacket.family_for(key)
 	if id.begins_with("S"):kind=-1
 	if id in ["028","029","040"]:kind=Kind.COLUMN
 	if id in ["008","014","015","093"] and not english:kind=Kind.THREAD
-	age=clampf((2026-year)/230.0,0.0,1.0) if year>0 else (.82 if kind==Kind.THREAD else .06)
+	age=clampf((2026-year)/175.0,0.0,1.0) if year>0 else (.86 if kind==Kind.THREAD else .035)
+	if id=="S09":age=.62
+	finish=[Finish.WOVE,Finish.LINEN,Finish.BAST,Finish.LAID,Finish.BAST,Finish.PULP,Finish.PULP,Finish.WOVE,Finish.LINEN][kind] if kind>=0 else [3,4,2,3,1,0,2,4,0,1][int(id.right(2))-1]
+	if id in ["010","008","014","015","093"]:finish=Finish.BAST
+	if id in ["025","016","007"]:finish=Finish.LAID
+	if id=="096":finish=Finish.WOVE
+	if id=="097":finish=Finish.LAID
 	case_color=Jacket.cloth_for(id,title,age)
 	simple=plain
 	var palette:Array={
@@ -37,14 +49,79 @@ func bind(key:String,title:String,year:int,plain:bool,english:bool)->void:
 		Kind.SHOUT:["fff6dd","9b3923",172,62],Kind.NOIR:["f8f1da","8a3225",176,45],
 		Kind.PASTURE:["fff7e6","7b4d32",158,62],Kind.ORBIT:["faf7ea","324769",168,53]
 	}[kind]
-	paper=Color(palette[0]).lerp(Color("ebc682"),age*.22)
+	var tints:=["fff5df","fffaf2","f9f6df","f9eed9","f6faf7"]
+	var fresh:=Color(palette[0]).lerp(Color(tints[finish]),.61)
+	if kind==-1:
+		fresh=Color(["f9ebd4","f2f6e9","eef5f6","fff4d8","f2eee6","faf3e6","f1f5dc","ffefea","fff5e4","f1eee7"][int(id.right(2))-1])
+	if id=="096":fresh=Color("e8f5f2")
+	if id=="029":fresh=Color("ffeae0")
+	if id=="015":fresh=Color("fff2cd")
+	paper=fresh.lerp(Color("ebc47a" if finish!=Finish.BAST else "e9c77e"),age*.54)
 	accent=Color(palette[1])
 	edge=palette[2]
 	top=palette[3]
 	ink=Color("28211b").lerp(accent,.15)
+	pitch=.81+float(grain%49)/100.
+	strength=(.45+float(grain%19)/100.)*(.85+.38*age)
 	if plain:
 		paper=Color("fff9e9")
 		accent=Color("524337")
+
+func register_book(screen:String)->void:
+	ledger=true
+	id=screen
+	name="ShopRegister"
+	mouse_filter=MOUSE_FILTER_IGNORE
+	var spec:Array={
+		"guide":["3e645d","395c4a","f1f2db",Finish.BAST,.41,191,60],
+		"indie":["943f30","924634","ffecdd",Finish.PULP,.09,162,69],
+		"counter":["7b4435","703b30","fce7bc",Finish.LAID,.72,166,41],
+		"list":["795143","774137","f9edd6",Finish.LINEN,.36,166,50],
+		"tools":["374954","3e514c","fcf5e1",Finish.LINEN,.15,170,44],
+	}.get(id,["2e5149","2b5043","f9ebd0",Finish.LAID,.59,165,37])
+	case_color=Color(spec[0])
+	accent=Color(spec[1])
+	paper=Color(spec[2])
+	finish=spec[3]
+	age=spec[4]
+	edge=spec[5]
+	top=spec[6]
+	grain=screen.hash()
+	pitch=.96+float(grain%22)*.01
+	strength=.48
+	kind=-1 if screen in ["indie","guide"] else Kind.ROOFS
+
+func curvature()->float:
+	return 5. if kind in [-1,Kind.THREAD,Kind.SHOUT] else 15.
+
+func apply_stock(target:Control,n:int,flat:=true)->void:
+	if simple:return
+	var mat:=ShaderMaterial.new()
+	mat.shader=preload("res://scripts/bookshop/page_stock.gdshader")
+	var layer:=ColorRect.new()
+	layer.name="PaperFibre"
+	layer.mouse_filter=MOUSE_FILTER_IGNORE
+	layer.material=mat
+	if flat:
+		layer.size=target.size.max(target.custom_minimum_size)
+	else:
+		surface=layer
+		layer.position=Vector2(edge,top)
+		layer.size=Vector2((800-edge)*2,852-top*1.59+curvature())
+	target.add_child(layer)
+	mat.set_shader_parameter("fibre",FIBRE)
+	mat.set_shader_parameter("age",age)
+	mat.set_shader_parameter("salt",float(grain%65521)/65521.)
+	mat.set_shader_parameter("pitch",pitch)
+	mat.set_shader_parameter("stock",finish)
+	mat.set_shader_parameter("leaf",float(n))
+	mat.set_shader_parameter("strength",strength)
+	mat.set_shader_parameter("sheet",layer.size)
+	mat.set_shader_parameter("flat_sheet",flat)
+	mat.set_shader_parameter("curl",curvature())
+
+func open_at(n:int)->void:
+	if is_instance_valid(surface):surface.material.set_shader_parameter("leaf",float(n))
 
 func header_width()->int:
 	return 312 if kind in [Kind.THREAD,Kind.ORBIT] else 405
@@ -76,7 +153,7 @@ func bird(x:float,y:float,s:float)->void:
 
 func leaf(side:int,offset:float,c:Color)->void:
 	var points:=PackedVector2Array()
-	var curl:=5 if kind in [-1,Kind.THREAD,Kind.SHOUT] else 15
+	var curl:=curvature()
 	for j in 2:
 		for i in 25:
 			var t:float=i/24.0 if j==0 else 1-i/24.0
@@ -103,22 +180,35 @@ func _draw()->void:
 	draw_rect(case_rect.grow(-4),Color("f9da964d"),false,1.6)
 	for side:int in [-1,1]:
 		var outer:=800+width*side
-		var base:int=800 if side==1 else edge
 		for i in range(layers,0,-1):
 			leaf(side,i,paper.darkened(.14 if i%2 else .27))
 		leaf(side,0,paper)
 		if not simple:
-			var patch:=Rect2(Vector2(rng.randf()*.28,rng.randf()*.22)*FIBRE.get_size(),FIBRE.get_size()*.7)
-			draw_texture_rect_region(FIBRE,Rect2(base,top+3,width,bottom-top-3),patch,Color(1,1,1,.19+age*.1))
 			for i in range(1,ceili(age*12)+2):
 				rule(outer-i*side,top+1,outer-i*side,bottom,Color("ae632a",.065/i),2)
 		for i in range(1,46):
 			var shade:=pow(1.0-i/46.0,3.0)
 			rule(800+i*side,top+shade*13,800+i*side,bottom+shade*13,Color("734421",shade*.16),1.2)
-		if not simple:ornament(side,outer,bottom)
+		if ledger:
+			var center:=800+320*side
+			var y:=top+121
+			for a:int in [-1,1]:
+				rule(center+12*a,y,center+242*a,y,Color(accent,.58))
+				rule(center+12*a,y+4,center+242*a,y+4,Color(accent,.24),1.)
+				diamond(center+a*243,y+2,4,4,accent)
+			diamond(center,y+2,6,6,accent)
+			if kind!=-1:
+				for i in 2:
+					var pos:=outer-side*(24+5*i)
+					rule(pos,top+22,pos,bottom-24,Color(accent,.35),2.-i)
+		elif not simple:ornament(side,outer,bottom)
 	rule(800,top+15,800,850-top*.59+17,Color("64443088"),2)
 	if simple:return
-	if kind in [-1,Kind.THREAD]:
+	if ledger and id=="guide":
+		for y in [155,681]:
+			rule(800,y-4,800,y+48,Color("584a3a"),4.)
+			rule(799,y,799,y+45,Color("eee0bd"),1.8)
+	elif kind in [-1,Kind.THREAD]:
 		for y in range(150,790,125):
 			for j in [0,32]:draw_circle(Vector2(800,y+j),3,Color("775034"))
 			rule(800,y,800,y+32,case_color,3.5)
