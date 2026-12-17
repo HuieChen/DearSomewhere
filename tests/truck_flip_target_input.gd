@@ -10,9 +10,9 @@ func check_cue(flow, target:Dictionary, other:Dictionary, urgent:bool) -> void:
 	else:
 		where=("top" if delta.y<0 else "bottom") if lang=="en" else ("上方" if delta.y<0 else "下方")
 	print("CUE ",target.bounds.get_center()," vs ",other.bounds.get_center()," ",label.text)
-	verify(label.is_visible_in_tree() and label.get_line_count()==1 and label.get_rect().end.y<=flow.plate.position.y,"one visible line above plating")
+	verify(label.is_visible_in_tree() and label.get_line_count()==1 and label.position.y>=flow.game.pan_closeup.get_node("AddWater").get_rect().end.y+15 and label.get_rect().end.y<=880 and not label.get_rect().intersects(flow.plate.get_rect()),"one clear line below the water controls")
 	verify(where in label.text.to_lower(),"points to the exposed piece on screen")
-	verify(("now" in label.text if lang=="en" else "糊" in label.text)==urgent,"correct urgency")
+	verify(("now" in label.text if lang=="en" else "焦" in label.text)==urgent,"correct urgency")
 
 func hot_scoop(view:Control,lower:Dictionary,upper:Dictionary) -> void:
 	var game=view.kitchen
@@ -52,8 +52,14 @@ func hot_scoop(view:Control,lower:Dictionary,upper:Dictionary) -> void:
 	var two:Dictionary=second.body.get_meta("thermal")
 	var initial:int=one.contact_face
 	var neighbour:int=two.contact_face
-	await click_at(first.bounds.get_center(),view)
+	var probe:Vector2=first.bounds.get_center()
+	print("TAP expect ",first.body.get_instance_id()," at ",probe," grip ",pan._keep_grip," solid ",pan._solid_under(probe)," lane ",pan._separate_lane(first)," transform ",view.container.get_global_transform_with_canvas()*view.viewport.get_final_transform())
+	pan.gui_input.connect(func(e):
+		if e is InputEventMouseButton: print("RECEIVED ",e.position," down ",e.pressed," grip ",pan._keep_grip," lift ",pan._lift_time," tap ",pan._tap_id))
+	await click_at(probe,view)
+	print("PICK ",first.body.turning," ",pan._last_flip," ",pan._grip_cursor)
 	await create_timer(.81).timeout
+	print("TOUCH ",initial,"->",one.contact_face," vs ",neighbour,"->",two.contact_face)
 	if not verify(one.contact_face!=initial and two.contact_face==neighbour,"one tap turns only the named slice"):return
 	check_cue(flow,second,first,false)
 	verify(before!=label.text,"same pan hands off to the other slice")

@@ -20,6 +20,9 @@ var basket
 var plate: Button
 var heat_note := Label.new()
 var _turn_target := 0
+var _season: Button
+var _transfer: Button
+const PAN_NOTE := Rect2(26,786,384,68)
 var rack := GridContainer.new()
 var pour_time := 0.0
 var pour_cooldown := 0.0
@@ -113,19 +116,33 @@ func _install_tools() -> void:
 	back_to_board.position = lens.BACK_AT
 	back_to_board.text = "Chop" if english else "回案板"
 	back_to_board.accessibility_name = back_to_board.text
-	lens.get_node("SeasonFromPan").position = lens.PAN_ACTIONS_AT
-	lens.get_node("AddPrep").position = lens.PAN_ACTIONS_AT+lens.PAN_ACTION_STEP
-	var water:Button = game._dock_button(lens,"Hold to fill" if english else "按住加水",Callable(),194)
+	# Food and water arrive from the board on the left. Seasoning
+	# lives by the bottle. The finished plate has its own place above it.
+	_transfer = lens.get_node("AddPrep")
+	_transfer.position = Vector2(151,588)
+	_transfer.size = Vector2(212,62)
+	_season = lens.get_node("SeasonFromPan")
+	_season.size = Vector2(182,62)
+	_season.add_theme_font_size_override("font_size",28)
+	var water:Button = game._dock_button(lens,"Hold to fill" if english else "按住加水",Callable(),212,27)
 	water.name = "AddWater"
-	water.position = lens.PAN_ACTIONS_AT+lens.PAN_ACTION_STEP*2
+	water.position = Vector2(151,682)
+	water.size = Vector2(212,62)
 	lens.add_child(pours)
-	pours.install(self, water)
+	pours.install(self,water)
+	pours.drain.size = Vector2(112,62)
 	lens.add_child(preload("res://modules/restaurant/ui/pan_smoke.gd").new())
-	plate = game._dock_button(lens,"Plate up" if english else "装盘",dish,224,32)
+	plate = game._dock_button(lens,"Plate up" if english else "去装盘",dish,232,30)
 	plate.name = "PlateMeal"
-	plate.position = Vector2(1214,82)
-	plate.size.y = 68
+	plate.position = Vector2(1236,62)
+	plate.size = Vector2(232,74)
+	plate.icon = Sprites.gear(1)
+	plate.expand_icon = true
+	plate.add_theme_constant_override("icon_max_width",58)
+	plate.add_theme_constant_override("h_separation",12)
 	PaperAction.style(plate,false,true)
+	lens.hint.position=PAN_NOTE.position
+	lens.hint.size=PAN_NOTE.size
 	heat_note.name = "PanDoneness"
 	heat_note.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	heat_note.add_theme_font_override("font",UI.ACTION_FONT)
@@ -133,8 +150,9 @@ func _install_tools() -> void:
 	heat_note.add_theme_color_override("font_color",UI.INK)
 	heat_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	heat_note.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	heat_note.position = Vector2(1080,12)
-	heat_note.size = Vector2(406,62)
+	heat_note.position = PAN_NOTE.position
+	heat_note.size = PAN_NOTE.size
+	heat_note.add_theme_stylebox_override("normal",UI.label_stock(Color("f7e6c6"),Vector2(9,4)))
 	heat_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	heat_note.hide()
 	lens.add_child(heat_note)
@@ -146,8 +164,28 @@ func _install_tools() -> void:
 	rack.add_theme_constant_override("v_separation",4)
 	rack.hide()
 	lens.add_child(rack)
+	rack.visibility_changed.connect(_set_season_tab)
+	_set_season_tab()
 	for id:String in ["oil","salt","pepper","soy_sauce","sesame_oil","vinegar","sugar","cumin","ketchup","mayonnaise","mustard","chili_sauce","curry","honey"]:
 		_spice_button(game._definition(id))
+
+func _set_season_tab() -> void:
+	if rack.visible:
+		# Last two cells beside the honey are reserved for closing the rack.
+		_season.position=Vector2(1376,458)
+		_season.text="Put away" if english else "收起调料"
+	else:
+		_season.position=Vector2(1388,225)
+		_season.text="Season" if english else "调味料"
+	_season.accessibility_name=_season.text
+
+# Only one piece of stationery below the towel. Give turn warnings
+# precedence over advisory hints while the food is still on the heat.
+func show_pan_note() -> void:
+	if phase!="pan":return
+	var hint:Label=game.pan_closeup.hint
+	if _turn_target!=0:hint.hide()
+	heat_note.visible = not hint.visible and not heat_note.text.is_empty()
 
 func _arrive() -> void:
 	if game.session.current_customer.is_empty():
@@ -292,6 +330,7 @@ func pan(resuming := false) -> void:
 	game.pan_closeup.enter(resuming)
 	pours.refresh()
 	plate.disabled = not _can_plate()
+	refresh_heat_note()
 
 # Use the same per-piece test as the meal review. A hot neighbour
 # cannot tell the player whether the inside of a mushroom has cooked.
@@ -340,15 +379,21 @@ func _turn_location(target: int) -> String:
 func _turn_note(urgent: bool) -> String:
 	var where := _turn_location(_turn_target)
 	if not where.is_empty():
-		if urgent: return ("Flip %s now!" if english else "%s快糊了，快翻面！") % where
+		if urgent: return ("Flip %s now!" if english else "%s要焦了，快翻面") % where
 		if game.pan_closeup._keep_grip:
-			return ("Tap %s to flip" if english else "%s煎黄了，点它翻面") % where
+			return ("Tap %s to flip" if english else "%s，点一下翻面") % where
 		return ("Flip %s" if english else "拿铲翻一下%s") % where
 	if urgent: return "Flip now or it'll burn!" if english else "快翻面，底下要糊了！"
-	return "Golden. Flick up to flip." if english else "底下煎黄了，往上挑就能翻面"
+	return "Golden. Flick up to flip." if english else "底下煎黄了，往上挑翻面"
 
 func refresh_heat_note() -> void:
 	if phase!="pan": return
+	var ready := not game.prep.batches().is_empty()
+	_transfer.visible = game.prep.pending.is_empty() and game.prep._settling<=0 and not is_instance_valid(game.prep.rim_egg)
+	var action := ("Add to pan" if english else "备菜下锅") if ready else ("Get food" if english else "再取食材")
+	if _transfer.text!=action:
+		_transfer.text=action
+		_transfer.accessibility_name=action
 	var note := ""
 	var cooked := false
 	var scorched := false
@@ -396,7 +441,7 @@ func refresh_heat_note() -> void:
 		else:
 			note = "Broth is warm" if english else "汤热了"
 	heat_note.text = note
-	heat_note.visible = not note.is_empty()
+	show_pan_note()
 
 func _can_plate() -> bool:
 	if not game.prep.pending.is_empty() or game.prep._settling>0 or pour_cooldown>0: return false

@@ -46,7 +46,7 @@ func install(flow, water:Button) -> void:
 	# One readily accessible bottle shares the same physical stock as the rack.
 	oil = Button.new()
 	oil.name = "CookingOil"
-	oil.position = Vector2(1269,186)
+	oil.position = Vector2(1220,182)
 	oil.size = Vector2(108,148)
 	oil.accessibility_name = game.ingredient_label("oil")
 	oil.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
@@ -239,7 +239,7 @@ func advance(dt:float) -> void:
 	refresh()
 	var afloat := smoothstep(.30,.84,flood_ml/FLOOD_ML)
 	service.rack.position = Vector2(1180,162)+Vector2(8*sin(time*1.45),-6+5*cos(time*2.3))*afloat
-	oil.position = Vector2(1269,186)+Vector2(19*sin(time*1.85),11*cos(time*2.7))*afloat
+	oil.position = Vector2(1220,182)+Vector2(19*sin(time*1.85),11*cos(time*2.7))*afloat
 	oil.rotation = -.12*afloat*sin(time*2.2)
 	for id in service._spices:
 		var jar:TextureRect = service._spices[id]

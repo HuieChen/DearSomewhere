@@ -1211,7 +1211,7 @@ func visit(day:int,place:String,minute:int)->void:
 			if not stable:break
 		await snap("after-retry")
 		verify(flow.heat_note.is_visible_in_tree() and flow.heat_note.text.contains(game.ingredient_label("mushroom")),"same mushroom identified on return to stove")
-		verify(flow.heat_note.get_rect().end.y<=flow.plate.position.y and flow.heat_note.get_rect().end.x<=1500 and flow.heat_note.get_line_count()==1,"heat note clears plate and exit buttons")
+		verify(flow.heat_note.position.y>=pan.get_node("AddWater").get_rect().end.y+15 and flow.heat_note.get_rect().end.y<=880 and not flow.heat_note.get_rect().intersects(flow.plate.get_rect()) and flow.heat_note.get_rect().end.x<=1500 and flow.heat_note.get_line_count()==1,"heat note clears plate and exit buttons")
 		if not verify(stable,"all three pieces remain in the pan after physics resumes"):return
 		verify(game.session.served==0 and game.session.current_customer.id==guest,"the customer waits for the correction")
 		for part in returning:
