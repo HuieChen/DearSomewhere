@@ -1,19 +1,29 @@
 extends "res://tests/truck_turner_depth_input.gd"
 ## --hot-scoop uses the normal basket, board and knife before this two-slice comparison.
 ## Only the heat clock is stepped. The bodies, toss and contact face use the running pan.
+var _early_word := ""
+
 func check_cue(flow, target:Dictionary, other:Dictionary, urgent:bool) -> void:
 	var label:Label=flow.heat_note
 	verify(not flow.game.pan_closeup.hint.visible,"no second tip competes with a flip")
 	verify(flow.plate.get_theme_color("icon_normal_color")==Color.WHITE,"plate keeps its painted colour")
 	var delta:Vector2=target.bounds.get_center()-other.bounds.get_center()
-	var where:String
-	if absf(delta.x)>=absf(delta.y):
-		where=("left" if delta.x<0 else "right") if lang=="en" else ("左" if delta.x<0 else "右")
-	else:
-		where=("top" if delta.y<0 else "bottom") if lang=="en" else ("上方" if delta.y<0 else "下方")
+	# On a near diagonal the target can be both above and to the left.
+	# Read the actual word and check its direction against the two centres.
+	var x_word := ("left" if delta.x<0 else "right") if lang=="en" else ("左边" if delta.x<0 else "右边")
+	var y_word := ("top" if delta.y<0 else "bottom") if lang=="en" else ("上方" if delta.y<0 else "下方")
+	var horizontal := x_word in label.text.to_lower()
+	var vertical := y_word in label.text.to_lower()
+	var separation := absf(delta.x) if horizontal else absf(delta.y)
+	var word := x_word if horizontal else y_word
 	print("CUE ",target.bounds.get_center()," vs ",other.bounds.get_center()," ",label.text)
 	verify(label.is_visible_in_tree() and label.get_line_count()==1 and label.position.y>=flow.game.pan_closeup.get_node("AddWater").get_rect().end.y+15 and label.get_rect().end.y<=880 and not label.get_rect().intersects(flow.plate.get_rect()),"one clear line below the water controls")
-	verify(where in label.text.to_lower(),"points to the exposed piece on screen")
+	verify(flow.get("_turn_target")==target.body.get_instance_id(),"alert identifies the hot slice by body")
+	verify(horizontal!=vertical and separation>=maxf(42.0,maxf(absf(delta.x),absf(delta.y))*.68),"points to the exposed piece on screen")
+	if urgent:
+		verify(word==_early_word,"the warning keeps the direction as the neighbour lands")
+	else:
+		_early_word=word
 	verify(("now" in label.text if lang=="en" else "焦" in label.text)==urgent,"correct urgency")
 
 func hot_scoop(view:Control,lower:Dictionary,upper:Dictionary) -> void:
