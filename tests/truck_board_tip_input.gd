@@ -1,0 +1,138 @@
+extends "res://tests/truck_counter_service_input.gd"
+## One board tilt in the real counter UI, then an uninterrupted spill and drain.
+func visit(day:int,place:String,minute:int) -> void:
+	tag = "%d-tip"%day
+	host.campaign.journey.state.day = day
+	host.campaign.journey.state.minute = minute
+	host.core.state.minute = minute
+	host.core.state.location = host.campaign._district(place)
+	host._world(place)
+	await create_timer(.30).timeout
+	host.walker.foot = Vector2(float(host._shop_fronts[place].x),872)
+	host._refresh_shop_fronts()
+	key(KEY_E)
+	await settle()
+	var view:Control = host.modal
+	if not verify(is_instance_valid(view) and view.name=="FoodTruckKitchen","kitchen mounted"): return
+	var game = view.kitchen
+	var flow = game.service
+	var board = game.board_closeup
+	if not await wait_stage(flow,"order"): return
+	await create_timer(.74).timeout
+	if not await finish_line(view,"order") or not await wait_stage(flow,"ready"): return
+	await click(flow.start,view)
+	if not await wait_stage(flow,"basket"): return
+	var ids := ["tofu"] if day==3 else ["tomato","carrot"]
+	for id in ids:
+		await click(flow.basket.slots.get_node(id),view)
+		await create_timer(.22).timeout
+	await click(flow.basket.next,view)
+	if not await wait_stage(flow,"board"): return
+	await create_timer(.38).timeout
+	if not verify(board.faces.size()==ids.size(),"stock matches board"): return
+	var expected_mass := 0.0
+	for f in board.faces.values(): expected_mass += f.body.mass
+	await click_at(board.handle_point(),view)
+	for i in (17 if day==3 else 4):
+		var largest := 0.0
+		var aim := Vector2.ZERO
+		for f in board.faces.values():
+			if f.body.mass<=largest: continue
+			largest = f.body.mass
+			aim = board.project(f.body.position,f.body)
+		await click_at(aim,view)
+		await create_timer(.24).timeout
+	await create_timer(.32).timeout
+	var cuts := []
+	for f in board.faces.values(): cuts.append(f.body)
+	verify(cuts.size()>=(12 if day==3 else 4),"dense cuts from real knife contacts")
+	await snap("prepared")
+	var start := Time.get_ticks_msec()
+	await click(board.get_node("AddPrep"),view)
+	if not verify(flow.phase=="pan","one click changes to skillet"): return
+	var peak := 0
+	var released := -1
+	var landed := -1
+	var first := -1
+	while Time.get_ticks_msec()-start<2500:
+		var now := Time.get_ticks_msec()-start
+		var seen := 0
+		for part in cuts:
+			if part.get_meta("enrolled",false): seen += 1
+		peak = maxi(peak,game.prep._falling.size())
+		if first<0 and seen: first = now
+		if released<0 and game.prep.pending.is_empty(): released = now
+		if seen==cuts.size():
+			landed = now
+			break
+		await process_frame
+	print("BOARD_TIP ",tag," pieces=",cuts.size()," simultaneous=",peak," last_release_ms=",released," first_contact_ms=",first," last_contact_ms=",landed)
+	verify(peak>=2 and released>=0 and released<550 and landed>=0 and landed<1050,"single continuous tip with overlapping falls")
+	await create_timer(.42).timeout
+	var mass := 0.0
+	for part in cuts:
+		mass += part.mass
+		verify(part.get_meta("enrolled",false) and game.world.pan.contains_food(part),"cut remains in pan")
+		verify(game.session.dish.filter(func(d):return d.get("physics_id")==part.get_instance_id()).size()==1,"cut counted once")
+	# Cut tofu sheds liquid into the pan even on a cold stove. Count the
+	# water that left the solid along with the mass of each original cut.
+	var total:float = mass+game.world.pan.water_ml*.001
+	print("TIP_MASS ",expected_mass," -> ",mass," + ml ",game.world.pan.water_ml)
+	verify(absf(total-expected_mass)<.00001,"original weight including released juices")
+	verify(game.prep.batches().is_empty(),"nothing left behind")
+	await snap("together")
+	if day==3:
+		var lens = game.pan_closeup
+		var inlet:Button = lens.get_node("AddWater")
+		var at:Vector2 = inlet.get_global_transform_with_canvas()*(inlet.size*.5)
+		turner_pointer(view,at,"down")
+		await create_timer(.62).timeout
+		await snap("water")
+		var spill = lens._spill
+		for i in 460:
+			if spill._head>.065: break
+			await process_frame
+		verify(spill._head>0 and spill.pool_radius()==0,"dry hob until crest lands")
+		await snap("crest")
+		await create_timer(.21).timeout
+		await snap("lip")
+		await create_timer(.25).timeout
+		verify(spill._landed>0 and spill.pool_radius()>0,"first pool at foot of skillet")
+		await snap("foot")
+		await create_timer(.65).timeout
+		await snap("spreading")
+		await create_timer(1.95).timeout
+		turner_pointer(view,at,"up")
+		verify(spill.pool_radius()>1150 and not lens.knob.enabled,"full spill locks wet burner")
+		await snap("full")
+		await click(lens.get_node("SwapView"),view)
+		if not await wait_stage(flow,"board"): return
+		await create_timer(.26).timeout
+		await click(board.get_node("SwapView"),view)
+		if not await wait_stage(flow,"pan"): return
+		await create_timer(.26).timeout
+		verify(spill.pool_radius()>0 and spill._head==0 and flow.pours.tap==0,"return keeps standing water without a second pour")
+		await snap("return")
+		var drain:Button = lens.get_node("DrainWater")
+		at = drain.get_global_transform_with_canvas()*(drain.size*.5)
+		turner_pointer(view,at,"down")
+		await create_timer(3.30).timeout
+		turner_pointer(view,at,"up")
+		verify(spill.pool_radius()==0 and flow.pours.flood_ml==0 and lens.knob.enabled,"drained and can cook again")
+		await snap("dry")
+	key(KEY_ESCAPE)
+	await create_timer(.28).timeout
+	# With no tool in hand, Escape already opens the pause sheet. The
+	# corner button would dismiss it and leave EndShift hidden.
+	if not game.modal.visible:
+		await click(view.get_node("CloseCooking"))
+		await create_timer(.26).timeout
+	if not verify(game.modal.visible and game._modal_kind=="pause","one visible pause sheet"): return
+	var close:Button = game.modal_body.find_child("EndShift",true,false)
+	if not verify(is_instance_valid(close) and close.is_visible_in_tree(),"end shift"): return
+	await click(close,view)
+	await create_timer(.26).timeout
+	if not verify(game._modal_kind=="result","end shift at tally"): return
+	await click(view.get_node("CloseCooking"))
+	await settle()
+	verify(host.view=="world" and not is_instance_valid(host.modal),"return to street")

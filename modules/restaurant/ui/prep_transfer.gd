@@ -130,7 +130,7 @@ func _send(batch:Array) -> void:
 			return
 		known[item.get_meta("batch_uid")] = true
 		volume -= item.mass*1000.0/maxf(.2,float(item.get_meta("definition").get("density_g_ml",1.0)))
-	if known.size()>Session.CAPACITY or batch.size()+game.session.dish.size()>Session.PHYSICAL_PIECE_CAPACITY or volume<0:
+	if known.size()>Session.CAPACITY or not game.session.has_portion_room(false,batch.size()) or volume<0:
 		_message("锅里装不下了，先盛出一些。","Pan is full.")
 		return
 	cancel()
@@ -253,6 +253,11 @@ func _process(dt:float) -> void:
 
 func _release(piece:RigidBody2D,landing:Vector2) -> void:
 	var w = game.world
+	# Keep the depth of the cut relative to its neighbours as the board
+	# tips. No change to the side-view collision or the actual cut angle.
+	var board_at:Vector2 = piece.position-w.cutting_board.rect().get_center()
+	var depth := clampf(board_at.y*3.45+board_at.x*.95,-142,142)
+	piece.set_meta("board_depth",depth)
 	piece.stop_board_settle()
 	piece.set_meta("on_board",false)
 	piece.set_meta("container_location","air")

@@ -196,6 +196,14 @@ func tick(delta: float) -> void :
 	if guest_goal == 0 and elapsed >= duration:
 		end_shift()
 
+# A drizzle may be split into several droplets for rendering. A drop
+# cannot consume a slot reserved for a physical cut, or vice versa.
+func has_portion_room(liquid:bool, amount:int) -> bool:
+	var used := 0
+	for entry:Dictionary in dish:
+		if entry.has("liquid_state")==liquid: used+=1
+	return used+amount<=PHYSICAL_PIECE_CAPACITY
+
 func add_ingredient(id: String, physical_state: Dictionary = {}) -> bool:
 	if phase == "closed":
 		last_notice = "本班次已结束。"
@@ -203,7 +211,7 @@ func add_ingredient(id: String, physical_state: Dictionary = {}) -> bool:
 	if not _catalog.has(id):
 		last_notice = "找不到这种食材。"
 		return false
-	if dish.size() >= PHYSICAL_PIECE_CAPACITY:
+	if not has_portion_room(physical_state.has("liquid_state"),1):
 		last_notice = "锅里已经没有容纳更多切块的空间了。"
 		return false
 	var incoming_batch := str(physical_state.get("batch_uid", physical_state.get("instance_uid", "")))

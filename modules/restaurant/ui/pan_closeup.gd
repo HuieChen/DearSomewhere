@@ -230,6 +230,9 @@ func enter(resuming := false) -> void:
 	_transition.tween_property(self,"scale",Vector2.ONE,.18)
 
 func _follow_head(p:Vector2, entering:=false) -> void:
+	# A press on a bite is provisional. Do not stir it away under the
+	# pointer. Crossing the drag threshold replays the whole first segment.
+	if not entering and _tap_id: return
 	if entering:
 		_last_support = Vector2.INF
 		_support_until = 0.0
@@ -520,7 +523,10 @@ func _process(dt: float) -> void:
 				# Reserve space on the cooking surface, not at the height
 				# where this piece first enters the shot from the board.
 				var landing := Vector2(at.x,0) if falling else at
-				record.lane = _free_depth(landing,hull)
+				# Follow the relative positions of the cuts on the board.
+				# A narrow fan leaves room for the blade between neighbours.
+				var spread := float(body.get_meta("board_depth",0.0)) if falling else 0.0
+				record.lane = _free_depth(landing+Vector2.DOWN*spread,hull)+spread
 		at += Vector2(record.slide,record.depth+record.lane)
 		if falling:
 			at.y -= clampf((546-w.pan.local_point(body.position).y)*3.0,0,125)
@@ -869,7 +875,12 @@ func _tap_support(p:Vector2,part:Dictionary) -> Vector2:
 
 func _turn_one(p:Vector2) -> void:
 	if not _tap_id or _tap_start.distance_to(p)>DRAG_SLOP or _time-_tap_time>.38: return
-	if _solid_under(p)!=_tap_id or _time-float(_last_flip.get(_tap_id,-1.0))<.48: return
+	# The same bite must still be reachable. A few pixels of hand
+	# tremor at the cut edge cannot retarget the neighbouring slice.
+	if _time-float(_last_flip.get(_tap_id,-1.0))<.48: return
+	if _solid_under(p)!=_tap_id:
+		if _solid_under(_tap_start)!=_tap_id: return
+		p = _tap_start
 	var part:Dictionary = pieces[_tap_id]
 	var body:RigidBody2D = part.body
 	var edge := _tap_support(p,part)
@@ -928,7 +939,10 @@ func _gui_input(event: InputEvent) -> void:
 				_picked_at = Vector2.INF
 				accept_event()
 				return
-			if not event.pressed and not event.canceled: _start_direct_drag(event.position)
+			if not event.pressed and not event.canceled:
+				# A flick can arrive without motion packets between down and up.
+				if _tap_id and event.position.distance_to(_tap_start)>DRAG_SLOP: _tap_id = 0
+				_start_direct_drag(event.position)
 			if not event.pressed and not event.canceled and _last.is_finite():
 				if _lifting: _lower_turner(event.position)
 				if not _lifting:

@@ -4,6 +4,10 @@ extends Node2D
 const UI = preload("res://scripts/ui/paper_ui.gd")
 const Art = preload("res://modules/restaurant/assets/sprite_library.gd")
 const FLOOD_ML := 1350.0
+const RACK_AT := Vector2(1188,163)
+const JAR_SIZE := Vector2(72,64)
+const TruckArt = preload("res://modules/restaurant/assets/truck_art.gd")
+var _wood:Texture2D
 var service
 var lens
 var game
@@ -26,11 +30,18 @@ var _spray := 0.0
 var _drip := Vector2.ZERO
 var _tint := Color.WHITE
 var _powder := false
+const KETTLE_PATH := "res://modules/restaurant/assets/enamel_kettle.png"
+const KETTLE_CENTRE := Vector2(581,515)
+const SPOUT := Vector2(1442,458)
+var _kettle:Texture2D
+var _spout := Vector2.ZERO
 var _stream := 0.0
 var _target := Vector2.ZERO
 
 func install(flow, water:Button) -> void:
 	name = "PanPours"
+	_wood = TruckArt.texture("board")
+	_kettle = preload("res://scripts/rebuild/authored_bitmap.gd").texture(KETTLE_PATH)
 	service = flow
 	game = flow.game
 	lens = game.pan_closeup
@@ -62,11 +73,36 @@ func install(flow, water:Button) -> void:
 	oil.add_child(bottle)
 	attach(oil,bottle,"oil")
 
+# Three shallow shelves in the clear space above the handle. Each jar
+# retains its own hit area, but the painted wood supports the whole set.
+func draw_shelves() -> void:
+	var rack:Control = service.rack
+	var frame := Rect2(-11,-12,406,230)
+	rack.draw_style_box(UI.label_stock(Color("593a27",.24),Vector2.ZERO),Rect2(frame.position+Vector2(3,7),frame.size))
+	rack.draw_style_box(UI.label_stock(Color("915b38"),Vector2.ZERO),frame)
+	rack.draw_style_box(UI.label_stock(Color("dbad72"),Vector2.ZERO),frame.grow(-3))
+	for row in 3:
+		var y := row*70.0
+		var shelf := Rect2(-5,y-4,394,69)
+		rack.draw_texture_rect_region(_wood,shelf,Rect2(60,6,324,92),Color("fff0d5"))
+		rack.draw_rect(Rect2(-5,y-4,394,6),Color("764528",.24))
+		rack.draw_rect(Rect2(-5,y+61,394,6),Color("8a5536"))
+		rack.draw_rect(Rect2(-5,y+60,394,4),Color("efc488"))
+		for column in 5:
+			if row*5+column>=service._spices.size(): break
+			var at := Vector2(column*78+36,y+54)
+			rack.draw_set_transform(at,0,Vector2(1,.24))
+			rack.draw_circle(Vector2(3,5),24,Color("613c26",.23),true,-1,true)
+			rack.draw_set_transform(Vector2.ZERO)
+
 func attach(button:Button, art:TextureRect, id:String) -> void:
-	# Dark glass on cream stock, pale salt and sauces on toasted linen.
-	var stock := Color("ffd897") if id in ["salt","mayonnaise","sugar","cumin","curry"] else Color("fff2d3")
+	var on_shelf := button.get_parent()==service.rack
 	for state:String in ["normal","pressed","hover","focus","hover_pressed"]:
-		button.add_theme_stylebox_override(state,UI.label_stock(stock if state=="normal" else Color("ffcf7d"),Vector2(4,4)))
+		if on_shelf:
+			var tint := Color("fff0c5",.0 if state=="normal" else .27)
+			button.add_theme_stylebox_override(state,UI.label_stock(tint,Vector2(2,2)))
+		else:
+			button.add_theme_stylebox_override(state,UI.label_stock(Color("fff2d3"),Vector2(4,4)))
 	button.mouse_entered.connect(_highlight.bind(art,button.accessibility_name))
 	button.mouse_exited.connect(_unhighlight.bind(art))
 	button.gui_input.connect(_hand.bind(button,art,id))
@@ -238,18 +274,18 @@ func advance(dt:float) -> void:
 	time += dt
 	refresh()
 	var afloat := smoothstep(.30,.84,flood_ml/FLOOD_ML)
-	service.rack.position = Vector2(1180,162)+Vector2(8*sin(time*1.45),-6+5*cos(time*2.3))*afloat
+	service.rack.position = RACK_AT+Vector2(8*sin(time*1.45),-6+5*cos(time*2.3))*afloat
 	oil.position = Vector2(1269,186)+Vector2(19*sin(time*1.85),11*cos(time*2.7))*afloat
 	oil.rotation = -.12*afloat*sin(time*2.2)
 	for id in service._spices:
 		var jar:TextureRect = service._spices[id]
 		var phase := time*2.8+float(jar.get_parent().get_index())
-		jar.position = Vector2(4,4)+Vector2(3*sin(phase),7*cos(phase))*afloat
+		jar.position = Vector2(3,3)+Vector2(3*sin(phase),7*cos(phase))*afloat
 		if jar!=_hover: jar.rotation = sin(phase)*afloat*.21
 	if tap!=0:
 		_flow(dt*(450.0 if tap>0 else 580.0))
 		if tap>0 and game.session.heating and flood_ml>0: game._change_heat("off")
-	_stream = move_toward(_stream,1.0 if tap>0 else 0.0,dt*8.0)
+	_stream = move_toward(_stream,1.0 if tap>0 else 0.0,dt*(4.6 if tap>0 else 3.9))
 	if _drag:
 		if _over_pan():
 			_next -= dt
@@ -263,31 +299,54 @@ func advance(dt:float) -> void:
 	_spray = maxf(_spray-dt,0)
 	queue_redraw()
 
-# The edge of the frame crops the pour. Gravity narrows the ribbon and
-# carries the reflections down to the same point as the ripples.
+# The jet begins in the oval opening of the painted spout. The pitcher
+# and the origin share one transform throughout the tilt and recovery.
+func _kettle_pose() -> void:
+	var reach := smoothstep(0.0,.79,_stream)
+	var tilt := smoothstep(.20,1.0,_stream)
+	var at := Vector2(279,-176).lerp(Vector2(375,151),reach)
+	var angle := lerpf(-.18,.59,tilt)+sin(time*2.7)*.012*tilt
+	var pose := Transform2D(angle,Vector2.ONE*.245,0.0,at)
+	_spout = pose*(SPOUT-KETTLE_CENTRE)
+	draw_set_transform(at+Vector2(5,14),angle,Vector2.ONE*.245)
+	draw_texture(_kettle,-KETTLE_CENTRE,Color(.17,.11,.055,.16))
+	draw_set_transform_matrix(pose)
+	draw_texture(_kettle,-KETTLE_CENTRE)
+	draw_set_transform(Vector2.ZERO)
+
 func _jet(t:float) -> Vector2:
-	return _target + Vector2(-143*(1-t)+1.8*sin(9*t-12*time), -518*(1-t)*(.96+.38*t))
+	return _spout.lerp(_target,t)+Vector2(19+sin(t*12-time*14)*.75,-33)*4*t*(1-t)
 
 func _ribbon(lo:float,hi:float,left:float,right:float,color:Color) -> void:
-	if hi-lo<.004: return
+	if hi-lo<.008: return
 	var strip := PackedVector2Array()
 	strip.resize(42)
 	for i in 21:
 		var u := i*.05
 		var t := lerpf(lo,hi,u)
-		var width := (24.0-12*t+1.4*sin(17*t-time*17)+.7*cos(23*t-time*12))
-		var taper := .15+.85*sqrt(maxf(0,1.0-pow(absf(2*u-1),12)))
-		width *= taper
+		var width := (7.5+5.6*sin(t*PI)+1.2*sin(17*t-time*17))*smoothstep(.32,.83,_stream)
 		var p := _jet(t)
-		strip[i] = p+Vector2(width*left,0)
-		strip[41-i] = p+Vector2(width*right,0)
+		var normal := (_jet(t+.01)-_jet(t-.01)).normalized().orthogonal()
+		strip[i] = p+normal*width*left
+		strip[41-i] = p+normal*width*right
 	draw_colored_polygon(strip,color)
 
 func _draw_water() -> void:
-	_target = lens.CENTER + lens._float_pan+Vector2(-112,18)+Vector2(4*sin(time*2.7),3*cos(time*2.1))
-	var lo := 1.0-_stream if tap<=0 else 0.0
-	var hi := 1.0 if tap<=0 else _stream
-	var hit := smoothstep(.86,1,hi)*smoothstep(0,.17,_stream)
+	if not _kettle: return
+	_kettle_pose()
+	_target = lens.CENTER+lens._float_pan+Vector2(-102,4)+Vector2(3*sin(time*2.7),2*cos(time*2.1))
+	if tap<=0 and _stream<.89:
+		for i in 3:
+			var t := (.89-_stream)*1.91-i*.22
+			if t<=0 or t>=1: continue
+			var bead := _target+Vector2(-84*(1-t),-126*(1-t*t))
+			draw_circle(bead,6-i,Color("a0d2ca",.8),true,-1,true)
+			draw_circle(bead-Vector2.ONE*1.5,2,Color("fff9d8",.84),true,-1,true)
+		return
+	if _stream<.72: return
+	var lo := 0.0
+	var hi := smoothstep(.72,1.0,_stream) if tap>0 else 1.0
+	var hit := smoothstep(.86,1,hi)
 	if hit>0:
 		draw_set_transform(_target,0,Vector2(1,.81))
 		draw_circle(Vector2.ZERO,27,Color("427679",.26*hit),true,-1,true)
@@ -299,10 +358,10 @@ func _draw_water() -> void:
 			draw_arc(Vector2.ZERO,r,a,a+2.32,30,Color("fff8d9",.77*fade),3.6,true)
 			draw_arc(Vector2.ZERO,r+2,a+2.70,a+4.35,20,Color("bfe6da",.68*fade),4.4,true)
 		draw_set_transform(Vector2.ZERO)
-	_ribbon(lo,hi,-1.08,1.02,Color("558b91",.53))
-	_ribbon(lo,hi,-.90,1.0,Color("96cfca",.69))
+	_ribbon(lo,hi,-1.08,1.02,Color("477a7b",.36))
+	_ribbon(lo,hi,-.94,1.0,Color("95c7bf",.58))
 	_ribbon(lo,hi,-.55,.24,Color("cef0dd",.4))
-	_ribbon(lo,hi,.57,.88,Color("fcf8df",.69))
+	_ribbon(lo,hi,.45,.76,Color("fcf8df",.39))
 	for i in 4:
 		var u := fposmod(time*1.26+i*.25,1)
 		var t := .74*u+.26*u*u
