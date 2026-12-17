@@ -19,6 +19,7 @@ var recipes: Button
 var basket
 var plate: Button
 var heat_note := Label.new()
+var _turn_target := 0
 var rack := GridContainer.new()
 var pour_time := 0.0
 var pour_cooldown := 0.0
@@ -302,32 +303,88 @@ func raw_note() -> String:
 			return ("%s still raw" if english else "%s还没熟") % food
 	return ""
 
+# Describe only an unambiguous edge of the group, in the player's view.
+# The side-on physics bodies can be stacked while the overhead slices are apart.
+func _turn_location(target: int) -> String:
+	var pieces: Dictionary = game.pan_closeup.pieces
+	var bounds: Rect2 = pieces.get(target, {}).get("bounds", Rect2())
+	if not bounds.has_area() or pieces.size()<2: return ""
+	var others := Rect2()
+	var found := false
+	var kind: String = str(pieces[target].body.get_meta("id",""))
+	var unique := true
+	for key in pieces:
+		if key==target: continue
+		var part: Dictionary = pieces[key]
+		var body = part.body
+		if not is_instance_valid(body) or body.is_queued_for_deletion() or body.has_meta("liquid_state"): continue
+		if not body.get_meta("enrolled",false) or body.get_meta("plated",false): continue
+		var rect: Rect2 = part.get("bounds",Rect2())
+		if not rect.has_area(): continue
+		if body.get_meta("id","")==kind: unique=false
+		others = others.expand(rect.get_center()) if found else Rect2(rect.get_center(),Vector2.ZERO)
+		found = true
+	if not found: return ""
+	if unique:
+		var food: String = game.ingredient_label(kind)
+		if not food.is_empty() and food.length()<=(11 if english else 6): return "the "+food.to_lower() if english else food
+	var at := bounds.get_center()
+	var delta := at-at.clamp(others.position,others.end)
+	if maxf(absf(delta.x),absf(delta.y))<42.0: return ""
+	if absf(delta.x)>=absf(delta.y):
+		if delta.x<0: return "the left piece" if english else "左边那片"
+		return "the right piece" if english else "右边那片"
+	if delta.y<0: return "the top piece" if english else "上方那片"
+	return "the bottom piece" if english else "下方那片"
+
+func _turn_note(urgent: bool) -> String:
+	var where := _turn_location(_turn_target)
+	if not where.is_empty():
+		if urgent: return ("Flip %s now!" if english else "%s快糊了，快翻面！") % where
+		if game.pan_closeup._keep_grip:
+			return ("Tap %s to flip" if english else "%s煎黄了，点它翻面") % where
+		return ("Flip %s" if english else "拿铲翻一下%s") % where
+	if urgent: return "Flip now or it'll burn!" if english else "快翻面，底下要糊了！"
+	return "Golden. Flick up to flip." if english else "底下煎黄了，往上挑就能翻面"
+
 func refresh_heat_note() -> void:
 	if phase!="pan": return
 	var note := ""
 	var cooked := false
 	var scorched := false
 	var risk := 0.0
+	var previous_risk := 0.0
+	var target := 0
 	var frying: bool = game.session.heating and game.world.pan.water_ml < 80.0 and game.world.reactions.pan_c>102.0
 	for item: Dictionary in game.session.dish:
 		if item.has("liquid_state"): continue
 		if game.Session.Thermal.is_scorched(item):
 			scorched = true
 		elif frying and not item.get("off_heat",false):
-			var body = game._food_by_physics.get(int(item.get("physics_id",0)))
+			var key := int(item.get("physics_id",0))
+			var body = game._food_by_physics.get(key)
 			if is_instance_valid(body) and not body.get("turning"):
-				risk = maxf(risk,game.Session.Thermal.turn_risk(item.get("thermal",{})))
+				var load_now: float = game.Session.Thermal.turn_risk(item.get("thermal",{}))
+				# Residual heat can outlast contact or a solid face. Neither
+				# a lifted slice nor tomato pulp can be flipped here.
+				if load_now>=game.Session.Thermal.TURN_SOON and body.get_meta("on_hot_metal",false) and body.holds_shape_for_turn():
+					if key==_turn_target: previous_risk=load_now
+					if load_now>risk:
+						target=key
+						risk=load_now
 		if game.session._catalog.get(item.get("id",""),{}).get("needs_cook",false):
 			cooked = true
-	# Keep the pan's one status line. The hottest unburnt underside takes
-	# priority, even if another piece has already been lost.
-	if risk>=game.Session.Thermal.TURN_NOW:
-		note = "Flip now or it'll burn!" if english else "快翻面，底下要糊了！"
-	elif risk>=game.Session.Thermal.TURN_SOON:
-		note = "Golden. Flick up to flip." if english else "底下煎黄了，往上挑就能翻面"
+	# Don't bounce between two equally hot slices. A flip, a lift or a
+	# higher warning level always releases the previous target immediately.
+	var urgent: bool = risk>=game.Session.Thermal.TURN_NOW
+	if previous_risk>0 and risk-previous_risk<=.04 and (not urgent or previous_risk>=game.Session.Thermal.TURN_NOW):
+		target=_turn_target
+	_turn_target=target
+	if target!=0:
+		note = _turn_note(urgent)
 	elif scorched:
 		note = ("Burnt" if english else "煎糊了") if frying else ("Burnt" if english else "已经煎糊了")
-	var ink: Color = Color("852f1a") if scorched or risk>=game.Session.Thermal.TURN_NOW else UI.INK
+	var ink: Color = Color("852f1a") if scorched or urgent else UI.INK
 	if heat_note.get_theme_color("font_color")!=ink:
 		heat_note.add_theme_color_override("font_color",ink)
 	if note.is_empty() and cooked:

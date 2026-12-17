@@ -1,0 +1,74 @@
+extends "res://tests/truck_turner_depth_input.gd"
+## --hot-scoop uses the normal basket, board and knife before this two-slice comparison.
+## Only the heat clock is stepped. The bodies, toss and contact face use the running pan.
+func check_cue(flow, target:Dictionary, other:Dictionary, urgent:bool) -> void:
+	var label:Label=flow.heat_note
+	var delta:Vector2=target.bounds.get_center()-other.bounds.get_center()
+	var where:String
+	if absf(delta.x)>=absf(delta.y):
+		where=("left" if delta.x<0 else "right") if lang=="en" else ("左" if delta.x<0 else "右")
+	else:
+		where=("top" if delta.y<0 else "bottom") if lang=="en" else ("上方" if delta.y<0 else "下方")
+	print("CUE ",target.bounds.get_center()," vs ",other.bounds.get_center()," ",label.text)
+	verify(label.is_visible_in_tree() and label.get_line_count()==1 and label.get_rect().end.y<=flow.plate.position.y,"one visible line above plating")
+	verify(where in label.text.to_lower(),"points to the exposed piece on screen")
+	verify(("now" in label.text if lang=="en" else "糊" in label.text)==urgent,"correct urgency")
+
+func hot_scoop(view:Control,lower:Dictionary,upper:Dictionary) -> void:
+	var game=view.kitchen
+	var pan=game.pan_closeup
+	var flow=game.service
+	var cooker=game.world.reactions
+	var label:Label=flow.heat_note
+	# Use an outward stroke if the halves came to rest in a stack.
+	if lower.bounds.get_center().distance_to(upper.bounds.get_center())<85:
+		var mid:Vector2=lower.art.position*.6
+		await gesture(mid-Vector2(46,0),mid+Vector2(46,0),false)
+		await create_timer(.86).timeout
+	cooker.set_physics_process(false)
+	await heat(view,2)
+	if not verify(game.session.heating and game.session.heat_level=="medium","selected medium"):return
+	var a:Dictionary=lower.body.get_meta("thermal")
+	var b:Dictionary=upper.body.get_meta("thermal")
+	for i in 160:
+		cooker.advance(.25)
+		await process_frame
+		if minf(thermal_model.turn_risk(a),thermal_model.turn_risk(b))>=thermal_model.TURN_SOON: break
+	await create_timer(.19).timeout
+	print("HEAT ",a.get("sear_load")," ",b.get("sear_load"))
+	if not verify(minf(thermal_model.turn_risk(a),thermal_model.turn_risk(b))>=thermal_model.TURN_SOON and not game.session.plate().burnt,"two golden undersides"):return
+	var first:=lower if thermal_model.turn_risk(a)>thermal_model.turn_risk(b) else upper
+	var second:=upper if first==lower else lower
+	var before:=label.text
+	# Either one is valid when both start browning on the same tick.
+	if absf(thermal_model.turn_risk(a)-thermal_model.turn_risk(b))<.045:
+		for part in [lower,upper]:
+			if part.body.get_instance_id()==flow.get("_turn_target"):
+				first=part
+				second=upper if first==lower else lower
+	check_cue(flow,first,second,false)
+	await snap("both")
+	var one:Dictionary=first.body.get_meta("thermal")
+	var two:Dictionary=second.body.get_meta("thermal")
+	var initial:int=one.contact_face
+	var neighbour:int=two.contact_face
+	await click_at(first.bounds.get_center(),view)
+	await create_timer(.81).timeout
+	if not verify(one.contact_face!=initial and two.contact_face==neighbour,"one tap turns only the named slice"):return
+	check_cue(flow,second,first,false)
+	verify(before!=label.text,"same pan hands off to the other slice")
+	await snap("next")
+	for i in 48:
+		cooker.advance(.25)
+		await process_frame
+		if thermal_model.turn_risk(two)>=thermal_model.TURN_NOW: break
+	await create_timer(.16).timeout
+	check_cue(flow,second,first,true)
+	verify(not game.session.plate().burnt,"still time to turn the other piece")
+	await snap("urgent")
+	await click_at(second.bounds.get_center(),view)
+	await create_timer(.82).timeout
+	verify(two.contact_face!=neighbour and one.contact_face!=initial,"both rescued")
+	verify(not game.session.plate().burnt and "糊" not in label.text and "now" not in label.text,"no stale warning")
+	await snap("rescued")
+	await heat(view,0)
