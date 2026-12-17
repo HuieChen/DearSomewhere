@@ -209,6 +209,7 @@ func enter(resuming := false) -> void:
 	_tip_for = 0
 	w.set_controls_enabled(false,true)
 	game.world.set_meta("closeup_live",true)
+	w.reactions.clear_underneath = _clear_underneath
 	# The pause sheet temporarily hides this same pan. A genuine trip to
 	# the board is different: its earlier runoff must not play a second time.
 	if not resuming:
@@ -351,6 +352,7 @@ func _finish() -> void:
 	pieces.clear()
 	_leaving = false
 	game.world.set_meta("closeup_live",false)
+	game.world.reactions.clear_underneath = Callable()
 	game.world.set_controls_enabled(not game.modal.visible and not is_instance_valid(game.service))
 	game._update_hud()
 
@@ -589,6 +591,7 @@ func _process(dt: float) -> void:
 		hint.text = "Salt to taste" if english else "做汤可加少许海盐"
 	else:
 		hint.text = ""
+	if is_instance_valid(game.service): game.service.show_pan_note()
 	_draw_hand = null
 	# Roll, pitch and lift can change between frames, never reuse an old lip.
 	_contact_face.clear()
@@ -793,6 +796,20 @@ func cancel_turner() -> bool:
 	stop_gesture()
 	return true
 
+# A pointer aims at a piece. Only the lip slides underneath it. Use the
+# near edge of the cut, not its centre, or a big bite hides the whole blade.
+func _lip_under_edge(at:Vector2, part:Dictionary) -> Vector2:
+	var shaft := -_scoop_direction(at)
+	var shape: PackedVector2Array = part.surface
+	var reach := 0.0
+	for i in shape.size():
+		var hit = Geometry2D.segment_intersects_segment(at,at+shaft*RIM,shape[i],shape[(i+1)%shape.size()])
+		if hit!=null: reach = maxf(reach,at.distance_to(hit))
+	if reach<=0.0: return at
+	# Keep the slots and the shoulder visible, even when resting after a tap.
+	var depth := clampf(minf(part.bounds.size.x,part.bounds.size.y)*.19,12.0,27.0)
+	return _head_point(at+shaft*maxf(0.0,reach-depth))
+
 # The resting polygon remains the target. The edge rises over the blade
 # without moving the body, counting a stir or switching the heated face.
 func _preview_contact(dt:float) -> void:
@@ -816,7 +833,7 @@ func _preview_contact(dt:float) -> void:
 		var lift := minf(6.0,foot.size.y*.105)*smoothstep(0.0,1.0,rise)
 		if key==_poised:
 			part.edge_sign = clampf((_grip_cursor.x-art.position.x)/maxf(16,foot.size.x*.42),-1,1)
-			_under = _head_point(_grip_cursor).lerp(_tap_support(_grip_cursor,part),rise*.55)
+			_under = _lip_under_edge(_head_point(_grip_cursor).lerp(_tap_support(_grip_cursor,part),rise*.55),part)
 		var tilt := -lift*float(part.get("edge_sign",0.0))/maxf(28,foot.size.x)
 		var pose := art.transform
 		pose.origin.y -= lift*.69
@@ -891,7 +908,7 @@ func _turn_one(p:Vector2) -> void:
 	game.world.reactions.stir(body,4.0,false,true)
 	part.stuck = 0.0
 	_last_flip[_tap_id] = _time
-	_last_support = edge
+	_last_support = _lip_under_edge(edge,part)
 	_support_until = _time+LIFT_DWELL-.046
 	_lift_time = LIFT_DWELL
 	_scoop_time = .12
@@ -1124,6 +1141,24 @@ func _pull_neighbours(bite:Dictionary, travel:Dictionary, push:Vector2) -> void:
 func _side_bounds(body:RigidBody2D) -> Rect2:
 	var hull:PackedVector2Array = body.get_meta("fragment_polygon", PackedVector2Array())
 	return _bounds(body.transform * hull) if not hull.is_empty() else Rect2(body.position,Vector2.ZERO)
+
+# The solver sees just a side section. An upper body resting on another
+# in that section can have an entirely clear footprint on the actual pan.
+# Only a settled support can stand in for metal, never an airborne slice.
+func _clear_underneath(body:RigidBody2D, contacts:Array) -> bool:
+	var current:Dictionary = pieces.get(body.get_instance_id(),{})
+	if not current.has("bounds") or not current.bounds.has_area(): return false
+	var supported := false
+	for other in contacts:
+		if not is_instance_valid(other) or other.is_queued_for_deletion(): continue
+		var base:Dictionary = pieces.get(other.get_instance_id(),{})
+		if base.is_empty() or other.position.y<=body.position.y or other.has_meta("liquid_state"): continue
+		if not base.has("bounds") or not base.bounds.has_area(): return false
+		if current.bounds.intersects(base.bounds) and not Geometry2D.intersect_polygons(current.surface,base.surface).is_empty():
+			return false
+		if not other.turning and not other.freeze and other.get_meta("enrolled",false) and absf(other.linear_velocity.y)<18.0:
+			supported=true
+	return supported
 
 # The original stove is a side view. Two pieces can still support one
 # another there after a long horizontal push has separated their footprints.
@@ -1498,7 +1533,7 @@ func _shaft_start(hand:Hand) -> float:
 		for id in pieces:
 			var part:Dictionary = pieces[id]
 			if not is_instance_valid(part.body) or not cross_bounds.intersects(part.bounds,true): continue
-			if not part.art.visible or part.body.has_meta("liquid_state") or part.body.get("turning")==true: continue
+			if not part.art.visible or part.body.has_meta("liquid_state"): continue
 			var hull:PackedVector2Array = part.surface
 			if hull.size()<3: continue
 			if (Geometry2D.is_point_in_polygon(center,hull) or Geometry2D.is_point_in_polygon(left,hull)
@@ -1515,7 +1550,10 @@ func _paint_turner(layer: Node2D, below_food: bool) -> void:
 	# Resolve it once per redraw, independently of which layer draws first.
 	if _turner_on_pan():
 		if _draw_hand == null:
-			_draw_hand = _working_pose(_under if _under.is_finite() else (_held_contact() if _last.is_finite() else _finish_point()))
+			var contact := _under if _under.is_finite() else (_held_contact() if _last.is_finite() else _finish_point())
+			if _tap_id and pieces.has(_tap_id) and not _under.is_finite():
+				contact = _lip_under_edge(contact,pieces[_tap_id])
+			_draw_hand = _working_pose(contact)
 			_painted_head = _draw_hand.origin
 			_draw_seam = _shaft_start(_draw_hand)
 		if below_food: _draw_hand.paint_shadow(layer,_tool,48.0*_lift_amount())

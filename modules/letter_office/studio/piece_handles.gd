@@ -85,6 +85,9 @@ func _input(event: InputEvent) -> void:
 		else:return
 		get_viewport().set_input_as_handled()
 	elif event is InputEventMouseMotion and not active.is_empty():
+		if not (event.button_mask & MOUSE_BUTTON_MASK_LEFT):
+			_cancel_handle()
+			return
 		update_drag(at);get_viewport().set_input_as_handled()
 func update_drag(at: Vector2) -> void:
 	var piece=game.selected

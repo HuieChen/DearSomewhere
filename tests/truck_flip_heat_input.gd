@@ -89,7 +89,7 @@ func check_cooking(flip:bool) -> void:
 	var s:Dictionary=food.get_meta("thermal")
 	var cooker=game.world.reactions
 	var label:Label=flow.heat_note
-	var prompt := "Golden. Flick up to flip." if lang=="en" else "底下煎黄了，往上挑就能翻面"
+	var prompt := "Golden. Flick up to flip." if lang=="en" else "底下煎黄了，往上挑翻面"
 	var urgent_prompt := "Flip now or it'll burn!" if lang=="en" else "快翻面，底下要糊了！"
 	if "--live-heat" in OS.get_cmdline_user_args():
 		# No manual simulation advance. Measure the same flame in the real pan.
@@ -144,7 +144,7 @@ func check_cooking(flip:bool) -> void:
 		if label.text==prompt and warned<0:
 			warned=i
 			verify(not game.session.plate().burnt,"first prompt is early")
-			verify(label.is_visible_in_tree() and label.get_line_count()==1 and label.get_rect().end.y<=flow.plate.position.y,"instruction fits")
+			verify(label.is_visible_in_tree() and label.get_line_count()==1 and label.position.y>=flow.game.pan_closeup.get_node("AddWater").get_rect().end.y+15 and label.get_rect().end.y<=880 and not label.get_rect().intersects(flow.plate.get_rect()),"instruction fits")
 			await snap("turn")
 			next=i+4
 		if label.text==urgent_prompt:

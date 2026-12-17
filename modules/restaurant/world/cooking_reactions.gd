@@ -5,6 +5,7 @@ const Behavior = preload("res://modules/restaurant/domain/ingredient_behavior.gd
 const Sauce = preload("res://modules/restaurant/domain/sauce_state.gd")
 const Appearance = preload("res://modules/restaurant/assets/cooking_appearance.gd")
 var world: Node2D
+var clear_underneath: Callable
 var pan_c := 22.0
 var evaporated_water_ml := 0.0
 var clock := 0.0
@@ -99,8 +100,15 @@ func _step(dt: float) -> void:
 			var local_pose: Transform2D = world.pan.transform_pan().affine_inverse() * body.transform
 			for vertex in outline:
 				bottom = maxf(bottom, local.y + (local_pose.basis_xform(vertex)).y)
-		var touches_metal: bool = body.get_colliding_bodies().has(world.pan.rigid)
-		var contact: bool = in_pan and (touches_metal or bottom>=585.0) and not world.utensil_holds(body) and body.get("turning") != true
+		var contact: bool = in_pan and not world.utensil_holds(body) and body.get("turning") != true
+		if contact and bottom<585.0:
+			var supports: Array = body.get_colliding_bodies()
+			contact = supports.has(world.pan.rigid)
+			# Reconcile false stacking only in the dry overhead pan. Never
+			# heat falling, floating or held pieces through another body.
+			if not contact and not wet and not supports.is_empty() and clear_underneath.is_valid() \
+					and not body.has_meta("liquid_state") and absf(body.linear_velocity.y)<18.0:
+				contact = clear_underneath.call(body,supports)
 		body.set_meta("on_hot_metal",contact and not wet)
 		var env := pan_c if contact else 22.0
 		var before := float(state.evaporated_kg)

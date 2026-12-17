@@ -53,6 +53,7 @@ func test_rim_and_hover() -> void:
 		check(not lens._hovered,"no bounce in flight")
 		if not stay: hover(grip+Vector2(115,0))
 		await create_timer(.26).timeout
+		print("LANDING stayed ",stay," hover ",lens._hovered," pulse ",lens._hover_height," return ",lens._return_time," grip ",grip," armed ",lens._hover_on_landing)
 		check(lens._hovered==stay and (lens._hover_height>4.0)==stay,"hover on landing only if still above the metal "+str(stay))
 		hover(grip+Vector2(115,0))
 		await create_timer(.16).timeout
