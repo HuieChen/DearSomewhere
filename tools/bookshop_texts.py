@@ -22,6 +22,12 @@ def raw(k):
 
 def anthology(id,k):
     s=raw(k)
+    if id=="097":
+        # The transcriber's aside is between the preface and Series I.
+        a=s.index("TRANSCRIBER'S NOTE")
+        b=s.index("This is my letter to the world,",a)
+        assert s[a:b].rstrip().endswith("---JT")
+        return s[:a]+s[b:]
     if id=="003":return s[34247:].replace("Chapter I.]","Chapter I.").split("CHISWICK PRESS:")[0].rstrip()+"\n\nTHE END"
     if id=="007":
         # The scan doubles a hard wrap and triples paragraph breaks.
@@ -107,6 +113,23 @@ def standard(path):
     return "\n".join(paragraphs)
 
 def contents(id,text):
+    if id=="097":
+        result=[]
+        for m in re.finditer(r"(?m)^(POEMS|I\. LIFE\.|II\. LOVE\.|III\. NATURE\.|IV\. TIME AND ETERNITY\.)$",text):
+            if m[0]!="POEMS":
+                result.append([m[0],m.start()])
+        assert len(result)==12 and text.endswith("Ashore at last!")
+        return result
+    if id=="096":
+        return [[text[m.start():m.start()+22].split(chr(10))[0],m.start()] for m in re.finditer(r"(?m)^(\d+)\b",text) if int(m[1])%10==1]
+    if id=="098":
+        begin=text.index("SONGS OF INNOCENCE\nINTRODUCTION")
+        return [[m[0],begin+m.start()] for m in re.finditer(r"(?m)^[A-Z][A-Z ’,\-]+$",text[begin:])]
+    if id=="099":
+        a=text.index("Contents:\nPreface\n")+len("Contents:\nPreface\n")
+        b=text.index("Strange Meeting",a+1)
+        return [[title,text.index("\n"+title+"\n",b-1)+1] for title in text[a:b].splitlines() if "\n"+title+"\n" in text[b-1:]]
+
     # Only headings verified in the selected edition. Repeated front-matter
     # entries point to the last occurrence, in the body.
     patterns={

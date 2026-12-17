@@ -3787,28 +3787,504 @@
     "sha256": "0602f1232850387afe8bdbc40938bfb66627719244f04b900b3fd151e99f68c6"
   },
   "096": {
-    "sections": [],
+    "sections": [
+      [
+        "1 Stray birds of summe",
+        187
+      ],
+      [
+        "11 Some unseen fingers",
+        1129
+      ],
+      [
+        "21 They throw their sh",
+        2036
+      ],
+      [
+        "31 The trees come up t",
+        2864
+      ],
+      [
+        "41 The trees, like the",
+        3627
+      ],
+      [
+        "51 Your idol is shatte",
+        4548
+      ],
+      [
+        "61 Take my wine in my ",
+        5475
+      ],
+      [
+        "71 The woodcutter's ax",
+        6307
+      ],
+      [
+        "81 What is this unseen",
+        7070
+      ],
+      [
+        "91 The great earth mak",
+        7929
+      ],
+      [
+        "101 The dust receives ",
+        8900
+      ],
+      [
+        "111 That which ends in",
+        9696
+      ],
+      [
+        "121 I carry in my worl",
+        10602
+      ],
+      [
+        "131 I hear some rustle",
+        11579
+      ],
+      [
+        "141 When I travelled t",
+        12527
+      ],
+      [
+        "151 God's great power ",
+        13599
+      ],
+      [
+        "161 The cobweb pretend",
+        14489
+      ],
+      [
+        "171 Either you have wo",
+        15412
+      ],
+      [
+        "181 My flower of the d",
+        16491
+      ],
+      [
+        "191 The bow whispers t",
+        17318
+      ],
+      [
+        "201 The wasp thinks th",
+        18149
+      ],
+      [
+        "211 God's right hand i",
+        19154
+      ],
+      [
+        "221 The storm is like ",
+        19950
+      ],
+      [
+        "231 Set bird's wings w",
+        20705
+      ],
+      [
+        "241 Thou hast led me t",
+        21594
+      ],
+      [
+        "251 The night's silenc",
+        22476
+      ],
+      [
+        "261 Let your music, li",
+        23399
+      ],
+      [
+        "271 Through the sadnes",
+        24349
+      ],
+      [
+        "281 I have seen thee a",
+        25212
+      ],
+      [
+        "291 Some day I shall s",
+        26230
+      ],
+      [
+        "301 Let me feel this w",
+        27140
+      ],
+      [
+        "311 The smell of the w",
+        28271
+      ],
+      [
+        "321 I have scaled the ",
+        29276
+      ]
+    ],
     "lang": "en",
     "year": 1916,
     "length": 30048,
     "sha256": "cdbdd7877da8f682b38a48d36057517b6ad9d390a79583c25ef9eee26aa15324"
   },
   "097": {
-    "sections": [],
+    "sections": [
+      [
+        "I. LIFE.",
+        4300
+      ],
+      [
+        "II. LOVE.",
+        13106
+      ],
+      [
+        "III. NATURE.",
+        20533
+      ],
+      [
+        "IV. TIME AND ETERNITY.",
+        32382
+      ],
+      [
+        "I. LIFE.",
+        52126
+      ],
+      [
+        "II. LOVE.",
+        72008
+      ],
+      [
+        "III. NATURE.",
+        78782
+      ],
+      [
+        "IV. TIME AND ETERNITY.",
+        101261
+      ],
+      [
+        "I. LIFE.",
+        119184
+      ],
+      [
+        "II. LOVE.",
+        134496
+      ],
+      [
+        "III. NATURE.",
+        140937
+      ],
+      [
+        "IV. TIME AND ETERNITY.",
+        151401
+      ]
+    ],
     "lang": "en",
     "year": 1896,
-    "length": 4080,
-    "sha256": "53d8f28f8658b8b07b8fe554f9fb61ed7d7e8b5d0f9e48542bc05b64de02a434"
+    "length": 168708,
+    "sha256": "112916150158035378895ff0c96960d1886d87bbde7cf5f632b731e34097e2bd"
   },
   "098": {
-    "sections": [],
+    "sections": [
+      [
+        "SONGS OF INNOCENCE",
+        875
+      ],
+      [
+        "INTRODUCTION",
+        894
+      ],
+      [
+        "THE SHEPHERD",
+        1494
+      ],
+      [
+        "THE ECHOING GREEN",
+        1828
+      ],
+      [
+        "THE LAMB",
+        2582
+      ],
+      [
+        "THE LITTLE BLACK BOY",
+        3180
+      ],
+      [
+        "THE BLOSSOM",
+        4422
+      ],
+      [
+        "THE CHIMNEY-SWEEPER",
+        4685
+      ],
+      [
+        "THE LITTLE BOY LOST",
+        5858
+      ],
+      [
+        "THE LITTLE BOY FOUND",
+        6144
+      ],
+      [
+        "LAUGHING SONG",
+        6447
+      ],
+      [
+        "A CRADLE SONG",
+        6987
+      ],
+      [
+        "THE DIVINE IMAGE",
+        7948
+      ],
+      [
+        "HOLY THURSDAY",
+        8554
+      ],
+      [
+        "NIGHT",
+        9296
+      ],
+      [
+        "SPRING",
+        10696
+      ],
+      [
+        "NURSE\u2019S SONG",
+        11155
+      ],
+      [
+        "INFANT JOY",
+        11792
+      ],
+      [
+        "A DREAM",
+        12043
+      ],
+      [
+        "ON ANOTHER\u2019S SORROW",
+        12659
+      ],
+      [
+        "SONGS OF EXPERIENCE",
+        13720
+      ],
+      [
+        "INTRODUCTION",
+        13740
+      ],
+      [
+        "EARTH\u2019S ANSWER",
+        14252
+      ],
+      [
+        "THE CLOD AND THE PEBBLE",
+        14895
+      ],
+      [
+        "HOLY THURSDAY",
+        15316
+      ],
+      [
+        "THE LITTLE GIRL LOST",
+        15811
+      ],
+      [
+        "THE LITTLE GIRL FOUND",
+        16976
+      ],
+      [
+        "THE CHIMNEY-SWEEPER",
+        18214
+      ],
+      [
+        "NURSE\u2019S SONG",
+        18724
+      ],
+      [
+        "THE SICK ROSE",
+        19060
+      ],
+      [
+        "THE FLY",
+        19250
+      ],
+      [
+        "THE ANGEL",
+        19584
+      ],
+      [
+        "THE TIGER",
+        20104
+      ],
+      [
+        "MY PRETTY ROSE TREE",
+        20886
+      ],
+      [
+        "AH, SUNFLOWER",
+        21187
+      ],
+      [
+        "THE LILY",
+        21490
+      ],
+      [
+        "THE GARDEN OF LOVE",
+        21666
+      ],
+      [
+        "THE LITTLE VAGABOND",
+        22138
+      ],
+      [
+        "LONDON",
+        22913
+      ],
+      [
+        "THE HUMAN ABSTRACT",
+        23467
+      ],
+      [
+        "INFANT SORROW",
+        24194
+      ],
+      [
+        "A POISON TREE",
+        24471
+      ],
+      [
+        "A LITTLE BOY LOST",
+        24973
+      ],
+      [
+        "A LITTLE GIRL LOST",
+        25799
+      ],
+      [
+        "A DIVINE IMAGE",
+        26703
+      ],
+      [
+        "A CRADLE SONG",
+        26960
+      ],
+      [
+        "TO TIRZAH",
+        27458
+      ],
+      [
+        "THE SCHOOLBOY",
+        28024
+      ],
+      [
+        "THE VOICE OF THE ANCIENT BARD",
+        29002
+      ]
+    ],
     "lang": "en",
     "year": 1794,
     "length": 29404,
     "sha256": "aa0fd28f08f0b03ad64521c137c5bb020480ce02437c65829b9a0c9889fc1ff0"
   },
   "099": {
-    "sections": [],
+    "sections": [
+      [
+        "Strange Meeting",
+        1207
+      ],
+      [
+        "Greater Love",
+        4144
+      ],
+      [
+        "Apologia pro Poemate Meo",
+        5008
+      ],
+      [
+        "The Show",
+        6550
+      ],
+      [
+        "Mental Cases",
+        7958
+      ],
+      [
+        "Parable of the Old Men and the Young",
+        9280
+      ],
+      [
+        "Arms and the Boy",
+        9971
+      ],
+      [
+        "Anthem for Doomed Youth",
+        10535
+      ],
+      [
+        "The Send-off",
+        11175
+      ],
+      [
+        "Insensibility",
+        11907
+      ],
+      [
+        "Dulce et Decorum est",
+        13924
+      ],
+      [
+        "The Sentry",
+        15170
+      ],
+      [
+        "The Dead-Beat",
+        16896
+      ],
+      [
+        "Exposure",
+        17769
+      ],
+      [
+        "Spring Offensive",
+        19777
+      ],
+      [
+        "The Chances",
+        21893
+      ],
+      [
+        "S. I. W.",
+        22745
+      ],
+      [
+        "Futility",
+        24523
+      ],
+      [
+        "Smile, Smile, Smile",
+        25012
+      ],
+      [
+        "Conscious",
+        26192
+      ],
+      [
+        "A Terre",
+        26873
+      ],
+      [
+        "Wild with all Regrets",
+        29864
+      ],
+      [
+        "Disabled",
+        31670
+      ],
+      [
+        "The End",
+        33722
+      ]
+    ],
     "lang": "en",
     "year": 1921,
     "length": 34333,
