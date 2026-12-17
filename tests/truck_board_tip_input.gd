@@ -91,12 +91,28 @@ func visit(day:int,place:String,minute:int) -> void:
 	for jar in rack.get_children():
 		verify(jar.size.x>=72 and jar.size.y>=64 and wooden_edge.encloses(Rect2(jar.position+rack.position,jar.size)),"whole jar target within shelf")
 	await snap("season")
+	var jar_button:Button = rack.get_node("Season_cumin")
+	var icon:TextureRect = flow._spices["cumin"]
+	var pos:Vector2 = jar_button.get_global_transform_with_canvas()*(jar_button.size*.5)
+	turner_pointer(view,pos,"hover")
+	await create_timer(.29).timeout
+	verify(icon.scale.y*icon.size.y>=80 and jar_button.get_global_transform_with_canvas()*(jar_button.size*.5)==pos,"lift jar without moving the hit target")
+	await snap("inspect")
+	await swipe(view,[pos,Vector2(1210,410),Vector2(1320,528)])
+	verify(not game.session.dish.any(func(part):return part.id=="cumin") and not flow.pours.busy() and icon.visible,"put back when released outside pan")
 	await click(skillet.get_node("SeasonFromPan"),view)
 	if day==4:
 		var probe = game.Session.new()
-		for i in 45: probe.dish.append({"liquid_state":{}})
+		probe._catalog = game.session._catalog
+		for i in 45:
+			if not probe.add_ingredient("oil",{"liquid_state":{},"amount_ml":1}): break
+		verify(probe.dish.size()==45,"45 doses registered")
 		verify(probe.has_portion_room(false,9) and not probe.has_portion_room(true,4),"45 liquid portions leave room for nine cuts")
-		for i in 9: probe.dish.append({})
+		for i in 9:
+			if not probe.add_ingredient("tofu",{"batch_uid":"one_block","cut":true}): break
+		verify(probe.dish.size()==54,"all nine solid cuts still registered")
+		var archived:Dictionary = preload("res://modules/restaurant/ui/recipe_book.gd").recipe_dish(probe.plate(),day)
+		verify(archived.ingredients.size()==2 and archived.ingredients[0].volume_ml==45,"dose total and second ingredient survive recipe grouping")
 		verify(not probe.has_portion_room(false,40),"solid cap still enforced")
 	if day!=3:
 		await click_at(skillet.PARK,view)

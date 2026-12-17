@@ -309,9 +309,9 @@ func advance(dt:float) -> void:
 # The jet begins in the oval opening of the painted spout. The pitcher
 # and the origin share one transform throughout the tilt and recovery.
 func _kettle_pose() -> void:
-	var reach := smoothstep(0.0,.79,_stream)
+	var reach := smoothstep(0.0,.72,_stream)
 	var tilt := smoothstep(.20,1.0,_stream)
-	var at := Vector2(279,-176).lerp(Vector2(375,151),reach)
+	var at := Vector2(-245,211).lerp(Vector2(362,203),reach)
 	var angle := lerpf(-.18,.59,tilt)+sin(time*2.7)*.012*tilt
 	var pose := Transform2D(angle,Vector2.ONE*.245,0.0,at)
 	_spout = pose*(SPOUT-KETTLE_CENTRE)
@@ -346,7 +346,7 @@ func _draw_water() -> void:
 		for i in 3:
 			var t := (.89-_stream)*1.91-i*.22
 			if t<=0 or t>=1: continue
-			var bead := _target+Vector2(-84*(1-t),-126*(1-t*t))
+			var bead := _target+Vector2(-137*(1-t),-127*(1-t*t))
 			draw_circle(bead,6-i,Color("a0d2ca",.8),true,-1,true)
 			draw_circle(bead-Vector2.ONE*1.5,2,Color("fff9d8",.84),true,-1,true)
 		return
