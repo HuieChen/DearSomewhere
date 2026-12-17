@@ -415,7 +415,9 @@ func _process(dt: float) -> void:
 	_wet = clampf(w.pan.water_ml/300.0,0,1)
 	# Wetting the flat base and reaching the rim are different events.
 	_brim = smoothstep(.58,1.0,w.pan_fill_ratio()) if _wet>0.0 else 0.0
-	if dt>0 and not game.modal.visible: _spill.advance(w.pan,dt)
+	if dt>0 and not game.modal.visible:
+		_spill.advance(w.pan,dt,_flood>=.999 and game.service.pours.tap>0)
+		_spill.spread_to(_flood,dt)
 	_steam = smoothstep(61.0,99.0,w.pan.water_heat)*minf(1.0,_wet*6)
 	var live := {}
 	_oil_spots.clear()
@@ -535,6 +537,13 @@ func _process(dt: float) -> void:
 		# between the blade under them and the raised shaft.
 		face.z_index = 1 if body.get("turning") == true else 0
 		record.surface = Transform2D(0,face.position) * hull
+		# A following slice needs the projected landing place while the
+		# first is still in the air. Keep the visible hit surface separate.
+		if falling:
+			var resting := _inside_rim(Vector2(at.x,record.lane),hull)
+			record.landing = Transform2D(0,CENTER+_float_pan+resting) * hull
+		else:
+			record.erase("landing")
 		record.bounds = _bounds(record.surface)
 		if body.get_meta("egg_cracking",false) and is_instance_valid(game.prep.rim_egg):
 			game.prep.rim_egg.pour(body,face)
@@ -597,7 +606,7 @@ func _free_depth(at: Vector2, hull: PackedVector2Array) -> float:
 		var hits := 0
 		for other in pieces.values():
 			if not other.has("surface") or not is_instance_valid(other.body) or other.body.has_meta("liquid_state"): continue
-			if not Geometry2D.intersect_polygons(shape,other.surface).is_empty():
+			if not Geometry2D.intersect_polygons(shape,other.get("landing",other.surface)).is_empty():
 				hits += 1
 		if hits<fewest:
 			best = lane
@@ -1342,17 +1351,8 @@ func _draw_burner() -> void:
 func _draw_flood(frame:Vector2) -> void:
 	# Reuse the painted rim and handle. Lift only the skillet, leaving the
 	# stove and the fixed emergency controls in their original places.
-	var surface := PackedVector2Array()
-	for i in 65:
-		surface.append(Vector2(25*i,900-940*_flood+11*sin(_time*3+i*.47)+5*cos(_time*4+i*.73)))
-	var pool := surface+PackedVector2Array([Vector2(1600,925),Vector2(0,925)])
-	draw_colored_polygon(pool,Color(.19,.59,.73,.54))
-	draw_polyline(surface,Color(.86,.99,1,.85),4,true)
-	for i in 76:
-		var phase := _time*1.54+i*2.4
-		var p := Vector2(fposmod(i*387.0,1600)+sin(phase)*8,fposmod(i*173.0,900)+cos(phase)*7)
-		if p.y < 930-940*_flood: continue
-		draw_line(p,p+Vector2(19+12*sin(phase),1.8),Color(.94,1,1,.26+.21*cos(phase)),2.2,true)
+	_spill.draw_pool(self,CENTER,_time)
+	if _spill.pool_radius()<1: return
 	var mask := PackedVector2Array()
 	for i in 109:
 		var phi := lerpf(.111,TAU-.111,i/108.0)
@@ -1361,10 +1361,6 @@ func _draw_flood(frame:Vector2) -> void:
 	var uv := PackedVector2Array()
 	for p in mask: uv.append((p-(size-frame)*.5)/frame)
 	draw_colored_polygon(Transform2D(0,_float_pan)*mask,Color.WHITE,uv,backdrop)
-	for i in 4:
-		var angle := i*1.57+.4
-		var p := Vector2(797,436)+Vector2.from_angle(angle)*391+_float_pan
-		if p.y>=900-940*_flood: draw_arc(p,18+sin(_time*4+i)*5,angle-.95,angle+.95,24,Color(.82,.94,1,.74),4,true)
 
 func _draw() -> void:
 	if not backdrop: return
@@ -1379,15 +1375,18 @@ func _draw() -> void:
 		# At the brim the clear water reflects the same sky as the crest.
 		# Let pigmented soups keep their own colour.
 		var reflection := _brim*(1.0-smoothstep(.15,.54,broth.a))
-		broth = broth.lerp(Color("94bcb6"),reflection*.24)
+		broth = broth.lerp(Color("91c3bb"),reflection*.34)
 		var radius := _pool_radius()
 		draw_circle(CENTER,radius,broth,true,-1,true)
-		if radius>5: draw_arc(CENTER,radius-3,3.43,4.92,48,Color(1,.96,.77,.4),4,true)
+		if radius>12:
+			draw_arc(CENTER,radius-6,2.44,5.04,76,Color("b9e1d0",.17),10,true)
+			draw_arc(CENTER,radius-4,3.43,4.92,48,Color("fff3cf",.55),3.6,true)
+			draw_arc(CENTER,radius-6,.32,1.14,32,Color("f9f4d9",.28),4.2,true)
 		for i in 4:
 			var start := i*1.57+_time*.26
 			if radius>33: draw_arc(CENTER,radius-12-i*5-sin(_time*3+i)*5,start,start+.58,18,Color(1,1,.9,.09+.21*_splash),3,true)
 		draw_set_transform(Vector2.ZERO)
-	_spill.draw_on(self,CENTER)
+	_spill.draw_on(self,CENTER+_float_pan)
 	_draw_oil()
 	if game.world.pan.water_ml < 12.0:
 		for record in pieces.values():

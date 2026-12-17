@@ -249,7 +249,7 @@ func advance(dt:float) -> void:
 	if tap!=0:
 		_flow(dt*(450.0 if tap>0 else 580.0))
 		if tap>0 and game.session.heating and flood_ml>0: game._change_heat("off")
-	_stream = move_toward(_stream,1.0 if tap>0 else 0.0,dt*10)
+	_stream = move_toward(_stream,1.0 if tap>0 else 0.0,dt*8.0)
 	if _drag:
 		if _over_pan():
 			_next -= dt
@@ -263,19 +263,63 @@ func advance(dt:float) -> void:
 	_spray = maxf(_spray-dt,0)
 	queue_redraw()
 
+# The edge of the frame crops the pour. Gravity narrows the ribbon and
+# carries the reflections down to the same point as the ripples.
+func _jet(t:float) -> Vector2:
+	return _target + Vector2(-143*(1-t)+1.8*sin(9*t-12*time), -518*(1-t)*(.96+.38*t))
+
+func _ribbon(lo:float,hi:float,left:float,right:float,color:Color) -> void:
+	if hi-lo<.004: return
+	var strip := PackedVector2Array()
+	strip.resize(42)
+	for i in 21:
+		var u := i*.05
+		var t := lerpf(lo,hi,u)
+		var width := (24.0-12*t+1.4*sin(17*t-time*17)+.7*cos(23*t-time*12))
+		var taper := .15+.85*sqrt(maxf(0,1.0-pow(absf(2*u-1),12)))
+		width *= taper
+		var p := _jet(t)
+		strip[i] = p+Vector2(width*left,0)
+		strip[41-i] = p+Vector2(width*right,0)
+	draw_colored_polygon(strip,color)
+
+func _draw_water() -> void:
+	_target = lens.CENTER + lens._float_pan+Vector2(-112,18)+Vector2(4*sin(time*2.7),3*cos(time*2.1))
+	var lo := 1.0-_stream if tap<=0 else 0.0
+	var hi := 1.0 if tap<=0 else _stream
+	var hit := smoothstep(.86,1,hi)*smoothstep(0,.17,_stream)
+	if hit>0:
+		draw_set_transform(_target,0,Vector2(1,.81))
+		draw_circle(Vector2.ZERO,27,Color("427679",.26*hit),true,-1,true)
+		for i in 3:
+			var t := fposmod(i/3.0+time*1.28,1)
+			var r := 15+82*t
+			var fade := (1-t)*hit
+			var a := 1.9+i*2.39+.12*sin(time*3)
+			draw_arc(Vector2.ZERO,r,a,a+2.32,30,Color("fff8d9",.77*fade),3.6,true)
+			draw_arc(Vector2.ZERO,r+2,a+2.70,a+4.35,20,Color("bfe6da",.68*fade),4.4,true)
+		draw_set_transform(Vector2.ZERO)
+	_ribbon(lo,hi,-1.08,1.02,Color("558b91",.53))
+	_ribbon(lo,hi,-.90,1.0,Color("96cfca",.69))
+	_ribbon(lo,hi,-.55,.24,Color("cef0dd",.4))
+	_ribbon(lo,hi,.57,.88,Color("fcf8df",.69))
+	for i in 4:
+		var u := fposmod(time*1.26+i*.25,1)
+		var t := .74*u+.26*u*u
+		_ribbon(maxf(lo,t-.083),minf(hi,t),-.78,-.53,Color("fffbe2",.85))
+	if hit<=0: return
+	draw_circle(_target,13,Color("c8e7d8",.82*hit),true,-1,true)
+	for i in 9:
+		var u := fposmod(time*(2.0+.22*(i%3))+i*.37,1)
+		var p := _target+Vector2.from_angle(2.4*i)*(10+u*(22+i%4*5))
+		p.y -= 4*u*(1-u)*(7+i%3*4)
+		var r := 2.4+(1-u)*3.6
+		draw_circle(p,r,Color("d6f1df",.82*(1-u*u)*hit),true,-1,true)
+		draw_circle(p+Vector2(-1,-1),r*.58,Color("fffae2",.84*(1-u*u)*hit),true,-1,true)
+
 func _draw() -> void:
 	if not is_instance_valid(lens): return
-	if _stream>0:
-		_target = lens.CENTER+Vector2(-120,28)
-		var stream := PackedVector2Array()
-		for j in 18:
-			var t := j/17.0
-			stream.append(_target+Vector2(-175+175*t,-500*(1-t*t))+Vector2(2*sin(time*28+t*12),0))
-		draw_polyline(stream,Color(.58,.81,.90,.64),18*_stream,true)
-		draw_polyline(stream,Color(.98,1,1,.82),4*_stream,true)
-		for i in 4:
-			var t := fposmod(i/4.0+time*1.8,1)
-			draw_arc(_target,6+55*t,.2,5.6,32,Color(.78,.94,1,(1-t)*_stream),2.6,true)
+	if _stream>0: _draw_water()
 	if _spray>0:
 		var t := 1.0-_spray/.23
 		for i in 7:
