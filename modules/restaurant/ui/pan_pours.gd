@@ -391,7 +391,7 @@ func advance(dt:float) -> void:
 		var jar:TextureRect = service._spices[id]
 		if jar==_returning or jar==_art: continue
 		var phase := time*2.8+float(jar.get_parent().get_index())
-		jar.position = Vector2(3,3)+Vector2(3*sin(phase),7*cos(phase))*afloat
+		jar.position = _rest(jar)+Vector2(3*sin(phase),7*cos(phase))*afloat
 		if jar!=_hover: jar.rotation = sin(phase)*afloat*.21
 	if tap!=0:
 		_flow(dt*(450.0 if tap>0 else 580.0))
