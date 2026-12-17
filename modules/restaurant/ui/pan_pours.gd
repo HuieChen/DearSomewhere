@@ -31,6 +31,7 @@ var _hover_age := 0.0
 # The button never leaves its slot. Only its painted bottle moves.
 const DRAG_SLOP := 12.0
 const RETURN_TIME := .17
+const TIP_TIME := .115
 var _caption := Label.new()
 var _grip_offset := Vector2.ZERO
 var _start_scale := 1.0
@@ -40,6 +41,7 @@ var _tilt := 0.0
 var _mouth := Vector2.ZERO
 var _returning: TextureRect
 var _return_age := 0.0
+var _pour_tail := 0.0
 var _return_offset := Vector2.ZERO
 var _return_scale := Vector2.ONE
 var _return_angle := 0.0
@@ -161,6 +163,7 @@ func _unhighlight(art:TextureRect) -> void:
 
 func _quick(id:String) -> void:
 	if busy() or not lens.visible or game.modal.visible: return
+	_finish_return()
 	lens.stop_gesture()
 	var target:Vector2 = lens.CENTER
 	if service._pour(id,target,false): _splash(id,target)
@@ -197,9 +200,10 @@ func _hand(event:InputEvent,button:Button,art:TextureRect,id:String) -> void:
 			button.grab_focus()
 		elif _id==id:
 			_move(button,event.position)
-			if _drag and not _dosed and _over_pan(): _drop()
+			var flick := _drag and not _dosed and _over_pan()
+			if flick: _drop()
 			var quick := not _drag and button.get_rect().has_point(button.position+event.position)
-			if _drag: _begin_return()
+			if _drag: _begin_return(flick and _next != INF)
 			cancel()
 			if quick: _quick(id)
 	elif event is InputEventMouseMotion and _id==id:
@@ -221,18 +225,21 @@ func _over_pan() -> bool:
 # Keep the exact grip under the pointer at pickup. Turn on the approach
 # rather than swapping between two drawings on a one-pixel rim crossing.
 func _carry(dt:float) -> void:
+	_pose(dt,_art,_id)
+
+func _pose(dt:float, art:TextureRect, id:String) -> void:
 	var gap:float = _point.distance_to(lens.CENTER+lens._float_pan)-lens.RIM
 	# Fast drags can leave the shelf between consecutive frames. Lift by
 	# travel as well as time, and never shrink again on the way back.
 	var travel := clampf((_point.distance_to(_start)-DRAG_SLOP)/160.0,0.0,1.0)
 	_lift = maxf(travel,move_toward(_lift,1.0,dt/.105))
-	_tilt = move_toward(_tilt,1.0-smoothstep(-5,108,gap),dt/.115)
+	_tilt = move_toward(_tilt,1.0-smoothstep(-5,108,gap),dt/TIP_TIME)
 	var lift := smoothstep(0,1,_lift)
 	var lean := smoothstep(0,1,_tilt)
-	var texture_size := _art.texture.get_size()
-	var fit := minf(_art.size.x/texture_size.x,_art.size.y/texture_size.y)
-	var nozzle := Held.mouth(_id)
-	var length := Held.length_for(_id)
+	var texture_size := art.texture.get_size()
+	var fit := minf(art.size.x/texture_size.x,art.size.y/texture_size.y)
+	var nozzle := Held.mouth(id)
+	var length := Held.length_for(id)
 	# A wide jar held at the back of the pan needs room above its mouth.
 	# Ease the perspective over the last hand's breadth of the reach.
 	var rim_y:float = lens.CENTER.y+lens._float_pan.y-lens.RIM+3.0
@@ -244,7 +251,7 @@ func _carry(dt:float) -> void:
 	# Keep the illustrated lip registered to the pour, including the tube
 	# stored cap down. A rigid glass jar never flexes while dispensing.
 	var pinch := 1.0
-	if _id==_last_spice and _dosed and _thick and _id!="honey":
+	if id==_last_spice and _dosed and _thick and id!="honey":
 		pinch -= lean*.055*smoothstep(0,.19,_spray)
 	extent.x *= pinch
 	var room := maxf(nozzle.x,1.0-nozzle.x)*extent.x
@@ -261,23 +268,31 @@ func _carry(dt:float) -> void:
 	var inset := (axis*extent.x+Vector2(axis.y,axis.x)*extent.y)*.5+Vector2.ONE*4.0
 	centre = centre.clamp(inset,lens.size-inset)
 	_mouth = centre-reach
-	var button:Button = _art.get_parent()
+	var button:Button = art.get_parent()
 	var local:Transform2D = button.get_global_transform_with_canvas().affine_inverse()*lens.get_global_transform_with_canvas()
-	_art.position = local*centre-_art.pivot_offset
-	_art.rotation = angle+local.get_rotation()
-	_art.scale = Vector2(pinch,1)*scale_factor
+	art.position = local*centre-art.pivot_offset
+	art.rotation = angle+local.get_rotation()
+	art.scale = Vector2(pinch,1)*scale_factor
 
-func _begin_return() -> void:
+func _begin_return(flick:bool) -> void:
 	_returning = _art
 	_return_age = 0.0
-	_return_offset = _art.position
-	_return_angle = _art.rotation
-	_return_scale = _art.scale
+	# A fast release can arrive in the same frame as the first motion.
+	# The dose is already registered. Only the painted wrist finishes
+	# turning, leaving the pointer free to take the next utensil.
+	_pour_tail = (1.0-_tilt)*TIP_TIME+.045 if flick else 0.0
+	_start_retraction()
+
+func _start_retraction() -> void:
+	_return_offset = _returning.position
+	_return_angle = _returning.rotation
+	_return_scale = _returning.scale
 
 func _rest(art:TextureRect) -> Vector2:
 	return (art.get_parent().size-art.size)*.5
 
 func _finish_return() -> void:
+	_pour_tail = 0.0
 	if is_instance_valid(_returning):
 		_returning.position = _rest(_returning)
 		_returning.rotation = 0
@@ -287,8 +302,18 @@ func _finish_return() -> void:
 
 func _settle(dt:float) -> void:
 	if not is_instance_valid(_returning): return
+	if not _returning.is_visible_in_tree():
+		_finish_return()
+		return
+	if _pour_tail>0:
+		var step := minf(dt,_pour_tail)
+		_pose(step,_returning,_last_spice)
+		_pour_tail -= step
+		if _pour_tail>0: return
+		_start_retraction()
+		dt -= step
 	_return_age += dt
-	if _return_age>=RETURN_TIME or not _returning.is_visible_in_tree():
+	if _return_age>=RETURN_TIME:
 		_finish_return()
 		return
 	var u := smoothstep(0,RETURN_TIME,_return_age)
@@ -534,6 +559,9 @@ func _draw() -> void:
 			for i in 5:
 				var d := Vector2.from_angle(2.4*i)
 				draw_circle(_drip+d*(6+t*(16+i*2)),2.0+.64*(i%3),c,true,-1,true)
+	if _pour_tail>0 and _tilt>.92 and _spray>0:
+		_ingredient_stream(_last_spice,_mouth,_drip)
+		return
 	if not _drag or not is_instance_valid(_art): return
 	if not _over_pan(): return
 	if _dosed and _spray>0 and _last_spice==_id:
