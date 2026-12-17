@@ -39,9 +39,49 @@ func scan(node:Node,context:String)->void:
 		if wrong.search(v)!=null:check(false,context+" "+v.left(64))
 	for child in node.get_children():scan(child,context)
 
+func mouse(pos:Vector2,button:MouseButton=MOUSE_BUTTON_LEFT)->void:
+	for down in [true,false]:
+		var e:=InputEventMouseButton.new()
+		e.button_index=button
+		e.position=pos
+		e.global_position=pos
+		e.pressed=down
+		root.push_input(e,true)
+		await process_frame
+
+func navigation(id:String)->void:
+	await mouse(desk.canvas.get_node("ReadProgress").get_global_rect().get_center())
+	var middle:=int(desk.route.p)
+	check(absi(middle*2-desk.route.pages.size())<=2,id+" pointer progress")
+	var previous:Dictionary=desk.route.anchor.duplicate()
+	await mouse(desk.canvas.get_node("Larger").get_global_rect().get_center())
+	check(desk.route.anchor==previous and desk.route.layout==274,id+" anchor after pointer zoom")
+	await mouse(desk.canvas.get_node("Smaller").get_global_rect().get_center())
+	check(desk.route.p==middle and desk.route.layout==244,id+" restore size")
+	await mouse(Vector2(1150,470),MOUSE_BUTTON_WHEEL_DOWN)
+	check(desk.route.p==middle+1,id+" wheel next")
+	await create_timer(.32).timeout
+	var key:=InputEventKey.new()
+	key.keycode=KEY_PAGEUP
+	key.pressed=true
+	root.push_input(key,true)
+	key.pressed=false
+	root.push_input(key,true)
+	await create_timer(.32).timeout
+	check(desk.route.p==middle,id+" keyboard previous")
+	await mouse(desk.canvas.get_node("ReadContents").get_global_rect().get_center())
+	check(desk.route.screen=="sections",id+" pointer contents")
+	if desk.route.screen=="sections":press("BookStart")
+	check(desk.route.screen=="reader" and desk.route.p==0,id+" return by contents")
+
 var wrong:=RegEx.new()
 func run()->void:
 	root.content_scale_size=Vector2i(1600,900)
+	var legacy:={"edition":Desk.Library.PREFACE_SHA,"paragraph":234}
+	var profile:={"anchors":{"097":legacy},"bookmarks":{"r":{"anchor":legacy.duplicate(),"book":"097"}},"marks":{"m":{"anchor":legacy.duplicate(),"id":"097"}}}
+	Desk.Library.restore_preface(profile)
+	for place in [profile.anchors["097"],profile.bookmarks.r.anchor,profile.marks.m.anchor]:
+		check(place.edition==E.edition("097").sha256 and place.paragraph==234,"preserve preface location")
 	desk=Desk.new()
 	root.add_child(desk)
 	desk.size=Vector2(1600,900)
@@ -106,6 +146,22 @@ func run()->void:
 				scan(desk.canvas,"stock")
 			if screen in ["index","indie","guide"]:await capture(prefix+screen)
 			desk.request_close()
+		if en:
+			for id:String in ["056","097","098","099"]:
+				desk.inspect(id)
+				press("ReadTab")
+				var chapter:Array=E.edition(id).sections
+				if id=="097":
+					check(chapter.size()==12 and E.body.ends_with("Ashore at last!"),"Dickinson all three series")
+				if id!="056":
+					check(chapter.size()>10,id+" poem index")
+					check(desk.jump(E.anchor(id,int(chapter[1][1]))),id+" verse")
+					for key:int in E.layouts:
+						for entry:Array in chapter:
+							check(E.layouts[key].has(int(entry[1])),id+" poem starts on fresh page")
+				await capture(prefix+id+"-jacket")
+				desk.request_close()
+				desk.request_close()
 		if not en:
 			for id:String in facsimiles:
 				var binding:=desk.edition_key(id)
@@ -154,11 +210,31 @@ func run()->void:
 			check(desk.canvas.find_child("Ribbon0",true,false)==null,id+" other ribbon")
 			await capture(prefix+id+"-open")
 			scan(desk.canvas,id+" page")
+			check(desk.canvas.has_node("OpenVolume"),id+" binding")
+			for part:Dictionary in desk.route.pages[0].parts:
+				var leaf:RichTextLabel=desk.canvas.get_node("Paragraph"+str(part.index))
+				check(leaf.get_parsed_text()==part.text and leaf.get_content_height()<=leaf.size.y,id+" first leaf text")
+			if id=="096":
+				check(desk.route.pages.size()>=163,"poem boundaries")
+			var before:Dictionary=desk.route.anchor.duplicate()
+			press("Larger")
+			check(desk.route.layout==274 and desk.route.anchor==before,id+" larger type")
+			if id=="003":await capture(prefix+id+"-large")
+			press("Smaller")
+			check(desk.route.layout==244 and desk.route.anchor==before,id+" smaller type")
+			if id=="003":await navigation(id)
+			press("ReadContents")
+			check(desk.route.screen=="sections",id+" contents shortcut")
+			desk.request_close()
+			if id in ["096","029"]:
+				check(desk.jump(desk.route.pages[2].anchor),"middle")
+				await capture(prefix+id+"-middle")
+				check(desk.jump(before),"back to first")
 			desk.reader_tools()
 			scan(desk.canvas,id+" tools")
 			press("OpenSections")
 			scan(desk.canvas,id+" chapters")
-			if id in ["003","015","025"]:await capture(prefix+id+"-contents")
+			if id in ["003","015","025","096","029"]:await capture(prefix+id+"-contents")
 			press("BookEnd")
 			check(desk.route.p==desk.route.pages.size()-1,id+" last")
 			await capture(prefix+id+"-end")
