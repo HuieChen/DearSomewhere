@@ -130,6 +130,28 @@ func visit(day:int,place:String,minute:int) -> void:
 	turner_pointer(view,aim+Vector2(100,0),"up")
 	await swipe(view,[pos,Vector2(1210,410),Vector2(1320,528)])
 	verify(not game.session.dish.any(func(part):return part.id=="cumin") and not flow.pours.busy() and icon.visible,"put back when released outside pan")
+	if day==2 or day==5:
+		# Simulate two coalesced events. Even a one-frame flick must show
+		# the lip reaching the target, without pouring a second portion.
+		var sauce:Button = rack.get_node("Season_ketchup")
+		var jar_start:Vector2 = sauce.get_global_transform_with_canvas()*(sauce.size*.5)
+		var spot:Vector2 = skillet.CENTER+Vector2(-125,105)
+		var servings:int = game.session.dish.size()
+		turner_pointer(view,jar_start,"down")
+		held_motion(view,spot)
+		turner_pointer(view,spot,"up")
+		verify(not flow.pours.busy() and flow.pours._pour_tail>0,"flick releases the mouse immediately")
+		var tipped := false
+		for frame in 30:
+			await process_frame
+			if flow.pours._pour_tail<=0: break
+			if flow.pours._tilt>.96:
+				tipped = flow.pours._mouth.distance_to(spot)<45 and flow.pours._returning.rotation< -1.75
+				await snap("flick")
+				break
+		verify(tipped,"fast release finishes turning above the aimed spot")
+		await create_timer(.4).timeout
+		verify(not is_instance_valid(flow.pours._returning) and game.session.dish.size()==servings+1,"one flick adds exactly one portion and returns to shelf")
 	await click(skillet.get_node("SeasonFromPan"),view)
 	if day==4:
 		var probe = game.Session.new()

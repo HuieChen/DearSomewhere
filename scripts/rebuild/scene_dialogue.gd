@@ -26,6 +26,8 @@ const CLOSE_CENTER:=Vector2(2440,170)
 const ANNE_PORTRAIT:=Rect2(60,278,420,1040)
 const RESIDENT_PORTRAIT:=Rect2(1005,270,560,1040)
 var _speaker := ""
+var _ink_left:=0.0
+var _ink_width:=0.0
 const SPOKEN_TEXT := "……"
 var authored_text_enabled := false
 var _authored_text := ""
@@ -97,6 +99,68 @@ func _fit_counter_ink()->void:
 	var fit:=get_viewport().get_final_transform().get_scale().abs().x
 	var points:=Handwriting.dialogue_points(_speaker,fit)
 	_spoken.add_theme_font_size_override("normal_font_size",points)
+	_wrap_spoken_line()
+
+const SPEECH_STOPS:="。？！；，、：.!?,;:…"
+const LEAD_WORDS:=["a","an","the","to","as","at","of","for","in","my","your","our","their","and","but","if"]
+
+func _wrap_spoken_line()->void:
+	# Measure the final glyphs, including the resident's own spacing. Never
+	# change source text, page boundaries, authored breaks or reveal indices.
+	_spoken.position.x=_ink_left
+	_spoken.size.x=_ink_width
+	var text:=_spoken.get_parsed_text()
+	if text.contains("\n") or _spoken.get_line_count()!=2:return
+	var above:=_spoken.get_line_width(0)
+	var below:=_spoken.get_line_width(1)
+	if above<=0 or below<=0:return
+	var columns:=float(above+below)
+	var width:=_ink_width
+	var latin:=Handwriting.is_latin_line(text)
+	var old_cut:=_spoken.get_line_range(0).y
+	var old_line:=text.left(old_cut).strip_edges()
+	var stranded:=below<above*.48
+	if not stranded and old_line.right(1) in SPEECH_STOPS:return
+	var needs_word:=latin and old_line.get_slice(" ",old_line.get_slice_count(" ")-1).to_lower() in LEAD_WORDS
+	var best:=INF if stranded else (.12 if needs_word else 0.0)
+	var widths:Array[float]=[]
+	# For a complete line, move the break only for a phrase or a hanging article.
+	var font:=_spoken.get_theme_font("normal_font")
+	var points:=_spoken.get_theme_font_size("normal_font_size")
+	for i in range(text.length()/3,old_cut):
+		# If the pause would require a third line, a modifier ending with 的
+		# can still move the noun intact to the next line.
+		if text[i] not in SPEECH_STOPS and text[i]!="的":continue
+		var stop:=font.get_string_size(text.left(i+1),HORIZONTAL_ALIGNMENT_LEFT,-1,points).x
+		if stop>=columns*.45 and stop<width:widths.append(ceilf(stop)+2.0)
+	if stranded or needs_word:
+		for fraction:float in [.58,.54,.62,.51,.66]:
+			widths.append(ceilf(columns*fraction))
+	if widths.is_empty():return
+	# Shape the whole sentence in the resident's actual font. Measuring isolated
+	# words misses kerning, fallback glyphs and the spacing at a soft wrap.
+	for trial in widths:
+		if trial>=_ink_width:continue
+		_spoken.size.x=trial
+		if _spoken.get_line_count()!=2 or _spoken.get_content_height()>_spoken.size.y:continue
+		var first:=_spoken.get_line_width(0)
+		var last:=_spoken.get_line_width(1)
+		if last<first*.43 or last>first*1.17:continue
+		var cut:=_spoken.get_line_range(0).y
+		var line:=text.left(cut).strip_edges()
+		var next:=text.substr(cut).strip_edges()
+		if line.is_empty() or next.is_empty():continue
+		if line.right(1) in "「『（“‘《【(" or next[0] in "。！？；，、：.?!,;:」』）”’》】)":continue
+		var score:=absf(float(first)/columns-.56)
+		if line.right(1) in SPEECH_STOPS:score-=.13
+		elif line.ends_with("的"):score-=.07
+		if latin and line.get_slice(" ",line.get_slice_count(" ")-1).to_lower() in LEAD_WORDS:
+			score+=.13
+		if score<best:
+			best=score
+			width=trial
+	_spoken.size.x=width
+	_spoken.position.x+=minf(48.0,(_ink_width-width)*.25)
 
 func _replace_ink(speaker:String, line:String, instant:bool)->void:
 	_speaker=Cast.speaker_name(speaker,locale)
@@ -346,7 +410,10 @@ func _render() -> void:
 	_spoken.add_theme_font_size_override("normal_font_size",26)
 	_spoken.add_theme_constant_override("line_separation",6)
 	_spoken.clip_contents=true
+	_spoken.visible_characters_behavior=TextServer.VC_CHARS_AFTER_SHAPING
 	var ink_rect:=Rect2(_paper_point(Vector2(250,225)),Vector2(2070,345)/PAPER_SOURCE_SIZE*PAPER_RECT.size)
+	_ink_left=ink_rect.position.x
+	_ink_width=ink_rect.size.x
 	UI.place(_spoken,self,ink_rect)
 	Handwriting.apply(_spoken,_speaker_label,_speaker,_authored_text if authored_text_enabled else SPOKEN_TEXT,locale)
 	_fit_counter_ink()
@@ -548,8 +615,8 @@ func _sync_spoken_input(spoken:RichTextLabel,progress:=0.0) -> void:
 	bar.value=maxf(0.0,bar.max_value-bar.page)*progress if spoken.scroll_active else 0.0
 	# Short passages turn like a paper page. Longer passages keep native scrolling.
 	var reading_area:=get_node("ReadDialogue") as Button
-	reading_area.position=spoken.position
-	reading_area.size=spoken.size
+	reading_area.position=Vector2(_ink_left,spoken.position.y)
+	reading_area.size=Vector2(_ink_width,spoken.size.y)
 	reading_area.visible=not spoken.scroll_active
 	spoken.mouse_filter=Control.MOUSE_FILTER_STOP if spoken.scroll_active else Control.MOUSE_FILTER_IGNORE
 func _text_button(text:String,rect:Rect2) -> Button:
