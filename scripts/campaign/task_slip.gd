@@ -307,9 +307,19 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
         if not facts.is_empty():
             rows.append(str(facts.back()))
             mail_ids.append("")
-    var box_clue:String=preload("res://scripts/campaign/heirloom_words.gd").trail(journey,host.preferences.values.language=="en")
+    # The suitcase is optional. A direction for it can point the opposite
+    # way to today's delivery. Only unfold that clue on this open sheet.
+    var box_row:=-1
+    var words:=preload("res://scripts/campaign/heirloom_words.gd")
+    var box_clue:String=words.trail(journey,host.preferences.values.language=="en")
     if not box_clue.is_empty():
-        rows.append(box_clue)
+        if not root.get_meta("asked_suitcase",false):
+            box_row=rows.size()
+            rows.append(host._tr("遗物箱线索","Suitcase hint"))
+        elif host.view=="postal_loft" and not words.collected(journey):
+            rows.append(host._tr("外婆的手提箱在书桌右边。","Grandma’s suitcase is to the right of the desk."))
+        else:
+            rows.append(box_clue)
         mail_ids.append("")
     var marks: Array = journey.state.get("task_marks",{}).get(str(int(journey.state.day)),[])
     var last_mark_row := -1
@@ -353,12 +363,13 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
         caption.add_theme_constant_override("line_spacing",3)
         caption.clip_text=true
         caption.text=slot.text
-        if entry==ask_row:
+        if entry==ask_row or entry==box_row:
             caption.hide()
+            var is_route:=entry==ask_row
             var ask:=UI.tool_action(paper,slot.text,Rect2(caption.position+Vector2(0,5),Vector2(ROW_LABEL_WIDTH,ROW_TEXT_HEIGHT-10)),func():
-                root.set_meta("asked_route",true)
+                root.set_meta("asked_route" if is_route else "asked_suitcase",true)
                 _show_page(campaign,root,page_index))
-            ask.name="AskForDirection"
+            ask.name="AskForDirection" if is_route else "AskForSuitcase"
             continue
         if entry==last_mark_row:
             caption.add_theme_color_override("font_color",Color("396557"))

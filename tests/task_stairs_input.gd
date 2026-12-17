@@ -29,11 +29,23 @@ func enter_floor(tag:String,up:bool,cancel:bool=false)->void:
     var id:="TasksUpstairs" if up else "TasksDownstairs"
     if not await open_route(tag,id):return
     if cancel:
+        var more:=node("AskForSuitcase") as Button
+        if verify(more!=null and more.is_visible_in_tree(),"optional suitcase hint stays folded "+tag):
+            verify(not host.modal.has_meta("asked_suitcase"),"no automatic solution")
+            await click("AskForSuitcase")
+            var lines:=""
+            for label:Label in host.modal.find_children("*","Label",true,false):
+                if label.is_visible_in_tree():lines+=label.text
+            verify(host._tr("手提箱","suitcase") in lines,"suitcase clue available")
+            if not up:verify(host._tr("上楼","Upstairs") not in lines,"never direct the player upstairs when already in the loft")
+            verify(not host.modal.has_meta("asked_route") and node(id)!=null,"asking about the case never answers the current route")
+            await shot(tag+"-hint")
         var view:String=host.view
         await key(KEY_ESCAPE)
         await wait_ready()
         verify(view==host.view and j.token()==token and not is_instance_valid(host.modal),"cancel stays on original floor")
         if not await open_route(tag+"-again",id):return
+        verify(node("AskForSuitcase")!=null,"closing the slip folds its optional clue")
     await click(id)
     await wait_ready()
     verify(host.view==("postal_loft" if up else "post_office_room"),tag+" correct room")
@@ -102,6 +114,15 @@ func run()->void:
     host._post_office_room(1)
     await wait_ready()
     if await open_route("day-five-lookout","TasksToMap"):await key(KEY_ESCAPE)
+    setup_step("mayor",1)
+    host._post_office_room(0)
+    await wait_ready()
+    if await open_route("two-questions","TasksToMap"):
+        if verify(node("AskForDirection")!=null and node("AskForSuitcase")!=null,"route and keepsake are separate"):
+            await click("AskForDirection")
+            verify(host.modal.has_meta("asked_route") and not host.modal.has_meta("asked_suitcase"),"directions do not give a suitcase solution")
+            await shot("route-only")
+        await key(KEY_ESCAPE)
     setup_step("future_self",0)
     j.state.evidence.erase("attic_key")
     host._post_office_room(1)
@@ -109,6 +130,7 @@ func run()->void:
     verify(node("AtticEntry")==null,"no painted stair action without key")
     await click("OpenTasks")
     verify(node("TasksUpstairs")==null,"no shortcut without key")
+    verify(node("AskForSuitcase")==null,"no suitcase clue before the key")
     await key(KEY_ESCAPE)
     host.sound.shutdown()
     await settle(.38)
