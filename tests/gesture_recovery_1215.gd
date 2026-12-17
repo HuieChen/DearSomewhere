@@ -13,6 +13,7 @@ class Studio extends "res://modules/letter_office/studio/editor.gd":
 	func _process(_dt:float)->void:pass
 	func _draw()->void:pass
 	func changed()->void:pass
+	func refresh_paper_stack()->void:pass
 class Scrap extends Node2D:
 	var lifted:=true
 	func release_lift()->void:lifted=false
@@ -68,6 +69,18 @@ func run()->void:
 	plate._recorded=false
 	plate._gui_input(mouse(Vector2(955,390),false,true))
 	check(not plate._recorded and not plate._dragging and plate._plate_offset==30,"plate abort")
+	var move:=InputEventMouseMotion.new()
+	move.position=Vector2(790,390)
+	move.button_mask=MOUSE_BUTTON_MASK_LEFT
+	plate._gui_input(mouse(Vector2(600,390),true))
+	plate._gui_input(move)
+	check(plate._dragging and plate._plate_offset==220,"held plate follows")
+	move.button_mask=0
+	plate._gui_input(move)
+	check(not plate._dragging and plate._plate_offset==30,"plate missed release")
+	plate._gui_input(mouse(Vector2(600,390),true))
+	plate._gui_input(mouse(Vector2(890,390),false))
+	check(plate._recorded and plate._plate_offset==320,"plate retry")
 	var desk:=Studio.new()
 	scene.add_child(desk)
 	var paper:=Scrap.new()
@@ -85,6 +98,18 @@ func run()->void:
 		paper.position=Vector2(990,460)
 		desk._input(mouse(Vector2(1000,550),false,true))
 		check(paper.position==Vector2(740,390) and not desk.dragging,"recover original pickup position")
+	desk.dragging=true
+	paper.position=Vector2(950,490)
+	desk._input(move)
+	check(not desk.dragging and paper.position==Vector2(740,390),"desk missed release")
+	desk.dragging=false
+	move.button_mask=MOUSE_BUTTON_MASK_LEFT
+	desk.dragging=true
+	desk._input(move)
+	check(desk.dragging,"held scrap survives motion")
+	move.button_mask=0
+	desk._input(move)
+	check(not desk.dragging,"second interrupted pickup")
 	var grip:=Grip.new()
 	grip.game=desk
 	desk.add_child(grip)
@@ -92,6 +117,17 @@ func run()->void:
 	paper.rotation=.75
 	grip.notification(Node.NOTIFICATION_WM_WINDOW_FOCUS_OUT)
 	check(grip.active=="" and paper.rotation==0,"handle focus")
+	grip.active="rotate"
+	paper.rotation=.65
+	grip._input(move)
+	check(grip.active=="" and paper.rotation==0,"rotation missed release")
+	grip.active="rotate"
+	move.button_mask=MOUSE_BUTTON_MASK_LEFT
+	grip._input(move)
+	check(grip.active=="rotate" and absf(paper.rotation)>.01,"rotation retry")
+	move.button_mask=0
+	grip._input(move)
+	check(grip.active=="" and paper.rotation==0,"second rotation recovery")
 	desk.free()
 	var b:=Button.new()
 	scene.add_child(b)

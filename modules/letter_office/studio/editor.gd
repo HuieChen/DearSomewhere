@@ -275,6 +275,11 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	if stage!="WORKBENCH" or conversation_open:return
+	# A release outside the window can be lost without a focus change.
+	if event is InputEventMouseMotion and not (event.button_mask & MOUSE_BUTTON_MASK_LEFT):
+		if dragging or glue_drawing or tape_drawing or doodle_drawing or cutting_source>=0 or (paint and paint.active):
+			_cancel_contact()
+		return
 	if event is InputEventMouse:event=make_input_local(event)
 	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and not event.pressed:
 		if paint and paint.active:paint.move(event.position);paint.end()

@@ -285,6 +285,8 @@ func _gui_input(event: InputEvent) -> void:
 			cue.emit("paper");queue_redraw();accept_event();return
 	if event is InputEventMouseMotion:
 		var point: Vector2 = (event.position - _origin) / _factor
+		if _dragging and not (event.button_mask & MOUSE_BUTTON_MASK_LEFT):
+			_cancel_plate()
 		if _dragging:
 			_plate_offset = clampf(_plate_start + point.x - _drag_origin.x, 0, 490)
 		else:
