@@ -923,7 +923,7 @@ func _show_pause() -> void :
 		_button(modal_body, "准备好了，开始营业", _start_shift)
 	if not is_instance_valid(service): _button(modal_body, "操作说明", _show_help)
 	var sound := _button(modal_body, "声音：关" if world.audio.muted else "声音：开", func(): world.audio.muted = not world.audio.muted; _show_pause())
-	sound.tooltip_text = "厨房里的声音"
+	sound.accessibility_description = _word("厨房里的声音")
 	_button(modal_body, "提前收班" if session.phase == "service" else "收起围裙", _settle if session.phase == "service" else _request_exit).name = "EndShift"
 
 func _show_notes() -> void:
@@ -2383,7 +2383,7 @@ func _show_settlement_save_problem(message: String) -> void:
 	_settle()
 
 func _settle(show_result: bool = true) -> void :
-	if is_instance_valid(service): service.phase = "settled"
+	if is_instance_valid(service): service.finish_shift()
 	var result: Dictionary = session.end_shift().duplicate(true)
 	result["session_id"] = session_id
 	result["player_id"] = str(context.get("player_id", "local_demo"))
@@ -2396,23 +2396,29 @@ func _settle(show_result: bool = true) -> void :
 	_paper_modal()
 	modal_panel.position.y = 188
 	var income:=_reading_section(modal_body,"Today's guests" if context.get("locale", "zh") == "en" else "今天来吃饭的人")
-	_reading_line(income,"成功招待 %d 位客人。"%result.get("served",0),19)
-	if int(result.get("missed",0))>0:
-		_reading_line(income,"离开 %d 位客人。"%result.get("missed",0),19)
+	var served:int = result.get("served",0)
+	var missed:int = result.get("missed",0)
+	var en:bool = context.get("locale","zh")=="en"
+	var tally := ("Served 1 guest." if served==1 else "Served %d guests."%served) if en else "成功招待 %d 位客人。"%served
+	_reading_line(income,tally,23)
+	if missed>0:
+		var left := ("1 guest left." if missed==1 else "%d guests left."%missed) if en else "离开 %d 位客人。"%missed
+		_reading_line(income,left,23)
 	if not _settlement_save_problem.is_empty():
 		var notice := _text(_settlement_save_problem, 20, Color("82482f"))
 		notice.name = "SettlementSaveNotice"
-	if has_meta(TruckRecipeBook.PENDING) and not TruckRecipeBook.retry(self):
-		var en:bool = context.get("locale","zh")=="en"
-		var problem := _text("Recipe not saved. Open the notebook to retry." if en else "菜谱还没存好，翻开厨房手记可以重试。",22,Color("82482f"))
+	var unsaved := has_meta(TruckRecipeBook.PENDING) and not TruckRecipeBook.retry(self)
+	if unsaved:
+		var problem := _text("Cookbook not saved. Retry or check the cookbook." if en else "菜谱还没存好，可以重试或翻开手记查看。",22,Color("82482f"))
 		problem.name = "RecipeSaveNotice"
 		var abandon := _button(modal_body,"Leave without saving this recipe" if en else "放弃未存的菜谱并离开",_request_exit.bind(true))
 		abandon.name = "LeaveWithoutRecipe"
 		abandon.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var actions := _row(modal_body)
 	actions.alignment=BoxContainer.ALIGNMENT_CENTER
-	var leave := _button(actions,"收起围裙",_request_exit,292)
-	leave.tooltip_text = "Leave the kitchen." if context.get("locale", "zh") == "en" else "收起围裙，离开厨房。"
+	var retry_label := "Retry and leave" if en else "重试并离开"
+	var leave := _button(actions,retry_label if unsaved else "收起围裙",_request_exit,292)
+	leave.accessibility_description = "Leave the kitchen." if en else "收起围裙，离开厨房。"
 	var journal:=_button(actions,"翻开厨房手记",_show_cookbook,292)
 	for button:Button in [leave,journal]:
 		button.alignment=HORIZONTAL_ALIGNMENT_CENTER
@@ -2831,7 +2837,7 @@ func _rest_empty_bottle(canvas:Control, choices:OptionButton, index:int, availab
 	canvas.stop_gesture()
 	canvas.mode = "move"
 	choices.select(-1)
-	choices.text = _word("盘面调味")
+	choices.text = "Choose a bottle" if context.get("locale","zh")=="en" else "选调料"
 	if not available:
 		canvas.status.emit("Out of seasoning." if context.get("locale","zh")=="en" else "调料用完了。")
 	else:

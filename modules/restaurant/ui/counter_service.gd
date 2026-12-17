@@ -19,6 +19,7 @@ var recipes: Button
 var basket
 var plate: Button
 var heat_note := Label.new()
+var _transfer_busy := false
 var order_tab:Button
 var ticket := Label.new()
 var rack := GridContainer.new()
@@ -99,12 +100,12 @@ func _install_ticket() -> void:
 	# outside its minimum size, so opening it never shifts a button or the dial.
 	var paper:Control = game.layer.get_node("ShiftNote")
 	paper.position = Vector2(267,12)
-	paper.add_theme_stylebox_override("panel",UI.Fittings.stock("ticket",Color("fff1ce"),Vector2(14,3)))
+	paper.add_theme_stylebox_override("panel",UI.Fittings.stock("ticket",Color("fff1ce"),Vector2(25,4)))
 	var row:HBoxContainer = game.clock_label.get_parent()
 	row.add_theme_constant_override("separation",14)
 	game.clock_label.add_theme_font_size_override("font_size",25)
 	game.clock_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	order_tab = game._dock_button(row,"Order" if english else "看点单",_toggle_order,130,25)
+	order_tab = game._dock_button(row,"Order" if english else "看客单",_toggle_order,130,25)
 	order_tab.name = "CheckOrder"
 	order_tab.toggle_mode = true
 	order_tab.custom_minimum_size.y = 48
@@ -341,6 +342,23 @@ func _unpack(ids:Array) -> void:
 	basket.hide()
 	board()
 
+# During transfer, a second click must not be advertised as another batch.
+# Refresh on camera changes and after landing, without polling the food list.
+func _sync_transfer() -> void:
+	_transfer_busy = not game.prep.pending.is_empty() or game.prep._settling>0
+	var has_food:bool = not _transfer_busy and not game.prep.batches().is_empty()
+	var from_board:Button = game.board_closeup.get_node("AddPrep")
+	var from_pan:Button = game.pan_closeup.get_node("AddPrep")
+	from_board.disabled = not has_food
+	from_pan.disabled = _transfer_busy
+	if has_food:
+		from_pan.text = "Add to pan" if english else "备菜下锅"
+	elif _transfer_busy:
+		from_pan.text = "Adding…" if english else "下锅中…"
+	else:
+		from_pan.text = "Basket" if english else "去菜篮"
+	from_pan.accessibility_name = from_pan.text
+
 func board() -> void:
 	if game.modal.visible or phase not in ["board","basket","pan"]: return
 	if not game.prep.pending.is_empty() or game.prep._settling>0: return
@@ -350,12 +368,14 @@ func board() -> void:
 	game.pan_closeup.leave(true)
 	phase = "board"
 	game.board_closeup.enter()
+	_sync_transfer()
 
 func pan(resuming := false) -> void:
 	if game.modal.visible or phase not in ["board","pan","plate"]: return
 	game.board_closeup.leave()
 	phase = "pan"
 	game.pan_closeup.enter(resuming)
+	_sync_transfer()
 	pours.refresh()
 	plate.disabled = not _can_plate()
 
@@ -427,6 +447,17 @@ func dish() -> void:
 			_pan_poses[b.get_instance_id()] = b.pan_rest_pose() if b.has_method("pan_rest_pose") else b.transform
 			all_food.append(b)
 	if not all_food.is_empty(): game._plate_bodies(all_food)
+
+func finish_shift() -> void:
+	phase = "settled"
+	front.hide()
+	_close_rack()
+	if is_instance_valid(basket):
+		basket.cancel_drag()
+		basket.hide()
+	game.world.hide()
+	game.truck_room.window_guest.hide()
+	_fold_order()
 
 func expired(guest: Dictionary) -> void:
 	game.session.clear_dish()
@@ -610,6 +641,8 @@ func _process(delta:float) -> void:
 	if phase!="pan": return
 	var w = game.world
 	w.pan.advance_water(delta)
+	if _transfer_busy != (not game.prep.pending.is_empty() or game.prep._settling>0):
+		_sync_transfer()
 	pours.advance(delta)
 	if pour_time>0:
 		pour_time -= delta

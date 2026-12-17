@@ -939,7 +939,28 @@ func visit(day:int,place:String,minute:int)->void:
 	if not await wait_stage(flow,"pan"):return
 	await create_timer(1.25).timeout
 	await snap("pan")
-	if day==1: await check_order_tab(view,flow)
+	if day==1:
+		await check_order_tab(view,flow)
+		var dial:Vector2=pan.knob.get_global_transform_with_canvas()*pan.knob.CENTER
+		turner_pointer(view,dial,"hover")
+		await create_timer(.52).timeout
+		var keys:Label=pan.get_node("HeatKeys")
+		verify(keys.is_visible_in_tree() and pan.knob.tooltip_text.is_empty() and keys.get_rect().position.y>pan.heat_name.get_rect().end.y and keys.get_rect().end.y<900,"key hint below the heat, away from the dial")
+		await snap("dial-help")
+		turner_pointer(view,Vector2(1480,50),"hover")
+		await process_frame
+		verify(not keys.visible,"clear heat hint on leave")
+		var more:Button=pan.get_node("AddPrep")
+		verify(not more.disabled and more.text==("Basket" if flow.english else "去菜篮"),"empty board offers the actual basket destination")
+		await click(more,view)
+		if not await wait_stage(flow,"basket"):return
+		verify(flow.basket.saved and not flow.basket.next.disabled,"can return without buying more")
+		await click(flow.basket.next,view)
+		if not await wait_stage(flow,"board"):return
+		verify(board.get_node("AddPrep").disabled,"empty board cannot send a phantom portion")
+		await click(board.get_node("SwapView"),view)
+		if not await wait_stage(flow,"pan"):return
+		await create_timer(.3).timeout
 	if OS.get_environment("SHOP_QA_TOWEL")=="1":
 		await towel_grip(view,day,batch[0])
 	for part in batch:
@@ -1402,15 +1423,22 @@ func visit(day:int,place:String,minute:int)->void:
 	if day==2:
 		var discard:Button=game.modal_body.get_node_or_null("LeaveWithoutRecipe")
 		verify(is_instance_valid(discard) and game.has_meta(game.TruckRecipeBook.PENDING),"failed recipe save offers a deliberate way out")
+		verify(not flow.front.is_visible_in_tree() and not w.is_visible_in_tree(),"no active cooking prompt behind a closed shift")
 		await snap("recipe-retry")
 		key(KEY_ESCAPE)
 		await process_frame
 		if not verify(is_instance_valid(game) and game._modal_kind=="result" and game.has_meta(game.TruckRecipeBook.PENDING),"Escape cannot discard an unsaved recipe"):return
 		game.repository._write_allowed=true
 		var repo=game.repository
-		await click(view.get_node("CloseCooking"))
+		var shift_path:String=view.storage_folder+"/shifts.json"
+		var saved_id:String=view.result.get("session_id","")
+		var try_again:Button=game.modal_body.get_child(-1).get_child(0)
+		await click(try_again,view)
 		await settle()
 		verify(repo.load_recipes().size()==recipes_before+1 and host.view=="world","saving again records the recipe once and returns to street")
+		var retries:Variant=JSON.parse_string(FileAccess.get_file_as_string(shift_path)) if FileAccess.file_exists(shift_path) else {}
+		verify(retries is Dictionary and retries.get(saved_id,{}).get("served",-1)==1,"retry also writes the original tally")
+		verify(host.walker.manual_enabled and not is_instance_valid(host.modal) and host._street_road==street and host.stage.visible and Engine.physics_ticks_per_second==before,"retry restores walking and physics")
 		return
 	var ledger:String = view.storage_folder+"/shifts.json"
 	var shift_id:String = view.result.get("session_id","")
