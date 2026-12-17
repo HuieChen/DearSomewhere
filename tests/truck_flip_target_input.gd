@@ -72,6 +72,7 @@ func hot_scoop(view:Control,lower:Dictionary,upper:Dictionary) -> void:
 	check_cue(flow,second,first,true)
 	verify(not game.session.plate().burnt,"still time to turn the other piece")
 	await snap("urgent")
+	check_support(pan,first)
 	await click_at(second.bounds.get_center(),view)
 	await create_timer(.82).timeout
 	verify(two.contact_face!=neighbour and one.contact_face!=initial,"both rescued")
@@ -88,3 +89,28 @@ func hot_scoop(view:Control,lower:Dictionary,upper:Dictionary) -> void:
 	await heat(view,0)
 	verify(flow.get("_turn_target")==0 and not game.session.heating,"shutoff clears target")
 	verify(pan._keep_grip,"dial preserves grip")
+
+# Inspect the same projection used by the two draw layers. A centred
+# pointer must leave part of the blade visible, with its lip under the cut.
+func check_support(pan,part:Dictionary) -> void:
+	var hand=pan._draw_hand
+	if not verify(hand!=null,"tool drawn on the pan"):return
+	var blade:=PackedVector2Array()
+	for p in pan.BLADE_CORNERS:
+		blade.append(hand.face(p))
+	var visible:=Geometry2D.clip_polygons(blade,part.surface)
+	var under:=Geometry2D.intersect_polygons(blade,part.surface)
+	var outside:=_area(visible)
+	var inside:=_area(under)
+	print("LIP visible ",outside," under ",inside," seam ",pan._draw_seam)
+	verify(outside>inside*.6 and inside>12,"edge carries the bite without hiding the blade")
+	verify(not Geometry2D.is_point_in_polygon(hand.face(Vector2(pan.Hand.NECK,0.0)),part.surface),"visible shoulder outside the food")
+
+func _area(polys:Array) -> float:
+	var total := 0.0
+	for poly:PackedVector2Array in polys:
+		var signed_area := 0.0
+		for i in poly.size():
+			signed_area += poly[i].cross(poly[i-1])
+		total += absf(signed_area)*.5
+	return total

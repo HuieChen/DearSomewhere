@@ -388,9 +388,9 @@ func _turn_note(urgent: bool) -> String:
 
 func refresh_heat_note() -> void:
 	if phase!="pan": return
-	var ready := not game.prep.batches().is_empty()
+	var has_batch: bool = not game.prep.batches().is_empty()
 	_transfer.visible = game.prep.pending.is_empty() and game.prep._settling<=0 and not is_instance_valid(game.prep.rim_egg)
-	var action := ("Add to pan" if english else "备菜下锅") if ready else ("Get food" if english else "再取食材")
+	var action := ("Add to pan" if english else "备菜下锅") if has_batch else ("Get food" if english else "再取食材")
 	if _transfer.text!=action:
 		_transfer.text=action
 		_transfer.accessibility_name=action
