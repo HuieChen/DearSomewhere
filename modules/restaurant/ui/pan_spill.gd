@@ -15,8 +15,8 @@ var _landed := 0.0
 var _spread := 0.0
 var _tint := Color.WHITE
 
-func reset(pot) -> void:
-	_spread = 0.0
+func reset(pot,standing := 0.0) -> void:
+	_spread = standing
 	_epoch = pot.runoff.ledger_epoch
 	_previous = pot.overflow_water_ml
 	_head = 0.0

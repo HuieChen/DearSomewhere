@@ -58,6 +58,7 @@ var _float_tool := Vector2.ZERO
 var _oil_spots:Array[Vector2] = []
 var _steam := 0.0
 var _brim := 0.0
+var _fill := 0.0
 var _spill := preload("res://modules/restaurant/ui/pan_spill.gd").new()
 # Contact history belongs to a bite, not a mouse packet. A turn can begin
 # on the side of a slice and continue around the corner in the same stroke.
@@ -210,7 +211,13 @@ func enter(resuming := false) -> void:
 	game.world.set_meta("closeup_live",true)
 	# The pause sheet temporarily hides this same pan. A genuine trip to
 	# the board is different: its earlier runoff must not play a second time.
-	if not resuming: _spill.reset(w.pan)
+	if not resuming:
+		# Returning to the stove keeps any standing water, but never
+		# replays the pour that originally crossed the rim.
+		var standing := 0.0
+		if is_instance_valid(game.service):
+			standing = game.service.pours.flood_ml/game.service.pours.FLOOD_ML
+		_spill.reset(w.pan,standing)
 	show()
 	set_process(true)
 	_process(0.0)
@@ -414,7 +421,8 @@ func _process(dt: float) -> void:
 	if w.truck_burner.wet_seconds>0.0 or _flood>0: heat_name.text = "Wet burner" if english else "炉头还没干"
 	_wet = clampf(w.pan.water_ml/300.0,0,1)
 	# Wetting the flat base and reaching the rim are different events.
-	_brim = smoothstep(.58,1.0,w.pan_fill_ratio()) if _wet>0.0 else 0.0
+	_fill = w.pan_fill_ratio() if _wet>0.0 else 0.0
+	_brim = smoothstep(.58,1.0,_fill)
 	if dt>0 and not game.modal.visible:
 		_spill.advance(w.pan,dt,_flood>=.999 and game.service.pours.tap>0)
 		_spill.spread_to(_flood,dt)
@@ -1420,7 +1428,7 @@ func _draw() -> void:
 
 func _pool_radius() -> float:
 	# A teaspoon of moisture collects at the bottom before covering the pan.
-	return lerpf(257,346+19*_brim,sqrt(_wet))*sqrt(clampf(_wet/.24,0.0,1.0))
+	return lerpf(193,365,sqrt(_fill))*sqrt(clampf(_wet/.24,0.0,1.0))
 
 func _paint_surface() -> void:
 	# A shallow wash over the submerged part joins the food to the liquid.
