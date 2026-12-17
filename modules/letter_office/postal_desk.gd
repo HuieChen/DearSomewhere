@@ -172,7 +172,6 @@ func load_page()->void:
 	composer.changed.connect(_edited_sheet)
 	composer.fragment_released.connect(_drop_on_drawer)
 	composer.picked.connect(func():audio.play("PAPER_PICK"))
-	if is_instance_valid(tape_work):remove_child(tape_work);tape_work.queue_free()
 	tape_work=preload("res://modules/letter_office/tape_work.gd").new()
 	add_child(tape_work)
 	surface_tools()
@@ -688,9 +687,12 @@ func begin_packaging()->void:
 	packing.checkpoint.connect(func():draft().folding=packing.snapshot();defer_save())
 	queue_redraw()
 
+func discard_packing()->void:
+	remove_child(packing);packing.queue_free();packing=null
+
 func cancel_packaging()->void:
 	if not is_instance_valid(packing):return
-	remove_child(packing);packing.queue_free();packing=null
+	discard_packing()
 	composer.show();tape_work.show();surface_tools();queue_redraw()
 
 func on_sent(mark:String)->void:
@@ -715,8 +717,7 @@ func on_sent(mark:String)->void:
 		state.sent.pop_back();state.active_letter=key;state.draft=old_draft;cancel_packaging()
 		status.text=t("封好的信仍在桌上，请再试一次。","Your letter is still on the desk. Please try again.");return
 	keepsake_action.emit("Make","sealed_letter")
-	cancel_packaging()
-	remove_child(composer);composer.queue_free()
+	discard_packing()
 	load_page()
 	queue_redraw()
 	status.text=t("信封已经收好了。","Your sealed letter is filed.")
@@ -771,21 +772,20 @@ func _exit_tree()->void:
 func active_letter()->String:
 	return str(state.get("active_letter","own"))
 
-func switch_letter(key:String,shared:Dictionary={})->void:
+func switch_letter(key:String)->void:
 	if not save_game():return
 	close_modal()
-	if key!=active_letter():
-		if not state.has("shelved"):state.shelved={}
-		state.shelved[active_letter()]=draft()
-		state.draft=state.shelved.get(key,{})
-		state.shelved.erase(key)
-		state.active_letter=key
-		remove_child(composer);composer.queue_free()
-		load_page()
-	if not shared.is_empty() and not draft().has("shared_word"):
-		draft().shared_word=shared.word
-		composer.add_fragment(shared,Composer.PAGE.position+Vector2(42,85))
-	if save_game() and not shared.is_empty():keepsake_action.emit("Exchange","sea_scrap")
+	select_draft(key)
+	save_game()
+
+func select_draft(key:String)->void:
+	if key==active_letter():return
+	if not state.has("shelved"):state.shelved={}
+	state.shelved[active_letter()]=draft()
+	state.draft=state.shelved.get(key,{})
+	state.shelved.erase(key)
+	state.active_letter=key
+	load_page()
 	queue_redraw()
 
 func filed(who:String)->Dictionary:
@@ -866,7 +866,7 @@ func open_requests(review:=false,boundary:=false)->void:
 	modal.draw.connect(func():modal.draw_rect(Desk.SURFACE,Color("271a1356")))
 	var choices:=Source.CASES.keys()
 	choices.append("own")
-	choices.append("sea")
+	request_index=posmod(request_index,choices.size())
 	var pile:=Control.new()
 	pile.name="OfficeEnvelopes"
 	pile.mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -876,7 +876,7 @@ func open_requests(review:=false,boundary:=false)->void:
 	for i in choices.size():
 		if i==request_index:continue
 		var correspondent:=str(choices[i])
-		var sender:=Text.show(correspondent) if Source.CASES.has(correspondent) else (t("自己的信","My letter") if correspondent=="own" else t("海上来信","Sea mail"))
+		var sender:=Text.show(correspondent) if Source.CASES.has(correspondent) else t("自己的信","My letter")
 		var slot:=Rect2(182+(depth%2)*15,146+depth*108,315,178)
 		var envelope:=button(pile,"",slot,turn_request.bind(i-request_index),true)
 		envelope.name="OfficeEnvelope_"+correspondent
@@ -939,11 +939,6 @@ func open_requests(review:=false,boundary:=false)->void:
 	elif who=="own":
 		subject=t("自己的信","My letter")
 		caption=t("铺开信纸","Lay out the paper");action=switch_letter.bind("own")
-	else:
-		var entry:Dictionary=Letters.sea_letters[sea_index()]
-		subject=t("海上来信","A letter from the sea")
-		lay_out_sea_letter(leaf,entry)
-		caption=t("另一封","Another letter");action=turn_sea
 	var title_size:=30
 	while title_size>20 and FONT.get_string_size(subject,HORIZONTAL_ALIGNMENT_LEFT,-1,title_size).x>430:title_size-=1
 	label(leaf,subject,Rect2(48,35,430,48),title_size,Color("514135"))
@@ -962,30 +957,6 @@ func open_requests(review:=false,boundary:=false)->void:
 	button(leaf,"▶",Rect2(104,463,54,48),turn_request.bind(1),true).accessibility_name=t("下一封","Next letter")
 	audio.play("PAGE_TURN",.6)
 
-func lay_out_sea_letter(leaf:Control,entry:Dictionary)->void:
-	var key:=str(entry.letter_id)
-	var pending:Dictionary=draft() if active_letter()==key else state.get("shelved",{}).get(key,{})
-	for i in entry.fragment_list.size():
-		var source:Dictionary=entry.fragment_list[i]
-		var words:=str(source.word).split(" ")
-		var data:Dictionary=source.duplicate()
-		data.merge({"id":key+"_"+str(i),"fragment":true,"print_variant":int(source.style)%7})
-		var piece=Composer.Piece.new()
-		var pos:=Vector2(source.position[0],source.position[1])
-		piece.setup(data,Vector2(56,108)+pos*Vector2(1.36,1.06),Vector2(145,46))
-		piece.movable=false;piece.mouse_filter=Control.MOUSE_FILTER_IGNORE
-		piece.rotation_degrees=float(source.rotation)
-		leaf.add_child(piece)
-		if not filed(key).is_empty():continue
-		for j in entry.shareable_fragments.size():
-			var word:String=entry.shareable_fragments[j]
-			if word!=pending.get("shared_word",word) or (word!=source.word and not words.has(word)):continue
-			var scrap={"id":"shared_"+key,"word":word,"fragment":true,"style":source.style,"tags":{}}
-			var pick:=button(piece,"",Rect2(Vector2.ZERO,piece.size),switch_letter.bind(key,scrap),true)
-			pick.name="SeaScrap"+str(j)
-			pick.accessibility_name=t("留下这片纸并回信","Keep this scrap and reply")+" · "+Text.show(word)
-			break
-
 func keep_reward(word:String)->void:
 	var who:String=Source.CASES.keys()[request_index] if request_index in range(Source.CASES.size()) else ""
 	if who.is_empty() or Source.CASES[who].reward!=word or not _arrived(filed(who)):return
@@ -999,8 +970,9 @@ func keep_reward(word:String)->void:
 			if hint:hint.text=t("没存好，再试一次","Try again")
 		return
 	keepsake_action.emit("Exchange","reply_scrap")
-	stocks.append(_reply_sheet(word))
-	ui.get_node("ResidentLetters").text=t("看回信","Read reply") if _pending_reply()>=0 else t("看代写来信","Requests")
+	if is_instance_valid(composer):
+		stocks.append(_reply_sheet(word))
+		ui.get_node("ResidentLetters").text=t("看回信","Read reply") if _pending_reply()>=0 else t("看代写来信","Requests")
 	_find_reply(word)
 
 func _find_reply(word:String)->void:
@@ -1013,15 +985,7 @@ func _find_reply(word:String)->void:
 		return
 
 func turn_request(delta:int)->void:
-	request_index=posmod(request_index+delta,Source.CASES.size()+2)
-	open_requests()
-
-func sea_index()->int:
-	return posmod(int(state.get("sea_index",0)),Letters.sea_letters.size())
-
-func turn_sea()->void:
-	state.sea_index=(sea_index()+1)%Letters.sea_letters.size()
-	defer_save()
+	request_index=posmod(request_index+delta,Source.CASES.size()+1)
 	open_requests()
 
 func shutdown_audio_for_quit() -> void:

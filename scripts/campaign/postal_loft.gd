@@ -98,10 +98,7 @@ func configure(value: Node) -> void:
         preload("res://scripts/campaign/heirloom_box.gd").show_box(controller.host))
 
     var down := UI.paper_action(self, controller.host._tr("▼ 一楼", "▼ Downstairs"),
-            Rect2(1350, 811, 200, 52), func():
-                controller.host._change_scene(func():
-                    controller.host._post_office_room(1)
-                    controller.persist()))
+            Rect2(1350, 811, 200, 52), controller.go_downstairs)
     down.name = "LoftDownstairs"
 
     # Leave the painted striped envelope, anonymous bundle and photographs accessible.

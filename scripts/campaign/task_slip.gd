@@ -307,9 +307,19 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
         if not facts.is_empty():
             rows.append(str(facts.back()))
             mail_ids.append("")
-    var box_clue:String=preload("res://scripts/campaign/heirloom_words.gd").trail(journey,host.preferences.values.language=="en")
+    # The suitcase is optional. A direction for it can point the opposite
+    # way to today's delivery. Only unfold that clue on this open sheet.
+    var box_row:=-1
+    var words:=preload("res://scripts/campaign/heirloom_words.gd")
+    var box_clue:String=words.trail(journey,host.preferences.values.language=="en")
     if not box_clue.is_empty():
-        rows.append(box_clue)
+        if not root.get_meta("asked_suitcase",false):
+            box_row=rows.size()
+            rows.append(host._tr("遗物箱线索","Suitcase hint"))
+        elif host.view=="postal_loft" and not words.collected(journey):
+            rows.append(host._tr("外婆的手提箱在书桌右边。","Grandma’s suitcase is to the right of the desk."))
+        else:
+            rows.append(box_clue)
         mail_ids.append("")
     var marks: Array = journey.state.get("task_marks",{}).get(str(int(journey.state.day)),[])
     var last_mark_row := -1
@@ -353,12 +363,13 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
         caption.add_theme_constant_override("line_spacing",3)
         caption.clip_text=true
         caption.text=slot.text
-        if entry==ask_row:
+        if entry==ask_row or entry==box_row:
             caption.hide()
+            var is_route:=entry==ask_row
             var ask:=UI.tool_action(paper,slot.text,Rect2(caption.position+Vector2(0,5),Vector2(ROW_LABEL_WIDTH,ROW_TEXT_HEIGHT-10)),func():
-                root.set_meta("asked_route",true)
+                root.set_meta("asked_route" if is_route else "asked_suitcase",true)
                 _show_page(campaign,root,page_index))
-            ask.name="AskForDirection"
+            ask.name="AskForDirection" if is_route else "AskForSuitcase"
             continue
         if entry==last_mark_row:
             caption.add_theme_color_override("font_color",Color("396557"))
@@ -402,6 +413,8 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
     var next_action:Callable=campaign.satchel
     var caption_text:String=host._tr("背包","Bag")
     var room:int=campaign.task_room()
+    var stairs:String=campaign.task_stairs()
+    var action_name:="TasksToBag"
     # Reopen the same physical envelope at its saved state, without
     # extracting the pages or performing the optional address comparison.
     var irene:bool=host.view=="post_office_room" and room<0 and journey.token()=="war_letter:1"
@@ -409,24 +422,30 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
     if room>=0:
         caption_text=host._tr("去柜台","Counter") if room==0 else host._tr("去工作间","Workroom")
         next_action=campaign.go_to_task_room
+        action_name="TasksToRoom"
+    elif not stairs.is_empty():
+        caption_text=host._tr("上楼","Upstairs") if stairs=="up" else host._tr("下楼","Downstairs")
+        next_action=campaign.follow_task_stairs.bind(stairs)
+        action_name="TasksUpstairs" if stairs=="up" else "TasksDownstairs"
     elif away and host.view!="postal_loft":
+        action_name="TasksToMap"
         caption_text=host._tr("地图","Map")
         next_action=host._map.bind(campaign.show_tasks,false)
     elif irene:
+        action_name="TasksToInspect"
         var reading:Dictionary=journey.work("war_letter").get("answer",{})
         resume_reading=reading.get("extracted",false)
         caption_text=host._tr("继续读信","Resume") if resume_reading else host._tr("查看信封","Envelope")
         next_action=campaign.open_current
     elif campaign.can_inspect_here():
+        action_name="TasksToInspect"
         caption_text=host._tr("到柜台查看","Inspect mail")
         next_action=campaign.open_current
     var bag:=UI.tool_action(paper,caption_text,Rect2(Vector2(874,729)-region.position,Vector2(159,52)),next_action)
     UI.fit_action(bag,24)
     if resume_reading:
         bag.accessibility_name=host._tr("继续读艾琳的信","Resume reading Irene’s letter")
-    bag.name="TasksToMap" if away and host.view!="postal_loft" else "TasksToBag"
-    if room>=0:bag.name="TasksToRoom"
-    elif irene or campaign.can_inspect_here():bag.name="TasksToInspect"
+    bag.name=action_name
     var notes:=UI.tool_action(paper,host._tr("随信手记","Notes"),Rect2(Vector2(1046,729)-region.position,Vector2(160,52)),campaign.show_mail_records)
     notes.name="OpenMailRecords"
     notes.accessibility_name=host._tr("随信手记","Field notes")

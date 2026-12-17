@@ -17,20 +17,38 @@ static func water(parent:Control,behind:=false)->TextureRect:
 		water_shader=Shader.new()
 		water_shader.code="""shader_type canvas_item;
 render_mode unshaded;
-varying vec4 pigment;
-void vertex(){pigment=COLOR;}
+// xy is the bottle centre in shore coordinates, z is scale, w is phase.
+uniform vec4 crest=vec4(0.0);
+float foam(float x,float y,float left,float span,float bottom,float width){
+	float t=(x-left)/span;
+	float h=sin(clamp(t,0.,1.)*3.141593)*width;
+	return clamp(min(bottom-y,y-bottom+h),0.,1.);
+}
 void fragment(){
-	// Only the cover texture carries sea UVs. Untextured glass and crests
-	// keep their original vertex colours.
-	if (TEXTURE_PIXEL_SIZE.x<1.0) {
-		vec2 sea=UV;
-		float depth=smoothstep(0.34,0.95,sea.y);
-		float swell=sin(sea.x*7.2+sea.y*12.0+TIME*1.26);
-		float curl=sin(sea.x*14.5-sea.y*18.0-TIME*1.64);
-		sea.y+=depth*(swell*0.009+curl*0.004+sin(TIME*1.02)*0.006);
-		sea.x+=depth*(0.007*sin(sea.y*22.0+TIME*0.9)+0.004*swell);
-		COLOR=texture(TEXTURE,vec2(0.014,0.251)+sea*0.432)*pigment;
+	vec2 sea=UV;
+	vec2 p=UV*vec2(672.,276.)-vec2(338.,35.);
+	if (crest.z>0.) sea=(crest.xy+p*crest.z)/vec2(1440.,810.);
+	float depth=smoothstep(0.34,0.95,sea.y);
+	float swell=sin(sea.x*7.2+sea.y*12.0+TIME*1.26);
+	float curl=sin(sea.x*14.5-sea.y*18.0-TIME*1.64);
+	sea.y+=depth*(swell*0.009+curl*0.004+sin(TIME*1.02)*0.006);
+	sea.x+=depth*(0.007*sin(sea.y*22.0+TIME*0.9)+0.004*swell);
+	vec4 col=texture(TEXTURE,vec2(0.014,0.251)+sea*0.432);
+	if (crest.z>0.){
+		float phase=crest.w;
+		float x=p.x;
+		float y=p.y-(18.+14.*sin(phase-.64)+11.*sin(x*.013-1.32*phase)+4.*sin(x*.026+.8*phase));
+		float pulse=sin(phase*.82);
+		col.a=smoothstep(-1.,1.,y)*(.64+.36*smoothstep(0.,25.,y));
+		float rim=foam(x,y,-290.,499.,17.,21.)*.56;
+		col=mix(col,vec4(.27,.61,.66,1.),rim);
+		float white=foam(x,y,-304.+pulse*35.,230.+28.*pulse,6.,11.)*.93;
+		white+=foam(x,y,-40.+40.*pulse,148.,3.,6.)*.81;
+		white+=foam(x,y,136.+34.*pulse,112.,15.,7.)*.87;
+		white+=foam(x,y,-174.-17.*pulse,193.,35.,6.)*.71;
+		col=mix(col,vec4(.90,.99,.93,1.),min(1.,white));
 	}
+	COLOR=col;
 }"""
 	var surface:=TextureRect.new()
 	surface.name="ShoreBreak"
@@ -78,12 +96,13 @@ static func list_mail(log:Dictionary,opened:bool)->Array[int]:
 		if log.opened.has(Letters.sea_letters[i].letter_id)==opened:ids.append(i)
 	return ids
 
-static func mark(id:int,day:int)->bool:
-	var log:=arrived(day)
+static func mark(id:int,log:Dictionary)->bool:
 	var key:String=Letters.sea_letters[id].letter_id
 	if log.opened.has(key):return true
 	log.opened.append(key)
-	return write_log(log)
+	if write_log(log):return true
+	log.opened.pop_back()
+	return false
 
 static func caption_line(parent:Node,caption:String,area:Rect2,point:int,ink:Color)->Label:
 	# Set a single line before mounting. Wrapped labels initially measured at
@@ -113,60 +132,46 @@ static func paper(parent:Node,caption:String,area:Rect2,point:=21)->Label:
 static func glass(c:CanvasItem,at:Vector2,s:float,angle:float,kind:=0)->void:
 	Art.bottle(c,at-Vector2(6*s,0).rotated(angle),s*.208,angle,kind%4,false,1,1.0,false)
 
-# Wave height in unrotated water coordinates. Each passing crest hides a
-# different part of the scroll, so the contact edge never rotates with the glass.
-static func waterline(x:float,phase:float)->float:
-	return 18+14*sin(phase-.64)+11*sin(x*.013-1.32*phase)+4*sin(x*.026+.8*phase)
+# The bottle, cork, spiral and shadow are painted once. Motion updates
+# transforms and one uniform, without rebuilding any polygons each frame.
+class FloatGlass extends Node2D:
+	var glass:=Node2D.new()
+	var surf:=Node2D.new()
+	var direction:float
+	var front:=ShaderMaterial.new()
 
-static func glint(c:CanvasItem,center:Vector2,s:float,phase:float,x0:float,length:float,y:float,width:float,tint:Color)->void:
-	var strip:=PackedVector2Array()
-	for i in 19:
-		var f:=i/18.0
-		var x:=x0+length*f
-		var crest:=waterline(x,phase)+y
-		strip.append(center+s*Vector2(x,crest-sin(f*PI)*width))
-	for i in range(17,0,-1):
-		var x:=x0+length*i/18.0
-		strip.append(center+s*Vector2(x,waterline(x,phase)+y))
-	c.draw_colored_polygon(strip,tint)
+	func build(water:TextureRect,kind:int,facing:float,tag:bool,pages:int,empty:bool)->void:
+		direction=facing
+		name="GlassAndSurf"
+		add_child(glass)
+		glass.draw.connect(func():Art.bottle(glass,Vector2.ZERO,1,0,kind%4,tag,pages,direction,true,empty))
+		front.shader=water.material.shader
+		surf.material=front
+		add_child(surf)
+		surf.draw.connect(func():surf.draw_texture_rect(SHORE,Rect2(-338,-35,672,276),false))
 
-static func afloat(c:CanvasItem,center:Vector2,origin:Vector2,s:float,angle:float,kind:int,phase:float,direction:=1.0,tag:=false,pages:=1,empty:=false)->void:
-	var d:=s*direction
-	# A low shadow behind the bottle, then the same sealed bottle as on the desk.
-	var at:=center-Vector2(26*d,0)
-	Art.oval(c,center+Vector2(-43*d,13*s),Vector2(289,30)*s,Color("30889261"))
-	Art.bottle(c,at,s,angle,kind%4,tag,pages,direction,true,empty)
-	# Re-sample the original moving sea in front. Both layers share the
-	# material and use the same 1440 x 810 shore coordinates, even on a
-	# moving button. The thinner band just below the surface is translucent.
-	var surf:=PackedVector2Array()
-	var uv:=PackedVector2Array()
-	var ink:=PackedColorArray()
-	for i in 49:
-		var x:float=-338+i*14
-		var v:=center+s*Vector2(x,waterline(x,phase))
-		surf.append(v)
-		uv.append((origin+v)/Vector2(1440,810))
-		ink.append(Color(1,1,1,.64))
-	for i in range(48,-1,-1):
-		var v:=surf[i]+Vector2(0,25*s)
-		surf.append(v)
-		uv.append((origin+v)/Vector2(1440,810))
-		ink.append(Color.WHITE)
-	c.draw_polygon(surf,ink,uv,SHORE)
-	var front:=surf.slice(49)
-	front.append(center+s*Vector2(-338,241))
-	front.append(center+s*Vector2(334,241))
-	var front_uv:=PackedVector2Array()
-	for v in front:front_uv.append((origin+v)/Vector2(1440,810))
-	c.draw_polygon(front,PackedColorArray([Color.WHITE]),front_uv,SHORE)
-	# Broken brush strokes follow the contact line rather than a halo.
-	var pulse:=sin(phase*.82)
-	glint(c,center,s,phase,-290,499,17,21,Color("459ba990"))
-	glint(c,center,s,phase,-304+pulse*35,230+28*pulse,6,11,Color("e4fff4ed"))
-	glint(c,center,s,phase,-40+40*pulse,148,3,6,Color("c4f1ebce"))
-	glint(c,center,s,phase,136+34*pulse,112,15,7,Color("faf6dddf"))
-	glint(c,center,s,phase,-174-17*pulse,193,35,6,Color("d6f4e5b5"))
+	func _draw()->void:
+		Art.oval(self,Vector2(-43*direction,13),Vector2(289,30),Color("30889261"))
+
+	func pose(center:Vector2,origin:Vector2,s:float,angle:float,phase:float)->void:
+		position=center
+		scale=Vector2.ONE*s
+		glass.position=Vector2(-26*direction,0)
+		glass.rotation=angle
+		var point:=origin+center
+		front.set_shader_parameter("crest",Vector4(point.x,point.y,s,phase))
+
+static func afloat(parent:Node,water:TextureRect,kind:int,facing:=1.0,tag:=false,pages:=1,empty:=false)->FloatGlass:
+	var item:=FloatGlass.new()
+	item.build(water,kind,facing,tag,pages,empty)
+	parent.add_child(item)
+	return item
+
+static var recordings:Dictionary={}
+static func cork(key:String)->AudioStreamWAV:
+	if not recordings.has(key):
+		recordings[key]=AudioStreamWAV.load_from_buffer(FileAccess.get_file_as_bytes("res://modules/letter_office/atelier/art/cork_"+key+".wav.bin"))
+	return recordings[key]
 
 static func badge(parent:Control,area:Rect2,day:int,english:bool,action:Callable)->Button:
 	var b:=Button.new()
@@ -201,14 +206,15 @@ static func badge(parent:Control,area:Rect2,day:int,english:bool,action:Callable
 	b.pressed.connect(action)
 	return b
 
-static func update_badge(b:Button)->void:
-	var n:=list_mail(arrived(int(b.get_meta("mail_day"))),false).size()
+static func update_badge(b:Button,log:Dictionary={})->void:
+	if log.is_empty():log=arrived(int(b.get_meta("mail_day")))
+	var n:=list_mail(log,false).size()
 	b.set_meta("unread",n)
 	b.tooltip_text=("Sea mail · %d unread" if b.get_meta("mail_en") else "海上来信 · %d 封未读")%n
 	b.accessibility_name=b.tooltip_text
 	b.queue_redraw()
 
-static func refresh_badges(tree:SceneTree,locale:="")->void:
+static func refresh_badges(tree:SceneTree,locale:="",log:Dictionary={})->void:
 	for b in tree.get_nodes_in_group("SeaMailBadges"):
 		if not locale.is_empty():b.set_meta("mail_en",locale=="en")
-		update_badge(b)
+		update_badge(b,log)

@@ -15,7 +15,8 @@ var grab:=0.0
 var per_page:=6
 var page_count:=1
 var office
-static var catalogue:Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://modules/letter_office/atelier/sources.json"))
+static var library:Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://modules/letter_office/atelier/sources.json"))
+var catalogue:Dictionary=library
 var cache:Dictionary={}
 var tiles:Array=[]
 var section:=0
@@ -28,6 +29,14 @@ var query:LineEdit
 var index:Array=[]
 var extracts:Array=[]
 var printed:Dictionary={}
+
+func received_word(word:String)->String:
+	var id:="kept_"+word.sha256_text().left(20)
+	if not catalogue.has(id):
+		if is_same(catalogue,library):catalogue=library.duplicate()
+		catalogue[id]={"title":word,"creator":"Dear Somewhere","excerpt":word,"source":"Solmere","license":"In-game letter"}
+	office.state.get_or_add("kept_words",{})[id]=word
+	return id
 
 func print_piece(id:String)->Texture2D:
 	if printed.has(id):return printed[id].get_texture()
@@ -105,6 +114,7 @@ func _ready()->void:
 	for i in extracts.size():extracts[i]=order[(i*37)%order.size()]
 	var first:=extracts.filter(func(id):return catalogue[id].source.contains("gutenberg"))
 	extracts=first+extracts.filter(func(id):return not catalogue[id].source.contains("gutenberg"))
+	for word:String in office.state.get("kept_words",{}).values():received_word(word)
 	query=LineEdit.new()
 	query.placeholder_text=office.t("查找图名或作者","Title or artist")
 	query.position=Vector2(23,12)

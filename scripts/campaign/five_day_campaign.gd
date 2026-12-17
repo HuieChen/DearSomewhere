@@ -2733,6 +2733,29 @@ func task_room()->int:
     if journey.current_id().is_empty() and int(journey.state.day)<5 and journey.day_complete():return 1
     return -1
 
+# The town map has no upstairs stop. Only offer the next flight when
+# the same physical stairs are available and the task changes floors.
+func task_stairs()->String:
+    var place:String=journey.current_step().get("place","")
+    if host.view=="postal_loft":
+        if not place.is_empty() and place!="postal_loft" and host.stage.has_node("PostalSecondFloor/LoftDownstairs"):
+            return "down"
+        return ""
+    if host.view!="post_office_room" or host.post_office_room_index!=1:return ""
+    if not journey.state.evidence.has("attic_key") or not host.stage.has_node("AtticEntry"):return ""
+    if place=="postal_loft":return "up"
+    if int(journey.state.day)<5 and journey.current_id().is_empty() and journey.day_complete():return "up"
+    return ""
+
+func follow_task_stairs(direction:String)->void:
+    if host.busy or direction.is_empty() or task_stairs()!=direction:return
+    if direction=="up":
+        var interior:Node=host.stage.get_node_or_null("PostOfficeInterior")
+        if interior==null or interior.transitioning:return
+    host._close()
+    if direction=="up":open_attic()
+    else:go_downstairs()
+
 func go_to_task_room()->void:
     var next:=task_room()
     if next<0 or host.busy:return
@@ -3105,6 +3128,12 @@ func open_attic()->void:
     if host.busy:return
     if host.view!="post_office_room" or not journey.state.evidence.has("attic_key"):return
     host._change_scene(_build_loft)
+
+func go_downstairs()->void:
+    if host.busy or host.view!="postal_loft":return
+    host._change_scene(func():
+        host._post_office_room(1)
+        persist())
 
 func _build_loft()->void:
     host._new_stage("postal_loft")
