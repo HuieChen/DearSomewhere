@@ -98,6 +98,36 @@ func visit(day:int,place:String,minute:int) -> void:
 	await create_timer(.29).timeout
 	verify(icon.scale.y*icon.size.y>=80 and jar_button.get_global_transform_with_canvas()*(jar_button.size*.5)==pos,"lift jar without moving the hit target")
 	await snap("inspect")
+	var label:Label = flow.pours.get_node("BottleName")
+	verify(label.visible and label.text==jar_button.accessibility_name and label.position.y>=492 and label.get_rect().end.y<574,"name tag between handle and dial")
+	var original_slot := jar_button.get_global_rect()
+	var aim:Vector2 = skillet.CENTER+Vector2(skillet.RIM,0)
+	turner_pointer(view,pos,"down")
+	await process_frame
+	# Hold the click close to its start, then move just outside the lip.
+	held_motion(view,pos+Vector2(8,1))
+	await process_frame
+	verify(not flow.pours._drag and not label.visible,"small hand movement is still a tap")
+	held_motion(view,aim+Vector2(50,0))
+	await create_timer(.19).timeout
+	verify(flow.pours._drag and icon.rotation<-.55 and icon.rotation> -2.1,"the wrist turns before crossing the rim")
+	var before:float = icon.rotation
+	await snap("approach")
+	held_motion(view,aim-Vector2(6,0))
+	verify(absf(icon.rotation-before)<.05,"no change of pose in a single pointer event")
+	held_motion(view,aim+Vector2(20,0))
+	turner_pointer(view,aim+Vector2(20,0),"up")
+	await process_frame
+	verify(not flow.pours.busy() and jar_button.get_global_rect()==original_slot,"slots stay in place during return")
+	await create_timer(.23).timeout
+	verify(icon.scale==Vector2.ONE and absf(icon.rotation)<.001 and icon.z_index==0 and icon.position.distance_to((jar_button.size-icon.size)*.5)<.1,"returns precisely to original shelf")
+	turner_pointer(view,pos,"down")
+	held_motion(view,aim+Vector2(100,0))
+	await process_frame
+	key(KEY_ESCAPE)
+	await process_frame
+	verify(not flow.pours.busy() and rack.visible and not game.modal.visible and icon.z_index==0,"Escape aborts the held bottle only")
+	turner_pointer(view,aim+Vector2(100,0),"up")
 	await swipe(view,[pos,Vector2(1210,410),Vector2(1320,528)])
 	verify(not game.session.dish.any(func(part):return part.id=="cumin") and not flow.pours.busy() and icon.visible,"put back when released outside pan")
 	await click(skillet.get_node("SeasonFromPan"),view)
@@ -185,3 +215,10 @@ func visit(day:int,place:String,minute:int) -> void:
 	await click(view.get_node("CloseCooking"))
 	await settle()
 	verify(host.view=="world" and not is_instance_valid(host.modal),"return to street")
+
+func held_motion(view:Control,p:Vector2) -> void:
+	var event := InputEventMouseMotion.new()
+	event.button_mask = MOUSE_BUTTON_MASK_LEFT
+	event.position = view.container.get_global_transform_with_canvas()*view.viewport.get_final_transform()*p
+	event.global_position = event.position
+	root.push_input(event,true)

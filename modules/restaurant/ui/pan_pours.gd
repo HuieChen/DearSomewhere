@@ -27,7 +27,21 @@ var _dosed := false
 var _next := 0.0
 var _hover: TextureRect
 var _hover_age := 0.0
-var _hover_name := ""
+# The button never leaves its slot. Only its painted bottle moves.
+const DRAG_SLOP := 12.0
+const RETURN_TIME := .17
+var _caption := Label.new()
+var _grip_offset := Vector2.ZERO
+var _start_scale := 1.0
+var _start_angle := 0.0
+var _lift := 0.0
+var _tilt := 0.0
+var _mouth := Vector2.ZERO
+var _returning: TextureRect
+var _return_age := 0.0
+var _return_offset := Vector2.ZERO
+var _return_scale := Vector2.ONE
+var _return_angle := 0.0
 var _spray := 0.0
 var _drip := Vector2.ZERO
 var _tint := Color.WHITE
@@ -50,6 +64,18 @@ func install(flow, water:Button) -> void:
 	game = flow.game
 	lens = game.pan_closeup
 	z_index = 6
+	# Use the strip of stove below the handle. Hovering over a jar
+	# must never replace the active cooking or turning cue.
+	_caption.name = "BottleName"
+	_caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_caption.add_theme_font_override("font",UI.ACTION_FONT)
+	_caption.add_theme_font_size_override("font_size",25)
+	_caption.add_theme_color_override("font_color",UI.INK)
+	_caption.add_theme_stylebox_override("normal",UI.Fittings.stock("ticket",Color("fff1ce"),Vector2(13,3)))
+	_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_caption.hide()
+	add_child(_caption)
 	water.button_down.connect(_start_water.bind(1))
 	water.button_up.connect(_stop_water)
 	drain = game._dock_button(lens,"Drain" if service.english else "舀出",Callable(),112,24)
@@ -115,12 +141,19 @@ func attach(button:Button, art:TextureRect, id:String) -> void:
 	button.pressed.connect(_quick.bind(id))
 
 func _highlight(art:TextureRect, caption:String) -> void:
+	if busy(): return
+	_caption.hide()
+	_caption.text = caption
+	_caption.size = Vector2(maxf(108,_caption.get_combined_minimum_size().x),48)
+	_caption.position = Vector2(roundf(1326-_caption.size.x*.5),504)
 	_hover = art
-	_hover_name = caption
 	_hover_age = 0.0
 
 func _unhighlight(art:TextureRect) -> void:
-	if _hover==art: _hover = null
+	if _hover==art:
+		_hover = null
+		_caption.hide()
+	if _returning==art or _art==art: return
 	art.scale = Vector2.ONE
 	art.rotation = 0.0
 	art.z_index = 0
@@ -145,6 +178,7 @@ func _hand(event:InputEvent,button:Button,art:TextureRect,id:String) -> void:
 			return
 		if event.pressed:
 			cancel()
+			_finish_return()
 			lens.stop_gesture()
 			_id = id
 			_art = art
@@ -153,12 +187,18 @@ func _hand(event:InputEvent,button:Button,art:TextureRect,id:String) -> void:
 			_dosed = false
 			_drag = false
 			_next = .13
-			art.scale = Vector2.ONE*1.08
+			_lift = 0.0
+			_tilt = 0.0
+			_grip_offset = art.position+art.pivot_offset-event.position
+			_start_scale = art.scale.y
+			_start_angle = art.rotation
+			_caption.hide()
 			button.grab_focus()
 		elif _id==id:
 			_move(button,event.position)
 			if _drag and not _dosed and _over_pan(): _drop()
 			var quick := not _drag and button.get_rect().has_point(button.position+event.position)
+			if _drag: _begin_return()
 			cancel()
 			if quick: _quick(id)
 	elif event is InputEventMouseMotion and _id==id:
@@ -168,12 +208,70 @@ func _hand(event:InputEvent,button:Button,art:TextureRect,id:String) -> void:
 
 func _move(button:Button, p:Vector2) -> void:
 	_point = lens.get_global_transform_with_canvas().affine_inverse()*button.get_global_transform_with_canvas()*p
-	if _point.distance_to(_start)>8: _drag = true
-	if _drag: _art.visible = false
+	if not _drag and _point.distance_to(_start)>DRAG_SLOP:
+		_drag = true
+		_art.z_index = 7
+	if _drag: _carry(0)
 	queue_redraw()
 
 func _over_pan() -> bool:
-	return _point.distance_to(lens.CENTER)<lens.RIM-3.0
+	return _point.distance_to(lens.CENTER+lens._float_pan)<lens.RIM-3.0
+
+# Keep the exact grip under the pointer at pickup. Turn on the approach
+# rather than swapping between two drawings on a one-pixel rim crossing.
+func _carry(dt:float) -> void:
+	var gap:float = _point.distance_to(lens.CENTER+lens._float_pan)-lens.RIM
+	_lift = move_toward(_lift,1.0,dt/.105)
+	_tilt = move_toward(_tilt,1.0-smoothstep(-5,108,gap),dt/.115)
+	var lift := smoothstep(0,1,_lift)
+	var lean := smoothstep(0,1,_tilt)
+	var angle := lerpf(_start_angle,-.31,lift)-1.91*lean
+	var texture_size := _art.texture.get_size()
+	var fit := minf(_art.size.x/texture_size.x,_art.size.y/texture_size.y)
+	var scale_factor := lerpf(_start_scale,144.0/(fit*texture_size.y),lift)
+	var half_height := texture_size.y*fit*scale_factor*.5
+	var centre := _point+_grip_offset.lerp(Vector2(0,-13),lift)
+	var reach := Vector2(0,half_height).rotated(angle)
+	var drop := minf(37, maxf(12,_point.y+reach.y-half_height-9))
+	centre = centre.lerp(_point-Vector2(0,drop)+reach,lean)
+	_mouth = centre-reach
+	var pinch := 1.0
+	if _id==_last_spice and _dosed and _thick:
+		pinch -= lean*.13*smoothstep(0,.19,_spray)
+	var button:Button = _art.get_parent()
+	var local:Transform2D = button.get_global_transform_with_canvas().affine_inverse()*lens.get_global_transform_with_canvas()
+	_art.position = local*centre-_art.pivot_offset
+	_art.rotation = angle+local.get_rotation()
+	_art.scale = Vector2(pinch,1)*scale_factor
+
+func _begin_return() -> void:
+	_returning = _art
+	_return_age = 0.0
+	_return_offset = _art.position
+	_return_angle = _art.rotation
+	_return_scale = _art.scale
+
+func _rest(art:TextureRect) -> Vector2:
+	return (art.get_parent().size-art.size)*.5
+
+func _finish_return() -> void:
+	if is_instance_valid(_returning):
+		_returning.position = _rest(_returning)
+		_returning.rotation = 0
+		_returning.scale = Vector2.ONE
+		_returning.z_index = 0
+	_returning = null
+
+func _settle(dt:float) -> void:
+	if not is_instance_valid(_returning): return
+	_return_age += dt
+	if _return_age>=RETURN_TIME or not _returning.is_visible_in_tree():
+		_finish_return()
+		return
+	var u := smoothstep(0,RETURN_TIME,_return_age)
+	_returning.position = _return_offset.lerp(_rest(_returning),u)-Vector2(0,34*sin(PI*u))
+	_returning.rotation = lerpf(_return_angle,0,u)
+	_returning.scale = _return_scale.lerp(Vector2.ONE,u)
 
 func _drop() -> void:
 	_dosed = true
@@ -199,9 +297,10 @@ func cancel() -> bool:
 	if not busy(): return false
 	_stop_water()
 	if is_instance_valid(_art):
-		_art.visible = true
-		_unhighlight(_art)
-	_art = null
+		var held := _art
+		_art = null
+		if _returning!=held: held.position = _rest(held)
+		_unhighlight(held)
 	_id = ""
 	_drag = false
 	queue_redraw()
@@ -210,6 +309,8 @@ func cancel() -> bool:
 func _notification(what:int) -> void:
 	if what==NOTIFICATION_WM_WINDOW_FOCUS_OUT or what==NOTIFICATION_APPLICATION_FOCUS_OUT or (what==NOTIFICATION_VISIBILITY_CHANGED and not is_visible_in_tree()):
 		cancel()
+		_finish_return()
+		if is_instance_valid(_hover): _unhighlight(_hover)
 
 func _start_water(direction:int, from_key:=false) -> void:
 	if service.phase!="pan" or game.modal.visible: return
@@ -288,6 +389,7 @@ func advance(dt:float) -> void:
 	oil.rotation = -.12*afloat*sin(time*2.2)
 	for id in service._spices:
 		var jar:TextureRect = service._spices[id]
+		if jar==_returning or jar==_art: continue
 		var phase := time*2.8+float(jar.get_parent().get_index())
 		jar.position = Vector2(3,3)+Vector2(3*sin(phase),7*cos(phase))*afloat
 		if jar!=_hover: jar.rotation = sin(phase)*afloat*.21
@@ -295,19 +397,21 @@ func advance(dt:float) -> void:
 		_flow(dt*(450.0 if tap>0 else 580.0))
 		if tap>0 and game.session.heating and flood_ml>0: game._change_heat("off")
 	_stream = move_toward(_stream,1.0 if tap>0 else 0.0,dt*(4.6 if tap>0 else 3.9))
+	_settle(dt)
 	if _drag:
+		_carry(dt)
 		if _over_pan():
 			_next -= dt
 			if _next<=0: _drop()
 		else: _next = .13
-	if is_instance_valid(_hover) and not busy():
+	if is_instance_valid(_hover) and _hover!=_returning and not busy():
 		_hover_age += dt
 		# Lift only the painted bottle. Neighbours keep their hit areas.
 		var raise_by:float = .12 if _hover.get_parent()==oil else .37
 		_hover.z_index = 1
 		_hover.scale = Vector2.ONE*(1.0+raise_by*smoothstep(0,.16,_hover_age))
 		_hover.rotation = -.085*smoothstep(0,.16,_hover_age)
-		if _hover_age>.45 and _hover_age-dt<=.45: lens.note(_hover_name,_hover_name)
+		if _hover_age>=.18: _caption.show()
 	_spray = maxf(_spray-dt,0)
 	queue_redraw()
 
@@ -408,22 +512,13 @@ func _draw() -> void:
 				var d := Vector2.from_angle(2.4*i)
 				draw_circle(_drip+d*(6+t*(16+i*2)),2.0+.64*(i%3),c,true,-1,true)
 	if not _drag or not is_instance_valid(_art): return
-	var texture := _art.texture
-	if texture==null: return
-	var extent := texture.get_size()*(144.0/texture.get_height())
-	var in_pan := _over_pan()
-	var angle := -2.22 if in_pan else -.34
-	var stream_origin := _point-Vector2(0,37)
-	if in_pan:
-		if _dosed and _spray>0 and _last_spice==_id:
-			_ingredient_stream(_id,stream_origin,_point)
-		elif not _dosed:
-			draw_arc(_point,11,.5,5.6,18,Color(1,.94,.78,.76),2,true)
-	var pinch := 1.0-.13*smoothstep(.0,.19,_spray) if in_pan else 1.0
-	var origin := stream_origin if in_pan else _point-Vector2(0,extent.y*.43).rotated(angle)
-	draw_set_transform(origin,angle,Vector2(pinch,1))
-	draw_texture_rect(texture,Rect2(Vector2(-extent.x*.5,0),extent),false)
-	draw_set_transform(Vector2.ZERO)
+	if not _over_pan(): return
+	if _dosed and _spray>0 and _last_spice==_id:
+		_ingredient_stream(_id,_mouth,_point)
+	elif not _dosed:
+		# A small contact shadow and glint mark the first drop.
+		draw_circle(_point,8,Color("48291c",.28),true,-1,true)
+		draw_arc(_point,9,-2.8,-.4,16,Color("fff3ce",.9),2.8,true)
 
 func _ingredient_stream(id:String,mouth:Vector2,landing:Vector2) -> void:
 	var item:Dictionary = game._definition(id)
