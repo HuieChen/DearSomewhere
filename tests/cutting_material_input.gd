@@ -95,7 +95,7 @@ func run()->void:
         # Only the isolated location/order is seeded. Selecting and cutting food are OS input.
         monitor=NativeMonitor.new()
         root.add_child(monitor)
-        root.auto_accept_quit=false
+        auto_accept_quit=false
         root.close_requested.connect(finish)
         while not FileAccess.file_exists(out+"/stop.txt"):
             await create_timer(.2).timeout
@@ -157,6 +157,7 @@ func run()->void:
         swipe(view,center+Vector2(-240,-240),center+Vector2(-170,-240))
         await create_timer(.1).timeout
         check(board.faces.size()==1,"empty board swipe does not slice")
+        var intended:=Vector2.UP
         if id=="carrot":
             var put:=InputEventMouseButton.new()
             put.button_index=MOUSE_BUTTON_RIGHT;put.pressed=true
@@ -168,13 +169,14 @@ func run()->void:
             grip=board.handle_point()
             mouse(view,grip,true)
             await process_frame
+            intended=board._knife_pose().basis_xform(board.EDGE_TIP-board.EDGE_HEEL).normalized()
             var target:Vector2=center-board._knife_pose().basis_xform(board.EDGE_CENTRE-board.GRIP)
             mouse(view,target,false)
         else:swipe(view,center+Vector2(0,-220),center+Vector2(0,220))
         # The immediate post-draw captures real contact, not a forced pose.
         await snap(id+"-contact")
         var axis:Vector2=(board.EDGE_TIP-board.EDGE_HEEL).rotated(board._angle).normalized()
-        check(absf(axis.dot(Vector2.LEFT if id=="carrot" else Vector2.UP))>.99,"knife edge points through "+id)
+        check(axis.dot(intended)>.99 if id=="carrot" else absf(axis.dot(intended))>.99,"knife edge points through "+id)
         await create_timer(.42).timeout
         await snap(id+"-cut")
         check(board.faces.size()==2 and board._armed,"real split retains held knife "+id)
@@ -329,6 +331,13 @@ func full_board(view:Control,board:Control,ids:Array,tag:String)->void:
     else:
         # Single fast drag, no intermediate move. Use the in-hand blade pose.
         var drop:Vector2=target-board._knife_pose().basis_xform(board.EDGE_CENTRE-board.GRIP)
+        # Use the heel over the bottom row when centring the whole
+        # blade would put the hand outside the window.
+        drop.y=minf(drop.y,board.size.y-16)
+        var edge_at_drop:Vector2=drop+board._knife_pose().basis_xform(board.EDGE_CENTRE-board.GRIP)
+        var bearing:Vector2=board._knife_pose().basis_xform(board.EDGE_TIP-board.EDGE_HEEL).normalized()
+        var hit:Vector2=Geometry2D.get_closest_point_to_segment(target,edge_at_drop-bearing*150,edge_at_drop+bearing*150)
+        check(board.size.y>drop.y and hit.distance_to(target)<8 and board._food_hit(hit),"lower row reachable with the visible blade")
         mouse(view,drop,false)
     await create_timer(.55).timeout
     var pieces:=0
@@ -357,7 +366,7 @@ func blade_end_contact(view:Control,board:Control)->void:
     var best:PackedVector2Array=PackedVector2Array()
     var widest:=0.0
     for y in range(-160,161,8):
-        var p:Vector2=center+Vector2(0,y)
+        var p:Vector2=center+axis.orthogonal()*y
         var chord:PackedVector2Array=game.world._knife_chord(body,board.unproject(p-axis*800),board.unproject(p+axis*800))
         if chord.is_empty():continue
         var a:Vector2=board.project(game.world.to_local(chord[0]))
@@ -371,6 +380,14 @@ func blade_end_contact(view:Control,board:Control)->void:
     check(not board._food_hit(contact),"blade midpoint is outside visible food in regression")
     var target:Vector2=contact-pose.basis_xform(board.EDGE_CENTRE-board.GRIP)
     mouse(view,target,false)
+    await process_frame
+    check(board.handle_point().distance_to(target)<13,"tip contact keeps the actual hand on the handle")
+    var adjust:=InputEventMouseMotion.new()
+    adjust.position=view.container.get_global_transform_with_canvas()*view.viewport.get_final_transform()*(target+Vector2(2,0))
+    adjust.global_position=adjust.position
+    root.push_input(adjust,true)
+    await process_frame
+    check(board.handle_point().distance_to(target)<13,"two-pixel correction after dropping keeps grip steady")
     await create_timer(.45).timeout
     check(board.faces.size()==2,"full finite edge cuts when only its end crosses food")
     var rest:=InputEventMouseButton.new()

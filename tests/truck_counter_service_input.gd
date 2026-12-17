@@ -901,13 +901,16 @@ func visit(day:int,place:String,minute:int)->void:
 			await click_at(Vector2(318,138),view)
 			verify(not board._armed and board.visible and not game.modal.visible,"tap bare wood to put down")
 			await click_at(board.handle_point(),view)
-		await board_swipe(view,[c+Vector2(0,-180),c+Vector2(0,-30),c])
+		# Previously this test demanded a miss after entering the centre
+		# of the food. Now distinguish a short empty stroke from a short
+		# push on the actual food (covered on day four below).
+		await board_swipe(view,[above,above+Vector2(0,6),above+Vector2(0,13)])
 		await create_timer(.22).timeout
-		verify(board.faces.size()==(2 if day==5 else 1),"a short stroke does not cut")
+		verify(board.faces.size()==(2 if day==5 else 1) and w.audio.last_cut_profile==bare_sound,"short empty stroke stays quiet")
 		food_mix.clear_buffer()
 		if day in [1,2] and "--press-board" in OS.get_cmdline_user_args():
 			await click_at(c,view)
-		elif day==4: await board_swipe(view,[above,below])
+		elif day==4: await board_swipe(view,[above,c+Vector2(0,-30),c])
 		elif day==2:
 			await put_down_knife(view,c)
 			await drag_parked_knife(view,board,c)

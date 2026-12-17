@@ -69,6 +69,7 @@ func repeat_cut(view: Control) -> bool:
 	await process_frame
 	if not verify(board._armed and board.faces.size()==1,"take the handle without slicing the tomato"): return false
 	# The hand now holds the grip. Place the blade midpoint over the tomato.
+	var bearing: Vector2 = board._knife_pose().basis_xform(board.EDGE_TIP - board.EDGE_HEEL).normalized()
 	var target: Vector2 = centre - board._knife_pose().basis_xform(board.EDGE_CENTRE - board.GRIP)
 	var move := InputEventMouseMotion.new()
 	move.position = to_window*target
@@ -78,7 +79,7 @@ func repeat_cut(view: Control) -> bool:
 	await create_timer(.42).timeout
 	var pose: Transform2D = board._knife_pose()
 	var edge: Vector2 = pose*board.EDGE_CENTRE
-	verify((pose*board.EDGE_TIP).x < (pose*board.EDGE_HEEL).x and (pose*Vector2(118,42)).y<edge.y-20,"blade edge down, handle right")
+	verify(bearing.dot(pose.basis_xform(board.EDGE_TIP - board.EDGE_HEEL).normalized())>.999 and board.handle_point().distance_to(target)<4,"drag preserves the blade angle and the point held")
 	verify(edge.distance_to(centre)<8,"knife follows the selected point")
 	await snap("knife-over-tomato")
 	var release := InputEventMouseButton.new()

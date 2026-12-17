@@ -1,4 +1,5 @@
 extends Node2D
+const Marks = preload("res://modules/restaurant/world/seasoning_marks.gd")
 
 var definition: Dictionary = {}
 var dispense_mode: = "squeeze"
@@ -21,11 +22,19 @@ func footprint() -> PackedVector2Array:
 
 func _draw_overhead(color:Color, volume:float) -> void:
 	var rim := footprint()
+	var id := str(definition.get("id",""))
+	var r := rim[0].length()
 	if dispense_mode == "powder":
-		var grains := clampi(roundi(volume*48),3,80)
-		for i in grains:
-			var at := rim[(i*11)%rim.size()] * (.88*sqrt(float(i+1)/grains))
-			draw_circle(at,.7+.18*(i%3),color.lightened(.06*(i%4)),true,-1,true)
+		draw_set_transform(Vector2.ZERO,0,Vector2(1,.78))
+		Marks.dust(self,id,Vector2.ZERO,volume,color,0,r*.85)
+		draw_set_transform(Vector2.ZERO)
+		return
+	if dispense_mode=="squeeze" or id in ["honey","yogurt"]:
+		draw_colored_polygon(rim,color.darkened(.21))
+		draw_set_transform(Vector2(0,-r*.12),0,Vector2(.97,.90))
+		draw_colored_polygon(rim,color)
+		Marks.finish(self,id,Vector2.ZERO,r*.82,color,.8)
+		draw_set_transform(Vector2.ZERO)
 		return
 	var oil := str(definition.get("id","")) in ["oil","sesame_oil"]
 	draw_colored_polygon(rim,Color(color,.48 if oil else .86))
@@ -44,20 +53,14 @@ func _draw() -> void :
 	var mixedness: = clampf(float(liquid_state.get("mixedness", 0.0)), 0.0, 1.0)
 	var layered: = bool(liquid_state.get("layered", false))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2(fullness, 0.72 + fullness * 0.28))
-	match dispense_mode:
-		"powder":
-
-			for index in range(21):
-				var phase: = float(index) * 2.39996
-				var radius: = sqrt(float(index + 1) / 21.0) * 11.5
-				var point: = Vector2(cos(phase), sin(phase) * 0.68) * radius
-				draw_rect(Rect2(point, Vector2(2.0 + index % 2, 2.0)), color.lightened(float(index % 3) * 0.08))
-		"pour":
-			_polygon([Vector2(-12, 2), Vector2(-7, -4), Vector2(3, -5), Vector2(12, -1), Vector2(10, 5), Vector2(1, 7), Vector2(-10, 6)], color.darkened(0.08))
-			_polygon([Vector2(-7, -1), Vector2(-3, -3), Vector2(7, -1), Vector2(4, 1), Vector2(-5, 1)], color.lightened(0.18))
-		_:
-			_polygon([Vector2(-12, 3), Vector2(-10, -4), Vector2(-3, -6), Vector2(0, -10), Vector2(4, -5), Vector2(11, -3), Vector2(12, 4), Vector2(6, 8), Vector2(-7, 8)], color.darkened(0.06))
-			_polygon([Vector2(-7, -3), Vector2(0, -7), Vector2(5, -2), Vector2(1, 0), Vector2(-6, 1)], color.lightened(0.17))
+	var id := str(definition.get("id",""))
+	if dispense_mode=="powder":
+		Marks.dust(self,id,Vector2.ZERO,volume,color,0,10.8)
+	elif dispense_mode=="squeeze" or id in ["honey","yogurt"]:
+		_polygon([Vector2(-12,3),Vector2(-10,-4),Vector2(-3,-6),Vector2(0,-10),Vector2(4,-5),Vector2(11,-3),Vector2(12,4),Vector2(6,8),Vector2(-7,8)],color)
+		Marks.finish(self,id,Vector2.ZERO,10.0,color,.8)
+	else:
+		Marks.pool(self,id,Vector2.ZERO,10.4,color,0.0)
 	if layered:
 		draw_arc(Vector2(0, 2), 7, 0.1, PI - 0.1, 18, color.lightened(0.28), 2.0, true)
 	elif mixedness > 0.05:

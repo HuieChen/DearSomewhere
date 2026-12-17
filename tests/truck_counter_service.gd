@@ -96,7 +96,11 @@ func tomato() -> void:
 		await pointer(kitchen_view,rest,"up")
 		await pointer(kitchen_view,centre,"move")
 		await pointer(kitchen_view,centre,"down")
-	await pointer(kitchen_view,centre,"up")
+	var release_point := centre
+	if english:
+		# A fast drag lands the actual edge, not the end of the handle.
+		release_point = centre-board._knife_pose().basis_xform(board.EDGE_CENTRE-board.GRIP)
+	await pointer(kitchen_view,release_point,"up")
 	await pause(.51)
 	if not require(board.faces.size()==2,"press or fast handle drag gives one slice"):return
 	await capture_pan("sliced")

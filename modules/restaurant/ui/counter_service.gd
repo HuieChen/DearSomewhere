@@ -181,8 +181,8 @@ func _install_tools() -> void:
 	heat_note.add_theme_color_override("font_color",UI.INK)
 	heat_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	heat_note.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	heat_note.position = Vector2(1080,12)
-	heat_note.size = Vector2(406,62)
+	heat_note.position = Vector2(1080,9)
+	heat_note.size = Vector2(406,54)
 	heat_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	heat_note.hide()
 	lens.add_child(heat_note)
