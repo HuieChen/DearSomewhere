@@ -402,6 +402,8 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
     var next_action:Callable=campaign.satchel
     var caption_text:String=host._tr("背包","Bag")
     var room:int=campaign.task_room()
+    var stairs:String=campaign.task_stairs()
+    var action_name:="TasksToBag"
     # Reopen the same physical envelope at its saved state, without
     # extracting the pages or performing the optional address comparison.
     var irene:bool=host.view=="post_office_room" and room<0 and journey.token()=="war_letter:1"
@@ -409,24 +411,30 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
     if room>=0:
         caption_text=host._tr("去柜台","Counter") if room==0 else host._tr("去工作间","Workroom")
         next_action=campaign.go_to_task_room
+        action_name="TasksToRoom"
+    elif not stairs.is_empty():
+        caption_text=host._tr("上楼","Upstairs") if stairs=="up" else host._tr("下楼","Downstairs")
+        next_action=campaign.follow_task_stairs.bind(stairs)
+        action_name="TasksUpstairs" if stairs=="up" else "TasksDownstairs"
     elif away and host.view!="postal_loft":
+        action_name="TasksToMap"
         caption_text=host._tr("地图","Map")
         next_action=host._map.bind(campaign.show_tasks,false)
     elif irene:
+        action_name="TasksToInspect"
         var reading:Dictionary=journey.work("war_letter").get("answer",{})
         resume_reading=reading.get("extracted",false)
         caption_text=host._tr("继续读信","Resume") if resume_reading else host._tr("查看信封","Envelope")
         next_action=campaign.open_current
     elif campaign.can_inspect_here():
+        action_name="TasksToInspect"
         caption_text=host._tr("到柜台查看","Inspect mail")
         next_action=campaign.open_current
     var bag:=UI.tool_action(paper,caption_text,Rect2(Vector2(874,729)-region.position,Vector2(159,52)),next_action)
     UI.fit_action(bag,24)
     if resume_reading:
         bag.accessibility_name=host._tr("继续读艾琳的信","Resume reading Irene’s letter")
-    bag.name="TasksToMap" if away and host.view!="postal_loft" else "TasksToBag"
-    if room>=0:bag.name="TasksToRoom"
-    elif irene or campaign.can_inspect_here():bag.name="TasksToInspect"
+    bag.name=action_name
     var notes:=UI.tool_action(paper,host._tr("随信手记","Notes"),Rect2(Vector2(1046,729)-region.position,Vector2(160,52)),campaign.show_mail_records)
     notes.name="OpenMailRecords"
     notes.accessibility_name=host._tr("随信手记","Field notes")
