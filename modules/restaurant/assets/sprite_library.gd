@@ -163,6 +163,85 @@ static func team_jpeg_manifest() -> Dictionary:
 		_team_jpeg = JSON.parse_string(FileAccess.get_file_as_string("res://modules/restaurant/assets/team_jpeg_manifest.json"))
 	return _team_jpeg
 
+# Native-pixel windows on the supplied black-backed sheets. Include the
+# thumbnail's padding so the same UV still lands on the same piece of skin.
+# The onion has its own transparent close-up. Keep geometry, slice weights
+# and knife hits on the calibrated masks returned by food().
+const PAINT_WINDOWS := {
+	"carrot": Rect2i(492,160,393,408),
+	"potato": Rect2i(216,257,140,148),
+	"eggplant": Rect2i(452,256,98,197),
+	"zucchini": Rect2i(536,403,111,133),
+	"bell_pepper_yellow": Rect2i(530,302,172,196),
+	"bell_pepper_gold": Rect2i(530,300,172,195),
+	"bell_pepper_lavender": Rect2i(535,302,162,298),
+	"bell_pepper_green": Rect2i(400,227,124,169),
+	"bell_pepper_orange": Rect2i(397,227,130,155),
+	"bell_pepper_white": Rect2i(530,302,173,226),
+	"bell_pepper_brown": Rect2i(532,302,170,203),
+	"bell_pepper_purple": Rect2i(530,302,175,236),
+}
+
+const Bitmap = preload("res://scripts/rebuild/authored_bitmap.gd")
+
+static func _recover_coverage(crop: Image, guide: Image) -> void:
+	var size := crop.get_size()
+	crop.convert(Image.FORMAT_RGBA8)
+	# Recover coverage from the black matte, relative to the local paint.
+	# A single luminance cutoff would eat purple shadows and leave a dark
+	# outline on the pale vegetables. The old alpha also rejects JPEG specks.
+	if guide.is_compressed() and guide.decompress() != OK: return
+	guide.clear_mipmaps()
+	guide.convert(Image.FORMAT_RGBA8)
+	guide.resize(size.x,size.y,Image.INTERPOLATE_BILINEAR)
+	var ref := guide.get_data()
+	var raw := crop.get_data()
+	var data := raw.duplicate()
+	var row := size.x * 4
+	var adjacent := PackedInt32Array([-4,4,-row,row,-row-4,-row+4,row-4,row+4])
+	for i in range(0, data.size(), 4):
+		var peak := maxi(raw[i],maxi(raw[i+1],raw[i+2]))
+		if ref[i+3] < 8 or peak < 24:
+			data[i+3] = 0
+			continue
+		if ref[i+3] >= 245 and peak > 110: continue
+		# JPEG ringing can be inside the soft guide. Distinguish it from
+		# real dark pigment by looking for an adjacent bit of backing.
+		var edge := ref[i+3] < 245
+		var inside := i
+		var brightest := peak
+		for offset in adjacent:
+			var n := i + offset
+			if n < 0 or n >= raw.size(): continue
+			var level := maxi(raw[n],maxi(raw[n+1],raw[n+2]))
+			if level < 24: edge = true
+			if level > brightest:
+				brightest = level
+				inside = n
+		if not edge: continue
+		var coverage := float(peak) / maxf(68.0,brightest)
+		data[i+3] = roundi(255.0 * smoothstep(.20,.85,coverage))
+		var pigment := smoothstep(.32,.93,coverage)
+		for channel in 3:
+			data[i+channel] = roundi(lerpf(raw[inside+channel],raw[i+channel],pigment))
+	crop.set_data(size.x,size.y,false,Image.FORMAT_RGBA8,data)
+
+static func surface_paint(id: String, mask: Texture2D) -> Texture2D:
+	if not prepared_enabled or not PAINT_WINDOWS.has(id): return mask
+	var key := "paint:" + id
+	if _cache.has(key): return _cache[key]
+	var entry: Dictionary = team_jpeg_manifest().get(id, {})
+	var path := str(entry.get("path", ""))
+	if path.is_empty(): return mask
+	var box: Rect2i = PAINT_WINDOWS[id]
+	# Standalone kitchens may bypass the street's stock preparation.
+	var process := Callable() if Bitmap.queued("%s|%s" % [path,box]) else _recover_coverage.bind(mask.get_image())
+	var crop := Bitmap.take_prepared(path,true,box,process).pixels
+	if crop == null or crop.is_empty() or crop.detect_alpha() == Image.ALPHA_NONE: return mask
+	var paint := ImageTexture.create_from_image(crop)
+	_cache[key] = paint
+	return paint
+
 static func team_jpeg_food(id: String) -> Texture2D:
 	var entry: Dictionary = team_jpeg_manifest().get(id, {})
 	if entry.is_empty(): return null
@@ -507,10 +586,31 @@ static func truck_mask(art: Texture2D) -> BitMap:
 
 static func prepare_truck_stock(tree: SceneTree) -> void:
 	var started := Time.get_ticks_usec()
+	# Decode the supplied sheets while the cupboards are opening. A worker
+	# only handles private CPU images. Never read back a texture on a worker.
+	var pending: Array[String] = []
+	for id: String in PAINT_WINDOWS:
+		if not prepared_enabled or _cache.has("paint:" + id): continue
+		var path: String = team_jpeg_manifest()[id].path
+		if not FileAccess.file_exists(path): continue
+		var mask := food(id)
+		if mask == null: continue
+		Bitmap.prepare_image(path,true,PAINT_WINDOWS[id],_recover_coverage.bind(mask.get_image()))
+		pending.append(id)
+		if Time.get_ticks_usec() - started >= 4000:
+			await tree.process_frame
+			started = Time.get_ticks_usec()
 	for id: String in TruckArt.parts():
 		var art := food(id)
 		if art == null: art = TruckArt.texture(id)
 		truck_mask(art)
+		if Time.get_ticks_usec() - started >= 4000:
+			await tree.process_frame
+			started = Time.get_ticks_usec()
+	for id in pending:
+		var path: String = team_jpeg_manifest()[id].path
+		while Bitmap.preparing(path, PAINT_WINDOWS[id]): await tree.process_frame
+		surface_paint(id,food(id))
 		if Time.get_ticks_usec() - started >= 4000:
 			await tree.process_frame
 			started = Time.get_ticks_usec()

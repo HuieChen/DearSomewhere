@@ -92,6 +92,8 @@ func _draw() -> void :
 			preload("res://modules/restaurant/assets/ingredient_finish.gd").pool(self,thermal,definition,Vector2(0,rect.size.y*.085*(1.-liquid)),rect.size*spread)
 			if solid<0.025: return
 			rect=Rect2(rect.position*sqrt(solid),rect.size*sqrt(solid))
+		if not cut:
+			painted = library.surface_paint(library.art_id(definition), painted)
 		_draw_supported_texture(painted, rect, pressure_ink())
 		if id == "egg" and crack_progress > 0.0:
 			_draw_egg_fissure(rect)

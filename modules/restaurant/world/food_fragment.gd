@@ -55,7 +55,7 @@ func _ready() -> void:
 	_inside = preload("res://modules/restaurant/assets/cut_state_library.gd").interior_texture(str(definition.get("id","")))
 	_volume_profile = Volume.profile(definition)
 	_sections = Volume.sections(polygon,art_offset,source_scale,definition,library)
-	_skin = _textured_face(source)
+	_skin = _textured_face(library.surface_paint(library.art_id(definition), source))
 	for section in _sections:
 		var face:=Polygon2D.new()
 		face.antialiased=true
