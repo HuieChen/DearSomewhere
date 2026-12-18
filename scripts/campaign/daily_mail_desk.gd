@@ -32,6 +32,9 @@ var controller:Node
 var small:=false
 var lifting:=false
 var _keyboard_pickup_available_at:=0
+var _room_day:=0
+var _room_language:=""
+var _address_dust:Array[float]=[]
 
 class DeskLetter extends Button:
     var face:Control
@@ -77,6 +80,32 @@ static func bare(button:Button)->Button:
     button.add_theme_stylebox_override("focus",UI.ink_focus(Color("fff0d72c")))
     return button
 
+func _remaining(batch:Array)->Array[String]:
+    var pending:Array[String]=[]
+    for id:String in batch:
+        var state:Dictionary=controller.journey.state.events[id]
+        if not state.done and not state.get("collected",false) and int(state.step)<(2 if id=="grandmother" else 1):
+            pending.append(id)
+    return pending
+
+# The far view uses fixed batch slots. Keep the projected paper and glass
+# where they are. Rebuild on a different batch, a restored item or new ink.
+func refresh_room_pile()->bool:
+    if not small or not has_node("CounterMagnifier") or _room_day!=controller.journey.state.day:return false
+    if _room_language!=controller.host.preferences.values.language:return false
+    var batch:Array=BATCHES[_room_day-1]
+    var pending:=_remaining(batch)
+    if "mayor" in pending and _address_dust!=preload("res://scripts/campaign/mail_dust.gd").saved_coverage(controller.journey,"mayor"):return false
+    for id:String in pending:
+        if not has_node("DeskLetter_"+id):return false
+    for id:String in batch:
+        if id in pending:continue
+        var old:=get_node_or_null("DeskLetter_"+id)
+        if old!=null:
+            remove_child(old)
+            old.queue_free()
+    return true
+
 func configure(owner_node:Node,room_view:bool=false,spread_arrival:bool=false)->void:
     controller=owner_node
     small=room_view
@@ -89,12 +118,12 @@ func configure(owner_node:Node,room_view:bool=false,spread_arrival:bool=false)->
         UI.place(table,self,Rect2(712,641,498,160))
         table.pressed.connect(controller.approach_sorting_counter)
     var day:int=controller.journey.state.day
-    var pending:Array=[]
     var batch:Array=BATCHES[day-1]
-    for id:String in batch:
-        var state:Dictionary=controller.journey.state.events[id]
-        if not state.done and not state.get("collected",false) and int(state.step)<(2 if id=="grandmother" else 1):
-            pending.append(id)
+    var pending:=_remaining(batch)
+    if small:
+        _room_day=day
+        _room_language=controller.host.preferences.values.language
+        if "mayor" in pending:_address_dust=preload("res://scripts/campaign/mail_dust.gd").saved_coverage(controller.journey,"mayor")
     if small:
         pending.sort_custom(func(a:String,b:String)->bool:return SLOT_DEPTH[batch.find(a)]<SLOT_DEPTH[batch.find(b)])
     for id:String in pending:
@@ -232,7 +261,7 @@ func _letter(id:String,index:int,total:int)->Button:
         lift.tween_property(shadow,"position",Vector2(7,15),.16)
         await lift.finished
         lifting=false
-        controller.pick_desk_letter(id))
+        if is_inside_tree() and controller.host.modal==self:controller.pick_desk_letter(id))
     if small:btn.focus_mode=Control.FOCUS_NONE
     return btn
 

@@ -127,9 +127,13 @@ func run()->void:
     var post := pile.get_node("DeskLetter_offer/LetterFace/Authored_zhou_ad").get_child(0) as Polygon2D
     var printed_edge:Vector4=(post.material as ShaderMaterial).get_shader_parameter("print_trim")
     verify(post.texture.resource_path.ends_with("/zhou_ad.jpg") and post.polygon.size()==4 and printed_edge.z>0,"the original printed POST card uses a smooth continuous edge")
+    var room_tool:int=host.stage.get_node("CounterMailPile/CounterMagnifier").get_instance_id()
+    var untouched:int=host.stage.get_node("CounterMailPile/DeskLetter_mayor").get_instance_id()
     var selected:Control=pile.get_node("DeskLetter_offer")
     await click_at(selected.get_global_rect().get_center());await settle(.45)
     if not verify(j.state.events.offer.collected and j.token()=="grandmother:1","picking a later envelope puts it in the bag without skipping the current delivery"):quit(1);return
+    verify(not host.stage.has_node("CounterMailPile/DeskLetter_offer") and host.stage.get_node("CounterMailPile/DeskLetter_mayor").get_instance_id()==untouched,"collecting one letter leaves its neighbour in place without redrawing it")
+    verify(host.stage.get_node("CounterMailPile/CounterMagnifier").get_instance_id()==room_tool,"taking a letter preserves the room magnifier")
     verify(j.load_journey() and j.state.events.offer.collected,"early pickup survives reload")
     # Resume the second part at the point where the carried letter becomes actionable.
     for id:String in ["grandmother","mayor"]:
@@ -334,7 +338,11 @@ func run()->void:
     await settle(.40)
     var figure:Control=host.campaign.supplied_actor
     verify(is_instance_valid(figure) and figure.self_modulate.a<.01,"the small figure fades behind Saturday's close-up")
+    # The restored scene includes Anne asking to see the portfolio. Pagination
+    # depends on both the font and viewport, so follow the fitted dialogue.
+    var written:Array=host.campaign._dialogue_pages(j.current_step().turns,"en" if english else "zh")
     var reply:Array[String]=[]
+    var speakers:Array[String]=[]
     verify(host.campaign._strip_art.has("Siri") and host.campaign._strip_art.has(host.campaign.SaturdayComic.TRUCK),"street and performer already available during dialogue")
     var last_frame_us := Time.get_ticks_usec()
     var before_frames: Array[int] = [last_frame_us,0]
@@ -343,12 +351,14 @@ func run()->void:
         before_frames[1]=maxi(before_frames[1],now-before_frames[0])
         before_frames[0]=now
     process_frame.connect(sample_frame)
-    for page in 8:
+    for page in written.size()*2+1:
         if j.token()!="offer:1" or node("ReadDialogue")==null:break
         var line:String=node("SpokenLine").get_parsed_text()
         if reply.is_empty() or reply.back()!=line:
             reply.append(line)
-            verify(node("Speaker").text==("Saturday" if english else "周晓六"),"only the artist speaks")
+            speakers.append(node("Speaker").text)
+            var index:=reply.size()-1
+            verify(index<written.size() and speakers.back()==written[index].speaker and line==written[index].text,"speaker and line match the restored script on page "+str(index+1))
             verify(node("AskResident")==null and node("SaturdayStrip")==null,"no detour or premature reveal")
             if not evidence.is_empty():await shot("saturday-"+str(reply.size()))
         # The evidence PNG is encoded synchronously after the draw call.
@@ -359,7 +369,11 @@ func run()->void:
     process_frame.disconnect(sample_frame)
     print("STRIP_SWITCH_MAX_US ",before_frames[1])
     verify(j.state.events.offer.done,"addressee confirms the sealed item")
-    verify(reply.size()==3 and ("comic" if english else "四格漫画") in reply.back(),"two quick reactions and one invitation")
+    verify(reply.size()==written.size() and speakers.has("Anne") and not speakers.is_empty() and speakers.back()==("Saturday" if english else "周晓六"),"Anne and Saturday finish the complete exchange")
+    var spoken:="".join(reply).replace("\n","").replace(" ","").to_lower()
+    var invitation:=spoken.find("comic" if english else "四格")
+    var portfolio:=spoken.find("portfolio" if english else "作品集")
+    verify(portfolio>=0 and invitation>portfolio and spoken.find("gull" if english else "海鸥")>invitation,"the portfolio motivates the comic and the gull is mentioned before opening")
     verify(not j.delivery_record("offer:1").is_empty() and node("DeliveryReceipt")==null,"saved receipt without a second prompt")
     var strip:=node("SaturdayStrip") as Control
     verify(is_instance_valid(figure) and figure==host.campaign.supplied_actor and figure.self_modulate.a>.95,"the same Saturday returns behind her drawing")
@@ -466,12 +480,16 @@ func check_bookshop_print()->void:
     if not verify(j.token()=="maya_fracture:1" and "maya_photo" not in owned,"before Maya shares the print"):return
     host.campaign.open_current(false,true)
     await settle(.55)
+    var staged:Texture2D=host.modal.get_meta("next_print") if is_instance_valid(host.modal) and host.modal.has_meta("next_print") else null
+    verify(staged!=null and staged.resource_path==host.campaign.Photos.info("maya_photo").path,"only Maya's original is ready at the counter")
+    verify(host.campaign.Photos.owned(j.state)==owned and node("KeptPhotoViewer")==null,"no early ownership or viewer during the conversation")
     for step in 20:
         if node("ReadDialogue")==null:break
         await click(host.modal.advance_name)
     await settle(.45)
     var viewer:=node("KeptPhotoViewer")
     if not verify(viewer!=null and viewer.photo_id=="maya_photo","from Maya directly to one real photo"):return
+    verify(viewer.print_art.texture==staged,"viewer reuses the prepared print")
     verify(viewer.find_children("KeptPhoto_*","TextureRect",true,false).size()==1,"one photograph on screen")
     verify(host.campaign.Photos.owned(j.state).size()==owned.size()+1,"only one print added")
     if not evidence.is_empty():await shot("bookshop-print")

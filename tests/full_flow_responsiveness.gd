@@ -158,7 +158,7 @@ func _observe_frame() -> void:
         var elapsed := now - _last_tick
         if not _samples.has(day): _samples[day] = []
         _samples[day].append(elapsed)
-        for key in ["theo:1","maya_fracture:0","dog_gift:2","future_self:1"]:
+        for key in ["theo:1","maya_fracture:0","dog_gift:2","future_self:1","cover_letter:0","cover_letter:3"]:
             if key != token and not (" "+key) in _previous_step: continue
             if not _hotspots.has(key): _hotspots[key] = {"count":0, "peak":0, "where":""}
             _hotspots[key].count += 1
@@ -171,6 +171,10 @@ func _observe_frame() -> void:
             print("NAONAO_DIALOGUE_US ",elapsed)
         if token=="dog_gift:1" and "CampaignPaper" in step and not "CampaignPaper" in _previous_step:
             print("GIFT_PHOTOS_US ",elapsed)
+        if "DailyMailDesk" in _previous_step and "CampaignPaper" in step:
+            print("COUNTER_TO_PAPER_US ",token," ",elapsed)
+        if "KeptPhotoViewer" in step and "KeptPhotoViewer" not in _previous_step:
+            print("PRINT_OPEN_US ",host.modal.photo_id," ",elapsed)
         if "SaturdayComic" in step and "SaturdayComic" not in _previous_step:
             print("COMIC_LOAD_US ", elapsed)
         if elapsed >= 50000:

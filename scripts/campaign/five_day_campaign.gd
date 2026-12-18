@@ -223,10 +223,11 @@ func pick_desk_letter(id:String)->void:
         host._show_save_problem(localized_error(journey.last_error))
         return
     host.sound.play("paper")
-    mount()
     if personal_pickup:
+        # The committed step refreshes the counter once the letter is out.
         _after_committed_step("grandmother:1")
         return
+    mount()
     if not journey.available(id):
         _show_pile()
         return
@@ -800,12 +801,13 @@ func mount(spread_arrival:bool=false)->void:
         if journey.state.events.radio.done:
             host._street_road.field_sound.enable_arthur_radio()
     if host.view=="post_office_room":
-        var old_pile:=host.stage.get_node_or_null("CounterMailPile") as Control
-        if is_instance_valid(old_pile):host.stage.remove_child(old_pile);old_pile.queue_free()
-        var pile:=DailyDesk.new();pile.name="CounterMailPile"
-        UI.place(pile,host.stage,Rect2(0,0,1600,900))
-        pile.z_index=2
-        await pile.configure(self,true,spread_arrival)
+        var old_pile:=host.stage.get_node_or_null("CounterMailPile") as DailyDesk
+        if spread_arrival or not is_instance_valid(old_pile) or not old_pile.refresh_room_pile():
+            if is_instance_valid(old_pile):host.stage.remove_child(old_pile);old_pile.queue_free()
+            var pile:=DailyDesk.new();pile.name="CounterMailPile"
+            UI.place(pile,host.stage,Rect2(0,0,1600,900))
+            pile.z_index=2
+            await pile.configure(self,true,spread_arrival)
         var old:Node=host.stage.get_node_or_null("AtticEntry")
         if old!=null:
             host.stage.remove_child(old)
@@ -1423,6 +1425,34 @@ func open_current(during_passage:bool=false, from_dialogue_cue := false)->void:
         return
     _open_paper(current)
 
+# Only the current scene holds its next print, until the viewer takes over.
+# No evidence, inventory entry or click target exists before submit succeeds.
+var _loading_print: String = ""
+
+func _prepare_print(holder: Control, current: Dictionary) -> void:
+    if not _loading_print.is_empty() or current.get("ambient",false):return
+    for key:String in current.get("gives",{}):
+        if not Photos.has(key):continue
+        var path:=str(Photos.info(key).path)
+        if ResourceLoader.has_cached(path):
+            holder.set_meta("next_print",load(path))
+            return
+        if ResourceLoader.load_threaded_request(path,"Texture2D")!=OK:return
+        _loading_print=path
+        while ResourceLoader.load_threaded_get_status(path)==ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+            await get_tree().process_frame
+            if _loading_print!=path:return
+        var texture:=ResourceLoader.load_threaded_get(path) as Texture2D
+        _loading_print=""
+        if texture!=null and is_instance_valid(holder) and holder.is_inside_tree():
+            holder.set_meta("next_print",texture)
+        return
+
+func _exit_tree()->void:
+    if not _loading_print.is_empty():
+        ResourceLoader.load_threaded_get(_loading_print)
+        _loading_print=""
+
 func _open_paper(current:Dictionary)->void:
     if journey.token()=="anonymous:0":
         host._map()
@@ -1451,6 +1481,7 @@ func _open_paper(current:Dictionary)->void:
         paper.process_mode=Node.PROCESS_MODE_DISABLED
         paper.modulate.a=0.0
     UI.place(paper,host,Rect2(0,0,1600,900))
+    _prepare_print(paper,current)
     await paper.configure(self,current)
     if last:
         if not is_inside_tree():return
@@ -2046,6 +2077,7 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
     dialogue.light_source=host.walker
     host.modal=dialogue
     UI.place(dialogue,host,Rect2(0,0,1600,900))
+    _prepare_print(dialogue,current)
     if current.has("revisit") or (not current.get("ambient",false) and journey.token() in ["maya_fracture:1","maya_private:0","rae:2","last_letter:0","somewhere:2"]):
         host.sound.play_emotional(dialogue)
     var portraits:Dictionary=preload("res://scripts/campaign/campaign_art.gd").get_binding("portraits",{})

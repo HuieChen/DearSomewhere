@@ -86,8 +86,34 @@ func run() -> void:
             await settle(.24)
             verify(first.get_global_transform()==rest and first.get_node("LetterFace").position.y<0.0,fixture+" hover lifts the artwork while the hit area stays fixed")
             await shot(fixture)
+            # Start a pickup, then back out before the lifted letter reaches the hand.
+            for pressed:bool in [true,false]:
+                var mouse:=InputEventMouseButton.new()
+                mouse.position=motion.position
+                mouse.global_position=mouse.position
+                mouse.button_index=MOUSE_BUTTON_LEFT
+                mouse.pressed=pressed
+                Input.parse_input_event(mouse)
+                await process_frame
+            verify(is_instance_valid(host.modal) and host.modal.lifting,fixture+" the letter is in flight")
             await key(KEY_ESCAPE)
             verify(not is_instance_valid(host.modal) and save_before==FileAccess.get_file_as_bytes(journey.path), fixture+" leaving restores the room and leaves mail untouched")
+            var pile:=host.stage.get_node("CounterMailPile") as Control
+            var glass:int=pile.get_node("CounterMagnifier").get_instance_id()
+            host.campaign.mount()
+            verify(host.stage.get_node("CounterMailPile/CounterMagnifier").get_instance_id()==glass,fixture+" cancel keeps the room pile intact")
+            # Recreate a save rollback without touching the actual file.
+            journey.state.events[id].collected=true
+            host.campaign.mount()
+            verify(not host.stage.has_node("CounterMailPile/DeskLetter_"+id),fixture+" collected paper has no stale target")
+            journey.state.events[id].collected=false
+            host.campaign.mount()
+            verify(host.stage.has_node("CounterMailPile/DeskLetter_"+id),fixture+" restoring an earlier step brings the paper back")
+            var restored:=host.stage.get_node("CounterMailPile/DeskLetter_"+id) as Control
+            await click_at(restored.get_global_transform()*(restored.size*.5))
+            await settle(.45)
+            verify(node("DailyMailDesk")!=null and node("DailyMailDesk").has_node("DeskLetter_"+id),fixture+" the restored paper still opens the counter")
+            await key(KEY_ESCAPE)
         host.queue_free()
         await process_frame
     print("SORTING_COUNTER checks=%d failures=%d"%[checks,errors.size()])
