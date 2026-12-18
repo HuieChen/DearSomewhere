@@ -262,6 +262,30 @@ func run()->void:
     await full_board(view,board,["tomato","onion","mushroom","potato","carrot","cucumber"],"full-board")
     await finish()
 
+# Measure both flanks away from the stem, specular flecks and bottom fold.
+# With the black-backed source a few columns used to be almost black even
+# when the sample was opaque. Keep the darker side of the fruit darker.
+func pepper_edge(paint:Image)->void:
+    var darkest:=255
+    var left:=0
+    var right:=0
+    var count:=0
+    for y in range(60,112):
+        var a:=0
+        var b:=paint.get_width()-1
+        while a<b and paint.get_pixel(a,y).a<.5:a+=1
+        while b>a and paint.get_pixel(b,y).a<.5:b-=1
+        if b-a<90:continue
+        var l:=paint.get_pixel(a,y).r8
+        var r:=paint.get_pixel(b,y).r8
+        darkest=mini(darkest,mini(l,r))
+        left+=l;right+=r;count+=1
+    print("PEPPER_EDGE ",count," rows, min red ",darkest,", mean left/right ",left/maxf(1,count)," ",right/maxf(1,count))
+    check(count==52,"orange pepper silhouette remains full")
+    check(darkest>=130,"no dark backing on either exposed flank")
+    check(left>right and right>count*150,"orange pepper retains the red shaded flank")
+    check(paint.get_pixel(90,10).g>paint.get_pixel(90,10).r,"green pepper stem retained")
+
 # Check the lens against the art the counter actually unpacks. Bottles go to
 # the seasoning rack and the cupboard props are outside this ingredient pass.
 func stock_sizes(board:Control)->void:
@@ -305,6 +329,7 @@ func stock_sizes(board:Control)->void:
                 check(dim.x>=paint.get_width()*1.8 and dim.y>=paint.get_height()*1.8,"native paint present "+id)
                 check(detail==library.surface_paint(id,paint),"whole and cut paint share the cached crop "+id)
                 var pixels:=detail.get_image()
+                if id=="bell_pepper_orange":pepper_edge(pixels)
                 check(pixels.has_mipmaps() and pixels.get_pixel(0,0).a==0.0,"transparent margins and mip levels "+id)
             var span:Vector2=library.fit(paint,Vector2.ZERO,Vector2(78,78)).size
             var drawn:Vector2=span*face.art.global_transform.get_scale().abs()

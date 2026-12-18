@@ -185,7 +185,32 @@ const PAINT_WINDOWS := {
 
 const Bitmap = preload("res://scripts/rebuild/authored_bitmap.gd")
 
-static func _recover_coverage(crop: Image, guide: Image) -> void:
+# On the orange pepper, red JPEG bleed extends beyond the one-pixel
+# black matte. Use a red skin sample opposite the backing, never the
+# brightest neighbour (which can be a glint or the green stem).
+static func _orange_pepper_edge(raw: PackedByteArray, data: PackedByteArray, row: int, offsets: PackedInt32Array) -> void:
+	for i in range(row * 2, raw.size() - row * 2, 4):
+		if data[i+3] == 0 or raw[i] <= raw[i+1] or raw[i] >= 205: continue
+		if i % row < 8 or i % row >= row - 8: continue
+		var skin := i
+		var contrast := 0
+		for step in offsets:
+			var outer: int = i - 2 * step
+			if maxi(raw[outer],maxi(raw[outer+1],raw[outer+2])) > 56: continue
+			var inner: int = i + 2 * step
+			if raw[inner] < 138 or raw[inner] - raw[inner+1] < 75: continue
+			var difference: int = raw[inner] - raw[outer]
+			if difference > contrast:
+				contrast = difference
+				skin = inner
+		if skin == i: continue
+		var coverage := float(raw[i]) / raw[skin]
+		data[i+3] = mini(data[i+3], roundi(255.0 * smoothstep(.26, .81, coverage)))
+		var keep := smoothstep(.85, 1.0, coverage)
+		for channel in 3:
+			data[i+channel] = roundi(lerpf(raw[skin+channel], raw[i+channel], keep))
+
+static func _recover_coverage(crop: Image, guide: Image, id: String) -> void:
 	var size := crop.get_size()
 	crop.convert(Image.FORMAT_RGBA8)
 	# Recover coverage from the black matte, relative to the local paint.
@@ -229,6 +254,8 @@ static func _recover_coverage(crop: Image, guide: Image) -> void:
 		var pigment := smoothstep(.45,1.0,coverage)
 		for channel in 3:
 			data[i+channel] = roundi(lerpf(raw[inside+channel],raw[i+channel],pigment))
+	if id == "bell_pepper_orange":
+		_orange_pepper_edge(raw,data,row,adjacent)
 	crop.set_data(size.x,size.y,false,Image.FORMAT_RGBA8,data)
 
 static func surface_paint(id: String, mask: Texture2D) -> Texture2D:
@@ -240,7 +267,7 @@ static func surface_paint(id: String, mask: Texture2D) -> Texture2D:
 	if path.is_empty(): return mask
 	var box: Rect2i = PAINT_WINDOWS[id]
 	# Standalone kitchens may bypass the street's stock preparation.
-	var process := Callable() if Bitmap.queued("%s|%s" % [path,box]) else _recover_coverage.bind(mask.get_image())
+	var process := Callable() if Bitmap.queued("%s|%s" % [path,box]) else _recover_coverage.bind(mask.get_image(),id)
 	var crop := Bitmap.take_prepared(path,true,box,process).pixels
 	if crop == null or crop.is_empty() or crop.detect_alpha() == Image.ALPHA_NONE: return mask
 	var paint := ImageTexture.create_from_image(crop)
@@ -613,7 +640,7 @@ static func prepare_truck_stock(tree: SceneTree) -> void:
 		if not FileAccess.file_exists(path): continue
 		var mask := food(id)
 		if mask == null: continue
-		Bitmap.prepare_image(path,true,PAINT_WINDOWS[id],_recover_coverage.bind(mask.get_image()))
+		Bitmap.prepare_image(path,true,PAINT_WINDOWS[id],_recover_coverage.bind(mask.get_image(),id))
 		pending.append(id)
 		if Time.get_ticks_usec() - started >= 4000:
 			await tree.process_frame

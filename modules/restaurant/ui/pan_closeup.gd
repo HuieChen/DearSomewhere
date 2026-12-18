@@ -579,7 +579,10 @@ func _process(dt: float) -> void:
 	hint.visible = not is_instance_valid(game.prep.rim_egg) and (_tip_for>0 or (not has_food and (not pieces.is_empty() or _wet>0.0 or offer_oil)))
 	if _tip_for>0: pass
 	elif offer_oil:
-		hint.text = "Drag in some oil" if english else "先拖油瓶，倒点油"
+		if is_instance_valid(game.service) and game.service.board_fills_pan:
+			hint.text = "Add the food first" if english else "这批菜刚好一锅，直接下锅吧"
+		else:
+			hint.text = "Drag in some oil" if english else "先拖油瓶，倒点油"
 	elif not has_food and not pieces.is_empty():
 		if not game.prep.pending.is_empty() or game.prep._settling>0.0:
 			hint.visible = false

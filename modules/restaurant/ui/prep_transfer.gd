@@ -120,12 +120,27 @@ func choose(parent:Control) -> void:
 static func _volume(kg:float, definition:Dictionary) -> float:
 	return kg*1000.0/maxf(.2,float(definition.get("density_g_ml",1.0)))
 
-func fits_after_draining(ids:Array) -> bool:
+func has_piece_room(extra:int) -> bool:
+	var count := extra
+	for batch in batches().values():
+		count += batch.size()
+	return game.session.has_portion_room(false,count)
+
+# The player can ladle out water, but cannot undo oil. Reserve space for
+# everything already committed, including cuts still falling off the board.
+func space_after_draining() -> float:
 	var w = game.world
 	var space:float = w.PAN_CAPACITY_ML - (w.pan_contents_ml()-w.pan.water_ml)
 	for batch in batches().values():
 		for item in batch:
 			space -= _volume(item.mass,item.get_meta("definition"))
+	for item in _falling:
+		if is_instance_valid(item) and not item.is_queued_for_deletion() and not item.get_meta("enrolled",false) and not item.get_meta("pending",false):
+			space -= _volume(item.mass,item.get_meta("definition"))
+	return space
+
+func fits_after_draining(ids:Array) -> bool:
+	var space := space_after_draining()
 	for id in ids:
 		var definition:Dictionary = game._definition(id)
 		space -= _volume(clampf(float(definition.get("mass",.15)),.01,3.0),definition)

@@ -595,6 +595,9 @@ func _try_cut(p: Vector2) -> void:
 		_sample = p
 
 func _split(body: RigidBody2D, line: PackedVector2Array, axis: Vector2, press := false) -> void:
+	if is_instance_valid(game.service) and not game.prep.has_piece_room(1):
+		note("切块够多了，可以下锅了。","Enough pieces. Add them to the pan.")
+		return
 	var midpoint := (line[0]+line[1])*.5
 	var response := Cutting.profile(body.get_meta("definition",{}),body.get_meta("thermal",{}))
 	var parts: Array = game.world.split_food(body,axis.orthogonal(),midpoint,6)
