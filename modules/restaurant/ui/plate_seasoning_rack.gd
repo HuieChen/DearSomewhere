@@ -5,7 +5,8 @@ const UI = preload("res://scripts/ui/paper_ui.gd")
 const Art = preload("res://modules/restaurant/assets/sprite_library.gd")
 const TruckArt = preload("res://modules/restaurant/assets/truck_art.gd")
 const COLUMNS := 6
-const ROW_HEIGHT := 94.0
+const ROW_HEIGHT := 134.0
+const JAR_HEIGHT := 112.0
 const BORDER := 6.0
 var _wood: Texture2D
 var _plate: Control
@@ -46,7 +47,7 @@ func _restore_tool() -> void:
 func _jar_rect(index: int) -> Rect2:
 	var slot := _slot(index)
 	var extent := _jars[index].get_size()
-	extent *= minf((slot.size.x - 10) / extent.x,72.0 / extent.y)
+	extent *= minf((slot.size.x - 8) / extent.x,JAR_HEIGHT / extent.y)
 	return Rect2(Vector2(slot.get_center().x,slot.end.y - 10.0) - Vector2(extent.x*.5,extent.y),extent)
 
 func _slot(index: int) -> Rect2:
@@ -116,11 +117,11 @@ func _draw() -> void:
 			draw_style_box(UI.label_stock(Color("fff2c0",.65 if selected else .37),Vector2.ZERO),slot.grow_individual(-3,-3,-3,-8))
 		if selected: draw_rect(Rect2(foot.x - 21,foot.y + 2,42,5),Color("ffdc83"))
 		if _away == i or not is_instance_valid(_jars[i]): continue
-		var lift := (1.0 - pow(1.0 - _lift,3)) * 7.0 if _hover == i else 0.0
-		draw_set_transform(foot,0,Vector2(1,.23))
-		draw_circle(Vector2(1,1),20 - lift*.45,Color("613c26",.26),true,-1,true)
-		draw_set_transform(Vector2.ZERO)
+		var lift := (1.0 - pow(1.0 - _lift,3)) * 9.0 if _hover == i else 0.0
 		var jar := _jar_rect(i)
+		draw_set_transform(foot,0,Vector2(1,.19))
+		draw_circle(Vector2(1,1),jar.size.x*.44 - lift*.30,Color("613c26",.26),true,-1,true)
+		draw_set_transform(Vector2.ZERO)
 		jar.position.y -= lift
 		var tint := Color.WHITE if not _list.is_item_disabled(i) else Color(1,1,1,.36)
 		draw_texture_rect(_jars[i],jar,false,tint)

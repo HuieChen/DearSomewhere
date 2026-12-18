@@ -2613,7 +2613,10 @@ func _show_plating(review_before_serving := false) -> void :
 	var columns: = _row(modal_body)
 	_plating_canvas = preload("res://modules/restaurant/ui/plating_canvas.gd").new()
 	_plating_canvas.game = self
-	_plating_canvas.custom_minimum_size = Vector2(906, 593)
+	# The plate already fits by height. Use the side margins for a wider
+	# six-jar shelf without rescaling the dish or its input projection.
+	var with_shelf := is_instance_valid(service)
+	_plating_canvas.custom_minimum_size = Vector2(888 if with_shelf else 906, 593)
 	_plating_canvas.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	columns.add_child(_plating_canvas)
 	_plating_canvas.changed.connect(_plating_changed)
@@ -2621,13 +2624,13 @@ func _show_plating(review_before_serving := false) -> void :
 	tools.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tools.add_theme_constant_override("separation", 8)
 	var tools_scroll: = ScrollContainer.new()
-	tools_scroll.custom_minimum_size = Vector2(452, 593)
+	tools_scroll.custom_minimum_size = Vector2(550 if with_shelf else 452, 593)
 	tools_scroll.follow_focus = true
 	tools_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	columns.add_child(tools_scroll)
 	tools_scroll.add_child(tools)
 	var vessel_row := _row(tools)
-	var broth_row := VBoxContainer.new()
+	var broth_row: BoxContainer = HBoxContainer.new() if with_shelf else VBoxContainer.new()
 	broth_row.add_theme_constant_override("separation", 8)
 	tools.add_child(broth_row)
 	var dishes := ButtonGroup.new()
@@ -2648,8 +2651,8 @@ func _show_plating(review_before_serving := false) -> void :
 		control.pressed.connect(sync_vessels)
 	_plating_canvas.changed.connect(sync_vessels)
 	sync_vessels.call()
-	_tool_button(broth_row, "从锅盛汤（100 ml）", _pour_broth_action, 272)
-	_tool_button(broth_row, "汤倒回锅", _return_broth_action, 272)
+	_tool_button(broth_row, "从锅盛汤（100 ml）", _pour_broth_action, 252 if with_shelf else 272)
+	_tool_button(broth_row, "汤倒回锅", _return_broth_action, 226 if with_shelf else 272)
 
 	var all_food: Array = []
 	var batches: Dictionary = {}
