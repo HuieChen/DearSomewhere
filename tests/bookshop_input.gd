@@ -69,35 +69,36 @@ func run()->void:
     await click("Blind")
     await shot("blind")
     if "--resume" not in args:
-        for title in ["S07","S05","S06"]:
+        for title in ["S02","S04","S06"]:
             var snippet:Label=node("Parcel"+title).find_child("ShopNote",true,false)
             var credit:Label=node("Parcel"+title).find_child("ResidentCredit",true,false)
             verify(credit!=null and credit.text==residents and credit.get_visible_line_count()==1,"resident credit "+title)
             verify(snippet!=null and snippet.text==host.modal.SLIPS[title][int(en)] and not snippet.text.contains(host.modal.volume(title).title) and snippet.get_visible_line_count()==snippet.get_line_count(),"shop note "+title)
-        await click("ParcelS05")
-        verify(host.modal.lib.data.blind.get("S05")==1,"untied parcel")
+        await click("ParcelS04")
+        verify(host.modal.lib.data.blind.get("S04")==1,"untied parcel")
         await key(KEY_ESCAPE)
         await click("Blind")
-        verify(host.modal.lib.data.blind.get("S05")==1,"saved wrapping")
-        await click("ParcelS05")
+        verify(host.modal.lib.data.blind.get("S04")==1,"saved wrapping")
+        await click("ParcelS04")
         await shot("untaped")
-        await click("ParcelS05")
-        verify(host.modal.route.id=="S05","revealed correct book")
+        await click("ParcelS04")
+        verify(host.modal.route.id=="S04","revealed correct book")
         verify(node("KeepSlip").accessibility_name==residents,"resident cover tab")
         await click("KeepSlip")
         await shot("slip")
         await click("TurnSlip")
-        node("ReplyText").text="输棋以后还肯再来一局，确实比握手难。"
+        var reply:="I tried that on my burnt toast." if en else "明天我也给烤焦的面包起个法国名字。"
+        node("ReplyText").text=reply
         node("ReplyText").text_changed.emit()
         await click("TuckSlip")
         await click("KeepSlip")
         await click("TurnSlip")
-        verify(node("ReplyText").text=="输棋以后还肯再来一局，确实比握手难。","private note on back")
+        verify(node("ReplyText").text==reply,"private note on back")
         await click("TuckSlip")
         await key(KEY_ESCAPE)
     await click("ChangeTray")
-    verify(node("ParcelS08")!=null,"second tray")
-    for title in ["S03","S08","S10"]:
+    verify(node("ParcelS01")!=null,"second tray")
+    for title in ["S03","S01","S10"]:
         var snippet:Label=node("Parcel"+title).find_child("ShopNote",true,false)
         if "--resume" in args and title=="S03":
             verify(snippet==null and host.modal.lib.data.blind.get(title)==3 and not node("QuickS03"),"unwrapped cover after restart")

@@ -186,8 +186,5 @@
 |S02|如何与一只自以为是的浣熊共事|小镇印本 · 中文及英文|—|小镇印本|[The Monkey and the Cat](https://www.clevelandart.org/art/1979.82)|
 |S03|关于海鸥抢走薯条的长期观察报告|小镇印本 · 中文及英文|—|小镇印本|[Gulls Feeding](https://www.clevelandart.org/art/1928.214)|
 |S04|三明治的101种错误做法|小镇印本 · 中文及英文|—|小镇印本|[Still Life with Fish, Bread, and Kettle](https://www.clevelandart.org/art/1983.97)|
-|S05|如何优雅地输掉一盘棋|小镇印本 · 中文及英文|—|小镇印本|[House of Cards](https://www.clevelandart.org/art/1995.265)|
 |S06|如何假装读过一本名著|小镇印本 · 中文及英文|—|某生者 / Someone Alive|[The Thinker](https://www.clevelandart.org/art/1979.138)|
-|S07|如何跟一棵柠檬树交朋友|小镇印本 · 中文及英文|—|小镇印本|[Hoopoe on a Citrus Tree Branch](https://www.clevelandart.org/art/1990.67)|
-|S08|怎样写一封不会被退回的信|小镇印本 · 中文及英文|—|小镇印本|[Courtesan Reading a Letter](https://www.clevelandart.org/art/1985.261)|
 |S10|什么都不做的一天|小镇印本 · 中文及英文|—|小镇印本|[Under the Trees (from "The Public Gardens")](https://www.clevelandart.org/art/1953.212)|

@@ -31,6 +31,11 @@ var close_action:Callable
 var audio:Node
 var opened:=false
 var page:=0
+var last_new_page:=0
+var last_kept_page:=0
+var last_slot:=0
+var shelves:Array[Button]=[]
+var turning:=false
 var reading:=-1
 var clock:=0.0
 var water:TextureRect
@@ -75,6 +80,8 @@ func _process(delta:float)->void:
 
 func clear_content()->void:
 	set_process(false)
+	shelves.clear()
+	turning=false
 	opener=null
 	card=null
 	wash=null
@@ -99,11 +106,12 @@ func list_bottles()->void:
 	var kept:=Coast.list_mail(log,true).size()
 	var pages:=maxi(1,ceili(ids.size()/3.0))
 	page=clampi(page,0,pages-1)
-	var heading:=("Read bottles · %d" if en else "已读漂流瓶 · %d 封")%kept if opened else ("Sea mail · %d unread" if en else "海上来信 · %d 封未读")%unread_count
+	var heading:=("Letters kept · %d" if en else "已收下的信 · %d 封")%kept if opened else ("Sea mail · %d unread" if en else "海上来信 · %d 封未读")%unread_count
 	Coast.paper(content,heading,Rect2(476,52,488,67),29)
-	var switch_to:=("Unread (%d)" if en else "新到的瓶子  %d")%unread_count if opened else ("Read (%d)" if en else "已收下  %d")%kept
+	var switch_to:=("New bottles (%d)" if en else "新到的瓶子  %d")%unread_count if opened else ("Letters kept (%d)" if en else "已收下  %d")%kept
 	UI.paper_action(content,switch_to,Rect2(53,54,236,61),toggle_list).name="ToggleSeaArchive"
 	var hint:="Choose a bottle to open it." if en else "点一只随浪漂来的瓶子，展开里面的信。"
+	if opened:hint="Choose a letter to read it again." if en else "点一封信，重读海浪带来的话。"
 	if ids.is_empty():
 		hint=("Nothing here yet." if en else "还没有读过的漂流瓶。") if opened else ("No new bottles on this tide." if en else "这一潮的瓶子都已收下。")
 	Coast.paper(content,hint,Rect2(428,650,584,51),22)
@@ -111,6 +119,9 @@ func list_bottles()->void:
 	var count:=mini(3,ids.size()-page*3)
 	for i in count:
 		var id:=ids[page*3+i]
+		if opened:
+			add_kept(id,i,count)
+			continue
 		var x:=720+(i-(count-1)*.5)*390.0
 		var y:float=447.0 if count==1 else [506.0,362.0,446.0][i]
 		add_float(id,Vector2(x,y),i)
@@ -121,16 +132,22 @@ func list_bottles()->void:
 	if not afloat.is_empty():
 		_process(0)
 		set_process(true)
-		afloat[0].grab_focus()
+	var choices:=shelves if opened else afloat
+	if not choices.is_empty():
+		choices[mini(last_slot,choices.size()-1)].grab_focus()
 	else:content.get_node("ToggleSeaArchive").grab_focus()
 
 func turn(delta:int,pages:int)->void:
 	page=posmod(page+delta,pages)
+	last_slot=0
 	list_bottles()
 
 func toggle_list()->void:
+	if opened:last_kept_page=page
+	else:last_new_page=page
 	opened=not opened
-	page=0
+	page=last_kept_page if opened else last_new_page
+	last_slot=0
 	list_bottles()
 
 func roll_phase(i:int)->float:
@@ -151,9 +168,9 @@ func add_float(id:int,center:Vector2,i:int)->void:
 	hull.show_behind_parent=true
 	hulls.append(hull)
 	b.draw.connect(func():
-		var pick:=b.is_hovered() or b.has_focus()
-		var title:=("Read" if en else "已读") if opened else ("Open" if en else "拆开")
-		if pick or opened:
+		var pick:=b.is_hovered() or b.has_focus(true)
+		var title:="Open" if en else "拆开"
+		if pick:
 			var band:=Rect2(103,166,108,35)
 			b.draw_style_box(UI.Fittings.stock("paper",UI.STOCK_TINT,Vector2.ZERO),band)
 			b.draw_string(UI.ACTION_FONT,Vector2(103,191),title,HORIZONTAL_ALIGNMENT_CENTER,108,20,Coast.INK))
@@ -161,6 +178,7 @@ func add_float(id:int,center:Vector2,i:int)->void:
 
 func show_letter(id:int,slot:int)->void:
 	if reading!=-1 or slot>=afloat.size():return
+	last_slot=slot
 	var from:=afloat[slot].position+hulls[slot].position+hulls[slot].glass.position*hulls[slot].scale
 	var angle:=hulls[slot].glass.rotation
 	if hulls[slot].direction<0:angle-=PI
@@ -195,7 +213,7 @@ func show_letter(id:int,slot:int)->void:
 		opener.tray.get_node("BottleNext").grab_focus())
 
 func opening_controls(b:Bottle,tray:Control)->void:
-	if b.phase==2:
+	if b.phase==2 and not is_instance_valid(card):
 		# Decode only this letter, while the player is drawing out the roll.
 		card=Letter.new()
 		content.add_child(card)
@@ -214,6 +232,98 @@ func reveal_paper(fraction:float)->void:
 	card.expose(fraction)
 	wash.color.a=.29*(1-fraction)
 
+# Archive pages are the actual opened letters. No replay of the extraction
+# and no second glass or receipt write is needed to read a kept sheet.
+func add_kept(id:int,slot:int,total:int)->void:
+	var item:=Button.new()
+	item.name="KeptLetter"+str(id)
+	item.flat=true
+	item.mouse_default_cursor_shape=CURSOR_POINTING_HAND
+	item.accessibility_name=("Read letter %d again" if en else "重读第 %d 封信")%(id+1)
+	for state in ["normal","hover","pressed","hover_pressed","focus"]:
+		item.add_theme_stylebox_override(state,StyleBoxEmpty.new())
+	var w:=minf(536,1320.0/total-24)
+	var center:=Vector2(720+(slot-(total-1)*.5)*(w+29),407)
+	item.size=Letter.PAPER*w/Letter.PAPER.x
+	item.pivot_offset=item.size*.5
+	item.position=center-item.pivot_offset
+	var angle:=deg_to_rad((slot-(total-1)*.5)*2.8)
+	content.add_child(item)
+	var sample:=Letter.new()
+	item.add_child(sample)
+	sample.prepare(id,en,false)
+	sample.name="Preview"
+	sample.scale=Vector2.ONE*w/Letter.PAPER.x
+	sample.pivot_offset=Letter.PAPER*.5
+	sample.position=item.pivot_offset-sample.pivot_offset
+	sample.rotation=angle
+	var lift:=func():
+		var active:=item.is_hovered() or item.has_focus(true)
+		var motion:Tween=item.get_meta("lift",null) if item.has_meta("lift") else null
+		if motion and motion.is_valid():motion.kill()
+		motion=item.create_tween().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		item.set_meta("lift",motion)
+		motion.tween_property(sample,"position:y",item.pivot_offset.y-sample.pivot_offset.y-(13 if active else 0),.13)
+		motion.tween_property(sample,"rotation",0.0 if active else angle,.13)
+	for event:Signal in [item.mouse_entered,item.mouse_exited,item.focus_entered,item.focus_exited]:
+		event.connect(lift)
+	shelves.append(item)
+	item.pressed.connect(read_kept.bind(page*3+slot,0))
+
+func read_kept(index:int,step:int)->void:
+	if turning or not opened:return
+	var ids:=Coast.list_mail(log,true)
+	if index<0 or index>=ids.size():return
+	var place:=Vector2(720+step*150,367)
+	var zoom:=.94
+	if step==0:
+		var source:=shelves[index%3]
+		place=source.position+source.pivot_offset
+		zoom=source.size.x/Letter.PAPER.x
+	clear_content()
+	turning=true
+	page=floori(index/3.0)
+	last_slot=index%3
+	reading=ids[index]
+	card=Letter.new()
+	content.add_child(card)
+	card.prepare(reading,en,false)
+	card.pivot_offset=Letter.PAPER*.5
+	card.position=place-card.pivot_offset
+	card.scale=Vector2.ONE*zoom
+	card.rotation=step*.025
+	audio.play("PAGE_TURN",.66)
+	var motion:=card.create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	motion.tween_property(card,"position",Vector2(295,56),.24)
+	motion.tween_property(card,"scale",Vector2.ONE,.24)
+	motion.tween_property(card,"rotation",0.0,.24)
+	motion.chain().tween_callback(show_kept_tools.bind(index,ids.size(),step))
+
+func show_kept_tools(index:int,count:int,step:int)->void:
+	turning=false
+	var back:=return_tab()
+	var focus:=back
+	if index>0:
+		var previous:=UI.paper_action(content,"Previous" if en else "上一封",Rect2(366,706,190,58),read_kept.bind(index-1,-1))
+		previous.name="KeptPrevious"
+		if step<0:focus=previous
+	if index+1<count:
+		var following:=UI.paper_action(content,"Next" if en else "下一封",Rect2(884,706,190,58),read_kept.bind(index+1,1))
+		following.name="KeptNext"
+		if step>0:focus=following
+	focus.grab_focus()
+	offer_scraps()
+
+func return_tab()->Button:
+	var text:=("All letters" if en else "回到信册") if opened else ("Back to shore" if en else "回到海边")
+	var back:=UI.paper_action(content,text,Rect2(598,706,244,58),request_close,true)
+	back.name="ReturnToTide"
+	return back
+
+func offer_scraps()->void:
+	if keepable.is_valid():
+		card.enable_scraps(scrap_taken.emit,keepable.call(card.data.letter_id))
+
 func finish_reading()->void:
 	if not is_instance_valid(opener):return
 	opener.hide()
@@ -221,9 +331,7 @@ func finish_reading()->void:
 	opener=null
 	reveal_paper(1.0)
 	wash.queue_free()
-	var back:=UI.paper_action(content,"Back to shore" if en else "回到海边",Rect2(598,706,244,58),request_close,true)
-	back.name="ReturnToTide"
-	back.grab_focus()
+	return_tab().grab_focus()
 	var empty:=Coast.afloat(content,water,reading,1.0,false,1,true)
 	empty.name="UncorkedBottle"
 	empty.modulate.a=0
@@ -234,14 +342,12 @@ func finish_reading()->void:
 	var shown:=card
 	await RenderingServer.frame_post_draw
 	if not is_inside_tree() or not is_instance_valid(shown) or shown!=card or not shown.is_visible_in_tree():return
-	if not opened:
-		if not Coast.mark(reading,log):
-			Coast.paper(content,"Could not save. This bottle will stay unread." if en else "未能保存，瓶子仍在未读里。",Rect2(425,7,590,45),19)
-			return
-		unread_count=Coast.list_mail(log,false).size()
-		Coast.refresh_badges(get_tree(),"",log)
-	if keepable.is_valid():
-		card.enable_scraps(scrap_taken.emit,keepable.call(card.data.letter_id))
+	if not Coast.mark(reading,log):
+		Coast.paper(content,"Could not save. This bottle will stay unread." if en else "未能保存，瓶子仍在未读里。",Rect2(425,7,590,45),19)
+		return
+	unread_count=Coast.list_mail(log,false).size()
+	Coast.refresh_badges(get_tree(),"",log)
+	offer_scraps()
 
 func request_close()->void:
 	if reading>=0:

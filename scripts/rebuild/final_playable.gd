@@ -442,7 +442,7 @@ func _input(event:InputEvent)->void:
 			get_viewport().set_input_as_handled()
 
 func _remember_tool_opener(action:String)->void:
-	var names:={"bag":"OpenBag","map":"OpenMap","book":"OpenBook","tasks":"OpenTasks","camera":"OpenCamera","recorder":"OpenRecorder","heirloom":"OpenHeirloom","settings":"OpenSettings"}
+	var names:={"bag":"OpenBag","map":"OpenMap","book":"OpenBook","tasks":"OpenTasks","camera":"OpenCamera","recorder":"OpenRecorder","heirloom":"OpenHeirloom","settings":"OpenSettings","sea":"SeaMail"}
 	var focus:=get_node_or_null("ModalFocus")
 	if focus!=null and is_instance_valid(stage) and names.has(action):
 		focus.remember_opener(stage.find_child(names[action],true,false))
@@ -1792,9 +1792,11 @@ func _hud(_id:String, show_carried:bool=true) -> void:
 	if show_carried:_refresh_selected_letter()
 
 func _open_sea_mail()->void:
-	if busy or _title_action_pending or is_instance_valid(modal):return
+	if busy or _title_action_pending or _modal_dismissing_id!=0 or is_instance_valid(modal):return
 	var room:=stage.get_node_or_null("PostOfficeInterior")
 	if is_instance_valid(room) and room.transitioning:return
+	if is_instance_valid(_observation) and (_observation.ui_hidden or not _observation.persist()):return
+	_remember_tool_opener("sea")
 	var overlay:=_overlay(false,0)
 	overlay.set_script(preload("res://modules/letter_office/atelier/shore_mail.gd"))
 	overlay.open(preferences.values.language,int(campaign.journey.state.get("day",1)),_close.bind(true))
@@ -1841,7 +1843,7 @@ func _recorder(from_bag:bool=false)->void:
 	UI.place(recorder,self,Rect2(0,0,1600,900))
 	PaperPresentation.fade_in(recorder)
 	recorder.closed.connect(_close);recorder.cue.connect(sound.play)
-	for node_name:String in ["AuthoredQuickbar","RoadMapReturn","PostOfficeEntryHint","LoftDownstairs"]:
+	for node_name:String in ["AuthoredQuickbar","CarriedLetter","RoadMapReturn","PostOfficeEntryHint","AtticEntry","LoftDownstairs","ToCounter","ToWorkroom"]:
 		for node:Node in stage.find_children(node_name,"",true,false):
 			if node is CanvasItem and node.visible:_camera_hidden_ui.append(weakref(node));node.hide()
 
@@ -1896,7 +1898,7 @@ func _camera()->void:
 	if view in SHOP_INTERIORS:
 		for action:String in ["LeaveShop","ShopConversation","CampaignInteract"]:
 			candidates.append(stage.get_node_or_null(action))
-	for node_name:String in ["AuthoredQuickbar","CarriedLetter","RoadMapReturn","PostOfficeEntryHint","ToWorkroom","ToCounter","FindStarChart","LeaveTelescope","HideObservationUI","ExplainNebula"]:
+	for node_name:String in ["AuthoredQuickbar","CarriedLetter","RoadMapReturn","PostOfficeEntryHint","AtticEntry","LoftDownstairs","ToWorkroom","ToCounter","FindStarChart","LeaveTelescope","HideObservationUI","ExplainNebula"]:
 		candidates.append_array(stage.find_children(node_name,"",true,false))
 	for node in candidates:
 		if is_instance_valid(node) and node is CanvasItem and node.visible:
