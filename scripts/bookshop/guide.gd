@@ -10,22 +10,28 @@ static func tent(game:Control,open:Callable)->void:
 	button.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 	button.accessibility_name=game._tr("书店导览","Shop guide")
 	button.tooltip_text=button.accessibility_name
-	UI.place(button,game.stage,Rect2(224 if game.view=="bookshop_free" else 383,544,182,67))
-	# The resident's counter foreground is added just after room installation.
+	# The rear counter is wood between y=540 and y=588. The feet must
+	# stay on that strip, even on hover. Visitors stand left of the free copy.
+	var x:=565 if game.view=="bookshop_free" else 368
+	UI.place(button,game.stage,Rect2(x,516,174,64))
 	button.move_to_front.call_deferred()
-	button.pivot_offset=Vector2(91,33)
-	button.rotation=-.024
-	for k in ["normal","hover","pressed"]:button.add_theme_stylebox_override(k,StyleBoxEmpty.new())
+	for k in ["normal","hover","pressed","hover_pressed","disabled"]:button.add_theme_stylebox_override(k,StyleBoxEmpty.new())
 	button.add_theme_stylebox_override("focus",UI.ink_focus())
-	for pt in [[Vector2(8,61),Vector2(177,61),Vector2(190,67),Vector2(0,67)],
-			[Vector2(15,6),Vector2(165,6),Vector2(185,61),Vector2(26,61)],
-			[Vector2(15,6),Vector2(165,6),Vector2(153,61),Vector2(2,61)]]:
-		var i:=button.get_child_count()
-		Print.crease(button,pt,[Color("26191366"),Color("b27b49"),Color("fae5bc")][i])
-	Print.icon(button,"map",Rect2(22,18,31,31),Print.RED)
-	Print.print_on(button,button.accessibility_name,Rect2(54,10,94,48),18,Print.GREEN)
-	button.mouse_entered.connect(func():button.position.y=541)
-	button.mouse_exited.connect(func():button.position.y=544)
+	var paper:=ColorRect.new()
+	paper.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	UI.place(paper,button,Rect2(-5,0,184,70))
+	var finish:=ShaderMaterial.new()
+	finish.shader=preload("res://scripts/bookshop/guide_tent.gdshader")
+	paper.material=finish
+	Print.icon(button,"map",Rect2(20,21,26,26),Color("874e34"))
+	var caption:=Print.print_on(button,button.accessibility_name,Rect2(47,12,101,42),19,Color("334735"))
+	caption.autowrap_mode=TextServer.AUTOWRAP_OFF
+	var font:=caption.get_theme_font("font")
+	for px in range(19,13,-1):
+		caption.add_theme_font_size_override("font_size",px)
+		if font.get_string_size(caption.text,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x<=caption.size.x:break
+	button.mouse_entered.connect(func():paper.modulate=Color(1.07,1.06,1.03))
+	button.mouse_exited.connect(func():paper.modulate=Color.WHITE)
 	button.pressed.connect(open)
 
 # The first leaf is a map in words. A single click takes the reader to any section.

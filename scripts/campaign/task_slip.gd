@@ -11,10 +11,10 @@ const FRONT := Rect2(705,284,510,511)
 const ROW_CHECK_Y := [431.0,559.0,685.0]
 const ROW_CHECK_X := 1153.5
 const ROW_TOP := [397.0,523.0,653.0]
-const HUD_SCALE := .372
-const HUD_INK := 18
-const HUD_MIN_INK := 16
-const HUD_HEADING := 18
+const HUD_SCALE := .420
+const HUD_INK := 21
+const HUD_MIN_INK := 19
+const HUD_HEADING := 21
 const HUD_ROW_HEIGHT := 74.0
 const HUD_ROW_CENTERS := [433.0,557.0,689.0]
 # Insets in the supplied 1920px art. Keep a clear channel between ink and tick.
@@ -193,7 +193,10 @@ static func mount(bar:Control,campaign:Node)->void:
     button.ignore_texture_size=true
     button.stretch_mode=TextureButton.STRETCH_KEEP_ASPECT_CENTERED
     button.texture_click_mask=clipped_mask
-    UI.place(button,bar,Rect2(Vector2(36,124),art.get_size()*HUD_SCALE))
+    # Both counter rooms share this bar. Leave the centre of the street
+    # door (250, 377.5) and the route back to the counter clear.
+    var left:=10 if campaign.host.view=="post_office_room" else 33
+    UI.place(button,bar,Rect2(Vector2(left,132),art.get_size()*HUD_SCALE))
     var row:=Rect2((Vector2(808,322)-REGIONS.clipped.position)*HUD_SCALE,Vector2(353,54)*HUD_SCALE)
     var caption:=UI.paper_heading(button,"",row,HUD_HEADING)
     caption.name="TaskCaption"

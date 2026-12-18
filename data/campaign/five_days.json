@@ -1799,8 +1799,8 @@
             {
               "speaker": "Arthur",
               "round_line": true,
-              "zh": "不熟。",
-              "en": "We weren’t close.",
+              "zh": "老实说我们没什么交情，我是个独来独往的人。",
+              "en": "Honestly, we barely knew each other. I keep to myself.",
               "source_id": "c13_0197"
             },
             {
@@ -1824,8 +1824,8 @@
             {
               "speaker": "Arthur",
               "round_line": true,
-              "zh": "你外婆的事，我帮不了你。\n但这封信，谢谢你送来。\n至少它没有停在邮局里。",
-              "en": "I can’t help you with your grandmother. But thank you for bringing the letter. At least it didn’t spend the rest of its days at the post office.",
+              "zh": "你外婆的事，我帮不了你。\n但这封信，谢谢你送来。\n至少它没有坏在邮局里。",
+              "en": "I can’t help you with your grandmother. But thank you for bringing the letter. At least it didn’t get ruined at the post office.",
               "source_id": "c13_0202"
             },
             {

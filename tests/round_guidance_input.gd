@@ -152,7 +152,7 @@ func run()->void:
     setup_step("war_letter",1)
     host._post_office_room(0)
     await wait_ready()
-    await check_slip("address-lookup","变更单","notice")
+    await check_slip("open-irene","拆开艾琳的信","Open Irene")
     setup_step("radio",1)
     host._post_office_room(0)
     await wait_ready()

@@ -68,6 +68,7 @@ const SCORE_ATTACK := 0.50
 const SCORE_RELEASE := 1.40
 var _skip_requested := false
 var _revealed := false
+var _first_page: TextureRect
 var _envelope: TextureRect
 var _letter: TextureRect
 var _letter_shadow: TextureRect
@@ -145,6 +146,19 @@ func _ready() -> void:
 	_desk_hold.hide()
 	UI.place(_desk_hold, self, Rect2(0, 0, 1600, 900))
 	_build_letter_insert()
+	# Only one layer fades over the live cover. Keep the decoder and address
+	# out of that composite until the unmarked page is fully opaque.
+	_video.self_modulate.a = 0.0
+	_envelope.hide()
+	_first_page = TextureRect.new()
+	_first_page.name = "BeforeFirstWord"
+	_first_page.texture = preload("res://scripts/rebuild/authored_bitmap.gd").texture(
+		"res://assets/authoring/opening_20261204/desk_before_ink.png", false)
+	_first_page.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_first_page.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	_first_page.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_first_page.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	UI.place(_first_page, self, Rect2(0, 0, 1600, 900))
 	_roll = TextureRect.new()
 	_roll.name = "RestoredScroll"
 	_roll.texture = preload("res://assets/authoring/opening_cover_20261204/scroll_overlay_clean.png") as Texture2D
@@ -162,6 +176,7 @@ func _ready() -> void:
 	UI.place(_roll, self, padded_rect)
 	_copy = Label.new()
 	_copy.name = "OpeningMemoryText"
+	_copy.modulate.a = 0.0
 	_copy.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_copy.clip_text = true
 	_copy.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -183,6 +198,7 @@ func _ready() -> void:
 	_skip_button = UI.paper_action(self, "Skip · Esc" if locale == "en" else "跳过 · Esc",
 		Rect2(1390, 35, 160, 52), _request_skip)
 	_skip_button.name = "SkipOpening"
+	_skip_button.hide()
 	_skip_button.add_theme_font_size_override("font_size", 23)
 	_skip_button.accessibility_name = "Skip opening (Escape)" if locale == "en" else "跳过开场动画（Esc）"
 	grab_focus.call_deferred()
@@ -266,9 +282,22 @@ func start_sequence(handoff_cover:Control=null, prepare_arrival:Callable=Callabl
 	_scene_cut = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	_scene_cut.tween_property(self, "modulate:a", 1.0, .82)
 	_scene_cut.tween_callback(_backdrop.show)
-	# Only the address belongs here. The first subtitle starts with Grandma
-	# at the bookshop, after the sealed letter has fully dissolved.
 	_video.paused = true
+	# Rest for a beat after the cover has cleared. Dissolve onto an opaque
+	# counter, so there is no dip to black or double fade on the envelope.
+	await _wait_or_skip(1.72)
+	if _skip_requested:
+		await _reveal_and_finish(prepare_arrival)
+		return
+	_envelope.show()
+	_video.self_modulate.a = 1.0
+	_skip_button.modulate.a = 0.0
+	_skip_button.show()
+	_scene_cut = create_tween().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_scene_cut.tween_property(_first_page, "modulate:a", 0.0, .82)
+	_scene_cut.tween_property(_skip_button, "modulate:a", 1.0, .36).set_delay(.46)
+	_scene_cut.chain().tween_callback(_first_page.queue_free)
+	# The first subtitle still belongs to Grandma at the bookshop.
 	_roll.pivot_offset = _roll.size * .5
 	await _wait_or_skip(LETTER_HOLD)
 	var lines: Array = EN_LINES if locale == "en" else ZH_LINES
