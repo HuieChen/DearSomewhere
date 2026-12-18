@@ -520,14 +520,13 @@ func _press_cut(p: Vector2, continuous := false) -> void:
 			_split(body,line,axis,true)
 		return
 
-func _drop_edge_cut(pose:Transform2D, rise := 0.0) -> void:
+func _drop_edge_cut(pose:Transform2D, rise := Vector2.ZERO) -> void:
 	if not _armed or not _picked_up: return
-	var a:Vector2=pose*EDGE_HEEL
+	# A fast draw can pass the entire ingredient between two events.
+	# Trace the previous heel to the current tip, not the pickup path.
+	var a:Vector2=pose*EDGE_HEEL-rise
 	var b:Vector2=pose*EDGE_TIP
 	var axis:Vector2=(b-a).normalized()
-	# A sparse upward swipe can carry the heel past the food between events.
-	# Include just the length travelled along the edge, never the lift to it.
-	a -= axis*rise
 	for record in faces.values():
 		var body:RigidBody2D=record.body
 		if not game.prep.available(body) or not game.world._board_cut_candidate(body):continue
@@ -654,6 +653,8 @@ func _begin_cut(p:Vector2) -> void:
 		_travel_angle = cut_angle(Vector2.LEFT)
 		game.world.audio.play_effect("knife_lift",.55)
 	_bounce = 0.0
+	_picked_up = false
+	_grip_mode = false
 	_carry_from = Vector2.INF
 	_anchor = EDGE_CENTRE
 	_stroke = true
@@ -816,10 +817,12 @@ func _grip_motion(p:Vector2) -> void:
 	# cannot slice a neighbour. Only a deliberate draw towards the tip can.
 	var pose := _knife_pose()
 	var edge := pose.basis_xform(EDGE_TIP-EDGE_HEEL).normalized()
-	if _turning or edge.y>-.90 or travel.y>3.0 or absf(travel.cross(edge))>18.0:
+	# The parked edge tilts slightly. Accept both screen-up and blade-up.
+	var aligned := absf(travel.x)<=18.0 or absf(travel.cross(edge))<=18.0
+	if _turning or edge.y>-.98 or travel.y>3.0 or not aligned:
 		_rise_start = _blade
-	elif travel.dot(edge)>=32.0:
-		_drop_edge_cut(pose,travel.dot(edge))
+	elif travel.y<=-32.0:
+		_drop_edge_cut(pose,travel)
 
 func _gui_input(event: InputEvent) -> void:
 	if game.modal.visible: return

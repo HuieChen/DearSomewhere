@@ -22,7 +22,8 @@ func visit(day:int,place:String,minute:int)->void:
 	await settle()
 	var view:Control=host.modal
 	if not verify(is_instance_valid(view) and view.name=="FoodTruckKitchen","enter kitchen"):return
-	var service=view.kitchen.service
+	var game=view.kitchen
+	var service=game.service
 	var board=view.kitchen.board_closeup
 	if not await wait_stage(service,"order"):return
 	await create_timer(.75).timeout
@@ -56,7 +57,7 @@ func visit(day:int,place:String,minute:int)->void:
 		pull(view,start)
 		await process_frame
 		verify(board.faces.size()==2 and board._grip_mode,"sideways carry is not a chop")
-		var finish:=start+edge*406.0
+		var finish:=start+(Vector2.UP if day==4 else edge)*406.0
 		var steps:=1 if day==4 else 16
 		for i in steps:
 			pull(view,start.lerp(finish,float(i+1)/steps))
@@ -82,12 +83,17 @@ func visit(day:int,place:String,minute:int)->void:
 		if day==1:
 			turner_pointer(view,at,"up")
 			turner_pointer(view,at+Vector2(360,0),"hover")
+		elif day==5:
+			# The landing point follows a small correction while reaching.
+			at+=Vector2(0,8)
+			pull(view,at)
 		await RenderingServer.frame_post_draw
 		var moving:Vector2=board._knife_pose()*board.EDGE_CENTRE
 		verify(rest.distance_to(moving)>1.0 and moving.distance_to(at)>1.0 and board.faces.size()==2,"first frame moves without early split")
 		if day==1:await snap("reach")
 		await create_timer(.17).timeout
 		verify(board.faces.size()==3,"one cut on contact")
+		if day==5:verify(board._blade.distance_to(at)<1,"press tracks the finger during pickup")
 		if day==1:
 			await snap("tap")
 			await create_timer(.48).timeout
@@ -117,4 +123,18 @@ func visit(day:int,place:String,minute:int)->void:
 	key(KEY_SPACE)
 	await settle()
 	key(KEY_ESCAPE)
+	await create_timer(.28).timeout
+	# With no tool in hand, Escape already opens the pause sheet. The
+	# corner button would dismiss it and leave EndShift hidden.
+	if not game.modal.visible:
+		await click(view.get_node("CloseCooking"))
+		await create_timer(.26).timeout
+	if not verify(game.modal.visible and game._modal_kind=="pause","one visible pause sheet"): return
+	var close:Button = game.modal_body.find_child("EndShift",true,false)
+	if not verify(is_instance_valid(close) and close.is_visible_in_tree(),"end shift"): return
+	await click(close,view)
+	await create_timer(.26).timeout
+	if not verify(game._modal_kind=="result","end shift at tally"): return
+	await click(view.get_node("CloseCooking"))
 	await settle()
+	verify(host.view=="world" and not is_instance_valid(host.modal),"return to street")
