@@ -53,12 +53,14 @@ func run()->void:
         j.state.events[prior].done=true
         j.state.events[prior].step=j.event(prior).steps.size()
     j.state.events.somewhere.collected=true
+    var from_loft:bool="--loft" in OS.get_cmdline_user_args()
+    if from_loft:j.state.private_sheet="Thursday\n周四"
     var with_music:bool="--no-recording" not in OS.get_cmdline_user_args()
     if with_music:
         j.state.evidence.performance=j.event("performance").steps[1].gives.performance
     host._post_office_room(0)
     await settle(.45)
-    host.campaign._open_paper(j.current_step())
+    await host.campaign._open_paper(j.current_step())
     await settle(.35)
     var editor:=node("LetterText") as TextEdit
     if not verify(editor!=null,"write with Anne"):quit(1);return
@@ -82,6 +84,22 @@ func run()->void:
         verify(not host.modal.recording.wants_playback,"pause at the desk")
     else:
         verify(node("ListenToggle")==null and tools.size.y<180,"missing tape leaves no dead controls")
+    if from_loft:
+        var insert=node("UsePrivateSheet")
+        var status=node("CampaignNotice")
+        if not verify(is_instance_valid(insert) and insert.visible and editor.text.is_empty(),"loft words wait for explicit import"):quit(1);return
+        await click("Cutout_leaf")
+        var deadline:=Time.get_ticks_msec()+4000
+        while not status.visible and Time.get_ticks_msec()<deadline:await process_frame
+        verify(status.visible and not status.get_global_rect().intersects(fold.get_global_rect()),"empty sheet save is clear of send")
+        verify(not status.get_global_rect().intersects(insert.get_global_rect()),"empty sheet save is clear of import")
+        await shot("loft-before")
+        await click("UsePrivateSheet")
+        verify(editor.text==j.state.private_sheet and not insert.visible,"import only on demand")
+        await click("LiftCutout")
+        verify(not status.get_global_rect().intersects(fold.get_global_rect()),"imported sheet has its full status area")
+        await shot("loft-after")
+        editor.select_all()
     editor.grab_focus()
     editor.insert_text_at_caret("a".repeat(2001))
     await click("Cutout_star")

@@ -3135,6 +3135,16 @@ func _draw_cutout(parent: Control, rect: Rect2, id: String) -> TextureRect:
     image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
     image.mouse_filter = MOUSE_FILTER_IGNORE
     UI.place(image,parent,rect)
+    # Pale paper against pale stock. Use the actual cut edge for the small
+    # contact shadow, including the holes, without changing the supplied print.
+    var shadow:=TextureRect.new()
+    shadow.texture=image.texture
+    shadow.expand_mode=image.expand_mode
+    shadow.stretch_mode=image.stretch_mode
+    shadow.show_behind_parent=true
+    shadow.self_modulate=Color("58351285")
+    shadow.mouse_filter=MOUSE_FILTER_IGNORE
+    UI.place(shadow,image,Rect2(Vector2(2,3),rect.size))
     return image
 
 func _change_cutout(sidebar:Control,id:String)->void:
@@ -3182,7 +3192,7 @@ func _refresh_cutout(sidebar: Control) -> void:
         previous.queue_free()
     for id: String in LETTER_CUTOUTS:
         var control := sidebar.get_node("Cutout_" + id) as Button
-        control.get_node("CutoutSample").modulate.a = .46 if id==chosen else 1.0
+        control.get_node("CutoutSample").self_modulate.a = .80 if id==chosen else 1.0
         control.accessibility_description = _tr("揭下","Lift off") if id == chosen else ""
     var attached := LETTER_CUTOUTS.has(chosen)
     var available:=draft_bounds.size.y-(102.0 if attached else 22.0)
@@ -3267,7 +3277,9 @@ func _writing()->void:
     editor.caret_blink=true
     editor.scroll_fit_content_height=false
     editor.context_menu_enabled=true
-    editor.add_theme_font_size_override("font_size",26)
+    # Anne's Latin face has a lower x-height than the Chinese marker.
+    var pen_size:=31 if controller.host.preferences.values.language=="en" else 27
+    editor.add_theme_font_size_override("font_size",pen_size)
     editor.add_theme_color_override("font_color",Color("534739"))
     editor.add_theme_color_override("font_placeholder_color",Color("887863"))
     var letter_bounds:=Rect2(0,4,main_width,area.size.y-8)
@@ -3295,7 +3307,7 @@ func _writing()->void:
     for state_name:String in ["normal","focus","read_only"]:
         address.add_theme_stylebox_override(state_name,StyleBoxEmpty.new())
     address.add_theme_font_override("font",face)
-    address.add_theme_font_size_override("font_size",27)
+    address.add_theme_font_size_override("font_size",pen_size)
     address.add_theme_color_override("font_color",Color("534739"))
     address.add_theme_color_override("font_placeholder_color",Color("887863"))
     address.add_theme_color_override("font_uneditable_color",Color("534739"))
@@ -3347,10 +3359,13 @@ func _writing()->void:
             editor.grab_focus())
         insert.name="UsePrivateSheet"
         UI.fit_action(insert,23)
-        insert.visible=editor.text.is_empty()
-        editor.text_changed.connect(func():insert.visible=editor.text.is_empty())
-        notice.position.x+=233
-        notice.size.x=maxf(185,letter_bounds.size.x-465)
+        # The two buttons leave less than one line between them. While both
+        # are shown, put the status below. Reclaim the full left side on edit.
+        var arrange_footer:=func():
+            insert.visible=editor.text.is_empty()
+            notice.position=edge+Vector2(0,65 if insert.visible else 0)
+        arrange_footer.call()
+        editor.text_changed.connect(arrange_footer)
     _refresh_draft_controls(false)
     if not has_meta("mounting_letter"):editor.grab_focus()
     var line:=clampi(int(answer.get("caret_line",editor.get_line_count()-1)),0,editor.get_line_count()-1)

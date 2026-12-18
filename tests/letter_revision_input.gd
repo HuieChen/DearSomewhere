@@ -57,7 +57,7 @@ func run()->void:
     verify(not legacy.submit("somewhere:0",blank,"post_office").is_empty() and legacy.state.task_marks["5"].count("step:somewhere:0")==1,"duplicate submit rejected")
     host._post_office_room(0)
     await settle(.45)
-    host.campaign._open_paper(j.current_step())
+    await host.campaign._open_paper(j.current_step())
     await settle(.35)
     var editor:=node("LetterText") as TextEdit
     if not verify(editor!=null,"stationery appears"):quit(1);return
@@ -147,6 +147,12 @@ func run()->void:
     await click("CampaignFinish")
     if "--skip" in OS.get_cmdline_user_args():
         await click_at(finish_point)
+    # Keep the second tap immediate, then allow the draft and send transactions
+    # to reach disk before asserting that exactly one reel has started.
+    var sent_by:=Time.get_ticks_msec()+4000
+    while not node("EndingReel") and Time.get_ticks_msec()<sent_by:
+        await process_frame
+    if "--skip" in OS.get_cmdline_user_args():
         verify(host.stage.find_children("EndingReel","",false,false).size()==1 and not node("EndingReel").paused,"double tap does not pause or create a second film")
     else:await settle(.12)
     var film=node("EndingReel")
