@@ -47,6 +47,12 @@ var _stroke := false
 var _grip_mode := false
 var _anchor := GRIP
 var _grip_offset := Vector2.ZERO
+var _rise_start := Vector2.INF
+# A short tap may finish before the knife has crossed from the rail.
+const REACH_TIME := .12
+var _reach_from := Vector2.INF
+var _reach_elapsed := 0.0
+var _tap_released := false
 var _pickup_at := Vector2.INF
 var _bounce := 0.0
 var _draw_through := Vector2.ZERO
@@ -273,8 +279,7 @@ func unproject(p:Vector2,body:RigidBody2D=null) -> Vector2:
 func _process(dt:float) -> void:
 	if game.modal.visible and _armed: stop_gesture()
 	if game.modal.visible: _hovered = false
-	# A missed bare-hand stroke can show the pickup hint, but must
-	# not imitate a chop by lifting and dropping the parked knife.
+	# Moving over bare wood never lifts the parked knife.
 	_hover_height = move_toward(_hover_height,1.0 if _hovered and not _armed else 0.0,dt*10)
 	mouse_default_cursor_shape = Control.CURSOR_CROSS if _armed else (Control.CURSOR_POINTING_HAND if _hovered else Control.CURSOR_ARROW)
 	if game.world.truck_burner.charred or game.world.material_play.power_out:
@@ -346,7 +351,7 @@ func _process(dt:float) -> void:
 	var next_step := minf(dt,MAX_WRIST_STEP)
 	var first_step := _usual_frame if dt>MAX_WRIST_STEP else next_step
 	_bounce = maxf(0,_bounce-(first_step if _bounce==_contact_time else next_step))
-	if _armed and _stroke and _aim.is_finite(): _hold_cut(dt)
+
 	_lift = move_toward(_lift,1.0 if _armed else 0.0,dt*10.0)
 	# Compress the shadow as soon as the button goes down. Only real
 	# contact sinks the edge, so a cancelled press never shows a chop.
@@ -356,6 +361,11 @@ func _process(dt:float) -> void:
 			var arc := angle_difference(_angle,_travel_angle)
 			if not is_zero_approx(arc): _start_turn(arc)
 		if _turning: _advance_turn(first_step if _turn_elapsed==0.0 else next_step)
+	if _reach_from.is_finite():
+		_reach_elapsed += first_step if _reach_elapsed==0.0 else next_step
+		if _reach_elapsed>=REACH_TIME: _finish_reach()
+	elif _stroke:
+		_hold_cut(dt)
 	if _tip_for<=0:
 		if _armed:
 			hint.text = "Hold to chop · Wheel/R to turn · Tap wood to rest" if english else "按住连切 · 滚轮或 R 转刀 · 点空处放下"
@@ -367,7 +377,7 @@ func _process(dt:float) -> void:
 		elif sliced:
 			hint.text = "Ready for the pan. Tap Add to pan." if english else "切好了，可以下锅。"
 		else:
-			hint.text = "Pick up the knife by its handle." if english else "点一下或拖动右边的刀柄。"
+			hint.text = "Click food to cut · Hold to chop · Swipe handle up" if english else "点食材切一刀 · 按住连切 · 握柄上划"
 	# The grip can be off screen while the edge still covers the caption.
 	var over_hint := false
 	if _armed:
@@ -452,6 +462,8 @@ func _knife_pose(parked := false, heading := _angle) -> Transform2D:
 	var rock := lerpf(.006,.028,_cut_resistance)*sink
 	var angle := heading + rock + 2.0*(EDGE_TIP-EDGE_HEEL).angle()
 	var at := _blade + Vector2(0,5*sink)
+	if _reach_from.is_finite():
+		at = _reach_from.lerp(at,smoothstep(0.0,REACH_TIME,_reach_elapsed))
 	if not _armed and not parked:
 		# Lift the grip against its own shadow without leaving its hit area.
 		at += Vector2(-3,-8)*_hover_height
@@ -508,11 +520,14 @@ func _press_cut(p: Vector2, continuous := false) -> void:
 			_split(body,line,axis,true)
 		return
 
-func _drop_edge_cut(pose:Transform2D) -> void:
+func _drop_edge_cut(pose:Transform2D, rise := 0.0) -> void:
 	if not _armed or not _picked_up: return
 	var a:Vector2=pose*EDGE_HEEL
 	var b:Vector2=pose*EDGE_TIP
 	var axis:Vector2=(b-a).normalized()
+	# A sparse upward swipe can carry the heel past the food between events.
+	# Include just the length travelled along the edge, never the lift to it.
+	a -= axis*rise
 	for record in faces.values():
 		var body:RigidBody2D=record.body
 		if not game.prep.available(body) or not game.world._board_cut_candidate(body):continue
@@ -628,6 +643,32 @@ func _split(body: RigidBody2D, line: PackedVector2Array, axis: Vector2, press :=
 		_hits += 1
 		_held_batch = str(body.get_meta("batch_uid",""))
 
+func _begin_cut(p:Vector2) -> void:
+	if not _armed:
+		_reach_from = _knife_pose()*EDGE_CENTRE
+		_reach_elapsed = 0.0
+		_armed = true
+		_hovered = false
+		_hover_height = 0.0
+		_tip_for = 0.0
+		_travel_angle = cut_angle(Vector2.LEFT)
+		game.world.audio.play_effect("knife_lift",.55)
+	_bounce = 0.0
+	_carry_from = Vector2.INF
+	_anchor = EDGE_CENTRE
+	_stroke = true
+	_origin = p
+	_sample = p
+	_aim = p
+	_blade = p
+
+func _finish_reach() -> void:
+	_reach_from = Vector2.INF
+	_try_cut(_blade)
+	if _hits==0 and (_tap_released or _blade.distance_to(_press_at)<12.0):
+		_press_cut(_blade)
+	if _tap_released: _end_stroke()
+
 func _hold_cut(dt:float) -> void:
 	# Only a held press over an ingredient advances the edge. No chopping
 	# while lifting the handle, crossing bare wood, or resting off the food.
@@ -735,6 +776,7 @@ func _pick_knife(p:Vector2) -> void:
 	_anchor = GRIP
 	_blade = grip
 	_grip_offset = grip-p
+	_rise_start = grip
 	_carry_from = p
 	_carry_progress = 0.0
 	_origin = Vector2.INF
@@ -742,6 +784,9 @@ func _pick_knife(p:Vector2) -> void:
 	_hand.queue_redraw()
 
 func _end_stroke() -> void:
+	_reach_from = Vector2.INF
+	_tap_released = false
+	_rise_start = Vector2.INF
 	_pickup_at = Vector2.INF
 	_press_at = Vector2.INF
 	_aim = Vector2.INF
@@ -765,6 +810,16 @@ func _still_lifting(p:Vector2) -> bool:
 func _grip_motion(p:Vector2) -> void:
 	_anchor = GRIP
 	_blade = p+_grip_offset
+	if _hits>0: return
+	var travel := _blade-_rise_start
+	# Carrying the handle sideways to line it up, or turning it in place,
+	# cannot slice a neighbour. Only a deliberate draw towards the tip can.
+	var pose := _knife_pose()
+	var edge := pose.basis_xform(EDGE_TIP-EDGE_HEEL).normalized()
+	if _turning or edge.y>-.90 or travel.y>3.0 or absf(travel.cross(edge))>18.0:
+		_rise_start = _blade
+	elif travel.dot(edge)>=32.0:
+		_drop_edge_cut(pose,travel.dot(edge))
 
 func _gui_input(event: InputEvent) -> void:
 	if game.modal.visible: return
@@ -784,6 +839,7 @@ func _gui_input(event: InputEvent) -> void:
 			stop_gesture()
 		elif event.pressed:
 			if game.prep.cancel(): accept_event(); return
+			if _tap_released: _finish_reach()
 			var p:Vector2 = event.position
 			if _armed and _carry_from.is_finite() and _handle_hit(p):
 				_pick_knife(p)
@@ -797,23 +853,19 @@ func _gui_input(event: InputEvent) -> void:
 					accept_event()
 					return
 			_press_at = p
-			if not _armed:
-				if _handle_hit(p): _pick_knife(p)
-				elif BOARD_AREA.has_point(p):
-					note("拿起刀柄。","Take the handle.")
-			elif BOARD_AREA.has_point(p):
-				_bounce = 0
-				_picked_up = false
-				_grip_mode = false
-				_carry_from = Vector2.INF
-				_anchor = EDGE_CENTRE
-				_stroke = true
-				_origin = p
-				_sample = p
-				_aim = p
-				_blade = p
-			else: _rest_knife()
+			if not _armed and _handle_hit(p):
+				_pick_knife(p)
+			elif BOARD_AREA.has_point(p) and (_armed or _food_hit(p)):
+				_begin_cut(p)
+			elif _armed:
+				_rest_knife()
 		elif _armed:
+			if _reach_from.is_finite():
+				# Commit at contact even if the mouse moves away after a quick click.
+				_blade = event.position
+				_tap_released = true
+				accept_event()
+				return
 			if _grip_mode:
 				if not _still_lifting(event.position):
 					_grip_motion(event.position)
@@ -822,7 +874,7 @@ func _gui_input(event: InputEvent) -> void:
 					# On bare wood the wrist can finish easing after release.
 					if not _turning: _travel_angle = _angle
 					var landing := _knife_pose(false,_travel_angle)
-					_drop_edge_cut(landing)
+					if _hits==0: _drop_edge_cut(landing)
 					var edge := landing*EDGE_CENTRE
 					if _hits==0 and BOARD_AREA.has_point(edge):
 						_press_cut(edge)
@@ -846,6 +898,9 @@ func _gui_input(event: InputEvent) -> void:
 		if not _armed:
 			_hovered = _handle_hit(event.position)
 			return
+		if _tap_released:
+			accept_event()
+			return
 		if (_grip_mode or _stroke) and not (event.button_mask & MOUSE_BUTTON_MASK_LEFT):
 			_end_stroke()
 		if _grip_mode:
@@ -855,7 +910,7 @@ func _gui_input(event: InputEvent) -> void:
 			_grip_motion(event.position)
 		elif _stroke:
 			_blade = event.position
-			_try_cut(_blade)
+			if not _reach_from.is_finite(): _try_cut(_blade)
 		else:
 			# Do not jump by the length of the knife on the first pixel after
 			# pickup. Transfer the grip to the cutting edge over the clear wood.
