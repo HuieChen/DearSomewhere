@@ -145,7 +145,9 @@ func run()->void:
         var grip:Vector2=board.handle_point()
         if id=="mushroom":
             var parked:Transform2D=board._knife_pose()
-            check((parked*board.EDGE_HEEL).distance_to(parked*board.EDGE_TIP)>305,"longer kitchen blade")
+            var edge_length:float=(parked*board.EDGE_HEEL).distance_to(parked*board.EDGE_TIP)
+            check(edge_length>338 and edge_length<341,"knife scaled uniformly at grip")
+            check(board.get_rect().has_point(parked*board.EDGE_TIP),"resting tip inside view")
             check(grip.distance_to(Vector2(1448.46,597))<.2 and board._handle_hit(grip),"fixed grip")
             check(not board._handle_hit(parked*board.EDGE_TIP),"tip cannot pick up the knife")
             await snap("knife-rest")
@@ -179,9 +181,14 @@ func run()->void:
         else:swipe(view,center+Vector2(0,-220),center+Vector2(0,220))
         # The immediate post-draw captures real contact, not a forced pose.
         await snap(id+"-contact")
-        var axis:Vector2=(board.EDGE_TIP-board.EDGE_HEEL).rotated(board._angle).normalized()
+        # A down/up-only swipe can turn 90 degrees in one input frame.
+        # Check its cutting direction now, then the painted edge at rest.
+        var requested:Vector2=(board.EDGE_TIP-board.EDGE_HEEL).rotated(board._travel_angle).normalized()
+        check(requested.dot(intended)>.99 if id=="carrot" else absf(requested.dot(intended))>.99,"immediate cut axis "+id)
+        await create_timer(.14).timeout
+        var axis:Vector2=board._knife_pose().basis_xform(board.EDGE_TIP-board.EDGE_HEEL).normalized()
         check(axis.dot(intended)>.99 if id=="carrot" else absf(axis.dot(intended))>.99,"knife edge points through "+id)
-        await create_timer(.42).timeout
+        await create_timer(.28).timeout
         await snap(id+"-cut")
         check(board.faces.size()==2 and board._armed,"real split retains held knife "+id)
         # A held tool may cover the fresh cut. Put it down through player input

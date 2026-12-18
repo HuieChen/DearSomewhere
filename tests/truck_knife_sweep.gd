@@ -33,6 +33,35 @@ func check_board_scale(board:Control)->void:
 		var contact:Vector2=body.to_global(vertex*body.get_meta("thermal_shape",Vector2.ONE))
 		verify(board.unproject(displayed,body).distance_to(contact)<.001,"edge matches ingredient contour "+id)
 
+# Sample the actual drawn edge per frame, including the first and last
+# increments. Measuring only the final heading misses a snap on release.
+func check_turn(view:Control,board:Control,at:Vector2,direction:MouseButton)->void:
+	await process_frame
+	var sign_requested:=1.0 if direction==MOUSE_BUTTON_WHEEL_DOWN else -1.0
+	var bearing:Vector2=board._knife_pose().basis_xform(board.EDGE_TIP-board.EDGE_HEEL)
+	var degrees:=PackedFloat32Array()
+	var drift:=0.0
+	var elapsed:=0.0
+	roll(view,at,direction)
+	for i in 32:
+		await RenderingServer.frame_post_draw
+		elapsed+=board.get_process_delta_time()
+		var pose:Transform2D=board._knife_pose()
+		drift=maxf(drift,(pose*board.EDGE_CENTRE).distance_to(at))
+		var current:Vector2=pose.basis_xform(board.EDGE_TIP-board.EDGE_HEEL)
+		degrees.append(rad_to_deg(bearing.angle_to(current))*sign_requested)
+		bearing=current
+		if not board._turning:break
+	var peak:=0.0
+	var smallest:=0.0
+	for d in degrees:
+		peak=maxf(d,peak)
+		smallest=minf(d,smallest)
+	print("MOTION degrees=",degrees," ms=",1000*elapsed," drift=",drift)
+	verify(degrees[0]>.1 and degrees[0]<peak*.88,"start immediately and ease into the turn")
+	verify(degrees[-1]<peak*.55 and smallest>-.01 and drift<.5,"finish softly around the same point")
+	verify(not board._turning and elapsed<.156,"quarter turn has no long tail")
+
 func visit(day:int,place:String,minute:int)->void:
 	tag="%d-edge"%day
 	host.campaign.journey.state.day=day
@@ -109,8 +138,7 @@ func visit(day:int,place:String,minute:int)->void:
 	var original:float=board._angle
 	for direction:MouseButton in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
 		var start:float=board._angle
-		roll(view,center,direction)
-		await create_timer(.24).timeout
+		await check_turn(view,board,center,direction)
 		var amount:=angle_difference(start,board._angle)
 		print("WHEEL ",direction," signed degrees=",rad_to_deg(amount))
 		verify(absf(amount-(-PI*.5 if direction==MOUSE_BUTTON_WHEEL_UP else PI*.5))<.03,"wheel respects direction")
@@ -131,6 +159,19 @@ func visit(day:int,place:String,minute:int)->void:
 		verify((board._knife_pose()*board.EDGE_CENTRE).distance_to(center)<2,"keyboard turn stays on target")
 	verify(absf(angle_difference(original,board._angle))<.03 and board.faces.size()==2,"keyboard restores grip")
 	verify(not board._locked_axis,"turning back releases the fixed angle")
+	# Reverse before the first turn finishes. The very next rendered
+	# step must obey the new direction and never overshoot the free axis.
+	await process_frame
+	roll(view,center,MOUSE_BUTTON_WHEEL_DOWN)
+	await RenderingServer.frame_post_draw
+	await RenderingServer.frame_post_draw
+	var partial:=angle_difference(original,board._angle)
+	roll(view,center,MOUSE_BUTTON_WHEEL_UP)
+	await RenderingServer.frame_post_draw
+	var reversed:=angle_difference(original,board._angle)
+	verify(partial>.01 and reversed>=-.001 and reversed<partial,"reverse mid-turn on the next frame")
+	await create_timer(.18).timeout
+	verify(absf(angle_difference(original,board._angle))<.01 and not board._locked_axis,"reverse leaves no queued wheel movement")
 	# Two quick notches must turn the long way requested, even if both
 	# arrive in one frame. Checking the end angle alone misses a reversal.
 	for direction:MouseButton in [MOUSE_BUTTON_WHEEL_DOWN,MOUSE_BUTTON_WHEEL_UP]:
@@ -242,8 +283,23 @@ func visit(day:int,place:String,minute:int)->void:
 	pull(view,target)
 	roll(view,target,MOUSE_BUTTON_WHEEL_UP)
 	if "--wait-turn" in OS.get_cmdline_user_args():await create_timer(.28).timeout
+	var incoming:float=board._angle
+	var before_drop:=Time.get_ticks_usec()
 	turner_pointer(view,target,"up")
-	await create_timer(.5).timeout
+	var landing_cost:=Time.get_ticks_usec()-before_drop
+	var snap_angle:=absf(angle_difference(incoming,board._angle))
+	print("LAND input_us=",landing_cost," jump_deg=",rad_to_deg(snap_angle))
+	verify(snap_angle<.001,"release does not teleport a turning blade")
+	verify(board._bounce>0 and board._armed,"no extra wait to register contact")
+	# A root vegetable takes longer to release, not longer to react.
+	var first_depth:=0.0
+	for frame in 2:
+		await process_frame
+		first_depth=maxf(first_depth,(board.handle_point()-target).y)
+	print("DOWN first_depth=",first_depth)
+	verify(first_depth>2 and first_depth<5.5,"grip responds within two frames")
+	await create_timer(.35).timeout
+	verify(absf(angle_difference(board._angle,board._travel_angle))<.01,"wrist finishes the requested turn after landing")
 	var cuts:=0
 	var mass:=0.0
 	for face in board.faces.values():
