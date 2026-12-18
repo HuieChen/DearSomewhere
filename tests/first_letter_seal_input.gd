@@ -230,7 +230,13 @@ func unwind_cord(seal:Control)->void:
         if regrip and i==18:pixel=seal.WINDING_CENTER-basis*46.0
         if regrip and i==63:pixel=seal.WINDING_CENTER+Vector2(24,204)
         pos=seal.get_global_transform()*((pixel-seal.BODY.position)/seal.BODY.size*seal.size)
+        var before:float=seal.signed_angle
         await move_held(pos)
+        if regrip and i==63:
+            # This single large motion goes directly across the paper button.
+            # Reaching the other cap must not count as almost half a turn.
+            verify(not seal.opening and absf(seal.signed_angle-before)<.001,"straight stroke to the lower cap preserves winding")
+            if seal.opening:return
         if regrip and i in [18,63]:
             var turns:float=seal.signed_angle
             await gesture(pos,false)
