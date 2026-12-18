@@ -17,7 +17,8 @@ var _projections := {}
 const EDGE_HEEL := Vector2(79,101)
 const EDGE_TIP := Vector2(178,8)
 const EDGE_CENTRE := (EDGE_HEEL + EDGE_TIP)*.5
-const KNIFE_SCALE := 2.50
+# A 394-unit edge spans 38% of the 1040-unit working surface.
+const KNIFE_SCALE := 2.90
 const GRIP := Vector2(37,122)
 const PICKUP_SLOP := 9.0
 # Include the flared sides and rounded butt of the wooden grip, with
@@ -56,6 +57,9 @@ var _angle := -.76
 var _travel_angle := cut_angle(Vector2.LEFT)
 # Turn about the active contact, even at low pointer sampling rates.
 const QUARTER_TIME := .128
+# A frame spent elsewhere (window focus, for example) cannot consume
+# a whole new wrist movement on the first draw after that frame.
+const MAX_WRIST_STEP := 1.0/24.0
 var _turn_duration := 0.0
 var _turn_elapsed := 0.0
 var _turn_arc := 0.0
@@ -313,6 +317,10 @@ func _process(dt:float) -> void:
 			var art := Plate.copy_paint(source)
 			# The original alpha preserves gaps between leaves and cut faces.
 			var shadow := Plate.copy_paint(source)
+			# Both views use the exact cut already computed on the real piece.
+			if source.has_method("copy_sections_to"):
+				source.copy_sections_to(art)
+				source.copy_sections_to(shadow)
 			shadow.modulate = Color(.21,.105,.02,.21)
 			add_child(shadow)
 			move_child(shadow,0)
@@ -333,7 +341,7 @@ func _process(dt:float) -> void:
 			faces.erase(id)
 	if _hand.get_index()!=get_child_count()-1: move_child(_hand,-1)
 	_tip_for -= dt
-	_bounce = maxf(0,_bounce-dt)
+	_bounce = maxf(0,_bounce-minf(dt,MAX_WRIST_STEP))
 	if _armed and _stroke and _aim.is_finite(): _hold_cut(dt)
 	_lift = move_toward(_lift,1.0 if _armed else 0.0,dt*10.0)
 	# Compress the shadow as soon as the button goes down. Only real
@@ -404,11 +412,15 @@ func _start_turn(arc:float, manual := false) -> void:
 		_turn_speed = 0.0
 		return
 	var quarters := absf(arc)/(PI*.5)
-	_turn_duration = minf(.265,(QUARTER_TIME if manual else .106)*pow(quarters,.62))
-	_turn_entry = clampf(_turn_speed*_turn_duration/arc,.55,2.0)
+	# A tip pivoting about the grip sweeps farther than either end of
+	# a centred edge. Allow it another frame without delaying the input.
+	var beat := QUARTER_TIME if manual else .112
+	if _anchor==GRIP: beat = .148
+	_turn_duration = minf(.265,beat*pow(quarters,.62))
+	_turn_entry = clampf(_turn_speed*_turn_duration/arc,.30,2.0)
 
 func _advance_turn(dt:float) -> void:
-	_turn_elapsed += dt
+	_turn_elapsed += minf(dt,MAX_WRIST_STEP)
 	if _turn_elapsed>=_turn_duration:
 		_angle = _travel_angle
 		_turn_speed = 0.0
@@ -444,8 +456,9 @@ func _knife_pose(parked := false, heading := _angle) -> Transform2D:
 		# Reach the near end, draw through, then lift back to the mouse.
 		# Both endpoints have zero offset, even on an extra-wide vegetable.
 		var phase := 1.0-_bounce/_contact_time
-		var weight := smoothstep(0.0,.20,phase)*(1.0-smoothstep(.72,1.0,phase))
-		at += weight*(_press_shift+_draw_through*(smoothstep(.20,.72,phase)-.5))
+		var feed := smoothstep(0.0,.48,phase)*(1.0-smoothstep(.48,1.0,phase))
+		var draw := smoothstep(0.0,.24,phase)*(1.0-smoothstep(.76,1.0,phase))
+		at += feed*_press_shift + draw*_draw_through*(smoothstep(.24,.76,phase)-.5)
 	var pose := Transform2D(angle,Vector2(1,-1)*KNIFE_SCALE,0.0,at)
 	pose.origin -= pose.basis_xform(_anchor)
 	return pose
@@ -653,7 +666,8 @@ func _rotate_edge(clockwise := true) -> void:
 	_start_turn(fmod(_turn_remaining+turn,TAU),true)
 	# Undoing a turn restores the previous free sweep as well as its pose.
 	_locked_axis = absf(angle_difference(_free_angle,_travel_angle)) > .001
-	_bounce = 0.0
+	# Turning while lifting must not discard the remaining contact offset.
+	# The two motions can finish together, around the same held point.
 	_dwell = 0.0
 	if _stroke:
 		_origin = _aim
@@ -830,10 +844,13 @@ func _gui_input(event: InputEvent) -> void:
 			# Do not jump by the length of the knife on the first pixel after
 			# pickup. Transfer the grip to the cutting edge over the clear wood.
 			if _carry_from.is_finite():
-				# Transfer over one handle-to-edge length. A fixed extra
-				# run-up left the edge behind the cursor on the nearest food.
-				var reach := GRIP.distance_to(EDGE_CENTRE)*KNIFE_SCALE
-				var progress := clampf((_carry_from.distance_to(event.position)-3.0)/reach,0.0,1.0)
+				# Keep the transfer almost linear: a longer blade must not
+				# race back against the mouse halfway across the clear wood.
+				var distance := maxf(0.0,_carry_from.distance_to(event.position)-3.0)
+				var progress := minf(distance/280.0,1.0)
+				if distance>264.0:
+					var remaining := maxf(0,296.0-distance)
+					progress = 1.0-remaining*remaining/(64.0*280.0)
 				_carry_progress = maxf(progress,_carry_progress)
 				_anchor = GRIP.lerp(EDGE_CENTRE,_carry_progress)
 				_blade = event.position+_grip_offset*(1.0-_carry_progress)

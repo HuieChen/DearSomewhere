@@ -298,6 +298,12 @@ func visit(day:int,place:String,minute:int)->void:
 		first_depth=maxf(first_depth,(board.handle_point()-target).y)
 	print("DOWN first_depth=",first_depth)
 	verify(first_depth>2 and first_depth<5.5,"grip responds within two frames")
+	# Wheel notches during the lift must not reset the contact envelope.
+	var during_lift:Transform2D=board._knife_pose()
+	roll(view,target,MOUSE_BUTTON_WHEEL_DOWN)
+	roll(view,target,MOUSE_BUTTON_WHEEL_UP)
+	var resumed:Transform2D=board._knife_pose()
+	verify((resumed*board.EDGE_TIP).distance_to(during_lift*board.EDGE_TIP)<.1,"opposite notches keep the lifting tip continuous")
 	await create_timer(.35).timeout
 	verify(absf(angle_difference(board._angle,board._travel_angle))<.01,"wrist finishes the requested turn after landing")
 	var cuts:=0

@@ -146,8 +146,9 @@ func run()->void:
         if id=="mushroom":
             var parked:Transform2D=board._knife_pose()
             var edge_length:float=(parked*board.EDGE_HEEL).distance_to(parked*board.EDGE_TIP)
-            check(edge_length>338 and edge_length<341,"knife scaled uniformly at grip")
-            check(board.get_rect().has_point(parked*board.EDGE_TIP),"resting tip inside view")
+            check(edge_length>392 and edge_length<395,"knife scaled uniformly at grip")
+            check(board.get_rect().grow(-40).has_point(parked*board.EDGE_TIP),"resting tip clears screen edge")
+            check((parked*board.EDGE_TIP).x>board.BOARD_AREA.end.x,"parked blade clears the board")
             check(grip.distance_to(Vector2(1448.46,597))<.2 and board._handle_hit(grip),"fixed grip")
             check(not board._handle_hit(parked*board.EDGE_TIP),"tip cannot pick up the knife")
             await snap("knife-rest")
@@ -212,6 +213,9 @@ func run()->void:
         for face in board.faces.values():
             total+=face.body.mass
             var art:Node=face.body.get_node("FoodArt")
+            check(face.art._sections_ready and face.shadow._sections_ready,"board and shadow have cut sections "+id)
+            check(face.art._sections.size()==art._sections.size() and face.shadow._sections.size()==art._sections.size(),"matching cut intervals "+id)
+            check(not is_same(face.art._sections,art._sections) and not is_same(face.art._sections,face.shadow._sections),"independent rim state "+id)
             var sprites=load("res://modules/restaurant/assets/sprite_library.gd")
             if id in sprites.PAINT_WINDOWS:
                 var mask:Texture2D=sprites.food(id)

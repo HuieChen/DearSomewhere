@@ -27,6 +27,7 @@ var _skin: Polygon2D
 var source_rect := Rect2()
 var _last_appearance: Dictionary = {}
 var _sections:Array=[]
+var _sections_ready := false
 var _volume_profile:Dictionary={}
 var _volume_faces:Array[Polygon2D]=[]
 var _volume_root:Node2D
@@ -35,6 +36,13 @@ var _view_angle:=INF
 var _view_soft:=-1.0
 var _edge_soft:=-1.0
 var _visible_volume:Array=[]
+
+# A fragment may be shown in the world, close-up and shadow at once.
+# Only the cut intervals are common. Each view writes its own softened rim.
+func copy_sections_to(view:Node2D) -> void:
+	if not _sections_ready: return
+	view._sections = _sections.duplicate(true)
+	view._sections_ready = true
 
 func _ready() -> void:
 	var library = preload("res://modules/restaurant/assets/sprite_library.gd")
@@ -54,7 +62,9 @@ func _ready() -> void:
 	add_child(_volume_root)
 	_inside = preload("res://modules/restaurant/assets/cut_state_library.gd").interior_texture(str(definition.get("id","")))
 	_volume_profile = Volume.profile(definition)
-	_sections = Volume.sections(polygon,art_offset,source_scale,definition,library)
+	if not _sections_ready:
+		_sections = Volume.sections(polygon,art_offset,source_scale,definition,library)
+		_sections_ready = true
 	_skin = _textured_face(library.surface_paint(library.art_id(definition), source))
 	for section in _sections:
 		var face:=Polygon2D.new()
