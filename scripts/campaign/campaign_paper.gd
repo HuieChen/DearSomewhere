@@ -256,16 +256,18 @@ func configure(owner_node:Node,data:Dictionary,kept:bool=false)->void:
         finish_button.position = Vector2(965,716)
         notice.position = Vector2(22,706)
         notice.size = Vector2(900,73)
-        close.position = Vector2(1216,15)
+        # Keep the tab clear of the phone and above both registers.
+        _desk_tab(close,Vector2(1338,56))
+        if step.desk_work=="forward":
+            UI.apply_button_style(finish_button,false,true)
+            finish_button.size = Vector2(266,64)
+            finish_button.position = Vector2(974,692)
+            finish_button.pivot_offset = finish_button.size*.5
     if str(step.kind) == "sequence":
         title_label.hide()
         area.position += Vector2(-86,-38)
         area.scale = Vector2.ONE * 1.18
-        close.position = Vector2(1458,754)-surface.position
-        close.size=Vector2(86,74)
-        close.pivot_offset=close.size*.5
-        UI.apply_button_style(close)
-        close.add_theme_font_size_override("font_size",48)
+        _desk_tab(close,Vector2(1458,754))
         notice.position = Vector2(92,531)
         notice.size = Vector2(900,65)
     if str(step.kind) == "pack":
@@ -347,6 +349,13 @@ func _caption(parent:Control,words:String,rect:Rect2,font_size:int,ink:Color,cen
     label.add_theme_font_size_override("font_size",font_size)
     UI.place(label,parent,rect)
     return label
+
+func _desk_tab(tab:Button,corner:Vector2)->void:
+    UI.apply_button_style(tab)
+    tab.position=corner-surface.position
+    tab.size=Vector2(86,74)
+    tab.pivot_offset=tab.size*.5
+    tab.add_theme_font_size_override("font_size",48)
 
 func _action(parent:Node,caption:String,box:Rect2,callback:Callable,primary:bool=false)->Button:
     if on_counter:return MailDesk.bare(UI.button(parent,caption,box,callback))
@@ -440,11 +449,10 @@ func _build()->void:
     var back:=surface.get_node_or_null("CampaignClose") as Button
     if is_instance_valid(back):
         surface.move_child(back,-1)
-        if at_letter_desk:
-            back.position=Vector2(1458,754)-surface.position
-            back.size=Vector2(86,74)
-            UI.apply_button_style(back)
-            back.add_theme_font_size_override("font_size",48)
+        if at_letter_desk or step.kind=="read":
+            _desk_tab(back,Vector2(1458,754))
+        elif step.kind=="inspect":
+            _desk_tab(back,Vector2(1458,finish_button.position.y+surface.position.y-8))
     if area.has_node("SealedAddressWork") or area.has_node("ReturnRaeEnclosure") or is_instance_valid(repair_dialogue):return
     if step.get("desk_work","")=="forward":return
     if not at_post_office_counter or expected_token=="radio:2":return

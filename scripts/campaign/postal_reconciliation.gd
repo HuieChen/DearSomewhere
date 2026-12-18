@@ -243,7 +243,7 @@ func _forward() -> void:
     var columns := [Rect2(10,49,55,30),Rect2(65,49,54,30),Rect2(119,49,91,30),Rect2(210,49,141,30),Rect2(351,49,65,30),Rect2(416,49,65,30)]
     var headings := [tr2("日期","Day"),tr2("凭号","Ref."),tr2("类别","Class"),tr2("河西路","Hexi Rd"),tr2("生效","From"),tr2("接替","Until")]
     for col in columns.size():
-        ink(book,headings[col],columns[col],17,POST_PENCIL).horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+        ink(book,headings[col],columns[col],19,POST_PENCIL).horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
     rule(book,[Vector2(15,83),Vector2(477,83)],Color("ad927c99"))
     var chronological := range(Rules.REGISTER.size())
     chronological.sort_custom(func(a:int,b:int):return Rules.REGISTER[a][0]<Rules.REGISTER[b][0])
@@ -266,7 +266,13 @@ func _forward() -> void:
             cell.size.y=32
             var tick:bool=col>3 and fields[col]!="·"
             var tint:=Color("164b40") if tick else (POST_PENCIL if col>3 or row[4]=="void" else POST_INK)
-            ink(book,fields[col],cell,22 if tick else (17 if en else 18),tint).horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+            var field:=ink(book,fields[col],cell,22 if tick else 20,tint)
+            field.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+            if not tick:
+                var points:=20
+                while points>17 and HAND.get_string_size(fields[col],HORIZONTAL_ALIGNMENT_LEFT,-1,points).x>cell.size.x-4:
+                    points-=1
+                field.add_theme_font_size_override("font_size",points)
         if index<chronological.size()-1:
             rule(book,[Vector2(15,y+32),Vector2(477,y+32)],Color("ad927c55"),1)
         var row_name := "Register_"+str(i)

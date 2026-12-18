@@ -454,6 +454,14 @@ func mount_weekday_stall(road:Control)->void:
             host.walker.walk_to(Vector2(x-105,872),func():
                 if figure.is_visible_in_tree():host._supplied_conversation("TarotGuest",true)))
 
+func street_guest(family:String)->String:
+    if family=="postal":return chess_guest()
+    if family!="residential" or not active():return ""
+    if int(journey.state.day)==3:return "FoodTruckGuest"
+    var step:Dictionary=journey.current_step()
+    if step.get("place")=="lookout" and step.get("speaker")=="宇星晴":return "宇星晴"
+    return ""
+
 func chess_guest()->String:
     var day:=int(journey.state.get("day",1))
     var minute:=int(host.core.state.minute)

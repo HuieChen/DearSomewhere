@@ -29,6 +29,9 @@ func on_desk(id:String,index:int)->Control:
         return null
     paper.configure(host.campaign,j.current_step())
     await settle(.4)
+    var tab:=node("CampaignClose") as Button
+    verify(tab.get_global_rect().size.x>=80 and not tab.get_theme_stylebox("normal") is StyleBoxEmpty,"return tab is visible on "+id)
+    verify(Rect2(0,0,1600,900).encloses(tab.get_global_rect()) and not tab.get_global_rect().intersects(paper.finish_button.get_global_rect()),"separate close and finish actions on "+id)
     return paper
 
 func run()->void:
@@ -76,7 +79,7 @@ func run()->void:
     verify(first.page==0 and node("EvidenceDesk").lens.visible and node("MagnifierRestTag").text==in_hand,"wheel and keyboard agree")
     var returned=await on_desk("returned_mayor",0)
     host.campaign._refresh_task_caption()
-    verify(("corner" in host.campaign.task_hud_text if en else "折痕" in host.campaign.task_hud_text),"the first action is folding the corner")
+    verify(host.campaign.task_hud_text==("Smooth the folds" if en else "展开纸角，抚平折痕"),"begin with the fold before consulting the register")
     await solve_address()
     await inspect_detail()
     await click("CampaignClose")

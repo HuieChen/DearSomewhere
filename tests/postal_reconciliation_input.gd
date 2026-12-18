@@ -21,6 +21,23 @@ func open_job(id: String) -> void:
         host.campaign.open_current()
         await settle(.4)
 
+func check_return_tab() -> void:
+    var tab:=node("CampaignClose") as Button
+    var bounds:=tab.get_global_rect()
+    verify(tab.is_visible_in_tree() and not tab.disabled and bounds.size.x>=80 and bounds.size.y>=70
+        and not tab.get_theme_stylebox("normal") is StyleBoxEmpty,"visible paper tab and large target")
+    verify(Rect2(0,0,1600,900).encloses(bounds) and bounds.end.y<150 and bounds.end.x<=1430,
+        "keep the return tab above the work and away from the telephone")
+    if not "--small" in OS.get_cmdline_user_args():return
+    var j=host.campaign.journey
+    var token:String=j.token()
+    await click_at(bounds.end-Vector2(12,12))
+    await settle(.5)
+    if not verify(not is_instance_valid(host.modal) and j.token()==token,"one off-centre click puts work down without submitting"):return
+    host.campaign.open_current()
+    await settle(.4)
+    verify(is_instance_valid(node("Reconciliation")) and j.token()==token,"return to the same job")
+
 func _date_point(id:int) -> Vector2:
     # Read the printed date, not the explicit check cell. Each ref. retains
     # its original ID even when two entries have the same calendar day.
@@ -110,6 +127,7 @@ func _date_gestures() -> bool:
 func run() -> void:
     var en := "--english" in OS.get_cmdline_user_args()
     root.size = Vector2i(1600,900) if en else Vector2i(1280,720)
+    if "--small" in OS.get_cmdline_user_args():root.size = Vector2i(960,540)
     root.content_scale_size = Vector2i(1600,900)
     evidence = OS.get_environment("DEAR_INSPECTION_FRAMES")
     if evidence.is_empty():evidence = OS.get_user_data_dir()+"/reconciliation-evidence/"
@@ -132,6 +150,14 @@ func run() -> void:
         quit(1)
         return
     verify(node("CampaignFinish").disabled,"empty forwarding label cannot file")
+    await check_return_tab()
+    var submit:=node("CampaignFinish") as Button
+    verify(submit.size.y>=60 and not submit.get_theme_stylebox("disabled") is StyleBoxEmpty,"label has a visible seat even before choosing dates")
+    for cell in node("ForwardDates").get_parent().get_children():
+        if not cell is Label:continue
+        var points:int=cell.get_theme_font_size("font_size")
+        var w:float=cell.get_theme_font("font").get_string_size(cell.text,HORIZONTAL_ALIGNMENT_LEFT,-1,points).x
+        verify(points>=17 and w<=cell.size.x and cell.get_line_height()<=cell.size.y,"full register entry fits "+cell.text)
     await shot("register-start")
     await click("PeelStub")
     await click("Door_2")
@@ -197,6 +223,7 @@ func run() -> void:
     verify(sources.size()==7 and node("CardSlot_7").face==null,"seven different printed faces and one actual gap")
     verify(node("CardDocket").get_global_rect().encloses(node("CampaignFinish").get_global_rect()),"file the report on the inventory slip")
     verify(node("CampaignFinish").disabled and not host.modal.title_label.visible,"quiet unmarked inventory")
+    await check_return_tab()
     await shot("inventory-start")
     var six:Vector2=node("CardSlot_5").get_global_rect().get_center()
     var five:Vector2=node("CardSlot_2").get_global_rect().get_center()

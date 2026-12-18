@@ -245,6 +245,9 @@ func sheets(id:String)->void:
     verify(paper.page==0 and actions.count("sheet_turn")==2,id+" same page can be dragged right")
     verify(first.position.is_equal_approx(home) and first.scale==Vector2.ONE,id+" returns to same registration")
     verify(0 in paper.answer.seen and 1 in paper.answer.seen,id+" reading progress retained")
+    var tab:=node("CampaignClose") as Button
+    verify(tab.visible and tab.get_global_rect().size.x>=80 and not tab.get_theme_stylebox("normal") is StyleBoxEmpty,id+" same paper return tab as the first letter")
+    verify(not tab.get_global_rect().intersects(paper.finish_button.get_global_rect()),id+" filing and closing stay distinct")
     await frame(id+"-rest")
     if scan:verify(first.scroll_vertical==scroll_y,"returns to the same handwriting")
     await grab(center)
@@ -310,10 +313,13 @@ func run()->void:
         else:await sheets(id)
         host._close()
         await settle(.18)
+    host.sound.shutdown()
+    var deadline:=Time.get_ticks_msec()+1500
+    while host.sound.has_pending_playbacks() and Time.get_ticks_msec()<deadline:
+        await process_frame
+    verify(not host.sound.has_pending_playbacks(),"native paper and ambient voices retired before exit")
     FileAccess.open(evidence+"hand.json",FileAccess.WRITE).store_string(JSON.stringify({"checks":checks,"failures":errors,"observations":observations},"  "))
     print("MAIL_HAND ",host.preferences.values.language," ",checks," failures=",errors)
-    host.sound.shutdown()
-    await settle(.45)
     host.queue_free()
     await process_frame
     await process_frame

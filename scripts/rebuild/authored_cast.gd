@@ -35,7 +35,7 @@ const NEIGHBOUR_ART := {
 
 # Start only the destination's cutouts while its panoramas are decoding.
 # Cropping and mipmaps run on workers. Main-thread uploads use the ordinary caches.
-static func queue_street_cast(family: String, chess_guest := "") -> Dictionary:
+static func queue_street_cast(family: String, visitor_id := "") -> Dictionary:
 	const Supplied = preload("res://scripts/rebuild/supplied_character_art.gd")
 	const Art = preload("res://scripts/rebuild/authored_dialogue_art.gd")
 	const Bitmap = preload("res://scripts/rebuild/authored_bitmap.gd")
@@ -44,10 +44,10 @@ static func queue_street_cast(family: String, chess_guest := "") -> Dictionary:
 		"postal":["Naonao"], "community":["南星","BEETMAN","Siri","FoodTruckGuest","TarotGuest"],
 		"residential":["周晓六"], "coastal":["TarotGuest"]
 	}.get(family,[])
-	# Visiting residents can be far from their usual street. Consult the same
-	# schedule as the chess table so its _ready never has to decode a visitor.
-	if not chess_guest.is_empty() and not RESIDENTS.has(chess_guest) and not extras.has(chess_guest):
-		extras.append(chess_guest)
+	# Visiting residents can be far from their usual street. Prepare the scheduled guest
+	# alongside the usual cast before the road starts drawing.
+	if not visitor_id.is_empty() and not RESIDENTS.has(visitor_id) and not extras.has(visitor_id):
+		extras.append(visitor_id)
 	for id: String in extras:
 		var path: String
 		var area: Rect2i
@@ -66,7 +66,7 @@ static func queue_street_cast(family: String, chess_guest := "") -> Dictionary:
 			Bitmap.prepare_image(path,true,area)
 			jobs[id] = key
 	for id: String in RESIDENTS:
-		if RESIDENTS[id].family != family and id != chess_guest:continue
+		if RESIDENTS[id].family != family and id != visitor_id:continue
 		var file := "cast/" + id + "_chibi.png"
 		if Art.cache.has(file+str(true)):continue
 		var path := Art.CAST_BASE + str(Art.REPLACEMENTS.get(file,file.trim_prefix("cast/")))

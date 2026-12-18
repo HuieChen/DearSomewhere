@@ -56,6 +56,10 @@ func play_one_visit(language: String, quarrel_choice: String, check_map: bool, t
     verify(journey.step_place() == step.get("place", ""), "street matches " + journey.token())
     verify(journey.step_place("sound") == (step.get("place", "") if step.get("kind") == "sound" else ""),
         "sound belongs to this stop " + journey.token())
+    if journey.token()=="music_home:0":
+        verify(host.campaign.street_guest("residential")=="宇星晴" and host.campaign.street_guest("community").is_empty(),"prepare the lookout guest only on her street")
+    if journey.token()=="performance:0":
+        verify(host.campaign.street_guest("residential").is_empty(),"Rae has her usual lookout in the evening")
     return await super.play_one_visit(language, quarrel_choice, check_map, toured)
 
 func run() -> void:
@@ -161,6 +165,8 @@ func _observe_frame() -> void:
             if elapsed > _hotspots[key].peak:
                 _hotspots[key].peak = elapsed
                 _hotspots[key].where = _previous_step + " -> " + step
+        if token=="music_home:0" and "MapInspection" in _previous_step and not "MapInspection" in step:
+            print("LOOKOUT_ARRIVAL_US ",elapsed)
         if token=="old_quarrel:1" and "ShowCarriedLetter" in _previous_step and "CampaignConversation" in step:
             print("NAONAO_DIALOGUE_US ",elapsed)
         if token=="dog_gift:1" and "CampaignPaper" in step and not "CampaignPaper" in _previous_step:

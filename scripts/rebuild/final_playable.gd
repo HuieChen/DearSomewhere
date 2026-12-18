@@ -3347,7 +3347,7 @@ func _change_scene(build:Callable, overnight:=false, arrival_family:="", interio
 	if not arrival_family.is_empty():
 		_street_loading=_street_scene_script==null and ResourceLoader.load_threaded_request(STREET_SCENE_SCRIPT,"Script")==OK
 		if arrival_family=="postal":preload("res://scripts/rebuild/authored_quickbar.gd").queue_entry_sign()
-		var visiting: String = campaign.chess_guest() if arrival_family=="postal" else ""
+		var visiting: String = campaign.street_guest(arrival_family)
 		var cast_jobs := AuthoredCast.queue_street_cast(arrival_family,visiting)
 		await preload("res://scripts/rebuild/street_texture_cache.gd").prepare_arrival(get_tree(),arrival_family)
 		if not is_inside_tree():return
