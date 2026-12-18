@@ -709,8 +709,20 @@ func _pour(id:String, at:Vector2, measured:bool) -> bool:
 	var bottle := _bottle(id)
 	if not bottle: return false
 	var item:Dictionary = bottle.get_meta("definition")
+	var remaining := float(bottle.get_meta("remaining_ml",item.get("container_ml",240.0)))
+	if remaining<=.001:
+		game.pan_closeup.note("这瓶用完了。","This bottle is empty.")
+		return false
 	var dose := minf(float(item.get("dispense_mass",.012))*1000.0,12.0)
 	if measured: dose *= .4
+	var spare:float = game.prep.space_after_draining()
+	if spare<=.001:
+		if w.pan_free_ml()>.001:
+			game.pan_closeup.note("得给案板上的菜留点地方。","Leave room for the food on the board.")
+		else:
+			game.pan_closeup.note("加不进去了。","No more room.")
+		return false
+	dose = minf(dose,spare)
 	var portion:RigidBody2D = w._dispense_seasoning(dose,bottle)
 	if not is_instance_valid(portion):
 		game.pan_closeup.note("加不进去了。","No more room.")
@@ -726,8 +738,12 @@ func _pour(id:String, at:Vector2, measured:bool) -> bool:
 
 func _input(event:InputEvent) -> void:
 	if ticket.visible:
-		# The same press can start the next cut or stir.
+		# A press on the paper belongs to the paper. Outside it the first
+		# press can still start a cut, turn the knife or move the spatula.
 		if event is InputEventMouseButton and event.pressed and not order_tab.get_global_rect().has_point(event.position):
+			if ticket.get_global_rect().has_point(event.position):
+				get_viewport().set_input_as_handled()
+				if event.button_index not in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_RIGHT]: return
 			_fold_order()
 		elif event is InputEventKey and event.pressed and event.keycode not in [KEY_ESCAPE,KEY_ENTER,KEY_KP_ENTER,KEY_SPACE]:
 			_fold_order()

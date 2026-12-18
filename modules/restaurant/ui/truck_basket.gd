@@ -33,6 +33,7 @@ var origin:Button
 var press:Vector2
 var grip:Vector2
 var dragged := false
+var _swap := ""
 var basket_tex:Texture2D
 var basket_frame:Rect2
 var _stock_bottom := {}
@@ -206,7 +207,7 @@ func _default_label() -> void:
 	if remaining<=0:
 		label.text = "All portions are on the counter" if english else "食材都在料理台上了"
 	elif selected.size()>=mini(remaining,3):
-		label.text = "Take one out to swap" if english else "取出一样就能换"
+		label.text = "Drag onto an item to swap" if english else "拖到想换掉的食材上"
 	elif selected.is_empty():
 		label.text = "Drag into the basket" if english else "把食材拖进篮子"
 	else:
@@ -286,6 +287,28 @@ func _item(key:String,area:Rect2,inside:bool) -> void:
 			if picked.is_empty(): _take(key,true))
 	slots.add_child(button)
 
+# Swapping requires a full basket and a deliberate drop on a particular
+# item. A quick release may arrive without an intermediate motion event.
+func _swap_target(point:Vector2) -> String:
+	if picked in selected or selected.size()<mini(remaining,3): return ""
+	for id in selected:
+		var slot:Button = slots.get_node_or_null(id)
+		if slot and slot.get_rect().has_point(point): return id
+	return ""
+
+func _preview_swap(id:String) -> void:
+	if id==_swap: return
+	if not _swap.is_empty():
+		var old:Button = slots.get_node_or_null(_swap)
+		if old: old.modulate.a = 1
+	_swap = id
+	if id.is_empty():
+		_default_label()
+	else:
+		var slot:Button = slots.get_node(id)
+		slot.modulate.a = .36
+		label.text = ("Replace %s" if english else "换下%s")%slot.accessibility_name
+
 func _input(event:InputEvent) -> void:
 	if not is_visible_in_tree() or game.modal.visible: return
 	if event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
@@ -302,6 +325,7 @@ func _input(event:InputEvent) -> void:
 		if dragged:
 			origin.modulate.a = .18
 			hand.position = event.position-grip
+			_preview_swap(_swap_target(event.position))
 			hand.show()
 			queue_redraw()
 	elif event is InputEventMouseButton:
@@ -311,8 +335,9 @@ func _input(event:InputEvent) -> void:
 			var key := picked
 			var tap :bool = not dragged and event.position.distance_to(press)<=10
 			var valid :bool = DROP.has_point(event.position) if key not in selected else _on_shelf(event.position)
+			var replace := _swap_target(event.position) if valid and not tap else ""
 			cancel_drag()
-			if not event.canceled and (tap or valid): _take(key)
+			if not event.canceled and (tap or valid): _take(key,false,replace)
 			get_viewport().set_input_as_handled()
 
 func _notification(what:int) -> void:
@@ -322,6 +347,7 @@ func _notification(what:int) -> void:
 func cancel_drag() -> bool:
 	if picked.is_empty(): return false
 	if is_instance_valid(origin): origin.modulate.a = 1
+	_preview_swap("")
 	origin = null
 	picked = ""
 	dragged = false
@@ -330,16 +356,23 @@ func cancel_drag() -> bool:
 	queue_redraw()
 	return true
 
-func _take(key:String,by_key:=false) -> void:
+func _take(key:String,by_key:=false,replace:String="") -> void:
 	if key in selected:
 		selected.erase(key)
-	elif selected.size()<mini(remaining,3):
-		# The board empties in one batch. Don't spend stock on a batch that
-		# cannot fit even after draining the water.
-		if not game.prep.fits_after_draining(selected+[key]):
+	elif not replace.is_empty() or selected.size()<mini(remaining,3):
+		# Validate the whole proposed basket before changing any slot.
+		var proposed := selected.duplicate()
+		if replace.is_empty():
+			proposed.append(key)
+		else:
+			proposed[selected.find(replace)] = key
+		if not game.prep.has_piece_room(proposed.size()):
+			label.text = "No room for more pieces" if english else "切块已满，放不下更多了"
+			return
+		if not game.prep.fits_after_draining(proposed):
 			label.text = "Too much for one pan" if english else "一锅放不下，换小一点的吧"
 			return
-		selected.append(key)
+		selected.assign(proposed)
 	else:
 		_default_label()
 		return

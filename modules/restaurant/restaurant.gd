@@ -2532,8 +2532,9 @@ func _set_serving_vessel(vessel: String) -> void:
 	session.presentation["vessel"] = vessel
 	world.plate.queue_redraw()
 	_plating_canvas.refresh_foods()
-	_plating_canvas.changed.emit()
+	# Serving advice must be the last thing written when the new dish is cold.
 	_plating_canvas.status.emit("已换成汤碗，可以盛汤。" if vessel == "bowl" else "已换成平盘。")
+	_plating_canvas.changed.emit()
 
 func _transfer_broth_to_bowl(requested_ml: float) -> float:
 	if not is_instance_valid(_plating_canvas) or str(session.presentation.get("vessel", "plate")) != "bowl": return 0.0
@@ -2552,12 +2553,12 @@ func _transfer_broth_to_bowl(requested_ml: float) -> float:
 	session.water_ml = world.pan.water_ml
 	world.plate.queue_redraw()
 	_plating_canvas.queue_redraw()
-	_plating_canvas.changed.emit()
 	var notice := _word("从锅里盛出 %.0f ml 汤；碗中共 %.0f ml。") % [amount, previous + amount]
 	if session.current_customer.get("brief_kind", "") == "comfort":
 		var warm := float(session.presentation["broth_c"]) >= GuestRequests.WARM_C
 		notice += " " + _word("碗里的汤还是热的。" if warm else "碗里的汤摸着有些凉。")
 	_plating_canvas.status.emit(notice)
+	_plating_canvas.changed.emit()
 	return amount
 
 func _return_broth_to_pan() -> float:

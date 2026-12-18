@@ -510,7 +510,7 @@ func _gui_input(event: InputEvent) -> void :
 				_landings.erase(selected.get_instance_id())
 			queue_redraw()
 		accept_event()
-	elif not dragging and not drawing and event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+	elif mode == "move" and not dragging and not drawing and event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 		rotate_selected(0.15 if event.button_index == MOUSE_BUTTON_WHEEL_DOWN else -0.15)
 		accept_event()
 
