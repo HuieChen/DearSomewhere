@@ -938,6 +938,19 @@ func visit(day:int,place:String,minute:int)->void:
 	await click(basket.slots.get_node("tennis_ball"),view)
 	await click(basket.tabs[0],view)
 	var id:String = ["","carrot","tomato","potato","onion","mushroom"][day]
+	var pepper_paint: Texture2D
+	if day==2 and "--pepper" in OS.get_cmdline_user_args():
+		id="bell_pepper_orange"
+		for page in basket._pages():
+			if basket.slots.has_node(id): break
+			if basket.right.disabled: break
+			await click(basket.right,view)
+			await create_timer(.2).timeout
+		if not verify(basket.slots.has_node(id),"orange pepper accessible by paging the fridge"):return
+		var art_lib=load("res://modules/restaurant/assets/sprite_library.gd")
+		var mask:Texture2D=art_lib.food(id)
+		pepper_paint=art_lib.surface_paint(id,mask)
+		verify(pepper_paint!=mask,"original pepper skin is available")
 	if day==3: await check_basket_drag(view,basket,id)
 	var a:Button=basket.slots.get_node(id)
 	var pick_point:=a.position+a.size*.5
@@ -1041,6 +1054,9 @@ func visit(day:int,place:String,minute:int)->void:
 		print("CUT ",id," ",w.audio.chop_profile(game._definition(id)))
 	if not verify(game.prep.batches().has(uid),"identity before transfer"):return
 	var batch:Array=game.prep.batches()[uid]
+	if pepper_paint:
+		for part in batch:
+			verify(part.get_node("FoodArt")._skin.texture==pepper_paint,"cut keeps pepper skin")
 	var onion_paint:Texture2D
 	if day==4:
 		var sprites=load("res://modules/restaurant/assets/sprite_library.gd")
@@ -1246,6 +1262,9 @@ func visit(day:int,place:String,minute:int)->void:
 		print("HOT_SERVING ",tag," seconds=", (Time.get_ticks_msec()-ignition)*.001," warm=",not game._cool_order()," pan_c=",w.reactions.pan_c)
 		verify(not game._cool_order(),"first hot order warms through")
 	if not verify(pan.pieces.has(batch[0].get_instance_id()),"food is visible before stirring"): return
+	if pepper_paint:
+		for part in batch:
+			verify(pan.pieces[part.get_instance_id()].art._skin.texture==pepper_paint,"skillet keeps pepper skin")
 	if day==4:
 		for part in batch:
 			verify(pan.pieces[part.get_instance_id()].art._skin.texture==onion_paint,"skillet keeps the onion painting")
@@ -1331,6 +1350,9 @@ func visit(day:int,place:String,minute:int)->void:
 			verify(plate_point.length()<=1.0,"plate anchor survived the pan physics tick")
 	await snap("plate")
 	check_plate_slip(game)
+	if pepper_paint:
+		for part in batch:
+			verify(game._plating_canvas._visuals[part.get_instance_id()].art._skin.texture==pepper_paint,"plate keeps pepper skin")
 	var recipes_before:int=game.repository.load_recipes().size()
 	if day==2:
 		# Simulate a temporarily unwritable cookbook in the isolated profile.
