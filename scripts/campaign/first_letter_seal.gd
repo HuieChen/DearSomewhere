@@ -66,6 +66,8 @@ var previous_hand:=Vector2.ZERO
 var grip_offset:=Vector2.ZERO
 var beyond_grip:=PackedVector2Array()
 var pending_sweep:=0.0
+var crossing_from:=Vector2.ZERO
+var crossing_to:=Vector2.ZERO
 var seated:=PackedVector2Array()
 var moving_strand:=PackedVector2Array()
 var strand:=PackedVector2Array()
@@ -158,6 +160,7 @@ func _gui_input(event:InputEvent)->void:
         pulling=false
         moving_strand.clear()
         seated.clear()
+        crossing_from=Vector2.ZERO
         strand_turn=-1.0
         # Give a tap a visible turn and keep held arrows at the original speed.
         var increment:=KEY_REPEAT if event.is_echo() else KEY_TAP
@@ -207,6 +210,8 @@ func _gui_input(event:InputEvent)->void:
                 moving_strand[-1]=pinch
                 moving_strand.append_array(beyond_grip.slice(1))
         pending_sweep=0.0
+        if previous_hand.distance_to(crossing_to)>_screen_grip(11.0):
+            crossing_from=Vector2.ZERO
         pulling=true
         queue_redraw()
         accept_event()
@@ -216,9 +221,17 @@ func _track(point:Vector2)->void:
     var previous:=previous_hand
     previous_hand=hand
     if previous.is_equal_approx(hand):return
-    # Passing straight across the pin moves the fibre, never the turn count.
-    if Geometry2D.get_closest_point_to_segment(Vector2.ZERO,previous,hand).length()>=MIN_GRIP_RADIUS:
-        var delta:=previous.angle_to(hand)
+    # A long straight stroke through the paper cap is not an arc. A return
+    # stroke can also cross back after putting the end down on the other cap.
+    # Measure only the net motion on the original side in that case.
+    var delta:=previous.angle_to(hand)
+    if not crossing_from.is_zero_approx() and absf(delta)>PI*.5 and absf(crossing_from.angle_to(hand))<PI*.5:
+        previous=crossing_from
+        delta=previous.angle_to(hand)
+    crossing_from=Vector2.ZERO
+    var clearance:=Geometry2D.get_closest_point_to_segment(Vector2.ZERO,previous,hand).length()
+    var crosses_cap:=clearance<56.0 and absf(delta)>PI*.72
+    if not crosses_cap and clearance>=MIN_GRIP_RADIUS:
         # The end initially points down a little. A pull along the desk edge
         # should take up slack, not unwind the first part of a loop.
         var initial_tug:=unwound<.001 and absf(delta)<.14 and hand.length()-previous.length()>absf(delta)*previous.length()*1.8
@@ -231,6 +244,8 @@ func _track(point:Vector2)->void:
             pending_sweep=0.0
     else:
         pending_sweep=0.0
+        crossing_from=previous
+        crossing_to=hand
     seated=Cord.fastened_path(unwound)
     moving_strand=Cord.feed(seated,WINDING_CENTER+hand+grip_offset,beyond_grip,moving_strand)
     queue_redraw()
