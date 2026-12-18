@@ -19,7 +19,10 @@ const EDGE_TIP := Vector2(178,8)
 const EDGE_CENTRE := (EDGE_HEEL + EDGE_TIP)*.5
 # A 394-unit edge spans 38% of the 1040-unit working surface.
 const KNIFE_SCALE := 2.90
-const GRIP := Vector2(37,122)
+# Grip a little closer to the bolster. At the bottom of a full board
+# the heel must clear the food before the pointer leaves the window.
+const GRIP := Vector2(42,118)
+const HANDLE_END := Vector2(10,144)
 const PICKUP_SLOP := 9.0
 # Include the flared sides and rounded butt of the wooden grip, with
 # a few pixels of tolerance at 960 wide. Keep the metal out of reach.
@@ -369,7 +372,7 @@ func _process(dt:float) -> void:
 	if _armed:
 		var pose := _knife_pose()
 		var strip := hint.get_rect().grow(52)
-		for point:Vector2 in [GRIP,EDGE_HEEL,EDGE_CENTRE,EDGE_TIP]:
+		for point:Vector2 in [HANDLE_END,GRIP,EDGE_HEEL,EDGE_CENTRE,EDGE_TIP]:
 			if strip.has_point(pose*point):
 				over_hint = true
 				break

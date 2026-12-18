@@ -260,8 +260,18 @@ func visit(day:int,place:String,minute:int)->void:
 	verify(board.handle_point().y>board.size.y and board.hint.modulate.a<.02,"edge clears caption with handle below screen")
 	verify((board._knife_pose()*board.EDGE_CENTRE).distance_to(low)<2,"hint never shifts the edge")
 	await snap("low")
+	# With the larger knife the butt still covers the lettering when
+	# the edge is back over the tomato. Clear the whole handle first.
 	turner_pointer(view,center,"hover")
 	await create_timer(.24).timeout
+	var butt:Vector2=board._knife_pose()*Vector2(10,144)
+	print("HANDLE_CLEARANCE butt=",butt," caption=",board.hint.get_rect())
+	verify(board.hint.get_rect().grow(52).has_point(butt) and board.hint.modulate.a<.02,"wood over the caption still clears it")
+	await snap("wood-cover")
+	turner_pointer(view,center-Vector2(0,200),"hover")
+	await create_timer(.24).timeout
+	verify((board._knife_pose()*Vector2(10,144)).y<board.hint.position.y-52,"entire grip is clear")
+	await snap("wood-clear")
 	verify(board.hint.modulate.a>.98 and board.faces.size()==3,"moving away restores caption without slicing")
 	key(KEY_SPACE)
 	await settle()

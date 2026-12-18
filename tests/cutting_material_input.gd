@@ -186,7 +186,17 @@ func run()->void:
         # Check its cutting direction now, then the painted edge at rest.
         var requested:Vector2=(board.EDGE_TIP-board.EDGE_HEEL).rotated(board._travel_angle).normalized()
         check(requested.dot(intended)>.99 if id=="carrot" else absf(requested.dot(intended))>.99,"immediate cut axis "+id)
-        await create_timer(.14).timeout
+        # Saving the contact PNG may stall the next frame. Budget 140 ms
+        # of visible motion, with the same long-frame limit as the wrist.
+        var drawn:=0.0
+        var draws:=0
+        var started:=Time.get_ticks_usec()
+        while board._turning and drawn<.14 and draws<16:
+            await RenderingServer.frame_post_draw
+            drawn+=minf(board.get_process_delta_time(),1.0/24.0)
+            draws+=1
+        print("CUT_DRAW ",id," frames=",draws," drawn=",drawn," us=",Time.get_ticks_usec()-started)
+        check(not board._turning,"visible cut reaches requested angle "+id)
         var axis:Vector2=board._knife_pose().basis_xform(board.EDGE_TIP-board.EDGE_HEEL).normalized()
         check(axis.dot(intended)>.99 if id=="carrot" else absf(axis.dot(intended))>.99,"knife edge points through "+id)
         await create_timer(.28).timeout
@@ -373,7 +383,15 @@ func full_board(view:Control,board:Control,ids:Array,tag:String)->void:
         drop.y=minf(drop.y,board.size.y-16)
         var edge_at_drop:Vector2=drop+board._knife_pose().basis_xform(board.EDGE_CENTRE-board.GRIP)
         var bearing:Vector2=board._knife_pose().basis_xform(board.EDGE_TIP-board.EDGE_HEEL).normalized()
-        var hit:Vector2=Geometry2D.get_closest_point_to_segment(target,edge_at_drop-bearing*150,edge_at_drop+bearing*150)
+        var half:float=board.EDGE_TIP.distance_to(board.EDGE_HEEL)*board.KNIFE_SCALE*.5
+        var heel:Vector2=edge_at_drop-bearing*half
+        var tip:Vector2=edge_at_drop+bearing*half
+        var hit:Vector2=Geometry2D.get_closest_point_to_segment(target,heel,tip)
+        for face in board.faces.values():
+            if face.body.get_meta("id")=="tomato":
+                var chord:PackedVector2Array=game.world._knife_chord(face.body,board.unproject(heel,face.body),board.unproject(tip,face.body))
+                print("LOW_ROW target=",target," drop=",drop," heel=",heel," tip=",tip," chord=",chord)
+                check(chord.size()==2,"both edges of the lower tomato are under real steel")
         check(board.size.y>drop.y and hit.distance_to(target)<8 and board._food_hit(hit),"lower row reachable with the visible blade")
         mouse(view,drop,false)
     await create_timer(.55).timeout
