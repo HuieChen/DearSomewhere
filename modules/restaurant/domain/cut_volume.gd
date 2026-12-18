@@ -54,6 +54,10 @@ static func sections(polygon:PackedVector2Array,offset:Vector2,scale:Vector2,def
             var at:Vector2=a.lerp(b,(j+.5)/count)
             # Original alpha on BOTH sides identifies exposed flesh, not an outer rim.
             var inside:bool=j<count and minf(library.alpha_at(id,(at+outward*1.35-offset)/scale),library.alpha_at(id,(at-outward*1.35-offset)/scale))>.52
+            # Only the onion bulb has thick rings. Stop at the neck in the
+            # original 78-unit art frame, even on rotated or re-cut portions.
+            if inside and id=="onion" and (at.y-offset.y)/scale.y < -4.0:
+                inside=false
             if inside and first<0:first=j
             if not inside and first>=0:
                 result.append({"edge":i,"a":a.lerp(b,float(first)/count),"b":a.lerp(b,float(j)/count),"normal":outward})

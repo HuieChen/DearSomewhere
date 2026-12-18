@@ -931,6 +931,21 @@ func visit(day:int,place:String,minute:int)->void:
 		print("CUT ",id," ",w.audio.chop_profile(game._definition(id)))
 	if not verify(game.prep.batches().has(uid),"identity before transfer"):return
 	var batch:Array=game.prep.batches()[uid]
+	var onion_paint:Texture2D
+	if day==4:
+		var sprites=load("res://modules/restaurant/assets/sprite_library.gd")
+		onion_paint=sprites.food(id)
+		var size:=onion_paint.get_size()
+		print("ONION painted texture ",size)
+		verify(size.y>=512 and is_equal_approx(size.aspect(),58.0/94.0),"onion detail preserves the board framing")
+		verify(sprites.alpha_at(id,Vector2(0,15))>.9 and sprites.alpha_at(id,Vector2(18,-26))<.1,"onion flesh and empty space agree with the knife")
+		for part in batch:
+			var half=board.faces[part.get_instance_id()].art
+			verify(half._skin.texture==onion_paint,"cut onion uses the detailed painting")
+			verify(not half._sections.is_empty(),"onion bulb retains its cut layers")
+			for face in half._sections:
+				var top:float=(minf(face.a.y,face.b.y)-half.art_offset.y)/half.source_rect.size.y
+				verify(top>-.08,"onion layers stop below the green stems")
 	var total:=0.
 	for item in batch:total+=item.mass
 	verify(absf(total-mass)<.00001,"cut conserves mass")
@@ -1113,6 +1128,9 @@ func visit(day:int,place:String,minute:int)->void:
 		print("HOT_SERVING ",tag," seconds=", (Time.get_ticks_msec()-ignition)*.001," warm=",not game._cool_order()," pan_c=",w.reactions.pan_c)
 		verify(not game._cool_order(),"first hot order warms through")
 	if not verify(pan.pieces.has(batch[0].get_instance_id()),"food is visible before stirring"): return
+	if day==4:
+		for part in batch:
+			verify(pan.pieces[part.get_instance_id()].art._skin.texture==onion_paint,"skillet keeps the onion painting")
 	var target:Vector2=pan.pieces[batch[0].get_instance_id()].art.position
 	var work:=float(batch[0].get_meta("thermal",{}).get("stir_work",0.0))
 	await swipe(view,[pan.PARK,Vector2(483,420),target-Vector2(54,0),target,target+Vector2(46,0),target+Vector2(50,0)],
@@ -1201,7 +1219,10 @@ func visit(day:int,place:String,minute:int)->void:
 	if day==1:
 		var hint: String = game._word(game.GuestRequests.plating_hint({"brief_kind":"comfort"}))
 		verify((hint.contains("Soup bowl") and hint.contains("Ladle")) if flow.english else (hint.contains("汤碗") and hint.contains("从锅盛汤")),"plating explains the bowl and ladle in the active language")
-	if day==4: await check_quick_dressing(view)
+	if day==4:
+		for part in batch:
+			verify(game._plating_canvas._visuals[part.get_instance_id()].art._skin.texture==onion_paint,"plating keeps the onion painting")
+		await check_quick_dressing(view)
 	if day==3 and "--bowl-retry" in OS.get_cmdline_user_args():
 		var stock:float=w.pan.water_ml
 		var serveware:Dictionary={}

@@ -3242,6 +3242,10 @@ Windows Godot 4.7.2，89cbe272 底包，加载 60d33d6b 的六个输入脚本作
 
 [装盘调料架与鼠标验收](docs/testing/TRUCK_PLATE_TOUCH_20261218.md)。主线 9a2ea956 与 9b7ae76a，独立增量 0cc33c95。960 × 540 图形输入，调料专项中英各 362 项，五日订单含盛汤倒回中文 1165 项、英文 1166 项，均无失败。独立 EXE 加载同一增量。放大前版自动到装盘曾在锅铲悬停处失败，重跑进入装盘后保留窗口至超时，未计作系统鼠标通过。未动统一 Latest。
 
+## 2026-12-18 · 紫洋葱近景清晰度
+
+[紫洋葱近景与切面复核](docs/testing/TRUCK_ONION_CLARITY_20261218.md)。独立包 f3a0952f，EXE 挂载成功。第四天检查两片洋葱的纹理、叶尖、着刀和球茎断面。60 帧固定步长的第四天专项中文 374 项、英文 374 项。连续五天中文 1158 项、英文 1158 项，均无失败。 30 帧固定步长下两次组超时，分别到空瓶恢复与第五天下锅，详情见记录。未改统一 Latest。
+
 ### 2026-12-18 · Archive interaction cleanup and five-day frame review
 
 Removed unused legacy scene entry helpers and the sliding number plate, including atlas registrations, journal labels and input fixtures. Shared atlas retained. Local route18a lacked required modules. Route18b on the earlier 74b2567b plus cleanup passed 1792 checks. On 4755cbbb route18c stopped in residential at cat_letter step 1 before dialogue. Route18d allowed extra settling there and did not need its retry key. Cause unresolved. Godot 4.7.2 GL, isolated Chinese new game, scripted input with opening and credits, 24 fixed simulation steps per second, 1792 checks and no failures. D:/Codex-build-cache/route18d/index.html, 27622 decoded 800x450 JPEGs, consecutive draw indices 0 through 27621. Day starts 18, 5084, 9407, 11837, 17194. Sampled visual review only. English, alternate choices, real-time pacing and subsequent kitchen and book cover merges not covered.

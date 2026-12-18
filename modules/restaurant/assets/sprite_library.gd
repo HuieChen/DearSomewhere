@@ -20,6 +20,18 @@ static var _support_rects: Dictionary = {}
 static var prepared_enabled := true
 static var _prepared: Dictionary = {}
 
+# Register the larger painting on the original 58 x 94 canvas. Its painted
+# centre is (476, 782), 17 px above and left of the 17x canvas centre.
+# Keep one cached texture for the alpha mask, cut UVs and serving views.
+static func _onion_closeup() -> Texture2D:
+	var source := preload("res://scripts/rebuild/raw_art.gd").read("res://modules/restaurant/assets/onion_closeup.png")
+	if source == null: return null
+	var pixels := Image.create_empty(986,1598,false,source.get_format())
+	pixels.blit_rect(source,Rect2i(Vector2i.ZERO,source.get_size()),Vector2i(17,17))
+	pixels.shrink_x2()
+	preload("res://scripts/rebuild/authored_bitmap.gd").prepare_mipmaps(pixels)
+	return ImageTexture.create_from_image(pixels)
+
 static func _prepared_texture(id: String) -> Texture2D:
 	if not prepared_enabled: return null
 	if _prepared.is_empty():
@@ -30,10 +42,15 @@ static func _prepared_texture(id: String) -> Texture2D:
 	var key := "prepared:" + id
 	if _cache.has(key): return _cache[key]
 	var entry: Dictionary = _prepared[id]
-	var texture: Texture2D = load(entry.path)
-	if texture == null: return null
 	var b: Array = entry.support
 	_support_rects[id] = Rect2(b[0],b[1],b[2],b[3])
+	if id == "onion":
+		var closeup := _onion_closeup()
+		if closeup != null:
+			_cache[key] = closeup
+			return closeup
+	var texture: Texture2D = load(entry.path)
+	if texture == null: return null
 	var pixels := texture.get_image()
 	var result := texture
 	if pixels != null and not pixels.is_empty():
