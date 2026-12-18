@@ -17,8 +17,12 @@ var _projections := {}
 const EDGE_HEEL := Vector2(79,101)
 const EDGE_TIP := Vector2(178,8)
 const EDGE_CENTRE := (EDGE_HEEL + EDGE_TIP)*.5
-const KNIFE_SCALE := 2.30
-const GRIP := Vector2(37,122)
+# A 394-unit edge spans 38% of the 1040-unit working surface.
+const KNIFE_SCALE := 2.90
+# Grip a little closer to the bolster. At the bottom of a full board
+# the heel must clear the food before the pointer leaves the window.
+const GRIP := Vector2(42,118)
+const HANDLE_END := Vector2(10,144)
 const PICKUP_SLOP := 9.0
 # Include the flared sides and rounded butt of the wooden grip, with
 # a few pixels of tolerance at 960 wide. Keep the metal out of reach.
@@ -47,13 +51,24 @@ var _grip_offset := Vector2.ZERO
 var _pickup_at := Vector2.INF
 var _bounce := 0.0
 var _draw_through := Vector2.ZERO
+var _press_shift := Vector2.ZERO
+var _pressure := 0.0
 var _contact_time := .14
 var _cut_resistance := .3
 var _lift := 0.0
 var _angle := -.76
 var _travel_angle := cut_angle(Vector2.LEFT)
 # Turn about the active contact, even at low pointer sampling rates.
-const TURN_SPEED := 15.0
+const QUARTER_TIME := .128
+# A frame spent elsewhere (window focus, for example) cannot consume
+# a whole new wrist movement on the first draw after that frame.
+const MAX_WRIST_STEP := 1.0/24.0
+var _usual_frame := 1.0/60.0
+var _turn_duration := 0.0
+var _turn_elapsed := 0.0
+var _turn_arc := 0.0
+var _turn_entry := 0.0
+var _turn_speed := 0.0
 var _carry_from := Vector2.INF
 var _carry_progress := 0.0
 var _turn_remaining := 0.0
@@ -130,6 +145,8 @@ func stop_gesture() -> void:
 	_armed = false
 	_carry_from = Vector2.INF
 	_turn_remaining = 0.0
+	_turn_speed = 0.0
+	_pressure = 0.0
 	_end_stroke()
 	_locked_axis = false
 	_hover_height = 0.0
@@ -299,9 +316,15 @@ func _process(dt:float) -> void:
 			# Prepare the registered inside material while the ingredient is put
 			# on the board, not during the first physical knife contact.
 			preload("res://modules/restaurant/assets/cut_state_library.gd").interior_texture(str(body.get_meta("id","")))
+			if not body.get_meta("cut",false):
+				Sprites.prepare_cut(Sprites.art_id(body.get_meta("definition",{})))
 			var art := Plate.copy_paint(source)
 			# The original alpha preserves gaps between leaves and cut faces.
 			var shadow := Plate.copy_paint(source)
+			# Both views use the exact cut already computed on the real piece.
+			if source.has_method("copy_sections_to"):
+				source.copy_sections_to(art)
+				source.copy_sections_to(shadow)
 			shadow.modulate = Color(.21,.105,.02,.21)
 			add_child(shadow)
 			move_child(shadow,0)
@@ -322,24 +345,23 @@ func _process(dt:float) -> void:
 			faces.erase(id)
 	if _hand.get_index()!=get_child_count()-1: move_child(_hand,-1)
 	_tip_for -= dt
-	_bounce = maxf(0,_bounce-dt)
+	# A new gesture may have arrived at the end of a long frame. None
+	# of the time before the press belongs to its first visible step.
+	if dt>0.0 and dt<=MAX_WRIST_STEP:
+		_usual_frame = clampf(dt,1.0/120.0,1.0/30.0)
+	var next_step := minf(dt,MAX_WRIST_STEP)
+	var first_step := _usual_frame if dt>MAX_WRIST_STEP else next_step
+	_bounce = maxf(0,_bounce-(first_step if _bounce==_contact_time else next_step))
 	if _armed and _stroke and _aim.is_finite(): _hold_cut(dt)
-	var lifted := _armed or _bounce>0
-	_lift = move_toward(_lift,1.0 if lifted else 0.0,dt*7.2)
-	if not _grip_mode or _turning:
-		var goal := _travel_angle if lifted else -.76
-		# A half-turn has two equally short paths. Keep the signed distance
-		# of wheel/key steps so the wrist follows the player's direction.
-		var arc := _turn_remaining if _turning else angle_difference(_angle,goal)
-		var step := minf(TURN_SPEED*dt,absf(arc)*(1.0-exp(-dt*34.0))+.012)
-		if absf(arc) <= step:
-			_angle = goal
-			_turn_remaining = 0.0
-		else:
-			var advance := signf(arc)*step
-			_angle = wrapf(_angle+advance,-PI,PI)
-			if _turning: _turn_remaining -= advance
-	if not lifted: _blade = _blade.lerp(REST,1-exp(-dt*25.0))
+	_lift = move_toward(_lift,1.0 if _armed else 0.0,dt*10.0)
+	# Compress the shadow as soon as the button goes down. Only real
+	# contact sinks the edge, so a cancelled press never shows a chop.
+	_pressure = move_toward(_pressure,1.0 if _stroke and _hits==0 else 0.0,dt*18.0)
+	if _armed:
+		if not _turning and not _grip_mode:
+			var arc := angle_difference(_angle,_travel_angle)
+			if not is_zero_approx(arc): _start_turn(arc)
+		if _turning: _advance_turn(first_step if _turn_elapsed==0.0 else next_step)
 	if _tip_for<=0:
 		if _armed:
 			hint.text = "Hold to chop · Wheel/R to turn · Tap wood to rest" if english else "按住连切 · 滚轮或 R 转刀 · 点空处放下"
@@ -357,7 +379,7 @@ func _process(dt:float) -> void:
 	if _armed:
 		var pose := _knife_pose()
 		var strip := hint.get_rect().grow(52)
-		for point:Vector2 in [GRIP,EDGE_HEEL,EDGE_CENTRE,EDGE_TIP]:
+		for point:Vector2 in [HANDLE_END,GRIP,EDGE_HEEL,EDGE_CENTRE,EDGE_TIP]:
 			if strip.has_point(pose*point):
 				over_hint = true
 				break
@@ -385,13 +407,54 @@ func _follow_cut(travel:Vector2) -> void:
 	var target := cut_angle(travel)
 	var arc := absf(angle_difference(_travel_angle,target))
 	if arc > PI*.5+.0001: target = wrapf(target+PI,-PI,PI)
+	if absf(angle_difference(_travel_angle,target))<.0001: return
 	_travel_angle = target
-	_turn_remaining = 0.0
+	_start_turn(angle_difference(_angle,target))
+
+# A short Hermite arc about the point in the hand. Repeated notches
+# inherit speed, but reversing the wheel never coasts in the old direction.
+func _start_turn(arc:float, manual := false) -> void:
+	_turn_arc = arc
+	_turn_remaining = arc
+	_turn_elapsed = 0.0
+	if is_zero_approx(arc):
+		_angle = _travel_angle
+		_turn_speed = 0.0
+		return
+	var quarters := absf(arc)/(PI*.5)
+	# A tip pivoting about the grip sweeps farther than either end of
+	# a centred edge. Allow it another frame without delaying the input.
+	var beat := QUARTER_TIME if manual else .112
+	if _anchor==GRIP: beat = .148
+	_turn_duration = minf(.265,beat*pow(quarters,.62))
+	_turn_entry = clampf(_turn_speed*_turn_duration/arc,.30,2.0)
+
+func _advance_turn(dt:float) -> void:
+	_turn_elapsed += dt
+	if _turn_elapsed>=_turn_duration:
+		_angle = _travel_angle
+		_turn_speed = 0.0
+		_turn_remaining = 0.0
+		return
+	var t := _turn_elapsed/_turn_duration
+	var u := 1.0-t
+	_turn_remaining = _turn_arc*u*u*(1.0+(2.0-_turn_entry)*t)
+	_turn_speed = _turn_arc*u*(6.0*t+_turn_entry*(1.0-3.0*t))/_turn_duration
+	_angle = wrapf(_travel_angle-_turn_remaining,-PI,PI)
+
+func _contact_depth() -> float:
+	if _bounce<=0.0: return 0.0
+	# Put the weight into the first few frames, then let harder foods
+	# keep their longer recovery. There is no pause before a second cut.
+	var t := 1.0-_bounce/_contact_time
+	var attack := lerpf(.31,.21,_cut_resistance)
+	if t<attack: return 1.0-pow(1.0-t/attack,2.0)
+	return 1.0-smoothstep(attack,1.0,t)
 
 func _knife_pose(parked := false, heading := _angle) -> Transform2D:
 	# Reflect across the diagonal heel-to-tip axis, not the bitmap's x axis.
 	# The spine now stays above the cutting edge with the handle on the right.
-	var sink := sin(PI*clampf(_bounce/_contact_time,0,1))
+	var sink := _contact_depth()
 	var rock := lerpf(.006,.028,_cut_resistance)*sink
 	var angle := heading + rock + 2.0*(EDGE_TIP-EDGE_HEEL).angle()
 	var at := _blade + Vector2(0,5*sink)
@@ -400,7 +463,12 @@ func _knife_pose(parked := false, heading := _angle) -> Transform2D:
 		at += Vector2(-3,-8)*_hover_height
 		angle -= .012*_hover_height
 	if _bounce > 0 and _armed:
-		at += _draw_through * (smoothstep(0.0,1.0,1.0-_bounce/_contact_time)-.5)
+		# Reach the near end, draw through, then lift back to the mouse.
+		# Both endpoints have zero offset, even on an extra-wide vegetable.
+		var phase := 1.0-_bounce/_contact_time
+		var feed := smoothstep(0.0,.48,phase)*(1.0-smoothstep(.48,1.0,phase))
+		var draw := smoothstep(0.0,.24,phase)*(1.0-smoothstep(.76,1.0,phase))
+		at += feed*_press_shift + draw*_draw_through*(smoothstep(.24,.76,phase)-.5)
 	var pose := Transform2D(angle,Vector2(1,-1)*KNIFE_SCALE,0.0,at)
 	pose.origin -= pose.basis_xform(_anchor)
 	return pose
@@ -416,7 +484,9 @@ func _press_axis(body:RigidBody2D, continuous := false) -> Vector2:
 func _paint_knife() -> void:
 	if not knife: return
 	var pose := _knife_pose()
-	_hand.draw_set_transform_matrix(pose.translated(Vector2(2,4+3*_lift+5*_hover_height)))
+	var down := maxf(_pressure*.55,_contact_depth())
+	var height := lerpf(4+5*_lift+5*_hover_height,1.0,down)
+	_hand.draw_set_transform_matrix(pose.translated(Vector2(2,height)))
 	_hand.draw_texture(knife,Vector2.ZERO,Color(.25,.10,.02,.17))
 	_hand.draw_set_transform_matrix(pose)
 	_hand.draw_texture(knife,Vector2.ZERO)
@@ -464,11 +534,6 @@ func _drop_edge_cut(pose:Transform2D) -> void:
 		# A drop uses the exact edge already in the hand. Its heading
 		# must not be reclassified by the direction of the handle drag.
 		_split(body,chord,axis,true)
-		if _hits>0:
-			# Keep a tip-first landing on the tip. Centring it on a
-			# small mushroom would jerk the grip by half a blade.
-			_anchor = GRIP
-			_blade = pose*GRIP
 		return
 
 func _try_cut(p: Vector2) -> void:
@@ -547,31 +612,34 @@ func _split(body: RigidBody2D, line: PackedVector2Array, axis: Vector2, press :=
 		note("这里切不开，换个位置或整份下锅。","Try a wider slice, or add it whole.")
 	else:
 		_draw_through = Vector2.ZERO
-		if press:
+		_press_shift = Vector2.ZERO
+		_last_contact = project(game.world.to_local(midpoint),body)
+		if press and _anchor!=GRIP:
 			# When the cut is wider than the edge, draw the blade along it.
 			var span := project(game.world.to_local(line[1]),body).distance_to(project(game.world.to_local(line[0]),body))
 			var blade_length := EDGE_HEEL.distance_to(EDGE_TIP) * KNIFE_SCALE
 			_draw_through = axis * maxf(span - blade_length, 0.0)
+			# Keep the selected point when the edge already spans the food.
+			var spare := maxf(0.0,blade_length-span)*.5
+			_press_shift = _last_contact-_blade
+			_press_shift -= axis*clampf(_press_shift.dot(axis),-spare,spare)
 		_contact_time = response.contact + _draw_through.length()/1250.0
 		_cut_resistance = response.resistance
 		_bounce = _contact_time
 		_lift = 1.0
 		_carry_from = Vector2.INF
-		_turn_remaining = 0.0
-		_angle = _travel_angle
-		_anchor = EDGE_CENTRE
-		_blade = project(game.world.to_local(midpoint),body)
+		# The cut uses the requested bearing immediately. Keep the live
+		# wrist arc and cursor pivot instead of snapping them to the chord.
 		_tip_for = 0.0
 		_hits += 1
-		_last_contact = _blade
 		_held_batch = str(body.get_meta("batch_uid",""))
 
 func _hold_cut(dt:float) -> void:
 	# Only a held press over an ingredient advances the edge. No chopping
 	# while lifting the handle, crossing bare wood, or resting off the food.
-	if _grip_mode or _turning or not BOARD_AREA.has_point(_aim): return
+	if _grip_mode or not BOARD_AREA.has_point(_aim): return
 	_dwell += dt
-	if _dwell<HOLD_TIME or _bounce>0: return
+	if _dwell<HOLD_TIME or _bounce>0 or _turning: return
 	_dwell = 0.0
 	if _hits==0:
 		_press_cut(_aim,true)
@@ -607,11 +675,12 @@ func _rotate_edge(clockwise := true) -> void:
 	var turn := PI*.5 if clockwise else -PI*.5
 	if not _turning: _turn_remaining = angle_difference(_angle,start)
 	# A wheel burst can span several revolutions. Never queue whole spins.
-	_turn_remaining = fmod(_turn_remaining+turn,TAU)
 	_travel_angle = wrapf(start+turn,-PI,PI)
+	_start_turn(fmod(_turn_remaining+turn,TAU),true)
 	# Undoing a turn restores the previous free sweep as well as its pose.
 	_locked_axis = absf(angle_difference(_free_angle,_travel_angle)) > .001
-	_bounce = 0.0
+	# Turning while lifting must not discard the remaining contact offset.
+	# The two motions can finish together, around the same held point.
 	_dwell = 0.0
 	if _stroke:
 		_origin = _aim
@@ -654,7 +723,15 @@ func _art_hit(record:Dictionary,p:Vector2) -> bool:
 
 func _pick_knife(p:Vector2) -> void:
 	_pickup_at = p
-	var grip := handle_point()
+	# A second press on the wood is a re-grip, even partway through
+	# the handoff. Change the pivot without moving the painted knife.
+	# Sink and feed are already applied in _knife_pose, exactly once.
+	var pose := _knife_pose()
+	var grip := _blade+pose.basis_xform(GRIP-_anchor) if _armed else pose*GRIP
+	if not _armed:
+		_turn_remaining = 0.0
+		_travel_angle = cut_angle(Vector2.LEFT)
+		game.world.audio.play_effect("knife_lift",.55)
 	_armed = true
 	_hovered = false
 	_hover_height = 0.0
@@ -666,11 +743,8 @@ func _pick_knife(p:Vector2) -> void:
 	_grip_offset = grip-p
 	_carry_from = p
 	_carry_progress = 0.0
-	_turn_remaining = 0.0
-	_travel_angle = cut_angle(Vector2.LEFT)
 	_origin = Vector2.INF
 	_stroke = false
-	game.world.audio.play_effect("knife_lift",.55)
 	_hand.queue_redraw()
 
 func _end_stroke() -> void:
@@ -717,6 +791,10 @@ func _gui_input(event: InputEvent) -> void:
 		elif event.pressed:
 			if game.prep.cancel(): accept_event(); return
 			var p:Vector2 = event.position
+			if _armed and _carry_from.is_finite() and _handle_hit(p):
+				_pick_knife(p)
+				accept_event()
+				return
 			if is_instance_valid(game.service):
 				for record in faces.values():
 					if not game.prep.available(record.body) or not game.world._is_whole_egg(record.body) or not _art_hit(record,p): continue
@@ -788,10 +866,13 @@ func _gui_input(event: InputEvent) -> void:
 			# Do not jump by the length of the knife on the first pixel after
 			# pickup. Transfer the grip to the cutting edge over the clear wood.
 			if _carry_from.is_finite():
-				# Transfer over one handle-to-edge length. A fixed extra
-				# run-up left the edge behind the cursor on the nearest food.
-				var reach := GRIP.distance_to(EDGE_CENTRE)*KNIFE_SCALE
-				var progress := clampf((_carry_from.distance_to(event.position)-3.0)/reach,0.0,1.0)
+				# Keep the transfer almost linear: a longer blade must not
+				# race back against the mouse halfway across the clear wood.
+				var distance := maxf(0.0,_carry_from.distance_to(event.position)-3.0)
+				var progress := minf(distance/280.0,1.0)
+				if distance>264.0:
+					var remaining := maxf(0,296.0-distance)
+					progress = 1.0-remaining*remaining/(64.0*280.0)
 				_carry_progress = maxf(progress,_carry_progress)
 				_anchor = GRIP.lerp(EDGE_CENTRE,_carry_progress)
 				_blade = event.position+_grip_offset*(1.0-_carry_progress)

@@ -11,6 +11,7 @@ static var _team_jpeg: Dictionary = {}
 static var _supplementary: Dictionary = {}
 static var _outlines: Dictionary = {}
 static var _hit_pixels: Dictionary = {}
+static var _hit_rects: Dictionary = {}
 const MYSTERY := ["baseball_bat","computer_mouse","slipper","sock","perfume","doll","lipstick","rubber_duck","rock"]
 # Physical silhouettes share a common 30 cm skillet reference. The body
 # polygon, held artwork and countertop artwork all use this one scale.
@@ -531,28 +532,33 @@ static func _bleed_matte_edge(pixels: Image) -> void:
 
 static var _portion_samples: Dictionary = {}
 
+# Share one readback for hit testing and portion weights. Prepare the
+# small sample grid when the board opens, before the first knife stroke.
+static func prepare_cut(id:String) -> void:
+	if _portion_samples.has(id): return
+	var texture := food(id)
+	if texture == null: return
+	var art := _hit_image(id,texture).duplicate() as Image
+	var original_rect:Rect2 = _hit_rects[id]
+	var native_size := Vector2(art.get_size())
+	var sample_size := Vector2i((native_size * minf(1.0,96.0/maxf(native_size.x,native_size.y))).round())
+	art.resize(maxi(1,sample_size.x),maxi(1,sample_size.y),Image.INTERPOLATE_BILINEAR)
+	var samples := PackedVector3Array()
+	var physical_scale := physical_art_scale(id)
+	for y in art.get_height():
+		for x in art.get_width():
+			var alpha := art.get_pixel(x,y).a
+			if alpha < .08: continue
+			var uv := (Vector2(x,y)+Vector2(.5,.5))/Vector2(art.get_size())
+			var position := (original_rect.position+original_rect.size*uv)*physical_scale
+			samples.append(Vector3(position.x,position.y,alpha))
+	_portion_samples[id] = samples
+
 static func cut_ratio(id: String, polygon: PackedVector2Array, offset: Vector2, normal: Vector2, distance: float, size_ratio := Vector2.ONE) -> float:
 	# Convex collision support includes air between stems and the hollow of a curved item.
 	# Estimate each piece's material from the actual source alpha within the parent slice.
-	if not _portion_samples.has(id):
-		var texture := food(id)
-		if texture == null: return NAN
-		var art := texture.get_image().duplicate() as Image
-		if art.is_compressed(): art.decompress()
-		var original_rect := fit(texture,Vector2.ZERO,Vector2(78,78))
-		var native_size := Vector2(art.get_size())
-		var sample_size := Vector2i((native_size * minf(1.0,96.0/maxf(native_size.x,native_size.y))).round())
-		art.resize(maxi(1,sample_size.x),maxi(1,sample_size.y),Image.INTERPOLATE_BILINEAR)
-		var samples := PackedVector3Array()
-		var physical_scale := physical_art_scale(id)
-		for y in art.get_height():
-			for x in art.get_width():
-				var alpha := art.get_pixel(x,y).a
-				if alpha < .08: continue
-				var uv := (Vector2(x,y)+Vector2(.5,.5))/Vector2(art.get_size())
-				var position := (original_rect.position+original_rect.size*uv)*physical_scale
-				samples.append(Vector3(position.x,position.y,alpha))
-		_portion_samples[id] = samples
+	prepare_cut(id)
+	if not _portion_samples.has(id): return NAN
 	var positive := 0.0
 	var total := 0.0
 	var intersects_paint := false
@@ -590,17 +596,25 @@ static func authored_alpha_at(id: String, body_point: Vector2) -> float:
 
 static func alpha_at(id: String, art_point: Vector2) -> float:
 	if not art_point.is_finite(): return 0.0
-	var texture := food(id)
-	if texture == null: return 0.0
-	var rect := fit(texture, Vector2.ZERO, Vector2(78, 78))
+	# Cut faces sample the same two sides along every edge. The texture
+	# and its fitted rectangle are invariant throughout these lookups.
+	if not _hit_pixels.has(id):
+		var texture := food(id)
+		if texture == null: return 0.0
+		_hit_image(id,texture)
+	var rect:Rect2 = _hit_rects[id]
 	var uv := (art_point - rect.position) / rect.size
 	if uv.x < 0 or uv.y < 0 or uv.x >= 1 or uv.y >= 1: return 0.0
+	var sampled:Image = _hit_pixels[id]
+	return sampled.get_pixelv(Vector2i(uv * Vector2(sampled.get_size()))).a
+
+static func _hit_image(id:String,texture:Texture2D) -> Image:
 	if not _hit_pixels.has(id):
 		var pixels := texture.get_image()
 		if pixels.is_compressed(): pixels.decompress()
+		_hit_rects[id] = fit(texture,Vector2.ZERO,Vector2(78,78))
 		_hit_pixels[id] = pixels
-	var sampled: Image = _hit_pixels[id]
-	return sampled.get_pixelv(Vector2i(uv * Vector2(sampled.get_size()))).a
+	return _hit_pixels[id]
 
 const TruckArt = preload("res://modules/restaurant/assets/truck_art.gd")
 

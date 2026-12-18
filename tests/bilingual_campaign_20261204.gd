@@ -62,7 +62,7 @@ func prepare(event:Dictionary,index:int)->void:
         # This fixture checks wording on the opened page. The input route tests the draw gesture.
         journey.state.events[event.id].work[str(index)]={"answer":{"extracted":true}}
 
-func check_complete_story(language:String)->void:
+func check_complete_story(language:String)->bool:
     var solver=load("res://tests/five_day_state_smoke.gd")
     var journey=host.campaign.journey
     journey.path="user://qa/bilingual/story-"+language+".json"
@@ -84,15 +84,33 @@ func check_complete_story(language:String)->void:
         if step.is_empty():break
         var token:String=journey.token()
         var answer:Dictionary=solver.solve(step,1)
+        # Exercise the same prerequisites as the counter before advancing the story.
+        if token=="returned_mayor:0":
+            check(not journey.submit(token,answer,step.place).is_empty() and journey.token()==token,
+                language+" both sides alone cannot file the signed return")
+            answer.return_disposition="signed_return"
+        if token=="food_application:2":
+            check(not journey.submit(token,answer,step.place).is_empty() and journey.token()==token,
+                language+" the conversation waits for the missing bag")
+            check(journey.remember_fields("food_application",{"stash_recovered":true,"stash_undo":[]}),
+                language+" record the bag recovered at the chess stall")
+        if token in ["cat_letter:2","old_quarrel:2"] and answer.get("choice") in ["open","edit"]:
+            answer.extracted=true
         if step.kind=="write":
             answer.text=host._tr("我想再走一段。","I think I'll walk a little farther.")
         if step.get("handoff_item","")=="bone":
             check(journey.give_bone(token,step.place),"give Nanxing a bone in "+language)
+        if token=="radio:3":
+            check(journey.remember("radio","radio_tuned",true),language+" record the tuned receiver before Arthur speaks")
         if step.kind=="talk":
             host.campaign._talk(step)
             await accept_prompt()
             var modal=host.modal
-            var spoken:RichTextLabel=modal.get_node("SpokenLine")
+            var spoken:=modal.get_node_or_null("SpokenLine") as RichTextLabel
+            if not is_instance_valid(spoken):
+                check(false,language+" "+token+" expected dialogue, found "+str(modal.name))
+                host._close()
+                return false
             check(not spoken.get_parsed_text().strip_edges().is_empty(),token+" rendered in "+language)
             if language=="en":scan_english(modal,token)
             await process_frame
@@ -104,6 +122,7 @@ func check_complete_story(language:String)->void:
         if not error.is_empty():break
     check(journey.state.finished and int(journey.state.day)==5,language+" story reaches the ending")
     print("BILINGUAL_STORY ",language," steps=",count," finished=",journey.state.finished)
+    return journey.state.finished and int(journey.state.day)==5
 
 func run()->void:
     root.content_scale_size=Vector2i(1600,900)
@@ -239,8 +258,9 @@ func run()->void:
         await process_frame
         host._close()
     if "--qa-through-story" in OS.get_cmdline_user_args():
-        await check_complete_story("zh")
-        await check_complete_story("en")
+        for language:String in ["zh","en"]:
+            var completed:Variant=await check_complete_story(language)
+            check(completed==true,language+" story runner returned from the ending")
     host.sound.shutdown()
     host.queue_free()
     await process_frame
