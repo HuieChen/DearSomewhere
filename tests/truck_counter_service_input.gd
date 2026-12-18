@@ -269,6 +269,12 @@ func towel_grip(view:Control,day:int,food:RigidBody2D)->void:
 	for corner in [Vector2(-40,31.5),Vector2(-40,-31.5)]:
 		var at:Vector2=pan._rest_pose(pan.HOVER_HEIGHT)*corner
 		verify(at.y>upper.end.y+6 and at.x>8,"hover clears the upper button and crop")
+	# Cross the nearby control before returning to the cloth. Inspect the
+	# embedded viewport as well as the physical response of the utensil.
+	var water:Button=pan.get_node("AddWater")
+	turner_pointer(view,water.get_rect().get_center(),"hover")
+	verify(view.viewport.gui_get_hovered_control()==water and not pan._hovered,"water control receives the pointer")
+	await process_frame
 	turner_pointer(view,grip+Vector2(96,0),"hover")
 	await process_frame
 	verify(not pan._hovered,"empty cloth stays quiet")
@@ -276,6 +282,7 @@ func towel_grip(view:Control,day:int,food:RigidBody2D)->void:
 	var sent_at := Time.get_ticks_usec()
 	turner_pointer(view,grip,"hover")
 	var on_entry:bool=pan._hovered
+	verify(on_entry and view.viewport.gui_get_hovered_control()==pan,"pointer returns from the controls to the grip")
 	await create_timer(.10).timeout
 	print("GRIP_HOVER ",tag," entry=",on_entry," hover=",pan._hovered," rise=",pan._hover_height," dt_us=",Time.get_ticks_usec()-sent_at," frames=",Engine.get_process_frames()-sent_frame," time=",pan._hover_at," cursor=",view.viewport.gui_get_hovered_control()," local=",grip," hit=",pan._tool_hit(grip))
 	verify(pan._hovered and pan._hover_height>0,"metal responds at the selected grip")

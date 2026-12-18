@@ -115,6 +115,45 @@ func visit(day:int,place:String,minute:int)->void:
 		verify((board._knife_pose()*board.EDGE_CENTRE).distance_to(center)<2,"keyboard turn stays on target")
 	verify(absf(angle_difference(original,board._angle))<.03 and board.faces.size()==2,"keyboard restores grip")
 	verify(not board._locked_axis,"turning back releases the fixed angle")
+	# Two quick notches must turn the long way requested, even if both
+	# arrive in one frame. Checking the end angle alone misses a reversal.
+	for direction:MouseButton in [MOUSE_BUTTON_WHEEL_DOWN,MOUSE_BUTTON_WHEEL_UP]:
+		var before:float=board._angle
+		var sign_requested:=1.0 if direction==MOUSE_BUTTON_WHEEL_DOWN else -1.0
+		roll(view,center,direction)
+		roll(view,center,direction)
+		var swept:=0.0
+		var reverse:=0.0
+		for frame in 30:
+			await process_frame
+			var step:=sign_requested*angle_difference(before,board._angle)
+			swept+=step
+			reverse+=maxf(-step,0.0)
+			before=board._angle
+			if not board._turning:break
+		print("DOUBLE_TURN ",direction," swept=",rad_to_deg(swept)," reverse=",rad_to_deg(reverse))
+		verify(absf(swept-PI)<.02 and reverse<.001,"two quick turns respect the requested direction "+str(direction))
+		verify((board._knife_pose()*board.EDGE_CENTRE).distance_to(center)<2,"rapid turn holds the edge centre")
+	verify(not board._locked_axis and board.faces.size()==2,"rapid return frees the blade with no cut")
+	# A release over bare wood is a carry. It must neither interrupt the
+	# commanded quarter-turn nor leave an invisible fixed cutting axis.
+	key(KEY_SPACE)
+	var wood:=Vector2(800,705)
+	turner_pointer(view,board.handle_point(),"down")
+	var held:float=board._angle
+	pull(view,wood)
+	roll(view,wood,MOUSE_BUTTON_WHEEL_DOWN)
+	turner_pointer(view,wood,"up")
+	await create_timer(.30).timeout
+	print("WOOD_DROP degrees=",rad_to_deg(angle_difference(held,board._angle))," locked=",board._locked_axis)
+	verify(board._armed and board.faces.size()==2,"fast turn over wood does not cut")
+	verify(absf(angle_difference(held+PI*.5,board._angle))<.02,"release on wood finishes the turn")
+	verify(board.handle_point().distance_to(wood)<1,"turn over wood keeps the handle in place")
+	roll(view,wood,MOUSE_BUTTON_WHEEL_UP)
+	await create_timer(.25).timeout
+	verify(not board._locked_axis,"opposite notch after handle release unlocks")
+	key(KEY_SPACE)
+	await click_at(board.handle_point(),view)
 	# Begin in clear wood. A bent path must never cut along the diagonal
 	# connecting the ends. Repeat the same path with different event densities.
 	var u:=center+Vector2(-197,-204)
@@ -167,6 +206,42 @@ func visit(day:int,place:String,minute:int)->void:
 	turner_pointer(view,center,"hover")
 	await create_timer(.24).timeout
 	verify(board.hint.modulate.a>.98 and board.faces.size()==3,"moving away restores caption without slicing")
+	key(KEY_SPACE)
+	await settle()
+	# Both frame rates release on the same carrot. Derive the target from
+	# the painted edge and pivot, independent of image size or food layout.
+	var carrot:=Vector2.INF
+	var at_cut:=0.0
+	for face in board.faces.values():
+		if face.body.get_meta("id")=="carrot":
+			carrot=board.project(face.body.position,face.body)
+			at_cut=face.body.rotation
+	if not verify(carrot.is_finite(),"whole carrot still available"):return
+	var grip:Vector2=board.handle_point()
+	turner_pointer(view,grip,"down")
+	var pose:Transform2D=board._knife_pose()
+	var offset:=pose.basis_xform(board.EDGE_CENTRE-board.GRIP).rotated(-PI*.5)
+	var target:=carrot-offset
+	var expected:Vector2=pose.basis_xform(board.EDGE_TIP-board.EDGE_HEEL).normalized().rotated(-PI*.5)
+	pull(view,target)
+	roll(view,target,MOUSE_BUTTON_WHEEL_UP)
+	if "--wait-turn" in OS.get_cmdline_user_args():await create_timer(.28).timeout
+	turner_pointer(view,target,"up")
+	await create_timer(.5).timeout
+	var cuts:=0
+	var mass:=0.0
+	for face in board.faces.values():
+		mass+=face.body.mass
+		if face.body.get_meta("id")!="carrot" or not face.body.get_meta("cut",false):continue
+		cuts+=1
+		# Pieces spin independently as they separate. The normal is stored
+		# in the local coordinates of the original carrot.
+		var actual:Vector2=face.body.get_meta("cut_axis").rotated(at_cut)
+		verify(absf(actual.dot(expected))<.02,"carrot cut matches the chosen angle")
+	print("TURN_DROP centre=",carrot," grip=",target," parts=",cuts," heading=",board._angle)
+	verify(cuts==2 and board.faces.size()==4,"one carrot cut after a turn and release")
+	verify(absf(weight-mass)<.00001,"mass conserved after grip release")
+	await snap("drop")
 	key(KEY_SPACE)
 	await settle()
 	key(KEY_ESCAPE)
