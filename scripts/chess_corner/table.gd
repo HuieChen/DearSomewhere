@@ -41,17 +41,18 @@ func _ready() -> void:
 	title.name="GameTitle"
 	title.autowrap_mode=TextServer.AUTOWRAP_OFF
 	title.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-	var close:=UI.paper_close(leaf,Rect2(369,35,48,49),func():leave.emit())
+	var close:=UI.paper_close(leaf,Rect2(353,27,72,72),func():leave.emit())
 	close.name="LeaveTable"
+	close.add_theme_font_size_override("font_size",48)
 	close.accessibility_name=words("起身离桌","Leave the table")
 	var name_tag:=UI.label(leaf,words("对座　","Playing with ")+opponent,Rect2(47,110,361,62),25,UI.INK)
 	name_tag.vertical_alignment=VERTICAL_ALIGNMENT_TOP
 	var notes:=VBoxContainer.new()
 	notes.add_theme_constant_override("separation",16)
-	UI.place(notes,leaf,Rect2(47,204,361,0))
-	status=UI.label(notes,"",Rect2(),27,UI.ACTION_INK)
-	detail=UI.label(notes,"",Rect2(),21,UI.INK)
-	rule=UI.label(notes,"",Rect2(),21,UI.INK)
+	UI.place(notes,leaf,Rect2(47,181,361,0))
+	status=UI.label(notes,"",Rect2(),29,UI.ACTION_INK)
+	detail=UI.label(notes,"",Rect2(),24,UI.INK)
+	rule=UI.label(notes,"",Rect2(),24,UI.INK)
 	status.name="Turn"
 	detail.name="Score"
 	rule.name="Rules"
@@ -63,9 +64,10 @@ func _ready() -> void:
 	actions.add_theme_constant_override("h_separation",8)
 	actions.add_theme_constant_override("v_separation",6)
 	notes.add_child(actions)
-	restart=UI.ink_action(leaf,words("重新摆棋","New game"),Rect2(47,581,176,48),_restart_request)
+	restart=UI.ink_action(leaf,words("重新摆棋","New game"),Rect2(47,576,210,58),_restart_request)
 	restart.alignment=HORIZONTAL_ALIGNMENT_LEFT
 	restart.name="NewGame"
+	restart.add_theme_font_size_override("font_size",25)
 	select(mode,false)
 
 func select(which:String,feedback:=true) -> void:
@@ -214,11 +216,11 @@ func _commit() -> bool:
 	return false
 
 func _action(label:String,action:Callable) -> void:
-	var b:=UI.paper_action(actions,label,Rect2(0,0,72,45),action)
-	b.add_theme_font_size_override("font_size",20)
-	var text_width:=b.get_theme_font("font").get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,20).x
+	var b:=UI.paper_action(actions,label,Rect2(0,0,72,54),action)
+	b.add_theme_font_size_override("font_size",24)
+	var text_width:=b.get_theme_font("font").get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,24).x
 	var padding:=b.get_theme_stylebox("normal").get_minimum_size().x
-	b.custom_minimum_size=Vector2(maxf(66,ceilf(text_width+padding)+4),45)
+	b.custom_minimum_size=Vector2(maxf(78,ceilf(text_width+padding)+4),54)
 
 func _refresh() -> void:
 	board.can_lift=not restarting and pending.x<0 and model.side==1 and model.result.is_empty()

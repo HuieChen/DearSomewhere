@@ -50,6 +50,7 @@ func _ready()->void:
 	UI.place(layer,self,Rect2(0,0,1600,900))
 	var exit:=UI.paper_action(self,"×",Rect2(1462,57,74,62),request_close)
 	exit.name="CloseTable"
+	exit.add_theme_font_size_override("font_size",44)
 	exit.accessibility_name=words("离开牌桌","Leave the table")
 	if session.is_empty():
 		_reset()
@@ -242,7 +243,10 @@ func _begin_draw()->void:
 		var pile:=_card("",Rect2(deck_at+Vector2(3,3)*i,Vector2(188*CARD_RATIO,188)),Callable(),"Packet"+str(i),"")
 		pile.set("stack",true)
 		piles.append(pile)
-	await Motion.shuffle(self,piles,deck_at,cue.emit)
+	Motion.shuffle(self,piles,deck_at,cue.emit).tween_callback(_spread.bind(piles,poses,angles))
+
+func _spread(piles:Array,poses:Array[Vector2],angles:Array[float])->void:
+	if quitting:return
 	var top:Button=piles.back()
 	var stack_center:=top.position+top.size*.5
 	var stack_scale:=top.size.y/fan[0].size.y
@@ -373,7 +377,10 @@ func _turn(index:int)->void:
 		card.set("reversed",session.orient[face]=="reversed")
 		card.queue_redraw()
 		if session.revealed.size()==SPREAD_SIZE:session.phase="result"
-	await Motion.flip(self,card,show_face,cue.emit)
+	Motion.flip(self,card,show_face,cue.emit).tween_callback(_finish_turn)
+
+func _finish_turn()->void:
+	if quitting:return
 	busy=false
 	_render()
 
@@ -403,8 +410,9 @@ func _result()->void:
 	var name_at:=Dialogue.paper_point(bounds,Dialogue.SPEAKER_CENTER)
 	var tag:=_message(speaker,Rect2(name_at-Vector2(96,25),Vector2(192,50)),23,INK)
 	var close_at:=Dialogue.paper_point(bounds,Dialogue.CLOSE_CENTER)
-	var close:=UI.ink_action(layer,"×",Rect2(close_at-Vector2(27,27),Vector2(54,54)),request_close)
+	var close:=UI.ink_action(layer,"×",Rect2(close_at-Vector2(36,36),Vector2(72,72)),request_close)
 	close.name="CloseReading"
+	close.add_theme_font_size_override("font_size",48)
 	close.accessibility_name=$CloseTable.accessibility_name
 	var text:=str(pages[page])
 	var start:=Dialogue.paper_point(bounds,Vector2(268,213))

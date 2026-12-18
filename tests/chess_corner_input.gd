@@ -203,10 +203,20 @@ func run()->void:
 		await create_timer(.45).timeout
 		if await choose("yes"):
 			var until := Time.get_ticks_msec()+2000
-			while node("YourQuestion")==null and Time.get_ticks_msec()<until: await process_frame
-			check(is_instance_valid(host.modal) and host.modal.name=="TarotTable" and node("YourQuestion")!=null,"the reader invites Anne to ask her question")
+			while node("Shuffle")==null and Time.get_ticks_msec()<until: await process_frame
+			var title:=node("FortuneTitle") as Label
+			var shuffle:=node("Shuffle") as Button
+			check(is_instance_valid(title) and title.text==("Today’s Fortune" if locale=="en" else "今日运势"),"the invitation opens today's fortune")
+			check(node("YourQuestion")==null and node("PlayingBoard")==null,"no obsolete question or board owns the next input")
+			var ready:bool=is_instance_valid(host.modal) and host.modal.name=="TarotTable" and host.modal.session.phase=="ready"
+			check(ready and is_instance_valid(shuffle) and not shuffle.disabled,"shuffle is ready after leaving the chess table")
+			if ready and is_instance_valid(shuffle):
+				await click(shuffle)
+				await create_timer(.85).timeout
+				check(host.modal.session.phase=="drawing","shuffle deals without an extra question")
 			if node("CloseTable")!=null: await click(node("CloseTable"))
 			await create_timer(.3).timeout
+			check(not is_instance_valid(host.modal) and node("PlayingBoard")==null,"putting the deck away returns control to the shop")
 		else:check(false,"accept the reading")
 	print("CORNER_INPUT ",locale," ",checks," checks / ",failures)
 	finished=true
@@ -216,6 +226,11 @@ func run()->void:
 func check_score_paper(state:String)->void:
 	await process_frame
 	var sheet:=node("ScorePaper").get_global_rect()
+	var heading:=node("GameTitle") as Label
+	var end_of_ink:=heading.get_global_rect().position.x+heading.get_theme_font("font").get_string_size(heading.text,HORIZONTAL_ALIGNMENT_LEFT,-1,heading.get_theme_font_size("font_size")).x
+	check(node("LeaveTable").get_theme_font_size("font_size")>=44 and end_of_ink+6<=node("LeaveTable").get_global_rect().position.x,"visible cross leaves the title clear in "+state)
+	check(node("LeaveTable").size.x>=72 and node("LeaveTable").size.y>=72 and node("NewGame").size.y>=56,"room for a fingertip on exit and restart in "+state)
+	check(node("Rules").get_theme_font_size("font_size")>=24 and node("Score").get_theme_font_size("font_size")>=24,"score and rule stay readable in "+state)
 	var last_line:=0.0
 	var separated:=true
 	var whole_labels:=true

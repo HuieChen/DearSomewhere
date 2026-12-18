@@ -126,7 +126,11 @@ func check_keeper_portrait(context:String)->void:
 		check(false,context+": the dialogue has the keeper portrait")
 		return
 	var drawn := portrait.texture.get_image()
-	var expected := Image.load_from_file(source)
+	# Compare the separately hashed source PNG in both the editor and PCK.
+	var expected := Image.new()
+	if expected.load_png_from_buffer(FileAccess.get_file_as_bytes(source)) != OK:
+		check(false,context+": could not decode the supplied keeper portrait")
+		return
 	expected.fix_alpha_edges()
 	drawn.clear_mipmaps()
 	check(drawn.get_size()==expected.get_size() and drawn.get_data()==expected.get_data(),context+": visible portrait pixels come from the original")
@@ -516,6 +520,8 @@ func run()->void:
 	var words=node("ReadingText") as RichTextLabel
 	check(title!=null and title.get_rect().end.y<=words.position.y,"reading title clears the handwritten line")
 	check(node("CloseReading").is_visible_in_tree() and not node("CloseTable").visible,"one close mark on the dialogue paper")
+	var exit_box:=node("CloseReading").get_global_rect()
+	check(exit_box.size.x>=72 and exit_box.size.y>=72 and not exit_box.intersects(node("ReadingText").get_global_rect()) and not exit_box.intersects(node("ReadingTitle").get_global_rect()),"the enlarged close mark keeps clear of the reading")
 	var fits:=true
 	var font:=words.get_theme_font("normal_font")
 	var points:=words.get_theme_font_size("normal_font_size")
