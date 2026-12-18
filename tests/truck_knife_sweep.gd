@@ -160,13 +160,33 @@ func visit(day:int,place:String,minute:int)->void:
 	verify(absf(angle_difference(original,board._angle))<.03 and board.faces.size()==2,"opposite turns return with no cut")
 	for reverse:bool in [false,true]:
 		var start:float=board._angle
+		var key_sent:=Time.get_ticks_usec()
 		for down:bool in [true,false]:
 			var r:=InputEventKey.new()
 			r.keycode=KEY_R
 			r.shift_pressed=reverse
 			r.pressed=down
 			root.push_input(r,true)
-		await create_timer(.24).timeout
+		if measure_wall:
+			# A game timer started from frame_post_draw can include the
+			# screenshot before key-down. Use the same live clock as the wheel.
+			var first:=0.0
+			var frames:=0
+			var old_timer:=create_timer(.24)
+			var timer_angle:=INF
+			for frame in 24:
+				await RenderingServer.frame_post_draw
+				frames+=1
+				var step:=angle_difference(start,board._angle)
+				if frame==0:first=absf(step)
+				if old_timer.time_left<=0.0 and is_inf(timer_angle):timer_angle=step
+				if not board._turning or Time.get_ticks_usec()-key_sent>156000:break
+			var elapsed_us:=Time.get_ticks_usec()-key_sent
+			print("KEY_DRAW reverse=",reverse," first=",rad_to_deg(first)," us=",elapsed_us," draws=",frames," total=",rad_to_deg(angle_difference(start,board._angle))," timer_angle=",rad_to_deg(timer_angle))
+			verify(first>.001 and first<.35,"keyboard starts without a jump")
+			verify(not board._turning and elapsed_us<156000,"keyboard completes in the wheel budget")
+		else:
+			await create_timer(.24).timeout
 		var amount:=angle_difference(start,board._angle)
 		verify(absf(amount-(-PI*.5 if reverse else PI*.5))<.03,"keyboard turns in both directions")
 		verify((board._knife_pose()*board.EDGE_CENTRE).distance_to(center)<2,"keyboard turn stays on target")
