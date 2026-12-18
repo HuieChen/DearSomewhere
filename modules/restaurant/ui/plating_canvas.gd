@@ -394,7 +394,13 @@ func add_portions(bodies: Array) -> void:
 		arrivals.append(body)
 	if arrivals.is_empty(): return
 	# One plate action, one layout revision and one ceramic contact.
+	# The rotation controls should start with food, not an oil spot
+	# under it. A deliberate press on a visible drop still selects it.
 	selected = arrivals.back()
+	for i in range(arrivals.size()-1,-1,-1):
+		if not arrivals[i].has_meta("liquid_state"):
+			selected = arrivals[i]
+			break
 	game.world._update_plated_flag()
 	refresh_foods(arrivals)
 	# Native input may precede the physics server's last pan sync. Restore

@@ -512,6 +512,13 @@ func check_counter_painting(game) -> void:
 			verify((item.position+item.pivot_offset).is_equal_approx(item.counter_anchor),
 				"resting on original counter: "+id)
 
+func check_plate_slip(game) -> void:
+	var slip:Label = game.modal.get_node_or_null("PlatingCounter/PlatingOrder")
+	if not verify(is_instance_valid(slip) and slip.is_visible_in_tree(),"current request at plating"):return
+	var rect := slip.get_global_rect()
+	verify(slip.text==game.service.basket.order.text and slip.mouse_filter==Control.MOUSE_FILTER_IGNORE,"plate shows this guest's original words without taking input")
+	verify(rect.end.y<=game.modal_panel.get_global_rect().position.y and rect.end.x<1516 and slip.get_visible_line_count()==slip.get_line_count(),"order clears dish controls and close tab")
+
 func next_meal(view:Control,number:int) -> bool:
 	var game=view.kitchen
 	var flow=game.service
@@ -569,6 +576,7 @@ func next_meal(view:Control,number:int) -> bool:
 		await click(board.get_node("SwapView"),view)
 		if not await wait_stage(flow,"pan"):return false
 		await create_timer(.3).timeout
+		verify(flow.board_fills_pan and game.pan_closeup.hint.text not in ["Drag in some oil","先拖油瓶，倒点油"],"no oil prompt when already at capacity")
 		var bottle = flow._bottle("oil")
 		var remaining:float = bottle.get_meta("remaining_ml")
 		await click(flow.pours.oil,view)
@@ -596,6 +604,8 @@ func next_meal(view:Control,number:int) -> bool:
 	if limits and number==2: guest["brief_kind"]="comfort"
 	await click(flow.plate,view)
 	if not await wait_stage(flow,"plate"):return false
+	await process_frame
+	check_plate_slip(game)
 	if limits and number==2:
 		var note:Label = game.modal.find_child("PlateRequest",true,false)
 		var advice:String = game._word(game._serving_warning(game.session.plate()))
@@ -630,6 +640,9 @@ func wheel_shelf(view:Control,button:MouseButton,at:=Vector2(800,350)) -> void:
 	e.position=view.container.get_global_transform_with_canvas()*view.viewport.get_final_transform()*at
 	e.global_position=e.position
 	root.push_input(e,true)
+	var release := e.duplicate() as InputEventMouseButton
+	release.pressed=false
+	root.push_input(release,true)
 	await process_frame
 
 func check_shelves(view:Control,basket) -> void:
@@ -1317,6 +1330,7 @@ func visit(day:int,place:String,minute:int)->void:
 			var plate_point:Vector2=(piece.position-w.plate.center)/game._plating_canvas.PLATE_WORLD_RADII
 			verify(plate_point.length()<=1.0,"plate anchor survived the pan physics tick")
 	await snap("plate")
+	check_plate_slip(game)
 	var recipes_before:int=game.repository.load_recipes().size()
 	if day==2:
 		# Simulate a temporarily unwritable cookbook in the isolated profile.
@@ -1411,13 +1425,16 @@ func visit(day:int,place:String,minute:int)->void:
 				if button.text==game._word("顺时针"): turn_button=button
 			if not verify(is_instance_valid(turn_button),"plate rotation button"):return
 			var turning:RigidBody2D = game._plating_canvas.selected
+			verify(not turning.has_meta("liquid_state"),"turn a visible ingredient before any oil on the plate")
 			var previous_angle := turning.rotation
 			var middle:Vector2 = game._plating_canvas.get_global_transform_with_canvas()*game._plating_canvas.center()
 			await wheel_shelf(view,MOUSE_BUTTON_WHEEL_DOWN,middle)
 			verify(absf(angle_difference(previous_angle,turning.rotation)-.15)<.01,"wheel still turns a piece when arranging")
 			await wheel_shelf(view,MOUSE_BUTTON_WHEEL_UP,middle)
 			verify(absf(angle_difference(previous_angle,turning.rotation))<.01,"reverse wheel restores the angle")
+			var version:int = game._plating_revision
 			await click(turn_button,view)
+			print("PLATE_TURN ",previous_angle," to ",turning.rotation," revisions ",version," -> ",game._plating_revision," target ",turning.get_meta("id"))
 			verify(absf(angle_difference(previous_angle,turning.rotation) - PI/12)<.01,"turn the selected food before returning it to the stove")
 			for part in batch: layout[part.get_instance_id()] = part.transform
 		key(KEY_ESCAPE)

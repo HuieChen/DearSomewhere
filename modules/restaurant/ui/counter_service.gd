@@ -24,6 +24,7 @@ var _turn_axis := -1
 var _season: Button
 const PAN_NOTE := Rect2(26,786,384,68)
 var _transfer_busy := false
+var board_fills_pan := false
 var order_tab:Button
 var ticket := Label.new()
 var rack := GridContainer.new()
@@ -399,6 +400,7 @@ func _unpack(ids:Array) -> void:
 func _sync_transfer() -> void:
 	_transfer_busy = not game.prep.pending.is_empty() or game.prep._settling>0
 	var has_food:bool = not _transfer_busy and not game.prep.batches().is_empty()
+	board_fills_pan = has_food and game.prep.space_after_draining()<=.001
 	var from_board:Button = game.board_closeup.get_node("AddPrep")
 	var from_pan:Button = game.pan_closeup.get_node("AddPrep")
 	from_board.disabled = not has_food
@@ -426,8 +428,8 @@ func pan(resuming := false) -> void:
 	if game.modal.visible or phase not in ["board","pan","plate"]: return
 	game.board_closeup.leave()
 	phase = "pan"
-	game.pan_closeup.enter(resuming)
 	_sync_transfer()
+	game.pan_closeup.enter(resuming)
 	pours.refresh()
 	plate.disabled = not _can_plate()
 	refresh_heat_note()

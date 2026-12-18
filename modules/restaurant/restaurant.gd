@@ -2611,6 +2611,16 @@ func _show_plating(review_before_serving := false) -> void :
 	var embedded: bool = context.get("host_handles_escape", false)
 	if embedded: modal_body.get_child(0).hide()
 	_show_dish_counter(96.0 if embedded else 29.0)
+	if embedded and is_instance_valid(service) and not service._order_text.is_empty():
+		# Keep the original request on the unused top edge of the counter,
+		# outside the photographed dish and the changing heat / soup notices.
+		var slip := _label(modal.get_node("PlatingCounter"),service._order_text,Vector2(72,16),26,UI.INK)
+		slip.name = "PlatingOrder"
+		slip.add_theme_font_override("font",UI.ACTION_FONT)
+		slip.add_theme_stylebox_override("normal",UI.Fittings.stock("ticket",Color("fff1ce"),Vector2(24,10)))
+		if slip.get_combined_minimum_size().x > 1400:
+			slip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			slip.size = Vector2(1400,0)
 	var columns: = _row(modal_body)
 	_plating_canvas = preload("res://modules/restaurant/ui/plating_canvas.gd").new()
 	_plating_canvas.game = self
