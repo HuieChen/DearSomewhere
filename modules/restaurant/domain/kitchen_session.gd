@@ -670,6 +670,20 @@ func _recipe_match(snapshot: Dictionary, recipe: Dictionary) -> float:
 	# from the denominator when every requested ID is present.
 	return clampf(matched / float(maxi(expected.size(), actual.size()) + water_slots), 0.0, 1.0)
 
+func wipe_garnish(id: String, amount: float) -> void:
+	for item in garnishes:
+		if item.id != id: continue
+		var removed := clampf(amount,0.0,float(item.amount_ml))
+		plating_waste_ml += removed
+		var left := float(item.amount_ml) - removed
+		if left < .000001:
+			garnishes.erase(item)
+		else:
+			item.amount_ml = left
+			item.liquid_state.volume_ml = left
+			item.liquid_state.composition_ml[id] = left
+		return
+
 func add_garnish(id: String, ml: float) -> float:
 	if phase == "closed" or not _catalog.has(id) or ml <= 0 or not is_finite(ml): return 0.0
 	if not str(_catalog[id].get("dispense_mode", "")) in ["squeeze", "pour", "powder"]: return 0.0

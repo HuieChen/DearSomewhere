@@ -113,10 +113,12 @@ static func _paste(pad:CanvasItem,id:String,points:PackedVector2Array,radii:Pack
 			var a := points[i-1]
 			var b := points[i]
 			var distance := a.distance_to(b)
-			# A tap-and-flick cannot leave an unbroken string across
-			# the plate. Pinch the first deposit off and let the rest land.
+			# OS events can coalesce a whole squeeze into two samples. Stretch
+			# the deposited paste between them, thinning faster at low doses.
+			# Only a fast fling across most of the dish pinches it off.
 			var total := radii[i-1]+r
-			var tear := distance>total*(4.8 if id=="honey" else 2.1)
+			var reach := minf(470.0,total*37.0) if id=="honey" else minf(398.0,total*27.0)
+			var tear := distance > reach
 			if tear:
 				var tangent := (b-a).normalized()
 				for j in range(1,6):
@@ -129,13 +131,23 @@ static func _paste(pad:CanvasItem,id:String,points:PackedVector2Array,radii:Pack
 				widths.append(minf(3.8,r*.44))
 				steps.append(b)
 				widths.append(0.0)
-			var pieces := 1 if tear else clampi(ceili(distance/5.0),1,28)
-			var pull := smoothstep(.84,2.4,distance/maxf(1.0,total))
+			var pieces := 1 if tear else clampi(ceili(distance/5.0),1,64)
+			var stretch := distance/maxf(1.0,total)
+			var pull := smoothstep(.84,2.4,stretch)
+			var thin := smoothstep(2.4,7.5,stretch)
 			for j in range(1,pieces):
 				var t := float(j)/pieces
 				var waist := sin(PI*t)
-				var w := lerpf(radii[i-1],r,t)*(1.0-pull*waist*.68)
+				var neck := 1.0-pull*waist*.68
+				# Paste catches on the plate in little folds before drawing
+				# out to a tail. Keep the endpoint mounds at the sampled sizes.
+				var pool_a := 1.0-smoothstep(.0,.26,t)
+				var pool_b := smoothstep(.92,1.0,t)
+				var beads: float = pow(.5+.5*sin(t*17.5+i*.51),3.0)
+				var tail := .17+.69*pool_a+.76*pool_b+.42*beads*(1.0-t*.48)
+				var w := lerpf(radii[i-1],r,t)*lerpf(neck,tail,thin)
 				var bend := waist*minf(3.0,distance*.045)*sin(i*2.2)
+				bend += thin*waist*minf(6.0,distance*.042)*sin(10.0*t+i*.46)
 				steps.append(a.lerp(b,t)+(b-a).normalized().orthogonal()*bend)
 				widths.append(w)
 		steps.append(points[i])
