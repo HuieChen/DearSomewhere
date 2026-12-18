@@ -36,6 +36,7 @@ func _ready()->void:
 	update_tray()
 
 func update_tray()->void:
+	mouse_default_cursor_shape=CURSOR_ARROW
 	if is_instance_valid(tray):remove_child(tray);tray.queue_free()
 	tray=Control.new();tray.mouse_filter=MOUSE_FILTER_IGNORE;tray.size=size;add_child(tray)
 	if incoming:
@@ -62,7 +63,7 @@ func update_tray()->void:
 		office.button(tray,office.t("系上 / 取下纸签","Toggle tag"),Rect2(485,526,238,55),func():tag=not tag;queue_redraw())
 	var hints:=[office.t("从下往上卷起信纸","Roll up from the bottom edge"),office.t("向左把纸卷送进瓶口","Slide the roll left into the bottle"),office.t("将木塞向上推至瓶口","Lift the cork to the mouth"),office.t("瓶口封好了，去海边放流吧。","Corked and ready for the shore.")]
 	if opening:hints=[office.t("展开的信","Your letter"),office.t("向下展开信纸","Unroll the paper downwards"),office.t("向右抽出纸卷","Pull the scroll to the right"),office.t("向右拔出木塞","Pull the cork to the right")]
-	var hint=office.label(tray,hints[phase],Rect2(394,59,652,52),22,Color("573b29"))
+	var hint=office.label(tray,hints[phase],Rect2(394,39,652,52),22,Color("573b29"))
 	hint.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	hint.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	hint.add_theme_stylebox_override("normal",StockUI.Fittings.stock("paper",StockUI.STOCK_TINT,Vector2(9,3)))
@@ -130,6 +131,10 @@ func _process(delta:float)->void:
 	var travel:float=1-pow(1-distance,1.55)
 	floating.pose(sea_center(travel),Vector2.ZERO,.61-.505*travel,sea_angle(travel),tide*1.81)
 
+func sea_hit(at:Vector2)->bool:
+	var local:Vector2=(at-sea_center(0)).rotated(-sea_angle(0))
+	return Rect2(-163,-57,369,108).has_point(local)
+
 func sea_input(e:InputEvent)->void:
 	if released:return
 	if e is InputEventMouseButton and e.canceled:
@@ -137,8 +142,7 @@ func sea_input(e:InputEvent)->void:
 	if e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_LEFT:
 		if e.pressed:
 			down=e.position
-			var local:Vector2=(down-sea_center(0)).rotated(-sea_angle(0))
-			dragging=Rect2(-163,-57,369,108).has_point(local)
+			dragging=sea_hit(down)
 		elif dragging:
 			dragging=false
 			distance=clampf((down.y-e.position.y)/446.0,0,.45)
@@ -169,13 +173,19 @@ func advance()->void:
 
 func animate(to:int)->void:
 	if incoming and to==0:office.audio.play("PAGE_TURN",.79)
-	elif maxi(phase,to)<3:office.audio.play("PAPER_SLIDE")
+	elif to!=phase and maxi(phase,to)<3:office.audio.play("PAPER_SLIDE")
 	tween=create_tween()
 	if incoming:tray.hide()
 	var time:=.85 if mini(phase,to)==0 else .62
 	if incoming:time=.76 if mini(phase,to)==0 else .43
 	tween.tween_method(set_progress,progress,float(to),maxf(.12,time*absf(to-progress))).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	tween.tween_callback(func():phase=to;update_tray())
+	tween.tween_callback(func():
+		if incoming and phase==to:
+			tray.show()
+			tray.get_node("BottleNext").grab_focus()
+			return
+		phase=to
+		update_tray())
 
 func set_progress(value:float)->void:
 	if value>=2.87 and not cork_seated:
@@ -185,12 +195,13 @@ func set_progress(value:float)->void:
 	progress=value
 	if incoming and phase==1:
 		office.reveal_paper(1-progress)
-		self_modulate.a=smoothstep(.25,.98,progress)
+		self_modulate.a=smoothstep(.62,.98,progress)
 		tray.modulate.a=smoothstep(.75,1.0,progress)
 	queue_redraw()
 
 func _gui_input(e:InputEvent)->void:
 	if tween and tween.is_running():return
+	if e is InputEventMouse:mouse_default_cursor_shape=cursor_for(e.position)
 	if at_sea:sea_input(e);return
 	if incoming and (phase==0 or not tray.visible):return
 	if (opening and phase==0) or (not opening and phase==3):return
@@ -201,9 +212,7 @@ func _gui_input(e:InputEvent)->void:
 			return
 		if e.pressed:
 			down=e.position
-			var grips:=[Rect2(852,96,391,509),Rect2(832,260,418,179),Rect2(990,456,205,129)]
-			if opening:grips=[Rect2(822,242,434,198),Rect2(412,216,530,252),Rect2(902,245,194,170)]
-			dragging=grips[step].has_point(down)
+			dragging=grip(step).has_point(down)
 		elif dragging:
 			track(e.position,step)
 			dragging=false
@@ -212,10 +221,24 @@ func _gui_input(e:InputEvent)->void:
 	if e is InputEventMouseMotion and dragging:
 		track(e.position,step)
 
+func grip(step:int)->Rect2:
+	if opening:return [Rect2(822,242,434,198),Rect2(412,216,530,252),Rect2(902,245,194,170)][step]
+	return [Rect2(852,96,391,509),Rect2(832,260,418,179),Rect2(990,456,205,129)][step]
+
+func cursor_for(at:Vector2)->CursorShape:
+	if dragging:return CURSOR_DRAG
+	if tween and tween.is_running():return CURSOR_ARROW
+	if at_sea:
+		if not released and sea_hit(at):return CURSOR_DRAG
+	elif (opening and phase>0) or (not opening and phase<3):
+		if grip(phase-1 if opening else phase).has_point(at):return CURSOR_POINTING_HAND
+	return CURSOR_ARROW
+
 func track(at:Vector2,step:int)->void:
 	var motion:Vector2=at-down
 	var amt:float=-motion.y/214 if step==0 else (-motion.x/430 if step==1 else -motion.y/163)
 	if opening:amt=-amt if step!=2 else motion.x/107
+	if incoming and step==0:amt=motion.y/340.0
 	set_progress(phase+clampf(amt,0,1)*(-1 if opening else 1))
 
 func _notification(what:int)->void:

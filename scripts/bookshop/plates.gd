@@ -31,7 +31,7 @@ static func crop(art:Texture2D,size:Vector2,portrait:=false,id:="")->Rect2:
 	var focus:=Vector2(.5,.5)
 	if portrait:focus.y=.2
 	# Narrow hanging scrolls put figures far below the top margin.
-	focus.y={"005":.7,"010":.57,"035":.77,"057":.83,"073":.86,"077":.39,"079":.81,"091":.56,"096":.09,"R11":.5,"R22":.72,"R54":.7,"R66":.94,"S07":.45,"S10":.84}.get(id,focus.y)
+	focus.y={"005":.7,"010":.57,"035":.77,"057":.83,"073":.86,"077":.39,"079":.81,"091":.56,"096":.09,"R11":.5,"R22":.72,"R54":.7,"R66":.94,"S10":.84}.get(id,focus.y)
 	return Rect2((source-visible)*focus,visible)
 
 static func caption(id:String)->String:

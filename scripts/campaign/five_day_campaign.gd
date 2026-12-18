@@ -798,7 +798,7 @@ func mount(spread_arrival:bool=false)->void:
             host.stage.remove_child(old)
             old.queue_free()
         if journey.state.evidence.has("attic_key"):
-            var attic:=UI.paper_action(host.stage,host._tr("▲ 二楼","▲ Upstairs"),Rect2(1330,113,170,54),open_attic)
+            var attic:=UI.paper_action(host.stage,host._tr("▲ 二楼","▲ Upstairs"),Rect2(1330,147,170,54),open_attic)
             attic.name="AtticEntry";attic.z_index=3
         var interior:Node=host.stage.get_node_or_null("PostOfficeInterior")
         if interior!=null and not interior.room_changed.is_connected(_office_room_changed):

@@ -16,6 +16,8 @@ var locale:="zh"
 var _last_locale:=""
 var word_ledger:Control
 var shown_words:Array=[]
+var _word_snapshot:Array=[]
+const Ledger=preload("res://scripts/campaign/heirloom_words.gd")
 var word_toggle:Button
 var word_close:Button
 var word_rows:Control
@@ -183,7 +185,6 @@ func add_heirloom(controller:Node)->void:
 	word_close.name="CloseWords"
 	word_close.add_theme_font_size_override("font_size",24)
 	word_close.size=Vector2(52,52)
-	_refresh_word_ledger()
 	_localize()
 
 func _layout()->void:
@@ -224,9 +225,16 @@ func _localize()->void:
 
 func _refresh_word_ledger(force:=false)->void:
 	if not is_instance_valid(word_ledger) or not is_instance_valid(keepsakes):return
-	var earned:Array=preload("res://scripts/campaign/heirloom_words.gd").read(keepsakes.journey).words
+	# Only the word list appears here. Do not deep-copy origins and validate
+	# the entire keepsake box every frame, including while it is hidden.
+	var saved:Variant=keepsakes.journey.state.get("heirloom")
+	var raw:Variant=saved.get("words") if saved is Dictionary else null
+	var words:Array=raw if raw is Array else []
+	if not force and words==_word_snapshot:return
+	_word_snapshot=words.duplicate()
+	var earned:Array=Ledger.read(keepsakes.journey).words
 	if not force and earned==shown_words:return
-	shown_words=earned.duplicate()
+	shown_words=earned
 	for old in word_rows.get_children():
 		word_rows.remove_child(old)
 		old.queue_free()
@@ -281,13 +289,21 @@ func _update_word_ledger()->void:
 		word_toggle.release_focus()
 		word_close.release_focus()
 	word_ledger.position=_word_ledger_resting_position()
-	word_rows.position=Vector2(208,0)
 	word_rows.size=Vector2(256,12+shown_words.size()*34)
+	# Keep the count where the player clicked it. The long sheet opens
+	# beside the task slip and stops above the street interactions.
+	var overhang:=maxf(0.0,word_ledger.position.y+word_rows.size.y-686.0)
+	var left:=208.0
+	var tasks:=get_node_or_null("OpenTasks") as Control
+	if overhang>0 and tasks!=null:
+		left=maxf(left,tasks.position.x+tasks.size.x+14-word_ledger.position.x)
+	word_rows.position=Vector2(left,-overhang)
+	word_close.position=word_rows.position+Vector2(word_rows.size.x+8,0)
 	word_rows.visible=_words_expanded
 	word_close.visible=_words_expanded
 	word_close.focus_mode=Control.FOCUS_ALL if _words_expanded else Control.FOCUS_NONE
 	word_close.accessibility_name="Close found words" if locale=="en" else "收起拾词"
-	word_ledger.size=Vector2(524,maxf(52,word_rows.size.y)) if _words_expanded else Vector2(196,52)
+	word_ledger.size=Vector2(word_close.get_rect().end.x,maxf(52,word_rows.get_rect().end.y)) if _words_expanded else Vector2(196,52)
 	var title:String=("Words %d/9" if locale=="en" else "拾词 %d/9")%shown_words.size()
 	WordNavigation.caption(word_toggle,title+(" ▲" if _words_expanded else " ▼"))
 	word_toggle.accessibility_name=title+(" · Close" if _words_expanded else " · Open") if locale=="en" else title+(" · 收起" if _words_expanded else " · 展开")
@@ -298,12 +314,12 @@ func _toggle_word_ledger()->void:
 func _set_words_expanded(value:bool,feedback:=true)->void:
 	_words_auto_until=0
 	_words_expanded=value and not shown_words.is_empty()
-	if not _words_expanded:
-		if is_instance_valid(word_toggle):word_toggle.release_focus()
-		if is_instance_valid(word_close):word_close.release_focus()
+	var return_to_tab:=not _words_expanded and word_close.has_focus() and word_ledger.is_visible_in_tree()
+	if not _words_expanded:word_close.release_focus()
 	if feedback:cue.emit("paper")
 	_update_word_ledger()
 	_link_focus()
+	if return_to_tab:word_toggle.grab_focus()
 
 func _input(event:InputEvent)->void:
 	if not _words_expanded or not is_visible_in_tree():return
@@ -317,12 +333,14 @@ func _input(event:InputEvent)->void:
 
 func _process(_delta:float)->void:
 	if available.is_valid():visible=available.call()
-	if not visible and _words_expanded:_set_words_expanded(false,false)
+	if not is_visible_in_tree():
+		if _words_expanded:_set_words_expanded(false,false)
+		return
 	if _words_auto_until>0 and Time.get_ticks_msec()>=_words_auto_until:
 		_set_words_expanded(false,false)
 	if is_instance_valid(word_ledger):
 		var resting:=_word_ledger_resting_position()
-		if word_ledger.position!=resting:word_ledger.position=resting
+		if word_ledger.position!=resting:_update_word_ledger()
 
 	if is_instance_valid(keepsakes) and buttons.has("heirloom"):
 		_refresh_word_ledger()
@@ -365,9 +383,10 @@ func _link_focus()->void:
 		if id=="settings" and has_node("SeaMail"):active.append(get_node("SeaMail"))
 		if buttons.has(id) and buttons[id].visible and not buttons[id].disabled:active.append(buttons[id])
 	var tasks:=get_node_or_null("OpenTasks")
-	if tasks!=null:active.append(tasks)
-	if is_instance_valid(word_toggle) and word_toggle.is_visible_in_tree():active.append(word_toggle)
-	if is_instance_valid(word_close) and word_close.is_visible_in_tree():active.append(word_close)
+	if tasks!=null and tasks.visible and not tasks.disabled:active.append(tasks)
+	if is_instance_valid(word_ledger) and word_ledger.visible:
+		active.append(word_toggle)
+		if word_close.visible:active.append(word_close)
 	for i in range(active.size()):
 		active[i].focus_neighbor_left=active[i].get_path_to(active[(i+active.size()-1)%active.size()])
 		active[i].focus_neighbor_right=active[i].get_path_to(active[(i+1)%active.size()])

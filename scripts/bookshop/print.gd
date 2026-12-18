@@ -91,7 +91,7 @@ static func tab(b:Button,color:=STOCK)->void:
 static func cover(parent:Control,n:int,title:String,author:String,back:String,en:bool)->void:
 	var front:=Jacket.frame(n)
 	var c:=Jacket.paper(n)
-	var thickness:=2 if n in [3,8] else (9 if n in [4,6] else 5)
+	var thickness:=2 if n==3 else (9 if n in [4,6] else 5)
 	card(parent,front.grow(2),c.darkened(.32),5,thickness+4)
 	for j in range(thickness,0,-2):
 		card(parent,Rect2(front.position+Vector2(j,j),front.size-Vector2(2,2)),Color("f9dea7").darkened(.025*j),3)
