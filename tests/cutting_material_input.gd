@@ -59,7 +59,7 @@ func run()->void:
     root.mode=Window.MODE_WINDOWED;root.size=Vector2i(960,540) if english and not native else Vector2i(1280,720)
     root.content_scale_size=Vector2i(1600,900)
     root.content_scale_mode=Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
-    root.position=Vector2i(30,40) if native else Vector2i(-9800,-9800);root.unfocusable=false
+    root.position=Vector2i(30,40) if native else Vector2i(-9800,-9800);root.unfocusable=not native
     Engine.max_fps=60
     host=load("res://scripts/rebuild/final_playable.gd").new()
     host.allow_display_changes=false;root.add_child(host);host.size=Vector2(1600,900);current_scene=host
@@ -205,6 +205,11 @@ func run()->void:
         for face in board.faces.values():
             total+=face.body.mass
             var art:Node=face.body.get_node("FoodArt")
+            var sprites=load("res://modules/restaurant/assets/sprite_library.gd")
+            if id in sprites.PAINT_WINDOWS:
+                var mask:Texture2D=sprites.food(id)
+                check(art._skin.texture!=mask and art._skin.texture==sprites.surface_paint(id,mask),"cut retains the original sheet detail "+id)
+                check(face.art._skin.texture==art._skin.texture,"board and world share the cut paint "+id)
             check(art.has_method("volume_surfaces"),"cut owns material cross-section geometry "+id)
             check(art.get_node_or_null("FoodVolume")!=null,"side wall sits below original skin "+id)
             for section:Dictionary in art.volume_surfaces():
@@ -273,7 +278,13 @@ func stock_sizes(board:Control)->void:
             await create_timer(.42).timeout
             var library=load("res://modules/restaurant/assets/sprite_library.gd")
             var paint:Texture2D=library.food(library.art_id(face.art.definition))
-            var dim:=paint.get_size()
+            var detail:Texture2D=library.surface_paint(library.art_id(face.art.definition),paint)
+            var dim:=detail.get_size()
+            if id in library.PAINT_WINDOWS:
+                check(dim.x>=paint.get_width()*1.8 and dim.y>=paint.get_height()*1.8,"native paint present "+id)
+                check(detail==library.surface_paint(id,paint),"whole and cut paint share the cached crop "+id)
+                var pixels:=detail.get_image()
+                check(pixels.has_mipmaps() and pixels.get_pixel(0,0).a==0.0,"transparent margins and mip levels "+id)
             var span:Vector2=library.fit(paint,Vector2.ZERO,Vector2(78,78)).size
             var drawn:Vector2=span*face.art.global_transform.get_scale().abs()
             var magnification:=maxf(drawn.x/dim.x,drawn.y/dim.y)
