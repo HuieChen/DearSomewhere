@@ -59,7 +59,7 @@ func run()->void:
     root.mode=Window.MODE_WINDOWED;root.size=Vector2i(960,540) if english and not native else Vector2i(1280,720)
     root.content_scale_size=Vector2i(1600,900)
     root.content_scale_mode=Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
-    root.position=Vector2i(30,40) if native else Vector2i(-9800,-9800);root.unfocusable=false
+    root.position=Vector2i(30,40) if native else Vector2i(-9800,-9800);root.unfocusable=not native
     Engine.max_fps=60
     host=load("res://scripts/rebuild/final_playable.gd").new()
     host.allow_display_changes=false;root.add_child(host);host.size=Vector2(1600,900);current_scene=host
