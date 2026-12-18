@@ -167,8 +167,21 @@ func run()->void:
 				check(desk.canvas.has_node("ShopRegister/PaperFibre"),screen+" physical pages")
 				await capture(prefix+screen)
 			if screen=="indie":
+				for page in 2:
+					if page==1:
+						press("Later")
+						await capture(prefix+"indie-second")
+					for j in 5:
+						var local_id:="S%02d"%(page*5+j+1)
+						var spine:Button=desk.canvas.get_node("Spine"+local_id)
+						var title:Label=spine.get_node("SpineTitle")
+						check(title.get_visible_line_count()==title.get_line_count(),local_id+" spine title")
+						spine.mouse_entered.emit()
+						check(desk.canvas.get_node("PressProof").get_meta("id")==local_id,"sample follows "+local_id)
+						spine.mouse_exited.emit()
+				press("Earlier")
 				desk.canvas.get_node("SpineS03").mouse_entered.emit()
-				check(desk.canvas.get_node("PressProof").get_meta("id")=="S03","sample follows spine")
+				await capture(prefix+"indie-preview")
 				press("PressProof")
 				check(desk.route.screen=="inspect" and desk.route.id=="S03","sample opens edition")
 				desk.request_close()

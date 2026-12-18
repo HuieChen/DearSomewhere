@@ -74,7 +74,7 @@ func register_book(screen:String)->void:
 	mouse_filter=MOUSE_FILTER_IGNORE
 	var spec:Array={
 		"guide":["3e645d","395c4a","f1f2db",Finish.BAST,.41,191,60],
-		"indie":["943f30","924634","ffecdd",Finish.PULP,.09,162,69],
+		"indie":["605b43","555440","faf2de",Finish.PULP,.09,162,69],
 		"counter":["7b4435","703b30","fce7bc",Finish.LAID,.72,166,41],
 		"list":["795143","774137","f9edd6",Finish.LINEN,.36,166,50],
 		"tools":["374954","3e514c","fcf5e1",Finish.LINEN,.15,170,44],

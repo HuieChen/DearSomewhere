@@ -252,7 +252,7 @@ func head(a:String,b:="")->void:
 		caption(copy,Rect2(x-242,book.top+36,484,76),33,book.accent)
 		if route.screen in ["guide","indie","index","counter","left","right","rear","high"]:
 			var mark:String={"guide":"map","indie":"feather","counter":"building-store"}.get(route.screen,"books")
-			Print.icon(canvas,mark if j==0 else "book",Rect2(x-16,book.top+11,32,32),RUST)
+			Print.icon(canvas,mark if j==0 else "book",Rect2(x-16,book.top+11,32,32),book.accent if route.screen=="indie" else RUST)
 
 func input(id:String,r:Rect2,value:String,placeholder:String,multi:=false)->Control:
 	var box:Control=TextEdit.new() if multi else LineEdit.new()

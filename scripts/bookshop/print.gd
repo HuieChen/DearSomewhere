@@ -7,7 +7,11 @@ const STOCK=Color("fff2d5")
 const INK=Color("323c37")
 const RED=Color("a24f39")
 const GREEN=Color("356355")
-const PALETTE=["ad5037","39574f","437083","a67339","4e4742","283930","6a7739","964e39","3f6573","57604b"]
+# Muted cloth colours shared by each spine, proof, catalogue and jacket.
+const PALETTE=["59624d","7d5747","51666b","79623f","615657",
+	"465953","676342","815952","505e66","675344"]
+const PRESS_PAPER=Color("faf1db")
+const PRESS_INK=Color("3d362d")
 const MOTIFS=["pig","paw","feather","bread","chess-knight","building-bank","lemon","mail-opened","map","coffee"]
 const MARKS=["building-lighthouse","bike","building-store","lemon","paw","feather","dog","pig","leaf","flower","plant","tree","geometry","wave-sine","droplet","scribble","ticket","mail","rubber-stamp","ticket"]
 const ROWS={"Desk0":"search","Desk1":"books","Desk2":"bookmarks","Desk3":"writing","Desk4":"mail","My0":"library","My1":"notes","My2":"bookmark","My3":"notebook","My4":"history","My5":"book-2","CatVolume":"volume","ReadingList":"heart","Resume":"book","Press":"books","Classic":"building-bank","Picks":"quote","Zine":"file-text","All":"search","Blind":"gift","Mood":"dice","Catalogue":"search","Search":"search","Reset":"refresh","OpenSolmere":"book","ToIndex":"search","ToPress":"books","NewWork":"writing","Make":"scissors","SaveMessage":"mail","Stamp":"rubber-stamp","Genre":"stack","Keep":"archive","Preview":"eye","Export":"file-export","Bind":"book","Add101":"plus","Revisions":"history","ViewNotes":"notes","Marknote":"writing","Markunderline":"underline","Markquote":"quote","Markhighlight":"highlight","Spacing":"line-dashed","Simple":"typography","Reduce":"settings","Sea":"beach","Timer":"clock","Wish":"heart","Recommend":"quote","Finish":"check","Place":"bookmark-plus","Copy":"copy"}
@@ -49,14 +53,23 @@ static func icon(parent:Control,id:String,rect:Rect2,color:Color)->void:
 
 static func spine(parent:Button,n:int,title:String)->void:
 	var c:=Color(PALETTE[n])
-	card(parent,Rect2(0,1,449,57),c,6,3)
-	card(parent,Rect2(6,5,436,2),Color("fff9d545"))
-	card(parent,Rect2(6,52,437,3),Color("150c072f"))
-	for x:int in [47,51,392,396]:card(parent,Rect2(x,3,2,52),Color("e6c689"))
-	grain(parent,Rect2(0,0,448,56),.82)
-	icon(parent,MOTIFS[n],Rect2(9,14,29,29),STOCK)
-	print_on(parent,"%02d"%(n+1),Rect2(397,1,50,55),18,STOCK)
-	print_on(parent,title,Rect2(56,1,332,55),19,STOCK)
+	var label_paper:=PRESS_PAPER.lerp(c,.14)
+	var line:=Color(PRESS_PAPER,.56)
+	card(parent,Rect2(0,1,449,57),c,5,2)
+	card(parent,Rect2(4,4,440,2),Color("fff8db32"))
+	card(parent,Rect2(4,53,440,2),Color("24190f33"))
+	for x:int in [47,399]:card(parent,Rect2(x,3,1,52),line,0)
+	card(parent,Rect2(55,8,337,42),label_paper,1)
+	grain(parent,Rect2(1,2,447,54),.63)
+	icon(parent,MOTIFS[n],Rect2(10,15,27,27),PRESS_PAPER)
+	print_on(parent,"%02d"%(n+1),Rect2(400,1,47,55),18,PRESS_PAPER)
+	var nameplate:=print_on(parent,title,Rect2(58,8,331,42),19,PRESS_INK)
+	nameplate.name="SpineTitle"
+	var face:=nameplate.get_theme_font("font")
+	var pt:=19
+	while pt>14 and face.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,pt).x>329:pt-=1
+	nameplate.add_theme_font_size_override("font_size",pt)
+	nameplate.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 
 static func dress_row(b:Button,id:String)->void:
 	var motif:String=ROWS.get(id,"")
@@ -107,15 +120,15 @@ static func cover(parent:Control,n:int,title:String,author:String,back:String,en
 	var board:=card(parent,front,c,5,2)
 	card(board,Rect2(21,0,6,710),Color("160e0b30"))
 	card(board,Rect2(28,0,2,710),Color("ffeece53"))
-	card(board,Rect2(51,81,430,2),Color("ffe8bead"))
-	print_on(board,"SOLMERE PRESS" if en else "小镇出版社",Rect2(53,22,322,53),17,STOCK,false)
-	print_on(board,("No. %02d" if en else "第 %02d 册")%(n+1),Rect2(390,22,95,53),19,STOCK)
+	card(board,Rect2(51,81,430,2),Color(PRESS_PAPER,.58))
+	print_on(board,"SOLMERE PRESS" if en else "小镇出版社",Rect2(53,22,322,53),17,PRESS_PAPER,false)
+	print_on(board,("No. %02d" if en else "第 %02d 册")%(n+1),Rect2(390,22,95,53),19,PRESS_PAPER)
 	if back!="":
-		print_on(board,back,Rect2(74,165,392,348),25,STOCK,false)
-		icon(board,MOTIFS[n],Rect2(222,560,88,88),STOCK)
+		print_on(board,back,Rect2(74,165,392,348),25,PRESS_PAPER,false)
+		icon(board,MOTIFS[n],Rect2(222,560,88,88),PRESS_PAPER)
 	elif n==5:
-		print_on(board,title,Rect2(44,89,445,65),30 if en else 40,STOCK)
-		print_on(board,author,Rect2(55,153,424,43),21,STOCK).name="CoverAuthor"
+		print_on(board,title,Rect2(44,89,445,65),30 if en else 40,PRESS_PAPER)
+		print_on(board,author,Rect2(55,153,424,43),21,PRESS_PAPER).name="CoverAuthor"
 		var photo:=AtlasTexture.new()
 		photo.atlas=preload("res://assets/bookshop/rodin_1979_138.jpg")
 		photo.region=Rect2(12,48,576,558)
@@ -125,21 +138,21 @@ static func cover(parent:Control,n:int,title:String,author:String,back:String,en
 		var ink:=ShaderMaterial.new()
 		ink.shader=preload("res://scripts/bookshop/plate.gdshader")
 		plate.material=ink
-		print_on(board,"An intellectual bestseller" if en else "知识界畅销读物",Rect2(55,618,321,51),19,STOCK,false)
-		print_on(board,"Copies sold: 3" if en else "销量：3",Rect2(352,618,130,51),17,STOCK)
+		print_on(board,"An intellectual bestseller" if en else "知识界畅销读物",Rect2(55,618,321,51),19,PRESS_PAPER,false)
+		print_on(board,"Copies sold: 3" if en else "销量：3",Rect2(352,618,130,51),17,PRESS_PAPER)
 	else:
 		var plates=preload("res://scripts/bookshop/plates.gd")
 		var original:Texture2D=plates.load_plate("S%02d"%(n+1))
-		print_on(board,title,Rect2(58,93,420,167),30 if en else (35 if title.length()>17 else 39),STOCK)
+		print_on(board,title,Rect2(58,93,420,167),30 if en else (35 if title.length()>17 else 39),PRESS_PAPER)
 		var picture:=AtlasTexture.new()
 		picture.atlas=original
 		picture.region=plates.crop(original,Vector2(420,314),original.get_width()<original.get_height(),"S%02d"%(n+1))
-		card(board,Rect2(54,271,426,320),STOCK)
+		card(board,Rect2(54,271,426,320),PRESS_PAPER)
 		var print_art:=UI.texture(board,"",Rect2(57,274,420,314))
 		print_art.texture=picture
 		print_art.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-		print_on(board,"SOLMERE PRESS" if en else "小镇印本",Rect2(63,600,406,60),18,STOCK)
-	card(board,Rect2(51,677,430,1),Color("fff4d799"))
+		print_on(board,"SOLMERE PRESS" if en else "小镇印本",Rect2(63,600,406,60),18,PRESS_PAPER)
+	card(board,Rect2(51,677,430,1),Color(PRESS_PAPER,.5))
 	grain(board,Rect2(Vector2.ZERO,size),.72)
 
 
