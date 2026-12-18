@@ -38,7 +38,7 @@ const REQUESTS := {
 		["free", "这次不问结果了。等端上来再看。", "I won't ask how this turns out. I'll see when it arrives."],
 		["contrast", "看着一样，吃起来不一样。能试试吗？", "Could two things look alike but taste different? Want to try?"]],
 	"yuxingqing": [
-		["palette", "摆一小片夜空给我看看？不用像。", "Could you put a bit of night sky on a plate? Doesn't have to be exact."],
+		["palette", "摆一小片夜空给我看看？", "Could you put a bit of night sky on a plate?"],
 		["comfort", "山上风大。来点热的就行。", "It's windy up the hill. Something warm will do."],
 		["free", "我坐窗边。你慢慢做。", "I'll sit by the window. Take your time."]],
 	"naonao": [
