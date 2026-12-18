@@ -2840,39 +2840,47 @@ func _bag_photo_grid(paper:Control,photos:Array[String])->void:
 	# naturally if photos have been removed since the previous visit.
 	scroll.set_deferred("scroll_vertical",_bag_photo_scroll)
 
+func _case_speaker(name_text:String,english:bool)->String:
+	match name_text:
+		"尚未确认身份":return "Unknown resident" if english else name_text
+		"尘缘":return "Chenyuan" if english else name_text
+		"Community Center Clerk":return name_text if english else "社区中心职员"
+	return name_text
+
 func _talk(id:String, via_cue:=false) -> void:
 	if not via_cue:
 		var speaker:String=core.known_person_label(id)
-		offer_dialogue_cue(speaker,Vector2(1104,304),_talk.bind(id,true),"Unknown resident" if speaker=="尚未确认身份" else speaker,id)
+		offer_dialogue_cue(_case_speaker(speaker,false),Vector2(1104,304),_talk.bind(id,true),_case_speaker(speaker,true),id)
 		return
 	var error:String=core.meet(id)
 	if not error.is_empty():_say(error);return
 	_save()
-	_dialogue(id,core.dialogue_greeting(id))
+	_dialogue(id,core.dialogue_greeting(id,preferences.values.language))
 
 func _dialogue(id:String, line:String) -> void:
 	_close()
 	if is_instance_valid(walker):walker.gesture("talk")
 	_hide_courier_for_closeup(true)
 	var dialogue:=SceneDialogue.new()
+	dialogue.locale=preferences.values.language
 	_track_conversation_actors(dialogue,id)
 	dialogue.light_source=walker
 	modal=dialogue
 	UI.place(dialogue,self,Rect2(0,0,1600,900))
 	var choices:Array=[]
-	var topics:Array=core.dialogue_topics(id)
+	var topics:Array=core.dialogue_topics(id,preferences.values.language)
 	for topic:Dictionary in topics:
 		choices.append({"id":"topic_"+str(topic.id),"text":str(topic.label)})
 	if id=="chenyuan" and carried=="case02" and core.has_evidence("trusted_handoff_rule"):
-		choices.append({"id":"handoff","text":"确认顺路上山送件"})
+		choices.append({"id":"handoff","text":_tr("确认顺路上山送件","Arrange a handoff")})
 	for mail_id:String in core.pending_recipient_readings(id):
-		choices.append({"id":"reading_"+mail_id,"text":"等对方读完这封信"})
+		choices.append({"id":"reading_"+mail_id,"text":_tr("等对方读完这封信","Wait while they read")})
 	if not carried.is_empty():
-		choices.append({"id":"deliver","text":"交出手中的这封信"})
-	else: choices.append({"id":"bag","text":"从邮袋取出邮件"})
-	choices.append({"id":"leave","text":"结束交谈 ▶"})
+		choices.append({"id":"deliver","text":_tr("交出手中的这封信","Hand over the letter")})
+	else: choices.append({"id":"bag","text":_tr("从邮袋取出邮件","Take mail from the bag")})
+	choices.append({"id":"leave","text":_tr("结束交谈 ▶","Say goodbye ▶")})
 	_conversation_person=id
-	dialogue.configure(core.known_person_label(id),line,choices,"CHAR_courier",str(PERSON_ART.get(id,"")))
+	dialogue.configure(_case_speaker(core.known_person_label(id),dialogue.locale=="en"),line,choices,"CHAR_courier",str(PERSON_ART.get(id,"")))
 	dialogue.cue.connect(sound.play)
 	dialogue.set_text_rate(preferences.text_rate())
 	dialogue.closed.connect(_close)
@@ -2884,23 +2892,23 @@ func _choose_dialogue(id:String, choice:String) -> void:
 	if choice=="deliver":_deliver_to(id);return
 	if choice.begins_with("reading_"):
 		var mail_id:=choice.trim_prefix("reading_")
-		_spoken_question("我在这里等一会儿。如果你愿意，现在可以看看信。",func():
+		_spoken_question(_tr("我在这里等一会儿。如果你愿意，现在可以看看信。","I can wait here a moment if you’d like to read it now."),func():
 			var error:String=core.witness_recipient_reading(mail_id)
 			_save()
-			_dialogue(id,core.recipient_feedback(mail_id) if error.is_empty() else error))
+			_dialogue(id,core.recipient_feedback(mail_id,preferences.values.language) if error.is_empty() else error))
 		return
 	if choice=="handoff":
-		_spoken_question("你接下来的路程顺路上山吗？这封本地件不需要代签，我们先约好到达时刻。",func():
+		_spoken_question(_tr("你接下来的路程顺路上山吗？这封本地件不需要代签，我们先约好到达时刻。","Are you heading uphill? This local letter doesn’t need a signature. Can we agree on a time?"),func():
 			var result:String=core.agree_handoff(int(core.state.minute)+30,true,true)
 			_save()
-			_dialogue(id,"我半小时后到观景台。无须代签的本地件，可以登记给我带去。信要实际交给我，约定才成为交付。" if result.is_empty() else result))
+			_dialogue(id,_tr("我半小时后到观景台。无须代签的本地件，可以登记给我带去。信要实际交给我，约定才成为交付。","I’ll be at the lookout in half an hour. You can put me down for local mail that needs no signature. I’ll take responsibility once you hand it to me.") if result.is_empty() else result))
 		return
 	if not choice.begins_with("topic_"):return
 	var topic_id:=choice.trim_prefix("topic_")
-	for topic:Dictionary in core.dialogue_topics(id):
+	for topic:Dictionary in core.dialogue_topics(id,preferences.values.language):
 		if str(topic.id)!=topic_id:continue
 		_spoken_question(str(topic.question),func():
-			var result:Dictionary=core.speak(id,topic_id)
+			var result:Dictionary=core.speak(id,topic_id,preferences.values.language)
 			_save()
 			_dialogue(id,str(result.answer) if str(result.error).is_empty() else str(result.error)))
 		return
@@ -2909,10 +2917,11 @@ func _spoken_question(line:String, reply:Callable) -> void:
 	_close()
 	if is_instance_valid(walker):walker.gesture("talk");walker.manual_enabled=false;walker.hide()
 	var dialogue:=SceneDialogue.new()
+	dialogue.locale=preferences.values.language
 	dialogue.light_source=walker
 	modal=dialogue
 	UI.place(dialogue,self,Rect2(0,0,1600,900))
-	dialogue.configure("你",line,[],"CHAR_courier",str(PERSON_ART.get(_conversation_person,"")))
+	dialogue.configure(_tr("你","You"),line,[],"CHAR_courier",str(PERSON_ART.get(_conversation_person,"")))
 	dialogue.cue.connect(sound.play)
 	dialogue.set_text_rate(preferences.text_rate())
 	dialogue.closed.connect(_close)
@@ -2932,11 +2941,11 @@ func _deliver_to(person:String) -> void:
 	_say(_objective())
 	if not core.state.failure.is_empty():_failure();return
 	sound.play("deliver")
-	var answer:="谢谢。信我收好了。"
-	if action=="delegate":answer="我收下了，会按约定时间带到观景台。到达后，回执才算交到 Mira 手里。"
+	var answer:=_tr("谢谢。信我收好了。","Thank you. I’ve put it somewhere safe.")
+	if action=="delegate":answer=_tr("我收下了，会按约定时间带到观景台。到达后，回执才算交到 Mira 手里。","I’ve got it. I’ll be at the lookout on time. The receipt will show delivery to Mira when I get there.")
 	elif id=="case01":answer=_tr("是 Ruth 的字。她连写我的名字，都像在提醒我别忘带钥匙。谢谢你。回邮局时，替我在柜台的处理单上记一笔吧，免得这封信还挂在未投递的账上。", "That's Ruth's handwriting. Even my name sounds like she's reminding me to take my keys. Thank you. When you're back at the post office, put this down on the counter's resolution slip, will you? I'd hate it to stay on the undelivered list.")
-	elif id=="case02":answer="你找了我一圈吧。谢谢你当面交来。有的话，晚一点收到就会不一样。"
-	elif id=="case04":answer="六年前……先让我拿着吧。我想自己决定什么时候打开。"
+	elif id=="case02":answer=_tr("你找了我一圈吧。谢谢你当面交来。有的话，晚一点收到就会不一样。","You must have looked all over for me. Thank you for bringing it yourself. Some things read differently if they come too late.")
+	elif id=="case04":answer=_tr("六年前……先让我拿着吧。我想自己决定什么时候打开。","Six years ago… Let me hold on to it for a bit. I’d like to decide for myself when to open it.")
 	_dialogue(person,answer)
 
 func _archive_box() -> void:

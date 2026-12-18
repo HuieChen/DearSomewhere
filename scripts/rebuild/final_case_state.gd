@@ -274,22 +274,22 @@ func npc_present(id: String, location: String) -> bool:
 	return false
 
 
-func dialogue_greeting(npc_id: String) -> String:
+func dialogue_greeting(npc_id: String, language: String = "zh") -> String:
 	if not _dialogue_access(npc_id).is_empty(): return ""
-	return str(dialogue_catalog.get("people", {}).get(npc_id, {}).get("greeting", "你好。"))
+	return str(dialogue_catalog.get("people", {}).get(npc_id, {}).get("greeting_en" if language=="en" else "greeting", "Hello." if language=="en" else "你好。"))
 
 
-func dialogue_topics(npc_id: String) -> Array[Dictionary]:
+func dialogue_topics(npc_id: String, language: String = "zh") -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	if not _dialogue_access(npc_id).is_empty(): return result
 	for topic: Dictionary in dialogue_catalog.get("people", {}).get(npc_id, {}).get("topics", []):
 		if _dialogue_topic_available(topic, npc_id):
 			# Merely displaying a question must not reveal a reply or add evidence.
-			result.append({"id": str(topic.id), "label": str(topic.label), "question": str(topic.question)})
+			result.append({"id": str(topic.id), "label": str(topic.label_en if language=="en" else topic.label), "question": str(topic.question_en if language=="en" else topic.question)})
 	return result
 
 
-func speak(npc_id: String, topic_id: String) -> Dictionary:
+func speak(npc_id: String, topic_id: String, language: String = "zh") -> Dictionary:
 	var error := _dialogue_access(npc_id)
 	if not error.is_empty(): return {"error": error, "answer": "", "evidence": []}
 	for topic: Dictionary in dialogue_catalog.get("people", {}).get(npc_id, {}).get("topics", []):
@@ -302,7 +302,7 @@ func speak(npc_id: String, topic_id: String) -> Dictionary:
 			var failure := observe(clue_id)
 			if not failure.is_empty(): return {"error": failure, "answer": "", "evidence": []}
 			learned.append(clue_id)
-		return {"error": "", "answer": str(topic.answer), "evidence": learned}
+		return {"error": "", "answer": str(topic.answer_en if language=="en" else topic.answer), "evidence": learned}
 	return {"error": "没有这项现场话题。", "answer": "", "evidence": []}
 
 
@@ -655,10 +655,13 @@ func witness_recipient_reading(id: String) -> String:
 	return ""
 
 
-func recipient_feedback(id: String) -> String:
+func recipient_feedback(id: String, language: String = "zh") -> String:
 	if not state.cases.has(id): return ""
 	var receipt: Dictionary = state.cases[id].alterations.receipt
-	return str(receipt.get("feedback", "")) if receipt.get("status") == "witnessed" else ""
+	if receipt.get("status") != "witnessed": return ""
+	# Save validation compares the original feedback. Translate only at display time.
+	if language=="en": return _reading_feedback(id, receipt.consequence_ids, id in state.privacy.discovered, language)
+	return str(receipt.get("feedback", ""))
 
 
 func pending_recipient_readings(person_id: String) -> Array[String]:
@@ -671,12 +674,12 @@ func pending_recipient_readings(person_id: String) -> Array[String]:
 	return result
 
 
-func _reading_feedback(_id: String, ids: Array, detected: bool) -> String:
-	if detected: return str(amendment_catalog.get("detection", {}).get("generic_feedback", "对方发现了可见的纸面处理痕迹。"))
+func _reading_feedback(_id: String, ids: Array, detected: bool, language: String = "zh") -> String:
+	if detected: return str(amendment_catalog.get("detection", {}).get("generic_feedback_en" if language=="en" else "generic_feedback", ""))
 	var parts: Array[String] = []
 	for consequence_id: String in ids:
 		var definition: Dictionary = amendment_catalog.get("consequences", {}).get(consequence_id, {})
-		if not str(definition.get("feedback", "")).is_empty(): parts.append(str(definition.feedback))
+		if not str(definition.get("feedback", "")).is_empty(): parts.append(str(definition.feedback_en if language=="en" else definition.feedback))
 	return "\n".join(parts)
 
 

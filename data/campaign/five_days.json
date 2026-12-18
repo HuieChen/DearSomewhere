@@ -30,6 +30,7 @@
           "place": "post_office",
           "title": "信封正反面",
           "title_en": "The envelope",
+          "finish": "收好信封",
           "finish_en": "Keep the envelope",
           "pages_en": [
             "To Anne, Solmere Post Office.",
@@ -66,6 +67,7 @@
           "place": "post_office",
           "title": "第一封信",
           "title_en": "The first letter",
+          "finish": "收好信件",
           "finish_en": "Put the letter away",
           "pages_en": [
             "Dear Anne,\n\nI wonder what the weather’s like where you are as you read this. It’s been sunny in Solmere, with a lovely sea breeze in the afternoons. The food truck still parks on the same corner every day. The owner’s as chatty as ever. Sometimes I just go for a sandwich, and while she’s bagging it up, she tells me all the funny things that have happened around town.\n\nI’ve made quite a few friends here. Most are much younger than I am. A few are young enough to be my grandchildren. I rather like it. They’re always coming up with ideas and taking me along to try things I’ve never done before. I’ve found I enjoy having people of all ages around me. My days have been full lately, and I’m happy.\n\nI went by the station the other day. That lemon tree was heavy with fruit again, so I picked some to make marmalade. If there’s any left when you come, I’ll be sure to save you a jar.",
@@ -274,6 +276,7 @@
           "place": "post_office",
           "title": "归档回执",
           "title_en": "File the receipt",
+          "finish": "归档",
           "finish_en": "File it",
           "actions": [
             "展开回执",
@@ -1596,6 +1599,19 @@
             "war_identity": "艾琳写给当年带她离开车站的 Arthur。"
           },
           "title_en": "Irene's letter",
+          "pages_en": [
+            "Dear Sir,\nI do not know whether you remember me.\nIt was the winter of 1944. The station was very cold. There was a little girl in a gray coat who would not stop crying. One of her shoelaces had come undone, and she refused to get on the truck. In the end, you picked her up. She kicked you. She bit your hand. That girl was me.\nI have sometimes wondered whether I left a mark. I remember thinking I had bitten you very hard. Children always imagine they are stronger than they are.\nI was seven years old. I remember my mother standing behind the crowd. I remember her scarf. I remember snow caught in her hair. Most of the rest has faded.\nBut I have never forgotten what you told me. You said, “She will come on the next truck.” So I sat by the window and waited. At every stop, I thought she might appear. The farther we went, the more impossible it became. I kept waiting anyway.",
+            "For a long time, I hated you. I think I should tell you that before I tell you anything else. For years, I believed that if you had not carried me onto that truck, perhaps I would not have lost her. Children need somewhere to put their anger. You happened to be there.\nAfter the war, I went to live with my aunt. She had a pear tree in her garden. It produced far too much fruit every year, and the pears were terribly sour, but she could never bring herself to throw them away. So she made jam.\nI finished school. I married when I was twenty-four. The first time my husband took me to the cinema, he lost both tickets. We spent half an hour looking for them outside the theater and never saw the film. It rained all the way home.\nLater, we had two children. My daughter was afraid of thunder. My son was not afraid of thunder, but he was afraid of dogs. They are both much older now than you were then.\nLast Christmas, the whole family came to my house for dinner. My youngest grandson knocked a bowl of mashed potatoes onto the tablecloth. My",
+            "daughter scolded him, and for some reason I started laughing. I laughed so hard that everyone asked what was wrong with me. Nothing was wrong. I think I had simply realized that every chair around the table was occupied.\nA few years ago, a young man researching wartime records contacted me. He had found a document from that day. It was only one page. Your name was on it. So was my mother’s. That was how I learned that she had been the one who asked you to take me. The record said she told you not to bring me back, no matter how much I cried.\nThere was one more line beneath it. She said, “She will hate you for this.” Your reply was very short. “That’s all right.” I read that page many times.\nThen I learned something else. You were nineteen. Nineteen. I do not know why that hurt more than almost anything else.\nIn my memory, you were very tall. You wore a uniform. You knew where the trucks were going. You knew where we were supposed to go. I",
+            "believed you knew what would happen next. Of course you did not.\nMy grandson was nineteen last year. In the spring, he found a bird in the garden with an injured wing. He carried it into the kitchen in both hands and kept asking me what he should do. Watching him, I thought of you properly for the first time. You had been no older than he was. The difference was that on that day there was no one there to tell you what to do.\nThere is one more thing I have kept all these years. On the truck, I would not stop crying. You pulled a loose button from your coat and put it in my hand. You told me to keep it safe for you. You said I could give it back when my mother came.\nThat button followed me through most of my life. To my aunt’s attic. To the first apartment my husband and I rented. To the house where we raised our children. And later, when the children had gone and I moved somewhere smaller, it came with me again. It is still in a little tin box beside my bed.",
+            "I had meant to put it inside this letter. I did, at first. Then I opened the envelope again and took it back out. I hope you will forgive me. I think I would like to keep it a little longer.\nI never found my mother. When I was younger, I spent years looking. I went to different cities. I wrote letters. I searched lists of names. Eventually, I stopped. Not because I forgot her. You simply reach an age when you understand that some doors do not have anything waiting behind them.\nFor many years, I wondered what would have happened if there really had been another truck. Now, when I catch myself doing that, I try to stop. A person cannot spend an entire life waiting for the next truck.\nSo I wanted to tell you that I had a good life. Nothing extraordinary happened to me. I worked as an accountant for more than thirty years. I had two cats. I did not learn to swim until I was fifty-seven. At sixty-three, I dyed my hair red. It looked terrible.",
+            "After my husband died, I lived alone for a while. On good days, I still walk out to buy bread. The bakery on the corner has become too expensive. I complain about it every time. I still go back the next day.\nMy children irritate me sometimes. My grandchildren think I do not know how to use my phone. They are correct.\nThat is more or less my life. Very ordinary. But at my age, ordinary feels like an astonishing piece of luck.\nThat is why I thought you should know. The little girl who left that station lived for a very long time afterward. She fell in love. She had arguments. She kept cats. She burned dinners. She watched her children get married. She buried her husband. Once she fell asleep on a beach and got badly sunburned. And one Christmas, she looked around and saw a family filling an entire table. All of that happened.",
+            "There is only one last thing I want to say. About the lie you told me. You said my mother would come on the next truck. Of course, I eventually understood that you did not know whether there would be another one. For a long time, I was angry with you for saying it. I am not anymore.\nIf, after all these years, you still sometimes think about that winter, I hope you do not remember only the child who was crying. She laughed many times afterward.\nYours,\nIrene\nJuly 26th"
+          ],
+          "excerpt": [
+            "尊敬的先生：\n我不知道您是否还记得我。\n那是1944年的冬天，车站很冷，有个穿灰色外套的小女孩一直在哭，她的一只鞋带松了，怎么也不肯上卡车，最后您把她抱了起来，她踢您，还咬了您的手。\n那个女孩就是我。",
+            "后来我又知道了一件事，那年您十九岁。\n十九岁。\n我不知道为什么，偏偏是这件事，比几乎所有其他事情都更让我难过。"
+          ],
           "excerpt_en": [
             "Dear Sir,\n\nI do not know whether you remember me. It was the winter of 1944. The station was very cold. There was a little girl in a gray coat who would not stop crying. One of her shoelaces had come undone, and she refused to get on the truck. In the end, you picked her up. She kicked you. She bit your hand. That girl was me.",
             "Then I learned something else. You were nineteen.\n\nNineteen.\n\nI do not know why that hurt more than almost anything else."
@@ -1997,7 +2013,7 @@
           "place": "post_office",
           "title": "布面信封",
           "pages": [
-            "环镇线　LOOP"
+            "环镇线"
           ],
           "title_en": "Cloth envelope",
           "pages_en": [
@@ -2643,7 +2659,7 @@
           "place": "post_office",
           "title": "注明可核实内容的申请",
           "pages": [
-            "Solmere音乐交流活动的工作人员：\n\n你们好！\n\n我叫金帅，英文名字叫 Visible。我住在很远的山里。\n\n我听说你们那里要举办音乐交流活动，我特别想参加！\n\n我最喜欢Rap了。我平时经常听歌，有时候还会跟着音乐自己编词。虽然我写得还没有特别好，但是我觉得以后我一定可以成为一个很厉害的Rapper。\n\n我们这里没有很多人喜欢这种音乐，所以我经常只能自己听。我一直很好奇，其他地方的人是不是也会喜欢和我一样的歌。",
+            "Solmere音乐交流活动的工作人员：\n\n你们好！\n\n我叫金帅，英文名字叫 Visible。我住在很远的山里。\n\n我听说你们那里要举办音乐交流活动，我特别想参加！\n\n我最喜欢说唱了。我平时经常听歌，有时候还会跟着音乐自己编词。虽然我写得还没有特别好，但是我觉得以后我一定可以成为一个很厉害的说唱歌手。\n\n我们这里没有很多人喜欢这种音乐，所以我经常只能自己听。我一直很好奇，其他地方的人是不是也会喜欢和我一样的歌。",
             "如果去了你们那里，我可以认识很多喜欢音乐的朋友吗？我们能不能一起写歌？我还想知道别人都是怎么录歌的，是不是需要很大的录音室？\n\n对了，我还想问一下，Xanni会来吗？\n\n我听说她很厉害！如果能见到她就太好了。我有好多问题想问她，不知道她愿不愿意听我写的歌词。\n\n因为我住得很远，所以需要提前准备路费和行李。如果可以参加的话，请一定告诉我！\n\n希望你们能选上我！\n\n金帅（Visible）"
           ],
           "title_en": "A request with forwarding instructions",

@@ -3,7 +3,7 @@ extends SceneTree
 const Host = preload("res://scripts/rebuild/final_playable.gd")
 const Observation = preload("res://scripts/rebuild/field_observation.gd")
 const Stationery = preload("res://modules/letter_office/studio/localization.gd")
-const NAMES := ["Solmere","Maya","cici","Arthur","Anne","Rae","Xanni","Theo","Visible","Mossner","Dear","Somewhere","Siri","Th","BEETMAN","Jo","Mira","Vale","June","Arlen","Old","Quay","Lane","Bay","Steps","Moran","Rose","Court","Helena","Voss","HV"]
+const NAMES := ["Solmere","Maya","cici","Arthur","Anne","Rae","Xanni","Theo","Visible","Mossner","Dear","Somewhere","Siri","Th","BEETMAN","Jo","Mira","Vale","June","Arlen","Old","Quay","Lane","Bay","Steps","Moran","Elsie","Ruth","Rose","Court","Helena","Voss","HV"]
 class DraftWorkbench extends "res://modules/letter_office/studio/editor.gd":
 	func _ready() -> void: pass
 	func _process(_delta: float) -> void: pass
@@ -38,7 +38,7 @@ func inspect_text(value: Variant, locale: String, where: String) -> void:
 		expect(han.search(value) == null, where + " " + value.left(100))
 	else:
 		var unexpected: Array[String] = []
-		for word in latin.search_all(value):
+		for word in latin.search_all(value.replace("Sea Watch","")):
 			if word.get_string() not in NAMES: unexpected.append(word.get_string())
 		expect(unexpected.is_empty(), where + " " + str(unexpected))
 
@@ -50,6 +50,7 @@ func check_pairs(value: Variant, path: String) -> void:
 			if key == "en" or key.ends_with("_en"):
 				var chinese := "zh" if key == "en" else key.trim_suffix("_en")
 				inspect_text(value[key], "en", path + "/" + key)
+				expect(value.has(chinese), path + "/" + chinese + " has Chinese copy")
 				if value.has(chinese): inspect_text(value[chinese], "zh", path + "/" + chinese)
 			if value[key] is Dictionary or value[key] is Array: check_pairs(value[key], path + "/" + key)
 
@@ -132,7 +133,44 @@ func check_town_dialogue(catalog: Dictionary) -> void:
 	expect(visited.size()==5,"real conversations checked on five days")
 
 
+func check_optional_reading() -> void:
+	var archive = Host.Core.new()
+	archive.save_path="user://qa/optional-locale.json"
+	archive.new_game()
+	for clue: Dictionary in archive.catalog.clues:
+		expect(not clue.text.is_empty() and not str(clue.get("text_zh","")).is_empty(),"bilingual clue "+str(clue.id))
+		inspect_text(clue.text,"en","English clue "+str(clue.id))
+	for person: Dictionary in archive.dialogue_catalog.people.values():
+		check_pairs(person,"archive")
+		for topic: Dictionary in person.topics:
+			for field in ["label","question","answer"]:
+				expect(not str(topic.get(field+"_en","")).is_empty(),str(topic.id)+" "+field)
+	archive.state.location="residential"
+	expect(archive.meet("elsie_moran").is_empty(),"visit Elsie")
+	for lang: String in ["zh","en"]:
+		inspect_text(archive.dialogue_greeting("elsie_moran",lang),lang,"Elsie")
+		var topics: Array=archive.dialogue_topics("elsie_moran",lang)
+		expect(not topics.is_empty(),"street number question")
+		for t: Dictionary in topics:inspect_text([t.label,t.question],lang,"street number")
+		var result:Dictionary=archive.speak("elsie_moran","elsie_street",lang)
+		expect(result.error.is_empty() and not result.answer.is_empty(),"street number reply")
+		inspect_text(result.answer,lang,"street number reply")
+		for detected in [true,false]:
+			var response:String=archive._reading_feedback("case04",archive.amendment_catalog.consequences.keys(),detected,lang)
+			expect(not response.is_empty(),"recipient responses")
+			inspect_text(response,lang,"recipient responses")
+	archive.free()
+	var pairs: Array=JSON.parse_string(FileAccess.get_file_as_string("res://data/tarot_table/answer_book.json"))
+	for card: Array in preload("res://scripts/tarot/table_words.gd").DAILY:
+		pairs.append_array(card)
+	for pair: Array in pairs:
+		expect(pair.size()==2 and not pair[0].is_empty() and not pair[1].is_empty(),"answer pair")
+		inspect_text(pair[0],"zh","answers")
+		inspect_text(pair[1],"en","answers")
+	print("OPTIONAL_READING pairs=",pairs.size())
+
 func run() -> void:
+	check_optional_reading()
 	root.content_scale_size=Vector2i(1600,900)
 	root.content_scale_mode=Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
 	host=Host.new()
@@ -144,7 +182,18 @@ func run() -> void:
 	for event: Dictionary in catalog.events: days[int(event.day)]=true
 	expect(days.size()==5,"all five days in catalogue")
 	check_pairs(catalog,"campaign")
+	for event: Dictionary in catalog.events:
+		for step: Dictionary in event.steps:
+			if step.has("pages"):
+				expect(step.has("pages_en") and not step.pages_en.is_empty(),event.id + " English pages")
+				if step.get("pull_sheet","")=="war_sheet":
+					expect(step.pages_en.size()==7 and step.pages_en.back().contains("July 26th"),"Irene's seven sheets")
 	var supplies: Array=JSON.parse_string(FileAccess.get_file_as_string("res://modules/letter_office/studio/assets/materials.json"))
+	for row: Dictionary in supplies:
+		for field in ["title","headline","body","brand","footer","badge"]:
+			var cn := str(row.get(field+"_zh",row.get(field,"")))
+			var en := str(row.get(field+"_en",row.get(field,"")))
+			expect(cn.strip_edges().is_empty()==en.strip_edges().is_empty(),str(row.id)+"/"+field+" paired")
 	expect(supplies.size()>=678,"complete studio catalogue")
 	var paper=Observation.new()
 	for language: String in ["zh","en"]:

@@ -1,5 +1,6 @@
 """Verify local reader sources. Optional --write refreshes the human-readable register."""
 import hashlib
+import re
 import json
 import sys
 import struct
@@ -75,6 +76,8 @@ for record in records:
         assert record["status"] == "HISTORICAL_TEXT" and sha(path) == record["sha256"] == meta["sha256"], key
         total_pages += verify_layouts(library / (key + ".idx"), meta["sha256"], meta["length"])
         text = path.read_text("utf8")
+        if meta["lang"] == "en":
+            assert not re.search(r"[\u3400-\u9fff]", text), key
         assert len(text) == meta["length"] and "http://" not in text and "https://" not in text
         previous = -1
         for title, position in meta["sections"]:
@@ -104,11 +107,32 @@ for record in records:
     name = picture["artwork"].replace("|", "｜").replace("\r", " ").replace("\n", " ")
     output.append(f'|{key}|{record["title"]}|{status}|{year}|{note}|[{name}]({picture["object"]})|')
 locales = read(library / "locales.json")
-assert set(locales) == set(credits)
+catalogue = (root / "scripts/bookshop/catalogue.gd").read_text("utf8")
+books = {k: json.loads(v) for k, v in re.findall(r'^\s*"([SR]?\d+)": (\{.*\}),?$', catalogue, re.M)}
+words = re.findall(r'^\s*"([\w.]+)": (\[.*\]),?$', catalogue, re.M)
+assert set(locales) == set(credits) == set(books)
+assert len(words) >= 355 and len(dict(words)) == len(words)
+for name, pair in words:
+    zh, en = json.loads(pair)
+    assert zh.strip() and en.strip() and not re.search(r"[\u3400-\u9fff]", en), name
+    tokens = r"\{[^{}]+\}"
+    assert sorted(re.findall(tokens, zh)) == sorted(re.findall(tokens, en)), name
+    assert not re.search("[a-zA-Z]{2}", re.sub(tokens, "", zh)), name
+print("BILINGUAL", len(books), "UI", len(words), "REVIEWS", sum(bool(b["review"]) for b in books.values()))
 for key, entry in locales.items():
+    original = books[key]
+    for field in ["title", "author", "review", "body"]:
+        zh = entry.get("zh_" + field, original.get(field, ""))
+        if field == "body":
+            zh = zh.replace("Solmere", "小镇")
+        en = entry.get(field, "")
+        assert bool(zh.strip()) == bool(en.strip()), (key, field)
+        assert not re.search("[a-zA-Z]{2}", zh) and not re.search(r"[\u3400-\u9fff]", en), (key, field)
     assert entry["title"] and entry["author"]
     assert not any("\u3400" <= c <= "\u9fff" for c in entry["title"] + entry["author"] + entry.get("body", ""))
     if key.startswith("S"):
+        digest = hashlib.sha256(original["body"].encode()).hexdigest()
+        assert digest == original["sha256"] == next(r["sha256"] for r in records if r["book_id"] == key), key
         assert hashlib.sha256(entry["body"].encode()).hexdigest() == entry["sha256"]
 for binding, meta in translations.items():
     key = binding.removesuffix("-zh")

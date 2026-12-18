@@ -16,7 +16,7 @@
     "author": "Guy de Maupassant"
   },
   "005": {
-    "title": "Selected Short Stories",
+    "title": "The Schoolmistress and Other Stories",
     "author": "Anton Chekhov"
   },
   "006": {
@@ -36,7 +36,7 @@
     "author": "Sei Shōnagon"
   },
   "010": {
-    "title": "Rashomon and Other Stories",
+    "title": "Tales Grotesque and Curious",
     "author": "Ryūnosuke Akutagawa"
   },
   "011": {
@@ -76,7 +76,7 @@
     "author": "Friedrich Nietzsche"
   },
   "020": {
-    "title": "Selected Essays",
+    "title": "Essays of Michel de Montaigne",
     "author": "Michel de Montaigne"
   },
   "021": {
@@ -96,7 +96,7 @@
     "author": "Virginia Woolf"
   },
   "025": {
-    "title": "The Garden Party",
+    "title": "The Garden Party and Other Stories",
     "author": "Katherine Mansfield"
   },
   "026": {
@@ -104,7 +104,7 @@
     "author": "Charles Dickens"
   },
   "027": {
-    "title": "The Happy Prince",
+    "title": "The Happy Prince and Other Tales",
     "author": "Oscar Wilde"
   },
   "028": {
@@ -399,7 +399,7 @@
     "author": "Rabindranath Tagore"
   },
   "097": {
-    "title": "Collected Poems",
+    "title": "Poems by Emily Dickinson",
     "author": "Emily Dickinson"
   },
   "098": {
@@ -416,356 +416,428 @@
   },
   "R01": {
     "title": "The Murder of Roger Ackroyd",
-    "author": "Agatha Christie"
+    "author": "Agatha Christie",
+    "review": "Watch what you take on trust when you read a murder mystery. Especially this one."
   },
   "R02": {
     "title": "The Mysterious Affair at Styles",
-    "author": "Agatha Christie"
+    "author": "Agatha Christie",
+    "review": "An English country house and one of Poirot’s very first cases."
   },
   "R03": {
     "title": "The Murder at the Vicarage",
-    "author": "Agatha Christie"
+    "author": "Agatha Christie",
+    "review": "It sounds like such a quiet village. Then you meet the neighbours."
   },
   "R04": {
     "title": "The Murder on the Links",
-    "author": "Agatha Christie"
+    "author": "Agatha Christie",
+    "review": "Two detectives take very different routes to the same crime scene."
   },
   "R05": {
     "title": "The Mystery of the Blue Train",
-    "author": "Agatha Christie"
+    "author": "Agatha Christie",
+    "review": "On the Blue Train, everyone travels in style. So do the jewels and the secrets."
   },
   "R06": {
     "title": "The Man in the Brown Suit",
-    "author": "Agatha Christie"
+    "author": "Agatha Christie",
+    "review": "If you like a little more adventure than a country house usually affords, try this one."
   },
   "R07": {
     "title": "The Seven Dials Mystery",
-    "author": "Agatha Christie"
+    "author": "Agatha Christie",
+    "review": "It all starts with a practical joke."
   },
   "R08": {
     "title": "Murder on the Orient Express",
-    "author": "Agatha Christie"
+    "author": "Agatha Christie",
+    "review": "A train can be a very small place to decide what justice means."
   },
   "R09": {
     "title": "And Then There Were None",
-    "author": "Agatha Christie"
+    "author": "Agatha Christie",
+    "review": "An island, a dwindling number of suspects, and nobody you can trust."
   },
   "R10": {
     "title": "Death on the Nile",
-    "author": "Agatha Christie"
+    "author": "Agatha Christie",
+    "review": "A love affair, a river cruise, and a death that calls for a closer look."
   },
   "R11": {
     "title": "The Red Chamber",
-    "author": "Edogawa Rampo"
+    "author": "Edogawa Rampo",
+    "review": "When you finish, ask yourself whose story you believed."
   },
   "R12": {
     "title": "The Human Chair",
-    "author": "Edogawa Rampo"
+    "author": "Edogawa Rampo",
+    "review": "One letter is enough to make you look twice at your favourite chair."
   },
   "R13": {
     "title": "The Two-Sen Copper Coin",
-    "author": "Edogawa Rampo"
+    "author": "Edogawa Rampo",
+    "review": "If you have a weakness for codes and puzzles, start here."
   },
   "R14": {
     "title": "The Case of the Murder on D Hill",
-    "author": "Edogawa Rampo"
+    "author": "Edogawa Rampo",
+    "review": "How much did the witnesses on that street actually see?"
   },
   "R15": {
     "title": "The Stalker in the Attic",
-    "author": "Edogawa Rampo"
+    "author": "Edogawa Rampo",
+    "review": "You may never feel quite at home in your own house again."
   },
   "R16": {
     "title": "The Roman Hat Mystery",
-    "author": "Ellery Queen"
+    "author": "Ellery Queen",
+    "review": "A murder at the theatre. But what became of the hat?"
   },
   "R17": {
     "title": "The French Powder Mystery",
-    "author": "Ellery Queen"
+    "author": "Ellery Queen",
+    "review": "For anyone who likes to build a case one small detail at a time."
   },
   "R18": {
     "title": "The Greek Coffin Mystery",
-    "author": "Ellery Queen"
+    "author": "Ellery Queen",
+    "review": "Write down your theory as you go. You may want to compare notes with yourself."
   },
   "R19": {
     "title": "The Egyptian Cross Mystery",
-    "author": "Ellery Queen"
+    "author": "Ellery Queen",
+    "review": "Can a single explanation account for all those clues?"
   },
   "R20": {
     "title": "The Tragedy of Y",
-    "author": "Ellery Queen"
+    "author": "Ellery Queen",
+    "review": "A family that’s hard to live with and a puzzle that’s even harder to solve."
   },
   "R21": {
     "title": "The Second Sex",
-    "author": "Simone de Beauvoir"
+    "author": "Simone de Beauvoir",
+    "review": "Beauvoir looks at women’s lives through the sweep of history and the small routines of a day."
   },
   "R22": {
     "title": "The Inseparables",
-    "author": "Simone de Beauvoir"
+    "author": "Simone de Beauvoir",
+    "review": "Two girls grow up together, each with a different set of rules to live by."
   },
   "R23": {
     "title": "The Ethics of Ambiguity",
-    "author": "Simone de Beauvoir"
+    "author": "Simone de Beauvoir",
+    "review": "What do we owe each other if we’re free to choose?"
   },
   "R24": {
     "title": "Feminism from Scratch",
-    "author": "Chizuko Ueno and Eiko Tabusa"
+    "author": "Chizuko Ueno and Eiko Tabusa",
+    "review": "A conversation about feminism that starts with the things that puzzle us in everyday life."
   },
   "R25": {
     "title": "Misogyny",
-    "author": "Chizuko Ueno"
+    "author": "Chizuko Ueno",
+    "review": "Once you start looking, you notice how many rules about gender pass for common sense."
   },
   "R26": {
     "title": "At the Limit",
-    "author": "Chizuko Ueno and Suzumi Suzuki"
+    "author": "Chizuko Ueno and Suzumi Suzuki",
+    "review": "Two women trade letters about work, love and the lives they’ve made."
   },
   "R27": {
     "title": "Invisible Women",
-    "author": "Caroline Criado Perez"
+    "author": "Caroline Criado Perez",
+    "review": "Who gets left out of everyday designs when whole groups go missing from the data?"
   },
   "R28": {
     "title": "Fang Si-Chi’s First Love Paradise",
-    "author": "Lin Yi-Han"
+    "author": "Lin Yi-Han",
+    "review": "A harrowing novel about language, power and sexual violence."
   },
   "R29": {
     "title": "Oranges Are Not the Only Fruit",
-    "author": "Jeanette Winterson"
+    "author": "Jeanette Winterson",
+    "review": "Growing up, wrestling with faith and finding a life of your own."
   },
   "R30": {
     "title": "The Color Purple",
-    "author": "Alice Walker"
+    "author": "Alice Walker",
+    "review": "In letters, women find words for pain, intimacy and a sense of who they are."
   },
   "R31": {
     "title": "A Very Easy Death",
-    "author": "Simone de Beauvoir"
+    "author": "Simone de Beauvoir",
+    "review": "As her mother nears death, Beauvoir finds that loving someone and caring for them can be complicated."
   },
   "R32": {
     "title": "The Coming of Age",
-    "author": "Simone de Beauvoir"
+    "author": "Simone de Beauvoir",
+    "review": "What does it feel like to grow old? And what does the world make of you when you do?"
   },
   "R33": {
     "title": "All Men Are Mortal",
-    "author": "Simone de Beauvoir"
+    "author": "Simone de Beauvoir",
+    "review": "Imagine living forever. Now think again about the time you have."
   },
   "R34": {
     "title": "Growing Old Alone",
-    "author": "Chizuko Ueno"
+    "author": "Chizuko Ueno",
+    "review": "Growing old on your own takes some planning. It also leaves room to choose how you’ll live."
   },
   "R35": {
     "title": "The White Book",
-    "author": "Han Kang"
+    "author": "Han Kang",
+    "review": "A collection of white things becomes a way to write about life and grief."
   },
   "R36": {
     "title": "Being Mortal",
-    "author": "Atul Gawande"
+    "author": "Atul Gawande",
+    "review": "When time runs short, what matters most to the person receiving care?"
   },
   "R37": {
     "title": "When Breath Becomes Air",
-    "author": "Paul Kalanithi"
+    "author": "Paul Kalanithi",
+    "review": "A doctor finds himself on the other side of the diagnosis."
   },
   "R38": {
     "title": "Tuesdays with Morrie",
-    "author": "Mitch Albom"
+    "author": "Mitch Albom",
+    "review": "A student and his old teacher talk about growing older, loving people and saying goodbye."
   },
   "R39": {
     "title": "The Temple of Earth and I",
-    "author": "Shi Tiesheng"
+    "author": "Shi Tiesheng",
+    "review": "In a familiar park, Shi Tiesheng finds new ways to think about life and death."
   },
   "R40": {
     "title": "To Live",
-    "author": "Yu Hua"
+    "author": "Yu Hua",
+    "review": "How do ordinary people go on living through one loss after another?"
   },
   "R41": {
     "title": "The Human Condition",
-    "author": "Hannah Arendt"
+    "author": "Hannah Arendt",
+    "review": "Arendt draws a distinction between labour, work and action. All three shape the world we share."
   },
   "R42": {
     "title": "Eichmann in Jerusalem",
-    "author": "Hannah Arendt"
+    "author": "Hannah Arendt",
+    "review": "A controversial account of a trial and the questions it raises about judgement and responsibility."
   },
   "R43": {
     "title": "Men in Dark Times",
-    "author": "Hannah Arendt"
+    "author": "Hannah Arendt",
+    "review": "In turbulent times, Arendt looks closely at individual lives and the choices people made."
   },
   "R44": {
     "title": "Between Past and Future",
-    "author": "Hannah Arendt"
+    "author": "Hannah Arendt",
+    "review": "Essays on tradition, freedom, education and the world we hold in common."
   },
   "R45": {
     "title": "The Life of the Mind",
-    "author": "Hannah Arendt"
+    "author": "Hannah Arendt",
+    "review": "What goes on in the mind when we think, or when we make up our minds to act?"
   },
   "R46": {
     "title": "The Courage to Be Disliked",
-    "author": "Ichiro Kishimi and Fumitake Koga"
+    "author": "Ichiro Kishimi and Fumitake Koga",
+    "review": "A conversation about how much say other people get in the life you choose."
   },
   "R47": {
     "title": "The Myth of Sisyphus",
-    "author": "Albert Camus"
+    "author": "Albert Camus",
+    "review": "How do we live in a world that may never answer our questions?"
   },
   "R48": {
     "title": "Man’s Search for Meaning",
-    "author": "Viktor Frankl"
+    "author": "Viktor Frankl",
+    "review": "Frankl asks what it means to find purpose and exercise choice under extreme conditions."
   },
   "R49": {
     "title": "The Unbearable Lightness of Being",
-    "author": "Milan Kundera"
+    "author": "Milan Kundera",
+    "review": "Chance, love and a life you can’t go back and try a second time."
   },
   "R50": {
     "title": "Immortality",
-    "author": "Milan Kundera"
+    "author": "Milan Kundera",
+    "review": "How much of our lives do we spend arranging to be remembered?"
   },
   "R51": {
     "title": "Ignorance",
-    "author": "Milan Kundera"
+    "author": "Milan Kundera",
+    "review": "When you’ve been away for years, is coming back the same as coming home?"
   },
   "R52": {
     "title": "Love in a Fallen City",
-    "author": "Eileen Chang"
+    "author": "Eileen Chang",
+    "review": "Marriage becomes a practical question when the world around you is coming apart."
   },
   "R53": {
     "title": "The Young Drummer",
-    "author": "Can Xue"
+    "author": "Can Xue",
+    "review": "A short story for readers willing to follow a strange logic wherever it leads."
   },
   "R54": {
     "title": "Schoolgirl",
-    "author": "Osamu Dazai"
+    "author": "Osamu Dazai",
+    "review": "A day in a girl’s life, told through the smallest shifts in her mood."
   },
   "R55": {
     "title": "Life and Death Are Wearing Me Out",
-    "author": "Mo Yan"
+    "author": "Mo Yan",
+    "review": "A succession of lives, some human and some not, tells the story of a changing countryside."
   },
   "R56": {
     "title": "Frog",
-    "author": "Mo Yan"
+    "author": "Mo Yan",
+    "review": "A story of childbirth, bodily autonomy and personal responsibility in rural China."
   },
   "R57": {
     "title": "One Hundred Years of Solitude",
-    "author": "Gabriel García Márquez"
+    "author": "Gabriel García Márquez",
+    "review": "Generations of one family inherit memories, a history and a familiar kind of solitude."
   },
   "R58": {
     "title": "The Vegetarian",
-    "author": "Han Kang"
+    "author": "Han Kang",
+    "review": "Who gets to say what happens to your body? Don’t look here for recipes."
   },
   "R59": {
     "title": "Convenience Store Woman",
-    "author": "Sayaka Murata"
+    "author": "Sayaka Murata",
+    "review": "How far is a convenience store from what everyone calls a normal life?"
   },
   "R60": {
     "title": "The Summer Book",
-    "author": "Tove Jansson"
+    "author": "Tove Jansson",
+    "review": "A grandmother and her granddaughter spend a summer noticing things on an island."
   },
   "R61": {
     "title": "Paprika: The Manga",
-    "author": "Yasutaka Tsutsui and Reiji Hagiwara"
+    "author": "Yasutaka Tsutsui and Reiji Hagiwara",
+    "review": "Dreams have a way of spilling over into waking life."
   },
   "R62": {
     "title": "Akira",
-    "author": "Katsuhiro Otomo"
+    "author": "Katsuhiro Otomo",
+    "review": "A city, a struggle for power and a future nobody can control."
   },
   "R63": {
     "title": "Nausicaä of the Valley of the Wind",
-    "author": "Hayao Miyazaki"
+    "author": "Hayao Miyazaki",
+    "review": "A manga about war and the tangled ties between living things."
   },
   "R64": {
     "title": "Phoenix",
-    "author": "Osamu Tezuka"
+    "author": "Osamu Tezuka",
+    "review": "Across the centuries, the same questions about life, death and rebirth keep returning."
   },
   "R65": {
     "title": "Monster",
     "author": "Naoki Urasawa",
-    "zh_title": "怪物"
+    "zh_title": "怪物",
+    "review": "Every step closer to solving the mystery brings another moral choice."
   },
   "R66": {
     "title": "Mushishi",
-    "author": "Yuki Urushibara"
+    "author": "Yuki Urushibara",
+    "review": "Strange creatures offer a way to look at how people live alongside nature."
   },
   "R67": {
     "title": "Our Little Sister",
-    "author": "Akimi Yoshida"
+    "author": "Akimi Yoshida",
+    "review": "Sisters make a life together in a seaside town."
   },
   "R68": {
     "title": "Maus",
     "author": "Art Spiegelman",
-    "zh_title": "鼠族"
+    "zh_title": "鼠族",
+    "review": "A graphic account of what one generation survives and the next inherits."
   },
   "R69": {
     "title": "Persepolis",
     "author": "Marjane Satrapi",
-    "zh_title": "我在伊朗长大"
+    "zh_title": "我在伊朗长大",
+    "review": "One girl grows up as her country changes around her."
   },
   "R70": {
     "title": "Fun Home",
     "author": "Alison Bechdel",
-    "zh_title": "欢乐之家"
+    "zh_title": "欢乐之家",
+    "review": "A graphic memoir of family secrets, queer identity and death."
   },
   "R71": {
     "title": "Father and Son",
-    "author": "E. O. Plauen"
+    "author": "E. O. Plauen",
+    "review": "A father and son get up to mischief in the course of an ordinary day."
   },
   "R72": {
     "title": "Zikai’s Cartoons",
-    "author": "Feng Zikai"
+    "author": "Feng Zikai",
+    "review": "Feng Zikai finds warmth and wit in the little things people do."
   },
   "S01": {
     "title": "How to Get Rich with No Pigs",
     "author": "Solmere Press",
     "zh_author": "小镇出版社",
-    "body": "Small Business in Solmere, Vol. 1. We have yet to raise the money for Vol. 2.\nStep one. Set a goal. Own a great many pigs.\nStep two. Work out the cost. We suggest skipping this step for now, in the interests of morale.\nStep three. Buy your first pig. If funds are low, draw up a business plan showing a hundred pigs. Hang it in the office so visitors can see the scale of your operation.\nStep four. Wait for the pigs to make you rich. Attend industry lunches. Refer to the number of pigs you own as your asset allocation.\nAt the time of going to press we still have no pigs. For advice on keeping them, try the actual pig farming handbook in this shop.",
-    "sha256": "e565c094d88ed50a5b4cea8c2948cb489f3c7256aa28eaee3a7415fb09e8d030"
+    "body": "Small Business in Solmere, Volume One. We’re still raising the money for Volume Two.\nStep one. Set yourself a goal. A great many pigs, say.\nStep two. Add up the costs. For the sake of morale, we recommend skipping step two.\nStep three. Buy your first pig. If funds are low, draw up a business plan showing a hundred pigs. Hang it in the office so visitors can see the scale of your operation.\nStep four. Wait for the pigs to make you rich. In the meantime, go to industry gatherings. If anyone asks how many pigs you have, talk about asset allocation.\nAt press time, we still don’t own a single pig. For advice on raising one, see the actual pig manual in this shop.",
+    "sha256": "60e4824e98a5bd53e28ffa3fd76594bfd48b45993bec7ee72f4d451edca8564a"
   },
   "S02": {
     "title": "Working with a Smug Raccoon",
     "author": "Solmere Press",
     "zh_author": "小镇出版社",
-    "body": "Sent in by a seabird who prefers to remain anonymous\nLet the raccoon speak first at meetings. At least you’ll know in advance how the time is going to be wasted.\nIf it says the plan is complete, ask whether work has begun. If it says everything is under control, put your valuables away.\nNever correct its arithmetic in public. Wait till it offers to split the bill.\nEvery so often you must admit it’s done a good job. Once will do. Any more and it’ll want the incident in its biography.\nThe raccoon was to have reviewed this book. After careful thought, the author decided against it.",
-    "sha256": "e48558ac44e79615f54a82a9239b07fb10d40e4382dd5ad38f4b59e0d52a72dd"
+    "body": "Sent in by a seabird who prefers to remain anonymous\nAt meetings, let the raccoon speak first. That way you’ll know exactly how the next hour will be wasted.\nIf it tells you the plan is finished, ask if work has started. If it tells you everything is under control, put your valuables away.\nNever correct its arithmetic in public. Wait till it offers to split the bill.\nNow and then, admit that the raccoon has done a good job. Once should do it. Any more and it’ll want a chapter in its biography.\nWe had arranged for the raccoon to review this manuscript. On reflection, we thought better of it.",
+    "sha256": "a2076e199f0ab0655324f64ddb42efe21da0f7af12d6cc6e33df3c07a839ab1d"
   },
   "S03": {
     "title": "A Field Study of Gulls and Chips",
     "author": "Solmere Press",
     "zh_author": "小镇出版社",
-    "body": "Subjects of this study: the gulls of Solmere and a portion of chips.\nIn our first trial we set the chips beside the food truck and prepared to time the approach of a gull. It took us a while to find our pen. By the time observations began, the subject was gone.\nIn the second trial we had the pen ready. The gull got the chips again.\nIn the third trial we brought no chips. A breakthrough at last. The gull failed to steal a single chip.\nWe have devised a wholly effective means of preventing theft. Its sole drawback is that we too have nothing to eat.",
-    "sha256": "aed1f8a1aae670f79987bf0a10da8168e4be56fff328cb0d30eda62d6e0c6168"
+    "body": "Subjects: the gulls of Solmere and one portion of chips.\nTrial one. We set the chips beside the food truck and prepared to time the gull’s approach. It took us a while to find our pen. By the time we were ready to begin, the subject had disappeared.\nTrial two. We had the pen ready. The gull got the chips anyway.\nTrial three. We brought no chips. A breakthrough at last. The gull failed to steal a single chip.\nConclusion: our method prevents theft in 100% of cases. The only drawback is that we don’t get any chips either.",
+    "sha256": "13d57cc1ab44a08eb1bb2ba74d2becbfbe4ab44bea55fed473153a6267e32a5b"
   },
   "S04": {
     "title": "101 Ways to Ruin a Sandwich",
     "author": "Solmere Press",
     "zh_author": "小镇出版社",
-    "body": "1. Put the bread in your mouth. Remember the filling.\n2. Assume that two slices of bread can hold anything between them. They can’t. We’ve tried soup.\n3. Add a little of every condiment to show how inventive you are.\n4. Explain to the woman who runs the food truck how she ought to make a sandwich.\n5. Give a failed sandwich an expensive French name.\nWe are withholding the other ninety-six methods until the cook lets us back into the kitchen to finish our research.",
-    "sha256": "957f68b0bf9006a8a85d35bee9cc28418d236246ee6489aaa02152a2c88e391b"
+    "body": "1. Start by complaining about the kitchen knives. “How come the ones from Germany are always better?”\n2. Tie a cat and a jam sandwich together.\n3. To show how inventive you are, call it experimental molecular gastronomy.\n4. If you meet a good chef, disagree. The more you object, the finer your palate will seem.\n5. Give the ruined sandwich a fancy French name.\nThe other 96 are a secret until Xianyu lets the author back into the kitchen to finish his research.",
+    "sha256": "283e49d1d5e4c75b2c4e4e22ad0cf3d7e80a2fb140b3191f5f777db58b9d33d5"
   },
   "S05": {
     "title": "How to Lose at Chess Gracefully",
     "author": "Solmere Press",
     "zh_author": "小镇出版社",
-    "body": "Look thoughtful before you move, even if all you’re trying to remember is how the knight goes.\nWhen things look bad, ask about the weather. If your opponent keeps playing, praise their powers of concentration. You may still be friends after the game.\nShake hands when you resign. Resist the urge to blame every mistake on the light, the height of the table or how you slept last night, unless you have a particularly good case.\nThe most graceful thing to do is ask for another game.\nThe least graceful is to go home and write a book about losing gracefully.",
-    "sha256": "dd9679ce414364c7dead1e0fe5672f0ed8cddb40b7d5a85f001d7f572729f20f"
+    "body": "Take a good long think before you move, even if you’re just trying to remember how the knight moves.\nIf you’re losing, ask about the weather. If your opponent keeps playing, compliment them on their concentration. You may still be friends after the game.\nShake hands when you resign. Resist the urge to blame every mistake on the light, the height of the table or how you slept last night, unless you have a particularly good case.\nThe most graceful thing you can do is ask for another game.\nThe least graceful is to go home and write a book about losing gracefully.",
+    "sha256": "a6f1cc6f05275d09a81521eb89f3a8996dd56a76b5e097ca44d2fc0277a148f4"
   },
   "S06": {
     "title": "How to Bluff a Classic",
     "author": "Someone Alive",
-    "body": "For those with no time to read and plenty of time to talk about reading\nThe author has read about a great many books.\n1. Choosing\nChoose a thick, difficult book that very few people have actually finished.\nCrime and Punishment will do. The Critique of Pure Reason is better. Get it wrong and your listeners are likely to doubt their own understanding first.\nAvoid any book that genuinely interests you. That would be reading, which falls outside the scope of this guide.\n2. Reading\nRead the front cover. Then read the back.\nIf time permits, read the author’s Wikipedia entry.\nKeep a little distance from the text. Read too much and you may form an opinion of your own. Famous people’s opinions are generally handier.\n3. Discussion\nWhen asked what you thought, have these six words at the ready.\nAbsurdity, alienation, discipline, deconstruction, subjectivity, existentialism.\nOffer no definitions.\nIf someone looks puzzled, give a little smile. It will occur to them that the trouble may be on their end.\nIf they happen to have read the book, explain that the two of you understand it on different levels.\n4. Buying\nPut books where guests are most likely to see them.\nArrange them in order of the authors’ fame. Your own reading habits needn’t come into it.\nKeep the spines intact. Signs of use may diminish a book’s value as an ornament.\n5. Thinking\nQuote Nietzsche on thinking for yourself.\nQuote Beauvoir on women’s freedom.\nQuote Arendt on independent judgement.\nThen, when called upon to think for yourself, respect someone else or take responsibility, say as little as possible.\nAfter all, ideas are for discussion. Life is another matter.\nAfterword\nIf one day you find that you really want to read a book, or even begin to doubt something you’ve always believed, stop using this guide at once.\nI’m afraid you may already be reading.\nThis will seriously impair your efficiency in discussing books.\nSolmere Press\nThe author insists on anonymity in case anyone asks what they thought of the book.\nCorrection\nThe first printing was mistakenly titled How to Finish a Classic. Our apologies to anyone who did.\nCertificate of Completion\nThis certifies that ______ is now qualified to discuss this book. Signed ______",
-    "sha256": "85c69ef6ec8906cacab8a1ed160c144704bd1bbe3d688dd514357aa0e7459f87"
+    "body": "For those with no time to read and plenty of time to talk about reading\nThe author has read a great many blurbs. Feel free to quote this book without reading it.\n1. Choosing\nChoose a book so thick and so obscure that hardly anyone has read it all the way through.\nCrime and Punishment will do. The Critique of Pure Reason is better. Get it wrong and your listeners are likely to doubt their own understanding first.\nAvoid any book that genuinely interests you. That would be reading, which falls outside the scope of this guide.\n2. Reading\nRead the front cover. Then read the back.\nIf time permits, look up the author on Wikipedia.\nKeep a little distance from the text. Read too much and you may form an opinion of your own. Famous people’s opinions are generally handier.\n3. Discussion\nWhen asked what you thought, have these six words at the ready.\nAbsurdity, alienation, discipline, deconstruction, subjectivity, existentialism.\nOffer no definitions.\nIf someone looks puzzled, smile. With any luck, they’ll assume they’ve missed something.\nIf they happen to have read the book, explain that the two of you understand it on different levels.\n4. Buying\nPut books where guests are most likely to see them.\nShelve them in order of the authors’ fame. What you actually read is your own affair.\nKeep the spines intact. Signs of use may diminish a book’s value as an ornament.\n5. Thinking\nQuote Nietzsche on thinking for yourself.\nQuote Beauvoir on women’s freedom.\nQuote Arendt on independent judgement.\nThen, when it’s your turn to think for yourself, respect someone else or take responsibility, try to keep quiet.\nAfter all, ideas are for discussion. Life is another matter.\nAfterword\nIf one day you find that you really want to read a book, or even begin to doubt something you’ve always believed, stop using this guide at once.\nI’m afraid you may already be reading.\nIt takes far longer to talk about a book once you’ve read it.\nSolmere Press\nThe author insists on anonymity in case anyone asks what they thought of the book.\nCorrection\nThe first printing was mistakenly titled How to Finish a Classic. Our apologies to anyone who did.\nCertificate of Completion\nThis certifies that ______ is now qualified to discuss this book. Signed ______",
+    "sha256": "7e6fa0b700a134fc545823af8afbb580d4cd1accc092ab46ea905276a691e525"
   },
   "S07": {
     "title": "How to Befriend a Lemon Tree",
     "author": "Solmere Press",
     "zh_author": "小镇出版社",
-    "body": "Go to the station. Pick a day when you have no train to catch.\nSay nothing on your first visit if you like. Stand out of the way for a while and look at the leaves. Have a look each time you pass. Some days there’ll be a new leaf. Some days nothing will have changed.\nDon’t break off a twig to show how close you’ve grown. And you needn’t go every day. The tree has a life of its own.\nOne morning when you’ve nothing else to do, bring your breakfast and sit awhile. Take your rubbish home.\nThere’s no test in this book for deciding whether you’ve made a friend. So far the tree has offered no opinion.",
-    "sha256": "e0b2d2a462b78b68514759004d11f12c6970bfeb613daf1973ad7849b85ee6ee"
+    "body": "Go to the station. Pick a day when you have no train to catch.\nYou needn’t say anything the first time. Find a spot out of the way and look at the leaves. Have another look each time you pass. Some days there’ll be a new leaf. Some days nothing will have changed.\nDon’t break off a twig to show how close you’ve grown. And you needn’t go every day. The tree has a life of its own.\nOne morning when you’ve nothing else to do, take your breakfast there and sit awhile. Remember to take your rubbish home.\nHow will you know if you’re friends? This book can’t tell you. So far, the tree hasn’t said.",
+    "sha256": "79f8c08db5a43082727c8bdf3e64e672fb733757330b08f291ed239a965310c2"
   },
   "S08": {
     "title": "How to Keep a Letter from Coming Back",
     "author": "Solmere Post",
     "zh_author": "小镇邮局",
-    "body": "Printed by Solmere Post\nWrite the name and address in the space provided. Take care not to put your own address there. If anything is missing, ask the recipient or check a reliable record.\nPut what you mean to send in the envelope, check the seal and use the correct postage. It’s surprisingly easy to leave a bookmark on the desk and post an empty envelope.\nFor a letter you never intend to send, you may disregard all of the above.\nSometimes a letter comes back because the person has moved, even when the address is right. Please leave other people’s letters sealed. Bring them back to the post office. We’ll work it out together.",
-    "sha256": "38ab1245a2fe538a408e87028a791df299c1ae64698d357d56e58a482e53a59e"
+    "body": "Printed by Solmere Post\nWrite the recipient’s name and address in the space provided. Check that you haven’t put your own address there by mistake. If you’re missing a detail, ask the recipient or look it up in a record you trust.\nPut everything you mean to send in the envelope. Check the seal and the postage. It’s surprisingly easy to leave a bookmark on the desk and post an empty envelope.\nFor a letter you never intend to send, you may disregard all of the above.\nA letter can come back even if the address is right. People move. If a letter isn’t yours, please leave it sealed and bring it back to the post office. We’ll work it out together.",
+    "sha256": "07a0335f654537096d0cf6bb261e115fa88872a636afce7eeacc42e96a5308a4"
   },
   "S10": {
     "title": "A Day Doing Nothing",
     "author": "Solmere Press",
     "zh_author": "小镇出版社",
-    "body": "I had no plans for today.\nGot up later than usual, had something to eat and went for a walk. Looked in on the lemon tree at the station. On the way back I read a few pages in the bookshop. I can’t remember what I read.\nLunch was late. In the afternoon I sorted the papers on the desk. Half of them, anyway. The other half weren’t in anybody’s way, so I left them.\nIn the evening I heard voices outside and opened the window for a while. There was a lovely breeze.\nNothing of any consequence happened today that I can put in this diary. I liked today very much all the same.",
-    "sha256": "256e8562e0554d30f6ab3492b968f9354ec824b48cbf1855bd49ee1762c115d7"
+    "body": "I had no plans for today.\nI got up late, ate something and went for a walk. Had a look at the lemon tree by the station. On the way home I read a few pages in the bookshop. Couldn’t tell you what I read.\nLunch was late. Spent the afternoon sorting the papers on my desk. Well, half of them. The other half weren’t in anybody’s way, so I left them.\nI heard people talking outside this evening and opened the window for a while. There was a lovely breeze.\nNothing happened today that seemed worth putting in a diary. I did like today, though.",
+    "sha256": "21755982f19c7503392b62555f002d5b6e1c01a6f9dbf8d2c295636e3ecbcc55"
   }
 }

@@ -445,6 +445,9 @@ func browse()->void:
 		var entry:=action("Entry"+id,"",Rect2(867,185+j*82,510,78),read_book.bind(id) if category=="loans" and can_read(id) else inspect.bind(id))
 		entry.accessibility_name=book.title
 		entry.tooltip_text=book.title
+		if not book.review.is_empty():
+			entry.tooltip_text+="\n"+book.review
+			entry.accessibility_description=book.review
 		var hover:=StyleBoxFlat.new()
 		hover.bg_color=Color("975b301a")
 		entry.add_theme_stylebox_override("hover",hover)
@@ -622,6 +625,7 @@ func volume(id:String)->Dictionary:
 	if en:
 		item.title=local.title
 		item.author=local.author
+		item.review=local.get("review","")
 		if id.begins_with("S"):
 			item.body=local.body
 			item.edition="en-1"
@@ -649,7 +653,7 @@ func language_line(id:String)->String:
 	if not en and Editions.translated(id):
 		var cn:=Editions.edition(id+"-zh")
 		return (cn.translator+"译 · " if cn.translator!="" else "")+cn.scope
-	if id=="008":return "传世四卷本"
+	if id=="008":return L("传世四卷本","Four-volume edition")
 	if id in ["074","077","083"]:return L("文字本","Text edition")
 	return L("全文","Full text")
 
@@ -834,7 +838,7 @@ func paginate_book(id:String,pt:int,spacing:int)->Array:
 		var h:=ceili(font.get_multiline_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,414,pt,-1,TextServer.BREAK_MANDATORY|TextServer.BREAK_WORD_BOUND|TextServer.BREAK_ADAPTIVE).y)
 		h+=ceili(h/font.get_height(pt))*(spacing+2)+15
 		var new_chapter:=id=="S06" and (chapter_heading(text) or text in ["Correction","Certificate of Completion"] or text.begins_with("勘误") or text.begins_with("阅读完成证明"))
-		if used[side]+h>442 or (n>=ceili(lines.size()/2.0) and side==0 and spreads.is_empty() and id!="S06"):
+		if used[side]+h>442 or (n>=ceili(lines.size()/2.0) and side==0 and spreads.size()==1 and id!="S06"):
 			side+=1
 		if id=="S06" and new_chapter and side==0 and n!=0 and n!=2:
 			new_chapter=false
@@ -1061,7 +1065,7 @@ func reader()->void:
 	if id=="S06" and pages[p].parts.any(func(part):return part.text.begins_with(L("第三章","3. Discussion"))):
 		row("OldNotes",L("页边的两行字","Two notes in the margin"),682,func():notice(L("旧读者    什么是异化？     /     你还没到那个层次。","Previous readers    What is alienation?    /    You’re not at that level yet.")),true)
 	if id=="S04" and p==0:
-		row("ChefNote",L("咸鱼留了一张纸条","A note from the cook"),682,func():notice(L("咸鱼    请不要让作者进入我的厨房。","The cook    Please keep the author out of my kitchen.")),true)
+		row("ChefNote",L("咸鱼留了一张纸条","A note from Xianyu"),682,func():notice(L("咸鱼    请不要让作者进入我的厨房。","Xianyu    Please keep the author out of my kitchen.")),true)
 	if p>0:turn_target("Prev", -1)
 	if p+1<pages.size():turn_target("Next",1)
 	var progress:=Rect2(324,742,298,42)
