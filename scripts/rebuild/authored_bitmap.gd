@@ -16,7 +16,7 @@ class PreparedImage:
 	var detail: Image
 	var task: int
 	func decode(path: String, prepare: Callable, region: Rect2i, transform: Callable) -> void:
-		pixels = preload("res://scripts/rebuild/raw_art.gd").read(path)
+		if pixels == null: pixels = preload("res://scripts/rebuild/raw_art.gd").read(path)
 		if pixels != null and region.has_area():
 			pixels = pixels.get_region(region)
 		# Finish any local retouching before building the mip chain. All
@@ -26,10 +26,13 @@ class PreparedImage:
 
 static var _pending: Dictionary = {}
 
-static func prepare_image(path: String, mipmaps := true, region := Rect2i(), transform := Callable()) -> void:
+# A caller with an imported texture may pass a private CPU copy. Ownership
+# transfers to the worker, which only ever touches the Image.
+static func prepare_image(path: String, mipmaps := true, region := Rect2i(), transform := Callable(), source: Image = null) -> void:
 	var key := "%s|%s" % [path,region] if region.has_area() else path
 	if _pending.has(key): return
 	var job := PreparedImage.new()
+	job.pixels = source
 	_pending[key] = job
 	job.task = WorkerThreadPool.add_task(job.decode.bind(path, prepare_mipmaps if mipmaps else Callable(), region, transform))
 

@@ -19,6 +19,17 @@ static var _cache: Dictionary = {}
 static var _slice_pixels: Dictionary = {}
 const PANTRY_ROWS := {"cheese":[0,0],"blue_cheese":[0,0],"bread":[1,0],"tofu":[2,0],"stinky_tofu":[2,0],"sausage":[0,1],"cabbage":[1,1],"corn":[2,1]}
 
+# Extract cells from one CPU sheet. Reopening the board for another root
+# vegetable must not read the full atlas back from the GPU each time.
+static func interior_sheet() -> Image:
+	const source := "res://modules/restaurant/assets/cut_states/flat_interiors.png"
+	if not _slice_pixels.has(source):
+		var sheet: Texture2D = load(source)
+		var pixels := sheet.get_image()
+		if pixels.is_compressed(): pixels.decompress()
+		_slice_pixels[source] = pixels
+	return _slice_pixels[source]
+
 static func interior_texture(id: String) -> Texture2D:
 	if PANTRY_ROWS.has(id):
 		var key := "pantry:" + id
@@ -34,9 +45,7 @@ static func interior_texture(id: String) -> Texture2D:
 	if not ROWS.has(id): return null
 	var key := "interior:" + id
 	if _cache.has(key): return _cache[key]
-	var sheet: Texture2D = load("res://modules/restaurant/assets/cut_states/flat_interiors.png")
-	var pixels := sheet.get_image()
-	if pixels.is_compressed(): pixels.decompress()
+	var pixels := interior_sheet()
 	var column: int = ROWS[id][1]
 	var row: int = ROWS[id][0]
 	var x := roundi(column * pixels.get_width() / 4.0)

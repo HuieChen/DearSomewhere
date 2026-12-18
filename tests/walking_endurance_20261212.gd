@@ -88,7 +88,11 @@ func screenshot(label:String)->void:
     var previous:=phase;phase="evidence-capture"
     await RenderingServer.frame_post_draw
     root.get_texture().get_image().save_png(output+"/"+label+".png")
-    await process_frame;phase=previous
+    # Monitor._process follows process_frame. Keep the screenshot sample
+    # labelled until it has been measured, before starting another action.
+    await process_frame
+    await RenderingServer.frame_post_draw
+    phase=previous
 func seed_day(day:int)->void:
     phase="chapter-setup"
     var locale:="zh" if day%2 else "en"
@@ -225,6 +229,20 @@ func exercise_kitchen()->void:
     var before_front:Dictionary=host._shop_fronts.get("food_truck",{})
     var before_sign:Label=before_front.get("door").get_node_or_null("TruckDoorSign") if is_instance_valid(before_front.get("door")) else null
     var previous_sign_text:String=before_sign.text if is_instance_valid(before_sign) else ""
+    if "--qa-truck-cancel" in OS.get_cmdline_user_args() and kitchen_visits==0:
+        var route:String=host.campaign.journey.token()
+        var street=host._street_road
+        phase="kitchen-cancel"
+        host._open_food_truck_kitchen(true)
+        await process_frame
+        check(host._truck_opening and host.busy,"first door starts loading")
+        await key(KEY_ESCAPE,true)
+        await key(KEY_ESCAPE,false)
+        check(not host._truck_opening and not host.busy and not is_instance_valid(host.modal),"cancel during load releases the street")
+        check(host._street_road==street and route==host.campaign.journey.token(),"cancellation preserves the same street and delivery")
+        if is_instance_valid(before_sign):check(before_sign.text==previous_sign_text,"original door restored before retry")
+        if not failures.is_empty():return
+        phase="kitchen-entry-staged-invitation"
     var entry_at:=Time.get_ticks_usec()
     host._open_food_truck_kitchen(true)
     var returned_ms:float=(Time.get_ticks_usec()-entry_at)/1000.0
@@ -236,7 +254,7 @@ func exercise_kitchen()->void:
         await RenderingServer.frame_post_draw
         var front:Dictionary=host._shop_fronts.get("food_truck",{})
         var sign:CanvasItem=front.get("door").get_node_or_null("TruckDoorSign") if is_instance_valid(front.get("door")) else null
-        var kitchen_ready:bool=not host.busy and is_instance_valid(host.modal) and host.modal.name=="FoodTruckKitchen" and is_instance_valid(host.modal.kitchen.truck_room) and host.modal.kitchen.truck_room.fridge_entry.is_visible_in_tree() and not host.modal.kitchen.truck_room.fridge_entry.disabled
+        var kitchen_ready:bool=not host.busy and is_instance_valid(host.modal) and host.modal.name=="FoodTruckKitchen" and is_instance_valid(host.modal.kitchen.service) and host.modal.kitchen.service.phase=="order" and host.modal.kitchen.modal.has_node("GuestConversation")
         if feedback_at==0 and (kitchen_ready or (host.get("_truck_opening")==true and sign is Label and sign.is_visible_in_tree() and sign.text!=previous_sign_text)):
             feedback_at=Time.get_ticks_usec()
             feedback_text=sign.text if sign is Label else "kitchen-ready"
@@ -249,32 +267,60 @@ func exercise_kitchen()->void:
     var view:Control=host.modal
     check(is_instance_valid(view) and view.name=="FoodTruckKitchen","kitchen mounts")
     if not is_instance_valid(view):return
+    # The serving hatch now opens on a customer's order. The old room's
+    # fridge is intentionally disabled during service.
+    phase="kitchen-order"
+    var game=view.kitchen
+    var flow=game.service
+    check(host.find_children("FoodTruckKitchen","",true,false).size()==1,"a single kitchen owns input after entry")
+    if is_instance_valid(flow.basket):
+        check(not flow.basket.visible and flow.basket.selected.is_empty(),"preparation never obstructs the order or picks food")
+    for i in 6:
+        if flow.phase!="order":break
+        var talk=game.modal.get_node_or_null("GuestConversation")
+        if not is_instance_valid(talk):break
+        await kitchen_click(view,talk.get_node(talk.advance_name))
+    await settle(.35)
+    check(flow.phase=="ready" and flow.start.is_visible_in_tree(),"the guest leaves a playable order")
+    if not failures.is_empty():return
+    await kitchen_click(view,flow.start)
+    await settle(.35)
+    var basket=flow.basket
+    check(flow.phase=="basket" and is_instance_valid(basket) and basket.visible and basket.next.disabled,"empty basket waits for food")
+    if not failures.is_empty():return
     phase="kitchen-fridge"
-    await kitchen_click(view,view.kitchen.truck_room.fridge_entry)
-    check(view.kitchen.truck_room.station=="fridge","painted fridge opens")
     if kitchen_visits<5:await screenshot("kitchen-fridge-"+str(kitchen_visits+1))
-    await settle(1)
+    var item:String=["carrot","tomato","potato","onion","mushroom"][int(host.campaign.journey.state.day)-1]
+    check(basket.slots.has_node(item),"today's ingredient is available "+item)
+    if not failures.is_empty():return
+    if "--qa-truck-cancel" in OS.get_cmdline_user_args():
+        var initial:Array=basket.slots.get_children().map(func(button):return button.name)
+        await kitchen_click(view,basket.get_node("Cupboard"))
+        check(basket.tab==1 and basket.selected.is_empty() and basket.next.disabled,"opening the cupboard leaves the basket untouched")
+        await kitchen_click(view,basket.get_node("Fridge"))
+        check(basket.tab==0 and initial==basket.slots.get_children().map(func(button):return button.name),"all shelf items return in the original order")
     phase="kitchen-ingredient"
-    await kitchen_click(view,view.kitchen.truck_room.buttons["carrot"],Vector2(.62,.60))
-    var world=view.kitchen.world
-    check(is_instance_valid(world._held) and world._held.get_meta("id","")=="carrot","take the painted carrot")
-    var target:Vector2=world.cutting_board.rect().get_center()
-    await kitchen_pointer(view,target-Vector2(0,55),"move");await settle(.25)
-    await kitchen_pointer(view,target,"move");await settle(.30)
-    await kitchen_pointer(view,target,"down");await kitchen_pointer(view,target,"up");await settle(.9)
-    check(not is_instance_valid(world._held) and world._foods.get_children().any(func(food:Node):return food.get_meta("id","")=="carrot"),"physical carrot rests on the worktop")
-    check(view.kitchen.truck_room.station=="room","pickup returns to the worktop")
+    await kitchen_click(view,basket.slots.get_node(item))
+    check(item in basket.selected and not basket.next.disabled,"basket receives "+item)
+    if not failures.is_empty():return
+    await kitchen_click(view,basket.next)
+    await settle(.55)
+    check(flow.phase=="board" and game.board_closeup.is_visible_in_tree() and not game.world._held,"unpack at the board")
+    check(game.board_closeup.faces.values().any(func(face):return face.body.get_meta("id","")==item),"board shows the selected ingredient")
+    if not failures.is_empty():return
+    if kitchen_visits<5:await screenshot("kitchen-board-"+str(kitchen_visits+1))
     phase="kitchen-pause-exit"
     await click(view.get_node("CloseCooking").get_global_rect().get_center())
     await settle(.4)
     check(is_instance_valid(view) and view.kitchen._modal_kind=="pause","corner close opens safe pause")
     if not is_instance_valid(view):return
-    var leave:Button
-    for button:Button in view.kitchen.modal_body.find_children("*","Button",true,false):
-        if button.text in ["收起围裙","Return to the truck"]:leave=button
-    check(is_instance_valid(leave),"visible kitchen exit")
+    var leave:=game.modal_body.get_node_or_null("EndShift") as Button
+    check(is_instance_valid(leave) and leave.is_visible_in_tree(),"visible end shift action")
     if not is_instance_valid(leave):return
-    await kitchen_click(view,leave);await settle(.8)
+    await kitchen_click(view,leave)
+    if is_instance_valid(view) and game._modal_kind=="result":
+        await click(view.get_node("CloseCooking").get_global_rect().get_center())
+    await settle(1.0)
     check(not is_instance_valid(host.modal) and Engine.physics_ticks_per_second==60,"exit restores street and physics")
     kitchen_visits+=1
 func run()->void:
@@ -303,6 +349,8 @@ func run()->void:
     started=Time.get_ticks_usec()
     var day:=0
     var destinations:=["post_office","market","record_store","lookout","food_truck","bookstore","residential","community_center"]
+    if "--qa-truck-first" in OS.get_cmdline_user_args():
+        destinations = destinations.slice(4) + destinations.slice(0,4)
     while (Time.get_ticks_usec()-started)/1000000.0<seconds and failures.is_empty():
         var desired_day:=mini(5,1+int((Time.get_ticks_usec()-started)/1000000.0/maxf(seconds/5.0,1.0)))
         if day!=desired_day:day=desired_day;await seed_day(day)

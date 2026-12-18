@@ -51,7 +51,7 @@ var _tint := Color.WHITE
 var _powder := false
 var _thick := false
 var _last_spice := ""
-const KETTLE_PATH := "res://modules/restaurant/assets/enamel_kettle.png"
+const KETTLE_PATH := TruckArt.KETTLE
 const KETTLE_CENTRE := Vector2(581,515)
 const SPOUT := Vector2(1442,458)
 var _kettle:Texture2D

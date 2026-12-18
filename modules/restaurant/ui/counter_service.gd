@@ -239,7 +239,7 @@ func _install_tools() -> void:
 	rack.item_rect_changed.connect(_seat_rack_tab)
 	rack.visibility_changed.connect(_set_season_tab)
 	_set_season_tab()
-	for id:String in ["oil","soy_sauce","sesame_oil","vinegar","honey","salt","pepper","sugar","cumin","curry","ketchup","mayonnaise","mustard","chili_sauce"]:
+	for id:String in Sprites.RACK:
 		_spice_button(game._definition(id))
 
 func _seat_rack_tab() -> void:
@@ -286,6 +286,13 @@ func _arrive() -> void:
 	var tween := create_tween()
 	tween.tween_property(guest,"modulate:a",1.0,.22)
 	_arrival = .40
+	# The window guest is known now. Start the matching full-size portrait
+	# during the existing entrance, without delaying the order or input.
+	var portrait := preload("res://modules/restaurant/domain/truck_guests.gd").portrait(game.last_customer)
+	if portrait.begins_with("supplied/"):
+		preload("res://scripts/rebuild/supplied_character_art.gd").prepare_portrait(portrait.trim_prefix("supplied/"))
+	elif not portrait.is_empty():
+		preload("res://scripts/rebuild/authored_dialogue_art.gd").prepare_cast(portrait)
 
 func _order() -> void:
 	if game.modal.visible or phase not in ["arrival","ready"]: return
@@ -354,6 +361,17 @@ func resume() -> void:
 		return
 	w.set_controls_enabled(false)
 
+# Assemble the empty basket behind the guest, without choosing any food
+# or taking focus. The stock and order are read afresh on every open.
+func _prepare_basket() -> void:
+	if is_instance_valid(basket): return
+	basket = Basket.new()
+	basket.game = game
+	basket.hide()
+	game.layer.add_child(basket)
+	game.layer.move_child(basket,game.modal.get_index())
+	basket.stocked.connect(_unpack)
+
 func shop() -> void:
 	if game.modal.visible or phase not in ["board","ready"]: return
 	if not game.prep.pending.is_empty() or game.prep._settling>0: return
@@ -362,12 +380,7 @@ func shop() -> void:
 	game.board_closeup.leave()
 	game.world.set_controls_enabled(false)
 	front.hide()
-	if not is_instance_valid(basket):
-		basket = Basket.new()
-		basket.game = game
-		game.layer.add_child(basket)
-		game.layer.move_child(basket,game.modal.get_index())
-		basket.stocked.connect(_unpack)
+	_prepare_basket()
 	basket.open()
 	game.world.audio.play_effect("paper",.42)
 
@@ -760,6 +773,11 @@ func _input(event:InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 
 func _process(delta:float) -> void:
+	if phase == "order" and game.modal.visible:
+		if not is_instance_valid(basket):
+			_prepare_basket()
+		else:
+			basket.prepare_next_item()
 	if game.modal.visible:
 		pours.cancel()
 		return

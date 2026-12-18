@@ -629,15 +629,27 @@ static func truck_mask(art: Texture2D) -> BitMap:
 		_truck_masks[art] = mask
 	return _truck_masks[art]
 
+# Use the actual shelf and spice order at the counter. Warm the same
+# Texture2Ds the player picks up rather than a separate preview atlas.
+const FIRST_SHELF := ["carrot","mushroom","tomato","egg","potato","cucumber","zucchini","onion","eggplant","tofu","cheese","shrimp"]
+const RACK := ["oil","soy_sauce","sesame_oil","vinegar","honey","salt","pepper","sugar","cumin","curry","ketchup","mayonnaise","mustard","chili_sauce"]
+
 static func prepare_truck_stock(tree: SceneTree) -> void:
 	var started := Time.get_ticks_usec()
 	# Decode the supplied sheets while the cupboards are opening. A worker
 	# only handles private CPU images. Never read back a texture on a worker.
 	var pending: Array[String] = []
+	var imported: Array[String] = []
 	for id: String in PAINT_WINDOWS:
 		if not prepared_enabled or _cache.has("paint:" + id): continue
 		var path: String = team_jpeg_manifest()[id].path
-		if not FileAccess.file_exists(path): continue
+		# A stock export can have only imported textures. Start those loads
+		# on the resource queue. No texture readback inside our image jobs.
+		if not FileAccess.file_exists(path):
+			if id in FIRST_SHELF and ResourceLoader.exists(path,"Texture2D"):
+				if ResourceLoader.load_threaded_request(path,"Texture2D")==OK:
+					imported.append(id)
+			continue
 		var mask := food(id)
 		if mask == null: continue
 		Bitmap.prepare_image(path,true,PAINT_WINDOWS[id],_recover_coverage.bind(mask.get_image(),id))
@@ -652,6 +664,27 @@ static func prepare_truck_stock(tree: SceneTree) -> void:
 		if Time.get_ticks_usec() - started >= 4000:
 			await tree.process_frame
 			started = Time.get_ticks_usec()
+	for id: String in RACK + FIRST_SHELF:
+		food(id)
+		if Time.get_ticks_usec() - started >= 4000:
+			await tree.process_frame
+			started = Time.get_ticks_usec()
+	for id in imported:
+		var path: String = team_jpeg_manifest()[id].path
+		while ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			await tree.process_frame
+		var texture := ResourceLoader.load_threaded_get(path) as Texture2D
+		if texture == null or _cache.has("paint:" + id): continue
+		var source := texture.get_image()
+		if source == null or source.is_empty(): continue
+		if source.is_compressed() and source.decompress() != OK: continue
+		var mask := food(id)
+		if not mask: continue
+		Bitmap.prepare_image(path,true,PAINT_WINDOWS[id],_recover_coverage.bind(mask.get_image(),id),source)
+		pending.append(id)
+		if Time.get_ticks_usec() - started >= 4000:
+			await tree.process_frame
+			started = Time.get_ticks_usec()
 	for id in pending:
 		var path: String = team_jpeg_manifest()[id].path
 		while Bitmap.preparing(path, PAINT_WINDOWS[id]): await tree.process_frame
@@ -659,6 +692,8 @@ static func prepare_truck_stock(tree: SceneTree) -> void:
 		if Time.get_ticks_usec() - started >= 4000:
 			await tree.process_frame
 			started = Time.get_ticks_usec()
+	await tree.process_frame
+	preload("res://modules/restaurant/assets/cut_state_library.gd").interior_sheet()
 	# Warm the three shared serving textures before they are picked up.
 	for index in [1, 4, 5]:
 		gear(index)

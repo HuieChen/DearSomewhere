@@ -4,7 +4,6 @@ extends Control
 const Art = preload("res://modules/restaurant/assets/truck_art.gd")
 const Plate = preload("res://modules/restaurant/ui/plating_canvas.gd")
 const Cutting = preload("res://modules/restaurant/domain/cutting_material.gd")
-const Board = "res://modules/restaurant/assets/board_above.png"
 const CENTER := Vector2(793,445)
 # Scale from the grip so the original pickup point stays under the hand.
 const REST := Vector2(1448.46,597)
@@ -122,12 +121,7 @@ func _stock() -> void:
 func enter() -> void:
 	if visible or game.modal.visible: return
 	if not backdrop:
-		if FileAccess.file_exists(Board):
-			var pixels := Image.new()
-			if pixels.load_png_from_buffer(FileAccess.get_file_as_bytes(Board)) == OK:
-				backdrop = ImageTexture.create_from_image(pixels)
-		else:
-			backdrop = load(Board)
+		backdrop = Art.counter_texture(Art.BOARD)
 	if not backdrop: return
 	game.world.set_controls_enabled(false,true)
 	game.world.set_meta("closeup_live",true)

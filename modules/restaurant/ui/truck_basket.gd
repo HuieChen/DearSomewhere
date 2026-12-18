@@ -5,12 +5,11 @@ const Art = preload("res://modules/restaurant/assets/truck_art.gd")
 const Sprites = preload("res://modules/restaurant/assets/sprite_library.gd")
 const PaperAction = preload("res://modules/restaurant/ui/paper_action.gd")
 const UI = preload("res://scripts/ui/paper_ui.gd")
-const BASKET := "res://modules/restaurant/assets/market_basket.png"
 const DROP := Rect2(28,300,542,338)
 const SHELF := ["sock","tennis_ball","eraser","toilet_paper","soap_smooth","confetti","toothpaste","paper",
 	"soap","button","spring","toy_brick","candle","baseball_bat","computer_mouse","slipper","perfume",
 	"doll","lipstick","rubber_duck","rock","resignation_letter","alarm_clock","yarn_ball","dentures","sponge"]
-const FIRST := ["carrot","mushroom","tomato","egg","potato","cucumber","zucchini","onion","eggplant","tofu","cheese","shrimp"]
+const FIRST := Sprites.FIRST_SHELF
 var game:Node
 var english:bool
 var slots := Control.new()
@@ -45,12 +44,7 @@ func _ready() -> void:
 	size = Vector2(1600,900)
 	mouse_filter = MOUSE_FILTER_STOP
 	english = game.context.get("locale","zh")=="en"
-	var pixels := Image.new()
-	if FileAccess.file_exists(BASKET) and pixels.load_png_from_buffer(FileAccess.get_file_as_bytes(BASKET))==OK:
-		pixels.generate_mipmaps()
-		basket_tex = ImageTexture.create_from_image(pixels)
-	else:
-		basket_tex = load(BASKET)
+	basket_tex = Art.counter_texture(Art.BASKET)
 	# The front lip sits below the cloth. Keep the lining under the selected food.
 	basket_frame = Sprites.fit(basket_tex,DROP.get_center()-Vector2(0,12),DROP.size)
 	slots.size = size
@@ -215,6 +209,20 @@ func _default_label() -> void:
 
 # Measure the painting once per item. Transparent padding differs even between
 # neighbours on the same shelf. Keep the minimum pointer target for thin food.
+# Determine one painted edge per frame while the customer talks.
+# Opening early always uses the same synchronous path for unfinished items.
+var _next_item := 0
+func prepare_next_item() -> void:
+	if _next_item >= FIRST.size(): return
+	var key: String = FIRST[_next_item]
+	_next_item += 1
+	if not game._stock.get(key,true): return
+	var texture := _shelf_texture(key)
+	if texture: _paint_bottom(key,texture)
+
+func _shelf_texture(key:String) -> Texture2D:
+	return Art.texture(key) if Art.parts().has(key) else Sprites.food(key)
+
 func _paint_bottom(key:String,texture:Texture2D) -> float:
 	if _stock_bottom.has(key): return _stock_bottom[key]
 	var pixels := texture.get_image()
@@ -243,7 +251,7 @@ func _item(key:String,area:Rect2,inside:bool) -> void:
 	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	button.accessibility_name = game.ingredient_label(key)
 	for state in ["normal","pressed","hover"]: button.add_theme_stylebox_override(state,StyleBoxEmpty.new())
-	var texture:Texture2D = Art.texture(key) if Art.parts().has(key) else Sprites.food(key)
+	var texture := _shelf_texture(key)
 	if not texture: return
 	var ratios := area.size/texture.get_size()
 	var bounds := texture.get_size()*minf(ratios.x,ratios.y)
