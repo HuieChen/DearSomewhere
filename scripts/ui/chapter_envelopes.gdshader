@@ -8,14 +8,9 @@ uniform bool localize_ink = false;
 uniform vec3 ink_poses[5];
 uniform sampler2D paper_source : filter_linear;
 const vec2 sheet_size = vec2(1920.0, 1080.0);
-const vec2 seals[5] = {vec2(316.,448.),vec2(600.,760.),vec2(977.,422.),vec2(1386.,749.),vec2(1585.,432.)};
 const vec3 luminance = vec3(.299, .587, .114);
 const vec3 paper_shadow = vec3(239., 224., 175.) / 255.0;
 const vec3 paper_light = vec3(247., 239., 211.) / 255.0;
-const vec2 tap_directions[8] = {
-	vec2(1., 0.), vec2(-1., 0.), vec2(0., 1.), vec2(0., -1.),
-	vec2(.707, .707), vec2(.707, -.707), vec2(-.707, .707), vec2(-.707, -.707)
-};
 varying vec4 tint;
 
 void vertex() {
@@ -29,6 +24,10 @@ bool is_paper(vec3 color) {
 }
 
 vec3 paper_under_ink(vec2 uv, vec3 painted) {
+	const vec2 tap_directions[8] = {
+		vec2(1., 0.), vec2(-1., 0.), vec2(0., 1.), vec2(0., -1.),
+		vec2(.707, .707), vec2(.707, -.707), vec2(-.707, .707), vec2(-.707, -.707)
+	};
 	for (int i = 0; i < 5; i++) {
 		vec3 pose = ink_poses[i];
 		vec2 shift = uv * sheet_size - pose.xy;
@@ -62,6 +61,7 @@ vec3 paper_under_ink(vec2 uv, vec3 painted) {
 }
 
 void fragment() {
+	const vec2 seals[5] = {vec2(316.,448.),vec2(600.,760.),vec2(977.,422.),vec2(1386.,749.),vec2(1585.,432.)};
 	vec2 point = UV * sheet_size;
 	vec2 delta = point - wax_center;
 	float influence = 1.0 - smoothstep(37.0, 68.0, length(delta));
