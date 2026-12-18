@@ -710,7 +710,15 @@ func _art_hit(record:Dictionary,p:Vector2) -> bool:
 
 func _pick_knife(p:Vector2) -> void:
 	_pickup_at = p
-	var grip := handle_point()
+	# A second press on the wood is a re-grip, even partway through
+	# the handoff. Change the pivot without moving the painted knife.
+	# Sink and feed are already applied in _knife_pose, exactly once.
+	var pose := _knife_pose()
+	var grip := _blade+pose.basis_xform(GRIP-_anchor) if _armed else pose*GRIP
+	if not _armed:
+		_turn_remaining = 0.0
+		_travel_angle = cut_angle(Vector2.LEFT)
+		game.world.audio.play_effect("knife_lift",.55)
 	_armed = true
 	_hovered = false
 	_hover_height = 0.0
@@ -722,11 +730,8 @@ func _pick_knife(p:Vector2) -> void:
 	_grip_offset = grip-p
 	_carry_from = p
 	_carry_progress = 0.0
-	_turn_remaining = 0.0
-	_travel_angle = cut_angle(Vector2.LEFT)
 	_origin = Vector2.INF
 	_stroke = false
-	game.world.audio.play_effect("knife_lift",.55)
 	_hand.queue_redraw()
 
 func _end_stroke() -> void:
@@ -773,6 +778,10 @@ func _gui_input(event: InputEvent) -> void:
 		elif event.pressed:
 			if game.prep.cancel(): accept_event(); return
 			var p:Vector2 = event.position
+			if _armed and _carry_from.is_finite() and _handle_hit(p):
+				_pick_knife(p)
+				accept_event()
+				return
 			if is_instance_valid(game.service):
 				for record in faces.values():
 					if not game.prep.available(record.body) or not game.world._is_whole_egg(record.body) or not _art_hit(record,p): continue

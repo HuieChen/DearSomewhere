@@ -321,6 +321,22 @@ func visit(day:int,place:String,minute:int)->void:
 	verify(absf(weight-mass)<.00001,"mass conserved after grip release")
 	check_board_scale(board)
 	await snap("drop")
+	# Clicking on the held wood is not a request to move the edge to the
+	# mouse. Exercise both stationary and short corrections after a drop.
+	for correction:Vector2 in [Vector2.ZERO,Vector2(4,-1),Vector2(-19,4)]:
+		var grab:Vector2=board.handle_point()+correction
+		turner_pointer(view,grab,"hover")
+		await process_frame
+		var pose_before:Transform2D=board._knife_pose()
+		turner_pointer(view,grab,"down")
+		var pose_after:Transform2D=board._knife_pose()
+		var jump:float=(pose_after*board.EDGE_TIP).distance_to(pose_before*board.EDGE_TIP)
+		print("REGRIP offset=",correction," tip_delta=",jump)
+		verify(board._grip_mode and jump<.1,"retake the grip without moving the tip")
+		verify((pose_after*board.GRIP).distance_to(pose_before*board.GRIP)<.1,"retake keeps the grip still")
+		turner_pointer(view,grab,"up")
+		await process_frame
+		verify(board._armed and board.faces.size()==4 and board._bounce<=0.0,"a second grip cannot cut or park the knife")
 	key(KEY_SPACE)
 	await settle()
 	key(KEY_ESCAPE)
