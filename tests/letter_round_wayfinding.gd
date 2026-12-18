@@ -381,6 +381,7 @@ func run()->void:
     verify(not ("Saturday" in flyer_note.text or "Xiaoliu" in flyer_note.text or "晓六" in flyer_note.text),"the witness describes the sketch without naming the recipient")
     verify(("sketches" if english else "画我的餐车") in flyer_note.text,"the testimony connects the neighbourhood to a habit")
     var lead_box:Rect2=flyer_note.get_global_rect()
+    print("NOTE_BOUNDS ",lead_box," on ",node("MapSourcePaper").get_global_rect()," tab ",pager.get_global_rect())
     verify(node("MapSourcePaper").get_global_rect().encloses(lead_box) and not lead_box.intersects(pager.get_global_rect()),"the two-line note stays separate from the tab")
     if english:verify(flyer_note.size.x<1130 and flyer_note.get_line_count()==2,"the English sandwich is not stranded on the last line")
     await shot("flyer-two-sources")

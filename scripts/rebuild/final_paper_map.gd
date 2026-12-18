@@ -113,7 +113,11 @@ static func layout_source(label:Label,words:String,paged:bool)->void:
 			label.size.x=test
 			if label.get_line_count()>2:left=test
 			else:right=test
-	label.size=Vector2(right,98)
+	# A narrow trial can briefly require three lines. Resolve wrapping
+	# at the chosen width before resetting the height of the actual leaf.
+	label.size.x=right
+	label.get_line_count()
+	label.size.y=98
 	label.position.x=24+floorf((width-right)*.5)
 
 func bind_sources(sources:Array[String],caption:Label,button:Button,title:String)->void:

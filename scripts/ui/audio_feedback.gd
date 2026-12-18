@@ -540,7 +540,7 @@ func _spawn(kind: String, file: String, gain: float, bus: String, pitch: float =
 
 func _voice_priority(kind: String, bus: String) -> int:
 	if bus==AMBIENT_BUS or kind in ["step","title_hover"]:return 0
-	if kind.begins_with("letter_") or kind in ["stamp","deliver","camera","recorder_start","recorder_stop","cord_release"]:return 2
+	if kind.begins_with("letter_") or kind in ["sheet_turn","stamp","deliver","camera","recorder_start","recorder_stop","cord_release"]:return 2
 	return 1
 
 func _make_voice_room(incoming: int) -> bool:
