@@ -2733,6 +2733,11 @@ func _show_plating(review_before_serving := false) -> void :
 		sauce_action.disabled = false
 		_plating_canvas.mode = "sauce"
 	)
+	if is_instance_valid(service) and sauces.item_count > 0:
+		var plate_rack := preload("res://modules/restaurant/ui/plate_seasoning_rack.gd").new()
+		tools.add_child(plate_rack)
+		plate_rack.setup(_plating_canvas,sauces)
+		_plating_canvas.jar_cancelled.connect(func(): sauce_action.disabled = sauces.selected < 0)
 	tools.add_child(sauces)
 	# A bottle on the counter enables the sauce station. Leave rotation
 	# available for dry dishes, and preserve wiping after the last drop.
@@ -2741,8 +2746,23 @@ func _show_plating(review_before_serving := false) -> void :
 	var rotation_row: = _row(tools)
 	_tool_button(rotation_row, "逆时针", func(): _plating_canvas.rotate_selected( - PI / 12), 160)
 	_tool_button(rotation_row, "顺时针", func(): _plating_canvas.rotate_selected(PI / 12), 160)
-	var wipe := _tool_button(tools, "擦掉调味", _plating_canvas.clear_sauce, 200)
-	wipe.visible = sauce_action.visible or not session.presentation.get("strokes",[]).is_empty()
+	var wipe_row := _row(tools)
+	var en: bool = context.get("locale","zh") == "en"
+	var last := _tool_button(wipe_row, "Undo last" if en else "擦掉上一笔", _plating_canvas.undo_seasoning, 160)
+	last.name = "UndoSeasoning"
+	last.tooltip_text = "Ctrl + Z"
+	var wipe_label := ("Wipe all" if en else "全部擦掉") if is_instance_valid(service) else "擦掉调味"
+	var wipe := _tool_button(wipe_row, wipe_label, _plating_canvas.clear_sauce, 160)
+	wipe.name = "ClearSeasoning"
+	var show_actions := func():
+		var empty: bool = session.presentation.get("strokes",[]).is_empty()
+		rotation_row.visible = _plating_canvas.mode == "move"
+		wipe_row.visible = not rotation_row.visible or (sauces.disabled and not empty)
+		last.disabled = empty
+		wipe.disabled = empty
+	_plating_canvas.mode_changed.connect(func(_mode: String): show_actions.call())
+	_plating_canvas.changed.connect(show_actions)
+	show_actions.call()
 	_plating_canvas.accessibility_description = "%s\n%s" % [_word("拖动食物，按钮或滚轮旋转。"), _word("轻点落一滴，拖动淋线。盐和胡椒可以撒开。")]
 	var request_hint := GuestRequests.plating_hint(session.current_customer)
 	if is_instance_valid(service):
@@ -2804,6 +2824,9 @@ func _show_plating(review_before_serving := false) -> void :
 		if bottom:tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		if tab.get_parent() == vessel_row:
 			UI.Fittings.dish_selector(tab, tab.get_index()==1, PaperAction.HONEY, PaperAction.ACCENT)
+		elif tab.get_parent() == modes:
+			for state in ["pressed","hover_pressed"]:
+				tab.add_theme_stylebox_override(state,UI.label_stock(PaperAction.HONEY,UI.ACTION_INSET))
 		elif tab.get_parent() == groups:
 			UI.Fittings.surface(tab,"paper",Color("fff0d2"),UI.ACTION_INSET)
 		elif bottom and tab != serve:

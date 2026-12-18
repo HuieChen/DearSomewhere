@@ -4,10 +4,98 @@ extends "res://tests/truck_counter_service_input.gd"
 func check_quick_dressing(view:Control) -> void:
 	var game=view.kitchen
 	var selector:OptionButton=game.modal_body.find_children("*","OptionButton",true,false)[0]
+	await check_plate_rack(view,selector)
 	await check_seasoning_shapes(view,selector)
 	await super.check_quick_dressing(view)
+	var empty_caption := selector.text
+	var shelf = game.modal_body.find_child("PlateJars",true,false)
+	turner_pointer(view,shelf.get_global_transform_with_canvas()*shelf._slot(1).get_center(),"hover")
+	await process_frame
+	turner_pointer(view,game._plating_canvas.get_global_transform_with_canvas()*game._plating_canvas.center(),"hover")
+	await process_frame
+	verify(not empty_caption.is_empty() and selector.text==empty_caption and selector.selected<0,"hover after last drop restores choose prompt")
 
-# Exercise the menu and bottle in the live fourth order. Each group is
+func check_plate_rack(view:Control, selector:OptionButton) -> void:
+	var game = view.kitchen
+	var plate = game._plating_canvas
+	var shelf = game.modal_body.find_child("PlateJars",true,false)
+	var undo:Button = game.modal_body.find_child("UndoSeasoning",true,false)
+	if not verify(is_instance_valid(shelf) and selector.item_count == 12,"12 jars on the plating shelf"): return
+	var shelf_basis:Transform2D = shelf.get_global_transform_with_canvas()
+	var basis:Transform2D = plate.get_global_transform_with_canvas()
+	var home:Vector2 = shelf_basis*shelf._slot(0).get_center()
+	var goal:Vector2 = basis*(plate.center() + Vector2(.38,.32)*plate.radius())
+	var outside:Vector2 = basis*Vector2(plate.size.x-18,plate.size.y-15)
+	var bottle = game._plating_bottle("ketchup")
+	var initial:float = bottle.get_meta("remaining_ml")
+	var wasted:float = game.session.plating_waste_ml
+	var bowl:Button
+	var flat_plate:Button
+	for button in game.modal_body.find_children("*","Button",true,false):
+		if button.text==game._word("汤碗"): bowl=button
+		if button.text==game._word("平盘"): flat_plate=button
+	await click(bowl,view)
+	await process_frame
+	var scroller:ScrollContainer = shelf.get_parent().get_parent()
+	verify(scroller.get_v_scroll_bar().max_value<=scroller.size.y+1,"bowl, broth, jars and actions fit together")
+	await snap("shelf-bowl")
+	await click(flat_plate,view)
+	await process_frame
+	shelf_basis=shelf.get_global_transform_with_canvas()
+	home=shelf_basis*shelf._slot(0).get_center()
+	var layout:Array = game.session.dish.duplicate(true)
+	turner_pointer(view,shelf_basis*shelf._slot(4).get_center(),"hover")
+	await create_timer(.17).timeout
+	verify(selector.selected==0 and selector.text==selector.get_item_text(4),"hover shows jar without switching")
+	await snap("shelf-hover")
+	turner_pointer(view,home,"down")
+	turner_pointer(view,home-Vector2(64,7),"hover")
+	await process_frame
+	await snap("shelf-lift")
+	turner_pointer(view,outside,"hover")
+	await process_frame
+	verify(plate.carrying_jar() and plate._bottle_preview.visible,"pickup without opening a menu")
+	turner_pointer(view,outside,"up")
+	verify(not plate.drawing and plate.mode=="move","discarded drag restores arrange mode immediately")
+	await create_timer(.19).timeout
+	verify(plate.clip_contents and not plate.drawing and bottle.get_meta("remaining_ml")==initial,"release outside costs nothing")
+	turner_pointer(view,home,"down")
+	turner_pointer(view,goal,"up")
+	await process_frame
+	var dot:float = initial-float(bottle.get_meta("remaining_ml"))
+	if not verify(absf(dot-.35)<.001 and game.session.presentation.get("strokes",[]).size()==1,"quick shelf drop costs one dot"):return
+	turner_pointer(view,home,"down")
+	var at:Vector2 = basis*(plate.center()+plate.radius()*Vector2(.63,-.21))
+	turner_pointer(view,at,"hover")
+	await process_frame
+	verify(game.session.presentation.strokes.size()==1,"travel over rim is dry")
+	await create_timer(.23).timeout
+	await snap("shelf-pour")
+	for i in 32:
+		at=basis*(plate.center()+plate.radius()*Vector2(.63-.04*i,-.21+sin(.30*i)*.12))
+		turner_pointer(view,at,"hover")
+		await process_frame
+	turner_pointer(view,at,"up")
+	await process_frame
+	var after:float=bottle.get_meta("remaining_ml")
+	await create_timer(.16).timeout
+	verify(game.session.presentation.strokes.size()>=3 and undo.is_visible_in_tree() and not undo.disabled,"long squeeze spans chunks")
+	await snap("shelf-long")
+	await click(undo,view)
+	verify(game.session.presentation.get("strokes",[]).size()==1 and game.session.garnishes.size()==1 and absf(float(game.session.garnishes[0].liquid_state.volume_ml)-dot)<.001,"undo leaves first dot and original dose")
+	verify(bottle.get_meta("remaining_ml")==after and absf(game.session.plating_waste_ml-wasted-initial+after+dot)<.001,"undo records waste without refilling")
+	await snap("shelf-undo")
+	var shortcut := InputEventKey.new()
+	shortcut.keycode = KEY_Z
+	shortcut.ctrl_pressed = true
+	shortcut.pressed = true
+	root.push_input(shortcut,true)
+	shortcut.pressed = false
+	root.push_input(shortcut,true)
+	await process_frame
+	verify(undo.disabled and game.session.garnishes.is_empty() and game.session.dish==layout,"undo to clean dish preserves food layout")
+
+# Exercise the shelf and bottle in the live fourth order. Each group is
 # wiped before proceeding, so later photos show the real serving gesture.
 func check_seasoning_shapes(view:Control,selector:OptionButton) -> void:
 	var game=view.kitchen
@@ -22,8 +110,11 @@ func check_seasoning_shapes(view:Control,selector:OptionButton) -> void:
 			for j in selector.item_count:
 				if selector.get_item_metadata(j)==id: index=j
 			if not verify(index>=0 and not selector.is_item_disabled(index),"stocked "+id):return
-			selector.select(index)
-			selector.item_selected.emit(index)
+			var shelf = game.modal_body.find_child("PlateJars",true,false)
+			var grip:Vector2 = shelf.get_global_transform_with_canvas()*shelf._slot(index).get_center()
+			var balance:float = game._plating_bottle(id).get_meta("remaining_ml")
+			await click_at(grip,view)
+			verify(selector.selected==index and plate.sauce_id==id and plate.mode=="sauce" and balance==game._plating_bottle(id).get_meta("remaining_ml"),"rack selects without spilling "+id)
 			var bottle=game._plating_bottle(id)
 			var before:float=bottle.get_meta("remaining_ml")
 			var y:float=(row-1.5)*.375
@@ -60,7 +151,7 @@ func check_seasoning_shapes(view:Control,selector:OptionButton) -> void:
 			verify(absf(before-float(bottle.get_meta("remaining_ml"))-used)<.005,"measured "+id)
 		await process_frame
 		await snap("seasoning-"+str(group[0]))
-		plate.clear_sauce()
+		await click(game.modal_body.find_child("ClearSeasoning",true,false),view)
 		await process_frame
 		verify(game.session.presentation.get("strokes",[]).is_empty() and game.session.garnishes.is_empty(),"wipe seasoning")
 	selector.select(restore)

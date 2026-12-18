@@ -1,4 +1,5 @@
 extends Control
+signal jar_cancelled
 signal changed
 signal status(message: String)
 signal bottle_used(id: String, remaining_ml: float)
@@ -33,6 +34,13 @@ var _visuals: Dictionary = {}
 var _landings: Dictionary = {}
 var _stroke: Dictionary = {}
 var _seasoned_this_press := false
+var _from_shelf := false
+var _travelling := false
+var _rest_rect := Rect2()
+var _full_scale := Vector2.ONE
+var _return_start := Transform2D.IDENTITY
+var _return_left := 0.0
+const RETURN_SECONDS := .14
 # Keep the path before the first flow tick. A complete drag can arrive
 # between two frames, including just the down and up positions.
 var _nozzle_path := PackedVector2Array()
@@ -438,27 +446,44 @@ func _settle_arrivals() -> void:
 	if not is_visible_in_tree() or render_only: return
 	refresh_foods()
 
+func take_jar(at: Vector2, rest: Rect2) -> void:
+	_rest_rect = rest
+	_pointer = at
+	_begin_sauce(true)
+
+func carrying_jar() -> bool:
+	return _travelling or _return_left > 0.0
+
+func _begin_sauce(from_shelf: bool) -> void:
+	if _return_left > 0.0: stop_gesture()
+	var bottle: RigidBody2D = game._plating_bottle(sauce_id)
+	if bottle == null or float(bottle.get_meta("remaining_ml", 0.0)) <= 0.001:
+		status.emit("先从调料架取一种调料。")
+		return
+	if game.session.presentation.get("strokes", []).size() >= MAX_STROKES:
+		status.emit("成品最多保留 24 笔酱汁，可清除后重淋。")
+		return
+	drawing = true
+	_stroke = {}
+	_seasoned_this_press = false
+	_nozzle_path.clear()
+	_held_at_start = 0.0
+	squeeze_pressure = 0.0
+	_from_shelf = from_shelf
+	if from_shelf:
+		_press_point = _pointer
+		game.world.audio.play_stock_lift(bottle)
+	else:
+		_trace_nozzle()
+		_show_bottle()
+
 func _gui_input(event: InputEvent) -> void :
 	if render_only: return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
 		_pointer = event.position
 		if ((event.position - center()) / radius()).length() > 1: return
 		if mode == "sauce":
-			var bottle: RigidBody2D = game._plating_bottle(sauce_id)
-			if bottle == null or float(bottle.get_meta("remaining_ml", 0.0)) <= 0.001:
-				status.emit("先从调料架取一种调料。")
-				return
-			if game.session.presentation.get("strokes", []).size() >= MAX_STROKES:
-				status.emit("成品最多保留 24 笔酱汁，可清除后重淋。")
-				return
-			drawing = true
-			_stroke = {}
-			_seasoned_this_press = false
-			_nozzle_path.clear()
-			_trace_nozzle()
-			_held_at_start = 0.0
-			squeeze_pressure = 0.0
-			_show_bottle()
+			_begin_sauce(false)
 		else:
 			selected = null
 			var ordered := _visuals.values()
@@ -491,12 +516,25 @@ func _gui_input(event: InputEvent) -> void :
 
 func _input(event: InputEvent) -> void :
 	if render_only or not is_visible_in_tree(): return
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_Z and event.is_command_or_control_pressed() and not dragging and not drawing:
+		if not game.session.presentation.get("strokes", []).is_empty():
+			undo_seasoning()
+			get_viewport().set_input_as_handled()
+		return
 	if event is InputEventMouseMotion and (dragging or drawing):
 		_pointer = get_global_transform_with_canvas().affine_inverse() * event.position
 		if drawing:
-			if is_instance_valid(_bottle_preview): _bottle_preview.position = _pointer
-			_trace_nozzle()
+			if _from_shelf and not _travelling and _pointer.distance_to(_press_point) >= 10.0:
+				_travelling = true
+				clip_contents = false
+				_show_bottle()
+			if is_instance_valid(_bottle_preview):
+				if _travelling: _carry_jar(_plating_angle(0.0))
+				else: _bottle_preview.position = _pointer
+			# Crossing the rim on the way to a target is not a drizzle.
+			if not _from_shelf: _trace_nozzle()
 			if not _over_dish():
+				if _from_shelf: _held_at_start = 0.0
 				_stroke = {}
 				game.world.audio.ui_dispense_mode = ""
 		if dragging and is_instance_valid(selected) and (_lifted or _pointer.distance_to(_press_point) > 4.0):
@@ -528,7 +566,15 @@ func _input(event: InputEvent) -> void :
 				_commit_piece_position(record, _fit_piece(record, point + _grab_offset))
 				_commit_layout()
 				moved = true
+		var put_back: bool = _travelling and is_instance_valid(_bottle_preview) and not event.canceled
+		var dropped: bool = _from_shelf and not event.canceled and (_seasoned_this_press or (not _travelling and point.distance_to(_press_point) < 10.0))
+		if dropped: _from_shelf = false
 		stop_gesture()
+		if put_back:
+			_return_start = _bottle_preview.transform
+			_return_left = RETURN_SECONDS
+			clip_contents = false
+			_bottle_preview.show()
 		if moved: _land([selected], true)
 		get_viewport().set_input_as_handled()
 	elif (dragging or drawing) and event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
@@ -588,19 +634,33 @@ func _show_bottle() -> void:
 	# Give the hand room on the near edge and keep its side for the
 	# entire stroke. The serving photo contains only the deposited food.
 	var length := Held.length_for(sauce_id)*clampf(radius().x/440.0,.64,.86)
-	_bottle_preview.scale = Vector2.ONE * (length / maxf(tex_size.x, tex_size.y))
-	_pour_side = -1.0 if _pointer.x>center().x else 1.0
+	_full_scale = Vector2.ONE * (length / maxf(tex_size.x, tex_size.y))
+	_bottle_preview.scale = _full_scale
+	_pour_side = -1.0 if not _from_shelf and _pointer.x>center().x else 1.0
 	_bottle_angle = turn
 	_bottle_preview.rotation = _plating_angle(0.0)
 	_bottle_preview.position = _pointer
 	_bottle_preview.show()
 
 func _plating_angle(tilt:float) -> float:
-	var extent := _bottle_preview.texture.get_size()*_bottle_preview.scale
+	var extent := _bottle_preview.texture.get_size()*_full_scale
 	# The plate canvas clips its children. Lower the bottle towards the
 	# horizontal at the top of the dish without shifting the tip.
 	var rise := clampf((_pointer.y-extent.x*.59)/extent.y,-.2,1.0)
 	return _bottle_angle + _pour_side*maxf(.64+tilt,acos(rise))
+
+# Interpolate around the bottle body while in transit. At the dish the
+# artwork's own nozzle is the pointer, even on the first frame of a flick.
+func _jar_rest() -> Transform2D:
+	var scale_at_rest := _rest_rect.size / _bottle_preview.texture.get_size()
+	return Transform2D(0.0,scale_at_rest,0.0,_rest_rect.position - _bottle_preview.offset*scale_at_rest)
+
+func _carry_jar(angle: float) -> void:
+	var turn := smoothstep(0.0,165.0,_pointer.distance_to(_press_point))
+	if _over_dish(): turn = 1.0
+	var rest := _jar_rest()
+	var grip := rest.origin + _pointer - _press_point
+	_bottle_preview.transform = Transform2D(lerp_angle(0.0,angle,turn),rest.get_scale().lerp(_full_scale,turn),0.0,grip.lerp(_pointer,turn))
 
 func _process(delta: float) -> void :
 	if render_only: return
@@ -609,18 +669,26 @@ func _process(delta: float) -> void :
 		stop_gesture()
 		return
 	_advance_landings(delta)
+	if _return_left > 0.0:
+		_return_left = maxf(0.0,_return_left - delta)
+		_bottle_preview.transform = _return_start.interpolate_with(_jar_rest(),1.0 - smoothstep(0.0,RETURN_SECONDS,_return_left))
+		if _return_left <= 0.0:
+			_bottle_preview.hide()
+			clip_contents = true
 	var flowing := drawing and _over_dish()
 	squeeze_pressure = move_toward(squeeze_pressure, 1.0 if flowing else 0.0, delta * (3.2 if flowing else 5.0))
-	if drawing and is_instance_valid(_bottle_preview):
+	if drawing and is_instance_valid(_bottle_preview) and _bottle_preview.visible:
 		# Pivot at the authored mouth. The stream stays at the player's finger.
 		var tilt := -.055
 		match _seasoning_mode():
 			"powder": tilt = sin(_held_at_start*TAU*4.0)*.11
 			"pour": tilt = -.24
-		_bottle_preview.rotation = _plating_angle(tilt*squeeze_pressure)
+		var angle := _plating_angle(tilt*squeeze_pressure)
+		if _travelling: _carry_jar(angle)
+		else: _bottle_preview.rotation = angle
 	if flowing:
 		_held_at_start += delta
-		if _held_at_start < .075: return
+		if _held_at_start < (.14 if _from_shelf else .075): return
 		var spice := _seasoning_mode()
 		var flow := float(game._definition(sauce_id).get("flow_ml_s", 12.0))
 		var rate := flow*lerpf(.10, .66 if spice == "powder" else .88, squeeze_pressure)
@@ -655,6 +723,7 @@ func _apply_seasoning(requested: float, spice: String) -> bool:
 		stop_gesture()
 		status.emit("调料用完了，或盘里的调料已到上限。")
 		return false
+	var continuation := _seasoned_this_press
 	_seasoned_this_press = true
 	if _stroke.is_empty():
 		var ingredient: Dictionary = game._definition(sauce_id)
@@ -663,6 +732,7 @@ func _apply_seasoning(requested: float, spice: String) -> bool:
 			"viscosity": ingredient.get("viscosity", .65),
 			"width": 4.0, "points": points, "amount_ml": 0.0, "pressure_samples": [], "deposits": [],
 			"colour_model": "weighted_srgb_visual_approximation"}
+		if continuation: _stroke["continuation"] = true
 		if not join.is_empty():
 			# Share the drawing joint only once the next dose actually lands.
 			previous_stroke.deposits[-1] = join[1]
@@ -712,6 +782,24 @@ func _commit_layout() -> void :
 			item["plate_rotation"] = snappedf(record.body.rotation, 0.001)
 	changed.emit()
 
+# A long squeeze can span multiple path chunks, including a trip off the rim.
+# Erase that whole gesture. Already dispensed sauce cannot go back in the jar.
+func undo_seasoning() -> void:
+	stop_gesture()
+	var strokes: Array = game.session.presentation.get("strokes", [])
+	if strokes.is_empty(): return
+	var id := str(strokes.back().id)
+	var amount := 0.0
+	while not strokes.is_empty() and strokes.back().id == id:
+		var part: Dictionary = strokes.pop_back()
+		amount += float(part.amount_ml)
+		if not part.get("continuation",false): break
+	if strokes.is_empty(): game.session.presentation.erase("strokes")
+	game.session.wipe_garnish(id,amount)
+	game.world.audio.play_effect("wipe",.45)
+	changed.emit()
+	queue_redraw()
+
 func clear_sauce() -> void :
 	stop_gesture()
 	if not game.session.presentation.get("strokes",[]).is_empty():
@@ -732,12 +820,18 @@ func stop_gesture() -> void :
 	_lifted = false
 	squeeze_pressure = 0.0
 	drawing = false
+	if carrying_jar(): clip_contents = true
+	_return_left = 0.0
+	var cancelled := _from_shelf and not _seasoned_this_press
+	_from_shelf = false
+	_travelling = false
 	_nozzle_path.clear()
 	dragging = false
 	_stroke = {}
 	if is_instance_valid(_bottle_preview): _bottle_preview.hide()
 	if is_instance_valid(game): game.world.audio.ui_dispense_mode = ""
 	if was_dragging and is_inside_tree() and not is_queued_for_deletion(): refresh_foods()
+	if cancelled and is_inside_tree() and not is_queued_for_deletion(): jar_cancelled.emit()
 
 func _notification(what: int) -> void :
 	if what == NOTIFICATION_WM_WINDOW_FOCUS_OUT: stop_gesture()
