@@ -27,6 +27,9 @@ var turn_motion:Tween
 var page_actions:Array[Control]=[]
 var lifted:=false
 var scan_layout:Callable
+var scroll_origin:=0
+var scan_axis:=-1
+var scroll_travel:=0
 
 # The folio is printed on the moving sheet. Don't leave its buttons on the wood.
 func _lift(active:bool)->void:
@@ -207,6 +210,31 @@ func _preview(index:int,delta:Vector2)->void:
     var dy:=grip_offset.y+(delta.y-grip_offset.y)*.32
     held.position=at_rest+Vector2(dx,clampf(dy,-26,26))
 
+func _spring_back(card:Control)->void:
+    returning=card
+    motion=create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+    motion.tween_property(card,"position",at_rest,.16)
+    motion.tween_callback(func():
+        returning=null
+        _stack_in_order()
+        _lift(false))
+
+# Lock on the first deliberate movement, even when catching a returning sheet.
+func _scroll_scan(delta:Vector2,canceled:=false)->bool:
+    if not scan_layout.is_valid():return false
+    if scan_axis<0:
+        if maxf(absf(delta.x),absf(delta.y))<6.0:return false
+        scan_axis=delta.abs().max_axis_index()
+        if scan_axis==Vector2.AXIS_Y and lifted:_spring_back(held)
+    if scan_axis!=Vector2.AXIS_Y:return false
+    var sheet:=held as ScrollContainer
+    # Incremental travel lets a reversal move immediately at either limit,
+    # and keeps any wheel movement made while the sheet is held.
+    var travel:=roundi(delta.y)
+    sheet.scroll_vertical=scroll_origin if canceled else sheet.scroll_vertical+scroll_travel-travel
+    scroll_travel=travel
+    return true
+
 func _handle(event:InputEvent,index:int)->void:
     if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
         if event.canceled and event.pressed:
@@ -227,10 +255,16 @@ func _handle(event:InputEvent,index:int)->void:
                 at_rest=leaves[index].position
                 direction=0
             held=leaves[index]
+            scan_axis=-1
+            scroll_travel=0
+            if scan_layout.is_valid():scroll_origin=(held as ScrollContainer).scroll_vertical
             start=get_global_transform().affine_inverse()*event.global_position
         elif held!=null:
             accept_event()
             var gesture:Vector2=get_global_transform().affine_inverse()*event.global_position-start
+            if _scroll_scan(gesture,event.canceled):
+                held=null
+                return
             var delta:=gesture+grip_offset
             direction=_pull_direction(index,delta)
             var card:=held
@@ -241,13 +275,7 @@ func _handle(event:InputEvent,index:int)->void:
             elif not lifted:
                 return
             else:
-                returning=card
-                motion=create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-                motion.tween_property(card,"position",at_rest,.16)
-                motion.tween_callback(func():
-                    returning=null
-                    _stack_in_order()
-                    _lift(false))
+                _spring_back(card)
             return
         accept_event()
     elif event is InputEventMouseMotion and held!=null:
@@ -256,7 +284,12 @@ func _handle(event:InputEvent,index:int)->void:
             accept_event()
             return
         var delta:Vector2=get_global_transform().affine_inverse()*event.global_position-start
-        if not lifted and absf(delta.x)<maxf(4.0,absf(delta.y)):return
+        if _scroll_scan(delta):
+            accept_event()
+            return
+        if scan_layout.is_valid():
+            if scan_axis<0:return
+        elif not lifted and absf(delta.x)<maxf(4.0,absf(delta.y)):return
         _preview(index,delta+grip_offset)
         accept_event()
     elif event.is_action_pressed("ui_accept") and not event.is_echo():
@@ -265,6 +298,8 @@ func _handle(event:InputEvent,index:int)->void:
 
 func _release_grip()->void:
     if held==null:return
+    if scan_axis==Vector2.AXIS_Y:_scroll_scan(Vector2.ZERO,true)
+    _finish_return()
     held.position=at_rest
     held=null
     grip_offset=Vector2.ZERO

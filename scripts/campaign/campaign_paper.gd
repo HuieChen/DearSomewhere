@@ -394,6 +394,7 @@ func _localized(data:Dictionary,key:String,fallback:String="")->String:
 
 const LooseSheets=preload("res://scripts/campaign/loose_letter_pages.gd")
 var turn_scan:Callable
+var original_scans:Array[ScrollContainer]=[]
 var reading_stack:LooseSheets
 var page_leaf: Control
 var turning_page := false
@@ -402,6 +403,8 @@ func _clear_area()->void:
     trial_transfer_start = Vector2.INF
     trial_transfer_pending = false
     turning_page = false
+    _remember_scan_positions()
+    original_scans=[]
     turn_scan=Callable()
     reading_stack = null
     page_leaf = null
@@ -733,6 +736,15 @@ func _exit_tree()->void:
     for path:String in _pending_facsimiles:ResourceLoader.load_threaded_get(path)
     _pending_facsimiles.clear()
 
+# Snapshot only at a rebuild or an existing save point, never on each drag frame.
+func _remember_scan_positions()->void:
+    if original_scans.is_empty():return
+    var offsets:=[]
+    for sheet in original_scans:
+        if not is_instance_valid(sheet) or sheet.get_v_scroll_bar().max_value<=sheet.size.y:return
+        offsets.append(sheet.scroll_vertical)
+    answer.scan_offsets=offsets
+
 func _war_reader(pages: Array, seen: Array) -> void:
     var object := READING_WELL
     var english: bool = controller.host.preferences.values.language == "en"
@@ -787,6 +799,13 @@ func _war_reader(pages: Array, seen: Array) -> void:
             next.disabled=index==6
             count.text="%d / 7"%(index+1)
         tray.configure_scans(scans,facsimile_page,arrange)
+        original_scans=scans
+        var offsets:Variant=answer.get("scan_offsets",[])
+        if offsets is Array:
+            for i in mini(scans.size(),offsets.size()):
+                if offsets[i] is int or offsets[i] is float:
+                    # Wait for the print to set the scroll range before restoring the line.
+                    scans[i].set_deferred("scroll_vertical",clampi(int(offsets[i]),0,int(print_size.y-box.size.y)))
         turn_scan=tray.turn
         tray.changed.connect(func(next_index:int):
             var prior:=answer.duplicate(true)
@@ -2348,9 +2367,20 @@ func _input(input: InputEvent) -> void:
             turn_scan.call(turn)
             get_viewport().set_input_as_handled()
             return
-        # The original scans extend below their reading window. Let the active sheet scroll.
-        if not is_instance_valid(reading_stack) and input is InputEventMouseButton:
-            if input.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:return
+        # Page keys change sheets. Read within a long original without changing its page.
+        if not original_scans.is_empty():
+            if input is InputEventMouseButton and input.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
+                return
+            if input is InputEventKey and input.pressed and input.get_modifiers_mask()==0:
+                var sheet:=original_scans[facsimile_page]
+                match input.keycode:
+                    KEY_UP:sheet.scroll_vertical-=48
+                    KEY_DOWN:sheet.scroll_vertical+=48
+                    KEY_HOME:sheet.scroll_vertical=0
+                    KEY_END:sheet.scroll_vertical=roundi(sheet.get_v_scroll_bar().max_value)
+                    _:return
+                get_viewport().set_input_as_handled()
+                return
     if is_instance_valid(reading_stack) and (input.is_action_pressed("ui_left") or input.is_action_pressed("ui_right")):
         reading_stack.turn(-1 if input.is_action_pressed("ui_left") else 1)
         get_viewport().set_input_as_handled()
@@ -3470,6 +3500,7 @@ func _remember_writing_position()->void:
 
 func _persist()->bool:
     _remember_writing_position()
+    _remember_scan_positions()
     var success:bool=controller.journey.remember(event_id,"answer",answer)
     if not success:
         if expected_token=="somewhere:0":_stop_draft_fade()

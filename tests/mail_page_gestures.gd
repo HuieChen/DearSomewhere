@@ -152,6 +152,55 @@ func sheets(id:String)->void:
     await settle(.37)
     observations[id+"_vertical"]=paper.page
     if not compare:verify(paper.page==0,id+" vertical gesture cannot mark a sheet read")
+    if scan and not compare:
+        verify(first.scroll_vertical==0,"pulling the print down reaches its top edge")
+        await grab(center)
+        await mouse(center+Vector2(0,95),"move")
+        await mouse(center+Vector2(0,73),"move")
+        verify(first.scroll_vertical==22,"reversing at the top edge moves the print immediately")
+        await mouse(center,"cancel")
+        await grab(center)
+        await mouse(center-Vector2(0,18),"move")
+        var wheel:=InputEventMouseButton.new()
+        wheel.position=root.get_final_transform()*center
+        wheel.global_position=wheel.position
+        wheel.button_mask=MOUSE_BUTTON_MASK_LEFT
+        wheel.button_index=MOUSE_BUTTON_WHEEL_DOWN
+        wheel.pressed=true
+        Input.parse_input_event(wheel)
+        await process_frame
+        wheel=wheel.duplicate()
+        wheel.pressed=false
+        Input.parse_input_event(wheel)
+        await process_frame
+        var after_wheel:int=first.scroll_vertical
+        await mouse(center-Vector2(0,28),"move")
+        verify(after_wheel>18 and first.scroll_vertical==after_wheel+10,"a held drag continues from the wheel's new line")
+        await mouse(center,"cancel")
+        await grab(center)
+        await mouse(center+Vector2(-3,-48),"move")
+        verify(absi(first.scroll_vertical-48)<=1,"the print follows the pointer while held")
+        await mouse(center+Vector2(-155,-70),"move")
+        await mouse(center+Vector2(-155,-70),"up")
+        verify(paper.page==0 and absi(first.scroll_vertical-70)<=1 and not actions.has("sheet_turn"),
+            "drifting sideways while scrolling does not turn the sheet")
+        await grab(center)
+        await mouse(center+Vector2(0,-80),"move")
+        await mouse(center+Vector2(0,-80),"cancel")
+        verify(absi(first.scroll_vertical-70)<=1 and paper.page==0,"cancel returns to the previous line")
+        await grab(center)
+        await mouse(center+Vector2(2,70-scroll_y),"up")
+        verify(first.scroll_vertical==scroll_y,"a quick vertical pull works between frames")
+        await grab(center)
+        await mouse(center-Vector2(44,0),"move")
+        await mouse(center-Vector2(44,0),"up")
+        await grab(center)
+        await mouse(center+Vector2(1,-52),"move")
+        verify(first.scroll_vertical==scroll_y+52,"catching a returning sheet allows a fresh vertical pull")
+        await mouse(center,"up")
+        await settle(.22)
+        verify(first.position.is_equal_approx(home) and first.scroll_vertical==scroll_y and paper.page==0,
+            "reversing the pull brings the line back without a page turn")
     if paper.page!=0:
         await key(KEY_LEFT)
         await settle(.32)
