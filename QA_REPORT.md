@@ -3238,6 +3238,10 @@ Windows Godot 4.7.2，89cbe272 底包，加载 60d33d6b 的六个输入脚本作
 
 十册按内容分别设定开本、图版裁切、书名排版和装订。书堆顶面、右页、抽书大图和拆封后样书使用同一份设计，封底延续装帧。保留原有博物馆开放图版。已核查中英文实机截图、投影与选取、署名、封面及封底书号、语言和文字范围。jacket18Test1 双语书店隔离回归 5234 项，1280×720 小窗口含两组拆封、抽取、键盘、预览共 114 项，均无错误。未改音频，未单独听测。第 1、2、3、4、5 天共用此可选书店，均未逐日重走。独立包核查，未替换统一发布版本。
 
+## 2026-12-18 · 餐车装盘取料与比例
+
+[装盘调料架与鼠标验收](docs/testing/TRUCK_PLATE_TOUCH_20261218.md)。主线 9a2ea956 与 9b7ae76a，独立增量 0cc33c95。960 × 540 图形输入，调料专项中英各 362 项，五日订单含盛汤倒回中文 1165 项、英文 1166 项，均无失败。独立 EXE 加载同一增量。放大前版自动到装盘曾在锅铲悬停处失败，重跑进入装盘后保留窗口至超时，未计作系统鼠标通过。未动统一 Latest。
+
 ### 2026-12-18 · Archive interaction cleanup and five-day frame review
 
 Removed unused legacy scene entry helpers and the sliding number plate, including atlas registrations, journal labels and input fixtures. Shared atlas retained. Local route18a lacked required modules. Route18b on the earlier 74b2567b plus cleanup passed 1792 checks. On 4755cbbb route18c stopped in residential at cat_letter step 1 before dialogue. Route18d allowed extra settling there and did not need its retry key. Cause unresolved. Godot 4.7.2 GL, isolated Chinese new game, scripted input with opening and credits, 24 fixed simulation steps per second, 1792 checks and no failures. D:/Codex-build-cache/route18d/index.html, 27622 decoded 800x450 JPEGs, consecutive draw indices 0 through 27621. Day starts 18, 5084, 9407, 11837, 17194. Sampled visual review only. English, alternate choices, real-time pacing and subsequent kitchen and book cover merges not covered.
