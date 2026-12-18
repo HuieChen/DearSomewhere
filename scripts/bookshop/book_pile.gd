@@ -9,19 +9,18 @@ const CUTS:=[
 	[230,457,65,57,0.]]
 const TYPE=preload("res://modules/restaurant/assets/fonts/noto_serif_sc.ttf")
 const FIBRE=preload("res://scripts/ui/paper_fibre.gd").MASK
-const Plates=preload("res://scripts/bookshop/plates.gd")
-const FOIL=Color("efd194")
-const PAPER=Color("fff3d6")
+const Jacket=preload("res://scripts/bookshop/press_jacket.gd")
+const FOIL=Jacket.GOLD
+const PAPER=Jacket.IVORY
 const INK=Color("37291d")
 var number:int
 var dye:Color
 var depth:Vector2
 var rest:Vector2
-var top_plate:Texture2D
 var bottom:bool
 var slide:Tween
 
-func bind_copy(n:int,title:String,cloth:Color,y:float,row:int)->void:
+func bind_copy(n:int,title:String,author:String,en:bool,y:float,row:int)->void:
 	number=n
 	name="SpineS%02d"%n
 	accessibility_name=title
@@ -36,9 +35,14 @@ func bind_copy(n:int,title:String,cloth:Color,y:float,row:int)->void:
 	position=rest
 	pivot_offset=size*.5
 	rotation_degrees=cut[4]
-	dye=cloth
-	if n in [3,8]:dye=Color("efe3c6").lerp(cloth,.16)
-	if row==0:top_plate=Plates.load_plate("S%02d"%n)
+	dye=Jacket.paper(n)
+	if row==0:
+		var board:=Jacket.new()
+		board.imprint(n,title,author,en)
+		var slope:=Node2D.new()
+		slope.transform=Transform2D(depth/board.size.x,Vector2(size.x/board.size.y,0),Vector2.ZERO)
+		slope.add_child(board)
+		add_child(slope)
 	bottom=row==4
 	var margin:float=[48,38,39,65,56,56,42,34,71,37][n-1]
 	var label:=Label.new()
@@ -110,18 +114,6 @@ func _draw()->void:
 	stroke(depth,right+depth,dye.darkened(.24),2)
 	stroke(depth*.073,right+depth*.073,Color("1c0f084f"),2)
 	stroke(depth*.106,right+depth*.106,Color("fff3c657"),1.5)
-	if top_plate:
-		draw_set_transform_matrix(Transform2D(depth/510.,right/710.,Vector2.ZERO))
-		var photo:=Rect2(66,208,402,390) if number==6 else Rect2(54,271,426,320)
-		draw_rect(photo.grow(4),FOIL)
-		if number==6:
-			draw_texture_rect_region(top_plate,photo,Rect2(12,48,576,558),Color("e7d7ae"))
-		else:draw_texture_rect(top_plate,photo,false)
-		var title_pt:=29
-		while title_pt>15 and TYPE.get_string_size(accessibility_name,HORIZONTAL_ALIGNMENT_LEFT,-1,title_pt).x>430:title_pt-=1
-		draw_string(TYPE,Vector2(36,158),accessibility_name,HORIZONTAL_ALIGNMENT_CENTER,438,title_pt,PAPER)
-		for y:int in [81,677]:draw_rect(Rect2(51,y,430,2),FOIL)
-		draw_set_transform(Vector2.ZERO,0)
 	# Page block sits inside the boards. Shorter strokes show the signatures.
 	draw_colored_polygon([right,right+depth,size+depth,size],dye.darkened(.22))
 	var a:=right+Vector2(0,board)
@@ -158,7 +150,7 @@ func _draw()->void:
 			for i in 3:band(w-12-i*6,3,Color("51666b"))
 		1,9:
 			for x:float in [0.,w-41]:
-				band(x,41,Color("664337"))
+				band(x,41,Jacket.LEATHER)
 				for i in [5,32,36]:band(x+i,1.6,FOIL)
 			if number==9:
 				for x:float in [52.,w-52]:rib(x)
@@ -185,7 +177,7 @@ func _draw()->void:
 		8:
 			for i in 5:
 				for x:float in [0.,w-10]:
-					draw_rect(Rect2(x,i*9,10,7),Color("855047") if i%2 else Color("536772"))
+					draw_rect(Rect2(x,i*9,10,7),Jacket.POST_RED if i%2 else Jacket.POST_BLUE)
 		10:
 			for x:float in [10.,18.,w-18,w-10]:band(x,2,Color("dba773"))
 	draw_texture_rect(FIBRE,Rect2(Vector2.ZERO,size),false,Color(1,1,1,.85))
