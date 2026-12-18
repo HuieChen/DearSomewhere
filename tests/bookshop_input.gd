@@ -111,7 +111,7 @@ func run()->void:
     await key(KEY_ESCAPE)
     await click("Press")
     await shot("spines")
-    await click("Later")
+    verify(node("PressProof").get_meta("id")=="S06","featured copy")
     if not await click("SpineS06"):quit(3);return
     await shot("cover")
     verify(node("CoverAuthor")!=null and node("CoverAuthor").text==author_name,"author on cover")

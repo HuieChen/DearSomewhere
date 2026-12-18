@@ -167,20 +167,33 @@ func run()->void:
 				check(desk.canvas.has_node("ShopRegister/PaperFibre"),screen+" physical pages")
 				await capture(prefix+screen)
 			if screen=="indie":
+				check(desk.canvas.get_node("PressProof").get_meta("id")=="S06","featured proof")
+				var thicknesses:={}
+				var lengths:={}
 				for page in 2:
 					if page==1:
 						press("Later")
 						await capture(prefix+"indie-second")
 					for j in 5:
-						var local_id:="S%02d"%(page*5+j+1)
+						var local_id:="S%02d"%(Desk.Pile.ORDER[page*5+j])
 						var spine:Button=desk.canvas.get_node("Spine"+local_id)
+						check(not thicknesses.has(spine.size.y) and not lengths.has(spine.size.x),"individual cut "+local_id)
+						thicknesses[spine.size.y]=true
+						lengths[spine.size.x]=true
+						if local_id!="S06":check(page==1 or spine.position.y>desk.canvas.get_node("SpineS06").position.y,"featured copy above "+local_id)
 						var title:Label=spine.get_node("SpineTitle")
 						check(title.get_visible_line_count()==title.get_line_count(),local_id+" spine title")
 						spine.mouse_entered.emit()
 						check(desk.canvas.get_node("PressProof").get_meta("id")==local_id,"sample follows "+local_id)
 						spine.mouse_exited.emit()
+						# Hit the exposed board on the featured copy and the face of each lower spine.
+						var contact:=Vector2(220,-25) if local_id=="S06" else spine.size*.5
+						await mouse(spine.get_global_transform()*contact)
+						check(desk.route.screen=="inspect" and desk.route.get("id")==local_id,"picked "+local_id)
+						if desk.route.screen=="inspect":desk.request_close()
 				press("Earlier")
 				desk.canvas.get_node("SpineS03").mouse_entered.emit()
+				await create_timer(.2).timeout
 				await capture(prefix+"indie-preview")
 				press("PressProof")
 				check(desk.route.screen=="inspect" and desk.route.id=="S03","sample opens edition")

@@ -3,6 +3,7 @@ extends Control
 signal closed
 signal cue(kind:String)
 const UI=preload("res://scripts/ui/paper_ui.gd")
+const Pile=preload("res://scripts/bookshop/book_pile.gd")
 const Print=preload("res://scripts/bookshop/print.gd")
 const Binding=preload("res://scripts/bookshop/binding_art.gd")
 const Editions=preload("res://scripts/bookshop/editions.gd")
@@ -77,6 +78,7 @@ func _notification(what:int)->void:
 		if is_inside_tree() and dirty:checkpoint_for_quit()
 
 func cancel_drag()->void:
+	if drag.has("spine") and is_instance_valid(drag.spine):drag.spine.extract(Vector2.ZERO,true)
 	drag.clear()
 	if is_instance_valid(sketch):sketch.cancel()
 
@@ -107,17 +109,22 @@ func _input(event:InputEvent)->void:
 		if route.screen=="reader" and event.keycode in [KEY_LEFT,KEY_RIGHT,KEY_PAGEUP,KEY_PAGEDOWN]:
 			turn(1 if event.keycode in [KEY_RIGHT,KEY_PAGEDOWN] else -1)
 			get_viewport().set_input_as_handled()
+	if drag.has("spine") and event is InputEventMouseMotion:
+		var pull:Vector2=get_global_transform().affine_inverse()*event.position-drag.start
+		drag.spine.extract(Vector2(clampf(pull.x,-51,48),clampf(pull.y,-7,25)),true)
+		return
 	if not drag.is_empty() and event is InputEventMouseButton and not event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
 		get_viewport().set_input_as_handled()
 		var d:=drag
 		drag={}
+		if d.has("spine"):d.spine.extract(Vector2.ZERO,true)
 		if event.canceled:return
 		var pos:Vector2=get_global_transform().affine_inverse()*event.position
 		if not Rect2(Vector2.ZERO,size).has_point(pos):return
 		var delta:Vector2=pos-d.start
 		if d.has("side"):
 			if delta.length()<14 or delta.x*d.side < -210:turn(d.side)
-		elif delta.length()<14 or (delta.y>35 and absf(delta.x)<150):inspect(d.id)
+		elif delta.length()<14 or (delta.y>35 and absf(delta.x)<150) or (absf(delta.x)>42 and absf(delta.y)<90):inspect(d.id)
 
 func request_close()->void:
 	if route.erase("focused_leaf"):
@@ -490,24 +497,47 @@ func search(s:String)->void:
 func spines()->void:
 	head(w("shop.indie"),L("小镇印本","Solmere editions"))
 	caption(w("hint.pull"),Rect2(241,204,477,58),22,INK)
-	var start:=paginate(10,5)
+	var start:=paginate(Pile.ORDER.size(),5)
+	var y:=342.
+	var above:Control=canvas.get_node("Later" if start==0 else "Earlier")
+	var first:=canvas.get_child_count()
 	for j in 5:
-		var id:="S%02d"%(start+j+1)
-		var y:=279+79*j
-		var spine:=action("Spine"+id,"",Rect2(265,y,453,64),inspect.bind(id))
-		spine.accessibility_name=volume(id).title
-		Print.spine(spine,start+j,volume(id).title)
-		spine.mouse_entered.connect(func():
-			spine.position.x=276
-			press_sample(id))
-		spine.focus_entered.connect(press_sample.bind(id))
-		spine.mouse_exited.connect(func():spine.position.x=265)
+		var n:int=Pile.ORDER[start+j]
+		var id:="S%02d"%n
+		var spine:=Pile.new()
+		spine.bind_copy(n,volume(id).title,Color(Print.PALETTE[n-1]),y,j)
+		canvas.add_child(spine)
+		# Upper copies occlude the back edges below, including for pointer picking.
+		canvas.move_child(spine,first)
+		if j>0:
+			above.focus_neighbor_bottom=above.get_path_to(spine)
+			spine.focus_neighbor_top=spine.get_path_to(above)
+		above.focus_next=above.get_path_to(spine)
+		spine.focus_previous=spine.get_path_to(above)
+		above=spine
+		y+=spine.size.y-2
+		spine.pressed.connect(inspect.bind(id))
+		spine.mouse_entered.connect(preview_copy.bind(spine,id))
+		spine.focus_entered.connect(preview_copy.bind(spine,id))
+		spine.mouse_exited.connect(return_copy.bind(spine))
+		spine.focus_exited.connect(return_copy.bind(spine))
 		spine.gui_input.connect(func(e:InputEvent):
 			if e is InputEventMouseButton and e.pressed and e.button_index==MOUSE_BUTTON_LEFT:
-				drag={"id":id,"start":spine.position+e.position}
+				press_sample(id)
+				drag={"id":id,"start":spine.get_transform()*e.position,"spine":spine}
 				spine.accept_event())
-	press_sample("S%02d"%(start+1))
-	row("Catalogue",w("shop.index"),614,go.bind("index"),true)
+	var index:=row("Catalogue",w("shop.index"),614,go.bind("index"),true)
+	above.focus_next=above.get_path_to(index)
+	index.focus_previous=index.get_path_to(above)
+	press_sample("S%02d"%Pile.ORDER[start])
+
+func preview_copy(spine:Pile,id:String)->void:
+	if not drag.is_empty():return
+	spine.extract(Vector2(-16,0))
+	press_sample(id)
+
+func return_copy(spine:Pile)->void:
+	if drag.get("spine")!=spine:spine.extract(Vector2.ZERO)
 
 func press_sample(id:String)->void:
 	if route.screen!="indie":return

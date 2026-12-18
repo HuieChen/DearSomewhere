@@ -51,26 +51,6 @@ static func icon(parent:Control,id:String,rect:Rect2,color:Color)->void:
 	mark.modulate=color
 	mark.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 
-static func spine(parent:Button,n:int,title:String)->void:
-	var c:=Color(PALETTE[n])
-	var label_paper:=PRESS_PAPER.lerp(c,.14)
-	var line:=Color(PRESS_PAPER,.56)
-	card(parent,Rect2(0,1,449,57),c,5,2)
-	card(parent,Rect2(4,4,440,2),Color("fff8db32"))
-	card(parent,Rect2(4,53,440,2),Color("24190f33"))
-	for x:int in [47,399]:card(parent,Rect2(x,3,1,52),line,0)
-	card(parent,Rect2(55,8,337,42),label_paper,1)
-	grain(parent,Rect2(1,2,447,54),.63)
-	icon(parent,MOTIFS[n],Rect2(10,15,27,27),PRESS_PAPER)
-	print_on(parent,"%02d"%(n+1),Rect2(400,1,47,55),18,PRESS_PAPER)
-	var nameplate:=print_on(parent,title,Rect2(58,8,331,42),19,PRESS_INK)
-	nameplate.name="SpineTitle"
-	var face:=nameplate.get_theme_font("font")
-	var pt:=19
-	while pt>14 and face.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,pt).x>329:pt-=1
-	nameplate.add_theme_font_size_override("font_size",pt)
-	nameplate.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-
 static func dress_row(b:Button,id:String)->void:
 	var motif:String=ROWS.get(id,"")
 	if id.begins_with("Design"):
