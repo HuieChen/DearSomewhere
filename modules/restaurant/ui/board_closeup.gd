@@ -8,12 +8,12 @@ const Board = "res://modules/restaurant/assets/board_above.png"
 const CENTER := Vector2(793,445)
 # Scale from the grip so the original pickup point stays under the hand.
 const REST := Vector2(1448.46,597)
-# A single optical scale per board. A mushroom alone can use more room
-# than a full basket, but neighbours keep their relative physical sizes.
+# Fit the basket first. Adjust the carrot inside its reserved space only.
+const CARROT_SCALE := .95
 const ZOOM := 4.14
 const SMALL_ZOOM := 5.15
 var _zoom := ZOOM
-var _origins := {}
+var _projections := {}
 const EDGE_HEEL := Vector2(79,101)
 const EDGE_TIP := Vector2(178,8)
 const EDGE_CENTRE := (EDGE_HEEL + EDGE_TIP)*.5
@@ -156,7 +156,7 @@ func leave() -> void:
 		record.art.queue_free()
 		record.shadow.queue_free()
 	faces.clear()
-	_origins.clear()
+	_projections.clear()
 	game.world.set_meta("closeup_live",false)
 	game.world.set_controls_enabled(not game.modal.visible and not is_instance_valid(game.service))
 	game._next_step()
@@ -173,7 +173,7 @@ func note(zh:String,en:String) -> void:
 # neighbours. The original bodies and their destination in the pan stay live.
 func _frame_food() -> void:
 	var groups:Dictionary = game.prep.batches()
-	_origins.clear()
+	_projections.clear()
 	if groups.is_empty(): return
 	var boxes := {}
 	var largest := Vector2.ZERO
@@ -225,7 +225,9 @@ func _frame_food() -> void:
 		for key in columns[i]:
 			var box:Rect2 = boxes[key]
 			var at := Vector2(x+widths[i]*.5,y+box.size.y*_zoom*.5)
-			_origins[key] = at-box.get_center()*_zoom
+			# Keep the whole batch on one scale when the knife separates it.
+			var zoom := _zoom * (CARROT_SCALE if groups[key][0].get_meta("id")=="carrot" else 1.0)
+			_projections[key] = Transform2D(0.0,Vector2.ONE*zoom,0.0,at-box.get_center()*zoom)
 			y += box.size.y*_zoom+space
 		x += widths[i]+gap
 
@@ -246,16 +248,16 @@ func _fitted_scale(columns:Array,boxes:Dictionary,desired:float) -> float:
 		fit = minf(fit,(BOARD_AREA.size.y-56*column.size())/maxf(1,extent.y))
 	return minf(fit,(BOARD_AREA.size.x-56*columns.size())/maxf(1,width))
 
-func _origin_for(body:RigidBody2D) -> Vector2:
-	if body != null: return _origins[body.get_meta("batch_uid",str(body.get_instance_id()))]
-	if _origins.size()==1: return _origins.values()[0]
-	return CENTER-game.world.cutting_board.rect().get_center()*_zoom
+func _projection_for(body:RigidBody2D) -> Transform2D:
+	if body != null: return _projections[body.get_meta("batch_uid",str(body.get_instance_id()))]
+	if _projections.size()==1: return _projections.values()[0]
+	return Transform2D(0.0,Vector2.ONE*_zoom,0.0,CENTER-game.world.cutting_board.rect().get_center()*_zoom)
 
 func project(p:Vector2,body:RigidBody2D=null) -> Vector2:
-	return _origin_for(body)+p*_zoom
+	return _projection_for(body)*p
 
 func unproject(p:Vector2,body:RigidBody2D=null) -> Vector2:
-	return game.world.to_global((p-_origin_for(body))/_zoom)
+	return game.world.to_global(_projection_for(body).affine_inverse()*p)
 
 func _process(dt:float) -> void:
 	if game.modal.visible and _armed: stop_gesture()
@@ -282,7 +284,7 @@ func _process(dt:float) -> void:
 	var has_egg := false
 	var bodies:Array = game.world._foods.get_children()
 	for body in bodies:
-		if game.prep.available(body) and not _origins.has(body.get_meta("batch_uid",str(body.get_instance_id()))):
+		if game.prep.available(body) and not _projections.has(body.get_meta("batch_uid",str(body.get_instance_id()))):
 			_frame_food()
 			break
 	for body in bodies:
@@ -306,11 +308,13 @@ func _process(dt:float) -> void:
 			add_child(art)
 			faces[id] = {"art":art,"body":body,"shadow":shadow}
 		var face:Node2D = faces[id].art
-		face.transform = Transform2D(body.rotation,Vector2.ONE*_zoom,0.0,project(body.position,body))*source.transform
+		var projection := _projection_for(body)
+		var pose := projection*Transform2D(body.rotation,body.position)
+		face.transform = pose*source.transform
 		faces[id].shadow.transform = face.transform
-		faces[id].shadow.position += Vector2(3,5+body.board_height*_zoom)
+		faces[id].shadow.position += Vector2(3,5+body.board_height*projection.x.x)
 		var poly: PackedVector2Array = body.get_meta("fragment_polygon")
-		faces[id].outline = Transform2D(body.rotation,body.get_meta("thermal_shape",Vector2.ONE)*_zoom,0.0,project(body.position,body))*poly
+		faces[id].outline = pose.scaled_local(body.get_meta("thermal_shape",Vector2.ONE))*poly
 	for id in faces.keys():
 		if not live.has(id):
 			faces[id].art.queue_free()

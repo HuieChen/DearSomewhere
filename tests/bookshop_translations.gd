@@ -1,6 +1,7 @@
 extends SceneTree
 const Desk=preload("res://scripts/bookshop/desk.gd")
 const E=Desk.Editions
+const Jacket=preload("res://scripts/bookshop/press_jacket.gd")
 var errors:=0
 var checks:=0
 var out:=""
@@ -27,6 +28,22 @@ func press(key:String)->void:
 	var btn:Button=desk.canvas.find_child(key,true,false)
 	check(is_instance_valid(btn),key)
 	if btn:btn.pressed.emit()
+
+func check_jacket(parent:Control,id:String,on_back:=false)->void:
+	var jacket:=parent.find_child("PressJacket",true,false) as Jacket
+	var n:=int(id.right(2))
+	check(jacket!=null and jacket.number==n and jacket.en==desk.en and jacket.back==on_back,"jacket "+id)
+	if not jacket:return
+	check(jacket.stock==Jacket.paper(n),"binding colour "+id)
+	var content:=""
+	for child in jacket.get_children():
+		if child is Label:
+			check(child.get_line_count()==child.get_visible_line_count() and Rect2(Vector2.ZERO,jacket.size).encloses(child.get_rect()),"jacket text "+id+" "+child.name)
+			if child.name in ["Prefix","CoverTitle","Subtitle"]:content+=child.text
+	if not on_back:
+		check(content.replace("\n","").replace(" ","")==desk.volume(id).title.replace(" ","").replace("：",""),"typeset title "+id)
+		if id=="S06":check(jacket.get_node("CoverAuthor").text==desk.byline(desk.volume(id)),"featured author")
+	else:check(jacket.has_node("BackCopy"),"back copy "+id)
 
 func scan(node:Node,context:String)->void:
 	var values:PackedStringArray=[]
@@ -132,7 +149,16 @@ func run()->void:
 					if label:check(label.get_visible_line_count()==label.get_line_count(),id+" clips "+tag)
 				if available:check(E.edition(key).lang==("en" if en else "zh"),id+" language")
 			scan(desk.canvas,id)
-			if id in endings or id in facsimiles or id=="S06":await capture(prefix+id+"-cover")
+			if id in endings or id in facsimiles or local:await capture(prefix+id+"-cover")
+			if local:
+				check_jacket(desk.canvas,id)
+				var open:Control=desk.canvas.get_node("ReadSolmereEdition")
+				check(open.get_rect()==Jacket.frame(int(id.right(2))),"cover hit area "+id)
+				press("FlipCover")
+				await process_frame
+				check_jacket(desk.canvas,id,true)
+				scan(desk.canvas,id)
+				press("FlipCover")
 			if id in ["001","008","051","S08"]:
 				await capture(prefix+id+"-jacket")
 			if local:
@@ -143,6 +169,14 @@ func run()->void:
 								check(part.height+part.y<=459,id+" overflow "+str(pt)+" "+part.text.left(25))
 				press("ReadTab")
 				scan(desk.canvas,id)
+				if id=="S09":
+					await capture(prefix+id+"-opening")
+					for spread in range(1,desk.route.pages.size()):
+						press("Next")
+						await create_timer(.32).timeout
+						check(desk.route.p==spread,"atlas spread "+str(spread))
+						scan(desk.canvas,id)
+						await capture(prefix+id+"-guide"+str(spread))
 				if id=="S06":
 					await capture(prefix+id+"-contents")
 					press("Chapter2")
@@ -185,6 +219,8 @@ func run()->void:
 						check(title.get_visible_line_count()==title.get_line_count(),local_id+" spine title")
 						spine.mouse_entered.emit()
 						check(desk.canvas.get_node("PressProof").get_meta("id")==local_id,"sample follows "+local_id)
+						check_jacket(desk.canvas.get_node("PressProof"),local_id)
+						if j==0:check_jacket(spine,local_id)
 						spine.mouse_exited.emit()
 						# Hit the exposed board on the featured copy and the face of each lower spine.
 						var contact:=Vector2(220,-25) if local_id=="S06" else spine.size*.5

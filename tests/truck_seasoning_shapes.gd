@@ -21,6 +21,13 @@ func check_plate_rack(view:Control, selector:OptionButton) -> void:
 	var shelf = game.modal_body.find_child("PlateJars",true,false)
 	var undo:Button = game.modal_body.find_child("UndoSeasoning",true,false)
 	if not verify(is_instance_valid(shelf) and selector.item_count == 12,"12 jars on the plating shelf"): return
+	var plate_size:Vector2=plate._ceramic_rect().size
+	verify(plate_size.x >= 812.0 and plate_size.y >= 566.0,"enlarging the rack keeps the plate full size")
+	for i in selector.item_count:
+		var cell:Rect2=shelf._slot(i)
+		var bottle_rect:Rect2=shelf._jar_rect(i)
+		var ratio:Vector2=bottle_rect.size/shelf._jars[i].get_size()
+		verify(cell.size.x>=87 and cell.size.y>=130 and cell.encloses(bottle_rect) and is_equal_approx(ratio.x,ratio.y) and (bottle_rect.size.x>=79 or bottle_rect.size.y>=110),"large proportional bottle and full hit area "+str(selector.get_item_metadata(i)))
 	var shelf_basis:Transform2D = shelf.get_global_transform_with_canvas()
 	var basis:Transform2D = plate.get_global_transform_with_canvas()
 	var home:Vector2 = shelf_basis*shelf._slot(0).get_center()

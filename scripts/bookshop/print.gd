@@ -7,11 +7,8 @@ const STOCK=Color("fff2d5")
 const INK=Color("323c37")
 const RED=Color("a24f39")
 const GREEN=Color("356355")
-# Muted cloth colours shared by each spine, proof, catalogue and jacket.
-const PALETTE=["59624d","7d5747","51666b","79623f","615657",
-	"465953","676342","815952","505e66","675344"]
-const PRESS_PAPER=Color("faf1db")
-const PRESS_INK=Color("3d362d")
+const Jacket=preload("res://scripts/bookshop/press_jacket.gd")
+const PALETTE=Jacket.CLOTH
 const MOTIFS=["pig","paw","feather","bread","chess-knight","building-bank","lemon","mail-opened","map","coffee"]
 const MARKS=["building-lighthouse","bike","building-store","lemon","paw","feather","dog","pig","leaf","flower","plant","tree","geometry","wave-sine","droplet","scribble","ticket","mail","rubber-stamp","ticket"]
 const ROWS={"Desk0":"search","Desk1":"books","Desk2":"bookmarks","Desk3":"writing","Desk4":"mail","My0":"library","My1":"notes","My2":"bookmark","My3":"notebook","My4":"history","My5":"book-2","CatVolume":"volume","ReadingList":"heart","Resume":"book","Press":"books","Classic":"building-bank","Picks":"quote","Zine":"file-text","All":"search","Blind":"gift","Mood":"dice","Catalogue":"search","Search":"search","Reset":"refresh","OpenSolmere":"book","ToIndex":"search","ToPress":"books","NewWork":"writing","Make":"scissors","SaveMessage":"mail","Stamp":"rubber-stamp","Genre":"stack","Keep":"archive","Preview":"eye","Export":"file-export","Bind":"book","Add101":"plus","Revisions":"history","ViewNotes":"notes","Marknote":"writing","Markunderline":"underline","Markquote":"quote","Markhighlight":"highlight","Spacing":"line-dashed","Simple":"typography","Reduce":"settings","Sea":"beach","Timer":"clock","Wish":"heart","Recommend":"quote","Finish":"check","Place":"bookmark-plus","Copy":"copy"}
@@ -92,48 +89,22 @@ static func tab(b:Button,color:=STOCK)->void:
 		b.add_theme_color_override(key,INK if color.get_luminance()>.47 else STOCK)
 
 static func cover(parent:Control,n:int,title:String,author:String,back:String,en:bool)->void:
-	var size:=Vector2(510,710)
-	var front:=Rect2(Vector2(540,60),size)
-	var c:=Color(PALETTE[n])
-	card(parent,front.grow(3),c.darkened(.24),8,14)
-	for j in 4:card(parent,Rect2(546-j,66-j,510,703),Color("f9dea7").darkened(.04*j),5)
-	var board:=card(parent,front,c,5,2)
-	card(board,Rect2(21,0,6,710),Color("160e0b30"))
-	card(board,Rect2(28,0,2,710),Color("ffeece53"))
-	card(board,Rect2(51,81,430,2),Color(PRESS_PAPER,.58))
-	print_on(board,"SOLMERE PRESS" if en else "小镇出版社",Rect2(53,22,322,53),17,PRESS_PAPER,false)
-	print_on(board,("No. %02d" if en else "第 %02d 册")%(n+1),Rect2(390,22,95,53),19,PRESS_PAPER)
-	if back!="":
-		print_on(board,back,Rect2(74,165,392,348),25,PRESS_PAPER,false)
-		icon(board,MOTIFS[n],Rect2(222,560,88,88),PRESS_PAPER)
-	elif n==5:
-		print_on(board,title,Rect2(44,89,445,65),30 if en else 40,PRESS_PAPER)
-		print_on(board,author,Rect2(55,153,424,43),21,PRESS_PAPER).name="CoverAuthor"
-		var photo:=AtlasTexture.new()
-		photo.atlas=preload("res://assets/bookshop/rodin_1979_138.jpg")
-		photo.region=Rect2(12,48,576,558)
-		var plate:=UI.texture(board,"",Rect2(66,208,402,390))
-		plate.texture=photo
-		plate.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
-		var ink:=ShaderMaterial.new()
-		ink.shader=preload("res://scripts/bookshop/plate.gdshader")
-		plate.material=ink
-		print_on(board,"An intellectual bestseller" if en else "知识界畅销读物",Rect2(55,618,321,51),19,PRESS_PAPER,false)
-		print_on(board,"Copies sold: 3" if en else "销量：3",Rect2(352,618,130,51),17,PRESS_PAPER)
-	else:
-		var plates=preload("res://scripts/bookshop/plates.gd")
-		var original:Texture2D=plates.load_plate("S%02d"%(n+1))
-		print_on(board,title,Rect2(58,93,420,167),30 if en else (35 if title.length()>17 else 39),PRESS_PAPER)
-		var picture:=AtlasTexture.new()
-		picture.atlas=original
-		picture.region=plates.crop(original,Vector2(420,314),original.get_width()<original.get_height(),"S%02d"%(n+1))
-		card(board,Rect2(54,271,426,320),PRESS_PAPER)
-		var print_art:=UI.texture(board,"",Rect2(57,274,420,314))
-		print_art.texture=picture
-		print_art.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-		print_on(board,"SOLMERE PRESS" if en else "小镇印本",Rect2(63,600,406,60),18,PRESS_PAPER)
-	card(board,Rect2(51,677,430,1),Color(PRESS_PAPER,.5))
-	grain(board,Rect2(Vector2.ZERO,size),.72)
+	var front:=Jacket.frame(n)
+	var c:=Jacket.paper(n)
+	var thickness:=2 if n in [3,8] else (9 if n in [4,6,9] else 5)
+	card(parent,front.grow(2),c.darkened(.32),5,thickness+4)
+	for j in range(thickness,0,-2):
+		card(parent,Rect2(front.position+Vector2(j,j),front.size-Vector2(2,2)),Color("f9dea7").darkened(.025*j),3)
+	var board:=Jacket.new()
+	board.imprint(n,title,author,en,back)
+	UI.place(board,parent,front)
+
+static func sample(parent:Control,n:int,title:String,author:String,en:bool,scale:float)->void:
+	var mini:=Control.new()
+	mini.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	UI.place(mini,parent,Rect2(parent.size*.5-Vector2(795,415)*scale,Vector2(1600,900)))
+	mini.scale=Vector2.ONE*scale
+	cover(mini,n,title,author,"",en)
 
 
 # The string sits above the loose reading slip. It can disappear independently

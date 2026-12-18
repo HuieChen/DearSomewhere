@@ -505,7 +505,8 @@ func spines()->void:
 		var n:int=Pile.ORDER[start+j]
 		var id:="S%02d"%n
 		var spine:=Pile.new()
-		spine.bind_copy(n,volume(id).title,Color(Print.PALETTE[n-1]),y,j)
+		var copy:=volume(id)
+		spine.bind_copy(n,copy.title,byline(copy),en,y,j)
 		canvas.add_child(spine)
 		# Upper copies occlude the back edges below, including for pointer picking.
 		canvas.move_child(spine,first)
@@ -546,16 +547,15 @@ func press_sample(id:String)->void:
 		if old.get_meta("id")==id:return
 		canvas.remove_child(old)
 		old.queue_free()
-	var sample:=action("PressProof","",Rect2(988,212,260,370),inspect.bind(id))
+	var n:=int(id.right(2))
+	var book:=volume(id)
+	var extent:=Print.Jacket.frame(n).size*.51
+	var sample:=action("PressProof","",Rect2(Vector2(1118,395)-extent*.5,extent),inspect.bind(id))
 	sample.set_meta("id",id)
-	sample.accessibility_name=volume(id).title
+	sample.accessibility_name=book.title
 	sample.pivot_offset=sample.size*.5
-	sample.rotation=.037 if int(id.right(2))%2 else -.046
-	var miniature:=Control.new()
-	miniature.mouse_filter=MOUSE_FILTER_IGNORE
-	UI.place(miniature,sample,Rect2(-270,-30,1600,900))
-	miniature.scale=Vector2(.5,.5)
-	Print.cover(miniature,int(id.right(2))-1,volume(id).title,byline(volume(id)),"",en)
+	sample.rotation=.037 if n%2 else -.046
+	Print.sample(sample,n,book.title,byline(book),en,.51)
 
 func inspect(id:String)->void:
 	cue.emit("letter_lift")
@@ -574,7 +574,7 @@ func inspect_page()->void:
 	var back:bool=route.get("back",false)
 	if local:
 		var blurb:=L("本书特别适合没有读完本书的人推荐。","Especially recommended by those who haven’t finished it.") if id=="S06" else str(book.body.split("\n")[0])
-		Print.cover(canvas,int(id.right(2))-1,book.title,byline(book),blurb if back else "",en)
+		Print.cover(canvas,int(id.right(2)),book.title,byline(book),blurb if back else "",en)
 	else:
 		Print.edition_cover(canvas,book.merged({"id":id}),en,int(Editions.edition(edition_key(id)).get("year",0)),language_line(id) if not sold else "",sold)
 	var tabs:=[]
@@ -583,7 +583,11 @@ func inspect_page()->void:
 		tabs.append(["Wish",L("移出想读","Remove from list") if lib.data.wishes.has(id) else w("book.wishlist"),"bookmark",wish.bind(id)])
 	else:
 		var open:=action("ReadSolmereEdition","",Rect2(540,60,510,710),read_book.bind(id))
-		if not local:
+		if local:
+			var bounds:=Print.Jacket.frame(int(id.right(2)))
+			open.position=bounds.position
+			open.size=bounds.size
+		else:
 			var cover:Control=canvas.get_node("EditionJacket")
 			open.position=cover.position+cover.pivot_offset*(Vector2.ONE-cover.scale)
 			open.size=cover.size*cover.scale
@@ -760,21 +764,15 @@ func blind()->void:
 			Print.wrapper(parcel,j,step,w("rec.npc"),note,caption,en,tray*3+j+1)
 		else:
 			parcel.accessibility_name=volume(id).title+"   "+caption
-			var no:=int(id.right(2))-1
-			Print.card(parcel,Rect2(0,0,366,457),Color(Print.PALETTE[no]),5,10)
-			Print.card(parcel,Rect2(16,0,5,457),Color("24160940"))
-			Print.grain(parcel,Rect2(0,0,366,457),.5)
-			Print.print_on(parcel,volume(id).title,Rect2(37,49,298,112 if id=="S06" else 147),23 if en else 29,Print.STOCK)
-			if id=="S06":Print.print_on(parcel,byline(volume(id)),Rect2(37,163,298,42),19,Print.STOCK)
-			var original:=preload("res://scripts/bookshop/plates.gd").load_plate(id)
-			var print_area:=Vector2(256,151)
-			var thumb:=AtlasTexture.new()
-			thumb.atlas=original
-			thumb.region=preload("res://scripts/bookshop/plates.gd").crop(original,print_area,original.get_width()<original.get_height(),id)
-			Print.card(parcel,Rect2(54,202,260,155),Print.STOCK)
-			var picture:=art(thumb,Rect2(56,204,256,151),parcel)
-			picture.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-			Print.print_on(parcel,caption,Rect2(22,357,322,67),21,Print.STOCK)
+			var n:=int(id.right(2))
+			var extent:=Print.Jacket.frame(n).size
+			var ratio:=minf(354./extent.x,445./extent.y)
+			parcel.size=extent*ratio
+			parcel.position+=Vector2((366-parcel.size.x)*.5,0)
+			var book:=volume(id)
+			Print.sample(parcel,n,book.title,byline(book),en,ratio)
+			Print.print_on(parcel,caption,Rect2(0,parcel.size.y+3,parcel.size.x,49),21,Print.STOCK)
+			parcel.size.y+=52
 		parcel.mouse_entered.connect(func():parcel.position.y=y-9)
 		parcel.mouse_exited.connect(func():parcel.position.y=y)
 		if step<2:

@@ -18,6 +18,21 @@ func pull(view:Control,at:Vector2)->void:
 	m.global_position=m.position
 	root.push_input(m,true)
 
+func check_board_scale(board:Control)->void:
+	for face in board.faces.values():
+		var body:RigidBody2D=face.body
+		var id:String=body.get_meta("id")
+		var source:Node2D=body.get_node("FoodArt")
+		var scale_on_board:Vector2=Vector2(face.art.transform.x.length()/source.transform.x.length(),face.art.transform.y.length()/source.transform.y.length())
+		var ratio:Vector2=scale_on_board/board._zoom
+		var expected:=.95 if id=="carrot" else 1.0
+		print("PREP_SCALE ",id," cut=",body.get_meta("cut",false)," ratio=",ratio)
+		verify(ratio.is_equal_approx(Vector2.ONE*expected),"only the carrot is reduced uniformly "+id)
+		var vertex:Vector2=body.get_meta("fragment_polygon")[0]
+		var displayed:Vector2=face.outline[0]
+		var contact:Vector2=body.to_global(vertex*body.get_meta("thermal_shape",Vector2.ONE))
+		verify(board.unproject(displayed,body).distance_to(contact)<.001,"edge matches ingredient contour "+id)
+
 func visit(day:int,place:String,minute:int)->void:
 	tag="%d-edge"%day
 	host.campaign.journey.state.day=day
@@ -46,6 +61,7 @@ func visit(day:int,place:String,minute:int)->void:
 	if not await wait_stage(service,"board"):return
 	await create_timer(.32).timeout
 	if not verify(board.faces.size()==2,"two items on board"):return
+	check_board_scale(board)
 	var center:=Vector2.ZERO
 	var weight:=0.0
 	for face in board.faces.values():
@@ -241,6 +257,7 @@ func visit(day:int,place:String,minute:int)->void:
 	print("TURN_DROP centre=",carrot," grip=",target," parts=",cuts," heading=",board._angle)
 	verify(cuts==2 and board.faces.size()==4,"one carrot cut after a turn and release")
 	verify(absf(weight-mass)<.00001,"mass conserved after grip release")
+	check_board_scale(board)
 	await snap("drop")
 	key(KEY_SPACE)
 	await settle()
