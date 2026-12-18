@@ -40,7 +40,7 @@ func stage_mail(id:String,open:bool)->Control:
         j.state.events[prior].step=j.event(prior).steps.size()
     j.state.selected=id
     j.state.day=item.day
-    j.state.briefings[str(item.day)]=true
+    j.state.get_or_add("briefings",{})[str(item.day)]=true
     var entry:Dictionary=j.state.events[id]
     entry.done=false
     entry.collected=true
@@ -116,7 +116,23 @@ func sheets(id:String)->void:
                 if id=="grandmother" and item.get_string()=="Solmere":
                     var span:=document.get_line_range(line)
                     verify(source.substr(span.x,span.y-span.x).strip_edges()!="Solmere","the town name stays with its sentence")
+    if not compare and not scan and paper.reading_stack.leaves.size()>1:
+        await roll_paper(center,1)
+        await settle(.4)
+        verify(paper.page==1,id+" wheel turns one loose page")
+        await key(KEY_PAGEUP)
+        await settle(.4)
+        verify(paper.page==0,id+" page up retraces the same stack")
+        await key(KEY_PAGEDOWN)
+        await settle(.4)
+        verify(paper.page==1,id+" page down advances")
+        await roll_paper(center,-1)
+        await settle(.4)
+        verify(paper.page==0,id+" reverse wheel returns to page one")
     if scan:
+        await roll_paper(center,1)
+        await settle(.25)
+        verify(paper.page==0 and first.scroll_vertical>0,"wheel scrolls the original within page one")
         first.scroll_vertical=120
         await process_frame
         scroll_y=first.scroll_vertical
@@ -136,10 +152,69 @@ func sheets(id:String)->void:
     await settle(.37)
     observations[id+"_vertical"]=paper.page
     if not compare:verify(paper.page==0,id+" vertical gesture cannot mark a sheet read")
+    if scan and not compare:
+        verify(first.scroll_vertical==0,"pulling the print down reaches its top edge")
+        await grab(center)
+        await mouse(center+Vector2(0,95),"move")
+        await mouse(center+Vector2(0,73),"move")
+        verify(first.scroll_vertical==22,"reversing at the top edge moves the print immediately")
+        await mouse(center,"cancel")
+        await grab(center)
+        await mouse(center-Vector2(0,18),"move")
+        var wheel:=InputEventMouseButton.new()
+        wheel.position=root.get_final_transform()*center
+        wheel.global_position=wheel.position
+        wheel.button_mask=MOUSE_BUTTON_MASK_LEFT
+        wheel.button_index=MOUSE_BUTTON_WHEEL_DOWN
+        wheel.pressed=true
+        Input.parse_input_event(wheel)
+        await process_frame
+        wheel=wheel.duplicate()
+        wheel.pressed=false
+        Input.parse_input_event(wheel)
+        await process_frame
+        var after_wheel:int=first.scroll_vertical
+        await mouse(center-Vector2(0,28),"move")
+        verify(after_wheel>18 and first.scroll_vertical==after_wheel+10,"a held drag continues from the wheel's new line")
+        await mouse(center,"cancel")
+        await grab(center)
+        await mouse(center+Vector2(-3,-48),"move")
+        verify(absi(first.scroll_vertical-48)<=1,"the print follows the pointer while held")
+        await mouse(center+Vector2(-155,-70),"move")
+        await mouse(center+Vector2(-155,-70),"up")
+        verify(paper.page==0 and absi(first.scroll_vertical-70)<=1 and not actions.has("sheet_turn"),
+            "drifting sideways while scrolling does not turn the sheet")
+        await grab(center)
+        await mouse(center+Vector2(0,-80),"move")
+        await mouse(center+Vector2(0,-80),"cancel")
+        verify(absi(first.scroll_vertical-70)<=1 and paper.page==0,"cancel returns to the previous line")
+        await grab(center)
+        await mouse(center+Vector2(2,70-scroll_y),"up")
+        verify(first.scroll_vertical==scroll_y,"a quick vertical pull works between frames")
+        await grab(center)
+        await mouse(center-Vector2(44,0),"move")
+        await mouse(center-Vector2(44,0),"up")
+        await grab(center)
+        await mouse(center+Vector2(1,-52),"move")
+        verify(first.scroll_vertical==scroll_y+52,"catching a returning sheet allows a fresh vertical pull")
+        await mouse(center,"up")
+        await settle(.22)
+        verify(first.position.is_equal_approx(home) and first.scroll_vertical==scroll_y and paper.page==0,
+            "reversing the pull brings the line back without a page turn")
     if paper.page!=0:
         await key(KEY_LEFT)
         await settle(.32)
     actions.clear()
+    if not compare:
+        await grab(center)
+        await mouse(center-page_step,"move")
+        await mouse(center-page_step,"hover")
+        await settle(.2)
+        var stack:Control=first.get_parent()
+        verify(stack.held==null and not stack.lifted and first.position.is_equal_approx(home),id+" lost mouse-up restores the paper and its buttons")
+        await mouse(center-page_step,"up")
+        await settle(.35)
+        verify(paper.page==0 and not actions.has("sheet_turn"),id+" late release cannot turn a recovered page")
     await grab(center)
     await mouse(center-page_step,"move")
     await mouse(center-page_step,"cancel")

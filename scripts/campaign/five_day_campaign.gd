@@ -761,12 +761,17 @@ func _queue_portraits()->void:
         1:_paper_count=preload("res://scripts/campaign/campaign_art.gd").LETTER_LAYERS.size()
         2:_paper_count=preload("res://scripts/campaign/postal_reconciliation_rules.gd").INITIAL.size()
         4:_paper_count=2
+        5:_paper_count=1 if not journey.state.events.dog_gift.done else 0
         _:_paper_count=0
     match day:
         1:_upcoming_portraits.assign(["nanxing_smile","nanxing_neutral","nanxing_happy","zhou_portrait"])
         2:_upcoming_portraits.assign(["xia_portrait"])
         3:_upcoming_portraits.assign(["chenyuan_portrait"])
-        5:_upcoming_portraits.assign(["nanxing_smile","yu_portrait","zhou_portrait"])
+        4:_upcoming_portraits.assign([SuppliedCast.NAONAO_PORTRAIT])
+        5:
+            _upcoming_portraits.assign(["nanxing_smile","yu_portrait","zhou_portrait"])
+            if not journey.state.events.dog_gift.done:
+                _upcoming_portraits.append_array(["nanxing_neutral","nanxing_happy","cast/community_portrait.png"])
         _:_upcoming_portraits.clear()
 
 func mount(spread_arrival:bool=false)->void:
@@ -3187,10 +3192,15 @@ func _process(delta:float)->void:
     if _paper_index<_paper_count and active() and not host.busy and host.view not in ["title","ending_still"]:
         if _portrait_day==1:
             if preload("res://scripts/campaign/campaign_art.gd").prepare_layer(_paper_index):_paper_index+=1
+        elif _portrait_day==5:
+            if preload("res://scripts/campaign/gift_photo.gd").prepare_courtyard():_paper_index+=1
         elif preload("res://scripts/campaign/desk_props.gd").prepare_one(_portrait_day,_paper_index):
             _paper_index+=1
     elif not _upcoming_portraits.is_empty() and active() and host.view!="title" and host.view!="ending_still":
-        if SuppliedCast.prepare_one(_upcoming_portraits[0]):_upcoming_portraits.pop_front()
+        var next_portrait:=_upcoming_portraits[0]
+        if next_portrait.begins_with("cast/"):
+            if preload("res://scripts/rebuild/authored_dialogue_art.gd").prepare_cast(next_portrait):_upcoming_portraits.pop_front()
+        elif SuppliedCast.prepare_one(next_portrait):_upcoming_portraits.pop_front()
     elif _near_trial and _tasting_art<17 and not host.busy and host.view not in ["title","ending_still"]:
         if preload("res://scripts/campaign/kitchen_piece.gd").prepare_tasting(_tasting_art):
             _tasting_art+=1

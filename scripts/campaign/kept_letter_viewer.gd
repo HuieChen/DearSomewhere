@@ -257,6 +257,12 @@ func _turn(direction: int) -> void:
 
 func _input(event: InputEvent) -> void:
     if phase != Phase.READING or not is_instance_valid(host.modal) or get_parent()!=host.modal:return
+    if not is_instance_valid(stack) or not stack.is_visible_in_tree():return
+    var step:=UI.paper_step(event,stack.leaves[stack.current])
+    if step!=0:
+        get_viewport().set_input_as_handled()
+        _turn(step)
+        return
     if event.is_action_pressed("ui_left") or event.is_action_pressed("ui_right"):
         var direction:=-1 if event.is_action_pressed("ui_left") else 1
         var focus:=get_viewport().gui_get_focus_owner()

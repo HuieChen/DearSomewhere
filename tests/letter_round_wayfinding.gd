@@ -380,11 +380,22 @@ func run()->void:
     if not verify(pager!=null and flyer_note!=null and ("Xianyu" if english else "咸鱼") in flyer_note.text,"the map opens at the latest source"):quit(1);return
     verify(not ("Saturday" in flyer_note.text or "Xiaoliu" in flyer_note.text or "晓六" in flyer_note.text),"the witness describes the sketch without naming the recipient")
     verify(("sketches" if english else "画我的餐车") in flyer_note.text,"the testimony connects the neighbourhood to a habit")
+    var lead_box:Rect2=flyer_note.get_global_rect()
+    print("NOTE_BOUNDS ",lead_box," on ",node("MapSourcePaper").get_global_rect()," tab ",pager.get_global_rect())
+    verify(node("MapSourcePaper").get_global_rect().encloses(lead_box) and not lead_box.intersects(pager.get_global_rect()),"the two-line note stays separate from the tab")
+    if english:verify(flyer_note.size.x<1130 and flyer_note.get_line_count()==2,"the English sandwich is not stranded on the last line")
     await shot("flyer-two-sources")
     await click("TurnMapTestimony")
     verify("Maya" in flyer_note.text and "2 / 2" in pager.text,"the earlier witness can be reread on the map")
     verify(("ducklings" if english else "小鸭子") in flyer_note.text and not ("Saturday" in flyer_note.text or "Xiaoliu" in flyer_note.text or "晓六" in flyer_note.text),"the bookshop supplies a different observation, not the answer")
     await shot("flyer-first-witness")
+    var paper_point:Vector2=flyer_note.get_global_rect().get_center()
+    await roll_paper(Vector2(840,380),-1)
+    verify("2 / 2" in pager.text,"a wheel over the town does not turn the note")
+    for step_dir:int in [1,-1,-1,1]:
+        await roll_paper(paper_point,step_dir)
+        var folio:="1 / 2" if step_dir<0 else "2 / 2"
+        verify(folio in pager.text and host.campaign.current_hunch()==chosen_stop,"map wheel stops at the ends and keeps the destination "+folio)
     await key(KEY_PAGEUP)
     verify("1 / 2" in pager.text and j.token()=="offer:1" and host.campaign.current_hunch()==chosen_stop,"paging returns to the latest source without changing the chosen destination")
     await key(KEY_ESCAPE)
@@ -488,17 +499,7 @@ func run()->void:
     var wheel_page:=0
     for wheel_step:int in [-1,1,1,-1,-1]:
         wheel_page=clampi(wheel_page+wheel_step,0,last_note)
-        var wheel:=InputEventMouseButton.new()
-        wheel.position=root.get_final_transform()*slip_center
-        wheel.global_position=wheel.position
-        wheel.pressed=true
-        wheel.button_index=MOUSE_BUTTON_WHEEL_DOWN if wheel_step==1 else MOUSE_BUTTON_WHEEL_UP
-        Input.parse_input_event(wheel)
-        await process_frame
-        wheel=wheel.duplicate() as InputEventMouseButton
-        wheel.pressed=false
-        Input.parse_input_event(wheel)
-        await process_frame
+        await roll_paper(slip_center,wheel_step)
         verify(carried_notes.page==wheel_page and source_row.text==carried_notes.pages[wheel_page],"wheel on paper stops at the edge or turns one page")
     var source_count:int=node("FieldNotes").pages.size()
     for tab_index in range(1,source_count):

@@ -88,6 +88,19 @@ func _check_street_queries() -> void:
     verify(Rules.initial("inventory",saved,{}).gap==7,
         "leave a player's tentative count alone if no card is in hand")
     var j := State.new()
+    const Loft = preload("res://scripts/campaign/postal_loft.gd")
+    const Prints = preload("res://scripts/campaign/grandma_photos.gd")
+    for morning in range(1,6):
+        j.state=j._first_morning()
+        j.state.day=morning
+        verify(Loft.passage_images(j).size()==1,"without a key no photograph is fetched on day %d"%morning)
+        j.state.evidence.attic_key=true
+        var before:=JSON.stringify(j.state)
+        var paths:=Loft.passage_images(j)
+        for id:String in ["young_photo","departure_photo","rae_photo"]:
+            var available:bool=morning>int({"young_photo":1,"departure_photo":2,"rae_photo":4}[id])
+            verify(paths.has(Prints.info(id).path)==available,"only past nights in the morning "+str(morning)+" "+id)
+        verify(JSON.stringify(j.state)==before,"preparing a room never awards a print")
     var original := JSON.stringify(j.catalog)
     var counts := [0, 0, 0, 0, 0]
     for story: Dictionary in j.catalog.events:
@@ -148,6 +161,10 @@ func _observe_frame() -> void:
             if elapsed > _hotspots[key].peak:
                 _hotspots[key].peak = elapsed
                 _hotspots[key].where = _previous_step + " -> " + step
+        if token=="old_quarrel:1" and "ShowCarriedLetter" in _previous_step and "CampaignConversation" in step:
+            print("NAONAO_DIALOGUE_US ",elapsed)
+        if token=="dog_gift:1" and "CampaignPaper" in step and not "CampaignPaper" in _previous_step:
+            print("GIFT_PHOTOS_US ",elapsed)
         if "SaturdayComic" in step and "SaturdayComic" not in _previous_step:
             print("COMIC_LOAD_US ", elapsed)
         if elapsed >= 50000:

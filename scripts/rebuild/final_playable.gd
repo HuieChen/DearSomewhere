@@ -75,7 +75,7 @@ const _KITCHEN_MATERIALS := [
 const STREET_SCENE_SCRIPT := "res://scripts/rebuild/coastal_road.gd"
 var _street_scene_script:Script
 var _street_loading := false
-var _passage_backdrop:=""
+var _passage_images:Array[String]=[]
 const TRUCK_IMPL := "res://modules/restaurant/restaurant.gd"
 const TRUCK_SCRIPT := "res://scripts/campaign/food_truck_cooking.gd"
 var _truck_script:GDScript
@@ -191,9 +191,9 @@ func _warm_arrival_art()->void:
 	if is_inside_tree():PaperMap.prepare_map(self)
 
 func _exit_tree()->void:
-	if not _passage_backdrop.is_empty():
-		ResourceLoader.load_threaded_get(_passage_backdrop)
-		_passage_backdrop=""
+	for pending in _passage_images:
+		ResourceLoader.load_threaded_get(pending)
+	_passage_images.clear()
 	if _street_loading:
 		ResourceLoader.load_threaded_get(STREET_SCENE_SCRIPT)
 		_street_loading=false
@@ -3209,14 +3209,20 @@ func _map(return_to_paper:Callable=Callable(),from_bag:=true,restore_source:Stri
 		var thought:=UI.label(paper,"",note_bounds,27,UI.INK)
 		thought.add_theme_font_override("font",UI.ACTION_FONT)
 		thought.add_theme_constant_override("line_spacing",-2)
-		if field_notes.size()>1:field_notes=PaperMap.source_pages(field_notes,thought)
+		# A lone long quotation gets the full width first. Reserve the
+		# turn tab only when it actually needs a second leaf.
+		if field_notes.size()==1:
+			thought.text=field_notes[0]
+			if thought.get_line_count()>2:thought.size.x=1211
+		if field_notes.size()>1 or thought.get_line_count()>2:
+			field_notes=PaperMap.source_pages(field_notes,thought)
 		thought.name="MapLetterLead"
 		thought.mouse_filter=Control.MOUSE_FILTER_IGNORE
 		thought.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		thought.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 		thought.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-		thought.text=field_notes[0]
-		if field_notes.size()>1:
+		if field_notes.size()==1:PaperMap.layout_source(thought,field_notes[0],false)
+		else:
 			var turn:=UI.tool_action(paper,"",Rect2(1260,24,222,60),map.turn_source.bind(1))
 			turn.name="TurnMapTestimony"
 			turn.tooltip_text=_tr("翻看线索（Page Up / Page Down）","Browse clues (Page Up / Page Down)")
@@ -3308,22 +3314,26 @@ func _change_scene(build:Callable, overnight:=false, arrival_family:="", interio
 	if is_instance_valid(walker):walker.cancel();walker.manual_enabled=false
 	var fade:=_make_scene_passage(false)
 	fade.blackout=overnight
-	# The loft and cover are full-size imports. Decode while the previous
-	# view is still live. The transition only holds the resource until the
-	# new TextureRect takes it, including when leaving the credits early.
-	var backdrop:=""
+	# Prepare the originals while the outgoing room is still drawn. The
+	# loose prints are only requested for the evenings already accessible.
+	var images:Array[String]=[]
 	if build==_title:
-		backdrop=COVER_BACKGROUND
+		images.append(COVER_BACKGROUND)
 	elif build==Callable(campaign,"_build_loft"):
-		backdrop=str(preload("res://scripts/campaign/campaign_art.gd").get_binding("loft_background"))
-	if not backdrop.is_empty() and not ResourceLoader.has_cached(backdrop):
-		if ResourceLoader.load_threaded_request(backdrop,"Texture2D")==OK:
-			_passage_backdrop=backdrop
-			while ResourceLoader.load_threaded_get_status(backdrop)==ResourceLoader.THREAD_LOAD_IN_PROGRESS:
-				await get_tree().process_frame
-				if not is_inside_tree() or _passage_backdrop.is_empty():return
-			fade.set_meta("backdrop",ResourceLoader.load_threaded_get(backdrop))
-			_passage_backdrop=""
+		images=preload("res://scripts/campaign/postal_loft.gd").passage_images(campaign.journey)
+	for path in images:
+		if not path.is_empty() and not ResourceLoader.has_cached(path) and ResourceLoader.load_threaded_request(path,"Texture2D")==OK:
+			_passage_images.append(path)
+	var prepared:Array[Resource]=[]
+	while not _passage_images.is_empty():
+		var path:String=_passage_images[0]
+		while ResourceLoader.load_threaded_get_status(path)==ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			await get_tree().process_frame
+			if not is_inside_tree() or _passage_images.is_empty():return
+		var loaded:=ResourceLoader.load_threaded_get(path)
+		_passage_images.pop_front()
+		if loaded!=null:prepared.append(loaded)
+	if not prepared.is_empty():fade.set_meta("passage_art",prepared)
 	if not interior.is_empty() and interior!=_interior_id:
 		const Bitmap=preload("res://scripts/rebuild/authored_bitmap.gd")
 		var path:=SHOP_ART+interior+".webp"

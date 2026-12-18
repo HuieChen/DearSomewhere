@@ -84,12 +84,29 @@ static func speech_position(body:Rect2,extent:Vector2,frame:Rect2,others:Array[R
 
 static func is_character(file:String)->bool:
 	return REPLACEMENTS.has(file) or file.begins_with("cast/") or file.begins_with("supplied/")
+static func _source_path(file:String)->String:
+	var path:String=CAST_BASE+REPLACEMENTS[file] if REPLACEMENTS.has(file) else (CAST_BASE+file.trim_prefix("cast/") if file.begins_with("cast/") else BASE+file)
+	if file=="paper_dialogue.png":path=DIALOGUE_PAPER_FILE
+	return path
+
+# Use the very same upload and crop as a spontaneous conversation. If the
+# player gets there early, texture() consumes the pending job exactly once.
+static func prepare_cast(file:String)->bool:
+	if cache.has(file+str(true)):return true
+	const Bitmap=preload("res://scripts/rebuild/authored_bitmap.gd")
+	var path:=_source_path(file)
+	if not Bitmap.queued(path):
+		Bitmap.prepare_image(path)
+		return false
+	if not Bitmap.ready_to_upload(path):return false
+	texture(file)
+	return true
+
 static func texture(file:String, crop:bool=true)->Texture2D:
 	if file.begins_with("supplied/"):return preload("res://scripts/rebuild/supplied_character_art.gd").texture(file)
 	var key:=file+str(crop)
 	if cache.has(key):return cache[key]
-	var path:String=CAST_BASE+REPLACEMENTS[file] if REPLACEMENTS.has(file) else (CAST_BASE+file.trim_prefix("cast/") if file.begins_with("cast/") else BASE+file)
-	if file=="paper_dialogue.png":path=DIALOGUE_PAPER_FILE
+	var path:=_source_path(file)
 	var pixels:=preload("res://scripts/rebuild/authored_bitmap.gd").take_image(path)
 	if pixels==null:return null
 	var tex:=ImageTexture.create_from_image(pixels)

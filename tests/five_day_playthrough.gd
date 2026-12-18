@@ -72,6 +72,19 @@ func resume_from_cover()->bool:
     while host.view=="title" and Time.get_ticks_msec()<until:await process_frame
     return verify(host.view!="title" and int(host.campaign.journey.state.day)==day,"chapter opens the saved location")
 
+func roll_paper(point:Vector2,step:int)->void:
+    var wheel:=InputEventMouseButton.new()
+    wheel.position=root.get_final_transform()*point
+    wheel.global_position=wheel.position
+    wheel.pressed=true
+    wheel.button_index=MOUSE_BUTTON_WHEEL_DOWN if step==1 else MOUSE_BUTTON_WHEEL_UP
+    Input.parse_input_event(wheel)
+    await process_frame
+    wheel=wheel.duplicate() as InputEventMouseButton
+    wheel.pressed=false
+    Input.parse_input_event(wheel)
+    await process_frame
+
 func key(code:Key)->void:
     var event:=InputEventKey.new();event.keycode=code;event.physical_keycode=code;event.pressed=true;Input.parse_input_event(event)
     await process_frame
@@ -1005,6 +1018,12 @@ func operate(journey,current:Dictionary,token:String,language:String,quarrel_cho
                 await process_frame
         "write":
             await click("Cutout_leaf")
+            verify(node("LetterCutout")!=null and host.modal.answer.get("cutout","")=="leaf","the cutout appears before the background checkpoint")
+            # The editor responds without blocking on disk. A fixed-fps run
+            # can finish a click in less time than a single checkpoint.
+            var saved_by:=Time.get_ticks_msec()+5000
+            while journey._letter_write!=null and Time.get_ticks_msec()<saved_by:
+                await process_frame
             verify(str(journey.work(journey.current_id()).get("answer",{}).get("cutout","")) == "leaf", "letter cutout saved before sealing")
             await click_at(node("LetterText").get_global_rect().get_center())
             for character:String in "Dear Somewhere, I will keep walking.":

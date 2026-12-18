@@ -76,6 +76,17 @@ func run() -> void:
         var rail_gap := first.get_v_scroll_bar().get_global_rect().position.x - (bounds.get_center().x + print_width * .5)
         verify(rail_gap >= 0.0 and rail_gap <= 20.0, "the scroll bar sits next to the actual inked sheet at %d" % width)
         verify(host.modal.finish_button.disabled, "the letter starts unread at %d" % width)
+        await key(KEY_END)
+        var rail := first.get_v_scroll_bar()
+        verify(first.scroll_vertical>0 and is_equal_approx(rail.value+rail.page,rail.max_value),
+            "End reaches the last line at %d" % width)
+        await key(KEY_UP)
+        verify(rail.value+rail.page<rail.max_value and host.modal.page==0, "Up reads the previous lines at %d" % width)
+        await key(KEY_HOME)
+        await key(KEY_DOWN)
+        verify(first.scroll_vertical>0 and host.modal.page==0, "Down reads within this page at %d" % width)
+        await key(KEY_HOME)
+        verify(first.scroll_vertical==0 and host.modal.answer.seen.size()==1, "Home does not advance the story at %d" % width)
         await wheel_over(first, .50)
         verify(first.scroll_vertical > 0, "the middle of the print scrolls at %d" % width)
         await wheel_over(first, .32)
@@ -83,6 +94,17 @@ func run() -> void:
             quit(1)
             return
         var position := first.scroll_vertical
+        host.preferences.set_value("language","zh")
+        await settle()
+        verify(node("WarFacsimileScroll")==null and host.modal.page==0, "the translation uses the same page at %d" % width)
+        host.preferences.set_value("language","en")
+        await settle()
+        first = node("WarFacsimileScroll") as ScrollContainer
+        if not verify(first!=null, "return to the original at %d" % width):
+            quit(1)
+            return
+        verify(first.scroll_vertical==position and host.modal.finish_button.disabled and host.modal.answer.seen.size()==1,
+            "translation preserves the line and leaves later pages unread at %d" % width)
         for i in range(1, 7):
             if not await click("PageNext"):
                 quit(1)
@@ -114,6 +136,37 @@ func run() -> void:
         await key(KEY_ESCAPE)
         await settle(.3)
         verify(not is_instance_valid(host.modal), "Escape returns to the counter at %d" % width)
+        if not verify(journey.load_journey() and not journey.recovered_backup, "load the current on-disk save at %d" % width):
+            quit(1)
+            return
+        mount_letter(step)
+        await settle(.35)
+        var reopened := node("WarFacsimileScroll") as ScrollContainer
+        verify(reopened!=null and reopened.scroll_vertical==position and not host.modal.finish_button.disabled,
+            "reopening restores the line and all seven read pages at %d" % width)
+        await shot("war-resume-%d" % width)
+        await key(KEY_PAGEDOWN)
+        var second := node("WarFacsimileScroll") as ScrollContainer
+        if not verify(second!=null and second.scroll_vertical==0, "page two starts at its own top at %d" % width):
+            quit(1)
+            return
+        await wheel_over(second,.5)
+        var other_line := second.scroll_vertical
+        verify(other_line>0 and other_line!=position, "read two originals to distinct lines at %d" % width)
+        await key(KEY_ESCAPE)
+        await settle(.3)
+        verify(journey.load_journey() and not journey.recovered_backup, "save a second bookmark on closing at %d" % width)
+        mount_letter(step)
+        await settle(.35)
+        second = node("WarFacsimileScroll") as ScrollContainer
+        verify(second!=null and host.modal.page==1 and second.scroll_vertical==other_line,
+            "resume on page two at its own line at %d" % width)
+        await key(KEY_PAGEUP)
+        first = node("WarFacsimileScroll") as ScrollContainer
+        verify(first!=null and host.modal.page==0 and first.scroll_vertical==position,
+            "page one also kept its place across both reloads at %d" % width)
+        await key(KEY_ESCAPE)
+        await settle(.3)
     print("WAR_FACSIMILE checks=", checks, " failures=", errors.size())
     if errors.is_empty():
         root.propagate_notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)

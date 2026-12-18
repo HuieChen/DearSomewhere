@@ -66,6 +66,15 @@ class Glint extends Node2D:
         draw_polyline(star,Color("744b31"),2.8,true)
         draw_circle(Vector2.ZERO,2.2,Color("d5994d"),true,-1,true)
 
+static func passage_images(journey)->Array[String]:
+    var result:Array[String]=[str(Art.get_binding("loft_background"))]
+    for night in mini(4,journey.attic_unlocked_day()):
+        for object:Dictionary in journey.catalog.nights[night].objects:
+            if object.has("manuscript") or not object.has("photo"):continue
+            var path:=str(Photos.info(object.photo).get("path",""))
+            if not path.is_empty() and not path in result:result.append(path)
+    return result
+
 func configure(value: Node) -> void:
     controller = value
     name = "PostalSecondFloor"
