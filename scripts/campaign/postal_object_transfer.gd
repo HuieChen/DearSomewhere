@@ -219,13 +219,8 @@ class FieldNotes extends Control:
             if mail:mail.grab_focus()
             return
         if pages.size()<2:return
-        if event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
-            if not slip.get_global_rect().has_point(event.position):return
-            # A trackpad coast should stop at the end, never wrap to page one.
-            var step:=1 if event.button_index==MOUSE_BUTTON_WHEEL_DOWN else -1
-            if page+step>=0 and page+step<pages.size():_turn(step)
-            get_viewport().set_input_as_handled()
-            return
-        if event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_PAGEUP,KEY_PAGEDOWN]:
-            _turn(1 if event.keycode==KEY_PAGEDOWN else -1)
-            get_viewport().set_input_as_handled()
+        var step:=UI.paper_step(event,slip)
+        if step==0:return
+        get_viewport().set_input_as_handled()
+        if event is InputEventMouseButton and (page+step<0 or page+step>=pages.size()):return
+        _turn(step)

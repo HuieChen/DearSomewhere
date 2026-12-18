@@ -2325,6 +2325,16 @@ func _input(input: InputEvent) -> void:
         if input is InputEventMouse:trial_keys=false
         elif input is InputEventKey or input is InputEventJoypadButton:trial_keys=true
         _trial_transfer_release(input)
+    # The seven English facsimiles are scrolling documents. Only loose,
+    # fully visible sheets use the wheel to turn the physical page.
+    if is_instance_valid(reading_stack) and reading_stack.is_visible_in_tree():
+        var step_dir:=UI.paper_step(input,reading_stack.leaves[reading_stack.current])
+        if step_dir!=0:
+            get_viewport().set_input_as_handled()
+            for tool in area.get_children():
+                if tool is Desk and tool.pointer_down:return
+            reading_stack.turn(step_dir)
+            return
     if turn_scan.is_valid():
         var turn := 0
         if input.is_action_pressed("ui_left"):

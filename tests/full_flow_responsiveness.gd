@@ -148,6 +148,10 @@ func _observe_frame() -> void:
             if elapsed > _hotspots[key].peak:
                 _hotspots[key].peak = elapsed
                 _hotspots[key].where = _previous_step + " -> " + step
+        if token=="old_quarrel:1" and "ShowCarriedLetter" in _previous_step and "CampaignConversation" in step:
+            print("NAONAO_DIALOGUE_US ",elapsed)
+        if token=="dog_gift:1" and "CampaignPaper" in step and not "CampaignPaper" in _previous_step:
+            print("GIFT_PHOTOS_US ",elapsed)
         if "SaturdayComic" in step and "SaturdayComic" not in _previous_step:
             print("COMIC_LOAD_US ", elapsed)
         if elapsed >= 50000:

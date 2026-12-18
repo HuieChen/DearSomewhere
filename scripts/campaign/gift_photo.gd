@@ -6,6 +6,19 @@ const OFFICE = preload("res://assets/authoring/post_office_20261120/post_office_
 const STREET = "res://assets/authoring/streets_20261101/community_morning.png"
 const COURTYARD = Rect2i(1730,32,1020,590)
 
+# The garden photograph samples a small part of a full street. Decode
+# the crop during the last morning, then share it with both frame sizes.
+static func prepare_courtyard()->bool:
+	const Bitmap=preload("res://scripts/rebuild/authored_bitmap.gd")
+	var key:="%s|%s"%[STREET,COURTYARD]
+	if Supplied.cache.has(key):return true
+	if not Bitmap.queued(key):
+		Bitmap.prepare_image(STREET,true,COURTYARD)
+		return false
+	if not Bitmap.ready_to_upload(key):return false
+	Supplied.world_texture(STREET,COURTYARD)
+	return true
+
 static func draw_pair(canvas: Control, paper: Rect2, garden: bool) -> void:
 	var bg: Texture2D = Supplied.world_texture(STREET, COURTYARD) if garden else OFFICE
 	var scene := Rect2(Vector2.ZERO, bg.get_size()) if garden else Rect2(3170,300,1770,1100)

@@ -3209,14 +3209,20 @@ func _map(return_to_paper:Callable=Callable(),from_bag:=true,restore_source:Stri
 		var thought:=UI.label(paper,"",note_bounds,27,UI.INK)
 		thought.add_theme_font_override("font",UI.ACTION_FONT)
 		thought.add_theme_constant_override("line_spacing",-2)
-		if field_notes.size()>1:field_notes=PaperMap.source_pages(field_notes,thought)
+		# A lone long quotation gets the full width first. Reserve the
+		# turn tab only when it actually needs a second leaf.
+		if field_notes.size()==1:
+			thought.text=field_notes[0]
+			if thought.get_line_count()>2:thought.size.x=1211
+		if field_notes.size()>1 or thought.get_line_count()>2:
+			field_notes=PaperMap.source_pages(field_notes,thought)
 		thought.name="MapLetterLead"
 		thought.mouse_filter=Control.MOUSE_FILTER_IGNORE
 		thought.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		thought.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 		thought.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-		thought.text=field_notes[0]
-		if field_notes.size()>1:
+		if field_notes.size()==1:PaperMap.layout_source(thought,field_notes[0],false)
+		else:
 			var turn:=UI.tool_action(paper,"",Rect2(1260,24,222,60),map.turn_source.bind(1))
 			turn.name="TurnMapTestimony"
 			turn.tooltip_text=_tr("翻看线索（Page Up / Page Down）","Browse clues (Page Up / Page Down)")

@@ -99,6 +99,23 @@ static func source_pages(sources:Array[String],label:Label,max_lines:int=2)->Arr
 		if not rest.is_empty():pages.append(rest)
 	return pages
 
+# Keep the recorded words intact for bookmarks and language changes.
+# Narrow an uneven pair of lines towards the shortest two-line measure.
+static func layout_source(label:Label,words:String,paged:bool)->void:
+	var width:=1211.0 if paged else 1460.0
+	label.text=words
+	label.size=Vector2(width,98)
+	var right:=width
+	if label.get_line_count()==2 and not "\n" in words:
+		var left:=width*.5
+		for probe in 5:
+			var test:=ceilf((left+right)*.5)
+			label.size.x=test
+			if label.get_line_count()>2:left=test
+			else:right=test
+	label.size=Vector2(right,98)
+	label.position.x=24+floorf((width-right)*.5)
+
 func bind_sources(sources:Array[String],caption:Label,button:Button,title:String)->void:
 	_sources=sources
 	_source_label=caption
@@ -112,7 +129,7 @@ func turn_source(direction:int)->void:
 	_display_source()
 
 func _display_source()->void:
-	_source_label.text=_sources[_source_index]
+	layout_source(_source_label,_sources[_source_index],true)
 	preload("res://scripts/ui/navigation_mark.gd").caption(_source_button,"%s  %d / %d  ▶" % [_source_title,_source_index+1,_sources.size()])
 	preload("res://scripts/ui/paper_ui.gd").fit_action(_source_button,21)
 	_source_button.accessibility_name=_source_button.tooltip_text+" · "+_source_button.text
@@ -298,11 +315,16 @@ func _hotspot_at(viewport_point:Vector2)->Button:
 
 func _input(event:InputEvent)->void:
 	if not is_visible_in_tree():return
-	if _sources.size()>1 and event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_PAGEUP,KEY_PAGEDOWN]:
-		turn_source(-1 if event.keycode==KEY_PAGEUP else 1)
-		_host().sound.play("paper")
-		get_viewport().set_input_as_handled()
-		return
+	if _sources.size()>1 and (event is InputEventMouseButton or event is InputEventKey):
+		var step:=preload("res://scripts/ui/paper_ui.gd").paper_step(event,_source_label.get_parent())
+		if step!=0:
+			var trail:=get_parent().get_node_or_null("LetterTrail")
+			if trail and trail.held:return
+			get_viewport().set_input_as_handled()
+			if event is InputEventMouseButton and (_source_index+step<0 or _source_index+step>=_sources.size()):return
+			turn_source(step)
+			_host().sound.play("paper")
+			return
 	# Focus can also change programmatically or on a mouse press. Only an
 	# actual navigation event replaces the pointer's current target.
 	if event is InputEventKey and event.pressed and event.keycode in [KEY_TAB,KEY_LEFT,KEY_RIGHT,KEY_UP,KEY_DOWN,KEY_ENTER,KEY_KP_ENTER,KEY_SPACE]:

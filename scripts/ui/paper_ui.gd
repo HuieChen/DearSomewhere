@@ -217,6 +217,20 @@ static func paper_heading(parent:Node,text:String,rect:Rect2,points:int=28)->Lab
 	title.text=text
 	return title
 
+# Page keys work from the focused view. A wheel belongs only to the paper
+# under the cursor, never to its background or to a drag in progress.
+static func paper_step(event:InputEvent, paper:Control)->int:
+	if event is InputEventMouseButton:
+		if not event.pressed or event.canceled or event.ctrl_pressed or event.alt_pressed or event.meta_pressed or event.shift_pressed:return 0
+		if event.button_index not in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:return 0
+		if event.button_mask & (MOUSE_BUTTON_MASK_LEFT | MOUSE_BUTTON_MASK_RIGHT | MOUSE_BUTTON_MASK_MIDDLE):return 0
+		if not paper.is_visible_in_tree() or not Rect2(Vector2.ZERO,paper.size).has_point(paper.get_global_transform_with_canvas().affine_inverse()*event.position):return 0
+		return 1 if event.button_index==MOUSE_BUTTON_WHEEL_DOWN else -1
+	elif event is InputEventKey and event.pressed and not event.echo and not event.ctrl_pressed and not event.alt_pressed and not event.meta_pressed:
+		if event.keycode==KEY_PAGEUP:return -1
+		if event.keycode==KEY_PAGEDOWN:return 1
+	return 0
+
 static func label(parent: Node, text: String, rect: Rect2, font_size: int = 22, color: Color = INK) -> Label:
 	var l = Label.new()
 	l.text = text

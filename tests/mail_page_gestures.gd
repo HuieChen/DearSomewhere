@@ -40,7 +40,7 @@ func stage_mail(id:String,open:bool)->Control:
         j.state.events[prior].step=j.event(prior).steps.size()
     j.state.selected=id
     j.state.day=item.day
-    j.state.briefings[str(item.day)]=true
+    j.state.get_or_add("briefings",{})[str(item.day)]=true
     var entry:Dictionary=j.state.events[id]
     entry.done=false
     entry.collected=true
@@ -116,7 +116,23 @@ func sheets(id:String)->void:
                 if id=="grandmother" and item.get_string()=="Solmere":
                     var span:=document.get_line_range(line)
                     verify(source.substr(span.x,span.y-span.x).strip_edges()!="Solmere","the town name stays with its sentence")
+    if not compare and not scan and paper.reading_stack.leaves.size()>1:
+        await roll_paper(center,1)
+        await settle(.4)
+        verify(paper.page==1,id+" wheel turns one loose page")
+        await key(KEY_PAGEUP)
+        await settle(.4)
+        verify(paper.page==0,id+" page up retraces the same stack")
+        await key(KEY_PAGEDOWN)
+        await settle(.4)
+        verify(paper.page==1,id+" page down advances")
+        await roll_paper(center,-1)
+        await settle(.4)
+        verify(paper.page==0,id+" reverse wheel returns to page one")
     if scan:
+        await roll_paper(center,1)
+        await settle(.25)
+        verify(paper.page==0 and first.scroll_vertical>0,"wheel scrolls the original within page one")
         first.scroll_vertical=120
         await process_frame
         scroll_y=first.scroll_vertical
@@ -140,6 +156,16 @@ func sheets(id:String)->void:
         await key(KEY_LEFT)
         await settle(.32)
     actions.clear()
+    if not compare:
+        await grab(center)
+        await mouse(center-page_step,"move")
+        await mouse(center-page_step,"hover")
+        await settle(.2)
+        var stack:Control=first.get_parent()
+        verify(stack.held==null and not stack.lifted and first.position.is_equal_approx(home),id+" lost mouse-up restores the paper and its buttons")
+        await mouse(center-page_step,"up")
+        await settle(.35)
+        verify(paper.page==0 and not actions.has("sheet_turn"),id+" late release cannot turn a recovered page")
     await grab(center)
     await mouse(center-page_step,"move")
     await mouse(center-page_step,"cancel")

@@ -209,6 +209,10 @@ func _preview(index:int,delta:Vector2)->void:
 
 func _handle(event:InputEvent,index:int)->void:
     if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
+        if event.canceled and event.pressed:
+            _release_grip()
+            accept_event()
+            return
         if event.pressed:
             if turn_motion and turn_motion.is_running():
                 accept_event()
@@ -247,6 +251,10 @@ func _handle(event:InputEvent,index:int)->void:
             return
         accept_event()
     elif event is InputEventMouseMotion and held!=null:
+        if not (event.button_mask&MOUSE_BUTTON_MASK_LEFT):
+            _release_grip()
+            accept_event()
+            return
         var delta:Vector2=get_global_transform().affine_inverse()*event.global_position-start
         if not lifted and absf(delta.x)<maxf(4.0,absf(delta.y)):return
         _preview(index,delta+grip_offset)
@@ -255,12 +263,18 @@ func _handle(event:InputEvent,index:int)->void:
         accept_event()
         turn(1 if index==current else -1)
 
+func _release_grip()->void:
+    if held==null:return
+    held.position=at_rest
+    held=null
+    grip_offset=Vector2.ZERO
+    direction=0
+    _lift(false)
+    _arrange()
+
 func _notification(what:int)->void:
-    if what==NOTIFICATION_WM_WINDOW_FOCUS_OUT and held!=null:
-        held.position=at_rest
-        held=null
-        _lift(false)
-        _arrange()
+    if what in [NOTIFICATION_WM_WINDOW_FOCUS_OUT,NOTIFICATION_APPLICATION_FOCUS_OUT]:
+        _release_grip()
 
 
 static func paginate_stock(parent:Control, paragraphs:Array, id:String, role:String, well:Rect2, en:bool)->Array:
