@@ -101,6 +101,10 @@ func run()->void:
             await create_timer(.2).timeout
         await finish()
         return
+    if OS.get_environment("CUT_QA_CLARITY")=="1":
+        await stock_sizes(board)
+        await finish()
+        return
     var Cutting=load("res://modules/restaurant/domain/cutting_material.gd")
     var expected:={"mushroom":"mushroom","carrot":"root","potato":"root","onion":"crisp","cucumber":"crisp","zucchini":"crisp","tomato":"juicy","lettuce":"leaf","chicken":"protein","tofu":"delicate"}
     for id:String in expected:
@@ -264,6 +268,17 @@ func stock_sizes(board:Control)->void:
         check(face.body.get_meta("id")==id and inside,"whole contour fits "+id)
         check(is_equal_approx(sx,sy) and sx>3.08,"larger without distortion "+id)
         print("STOCK_SIZE ",id," ",sx," ",sy)
+        if OS.get_environment("CUT_QA_CLARITY")=="1":
+            # Wait for the landing bounce so the two captures align.
+            await create_timer(.42).timeout
+            var library=load("res://modules/restaurant/assets/sprite_library.gd")
+            var paint:Texture2D=library.food(library.art_id(face.art.definition))
+            var dim:=paint.get_size()
+            var span:Vector2=library.fit(paint,Vector2.ZERO,Vector2(78,78)).size
+            var drawn:Vector2=span*face.art.global_transform.get_scale().abs()
+            var magnification:=maxf(drawn.x/dim.x,drawn.y/dim.y)
+            print("NEAR ",id," ",dim," ",drawn," ",magnification)
+            await snap("board-"+id)
         inspected+=1
     check(inspected>=basket.FIRST.size(),"at least the first fridge shelf was measured")
 
