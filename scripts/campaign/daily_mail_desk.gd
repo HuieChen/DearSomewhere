@@ -252,6 +252,7 @@ func _letter(id:String,index:int,total:int)->Button:
             controller.open_desk()
             return
         lifting=true
+        if id=="war_letter":controller.prepare_irene_stock(btn)
         btn.picked_up=true
         if btn.hover_motion:btn.hover_motion.kill()
         btn.z_index=1

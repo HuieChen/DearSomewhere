@@ -1433,20 +1433,29 @@ func _prepare_print(holder: Control, current: Dictionary) -> void:
     if not _loading_print.is_empty() or current.get("ambient",false):return
     for key:String in current.get("gives",{}):
         if not Photos.has(key):continue
-        var path:=str(Photos.info(key).path)
-        if ResourceLoader.has_cached(path):
-            holder.set_meta("next_print",load(path))
-            return
-        if ResourceLoader.load_threaded_request(path,"Texture2D")!=OK:return
-        _loading_print=path
-        while ResourceLoader.load_threaded_get_status(path)==ResourceLoader.THREAD_LOAD_IN_PROGRESS:
-            await get_tree().process_frame
-            if _loading_print!=path:return
-        var texture:=ResourceLoader.load_threaded_get(path) as Texture2D
-        _loading_print=""
-        if texture!=null and is_instance_valid(holder) and holder.is_inside_tree():
-            holder.set_meta("next_print",texture)
+        _hold_paper_texture(holder,str(Photos.info(key).path),"next_print")
         return
+
+func prepare_irene_stock(holder:Control)->void:
+    # Warm only the blank stock under the flap. The seven scans still wait
+    # for collection and reading permission in CampaignPaper.
+    var stock:Dictionary=AuthoredMail.CATALOG.data["war_sheet"]
+    _hold_paper_texture(holder,AuthoredMail.ROOT+str(stock.get("cutout",stock.file)),"blank_stock")
+
+func _hold_paper_texture(holder:Control,path:String,key:StringName)->void:
+    if not _loading_print.is_empty():return
+    if ResourceLoader.has_cached(path):
+        holder.set_meta(key,load(path))
+        return
+    if ResourceLoader.load_threaded_request(path,"Texture2D")!=OK:return
+    _loading_print=path
+    while ResourceLoader.load_threaded_get_status(path)==ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+        await get_tree().process_frame
+        if _loading_print!=path:return
+    var texture:=ResourceLoader.load_threaded_get(path) as Texture2D
+    _loading_print=""
+    if texture!=null and is_instance_valid(holder) and holder.is_inside_tree():
+        holder.set_meta(key,texture)
 
 func _exit_tree()->void:
     if not _loading_print.is_empty():
