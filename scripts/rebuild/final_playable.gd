@@ -1974,25 +1974,6 @@ func _hotspot(node_name:String, tip:String, rect:Rect2, foot:Vector2, callback:C
 	UI.place(hit,layer,rect)
 	hit.pressed.connect(func():_approach(foot,callback))
 
-func _prop(kind:String, title:String, at:Vector2, clue:String, dimensions:Vector2=Vector2(55,65)) -> void:
-	# Notices are texture-backed papers attached inside the image's real noticeboard.
-	# The input region neither grants a clue nor displays a solved answer.
-	if str(core.state.location)=="community_center" and kind in ["notice","photo"]:
-		_sprite(layer,"letter_paper",Rect2(at,dimensions))
-		var heading:=UI.label(layer,title,Rect2(at+Vector2(8,15),dimensions-Vector2(16,28)),14,Color("403e32"))
-		heading.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	_hotspot("Clue_"+clue,title,Rect2(at,dimensions),Vector2(at.x+dimensions.x*0.5,plan.entrance.y),func():_observe(clue))
-
-func _npc(id:String, foot:Vector2) -> void:
-	if not PERSON_ART.has(id):return
-	var height:=345.0 if id!="chenyuan" else 355.0
-	var art:Texture2D=PhysicalArt.texture(str(PERSON_ART[id]))
-	var width:=height*0.49 if art==null else art.get_width()*height/art.get_height()
-	var portrait:=_sprite(actors,str(PERSON_ART[id]),Rect2(foot-Vector2(width*0.5,height),Vector2(width,height)))
-	portrait.name="Resident_"+id
-	portrait.set_meta("foot_y",foot.y)
-	_hotspot("Talk_"+id,"交谈",Rect2(foot-Vector2(width*0.5,height),Vector2(width,height+8)),foot-Vector2(210,0),func():_talk(id))
-
 func _sort_actors() -> void:
 	if not is_instance_valid(actors) or not is_instance_valid(walker):return
 	var nodes:Array=actors.get_children()
@@ -2010,9 +1991,9 @@ func _approach(point:Vector2, callback:Callable) -> void:
 func _objective() -> String:
 	if not core.state.cases.case01.physical.inspected_front: return "先到邮局的 Desk B，看看信封上写了什么。"
 	if str(core.state.cases.case01.disposition).is_empty():
-		if core.has_evidence("ceramic_17") or core.has_evidence("street_renaming"):
-			return "把现场的旧门牌、街名记录和信封对照；见到住户后，可以当面确认。"
-		return "首封写着旧街名。去现场看门牌，或到社区公告窗查改名记录；不用拆信也能查。"
+		if core.has_evidence("street_renaming"):
+			return "把街名记录和信封对照，见到住户后可以当面确认。"
+		return "首封写着旧街名。去社区公告窗查改名记录。"
 	if core.resolution_view("case01").is_empty():return "首封已有实际去向。回邮局填写这封信的处理单，复核后把邮局章落在纸上。"
 	if not str(core.state.cases.case02.disposition).is_empty() and not str(core.state.cases.case03.disposition).is_empty() and not core.state.cases.case04.available:
 		if not core.has_evidence("june_current_mailpoint"):return "现行收信安排还没核对。社区的登记表能和旧地址对照，然后再回邮局整理旧档箱。"
@@ -2954,16 +2935,6 @@ func _deliver_to(person:String) -> void:
 	elif id=="case02":answer="你找了我一圈吧。谢谢你当面交来。有的话，晚一点收到就会不一样。"
 	elif id=="case04":answer="六年前……先让我拿着吧。我想自己决定什么时候打开。"
 	_dialogue(person,answer)
-
-func _mail_cubby() -> void:
-	if carried.is_empty():_say("先从邮袋拿出要交给这个收信格的邮件。");return
-	if carried!="case03":_say("这个格位只接收已核对批准的转寄件。要当面交付这封信，请走近收件人。");return
-	var error:String=core.dispose(carried,"forward","community_center_cubby")
-	if error.is_empty():
-		carried="";sound.play("deliver")
-		if not core.state.failure.is_empty():_failure();return
-		_world();_say("邮件已经放进登记的收信格，保管去向已写入记录。")
-	else:_say(error)
 
 func _archive_box() -> void:
 	var error:String=core.discover_archive_box()

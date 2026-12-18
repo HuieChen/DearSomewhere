@@ -27,7 +27,6 @@
       "private": true,
       "clues": [
         "street_renaming",
-        "ceramic_17",
         "moran_entry",
         "elsie_confirmation"
       ],
@@ -265,24 +264,6 @@
       },
       "supports": [
         "street_is_bay_steps"
-      ],
-      "contradicts": [],
-      "reveals_names": []
-    },
-    {
-      "id": "ceramic_17",
-      "case_id": "case01",
-      "source": "residential_wall",
-      "knowledge_owner": "residential_wall",
-      "text": "An old ceramic 17 remains beside the current 9 Bay Steps address.",
-      "text_zh": "Bay Steps 现在的 9 号旁边，还留着一块写着 17 的旧瓷门牌。",
-      "location": "residential",
-      "public_or_private": "public",
-      "validity_time": {
-        "available_after_minute": 0
-      },
-      "supports": [
-        "same_building"
       ],
       "contradicts": [],
       "reveals_names": []
@@ -710,7 +691,6 @@
   },
   "implementation_defaults": [
     "The source gives relative years, not exact dates: 2026-07-20 story date, 2020-07-20 archive dates, and 2024-07-20 through 2025-07-19 forwarding dates are explicit implementation defaults.",
-    "The new Bay Steps street number is unspecified; 9 Bay Steps is a supplemental consistent replacement for old ceramic 17.",
     "17:30 is treated as Mira already departed (arrival must be strictly earlier); returned 15:05 only becomes historical fact at minute 905.",
     "The ledger's ambiguous returned entries mean returned to Desk B for review, not returned to sender; original package text is preserved separately.",
     "Travel caller must supply an explicitly previewed 15 or 30 minute cost; no old bus schedule is inherited.",

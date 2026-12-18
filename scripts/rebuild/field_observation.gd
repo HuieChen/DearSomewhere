@@ -12,13 +12,11 @@ const PAPER := Rect2(315, 164, 970, 568)
 const PHOTO := Rect2(390,175,820,560)
 const CLOSE := Rect2(1302, 105, 126, 54)
 const OPEN := Rect2(1232, 679, 57, 57)
-const OLD_PLATE := Rect2(483, 316, 236, 154)
-const NEW_PLATE := Rect2(457, 285, 344, 212)
 const INK := Color("4f3847")
 const SOFT := Color("73736b")
 const TEAL := Color("49745b")
 const CREAM := Color("eee7d3")
-const PUBLIC_IDS := ["street_renaming", "ceramic_17", "moran_entry", "mira_absent",
+const PUBLIC_IDS := ["street_renaming", "moran_entry", "mira_absent",
 	"telescope_checkout", "telescope_returned", "shuttle_timetable", "trusted_handoff_rule",
 	"current_3c_resident", "june_current_mailpoint", "old_music_photo", "sea_watch_roster",
 	"case04_manual_hold", "ledger_hv_repeat", "helena_rota", "procedure_codes", "ledger_returns"]
@@ -33,10 +31,6 @@ var interaction_sensitivity:=1.0
 var _read_rows: Array[int] = []
 var _recorded := false
 var _leaving := false
-var _dragging := false
-var _drag_origin := Vector2.ZERO
-var _plate_offset := 0.0
-var _plate_start := 0.0
 var _focus_index := 0
 var _hover := ""
 var _status := ""
@@ -68,8 +62,6 @@ func configure(core: Node, requested_clue: String, locale: String = "zh", sensit
 	_read_rows.clear()
 	_recorded = false
 	_leaving = false
-	_dragging = false
-	_plate_offset = 0.0
 	_focus_index = 0
 	_knock_wait = 0.0
 	_status = ""
@@ -155,7 +147,6 @@ func _minute() -> int:
 func _make_spec(id: String) -> Dictionary:
 	# The visible content is the source itself, never clue_data.text/supports.
 	match id:
-		"ceramic_17": return {"kind": "plate", "title": _t("墙上的两层门牌", "Two house numbers"), "subtitle": _t("住宅入口", "Front entrance")}
 		"mira_absent": return {"kind": "door", "title": _t("门边的名牌", "Nameplate by the door"), "subtitle": _t("住宅入口", "Front entrance")}
 		"street_renaming": return {"kind":"notice", "subtitle":"Solmere · 地址登记" if _locale != "en" else "Solmere · Address register", "title":"街名更动公告" if _locale != "en" else "Street renaming notice", "heading":"海堤重建后的地址登记" if _locale != "en" else "Address register following the seawall works", "columns":["原街名\nOld Quay Lane", "现街名\nBay Steps"] if _locale != "en" else ["Former street\nOld Quay Lane", "Current street\nBay Steps"], "body":_t("沿海堤一带原登记为 Old Quay Lane 的住址，现使用街名 Bay Steps。\n\n旧门牌与现行门牌并不一一对应。\n投递请以现行门牌及住户登记为准。", "Addresses along the seawall formerly registered as Old Quay Lane now use the street name Bay Steps.\n\nOld and current house numbers do not correspond. For post and correspondence, use the current door plate and resident register."), "footer":"Solmere · 社区登记处" if _locale != "en" else "Solmere · Community register"}
 		"moran_entry": return {"kind":"notice", "subtitle":"Bay Steps · 入口公示" if _locale != "en" else "Bay Steps · Entrance register", "title":"住户通信登记" if _locale != "en" else "Resident correspondence register", "heading":"Bay Steps", "columns":["登记姓名\nE. Moran", "通信地址\n9 Bay Steps"] if _locale != "en" else ["Registered name\nE. Moran", "Postal address\n9 Bay Steps"], "body":_t("通信请写明收件人姓名及现行门牌。\n\n住户如需更正通信地址，请将更改交至社区登记处。", "Please include the recipient's name and current house number on correspondence.\n\nResidents wishing to correct their postal address may leave an amendment at the community register."), "footer":"Bay Steps · 住户通信页" if _locale != "en" else "Bay Steps · Resident correspondence"}
@@ -238,7 +229,6 @@ func interaction_regions() -> Array[Dictionary]:
 	var regions: Array[Dictionary] = [{"id": "close", "rect": CLOSE}]
 	if _spec.is_empty() or _leaving: return regions
 	match str(_spec.kind):
-		"plate": regions.append({"id": "plate", "rect": _shift(NEW_PLATE, Vector2(_plate_offset, 0))})
 		"door": regions.append({"id": "knock", "rect": Rect2(841,575,175,183)})
 		"photo":
 			regions.append({"id":"photo_flip","rect":Rect2(1028,663,163,55)})
@@ -264,16 +254,6 @@ func _photo_row_rect(index:int) -> Rect2:
 
 func get_observation_snapshot() -> Dictionary:
 	return {"clue_id":effective_clue_id,"kind":str(_spec.get("kind","")),"photo_back":_page==1,"photo_zoom":_photo_zoom,"read_rows":_read_rows.duplicate(),"recorded":_recorded,"regions":interaction_regions()}
-func _cancel_plate()->void:
-	if not _dragging:return
-	_dragging=false
-	_plate_offset=_plate_start
-	queue_redraw()
-
-func _notification(what:int)->void:
-	if what==NOTIFICATION_WM_WINDOW_FOCUS_OUT or what==NOTIFICATION_APPLICATION_FOCUS_OUT:
-		_cancel_plate()
-
 func _gui_input(event: InputEvent) -> void:
 	if _leaving: return
 	if event is InputEventMouseButton and event.pressed and _spec.get("kind","")=="photo":
@@ -285,12 +265,7 @@ func _gui_input(event: InputEvent) -> void:
 			cue.emit("paper");queue_redraw();accept_event();return
 	if event is InputEventMouseMotion:
 		var point: Vector2 = (event.position - _origin) / _factor
-		if _dragging and not (event.button_mask & MOUSE_BUTTON_MASK_LEFT):
-			_cancel_plate()
-		if _dragging:
-			_plate_offset = clampf(_plate_start + point.x - _drag_origin.x, 0, 490)
-		else:
-			_hover = _region_at(point)
+		_hover = _region_at(point)
 		queue_redraw()
 		accept_event()
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
@@ -298,19 +273,7 @@ func _gui_input(event: InputEvent) -> void:
 		if event.pressed:
 			grab_focus()
 			var id := _region_at(point)
-			if id == "plate":
-				_dragging = true
-				_drag_origin = point
-				_plate_start = _plate_offset
-			elif not id.is_empty(): _activate(id)
-		elif _dragging:
-			if event.canceled:
-				_cancel_plate()
-				accept_event()
-				return
-			_plate_offset = clampf(_plate_start + point.x - _drag_origin.x, 0, 490)
-			_dragging = false
-			if _plate_offset >= OLD_PLATE.end.x - NEW_PLATE.position.x + 12: _record()
+			if not id.is_empty(): _activate(id)
 		queue_redraw()
 		accept_event()
 	elif event is InputEventKey and event.pressed and not event.echo:
@@ -324,9 +287,6 @@ func _gui_input(event: InputEvent) -> void:
 		elif event.keycode == KEY_TAB:
 			var regions := interaction_regions()
 			_focus_index = posmod(_focus_index + (-1 if event.shift_pressed else 1), regions.size())
-		elif event.keycode in [KEY_RIGHT, KEY_LEFT] and _spec.get("kind", "") == "plate":
-			_plate_offset = clampf(_plate_offset + (95.0 if event.keycode == KEY_RIGHT else -95.0), 0, 490)
-			if _plate_offset >= OLD_PLATE.end.x - NEW_PLATE.position.x + 12: _record()
 		elif event.keycode in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]:
 			var regions := interaction_regions()
 			_activate(str(regions[mini(_focus_index, regions.size() - 1)].id))
@@ -395,7 +355,6 @@ func _record() -> void:
 func _leave() -> void:
 	if _leaving: return
 	_leaving = true
-	_dragging = false
 	_knock_wait = 0.0
 	release_focus()
 	closed.emit()
@@ -409,7 +368,6 @@ func _draw() -> void:
 	_text("×", CLOSE.position + Vector2(38, 39), 36, Color("e9e4d6"))
 	if not _spec.is_empty():
 		match str(_spec.kind):
-			"plate": _draw_plate()
 			"door": _draw_door()
 			"paper": _draw_paper()
 			"photo": _draw_photo()
@@ -472,17 +430,6 @@ func _draw_photo() -> void:
 			_notice_queued = true
 			_record_presented_notice.call_deferred(_presentation)
 	_text(_t("翻到正面 ↶", "Front ↶") if _page==1 else _t("翻看背面 ↷", "Back ↷"),Vector2(1034,700),21,INK if _page==1 else Color("f7efdb"))
-func _draw_plate() -> void:
-	Art.paint(self,"wall_closeup",PAPER)
-	_text(_t("门牌固定在同一处墙面", "Both plates are fixed to the same wall"),Vector2(381,236),29,INK)
-	Art.paint(self,"wall_plate_old",OLD_PLATE)
-	_text("17",OLD_PLATE.position+Vector2(61,108),75,TEAL)
-	var plate:=_shift(NEW_PLATE,Vector2(_plate_offset,0))
-	Art.paint(self,"wall_plate_new",plate)
-	_text("9",plate.position+Vector2(144,105),66,INK)
-	_text("BAY STEPS",plate.position+Vector2(63,161),28,INK)
-	_text(_t("现牌边缘可移动", "The new plate has a loose edge"),Vector2(478,566),22,SOFT)
-
 func _draw_door() -> void:
 	# The same generated left door, magnified without repainting its architecture.
 	Art.paint(self,"door_closeup",Rect2(514,40,570,1040))
@@ -504,5 +451,3 @@ func _text(value: String, at: Vector2, font_size: int, color: Color, width: floa
 	draw_string(_font, at + Vector2(0, line * (font_size + 7)), current, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
 
 
-func _shift(rect: Rect2, offset: Vector2) -> Rect2:
-	return Rect2(rect.position + offset, rect.size)

@@ -30,7 +30,7 @@ const SECTIONS_EN := ["People", "Sources", "Letters", "Draft"]
 const PAGE_SIZE := 6
 const NAVIGATION_META := &"field_book_navigation"
 const PLACE_NAMES := {"post_office": "邮局", "community_center": "社区中心", "residential": "居民楼", "bus_stop": "公交站", "lookout": "观景台", "chess_stall": "棋摊", "tarot_shop": "塔罗店"}
-const SOURCE_NAMES := {"community_notice": "市政通知", "residential_wall": "旧瓷牌", "public_resident_note": "住户公示", "mira_home": "Mira 门口", "equipment_checkout_sheet": "器材借还簿", "public_bus_timetable": "站点时刻表", "local_service_guide": "本地邮件服务规则", "physical_label": "修复后的转寄标签", "current_resident_list": "现行住户表", "public_volunteer_roster": "志愿者收信登记", "case04_envelope_back": "旧件背面", "community_archive_photo": "历年活动照片", "current_volunteer_board": "现行志愿者公告", "old_desk_ledger": "旧值台账簿", "old_shift_rota": "旧值班表", "official_procedure_guide": "正式处置规则"}
+const SOURCE_NAMES := {"community_notice": "市政通知", "public_resident_note": "住户公示", "mira_home": "Mira 门口", "equipment_checkout_sheet": "器材借还簿", "public_bus_timetable": "站点时刻表", "local_service_guide": "本地邮件服务规则", "physical_label": "修复后的转寄标签", "current_resident_list": "现行住户表", "public_volunteer_roster": "志愿者收信登记", "case04_envelope_back": "旧件背面", "community_archive_photo": "历年活动照片", "current_volunteer_board": "现行志愿者公告", "old_desk_ledger": "旧值台账簿", "old_shift_rota": "旧值班表", "official_procedure_guide": "正式处置规则"}
 const FIELD_LABELS := {"recipient": "收件人", "address": "地址", "return": "回信地址", "sender": "寄件人", "date": "日期", "service_mark": "服务标记", "counter_note": "柜台附记", "status": "类别", "back": "背面", "archive_mark": "档案标记", "original_address": "原地址", "forwarding_recipient": "转寄姓名", "forwarding_destination": "转寄地点", "forwarding_valid_from": "起始日期", "forwarding_valid_until": "终止日期"}
 
 var core: Node
@@ -568,7 +568,7 @@ func _ui_text(value: String) -> String:
 	var translations := {
 		"人物":"People", "见闻":"Sources", "信件":"Letters", "推断":"Draft", "随身记录":"Field notes",
 		"邮局":"Post office", "社区中心":"Community centre", "居民楼":"Sea Steps", "公交站":"Tram stop", "观景台":"Lookout", "棋摊":"Chess stall", "塔罗店":"Tarot shop", "地点未记录":"Place not recorded",
-		"市政通知":"Town notice", "旧瓷牌":"Old ceramic sign", "住户公示":"Resident notice", "Mira 门口":"Mira's door", "器材借还簿":"Equipment register", "站点时刻表":"Tram timetable", "本地邮件服务规则":"Postal regulations", "修复后的转寄标签":"Recovered forwarding label", "现行住户表":"Resident register", "志愿者收信登记":"Volunteer mail register", "旧件背面":"Old envelope back", "历年活动照片":"Community photograph", "现行志愿者公告":"Volunteer notice", "旧值台账簿":"Old desk ledger", "旧值班表":"Old duty roster", "正式处置规则":"Handling regulations",
+		"市政通知":"Town notice", "住户公示":"Resident notice", "Mira 门口":"Mira's door", "器材借还簿":"Equipment register", "站点时刻表":"Tram timetable", "本地邮件服务规则":"Postal regulations", "修复后的转寄标签":"Recovered forwarding label", "现行住户表":"Resident register", "志愿者收信登记":"Volunteer mail register", "旧件背面":"Old envelope back", "历年活动照片":"Community photograph", "现行志愿者公告":"Volunteer notice", "旧值台账簿":"Old desk ledger", "旧值班表":"Old duty roster", "正式处置规则":"Handling regulations",
 		"从草稿抽出这条来源":"Remove source from draft", "把这条来源夹进推断页 ▶":"Attach source to draft", "夹入的来源":"Attached sources", "收工归档 · 已确认":"Filed · verified", "来源核对记录。\n邮件去向仍保留在原回执上。":"Source verification record.\nOriginal receipts retain each delivery.", "HV 的署名 / 经手者":"HV signature / handler", "值台 / 岗位（照记录填写）":"Desk / assignment", "HV 是否为正式处置码":"Is HV an official code?", "写入暂定记录":"Record provisional finding"
 	}
 	return str(translations.get(value, value))

@@ -69,15 +69,14 @@ def main() -> None:
     for role in ['BG_post_office','BG_community_center','BG_residential','BG_bus_stop','BG_lookout','BG_chess_stall','BG_tarot_shop']:
         p=copy(role,'backgrounds/'+role+'.png');entry(role,role,p)
     p=copy('workroom','backgrounds/BG_workroom.png');entry('BG_workroom','workroom',p)
-    p=copy('wall','backgrounds/wall_closeup.png');entry('wall_closeup','wall',p)
     atlas('docs',['mail_box_base','mail_box_lid','mail_box_latch','envelope_front','envelope_back','envelope_flap','handbook_open','handbook_closed','resolution_slip'],
           [(15,115,545,425),(555,110,1010,420),(1075,145,1210,425),(25,475,485,765),(495,475,907,765),(908,540,1250,725),(15,797,645,1170),(650,785,950,1170),(965,780,1255,1190)])
     p=copy('lid','props/pastel_case_lid_20261004.png');im=Image.open(p)
     entry('mail_box_lid','lid',p,region_box(im,(0,0,im.width,im.height)))
     atlas('tools',['magnifier','opener','restorer','press','pen','postal_seal','eraser','sealer','repair_label','protector','replacement_strip','seal_mark'],
           [(0,0,420,395),(420,0,750,395),(750,0,1100,395),(1100,0,1440,395),(0,395,420,735),(420,395,750,735),(750,395,1100,735),(1100,395,1440,735),(0,735,420,1080),(420,735,750,1080),(750,735,1140,1080),(1140,735,1440,1080)])
-    atlas('misc',['letter_paper','drawer_open','drawer_front','satchel','book_index_tab','attachment_photo','old_music_photo','wall_plate_old','wall_plate_new'],
-          [(40,35,400,502),(405,145,838,430),(839,200,1250,350),(15,505,455,859),(458,585,819,779),(821,505,1265,875),(7,875,436,1250),(437,915,825,1190),(826,910,1257,1190)])
+    atlas('misc',['letter_paper','drawer_open','drawer_front','satchel','book_index_tab','attachment_photo','old_music_photo'],
+          [(40,35,400,502),(405,145,838,430),(839,200,1250,350),(15,505,455,859),(458,585,819,779),(821,505,1265,875),(7,875,436,1250)])
     p=copy('back','props/pastel_envelope_back_20261004.png');im=Image.open(p)
     entry('envelope_back','back',p,region_box(im,(round(im.width*.025),round(im.height*.045),round(im.width*.995),round(im.height*.977))))
     # Cast is a regular three by two atlas, with whole silhouettes; no portrait

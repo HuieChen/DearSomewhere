@@ -13,7 +13,7 @@ func _run() -> void:
 	root.add_child(core)
 	await process_frame
 	for id: String in Board.PUBLIC_IDS:
-		if id in ["ceramic_17", "mira_absent", "old_music_photo"]: continue
+		if id in ["mira_absent", "old_music_photo"]: continue
 		await _prepare(id)
 		board.hide()
 		board.configure(core, id)

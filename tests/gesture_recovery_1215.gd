@@ -2,12 +2,6 @@ extends SceneTree
 const Knob=preload("res://modules/restaurant/ui/stove_knob.gd")
 const Grip=preload("res://modules/letter_office/studio/piece_handles.gd")
 const Feedback=preload("res://scripts/ui/button_press_feedback.gd")
-class Plate extends "res://scripts/rebuild/field_observation.gd":
-	func _ready()->void:
-		focus_mode=Control.FOCUS_ALL
-		_spec={"kind":"plate"}
-	func _record()->void:_recorded=true
-	func _draw()->void:pass
 class Studio extends "res://modules/letter_office/studio/editor.gd":
 	func _ready()->void:pass
 	func _process(_dt:float)->void:pass
@@ -51,36 +45,8 @@ func run()->void:
 	knob._gui_input(mouse(knob.CENTER,true))
 	knob._gui_input(mouse(knob.CENTER+Vector2(220,-8),false))
 	check(knob.level_index==1 and not knob.turning,"outside knob")
-	var plate:=Plate.new()
-	scene.add_child(plate)
-	plate.size=Vector2(1600,900)
-	plate._factor=1
-	plate._origin=Vector2.ZERO
-	plate._gui_input(mouse(Vector2(600,390),true))
-	plate._gui_input(mouse(Vector2(910,390),false))
-	check(plate._recorded and plate._plate_offset==310,"fast plate")
-	plate._dragging=true
-	plate._plate_start=30
-	plate._plate_offset=180
-	plate.notification(Node.NOTIFICATION_WM_WINDOW_FOCUS_OUT)
-	check(not plate._dragging and plate._plate_offset==30,"plate focus")
-	plate._dragging=true
-	plate._plate_offset=350
-	plate._recorded=false
-	plate._gui_input(mouse(Vector2(955,390),false,true))
-	check(not plate._recorded and not plate._dragging and plate._plate_offset==30,"plate abort")
 	var move:=InputEventMouseMotion.new()
 	move.position=Vector2(790,390)
-	move.button_mask=MOUSE_BUTTON_MASK_LEFT
-	plate._gui_input(mouse(Vector2(600,390),true))
-	plate._gui_input(move)
-	check(plate._dragging and plate._plate_offset==220,"held plate follows")
-	move.button_mask=0
-	plate._gui_input(move)
-	check(not plate._dragging and plate._plate_offset==30,"plate missed release")
-	plate._gui_input(mouse(Vector2(600,390),true))
-	plate._gui_input(mouse(Vector2(890,390),false))
-	check(plate._recorded and plate._plate_offset==320,"plate retry")
 	var desk:=Studio.new()
 	scene.add_child(desk)
 	var paper:=Scrap.new()

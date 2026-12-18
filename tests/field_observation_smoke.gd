@@ -47,12 +47,6 @@ func _run() -> void:
 		match str(board._spec.kind):
 			"notice":
 				_check(board._notice.get_child_count() == 5, id + " contains complete world document typography")
-			"plate":
-				await _capture("ceramic_before")
-				await _drag(Board.NEW_PLATE.get_center(), Vector2(160, 0))
-				_check(not core.has_evidence(id), "partial plate movement does not register unseen old number")
-				await _drag(Board.NEW_PLATE.get_center() + Vector2(160, 0), Vector2(210, 0))
-				await _capture("ceramic_after")
 			"door":
 				await _click_region("knock")
 				await create_timer(0.55).timeout
@@ -169,10 +163,6 @@ func _boundaries() -> void:
 
 
 func _keyboard() -> void:
-	await _prepare("ceramic_17")
-	board.configure(core, "ceramic_17")
-	for index: int in range(3): await _key(KEY_RIGHT)
-	_check(core.has_evidence("ceramic_17"), "keyboard plate motion reveals and records original number")
 	await _prepare("moran_entry")
 	board.configure(core, "moran_entry")
 	await process_frame
@@ -210,19 +200,6 @@ func _mouse(point: Vector2, pressed: bool) -> void:
 	Input.parse_input_event(event)
 	Input.flush_buffered_events()
 	await process_frame
-
-
-func _drag(point: Vector2, delta: Vector2) -> void:
-	await _mouse(point, true)
-	for index: int in range(1, 7):
-		var event := InputEventMouseMotion.new()
-		event.position = board._origin + (point + delta * index / 6.0) * board._factor
-		event.global_position = event.position
-		event.button_mask = MOUSE_BUTTON_MASK_LEFT
-		Input.parse_input_event(event)
-		Input.flush_buffered_events()
-		await process_frame
-	await _mouse(point + delta, false)
 
 
 func _key(code: Key) -> void:

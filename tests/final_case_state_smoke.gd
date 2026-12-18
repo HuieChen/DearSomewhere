@@ -182,7 +182,7 @@ func _full_narrative_route() -> void:
 	_check(game.speak("community_clerk", "clerk_old_street").error.is_empty(), "clerk directs to actual renaming notice")
 	_ok(game.observe("street_renaming"), "observe renamed street at real notice")
 	_ok(game.travel("residential", 15), "visit candidate building")
-	for clue: String in ["ceramic_17", "moran_entry"]: _ok(game.observe(clue), "read actual building source " + clue)
+	for clue: String in ["moran_entry"]: _ok(game.observe(clue), "read actual building source " + clue)
 	_ok(game.meet("elsie_moran"), "greet current resident")
 	_check(game.speak("elsie_moran", "elsie_address").error.is_empty(), "resident confirms named first envelope")
 	_ok(game.dispose("case01", "deliver", "elsie_moran"), "first delivery is actual on-site custody transfer")

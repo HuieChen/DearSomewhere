@@ -138,23 +138,6 @@
       "review_status": "image_inspected_runtime_review_pending",
       "notes": "Original ImageGen PNG bytes preserved unchanged. Measured atlas selection only; no procedural repaint/recolor. Official reference used for style only, no reference screenshot embedded in runtime."
     },
-    "wall_closeup": {
-      "path": "res://assets/faefever_v2/pelican_20261018/wall_closeup.png",
-      "source": "wall_closeup.png",
-      "generator": "image_gen.imagegen",
-      "ai_generated": true,
-      "style_lock": "SOLMERE_PELICAN_PIXEL_20261018",
-      "prompt": "OriginalDearSomewhereinteractivewallcloseup,16:9opaque. MatchONLYactualinsetPelicanPostgameplaystyle:image1styleonly,ignoremarketingframeandcast. A nearlyflat cleanwarmcreamplasterwallmadefrom3-4large simpleflatplanes withrestrained1tonepaintedshadow, NOgrains,cracks,distressing,brickclutter,grungeorlightinggradient. ONLY2smallplumscrewheadsatx37%and63%,y48% usedtoseatinteractivehouseplateoverlay. NO bakedplaques,letters,decorations. Pixel-steppedcontoursaroundtwoscrews, simpleflatbackgroundlargeplanes. No3D,isometric,photorealism,frame,people. Fullhorizontal16:9.",
-      "sha256": "e18497e38ed42dc74b0561f69018f9ce547137a54502376e2d6fe78d8816a2bf",
-      "source_sha256": "e18497e38ed42dc74b0561f69018f9ce547137a54502376e2d6fe78d8816a2bf",
-      "native_dimensions": [
-        1672,
-        941
-      ],
-      "mode": "RGB",
-      "review_status": "image_inspected_runtime_review_pending",
-      "notes": "Original ImageGen PNG bytes preserved unchanged. Measured atlas selection only; no procedural repaint/recolor. Official reference used for style only, no reference screenshot embedded in runtime."
-    },
     "mail_box_base": {
       "path": "res://assets/faefever_v2/pelican_20261018/docs.png",
       "source": "docs.png",
@@ -797,52 +780,6 @@
         819,
         422,
         307
-      ]
-    },
-    "wall_plate_old": {
-      "path": "res://assets/faefever_v2/pelican_20261018/misc.png",
-      "source": "misc.png",
-      "generator": "image_gen.imagegen",
-      "ai_generated": true,
-      "style_lock": "SOLMERE_PELICAN_PIXEL_20261018",
-      "prompt": "Production ORIGINAL Dear Somewhere transparent sprite atlas. Image1 is STYLE ONLY: actual inset gameplay artwork in official Pelican Post screenshot, not its marketingframe/UI/animalcast. Image2 is our AI-GENERATED OLD OBJECT/ATLAS LAYOUT reference only. Replace chalk medium with crisp chunky darkplum stepped-pixel outlines, flatcream/teal/coral/olive planes, verylimitedtwo-tone shade, lowdetail, slightlyroundedcartoon. No gradients,grain,painterlytexture,3D,isometric,gloss,photorealism. Preserve each object's FUNCTIONAL shape and broad complete silhouette. Every sprite sharply separated by large fully transparent gutters. Pure alpha exterior includingholes; NO gray/black/colored background, drop shadow, glow, whitehalo or decorativeframe. No labels, writing, text, symbols to decipher, watermarks. Large blank paper surfaces for real runtime writing. Keep original objects, not copying brandedgameassets. EXACTLY9sprites,3columns x3rows. Row1: flatportraitblankcreamletterpaperwith2faintfoldcreasesandlargeemptywritingarea; openolivetealdrawerboxwithdarkplumemptycavity; separatenarrowolivetealdrawerfrontwithsmallbrassknob. Row2: openplumshouldermailsatchelwithtealstrap; ONEblankcreamindexslip uprightwiderthan tall, noangledtab; smallcream-framedphotoof2originalhumanfriends,oneblackbobtealapronandonebrownhairedcoralblouse, outsidecreamdoor. Row3: creamframedolderphotooftheSAME2womenunderatreeoneholdingguitar; blankcreamceramicdoorplatewith2plumscrews; matchingblankcoralplatewith2plumscrews. No text/numbers onplates. Photosmustlooklikeprintedpixelcartoonpictures, notphotographs. All exteriorspurealphaandno raggedpaperdebris.",
-      "sha256": "b25c2d0748efec0b463a5c2c4955fd950f6f12c8e35a887f71a3e09cbbf7dd5f",
-      "source_sha256": "b25c2d0748efec0b463a5c2c4955fd950f6f12c8e35a887f71a3e09cbbf7dd5f",
-      "native_dimensions": [
-        1374,
-        1145
-      ],
-      "mode": "RGBA",
-      "review_status": "image_inspected_runtime_review_pending",
-      "notes": "Original ImageGen PNG bytes preserved unchanged. Measured atlas selection only; no procedural repaint/recolor. Official reference used for style only, no reference screenshot embedded in runtime.",
-      "region": [
-        482,
-        896,
-        418,
-        170
-      ]
-    },
-    "wall_plate_new": {
-      "path": "res://assets/faefever_v2/pelican_20261018/misc.png",
-      "source": "misc.png",
-      "generator": "image_gen.imagegen",
-      "ai_generated": true,
-      "style_lock": "SOLMERE_PELICAN_PIXEL_20261018",
-      "prompt": "Production ORIGINAL Dear Somewhere transparent sprite atlas. Image1 is STYLE ONLY: actual inset gameplay artwork in official Pelican Post screenshot, not its marketingframe/UI/animalcast. Image2 is our AI-GENERATED OLD OBJECT/ATLAS LAYOUT reference only. Replace chalk medium with crisp chunky darkplum stepped-pixel outlines, flatcream/teal/coral/olive planes, verylimitedtwo-tone shade, lowdetail, slightlyroundedcartoon. No gradients,grain,painterlytexture,3D,isometric,gloss,photorealism. Preserve each object's FUNCTIONAL shape and broad complete silhouette. Every sprite sharply separated by large fully transparent gutters. Pure alpha exterior includingholes; NO gray/black/colored background, drop shadow, glow, whitehalo or decorativeframe. No labels, writing, text, symbols to decipher, watermarks. Large blank paper surfaces for real runtime writing. Keep original objects, not copying brandedgameassets. EXACTLY9sprites,3columns x3rows. Row1: flatportraitblankcreamletterpaperwith2faintfoldcreasesandlargeemptywritingarea; openolivetealdrawerboxwithdarkplumemptycavity; separatenarrowolivetealdrawerfrontwithsmallbrassknob. Row2: openplumshouldermailsatchelwithtealstrap; ONEblankcreamindexslip uprightwiderthan tall, noangledtab; smallcream-framedphotoof2originalhumanfriends,oneblackbobtealapronandonebrownhairedcoralblouse, outsidecreamdoor. Row3: creamframedolderphotooftheSAME2womenunderatreeoneholdingguitar; blankcreamceramicdoorplatewith2plumscrews; matchingblankcoralplatewith2plumscrews. No text/numbers onplates. Photosmustlooklikeprintedpixelcartoonpictures, notphotographs. All exteriorspurealphaandno raggedpaperdebris.",
-      "sha256": "b25c2d0748efec0b463a5c2c4955fd950f6f12c8e35a887f71a3e09cbbf7dd5f",
-      "source_sha256": "b25c2d0748efec0b463a5c2c4955fd950f6f12c8e35a887f71a3e09cbbf7dd5f",
-      "native_dimensions": [
-        1374,
-        1145
-      ],
-      "mode": "RGBA",
-      "review_status": "image_inspected_runtime_review_pending",
-      "notes": "Original ImageGen PNG bytes preserved unchanged. Measured atlas selection only; no procedural repaint/recolor. Official reference used for style only, no reference screenshot embedded in runtime.",
-      "region": [
-        937,
-        897,
-        409,
-        170
       ]
     },
     "CHAR_courier": {
@@ -1608,10 +1545,6 @@
       "file": "BG_workroom.png",
       "sha256": "6fd58e787d448502fe6637c547689353f1ae084876da412c11d8b500fac0bb3f"
     },
-    "wall": {
-      "file": "wall_closeup.png",
-      "sha256": "73f2948ff955c73c3041bb6b9492ce9e669a49a090173e30b5f0ad3eb6a86351"
-    },
     "docs": {
       "file": "pastel_docs_20261004.png",
       "sha256": "5a2c471e07ccd1ba193c0e4917957acacf0216f8ad094d069161161509882563"
@@ -1724,9 +1657,6 @@
       "sealer",
       "service_paper",
       "town_map",
-      "wall_closeup",
-      "wall_plate_new",
-      "wall_plate_old",
       "workroom"
     ],
     "exceptions": [
