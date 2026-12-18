@@ -201,7 +201,7 @@ static func _recover_coverage(crop: Image, guide: Image) -> void:
 	var adjacent := PackedInt32Array([-4,4,-row,row,-row-4,-row+4,row-4,row+4])
 	for i in range(0, data.size(), 4):
 		var peak := maxi(raw[i],maxi(raw[i+1],raw[i+2]))
-		if ref[i+3] < 8 or peak < 24:
+		if peak < 24 or (ref[i+3] < 8 and peak < 85):
 			data[i+3] = 0
 			continue
 		if ref[i+3] >= 245 and peak > 110: continue
@@ -210,18 +210,22 @@ static func _recover_coverage(crop: Image, guide: Image) -> void:
 		var edge := ref[i+3] < 245
 		var inside := i
 		var brightest := peak
-		for offset in adjacent:
-			var n := i + offset
-			if n < 0 or n >= raw.size(): continue
-			var level := maxi(raw[n],maxi(raw[n+1],raw[n+2]))
-			if level < 24: edge = true
-			if level > brightest:
-				brightest = level
-				inside = n
+		# Look beyond a one-pixel JPEG fringe only if the first ring
+		# is all dark. Never brighten an interior shadow.
+		for radius in range(1,3):
+			if radius == 2 and (not edge or brightest >= 120 or peak >= 85): break
+			for offset in adjacent:
+				var n: int = i + radius * offset
+				if n < 0 or n >= raw.size(): continue
+				var level := maxi(raw[n],maxi(raw[n+1],raw[n+2]))
+				if radius == 1 and level < 24: edge = true
+				if level > brightest:
+					brightest = level
+					inside = n
 		if not edge: continue
 		var coverage := float(peak) / maxf(68.0,brightest)
 		data[i+3] = roundi(255.0 * smoothstep(.20,.85,coverage))
-		var pigment := smoothstep(.32,.93,coverage)
+		var pigment := smoothstep(.45,1.0,coverage)
 		for channel in 3:
 			data[i+channel] = roundi(lerpf(raw[inside+channel],raw[i+channel],pigment))
 	crop.set_data(size.x,size.y,false,Image.FORMAT_RGBA8,data)
