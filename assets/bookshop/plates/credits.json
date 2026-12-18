@@ -1759,16 +1759,6 @@
     "source": "https://openaccess-cdn.clevelandart.org/1983.97/1983.97_web.jpg",
     "sha256": "10a8d168b53cfd3bc849a0dc31d332bae83bab59c870c05fabe3b70cb882db34"
   },
-  "S05": {
-    "artwork": "House of Cards",
-    "credit": "Pierre Filloeuil (French, 1696–after 1734) / Jean-Siméon Chardin (French, 1699–1779)",
-    "date": "c. 1737",
-    "collection": "The Cleveland Museum of Art",
-    "license": "CC0",
-    "object": "https://www.clevelandart.org/art/1995.265",
-    "source": "https://openaccess-cdn.clevelandart.org/1995.265/1995.265_web.jpg",
-    "sha256": "b92e8d86a528b462bac3f05c6042f1ee12efceff544a78764a0150fcde69ea5b"
-  },
   "S06": {
     "artwork": "The Thinker",
     "credit": "Auguste Rodin (French, 1840–1917)",
@@ -1778,26 +1768,6 @@
     "object": "https://www.clevelandart.org/art/1979.138",
     "source": "https://openaccess-cdn.clevelandart.org/1979.138/1979.138_web.jpg",
     "sha256": "25563c4563751d7b9c2a362515e654107c74fecf4b85c7f61ec752671df83189"
-  },
-  "S07": {
-    "artwork": "Hoopoe on a Citrus Tree Branch",
-    "credit": "Artist unknown",
-    "date": "c. 1800",
-    "collection": "The Cleveland Museum of Art",
-    "license": "CC0",
-    "object": "https://www.clevelandart.org/art/1990.67",
-    "source": "https://openaccess-cdn.clevelandart.org/1990.67/1990.67_web.jpg",
-    "sha256": "60618c13231ed7fd41f7f6fc49a2dce2d74de816306cfe1d2ba005d7cdfdd37b"
-  },
-  "S08": {
-    "artwork": "Courtesan Reading a Letter",
-    "credit": "Teisai Hokuba (Japanese, 1771–1844) / Ōta Nanpo (Japanese, 1749–1823)",
-    "date": "early 1800s",
-    "collection": "The Cleveland Museum of Art",
-    "license": "CC0",
-    "object": "https://www.clevelandart.org/art/1985.261",
-    "source": "https://openaccess-cdn.clevelandart.org/1985.261/1985.261_web.jpg",
-    "sha256": "635e7213d8e1c1e7a09e72e50d9c43516e9d04f8bd68b0d415b4ac09b4e91d3d"
   },
   "S10": {
     "artwork": "Under the Trees (from \"The Public Gardens\")",

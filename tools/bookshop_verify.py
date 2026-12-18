@@ -18,7 +18,7 @@ sha = lambda path: hashlib.sha256(path.read_bytes()).hexdigest()
 records = read(review / "rights_manifest.json")
 credits = read(plates / "credits.json")
 editions = read(library / "editions.json")
-assert len({v["sha256"] for v in credits.values()}) == len(records) == 181
+assert len({v["sha256"] for v in credits.values()}) == len(records) == 178
 assert {r["book_id"] for r in records} == set(credits)
 translations = read(library / "translations.json")
 folios = {k for k, meta in translations.items() if "folio" in meta}
@@ -111,6 +111,7 @@ catalogue = (root / "scripts/bookshop/catalogue.gd").read_text("utf8")
 books = {k: json.loads(v) for k, v in re.findall(r'^\s*"([SR]?\d+)": (\{.*\}),?$', catalogue, re.M)}
 words = re.findall(r'^\s*"([\w.]+)": (\[.*\]),?$', catalogue, re.M)
 assert set(locales) == set(credits) == set(books)
+assert {k for k in books if k.startswith("S")} == {"S01", "S02", "S03", "S04", "S06", "S10"}
 assert len(words) >= 355 and len(dict(words)) == len(words)
 for name, pair in words:
     zh, en = json.loads(pair)

@@ -361,7 +361,7 @@ func display()->void:
 	row("Hogs",L("养猪致富    ·    鲍尔索克斯","Raising Hogs for Profit   ·   Bowersox"),434,inspect.bind("079"))
 	row("Blind",w("blind.title"),536,go.bind("blind"))
 	row("Mood",w("book.mood"),602,go.bind("themes"))
-	row("Press",L("小镇印本   ·   九册","Solmere editions   ·   9"),241,go.bind("indie"),true)
+	row("Press",L("小镇印本   ·   %d 册","Solmere editions   ·   %d")%Pile.ORDER.size(),241,go.bind("indie"),true)
 	row("Classic",volume("S06").title,315,inspect.bind("S06"),true)
 	label(SLIPS["S06"][int(en)].replace("\n",""),Rect2(883,360,440,156),20)
 	row("Picks",w("shop.readers"),524,go.bind("list",{"table":"recommendations"}),true)
@@ -373,18 +373,27 @@ func personal(table:String)->void:
 	elif table=="101":go("writing",{"key":"101"})
 	else:go("list",{"table":table})
 
+# Each shelf can offer a second title in either language, even after a withdrawal.
+const MOODS:={
+	"laugh":["S01","S02","S04","S06"],
+	"think":["S06","S03","015","011"],
+	"miss":["S10","025","096","003"],
+	"short":["S01","S02","S03","S04","S10"],
+	"other":["003","S10","025","040"],
+	"art":["096","S03","010","S10"],
+	"life":["S10","015","096","016"],
+	"odd":["S01","S03","S04"],
+	"random":["S06","S03","S01","S02","S04","S10"]
+}
+
 func themes()->void:
 	head(w("book.mood"),L("小镇书店","Solmere"))
-	var pools:=["12346","56","78","123456789A","25A","39","7A","134","123456789A"]
-	for j in pools.size():
-		var key:String=["laugh","think","miss","short","other","art","life","odd","random"][j]
-		row("Mood"+str(j),w("mood."+key),235+(j%5)*82,pick.bind(pools[j]),j>=5)
+	for j in MOODS.size():
+		var key:String=MOODS.keys()[j]
+		row("Mood"+str(j),w("mood."+key),235+(j%5)*82,pick.bind(MOODS[key]),j>=5)
 
-func pick(pool:String)->void:
-	var options:Array=[]
-	for ch:String in pool:
-		var id:="S%02d"%(10 if ch=="A" else int(ch))
-		if can_read(id) and id!=last_pick:options.append(id)
+func pick(pool:Array)->void:
+	var options:=pool.filter(func(id):return id!=last_pick and can_read(id))
 	if options.is_empty():return
 	last_pick=options[rng.randi_range(0,options.size()-1)]
 	inspect(last_pick)
@@ -500,13 +509,12 @@ func search(s:String)->void:
 func spines()->void:
 	head(w("shop.indie"),L("小镇印本","Solmere editions"))
 	caption(w("hint.pull"),Rect2(241,204,477,58),22,INK)
-	var start:=paginate(Pile.ORDER.size(),5)
-	var count:=mini(5,Pile.ORDER.size()-start)
-	var y:=342. if count==5 else 386.
-	var above:Control=canvas.get_node("Later" if start==0 else "Earlier")
+	var count:=Pile.ORDER.size()
+	var y:=342.
+	var above:Control
 	var first:=canvas.get_child_count()
 	for j in count:
-		var n:int=Pile.ORDER[start+j]
+		var n:int=Pile.ORDER[j]
 		var id:="S%02d"%n
 		var spine:=Pile.new()
 		var copy:=volume(id)
@@ -517,8 +525,8 @@ func spines()->void:
 		if j>0:
 			above.focus_neighbor_bottom=above.get_path_to(spine)
 			spine.focus_neighbor_top=spine.get_path_to(above)
-		above.focus_next=above.get_path_to(spine)
-		spine.focus_previous=spine.get_path_to(above)
+			above.focus_next=above.get_path_to(spine)
+			spine.focus_previous=spine.get_path_to(above)
 		above=spine
 		y+=spine.size.y-2
 		spine.pressed.connect(inspect.bind(id))
@@ -534,7 +542,7 @@ func spines()->void:
 	var index:=row("Catalogue",w("shop.index"),614,go.bind("index"),true)
 	above.focus_next=above.get_path_to(index)
 	index.focus_previous=index.get_path_to(above)
-	press_sample("S%02d"%Pile.ORDER[start])
+	press_sample(route.get("sample","S%02d"%Pile.ORDER[0]))
 
 func preview_copy(spine:Pile,id:String)->void:
 	if not drag.is_empty():return
@@ -546,6 +554,7 @@ func return_copy(spine:Pile)->void:
 
 func press_sample(id:String)->void:
 	if route.screen!="indie":return
+	route.sample=id
 	var old:=canvas.get_node_or_null("PressProof")
 	if old:
 		if old.get_meta("id")==id:return
@@ -562,6 +571,8 @@ func press_sample(id:String)->void:
 	Print.sample(sample,n,book.title,byline(book),en,.51)
 
 func inspect(id:String)->void:
+	if not BOOKS.has(id):return
+	if route.screen=="indie":route.sample=id
 	cue.emit("letter_lift")
 	go("inspect",{"id":id})
 
@@ -695,13 +706,13 @@ func card()->void:
 	stamp.mouse_exited.connect(func():stamp.position.y=340)
 
 # Fictional notes from the town’s residents, kept separate from the edition and from player writing.
-const TRAYS:=[["S06","S07","S05"],["S03","S08","S10"]]
+const TRAYS:=[["S06","S02","S04"],["S03","S01","S10"]]
 const SLIPS:={
 	"S06":["这本指南教你怎么聊一本\n没读过的书。第三章列了\n六个词，够应付一桌人。\n读到这里，我也有点心虚。","How do you talk about a book you’ve never read? Chapter three gives you six words to get through a dinner party. I felt a little guilty reading that bit."],
-	"S07":["有人想和车站的树交朋友。\n可以一起吃早饭，也可以\n好几天不见。读着读着，\n倒有点想念自己的老朋友。","Someone wants to befriend a tree at the station. They can share breakfast or go days without meeting. By the end I was missing an old friend of my own."],
-	"S05":["作者说，棋快输的时候，\n可以和对手聊聊天气。\n越往下读，越喜欢这位棋迷。\n他实在是太想赢了。","When you’re losing at chess, the author suggests chatting about the weather. I grew quite fond of him as I read. He wants to win so badly."],
+	"S02":["开会前，先让浣熊发言。\n读到这里，我想起了上周\n那场会。我们花了一个钟头\n才定下下次开会的日子。","Let the raccoon speak first. That took me back to last week’s meeting. We spent an hour picking a date for the next one."],
+	"S04":["读到第五条，我把烤焦的\n午饭换了个法国名字。\n我妹妹问，是不是还得\n给我付小费。","After tip five, I gave my burnt lunch a fancy French name. My sister asked if she was supposed to tip me."],
 	"S03":["一只海鸥，一份薯条。\n研究员做了三次实验，\n总算找到了防盗的办法。\n他写得越严谨，我越想笑。","A gull and a portion of chips. Three experiments later, the researcher has a way to prevent theft. The more precise his prose, the funnier it gets."],
-	"S08":["邮局编了本寄信指南。\n姓名、地址，样样有规矩。\n我最喜欢其中一条例外，\n专为不打算寄出的信而写。","The post office has issued a little guide. There are rules for names and addresses. My favourite part is the exception it makes for letters you never plan to send."],
+	"S01":["我爸养了半辈子猪，\n头一回见人这么算账。\n他把算成本那一页折了角，\n说要拿给我妈看看。","Dad’s kept pigs half his life. He’d never seen anyone do the sums quite like this. He turned down the page on costs to show Mum."],
 	"S10":["我最喜欢这篇日记里那半叠\n没收拾的纸。搁着也不碍事，\n那就搁着吧。读到这里，\n我也想给自己放一天假。","My favourite bit in this diary is the pile of unsorted papers. They’re doing no harm, so there they stay. It made me want to take a day off too."]
 }
 
@@ -850,8 +861,32 @@ func paginate_book(id:String,pt:int,spacing:int)->Array:
 			spreads.append(layout)
 		layout.parts.append({"side":side,"y":used[side],"index":n,"text":text,"height":h})
 		used[side]+=h
+	if id!="S06":balance_ending(id,spreads)
 	pagination={"key":key,"spreads":spreads}
 	return spreads
+
+# Keep a short booklet's closing lines opposite the previous paragraph.
+# Only move whole paragraphs into empty columns. Saved paragraph indices stay valid.
+func balance_ending(id:String,spreads:Array)->void:
+	if spreads.size()<2:return
+	var tail:Array=spreads.back().parts
+	if tail.back().side==1:return
+	if tail.size()==1:
+		var prior:Array=spreads[-2].parts
+		if prior.size()<=2:return
+		var penultimate:Dictionary=prior.pop_back()
+		if prior.back().side==0:
+			prior.back().side=1
+			prior.back().y=0
+		penultimate.side=0
+		penultimate.y=0
+		tail.push_front(penultimate)
+		spreads.back().anchor=anchor_at(id,penultimate.index)
+	var split:=ceili(tail.size()/2.0)
+	var top:int=tail[split].y
+	for i in range(split,tail.size()):
+		tail[i].side=1
+		tail[i].y-=top
 
 func spread_at(pages:Array,anchor:Dictionary)->int:
 	var low:=0
@@ -1454,6 +1489,10 @@ func craft()->void:
 	head(w("shop.workshop"),w("craft.preview"))
 	var key:String=route.key
 	draft=lib.data.bookmarks.get(key,{"title":route.get("title",""),"design":Craft.make(route.get("style",20)),"draft":true}).duplicate(true)
+	# Keep the player's design. A withdrawn volume no longer holds this bookmark.
+	if draft.has("book") and not BOOKS.has(draft.book):
+		draft.erase("book")
+		draft.erase("anchor")
 	var title:=input("BookmarkName",Rect2(263,230,439,53),draft.title,w("craft.untitled"))
 	title.max_length=32
 	title.text_changed.connect(func(s):draft.title=s;changed())
@@ -1608,7 +1647,7 @@ func open_item(table:String,k:String)->void:
 		"bookmarks":edit_craft(k)
 		_:
 			var item:Dictionary=lib.data[table][k].duplicate(true)
-			if item.get("kind")=="verso":
+			if item.get("kind")=="verso" and SLIPS.has(item.id):
 				go("slip",{"id":item.id,"key":k,"back":true})
 				return
 			item.key=k
@@ -1631,7 +1670,7 @@ func compose()->void:
 	save_draft=func():return lib.store(table,key,draft.duplicate(true))
 	row("Include",w("personal.add101"),558,func():add_101(draft.body))
 	row("Remove",w("common.delete"),618,go.bind("remove",{"table":table,"key":key}))
-	if table=="marks":row("ReturnToMark",w("read.bookmark_jump"),678,func():
+	if table=="marks" and can_read(book) and draft.has("anchor"):row("ReturnToMark",w("read.bookmark_jump"),678,func():
 		if not checkpoint_for_quit():return
 		read_book(book,draft.anchor))
 	row("SaveMessage",w("common.draft"),570,func():
