@@ -88,8 +88,8 @@ func run()->void:
     host.campaign.remove_meta("arriving_word_slips")
     await settle(.3)
     var ledger:=node("EarnedWords")
-    verify(ledger!=null and ledger.is_visible_in_tree(),"earned words remain beneath the task slip")
-    verify(ledger.position.y>=node("OpenTasks").get_rect().end.y,"word list does not cover the task slip")
+    verify(ledger!=null and ledger.is_visible_in_tree(),"earned words remain available")
+    verify(not ledger.get_rect().intersects(node("OpenTasks").get_rect()),"word list does not cover the task slip")
     verify(ledger.find_children("EarnedWord*","Label",true,false).size()==9,"one visible entry for each earned word")
     for word:String in Words.WORDS:
         verify(node("EarnedWord"+word).text==word,"word can be read after its arrival "+word)

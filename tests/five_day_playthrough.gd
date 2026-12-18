@@ -112,6 +112,9 @@ func travel(place:String)->bool:
         return host.view=="postal_loft"
     if host.view=="post_office_room" and place!="post_office":
         if host.post_office_room_index==1:
+            var words:=node("ToggleWords")
+            if words!=null and words.is_visible_in_tree():
+                verify(not words.get_global_rect().intersects(node("ToCounter").get_global_rect()),"word toggle clears the counter arrow")
             if not await click("ToCounter"):return false
             await settle(.6)
         var door:=node("PostOfficeExit")
