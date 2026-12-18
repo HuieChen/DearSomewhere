@@ -131,6 +131,7 @@ func _coast(t:float)->Transform2D:
     length+=76.0*long_toss-16.0*inset
     length=lerpf(length,99.0+11.0*w,letters)
     length=lerpf(length,51.0,landing)
+    length*=1.0+.07*u
     rim=maxf(1.0,width/length)
     return Transform2D(heading,Vector2.ONE*length/width,0.0,at)
 

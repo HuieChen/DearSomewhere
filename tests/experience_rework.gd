@@ -138,7 +138,7 @@ func run()->void:
     talk.configure("Anne","…",[])
     talk.set_line_immediately("Anne","…")
     await settle(.55)
-    for id:String in ["offer:1/0","offer:1/2","offer:1/14"]:
+    for id:String in ["offer:1/0","offer:1/2","offer:1/14","offer:1/art3"]:
         talk.direct_page({"beat":direction.beat(id),"line_id":id},host.sound)
         verify(talk.get_meta("emotion")==direction.beat(id)[0],"authored beat "+id)
     await settle(.1)

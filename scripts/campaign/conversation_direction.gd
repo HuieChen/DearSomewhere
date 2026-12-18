@@ -10,7 +10,12 @@ const ROUTES={
 const BEATS={
     "offer:1/0":["hopeful",""],
     "offer:1/2":["disappointed",""],
-    "offer:1/14":["wry","paper_slide.wav"],
+    "offer:1/1":["hopeful",""],
+    "offer:1/4":["disappointed",""],
+    "offer:1/10":["wry",""],
+    "offer:1/14":["wry",""],
+    "offer:1/art1":["hopeful",""],
+    "offer:1/art3":["warm","paper_slide.wav"],
     "returned_mayor:1/1":["question","puppy_bark_cc0.wav"],
     "c09_0392":["surprised",""],
     "c09_0398":["playful",""],

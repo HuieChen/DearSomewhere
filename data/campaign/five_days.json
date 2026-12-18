@@ -14,13 +14,13 @@
           "title": "Mossner",
           "speaker": "Mossner",
           "lines": [
-            "Anne，来。这封你外婆特意让我留给你。"
+            "Anne，先拿左边系着绳的那封。你外婆特意留给你的，解开绳子看看吧。"
           ],
           "turns": [
             {
               "speaker": "Mossner",
-              "zh": "Anne，来。这封你外婆特意让我留给你。",
-              "en": "Anne. Here. Your grandma left this with me for you."
+              "zh": "Anne，先拿左边系着绳的那封。你外婆特意留给你的，解开绳子看看吧。",
+              "en": "Anne, take the one on the left with the cord. Your grandma left it for you. Go on, untie it."
             }
           ],
           "title_en": "Mossner"
@@ -326,24 +326,83 @@
           "turns": [
             {
               "speaker": "周晓六",
+              "round_line": true,
+              "zh": "哇，这标题……“恭喜你”！不会是我投的那家回信了吧？",
+              "en": "Whoa—that subject line... Congratulations! Could it be the studio I applied to?",
               "speaker_en": "Saturday",
-              "source_id": "offer:1/0",
-              "zh": "“恭喜你”……是我投的那家工作室回信了？",
-              "en": "“Congratulations” … Did that studio write back?"
+              "source_id": "offer:1/0"
+            },
+            {
+              "speaker": "周晓六",
+              "zh": "我等这个消息等快半个月了，简历石沉大海，作品集改得我头都秃了！谢谢你帮我拿过来，我赶紧看看！",
+              "en": "I've been waiting nearly two weeks! My résumé vanished into the void, and I've revised my portfolio so much I'm going bald. Thanks for bringing it—let me see!",
+              "speaker_en": "Saturday",
+              "source_id": "offer:1/1"
+            },
+            {
+              "speaker": "周晓六",
+              "round_line": true,
+              "zh": "……\n“专属优惠”？哦……原来是折扣啊。",
+              "en": "...Exclusive Offer? Oh. Exclusive... discount?",
+              "speaker_en": "Saturday",
+              "source_id": "offer:1/2"
+            },
+            {
+              "speaker": "周晓六",
+              "zh": "连我的名字、住址都印得一字不差，这营销也太会唬人了。",
+              "en": "They even got my name and address exactly right. Marketing really knows how to get your hopes up.",
+              "speaker_en": "Saturday",
+              "source_id": "offer:1/4"
+            },
+            {
+              "speaker": "周晓六",
+              "asked_line": true,
+              "zh": "刚才心跳都快停了，幻想我下周入职，带薪画画，再也不用啃泡面了。",
+              "en": "My heart nearly stopped. I was already imagining starting next week, getting paid to draw, and finally saying goodbye to instant noodles.",
+              "speaker_en": "Saturday",
+              "source_id": "offer:1/10"
+            },
+            {
+              "speaker": "Anne",
+              "zh": "就当提前练习拆信啦，下回说不定就是真的。",
+              "en": "Call it a dress rehearsal. The real offer can't be far behind.",
+              "source_id": "offer:1/13"
+            },
+            {
+              "speaker": "周晓六",
+              "round_line": true,
+              "zh": "这桌子一直晃，这张广告纸拿去垫桌脚刚刚好，也算物尽其用。",
+              "en": "This table's been wobbling forever. The ad's just right for the leg—at least it's good for something.",
+              "speaker_en": "Saturday",
+              "source_id": "offer:1/14"
+            },
+            {
+              "speaker": "Anne",
+              "speaker_en": "Anne",
+              "source_id": "offer:1/art0",
+              "zh": "你刚才说作品集改了好多遍……能给我看看吗？",
+              "en": "You said you kept reworking your portfolio. Could I see it?"
             },
             {
               "speaker": "周晓六",
               "speaker_en": "Saturday",
-              "source_id": "offer:1/2",
-              "zh": "……哦。画画软件打折。",
-              "en": "Oh. It’s a discount on drawing software."
+              "source_id": "offer:1/art1",
+              "zh": "那你帮我挑挑？有一篇四格，我放进去又抽出来三回了。",
+              "en": "Will you help me pick? There’s one comic I’ve put in and taken out three times."
+            },
+            {
+              "speaker": "Anne",
+              "speaker_en": "Anne",
+              "source_id": "offer:1/art2",
+              "zh": "这只叼着薯条的……是餐车旁边那只小浣熊吧？",
+              "en": "Wait, the one with the fry in its mouth… Is that the little raccoon by the food truck?"
             },
             {
               "speaker": "周晓六",
               "speaker_en": "Saturday",
-              "source_id": "offer:1/14",
-              "zh": "对了，给你看看我刚画的四格漫画。",
-              "en": "Oh, here. I just drew this little comic."
+              "source_id": "offer:1/art3",
+              "zh": "你也认出来了！来，从这格看。留神那只海鸥。",
+              "en": "You recognised her! Here, start with this panel. Keep an eye on the gull."
             }
           ],
           "title_en": "Saturday"

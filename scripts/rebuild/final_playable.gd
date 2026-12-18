@@ -930,7 +930,8 @@ func _mount_morning_mossner()->void:
 	shadow.show_behind_parent=true
 	UI.place(shadow,bubble,Rect2(Vector2(3,4),bubble_size))
 	var cue:=Label.new()
-	cue.text="..."
+	var first_shift:bool=campaign.journey.token()=="grandmother:0"
+	cue.text=_tr("交谈","Talk") if first_shift else "..."
 	cue.add_theme_color_override("font_color",Color("4a3a32"))
 	cue.add_theme_font_size_override("font_size",38)
 	cue.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
