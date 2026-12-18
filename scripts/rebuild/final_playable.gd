@@ -1783,7 +1783,9 @@ func _hud(_id:String, show_carried:bool=true) -> void:
 	bar.buttons.recorder.tooltip_text=_tr("录音机 · R","Recorder · R")
 	bar.action_requested.connect(_quickbar_action)
 	if view in ["world","post_office_room"]:
-		Coast.badge(bar,Rect2(504,24,90,108),int(campaign.journey.state.get("day",1)),preferences.values.language=="en",_open_sea_mail)
+		Coast.badge(bar,Rect2(Vector2.ZERO,bar.buttons.settings.size),int(campaign.journey.state.get("day",1)),preferences.values.language=="en",_open_sea_mail,AuthoredQuickbar.nameplate_texture())
+		bar._layout()
+		bar._link_focus()
 	if campaign.active():
 		bar.add_heirloom(campaign)
 		preload("res://scripts/campaign/task_slip.gd").mount(bar,campaign)

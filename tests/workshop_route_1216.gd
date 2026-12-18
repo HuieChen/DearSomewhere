@@ -54,6 +54,11 @@ func run()->void:
         await settle(.5)
         if day==0:await shot("chair")
         var arrivals:=[1,2,4,7,10]
+        var sea=node("SeaMail")
+        var settings=node("OpenSettings")
+        verify(sea.size==settings.size and sea.position.y==settings.position.y and sea.get_rect().end.x+8==settings.position.x,"bottles use the slot next to settings")
+        verify(sea.nameplate_texture==settings.nameplate_texture and sea.caption_size==settings.caption_size and sea.caption==("Bottles" if en else "漂流瓶"),"same paper, font and locale")
+        verify(sea.get_node(sea.focus_neighbor_right)==settings,"keyboard follows the toolbar")
         verify(node("SeaMail")!=null and node("SeaMail").get_meta("unread")==arrivals[day],"unread on day "+str(day+1))
         if day==1:
             await click("SeaMail")

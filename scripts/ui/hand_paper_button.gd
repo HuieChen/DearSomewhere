@@ -10,6 +10,7 @@ var nameplate_texture:Texture2D
 var source_content_size:=Vector2.ZERO
 var _icon:TextureRect
 var display_icon: Callable
+var paint_icon: Callable
 var caption:=""
 var caption_size:=20
 var shade:=1.0:
@@ -79,7 +80,7 @@ func keyboard_press()->void:
 func _draw()->void:
 	draw_set_transform(size*.5+Vector2(0,lift))
 	var base:=-size*.5
-	var paper:=Rect2(base+Vector2(2,66),Vector2(size.x-4,28)) if texture_normal else Rect2(base+Vector2(3,3),size-Vector2(6,6))
+	var paper:=Rect2(base+Vector2(2,66),Vector2(size.x-4,28)) if texture_normal or paint_icon.is_valid() else Rect2(base+Vector2(3,3),size-Vector2(6,6))
 	if nameplate_texture:paper.size.y=paper.size.x*nameplate_texture.get_height()/nameplate_texture.get_width()
 	var tint:=Color(1,1,1,0.48) if disabled else Color(shade,shade,shade)
 	if texture_normal:
@@ -99,6 +100,9 @@ func _draw()->void:
 			_icon.size=icon_size
 			_icon.position=Vector2(size.x*.5,31+lift)-icon_size*.5
 			_icon.modulate=tint
+	elif paint_icon.is_valid():
+		paint_icon.call(self,Vector2(size.x*.5,31+lift))
+		draw_set_transform(size*.5+Vector2(0,lift))
 	var p:=paper.position
 	var w:=paper.size.x
 	var h:=paper.size.y

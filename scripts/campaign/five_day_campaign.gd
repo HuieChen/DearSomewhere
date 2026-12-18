@@ -1876,7 +1876,7 @@ func map_letter_note()->String:
             var reading:Dictionary=journey.work("war_letter").get("answer",{})
             if reading.get("extracted",false):return host._tr("读完艾琳的信。","Finish Irene’s letter.")
             if reading.get("flap_open",false):return host._tr("抽出信纸。","Pull out the letter.")
-            return host._tr("拆开艾琳的信。旧门牌可查旁边的变更单。","Open Irene’s letter. The notice beside it lists the old street numbers.")
+            return host._tr("拆开艾琳的信。","Open Irene’s letter.")
         "mayor:3":return host._tr("cici 说，可以到餐车窗口买块骨头。南星还在值班台等。","Cici said I could buy a bone at the food truck window. Star South is waiting at the duty desk.")
         "mayor:4":return host._tr("把骨头带回社区中心。公函还等着南星签收呢。","Take the bone back to the community centre. Star South still has a letter to sign for.")
         "theo:1","theo:2":return host._tr("回邮局查签收单，找上周北岸寄来的信。","Check the post office log for last week’s North Shore mail.")

@@ -101,10 +101,7 @@ func check_irene()->void:
     verify(node("SenderInstruction")!=null and node("DrawOutLetter")!=null,"the original sealed envelope opens on the counter")
     verify(not j.work("war_letter").get("answer",{}).get("extracted",false) and j.token()=="war_letter:1","no automatic extraction")
     await shot("irene-counter")
-    if not await click("AddressChanges"):return
-    await shot("irene-street")
-    if not await click("AddressChanges"):return
-    verify(not node("DrawOutLetter").opened and j.token()=="war_letter:1","checking the address keeps the private letter sealed")
+    verify(node("AddressChanges")==null and not node("DrawOutLetter").opened,"the sealed envelope stands alone")
     var pull:=node("DrawOutLetter")
     await click_at(pull.get_global_transform()*pull.grip())
     await settle(.35)

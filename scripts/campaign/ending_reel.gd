@@ -67,18 +67,27 @@ var pending_stills:Dictionary={}
 var done_masks:Dictionary={}
 const Bitmap=preload("res://scripts/rebuild/authored_bitmap.gd")
 
+# Each transform runs on the decoder's private image, before the main thread
+# receives it. Preserve source size for the camera and resize only credit prints.
+static func _credit_pixels(pixels:Image)->Image:
+    if pixels.get_width()>900:
+        pixels.resize(900,maxi(1,roundi(900.0*pixels.get_height()/pixels.get_width())),Image.INTERPOLATE_BILINEAR)
+    return null
+
+static func _still_pixels(pixels:Image)->Image:
+    if pixels.get_format()==Image.FORMAT_RGB8:pixels.convert(Image.FORMAT_RGBA8)
+    return null
+
 func _print_step()->void:
     if pending_prints.is_empty():return
     var path:=pending_prints.front() as String
     if not Bitmap.queued(path):
-        Bitmap.prepare_image(path,false)
+        Bitmap.prepare_image(path,false,Rect2i(),_credit_pixels)
         return
     if not Bitmap.ready_to_upload(path):return
     var pixels:=Bitmap.take_image(path,false)
     pending_prints.pop_front()
     if not pixels or pixels.is_empty():return
-    if pixels.get_width()>900:
-        pixels.resize(900,maxi(1,roundi(900.0*pixels.get_height()/pixels.get_width())),Image.INTERPOLATE_BILINEAR)
     credits_prints.append(ImageTexture.create_from_image(pixels))
 
 var detaching:=false
@@ -234,7 +243,7 @@ func _prepare(i:int)->void:
         # the same bounded lookahead used for imported textures.
         if file.begins_with(FILM) and file.ends_with(".webp") and FileAccess.file_exists(file):
             if not pending_stills.has(file):
-                Bitmap.prepare_image(file)
+                Bitmap.prepare_image(file,true,Rect2i(),_still_pixels)
                 pending_stills[file]=true
             elif Bitmap.ready_to_upload(file):
                 var pixels:=Bitmap.take_image(file)
@@ -401,7 +410,16 @@ func _change(i:int)->void:
     for file in prepared.keys():
         # The walk reuses this exact panorama. Keep one reference through
         # the title instead of decoding and uploading it a second time.
-        if file not in [LOFT,Closing.NIGHT] and file not in row and (i+1==plan.size() or file not in plan[i+1]):prepared.erase(file)
+        if file in [LOFT,Closing.NIGHT] or file in row:continue
+        # A previous conversion of the same still can serve its reprise.
+        # Only retain panoramas over a single intervening shot.
+        var keep:=false
+        var until:=plan.size() if file.begins_with(FILM) else mini(i+2,plan.size())
+        for future in range(i+1,until):
+            if file in plan[future]:
+                keep=true
+                break
+        if not keep:prepared.erase(file)
     index=i
 
 const SALUTATION_DISSOLVE := 1.18
@@ -485,6 +503,10 @@ func _image(t:float)->void:
         waiting_for_view=false
         _change(index+1)
     if index+1<plan.size() and t>=plan[index+1][0]-5.0:_prepare(index+1)
+    # The last painted dusk is shorter than our loading window. Start the
+    # wide coast while the shop is steady, outside the next dissolve.
+    if index==plan.size()-3 and t>=plan[index+1][0]-2.0:
+        _prepare(index+2)
     if index+1<plan.size():
         var upcoming:String=plan[index+1][1]
         if upcoming in [MORNING,NOON,Closing.DUSK] and not breezes.has(upcoming) and prepared.has(upcoming):

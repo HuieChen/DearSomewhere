@@ -66,6 +66,8 @@ func run()->void:
     var loft_last:=-1.0
     var loft_start := -1
     var loft_ms := -1
+    var blank_seen:=false
+    var counter_blend:=false
     var sunset_started := -1
     var sunset_ms := -1
     var sunset_speed := 1.0
@@ -76,6 +78,17 @@ func run()->void:
     while Time.get_ticks_msec()<deadline:
         var film := node("OpeningCinematic")
         var passage: Control = host._opening_passage
+        var blank:=node("BeforeFirstWord") as TextureRect
+        if film and blank and film.modulate.a>=.999:
+            if not blank_seen and blank.modulate.a>=.999:
+                blank_seen=true
+                verify(blank.texture!=null and not node("SkipOpening").visible and not node("LetterHeldForAnne").visible and node("RestoredScroll").modulate.a==0 and node("OpeningMemoryText").modulate.a==0,"first page has no ink or controls")
+                await shot("before-first-word")
+            elif not counter_blend and blank.modulate.a>.25 and blank.modulate.a<.75:
+                counter_blend=true
+                var seal:=node("LetterHeldForAnne")
+                verify(seal.visible and seal.modulate.a>=.999,"dissolve over opaque counter")
+                await shot("paper-to-envelope")
         if is_instance_valid(film) and is_instance_valid(passage):
             if film.modulate.a > 0.02 and film.modulate.a < 0.98 and not passage.visible:
                 title_blend = host.view == "title" and node("UserCoverArt") != null
@@ -169,6 +182,7 @@ func run()->void:
             elif loft_seen and not resumed and not video.paused and video.stream_position>6.0:resumed=true
         if node("OpeningMossnerBubble")!=null and node("OpeningCinematic")==null:break
         await process_frame
+    verify(blank_seen and counter_blend,"blank opening precedes original letter")
     if capture_mix:
         capture_mix.set_recording_active(false)
         var recording:=capture_mix.get_recording()
