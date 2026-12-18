@@ -105,7 +105,7 @@
 |093|人间词话|[中文](https://www.gutenberg.org/ebooks/24112)|1908|六十四则|[The Poet Lin Bu Wandering in the Moonlight](https://www.clevelandart.org/art/1954.582)|
 |094|论艺术的精神|已售罄|—|—|[Mount Sainte-Victoire](https://www.clevelandart.org/art/1958.21)|
 |095|致青年诗人的信|已售罄|—|—|[Writing Books under the Pine Trees](https://www.clevelandart.org/art/1997.94)|
-|096|飞鸟集|[中文 · 325 首](https://www.shigeku.org/shiku/ws/wg/tagore2/004.htm) / [英文](https://www.gutenberg.org/ebooks/6524)|1956 / 1916|郑振铎 / —|[Birds Gather under the Spring Willow](https://www.clevelandart.org/art/1974.31)|
+|096|飞鸟集|[中文 · 325 首](https://www.shigeku.org/shiku/ws/wg/tagore2/004.htm) / [英文](https://www.gutenberg.org/ebooks/6524)|1956 / 1916|郑振铎 / Rabindranath Tagore|[Birds Gather under the Spring Willow](https://www.clevelandart.org/art/1974.31)|
 |097|艾米莉·狄金森诗集|[英文](https://www.gutenberg.org/ebooks/12242)|1896|—|[Spring Flowers](https://www.clevelandart.org/art/1953.155)|
 |098|天真与经验之歌|[英文](https://www.gutenberg.org/ebooks/1934)|1794|—|[Gooseberries on a Table](https://www.clevelandart.org/art/1987.32)|
 |099|威尔弗雷德·欧文诗集|[英文](https://www.gutenberg.org/ebooks/1034)|1921|—|[The Park-Winter](https://www.clevelandart.org/art/1923.1339)|

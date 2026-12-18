@@ -94,6 +94,8 @@ func navigation(id:String)->void:
 func capture_original(prefix:String,id:String)->void:
 	var emitted:=PackedStringArray()
 	var pages:Array=desk.route.pages
+	if id=="S04" and not desk.en:
+		check(pages.size()==1 and pages[0].parts.map(func(p):return p.side)==[0,0,0,1,1,1],"sandwich spread")
 	for i in pages.size():
 		if i>0:
 			press("Next")
@@ -156,6 +158,14 @@ func run()->void:
 		wrong.compile("[\\x{3400}-\\x{9fff}]" if en else "[a-zA-Z]{2,}")
 		var stock:=0
 		for id:String in Desk.BOOKS:
+			var item:=desk.volume(id)
+			for field:String in ["title","author","review"]:
+				var value:String=item[field]
+				check(value.strip_edges().is_empty()==str(Desk.BOOKS[id][field]).strip_edges().is_empty() and wrong.search(value)==null,id+" "+field+" "+prefix)
+			if id=="S04":
+				var recipes:PackedStringArray=item.body.split("\n")
+				var phrases:=["Germany","jam sandwich","molecular gastronomy","disagree"] if en else ["德国进口","果酱","分子料理","否定"]
+				for i in phrases.size():check(phrases[i] in recipes[i if en else i*2],id+" recipe "+str(i+1))
 			var key:=desk.edition_key(id)
 			var local:=id.begins_with("S")
 			var available:=desk.can_read(id)

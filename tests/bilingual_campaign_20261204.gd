@@ -34,6 +34,15 @@ func scan_english(node:Node,step:String)->void:
         for index:int in node.item_count:check_english(node.get_item_text(index),step+" recipient")
     for child:Node in node.get_children():scan_english(child,step)
 
+func accept_prompt() -> void:
+    await process_frame
+    await process_frame
+    var cue := host.modal.get_node_or_null("TalkPrompt") as BaseButton
+    check(is_instance_valid(cue), "conversation starts at a speech bubble")
+    if cue:cue.pressed.emit()
+    await process_frame
+    await process_frame
+
 func prepare(event:Dictionary,index:int)->void:
     var journey=host.campaign.journey
     for id:String in journey.state.events:journey.state.events[id].done=true
@@ -42,6 +51,11 @@ func prepare(event:Dictionary,index:int)->void:
     journey.state.events[event.id]={"step":index,"done":false,"work":{},"choices":{}}
     journey.state.flags={}
     var step:Dictionary=event.steps[index]
+    # Open the inspection and dialogue with the same prerequisites as the player.
+    if event.id=="maya_truth" and index==1:
+        journey.state.flags.merge({"maya_letter_permission":true,"maya_letter_read":true})
+    if event.id=="radio" and index==3:
+        journey.state.events.radio.work["3"]={"radio_tuned":true}
     if step.has("when"):
         journey.state.events[event.id].choices["2"]={"choice":step.when.value}
     if step.has("pull_sheet"):
@@ -76,6 +90,7 @@ func check_complete_story(language:String)->void:
             check(journey.give_bone(token,step.place),"give Nanxing a bone in "+language)
         if step.kind=="talk":
             host.campaign._talk(step)
+            await accept_prompt()
             var modal=host.modal
             var spoken:RichTextLabel=modal.get_node("SpokenLine")
             check(not spoken.get_parsed_text().strip_edges().is_empty(),token+" rendered in "+language)
@@ -127,9 +142,15 @@ func run()->void:
                             if language=="en":check_english(page.speaker+" "+page.text,id)
                 host.preferences.set_value("language","zh")
                 host.campaign._talk(step)
+                await accept_prompt()
                 var modal=host.modal
                 var spoken:RichTextLabel=modal.get_node("SpokenLine")
-                var expected_en:Array=host.campaign._dialogue_pages(step.turns,"en")
+                var heard:Array=step.turns
+                if not step.get("optional_question",[]).is_empty():
+                    heard=heard.filter(func(t):return t.get("round_line",false))
+                var details:Array[String]=[]
+                heard=host.campaign.journey.mail_turns(heard,details)
+                var expected_en:Array=host.campaign._dialogue_pages(heard,"en")
                 var original:String=spoken.get_parsed_text()
                 host.preferences.set_value("language","en")
                 check(host.modal==modal and spoken.get_parsed_text()==expected_en[0].text,id+" changes immediately to English")
@@ -154,6 +175,11 @@ func run()->void:
                 if step.kind=="read":
                     for page:int in range(1,step.pages.size()):
                         paper._page(1)
+                        for tick in 180:
+                            await process_frame
+                            if paper.page==page:break
+                        check(paper.page==page,id+" English sheet "+str(page+1))
+                        await create_timer(.36).timeout
                         scan_english(paper,id)
                     if id=="war_letter:1" and not captures.is_empty():
                         await create_timer(.45).timeout
@@ -161,17 +187,19 @@ func run()->void:
                         root.get_texture().get_image().save_png(captures.path_join("eileen-en.png"))
                     host.preferences.set_value("language","zh")
                     var shown=paper.find_child("CampaignDocument",true,false)
-                    check(shown.get_parsed_text()==step.pages.back(),id+" stays on the same sheet page in Chinese")
+                    check(is_instance_valid(shown) and shown.get_parsed_text()==step.pages.back(),id+" stays on the same sheet page in Chinese")
+            await process_frame
             host._close()
             await process_frame
     var recipe:Dictionary=host.campaign.journey.event("recipe")
     prepare(recipe,3)
     host.preferences.set_value("language","zh")
     host.campaign._talk(recipe.steps[3])
+    await accept_prompt()
     var recipe_dialogue=host.modal
     await create_timer(.35).timeout
     check(recipe_dialogue.get_node("Speaker").text=="咸鱼","the food-truck owner finishes the recipe at her truck")
-    check(recipe.steps[3].turns.size()==1,"the recipe ending doesn't call the owner of the canned-food stall to the truck")
+    check(not recipe.steps[3].turns.is_empty() and recipe.steps[3].turns.all(func(t):return t.speaker=="咸鱼"),"the recipe ending doesn't call the owner of the canned-food stall to the truck")
     var recipe_line:String=recipe_dialogue.get_node("SpokenLine").get_parsed_text()
     host.preferences.set_value("language","en")
     check(recipe_dialogue.get_node("Speaker").text=="Xianyu" and recipe_dialogue.get_node("SpokenLine").get_parsed_text()!=recipe_line,
@@ -179,10 +207,24 @@ func run()->void:
     host.preferences.set_value("language","zh")
     check(recipe_dialogue.get_node("SpokenLine").get_parsed_text()==recipe_line,"mid-scene two-way switch restores the line")
     host._close()
-    host.campaign.journey.state.clear()
+    # Leave the campaign and its HUD in a valid state. Use each visitor's hours.
+    check(host.campaign.journey.new_journey(),"fresh town for greetings")
     for actor:String in ["BEETMAN","guitarist","TarotGuest","Naonao","Siri","resident","record_clerk","FoodTruckGuest","bookseller","lookout","chef","grocer","community"]:
         host.preferences.set_value("language","zh")
+        var town:Dictionary=host.campaign.journey.state
+        town.day=4 if actor=="lookout" else (1 if actor in ["resident","bookseller"] else 2)
+        town.minute=960 if actor=="lookout" else 735
+        host.core.state.minute=town.minute
+        for minute in [630,690,810,930,1020]:
+            if host.campaign.resident_present(actor):break
+            town.minute=minute
+            host.core.state.minute=minute
+        check(host.campaign.resident_present(actor),actor+" is here during visiting hours")
         check(host._supplied_conversation(actor),actor+" opens a conversation")
+        if not is_instance_valid(host.modal):
+            check(false,actor+" missing prompt")
+            continue
+        await accept_prompt()
         var dialogue=host.modal
         var spoken:RichTextLabel=dialogue.get_node("SpokenLine")
         var original:=spoken.get_parsed_text()
