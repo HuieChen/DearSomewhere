@@ -1600,7 +1600,7 @@ func _world(arrival:String="") -> void:
 	road.cat_requested.connect(func():sound.play("cat"))
 	road.ambience_changed.connect(sound.set_weather)
 	road.post_office_requested.connect(func():
-		_change_scene(func():core.state.location="post_office";_post_office_room(),false,"","",true))
+		_change_scene(_post_office_room.bind(0,false,true),false,"","",true))
 	road.courier.z_index=2
 	var street_height:float = AuthoredCast.NEIGHBOUR_WORLD_HEIGHT
 	# Supplied street figures retain their original transparent pixels. They are
@@ -2009,7 +2009,7 @@ func _objective() -> String:
 		return "首封已有去向。Desk B 现在有两封新邮件，回柜台取出，再安排这趟邮路。"
 	return "读清信封，再到现场核对。地图可预览耗时；阅读与交谈不会推动时钟。"
 
-func _post_office_room(index:int=0, spread_arrival:bool=false) -> void:
+func _post_office_room(index:int=0, spread_arrival:bool=false, split_counter:bool=false) -> void:
 	core.state.location="post_office"
 	_new_stage("post_office_room")
 	post_office_room_index=clampi(index,0,1)
@@ -2072,8 +2072,11 @@ func _post_office_room(index:int=0, spread_arrival:bool=false) -> void:
 		if not is_inside_tree():return
 	_hud("post_office",false)
 	_footer()
-	if spread_arrival:
+	# Submit the new room before drawing the projected envelopes. Daytime
+	# returns share a single frame boundary, even with several letters left.
+	if spread_arrival or split_counter:
 		await get_tree().process_frame
+		if not is_inside_tree() or not is_instance_valid(room) or room.get_parent()!=stage:return
 	await campaign.mount(spread_arrival)
 
 class RollTopWritingTarget extends Button:
@@ -3262,7 +3265,7 @@ func _carry_to_door(destination:String)->void:
 	if busy:return
 	if destination=="post_office" and view!="post_office_room":
 		sound.play("paper")
-		_change_scene(_post_office_room,false,"","",true)
+		_change_scene(_post_office_room.bind(0,false,true),false,"","",true)
 	elif destination in SHOP_INTERIORS and destination!=view and campaign.can_enter_shop(destination) and campaign.keeper_location(destination)=="inside":
 		sound.play("paper")
 		_queue_interior(destination)
@@ -3373,13 +3376,10 @@ func _change_scene(build:Callable, overnight:=false, arrival_family:="", interio
 		busy=false
 		return
 	_close()
-	if overnight:
-		# The next day's envelopes are baked one by one under the same fade.
-		# Do not reenable the desk while it is only partially populated.
-		await build.call()
-		if not is_inside_tree():return
-	else:
-		build.call()
+	# Synchronous rooms return immediately. Keep the passage in charge of
+	# input and saving until the counter is ready, also on daytime returns.
+	await build.call()
+	if not is_inside_tree():return
 	fade.move_to_front()
 	if save_arrival:
 		# Let the street or room draw before the verified disk write. The passage

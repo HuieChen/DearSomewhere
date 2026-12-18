@@ -3165,9 +3165,14 @@ func open_attic()->void:
 
 func go_downstairs()->void:
     if host.busy or host.view!="postal_loft":return
-    host._change_scene(func():
-        host._post_office_room(1)
-        persist())
+    host._change_scene(return_from_loft)
+
+# The loft itself is freed while the counter is being prepared. Keep the
+# pending action on the campaign, which survives that frame.
+func return_from_loft(open_unsigned:bool=false)->void:
+    await host._post_office_room(1,false,true)
+    if not is_inside_tree():return
+    if persist() and open_unsigned:open_current(true)
 
 func _build_loft()->void:
     host._new_stage("postal_loft")

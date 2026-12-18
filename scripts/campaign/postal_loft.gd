@@ -171,9 +171,7 @@ func configure(value: Node) -> void:
             if not controller.journey.select("anonymous"):
                 controller.host._show_save_problem(controller.localized_error(controller.journey.last_error))
                 return
-            controller.host._change_scene(func():
-                controller.host._post_office_room(1)
-                if controller.persist():controller.open_current(true)))
+            controller.host._change_scene(controller.return_from_loft.bind(true)))
     if controller.journey.available("future_self") and controller.journey.state.evidence.has("attic_key"):
         var corners := PackedVector2Array(SELF_LETTERS)
         var letters := _letter("AtticSelfLetters","future_self",corners,controller.host._tr("给将来的我","For my future self"))

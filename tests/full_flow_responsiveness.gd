@@ -8,6 +8,9 @@ var _samples: Dictionary = {}
 var _capture := false
 var _crossed_fountain := false
 var _hotspots: Dictionary = {}
+var _return_route := ""
+var _return_start := 0
+var _return_peak := 0
 
 func click(id: String) -> bool:
     if id == "Map_community_center" and not _crossed_fountain:
@@ -158,6 +161,19 @@ func _observe_frame() -> void:
         var elapsed := now - _last_tick
         if not _samples.has(day): _samples[day] = []
         _samples[day].append(elapsed)
+        # Include the full reveal, so moving a stall one frame later cannot
+        # count as a win. Count through the first frame accepting input.
+        if host.view == "post_office_room" and (" world " in _previous_step or " postal_loft " in _previous_step):
+            _return_route = _previous_step
+            _return_start = _last_tick
+            _return_peak = 0
+        if not _return_route.is_empty():
+            _return_peak = maxi(_return_peak, elapsed)
+            if not host.busy or host.view != "post_office_room":
+                verify(host.view == "post_office_room" and host.stage.has_node("CounterMailPile/CounterMagnifier"),
+                    "office input restored only after desk and magnifier are in place from " + _return_route)
+                print("OFFICE_RETURN ", _return_route, " peak_us=", _return_peak, " ready_us=", now - _return_start)
+                _return_route = ""
         for key in ["theo:1","maya_fracture:0","dog_gift:2","future_self:1","cover_letter:0","cover_letter:3"]:
             if key != token and not (" "+key) in _previous_step: continue
             if not _hotspots.has(key): _hotspots[key] = {"count":0, "peak":0, "where":""}
