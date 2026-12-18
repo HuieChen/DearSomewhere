@@ -76,6 +76,9 @@ func visit(day:int,place:String,minute:int)->void:
 			turner_pointer(view,at,"up")
 			await create_timer(.33).timeout
 			verify(not board._armed and board.faces.size()==2,"cancel before contact")
+		# A timer fires after processing and before that frame is drawn.
+		# Inject before the next board tick to measure its first actual step.
+		await process_frame
 		var prior:Transform2D=board._knife_pose()
 		var rest:Vector2=prior*board.EDGE_CENTRE
 		turner_pointer(view,at,"down")
@@ -89,6 +92,7 @@ func visit(day:int,place:String,minute:int)->void:
 			pull(view,at)
 		await RenderingServer.frame_post_draw
 		var moving:Vector2=board._knife_pose()*board.EDGE_CENTRE
+		print("REACH ",tag," fraction=",rest.distance_to(moving)/rest.distance_to(at)," pieces=",board.faces.size())
 		verify(rest.distance_to(moving)>1.0 and moving.distance_to(at)>1.0 and board.faces.size()==2,"first frame moves without early split")
 		if day==1:await snap("reach")
 		await create_timer(.17).timeout
