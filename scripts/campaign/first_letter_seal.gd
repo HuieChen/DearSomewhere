@@ -17,7 +17,7 @@ const UNWIND_ANGLE := Cord.WOUND_ARC
 # collider: the held free end must keep following the pointer over the cap.
 # Reject a straight cut through the pin. A narrow, eccentric loop around
 # its edge still has a winding number and must keep its full angle.
-const MIN_GRIP_RADIUS := 4.0
+const MIN_GRIP_RADIUS := 12.0
 const KEY_TAP := TAU / 6.0
 const KEY_REPEAT := TAU / 24.0
 static func add_address(face:Control,bounds:Rect2,english:bool)->Label:
@@ -119,12 +119,14 @@ func _paid_strand(fastened:PackedVector2Array)->PackedVector2Array:
 func _has_point(point:Vector2)->bool:
     if opening:return false
     var pixel:=BODY.position+point/size*BODY.size
-    # Ignore the fastened cord and the opaque paper faces. Any visible fibre
-    # of the free end has the same grip, even at small window sizes.
-    if moving_strand.is_empty() and ((pixel-WINDING_CENTER)/Vector2(65,58)).length_squared()<=1.0:return false
-    if moving_strand.is_empty() and ((pixel-LOWER_BUTTON)/Vector2(66,59)).length_squared()<=1.0:return false
+    # A resting loose fibre is still painted over the cap. Keep the bare
+    # button inert and use a tighter hit margin over the paper circles.
+    var on_cap:=((pixel-WINDING_CENTER)/Vector2(65,58)).length_squared()<=1.0 \
+        or ((pixel-LOWER_BUTTON)/Vector2(66,59)).length_squared()<=1.0
+    if on_cap and moving_strand.is_empty() and is_zero_approx(unwound):return false
     var scale_factor:float=(get_global_transform_with_canvas().x*size.x/BODY.size.x).length()
     var tolerance:=maxf(18.0,13.0/maxf(scale_factor,.1))
+    if on_cap:tolerance=6.0/maxf(scale_factor,.1)
     var path:=Cord.visible_tip(loose_grip_path())
     for i in range(1,path.size()):
         var nearest:=Geometry2D.get_closest_point_to_segment(pixel,path[i-1],path[i])
@@ -174,13 +176,16 @@ func _gui_input(event:InputEvent)->void:
         # A click close to the very end picks up the tip, even where it
         # curls back beside another segment. Else split the actual segment.
         if nearest>12.0*12.0:
-            for i in range(1,resting.size()):
-                var point:=Geometry2D.get_closest_point_to_segment(pixel,resting[i-1],resting[i])
+            # The root under a stud cannot steal the grip from a visible
+            # crossing strand. Only the beginning of the path is clipped.
+            var visible_fibre:=Cord.visible_tip(resting)
+            for i in range(1,visible_fibre.size()):
+                var point:=Geometry2D.get_closest_point_to_segment(pixel,visible_fibre[i-1],visible_fibre[i])
                 var distance:=point.distance_squared_to(pixel)
                 if distance<nearest:
                     nearest=distance
                     pinch=point
-                    after=i
+                    after=resting.size()-visible_fibre.size()+i
         grip_offset=pinch-pixel
         beyond_grip=PackedVector2Array([pinch])
         if after<resting.size():beyond_grip.append_array(resting.slice(after))
@@ -203,7 +208,7 @@ func _track(point:Vector2)->void:
         if not initial_tug:
             grip_turn+=delta
             _turn(-delta)
-    moving_strand=Cord.feed(Cord.fastened_path(unwound),WINDING_CENTER+hand+grip_offset,beyond_grip,grip_turn)
+    moving_strand=Cord.feed(Cord.fastened_path(unwound),WINDING_CENTER+hand+grip_offset,beyond_grip,grip_turn,moving_strand)
     queue_redraw()
 
 func _turn(angle:float)->void:
@@ -233,7 +238,7 @@ func _release_grip()->void:
     var tied:=Cord.fastened_path(unwound)
     motion=create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
     motion.tween_method(func(at:Vector2):
-        moving_strand=Cord.feed(tied,at,PackedVector2Array(),0.0)
+        moving_strand=Cord.feed(tied,at,PackedVector2Array(),0.0,moving_strand)
         queue_redraw(),tip,goal,.14)
     motion.tween_callback(_rest)
 

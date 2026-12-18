@@ -56,14 +56,9 @@ static func loose_path(unwound:float,bias:float=0.0)->PackedVector2Array:
     return _curve(contact(unwound),tip_at(unwound,bias))
 
 static func rest_point(tip:Vector2)->Vector2:
-    # Leave the end under the player's fingers unless it would fall off the page.
-    var ray:=tip-PIVOT
-    if ray.length_squared()<1.0:ray=Vector2.RIGHT
-    var point:=PIVOT+ray.normalized()*maxf(ray.length(),101.0)
-    point=point.clamp(Vector2(245,585),Vector2(1255,1217))
-    if ((point-LOWER_STUD)/Vector2(80,74)).length_squared()<1.0:
-        point.y=LOWER_STUD.y-80.0
-    return point
+    # Both caps are on the envelope. The loose end lies on top of them.
+    # Only bring back a tip that would be out of reach beyond the paper.
+    return tip.clamp(Vector2(245,585),Vector2(1255,1217))
 
 static func _curve(start:Vector2,tip:Vector2)->PackedVector2Array:
     var chord:=tip-start
@@ -121,7 +116,7 @@ static func fastened_path(unwound:float)->PackedVector2Array:
         path.append_array(outer)
     return path
 
-static func _loose_bend(start:Vector2,end:Vector2,length:float)->PackedVector2Array:
+static func _loose_bend(start:Vector2,end:Vector2,length:float,prior:=PackedVector2Array())->PackedVector2Array:
     # An open arc of equal links. Solve the chord of the rendered polygon,
     # not its ideal circle, so the ink cannot stretch or switch sides.
     var chord:=end-start
@@ -141,7 +136,41 @@ static func _loose_bend(start:Vector2,end:Vector2,length:float)->PackedVector2Ar
         points.append(points[-1]+link)
         link=link.rotated(-2.0*low/SAMPLES)
     points.append(end)
+    if span<length*.35 and prior.size()==points.size():
+        _steady_loop(points,prior,length)
     return points
+
+static func _steady_loop(points:PackedVector2Array,prior:PackedVector2Array,length:float)->void:
+    # At a nearly closed loop the chord may rotate by half a turn in one
+    # pixel. Keep the bend following the previous ink, leaving both ends
+    # exactly where the fastener and the hand put them.
+    var start:=points[0]
+    var end:=points[-1]
+    var old_bend:=prior[SAMPLES>>1]-(prior[0]+prior[-1])*.5
+    var bend:=points[SAMPLES>>1]-(start+end)*.5
+    var travel:=start.distance_to(prior[0])+end.distance_to(prior[-1])
+    # Bound the sweep by hand travel, independent of mouse packet rate.
+    var limit:=12.0*travel/length
+    var swing:=old_bend.angle_to(bend)
+    if absf(swing)<=limit or old_bend.is_zero_approx():return
+    var correction:=clampf(swing,-limit,limit)-swing
+    correction*=1.0-smoothstep(.16,.35,start.distance_to(end)/length)
+    # Rotate only the offsets from the chord. Solve for one common scale
+    # so that the resulting ink still uses exactly the paid-out length.
+    var step:=(end-start)/SAMPLES
+    var offsets:=PackedVector2Array()
+    for i in SAMPLES:
+        offsets.append((points[i+1]-points[i]-step).rotated(correction))
+    var low:=0.0
+    var high:=2.0
+    for iteration in 17:
+        var scale:=(low+high)*.5
+        var used:=0.0
+        for offset in offsets:used+=(step+offset*scale).length()
+        if used<length:low=scale
+        else:high=scale
+    for i in range(1,SAMPLES):
+        points[i]=points[i-1]+step+offsets[i-1]*low
 
 static func draw_fastening(canvas:Control,atlas:Texture2D,paper:Texture2D,fastened:PackedVector2Array,opacity:float)->void:
     var tint:=Color(1,1,1,opacity)
@@ -152,7 +181,7 @@ static func draw_fastening(canvas:Control,atlas:Texture2D,paper:Texture2D,fasten
 
 static var free_length:=path_length(loose_path(0.0))
 
-static func feed(fastened:PackedVector2Array,goal:Vector2,tail:PackedVector2Array,spin:float)->PackedVector2Array:
+static func feed(fastened:PackedVector2Array,goal:Vector2,tail:PackedVector2Array,spin:float,prior:=PackedVector2Array())->PackedVector2Array:
     # Reserve the material beyond the fingers first. Only the remaining
     # length between the last wrap and the fingers limits the grip.
     var start:=fastened[-1]
@@ -167,7 +196,10 @@ static func feed(fastened:PackedVector2Array,goal:Vector2,tail:PackedVector2Arra
     # A straight pull on the tied end stops at the original painted tip.
     if paid<.002 and distal<.001 and (goal-PIVOT).length()>(TAIL_END-PIVOT).length():
         held=start+(PIVOT+(goal-PIVOT).limit_length((TAIL_END-PIVOT).length())-start).limit_length(reach)
-    var fibre:=_loose_bend(start,held,reach)
+    # A mid-strand grip has a second, free section beyond the fingers.
+    if tail.size()>1:
+        prior=prior.slice(0,SAMPLES+1) if prior.size()==SAMPLES+tail.size() else PackedVector2Array()
+    var fibre:=_loose_bend(start,held,reach,prior)
     for i in range(1,tail.size()):
         fibre.append(held+(tail[i]-tail[0]).rotated(spin))
     return fibre

@@ -75,7 +75,7 @@ func run()->void:
     verify(journey.token()=="grandmother:2" and node("FirstLetterSeal")!=null,"Esc and reentry leave an unfinished winding sealed")
     seal=node("FirstLetterSeal")
     cord_cues.clear()
-    if english:
+    if english and "--qa-regrip" not in OS.get_cmdline_user_args():
         verify(seal.has_focus(),"keyboard reaches the seal without selecting it in the test")
         await key(KEY_ENTER)
         verify(not seal.opening,"Enter takes a grip without skipping the winding")
@@ -220,14 +220,25 @@ func unwind_cord(seal:Control)->void:
     var start:Vector2=seal.get_global_transform()*((seal.end_point-seal.BODY.position)/seal.BODY.size*seal.size)
     await gesture(start,true)
     var pos:Vector2=start
+    var regrip:="--qa-regrip" in OS.get_cmdline_user_args()
     for i in range(1,73):
         var theta:float=-TAU*i/36.0
         # A normal mouse grip with an uneven radius and an off-centre wrist.
         var x:float=46+(vector.length()-46)*cos(theta)
         var y:float=(142+17*cos(3*theta))*sin(theta)
         var pixel:Vector2=seal.WINDING_CENTER+basis*x+basis.orthogonal()*y
+        if regrip and i==18:pixel=seal.WINDING_CENTER-basis*46.0
+        if regrip and i==63:pixel=seal.WINDING_CENTER+Vector2(24,204)
         pos=seal.get_global_transform()*((pixel-seal.BODY.position)/seal.BODY.size*seal.size)
         await move_held(pos)
+        if regrip and i in [18,63]:
+            var turns:float=seal.signed_angle
+            await gesture(pos,false)
+            await settle(.24)
+            verify(not seal.pulling and not seal.opening and seal.end_point.distance_to(pixel)<1.0,"tip stays where the hand released it")
+            await shot("rest-on-stud-"+str(i))
+            await gesture(pos,true)
+            verify(seal.pulling and absf(seal.signed_angle-turns)<.001,"same screen press resumes the remaining wrap")
         if i in [18,36,54,71]:
             verify(not seal.opening and seal.flap==0.0 and seal.Cord.fastened_path(seal.unwound).size()>1,"a visible fastening holds the flap at sample "+str(i))
             await shot("winding-"+str(i))
