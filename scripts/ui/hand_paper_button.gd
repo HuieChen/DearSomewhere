@@ -26,8 +26,8 @@ func _ready()->void:
 	flat=true
 	mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 	for state in ["normal","hover","pressed","focus","disabled"]:add_theme_stylebox_override(state,StyleBoxEmpty.new())
-	mouse_entered.connect(func():_hover=true;_settle())
-	mouse_exited.connect(func():_hover=false;_settle())
+	mouse_entered.connect(_pointer.bind(true))
+	mouse_exited.connect(_pointer.bind(false))
 	focus_entered.connect(_settle)
 	focus_exited.connect(_settle)
 	button_down.connect(_press)
@@ -49,6 +49,15 @@ func _reset()->void:
 	shade=1.0
 	lift=0.0
 	set_process(false)
+func _pointer(inside:bool)->void:
+	_hover=inside
+	if _held and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		# The icon comes back up immediately when the user drags away.
+		# BaseButton still owns the actual click, including drag-back.
+		if inside:_animate(.91,2.0,.062)
+		else:_animate(1.0,0.0,.075)
+	else:_settle()
+
 func _press()->void:
 	if disabled or not is_visible_in_tree():return
 	_held=true
@@ -106,21 +115,21 @@ func _draw()->void:
 	var p:=paper.position
 	var w:=paper.size.x
 	var h:=paper.size.y
-	var contour:=PackedVector2Array()
-	var radius:=minf(h*0.44,15.0)
-	# Soft, slightly unequal curved corners keep the paper feel without cut-off tips.
-	var radii:=[radius,radius*0.94,radius*1.02,radius*0.97]
-	for corner in range(4):
-		var r:float=radii[corner]
-		var center:=p+Vector2(r if corner in [0,3] else w-r,r if corner in [0,1] else h-r)
-		for step in range(9):
-			var angle:=PI+float(corner)*PI*.5+float(step)*PI/16.0
-			var softness:=0.22*sin(float(step)*PI/4.0+float(corner))
-			contour.append(center+Vector2(cos(angle),sin(angle))*(r+softness))
-	contour.append(contour[0])
 	if nameplate_texture:
 		draw_texture_rect(nameplate_texture,paper,false,tint*Color("e5d5b6") if has_focus() else tint*preload("res://scripts/ui/paper_ui.gd").STOCK_TINT)
 	else:
+		var contour:=PackedVector2Array()
+		var radius:=minf(h*0.44,15.0)
+		# Soft, slightly unequal curved corners keep the paper feel without cut-off tips.
+		var radii:=[radius,radius*0.94,radius*1.02,radius*0.97]
+		for corner in range(4):
+			var r:float=radii[corner]
+			var center:=p+Vector2(r if corner in [0,3] else w-r,r if corner in [0,1] else h-r)
+			for step in range(9):
+				var angle:=PI+float(corner)*PI*.5+float(step)*PI/16.0
+				var softness:=0.22*sin(float(step)*PI/4.0+float(corner))
+				contour.append(center+Vector2(cos(angle),sin(angle))*(r+softness))
+		contour.append(contour[0])
 		var shadow:=PackedVector2Array()
 		for point in contour:shadow.append(point+Vector2(0,2))
 		draw_colored_polygon(shadow,Color(0.25,0.23,0.18,0.13)*tint)
