@@ -3265,3 +3265,16 @@ The first trial failed to infer a boolean on the opening bubble. Explicit type f
 ## 2026-12-18 · 餐车案板与切片原稿
 
 a748ea8a 使用原有的 12 种食材原稿，保持判定和尺寸。逐件 220、下刀 577、英文切配 376、双语五日餐车各 1,158 项通过。初次临时包缺少新版读图脚本，后台失焦导致脚本操作暂停画面，另有英文订单握刀失败，均已保留记录并复验。范围和限制见[餐车原帧核对](docs/testing/TRUCK_NATIVE_PRODUCE_20261218.md)。
+
+## 2026-12-18 · 书店与五天剧情双语校对
+
+[逐本版本与译者](design/bookshop/BILINGUAL_20261218.md)记录 181 条书目。九本项目原作的英文经过改写，三明治前四条按反馈更换。补齐 72 条目录短评并按语言提供悬停与无障碍说明。按所收版本核对书名及译者，保留原著和影印页的原文。初稿的句号单独成行、短书左页过满，已调文案并修正分页，复看中文 14 张、英文 21 张实机正文截图。
+
+Godot 4.7.2 隔离存档，书店独立包 bilingual18Test2 通过 6455 项，涵盖双语书目、翻页、目录、印本正文、字号及行距。印本校验与选文来源见 tools/bookshop_verify.py。补丁 SHA-256 为 1529cd0939e3ddc21343c5e360bc883f6e58d6cf47abcc0dd28b472878a1c95e。底包仅用于验证书店。tools/check_bilingual_copy.py 核对工坊与餐车词典及静态双语调用。
+
+剧情初查发现中文信件与布面信封上的外语词，已修正。保留书信署名、人物名和实物线索。按七页英文手稿补录艾琳的信，补齐收尾按钮、乐谱题名、三条档案记录、旧案现场问答及读信反馈。旧测试未经过对话气泡、调频和许可条件，也未按开店日探访。已按现场状态修订并复跑。第 1 至 5 天逐日检查对话与切换，第 3 天布面信封另经中英文各 27 项输入及读档检查，其余日无该信封。记录在 D:/Codex-build-cache/Bookshop1216 下 bilingual18Wide2/cloth、clothEn 和 bilingual18Wide6 中。
+
+- BILINGUAL_CAMPAIGN talks=47 checks=1985 failures=0
+- LOCALE_COVERAGE days=5 materials=678 observations=16 checks=16685 failures=0
+
+独立包和引擎检查对应 6a46f9ec。合入主线的新版导览牌、Arthur 两段对话、艾琳的任务提示及 HUD 改动已核对差异，复跑静态校验，未重跑合并后的整条主线。以上为专项核验。未逐日自由通关，未对所有原画文字作识别，未作全音频或独立角色验收。未更换统一发行包。
