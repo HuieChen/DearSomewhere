@@ -473,7 +473,7 @@ func _build_contents()->void:
             UI.place(pull,area,Rect2(Vector2.ZERO,area.size))
             pull.configure(AuthoredMail.sealed_for(event_id),step.pull_sheet,controller.host.preferences.values.language=="en",
                 answer.get("flap_open",false),AuthoredMail.letter_tint(event_id),
-                Rect2(12,120,450,255) if expected_token=="war_letter:1" else pull.POCKET)
+                Rect2((area.size.x-450)*.5,120,450,255) if expected_token=="war_letter:1" else pull.POCKET)
             pull.mark_sheet(event_id)
             if event_id in ["visible","last_letter"]:title_label.hide()
             if event_id=="visible":pull.mark_cover(["申请资料","Application papers"])
@@ -492,9 +492,6 @@ func _build_contents()->void:
                 number.add_theme_font_size_override("font_size",19)
                 UI.place(number,pull,Rect2(pull.bounds.position+pull.bounds.size*Vector2(.064,.447),Vector2(140,28)))
                 number.rotation=-.031
-                var slip:=preload("res://scripts/puzzles/public_route.gd").new()
-                slip.mount(area,pull.english)
-                slip.pressed.connect(func():sound.play("paper"))
             pull.unsealed.connect(func():
                 answer.flap_open=true
                 if not _persist():
@@ -3096,12 +3093,12 @@ func _change_cutout(sidebar:Control,id:String)->void:
     if locked:return
     answer.cutout="" if id==str(answer.get("cutout","")) else id
     _refresh_cutout(sidebar)
-    # Save the words, the caret and the decoration together, even if the
-    # player touched the sample before the typing timer elapsed.
+    # A cutout is part of the same draft as the text and caret. Start the
+    # usual background checkpoint now, without waiting on disk to turn the leaf.
     draft_save.stop()
-    if _persist():
-        _refresh_draft_controls(true)
-        sound.play("flip")
+    _refresh_draft_controls(false)
+    sound.play("flip")
+    _save_draft()
 
 func _letter_cutouts(sidebar:Control,width:float,top:float)->void:
     var heading:=UI.paper_heading(sidebar,_tr("贴张剪纸","Add a cutout"),Rect2(28,top,width-56,36),23)

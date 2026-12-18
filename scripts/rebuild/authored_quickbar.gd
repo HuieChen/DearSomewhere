@@ -187,7 +187,9 @@ func add_heirloom(controller:Node)->void:
 	_localize()
 
 func _layout()->void:
-	if buttons.has("heirloom"):buttons.heirloom.position=Vector2(size.x-200,24)
+	var sea:=get_node_or_null("SeaMail") as Control
+	if sea:sea.position=Vector2(size.x-200,24)
+	if buttons.has("heirloom"):buttons.heirloom.position=Vector2(size.x-(288 if sea else 200),24)
 	for i in range(IDS.size()):
 		if not buttons.has(IDS[i]):continue
 		var slot:=i-1 if i>1 and carries_notebook.is_valid() and not _has_notebook else i
@@ -358,6 +360,7 @@ func _activate(id:String)->void:
 func _link_focus()->void:
 	var active:Array=[]
 	for id:String in ["map","book","bag","camera","recorder","heirloom","settings"]:
+		if id=="settings" and has_node("SeaMail"):active.append(get_node("SeaMail"))
 		if buttons.has(id) and buttons[id].visible and not buttons[id].disabled:active.append(buttons[id])
 	var tasks:=get_node_or_null("OpenTasks")
 	if tasks!=null:active.append(tasks)

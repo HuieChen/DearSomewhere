@@ -114,6 +114,10 @@ func travel(place:String)->bool:
         if host.post_office_room_index==1:
             if not await click("ToCounter"):return false
             await settle(.6)
+        var door:=node("PostOfficeExit")
+        var slip:=node("OpenTasks")
+        if door!=null and slip!=null:
+            verify(not slip.get_global_rect().has_point(door.get_global_rect().get_center()),"task paper clears the centre of the painted door")
         if not await click("PostOfficeExit"):return false
         await wait_ready()
         if not verify(host.view=="world","painted door leads to the street"):return false
@@ -232,8 +236,9 @@ func open_current()->bool:
             var old_number:=node("OldStreetNumber") as Label
             if not verify(old_number!=null and "12" in old_number.text,"old number is on the letter, not on a task panel"):return false
             await shot("irene-instructions")
-            if "--qa-direct-irene" in OS.get_cmdline_user_args():await extract_sheet()
-            else:await check_renumbering()
+            verify(node("AddressChanges")==null and not pocket.opened,"only the sealed envelope is offered")
+            await extract_sheet()
+            verify(host.modal.answer.get("extracted",false),"Irene letter out on the desk")
         else:await extract_sheet()
     return true
 
@@ -304,17 +309,6 @@ func read_attic_sheets()->void:
         print("MANUSCRIPT ",id," pages=",total)
         if not await click("AtticFinishSheet"):return
         await settle(.25)
-
-func check_renumbering()->void:
-    var slip:=node("AddressChanges")
-    if not verify(is_instance_valid(slip) and node("ObjectTabW")==null,"a real slip beside the original letter"):return
-    await click("AddressChanges")
-    verify(slip.spread and not node("DrawOutLetter").opened and node("EvidenceFolio")==null,"unfold the street register without submitting")
-    await shot("irene-street")
-    await click("AddressChanges")
-    verify(not slip.spread and host.campaign.journey.token()=="war_letter:1","comparison alone never files the letter")
-    await extract_sheet()
-    verify(host.modal.answer.get("extracted",false) and node("AddressChanges")==null,"Irene letter out on the desk")
 
 func extract_sheet()->void:
     var pull:=node("DrawOutLetter")

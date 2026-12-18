@@ -173,8 +173,23 @@ static func cork(key:String)->AudioStreamWAV:
 		recordings[key]=AudioStreamWAV.load_from_buffer(FileAccess.get_file_as_bytes("res://modules/letter_office/atelier/art/cork_"+key+".wav.bin"))
 	return recordings[key]
 
-static func badge(parent:Control,area:Rect2,day:int,english:bool,action:Callable)->Button:
-	var b:=Button.new()
+const PaperButton=preload("res://scripts/ui/hand_paper_button.gd")
+
+static func _hud_bottle(b:Button,center:Vector2)->void:
+	var count:=int(b.get_meta("unread",0))
+	glass(b,center-Vector2(6 if count else 0,0),.55,-1.12)
+	if count>0:_pin(b,center+Vector2(23,-14),count)
+
+static func _pin(b:Button,pin:Vector2,n:int)->void:
+	b.draw_circle(pin,19.0,Color("fff3ce"),true,-1,true)
+	b.draw_circle(pin,16.5,Color("ae3f2e"),true,-1,true)
+	b.draw_string(UI.ACTION_FONT,pin+Vector2(-18,7),str(n),HORIZONTAL_ALIGNMENT_CENTER,36,19,Color("fffbe3"))
+
+static func badge(parent:Control,area:Rect2,day:int,english:bool,action:Callable,plate:Texture2D=null)->Button:
+	var b:Button=PaperButton.new() if plate else Button.new()
+	if plate:
+		b.nameplate_texture=plate
+		b.paint_icon=_hud_bottle
 	b.name="SeaMail"
 	b.flat=true
 	b.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
@@ -185,6 +200,8 @@ static func badge(parent:Control,area:Rect2,day:int,english:bool,action:Callable
 	b.set_meta("mail_day",day)
 	b.set_meta("mail_en",english)
 	update_badge(b)
+	b.pressed.connect(action)
+	if plate:return b
 	b.draw.connect(func():
 		var caption:="Bottles" if b.get_meta("mail_en") else "漂流瓶"
 		if b.name=="DeskSeaMail":caption="Sea mail" if b.get_meta("mail_en") else "海上来信"
@@ -196,20 +213,18 @@ static func badge(parent:Control,area:Rect2,day:int,english:bool,action:Callable
 		var band:=Rect2(3,b.size.y-30,b.size.x-6,29)
 		b.draw_style_box(UI.Fittings.stock("paper",UI.STOCK_TINT,Vector2.ZERO),band)
 		b.draw_string(UI.ACTION_FONT,band.position+Vector2(0,21),caption,HORIZONTAL_ALIGNMENT_CENTER,band.size.x,18,INK)
-		if n>0:
-			var pin:=Vector2(b.size.x-18,19)
-			b.draw_circle(pin,19.0,Color("fff3ce"),true,-1,true)
-			b.draw_circle(pin,16.5,Color("ae3f2e"),true,-1,true)
-			b.draw_string(UI.ACTION_FONT,pin+Vector2(-18,7),str(n),HORIZONTAL_ALIGNMENT_CENTER,36,19,Color("fffbe3")))
+		if n>0:_pin(b,Vector2(b.size.x-18,19),n))
 	b.mouse_entered.connect(b.queue_redraw)
 	b.mouse_exited.connect(b.queue_redraw)
-	b.pressed.connect(action)
 	return b
 
 static func update_badge(b:Button,log:Dictionary={})->void:
 	if log.is_empty():log=arrived(int(b.get_meta("mail_day")))
 	var n:=list_mail(log,false).size()
 	b.set_meta("unread",n)
+	if b is PaperButton:
+		b.caption="Bottles" if b.get_meta("mail_en") else "漂流瓶"
+		b.caption_size=16 if b.get_meta("mail_en") else 21
 	b.tooltip_text=("Sea mail · %d unread" if b.get_meta("mail_en") else "海上来信 · %d 封未读")%n
 	b.accessibility_name=b.tooltip_text
 	b.queue_redraw()

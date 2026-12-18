@@ -122,6 +122,17 @@ func run()->void:
     if not verify(ready!=null and ready.prepared.has(ready.LOFT) and ready.prepared.has(ready.PRINTS+"childhood_photo.png"),"both first views ready while editing"):
         quit(1)
         return
+    var rapid_cutouts:bool="--qa-rapid-cutouts" in OS.get_cmdline_user_args()
+    if rapid_cutouts:
+        await click("Cutout_leaf")
+        # Switch twice before either write has a chance to return.
+        node("Cutout_leaf").emit_signal("pressed")
+        node("Cutout_star").emit_signal("pressed")
+        var until_saved:=Time.get_ticks_msec()+4000
+        while j.work("somewhere").get("answer",{}).get("cutout","")!="star" and Time.get_ticks_msec()<until_saved:
+            await process_frame
+        verify(saved.load_journey() and saved.work("somewhere").get("answer",{}).get("cutout","")=="star","the last decoration wins on disk")
+        verify(editor.text==message and saved.work("somewhere").get("answer",{}).get("text","")==message,"changing the decoration preserves the letter")
     await shot("writing")
     var selected:Texture2D=node("BesideLetter").art.texture
     var recording:AudioEffectRecord
@@ -132,6 +143,7 @@ func run()->void:
         AudioServer.add_bus_effect(0,recording)
         recording.set_recording_active(true)
     var finish_point:=node("CampaignFinish").get_global_rect().get_center()
+    if rapid_cutouts:node("Cutout_leaf").emit_signal("pressed")
     await click("CampaignFinish")
     if "--skip" in OS.get_cmdline_user_args():
         await click_at(finish_point)
@@ -293,6 +305,10 @@ func run()->void:
     var trace:=FileAccess.open(evidence+"frames.json",FileAccess.WRITE)
     trace.store_string(JSON.stringify(frames))
     trace.close()
+    # Closing.play removes the shot before the asynchronous landing save completes.
+    var landing_deadline:=Time.get_ticks_msec()+4000
+    while host.busy and host.stage.get_meta("closing_finished",false) and Time.get_ticks_msec()<landing_deadline:
+        await process_frame
     verify(not host.busy and host.stage.get_meta("closing_finished",false),"single return from credits")
     verify(saved.load_journey() and saved.state.finished and not saved.state.has("flight_pending"),"completion saved")
     if normal:
@@ -303,6 +319,7 @@ func run()->void:
     if not skip:verify(saw_origins,"production note before the final fade")
     if not skip:verify(seen.has("title") and seen.size()==(39 if en else 34) and cuts.size()==29 and final_line and air and open_book,"all subtitle cards and title")
     var filed:Dictionary=saved.state.events.somewhere.choices["0"]
+    if rapid_cutouts:verify(filed.get("cutout","")=="leaf","send keeps the new decoration rather than the earlier draft")
     verify(filed.get("text","@")==("" if blank_letter else message),"exact body on disk")
     if "--myself" in OS.get_cmdline_user_args():
         verify(filed.get("self_addressed",false) and filed.get("address","@")=="","private alternate address not retained")

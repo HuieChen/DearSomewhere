@@ -6,7 +6,7 @@ const BACK := preload("res://assets/authoring/campaign_mail_20261204/cutouts/tha
 const PAPER_UV := Rect2(224.0/1080,60.0/1080,628.0/1080,797.0/1080)
 const DART := .41421356237 # tan(22.5 degrees)
 const KEEL := .104
-const NOSE := Vector2(1610,312)
+const NOSE := Vector2(1230,310)
 const TABLE := Color(.19,.079,.025)
 const INK := Color(.32,.235,.18)
 var sheet:Texture2D
@@ -62,7 +62,7 @@ func pose(t:float)->void:
 # restarts the bank, the heading or the camera's trailing motion.
 const CLEAR_DESK := 6.86
 var air_seconds:=0.0
-var rim:=1.0
+var crease_ink:=1.0
 var promenade:=0.0
 var journal_pass:=Vector2(121.0,136.0)
 var portrait_passes:Array[Vector2]=[]
@@ -132,7 +132,7 @@ func _coast(t:float)->Transform2D:
     length=lerpf(length,99.0+11.0*w,letters)
     length=lerpf(length,51.0,landing)
     length*=1.0+.07*u
-    rim=maxf(1.0,width/length)
+    crease_ink=0.0
     return Transform2D(heading,Vector2.ONE*length/width,0.0,at)
 
 func _view(v:Vector3)->Vector2:
@@ -159,7 +159,7 @@ func _flap(p:Vector2,side:float,slope:float,turn:float)->Vector2:
     return _view(v.rotated(axis,-side*PI*turn))
 
 func _edge(a:Vector2,b:Vector2,amount:float,weight:=1.1)->void:
-    if amount>.001:draw_line(a,b,Color(INK,amount),weight*rim,true)
+    if amount*crease_ink>.001:draw_line(a,b,Color(INK,amount*crease_ink),weight,true)
 
 func _face(points:PackedVector2Array,uv:PackedVector2Array,tex:Texture2D,dye:Color)->void:
     if dye.a<=.001:return
@@ -247,7 +247,7 @@ func _body(side:float)->void:
         var foot:=Vector2(depth*sqrt(2.0),0)
         _paper([tip,_project(foot,side,false),_project(joint,side,false)],[Vector2.ZERO,foot,joint],side,true,colour)
     if hidden>0:
-        _painted(body,[Vector2(1606,320),Vector2(162,457),Vector2(174,491)],colour,hidden)
+        _painted(body,[Vector2(1190,357),Vector2(180,461),Vector2(186,484)],colour,hidden)
     _edge(keel,root,.61*folded)
     if side>0:_edge(keel,keel.lerp(tip,.94),.09+.24*folded)
 
@@ -270,7 +270,9 @@ func _panel(side:float)->void:
     var d:=_project(ridge,side)
     var points:=PackedVector2Array([a,b,c,d])
     var light:=.97-.095*maxf(0,side*sin(bank))-.095*sin(spine-_wing_angle(side))
-    # The exterior samples the corresponding wing of the authored plane.
+    # Sample inside the painted wings. The atlas border and its inked seam
+    # would otherwise alias to dark isolated texels on the receding page.
+    light-=.034*(1.0-crease_ink) if side>0 else 0.0
     if last_pass:
         var over_paper:=smoothstep(title_at-1.0,title_at+1.18,air_seconds)*(1.0-smoothstep(.0,1.25,promenade))
         light-=over_paper*(.105 if side>0.0 else .042)
@@ -283,9 +285,9 @@ func _panel(side:float)->void:
         _edge(hit,d,.29*(1-back))
     if back>0:
         if side<0:
-            _painted(points,[NOSE,Vector2(163,443),Vector2(338,234),Vector2(511,246)],light,back)
+            _painted(points,[NOSE,Vector2(226,415),Vector2(362,252),Vector2(511,263)],light,back)
         else:
-            _painted(points,[Vector2(1610,331),Vector2(180,500),Vector2(252,707),Vector2(443,650)],light,back)
+            _painted(points,[Vector2(1210,373),Vector2(208,515),Vector2(274,686),Vector2(443,628)],light,back)
     # Leave the tapered tip in the paper colour. When the aircraft is
     # edge-on, four ink contours would otherwise darken its whole nose.
     _edge(a.lerp(d,.034),d,.49)
@@ -367,7 +369,9 @@ func projection()->Transform2D:
     heading+=.112*(close-level)
     cast=1.0-smoothstep(.05,.57,u)
     var scale_factor:=1+.035*sin(lift*PI)-.065*close-.70*smoothstep(0.0,1.0,t)
-    rim=maxf(1.0,1.0/scale_factor)
+    # At a distance the projected paper faces supply the contrast. Fade the
+    # near creases before their strokes collapse onto the same screen pixel.
+    crease_ink=smoothstep(.49,.95,scale_factor)
     return Transform2D(heading+.024*sin(lift*PI),Vector2.ONE*scale_factor,0,at)
 
 func _draw()->void:
