@@ -63,6 +63,7 @@ const QUARTER_TIME := .128
 # A frame spent elsewhere (window focus, for example) cannot consume
 # a whole new wrist movement on the first draw after that frame.
 const MAX_WRIST_STEP := 1.0/24.0
+var _usual_frame := 1.0/60.0
 var _turn_duration := 0.0
 var _turn_elapsed := 0.0
 var _turn_arc := 0.0
@@ -344,7 +345,13 @@ func _process(dt:float) -> void:
 			faces.erase(id)
 	if _hand.get_index()!=get_child_count()-1: move_child(_hand,-1)
 	_tip_for -= dt
-	_bounce = maxf(0,_bounce-minf(dt,MAX_WRIST_STEP))
+	# A new gesture may have arrived at the end of a long frame. None
+	# of the time before the press belongs to its first visible step.
+	if dt>0.0 and dt<=MAX_WRIST_STEP:
+		_usual_frame = clampf(dt,1.0/120.0,1.0/30.0)
+	var next_step := minf(dt,MAX_WRIST_STEP)
+	var first_step := _usual_frame if dt>MAX_WRIST_STEP else next_step
+	_bounce = maxf(0,_bounce-(first_step if _bounce==_contact_time else next_step))
 	if _armed and _stroke and _aim.is_finite(): _hold_cut(dt)
 	_lift = move_toward(_lift,1.0 if _armed else 0.0,dt*10.0)
 	# Compress the shadow as soon as the button goes down. Only real
@@ -354,7 +361,7 @@ func _process(dt:float) -> void:
 		if not _turning and not _grip_mode:
 			var arc := angle_difference(_angle,_travel_angle)
 			if not is_zero_approx(arc): _start_turn(arc)
-		if _turning: _advance_turn(dt)
+		if _turning: _advance_turn(first_step if _turn_elapsed==0.0 else next_step)
 	if _tip_for<=0:
 		if _armed:
 			hint.text = "Hold to chop · Wheel/R to turn · Tap wood to rest" if english else "按住连切 · 滚轮或 R 转刀 · 点空处放下"
@@ -423,7 +430,7 @@ func _start_turn(arc:float, manual := false) -> void:
 	_turn_entry = clampf(_turn_speed*_turn_duration/arc,.30,2.0)
 
 func _advance_turn(dt:float) -> void:
-	_turn_elapsed += minf(dt,MAX_WRIST_STEP)
+	_turn_elapsed += dt
 	if _turn_elapsed>=_turn_duration:
 		_angle = _travel_angle
 		_turn_speed = 0.0

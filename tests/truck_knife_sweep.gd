@@ -2,6 +2,8 @@ extends "res://tests/truck_counter_service_input.gd"
 
 ## Use the live projected fruit and replay identical corners at sparse and
 ## dense sampling rates. All input goes through the kitchen viewport.
+var measure_wall:bool="--wall-timing" in OS.get_cmdline_user_args()
+
 func roll(view:Control,at:Vector2,index:MouseButton)->void:
 	for down in [true,false]:
 		var w:=InputEventMouseButton.new()
@@ -42,9 +44,11 @@ func check_turn(view:Control,board:Control,at:Vector2,direction:MouseButton)->vo
 	var degrees:=PackedFloat32Array()
 	var drift:=0.0
 	var elapsed:=0.0
+	var ticks: Array[int]=[Time.get_ticks_usec()]
 	roll(view,at,direction)
 	for i in 32:
 		await RenderingServer.frame_post_draw
+		ticks.append(Time.get_ticks_usec())
 		elapsed+=board.get_process_delta_time()
 		var pose:Transform2D=board._knife_pose()
 		drift=maxf(drift,(pose*board.EDGE_CENTRE).distance_to(at))
@@ -57,6 +61,11 @@ func check_turn(view:Control,board:Control,at:Vector2,direction:MouseButton)->vo
 	for d in degrees:
 		peak=maxf(d,peak)
 		smallest=minf(d,smallest)
+	if measure_wall:
+		# The first reported delta may include a PNG export before the
+		# wheel event. Count only time after the input on a live clock.
+		print("WALL ticks=",ticks)
+		elapsed=float(ticks[-1]-ticks[0])*.000001
 	print("MOTION degrees=",degrees," ms=",1000*elapsed," drift=",drift)
 	verify(degrees[0]>.1 and degrees[0]<peak*.88,"start immediately and ease into the turn")
 	verify(degrees[-1]<peak*.55 and smallest>-.01 and drift<.5,"finish softly around the same point")
@@ -136,6 +145,10 @@ func visit(day:int,place:String,minute:int)->void:
 	turner_pointer(view,center,"hover")
 	await create_timer(.25).timeout
 	var original:float=board._angle
+	if measure_wall:
+		for rep in 6:
+			await check_turn(view,board,center,MOUSE_BUTTON_WHEEL_UP)
+			await check_turn(view,board,center,MOUSE_BUTTON_WHEEL_DOWN)
 	for direction:MouseButton in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
 		var start:float=board._angle
 		await check_turn(view,board,center,direction)
@@ -302,6 +315,13 @@ func visit(day:int,place:String,minute:int)->void:
 	verify(snap_angle<.001,"release does not teleport a turning blade")
 	verify(board._bounce>0 and board._armed,"no extra wait to register contact")
 	# A root vegetable takes longer to release, not longer to react.
+	var count_frames:=[0]
+	var drop_clock:=func():
+		if count_frames[0]<10:print("AFTER_DROP ",Time.get_ticks_usec())
+		count_frames[0]+=1
+	if measure_wall:
+		print("LAND_TIME ",before_drop)
+		RenderingServer.frame_post_draw.connect(drop_clock)
 	var first_depth:=0.0
 	for frame in 2:
 		await process_frame
@@ -316,6 +336,7 @@ func visit(day:int,place:String,minute:int)->void:
 	verify((resumed*board.EDGE_TIP).distance_to(during_lift*board.EDGE_TIP)<.1,"opposite notches keep the lifting tip continuous")
 	await create_timer(.35).timeout
 	verify(absf(angle_difference(board._angle,board._travel_angle))<.01,"wrist finishes the requested turn after landing")
+	if measure_wall:RenderingServer.frame_post_draw.disconnect(drop_clock)
 	var cuts:=0
 	var mass:=0.0
 	for face in board.faces.values():

@@ -191,9 +191,12 @@ func run()->void:
         var drawn:=0.0
         var draws:=0
         var started:=Time.get_ticks_usec()
+        var last_draw:=started
         while board._turning and drawn<.14 and draws<16:
             await RenderingServer.frame_post_draw
-            drawn+=minf(board.get_process_delta_time(),1.0/24.0)
+            var now:=Time.get_ticks_usec()
+            drawn+=minf(float(now-last_draw)*.000001,1.0/24.0)
+            last_draw=now
             draws+=1
         print("CUT_DRAW ",id," frames=",draws," drawn=",drawn," us=",Time.get_ticks_usec()-started)
         check(not board._turning,"visible cut reaches requested angle "+id)
