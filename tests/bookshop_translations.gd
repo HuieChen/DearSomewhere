@@ -94,6 +94,8 @@ func navigation(id:String)->void:
 func capture_original(prefix:String,id:String)->void:
 	var emitted:=PackedStringArray()
 	var pages:Array=desk.route.pages
+	if id!="S06" and pages.size()>1:
+		check(pages.back().parts.back().side==1,"closing spread "+id)
 	if id=="S04" and not desk.en:
 		check(pages.size()==1 and pages[0].parts.map(func(p):return p.side)==[0,0,0,1,1,1],"sandwich spread")
 	for i in pages.size():
@@ -122,10 +124,17 @@ func run()->void:
 	root.add_child(desk)
 	desk.size=Vector2(1600,900)
 	desk.lib.data.seen.turn=true
-	check(not Desk.BOOKS.has("S09") and not desk.can_read("S09") and Desk.Pile.ORDER.size()==9,"withdrawn title")
-	desk.lib.data.history.append({"book":"S09","date":"2026-01-01","borrow":true})
+	check(Desk.Pile.ORDER.size()==6 and Desk.SLIPS.size()==6,"six imprints")
+	for withdrawn:String in ["S05","S07","S08","S09"]:
+		check(not Desk.BOOKS.has(withdrawn) and not desk.can_read(withdrawn) and not Desk.SLIPS.has(withdrawn),"withdrawn "+withdrawn)
+		desk.lib.data.history.append({"book":withdrawn,"date":"2026-01-01","borrow":true})
+		desk.lib.data.marks[withdrawn]={"kind":"verso","body":"我的纸笺","id":withdrawn,"anchor":{}}
+		desk.open_item("marks",withdrawn)
+		check(desk.route.screen=="note" and not desk.canvas.has_node("ReturnToMark") and desk.draft.body=="我的纸笺","retain private text "+withdrawn)
+		desk.request_close()
+		desk.lib.data.marks.erase(withdrawn)
 	desk.go("list",{"table":"history"})
-	check(desk.lib.data.history.size()==1,"preserve prior history")
+	check(desk.lib.data.history.size()==4,"preserve prior history")
 	desk.request_close()
 	desk.lib.data.history.clear()
 	var materials:Dictionary={}
@@ -192,14 +201,20 @@ func run()->void:
 				check_jacket(desk.canvas,id,true)
 				scan(desk.canvas,id)
 				press("FlipCover")
-			if id in ["001","008","051","S08"]:
+			if id in ["001","008","051","S04"]:
 				await capture(prefix+id+"-jacket")
 			if local:
 				for pt in [21,24,27]:
 					for spacing in [4,8]:
-						for page:Dictionary in desk.paginate_book(id,pt,spacing):
+						var book_pages:=desk.paginate_book(id,pt,spacing)
+						var ordinal:=0
+						for page_number in book_pages.size():
+							var page:Dictionary=book_pages[page_number]
 							for part:Dictionary in page.parts:
+								check(part.index==ordinal and desk.spread_at(book_pages,desk.anchor_at(id,ordinal))==page_number,id+" paragraph location "+str(ordinal))
+								ordinal+=1
 								check(part.height+part.y<=459,id+" overflow "+str(pt)+" "+part.text.left(25))
+						check(ordinal==desk.chapters(id).size(),id+" all anchors")
 				press("ReadTab")
 				scan(desk.canvas,id)
 				await capture_original(prefix,id)
@@ -212,10 +227,30 @@ func run()->void:
 				desk.request_close()
 			desk.request_close()
 			if int(id.right(2))%6==0:await process_frame
-		check(stock==(86 if en else 13+translations.size()),"stock "+prefix+str(stock))
+		check(stock==(83 if en else 10+translations.size()),"stock "+prefix+str(stock))
 		for screen:String in ["guide","counter","display","indie","blind","themes","box","index","left","right","rear","high"]:
 			desk.go(screen)
 			scan(desk.canvas,screen)
+			if screen=="display":
+				check(desk.canvas.get_node("Press").text.ends_with("6" if en else "6 册"),"display count")
+				await capture(prefix+"display")
+			if screen=="themes":
+				for index in Desk.MOODS.size():
+					var previous_pick:=""
+					for attempt in 2:
+						press("Mood"+str(index))
+						check(desk.route.screen=="inspect" and desk.can_read(desk.route.get("id","")) and desk.route.get("id","")!=previous_pick,"readable mood "+str(index))
+						previous_pick=desk.route.get("id","")
+						desk.request_close()
+			if screen=="blind":
+				for tray in 2:
+					if tray:press("ChangeTray")
+					await capture(prefix+"blind"+str(tray))
+					for id:String in Desk.TRAYS[tray]:
+						var parcel:=desk.canvas.get_node("Parcel"+id)
+						var note:=parcel.find_child("ShopNote",true,false) as Label
+						check(desk.can_read(id) and note.text==Desk.SLIPS[id][int(en)] and note.get_visible_line_count()==note.get_line_count(),"readable note "+id)
+						scan(parcel,id)
 			if screen=="guide":
 				for j in 8:
 					press("GuideTopic"+str(j))
@@ -231,31 +266,27 @@ func run()->void:
 				check(desk.canvas.get_node("PressProof").get_meta("id")=="S06","featured proof")
 				var thicknesses:={}
 				var lengths:={}
-				for page in 2:
-					if page==1:
-						press("Later")
-						await capture(prefix+"indie-second")
-					check(not desk.canvas.has_node("SpineS09"),"withdrawn spine")
-					for j in mini(5,Desk.Pile.ORDER.size()-page*5):
-						var local_id:="S%02d"%(Desk.Pile.ORDER[page*5+j])
-						var spine:Button=desk.canvas.get_node("Spine"+local_id)
-						check(not thicknesses.has(spine.size.y) and not lengths.has(spine.size.x),"individual cut "+local_id)
-						thicknesses[spine.size.y]=true
-						lengths[spine.size.x]=true
-						if local_id!="S06":check(page==1 or spine.position.y>desk.canvas.get_node("SpineS06").position.y,"featured copy above "+local_id)
-						var title:Label=spine.get_node("SpineTitle")
-						check(title.get_visible_line_count()==title.get_line_count(),local_id+" spine title")
-						spine.mouse_entered.emit()
-						check(desk.canvas.get_node("PressProof").get_meta("id")==local_id,"sample follows "+local_id)
-						check_jacket(desk.canvas.get_node("PressProof"),local_id)
-						if j==0:check_jacket(spine,local_id)
-						spine.mouse_exited.emit()
-						# Hit the exposed board on the featured copy and the face of each lower spine.
-						var contact:=Vector2(220,-25) if local_id=="S06" else spine.size*.5
-						await mouse(spine.get_global_transform()*contact)
-						check(desk.route.screen=="inspect" and desk.route.get("id")==local_id,"picked "+local_id)
-						if desk.route.screen=="inspect":desk.request_close()
-				press("Earlier")
+				check(not desk.canvas.has_node("Later") and not desk.canvas.has_node("Earlier"),"one pile")
+				for j in Desk.Pile.ORDER.size():
+					var local_id:="S%02d"%(Desk.Pile.ORDER[j])
+					var spine:Button=desk.canvas.get_node("Spine"+local_id)
+					check(not thicknesses.has(spine.size.y) and not lengths.has(spine.size.x),"individual cut "+local_id)
+					thicknesses[spine.size.y]=true
+					lengths[spine.size.x]=true
+					if local_id!="S06":check(spine.position.y>desk.canvas.get_node("SpineS06").position.y,"featured copy above "+local_id)
+					var title:Label=spine.get_node("SpineTitle")
+					check(title.get_visible_line_count()==title.get_line_count(),local_id+" spine title")
+					spine.mouse_entered.emit()
+					check(desk.canvas.get_node("PressProof").get_meta("id")==local_id,"sample follows "+local_id)
+					check_jacket(desk.canvas.get_node("PressProof"),local_id)
+					if j==0:check_jacket(spine,local_id)
+					spine.mouse_exited.emit()
+					# Hit the exposed board on the featured copy and the face of each lower spine.
+					var contact:=Vector2(220,-25) if local_id=="S06" else spine.size*.5
+					await mouse(spine.get_global_transform()*contact)
+					check(desk.route.screen=="inspect" and desk.route.get("id")==local_id,"picked "+local_id)
+					if desk.route.screen=="inspect":desk.request_close()
+					check(desk.canvas.get_node("PressProof").get_meta("id")==local_id,"return to selected copy "+local_id)
 				desk.canvas.get_node("SpineS03").mouse_entered.emit()
 				await create_timer(.2).timeout
 				await capture(prefix+"indie-preview")
@@ -391,5 +422,16 @@ func run()->void:
 	desk.go("counter")
 	press("Resume")
 	check(E.current=="096-zh" and desk.route.p==1,"saved editions independent")
+	var initial_size:=root.size
+	for width in [1280,1920]:
+		root.size=Vector2i(width,width*9/16)
+		await process_frame
+		for english in [false,true]:
+			desk.en=english
+			desk.go("indie")
+			await process_frame
+			await capture(("en-" if english else "")+"indie-"+str(width))
+			desk.request_close()
+	root.size=initial_size
 	print("TRANSLATIONS_END ",checks," errors ",errors)
 	quit(1 if errors else 0)

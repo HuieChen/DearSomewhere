@@ -19,7 +19,8 @@ func run()->void:
 	for id:String in Library.BOOKS:
 		if Library.readable(id):count+=1
 		else:check(not lib.loan(id,"Anne",true),"closed edition "+id)
-	check(count==93 and Library.BOOKS.size()==181,"catalogue and editions")
+	check(count==91 and Library.BOOKS.size()==178,"catalogue and editions")
+	check(lib.loan("004","Anne",true) and lib.loan("004","",false),"translation-only loan and return")
 	check(lib.loan("S03","Anne",true),"borrow")
 	check(not other.loan("S02","Anne",true),"other window")
 	check(not lib.loan("S03","Anne",true),"duplicate loan")

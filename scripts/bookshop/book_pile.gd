@@ -1,12 +1,12 @@
 extends Button
 ## Each entry is a physical copy. Rects describe the front edge in desk units.
-const ORDER:=[6,3,1,2,4,7,5,8,10]
+const ORDER:=[6,3,1,2,4,10]
 # Left, length, thickness, visible depth, angle in degrees. Indexed by catalogue number.
 const CUTS:=[
-	[276,383,85,45,-.35], [221,449,60,54,.3], [226,461,46,58,.25],
-	[207,493,95,60,0.], [229,409,77,44,-.4], [251,420,92,59,-.65],
+	[276,383,64,45,-.35], [221,449,53,54,.3], [226,461,43,58,.25],
+	[207,493,78,60,0.], [229,409,77,44,-.4], [251,420,88,59,-.65],
 	[260,370,69,59,.5], [282,397,45,43,-.5], [209,490,108,62,.3],
-	[230,457,65,57,0.]]
+	[230,457,57,57,0.]]
 const TYPE=preload("res://modules/restaurant/assets/fonts/noto_serif_sc.ttf")
 const FIBRE=preload("res://scripts/ui/paper_fibre.gd").MASK
 const Jacket=preload("res://scripts/bookshop/press_jacket.gd")
@@ -53,7 +53,7 @@ func bind_copy(n:int,title:String,author:String,en:bool,y:float,row:int,is_botto
 	label.size=Vector2(size.x-margin*2,size.y)
 	label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-	label.add_theme_color_override("font_color",INK if n in [3,8] else PAPER)
+	label.add_theme_color_override("font_color",INK if n==3 else PAPER)
 	if n in [1,4,6,10]:
 		var face_variant:=FontVariation.new()
 		face_variant.base_font=TYPE
@@ -161,21 +161,8 @@ func _draw()->void:
 			for x:float in [9.,47.,w-12,w-50]:band(x,3,FOIL)
 			for x:float in [28.,w-29]:
 				for i in 4:
-					var p:=Vector2(x,18+i*19)
+					var p:=Vector2(x,13+i*17)
 					draw_colored_polygon([p+Vector2.UP*7,p+Vector2.RIGHT*6,p+Vector2.DOWN*7,p+Vector2.LEFT*6],FOIL)
-		5:
-			for x:float in [8.,w-38]:
-				for i in 6:
-					for j in 3:
-						if (i+j)%2==0:draw_rect(Rect2(x+10*j,8+i*10,10,10),PAPER)
-		7:
-			for x:float in [20.,w-20]:
-				draw_circle(Vector2(x,h*.54),10,FOIL)
-				stroke(Vector2(x,h*.54-13),Vector2(x+8,h*.54-18),PAPER,4)
-		8:
-			for i in 5:
-				for x:float in [0.,w-10]:
-					draw_rect(Rect2(x,i*9,10,7),Jacket.POST_RED if i%2 else Jacket.POST_BLUE)
 		10:
 			for x:float in [10.,18.,w-18,w-10]:band(x,2,Color("dba773"))
 	draw_texture_rect(FIBRE,Rect2(Vector2.ZERO,size),false,Color(1,1,1,.85))
