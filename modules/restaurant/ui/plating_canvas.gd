@@ -394,7 +394,13 @@ func add_portions(bodies: Array) -> void:
 		arrivals.append(body)
 	if arrivals.is_empty(): return
 	# One plate action, one layout revision and one ceramic contact.
+	# The rotation controls should start with food, not an oil spot
+	# under it. A deliberate press on a visible drop still selects it.
 	selected = arrivals.back()
+	for i in range(arrivals.size()-1,-1,-1):
+		if not arrivals[i].has_meta("liquid_state"):
+			selected = arrivals[i]
+			break
 	game.world._update_plated_flag()
 	refresh_foods(arrivals)
 	# Native input may precede the physics server's last pan sync. Restore
@@ -510,7 +516,7 @@ func _gui_input(event: InputEvent) -> void :
 				_landings.erase(selected.get_instance_id())
 			queue_redraw()
 		accept_event()
-	elif not dragging and not drawing and event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+	elif mode == "move" and not dragging and not drawing and event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 		rotate_selected(0.15 if event.button_index == MOUSE_BUTTON_WHEEL_DOWN else -0.15)
 		accept_event()
 

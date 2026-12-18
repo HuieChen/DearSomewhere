@@ -194,6 +194,11 @@ func check_quick_dressing(view:Control) -> void:
 	var bottle = game._plating_bottle(plate.sauce_id)
 	var initial:float = bottle.get_meta("remaining_ml")
 	var transform:Transform2D = plate.get_global_transform_with_canvas()
+	var revision:int = game._plating_revision
+	var selected:RigidBody2D = plate.selected
+	var pose := selected.transform
+	await wheel_shelf(view,MOUSE_BUTTON_WHEEL_UP,transform*plate.center())
+	verify(plate.mode=="sauce" and selected.transform==pose and revision==game._plating_revision,"scrolling with a bottle cannot turn food or invalidate a plate")
 	var a:Vector2 = transform*(plate.center()+plate.radius()*Vector2(-.42,.10))
 	var b:Vector2 = transform*(plate.center()+plate.radius()*Vector2(.29,-.10))
 	turner_pointer(view,a,"down")
@@ -507,6 +512,13 @@ func check_counter_painting(game) -> void:
 			verify((item.position+item.pivot_offset).is_equal_approx(item.counter_anchor),
 				"resting on original counter: "+id)
 
+func check_plate_slip(game) -> void:
+	var slip:Label = game.modal.get_node_or_null("PlatingCounter/PlatingOrder")
+	if not verify(is_instance_valid(slip) and slip.is_visible_in_tree(),"current request at plating"):return
+	var rect := slip.get_global_rect()
+	verify(slip.text==game.service.basket.order.text and slip.mouse_filter==Control.MOUSE_FILTER_IGNORE,"plate shows this guest's original words without taking input")
+	verify(rect.end.y<=game.modal_panel.get_global_rect().position.y and rect.end.x<1516 and slip.get_visible_line_count()==slip.get_line_count(),"order clears dish controls and close tab")
+
 func next_meal(view:Control,number:int) -> bool:
 	var game=view.kitchen
 	var flow=game.service
@@ -520,7 +532,19 @@ func next_meal(view:Control,number:int) -> bool:
 	var basket=flow.basket
 	if not verify(basket.selected.is_empty() and not basket.saved,"fresh basket for guest "+str(number)):return false
 	var key_id := "cucumber" if number==2 else "tomato"
-	await click(basket.slots.get_node(key_id),view)
+	var limits := "--qa-pan-limit" in OS.get_cmdline_user_args()
+	var full := limits and number==3
+	if full:
+		for fruit in ["mango","durian"]:
+			var index:int = basket.groups[0].find(fruit)
+			if not verify(index>=0,"stocked fruit "+fruit):return false
+			var page:int = floori(float(index)/basket.PER_PAGE)
+			for i in absi(page-basket.page):
+				await click(basket.right if page>basket.page else basket.left,view)
+			await click(basket.slots.get_node(fruit),view)
+		if not verify(basket.selected==["mango","durian"],"full 1.5 litre batch was accepted"):return false
+	else:
+		await click(basket.slots.get_node(key_id),view)
 	await click(basket.next,view)
 	if not await wait_stage(flow,"board"):return false
 	verify(game.layer.get_node("ShiftNote").is_visible_in_tree() and game.session.customer_wait>0,"current guest time")
@@ -547,12 +571,56 @@ func next_meal(view:Control,number:int) -> bool:
 	await create_timer(.33).timeout
 	verify(game.session.customer_wait<before,"guest clock is live")
 	await snap("guest%d-board"%number)
-	await click(board.get_node("AddPrep"),view)
+	if full:
+		if not verify(game.prep.has_piece_room(46) and not game.prep.has_piece_room(47),"two whole fruits leave room for exactly 46 more cuts"):return false
+		await click(board.get_node("SwapView"),view)
+		if not await wait_stage(flow,"pan"):return false
+		await create_timer(.3).timeout
+		verify(flow.board_fills_pan and game.pan_closeup.hint.text not in ["Drag in some oil","先拖油瓶，倒点油"],"no oil prompt when already at capacity")
+		var bottle = flow._bottle("oil")
+		var remaining:float = bottle.get_meta("remaining_ml")
+		await click(flow.pours.oil,view)
+		await create_timer(.38).timeout
+		verify(game.session.dish.is_empty() and bottle.get_meta("remaining_ml")==remaining and absf(game.prep.space_after_draining())<.001,"oil cannot strand the full batch on the board")
+		await snap("reserved")
+		var pot = game.world.pan
+		pot.water_ml=.5
+		await process_frame
+		await process_frame
+		if not verify(flow.pours.drain.visible,"last fraction of water can be drained"):return false
+		await click(flow.pours.drain,view)
+		verify(pot.water_ml<=.001,"last drop drained")
+		await click(game.pan_closeup.get_node("AddPrep"),view)
+	else:
+		await click(board.get_node("AddPrep"),view)
 	if not await wait_stage(flow,"pan"):return false
 	await create_timer(.85).timeout
-	if not verify(game.session.dish.size()==1 and game.session.dish[0].id==key_id,"one meal at a time"):return false
+	if full:
+		if not verify(game.session.dish.size()==2 and game.prep.batches().is_empty(),"both fruits reach the pan after the oil attempt"):return false
+		await snap("full-batch")
+	elif not verify(game.session.dish.size()==1 and game.session.dish[0].id==key_id,"one meal at a time"):return false
+	var guest:Dictionary = game.session.current_customer
+	var original:Dictionary = guest.duplicate(true)
+	if limits and number==2: guest["brief_kind"]="comfort"
 	await click(flow.plate,view)
 	if not await wait_stage(flow,"plate"):return false
+	await process_frame
+	check_plate_slip(game)
+	if limits and number==2:
+		var note:Label = game.modal.find_child("PlateRequest",true,false)
+		var advice:String = game._word(game._serving_warning(game.session.plate()))
+		verify(not advice.is_empty(),"fixture needs a warm meal")
+		for caption in ["汤碗","平盘"]:
+			var button:Button
+			for child in game.modal.find_children("*","Button",true,false):
+				if child.text==game._word(caption):button=child
+			if not verify(is_instance_valid(button),"serving vessel available"):return false
+			await click(button,view)
+			verify(note.text==advice and note.visible,"cold food advice survives changing vessel "+caption)
+			if caption=="汤碗":await snap("cold-bowl")
+		guest.clear()
+		guest.merge(original)
+		game._plating_canvas.changed.emit()
 	await click(game.modal.find_child("PlateServe",true,false),view)
 	await create_timer(.28).timeout
 	var anyway:Button=game.modal.find_child("ServeAnyway",true,false)
@@ -565,13 +633,16 @@ func next_meal(view:Control,number:int) -> bool:
 # Judge visible pixels independently from the size of the interactive slot.
 # A mouse drag and a key press can refer to the same stock button. A
 # refresh between them must not lose the drag or commit the item twice.
-func wheel_shelf(view:Control,button:MouseButton) -> void:
+func wheel_shelf(view:Control,button:MouseButton,at:=Vector2(800,350)) -> void:
 	var e:=InputEventMouseButton.new()
 	e.button_index=button
 	e.pressed=true
-	e.position=view.container.get_global_transform_with_canvas()*view.viewport.get_final_transform()*Vector2(800,350)
+	e.position=view.container.get_global_transform_with_canvas()*view.viewport.get_final_transform()*at
 	e.global_position=e.position
 	root.push_input(e,true)
+	var release := e.duplicate() as InputEventMouseButton
+	release.pressed=false
+	root.push_input(release,true)
 	await process_frame
 
 func check_shelves(view:Control,basket) -> void:
@@ -606,12 +677,50 @@ func check_shelves(view:Control,basket) -> void:
 	await swipe(view,[start,start+Vector2.RIGHT*55,Vector2(756,187)])
 	verify(basket.selected.is_empty(),"return on stock cell")
 
+func check_full_swap(view:Control,basket) -> void:
+	var original:Array = basket.selected.duplicate()
+	var replacement:Button = basket.slots.get_node("mushroom")
+	var start := replacement.get_rect().get_center()
+	var target:Button = basket.slots.get_node("tomato")
+	var end := target.get_rect().get_center()
+	await click(replacement,view)
+	verify(basket.selected==original,"a fourth tap cannot evict a selection")
+	# Aim the fourth item at the second one, then back out.
+	turner_pointer(view,start,"down")
+	var move := InputEventMouseMotion.new()
+	move.button_mask = MOUSE_BUTTON_MASK_LEFT
+	move.position = view.container.get_global_transform_with_canvas()*view.viewport.get_final_transform()*end
+	move.global_position = move.position
+	root.push_input(move,true)
+	await process_frame
+	verify(basket.hand.visible and target.modulate.a<.6 and target.accessibility_name in basket.label.text,"preview identifies the one item to swap")
+	await snap("swap-preview")
+	key(KEY_ESCAPE)
+	turner_pointer(view,end,"up")
+	await process_frame
+	verify(basket.selected==original and target.modulate.a==1.0 and not basket.hand.visible,"cancel restores the whole basket")
+	await swipe(view,[start,start.lerp(end,.55),end])
+	await create_timer(.22).timeout
+	if not verify(basket.selected==["carrot","mushroom","egg"] and basket.game._stock.get("tomato",true) and basket.game._stock.get("mushroom",true),"only the middle slot changes and neither item is debited"):return
+	await snap("swapped")
+	var back:Vector2 = basket.slots.get_node("tomato").get_rect().get_center()
+	turner_pointer(view,back,"down")
+	turner_pointer(view,end,"up")
+	await create_timer(.22).timeout
+	verify(basket.selected==original,"fast drop without an intermediate move swaps back")
+
 func check_order_tab(view:Control,flow) -> void:
 	await click(flow.order_tab,view)
 	await process_frame
 	verify(flow.ticket.is_visible_in_tree() and flow.ticket.text==flow.basket.order.text,"same guest order on "+flow.phase)
 	verify(flow.ticket.size.y>=flow.ticket.get_minimum_size().y and flow.ticket.get_global_rect().end.x<1080,"order leaves room for the stove")
 	await snap("request-"+flow.phase)
+	var paper:Vector2 = flow.ticket.get_global_rect().get_center()
+	await wheel_shelf(view,MOUSE_BUTTON_WHEEL_DOWN,paper)
+	verify(flow.ticket.visible,"wheel over the order does not touch the work surface")
+	await swipe(view,[paper,paper])
+	verify(not flow.ticket.visible and not flow.game.modal.visible,"touch the paper to close it")
+	await click(flow.order_tab,view)
 	if flow.phase=="board":
 		key(KEY_ESCAPE)
 		await process_frame
@@ -829,6 +938,19 @@ func visit(day:int,place:String,minute:int)->void:
 	await click(basket.slots.get_node("tennis_ball"),view)
 	await click(basket.tabs[0],view)
 	var id:String = ["","carrot","tomato","potato","onion","mushroom"][day]
+	var pepper_paint: Texture2D
+	if day==2 and "--pepper" in OS.get_cmdline_user_args():
+		id="bell_pepper_orange"
+		for page in basket._pages():
+			if basket.slots.has_node(id): break
+			if basket.right.disabled: break
+			await click(basket.right,view)
+			await create_timer(.2).timeout
+		if not verify(basket.slots.has_node(id),"orange pepper accessible by paging the fridge"):return
+		var art_lib=load("res://modules/restaurant/assets/sprite_library.gd")
+		var mask:Texture2D=art_lib.food(id)
+		pepper_paint=art_lib.surface_paint(id,mask)
+		verify(pepper_paint!=mask,"original pepper skin is available")
 	if day==3: await check_basket_drag(view,basket,id)
 	var a:Button=basket.slots.get_node(id)
 	var pick_point:=a.position+a.size*.5
@@ -847,6 +969,7 @@ func visit(day:int,place:String,minute:int)->void:
 			var slot:Button=basket.slots.get_node(item)
 			verify(basket.basket_frame.encloses(slot.get_rect()),"food inside basket "+item)
 		await snap("basket-full")
+		await check_full_swap(view,basket)
 		for extra in ["egg","tomato"]:
 			await click(basket.slots.get_node(extra),view)
 			await create_timer(.21).timeout
@@ -931,6 +1054,9 @@ func visit(day:int,place:String,minute:int)->void:
 		print("CUT ",id," ",w.audio.chop_profile(game._definition(id)))
 	if not verify(game.prep.batches().has(uid),"identity before transfer"):return
 	var batch:Array=game.prep.batches()[uid]
+	if pepper_paint:
+		for part in batch:
+			verify(part.get_node("FoodArt")._skin.texture==pepper_paint,"cut keeps pepper skin")
 	var onion_paint:Texture2D
 	if day==4:
 		var sprites=load("res://modules/restaurant/assets/sprite_library.gd")
@@ -1071,6 +1197,14 @@ func visit(day:int,place:String,minute:int)->void:
 			verify(extent.x>=80 and extent.y>=80 and jar.stretch_mode==TextureRect.STRETCH_KEEP_ASPECT_CENTERED,"readable "+jar_id)
 			verify(rest==cell.get_rect() and rest.size.x>=72 and rest.size.y>=64,"stable hit area "+jar_id)
 		if day==2:
+			var empty = flow._bottle("cumin")
+			var amount:float = empty.get_meta("remaining_ml")
+			empty.set_meta("remaining_ml",0.0)
+			await click(flow.rack.get_node("Season_cumin"),view)
+			await create_timer(.28).timeout
+			verify(pan.hint.text==("This bottle is empty." if flow.english else "这瓶用完了。") and not game.session.dish.any(func(d):return d.id=="cumin") and empty.get_meta("remaining_ml")==0.0,"empty spice jar is distinct from a full pan")
+			await snap("empty-jar")
+			empty.set_meta("remaining_ml",amount)
 			var oil:Control=flow.rack.get_node("Season_oil")
 			var start_oil:Vector2=oil.get_global_transform_with_canvas()*(oil.size*.5)
 			var aim:Vector2=pan.CENTER+Vector2(121,-145)
@@ -1128,6 +1262,9 @@ func visit(day:int,place:String,minute:int)->void:
 		print("HOT_SERVING ",tag," seconds=", (Time.get_ticks_msec()-ignition)*.001," warm=",not game._cool_order()," pan_c=",w.reactions.pan_c)
 		verify(not game._cool_order(),"first hot order warms through")
 	if not verify(pan.pieces.has(batch[0].get_instance_id()),"food is visible before stirring"): return
+	if pepper_paint:
+		for part in batch:
+			verify(pan.pieces[part.get_instance_id()].art._skin.texture==pepper_paint,"skillet keeps pepper skin")
 	if day==4:
 		for part in batch:
 			verify(pan.pieces[part.get_instance_id()].art._skin.texture==onion_paint,"skillet keeps the onion painting")
@@ -1212,6 +1349,10 @@ func visit(day:int,place:String,minute:int)->void:
 			var plate_point:Vector2=(piece.position-w.plate.center)/game._plating_canvas.PLATE_WORLD_RADII
 			verify(plate_point.length()<=1.0,"plate anchor survived the pan physics tick")
 	await snap("plate")
+	check_plate_slip(game)
+	if pepper_paint:
+		for part in batch:
+			verify(game._plating_canvas._visuals[part.get_instance_id()].art._skin.texture==pepper_paint,"plate keeps pepper skin")
 	var recipes_before:int=game.repository.load_recipes().size()
 	if day==2:
 		# Simulate a temporarily unwritable cookbook in the isolated profile.
@@ -1306,8 +1447,16 @@ func visit(day:int,place:String,minute:int)->void:
 				if button.text==game._word("顺时针"): turn_button=button
 			if not verify(is_instance_valid(turn_button),"plate rotation button"):return
 			var turning:RigidBody2D = game._plating_canvas.selected
+			verify(not turning.has_meta("liquid_state"),"turn a visible ingredient before any oil on the plate")
 			var previous_angle := turning.rotation
+			var middle:Vector2 = game._plating_canvas.get_global_transform_with_canvas()*game._plating_canvas.center()
+			await wheel_shelf(view,MOUSE_BUTTON_WHEEL_DOWN,middle)
+			verify(absf(angle_difference(previous_angle,turning.rotation)-.15)<.01,"wheel still turns a piece when arranging")
+			await wheel_shelf(view,MOUSE_BUTTON_WHEEL_UP,middle)
+			verify(absf(angle_difference(previous_angle,turning.rotation))<.01,"reverse wheel restores the angle")
+			var version:int = game._plating_revision
 			await click(turn_button,view)
+			print("PLATE_TURN ",previous_angle," to ",turning.rotation," revisions ",version," -> ",game._plating_revision," target ",turning.get_meta("id"))
 			verify(absf(angle_difference(previous_angle,turning.rotation) - PI/12)<.01,"turn the selected food before returning it to the stove")
 			for part in batch: layout[part.get_instance_id()] = part.transform
 		key(KEY_ESCAPE)

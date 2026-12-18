@@ -55,11 +55,11 @@ const TRANSLATIONS:=[
 var data:Dictionary
 var en:=false
 var page:=Control.new()
-var lip:=Node2D.new()
+var lip:Node2D
 var scraps:Array[Button]=[]
 var clippings:Array[String]=[]
 
-func prepare(id:int,english:bool)->void:
+func prepare(id:int,english:bool,rolled:=true)->void:
 	name="SeaLetter"
 	en=english
 	data=Coast.Letters.sea_letters[id]
@@ -72,12 +72,16 @@ func prepare(id:int,english:bool)->void:
 	print_texture(STRIPS[id])
 	Post.texture(edition[1])
 	page.draw.connect(paint.bind(id))
-	# A sibling of the clip so that the rolled paper can cover its raw edge.
-	get_parent().add_child(lip)
-	lip.name="RolledEdge"
-	lip.draw.connect(func():Coast.Art.scroll(lip,0,0,38))
 	build_words(id)
-	expose(0)
+	if rolled:
+		# A sibling of the clip so the curved edge can cover the paper cut.
+		lip=Node2D.new()
+		get_parent().add_child(lip)
+		lip.name="RolledEdge"
+		lip.draw.connect(func():Coast.Art.scroll(lip,0,0,38))
+		expose(0)
+	else:
+		size=PAPER
 
 func expose(f:float)->void:
 	visible=f>0
@@ -87,9 +91,11 @@ func expose(f:float)->void:
 	var width:=lerpf(325.0,PAPER.x,arrive)
 	scale=Vector2.ONE*(width/PAPER.x)
 	size=Vector2(PAPER.x,PAPER.y*f)
-	var top:=Vector2(1032.5,338).lerp(Vector2(720,56),arrive)
-	position=top-Vector2(width*.5,0)
-	lip.position=position+Vector2(0,size.y*scale.y)
+	# The rolled edge follows a single downward path while the head rises.
+	# Interpolating the head alone made the paper roll away from the hand.
+	var center_x:=lerpf(1032.5,720.0,arrive)
+	lip.position=Vector2(center_x-width*.5,lerpf(338,56+PAPER.y,f))
+	position=lip.position-Vector2(0,size.y*scale.y)
 	lip.scale=Vector2(width/325.0,sqrt(1-f))
 
 # Stable, fine paper fibres at cut edges. Geometry is drawn once per opening.

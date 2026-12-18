@@ -425,7 +425,7 @@ func drain_spill(dt:float) -> void:
 
 func refresh() -> void:
 	oil.visible = not service.rack.visible
-	drain.visible = game.world.pan.water_ml>=1.0 or flood_ml>0 or tap<0
+	drain.visible = game.world.pan.water_ml>.001 or flood_ml>0 or tap<0
 	if is_instance_valid(_hover) and not _hover.is_visible_in_tree(): _unhighlight(_hover)
 
 func advance(dt:float) -> void:

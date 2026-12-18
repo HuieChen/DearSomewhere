@@ -2532,8 +2532,9 @@ func _set_serving_vessel(vessel: String) -> void:
 	session.presentation["vessel"] = vessel
 	world.plate.queue_redraw()
 	_plating_canvas.refresh_foods()
-	_plating_canvas.changed.emit()
+	# Serving advice must be the last thing written when the new dish is cold.
 	_plating_canvas.status.emit("已换成汤碗，可以盛汤。" if vessel == "bowl" else "已换成平盘。")
+	_plating_canvas.changed.emit()
 
 func _transfer_broth_to_bowl(requested_ml: float) -> float:
 	if not is_instance_valid(_plating_canvas) or str(session.presentation.get("vessel", "plate")) != "bowl": return 0.0
@@ -2552,12 +2553,12 @@ func _transfer_broth_to_bowl(requested_ml: float) -> float:
 	session.water_ml = world.pan.water_ml
 	world.plate.queue_redraw()
 	_plating_canvas.queue_redraw()
-	_plating_canvas.changed.emit()
 	var notice := _word("从锅里盛出 %.0f ml 汤；碗中共 %.0f ml。") % [amount, previous + amount]
 	if session.current_customer.get("brief_kind", "") == "comfort":
 		var warm := float(session.presentation["broth_c"]) >= GuestRequests.WARM_C
 		notice += " " + _word("碗里的汤还是热的。" if warm else "碗里的汤摸着有些凉。")
 	_plating_canvas.status.emit(notice)
+	_plating_canvas.changed.emit()
 	return amount
 
 func _return_broth_to_pan() -> float:
@@ -2610,6 +2611,16 @@ func _show_plating(review_before_serving := false) -> void :
 	var embedded: bool = context.get("host_handles_escape", false)
 	if embedded: modal_body.get_child(0).hide()
 	_show_dish_counter(96.0 if embedded else 29.0)
+	if embedded and is_instance_valid(service) and not service._order_text.is_empty():
+		# Keep the original request on the unused top edge of the counter,
+		# outside the photographed dish and the changing heat / soup notices.
+		var slip := _label(modal.get_node("PlatingCounter"),service._order_text,Vector2(72,16),26,UI.INK)
+		slip.name = "PlatingOrder"
+		slip.add_theme_font_override("font",UI.ACTION_FONT)
+		slip.add_theme_stylebox_override("normal",UI.Fittings.stock("ticket",Color("fff1ce"),Vector2(24,10)))
+		if slip.get_combined_minimum_size().x > 1400:
+			slip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			slip.size = Vector2(1400,0)
 	var columns: = _row(modal_body)
 	_plating_canvas = preload("res://modules/restaurant/ui/plating_canvas.gd").new()
 	_plating_canvas.game = self
