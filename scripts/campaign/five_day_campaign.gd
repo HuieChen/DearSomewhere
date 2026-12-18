@@ -2070,24 +2070,10 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
             dialogue.tree_exited.connect(func():
                 if is_instance_valid(small) and small.is_inside_tree() and active():
                     _morning_prompt(host.post_office_room_index))
-    # The approved room painting and the conversational cast are separate layers.
-    # Keep Anne and the resident visible through replies and language changes.
+    # Keep the live room behind both portraits on every morning. Only a
+    # completed handoff opens the sorting desk, including on the first day.
     dialogue.configure(first.speaker,first.text,[],"courier_source.jpg",portrait)
     dialogue.set_text_rate(host.preferences.text_rate())
-    if first_handoff:
-        var handoff:=DailyDesk.new()
-        handoff.name="PersonalLetterHandoff"
-        UI.place(handoff,dialogue,Rect2(0,0,1600,900))
-        dialogue.move_child(handoff,1)
-        handoff.present_personal_letter(self,func():
-            if host.modal!=dialogue or journey.token()!="grandmother:0":return
-            var error:=complete("grandmother:0",{"heard":true},"post_office")
-            if error.is_empty():
-                pick_desk_letter("grandmother")
-            else:
-                host._show_save_problem(localized_error(error))
-                handoff.get_node("DeskLetter_grandmother").picked_up=false)
-        dialogue.set_line_immediately(first.speaker,first.text)
     dialogue.cue.connect(func(kind:String):
         if kind=="flip" and dialogue.get_meta("emotion","") in ["thoughtful","reserved","hesitant","disappointed"]:return
         host.sound.play(kind))
@@ -2112,7 +2098,7 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
     words.position.y=footer_y-words.size.y-2.0
     var cursor:Dictionary={"language":dialogue.locale,"group":0,"part":0,"asked":false}
     var ask:Button
-    var question_rect:=Rect2(387,footer_y,337,43) if first_handoff else Rect2(365,footer_y,350,43)
+    var question_rect:=Rect2(365,footer_y,350,43)
     if not extra.is_empty():
         # The existing advance arrow always continues the delivery. Asking is
         # an optional line of conversation and never acknowledges the letter.
@@ -2124,8 +2110,6 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
             button.disabled=true
             button.hide()
             cursor.asked=true
-            if first_handoff:
-                dialogue.get_node("PersonalLetterHandoff").hide()
             for language:String in ["zh","en"]:
                 pages[language]=_dialogue_pages(extra,language)
             var first_extra:Dictionary=pages[dialogue.locale][0]
@@ -2139,12 +2123,17 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
         ask.hide()
     var update_question:=func(index:int):
         if not is_instance_valid(ask) or ask.disabled:return
-        ask.text=question[int(dialogue.locale=="en")]
-        # Recompute from the original tab on language changes. Long questions
-        # can use the left margin without moving into the continue arrow.
+        var language:=int(dialogue.locale=="en")
+        ask.text=question[language]
+        # Reserve one tab per language across all five mornings, including
+        # the longer last question. Its right edge stays clear of the arrow.
         var font:=ask.get_theme_font("font")
         var padding:=ask.get_theme_stylebox("normal").get_minimum_size().x+4.0
         var ink:=font.get_string_size(ask.text,HORIZONTAL_ALIGNMENT_LEFT,-1,21).x
+        if counter:
+            for prompt:Array in COUNTER_QUESTIONS.values():
+                ink=maxf(ink,font.get_string_size(prompt[language],HORIZONTAL_ALIGNMENT_LEFT,-1,21).x)
+            ask.size.y=51.0
         ask.size.x=maxf(question_rect.size.x,ceilf(ink+padding))
         ask.position.x=question_rect.end.x-ask.size.x
         ask.pivot_offset=ask.size*.5

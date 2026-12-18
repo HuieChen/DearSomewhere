@@ -31,6 +31,31 @@ func compare_record(body:RichTextLabel,heading:String,before:String,day:int)->vo
         proof.store_string(JSON.stringify({"screen":actual,"journal":entry},"  "))
         proof.close()
 
+var counter_layout:Dictionary={}
+
+func check_counter_frame(day:int,phase:String)->void:
+    var label:="day %d %s "%[day,phase]
+    var paper=node("CampaignConversation")
+    if not verify(is_instance_valid(paper),label+"dialogue open"):return
+    var interior=node("PostOfficeInterior")
+    if not verify(is_instance_valid(interior) and interior.is_visible_in_tree(),label+"live room"):return
+    verify(host.post_office_room_index==0 and interior.counter_foreground.is_visible_in_tree(),label+"left room")
+    verify(not paper.has_node("PersonalLetterHandoff") and paper.find_child("DeskLetter_*",true,false)==null,label+"no second desk or loose letter")
+    verify(paper.get_child(0).name=="ConversationShade" and paper.get_child(1)==paper._left_portrait,label+"no cutaway between room and cast")
+    verify(paper._left_portrait.is_visible_in_tree() and paper._right_portrait.is_visible_in_tree(),label+"both portraits")
+    var parts:Dictionary={
+        "Anne":paper._left_portrait, "Mossner":paper._right_portrait,
+        "paper":paper.get_node("DialogueLeaf"), "name":paper.get_node("Speaker"),
+        "close":paper.get_node("CloseDialogue"), "next":paper.get_node(paper.advance_name),
+        "room":interior.counter_foreground,
+    }
+    if phase=="question":parts["question"]=paper.get_node("AskResident")
+    for role:String in parts:
+        var actual:Rect2=parts[role].get_global_rect()
+        if not counter_layout.has(role):counter_layout[role]=actual
+        var expected:Rect2=counter_layout[role]
+        verify(actual.is_equal_approx(expected),label+role+" aligned: %s vs %s"%[actual,expected])
+
 func run()->void:
     var en:bool="--english" in OS.get_cmdline_user_args()
     var lang:="en" if en else "zh"
@@ -86,10 +111,12 @@ func run()->void:
             verify(not question.get_global_rect().intersects(node("SpokenLine").get_global_rect()),"question clear of dialogue")
             var arrow:Control=host.modal.get_node(host.modal.advance_name)
             verify(question.position.x>=300 and question.position.x+question.size.x<=arrow.position.x,"question stays on paper and clear of continue "+str(day))
+            check_counter_frame(day,"question")
             await shot("question-"+str(day))
             if not await click("AskResident"):break
             await settle(.4)
             verify(not question.visible and campaign._morning_transcript(en)==before,"asking alone creates no journal entry")
+            check_counter_frame(day,"reply")
             await shot("reply-"+str(day))
             await key(KEY_ESCAPE)
             verify(j.load_journey(),"reload after interrupted answer")
@@ -107,7 +134,9 @@ func run()->void:
             verify(spoken.get_theme_font_size("normal_font_size")*root.get_final_transform().get_scale().x>=19.5,"counter ink at 960 "+str(day))
             verify(spoken.get_content_height()<=spoken.size.y+1,"current handoff fits the actual paper "+str(day))
             if day>1:capture_page()
-            if pages==0:await shot("morning-"+str(day))
+            if pages==0:
+                check_counter_frame(day,"morning")
+                await shot("morning-"+str(day))
             await click(host.modal.advance_name)
             pages+=1
         print("MORNING ",day," advances=",pages)
@@ -138,13 +167,22 @@ func run()->void:
         await wait_ready()
         await click("OpeningMossnerBubble")
         await settle(.4)
-        var handoff:=node("PersonalLetterHandoff")
-        if verify(handoff!=null and node("AskResident").visible,"first letter and question are available together"):
-            var letter:=handoff.get_node("DeskLetter_grandmother") as Control
-            await click_at(letter.get_global_rect().get_center())
-            await settle(.8)
-            verify(j.load_journey() and j.state.events.grandmother.get("collected",false),"clicking the physical letter still takes it immediately")
-            verify(campaign._morning_words(1)==campaign._counter_exchange(1),"taking the letter does not record the extra conversation")
+        check_counter_frame(1,"reopened")
+        verify(node("AskResident").visible,"the first question is available before taking the letter")
+        # The former envelope shortcut must not accept mail through a conversation.
+        await click_at(Vector2(800,525))
+        await settle(.24)
+        verify(j.token()=="grandmother:0" and not j.state.events.grandmother.get("collected",false),"no invisible pickup in the middle of the scene")
+        if await click("AdvanceDialogue"):
+            await settle(.6)
+            var desk:=node("DailyMailDesk")
+            if verify(is_instance_valid(desk) and j.token()=="grandmother:1","the physical desk takes over after dialogue"):
+                var letter:=desk.get_node("DeskLetter_grandmother") as Control
+                await shot("first-desk")
+                await click_at(letter.get_global_rect().get_center())
+                await settle(.8)
+                verify(j.load_journey() and j.state.events.grandmother.get("collected",false),"clicking the physical letter still takes it immediately")
+                verify(campaign._morning_words(1)==campaign._counter_exchange(1),"taking the letter does not record the extra conversation")
     print("COUNTER_READ ",checks," / failures=",errors.size())
     host.sound.shutdown()
     host.queue_free()

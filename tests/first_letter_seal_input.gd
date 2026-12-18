@@ -30,34 +30,25 @@ func run()->void:
     await wait_ready()
     await click("TalkToOpeningMossner")
     if "--qa-direct-letter" in OS.get_cmdline_user_args():
-        var offered:=node("PersonalLetterHandoff")
-        if not verify(offered!=null,"the real letter is within reach while Mossner is speaking"):
-            quit(1);return
-        await settle(.18)
-        await shot("one-line-handoff")
-        verify(offered.has_node("CounterRoom") and offered.has_node("CounterEdge"),"a single cast over the authored empty office")
-        var env:Control=offered.get_node("DeskLetter_grandmother")
-        var bounds:=env.get_global_rect()
-        verify(bounds.size.x<250 and bounds.size.x>=160 and bounds.position.y>=430 and bounds.end.y<635,"personal letter fits on the counter between speakers")
-        if node("AskResident")!=null:
-            var prompt:Rect2=node("AskResident").get_global_rect()
-            var words:=node("SpokenLine") as RichTextLabel
-            verify(prompt.end.y<=878 and not prompt.intersects(words.get_global_rect()),"question stays inside the page and leaves the reading area free")
-            verify(words.get_content_height()<=words.size.y+1,"first line fits above the question")
-        var front:Control=offered.get_node("DeskLetter_grandmother")
-        await click_at(front.get_global_rect().get_center())
         await settle(.35)
-    else:
-        for turn in range(50):
-            if journey.token()!="grandmother:0":break
-            if not await click(host.modal.advance_name):break
-        if not verify(journey.token()=="grandmother:1","Mossner hands Anne the envelope"):
+        var conversation:=node("CampaignConversation")
+        if not verify(is_instance_valid(conversation) and not conversation.has_node("PersonalLetterHandoff"),"first exchange stays in the shared room"):
             quit(1);return
-        verify(is_instance_valid(node("PostalCounter")) and host.modal.name=="DailyMailDesk","Mossner lays the first day's mail on the real counter")
-        verify(host.modal.has_node("DeskLetter_mayor") and host.modal.has_node("DeskLetter_offer"),"the two dispatches are on the counter alongside Anne’s letter")
-        await settle(.8)
-        var personal:=host.modal.get_node("DeskLetter_grandmother") as Control
-        await click_at(personal.get_global_transform()*Vector2(190,120))
+        await shot("one-line-handoff")
+        var prompt:Rect2=node("AskResident").get_global_rect()
+        var words:=node("SpokenLine") as RichTextLabel
+        verify(prompt.end.y<=878 and not prompt.intersects(words.get_global_rect()),"question stays inside the page and leaves the reading area free")
+        verify(words.get_content_height()<=words.size.y+1,"first line fits above the question")
+    for turn in range(50):
+        if journey.token()!="grandmother:0":break
+        if not await click(host.modal.advance_name):break
+    if not verify(journey.token()=="grandmother:1","Mossner hands Anne the envelope"):
+        quit(1);return
+    verify(is_instance_valid(node("PostalCounter")) and host.modal.name=="DailyMailDesk","Mossner lays the first day's mail on the real counter")
+    verify(host.modal.has_node("DeskLetter_mayor") and host.modal.has_node("DeskLetter_offer"),"the two dispatches are on the counter alongside Anne’s letter")
+    await settle(.8)
+    var personal:=host.modal.get_node("DeskLetter_grandmother") as Control
+    await click_at(personal.get_global_transform()*Vector2(190,120))
     verify(journey.token()=="grandmother:2" and journey.state.events.grandmother.collected,"taking my own letter exposes the cord")
     verify(not is_instance_valid(host.modal.get_node_or_null("CampaignStationery/PaperStock")),"there is no card underneath the object")
     await key(KEY_ESCAPE)
