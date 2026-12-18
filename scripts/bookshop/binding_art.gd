@@ -34,7 +34,6 @@ func bind(key:String,title:String,year:int,plain:bool,english:bool)->void:
 	if id in ["028","029","040"]:kind=Kind.COLUMN
 	if id in ["008","014","015","093"] and not english:kind=Kind.THREAD
 	age=clampf((2026-year)/175.0,0.0,1.0) if year>0 else (.86 if kind==Kind.THREAD else .035)
-	if id=="S09":age=.62
 	finish=[Finish.WOVE,Finish.LINEN,Finish.BAST,Finish.LAID,Finish.BAST,Finish.PULP,Finish.PULP,Finish.WOVE,Finish.LINEN][kind] if kind>=0 else [3,4,2,3,1,0,2,4,0,1][int(id.right(2))-1]
 	if id in ["010","008","014","015","093"]:finish=Finish.BAST
 	if id in ["025","016","007"]:finish=Finish.LAID

@@ -190,5 +190,4 @@
 |S06|如何假装读过一本名著|小镇印本 · 中文及英文|—|某生者 / Someone Alive|[The Thinker](https://www.clevelandart.org/art/1979.138)|
 |S07|如何跟一棵柠檬树交朋友|小镇印本 · 中文及英文|—|小镇印本|[Hoopoe on a Citrus Tree Branch](https://www.clevelandart.org/art/1990.67)|
 |S08|怎样写一封不会被退回的信|小镇印本 · 中文及英文|—|小镇印本|[Courtesan Reading a Letter](https://www.clevelandart.org/art/1985.261)|
-|S09|Solmere旧地图集|小镇印本 · 中文及英文|—|小镇印本|[Sunset Glow over a Fishing Village, from Eight Views of Xiao-Xiang](https://www.clevelandart.org/art/2015.590)|
 |S10|什么都不做的一天|小镇印本 · 中文及英文|—|小镇印本|[Under the Trees (from "The Public Gardens")](https://www.clevelandart.org/art/1953.212)|

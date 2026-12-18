@@ -17,7 +17,7 @@ sha = lambda path: hashlib.sha256(path.read_bytes()).hexdigest()
 records = read(review / "rights_manifest.json")
 credits = read(plates / "credits.json")
 editions = read(library / "editions.json")
-assert len({v["sha256"] for v in credits.values()}) == len(records) == 182
+assert len({v["sha256"] for v in credits.values()}) == len(records) == 181
 assert {r["book_id"] for r in records} == set(credits)
 translations = read(library / "translations.json")
 folios = {k for k, meta in translations.items() if "folio" in meta}

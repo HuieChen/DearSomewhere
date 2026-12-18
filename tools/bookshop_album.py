@@ -26,7 +26,7 @@ def assemble(source: Path, dest: Path, revisit: Path | None = None, covers: Path
         folders.update({p["id"]: revisit for p in extra})
     if covers:
         extra = capture(covers)
-        if len(extra) != 182 or any(not p["id"].startswith("jacket-") for p in extra):
+        if len(extra) != 181 or any(not p["id"].startswith("jacket-") for p in extra):
             raise ValueError("Missing cover plates")
         if reframed:
             changes = {p["id"]: p for p in capture(reframed)}

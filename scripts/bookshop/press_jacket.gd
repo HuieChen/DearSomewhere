@@ -84,8 +84,6 @@ func imprint(n:int,title:String,author:String,english:bool,blurb:="")->void:
 		8:
 			_type("Imprint",author,Rect2(55,61,208,48),25,POST_RED,SERIF,HORIZONTAL_ALIGNMENT_LEFT)
 			_type("CoverTitle",_wrap(title,"from","不会"),Rect2(53,204,385,146),43,SOOT,PEN)
-		9:
-			_type("CoverTitle",_wrap(title,"of Solmere",""),Rect2(90,43,370,112),46,GOLD)
 		10:
 			var lines:="\n".join(title.split("")) if not en else _wrap(title,"Doing","").replace("Doing ","Doing\n")
 			_type("CoverTitle",lines,Rect2(36,57,116,490),44 if not en else 34,IVORY)
@@ -195,7 +193,6 @@ func _draw()->void:
 				draw_circle(fruit,10,GOLD)
 				_line(fruit+Vector2(0,-12),fruit+Vector2(10,-17),IVORY,4)
 			8:_post()
-			9:_atlas()
 			10:
 				_print(Rect2(167,0,229,700),Vector2(.62,.56))
 				for x:int in [157,162]:_line(Vector2(x,0),Vector2(x,h),GOLD,1.5)
@@ -212,7 +209,7 @@ func _reverse()->void:
 	var w:=size.x
 	var h:=size.y
 	match number:
-		1,9:
+		1:
 			for y:float in [71.,h-71]:
 				_line(Vector2(76,y),Vector2(w-89,y),GOLD)
 				_diamond(Vector2(w*.5,y),8,GOLD)
@@ -240,16 +237,9 @@ func _binding()->void:
 	var w:=size.x
 	var h:=size.y
 	var x:=w-30 if back else 30.
-	if number in [1,9]:
+	if number==1:
 		draw_rect(Rect2(w-49 if back else 0.,0,49,h),LEATHER)
 		for offset:int in [-19,8,13]:_line(Vector2(x+offset,0),Vector2(x+offset,h),GOLD,1.7)
-		if number==9:
-			for y:float in [0.,h]:
-				var corner:=Vector2(0 if back else w,y)
-				var a:=Vector2(69 if back else -69,0)
-				var b:=Vector2(0,69 if y==0 else -69)
-				draw_colored_polygon([corner,corner+a,corner+b],LEATHER)
-				_line(corner+a*.88,corner+b*.88,GOLD)
 	elif number==6:
 		for pad:int in [22,29]:
 			draw_rect(Rect2(pad if back else 18+pad,pad,w-18-2*pad,h-2*pad),GOLD,false,1.6,true)
@@ -281,13 +271,3 @@ func _post()->void:
 		for i in 66:wave.append(Vector2(200+i*2,116+j*12+sin(i*.15)*5))
 		draw_polyline(wave,Color(POST_BLUE,.7),2,true)
 	for i in 6:draw_rect(Rect2(204+i*39,463,31,38),POST_RED,false,1.8,true)
-
-func _atlas()->void:
-	_print(Rect2(64,166,446,386),Vector2(.5,.61),Color("f4dfba"))
-	var p:=Vector2(398,271)
-	for r:int in [41,52]:draw_arc(p,r,0,TAU,56,IVORY,1.5,true)
-	for i in 8:
-		var axis:=Vector2.from_angle(i*PI/4)
-		draw_colored_polygon([p,p+axis.orthogonal()*8,p+axis*(74 if i%2==0 else 36)],IVORY)
-		draw_colored_polygon([p,p-axis.orthogonal()*8,p+axis*(74 if i%2==0 else 36)],SOOT)
-

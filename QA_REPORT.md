@@ -3257,3 +3257,7 @@ Removed unused legacy scene entry helpers and the sliding number plate, includin
 ### 2026-12-18 · Saturday, first handoff and paper flight (8628835f)
 
 The first trial failed to infer a boolean on the opening bubble. Explicit type fixed before both runs. Godot 4.7.2 rendered new games with isolated saves and scripted inputs, 800x450, fixed 24 Hz. Chinese full opening through five days and post-credits 1801 checks, zero failures. D:/Codex-build-cache/route18f/index.html has 27613 consecutive decoded frames. Reviewed the handoff at 1625, portfolio request at 3575, response at 3627 and flight at 20850. English Skip through closing the comic and reaching portfolio 158 checks, zero failures (route18engl). English ending and real-time pacing not tested here. The presentation beat smoke fixture was aligned but not separately run.
+
+## 2026-12-18 九册小镇印本正文
+
+移除旧地图集的双语书目、书脊、正文和图版入口。保留 S10 的书号，借阅记录跳过已撤书目并保留原存档。原稿第 13 节余下九册的中文底文逐一核对相符。书库验证共 181 条，其中原创 9 册。texts18Test1 在隔离存档下完成双语回归 5357 项，无错误。按原书顺序实机翻页，中文 14 张、英文 20 张，检查每段文字、顺序、可见性和页面范围。查验了两摞书和正文截图。未改音频，未单独听测。第 1、2、3、4、5 天共用书店入口，未逐日重走剧情。本轮提供独立书店包。

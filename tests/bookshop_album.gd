@@ -34,7 +34,7 @@ func run()->void:
     if debug_stage in ["plates","reframe"]:
         await tap("BookshopCounter")
         for id:String in host.modal.BOOKS:
-            if debug_stage=="reframe" and id not in ["005","010","035","057","073","077","079","091","092","096","R11","R22","R54","R66","S07","S09","S10"]:continue
+            if debug_stage=="reframe" and id not in ["005","010","035","057","073","077","079","091","092","096","R11","R22","R54","R66","S07","S10"]:continue
             chapter="封面 · "+("小镇印本" if id.begins_with("S") else ("想读清单" if id.begins_with("R") else "书架选藏"))
             var info:Dictionary=preload("res://scripts/bookshop/plates.gd").info(id)
             var book:Dictionary=host.modal.volume(id)
@@ -254,17 +254,15 @@ func shelves()->void:
     await tap("Press")
     await snap("spines","小镇印本，第一摞","点书脊，或把它往下拖出来。")
     await tap("Later")
-    await snap("spines2","小镇印本，第二摞","《小镇旧地图集》压在信笺小册下面。")
-    var spine:=node("SpineS09")
+    await snap("spines2","小镇印本，第二摞","《什么都不做的一天》在最底下。")
+    var spine:=node("SpineS10")
     var pos:=spine.get_global_rect().get_center()
     await stroke(pos,pos+Vector2(0,76))
     verify(node("ReadTab")!=null,"drag spine")
-    await snap("drag","抽出旧地图集","书脊向下拖出后会出现封面，点「放回书架」可以回到原位。")
+    await snap("drag","抽出《什么都不做的一天》","书脊向下拖出后会出现封面，点「放回书架」可以回到原位。")
     await tap("ReadTab")
     await settle(2.7)
-    await snap("map","旧地图集的扉页","这一版是文字导览。旧纸在书沟和外缘略微发黄。")
-    await tap("Next")
-    await snap("guide","地图上能找到的地方","翻过扉页，读一读书店、车站和棋摊的条目。")
+    await snap("rest","什么都不做的一天","翻开书，跟着作者到镇上走一走。")
 
 func date()->void:
     chapter="与一本陌生的书约会"

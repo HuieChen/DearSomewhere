@@ -56,7 +56,7 @@ func run()->void:
 					if box.get_content_height()>box.size.y+1 or box.position.y+box.get_content_height()>681:
 						errors+=1
 						print("OVERFLOW ",id," ",pt," ",part.index," ",box.get_content_height()," ",box.position.y)
-				if id=="S09" and pt==24 and page==pages[0]:await snap("guide")
+				if id=="S10" and pt==24 and page==pages[0]:await snap("rest")
 			if PackedStringArray(emitted)!=desk.chapters(id):
 				print("LOST ",id)
 				errors+=1

@@ -361,7 +361,7 @@ func display()->void:
 	row("Hogs",L("养猪致富    ·    鲍尔索克斯","Raising Hogs for Profit   ·   Bowersox"),434,inspect.bind("079"))
 	row("Blind",w("blind.title"),536,go.bind("blind"))
 	row("Mood",w("book.mood"),602,go.bind("themes"))
-	row("Press",L("小镇印本   ·   十册","Solmere editions   ·   10"),241,go.bind("indie"),true)
+	row("Press",L("小镇印本   ·   九册","Solmere editions   ·   9"),241,go.bind("indie"),true)
 	row("Classic",volume("S06").title,315,inspect.bind("S06"),true)
 	label(SLIPS["S06"][int(en)].replace("\n",""),Rect2(883,360,440,156),20)
 	row("Picks",w("shop.readers"),524,go.bind("list",{"table":"recommendations"}),true)
@@ -498,15 +498,16 @@ func spines()->void:
 	head(w("shop.indie"),L("小镇印本","Solmere editions"))
 	caption(w("hint.pull"),Rect2(241,204,477,58),22,INK)
 	var start:=paginate(Pile.ORDER.size(),5)
-	var y:=342.
+	var count:=mini(5,Pile.ORDER.size()-start)
+	var y:=342. if count==5 else 386.
 	var above:Control=canvas.get_node("Later" if start==0 else "Earlier")
 	var first:=canvas.get_child_count()
-	for j in 5:
+	for j in count:
 		var n:int=Pile.ORDER[start+j]
 		var id:="S%02d"%n
 		var spine:=Pile.new()
 		var copy:=volume(id)
-		spine.bind_copy(n,copy.title,byline(copy),en,y,j)
+		spine.bind_copy(n,copy.title,byline(copy),en,y,j,j==count-1)
 		canvas.add_child(spine)
 		# Upper copies occlude the back edges below, including for pointer picking.
 		canvas.move_child(spine,first)
@@ -832,7 +833,7 @@ func paginate_book(id:String,pt:int,spacing:int)->Array:
 		var text:=lines[n]
 		var h:=ceili(font.get_multiline_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,414,pt,-1,TextServer.BREAK_MANDATORY|TextServer.BREAK_WORD_BOUND|TextServer.BREAK_ADAPTIVE).y)
 		h+=ceili(h/font.get_height(pt))*(spacing+2)+15
-		var new_chapter:=(id=="S09" and n==1) or id=="S06" and (chapter_heading(text) or text in ["Correction","Certificate of Completion"] or text.begins_with("勘误") or text.begins_with("阅读完成证明"))
+		var new_chapter:=id=="S06" and (chapter_heading(text) or text in ["Correction","Certificate of Completion"] or text.begins_with("勘误") or text.begins_with("阅读完成证明"))
 		if used[side]+h>442 or (n>=ceili(lines.size()/2.0) and side==0 and spreads.is_empty() and id!="S06"):
 			side+=1
 		if id=="S06" and new_chapter and side==0 and n!=0 and n!=2:
@@ -1057,9 +1058,6 @@ func reader()->void:
 		var vignette:=art(plate,Rect2(313,210,334,180),canvas)
 		vignette.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
 		vignette.mouse_filter=MOUSE_FILTER_IGNORE
-	if id=="S09" and p==0:
-		Print.icon(canvas,"map",Rect2(1010,274,158,158),GREEN)
-		label(L("旧版小镇导览  ·  文字本","Town guide   /   Text edition"),Rect2(892,468,402,64),22,RUST,true)
 	if id=="S06" and pages[p].parts.any(func(part):return part.text.begins_with(L("第三章","3. Discussion"))):
 		row("OldNotes",L("页边的两行字","Two notes in the margin"),682,func():notice(L("旧读者    什么是异化？     /     你还没到那个层次。","Previous readers    What is alienation?    /    You’re not at that level yet.")),true)
 	if id=="S04" and p==0:
@@ -1567,6 +1565,9 @@ func items()->void:
 	var source:Variant=lib.data[table]
 	var keys:Array=range(source.size()) if table=="history" else source.keys()
 	keys.reverse()
+	# A withdrawn title can still have loans in an older profile. Keep the save intact.
+	if table=="history":
+		keys=keys.filter(func(k):return BOOKS.has(source[k].book))
 	if table=="marks":
 		keys=keys.filter(func(k):return source[k].get("kind")=="verso" or source[k].get("anchor",{}).get("language","zh")==("en" if en else "zh"))
 	if table=="works":
@@ -1614,7 +1615,7 @@ func compose()->void:
 	route.key=route.get("key",Library.uid())
 	var key:String=route.key
 	var book:String=route.get("id","")
-	var title:String=volume(book).title if BOOKS.has(book) else w("mail.title")
+	var title:String=volume(book).title if BOOKS.has(book) else w("mail.title" if book.is_empty() else "common.private")
 	head(title,w("common.private"))
 	var prompt:String=w({"note":"read.note","rec":"rec.why","mail":"mail.message"}[route.screen])
 	label(route.get("quote","").left(128) if route.get("quote","")!="" else prompt,Rect2(266,242,447,271),21)

@@ -1,6 +1,6 @@
 extends Button
 ## Each entry is a physical copy. Rects describe the front edge in desk units.
-const ORDER:=[6,3,1,2,4,7,5,8,9,10]
+const ORDER:=[6,3,1,2,4,7,5,8,10]
 # Left, length, thickness, visible depth, angle in degrees. Indexed by catalogue number.
 const CUTS:=[
 	[276,383,85,45,-.35], [221,449,60,54,.3], [226,461,46,58,.25],
@@ -20,7 +20,7 @@ var rest:Vector2
 var bottom:bool
 var slide:Tween
 
-func bind_copy(n:int,title:String,author:String,en:bool,y:float,row:int)->void:
+func bind_copy(n:int,title:String,author:String,en:bool,y:float,row:int,is_bottom:bool)->void:
 	number=n
 	name="SpineS%02d"%n
 	accessibility_name=title
@@ -43,7 +43,7 @@ func bind_copy(n:int,title:String,author:String,en:bool,y:float,row:int)->void:
 		slope.transform=Transform2D(depth/board.size.x,Vector2(size.x/board.size.y,0),Vector2.ZERO)
 		slope.add_child(board)
 		add_child(slope)
-	bottom=row==4
+	bottom=is_bottom
 	var margin:float=[48,38,39,65,56,56,42,34,71,37][n-1]
 	var label:=Label.new()
 	label.name="SpineTitle"
@@ -54,7 +54,7 @@ func bind_copy(n:int,title:String,author:String,en:bool,y:float,row:int)->void:
 	label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	label.add_theme_color_override("font_color",INK if n in [3,8] else PAPER)
-	if n in [1,4,6,9,10]:
+	if n in [1,4,6,10]:
 		var face_variant:=FontVariation.new()
 		face_variant.base_font=TYPE
 		face_variant.variation_embolden=.43
@@ -118,14 +118,14 @@ func _draw()->void:
 	draw_colored_polygon([right,right+depth,size+depth,size],dye.darkened(.22))
 	var a:=right+Vector2(0,board)
 	var edge:=depth*.91
-	var paper:=Color("e4cea5") if number in [4,9,10] else Color("f6e7c8")
+	var paper:=Color("e4cea5") if number in [4,10] else Color("f6e7c8")
 	var block:=Vector2(0,h-board*2)
 	draw_colored_polygon([a,a+edge,a+edge+block,a+block],paper)
 	stroke(a+Vector2(0,2),a+edge+Vector2(0,2),Color("62381164"),4)
 	for i in range(6,int(block.y),4):
 		var line:=a+Vector2(0,i)
 		stroke(line+edge*(.05*(i%7)),line+edge*(1.-.04*(i%5)),Color("79532b49"),1.3)
-	if number in [6,9]:
+	if number==6:
 		var tie:=size+depth*.57-Vector2(0,h*.44)
 		draw_colored_polygon([tie,tie+Vector2(13,-12),tie+Vector2(26,49),tie+Vector2(16,45),tie+Vector2(11,56)],Color("a14b36"))
 		stroke(tie+Vector2(10,-8),tie+Vector2(21,46),Color("eb9c66"),1.5)
@@ -148,12 +148,10 @@ func _draw()->void:
 				stroke(p,p+Vector2(6,3),Color("425a60"),2)
 				stroke(p+Vector2(6,3),p+Vector2(11,-2),Color("425a60"),2)
 			for i in 3:band(w-12-i*6,3,Color("51666b"))
-		1,9:
+		1:
 			for x:float in [0.,w-41]:
 				band(x,41,Jacket.LEATHER)
 				for i in [5,32,36]:band(x+i,1.6,FOIL)
-			if number==9:
-				for x:float in [52.,w-52]:rib(x)
 		2:
 			for i in 6:
 				var p:=Vector2(12+i*6,0)

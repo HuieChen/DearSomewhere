@@ -91,6 +91,23 @@ func navigation(id:String)->void:
 	if desk.route.screen=="sections":press("BookStart")
 	check(desk.route.screen=="reader" and desk.route.p==0,id+" return by contents")
 
+func capture_original(prefix:String,id:String)->void:
+	var emitted:=PackedStringArray()
+	var pages:Array=desk.route.pages
+	for i in pages.size():
+		if i>0:
+			press("Next")
+			await create_timer(.34).timeout
+		check(desk.route.p==i,"page order "+id)
+		scan(desk.canvas,id)
+		await capture(prefix+id+"-text-%02d"%(i+1))
+		for part:Dictionary in pages[i].parts:
+			var box:RichTextLabel=desk.canvas.get_node("Paragraph"+str(part.index))
+			emitted.append(box.get_parsed_text())
+			check(box.is_visible_in_tree() and box.get_content_height()<=box.size.y+1 and box.position.y+box.get_content_height()*box.scale.y<=730,"visible "+id+" "+str(part.index))
+	check(emitted==desk.chapters(id),"complete "+prefix+id)
+	print("ORIGINAL ",prefix+id," spreads ",pages.size()," paragraphs ",emitted.size())
+
 var wrong:=RegEx.new()
 func run()->void:
 	root.content_scale_size=Vector2i(1600,900)
@@ -103,6 +120,12 @@ func run()->void:
 	root.add_child(desk)
 	desk.size=Vector2(1600,900)
 	desk.lib.data.seen.turn=true
+	check(not Desk.BOOKS.has("S09") and not desk.can_read("S09") and Desk.Pile.ORDER.size()==9,"withdrawn title")
+	desk.lib.data.history.append({"book":"S09","date":"2026-01-01","borrow":true})
+	desk.go("list",{"table":"history"})
+	check(desk.lib.data.history.size()==1,"preserve prior history")
+	desk.request_close()
+	desk.lib.data.history.clear()
 	var materials:Dictionary={}
 	for id:String in Desk.BOOKS:
 		var stock:=Desk.Binding.new()
@@ -169,15 +192,9 @@ func run()->void:
 								check(part.height+part.y<=459,id+" overflow "+str(pt)+" "+part.text.left(25))
 				press("ReadTab")
 				scan(desk.canvas,id)
-				if id=="S09":
-					await capture(prefix+id+"-opening")
-					for spread in range(1,desk.route.pages.size()):
-						press("Next")
-						await create_timer(.32).timeout
-						check(desk.route.p==spread,"atlas spread "+str(spread))
-						scan(desk.canvas,id)
-						await capture(prefix+id+"-guide"+str(spread))
+				await capture_original(prefix,id)
 				if id=="S06":
+					desk.jump(desk.route.pages[0].anchor)
 					await capture(prefix+id+"-contents")
 					press("Chapter2")
 					scan(desk.canvas,id)
@@ -185,7 +202,7 @@ func run()->void:
 				desk.request_close()
 			desk.request_close()
 			if int(id.right(2))%6==0:await process_frame
-		check(stock==(87 if en else 14+translations.size()),"stock "+prefix+str(stock))
+		check(stock==(86 if en else 13+translations.size()),"stock "+prefix+str(stock))
 		for screen:String in ["guide","counter","display","indie","blind","themes","box","index","left","right","rear","high"]:
 			desk.go(screen)
 			scan(desk.canvas,screen)
@@ -208,7 +225,8 @@ func run()->void:
 					if page==1:
 						press("Later")
 						await capture(prefix+"indie-second")
-					for j in 5:
+					check(not desk.canvas.has_node("SpineS09"),"withdrawn spine")
+					for j in mini(5,Desk.Pile.ORDER.size()-page*5):
 						var local_id:="S%02d"%(Desk.Pile.ORDER[page*5+j])
 						var spine:Button=desk.canvas.get_node("Spine"+local_id)
 						check(not thicknesses.has(spine.size.y) and not lengths.has(spine.size.x),"individual cut "+local_id)
