@@ -76,6 +76,8 @@ func run()->void:
     verify(journey.token()=="grandmother:2" and node("FirstLetterSeal")!=null,"Esc and reentry leave an unfinished winding sealed")
     seal=node("FirstLetterSeal")
     cord_cues.clear()
+    var signals:Array[String]=[]
+    seal.cue.connect(func(kind:String):signals.append(kind))
     var assist:="--qa-untie" in OS.get_cmdline_user_args()
     var button:=node("UntieForMe") as Button
     if not verify(button!=null and button.is_visible_in_tree() and button.text==("Untie for me" if english else "直接解开"),"a localized release is always available"):
@@ -114,6 +116,7 @@ func run()->void:
         await unwind_cord(seal)
     await settle(.65)
     verify(node("UntieForMe")==null,"the release leaves with the fastening")
+    print("TWINE emitted=",signals," played=",cord_cues)
     if assist:
         verify(cord_cues.count("cord_release")==1,"assisted opening releases once")
     else:
@@ -220,6 +223,9 @@ func run()->void:
     print("FIRST_LETTER_SEAL %s checks=%d failures=%d"%[host.preferences.values.language,checks,errors.size()])
     await settle(.65)
     host.sound.shutdown()
+    var deadline:=Time.get_ticks_msec()+1000
+    while host.sound.has_pending_playbacks() and Time.get_ticks_msec()<deadline:
+        await process_frame
     host.queue_free()
     for frame in range(8): await process_frame
     quit(0 if errors.is_empty() else 1)
@@ -242,7 +248,7 @@ func move_held(point:Vector2)->void:
     Input.parse_input_event(input);await process_frame;await process_frame
 
 func unwind_cord(seal:Control)->void:
-    if not "--qa-direct-letter" in OS.get_cmdline_user_args():
+    if "--qa-direct-letter" not in OS.get_cmdline_user_args() and "--qa-regrip" not in OS.get_cmdline_user_args():
         await super(seal)
         return
     var center:Vector2=(seal.WINDING_CENTER+seal.LOWER_BUTTON)*.5
