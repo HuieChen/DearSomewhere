@@ -210,7 +210,8 @@ func run()->void:
 		await place_at_door(shop, 1260)
 		var road = host._street_road.world
 		var door := road.get_node("Enter_" + shop) as Button
-		check(not road.has_node("ClosedSign_" + shop) and not road.has_node("EntryHint_" + shop), "only the painted entrance receives input " + shop)
+		var hint: Button = road.get_node("EntryHint_" + shop)
+		check(not road.has_node("ClosedSign_" + shop) and hint.is_visible_in_tree() and hint.caption == ("Closed" if lang == "en" else "已关门"), "one paper cue reports closing time " + shop)
 		check(not door.disabled and door.accessibility_description.contains("Closed" if lang == "en" else "已关门"), "closed door offers its posted hours " + shop)
 		await click(door)
 		check(host.view == "world" and is_instance_valid(host.modal), "closed door opens posted hours on paper " + shop)

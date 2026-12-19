@@ -1191,7 +1191,9 @@ func _approach_shop_door(place: String) -> void:
 	elif place=="food_truck" and _truck_visit_due():
 		if campaign.at(place):_serve_truck_visit()
 		else:walker.walk_to(Vector2(float(_shop_fronts[place].arrival),872),_serve_truck_visit)
-	elif _shop_door_ready(place):
+	elif place in SHOP_INTERIORS or _shop_door_ready(place):
+		# Maya can already be on her way in when Anne clicks the painted
+		# doorway. Let Anne follow immediately, keeping the kitchen invite-only.
 		if place=="food_truck":_request_truck_script()
 		if place in SHOP_INTERIORS:_queue_interior(place)
 		var x: float = _shop_fronts[place].x
@@ -1209,7 +1211,7 @@ func _refresh_shop_fronts()->void:
 		var open:bool=campaign.can_enter_shop(place)
 		var door: Button = front.door
 		var available := not busy and not is_instance_valid(modal)
-		door.disabled = not available or (open and not _shop_door_ready(place) and not (place=="food_truck" and _truck_visit_due()))
+		door.disabled = not available or (place=="food_truck" and open and not _shop_door_ready(place) and not _truck_visit_due())
 		if place in SHOP_INTERIORS:
 			var hint=front.hint
 			hint.visible=available and not door.disabled and _near_shop_front(place)
@@ -1299,7 +1301,9 @@ func _use_nearby_shop()->bool:
 			if place in SHOP_INTERIORS:_shop_fronts[place].hint.keyboard_press()
 			_enter_shop(place)
 			return true
-		if _shop_fronts[place].admission == "escorting":return true
+		if _shop_fronts[place].admission == "escorting":
+			if place in SHOP_INTERIORS:_approach_shop_door(place)
+			return true
 	# A crowded map arrival can put Anne just beyond the entrance.
 	# Walk the last few steps using the painted door's ordinary interaction.
 	for place: String in SHOP_INTERIORS:
@@ -1346,6 +1350,10 @@ func _begin_shop_escort(place: String) -> void:
 				campaign.journey.state.keeper_entered=visits
 				_save()
 			_refresh_shop_fronts()
+			# If Anne reached the threshold first, finish only that same walk.
+			# A new target, manual movement or cancellation owns a new command.
+			if front.get("waiting_at_door",-1)==walker._command:
+				_enter_shop(place)
 	keeper.enter_door(Vector2(front.x, 848), arrived)
 	_refresh_shop_fronts()
 
@@ -1423,7 +1431,11 @@ func _enter_shop(place:String)->void:
 	if place=="food_truck" and view=="world" and _truck_visit_due():
 		_approach_shop_door(place)
 		return
-	if view!="world" or busy or is_instance_valid(modal) or not _shop_door_ready(place) or not campaign.can_enter_shop(place) or not _near_shop_front(place):return
+	if view!="world" or busy or is_instance_valid(modal) or not _shop_fronts.has(place) or not campaign.can_enter_shop(place) or not _near_shop_front(place):return
+	if not _shop_door_ready(place):
+		if place in SHOP_INTERIORS and _shop_fronts[place].admission=="escorting":
+			_shop_fronts[place].waiting_at_door=walker._command
+		return
 	if place=="food_truck":
 		_open_food_truck_kitchen()
 	else:
