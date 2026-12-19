@@ -1042,8 +1042,8 @@ func operate(journey,current:Dictionary,token:String,language:String,quarrel_cho
             if "--qa-watch-opening" in OS.get_cmdline_user_args():observe_end()
 
 func unwind_cord(seal:Control)->void:
-    var pivot:Vector2=seal.WINDING_CENTER
-    var radial:Vector2=seal.end_point-pivot
+    var center:Vector2=(seal.WINDING_CENTER+seal.LOWER_BUTTON)*.5
+    var start_angle:=asin((seal.end_point.y-center.y)/238.0)
     var start:Vector2=seal.get_global_transform()*((seal.end_point-seal.BODY.position)/seal.BODY.size*seal.size)
     if "--qa-v5" in OS.get_cmdline_user_args():await shot("cord-start")
     var down:=InputEventMouseButton.new()
@@ -1052,7 +1052,8 @@ func unwind_cord(seal:Control)->void:
     await process_frame
     var point:=start
     for i in range(1,43):
-        var source:=pivot+radial.rotated(-(seal.UNWIND_ANGLE+.08)*float(i)/42.0)
+        var angle:float=start_angle-(TAU*2.0+.08)*i/42.0
+        var source:=center+Vector2(140.0*cos(angle),238.0*sin(angle))
         point=seal.get_global_transform()*((source-seal.BODY.position)/seal.BODY.size*seal.size)
         var move:=InputEventMouseMotion.new()
         move.position=root.get_final_transform()*point;move.global_position=move.position

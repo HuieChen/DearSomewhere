@@ -215,36 +215,34 @@ func unwind_cord(seal:Control)->void:
     if not "--qa-direct-letter" in OS.get_cmdline_user_args():
         await super(seal)
         return
-    var vector:Vector2=seal.end_point-seal.WINDING_CENTER
-    var basis:=vector.normalized()
+    var center:Vector2=(seal.WINDING_CENTER+seal.LOWER_BUTTON)*.5
+    var start_angle:=asin((seal.end_point.y-center.y)/242.0)
+    var clockwise:="--english" in OS.get_cmdline_user_args()
     var start:Vector2=seal.get_global_transform()*((seal.end_point-seal.BODY.position)/seal.BODY.size*seal.size)
     await gesture(start,true)
     var pos:Vector2=start
     var regrip:="--qa-regrip" in OS.get_cmdline_user_args()
-    for i in range(1,73):
-        var theta:float=-TAU*i/36.0
-        # A normal mouse grip with an uneven radius and an off-centre wrist.
-        var x:float=46+(vector.length()-46)*cos(theta)
-        var y:float=(142+17*cos(3*theta))*sin(theta)
-        var pixel:Vector2=seal.WINDING_CENTER+basis*x+basis.orthogonal()*y
-        if regrip and i==18:pixel=seal.WINDING_CENTER-basis*46.0
-        if regrip and i==63:pixel=seal.WINDING_CENTER+Vector2(24,204)
+    for i in range(0,73):
+        var theta:float=start_angle+TAU*i/36.0*(1.0 if clockwise else -1.0)
+        var pixel:=center+Vector2((121+13*sin(3*theta))*cos(theta),242.0*sin(theta))
         pos=seal.get_global_transform()*((pixel-seal.BODY.position)/seal.BODY.size*seal.size)
-        var before:float=seal.signed_angle
         await move_held(pos)
-        if regrip and i==63:
-            # This single large motion goes directly across the paper button.
-            # Reaching the other cap must not count as almost half a turn.
-            verify(not seal.opening and absf(seal.signed_angle-before)<.001,"straight stroke to the lower cap preserves winding")
-            if seal.opening:return
+        if i==36:
+            verify(absf(seal.unwound-TAU)<.01 and not seal.opening,"first trip around both studs leaves a whole turn")
         if regrip and i in [18,63]:
             var turns:float=seal.signed_angle
-            await gesture(pos,false)
+            var cap:Vector2=seal.LOWER_BUTTON+Vector2(24,-36) if i==18 else seal.WINDING_CENTER+Vector2(-32,4)
+            var drop=seal.get_global_transform()*((cap-seal.BODY.position)/seal.BODY.size*seal.size)
+            await move_held(drop)
+            verify(not seal.opening and absf(seal.signed_angle-turns)<.001,"cut across either button holds the last contact")
+            if seal.opening:return
+            await gesture(drop,false)
             await settle(.24)
-            verify(not seal.pulling and not seal.opening and seal.end_point.distance_to(pixel)<1.0,"tip stays where the hand released it")
+            verify(not seal.pulling and not seal.opening and seal.end_point.distance_to(cap)<1.0,"tip stays where the hand released it")
             await shot("rest-on-stud-"+str(i))
-            await gesture(pos,true)
-            verify(seal.pulling and absf(seal.signed_angle-turns)<.001,"same screen press resumes the remaining wrap")
+            await gesture(drop,true)
+            verify(seal.pulling and absf(seal.signed_angle-turns)<.001,"same screen press resumes remaining wrap")
+            await move_held(pos)
         if i in [18,36,54,71]:
             verify(not seal.opening and seal.flap==0.0 and seal.Cord.fastened_path(seal.unwound).size()>1,"a visible fastening holds the flap at sample "+str(i))
             await shot("winding-"+str(i))

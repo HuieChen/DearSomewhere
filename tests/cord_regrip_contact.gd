@@ -12,8 +12,7 @@ func fixed_length(stage:String)->void:
 func pause_at(point:Vector2,scale_value:float,tag:String)->void:
     await fresh(scale_value)
     await mouse(TIP,true)
-    var angle:float=(TIP-PIN).angle_to(point-PIN)
-    await arc(-angle,18)
+    await arc(2.42,18)
     await move(point)
     var paid:float=seal.signed_angle
     check(seal.pulling and absf(paid)>.2 and not seal.opening,tag+" paid cord")
@@ -35,7 +34,10 @@ func pause_at(point:Vector2,scale_value:float,tag:String)->void:
     var next:=PIN+(point-PIN).rotated(-signf(paid)*.36)
     await move(next)
     check(screen(next).distance_to(screen(seal.end_point))<1.0,tag+" first frame of next drag")
-    check(absf(seal.unwound-absf(paid)-.36)<.003,tag+" resume in same direction")
+    # Re-gripping is free, but the stroke through the pin cannot add angle.
+    var prior_angle:float=seal.signed_angle
+    await arc(.36,6)
+    check(absf(seal.signed_angle-prior_angle-.36)<.003,tag+" resume at the last valid contact")
     fixed_length(tag+" resumed")
     await mouse(next,false)
 
@@ -51,7 +53,9 @@ func cross_near_pin(scale_value:float)->void:
     check(seal.end_point.distance_to(end)<.1,"fibre crosses the pin with the hand")
     var finish:Vector2=PIN+(end-PIN).rotated(-.17)
     await move(finish)
-    check(absf(seal.signed_angle-before-.17)<.001,"resume immediately after a near-centre pass")
+    check(absf(seal.signed_angle-before)<.001,"the opposite side cannot replace the last contact")
+    await arc(.17,5)
+    check(absf(seal.signed_angle-before-.17)<.001,"resume at the contact after a near-centre pass")
     fixed_length("cross")
     await mouse(finish,false)
 
@@ -59,10 +63,10 @@ func interrupt_at_cap(scale_value:float)->void:
     await fresh(scale_value)
     var point:=PIN+Vector2(0,-63)
     await mouse(TIP,true)
-    await arc(-(TIP-PIN).angle_to(point-PIN),18)
+    await arc((74.0+110.0*PI*.5)*PI/(110.0*PI+240.0),18)
     await move(point)
     var paid:float=seal.signed_angle
-    check(seal.pulling and paid>1.8,"grip before losing focus")
+    check(seal.pulling and paid>1.2,"grip before losing focus")
     seal.notification(Node.NOTIFICATION_WM_WINDOW_FOCUS_OUT)
     await create_timer(.22).timeout
     check(not seal.pulling and not seal.opening and absf(seal.signed_angle-paid)<.001,"interruption releases without advancing")
@@ -80,16 +84,14 @@ func trace_fold(direction:int,first_degree:int)->void:
     # Just after a wrap comes round, the free end can pass within a few
     # pixels of the last fixed fibre. Small steps must not flip the slack.
     await fresh()
-    var ray:Vector2=(TIP-PIN).normalized()*197.0
     await mouse(TIP,true)
-    await move(PIN+ray)
-    await arc(-direction*deg_to_rad(first_degree),70)
+    await arc(-direction*deg_to_rad(first_degree),70,197.0)
     var peak:=0.0
     var peak_degree:=0
     var peak_error:=0.0
     var previous:=Vector2.ZERO
     for degree in range(first_degree+1,first_degree+58):
-        await move(PIN+ray.rotated(direction*deg_to_rad(degree)))
+        await move(around(-direction*deg_to_rad(degree),197.0))
         var line:PackedVector2Array=seal.loose_grip_path()
         var mid:=line[ThreadArt.SAMPLES>>1]
         if previous!=Vector2.ZERO and mid.distance_to(previous)>peak:

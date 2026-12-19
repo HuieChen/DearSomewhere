@@ -19,7 +19,6 @@ func run()->void:
         for direction:float in [1.0,-1.0]:
             await fresh(factor)
             var count:=opened
-            var basis:Vector2=(Cord.TAIL_END-Cord.PIVOT).normalized()
             await mouse(Cord.TAIL_END,true)
             var worst:=0.0
             var excess:=0.0
@@ -27,10 +26,10 @@ func run()->void:
             var jumps:=0
             for i in range(1,96):
                 var turn:=TAU*i/48.0
-                var radius:=164.0+smoothstep(4.6,8.7,turn)*224.0
-                var hand:=Cord.PIVOT+basis.rotated(turn*direction)*radius
+                var radius:=164.0+smoothstep(4.6,8.7,turn)*135.0
+                var hand:=around(turn*direction,radius)
                 await move(hand)
-                var tied:=Cord.fastened_path(seal.unwound)
+                var tied:=Cord.fastened_path(seal.unwound,direction<0.0)
                 var visible:=painted()
                 var reach:float=Cord.free_length+Cord.wrapped_length-Cord.path_length(tied)
                 var expected:Vector2=tied[-1]+(hand-tied[-1]).limit_length(reach)
@@ -44,7 +43,7 @@ func run()->void:
             check(worst<1.0 and jumps==0,"the released length follows the hand in either direction")
             check(excess<.2,"the held thread never stretches")
             check(not seal.opening,"less than two turns cannot open")
-            await move(Cord.PIVOT+basis*380.0)
+            await move(around(2.0*TAU,299.0))
             check(seal.opening,"two turns open on motion, before button-up")
             await mouse(last_pointer,false)
             await create_timer(.43).timeout

@@ -1,0 +1,119 @@
+extends "res://tests/cord_unwind_input.gd"
+## Work from the printed positions, independent of the game's path solver.
+const TOP:=Vector2(769,750)
+const BOTTOM:=Vector2(769,990)
+const CENTER:=Vector2(769,870)
+const TAIL:=Vector2(1046,824)
+var report:=[]
+
+func at_lap(t:float, dir:int, r:float=132.0)->Vector2:
+    # Start at the height of the actual tail and follow an uneven oval.
+    var phase:=asin(-46.0/(r+120.0))
+    var a:=phase-TAU*t*dir
+    return CENTER+Vector2(r*cos(a), (r+120.0)*sin(a))
+
+func bad_orbit(pivot:Vector2,radius:float,label:String)->void:
+    await fresh()
+    await mouse(TAIL,true)
+    for i in range(97):
+        await move(pivot+Vector2.from_angle(TAU*i/32.0)*radius)
+    print(label," angle ",seal.unwound," opened ",seal.opening)
+    check(not seal.opening and seal.unwound<TAU,label)
+    await mouse(last_pointer,false)
+
+func trace_loop(dir:int,radius:float,scale_value:float,shots:bool)->void:
+    await fresh(scale_value)
+    await mouse(TAIL,true)
+    var peak:=0.0
+    var error:=0.0
+    var longest:=0.0
+    var old_mid:Vector2=seal.loose_grip_path()[16]
+    for i in range(0,97):
+        var p:=at_lap(i/48.0,dir,radius)
+        await move(p)
+        var line:PackedVector2Array=seal.loose_grip_path()
+        var tied:PackedVector2Array=seal.seated
+        var total:=Seal.Cord.path_length(line)+Seal.Cord.path_length(tied)
+        peak=maxf(peak,line[16].distance_to(old_mid))
+        old_mid=line[16]
+        error=maxf(error,absf(total-Seal.Cord.free_length-Seal.Cord.wrapped_length))
+        longest=maxf(longest,p.distance_to(line[-1]))
+        if shots:
+            report.append([dir,i,seal.signed_angle,p.x,p.y,line[16].x,line[16].y,seal.opening])
+            if (i%6==0 or i==95) and i<96:
+                await RenderingServer.frame_post_draw
+                root.get_texture().get_image().get_region(Rect2i(112,12,900,664)).save_png(out+"/pair-%d-%03d.png"%[dir,i])
+        if i==48:check(absf(seal.unwound-TAU)<.01 and not seal.opening,"one circuit only removes one turn")
+        if i==95:check(not seal.opening,"no early release")
+    print("PAIR ",dir," r=",radius," angle=",seal.unwound," mid=",peak," length_error=",error," lag=",longest)
+    check(seal.opening,"two real circuits release")
+    check(peak<85.0,"slack does not jump across the paper")
+    check(longest<.2,"an unimpeded hand stays on the loose end")
+    check(error<.2,"fixed length")
+    await mouse(last_pointer,false)
+    await create_timer(.38).timeout
+
+func cross_checks(scale_value:float)->void:
+    await fresh(scale_value)
+    await mouse(TAIL,true)
+    for i in 6:
+        # Endlessly retrace the same arch, returning straight through the gap.
+        await move(at_lap(0.0,1))
+        for k in range(1,17):await move(at_lap(.5*k/16.0,1))
+        await move(at_lap(0.0,1))
+    if scale_value==1.0:await shot("shortcut")
+    check(seal.unwound<=PI+.02 and not seal.opening,"cannot reuse the same half lap")
+    var before:float=seal.unwound
+    for point:Vector2 in [TOP,BOTTOM,TOP,CENTER,TAIL,CENTER,BOTTOM,TOP]:await move(point)
+    check(absf(seal.unwound-before)<.001 and not seal.opening,"straight passes through both buttons earn nothing")
+    await mouse(last_pointer,false)
+    await fresh(scale_value)
+    await mouse(TAIL,true)
+    for i in range(0,49):await move(at_lap(i/48.0,1))
+    for i in range(47,35,-1):await move(at_lap(i/48.0,1))
+    check(seal.unwound<TAU-1.0,"going back winds the last part back on")
+    var here:Vector2=last_pointer
+    var saved:float=seal.signed_angle
+    seal.notification(Node.NOTIFICATION_WM_WINDOW_FOCUS_OUT)
+    await mouse(here,false)
+    await create_timer(.23).timeout
+    check(not seal.pulling and not seal.opening and absf(saved-seal.signed_angle)<.001,"focus loss keeps paid length")
+    await mouse(here,true)
+    check(seal.pulling,"pick up a stopped turn")
+    for i in range(37,96):await move(at_lap(i/48.0,1))
+    check(not seal.opening,"rewind must be repaid")
+    await move(at_lap(2.0,1))
+    check(seal.opening,"resume after reverse and focus loss")
+    await mouse(last_pointer,false)
+    await create_timer(.4).timeout
+    await fresh(scale_value)
+    await mouse(TAIL,true)
+    var rng:=RandomNumberGenerator.new()
+    rng.seed=130442
+    for i in 120:
+        await move(CENTER+Vector2(rng.randf_range(-290,290),rng.randf_range(-280,280)))
+    check(not seal.opening,"rapid scribbling cannot bypass the two contacts")
+    await mouse(last_pointer,false)
+
+func run()->void:
+    root.unfocusable=true
+    root.size=Vector2i(1280,720)
+    root.content_scale_size=root.size
+    var wood:=ColorRect.new()
+    wood.color=Color("70472c")
+    wood.size=Vector2(1280,720)
+    root.add_child(wood)
+    wood.mouse_filter=Control.MOUSE_FILTER_IGNORE
+    await create_timer(.35).timeout
+    for dir in [1,-1]:
+        await trace_loop(dir,132,1.0,true)
+    await bad_orbit(TOP,125,"top alone")
+    await bad_orbit(BOTTOM,116,"bottom alone")
+    await bad_orbit(CENTER,84,"between pins")
+    await bad_orbit(CENTER,510,"outside the envelope")
+    await bad_orbit(CENTER+Vector2(190,0),65,"empty space")
+    for scale_value in [.70,1.0,1.25]:
+        await cross_checks(scale_value)
+    print("PAIRED checks=%d failures=%d"%[checks,errors.size()])
+    FileAccess.open(out+"/receipt.json",FileAccess.WRITE).store_string(JSON.stringify({"checks":checks,"errors":errors,"frames":report}))
+    quit(0 if errors.is_empty() else 1)

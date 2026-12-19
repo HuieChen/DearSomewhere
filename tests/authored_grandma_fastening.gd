@@ -28,8 +28,11 @@ func run()->void:
             await mouse(fixed_point,false)
         await mouse(PAINTED_GRIP,true)
         check(seal.pulling,"mouse takes the supplied fibre just outside the upper stud "+str(factor))
-        await turn(PAINTED_GRIP,1.4)
-        var hand:=UPPER+(PAINTED_GRIP-UPPER).rotated(-1.4)
+        # Gripping the middle starts at the height of that fibre.
+        var shift:Vector2=seal.grip_offset
+        var offset:float=(TAIL.y-PAINTED_GRIP.y-shift.y)*PI/(240+110*PI)
+        for i in range(1,30):await move(around(offset+1.4*i/29.0,84)-shift)
+        var hand:=last_pointer
         await mouse(hand,false)
         await create_timer(.48).timeout
         check(absf(seal.unwound-1.4)<.03 and not seal.opening,"partial mouse turn holds its progress "+str([factor,seal.unwound]))
@@ -37,13 +40,12 @@ func run()->void:
         await mouse(tip,true)
         check(seal.pulling,"released end can be picked up again "+str(factor))
         var until_first:float=TAU-seal.unwound
-        await turn(tip,until_first)
+        for i in range(0,51):await move(around(offset+1.4+until_first*i/50.0))
         check(not seal.opening and absf(seal.unwound-TAU)<.01,"one complete revolution leaves exactly one turn")
         await capture_stage("one-turn",factor)
-        var held:=UPPER+(tip-UPPER).rotated(-until_first)
-        await turn(held,TAU-.04)
+        for i in range(1,41):await move(around(offset+TAU+(TAU-.04)*i/40.0))
         check(not seal.opening and not seal.armed,"the visible last wrap stays latched until it is clear")
-        await turn(UPPER+(held-UPPER).rotated(-(TAU-.04)),.04)
+        await move(around(offset+TAU*2.0))
         check(seal.armed and seal.opening,"two full turns open at scale %s. paid %s, held %s" % [factor,seal.unwound,seal.pulling])
         await create_timer(.6).timeout
         check(seal.flap==1 and opened==prior+1,"two full turns expose the letter exactly once at scale %s. paid %s, held %s" % [factor,seal.unwound,seal.pulling])
@@ -128,8 +130,8 @@ func dark_pixels(image:Image,box:Rect2i)->int:
             if image.get_pixel(x,y).r<.39:count+=1
     return count
 
-func turn(hand:Vector2,amount:float)->void:
-    for n in range(1,37):await move(UPPER+(hand-UPPER).rotated(-amount*n/36.0))
+func turn(_hand:Vector2,amount:float)->void:
+    await arc(amount,36)
 
 func compare_original(factor:float)->void:
     var original:=Control.new()
