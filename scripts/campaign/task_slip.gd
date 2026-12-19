@@ -15,7 +15,9 @@ const HUD_SCALE := .420
 const HUD_INK := 21
 const HUD_MIN_INK := 19
 const HUD_HEADING := 21
-const HUD_ROW_HEIGHT := 74.0
+# A 21-point line needs 32 logical pixels. Centre it inside the
+# original 78-pixel ruling, including the rows that hold a check.
+const HUD_ROW_HEIGHT := 77.0
 const HUD_ROW_CENTERS := [433.0,557.0,689.0]
 # Insets in the supplied 1920px art. Keep a clear channel between ink and tick.
 const HUD_TEXT_LEFT := 783.0
@@ -212,9 +214,6 @@ static func mount(bar:Control,campaign:Node)->void:
         line.add_theme_font_override("font",UI.ACTION_FONT)
         line.add_theme_constant_override("line_spacing",0)
         line.clip_text=true
-        # The theme's initial font can grow a Label when it enters the tree.
-        # Fit the final lettering to the shaded strip after setting the face.
-        line.size=box.size*HUD_SCALE
         button.rows.append(line)
     button.tick=_check_mark(button,0,HUD_SCALE,"TaskHudCompletionTick")
     button.tick.hide()

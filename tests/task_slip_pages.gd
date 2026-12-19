@@ -3,7 +3,7 @@ extends "res://tests/five_day_playthrough.gd"
 class LongAssignment extends "res://scripts/campaign/five_day_campaign.gd":
     func _task_summary()->String:
         return host._tr("等南星在社区中心签收后，再把有爪印的回执带回邮局。把回执留在书桌边，顺便看看外婆留在阁楼里的信。",
-            "Wait for Star South at the community centre, then carry his paw-signed receipt back to the post office. Leave it by the writing desk, then look for Grandma’s letter upstairs.")
+            "Wait for Star South at the community center, then carry his paw-signed receipt back to the post office. Leave it by the writing desk, then look for Grandma’s letter upstairs.")
 
 func run()->void:
     var locale:="en" if OS.get_cmdline_user_args().has("--english") else "zh"
@@ -157,7 +157,7 @@ func run()->void:
             var shaded:=Rect2(769,[394,518,650][row],405,78)
             var scale:=hud.size.x/artwork.get_width()
             var source_rect:=Rect2(ink.position/scale+Vector2(688,181),ink.size/scale)
-            if day==1:print("INK ",row," area ",shaded," control ",source_rect," font height ",ink.get_line_height()," logical size ",ink.size," ink ",ink.text)
+            if day==1:print("INK ",row," area ",shaded," control ",source_rect," font height ",ink.get_line_height())
             verify(shaded.encloses(source_rect) and ink.get_line_count()==ink.get_visible_line_count(),"day %d ink stays in shaded slot %d"%[day,row+1])
         await key(KEY_T)
         var sheet:=node("TaskSlip")
@@ -186,7 +186,7 @@ func run()->void:
             verify(not after.text.contains("Mossner") and not after.text.is_empty(),"new task replaces briefing on day %d"%day)
             verify(after.get_line_count()==after.get_visible_line_count(),"next instruction is fully visible on day %d"%day)
             if day==5 and locale=="en":
-                verify(after.text.replace("\n"," ")=="Check on Star South at the community centre.","day 5 keeps Star South and the destination in one task row")
+                verify(after.text.replace("\n"," ")=="Check on Star South at the community center.","day 5 keeps Star South and the destination in one task row")
             await shot("after-handoff-%d-%s"%[day,locale])
         await key(KEY_ESCAPE)
         if day==1:
