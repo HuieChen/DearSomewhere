@@ -183,8 +183,12 @@ func exercise(id:String,english:bool)->void:
 	if not await drag_page("return",0,1,[350,680,350,0],false,true):return
 	for cause:String in ["escape","focus","canceled"]:
 		if not await drag_page(cause,0,1,[350,680],false):return
+	if not rtl:
+		check(not desk.lib.data.seen.get("turn",false) and desk.canvas.get_node("Next").text.contains("Next" if english else "翻页"),"cancel keeps the first corner hint")
 	if not await drag_page("forward",0,1,[180,350,680,930],true,true):return
+	check(desk.lib.data.seen.get("turn",false),"the first full turn teaches the control")
 	if not await drag_page("reverse",1,-1,[180,350,680,930],true,true):return
+	check(desk.canvas.get_node("Next").text.length()==1,"returning to the first page does not repeat the prompt")
 	if not await drag_page("release",0,1,[180,350,680],true):return
 	if not await advance("wheel-down",2,true):return
 	if not await advance("wheel-up",1,true):return
@@ -192,6 +196,8 @@ func exercise(id:String,english:bool)->void:
 	if not await advance("page-down",1,true,KEY_PAGEDOWN):return
 	if not await advance("Prev",0,true):return
 	if not await advance("Next",1,true):return
+	if not await advance("direction-back",0,true,KEY_RIGHT if rtl else KEY_LEFT):return
+	if not await advance("direction-forward",1,true,KEY_LEFT if rtl else KEY_RIGHT):return
 	desk.lib.data.settings.reduce=true
 	if not await advance("Next",2,true):return
 	if not await advance("Prev",1,true):return
@@ -226,7 +232,6 @@ func run()->void:
 	root.size=Vector2i(960,540) if "--english" in OS.get_cmdline_user_args() else Vector2i(1280,720)
 	desk=Desk.new()
 	desk.lib=Desk.Library.new("user://turn-"+Desk.Library.uid()+".json")
-	desk.lib.data.seen.turn=true
 	desk.cue.connect(func(kind:String):
 		if kind=="journal_turn":turns+=1)
 	root.add_child(desk)
