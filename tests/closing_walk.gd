@@ -106,6 +106,7 @@ func run()->void:
 	verify(root.gui_get_focus_owner()==node("ReadingPace"),"keyboard focus stays inside the pause menu")
 	await key(KEY_ENTER)
 	await shot("00-pause")
+	verify(node("SkipFilm").get_global_rect().end.y+24<(actor.get_global_transform()*actor.foot).y-actor.actor_height,"pause menu leaves Anne visible")
 	verify(movie.paused and movie.slow and actor.foot==stopped and roll.position.y==stop_y,"menu holds both the roll and the walk")
 	await key(KEY_ESCAPE)
 	var x:float=actor.foot.x

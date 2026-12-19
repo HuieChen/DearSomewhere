@@ -35,7 +35,9 @@ func run() -> void:
     check(overlay._frames[0].get_width() < 900, "alpha-only common bounds exclude hidden RGB matte")
     var first_image:Image = overlay._frames[0].get_image()
     check(first_image.get_pixel(0,0).a < 0.01, "native transparent frame corner")
-    var authored := Image.load_from_file(overlay.FRAME_PATHS[0])
+    # Compare the imported texture with independently decoded source bytes.
+    var authored:=Image.new()
+    check(authored.load_png_from_buffer(FileAccess.get_file_as_bytes(overlay.FRAME_PATHS[0]))==OK,"source frame decodes as PNG")
     var compared := false
     for y in range(0,authored.get_height(),5):
         for x in range(0,authored.get_width(),5):

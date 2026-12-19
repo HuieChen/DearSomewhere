@@ -618,7 +618,10 @@ func _pace()->void:
 func _pause(value:bool)->void:
     paused=value
     controls.visible=paused
-    if paused:proceed.grab_focus()
+    if paused:
+        # Keep the lowest button above Anne's hat on the promenade.
+        controls.position.y=-86.0 if phase=="credits" else 0.0
+        proceed.grab_focus()
     game.sound.hold_ending(value or away)
 
 func _skip()->void:
