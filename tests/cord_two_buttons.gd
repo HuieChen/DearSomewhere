@@ -95,6 +95,33 @@ func cross_checks(scale_value:float)->void:
     check(not seal.opening,"rapid scribbling cannot bypass the two contacts")
     await mouse(last_pointer,false)
 
+# Several abrupt changes of direction with the tip still held.
+# Returning over the same quarter-turn cannot pay out a second loop.
+func backtrack(dir:int)->void:
+    await fresh(.70)
+    await mouse(TAIL,true)
+    for i in 7:await move(at_lap(i/8.0,dir))
+    var before:float=seal.unwound
+    var worst:=0.0
+    var bend:=0.0
+    for i in [5,4,5,6,5,4,5,6]:
+        var p:=at_lap(i/8.0,dir)
+        await move(p)
+        var line:PackedVector2Array=seal.loose_grip_path()
+        worst=maxf(worst,p.distance_to(line[-1]))
+        for j in range(1,line.size()-1):
+            bend=maxf(bend,absf(rad_to_deg((line[j]-line[j-1]).angle_to(line[j+1]-line[j]))))
+    print("REVERSE ",dir," grip=",worst," bend=",bend," turn diff=",seal.unwound-before)
+    check(seal.pulling and not seal.opening and absf(seal.unwound-before)<.003,"reversals leave the same fastening")
+    check(worst<.3 and bend<28,"brisk turns keep the grip smooth")
+    await mouse(last_pointer,false)
+    await create_timer(.21).timeout
+    await mouse(last_pointer,true)
+    for i in range(7,17):await move(at_lap(i/8.0,dir))
+    check(seal.opening,"re-gripping after reversals finishes only after both turns")
+    await mouse(last_pointer,false)
+    await create_timer(.42).timeout
+
 func run()->void:
     root.unfocusable=true
     root.size=Vector2i(1280,720)
@@ -114,6 +141,7 @@ func run()->void:
     await bad_orbit(CENTER+Vector2(190,0),65,"empty space")
     for scale_value in [.70,1.0,1.25]:
         await cross_checks(scale_value)
+    for dir in [-1,1]:await backtrack(dir)
     print("PAIRED checks=%d failures=%d"%[checks,errors.size()])
     FileAccess.open(out+"/receipt.json",FileAccess.WRITE).store_string(JSON.stringify({"checks":checks,"errors":errors,"frames":report}))
     quit(0 if errors.is_empty() else 1)
