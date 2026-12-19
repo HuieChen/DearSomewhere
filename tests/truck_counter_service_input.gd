@@ -204,6 +204,9 @@ func check_quick_dressing(view:Control) -> void:
 	var revision:int = game._plating_revision
 	var selected:RigidBody2D = plate.selected
 	var pose := selected.transform
+	await right_click_at(view,transform*plate.center())
+	verify(plate.mode=="move" and game.modal.visible and game._plating_revision==revision and is_equal_approx(initial,float(bottle.get_meta("remaining_ml"))),"right click puts away an idle sauce bottle without spending sauce")
+	if plate.mode=="move":await click(sauce,view)
 	await wheel_shelf(view,MOUSE_BUTTON_WHEEL_UP,transform*plate.center())
 	verify(plate.mode=="sauce" and selected.transform==pose and revision==game._plating_revision,"scrolling with a bottle cannot turn food or invalidate a plate")
 	var a:Vector2 = transform*(plate.center()+plate.radius()*Vector2(-.42,.10))
@@ -303,7 +306,7 @@ func towel_grip(view:Control,day:int,food:RigidBody2D)->void:
 	await create_timer(.16).timeout
 	verify(pan._lifting and pan._painted_head.distance_to(pan.PARK)<32,"raised grip keeps the blade on the cloth")
 	if day==1:await snap("towel-lift")
-	if day%2==1:await put_down_knife(view,grip)
+	if day%2==1:await right_click_at(view,grip)
 	else:key(KEY_ESCAPE)
 	turner_pointer(view,grip,"up")
 	await create_timer(.30).timeout
@@ -351,7 +354,7 @@ func drag_parked_knife(view:Control,board:Control,center:Vector2) -> void:
 	root.push_input(release,true)
 	await process_frame
 
-func put_down_knife(view:Control,p:Vector2) -> void:
+func right_click_at(view:Control,p:Vector2) -> void:
 	for down:bool in [true,false]:
 		var event:=InputEventMouseButton.new()
 		event.button_index=MOUSE_BUTTON_RIGHT
@@ -757,6 +760,10 @@ func check_order_keys(view:Control,flow) -> void:
 		var pieces:int=board.faces.size()
 		await click(flow.order_tab,view)
 		verify(flow.ticket.visible and board._armed,"checking an order keeps the blade in hand")
+		await right_click_at(view,Vector2(580,440))
+		verify(not flow.ticket.visible and flow.phase=="board" and board._armed and board.faces.size()==pieces,"right click off the order folds only the paper, keeping the knife ready")
+		if not board._armed:await click_at(board.handle_point(),view)
+		if not flow.ticket.visible:await click(flow.order_tab,view)
 		key(KEY_SPACE)
 		await process_frame
 		verify(not flow.ticket.visible and not flow.order_tab.button_pressed and board._armed and board.faces.size()==pieces,"first Space folds just the order with knife held")
@@ -782,6 +789,29 @@ func check_order_keys(view:Control,flow) -> void:
 	key(KEY_HOME)
 	await process_frame
 	verify(not flow.ticket.visible and not game.session.heating,"Home works while reading the order")
+	if game.session.heating:await heat(view,0)
+	await heat(view,1)
+	var pan=game.pan_closeup
+	await click(pan.get_node("SeasonFromPan"),view)
+	verify(flow.rack.visible and game.session.heating,"open the seasoning rack on low heat")
+	await click(flow.order_tab,view)
+	verify(flow.ticket.visible and flow.rack.visible,"check the order above the open rack")
+	await right_click_at(view,pan.CENTER)
+	print("RIGHT_ORDER ",flow.phase," paper=",flow.ticket.visible," rack=",flow.rack.visible," heat=",game.session.heating)
+	verify(not flow.ticket.visible and flow.rack.visible and flow.phase=="pan" and game.session.heating,"right click off the ticket leaves the rack and burner alone")
+	if flow.phase=="board":
+		await click(game.board_closeup.get_node("SwapView"),view)
+		if not await wait_stage(flow,"pan"):return
+		await heat(view,1)
+		await click(pan.get_node("SeasonFromPan"),view)
+	await right_click_at(view,pan.CENTER)
+	print("RIGHT_RACK ",flow.phase," rack=",flow.rack.visible," heat=",game.session.heating)
+	verify(not flow.rack.visible and flow.phase=="pan" and pan.visible and game.session.heating and knob.level_index==1,"right click closes only the rack, leaving low heat on")
+	if flow.phase=="board":
+		await click(game.board_closeup.get_node("SwapView"),view)
+		if not await wait_stage(flow,"pan"):return
+	else:
+		await snap("after-rack")
 	if game.session.heating:await heat(view,0)
 
 func check_order_tab(view:Control,flow) -> void:
@@ -841,6 +871,26 @@ func check_basket_drag(view:Control,basket,food_id:String) -> void:
 		key(KEY_ENTER)
 		await process_frame
 		verify(basket.selected.is_empty(),"second key returns the same ingredient")
+		# Keep the cupboard open while returning food from the fridge.
+		key(KEY_ENTER)
+		await create_timer(.21).timeout
+		await click(basket.tabs[1],view)
+		var stored:Button=basket.slots.get_node(food_id)
+		stored.grab_focus()
+		key(KEY_ENTER)
+		await process_frame
+		var focus:Control=view.viewport.gui_get_focus_owner()
+		verify(basket.tab==1 and basket.selected.is_empty() and focus is Button and focus.get_parent()==basket.slots,"keyboard return across shelves keeps a visible ingredient focused")
+		await click(basket.tabs[0],view)
+		await click(basket.slots.get_node(food_id),view)
+		await click(basket.slots.get_node("carrot"),view)
+		await click(basket.tabs[1],view)
+		basket.slots.get_node(food_id).grab_focus()
+		key(KEY_ENTER)
+		await process_frame
+		verify(basket.selected==["carrot"] and basket.slots.get_node("carrot").has_focus(),"focus follows the remaining basket item across shelves")
+		await click(basket.slots.get_node("carrot"),view)
+		await click(basket.tabs[0],view)
 	await create_timer(.21).timeout
 
 func check_stock(basket, cupboard:bool) -> void:
@@ -1131,7 +1181,7 @@ func visit(day:int,place:String,minute:int)->void:
 			await click_at(c,view)
 		elif day==4: await board_swipe(view,[above,c+Vector2(0,-30),c])
 		elif day==2:
-			await put_down_knife(view,c)
+			await right_click_at(view,c)
 			await drag_parked_knife(view,board,c)
 		else: await board_swipe(view,[above,c+Vector2(0,-76),c,below])
 		n=2
@@ -1166,7 +1216,7 @@ func visit(day:int,place:String,minute:int)->void:
 	verify(absf(total-mass)<.00001,"cut conserves mass")
 	var observe:=day==2 and OS.get_environment("SHOP_QA_HOLD")=="1"
 	if observe:
-		await put_down_knife(view,c)
+		await right_click_at(view,c)
 		var first:float = batch[0].get_meta("thermal",{}).get("beads_kg",0.)
 		await create_timer(4.2).timeout
 		await snap("rest")
@@ -1488,7 +1538,23 @@ func visit(day:int,place:String,minute:int)->void:
 		await click(bowl,view)
 		await create_timer(.15).timeout
 		await click(ladle,view)
+		var dress:Button
+		for button in game.modal.find_children("*","Button",true,false):
+			if button.text==game._word("盘面调味"):dress=button
+		if not verify(is_instance_valid(dress),"find the bowl dressing tool"):return
+		await click(dress,view)
+		var bowl_canvas=game._plating_canvas
+		var ladled:float=game.session.presentation.broth_ml
+		var revision_before:int=game._plating_revision
+		verify(bowl_canvas.mode=="sauce" and ladled>0,"ready to season the filled bowl")
 		key(KEY_ESCAPE)
+		await process_frame
+		var on_plate:bool=game.modal.visible and game._modal_kind=="plating"
+		print("BOWL_ESCAPE ",flow.phase," plating=",on_plate," ml=",game.session.presentation.get("broth_ml",0))
+		verify(on_plate and game._plating_canvas==bowl_canvas and bowl_canvas.mode=="move" and game._plating_revision==revision_before and is_equal_approx(game.session.presentation.get("broth_ml",0.),ladled),"Escape puts away idle dressing without undoing the bowl")
+		if on_plate:
+			await snap("after-dressing")
+			key(KEY_ESCAPE)
 		if not await wait_stage(flow,"pan"):return
 		await create_timer(.45).timeout
 		verify(absf(w.pan.water_ml-stock)<.05 and not game.session.presentation.has("broth_ml"),"cancel with soup restores the pan")
@@ -1540,6 +1606,14 @@ func visit(day:int,place:String,minute:int)->void:
 			verify(not turning.has_meta("liquid_state"),"turn a visible ingredient before any oil on the plate")
 			var previous_angle := turning.rotation
 			var middle:Vector2 = game._plating_canvas.get_global_transform_with_canvas()*game._plating_canvas.center()
+			var panel=game._plating_canvas
+			var initial_revision:int=game._plating_revision
+			var corner:Vector2=panel.get_global_transform_with_canvas()*Vector2(10,10)
+			await wheel_shelf(view,MOUSE_BUTTON_WHEEL_DOWN,corner)
+			print("RIM_WHEEL angle=",angle_difference(previous_angle,turning.rotation)," revision=",game._plating_revision-initial_revision)
+			verify(is_equal_approx(previous_angle,turning.rotation) and game._plating_revision==initial_revision,"wheel on the table outside the plate cannot rotate food or invalidate layout")
+			await wheel_shelf(view,MOUSE_BUTTON_WHEEL_UP,corner)
+			verify(is_equal_approx(previous_angle,turning.rotation) and game._plating_revision==initial_revision,"reverse wheel outside the plate is also inert")
 			await wheel_shelf(view,MOUSE_BUTTON_WHEEL_DOWN,middle)
 			verify(absf(angle_difference(previous_angle,turning.rotation)-.15)<.01,"wheel still turns a piece when arranging")
 			await wheel_shelf(view,MOUSE_BUTTON_WHEEL_UP,middle)
