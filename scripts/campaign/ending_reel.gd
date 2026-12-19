@@ -2,6 +2,7 @@ extends Control
 ## One transport for paper, memories, subtitles and credits.
 const UI=preload("res://scripts/ui/paper_ui.gd")
 const Closing=preload("res://scripts/campaign/closing_memories.gd")
+const StreetCache=preload("res://scripts/rebuild/street_texture_cache.gd")
 const Flight=preload("res://scripts/campaign/ending_flight.gd")
 const Timeline=preload("res://scripts/campaign/ending_timeline.gd")
 const Hand=preload("res://scripts/rebuild/character_handwriting.gd")
@@ -421,6 +422,10 @@ func _change(i:int)->void:
                 break
         if not keep:prepared.erase(file)
     index=i
+    # Sky materials own their panoramas even after prepared.erase(). The
+    # outgoing photo keeps its own material until the crossfade is complete.
+    for path in breezes.keys():
+        if not prepared.has(path):breezes.erase(path)
 
 const SALUTATION_DISSOLVE := 1.18
 
@@ -773,11 +778,14 @@ func play(owner_node,letter:Control)->void:
         scenery.show()
         phase="memories"
         clock=0
+        var retire_at:=2.0
         while clock<duration and not skipped:
             await get_tree().process_frame
             var dt:=reading_delta()
             clock+=dt
             flight.advance(dt)
+            if clock>=retire_at:
+                retire_at=INF if StreetCache.retire_for_film() else clock+.70
             if clock>starts[10]+1.7 and index<17:_prepare_diary()
             if clock>2.5:_print_step()
             if clock>=duration-8 and not primed_credits:

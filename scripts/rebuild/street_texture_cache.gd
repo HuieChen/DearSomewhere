@@ -162,6 +162,16 @@ static func _retain_family(family:String,paths:Array[String],textures:Array[Text
  _families[family]={"paths":paths.duplicate(),"textures":textures,"used":_clock}
  _trim_to(MAX_FAMILIES)
 
+# Once the final letter is sent there is no street to return to. Retire the
+# least recently used panorama first, keeping uploads off the credit roll.
+static func retire_for_film() -> bool:
+ if _preparing:return false
+ if not _families.is_empty():
+  _trim_to(_families.size()-1)
+  return false
+ _water_frames.clear()
+ return true
+
 static func _trim_to(limit: int) -> void:
  while _families.size()>limit:
   var oldest:=""
