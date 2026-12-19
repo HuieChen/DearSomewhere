@@ -231,11 +231,8 @@ func open_current()->bool:
             await shot("mail-still-on-counter-"+host.campaign.journey.current_id())
             var hovered:=host.get_viewport().gui_get_hovered_control()
             return verify(false,"pickup remains on the counter at "+str(letter.name)+"; pointer over "+str(hovered.get_path() if hovered else "nothing"))
-    if node("ChessInvitation")!=null and current.get("speaker")=="Arthur":
-        for line in 5:
-            if node("Choice_mail")!=null:break
-            if not await click("AdvanceDialogue"):return false
-        if not await click("Choice_mail"):return false
+    if current.get("speaker")=="Arthur":
+        if not verify(node("ChessInvitation")==null,"Arthur handles the appointment before offering a game"):return false
     if node("StashBoard")!=null:
         if not await solve_food_stash(host.preferences.values.language=="zh"):return false
     if node("PresentEnvelope")!=null:

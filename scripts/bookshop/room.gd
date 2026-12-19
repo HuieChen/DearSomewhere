@@ -26,9 +26,55 @@ static func install(game:Control,standalone:=false)->void:
 		hit.accessibility_name=label
 		hit.add_theme_stylebox_override("focus",UI.ink_focus(Color("fff3c239")))
 		hit.set_meta("feedback_light",Rect2(Vector2(8,8),hit.size-Vector2(16,16)))
+	low_shelf(game)
 	preload("res://scripts/bookshop/guide.gd").tent(game,open.bind(game,"guide","ShopGuide"))
 	if standalone:
 		UI.paper_action(game.stage,game._tr("◀  回主菜单","◀  Main menu"),Rect2(40,812,229,60),game._title).name="ReturnFromBookshop"
+
+# The two open cubbies are part of the authored counter, just above the cat's tail.
+static func low_shelf(game:Control)->void:
+	var shelf:=Button.new()
+	shelf.name="BookshopPress"
+	shelf.flat=true
+	shelf.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+	shelf.accessibility_name=game._tr("小镇印本","Local books")
+	shelf.set_meta("owns_interaction_feedback",true)
+	UI.place(shelf,game.stage,Rect2(751,604,173,151))
+	# Maya's foreground is installed after the shop controls, over both cubbies.
+	shelf.move_to_front.call_deferred()
+	for style in ["normal","hover","pressed","disabled"]:
+		shelf.add_theme_stylebox_override(style,StyleBoxEmpty.new())
+	shelf.add_theme_stylebox_override("focus",UI.ink_focus())
+	# A few coloured bindings in each opening. Keep the centre divider clear.
+	for item:Array in [[6,9,21,56,0.],[3,32,10,48,0.],[1,44,15,52,.12],
+			[2,89,14,51,.12],[4,112,22,58,0.],[10,136,14,45,0.]]:
+		var tint:=Print.Jacket.paper(item[0]).lightened(.08)
+		var width:float=item[2]
+		var height:float=item[3]
+		var book:=Print.card(shelf,Rect2(item[1],76-height,width,height),tint,2)
+		book.pivot_offset=Vector2(width*.5,height)
+		book.rotation=item[4]
+		Print.card(book,Rect2(0,0,3,height),Color("ffedbb38"),1)
+		Print.card(book,Rect2(width-3,0,3,height),Color("26190947"),1)
+		var band:=Color("d1b885") if item[0]!=3 else Color("4a645e")
+		for line:float in [6.,height-8.]:Print.card(book,Rect2(1,line,width-2,2),band,1)
+	var tag:=Print.card(shelf,Rect2(15,96,144,42),Color("e5c796"),3,2)
+	Print.card(tag,Rect2(5,4,134,1),Color("9a613c87"),1)
+	Print.card(tag,Rect2(5,37,134,1),Color("9a613c87"),1)
+	var title:=Print.print_on(tag,shelf.accessibility_name,Rect2(3,1,138,39),19,Color("4b3825"))
+	title.name="ShelfTag"
+	title.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	title.autowrap_mode=TextServer.AUTOWRAP_OFF
+	var hint:String=game._tr("抽一本看看","Pick a book")
+	var update:=func():
+		var active:=shelf.is_hovered() or shelf.has_focus()
+		title.text=hint if active else shelf.accessibility_name
+		tag.modulate=Color(1.08,1.08,1.08) if active else Color.WHITE
+	shelf.mouse_entered.connect(update)
+	shelf.mouse_exited.connect(update)
+	shelf.focus_entered.connect(update)
+	shelf.focus_exited.connect(update)
+	shelf.pressed.connect(open.bind(game,"indie","BookshopPress"))
 
 static func open(game:Control,route:String,opener:String)->void:
 	if game.busy or is_instance_valid(game.modal) or game.view not in ["bookstore","bookshop_free"]:return
@@ -74,4 +120,3 @@ static func visit(game:Control)->void:
 		var hit:Button=game._surface_hotspot(game.stage,"Guest"+str(n),info[0],Rect2(foot.x-62,456,124,270),say)
 		hit.accessibility_name=game._tr("打招呼","Say hello")
 		hit.pressed.connect(func():hit.disabled=true)
-

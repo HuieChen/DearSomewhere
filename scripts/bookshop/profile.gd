@@ -117,6 +117,10 @@ func remember(id:String,anchor:Dictionary)->bool:
 	var key:=id+"-en" if id.begins_with("S") and anchor.get("language")=="en" else id
 	if anchor.get("language")=="zh" and preload("res://scripts/bookshop/editions.gd").translated(id):
 		key+="-zh"
+	# A cancelled page preview never reaches remember(). Save the hint with the new position.
+	var prior:Dictionary=next.anchors.get(key,{})
+	if next.last==id and not prior.is_empty() and prior.get("edition")==anchor.get("edition") and prior.get("paragraph")!=anchor.get("paragraph"):
+		next.seen.turn=true
 	next.anchors[key]=anchor
 	next.last=id
 	return commit(next)
