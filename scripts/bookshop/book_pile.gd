@@ -73,7 +73,7 @@ func extract(offset:Vector2,instant:=false)->void:
 		position=rest+offset
 	else:
 		slide=create_tween()
-		slide.tween_property(self,"position",rest+offset,.13).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		slide.tween_property(self,"position",rest+offset,.09).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 func outline()->PackedVector2Array:
 	var right:=Vector2(size.x,0)

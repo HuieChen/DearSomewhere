@@ -430,6 +430,23 @@ func record_guess(destination:String)->bool:
 func work(id:String)->Dictionary:
     return state.events[id].work.get(str(int(state.events[id].step)),{}).duplicate(true)
 
+# A letter can be in Anne's hand before it is her next appointment. Only
+# its outside is available early. Never expose a pull-out sheet or dialogue.
+func waiting_exterior(id:String)->Dictionary:
+    if not active() or not state.events.has(id) or available(id):return {}
+    var progress:Dictionary=state.events[id]
+    if not progress.get("collected",false) or progress.done or int(progress.step)!=0:return {}
+    var item:=event(id)
+    if item.is_empty() or int(item.day)!=int(state.day) or item.steps.is_empty():return {}
+    var first:Dictionary=item.steps[0]
+    if first.kind!="inspect" or first.place!="post_office" or first.has("pull_sheet") or first.has("when") or first.has("requires"):return {}
+    return first.duplicate(true)
+
+func remember_exterior(id:String,expected:String,answer:Dictionary)->bool:
+    if waiting_exterior(id).is_empty() or token(id)!=expected:return false
+    if _letter_write!=null:_finish_letter(_letter_write)
+    return _store_work(id,{"answer":answer})
+
 func remember(id:String,key:String,value:Variant)->bool:
     return remember_fields(id,{key:value})
 
@@ -440,6 +457,9 @@ func remember_fields(id:String,fields:Dictionary)->bool:
     # Join it before changing work, never over the newer caret or words.
     if _letter_write!=null:_finish_letter(_letter_write)
     if not available(id) or state.events[id].done:return false
+    return _store_work(id,fields)
+
+func _store_work(id:String,fields:Dictionary)->bool:
     var before:=state.duplicate(true)
     var index:=str(int(state.events[id].step))
     if not state.events[id].work.has(index):state.events[id].work[index]={}

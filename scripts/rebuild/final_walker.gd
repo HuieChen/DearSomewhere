@@ -34,12 +34,20 @@ class WalkPreparation:
 	var registration:Dictionary
 	var images:Array[Image]=[]
 	var task: int
+	var batch_start:=0
+	var batch_end:=0
 	var uploading:=false
 	var frames_per_upload:=1
 
 static func _prepare_pose(index:int,job:WalkPreparation)->void:
+	index+=job.batch_start
 	var path:=job.paths[index]
 	job.images[index]=_read_pose(path,job.registration.get(path.get_file(),{}))
+
+static func _queue_pose_pair(job:WalkPreparation)->void:
+	job.batch_start=job.batch_end
+	job.batch_end=mini(job.paths.size(),job.batch_start+2)
+	job.task=WorkerThreadPool.add_group_task(_prepare_pose.bind(job),job.batch_end-job.batch_start,2)
 
 static var _preparing:WalkPreparation
 static var _walk_ready:=false
@@ -70,7 +78,7 @@ static func queue_walk()->void:
 	if job.paths.is_empty():return
 	job.images.resize(job.paths.size())
 	_preparing=job
-	job.task=WorkerThreadPool.add_group_task(_prepare_pose.bind(job),job.paths.size(),2)
+	_queue_pose_pair(job)
 
 static func prepare_street(tree:SceneTree,frames_per_upload:int=1)->void:
 	queue_walk()
@@ -85,16 +93,20 @@ static func prepare_street(tree:SceneTree,frames_per_upload:int=1)->void:
 		return
 	job.uploading=true
 	job.frames_per_upload=maxi(1,frames_per_upload)
-	while not WorkerThreadPool.is_group_task_completed(job.task):
-		await tree.process_frame
-		if _preparing!=job:return
-	WorkerThreadPool.wait_for_group_task_completion(job.task)
-	job.task=-1
 	for i in job.paths.size():
+		# Never park a whole walk cycle in RAM behind the post office.
+		if i==job.batch_start:
+			while not WorkerThreadPool.is_group_task_completed(job.task):
+				await tree.process_frame
+				if _preparing!=job:return
+			WorkerThreadPool.wait_for_group_task_completion(job.task)
+			job.task=-1
 		var path:=job.paths[i]
 		if job.images[i]!=null and not _prepared_textures.has(path):
 			_store_pose(path,job.images[i])
 		job.images[i]=null
+		if i+1==job.batch_end and job.batch_end<job.paths.size():
+			_queue_pose_pair(job)
 		var elapsed:=0
 		while elapsed<job.frames_per_upload:
 			await tree.process_frame
@@ -155,11 +167,17 @@ static func _read_pose(path:String,cleanup:Dictionary)->Image:
 		# Multiplying it again creates the exact dark contour we are removing.
 		if not (verified and cleanup.get("native_premultiplied_alpha",false)):
 			pixels.premultiply_alpha()
+		# The 1200x1920 painted masters already use premultiplied alpha.
+		# Retain their first reduced level and all following levels, without
+		# retaining a full-resolution copy for a 156px walking figure.
+		if pixels.get_size()==Vector2i(1200,1920):pixels.shrink_x2()
 	pixels.generate_mipmaps()
 	return pixels
 
 static func _store_pose(path:String,pixels:Image)->Texture2D:
 	var texture:=ImageTexture.create_from_image(pixels)
+	if path.contains("/courier_walk_20261110/") and pixels.get_size()==Vector2i(600,960):
+		texture.set_size_override(Vector2i(1200,1920))
 	if _prepared_textures.size()<MAX_PREPARED_TEXTURES:_prepared_textures[path]=texture
 	return texture
 

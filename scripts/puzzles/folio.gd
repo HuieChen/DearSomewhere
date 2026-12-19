@@ -32,6 +32,12 @@ static func finding(token:String,answer:Dictionary,en:bool)->String:
     if not CASES.has(token) or not answer.get("case_verified",false):return ""
     return CASES[token][4+int(en)]
 
+static func pending_title(token:String,answer:Dictionary,en:bool)->String:
+    if not CASES.has(token) or answer.get("case_verified",false):return ""
+    if not answer.get("seen",[]).is_empty() or answer.get("exterior_restored",false):return ""
+    if not answer.get("exterior",{}).is_empty() and answer.get("leaf",{}).is_empty():return ""
+    return CASES[token][2+int(en)]
+
 static func attach(owner_paper)->Button:
     var token:String=owner_paper.expected_token
     if not CASES.has(token) or owner_paper.kept_letter:return null
@@ -43,15 +49,17 @@ static func attach(owner_paper)->Button:
         label=owner_paper._tr("重看 · ","Revisit · ")+label
     elif not a.get("leaf",{}).is_empty():label=owner_paper._tr("继续 · ","Resume · ")+label
     var pin:=Vector2(80,115)
-    var tab:=UI.paper_action(owner_paper.surface,label,Rect2(pin-owner_paper.surface.position,Vector2(315,64)),func():
-        if owner_paper.locked or is_instance_valid(owner_paper.case_page):return
-        var view=load("res://scripts/puzzles/folio.gd").new()
-        owner_paper.case_page=view
-        UI.place(view,owner_paper,Rect2(0,0,1600,900))
-        view.open_leaf(owner_paper,info))
+    var tab:=UI.paper_action(owner_paper.surface,label,Rect2(pin-owner_paper.surface.position,Vector2(315,64)),take_out.bind(owner_paper))
     tab.name="ObjectTab"+info[0]
     UI.fit_action(tab,25)
     return tab
+
+static func take_out(owner_paper)->void:
+    if owner_paper.locked or is_instance_valid(owner_paper.case_page):return
+    var view=load("res://scripts/puzzles/folio.gd").new()
+    owner_paper.case_page=view
+    UI.place(view,owner_paper,Rect2(0,0,1600,900))
+    view.open_leaf(owner_paper,CASES[owner_paper.expected_token])
 
 func open_leaf(parent_paper,info:Array)->void:
     name="EvidenceFolio"
@@ -147,7 +155,7 @@ func refresh()->void:
     idle.start(35)
 
 func checkpoint(data:Dictionary,complete:bool)->bool:
-    if paper.controller.journey.token()!=paper.expected_token:return false
+    if paper.controller.journey.token(paper.event_id if paper.waiting_mail else "")!=paper.expected_token:return false
     var old:Dictionary=paper.answer.duplicate(true)
     # A replay may alter the artwork without losing the original evidence.
     if old.get("case_verified",false) and not complete:return true

@@ -94,6 +94,9 @@ class Quill extends Control:
 			write_at.emit(Vector2.INF)
 		elif e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_LEFT:
 			accept_event()
+			if e.canceled:
+				cancel()
+				return
 			if e.pressed:
 				start=e.position
 				raise_pen(1)

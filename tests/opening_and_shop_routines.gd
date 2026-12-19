@@ -55,7 +55,10 @@ func run()->void:
         var spoken:String=host.modal._spoken.get_parsed_text()
         if not spoken.is_empty() and not spoken in heard:heard.append(spoken)
         await click(host.modal.advance_name)
-    verify(heard.size()==1 and ("grandma" if english else "外婆") in heard[0],"Mossner hands over the letter in a single spoken turn")
+    var expected:Array=host.campaign._dialogue_pages(host.campaign._counter_exchange(1),"en" if english else "zh")
+    verify(heard.size()==expected.size() and heard.size()>=4,"Mossner and Anne both speak twice before the desk opens")
+    for i in mini(heard.size(),expected.size()):
+        verify(heard[i]==expected[i].text,"whole handoff in order "+str(i))
     await settle(.65)
     if not verify(node("DailyMailDesk")!=null and not j.state.events.grandmother.get("collected",false),"Mossner lays down the batch before Anne takes anything"):quit(1);return
     var letter:=host.modal.get_node("DeskLetter_grandmother") as Control

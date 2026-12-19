@@ -10,7 +10,7 @@ static func prepare_paper()->void:
 	FirstPageBitmap.prepare_image(BEFORE_INK)
 
 const INK_WIDTH := 1090.0 # Leave both rolled ends and the crease clear at 1600 x 900.
-const LETTER_HOLD := 2.05
+const LETTER_HOLD := 1.35
 const EN_LINES: Array = [
 	["I’ve loved books since I was a little girl.\nIn a few pages, I could glimpse someone’s whole life.",
 	 "In this vast universe, we’re as small as mayflies.\nAnd yet there’s a whole world in each of us."],
@@ -296,7 +296,7 @@ func start_sequence(handoff_cover:Control=null, prepare_arrival:Callable=Callabl
 	_video.paused = true
 	# Rest for a beat after the cover has cleared. Dissolve onto an opaque
 	# counter, so there is no dip to black or double fade on the envelope.
-	await _wait_or_skip(1.72)
+	await _wait_or_skip(1.08)
 	if _skip_requested:
 		await _reveal_and_finish(prepare_arrival)
 		return
@@ -326,10 +326,10 @@ func start_sequence(handoff_cover:Control=null, prepare_arrival:Callable=Callabl
 	await _reveal_and_finish(prepare_arrival)
 
 
-func _page_budget(pages: Array) -> float:
+func _page_budget(pages: Array, bookshop:=false) -> float:
 	var duration := 0.0
 	for words: String in pages:
-		duration += _reading_seconds(words) + APPEAR_INK + FADE_INK
+		duration += _reading_seconds(words, bookshop) + APPEAR_INK + FADE_INK
 	return duration
 
 
@@ -360,7 +360,7 @@ func _show_film_memory(scene: int, pages: Array) -> void:
 	await _run_to_source(shot.x)
 	if _skip_requested:
 		return
-	var duration := _page_budget(pages) - FADE_INK
+	var duration := _page_budget(pages, scene==0) - FADE_INK
 	if scene == WRITING_SCENE:
 		# In both postal shots the letters are on the near edge of the desk.
 		# Lower the parchment while it is invisible, leaving the type at full size.
@@ -388,7 +388,7 @@ func _show_film_memory(scene: int, pages: Array) -> void:
 	for index in pages.size():
 		if _skip_requested:
 			return
-		await _read_page(pages[index], index == 0)
+		await _read_page(pages[index], index == 0, scene==0)
 	if not _skip_requested and scene not in [LOFT_SCENE_INDEX - 1, WRITING_SCENE]:
 		# One continuous piece of stationery through the street, the loft
 		# and the hill. Only clear it for the source dip and desk change.
@@ -454,18 +454,21 @@ func _show_loft_interlude(pages: Array) -> void:
 		await _read_page(pages[index], index == 0)
 
 
-func _reading_seconds(copy: String) -> float:
+func _reading_seconds(copy: String, bookshop:=false) -> float:
 	# Instant controls how text appears. Like Normal, it gives a full reading interval.
 	var factor := 1.0
 	if text_speed == "slow": factor = 1.25
 	elif text_speed == "fast": factor = 0.90
 	var units := copy.replace("\n", " ").split(" ", false).size() if locale == "en" else copy.replace("\n", "").length()
+	# Use the same tempo for subtitle holds and the footage behind them.
+	if text_speed != "slow":
+		factor *= .80 if bookshop else .87
 	return maxf(2.1, factor * units / (3.0 if locale == "en" else 7.2))
 
 
-func _read_page(copy: String, new_scene: bool) -> void:
+func _read_page(copy: String, new_scene: bool, bookshop:=false) -> void:
 	_turn_page(copy, new_scene)
-	var remaining := _reading_seconds(copy)
+	var remaining := _reading_seconds(copy,bookshop)
 	var was_readable := false
 	while remaining > 0.0 and not _skip_requested:
 		await get_tree().process_frame
