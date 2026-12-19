@@ -3123,7 +3123,7 @@ func _letter_history(english:bool,marks:Dictionary={})->String:
         text+=host._bag_mail_label(id,journey.event(id))+"\n"+"\n\n".join(sections[id])+"\n\n"
     return text
 
-func show_mail_records(scroll_position:=0.0,reading_chat:=false,chat_position:=0.0)->void:
+func show_mail_records(scroll_position:=0.0,reading_chat:=false,chat_position:=0.0,back_to_tasks:Callable=Callable())->void:
     var root:Control=host._overlay(false,.20,true);root.name="MailRecords"
     var paper:=UI.stationery(root,Rect2(490,135,620,630))
     paper.name="DeliveryRecordsPaper"
@@ -3165,10 +3165,11 @@ func show_mail_records(scroll_position:=0.0,reading_chat:=false,chat_position:=0
     index.mount(paper,body,marks,transcript,chat_marks,english,scroll_position,reading_chat,chat_position)
     var has_map:bool=host.view in host.SHOP_INTERIORS or host.view in ["world","counter","post_office_room"]
     var has_book:=can_excerpt()
+    var reopen:=show_mail_records.bind(back_to_tasks)
     var two_actions:=has_map!=has_book
     if has_map:
         var open_map:=UI.tool_action(paper,host._tr("地图","Map"),Rect2(83,550,222 if two_actions else 124,54),func():
-            host._map(index.return_to(show_mail_records),false))
+            host._map(index.return_to(reopen),false))
         open_map.name="MapFromMailRecords"
         var map_key:=InputEventKey.new()
         map_key.keycode=KEY_M
@@ -3176,12 +3177,12 @@ func show_mail_records(scroll_position:=0.0,reading_chat:=false,chat_position:=0
         open_map.shortcut.events=[map_key]
     if has_book:
         var book:=UI.tool_action(paper,book_caption(),Rect2(83,550,222,54) if two_actions else Rect2(214,550,188,54),func():
-            FieldBook.show_book(host,index.return_to(show_mail_records),true))
+            FieldBook.show_book(host,index.return_to(reopen),true))
         book.name="BookFromMailRecords"
     var task_box:=Rect2(409,550,128,54)
     if two_actions:task_box=Rect2(315,550,222,54)
     elif not has_map:task_box=Rect2(199,550,222,54)
-    var tasks:=UI.tool_action(paper,host._tr("任务单","Tasks"),task_box,show_tasks)
+    var tasks:=UI.tool_action(paper,host._tr("任务单","Tasks"),task_box,back_to_tasks if back_to_tasks.is_valid() else show_tasks)
     tasks.name="BackToTasks"
     preload("res://scripts/ui/paper_presentation.gd").enter(paper)
 

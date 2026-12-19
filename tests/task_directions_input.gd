@@ -74,6 +74,18 @@ func run()->void:
                 verify(host.campaign.route_suggestion()==hint,"the suggestion stays available "+token)
                 verify(hint not in host.campaign._presentation_sources(),"directions are never a witness statement "+token)
                 await shot("after-"+str(event.day))
+                if node("TasksToMap")!=null:
+                    if int(event.day)%2:await key(KEY_M)
+                    else:await click("TasksToMap")
+                    await wait_ready()
+                    if not verify(node("ClosePaperMap")!=null,"the map opened from tasks "+token):quit(1);return
+                    if int(event.day)%2:await key(KEY_ESCAPE)
+                    else:await click("ClosePaperMap")
+                    await wait_ready()
+                    verify(node("TaskSlip")!=null and node("AskForDirection")==null and host.modal.get_meta("asked_route",false),"return to the requested direction "+token)
+                    verify(not host.modal.has_meta("asked_suitcase"),"map did not unwrap another hint "+token)
+                    verify(saved==j.state,"map detour leaves the checkpoint unchanged "+token)
+                    print("TASK_DETOUR ",event.day," ",token)
                 host._close()
                 await settle(.35)
                 await shot("quiet-"+str(event.day))

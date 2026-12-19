@@ -466,6 +466,9 @@ func _tool_shortcut(code:Key)->bool:
 		if not in_bag and modal.name not in ["MapInspection","CampaignTasks"]:return false
 		var focused:=get_viewport().gui_get_focus_owner()
 		if focused is LineEdit or focused is TextEdit:return false
+		if modal.name=="CampaignTasks" and action=="map" and modal.has_meta("resume_task_sheet"):
+			_map(modal.get_meta("resume_task_sheet"),false)
+			return true
 		if modal.name=="MapInspection" and action=="book" and modal.has_node("BookFromMap"):
 			modal.get_node("BookFromMap").pressed.emit()
 			return true

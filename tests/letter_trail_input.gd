@@ -101,7 +101,16 @@ func run()->void:
             await settle(.3)
         else:
             await key(KEY_ESCAPE)
+            if is_instance_valid(trail):
+                verify(not trail.held and trail.letter.position.distance_to(trail.home)<1,"escape finishes the return "+route)
             await pointer(start,"up")
+            # Releasing over the resting paper can raise it again for hover.
+            # Leave its hit area before checking the unhovered resting pose.
+            var leave:=InputEventMouseMotion.new()
+            leave.position=root.get_final_transform()*Vector2(449,632)
+            leave.global_position=leave.position
+            Input.parse_input_event(leave)
+            await settle(.16)
         if not verify(is_instance_valid(trail) and not trail.held and trail.letter.position.distance_to(trail.home)<1,"cancel on map "+route):break
         verify(c.current_hunch().is_empty() and j.token()==route,"no mark or progress on cancel")
         _clean_map("after cancel "+route)

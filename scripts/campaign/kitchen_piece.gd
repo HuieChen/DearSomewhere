@@ -250,7 +250,11 @@ func _make_cooked_faces() -> void:
     # material interpretation after the stir stage, rather than tinting the
     # plate and every ingredient with the same beige colour. No new food or
     # physics state is created by this presentation.
-    var ingredients: Array[String] = [role] if role in STOCK else dish_ingredients
+    var ingredients: Array[String] = []
+    if role in STOCK:
+        ingredients.append(role)
+    else:
+        ingredients = dish_ingredients
     for layer in 3:
         for index in ingredients.size():
             var id := ingredients[index]
