@@ -25,7 +25,10 @@ static func set_writer(body:RichTextLabel,id:String,english:bool)->void:
     if not AUTHORS.has(id):return
     var author:String=AUTHORS[id]
     body.add_theme_font_override("normal_font",Hand.font_for(author,english))
-    body.add_theme_color_override("default_color",Color(str(Hand.profile(author)[2])))
+    # Keep Jo's pen legible against the ochre of the older manuscripts.
+    var ink:=Color(str(Hand.profile(author)[2]))
+    if id in ["future_self","maya_truth"]:ink=ink.darkened(.38)
+    body.add_theme_color_override("default_color",ink)
     if not english and id not in WRITERS:_fit_names(body)
 
 # Some fonts wrap Chinese up to the first space, splitting a name such as

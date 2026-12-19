@@ -50,9 +50,12 @@ func run()->void:
     host.preferences.set_value("language","en" if en else "zh")
     verify(node("AtticLetterObject").page==0,"changing language with the paper still sealed preserves the first page")
     await extract_sheet()
+    await interrupt_read("AtticSelfLetters",en)
+    if not errors.is_empty():quit(1);return
     await read_attic_sheets()
     if not errors.is_empty():quit(1);return
     verify(j.token()=="future_self:1","all three manuscripts read")
+    verify(not j.state.events.future_self.work.get("0",{}).has("reading_place"),"finished three letters clear the marker")
     verify(node("CampaignPaper")==null,"reading leaves the envelope on the loft desk")
     await click("AtticSelfLetters")
     if not verify(node("CampaignPaper")!=null,"taking the envelope again lets Anne put the same sheets away"):quit(1);return
@@ -119,11 +122,14 @@ func run()->void:
     await click("DeskMayaLetter")
     if not verify(node("DrawOutLetter")!=null,"picked the letter rather than a nearby photo"):quit(1);return
     await extract_sheet()
+    await interrupt_read("DeskMayaLetter",en)
+    if not errors.is_empty():quit(1);return
     await read_attic_sheets()
     verify(j.token()=="maya_truth:1" and j.current_step().place=="bookstore","comparison follows the old letter")
     var saved=Solutions.State.new()
     saved.path=j.path
     verify(saved.load_journey() and saved.state.flags.get("maya_letter_read",false) and saved.token()=="maya_truth:1","permission and reading survive reload")
+    verify(not saved.work("maya_truth").has("reading_place"),"finished letter clears the marker on disk")
     verify(not j.event("maya_private").steps.any(func(s:Dictionary):return s.has("manuscripts") or s.has("pages")),"outgoing private letter stays unreadable")
     advance_to("last_letter:0")
     if not errors.is_empty():quit(1);return
@@ -182,3 +188,59 @@ func advance_to(token:String)->void:
         else:solve_current()
         if not errors.is_empty():return
     verify(false,"reach "+token)
+
+# Close on page two with one control, then retrieve with another. The folded
+# preview must use the same page as the stack. No story evidence is awarded.
+func interrupt_read(entry:String,en:bool)->void:
+    var j=host.campaign.journey
+    var expected:String=j.token()
+    var folded:=node("FirstLetterSheet")
+    if not verify(folded!=null,"folded sheet for "+entry):return
+    await click_at(folded.get_global_transform()*folded.FOLDED.get_center())
+    await settle(.45)
+    var viewer=node("AtticLetterObject")
+    if not verify(viewer.pages.size()>1,"multi-page original "+entry):return
+    if entry=="AtticSelfLetters":await key(KEY_RIGHT)
+    else:await click("KeptLetterNext")
+    await wait_for_sheet(viewer.stack)
+    var excerpt:String=node("KeptLetterDocument").text
+    verify(viewer.page==1,"reach page two")
+    await shot(entry+"-before")
+    if entry=="AtticSelfLetters":await key(KEY_ESCAPE)
+    else:await click("KeptLetterClose")
+    await settle(.36)
+    var saved=Solutions.State.new()
+    saved.path=j.path
+    if not verify(saved.load_journey() and saved.token()==expected,"interruption grants no credit"):return
+    var place=saved.work(saved.current_id()).get("reading_place",{})
+    if not verify(place.get("paragraph",0)>0 and place.get("gathered",["bad"]).is_empty(),"position saved independently"):return
+    await click(entry)
+    if not verify(node("FirstLetterSheet")!=null and node("KeptLetterDocument")==null,"pickup stays folded"):return
+    var preview:=node("WrittenLetterInk") as RichTextLabel
+    if not verify(preview!=null and preview.text==excerpt,"fold reveals the saved page"):return
+    var preview_size:=preview.get_theme_font_size("normal_font_size")
+    var preview_ink:=preview.get_theme_color("default_color")
+    await shot(entry+"-folded")
+    await key(KEY_ENTER)
+    await settle(.46)
+    viewer=node("AtticLetterObject")
+    if not verify(viewer.page==1 and node("KeptLetterDocument").text==excerpt,"reopen on same paragraph"):return
+    var unfolded:=node("KeptLetterDocument") as RichTextLabel
+    verify(preview_size==unfolded.get_theme_font_size("normal_font_size") and preview_ink==unfolded.get_theme_color("default_color"),"ink matches when the fold settles")
+    await shot(entry+"-after")
+    host.preferences.set_value("language","zh" if en else "en")
+    await settle(.3)
+    var translated:String=viewer.MANUSCRIPTS.data[viewer.manuscripts[0]]["zh" if en else "en"][int(place.paragraph)]
+    verify(translated in node("KeptLetterDocument").text,"translation still includes the anchored paragraph")
+    host.preferences.set_value("language","en" if en else "zh")
+    await settle(.3)
+    verify(viewer.page==1 and node("KeptLetterDocument").text==excerpt,"switching back does not drift")
+    while viewer.page>0:
+        var before:int=viewer.page
+        await click("KeptLetterPrevious")
+        await wait_for_sheet(viewer.stack)
+        if not verify(viewer.page==before-1,"reverse turn from interrupted reading"):return
+    await key(KEY_ESCAPE)
+    await settle(.4)
+    await click(entry)
+    verify(node("FirstLetterSheet")!=null and node("AtticLetterObject").page==0,"a deliberate return to page one replaces the old position")
