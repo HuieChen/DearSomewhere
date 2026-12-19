@@ -176,7 +176,7 @@ func run()->void:
             host._close()
             await carry_entrusted_letter()
     print("POSTAL_ROUTES checks=",checks," failures=",errors.size())
-    host.sound.shutdown()
-    host.queue_free()
-    await process_frame
-    quit(0 if errors.is_empty() else 1)
+    if errors.is_empty():
+        root.propagate_notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+    else:
+        quit(1)

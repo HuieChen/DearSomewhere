@@ -89,6 +89,8 @@ func open_leaf(parent_paper,info:Array)->void:
     viewing.clip_contents=true
     UI.place(viewing,self,Rect2(100,120,1400,610))
     leaf=SCENES[item[1]].new()
+    if item[0]=="R1" and paper.controller.host.get("_interior_id")=="bookstore":
+        leaf.set("room_image",paper.controller.host._interior_texture)
     leaf.name="Object"+item[0]
     UI.place(leaf,viewing,Rect2(Vector2.ZERO,viewing.size))
     var state:Dictionary=paper.answer.get("leaf",{})

@@ -30,6 +30,13 @@ var _motion := ""
 var _from := 0.0
 var _ease := 1.0
 var _tween:Tween
+var room_image:Texture2D
+
+func room_detail()->Texture2D:
+    # All three crops are above the cat's floor patch. Reuse the room
+    # already on screen. Standalone inspections can still open from cold.
+    if room_image==null:room_image=Bitmap.texture(ROOM)
+    return room_image
 
 func _animate(key:String,from:float=0.0) -> void:
     if is_instance_valid(_tween):_tween.kill()
@@ -166,7 +173,7 @@ func assist() -> void:
     else:act(move,Vector2.ZERO,false)
 
 func paint() -> void:
-    var image := Bitmap.texture(ROOM)
+    var image := room_detail()
     var labels := [tr2("柜台","Counter"),tr2("书架","Shelves"),tr2("装订台","Binding bench")]
     for i:int in 3:
         var rect := Rect2(23,15+i*196,239,177)
@@ -466,7 +473,7 @@ func _bench() -> void:
         ink(Rect2(478,135,256,28),"S O L M E R E   ·   B   /   02",16,SEAL)
         if not peeled:
             sheet(Rect2(468,218,274,168),Color("fae6bc"))
-            draw_texture_rect_region(Bitmap.texture(ROOM),Rect2(476,227,258,149),CROP[1],Color("e2c7a7"))
+            draw_texture_rect_region(room_detail(),Rect2(476,227,258,149),CROP[1],Color("e2c7a7"))
         var inn:=jacket.end-Vector2(reach,reach)
         if not peeled:
             for fact in [.18,.37,.61]:

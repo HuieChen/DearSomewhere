@@ -18,6 +18,9 @@ func inspect_insert(token:String)->bool:
     if token not in Folio.CASES or inspected.has(token):return true
     _prefix=_lang+"-"+Folio.CASES[token][0]
     if not verify(node("Object"+Folio.CASES[token][0])!=null,"physical object opens directly "+token):return false
+    if token=="maya_fracture:0" and host.view=="bookstore":
+        if not verify(host._interior_texture!=null and node("ObjectR1").room_image==host._interior_texture,
+                "the programme uses the current bookshop without reloading the room"):return false
     await shot(_prefix+"-entry")
     if not await solve_insert(token):return false
     inspected[token]=true

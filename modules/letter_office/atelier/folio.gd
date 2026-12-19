@@ -108,10 +108,12 @@ class PrintJob extends RefCounted:
 	var pixels:Image
 	func run(decode:Callable)->void:
 		pixels=decode.call()
-		finish.call_deferred()
-	func finish()->void:
+		# The folio may disappear during decode. Hold this job through
+		# the main-thread join without keeping the old page alive.
+		finish.call_deferred(self)
+	func finish(ready_job:PrintJob)->void:
 		WorkerThreadPool.wait_for_task_completion(task)
-		if done.is_valid():done.call(self)
+		if done.is_valid():done.call(ready_job)
 
 # Two decoders feed at most one spread of ready images. Decoding
 # the next file need not wait for the GPU to take the previous one.
@@ -121,6 +123,15 @@ var visible_ids:Array=[]
 var waiting:Dictionary={}
 var upcoming:Array[String]=[]
 var coverage:Dictionary={}
+
+func _exit_tree()->void:
+	for job:PrintJob in warming.values():
+		job.done=Callable()
+	warming.clear()
+	upcoming.clear()
+	uploads.clear()
+	waiting.clear()
+	set_process(false)
 
 static func make_print(id:String,source:Dictionary)->Image:
 	var im:=Image.new()
