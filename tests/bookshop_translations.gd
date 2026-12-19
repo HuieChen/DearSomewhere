@@ -66,6 +66,14 @@ func mouse(pos:Vector2,button:MouseButton=MOUSE_BUTTON_LEFT)->void:
 		root.push_input(e,true)
 		await process_frame
 
+func wait_for_page()->void:
+	var deadline:=Time.get_ticks_msec()+2500
+	while desk.turning or Time.get_ticks_msec()<=desk.next_turn:
+		if Time.get_ticks_msec()>deadline:
+			check(false,"reader did not finish its turn")
+			return
+		await process_frame
+
 func navigation(id:String)->void:
 	await mouse(desk.canvas.get_node("ReadProgress").get_global_rect().get_center())
 	var middle:=int(desk.route.p)
@@ -77,14 +85,14 @@ func navigation(id:String)->void:
 	check(desk.route.p==middle and desk.route.layout==244,id+" restore size")
 	await mouse(Vector2(1150,470),MOUSE_BUTTON_WHEEL_DOWN)
 	check(desk.route.p==middle+1,id+" wheel next")
-	await create_timer(.32).timeout
+	await wait_for_page()
 	var key:=InputEventKey.new()
 	key.keycode=KEY_PAGEUP
 	key.pressed=true
 	root.push_input(key,true)
 	key.pressed=false
 	root.push_input(key,true)
-	await create_timer(.32).timeout
+	await wait_for_page()
 	check(desk.route.p==middle,id+" keyboard previous")
 	await mouse(desk.canvas.get_node("ReadContents").get_global_rect().get_center())
 	check(desk.route.screen=="sections",id+" pointer contents")
@@ -101,7 +109,7 @@ func capture_original(prefix:String,id:String)->void:
 	for i in pages.size():
 		if i>0:
 			press("Next")
-			await create_timer(.34).timeout
+			await wait_for_page()
 		check(desk.route.p==i,"page order "+id)
 		scan(desk.canvas,id)
 		await capture(prefix+id+"-text-%02d"%(i+1))
@@ -323,7 +331,7 @@ func run()->void:
 				press("Magnify")
 				check(desk.canvas.get_node("PageView").get_child(0).custom_minimum_size.y>900,id+" zoom")
 				if id=="040":await capture(id+"-detail")
-				desk.next_turn=0
+				await wait_for_page()
 				press("Next")
 				check(desk.route.focused_leaf==1,id+" next leaf")
 				press("FoldBack")

@@ -1279,11 +1279,19 @@ func place_ink(binding:String,n:int,box:Rect2,parent:Control)->void:
 	pic.material=mat
 	pic.texture_filter=TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 
-func focus_leaf(n:int)->void:
-	if not ok(lib.remember(route.id,anchor_at(route.id,n)),"journal_turn"):return
+func focus_leaf(n:int,turned:=false)->void:
+	if not ok(lib.remember(route.id,anchor_at(route.id,n),turned),"journal_turn"):return
+	var button:=turn_focus()
 	route.focused_leaf=n
 	route.anchor=anchor_at(route.id,n)
 	draw_page()
+	Leaf.restore_button(canvas,button)
+
+func turn_focus()->NodePath:
+	var focused:=get_viewport().gui_get_focus_owner()
+	if focused and focused.get_parent()==canvas and focused.name in [&"Next",&"Prev"]:
+		return canvas.get_path_to(focused)
+	return NodePath()
 
 func focused_page(binding:String)->void:
 	var n:=int(route.focused_leaf)
@@ -1356,16 +1364,16 @@ func turn(side:int)->void:
 		var n:=int(route.focused_leaf)+side
 		if n>=0 and n<Editions.edition(edition_key(route.id)).length:
 			next_turn=Time.get_ticks_msec()+130
-			focus_leaf(n)
+			focus_leaf(n,true)
 		return
 	var p:int=route.p+side
 	if p<0 or p>=route.pages.size():return
 	next_turn=Time.get_ticks_msec()+130
 	if not turning:prepare_turn(side)
 	if not turning:
-		jump(route.pages[p].anchor)
+		jump(route.pages[p].anchor,true)
 		return
-	if not ok(lib.remember(route.id,turning.pending.anchor),"journal_turn"):
+	if not ok(lib.remember(route.id,turning.pending.anchor,true),"journal_turn"):
 		return_leaf()
 		return
 	route=turning.pending
@@ -1375,19 +1383,21 @@ func turn(side:int)->void:
 	if is_instance_valid(alert):alert.queue_free()
 	turning.release(true,finish_turn)
 
-func jump(anchor:Dictionary)->bool:
+func jump(anchor:Dictionary,turned:=false)->bool:
 	finish_turn()
 	var depth:=history.size()
 	while depth>0 and route.screen!="reader":
 		depth-=1
 		if history[depth].screen=="reader":break
 	if route.screen!="reader" and (history.is_empty() or history[depth].screen!="reader"):return false
-	if not ok(lib.remember(route.id,anchor),"journal_turn"):return false
+	if not ok(lib.remember(route.id,anchor,turned),"journal_turn"):return false
+	var button:=turn_focus() if turned else NodePath()
 	while history.size()>depth:route=history.pop_back()
 	route.anchor=anchor
 	route.erase("quote")
 	route.erase("source")
 	draw_page()
+	Leaf.restore_button(canvas,button)
 	return true
 
 func paint_marks(text:RichTextLabel,id:String,selection:=Vector2i(-1,-1))->void:

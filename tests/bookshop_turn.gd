@@ -199,7 +199,12 @@ func exercise(id:String,english:bool)->void:
 	if not await advance("direction-back",0,true,KEY_RIGHT if rtl else KEY_LEFT):return
 	if not await advance("direction-forward",1,true,KEY_LEFT if rtl else KEY_RIGHT):return
 	desk.lib.data.settings.reduce=true
-	if not await advance("Next",2,true):return
+	desk.canvas.get_node("Next").grab_focus()
+	if not await advance("enter",2,true,KEY_ENTER):return
+	if desk.canvas.has_node("Next"):
+		check(root.gui_get_focus_owner()==desk.canvas.get_node("Next"),"reduced motion keeps the keyboard on Next")
+	else:
+		check(root.gui_get_focus_owner()==desk.canvas,"at the last page Enter cannot close the book")
 	if not await advance("Prev",1,true):return
 	desk.lib.data.settings.reduce=false
 	await key(KEY_ESCAPE)
@@ -226,6 +231,32 @@ func exercise(id:String,english:bool)->void:
 	await key(KEY_ESCAPE)
 	await key(KEY_ESCAPE)
 
+func inspect_facing_leaf()->void:
+	desk.en=false
+	desk.inspect("040")
+	await process_frame
+	if not await press_control("ReadTab"):return
+	button(false)
+	await settle()
+	if not await press_control("Leaf1"):return
+	button(false)
+	await settle()
+	check(desk.route.get("focused_leaf")==1,"magnify facing page")
+	await key(KEY_ESCAPE)
+	await settle()
+	check(desk.route.p==0 and not desk.lib.data.seen.get("turn",false),"magnification is not a turn")
+	check(desk.canvas.get_node("Next").text.begins_with("◀  翻页"),"left corner still teaches the first turn")
+	if not await press_control("Leaf1"):return
+	button(false)
+	await settle()
+	desk.canvas.get_node("Next").grab_focus()
+	for leaf in [2,3]:
+		await key(KEY_ENTER)
+		await settle()
+		check(desk.route.get("focused_leaf")==leaf and root.gui_get_focus_owner()==desk.canvas.get_node_or_null("Next"),"keep Enter focused on leaf "+str(leaf))
+	check(Desk.Library.new(desk.lib.path).data.seen.get("turn",false),"single leaf navigation saves the learned hint")
+	for step in 3:await key(KEY_ESCAPE)
+
 func run()->void:
 	root.unfocusable=true
 	root.content_scale_size=Vector2i(1600,900)
@@ -236,6 +267,8 @@ func run()->void:
 		if kind=="journal_turn":turns+=1)
 	root.add_child(desk)
 	desk.size=Vector2(1600,900)
+	await inspect_facing_leaf()
+	desk.lib=Desk.Library.new("user://turn-"+Desk.Library.uid()+".json")
 	await exercise("S06","--english" in OS.get_cmdline_user_args())
 	if desk.route.screen==desk.initial:await exercise("040",false)
 	else:check(false,"did not return to counter")

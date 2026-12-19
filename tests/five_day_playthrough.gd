@@ -1103,11 +1103,18 @@ func observe_end()->void:
     var captions:={}
     var images:={}
     var complete:=false
+    var timing:={}
+    var last_frame:=0
     var limit:=Time.get_ticks_msec()+400000
     while Time.get_ticks_msec()<limit and is_instance_valid(host) and not host.stage.get_meta("closing_finished",false):
         await process_frame
         var film:=node("EndingReel")
         if film==null:continue
+        var tick:=Time.get_ticks_usec()
+        var phase:String=film.phase
+        if not timing.has(phase):timing[phase]=PackedInt64Array()
+        if last_frame>0:timing[phase].append(tick-last_frame)
+        last_frame=tick
         if film.away and root.unfocusable:
             print("QA_RETURN_TO_UNFOCUSABLE_WINDOW ",film.phase," ",film.clock)
             film._notification(Node.NOTIFICATION_WM_WINDOW_FOCUS_IN)
@@ -1162,4 +1169,11 @@ func observe_end()->void:
                     record.append(str("STUDIO_NOTE ",note.text.replace("\n"," ")))
             record.append(str("WATCH_END ",mark," ",film.clock))
             await shot("reel-"+mark)
+            # Keep this interval too. The responsiveness driver only waits
+            # for drawing here. Its timed film does not encode screenshots.
+    for segment:String in timing:
+        var times:PackedInt64Array=timing[segment]
+        if times.is_empty():continue
+        times.sort()
+        record.append(str("REEL_TIMING ",segment," samples=",times.size()," p95_us=",times[int(.95*times.size())]," max_us=",times[-1]))
     print("\n".join(record))

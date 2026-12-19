@@ -81,10 +81,18 @@ func finish(keep:Control)->void:
 	keep.reparent(get_parent(),false)
 	for key in ["Prev","Next","ReadProgress"]:
 		if keep.has_node(key):keep.get_node(key).show()
-	if not focused_button.is_empty() and keep.has_node(focused_button):
-		keep.get_node(focused_button).grab_focus()
+	restore_button(keep,focused_button)
 	hide()
 	queue_free()
+
+static func restore_button(sheet:Control,button:NodePath)->void:
+	if button.is_empty():return
+	if sheet.has_node(button):
+		sheet.get_node(button).grab_focus()
+	else:
+		# At either end, a second Enter must not activate Close or go back.
+		sheet.focus_mode=Control.FOCUS_CLICK
+		sheet.grab_focus()
 
 func _draw()->void:
 	if not front or not back:return

@@ -125,6 +125,10 @@ func run()->void:
         var visit:="Visit"+destination+str(index)
         var subjects:=node(visit).get_node("Subjects") as Label
         verify(subjects.get_visible_line_count()==subjects.get_line_count() and subjects.get_line_count()<=2,"subjects fit "+destination)
+        if not en:
+            var face:=subjects.get_theme_font("font")
+            var extent:=face.get_string_size(subjects.text,HORIZONTAL_ALIGNMENT_LEFT,-1,subjects.get_theme_font_size("font_size"))
+            verify(subjects.get_line_count()==1 and extent.x<=subjects.size.x,"full category names on one line "+destination)
         for group:String in desk.GROUPS[destination]:
             verify(subjects.text.contains(desk.w("cat."+group)),"subject "+group)
         await click(visit)
