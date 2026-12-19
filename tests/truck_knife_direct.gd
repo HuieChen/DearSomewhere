@@ -48,6 +48,10 @@ func visit(day:int,place:String,minute:int)->void:
 	await board_swipe(view,[at+Vector2(0,-300),at,at+Vector2(0,300)])
 	await create_timer(.21).timeout
 	verify(not board._armed and board.faces.size()==2,"no pickup from bare wood")
+	if "--repeat-taps" in OS.get_cmdline_user_args():
+		await repeat_taps(view,board,day,at,mass)
+		await finish_board(view,game)
+		return
 	var carrot:=0
 	if day in [3,4]:
 		turner_pointer(view,grip,"down")
@@ -124,6 +128,9 @@ func visit(day:int,place:String,minute:int)->void:
 		after+=f.body.mass
 		if f.body.get_meta("id")=="carrot":carrot+=1
 	verify(carrot==1 and absf(after-mass)<.00001,"neighbour intact and mass conserved")
+	await finish_board(view,game)
+
+func finish_board(view:Control,game)->void:
 	key(KEY_SPACE)
 	await settle()
 	key(KEY_ESCAPE)
@@ -142,3 +149,63 @@ func visit(day:int,place:String,minute:int)->void:
 	await click(view.get_node("CloseCooking"))
 	await settle()
 	verify(host.view=="world" and not is_instance_valid(host.modal),"return to street")
+
+func repeat_taps(view:Control,board:Control,day:int,at:Vector2,mass:float)->void:
+	tag="%d-repeat"%day
+	var target:=at
+	if day in [3,4]:
+		for f in board.faces.values():
+			if f.body.get_meta("id")=="carrot":target=board.project(f.body.position,f.body)
+		if day==4:at=target
+	if day==5:
+		for i in 2:
+			turner_pointer(view,at,"down")
+			turner_pointer(view,at,"up")
+			await process_frame
+		key(KEY_SPACE)
+		await create_timer(.48).timeout
+		verify(not board._armed and board.faces.size()==2,"rest cancels both taps before arrival")
+	await process_frame
+	turner_pointer(view,at,"down")
+	turner_pointer(view,at,"up")
+	# A separated seam, rapid second click, retarget in flight, or
+	# a repeat during recovery. Use render ticks to bracket the press.
+	var wait:float=[0.,.38,.06,.06,.18,.06][day]
+	var elapsed:=0.0
+	while elapsed<wait:
+		await RenderingServer.frame_post_draw
+		elapsed+=board.get_process_delta_time()
+	var pose:Transform2D=board._knife_pose()
+	var seam:bool=not board._food_hit(at)
+	turner_pointer(view,target,"hover")
+	turner_pointer(view,target,"down")
+	if day!=5:turner_pointer(view,target,"up")
+	var jump:float=(board._knife_pose()*board.EDGE_TIP).distance_to(pose*board.EDGE_TIP)
+	print("TAPS ",tag," delay=",elapsed," seam=",seam," tip_jump=",jump)
+	verify(jump<.1,"another tap cannot snap the blade out of its arc")
+	if day in [2,3,5]:verify(board.faces.size()==2,"no split before the first knife arrives")
+	if day==3:await snap("crossing")
+	if day==5:
+		await create_timer(.88).timeout
+		turner_pointer(view,target,"up")
+	await create_timer(.52).timeout
+	var tomato:=0
+	var carrot:=0
+	var total:=0.0
+	for f in board.faces.values():
+		total+=f.body.mass
+		if f.body.get_meta("id")=="carrot":carrot+=1
+		else:tomato+=1
+	print("PARTS ",tag," tomato=",tomato," carrot=",carrot," armed=",board._armed)
+	verify(board._armed and not board._stroke,"stay in hand after the last tap")
+	verify(absf(total-mass)<.00001,"repeat conserves both ingredients")
+	if day==3:verify(tomato==2 and carrot==2,"one tap per ingredient lands in order")
+	elif day==4:verify(tomato==1 and carrot==3,"two taps on a firmer carrot")
+	elif day==5:verify(tomato>=4 and carrot==1,"a held second click keeps chopping")
+	else:verify(tomato==3 and carrot==1,"two taps make two cuts in the same ingredient")
+	turner_pointer(view,Vector2(822,140),"hover")
+	await create_timer(.22).timeout
+	await snap("done")
+	await click_at(Vector2(320,146),view)
+	await create_timer(.36).timeout
+	verify(not board._armed and board.faces.size()==tomato+carrot,"bare wood away from the seam still parks the knife")
