@@ -106,6 +106,27 @@ func run()->void:
 		await create_timer(.55).timeout
 		var chef=host._street_road.world.get_node("Resident_chef")
 		check(not chef.entering_shop and chef.portrait.visible and not host._shop_door_ready("food_truck"),"chef returns and one invitation covers one visit")
+	if is_instance_valid(host.modal):host._close()
+	# Enter from the far edge of the E radius, beyond the window's own reach.
+	var original:Dictionary=j.state.duplicate(true)
+	j.state.selected="recipe"
+	for prerequisite in j.event("recipe").get("after",[]):
+		j.state.events[prerequisite].done=true
+	j.state.events.recipe.collected=true
+	j.state.events.recipe.step=2
+	await street(int(j.event("recipe").day),780)
+	host.walker.foot=Vector2(12600,872)
+	host.walker.cancel()
+	host._refresh_shop_fronts()
+	check(j.token()=="recipe:2" and host._near_shop_front("food_truck") and not host.campaign.at("food_truck"),"right of hatch, still near door")
+	press_key(KEY_E)
+	var limit:=Time.get_ticks_msec()+4000
+	while not is_instance_valid(host.modal) and Time.get_ticks_msec()<limit:await process_frame
+	check(is_instance_valid(host.modal) and host.modal.name=="ResidentInvitation" and host.modal.get_meta("occasion","")=="trial","approach the chef instead of opening the satchel")
+	await create_timer(.54).timeout
+	await capture_pan("trial-right")
+	if is_instance_valid(host.modal):host._close()
+	j.state=original
 	j.state.finished=true
 	j.state.flight_pending=true
 	check(not host.campaign.free_visit(),"pending final flight keeps the story rules")

@@ -1428,7 +1428,11 @@ func _enter_shop(place:String)->void:
 		return
 	if view!="world" or busy or is_instance_valid(modal) or not _shop_door_ready(place) or not campaign.can_enter_shop(place) or not _near_shop_front(place):return
 	if place=="food_truck":
-		if _trial_at_hatch():campaign.open_current()
+		if _trial_at_hatch():
+			# The E radius extends past the service window on the right.
+			# Outside that window open_current() would show the satchel.
+			if campaign.at(place):campaign.open_current()
+			else:_approach_shop_door(place)
 		else:_open_food_truck_kitchen()
 	else:
 		_queue_interior(place)
