@@ -659,6 +659,18 @@ func _open_reply() -> void:
 	var talk = game._open_guest_dialogue("counter_feedback",str(result.customer_id),str(result.customer),str(result.feedback))
 	talk.advanced.connect(talk.finish)
 
+# A single back gesture belongs to the topmost layer. In particular a
+# right click on the pan behind the shelf must not also leave the stove.
+func _dismiss_worktop_layer() -> bool:
+	if ticket.visible:
+		_fold_order()
+		return true
+	if phase!="pan": return false
+	if pours.cancel(): return true
+	if not rack.visible: return false
+	rack.hide()
+	return true
+
 func request_close() -> bool:
 	if phase=="feedback" and not _reply.is_empty():
 		if _handoff: _handoff.kill()
@@ -673,14 +685,8 @@ func request_close() -> bool:
 			if is_instance_valid(talk): talk.finish()
 			return true
 		return false
-	if ticket.visible:
-		_fold_order()
-		return true
+	if _dismiss_worktop_layer(): return true
 	if phase=="basket" and is_instance_valid(basket) and basket.cancel_drag(): return true
-	if phase=="pan" and pours.cancel(): return true
-	if phase=="pan" and rack.visible:
-		rack.hide()
-		return true
 	if game.prep.cancel(): return true
 	if phase=="board" and game.board_closeup._armed:
 		game.board_closeup.stop_gesture()
@@ -778,13 +784,16 @@ func _pour(id:String, at:Vector2, measured:bool) -> bool:
 
 func _input(event:InputEvent) -> void:
 	if phase not in ["board","pan"] or game.modal.visible: return
+	if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_RIGHT:
+		if _dismiss_worktop_layer(): get_viewport().set_input_as_handled()
+		return
 	if ticket.visible:
 		# A press on the paper belongs to the paper. Outside it the first
 		# press can still start a cut, turn the knife or move the spatula.
 		if event is InputEventMouseButton and event.pressed and not order_tab.get_global_rect().has_point(event.position):
 			if ticket.get_global_rect().has_point(event.position):
 				get_viewport().set_input_as_handled()
-				if event.button_index not in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_RIGHT]: return
+				if event.button_index!=MOUSE_BUTTON_LEFT: return
 			_fold_order()
 		elif event is InputEventKey and event.pressed and not event.echo:
 			if event.keycode in [KEY_ENTER,KEY_KP_ENTER,KEY_SPACE] and not (event.ctrl_pressed or event.meta_pressed or event.alt_pressed):
