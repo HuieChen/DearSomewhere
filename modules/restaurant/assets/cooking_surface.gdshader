@@ -36,43 +36,42 @@ void vertex() {
 	paint_tint = COLOR;
 }
 
-vec4 closeup_sample(sampler2D art, vec2 uv, vec2 texel, vec4 normal_sample) {
+void fragment() {
+	// Sample the canvas texture here. Some renderers lose the built-in
+	// texture's sampler when it passes through a helper argument.
+	vec2 texel = TEXTURE_PIXEL_SIZE;
+	vec2 uv = UV;
+	vec4 source = COLOR;
 	vec2 p = uv / texel;
 	float footprint = max(length(dFdx(p)), length(dFdy(p)));
 	float amount = 1.0 - smoothstep(0.22, 0.86, footprint);
-	if (amount <= 0.0 || paint_tint.a < 0.5 || max(texel.x, texel.y) > 0.04) {
-		return normal_sample;
+	if (amount > 0.0 && paint_tint.a >= 0.5 && max(texel.x, texel.y) <= 0.04) {
+		vec4 c = textureLod(TEXTURE, uv, 0.0);
+		vec2 x = vec2(texel.x, 0.0);
+		vec2 y = vec2(0.0, texel.y);
+		vec4 l = textureLod(TEXTURE, uv - x, 0.0);
+		vec4 r = textureLod(TEXTURE, uv + x, 0.0);
+		vec4 u = textureLod(TEXTURE, uv - y, 0.0);
+		vec4 d = textureLod(TEXTURE, uv + y, 0.0);
+		// Transparent texels must not introduce outlines. Never go beyond the
+		// lightest and darkest local paint, even on a tiny specular dab.
+		vec3 low = min(min(l.rgb,r.rgb), min(u.rgb,d.rgb));
+		vec3 high = max(max(l.rgb,r.rgb), max(u.rgb,d.rgb));
+		vec3 detail = c.rgb - (l.rgb + r.rgb + u.rgb + d.rgb) * 0.25;
+		float edge_coverage = min(min(l.a,r.a),min(u.a,d.a));
+		vec3 crisp = clamp(c.rgb + detail * 0.70, min(c.rgb,low), max(c.rgb,high));
+		c.rgb = mix(c.rgb, crisp, edge_coverage);
+		// On very small cutouts, avoid sharpening a dark matte into a black rim.
+		if (min(texel.x, texel.y) > 0.008 && edge_coverage < 0.9) {
+			vec2 inward = vec2(r.a - l.a, d.a - u.a);
+			vec4 edge = textureLod(TEXTURE, uv + texel * inward, 0.0);
+			float delta = dot(edge.rgb - c.rgb, vec3(0.299, 0.587, 0.114));
+			c.rgb = mix(c.rgb, edge.rgb, smoothstep(0.10, 0.32, delta) * edge.a * 0.6);
+		}
+		float mean_alpha = (l.a + r.a + u.a + d.a) * 0.25;
+		c.a = smoothstep(0.14, 0.86, mix(c.a, mean_alpha, 0.20));
+		source = mix(COLOR, c * paint_tint, amount);
 	}
-
-	vec4 c = textureLod(art, uv, 0.0);
-	vec2 x = vec2(texel.x, 0.0);
-	vec2 y = vec2(0.0, texel.y);
-	vec4 l = textureLod(art, uv - x, 0.0);
-	vec4 r = textureLod(art, uv + x, 0.0);
-	vec4 u = textureLod(art, uv - y, 0.0);
-	vec4 d = textureLod(art, uv + y, 0.0);
-	// Transparent texels must not introduce outlines. Never go beyond the
-	// lightest and darkest local paint, even on a tiny specular dab.
-	vec3 low = min(min(l.rgb,r.rgb), min(u.rgb,d.rgb));
-	vec3 high = max(max(l.rgb,r.rgb), max(u.rgb,d.rgb));
-	vec3 detail = c.rgb - (l.rgb + r.rgb + u.rgb + d.rgb) * 0.25;
-	float coverage = min(min(l.a,r.a),min(u.a,d.a));
-	vec3 crisp = clamp(c.rgb + detail * 0.70, min(c.rgb,low), max(c.rgb,high));
-	c.rgb = mix(c.rgb, crisp, coverage);
-	// On very small cutouts, avoid sharpening a dark matte into a black rim.
-	if (min(texel.x, texel.y) > 0.008 && coverage < 0.9) {
-		vec2 inward = vec2(r.a - l.a, d.a - u.a);
-		vec4 edge = textureLod(art, uv + texel * inward, 0.0);
-		float delta = dot(edge.rgb - c.rgb, vec3(0.299, 0.587, 0.114));
-		c.rgb = mix(c.rgb, edge.rgb, smoothstep(0.10, 0.32, delta) * edge.a * 0.6);
-	}
-	float mean_alpha = (l.a + r.a + u.a + d.a) * 0.25;
-	c.a = smoothstep(0.14, 0.86, mix(c.a, mean_alpha, 0.20));
-	return mix(normal_sample, c * paint_tint, amount);
-}
-
-void fragment() {
-	vec4 source = closeup_sample(TEXTURE, UV, TEXTURE_PIXEL_SIZE, COLOR);
 	float luminance = dot(source.rgb, vec3(0.299, 0.587, 0.114));
 	vec3 done = source.rgb;
 	if (food_profile == 1) {
