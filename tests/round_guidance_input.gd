@@ -66,6 +66,15 @@ func cross_fountain()->void:
     verify(host.campaign.at("community_center"),"community centre receives the first click")
     await shot("centre-arrival")
 
+func check_pointer(recipient:Control,point:Vector2)->void:
+    var motion:=InputEventMouseMotion.new()
+    motion.position=root.get_final_transform()*point
+    motion.global_position=motion.position
+    Input.parse_input_event(motion)
+    await process_frame
+    await process_frame
+    verify(root.gui_get_hovered_control()==recipient,"pointer reaches "+str(recipient.name)+" at "+str(point))
+
 func check_short_routes()->void:
     var preview=node("OpenTasks")
     var campaign=host.campaign
@@ -144,6 +153,13 @@ func run()->void:
             var other:=node(id)
             if verify(is_instance_valid(other),"bookshop still has "+id):
                 verify(not area.intersects(other.get_global_rect()),"mail action clears "+id+" at "+str(index))
+        # Deferred shelf ordering can steal a click even with a fully visible label.
+        var slip:=action.get_global_rect()
+        var radius:=slip.size*.5-Vector2(10,10)
+        for side:Vector2 in [Vector2.ZERO,Vector2.LEFT,Vector2.RIGHT,Vector2.UP,Vector2.DOWN]:
+            await check_pointer(action,slip.get_center()+side*radius)
+        var shelf:=node("BookshopPress")
+        if is_instance_valid(shelf):await check_pointer(shelf,shelf.get_global_rect().get_center())
     setup_step("war_letter",0,false)
     host._post_office_room(0)
     await wait_ready()

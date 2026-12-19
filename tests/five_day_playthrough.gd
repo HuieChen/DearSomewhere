@@ -241,7 +241,12 @@ func open_current()->bool:
         for frame in 120:
             if node("ShowCarriedLetter")==null:break
             await process_frame
-    if node("TalkPrompt")!=null:await click("TalkPrompt")
+    # A street icon can have the same name under CampaignInteract, even
+    # while the purchase panel hides it. Only a resident prompt accepts input.
+    if is_instance_valid(host.modal) and host.modal.name=="ResidentDialogueCue":
+        var prompt:=host.modal.get_node_or_null("TalkPrompt") as BaseButton
+        if not verify(prompt!=null and prompt.is_visible_in_tree() and not prompt.disabled,"resident offers a live dialogue cue"):return false
+        await click_at(prompt.get_global_rect().get_center())
     if node("ResidentInvitation")!=null:
         if not await answer_invitation("accept" if current.kind=="cook" else "later"):return false
     if host.campaign.journey.token() in ["offer:0","mayor:0","cat_letter:0","blank:0","rae:0","maya_private:1"]:
