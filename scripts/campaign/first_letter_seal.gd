@@ -74,11 +74,6 @@ var seated:=PackedVector2Array()
 var moving_strand:=PackedVector2Array()
 var strand:=PackedVector2Array()
 var strand_turn:=-1.0
-var strand_bias:=0.0
-var tail_bias:=0.0:
-    set(value):
-        tail_bias=value
-        queue_redraw()
 var end_point:Vector2:
     get:return _paid_strand(_attached())[-1]
 var armed:bool:
@@ -114,11 +109,10 @@ func _paid_strand(fastened:PackedVector2Array)->PackedVector2Array:
     # This is both the hit path and the drawn path. Never feed a paid
     # section back through the solver on the next press.
     if not moving_strand.is_empty():return moving_strand
-    if strand_turn!=unwound or strand_bias!=tail_bias:
-        strand=Cord.loose_path(0.0) if is_zero_approx(unwound) else Cord.feed(fastened,
-            Cord.tip_at(unwound,tail_bias),PackedVector2Array())
+    if strand_turn!=unwound:
+        strand=Cord.original.duplicate() if is_zero_approx(unwound) else Cord.feed(fastened,
+            _rim(start_phase+signed_angle,132.0),PackedVector2Array(),strand,signed_angle<0.0)
         strand_turn=unwound
-        strand_bias=tail_bias
     return strand
 
 func _has_point(point:Vector2)->bool:
@@ -172,7 +166,6 @@ func _gui_input(event:InputEvent)->void:
             seated=_attached()
             strand=Cord.feed(seated,_rim(start_phase+signed_angle,132.0),PackedVector2Array(),strand,signed_angle<0.0)
             strand_turn=unwound
-            strand_bias=tail_bias
         accept_event()
     elif event.is_action_pressed("ui_accept"):
         accept_event()
@@ -319,7 +312,7 @@ func _release_grip()->void:
     _stop_motion()
     var tip:=moving_strand[-1]
     var goal:=STRING_END if is_zero_approx(unwound) else Cord.rest_point(tip)
-    if tip.distance_to(goal)<.5 and not is_zero_approx(unwound):
+    if tip.distance_to(goal)<.5:
         _rest()
         return
     var tied:=_attached()
@@ -332,9 +325,8 @@ func _release_grip()->void:
 
 func _rest()->void:
     if is_zero_approx(unwound):seated.clear()
-    strand=Cord.loose_path(0.0) if is_zero_approx(unwound) else moving_strand.duplicate()
+    strand=Cord.original.duplicate() if is_zero_approx(unwound) else moving_strand.duplicate()
     strand_turn=unwound
-    strand_bias=tail_bias
     moving_strand.clear()
     queue_redraw()
 
@@ -389,8 +381,7 @@ func _draw()->void:
     if art and flap<1.0:
         draw_set_transform(-BODY.position*ratio,0.0,ratio)
         draw_texture_rect_region(art,CLOSED_IMAGE,CLOSED_IMAGE)
-        var tied:=moving_strand.is_empty() and is_zero_approx(unwound) and is_zero_approx(tail_bias) and grip_lift<=0.001
-        if cord_art and (not tied or opening):
+        if cord_art:
             var fastened:=_attached() if seated.is_empty() else seated
             Cord.draw_fastening(self,cord_art,art,fastened,1.0,1.0-slip)
             _button_face(WINDING_CENTER,Vector2(62,58),1.0)

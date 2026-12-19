@@ -698,7 +698,7 @@ func place_carried_exterior(parent:Control,id:String,box:Rect2)->Control:
     var face:=AuthoredMail.place(parent,role,box,_show_rae_ink(id),host.preferences.values.language=="en")
     if id=="mayor":
         const Dust = preload("res://scripts/campaign/mail_dust.gd")
-        Dust.attach(face,Dust.saved_coverage(journey,id),host.preferences.values.language=="en")
+        Dust.on_carried(face,journey,id,host.preferences.values.language=="en")
     if not has_mail_to_present(id):return face
     var native_size:=AuthoredMail.envelope_size(role)
     var ratio:=minf(box.size.x/native_size.x,box.size.y/native_size.y)

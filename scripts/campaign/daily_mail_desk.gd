@@ -35,6 +35,7 @@ var _keyboard_pickup_available_at:=0
 var _room_day:=0
 var _room_language:=""
 var _address_dust:Array[float]=[]
+var _address_trail:=""
 
 class DeskLetter extends Button:
     var face:Control
@@ -95,7 +96,10 @@ func refresh_room_pile()->bool:
     if _room_language!=controller.host.preferences.values.language:return false
     var batch:Array=BATCHES[_room_day-1]
     var pending:=_remaining(batch)
-    if "mayor" in pending and _address_dust!=preload("res://scripts/campaign/mail_dust.gd").saved_coverage(controller.journey,"mayor"):return false
+    if "mayor" in pending:
+        const Dust=preload("res://scripts/campaign/mail_dust.gd")
+        if _address_dust!=Dust.saved_coverage(controller.journey,"mayor"):return false
+        if _address_trail!=Dust.saved_trail(controller.journey):return false
     for id:String in pending:
         if not has_node("DeskLetter_"+id):return false
     for id:String in batch:
@@ -123,7 +127,10 @@ func configure(owner_node:Node,room_view:bool=false,spread_arrival:bool=false)->
     if small:
         _room_day=day
         _room_language=controller.host.preferences.values.language
-        if "mayor" in pending:_address_dust=preload("res://scripts/campaign/mail_dust.gd").saved_coverage(controller.journey,"mayor")
+        if "mayor" in pending:
+            const Dust=preload("res://scripts/campaign/mail_dust.gd")
+            _address_dust=Dust.saved_coverage(controller.journey,"mayor")
+            _address_trail=Dust.saved_trail(controller.journey)
     if small:
         pending.sort_custom(func(a:String,b:String)->bool:return SLOT_DEPTH[batch.find(a)]<SLOT_DEPTH[batch.find(b)])
     for id:String in pending:
@@ -221,7 +228,7 @@ func _letter(id:String,index:int,total:int)->Button:
         var paper:=AuthoredMail.place(face,role,Rect2(0,0,w,h),false,english)
         if id=="mayor":
             const Dust = preload("res://scripts/campaign/mail_dust.gd")
-            Dust.attach(paper,Dust.saved_coverage(controller.journey,id),english)
+            Dust.on_carried(paper,controller.journey,id,english)
         if role == "ordinary_closed" and not ink.is_empty():
             var label := UI.label(face,ink,Rect2(83,143,237,48),22,Color("49382b"))
             label.add_theme_font_override("font",preload("res://modules/restaurant/assets/fonts/lxgw_wenkai_lite.ttf"))
@@ -277,4 +284,3 @@ func invite(id:String)->void:
 
 func request_close()->void:
     controller.host._close(true)
-

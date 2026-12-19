@@ -14,12 +14,12 @@ func run()->void:
         await fresh(factor)
         for degree in range(0,721):
             seal.unwound=minf(deg_to_rad(float(degree)),seal.UNWIND_ANGLE)
-            seal.tail_bias=seal.Cord.resting_bias(seal.unwound,0.0)
+            seal.signed_angle=seal.unwound
             var here:Vector2=(seal.end_point-seal.BODY.position)/seal.BODY.size*seal.size
             check(seal.BODY.has_point(seal.end_point) and seal._has_point(here),
                 "a released end can be gripped at %s degrees, scale %s" % [degree,factor])
         seal.unwound=0.0
-        seal.tail_bias=0.0
+        seal.signed_angle=0.0
         if DisplayServer.get_name()!="headless":
             await compare_original(factor)
         for fixed_point:Vector2 in [UPPER,Vector2(769,990),Vector2(735,860)]:
@@ -53,11 +53,12 @@ func run()->void:
     await fresh()
     for degree in range(721):
         var angle:=deg_to_rad(float(degree))
-        var free:PackedVector2Array=seal.Cord.loose_path(angle)
-        var span:=free[0].distance_to(free[-1])
-        check(length_of(free)<span*1.13 and is_simple(free),"one clear shallow curve at degree "+str(degree))
-        check(free[0].is_equal_approx(seal.Cord.contact(angle)) and free[-1].is_equal_approx(seal.Cord.tip_at(angle)),"the visible loose line is continuous at degree "+str(degree))
-        check(free[-1].y<910.0,"the free end cannot protrude beside the lower stud at degree "+str(degree))
+        var seat:=Seal.Cord.fastened_path(angle)
+        var free:=Seal.Cord.feed(seat,around(angle),PackedVector2Array())
+        var total:=length_of(seat)+length_of(free)
+        check(absf(total-Seal.Cord.wrapped_length-Seal.Cord.free_length)<.03,"fixed length at degree "+str(degree))
+        check(free[0].is_equal_approx(seat[-1]) and free[-1].distance_to(around(angle))<.1,"continuous through both buttons "+str(degree))
+        check(seal.BODY.has_point(free[-1]),"recoverable tip "+str(degree))
     await mouse(TAIL,true)
     for radius:float in [400,900,2600,6000]:
         await move(UPPER+(TAIL-UPPER).normalized()*radius)
@@ -88,13 +89,6 @@ func length_of(path:PackedVector2Array)->float:
     var total:=0.0
     for i in range(1,path.size()):total+=path[i].distance_to(path[i-1])
     return total
-
-func is_simple(path:PackedVector2Array)->bool:
-    for i in range(path.size()-1):
-        for j in range(i+2,path.size()-1):
-            if Geometry2D.segment_intersects_segment(path[i],path[i+1],path[j],path[j+1])!=null:
-                return false
-    return true
 
 func capture_stage(label:String,factor:float)->void:
     if not out.is_empty() and factor==1 and DisplayServer.get_name()!="headless":
@@ -153,7 +147,13 @@ func compare_original(factor:float)->void:
     seal.show()
     await RenderingServer.frame_post_draw
     var result:=root.get_texture().get_image().get_region(box)
-    check(target.get_data()==result.get_data(),"sealed thread and both studs match original pixels "+str(factor))
+    # The new two courses deliberately replace the painted straight lines.
+    # Both paper buttons, their rivets and the envelope stay photographic.
+    for center:Vector2 in [UPPER,Seal.LOWER_BUTTON]:
+        var local:=Vector2i(screen(center))-box.position
+        var half:=roundi(16*factor)
+        var area:=Rect2i(local-Vector2i.ONE*half,Vector2i.ONE*2*half)
+        check(target.get_region(area).get_data()==result.get_region(area).get_data(),"original button face "+str([center,factor]))
     if not out.is_empty() and factor==1:
         target.save_png(out+"/original-seal.png")
         result.save_png(out+"/playing-seal.png")
