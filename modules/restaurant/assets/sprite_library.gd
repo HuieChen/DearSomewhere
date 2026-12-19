@@ -24,8 +24,10 @@ static var _prepared: Dictionary = {}
 # Register the larger painting on the original 58 x 94 canvas. Its painted
 # centre is (476, 782), 17 px above and left of the 17x canvas centre.
 # Keep one cached texture for the alpha mask, cut UVs and serving views.
+const ONION_PAINT := "res://modules/restaurant/assets/onion_closeup.png"
+
 static func _onion_closeup() -> Texture2D:
-	var source := preload("res://scripts/rebuild/raw_art.gd").read("res://modules/restaurant/assets/onion_closeup.png")
+	var source := Bitmap.take_image(ONION_PAINT, false)
 	if source == null: return null
 	var pixels := Image.create_empty(986,1598,false,source.get_format())
 	pixels.blit_rect(source,Rect2i(Vector2i.ZERO,source.get_size()),Vector2i(17,17))
@@ -635,6 +637,12 @@ const FIRST_SHELF := ["carrot","mushroom","tomato","egg","potato","cucumber","zu
 const RACK := ["oil","soy_sauce","sesame_oil","vinegar","honey","salt","pepper","sugar","cumin","curry","ketchup","mayonnaise","mustard","chili_sauce"]
 
 static func prepare_truck_stock(tree: SceneTree) -> void:
+	# Decode while the first shelf is being prepared. Imported textures stay
+	# on the resource queue. Only the loose onion PNG goes to the image worker.
+	const Cuts = preload("res://modules/restaurant/assets/cut_state_library.gd")
+	Cuts.request_interior()
+	if prepared_enabled and not _cache.has("prepared:onion") and FileAccess.file_exists(ONION_PAINT):
+		Bitmap.prepare_image(ONION_PAINT, false)
 	var started := Time.get_ticks_usec()
 	# Decode the supplied sheets while the cupboards are opening. A worker
 	# only handles private CPU images. Never read back a texture on a worker.
@@ -665,6 +673,8 @@ static func prepare_truck_stock(tree: SceneTree) -> void:
 			await tree.process_frame
 			started = Time.get_ticks_usec()
 	for id: String in RACK + FIRST_SHELF:
+		if id == "onion":
+			while Bitmap.preparing(ONION_PAINT): await tree.process_frame
 		food(id)
 		if Time.get_ticks_usec() - started >= 4000:
 			await tree.process_frame
@@ -693,7 +703,8 @@ static func prepare_truck_stock(tree: SceneTree) -> void:
 			await tree.process_frame
 			started = Time.get_ticks_usec()
 	await tree.process_frame
-	preload("res://modules/restaurant/assets/cut_state_library.gd").interior_sheet()
+	while Cuts.interior_pending(): await tree.process_frame
+	Cuts.interior_sheet()
 	# Warm the three shared serving textures before they are picked up.
 	for index in [1, 4, 5]:
 		gear(index)
