@@ -110,6 +110,10 @@ static func _bight(a:Vector2,b:Vector2,length:float,previous:PackedVector2Array,
     var axis:=Vector2.from_angle(-phase+.24*sin(2.0*phase))
     if direction.is_zero_approx():direction=axis
     direction=direction.slerp(axis,ring)
+    # On the first pull the strand is already pointing to the right.
+    # Keep the slack on that side until the line has peeled off the rim.
+    var leaving:=maxf(smoothstep(0.0,13.0,a.distance_to(TAIL_START)),smoothstep(245.0,320.0,length))
+    if leaving<1.0:direction=Vector2.from_angle(-.27).slerp(direction,leaving)
     # A downward pull past the lower cap stays on the unwinding side.
     if chord.y>0.0 and not back and at.x<0.0:
         direction=direction.slerp(Vector2.LEFT,smoothstep(100.0,215.0,chord.y)*(1.0-smoothstep(450.0,540.0,length)))
@@ -130,6 +134,8 @@ static func _bight(a:Vector2,b:Vector2,length:float,previous:PackedVector2Array,
             if length>520.0:limit=maxf(limit,absf(turn)-1.02)
             direction=last.normalized().rotated(clampf(turn,-limit,limit))
     var tangent:=direction.orthogonal()*side
+    # The two ends must fan out before turning back toward each other.
+    if length<300.0 and tangent.dot(chord)>0.0:tangent*= -1.0
     var base:=PackedVector2Array()
     var offset:=PackedVector2Array()
     for i in SAMPLES+1:

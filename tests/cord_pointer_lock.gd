@@ -20,7 +20,7 @@ func follow(sample: int, radius: float, factor: float, offset: Vector2) -> void:
         # the remeshed curve, reserving the free tail beyond the fingers.
         var drawn:PackedVector2Array = seal.loose_grip_path()
         var fibre:Vector2 = drawn[Seal.Cord.SAMPLES] if i>0 or drawn.size()>Seal.Cord.SAMPLES+1 else drawn[sample]
-        var tied:=Seal.Cord.fastened_path(seal.unwound)
+        var tied:=Seal.Cord.fastened_path(seal.unwound,seal.signed_angle<0.0)
         var available:float=Seal.Cord.free_length+Seal.Cord.wrapped_length-Seal.Cord.path_length(tied)-distal
         var finger:Vector2=target+offset+grab_offset
         if is_zero_approx(seal.unwound) and sample==-1:
@@ -48,7 +48,7 @@ func follow_at_full_reach(direction: float) -> void:
     var maximum_stretch := 0.0
     for degree in range(5, 720, 5):
         await move(around(direction*deg_to_rad(degree),radius.length()))
-        var remaining := Seal.Cord.fastened_path(seal.unwound)
+        var remaining := Seal.Cord.fastened_path(seal.unwound,seal.signed_angle<0.0)
         var exposed: PackedVector2Array = seal._paid_strand(remaining)
         var combined: float = Seal.Cord.path_length(remaining) + Seal.Cord.path_length(exposed)
         maximum_stretch = maxf(maximum_stretch, combined - original_length)
@@ -61,7 +61,7 @@ func follow_at_full_reach(direction: float) -> void:
 func check_fastening_contact() -> void:
     await RenderingServer.frame_post_draw
     var painted_frame := root.get_texture().get_image()
-    var remaining := Seal.Cord.fastened_path(seal.unwound)
+    var remaining := Seal.Cord.fastened_path(seal.unwound,seal.signed_angle<0.0)
     var exposed: PackedVector2Array = seal._paid_strand(remaining)
     # At a quarter turn the loose end joins the remaining outer wrap. Its
     # point of contact travels along that wrap as more length is paid out.
