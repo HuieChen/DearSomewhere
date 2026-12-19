@@ -29,6 +29,8 @@ var save_draft:Callable
 var dirty:=false
 var alert:Control
 var drag:Dictionary={}
+const Lift=preload("res://scripts/bookshop/book_lift.gd")
+var lift:Lift
 var next_turn:=0
 var last_pick:=""
 var rng:=RandomNumberGenerator.new()
@@ -77,12 +79,21 @@ func _notification(what:int)->void:
 		cancel_drag()
 		if is_inside_tree() and dirty:checkpoint_for_quit()
 
+func finish_lift()->void:
+	if lift:
+		var motion:=lift
+		lift=null
+		motion.finish()
+
 func cancel_drag()->void:
-	if drag.has("spine") and is_instance_valid(drag.spine):drag.spine.extract(Vector2.ZERO,true)
+	finish_lift()
+	if drag.has("spine") and is_instance_valid(drag.spine):release_stack(drag.spine,true)
 	drag.clear()
 	if is_instance_valid(sketch):sketch.cancel()
 
 func _input(event:InputEvent)->void:
+	if lift and (event is InputEventMouseButton or event is InputEventKey) and event.is_pressed():
+		finish_lift()
 	if is_instance_valid(workshop):
 		if event.is_action_pressed("ui_cancel"):
 			get_viewport().set_input_as_handled()
@@ -111,22 +122,32 @@ func _input(event:InputEvent)->void:
 			get_viewport().set_input_as_handled()
 	if drag.has("spine") and event is InputEventMouseMotion:
 		var pull:Vector2=get_global_transform().affine_inverse()*event.position-drag.start
-		drag.spine.extract(Vector2(clampf(pull.x,-51,48),clampf(pull.y,-7,25)),true)
+		var offset:Vector2=drag.offset+pull
+		# Follow the hand, with resistance beyond the edge of the open register.
+		var left:float=maxf(-142.,106.-drag.spine.rest.x)
+		drag.spine.extract(Vector2(clampf(offset.x,left,145.),clampf(offset.y,-12.,88.)),true)
+		if not lib.data.settings.get("reduce",false):
+			var drop:=minf(drag.spine.size.y-2.,maxf(0.,offset.y-10.)*.74)
+			for copy in canvas.get_children():
+				if copy is Pile and copy.rest.y<drag.spine.rest.y:copy.extract(Vector2(0,drop),true)
 		return
 	if not drag.is_empty() and event is InputEventMouseButton and not event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
 		get_viewport().set_input_as_handled()
 		var d:=drag
 		drag={}
-		if d.has("spine"):d.spine.extract(Vector2.ZERO,true)
-		if event.canceled:return
 		var pos:Vector2=get_global_transform().affine_inverse()*event.position
-		if not Rect2(Vector2.ZERO,size).has_point(pos):return
+		if event.canceled or not Rect2(Vector2.ZERO,size).has_point(pos):
+			if d.has("spine"):release_stack(d.spine)
+			return
 		var delta:Vector2=pos-d.start
 		if d.has("side"):
 			if delta.length()<14 or delta.x*d.side < -210:turn(d.side)
-		elif delta.length()<14 or (delta.y>35 and absf(delta.x)<150) or (absf(delta.x)>42 and absf(delta.y)<90):inspect(d.id)
+		elif delta.length()<14 or (delta.y>35 and absf(delta.x)<150) or (absf(delta.x)>42 and absf(delta.y)<90):
+			inspect(d.id)
+		else:release_stack(d.spine)
 
 func request_close()->void:
+	finish_lift()
 	if route.erase("focused_leaf"):
 		route.erase("enlarged")
 		draw_page()
@@ -140,8 +161,13 @@ func request_close()->void:
 	if history.is_empty():
 		closed.emit()
 		return
+	var previous:Control
+	var id:String=route.get("id","")
+	if route.screen=="inspect" and history.back().screen=="indie" and not route.get("back",false) and animate_copy(id):
+		previous=hold_canvas()
 	route=history.pop_back()
 	draw_page()
+	if previous:move_copy(previous,id,true)
 
 func changed()->void:
 	dirty=true
@@ -537,20 +563,25 @@ func spines()->void:
 		spine.gui_input.connect(func(e:InputEvent):
 			if e is InputEventMouseButton and e.pressed and e.button_index==MOUSE_BUTTON_LEFT:
 				press_sample(id)
-				drag={"id":id,"start":spine.get_transform()*e.position,"spine":spine}
+				drag={"id":id,"start":spine.get_transform()*e.position,"spine":spine,"offset":spine.position-spine.rest}
 				spine.accept_event())
 	var index:=row("Catalogue",w("shop.index"),614,go.bind("index"),true)
 	above.focus_next=above.get_path_to(index)
 	index.focus_previous=index.get_path_to(above)
 	press_sample(route.get("sample","S%02d"%Pile.ORDER[0]))
 
+func release_stack(spine:Pile,instant:=false)->void:
+	for copy in canvas.get_children():
+		if copy is Pile and copy.rest.y<=spine.rest.y:copy.extract(Vector2.ZERO,instant)
+
 func preview_copy(spine:Pile,id:String)->void:
 	if not drag.is_empty():return
-	spine.extract(Vector2(-16,0))
+	if lift:finish_lift()
+	if not lib.data.settings.get("reduce",false):spine.extract(Vector2(-13,4))
 	press_sample(id)
 
 func return_copy(spine:Pile)->void:
-	if drag.get("spine")!=spine:spine.extract(Vector2.ZERO)
+	if drag.is_empty() and not lift:spine.extract(Vector2.ZERO)
 
 func press_sample(id:String)->void:
 	if route.screen!="indie":return
@@ -570,11 +601,35 @@ func press_sample(id:String)->void:
 	sample.rotation=.037 if n%2 else -.046
 	Print.sample(sample,n,book.title,byline(book),en,.51)
 
+func animate_copy(id:String)->bool:
+	return Pile.ORDER.has(int(id.right(2))) and id.begins_with("S") and not lib.data.settings.get("reduce",false)
+
+func hold_canvas()->Control:
+	var old:=canvas
+	old.mouse_behavior_recursive=Control.MOUSE_BEHAVIOR_DISABLED
+	old.focus_behavior_recursive=Control.FOCUS_BEHAVIOR_DISABLED
+	canvas=null
+	return old
+
+func move_copy(previous:Control,id:String,reverse:bool)->void:
+	var stack:=canvas if reverse else previous
+	var view:=previous if reverse else canvas
+	var book:=volume(id)
+	var copy:Pile=stack.get_node("Spine"+id)
+	lift=Lift.new()
+	add_child(lift)
+	lift.begin(stack,view,copy,book.title,byline(book),en,reverse,finish_lift)
+
 func inspect(id:String)->void:
 	if not BOOKS.has(id):return
-	if route.screen=="indie":route.sample=id
+	finish_lift()
+	var previous:Control
+	if route.screen=="indie":
+		route.sample=id
+		if animate_copy(id):previous=hold_canvas()
 	cue.emit("letter_lift")
 	go("inspect",{"id":id})
+	if previous:move_copy(previous,id,false)
 
 func flip_cover()->void:
 	route.back=not route.get("back",false)

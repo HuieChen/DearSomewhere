@@ -18,6 +18,7 @@ var dye:Color
 var depth:Vector2
 var rest:Vector2
 var bottom:bool
+var face_only:=false
 var slide:Tween
 
 func bind_copy(n:int,title:String,author:String,en:bool,y:float,row:int,is_bottom:bool)->void:
@@ -36,7 +37,7 @@ func bind_copy(n:int,title:String,author:String,en:bool,y:float,row:int,is_botto
 	pivot_offset=size*.5
 	rotation_degrees=cut[4]
 	dye=Jacket.paper(n)
-	if row==0:
+	if not face_only:
 		var board:=Jacket.new()
 		board.imprint(n,title,author,en)
 		var slope:=Node2D.new()
@@ -100,35 +101,36 @@ func _draw()->void:
 	var h:=size.y
 	var right:=Vector2(w,0)
 	var foot:=Vector2(0,h)
-	var board:=2. if number in [3,8] else 5.
-	var rim:=outline()
-	for i in range(rim.size()):rim[i]+=Vector2(3,6)
-	for i in 3:
-		draw_colored_polygon(rim,Color("36201315"))
-		for j in range(rim.size()):rim[j]-=Vector2(1,2)
-	if bottom:
-		for i in 5:
-			draw_rect(Rect2(-5+i*2,h-6, w+21-i*4,22-i*3),Color("45250d10"))
-	# Exposed boards, hinge, and tipped-in print on the top copy.
-	draw_colored_polygon([Vector2.ZERO,depth,right+depth,right],dye.lightened(.13))
-	stroke(depth,right+depth,dye.darkened(.24),2)
-	stroke(depth*.073,right+depth*.073,Color("1c0f084f"),2)
-	stroke(depth*.106,right+depth*.106,Color("fff3c657"),1.5)
-	# Page block sits inside the boards. Shorter strokes show the signatures.
-	draw_colored_polygon([right,right+depth,size+depth,size],dye.darkened(.22))
-	var a:=right+Vector2(0,board)
-	var edge:=depth*.91
-	var paper:=Color("e4cea5") if number in [4,10] else Color("f6e7c8")
-	var block:=Vector2(0,h-board*2)
-	draw_colored_polygon([a,a+edge,a+edge+block,a+block],paper)
-	stroke(a+Vector2(0,2),a+edge+Vector2(0,2),Color("62381164"),4)
-	for i in range(6,int(block.y),4):
-		var line:=a+Vector2(0,i)
-		stroke(line+edge*(.05*(i%7)),line+edge*(1.-.04*(i%5)),Color("79532b49"),1.3)
-	if number==6:
-		var tie:=size+depth*.57-Vector2(0,h*.44)
-		draw_colored_polygon([tie,tie+Vector2(13,-12),tie+Vector2(26,49),tie+Vector2(16,45),tie+Vector2(11,56)],Color("a14b36"))
-		stroke(tie+Vector2(10,-8),tie+Vector2(21,46),Color("eb9c66"),1.5)
+	var board:=2. if number==3 else 5.
+	if not face_only:
+		var rim:=outline()
+		for i in range(rim.size()):rim[i]+=Vector2(3,6)
+		for i in 3:
+			draw_colored_polygon(rim,Color("36201315"))
+			for j in range(rim.size()):rim[j]-=Vector2(1,2)
+		if bottom:
+			for i in 5:
+				draw_rect(Rect2(-5+i*2,h-6, w+21-i*4,22-i*3),Color("45250d10"))
+		# Exposed boards, hinge, and tipped-in print on the top copy.
+		draw_colored_polygon([Vector2.ZERO,depth,right+depth,right],dye.lightened(.13))
+		stroke(depth,right+depth,dye.darkened(.24),2)
+		stroke(depth*.073,right+depth*.073,Color("1c0f084f"),2)
+		stroke(depth*.106,right+depth*.106,Color("fff3c657"),1.5)
+		# Page block sits inside the boards. Shorter strokes show the signatures.
+		draw_colored_polygon([right,right+depth,size+depth,size],dye.darkened(.22))
+		var a:=right+Vector2(0,board)
+		var edge:=depth*.91
+		var paper:=Color("e4cea5") if number in [4,10] else Color("f6e7c8")
+		var block:=Vector2(0,h-board*2)
+		draw_colored_polygon([a,a+edge,a+edge+block,a+block],paper)
+		stroke(a+Vector2(0,2),a+edge+Vector2(0,2),Color("62381164"),4)
+		for i in range(6,int(block.y),4):
+			var line:=a+Vector2(0,i)
+			stroke(line+edge*(.05*(i%7)),line+edge*(1.-.04*(i%5)),Color("79532b49"),1.3)
+		if number==6:
+			var tie:=size+depth*.57-Vector2(0,h*.44)
+			draw_colored_polygon([tie,tie+Vector2(13,-12),tie+Vector2(26,49),tie+Vector2(16,45),tie+Vector2(11,56)],Color("a14b36"))
+			stroke(tie+Vector2(10,-8),tie+Vector2(21,46),Color("eb9c66"),1.5)
 	# Curved shoulders and highlights on the cloth.
 	var bow:=2. if board<3 else 6.
 	var front:=PackedVector2Array([Vector2.ZERO,right,right+Vector2(bow*.65,5),right+Vector2(bow,h*.29),
@@ -173,4 +175,3 @@ func _draw()->void:
 	draw_rect(Rect2(0,0,w,3),Color("2d140c50"))
 	draw_rect(Rect2(-1,4,w+2,2),Color("fff5ca46"))
 	draw_rect(Rect2(0,h-4,w,4),Color("160e0b48"))
-
