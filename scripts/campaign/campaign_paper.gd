@@ -1280,6 +1280,11 @@ func _inspection() -> void:
             var fact:String=desk.finding
             if fact.is_empty():fact=pages[page].get("field_note",["",""])[int(english)]
             notice.text=fact
+    # Let the player search first. Reuse the slip, never cover a finding or
+    # a save warning, and never use the loop label itself as a question.
+    desk.search_stalled.connect(func():
+        if desk.get_parent()!=area or page in seen or not notice.text.is_empty() or not last_save_notice.is_empty():return
+        notice.text=_search_question(entry,english))
     read_detail.call()
     desk.examined.connect(read_detail)
     desk.spread_examined.connect(func(_index:int):read_detail.call())
@@ -1289,6 +1294,16 @@ func _inspection() -> void:
         _card_match_actions()
         _refresh_card_evidence()
         if page in seen and answer.get("card_match","")!=step.card_match:read_detail.call()
+
+func _search_question(entry:Dictionary,english:bool)->String:
+    match expected_token:
+        "music_found:1":
+            return _tr("刚才的声音是从哪儿冒出来的？","Where did that sound come from?") if page==0 else _tr("封面上写了谁的名字吗？","Is there a name on the cover?")
+        "grandmother:1":
+            return entry.question[int(english)] if page==0 else _tr("外婆是怎么把信封扣上的？","How did Grandma fasten the envelope?")
+        "war_letter:0":return _tr("信封上还贴了张便签。谁留的？","Who left the note on the envelope?")
+        "blank:0":return _tr("布面上还能辨出字吗？","Can you make out any lettering on the fabric?")
+    return entry.question[int(english)]
 
 func _invite_inspection(desk:Desk)->void:
     if not last_save_notice.is_empty() or not is_instance_valid(desk):return

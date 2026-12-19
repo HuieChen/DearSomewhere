@@ -107,20 +107,22 @@ func prompt() -> String:
         "lamp":
             if d.get("peeled",false) or d.get("l",false) or d.get("voucher",false):
                 return tr2("斜照柜台账页。压痕里的书号和这本书一样吗？","Tilt the counter lamp. Does the imprint match the book number?")
-            return tr2("斜照账页，找出 Maya 那本节目单的书号。","Tilt the lamp to find the number for Maya’s programme.")
+            return tr2("Maya 那本节目单的书号擦掉了。灯下还能看见压痕。","The number for Maya’s programme is gone. The lamplight catches an impression.")
         "stub":return tr2("柜台账本里夹着半张回执。","Half a receipt is in the counter ledger.")
-        "peel":return tr2("掀开书皮右下角，核对里面的原编号。","Lift the lower right corner of the wrapper to check the old number.")
+        "peel":return tr2("书皮翘起了一角，底下好像还有一张标签。","There’s another label peeking out under the loose corner.")
         "open":
-            if d.get("read",false):return tr2("编号对上了。翻开装订台上的书，看看封底。","The number matches. Open the book on the bench and check the back cover.")
+            if d.get("read",false):return tr2("编号对上了。这本书的封底怎么这么厚？","The number matches. Why is the back cover so thick?")
             return tr2("翻开装订台上的书，看看封底。","Open the book on the bench and check the back cover.")
         "book1":return tr2("对照入库编号，看看书架上的书脊。","Look for the ledger number on the book spines.")
         "left":
             if not d.get("voucher",false):return tr2("看看封底里夹着什么。","Check the pockets inside the back cover.")
             return tr2("装订台上，书的封底还夹着半张回执。","There’s still a torn stub inside the book on the bench.")
         "voucher":return tr2("封底的纸袋里还露着一张凭单。","A slip sticks out of the back pocket.")
-        "turn_l","turn_r":return tr2("在装订台把残票翻到有红章的一面。","At the bench, flip the stub to reveal the red seal.")
-        "l","r":return tr2("在装订台把残票移到纸夹下，齿口相对。","At the bench, slide the stubs under the clips with the tears facing in.")
-        "unfold":return tr2("展开柜台灯座旁的凭单。","Unfold the slip by the lamp at the counter.")
+        "turn_l","turn_r":return tr2("装订台上的残票，背面也印了东西。","There’s ink on the back of a stub on the binding bench.")
+        "l","r":return tr2("装订台的纸夹下，两半红印能合成一个圆吗？","Do the two halves of the seal make a circle under the clips on the bench?")
+        "unfold":
+            if int(d.get("fold",0))==1:return tr2("还有一道折痕，场次会不会藏在下面？","One fold left. Is the show time tucked underneath?")
+            return tr2("柜台灯旁的凭单折得这么小，里面写了什么？","The slip by the counter lamp is folded up tight. What’s inside?")
         "late":return tr2("那天有两场演出。凭单对应柜台账本上的哪一行？","Two shows that night. Which entry in the counter ledger matches the slip?")
         "file":return tr2("把凭单放进柜台的资料袋，和回执收在一起。","File the slip with the receipt in the pocket at the counter.")
     return tr2("在柜台压下核验章，收好节目单。","Stamp the file at the counter to keep the programme.")
@@ -657,7 +659,7 @@ func act(key:String,at:Vector2,drag:bool) -> void:
         d.book=clampi(int(key.right(1)),0,4)
         d.view="bind"
         if _book()==1:note(prompt(),"wood")
-        elif d.get("read",false):note(tr2("书号不对，回书架换一本。","Wrong number. Try another book on the shelf."),"wood")
+        elif d.get("read",false):note(tr2("这本是 %s，账页上的压痕是 %s。","This book says %s. The impression in the ledger reads %s.")%[CODES[_book()],CODES[1]],"wood")
         else:note(tr2("这是原装书皮。柜台账页上还留着书号的压痕。","An original cover. The counter ledger bears an imprint of the book number."),"wood")
         return
     match key:

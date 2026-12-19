@@ -259,6 +259,9 @@ func _gui_input(event:InputEvent)->void:
     mouse_default_cursor_shape=CURSOR_ARROW if idx<0 else (CURSOR_DRAG if _hits[idx].move else CURSOR_POINTING_HAND)
     queue_redraw()
     if event is InputEventMouseMotion:
+        if not _down.is_empty() and not (event.button_mask & MOUSE_BUTTON_MASK_LEFT):
+            cancel_hand()
+            return
         _track_drag()
     elif event.button_index==MOUSE_BUTTON_RIGHT:
         cancel_hand()

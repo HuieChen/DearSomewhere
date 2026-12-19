@@ -439,7 +439,10 @@ func prompt()->String:
         return tr2("用吸水纸压住湿墨。","Blot the wet ink.")
     if d.get("tool","") in PIECES:return _clue(i)
     if _mask()==0:return tr2("顺着撕痕，拼回三块红纸。","Match the three pieces to the torn edges.")
-    if _mask() in [1,2,4]:return tr2("还差两片。","Two pieces left.")
+    match _mask():
+        1:return tr2("金线接上了。上面那行白字还缺一截。","The gold stripe lines up. Part of the white lettering is still missing.")
+        2:return tr2("白字连起来了。下面那道金线呢？","The letters line up. What about the gold stripe below?")
+        4:return tr2("白边齐了。那道金线从哪儿断开的？","The white edges meet. Where does the gold stripe break off?")
     return _clue(i)
 
 func hints()->Array:
