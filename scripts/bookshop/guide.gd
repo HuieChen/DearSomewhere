@@ -118,6 +118,9 @@ static func directions(d,link:Array,index:int,visit:Callable)->void:
 	var details:=Print.print_on(button,subjects,Rect2(0,39,454,63),18,d.INK,false)
 	details.name="Subjects"
 	details.vertical_alignment=VERTICAL_ALIGNMENT_TOP
+	# PaperUI measures the UI face before the book type is set. Keep the
+	# complete 23-character rows on one line and room for two English lines.
+	details.add_theme_font_size_override("font_size",18 if d.en else 19)
 	for label:Label in [heading,details]:
 		label.mouse_filter=Control.MOUSE_FILTER_IGNORE
 		label.add_theme_font_override("font",preload("res://scripts/bookshop/editions.gd").FACE)

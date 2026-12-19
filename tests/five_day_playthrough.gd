@@ -1096,15 +1096,25 @@ func walk_round(day:int)->bool:
     return true
 
 func observe_end()->void:
+    # A console flush can stall the render thread, especially on machines
+    # under pressure. Time the film and check each cue in place, log after it.
+    var record:=PackedStringArray()
     var seen:={}
     var captions:={}
     var images:={}
     var complete:=false
+    var timing:={}
+    var last_frame:=0
     var limit:=Time.get_ticks_msec()+400000
     while Time.get_ticks_msec()<limit and is_instance_valid(host) and not host.stage.get_meta("closing_finished",false):
         await process_frame
         var film:=node("EndingReel")
         if film==null:continue
+        var tick:=Time.get_ticks_usec()
+        var phase:String=film.phase
+        if not timing.has(phase):timing[phase]=PackedInt64Array()
+        if last_frame>0:timing[phase].append(tick-last_frame)
+        last_frame=tick
         if film.away and root.unfocusable:
             print("QA_RETURN_TO_UNFOCUSABLE_WINDOW ",film.phase," ",film.clock)
             film._notification(Node.NOTIFICATION_WM_WINDOW_FOCUS_IN)
@@ -1120,7 +1130,7 @@ func observe_end()->void:
                     verify(film.current.get_meta("planned_texture",false),"rendered memory "+str(film.index))
                     var painted:=film.current.get_child(0) as TextureRect
                     verify(painted!=null and painted.texture!=null and painted.texture==film.prepared.get(film.plan[film.index][1]),"memory uses its own artwork "+str(film.index))
-                    print("REEL_ART ",film.index," ",film.plan[film.index][1])
+                    record.append(str("REEL_ART ",film.index," ",film.plan[film.index][1]))
                 if film.index>=0 and film.clock-float(film.plan[film.index][0])>1.85:
                     var view:="scene-%02d"%int(film.index)
                     if not seen.has(view):mark=view
@@ -1134,7 +1144,7 @@ func observe_end()->void:
                     verify(captions.size()==film.words.size() and captions.size()>=20,"complete monologue")
                     verify(images.size()==film.plan.size(),"complete memory sequence")
                     verify(film.caption.modulate.a==0 and host.stage.get_meta("score_gain",1)==0,"quiet sky after the last line")
-                    print("END_OBSERVED captions=",captions.size()," shots=",images.size()," duration=",film.duration)
+                    record.append(str("END_OBSERVED captions=",captions.size()," shots=",images.size()," duration=",film.duration))
                     complete=true
                     mark="last-sky"
                 elif film.clock>5 and mark=="":mark="story-%02d"%int(film.clock/15)
@@ -1149,13 +1159,21 @@ func observe_end()->void:
             seen[mark]=true
             if mark=="walk":
                 verify(node("ClosingBlack").modulate.a<.01 and film.flight.promenade<19.1,"uncovered promenade with the credits rolling")
-                print("WALK_OBSERVED ",film.flight.promenade)
+                record.append(str("WALK_OBSERVED ",film.flight.promenade))
             if mark=="studio":
                 verify(seen.has("walk"),"the promenade is shown before the studio credit")
                 var note:=node("TownOrigins") as Label
                 if verify(note!=null and note.is_visible_in_tree(),"production note appears at the end of the full journey"):
                     verify(note.modulate.a>.99 and note.get_line_count()==2,"both lines are readable")
                     verify(note.position.y+note.size.y<node("StudioCredit").position.y,"the two credits stay clear of each other")
-                    print("STUDIO_NOTE ",note.text.replace("\n"," "))
-            print("WATCH_END ",mark," ",film.clock)
+                    record.append(str("STUDIO_NOTE ",note.text.replace("\n"," ")))
+            record.append(str("WATCH_END ",mark," ",film.clock))
             await shot("reel-"+mark)
+            # Keep this interval too. The responsiveness driver only waits
+            # for drawing here. Its timed film does not encode screenshots.
+    for segment:String in timing:
+        var times:PackedInt64Array=timing[segment]
+        if times.is_empty():continue
+        times.sort()
+        record.append(str("REEL_TIMING ",segment," samples=",times.size()," p95_us=",times[int(.95*times.size())]," max_us=",times[-1]))
+    print("\n".join(record))

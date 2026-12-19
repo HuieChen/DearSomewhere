@@ -111,16 +111,15 @@ func store(table:String,key:String,value:Variant)->bool:
 	else:next[table][key]=value
 	return commit(next)
 
-func remember(id:String,anchor:Dictionary)->bool:
+func remember(id:String,anchor:Dictionary,turned:=false)->bool:
 	if not readable(id):return false
 	var next:=data.duplicate(true)
 	var key:=id+"-en" if id.begins_with("S") and anchor.get("language")=="en" else id
 	if anchor.get("language")=="zh" and preload("res://scripts/bookshop/editions.gd").translated(id):
 		key+="-zh"
-	# A cancelled page preview never reaches remember(). Save the hint with the new position.
-	var prior:Dictionary=next.anchors.get(key,{})
-	if next.last==id and not prior.is_empty() and prior.get("edition")==anchor.get("edition") and prior.get("paragraph")!=anchor.get("paragraph"):
-		next.seen.turn=true
+	# A bookmark, a search hit or inspecting the facing leaf also changes
+	# the anchor. Only an actual page turn teaches the corner control.
+	if turned:next.seen.turn=true
 	next.anchors[key]=anchor
 	next.last=id
 	return commit(next)

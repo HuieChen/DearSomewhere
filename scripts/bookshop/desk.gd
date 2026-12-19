@@ -41,7 +41,8 @@ var last_text:RichTextLabel
 var duration:Label
 var draft:Dictionary
 var sketch:Control
-var turning:Tween
+const Leaf=preload("res://scripts/bookshop/turn_leaf.gd")
+var turning:Leaf
 var pagination:Dictionary={}
 var sound_bed:AudioStreamPlayer
 
@@ -87,6 +88,7 @@ func finish_lift()->void:
 
 func cancel_drag()->void:
 	finish_lift()
+	finish_turn()
 	if drag.has("spine") and is_instance_valid(drag.spine):release_stack(drag.spine,true)
 	drag.clear()
 	if is_instance_valid(sketch):sketch.cancel()
@@ -103,10 +105,20 @@ func _input(event:InputEvent)->void:
 		get_viewport().set_input_as_handled()
 		request_close()
 		return
+	if drag.has("side") and event is InputEventMouseMotion:
+		var pull:Vector2=get_global_transform().affine_inverse()*event.position-drag.start
+		var distance:float=-pull.x*drag.edge
+		if pull.length()>=14.:drag.moved=true
+		if distance>8. and not turning:prepare_turn(drag.side)
+		if turning:turning.follow(distance,pull.y)
+		get_viewport().set_input_as_handled()
+		return
 	if route.screen=="reader" and not route.has("focused_leaf") and event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
 		if not event.canceled and drag.is_empty():turn(1 if event.button_index==MOUSE_BUTTON_WHEEL_DOWN else -1)
 		get_viewport().set_input_as_handled()
 		return
+	if turning and drag.is_empty() and event is InputEventMouseButton and event.pressed:
+		finish_turn()
 	if event is InputEventKey and event.pressed:
 		var focus:=get_viewport().gui_get_focus_owner()
 		if event.is_command_or_control_pressed() and event.keycode==KEY_S:
@@ -118,7 +130,9 @@ func _input(event:InputEvent)->void:
 			sketch.undo(event.shift_pressed)
 			get_viewport().set_input_as_handled()
 		if route.screen=="reader" and event.keycode in [KEY_LEFT,KEY_RIGHT,KEY_PAGEUP,KEY_PAGEDOWN]:
-			turn(1 if event.keycode in [KEY_RIGHT,KEY_PAGEDOWN] else -1)
+			var step:=1 if event.keycode in [KEY_RIGHT,KEY_PAGEDOWN] else -1
+			if event.keycode in [KEY_LEFT,KEY_RIGHT]:step*=reading_direction()
+			if drag.is_empty():turn(step)
 			get_viewport().set_input_as_handled()
 	if drag.has("spine") and event is InputEventMouseMotion:
 		var pull:Vector2=get_global_transform().affine_inverse()*event.position-drag.start
@@ -139,10 +153,12 @@ func _input(event:InputEvent)->void:
 		var pos:Vector2=get_global_transform().affine_inverse()*event.position
 		if event.canceled or not Rect2(Vector2.ZERO,size).has_point(pos):
 			if d.has("spine"):release_stack(d.spine)
+			if d.has("side"):return_leaf()
 			return
 		var delta:Vector2=pos-d.start
 		if d.has("side"):
-			if delta.length()<14 or delta.x*d.side < -210:turn(d.side)
+			if (not d.moved and delta.length()<14) or delta.x*d.edge < -210:turn(d.side)
+			else:return_leaf()
 		elif delta.length()<14 or pulled_clear(delta):
 			inspect(d.id)
 		else:release_stack(d.spine)
@@ -298,13 +314,18 @@ func input(id:String,r:Rect2,value:String,placeholder:String,multi:=false)->Cont
 	UI.place(box,canvas,r)
 	return box
 
+func reading_direction()->int:
+	if str(route.id).begins_with("S"):return 1
+	return -1 if Editions.edition(edition_key(route.id)).get("rtl",false) else 1
+
 func turn_target(id:String,side:int)->void:
-	var b:=action(id,"◀" if side<0 else "▶",Rect2(207 if side<0 else 1288,728,105,66),turn.bind(side))
+	var edge:=side*reading_direction()
+	var b:=action(id,"◀" if edge<0 else "▶",Rect2(207 if edge<0 else 1288,728,105,66),turn.bind(side))
 	b.accessibility_name=L("上一页","Previous page") if side<0 else L("下一页","Next page")
 	b.tooltip_text=b.accessibility_name
 	b.gui_input.connect(func(e:InputEvent):
 		if e is InputEventMouseButton and e.pressed and e.button_index==MOUSE_BUTTON_LEFT:
-			drag={"start":b.position+e.position,"side":side}
+			drag={"start":b.position+e.position,"side":side,"edge":edge,"moved":false}
 			b.accept_event())
 
 func draw_page()->void:
@@ -318,6 +339,9 @@ func draw_page()->void:
 	sketch=null
 	duration=null
 	last_text=null
+	build_canvas()
+
+func build_canvas()->void:
 	canvas=Control.new()
 	UI.place(canvas,self,Rect2(0,0,1600,900))
 	var screen:String=route.screen
@@ -1230,7 +1254,9 @@ func reader()->void:
 			var b:=action("Ribbon"+str(index),str(spread_at(pages,bookmark.anchor)+1),Rect2(1420,194+82*index,88,64),jump.bind(bookmark.anchor),true)
 			b.tooltip_text=bookmark.title
 		index+=1
-	if timer_active:duration=label("",Rect2(1446,794,150,48),20,Print.STOCK,true)
+	if timer_active:
+		duration=label("",Rect2(1446,794,150,48),20,Print.STOCK,true)
+		duration.name="ReadingTime"
 	var bed:String=settings.get("sound","")
 	if bed!="" and not sound_bed.playing:
 		sound_bed.stream=preload("res://assets/audio/foley/sea_bed.ogg")
@@ -1253,11 +1279,19 @@ func place_ink(binding:String,n:int,box:Rect2,parent:Control)->void:
 	pic.material=mat
 	pic.texture_filter=TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 
-func focus_leaf(n:int)->void:
-	if not ok(lib.remember(route.id,anchor_at(route.id,n)),"journal_turn"):return
+func focus_leaf(n:int,turned:=false)->void:
+	if not ok(lib.remember(route.id,anchor_at(route.id,n),turned),"journal_turn"):return
+	var button:=turn_focus()
 	route.focused_leaf=n
 	route.anchor=anchor_at(route.id,n)
 	draw_page()
+	Leaf.restore_button(canvas,button)
+
+func turn_focus()->NodePath:
+	var focused:=get_viewport().gui_get_focus_owner()
+	if focused and focused.get_parent()==canvas and focused.name in [&"Next",&"Prev"]:
+		return canvas.get_path_to(focused)
+	return NodePath()
 
 func focused_page(binding:String)->void:
 	var n:=int(route.focused_leaf)
@@ -1282,49 +1316,88 @@ func focused_page(binding:String)->void:
 	label("%d  /  %d"%[n+1,count],Rect2(1385,220,186,60),22,Color("ffefce"),true)
 	action("Magnify","整页" if enlarged else "再放大",Rect2(1402,309,154,62),func():route.enlarged=not enlarged;draw_page(),true)
 	action("FoldBack","回到书里",Rect2(1402,645,154,64),request_close,true)
-	if n>0:action("Prev","上一页",Rect2(45,419,150,66),turn.bind(-1),true)
-	if n+1<count:action("Next","下一页",Rect2(1402,419,154,66),turn.bind(1),true)
+	var rtl:=reading_direction()<0
+	if n>0:action("Prev","上一页",Rect2(1402 if rtl else 45,419,150,66),turn.bind(-1),true)
+	if n+1<count:action("Next","下一页",Rect2(45 if rtl else 1402,419,154,66),turn.bind(1),true)
 	if enlarged:label("滚动查看全页",Rect2(1379,535,200,62),18,Color("ffefce"),true)
 
+func prepare_turn(side:int)->void:
+	if lib.data.settings.get("reduce",false):return
+	var p:int=route.p+side
+	if p<0 or p>=route.pages.size():return
+	# Typeset the facing spread just once. The classic reader populates and
+	# clears parts in place, so isolate the two changed records until release.
+	var current:=route
+	var previous:=canvas
+	var clock:=duration
+	route=current.duplicate()
+	route.anchor=current.pages[p].anchor
+	route.erase("quote")
+	route.erase("source")
+	if not str(route.id).begins_with("S"):
+		route.pages=current.pages.duplicate()
+		for index in [current.p,p]:route.pages[index]=current.pages[index].duplicate()
+	build_canvas()
+	turning=Leaf.new()
+	add_child(turning)
+	turning.begin(previous,canvas,route,side*reading_direction())
+	route=current
+	canvas=previous
+	duration=clock
+
+func finish_turn()->void:
+	if not turning:return
+	var sheet:=turning
+	turning=null
+	sheet.finish(canvas)
+
+func return_leaf()->void:
+	if turning:turning.release(false,finish_turn)
+
 func turn(side:int)->void:
-	if route.screen!="reader" or Time.get_ticks_msec()<next_turn:return
+	if route.screen!="reader" or not drag.is_empty():return
+	if Time.get_ticks_msec()<next_turn:
+		if turning and not turning.settle:return_leaf()
+		return
+	if turning and turning.settle:finish_turn()
 	if route.has("focused_leaf"):
 		var n:=int(route.focused_leaf)+side
 		if n>=0 and n<Editions.edition(edition_key(route.id)).length:
 			next_turn=Time.get_ticks_msec()+130
-			focus_leaf(n)
+			focus_leaf(n,true)
 		return
 	var p:int=route.p+side
 	if p<0 or p>=route.pages.size():return
 	next_turn=Time.get_ticks_msec()+130
-	if not jump(route.pages[p].anchor):return
-	if lib.data.settings.get("reduce",false):return
-	var book:=canvas.get_node("OpenVolume") as Binding
-	var leaf_width:=800-book.edge
-	var paper:=ColorRect.new()
-	paper.color=book.paper
-	UI.place(paper,canvas,Rect2(800 if side==1 else book.edge,book.top,leaf_width,852-book.top*1.59))
-	book.apply_stock(paper,p)
-	paper.pivot_offset=Vector2(0 if side==1 else leaf_width,paper.size.y*.5)
-	paper.mouse_filter=MOUSE_FILTER_STOP
-	turning=paper.create_tween().set_trans(Tween.TRANS_SINE)
-	turning.tween_property(paper,"scale:x",0.0,.09)
-	turning.tween_property(paper,"scale:x",-1.0,.08)
-	turning.parallel().tween_property(paper,"modulate:a",0.0,.08)
-	turning.tween_callback(paper.queue_free)
+	if not turning:prepare_turn(side)
+	if not turning:
+		jump(route.pages[p].anchor,true)
+		return
+	if not ok(lib.remember(route.id,turning.pending.anchor,true),"journal_turn"):
+		return_leaf()
+		return
+	route=turning.pending
+	canvas=turning.incoming
+	last_text=null
+	duration=canvas.get_node_or_null("ReadingTime")
+	if is_instance_valid(alert):alert.queue_free()
+	turning.release(true,finish_turn)
 
-func jump(anchor:Dictionary)->bool:
+func jump(anchor:Dictionary,turned:=false)->bool:
+	finish_turn()
 	var depth:=history.size()
 	while depth>0 and route.screen!="reader":
 		depth-=1
 		if history[depth].screen=="reader":break
 	if route.screen!="reader" and (history.is_empty() or history[depth].screen!="reader"):return false
-	if not ok(lib.remember(route.id,anchor),"journal_turn"):return false
+	if not ok(lib.remember(route.id,anchor,turned),"journal_turn"):return false
+	var button:=turn_focus() if turned else NodePath()
 	while history.size()>depth:route=history.pop_back()
 	route.anchor=anchor
 	route.erase("quote")
 	route.erase("source")
 	draw_page()
+	Leaf.restore_button(canvas,button)
 	return true
 
 func paint_marks(text:RichTextLabel,id:String,selection:=Vector2i(-1,-1))->void:
@@ -1410,6 +1483,7 @@ func offset_at(text:RichTextLabel,pos:Vector2)->int:
 
 func capture_selection(text:RichTextLabel,id:String,n:int,pos:Vector2)->void:
 	if not is_instance_valid(text) or not text.is_inside_tree():return
+	if route.screen!="reader" or not canvas.is_ancestor_of(text):return
 	if is_instance_valid(last_text) and text!=last_text:
 		last_text.deselect()
 		paint_marks(last_text,id)
