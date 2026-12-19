@@ -38,11 +38,9 @@ func run()->void:
     await wait_ready()
     await settle(.5)
     await check_desk()
-    host.sound.shutdown()
-    host.queue_free()
-    await process_frame
     print("WORKSHOP_RESUME ",checks," ",errors)
-    quit(0 if errors.is_empty() else 1)
+    if errors.is_empty():root.propagate_notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+    else:quit(1)
 
 func check_desk()->void:
     if not await click("WindowWritingChair"):return
