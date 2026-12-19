@@ -212,6 +212,9 @@ static func mount(bar:Control,campaign:Node)->void:
         line.add_theme_font_override("font",UI.ACTION_FONT)
         line.add_theme_constant_override("line_spacing",0)
         line.clip_text=true
+        # The theme's initial font can grow a Label when it enters the tree.
+        # Fit the final lettering to the shaded strip after setting the face.
+        line.size=box.size*HUD_SCALE
         button.rows.append(line)
     button.tick=_check_mark(button,0,HUD_SCALE,"TaskHudCompletionTick")
     button.tick.hide()
@@ -265,12 +268,29 @@ static func _check_mark(parent:Control,row:int,scale:float,mark_name:String)->Co
         tick.draw.connect(func():UI.draw_check(tick,tick.size*.5,scale))
     return tick
 
-static func open(campaign:Node)->void:
+class TaskSheet extends TextureRect:
+    func _input(event:InputEvent)->void:
+        if not event is InputEventMouseButton:return
+        var direction:=UI.paper_step(event,self)
+        if not direction:return
+        var arrow:=get_node_or_null("NextTaskPage" if direction>0 else "PreviousTaskPage") as Button
+        if arrow==null:return
+        get_viewport().set_input_as_handled()
+        if not arrow.disabled:arrow.pressed.emit()
+
+static func open(campaign:Node,bookmark:Dictionary={})->void:
     var host:Control=campaign.host
     var root:Control=host._overlay(false,.20,true)
     root.name="CampaignTasks"
     root.set_meta("paper_overlay",false) # Close the flat sheet in place.
-    _show_page(campaign,root,0)
+    # Keep only the detour in memory. A fresh opening or a different job
+    # starts on the front, with both optional questions folded again.
+    var page:=0
+    if not bookmark.is_empty() and bookmark.token==campaign.journey.token() and bookmark.day==campaign.journey.state.day:
+        page=bookmark.page
+        for key:String in ["asked_route","asked_suitcase"]:
+            if bookmark[key]:root.set_meta(key,true)
+    _show_page(campaign,root,page)
 
 static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=true)->void:
     var host:Control=campaign.host
@@ -337,14 +357,14 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
             slots.append({"entry":entry,"text":pieces[part],"first":part==0})
     var page_size:=ROW_TOP.size()
     var page_count:=ceili(float(slots.size())/page_size)
+    page_index=clampi(page_index,0,page_count-1)
     var first:=page_index*page_size
-    if first < 0 or first >= slots.size():return
     var previous:=root.get_node_or_null("TaskSlip")
     if previous:
         root.remove_child(previous)
         previous.queue_free()
     var visible_rows:=mini(page_size, slots.size()-first)
-    var paper:=TextureRect.new()
+    var paper:=TaskSheet.new()
     paper.name="TaskSlip"
     paper.mouse_filter=Control.MOUSE_FILTER_IGNORE
     root.add_child(paper)
@@ -413,6 +433,8 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
     close.accessibility_name=host._tr("合上任务单","Put the task slip away")
     var current:Dictionary=journey.current_step()
     var away:bool=not current.is_empty() and not campaign.at(str(current.place))
+    var resume:=open.bind(campaign,{"token":journey.token(),"day":journey.state.day,"page":page_index,
+        "asked_route":root.get_meta("asked_route",false),"asked_suitcase":root.get_meta("asked_suitcase",false)})
     var next_action:Callable=campaign.satchel
     var caption_text:String=host._tr("背包","Bag")
     var room:int=campaign.task_room()
@@ -433,7 +455,7 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
     elif away and host.view!="postal_loft":
         action_name="TasksToMap"
         caption_text=host._tr("地图","Map")
-        next_action=host._map.bind(campaign.show_tasks,false)
+        next_action=host._map.bind(resume,false)
     elif irene:
         action_name="TasksToInspect"
         var reading:Dictionary=journey.work("war_letter").get("answer",{})
@@ -449,7 +471,8 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
     if resume_reading:
         bag.accessibility_name=host._tr("继续读艾琳的信","Resume reading Irene’s letter")
     bag.name=action_name
-    var notes:=UI.tool_action(paper,host._tr("随信手记","Notes"),Rect2(Vector2(1046,729)-region.position,Vector2(160,52)),campaign.show_mail_records)
+    root.set_meta("resume_task_sheet",resume)
+    var notes:=UI.tool_action(paper,host._tr("随信手记","Notes"),Rect2(Vector2(1046,729)-region.position,Vector2(160,52)),campaign.show_mail_records.bind(0.0,false,0.0,resume))
     notes.name="OpenMailRecords"
     notes.accessibility_name=host._tr("随信手记","Field notes")
     if page_count>1:
