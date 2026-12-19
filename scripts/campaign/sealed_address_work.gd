@@ -79,8 +79,11 @@ func configure(token:String,saved:Dictionary,english:bool)->void:
     original.mouse_filter=MOUSE_FILTER_IGNORE
     if mode=="dust":
         dust_amount=Dust.remaining(progress)
+        # JSON round-trips turn stored indices into floats. Rebuild once so
+        # clearing a resumed patch cannot add a second copy of its index.
+        progress.done=[]
         for i in Dust.PATCH_COUNT:
-            if dust_amount[i]<=0.0 and i not in progress.done:progress.done.append(i)
+            if dust_amount[i]<=0.0:progress.done.append(i)
         dust_layer=Dust.attach(original,dust_amount,en,str(progress.get("bristles","")))
     if mode=="pieces":
         Mail.place_rae_enclosure(self,Mail.RAE_ENCLOSURE)
@@ -435,7 +438,7 @@ func drop()->void:
         "dust":
             brush=BRUSH_HOME
             pointer=home()
-            if progress.done.size()==Dust.PATCH_COUNT:
+            if dust_amount.max()<=0.0:
                 save_progress()
                 complete()
         "mask":

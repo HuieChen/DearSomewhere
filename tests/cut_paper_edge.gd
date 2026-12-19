@@ -76,7 +76,7 @@ func cut_again(d)->void:
     var sheet=d.front.item()
     if not verify(sheet.masks.size()==1,"first crop committed"):return
     for tool in ["line","tear","free"]:
-        await press("move")
+        if d.front.tool!="move":await press("move")
         await tap(at)
         await press("cut")
         await press(tool)

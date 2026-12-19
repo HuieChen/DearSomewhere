@@ -104,7 +104,7 @@ func run()->void:
             if not work.finished:await stroke(work,start,mid+half*178)
         await settle(.3)
         var clean:=await inspect(work,tag+"-clean")
-        verify(work.finished and is_instance_valid(node("CivicAddress")),"clean handoff "+tag)
+        verify(work.finished and is_instance_valid(node("CivicAddress")),"clean handoff "+tag+" "+str([work.finished,work.dust_amount,work.progress.done,work.dust_layer.writing.name]))
         verify(almost.distance_to(clean)<maxf(2.5,clean.length()*.04),"no pop on final wipe "+tag)
         work.queue_free()
         await process_frame
