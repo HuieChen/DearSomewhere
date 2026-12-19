@@ -153,9 +153,10 @@ func finish_board(view:Control,game)->void:
 func repeat_taps(view:Control,board:Control,day:int,at:Vector2,mass:float)->void:
 	tag="%d-repeat"%day
 	var target:=at
-	if day==3:
+	if day in [3,4]:
 		for f in board.faces.values():
 			if f.body.get_meta("id")=="carrot":target=board.project(f.body.position,f.body)
+		if day==4:at=target
 	if day==5:
 		for i in 2:
 			turner_pointer(view,at,"down")
@@ -199,8 +200,11 @@ func repeat_taps(view:Control,board:Control,day:int,at:Vector2,mass:float)->void
 	verify(board._armed and not board._stroke,"stay in hand after the last tap")
 	verify(absf(total-mass)<.00001,"repeat conserves both ingredients")
 	if day==3:verify(tomato==2 and carrot==2,"one tap per ingredient lands in order")
+	elif day==4:verify(tomato==1 and carrot==3,"two taps on a firmer carrot")
 	elif day==5:verify(tomato>=4 and carrot==1,"a held second click keeps chopping")
 	else:verify(tomato==3 and carrot==1,"two taps make two cuts in the same ingredient")
+	turner_pointer(view,Vector2(822,140),"hover")
+	await create_timer(.22).timeout
 	await snap("done")
 	await click_at(Vector2(320,146),view)
 	await create_timer(.36).timeout
