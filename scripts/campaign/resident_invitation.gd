@@ -48,7 +48,13 @@ static func offer(host:Control, occasion:String, accepted:Callable, chat:=Callab
     var portrait:String=bindings.get(resident,SuppliedCast.portrait_key(resident))
     # Asking about another object continues the exchange with the same people.
     paper._presented = not portrait.is_empty() and previous_portrait == portrait
-    host._hide_shop_speaker(paper)
+    # The trial takes place at the hatch, outside the shop interior.
+    # Let the paper portraits take over from the same two street actors.
+    if host.view=="world" and occasion in ["trial","kitchen","after_trial"]:
+        host._hide_courier_for_closeup(true)
+        host._track_conversation_actors(paper,"chef")
+    else:
+        host._hide_shop_speaker(paper)
     host.modal=paper
     UI.place(paper,host,Rect2(0,0,1600,900))
     paper.cue.connect(host.sound.play)

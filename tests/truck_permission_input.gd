@@ -124,8 +124,15 @@ func run()->void:
 	while not is_instance_valid(host.modal) and Time.get_ticks_msec()<limit:await process_frame
 	check(is_instance_valid(host.modal) and host.modal.name=="ResidentInvitation" and host.modal.get_meta("occasion","")=="trial","approach the chef instead of opening the satchel")
 	await create_timer(.54).timeout
+	var scene_chef=host._street_road.world.get_node("Resident_chef")
+	var task_cue=host._street_road.world.get_node_or_null("CampaignInteract")
+	check(not is_instance_valid(task_cue) or not task_cue.is_visible_in_tree(),"no street task cue over the chef invitation")
+	check(host.walker.self_modulate.a < .05 and scene_chef.portrait.self_modulate.a < .05,"only the two paper actors remain")
 	await capture_pan("trial-right")
 	if is_instance_valid(host.modal):host._close()
+	await create_timer(.24).timeout
+	check(host.walker.self_modulate.a > .95 and scene_chef.portrait.self_modulate.a > .95,"street actors restored when the player leaves")
+	check(not is_instance_valid(task_cue) or task_cue.is_visible_in_tree(),"the task remains available")
 	j.state=original
 	j.state.finished=true
 	j.state.flight_pending=true
