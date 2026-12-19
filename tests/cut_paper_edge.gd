@@ -55,6 +55,29 @@ func outline(vertices:Array[Vector2])->void:
         await process_frame
     await settle(.2)
 
+func check_preview(front,tool:String)->void:
+    if not verify(front.preview_sheet!=null,"a visible preview for "+tool):return
+    var trial:Dictionary=front.item().duplicate(true)
+    trial.masks.append(front.pending)
+    var paper:BitMap=front.visible_mask(front.texture(trial))
+    var image:Image=front.preview_sheet.get_image()
+    if not verify(paper!=null and image.get_size()==paper.get_size(),"same print scale "+tool):return
+    var data:=image.get_data()
+    var filled:=0
+    var rim:=0
+    var mismatch:=0
+    for y in image.get_height():
+        for x in image.get_width():
+            var i:=(y*image.get_width()+x)*4
+            var shown:=data[i+3]>0
+            if shown!=paper.get_bit(x,y):mismatch+=1
+            if not shown:continue
+            if data[i]>data[i+1]:rim+=1
+            else:filled+=1
+    verify(mismatch==0,"tint and edge stay on the retained paper "+tool+" mismatches="+str(mismatch))
+    verify(filled>0 and rim>0,"both body and rim are visible "+tool)
+    print("PREVIEW ",tool," fill=",filled," rim=",rim," mismatches=",mismatch)
+
 func cut_again(d)->void:
     if d.folio.closed:
         await tap(Vector2(268,355))
@@ -71,6 +94,7 @@ func cut_again(d)->void:
     if not verify(d.front.tool=="box","Cut is immediately usable"):return
     await drag(Vector2(724,362),Vector2(820,487))
     if not verify(not d.front.pending.is_empty(),"drag a box before choosing any subtool"):return
+    check_preview(d.front,"box")
     await press("Inside")
     var before:=JSON.stringify(d.leaf().layers)
     var sheet=d.front.item()
@@ -96,12 +120,15 @@ func cut_again(d)->void:
         if not verify(not d.front.pending.is_empty(),"cut visible print after cropping "+tool):return
         verify(JSON.stringify(d.leaf().layers)==before,"preview leaves draft intact "+tool)
         verify(not d.status.visible,"failed attempt clears on a valid cut "+tool)
+        check_preview(d.front,tool)
         await shot("cut-preview-"+tool)
         if tool=="free":
             await press("Cancel")
             verify(JSON.stringify(d.leaf().layers)==before,"cancel retains original crop")
+            verify(d.front.preview_sheet==null,"cancel clears tint")
             return
         await press("Both")
+        verify(d.front.preview_sheet==null,"no tint on committed halves "+tool)
         verify(d.leaf().layers.size()==2,"both halves on paper "+tool)
         await shot("cut-both-"+tool)
         await press("Undo")

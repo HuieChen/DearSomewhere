@@ -8,6 +8,7 @@ var origin:=Vector2.ZERO
 var travel:=Vector2.ZERO
 var active:=false
 var pending:Dictionary={}
+var preview_sheet:ImageTexture
 var cache:Dictionary={}
 var hit_masks:Dictionary={}
 var used_bounds:Dictionary={}
@@ -227,22 +228,17 @@ func _draw()->void:
 		else:
 			var tex:=texture(d)
 			if tex:draw_texture_rect(tex,rect(d),false,Color(1,1,1,d.get("opacity",1)))
-		if i==selected and not office.review:
+		if i==selected and not office.review and pending.is_empty():
 			var edge:=(rect(d) if d.get("masks",[]).is_empty() else paper_bounds(d)).grow(3)
 			var hue:=Color("ae5637") if d.get("locked",false) else Color("45766a")
 			draw_rect(edge,Color(hue,.55),false,1.4,true)
 			for p in [edge.position,edge.end]:draw_circle(p,4,hue)
 	draw_set_transform_matrix(Transform2D.IDENTITY)
 	if before_text:return
-	if not pending.is_empty():
-		draw_set_transform_matrix(pose(item()))
-		var shape:=points(pending.path)
-		var r:=rect(item())
-		var corners:=PackedVector2Array([r.position,Vector2(r.end.x,r.position.y),r.end,Vector2(r.position.x,r.end.y)])
-		for piece in Geometry2D.intersect_polygons(shape,corners):
-			draw_colored_polygon(piece,Color("5497804d"))
-			piece.append(piece[0])
-			draw_polyline(piece,Color("944f39"),2.0/item().zoom,true)
+	if not pending.is_empty() and preview_sheet:
+		var d:=item()
+		draw_set_transform_matrix(pose(d))
+		draw_texture_rect(preview_sheet,rect(d),false,Color(1,1,1,d.get("opacity",1)))
 	elif tool=="box" and not item().is_empty():
 		var d:=item()
 		var tr:=pose(d)
@@ -250,7 +246,7 @@ func _draw()->void:
 		if stroke.size()>1 and stroke[0].distance_to(stroke[-1])>=5:
 			var inv:=tr.affine_inverse()
 			var a:=inv*stroke[0]
-			r=Rect2(a,inv*stroke[-1]-a).abs().intersection(rect(d))
+			r=Rect2(a,inv*stroke[-1]-a).abs().intersection(paper_bounds(d))
 		if not r.has_area():return
 		draw_set_transform_matrix(tr)
 		var px:float=1.0/d.zoom
@@ -292,6 +288,7 @@ func release_hand()->void:
 func cancel()->void:
 	release_hand()
 	pending={}
+	preview_sheet=null
 	office.refresh()
 
 func use(next:String)->void:
@@ -458,7 +455,31 @@ func prepare_cut()->void:
 	if cache_cut(cut_key(trial),inside)==null:return
 	cut.outside=true
 	if cache_cut(cut_key(trial),outside)==null:return
+	preview_sheet=preview_cut(inside,vec(d.dims)*d.zoom)
 	pending={"path":path,"outside":false}
+
+# Use the actual retained pixels, including earlier cuts and gaps in a print.
+# Keep both the tint and the inner rim on the paper. Build once at mouse-up.
+func preview_cut(inside:Image,display_size:Vector2)->ImageTexture:
+	var sz:=inside.get_size()
+	var bounds:=inside.get_used_rect()
+	var pixels:=inside.get_data()
+	var dx:=maxi(1,roundi(1.6*sz.x/display_size.x))
+	var dy:=maxi(1,roundi(1.6*sz.y/display_size.y))
+	var tint:=Color("5497804d")
+	var rim:=Color("944f39")
+	var overlay:=Image.create_empty(sz.x,sz.y,false,Image.FORMAT_RGBA8)
+	for y in range(bounds.position.y,bounds.end.y):
+		for x in range(bounds.position.x,bounds.end.x):
+			var i:=(y*sz.x+x)*4+3
+			if pixels[i]<=20:continue
+			var at_edge:=(x<dx or y<dy or x+dx>=sz.x or y+dy>=sz.y
+				or pixels[i-4*dx]<=20 or pixels[i+4*dx]<=20
+				or pixels[i-4*sz.x*dy]<=20 or pixels[i+4*sz.x*dy]<=20)
+			var ink:=rim if at_edge else tint
+			ink.a*=pixels[i]/255.0
+			overlay.set_pixel(x,y,ink)
+	return ImageTexture.create_from_image(overlay)
 
 func confirm(outside:bool,both:bool)->void:
 	if pending.is_empty():return
@@ -549,4 +570,3 @@ func _gui_input(e:InputEvent)->void:
 				office.message(office.t("从纸片中间划过。","Slice across the paper."))
 		release_hand()
 		if not pending.is_empty():office.refresh()
-
