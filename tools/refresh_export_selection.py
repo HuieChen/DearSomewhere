@@ -193,7 +193,8 @@ def runtime_selection(path):
     if not path.startswith(addon):
         return True
     name = path[len(addon):]
-    return not (name.startswith(("views/", "components/", "test_scene."))
+    # DMSettings preloads test_scene.tscn even outside the editor.
+    return not (name.startswith(("views/", "components/"))
                 or name.endswith("_plugin.gd") or name in {
                     "plugin.gd", "example_balloon/ExampleBalloon.tscn",
                     "example_balloon/SmallExampleBalloon.tscn",
