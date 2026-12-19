@@ -53,6 +53,15 @@ const REACH_TIME := .12
 var _reach_from := Vector2.INF
 var _reach_elapsed := 0.0
 var _tap_released := false
+var _reach_time := REACH_TIME
+# Keep one follow-up press while the current cut lands. Never replay
+# a long backlog after the cook has stopped clicking.
+var _next_tap := Vector2.INF
+var _next_held := false
+var _repeat_at := Vector2.INF
+var _repeat_batch := ""
+var _repeat_left := 0.0
+var _step_over := Vector2.ZERO
 var _pickup_at := Vector2.INF
 var _bounce := 0.0
 var _draw_through := Vector2.ZERO
@@ -143,6 +152,9 @@ func enter() -> void:
 
 func stop_gesture() -> void:
 	_armed = false
+	_next_tap = Vector2.INF
+	_repeat_left = 0.0
+	_step_over = Vector2.ZERO
 	_carry_from = Vector2.INF
 	_turn_remaining = 0.0
 	_turn_speed = 0.0
@@ -351,6 +363,7 @@ func _process(dt:float) -> void:
 	var next_step := minf(dt,MAX_WRIST_STEP)
 	var first_step := _usual_frame if dt>MAX_WRIST_STEP else next_step
 	_bounce = maxf(0,_bounce-(first_step if _bounce==_contact_time else next_step))
+	if _bounce==0.0 and not _reach_from.is_finite(): _step_over = Vector2.ZERO
 
 	_lift = move_toward(_lift,1.0 if _armed else 0.0,dt*10.0)
 	# Compress the shadow as soon as the button goes down. Only real
@@ -361,9 +374,12 @@ func _process(dt:float) -> void:
 			var arc := angle_difference(_angle,_travel_angle)
 			if not is_zero_approx(arc): _start_turn(arc)
 		if _turning: _advance_turn(first_step if _turn_elapsed==0.0 else next_step)
+	_repeat_left = maxf(0.0,_repeat_left-dt)
 	if _reach_from.is_finite():
 		_reach_elapsed += first_step if _reach_elapsed==0.0 else next_step
-		if _reach_elapsed>=REACH_TIME: _finish_reach()
+		if _reach_elapsed>=_reach_time: _finish_reach()
+	elif _next_tap.is_finite():
+		_advance_tap()
 	elif _stroke:
 		_hold_cut(dt)
 	if _tip_for<=0:
@@ -463,7 +479,7 @@ func _knife_pose(parked := false, heading := _angle) -> Transform2D:
 	var angle := heading + rock + 2.0*(EDGE_TIP-EDGE_HEEL).angle()
 	var at := _blade + Vector2(0,5*sink)
 	if _reach_from.is_finite():
-		at = _reach_from.lerp(at,smoothstep(0.0,REACH_TIME,_reach_elapsed))
+		at = _reach_from.lerp(at+_step_over,smoothstep(0.0,_reach_time,_reach_elapsed))
 	if not _armed and not parked:
 		# Lift the grip against its own shadow without leaving its hit area.
 		at += Vector2(-3,-8)*_hover_height
@@ -474,6 +490,7 @@ func _knife_pose(parked := false, heading := _angle) -> Transform2D:
 		var phase := 1.0-_bounce/_contact_time
 		var feed := smoothstep(0.0,.48,phase)*(1.0-smoothstep(.48,1.0,phase))
 		var draw := smoothstep(0.0,.24,phase)*(1.0-smoothstep(.76,1.0,phase))
+		at += _step_over*(1.0-smoothstep(0.0,.48,phase))
 		at += feed*_press_shift + draw*_draw_through*(smoothstep(.24,.76,phase)-.5)
 	var pose := Transform2D(angle,Vector2(1,-1)*KNIFE_SCALE,0.0,at)
 	pose.origin -= pose.basis_xform(_anchor)
@@ -518,6 +535,10 @@ func _press_cut(p: Vector2, continuous := false) -> void:
 		else:
 			_follow_cut(axis)
 			_split(body,line,axis,true)
+			if _hits==1 and _stroke and _press_at.distance_to(_aim)<PICKUP_SLOP:
+				_repeat_at = _press_at
+				_repeat_batch = _held_batch
+				_repeat_left = .50
 		return
 
 func _drop_edge_cut(pose:Transform2D, rise := Vector2.ZERO) -> void:
@@ -642,16 +663,20 @@ func _split(body: RigidBody2D, line: PackedVector2Array, axis: Vector2, press :=
 		_hits += 1
 		_held_batch = str(body.get_meta("batch_uid",""))
 
-func _begin_cut(p:Vector2) -> void:
-	if not _armed:
+func _begin_cut(p:Vector2, follow := false) -> void:
+	if not _armed or follow:
 		_reach_from = _knife_pose()*EDGE_CENTRE
 		_reach_elapsed = 0.0
+		_reach_time = REACH_TIME if not _armed else clampf(_reach_from.distance_to(p)/5800.0,.066,.112)
+	_step_over = Vector2.ZERO
+	if not _armed:
 		_armed = true
 		_hovered = false
 		_hover_height = 0.0
 		_tip_for = 0.0
 		_travel_angle = cut_angle(Vector2.LEFT)
 		game.world.audio.play_effect("knife_lift",.55)
+	_next_tap = Vector2.INF
 	_bounce = 0.0
 	_picked_up = false
 	_grip_mode = false
@@ -663,11 +688,40 @@ func _begin_cut(p:Vector2) -> void:
 	_aim = p
 	_blade = p
 
+func _near_seam(p:Vector2) -> bool:
+	return _repeat_left>0.0 and p.distance_to(_repeat_at)<PICKUP_SLOP
+
+func _advance_tap() -> void:
+	# A new target can be approached once the first edge is down. The
+	# original ingredient needs its own separation time before another cut.
+	var p := _next_tap
+	var seam := _near_seam(p)
+	if _bounce>0.0 and (_contact_time-_bounce<.04 or (seam and _bounce>.08)): return
+	_next_tap = Vector2.INF
+	var target := p
+	if seam:
+		# Preview the neighbouring slice as the edge lifts. The actual
+		# strike still checks the material's cooldown and painted outline.
+		target = _next_piece(p,_repeat_batch,true)
+		if not target.is_finite(): return
+	elif not _food_hit(p):
+		return
+	var remaining := _bounce
+	_press_at = p
+	_begin_cut(p,true)
+	_reach_time = maxf(_reach_time,remaining+.017)
+	_step_over = target-p
+	if seam: _held_batch = _repeat_batch
+	_tap_released = not _next_held
+
 func _finish_reach() -> void:
 	_reach_from = Vector2.INF
-	_try_cut(_blade)
-	if _hits==0 and (_tap_released or _blade.distance_to(_press_at)<12.0):
-		_press_cut(_blade)
+	if not _step_over.is_zero_approx():
+		_press_cut(_blade+_step_over,true)
+	else:
+		_try_cut(_blade)
+		if _hits==0 and (_tap_released or _blade.distance_to(_press_at)<12.0):
+			_press_cut(_blade)
 	if _tap_released: _end_stroke()
 
 func _hold_cut(dt:float) -> void:
@@ -681,6 +735,10 @@ func _hold_cut(dt:float) -> void:
 		_press_cut(_aim,true)
 		return
 	if _aim.distance_to(_last_contact)>156.0: return
+	var next := _next_piece(_aim,_held_batch)
+	if next.is_finite(): _press_cut(next,true)
+
+func _next_piece(aim:Vector2,batch:String,preview := false) -> Vector2:
 	# Move across the same ingredient, following its actual separating
 	# halves. Wide pieces come first. Stop when only small dice remain.
 	var next := Vector2.INF
@@ -688,10 +746,11 @@ func _hold_cut(dt:float) -> void:
 	var normal := (EDGE_TIP-EDGE_HEEL).rotated(_travel_angle).normalized().orthogonal()
 	for record in faces.values():
 		var body:RigidBody2D = record.body
-		if not game.prep.available(body) or str(body.get_meta("batch_uid",""))!=_held_batch: continue
-		if not game.world._board_cut_candidate(body) or float(body.get_meta("source_fraction",1.0))<.17: continue
+		if not game.prep.available(body) or str(body.get_meta("batch_uid",""))!=batch: continue
+		if not preview and not game.world._board_cut_candidate(body): continue
+		if float(body.get_meta("source_fraction",1.0))<.17: continue
 		var center := project(body.position,body)
-		if center.distance_to(_aim)>155.0 or not _art_hit(record,center): continue
+		if center.distance_to(aim)>155.0 or not _art_hit(record,center): continue
 		var lo := INF
 		var hi := -INF
 		for vertex:Vector2 in record.outline:
@@ -701,7 +760,7 @@ func _hold_cut(dt:float) -> void:
 		if hi-lo>maxf(50.0,widest):
 			next = center
 			widest = hi-lo
-	if next.is_finite(): _press_cut(next,true)
+	return next
 
 func _rotate_edge(clockwise := true) -> void:
 	# A deliberate turn has a direction, unlike a symmetric swipe cut.
@@ -759,6 +818,7 @@ func _art_hit(record:Dictionary,p:Vector2) -> bool:
 
 func _pick_knife(p:Vector2) -> void:
 	_pickup_at = p
+	_repeat_left = 0.0
 	# A second press on the wood is a re-grip, even partway through
 	# the handoff. Change the pivot without moving the painted knife.
 	# Sink and feed are already applied in _knife_pose, exactly once.
@@ -842,7 +902,6 @@ func _gui_input(event: InputEvent) -> void:
 			stop_gesture()
 		elif event.pressed:
 			if game.prep.cancel(): accept_event(); return
-			if _tap_released: _finish_reach()
 			var p:Vector2 = event.position
 			if _armed and _carry_from.is_finite() and _handle_hit(p):
 				_pick_knife(p)
@@ -855,6 +914,15 @@ func _gui_input(event: InputEvent) -> void:
 					else: game.prep._send([record.body])
 					accept_event()
 					return
+			if _tap_released and not _food_hit(p) and not _near_seam(p):
+				_rest_knife()
+				accept_event()
+				return
+			if _armed and BOARD_AREA.has_point(p) and (_tap_released or _near_seam(p) or (_bounce>0 and _food_hit(p))):
+				_next_tap = p
+				_next_held = true
+				accept_event()
+				return
 			_press_at = p
 			if not _armed and _handle_hit(p):
 				_pick_knife(p)
@@ -863,6 +931,10 @@ func _gui_input(event: InputEvent) -> void:
 			elif _armed:
 				_rest_knife()
 		elif _armed:
+			if _next_tap.is_finite():
+				_next_held = false
+				accept_event()
+				return
 			if _reach_from.is_finite():
 				# Commit at contact even if the mouse moves away after a quick click.
 				_blade = event.position
@@ -901,6 +973,12 @@ func _gui_input(event: InputEvent) -> void:
 		if not _armed:
 			_hovered = _handle_hit(event.position)
 			return
+		if _next_tap.is_finite():
+			if _next_held:
+				if event.button_mask & MOUSE_BUTTON_MASK_LEFT: _next_tap = event.position
+				else: _next_tap = Vector2.INF
+			accept_event()
+			return
 		if _tap_released:
 			accept_event()
 			return
@@ -912,6 +990,8 @@ func _gui_input(event: InputEvent) -> void:
 				return
 			_grip_motion(event.position)
 		elif _stroke:
+			if _reach_from.is_finite() and event.position.distance_to(_press_at)>=PICKUP_SLOP:
+				_step_over = Vector2.ZERO
 			_blade = event.position
 			if not _reach_from.is_finite(): _try_cut(_blade)
 		else:
