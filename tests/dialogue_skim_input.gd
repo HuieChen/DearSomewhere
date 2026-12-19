@@ -38,7 +38,7 @@ func run()->void:
         if not verify(arrow!=null and panel!=null,"dialogue open"):break
         var target:=arrow.get_global_rect().get_center()
         await pointer(target,"down")
-        await settle(1.9)
+        await settle(.72+.34*panel.get_node("DialogueSkim").pages[panel.locale].size())
         await pointer(target,"up")
         await settle(.28)
         if not verify(is_instance_valid(panel) and node("AskResident")!=null and node("AskResident").visible,"hold stops at question "+str(day)):break

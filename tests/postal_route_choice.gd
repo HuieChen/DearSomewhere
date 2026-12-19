@@ -24,6 +24,9 @@ func take_at_counter(id:String)->bool:
     if not verify(mail!=null,"letter on the close desk "+id):return false
     await click_at(mail.get_global_transform()*(mail.size*.5))
     await wait_ready()
+    if id=="cici_forward":
+        if not verify(node("ObjectH1")!=null,"the forwarding insert opens with the letter"):return false
+        if not await click("CloseFolio"):return false
     return verify(host.campaign.journey.current_id()==id and is_instance_valid(host.modal),"chosen mail opens "+id)
 
 func choose_other_letter()->void:

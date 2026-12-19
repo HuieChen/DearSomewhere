@@ -652,15 +652,18 @@ func scroll_passage(direction:int)->bool:
 	scroll.value=clampf(scroll.value+direction*maxf(scroll.page-overlap,scroll.page*.5),0.0,bottom)
 	return true
 
+func can_leave_passage() -> bool:
+	# The question and the arrow must both finish the current line first.
+	if _closing or _showing_choices or _locked:return false
+	if is_instance_valid(_spoken) and _spoken.visible_characters>=0:
+		_spoken.visible_characters=-1
+		return false
+	return not _entering and not scroll_passage(1)
+
 func _advance() -> void:
 	if _closing or _showing_choices:return
 	get_viewport().set_input_as_handled()
-	if _locked:return
-	if is_instance_valid(_spoken) and _spoken.visible_characters>=0:
-		_spoken.visible_characters=-1
-		return
-	if _entering:return
-	if scroll_passage(1):return
+	if not can_leave_passage():return
 	cue.emit("flip")
 	if _managed_session!=null:_advance_managed()
 	elif _choices.is_empty():_locked=true;advanced.emit()

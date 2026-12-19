@@ -162,7 +162,12 @@ func enter_story_shop(place: String) -> bool:
 func before_extract()->bool:
     return false
 
-func inspect_insert(_token:String)->bool:
+func inspect_insert(token:String)->bool:
+    # This route exercises the alternate exterior / loupe solution.
+    # The continuous folio route instead completes the puzzle in hand.
+    if node("EvidenceFolio")!=null:
+        if not await click("CloseFolio"):return false
+        return verify(node("EvidenceFolio")==null and host.campaign.journey.token()==token,"return to the same paper "+token)
     return true
 
 func check_inserts()->void:
@@ -652,6 +657,9 @@ func play_one_visit(language:String,quarrel_choice:String,check_map:bool,toured:
         await shot("last-writing-table")
     if token in ["portfolio:2","dog_gift:1","radio:1","theo:1","solmere:1","food_application:2","maya_truth:letter"]:
         await shot("post-"+token.replace(":","-"))
+    if journey.token()!=token:return true
+    var inspected_ok:bool=await inspect_insert(token)
+    if not verify(inspected_ok,"inspect insert if present "+token):return false
     if token=="offer:0":
         # Leave the paper after spotting the first mark, then use the same
         # desk a returning player sees. The collected letter and mark must persist.
@@ -670,9 +678,6 @@ func play_one_visit(language:String,quarrel_choice:String,check_map:bool,toured:
             if not verify(is_instance_valid(dock) and dock.get_parent().carrying,"counter magnifier is already in hand above the collected letter"):return false
         elif not await open_current():return false
         if not verify(is_instance_valid(node("CampaignFinish")) and 0 in journey.work("offer").get("answer",{}).get("seen",[]),"return to the marked private envelope"):return false
-    if journey.token()!=token:return true
-    var inspected_ok:bool=await inspect_insert(token)
-    if not verify(inspected_ok,"inspect insert if present "+token):return false
     if journey.token()==token:
         await operate(journey,current,token,language,quarrel_choice)
     else:

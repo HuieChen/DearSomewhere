@@ -1271,12 +1271,12 @@ func turn(side:int)->void:
 	if route.has("focused_leaf"):
 		var n:=int(route.focused_leaf)+side
 		if n>=0 and n<Editions.edition(edition_key(route.id)).length:
-			next_turn=Time.get_ticks_msec()+170
+			next_turn=Time.get_ticks_msec()+130
 			focus_leaf(n)
 		return
 	var p:int=route.p+side
 	if p<0 or p>=route.pages.size():return
-	next_turn=Time.get_ticks_msec()+170
+	next_turn=Time.get_ticks_msec()+130
 	if not jump(route.pages[p].anchor):return
 	if lib.data.settings.get("reduce",false):return
 	var book:=canvas.get_node("OpenVolume") as Binding
@@ -1288,9 +1288,9 @@ func turn(side:int)->void:
 	paper.pivot_offset=Vector2(0 if side==1 else leaf_width,paper.size.y*.5)
 	paper.mouse_filter=MOUSE_FILTER_STOP
 	turning=paper.create_tween().set_trans(Tween.TRANS_SINE)
-	turning.tween_property(paper,"scale:x",0.0,.12)
-	turning.tween_property(paper,"scale:x",-1.0,.11)
-	turning.parallel().tween_property(paper,"modulate:a",0.0,.11)
+	turning.tween_property(paper,"scale:x",0.0,.09)
+	turning.tween_property(paper,"scale:x",-1.0,.08)
+	turning.parallel().tween_property(paper,"modulate:a",0.0,.08)
 	turning.tween_callback(paper.queue_free)
 
 func jump(anchor:Dictionary)->bool:

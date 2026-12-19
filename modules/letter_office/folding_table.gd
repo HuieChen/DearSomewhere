@@ -108,11 +108,14 @@ func _process(delta:float)->void:
 		if is_inside_tree():queue_redraw()
 
 func snapshot()->Dictionary:
-	return {"stage":stage,"postage":stamp,"fold":fold_visual,"finish":working.serialize()}
+	# SEND is a deferred callback, never a restorable interaction. Resume
+	# the finished wax instead of pairing a sealed envelope with a flat sheet.
+	return {"stage":"WAX_SEAL" if stage=="SEND" else stage,"postage":stamp,"fold":fold_visual,"finish":working.serialize()}
 
 func restore(saved:Dictionary)->void:
 	if saved.is_empty():return
 	stage=str(saved.get("stage","FOLDING"))
+	if stage=="SEND" and saved.get("finish",{}).get("phase","")=="COOL":stage="WAX_SEAL"
 	if stage not in ["FOLDING","ENVELOPE","WAX_SEAL"]:stage="FOLDING"
 	stamp=str(saved.get("postage","Lighthouse"))
 	working.restore(saved.get("finish",{}))

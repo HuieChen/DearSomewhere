@@ -123,8 +123,11 @@ func run()->void:
             verify(campaign._morning_transcript(en)==before and not campaign._morning_seen(),"interrupted answer is retryable")
             if not await click("OpeningMossnerBubble"):break
             await settle(.35)
-            if not await reach_question(day>1):break
-            if day>1:capture_turn("Anne",node("AskResident").text)
+            if not await reach_question(true):break
+            # Anne also speaks the final line of the first day's exchange.
+            # Her optional question is its own entry, not another wrapped page.
+            last_speaker=""
+            capture_turn("Anne",node("AskResident").text)
             if not await click("AskResident"):break
         var pages:int=0
         while node("CampaignConversation")!=null and pages<10:
@@ -133,14 +136,15 @@ func run()->void:
             if not is_instance_valid(spoken):break
             verify(spoken.get_theme_font_size("normal_font_size")*root.get_final_transform().get_scale().x>=19.5,"counter ink at 960 "+str(day))
             verify(spoken.get_content_height()<=spoken.size.y+1,"current handoff fits the actual paper "+str(day))
-            if day>1:capture_page()
+            capture_page()
             if pages==0:
                 check_counter_frame(day,"morning")
                 await shot("morning-"+str(day))
             await click(host.modal.advance_name)
             pages+=1
         print("MORNING ",day," advances=",pages)
-        verify(pages>0 and pages<=(8 if ask_more else 3),"ordinary handoff stays short and the extra story is optional")
+        var source:Array=reply if ask_more else campaign._counter_exchange(day)
+        verify(pages>0 and pages==campaign._dialogue_pages(source,lang).size(),"all pages of the chosen exchange before handoff")
         if not verify(node("DailyMailDesk")!=null,"counter is already playable"):break
         await key(KEY_ESCAPE)
         verify(j.load_journey(),"handoff survives reload")
@@ -149,7 +153,7 @@ func run()->void:
         var normal:String=node("CampaignJournalText").text
         if not await click("MorningChat"):break
         var body=node("CampaignJournalText")
-        if day>1:compare_record(body,heading,before,day)
+        compare_record(body,heading,before,day)
         for line:Dictionary in campaign._counter_exchange(day):verify(line[lang] in body.text,"the handoff is present")
         for line:Dictionary in reply:
             verify((line[lang] in body.text)==ask_more,"only the completed optional conversation is archived")
@@ -168,6 +172,7 @@ func run()->void:
         await click("OpeningMossnerBubble")
         await settle(.4)
         check_counter_frame(1,"reopened")
+        await reach_question()
         verify(node("AskResident").visible,"the first question is available before taking the letter")
         # The former envelope shortcut must not accept mail through a conversation.
         await click_at(Vector2(800,525))
@@ -183,15 +188,26 @@ func run()->void:
                 await settle(.8)
                 verify(j.load_journey() and j.state.events.grandmother.get("collected",false),"clicking the physical letter still takes it immediately")
                 verify(campaign._morning_words(1)==campaign._counter_exchange(1),"taking the letter does not record the extra conversation")
-    print("COUNTER_READ ",checks," / failures=",errors.size())
+    # The last surface is the journal or the opened cord. Close it through
+    # the player path before retiring paper sounds and freeing the host.
+    if is_instance_valid(host.modal):
+        await key(KEY_ESCAPE)
+        await wait_ready()
+    verify(not is_instance_valid(host.modal),"last counter surface closed before teardown")
     host.sound.shutdown()
+    var deadline:=Time.get_ticks_msec()+1600
+    while host.sound.has_pending_playbacks() and Time.get_ticks_msec()<deadline:
+        await process_frame
+    verify(not host.sound.has_pending_playbacks(),"counter audio retired before teardown")
     host.queue_free()
     await process_frame
+    await process_frame
+    print("COUNTER_READ ",checks," / failures=",errors.size())
     quit(0 if errors.is_empty() else 1)
 
 func reach_question(record_pages:=false)->Button:
     var question:=node("AskResident") as Button
-    for page in 3:
+    for page in 10:
         if record_pages:capture_page()
         if question==null or question.visible:break
         await click(host.modal.advance_name)
