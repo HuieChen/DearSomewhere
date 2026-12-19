@@ -266,7 +266,11 @@ func _morning_handoff()->void:
 func _counter_exchange(day:int)->Array:
     match day:
         1:
-            return journey.event("grandmother").steps[0].turns
+            # Leave the authored handoff and the string-envelope cue intact.
+            # Everyone hears this before the optional question, even via E.
+            return journey.event("grandmother").steps[0].turns+[
+                {"speaker":"Mossner","zh":"右边那间是书信事务所。坐到桌前就能写自己的信，镇上也常有人托咱们代写。","en":"The Letter Office is on the right. Take a seat at the desk to write your own letters or help a neighbour write theirs."},
+                {"speaker":"Anne","zh":"好，等我读完外婆的信，就去看看。","en":"I’ll take a look once I’ve read Grandma’s letter."}]
         2:
             return [{"speaker":"Mossner","zh":"喏，昨天那封又退回来了。回执就在旁边。那只压瘪的包裹先别拆，留着和收件人一起看。","en":"Look what came back. Yesterday’s letter. The receipt’s right beside it. Leave the dented parcel shut till you can open it with its owner."}]
         3:
@@ -310,7 +314,10 @@ func _morning_words(day:int)->Array:
     var turns:=_counter_exchange(day).duplicate()
     var asked:bool=journey.state.flags.get("counter_question_%d"%day,false)
     if day==1:
-        asked=journey.state.events.grandmother.choices.get("0",{}).get("asked_mossner",false)
+        var handoff:Dictionary=journey.state.events.grandmother.choices.get("0",{})
+        # A completed older save did not hear the new directions.
+        if not handoff.get("heard_letter_office",false):turns=journey.event("grandmother").steps[0].turns.duplicate()
+        asked=handoff.get("asked_mossner",false)
     if asked:
         var question:Array=COUNTER_QUESTIONS[day]
         turns.append({"speaker":"Anne","zh":question[0],"en":question[1]})
@@ -379,7 +386,7 @@ func resident_foot(id:String)->Vector2:
     if not active():return home
     var day:=int(journey.state.day)
     var minute:=int(journey.state.get("minute",540))
-    if journey.current_step().get("speaker","")==ACTORS.get(id,"-"):return home
+    if _hosts_visit(id,journey.current_step()):return home
     if id=="community" and day==2 and journey.state.events.cat_letter.done and not journey.state.events.food_application.done:
         return Vector2(_anchor("market")-190,850)
     if id=="grocer" and day==2 and journey.state.events.theo.done and int(journey.state.events.recipe.step)==0:
@@ -397,6 +404,49 @@ func _pending_maya_visit()->String:
         if journey.current_step(event_id).get("place")=="bookstore":return event_id
     return ""
 
+# A paper, choice or handoff can still belong to the person who just
+# spoke. Re-enter it through the same resident until submission succeeds.
+const VISIT_HOSTS := {
+    "mayor:2":"community", "mayor:4":"community", "returned_mayor:2":"community",
+    "xanni:1":"record_clerk", "recipe:2":"chef", "mayor:3":"chef",
+    "tarot_damage:0":"TarotGuest", "tarot_damage:1":"TarotGuest",
+    "maya_fracture:0":"bookseller",
+    "maya_truth:1":"bookseller", "maya_truth:2":"bookseller",
+    "visible:1":"community", "dog_gift:1":"community",
+    "rae:1":"lookout", "performance:1":"lookout"
+}
+
+func _hosts_visit(id:String,current:Dictionary)->bool:
+    if current.is_empty():return false
+    if current.get("speaker","")==ACTORS.get(id,"-"):return true
+    return VISIT_HOSTS.get(journey.token(),"")==id
+
+func resume_visit(id:String,from_cue:=true)->bool:
+    if not active():return false
+    var current:Dictionary=journey.current_step()
+    if _hosts_visit(id,current) and at(current.place):
+        open_current(false,from_cue)
+        return true
+    if current.get("place","")!="post_office":return false
+    # Between a request and its return, the person is still waiting. Repeat
+    # the relevant line without replaying rewards or marking the visit done.
+    var reminder:Dictionary={}
+    match journey.token():
+        "maya_truth:letter":
+            if id=="bookseller":reminder=journey.event("maya_truth").steps[0].turns.back()
+        "radio:1","radio:2":
+            if id=="resident":reminder=journey.event("radio").steps[0].turns.front()
+        "old_quarrel:2":
+            if id=="Naonao":reminder=journey.event("old_quarrel").steps[1].turns.back()
+        "theo:1","theo:2":
+            if id=="guitarist":reminder=journey.event("theo").steps[0].turns.back()
+        "dog_gift:2","dog_gift:3":
+            if id=="community":
+                reminder={"speaker":"cici","zh":"寄好了，记得告诉我寄件号。","en":"When you’ve sent it, could you bring me the tracking number?"}
+    if reminder.is_empty():return false
+    _talk({"speaker":ACTORS[id],"ambient":true,"turns":[reminder.duplicate(true)]},Callable(),from_cue)
+    return true
+
 func resident_cue(id:String)->String:
     if not active():return ""
     if id=="bookseller" and not _pending_maya_visit().is_empty():return "news"
@@ -408,8 +458,7 @@ func resident_cue(id:String)->String:
         var heard:Array=_heard_referrals(journey.token(),journey.work(journey.current_id()))
         if current.get("speaker","")==speaker or (_recognizes_letter(journey.token(),speaker) and speaker not in heard):
             return "news"
-    if speaker!="" and current.get("speaker","")==speaker:return "delivery"
-    if (id=="chef" and current.get("kind")=="purchase") or (id=="bookseller" and current.get("place")=="bookstore"):return "delivery"
+    if _hosts_visit(id,current):return "delivery"
     if id=="lookout" and journey.state.events.rae.done and int(journey.state.flags.get("rae_memories_heard",0))<journey.event("rae").get("revisits",[]).size():return "news"
     if id=="TarotGuest" and host.view=="tarot_shop" and not host.stage.get_meta("tarot_invited",false):return "news"
     if not journey.mail_small_talk(speaker).is_empty():return "news"
@@ -513,7 +562,7 @@ func resident_present(id:String)->bool:
     if id=="TarotGuest" and _wednesday_stall():
         return host.view=="world" and is_instance_valid(host._street_road) and host._street_road.family == "community"
     if id=="guitarist" and who=="Theo" and current.get("place")=="record_store":return host.view=="record_store"
-    if ACTORS.get(id,"-")==who:return true
+    if _hosts_visit(id,current):return true
     if KEEPER_SHOPS.has(id):return keeper_location(KEEPER_SHOPS[id])!="away"
     match id:
         "lookout":return day>=4 and minute>=930
@@ -1051,6 +1100,7 @@ func refresh_stage_language()->void:
         notice.accessibility_name=title
     var posted:=host.stage.find_child("TownLetter",true,false) as Button
     if posted!=null:posted.accessibility_name=host._tr("重读《致 Solmere》","Read the letter to Solmere again")
+    if host.view=="post_office_room":host._label_letter_office()
     var attic:Button=host.stage.find_child("AtticEntry",true,false) as Button
     if attic!=null:UI.NavigationMark.caption(attic,host._tr("▲ 二楼","▲ Upstairs"))
     if is_instance_valid(supplied_actor):
@@ -1200,16 +1250,11 @@ func intercept_actor(id:String, from_dialogue_cue:=false)->bool:
             if journey.select(visit):open_current(false,true)
             else:host._show_save_problem(localized_error(journey.last_error))
             return true
+    if resume_visit(id,from_dialogue_cue):return true
     if active() and has_mail_to_present() and ACTORS.has(id):
         var current:Dictionary=journey.current_step()
-        if journey.token()=="blank:1" and id=="FoodTruckGuest" and at("bus_stop"):
-            open_current()
-            return true
         var person: String = ACTORS[id]
         var heard: Array = _heard_referrals(journey.token(),journey.work(journey.current_id()))
-        if journey.token()=="visible:1" and id=="community" and at("community_center"):
-            open_current()
-            return true
         if journey.token()!="blank:1" and person != str(current.get("speaker","")) and person not in heard and not (id=="lookout" and journey.token()=="rae:1"):
             _present_letter(current,person)
             return true
@@ -1218,21 +1263,6 @@ func intercept_actor(id:String, from_dialogue_cue:=false)->bool:
             {"speaker":"Arthur","zh":"坐吧。","en":"Have a seat."}
         ]},Callable(),from_dialogue_cue)
         return true
-    if active():
-        var current:Dictionary=journey.current_step()
-        var token:String=journey.token()
-        var maya_materials:=id=="bookseller" and token in ["maya_fracture:0","maya_truth:1","maya_truth:2"]
-        var rae_materials:=id=="lookout" and token in ["rae:1","performance:1"]
-        if (maya_materials or rae_materials) and at(str(current.place)):
-            open_current()
-            return true
-        if current.get("kind")=="purchase" and id=="chef" and at(current.place):
-            open_current()
-            return true
-        if current.get("kind")=="talk" and at(current.place):
-            if str(current.speaker)==ACTORS.get(id,""):
-                open_current(false,from_dialogue_cue)
-                return true
     if active() and id=="bookseller" and int(journey.state.events.maya_truth.step)>=2 and not journey.state.flags.get("maya_letter_permission",false):
         var consent:Dictionary=journey.event("maya_truth").steps[0].turns.back()
         _talk({"speaker":"Maya","ambient":true,"turns":[consent]},func():
@@ -1383,6 +1413,9 @@ func _after_work_story(id:String)->Array:
 
 const Invitation=preload("res://scripts/campaign/resident_invitation.gd")
 
+func writing_reply()->bool:
+    return active() and journey.token()=="returned_mayor:3" and _morning_seen()
+
 func open_current(during_passage:bool=false, from_dialogue_cue := false, open_insert:=true)->void:
     if (host.busy and not during_passage) or opening:return
     var current:Dictionary=journey.current_step()
@@ -1400,6 +1433,15 @@ func open_current(during_passage:bool=false, from_dialogue_cue := false, open_in
     if at("post_office") and _awaiting_pickup() and _morning_seen():
         _show_pile()
         return
+    # A keyboard or satchel shortcut takes the same seat as a click.
+    if writing_reply() and host.post_office_room_index==0:
+        var room=host.stage.get_node_or_null("PostOfficeInterior")
+        if room==null or room.transitioning:return
+        room.show_room(1)
+        if not room.transitioning:return
+        await room.room_changed
+        if not is_instance_valid(room) or not room.is_inside_tree() or host.busy or is_instance_valid(host.modal):return
+        if host.post_office_room_index!=1 or not writing_reply():return
     if _needs_food_stash():
         var overlay:Control=host._overlay(false,.45)
         overlay.name="FoodStash"
@@ -1424,6 +1466,7 @@ func open_current(during_passage:bool=false, from_dialogue_cue := false, open_in
         if journey.token()=="grandmother:0":
             current=current.duplicate()
             current.turns=_counter_exchange(1)
+            current["letter_office_intro"]=true
         if from_dialogue_cue: _start_conversation(current)
         else: _talk(current)
         return
@@ -1964,6 +2007,10 @@ func map_letter_note()->String:
         "radio:1","radio:2":return host._tr("回邮局柜台，查西区 B 架 17 号箱。","At the post office counter, check crate 17 on shelf B in the west section.")
         "radio:3":return host._tr("把收音机带给树下棋摊的 Arthur。","Take the radio to Arthur at the chess table.")
         "dog_gift:4":return host._tr("回社区中心，把寄件号报给 cici。","Take the tracking number to the community centre so Cici can write it down for Star South.")
+        "returned_mayor:3":
+            if at("post_office") and host.post_office_room_index==1:
+                return host._tr("坐到书信事务所的书桌前，替南星写回信。","Take a seat at the Letter Office desk to write for Star South.")
+            return host._tr("回邮局右间的书信事务所，替南星写回信。","Write for Star South at the Letter Office, in the right room of the post office.")
         "cover_letter:3":return host._tr("晓六读过这份了。带回邮局，把她点头的那一稿寄走。","Saturday has read this draft. Take the copy she chose to the post office and send it.")
         "performance:0":return host._tr("Rae 昨天答应带录音来。去观景台找她。","Rae said yesterday she’d bring the recording. Meet her at the lookout.")
         "offer:0":return host._tr("在邮局柜台看看红色广告单。","Examine the red flyer at the post office counter.")
@@ -2367,6 +2414,8 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
             elif current.get("ambient",false):dialogue.finish();return
             else:
                 var answer:={"heard":true}
+                if first_handoff and current.get("letter_office_intro",false):
+                    answer["heard_letter_office"]=true
                 if asked_mossner:answer["asked_mossner"]=true
                 if not new_details.is_empty():answer["heard_mail"]=new_details
                 error=complete(expected,answer,str(current.place))
@@ -2823,7 +2872,7 @@ func task_room()->int:
     if host.view!="post_office_room":return -1
     if not _counter_direction().is_empty():return 0
     if host.post_office_room_index!=0:return -1
-    if journey.token() in ["maya_truth:letter","somewhere:0"]:return 1
+    if journey.token() in ["maya_truth:letter","somewhere:0"] or writing_reply():return 1
     if journey.current_step().get("place","")=="postal_loft":return 1
     if journey.current_id().is_empty() and int(journey.state.day)<5 and journey.day_complete():return 1
     return -1
@@ -2879,6 +2928,11 @@ func _short_task(full:String)->String:
     if token=="music_home:0":return host._tr("去观景台","Visit the lookout")
     if at("post_office") and counter_conversation_pending():return host._tr("和 Mossner 聊聊","Talk to Mossner")
     if _awaiting_pickup() and not at("post_office"):return host._tr("回邮局取信","Collect mail at the post office")
+    if token=="returned_mayor:3" and not host.modal is Paper:
+        if not at("post_office") or host.post_office_room_index==0:
+            return host._tr("邮局右间\n书信事务所","Post office\nRight room\nLetter Office")
+        if journey.work("returned_mayor").get("answer",{}).get("actions",[]).is_empty():
+            return host._tr("坐下替南星回信","Take a seat\nWrite for\nStar South")
     if token=="somewhere:0":
         if at("post_office") and host.post_office_room_index==1:return host._tr("窗下的分信格","Tray by the window")
         return host._tr("邮局右间 · 分信格","Post office · Right room")
@@ -2992,6 +3046,9 @@ func _task_summary()->String:
     var item:Dictionary=journey.event(id)
     var current:Dictionary=journey.current_step()
     var place:=str(current.get("place",""))
+    if journey.token()=="returned_mayor:3" and not host.modal is Paper:
+        if not at(place) or host.post_office_room_index==0 or journey.work(id).get("answer",{}).get("actions",[]).is_empty():
+            return map_letter_note()
     if current.get("kind")=="sequence" and at(place):
         var token:String=journey.token()
         var saved:Dictionary=journey.work(id).get("answer",{})

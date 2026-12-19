@@ -265,7 +265,7 @@ func surface_tools()->void:
 		control.position = Desk.folio_point(control.position)
 		control.scale = Vector2.ONE * Desk.FOLIO_SCALE
 	var pending:=_pending_reply()
-	var requests:=button(ui,t("看回信","Read reply") if pending>=0 else t("看代写来信","Requests"),Desk.LETTERS,_read_incoming,true)
+	var requests:=button(ui,t("看回信","Read reply") if pending>=0 else t("代写委托","Help write"),Desk.LETTERS,_read_incoming,true)
 	Desk.Art.label(requests,"label")
 	requests.name="ResidentLetters"
 	if pending>=0:requests.add_theme_color_override("font_color",Color("873c2a"))
@@ -924,7 +924,7 @@ func open_requests(review:=false,boundary:=false)->void:
 			caption=t("再看看信纸","Return to the letter");action=close_modal
 		elif sent.is_empty():
 			message=Letters.STORIES[who][english]
-			caption=t("铺开这封信","Work on this letter");action=switch_letter.bind(who)
+			caption=t("接下委托","Write for them");action=switch_letter.bind(who)
 		elif _arrived(sent):
 			subject=t("%s 的回信","A reply from %s")%Text.show(who)
 			message=Letters.REPLIES[who] if english else commission.reply
@@ -972,7 +972,7 @@ func keep_reward(word:String)->void:
 	keepsake_action.emit("Exchange","reply_scrap")
 	if is_instance_valid(composer):
 		stocks.append(_reply_sheet(word))
-		ui.get_node("ResidentLetters").text=t("看回信","Read reply") if _pending_reply()>=0 else t("看代写来信","Requests")
+		ui.get_node("ResidentLetters").text=t("看回信","Read reply") if _pending_reply()>=0 else t("代写委托","Help write")
 	_find_reply(word)
 
 func _find_reply(word:String)->void:

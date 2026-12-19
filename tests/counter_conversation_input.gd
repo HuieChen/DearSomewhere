@@ -137,6 +137,9 @@ func run()->void:
             verify(spoken.get_theme_font_size("normal_font_size")*root.get_final_transform().get_scale().x>=19.5,"counter ink at 960 "+str(day))
             verify(spoken.get_content_height()<=spoken.size.y+1,"current handoff fits the actual paper "+str(day))
             capture_page()
+            if day==1 and ("书信事务所" in spoken.get_parsed_text() or "Letter Office" in spoken.get_parsed_text()):
+                verify(node("Speaker").text=="Mossner","Mossner points out the Letter Office")
+                await shot("letter-office-intro-"+str(pages))
             if pages==0:
                 check_counter_frame(day,"morning")
                 await shot("morning-"+str(day))
@@ -154,6 +157,9 @@ func run()->void:
         if not await click("MorningChat"):break
         var body=node("CampaignJournalText")
         compare_record(body,heading,before,day)
+        if day==1:
+            for phrase:String in (["Letter Office","on the right","desk","neighbour"] if en else ["书信事务所","右边","桌前","代写"]):
+                verify(phrase in body.text,"heard the writing invitation without asking: "+phrase)
         for line:Dictionary in campaign._counter_exchange(day):verify(line[lang] in body.text,"the handoff is present")
         for line:Dictionary in reply:
             verify((line[lang] in body.text)==ask_more,"only the completed optional conversation is archived")

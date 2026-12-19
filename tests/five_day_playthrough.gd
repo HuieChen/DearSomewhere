@@ -183,6 +183,12 @@ func open_current()->bool:
     if not is_instance_valid(host.modal):
         if host.view=="postal_loft":
             if not await click("AtticSelfLetters"):return false
+        elif host.view=="post_office_room" and host.campaign.journey.token()=="returned_mayor:3":
+            if host.post_office_room_index==0:
+                if not await click("ToWorkroom"):return false
+                await settle(.4)
+            if not await click("WindowWritingChair"):return false
+            if not verify(node("LetterOfficeTable")!=null,"the chosen reply goes on the Letter Office desk"):return false
         elif host.view=="post_office_room" and host.campaign.journey.token()=="maya_truth:letter":
             if host.post_office_room_index==0:
                 if not await click("ToWorkroom"):return false
@@ -225,11 +231,8 @@ func open_current()->bool:
             await shot("mail-still-on-counter-"+host.campaign.journey.current_id())
             var hovered:=host.get_viewport().gui_get_hovered_control()
             return verify(false,"pickup remains on the counter at "+str(letter.name)+"; pointer over "+str(hovered.get_path() if hovered else "nothing"))
-    if node("ChessInvitation")!=null and current.get("speaker")=="Arthur":
-        for line in 5:
-            if node("Choice_mail")!=null:break
-            if not await click("AdvanceDialogue"):return false
-        if not await click("Choice_mail"):return false
+    if current.get("speaker")=="Arthur":
+        if not verify(node("ChessInvitation")==null,"Arthur handles the appointment before offering a game"):return false
     if node("StashBoard")!=null:
         if not await solve_food_stash(host.preferences.values.language=="zh"):return false
     if node("PresentEnvelope")!=null:

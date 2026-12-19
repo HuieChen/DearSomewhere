@@ -71,7 +71,10 @@ func check_saved_actions(english:bool)->void:
                     verify(host.campaign.Paper.sequence_caption(token,page,n,english)==labels[n],"resealing caption "+token)
                 else:
                     var task:String=host.campaign._task_summary()
-                    verify(task==labels[n] and host.campaign._short_task(task)==task,"next action %s/%d"%[token,n])
+                    if token=="returned_mayor:3" and (host.post_office_room_index==0 or n==0):
+                        verify(("Letter Office" if english else "书信事务所") in task,"directions to the writing desk before sitting down")
+                    else:
+                        verify(task==labels[n] and host.campaign._short_task(task)==task,"next action %s/%d"%[token,n])
                 verify(before==saved,"reading the slip preserves the save "+token)
                 by_day[day]=int(by_day.get(day,0))+1
             if event.id=="somewhere":
@@ -148,7 +151,12 @@ func replay(id:String,index:int)->void:
     if not verify(journey.token()==token and step.has("outbox_item"),"assigned outgoing work "+token):return
     var unsent:String=journey.validate(step,{"actions":step.actions})
     verify(not unsent.is_empty(),"preparation cannot skip the slot "+token)
-    host.campaign._open_paper(step)
+    if id=="returned_mayor":
+        await wait_ready()
+        if not await click("WindowWritingChair"):return
+        verify(node("LetterOfficeTable")!=null,"reply uses the seated surface")
+        await shot("star-south-quill")
+    else:host.campaign._open_paper(step)
     await settle(.45)
     if id=="dog_gift":
         verify(node("Packed_frame")!=null and node("Packed_toy")!=null and node("Packed_bone")!=null,"prior gift keeps its original contents")
