@@ -70,6 +70,8 @@ var grip_offset:=Vector2.ZERO
 var beyond_grip:=PackedVector2Array()
 var interrupted:=false
 var start_phase:=0.0
+# A change of grip moves the point of contact, never the amount unwound.
+var grip_phase:=0.0
 var seated:=PackedVector2Array()
 var moving_strand:=PackedVector2Array()
 var strand:=PackedVector2Array()
@@ -111,7 +113,7 @@ func _paid_strand(fastened:PackedVector2Array)->PackedVector2Array:
     if not moving_strand.is_empty():return moving_strand
     if strand_turn!=unwound:
         strand=Cord.original.duplicate() if is_zero_approx(unwound) else Cord.feed(fastened,
-            _rim(start_phase+signed_angle,132.0),PackedVector2Array(),strand,signed_angle<0.0)
+            _rim(start_phase+grip_phase+signed_angle,132.0),PackedVector2Array(),strand,signed_angle<0.0)
         strand_turn=unwound
     return strand
 
@@ -131,7 +133,11 @@ func _has_point(point:Vector2)->bool:
     return false
 
 func _screen_grip(pixels:float)->float:
-    var density:float=(get_global_transform_with_canvas().x*size.x/BODY.size.x).length()
+    # Respect window scaling too. At 960 x 540 the 14 px target otherwise
+    # shrinks to 8 px and a release beside a crossing grabs a different loop.
+    var transform_on_paper:=get_global_transform_with_canvas()
+    var displayed:=get_viewport().get_final_transform()*transform_on_paper
+    var density:float=minf(displayed.x.length(),transform_on_paper.x.length())*size.x/BODY.size.x
     return pixels/maxf(.1,density)
 
 func loose_grip_path()->PackedVector2Array:
@@ -157,14 +163,16 @@ func _gui_input(event:InputEvent)->void:
         moving_strand.clear()
         seated.clear()
         interrupted=false
-        if is_zero_approx(unwound):start_phase=_phase(STRING_END)
+        if is_zero_approx(unwound):
+            start_phase=_phase(STRING_END)
+            grip_phase=0.0
         strand_turn=-1.0
         # Give a tap a visible turn and keep held arrows at the original speed.
         var increment:=KEY_REPEAT if event.is_echo() else KEY_TAP
         _turn(increment if event.is_action_pressed("ui_left",true) else -increment)
         if unwound>0.0:
             seated=_attached()
-            strand=Cord.feed(seated,_rim(start_phase+signed_angle,132.0),PackedVector2Array(),strand,signed_angle<0.0)
+            strand=Cord.feed(seated,_rim(start_phase+grip_phase+signed_angle,132.0),PackedVector2Array(),strand,signed_angle<0.0)
             strand_turn=unwound
         accept_event()
     elif event.is_action_pressed("ui_accept"):
@@ -184,7 +192,14 @@ func _gui_input(event:InputEvent)->void:
         # A click close to the very end picks up the tip, even where it
         # curls back beside another segment. Else split the actual segment.
         var tip_zone:=_screen_grip(11.0)
-        if nearest>tip_zone*tip_zone:
+        # The held point and the loose end are different after a mid-cord
+        # pinch. Prefer the previous hold close to a crossing, provided it
+        # is still on the visible part of the strand.
+        var kept:=resting[mini(Cord.SAMPLES,resting.size()-1)]
+        if at_rest and unwound>0.0 and _distance(kept)>61.0 and kept.distance_to(pixel)<=_screen_grip(14.0):
+            pinch=kept
+            after=mini(Cord.SAMPLES+1,resting.size())
+        elif nearest>tip_zone*tip_zone:
             # The root under a stud cannot steal the grip from a visible
             # crossing strand. Only the beginning of the path is clipped.
             var visible_fibre:=Cord.visible_tip(resting)
@@ -213,7 +228,15 @@ func _gui_input(event:InputEvent)->void:
         # Catching the end while it is settling must not reset the bearing.
         if at_rest and is_zero_approx(unwound):
             start_phase=_phase(pinch)
+            grip_phase=0.0
             interrupted=false
+        elif at_rest and not interrupted and _distance(pinch)>=INNER and _distance(pinch)<=OUTER:
+            # A nearby re-grip can be just past the last bearing. Waiting to
+            # cross it again would silently consume a whole extra circuit.
+            # Bound the absolute offset from the original turn, not the
+            # previous correction, so repeated presses cannot walk it around.
+            var offset:=wrapf(_phase(pinch)-start_phase-signed_angle,-PI,PI)
+            if absf(offset)<=.42:grip_phase=offset
         pulling=true
         queue_redraw()
         accept_event()
@@ -257,7 +280,7 @@ func _trace(a:Vector2,b:Vector2)->void:
         return
     var from:=_phase(a)
     var step:=wrapf(_phase(b)-from,-PI,PI)
-    var back:=wrapf(start_phase+signed_angle-from,-PI,PI)
+    var back:=wrapf(start_phase+grip_phase+signed_angle-from,-PI,PI)
     if absf(step)>PI*.62:
         interrupted=true
         return
@@ -406,7 +429,7 @@ func _draw()->void:
             if interrupted and pulling and not opening:
                 var trace:=PackedVector2Array()
                 for i in range(-8,9):
-                    trace.append(_rim(start_phase+signed_angle+i*.02,91.0))
+                    trace.append(_rim(start_phase+grip_phase+signed_angle+i*.02,91.0))
                 draw_polyline(trace,Color(.50,.29,.09,.33),8.0,true)
                 draw_polyline(trace,Color(1,.91,.64,.90),4.0,true)
             if slip>0.0 and fastened.size()==1:
