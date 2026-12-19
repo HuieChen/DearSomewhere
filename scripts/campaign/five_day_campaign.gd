@@ -2858,6 +2858,8 @@ func go_to_task_room()->void:
 # On the clipped three-line slip lead with the place, person or object.
 # Its opened sheet and accessible description retain the complete instruction.
 func _short_task(full:String)->String:
+    if journey.state.get("finished",false) and journey.current_id().is_empty():
+        return host._tr("最后一封写好了","Letter written")
     var token:String=journey.token()
     if not _counter_direction().is_empty():return full
     if not _morning_seen() and not full.is_empty():

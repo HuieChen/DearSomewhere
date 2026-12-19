@@ -220,6 +220,16 @@ func shot(label: String) -> void:
         "opening-006", "opening-020", "opening-handoff", "arrival", "stairs_3", "stairs_5", "cover", "ending", "fountain-crossing", "loft-seal", "irene-1", "irene-7"]:
         _capture = true
         await super.shot(label)
+        if label == "stairs_5" and host.campaign.journey.state.get("finished",false) and host.campaign.journey.current_id().is_empty():
+            var preview := node("TaskPreview0") as Label
+            var expected:String = host._tr("最后一封写好了","Letter written")
+            verify(preview != null and preview.is_visible_in_tree() and preview.text == expected and preview.get_line_count() == 1,
+                "the last letter fits the first printed row by the stairs")
+            for row:int in [1,2]:
+                var extra := node("TaskPreview%d"%row) as Label
+                verify(extra != null and extra.text.is_empty(), "no trailing word or punctuation looks like a new task")
+            verify(host.campaign._task_summary() == host._tr("最后一封信写好了。","Your letter is finished."),
+                "the expanded record still has the full sentence")
         _last_tick = 0
         _capture = false
     elif DisplayServer.get_name() != "headless":
