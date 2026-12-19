@@ -208,10 +208,13 @@ func run()->void:
     host._close()
     host._post_office_room(1)
     await settle(.5)
-    await click_at(Vector2(426,635))
+    await click("WindowWritingChair")
     await settle(.4)
+    if not verify(is_instance_valid(host.modal),"desk opens from the chair"):quit(1);return
     var desk=host.modal.desk
-    await click_at(desk.ui.get_node("ResidentLetters").get_global_rect().get_center()*1600.0/1440.0)
+    var requests:=node("ResidentLetters")
+    if not verify(is_instance_valid(requests),"resident letters in the current desk controls"):quit(1);return
+    await click_at(requests.get_global_rect().get_center()*1600.0/1440.0)
     await settle(.45)
     verify(desk.modal.find_child("OfficeEnvelopes",true,false)!=null,"correspondence stack opens from the chair")
     await shot("office-envelopes")
