@@ -139,9 +139,9 @@ func run()->void:
         var center:Vector2=board.project(body.position)
         var mass:float=body.mass
         var before:Dictionary=game.world.audio.last_cut_profile.duplicate(true)
-        swipe(view,center+Vector2(0,-220),center+Vector2(0,220))
-        await create_timer(.12).timeout
-        check(board.faces.size()==1 and not board._armed and game.world.audio.last_cut_profile==before,"empty hand cannot cut "+id)
+        swipe(view,center+Vector2(0,-300),center+Vector2(0,300))
+        await create_timer(.20).timeout
+        check(board.faces.size()==1 and not board._armed and game.world.audio.last_cut_profile==before,"starting on bare wood cannot cut "+id)
         var grip:Vector2=board.handle_point()
         if id=="mushroom":
             var parked:Transform2D=board._knife_pose()

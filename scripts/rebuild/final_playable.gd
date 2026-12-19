@@ -2047,6 +2047,8 @@ func _post_office_room(index:int=0, spread_arrival:bool=false, split_counter:boo
 		if busy or is_instance_valid(modal) or room.transitioning:return
 		_counter())
 	desk.accessibility_name=_tr("分信格","Mail sorting tray")
+	# Prepare the existing book cover before a click has to open the desk.
+	preload("res://modules/letter_office/atelier/folio.gd").prime()
 	# Both the roll-top cabinet and its chair lead to the same seated view.
 	var chair := _workshop_target("WindowWritingChair",_tr("坐下写信","Sit down to write"),Rect2(342,490,186,260),"seated")
 	chair.set_script(WindowChairTarget)
