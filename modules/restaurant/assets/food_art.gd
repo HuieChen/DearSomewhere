@@ -33,6 +33,11 @@ var compression := 0.0:
 	set(value):
 		compression = value
 		queue_redraw()
+# Only the overhead pouring shot compresses the white around the yolk.
+var egg_pool := Vector2.ONE:
+	set(value):
+		egg_pool = value
+		queue_redraw()
 var crack_progress := 0.0:
 	set(value):
 		crack_progress = value
@@ -160,6 +165,9 @@ func _fried_egg() -> void:
 	if _white_edge.is_empty(): _build_egg_outline()
 	_egg_layer(_white_edge,outline)
 	_egg_layer(_white_inner,white)
+	# The white and its shadow stretch together. Keep the yolk round inside.
+	if egg_pool != Vector2.ONE:
+		draw_set_transform(Vector2.ZERO,0.0,Vector2.ONE/egg_pool)
 	if int(thermal.get("contact_face",0)) == 1:
 		# The yolk shows faintly through unset albumen on the reverse.
 		_egg_oval(Vector2(3,-2),Vector2(14,10),Color("e2ac51",lerpf(.55,.1,cooked)))

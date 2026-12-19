@@ -13,8 +13,13 @@ func run()->void:
     var j=host.campaign.journey
     j.path="user://qa/town-mail-%d/campaign.json"%Time.get_ticks_usec()
     var ids:Array=j.mail_details.keys()
-    var linked:=["offer","theo","music_home","radio","cover_letter"]
+    var linked:=["theo","music_home","radio","cover_letter"]
     verify(ids.size()==linked.size() and ids.all(func(id):return id in linked),"only witnessed links survive")
+    var civic:String=JSON.stringify(j.event("mayor").steps)
+    verify(not "小黄鸭" in civic and not "yellow duck" in civic,"no stray lead while fetching the bone")
+    verify(not j.mail_details.has("offer"),"even old mail/offer flags cannot restore the truck anecdote")
+    var lead:Array=host.campaign.LETTER_REFERRALS["offer:1"]["cici"]
+    verify("海阶居民楼" in lead[0] and "Sea Steps" in lead[1] and not "餐车" in lead[0] and not "truck" in lead[1],"Cici recognises the pen only when shown the flyer")
     # The restored photograph conversation follows the handoff. The anecdote
     # belongs only to the optional reply, never to the instructions or notes.
     var photo:Dictionary=j.event("theo").steps[3]
@@ -56,8 +61,7 @@ func run()->void:
                         recalls+=1
                         var details:Array[String]=[]
                         verify(j.mail_turns(step.turns,details).has(turn),"heard detail returns in the later conversation "+id)
-        # The flyer keeps Cici's field note, without making Anne repeat it to Saturday.
-        verify(mentions==1 and recalls==(0 if id=="offer" else 1),"single source and no redundant reply "+id)
+        verify(mentions==1 and recalls==1,"single source and no redundant reply "+id)
     j.new_journey()
     stage_event("grandmother",1)
     j.state.intro_seen=true

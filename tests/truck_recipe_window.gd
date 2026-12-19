@@ -12,6 +12,7 @@ func enter_book(day: int, place: String, minute: int, again: bool) -> Control:
 		await create_timer(.30).timeout
 		host.walker.foot = Vector2(float(host._shop_fronts[place].x), 872)
 		host._refresh_shop_fronts()
+	await wait_for_chef()
 	key(KEY_E)
 	await settle()
 	var view: Control = host.modal

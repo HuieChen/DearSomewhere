@@ -55,6 +55,8 @@ const KETTLE_PATH := TruckArt.KETTLE
 const KETTLE_CENTRE := Vector2(581,515)
 const SPOUT := Vector2(1442,458)
 var _kettle:Texture2D
+var _enamel:=Sprite2D.new()
+var _shade:=Sprite2D.new()
 var _spout := Vector2.ZERO
 var _stream := 0.0
 var _target := Vector2.ZERO
@@ -63,6 +65,18 @@ func install(flow, water:Button) -> void:
 	name = "PanPours"
 	_wood = TruckArt.texture("board")
 	_kettle = preload("res://scripts/rebuild/authored_bitmap.gd").texture(KETTLE_PATH)
+	for piece:Sprite2D in [_shade,_enamel]:
+		piece.show_behind_parent=true
+		piece.texture=_kettle
+		piece.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		piece.centered=false
+		piece.offset=-KETTLE_CENTRE
+		piece.hide()
+		add_child(piece)
+	_shade.self_modulate=Color(.17,.11,.055,.16)
+	var enamel_material:=ShaderMaterial.new()
+	enamel_material.shader=preload("res://modules/restaurant/ui/enamel_light.gdshader")
+	_enamel.material=enamel_material
 	service = flow
 	game = flow.game
 	lens = game.pan_closeup
@@ -445,6 +459,9 @@ func advance(dt:float) -> void:
 		_flow(dt*(450.0 if tap>0 else 580.0))
 		if tap>0 and game.session.heating and flood_ml>0: game._change_heat("off")
 	_stream = move_toward(_stream,1.0 if tap>0 else 0.0,dt*(4.6 if tap>0 else 3.9))
+	_enamel.visible=_stream>0
+	_shade.visible=_enamel.visible
+	if _enamel.visible:_kettle_pose()
 	_settle(dt)
 	if _drag:
 		_carry(dt)
@@ -472,11 +489,8 @@ func _kettle_pose() -> void:
 	var angle := lerpf(-.18,.59,tilt)+sin(time*2.7)*.012*tilt
 	var pose := Transform2D(angle,Vector2.ONE*.245,0.0,at)
 	_spout = pose*(SPOUT-KETTLE_CENTRE)
-	draw_set_transform(at+Vector2(5,14),angle,Vector2.ONE*.245)
-	draw_texture(_kettle,-KETTLE_CENTRE,Color(.17,.11,.055,.16))
-	draw_set_transform_matrix(pose)
-	draw_texture(_kettle,-KETTLE_CENTRE)
-	draw_set_transform(Vector2.ZERO)
+	_enamel.transform=pose
+	_shade.transform=pose.translated(Vector2(5,14))
 
 func _jet(t:float) -> Vector2:
 	return _spout.lerp(_target,t)+Vector2(19+sin(t*12-time*14)*.75,-33)*4*t*(1-t)
@@ -497,7 +511,6 @@ func _ribbon(lo:float,hi:float,left:float,right:float,color:Color) -> void:
 
 func _draw_water() -> void:
 	if not _kettle: return
-	_kettle_pose()
 	_target = lens.CENTER+lens._float_pan+Vector2(-102,4)+Vector2(3*sin(time*2.7),2*cos(time*2.1))
 	if tap<=0 and _stream<.89:
 		for i in 3:

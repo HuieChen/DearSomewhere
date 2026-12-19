@@ -67,6 +67,9 @@ func run() -> void:
     if not via_map:host.walker.foot=Vector2(front.arrival,872)
     host._refresh_shop_fronts()
     await create_timer(.28).timeout
+    check(front.door.disabled and not front.door.get_node("TruckDoorSign").visible,"no invitation from the map pin or arrival alone")
+    host._begin_shop_escort("food_truck")
+    await create_timer(1.6).timeout
     var door: Button = front.door
     var sign := door.get_node("TruckDoorSign") as Label
     var face := sign.get_rect()

@@ -165,15 +165,7 @@ func _ready()->void:
  _follow_courier(courier.foot)
  courier.manual_enabled=true
  if postal:
-  entry_hint=preload("res://scripts/ui/hand_paper_button.gd").new()
-  entry_hint.name="PostOfficeEntryHint"
-  entry_hint.z_index=4
-  entry_hint.caption="E  Enter" if locale=="en" else "E  进入"
-  entry_hint.caption_size=23
-  entry_hint.nameplate_texture=preload("res://scripts/rebuild/authored_quickbar.gd").entry_nameplate_texture()
-  UI.place(entry_hint,world,Rect2(0,0,142,72))
-  entry_hint.pressed.connect(_request_entry)
-  entry_hint.hide()
+  entry_hint=make_entry_hint("PostOfficeEntryHint",_request_entry)
  if family=="postal":
   var cat_hotspot:=preload("res://scripts/rebuild/rooftop_cat.gd").new()
   cat_hotspot.name="RooftopCatHotspot"
@@ -271,6 +263,19 @@ func _process(_delta:float)->void:
   entry_ready=not _entering and allowed and (not can_interact.is_valid() or can_interact.call()) and absf(courier.foot.x-world.size.x*0.376)<220
   entry_hint.visible=entry_ready or _entering
   entry_hint.position=courier.foot+Vector2(74,-courier.actor_height*0.68-entry_hint.size.y*0.5)
+# One piece of painted stationery and one press response for all street doors.
+func make_entry_hint(id:String,action:Callable)->Button:
+ var hint:=preload("res://scripts/ui/hand_paper_button.gd").new()
+ hint.name=id
+ hint.z_index=4
+ hint.caption="E  Enter" if locale=="en" else "E  进入"
+ hint.caption_size=23
+ hint.nameplate_texture=preload("res://scripts/rebuild/authored_quickbar.gd").entry_nameplate_texture()
+ UI.place(hint,world,Rect2(0,0,142,72))
+ hint.pressed.connect(action)
+ hint.hide()
+ return hint
+
 func _follow_courier(at:Vector2)->void:
  camera_director.frame_foot(at.x,world.size.x)
  world.position.x=-camera_director.scroll

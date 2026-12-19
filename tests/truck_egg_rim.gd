@@ -10,6 +10,7 @@ func visit(day:int,place:String,minute:int)->void:
 	await create_timer(.3).timeout
 	host.walker.foot=Vector2(float(host._shop_fronts[place].x),872)
 	host._refresh_shop_fronts()
+	await wait_for_chef()
 	key(KEY_E)
 	await settle()
 	var view:Control=host.modal
@@ -28,8 +29,11 @@ func visit(day:int,place:String,minute:int)->void:
 	if day==1:
 		check_stock(basket,false)
 		await snap("fridge")
+		food_mix.clear_buffer()
 		await click(basket.slots.get_node("carrot"),view)
 		await create_timer(.2).timeout
+		listen("basket-carrot")
+		verify(w.audio.effects.basket_contact.stream!=null,"the basket uses its own soft contact")
 		await snap("chosen")
 		for item in ["tomato","egg"]:
 			await click(basket.slots.get_node(item),view)
@@ -56,6 +60,8 @@ func visit(day:int,place:String,minute:int)->void:
 		if w._is_whole_egg(face.body): egg=face.body
 	if not verify(is_instance_valid(egg),"whole egg"):return
 	var kg:=egg.mass
+	var whole_art:Node2D=egg.get_node("FoodArt")
+	var intact_scale:=whole_art.scale
 	var pos:Vector2=board.faces[egg.get_instance_id()].art.position
 	await snap("board")
 	if day==1:
@@ -74,9 +80,12 @@ func visit(day:int,place:String,minute:int)->void:
 		verify(board._armed and board.faces.size()==3 and w._is_whole_egg(egg),"click cuts the tomato only")
 		await snap("mixed-cut")
 	if day in [2,5]:
+		food_mix.clear_buffer()
 		await click(board.get_node("AddPrep"),view)
 		if not verify(flow.phase=="pan" and not board.has_node("PreparedPortions"),"single tap tips tomato and reserves egg"):return
 		await create_timer(1.1).timeout
+		listen("pan-tomato-%d"%day)
+		verify(w.audio.last_landing=="tomato:juicy","tomato has its own pan contact: "+w.audio.last_landing)
 		if not verify(game.session.dish.any(func(d):return d.id=="tomato"),"tomato in pan"):return
 		verify(game.prep.pending.size()==1 and game.prep.pending.front()==egg,"only the unbroken egg waits for a rim strike")
 	elif day==3:
@@ -88,6 +97,12 @@ func visit(day:int,place:String,minute:int)->void:
 	var aim:Vector2=pan.CENTER+Vector2.from_angle([0.,-.6,2.2,PI,PI/2,0.][day])*375.
 	var held=game.prep.rim_egg
 	verify(held.prompt.is_visible_in_tree() and held.prompt.text.contains("rim" if lang=="en" else "锅沿"),"rim hint")
+	verify(held.SHELL_SIZE==Vector2(139,156) and whole_art.scale.is_equal_approx(intact_scale),"intact shell is unchanged")
+	var seam:Vector2=(held.SEAM[1]-Vector2(.5,.5))*held.SHELL_SIZE
+	var low:Vector2=(held.SEAM[6]-Vector2(.5,.5))*held.SHELL_SIZE
+	var a:Transform2D=held._half_pose(-1,.155)
+	var b:Transform2D=held._half_pose(1,.155)
+	verify((a*seam).distance_to(b*seam)<.05 and (a*low).distance_to(b*low)>7.0,"upper seam hinges before hands part")
 	await snap("ready")
 	await click_at(pan.CENTER,view)
 	await swipe(view,[held.at,pan.CENTER,pan.CENTER])
@@ -101,19 +116,43 @@ func visit(day:int,place:String,minute:int)->void:
 		await create_timer(.23).timeout
 		held=game.prep.rim_egg
 	if day==2:
-		await swipe(view,[held.at,aim-Vector2(12,0),aim],"egg-contact")
+		await swipe(view,[held.at,aim-Vector2(12,0),aim,aim],"egg-contact")
 	elif day==4:await swipe(view,[held.at,aim])
 	elif day==3:key(KEY_ENTER)
 	else:await click_at(aim,view)
-	await create_timer(.16).timeout
-	verify(egg.get_meta("egg_cracking",false),"shell opens on strike")
+	var deadline:=Time.get_ticks_msec()+1250
+	while not egg.get_meta("egg_cracking",false) and Time.get_ticks_msec()<deadline: await process_frame
+	if not verify(egg.get_meta("egg_cracking",false) and is_instance_valid(held),"shell opens on strike"):return
+	verify(absf(held.strike.distance_to(pan.CENTER)-375.0)<.1,"strike lies on metal lip")
+	if day==2:verify(held._approach<.11,"release on the lip responds immediately")
+	if day==4:verify(held._approach>.18 and held._approach<=.235,"rapid far release travels to the opposite edge")
+	await create_timer(.03).timeout
 	await snap("crack")
 	if "--qa-away" in OS.get_cmdline_user_args():
 		await check_away(view,"pan",egg)
 		verify(egg.get_meta("egg_cracking",false),"return during shell opening")
 	await click_at(aim,view)
-	await create_timer(.23).timeout
-	await snap("pour")
+	var id:=egg.get_instance_id()
+	var poured:=false
+	var opening_seen:=false
+	var spreading_seen:=false
+	var previous:=-1.0
+	deadline=Time.get_ticks_msec()+1400
+	while egg.get_meta("egg_cracking",false) and is_instance_valid(held) and Time.get_ticks_msec()<deadline:
+		if pan.pieces.has(id):
+			var art=pan.pieces[id].art
+			var spread:float=art.egg_pool.x
+			# Pan projection can precede the first pour by one frame.
+			if held._drop.is_finite():
+				if spread<previous-.001:verify(false,"white cannot shrink again during the pour")
+				previous=spread
+				if spread<.50 and art.scale.x>.80:opening_seen=true
+				if spread>.50 and spread<.99:spreading_seen=true
+				if not poured and held._impact>=.345:
+					poured=true
+					await snap("pour")
+		await process_frame
+	verify(poured and opening_seen and spreading_seen,"rounded yolk falls before the white spreads")
 	await create_timer(1.12).timeout
 	await snap("landed")
 	verify(not is_instance_valid(game.prep.rim_egg) and game.prep.pending.is_empty(),"no ghost egg")
@@ -125,7 +164,10 @@ func visit(day:int,place:String,minute:int)->void:
 	verify(w._egg_shells.get_child_count()==2 and absf(kg-egg.mass-waste)<.00001,"both shell halves accounted for")
 	if not verify(egg.get_meta("enrolled",false) and w.pan.contains_food(egg) and game.session.dish.filter(func(d):return d.id=="egg" and d.get("physics_id")==egg.get_instance_id()).size()==1,"one original edible portion"):return
 	if day in [2,5]:verify(game.session.dish.any(func(d):return d.id=="tomato"),"tomato stays inside")
-	var shape:PackedVector2Array=pan.pieces[egg.get_instance_id()].outline
+	var visible_egg=pan.pieces[id].art
+	verify(visible_egg.egg_pool.is_equal_approx(Vector2.ONE) and whole_art.scale.is_equal_approx(Vector2.ONE*1.12),"only opened egg gains twelve percent")
+	verify(visible_egg.scale.is_equal_approx(whole_art.scale*pan.MAGNIFICATION),"same enlarged projection as the turner")
+	var shape:PackedVector2Array=pan.pieces[id].outline
 	var bounds:=Rect2(shape[0],Vector2.ZERO)
 	for point in shape:bounds=bounds.expand(point)
 	verify(bounds.size.x>bounds.size.y*1.7,"no shell shadow or upright turner area")
@@ -137,11 +179,22 @@ func visit(day:int,place:String,minute:int)->void:
 	verify(float(egg.get_meta("thermal").get("egg_white_set",0))>.8,"egg white sets")
 	await heat(view,0)
 	await snap("cook")
+	if day==3:
+		var button:Button=pan.get_node("AddWater")
+		var tap:Vector2=button.get_global_transform_with_canvas()*(button.size*.5)
+		turner_pointer(view,tap,"down")
+		await create_timer(.38).timeout
+		await snap("enamel")
+		turner_pointer(view,tap,"up")
+		await create_timer(.55).timeout
+		await snap("kettle-away")
 	verify(egg.get_meta("thermal").core_c>22.0 and pan.pieces.has(egg.get_instance_id()),"same egg heats")
 	await click(flow.plate,view)
 	if not await wait_stage(flow,"plate"):return
 	await snap("plate")
 	verify(egg.get_meta("plated",false),"same egg on plate")
+	var plated:Dictionary=game._plating_canvas._visuals[id]
+	verify(plated.source_scale.is_equal_approx(whole_art.scale) and plated.art.egg_pool.is_equal_approx(Vector2.ONE),"plate uses the fully spread egg")
 	var serve:Button=game.modal.find_child("PlateServe",true,false)
 	await click(serve,view)
 	await create_timer(.4).timeout

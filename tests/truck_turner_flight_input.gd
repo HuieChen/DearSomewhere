@@ -247,7 +247,7 @@ func mixed_batch() -> void:
 
 func last_landing_ms() -> int:
 	var latest := -1
-	for key in ["drop","drop_dry"]:
+	for key in ["drop","drop_dry","pan_contact"]:
 		latest = maxi(latest, int(game.world.audio._last_effect.get(key,-1)))
 	return latest
 
