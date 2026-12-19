@@ -588,6 +588,8 @@ func submit(expected_token:String,answer:Dictionary,place:String,location_snapsh
     # The signature and Anne's position share one verified transaction.
     # Neither the old slot nor the current location changes on failure.
     record_location(location_snapshot)
+    if expected_token in ["future_self:0","maya_truth:letter"]:
+        state.events[id].work.get(str(int(state.events[id].step)),{}).erase("reading_place")
     if expected_token in ["maya_truth:letter","maya_truth:permission"]:
         var flag:="maya_letter_read" if expected_token=="maya_truth:letter" else "maya_letter_permission"
         state.flags[flag]=true

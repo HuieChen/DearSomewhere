@@ -184,7 +184,9 @@ func _turn_sheet(step:int,dragged:Control)->void:
         moving.rotation=lerpf(angle,tilt,t)+side*.045*lift
         revealed.position=under_from.lerp(under_to,t)
         revealed.rotation=lerpf(under_angle,under_tilt,t)
-        if t>.58:_stack_in_order()
+        # Swap the top sheet once at the crossing. Reordering the entire
+        # stack every frame also dirties the hit order of the page controls.
+        if t>.58 and get_child(-1)!=leaves[current]:_stack_in_order()
     travel.call(0.0)
     var duration:=.18 if scan_layout.is_valid() else (.23 if dragged!=null else .29)
     turn_motion.tween_method(travel,0.0,1.0,duration).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)

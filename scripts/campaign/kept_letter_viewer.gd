@@ -59,12 +59,17 @@ static func show_manuscript(game:Control,id:String,ids:Array,finished:Callable)-
     viewer.on_finished=finished
     UI.place(viewer,overlay,Rect2(0,0,1600,900))
     viewer.configure(game,id)
+    # Explicit close only. Completing the last sheet follows the ordinary
+    # story transaction and must not write a bookmark into the next step.
+    if viewer._pending_read():
+        overlay.set_meta("on_dismiss",viewer._put_bookmark)
     game.sound.play("paper",-6.0)
 
 func configure(game: Control, id: String) -> void:
     host = game
     english = host.preferences.values.language == "en"
     letter_id = id
+    if not manuscripts.is_empty() and _pending_read():_restore_bookmark()
     if id=="solmere":
         var source:Dictionary=host.campaign.journey.event(id).steps[0]
         original={"pages":source.letter_pages,"pages_en":source.letter_pages_en,"pull_sheet":source.pull_sheet}
@@ -97,9 +102,7 @@ func _preference_changed(key:String, value:Variant)->void:
         pages=original.get("pages_en",original.pages) if english else original.pages
         page=clampi(page,0,pages.size()-1)
     else:
-        paragraph_anchor=0
-        for prior:String in pages.slice(0,page):
-            paragraph_anchor+=prior.split("\n\n").size()
+        # Keep the original paragraph through repeated language changes.
         pages=[]
     _update_frame_text()
     if phase==Phase.READING:
@@ -116,8 +119,39 @@ func _preference_changed(key:String, value:Variant)->void:
     elif object is Sheet:
         object.accessibility_name=host._tr("抽出信纸","Draw out the letter") if phase==Phase.INSIDE else host._tr("展开信纸","Unfold the letter")
         _prepare_manuscript(READING_WELL)
-        if not pages.is_empty():object.write_page(str(pages[0]),english and manuscripts.is_empty(),letter_id)
+        if not pages.is_empty():object.write_page(str(pages[page]),english,letter_id)
     else:object.set_language(english)
+
+func _pending_read()->bool:
+    return host.campaign.journey.token() in ["future_self:0","maya_truth:letter"] and host.campaign.journey.current_id()==letter_id
+
+func _paragraph()->int:
+    var offset:=0
+    for prior:String in pages.slice(0,page):
+        offset+=prior.split("\n\n").size()
+    return offset
+
+func _put_bookmark()->void:
+    if not _pending_read() or phase not in [Phase.FOLDED,Phase.READING]:return
+    var j=host.campaign.journey
+    var marker:={"sheet":manuscripts[sheet_index],"paragraph":paragraph_anchor,"gathered":read_sheets.duplicate()}
+    if j.work(letter_id).get("reading_place")==marker:return
+    if not j.remember(letter_id,"reading_place",marker):
+        host._show_save_problem(host.campaign.localized_error(j.last_error))
+
+func _restore_bookmark()->void:
+    var marker:Variant=host.campaign.journey.work(letter_id).get("reading_place")
+    if not marker is Dictionary:return
+    var idx:=manuscripts.find(marker.get("sheet"))
+    if idx<0 or marker.get("gathered")!=manuscripts.slice(0,idx):return
+    var offset:Variant=marker.get("paragraph")
+    if typeof(offset) not in [TYPE_INT,TYPE_FLOAT] or offset<0 or offset!=int(offset):return
+    if offset>=MANUSCRIPTS.data[manuscripts[idx]]["en" if english else "zh"].size():return
+    sheet_index=idx
+    read_sheets=manuscripts.slice(0,idx)
+    paragraph_anchor=int(offset)
+    # Leave the paper folded on pickup. Only the player reveals the ink.
+    phase=Phase.FOLDED
 
 func _period()->int:
     if letter_id=="future_self" and not manuscripts.is_empty():
@@ -182,7 +216,7 @@ func _build() -> void:
         UI.place(sheet, area, Rect2(Vector2.ZERO, Vector2(1036, 685)))
         if not manuscripts.is_empty():sheet.modulate=Mail.letter_tint(letter_id,_period())
         sheet.configure(Sheet.Phase.INSIDE if phase == Phase.INSIDE else Sheet.Phase.FOLDED,pages.size())
-        if not pages.is_empty():sheet.write_page(str(pages[0]),english and manuscripts.is_empty(),letter_id)
+        if not pages.is_empty():sheet.write_page(str(pages[page]),english,letter_id)
         if letter_id=="future_self":sheet.material=Mail.period_finish(_period())
         sheet.focus_mode = FOCUS_ALL
         sheet.accessibility_name = host._tr("抽出信纸", "Draw out the letter") if phase == Phase.INSIDE else host._tr("展开信纸", "Unfold the letter")
@@ -236,6 +270,7 @@ func _build() -> void:
         refresh.call(page)
         stack.changed.connect(func(i:int):
             page=i
+            if not manuscripts.is_empty():paragraph_anchor=_paragraph()
             refresh.call(i)
             host.sound.play("sheet_turn",-3.0))
 
