@@ -10,6 +10,9 @@ const Pen=preload("res://assets/fonts/handwriting/LXGWWenKaiTC-Regular.ttf")
 const Bold=preload("res://assets/fonts/LilitaOne.ttf")
 const Type=preload("res://assets/fonts/SolmereSans.ttf")
 const PAPER:=Vector2(850,622)
+# Same resting corners whether the sheet is unrolled or taken from the shelf.
+const READ_SCALE:=1.07
+const READ_CENTER:=Vector2(720,357)
 const INK:=Color("25474a")
 const CREAM:=Color("fffae8")
 # IDs point at the same open access prints and perforated stamps as the folio.
@@ -110,13 +113,15 @@ func expose(f:float)->void:
 	clip_contents=f<1
 	lip.visible=f>0 and f<1
 	var arrive:=smoothstep(0,.83,f)
-	var width:=lerpf(325.0,PAPER.x,arrive)
+	var width:=lerpf(325.0,PAPER.x*READ_SCALE,arrive)
 	scale=Vector2.ONE*(width/PAPER.x)
 	size=Vector2(PAPER.x,PAPER.y*f)
 	# The rolled edge follows a single downward path while the head rises.
 	# Interpolating the head alone made the paper roll away from the hand.
 	var center_x:=lerpf(1032.5,720.0,arrive)
-	lip.position=Vector2(center_x-width*.5,lerpf(338,56+PAPER.y,f))
+	var bottom:=READ_CENTER.y+PAPER.y*READ_SCALE*.5
+	# The roll follows the 340-unit pull. Only the last part settles into reading position.
+	lip.position=Vector2(center_x-width*.5,338+340*f+(bottom-678)*smoothstep(.78,1,f))
 	position=lip.position-Vector2(0,size.y*scale.y)
 	lip.scale=Vector2(width/325.0,sqrt(1-f))
 

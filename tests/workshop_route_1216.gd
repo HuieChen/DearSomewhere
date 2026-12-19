@@ -109,6 +109,9 @@ func run()->void:
         var d=host.modal.desk
         verify(host.modal.context=="personal_compose" and is_instance_valid(d.folio),"personal day "+str(day+1))
         verify(not is_instance_valid(d.composer) and not is_instance_valid(d.tape_work) and d.stocks.is_empty(),"one active editor")
+        var sea_button:Button=node("DeskSeaMail")
+        verify(sea_button.size.x>=120 and sea_button.size.y>=112 and sea_button.position.y+sea_button.size.y<=126,
+            "sea mail has a bigger button clear of the candle on day "+str(day+1))
         if day==0:
             await shot("personal")
             await press("DeskSeaMail")
@@ -165,13 +168,22 @@ func run()->void:
             await settle(.2)
             verify(d.editor.has_focus() and d.leaf().face==1,"typeface and direct focus")
             await press("Stamps")
-            await shot("animals")
-            for section in 8:
-                await press("NextStamps")
+            var seen:Dictionary={}
+            for section in 6:
+                for n in 12:
+                    var stamp_id:String=node("Postage"+str(n)).get_meta("postage_id")
+                    verify(not stamp_id.begins_with("noto_") and not seen.has(stamp_id) and d.Post.texture(stamp_id)!=null,"collectible print "+stamp_id)
+                    seen[stamp_id]=true
                 await shot("stamps"+str(section+1))
-            await press("NextStamps")
+                await press("NextStamps")
+            verify(seen.size()==72 and d.Post.texture("noto_1f430")!=null,"six sheets and a legible legacy rabbit")
+            await press("PrevStamps")
             await press("Postage0")
-            verify(d.draft().get("postage","")=="noto_1f430","stamp placed")
+            verify(d.draft().get("postage","")=="cma_139866","new botanical plate attached")
+            await press("Undo")
+            await press("Stamps")
+            await press("Postage0")
+            verify(d.draft().get("postage","")=="post_1","first historical issue placed")
             await press("Undo")
             verify(d.draft().get("postage","")=="","stamp undo")
             await press("Redo")
@@ -198,7 +210,7 @@ func run()->void:
             for k in 3:
                 await key(KEY_ENTER)
                 await settle(.54)
-            verify(d.packing.postage_id=="noto_1f430","postage carried into wax")
+            verify(d.packing.postage_id=="post_1","postage carried into wax")
             verify(d.packing.stage=="WAX_SEAL" and d.packing.working.phase=="MATCH" and not d.packing.working.candle,"match first")
             await shot("match")
             await drag(Vector2(451,636),Vector2(160,461))
@@ -207,12 +219,33 @@ func run()->void:
             await settle(.4)
             verify(d.packing.working.candle and d.packing.working.phase=="PELLETS","mouse strike and light wick")
             await shot("flame")
-            await key(KEY_ENTER)
-            await settle(.51)
             var spoon=d.packing.working
+            if en:
+                await key(KEY_ENTER)
+            else:
+                await drag(spoon.grain_at(2),spoon.spoon,"wax-carry")
+                verify(spoon.grain_index==2,"picked the right-hand pellet")
+            await settle(.51)
+            await shot("wax-cold")
+            verify(spoon.pellets and spoon.heat==0,"cold wax waits for the candle")
             await drag(spoon.spoon,Vector2(156,458))
             verify(spoon.bowl_above_flame() and spoon.spoon.y+109<spoon.WICK.y-75,"spoon stays on flame tip")
             await shot("melting")
+            await settle(.82)
+            await shot("wax-half")
+            var handle:=Vector2(285,0)
+            await drag(spoon.spoon+handle,Vector2(459,227)+handle)
+            var paused_heat:float=spoon.heat
+            await settle(.37)
+            verify(paused_heat>0 and paused_heat<1 and is_equal_approx(paused_heat,spoon.heat),"no extra melting off the flame")
+            var restored=spoon.get_script().new(d.packing)
+            restored.restore(spoon.serialize())
+            verify(is_equal_approx(restored.heat,paused_heat) and restored.grain_index==spoon.grain_index,"a half-melted pellet survives a save")
+            await shot("wax-paused")
+            await drag(spoon.spoon+handle,Vector2(160,338)+handle)
+            verify(spoon.bowl_above_flame(),"handle puts the bowl back over the flame")
+            await settle(.56)
+            await shot("wax-nearly")
             for tick in 60:
                 if d.packing.working.phase=="POUR":break
                 await settle(.1)
@@ -275,7 +308,22 @@ func run()->void:
             await settle(.55)
             await drag(Vector2(709,521),Vector2(744,393))
             await shot("waves")
-            await settle(4.95)
+            var previous_at:Vector2=d.bottle.floating.position
+            var previous_size:float=d.bottle.floating.scale.x
+            var lifted:=false
+            var settled:=false
+            var bend:=0.0
+            for sample in 48:
+                await settle(.10)
+                var at:Vector2=d.bottle.floating.position
+                lifted=lifted or at.y<previous_at.y-.2
+                settled=settled or at.y>previous_at.y+.2
+                bend=maxf(bend,absf(at.x-lerpf(702,939,d.bottle.distance)))
+                verify(d.bottle.floating.scale.x<=previous_size+.001,"glass never pops forward")
+                previous_size=d.bottle.floating.scale.x
+                previous_at=at
+                if sample in [3,10,16,23]:await shot("drift-"+str(sample))
+            verify(lifted and settled and bend>24 and previous_size<.12,"bottle rides across a wave and recedes")
             await shot("adrift")
             verify(d.bottle.distance>=1.0,"bottle at sea")
             verify(d.state.archive.back().meta.get("adrift",false),"archived at sea")
@@ -314,6 +362,8 @@ func run()->void:
             await shot("received")
             verify(d.coast.hulls.size()==1 and d.coast.hulls[0].name=="UncorkedBottle" and d.coast.hulls[0].front.shader==d.coast.water.material.shader,"empty bottle remains in the same water")
             verify(is_instance_valid(node("SeaLetter")) and node("DeskSeaMail").get_meta("unread")==0,"read one bottle, clear one badge")
+            var open_sheet:Control=node("SeaLetter")
+            verify(open_sheet.scale.x>1.05 and open_sheet.position.y>18 and open_sheet.position.y+open_sheet.size.y*open_sheet.scale.y<694,"readable letter with air above and below")
             await press("ReturnToTide")
             await shot("empty")
             await press("ToggleSeaArchive")
@@ -518,6 +568,7 @@ func drag(a:Vector2,b:Vector2,capture:="")->void:
         await process_frame
         if i==5 and not capture.is_empty():
             await shot(capture)
+        if i==5 and capture=="opening":
             verify(node("SeaLetter").visible and node("SeaLetter").clip_contents,"paper follows hand halfway down")
             verify(absf(node("SeaLetter").lip.position.y-508)<5,"bottom of roll stays under the pointer")
             verify(node("DeskSeaMail").get_meta("unread")==1,"half-unrolled paper stays unread")
@@ -646,7 +697,14 @@ func edit(d)->void:
     await press("right")
     await press("larger")
     await press("cut")
-    await press("box")
+    verify(d.front.tool=="box","cut starts framing without a second tool click")
+    await shot("cut-armed")
+    await tap(Vector2(773,421))
+    verify(not d.front.pending.is_empty() and d.front.item().masks.is_empty() and not d.status.visible,"tap previews a reversible crop")
+    await shot("cut-tap")
+    await press("Cancel")
+    verify(d.front.pending.is_empty() and d.front.item().masks.is_empty(),"back out of preview without an edit")
+    await press("cut")
     await drag(Vector2(724,362),Vector2(820,487))
     await shot("cut")
     await press("Inside")
@@ -671,33 +729,27 @@ func more_cuts(d)->void:
     await tap(Vector2(773,421))
     await press("cut")
     await press("free")
-    for p in [Vector2(746,399),Vector2(800,399),Vector2(800,445),Vector2(746,445),Vector2(746,400)]:
-        var e:InputEventMouse
-        if p==Vector2(746,399):
-            e=InputEventMouseButton.new()
-            e.pressed=true
-            e.button_index=MOUSE_BUTTON_LEFT
-        else:e=InputEventMouseMotion.new()
-        e.position=root.get_final_transform()*(p*1600/1440)
-        e.global_position=e.position
-        e.button_mask=1
-        Input.parse_input_event(e)
-        await process_frame
-    var end:=InputEventMouseButton.new()
-    end.button_index=MOUSE_BUTTON_LEFT
-    end.position=root.get_final_transform()*(Vector2(746,400)*1600/1440)
-    end.global_position=end.position
-    Input.parse_input_event(end)
+    # Return to exactly the same pixel. A closing edge is implicit.
+    await path_drag([Vector2(746,399),Vector2(800,399),Vector2(800,445),Vector2(746,445),Vector2(746,399)])
     await settle(.3)
     await press("Outside")
     verify(d.leaf().layers[0].masks.size()==2,"reverse free cut")
+    var paper:Dictionary=d.leaf().layers[0]
+    verify(not d.front.touched_paper(paper,Vector2(-8,0),Vector2(8,0)),"a stroke inside the hole misses the print")
+    var loop:=PackedVector2Array()
+    for i in 501:loop.append(Vector2.from_angle(TAU*i/500.0)*100)
+    var ring:PackedVector2Array=d.front.outline(loop,1.0)
+    verify(ring.size()<=384 and ring.size()>=24 and Geometry2D.is_point_in_polygon(Vector2(0,98),ring),"slow curved cut stays round and fits the save")
     await shot("hole")
     await press("Undo")
     for tool in ["line","tear"]:
         await tap(Vector2(773,421))
         await press("cut")
         await press(tool)
-        await drag(Vector2(646,428),Vector2(898,415))
+        if tool=="line":
+            await drag(Vector2(748,428),Vector2(799,415))
+        else:
+            await drag(Vector2(646,428),Vector2(898,415))
         await press("Both")
         verify(d.leaf().layers.size()==3,"two pieces "+tool)
         await shot(tool)
