@@ -27,6 +27,7 @@ var mouse:=Vector2.ZERO
 var origin:=Vector2.ZERO
 var query:LineEdit
 var index:Array=[]
+var search_labels:Dictionary={}
 var extracts:Array=[]
 var printed:Dictionary={}
 
@@ -60,45 +61,167 @@ func print_piece(id:String)->Texture2D:
 	printed[id]=viewport
 	return viewport.get_texture()
 
-func furniture(file:String)->Texture2D:
+# The same cover and binding are used in the office and the bookshop.
+# Decode their large PNGs off the input path when the chair is available.
+static var furniture_cache:Dictionary={}
+static var preparing:Dictionary={}
+
+static func prime()->void:
+	for id:String in ["mixtape","rings"]:
+		if not preparing.has(id) and not furniture_cache.has(id):prepare_part(id)
+
+static func prepare_part(id:String)->void:
+	var job:=PrintJob.new()
+	job.id=id
+	# Keep the RefCounted job alive until its deferred main-thread callback.
+	preparing[id]=job
+	job.done=part_ready
+	job.task=WorkerThreadPool.add_task(job.run.bind(read_part.bind(id)))
+
+static func read_part(file:String)->Image:
 	var im:=Image.new()
 	if im.load_png_from_buffer(FileAccess.get_file_as_bytes("res://modules/letter_office/atelier/art/"+file+".png.bin"))!=OK:return null
-	return Swatch.from_image(im,0)
+	return Swatch.prepare_image(im,0)
+
+static func part_ready(job:PrintJob)->void:
+	if job.pixels and not furniture_cache.has(job.id):
+		furniture_cache[job.id]=ImageTexture.create_from_image(job.pixels)
+	preparing.erase(job.id)
+
+static func furniture(file:String)->Texture2D:
+	if not furniture_cache.has(file):
+		var pixels:=read_part(file)
+		if not pixels:return null
+		furniture_cache[file]=ImageTexture.create_from_image(pixels)
+	return furniture_cache[file]
 
 func eligible(id:String)->bool:
 	return catalogue.has(id) and not catalogue[id].get("legacy",false)
+
+# CPU preparation uses two slots. Never pass a Control or a
+# texture to the worker. A late result may fill the cache, never change pages.
+class PrintJob extends RefCounted:
+	var id:String
+	var task:int
+	var done:Callable
+	var pixels:Image
+	func run(decode:Callable)->void:
+		pixels=decode.call()
+		finish.call_deferred()
+	func finish()->void:
+		WorkerThreadPool.wait_for_task_completion(task)
+		if done.is_valid():done.call(self)
+
+var warming:Dictionary={}
+var visible_ids:Array=[]
+var waiting:Dictionary={}
+var upcoming:Array[String]=[]
+var coverage:Dictionary={}
+
+static func make_print(id:String,source:Dictionary)->Image:
+	var im:=Image.new()
+	if source.has("offset"):
+		if im.load_webp_from_buffer(Post.bytes(source))!=OK:return null
+	else:
+		if source.has("mask"):
+			var baked:=cutout(id)
+			if baked:return baked
+		if im.load_jpg_from_buffer(FileAccess.get_file_as_bytes(source.path))!=OK:return null
+		if source.get("mask","")=="black":remove_field(im,id)
+	return Swatch.prepare_image(im,0 if source.has("offset") else 720)
+
+# Display cache of the five original die cuts, including transparent
+# edges. Export and attribution still use the museum's original bytes.
+static func cutout(id:String)->Image:
+	var path:="res://modules/letter_office/atelier/art/"+id+".cut.bin"
+	if not FileAccess.file_exists(path):return null
+	var data:=FileAccess.get_file_as_bytes(path)
+	if data.size()<=8:return null
+	var w:=data.decode_u32(0)
+	var h:=data.decode_u32(4)
+	if w<1 or h<1 or w>720 or h>720:return null
+	var pixels:=data.slice(8).decompress(w*h*4,FileAccess.COMPRESSION_ZSTD)
+	if pixels.size()!=w*h*4:return null
+	var im:=Image.create_from_data(w,h,false,Image.FORMAT_RGBA8,pixels)
+	im.generate_mipmaps()
+	return im
+
+static func remove_field(im:Image,id:String)->void:
+	im.convert(Image.FORMAT_RGBA8)
+	# Remove only the outer dark field on marble. Recesses inside the sculpture stay intact.
+	if id in ["aic_13852","aic_286"]:
+		for y in im.get_height():
+			for side in [1,-1]:
+				var x:=0 if side==1 else im.get_width()-1
+				while x>=0 and x<im.get_width():
+					var value:=im.get_pixel(x,y).v
+					if value>.33:break
+					im.set_pixel(x,y,Color.TRANSPARENT)
+					x+=side
+	else:
+		for y in im.get_height():
+			for x in im.get_width():
+				var alpha:=smoothstep(.14,.88,im.get_pixel(x,y).v)
+				im.set_pixel(x,y,Color(1,.99,.95,alpha))
+
+func keep_print(id:String,im:Image)->void:
+	if not im or cache.has(id):return
+	if catalogue[id].has("mask"):
+		var bits:=BitMap.new()
+		bits.create_from_image_alpha(im,.06)
+		coverage[id]=bits
+	cache[id]=ImageTexture.create_from_image(im)
+	limit_cache()
+
+func limit_cache()->void:
+	if cache.size()<=36:return
+	for oldest:String in cache.keys():
+		if oldest==held or oldest in visible_ids:continue
+		coverage.erase(oldest)
+		cache.erase(oldest)
+		break
+
+func request_prints(ids:Array,visible_now:=false)->void:
+	for id:String in ids:
+		if cache.has(id):continue
+		var info:Dictionary=catalogue[id]
+		var file:String=info.get("path","")
+		if not info.has("offset") and not file.ends_with(".jpg.bin") and not file.ends_with(".jpg"):continue
+		if visible_now:waiting[id]=true
+		if not warming.has(id) and not id in upcoming:upcoming.append(id)
+	start_next()
+
+func start_next()->void:
+	if not is_inside_tree():return
+	while warming.size()<2 and not upcoming.is_empty():
+		var id:String=upcoming.pop_front()
+		if cache.has(id):
+			if waiting.erase(id) and waiting.is_empty() and not closed:show_prints()
+			continue
+		var job:=PrintJob.new()
+		job.id=id
+		job.done=prepared
+		warming[id]=job
+		job.task=WorkerThreadPool.add_task(job.run.bind(make_print.bind(id,catalogue[id].duplicate())))
+
+func prepared(job:PrintJob)->void:
+	warming.erase(job.id)
+	if not is_inside_tree():return
+	keep_print(job.id,job.pixels)
+	if waiting.erase(job.id) and waiting.is_empty() and not closed:show_prints()
+	start_next()
 
 func texture(id:String)->Texture2D:
 	if not eligible(id):return null
 	if catalogue[id].has("excerpt"):return print_piece(id)
 	if cache.has(id):return cache[id]
-	var file:String=catalogue[id].path
-	var im:=Image.new()
-	if catalogue[id].has("offset"):
-		if im.load_webp_from_buffer(Post.bytes(catalogue[id]))==OK:cache[id]=Swatch.from_image(im,0)
+	var info:Dictionary=catalogue[id]
+	var file:String=info.path
+	if info.has("offset") or file.ends_with(".jpg.bin") or file.ends_with(".jpg"):
+		keep_print(id,make_print(id,info))
 	elif file.ends_with(".webp"):cache[id]=Swatch.get_texture(file,480)
-	elif FileAccess.file_exists(file):
-		if im.load_jpg_from_buffer(FileAccess.get_file_as_bytes(file))==OK:
-			if catalogue[id].get("mask","")=="black":
-				im.convert(Image.FORMAT_RGBA8)
-				# Remove only the outer dark field on marble. Recesses inside the sculpture stay intact.
-				if id in ["aic_13852","aic_286"]:
-					for y in im.get_height():
-						for side in [1,-1]:
-							var x:=0 if side==1 else im.get_width()-1
-							while x>=0 and x<im.get_width():
-								var value:=im.get_pixel(x,y).v
-								if value>.33:break
-								im.set_pixel(x,y,Color.TRANSPARENT)
-								x+=side
-				else:
-					for y in im.get_height():
-						for x in im.get_width():
-							var alpha:=smoothstep(.14,.88,im.get_pixel(x,y).v)
-							im.set_pixel(x,y,Color(1,.99,.95,alpha))
-			cache[id]=Swatch.from_image(im,720)
 	elif ResourceLoader.exists(file):cache[id]=load(file)
-	if cache.size()>36:cache.erase(cache.keys()[0])
+	limit_cache()
 	return cache.get(id)
 
 func _ready()->void:
@@ -128,6 +251,7 @@ func _ready()->void:
 	query.hide()
 	query.text_changed.connect(func(_s):spread=0;layout())
 	layout()
+	for group in SETS:request_prints(group.slice(0,PRINTS_PER_SPREAD))
 
 func is_scrapbook()->bool:
 	return not query.visible and section==0
@@ -154,11 +278,14 @@ func layout()->void:
 	index=[]
 	tiles.clear()
 	if query.visible:
+		var term:=query.text.strip_edges().to_lower()
 		for id:String in catalogue:
 			var info:Dictionary=catalogue[id]
 			if info.get("legacy",false):continue
-			var search:String=info.title+" "+info.creator+" "+info.get("excerpt","")+" "+info.get("tags","")
-			if query.text.to_lower() in search.to_lower():index.append(id)
+			if not search_labels.has(id):
+				var search:String=info.title+" "+info.creator+" "+info.get("excerpt","")+" "+info.get("tags","")
+				search_labels[id]=search.to_lower()
+			if term in search_labels[id]:index.append(id)
 	elif section==3:index=SETS[3]+extracts
 	elif section<4:index=SETS[section]
 	else:
@@ -172,20 +299,36 @@ func layout()->void:
 	if section==3 and spread>=picture_spreads() and not query.visible:
 		start=SETS[3].size()+(spread-picture_spreads())*8
 		per_page=8
+	waiting.clear()
+	visible_ids.clear()
+	tooltip_text=office.t("打开素材夹","Open the folio") if closed else ""
 	if not closed:
-		var boxes:=slots()
-		for i in mini(per_page,index.size()-start):
-			var id:String=index[start+i]
-			var tex:=texture(id)
-			if not tex:continue
-			var b:Array=boxes[i]
-			var r:=Rect2(b[0],b[1],b[2],b[3])
-			var trim:bool=not query.visible and section<4 and not catalogue[id].has("mask") and not catalogue[id].has("excerpt")
-			var dims:=r.size if trim else tex.get_size()*minf(r.size.x/tex.get_width(),r.size.y/tex.get_height())
-			var bounds:=Rect2(-dims*.5,dims)
-			var crop:=tex.get_size()
-			if trim:crop=dims*minf(crop.x/dims.x,crop.y/dims.y)
-			tiles.append({"id":id,"pose":Transform2D(deg_to_rad(b[4]),r.get_center()),"area":bounds,"source":Rect2((tex.get_size()-crop)*.5,crop)})
+		# A search or a second turn supersedes any still queued tiles.
+		# Use the same visible IDs for texture placement and hit testing.
+		upcoming.clear()
+		visible_ids=index.slice(start,start+per_page)
+		request_prints(visible_ids,true)
+		if waiting.is_empty():show_prints()
+		if not query.visible and section<4:
+			var next:=start+per_page
+			request_prints(index.slice(next,next+per_page))
+	queue_redraw()
+
+func show_prints()->void:
+	tiles.clear()
+	var boxes:=slots()
+	for i in visible_ids.size():
+		var id:String=visible_ids[i]
+		var tex:=texture(id)
+		if not tex:continue
+		var b:Array=boxes[i]
+		var r:=Rect2(b[0],b[1],b[2],b[3])
+		var trim:bool=not query.visible and section<4 and not catalogue[id].has("mask") and not catalogue[id].has("excerpt")
+		var dims:=r.size if trim else tex.get_size()*minf(r.size.x/tex.get_width(),r.size.y/tex.get_height())
+		var bounds:=Rect2(-dims*.5,dims)
+		var crop:=tex.get_size()
+		if trim:crop=dims*minf(crop.x/dims.x,crop.y/dims.y)
+		tiles.append({"id":id,"tex":tex,"bits":coverage.get(id),"pose":Transform2D(deg_to_rad(b[4]),r.get_center()),"area":bounds,"source":Rect2((tex.get_size()-crop)*.5,crop)})
 	queue_redraw()
 
 func word(caption:String,r:Rect2,tint:Color,point:=18)->void:
@@ -239,8 +382,7 @@ func _draw()->void:
 				Ink.shadow(self,r.grow(3),1.1)
 				draw_rect(r.grow(4),Color("fffdf5"))
 				if section in [0,1] and i==0:draw_rect(Rect2(r.position.x-4,r.end.y,r.size.x+8,13),Color("fffdf5"))
-		var tex:=texture(id)
-		draw_texture_rect_region(tex,r,tile.source)
+		draw_texture_rect_region(tile.tex,r,tile.source)
 		if i==0 and not query.visible and section in [0,1]:
 			draw_rect(Rect2(-30,r.position.y-10,60,17),Color("e8dbadbc"))
 		if id in office.state.get("stars",[]):draw_circle(r.position,6,Ink.RED)
@@ -251,7 +393,7 @@ func _draw()->void:
 			draw_line(Vector2(x,353),Vector2(x+194,353),Color("abc4be"),1)
 			draw_line(Vector2(x,355),Vector2(x+194,355),Color("fffdf5d1"),2)
 			draw_dashed_line(Vector2(x,410),Vector2(x+193,410),Color("658d88"),1,5)
-	if tiles.is_empty():word(office.t("空白页","Empty"),Rect2(23,194,167,52),Ink.SEA)
+	if tiles.is_empty() and waiting.is_empty():word(office.t("空白页","Empty"),Rect2(23,194,167,52),Ink.SEA)
 	for x in [22,259]:draw_line(Vector2(x,420),Vector2(x+194,420),Color("c3ccc1"),1)
 	word("‹",Rect2(13,416,50,47),INK,26)
 	word(office.t("换一页","Shuffle"),Rect2(77,418,117,45),INK)
@@ -276,9 +418,11 @@ func hit(at:Vector2)->String:
 		var spot:Vector2=tile.pose.affine_inverse()*at
 		if not tile.area.has_point(spot):continue
 		if catalogue[tile.id].has("mask"):
-			if not tile.has("pixels"):tile.pixels=texture(tile.id).get_image()
+			var bits:BitMap=tile.bits
+			if not bits:continue
 			var uv:Vector2=(spot-tile.area.position)/tile.area.size
-			if tile.pixels.get_pixelv(Vector2i(uv*Vector2(tile.pixels.get_size()))).a<.06:continue
+			var cell:=Vector2i(uv*Vector2(bits.get_size())).clamp(Vector2i.ZERO,bits.get_size()-Vector2i.ONE)
+			if not bits.get_bitv(cell):continue
 		return tile.id
 	return ""
 
@@ -297,6 +441,7 @@ func turn(delta:int)->void:
 	layout()
 
 func cancel()->void:
+	if turning:turning.kill()
 	held=""
 	corner=0;flip=0
 	z_index=0
@@ -305,11 +450,16 @@ func cancel()->void:
 func _gui_input(e:InputEvent)->void:
 	if office.review:return
 	if e is InputEventKey and e.pressed and not query.has_focus():
-		if corner!=0 or held!="":return
+		if corner!=0 or held!="" or e.echo and e.keycode==KEY_ENTER:return
 		match e.keycode:
 			KEY_LEFT:turn(-1)
 			KEY_RIGHT:turn(1)
-			KEY_ENTER:closed=not closed;layout()
+			KEY_ENTER:
+				closed=not closed
+				if closed:query.hide()
+				layout()
+			_:return
+		accept_event()
 		return
 	if not e is InputEventMouse:return
 	mouse=e.position
@@ -319,7 +469,12 @@ func _gui_input(e:InputEvent)->void:
 		elif held!="":queue_redraw()
 		else:
 			var key:=hit(mouse)
-			tooltip_text=office.t("打开素材夹","Open the folio") if closed else ("" if key=="" else catalogue[key].title+" · "+catalogue[key].creator+" · "+catalogue[key].date+"\n"+catalogue[key].license+"   "+office.t("右键收藏","Right click to star"))
+			if closed:tooltip_text=office.t("打开素材夹","Open the folio")
+			elif key=="":tooltip_text=""
+			else:
+				var info:Dictionary=catalogue[key]
+				var date:String=info.get("date","")
+				tooltip_text=info.title+" · "+info.creator+(" · "+date if date!="" else "")+"\n"+info.license+"   "+office.t("右键收藏","Right click to star")
 		return
 	if not e is InputEventMouseButton:return
 	if e.canceled:
@@ -347,7 +502,7 @@ func _gui_input(e:InputEvent)->void:
 		if corner!=0:
 			var direction:=corner
 			corner=0
-			if direction*(grab-mouse.x)>66 or absf(grab-mouse.x)<6:turn(direction)
+			if direction*(grab-mouse.x)>66 or origin.distance_to(mouse)<6:turn(direction)
 			else:
 				turning=create_tween()
 				turning.tween_method(show_edge,flip,0.0,.14)
@@ -378,7 +533,7 @@ func _gui_input(e:InputEvent)->void:
 		if mouse.x<70 or mouse.x>390:
 			if turning:turning.kill()
 			corner=1 if mouse.x>390 else -1
-			grab=mouse.x;flip=0
+			grab=mouse.x;origin=mouse;flip=0
 		elif mouse.x<221:turn(randi_range(1,maxi(1,page_count-1)))
 		elif mouse.x>250:closed=true;turn(0)
 	else:

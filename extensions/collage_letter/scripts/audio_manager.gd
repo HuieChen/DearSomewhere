@@ -18,17 +18,21 @@ func _ready() -> void:
 		var voice := AudioStreamPlayer.new()
 		voice.bus=_effects_bus()
 		add_child(voice);pool.append(voice)
-	for name in ["paper","strokes","rustle","scissors","stamp","tear","match"]:
-		bank[name]=load(ROOT+name+".mp3")
-	bank["ocean"]=load(ROOT+"ocean-waves.ogg")
-	bank["cork_pop"]=load(ROOT+"cork-pop.wav")
-	bank["cork_close"]=load(ROOT+"cork-close.wav")
-	bank["pencil"]=load(ROOT+"pencil.ogg")
-	for i in range(1,7):bank["pen_write_%02d"%i]=load(ROOT+"pen_write_%02d.ogg"%i)
-	bank["pen_erase"]=load(ROOT+"pen_erase.ogg")
-	bank["tape"]=load(ROOT+"tape.mp3")
-	for i in range(1,6): bank["click"+str(i)]=load(ROOT+"click"+str(i)+".ogg")
-	for i in range(1,5):bank["typewriter"+str(i)]=load(ROOT+"typewriter"+str(i)+".wav")
+
+# A seated player should not have to open every writing, wax, ocean and
+# typewriter recording first. The bottle can still supply its own cork clips.
+func _clip(key:String)->AudioStream:
+	if not bank.has(key):
+		var file:=key+".ogg"
+		match key:
+			"paper","strokes","rustle","scissors","stamp","tear","match","tape":file=key+".mp3"
+			"ocean":file="ocean-waves.ogg"
+			"cork_pop":file="cork-pop.wav"
+			"cork_close":file="cork-close.wav"
+			_:
+				if key.begins_with("typewriter"):file=key+".wav"
+		bank[key]=load(ROOT+file)
+	return bank[key]
 
 func _process(delta: float) -> void:
 	for voice in pool:
@@ -75,7 +79,7 @@ func play(event: String, strength: float = 1.0) -> void:
 		_: offset=rng.randf_range(0.1,2.0)
 	var voice := pool[cursor]
 	cursor=(cursor+1)%pool.size()
-	voice.stop();voice.stream=bank[clip]
+	voice.stop();voice.stream=_clip(clip)
 	var physical:=event!="DIALOGUE_ADVANCE"
 	voice.bus=_effects_bus(physical)
 	if physical and has_node("/root/WorldSound"): get_node("/root/WorldSound").note_sound("fire" if event=="MATCH_STRIKE" else "paper")
@@ -130,7 +134,7 @@ func play_pen(kind: String, volume: float) -> void:
 	if kind=="erase":clip="pen_erase"
 	elif kind=="paper_move":clip="rustle"
 	elif kind=="pen_tap":clip="click2"
-	var voice:=pool[cursor];cursor=(cursor+1)%pool.size();voice.stop();voice.stream=bank[clip]
+	var voice:=pool[cursor];cursor=(cursor+1)%pool.size();voice.stop();voice.stream=_clip(clip)
 	voice.bus=_effects_bus()
 	voice.pitch_scale=rng.randf_range(0.94,1.06);voice.volume_db=linear_to_db(volume)+rng.randf_range(-3,0)
 	if voice.bus=="SolmereFoley":voice.volume_db-=6.0

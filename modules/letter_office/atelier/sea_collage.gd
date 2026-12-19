@@ -59,6 +59,28 @@ var lip:Node2D
 var scraps:Array[Button]=[]
 var clippings:Array[String]=[]
 
+# The bottle is being raised. Prepare the print roll and the postage
+# while it moves, without marking the letter read or retaining a scene.
+static var raising:Dictionary={}
+
+static func prime(id:int)->void:
+	var key:String=EDITIONS[id][1]
+	if Post.cache.has(key) or raising.has(key) or not Post.stock.has(key):return
+	var job:=Folio.PrintJob.new()
+	job.id=key
+	job.done=stamp_ready
+	raising[key]=job
+	job.task=WorkerThreadPool.add_task(job.run.bind(open_roll.bind(key,Post.stock[key].duplicate())))
+
+static func open_roll(key:String,info:Dictionary)->Image:
+	Post.print_roll()
+	return Post.stamp_pixels(key,info)
+
+static func stamp_ready(job:Folio.PrintJob)->void:
+	raising.erase(job.id)
+	if job.pixels and not Post.cache.has(job.id):
+		Post.cache[job.id]=ImageTexture.create_from_image(job.pixels)
+
 func prepare(id:int,english:bool,rolled:=true)->void:
 	name="SeaLetter"
 	en=english

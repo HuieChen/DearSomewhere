@@ -215,7 +215,8 @@ func surface_tools()->void:
 
 func bind_page()->void:
 	menu="main"
-	front.selected=-1;front.active=false;front.pending={};front.stroke.clear()
+	front.release_hand()
+	front.selected=-1;front.pending={}
 	editor.add_theme_font_override("font",FACES[clampi(int(leaf().get("face",0)),0,FACES.size()-1)])
 	editor.text=leaf().text
 	editor.add_theme_font_size_override("font_size",int(leaf().point))
@@ -258,41 +259,56 @@ func typed()->void:
 	if Time.get_ticks_msec()-text_time>650 or text_time==0:record()
 	text_time=Time.get_ticks_msec()
 	leaf().text=editor.text
-	edited()
+	edited(false)
 	if not editor.has_ime_text():paginate.call_deferred()
 
 func paginate()->void:
 	if is_story_job() or reading or review or not is_instance_valid(editor) or editor.has_ime_text():return
 	# Use the editor's own shaped rows rather than a character budget.
 	var rows:=maxi(1,floori((editor.size.y-5)/float(editor.get_line_height())))
-	var start:=page_index()
-	var original_page:=start
-	var at_end:=editor.get_caret_line()==editor.get_line_count()-1 and editor.get_caret_column()==editor.get_line(editor.get_caret_line()).length()
-	var overflow:=false
-	while editor.get_total_visible_line_count()>rows:
-		var pos:=0
-		var used:=0
-		for i in editor.get_line_count():
-			for line in editor.get_line_wrapped_text(i):
-				if used>=rows:break
-				pos+=line.length();used+=1
-			if used>=rows:break
-			pos+=1
-		if pos<=0 or pos>=editor.text.length():break
-		var text:=editor.text
-		var next:=fresh(text.substr(pos))
-		# A visual wrap may fall in the middle of a word. Only an explicit
-		# new sheet separates sections in the sent letter and text exports.
+	if editor.get_total_visible_line_count()<=rows:return
+	# Shape the paste once. Replacing TextEdit with the shrinking remainder
+	# after every split used to lay out the same paragraphs many times.
+	var text:=editor.text
+	var offset:=0
+	var used:=0
+	var caret:=editor.get_caret_column()
+	var cuts:=PackedInt32Array([0])
+	for i in editor.get_line_count():
+		var length:=editor.get_line(i).length()
+		if i<editor.get_caret_line():caret+=length+1
+		var count:=editor.get_line_wrap_count(i)+1
+		if used+count>rows:
+			var column:=0
+			for part in editor.get_line_wrapped_text(i):
+				var start:=offset+column
+				if used>=rows and start>cuts[-1] and start<text.length():
+					cuts.append(start)
+					used=0
+				column+=part.length()
+				used+=1
+		else:used+=count
+		offset+=length+1
+	if cuts.size()==1:return
+	cuts.append(text.length())
+	var source:=leaf()
+	var first:=page_index()
+	var target:=first
+	source.text=text.left(cuts[1])
+	for i in range(1,cuts.size()-1):
+		var next:=fresh(text.substr(cuts[i],cuts[i+1]-cuts[i]))
+		# Manual page breaks still add a newline. Visual wraps never do.
 		next.continuation=true
-		next.point=leaf().point;next.paper=leaf().paper;next.face=leaf().get("face",0)
-		leaf().text=text.left(pos)
-		draft().pages.insert(start+1,next)
-		start+=1;draft().current=start
-		editor.text=next.text
-		overflow=true
-	if overflow:
-		draft().current=start if at_end else original_page
-		bind_page();edited()
+		next.point=source.point;next.paper=source.paper;next.face=source.get("face",0)
+		draft().pages.insert(first+i,next)
+		if caret>=cuts[i]:target=first+i
+	draft().current=target
+	bind_page()
+	if caret<text.length():
+		var prefix:=text.substr(cuts[target-first],caret-cuts[target-first])
+		editor.set_caret_line(prefix.count("\n"))
+		editor.set_caret_column(prefix.length()-1-prefix.rfind("\n"))
+	edited()
 
 func shift_page(delta:int)->void:
 	var target:=page_index()+delta
@@ -305,11 +321,11 @@ func shift_page(delta:int)->void:
 	draft().current=target
 	bind_page();edited()
 
-func edited()->void:
+func edited(redraw:=true)->void:
 	draft().erase("folding")
 	changed_since_save=true
 	defer_save()
-	queue_redraw()
+	if redraw:queue_redraw()
 
 func answer()->Dictionary:
 	var a:=original.duplicate(true)
@@ -609,6 +625,7 @@ func _unhandled_key_input(event:InputEvent)->void:
 	if is_story_job():super._unhandled_key_input(event);return
 	if not event is InputEventKey or not event.pressed or event.echo or review or is_instance_valid(modal) or is_instance_valid(packing) or is_instance_valid(coast):return
 	if editor.has_focus() or address.has_focus() or folio.query.has_focus():return
+	if front.active or folio.corner!=0 or folio.held!="" or quill.held:return
 	if event.keycode==KEY_DELETE:front.change("delete")
 	elif event.ctrl_pressed and event.keycode in [KEY_Z,KEY_Y]:undo(event.keycode==KEY_Y or event.shift_pressed)
 	else:return
