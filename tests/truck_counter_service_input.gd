@@ -12,6 +12,13 @@ var capture := AudioEffectCapture.new()
 var food_mix := AudioEffectCapture.new()
 var thermal_model
 
+func wait_for_chef()->void:
+	# Kitchen fixtures start after accepting. truck_permission_input plays both replies.
+	host._begin_shop_escort("food_truck")
+	var limit:=Time.get_ticks_msec()+2600
+	while not host._shop_invited("food_truck") and Time.get_ticks_msec()<limit:await process_frame
+	verify(host._shop_invited("food_truck"),"the chef reached the door")
+
 func listen(name:String) -> void:
 	var frames:=food_mix.get_buffer(food_mix.get_frames_available())
 	var samples:=PackedByteArray()
@@ -951,7 +958,9 @@ func visit(day:int,place:String,minute:int)->void:
 	if verify(contact!=null and contact.show_behind_parent,"shadow sits behind the original figure"):
 		verify((local.portrait.position+contact.position).distance_to(local.foot)<.1,"shadow uses actual foot anchor")
 		verify(contact.is_visible_in_tree()==local.portrait.is_visible_in_tree(),"no orphaned shadow outside")
-	if truck:await snap("street")
+	if truck:
+		await snap("street")
+		await wait_for_chef()
 	key(KEY_E)
 	await settle()
 	var view:Control=host.modal

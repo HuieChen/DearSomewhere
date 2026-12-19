@@ -1454,9 +1454,9 @@ func _crack_egg(point: Vector2) -> void:
 	body.get_node("CollisionShape2D").set_deferred("shape", egg_shape)
 	body.set_meta("fragment_polygon", egg_outline)
 	body.set_meta("thermal_shape", Vector2.ONE)
-	# The unbroken inventory egg used the smaller shell scale. Once cracked,
-	# its hand-drawn white spans the same outline as the new support shape.
-	body.set_pickup_scale(Vector2.ONE)
+	# The pan and plate project the opened egg and their contact outlines
+	# from this scale. Keep the intact shell and side-view collider unchanged.
+	body.set_pickup_scale(Vector2.ONE * 1.12)
 	body.z_index = 6
 	var art := body.get_node_or_null("FoodArt")
 	if art: art.visible = false

@@ -62,6 +62,10 @@ func verify_visits() -> void:
 	var successful_shifts := 0
 	var folder := ""
 	for visit in visits:
+		if visit>0:
+			check(not window._shop_invited("food_truck"),"leaving returns the apron")
+			window._begin_shop_escort("food_truck")
+			await create_timer(1.6).timeout
 		window.walker.foot = Vector2(window._shop_fronts.food_truck.x, 872)
 		window._refresh_shop_fronts()
 		for down: bool in [true, false]:

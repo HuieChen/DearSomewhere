@@ -62,6 +62,7 @@ func check_cooking(flip:bool) -> void:
 	host.walker.foot=Vector2(float(host._shop_fronts["food_truck"].x),872)
 	host._refresh_shop_fronts()
 	await create_timer(.75).timeout
+	await wait_for_chef()
 	key(KEY_E)
 	await settle()
 	var view:Control=host.modal

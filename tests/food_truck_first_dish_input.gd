@@ -26,7 +26,10 @@ func run() -> void:
 	host._refresh_shop_fronts()
 	await create_timer(.28).timeout
 	var door := front.door as Button
-	check(not door.disabled and door.get_node("TruckDoorSign").visible and not host._shop_invited("food_truck"),"the painted door marks an available walk-in")
+	check(door.disabled and not door.get_node("TruckDoorSign").visible,"the chef must invite Anne first")
+	host._begin_shop_escort("food_truck")
+	await create_timer(1.6).timeout
+	check(not door.disabled and door.get_node("TruckDoorSign").visible and host._shop_invited("food_truck"),"the painted door opens after the invitation")
 	await capture_pan("street-door")
 	if en:
 		for pressed: bool in [true,false]:

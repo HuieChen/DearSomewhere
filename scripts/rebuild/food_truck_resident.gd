@@ -9,6 +9,7 @@ var foot:=Vector2(12260,817)
 var character_id:="chef"
 var actor_height:=350.0
 var bubble:Control
+var _story_cue:Button
 var greeting:Label
 var portrait:TextureRect
 var ready_to_talk:=false
@@ -51,8 +52,6 @@ func _ready()->void:
 	hit.pressed.connect(_approach)
 	var cat:=TextureButton.new();cat.name="ChefCatBubble"
 	cat.texture_normal=Art.texture("cat_bubble.png")
-	var rim:=ShaderMaterial.new();rim.shader=preload("res://scripts/rebuild/cat_bubble_rim.gdshader")
-	cat.material=rim
 	cat.z_index=0
 	cat.ignore_texture_size=true;cat.stretch_mode=TextureButton.STRETCH_SCALE
 	cat.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
@@ -67,17 +66,24 @@ func _ready()->void:
 	# Keep the tail above the chef's hat. The paper door tab is to the right.
 	var cue_x := -28.0 if character_id=="chef" else actor_size.x*.18
 	UI.place(bubble,self,Rect2(foot+Vector2(cue_x,-clearance-84.0),Vector2(104,68.8)))
-	var shadow:=TextureRect.new();shadow.texture=cat.texture_normal
-	shadow.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;shadow.stretch_mode=TextureRect.STRETCH_SCALE
-	shadow.modulate=Color(0.18,0.24,0.26,0.40);shadow.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	shadow.show_behind_parent=true
-	UI.place(shadow,bubble,Rect2(3,4,104,68.8))
+	style_bubble(cat)
 	greeting=UI.label(bubble,"...",Rect2(12,12,80,42),27,Color("4a3a32"));greeting.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER;greeting.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	greeting.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	greeting.autowrap_mode=TextServer.AUTOWRAP_OFF
 	greeting.clip_text=true
 	greeting.size=Vector2(80,42)
 	bubble.hide()
+
+# The errand and the resident take turns owning the same street prompt.
+static func style_bubble(cat:TextureButton)->void:
+	var rim:=ShaderMaterial.new();rim.shader=preload("res://scripts/rebuild/cat_bubble_rim.gdshader")
+	cat.material=rim
+	var shadow:=TextureRect.new();shadow.texture=cat.texture_normal
+	shadow.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;shadow.stretch_mode=TextureRect.STRETCH_SCALE
+	shadow.modulate=Color(0.18,0.24,0.26,0.40);shadow.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	shadow.show_behind_parent=true
+	UI.place(shadow,cat,Rect2(3,4,104,68.8))
+
 func set_daily_stop(new_foot:Vector2,kind:String)->void:
 	if entering_shop: return
 	_daily_stop = new_foot
@@ -88,11 +94,18 @@ func set_daily_stop(new_foot:Vector2,kind:String)->void:
 		_place_feet(_daily_stop, 0.0)
 		_has_daily_stop = true
 
+# The world owns the campaign button and frees it when the errand changes.
+func share_story_cue(hit:Button)->void:
+	_story_cue=hit
+	hit.position=bubble.position
+	bubble.hide()
+
 func _place_feet(at: Vector2, lift: float) -> void:
 	var offset := at - foot
 	for child in get_children():
 		if child is Control:
 			child.position += offset
+	if is_instance_valid(_story_cue):_story_cue.position=bubble.position
 	portrait.position.y += _foot_lift - lift
 	if _contact:_contact.position.y=actor_height+lift
 	foot = at
@@ -144,9 +157,20 @@ func _process(delta:float)->void:
 			_walk_to_daily_stop(delta)
 	ready_to_talk=present and can_interact and absf(courier.foot.x-foot.x)<290.0
 	# An open shop still needs its invitation after the resident's news is read.
-	bubble.visible = ready_to_talk and (conversation_requested or has_meta("shop_keeper") or not conversation_kind.is_empty())
+	bubble.visible = ready_to_talk and not is_instance_valid(_story_cue) and (conversation_requested or has_meta("shop_keeper") or not conversation_kind.is_empty())
 	portrait.modulate=courier.modulate
 	if _contact:_contact.self_modulate.a=portrait.self_modulate.a
+# The escort moved only the painted portrait, never the street anchor.
+# Reset it behind the doorway fade so Anne can speak to the cook next time.
+func return_to_hatch()->void:
+	if not entering_shop:return
+	entering_shop=false
+	portrait.position=foot-Vector2(portrait.size.x*.5,portrait.size.y+_foot_lift)
+	portrait.self_modulate.a=1.0
+	portrait.show()
+	get_node("TalkToChef").show()
+	if _contact:_contact.position.y=actor_height
+
 func enter_door(door: Vector2, arrived: Callable) -> void:
 	entering_shop = true
 	ready_to_talk = false

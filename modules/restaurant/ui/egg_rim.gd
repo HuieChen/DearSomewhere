@@ -20,6 +20,8 @@ var strike := Vector2.INF
 var _from: Vector2
 var _time := 0.0
 var _impact := 0.0
+var _approach := 0.0
+var _pouring_face: Node2D
 var _grip_offset := Vector2.ZERO
 var _returning := false
 var _hover := false
@@ -109,6 +111,8 @@ func _knock(p:Vector2) -> void:
 	_release()
 	_returning = false
 	strike = pan.CENTER+pan.CENTER.direction_to(p)*(pan.RIM+26)
+	# A drag is already at the lip. A tap across the pan needs travel time.
+	_approach = minf(.235,.085+_from.distance_to(strike)*.000245)
 	prompt.hide()
 	mouse_default_cursor_shape = CURSOR_ARROW
 
@@ -127,9 +131,10 @@ func _process(dt:float) -> void:
 	if strike.is_finite():
 		_impact += dt
 		if not opening:
-			var beat := minf(_impact/.105,1.0)
-			at = _from.lerp(strike,beat*beat) + Vector2.UP*18.0*sin(beat*PI)
-			if _impact>=.105:
+			var beat := minf(_impact/_approach,1.0)
+			# Lift, then finish the stroke with a little speed into the metal.
+			at = _from.lerp(strike,beat*beat*(2.55-1.55*beat)) + Vector2.UP*16.0*sin(beat*PI)
+			if _impact>=_approach:
 				opening = pan.game.prep.knock_egg()
 				if not opening:
 					pan.game.prep.cancel()
@@ -138,7 +143,9 @@ func _process(dt:float) -> void:
 		else:
 			# Bring the tapped egg in over the pan before the two halves part.
 			var over:Vector2 = _stream_end if _stream_end.is_finite() else pan.CENTER
-			at = strike.lerp(over+Vector2.UP*74,smoothstep(.01,.26,_impact)) + Vector2.UP*12*sin(PI*minf(_impact/.095,1.0))
+			var recoil := sin(PI*minf(_impact/.12,1.0))
+			at = strike.lerp(over+Vector2.UP*91,smoothstep(.022,.29,_impact))
+			at += (Vector2.UP*10.0 + strike.direction_to(over)*8.0)*recoil
 			if not egg.get_meta("egg_cracking",false) and _impact>=.62:
 				pan.game.prep.rim_egg = null
 				queue_free()
@@ -147,49 +154,82 @@ func _process(dt:float) -> void:
 
 func pour(body:RigidBody2D,face:Node2D) -> void:
 	if body!=egg: return
-	# A small drop becomes the very same white and yolk that go on the plate.
+	# The pan supplies a fresh landing pose and full scale on every frame.
+	# The yolk slips free first. Only the surrounding white fans out on contact.
+	_pouring_face = face
 	_stream_end = face.position
-	_drop = at.lerp(_stream_end,smoothstep(.19,Crack.DURATION*.82,_impact))
+	var fall := clampf((_impact-.255)/.17,0.0,1.0)
+	_drop = (at+Vector2.DOWN*15).lerp(_stream_end,fall*fall)
 	face.position = _drop
-	face.scale *= smoothstep(.095,Crack.DURATION*.81,_impact)
+	var stretch := sin(PI*fall)
+	var settle := sin(PI*clampf((_impact-.425)/.125,0.0,1.0))
+	face.scale *= maxf(.001,smoothstep(.208,.316,_impact))*Vector2(
+		1.0-.07*stretch+.065*settle,1.0+.14*stretch-.105*settle)
+	var pool := Vector2(.49,.76).lerp(Vector2.ONE,smoothstep(.40,.585,_impact))
+	face.scale *= pool
+	face.set("egg_pool",pool)
+
+func _exit_tree() -> void:
+	# Leaving during a slow frame must never leave a contracted serving.
+	if is_instance_valid(_pouring_face): _pouring_face.set("egg_pool",Vector2.ONE)
+
+func _half_pose(side:int,t:float) -> Transform2D:
+	# Pivot at the upper end of the actual painted seam. The lower edges
+	# part before the hands carry the two emptied halves up and away.
+	var pivot:Vector2 = (SEAM[1]-Vector2(.5,.5))*SHELL_SIZE
+	var delay := .018 if side<0 else 0.0
+	var turn := smoothstep(.105+delay,.302+delay,t)
+	var spread := smoothstep(.157,.364,t)
+	var withdraw := smoothstep(.37,.63,t)
+	var angle := ANGLE-side*turn*.54
+	var offset := pivot.rotated(ANGLE)-pivot.rotated(angle)
+	offset += Vector2(side*44,-16)*spread + Vector2(side*29,-39)*withdraw
+	return Transform2D(angle,at+offset)
+
+func _draw_thread() -> void:
+	if not _drop.is_finite() or _impact<=.225 or _impact>=.548: return
+	var edge:Vector2 = (SEAM[4]-Vector2(.5,.5))*SHELL_SIZE
+	var lip := _half_pose(-1,_impact)*edge
+	var tail := _drop+Vector2(-24,-2)*smoothstep(.225,.327,_impact)
+	var normal := lip.direction_to(tail).orthogonal()
+	var taper := smoothstep(.225,.28,_impact)*(1.0-smoothstep(.39,.548,_impact))
+	if normal.is_zero_approx() or taper<.025: return
+	var left := PackedVector2Array()
+	var right := PackedVector2Array()
+	for step in 13:
+		var f := step/12.0
+		var mid := lip.lerp(tail,f) - normal*sin(f*PI)*9.0*taper
+		var side := normal*taper*(2.4+6.0*pow(1.0-f,4)+7.0*pow(f,3))
+		left.append(mid-side)
+		right.append(mid+side)
+	right.reverse()
+	draw_colored_polygon(left+right,Color("fff3cf",.55*taper))
+	draw_circle(tail,8*taper,Color("fff3cf",.45*taper))
 
 func _draw() -> void:
 	if not opening:
 		var angle:float = (at-pan.CENTER).angle()
 		var arc := .33 if _touching else .23
 		draw_arc(pan.CENTER,pan.RIM+26,angle-arc,angle+arc,22,Color("fff6ce") if _touching else Color("ffe9a2",.73+.22*sin(_time*4)),12 if _touching else 9,true)
-		var press := .045 if _touching else 0.0
-		draw_set_transform(at-Vector2(0,_lift*5),ANGLE-.05*_lift,Vector2(1+press,1-press))
+		draw_set_transform(at-Vector2(0,_lift*5),ANGLE-.05*_lift,Vector2.ONE)
 		draw_texture_rect(shell,Rect2(-SHELL_SIZE*.5+Vector2(8,-6),SHELL_SIZE),false,Color(.16,.08,.04,.24))
 		draw_texture_rect(shell,Rect2(-SHELL_SIZE*.5,SHELL_SIZE),false)
 		return
-	var spread := smoothstep(.075,.36,_impact)
-	var fade := 1.0-smoothstep(.42,Crack.DURATION,_impact)
-	if _drop.is_finite() and _impact>.19 and _impact<.54:
-		# Stretch the last thread of white from the broken edge of the
-		# left half. Keep it behind the shell and off the falling yolk.
-		var lip := at+Vector2(-69,-29)*spread
-		lip += ((SEAM[1]-Vector2(.5,.5))*SHELL_SIZE).rotated(ANGLE-spread*.46)
-		var tail := _drop+Vector2(-12,-3)
-		var taper := 1.0-smoothstep(.32,.54,_impact)
-		var left := PackedVector2Array()
-		var right := PackedVector2Array()
-		for step in 13:
-			var f := step/12.0
-			var mid := lip.lerp(tail,f)
-			mid.x += sin(f*PI)*12*taper
-			var side := Vector2.RIGHT*taper*(3+7*pow(1-f,4)+6*pow(f,3))
-			left.append(mid-side)
-			right.append(mid+side)
-		right.reverse()
-		draw_colored_polygon(left+right,Color("fff3cf",.56*taper))
-		draw_circle(tail,8*taper,Color("fff3cf",.44*taper))
+	if _impact<.12:
+		var shadow := .24*(1.0-smoothstep(.035,.12,_impact))
+		draw_set_transform(at,ANGLE)
+		draw_texture_rect(shell,Rect2(-SHELL_SIZE*.5+Vector2(8,-6),SHELL_SIZE),false,Color(.16,.08,.04,shadow))
+		draw_set_transform(Vector2.ZERO)
+	_draw_thread()
+	var fade := 1.0-smoothstep(.475,Crack.DURATION,_impact)
 	for i in 2:
-		var side := 1 if i==0 else -1
-		draw_set_transform(at+Vector2(side*69,-29)*spread,ANGLE+side*spread*.46)
+		var pose := _half_pose(1 if i==0 else -1,_impact)
+		draw_set_transform_matrix(pose)
 		var uv := _halves[i]
 		var points := PackedVector2Array()
 		for p in uv: points.append((p-Vector2(.5,.5))*SHELL_SIZE)
 		draw_polygon(points,PackedColorArray([Color(1,1,1,fade)]),uv,shell)
-		if spread<.45:
-			draw_polyline(points.slice(0,SEAM.size()),Color("86583f",fade),3,true)
+		var edge := points.slice(1,SEAM.size()-1)
+		draw_polyline(edge,Color("86583f",fade),2.6,true)
+		if _impact>.13:
+			draw_polyline(edge,Color("ffead0",fade),1.2,true)
