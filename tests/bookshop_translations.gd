@@ -252,7 +252,7 @@ func run()->void:
 						check(desk.can_read(id) and note.text==Desk.SLIPS[id][int(en)] and note.get_visible_line_count()==note.get_line_count(),"readable note "+id)
 						scan(parcel,id)
 			if screen=="guide":
-				for j in 8:
+				for j in preload("res://scripts/bookshop/guide.gd").ORDER:
 					press("GuideTopic"+str(j))
 					scan(desk.canvas,screen)
 				press("GuideTopic3")

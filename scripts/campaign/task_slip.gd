@@ -445,8 +445,13 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
     var resume_reading:=false
     if room>=0:
         caption_text=host._tr("去柜台","Counter") if room==0 else host._tr("去工作间","Workroom")
+        if room==1 and campaign.writing_reply():caption_text=host._tr("书信事务所","Letter Office")
         next_action=campaign.go_to_task_room
         action_name="TasksToRoom"
+    elif host.view=="post_office_room" and host.post_office_room_index==1 and campaign.writing_reply():
+        caption_text=host._tr("坐到桌前","Take a seat")
+        next_action=campaign.open_current
+        action_name="TasksToSeat"
     elif not stairs.is_empty():
         caption_text=host._tr("上楼","Upstairs") if stairs=="up" else host._tr("下楼","Downstairs")
         next_action=campaign.follow_task_stairs.bind(stairs)

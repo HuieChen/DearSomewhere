@@ -566,7 +566,7 @@ func refresh()->void:
 	if session.context=="bookshop":
 		action("Bookmark",t("附上书签","Add bookmark"),Rect2(1075,659,310,51),attach_mark)
 	else:
-		var incoming:=t("看回信","Read reply") if _pending_reply()>=0 else t("委托","Requests")
+		var incoming:=t("看回信","Read reply") if _pending_reply()>=0 else t("代写委托","Help write")
 		row([["Mail","私人信箱","My mail",archive],["ResidentLetters",incoming,incoming,_read_incoming]],653,1081,148,0)
 		if active_letter()!="own":
 			action("PersonalLetter",t("写自己的信","My letter"),Rect2(1000,13,164,45),switch_letter.bind("own"))

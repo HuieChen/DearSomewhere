@@ -81,6 +81,7 @@ func invite() -> void:
 	refresh()
 	host.campaign._sync_chess_siri()
 	host.get_node("ModalFocus").remember_opener(bubble)
+	if host.campaign.resume_visit(guest):return
 	_dialogue(false)
 
 func _dialogue(choosing:bool,page:=0) -> void:
@@ -88,7 +89,6 @@ func _dialogue(choosing:bool,page:=0) -> void:
 	var ids:Array=["chess","go","gomoku"] if choosing else ["yes","no"]
 	var likes_gomoku:=guest in ["Naonao","chef"]
 	if choosing and likes_gomoku:ids=["gomoku","chess","go"]
-	if not choosing and appointment():ids.push_front("mail")
 	var dog_story:=guest=="南星" and not choosing
 	if not dog_story or page==2:
 		for id:String in ids:
@@ -117,9 +117,6 @@ func _dialogue(choosing:bool,page:=0) -> void:
 
 func _answer(id:String,dialogue:Control) -> void:
 	match id:
-		"mail":
-			host._close()
-			host.campaign.open_current(false,true)
 		"no":dialogue.finish()
 		"yes":_dialogue(true)
 		_:_sit(id)

@@ -34,6 +34,22 @@ class SceneArrow extends Button:
 	var is_close := false
 	var _motion: Tween
 	var _idle_phase := 0.0
+	static var _glow: GradientTexture2D
+
+	func _edge_light() -> GradientTexture2D:
+		if _glow == null:
+			var ramp := Gradient.new()
+			ramp.offsets = PackedFloat32Array([0.0, 0.43, 0.72, 1.0])
+			ramp.colors = PackedColorArray([Color("ffdc91d9"), Color("ffd98892"), Color("ffcf7533"), Color("ffcf7500")])
+			_glow = GradientTexture2D.new()
+			_glow.gradient = ramp
+			_glow.fill = GradientTexture2D.FILL_RADIAL
+			_glow.fill_from = Vector2(0.5,0.5)
+			_glow.fill_to = Vector2(1.0,0.5)
+			_glow.width = 112
+			_glow.height = 112
+		return _glow
+
 	var _hover_amount := 0.0:
 		set(value): _hover_amount = value; queue_redraw()
 	var _press_amount := 0.0:
@@ -78,7 +94,13 @@ class SceneArrow extends Button:
 			_stroke(PackedVector2Array([Vector2(9,-9),Vector2(-9,9)]),ink,4.4)
 		else:
 			var mark := "◀" if direction < 0 else "▶"
-			draw_texture_rect(preload("res://scripts/ui/navigation_mark.gd").texture(mark,56),Rect2(-28,-28,56,56),false,ink)
+			var arrow := preload("res://scripts/ui/navigation_mark.gd").texture(mark,56)
+			if not disabled:
+				var warmth := (0.52 + 0.06 * sin(_idle_phase) + 0.15 * _hover_amount) * (1.0 - 0.4 * _press_amount)
+				draw_texture_rect(_edge_light(),Rect2(-56,-56,112,112),false,Color(1,1,1,warmth))
+				draw_texture_rect(arrow,Rect2(-30.5,-29.5,61,61),false,Color("6b3c268a"))
+				ink = ink.lerp(Color("fff0c4"),0.74 * (1.0 - _press_amount) * (1.0 - _hover_amount))
+			draw_texture_rect(arrow,Rect2(-28,-28,56,56),false,ink)
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
