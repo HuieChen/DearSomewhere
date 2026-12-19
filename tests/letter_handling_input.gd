@@ -20,7 +20,11 @@ func run() -> void:
     state.state.minute = 1195
     state.state.events.last_letter.done = true
     verify(campaign.resident_present("bookseller"),"Maya can still be visited after the last personal letter")
-    state.state.events.maya_private.done = false
+    # Presence above uses a hypothetical fifth evening. Do not persist
+    # those incomplete events in the separate fourth-day dispatch check.
+    state.new_journey()
+    state.state.intro_seen=true
+    state.state.briefings={"4":true}
     host._post_office_room(1)
     state.state.day = 4
     state.state.selected = "maya_private"
@@ -39,10 +43,11 @@ func run() -> void:
     verify(paper.answer.get("actions",[]).size()==1,"the same fold survives closing the desk")
     var hand: Control = node("LetterHandling")
     verify(hand.find_children("*","RichTextLabel",true,false).is_empty(),"Maya's private words stay inside")
-    verify(hand.inserting and hand.get_node("EnvelopeFront") is Polygon2D and hand.find_children("*","Label",true,false).size()==1,"the authored envelope has a physical lip and only the ink printed on the letter")
+    var front:=hand.get_node("EnvelopeFront") as Control
+    verify(hand.inserting and front!=null and front.clip_contents and is_equal_approx(front.position.y,hand.envelope_mouth.y) and front.get_index()>hand.from_piece.get_index(),"the open front clips the inserted paper at the mouth")
+    verify(hand.find_children("*","Label",true,false).size()==1 and node("PrivateOutside")!=null and node("DrawOutLetter")==null,"the crane pocket shows only the outside of Maya's letter")
     verify(hand.from_piece.get_theme_stylebox("focus") is StyleBoxEmpty,"the paper leaves no focus line on the desk")
-    var fold: Control = hand.moving_art.get_child(0)
-    var printed_paper: Rect2 = hand._mail_outline(fold.get_child(0))
+    var printed_paper: Rect2 = hand._insert_paper_bounds(true)
     var proportion: float = printed_paper.size.x / hand.to_piece.size.x
     verify(proportion >= .80 and proportion <= .96,"the folded paper nearly spans the envelope and fits inside")
     await shot("maya_folded")
@@ -58,10 +63,19 @@ func run() -> void:
     await click("SequenceTarget")
     await shot("maya_postage")
     await _drag_to(node("SequenceTarget").get_global_rect().get_center())
-    for frame in 120:
-        if state.state.events.maya_private.done:break
+    var ready:=node("LetterHandling")
+    if not verify(ready!=null and ready.dispatching and not state.state.events.maya_private.done and state.token()=="maya_private:1","adding the stamp leaves the letter ready to post"):
+        quit(1)
+        return
+    await shot("maya_ready")
+    await _drag_to(node("SequenceTarget").get_global_rect().get_center())
+    var deadline:=Time.get_ticks_msec()+2200
+    while not state.state.events.maya_private.done and Time.get_ticks_msec()<deadline:
         await process_frame
-    verify(state.state.events.maya_private.done,"attaching the stamp sends the private letter")
+    verify(state.state.events.maya_private.done and state.state.events.maya_private.choices.get("1",{}).get("dispatched",false),"placing the stamped letter in the outbox sends it")
+    var reader=state.get_script().new()
+    reader.path=state.path
+    verify(reader.load_journey() and reader.state.events.maya_private.choices.get("1",{}).get("dispatched",false),"the outgoing letter stays dispatched on disk")
     await wait_ready()
     host._close()
     var younger: Dictionary = state.event("future_self")
@@ -166,7 +180,9 @@ func check_personal_sheet(state) -> void:
 
 func _desk() -> Control:
     var journey=host.campaign.journey
-    for prerequisite in journey.event(journey.state.selected).get("after",[]):journey.state.events[prerequisite].done=true
+    for prerequisite in journey.event(journey.state.selected).get("after",[]):
+        journey.state.events[prerequisite].step=journey.event(prerequisite).steps.size()
+        journey.state.events[prerequisite].done=true
     var page := preload("res://scripts/campaign/campaign_paper.gd").new()
     host.modal = page
     host.add_child(page)

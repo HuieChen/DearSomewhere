@@ -154,8 +154,8 @@ func configure(event_id: String, index: int, words: String, tr_text: Callable, s
             _pose_fold(0.0)
     else:
         var receiver_role := destination
-        if inserting and destination not in ["cici_open","collage_empty","rae_closed"]:
-            receiver_role = "standard_envelope"
+        if inserting and destination in ["cat_closed","ordinary_closed"]:
+            receiver_role = "cat_pocket" if destination=="cat_closed" else "standard_envelope"
         receiver = _render(self, receiver_role, target_rect)
         if source=="pin":
             pin_paper=_mail_outline(receiver)
@@ -173,8 +173,15 @@ func configure(event_id: String, index: int, words: String, tr_text: Callable, s
             receiver.get_child(0).modulate=Mail.letter_tint(event_id,1)
         if inserting:
             var outline := receiver.get_transform() * reusable_envelope.bounds if reusable_envelope else _mail_outline(receiver)
+            # On the open crane envelope the folded wing projects to the
+            # left of the pocket. Centre the insert between the glued seams.
+            if destination=="thanks_open":
+                var wing:=outline.size.x*.165
+                outline.position.x+=wing
+                outline.size.x-=wing
             envelope_bounds = outline
             var lip := .20 if reusable_envelope else (.39 if destination == "collage_empty" else .41)
+            if destination=="thanks_open":lip=.35
             envelope_mouth = Vector2(outline.get_center().x, outline.position.y + outline.size.y * lip)
             target_rect = Rect2(outline.position + Vector2(0, outline.size.y * .16), Vector2(outline.size.x, outline.size.y * .84))
             if destination=="rae_closed":
@@ -308,7 +315,7 @@ func _insert_paper_bounds(settled := false) -> Rect2:
 
 func _draw_insert_cue() -> void:
     if committing or writer=="rae":return
-    var ink := Color("eed8ae")
+    var ink := Color("926039") if writer=="maya_private" else Color("eed8ae")
     ink.a = .95 if held else .78
     var end:=envelope_mouth-Vector2(0,8)
     var start:=end+Vector2(-40,-26)
@@ -586,7 +593,7 @@ func _return_piece(play_feedback: bool = true) -> void:
     if is_instance_valid(fold_clip):
         motion.tween_method(_pose_fold,hinge_amount,0.0,.14)
     if reusable_envelope:
-        motion.tween_method(reusable_envelope._pose,reusable_envelope.fold_position,.78 if writer=="rae" else 0.0,.14)
+        motion.tween_method(reusable_envelope._pose,reusable_envelope.fold_position,.78 if writer=="rae" else 1.0,.14)
     if is_instance_valid(moving_art):
         motion.tween_property(moving_art,"position",Vector2.ZERO,.14)
         motion.tween_property(moving_art,"rotation",0.0,.14)
@@ -784,11 +791,12 @@ func _render(parent: Control, role: String, frame: Rect2) -> Control:
             material.shader = Mail.STATIONERY
             material.set_shader_parameter("paper_stock", Color(.91, .81, .65, .42))
             envelope.get_child(0).material = material
-        "standard_envelope","rae_closed":
+        "standard_envelope","cat_pocket","rae_closed":
             reusable_envelope = LetterPocket.new()
             UI.place(reusable_envelope,art,box)
             var signed_rae:=role=="rae_closed"
-            reusable_envelope.configure(role if signed_rae else "ordinary_closed","",false,signed_rae,Color.WHITE,box)
+            var artwork:=role if signed_rae else ("cat_closed" if role=="cat_pocket" else "ordinary_closed")
+            reusable_envelope.configure(artwork,"",false,true,Color.WHITE,box)
             if signed_rae:reusable_envelope._pose(.78)
             reusable_envelope.mouse_filter = MOUSE_FILTER_IGNORE
             reusable_envelope.focus_mode = FOCUS_NONE

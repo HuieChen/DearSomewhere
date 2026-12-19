@@ -2130,6 +2130,22 @@ func _post_office_room(index:int=0, spread_arrival:bool=false, split_counter:boo
 		if busy or is_instance_valid(modal) or room.transitioning:return
 		_counter())
 	desk.accessibility_name=_tr("分信格","Mail sorting tray")
+	if campaign.active() and campaign.journey.token()=="somewhere:0":
+		# Keep the private stationery at the front of the desk usable. The
+		# last outgoing letter belongs to the compartments by the window.
+		desk.accessibility_name=_tr("在窗下的分信格写信","Write at the tray under the window")
+		var slip:=UI.label(desk,_tr("写信","Write"),Rect2(155,9,124,39),24,Color("493225"))
+		slip.name="OutgoingLetterTab"
+		slip.autowrap_mode=TextServer.AUTOWRAP_OFF
+		slip.add_theme_font_override("font",UI.ACTION_FONT)
+		slip.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		slip.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+		slip.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		slip.add_theme_stylebox_override("normal",UI.label_stock(Color("feebc5"),Vector2(9,3)))
+		slip.size=Vector2(124,39)
+		var lift:=func():slip.position.y=2 if desk.is_hovered() or desk.has_focus() else 9
+		for event:Signal in [desk.mouse_entered,desk.mouse_exited,desk.focus_entered,desk.focus_exited]:
+			event.connect(lift)
 	# Prepare the existing book cover before a click has to open the desk.
 	preload("res://modules/letter_office/atelier/folio.gd").prime()
 	# Both the roll-top cabinet and its chair lead to the same seated view.

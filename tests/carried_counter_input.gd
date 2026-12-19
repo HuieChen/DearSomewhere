@@ -17,7 +17,7 @@ func run()->void:
     j.new_journey()
     j.state.intro_seen=true
     fresh=j.state.duplicate(true)
-    for pair:Array in [["mayor",5],["portfolio",1],["music_found",1],["theo",2],["cici_forward",1],["old_quarrel",6],["maya_private",1],["solmere",6],["radio",2],["dog_gift",2],["cover_letter",3]]:
+    for pair:Array in [["mayor",5],["portfolio",1],["music_found",1],["theo",1],["theo",2],["war_letter",1],["cici_forward",1],["old_quarrel",2],["old_quarrel",4],["old_quarrel",6],["maya_private",1],["solmere",6],["rae",0],["radio",1],["radio",2],["music_home",1],["dog_gift",2],["cover_letter",3]]:
         setup_step(pair[0],pair[1])
         host._post_office_room(0)
         await wait_ready()
@@ -25,6 +25,12 @@ func run()->void:
         var day:int=j.state.day
         var progress:Dictionary=j.state.events.duplicate(true)
         var caption:String=host.campaign.counter_work_label()
+        if tag=="war_letter:1":
+            await click_at(node("ApproachSortingTable").get_global_transform()*Vector2(264,134))
+            verify(host.modal is PaperScreen and host.modal.expected_token==tag,"the counter resumes an authorised enclosure")
+            host._close()
+            await settle(.25)
+            continue
         if not verify(not caption.is_empty(),"a named job on day %d "%day+tag):continue
         if not await click("OpenTasks"):break
         var take:=node("TasksToInspect") as Button
@@ -37,11 +43,19 @@ func run()->void:
         await settle(.25)
         if not verify(host.modal is PaperScreen and host.modal.expected_token==tag,"correct work is in hand "+tag):break
         await shot(tag.replace(":","-")+"-in-hand")
+        if tag=="music_home:1":
+            if not await click("OpenCardCover"):break
+            await settle(.75)
+            verify(host.modal.unfolded_music_card and node("Authored_music_open")!=null and node("OpenCardCover")==null,"cover lifts without picking up the glass")
+            await shot("open-music")
+            await click("DayFiveMusicCardFold")
+            await settle(.55)
+            verify(node("OpenCardCover")!=null and not host.modal.unfolded_music_card,"fold control restores the cover")
         await key(KEY_ESCAPE)
         await settle(.3)
         if is_instance_valid(host.modal):host._close()
         verify(j.token()==tag and j.state.events[pair[0]].step==progress[pair[0]].step,"routing cannot pack, inspect or file "+tag)
-        if tag in ["theo:2","cici_forward:1","solmere:6","cover_letter:3"]:
+        if tag in ["theo:1","theo:2","cici_forward:1","old_quarrel:2","maya_private:1","solmere:6","cover_letter:3"]:
             var table:=node("ApproachSortingTable")
             # The left-hand edge sometimes has a different pending envelope
             # lying across it. Use the exposed wood between the mail and glass.
@@ -57,8 +71,47 @@ func run()->void:
             verify(host.modal is PaperScreen and host.modal.expected_token==tag,"bare wood resumes the same task "+tag)
             host._close()
             await settle(.25)
+    await check_writer()
     print("CARRIED_COUNTER ",checks," failures ",errors.size()," ",errors)
     host.sound.shutdown()
     host.queue_free()
     await process_frame
     quit(0 if errors.is_empty() else 1)
+
+func check_writer()->void:
+    setup_step("somewhere",0)
+    var j=host.campaign.journey
+    for prior:String in j.event("somewhere").after:
+        j.state.events[prior].step=j.event(prior).steps.size()
+    j.state.evidence.performance=true
+    j.state.evidence.notebook=true
+    j.state.flags.journal_clasp_released=true
+    var private_path:="user://postal_writing_desk.json"
+    var private_digest:=FileAccess.get_sha256(private_path) if FileAccess.file_exists(private_path) else ""
+    host._post_office_room(1)
+    await wait_ready()
+    var tray:=node("OpenPostalDesk") as Button
+    var tab:=node("OutgoingLetterTab") as Label
+    print("WRITER ",j.token()," ",tray.get_global_rect() if tray else "no desk"," ",tab.get_global_rect() if tab else "no tab")
+    await shot("final-tray")
+    if verify(tab!=null and tray!=null and tray.get_global_rect().encloses(tab.get_global_rect()),"write tab lies inside its own tray"):
+        await click_at(tab.get_global_rect().get_center())
+        await settle(.45)
+        var editor:=node("LetterText") as TextEdit
+        if verify(editor!=null and host.modal is PaperScreen and host.modal.expected_token=="somewhere:0","the tray opens Anne's final letter"):
+            var line:="Rae and Grandma" if host.preferences.values.language=="en" else "外婆和 Rae 跳了支舞。"
+            editor.text=line
+            editor.text_changed.emit()
+            await settle(1.3)
+            await click("CampaignClose")
+            await wait_ready()
+            verify(j.token()=="somewhere:0" and j.work("somewhere").get("answer",{}).get("text","")==line,"closing only saves the draft")
+            if not verify(j.load_journey() and j.token()=="somewhere:0","a cold read recovers the unfinished final letter"):return
+            host._post_office_room(1)
+            await wait_ready()
+            await click("OpenPostalDesk")
+            await settle(.45)
+            verify(node("LetterText")!=null and node("LetterText").text==line,"same tray resumes the saved letter")
+            host._close()
+            if not private_digest.is_empty():
+                verify(FileAccess.get_sha256(private_path)==private_digest,"Anne's letter never replaces the private collage")

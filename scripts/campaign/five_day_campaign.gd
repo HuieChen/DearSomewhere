@@ -190,9 +190,11 @@ func counter_work_label()->String:
         "mayor:5":return host._tr("取回执","Receipt")
         "portfolio:1","portfolio:2":return host._tr("取材料","Papers")
         "music_found:1","music_home:1":return host._tr("取贺卡","Card")
+        "theo:1","radio:1":return host._tr("查取件簿","Claim ledger")
+        "rae:0":return host._tr("取节目单","Programme")
         "theo:2","radio:2":return host._tr("核对取件","Check claim")
         "cici_forward:1":return host._tr("核对地址","Address")
-        "old_quarrel:5","old_quarrel:6":return host._tr("取旧信","Old letter")
+        "old_quarrel:2","old_quarrel:4","old_quarrel:5","old_quarrel:6":return host._tr("取旧信","Old letter")
         "maya_private:1":return host._tr("取信封","Envelope")
         "solmere:6":return host._tr("取公开信","Open letter")
         "dog_gift:2","dog_gift:3":return host._tr("取礼盒","Gift box")
@@ -202,7 +204,9 @@ func counter_work_label()->String:
 func approach_sorting_counter(letter_id:String="")->void:
     var room:Node=host.stage.get_node_or_null("PostOfficeInterior")
     if host.busy or opening or is_instance_valid(host.modal) or room==null or room.transitioning or room.room_index!=0:return
-    if letter_id.is_empty() and not counter_work_label().is_empty():
+    var current:Dictionary=journey.current_step()
+    var in_hand:bool=current.get("place")=="post_office" and current.get("kind") in ["inspect","read"] and _morning_seen() and not _awaiting_pickup()
+    if letter_id.is_empty() and (in_hand or not counter_work_label().is_empty()):
         open_current()
         return
     _show_pile(false,letter_id)
@@ -1691,6 +1695,12 @@ func _present_letter(current:Dictionary,other_person:String="")->void:
     var recipient_anchor:=Vector2(797,488)
     var portrait_area:=Rect2()
     var actor:Control=host.resident_portrait(person)
+    # At the chess table the seated guest can replace the street sprite.
+    # Only the actual recipient is a drop target, never the player opposite.
+    if not is_instance_valid(actor) and current.get("place")=="chess_stall" and host.view=="world" and is_instance_valid(host._street_road):
+        var visitor=host._street_road.world.get_node_or_null("ChessVisitor")
+        if visitor and visitor.guest=="resident" and person=="Arthur" and is_instance_valid(visitor.figure) and visitor.figure.is_visible_in_tree():
+            actor=visitor.figure
     if not is_instance_valid(actor) and other_person.is_empty() and person in ["南星","小浣熊","镇长"] and is_instance_valid(supplied_actor):
         actor=target if person=="小浣熊" and is_instance_valid(target) else supplied_actor
     if is_instance_valid(actor):
@@ -2093,7 +2103,7 @@ func map_letter_note()->String:
             if at("post_office") and host.post_office_room_index==1:
                 return host._tr("点窗下的分信格，写自己的信。","Click the sorting tray under the window to write your letter.")
             if at("post_office"):return host._tr("去右边工作间，找窗下的分信格。","The tray is in the room on the right.")
-            return host._tr("回邮局右边的工作间写信。","Write your letter in the post office workroom.")
+            return host._tr("回邮局右间，点窗下的分信格写信。","Write at the tray under the window in the right room of the post office.")
         "music_home:1":
             return host._tr("回邮局柜台，取那张会响的贺卡。","Pick up the musical card at the post office counter.")
         "last_letter:0":
@@ -3014,7 +3024,7 @@ func _short_task(full:String)->String:
         if journey.work("returned_mayor").get("answer",{}).get("actions",[]).is_empty():
             return host._tr("坐下替南星回信","Take a seat\nWrite for\nStar South")
     if token=="somewhere:0":
-        if at("post_office") and host.post_office_room_index==1:return host._tr("窗下的分信格","Tray by the window")
+        if at("post_office") and host.post_office_room_index==1:return host._tr("窗下分信格 · 写信","Write at the tray")
         return host._tr("邮局右间 · 分信格","Post office · Right room")
     if token=="food_application:2" and _needs_food_stash():
         return host._tr("地上的红色薯条盒","Red fry carton on the ground") if at("chess_stall") else host._tr("跟 Siri 去棋摊","Follow Siri to the chess stall")

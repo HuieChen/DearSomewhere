@@ -570,6 +570,7 @@ func _build_contents()->void:
 
 func _enclosure_page(index:int)->void:
     manuscript_page=index
+    notice.visible=index<0
     sound.play("flip")
     _build()
     var active:=area.get_node_or_null("EnclosureNext") as Button
@@ -586,6 +587,7 @@ func _read_enclosure()->void:
     manuscript_page=clampi(manuscript_page,0,pages.size()-1)
     finish_button.hide()
     title_label.hide()
+    notice.hide()
     _mount_pages(pages,step.pull_sheet,manuscript_page,Rect2(-8,-145,780,740),true)
     if event_id=="old_quarrel":
         Stroke.print_redactions(reading_stack.documents,_labels("sentences"))
@@ -1205,6 +1207,22 @@ func _inspection() -> void:
         var action:=_action(area,_tr("合上贺卡","Fold the card") if unfolded_music_card else _tr("打开贺卡","Open the card"),
             Rect2(259,400,230,48),_flip_returning_card)
         action.name="DayFiveMusicCardFold"
+        if not unfolded_music_card:
+            # This cover carries no evidence until the paper opens. Its
+            # printed face should operate the same hinge as the small tab.
+            var cover:=desk.find_child("Authored_music_folded",true,false) as CardEcho.PopUp
+            if cover:
+                var touch:=MailDesk.bare(Button.new())
+                touch.name="OpenCardCover"
+                touch.focus_mode=FOCUS_NONE
+                touch.mouse_default_cursor_shape=CURSOR_POINTING_HAND
+                touch.accessibility_name=action.text
+                var to_desk:=desk.get_global_transform().affine_inverse()*cover.get_global_transform()
+                UI.place(touch,desk,to_desk*cover.closed_bounds())
+                desk.move_child(touch,desk.lens.get_index())
+                touch.mouse_entered.connect(func():cover.modulate=Color(1.08,1.06,1.02))
+                touch.mouse_exited.connect(func():cover.modulate=Color.WHITE)
+                touch.pressed.connect(_flip_returning_card)
     elif pages.size() > 1 and folio != "comparison":
         var prev := _action(area, "◀", Rect2(180,411,100,50),func():_page(-1))
         prev.name = "PagePrevious"

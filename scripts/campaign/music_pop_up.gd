@@ -120,13 +120,19 @@ func _draw_ground() -> void:
 	var uv := PackedVector2Array([Vector2.ZERO, Vector2.RIGHT, Vector2.ONE, Vector2.DOWN])
 	draw_polygon(front,PackedColorArray([Color("f7f0e1")]),uv,COVER)
 
+func closed_bounds() -> Rect2:
+	# Same flat projection as the painted cover before it opens.
+	var unit := minf(size.x / 2.21, size.y / 1.72)
+	var extent := Vector2(unit, unit * 2.0 * HALF_LENGTH)
+	return Rect2(size * Vector2(.5, .53) - extent * .5, extent)
+
 func _draw() -> void:
 	if ground_pose:
 		_draw_ground()
 		return
 
 	var turning := sin(PI * opening)
-	_unit = minf(size.x / 2.21, size.y / 1.72) * (1.0 - .14 * turning)
+	_unit = closed_bounds().size.x * (1.0 - .14 * turning)
 	_depth_view = smoothstep(.02,.75,opening)
 	_anchor = size * Vector2(.50,lerpf(.53,.71,_depth_view)+.06*turning) - Vector2(lerpf(.50,0.0,opening) * _unit,0)
 	_deck_pitch = lerpf(1.0,.66,_depth_view)

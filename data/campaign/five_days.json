@@ -4056,8 +4056,8 @@
         {
           "title": "留出的空位",
           "title_en": "A space on the desk",
-          "room_hint": "照片旁边，书桌上还空着一小块。",
-          "room_hint_en": "There’s a little space beside the photo on the writing desk.",
+          "room_hint": "看看合照右边那块空处。",
+          "room_hint_en": "Look just to the right of the photo on the desk.",
           "text": "外婆，你当时为什么删掉了那句话？",
           "text_en": "Grandma, why did you cut that line?"
         }

@@ -223,7 +223,12 @@ func align_to_counter(counter:Control) -> void:
 class LoupeButton extends TextureButton:
     var outline:=Loupe.silhouette()
     func _has_point(point:Vector2)->bool:
-        return Geometry2D.is_point_in_polygon(point/size,outline)
+        if size.x<=0 or size.y<=0:return false
+        var uv:=point/size
+        if Geometry2D.is_point_in_polygon(uv,outline):return true
+        # Allow the thumb to sit just outside the narrow wooden grip. Keep
+        # the clear corners of the frame free for the paper beneath it.
+        return uv.distance_to(Geometry2D.get_closest_point_to_segment(uv,Vector2(.65,.67),Vector2(.92,.93)))<=.096
 
 func _add_tool() -> void:
     dock = LoupeButton.new()
@@ -1026,6 +1031,12 @@ func _input(event: InputEvent) -> void:
         get_viewport().set_input_as_handled()
         return
     if not lens.visible:return
+    # The dock is visually empty while the glass is parked. Resume at the
+    # optical centre before the counter can treat Enter as a mail pickup.
+    if not carrying and dock.has_focus() and event is InputEventKey and event.is_action_pressed("ui_accept"):
+        _carry(lens.position + lens.size * Loupe.CENTER,true)
+        get_viewport().set_input_as_handled()
+        return
     # Recording a finding can replace this desk during the input callback.
     var viewport := get_viewport()
     if event.is_action_pressed("ui_cancel",false):

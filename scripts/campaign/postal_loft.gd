@@ -22,7 +22,7 @@ const OBJECTS := [
     [Rect2(1132, 322, 100, 67), Rect2(1341, 147, 41, 62)],
     [NOTEBOOK, Rect2(1355, 244, 46, 61)],
     [Rect2(1113, 355, 39, 35), Rect2(1410, 167, 56, 104)],
-    [Rect2(1165, 377, 102, 68), Rect2(1191, 389, 36, 22)],
+    [Rect2(1165, 377, 102, 68), Rect2(1189, 384, 48, 32)],
     []
 ]
 const PHOTO_PLANES := {
@@ -53,6 +53,7 @@ class PillowNote extends TextureButton:
 
 class RoomTarget extends Button:
     var cue: CanvasItem
+    var narrow_gap := false
     var sheet: Polygon2D
     var outline := PackedVector2Array()
     var hint := 0.0:
@@ -63,6 +64,12 @@ class RoomTarget extends Button:
     func refresh_cue() -> void:
         if is_instance_valid(cue):
             cue.modulate.a = 1.0 if is_hovered() or has_focus() else hint
+            if cue is Glint:
+                if narrow_gap:
+                    cue.modulate.a=minf(1.0,cue.modulate.a*1.5)
+                    cue.scale=Vector2.ONE*(.78+.28*hint)
+                else:
+                    cue.scale=Vector2.ONE*(1.0+.65*hint)
 
     func _has_point(point: Vector2) -> bool:
         if not outline.is_empty():return Geometry2D.is_point_in_polygon(point,outline)
@@ -209,9 +216,15 @@ func configure(value: Node) -> void:
             else:
                 var reading:String=controller.host._tr(str(object.text),str(object.get("text_en",object.text)))
                 var item := _hotspot(id,title,bounds,_read.bind(title,reading,i,night,bounds))
+                if night==4 and i==1:
+                    # The chair hides part of the gap. Keep a forgiving hit
+                    # area but centre the glint on visible wood by the print.
+                    item.narrow_gap=true
+                    (item.cue as Glint).position=Vector2(1194,390)-bounds.position
+                    item.refresh_cue()
                 if night==day: evening_items[i]=item
     evening_complete = controller.journey.day_complete()
-    set_process(evening_complete and day < 5)
+    set_process((evening_complete and day < 5) or _pending_manuscript())
 
 func _stack_on_surface(corners: PackedVector2Array) -> Array[Polygon2D]:
     var stack: Array[Polygon2D] = []
@@ -287,15 +300,18 @@ func _photo_on_surface(hotspot_id: String, title: String, id: String, index := -
     if index >= 0 and night == int(controller.journey.state.day):
         evening_items[index]=button
 
+func _pending_manuscript() -> bool:
+    return not evening_complete and is_instance_valid(get_node_or_null("AtticSelfLetters")) and controller.journey.token() in ["future_self:0","future_self:1"]
+
 func _process(delta: float) -> void:
-    if controller==null or not evening_complete:return
+    if controller==null:return
     var candidate: RoomTarget
     if not is_instance_valid(controller.host.modal) and not lifting_photo and not controller.host.busy:
-        var index:int=controller.journey.next_evening_object()
-        if index>=0:
-            candidate=evening_items.get(index)
-        else:
-            candidate=get_node_or_null("CampaignSleep") as RoomTarget
+        if _pending_manuscript():
+            candidate=get_node_or_null("AtticSelfLetters") as RoomTarget
+        elif evening_complete:
+            var index:int=controller.journey.next_evening_object()
+            candidate=evening_items.get(index) if index>=0 else get_node_or_null("CampaignSleep") as RoomTarget
     if candidate!=hinted_target:
         if is_instance_valid(hinted_target):hinted_target.hint=0.0
         hinted_target=candidate
