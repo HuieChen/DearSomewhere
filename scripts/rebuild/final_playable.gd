@@ -719,9 +719,6 @@ func _title() -> void:
 	var logo_box:=Rect2(Vector2(307,267)*logical_scale,Vector2(2525,1152)*logical_scale)
 	UI.place(logo,stage,logo_box)
 	logo.position.y+=12.0;logo.modulate.a=0.0
-	var logo_fade:=create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	logo_fade.tween_property(logo,"position:y",logo.position.y-12.0,.85)
-	logo_fade.parallel().tween_property(logo,"modulate:a",1.0,.85)
 	_title_action_pending=false
 	var start:=_cover_button("start","NewShift",Rect2(Vector2(425,1542)*logical_scale,Vector2(1832,495)*logical_scale),_tr("开始新旅程","Start"),_start)
 	var resume:=_cover_button("chapter","ContinueShift",Rect2(Vector2(425,2284)*logical_scale,Vector2(1832,495)*logical_scale),_tr("章节","Chapter"),_chapter_select)
@@ -739,13 +736,29 @@ func _title() -> void:
 		menu[i].focus_neighbor_bottom=menu[i].get_path_to(menu[(i+1)%menu.size()])
 		menu[i].focus_previous=menu[i].focus_neighbor_top
 		menu[i].focus_next=menu[i].focus_neighbor_bottom
-		menu[i].modulate.a=0.0
-		var target_y:float=menu[i].position.y
+		# At zero alpha the canvas culls these tags. Submit their common
+		# material at very low opacity before the lettering starts moving.
+		menu[i].modulate.a=.01
 		menu[i].position.y+=10.0
-		var item_fade:=create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_focus_title_default.call_deferred()
+	_reveal_cover(stage,logo,menu)
+
+func _reveal_cover(page:Control,logo:TextureRect,menu:Array)->void:
+	if DisplayServer.get_name()!="headless" and menu[0].art.material!=null:
+		# On GL the first shader draw can stall a few submissions later.
+		# Keep the backdrop still while it travels through the render queue.
+		for frame in 5:
+			await get_tree().process_frame
+			if not is_inside_tree() or not is_instance_valid(page) or page!=stage:return
+	if not is_instance_valid(page) or page!=stage or not page.is_inside_tree():return
+	var logo_fade:=logo.create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	logo_fade.tween_property(logo,"position:y",logo.position.y-12.0,.85)
+	logo_fade.parallel().tween_property(logo,"modulate:a",1.0,.85)
+	for i:int in range(menu.size()):
+		var target_y:float=menu[i].position.y-10.0
+		var item_fade:Tween=menu[i].create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 		item_fade.tween_property(menu[i],"position:y",target_y,.48).set_delay(.12+float(i)*.09)
 		item_fade.parallel().tween_property(menu[i],"modulate:a",1.0,.48).set_delay(.12+float(i)*.09)
-	_focus_title_default.call_deferred()
 
 func _cover_button(element:String,id:String,area:Rect2,label:String,action:Callable,unavailable:bool=false)->Button:
 	var button:=CoverPaperButton.new();button.name=id;button.disabled=unavailable

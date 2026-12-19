@@ -98,7 +98,14 @@ func inspect_locale(locale:String)->void:
     await press_footer_button(node("BackToTasks") as Button,"back_"+locale)
     await click("CloseTaskSlip")
     verify(not is_instance_valid(host.modal),"both sides of the task slip remain dismissible")
+    if is_instance_valid(host._street_road) and is_instance_valid(host._street_road.field_sound):
+        host._street_road.field_sound.shutdown()
+    host.process_mode=Node.PROCESS_MODE_DISABLED
     host.sound.shutdown()
+    var deadline:=Time.get_ticks_msec()+1500
+    while host.sound.has_pending_playbacks() and Time.get_ticks_msec()<deadline:
+        await process_frame
+    verify(not host.sound.has_pending_playbacks(),"cover and task slip audio retired "+locale)
     host.queue_free()
     await settle(.3)
 

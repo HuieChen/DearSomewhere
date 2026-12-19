@@ -17,12 +17,15 @@ var errors:Array=[]
 var checks:=0
 class Quiet extends RefCounted:
 	var muted:=true
-	func play(_id:String,_level:=0.0)->void:pass
+	var presses:=0
+	func play(id:String,_level:=0.0)->void:
+		if id=="PAPER_PRESS":presses+=1
 class Counter extends RefCounted:
 	var review:=false
 	var busy:=false
 	var back
 	var sound:=Quiet.new()
+	var audio:=Quiet.new()
 	var page:={"layers":[]}
 	func leaf()->Dictionary:return page
 	func refresh()->void:pass
@@ -178,14 +181,17 @@ func test_drawing(scene:Control,counter)->void:
 	scene.add_child(counter.back)
 	for tool in ["ink","tape"]:
 		front.tool=tool
+		var before:int=counter.audio.presses
 		counter.page.layers.clear()
 		front._gui_input(mouse(a,true))
 		front._gui_input(mouse(b,false,true))
 		check(not front.active and counter.page.layers.is_empty(),tool+" cancel")
+		check(counter.audio.presses==before,tool+" cancelled without a tape sound")
 		counter.page.layers.clear()
 		front._gui_input(mouse(a,true))
 		front._gui_input(mouse(b,false))
 		check(counter.page.layers.size()==1 and counter.page.layers[0].ink.size()==2,tool+" quick stroke")
+		check(counter.audio.presses==before+int(tool=="tape"),tool+" tape sound only at contact")
 		front.tool="move"
 		var previous:Vector2=front.vec(counter.page.layers[0].at)
 		front._gui_input(mouse(previous,true))

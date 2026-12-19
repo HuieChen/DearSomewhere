@@ -6,6 +6,7 @@ const START_INK := Color("5c9fae")
 var art:TextureRect
 var translated_ink:Label
 var blank_ink:ShaderMaterial
+static var _tag_shader:Shader
 var _motion:Tween
 var _confirming:=false
 var _held:=false
@@ -42,8 +43,9 @@ func localize(locale:String, label:String, is_exit:bool=false, custom_ink:bool=f
 		if is_instance_valid(translated_ink):translated_ink.hide()
 		return
 	if not is_instance_valid(translated_ink):
-		var shader:=Shader.new()
-		shader.code="""
+		if _tag_shader==null:
+			_tag_shader=Shader.new()
+			_tag_shader.code="""
 shader_type canvas_item;
 uniform vec4 lettering_bounds;
 uniform bool slanted_tag = false;
@@ -71,7 +73,8 @@ void fragment() {
 }
 """
 		blank_ink=ShaderMaterial.new()
-		blank_ink.shader=shader
+		# Share just the program. Each paper still owns its own bounds and tint.
+		blank_ink.shader=_tag_shader
 		# Follow the tilted paper, so clearing English ink cannot erase its bevel.
 		blank_ink.set_shader_parameter("slanted_tag",is_exit)
 		blank_ink.set_shader_parameter("lettering_bounds",Vector4(0.08,0.29,0.78,0.86) if is_exit else Vector4(0.13,0.13,0.83,0.77))
