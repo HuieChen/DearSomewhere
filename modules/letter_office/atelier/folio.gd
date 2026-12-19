@@ -18,6 +18,7 @@ var office
 static var library:Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://modules/letter_office/atelier/sources.json"))
 var catalogue:Dictionary=library
 var cache:Dictionary={}
+var tab_covers:Dictionary={}
 var tiles:Array=[]
 var section:=0
 var spread:=0
@@ -172,11 +173,13 @@ func keep_print(id:String,im:Image)->void:
 		coverage[id]=bits
 	cache[id]=ImageTexture.create_from_image(im)
 	limit_cache()
+	# A slow neighbour should not hold back the picture already under the hand.
+	if waiting.has(id) and waiting.size()>1 and not closed:show_prints()
 
 func limit_cache()->void:
 	if cache.size()<=36:return
 	for oldest:String in cache.keys():
-		if oldest==held or oldest in visible_ids:continue
+		if oldest==held or oldest in visible_ids or tab_covers.has(oldest):continue
 		coverage.erase(oldest)
 		cache.erase(oldest)
 		break
@@ -251,7 +254,12 @@ func _ready()->void:
 	query.hide()
 	query.text_changed.connect(func(_s):spread=0;layout())
 	layout()
-	for group in SETS:request_prints(group.slice(0,PRINTS_PER_SPREAD))
+	# The four tabs always return to their first spread. Keep those 24
+	# prints in the existing 36-entry budget, leaving two spreads for turns.
+	for group in SETS:
+		var cover:Array=group.slice(0,PRINTS_PER_SPREAD)
+		for id:String in cover:tab_covers[id]=true
+		request_prints(cover)
 
 func is_scrapbook()->bool:
 	return not query.visible and section==0
@@ -308,7 +316,7 @@ func layout()->void:
 		upcoming.clear()
 		visible_ids=index.slice(start,start+per_page)
 		request_prints(visible_ids,true)
-		if waiting.is_empty():show_prints()
+		show_prints()
 		if not query.visible and section<4:
 			var next:=start+per_page
 			request_prints(index.slice(next,next+per_page))
@@ -319,6 +327,7 @@ func show_prints()->void:
 	var boxes:=slots()
 	for i in visible_ids.size():
 		var id:String=visible_ids[i]
+		if waiting.has(id) and not cache.has(id):continue
 		var tex:=texture(id)
 		if not tex:continue
 		var b:Array=boxes[i]
@@ -381,9 +390,9 @@ func _draw()->void:
 			if query.visible or section!=3 or spread not in [2,3]:
 				Ink.shadow(self,r.grow(3),1.1)
 				draw_rect(r.grow(4),Color("fffdf5"))
-				if section in [0,1] and i==0:draw_rect(Rect2(r.position.x-4,r.end.y,r.size.x+8,13),Color("fffdf5"))
+				if section in [0,1] and id==visible_ids[0]:draw_rect(Rect2(r.position.x-4,r.end.y,r.size.x+8,13),Color("fffdf5"))
 		draw_texture_rect_region(tile.tex,r,tile.source)
-		if i==0 and not query.visible and section in [0,1]:
+		if id==visible_ids[0] and not query.visible and section in [0,1]:
 			draw_rect(Rect2(-30,r.position.y-10,60,17),Color("e8dbadbc"))
 		if id in office.state.get("stars",[]):draw_circle(r.position,6,Ink.RED)
 	draw_set_transform_matrix(Transform2D.IDENTITY)

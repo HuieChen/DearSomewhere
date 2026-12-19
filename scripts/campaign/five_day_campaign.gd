@@ -2131,6 +2131,10 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
             dialogue.track_scene_actors(host.walker,supplied_actor)
         else:
             host._track_conversation_actors(dialogue, str(ACTORS.find_key(str(current.speaker))))
+    elif host.view in host.SHOP_INTERIORS:
+        # A story conversation replaces the seated keeper and shop controls
+        # just like a casual chat, including when switching carried letters.
+        host._hide_shop_speaker(dialogue)
     if counter or (host.view=="post_office_room" and current.speaker=="Mossner"):
         # The counter portrait takes over from the small figure just like a
         # street conversation. The prompt and the body target are siblings.

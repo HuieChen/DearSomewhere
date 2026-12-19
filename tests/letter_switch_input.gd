@@ -121,8 +121,14 @@ func choose_application_then_maya()->void:
     if not await click("ShopConversation"):return
     if not verify(j.current_id()=="maya_truth" and node("ReadDialogue")!=null,"resume Maya without losing the application"):return
     verify(node("LeaveShop")!=null and not node("LeaveShop").is_visible_in_tree(),"no doorway button behind Anne")
+    for control:String in ["ShopConversation","TalkToMaya"]:
+        verify(node(control)!=null and not node(control).is_visible_in_tree(),"no duplicate shop interaction during the conversation "+control)
+    await settle(.45)
+    verify(node("ShopResident")!=null and node("ShopResident").self_modulate.a<.02,"the portrait replaces the seated Maya")
     await shot("maya-talk")
     await key(KEY_ESCAPE)
     await wait_ready()
     verify(node("LeaveShop")!=null and node("LeaveShop").is_visible_in_tree(),"door is restored after dismissal")
+    verify(node("ShopResident")!=null and node("ShopResident").self_modulate.a>.98 and node("TalkToMaya").is_visible_in_tree(),"Maya and her interaction return after dismissal")
+    await shot("maya-dismissed")
     verify(j.load_journey() and j.state.events.visible.collected,"keep the sealed application in the mailbag")

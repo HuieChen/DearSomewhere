@@ -145,11 +145,14 @@ func run()->void:
             verify(d.folio.spread==1,"page corner to Kandinsky")
             await shot("circles")
             await tap(Vector2(506,312))
-            await tap(Vector2(136,346))
+            var magazine:=await print_center(d.folio,"aic_13606")
+            if magazine==Vector2.INF:quit(1);return
+            await tap(magazine)
             verify(d.front.item().get("id","")=="aic_13606","magazine on sheet")
             await press("Undo")
             await tap(Vector2(506,246))
             await edit(d)
+            if not verify(not d.leaf().layers.is_empty(),"placed material available for cutting"):quit(1);return
             await more_cuts(d)
             var total:=0
             for section in d.folio.SETS:
@@ -605,6 +608,21 @@ func check_quill(d)->void:
     verify(d.work().pages.size()==1 and d.leaf().text=="","undo writing and adding pages")
     await settle(.15)
 
+func print_center(book,id:String)->Vector2:
+    # The simulation clock can outrun real JPEG decoding under --fixed-fps.
+    # Pick only a painted tile and require its own input mask to agree.
+    var started:=Time.get_ticks_msec()
+    while Time.get_ticks_msec()-started<3000:
+        await RenderingServer.frame_post_draw
+        for tile:Dictionary in book.tiles:
+            if tile.id!=id:continue
+            var local:Vector2=tile.pose.origin
+            if not verify(book.hit(local)==id,"displayed print is interactive "+id):return Vector2.INF
+            print("PRINT_READY ",id," ms=",Time.get_ticks_msec()-started," waiting=",book.waiting.size())
+            return book.get_global_transform()*local
+    verify(false,"missing print "+id+" in section "+str(book.section))
+    return Vector2.INF
+
 func edit(d)->void:
     await press("type")
     verify(d.editor.has_focus(),"writing without second click")
@@ -620,9 +638,11 @@ func edit(d)->void:
     d.editor.insert_text_at_caret("ear Sea,\n今天有燕子飞过窗前。")
     await settle(.2)
     verify(d.leaf().text.begins_with("Dear"),"text")
-    await drag(Vector2(136,346),Vector2(773,421))
+    var clipping:=await print_center(d.folio,"aic_25825")
+    if clipping==Vector2.INF:return
+    await drag(clipping,Vector2(773,421))
     await shot("placed")
-    if not verify(d.front.selected==0,"real drag"):return
+    if not verify(d.front.selected==0 and d.front.item().get("id","")=="aic_25825","real drag"):return
     await press("right")
     await press("larger")
     await press("cut")
