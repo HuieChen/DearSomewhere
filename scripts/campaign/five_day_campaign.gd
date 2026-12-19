@@ -828,6 +828,8 @@ var _upcoming_portraits:Array[String]=[]
 var _portrait_day:=0
 var _paper_index:=0
 var _paper_count:=0
+const RadioTuner=preload("res://scripts/campaign/arthur_radio_tuner.gd")
+var _radio_bank:Dictionary={}
 var _tasting_art:=0
 var _near_trial:=false
 func _queue_portraits()->void:
@@ -835,10 +837,11 @@ func _queue_portraits()->void:
     if _portrait_day==day:return
     _portrait_day=day
     _paper_index=0
+    _radio_bank.clear()
     match day:
         1:_paper_count=preload("res://scripts/campaign/campaign_art.gd").LETTER_LAYERS.size()
         2:_paper_count=preload("res://scripts/campaign/postal_reconciliation_rules.gd").INITIAL.size()
-        4:_paper_count=2
+        4:_paper_count=2 if journey.state.events.radio.done else 3
         5:_paper_count=1 if not journey.state.events.dog_gift.done else 0
         _:_paper_count=0
     match day:
@@ -2145,7 +2148,7 @@ func _test_arthur_radio(current: Dictionary, after_conversation: Callable) -> vo
     if is_instance_valid(host.walker):
         host.walker.cancel()
         host.walker.manual_enabled=false
-    var board := preload("res://scripts/campaign/arthur_radio_tuner.gd").new()
+    var board := RadioTuner.new()
     board.name="ArthurRadioTuner"
     host.modal=board
     UI.place(board,host,Rect2(0,0,1600,900))
@@ -2154,7 +2157,7 @@ func _test_arthur_radio(current: Dictionary, after_conversation: Callable) -> vo
         if journey.token()=="radio:3" and not journey.remember("radio","radio_dial",board.frequency):
             board.recover_save()
             return
-        host._close(true))
+        host._close(true),_radio_bank)
     board.cue.connect(host.sound.play)
     board.tuned.connect(func():
         if journey.token()!="radio:3":return
@@ -3408,6 +3411,8 @@ func _process(delta:float)->void:
             if preload("res://scripts/campaign/campaign_art.gd").prepare_layer(_paper_index):_paper_index+=1
         elif _portrait_day==5:
             if preload("res://scripts/campaign/gift_photo.gd").prepare_courtyard():_paper_index+=1
+        elif _portrait_day==4 and _paper_index==2:
+            if RadioTuner.prepare_audio(_radio_bank):_paper_index+=1
         elif preload("res://scripts/campaign/desk_props.gd").prepare_one(_portrait_day,_paper_index):
             _paper_index+=1
     elif not _upcoming_portraits.is_empty() and active() and host.view!="title" and host.view!="ending_still":

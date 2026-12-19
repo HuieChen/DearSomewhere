@@ -1,5 +1,14 @@
 extends "res://tests/five_day_playthrough.gd"
 
+var last_tick:=0
+var on_dial:=false
+func measure_open()->void:
+    var now:=Time.get_ticks_usec()
+    var visible:bool=is_instance_valid(host) and is_instance_valid(host.modal) and host.modal.name==&"ArthurRadioTuner"
+    if visible and not on_dial and last_tick>0:print("DIAL_OPEN_US ",now-last_tick)
+    last_tick=now
+    on_dial=visible
+
 func run() -> void:
     if not OS.get_user_data_dir().contains("radio"):
         quit(2)
@@ -26,9 +35,23 @@ func run() -> void:
     j.state.events.radio.collected=true
     host._post_office_room(0)
     await wait_ready()
+    process_frame.connect(measure_open)
     if not await open_current():quit(1);return
     var board := node("ArthurRadioTuner")
     if not verify(is_instance_valid(board),"Arthur offers the object before the end of his delivery dialogue"):quit(1);return
+    var bank:Dictionary=host.campaign._radio_bank
+    var original_station:AudioStream=board._audio[2].stream
+    var original_player_id:int=board._audio[2].get_instance_id()
+    verify(bank.has("noise") and original_station==bank[2],"station uses day four's prepared audio")
+    var rng:=RandomNumberGenerator.new()
+    rng.seed=321
+    var expected:=PackedByteArray()
+    expected.resize(48000)
+    var avg:=0.0
+    for frame in 24000:
+        avg=lerpf(avg,rng.randf_range(-1.,1.),.21)
+        expected.encode_s16(frame*2,roundi(avg*15000))
+    verify(board._noise.stream.data==expected,"static is unchanged across preparation boundaries")
     var cabinet := node("RadioScale")
     var body := node("RadioCabinet") as TextureRect
     if not verify(body!=null and body.texture is AtlasTexture,"the painted radio is mounted"):quit(1);return
@@ -100,6 +123,7 @@ func run() -> void:
     if not await open_current():quit(1);return
     board=node("ArthurRadioTuner")
     if not verify(is_instance_valid(board) and absf(board.frequency-.48)<.02,"the original station is still dialed in on return"):quit(1);return
+    verify(board._audio[2].stream==original_station and board._audio[2].get_instance_id()!=original_player_id,"same recording and fresh playback on the second visit")
     node("TuneRadioDial").grab_focus()
     await key(KEY_RIGHT)
     verify(board.frequency>.49,"keyboard uses the same dial position as the mouse")
@@ -122,6 +146,7 @@ func run() -> void:
     verify(j.state.events.radio.choices["3"].get("radio_tuned",false),"the tuned broadcast survives the completed conversation")
     var notes:Array=host.campaign._observed_facts("radio",english)
     verify(notes.any(func(line:String):return "radio is set" in line or "收音机调好了" in line),"the local tune is in Anne’s field notes after delivery")
+    process_frame.disconnect(measure_open)
     print("RADIO_INPUT checks=",checks," failures=",errors)
     if errors.is_empty():root.propagate_notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
     else:quit(1)

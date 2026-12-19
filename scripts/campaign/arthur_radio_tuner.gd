@@ -57,7 +57,7 @@ var _dismiss: Callable
 func text(zh: String, en: String) -> String:
     return en if locale else zh
 
-func configure(initial: float, in_english: bool, dismiss: Callable) -> void:
+func configure(initial: float, in_english: bool, dismiss: Callable, prepared:Dictionary={}) -> void:
     locale = in_english
     _dismiss = dismiss
     frequency = clampf(initial,0,1)
@@ -122,7 +122,7 @@ func configure(initial: float, in_english: bool, dismiss: Callable) -> void:
     var close := UI.paper_action(self,"×",Rect2(1420,110,75,66),request_close)
     close.name="CloseRadioTuner"
     close.accessibility_name=text("放下收音机","Put the radio down")
-    _install_audio()
+    _install_audio(prepared)
     _describe_signal()
     dial.grab_focus()
 
@@ -341,8 +341,12 @@ func finish() -> void:
     _completed=true
     cue.emit("paper")
 
-func _install_audio() -> void:
-    for index in SIGNALS.size():
+# Only cache source audio, never players or their playback state. The fourth
+# morning prepares one recording or a small slice of static per idle frame.
+static func prepare_audio(bank:Dictionary)->bool:
+    if bank.has("noise"):return true
+    var index:=bank.size()
+    if index<SIGNALS.size():
         var path: String = SIGNALS[index]
         var stream: AudioStream
         if path.ends_with(".ogg"):
@@ -355,31 +359,55 @@ func _install_audio() -> void:
                 wav.loop_mode=AudioStreamWAV.LOOP_FORWARD
                 wav.loop_end=roundi(wav.get_length()*wav.mix_rate)
             stream=wav
-        var player := _player(stream,AudioFeedback.AMBIENT_BUS)
+        bank[index]=stream
+        return false
+    if index<SIGNALS.size()+PHRASES.size():
+        bank[index]=_phrase_stream(bank[SONG],index-SIGNALS.size())
+        return false
+    if not bank.has("generator"):
+        var generator:=RandomNumberGenerator.new()
+        generator.seed=321
+        bank.generator=generator
+        bank.average=0.0
+        bank.pcm=PackedByteArray()
+    var data:PackedByteArray=bank.pcm
+    var start:=data.size()
+    data.resize(start+6000)
+    var rng:RandomNumberGenerator=bank.generator
+    var average:float=bank.average
+    for offset in range(start,data.size(),2):
+        average=lerpf(average,rng.randf_range(-1.0,1.0),.21)
+        data.encode_s16(offset,roundi(average*15000))
+    bank.pcm=data
+    bank.average=average
+    if data.size()<48000:return false
+    var static_sound := AudioStreamWAV.new()
+    static_sound.mix_rate=12000
+    static_sound.format=AudioStreamWAV.FORMAT_16_BITS
+    static_sound.loop_mode=AudioStreamWAV.LOOP_FORWARD
+    static_sound.loop_end=24000
+    static_sound.data=data
+    bank.noise=static_sound
+    bank.erase("generator")
+    bank.erase("average")
+    bank.erase("pcm")
+    return true
+
+func _install_audio(bank:Dictionary) -> void:
+    # A chapter resume may open the dial before the morning queue has run.
+    for step in SIGNALS.size()+PHRASES.size()+8:
+        if prepare_audio(bank):break
+    for index in SIGNALS.size():
+        var player:=_player(bank[index],AudioFeedback.AMBIENT_BUS)
         _audio.append(player)
-        if index!=1 and stream!=null:player.play()
-    var guitar:=_audio[SONG].stream as AudioStreamWAV
-    _sample=_player(_phrase_stream(guitar,0),AudioFeedback.AMBIENT_BUS)
+        if index!=1 and player.stream!=null:player.play()
+    _sample=_player(bank[SIGNALS.size()],AudioFeedback.AMBIENT_BUS)
     _sample.finished.connect(func():
         _reference_on=false
         _last_signal=-1)
     for index in range(1,PHRASES.size()):
-        _audio.append(_player(_phrase_stream(guitar,index),AudioFeedback.AMBIENT_BUS))
-    var stream := AudioStreamWAV.new()
-    stream.mix_rate=12000
-    stream.format=AudioStreamWAV.FORMAT_16_BITS
-    stream.loop_mode=AudioStreamWAV.LOOP_FORWARD
-    stream.loop_end=24000
-    var data:=PackedByteArray()
-    data.resize(stream.loop_end*2)
-    var rng:=RandomNumberGenerator.new()
-    rng.seed=321
-    var average:=0.0
-    for sample in stream.loop_end:
-        average=lerpf(average,rng.randf_range(-1.0,1.0),.21)
-        data.encode_s16(sample*2,roundi(average*15000))
-    stream.data=data
-    _noise=_player(stream,AudioFeedback.AMBIENT_BUS)
+        _audio.append(_player(bank[SIGNALS.size()+index],AudioFeedback.AMBIENT_BUS))
+    _noise=_player(bank.noise,AudioFeedback.AMBIENT_BUS)
     _noise.play()
 
 # In afternoon.wav each four-second bar has two ascending arpeggios.

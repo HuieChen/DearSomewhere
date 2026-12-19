@@ -193,6 +193,8 @@ func _observe_frame() -> void:
             print("PRINT_OPEN_US ",host.modal.photo_id," ",elapsed)
         if "SaturdayComic" in step and "SaturdayComic" not in _previous_step:
             print("COMIC_LOAD_US ", elapsed)
+        if "ArthurRadioTuner" in step and "ArthurRadioTuner" not in _previous_step:
+            print("DIAL_OPEN_US ",elapsed)
         if elapsed >= 50000:
             print("FLOW_GAP ", elapsed, " ", _previous_step, " -> ", step)
     _previous_step = step
