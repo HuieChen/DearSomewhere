@@ -54,6 +54,7 @@ var slip:=0.0:
         queue_redraw()
 var pulling:=false
 var opening:=false
+var untie_button:Button
 var rubbed:=false
 var grip_lift:=0.0:
     set(value):
@@ -169,7 +170,7 @@ func _gui_input(event:InputEvent)->void:
         _turn(increment if event.is_action_pressed("ui_left",true) else -increment)
         if unwound>0.0:
             seated=_attached()
-            strand=Cord.feed(seated,_rim(start_phase+signed_angle,132.0),PackedVector2Array(),strand)
+            strand=Cord.feed(seated,_rim(start_phase+signed_angle,132.0),PackedVector2Array(),strand,signed_angle<0.0)
             strand_turn=unwound
             strand_bias=tail_bias
         accept_event()
@@ -294,7 +295,7 @@ func _track(point:Vector2)->void:
     var target:=WINDING_CENTER+hand+grip_offset
     _trace(WINDING_CENTER+previous+grip_offset,target)
     seated=_attached()
-    moving_strand=Cord.feed(seated,target,beyond_grip,moving_strand)
+    moving_strand=Cord.feed(seated,target,beyond_grip,moving_strand,signed_angle<0.0)
     queue_redraw()
 
 func _turn(angle:float)->void:
@@ -325,7 +326,7 @@ func _release_grip()->void:
     motion=create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
     motion.tween_method(func(at:Vector2):
         seated=tied.duplicate()
-        moving_strand=Cord.feed(seated,at,PackedVector2Array(),moving_strand)
+        moving_strand=Cord.feed(seated,at,PackedVector2Array(),moving_strand,signed_angle<0.0)
         queue_redraw(),tip,goal,.14)
     motion.tween_callback(_rest)
 
@@ -344,17 +345,40 @@ func _notification(what:int)->void:
 func _stop_motion()->void:
     if motion and motion.is_valid():motion.kill()
 
-
+# Only the two views of Anne's own letter offer this action. Keep the
+# control off the envelope, away from the path of a normal second turn.
+func offer_untying(english:bool)->void:
+    var caption:="Untie for me" if english else "直接解开"
+    if not is_instance_valid(untie_button):
+        var at:=position+Vector2(size.x*.5-102.0,size.y+55.0)
+        untie_button=preload("res://scripts/ui/paper_ui.gd").paper_action(
+            get_parent(),caption,Rect2(at,Vector2(204,64)),_lift_flap)
+        untie_button.name="UntieForMe"
+        untie_button.focus_previous=untie_button.get_path_to(self)
+        focus_next=get_path_to(untie_button)
+        # Only a fresh press on the action cancels a lost mouse capture.
+        # Dropping the string here after a drag never activates the button.
+        untie_button.button_down.connect(func():
+            if pulling:_release_grip())
+    untie_button.text=caption
+    untie_button.accessibility_name=caption
 
 func open_seal()->void:
-    if opening or not armed:return
+    if not armed:return
+    _lift_flap()
+
+func _lift_flap()->void:
+    if opening:return
     opening=true
+    if is_instance_valid(untie_button):
+        untie_button.disabled=true
+        untie_button.hide()
     pulling=false
+    if grip_feedback:grip_feedback.kill()
     _stop_motion()
     motion=create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
     cue.emit("cord_release")
-
-    motion.tween_property(self,"slip",1.0,.11)
+    motion.tween_property(self,"slip",1.0,.11 if armed else .19)
     motion.tween_property(self,"flap",1.0,.23)
     motion.tween_callback(opened.emit)
 
@@ -366,9 +390,9 @@ func _draw()->void:
         draw_set_transform(-BODY.position*ratio,0.0,ratio)
         draw_texture_rect_region(art,CLOSED_IMAGE,CLOSED_IMAGE)
         var tied:=moving_strand.is_empty() and is_zero_approx(unwound) and is_zero_approx(tail_bias) and grip_lift<=0.001
-        if cord_art and not tied:
+        if cord_art and (not tied or opening):
             var fastened:=_attached() if seated.is_empty() else seated
-            Cord.draw_fastening(self,cord_art,art,fastened,1.0)
+            Cord.draw_fastening(self,cord_art,art,fastened,1.0,1.0-slip)
             _button_face(WINDING_CENTER,Vector2(62,58),1.0)
             _button_face(LOWER_BUTTON,Vector2(66,59),1.0)
             # Hover is a contact shadow only. The ink and its hit area stay put.
@@ -394,7 +418,7 @@ func _draw()->void:
                     trace.append(_rim(start_phase+signed_angle+i*.02,91.0))
                 draw_polyline(trace,Color(.50,.29,.09,.33),8.0,true)
                 draw_polyline(trace,Color(1,.91,.64,.90),4.0,true)
-            if slip>0.0:
+            if slip>0.0 and fastened.size()==1:
                 fibre=Transform2D(0,(fibre[-1]-WINDING_CENTER).normalized()*slip*72.0)*fibre
             Cord.draw_loose(self,cord_art,fibre,1.0-slip)
         draw_set_transform(Vector2.ZERO)
