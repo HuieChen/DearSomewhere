@@ -15,7 +15,7 @@ var grab:=0.0
 var per_page:=6
 var page_count:=1
 var office
-static var library:Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://modules/letter_office/atelier/sources.json"))
+static var library:Dictionary=Post.library
 var catalogue:Dictionary=library
 var cache:Dictionary={}
 var tab_covers:Dictionary={}

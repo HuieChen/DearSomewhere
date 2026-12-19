@@ -10,6 +10,7 @@ var active:=false
 var pending:Dictionary={}
 var cache:Dictionary={}
 var hit_masks:Dictionary={}
+var used_bounds:Dictionary={}
 var color:="364556"
 var width:=3
 var before_text:=false
@@ -187,8 +188,22 @@ func cache_cut(key:String,im:Image)->Texture2D:
 func remember_alpha(key:int,pixels:Image)->void:
 	var mask:=BitMap.new()
 	mask.create_from_image_alpha(pixels,.08)
-	if hit_masks.size()>=32:hit_masks.erase(hit_masks.keys()[0])
+	if hit_masks.size()>=32:
+		var oldest:int=hit_masks.keys()[0]
+		hit_masks.erase(oldest)
+		used_bounds.erase(oldest)
 	hit_masks[key]=mask
+	used_bounds[key]=Rect2(pixels.get_used_rect())
+
+func visible_mask(tex:Texture2D)->BitMap:
+	if not tex:return null
+	var key:=tex.get_instance_id()
+	if not hit_masks.has(key):
+		var pixels:=tex.get_image()
+		if not pixels:return null
+		if pixels.is_compressed() and pixels.decompress()!=OK:return null
+		remember_alpha(key,pixels)
+	return hit_masks[key]
 
 func grouped(d:Dictionary)->bool:
 	return is_same(d,item()) or (d.get("group",0)!=0 and d.get("group",0)==item().get("group",0))
@@ -213,7 +228,7 @@ func _draw()->void:
 			var tex:=texture(d)
 			if tex:draw_texture_rect(tex,rect(d),false,Color(1,1,1,d.get("opacity",1)))
 		if i==selected and not office.review:
-			var edge:=rect(d).grow(3)
+			var edge:=(rect(d) if d.get("masks",[]).is_empty() else paper_bounds(d)).grow(3)
 			var hue:=Color("ae5637") if d.get("locked",false) else Color("45766a")
 			draw_rect(edge,Color(hue,.55),false,1.4,true)
 			for p in [edge.position,edge.end]:draw_circle(p,4,hue)
@@ -222,9 +237,28 @@ func _draw()->void:
 	if not pending.is_empty():
 		draw_set_transform_matrix(pose(item()))
 		var shape:=points(pending.path)
-		if Geometry2D.triangulate_polygon(shape).size()>0:draw_colored_polygon(shape,Color("5497804d"))
-		shape.append(shape[0])
-		draw_polyline(shape,Color("944f39"),2,true)
+		var r:=rect(item())
+		var corners:=PackedVector2Array([r.position,Vector2(r.end.x,r.position.y),r.end,Vector2(r.position.x,r.end.y)])
+		for piece in Geometry2D.intersect_polygons(shape,corners):
+			draw_colored_polygon(piece,Color("5497804d"))
+			piece.append(piece[0])
+			draw_polyline(piece,Color("944f39"),2.0/item().zoom,true)
+	elif tool=="box" and not item().is_empty():
+		var d:=item()
+		var tr:=pose(d)
+		var r:=crop_frame(d)
+		if stroke.size()>1 and stroke[0].distance_to(stroke[-1])>=5:
+			var inv:=tr.affine_inverse()
+			var a:=inv*stroke[0]
+			r=Rect2(a,inv*stroke[-1]-a).abs().intersection(rect(d))
+		if not r.has_area():return
+		draw_set_transform_matrix(tr)
+		var px:float=1.0/d.zoom
+		draw_rect(r,Color("ffedc8"),false,3*px,true)
+		draw_rect(r,Color("395c50"),false,1.5*px,true)
+		for corner in [r.position,r.end,Vector2(r.end.x,r.position.y),Vector2(r.position.x,r.end.y)]:
+			var arm:Vector2=(r.get_center()-corner).sign()*minf(10*px,minf(r.size.x,r.size.y)*.33)
+			draw_polyline(PackedVector2Array([corner+Vector2(arm.x,0),corner,corner+Vector2(0,arm.y)]),Color("844227"),3.5*px,true)
 	elif stroke.size()>1:
 		if tool=="tape":Ribbon.paint(self,stroke,1.0,false,1.0)
 		else:draw_polyline(stroke,Color(color) if tool=="ink" else Color("aa493d"),width if tool=="ink" else 2,true)
@@ -240,17 +274,8 @@ func pick(at:Vector2)->int:
 			for j in line.size():
 				if Geometry2D.get_closest_point_to_segment(p,line[maxi(0,j-1)],line[j]).distance_to(p)<=d.width*.5+3:return i
 			continue
-		var tex:=texture(d)
-		if not tex:continue
-		# Artwork and the output of a particular cut are immutable. Reuse a
-		# one-bit mask instead of reading the texture back on every press.
-		var key:=tex.get_instance_id()
-		if not hit_masks.has(key):
-			var pixels:=tex.get_image()
-			if not pixels:continue
-			if pixels.is_compressed() and pixels.decompress()!=OK:continue
-			remember_alpha(key,pixels)
-		var bits:BitMap=hit_masks[key]
+		var bits:=visible_mask(texture(d))
+		if not bits:continue
 		var uv:=(p-r.position)/r.size
 		var cell:=Vector2i(uv*Vector2(bits.get_size())).clamp(Vector2i.ZERO,bits.get_size()-Vector2i.ONE)
 		if bits.get_bitv(cell):return i
@@ -271,6 +296,8 @@ func cancel()->void:
 
 func use(next:String)->void:
 	tool=next
+	mouse_default_cursor_shape=CURSOR_CROSS if next in ["box","line","tear","free"] else CURSOR_ARROW
+	if next in ["box","line","tear","free"]:office.status.hide()
 	if next in ["ink","tape","type"]:selected=-1
 	cancel()
 
@@ -303,6 +330,83 @@ func change(op:String)->void:
 	office.edited()
 	use("move")
 
+# Keep selection, preview and scissors in the visible part of the same print.
+func paper_bounds(d:Dictionary)->Rect2:
+	var bounds:=rect(d)
+	if d.has("ink"):return bounds
+	var tex:=texture(d)
+	var bits:=visible_mask(tex)
+	if not bits:return bounds
+	var used:Rect2=used_bounds[tex.get_instance_id()]
+	var scale_xy:=bounds.size/Vector2(bits.get_size())
+	return Rect2(bounds.position+used.position*scale_xy,used.size*scale_xy)
+
+func crop_frame(d:Dictionary)->Rect2:
+	var bounds:=paper_bounds(d)
+	return bounds.grow(-minf(bounds.size.x,bounds.size.y)*.12)
+
+# Test only the player's segment, before extending it to split the sheet.
+# Clip to texture space first so a tiny rotated scrap never means a long loop.
+func touched_paper(d:Dictionary,a:Vector2,b:Vector2)->bool:
+	var bits:=visible_mask(texture(d))
+	if not bits:return false
+	var extent:=Vector2(bits.get_size())
+	var r:=rect(d)
+	var start:=(a-r.position)*extent/r.size
+	var delta:=(b-a)*extent/r.size
+	var lo:=0.0
+	var hi:=1.0
+	for axis in 2:
+		if is_zero_approx(delta[axis]):
+			if start[axis]<0 or start[axis]>=extent[axis]:return false
+			continue
+		var enter:float=-start[axis]/delta[axis]
+		var leave:float=(extent[axis]-start[axis])/delta[axis]
+		lo=maxf(lo,minf(enter,leave))
+		hi=minf(hi,maxf(enter,leave))
+		if lo>hi:return false
+	var steps:=maxi(1,ceili((hi-lo)*delta.length()*1.5))
+	for i in steps+1:
+		var pixel:=Vector2i((start+delta*lerpf(lo,hi,float(i)/steps)).floor())
+		if Rect2i(Vector2i.ZERO,bits.get_size()).has_point(pixel) and bits.get_bitv(pixel):return true
+	return false
+
+func outline(path:PackedVector2Array,zoom:float)->PackedVector2Array:
+	if path.size()<3 or path[0].distance_to(path[-1])*zoom>32:return PackedVector2Array()
+	# Closing the last edge is implicit. A repeated start becomes a zero-length edge.
+	while path.size()>2 and path[0].distance_to(path[-1])*zoom<2.8:path.remove_at(path.size()-1)
+	if path.size()<=384:return path
+	# Keep corners when tracing slowly. Preserve the existing on-disk path limit.
+	# Measure deviation against each whole retained span, so many small
+	# movements around a smooth arc cannot flatten it into a chord.
+	var keep:=PackedByteArray()
+	keep.resize(path.size())
+	keep[0]=1
+	keep[-1]=1
+	var spans:Array[Vector2i]=[Vector2i(0,path.size()-1)]
+	var tolerance:=pow(.55/zoom,2.0)
+	while not spans.is_empty():
+		var span:Vector2i=spans.pop_back()
+		var farthest:float=tolerance
+		var corner:=-1
+		for i in range(span.x+1,span.y):
+			var nearest:=Geometry2D.get_closest_point_to_segment(path[i],path[span.x],path[span.y])
+			var error:=path[i].distance_squared_to(nearest)
+			if error>farthest:
+				corner=i
+				farthest=error
+		if corner>=0:
+			keep[corner]=1
+			spans.append(Vector2i(span.x,corner))
+			spans.append(Vector2i(corner,span.y))
+	var reduced:=PackedVector2Array()
+	for i in path.size():
+		if keep[i]:reduced.append(path[i])
+	if reduced.size()<=384:return reduced
+	var sampled:=PackedVector2Array()
+	for i in 384:sampled.append(reduced[roundi(i*(reduced.size()-1)/383.0)])
+	return sampled
+
 func prepare_cut()->void:
 	var d:=item()
 	if d.is_empty() or d.has("ink") or d.get("locked",false) or stroke.size()<2:return
@@ -313,15 +417,18 @@ func prepare_cut()->void:
 	var b:=local[-1]
 	if tool=="box":
 		var r:=Rect2(a,b-a).abs().intersection(rect(d))
+		if a.distance_to(b)*d.zoom<5 and touched_paper(d,a,a):
+			r=crop_frame(d)
 		if r.size.x<5 or r.size.y<5:return
 		local=PackedVector2Array([r.position,Vector2(r.end.x,r.position.y),r.end,Vector2(r.position.x,r.end.y)])
 	elif tool in ["line","tear"]:
-		if a.distance_to(b)<15:return
-		var bounds:=rect(d)
-		if bounds.has_point(a) or bounds.has_point(b):return
+		# A short slice across the print is enough. Both halves still have
+		# to contain visible paper before the player can commit the cut.
+		if a.distance_to(b)*d.zoom<9:return
+		if not touched_paper(d,a,b):return
 		var direction:=a.direction_to(b)
 		var normal:=direction.orthogonal()
-		var mid:=(a+b)*.5
+		var mid:=normal*normal.dot(a)
 		local=PackedVector2Array([mid-direction*700])
 		if tool=="tear":
 			for i in range(-40,41):local.append(mid+direction*i*5+normal*3*sin(i*12.71))
@@ -329,9 +436,11 @@ func prepare_cut()->void:
 		local.append(local[-1]+normal*700)
 		local.append(local[0]+normal*700)
 	else:
-		if local.size()<5 or local.size()>384 or a.distance_to(b)*d.zoom>25:return
+		local=outline(local,d.zoom)
+		if local.size()<3:return
+		var margin:=rect(d).grow(15.0/d.zoom)
 		for i in local.size():
-			if not rect(d).grow(2).has_point(local[i]):return
+			if not margin.has_point(local[i]):return
 			for j in range(i+2,local.size()):
 				if i==0 and j==local.size()-1:continue
 				if Geometry2D.segment_intersects_segment(local[i],local[(i+1)%local.size()],local[j],local[(j+1)%local.size()]):return
@@ -374,7 +483,12 @@ func track(at:Vector2)->void:
 		return
 	if tool=="move":travel=at-origin
 	elif tool in ["box","line","tear"]:stroke=PackedVector2Array([origin,at])
-	elif stroke[-1].distance_to(at)>2.8 and stroke.size()<1600:stroke.append(at)
+	elif stroke[-1].distance_to(at)>2.8:
+		if tool=="free" and stroke.size()>=1600:
+			var shorter:=PackedVector2Array()
+			for i in range(0,stroke.size(),2):shorter.append(stroke[i])
+			stroke=shorter
+		if stroke.size()<1600:stroke.append(at)
 	if tool=="move":
 		office.back.travel=travel
 		office.back.queue_redraw()
@@ -425,7 +539,14 @@ func _gui_input(e:InputEvent)->void:
 			if not separate():office.message(office.t("横着划过胶带。","Draw across the tape."))
 		elif tool!="move":
 			prepare_cut()
-			if pending.is_empty():office.message(office.t("沿纸片重新剪一次","Try a new outline"))
+			if not pending.is_empty():
+				office.status.hide()
+			elif tool=="free":
+				office.message(office.t("在纸片里圈一块，收笔时回到起点。","Draw a loop inside the paper."))
+			elif tool=="box":
+				office.message(office.t("在纸片上拖出一个框。","Drag a box on the paper."))
+			else:
+				office.message(office.t("从纸片中间划过。","Slice across the paper."))
 		release_hand()
 		if not pending.is_empty():office.refresh()
 

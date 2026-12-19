@@ -21,6 +21,7 @@ var at_sea:=false
 var released:=false
 var distance:=0.0
 var tide:=0.0
+var launch_distance:=0.0
 var cork_seated:=false
 const Art=preload("bottle_art.gd")
 const LIMIT=[3,3,2,1]
@@ -97,7 +98,9 @@ func shore_tray()->void:
 	hint.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	hint.add_theme_stylebox_override("normal",StockUI.Fittings.stock("paper",StockUI.STOCK_TINT,Vector2(9,3)))
 	var n:=Coast.list_mail(Coast.arrived(office.day),false).size()
-	office.button(tray,office.t("海上来信  %d","Sea mail (%d)")%n,Rect2(54,51,234,57),office.open_coast).name="ShoreLetters"
+	var incoming_tab:Button=office.button(tray,office.t("海上来信  %d","Sea mail (%d)")%n,Rect2(49,47,264,66),office.open_coast)
+	incoming_tab.name="ShoreLetters"
+	incoming_tab.add_theme_font_size_override("font_size",24)
 	Coast.paper(tray,office.t(Coast.OFFLINE,Coast.OFFLINE_EN),Rect2(510,124,420,44),17)
 	if released:
 		office.button(tray,office.t("回到工作台","Back to the desk"),Rect2(583,701,274,59),office.close_bottle).name="ShoreDone"
@@ -119,17 +122,20 @@ func release_bottle()->void:
 		distance=0
 		office.label(tray,office.t("信还没有存好，请重试。","Could not save. Please try again."),Rect2(548,146,436,48),20)
 		return
+	launch_distance=distance
 	released=true;dragging=false;update_tray()
 	office.audio.play("SEA_WAVE",.86)
 	tween=create_tween()
-	tween.tween_property(self,"distance",1.0,4.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tween.tween_property(self,"distance",1.0,4.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	tween.tween_callback(update_tray)
 
 func _process(delta:float)->void:
 	if not at_sea or not visible:return
 	tide+=delta
-	var travel:float=1-pow(1-distance,1.55)
-	floating.pose(sea_center(travel),Vector2.ZERO,.61-.505*travel,sea_angle(travel),tide*1.81)
+	# Share wave phase with the shader so the front wash follows the floating glass.
+	var travel:=distance
+	var scale_at_depth:=lerpf(.61,.105,travel)
+	floating.pose(sea_center(travel),Vector2.ZERO,scale_at_depth,sea_angle(travel),wave_phase(travel))
 
 func sea_hit(at:Vector2)->bool:
 	var local:Vector2=(at-sea_center(0)).rotated(-sea_angle(0))
@@ -264,11 +270,27 @@ func writing(roll:float,slide:float)->void:
 	# The curved edge occludes a decreasing amount of the ink side.
 	Art.scroll(self,x,axis,radius)
 
+func wave_phase(travel:float)->float:
+	# The player's upwards push must not fast-forward through a wave.
+	var offshore:=maxf(0.0,travel-launch_distance) if released else 0.0
+	return tide*2.45+offshore*9.0
+
 func sea_center(travel:float)->Vector2:
-	return Vector2(702+distance*237+14*sin(tide*1.15),514-189*travel+(8-6*travel)*sin(tide*1.81))
+	var phase:=wave_phase(travel)
+	var near:=1.0-travel
+	var current:=smoothstep(.04,1.0,travel)
+	# A cross-current takes the bottle round a bend. Its bob and lateral
+	# drift diminish with distance but continue at the horizon.
+	var bend:=sin(TAU*travel)*sin(PI*travel)
+	var x:=702.0+237.0*current+52.0*bend
+	x+=(5.0+11.0*near)*sin(phase*.53)+(3.0+9.0*near)*sin(phase-.94)
+	var y:=514.0-189.0*travel+(7.0+20.0*near)*sin(phase)
+	y+=(1.0+3.0*near)*sin(phase*1.85+.12)
+	return Vector2(x,y)
 
 func sea_angle(travel:float)->float:
-	return -.18+.065*travel+.078*sin(tide*1.81-.75)
+	var phase:=wave_phase(travel)
+	return -.18+.065*travel+(.13-.084*travel)*sin(phase-.85)+.02*sin(.78*phase)
 
 func _draw()->void:
 	if at_sea:return

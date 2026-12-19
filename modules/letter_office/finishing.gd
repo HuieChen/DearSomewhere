@@ -7,6 +7,13 @@ var g: Control
 var in_pocket:=false
 var grip:=Vector2.ZERO
 var spoon_grip:=Vector2.ZERO
+var spoon_pitch:=0.0
+var previous_bowl:=Vector2.ZERO
+var hand_offset:=Vector2.ZERO
+var grain_index:=0
+var grain_grip:=Vector2.ZERO
+var settling:=1.0
+var drop_offset:=Vector2.ZERO
 var stamp_grip:=Vector2.ZERO
 const HALF_PAPER:=Vector2(164,116)
 const MOUTH_Y:=430.0
@@ -32,6 +39,14 @@ const SPOON_LIP:=(Vector2(51,60)/SPOON_SOURCE-SPOON_BOWL)*SPOON_SIZE
 const BEAD_PILE:=Vector2(286,498)
 # The centre of the left bead stays solid under both mouse and Enter.
 const PELLET_GRIP:=Vector2(.145,.66)
+# Three contours follow the clear gaps in wax_pellets.png. All three use
+# exactly the same texel-to-desk ratio in the pouch, in hand and in the bowl.
+const GRAIN_SCALE:=BEADS_SIZE/Vector2(320,135)
+const GRAIN_CENTERS:=[Vector2(48,87),Vector2(100,51),Vector2(112,104)]
+const GRAIN_CUTS:=[
+	[Vector2(10,54),Vector2(66,54),Vector2(78,71),Vector2(80,95),Vector2(72,120),Vector2(10,120)],
+	[Vector2(66,16),Vector2(149,16),Vector2(149,70),Vector2(109,76),Vector2(81,79),Vector2(78,71),Vector2(66,54)],
+	[Vector2(81,79),Vector2(109,76),Vector2(149,70),Vector2(149,135),Vector2(80,135),Vector2(80,95)]]
 const STAMP_REST:=Vector2(1160,490)
 const DIE_HALF:=Vector2(31,24)
 const MATCH_REST:=Vector2(445,633)
@@ -133,12 +148,20 @@ func mouse_move(p: Vector2) -> void:
 			if not candle and match_lit and p.distance_to(WICK)<34:
 				candle=true;phase="PELLETS";g.audio.play("FIRE_LOOP");say()
 		"spoon":
-			spoon=(p-spoon_grip).clamp(Vector2(94,142),Vector2(1250,690))
-			if absf(spoon.x-WICK.x)<105 and spoon.y>HEATING_POINT.y-16:
-				spoon.y=HEATING_POINT.y
-				if absf(spoon.x-WICK.x)<48:spoon.x=WICK.x
+			move_spoon(p)
 		"stamp": move_stamp((p-stamp_grip).clamp(Vector2(400,270),Vector2(1240,730)))
 	g.queue_redraw()
+func move_spoon(p:Vector2)->void:
+	var hand:Vector2=(p-spoon_grip).clamp(Vector2(94,142),Vector2(1440,788)-(Vector2.ONE-SPOON_BOWL)*SPOON_SIZE)
+	# Ease the bowl onto the flame. No jump down to the wick when moving
+	# out sideways, and no magnetic pull when passing above the candle.
+	var dx:=absf(hand.x-WICK.x)
+	var over:=1.0-smoothstep(64,169,dx)
+	var level:=smoothstep(HEATING_POINT.y-44,HEATING_POINT.y,hand.y)
+	hand.x=lerpf(hand.x,WICK.x,(1.0-smoothstep(35,92,dx))*level)
+	hand.y=lerpf(hand.y,HEATING_POINT.y,over*level)
+	spoon=hand
+
 func input(p: Vector2, down: bool) -> void:
 	pointer=p;previous=p
 	if g.stage=="ENVELOPE":
@@ -176,7 +199,10 @@ func cancel_drag()->void:
 			match_pos=MATCH_REST
 			match_lit=false
 			strike=0
-		"spoon":spoon=SPOON_REST
+		"spoon":
+			spoon=SPOON_REST
+			spoon_pitch=0.0
+			hand_offset=Vector2.ZERO
 		"stamp":
 			returning_stamp=true
 			press_time=0
@@ -193,8 +219,19 @@ func wax_input(p: Vector2, down: bool) -> void:
 	if down:
 		if phase=="MATCH" and p.distance_to(match_pos+Vector2(20,8))<44:
 			drag="match";match_pos=p;strike=0
-		elif phase=="PELLETS" and p.x<bead_origin().x+BEADS_SIZE.x*.472 and tool_hit("beads",p,bead_origin(),BEADS_SIZE):drag="pellets"
-		elif phase in ["MELT","POUR"] and tool_hit("spoon",p,spoon-SPOON_BOWL*SPOON_SIZE,SPOON_SIZE): drag="spoon";spoon_grip=p-spoon
+		elif phase=="PELLETS" and tool_hit("beads",p,bead_origin(),BEADS_SIZE):
+			for i in GRAIN_CUTS.size():
+				if Geometry2D.is_point_in_polygon((p-bead_origin())/GRAIN_SCALE,PackedVector2Array(GRAIN_CUTS[i])):
+					grain_index=i
+					grain_grip=p-grain_at(i)
+					drag="pellets"
+					break
+		elif phase in ["MELT","POUR"] and tool_hit("spoon",p,spoon-SPOON_BOWL*SPOON_SIZE,SPOON_SIZE):
+			drag="spoon"
+			spoon_grip=p-spoon
+			previous_bowl=spoon
+			spoon_pitch=0
+			hand_offset=Vector2.ZERO
 		elif phase=="STAMP" and tool_hit("seal",p,stamp-Vector2(.5,.946)*SEAL_SIZE,SEAL_SIZE):
 			drag="stamp";stamp_grip=p-stamp;press_time=0
 			contact_heard=false;returning_stamp=false
@@ -204,9 +241,13 @@ func wax_input(p: Vector2, down: bool) -> void:
 		if drag=="match":
 			match_pos=MATCH_REST
 			match_lit=false
-		elif drag=="pellets" and p.distance_to(spoon)<64:
+		elif drag=="pellets" and ((p-grain_grip-spoon)/Vector2(78,52)).length()<=1:
+			drop_offset=(p-grain_grip-spoon).limit_length(23)
+			settling=0.0
 			pellets=true;phase="MELT";g.audio.play("WAX_PELLETS")
 		elif drag=="spoon":
+			move_spoon(p)
+			if bowl_above_flame():spoon=HEATING_POINT
 			if phase=="POUR" and can_pour():
 				pool=pour_target();pour=0;pour_committed=true
 				pour_good=pool.distance_to(SEAM)<=25
@@ -242,6 +283,15 @@ func tick(delta: float) -> void:
 		match_life-=delta
 		if match_life<=0: match_lit=false
 	if candle:burn_age+=delta
+	settling=minf(1,settling+delta/.16)
+	var pitch:=0.0
+	if drag=="spoon" and not bowl_above_flame():
+		var speed:Vector2=(spoon-previous_bowl)/maxf(delta,.001)
+		pitch=clampf(-speed.y*.000067+speed.x*.000019,-.063,.063)
+	previous_bowl=spoon
+	spoon_pitch=lerpf(spoon_pitch,pitch,1.0-exp(-delta*17))
+	if drag=="spoon":hand_offset=spoon_grip-spoon_grip.rotated(spoon_pitch)
+	else:hand_offset*=exp(-delta*22)
 	if phase=="MELT" and candle and pellets and bowl_above_flame():
 		heat=minf(1,heat+delta/3.2)
 		if heat>=1: phase="POUR";say();g.changed()
@@ -264,7 +314,7 @@ func tick(delta: float) -> void:
 		if cool>=1.8 and g.stage=="WAX_SEAL": g.stage="SEND";g.build_ui();say();g.changed()
 func serialize() -> Dictionary:
 	var state: Dictionary={"seam_y":SEAM.y}
-	for key in ["inserted","flap","phase","candle","pellets","heat","pour","pool","pour_good","pour_committed","impressed","impression_good","impression_depth","cool","letter_pos","spoon","in_pocket","stamp_contact"]:
+	for key in ["inserted","flap","phase","candle","pellets","grain_index","heat","pour","pool","pour_good","pour_committed","impressed","impression_good","impression_depth","cool","letter_pos","spoon","in_pocket","stamp_contact"]:
 		var value=get(key)
 		state[key]=[value.x,value.y] if value is Vector2 else value
 	if returning_sheet:
@@ -277,6 +327,7 @@ func restore(state: Dictionary) -> void:
 		if key=="seam_y" or key not in serialize(): continue
 		var value=state[key]
 		set(key,Vector2(value[0],value[1]) if value is Array else value)
+	grain_index=clampi(grain_index,0,GRAIN_CENTERS.size()-1)
 	if not state.has("seam_y"):
 		if state.has("pool"):pool.y+=SEAM.y-525
 		if state.has("stamp_contact"):stamp_contact.y+=SEAM.y-525
@@ -313,8 +364,22 @@ func tool_hit(id:String,point:Vector2,origin:Vector2,extent:Vector2)->bool:
 	var mask:BitMap=tool_masks[id]
 	return mask.get_bitv(Vector2i(uv*Vector2(mask.get_size())))
 
-func bead(at: Vector2, size: float = 1.0, _seed_value: int = 0) -> void:
-	g.draw_texture_rect_region(Tools.art("beads"),Rect2(at-Vector2(10,8)*size,Vector2(20,16)*size),Rect2(69,23,63,56))
+func grain_at(index:int)->Vector2:
+	return bead_origin()+GRAIN_CENTERS[index]*GRAIN_SCALE
+
+func draw_grain(index:int,center:Vector2,clip:=PackedVector2Array())->void:
+	var base:Vector2=center-GRAIN_CENTERS[index]*GRAIN_SCALE
+	var shape:=PackedVector2Array()
+	for px:Vector2 in GRAIN_CUTS[index]:shape.append(base+px*GRAIN_SCALE)
+	var parts:Array[PackedVector2Array]=[shape]
+	if not clip.is_empty():parts=Geometry2D.intersect_polygons(shape,clip)
+	var art:=Tools.art("beads")
+	for part in parts:
+		if Geometry2D.triangulate_polygon(part).is_empty():continue
+		var uv:=PackedVector2Array()
+		for vertex in part:uv.append((vertex-base)/BEADS_SIZE)
+		g.draw_polygon(part,PackedColorArray([Color.WHITE]),uv,art)
+
 func candle_art() -> void:
 	var extent:Vector2=Vector2(195,306)
 	var scale:=extent.x/146.0
@@ -465,46 +530,71 @@ func draw_kit()->void:
 	g.draw_circle(match_pos,5,Color("852f1f"),true,-1,true)
 	g.draw_circle(match_pos-Vector2(1,1),3,Color("cf5532"),true,-1,true)
 	if match_lit:Tools.paint_flame(g,match_pos,.53,time)
-	var size:=BEADS_SIZE
-	var packet:=Rect2(bead_origin()+Vector2(.47,0)*size,size*Vector2(.53,1))
-	var grain:=Tools.art("beads")
-	g.draw_texture_rect_region(grain,packet,Rect2(150,0,170,135))
-	if not pellets and not pour_committed:
-		var origin:=pointer-size*PELLET_GRIP if drag=="pellets" else bead_origin()
-		g.draw_texture_rect_region(grain,Rect2(origin,size*Vector2(.47,1)),Rect2(0,0,150,135))
-	var tilt:=0.0
-	if phase=="POURING":tilt=POUR_ANGLE*smoothstep(0,.2,pour)*(1.0-smoothstep(.83,1,pour))
-	var lip:=spoon+SPOON_LIP.rotated(tilt)
+	var packet:=Rect2(bead_origin()+Vector2(150,0)*GRAIN_SCALE,Vector2(170,135)*GRAIN_SCALE)
+	g.draw_texture_rect_region(Tools.art("beads"),packet,Rect2(150,0,170,135))
+	for i in GRAIN_CUTS.size():
+		if grain_index==i and (pellets or pour_committed or drag=="pellets"):continue
+		draw_grain(i,grain_at(i))
+	var tilt:=spoon_pitch
+	if phase=="POURING":tilt+=POUR_ANGLE*smoothstep(0,.2,pour)*(1.0-smoothstep(.83,1,pour))
+	var lip:=spoon+hand_offset+SPOON_LIP.rotated(tilt)
 	if phase=="POURING":
 		var first_drop:=smoothstep(.14,.24,pour)
 		var last_drop:=smoothstep(.73,.82,pour)
 		if first_drop>0 and last_drop<1:
 			var flow:=sin(PI*clampf((pour-.14)/.68,0,1))
 			g.draw_line(lip.lerp(pool,last_drop),lip.lerp(pool,first_drop),Color("ad5442"),2+flow*4,true)
-	g.draw_set_transform(spoon,tilt,Vector2.ONE)
+	g.draw_set_transform(spoon+hand_offset,tilt,Vector2.ONE)
 	Tools.paint(g,"spoon",Rect2(-SPOON_BOWL*SPOON_SIZE,SPOON_SIZE))
 	if pellets:draw_spoon_wax()
 	g.draw_set_transform(Vector2.ZERO)
 	stamp_art(stamp)
+	# Before release the player's hand passes above the rim.
+	if drag=="pellets":draw_grain(grain_index,pointer-grain_grip)
 
 
 func spoon_point(pixel:Vector2)->Vector2:
 	return (pixel/SPOON_SOURCE-SPOON_BOWL)*SPOON_SIZE
 
+# Cross-sections are in the original spoon's own space, including when tipped.
+func wax_section(level:float,depth:float)->PackedVector2Array:
+	var outline:=PackedVector2Array()
+	var flow:=smoothstep(.10,.65,pour)
+	var width:=40.0*sqrt(level)
+	var center:=Vector2(51+flow*5,48-13*level+depth)
+	for i in 48:
+		var a:=TAU*i/48
+		var x:=cos(a)
+		var y:=sin(a)
+		var edge:=Vector2(x*width,(12.7*y+flow*6*x)*sqrt(level))
+		outline.append(spoon_point(center+edge))
+	return outline
+
 func draw_spoon_wax()->void:
-	var liquid:=heat*(1.0-smoothstep(.14,.73,pour))
-	if liquid>.01:
-		var opening:=PackedVector2Array()
-		for point:Vector2 in SPOON_OPENING:opening.append(spoon_point(point))
-		var pool_points:=PackedVector2Array()
-		var center:=Vector2(51-12*smoothstep(.0,.67,pour),35)
-		var radii:=Vector2(36,12)*sqrt(liquid)
-		for index in 36:
-			var edge:=center+Vector2.from_angle(TAU*index/36)*radii
-			pool_points.append(spoon_point(edge))
-		for region:PackedVector2Array in Geometry2D.intersect_polygons(pool_points,opening):
-			g.draw_colored_polygon(region,Color("a65343"))
-	if heat<.98:
-		for index in 3:
-			var pixel:=Vector2(29+22*index,33)
-			bead(spoon_point(pixel),.86*(1.0-heat),index)
+	var opening:=PackedVector2Array()
+	for pixel:Vector2 in SPOON_OPENING:opening.append(spoon_point(pixel))
+	var melted:=smoothstep(.015,1.0,heat)
+	var level:=melted*(1.0-smoothstep(.14,.76,pour))
+	if level>.002:
+		# A dark body meets the front wall. The lighter liquid rises above it,
+		# with a narrow reflection just inside the back of the bowl.
+		for depth:float in [5.0,2.8,0.0]:
+			var color:=Color("793328") if depth>3 else (Color("a64231") if depth>0 else Color("ba5841"))
+			for part in Geometry2D.intersect_polygons(wax_section(level,depth),opening):
+				if not Geometry2D.triangulate_polygon(part).is_empty():g.draw_colored_polygon(part,color)
+		if level>.10:
+			var surface:=wax_section(level,0.0)
+			var gleam:=PackedVector2Array()
+			for i in range(28,35):gleam.append(surface[i].lerp(surface[i-24],.09))
+			g.draw_polyline(gleam,Color("f8b27b").lerp(Color("ffe1ac"),level*.38),1.9*level,true)
+	if melted>=1:return
+	# The original solid sinks through a rising liquid line, bottom first.
+	# Neither its texture scale nor its front lip mask changes on pickup.
+	var center:=spoon_point(Vector2(51,39+13*melted))
+	center+=drop_offset*(1.0-smoothstep(0,1,settling))
+	var edge:=52.0-15*melted
+	var exposed:=PackedVector2Array([spoon_point(Vector2(0,0)),spoon_point(Vector2(103,0))])
+	for x in range(100,-1,-5):
+		exposed.append(spoon_point(Vector2(x,edge+1.7*melted*sin((x-25)*.074))))
+	for part in Geometry2D.intersect_polygons(opening,exposed):
+		draw_grain(grain_index,center,part)

@@ -221,7 +221,7 @@ func surface_tools()->void:
 			draft().recipient=value
 			edited())
 	if session.context!="bookshop":
-		sea_button=Coast.badge(ui,Rect2(1183,18,104,104),day,Text.locale=="en",open_coast)
+		sea_button=Coast.badge(ui,Rect2(1174,9,128,116),day,Text.locale=="en",open_coast)
 		sea_button.name="DeskSeaMail"
 	status=label(ui,"",Rect2(606,58,548,56),19,Color("4d3827"))
 	status.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
@@ -469,16 +469,16 @@ func set_postage(id:String)->void:
 	audio.play("STAMP_RELEASE")
 
 func stamps(page:=0)->void:
-	page=posmod(page,9)
-	var names:=[t("小动物","Animals"),t("海洋","Sea life"),t("甜味","Treats"),t("花园","Garden"),t("音乐与星空","Music & sky"),t("早期邮票","Early issues"),t("经典选集","Classics"),t("画廊","Paintings"),t("印花","Patterns")]
-	tray_panel(t("邮票　","Postage   ")+names[page]+"       %d / 9"%(page+1),Rect2(303,64,834,681))
-	var start:=page*12
-	var choices:=Post.stock.keys()
-	for i in 12:
-		var id:String=choices[start+i]
+	page=posmod(page,Post.PAGES.size())
+	var names:=[t("早期邮票","Early issues"),t("经典选集","Classics"),t("画廊","Paintings"),t("印花","Patterns"),t("画廊 · 风物","Paintings · Views"),t("印花 · 花卉","Patterns · Flora")]
+	tray_panel(t("邮票　","Postage   ")+names[page]+"       %d / %d"%[page+1,names.size()],Rect2(303,64,834,681))
+	var choices:Array=Post.PAGES[page]
+	for i in choices.size():
+		var id:String=choices[i]
 		var info:Dictionary=Post.stock[id]
 		var b:=button(modal,"",Rect2(357+(i%4)*184,145+floori(i/4.0)*157,165,145),set_postage.bind(id),true)
 		b.name="Postage"+str(i)
+		b.set_meta("postage_id",id)
 		b.tooltip_text=t(info.title,info.get("en",info.title))+" · "+info.creator+" · "+info.license
 		b.accessibility_name=b.tooltip_text
 		b.draw.connect(func():
@@ -492,7 +492,9 @@ func stamps(page:=0)->void:
 
 func mode(id:String)->void:
 	menu=id
-	if id=="cut" and front.is_tape(front.item()):
+	if id=="cut" and not front.is_tape(front.item()):
+		front.use("box")
+	elif id=="cut":
 		front.use("tear")
 		message(t("横着划过胶带。","Draw across the tape."))
 	else:front.use("move")
@@ -588,6 +590,11 @@ func refresh()->void:
 		action("ExitLayer","×",Rect2(586,66,49,45),pick_tool.bind("move"))
 	elif front.selected>=0:
 		row([["smaller","－","−",front.change.bind("smaller")],["larger","＋","+",front.change.bind("larger")],["left","左旋","Left",front.change.bind("left")],["right","右旋","Right",front.change.bind("right")],["cut","剪裁","Cut",mode.bind("cut")],["layers","图层","Layer",mode.bind("layers")],["delete","删除","Del",front.change.bind("delete")]],66,35,76)
+		var cut:Button=controls.get_node("cut")
+		var layer:Dictionary=front.item()
+		if layer.get("locked",false) or (layer.has("ink") and not front.is_tape(layer)):
+			cut.disabled=true
+			cut.tooltip_text=t("先解锁这层","Unlock this layer first") if layer.get("locked",false) else t("笔迹不能剪","Ink cannot be cut")
 		action("Deselect","×",Rect2(586,66,49,45),pick_tool.bind("type"))
 	else:
 		row([["type","写字","Write",pick_tool.bind("type")],["move","移动","Move",pick_tool.bind("move")],["ink","画笔","Draw",pick_tool.bind("ink")],["tape","胶带","Tape",pick_tool.bind("tape")],["Typeface","字体","Font",typefaces],["Size","字号","Size",change_size]],66,35,93)
