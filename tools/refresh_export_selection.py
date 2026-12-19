@@ -180,7 +180,25 @@ def selection(retained_paths=()):
     for path in (ROOT / 'assets/audio').rglob('*'):
         if path.is_file() and path.suffix.lower() in {'.wav', '.ogg'}:
             paths.add('res://' + path.relative_to(ROOT).as_posix())
-    return sorted(paths)
+    return sorted(path for path in paths if runtime_selection(path))
+
+
+def runtime_selection(path):
+    # The Standard template cannot compile the .NET balloon examples. Loading
+    # the addon editor itself here also recurses into its code editor scene.
+    # Keep the runtime nodes and the lowercase GDScript sample balloons.
+    if path.startswith("res://addons/phantom_camera/examples/"):
+        return False
+    addon = "res://addons/dialogue_manager/"
+    if not path.startswith(addon):
+        return True
+    name = path[len(addon):]
+    return not (name.startswith(("views/", "components/", "test_scene."))
+                or name.endswith("_plugin.gd") or name in {
+                    "plugin.gd", "example_balloon/ExampleBalloon.tscn",
+                    "example_balloon/SmallExampleBalloon.tscn",
+                    "nodes/dialogue_label/DialogueLabel.tscn",
+                })
 
 
 def refreshed_source(source):
