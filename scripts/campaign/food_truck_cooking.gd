@@ -121,7 +121,11 @@ func _resume_after_switch() -> void:
 func _input(event:InputEvent) -> void:
 	if not is_instance_valid(viewport) or not is_instance_valid(kitchen):return
 	if event is InputEventKey and event.pressed and not event.echo and kitchen.world.key_is(event,KEY_ESCAPE):
-		request_close()
+		# Put an idle bottle down before returning a plated meal to the pan.
+		# A live stroke still cancels through the regular pointer release.
+		var plate = kitchen._plating_canvas
+		if not (kitchen.modal.visible and kitchen._modal_kind=="plating" and is_instance_valid(plate) and plate.put_away_dressing()):
+			request_close()
 		get_viewport().set_input_as_handled()
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
 		var pointer: Vector2 = container.get_global_transform_with_canvas().affine_inverse() * event.position
