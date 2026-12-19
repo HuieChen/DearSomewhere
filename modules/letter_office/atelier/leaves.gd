@@ -32,40 +32,72 @@ func rect(d:Dictionary)->Rect2:
 	var dims:=vec(d.dims)
 	return Rect2(-dims*.5,dims)
 
+func cut_key(d:Dictionary)->String:
+	return d.id+str(d.dims)+JSON.stringify(d.masks)
+
 func texture(d:Dictionary)->Texture2D:
-	var source:Texture2D=office.folio.texture(d.id)
-	if not source or d.masks.is_empty():return source
-	var key:String=d.id+JSON.stringify(d.masks)
+	if d.masks.is_empty():return office.folio.texture(d.id)
+	var key:=cut_key(d)
 	if cache.has(key):return cache[key]
+	var im:=cut_source(d)
+	if im==null:return null
+	for mask in d.masks:apply_cut(im,mask,vec(d.dims))
+	return cache_cut(key,im)
+
+func cut_source(d:Dictionary)->Image:
+	var source:Texture2D=office.folio.texture(d.id)
+	if not source:return null
 	var im:=source.get_image()
-	if im.is_compressed():im.decompress()
+	if not im:return null
+	if im.is_compressed() and im.decompress()!=OK:return null
+	im.clear_mipmaps()
 	im.convert(Image.FORMAT_RGBA8)
 	var sz:=Vector2(im.get_size())
 	if maxf(sz.x,sz.y)>480:
 		sz=(sz*480/maxf(sz.x,sz.y)).round()
 		im.resize(int(sz.x),int(sz.y),Image.INTERPOLATE_LANCZOS)
-	for mask in d.masks:
-		var poly:=points(mask.path)
-		for i in poly.size():poly[i]=(poly[i]/vec(d.dims)+Vector2(.5,.5))*sz
-		for y in int(sz.y):
-			var edges:Array[float]=[]
-			var row:=y+.5
-			for i in poly.size():
-				var a:=poly[i-1]
-				var b:=poly[i]
-				if (a.y>row)!=(b.y>row):edges.append(a.x+(row-a.y)*(b.x-a.x)/(b.y-a.y))
-			edges.sort()
-			var erase:bool=not mask.outside
-			var start:=0
-			edges.append(sz.x)
-			for edge in edges:
-				var end:=clampi(roundi(edge),0,int(sz.x))
-				if erase and end>start:im.fill_rect(Rect2i(start,y,end-start,1),Color.TRANSPARENT)
-				start=end;erase=not erase
+	return im
+
+func apply_cut(im:Image,mask:Dictionary,dims:Vector2,inverse:Image=null)->void:
+	var size_px:=im.get_size()
+	var poly:=points(mask.path)
+	for i in poly.size():poly[i]=(poly[i]/dims+Vector2(.5,.5))*Vector2(size_px)
+	# Visit only the scanlines each edge crosses. The upper end belongs
+	# to the next edge, including when a vertex is on a pixel centre.
+	var rows:Array[Array]=[]
+	rows.resize(size_px.y)
+	for y in size_px.y:rows[y]=[]
+	for i in poly.size():
+		var a:=poly[i-1]
+		var b:=poly[i]
+		var start_y:=clampi(ceili(minf(a.y,b.y)-.5),0,size_px.y)
+		var end_y:=clampi(ceili(maxf(a.y,b.y)-.5),0,size_px.y)
+		for y in range(start_y,end_y):
+			rows[y].append(a.x+(y+.5-a.y)*(b.x-a.x)/(b.y-a.y))
+	for y in size_px.y:
+		var edges:=rows[y]
+		edges.sort()
+		var erase:bool=not mask.outside
+		var start:=0
+		edges.append(size_px.x)
+		for edge in edges:
+			var end:=clampi(roundi(edge),0,size_px.x)
+			var target:=im if erase else inverse
+			if target and end>start:target.fill_rect(Rect2i(start,y,end-start,1),Color.TRANSPARENT)
+			start=end;erase=not erase
+
+func cache_cut(key:String,im:Image)->Texture2D:
 	if not im.get_used_rect().has_area():return null
-	if cache.size()>32:cache.clear()
+	if cache.size()>=32:cache.erase(cache.keys()[0])
 	cache[key]=ImageTexture.create_from_image(im)
+	remember_alpha(cache[key].get_instance_id(),im)
 	return cache[key]
+
+func remember_alpha(key:int,pixels:Image)->void:
+	var mask:=BitMap.new()
+	mask.create_from_image_alpha(pixels,.08)
+	if hit_masks.size()>=32:hit_masks.erase(hit_masks.keys()[0])
+	hit_masks[key]=mask
 
 func grouped(d:Dictionary)->bool:
 	return is_same(d,item()) or (d.get("group",0)!=0 and d.get("group",0)==item().get("group",0))
@@ -121,19 +153,18 @@ func pick(at:Vector2)->int:
 			var pixels:=tex.get_image()
 			if not pixels:continue
 			if pixels.is_compressed() and pixels.decompress()!=OK:continue
-			var mask:=BitMap.new()
-			mask.create_from_image_alpha(pixels,.08)
-			if hit_masks.size()>=32:hit_masks.erase(hit_masks.keys()[0])
-			hit_masks[key]=mask
+			remember_alpha(key,pixels)
 		var bits:BitMap=hit_masks[key]
 		var uv:=(p-r.position)/r.size
-		if bits.get_bitv(Vector2i(uv*Vector2(bits.get_size())).min(bits.get_size()-Vector2i.ONE)):return i
+		var cell:=Vector2i(uv*Vector2(bits.get_size())).clamp(Vector2i.ZERO,bits.get_size()-Vector2i.ONE)
+		if bits.get_bitv(cell):return i
 	return -1
 
 func release_hand()->void:
 	active=false;stroke.clear();travel=Vector2.ZERO
 	queue_redraw()
 	if is_instance_valid(office.back):
+		office.back.active=false
 		office.back.travel=Vector2.ZERO
 		office.back.queue_redraw()
 
@@ -180,7 +211,8 @@ func prepare_cut()->void:
 	var d:=item()
 	if d.is_empty() or d.has("ink") or d.get("locked",false) or stroke.size()<2:return
 	var local:=PackedVector2Array()
-	for p in stroke:local.append(pose(d).affine_inverse()*p)
+	var inverse:=pose(d).affine_inverse()
+	for p in stroke:local.append(inverse*p)
 	var a:=local[0]
 	var b:=local[-1]
 	if tool=="box":
@@ -209,10 +241,18 @@ func prepare_cut()->void:
 				if Geometry2D.segment_intersects_segment(local[i],local[(i+1)%local.size()],local[j],local[(j+1)%local.size()]):return
 	if Geometry2D.triangulate_polygon(local).is_empty():return
 	var path:=stored(local)
-	for outside in [true,false]:
-		var trial:=d.duplicate(true)
-		trial.masks.append({"path":path,"outside":outside})
-		if texture(trial)==null:return
+	# Read the sheet once. Both halves use exactly the same cut boundary.
+	var inside:=cut_source(d)
+	if not inside:return
+	for mask in d.masks:apply_cut(inside,mask,vec(d.dims))
+	var outside:=inside.duplicate() as Image
+	var trial:=d.duplicate(true)
+	var cut:={"path":path,"outside":false}
+	trial.masks.append(cut)
+	apply_cut(inside,cut,vec(d.dims),outside)
+	if cache_cut(cut_key(trial),inside)==null:return
+	cut.outside=true
+	if cache_cut(cut_key(trial),outside)==null:return
 	pending={"path":path,"outside":false}
 
 func confirm(outside:bool,both:bool)->void:
@@ -236,7 +276,10 @@ func track(at:Vector2)->void:
 	if tool=="move":travel=at-origin
 	elif tool in ["box","line","tear"]:stroke=PackedVector2Array([origin,at])
 	elif stroke[-1].distance_to(at)>2.8 and stroke.size()<1600:stroke.append(at)
-	office.back.travel=travel;queue_redraw();office.back.queue_redraw()
+	if tool=="move":
+		office.back.travel=travel
+		office.back.queue_redraw()
+	queue_redraw()
 
 func _gui_input(e:InputEvent)->void:
 	if office.review or tool=="type" or not pending.is_empty():return
@@ -249,9 +292,15 @@ func _gui_input(e:InputEvent)->void:
 	if e.pressed:
 		origin=e.position;travel=Vector2.ZERO
 		if tool=="move":
+			var previous:=selected
 			selected=pick(origin)
 			active=selected>=0 and not item().get("locked",false)
-			office.refresh()
+			if previous!=selected:
+				office.refresh()
+			else:
+				# A move changes the transform. Keep the quill, controls and focus.
+				office.back.active=active
+				office.back.travel=Vector2.ZERO
 		else:
 			stroke=PackedVector2Array([origin]);active=true
 	elif active:
@@ -274,5 +323,5 @@ func _gui_input(e:InputEvent)->void:
 			prepare_cut()
 			if pending.is_empty():office.message(office.t("沿纸片重新剪一次","Try a new outline"))
 		release_hand()
-		office.refresh()
+		if not pending.is_empty():office.refresh()
 

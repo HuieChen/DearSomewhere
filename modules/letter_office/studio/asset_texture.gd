@@ -38,6 +38,10 @@ static func get_texture(path: String, max_edge: int = 1024) -> Texture2D:
 	return texture
 
 static func from_image(image: Image, max_edge: int = 1024) -> Texture2D:
+	var pixels:=prepare_image(image,max_edge)
+	return ImageTexture.create_from_image(pixels) if pixels else null
+
+static func prepare_image(image: Image, max_edge: int = 1024) -> Image:
 	if image == null or image.is_empty():
 		return null
 	if image.is_compressed() and image.decompress() != OK:
@@ -49,4 +53,4 @@ static func from_image(image: Image, max_edge: int = 1024) -> Texture2D:
 		var ratio := float(max_edge) / edge
 		image.resize(maxi(1, roundi(image.get_width() * ratio)), maxi(1, roundi(image.get_height() * ratio)), Image.INTERPOLATE_LANCZOS)
 	if not image.has_mipmaps(): image.generate_mipmaps()
-	return ImageTexture.create_from_image(image)
+	return image

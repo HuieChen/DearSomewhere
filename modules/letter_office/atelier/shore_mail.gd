@@ -179,6 +179,7 @@ func add_float(id:int,center:Vector2,i:int)->void:
 func show_letter(id:int,slot:int)->void:
 	if reading!=-1 or slot>=afloat.size():return
 	last_slot=slot
+	Letter.prime(id)
 	var from:=afloat[slot].position+hulls[slot].position+hulls[slot].glass.position*hulls[slot].scale
 	var angle:=hulls[slot].glass.rotation
 	if hulls[slot].direction<0:angle-=PI
