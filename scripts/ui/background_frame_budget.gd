@@ -58,7 +58,8 @@ func _process(_delta:float) -> void:
 	# The window can be minimized after losing focus, or restored behind
 	# another app. No per-frame polling in the foreground.
 	var minimized := get_window().mode == Window.MODE_MINIMIZED
-	if _app_active and not minimized:
+	if not minimized and (_app_active or get_window().has_focus()):
+		_app_active = true
 		_restore_foreground()
 	else:
 		_update_limit(minimized)

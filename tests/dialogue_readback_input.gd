@@ -24,7 +24,7 @@ func _display_shortcut()->void:
     verify(_page()==0,"display shortcut keeps the same page")
     host.preferences.set_value("display_mode","windowed")
 
-func _layout(label:String)->void:
+func _layout(label:String,reply:=false)->void:
     var panel:=node("CampaignConversation")
     var skim=panel.get_node("DialogueSkim")
     var total:int=skim.pages[panel.locale].size()
@@ -35,7 +35,7 @@ func _layout(label:String)->void:
     verify(not ink.get_global_rect().intersects(node("Speaker").get_global_rect()),label+" clear of name")
     verify(ink.get_content_height()<=ink.size.y+1,label+" no extra click for a short line")
     verify(count.visible==(total>1) and count.text=="%d / %d"%[_page()+1,total],label+" course of conversation")
-    verify(back.visible==(_page()>0),label+" review availability")
+    verify(back.visible==(_page()>0 or reply),label+" review availability")
     verify(back.text==("Back" if panel.locale=="en" else "回看"),label+" localized review")
     var font:=back.get_theme_font("font")
     var width:=font.get_string_size(back.text,HORIZONTAL_ALIGNMENT_LEFT,-1,back.get_theme_font_size("font_size")).x
@@ -94,12 +94,22 @@ func _counter_days(c,j)->void:
         if not verify(is_instance_valid(paper) and _page()==brief-1 and node("AskResident").visible,label+" paging never accepts handoff"):return
         await key(KEY_TAB)
         verify(root.gui_get_focus_owner()==node("AskResident"),label+" Tab to question")
+        var last_before:String=node("SpokenLine").text
+        paper.set_text_rate(2.0)
+        if not await click("AskResident"):return
+        if not verify(node("AskResident").visible and node("SpokenLine").text==last_before and node("SpokenLine").visible_characters<0,label+" first click finishes the original sentence"):return
+        paper.set_text_rate(0.0)
         if not await click("AskResident"):return
         await settle(.21)
         var reply:int=skim.pages[paper.locale].size()
         var opening:String=node("SpokenLine").text
         verify(small.self_modulate.a<.01 and not bubble.visible,label+" no duplicate on reply")
-        _layout(label+" after question")
+        _layout(label+" after question",true)
+        if not await click("PreviousSpokenLine"):return
+        verify(_page()==brief-1 and node("SpokenLine").text==last_before and not node("AskResident").visible,label+" return to the original line without asking twice")
+        await key(KEY_PAGEDOWN)
+        if not verify(is_instance_valid(paper) and _page()==0 and node("SpokenLine").text==opening,label+" review returns to the chosen answer"):return
+        verify(c._morning_transcript(en)==before and token==j.token(),label+" crossing the question never signs or collects")
         if reply>1:
             await key(KEY_PAGEDOWN)
             if not verify(_page()==1,label+" read reply"):await click("AdvanceDialogue")

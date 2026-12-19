@@ -45,6 +45,7 @@ func run()->void:
 var last_tick:=0
 var phase:="setup"
 var samples:Dictionary={}
+var timing_lines:Array[String]=[]
 func frame_time()->void:
     var now:=Time.get_ticks_usec()
     if last_tick and phase!="setup":
@@ -53,6 +54,8 @@ func frame_time()->void:
 
 func report()->void:
     process_frame.disconnect(frame_time)
+    # Filesystem writes must not contribute to measured turn latency.
+    for line in timing_lines:print(line)
     for tag in samples:
         var ts:Array=samples[tag]
         ts.sort()
@@ -75,12 +78,18 @@ func bench(d)->void:
             var before:=Time.get_ticks_usec()
             book.turn(1)
             var cost:float=(Time.get_ticks_usec()-before)*.001
-            print("TURN %d/%d %.2f"%[section,step+1,cost])
+            var ready_now:bool=book.tiles.size()==6
             var deadline:=before+230000
             while book.tiles.size()<6 and Time.get_ticks_usec()<deadline:await process_frame
-            print("READY %d/%d %.2f"%[section,step+1,(Time.get_ticks_usec()-before)*.001])
+            var ready:float=(Time.get_ticks_usec()-before)*.001
+            timing_lines.append("TURN %d/%d %.2f"%[section,step+1,cost])
+            timing_lines.append("READY %d/%d %.2f"%[section,step+1,ready])
+            timing_lines.append("PREFETCH %d/%d %s"%[section,step+1,ready_now])
             await settle(maxf(.001,(deadline-Time.get_ticks_usec())*.000001))
             verify(book.tiles.size()==6,"six prints")
+            verify(book.uploads.size()+book.warming.size()<=book.PRINTS_PER_SPREAD and book.warming.size()<=2,"bounded decode and upload queue")
+            for tile in book.tiles:
+                verify(tile.id in book.visible_ids and tile.tex==book.cache.get(tile.id),"only current prints are hit targets")
     phase="search"
     await tap(Vector2(315,193))
     for term in ["a","art","artis","art","ar","a","monet",""]:

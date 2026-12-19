@@ -14,13 +14,33 @@
           "title": "Mossner",
           "speaker": "Mossner",
           "lines": [
-            "Anne，先拿左边系着绳的那封。你外婆特意留给你的，解开绳子看看吧。"
+            "你来了？这是你外婆写给你的信件，放心我没有私拆过，现在我按照当时的约定把它交给你。",
+            "看起来尘封已久啊，外婆只给我写了这一封信么？",
+            "时候未到。先拆开左边系着绳的那封吧。",
+            "收件人是我没错，让我看看……"
           ],
           "turns": [
             {
               "speaker": "Mossner",
-              "zh": "Anne，先拿左边系着绳的那封。你外婆特意留给你的，解开绳子看看吧。",
-              "en": "Anne, take the one on the left with the cord. Your grandma left it for you. Go on, untie it."
+              "zh": "你来了？这是你外婆写给你的信件，放心我没有私拆过，现在我按照当时的约定把它交给你。",
+              "en": "You’re here! A letter from your grandma, still sealed. Here you go, as promised."
+            },
+            {
+              "speaker": "Anne",
+              "source_id": "c01_0036",
+              "zh": "看起来尘封已久啊，外婆只给我写了这一封信么？",
+              "en": "It looks like it’s been tucked away for ages. Is this the only letter she left me?"
+            },
+            {
+              "speaker": "Mossner",
+              "zh": "时候未到。先拆开左边系着绳的那封吧。",
+              "en": "All in good time. Open the one on the left first, the one tied with string."
+            },
+            {
+              "speaker": "Anne",
+              "source_id": "c01_0038",
+              "zh": "收件人是我没错，让我看看……",
+              "en": "It’s addressed to me, all right. Let’s see…"
             }
           ],
           "title_en": "Mossner"

@@ -21,10 +21,21 @@ const PANTRY_ROWS := {"cheese":[0,0],"blue_cheese":[0,0],"bread":[1,0],"tofu":[2
 
 # Extract cells from one CPU sheet. Reopening the board for another root
 # vegetable must not read the full atlas back from the GPU each time.
+const INTERIOR_SHEET := "res://modules/restaurant/assets/cut_states/flat_interiors.png"
+static var _loading_interior := false
+
+static func request_interior() -> void:
+	if _loading_interior or _slice_pixels.has(INTERIOR_SHEET): return
+	_loading_interior = ResourceLoader.load_threaded_request(INTERIOR_SHEET, "Texture2D") == OK
+
+static func interior_pending() -> bool:
+	return _loading_interior and ResourceLoader.load_threaded_get_status(INTERIOR_SHEET) == ResourceLoader.THREAD_LOAD_IN_PROGRESS
+
 static func interior_sheet() -> Image:
-	const source := "res://modules/restaurant/assets/cut_states/flat_interiors.png"
+	const source := INTERIOR_SHEET
 	if not _slice_pixels.has(source):
-		var sheet: Texture2D = load(source)
+		var sheet: Texture2D = ResourceLoader.load_threaded_get(source) if _loading_interior else load(source)
+		_loading_interior = false
 		var pixels := sheet.get_image()
 		if pixels.is_compressed(): pixels.decompress()
 		_slice_pixels[source] = pixels

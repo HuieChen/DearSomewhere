@@ -132,6 +132,7 @@ func run()->void:
     var selected:Control=pile.get_node("DeskLetter_offer")
     await click_at(selected.get_global_rect().get_center());await settle(.45)
     if not verify(j.state.events.offer.collected and j.token()=="grandmother:1","picking a later envelope puts it in the bag without skipping the current delivery"):quit(1);return
+    if not verify(node("ObjectA2")!=null,"the red flyer opens on its three torn pieces even before Anne opens her own letter"):quit(1);return
     verify(not host.stage.has_node("CounterMailPile/DeskLetter_offer") and host.stage.get_node("CounterMailPile/DeskLetter_mayor").get_instance_id()==untouched,"collecting one letter leaves its neighbour in place without redrawing it")
     verify(host.stage.get_node("CounterMailPile/CounterMagnifier").get_instance_id()==room_tool,"taking a letter preserves the room magnifier")
     verify(j.load_journey() and j.state.events.offer.collected,"early pickup survives reload")
@@ -146,6 +147,13 @@ func run()->void:
     await settle()
     verify(host.stage.get_node("CounterMailPile/DeskLetter_mayor").position==mayor_slot,"taking one envelope leaves its neighbour in place")
     verify(node("FirstLetterSeal")==null and node("CampaignDocument")==null,"private letter has no opening or manuscript")
+    if not verify(node("ObjectA2")!=null,"the collected flyer still opens on the repair"):quit(1);return
+    verify(host.campaign._task_summary()==host._tr("拼好红单","Mend the flyer"),"task names the actual handling step")
+    if not await click("CloseFolio") or not await click("CampaignClose"):quit(1);return
+    await wait_ready()
+    if not await click("CounterMagnifier"):quit(1);return
+    if not verify(node("EvidenceFolio")==null and node("InspectionLoupe")!=null and node("InspectionLoupe").is_visible_in_tree(),"choosing the counter lens opens the exterior directly"):quit(1);return
+    await key(KEY_ESCAPE)
     if not evidence.is_empty():await shot("outside")
     await inspect_detail()
     verify(host.modal.answer.seen==[0],"magnifying the outside records its lettering")

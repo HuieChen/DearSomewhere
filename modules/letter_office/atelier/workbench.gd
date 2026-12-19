@@ -63,7 +63,18 @@ func _ready()->void:
 
 func load_page()->void:
 	history.clear();future.clear()
+	text_time=0
+	timer_notice+=1
 	review=false;reading=false;menu="main"
+	# Old saves predate the personal editor. A commission left open in
+	# that version must not replace the chair's first writing session.
+	if not is_instance_valid(ui) and is_story_job() and not state.get("shelved",{}).get("own",{}).has("pages"):
+		request_index=Source.CASES.keys().find(active_letter())
+		if not state.has("shelved"):state.shelved={}
+		state.shelved[active_letter()]=draft()
+		state.draft=state.shelved.get("own",{})
+		state.shelved.erase("own")
+		state.active_letter="own"
 	# The resident commissions still need their own compositor. Never
 	# construct it underneath a personal sheet or a bookshop draft.
 	for old in [composer,tape_work]:
@@ -141,7 +152,13 @@ func _draw()->void:
 			draw_polyline(PackedVector2Array([start+point*Vector2(0,10),start,start+point*Vector2(10,0)]),Color("94735596"),1.35,true)
 
 func surface_tools()->void:
-	if is_story_job():super.surface_tools();return
+	if is_story_job():
+		super.surface_tools()
+		if not is_instance_valid(packing):
+			var personal:=button(ui,t("写自己的信","My letter"),Rect2(1165,738,174,46),switch_letter.bind("own"),true)
+			personal.name="PersonalLetter"
+			Desk.Art.label(personal,"label")
+		return
 	if is_instance_valid(ui):remove_child(ui);ui.queue_free()
 	controls=null
 	ui=Control.new();ui.size=Desk.SURFACE.size;ui.mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -549,7 +566,10 @@ func refresh()->void:
 	if session.context=="bookshop":
 		action("Bookmark",t("附上书签","Add bookmark"),Rect2(1075,659,310,51),attach_mark)
 	else:
-		row([["Mail","私人信箱","My mail",archive],["ResidentLetters","委托","Requests",_read_incoming]],653,1081,148,0)
+		var incoming:=t("看回信","Read reply") if _pending_reply()>=0 else t("委托","Requests")
+		row([["Mail","私人信箱","My mail",archive],["ResidentLetters",incoming,incoming,_read_incoming]],653,1081,148,0)
+		if active_letter()!="own":
+			action("PersonalLetter",t("写自己的信","My letter"),Rect2(1000,13,164,45),switch_letter.bind("own"))
 	if session.context!="bookshop":
 		for tool in ["seal","spoon","candle","beads"]:
 			action("DeskSeal" if tool=="seal" else "Wax_"+tool,"",Tools.AREAS[tool],start_seal).accessibility_name=t("折信并盖火漆","Fold and seal")
@@ -624,6 +644,7 @@ func _find_reply(word:String)->void:
 	folio.spread=0
 	folio.turn(0)
 	folio.grab_focus()
+	refresh()
 	save_game()
 
 func _unhandled_key_input(event:InputEvent)->void:
@@ -952,10 +973,16 @@ func pack()->void:
 
 func filed_private(mark:String)->void:
 	var details:={"stamp":mark,"wax":"sprig" if packing.working.impression_good else "partial","depth":packing.working.impression_depth}
+	var sealed:Dictionary=packing.snapshot()
 	remove_child(packing);packing.queue_free();packing=null
 	ui.show();approach(ui);queue_redraw()
 	draft().erase("folding")
-	keep("sealed",details)
+	if keep("sealed",details):
+		keepsake_action.emit("Make","sealed_letter")
+	else:
+		# A failed mailbox write must not force another fold and wax seal.
+		draft().folding=sealed
+		message(t("没存好。点「装进信封」再试，火漆还在。","Save failed. Choose the envelope to retry with this seal."))
 
 func export_work()->void:
 	if busy:return

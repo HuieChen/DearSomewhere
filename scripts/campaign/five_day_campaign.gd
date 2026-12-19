@@ -192,7 +192,7 @@ func take_counter_loupe()->void:
     if room==null or room.transitioning or room.room_index!=0:return
     var current:Dictionary=journey.current_step()
     if current.get("place")=="post_office" and current.get("kind") in ["inspect","read"] and _morning_seen() and not _awaiting_pickup():
-        open_current()
+        open_current(false,false,false)
         if host.modal is Paper:host.modal.pick_up_loupe()
         return
     _show_pile(true)
@@ -229,11 +229,25 @@ func pick_desk_letter(id:String)->void:
         return
     mount()
     if not journey.available(id):
-        _show_pile()
+        if not inspect_waiting_mail(id):_show_pile()
         return
     if at(journey.current_step().place):open_current()
     else:
         host._close()
+
+func inspect_waiting_mail(id:String,from_bag:=false)->bool:
+    if not _morning_seen() or id not in DailyDesk.BATCHES[int(journey.state.day)-1]:return false
+    var exterior:Dictionary=journey.waiting_exterior(id)
+    if exterior.is_empty():return false
+    host._close()
+    if is_instance_valid(host.walker):host.walker.cancel();host.walker.manual_enabled=false
+    var paper:=Paper.new()
+    host.modal=paper
+    UI.place(paper,host,Rect2(0,0,1600,900))
+    paper.return_to_bag=from_bag
+    paper.configure(self,exterior,false,id)
+    paper.open_pending_insert()
+    return true
 
 func _awaiting_pickup()->bool:
     var id:String=journey.current_id()
@@ -1246,10 +1260,13 @@ func intercept_actor(id:String, from_dialogue_cue:=false)->bool:
     if id=="bookseller" and from_dialogue_cue and host.view=="bookstore":
         var shelf:=preload("res://scripts/bookshop/profile.gd").new()
         if not shelf.data.seen.has("maya_guide"):
-            shelf.store("seen","maya_guide",true)
             _talk({"speaker":"Maya","ambient":true,"casual":true,"turns":[
                 {"speaker":"Maya","zh":"小说在左边，推理的得往右找。中间那几本是街坊们包的，连我也不知道书名。柜台上有份导览，你慢慢逛。","en":"Fiction on the left, mysteries on the right. The neighbours wrapped those in the middle. Even I don’t know the titles. There’s a guide on the counter. Take your time."}
-            ]},Callable(),true)
+            ]},func():
+                # A dismissed guide remains available on the next visit.
+                shelf.store("seen","maya_guide",true)
+                host.modal.finish()
+                return true,true)
             return true
     if active():
         var turns := _resident_after_work(id)
@@ -1366,7 +1383,7 @@ func _after_work_story(id:String)->Array:
 
 const Invitation=preload("res://scripts/campaign/resident_invitation.gd")
 
-func open_current(during_passage:bool=false, from_dialogue_cue := false)->void:
+func open_current(during_passage:bool=false, from_dialogue_cue := false, open_insert:=true)->void:
     if (host.busy and not during_passage) or opening:return
     var current:Dictionary=journey.current_step()
     if current.is_empty():satchel();return
@@ -1424,6 +1441,7 @@ func open_current(during_passage:bool=false, from_dialogue_cue := false)->void:
         Invitation.offer(host,"trial",_open_paper.bind(current))
         return
     _open_paper(current)
+    if open_insert and host.modal is Paper:host.modal.open_pending_insert()
 
 # Only the current scene holds its next print, until the viewer takes over.
 # No evidence, inventory entry or click target exists before submit succeeds.
@@ -1516,7 +1534,8 @@ func _show_manuscript(id:String)->void:
     var progress:Dictionary=journey.state.events[id]
     var pending_maya_read:bool=id=="maya_truth" and int(progress.step)==1 and not journey.state.flags.get("maya_letter_read",false)
     if not progress.done and (id=="future_self" or pending_maya_read):
-        if not journey.select(id):
+        # A second pickup of the same active letter has no selection change.
+        if journey.state.selected!=id and not journey.select(id):
             host._show_save_problem(localized_error(journey.last_error))
             return
         if journey.current_step().kind=="sequence":
@@ -1542,13 +1561,20 @@ func _show_manuscript(id:String)->void:
 
 var _strip_art: Dictionary = {}
 
+func _prepare_saturday_strip() -> void:
+    # Start as soon as the flyer is picked up. Keep the same warm-up for
+    # players resuming with it already in hand. The comic is still shown
+    # only after Saturday has signed and the delivery is committed.
+    if _strip_art.has("pending"):return
+    SaturdayComic.prepare(_strip_art)
+    _strip_art["pending"]=true
+
 func _present_letter(current:Dictionary,other_person:String="")->void:
     var root:Control=host._overlay(false,.14,true)
     root.name="ShowCarriedLetter"
     var person:String=str(current.get("speaker","")) if other_person.is_empty() else other_person
     if journey.token()=="offer:1" and person=="周晓六":
-        SaturdayComic.prepare(_strip_art)
-        _strip_art["pending"]=true
+        _prepare_saturday_strip()
     var recipient_anchor:=Vector2(797,488)
     var portrait_area:=Rect2()
     var actor:Control=host.resident_portrait(person)
@@ -2056,8 +2082,7 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
     if is_instance_valid(host.walker):host.walker.cancel();host.walker.manual_enabled=false
     var turns:Array=current.turns
     if journey.token()=="offer:1" and current.speaker=="周晓六" and not current.get("ambient",false):
-        SaturdayComic.prepare(_strip_art)
-        _strip_art["pending"]=true
+        _prepare_saturday_strip()
     var variant:Dictionary=current.get("variants",{})
     if not variant.is_empty() and journey.state.get("flags",{}).get(variant.flag)==variant.value:
         turns=variant.turns
@@ -2150,7 +2175,19 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
     # Mossner's English handwriting needs the full two-line height at 960.
     # Use the space below the name tag instead of clipping the last row.
     words.position.y=footer_y-words.size.y-2.0
-    var cursor:Dictionary={"language":dialogue.locale,"group":0,"part":0,"asked":false}
+    var cursor:Dictionary={"language":dialogue.locale,"group":0,"part":0,"asked":false,"in_reply":false}
+    # Keep the opening pages for Back. The reply and the original exchange
+    # have separate group/part numbers, including after a language change.
+    var opening_pages:=pages.duplicate()
+    var reply_pages:Dictionary={}
+    var switch_section:=func(in_reply:bool):
+        if in_reply and reply_pages.is_empty():
+            for language:String in ["zh","en"]:
+                reply_pages[language]=_dialogue_pages(extra,language)
+        cursor.in_reply=in_reply
+        dialogue.set_meta("reviewing_before_reply",not in_reply)
+        for language:String in ["zh","en"]:
+            pages[language]=reply_pages[language] if in_reply else opening_pages[language]
     var ask:Button
     var question_rect:=Rect2(365,footer_y,350,43)
     if not extra.is_empty():
@@ -2160,12 +2197,11 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
         # writing area as the other mornings, with the question underneath.
         ask=UI.tool_action(dialogue,"",question_rect,func():
             var button:Button=dialogue.get_node("AskResident")
-            if dialogue._locked or dialogue._closing or button.disabled:return
+            if button.disabled or not button.visible or not dialogue.can_leave_passage():return
             button.disabled=true
             button.hide()
             cursor.asked=true
-            for language:String in ["zh","en"]:
-                pages[language]=_dialogue_pages(extra,language)
+            switch_section.call(true)
             var first_extra:Dictionary=pages[dialogue.locale][0]
             cursor.group=first_extra.group
             cursor.part=first_extra.part
@@ -2207,7 +2243,7 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
         var en:bool=dialogue.locale=="en"
         folio.visible=total>1
         folio.text="%d / %d"%[index+1,total]
-        previous_button.visible=index>0
+        previous_button.visible=index>0 or cursor.in_reply
         UI.NavigationMark.caption(previous_button,"◀ Back" if en else "◀ 回看",20)
         previous_button.tooltip_text="Previous page · Page Up" if en else "上一页 · 向上翻页键"
         previous_button.accessibility_name=previous_button.tooltip_text
@@ -2224,7 +2260,11 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
     previous_button.pressed.connect(func():
         if not previous_button.visible or dialogue._locked or dialogue._closing or dialogue._entering:return
         dialogue.cue.emit("flip")
-        restore_page.call(int(dialogue.get_meta("campaign_page"))-1))
+        var target:=int(dialogue.get_meta("campaign_page"))-1
+        if target<0:
+            switch_section.call(false)
+            target=pages[dialogue.locale].size()-1
+        restore_page.call(target))
     review.call(0)
     if is_instance_valid(ask):
         ask.pressed.connect(func():
@@ -2253,7 +2293,7 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
                 ask.hide()
                 ask.disabled=true
                 cursor.asked=true
-                for language:String in ["zh","en"]:pages[language]=_dialogue_pages(extra,language)
+                switch_section.call(bookmark.get("in_reply",true))
             for i:int in pages[dialogue.locale].size():
                 var entry:Dictionary=pages[dialogue.locale][i]
                 if entry.line_id==bookmark.get("line","") and entry.part==int(bookmark.get("part",0)):
@@ -2264,7 +2304,7 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
                 host._close()
                 return
             var entry:Dictionary=pages[dialogue.locale][int(dialogue.get_meta("campaign_page"))]
-            if not journey.remember(letter,"bookmark",{"token":expected,"asked":cursor.asked,"line":entry.line_id,"part":entry.part}):
+            if not journey.remember(letter,"bookmark",{"token":expected,"asked":cursor.asked,"in_reply":cursor.in_reply,"line":entry.line_id,"part":entry.part}):
                 host._show_save_problem(localized_error(journey.last_error))
             host._close())
     else:
@@ -2273,6 +2313,10 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
         var index:int=int(dialogue.get_meta("campaign_page"))+1
         var localized:Array=pages[cursor.language]
         if index>=localized.size():
+            if cursor.asked and not cursor.in_reply:
+                switch_section.call(true)
+                restore_page.call(0)
+                return
             var error:=""
             var asked_mossner:bool=counter and cursor.asked
             if current.get("briefing",false):
@@ -2396,6 +2440,7 @@ func complete_last_letter(sheet:Control,answer:Dictionary,place:String)->String:
     return ""
 
 func _after_committed_step(expected:String,world_saved:=false)->void:
+    if expected=="offer:0" and journey.token()=="offer:1":_prepare_saturday_strip()
     var finished_event := expected.get_slice(":",0)
     var quiet_story:=finished_event in CLOSING_STORY_EVENTS or finished_event=="war_letter"
     if not quiet_story and expected not in ["grandmother:2","offer:1"]:
@@ -2592,6 +2637,9 @@ func _bag_letters(bag:Control)->void:
                 AuthoredMail.place(letter,role,Rect2(0,0,155,78),_show_rae_ink(id),host.preferences.values.language=="en")
                 if role=="ordinary_closed":UI.label(letter,label,Rect2(11,20,130,32),15,Color("4d4138"))
         letter.pressed.connect(func():
+            if not journey.available(id):
+                inspect_waiting_mail(id,true)
+                return
             if not journey.select(id):
                 host._show_save_problem(localized_error(journey.last_error));return
             mount()
@@ -2851,6 +2899,8 @@ func _short_task(full:String)->String:
         return host._tr("绕开上方纸扣","Unwind the top button")
     if can_inspect_here():
         var work:Dictionary=journey.work(journey.current_id()).get("answer",{})
+        var insert:=Paper.CaseLeaf.pending_title(token,work,host.preferences.values.language=="en")
+        if not insert.is_empty():return insert
         var exterior:=preload("res://scripts/campaign/sealed_address_work.gd")
         if token in exterior.KINDS and not work.get("exterior_restored",false) and work.get("seen",[]).is_empty():
             match exterior.KINDS[token]:
@@ -2976,6 +3026,8 @@ func _task_summary()->String:
     if can_inspect_here():
         var work:Dictionary=journey.work(id).get("answer",{})
         var token:String=journey.token()
+        var insert:=Paper.CaseLeaf.pending_title(token,work,host.preferences.values.language=="en")
+        if not insert.is_empty():return insert
         var exterior:=preload("res://scripts/campaign/sealed_address_work.gd")
         if token in exterior.KINDS and not work.get("exterior_restored",false) and work.get("seen",[]).is_empty():
             var directions:Array=exterior.CUES[exterior.KINDS[token]]
@@ -3255,9 +3307,12 @@ func _process(delta:float)->void:
         if next_portrait.begins_with("cast/"):
             if preload("res://scripts/rebuild/authored_dialogue_art.gd").prepare_cast(next_portrait):_upcoming_portraits.pop_front()
         elif SuppliedCast.prepare_one(next_portrait):_upcoming_portraits.pop_front()
-    elif _near_trial and _tasting_art<17 and not host.busy and host.view not in ["title","ending_still"]:
-        if preload("res://scripts/campaign/kitchen_piece.gd").prepare_tasting(_tasting_art):
-            _tasting_art+=1
+    elif _near_trial and _tasting_art<18 and not host.busy and host.view not in ["title","ending_still"]:
+        # The recipe begins after the shop visit. Sample the clock here
+        # rather than warming the sky for the earlier search in town.
+        if _tasting_art<17 or journey.current_id()=="recipe":
+            if preload("res://scripts/campaign/kitchen_piece.gd").prepare_tasting(_tasting_art,int(host.core.state.minute)):
+                _tasting_art+=1
     if not is_instance_valid(music):return
     if not active() or host.view!="world" or not is_instance_valid(host.walker) or is_instance_valid(host.modal):
         music.stop()

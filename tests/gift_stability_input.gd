@@ -72,7 +72,7 @@ func open_packing(day: int, id: String, index: int) -> bool:
     await wait_ready()
     return await open_current()
 
-func interrupted_pickup(id: String, right_click := false) -> void:
+func interrupted_pickup(id: String, right_click := false, escape := false) -> void:
     var carried := node("Pack_"+id)
     var start := root.get_final_transform() * carried.get_global_rect().get_center()
     var press := InputEventMouseButton.new()
@@ -89,7 +89,18 @@ func interrupted_pickup(id: String, right_click := false) -> void:
     Input.parse_input_event(move)
     await process_frame
     verify(host.modal.moving_piece, "the held paper follows the pointer before the focus changes")
-    if right_click:
+    if escape:
+        var key:=InputEventKey.new()
+        key.keycode=KEY_ESCAPE
+        key.pressed=true
+        Input.parse_input_event(key)
+        await process_frame
+        key=key.duplicate() as InputEventKey
+        key.pressed=false
+        Input.parse_input_event(key)
+        await process_frame
+        if not verify(is_instance_valid(host.modal) and node("PackingBox")!=null,"Esc releases the held piece before leaving the desk"):return
+    elif right_click:
         var cancel := press.duplicate() as InputEventMouseButton
         cancel.button_index=MOUSE_BUTTON_RIGHT
         cancel.position=move.position
@@ -109,6 +120,20 @@ func interrupted_pickup(id: String, right_click := false) -> void:
     Input.parse_input_event(press)
     await settle()
     verify(not host.modal.answer.positions.has(id) and not node("PackUndo").visible, "a release after interruption changes neither the save nor history")
+    verify(host.modal.selected_item=="" and not node("PackRotate").visible and not node("PackingFootprint").visible,"cancelling removes the selected tool, highlight and footprint")
+
+func same_slot(id:String, cell:Vector2, turned:=false) -> void:
+    var j=host.campaign.journey
+    var valid:String=j.path
+    var history:int=host.modal.packing_history.size()
+    var before:Dictionary=host.modal.answer.positions.duplicate(true)
+    # More than the drag threshold, less than half a cell. A failed disk
+    # write here would mean a harmless nudge tried to checkpoint the game.
+    j.path=valid+"/unwritable.json"
+    await put(id,cell+Vector2(.2,.12),turned)
+    j.path=valid
+    verify(not node("CampaignNotice").visible and host.modal.last_save_notice=="","returning to the same slot requires no disk access")
+    verify(host.modal.packing_history.size()==history and before==host.modal.answer.positions,"nudging a packed item does not cost an undo")
 
 func do_sealing_action() -> void:
     await click("SequenceAction")
@@ -233,6 +258,9 @@ func application() -> void:
     check_counter()
     await interrupted_pickup("cv")
     await interrupted_pickup("cv",true)
+    await interrupted_pickup("cv",false,true)
+    var original_grid:=node("PackingBox").get_instance_id()
+    var original_print:=node("PortfolioPrint").get_instance_id()
     await try_turns(["cv","attachments","process_template","portfolio"],"application-rotated")
     await click("Pack_cv")
     verify(("Rotate" if english else "旋转") in node("PackingHint").text,"selected document shows placement and rotation")
@@ -253,6 +281,17 @@ func application() -> void:
     var grid := node("PackingBox")
     await click_at(grid.get_global_transform() * (Vector2(1.5,.5) * host.modal.cell_size))
     verify(host.modal.answer.positions.get("cv",[])==[1,0,false],"clicking the piece and an empty slot still places the paper")
+    await same_slot("cv",Vector2(1,0))
+    node("Pack_cv").grab_focus()
+    await key(KEY_ENTER)
+    verify(node("PackingBox").has_focus() and host.modal.keyboard_cell==Vector2i(1,0),"keyboard pickup starts at the actual slot")
+    await key(KEY_LEFT)
+    await key(KEY_ENTER)
+    verify(node("PackingBox").has_focus() and not node("PackingFootprint").get("blocked").is_empty() and host.modal.answer.positions.cv==[1,0,false],"a blocked keyboard drop retains focus and the saved position")
+    await key(KEY_RIGHT)
+    await key(KEY_ENTER)
+    verify(host.modal.answer.positions.cv==[1,0,false] and host.modal.packing_history.size()==1,"the same paper can be restored with just the arrow and Enter")
+    verify(node("PackingBox").get_instance_id()==original_grid and node("PortfolioPrint").get_instance_id()==original_print,"turn, undo, reject, re-grab and place preserve the same box and folder")
     await put("portfolio",Vector2(3,0))
     await put("contact_slip",Vector2(2,3))
     verify(host.modal.answer.positions.contact_slip==[2,3,false],"the card fits but blocks the bottom strip")
@@ -276,6 +315,12 @@ func application() -> void:
     verify_application_print()
     check_counter()
     verify(node("PackingHint").text==("Packed" if english else "装箱完成"),"packing instruction clears when the papers fit")
+    var hint:=node("PackingHint")
+    var tick_count:=hint.draw.get_connections().size()
+    await click("PackUndo")
+    verify(not hint.get_meta("packed",false) and not node("CampaignFinish").visible,"undo hides the completion mark and the lid action")
+    await put("process_template",Vector2(4,3))
+    verify(hint.get_meta("packed",false) and hint.draw.get_connections().size()==tick_count,"the second complete box draws one tick")
     await shot("application-packed")
     await click("CampaignFinish")
     verify(j.token()=="portfolio:2","the application advances straight to closing its lid")
@@ -332,8 +377,11 @@ func gift() -> void:
     verify("球" not in node("PackingHint").text and "ball" not in node("PackingHint").text,"the opening states the goal without giving the arrangement")
     await interrupted_pickup("knot",true)
     await interrupted_pickup("treat")
+    await interrupted_pickup("frame",false,true)
+    var original_photo:=node("GlazedPhotograph").get_instance_id()
     await try_turns(["bone","frame","knot","treat"],"gift-rotated")
     await put("frame",Vector2(4,0),true)
+    await same_slot("frame",Vector2(4,0),true)
     verify(node("CampaignFinish").visible,"an exposed frame can be tested right now")
     var single:Dictionary=host.modal.answer.positions.duplicate(true)
     await click("CampaignFinish")
@@ -361,6 +409,7 @@ func gift() -> void:
     verify("骨头" in node("CampaignNotice").text or "bone" in node("CampaignNotice").text,"swapping the hard bone against the frame causes a real scrape")
     await click("PackUndo")
     verify(host.modal.answer.positions==packed_pair,"one undo restores both gifts")
+    verify(node("GlazedPhotograph").get_instance_id()==original_photo,"the original photo stays under glass while the box is shaken, swapped and undone")
     await click("PackReset")
     await put("knot",Vector2(0,1),true)
     verify(int(host.modal.answer.positions.get("knot",[-1])[0])==-1,"a turned rope cannot pass through the spacer")

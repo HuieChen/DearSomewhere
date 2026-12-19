@@ -14,8 +14,10 @@ var continuous:=false
 var inspected:Dictionary={}
 
 func inspect_insert(token:String)->bool:
-    if not continuous or token not in Folio.CASES or inspected.has(token):return true
+    if not continuous:return await super.inspect_insert(token)
+    if token not in Folio.CASES or inspected.has(token):return true
     _prefix=_lang+"-"+Folio.CASES[token][0]
+    if not verify(node("Object"+Folio.CASES[token][0])!=null,"physical object opens directly "+token):return false
     await shot(_prefix+"-entry")
     if not await solve_insert(token):return false
     inspected[token]=true
@@ -247,7 +249,7 @@ func solve_insert(token:String)->bool:
     var id:=token.get_slice(":",0)
     var code:String=Folio.CASES[token][0]
     if not verify(node("ObjectTab"+code)!=null,"available inside the host letter "+code):return false
-    if not await click("ObjectTab"+code):return false
+    if node("EvidenceFolio")==null and not await click("ObjectTab"+code):return false
     _leaf=node("Object"+code)
     if not verify(is_instance_valid(_leaf),"open "+code):return false
     await shot(_prefix+"-start")

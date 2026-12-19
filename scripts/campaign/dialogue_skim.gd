@@ -72,7 +72,7 @@ func _browse(back:bool)->void:
         if dialogue.scroll_passage(-1):return
         var previous:=dialogue.get_node_or_null("PreviousSpokenLine") as Button
         if previous!=null and previous.visible and not previous.disabled:previous.pressed.emit()
-    elif ink.visible_characters>=0 or int(dialogue.get_meta("campaign_page"))<pages[dialogue.locale].size()-1:
+    elif ink.visible_characters>=0 or int(dialogue.get_meta("campaign_page"))<pages[dialogue.locale].size()-1 or dialogue.get_meta("reviewing_before_reply",false):
         dialogue._advance()
     else:
         # A reading key must never take a letter, sign for mail or choose a reply.

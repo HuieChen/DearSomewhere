@@ -18,7 +18,8 @@ func run():
     check(host.campaign.journey.new_journey(),"isolated journey created")
     host.core.state.location="post_office";host._post_office_room();await create_timer(.4).timeout
     var step:Dictionary=host.campaign.journey.current_step()
-    check(step.turns.size()==1 and step.turns[0].speaker=="Mossner" and "外婆" in step.turns[0].zh and "grandma" in step.turns[0].en,"one personal invitation before Anne can handle the letter")
+    check(step.turns.size()==4 and step.turns.map(func(line):return line.speaker)==["Mossner","Anne","Mossner","Anne"],"Anne and Mossner take turns before the handoff")
+    check(step.turns[1].source_id=="c01_0036" and step.turns[3].source_id=="c01_0038" and "绳" in step.turns[2].zh and "string" in step.turns[2].en,"authored question, cord and addressee")
     for lang:String in ["zh","en"]:
         host.preferences.values.language=lang;host.campaign._talk(step);await create_timer(.5).timeout
         check(host.modal.name=="ResidentDialogueCue","resident offers the conversation")
