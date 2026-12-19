@@ -17,8 +17,11 @@ const STOPS:=[
 ]
 
 func local_point(x:float,y:float)->Vector2:
-    var unit:=Vector2(628.0/1080,407.0/700)*(.60/1.5)
-    return Seal.WINDING_CENTER+(Vector2(x,y)-Vector2(289,171))/unit
+    # Recorded 643 x 391 window including frame. Subtract title bar and
+    # desk, then convert from the displayed envelope to paper coordinates.
+    var logical:=(Vector2(x,y)-Vector2(1,29))/.4
+    var on_sheet:=logical-Vector2(386,244)
+    return Seal.BODY.position+on_sheet*Seal.BODY.size/Vector2(628,407)
 
 func small_desk()->void:
     await fresh()
