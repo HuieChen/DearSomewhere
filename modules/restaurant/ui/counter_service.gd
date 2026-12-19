@@ -128,19 +128,31 @@ func _install_ticket() -> void:
 	order_tab.add_child(ticket)
 	paper.hidden.connect(_fold_order)
 	game.modal.visibility_changed.connect(_fold_order)
+	# The host routes Escape before the kitchen receives a key event.
+	# Remember the last working control across mouse and keyboard visits.
+	get_viewport().gui_focus_changed.connect(_track_order_focus)
+
+func _track_order_focus(control:Control) -> void:
+	if control!=order_tab:
+		_return_to_dial = phase=="pan" and control==game.pan_closeup.knob
 
 func _toggle_order() -> void:
 	if game.modal.visible or phase not in ["board","pan"] or pours.busy() or is_instance_valid(game.prep.rim_egg):
 		_fold_order()
 		return
 	if order_tab.button_pressed:
-		ticket.text = game._word(_order_text)
+		var words:String = game._word(_order_text)
 		# Short orders leave the food visible. Longer ones can use the free
 		# space up to the stove before wrapping onto the next line.
 		var font := ticket.get_theme_font("font")
-		var width := font.get_string_size(ticket.text,HORIZONTAL_ALIGNMENT_LEFT,-1,ticket.get_theme_font_size("font_size")).x
+		var width := font.get_string_size(words,HORIZONTAL_ALIGNMENT_LEFT,-1,ticket.get_theme_font_size("font_size")).x
 		var inset := ticket.get_theme_stylebox("normal").get_minimum_size().x
+		# Give Label its final line width before it shapes the text. At its
+		# initial zero width it would otherwise reserve one line per glyph.
+		ticket.text = ""
 		ticket.custom_minimum_size.x = clampf(ceilf(width+inset)+2,270,748)
+		ticket.reset_size()
+		ticket.text = words
 		ticket.reset_size()
 		ticket.show()
 	else:
@@ -148,12 +160,12 @@ func _toggle_order() -> void:
 	game.world.audio.play_effect("paper",.35)
 
 func _fold_order() -> void:
+	var resume_dial := ticket.visible and _return_to_dial
 	ticket.hide()
 	order_tab.set_pressed_no_signal(false)
-	if _return_to_dial and phase=="pan" and not game.modal.visible and order_tab.has_focus():
+	if resume_dial and phase=="pan" and not game.modal.visible:
 		var dial:Control = game.pan_closeup.knob
 		if dial.is_visible_in_tree(): dial.grab_focus()
-	_return_to_dial = false
 
 func _install_tools() -> void:
 	_install_ticket()
@@ -766,9 +778,6 @@ func _pour(id:String, at:Vector2, measured:bool) -> bool:
 
 func _input(event:InputEvent) -> void:
 	if phase not in ["board","pan"] or game.modal.visible: return
-	if not ticket.visible and event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
-		# The GUI transfers focus on press, before the order button toggles.
-		_return_to_dial = phase=="pan" and order_tab.get_global_rect().has_point(event.position) and game.pan_closeup.knob.has_focus()
 	if ticket.visible:
 		# A press on the paper belongs to the paper. Outside it the first
 		# press can still start a cut, turn the knife or move the spatula.

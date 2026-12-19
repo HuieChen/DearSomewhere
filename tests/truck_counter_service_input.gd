@@ -763,6 +763,9 @@ func check_order_keys(view:Control,flow) -> void:
 	key(KEY_ESCAPE)
 	await process_frame
 	verify(not flow.ticket.visible and knob.has_focus(),"order returns keyboard focus to the dial")
+	key(KEY_UP)
+	await process_frame
+	verify(knob.level_index==2,"arrow changes heat after the order closes")
 	key(KEY_HOME)
 	await process_frame
 	verify(not game.session.heating,"Home switches off after checking the order")
@@ -779,6 +782,8 @@ func check_order_tab(view:Control,flow) -> void:
 	await process_frame
 	verify(flow.ticket.is_visible_in_tree() and flow.ticket.text==flow.basket.order.text,"same guest order on "+flow.phase)
 	verify(flow.ticket.size.y>=flow.ticket.get_minimum_size().y and flow.ticket.get_global_rect().end.x<1080,"order leaves room for the stove")
+	print("ORDER_SIZE ",flow.phase," ",flow.ticket.size," lines=",flow.ticket.get_line_count())
+	verify(flow.ticket.size.y <= 48*flow.ticket.get_line_count()+36,"order paper hugs the actual lines on first open")
 	if flow.ticket.get_line_count()==1:
 		var ink_width:float = flow.ticket.get_theme_font("font").get_string_size(flow.ticket.text,HORIZONTAL_ALIGNMENT_LEFT,-1,flow.ticket.get_theme_font_size("font_size")).x
 		verify(flow.ticket.size.x<=maxf(276,ink_width+65),"short order leaves the working surface clear")
