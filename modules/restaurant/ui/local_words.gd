@@ -507,7 +507,7 @@ const COOKING := {
 	"用本身带甜味的食材，酱汁少一点。":"Choose naturally sweet food and go easy on the sauce.",
 	"碗里的汤还是热的。":"The broth is still warm.",
 	"碗里的汤摸着有些凉。":"The broth feels cool.",
-	"让客人分开尝两口。可以分开放食材，也可以只给一边淋酱。":"Let them taste two bites separately. Split up the food or drizzle just one side.",
+	"两边摆不同食材。没盛汤时，也可以只给一边淋酱。":"Separate different foods. Without broth, you can sauce just one side.",
 	"逆时针":"Turn left",
 	"顺时针":"Turn right",
 	"清除酱汁":"Wipe sauce",
