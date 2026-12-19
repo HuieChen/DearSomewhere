@@ -38,6 +38,8 @@ var step:Dictionary
 var answer:Dictionary={}
 var expected_token:String
 var event_id:String
+var waiting_mail:=false
+var return_to_bag:=false
 var surface:Control
 var title_label:Label
 var area:Control
@@ -97,9 +99,11 @@ var facsimile_page := -1
 var card_player: AudioStreamPlayer
 var animate_card_turn := false
 
-func configure(owner_node:Node,data:Dictionary,kept:bool=false)->void:
+func configure(owner_node:Node,data:Dictionary,kept:bool=false,waiting_id:String="")->void:
     controller=owner_node;sound=controller.host.sound;step=data
-    event_id=controller.journey.current_id();expected_token=controller.journey.token()
+    waiting_mail=not waiting_id.is_empty()
+    event_id=waiting_id if waiting_mail else controller.journey.current_id()
+    expected_token=controller.journey.token(event_id)
     answer=controller.journey.work(event_id).get("answer",{}).duplicate(true)
     if step.has("card_cue_seconds") and answer.get("card_recording", "") != CARD_RECORDING_ID:
         answer.erase("card_listened")
@@ -422,6 +426,12 @@ func _clear_area()->void:
 const CaseLeaf=preload("res://scripts/puzzles/folio.gd")
 var case_page:Control
 var case_tab:Button
+
+# Called once when a player takes out an object. Rebuilding a page (including
+# putting its insert back) must never trap the player in the puzzle.
+func open_pending_insert()->void:
+    if is_instance_valid(case_tab) and not CaseLeaf.pending_title(expected_token,answer,controller.host.preferences.values.language=="en").is_empty():
+        CaseLeaf.take_out(self)
 
 func _build()->void:
     _clear_area()
@@ -3570,7 +3580,7 @@ func _remember_writing_position()->void:
 func _persist()->bool:
     _remember_writing_position()
     _remember_scan_positions()
-    var success:bool=controller.journey.remember(event_id,"answer",answer)
+    var success:bool=controller.journey.remember_exterior(event_id,expected_token,answer) if waiting_mail else controller.journey.remember(event_id,"answer",answer)
     if not success:
         if expected_token=="somewhere:0":_stop_draft_fade()
         last_save_notice=controller.localized_error(controller.journey.last_error)
@@ -3609,10 +3619,11 @@ func request_close()->void:
         # without advancing the event. Refresh only after saving and closing.
         if not kept_letter and step.kind in ["inspect","sort","read"]:
             controller._refresh_task_caption()
+        if waiting_mail and return_to_bag:controller.host._bag(event_id,false,true)
 
 func _submit()->void:
     if locked:return
-    if kept_letter:request_close();return
+    if kept_letter or waiting_mail:request_close();return
     if step.has("desk_work") and not _check_work():return
     if expected_token=="returned_mayor:0" and not _check_return_disposition():return
     if expected_token=="dog_gift:2" and not _shake_gift_box():return

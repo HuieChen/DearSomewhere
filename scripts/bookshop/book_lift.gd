@@ -61,7 +61,7 @@ func begin(stack:Control,view:Control,copy:Pile,title:String,author:String,en:bo
 	var first:=1. if reverse else 0.
 	pose(first)
 	animation=create_tween()
-	animation.tween_method(pose,first,1.-first,.34 if reverse else .44)
+	animation.tween_method(pose,first,1.-first,.23 if reverse else .30)
 	animation.tween_callback(done)
 
 func finish()->void:

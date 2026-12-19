@@ -264,7 +264,10 @@ func _apply_display_preferences() -> void:
 		if window.content_scale_mode!=Window.CONTENT_SCALE_MODE_CANVAS_ITEMS:window.content_scale_mode=Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
 		if window.content_scale_size!=Vector2i(1600,900):window.content_scale_size=Vector2i(1600,900)
 		scale=Vector2.ONE
-		if mode=="windowed" and not keep_maximized:
+		# A launcher may choose a smaller render area for this session.
+		# Keep the player's saved Auto setting intact for normal launches.
+		var args:=OS.get_cmdline_args()
+		if mode=="windowed" and not keep_maximized and not (args.has("--windowed") and args.has("--resolution")):
 			window.mode=Window.MODE_MAXIMIZED
 		elif mode=="borderless":
 			var area:=DisplayServer.screen_get_usable_rect(window.current_screen)
@@ -2572,7 +2575,11 @@ func _collect_bag_entries()->Array[Dictionary]:
 	if campaign.active():
 		var current_id:String=campaign.journey.current_id()
 		var current:Dictionary=campaign.journey.current_step()
+		var checking_card:=false
 		if not current_id.is_empty() and not current.is_empty() and campaign.has_current_bag_item():
+			# At the counter, the playable inspection and the keepsake are
+			# the same physical card. Elsewhere the replay remains available.
+			checking_card=current_id in ["music_found","music_home"] and current.kind=="inspect" and campaign.at("post_office")
 			var event:Dictionary=campaign.journey.event(current_id)
 			var description:String=campaign.mailbag_note()
 			if current_id=="mayor" and not campaign.journey.delivery_record("mayor:4").is_empty():
@@ -2596,7 +2603,7 @@ func _collect_bag_entries()->Array[Dictionary]:
 			if campaign.journey.state.flags.get("war_sealed",false):english_notes.war_identity=campaign.journey.PublicRoute.NOTE[1]
 		for key:Variant in campaign.journey.state.get("evidence",{}):
 			var id:=str(key)
-			if id=="bone" or (id=="music_card" and campaign.journey.state.events.music_home.done):continue
+			if id=="bone" or (id=="music_card" and (checking_card or campaign.journey.state.events.music_home.done)):continue
 			var value:Variant=campaign.journey.state.evidence[key]
 			var labels:Array=BAG_NOTE_TITLES.get(id,["现场记录","Field note"])
 			var title:String=str(labels[1 if preferences.values.language=="en" else 0])
@@ -2774,7 +2781,7 @@ func _bag_open_selected()->void:
 			else:_map(_bag.bind(str(entry.id),false,true))
 		"campaign_letter":
 			if not campaign.journey.available(str(entry.id)):
-				_bag_inspect_item(entry)
+				if not campaign.inspect_waiting_mail(str(entry.id),true):_bag_inspect_item(entry)
 				return
 			if not campaign.journey.select(str(entry.id)):
 				_show_save_problem(campaign.localized_error(campaign.journey.last_error));return
