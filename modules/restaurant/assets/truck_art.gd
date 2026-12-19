@@ -79,6 +79,12 @@ static func sky_layers(minute:int)->Array:
 	var blend:=Atmosphere.time_pair(minute)
 	return [texture("window_"+Atmosphere.PERIODS[int(blend.x)]),texture("window_"+Atmosphere.PERIODS[int(blend.y)]),blend.z]
 
+# The tasting table is a still. Select the same nearer painting as
+# the blended window, without decoding the unused neighbour.
+static func sky_id(minute:int)->String:
+	var blend:=Atmosphere.time_pair(minute)
+	var index:=int(blend.x) if blend.z<.5 else int(blend.y)
+	return "window_"+Atmosphere.PERIODS[index]
+
 static func sky(minute:int)->Texture2D:
-	var layers:=sky_layers(minute)
-	return layers[0] if float(layers[2])<.5 else layers[1]
+	return texture(sky_id(minute))
