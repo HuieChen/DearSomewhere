@@ -24,6 +24,8 @@ var resting:=Rect2(REST,PAGE)
 var folios:Array[Label]=[]
 var active_folio:StringName=&"PageNumber"
 var turn_motion:Tween
+var turning_step:=0
+var look_back:=0
 var page_actions:Array[Control]=[]
 var lifted:=false
 var scan_layout:Callable
@@ -156,7 +158,10 @@ func turn(step:int)->void:
     _turn_sheet(step,null)
 
 func _turn_sheet(step:int,dragged:Control)->void:
-    if turn_motion and turn_motion.is_running():return
+    if turn_motion and turn_motion.is_running():
+        # Remember one change of mind, never accumulate a burst of wheel ticks.
+        look_back=signi(step) if step*turning_step<0 else 0
+        return
     var next:=clampi(current+step,0,leaves.size()-1)
     if next==current:return
     _finish_return()
@@ -168,6 +173,7 @@ func _turn_sheet(step:int,dragged:Control)->void:
     var revealed:=leaves[next] if moving!=leaves[next] else leaves[current]
     var under_from:=revealed.position
     var under_angle:=revealed.rotation
+    turning_step=step
     current=next
     _arrange()
     var landing:=moving.position
@@ -191,8 +197,17 @@ func _turn_sheet(step:int,dragged:Control)->void:
     var duration:=.18 if scan_layout.is_valid() else (.23 if dragged!=null else .29)
     turn_motion.tween_method(travel,0.0,1.0,duration).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
     turn_motion.tween_callback(_stack_in_order)
-    turn_motion.tween_callback(_lift.bind(false))
+    turn_motion.tween_callback(_settled)
     changed.emit(current)
+
+func _settled()->void:
+    turn_motion=null
+    var step:=look_back
+    look_back=0
+    if step and is_visible_in_tree() and not is_queued_for_deletion():
+        _turn_sheet(step,null)
+    else:
+        _lift(false)
 
 func _pull_direction(index:int,delta:Vector2)->int:
     if delta.x>0 and current>0:return -1
@@ -311,6 +326,7 @@ func _release_grip()->void:
 
 func _notification(what:int)->void:
     if what in [NOTIFICATION_WM_WINDOW_FOCUS_OUT,NOTIFICATION_APPLICATION_FOCUS_OUT]:
+        look_back=0
         _release_grip()
 
 

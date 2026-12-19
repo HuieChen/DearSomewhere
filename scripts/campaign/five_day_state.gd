@@ -1024,6 +1024,10 @@ class LetterWrite:
     var finished:=false
 
     func write(script:Script)->void:
+        if operation=="arrival":
+            error=script._store_checked(slot,snapshot,recovered)
+            saved=error.is_empty()
+            return
         var copy=script.new()
         copy.state=snapshot
         copy.path=slot
@@ -1070,6 +1074,26 @@ func _finish_letter(job:LetterWrite)->void:
         "land":
             state.erase("flight_pending")
 
+# Start once the room has its final location. Keep the same single-writer
+# fence as drafts and direct saves, without replacing live state on completion.
+func begin_arrival(location:Dictionary)->LetterWrite:
+    if _letter_write!=null or not active():return null
+    record_location(location)
+    var job:=LetterWrite.new()
+    job.operation="arrival"
+    job.slot=path
+    job.snapshot=state.duplicate(true)
+    job.recovered=recovered_backup
+    _letter_write=job
+    job.task=WorkerThreadPool.add_task(job.write.bind(get_script()),true,"Post office arrival")
+    return job
+
+func finish_arrival(tree:SceneTree,job:LetterWrite)->bool:
+    while not job.finished and not WorkerThreadPool.is_task_completed(job.task):
+        await tree.process_frame
+    _finish_letter(job)
+    return job.saved
+
 func write_last_letter(tree:SceneTree,operation:String,message:Dictionary={},checkpoint:Dictionary={})->bool:
     # A newer draft, direct save or submission supersedes any waiting draft.
     _letter_generation+=1
@@ -1098,33 +1122,38 @@ func write_last_letter(tree:SceneTree,operation:String,message:Dictionary={},che
 func save()->bool:
     if _letter_write!=null:_finish_letter(_letter_write)
     if not active():return true
-    last_error=""
-    var directory:=ProjectSettings.globalize_path(path.get_base_dir())
+    last_error=_store_checked(path,state,recovered_backup)
+    if not last_error.is_empty():return false
+    recovered_backup=false
+    return true
+
+# Main-thread and background saves use the same verified replacement. Only
+# the snapshot and the captured slot cross the thread boundary.
+static func _store_checked(slot:String,contents:Dictionary,keep_backup:bool)->String:
+    var directory:=ProjectSettings.globalize_path(slot.get_base_dir())
     if not DirAccess.dir_exists_absolute(directory):
         var parent:=directory
         while not DirAccess.dir_exists_absolute(parent):
             if FileAccess.file_exists(parent) or parent==parent.get_base_dir():
-                last_error="无法创建旅程记录目录。"
-                return false
+                return "无法创建旅程记录目录。"
             parent=parent.get_base_dir()
-        if DirAccess.make_dir_recursive_absolute(directory)!=OK:last_error="无法创建旅程记录目录。";return false
-    var temporary:=path+".tmp"
+        if DirAccess.make_dir_recursive_absolute(directory)!=OK:return "无法创建旅程记录目录。"
+    var temporary:=slot+".tmp"
     var file:=FileAccess.open(temporary,FileAccess.WRITE)
-    if file==null:last_error="暂时无法写入旅程记录。";return false
+    if file==null:return "暂时无法写入旅程记录。"
     # Serialize once. Check the exact bytes and parse the disk copy before
     # backing up the last valid slot. Chapter histories grow throughout the week.
-    var payload:=JSON.stringify(state,"",false).to_utf8_buffer()
+    var payload:=JSON.stringify(contents,"",false).to_utf8_buffer()
     file.store_buffer(payload)
     file.flush()
     var write_error:=file.get_error();file.close()
     var written:=FileAccess.get_file_as_bytes(temporary)
     if write_error!=OK or written!=payload or not JSON.parse_string(written.get_string_from_utf8()) is Dictionary:
-        last_error="旅程记录未能完整写入，原文件已保留。";return false
-    var destination:=ProjectSettings.globalize_path(path)
-    var backup:=ProjectSettings.globalize_path(path+".bak")
-    if FileAccess.file_exists(path) and not recovered_backup:
-        if DirAccess.copy_absolute(destination,backup)!=OK:last_error="无法备份上一份旅程。";return false
+        return "旅程记录未能完整写入，原文件已保留。"
+    var destination:=ProjectSettings.globalize_path(slot)
+    var backup:=ProjectSettings.globalize_path(slot+".bak")
+    if FileAccess.file_exists(slot) and not keep_backup:
+        if DirAccess.copy_absolute(destination,backup)!=OK:return "无法备份上一份旅程。"
     if DirAccess.rename_absolute(ProjectSettings.globalize_path(temporary),destination)!=OK:
-        last_error="无法替换旅程记录，上一份记录已保留。";return false
-    recovered_backup=false
-    return true
+        return "无法替换旅程记录，上一份记录已保留。"
+    return ""

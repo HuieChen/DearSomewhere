@@ -260,7 +260,7 @@ func act(key:String,at:Vector2,drag:bool)->void:
         var letters:=sample(_pos(),d.get("reverse",false))
         if letters.contains("·"):
             d.selected=true
-            note(tr2("把孔对准字母。","Line up the windows with the letters."))
+            note(prompt())
             return
         d.word=letters
         note(prompt())
@@ -279,6 +279,7 @@ func act(key:String,at:Vector2,drag:bool)->void:
         var to:=target(at) if drag else key
         if not _ready_word() or int(d.get("row",-1))!=1:note(prompt())
         elif not drag and not d.get("mail",false):note(tr2("先拿起退件。","Pick up the return first."))
+        elif to=="tray0":note(tr2("这格是 74。再看看索引上，哪个数字在前？","This tray says 74. Which digit came first in the index?"),"wood")
         elif to!="tray1":note(tr2("核对索引末尾的格号。","Check the tray number in the index."),"wood")
         else:
             d.mail=false
@@ -287,8 +288,14 @@ func act(key:String,at:Vector2,drag:bool)->void:
 
 func prompt()->String:
     if _aligned() and not _ready_word():return tr2("从左往右读这四个字母，去索引里找地名。","Read left to right. Which name in the index fits?")
-    if not _ready_word():return tr2("挪动黄纸，让每个孔都露出一个完整的字母。","Move the yellow sheet to frame one letter in each hole.")
-    if int(d.get("row",-1)) in [0,2,3]:return tr2("这一行的拼法不同，换一行。","The spelling differs from the return.")
+    if not _ready_word():
+        var reading:=sample(_pos(),d.get("reverse",false))
+        if reading!="····":
+            return tr2("孔里读到 %s。挪挪黄纸，试试让四个字母都露出来。","%s through the holes. Can you bring all four letters into view?")%reading
+        return tr2("退件上只剩 OLD …，黄纸上的四个孔能补齐地名吗？","Only OLD … is left on the return. Can the four holes reveal the rest?")
+    var row:=int(d.get("row",-1))
+    if row in [0,2,3]:
+        return tr2("索引里是 %s，退件上是 %s。拼法不同。","The spelling differs. The index says %s, the return says %s.")%[ROUTES[row],d.word]
     if int(d.get("row",-1))!=1:return tr2("接在 OLD 后面，查查索引。","Add the letters to OLD and check the index.")
     return tr2("把退件放进同号的格口。","Put the return in the matching tray.")
 
