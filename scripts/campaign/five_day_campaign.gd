@@ -1534,7 +1534,8 @@ func _show_manuscript(id:String)->void:
     var progress:Dictionary=journey.state.events[id]
     var pending_maya_read:bool=id=="maya_truth" and int(progress.step)==1 and not journey.state.flags.get("maya_letter_read",false)
     if not progress.done and (id=="future_self" or pending_maya_read):
-        if not journey.select(id):
+        # A second pickup of the same active letter has no selection change.
+        if journey.state.selected!=id and not journey.select(id):
             host._show_save_problem(localized_error(journey.last_error))
             return
         if journey.current_step().kind=="sequence":
