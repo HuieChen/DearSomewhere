@@ -19,7 +19,7 @@ func run()->void:
 
 func click(id:String)->bool:
     if id=="MapEnvelope2":await shot("anonymous-play")
-    if id=="DeliveryContinue" and play_style=="curious":await inspect_scenic()
+    if id=="DeliveryContinue":verify(node("FoldoutPocket")==null,"receipt is ready to put away")
     if id=="SequenceTarget" and paired_target:
         paired_target=false
         return true
@@ -113,10 +113,7 @@ func finish_unsigned_round()->void:
     await super.finish_unsigned_round()
     verify(wall_checks.has(5),"the chosen pin is seen the next day")
     var saved:Dictionary=host.campaign.journey.state
-    if play_style=="curious":
-        for token:String in host.campaign.ROUND_POSTMARKS:
-            var entry:Dictionary=saved.get("scenic_foldouts",{}).get(token,{})
-            verify(entry.has("strips") and preload("res://scripts/campaign/foldout_strips.gd").new(token,entry).whole(),"finished foldout survives the ending "+token)
+    verify(not saved.has("scenic_foldouts"),"no extra paper puzzle in a new journey")
     if play_style=="cautious":
         verify(detours.size()==3,"all three wrong stops recovered")
     var ratio:float=saved.events.solmere.choices["6"].get("pin_ratio",-1.0)
@@ -208,52 +205,6 @@ func hold_piece(start:Vector2,end:Vector2,hand:Control,tag:String)->void:
         elif hand.pin_paper.has_area():
             verify(hand.moving_art.position.length()<1.5,"tack is no longer floating after release")
     await settle(.22)
-
-func inspect_scenic()->void:
-    var delivery:=node("DeliveryReceipt")
-    var pocket:=node("FoldoutPocket")
-    if not is_instance_valid(delivery) or not is_instance_valid(pocket):return
-    var token:String=delivery.get_meta("delivery_token")
-    var day:int=host.campaign.journey.state.day
-    var before:String=host.campaign.journey.token()
-    await settle(.48)
-    await shot("souvenir-"+str(day))
-    await click_at(pocket.get_global_transform()*(pocket.size*.5))
-    var deadline:=Time.get_ticks_msec()+12000
-    var page=node("ScenicStrips")
-    while Time.get_ticks_msec()<deadline:
-        page=node("ScenicStrips")
-        if page and page.is_visible_in_tree() and page.print_data and page.print_data.token==token:break
-        await process_frame
-    if not verify(page and page.is_visible_in_tree() and page.print_data!=null,"open signed foldout "+token):return
-    await settle(.34)
-    var data=page.print_data
-    var moves:=0
-    while not data.whole() and moves<10:
-        var groups:Array=data.groups()
-        var a:int=groups[0].size() if groups[0][0]==0 else 0
-        var b:int=data.order.find(a)
-        var step_x:float=page.size.x/data.order.size()
-        await click_at(page.get_global_transform()*Vector2((a+.5)*step_x,320))
-        await click_at(page.get_global_transform()*Vector2((b+.5)*step_x,320))
-        await settle(.27)
-        moves+=1
-    verify(data.whole(),"reassemble the print "+token)
-    await settle(1.25)
-    await shot("whole-"+str(day))
-    if day in [1,5]:
-        var edge:Vector2=page.get_global_transform()*Vector2(4,284)
-        var far:Vector2=page.get_global_transform()*Vector2(page.size.x-4,284)
-        await slide_on_desk(far,edge)
-        verify(data.light<.06,"tip the assembled picture back to morning")
-        await shot("dawn-"+str(day))
-        await slide_on_desk(edge,far)
-        verify(data.light>2.94,"slide the same picture to night")
-        await shot("night-print-"+str(day))
-    await click("FoldoutReturn")
-    await settle(.35)
-    verify(before==host.campaign.journey.token(),"reading an extra item does not skip the next stop")
-    print("PANORAMA ",token," ",moves)
 
 func check_pin()->void:
     var sheet:=node("PostedSheet")

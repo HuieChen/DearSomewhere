@@ -2,13 +2,11 @@ extends SceneTree
 ## All writes go to the test profile. Drive release packets directly so the
 ## desktop compositor cannot coalesce them differently between runs.
 const Journey=preload("res://scripts/campaign/five_day_state.gd")
-const Fold=preload("res://scripts/campaign/foldout_view.gd")
 const Trail=preload("res://scripts/campaign/letter_trail.gd")
 const Leaf=preload("res://modules/letter_office/atelier/leaves.gd")
 const Desk=preload("res://scripts/bookshop/desk.gd")
 const Craft=preload("res://scripts/bookshop/craft.gd")
 const Strip=preload("res://scripts/campaign/manuscript_stroke.gd")
-const Album=preload("res://scripts/campaign/receipt_foldout.gd")
 const Reply=preload("res://scripts/campaign/star_south_reply.gd")
 class MailPage extends Control:
 	var locked:=false
@@ -55,7 +53,6 @@ func run()->void:
 	var scene:=Control.new()
 	root.add_child(scene)
 	var counter:=Counter.new()
-	test_folds(scene,counter)
 	test_letter(scene,counter)
 	test_drawing(scene,counter)
 	test_replies(scene)
@@ -113,27 +110,6 @@ func test_save()->void:
 		file.store_string(JSON.stringify(bad))
 		file.close()
 	check(not j.load_journey() and j.state==old,"keep running state on double failure")
-
-func test_folds(scene:Control,counter)->void:
-	var a:=Vector2(12,120)
-	var b:=Vector2(1100,120)
-	for token:String in Fold.Strips.PRINTS:
-		var view:=Fold.new()
-		scene.add_child(view)
-		view.size=Fold.PAGE
-		var data=Fold.Strips.new(token)
-		view.load_print(data,[1],counter.sound)
-		var old:Array=data.order.duplicate()
-		view._gui_input(mouse(a,true))
-		view._gui_input(mouse(b,false,true))
-		check(view.down<0 and view.picked<0 and data.order==old,token+" cancel")
-		view._gui_input(mouse(a,true))
-		view._notification(Node.NOTIFICATION_WM_WINDOW_FOCUS_OUT)
-		check(view.down<0,token+" focus")
-		view._gui_input(mouse(a,true))
-		view._gui_input(mouse(b,false))
-		check(data.order!=old,token+" retry")
-		view.free()
 
 func test_letter(scene:Control,counter)->void:
 	var trail:=Trail.new()
@@ -218,17 +194,6 @@ func test_replies(scene:Control)->void:
 	strip._gui_input(mouse(b,true))
 	strip._gui_input(mouse(b,false))
 	check(hits[0]==2,"two tap alternative")
-	var pocket:=Album.Pocket.new()
-	scene.add_child(pocket)
-	pocket.size=strip.size
-	pocket.pressed.connect(func():hits[0]+=1)
-	var before:int=hits[0]
-	pocket._gui_input(mouse(b,true))
-	pocket._gui_input(mouse(a,false,true))
-	check(not pocket.holding and hits[0]==before,"cancel souvenir")
-	pocket._gui_input(mouse(b,true))
-	pocket._gui_input(mouse(a,false))
-	check(hits[0]==before+1,"pull souvenir after cancellation")
 	var post:=Reply.new()
 	scene.add_child(post)
 	post.page=MailPage.new()

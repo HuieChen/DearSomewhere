@@ -98,6 +98,7 @@ static func _prepare_family(tree: SceneTree, family: String) -> void:
  if _families.has(family):return
  var textures:Array[Texture2D]=[]
  var auxiliary_art:Dictionary={}
+ var sky_mask:Image
  for i in paths.size():
   if images[i] == null or images[i].is_empty():return
   textures.append(ImageTexture.create_from_image(images[i]))
@@ -120,6 +121,7 @@ static func _prepare_family(tree: SceneTree, family: String) -> void:
   for i in batch.size():
    if layers[i] != null and not layers[i].is_empty():
     var layer:=ImageTexture.create_from_image(layers[i])
+    if batch[i].ends_with("_cloud_clearance.png"):sky_mask=_sky_mask(layers[i])
     if _is_spray(batch[i]):_water_frames[batch[i]]=layer
     else:auxiliary_art[batch[i]]=layer
    layers[i] = null
@@ -127,14 +129,9 @@ static func _prepare_family(tree: SceneTree, family: String) -> void:
  if _families.has(family):return
  _retain_family(family,paths,textures)
  _families[family].auxiliary=auxiliary_art
+ _families[family].sky_mask=sky_mask
  if not registered.is_empty():retain_derived(family,"postal_morning",[textures[0]],registered)
  if water.size()==4:retain_derived(family,"fountain_background",fountain_sources,water,str(Paint.placement(family)))
-
-# A paper keepsake can borrow a view of the street without a second decode,
-# a GPU readback, or changing which family the next trip will evict.
-static func loaded_periods(family:String)->Array[Texture2D]:
- if not _families.has(family) or _families[family].paths!=paths_for(family):return []
- return _copy(_families[family].textures)
 
 static func acquire(family:String,paths:Array[String],selected_index:int)->Array[Texture2D]:
  var empty:Array[Texture2D]=[]
@@ -178,6 +175,16 @@ static func _copy(textures:Array)->Array[Texture2D]:
  result.assign(textures)
  return result
 
+# Keep a small CPU copy for pointer tests at the same lifetime as its street.
+# This runs after texture upload, so the original shader mask stays intact.
+static func _sky_mask(image:Image)->Image:
+ var mask:Image=image.duplicate()
+ mask.resize(maxi(1,image.get_width()>>2),maxi(1,image.get_height()>>2),Image.INTERPOLATE_BILINEAR)
+ return mask
+
+static func sky_mask(family:String)->Image:
+ return _families.get(family,{}).get("sky_mask")
+
 static func auxiliary(family:String,path:String)->Texture2D:
  if _water_frames.has(path):return _water_frames[path]
  # These original masks/frames are immutable, just like the panoramas. Keep
@@ -195,6 +202,7 @@ static func auxiliary(family:String,path:String)->Texture2D:
  if _families.has(family):
   if not _families[family].has("auxiliary"):_families[family].auxiliary={}
   _families[family].auxiliary[path]=texture
+  if path.ends_with("_cloud_clearance.png"):_families[family].sky_mask=_sky_mask(pixels)
  return texture
 
 static func derived_textures(family:String,key:String,sources:Array[Texture2D],signature:String="")->Array[Texture2D]:

@@ -51,6 +51,7 @@ var family:="coastal"
 var camera_director:Node2D
 var photo_composition_active:=false
 var field_sound:Node
+var sky:Node
 func _ready()->void:
  clip_contents=true
  # Run the camera after the courier's committed foot movement in this frame.
@@ -187,11 +188,20 @@ func _ready()->void:
  field_sound.road=self;add_child(field_sound)
  var feedback=preload("res://scripts/rebuild/street_walk_feedback.gd").new();feedback.name="WalkTarget";feedback.road=self;world.add_child(feedback)
 
+func enable_sky(audio:Node)->void:
+ if sky or not cloud_material:return
+ sky=preload("res://scripts/rebuild/street_sky.gd").new()
+ add_child(sky)
+ sky.bind(self,audio,TextureCache.sky_mask(family))
+
 func set_time_of_day(value:float)->void:
  _clock_minute=value
  display_minute=fposmod(value,1440.0)
+ if not sky or not sky.active:_paint_light(display_minute)
+
+func _paint_light(at_minute:float)->void:
  if period_textures.size()!=4:return
- var blend:=Atmosphere.time_pair(display_minute)
+ var blend:=Atmosphere.time_pair(at_minute)
  var ids:=Vector2i(int(blend.x),int(blend.y))
  if ids!=_time_ids:
   _time_ids=ids
@@ -215,13 +225,13 @@ func set_time_of_day(value:float)->void:
   cloud_material.set_shader_parameter("light_mix",blend.z)
   cloud_material.set_shader_parameter("night_a",1.0 if ids.x==3 else 0.0)
   cloud_material.set_shader_parameter("night_b",1.0 if ids.y==3 else 0.0)
- var lamps:=preload("res://scripts/rebuild/room_light.gd").lamp_level(display_minute)
+ var lamps:=preload("res://scripts/rebuild/room_light.gd").lamp_level(at_minute)
  atmosphere_material.set_shader_parameter("night_lights",lamps)
  if is_instance_valid(courier):courier.modulate=Atmosphere.LIGHTS[ids.x].lerp(Atmosphere.LIGHTS[ids.y],blend.z)
  for figure:CanvasItem in ambient_figures:
   if is_instance_valid(figure):figure.modulate=courier.modulate
  if is_instance_valid(fountain):fountain.modulate=courier.modulate
- if is_instance_valid(fountain_background):fountain_background.set_time_of_day(display_minute)
+ if is_instance_valid(fountain_background):fountain_background.set_time_of_day(at_minute)
 
 func transition_time_of_day(value:float)->void:
  # Saves store cumulative minutes. Keep that clock unwrapped while only the

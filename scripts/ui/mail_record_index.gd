@@ -63,6 +63,7 @@ func _show_leaf()->void:
         for key in marks:
             var words:=("Day %s" if english else "第%s天")%key
             if key==0:words="In hand" if english else "这封信"
+            if key==-2:words="Receipt" if english else "回执"
             if key==-1:words="Attic" if english else "阁楼"
             var tab:=UI.paper_action(self,words,Rect2(600,103+tabs.size()*62,130,53),_jump.bind(marks[key]))
             tab.name="RecordTab_"+str(key)

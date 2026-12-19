@@ -1618,6 +1618,7 @@ func _world(arrival:String="") -> void:
 	road.can_walk=func():return view=="world" and not busy and (not is_instance_valid(modal) or (modal.has_method("allows_world_walk") and modal.allows_world_walk()))
 	road.can_interact=func():return view=="world" and not busy and not is_instance_valid(modal)
 	UI.place(road,stage,Rect2(0,0,1600,900))
+	road.enable_sky(sound)
 	walker=road.courier
 	if not arrival.is_empty():preload("res://scripts/rebuild/street_arrival.gd").place(road,arrival)
 	road.map_requested.connect(_map)

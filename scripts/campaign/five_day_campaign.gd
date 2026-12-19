@@ -81,7 +81,7 @@ const ROUND_LEADS := {
     "cici_forward:2": ["上次她陪南星按爪印，是在哪儿来着？","Where was she when Star South left that paw print?",
         "社区中心的值班台旁边，南星一听见纸袋响就抬头。","Star South’s by the community centre desk."],
     "mayor:1": ["哪儿有「社区值班」的柜台？","Where is the community duty desk?",
-        "值班台在社区中心。","The duty desk is at the community centre."],
+        "值班台在社区中心。","The duty desk is at the community center."],
     "offer:1": ["谁认得右下角那支笔？","Who might recognise the pen in the corner?",
         "拿红纸去餐车，问问咸鱼。","Show the red flyer to Xianyu at the food truck."],
     "returned_mayor:1": ["这枚爪印，昨天在哪儿签过？","Where did I see this paw print yesterday?",
@@ -2005,7 +2005,7 @@ func map_letter_note()->String:
         "tarot_damage:0":return host._tr("到塔罗店，当面看看包裹。","Stop by the tarot shop to check the parcel together.")
         "maya_fracture:0","maya_truth:0","maya_private:0":return host._tr("到书店找 Maya。","Call on Maya at the bookshop.")
         "radio:0":return host._tr("树下棋摊也在今天的路线上。","The chess corner is on today’s round.")
-        "dog_gift:0":return host._tr("早班先去社区中心，看看南星。","Check on Star South at the community centre.")
+        "dog_gift:0":return host._tr("早班先去社区中心，看看南星。","Check on Star South at the community center.")
         "cover_letter:0":return host._tr("去居民楼看看周晓六的求职信。","Check on Saturday’s application at the residences.")
     return ""
 
@@ -2926,8 +2926,8 @@ func _short_task(full:String)->String:
         "solmere:4":return host._tr("餐车\n给咸鱼看","Food truck\nShow Xianyu")
         "solmere:5":return host._tr("树下找 Arthur","Find Arthur\nby the tree")
         "solmere:6":return host._tr("贴到邮局公开栏","Post office\nNoticeboard")
-        "dog_gift:0":return host._tr("社区中心看南星","Community centre\nSee Star South")
-        "dog_gift:4":return host._tr("社区中心\n给 cici 寄件号","Community centre\nTracking ID")
+        "dog_gift:0":return host._tr("社区中心看南星","Community center\nSee Star South")
+        "dog_gift:4":return host._tr("社区中心\n给 cici 寄件号","Community center\nTracking ID")
         "cat_letter:5":return host._tr("海阶居民楼\n敲隔壁豆包家的门","Sea Steps flats\nDoubao lives\nnext door")
         "food_application:3":return host._tr("餐车\n交清单给咸鱼","Food truck\nList for Xianyu")
         "theo:1","theo:2":return host._tr("邮局查上周\n北岸来信","Post office\nLast week’s\nNorth Shore mail")
@@ -2938,7 +2938,7 @@ func _short_task(full:String)->String:
         "recipe:0":return host._tr("餐车找咸鱼","Food truck\nMeet Xianyu")
         "recipe:2":return host._tr("餐车试菜","Cook with Xianyu")
         "mayor:3":return host._tr("餐车窗口买骨头","Food truck\nBuy a bone")
-        "mayor:4":return host._tr("带骨头回社区中心","Community centre\nBring the bone")
+        "mayor:4":return host._tr("带骨头回社区中心","Community center\nBring the bone")
         "theo:0","theo:3":return host._tr("唱片店找 Theo","Record shop\nMeet Theo")
         "radio:0","radio:3":return host._tr("去树下的棋摊","Visit the chess table")
         "portfolio:0","cover_letter:0":return host._tr("居民楼找周晓六","Sea Steps flats\nMeet Saturday")
@@ -3098,8 +3098,10 @@ func _letter_history(english:bool,marks:Dictionary={})->String:
         sections[id].append(host._tr("投递回执 · %s\n%s","Delivered · %s\n%s")%[receipt.recipient_en if english else receipt.recipient,receipt.proof_en if english else receipt.proof])
     var text:=""
     if sections.has(selected):
-        marks[0]=0
-        text=host._tr("手上这封信","The letter in hand")+" · "+host._bag_mail_label(selected,journey.event(selected))+"\n"+"\n\n".join(sections[selected])+"\n\n"
+        var receipt_in_hand:bool=selected=="mayor" and not journey.delivery_record("mayor:4").is_empty()
+        marks[-2 if receipt_in_hand else 0]=0
+        var heading:String=host._tr("待归档","To file") if receipt_in_hand else host._tr("手上这封信","The letter in hand")
+        text=heading+" · "+host._bag_mail_label(selected,journey.event(selected))+"\n"+"\n\n".join(sections[selected])+"\n\n"
         sections.erase(selected)
     for index in range(journey.state.journal.size()-1,-1,-1):
         var entry:Dictionary=journey.state.journal[index]
@@ -3177,7 +3179,6 @@ func show_mail_records(scroll_position:=0.0,reading_chat:=false,chat_position:=0
     elif not has_map:task_box=Rect2(199,550,222,54)
     var tasks:=UI.tool_action(paper,host._tr("任务单","Tasks"),task_box,show_tasks)
     tasks.name="BackToTasks"
-    preload("res://scripts/campaign/receipt_foldout.gd").tuck(host, paper, round_postmarks())
     preload("res://scripts/ui/paper_presentation.gd").enter(paper)
 
 func localized_error(message:String)->String:
