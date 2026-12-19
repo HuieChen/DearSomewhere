@@ -379,7 +379,7 @@ func resident_foot(id:String)->Vector2:
     if not active():return home
     var day:=int(journey.state.day)
     var minute:=int(journey.state.get("minute",540))
-    if journey.current_step().get("speaker","")==ACTORS.get(id,"-"):return home
+    if _hosts_visit(id,journey.current_step()):return home
     if id=="community" and day==2 and journey.state.events.cat_letter.done and not journey.state.events.food_application.done:
         return Vector2(_anchor("market")-190,850)
     if id=="grocer" and day==2 and journey.state.events.theo.done and int(journey.state.events.recipe.step)==0:
@@ -397,6 +397,49 @@ func _pending_maya_visit()->String:
         if journey.current_step(event_id).get("place")=="bookstore":return event_id
     return ""
 
+# A paper, choice or handoff can still belong to the person who just
+# spoke. Re-enter it through the same resident until submission succeeds.
+const VISIT_HOSTS := {
+    "mayor:2":"community", "mayor:4":"community", "returned_mayor:2":"community",
+    "xanni:1":"record_clerk", "recipe:2":"chef", "mayor:3":"chef",
+    "tarot_damage:0":"TarotGuest", "tarot_damage:1":"TarotGuest",
+    "maya_fracture:0":"bookseller",
+    "maya_truth:1":"bookseller", "maya_truth:2":"bookseller",
+    "visible:1":"community", "dog_gift:1":"community",
+    "rae:1":"lookout", "performance:1":"lookout"
+}
+
+func _hosts_visit(id:String,current:Dictionary)->bool:
+    if current.is_empty():return false
+    if current.get("speaker","")==ACTORS.get(id,"-"):return true
+    return VISIT_HOSTS.get(journey.token(),"")==id
+
+func resume_visit(id:String,from_cue:=true)->bool:
+    if not active():return false
+    var current:Dictionary=journey.current_step()
+    if _hosts_visit(id,current) and at(current.place):
+        open_current(false,from_cue)
+        return true
+    if current.get("place","")!="post_office":return false
+    # Between a request and its return, the person is still waiting. Repeat
+    # the relevant line without replaying rewards or marking the visit done.
+    var reminder:Dictionary={}
+    match journey.token():
+        "maya_truth:letter":
+            if id=="bookseller":reminder=journey.event("maya_truth").steps[0].turns.back()
+        "radio:1","radio:2":
+            if id=="resident":reminder=journey.event("radio").steps[0].turns.front()
+        "old_quarrel:2":
+            if id=="Naonao":reminder=journey.event("old_quarrel").steps[1].turns.back()
+        "theo:1","theo:2":
+            if id=="guitarist":reminder=journey.event("theo").steps[0].turns.back()
+        "dog_gift:2","dog_gift:3":
+            if id=="community":
+                reminder={"speaker":"cici","zh":"寄好了，记得告诉我寄件号。","en":"When you’ve sent it, could you bring me the tracking number?"}
+    if reminder.is_empty():return false
+    _talk({"speaker":ACTORS[id],"ambient":true,"turns":[reminder.duplicate(true)]},Callable(),from_cue)
+    return true
+
 func resident_cue(id:String)->String:
     if not active():return ""
     if id=="bookseller" and not _pending_maya_visit().is_empty():return "news"
@@ -408,8 +451,7 @@ func resident_cue(id:String)->String:
         var heard:Array=_heard_referrals(journey.token(),journey.work(journey.current_id()))
         if current.get("speaker","")==speaker or (_recognizes_letter(journey.token(),speaker) and speaker not in heard):
             return "news"
-    if speaker!="" and current.get("speaker","")==speaker:return "delivery"
-    if (id=="chef" and current.get("kind")=="purchase") or (id=="bookseller" and current.get("place")=="bookstore"):return "delivery"
+    if _hosts_visit(id,current):return "delivery"
     if id=="lookout" and journey.state.events.rae.done and int(journey.state.flags.get("rae_memories_heard",0))<journey.event("rae").get("revisits",[]).size():return "news"
     if id=="TarotGuest" and host.view=="tarot_shop" and not host.stage.get_meta("tarot_invited",false):return "news"
     if not journey.mail_small_talk(speaker).is_empty():return "news"
@@ -513,7 +555,7 @@ func resident_present(id:String)->bool:
     if id=="TarotGuest" and _wednesday_stall():
         return host.view=="world" and is_instance_valid(host._street_road) and host._street_road.family == "community"
     if id=="guitarist" and who=="Theo" and current.get("place")=="record_store":return host.view=="record_store"
-    if ACTORS.get(id,"-")==who:return true
+    if _hosts_visit(id,current):return true
     if KEEPER_SHOPS.has(id):return keeper_location(KEEPER_SHOPS[id])!="away"
     match id:
         "lookout":return day>=4 and minute>=930
@@ -1200,16 +1242,11 @@ func intercept_actor(id:String, from_dialogue_cue:=false)->bool:
             if journey.select(visit):open_current(false,true)
             else:host._show_save_problem(localized_error(journey.last_error))
             return true
+    if resume_visit(id,from_dialogue_cue):return true
     if active() and has_mail_to_present() and ACTORS.has(id):
         var current:Dictionary=journey.current_step()
-        if journey.token()=="blank:1" and id=="FoodTruckGuest" and at("bus_stop"):
-            open_current()
-            return true
         var person: String = ACTORS[id]
         var heard: Array = _heard_referrals(journey.token(),journey.work(journey.current_id()))
-        if journey.token()=="visible:1" and id=="community" and at("community_center"):
-            open_current()
-            return true
         if journey.token()!="blank:1" and person != str(current.get("speaker","")) and person not in heard and not (id=="lookout" and journey.token()=="rae:1"):
             _present_letter(current,person)
             return true
@@ -1218,21 +1255,6 @@ func intercept_actor(id:String, from_dialogue_cue:=false)->bool:
             {"speaker":"Arthur","zh":"坐吧。","en":"Have a seat."}
         ]},Callable(),from_dialogue_cue)
         return true
-    if active():
-        var current:Dictionary=journey.current_step()
-        var token:String=journey.token()
-        var maya_materials:=id=="bookseller" and token in ["maya_fracture:0","maya_truth:1","maya_truth:2"]
-        var rae_materials:=id=="lookout" and token in ["rae:1","performance:1"]
-        if (maya_materials or rae_materials) and at(str(current.place)):
-            open_current()
-            return true
-        if current.get("kind")=="purchase" and id=="chef" and at(current.place):
-            open_current()
-            return true
-        if current.get("kind")=="talk" and at(current.place):
-            if str(current.speaker)==ACTORS.get(id,""):
-                open_current(false,from_dialogue_cue)
-                return true
     if active() and id=="bookseller" and int(journey.state.events.maya_truth.step)>=2 and not journey.state.flags.get("maya_letter_permission",false):
         var consent:Dictionary=journey.event("maya_truth").steps[0].turns.back()
         _talk({"speaker":"Maya","ambient":true,"turns":[consent]},func():
