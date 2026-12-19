@@ -183,6 +183,12 @@ func open_current()->bool:
     if not is_instance_valid(host.modal):
         if host.view=="postal_loft":
             if not await click("AtticSelfLetters"):return false
+        elif host.view=="post_office_room" and host.campaign.journey.token()=="returned_mayor:3":
+            if host.post_office_room_index==0:
+                if not await click("ToWorkroom"):return false
+                await settle(.4)
+            if not await click("WindowWritingChair"):return false
+            if not verify(node("LetterOfficeTable")!=null,"the chosen reply goes on the Letter Office desk"):return false
         elif host.view=="post_office_room" and host.campaign.journey.token()=="maya_truth:letter":
             if host.post_office_room_index==0:
                 if not await click("ToWorkroom"):return false

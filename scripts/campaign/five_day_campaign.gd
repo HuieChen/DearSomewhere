@@ -266,7 +266,11 @@ func _morning_handoff()->void:
 func _counter_exchange(day:int)->Array:
     match day:
         1:
-            return journey.event("grandmother").steps[0].turns
+            # Leave the authored handoff and the string-envelope cue intact.
+            # Everyone hears this before the optional question, even via E.
+            return journey.event("grandmother").steps[0].turns+[
+                {"speaker":"Mossner","zh":"右边那间是书信事务所。坐到桌前就能写自己的信，镇上也常有人托咱们代写。","en":"The Letter Office is on the right. Take a seat at the desk to write your own letters or help a neighbour write theirs."},
+                {"speaker":"Anne","zh":"好，等我读完外婆的信，就去看看。","en":"I’ll take a look once I’ve read Grandma’s letter."}]
         2:
             return [{"speaker":"Mossner","zh":"喏，昨天那封又退回来了。回执就在旁边。那只压瘪的包裹先别拆，留着和收件人一起看。","en":"Look what came back. Yesterday’s letter. The receipt’s right beside it. Leave the dented parcel shut till you can open it with its owner."}]
         3:
@@ -310,7 +314,10 @@ func _morning_words(day:int)->Array:
     var turns:=_counter_exchange(day).duplicate()
     var asked:bool=journey.state.flags.get("counter_question_%d"%day,false)
     if day==1:
-        asked=journey.state.events.grandmother.choices.get("0",{}).get("asked_mossner",false)
+        var handoff:Dictionary=journey.state.events.grandmother.choices.get("0",{})
+        # A completed older save did not hear the new directions.
+        if not handoff.get("heard_letter_office",false):turns=journey.event("grandmother").steps[0].turns.duplicate()
+        asked=handoff.get("asked_mossner",false)
     if asked:
         var question:Array=COUNTER_QUESTIONS[day]
         turns.append({"speaker":"Anne","zh":question[0],"en":question[1]})
@@ -1051,6 +1058,7 @@ func refresh_stage_language()->void:
         notice.accessibility_name=title
     var posted:=host.stage.find_child("TownLetter",true,false) as Button
     if posted!=null:posted.accessibility_name=host._tr("重读《致 Solmere》","Read the letter to Solmere again")
+    if host.view=="post_office_room":host._label_letter_office()
     var attic:Button=host.stage.find_child("AtticEntry",true,false) as Button
     if attic!=null:UI.NavigationMark.caption(attic,host._tr("▲ 二楼","▲ Upstairs"))
     if is_instance_valid(supplied_actor):
@@ -1383,6 +1391,9 @@ func _after_work_story(id:String)->Array:
 
 const Invitation=preload("res://scripts/campaign/resident_invitation.gd")
 
+func writing_reply()->bool:
+    return active() and journey.token()=="returned_mayor:3" and _morning_seen()
+
 func open_current(during_passage:bool=false, from_dialogue_cue := false, open_insert:=true)->void:
     if (host.busy and not during_passage) or opening:return
     var current:Dictionary=journey.current_step()
@@ -1400,6 +1411,15 @@ func open_current(during_passage:bool=false, from_dialogue_cue := false, open_in
     if at("post_office") and _awaiting_pickup() and _morning_seen():
         _show_pile()
         return
+    # A keyboard or satchel shortcut takes the same seat as a click.
+    if writing_reply() and host.post_office_room_index==0:
+        var room=host.stage.get_node_or_null("PostOfficeInterior")
+        if room==null or room.transitioning:return
+        room.show_room(1)
+        if not room.transitioning:return
+        await room.room_changed
+        if not is_instance_valid(room) or not room.is_inside_tree() or host.busy or is_instance_valid(host.modal):return
+        if host.post_office_room_index!=1 or not writing_reply():return
     if _needs_food_stash():
         var overlay:Control=host._overlay(false,.45)
         overlay.name="FoodStash"
@@ -1424,6 +1444,7 @@ func open_current(during_passage:bool=false, from_dialogue_cue := false, open_in
         if journey.token()=="grandmother:0":
             current=current.duplicate()
             current.turns=_counter_exchange(1)
+            current["letter_office_intro"]=true
         if from_dialogue_cue: _start_conversation(current)
         else: _talk(current)
         return
@@ -1964,6 +1985,10 @@ func map_letter_note()->String:
         "radio:1","radio:2":return host._tr("回邮局柜台，查西区 B 架 17 号箱。","At the post office counter, check crate 17 on shelf B in the west section.")
         "radio:3":return host._tr("把收音机带给树下棋摊的 Arthur。","Take the radio to Arthur at the chess table.")
         "dog_gift:4":return host._tr("回社区中心，把寄件号报给 cici。","Take the tracking number to the community centre so Cici can write it down for Star South.")
+        "returned_mayor:3":
+            if at("post_office") and host.post_office_room_index==1:
+                return host._tr("坐到书信事务所的书桌前，替南星写回信。","Take a seat at the Letter Office desk to write for Star South.")
+            return host._tr("回邮局右间的书信事务所，替南星写回信。","Write for Star South at the Letter Office, in the right room of the post office.")
         "cover_letter:3":return host._tr("晓六读过这份了。带回邮局，把她点头的那一稿寄走。","Saturday has read this draft. Take the copy she chose to the post office and send it.")
         "performance:0":return host._tr("Rae 昨天答应带录音来。去观景台找她。","Rae said yesterday she’d bring the recording. Meet her at the lookout.")
         "offer:0":return host._tr("在邮局柜台看看红色广告单。","Examine the red flyer at the post office counter.")
@@ -2367,6 +2392,8 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
             elif current.get("ambient",false):dialogue.finish();return
             else:
                 var answer:={"heard":true}
+                if first_handoff and current.get("letter_office_intro",false):
+                    answer["heard_letter_office"]=true
                 if asked_mossner:answer["asked_mossner"]=true
                 if not new_details.is_empty():answer["heard_mail"]=new_details
                 error=complete(expected,answer,str(current.place))
@@ -2823,7 +2850,7 @@ func task_room()->int:
     if host.view!="post_office_room":return -1
     if not _counter_direction().is_empty():return 0
     if host.post_office_room_index!=0:return -1
-    if journey.token() in ["maya_truth:letter","somewhere:0"]:return 1
+    if journey.token() in ["maya_truth:letter","somewhere:0"] or writing_reply():return 1
     if journey.current_step().get("place","")=="postal_loft":return 1
     if journey.current_id().is_empty() and int(journey.state.day)<5 and journey.day_complete():return 1
     return -1
@@ -2879,6 +2906,11 @@ func _short_task(full:String)->String:
     if token=="music_home:0":return host._tr("去观景台","Visit the lookout")
     if at("post_office") and counter_conversation_pending():return host._tr("和 Mossner 聊聊","Talk to Mossner")
     if _awaiting_pickup() and not at("post_office"):return host._tr("回邮局取信","Collect mail at the post office")
+    if token=="returned_mayor:3" and not host.modal is Paper:
+        if not at("post_office") or host.post_office_room_index==0:
+            return host._tr("邮局右间\n书信事务所","Post office\nRight room\nLetter Office")
+        if journey.work("returned_mayor").get("answer",{}).get("actions",[]).is_empty():
+            return host._tr("坐下替南星回信","Take a seat\nWrite for\nStar South")
     if token=="somewhere:0":
         if at("post_office") and host.post_office_room_index==1:return host._tr("窗下的分信格","Tray by the window")
         return host._tr("邮局右间 · 分信格","Post office · Right room")
@@ -2992,6 +3024,9 @@ func _task_summary()->String:
     var item:Dictionary=journey.event(id)
     var current:Dictionary=journey.current_step()
     var place:=str(current.get("place",""))
+    if journey.token()=="returned_mayor:3" and not host.modal is Paper:
+        if not at(place) or host.post_office_room_index==0 or journey.work(id).get("answer",{}).get("actions",[]).is_empty():
+            return map_letter_note()
     if current.get("kind")=="sequence" and at(place):
         var token:String=journey.token()
         var saved:Dictionary=journey.work(id).get("answer",{})

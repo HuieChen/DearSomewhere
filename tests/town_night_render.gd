@@ -29,6 +29,8 @@ func inspect_art(art:CanvasItem,room:String,minute:int) -> void:
     var lamps:Array=Light.BULBS.get(room,[])
     for i in lamps.size():
         check(mat.get_shader_parameter("bulb_a" if i==0 else "bulb_b")==lamps[i],room+" fixture "+str(i))
+    if room=="bookstore":
+        check(mat.get_shader_parameter("daylight_dim")==Vector2(0,1),"only the reading lamp dims by day")
     check(mat.get_shader_parameter("loft_windows")==(room=="postal_loft"),room+" loft treatment")
     check(mat.get_shader_parameter("postal_windows")==(room=="post_office"),room+" counter treatment")
 

@@ -1872,7 +1872,7 @@ func _recorder(from_bag:bool=false)->void:
 	UI.place(recorder,self,Rect2(0,0,1600,900))
 	PaperPresentation.fade_in(recorder)
 	recorder.closed.connect(_close);recorder.cue.connect(sound.play)
-	for node_name:String in ["AuthoredQuickbar","CarriedLetter","RoadMapReturn","PostOfficeEntryHint","AtticEntry","LoftDownstairs","ToCounter","ToWorkroom"]:
+	for node_name:String in ["AuthoredQuickbar","CarriedLetter","RoadMapReturn","PostOfficeEntryHint","AtticEntry","LoftDownstairs","ToCounter","ToWorkroom","LetterOfficeSign"]:
 		for node:Node in stage.find_children(node_name,"",true,false):
 			if node is CanvasItem and node.visible:_camera_hidden_ui.append(weakref(node));node.hide()
 
@@ -1927,7 +1927,7 @@ func _camera()->void:
 	if view in SHOP_INTERIORS:
 		for action:String in ["LeaveShop","ShopConversation","CampaignInteract"]:
 			candidates.append(stage.get_node_or_null(action))
-	for node_name:String in ["AuthoredQuickbar","CarriedLetter","RoadMapReturn","PostOfficeEntryHint","AtticEntry","LoftDownstairs","ToWorkroom","ToCounter","FindStarChart","LeaveTelescope","HideObservationUI","ExplainNebula"]:
+	for node_name:String in ["AuthoredQuickbar","CarriedLetter","RoadMapReturn","PostOfficeEntryHint","AtticEntry","LoftDownstairs","ToWorkroom","ToCounter","LetterOfficeSign","FindStarChart","LeaveTelescope","HideObservationUI","ExplainNebula"]:
 		candidates.append_array(stage.find_children(node_name,"",true,false))
 	for node in candidates:
 		if is_instance_valid(node) and node is CanvasItem and node.visible:
@@ -2079,11 +2079,15 @@ func _post_office_room(index:int=0, spread_arrival:bool=false, split_counter:boo
 	# Prepare the existing book cover before a click has to open the desk.
 	preload("res://modules/letter_office/atelier/folio.gd").prime()
 	# Both the roll-top cabinet and its chair lead to the same seated view.
-	var chair := _workshop_target("WindowWritingChair",_tr("坐下写信","Sit down to write"),Rect2(342,490,186,260),"seated")
+	var chair := _workshop_target("WindowWritingChair","",Rect2(342,490,186,260),"seated")
 	chair.set_script(WindowChairTarget)
-	var ledge := _workshop_target("WindowWritingDesk",chair.accessibility_name,Rect2(123,218,219,539),"seated")
+	var ledge := _workshop_target("WindowWritingDesk","",Rect2(123,218,219,539),"seated")
 	ledge.set_script(RollTopWritingTarget)
+	var sign:=UI.paper_action(stage,"",Rect2(270,764,192,54),chair.pressed.emit)
+	sign.name="LetterOfficeSign"
+	_label_letter_office()
 	chair.visible=post_office_room_index==1
+	sign.visible=chair.visible
 	ledge.visible=chair.visible
 	exit.visible=post_office_room_index==0
 	reference.visible=campaign.active() and post_office_room_index==0
@@ -2091,6 +2095,7 @@ func _post_office_room(index:int=0, spread_arrival:bool=false, split_counter:boo
 	room.room_changed.connect(func(next_index:int):
 		chair.visible=next_index==1
 		ledge.visible=chair.visible
+		sign.visible=chair.visible
 		post_office_room_index=next_index
 		exit.visible=next_index==0
 		reference.visible=campaign.active() and next_index==0
@@ -2127,17 +2132,34 @@ class WindowChairTarget extends Button:
 			Vector2(126,210),Vector2(47,212),Vector2(44,260),Vector2(23,260),
 			Vector2(22,204),Vector2(0,179)]))
 
+func _label_letter_office()->void:
+	var sign:=stage.get_node_or_null("LetterOfficeSign") as Button
+	if sign==null:return
+	sign.text=_tr("书信事务所","Letter Office")
+	UI.fit_action(sign,24)
+	var caption:=_tr("书信事务所，坐下写信或接代写委托","Letter Office. Write a letter or take a writing request.")
+	for id in ["WindowWritingChair","WindowWritingDesk","LetterOfficeSign"]:
+		stage.get_node(id).accessibility_name=caption
+	var room=stage.get_node_or_null("PostOfficeInterior")
+	if room!=null:room.next_arrow.accessibility_name=_tr("右间，书信事务所","Right room, Letter Office")
+
+func _open_workshop(kind:String)->void:
+	var overlay:=_overlay(false,.35)
+	overlay.name="CreativeWorkshop"
+	overlay.set_script(preload("res://modules/letter_office/workshop_host.gd"))
+	overlay.closed.connect(_close.bind(true))
+	overlay.open(kind,preferences.values.language,int(campaign.journey.state.day),bool(campaign.journey.state.finished),
+		campaign.round_postmarks() if kind=="seated" else [],campaign.heard_round_visits() if kind=="seated" else [])
+	overlay.desk.keepsake_action.connect(func(word:String,source:String):preload("res://scripts/campaign/heirloom_words.gd").earn(campaign,word,source))
+
 func _workshop_target(id:String,caption:String,bounds:Rect2,kind:String) -> Button:
 	var action:=func():
 		var interior:=stage.get_node_or_null("PostOfficeInterior")
 		if busy or is_instance_valid(modal) or (interior and interior.transitioning):return
-		var overlay:=_overlay(false,.35)
-		overlay.name="CreativeWorkshop"
-		overlay.set_script(preload("res://modules/letter_office/workshop_host.gd"))
-		overlay.closed.connect(_close.bind(true))
-		overlay.open(kind,preferences.values.language,int(campaign.journey.state.day),bool(campaign.journey.state.finished),
-			campaign.round_postmarks() if kind=="seated" else [],campaign.heard_round_visits() if kind=="seated" else [])
-		overlay.desk.keepsake_action.connect(func(word:String,source:String):preload("res://scripts/campaign/heirloom_words.gd").earn(campaign,word,source))
+		if kind=="seated" and campaign.writing_reply():
+			campaign.open_current()
+			return
+		_open_workshop(kind)
 	var hit:=_surface_hotspot(stage,id,caption,bounds,action)
 	hit.accessibility_name=caption
 	hit.set_meta("feedback_light",Rect2(bounds.size*.08,bounds.size*.84))
