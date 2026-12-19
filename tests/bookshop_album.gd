@@ -158,7 +158,7 @@ func arrival()->void:
 func discover()->void:
     chapter="柜台上的导览"
     await tap("ShopGuide")
-    for i in 8:
+    for i in preload("res://scripts/bookshop/guide.gd").ORDER:
         if i>0:await tap("GuideTopic"+str(i))
         var item:Array=preload("res://scripts/bookshop/guide.gd").TOPICS[i]
         await snap("guide-"+str(i),item[0],item[2])

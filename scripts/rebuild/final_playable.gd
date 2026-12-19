@@ -1188,11 +1188,11 @@ func _approach_shop_door(place: String) -> void:
 	if not _street_road.can_walk.call():return
 	if not campaign.can_enter_shop(place):
 		_show_closed_hours(place)
-	elif place=="food_truck" and _bone_order_due():
-		if campaign.at(place):_serve_bone_order()
-		else:walker.walk_to(Vector2(float(_shop_fronts[place].arrival),872),_serve_bone_order)
+	elif place=="food_truck" and _truck_visit_due():
+		if campaign.at(place):_serve_truck_visit()
+		else:walker.walk_to(Vector2(float(_shop_fronts[place].arrival),872),_serve_truck_visit)
 	elif _shop_door_ready(place):
-		if place=="food_truck" and not _trial_at_hatch():_request_truck_script()
+		if place=="food_truck":_request_truck_script()
 		if place in SHOP_INTERIORS:_queue_interior(place)
 		var x: float = _shop_fronts[place].x
 		walker.walk_to(Vector2(x,872),_enter_shop.bind(place))
@@ -1209,7 +1209,7 @@ func _refresh_shop_fronts()->void:
 		var open:bool=campaign.can_enter_shop(place)
 		var door: Button = front.door
 		var available := not busy and not is_instance_valid(modal)
-		door.disabled = not available or (open and not _shop_door_ready(place) and not (place=="food_truck" and _bone_order_due()))
+		door.disabled = not available or (open and not _shop_door_ready(place) and not (place=="food_truck" and _truck_visit_due()))
 		if place in SHOP_INTERIORS:
 			var hint=front.hint
 			hint.visible=available and not door.disabled and _near_shop_front(place)
@@ -1227,14 +1227,14 @@ func _refresh_shop_fronts()->void:
 				sign.text = _tr("推门…", "Opening…")
 				sign.position.y -= 4.0 + 3.0 * sin(Time.get_ticks_msec() * .012)
 			elif not open:sign.text = _tr("休息中", "Closed")
-			elif _bone_order_due():sign.text = _tr("取骨头", "Pick up a bone")
-			elif _trial_at_hatch():sign.text = _tr("听咸鱼说", "Talk to Xianyu")
+			elif campaign.active() and campaign.journey.token("mayor")=="mayor:3":sign.text = _tr("取骨头", "Pick up a bone")
+			elif _truck_visit_due():sign.text = _tr("和咸鱼交谈", "Talk to Xianyu")
 			else:sign.text = _tr("进餐车", "Enter kitchen")
 		if open:
 			door.accessibility_description = _tr("点击或按 E 进店", "Click or press E")
 			if place=="food_truck":
-				if _bone_order_due():door.accessibility_description=_tr("取骨头","Pick up a bone")
-				elif _trial_at_hatch() or not _shop_door_ready(place):door.accessibility_description=_tr("先和咸鱼说话","Talk to Xianyu first")
+				if campaign.active() and campaign.journey.token("mayor")=="mayor:3":door.accessibility_description=_tr("取骨头","Pick up a bone")
+				elif _truck_visit_due() or not _shop_door_ready(place):door.accessibility_description=_tr("先和咸鱼说话","Talk to Xianyu first")
 		else:
 			var rest := not ShopHours.opens_today(place,int(campaign.journey.state.get("day",1)))
 			var closed := _tr("今日休息","Closed today") if rest else _tr("已关门","Closed")
@@ -1288,7 +1288,7 @@ func _use_chess_bubble()->bool:
 func _use_nearby_shop()->bool:
 	if view!="world" or busy or is_instance_valid(modal) or not is_instance_valid(walker):return false
 	for place:String in _shop_fronts:
-		if place=="food_truck" and _bone_order_due() and (campaign.at(place) or _near_shop_front(place)):
+		if place=="food_truck" and _truck_visit_due() and (campaign.at(place) or _near_shop_front(place)):
 			_approach_shop_door(place)
 			return true
 		if not _near_shop_front(place):continue
@@ -1311,11 +1311,8 @@ func _use_nearby_shop()->bool:
 func _shop_door_ready(place:String)->bool:
 	if not _shop_fronts.has(place) or _shop_fronts[place].admission=="escorting":return false
 	if place=="food_truck":
-		return campaign.free_visit() or _shop_invited(place) or _trial_at_hatch()
+		return campaign.free_visit() or _shop_invited(place)
 	return place in SHOP_INTERIORS or _shop_invited(place)
-
-func _trial_at_hatch()->bool:
-	return campaign.active() and campaign.journey.token()=="recipe:2"
 
 func _return_apron()->void:
 	if not _shop_invited("food_truck"):return
@@ -1423,17 +1420,12 @@ func _offer_shop_entry(place: String) -> void:
 		else: dialogue.finish())
 
 func _enter_shop(place:String)->void:
-	if place=="food_truck" and view=="world" and _bone_order_due():
+	if place=="food_truck" and view=="world" and _truck_visit_due():
 		_approach_shop_door(place)
 		return
 	if view!="world" or busy or is_instance_valid(modal) or not _shop_door_ready(place) or not campaign.can_enter_shop(place) or not _near_shop_front(place):return
 	if place=="food_truck":
-		if _trial_at_hatch():
-			# The E radius extends past the service window on the right.
-			# Outside that window open_current() would show the satchel.
-			if campaign.at(place):campaign.open_current()
-			else:_approach_shop_door(place)
-		else:_open_food_truck_kitchen()
+		_open_food_truck_kitchen()
 	else:
 		_queue_interior(place)
 		_change_scene(_shop_room.bind(place),false,"",place,true)
@@ -1505,10 +1497,8 @@ func _shop_room(place: String) -> void:
 		var talk := _new_dialogue_bubble(label)
 		UI.place(talk,stage,Rect2(resident.position+Vector2(resident.size.x+6,resident.size.y*.08),Vector2(104,69)))
 		talk.pressed.connect(func():
-			var task: Dictionary = campaign.journey.current_step()
-			if task.get("place") == place and task.get("kind") == "talk" and task.get("speaker") == campaign.ACTORS[actor]:
-				campaign.open_current(false, true)
-			elif place=="tarot_shop":
+			if campaign.resume_visit(actor):return
+			if place=="tarot_shop":
 				if not campaign.offer_tarot_return():ChessVisitor.tarot_invite(self)
 			else:
 				_supplied_conversation(actor, true))
@@ -1924,7 +1914,7 @@ func _recorder(from_bag:bool=false)->void:
 	UI.place(recorder,self,Rect2(0,0,1600,900))
 	PaperPresentation.fade_in(recorder)
 	recorder.closed.connect(_close);recorder.cue.connect(sound.play)
-	for node_name:String in ["AuthoredQuickbar","CarriedLetter","RoadMapReturn","PostOfficeEntryHint","AtticEntry","LoftDownstairs","ToCounter","ToWorkroom"]:
+	for node_name:String in ["AuthoredQuickbar","CarriedLetter","RoadMapReturn","PostOfficeEntryHint","AtticEntry","LoftDownstairs","ToCounter","ToWorkroom","LetterOfficeSign"]:
 		for node:Node in stage.find_children(node_name,"",true,false):
 			if node is CanvasItem and node.visible:_camera_hidden_ui.append(weakref(node));node.hide()
 
@@ -1979,7 +1969,7 @@ func _camera()->void:
 	if view in SHOP_INTERIORS:
 		for action:String in ["LeaveShop","ShopConversation","CampaignInteract"]:
 			candidates.append(stage.get_node_or_null(action))
-	for node_name:String in ["AuthoredQuickbar","CarriedLetter","RoadMapReturn","PostOfficeEntryHint","AtticEntry","LoftDownstairs","ToWorkroom","ToCounter","FindStarChart","LeaveTelescope","HideObservationUI","ExplainNebula"]:
+	for node_name:String in ["AuthoredQuickbar","CarriedLetter","RoadMapReturn","PostOfficeEntryHint","AtticEntry","LoftDownstairs","ToWorkroom","ToCounter","LetterOfficeSign","FindStarChart","LeaveTelescope","HideObservationUI","ExplainNebula"]:
 		candidates.append_array(stage.find_children(node_name,"",true,false))
 	for node in candidates:
 		if is_instance_valid(node) and node is CanvasItem and node.visible:
@@ -2131,11 +2121,15 @@ func _post_office_room(index:int=0, spread_arrival:bool=false, split_counter:boo
 	# Prepare the existing book cover before a click has to open the desk.
 	preload("res://modules/letter_office/atelier/folio.gd").prime()
 	# Both the roll-top cabinet and its chair lead to the same seated view.
-	var chair := _workshop_target("WindowWritingChair",_tr("坐下写信","Sit down to write"),Rect2(342,490,186,260),"seated")
+	var chair := _workshop_target("WindowWritingChair","",Rect2(342,490,186,260),"seated")
 	chair.set_script(WindowChairTarget)
-	var ledge := _workshop_target("WindowWritingDesk",chair.accessibility_name,Rect2(123,218,219,539),"seated")
+	var ledge := _workshop_target("WindowWritingDesk","",Rect2(123,218,219,539),"seated")
 	ledge.set_script(RollTopWritingTarget)
+	var sign:=UI.paper_action(stage,"",Rect2(270,764,192,54),chair.pressed.emit)
+	sign.name="LetterOfficeSign"
+	_label_letter_office()
 	chair.visible=post_office_room_index==1
+	sign.visible=chair.visible
 	ledge.visible=chair.visible
 	exit.visible=post_office_room_index==0
 	reference.visible=campaign.active() and post_office_room_index==0
@@ -2143,6 +2137,7 @@ func _post_office_room(index:int=0, spread_arrival:bool=false, split_counter:boo
 	room.room_changed.connect(func(next_index:int):
 		chair.visible=next_index==1
 		ledge.visible=chair.visible
+		sign.visible=chair.visible
 		post_office_room_index=next_index
 		exit.visible=next_index==0
 		reference.visible=campaign.active() and next_index==0
@@ -2179,17 +2174,34 @@ class WindowChairTarget extends Button:
 			Vector2(126,210),Vector2(47,212),Vector2(44,260),Vector2(23,260),
 			Vector2(22,204),Vector2(0,179)]))
 
+func _label_letter_office()->void:
+	var sign:=stage.get_node_or_null("LetterOfficeSign") as Button
+	if sign==null:return
+	sign.text=_tr("书信事务所","Letter Office")
+	UI.fit_action(sign,24)
+	var caption:=_tr("书信事务所，坐下写信或接代写委托","Letter Office. Write a letter or take a writing request.")
+	for id in ["WindowWritingChair","WindowWritingDesk","LetterOfficeSign"]:
+		stage.get_node(id).accessibility_name=caption
+	var room=stage.get_node_or_null("PostOfficeInterior")
+	if room!=null:room.next_arrow.accessibility_name=_tr("右间，书信事务所","Right room, Letter Office")
+
+func _open_workshop(kind:String)->void:
+	var overlay:=_overlay(false,.35)
+	overlay.name="CreativeWorkshop"
+	overlay.set_script(preload("res://modules/letter_office/workshop_host.gd"))
+	overlay.closed.connect(_close.bind(true))
+	overlay.open(kind,preferences.values.language,int(campaign.journey.state.day),campaign.free_visit(),
+		campaign.round_postmarks() if kind=="seated" else [],campaign.heard_round_visits() if kind=="seated" else [])
+	overlay.desk.keepsake_action.connect(func(word:String,source:String):preload("res://scripts/campaign/heirloom_words.gd").earn(campaign,word,source))
+
 func _workshop_target(id:String,caption:String,bounds:Rect2,kind:String) -> Button:
 	var action:=func():
 		var interior:=stage.get_node_or_null("PostOfficeInterior")
 		if busy or is_instance_valid(modal) or (interior and interior.transitioning):return
-		var overlay:=_overlay(false,.35)
-		overlay.name="CreativeWorkshop"
-		overlay.set_script(preload("res://modules/letter_office/workshop_host.gd"))
-		overlay.closed.connect(_close.bind(true))
-		overlay.open(kind,preferences.values.language,int(campaign.journey.state.day),campaign.free_visit(),
-			campaign.round_postmarks() if kind=="seated" else [],campaign.heard_round_visits() if kind=="seated" else [])
-		overlay.desk.keepsake_action.connect(func(word:String,source:String):preload("res://scripts/campaign/heirloom_words.gd").earn(campaign,word,source))
+		if kind=="seated" and campaign.writing_reply():
+			campaign.open_current()
+			return
+		_open_workshop(kind)
 	var hit:=_surface_hotspot(stage,id,caption,bounds,action)
 	hit.accessibility_name=caption
 	hit.set_meta("feedback_light",Rect2(bounds.size*.08,bounds.size*.84))
@@ -3673,20 +3685,12 @@ func _failure() -> void:
 # It does not award invented case evidence or overwrite campaign progress.
 func _chef_conversation(index:int,offer_cooking:bool=true,via_cue:=false)->void:
 	if index==0 and offer_cooking:
-		if _bone_order_due() and view=="world" and _shop_fronts.has("food_truck"):
+		if _truck_visit_due() and view=="world" and _shop_fronts.has("food_truck"):
 			if is_instance_valid(modal) and modal.name=="ResidentDialogueCue":_close()
 			_approach_shop_door("food_truck")
 			return
-		if campaign.active() and campaign.journey.token()=="recipe:2" and campaign.at("food_truck"):
-			campaign.open_current(false,via_cue)
-			return
-		# Story work takes priority over the optional kitchen.
-		var step:Dictionary=campaign.journey.current_step() if campaign.active() else {}
-		var required_talk:=str(step.get("kind",""))=="talk" and str(step.get("speaker",""))==str(campaign.ACTORS.get("chef",""))
-		var required_purchase:=str(step.get("kind",""))=="purchase"
-		var story_first:bool=campaign.active() and (not campaign.resident_present("chef") or campaign.has_mail_to_present())
-		story_first=story_first or ((required_talk or required_purchase) and campaign.at(str(step.get("place",""))))
-		if story_first and campaign.intercept_actor("chef",via_cue):return
+		if campaign.active() and (not campaign.resident_present("chef") or campaign.has_mail_to_present()):
+			if campaign.intercept_actor("chef",via_cue):return
 	if index==0 and not via_cue:
 		offer_dialogue_cue("咸鱼",Vector2(1104,304),_chef_conversation.bind(index,offer_cooking,true),"Xianyu")
 		return
@@ -3768,18 +3772,36 @@ func _supplied_conversation(actor_id:String,via_cue:=false)->bool:
 
 
 # Optional cooking never consumes a letter, advances the day or bypasses a story task.
-func _bone_order_due()->bool:
-	return campaign.active() and campaign.journey.token("mayor")=="mayor:3" and campaign.journey.current_step("mayor").get("kind","")=="purchase"
+# Use the same appointment at the window, at the chef and on E. A cancelled
+# conversation or purchase leaves the appointment intact, even after a reload.
+func _truck_visit_due()->bool:
+	if not campaign.active() or campaign.free_visit():return false
+	var journey=campaign.journey
+	if journey.step_place()=="food_truck":return true
+	match journey.token("mayor"):
+		"mayor:2","mayor:3":return true
+		"mayor:1":return journey.work("mayor").get("asked","")=="cici"
+	return false
 
-func _serve_bone_order()->void:
-	if busy or not _bone_order_due() or not campaign.at("food_truck"):return
-	if campaign.journey.current_id()!="mayor" and not campaign.journey.select("mayor"):
-		_show_save_problem(campaign.localized_error(campaign.journey.last_error))
-		return
-	campaign.open_current()
+func _serve_truck_visit()->void:
+	if busy or not _truck_visit_due() or not campaign.at("food_truck"):return
+	var journey=campaign.journey
+	if journey.step_place()!="food_truck":
+		if journey.token("mayor")!="mayor:3":
+			# Anne may walk here as soon as cici mentions the truck. Keep
+			# the desk check in the story and never issue a bone early.
+			var photo:bool=journey.token("mayor")=="mayor:2"
+			var line:="我先回值班台核对照片，再来拿骨头。" if photo else "我和 cici 还没说完呢。"
+			var english:="I’ll check the photo at the duty desk first, then come back for the bone." if photo else "I haven’t finished talking to cici yet."
+			campaign._talk({"speaker":"咸鱼","ambient":true,"turns":[{"speaker":"Anne","zh":line,"en":english}]},Callable(),true)
+			return
+		if not journey.select("mayor"):
+			_show_save_problem(campaign.localized_error(journey.last_error))
+			return
+	campaign.open_current(false,true)
 
 func _food_truck_offer()->void:
-	if _bone_order_due() and view=="world" and _shop_fronts.has("food_truck"):
+	if _truck_visit_due() and view=="world" and _shop_fronts.has("food_truck"):
 		_approach_shop_door("food_truck")
 		return
 	_close()

@@ -126,6 +126,7 @@ func _input(event:InputEvent)->void:
 		# Follow the hand, with resistance beyond the edge of the open register.
 		var left:float=maxf(-142.,106.-drag.spine.rest.x)
 		drag.spine.extract(Vector2(clampf(offset.x,left,145.),clampf(offset.y,-12.,88.)),true)
+		pull_prompt(pull)
 		if not lib.data.settings.get("reduce",false):
 			var drop:=minf(drag.spine.size.y-2.,maxf(0.,offset.y-10.)*.74)
 			for copy in canvas.get_children():
@@ -142,7 +143,7 @@ func _input(event:InputEvent)->void:
 		var delta:Vector2=pos-d.start
 		if d.has("side"):
 			if delta.length()<14 or delta.x*d.side < -210:turn(d.side)
-		elif delta.length()<14 or (delta.y>35 and absf(delta.x)<150) or (absf(delta.x)>42 and absf(delta.y)<90):
+		elif delta.length()<14 or pulled_clear(delta):
 			inspect(d.id)
 		else:release_stack(d.spine)
 
@@ -534,7 +535,8 @@ func search(s:String)->void:
 
 func spines()->void:
 	head(w("shop.indie"),L("小镇印本","Solmere editions"))
-	caption(w("hint.pull"),Rect2(241,204,477,58),22,INK)
+	if not lib.data.seen.get("shelf_pull",false) or route.get("practice",false):
+		caption(w("hint.pull"),Rect2(241,204,477,58),23,INK).name="PullHint"
 	var count:=Pile.ORDER.size()
 	var y:=342.
 	var above:Control
@@ -566,11 +568,27 @@ func spines()->void:
 				drag={"id":id,"start":spine.get_transform()*e.position,"spine":spine,"offset":spine.position-spine.rest}
 				spine.accept_event())
 	var index:=row("Catalogue",w("shop.index"),614,go.bind("index"),true)
+	row("OpenGuide",L("书店导览","Shop guide"),676,go.bind("guide",{"topic":8}),true)
 	above.focus_next=above.get_path_to(index)
 	index.focus_previous=index.get_path_to(above)
 	press_sample(route.get("sample","S%02d"%Pile.ORDER[0]))
 
+func pulled_clear(delta:Vector2)->bool:
+	return (delta.y>35 and absf(delta.x)<150) or (absf(delta.x)>42 and absf(delta.y)<90)
+
+func pull_prompt(delta:Vector2)->void:
+	var tip:=canvas.get_node_or_null("PullHint") as Label
+	if not tip:return
+	var text:=w("hint.pull")
+	var clear:=pulled_clear(delta)
+	if clear:text=L("松手，看看封面。","Let go to see the cover.")
+	elif delta.length()>=14:text=L("再往下拉一点。","Pull down a little farther.")
+	if tip.text==text:return
+	tip.text=text
+	tip.add_theme_color_override("font_color",RUST if clear else INK)
+
 func release_stack(spine:Pile,instant:=false)->void:
+	pull_prompt(Vector2.ZERO)
 	for copy in canvas.get_children():
 		if copy is Pile and copy.rest.y<=spine.rest.y:copy.extract(Vector2.ZERO,instant)
 
@@ -626,6 +644,8 @@ func inspect(id:String)->void:
 	var previous:Control
 	if route.screen=="indie":
 		route.sample=id
+		route.erase("practice")
+		if not lib.data.seen.get("shelf_pull",false):lib.store("seen","shelf_pull",true)
 		if animate_copy(id):previous=hold_canvas()
 	cue.emit("letter_lift")
 	go("inspect",{"id":id})
@@ -1216,8 +1236,8 @@ func reader()->void:
 		sound_bed.stream=preload("res://assets/audio/foley/sea_bed.ogg")
 		sound_bed.volume_db=float(settings.get("volume",-22))
 		sound_bed.play()
-	if not lib.data.seen.has("turn") and pages.size()>1:
-		if lib.store("seen","turn",true):notice(w("read.turn"))
+	if p==0 and canvas.has_node("Next") and not lib.data.seen.get("turn",false):
+		preload("res://scripts/bookshop/guide.gd").turn_hint(self,canvas.get_node("Next"))
 
 func place_ink(binding:String,n:int,box:Rect2,parent:Control)->void:
 	var texture:=Editions.imprint(binding,n)

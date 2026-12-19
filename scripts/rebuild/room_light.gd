@@ -50,7 +50,12 @@ static func attach(node:CanvasItem,room:String,minute:int)->void:
     mat.set_shader_parameter("loft_windows",room=="postal_loft")
     var lamps:Array=BULBS.get(room,[])
     for i in lamps.size():mat.set_shader_parameter("bulb_a" if i==0 else "bulb_b",lamps[i])
-    mat.set_shader_parameter("painted_bulb",1.0 if room in ["bookstore","postal_loft","tarot_shop"] else 0.0)
+    # The shell pendant is already shaded in the original. Only the second
+    # lamp in the bookshop needs to dim when the lights switch off.
+    var dim:=Vector2.ZERO
+    if room=="bookstore":dim=Vector2(0,1)
+    elif room in ["postal_loft","tarot_shop"]:dim=Vector2(1,0)
+    mat.set_shader_parameter("daylight_dim",dim)
     node.material=mat
     node.add_to_group("town_room_light")
     set_minute(node,minute,false)

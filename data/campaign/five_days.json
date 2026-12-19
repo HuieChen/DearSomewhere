@@ -813,7 +813,8 @@
           "speaker": "cici",
           "lines": [
             "昨天刚按完爪印，今天又把信叼回来了。邻镇想给它找个伴。",
-            "南星，你不想参加吗？"
+            "南星，你不想参加吗？",
+            "我来替它写回信吧。南星，选好了就按个爪印，我带回书信事务所去写。"
           ],
           "turns": [
             {
@@ -830,8 +831,8 @@
             },
             {
               "speaker": "Anne",
-              "zh": "我来替它写回信吧。",
-              "en": "I’ll write back for him."
+              "zh": "我来替它写回信吧。南星，选好了就按个爪印，我带回书信事务所去写。",
+              "en": "I’ll write back for him. Put your paw on the one you like, Star South. I’ll write it out at the Letter Office."
             }
           ],
           "title_en": "cici"
@@ -839,7 +840,7 @@
         {
           "kind": "choice",
           "place": "community_center",
-          "title": "替南星写回函",
+          "title": "让南星选回信",
           "options": [
             {
               "id": "decline",
@@ -853,7 +854,7 @@
             }
           ],
           "flag": "mayor_reply",
-          "title_en": "Reply for Star South"
+          "title_en": "Let Star South choose"
         },
         {
           "kind": "sequence",

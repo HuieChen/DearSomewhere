@@ -9,7 +9,7 @@ uniform vec4 bulb_b;
 uniform vec4 room_tint : source_color = vec4(1.0);
 uniform vec4 sky_tint : source_color = vec4(1.0);
 uniform float lamps : hint_range(0, 1);
-uniform float painted_bulb : hint_range(0, 1);
+uniform vec2 daylight_dim = vec2(0.0);
 uniform float counter_y = -1.0;
 uniform bool candle_at_right = false;
 uniform bool window_backlight = false;
@@ -74,7 +74,8 @@ void fragment() {
     float glass = 0.0;
     if (postal_windows) { glass = postal_sky(UV,ink); }
     if (loft_windows) { glass = loft_sky(UV,ink); }
-    float source = max(ellipse(UV,bulb_a,1.0),ellipse(UV,bulb_b,1.0));
+    vec2 bulbs = vec2(ellipse(UV,bulb_a,1.0),ellipse(UV,bulb_b,1.0));
+    float source = max(bulbs.x,bulbs.y);
     float pool = max(ellipse(UV,bulb_a,5.5),ellipse(UV,bulb_b,5.5));
     // Distant light lifts toward the horizon, including on the blank loft sky.
     float height = loft_windows ? smoothstep(.03,.22,UV.y) : smoothstep(.15,.58,UV.y);
@@ -86,8 +87,8 @@ void fragment() {
     float yellow_paint = smoothstep(0.32,0.53,ink.g-ink.b) *
                          smoothstep(0.67,0.83,ink.r);
     float star = star_area * yellow_paint;
-    // The author painted a pale bulb. Leave its glass visible in daylight.
-    lit *= 1.0-painted_bulb*source*(1.0-lamps)*0.22;
+    vec2 dim = bulbs * daylight_dim;
+    lit *= 1.0-max(dim.x,dim.y)*(1.0-lamps)*0.22;
     lit = mix(lit,ink*vec3(1.05,0.88,0.66),lamps*pool*(1.0-glass)*0.58);
     lit += lamps*source*vec3(0.28,0.19,0.065);
     lit = mix(lit, min(ink*vec3(1.08,1.08,1.08)+vec3(.04,.036,.008),vec3(1.0)),star*lamps);

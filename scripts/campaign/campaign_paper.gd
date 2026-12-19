@@ -153,6 +153,16 @@ func configure(owner_node:Node,data:Dictionary,kept:bool=false,waiting_id:String
             UI.place(shelving,self,Rect2(0,0,1600,900))
         elif step.kind=="cook":
             KitchenPiece.place_counter(self,int(controller.host.core.state.minute))
+        elif at_post_office_counter and expected_token=="returned_mayor:3":
+            # Keep the approved reply and its paw print on the same walnut
+            # surface as personal letters without touching the player's draft.
+            const Office=preload("res://modules/letter_office/desk_view.gd")
+            var table:=Control.new()
+            table.name="LetterOfficeTable"
+            table.mouse_filter=MOUSE_FILTER_IGNORE
+            UI.place(table,self,Office.SURFACE)
+            table.scale=Vector2(1600,900)/Office.SURFACE.size
+            table.draw.connect(Office.draw_surface.bind(table))
         elif at_post_office_counter:
             MailDesk.counter(self)
         else:
@@ -272,6 +282,9 @@ func configure(owner_node:Node,data:Dictionary,kept:bool=false,waiting_id:String
         area.position += Vector2(-86,-38)
         area.scale = Vector2.ONE * 1.18
         _desk_tab(close,Vector2(1458,754))
+        if expected_token=="returned_mayor:3":
+            var other:=UI.paper_action(self,_tr("写别的信","Other letters"),Rect2(84,750,215,56),_other_letters)
+            other.name="OtherLetters"
         notice.position = Vector2(92,531)
         notice.size = Vector2(900,65)
     if str(step.kind) == "pack":
@@ -1629,6 +1642,44 @@ static func sequence_caption(token:String, page:Dictionary, count:int, english:b
         _:
             return "Drop it in “Outgoing mail”" if english else "投进发信格"
 
+func _other_letters()->void:
+    if locked or controller.host.modal!=self:return
+    var hand:=area.get_node_or_null("LetterHandling") as LetterHandling
+    if hand!=null and (hand.tracking or hand.committing):return
+    var game=controller.host
+    request_close()
+    if not is_instance_valid(game.modal):game._open_workshop("seated")
+
+# Ink the chosen wording on the actual insert. Taking the paper early
+# finishes the stroke immediately and never delays a drag or a key press.
+func _write_reply(hand:LetterHandling)->void:
+    const Tools=preload("res://modules/letter_office/desk_tools.gd")
+    var ink:=hand.moving_art.find_child("PublicLetterSignoff",true,false) as Label
+    if ink==null or ink.text.is_empty():return
+    var feather:=Control.new()
+    feather.name="ReplyQuill"
+    feather.mouse_filter=MOUSE_FILTER_IGNORE
+    feather.scale=Vector2.ONE*.65
+    # The ink is clipped to its text column. The quill must cross the edge.
+    ink.get_parent().add_child(feather)
+    feather.draw.connect(Tools.pen.bind(feather,-Tools.NIB))
+    ink.visible_characters_behavior=TextServer.VC_CHARS_AFTER_SHAPING
+    ink.visible_characters=0
+    var stroke:=ink.create_tween()
+    stroke.tween_method(func(n:int):
+        ink.visible_characters=n
+        var glyph:=ink.get_character_bounds(n-1)
+        if glyph.has_area():feather.position=ink.position+glyph.end-Vector2(2,4),
+        1,ink.text.length(),clampf(ink.text.length()*.018,.6,1.2))
+    var finish:=func():
+        ink.visible_characters=-1
+        feather.hide()
+    stroke.tween_callback(finish)
+    hand.from_piece.button_down.connect(func():
+        if stroke.is_running():
+            stroke.kill()
+            finish.call(),CONNECT_ONE_SHOT)
+
 func _sequence() -> void:
     # The usual counter ink is cream on wood. This notice has its own paper.
     notice.add_theme_stylebox_override("normal",UI.label_stock(Color("f4e9d4"),Vector2(16,5)))
@@ -1668,6 +1719,8 @@ func _sequence() -> void:
     if event_id in ["portfolio", "dog_gift"]:
         hand.packed_contents = _packed_carton
     hand.configure(event_id,count,caption,_tr,sound,outbox_item if outgoing else "")
+    if event_id=="returned_mayor" and count==0 and not answer.has("actions"):
+        _write_reply(hand)
     if event_id=="cover_letter" and count==0:
         var read_draft:=UI.paper_action(area,_tr("读定稿","Read final draft"),Rect2(78,362,288,46),_toggle_cover)
         read_draft.name="ReviewCoverLetter"
