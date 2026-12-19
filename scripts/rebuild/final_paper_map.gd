@@ -16,7 +16,7 @@ const DESTINATION_NAMES={
 	"post_office":["邮局","Post office"],"chess_stall":["树下棋摊","Chess corner"],
 	"bookstore":["书店","Bookshop"],"tarot_shop":["塔罗店","Tarot shop"],
 	"record_store":["唱片店","Record shop"],"statue":["喷泉广场","Fountain square"],
-	"community_center":["社区中心","Community center"],"residential":["海阶居民楼","Seaside residences"],
+	"community_center":["社区中心","Community center"],"residential":["海阶居民楼","Sea Steps flats"],
 	"grocery":["杂货店","Grocery"],"market":["集市","Market"],"food_truck":["餐车","Food truck"],
 	"lookout":["观景台","Lookout"],"bus_stop":["公交站","Bus stop"]}
 const FADE_SECONDS:=0.16
@@ -170,12 +170,22 @@ func _notification(what:int)->void:
 var route_progress:=0.0:
 	set(value):route_progress=value;queue_redraw()
 
-func _sync_pointer_hover(viewport_point:Vector2)->void:
+func _sync_pointer_hover(viewport_point:Vector2)->Button:
 	# Button enter/exit signals can arrive after the pointer has already crossed
 	# into another building. Resolve against the current screen position so a
 	# stale signal cannot restore the previous destination caption.
 	var resolved:=_hotspot_at(viewport_point)
 	if not is_instance_valid(resolved):
+		# Let a slow hand get from a roof to its name. The narrow gap
+		# keeps the name visible but is never itself a travel target.
+		if is_instance_valid(_hovered_destination) and is_instance_valid(_name_hit) and _name_hit.visible:
+			var point:=get_global_transform_with_canvas().affine_inverse()*viewport_point
+			var strip:=_name_hit.get_rect()
+			var roof:=_hovered_destination.get_rect()
+			var across:=point.x>=maxf(strip.position.x,roof.position.x) and point.x<minf(strip.end.x,roof.end.x)
+			if across and point.y>=strip.end.y and point.y<roof.position.y:
+				_pointer_in_gap=false
+				return null
 		# Keep a valid target through a very short empty strip between hit areas.
 		# The process loop clears it after the grace window if the pointer really
 		# left the map, while a new landmark immediately replaces it.
@@ -183,16 +193,15 @@ func _sync_pointer_hover(viewport_point:Vector2)->void:
 			_pointer_in_gap=is_instance_valid(_hovered_destination)
 			_pointer_gap_elapsed=0.0
 		_keyboard_navigation=false
-		return
+		return null
 	_pointer_in_gap=false
 	_pointer_gap_elapsed=0.0
-	if resolved==_hovered_destination:
-		if not _keyboard_navigation:_show_destination(resolved)
-		return
+	var changed:=_keyboard_navigation or resolved!=_hovered_destination or resolved!=_caption_target
 	_hovered_destination=resolved
 	_last_pointer_position=viewport_point
 	_keyboard_navigation=false
-	_show_destination(resolved)
+	if changed:_show_destination(resolved)
+	return resolved
 
 func _show_destination(destination:Button)->void:
 	# Names and pins are input feedback, not tooltips. Resolve them in the same
@@ -340,8 +349,6 @@ func _input(event:InputEvent)->void:
 		if event.position!=_last_pointer_position:
 			_last_pointer_position=event.position
 			_sync_pointer_hover(event.position)
-			_keyboard_navigation=false
-			if is_instance_valid(_hovered_destination):_show_destination(_hovered_destination)
 			queue_redraw()
 	elif event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
 		_keyboard_navigation=false

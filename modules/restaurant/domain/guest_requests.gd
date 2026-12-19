@@ -148,9 +148,14 @@ static func plate_contrast(snapshot: Dictionary, catalog: Dictionary) -> String:
 			separated_ingredients = true
 	return "ingredients" if separated_ingredients else ""
 
+# Use the same colour groups at the shelf and at the first bite.
+static func colour_group(definition: Dictionary) -> int:
+	var colour := Color(str(definition.get("color", "cccccc")))
+	return roundi(colour.h * 8.0)
+
 static func plating_hint(guest: Dictionary) -> String:
 	match guest.get("brief_kind", ""):
-		"contrast": return "让客人分开尝两口。可以分开放食材，也可以只给一边淋酱。"
+		"contrast": return "两边摆不同食材。没盛汤时，也可以只给一边淋酱。"
 		"comfort": return "趁热端上。盛汤先选「汤碗」，再点「从锅盛汤」。"
 		"fresh": return "让清鲜的食材做主味，少加一点调料。"
 		"sweet": return "用本身带甜味的食材，酱汁少一点。"
@@ -270,6 +275,7 @@ static func review(snapshot: Dictionary, guest: Dictionary, catalog: Dictionary,
 	var ids: Dictionary = {}
 	var dry_edge := false
 	var set_egg := false
+	var kind := str(guest.get("brief_kind", "free"))
 	var colours: Dictionary = {}
 	var food_mass := 0.0
 	var fresh_mass := 0.0
@@ -293,9 +299,8 @@ static func review(snapshot: Dictionary, guest: Dictionary, catalog: Dictionary,
 		var marks: Array = state.get("char", [0.0,0.0])
 		dry_edge = dry_edge or (marks.size()>=2 and maxf(float(marks[0]),float(marks[1]))>.03)
 		set_egg = set_egg or (id=="egg" and float(state.get("egg_white_set",0))>=.95 and float(state.get("egg_yolk_set",0))<.90)
-		var colour := Color(str(definition.get("color", "cccccc")))
-		colours[roundi(colour.h * 8.0)] = true
-	var kind := str(guest.get("brief_kind", "free"))
+		if kind == "palette":
+			colours[colour_group(definition)] = true
 	var matched := false
 	var words: Array
 	var curious:bool = kind=="surprise" or guest.get("kind","")=="adventurous"
@@ -328,9 +333,10 @@ static func review(snapshot: Dictionary, guest: Dictionary, catalog: Dictionary,
 		if matched and guest.get("guess_ingredients", false):
 			words = ["番茄我尝出来了。另一样呢？", "I got the tomato. What was the other one?"] if ids.size() == 2 and ids.has("tomato") else ["猜不出来，还是你说吧。", "I give up. What was in it?"]
 	elif kind == "palette":
+		matched = colours.size() >= 2
 		if who == "mingming":
-			words = ["我今天穿得有这么素吗？", "Is my outfit really that plain?"] if colours.size() < 2 else ["还真有点像我这身。", "It does look a bit like my outfit."]
-		elif colours.size() < 2:
+			words = ["我今天穿得有这么素吗？", "Is my outfit really that plain?"] if not matched else ["还真有点像我这身。", "It does look a bit like my outfit."]
+		elif not matched:
 			words = ["我还以为颜色会多一点呢。", "I thought there'd be more colour."]
 		elif who == "zhou_xiaoliu":
 			words = ["这几个颜色我回去也试试。", "I might try those colours together when I get home."]

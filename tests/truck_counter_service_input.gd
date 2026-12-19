@@ -709,11 +709,84 @@ func check_full_swap(view:Control,basket) -> void:
 	await create_timer(.22).timeout
 	verify(basket.selected==original,"fast drop without an intermediate move swaps back")
 
+func check_colour_orders(game) -> void:
+	var session = game.Session.new()
+	session.setup()
+	var requests = game.GuestRequests
+	var en:bool = game.service.english
+	for who:String in ["mingming","zhou_xiaoliu","yuxingqing"]:
+		var guest := {"id":who}
+		requests.apply(guest,1,en)
+		var plain := {"id":who,"brief_kind":"free","brief_en":en}
+		session.dish = [{"id":"carrot","heat":8.0,"cut":true},{"id":"cucumber","heat":8.0,"cut":true}]
+		var meal:Dictionary = session.plate()
+		var base:int = session._evaluate(meal,plain).score
+		var pair:Dictionary = session._evaluate(meal,guest)
+		print("GUEST_COLOURS ",who," ",base," -> ",pair.score," ",pair.feedback)
+		verify(pair.score==base+8,"two contrasting colours earn the request bonus for "+who)
+		session.dish[1].id = "carrot"
+		var same:Dictionary = session.plate()
+		var single:Dictionary = session._evaluate(same,guest)
+		verify(single.score==session._evaluate(same,plain).score and single.feedback!=pair.feedback,"cutting one colour twice earns no bonus")
+		same.ingredients.append({"id":"oil","liquid_state":{"volume_ml":3.0}})
+		verify(not requests.review(same,guest,session._catalog,{}),"oil is not a second colour")
+		meal.raw_count = 1
+		var reply := {}
+		verify(not requests.review(meal,guest,session._catalog,reply) and reply.reason=="raw","undercooked food takes priority over colour")
+	var bites:={"ingredients":[{"id":"carrot","plate_position":[-.5,0.]},{"id":"carrot","plate_position":[.5,0.]}],
+		"presentation":{"strokes":[{"points":[[-.5,0.]],"amount_ml":2.0}]}}
+	verify(requests.plate_contrast(bites,session._catalog)=="sauce","dry bites can be dressed on one side")
+	bites.water_ml=100.
+	verify(requests.plate_contrast(bites,session._catalog)=="","broth shares a single sauce")
+	bites.ingredients[1].id="cucumber"
+	verify(requests.plate_contrast(bites,session._catalog)=="ingredients","different foods keep their contrast in broth")
+	var tip:String=game._word(requests.plating_hint({"brief_kind":"contrast"}))
+	verify(("broth" if en else "汤") in tip,"the contrast hint mentions broth")
+
+func check_order_keys(view:Control,flow) -> void:
+	var game=flow.game
+	if flow.phase=="board":
+		var board=game.board_closeup
+		var pieces:int=board.faces.size()
+		await click(flow.order_tab,view)
+		verify(flow.ticket.visible and board._armed,"checking an order keeps the blade in hand")
+		key(KEY_SPACE)
+		await process_frame
+		verify(not flow.ticket.visible and not flow.order_tab.button_pressed and board._armed and board.faces.size()==pieces,"first Space folds just the order with knife held")
+		if flow.ticket.visible:key(KEY_ESCAPE)
+		if not board._armed:await click_at(board.handle_point(),view)
+		return
+	var knob=game.pan_closeup.knob
+	await heat(view,1)
+	verify(game.session.heating and knob.has_focus(),"low heat before checking the order")
+	await click(flow.order_tab,view)
+	key(KEY_ESCAPE)
+	await process_frame
+	verify(not flow.ticket.visible and knob.has_focus(),"order returns keyboard focus to the dial")
+	key(KEY_UP)
+	await process_frame
+	verify(knob.level_index==2,"arrow changes heat after the order closes")
+	key(KEY_HOME)
+	await process_frame
+	verify(not game.session.heating,"Home switches off after checking the order")
+	if game.session.heating:await heat(view,0)
+	await heat(view,1)
+	await click(flow.order_tab,view)
+	key(KEY_HOME)
+	await process_frame
+	verify(not flow.ticket.visible and not game.session.heating,"Home works while reading the order")
+	if game.session.heating:await heat(view,0)
+
 func check_order_tab(view:Control,flow) -> void:
 	await click(flow.order_tab,view)
 	await process_frame
 	verify(flow.ticket.is_visible_in_tree() and flow.ticket.text==flow.basket.order.text,"same guest order on "+flow.phase)
 	verify(flow.ticket.size.y>=flow.ticket.get_minimum_size().y and flow.ticket.get_global_rect().end.x<1080,"order leaves room for the stove")
+	print("ORDER_SIZE ",flow.phase," ",flow.ticket.size," lines=",flow.ticket.get_line_count())
+	verify(flow.ticket.size.y <= 48*flow.ticket.get_line_count()+36,"order paper hugs the actual lines on first open")
+	if flow.ticket.get_line_count()==1:
+		var ink_width:float = flow.ticket.get_theme_font("font").get_string_size(flow.ticket.text,HORIZONTAL_ALIGNMENT_LEFT,-1,flow.ticket.get_theme_font_size("font_size")).x
+		verify(flow.ticket.size.x<=maxf(276,ink_width+65),"short order leaves the working surface clear")
 	await snap("request-"+flow.phase)
 	var paper:Vector2 = flow.ticket.get_global_rect().get_center()
 	await wheel_shelf(view,MOUSE_BUTTON_WHEEL_DOWN,paper)
@@ -959,6 +1032,10 @@ func visit(day:int,place:String,minute:int)->void:
 	verify(basket.selected.is_empty() and game._stock.get(id,true),"miss and return never debit")
 	await swipe(view,[pick_point,pick_point.lerp(end,.5),end])
 	await create_timer(.2).timeout
+	if day==1 and game.session.current_customer.get("brief_kind")=="palette":
+		turner_pointer(view,Vector2(570,620),"hover")
+		await process_frame
+		verify(("colour" if flow.english else "颜色") in basket.label.text and not basket.next.disabled,"a second colour is suggested without blocking the board")
 	await snap("chosen")
 	if day==1:
 		for extra in ["tomato","egg"]:
@@ -990,7 +1067,9 @@ func visit(day:int,place:String,minute:int)->void:
 	if not await wait_stage(flow,"board"):return
 	await create_timer(.32).timeout
 	await snap("board")
-	if day==1: await check_order_tab(view,flow)
+	if day==1:
+		check_colour_orders(game)
+		await check_order_tab(view,flow)
 	if not verify(board.visible and board.faces.size()==(2 if day==5 else 1) and not w._held,"live food unpacked"):return
 	var food:RigidBody2D
 	for face in board.faces.values():
@@ -1023,6 +1102,7 @@ func visit(day:int,place:String,minute:int)->void:
 		await click_at(board.handle_point(),view)
 		verify(board._armed,"take actual knife handle before cutting")
 		if day==1:
+			await check_order_keys(view,flow)
 			key(KEY_SPACE)
 			await process_frame
 			verify(not board._armed and board.visible and not game.modal.visible,"space rests the knife on the board")
@@ -1092,6 +1172,7 @@ func visit(day:int,place:String,minute:int)->void:
 	await snap("pan")
 	if day==1:
 		await check_order_tab(view,flow)
+		await check_order_keys(view,flow)
 		var dial:Vector2=pan.knob.get_global_transform_with_canvas()*pan.knob.CENTER
 		turner_pointer(view,dial,"hover")
 		await create_timer(.52).timeout

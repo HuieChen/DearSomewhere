@@ -466,6 +466,9 @@ func _tool_shortcut(code:Key)->bool:
 		if not in_bag and modal.name not in ["MapInspection","CampaignTasks"]:return false
 		var focused:=get_viewport().gui_get_focus_owner()
 		if focused is LineEdit or focused is TextEdit:return false
+		if modal.name=="CampaignTasks" and action=="map" and modal.has_meta("resume_task_sheet"):
+			_map(modal.get_meta("resume_task_sheet"),false)
+			return true
 		if modal.name=="MapInspection" and action=="book" and modal.has_node("BookFromMap"):
 			modal.get_node("BookFromMap").pressed.emit()
 			return true
@@ -1618,6 +1621,7 @@ func _world(arrival:String="") -> void:
 	road.can_walk=func():return view=="world" and not busy and (not is_instance_valid(modal) or (modal.has_method("allows_world_walk") and modal.allows_world_walk()))
 	road.can_interact=func():return view=="world" and not busy and not is_instance_valid(modal)
 	UI.place(road,stage,Rect2(0,0,1600,900))
+	road.enable_sky(sound)
 	walker=road.courier
 	if not arrival.is_empty():preload("res://scripts/rebuild/street_arrival.gd").place(road,arrival)
 	road.map_requested.connect(_map)
