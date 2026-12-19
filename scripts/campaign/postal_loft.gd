@@ -8,7 +8,15 @@ const Art = preload("res://scripts/campaign/campaign_art.gd")
 const KeepsakeWords = preload("res://scripts/campaign/heirloom_words.gd")
 const Mail = preload("res://scripts/campaign/authored_mail.gd")
 const ROOM := Rect2(0, 0, 1600, 900)
-const BED := Rect2(426, 472, 501, 263)
+# Room coordinates of the pillows, duvet and footboard in LoftArtwork.
+# Avoid extending Rest onto the bedside table, the photo pile or the rug.
+const BED := Rect2(380, 264, 594, 504)
+const BED_EDGE := [
+    Vector2(550,292), Vector2(695,268), Vector2(866,282), Vector2(866,359),
+    Vector2(900,380), Vector2(970,595), Vector2(949,702), Vector2(897,727),
+    Vector2(605,765), Vector2(510,731), Vector2(415,703), Vector2(385,602),
+    Vector2(473,435), Vector2(505,420), Vector2(532,368), Vector2(578,360)
+]
 const NOTEBOOK := Rect2(69, 327, 186, 73)
 const OBJECTS := [
     [Rect2(1132, 322, 100, 67), Rect2(1341, 147, 41, 62)],
@@ -36,9 +44,17 @@ const LAST_LETTER := [Vector2(958,357),Vector2(1011,353),Vector2(1018,376),Vecto
 
 # Photographs and loose letters supply their own drawn vertices. Baked props
 # have no separate silhouette, so their target is a small glint on the painting.
+# A slip is only 11 px high on a 960-pixel-wide window. Give fingers and
+# the mouse some leeway without enlarging the visible paper. Added
+# after the bed so grabbing the slip can never also start the next day.
+class PillowNote extends TextureButton:
+    func _has_point(point:Vector2)->bool:
+        return Rect2(Vector2.ZERO,size).grow(14).has_point(point)
+
 class RoomTarget extends Button:
     var cue: CanvasItem
     var sheet: Polygon2D
+    var outline := PackedVector2Array()
     var hint := 0.0:
         set(value):
             hint=value
@@ -49,6 +65,7 @@ class RoomTarget extends Button:
             cue.modulate.a = 1.0 if is_hovered() or has_focus() else hint
 
     func _has_point(point: Vector2) -> bool:
+        if not outline.is_empty():return Geometry2D.is_point_in_polygon(point,outline)
         if not is_instance_valid(sheet):return Rect2(Vector2.ZERO,size).has_point(point)
         var local:=sheet.to_local(get_global_transform()*point)
         if Geometry2D.is_point_in_polygon(local,sheet.polygon):return true
@@ -139,10 +156,11 @@ func configure(value: Node) -> void:
                 controller.host.modal.tree_exited.connect(letter.show,CONNECT_ONE_SHOT),letter)
     var day: int = controller.journey.state.day
     if day < 5:
-        _hotspot("CampaignSleep", controller.host._tr("休息", "Rest"), BED, _rest)
+        var rest := _hotspot("CampaignSleep", controller.host._tr("休息", "Rest"), BED, _rest)
+        for vertex:Vector2 in BED_EDGE:rest.outline.append(vertex-BED.position)
     if day>=4 and "Rest" not in KeepsakeWords.read(controller.journey).words:
         # A corner of the real slip protrudes below the spotted pillow.
-        var corner:=TextureButton.new()
+        var corner:=PillowNote.new()
         corner.name="PillowSlip"
         corner.texture_normal=preload("res://scripts/campaign/task_slip.gd").texture("rows")
         corner.ignore_texture_size=true

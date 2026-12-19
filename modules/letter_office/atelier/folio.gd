@@ -113,7 +113,10 @@ class PrintJob extends RefCounted:
 		WorkerThreadPool.wait_for_task_completion(task)
 		if done.is_valid():done.call(self)
 
+# Two decoders feed at most one spread of ready images. Decoding
+# the next file need not wait for the GPU to take the previous one.
 var warming:Dictionary={}
+var uploads:Dictionary={}
 var visible_ids:Array=[]
 var waiting:Dictionary={}
 var upcoming:Array[String]=[]
@@ -191,12 +194,12 @@ func request_prints(ids:Array,visible_now:=false)->void:
 		var file:String=info.get("path","")
 		if not info.has("offset") and not file.ends_with(".jpg.bin") and not file.ends_with(".jpg"):continue
 		if visible_now:waiting[id]=true
-		if not warming.has(id) and not id in upcoming:upcoming.append(id)
+		if not warming.has(id) and not uploads.has(id) and not id in upcoming:upcoming.append(id)
 	start_next()
 
 func start_next()->void:
 	if not is_inside_tree():return
-	while warming.size()<2 and not upcoming.is_empty():
+	while warming.size()<2 and uploads.size()+warming.size()<PRINTS_PER_SPREAD and not upcoming.is_empty():
 		var id:String=upcoming.pop_front()
 		if cache.has(id):
 			if waiting.erase(id) and waiting.is_empty() and not closed:show_prints()
@@ -210,9 +213,27 @@ func start_next()->void:
 func prepared(job:PrintJob)->void:
 	warming.erase(job.id)
 	if not is_inside_tree():return
-	keep_print(job.id,job.pixels)
-	if waiting.erase(job.id) and waiting.is_empty() and not closed:show_prints()
+	uploads[job.id]=job.pixels
+	set_process(true)
 	start_next()
+
+func _process(_delta:float)->void:
+	# Prioritize what the player just asked for. Upload a single
+	# speculative texture at a time, or up to two visible ones.
+	var budget_end:=Time.get_ticks_usec()+1400
+	for i in 2:
+		if uploads.is_empty():break
+		var id:String=uploads.keys()[0]
+		for visible_id:String in waiting:
+			if uploads.has(visible_id):
+				id=visible_id
+				break
+		keep_print(id,uploads[id])
+		uploads.erase(id)
+		if waiting.erase(id) and waiting.is_empty() and not closed:show_prints()
+		start_next()
+		if waiting.is_empty() or Time.get_ticks_usec()>=budget_end:break
+	set_process(not uploads.is_empty())
 
 func texture(id:String)->Texture2D:
 	if not eligible(id):return null
@@ -228,6 +249,7 @@ func texture(id:String)->Texture2D:
 	return cache.get(id)
 
 func _ready()->void:
+	set_process(false)
 	size=Vector2(544,553)
 	position=Vector2(23,166)
 	tooltip_text=office.t("打开素材夹","Open the folio")
