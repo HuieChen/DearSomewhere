@@ -38,10 +38,21 @@ func key(code:Key)->void:
     for down:bool in [true,false]:
         var event:=InputEventKey.new();event.keycode=code;event.pressed=down
         root.push_input(event,true);await process_frame
-func arc(angle:float,steps:int=32)->void:
-    var vector:=last_pointer-Seal.WINDING_CENTER
+# Test input follows the measured 240 px spacing in the source artwork.
+# End-to-end tests use freehand ovals, independent of this calibrated route.
+func around(angle:float,radius:float=124.0)->Vector2:
+    var run:=110.0*PI+240.0
+    var d:=fposmod(angle*run/PI-74,2.0*run)
+    if d<run-240:return Vector2(769,750)+Vector2.from_angle(-d/110.0)*radius
+    if d<run:return Vector2(769-radius,990+d-run)
+    if d<run*2-240:return Vector2(769,990)+Vector2.from_angle(PI-(d-run)/110.0)*radius
+    return Vector2(769+radius,750+run*2-d)
+
+func arc(angle:float,steps:int=32,radius:float=124.0)->void:
+    var start:float=seal.signed_angle
+    await move(around(start,radius))
     for i in range(1,steps+1):
-        await move(Seal.WINDING_CENTER+vector.rotated(-angle*float(i)/steps))
+        await move(around(start+angle*float(i)/steps,radius))
 func shot(name:String)->void:
     if out.is_empty() or DisplayServer.get_name()=="headless":return
     await RenderingServer.frame_post_draw
@@ -58,7 +69,7 @@ func run()->void:
         check(not seal.opening and is_zero_approx(seal.unwound),"click keeps knot tied "+str(factor))
         await mouse(Seal.STRING_END,true)
         var packet:=InputEventMouseMotion.new()
-        var first_arc:=Seal.WINDING_CENTER+(Seal.STRING_END-Seal.WINDING_CENTER).rotated(.3)
+        var first_arc:=around(-.3)
         packet.position=screen(first_arc)
         packet.global_position=packet.position
         root.push_input(packet,true)
@@ -81,7 +92,7 @@ func run()->void:
             await move(Seal.STRING_END)
         check(is_zero_approx(seal.unwound),"crossing the centre cannot manufacture turns "+str(factor))
         await move(Seal.STRING_END)
-        await arc(1.2,2)
+        await arc(1.2,3)
         check(absf(seal.unwound-1.2)<.01,"fast valid movement resumes immediately after a centre crossing "+str(factor))
         await mouse(last_pointer,false)
         await fresh(factor)
@@ -131,7 +142,7 @@ func run()->void:
                 var x:=start_tip.length()-horizontal+horizontal*cos(angle)
                 var y:=94.0*sin(angle)
                 await move(Seal.WINDING_CENTER+basis*x+basis.orthogonal()*y)
-            check(seal.opening==(lap==1),"eccentric lap "+str(lap+1)+" direction "+str(sign_value))
+            check(not seal.opening and seal.unwound<TAU,"upper-only orbit misses the lower button "+str(lap+1)+" direction "+str(sign_value))
             check((Seal.Cord.fastened_path(seal.unwound).size()==1)==seal.opening,"the last visible wrap and the release agree")
         await mouse(last_pointer,false)
         await create_timer(.4).timeout
@@ -143,7 +154,7 @@ func run()->void:
     check(not seal.armed,"pulling the tied end straight to full reach stays sealed")
     for i in range(1,17):await move(pivot+ray.rotated(-2.4*i/16.0)*640.0)
     var paid_out:float=seal.unwound
-    check(absf(paid_out-2.4)<.02,"winding continues outside the physical cord length")
+    check(is_zero_approx(paid_out),"turning outside the physical reach cannot loosen a button")
     await mouse(pivot+ray.rotated(-2.4)*640.0,false)
     check(not seal.opening and is_equal_approx(seal.unwound,paid_out),"letting go of the taut end keeps the completed turns")
     await mouse(seal.end_point,true)
@@ -155,7 +166,7 @@ func run()->void:
     await mouse(seal.end_point,true)
     await arc(Seal.UNWIND_ANGLE-seal.unwound+.02)
     await mouse(last_pointer,false);await create_timer(.6).timeout
-    check(seal.flap==1.0 and opened==9,"upper-left route opens only after the entire winding")
+    check(seal.flap==1.0 and opened==7,"upper-left route opens only after the entire winding")
     for missing in [.40,.08,.01]:
         await fresh()
         await mouse(Seal.STRING_END,true)
@@ -171,8 +182,7 @@ func run()->void:
     for radius in [63.0,75.0,110.0]:
         await fresh()
         await mouse(Seal.STRING_END,true)
-        await move(pivot+ray*radius)
-        await arc(2.5,32)
+        await arc(2.5,32,radius)
         check(absf(seal.unwound-2.5)<.01,"tracing the painted rim preserves half a turn at radius "+str(radius))
         var paid:float=seal.unwound
         var before_hit:=last_pointer
@@ -181,7 +191,7 @@ func run()->void:
         await move(before_hit)
         await mouse(last_pointer,false)
         await mouse(seal.end_point,true)
-        await arc(Seal.UNWIND_ANGLE-paid+.02,40)
+        await arc(Seal.UNWIND_ANGLE-paid+.02,40,radius)
         check(seal.armed,"rim route resumes after contact and regrip "+str(radius))
         await mouse(last_pointer,false);await create_timer(.6).timeout
     await fresh()
@@ -195,7 +205,7 @@ func run()->void:
     check(not seal.opening,"eleven net taps cannot skip the last turn")
     await key(KEY_LEFT)
     await create_timer(.6).timeout
-    check(seal.flap==1.0 and opened==16,"keyboard follows the same complete winding")
+    check(seal.flap==1.0 and opened==14,"keyboard follows the same complete winding")
     for factor in [.7,1.0,1.25]:
         await fresh(factor)
         # The supplied screenshot has the tip above both buttons, outside the envelope.

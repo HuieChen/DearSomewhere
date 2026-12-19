@@ -62,7 +62,8 @@ static func rest_point(tip:Vector2)->Vector2:
 
 static func _curve(start:Vector2,tip:Vector2)->PackedVector2Array:
     var chord:=tip-start
-    var control:=start+chord*.47-chord.orthogonal()*.108
+    # The first pickup must stay on the brush stroke of the supplied tail.
+    var control:=TAIL_CONTROL if start.is_equal_approx(TAIL_START) and tip.is_equal_approx(TAIL_END) else start+chord*.47+chord.orthogonal()*.108
     var points:=PackedVector2Array()
     # The paper cap hides the windings. Follow the shallow original ink curve
     # with one visible tail, throughout both turns.
@@ -71,20 +72,18 @@ static func _curve(start:Vector2,tip:Vector2)->PackedVector2Array:
         points.append(start.lerp(control,t).lerp(control.lerp(tip,t),t))
     return points
 
-# Trace the two dark legs on the supplied photograph. They meet underneath
-# the lower stud, so the free end can peel one leg and then the other.
-static func _bridge(left:bool)->PackedVector2Array:
-    var leg:=PackedVector2Array()
-    var start:=Vector2(737,798) if left else Vector2(805,939)
-    var middle:=Vector2(732,872) if left else Vector2(816,869)
-    var end:=Vector2(738,939) if left else Vector2(800,798)
-    leg.append(Vector2(738,757) if left else LOWER_STUD)
+# Two superposed turns follow the supplied ink at both sides. Only
+# the ends are covered by the cardboard discs. The winding can be
+# followed from either side of the overlapping tail.
+static func _loop(width:float)->PackedVector2Array:
+    var line:=PackedVector2Array()
     for i in 21:
-        var t:=i/20.0
-        leg.append(start.lerp(middle,t).lerp(middle.lerp(end,t),t))
-    if not left:leg.append(Vector2(807,767))
-    leg.append(LOWER_STUD if left else TAIL_START)
-    return leg
+        var t:=float(i)/20.0
+        line.append(PIVOT+Vector2(width+6.0*sin(PI*t),240.0*t))
+    for i in range(1,17):line.append(LOWER_STUD+Vector2.from_angle(PI*i/16.0)*width)
+    for i in range(1,21):line.append(LOWER_STUD-Vector2(width,240.0*i/20.0))
+    for i in range(1,17):line.append(PIVOT+Vector2.from_angle(PI+PI*i/16.0)*width)
+    return line
 
 static func path_length(path:PackedVector2Array)->float:
     var length:=0.0
@@ -104,19 +103,120 @@ static func _remaining_leg(leg:PackedVector2Array,fraction:float)->PackedVector2
             break
     return kept
 
-static var inner_leg:=_bridge(true)
-static var outer_leg:=_bridge(false)
-static var wrapped_length:=path_length(inner_leg)+path_length(outer_leg)
+static var inner_leg:=_loop(33.0)
+static var outer_leg:=_loop(37.0)
+# The tied end passes under the top disc to the centre rivet.
+static var anchor:=PackedVector2Array([PIVOT,PIVOT+Vector2(0,-24)])
+static var wrapped_length:=path_length(anchor)+anchor[-1].distance_to(inner_leg[0])+path_length(inner_leg)+path_length(outer_leg)+4.0+(TAIL_START-outer_leg[-1]).length()
 
-static func fastened_path(unwound:float)->PackedVector2Array:
-    var path:=_remaining_leg(inner_leg,wound_angle(1,unwound)/TAU)
-    if unwound<TAU:
-        var outer:=_remaining_leg(outer_leg,wound_angle(0,unwound)/TAU)
-        outer.remove_at(0)
-        path.append_array(outer)
-    return path
+static func fastened_path(unwound:float,reverse:bool=false)->PackedVector2Array:
+    var path:=inner_leg.duplicate()
+    var outer:=outer_leg.duplicate()
+    if reverse:
+        path.reverse()
+        outer.reverse()
+    path=anchor+path
+    path.append_array(outer)
+    path.append(TAIL_START)
+    var left:=clampf(1.0-unwound/WOUND_ARC,0.0,1.0)
+    return _remaining_leg(path,left)
 
-static func _loose_bend(start:Vector2,end:Vector2,length:float,prior:=PackedVector2Array(),lead:=Vector2.ZERO)->PackedVector2Array:
+# The freed cord settles on the blank paper to the right of the pins.
+# Do not derive its bend from the direction of the chord. The chord turns
+# through 180 degrees when the fingers cross the last point of contact.
+static func _lay_thread(a:Vector2,b:Vector2,length:float,prior:PackedVector2Array)->PackedVector2Array:
+    var span:=a.distance_to(b)
+    var step:=(b-a)/SAMPLES
+    var points:=PackedVector2Array([a])
+    for i in range(1,SAMPLES):points.append(a+step*i)
+    points.append(b)
+    if length<=span+.002:return points
+    var move_a:=Vector2.ZERO
+    var move_b:=Vector2.ZERO
+    var carry:=0.0
+    if prior.size()==points.size():
+        move_a=a-prior[0]
+        move_b=b-prior[-1]
+        var motion:=move_a.length()+move_b.length()
+        if motion<.0001 and absf(path_length(prior)-length)<.03:return prior.duplicate()
+        carry=exp(-motion/maxf(14.0,(length-span)*.16))
+    var center:=(a+b)*.5
+    var rest:=Vector2(1,.63).normalized()
+    var blank:=(PIVOT+LOWER_STUD)*.5+rest*320.0
+    var spread:=smoothstep(365.0,1215.0,length)
+    var along:=rest.lerp(center.direction_to(blank),spread).normalized()
+    if along.is_zero_approx():along=rest
+    var side:=along.orthogonal()
+    var offsets:=PackedVector2Array([Vector2.ZERO])
+    # Friction carries material through consecutive frames. Only the fibres
+    # near the hand and at the release point move with their respective end.
+    for i in range(1,SAMPLES):
+        var t:=i/float(SAMPLES)
+        var phase:=TAU*(t-.078*sin(TAU*t))
+        var bow:=along*(1.0-cos(phase))*.5+side*sin(phase)*.445
+        var at:=a.lerp(b,smoothstep(0,1,t))+bow*(length/PI)
+        if carry>0.0:
+            var old:=prior[i]+move_a*(1.0-smoothstep(0.0,.38,t))+move_b*smoothstep(.62,1.0,t)
+            at=at.lerp(old,carry)
+        offsets.append(at-points[i])
+    offsets.append(Vector2.ZERO)
+    var segments:=PackedVector2Array()
+    for i in SAMPLES:segments.append(offsets[i+1]-offsets[i])
+    _fit_bow(points,offsets,segments,length)
+    _relax_kink(points,length)
+    if prior.size()==points.size() and span<length*.97:
+        # The hand may change sides faster than the length on the paper can
+        # turn. Carry the old lay along first, then spread the turn locally.
+        var travel:=.70*(move_a.length()+move_b.length())+2.0
+        var drift:=points[SAMPLES>>1].distance_to(prior[SAMPLES>>1])
+        if drift>travel:
+            for i in range(1,SAMPLES):
+                var old:=prior[i]+move_a.lerp(move_b,float(i)/SAMPLES)
+                points[i]=old.lerp(points[i],travel/drift)
+            _restore_length(points,length)
+            _distribute_turn(points,length)
+    return points
+
+static func _distribute_turn(line:PackedVector2Array,length:float)->void:
+    # Share the sharp turn between adjacent links. Both endpoints stay
+    # pinned. Distribute the residual error in proportion to material length.
+    for iteration in 14:
+        var link:=PackedVector2Array()
+        var angles:=PackedFloat32Array()
+        var peak:=0.0
+        for i in SAMPLES:
+            link.append(line[i+1]-line[i])
+            if i>0:
+                var turn:=link[i-1].angle_to(link[i])
+                angles.append(turn)
+                peak=maxf(peak,absf(turn))
+        if peak<.60:return
+        for i in angles.size():
+            if absf(angles[i])<.36:continue
+            link[i]=link[i].rotated(.27*angles[i])
+            link[i+1]=link[i+1].rotated(-.27*angles[i])
+        var error:=line[0]-line[-1]
+        for segment in link:error+=segment
+        for i in range(SAMPLES-1):
+            line[i+1]=line[i]+link[i]-error*(link[i].length()/length)
+        _restore_length(line,length)
+    _relax_kink(line,length)
+
+static func _fit_bow(points:PackedVector2Array,offset:PackedVector2Array,segments:PackedVector2Array,length:float)->void:
+    var start:=points[0]
+    var step:=(points[-1]-start)/segments.size()
+    var low:=0.0
+    var high:=8.0
+    for iteration in 21:
+        var scale:=(low+high)*.5
+        var used:=0.0
+        for segment in segments:used+=(step+segment*scale).length()
+        if used<length:low=scale
+        else:high=scale
+    for i in range(1,segments.size()):
+        points[i]=start+step*i+offset[i]*low
+
+static func _loose_bend(start:Vector2,end:Vector2,length:float)->PackedVector2Array:
     # An open arc of equal links. Solve the chord of the rendered polygon,
     # not its ideal circle, so the ink cannot stretch or switch sides.
     var chord:=end-start
@@ -136,24 +236,21 @@ static func _loose_bend(start:Vector2,end:Vector2,length:float,prior:=PackedVect
         points.append(points[-1]+link)
         link=link.rotated(-2.0*low/SAMPLES)
     points.append(end)
-    if prior.size()==points.size():
-        var rest_arc:=points.duplicate()
-        _lay_thread(points,prior,length,lead)
-        _relax_kink(points,rest_arc,length)
     return points
 
 # Shorten a tight fold by spreading the bend across neighbouring fibres,
 # then restore the material length without moving either end of the string.
-static func _relax_kink(line:PackedVector2Array,rest_arc:PackedVector2Array,length:float)->void:
-    for sweep in 10:
-        var kink:=false
+static func _relax_kink(line:PackedVector2Array,length:float)->void:
+    if not _has_fold(line):return
+    var rest_arc:=_loose_bend(line[0],line[-1],length)
+    # If the pull needs straightening, stay on the side already occupied by
+    # the material. A fixed choice flips a whole loop as the end crosses it.
+    var axis:=(line[-1]-line[0]).normalized().orthogonal()
+    if (line[16]-line[0]).dot(axis)*(rest_arc[16]-line[0]).dot(axis)<0.0:
         for i in range(1,SAMPLES):
-            var a:=line[i]-line[i-1]
-            var b:=line[i+1]-line[i]
-            if a.dot(b)<.82*a.length()*b.length():
-                kink=true
-                break
-        if not kink:return
+            rest_arc[i]-=2*axis*axis.dot(rest_arc[i]-line[0])
+    for sweep in 10:
+        if sweep>0 and not _has_fold(line):return
         if sweep==9:
             for i in range(1,SAMPLES):line[i]=rest_arc[i]
             return
@@ -165,6 +262,13 @@ static func _relax_kink(line:PackedVector2Array,rest_arc:PackedVector2Array,leng
             before=pt
         _restore_length(line,length)
 
+static func _has_fold(line:PackedVector2Array)->bool:
+    for i in range(1,SAMPLES):
+        var a:=line[i]-line[i-1]
+        var b:=line[i+1]-line[i]
+        if a.dot(b)<.82*a.length()*b.length():return true
+    return false
+
 static func _restore_length(line:PackedVector2Array,length:float)->void:
     var step:=(line[-1]-line[0])/SAMPLES
     var offsets:=PackedVector2Array([Vector2.ZERO])
@@ -174,125 +278,55 @@ static func _restore_length(line:PackedVector2Array,length:float)->void:
         segments.append(offsets[-1]-offsets[-2])
     _fit_bow(line,offsets,segments,length)
 
-static func _lay_thread(points:PackedVector2Array,prior:PackedVector2Array,length:float,lead:Vector2)->void:
-    # The fingers pull the nearby fibres first. Carry the rest of the strand
-    # along the paper, instead of revolving a rigid arc around its chord.
-    var start:=points[0]
-    var end:=points[-1]
-    var travel:=start.distance_to(prior[0])+end.distance_to(prior[-1])
-    var span:=start.distance_to(end)
-    if span>=length-.05:return
-    var slack:=length-span
-    var carried:=exp(-travel/maxf(12.0,slack*.22))
-    var previous_bend:=prior[SAMPLES>>1]-(prior[0]+prior[-1])*.5
-    var bend:=points[SAMPLES>>1]-(start+end)*.5
-    var angle:=0.0
-    if previous_bend.length_squared()>4.0:
-        # At a nearly closed loop the chord can flip in a single pixel.
-        var delta:=previous_bend.angle_to(bend)
-        var limit:=travel*10.0/length
-        angle=(clampf(delta,-limit,limit)-delta)*(1.0-smoothstep(.15,.48,span/length))
-    var offset:=PackedVector2Array([Vector2.ZERO])
-    for i in range(1,SAMPLES):
-        var t:=i/float(SAMPLES)
-        var baseline:=start.lerp(end,t)
-        var shape:=(points[i]-baseline).rotated(angle)
-        var belly:=4.0*t*(1.0-t)
-        # A slight downward sag, strongest away from the two ends.
-        shape+=Vector2.DOWN*slack*.11*belly
-        var old:=prior[i].lerp((prior[i-1]+prior[i+1])*.5,.45)
-        var anchor_weight:=smoothstep(.0,.34,t)
-        var pull:=smoothstep(.63,1.0,t)
-        old+=(start-prior[0])*(1.0-anchor_weight)+(end-prior[-1])*pull
-        offset.append(shape.lerp(old-baseline,carried))
-    offset.append(Vector2.ZERO)
-    # Keep the exact amount of material, with no lag at either end.
-    var step:=(end-start)/SAMPLES
-    var segments:=PackedVector2Array()
-    for i in SAMPLES:segments.append(offset[i+1]-offset[i])
-    # At the peel the stationary leg and the loose fibre are the same
-    # piece of string. Turn the first few links progressively, leaving the
-    # two button faces free to hide the direction change under each cap.
-    var clearance:=minf(start.distance_to(PIVOT),start.distance_to(LOWER_STUD))
-    var blend:=smoothstep(54.0,80.0,clearance)*smoothstep(0.0,.13,slack/length)
-    if blend>0.0 and not lead.is_zero_approx():
-        var turn:float=(step+segments[0]).angle_to(lead)*blend
-        var drift:=Vector2.ZERO
-        for i in 8:
-            var before:Vector2=step+segments[i]
-            var change:=before.rotated(turn*(1.0-smoothstep(-2.0,8.0,i)))-before
-            segments[i]+=change
-            drift+=change
-        var carry:=Vector2.ZERO
-        for i in range(1,SAMPLES+1):
-            carry+=segments[i-1]
-            offset[i]=carry-drift*smoothstep(.16,1.0,i/float(SAMPLES))
-            segments[i-1]=offset[i]-offset[i-1]
-    _fit_bow(points,offset,segments,length)
-
-static func _fit_bow(points:PackedVector2Array,offset:PackedVector2Array,segments:PackedVector2Array,length:float)->void:
-    var start:=points[0]
-    var step:=(points[-1]-start)/segments.size()
-    var low:=0.0
-    var high:=4.0
-    for iteration in 18:
-        var scale:=(low+high)*.5
-        var used:=0.0
-        for segment in segments:used+=(step+segment*scale).length()
-        if used<length:low=scale
-        else:high=scale
-    if high>=3.9999:return
-    for i in range(1,segments.size()):
-        points[i]=start+step*i+offset[i]*low
-
-# The last material still under tension is supported by a *button*. The
-# painted bridge is not nailed to the paper halfway between the two studs.
-# When a pull straightens the free section, let the last leg bow with it.
+# A pull bows the exposed bridge from the nearest stud. Pay for that
+# curve by straightening the hidden part under that same disc. Never
+# rotate or refit the slack already lying on the paper to round a corner.
 static func _seat_pull(wrap:PackedVector2Array,fibre:PackedVector2Array)->void:
-    if wrap.size()<3 or fibre.size()<3:return
+    if wrap.size()<4 or fibre.size()<2:return
     var at:=wrap[-1]
     var clearance:=minf(at.distance_to(PIVOT),at.distance_to(LOWER_STUD))
-    if clearance<=64.0:return
-    var turn:=absf((at-wrap[-2]).angle_to(fibre[1]-at))
-    var pressure:=smoothstep(.48,1.15,turn)*smoothstep(64,74,clearance)
-    if pressure<.001:return
-    var pin:=maxi(0,wrap.rfind(LOWER_STUD))
-    var leg:=wrap.slice(pin)
-    var fixed_length:=path_length(leg)
-    var loose_length:=path_length(fibre)
-    if minf(fixed_length,loose_length)<8.0:return
-    leg.append_array(fibre.slice(1))
-    var joined:=resample_grip(leg,0.0)
-    var total:=fixed_length+loose_length
-    # Relax the sharp corner on both sides. Keep both the metal pin and the
-    # pinch immobile, putting the lost arc length back into the broad bend.
-    for sweep in 9:
-        var prev:=joined[0]
-        for i in range(1,SAMPLES):
-            var pt:=joined[i]
-            joined[i]=pt.lerp((prev+joined[i+1])*.5,pressure*.84)
-            prev=pt
-    _restore_length(joined,total)
-    _relax_kink(joined,_loose_bend(joined[0],joined[-1],total),total)
-    if absf(path_length(joined)-total)>.05:return
-    var fixed_part:=_remaining_leg(joined,fixed_length/path_length(joined))
-    joined.reverse()
-    var free_part:=_remaining_leg(joined,loose_length/path_length(joined))
-    free_part.reverse()
-    free_part[0]=fixed_part[-1]
-    # Preserve the grip index without cutting corners on the curved part.
-    while free_part.size()<SAMPLES+1:
-        var longest:=0.0
-        var where:=1
-        for i in range(1,free_part.size()):
-            var d:=free_part[i-1].distance_squared_to(free_part[i])
-            if d>longest:
-                longest=d
-                where=i
-        free_part.insert(where,free_part[where-1].lerp(free_part[where],.5))
-    wrap.resize(pin)
-    wrap.append_array(fixed_part)
-    for i in range(SAMPLES+1):fibre[i]=free_part[i]
+    if clearance<=51.0:return
+    var pin:=wrap.size()-2
+    while pin>0 and minf(wrap[pin].distance_to(PIVOT),wrap[pin].distance_to(LOWER_STUD))>40.0:
+        pin-=1
+    var center:=PIVOT if wrap[pin].distance_to(PIVOT)<41.0 else LOWER_STUD
+    var entry:=pin
+    while entry>0 and wrap[entry-1].distance_to(center)<48.0:entry-=1
+    if entry+1>=pin:return
+    var a:=wrap[pin]
+    var run:=a.distance_to(at)
+    var pull:=at.direction_to(fibre[1])
+    if pull.is_zero_approx() or run<1.0:return
+    var section:=wrap.slice(entry,pin+1)
+    var budget:=path_length(wrap.slice(entry))
+    var room:=budget-section[0].distance_to(a)-run
+    var turn:=a.direction_to(at).angle_to(pull)
+    if absf(turn)<.12 or room<1.0:return
+    # A tangent arc has a real bend radius even on a nearly reversed
+    # pull. A cubic with opposed handles can pinch into a sharp V here.
+    var sign_turn:=signf(turn)
+    var radial:=pull.orthogonal()*sign_turn
+    var radius:=minf(minf(15.0,run*.32),room*.29)*smoothstep(51.0,72.0,clearance)
+    if radius<.25:return
+    var hub:=at-radial*radius
+    var first:=(a-hub).angle()+sign_turn*acos(radius/a.distance_to(hub))
+    var sweep:=fposmod(sign_turn*(radial.angle()-first),TAU)
+    var steps:=maxi(2,ceili(sweep/.16))
+    var bend:=PackedVector2Array([a])
+    for i in steps:
+        bend.append(hub+Vector2.from_angle(first+sign_turn*sweep*i/steps)*radius)
+    bend.append(at)
+    var target:=budget-path_length(bend)
+    if target<section[0].distance_to(a):return
+    var offset:=PackedVector2Array([Vector2.ZERO])
+    var segments:=PackedVector2Array()
+    for i in range(1,section.size()):
+        offset.append(section[i]-section[0].lerp(a,i/float(section.size()-1)))
+        segments.append(offset[-1]-offset[-2])
+    _fit_bow(section,offset,segments,target)
+    wrap.resize(entry)
+    wrap.append_array(section)
+    wrap.append_array(bend.slice(1))
 
 static func draw_fastening(canvas:Control,atlas:Texture2D,paper:Texture2D,fastened:PackedVector2Array,opacity:float)->void:
     var tint:=Color(1,1,1,opacity)
@@ -342,9 +376,8 @@ static func feed(fastened:PackedVector2Array,goal:Vector2,tail:PackedVector2Arra
         prior=prior.slice(0,SAMPLES+1)
     elif prior.size()>1 and (tail.size()>1 or prior.size()!=SAMPLES+1):
         prior=resample_grip(prior,distal)
-    var lead:=start-fastened[-2] if fastened.size()>1 else Vector2.ZERO
-    var fibre:=_loose_bend(start,held,reach,prior,lead)
-    if not prior.is_empty():_seat_pull(fastened,fibre)
+    var fibre:=_lay_thread(start,held,reach,prior)
+    _seat_pull(fastened,fibre)
     # Beyond a pinch, each link trails the one in front of it. Rotating a
     # rigid tail by the full hand angle makes the tip whip across the seal.
     var direction:=Vector2.ZERO
@@ -385,7 +418,24 @@ static func visible_tip(fibres:PackedVector2Array)->PackedVector2Array:
     return fibres
 
 static func draw_loose(canvas:Control,atlas:Texture2D,fibres:PackedVector2Array,opacity:float)->void:
-    if opacity>0.0:_ribbon(canvas,atlas,visible_tip(fibres),Color(1,1,1,opacity),true)
+    if opacity<=0.0:return
+    var shown:=visible_tip(fibres)
+    var tint:=Color(1,1,1,opacity)
+    _ribbon(canvas,atlas,shown,tint,true)
+    # The held tip can pass over material lying on the paper. Give the
+    # upper fibre its own soft edge at the crossing instead of a black knot.
+    for i in range(shown.size()-1,2,-1):
+        var start:=shown[i-1]
+        var end:=shown[i]
+        for j in range(1,i-1):
+            var crossing=Geometry2D.segment_intersects_segment(start,end,shown[j-1],shown[j])
+            if crossing==null:continue
+            var a:Vector2=crossing.move_toward(start,10.0)
+            var b:Vector2=crossing.move_toward(end,10.0)
+            if a.distance_to(b)<3.0:continue
+            canvas.draw_line(a,b,Color(.82,.67,.46,.66*opacity),10.5,true)
+            _ribbon(canvas,atlas,PackedVector2Array([a,b]),tint,false)
+            return
 
 static func _restore(canvas:Control,paper:Texture2D,a:Vector2,b:Vector2,c:Vector2,offset:Vector2,tint:Color)->void:
     var points:=PackedVector2Array()

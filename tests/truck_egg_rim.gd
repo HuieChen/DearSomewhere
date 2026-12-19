@@ -63,6 +63,16 @@ func visit(day:int,place:String,minute:int)->void:
 		await click_at(pos,view)
 		verify(not egg.get_meta("cut",false) and w._is_whole_egg(egg) and not w._board_cut_candidate(egg),"a knife cannot open the shell")
 		board.stop_gesture()
+	if day==5:
+		# A mixed board still accepts a direct cut on the vegetable.
+		var tomato:=Vector2.INF
+		for face in board.faces.values():
+			if face.body.get_meta("id")=="tomato":tomato=board.project(face.body.position,face.body)
+		if not verify(tomato.is_finite() and not board._armed,"tomato beside egg, knife parked"):return
+		await click_at(tomato,view)
+		await create_timer(.35).timeout
+		verify(board._armed and board.faces.size()==3 and w._is_whole_egg(egg),"click cuts the tomato only")
+		await snap("mixed-cut")
 	if day in [2,5]:
 		await click(board.get_node("AddPrep"),view)
 		if not verify(flow.phase=="pan" and not board.has_node("PreparedPortions"),"single tap tips tomato and reserves egg"):return

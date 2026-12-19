@@ -13,11 +13,13 @@ const LOWER_BUTTON := Cord.LOWER_STUD
 const STRING_END := Cord.TAIL_END
 const WINDING_CENTER := Cord.PIVOT
 const UNWIND_ANGLE := Cord.WOUND_ARC
-# Motion across the button does not unwind it. This is a progress guard, not a
-# collider: the held free end must keep following the pointer over the cap.
-# Reject a straight cut through the pin. A narrow, eccentric loop around
-# its edge still has a winding number and must keep its full angle.
-const MIN_GRIP_RADIUS := 12.0
+# The two paper discs and the taut bridge form a single obstacle.
+# Keep a little allowance inside the drawn rim for a fingertip.
+const INNER := 49.0
+const OUTER := 332.0
+const STUD_SPAN := LOWER_BUTTON.y-WINDING_CENTER.y
+const TURN_RADIUS := 110.0
+const PERIMETER := 2.0*STUD_SPAN+TAU*TURN_RADIUS
 const KEY_TAP := TAU / 6.0
 const KEY_REPEAT := TAU / 24.0
 static func add_address(face:Control,bounds:Rect2,english:bool)->Label:
@@ -65,9 +67,8 @@ var first_turn_felt:=false
 var previous_hand:=Vector2.ZERO
 var grip_offset:=Vector2.ZERO
 var beyond_grip:=PackedVector2Array()
-var pending_sweep:=0.0
-var crossing_from:=Vector2.ZERO
-var crossing_to:=Vector2.ZERO
+var interrupted:=false
+var start_phase:=0.0
 var seated:=PackedVector2Array()
 var moving_strand:=PackedVector2Array()
 var strand:=PackedVector2Array()
@@ -78,9 +79,9 @@ var tail_bias:=0.0:
         tail_bias=value
         queue_redraw()
 var end_point:Vector2:
-    get:return _paid_strand(Cord.fastened_path(unwound))[-1]
+    get:return _paid_strand(_attached())[-1]
 var armed:bool:
-    get:return unwound>=UNWIND_ANGLE and Cord.fastened_path(unwound).size()==1
+    get:return unwound>=UNWIND_ANGLE and _attached().size()==1
 
 
 func _ready()->void:
@@ -139,7 +140,7 @@ func _screen_grip(pixels:float)->float:
     return pixels/maxf(.1,density)
 
 func loose_grip_path()->PackedVector2Array:
-    return _paid_strand(Cord.fastened_path(unwound))
+    return _paid_strand(_attached())
 
 func _input(event:InputEvent)->void:
     if not pulling or opening:return
@@ -160,12 +161,17 @@ func _gui_input(event:InputEvent)->void:
         pulling=false
         moving_strand.clear()
         seated.clear()
-        crossing_from=Vector2.ZERO
+        interrupted=false
+        if is_zero_approx(unwound):start_phase=_phase(STRING_END)
         strand_turn=-1.0
         # Give a tap a visible turn and keep held arrows at the original speed.
         var increment:=KEY_REPEAT if event.is_echo() else KEY_TAP
         _turn(increment if event.is_action_pressed("ui_left",true) else -increment)
-        tail_bias=unwound-signed_angle
+        if unwound>0.0:
+            seated=_attached()
+            strand=Cord.feed(seated,_rim(start_phase+signed_angle,132.0),PackedVector2Array(),strand)
+            strand_turn=unwound
+            strand_bias=tail_bias
         accept_event()
     elif event.is_action_pressed("ui_accept"):
         accept_event()
@@ -175,6 +181,7 @@ func _gui_input(event:InputEvent)->void:
         var resting:=loose_grip_path()
         if grip_feedback:grip_feedback.kill()
         grip_lift=0.0
+        var at_rest:=moving_strand.is_empty()
         moving_strand=resting.duplicate()
         var pixel:=WINDING_CENTER+previous_hand
         var pinch:=resting[-1]
@@ -209,45 +216,85 @@ func _gui_input(event:InputEvent)->void:
                 moving_strand=Cord.resample_grip(resting,Cord.path_length(beyond_grip))
                 moving_strand[-1]=pinch
                 moving_strand.append_array(beyond_grip.slice(1))
-        pending_sweep=0.0
-        if previous_hand.distance_to(crossing_to)>_screen_grip(11.0):
-            crossing_from=Vector2.ZERO
+        # Catching the end while it is settling must not reset the bearing.
+        if at_rest and is_zero_approx(unwound):
+            start_phase=_phase(pinch)
+            interrupted=false
         pulling=true
         queue_redraw()
         accept_event()
+
+func _attached()->PackedVector2Array:
+    return Cord.fastened_path(unwound,signed_angle<0.0)
+
+# Unroll the outside of both studs. The straight runs measure movement
+# between them, the two semicircles measure the turn about each real pin.
+static func _phase(point:Vector2)->float:
+    var p:=point-WINDING_CENTER
+    var half:=PERIMETER*.5
+    var at:float
+    if p.y<0.0:
+        at=-p.angle()*TURN_RADIUS
+    elif p.y>STUD_SPAN:
+        at=half+(PI-(point-LOWER_BUTTON).angle())*TURN_RADIUS
+    elif p.x<0.0:
+        at=half-STUD_SPAN+p.y
+    else:
+        at=-p.y
+    return at*TAU/PERIMETER
+
+static func _rim(phase:float,radius:float)->Vector2:
+    var at:=fposmod(phase,TAU)*PERIMETER/TAU
+    var half:=PERIMETER*.5
+    if at<half-STUD_SPAN:return WINDING_CENTER+Vector2.from_angle(-at/TURN_RADIUS)*radius
+    if at<half:return LOWER_BUTTON+Vector2(-radius,at-half)
+    if at<PERIMETER-STUD_SPAN:return LOWER_BUTTON+Vector2.from_angle(PI-(at-half)/TURN_RADIUS)*radius
+    return WINDING_CENTER+Vector2(radius,PERIMETER-at)
+
+static func _distance(point:Vector2)->float:
+    return point.distance_to(Geometry2D.get_closest_point_to_segment(point,WINDING_CENTER,LOWER_BUTTON))
+
+func _trace(a:Vector2,b:Vector2)->void:
+    # A chord through a disc or through the gap must not count as going
+    # around the far side. Keep the last contact until the hand comes back.
+    var pair:=Geometry2D.get_closest_points_between_segments(a,b,WINDING_CENTER,LOWER_BUTTON)
+    if pair[0].distance_squared_to(pair[1])<INNER*INNER or maxf(_distance(a),_distance(b))>OUTER:
+        interrupted=true
+        return
+    var from:=_phase(a)
+    var step:=wrapf(_phase(b)-from,-PI,PI)
+    var back:=wrapf(start_phase+signed_angle-from,-PI,PI)
+    if absf(step)>PI*.62:
+        interrupted=true
+        return
+    # Never sum disconnected arcs. Even a re-grip on another part of
+    # the thread must pick up the old bearing before paying out more.
+    if absf(back)>.035 and (back*step<0.0 or absf(back)>absf(step)):
+        interrupted=true
+        return
+    interrupted=false
+    var delta:=step-back
+    if absf(delta)<.000001:return
+    # Reaching beyond the available material must not let the mouse turn
+    # where the gripped point of the cord itself could not go.
+    var candidate:=clampf(signed_angle+delta,-UNWIND_ANGLE,UNWIND_ANGLE)
+    var fixed:=Cord.fastened_path(absf(candidate),candidate<0.0)
+    var reach:=maxf(0.0,Cord.wrapped_length+Cord.free_length-Cord.path_length(fixed)-Cord.path_length(beyond_grip))
+    var held:=fixed[-1]+(b-fixed[-1]).limit_length(reach)
+    if _distance(held)<INNER or absf(wrapf(_phase(held)-_phase(b),-PI,PI))>.25:
+        interrupted=true
+        return
+    _turn(delta)
 
 func _track(point:Vector2)->void:
     var hand:=BODY.position+point/size*BODY.size-WINDING_CENTER
     var previous:=previous_hand
     previous_hand=hand
     if previous.is_equal_approx(hand):return
-    # A long straight stroke through the paper cap is not an arc. A return
-    # stroke can also cross back after putting the end down on the other cap.
-    # Measure only the net motion on the original side in that case.
-    var delta:=previous.angle_to(hand)
-    if not crossing_from.is_zero_approx() and absf(delta)>PI*.5 and absf(crossing_from.angle_to(hand))<PI*.5:
-        previous=crossing_from
-        delta=previous.angle_to(hand)
-    crossing_from=Vector2.ZERO
-    var clearance:=Geometry2D.get_closest_point_to_segment(Vector2.ZERO,previous,hand).length()
-    var crosses_cap:=clearance<56.0 and absf(delta)>PI*.72
-    if not crosses_cap and clearance>=MIN_GRIP_RADIUS:
-        # The end initially points down a little. A pull along the desk edge
-        # should take up slack, not unwind the first part of a loop.
-        var initial_tug:=unwound<.001 and absf(delta)<.14 and hand.length()-previous.length()>absf(delta)*previous.length()*1.8
-        if initial_tug:
-            # A diagonal start can be both a tug and the start of a turn.
-            # Wait for angular motion before counting any of that first arc.
-            pending_sweep=clampf(pending_sweep+delta,-.14,.14)
-        elif absf(delta)>.00001:
-            _turn(-delta-pending_sweep)
-            pending_sweep=0.0
-    else:
-        pending_sweep=0.0
-        crossing_from=previous
-        crossing_to=hand
-    seated=Cord.fastened_path(unwound)
-    moving_strand=Cord.feed(seated,WINDING_CENTER+hand+grip_offset,beyond_grip,moving_strand)
+    var target:=WINDING_CENTER+hand+grip_offset
+    _trace(WINDING_CENTER+previous+grip_offset,target)
+    seated=_attached()
+    moving_strand=Cord.feed(seated,target,beyond_grip,moving_strand)
     queue_redraw()
 
 func _turn(angle:float)->void:
@@ -274,7 +321,7 @@ func _release_grip()->void:
     if tip.distance_to(goal)<.5 and not is_zero_approx(unwound):
         _rest()
         return
-    var tied:=Cord.fastened_path(unwound)
+    var tied:=_attached()
     motion=create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
     motion.tween_method(func(at:Vector2):
         seated=tied.duplicate()
@@ -320,7 +367,7 @@ func _draw()->void:
         draw_texture_rect_region(art,CLOSED_IMAGE,CLOSED_IMAGE)
         var tied:=moving_strand.is_empty() and is_zero_approx(unwound) and is_zero_approx(tail_bias) and grip_lift<=0.001
         if cord_art and not tied:
-            var fastened:=Cord.fastened_path(unwound) if seated.is_empty() else seated
+            var fastened:=_attached() if seated.is_empty() else seated
             Cord.draw_fastening(self,cord_art,art,fastened,1.0)
             _button_face(WINDING_CENTER,Vector2(62,58),1.0)
             _button_face(LOWER_BUTTON,Vector2(66,59),1.0)
@@ -339,6 +386,14 @@ func _draw()->void:
             elif grip_lift>.01 and not opening:
                 var shade:=Transform2D(0,Vector2(1,2.5*grip_lift))*fibre.slice(16)
                 draw_polyline(shade,Color(.25,.15,.07,.13*grip_lift),4,true)
+            # A short, quiet highlight shows where an invalid shortcut left
+            # the winding. It disappears on contact. No extra button or panel.
+            if interrupted and pulling and not opening:
+                var trace:=PackedVector2Array()
+                for i in range(-8,9):
+                    trace.append(_rim(start_phase+signed_angle+i*.02,91.0))
+                draw_polyline(trace,Color(.50,.29,.09,.33),8.0,true)
+                draw_polyline(trace,Color(1,.91,.64,.90),4.0,true)
             if slip>0.0:
                 fibre=Transform2D(0,(fibre[-1]-WINDING_CENTER).normalized()*slip*72.0)*fibre
             Cord.draw_loose(self,cord_art,fibre,1.0-slip)

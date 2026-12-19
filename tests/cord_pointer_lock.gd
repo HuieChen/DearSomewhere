@@ -6,7 +6,7 @@ func follow(sample: int, radius: float, factor: float, offset: Vector2) -> void:
     await fresh(factor)
     var grip: Vector2 = seal.loose_grip_path()[sample]
     var start: Vector2 = grip + offset
-    var ray := (grip - Seal.WINDING_CENTER).normalized()
+    var origin := (Seal.STRING_END.y-grip.y)*PI/(240.0+110.0*PI)
     var worst := 0.0
     await mouse(start, true)
     check(seal.pulling, "grip the visible free strand")
@@ -14,7 +14,7 @@ func follow(sample: int, radius: float, factor: float, offset: Vector2) -> void:
     var distal:float = Seal.Cord.path_length(seal.beyond_grip)
     var hits := 0
     for i in range(49):
-        var target := Seal.WINDING_CENTER + ray.rotated(-TAU * i / 48.0) * radius
+        var target := around(origin+TAU*i/48.0,radius)
         await move(target + offset)
         # Regripping splits the fibre. Inspect the actual pinched vertex in
         # the remeshed curve, reserving the free tail beyond the fingers.
@@ -23,6 +23,8 @@ func follow(sample: int, radius: float, factor: float, offset: Vector2) -> void:
         var tied:=Seal.Cord.fastened_path(seal.unwound)
         var available:float=Seal.Cord.free_length+Seal.Cord.wrapped_length-Seal.Cord.path_length(tied)-distal
         var finger:Vector2=target+offset+grab_offset
+        if is_zero_approx(seal.unwound) and sample==-1:
+            finger=Seal.WINDING_CENTER+(finger-Seal.WINDING_CENTER).limit_length(Seal.STRING_END.distance_to(Seal.WINDING_CENTER))
         var reachable:Vector2=tied[-1]+(finger-tied[-1]).limit_length(available)
         if finger.distance_to(reachable)<.1:hits+=1
         worst = maxf(worst, screen(reachable).distance_to(screen(fibre)))
@@ -45,14 +47,14 @@ func follow_at_full_reach(direction: float) -> void:
     var original_length: float = Seal.Cord.wrapped_length + Seal.Cord.free_length
     var maximum_stretch := 0.0
     for degree in range(5, 720, 5):
-        await move(Seal.WINDING_CENTER + radius.rotated(direction * deg_to_rad(degree)))
+        await move(around(direction*deg_to_rad(degree),radius.length()))
         var remaining := Seal.Cord.fastened_path(seal.unwound)
         var exposed: PackedVector2Array = seal._paid_strand(remaining)
         var combined: float = Seal.Cord.path_length(remaining) + Seal.Cord.path_length(exposed)
         maximum_stretch = maxf(maximum_stretch, combined - original_length)
     check(maximum_stretch <= 2.0, "the visible and wrapped cord keep their length with a taut grip, direction %s, excess %.2f px" % [direction, maximum_stretch])
     check(seal.pulling and not seal.opening, "the taut grip keeps the flap closed before the second turn ends")
-    await move(Seal.WINDING_CENTER + radius)
+    await move(around(direction*TAU*2.0,radius.length()))
     check(seal.opening, "the taut cord comes off the buttons after two turns")
     await mouse(last_pointer,false)
 
@@ -63,7 +65,8 @@ func check_fastening_contact() -> void:
     var exposed: PackedVector2Array = seal._paid_strand(remaining)
     # At a quarter turn the loose end joins the remaining outer wrap. Its
     # point of contact travels along that wrap as more length is paid out.
-    for point: Vector2 in [exposed[0], exposed[0].lerp(exposed[1], .5)]:
+    var visible_end:=Seal.Cord.visible_tip(exposed)
+    for point: Vector2 in [visible_end[0], visible_end[0].lerp(visible_end[1], .5)]:
         var seam := Vector2i(screen(point).round())
         var nearest_ink := 1.0
         for x in range(seam.x - 2, seam.x + 3):
@@ -91,7 +94,7 @@ func check_released_paper() -> void:
     await check_cord_lanes(true, true, "sealed")
     await mouse(Seal.STRING_END, true)
     await arc(TAU, 32)
-    await check_cord_lanes(true, false, "one turn")
+    await check_cord_lanes(true, true, "one complete turn still holds both pins")
     await arc(TAU, 32)
     check(seal.opening and is_zero_approx(seal.flap), "the cord starts slipping before the flap rises")
     seal._stop_motion()
@@ -119,7 +122,7 @@ func regrip_folded_end(factor: float) -> void:
     var remaining := Seal.Cord.fastened_path(paid)
     var attachment: Vector2 = remaining[-1]
     var available: float = Seal.Cord.wrapped_length + Seal.Cord.free_length - Seal.Cord.path_length(remaining)
-    for radius in [220.0, 283.0, 106.0, 253.0]:
+    for radius in [220.0, 283.0, 106.0, 253.0, 850.0]:
         var target: Vector2 = Seal.WINDING_CENTER + ray * radius
         var budgeted := attachment + (target - attachment).limit_length(available)
         await move(target)
@@ -150,11 +153,11 @@ func check_bends() -> void:
             var worst_length := 0.0
             for step in range(1, 145):
                 var angle := Seal.UNWIND_ANGLE * step / 144.0
-                var left := Seal.Cord.fastened_path(angle)
+                var left := Seal.Cord.fastened_path(angle,direction<0.0)
                 var budget := Seal.Cord.wrapped_length + Seal.Cord.free_length - Seal.Cord.path_length(left)
-                var tip := Seal.WINDING_CENTER + original.normalized().rotated(angle * direction) * radius
+                var tip := around(angle*direction,radius)
                 var grip: Vector2 = left[-1] + (tip - left[-1]).limit_length(budget)
-                var path := Seal.Cord._loose_bend(left[-1], grip, budget)
+                var path := Seal.Cord._lay_thread(left[-1],grip,budget,PackedVector2Array())
                 worst_length = maxf(worst_length, absf(Seal.Cord.path_length(path) - budget))
                 for i in range(1, path.size() - 1):
                     var change := (path[i] - path[i - 1]).angle_to(path[i + 1] - path[i])

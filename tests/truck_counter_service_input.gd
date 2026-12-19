@@ -1013,10 +1013,10 @@ func visit(day:int,place:String,minute:int)->void:
 		var below:=Vector2(c.x,bottom)
 		var bare_count:int=board.faces.size()
 		var bare_sound:Dictionary=w.audio.last_cut_profile.duplicate(true)
-		await click_at(c,view)
+		await click_at(Vector2(318,138),view)
 		await board_swipe(view,[above,below])
 		await create_timer(.12).timeout
-		verify(board.faces.size()==bare_count and not board._armed and w.audio.last_cut_profile==bare_sound,"empty hands never slice or invent a knife")
+		verify(board.faces.size()==bare_count and not board._armed and w.audio.last_cut_profile==bare_sound,"a bare-board start never picks up the knife or slices food")
 		turner_pointer(view,board.handle_point(),"hover")
 		await create_timer(.12).timeout
 		verify(board._hover_height>0.0 and board.handle_point().y<board.REST.y,"grip lifts a little on hover")

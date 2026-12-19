@@ -1561,7 +1561,7 @@ func _first_envelope()->void:
     seal.opened.connect(_save_handling.bind("inside"))
     seal.focus_mode=Control.FOCUS_ALL
     seal.grab_focus()
-    var tip:=_tr("捏住绳头，沿上扣朝同一个方向绕两圈。","Hold the loose end. Circle the upper button twice in either direction.")
+    var tip:=_tr("捏住绳头，沿两颗纸扣的外侧，朝同一个方向绕两圈。","Hold the loose end. Circle both buttons together twice in either direction.")
     seal.accessibility_name=tip+" "+_tr("用左方向键也能绕松这两圈。","You can also unwind both turns with the Left arrow.")
 
 func _save_handling(next:String)->void:
