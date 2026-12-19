@@ -145,4 +145,3 @@ func run()->void:
 	print("TRUCK_PERMISSION checks=",checks," failures=",failures)
 	if failures.is_empty():host._close_window_after_save.call_deferred()
 	else:quit(1)
-

@@ -66,4 +66,3 @@ func visit(day:int,place:String,minute:int)->void:
 	w.reactions.pan_c=saved_temp
 	host._close()
 	await settle()
-
