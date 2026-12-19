@@ -373,8 +373,9 @@ func cancel_drag() -> bool:
 	return true
 
 func _take(key:String,by_key:=false,replace:String="") -> void:
-	if key in selected:
-		selected.erase(key)
+	var previous_slot := selected.find(key)
+	if previous_slot >= 0:
+		selected.remove_at(previous_slot)
 	elif not replace.is_empty() or selected.size()<mini(remaining,3):
 		# Validate the whole proposed basket before changing any slot.
 		var proposed := selected.duplicate()
@@ -400,6 +401,15 @@ func _take(key:String,by_key:=false,replace:String="") -> void:
 		var end := item.position
 		item.position.y -= 13
 		item.create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT).tween_property(item,"position",end,.16)
+	elif by_key and previous_slot >= 0:
+		# The returned ingredient belongs to a different shelf. Keep navigating
+		# this basket, or the visible stock if it was the last item.
+		if not selected.is_empty():
+			slots.get_node(selected[mini(previous_slot,selected.size()-1)]).grab_focus()
+		elif slots.get_child_count()>0:
+			slots.get_child(0).grab_focus()
+		else:
+			tabs[1-tab].grab_focus()
 
 func _unpack() -> void:
 	if next.disabled or not picked.is_empty(): return

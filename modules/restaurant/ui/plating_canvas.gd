@@ -483,11 +483,18 @@ func _begin_sauce(from_shelf: bool) -> void:
 		_trace_nozzle()
 		_show_bottle()
 
+func put_away_dressing() -> bool:
+	if mode != "sauce" or dragging or drawing: return false
+	mode = "move"
+	return true
+
 func _gui_input(event: InputEvent) -> void :
 	if render_only: return
+	# The rectangular canvas includes four corners of bare table.
+	if event is InputEventMouseButton and ((event.position - center()) / radius()).length_squared() > 1.0:
+		return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
 		_pointer = event.position
-		if ((event.position - center()) / radius()).length() > 1: return
 		if mode == "sauce":
 			_begin_sauce(false)
 		else:
@@ -583,8 +590,11 @@ func _input(event: InputEvent) -> void :
 			_bottle_preview.show()
 		if moved: _land([selected], true)
 		get_viewport().set_input_as_handled()
-	elif (dragging or drawing) and event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
-		stop_gesture()
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
+		if dragging or drawing:
+			stop_gesture()
+		elif not is_instance_valid(game.service) or not put_away_dressing():
+			return
 		get_viewport().set_input_as_handled()
 
 func _finish_drizzle(spice: String) -> void:
