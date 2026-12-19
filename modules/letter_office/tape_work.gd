@@ -13,6 +13,9 @@ var tape_hint:=false
 var knife_angle:=-.55
 var sliced:=false
 var pinch:=Vector2.ZERO
+var remnant:=PackedVector2Array()
+var retraction:=1.0
+var rewind:Tween
 
 func _ready()->void:
 	office=get_parent()
@@ -40,6 +43,8 @@ func persist()->void:
 
 func start_strip()->void:
 	if anchored:return
+	if is_instance_valid(rewind):rewind.kill()
+	remnant.clear()
 	holding="tape";drawing=true;at=roll_tip();path.clear();strokes.clear()
 	tape_hint=true
 	set_hint("沿信纸拖动，往回拉可以收短。","Pull across the paper. Pull back to shorten.")
@@ -74,15 +79,57 @@ func push_point(p:Vector2)->void:
 		path=Ribbon.from_roll(Ribbon.relax(strokes),roll_tip())
 	queue_redraw()
 
+func path_length()->float:
+	var length:=0.0
+	for i in range(1,path.size()):length+=path[i].distance_to(path[i-1])
+	return length
+
 func rest_strip()->void:
-	if path.size()>=2:
+	if path.size()>=2 and path_length()>5:
 		anchored=true
 		set_hint("捏住悬空的胶带横拉撕断，或用刻刀划开。","Tug the taut end sideways to tear it, or slice it with the knife.")
 	else:path.clear()
 	holding="";drawing=false;persist();queue_redraw()
 
+func loose_path()->PackedVector2Array:
+	var contact:=path[0] if not path.is_empty() else at
+	var tangent:=path[0].direction_to(path[1]) if path.size()>1 else Vector2.ZERO
+	if holding=="tear":
+		return Ribbon.tail(roll_tip(),contact,tangent,pinch,at-pinch)
+	return Ribbon.tail(roll_tip(),contact,tangent)
+
+func tug(p:Vector2)->void:
+	at=p
+	if absf((p-pinch).cross(roll_tip().direction_to(path[0])))>28:
+		mounted()
+		holding=""
+		drawing=false
+	queue_redraw()
+
+func recoil(f:float)->void:
+	retraction=f
+	if f>=1.0:remnant.clear()
+	queue_redraw()
+
+func retract()->void:
+	if is_instance_valid(rewind):rewind.kill()
+	remnant=loose_path()
+	retraction=0.0
+	rewind=create_tween()
+	rewind.tween_method(recoil,0.0,1.0,.17).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+
+func draw_return(scale_on_desk:float)->void:
+	var end:=(remnant.size()-1)*(1.0-retraction)
+	if end<.4:return
+	var edge:=int(end)
+	var short:=remnant.slice(0,edge+1)
+	if edge+1<remnant.size() and end>edge:
+		short.append(remnant[edge].lerp(remnant[edge+1],end-edge))
+	Ribbon.paint(self,short,scale_on_desk,true)
+
 func mounted()->void:
 	if path.size()<2:return
+	retract()
 	var points:=PackedVector2Array()
 	for p in path:points.append(office.composer.get_global_transform().affine_inverse()*(p))
 	office.composer.add_tape_path(points)
@@ -97,14 +144,14 @@ func distance_to_line(p:Vector2,a:Vector2,b:Vector2)->float:
 
 func over_tail(p:Vector2)->bool:
 	if not anchored or path.size()<2:return false
-	var loose:=Ribbon.tail(roll_tip(),path[0])
+	var loose:=loose_path()
 	for i in range(1,loose.size()):
 		if distance_to_line(p,loose[i-1],loose[i])<=12:return true
 	return false
 
 func cross_tape(a:Vector2,b:Vector2)->bool:
 	if not anchored or path.size()<2 or a.distance_to(b)<3:return false
-	var segments:=Ribbon.tail(roll_tip(),path[0])
+	var segments:=loose_path()
 	segments.append_array(path.slice(1))
 	for i in range(1,segments.size()):
 		if Geometry2D.segment_intersects_segment(a,b,segments[i-1],segments[i])!=null or distance_to_line(b,segments[i-1],segments[i])<10:
@@ -128,7 +175,7 @@ func cut_print(a:Vector2,b:Vector2)->bool:
 
 func cancel()->bool:
 	if holding.is_empty() and not tape_hint and not anchored:return false
-	if holding=="tape" or (anchored and holding!="knife"):
+	if holding=="tape" or (anchored and holding.is_empty()):
 		path.clear();strokes.clear();anchored=false;persist()
 	clear_tape_hint()
 	holding="";drawing=false;queue_redraw();office.queue_redraw()
@@ -147,12 +194,7 @@ func _input(event:InputEvent)->void:
 	var p:Vector2=event.position
 	if event is InputEventMouseMotion:
 		if holding=="tape":push_point(p)
-		elif holding=="tear":
-			at=p
-			var along:Vector2=(path[0]-roll_tip()).normalized()
-			if absf((p-pinch).cross(along))>28:
-				mounted();holding="";drawing=false
-			queue_redraw()
+		elif holding=="tear":tug(p)
 		elif holding=="knife":
 			if drawing and not sliced:
 				sliced=cross_tape(tip,p)
@@ -174,7 +216,9 @@ func _input(event:InputEvent)->void:
 			elif Tools.AREAS.knife.grow(8).has_point(p):take_knife();tip=p;drawing=true
 			else:return
 		elif holding=="tape":push_point(p);rest_strip()
-		elif holding=="tear":holding="";queue_redraw()
+		elif holding=="tear":
+			tug(p)
+			holding="";queue_redraw()
 		elif holding=="knife":
 			if not sliced:sliced=cross_tape(tip,p)
 			drawing=false
@@ -193,12 +237,12 @@ func _notification(what:int)->void:
 func _draw()->void:
 	if not enabled():return
 	var scale_on_desk:float=office.composer.get_global_transform().get_scale().x
+	if not remnant.is_empty():draw_return(scale_on_desk)
 	if path.size()>1:Ribbon.paint(self,path,scale_on_desk)
 	if not path.is_empty() or holding=="tape":
 		var contact:=path[0] if not path.is_empty() else at
 		if contact.distance_to(roll_tip())>1:
-			var grip:=at if holding=="tear" else Vector2.INF
-			Ribbon.paint(self,Ribbon.tail(roll_tip(),contact,grip),scale_on_desk,true)
+			Ribbon.paint(self,loose_path(),scale_on_desk,true)
 	if holding=="knife":
 		draw_set_transform(at,knife_angle)
 		var rect:=Rect2(Vector2(-2,-14),Tools.AREAS.knife.size)

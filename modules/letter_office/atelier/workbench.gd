@@ -475,7 +475,10 @@ func stamps(page:=0)->void:
 
 func mode(id:String)->void:
 	menu=id
-	front.use("move")
+	if id=="cut" and front.is_tape(front.item()):
+		front.use("tear")
+		message(t("横着划过胶带。","Draw across the tape."))
+	else:front.use("move")
 func focus_writer()->void:
 	address.release_focus()
 	folio.query.release_focus()
@@ -496,7 +499,7 @@ func pick_tool(id:String)->void:
 	menu="main"
 	front.use(id)
 	if id=="type" and not review:focus_writer()
-	if id=="tape":message(t("在纸上拉出胶带，松手贴下。","Drag across the page to lay tape."))
+	if id=="tape":message(t("往回拖可以收短，松手贴好。","Pull back to shorten. Release to stick."))
 
 func refresh()->void:
 	if not is_instance_valid(front) or not is_instance_valid(ui):return
@@ -556,6 +559,8 @@ func refresh()->void:
 	else:action("CampaignFinish",t("写好了，选去向","Choose how to send"),Rect2(1087,729,284,58),preview_work)
 	if not front.pending.is_empty():
 		row([["Inside","剪下","Keep",front.confirm.bind(false,false)],["Outside","挖空","Hole",front.confirm.bind(true,false)],["Both","两片","Both",front.confirm.bind(false,true)],["Cancel","取消","Cancel",pick_tool.bind("move")]],66,35,124)
+	elif menu=="cut" and front.is_tape(front.item()):
+		row([["tear","撕开","Tear",front.use.bind("tear")],["Exit","返回","Back",pick_tool.bind("move")]],66,35,110)
 	elif menu=="cut":
 		row([["box","矩形","Box",front.use.bind("box")],["free","轮廓","Trace",front.use.bind("free")],["line","直切","Split",front.use.bind("line")],["tear","撕开","Tear",front.use.bind("tear")],["reset","还原","Reset",front.change.bind("reset")],["Exit","返回","Back",pick_tool.bind("move")]],66,35,89)
 	elif menu=="layers":

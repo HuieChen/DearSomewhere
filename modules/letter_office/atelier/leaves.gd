@@ -13,6 +13,97 @@ var hit_masks:Dictionary={}
 var color:="364556"
 var width:=3
 var before_text:=false
+const Ribbon=preload("res://modules/letter_office/tape_ribbon.gd")
+var samples:=PackedVector2Array()
+var pressed_end:=0.0
+var last_strip:Dictionary={}
+var settle_tip:Tween
+
+# Personal drafts written before the ribbon had its own flag used a single
+# brush colour and width that were never offered in the pen palette.
+func is_tape(d:Dictionary)->bool:
+	return d.get("tape",false) or (d.get("color","")=="e8c26788" and d.get("width",0)==20)
+
+func centerline(d:Dictionary)->PackedVector2Array:
+	var line:=points(d.ink)
+	if not d.has("tape") and is_tape(d):return Ribbon.relax(line)
+	return line
+
+func track_tape(at:Vector2)->void:
+	var margin:=Vector2.ONE*(Ribbon.WIDTH*.5+2.5)
+	if samples.size()>=520:samples=Ribbon.relax(samples)
+	Ribbon.feed(samples,at.clamp(margin,size-margin))
+	stroke=Ribbon.relax(samples)
+	queue_redraw()
+
+func press_end(f:float)->void:
+	pressed_end=f
+	if f==0.0:last_strip={}
+	queue_redraw()
+
+# Recenter without moving either half, even after the player scaled or
+# rotated the tape. Old drafts keep their original ink until an actual edit.
+func tape_piece(line:PackedVector2Array,source:Dictionary)->Dictionary:
+	var bounds:=Rect2(line[0],Vector2.ZERO)
+	for p in line:bounds=bounds.expand(p)
+	var mid:=bounds.get_center()
+	var local:=PackedVector2Array()
+	for p in line:local.append(p-mid)
+	var piece:=source.duplicate()
+	piece.ink=stored(local)
+	piece.tape=true
+	piece.color="d3ae6780"
+	piece.width=Ribbon.WIDTH
+	piece.dims=pair(bounds.size+Vector2.ONE*(Ribbon.WIDTH+6))
+	piece.at=pair(pose(source)*mid)
+	return piece
+
+func separate()->bool:
+	var d:=item()
+	if d.is_empty() or d.get("locked",false) or stroke.size()<2:return false
+	var line:=centerline(d)
+	var inverse:=pose(d).affine_inverse()
+	var a:=inverse*stroke[0]
+	var b:=inverse*stroke[-1]
+	if a.distance_to(b)<5:return false
+	for i in range(1,line.size()):
+		var cross=Geometry2D.segment_intersects_segment(a,b,line[i-1],line[i])
+		if cross==null:continue
+		if cross.distance_to(line[0])<6 or cross.distance_to(line[-1])<6:continue
+		var first:=line.slice(0,i)
+		var second:=line.slice(i)
+		if first[-1].distance_to(cross)>.1:first.append(cross)
+		else:first[-1]=cross
+		if second[0].distance_to(cross)>.1:second.insert(0,cross)
+		else:second[0]=cross
+		office.record()
+		layers()[selected]=tape_piece(first,d)
+		layers().insert(selected+1,tape_piece(second,d))
+		selected=-1
+		office.menu="main"
+		tool="move"
+		office.status.hide()
+		office.refresh()
+		office.audio.play("PAPER_CUT")
+		office.edited()
+		return true
+	return false
+
+func place_strip()->void:
+	if stroke.size()<2:return
+	var bounds:=Rect2(stroke[0],Vector2.ZERO)
+	for p in stroke:bounds=bounds.expand(p)
+	if bounds.size.length()<6:return
+	office.record()
+	last_strip=tape_piece(stroke,{"at":[0,0],"angle":0.0,"zoom":1.0})
+	layers().append(last_strip)
+	if is_instance_valid(settle_tip):settle_tip.kill()
+	pressed_end=1.0
+	settle_tip=create_tween()
+	settle_tip.tween_method(press_end,1.0,0.0,.14)
+	office.audio.play("PAPER_PRESS")
+	office.edited()
+
 
 func layers()->Array:return office.leaf().layers
 func item()->Dictionary:return layers()[selected] if selected>=0 and selected<layers().size() else {}
@@ -109,7 +200,11 @@ func _draw()->void:
 		var tr:=pose(d)
 		if active and tool=="move" and grouped(d) and not d.get("locked",false):tr.origin+=travel
 		draw_set_transform_matrix(tr)
-		if d.has("ink"):
+		if is_tape(d):
+			var path:=centerline(d)
+			if path.size()>1:Ribbon.paint(self,path,1.0,false,pressed_end if is_same(d,last_strip) else 0.0,d.get("opacity",1.0))
+			elif not path.is_empty():draw_circle(path[0],8.5,Color(d.color))
+		elif d.has("ink"):
 			var path:=points(d.ink)
 			var tint:=Color(d.color)
 			if path.size()>1:draw_polyline(path,tint,d.width,true)
@@ -131,16 +226,17 @@ func _draw()->void:
 		shape.append(shape[0])
 		draw_polyline(shape,Color("944f39"),2,true)
 	elif stroke.size()>1:
-		draw_polyline(stroke,Color(color) if tool in ["ink","tape"] else Color("aa493d"),width if tool=="ink" else (20 if tool=="tape" else 2),true)
+		if tool=="tape":Ribbon.paint(self,stroke,1.0,false,1.0)
+		else:draw_polyline(stroke,Color(color) if tool=="ink" else Color("aa493d"),width if tool=="ink" else 2,true)
 
 func pick(at:Vector2)->int:
 	for i in range(layers().size()-1,-1,-1):
 		var d:Dictionary=layers()[i]
 		var p:=pose(d).affine_inverse()*at
 		var r:=rect(d)
-		if not r.has_point(p):continue
+		if not r.grow(7 if is_tape(d) else 0).has_point(p):continue
 		if d.has("ink"):
-			var line:=points(d.ink)
+			var line:=centerline(d)
 			for j in line.size():
 				if Geometry2D.get_closest_point_to_segment(p,line[maxi(0,j-1)],line[j]).distance_to(p)<=d.width*.5+3:return i
 			continue
@@ -161,7 +257,7 @@ func pick(at:Vector2)->int:
 	return -1
 
 func release_hand()->void:
-	active=false;stroke.clear();travel=Vector2.ZERO
+	active=false;stroke.clear();samples.clear();travel=Vector2.ZERO
 	queue_redraw()
 	if is_instance_valid(office.back):
 		office.back.active=false
@@ -181,7 +277,7 @@ func use(next:String)->void:
 func change(op:String)->void:
 	var d:=item()
 	if d.is_empty() or (d.get("locked",false) and op!="lock"):return
-	if d.has("ink") and op in ["opacity","reset"]:return
+	if d.has("ink") and (op=="reset" or (op=="opacity" and not is_tape(d))):return
 	office.record()
 	match op:
 		"larger","smaller":d.zoom=clampf(d.zoom*(1.15 if op=="larger" else .87),.24,3.0)
@@ -273,6 +369,9 @@ func confirm(outside:bool,both:bool)->void:
 
 func track(at:Vector2)->void:
 	at=at.clamp(Vector2.ONE,size-Vector2.ONE)
+	if tool=="tape":
+		track_tape(at)
+		return
 	if tool=="move":travel=at-origin
 	elif tool in ["box","line","tear"]:stroke=PackedVector2Array([origin,at])
 	elif stroke[-1].distance_to(at)>2.8 and stroke.size()<1600:stroke.append(at)
@@ -301,6 +400,8 @@ func _gui_input(e:InputEvent)->void:
 				# A move changes the transform. Keep the quill, controls and focus.
 				office.back.active=active
 				office.back.travel=Vector2.ZERO
+		elif tool=="tape":
+			samples.clear();track_tape(origin);active=true
 		else:
 			stroke=PackedVector2Array([origin]);active=true
 	elif active:
@@ -311,14 +412,17 @@ func _gui_input(e:InputEvent)->void:
 			for d in layers():
 				if grouped(d) and not d.get("locked",false):d.at=pair((vec(d.at)+travel).clamp(Vector2.ONE,size-Vector2.ONE))
 			office.edited()
-		elif tool in ["ink","tape"]:
+		elif tool=="tape":place_strip()
+		elif tool=="ink":
 			var r:=Rect2(stroke[0],Vector2.ONE)
 			for p in stroke:r=r.expand(p)
 			var center:=r.get_center()
 			for i in stroke.size():stroke[i]-=center
 			office.record()
-			layers().append({"ink":stored(stroke),"dims":pair(r.size+Vector2.ONE*12),"at":pair(center),"angle":0.0,"zoom":1.0,"color":"e8c26788" if tool=="tape" else color,"width":20 if tool=="tape" else width})
+			layers().append({"ink":stored(stroke),"dims":pair(r.size+Vector2.ONE*12),"at":pair(center),"angle":0.0,"zoom":1.0,"color":color,"width":width})
 			office.edited()
+		elif tool in ["tear","line"] and is_tape(item()):
+			if not separate():office.message(office.t("横着划过胶带。","Draw across the tape."))
 		elif tool!="move":
 			prepare_cut()
 			if pending.is_empty():office.message(office.t("沿纸片重新剪一次","Try a new outline"))
