@@ -74,6 +74,34 @@ func repeated_grips(direction:float)->void:
         check(absf(seal.signed_angle-direction*total)<.002,"count only net swept angle "+str(k))
     check(seal.opening,"sixteen eighth-turns open exactly once")
 
+func wide_turn(direction:int)->void:
+    await fresh()
+    await mouse(Seal.STRING_END,true)
+    await arc(direction*TAU,40,141)
+    check(absf(seal.unwound-TAU)<.001 and not seal.opening,"one wrap remains on the envelope")
+    var worst:=0.0
+    for i in range(1,65):
+        var angle:=direction*TAU*(1.0+i/64.0)
+        # Wider on the straight runs and just inside the edges of the paper.
+        var height:=around(angle,110).y-Seal.WINDING_CENTER.y
+        var extent:=lerpf(155,432,smoothstep(0,48,minf(height,240-height)))
+        var aim:=around(angle,extent)
+        await move(aim)
+        if i==64:break
+        check(not seal.opening and absf(seal.signed_angle-angle)<.002,"keep the full wide sweep at "+str(i))
+        var tied:PackedVector2Array=seal.seated
+        var line:PackedVector2Array=seal.loose_grip_path()
+        worst=maxf(worst,absf(Seal.Cord.path_length(tied)+Seal.Cord.path_length(line)-Seal.Cord.wrapped_length-Seal.Cord.free_length))
+        if i in [2,34]:
+            var saved:float=seal.signed_angle
+            await mouse(aim,false)
+            await create_timer(.20).timeout
+            await mouse(aim,true)
+            check(seal.pulling and is_equal_approx(saved,seal.signed_angle),"new contact on the wide side grants no winding")
+    check(seal.opening and worst<.2,"two continuous wraps at the original length")
+    await mouse(last_pointer,false)
+    await create_timer(.40).timeout
+
 func run()->void:
     root.unfocusable=true
     root.size=Vector2i(960,540)
@@ -83,5 +111,7 @@ func run()->void:
     await small_desk()
     await repeated_grips(1)
     await repeated_grips(-1)
+    await wide_turn(1)
+    await wide_turn(-1)
     print("MOUSE_STOPS checks=",checks," failures=",errors.size())
     quit(0 if errors.is_empty() else 1)
