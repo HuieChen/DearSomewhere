@@ -196,7 +196,7 @@ func _gui_input(event:InputEvent)->void:
         accept_event()
     elif event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.pressed:
         _stop_motion()
-        var pixel:=BODY.position+event.position/size*BODY.size
+        var pixel:Vector2=BODY.position+event.position/size*BODY.size
         var resting:=loose_grip_path()
         var resume:=_near_last_grip(resting,pixel)
         previous_hand=pixel-WINDING_CENTER

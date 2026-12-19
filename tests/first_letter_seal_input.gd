@@ -220,6 +220,19 @@ func run()->void:
     verify(journey.token()=="grandmother:3" and is_instance_valid(node("CampaignDocument")) and node("CampaignDocument").text==pages[1],"a rapid second click cannot put the letter away during a turn")
     await click("CampaignFinish")
     verify(journey.state.evidence.has("notebook"),"finished letter grants Grandma’s notebook")
+    # Fast reading can leave paper tails in every action voice. Keep the
+    # two winding contacts and release audible without adding new voices.
+    var audio=host.sound
+    for i in audio.MAX_ACTION_VOICES:
+        audio._spawn("paper","paper_1.wav",-48.0,audio.SFX_BUS)
+    verify(audio._shots.size()==audio.MAX_ACTION_VOICES,"fill the pool before unwinding")
+    cord_cues.clear()
+    for contact in ["cord_friction","cord_friction","cord_release"]:
+        audio._elapsed+=.25
+        audio.play(contact)
+        verify(audio._shots.size()<=audio.MAX_ACTION_VOICES and audio._fading_shots.size()<=audio.MAX_FADING_VOICES,"keep the existing voice limits")
+    print("TWINE_BUSY played=",cord_cues)
+    verify(cord_cues==["cord_friction","cord_friction","cord_release"],"both turns and the release survive paper tails")
     print("FIRST_LETTER_SEAL %s checks=%d failures=%d"%[host.preferences.values.language,checks,errors.size()])
     await settle(.65)
     host.sound.shutdown()
