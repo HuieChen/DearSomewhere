@@ -16,7 +16,9 @@ const UNWIND_ANGLE := Cord.WOUND_ARC
 # The two paper discs and the taut bridge form a single obstacle.
 # Keep a little allowance inside the drawn rim for a fingertip.
 const INNER := 49.0
-const OUTER := 332.0
+# When the cord goes taut, the pointer can get a fingertip ahead of it.
+# Measure this from the held fibre, never from the centre of the envelope.
+const GRIP_LEEWAY := 49.0
 const STUD_SPAN := LOWER_BUTTON.y-WINDING_CENTER.y
 const TURN_RADIUS := 110.0
 const PERIMETER := 2.0*STUD_SPAN+TAU*TURN_RADIUS
@@ -126,11 +128,26 @@ func _has_point(point:Vector2)->bool:
         or ((pixel-LOWER_BUTTON)/Vector2(66,59)).length_squared()<=1.0
     if on_cap and moving_strand.is_empty() and is_zero_approx(unwound):return false
     var tolerance:=_screen_grip(8.0 if on_cap else 14.0)
-    var path:=Cord.visible_tip(loose_grip_path())
+    var loose:=loose_grip_path()
+    if not on_cap and _near_last_grip(loose,pixel):return true
+    var path:=Cord.visible_tip(loose)
     for i in range(1,path.size()):
         var nearest:=Geometry2D.get_closest_point_to_segment(pixel,path[i-1],path[i])
         if nearest.distance_squared_to(pixel)<=tolerance*tolerance:return true
     return false
+
+func _near_last_grip(loose:PackedVector2Array,pixel:Vector2)->bool:
+    if unwound<=0.0 or not moving_strand.is_empty() or loose.size()<=Cord.SAMPLES:return false
+    var held:=loose[Cord.SAMPLES]
+    if _distance(held)<=61.0:return false
+    if held.distance_to(pixel)<=_screen_grip(14.0):return true
+    # A small miss after setting down the thread should keep the same
+    # contact. Do not enlarge the other coils or either bare button.
+    # An end dropped over the edge slides back onto the paper. Follow it.
+    var dropped:=Cord.rest_point(WINDING_CENTER+previous_hand)
+    var margin:=_screen_grip(20.0)
+    return _distance(pixel)>66.0 and held.distance_to(pixel)<=margin \
+        and dropped.distance_to(pixel)<=margin
 
 func _screen_grip(pixels:float)->float:
     # Respect window scaling too. At 960 x 540 the 14 px target otherwise
@@ -179,13 +196,14 @@ func _gui_input(event:InputEvent)->void:
         accept_event()
     elif event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.pressed:
         _stop_motion()
-        previous_hand=BODY.position+event.position/size*BODY.size-WINDING_CENTER
+        var pixel:=BODY.position+event.position/size*BODY.size
         var resting:=loose_grip_path()
+        var resume:=_near_last_grip(resting,pixel)
+        previous_hand=pixel-WINDING_CENTER
         if grip_feedback:grip_feedback.kill()
         grip_lift=0.0
         var at_rest:=moving_strand.is_empty()
         moving_strand=resting.duplicate()
-        var pixel:=WINDING_CENTER+previous_hand
         var pinch:=resting[-1]
         var nearest:=pinch.distance_squared_to(pixel)
         var after:=resting.size()
@@ -195,9 +213,8 @@ func _gui_input(event:InputEvent)->void:
         # The held point and the loose end are different after a mid-cord
         # pinch. Prefer the previous hold close to a crossing, provided it
         # is still on the visible part of the strand.
-        var kept:=resting[mini(Cord.SAMPLES,resting.size()-1)]
-        if at_rest and unwound>0.0 and _distance(kept)>61.0 and kept.distance_to(pixel)<=_screen_grip(14.0):
-            pinch=kept
+        if resume:
+            pinch=resting[Cord.SAMPLES]
             after=mini(Cord.SAMPLES+1,resting.size())
         elif nearest>tip_zone*tip_zone:
             # The root under a stud cannot steal the grip from a visible
@@ -230,7 +247,7 @@ func _gui_input(event:InputEvent)->void:
             start_phase=_phase(pinch)
             grip_phase=0.0
             interrupted=false
-        elif at_rest and not interrupted and _distance(pinch)>=INNER and _distance(pinch)<=OUTER:
+        elif at_rest and not interrupted and _distance(pinch)>=INNER:
             # A nearby re-grip can be just past the last bearing. Waiting to
             # cross it again would silently consume a whole extra circuit.
             # Bound the absolute offset from the original turn, not the
@@ -275,12 +292,18 @@ func _trace(a:Vector2,b:Vector2)->void:
     # A chord through a disc or through the gap must not count as going
     # around the far side. Keep the last contact until the hand comes back.
     var pair:=Geometry2D.get_closest_points_between_segments(a,b,WINDING_CENTER,LOWER_BUTTON)
-    if pair[0].distance_squared_to(pair[1])<INNER*INNER or maxf(_distance(a),_distance(b))>OUTER:
+    if pair[0].distance_squared_to(pair[1])<INNER*INNER:
         interrupted=true
         return
     var from:=_phase(a)
     var step:=wrapf(_phase(b)-from,-PI,PI)
     var back:=wrapf(start_phase+grip_phase+signed_angle-from,-PI,PI)
+    # A straight pull along a stud radius can change the projected height
+    # on the bridge. It straightens slack without turning around the studs.
+    if absf(step)>.00001 and (absf((a-WINDING_CENTER).angle_to(b-WINDING_CENTER))<.00001 \
+            or absf((a-LOWER_BUTTON).angle_to(b-LOWER_BUTTON))<.00001):
+        interrupted=true
+        return
     if absf(step)>PI*.62:
         interrupted=true
         return
@@ -298,7 +321,8 @@ func _trace(a:Vector2,b:Vector2)->void:
     var fixed:=Cord.fastened_path(absf(candidate),candidate<0.0)
     var reach:=maxf(0.0,Cord.wrapped_length+Cord.free_length-Cord.path_length(fixed)-Cord.path_length(beyond_grip))
     var held:=fixed[-1]+(b-fixed[-1]).limit_length(reach)
-    if _distance(held)<INNER or absf(wrapf(_phase(held)-_phase(b),-PI,PI))>.25:
+    if held.distance_squared_to(b)>GRIP_LEEWAY*GRIP_LEEWAY or _distance(held)<INNER \
+            or absf(wrapf(_phase(held)-_phase(b),-PI,PI))>.25:
         interrupted=true
         return
     _turn(delta)
