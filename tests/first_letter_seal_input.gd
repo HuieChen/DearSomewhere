@@ -7,6 +7,7 @@ func run()->void:
     root.size=Vector2i(1280,720) if english else Vector2i(1600,900)
     if tap:root.size=Vector2i(1920,1080)
     if "--large" in OS.get_cmdline_user_args():root.size=Vector2i(2560,1440)
+    if "--qa-small" in OS.get_cmdline_user_args():root.size=Vector2i(960,540)
     root.content_scale_size=Vector2i(1600,900)
     host=Host.new()
     host.allow_display_changes=false
@@ -75,7 +76,32 @@ func run()->void:
     verify(journey.token()=="grandmother:2" and node("FirstLetterSeal")!=null,"Esc and reentry leave an unfinished winding sealed")
     seal=node("FirstLetterSeal")
     cord_cues.clear()
-    if english and "--qa-regrip" not in OS.get_cmdline_user_args():
+    var assist:="--qa-untie" in OS.get_cmdline_user_args()
+    var button:=node("UntieForMe") as Button
+    if not verify(button!=null and button.is_visible_in_tree() and button.text==("Untie for me" if english else "直接解开"),"a localized release is always available"):
+        quit(1);return
+    var bounds:=button.get_global_rect()
+    verify(bounds.position.y>seal.get_global_rect().end.y and Rect2(0,0,1600,900).encloses(bounds),"release tab sits clear of the envelope")
+    if assist:
+        if english:
+            for i in 8:await key(KEY_LEFT)
+            verify(not seal.opening and seal.unwound>TAU,"the player can ask for help in the second turn")
+            await key(KEY_TAB)
+            verify(button.has_focus(),"Tab reaches the release without completing another turn")
+            await shot("untie")
+            await key(KEY_ENTER)
+        else:
+            await gesture(fastener,true)
+            await move_held(bounds.get_center())
+            await gesture(bounds.get_center(),false)
+            await settle(.25)
+            verify(not seal.opening and not seal.pulling,"dropping a strand on the tab cannot open it")
+            await shot("untie")
+            await click("UntieForMe")
+            # A double click must not advance the insert.
+            await gesture(bounds.get_center(),true)
+            await gesture(bounds.get_center(),false)
+    elif english and "--qa-regrip" not in OS.get_cmdline_user_args():
         verify(seal.has_focus(),"keyboard reaches the seal without selecting it in the test")
         await key(KEY_ENTER)
         verify(not seal.opening,"Enter takes a grip without skipping the winding")
@@ -87,7 +113,11 @@ func run()->void:
     else:
         await unwind_cord(seal)
     await settle(.65)
-    verify(cord_cues==["cord_friction","cord_friction","cord_release"],"rubbing precedes a single release on every input route")
+    verify(node("UntieForMe")==null,"the release leaves with the fastening")
+    if assist:
+        verify(cord_cues.count("cord_release")==1,"assisted opening releases once")
+    else:
+        verify(cord_cues==["cord_friction","cord_friction","cord_release"],"rubbing precedes a single manual release")
     if not verify(journey.token()=="grandmother:2" and node("FirstLetterSheet")!=null and node("CampaignDocument")==null,"open seal exposes paper without reading"):
         quit(1);return
     await shot("open-envelope")
@@ -229,9 +259,12 @@ func unwind_cord(seal:Control)->void:
         await move_held(pos)
         if i==36:
             verify(absf(seal.unwound-TAU)<.01 and not seal.opening,"first trip around both studs leaves a whole turn")
-        if regrip and i in [18,63]:
+        if regrip and (i in [18,63] or (i==12 and not clockwise)):
             var turns:float=seal.signed_angle
             var cap:Vector2=seal.LOWER_BUTTON+Vector2(24,-36) if i==18 else seal.WINDING_CENTER+Vector2(-32,4)
+            # Drop at the left of the lower rivet on the way around the
+            # top. The same motion must work from the actual postal desk.
+            if i==12:cap=Vector2(740,1018)
             var drop=seal.get_global_transform()*((cap-seal.BODY.position)/seal.BODY.size*seal.size)
             await move_held(drop)
             verify(not seal.opening and absf(seal.signed_angle-turns)<.001,"cut across either button holds the last contact")
@@ -239,6 +272,11 @@ func unwind_cord(seal:Control)->void:
             await gesture(drop,false)
             await settle(.24)
             verify(not seal.pulling and not seal.opening and seal.end_point.distance_to(cap)<1.0,"tip stays where the hand released it")
+            if i==12:
+                var farthest:=0.0
+                for point:Vector2 in seal.loose_grip_path():
+                    farthest=maxf(farthest,point.x)
+                verify(farthest<755,"the free end stays on the unwinding side of the lower stud")
             await shot("rest-on-stud-"+str(i))
             await gesture(drop,true)
             verify(seal.pulling and absf(seal.signed_angle-turns)<.001,"same screen press resumes remaining wrap")

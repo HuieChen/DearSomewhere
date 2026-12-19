@@ -7,6 +7,7 @@ func run()->void:
     root.unfocusable=not native
     root.title="Dear Somewhere kept letter QA"
     root.size=Vector2i(1280,720)
+    if "--qa-small" in OS.get_cmdline_user_args():root.size=Vector2i(960,540)
     root.content_scale_size=Vector2i(1600,900)
     root.content_scale_mode=Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
     host=Host.new();host.allow_display_changes=false;root.add_child(host)
@@ -53,8 +54,15 @@ func run()->void:
     var seal=node("FirstLetterSeal")
     host.preferences.set_value("language","zh" if english else "en")
     verify(node("FirstLetterSeal")==seal and seal.accessibility_name==("解开信绳" if english else "Unwind the envelope cord"),"language switch preserves the very same cord")
+    var release:=node("UntieForMe") as Button
+    verify(release!=null and release.text==("直接解开" if english else "Untie for me"),"the same button follows a language change")
     host.preferences.set_value("language","en" if english else "zh")
-    await unwind_cord(node("FirstLetterSeal"));await settle(.6)
+    if "--qa-untie" in args:
+        await click("UntieForMe")
+    else:
+        await unwind_cord(node("FirstLetterSeal"))
+    await settle(.6)
+    verify(node("UntieForMe")==null,"release tab put away after opening")
     verify(node("FirstLetterSheet")!=null and node("KeptLetterDocument")==null,"unwinding exposes the insert, not immediate text")
     var insert=node("FirstLetterSheet")
     verify(insert.has_focus(),"the displayed insert owns keyboard focus")
