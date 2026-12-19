@@ -107,8 +107,6 @@ func configure(value: Control, record: Dictionary) -> void:
     var put_away := _action(_tr("收好回执", "Keep receipt"), Rect2(468, 289, 213, 54), true)
     put_away.name = "DeliveryContinue"
     put_away.grab_focus()
-    if str(record.token) in host.campaign.ROUND_POSTMARKS:
-        preload("res://scripts/campaign/receipt_foldout.gd").tuck(host, paper, [str(record.token)], true)
 
     paper.position.y += 14
     var arrival := create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)

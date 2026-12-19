@@ -26,6 +26,7 @@ const PAN_NOTE := Rect2(26,786,384,68)
 var _transfer_busy := false
 var board_fills_pan := false
 var order_tab:Button
+var _return_to_dial := false
 var ticket := Label.new()
 var rack := GridContainer.new()
 var pour_time := 0.0
@@ -118,7 +119,6 @@ func _install_ticket() -> void:
 	ticket.name = "OrderSlip"
 	ticket.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ticket.position = Vector2(0,58)
-	ticket.custom_minimum_size.x = 552
 	ticket.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	ticket.add_theme_font_override("font",UI.ACTION_FONT)
 	ticket.add_theme_font_size_override("font_size",27)
@@ -128,19 +128,44 @@ func _install_ticket() -> void:
 	order_tab.add_child(ticket)
 	paper.hidden.connect(_fold_order)
 	game.modal.visibility_changed.connect(_fold_order)
+	# The host routes Escape before the kitchen receives a key event.
+	# Remember the last working control across mouse and keyboard visits.
+	get_viewport().gui_focus_changed.connect(_track_order_focus)
+
+func _track_order_focus(control:Control) -> void:
+	if control!=order_tab:
+		_return_to_dial = phase=="pan" and control==game.pan_closeup.knob
 
 func _toggle_order() -> void:
 	if game.modal.visible or phase not in ["board","pan"] or pours.busy() or is_instance_valid(game.prep.rim_egg):
 		_fold_order()
 		return
-	ticket.text = game._word(_order_text)
-	ticket.reset_size()
-	ticket.visible = order_tab.button_pressed
+	if order_tab.button_pressed:
+		var words:String = game._word(_order_text)
+		# Short orders leave the food visible. Longer ones can use the free
+		# space up to the stove before wrapping onto the next line.
+		var font := ticket.get_theme_font("font")
+		var width := font.get_string_size(words,HORIZONTAL_ALIGNMENT_LEFT,-1,ticket.get_theme_font_size("font_size")).x
+		var inset := ticket.get_theme_stylebox("normal").get_minimum_size().x
+		# Give Label its final line width before it shapes the text. At its
+		# initial zero width it would otherwise reserve one line per glyph.
+		ticket.text = ""
+		ticket.custom_minimum_size.x = clampf(ceilf(width+inset)+2,270,748)
+		ticket.reset_size()
+		ticket.text = words
+		ticket.reset_size()
+		ticket.show()
+	else:
+		_fold_order()
 	game.world.audio.play_effect("paper",.35)
 
 func _fold_order() -> void:
+	var resume_dial := ticket.visible and _return_to_dial
 	ticket.hide()
 	order_tab.set_pressed_no_signal(false)
+	if resume_dial and phase=="pan" and not game.modal.visible:
+		var dial:Control = game.pan_closeup.knob
+		if dial.is_visible_in_tree(): dial.grab_focus()
 
 func _install_tools() -> void:
 	_install_ticket()
@@ -752,6 +777,7 @@ func _pour(id:String, at:Vector2, measured:bool) -> bool:
 	return true
 
 func _input(event:InputEvent) -> void:
+	if phase not in ["board","pan"] or game.modal.visible: return
 	if ticket.visible:
 		# A press on the paper belongs to the paper. Outside it the first
 		# press can still start a cut, turn the knife or move the spatula.
@@ -760,9 +786,20 @@ func _input(event:InputEvent) -> void:
 				get_viewport().set_input_as_handled()
 				if event.button_index not in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_RIGHT]: return
 			_fold_order()
-		elif event is InputEventKey and event.pressed and event.keycode not in [KEY_ESCAPE,KEY_ENTER,KEY_KP_ENTER,KEY_SPACE]:
-			_fold_order()
-	if not event is InputEventKey or phase!="pan" or game.modal.visible or event.echo or event.keycode!=KEY_W: return
+		elif event is InputEventKey and event.pressed and not event.echo:
+			if event.keycode in [KEY_ENTER,KEY_KP_ENTER,KEY_SPACE] and not (event.ctrl_pressed or event.meta_pressed or event.alt_pressed):
+				# Close the paper before Space can put the knife or turner away.
+				_fold_order()
+				get_viewport().set_input_as_handled()
+				return
+			if event.keycode!=KEY_ESCAPE: _fold_order()
+	if not event is InputEventKey or phase!="pan" or event.echo: return
+	if event.pressed and event.keycode in [KEY_HOME,KEY_UP,KEY_DOWN] and not (event.ctrl_pressed or event.meta_pressed or event.alt_pressed):
+		var dial:Control = game.pan_closeup.knob
+		if dial.is_visible_in_tree() and game.pan_closeup.knob.enabled and (event.keycode==KEY_HOME or get_viewport().gui_get_hovered_control()==dial):
+			# Let the real dial handle the printed shortcuts even after a click on the slip.
+			dial.grab_focus()
+	if event.keycode!=KEY_W: return
 	if not event.pressed:
 		if not pours.keyboard_tap: return
 		pours._stop_water()

@@ -78,7 +78,7 @@ func hit(parent: Control, id: String, label: String, box: Rect2, action: Callabl
 func exchange_application(letter:Dictionary,step:Dictionary,english:bool,accept:Callable)->void:
     en=english
     var book:=sheet(self,Rect2(536,86,560,540))
-    ink(book,tr2("社区中心　/　来信分送","Community Centre   /   Incoming mail"),Rect2(40,27,478,45),22,PENCIL)
+    ink(book,tr2("社区中心　/　来信分送","Community Center   /   Incoming mail"),Rect2(40,27,478,45),22,PENCIL)
     ink(book,tr2("受理项目","Programme"),Rect2(40,82,465,32),19)
     rule(book,[Vector2(36,119),Vector2(520,119)],Color("ad927c"))
     var descriptions:=[

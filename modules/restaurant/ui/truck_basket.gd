@@ -206,6 +206,14 @@ func _default_label() -> void:
 		label.text = "Drag into the basket" if english else "把食材拖进篮子"
 	else:
 		label.text = ("Basket  %d / %d" if english else "菜篮  %d / %d")%[selected.size(),mini(remaining,3)]
+		# Offer a cue while a second colour can still be picked. On a return
+		# visit the basket alone no longer represents the whole meal.
+		if not saved and game.session.current_customer.get("brief_kind")=="palette":
+			var colours := {}
+			for id in selected:
+				colours[game.GuestRequests.colour_group(game._definition(id))] = true
+			if colours.size()==1:
+				label.text += "  ·  Try another colour" if english else "  ·  再搭一种颜色"
 
 # Measure the painting once per item. Transparent padding differs even between
 # neighbours on the same shelf. Keep the minimum pointer target for thin food.
