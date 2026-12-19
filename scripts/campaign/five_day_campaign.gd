@@ -1542,13 +1542,20 @@ func _show_manuscript(id:String)->void:
 
 var _strip_art: Dictionary = {}
 
+func _prepare_saturday_strip() -> void:
+    # Start as soon as the flyer is picked up. Keep the same warm-up for
+    # players resuming with it already in hand. The comic is still shown
+    # only after Saturday has signed and the delivery is committed.
+    if _strip_art.has("pending"):return
+    SaturdayComic.prepare(_strip_art)
+    _strip_art["pending"]=true
+
 func _present_letter(current:Dictionary,other_person:String="")->void:
     var root:Control=host._overlay(false,.14,true)
     root.name="ShowCarriedLetter"
     var person:String=str(current.get("speaker","")) if other_person.is_empty() else other_person
     if journey.token()=="offer:1" and person=="周晓六":
-        SaturdayComic.prepare(_strip_art)
-        _strip_art["pending"]=true
+        _prepare_saturday_strip()
     var recipient_anchor:=Vector2(797,488)
     var portrait_area:=Rect2()
     var actor:Control=host.resident_portrait(person)
@@ -2056,8 +2063,7 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
     if is_instance_valid(host.walker):host.walker.cancel();host.walker.manual_enabled=false
     var turns:Array=current.turns
     if journey.token()=="offer:1" and current.speaker=="周晓六" and not current.get("ambient",false):
-        SaturdayComic.prepare(_strip_art)
-        _strip_art["pending"]=true
+        _prepare_saturday_strip()
     var variant:Dictionary=current.get("variants",{})
     if not variant.is_empty() and journey.state.get("flags",{}).get(variant.flag)==variant.value:
         turns=variant.turns
@@ -2396,6 +2402,7 @@ func complete_last_letter(sheet:Control,answer:Dictionary,place:String)->String:
     return ""
 
 func _after_committed_step(expected:String,world_saved:=false)->void:
+    if expected=="offer:0" and journey.token()=="offer:1":_prepare_saturday_strip()
     var finished_event := expected.get_slice(":",0)
     var quiet_story:=finished_event in CLOSING_STORY_EVENTS or finished_event=="war_letter"
     if not quiet_story and expected not in ["grandmother:2","offer:1"]:
@@ -3255,9 +3262,12 @@ func _process(delta:float)->void:
         if next_portrait.begins_with("cast/"):
             if preload("res://scripts/rebuild/authored_dialogue_art.gd").prepare_cast(next_portrait):_upcoming_portraits.pop_front()
         elif SuppliedCast.prepare_one(next_portrait):_upcoming_portraits.pop_front()
-    elif _near_trial and _tasting_art<17 and not host.busy and host.view not in ["title","ending_still"]:
-        if preload("res://scripts/campaign/kitchen_piece.gd").prepare_tasting(_tasting_art):
-            _tasting_art+=1
+    elif _near_trial and _tasting_art<18 and not host.busy and host.view not in ["title","ending_still"]:
+        # The recipe begins after the shop visit. Sample the clock here
+        # rather than warming the sky for the earlier search in town.
+        if _tasting_art<17 or journey.current_id()=="recipe":
+            if preload("res://scripts/campaign/kitchen_piece.gd").prepare_tasting(_tasting_art,int(host.core.state.minute)):
+                _tasting_art+=1
     if not is_instance_valid(music):return
     if not active() or host.view!="world" or not is_instance_valid(host.walker) or is_instance_valid(host.modal):
         music.stop()
