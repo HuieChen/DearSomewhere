@@ -7,6 +7,7 @@ func run()->void:
     root.size=Vector2i(1280,720) if english else Vector2i(1600,900)
     if tap:root.size=Vector2i(1920,1080)
     if "--large" in OS.get_cmdline_user_args():root.size=Vector2i(2560,1440)
+    if "--qa-small" in OS.get_cmdline_user_args():root.size=Vector2i(960,540)
     root.content_scale_size=Vector2i(1600,900)
     host=Host.new()
     host.allow_display_changes=false

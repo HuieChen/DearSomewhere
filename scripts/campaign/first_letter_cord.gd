@@ -186,7 +186,10 @@ static func _lay_thread(a:Vector2,b:Vector2,length:float,prior:PackedVector2Arra
                 var old:=prior[i]+move_a.lerp(move_b,float(i)/SAMPLES)
                 points[i]=old.lerp(points[i],travel/drift)
             _restore_length(points,length)
-            _distribute_turn(points,length)
+    # A waxed string resists a tight bend even if the hand moves slowly.
+    # Spread the turn through neighbouring links, as in the original
+    # lifted tail. Neither the contact point nor the grip may move.
+    _distribute_turn(points,length)
     return points
 
 static func _distribute_turn(line:PackedVector2Array,length:float)->void:
@@ -202,9 +205,9 @@ static func _distribute_turn(line:PackedVector2Array,length:float)->void:
                 var turn:=link[i-1].angle_to(link[i])
                 angles.append(turn)
                 peak=maxf(peak,absf(turn))
-        if peak<.60:return
+        if peak<.36:return
         for i in angles.size():
-            if absf(angles[i])<.36:continue
+            if absf(angles[i])<.18:continue
             link[i]=link[i].rotated(.27*angles[i])
             link[i+1]=link[i+1].rotated(-.27*angles[i])
         var error:=line[0]-line[-1]
@@ -318,7 +321,7 @@ static func _seat_pull(wrap:PackedVector2Array,fibre:PackedVector2Array)->void:
     # pull. A cubic with opposed handles can pinch into a sharp V here.
     var sign_turn:=signf(turn)
     var radial:=pull.orthogonal()*sign_turn
-    var radius:=minf(minf(15.0,run*.32),room*.236)*smoothstep(51.0,72.0,clearance)
+    var radius:=minf(minf(18.0,run*.36),room*.26)*smoothstep(51.0,72.0,clearance)
     if radius<.25:return
     var hub:=at-radial*radius
     var first:=(a-hub).angle()+sign_turn*acos(radius/a.distance_to(hub))
@@ -407,7 +410,7 @@ static func feed(fastened:PackedVector2Array,goal:Vector2,tail:PackedVector2Arra
             var tangent:=last_fibre[SAMPLES+1]-last_fibre[SAMPLES] if trailing else link
             direction=tangent.normalized()
         if not to_last.is_zero_approx():
-            var limit:=.68 if i==1 else .36
+            var limit:=.48 if i==1 else .29
             direction=direction.rotated(clampf(direction.angle_to(to_last),-limit,limit))
         if direction.is_zero_approx():direction=link.normalized()
         fibre.append(fibre[-1]+direction*link.length())

@@ -7,6 +7,7 @@ func run()->void:
     root.unfocusable=not native
     root.title="Dear Somewhere kept letter QA"
     root.size=Vector2i(1280,720)
+    if "--qa-small" in OS.get_cmdline_user_args():root.size=Vector2i(960,540)
     root.content_scale_size=Vector2i(1600,900)
     root.content_scale_mode=Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
     host=Host.new();host.allow_display_changes=false;root.add_child(host)
