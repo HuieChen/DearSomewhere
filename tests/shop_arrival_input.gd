@@ -573,7 +573,10 @@ func visit(day:int,place:String,minute:int)->void:
 	if verify(contact!=null and contact.show_behind_parent,"shadow sits behind the original figure"):
 		verify((local.portrait.position+contact.position).distance_to(local.foot)<.1,"shadow uses actual foot anchor")
 		verify(contact.is_visible_in_tree()==local.portrait.is_visible_in_tree(),"no orphaned shadow outside")
-	if truck:await snap("street")
+	if truck:
+		await snap("street")
+		host._begin_shop_escort("food_truck")
+		await create_timer(1.6).timeout
 	if day==1 and truck:
 		cues.clear()
 		key(KEY_E)

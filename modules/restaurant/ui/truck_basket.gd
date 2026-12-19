@@ -393,7 +393,7 @@ func _take(key:String,by_key:=false,replace:String="") -> void:
 	else:
 		_default_label()
 		return
-	game.world.audio.play_effect("paper" if key not in selected else "drop_dry",.55)
+	game.world.audio.play_basket(game._definition(key),key in selected)
 	_rebuild()
 	var item := slots.get_node_or_null(key) as Button
 	if item:

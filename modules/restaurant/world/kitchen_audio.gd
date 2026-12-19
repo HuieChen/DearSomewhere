@@ -93,6 +93,7 @@ func _ready() -> void:
 		add_child(player)
 		effects[id] = player
 	if truck_mix:
+		_prepare_landings()
 		var lift_player := AudioStreamPlayer.new()
 		add_child(lift_player)
 		effects["stock_lift"] = lift_player
@@ -118,6 +119,39 @@ func _ready() -> void:
 
 const FRYING_OIL := "res://modules/restaurant/assets/audio/recorded/fry_oil_pan.wav"
 var last_landing := ""
+const LANDING_DIR := "res://modules/restaurant/assets/audio/landing/"
+const PAN_CONTACTS := ["root","crisp","mushroom","leaf","juicy","protein","delicate"]
+# One short, damped contact for a handful, independent of continuous cooking
+# and utensil loops. All three voices inherit the kitchen's routed SFX bus.
+func _prepare_landings() -> void:
+	for id in ["basket_contact","pan_contact","pan_heat"]:
+		var voice := AudioStreamPlayer.new()
+		add_child(voice)
+		effects[id] = voice
+	for kind in PAN_CONTACTS + ["basket","basket_soft","heat"]:
+		var path := LANDING_DIR + str(kind) + ".wav"
+		var clip := AudioStreamWAV.load_from_buffer(FileAccess.get_file_as_bytes(path)) if FileAccess.file_exists(path) else load(path) as AudioStreamWAV
+		_samples[path] = clip
+
+func _contact(id:String, kind:String, gain:float, pitch:float, gap:int) -> void:
+	if muted or not focused or not effects.has(id):return
+	var now := Time.get_ticks_msec()
+	if now-int(_last_effect.get(id,-1000))<gap:return
+	var voice:AudioStreamPlayer = effects[id]
+	if voice.playing:return
+	_last_effect[id]=now
+	voice.stream=_samples[LANDING_DIR+kind+".wav"]
+	voice.volume_db=gain
+	voice.pitch_scale=clampf(pitch,.77,1.12)
+	voice.play()
+
+func play_basket(definition:Dictionary, placing:bool) -> void:
+	if not truck_mix:return
+	var profile:=Cutting.profile(definition)
+	var firm:bool=profile.kind in ["root","crisp"]
+	var pitch:float=profile.pitch*(.96 if placing else 1.04)
+	_contact("basket_contact","basket" if firm else "basket_soft",(-17.5 if firm else -20.0) if placing else -24.0,pitch,100)
+
 
 func _stream(group: String, looping: bool = false) -> AudioStreamWAV:
 	if group=="pan_oil":
@@ -456,12 +490,21 @@ func play_food_drop(body: RigidBody2D, on_wood := false) -> void:
 		if body.has_meta("liquid_state"):
 			pitch = DISPENSE_TONES.get(ingredient,Vector2.ONE).y
 		else:
-			var family:String = "soft_produce" if float(body.get_meta("softness",0.0))>.5 else str(p.family)
-			if world.pan.water_ml < 80:
-				bank = {"hard_root":"drop_dry","leaf":"stir_dry","soft_produce":"drop","protein":"stir_wet","porous":"drop_dry","gel":"stir_wet"}.get(family,bank)
-			pitch = {"hard_root":1.1,"leaf":1.21,"porous":.85,"gel":.88,"protein":.94}.get(family,1.0)
-			# A small slice gives a shorter, brighter note than the heavy whole.
-			pitch *= lerpf(1.10,.87,smoothstep(.015,.24,body.mass))
+			if world.pan.water_ml < 80 and not body.get_meta("is_container",false) and not body.get_meta("dispensed",false):
+				var note:=Cutting.profile(body.get_meta("definition",{}),{"softness":body.get_meta("softness",0.0)})
+				var kind:String=note.kind
+				last_landing=ingredient+":"+kind
+				var weight:=smoothstep(.012,.24,body.mass)
+				var power:=clampf(sqrt(energy),0.0,1.0)
+				var level:=lerpf(-22.0,-14.5,power)+weight*2.0
+				_contact("pan_contact",kind,level,float(note.pitch)*lerpf(1.01,.91,weight),135)
+				if world.reactions.pan_c>=115.0:
+					var state:Dictionary=world.reactions.ensure_state(body)
+					var moisture:=float(state.get("water_kg",0.0))
+					if moisture>.0005:
+						var heat:=smoothstep(115.0,190.0,world.reactions.pan_c)
+						_contact("pan_heat","heat",-30.0+heat*6.0+smoothstep(.001,.06,moisture)*3.0,.98,350)
+				return
 		last_landing = ingredient+":"+bank
 	play_effect(bank,clampf(sqrt(energy)*.8,.45,1.0),pitch)
 	# Hot metal retains heat away from the burner. Moisture, not the switch,

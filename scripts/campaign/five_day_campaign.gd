@@ -70,8 +70,9 @@ const LETTER_REFERRALS := {
         "咸鱼":["小浣熊？它刚往棋摊那边跑，嘴里还学怪兽叫呢。","Raccoon? It just ran towards the chess corner, doing its best monster impression."]
     },
     "offer:1": {
+        "cici":["这支笔？海阶居民楼下有个姑娘常用它画画。她一晃脚，鞋上的小黄鸭就跟着点头。","That pen? A girl sketches with it outside the Sea Steps flats. When she swings her feet, the little yellow ducks on her shoes nod along."],
         "Maya":["我记得这支笔。有人在我店里试过，试笔纸上画了一排小鸭子。","I know that pen. Someone tried one here and left a whole row of ducklings on the scrap paper."],
-        "咸鱼":["海阶居民楼有个姑娘，等三明治的时候老爱画我的餐车。","A girl from the Sea Steps flats sketches my truck while she waits for her sandwich."]
+        "咸鱼":["海阶居民楼前有个姑娘，常坐在台阶上画画。","There’s a girl who often sits and sketches on the steps of the Sea Steps flats."]
     }
 }
 # First line is Anne's question before choosing a place. The second is a
@@ -357,7 +358,7 @@ const KEEPER_SHOPS := {"bookseller":"bookstore","TarotGuest":"tarot_shop","recor
 
 func keeper_location(place:String)->String:
     if not shop_open(place):return "away"
-    if host._shop_invited(place):return "inside"
+    if free_visit() or host._shop_invited(place):return "inside"
     if active() and journey.state.get("keeper_entered",{}).get(place,[])==[int(journey.state.day),int(host.core.state.minute)]:return "inside"
     if active() and journey.current_step().get("place")==place:return "inside"
     # At 12:30 Maya normally airs books outside. Her appointment still stands
@@ -542,7 +543,7 @@ func chess_guest()->String:
     var reserved:bool=speaker==ACTORS.get(guest,"-") or (guest=="南星" and place=="community_center")
     if guest=="community":
         reserved=reserved or place=="community_center" or (day==2 and journey.state.events.cat_letter.done and not journey.state.events.food_application.done)
-    if guest=="chef":reserved=reserved or place=="food_truck" or ShopHours.regular_open("food_truck",day,minute)
+    if guest=="chef":reserved=reserved or free_visit() or place=="food_truck" or ShopHours.regular_open("food_truck",day,minute)
     if reserved:return "Naonao" if speaker!="闹闹" else "resident"
     return guest
 
@@ -567,7 +568,7 @@ func resident_present(id:String)->bool:
     match id:
         "lookout":return day>=4 and minute>=930
         "grocer":return minute>=600 and minute<1110
-        "chef":return current.get("place")=="food_truck" or ShopHours.regular_open("food_truck",day,minute)
+        "chef":return free_visit() or current.get("place")=="food_truck" or ShopHours.regular_open("food_truck",day,minute)
         "FoodTruckGuest":return minute>=690 and minute<870
         "Siri":return day in [2,3,5] and minute<900
         "Naonao":return day>=2 and minute<1095
@@ -580,7 +581,12 @@ func _wednesday_stall()->bool:
     if journey.token()=="anonymous:3" and place=="community_center":return true
     return int(journey.state.day)==3 and minute>=720 and minute<990 and place!="tarot_shop"
 
+func free_visit()->bool:
+    # Sending the letter starts the film. Only its saved landing opens the town.
+    return active() and journey.state.get("finished",false) and not journey.state.get("flight_pending",false)
+
 func shop_open(place: String) -> bool:
+    if free_visit() and place in ["bookstore","record_store","tarot_shop","food_truck"]:return true
     var minute := int(host.core.state.minute)
     var day := int(journey.state.get("day",1))
     if active() and place=="record_store" and day==5:
@@ -698,7 +704,7 @@ func place_carried_exterior(parent:Control,id:String,box:Rect2)->Control:
     var face:=AuthoredMail.place(parent,role,box,_show_rae_ink(id),host.preferences.values.language=="en")
     if id=="mayor":
         const Dust = preload("res://scripts/campaign/mail_dust.gd")
-        Dust.attach(face,Dust.saved_coverage(journey,id),host.preferences.values.language=="en")
+        Dust.on_carried(face,journey,id,host.preferences.values.language=="en")
     if not has_mail_to_present(id):return face
     var native_size:=AuthoredMail.envelope_size(role)
     var ratio:=minf(box.size.x/native_size.x,box.size.y/native_size.y)
@@ -920,6 +926,12 @@ func mount(spread_arrival:bool=false)->void:
     var label:String=_interaction_label(current)
     target=UI.button(host._street_road.world,"",Rect2(_anchor(place)-60,670,140,55),func():
         if host.busy or is_instance_valid(host.modal):return
+        if place=="community_center" and current.get("handoff_item","")!="bone":
+            # From the street, one press is already the invitation to talk.
+            # Leave Anne where she stands if close, or walk up beside Star South.
+            if at(place):open_current(false,true)
+            else:host.walker.walk_to(Vector2(_anchor(place)-160.0,872),open_current.bind(false,true))
+            return
         var on_arrival := open_current.bind(false,true) if current.get("speaker","")=="周晓六" else open_current
         host.walker.walk_to(Vector2(_anchor(place),872),on_arrival))
     target.name="CampaignInteract";target.z_index=3
@@ -933,16 +945,48 @@ func mount(spread_arrival:bool=false)->void:
         target.text=""
         if current.get("speaker","")=="周晓六":
             _add_xiaoliu_bubble(target)
+    elif place=="community_center":
+        _mount_community_cue(current)
     else:
         # This is a location cue without a portrait. Its hit area must travel
         # with the icon, above the lane where the courier and neighbours walk.
-        target.position.y=850.0-maxf(AuthoredCast.NEIGHBOUR_WORLD_HEIGHT,AuthoredCast.COURIER_WORLD_HEIGHT)-target.size.y-12.0
-        var icon:=TextureRect.new()
-        icon.texture=preload("res://scripts/rebuild/authored_dialogue_art.gd").texture("cat_bubble.png")
-        icon.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
-        icon.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-        icon.mouse_filter=Control.MOUSE_FILTER_IGNORE
-        UI.place(icon,target,Rect2(42,5,50,39))
+        var cue:TextureButton=_street_bubble(label)
+        cue.mouse_filter=Control.MOUSE_FILTER_IGNORE
+        cue.focus_mode=Control.FOCUS_NONE
+        target.size=Vector2(104,69)
+        target.position=Vector2(_anchor(place)-target.size.x*.5,850.0-maxf(AuthoredCast.NEIGHBOUR_WORLD_HEIGHT,AuthoredCast.COURIER_WORLD_HEIGHT)-target.size.y-12.0)
+        UI.place(cue,target,Rect2(Vector2.ZERO,target.size))
+
+func _street_bubble(label:String)->TextureButton:
+    var cue:TextureButton=host._new_dialogue_bubble(label)
+    preload("res://scripts/rebuild/food_truck_resident.gd").style_bubble(cue)
+    var dots:Label=cue.get_node("SpeechMark")
+    dots.position=Vector2(12,12)
+    dots.size=Vector2(80,42)
+    dots.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+    dots.add_theme_font_size_override("font_size",27)
+    return cue
+
+func _mount_community_cue(current:Dictionary)->void:
+    var cue:TextureButton=_street_bubble("")
+    cue.name="CommunityConversation"
+    # The bare campaign button owns both focus and the entire visible cue.
+    cue.mouse_filter=Control.MOUSE_FILTER_IGNORE
+    cue.focus_mode=Control.FOCUS_NONE
+    target.size=Vector2(104,69)
+    target.pivot_offset=target.size*.5
+    UI.place(cue,target,Rect2(Vector2.ZERO,target.size))
+    var keeper=host._street_road.world.get_node_or_null("Resident_community")
+    # The desk and project register belong to cici. Wednesday's visitor
+    # and the two photo/reply choices have their own scene figures.
+    if (current.get("speaker","")=="cici" or journey.token() in ["mayor:2","visible:1"]) and is_instance_valid(keeper) and keeper.visible:
+        keeper.share_story_cue(target)
+        if keeper.conversation_kind=="delivery":cue.get_node("SpeechMark").text="!"
+        return
+    var foot:=AuthoredCast.NANXING_WORLD_FOOT
+    if is_instance_valid(supplied_actor):
+        foot=supplied_actor.position+supplied_actor.size*Vector2(.5,1)
+    target.position=foot-Vector2(target.size.x*.5,AuthoredCast.NEIGHBOUR_WORLD_HEIGHT+target.size.y+12.0)
 
 func _mount_dropped_card(place: String) -> void:
     var x:=_anchor(place)
@@ -1204,11 +1248,10 @@ func _mount_supplied_actor()->void:
                 _start_conversation({"speaker":"周晓六","ambient":true,"turns":turns})))
 
 func _add_xiaoliu_bubble(hit:Button)->void:
-    var cue:TextureButton=host._new_dialogue_bubble(host._tr("和周晓六说话","Talk to Saturday"))
+    var cue:TextureButton=_street_bubble(host._tr("和周晓六说话","Talk to Saturday"))
     cue.name="XiaoliuConversation"
     UI.place(cue,hit,Rect2(hit.size.x*.62,0,104,69))
-    cue.scale=Vector2(.72,.72)
-    cue.position.y=-cue.size.y*cue.scale.y-12.0
+    cue.position.y=-cue.size.y-12.0
     cue.pressed.connect(hit.pressed.emit)
 
 func interact_here(approach_card:bool=false)->bool:

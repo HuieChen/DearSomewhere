@@ -56,6 +56,12 @@ func run()->void:
             verify(work.dust_amount[0]<dim and work.dust_amount.max()>0 and paper.find_child("CivicAddress",true,false)==null,"partial sweep keeps the name hidden")
             verify(paper.checkpoint_for_quit() and j.load_journey(),"save the partial sweep and reload")
             verify(is_equal_approx(float(j.work(id).answer.exterior.dust[0]),work.dust_amount[0]),"partial coverage survives reload")
+            var marks:=str(j.work(id).answer.exterior.get("bristles",""))
+            verify(not marks.is_empty() and Marshalls.base64_to_raw(marks)==work.dust_layer.residue,"exact brush edge survives reload")
+            var carried_partial:Control=host.campaign.place_carried_exterior(paper,"mayor",Rect2(10,10,240,142))
+            var partial_layer=carried_partial.find_child("EnvelopeDust",true,false)
+            verify(partial_layer!=null and partial_layer.residue==work.dust_layer.residue and not carried_partial.has_node("CivicAddress"),"the bag remembers only the exposed strokes")
+            carried_partial.queue_free()
             await solve_address()
             var address:=paper.find_child("CivicAddress",true,false) as Label
             if not verify(address!=null and address.text==("Star South" if english else "南星") and paper.answer.seen.is_empty(),"reveal the localised recipient before examining the paw"):quit(1);return
@@ -179,10 +185,12 @@ func run()->void:
     j.state.day=1
     j.state.evidence.attic_key="key"
     j.state.evidence.notebook="received"
+    await wait_ready()
     host.campaign.open_attic()
-    await settle(.65)
+    await wait_ready()
     await click("AtticFirstLetter")
     await settle(.45)
+    if not verify(node("FirstLetterSeal")!=null,"the loft opens Anne’s letter before winding"):quit(1);return
     await unwind_cord(node("FirstLetterSeal"))
     await settle(.6)
     for i in 2:
@@ -200,10 +208,13 @@ func run()->void:
     host._close()
     host._post_office_room(1)
     await settle(.5)
-    await click_at(Vector2(426,635))
+    await click("WindowWritingChair")
     await settle(.4)
+    if not verify(is_instance_valid(host.modal),"desk opens from the chair"):quit(1);return
     var desk=host.modal.desk
-    await click_at(desk.ui.get_node("ResidentLetters").get_global_rect().get_center()*1600.0/1440.0)
+    var requests:=node("ResidentLetters")
+    if not verify(is_instance_valid(requests),"resident letters in the current desk controls"):quit(1);return
+    await click_at(requests.get_global_rect().get_center()*1600.0/1440.0)
     await settle(.45)
     verify(desk.modal.find_child("OfficeEnvelopes",true,false)!=null,"correspondence stack opens from the chair")
     await shot("office-envelopes")

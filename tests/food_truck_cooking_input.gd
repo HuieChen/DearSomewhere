@@ -232,6 +232,8 @@ func run():
 		check(host.campaign.journey.state==entry_state,"optional cooking does not change campaign")
 		var receipts:Variant=JSON.parse_string(FileAccess.get_file_as_string(folder+"/shifts.json"))
 		check(receipts is Dictionary and receipts.size()>0,"shift ledger persisted")
+		host._begin_shop_escort("food_truck")
+		await create_timer(1.6).timeout
 		await host._open_food_truck_kitchen();await create_timer(.3).timeout
 		view=host.modal;game=view.kitchen
 		check(not game._letters.is_empty(),"guest notes restored on reentry")
@@ -263,6 +265,8 @@ func run():
 		check(not is_instance_valid(host.modal),"same shift can leave after save folder repaired")
 		var saved:Variant=JSON.parse_string(FileAccess.get_file_as_string(blocked+"/shifts.json"))
 		check(saved is Dictionary and saved.size()==1,"retry writes exactly one receipt")
+		host._begin_shop_escort("food_truck")
+		await create_timer(1.6).timeout
 		await host._open_food_truck_kitchen();await create_timer(.3).timeout
 		view=host.modal;game=view.kitchen
 		game._settle();await process_frame

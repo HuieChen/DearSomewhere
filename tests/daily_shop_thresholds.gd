@@ -49,7 +49,23 @@ func visit(day: int, place: String, minute: int, open: bool) -> void:
     host._world(place)
     await wait_ready()
     var label := "day %d %s at %d" % [day, place, minute]
-    await key(KEY_E)
+    var hint:Control = node("EntryHint_"+place)
+    if verify(is_instance_valid(hint) and hint.is_visible_in_tree(), "street paper is visible: "+label):
+        var entry := ("E  Enter" if host.preferences.values.language=="en" else "E  进入")
+        var closed := ("Closed" if host.preferences.values.language=="en" else "已关门")
+        for actor in host._street_road.world.get_children():
+            if actor.name.begins_with("Resident_") and actor.is_visible_in_tree():
+                verify(not hint.get_rect().intersects(actor.portrait.get_rect()),"door hint clears "+str(actor.name)+" "+label)
+        verify(hint.caption==(entry if open else closed),"street caption matches hours: "+label)
+    if minute==750 and day<=2:await shot("door-%d-%s" % [day,place])
+    if day==1 and open:
+        await click("EntryHint_"+place)
+    elif day==4 and minute==750:
+        await click("Enter_"+place)
+    else:
+        await key(KEY_E)
+    var limit:=Time.get_ticks_msec()+4500
+    while open and host.view=="world" and not host.busy and Time.get_ticks_msec()<limit:await process_frame
     await wait_ready()
     if not verify(host.view == (place if open else "world"), "front door follows today's hours: " + label):
         await shot("missed-%d-%s-%d" % [day, place, minute])

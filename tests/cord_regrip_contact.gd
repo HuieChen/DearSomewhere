@@ -6,7 +6,7 @@ const ThreadArt=Seal.Cord
 var samples:Array[Dictionary]=[]
 
 func fixed_length(stage:String)->void:
-    var total:=ThreadArt.path_length(ThreadArt.fastened_path(seal.unwound))+ThreadArt.path_length(seal.loose_grip_path())
+    var total:=ThreadArt.path_length(ThreadArt.fastened_path(seal.unwound,seal.signed_angle<0.0))+ThreadArt.path_length(seal.loose_grip_path())
     check(absf(total-ThreadArt.wrapped_length-ThreadArt.free_length)<.2,"fixed length "+stage)
 
 func pause_at(point:Vector2,scale_value:float,tag:String)->void:
@@ -98,7 +98,7 @@ func trace_fold(direction:int,first_degree:int)->void:
             peak=mid.distance_to(previous)
             peak_degree=degree
         previous=mid
-        var total:=ThreadArt.path_length(ThreadArt.fastened_path(seal.unwound))+ThreadArt.path_length(line)
+        var total:=ThreadArt.path_length(ThreadArt.fastened_path(seal.unwound,seal.signed_angle<0.0))+ThreadArt.path_length(line)
         peak_error=maxf(peak_error,absf(total-ThreadArt.wrapped_length-ThreadArt.free_length))
         if degree in [292,293,294,442,443,444,445]:await shot("turn-"+str(degree))
     samples.append({"direction":direction,"step_degrees":1,"max_midpoint_step":peak,"angle":peak_degree,"worst_length_error":peak_error})

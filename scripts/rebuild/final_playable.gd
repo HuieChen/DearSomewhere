@@ -1155,7 +1155,7 @@ func _install_shop_doors(road: Control) -> void:
 	var places:Array={"coastal":COASTAL_SHOPS,"community":["food_truck"],"postal":["bookstore"]}.get(road.family,[])
 	for place:String in places:
 		var arrival: float = campaign._anchor(place)
-		var x: float = {"food_truck": TRUCK_DOOR_X, "bookstore":arrival, "record_store": arrival+300.0, "tarot_shop": arrival+90.0}[place]
+		var x: float = {"food_truck": TRUCK_DOOR_X, "bookstore":arrival+116.0, "record_store": arrival+300.0, "tarot_shop": arrival+90.0}[place]
 		var door: Button = TruckDoorTarget.new() if place=="food_truck" else Button.new()
 		door.name = "Enter_" + place
 		var title: String = campaign.NAMES[place] if preferences.values.language=="zh" else {
@@ -1175,6 +1175,11 @@ func _install_shop_doors(road: Control) -> void:
 			sign.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 			sign.add_theme_stylebox_override("normal",UI.label_stock(Color("efddbd"),Vector2(12,5)))
 			sign.hide()
+		else:
+			# Street arrival is Anne's standing position, not the painted doorway.
+			var hint:Button=road.make_entry_hint("EntryHint_"+place,_approach_shop_door.bind(place))
+			hint.accessibility_name=title
+			_shop_fronts[place].hint=hint
 		if is_instance_valid(road.field_sound):
 			road.field_sound.add_shop(place,Vector2(x,door_y+110.0),campaign.shop_open.bind(place))
 	_refresh_shop_fronts()
@@ -1205,24 +1210,54 @@ func _refresh_shop_fronts()->void:
 		var door: Button = front.door
 		var available := not busy and not is_instance_valid(modal)
 		door.disabled = not available or (open and not _shop_door_ready(place) and not (place=="food_truck" and _truck_visit_due()))
+		if place in SHOP_INTERIORS:
+			var hint=front.hint
+			hint.visible=available and not door.disabled and _near_shop_front(place)
+			if hint.visible:
+				var caption:=_tr("E  进入","E  Enter") if open else _tr("已关门","Closed")
+				if hint.caption!=caption:
+					hint.caption=caption
+					hint.queue_redraw()
+				hint.position=_street_entry_position(hint,door)
 		if place=="food_truck":
 			var sign := door.get_node("TruckDoorSign") as Label
-			sign.visible = (_truck_opening or available) and absf(walker.foot.x - float(front.x)) < 1050.0
+			sign.visible = (_truck_opening or (available and not door.disabled)) and absf(walker.foot.x - float(front.x)) < 1050.0
 			sign.position.y = -69.0 if door.button_pressed else -72.0
 			if _truck_opening:
 				sign.text = _tr("推门…", "Opening…")
 				sign.position.y -= 4.0 + 3.0 * sin(Time.get_ticks_msec() * .012)
 			elif not open:sign.text = _tr("休息中", "Closed")
 			elif campaign.active() and campaign.journey.token("mayor")=="mayor:3":sign.text = _tr("取骨头", "Pick up a bone")
-			elif campaign.active() and campaign.journey.token()=="recipe:2":sign.text = _tr("进来试菜", "Come cook")
 			elif _truck_visit_due():sign.text = _tr("和咸鱼交谈", "Talk to Xianyu")
 			else:sign.text = _tr("进餐车", "Enter kitchen")
 		if open:
 			door.accessibility_description = _tr("点击或按 E 进店", "Click or press E")
+			if place=="food_truck":
+				if campaign.active() and campaign.journey.token("mayor")=="mayor:3":door.accessibility_description=_tr("取骨头","Pick up a bone")
+				elif _truck_visit_due() or not _shop_door_ready(place):door.accessibility_description=_tr("先和咸鱼说话","Talk to Xianyu first")
 		else:
 			var rest := not ShopHours.opens_today(place,int(campaign.journey.state.get("day",1)))
 			var closed := _tr("今日休息","Closed today") if rest else _tr("已关门","Closed")
 			door.accessibility_description = closed + " · " + ShopHours.posted_hours(place)
+
+func _street_entry_position(hint:Button,door:Button)->Vector2:
+	# Keep the painted door clickable. At the record shop the other person
+	# standing beside it can be Theo rather than the shopkeeper.
+	var foot:Vector2=walker.foot
+	var right:=Rect2(foot+Vector2(94,-walker.actor_height*.68-hint.size.y*.5),hint.size)
+	var left:=Rect2(right.position-Vector2(188+hint.size.x,0),hint.size)
+	var block_right:=false
+	var block_left:=false
+	for actor in _street_road.world.get_children():
+		if not actor.has_meta("campaign_resident") or not actor.is_visible_in_tree():continue
+		if not actor.name.begins_with("Resident_"):continue
+		var silhouette:Rect2=actor.portrait.get_rect().grow(14)
+		block_right=block_right or right.intersects(silhouette)
+		block_left=block_left or left.intersects(silhouette)
+	if block_right and block_left:
+		return foot-Vector2(hint.size.x*.5,walker.actor_height+hint.size.y+16.0)
+	if not block_left and (block_right or right.intersects(door.get_rect())):return left.position
+	return right.position
 
 func _near_shop_front(place: String) -> bool:
 	var reach:=_shop_entry_range(place)
@@ -1261,6 +1296,7 @@ func _use_nearby_shop()->bool:
 			_show_closed_hours(place)
 			return true
 		if _shop_door_ready(place):
+			if place in SHOP_INTERIORS:_shop_fronts[place].hint.keyboard_press()
 			_enter_shop(place)
 			return true
 		if _shop_fronts[place].admission == "escorting":return true
@@ -1274,7 +1310,15 @@ func _use_nearby_shop()->bool:
 
 func _shop_door_ready(place:String)->bool:
 	if not _shop_fronts.has(place) or _shop_fronts[place].admission=="escorting":return false
-	return place=="food_truck" or place in SHOP_INTERIORS or _shop_invited(place)
+	if place=="food_truck":
+		return campaign.free_visit() or _shop_invited(place)
+	return place in SHOP_INTERIORS or _shop_invited(place)
+
+func _return_apron()->void:
+	if not _shop_invited("food_truck"):return
+	_shop_fronts.food_truck.admission="waiting"
+	var chef:Node=_street_road.world.get_node_or_null("Resident_chef")
+	if is_instance_valid(chef):chef.return_to_hatch()
 
 func _shop_invited(place: String) -> bool:
 	return _shop_fronts.has(place) and _shop_fronts[place].admission == "ready"
@@ -2146,7 +2190,7 @@ func _open_workshop(kind:String)->void:
 	overlay.name="CreativeWorkshop"
 	overlay.set_script(preload("res://modules/letter_office/workshop_host.gd"))
 	overlay.closed.connect(_close.bind(true))
-	overlay.open(kind,preferences.values.language,int(campaign.journey.state.day),bool(campaign.journey.state.finished),
+	overlay.open(kind,preferences.values.language,int(campaign.journey.state.day),campaign.free_visit(),
 		campaign.round_postmarks() if kind=="seated" else [],campaign.heard_round_visits() if kind=="seated" else [])
 	overlay.desk.keepsake_action.connect(func(word:String,source:String):preload("res://scripts/campaign/heirloom_words.gd").earn(campaign,word,source))
 
@@ -3367,6 +3411,7 @@ func _visit_map_destination(destination:String)->void:
 	_change_scene(func():core.state.location=location;_world(destination),false,_street_family(location),"",true)
 
 func _move_along_street(location:String,destination:String)->void:
+	if destination!="food_truck":_return_apron()
 	const Arrival = preload("res://scripts/rebuild/street_arrival.gd")
 	core.state.location=location
 	campaign.sync_time()
@@ -3741,7 +3786,7 @@ func _supplied_conversation(actor_id:String,via_cue:=false)->bool:
 # Use the same appointment at the window, at the chef and on E. A cancelled
 # conversation or purchase leaves the appointment intact, even after a reload.
 func _truck_visit_due()->bool:
-	if not campaign.active():return false
+	if not campaign.active() or campaign.free_visit():return false
 	var journey=campaign.journey
 	if journey.step_place()=="food_truck":return true
 	match journey.token("mayor"):
@@ -3817,7 +3862,8 @@ func _release_truck_door()->void:
 
 func _open_food_truck_kitchen(invited_after_service:=false)->void:
 	if busy or view!="world" or not is_instance_valid(_street_road) or _street_road.family!="community":return
-	if not invited_after_service and (not _shop_door_ready("food_truck") or not campaign.can_enter_shop("food_truck")):return
+	# A trial at the hatch must first pass through the scripted invitation.
+	if not invited_after_service and (not (_shop_invited("food_truck") or campaign.free_visit()) or not campaign.can_enter_shop("food_truck")):return
 	_close()
 	busy=true
 	_truck_opening=true
@@ -3853,6 +3899,8 @@ func _open_food_truck_kitchen(invited_after_service:=false)->void:
 		fade.queue_free()
 		return
 	_hide_courier_for_closeup()
+	# Consume a single invitation only after loading and the last cancellable frame.
+	_return_apron()
 	var kitchen_view:Control=_truck_script.new()
 	kitchen_view.host=self
 	modal=kitchen_view

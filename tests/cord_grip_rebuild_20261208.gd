@@ -39,7 +39,7 @@ func run()->void:
         check(absf(seal.unwound-2.7)<.01,"partial strand grip follows continuous pointer arc "+str(factor))
         var hand:=Seal.WINDING_CENTER+(grip-Seal.WINDING_CENTER).rotated(-2.7)
         var loose:=visible_strand()
-        check(loose[0].is_equal_approx(Seal.Cord.contact(seal.unwound)) and loose[-1].is_equal_approx(seal.end_point),
+        check(loose[0].is_equal_approx(seal._attached()[-1]) and loose[-1].is_equal_approx(seal.end_point),
             "the paid-out cord remains one strand from the button to its tip "+str(factor))
         var paid:float=seal.unwound
         await mouse(hand,false)
