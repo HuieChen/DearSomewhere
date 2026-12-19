@@ -47,18 +47,51 @@ class Source extends Button:
                 _return_ink.tween_property(face,"modulate:a",1.0,.085)
             else:face.modulate.a=1.0
             _routed=false
-            if cancelled:returned.emit()
+            if cancelled and not _finish_release():returned.emit()
+
+    func _finish_release()->bool:
+        return false
 
 # A delivery carries its own action slip. Keep it off the dragged artwork
 # without changing pickup, sorting or map drags that share Source.
 class OfferedLetter extends Source:
     var lift_motion:Tween
     var comparing:=false
+    var recipient:Destination
+    var _pressed_here:=false
+    var _released_here:=false
+    var _down:=Vector2.ZERO
+
+    func _gui_input(event:InputEvent)->void:
+        if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.pressed:
+            _pressed_here=true
+            _released_here=false
+            _down=event.position
+            set_process_input(true)
+
+    # Windows can deliver a quick sweep with no intermediate motion, or
+    # button-up over a different control than the last motion sample. Use
+    # the actual release on the same portrait / label as the two-click path.
+    func _finish_release()->bool:
+        if not _released_here or not is_instance_valid(recipient):return false
+        _released_here=false
+        if station.get_meta("offering",false) or not is_visible_in_tree():return false
+        if not recipient.visible:
+            grip=_down
+            picked.emit()
+        if not recipient.visible:return false
+        recipient.received.emit(self)
+        return true
 
     func _notification(what:int)->void:
         # A drop schedules the handover after DRAG_END. During that gap
         # and the flight itself the viewport no longer owns a drag.
+        if what==NOTIFICATION_DRAG_END:
+            _pressed_here=false
+            _released_here=false
         if what not in [NOTIFICATION_WM_WINDOW_FOCUS_OUT,NOTIFICATION_APPLICATION_FOCUS_OUT]:return
+        _pressed_here=false
+        _released_here=false
         if is_inside_tree() and is_processing_input() and not in_transit:
             returned.emit()
 
@@ -66,12 +99,21 @@ class OfferedLetter extends Source:
         set_process_input(false)
 
     func _input(event:InputEvent)->void:
+        if _pressed_here and event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and not event.pressed:
+            _pressed_here=false
+            if event.canceled or not is_instance_valid(recipient):return
+            var local:Vector2=recipient.get_global_transform_with_canvas().affine_inverse()*event.position
+            _released_here=recipient._has_point(local)
+            if not in_transit:_finish_release()
+            return
         var back:bool=event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_RIGHT
         # Keep the quick Esc exit when no page or active gesture would be lost.
         if not back:
             if not event.is_action_pressed("ui_cancel"):return
             if not comparing and not in_transit and not station.get_meta("offering",false):return
         get_viewport().set_input_as_handled()
+        _pressed_here=false
+        _released_here=false
         if in_transit:get_viewport().gui_cancel_drag()
         else:returned.emit()
 

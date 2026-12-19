@@ -297,6 +297,8 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
     var region:Rect2=REGIONS.clipped
     var rows:Array[String]=[campaign._task_summary()]
     var active_id:String = journey.current_id()
+    var counter_label:String=campaign.counter_work_label()
+    var action_row:Button
     var mail_ids:Array[String]=[active_id if active_id not in campaign.State.PERSONAL_LETTERS and campaign.has_current_bag_item() else ""]
     var suggestion:String=campaign.route_suggestion()
     var ask_row:=-1
@@ -409,7 +411,11 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
             UI.place(pick,paper,caption.get_rect())
             pick.add_theme_stylebox_override("focus",UI.ink_focus(Color("8d68412b")))
             pick.add_theme_stylebox_override("hover",UI.ink_focus(Color("8d684119")))
-            pick.pressed.connect(host._bag.bind(mail_ids[entry],true,true))
+            if entry==0 and (not counter_label.is_empty() or journey.token()=="music_found:0"):
+                # Before finding the card there is nothing to find in the bag.
+                action_row=pick
+            else:
+                pick.pressed.connect(host._bag.bind(mail_ids[entry],true,true))
     # Keep the printed title, navigation and close tab in separate columns.
     var title_box:=Rect2(760,342,206,44) if page_count>1 else Rect2(808,342,293,44)
     title_box.position-=region.position
@@ -460,6 +466,14 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
         action_name="TasksToMap"
         caption_text=host._tr("地图","Map")
         next_action=host._map.bind(resume,false)
+    elif not counter_label.is_empty():
+        action_name="TasksToInspect"
+        caption_text=counter_label
+        next_action=campaign.open_current
+    elif journey.token()=="music_found:0" and campaign.at("chess_stall"):
+        action_name="TasksToInspect"
+        caption_text=host._tr("走近贺卡","Approach")
+        next_action=campaign.open_current
     elif irene:
         action_name="TasksToInspect"
         var reading:Dictionary=journey.work("war_letter").get("answer",{})
@@ -475,6 +489,10 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
     if resume_reading:
         bag.accessibility_name=host._tr("继续读艾琳的信","Resume reading Irene’s letter")
     bag.name=action_name
+    if action_row!=null:
+        action_row.accessibility_name=caption_text
+        action_row.tooltip_text=caption_text
+        action_row.pressed.connect(next_action)
     root.set_meta("resume_task_sheet",resume)
     var notes:=UI.tool_action(paper,host._tr("随信手记","Notes"),Rect2(Vector2(1046,729)-region.position,Vector2(160,52)),campaign.show_mail_records.bind(0.0,false,0.0,resume))
     notes.name="OpenMailRecords"

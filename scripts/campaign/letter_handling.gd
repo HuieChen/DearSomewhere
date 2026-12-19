@@ -28,6 +28,7 @@ const INSERT_ENVELOPE := Rect2(490, 31, 382, 391)
 const GiftCarton = preload("res://scripts/campaign/gift_parcel.gd")
 const Marks=preload("res://scripts/campaign/postal_marks.gd")
 const ReceiptLens=preload("res://scripts/ui/inspection_loupe.gd")
+const PAW_CENTER := Vector2(.5,.34)
 const LENS_SIZE:=Vector2(160,160)
 var pin_paper:=Rect2()
 var pin_ratio:=.5
@@ -134,7 +135,10 @@ func configure(event_id: String, index: int, words: String, tr_text: Callable, s
         var paper_rect := CENTRE
         if source in ["folded","flap"]:
             paper_rect = Rect2(196,12,644,373)
-        fold_art = _render(self, source if source != "flap" else destination, paper_rect)
+        var paper_role := destination if source == "flap" else source
+        # Use both halves of the actual sheet. Inserting a folded letter
+        # elsewhere still uses the cropped stock.
+        fold_art = _render(self, folded_stock if unfolding else paper_role, paper_rect)
         fold_line = paper_rect.size.y*.5
         if source=="flap" and destination=="collage_empty":
             var outline:=_mail_outline(fold_art)
@@ -142,9 +146,12 @@ func configure(event_id: String, index: int, words: String, tr_text: Callable, s
         source_rect = Rect2(paper_rect.position, Vector2(paper_rect.size.x, fold_line))
         target_rect = Rect2(paper_rect.position + Vector2(0,fold_line), Vector2(paper_rect.size.x, paper_rect.size.y-fold_line))
         if unfolding:
-            var first_edge := source_rect
-            source_rect = target_rect
-            target_rect = first_edge
+            var edges := _mail_outline(fold_art)
+            var axis := paper_rect.position.y + fold_line
+            source_rect = Rect2(edges.position.x,axis,edges.size.x,edges.end.y-axis)
+            target_rect = Rect2(edges.position,Vector2(edges.size.x,axis-edges.position.y))
+            _prepare_fold()
+            _pose_fold(0.0)
     else:
         var receiver_role := destination
         if inserting and destination not in ["cici_open","collage_empty","rae_closed"]:
@@ -155,7 +162,7 @@ func configure(event_id: String, index: int, words: String, tr_text: Callable, s
             target_rect=pin_paper.grow(12.0)
         elif source=="loupe":
             # Aim at the print itself while leaving enough room to grip the handle.
-            target_rect=Rect2(target_rect.get_center()-Vector2(84,84),Vector2(168,168))
+            target_rect=Rect2(target_rect.position+target_rect.size*PAW_CENTER-Vector2(84,84),Vector2(168,168))
         if dispatching:
             var drop_size := Vector2(376,176) if parcel else Vector2(248,58)
             target_rect = Rect2(target_rect.get_center()-drop_size*.5,drop_size)
@@ -182,6 +189,11 @@ func configure(event_id: String, index: int, words: String, tr_text: Callable, s
     from_piece = _handle("SequenceAction", source_rect, caption)
     if postage:
         _prepare_stamp_guide(target_rect.get_center())
+        from_piece.mouse_entered.connect(_guide_postage)
+        from_piece.mouse_exited.connect(_guide_postage)
+    if unfolding:
+        from_piece.mouse_entered.connect(_lift_edge)
+        from_piece.mouse_exited.connect(_lift_edge)
     if inserting or boxing: from_piece.z_index = 1 # The piece is lifted over the lip.
     if closing_carton:
         from_piece.z_index = 4
@@ -347,6 +359,16 @@ func _prepare_stamp_guide(center: Vector2) -> void:
             stamp_guide.draw_polyline(line,Color("fff3cf"),2.0,true))
     stamp_guide.hide()
 
+func _guide_postage() -> void:
+    stamp_guide.visible = not committing and (held or from_piece.is_hovered())
+    stamp_guide.modulate.a = 1.0 if held else .75
+
+func _lift_edge() -> void:
+    if held or tracking or committing: return
+    if motion != null and motion.is_valid(): motion.kill()
+    motion = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+    motion.tween_method(_pose_fold,hinge_amount,.12 if from_piece.is_hovered() else 0.0,.11)
+
 func _material_cue(source: String, destination: String) -> String:
     if destination == "outbox" or destination == "file": return "letter_slot"
     if destination in ["application_box","parcel","packed_carton","dispatch_tray"] or source=="lid": return "letter_wood"
@@ -366,7 +388,7 @@ func _describe_handles() -> void:
         instruction = localized.call("把上沿带到下沿", "Bring the top edge down")
         if unfolding: instruction = localized.call("把下沿往上展开", "Lift the lower edge up")
     elif postage:
-        stamp_guide.visible = held
+        _guide_postage()
         instruction = localized.call("把标签贴到箱侧","Stick the tag on the side") if writer=="dog_gift" else localized.call("把邮票贴在预留的位置", "Set the stamp within the corner marks")
     elif held:
         instruction = caption
@@ -381,13 +403,16 @@ func _prepare_fold() -> void:
     if is_instance_valid(fold_clip): return
     # Keep the receiving half on the wood. Only the lifted half hinges at the crease.
     var original := fold_art.get_rect()
-    var lift_y := fold_line if unfolding else 0.0
-    var fixed_y := 0.0 if unfolding else fold_line
-    var lift_height:=original.size.y-fold_line if unfolding else fold_line
-    var fixed_height:=fold_line if unfolding else original.size.y-fold_line
+    var lift_y := 0.0
+    var fixed_y := fold_line
+    var lift_height := fold_line
+    var fixed_height := original.size.y-fold_line
     var lifted := fold_art.duplicate() as Control
     lifted.name = "LiftedStock"
-    lifted_ink = lifted.get_node_or_null("OwnLetterFace")
+    # One-sided ink is revealed as the flap turns face-up.
+    var ink_name := "OwnLetterFace"
+    if unfolding:ink_name="DogImpression" if writer=="mayor" else "PublicLetterSignoff"
+    lifted_ink=lifted.find_child(ink_name,true,false) as Control
     var stationary := Control.new()
     stationary.name = "FixedStock"
     stationary.clip_contents = true
@@ -400,22 +425,27 @@ func _prepare_fold() -> void:
     fold_clip.clip_contents = true
     fold_clip.mouse_filter = MOUSE_FILTER_IGNORE
     UI.place(fold_clip,self,Rect2(original.position+Vector2(0,lift_y),Vector2(original.size.x,lift_height)))
-    fold_clip.pivot_offset = Vector2(original.size.x*.5,0 if unfolding else lift_height)
+    fold_clip.pivot_offset = Vector2(original.size.x*.5,lift_height)
     UI.place(lifted,fold_clip,Rect2(0,-lift_y,original.size.x,original.size.y))
 
 func _pose_fold(amount: float) -> void:
     hinge_amount = amount
-    var edge := cos(amount * PI)
+    var folded := 1.0-amount if unfolding else amount
+    var edge := cos(folded * PI)
     if is_instance_valid(lifted_ink): lifted_ink.visible = edge >= 0.0
-    fold_clip.scale.y = lerpf(1.0,1.75,amount) if unfolding else signf(edge)*maxf(absf(edge),.035)
-    fold_clip.modulate = Color.WHITE.lerp(Color("e1d6c7"),sin(amount*PI)*.6+amount*.4)
+    # A narrow reveal at the free edge gives the fingers a place to lift.
+    if unfolding and edge < 0.0: edge *= .925
+    fold_clip.scale.y = (-1.0 if edge < 0.0 else 1.0)*maxf(absf(edge),.035)
+    fold_clip.modulate = Color.WHITE.lerp(Color("d6c2a8"),sin(folded*PI)*.6+folded*.4)
 
 func _pick() -> void:
     if committing or held: return
     if motion != null and motion.is_valid(): motion.kill()
     host_sound.play("letter_lift")
     held = true
-    if crease: _prepare_fold()
+    if crease:
+        _prepare_fold()
+        if unfolding and not moving: _pose_fold(.19)
     if reusable_envelope:
         motion = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
         motion.tween_method(reusable_envelope._pose,reusable_envelope.fold_position,1.0,.18)
@@ -437,7 +467,7 @@ func _place() -> void:
     if motion != null and motion.is_valid(): motion.kill()
     motion = create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
     if crease:
-        motion.tween_method(_pose_fold,hinge_amount,1.0,.22)
+        motion.tween_method(_pose_fold,hinge_amount,1.0,lerpf(.22,.065,hinge_amount))
     elif inside_mouth:
         # The player's stroke has already crossed the lip. Never pull the
         # sheet out to replay the two-click animation.
@@ -581,9 +611,13 @@ func _drop_fits(point:Vector2)->bool:
     var landing:=to_piece.get_rect()
     if inside_mouth and landing.grow(15.0).has_point(point):return true
     if crease:
-        # A long stroke across the hinge often ends just beyond the far edge.
-        var extra:=minf(64.0,landing.size.y*.36)
-        return landing.grow_side(SIDE_TOP if unfolding else SIDE_BOTTOM,extra).has_point(point)
+        # Judge a stroke by the crease it crossed, not a hidden far boundary.
+        # Returning to the starting half or pulling off the side cancels.
+        var direction := -1.0 if unfolding else 1.0
+        var axis := landing.end.y if unfolding else landing.position.y
+        var travel := (point.y-down_at.y)*direction
+        if (point.y-axis)*direction < 0.0 or travel < 18.0:return false
+        return point.x >= landing.position.x-10.0 and point.x <= landing.end.x+10.0
     if postage or pin_paper.has_area() or is_instance_valid(receipt_lens):
         var contact:=base_position+(point-down_at)+moving_art.get_transform()*(from_piece.size*.5)
         if is_instance_valid(receipt_lens):
@@ -596,20 +630,22 @@ func _drop_fits(point:Vector2)->bool:
 func _input(event: InputEvent) -> void:
     if not tracking or committing: return
     var point: Vector2 = get_global_transform_with_canvas().affine_inverse() * event.position if event is InputEventMouse else Vector2.ZERO
-    if event is InputEventMouseMotion:
-        if not moving and down_at.distance_to(point) > 7:
+    var released:bool = event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and not event.pressed
+    # A fast lift can deliver the last position only with button-up.
+    if event is InputEventMouseMotion or (released and not event.canceled):
+        if not moving and down_at.distance_to(point) > 7 and (not released or crease):
             moving = true
             _pick()
         if moving:
             if crease:
                 var travel := (down_at.y-point.y) if unfolding else (point.y-down_at.y)
-                _pose_fold(clampf(travel/165.0,0,1))
+                _pose_fold(clampf(travel/maxf(from_piece.size.y*.96,1.0),0,1))
             else:
                 from_piece.position = base_position + point-down_at
                 if inserting and writer!="rae":_guide_sheet(point)
             queue_redraw()
             get_viewport().set_input_as_handled()
-    elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
+    if released:
         tracking = false
         set_process_input(false)
         if not moving: return
@@ -661,7 +697,7 @@ func _render(parent: Control, role: String, frame: Rect2) -> Control:
         "flap": pass
         "receipt":
             Mail.place(art,"cici_sheet",box)
-            preload("res://scripts/campaign/letter_ink.gd").impression(art,"dog",mid,45,-13,.83)
+            preload("res://scripts/campaign/letter_ink.gd").impression(art,"dog",box.size*PAW_CENTER,box.size.y*.15,-13,.83)
         "loupe":
             receipt_lens=ReceiptLens.new()
             receipt_lens.name="ReceiptLens"

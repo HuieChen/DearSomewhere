@@ -49,6 +49,8 @@ func configure(owner_campaign:Node)->void:
 func refresh_language()->void:
     heading.text=campaign.host._tr("Anne 的信纸","Anne’s stationery")
     editor.accessibility_name=heading.text
+    editor.placeholder_text=campaign.host._tr("在这里写字…","Write here…")
+    editor.add_theme_color_override("font_placeholder_color",Color("795c43"))
     var hand:=FontVariation.new()
     hand.base_font=Ink.Hand.LATIN if campaign.host.preferences.values.language=="en" else Ink.Hand.MARKER
     hand.fallbacks=[Ink.Hand.PEN,Ink.Hand.FALLBACK]

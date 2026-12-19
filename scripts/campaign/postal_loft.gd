@@ -384,6 +384,16 @@ func _read(title: String, reading: String, index: int, night: int, bounds: Rect2
     UI.place(object,root,Rect2(bounds.position*zoom+corner,bounds.size*zoom).grow(18))
     object.pressed.connect(root.request_close)
     object.grab_focus()
+    # The original dialogue paper already has a downward arrow. It must
+    # return this object through the same save gate as the room and the ×.
+    var next_at := Dialogue.paper_point(frame,Dialogue.CONTINUE_CENTER)
+    var advance := Button.new()
+    advance.name = "ReturnAtticObject"
+    advance.accessibility_name = put_back
+    advance.mouse_default_cursor_shape = CURSOR_POINTING_HAND
+    preload("res://scripts/campaign/daily_mail_desk.gd").bare(advance)
+    UI.place(advance,root,Rect2(next_at-Vector2(65,31),Vector2(130,62)))
+    advance.pressed.connect(root.request_close)
     var close_at := Dialogue.paper_point(frame,Dialogue.CLOSE_CENTER)
     var close := UI.button(root,"×",Rect2(close_at-Vector2(24,23),Vector2(48,46)),root.request_close)
     close.name="CloseAtticObject"

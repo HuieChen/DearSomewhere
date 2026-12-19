@@ -182,9 +182,29 @@ func open_desk()->void:
         return
     _show_pile()
 
+# The bare counter and the task sheet both return to the item Anne carried
+# back. Keep a deliberate click on a different envelope independent.
+func counter_work_label()->String:
+    if not at("post_office") or not _morning_seen() or _awaiting_pickup():return ""
+    match journey.token():
+        "mayor:5":return host._tr("取回执","Receipt")
+        "portfolio:1","portfolio:2":return host._tr("取材料","Papers")
+        "music_found:1","music_home:1":return host._tr("取贺卡","Card")
+        "theo:2","radio:2":return host._tr("核对取件","Check claim")
+        "cici_forward:1":return host._tr("核对地址","Address")
+        "old_quarrel:5","old_quarrel:6":return host._tr("取旧信","Old letter")
+        "maya_private:1":return host._tr("取信封","Envelope")
+        "solmere:6":return host._tr("取公开信","Open letter")
+        "dog_gift:2","dog_gift:3":return host._tr("取礼盒","Gift box")
+        "cover_letter:3":return host._tr("取定稿","Final draft")
+    return ""
+
 func approach_sorting_counter(letter_id:String="")->void:
     var room:Node=host.stage.get_node_or_null("PostOfficeInterior")
     if host.busy or opening or is_instance_valid(host.modal) or room==null or room.transitioning or room.room_index!=0:return
+    if letter_id.is_empty() and not counter_work_label().is_empty():
+        open_current()
+        return
     _show_pile(false,letter_id)
 
 func take_counter_loupe()->void:
@@ -1717,6 +1737,7 @@ func _present_letter(current:Dictionary,other_person:String="")->void:
     var recipient:=preload("res://scripts/campaign/postal_object_transfer.gd").Destination.new()
     recipient.name="OfferToResident"
     recipient.station=root
+    item.recipient=recipient
     DailyDesk.bare(recipient)
     recipient.set_meta("owns_interaction_feedback",true)
     recipient.add_theme_stylebox_override("focus",StyleBoxEmpty.new())
@@ -2912,7 +2933,7 @@ func _counter_direction()->String:
     if _awaiting_pickup():return host._tr("到左边柜台取信","Collect mail at the left counter")
     var step:Dictionary=journey.current_step()
     if token=="war_letter:1":return host._tr("回左边柜台看艾琳的信","Irene’s letter at the left counter")
-    if step.get("place","")=="post_office" and step.get("kind","")=="inspect":
+    if not counter_work_label().is_empty() or (step.get("place","")=="post_office" and step.get("kind","")=="inspect"):
         return host._tr("回左边的分信柜台","Return to the left counter")
     return ""
 
@@ -2975,6 +2996,15 @@ func _short_task(full:String)->String:
         return host._tr("给 cici 看公函","Show cici the letter")
     if token=="mayor:2" and at("community_center"):
         return host._tr("看值班台上的照片","Check the desk photo")
+    if at("post_office") and not host.modal is Paper:
+        match token:
+            "mayor:5":
+                if journey.work("mayor").get("answer",{}).get("actions",[]).is_empty():
+                    return host._tr("在柜台展开回执","Unfold receipt")
+            "portfolio:1":return host._tr("在柜台装求职材料","Pack the papers")
+            "music_found:1":
+                if journey.work("music_found").get("answer",{}).get("seen",[]).is_empty():
+                    return host._tr("在柜台看贺卡","Check the card")
     if token=="music_home:0":return host._tr("去观景台","Visit the lookout")
     if at("post_office") and counter_conversation_pending():return host._tr("和 Mossner 聊聊","Talk to Mossner")
     if _awaiting_pickup() and not at("post_office"):return host._tr("回邮局取信","Collect mail at the post office")
@@ -3099,6 +3129,15 @@ func _task_summary()->String:
     if journey.token()=="returned_mayor:3" and not host.modal is Paper:
         if not at(place) or host.post_office_room_index==0 or journey.work(id).get("answer",{}).get("actions",[]).is_empty():
             return map_letter_note()
+    if at("post_office") and not host.modal is Paper:
+        match journey.token():
+            "mayor:5":
+                var filed:Array=journey.work(id).get("answer",{}).get("actions",[])
+                if filed.is_empty():return host._tr("点柜台，掀起南星回执的下沿。","Tap the counter. Lift the bottom of the receipt.")
+            "portfolio:1":return host._tr("在柜台把晓六的求职材料装箱。","Pack Saturday’s papers at the counter.")
+            "music_found:1":
+                if journey.work(id).get("answer",{}).get("seen",[]).is_empty():
+                    return host._tr("在柜台用放大镜看看贺卡的里外两面。","At the counter, check both sides with the lens.")
     if current.get("kind")=="sequence" and at(place):
         var token:String=journey.token()
         var saved:Dictionary=journey.work(id).get("answer",{})
