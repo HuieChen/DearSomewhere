@@ -41,11 +41,10 @@ func run()->void:
         if not verify(not is_instance_valid(host.modal),"desk closes on day "+str(day)):break
         print("PAPER_DAY ",day," failures=",errors.size())
         if not errors.is_empty():break
-    host.sound.shutdown()
-    host.queue_free()
-    await process_frame
     print("PAPER_EDGE checks=",checks," failures=",errors.size())
-    quit(0 if errors.is_empty() else 1)
+    # Leave through the same save and audio retirement path as the player.
+    if errors.is_empty():root.propagate_notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+    else:quit(1)
 
 func try_saved_cut(d,day:int)->void:
     var tag:="day "+str(day)
