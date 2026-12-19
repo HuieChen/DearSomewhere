@@ -602,6 +602,13 @@ func _place_cover_art() -> void:
 	cover.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	UI.place(cover,stage,Rect2(0,0,1600,900))
 
+func prepare_title_return()->void:
+	# The last fade is already opaque when _change_scene takes over. Start
+	# decoding under the credits so the player never waits for it in black.
+	if COVER_BACKGROUND in _passage_images or ResourceLoader.has_cached(COVER_BACKGROUND):return
+	if ResourceLoader.load_threaded_request(COVER_BACKGROUND,"Texture2D")==OK:
+		_passage_images.append(COVER_BACKGROUND)
+
 func _close_last_shift() -> void:
 	if busy:return
 	busy=true
@@ -655,7 +662,7 @@ func _finish_flight()->void:
 		_change_scene(_title)
 		return
 	# A short breathing space for the last chord. Return even without a keypress.
-	await get_tree().create_timer(.72).timeout
+	await get_tree().create_timer(.54).timeout
 	if not busy and is_instance_valid(finished_stage) and stage==finished_stage and view=="ending_still":
 		_change_scene(_title)
 
@@ -752,6 +759,8 @@ func _cover_button(element:String,id:String,area:Rect2,label:String,action:Calla
 func _activate_title_action(button:CoverPaperButton,action:Callable)->void:
 	if _title_action_pending or view!="title" or is_instance_valid(modal):return
 	_title_action_pending=true
+	if action==_start and not campaign.journey.has_save():
+		preload("res://scripts/ui/opening_cinematic.gd").prepare_paper()
 	sound.play("letter_slide")
 	await button.confirm_pickup()
 	if view=="title" and not is_instance_valid(modal):
@@ -851,15 +860,15 @@ func _fresh() -> void:
 		set_meta("last_save_diagnostic",core.last_save_error)
 		_sheet(_tr("暂时无法保存新旅程","Unable to save a new journey"),_tr("原有记录会保留。请检查存储空间或写入权限，再试一次。","Your previous record is preserved. Please check storage space or write access, then try again."),[])
 		return
-	var draft_error:String=""
-	if not draft_error.is_empty():
-		_briefing_pending=false
-		_show_save_problem(_tr("暂时无法准备新旅程，请稍后重试。","The new journey could not be prepared. Please try again."),draft_error)
-		return
 	# Keep the live title behind the film until the loading paper fills the viewport.
 	busy=true
 	stage.process_mode=Node.PROCESS_MODE_DISABLED
-	var opening:=preload("res://scripts/ui/opening_cinematic.gd").new()
+	const Intro=preload("res://scripts/ui/opening_cinematic.gd")
+	Intro.prepare_paper()
+	while Intro.FirstPageBitmap.preparing(Intro.BEFORE_INK):
+		await get_tree().process_frame
+		if not is_inside_tree():return
+	var opening:=Intro.new()
 	opening.name="OpeningCinematic"
 	opening.z_index=220
 	opening.locale=preferences.values.language
@@ -3226,7 +3235,22 @@ func _map(return_to_paper:Callable=Callable(),from_bag:=true,restore_source:Stri
 		thought.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		thought.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 		thought.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-		if field_notes.size()==1:PaperMap.layout_source(thought,field_notes[0],false)
+		if field_notes.size()==1:
+			PaperMap.layout_source(thought,field_notes[0],false)
+			# Keep a short observation on a centred slip. A full quotation or
+			# a stack of witness notes retains the original measure and pager.
+			if thought.get_line_count()==1:
+				var measure:=UI.ACTION_FONT.get_string_size(thought.text,HORIZONTAL_ALIGNMENT_LEFT,-1,thought.get_theme_font_size("font_size"))
+				var width:=clampf(ceilf(measure.x)+128.0,516.0,1508.0)
+				if width<1508:
+					thought.size.x=width-48
+					if thought.get_line_count()==1:
+						paper.size=Vector2(width,94)
+						paper.position=Vector2(floorf(800-width*.5),789)
+						paper.get_node("PaperStock").size=paper.size
+						thought.size.y=84
+					else:
+						PaperMap.layout_source(thought,field_notes[0],false)
 		else:
 			var turn:=UI.tool_action(paper,"",Rect2(1260,24,222,60),map.turn_source.bind(1))
 			turn.name="TurnMapTestimony"
@@ -3323,7 +3347,7 @@ func _change_scene(build:Callable, overnight:=false, arrival_family:="", interio
 	# loose prints are only requested for the evenings already accessible.
 	var images:Array[String]=[]
 	if build==_title:
-		images.append(COVER_BACKGROUND)
+		prepare_title_return()
 	elif build==Callable(campaign,"_build_loft"):
 		images=preload("res://scripts/campaign/postal_loft.gd").passage_images(campaign.journey)
 	for path in images:

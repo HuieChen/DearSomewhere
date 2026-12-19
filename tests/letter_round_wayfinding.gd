@@ -239,6 +239,9 @@ func run()->void:
     if not verify(clue!=null and ("community duty" if english else "社区值班") in clue.text,"the map recalls the observed stamp before a first visit"):quit(1);return
     verify(not clue.text.contains("Star South") and not clue.text.contains("Nanxing") and not clue.text.contains("南星"),"the map leaves the recipient to discover")
     verify(node("TurnMapTestimony")==null,"a first clue needs no paging control")
+    var short_note:=node("MapSourcePaper").get_global_rect()
+    verify(short_note.size.x<1100 and absf(short_note.get_center().x-800)<1 and short_note.encloses(clue.get_global_rect()),"one compact centred slip for the stamp")
+    verify(clue.get_line_count()==1 and node("PaperStock")!=null and node("MapSourcePaper").get_node("PaperStock").size==short_note.size,"short clue keeps its line and paper")
     if DisplayServer.get_name()!="headless":
         await settle(.35)
         await RenderingServer.frame_post_draw

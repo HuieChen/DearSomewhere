@@ -58,6 +58,23 @@ func run()->void:
 			last_view_scale=scale_x
 	verify(sea_moves,"last pan continues under the salutation")
 	if not verify(node("ClosingCredits")!=null,"reaches promenade"):quit(1);return
+	if "--skip-reveal" in OS.get_cmdline_user_args():
+		var film:=node("EndingReel")
+		await key(KEY_ESCAPE)
+		verify(film.paused and film.cover.visible and film.cover.modulate.a>.05,"pause on the moving paper")
+		await key(KEY_S)
+		var veil:=node("ClosingBlack")
+		verify(veil.get_index()>film.get_index() and veil.modulate.a>0.0,"skip darkens the paper as well as the coast")
+		await shot("skip-under-paper")
+		await wait_ready()
+		verify(host.stage.has_meta("closing_finished") and node("LastWalk")==null,"skip releases the coast")
+		await settle(.7)
+		await wait_ready()
+		verify(host.view=="title" and node("NewShift")!=null and j.state==before,"one clean return, saved letter untouched")
+		print("SKIP_REVEAL checks=%d failures=%d"%[checks,errors.size()])
+		if errors.is_empty():root.propagate_notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+		else:quit(1)
+		return
 	var road:=node("Coast")
 	var actor:=node("AnneOnThePromenade")
 	var roll:=node("ClosingCredits")
@@ -81,7 +98,30 @@ func run()->void:
 			if not walking_under_paper:await shot("00-walk-through-paper")
 			walking_under_paper=true
 	verify(walking_under_paper,"Anne and the camera move during the paper dissolve")
-	await settle(4.26)
+	var movie:=node("EndingReel")
+	await key(KEY_ESCAPE)
+	var stopped:=actor.foot as Vector2
+	var stop_y:=roll.position.y
+	await key(KEY_DOWN)
+	verify(root.gui_get_focus_owner()==node("ReadingPace"),"keyboard focus stays inside the pause menu")
+	await key(KEY_ENTER)
+	await shot("00-pause")
+	verify(movie.paused and movie.slow and actor.foot==stopped and roll.position.y==stop_y,"menu holds both the roll and the walk")
+	await key(KEY_ESCAPE)
+	var x:float=actor.foot.x
+	var y:=roll.position.y
+	var elapsed:=0.0
+	while elapsed<.72:
+		await process_frame
+		elapsed+=minf(host.stage.get_process_delta_time(),.1)
+	var expected:float=elapsed*.75
+	verify(absf((actor.foot.x-x)/actor.max_speed-expected)<.03,"walking pace follows slow reading")
+	verify(absf((y-roll.position.y)*20.0/(float(roll.get_meta("roll_extent"))+836.0)-expected)<.03,"credit roll follows slow reading")
+	await key(KEY_ESCAPE)
+	await click("ReadingPace")
+	await key(KEY_ESCAPE)
+	verify(not movie.paused and not movie.slow,"normal speed restored without restarting walk")
+	await settle(3.34)
 	verify(road.position.x<initial.x-200 and actor.walking and not actor.manual_enabled,"camera follows authored steps")
 	verify(roll.position.y<original_y-200 and night.modulate.a<.08,"opening credits rise over dusk")
 	verify(host.stage.get_meta("closing_score",false) and host.sound.emotional_music.playing,"end music active")

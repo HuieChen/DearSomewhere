@@ -124,7 +124,7 @@ static func warm_letter_score(audio:AudioFeedback)->void:
 
 func _process(_delta:float)->void:
     if phase=="credits" and not skipped and is_instance_valid(flight):
-        var dt:=_dt()
+        var dt:=reading_delta()
         flight.advance(dt)
         if cover.visible:cover.position.x=maxf(-155.0,cover.position.x-13.2*dt)
         return
@@ -596,7 +596,14 @@ func _menu()->void:
     pace.name="ReadingPace"
     var button:=UI.paper_action(controls,game._tr("跳过动画（信已保存）","Skip animation · Letter saved"),Rect2(617,497,366,70),_skip)
     button.name="SkipFilm"
-    for b in [button,proceed]:UI.fit_action(b,23)
+    var actions:=[proceed,pace,button]
+    for i in actions.size():
+        var b:Button=actions[i]
+        b.focus_neighbor_top=b.get_path_to(actions[i-1])
+        b.focus_neighbor_bottom=b.get_path_to(actions[(i+1)%actions.size()])
+        b.focus_previous=b.focus_neighbor_top
+        b.focus_next=b.focus_neighbor_bottom
+        UI.fit_action(b,23)
     _update_pace()
     controls.hide()
 
@@ -634,13 +641,16 @@ func accept_input(e:InputEvent)->bool:
         if paused and e.keycode==KEY_S:
             _skip()
             return true
-    if e is InputEventMouseButton and e.pressed and e.button_index==MOUSE_BUTTON_LEFT and not paused and (phase!="lift" or clock>.68):
+    if e is InputEventMouseButton and e.pressed and not e.canceled and not e.double_click and e.button_index==MOUSE_BUTTON_LEFT and not paused and (phase!="lift" or clock>.68):
         _pause(true)
         return true
     return not paused
 
 func _dt()->float:
     return 0.0 if paused or away else minf(get_process_delta_time(),.1)
+
+func reading_delta()->float:
+    return _dt()*(.75 if slow else 1.0)
 
 func _launch()->void:
     for field in [desk.editor,desk.address]:
@@ -762,7 +772,7 @@ func play(owner_node,letter:Control)->void:
         clock=0
         while clock<duration and not skipped:
             await get_tree().process_frame
-            var dt:=_dt()*(.75 if slow else 1.0)
+            var dt:=reading_delta()
             clock+=dt
             flight.advance(dt)
             if clock>starts[10]+1.7 and index<17:_prepare_diary()
@@ -779,7 +789,7 @@ func play(owner_node,letter:Control)->void:
         clock=0
         while clock<6.08 and not skipped:
             await get_tree().process_frame
-            var dt:=_dt()
+            var dt:=reading_delta()
             clock+=dt
             flight.advance(dt)
             if clock<SALUTATION_DISSOLVE:_image(duration+clock)
@@ -792,6 +802,7 @@ func play(owner_node,letter:Control)->void:
             game.stage.set_meta("score_gain",.84*smoothstep(.5,5.8,clock))
     phase="credits"
     if skipped:
+        game.prepare_title_return()
         if primed_credits:Closing.cancel_preparation()
         # Fade the actual, paused frame. Do not briefly flash a second scene
         # when the user has chosen to skip both the reel and credits.

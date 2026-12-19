@@ -255,25 +255,42 @@ static func play(game,outgoing)->void:
 	black.modulate.a=0
 	outgoing.move_to_front()
 	anne.walk_to(Vector2(destination,752))
+	# Use the same step for Anne and the tracking camera, including after
+	# a missed frame. The normal street walker runs later than process_frame.
+	anne.set_process(false)
 	var gain_on_entry:float=stage.get_meta("score_gain",.84)
 	var seconds:=0.0
-	var skipping:=false
-	var skip_time:=0.0
+	var warming_cover:=false
 	while seconds<LAST_LIGHT:
 		await tree.process_frame
 		if not is_instance_valid(stage) or stage!=game.stage:return
-		var dt:=minf(stage.get_process_delta_time(),.1)
-		if is_instance_valid(outgoing):
-			var waiting:bool=outgoing.paused or outgoing.away
-			anne.set_process(not waiting)
-			if waiting:continue
+		if not is_instance_valid(outgoing):return
+		anne.set_process(false)
+		var dt:float=outgoing.reading_delta()
+		if dt<=0.0:continue
+		if not warming_cover and (seconds>=23.2 or outgoing.skipped):
+			warming_cover=true
+			game.prepare_title_return()
+		if stage.get_meta("skip_closing",false):
+			# Include the salutation if the skip lands mid-dissolve.
+			black.move_to_front()
+			var start_alpha:=black.modulate.a
+			var age:=0.0
+			while age<.68:
+				age+=outgoing._dt()
+				black.modulate.a=lerpf(start_alpha,1.0,smoothstep(0,.68,age))
+				stage.set_meta("score_gain",(1.0-black.modulate.a)*gain_on_entry)
+				await tree.process_frame
+				if not is_instance_valid(stage) or stage!=game.stage:return
+				anne.set_process(false)
+			break
 		seconds+=dt
 		outgoing.reveal_walk(seconds)
 		# Losing window focus cancels ordinary trips. Complete this authored walk on return.
-		if not anne.walking and anne.foot.x<destination-1.0:anne.walk_to(Vector2(destination,752))
-		if stage.get_meta("skip_closing",false) and not skipping:
-			skipping=true
-			skip_time=seconds
+		if not anne.walking and anne.foot.x<destination-1.0:
+			anne.walk_to(Vector2(destination,752))
+			anne.set_process(false)
+		anne.advance_motion(dt)
 		var dark:=smoothstep(5.0,20.8,seconds)
 		if twilight:twilight.modulate.a=dark
 		anne.modulate=Color("ffe3c9").lerp(Color("abb8ed"),dark)
@@ -293,7 +310,7 @@ static func play(game,outgoing)->void:
 			entry.modulate.a=smoothstep(0.0,72.0,clearance)
 		origins.modulate.a=smoothstep(20.65,21.75,seconds)
 		studio.modulate.a=smoothstep(21.8,23.2,seconds)
-		black.modulate.a=maxf(smoothstep(26.2,LAST_LIGHT,seconds),smoothstep(0.0,.68,seconds-skip_time) if skipping else 0.0)
+		black.modulate.a=smoothstep(26.2,LAST_LIGHT,seconds)
 		outgoing.flight.modulate.a=1.0-black.modulate.a
 		stage.set_meta("score_gain",(1.0-black.modulate.a)*gain_on_entry)
 		if black.modulate.a>=.9999:break

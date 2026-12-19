@@ -12,6 +12,7 @@ class Accent extends Control:
     var pointer_over := false
     var pointer_focus := false
     var motion: Tween
+    var destination := 0.0
     var moving_art: Control
     var art_home := Vector2.ZERO
     var surface_light := Rect2()
@@ -71,6 +72,7 @@ class Accent extends Control:
         pointer_over = false
         pointer_focus = true
         if motion and motion.is_valid():motion.kill()
+        destination = 0.0
         _ink(0.0)
 
     func _visibility() -> void:
@@ -102,12 +104,20 @@ class Accent extends Control:
 
     func _refresh() -> void:
         if not is_inside_tree():return
-        if motion and motion.is_valid():motion.kill()
         var aim := 0.0
         if _enabled() and target.is_visible_in_tree():
             if held and (pointer_over or not pointer_focus):aim = .62
             elif pointer_over or (target.has_focus() and not pointer_focus):aim = 1.0
-        if is_zero_approx(aim) and is_zero_approx(amount):return
+        # Focus and hover often arrive as a pair. Keep the original easing
+        # instead of repeatedly restarting it while the pointer is moving.
+        queue_redraw()
+        if motion and motion.is_valid():
+            if destination == aim:return
+            motion.kill()
+        destination = aim
+        if is_equal_approx(aim,amount):
+            if is_instance_valid(moving_art):_ink(aim)
+            return
         motion = create_tween()
         motion.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
         motion.tween_method(_ink,amount,aim,.075 if held else .14)
@@ -193,7 +203,10 @@ func _existing(parent: Node) -> void:
         _existing(child)
 
 func _consider_later(node: Node) -> void:
-    if node is Control:_consider_id.call_deferred(node.get_instance_id())
+    # A caption or still image cannot own an accent. Buttons can still be
+    # configured after add_child, so defer the actual binding as before.
+    if node is Control and (node is BaseButton or node.has_meta("feedback_art") or node.has_meta("feedback_light") or node.has_method("interaction_feedback_rect")):
+        _consider_id.call_deferred(node.get_instance_id())
 
 func _consider_id(id: int) -> void:
     var node := instance_from_id(id) as Node
@@ -203,11 +216,11 @@ func _consider(node: Node) -> void:
     if not is_instance_valid(node) or not get_parent().is_ancestor_of(node):return
     var control := node as Control
     if control == null or control is HandPaperButton or control is BagObjectButton or control.get_node_or_null(NodePath(CUE_NAME)) != null:return
+    if control.mouse_filter == Control.MOUSE_FILTER_IGNORE or control.has_method("owns_interaction_feedback"):return
     if control.has_meta("owns_interaction_feedback") or str(control.name).begins_with("Map_"):return
     var surface:Node=control.get_parent()
     while surface!=null and surface!=get_parent():
         if surface.get_meta("owns_interaction_feedback",false):return
         surface=surface.get_parent()
-    if control.mouse_filter == Control.MOUSE_FILTER_IGNORE or control.has_method("owns_interaction_feedback"):return
     if control is BaseButton or control.has_meta("feedback_art") or control.has_meta("feedback_light") or control.has_method("interaction_feedback_rect"):
         Accent.new().bind(control,self)

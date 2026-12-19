@@ -58,7 +58,6 @@ var progress := 0.0:
     set(value):
         progress = clampf(float(value), 0.0, 1.0)
 var _display_progress := 0.0
-var _covered_at := 0
 var sound: Node
 var guard_input := false
 var _frames: Array[Texture2D] = []
@@ -136,7 +135,9 @@ func _process(delta: float) -> void:
         var frame := _frames[mini(_frames.size() - 1, int(_frame_time / 0.2))]
         if _art.texture != frame:
             _art.texture = frame
-    _display_progress=move_toward(_display_progress,progress,delta*0.9)
+    # Keep reported work at its normal pace. Once the destination is ready
+    # there is no reason to make the player wait out another full cycle.
+    _display_progress=move_toward(_display_progress,progress,delta*(3.6 if progress>=1.0 else .9))
     _refresh_caption()
 
 func _input(_event:InputEvent)->void:
@@ -237,7 +238,6 @@ func cover(show_loading: bool = true, paper_gain_offset_db: float = 0.0, duratio
         coverage = 1.0
         return
     _frame_time = 0.0
-    _covered_at=Time.get_ticks_msec()
     _display_progress=0.0
     progress = 0.12
     _refresh_caption()
@@ -257,15 +257,14 @@ func uncover(show_loading: bool = true, paper_gain_offset_db: float = 0.0, durat
         while _display_progress<0.999 and Time.get_ticks_msec()-started<4000:
             await get_tree().process_frame
         _display_progress=1.0;_refresh_caption()
-        var settle:=maxf(0.10,1.0-float(Time.get_ticks_msec()-_covered_at)/1000.0)
-        await get_tree().create_timer(settle).timeout
+        # The caption remains visible during the start of the dissolve.
     await get_tree().process_frame
     if DisplayServer.get_name() != "headless":
         await RenderingServer.frame_post_draw
     if is_instance_valid(sound) and not blackout:
         sound.play("flip", paper_gain_offset_db)
     var motion := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-    motion.tween_property(self, "coverage", 0.0, duration if duration >= 0.0 else (0.50 if show_loading else 0.38))
+    motion.tween_property(self, "coverage", 0.0, duration if duration >= 0.0 else (0.42 if show_loading else 0.32))
     await motion.finished
     _snapshot.texture=null
     if is_instance_valid(_frozen_frame):

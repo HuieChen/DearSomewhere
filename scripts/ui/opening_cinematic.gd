@@ -3,6 +3,12 @@ extends Control
 signal completed
 
 const UI = preload("res://scripts/ui/paper_ui.gd")
+const FirstPageBitmap = preload("res://scripts/rebuild/authored_bitmap.gd")
+const BEFORE_INK := "res://assets/authoring/opening_20261204/desk_before_ink.png"
+
+static func prepare_paper()->void:
+	FirstPageBitmap.prepare_image(BEFORE_INK)
+
 const INK_WIDTH := 1090.0 # Leave both rolled ends and the crease clear at 1600 x 900.
 const LETTER_HOLD := 2.05
 const EN_LINES: Array = [
@@ -152,8 +158,13 @@ func _ready() -> void:
 	_envelope.hide()
 	_first_page = TextureRect.new()
 	_first_page.name = "BeforeFirstWord"
-	_first_page.texture = preload("res://scripts/rebuild/authored_bitmap.gd").texture(
-		"res://assets/authoring/opening_20261204/desk_before_ink.png", false)
+	# Decode and build mipmaps while the paper tag lifts. Only the upload
+	# needs the main thread. Direct replay uses the same synchronous fallback.
+	var sheet:=FirstPageBitmap.take_image(BEFORE_INK)
+	if sheet!=null and not sheet.is_empty():
+		_first_page.texture=ImageTexture.create_from_image(sheet)
+	else:
+		push_error("Cannot read the opening desk: "+BEFORE_INK)
 	_first_page.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_first_page.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	_first_page.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS

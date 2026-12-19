@@ -550,6 +550,10 @@ func _draw_pose(key:String,opacity:float,upper_shift:Vector2=Vector2.ZERO)->void
 
 
 func _process(delta: float) -> void:
+	advance_motion(delta)
+
+
+func advance_motion(delta: float) -> void:
 	_breathing += delta
 	_update_blink(delta)
 	if not _gesture_name.is_empty():
