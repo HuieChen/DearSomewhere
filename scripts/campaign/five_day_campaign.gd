@@ -1108,13 +1108,17 @@ func _show_room_objects(index:int)->void:
     var letter:=host.stage.get_node_or_null("DeskMayaLetter") as Button
     if letter!=null:letter.visible=index==1
 
-# Fit both locales on the actual slip without reducing type or changing
-# the painted hit areas on streets. Preserve the original centre.
+# The same slip is refitted when the player changes language. In the
+# bookshop it belongs on the counter apron, below the guide, above the cat
+# and left of the low shelf. The shelf must still accept its own first pull.
 func _fit_shop_action()->void:
     target.clip_text=false
     target.text_overrun_behavior=TextServer.OVERRUN_NO_TRIMMING
     target.size.x=maxf(240.0,ceilf(target.get_combined_minimum_size().x)+8.0)
-    target.position.x=785.0-target.size.x*.5
+    if host.view=="bookstore":
+        target.position=Vector2(548,618)-target.size*.5
+    else:
+        target.position.x=785.0-target.size.x*.5
     target.pivot_offset=target.size*.5
 
 func _interaction_label(current:Dictionary)->String:

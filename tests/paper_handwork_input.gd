@@ -204,6 +204,7 @@ func run()->void:
     var grip:Vector2=node("Leaf_0").get_global_rect().get_center()
     await slide_on_desk(grip,grip-Vector2(205,5))
     await settle(.4)
+    verify(node("KeptLetterObject").page==1,"turn the loose page on the loft desk")
     await shot("turned-pages")
     host._close()
     host._post_office_room(1)

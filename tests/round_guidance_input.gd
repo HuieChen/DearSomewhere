@@ -128,16 +128,22 @@ func run()->void:
     await wait_ready()
     verify(is_instance_valid(node("StashAtTree")),"physical carton is available")
     await check_slip("chess","薯条盒","carton")
-    setup_step("maya_fracture",0)
-    host._shop_room("bookstore")
-    await wait_ready()
-    await check_slip("programme","节目单","programme")
-    var action:=node("CampaignInteract") as Button
-    if verify(is_instance_valid(action),"programme has an action at the bookshop"):
+    for index in 3:
+        setup_step("maya_fracture" if index==0 else "maya_truth",index)
+        host._shop_room("bookstore")
+        await wait_ready()
+        if index==0:await check_slip("programme","节目单","programme")
+        else:await shot("interview-"+str(index))
+        var action:=node("CampaignInteract") as Button
+        if not verify(is_instance_valid(action) and action.is_visible_in_tree(),"visible story action "+str(index)):continue
         var face:Font=action.get_theme_font("font")
         var extent:float=face.get_string_size(action.text,HORIZONTAL_ALIGNMENT_LEFT,-1,action.get_theme_font_size("font_size")).x
-        verify(extent+action.get_theme_stylebox("normal").get_minimum_size().x<=action.size.x,"full programme label fits")
-        verify(is_equal_approx(action.position.x+action.size.x*.5,785.0),"button centre unchanged")
+        verify(extent+action.get_theme_stylebox("normal").get_minimum_size().x<=action.size.x,"full bookshop action fits")
+        var area:=action.get_global_rect().grow(3)
+        for id in ["BookshopPress","ShopGuide","BookshopCat","TalkToMaya"]:
+            var other:=node(id)
+            if verify(is_instance_valid(other),"bookshop still has "+id):
+                verify(not area.intersects(other.get_global_rect()),"mail action clears "+id+" at "+str(index))
     setup_step("war_letter",0,false)
     host._post_office_room(0)
     await wait_ready()
