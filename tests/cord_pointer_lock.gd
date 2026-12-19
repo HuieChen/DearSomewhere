@@ -75,13 +75,14 @@ func check_fastening_contact() -> void:
         check(nearest_ink < .39, "the moving strand has visible ink at its fastening %s" % seam)
 
 func check_cord_lanes(left_tied: bool, right_tied: bool, stage: String) -> void:
-    # These two coordinates are measured directly on the supplied photograph.
-    # Inspect the real frame independently of the calculated winding geometry.
+    # Inspect the inner turn on the actual frame. Sample blank paper in
+    # the middle, clear of the second turn on either side of the fastener.
     await RenderingServer.frame_post_draw
     var frame := root.get_texture().get_image()
-    for lane in [736, 806]:
+    var blank:=Vector2i(screen(Vector2(769,908)).round())
+    for lane in [736, 802]:
         var center := Vector2i(screen(Vector2(lane, 908)).round())
-        var paper := frame.get_pixel(center.x - 9, center.y).get_luminance()
+        var paper := frame.get_pixel(blank.x, blank.y).get_luminance()
         var darkest := paper
         for x in range(center.x - 3, center.x + 4):
             darkest = minf(darkest, frame.get_pixel(x, center.y).get_luminance())
@@ -157,7 +158,7 @@ func check_bends() -> void:
                 var budget := Seal.Cord.wrapped_length + Seal.Cord.free_length - Seal.Cord.path_length(left)
                 var tip := around(angle*direction,radius)
                 var grip: Vector2 = left[-1] + (tip - left[-1]).limit_length(budget)
-                var path := Seal.Cord._lay_thread(left[-1],grip,budget,PackedVector2Array())
+                var path := Seal.Cord.feed(left,grip,PackedVector2Array(),PackedVector2Array(),direction<0.0)
                 worst_length = maxf(worst_length, absf(Seal.Cord.path_length(path) - budget))
                 for i in range(1, path.size() - 1):
                     var change := (path[i] - path[i - 1]).angle_to(path[i + 1] - path[i])

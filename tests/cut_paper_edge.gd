@@ -21,23 +21,58 @@ func run()->void:
     j.state.intro_seen=true
     var en:bool="--english" in OS.get_cmdline_user_args()
     if en:root.size=Vector2i(960,540)
-    j.state.day=1
-    j.state.briefings={"1":true}
-    j.state.selected=""
-    host._post_office_room(1)
-    await wait_ready()
-    await settle(.5)
-    await click("WindowWritingChair")
-    await settle(.4)
-    if not verify(is_instance_valid(host.modal),"desk opens from the chair"):quit(1);return
-    await cut_again(host.modal.desk)
-    host.modal.request_close()
-    await settle(.4)
+    for day in range(1,6):
+        j.state.day=day
+        j.state.briefings={str(day):true}
+        j.state.selected=""
+        host._post_office_room(1)
+        await wait_ready()
+        await settle(.5)
+        await click("WindowWritingChair")
+        await settle(.4)
+        if not verify(is_instance_valid(host.modal),"desk opens from the chair on day "+str(day)):break
+        var desk=host.modal.desk
+        if day==1:await cut_again(desk)
+        else:await try_saved_cut(desk,day)
+        for attempt in 3:
+            if not is_instance_valid(host.modal):break
+            host.modal.request_close()
+            await settle(.45)
+        if not verify(not is_instance_valid(host.modal),"desk closes on day "+str(day)):break
+        print("PAPER_DAY ",day," failures=",errors.size())
+        if not errors.is_empty():break
     host.sound.shutdown()
     host.queue_free()
     await process_frame
     print("PAPER_EDGE checks=",checks," failures=",errors.size())
     quit(0 if errors.is_empty() else 1)
+
+func try_saved_cut(d,day:int)->void:
+    var tag:="day "+str(day)
+    var layers:Array=d.leaf().layers
+    if not verify(layers.size()==1 and layers[0].masks.size()==1,"restore cropped print "+tag):return
+    var before:=JSON.stringify(layers)
+    if d.front.tool!="move":await press("move")
+    var at:=Vector2(773,421)
+    await tap(at)
+    if not verify(d.front.item().get("id","")=="aic_25825","retained print can be picked "+tag):return
+    await press("cut")
+    if day==2:
+        await tap(at)
+    elif day==3:
+        await press("line")
+        await drag(at+Vector2(22,0),at-Vector2(22,0))
+    elif day==4:
+        await press("tear")
+        await drag(at-Vector2(0,26),at+Vector2(0,26))
+    else:
+        await press("free")
+        await outline([at+Vector2(-20,-15),at+Vector2(-17,24),at+Vector2(26,20),at+Vector2(20,-18),at+Vector2(-20,-15)])
+    if not verify(not d.front.pending.is_empty(),"preview on a saved crop "+tag):return
+    check_preview(d.front,tag)
+    await shot("cut-day-"+str(day))
+    await press("Cancel")
+    verify(d.front.pending.is_empty() and not d.front.preview_sheet and JSON.stringify(layers)==before,"cancel leaves no second mark "+tag)
 
 func outline(vertices:Array[Vector2])->void:
     for index in range(vertices.size()+1):
