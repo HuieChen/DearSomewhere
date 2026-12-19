@@ -210,9 +210,11 @@ static func badge(parent:Control,area:Rect2,day:int,english:bool,action:Callable
 		if b.is_hovered():pos.y-=3
 		var scale_factor:=b.size.y/108.0
 		glass(b,pos,.64*scale_factor,-1.12)
-		var band:=Rect2(3,b.size.y-30,b.size.x-6,29)
+		var desk:=b.name=="DeskSeaMail"
+		var band_height:=35 if desk else 29
+		var band:=Rect2(3,b.size.y-band_height-1,b.size.x-6,band_height)
 		b.draw_style_box(UI.Fittings.stock("paper",UI.STOCK_TINT,Vector2.ZERO),band)
-		b.draw_string(UI.ACTION_FONT,band.position+Vector2(0,21),caption,HORIZONTAL_ALIGNMENT_CENTER,band.size.x,18,INK)
+		b.draw_string(UI.ACTION_FONT,band.position+Vector2(0,25 if desk else 21),caption,HORIZONTAL_ALIGNMENT_CENTER,band.size.x,22 if desk else 18,INK)
 		if n>0:_pin(b,Vector2(b.size.x-18,19),n))
 	b.mouse_entered.connect(b.queue_redraw)
 	b.mouse_exited.connect(b.queue_redraw)

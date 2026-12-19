@@ -1,6 +1,27 @@
 extends RefCounted
 ## The museum pack is indexed by byte range. Exports include only the selected print.
-static var stock:Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://modules/letter_office/atelier/postage.json"))
+# The picker has an explicit order. Retired stamps still render on saved letters.
+const PAGES:=[
+	["post_1", "post_2", "post_3", "post_4", "post_6", "post_12", "post_15", "post_17", "post_22", "post_41", "post_56", "post_107"],
+	["post_179", "post_213", "post_226", "post_232", "post_233", "post_242", "post_245", "post_249", "post_264", "post_267", "aic_16568", "aic_87088"],
+	["aic_14620", "aic_12248", "aic_59927", "aic_64818", "aic_16564", "aic_20545", "aic_81539", "aic_20534", "aic_81537", "aic_121377", "aic_110982", "aic_14624"],
+	["aic_16571", "aic_39146", "aic_102142", "aic_76033", "aic_202545", "aic_76706", "aic_202544", "aic_47661", "aic_31322", "aic_1978", "aic_766", "aic_8622"],
+	["cma_157334", "cma_130391", "cma_106099", "cma_136207", "cma_130457", "cma_95272", "cma_120286", "cma_147430", "cma_172755", "cma_115067", "cma_150043", "cma_157333"],
+	["cma_139866", "cma_139905", "cma_139839", "cma_139894", "cma_139900", "cma_139850", "cma_114509", "cma_122875", "cma_135614", "cma_118189", "cma_380063", "cma_80646"],
+]
+static var library:Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://modules/letter_office/atelier/sources.json"))
+static var stock:Dictionary=read_stock()
+
+static func read_stock()->Dictionary:
+	var stamps:Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://modules/letter_office/atelier/postage.json"))
+	for page in PAGES:
+		for id:String in page:
+			if stamps.has(id):continue
+			var entry:Dictionary=library[id].duplicate()
+			entry.edition=6
+			stamps[id]=entry
+	return stamps
+
 static var cache:Dictionary={}
 # Seeking inside a compressed resource can decompress the prefix each
 # time. Share the single immutable 20.7 MiB print roll with the sea mail.
@@ -30,7 +51,10 @@ static func bytes(info:Dictionary)->PackedByteArray:
 static func stamp_pixels(id:String,info:Dictionary)->Image:
 	var im:=Image.new()
 	var data:=bytes(info)
-	var error:=im.load_svg_from_buffer(data) if id.begins_with("noto_") else im.load_jpg_from_buffer(data)
+	var error:Error
+	if info.has("offset"):error=im.load_webp_from_buffer(data)
+	elif id.begins_with("noto_"):error=im.load_svg_from_buffer(data)
+	else:error=im.load_jpg_from_buffer(data)
 	if error!=OK:return null
 	return preload("../studio/asset_texture.gd").prepare_image(im,224)
 

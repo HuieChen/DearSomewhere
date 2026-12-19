@@ -107,15 +107,15 @@ func list_bottles()->void:
 	var pages:=maxi(1,ceili(ids.size()/3.0))
 	page=clampi(page,0,pages-1)
 	var heading:=("Letters kept · %d" if en else "已收下的信 · %d 封")%kept if opened else ("Sea mail · %d unread" if en else "海上来信 · %d 封未读")%unread_count
-	Coast.paper(content,heading,Rect2(476,52,488,67),29)
+	Coast.paper(content,heading,Rect2(453,48,534,74),32)
 	var switch_to:=("New bottles (%d)" if en else "新到的瓶子  %d")%unread_count if opened else ("Letters kept (%d)" if en else "已收下  %d")%kept
-	UI.paper_action(content,switch_to,Rect2(53,54,236,61),toggle_list).name="ToggleSeaArchive"
+	UI.paper_action(content,switch_to,Rect2(49,52,262,66),toggle_list).name="ToggleSeaArchive"
 	var hint:="Choose a bottle to open it." if en else "点一只随浪漂来的瓶子，展开里面的信。"
 	if opened:hint="Choose a letter to read it again." if en else "点一封信，重读海浪带来的话。"
 	if ids.is_empty():
 		hint=("Nothing here yet." if en else "还没有读过的漂流瓶。") if opened else ("No new bottles on this tide." if en else "这一潮的瓶子都已收下。")
-	Coast.paper(content,hint,Rect2(428,650,584,51),22)
-	Coast.paper(content,Coast.OFFLINE_EN if en else Coast.OFFLINE,Rect2(519,715,402,43),17)
+	Coast.paper(content,hint,Rect2(406,646,628,56),24)
+	Coast.paper(content,Coast.OFFLINE_EN if en else Coast.OFFLINE,Rect2(487,715,466,46),19)
 	var count:=mini(3,ids.size()-page*3)
 	for i in count:
 		var id:=ids[page*3+i]
@@ -171,9 +171,9 @@ func add_float(id:int,center:Vector2,i:int)->void:
 		var pick:=b.is_hovered() or b.has_focus(true)
 		var title:="Open" if en else "拆开"
 		if pick:
-			var band:=Rect2(103,166,108,35)
+			var band:=Rect2(96,163,122,40)
 			b.draw_style_box(UI.Fittings.stock("paper",UI.STOCK_TINT,Vector2.ZERO),band)
-			b.draw_string(UI.ACTION_FONT,Vector2(103,191),title,HORIZONTAL_ALIGNMENT_CENTER,108,20,Coast.INK))
+			b.draw_string(UI.ACTION_FONT,Vector2(96,191),title,HORIZONTAL_ALIGNMENT_CENTER,122,22,Coast.INK))
 	b.pressed.connect(show_letter.bind(id,i))
 
 func show_letter(id:int,slot:int)->void:
@@ -295,8 +295,8 @@ func read_kept(index:int,step:int)->void:
 	card.rotation=step*.025
 	audio.play("PAGE_TURN",.66)
 	var motion:=card.create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	motion.tween_property(card,"position",Vector2(295,56),.24)
-	motion.tween_property(card,"scale",Vector2.ONE,.24)
+	motion.tween_property(card,"position",Letter.READ_CENTER-card.pivot_offset,.24)
+	motion.tween_property(card,"scale",Vector2.ONE*Letter.READ_SCALE,.24)
 	motion.tween_property(card,"rotation",0.0,.24)
 	motion.chain().tween_callback(show_kept_tools.bind(index,ids.size(),step))
 
