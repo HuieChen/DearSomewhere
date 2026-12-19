@@ -121,10 +121,10 @@ static func fastened_path(unwound:float,reverse:bool=false)->PackedVector2Array:
     var left:=clampf(1.0-unwound/WOUND_ARC,0.0,1.0)
     return _remaining_leg(path,left)
 
-# The freed cord settles on the blank paper to the right of the pins.
+# The freed cord follows the side from which it was lifted.
 # Do not derive its bend from the direction of the chord. The chord turns
 # through 180 degrees when the fingers cross the last point of contact.
-static func _lay_thread(a:Vector2,b:Vector2,length:float,prior:PackedVector2Array)->PackedVector2Array:
+static func _lay_thread(a:Vector2,b:Vector2,length:float,prior:PackedVector2Array,turn:float=0.0)->PackedVector2Array:
     var span:=a.distance_to(b)
     var step:=(b-a)/SAMPLES
     var points:=PackedVector2Array([a])
@@ -141,20 +141,32 @@ static func _lay_thread(a:Vector2,b:Vector2,length:float,prior:PackedVector2Arra
         if motion<.0001 and absf(path_length(prior)-length)<.03:return prior.duplicate()
         carry=exp(-motion/maxf(14.0,(length-span)*.16))
     var center:=(a+b)*.5
-    var rest:=Vector2(1,.63).normalized()
-    var blank:=(PIVOT+LOWER_STUD)*.5+rest*320.0
-    var spread:=smoothstep(365.0,1215.0,length)
+    # The upper turn comes off on the left for one winding sense and
+    # the right for the other. Leave the released coil on that side.
+    var left:=turn>0.0
+    var angle:=lerpf(-.52,-PI-.24,smoothstep(.12,2.30,turn)) if left else .30
+    var rest:=Vector2.from_angle(angle)
+    var blank:=(PIVOT+LOWER_STUD)*.5+Vector2(-345 if left else 345,92)
+    var spread:=smoothstep(480.0,1280.0,length)
     var along:=rest.lerp(center.direction_to(blank),spread).normalized()
     if along.is_zero_approx():along=rest
-    var side:=along.orthogonal()
+    var side:=along.orthogonal()*(-1.0 if left else 1.0)
+    # On the return run the last fastened leg comes down from the top
+    # stud. Let the loose end leave sideways before turning upwards.
+    # Without this extra room it doubles back into a tiny hook.
+    var return_side:=(a.x-PIVOT.x)*(1.0 if left else -1.0)
+    var along_run:=smoothstep(PIVOT.y-28.0,PIVOT.y+60.0,a.y)*(1.0-smoothstep(LOWER_STUD.y-56.0,LOWER_STUD.y+22.0,a.y))
+    var room:=smoothstep(4.0,30.0,return_side)*along_run
     var offsets:=PackedVector2Array([Vector2.ZERO])
     # Friction carries material through consecutive frames. Only the fibres
     # near the hand and at the release point move with their respective end.
     for i in range(1,SAMPLES):
         var t:=i/float(SAMPLES)
-        var phase:=TAU*(t-.078*sin(TAU*t))
-        var bow:=along*(1.0-cos(phase))*.5+side*sin(phase)*.445
-        var at:=a.lerp(b,smoothstep(0,1,t))+bow*(length/PI)
+        var phase:=TAU*t
+        var bow:=along*(1.0-cos(phase))*.5+side*sin(phase)*.475
+        var peel:=room*(1.0-smoothstep(0.0,.36,t))
+        bow=bow.lerp(along*sin(phase)*.45+along*(1.0-cos(phase))*.30,peel)
+        var at:=a.lerp(b,t)+bow*(length/PI)
         if carry>0.0:
             var old:=prior[i]+move_a*(1.0-smoothstep(0.0,.38,t))+move_b*smoothstep(.62,1.0,t)
             at=at.lerp(old,carry)
@@ -263,7 +275,7 @@ static func _relax_kink(line:PackedVector2Array,length:float)->void:
         _restore_length(line,length)
 
 static func _has_fold(line:PackedVector2Array)->bool:
-    for i in range(1,SAMPLES):
+    for i in range(1,line.size()-1):
         var a:=line[i]-line[i-1]
         var b:=line[i+1]-line[i]
         if a.dot(b)<.82*a.length()*b.length():return true
@@ -306,7 +318,7 @@ static func _seat_pull(wrap:PackedVector2Array,fibre:PackedVector2Array)->void:
     # pull. A cubic with opposed handles can pinch into a sharp V here.
     var sign_turn:=signf(turn)
     var radial:=pull.orthogonal()*sign_turn
-    var radius:=minf(minf(15.0,run*.32),room*.29)*smoothstep(51.0,72.0,clearance)
+    var radius:=minf(minf(15.0,run*.32),room*.236)*smoothstep(51.0,72.0,clearance)
     if radius<.25:return
     var hub:=at-radial*radius
     var first:=(a-hub).angle()+sign_turn*acos(radius/a.distance_to(hub))
@@ -328,12 +340,15 @@ static func _seat_pull(wrap:PackedVector2Array,fibre:PackedVector2Array)->void:
     wrap.append_array(section)
     wrap.append_array(bend.slice(1))
 
-static func draw_fastening(canvas:Control,atlas:Texture2D,paper:Texture2D,fastened:PackedVector2Array,opacity:float)->void:
+static func draw_fastening(canvas:Control,atlas:Texture2D,paper:Texture2D,fastened:PackedVector2Array,opacity:float,thread_alpha:=1.0)->void:
     var tint:=Color(1,1,1,opacity)
     _restore(canvas,paper,TAIL_START-Vector2(4,1),TAIL_CONTROL,TAIL_END,Vector2(0,-24),tint)
     _restore(canvas,paper,Vector2(737,795),Vector2(731,873),Vector2(738,942),Vector2(-19,0),tint)
     _restore(canvas,paper,Vector2(800,795),Vector2(817,870),Vector2(805,942),Vector2(21,0),tint)
-    if fastened.size()>1:_ribbon(canvas,atlas,fastened,tint,false)
+    # The original photo contains the cord. Leave the clean paper patches
+    # opaque even when the player asks to release the remaining turns.
+    if fastened.size()>1 and thread_alpha>0.0:
+        _ribbon(canvas,atlas,fastened,Color(1,1,1,opacity*thread_alpha),false)
 
 static var free_length:=path_length(loose_path(0.0))
 
@@ -354,7 +369,7 @@ static func resample_grip(path:PackedVector2Array,distal:float)->PackedVector2Ar
         points.append(path[j-1].lerp(path[j],clampf((at-before)/maxf(.0001,part),0.0,1.0)))
     return points
 
-static func feed(fastened:PackedVector2Array,goal:Vector2,tail:PackedVector2Array,prior:=PackedVector2Array())->PackedVector2Array:
+static func feed(fastened:PackedVector2Array,goal:Vector2,tail:PackedVector2Array,prior:=PackedVector2Array(),reverse:bool=false)->PackedVector2Array:
     # Reserve the material beyond the fingers first. Only the remaining
     # length between the last wrap and the fingers limits the grip.
     var start:=fastened[-1]
@@ -376,7 +391,8 @@ static func feed(fastened:PackedVector2Array,goal:Vector2,tail:PackedVector2Arra
         prior=prior.slice(0,SAMPLES+1)
     elif prior.size()>1 and (tail.size()>1 or prior.size()!=SAMPLES+1):
         prior=resample_grip(prior,distal)
-    var fibre:=_lay_thread(start,held,reach,prior)
+    var turn:=paid*(WOUND_ARC/wrapped_length)*(-1.0 if reverse else 1.0)
+    var fibre:=_lay_thread(start,held,reach,prior,turn)
     _seat_pull(fastened,fibre)
     # Beyond a pinch, each link trails the one in front of it. Rotating a
     # rigid tail by the full hand angle makes the tip whip across the seal.

@@ -110,7 +110,9 @@ func _preference_changed(key:String, value:Variant)->void:
         if previous_focus and previous_focus.focus_mode!=FOCUS_NONE:previous_focus.grab_focus()
         return
     var object:=area.get_child(0) as Control
-    if object is Seal:object.accessibility_name=host._tr("解开信绳","Unwind the envelope cord")
+    if object is Seal:
+        object.offer_untying(english)
+        object.accessibility_name=host._tr("解开信绳","Unwind the envelope cord")
     elif object is Sheet:
         object.accessibility_name=host._tr("抽出信纸","Draw out the letter") if phase==Phase.INSIDE else host._tr("展开信纸","Unfold the letter")
         _prepare_manuscript(READING_WELL)
@@ -171,6 +173,7 @@ func _build() -> void:
         seal.accessibility_name = host._tr("解开信绳", "Unwind the envelope cord")
         seal.cue.connect(host.sound.play)
         seal.opened.connect(_advance.bind(Phase.INSIDE))
+        seal.offer_untying(english)
         seal.grab_focus()
     elif phase in [Phase.INSIDE, Phase.FOLDED]:
         _prepare_manuscript(READING_WELL)
