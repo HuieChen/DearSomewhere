@@ -337,10 +337,16 @@ func solve_insert(token:String)->bool:
         verify(_leaf._mask()==0,"the white margin does not fit the top")
         await move_keys(["margin_gap"])
         verify(_leaf._mask()==4 and not _leaf.d.joined,"bottom first, other two pieces still loose")
+        verify(("白边" if _lang=="zh" else "white edges") in _leaf.message(),"a fitted piece points back to the printed tear")
         await shot(_prefix+"-margin")
         await move_keys(["tape","gap"])
         verify(not _leaf.d.get("fixed",false),"one piece cannot unlock the evidence")
     elif code=="H1":
+        if pace_checks:
+            await move_keys(["card","mark4","copy"])
+            verify("MI··" in _leaf.message() and not _leaf.d.has("word") and not "PIER" in _leaf.message(),"partial letters, no guessed destination")
+            await shot(_prefix+"-partial")
+            await click("ReplaceObjects")
         var shift:Vector2=Vector2(170,212)-_leaf.START
         var at:Vector2=_leaf.get_global_transform_with_canvas()*(_leaf.START+Vector2(141,115))
         await slide_on_desk(at,at+shift)
@@ -348,6 +354,7 @@ func solve_insert(token:String)->bool:
             verify(_leaf._aligned() and not _leaf._ready_word(),"four holes aligned before choosing how to record them")
             await shot(_prefix+"-aligned")
             await move_keys(["row0"])
+            verify("MILL" in _leaf.message() and "PIER" in _leaf.message(),"compare the two visible spellings")
             verify(_leaf._ready_word() and ("不同" if _lang=="zh" else "differs") in _leaf.message(),"wrong index preserves the visible letters")
             await click("UndoMove")
             verify(_leaf._aligned() and not _leaf._ready_word(),"undo one lookup without moving the overlay")
@@ -360,6 +367,7 @@ func solve_insert(token:String)->bool:
             await move_keys(["row1","mail","row0"])
             verify(not _leaf.d.get("mail",false),"switching the index cancels a pending tray transfer")
             await move_keys(["row1","mail","tray0"])
+            verify("74" in _leaf.message() and not "47" in _leaf.message(),"notice reversed digits without printing the solution")
             await click("Hint")
             verify(("数字" if _lang=="zh" else "number") in _leaf.message(),"after copying, do not repeat the hole order")
         else:
@@ -370,7 +378,13 @@ func solve_insert(token:String)->bool:
         verify(not _leaf.d.get("read",false),"partial impressions do not register the full number")
         await move_keys(["lamp"])
         verify(_leaf.d.get("read",false),"the visible ledger number is registered")
-        await move_keys(["stub","shelf","book1"])
+        await move_keys(["stub","shelf"])
+        if pace_checks:
+            await move_keys(["book2"])
+            verify("B-72" in _leaf.message() and "B-27" in _leaf.message(),"only compare with the number already revealed under the lamp")
+            await shot(_prefix+"-other-book")
+            await move_keys(["shelf_return"])
+        await move_keys(["book1"])
     if "--layouts" in OS.get_cmdline_user_args():
         await check_resizing(folio)
     await shot(_prefix+"-mid")
@@ -427,7 +441,12 @@ func solve_insert(token:String)->bool:
                 await move_keys(["open","voucher"])
                 verify(_leaf.d.get("voucher",false) and not _leaf.d.get("l",false),"take the folded slip before the ticket")
                 await shot(_prefix+"-slip-first")
-                await move_keys(["left","l","slot_l","r","slot_r","carry","unfold","unfold","late","file","seal"])
+                await move_keys(["left","l","slot_l","r","slot_r","carry","unfold"])
+                verify(("折痕" if _lang=="zh" else "fold") in _leaf.message() and not ("晚场" if _lang=="zh" else "late show") in _leaf.message(),"first fold invites looking under the second, no show given away")
+                await shot(_prefix+"-one-fold")
+                await move_keys(["unfold","early","file"])
+                verify(not _leaf.d.get("filed",false) and _leaf._result.is_empty(),"a wrong performance never files the receipt")
+                await move_keys(["late","file","seal"])
             else:
                 await move_keys(["peel","open","left","voucher","l","slot_l","r","slot_r","carry","unfold","unfold","late","file","seal"])
     await settle(.45)

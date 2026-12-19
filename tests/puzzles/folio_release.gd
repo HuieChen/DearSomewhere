@@ -59,10 +59,10 @@ func button(at: Vector2, down: bool, cancel := false, which := MOUSE_BUTTON_LEFT
     e.canceled = cancel
     root.push_input(e, true)
 
-func motion(at: Vector2) -> void:
+func motion(at: Vector2, pressed := true) -> void:
     var e := InputEventMouseMotion.new()
     e.position = page.get_global_transform_with_canvas() * at
-    e.button_mask = MOUSE_BUTTON_MASK_LEFT
+    e.button_mask = MOUSE_BUTTON_MASK_LEFT if pressed else 0
     root.push_input(e, true)
 
 func sweep(a: Vector2, b: Vector2) -> void:
@@ -83,6 +83,13 @@ func run() -> void:
     var a: Vector2 = page.START + Vector2(140, 100)
     var b: Vector2 = a + Vector2(170, 212) - page.START
     check(page.target(a) == "card", "grab on yellow stock")
+    button(a, true)
+    motion(a.lerp(b, .5))
+    motion(b, false)
+    check(page.held == "" and page._down == "" and page._pos() == page.START, "missed release clears the preview")
+    button(b, false)
+    check(saved.is_empty() and not page._aligned(), "a stale up cannot place or save the sheet")
+    sounds.clear()
     button(a, true)
     motion(a.lerp(b, .69))
     await process_frame

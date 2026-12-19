@@ -6,6 +6,7 @@ var pickup_rows:Array=[]
 signal pencil_mode_changed(enabled:bool)
 signal pencil_changed
 signal examined
+signal search_stalled
 signal tool_lifted
 signal trace_prepared
 signal handling_sound(kind: String)
@@ -66,6 +67,9 @@ var showing_reference := false
 var reference_paper: Control
 var comparison_tab:Button
 var steady_origin := Vector2.ZERO
+var waiting_for_aim := false
+var first_miss := Vector2.INF
+var search_prompted := false
 const STEADY_TIME := .42
 # A deliberate tap is a shortcut on actual readable ink. The wider hover
 # affordance is only for picking up the lens, never for discovering a clue.
@@ -360,7 +364,9 @@ func _toggle_tool()->void:
         pencilling=false
         _pencil_state()
     if lens.visible:_return_lens()
-    else:read_print_at(inspect_rect.get_center())
+    else:
+        dock.grab_focus()
+        _carry(inspect_rect.get_center(),true)
     _update_tool_tag()
 
 func _unhandled_key_input(event:InputEvent)->void:
@@ -820,7 +826,7 @@ func _dock_input(event: InputEvent) -> void:
         dock.accept_event()
     elif event.is_action_pressed("ui_accept"):
         var center := lens.position + lens.size * Loupe.CENTER if lens.visible else inspect_rect.get_center()
-        _carry(center)
+        _carry(center,true)
         dock.accept_event()
 
 func read_print_at(point:Vector2)->void:
@@ -830,7 +836,7 @@ func read_print_at(point:Vector2)->void:
 func take_from_tray() -> void:
     _carry(tray_rect.position + tray_rect.size * Loupe.CENTER)
 
-func _carry(point: Vector2) -> void:
+func _carry(point: Vector2, from_shortcut:=false) -> void:
     tap_detail=-1
     lifted_once=true
     if loupe_hint:loupe_hint.kill()
@@ -842,6 +848,9 @@ func _carry(point: Vector2) -> void:
     carrying = true
     left_tray=false
     regripped=false
+    # The default keyboard position can coincide with real ink (the pop-up card).
+    # Enter still examines it immediately, but merely taking the glass cannot.
+    waiting_for_aim = from_shortcut
     steady_origin = point
     steady_seconds = 0.0
     steady_target = -1
@@ -873,6 +882,7 @@ func _move_lens(point: Vector2) -> void:
     if inspecting_evidence:_nearby_ink(point)
     if trace != null: trace.sight(mark.grow(14).has_point(point))
     if carrying and inspecting_evidence and steady_origin.distance_to(point)>7.0:
+        waiting_for_aim = false
         steady_origin = point
         steady_seconds = 0.0
         steady_reported = false
@@ -893,6 +903,7 @@ func _process(delta:float)->void:
         set_process(false)
         return
     var point := lens.position + lens.size * Loupe.CENTER
+    if waiting_for_aim:return
     var detail := _readable_detail(point)
     if detail!=steady_target:
         steady_target=detail
@@ -920,6 +931,14 @@ func _place_lens(point: Vector2) -> void:
     lens.set_reading_progress(-1.0)
     carrying = false
     pointer_down = false
+    if inspecting_evidence and not found and not search_prompted and inspect_rect.has_point(point) \
+            and pickup_rows.is_empty() and ledger_hits.is_empty() and spread.is_empty() \
+            and (trace==null or trace.ready_to_read) and _readable_detail(point)<0:
+        if not first_miss.is_finite():
+            first_miss=point
+        elif point.distance_to(first_miss)>32.0:
+            search_prompted=true
+            search_stalled.emit()
     _observe_at(point)
 
 func _observe_at(point: Vector2) -> void:
@@ -1017,15 +1036,17 @@ func _input(event: InputEvent) -> void:
     var point := get_local_mouse_position()
     if event is InputEventMouse:
         point = get_global_transform_with_canvas().affine_inverse() * event.position
+    if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.canceled:
+        _return_lens()
+        viewport.set_input_as_handled()
+        return
     if tap_detail>=0:
         if event is InputEventMouseMotion and point.distance_to(tap_origin)>14.0:
             tap_detail=-1
         elif event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and not event.pressed:
             var target:=tap_detail
             tap_detail=-1
-            if event.canceled:
-                _return_lens()
-            elif point.distance_to(tap_origin)<=14.0 and _readable_detail(point)==target:
+            if point.distance_to(tap_origin)<=14.0 and _readable_detail(point)==target:
                 _place_lens(point)
             elif not inspect_rect.has_point(point):
                 _return_lens()
