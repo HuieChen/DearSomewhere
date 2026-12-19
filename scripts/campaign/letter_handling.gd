@@ -192,6 +192,11 @@ func configure(event_id: String, index: int, words: String, tr_text: Callable, s
         from_piece.mouse_entered.connect(_guide_postage)
         from_piece.mouse_exited.connect(_guide_postage)
     if unfolding:
+        from_piece.draw.connect(_draw_free_edge)
+        # Let the loose edge settle once. Grabbing it cancels this movement.
+        motion = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+        motion.tween_method(_pose_fold,0.0,.18,.21)
+        motion.tween_method(_pose_fold,.18,0.0,.32)
         from_piece.mouse_entered.connect(_lift_edge)
         from_piece.mouse_exited.connect(_lift_edge)
     if inserting or boxing: from_piece.z_index = 1 # The piece is lifted over the lip.
@@ -363,11 +368,24 @@ func _guide_postage() -> void:
     stamp_guide.visible = not committing and (held or from_piece.is_hovered())
     stamp_guide.modulate.a = 1.0 if held else .75
 
+func _draw_free_edge() -> void:
+    if not is_instance_valid(fold_clip) or fold_clip.scale.y >= 0.0: return
+    # The upper leaf casts a short shadow on the paper immediately below it.
+    # The penumbra widens as the edge rises and disappears after it turns over.
+    var y := -fold_clip.scale.y*to_piece.size.y
+    var width := from_piece.size.x
+    var depth := minf(from_piece.size.y-y,5.0+sin(hinge_amount*PI)*13.0)
+    var opacity := .31*clampf(-fold_clip.scale.y*2.2,0.0,1.0)
+    for band in 6:
+        var top := y+depth*band/6.0
+        var strength := 1.0-float(band)/6.0
+        from_piece.draw_rect(Rect2(1,top,width-2,depth/6.0),Color(.30,.17,.08,opacity*strength*strength))
+
 func _lift_edge() -> void:
     if held or tracking or committing: return
     if motion != null and motion.is_valid(): motion.kill()
     motion = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-    motion.tween_method(_pose_fold,hinge_amount,.12 if from_piece.is_hovered() else 0.0,.11)
+    motion.tween_method(_pose_fold,hinge_amount,.17 if from_piece.is_hovered() else 0.0,.11)
 
 func _material_cue(source: String, destination: String) -> String:
     if destination == "outbox" or destination == "file": return "letter_slot"
@@ -430,6 +448,7 @@ func _prepare_fold() -> void:
 
 func _pose_fold(amount: float) -> void:
     hinge_amount = amount
+    if unfolding and is_instance_valid(from_piece):from_piece.queue_redraw()
     var folded := 1.0-amount if unfolding else amount
     var edge := cos(folded * PI)
     if is_instance_valid(lifted_ink): lifted_ink.visible = edge >= 0.0

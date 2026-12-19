@@ -58,12 +58,14 @@ class OfferedLetter extends Source:
     var lift_motion:Tween
     var comparing:=false
     var recipient:Destination
+    var released_outside:=false
     var _pressed_here:=false
     var _released_here:=false
     var _down:=Vector2.ZERO
 
     func _gui_input(event:InputEvent)->void:
         if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.pressed:
+            released_outside=false
             _pressed_here=true
             _released_here=false
             _down=event.position
@@ -101,6 +103,11 @@ class OfferedLetter extends Source:
     func _input(event:InputEvent)->void:
         if _pressed_here and event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and not event.pressed:
             _pressed_here=false
+            # With no motion event BaseButton can still emit pressed after
+            # a distant release. Let it clear its native state but skip the tap.
+            var at_source:Vector2=get_global_transform_with_canvas().affine_inverse()*event.position
+            released_outside=event.canceled or not Rect2(Vector2.ZERO,size).has_point(at_source)
+            _reset_release.call_deferred()
             if event.canceled or not is_instance_valid(recipient):return
             var local:Vector2=recipient.get_global_transform_with_canvas().affine_inverse()*event.position
             _released_here=recipient._has_point(local)
@@ -116,6 +123,9 @@ class OfferedLetter extends Source:
         _released_here=false
         if in_transit:get_viewport().gui_cancel_drag()
         else:returned.emit()
+
+    func _reset_release()->void:
+        released_outside=false
 
     func _get_drag_data(at:Vector2)->Variant:
         if station.get_meta("offering",false):return null

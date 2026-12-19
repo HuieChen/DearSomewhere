@@ -43,7 +43,17 @@ func run()->void:
         verify(j.token()==tag and j.state.events[pair[0]].step==progress[pair[0]].step,"routing cannot pack, inspect or file "+tag)
         if tag in ["theo:2","cici_forward:1","solmere:6","cover_letter:3"]:
             var table:=node("ApproachSortingTable")
-            await click_at(table.get_global_transform()*Vector2(14,139))
+            # The left-hand edge sometimes has a different pending envelope
+            # lying across it. Use the exposed wood between the mail and glass.
+            var wood:Vector2=table.get_global_transform()*Vector2(264,134)
+            var motion:=InputEventMouseMotion.new()
+            motion.position=root.get_final_transform()*wood
+            motion.global_position=motion.position
+            Input.parse_input_event(motion)
+            await process_frame
+            await process_frame
+            verify(root.gui_get_hovered_control()==table,"wood is exposed "+tag)
+            await click_at(wood)
             verify(host.modal is PaperScreen and host.modal.expected_token==tag,"bare wood resumes the same task "+tag)
             host._close()
             await settle(.25)

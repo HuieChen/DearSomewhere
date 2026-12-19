@@ -1824,7 +1824,7 @@ func _present_letter(current:Dictionary,other_person:String="")->void:
         item.grab_focus()
     item.returned.connect(put_back)
     item.pressed.connect(func():
-        if root.get_meta("offering",false):return
+        if item.released_outside or root.get_meta("offering",false):return
         if recipient.visible:
             put_back.call()
             return
@@ -3166,6 +3166,7 @@ func _task_summary()->String:
                 "tarot_damage:0":return host._tr("和夏透明一起检查包裹。","Check the parcel with Xia Touming.")
         if journey.token()=="mayor:2":return host._tr("看看值班台上的照片。","Check the photo at the duty desk.")
         if journey.token()=="mayor:3":return host._tr("在窗口买根骨头。","Buy a bone at the window.")
+        if journey.token()=="theo:2":return host._tr("对照取件条，把信装进邮袋。","Check the slip and put the matching letter in the bag.")
         if journey.token()=="radio:2":return host._tr("核对包裹件号。","Match the parcel number.")
         if journey.token()=="portfolio:1":return host._tr("装好晓六的求职材料。","Pack Saturday’s application.")
         if journey.token()=="dog_gift:2":return host._tr("帮南星装好礼盒。","Pack Star South’s gift.")
