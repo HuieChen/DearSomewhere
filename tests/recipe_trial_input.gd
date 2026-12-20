@@ -85,6 +85,8 @@ func run() -> void:
     saved.path = live_path
     verify(saved.load_journey() and saved.work("recipe").get("answer",{}).get("actions",[]).size()==2,"the same pan contents persist through closing")
     await open_trial()
+    worktop=node("TrialTastingSurface")
+    verify(is_instance_valid(worktop) and worktop.is_visible_in_tree(),"reopening restores the same close-up")
     verify(action_count()==2 and filled_vessel("pan"),"returning restores the stage ready to stir")
     var spoon := center("StirSpoon")
     var outside := local_on_counter(Vector2(1040,47))
