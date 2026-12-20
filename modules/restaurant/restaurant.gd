@@ -56,6 +56,7 @@ var _pan_view_button: Button
 var _season_button: Button
 var _before_seasoning: Dictionary = {}
 var _cut_to_dish: Tween
+var _paused_camera: Control
 var _stove_caption: Label
 var _clear_action: Button
 var _truck_cleanup: Control
@@ -230,20 +231,32 @@ func _ready() -> void :
 		world._backdrop.hide()
 		_order_paper.hide()
 		_started = true
-		truck_room.reveal()
-		# Publish a complete first frame. The input targets and their labels
-		# must agree before the first click, including restored shifts.
-		_update_hud()
-		_sync_footer()
 		if context.get("counter_service",false):
+			# Mount the guest counter directly. reveal() belongs to the free
+			# worktop and would enable its HUD, grabs and storage controls.
+			world.hide()
+			hud.hide()
+			note.hide()
 			service = preload("res://modules/restaurant/ui/counter_service.gd").new()
 			service.game = self
 			add_child(service)
+			# A camera change can happen between two 50 ms clock updates.
+			for camera in [board_closeup,pan_closeup]:
+				camera.visibility_changed.connect(_sync_shift_note)
 		else:
+			truck_room.reveal()
 			truck_room.introduce_storage()
+		_update_hud()
+		_sync_footer()
 	else:
 		world.set_controls_enabled(false)
 		_show_intro()
+
+func _sync_shift_note() -> void:
+	if not is_instance_valid(service) or not is_inside_tree() or not is_instance_valid(layer): return
+	var note := layer.get_node_or_null("ShiftNote") as Control
+	if note and is_instance_valid(board_closeup) and is_instance_valid(pan_closeup):
+		note.visible = board_closeup.visible or pan_closeup.visible
 
 func set_truck_storage_view(open:bool, refrigerator := false) -> void:
 	# Only the refrigerator door swings into the foreground. The uncovered
@@ -689,8 +702,21 @@ func _row(parent: Node) -> HBoxContainer:
 	return row
 
 func _open_modal(kind: String, title: String, width: float = 800, translate_title := true) -> void :
-	if is_instance_valid(board_closeup) and board_closeup.visible: board_closeup.leave()
-	if is_instance_valid(pan_closeup) and pan_closeup.visible: pan_closeup.leave(true)
+	# A pause is a slip on top of the current shot. Keep the camera, food
+	# projections and water in place while the simulation is suspended.
+	if kind == "pause" and is_instance_valid(service):
+		if not is_instance_valid(_paused_camera):
+			for camera in [board_closeup,pan_closeup]:
+				if not camera.visible: continue
+				camera.stop_gesture()
+				if camera == board_closeup: board_closeup.hint.hide()
+				_paused_camera = camera
+				camera.process_mode = Node.PROCESS_MODE_DISABLED
+				break
+	else:
+		_release_paused_camera()
+		if is_instance_valid(board_closeup) and board_closeup.visible: board_closeup.leave()
+		if is_instance_valid(pan_closeup) and pan_closeup.visible: pan_closeup.leave(true)
 	if is_instance_valid(_truck_cleanup): _truck_cleanup.cancel()
 	_clear_guest_conversation()
 	var old_counter := modal.get_node_or_null("PlatingCounter")
@@ -744,6 +770,13 @@ func _open_modal(kind: String, title: String, width: float = 800, translate_titl
 			for state:String in ["normal","hover","pressed","hover_pressed"]:
 				close.add_theme_stylebox_override(state,StyleBoxEmpty.new())
 
+func _release_paused_camera() -> bool:
+	if not is_instance_valid(_paused_camera): return false
+	if _paused_camera == board_closeup: board_closeup.hint.show()
+	_paused_camera.process_mode = Node.PROCESS_MODE_INHERIT
+	_paused_camera = null
+	return true
+
 func _close_modal() -> void :
 	if _modal_kind == "pantry" and not _before_seasoning.is_empty():
 		_pantry_category = _before_seasoning.category
@@ -772,7 +805,10 @@ func _close_modal() -> void :
 	modal.visible = false
 	_modal_kind = ""
 	if is_instance_valid(service):
-		service.resume()
+		if _release_paused_camera():
+			world.set_controls_enabled(false,true)
+		else:
+			service.resume()
 		return
 	var in_truck_room := is_instance_valid(truck_room) and truck_room.visible
 	var browsing:bool = in_truck_room and (truck_room.station!="room" or truck_room.moving)
@@ -1341,9 +1377,9 @@ func _update_hud() -> void :
 	if not is_instance_valid(clock_label):
 		return
 	clock_label.text = _service_caption()
-	if is_instance_valid(truck_room):
+	if is_instance_valid(truck_room) and not is_instance_valid(service):
 		var focused := board_closeup.visible or pan_closeup.visible
-		layer.get_node("ShiftNote").visible = focused if is_instance_valid(service) else not focused or session.phase == "service"
+		layer.get_node("ShiftNote").visible = not focused or session.phase == "service"
 	if world.material_play.power_out and session.heating: session.set_heating(false)
 	if is_instance_valid(service):
 		service.refresh_heat_note()

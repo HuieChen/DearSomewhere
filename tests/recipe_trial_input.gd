@@ -39,11 +39,13 @@ func run() -> void:
     host._world("food_truck")
     await open_trial()
     if not verify(journey.token()=="recipe:2" and node("CookAction")!=null,"the second-day trial opens at the actual counter"):
-        report()
+        await report()
         return
     verify(not (node("CookAction") as Button).disabled and node("CookActionTag")!=null,"the knife is ready on arrival")
     verify(node("TrialNote")==null and node("Ingredient_3")==null and not node("CampaignNotice").visible,"no guessing slip or decoy food")
     verify(host.modal.answer.ingredients==journey.current_step().ingredients,"Xianyu has prepared the cutting board")
+    var worktop:=node("TrialTastingSurface")
+    verify(is_instance_valid(worktop) and worktop.is_visible_in_tree(),"the trial opens directly on the working wood")
     await shot("prepared-board")
     await chop_trial(false)
     verify(action_count()==0,"moving the blade across empty counter does not cut")
@@ -55,10 +57,11 @@ func run() -> void:
         and not node("Ingredient_2").get_child(0).chopped,"chopping the second ingredient keeps the last one whole")
     await chop_trial(true)
     if not verify(action_count()==1,"cutting the whole batch starts transfer to the pan"):
-        report()
+        await report()
         return
     var slices := node("Ingredient_0").get_child(0) as KitchenPiece
     verify(slices.chopped,"the selected food shows cut pieces on the board")
+    verify(node("TrialTastingSurface")==worktop,"no background swap after the last cut")
     await shot("cut-on-board")
     await slide_on_desk(center("Ingredient_0"),local_on_counter(Vector2(443,135)))
     verify(action_count()==1 and slices.visible,"dropping outside the pan restores the same pieces")
@@ -69,7 +72,7 @@ func run() -> void:
     journey.path = live_path
     await slide_on_desk(center("Ingredient_0"),center("CookAction"))
     if not verify(action_count()==2 and filled_vessel("pan") and not filled_vessel("bowl"),"dragging the pieces into the pan adds the actual serving"):
-        report()
+        await report()
         return
     verify(node("TrialBurner")!=null and node("TrialBoard")==null and node("TrialNote")==null and node("Ingredient_0")==null,
         "the stove stage keeps the active heat source and clears prep materials and hit targets")
@@ -82,6 +85,8 @@ func run() -> void:
     saved.path = live_path
     verify(saved.load_journey() and saved.work("recipe").get("answer",{}).get("actions",[]).size()==2,"the same pan contents persist through closing")
     await open_trial()
+    worktop=node("TrialTastingSurface")
+    verify(is_instance_valid(worktop) and worktop.is_visible_in_tree(),"reopening restores the same close-up")
     verify(action_count()==2 and filled_vessel("pan"),"returning restores the stage ready to stir")
     var spoon := center("StirSpoon")
     var outside := local_on_counter(Vector2(1040,47))
@@ -96,7 +101,7 @@ func run() -> void:
     await test_stir(false)
     verify(action_count()==3 and filled_vessel("pan"),"moving the spoon around the pan stirs the dish")
     if not verify(node("CookLadle")!=null,"the same ladle is available to serve"):
-        report()
+        await report()
         return
     await slide_on_desk(center("CookLadle"),outside)
     verify(action_count()==3 and filled_vessel("pan"),"putting the ladle back keeps the serving in the pan")
@@ -113,6 +118,7 @@ func run() -> void:
     verify(foley == [chop,chop,chop,KitchenPiece.SOUNDS[1],KitchenPiece.SOUNDS[2],KitchenPiece.SOUNDS[3]],
         "each cut sounds once, followed by transfer, stirring and serving")
     await click("CookReset")
+    verify(is_instance_valid(worktop) and node("TrialTastingSurface")==worktop,"tasting and resetting preserve the same worktop")
     verify(action_count()==0 and host.modal.answer.ingredients.size()==3,"preparing again keeps the selected vegetables")
     for index in range(4):
         var tag := node("CookActionTag") as Button
@@ -124,7 +130,7 @@ func run() -> void:
     for index in range(4):
         var tool := node("CookAction") as Button
         if not verify(is_instance_valid(tool),"keyboard action remains present"):
-            report()
+            await report()
             return
         tool.grab_focus()
         await key(KEY_SPACE)
@@ -138,7 +144,7 @@ func run() -> void:
     verify(filled_vessel("bowl"),"the click route reaches the same plated result")
     await click("TasteBowl" if english else "CampaignFinish")
     verify(journey.token()=="recipe:3","tasting advances the original second-day dialogue")
-    report()
+    await report()
 
 func open_trial() -> void:
     host.campaign._open_paper(host.campaign.journey.current_step())
@@ -274,6 +280,27 @@ func mouse(point: Vector2, button: MouseButton, down: bool) -> void:
     await process_frame
 
 func report() -> void:
+    if is_instance_valid(host):
+        # The trial returns directly to the street. Its ambiences have their
+        # own buses and are independent of the UI sound player.
+        var voices:Array[WeakRef]=[]
+        if is_instance_valid(host._street_road) and is_instance_valid(host._street_road.field_sound):
+            var field=host._street_road.field_sound
+            for source:Dictionary in field.sources:
+                var player:AudioStreamPlayer=source.player
+                if is_instance_valid(player) and player.has_stream_playback():
+                    voices.append(weakref(player.get_stream_playback()))
+            field.shutdown()
+        host.sound.shutdown()
+        var deadline:=Time.get_ticks_msec()+1000
+        var active:=func(voice:WeakRef)->bool:return voice.get_ref()!=null
+        while (host.sound.has_pending_playbacks() or voices.any(active)) and Time.get_ticks_msec()<deadline:
+            await process_frame
+        print("TRIAL_VOICES ",voices.size()," active=",voices.filter(active).size())
+        verify(not voices.any(active),"the street lets go of its voices before the window closes")
+        verify(not host.sound.has_pending_playbacks(),"trial playback retired before teardown")
+        host.queue_free()
+        await process_frame
+        await process_frame
     print("RECIPE_TRIAL_INPUT checks=%d failures=%d"%[checks,errors.size()])
-    if is_instance_valid(host):host.sound.shutdown()
     quit(0 if errors.is_empty() else 1)

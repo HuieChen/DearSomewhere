@@ -27,6 +27,32 @@ func drag_to(point:Vector2)->void:
     root.push_input(e,true)
     await process_frame
 
+# Inspect the crossing while it is happening. The free tail can pass the
+# assist tab before the player reaches the far end of the ninth stroke.
+func tab_sample(seal:Control,tab:Control)->Vector2i:
+    await RenderingServer.frame_post_draw
+    var frame:=root.get_texture().get_image()
+    var bounds:Rect2=(root.get_final_transform()*tab.get_global_rect()).grow(-4.0)
+    var canvas:Transform2D=root.get_final_transform()*seal.get_global_transform_with_canvas()
+    var line:PackedVector2Array=seal.display_fibre()
+    var seen:={}
+    var missing:=0
+    for i in range(1,line.size()):
+        var a:Vector2=canvas*((line[i-1]-seal.BODY.position)*seal.size/seal.BODY.size)
+        var b:Vector2=canvas*((line[i]-seal.BODY.position)*seal.size/seal.BODY.size)
+        var count:=ceili(a.distance_to(b))
+        for j in count:
+            var point:=a.lerp(b,float(j)/count)
+            var center:=Vector2i(point)
+            if not bounds.has_point(point) or seen.has(center):continue
+            seen[center]=true
+            var darkest:=1.0
+            for dx in range(-1,2):
+                for dy in range(-1,2):
+                    darkest=minf(darkest,frame.get_pixel(center.x+dx,center.y+dy).get_luminance())
+            if darkest>.40:missing+=1
+    return Vector2i(seen.size(),missing)
+
 func loft_trace(seal:Control,day:int)->void:
     var worst:=0.0
     var total:=0.0
@@ -40,10 +66,17 @@ func loft_trace(seal:Control,day:int)->void:
         verify(is_equal_approx(before,seal.signed_angle),"a press cannot supply a turn")
         var caught:bool=seal.pulling
         var point:=a
+        var tab:Control=node("UntieForMe")
+        var crossing:=Vector2i.ZERO
         for i in range(1,steps+1):
             point=a.lerp(b,float(i)/steps)
             await drag_to(point)
             if seal.opening:break
+            if k==8 and is_instance_valid(tab) and DisplayServer.get_name()!="headless":
+                var sample:Vector2i=await tab_sample(seal,tab)
+                if sample.x>crossing.x:await shot("day-%d-crossing"%day)
+                crossing.x=maxi(crossing.x,sample.x)
+                crossing.y+=sample.y
             var tied:PackedVector2Array=seal.seated
             var free:PackedVector2Array=seal.loose_grip_path()
             if not tied.is_empty():
@@ -51,7 +84,12 @@ func loft_trace(seal:Control,day:int)->void:
         var paid:float=seal.signed_angle
         total+=paid-before
         var releasing:bool=seal.opening
-        if day==3 and k in [4,6,8]:await shot("loft-grip-"+str(k+1))
+        if k in [6,8] or (day==3 and k==4):await shot("day-%d-grip-%d"%[day,k+1])
+        if k==7:verify(not caught and is_equal_approx(before,paid),"a miss beside the wide sweep pays out nothing")
+        if k==8 and DisplayServer.get_name()!="headless":
+            print("TAB_CROSSING day=",day," samples=",crossing.x," missing=",crossing.y)
+            verify(is_instance_valid(tab) and tab.is_visible_in_tree(),"the assist tab stays visible")
+            verify(crossing.x>=5 and crossing.y==0,"no hidden stretch of thread at the paper tab")
         await button(point,false)
         await settle(.20)
         if not releasing:verify(is_equal_approx(paid,seal.signed_angle),"a drop keeps the same winding")
@@ -68,24 +106,27 @@ func loft_trace(seal:Control,day:int)->void:
 
 func day_check(day:int)->void:
     var j=host.campaign.journey
+    var label:="day-%d-"%day
     host.campaign._build_loft()
     await settle(.5)
     var token:String=j.token()
     if day==3:verify(token=="future_self:0" and node("AtticSelfLetters")!=null,"the other stack is present")
+    await shot(label+"desk")
     if not await click("AtticFirstLetter"):return
     var seal:=node("FirstLetterSeal")
     if not verify(is_instance_valid(seal),"Grandma's tied envelope comes forward"):return
     verify(node("KeptLetterObject").letter_id=="grandmother","the kept letter owns the cord")
-    if day==3:await shot("loft-tied")
+    await shot(label+"tied")
     await loft_trace(seal,day)
     await settle(.46)
     verify(node("FirstLetterSheet")!=null and node("FirstLetterSeal")==null,"two turns expose the insert")
-    if day==3:await shot("loft-open")
+    await shot(label+"open")
     await key(KEY_ESCAPE)
     await settle(.32)
     verify(j.token()==token and not is_instance_valid(host.modal),"rereading cannot finish the delivery")
     if day==3:
         if not await click("AtticSelfLetters"):return
+        await shot(label+"future")
         verify(node("DrawOutLetter")!=null and node("FirstLetterSeal")==null,"future letters still use their own envelope")
         await key(KEY_ESCAPE)
         await settle(.32)

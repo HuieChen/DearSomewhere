@@ -51,6 +51,7 @@ var lift_preview:=0.0:
             dock.rotation=.025*value
         queue_redraw()
 var mark := Rect2()
+var raised_print := Rect2()
 var finding := ""
 var found := false
 var carrying := false
@@ -270,6 +271,7 @@ static func _row_indices(saved:Variant,count:int)->Array[int]:
 func _mount_search()->void:
     if spread.is_empty():
         if mark.has_area():search_regions.append(mark)
+        if raised_print.has_area():search_regions.append(raised_print)
     else:
         for part:Dictionary in spread:search_regions.append(part.rect)
     for row:Dictionary in other_rows:search_regions.append(row.rect)
@@ -387,7 +389,7 @@ func _nearby_ink(point:Vector2)->void:
     if inspect_rect.grow(10).has_point(point):
         for i in search_regions.size():
             if i<spread.size() and i in read_spots:continue
-            if spread.is_empty() and found and i==0 and mark.has_area():continue
+            if spread.is_empty() and found and (search_regions[i]==mark or search_regions[i]==raised_print):continue
             var region:=search_regions[i]
             var direction:=point.clamp(region.position,region.end)-point
             if direction.length()<distance:
@@ -493,14 +495,24 @@ func _paper(record: Dictionary) -> void:
         else:
             var width := 330.0 if kind == "portrait" else 550.0
             var ink: String = record.ink[1 if english else 0]
-            var lines := UI.body(sheet, ink, Rect2(side,149,width,178), 26)
+            var transcript:bool=record.get("transcript",false)
+            var box := Rect2(side,149,width,178)
+            if transcript:
+                # The second sheet has only one heading line. Keep all of Maya's
+                # words on the paper, including the reason cut from the article.
+                heading.position=Vector2(52,29)
+                heading.size.y=47
+                box=Rect2(52,83,621,254)
+            var lines := UI.body(sheet, ink, box, 24 if transcript and english else 26)
+            if transcript:lines.add_theme_constant_override("line_separation",3)
             lines.name = "DocumentInk"
             lines.scroll_active = false
             lines.mouse_filter = MOUSE_FILTER_IGNORE
             lines.add_theme_color_override("default_color", INK)
             var measured := lines.get_theme_font("normal_font").get_multiline_string_size(ink,
-                    HORIZONTAL_ALIGNMENT_LEFT, width, 26)
-            var footprint := Vector2(minf(width, measured.x + 14), minf(178, measured.y + 18))
+                    HORIZONTAL_ALIGNMENT_LEFT, box.size.x, lines.get_theme_font_size("normal_font_size"))
+            var footprint := Vector2(minf(box.size.x, measured.x + 14), minf(box.size.y, measured.y + 18))
+            if transcript:footprint.y=minf(box.size.y,lines.get_content_height()+8)
             mark = Rect2(OBJECT.position + lines.position + Vector2(-5, -5), footprint)
     var detail := Control.new()
     detail.name = "InspectMark"
@@ -615,6 +627,13 @@ func _authored_paper(sheet: Control, record: Dictionary, role: String) -> void:
             card.set_open(opened,true)
         # Examine the lifted figures or the painted cover with the same loupe.
         mark=Rect2(OBJECT.position+Vector2(254,103),Vector2(232,151))
+        # The stage rises above the paper. Keep a narrow second target so
+        # that bare wood on either side of the performers stays unmarked.
+        if opened and not record.get("echo_pattern",false):
+            raised_print=Rect2(OBJECT.position+card.position+Vector2(283,-20),Vector2(144,183))
+            inspect_rect=inspect_rect.merge(raised_print)
+            key_rect=key_rect.merge(raised_print)
+            move_rect=move_rect.merge(raised_print)
         if opened and record.get("echo_pattern",false):
             on_echo_leaf=true
             # Keep the playable pads on top. Aim at the trace on this leaf,
@@ -899,7 +918,7 @@ func _readable_detail(point: Vector2) -> int:
             return i if not spread[i].get("raking",false) or trace.ready_to_read else -1
     for i in other_rows.size():
         if other_rows[i].rect.has_point(point):return spread.size()+i
-    if mark.has_point(point) and (trace==null or trace.ready_to_read):
+    if (mark.has_point(point) or raised_print.has_point(point)) and (trace==null or trace.ready_to_read):
         return spread.size()+other_rows.size()
     return -1
 
@@ -980,7 +999,7 @@ func _observe_at(point: Vector2) -> void:
             last_comparison = row.note
             _refresh_note()
             return
-    if mark.has_point(point):
+    if mark.has_point(point) or raised_print.has_point(point):
         if trace != null and not trace.ready_to_read:
             _return_lens()
             if is_instance_valid(trace.handle): trace.handle.grab_focus()

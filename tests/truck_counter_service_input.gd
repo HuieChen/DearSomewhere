@@ -989,6 +989,41 @@ func check_rim_pour(view:Control,game)->void:
 	verify(lens._spill._volume==0,"returning does not replay old spills")
 	await snap("rim-6-return")
 
+# Check the visible layers on every rendered frame, including the very
+# first draw after the input. A settled screenshot misses the one-frame HUD.
+var _cameras_seen: Dictionary = {}
+var _scene_errors: Dictionary = {}
+func _watch_service() -> void:
+	if not is_instance_valid(host) or not is_instance_valid(host.modal) or host.modal.name!="FoodTruckKitchen": return
+	var game=host.modal.kitchen
+	if not is_instance_valid(game) or not is_instance_valid(game.service): return
+	var flow=game.service
+	var mode:String=flow.phase
+	var camera:Control
+	if mode=="board": camera=game.board_closeup
+	if mode=="pan": camera=game.pan_closeup
+	if mode=="basket": camera=flow.basket
+	var issue:=""
+	if game.hud.is_visible_in_tree() or game.world._backdrop.is_visible_in_tree() or not game.truck_room.service_counter:
+		issue="worktop or HUD reappeared"
+	elif camera!=null and (not camera.is_visible_in_tree() or camera.modulate.a<.999):
+		issue="incomplete camera"
+	elif game.layer.get_node("ShiftNote").visible!=(mode in ["board","pan"]):
+		issue="clock left behind"
+	elif mode in ["board","pan"] and game.modal.visible and game._modal_kind=="pause" and (camera.can_process() or game.world.simulation_running):
+		issue="live input under pause"
+	elif mode=="board" and game.modal.visible and game._modal_kind=="pause" and game.board_closeup.hint.is_visible_in_tree() and game.board_closeup.hint.text.is_empty():
+		issue="empty knife hint under pause"
+	var shot_id:=mode+("-pause" if game.modal.visible and game._modal_kind=="pause" else "")
+	if not issue.is_empty() and not _scene_errors.has(shot_id):
+		_scene_errors[shot_id]=issue
+		verify(false,shot_id+" "+issue)
+	if not _cameras_seen.has(shot_id):
+		_cameras_seen[shot_id]=0
+		if shot_id in ["basket","board-pause","pan-pause","board","pan","plate"]:
+			root.get_texture().get_image().save_png(out+"/"+tag+"-first-"+shot_id+".png")
+	_cameras_seen[shot_id]+=1
+
 func visit(day:int,place:String,minute:int)->void:
 	tag="%d-%s-%d"%[day,place,minute]
 	print("AT ",tag)
@@ -1130,6 +1165,14 @@ func visit(day:int,place:String,minute:int)->void:
 		check_colour_orders(game)
 		await check_order_tab(view,flow)
 	if not verify(board.visible and board.faces.size()==(2 if day==5 else 1) and not w._held,"live food unpacked"):return
+	if "--watch-service" in OS.get_cmdline_user_args():
+		key(KEY_ESCAPE)
+		await create_timer(.24).timeout
+		verify(board.visible and game._modal_kind=="pause" and not w.simulation_running,"same board on pause")
+		await snap("frozen-board")
+		key(KEY_ESCAPE)
+		await create_timer(.21).timeout
+		verify(not game.modal.visible and board.visible and board.can_process() and w.simulation_running,"same board resumes")
 	var food:RigidBody2D
 	for face in board.faces.values():
 		if face.body.get_meta("id")==id:food=face.body
@@ -1856,6 +1899,8 @@ func run()->void:
 	AudioServer.add_bus_effect(bus,capture)
 	food_mix.buffer_length = 2.5
 	AudioServer.add_bus_effect(0,food_mix)
+	if "--watch-service" in OS.get_cmdline_user_args():
+		RenderingServer.frame_post_draw.connect(_watch_service)
 	var selected_days:=OS.get_environment("SHOP_QA_DAYS")
 	for day in ([1,2,3,4,5] if selected_days.is_empty() else [4,5,1,2,3]):
 		if not selected_days.is_empty() and not str(day) in selected_days:continue
@@ -1864,6 +1909,11 @@ func run()->void:
 		if not issues.is_empty() and (host.busy or is_instance_valid(host.modal)):break
 	AudioServer.remove_bus_effect(0,AudioServer.get_bus_effect_count(0)-1)
 	AudioServer.remove_bus_effect(bus,AudioServer.get_bus_effect_count(bus)-1)
+	if RenderingServer.frame_post_draw.is_connected(_watch_service):
+		RenderingServer.frame_post_draw.disconnect(_watch_service)
+		print("CAMERAS ",_cameras_seen)
+		for shot_id in ["basket","board","board-pause","pan","plate","feedback"]:
+			verify(_cameras_seen.get(shot_id,0)>0,"rendered "+shot_id)
 	print("ARRIVAL_RESULT ",lang," checks=",count," failures=",JSON.stringify(issues))
 	# Close the restored street as a player would. The application's audio
 	# teardown waits on mixer time, including under accelerated rendering.

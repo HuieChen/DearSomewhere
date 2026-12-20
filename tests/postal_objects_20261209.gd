@@ -31,7 +31,7 @@ func run()->void:
     var held:=Vector2(631,750)
     var seat:=Cord.fastened_path(progress)
     var line:=Cord.feed(seat,held,PackedVector2Array())
-    check(line[0].is_equal_approx(seat[-1]) and line[-1].is_equal_approx(held),"cord is continuous from the remaining wrap to the grip")
+    check(line[0].is_equal_approx(seat[-1]) and line[Cord.SAMPLES].is_equal_approx(held),"cord is continuous from the remaining wrap to the grip")
     check((line[16]-line[15]).normalized().dot((line[17]-line[16]).normalized())>.98,"cord bends smoothly")
     var mesh:=Cord.ribbon_mesh(line,Vector2(700,100))
     check(mesh.vertices.size()/2==line.size(),"one strip follows each visible section of the cord")

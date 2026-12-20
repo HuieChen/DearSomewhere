@@ -38,6 +38,7 @@ var basket_frame:Rect2
 var _stock_bottom := {}
 var saved := false
 var remaining := 0
+var _arrange: Tween
 
 func _ready() -> void:
 	name = "TruckBasket"
@@ -119,8 +120,12 @@ func open() -> void:
 		tab = 0
 		last_page = [0,0]
 	_switch(tab)
-	modulate.a = .15
-	create_tween().tween_property(self,"modulate:a",1.0,.14)
+	# The painted wood and the cupboard cover the previous station on frame
+	# one, including a return from the board. Only the loose stock settles.
+	if _arrange: _arrange.kill()
+	slots.modulate.a = .65
+	_arrange = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_arrange.tween_property(slots,"modulate:a",1.0,.14)
 
 func _pages() -> int:
 	return maxi(1,ceili(float(groups[tab].size())/PER_PAGE))

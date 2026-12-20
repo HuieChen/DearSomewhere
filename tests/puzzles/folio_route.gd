@@ -322,6 +322,7 @@ func solve_insert(token:String)->bool:
             var mark:Vector2=frame*_leaf._stain_at()
             await slide_on_desk(blot,mark)
             verify(not _leaf.d.get("dry",false) and _leaf.d.get("tool","")=="blot","quick release selects the blotter without drying the ink")
+            verify(("gold stripe" if _lang=="en" else "金线") in _leaf.message(),"a quick lift points back to the stain on the stripe")
             await shot(_prefix+"-quick-release")
             await click_at(mark)
             verify(_leaf.d.get("dry",false),"one tap on the same stain finishes blotting")
@@ -464,6 +465,19 @@ func solve_insert(token:String)->bool:
     verify(copy.load_journey() and copy.work(id).get("answer",{}).get("case_verified",false),"disk proof "+code)
     verify(Folio.finding(token,host.modal.answer,_lang=="en") in host.campaign._observed_facts(id,_lang=="en"),"recorded fact "+code)
     await shot(_prefix+"-back")
+    if code=="R1" and not continuous:
+        if not await click("PageNext"):return false
+        await settle(.31)
+        var ink:=node("DocumentInk") as RichTextLabel
+        if not verify(is_instance_valid(ink),"the interview comes out of the programme"):return false
+        var source:Dictionary=j.event(id).steps[0]
+        var original:String=(source.pages_en if _lang=="en" else source.pages)[1]
+        verify(ink.text==original.split("\n\n",true,1)[1],"one title and the unabridged interview")
+        verify(ink.get_content_height()<=ink.size.y,"the last line of the interview fits without scrolling")
+        await shot(_prefix+"-interview")
+        await click("LoupeDock")
+        await click_at(ink.get_global_rect().position+Vector2(70,ink.get_content_height()-12))
+        verify(1 in host.modal.answer.seen,"the last line of the transcript is under the glass")
     if code=="A2" and not continuous:
         await click("LoupeDock")
         await click_at(node("InspectMark").get_global_rect().get_center())

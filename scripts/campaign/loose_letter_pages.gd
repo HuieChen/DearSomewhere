@@ -20,6 +20,7 @@ var active_document:StringName
 
 const Ink=preload("res://scripts/campaign/letter_ink.gd")
 var thin_stack:=false
+var tucked_edges:=false
 var resting:=Rect2(REST,PAGE)
 var folios:Array[Label]=[]
 var active_folio:StringName=&"PageNumber"
@@ -44,6 +45,7 @@ func _lift(active:bool)->void:
 func configure(pages:Array,id:String,role:String,english:bool,index:int,document_name:StringName=&"KeptLetterDocument",well:=Rect2(REST,PAGE),period:=0)->void:
     active_document=document_name
     thin_stack=id=="war_letter"
+    tucked_edges=id=="last_letter"
     mouse_filter=MOUSE_FILTER_IGNORE
     var manuscript:=id in ["maya_truth","future_self"]
     var physical_role:="jo_sheet" if role.is_empty() else role
@@ -121,6 +123,11 @@ func _arrange()->void:
         else:
             leaf.position=resting.position+Vector2(step,-step*.19)*depth
             leaf.rotation=deg_to_rad(minf(3.5,1.15*depth))
+        if tucked_edges:
+            # Only the unprinted margins of the other two sheets should show.
+            var edge:=10.0*depth if depth>=0 else -21.0+(depth+1)*5.0
+            leaf.position=resting.position+Vector2(edge,-depth*2.0)
+            leaf.rotation=deg_to_rad(depth*.26)
         if thin_stack:
             leaf.position=resting.position+(Vector2(1.6,.55)*depth if depth>=0 else Vector2(-14+depth*1.1,2))
             leaf.rotation=0
@@ -194,7 +201,9 @@ func _turn_sheet(step:int,dragged:Control)->void:
         # stack every frame also dirties the hit order of the page controls.
         if t>.58 and get_child(-1)!=leaves[current]:_stack_in_order()
     travel.call(0.0)
-    var duration:=.18 if scan_layout.is_valid() else (.23 if dragged!=null else .29)
+    # The printed arrows are inactive while the page is airborne. Land
+    # before the next deliberate quarter-second tap, without queuing repeats.
+    var duration:=.18 if scan_layout.is_valid() else (.23 if dragged!=null else .21)
     turn_motion.tween_method(travel,0.0,1.0,duration).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
     turn_motion.tween_callback(_stack_in_order)
     turn_motion.tween_callback(_settled)
