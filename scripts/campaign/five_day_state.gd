@@ -447,6 +447,24 @@ func remember_exterior(id:String,expected:String,answer:Dictionary)->bool:
     if _letter_write!=null:_finish_letter(_letter_write)
     return _store_work(id,{"answer":answer})
 
+# Morning handoffs and visits do not belong to the selected envelope.
+# In particular, writing into an uncollected letter would bypass its pickup.
+func conversation_stop(slot:String,token_key:String)->Dictionary:
+    var mark=state.get("conversation_stops",{}).get(slot,{})
+    if mark is Dictionary and mark.get("token","")==token_key:return mark
+    return {}
+
+func save_conversation_stop(slot:String,mark:Dictionary)->bool:
+    var previous:Dictionary=state.get("conversation_stops",{})
+    var stops:=previous.duplicate()
+    if mark.is_empty():stops.erase(slot)
+    else:stops[slot]=mark
+    if stops==previous:return true
+    state.conversation_stops=stops
+    if save():return true
+    state.conversation_stops=previous
+    return false
+
 func remember(id:String,key:String,value:Variant)->bool:
     return remember_fields(id,{key:value})
 
@@ -591,6 +609,7 @@ func submit(expected_token:String,answer:Dictionary,place:String,location_snapsh
     if expected_token in ["future_self:0","maya_truth:letter"]:
         state.events[id].work.get(str(int(state.events[id].step)),{}).erase("reading_place")
     if expected_token in ["maya_truth:letter","maya_truth:permission"]:
+        state.events[id].work.get(str(int(state.events[id].step)),{}).erase("bookmark")
         var flag:="maya_letter_read" if expected_token=="maya_truth:letter" else "maya_letter_permission"
         state.flags[flag]=true
         if save_with_mark("step:"+expected_token):return ""

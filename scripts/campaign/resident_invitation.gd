@@ -59,7 +59,7 @@ static func offer(host:Control, occasion:String, accepted:Callable, chat:=Callab
     UI.place(paper,host,Rect2(0,0,1600,900))
     paper.cue.connect(host.sound.play)
     paper.closed.connect(host._close)
-    paper.set_meta("turn",0)
+    paper.set_meta("turn",host.campaign.track_exchange(paper,occasion,"turn",turns.size()))
     var show_turn:=func():
         var i:int=paper.get_meta("turn")
         var row:Array=turns[i]
