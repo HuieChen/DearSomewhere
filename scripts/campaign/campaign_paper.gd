@@ -825,15 +825,17 @@ func _war_reader(pages: Array, seen: Array) -> void:
             scroll.add_child(page_art)
             scans.append(scroll)
         var nav_y:=READING_WELL.end.y-52.0
-        var previous:=_action(area,"◀",Rect2(248,nav_y,100,50),func():turn_scan.call(-1))
+        var previous:=_action(area,"◀",Rect2(238,nav_y,100,50),func():turn_scan.call(-1))
         previous.name="PagePrevious"
-        var next:=_action(area,"▶",Rect2(411,nav_y,100,50),func():turn_scan.call(1))
+        var next:=_action(area,"▶",Rect2(422,nav_y,100,50),func():turn_scan.call(1))
         next.name="PageNext"
         for tab:Button in [previous,next]:
             UI.apply_button_style(tab)
             tab.add_theme_font_override("font",FirstSheet.EN_HAND)
             tab.add_theme_font_size_override("font_size",31)
-        var count:=_caption(area,"",Rect2(346,nav_y,68,50),21,MailDesk.INK,true)
+        var count:=_caption(area,"",Rect2(346,nav_y,68,50),21,UI.INK,true)
+        count.name="WarSheetNumber"
+        count.add_theme_font_override("font",UI.ACTION_FONT)
         count.add_theme_stylebox_override("normal",UI.label_stock(UI.STOCK_TINT,Vector2(1,2)))
         # Move down a screen with a little overlap. Page keys and the
         # horizontal arrows still turn whole sheets, preserving each offset.

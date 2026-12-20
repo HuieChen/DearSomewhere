@@ -38,6 +38,12 @@ func check_pages(id:String)->void:
     if scan:
         verify(sheet.facsimile_page==0,"original page comes back too")
         var original:=node("WarFacsimileScroll") as ScrollContainer
+        var counter:=node("WarSheetNumber") as Label
+        if not verify(is_instance_valid(counter),"the original has a sheet number"):return
+        var ink:=counter.get_theme_color("font_color")
+        verify(counter.text=="1 / 7" and ink.get_luminance()<.25,"dark page count on light stock after turning back")
+        for tab:String in ["PagePrevious","PageNext"]:
+            verify(not counter.get_global_rect().grow(4).intersects(node(tab).get_global_rect()),"space beside "+tab)
         await frame("before-lower-lines")
         await click("WarReadOn")
         verify(original.scroll_vertical>0 and original.scroll_vertical<original.size.y and sheet.page==0,"continue on the same sheet with overlap")
