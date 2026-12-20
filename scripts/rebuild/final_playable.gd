@@ -3816,7 +3816,7 @@ func _supplied_conversation(actor_id:String,via_cue:=false)->bool:
 func _truck_visit_due()->bool:
 	if not campaign.active():return false
 	var journey=campaign.journey
-	if journey.token("anonymous")=="anonymous:2" and campaign._visit_paused("anonymous"):return true
+	if campaign.paused_delivery_at("food_truck"):return true
 	if campaign.free_visit():return false
 	if journey.step_place()=="food_truck":return true
 	match journey.token("mayor"):
@@ -3828,7 +3828,7 @@ func _serve_truck_visit()->void:
 	if busy or not _truck_visit_due() or not campaign.at("food_truck"):return
 	var journey=campaign.journey
 	if journey.step_place()!="food_truck":
-		if journey.token("anonymous")=="anonymous:2" and campaign._visit_paused("anonymous"):
+		if campaign.paused_delivery_at("food_truck"):
 			campaign.resume_visit("chef")
 			return
 		if journey.token("mayor")!="mayor:3":

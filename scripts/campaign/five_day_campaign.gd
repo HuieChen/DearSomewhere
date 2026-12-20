@@ -387,7 +387,7 @@ func keeper_location(place:String)->String:
     if not shop_open(place):return "away"
     if free_visit() or host._shop_invited(place):return "inside"
     if active() and journey.state.get("keeper_entered",{}).get(place,[])==[int(journey.state.day),int(host.core.state.minute)]:return "inside"
-    if active() and journey.current_step().get("place")==place:return "inside"
+    if active() and (journey.current_step().get("place")==place or paused_delivery_at(place)):return "inside"
     # At 12:30 Maya normally airs books outside. Her appointment still stands
     # if Anne picks up the music application on her way back to the shop.
     if place=="bookstore" and active() and int(journey.state.day)==4:
@@ -454,6 +454,11 @@ func _visit_paused(id:String)->bool:
     if progress.done:return false
     var work:Dictionary=progress.work.get(str(int(progress.step)),{})
     return work.has("bookmark") and work.bookmark.get("token","")==journey.token(id) and journey.available(id)
+
+# A delayed unsigned letter can still be in conversation when Anne
+# changes envelopes. Only an actual, paused handoff extends the appointment.
+func paused_delivery_at(place:String)->bool:
+    return active() and _visit_paused("anonymous") and journey.step_place("talk","anonymous")==place
 
 func resume_visit(id:String,from_cue:=true)->bool:
     if not active():return false
@@ -601,7 +606,7 @@ func chess_guest()->String:
     var reserved:bool=speaker==ACTORS.get(guest,"-") or (guest=="南星" and place=="community_center")
     if guest=="community":
         reserved=reserved or place=="community_center" or (day==2 and journey.state.events.cat_letter.done and not journey.state.events.food_application.done)
-    if guest=="chef":reserved=reserved or free_visit() or place=="food_truck" or ShopHours.regular_open("food_truck",day,minute)
+    if guest=="chef":reserved=reserved or shop_open("food_truck")
     if reserved:return "Naonao" if speaker!="闹闹" else "resident"
     return guest
 
@@ -626,7 +631,7 @@ func resident_present(id:String)->bool:
     match id:
         "lookout":return day>=4 and minute>=930
         "grocer":return minute>=600 and minute<1110
-        "chef":return free_visit() or current.get("place")=="food_truck" or ShopHours.regular_open("food_truck",day,minute)
+        "chef":return shop_open("food_truck")
         "FoodTruckGuest":return minute>=690 and minute<870
         "Siri":return day in [2,3,5] and minute<900
         "Naonao":return day>=2 and minute<1095
@@ -651,7 +656,7 @@ func shop_open(place: String) -> bool:
         var keepsake:=preload("res://scripts/campaign/heirloom_words.gd").read(journey)
         if keepsake.disc or (journey.state.finished and "Hear" not in keepsake.words):return true
     if active() and place=="bookstore" and int(journey.state.day)==5 and journey.state.events.last_letter.done:return true
-    if active() and journey.step_place()==place:
+    if active() and (journey.step_place()==place or paused_delivery_at(place)):
         # A visit written into the story is an appointment with that resident.
         return true
     if place=="tarot_shop" and active() and journey.token()=="anonymous:3":

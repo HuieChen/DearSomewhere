@@ -120,6 +120,7 @@ func run()->void:
     await settle(.5)
     verify(host.modal.get_meta("favour_page",-1)==1 and node("SpokenLine").text==chat,"ordinary kitchen invitation resumes at Anne")
     await check_chef_chat()
+    await check_dog_at_chess()
     await swap_language()
     for receipt:String in host.campaign.ROUND_VISITS:await check_followup(receipt)
     print("TALK_DETOURS ",checks," checks / ",errors.size()," failures")
@@ -147,8 +148,9 @@ func check_answer_book()->void:
 
 func late_letter(step:int,place:String,button:String)->void:
     await start_route("anonymous",step,5)
-    journey.state.events.tarot_damage.done=true
-    journey.state.events.mayor.done=true
+    for prior:String in ["tarot_damage","mayor"]:
+        journey.state.events[prior].step=journey.event(prior).steps.size()
+        journey.state.events[prior].done=true
     await visit(place)
     host.campaign.open_current(false,true)
     if not await show_carried_letter():return
@@ -159,14 +161,46 @@ func late_letter(step:int,place:String,button:String)->void:
     await key(KEY_ESCAPE)
     await settle(.35)
     verify(journey.select("dog_gift") and journey.load_journey(),"change envelope after late delivery at "+place)
+    host.campaign.sync_time()
+    verify(host.core.state.minute==540 and host.campaign.can_enter_shop(place),"early appointment remains accessible at "+place)
     await visit(place)
     if not await click(button):return
     await settle(.6)
-    if not verify(node("PresentEnvelope")!=null,"late letter before leisure at "+place):return
+    if not verify(node("PresentEnvelope")!=null,"late letter before leisure at "+place+" got "+str(host.modal)+" on "+journey.token()):return
     if not await show_carried_letter():return
     await settle(.45)
     verify(journey.token()=="anonymous:"+str(step) and node("CampaignConversation")!=null and node("SpokenLine").text==sentence,"return to unsent letter at "+place)
     verify(not journey.state.events.anonymous.choices.has(str(step)) and not journey.state.events.dog_gift.done,"neither envelope signed on re-entry")
+    await shot("late-"+place)
+    if not await finish_speech():return
+    verify(journey.state.events.anonymous.choices.has(str(step)) and not host.campaign.paused_delivery_at(place),"only signing ends the appointment at "+place)
+    verify(journey.select("dog_gift") and not host.campaign.shop_open(place),"normal opening hours after handing over the letter at "+place)
+
+func check_dog_at_chess()->void:
+    await start_route("offer",0,1)
+    journey.state.minute=850
+    host.core.state.minute=850
+    await visit("chess_stall")
+    if not verify(host.campaign.chess_guest()=="南星","Star South's afternoon at the chess stall"):return
+    if not await click("ChessConversation"):return
+    await settle(.7)
+    if not verify(node("ChessInvitation")!=null,"the dog speaks first"):return
+    await click(host.modal.advance_name)
+    await settle(.35)
+    var paused:String=node("SpokenLine").text
+    await key(KEY_ESCAPE)
+    await settle(.35)
+    verify(journey.load_journey(),"reload while Anne replies to Star South")
+    if not await click("ChessConversation"):return
+    await settle(.7)
+    if not verify(node("ChessInvitation")!=null and host.modal.get_meta("dog_page",-1)==1 and node("SpokenLine").text==paused,"resume Anne's reply before choosing a game"):return
+    await shot("chess-reply")
+    for i in 5:
+        if node("Choice_no")!=null:break
+        if not await click(host.modal.advance_name):return
+    if not await click("Choice_no"):return
+    await settle(.4)
+    verify(host.campaign.paused_exchange("chess_dog").is_empty() and journey.token()=="offer:0","declining leaves the mail alone and clears the invitation")
 
 func check_chef_chat()->void:
     for i in 8:
@@ -187,8 +221,16 @@ func check_chef_chat()->void:
 
 func check_waiting(person:String,token:String,word:String)->void:
     if not verify(node("CampaignConversation")!=null,"waiting at "+token):return
-    print("WAITING ",token," ",node("Speaker").text," ",node("SpokenLine").text)
-    verify(journey.token()==token and node("Speaker").text==person and word in node("SpokenLine").text,"unfinished errand stays with "+person+" at "+token)
+    var lines:PackedStringArray=[]
+    var paper:Control=host.modal
+    for page:int in paper.get_node("DialogueSkim").pages[paper.locale].size():
+        if page>0:
+            await key(KEY_PAGEDOWN)
+            await settle(.15)
+        verify(node("Speaker").text==person and paper.get_meta("campaign_page")==page,"same speaker throughout reminder "+token)
+        lines.append(node("SpokenLine").get_parsed_text().strip_edges())
+    print("WAITING ",token," ",person," "," ".join(lines))
+    verify(journey.token()==token and word in " ".join(lines),"unfinished errand stays with "+person+" at "+token)
     await shot(token.replace(":","-"))
     await key(KEY_ESCAPE)
     await settle(.3)

@@ -233,8 +233,8 @@ func _step_source(id:String)->Dictionary:
         return visit
     return item.steps[index]
 
-func step_place(kind:String="")->String:
-    var source:=_step_source(current_id())
+func step_place(kind:String="",id:String="")->String:
+    var source:=_step_source(current_id() if id.is_empty() else id)
     if not kind.is_empty() and source.get("kind")!=kind:return ""
     return source.get("place","")
 
