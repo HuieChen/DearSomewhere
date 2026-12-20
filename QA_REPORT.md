@@ -1,10 +1,10 @@
 ## 2026-12-20 · 封面移除漂流瓶入口
 
-游戏版本 \`94cc2cd1\`。对比 \`ee8d2b14\` 的 Windows 包，4,798 项中只有 \`scripts/rebuild/final_playable.gd\` 内容变化。新 PCK 的 SHA-256 为 \`dc2cf0d41ca3fd75d21993d19e5a5b210f249e5a12da2d96cd625c7e5b39d324\`，独立目录为 \`D:/CodexDeliveries/DearSomewhere-Cover20-94cc2cd1\`。
+游戏版本 `94cc2cd1`。对比 `ee8d2b14` 的 Windows 包，4,798 项中只有 `scripts/rebuild/final_playable.gd` 内容变化。新 PCK 的 SHA-256 为 `dc2cf0d41ca3fd75d21993d19e5a5b210f249e5a12da2d96cd625c7e5b39d324`，独立目录为 `D:/CodexDeliveries/DearSomewhere-Cover20-94cc2cd1`。
 
 Godot 4.7.2 OpenGL 窗口，隔离存档，脚本模拟输入。仅加载测试脚本，游戏代码直接来自上述 PCK。中文 1280×720 通过 449 项，英文 960×540 通过 448 项。初始封面、切换语言和结束返回均无漂流瓶入口和未读角标，原位置点击不打开海岸，开始与退出之间的键盘循环正常。与 Office20-live5 对应截图逐像素比较，四张图只在旧按钮区域有变化。另用同目录 EXE 无测试脚本启动，正常退出。
 
-第 1–5 天分别进入邮局右间和工作台，核对局内入口与未读数。第一天从邮局开瓶后取消，未读保留。第二天读信后未读减少，重读不重复扣减。第五天再核对多瓶。此为逐日专项，未从新档重跑整条投递主线。证据位于 \`D:/Codex-build-cache/Office20-01a24c17/atelier-{zh,en}-bench-cover20\`，含 \`cover.png\`、\`title.png\`、\`chair.png\` 及 \`engine.log\`。
+第 1–5 天分别进入邮局右间和工作台，核对局内入口与未读数。第一天从邮局开瓶后取消，未读保留。在工作台完整读信后重读不重复扣减。第二天核对读信后的未读数量。第五天再核对多瓶。此为逐日专项，未从新档重跑整条投递主线。证据位于 `D:/Codex-build-cache/Office20-01a24c17/atelier-{zh,en}-bench-cover20`，含 `cover.png`、`title.png`、`chair.png` 及 `engine.log`。
 
 ## 2026-12-20 · 工作台裁剪、邮票、封蜡与放流
 
