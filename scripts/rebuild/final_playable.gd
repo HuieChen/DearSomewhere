@@ -1447,8 +1447,7 @@ func _process(_delta:float)->void:
 		_refresh_shop_fronts()
 
 func _shop_actor(place:String)->String:
-	var current:Dictionary=campaign.journey.current_step()
-	if place=="record_store" and current.get("place")==place and current.get("speaker")=="Theo":return "guitarist"
+	if place=="record_store" and campaign.theo_at_counter():return "guitarist"
 	return {"bookstore":"bookseller","record_store":"record_clerk","tarot_shop":"TarotGuest"}[place]
 
 # Keep only the last shop. A change of speaker can rebuild the counter
@@ -3745,6 +3744,7 @@ func _chef_conversation(index:int,offer_cooking:bool=true,via_cue:=false)->void:
 	_hide_courier_for_closeup(true)
 	var dialogue:=SceneDialogue.new();dialogue.light_source=walker;modal=dialogue
 	_track_conversation_actors(dialogue, "chef")
+	index=campaign.track_exchange(dialogue,"chef_chat","chef_page",6)
 	dialogue.set_meta("chef_page",index)
 	dialogue.refresh_language=func():dialogue.configure_managed_chef(int(dialogue.get_meta("chef_page",index)))
 	UI.place(dialogue,self,Rect2(0,0,1600,900))
@@ -3775,7 +3775,8 @@ func _supplied_conversation(actor_id:String,via_cue:=false)->bool:
 	dialogue.light_source=walker
 	dialogue.locale=preferences.values.language
 	dialogue.set_meta("supplied_actor",actor_id)
-	dialogue.set_meta("supplied_page",0)
+	var resume_page:int=campaign.track_exchange(dialogue,"ambient/"+actor_id,"supplied_page",lines.size())
+	dialogue.set_meta("supplied_page",resume_page)
 	dialogue.refresh_language=func():
 		var previous:Dictionary=lines[int(dialogue.get_meta("supplied_page"))]
 		var localized:Array=preload("res://scripts/rebuild/supplied_dialogue.gd").ambient_lines(actor_id,dialogue.locale)
@@ -3795,7 +3796,7 @@ func _supplied_conversation(actor_id:String,via_cue:=false)->bool:
 	dialogue.speaker_portraits = bindings.duplicate()
 	for name: String in bindings:
 		dialogue.speaker_portraits[campaign.EN_SPEAKERS.get(name, name)] = bindings[name]
-	dialogue.configure(str(lines[0].speaker),str(lines[0].text),[],"courier_source.jpg",portrait)
+	dialogue.configure(str(lines[resume_page].speaker),str(lines[resume_page].text),[],"courier_source.jpg",portrait)
 	# A chibi is not substituted for a missing full portrait.
 	dialogue.set_text_rate(preferences.text_rate())
 	dialogue.cue.connect(sound.play)
@@ -3813,18 +3814,23 @@ func _supplied_conversation(actor_id:String,via_cue:=false)->bool:
 # Use the same appointment at the window, at the chef and on E. A cancelled
 # conversation or purchase leaves the appointment intact, even after a reload.
 func _truck_visit_due()->bool:
-	if not campaign.active() or campaign.free_visit():return false
+	if not campaign.active():return false
 	var journey=campaign.journey
+	if campaign.paused_delivery_at("food_truck"):return true
+	if campaign.free_visit():return false
 	if journey.step_place()=="food_truck":return true
 	match journey.token("mayor"):
 		"mayor:2","mayor:3":return true
-		"mayor:1":return journey.work("mayor").get("asked","")=="cici"
+		"mayor:1":return journey.work("mayor").get("asked","")=="cici" or campaign._visit_paused("mayor")
 	return false
 
 func _serve_truck_visit()->void:
 	if busy or not _truck_visit_due() or not campaign.at("food_truck"):return
 	var journey=campaign.journey
 	if journey.step_place()!="food_truck":
+		if campaign.paused_delivery_at("food_truck"):
+			campaign.resume_visit("chef")
+			return
 		if journey.token("mayor")!="mayor:3":
 			# Anne may walk here as soon as cici mentions the truck. Keep
 			# the desk check in the story and never issue a bone early.
@@ -3841,6 +3847,12 @@ func _serve_truck_visit()->void:
 func _food_truck_offer()->void:
 	if _truck_visit_due() and view=="world" and _shop_fronts.has("food_truck"):
 		_approach_shop_door("food_truck")
+		return
+	if not campaign.paused_exchange("after_trial").is_empty():
+		campaign.Invitation.offer(self,"after_trial",_open_food_truck_kitchen.bind(true))
+		return
+	if not campaign.paused_exchange("chef_chat").is_empty():
+		_chef_conversation(0,false,true)
 		return
 	_close()
 	_hide_courier_for_closeup(true)
@@ -3859,7 +3871,7 @@ func _food_truck_offer()->void:
 	dialogue.advanced.connect(func():favour.present(dialogue,int(dialogue.get_meta("favour_page",0))+1))
 	dialogue.closed.connect(func():favour.clear(dialogue))
 	dialogue.tree_exiting.connect(func():favour.clear(dialogue))
-	favour.present(dialogue,0)
+	favour.present(dialogue,campaign.track_exchange(dialogue,"favour","favour_page",favour.LINES.size()))
 	dialogue.chosen.connect(func(id:String):
 		if id == "cook": _after_shop_conversation(dialogue, _begin_shop_escort.bind("food_truck"))
 		elif id == "chat": _after_shop_conversation(dialogue, _chef_conversation.bind(0, false, true))

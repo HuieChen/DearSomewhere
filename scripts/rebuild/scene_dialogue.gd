@@ -675,6 +675,7 @@ func _choose(id:String) -> void:
 	_locked=true;get_viewport().set_input_as_handled();cue.emit("paper");chosen.emit(id)
 func request_close() -> void:
 	if _closing:return
+	set_meta("interrupted",true)
 	get_viewport().set_input_as_handled();cue.emit("paper");finish()
 func _input(event:InputEvent) -> void:
 	if not is_visible_in_tree() or _closing:return

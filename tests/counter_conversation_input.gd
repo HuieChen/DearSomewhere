@@ -102,7 +102,7 @@ func run()->void:
         var reply:Array=campaign._counter_reply(day)
         if ask_more:
             await settle(.4)
-            var question:=await reach_question()
+            var question:=await reach_question(true)
             if not verify(question!=null and question.visible,"a question beside the normal continue arrow"):break
             verify(question.text==campaign.COUNTER_QUESTIONS[day][int(en)],"today’s question in the current language")
             var font:=question.get_theme_font("font")
@@ -117,18 +117,20 @@ func run()->void:
             await settle(.4)
             verify(not question.visible and campaign._morning_transcript(en)==before,"asking alone creates no journal entry")
             check_counter_frame(day,"reply")
+            var answer_text:String=node("SpokenLine").get_parsed_text()
+            var prompt_text:String=question.text
             await shot("reply-"+str(day))
             await key(KEY_ESCAPE)
             verify(j.load_journey(),"reload after interrupted answer")
             verify(campaign._morning_transcript(en)==before and not campaign._morning_seen(),"interrupted answer is retryable")
             if not await click("OpeningMossnerBubble"):break
             await settle(.35)
-            if not await reach_question(true):break
+            if not verify(node("AskResident")!=null and node("AskResident").disabled and not node("AskResident").visible,"resume without asking twice"):break
+            verify(node("SpokenLine").get_parsed_text()==answer_text,"return to Mossner’s answer")
             # Anne also speaks the final line of the first day's exchange.
             # Her optional question is its own entry, not another wrapped page.
             last_speaker=""
-            capture_turn("Anne",node("AskResident").text)
-            if not await click("AskResident"):break
+            capture_turn("Anne",prompt_text)
         var pages:int=0
         while node("CampaignConversation")!=null and pages<10:
             await settle(.28)

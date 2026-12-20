@@ -6,7 +6,6 @@ const DeskArt=preload("res://modules/letter_office/desk_view.gd")
 const Finish=preload("res://modules/letter_office/finishing.gd")
 const Paper=preload("res://extensions/collage_letter/scripts/letter_paper.gd")
 const Text=preload("res://extensions/collage_letter/scripts/v3/chinese.gd")
-const Art = preload("res://modules/letter_office/seaside_art.gd")
 const WorkshopText=preload("res://modules/letter_office/studio/localization.gd")
 const LETTER=Rect2(556,92,328,464)
 const NAMES=["Lemon","Lighthouse","Train"]
@@ -230,16 +229,6 @@ func draw_ellipse_custom(center:Vector2,radius:Vector2,color:Color)->void:
 
 func painted_polygon(points:PackedVector2Array,color:Color,_grain:float)->void:
 	draw_colored_polygon(points,color)
-
-func imprint_at(contact:Vector2,wax:PackedVector2Array,depth:float)->void:
-	var die:=Rect2(contact-Finish.DIE_HALF,Finish.DIE_HALF*2)
-	var bounds:=PackedVector2Array([die.position,Vector2(die.end.x,die.position.y),die.end,Vector2(die.position.x,die.end.y)])
-	var pigment:=Color(1,1,1,lerpf(.32,1.0,smoothstep(0,1,depth)))
-	for mark:PackedVector2Array in Geometry2D.intersect_polygons(wax,bounds):
-		if mark.size()<3:continue
-		var uv:=PackedVector2Array()
-		for point in mark:uv.append((point-die.position)/die.size)
-		draw_polygon(mark,PackedColorArray([pigment]),uv,Art.get_art("wax"))
 
 func folded_sheet(at:Vector2,half:Vector2,inside:=false)->void:
 	var r:=Rect2(at-half,half*2)
