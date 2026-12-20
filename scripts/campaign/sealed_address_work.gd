@@ -132,7 +132,7 @@ func dust_at(i:int)->Vector2:
     return Vector2(18,0)+Dust.patch(i)
 func glyph_at(i:int)->Vector2:return Vector2(215+i*93,181)
 func piece_target(i:int)->Vector2:return torn_mail.targets[i]
-func hole(i:int)->Vector2:return Vector2(43+i*77,37+(i%2)*63)
+static func hole(i:int)->Vector2:return Vector2(43+i*77,37+(i%2)*63)
 
 # Keep all four windows and both registration marks on the playable desk.
 func mask_area()->Rect2:
@@ -164,17 +164,34 @@ func hover_at(pos:Vector2)->void:
     mouse_default_cursor_shape=(CURSOR_POINTING_HAND if mode=="letters" else CURSOR_DRAG) if hot else CURSOR_ARROW
     stamp.queue_redraw()
 
-func make_mask()->void:
-    var raster:=Image.create(int(PLATE.x),int(PLATE.y),false,Image.FORMAT_RGBA8)
-    raster.fill(Color("e9debf"))
-    for y in raster.get_height():
-        for x in raster.get_width():
+# Only the paper pixels are shared. Position, drag and discovery remain
+# private to the open letter, including after reopening an older save.
+static var _grain:Image
+static var _grain_rows:=0
+static var _pierced:ImageTexture
+
+static func prepare_mask(rows:int=8)->bool:
+    if _pierced!=null:return true
+    if _grain==null:
+        _grain=Image.create(int(PLATE.x),int(PLATE.y),false,Image.FORMAT_RGBA8)
+    var end:=mini(_grain_rows+rows,_grain.get_height())
+    for y in range(_grain_rows,end):
+        for x in _grain.get_width():
             var fleck:=sin(x*12.98+y*4.14)*.011+sin(y*.07+x*.016)*.009
-            raster.set_pixel(x,y,Color(.91+fleck,.865+fleck,.756+fleck,.97))
+            _grain.set_pixel(x,y,Color(.91+fleck,.865+fleck,.756+fleck,.97))
+    _grain_rows=end
+    if end<_grain.get_height():return false
     for i in 4:
         var p:=Vector2i(hole(i))
-        raster.fill_rect(Rect2i(p-Vector2i(17,19),Vector2i(34,40)),Color.TRANSPARENT)
-    mask_image=ImageTexture.create_from_image(raster)
+        _grain.fill_rect(Rect2i(p-Vector2i(17,19),Vector2i(34,40)),Color.TRANSPARENT)
+    _pierced=ImageTexture.create_from_image(_grain)
+    _grain=null
+    return true
+
+func make_mask()->void:
+    # A direct resume can precede the third morning's background work.
+    prepare_mask(int(PLATE.y))
+    mask_image=_pierced
 
 func _release_corner()->void:
     carrying_corner=false

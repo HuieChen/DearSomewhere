@@ -905,6 +905,7 @@ func _queue_portraits()->void:
     match day:
         1:_paper_count=preload("res://scripts/campaign/campaign_art.gd").LETTER_LAYERS.size()
         2:_paper_count=preload("res://scripts/campaign/postal_reconciliation_rules.gd").INITIAL.size()
+        3:_paper_count=0 if journey.state.events.cici_forward.done else 1
         4:_paper_count=2 if journey.state.events.radio.done else 3
         5:_paper_count=1 if not journey.state.events.dog_gift.done else 0
         _:_paper_count=0
@@ -3556,6 +3557,8 @@ func _process(delta:float)->void:
             if preload("res://scripts/campaign/campaign_art.gd").prepare_layer(_paper_index):_paper_index+=1
         elif _portrait_day==5:
             if preload("res://scripts/campaign/gift_photo.gd").prepare_courtyard():_paper_index+=1
+        elif _portrait_day==3:
+            if preload("res://scripts/campaign/sealed_address_work.gd").prepare_mask():_paper_index+=1
         elif _portrait_day==4 and _paper_index==2:
             if RadioTuner.prepare_audio(_radio_bank):_paper_index+=1
         elif preload("res://scripts/campaign/desk_props.gd").prepare_one(_portrait_day,_paper_index):
