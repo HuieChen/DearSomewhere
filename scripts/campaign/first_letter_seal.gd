@@ -389,9 +389,12 @@ func _stop_motion()->void:
 func offer_untying(english:bool)->void:
     var caption:="Untie for me" if english else "直接解开"
     if not is_instance_valid(untie_button):
-        var at:=position+Vector2(size.x*.5-102.0,size.y+55.0)
+        var at:=Vector2(size.x*.5-102.0,size.y+55.0)
         untie_button=preload("res://scripts/ui/paper_ui.gd").paper_action(
-            get_parent(),caption,Rect2(at,Vector2(204,64)),_lift_flap)
+            self,caption,Rect2(at,Vector2(204,64)),_lift_flap)
+        # On a wide sweep the moving cord passes over the paper tab.
+        # Keep its ink continuous without moving the button or its hit area.
+        untie_button.show_behind_parent=true
         untie_button.name="UntieForMe"
         untie_button.focus_previous=untie_button.get_path_to(self)
         focus_next=get_path_to(untie_button)
