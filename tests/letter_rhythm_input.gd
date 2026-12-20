@@ -41,7 +41,12 @@ func check_pages(id:String)->void:
         var counter:=node("WarSheetNumber") as Label
         if not verify(is_instance_valid(counter),"the original has a sheet number"):return
         var ink:=counter.get_theme_color("font_color")
-        verify(counter.text=="1 / 7" and ink.get_luminance()<.25,"dark page count on light stock after turning back")
+        const Stock=preload("res://scripts/ui/paper_ui.gd")
+        # The theme stores sRGB. Contrast uses linear relative luminance.
+        var contrast:float=(Stock.STOCK_TINT.srgb_to_linear().get_luminance()+.05)/(ink.srgb_to_linear().get_luminance()+.05)
+        print("SCAN_COUNTER ",counter.text," ",ink.to_html()," contrast=",contrast)
+        verify(counter.text=="1 / 7","sheet number restored after turning back")
+        verify(ink==Stock.INK and contrast>=4.5,"visible count in the same ink as the other paper tabs")
         for tab:String in ["PagePrevious","PageNext"]:
             verify(not counter.get_global_rect().grow(4).intersects(node(tab).get_global_rect()),"space beside "+tab)
         await frame("before-lower-lines")

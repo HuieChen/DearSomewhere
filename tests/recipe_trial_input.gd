@@ -281,10 +281,23 @@ func mouse(point: Vector2, button: MouseButton, down: bool) -> void:
 
 func report() -> void:
     if is_instance_valid(host):
+        # The trial returns directly to the street. Its ambiences have their
+        # own buses and are independent of the UI sound player.
+        var voices:Array[WeakRef]=[]
+        if is_instance_valid(host._street_road) and is_instance_valid(host._street_road.field_sound):
+            var field=host._street_road.field_sound
+            for source:Dictionary in field.sources:
+                var player:AudioStreamPlayer=source.player
+                if is_instance_valid(player) and player.has_stream_playback():
+                    voices.append(weakref(player.get_stream_playback()))
+            field.shutdown()
         host.sound.shutdown()
         var deadline:=Time.get_ticks_msec()+1000
-        while host.sound.has_pending_playbacks() and Time.get_ticks_msec()<deadline:
+        var active:=func(voice:WeakRef)->bool:return voice.get_ref()!=null
+        while (host.sound.has_pending_playbacks() or voices.any(active)) and Time.get_ticks_msec()<deadline:
             await process_frame
+        print("TRIAL_VOICES ",voices.size()," active=",voices.filter(active).size())
+        verify(not voices.any(active),"the street lets go of its voices before the window closes")
         verify(not host.sound.has_pending_playbacks(),"trial playback retired before teardown")
         host.queue_free()
         await process_frame
