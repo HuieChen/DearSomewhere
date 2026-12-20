@@ -214,7 +214,11 @@ func run()->void:
         await settle(.3)
     await check_attic_footer()
     host.sound.shutdown()
-    await settle(.4)
+    # Accelerated frames still share the mixer's wall clock.
+    var deadline:=Time.get_ticks_msec()+1000
+    while host.sound.has_pending_playbacks() and Time.get_ticks_msec()<deadline:
+        await process_frame
+    verify(not host.sound.has_pending_playbacks(),"reader playback retired before teardown")
     print("LETTER_RHYTHM ",checks," failures=",errors)
     host.queue_free()
     await process_frame

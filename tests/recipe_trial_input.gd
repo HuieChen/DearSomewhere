@@ -39,7 +39,7 @@ func run() -> void:
     host._world("food_truck")
     await open_trial()
     if not verify(journey.token()=="recipe:2" and node("CookAction")!=null,"the second-day trial opens at the actual counter"):
-        report()
+        await report()
         return
     verify(not (node("CookAction") as Button).disabled and node("CookActionTag")!=null,"the knife is ready on arrival")
     verify(node("TrialNote")==null and node("Ingredient_3")==null and not node("CampaignNotice").visible,"no guessing slip or decoy food")
@@ -57,7 +57,7 @@ func run() -> void:
         and not node("Ingredient_2").get_child(0).chopped,"chopping the second ingredient keeps the last one whole")
     await chop_trial(true)
     if not verify(action_count()==1,"cutting the whole batch starts transfer to the pan"):
-        report()
+        await report()
         return
     var slices := node("Ingredient_0").get_child(0) as KitchenPiece
     verify(slices.chopped,"the selected food shows cut pieces on the board")
@@ -72,7 +72,7 @@ func run() -> void:
     journey.path = live_path
     await slide_on_desk(center("Ingredient_0"),center("CookAction"))
     if not verify(action_count()==2 and filled_vessel("pan") and not filled_vessel("bowl"),"dragging the pieces into the pan adds the actual serving"):
-        report()
+        await report()
         return
     verify(node("TrialBurner")!=null and node("TrialBoard")==null and node("TrialNote")==null and node("Ingredient_0")==null,
         "the stove stage keeps the active heat source and clears prep materials and hit targets")
@@ -101,7 +101,7 @@ func run() -> void:
     await test_stir(false)
     verify(action_count()==3 and filled_vessel("pan"),"moving the spoon around the pan stirs the dish")
     if not verify(node("CookLadle")!=null,"the same ladle is available to serve"):
-        report()
+        await report()
         return
     await slide_on_desk(center("CookLadle"),outside)
     verify(action_count()==3 and filled_vessel("pan"),"putting the ladle back keeps the serving in the pan")
@@ -130,7 +130,7 @@ func run() -> void:
     for index in range(4):
         var tool := node("CookAction") as Button
         if not verify(is_instance_valid(tool),"keyboard action remains present"):
-            report()
+            await report()
             return
         tool.grab_focus()
         await key(KEY_SPACE)
@@ -144,7 +144,7 @@ func run() -> void:
     verify(filled_vessel("bowl"),"the click route reaches the same plated result")
     await click("TasteBowl" if english else "CampaignFinish")
     verify(journey.token()=="recipe:3","tasting advances the original second-day dialogue")
-    report()
+    await report()
 
 func open_trial() -> void:
     host.campaign._open_paper(host.campaign.journey.current_step())
@@ -280,6 +280,14 @@ func mouse(point: Vector2, button: MouseButton, down: bool) -> void:
     await process_frame
 
 func report() -> void:
+    if is_instance_valid(host):
+        host.sound.shutdown()
+        var deadline:=Time.get_ticks_msec()+1000
+        while host.sound.has_pending_playbacks() and Time.get_ticks_msec()<deadline:
+            await process_frame
+        verify(not host.sound.has_pending_playbacks(),"trial playback retired before teardown")
+        host.queue_free()
+        await process_frame
+        await process_frame
     print("RECIPE_TRIAL_INPUT checks=%d failures=%d"%[checks,errors.size()])
-    if is_instance_valid(host):host.sound.shutdown()
     quit(0 if errors.is_empty() else 1)

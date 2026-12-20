@@ -495,14 +495,24 @@ func _paper(record: Dictionary) -> void:
         else:
             var width := 330.0 if kind == "portrait" else 550.0
             var ink: String = record.ink[1 if english else 0]
-            var lines := UI.body(sheet, ink, Rect2(side,149,width,178), 26)
+            var transcript:bool=record.get("transcript",false)
+            var box := Rect2(side,149,width,178)
+            if transcript:
+                # The second sheet has only one heading line. Keep all of Maya's
+                # words on the paper, including the reason cut from the article.
+                heading.position=Vector2(52,29)
+                heading.size.y=47
+                box=Rect2(52,83,621,254)
+            var lines := UI.body(sheet, ink, box, 24 if transcript and english else 26)
+            if transcript:lines.add_theme_constant_override("line_separation",3)
             lines.name = "DocumentInk"
             lines.scroll_active = false
             lines.mouse_filter = MOUSE_FILTER_IGNORE
             lines.add_theme_color_override("default_color", INK)
             var measured := lines.get_theme_font("normal_font").get_multiline_string_size(ink,
-                    HORIZONTAL_ALIGNMENT_LEFT, width, 26)
-            var footprint := Vector2(minf(width, measured.x + 14), minf(178, measured.y + 18))
+                    HORIZONTAL_ALIGNMENT_LEFT, box.size.x, lines.get_theme_font_size("normal_font_size"))
+            var footprint := Vector2(minf(box.size.x, measured.x + 14), minf(box.size.y, measured.y + 18))
+            if transcript:footprint.y=minf(box.size.y,lines.get_content_height()+8)
             mark = Rect2(OBJECT.position + lines.position + Vector2(-5, -5), footprint)
     var detail := Control.new()
     detail.name = "InspectMark"

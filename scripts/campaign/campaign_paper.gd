@@ -1182,7 +1182,8 @@ func _inspection() -> void:
         if folio == "programme":
             record.material = "programme"
             var sections:PackedStringArray = str(printed[page]).split("\n\n",true,1)
-            if page==0 and sections.size()==2:
+            if sections.size()==2:
+                record.transcript=page==1
                 record.header = [sections[0],sections[0]]
                 record.ink = [sections[1],sections[1]]
             else:
