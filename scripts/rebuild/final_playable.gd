@@ -3849,11 +3849,10 @@ func _supplied_conversation(actor_id:String,via_cue:=false)->bool:
 	dialogue.refresh_language=func():
 		var previous:Dictionary=lines[int(dialogue.get_meta("supplied_page"))]
 		var localized:Array=preload("res://scripts/rebuild/supplied_dialogue.gd").ambient_lines(actor_id,dialogue.locale)
-		var index:int=0
-		for candidate:int in localized.size():
-			if localized[candidate].source_turn==previous.source_turn:
-				index=candidate
-				break
+		var part:int=dialogue.get_meta("supplied_part",previous.source_part)
+		var index:=preload("res://scripts/rebuild/supplied_dialogue.gd").page_for_turn(localized,previous.source_turn,part)
+		if index<0:return
+		dialogue.set_meta("supplied_part",part)
 		lines.assign(localized)
 		dialogue.set_meta("supplied_page",index)
 		dialogue.set_line_immediately(str(lines[index].speaker),str(lines[index].text))
@@ -3874,7 +3873,9 @@ func _supplied_conversation(actor_id:String,via_cue:=false)->bool:
 		var page:=int(dialogue.get_meta("supplied_page"))+1
 		dialogue.set_meta("supplied_page",page)
 		if page>=lines.size():dialogue.finish()
-		else:dialogue.set_line(str(lines[page].speaker),str(lines[page].text)))
+		else:
+			dialogue.set_meta("supplied_part",lines[page].source_part)
+			dialogue.set_line(str(lines[page].speaker),str(lines[page].text)))
 	sound.play("paper")
 	return true
 

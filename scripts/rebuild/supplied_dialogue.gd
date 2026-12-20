@@ -20,7 +20,20 @@ static func ambient_lines(actor: String, locale:String="zh") -> Array:
 			row.text=row.text_en
 			if row.has("speaker_en"):row.speaker=row.speaker_en
 	for index:int in rows.size():rows[index].source_turn=index
-	return paginate(rows,locale)
+	var pages:=paginate(rows,locale)
+	for i:int in pages.size():
+		var same:bool=i>0 and pages[i-1].source_turn==pages[i].source_turn
+		pages[i].source_part=int(pages[i-1].source_part)+1 if same else 0
+	return pages
+
+# Both reopening and changing the language in place use the same turn.
+static func page_for_turn(pages:Array,turn:int,part:int)->int:
+	var found:=-1
+	for i:int in pages.size():
+		if pages[i].source_turn!=turn:continue
+		found=i
+		if pages[i].source_part>=part:break
+	return found
 
 static func chapter_records(actor: String, chapter: int) -> Array:
 	# Staging API for future chapter event handlers, never the default NPC greeting.

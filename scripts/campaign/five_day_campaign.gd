@@ -2517,10 +2517,12 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
         previous_button.accessibility_name=previous_button.tooltip_text
         update_question.call(index)
         dialogue._focus_paper()
-    var restore_page:=func(index:int):
+    # A short translation may fit on one page. Remember the requested
+    # fragment until the player actually moves back or forward.
+    var restore_page:=func(index:int,preferred_part:int=-1):
         var entry:Dictionary=pages[dialogue.locale][index]
         cursor.group=entry.group
-        cursor.part=entry.part
+        cursor.part=maxi(entry.part,preferred_part)
         dialogue.set_meta("campaign_page",index)
         review.call(index)
         dialogue.direct_page(entry,host.sound,true)
@@ -2546,7 +2548,7 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
                 if localized[i].part>=cursor.part:break
         cursor.language=dialogue.locale
         skim.refresh_hint()
-        restore_page.call(index)
+        restore_page.call(index,cursor.part)
     var expected:=""
     if not current.get("ambient",false):
         dialogue.set_meta("campaign_event_id",journey.current_id())
@@ -2576,11 +2578,11 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
             elif entry.group!=int(bookmark.get("group",0)):continue
             matched=i
             if entry.part>=int(bookmark.get("part",0)):break
-        if matched>=0:restore_page.call(matched)
+        if matched>=0:restore_page.call(matched,int(bookmark.get("part",0)))
     dialogue.closed.connect(func():
         if dialogue.get_meta("interrupted",false) and active() and (letter.is_empty() or journey.token()==expected):
             var entry:Dictionary=pages[dialogue.locale][int(dialogue.get_meta("campaign_page"))]
-            var mark:={"token":tag,"asked":cursor.asked,"in_reply":cursor.in_reply,"line":entry.line_id,"group":entry.group,"part":entry.part}
+            var mark:={"token":tag,"asked":cursor.asked,"in_reply":cursor.in_reply,"line":entry.line_id,"group":entry.group,"part":cursor.part}
             if not letter.is_empty():
                 if not journey.remember(letter,"bookmark",mark):host._show_save_problem(localized_error(journey.last_error))
             elif not bookmark.is_empty() or cursor.asked or entry.group>0 or entry.part>0:
@@ -3597,25 +3599,19 @@ func track_exchange(paper:Control,key:String,field:String,count:int,lines:Array=
             mark={"token":scope,"page":int(paper.get_meta(field,0))}
             if not lines.is_empty():
                 var page:=clampi(int(mark.page),0,lines.size()-1)
-                var first:=page
-                while first>0 and lines[first-1].source_turn==lines[page].source_turn:first-=1
                 mark.turn=lines[page].source_turn
-                mark.part=page-first
+                mark.part=paper.get_meta("supplied_part",lines[page].source_part)
         if not mark.is_empty() or not stop.is_empty():
             if not journey.save_conversation_stop(slot,mark):
                 host._show_save_problem(localized_error(journey.last_error)))
-    # A translated line can span more pages. Stay with the same speaker
-    # and sentence even if the selected language needs fewer pages.
+    var index:=clampi(int(stop.get("page",0)),0,count-1)
     if stop.has("turn") and not lines.is_empty():
         var part:=maxi(0,int(stop.get("part",0)))
-        var matching:=-1
-        for i:int in lines.size():
-            if lines[i].source_turn!=stop.turn:continue
-            matching=i
-            if part==0:break
-            part-=1
-        if matching>=0:return matching
-    return clampi(int(stop.get("page",0)),0,count-1)
+        var matching:=preload("res://scripts/rebuild/supplied_dialogue.gd").page_for_turn(lines,int(stop.turn),part)
+        if matching>=0:
+            paper.set_meta("supplied_part",part)
+            return matching
+    return index
 
 func offer_tarot_return()->bool:
     if host.view!="tarot_shop" or not active() or not host.stage.has_node("TarotDeck"):return false
