@@ -3,6 +3,7 @@ extends RefCounted
 # Port of Solmere's original September finishing controller. The workshop supplies
 # the paper preview, room, sound, and durable draft. Coordinates are in its 1440x810 space.
 const Tools=preload("res://modules/letter_office/desk_tools.gd")
+const Art=preload("res://modules/letter_office/seaside_art.gd")
 var g: Control
 var in_pocket:=false
 var grip:=Vector2.ZERO
@@ -399,14 +400,14 @@ func move_stamp(at:Vector2)->void:
 		press_anchor=stamp
 	if coverage<=.005:contact_heard=false
 
-func wax_outline(amount:float,depth:=0.0,contact:=Vector2.ZERO)->PackedVector2Array:
+static func wax_outline(center:Vector2,amount:float,depth:=0.0,contact:=Vector2.ZERO)->PackedVector2Array:
 	var points:=PackedVector2Array()
 	var radius:=33.0*sqrt(amount)
 	for i in 48:
 		var a:=TAU*i/48
 		var axis:=Vector2(cos(a),sin(a)*.8)
-		var r:=radius*(1+.08*sin(a*5)+.05*sin(a*9+pool.x))
-		var rim:=pool+axis*r
+		var r:=radius*(1+.08*sin(a*5)+.05*sin(a*9+center.x))
+		var rim:=center+axis*r
 		# Wax rises around the rim nearest the pressed die.
 		rim+=axis*depth*5.0*(1.0-smoothstep(16,66,rim.distance_to(contact)))
 		points.append(rim)
@@ -417,7 +418,7 @@ func contact_fraction(at:Vector2)->float:
 	var die:=PackedVector2Array()
 	for i in 32:die.append(at+Vector2.from_angle(i*TAU/32)*DIE_HALF)
 	var area:=0.0
-	for part:PackedVector2Array in Geometry2D.intersect_polygons(wax_outline(1),die):
+	for part:PackedVector2Array in Geometry2D.intersect_polygons(wax_outline(pool,1),die):
 		for i in part.size():
 			area+=(part[i]-at).cross(part[(i+1)%part.size()]-at)*.5
 	return clampf(absf(area)/(PI*DIE_HALF.x*DIE_HALF.y),0,1)
@@ -425,19 +426,31 @@ func wax_art() -> void:
 	if not pour_committed: return
 	var amount:=wax_in_pool()
 	if amount<=0.001:return
-	var radius:=33*sqrt(amount)
 	var depth:=impression_depth if impressed else (press_time if drag=="stamp" and coverage>0 else 0.0)
-	var points:=wax_outline(amount,depth,stamp_contact if impressed else stamp)
+	paint_wax(g,pool,stamp_contact if impressed else stamp,depth,amount,cool,impressed)
+
+# Both the live pour and the mailbox use the same rim and clipped die artwork.
+static func paint_wax(canvas:CanvasItem,center:Vector2,contact:Vector2,depth:float,amount:=1.0,cooling:=1.8,pressed:=true)->void:
+	var radius:=33*sqrt(amount)
+	var points:=wax_outline(center,amount,depth,contact)
 	var shadow:=PackedVector2Array()
 	for point in points: shadow.append(point+Vector2(1,3))
-	g.draw_colored_polygon(shadow,Color("6f352e"))
-	var set_wax:=smoothstep(.15,1.6,cool)
-	g.draw_colored_polygon(points,Color("be513a").lerp(Color("99362d"),set_wax))
-	g.draw_arc(pool,radius*.78,3.5,5.1,24,Color("efad70").lerp(Color("cb7653"),set_wax),2,true)
-	g.draw_arc(pool,radius*.81,.37,1.95,24,Color("742922a0"),1.8,true)
-	g.draw_arc(pool,radius*.68,3.96,4.34,8,Color(1,.85,.64,.82-.59*set_wax),2.7,true)
-	if impressed and cool>=.095:
-		g.imprint_at(stamp_contact,points,impression_depth)
+	canvas.draw_colored_polygon(shadow,Color("6f352e"))
+	var set_wax:=smoothstep(.15,1.6,cooling)
+	canvas.draw_colored_polygon(points,Color("be513a").lerp(Color("99362d"),set_wax))
+	canvas.draw_arc(center,radius*.78,3.5,5.1,24,Color("efad70").lerp(Color("cb7653"),set_wax),2,true)
+	canvas.draw_arc(center,radius*.81,.37,1.95,24,Color("742922a0"),1.8,true)
+	canvas.draw_arc(center,radius*.68,3.96,4.34,8,Color(1,.85,.64,.82-.59*set_wax),2.7,true)
+	if not pressed or cooling<.095:return
+	var die:=Rect2(contact-DIE_HALF,DIE_HALF*2)
+	var bounds:=PackedVector2Array([die.position,Vector2(die.end.x,die.position.y),die.end,Vector2(die.position.x,die.end.y)])
+	var pigment:=Color(1,1,1,lerpf(.32,1.0,smoothstep(0,1,depth)))
+	for mark:PackedVector2Array in Geometry2D.intersect_polygons(points,bounds):
+		if mark.size()<3:continue
+		var uv:=PackedVector2Array()
+		for point in mark:uv.append((point-die.position)/die.size)
+		canvas.draw_polygon(mark,PackedColorArray([pigment]),uv,Art.get_art("wax"))
+
 func flap_tip()->Vector2:
 	var projection:=cos(PI*flap)
 	return Vector2(720,MOUTH_Y-projection*(160 if projection>=0 else 95))

@@ -1,3 +1,7 @@
+## 2026-12-20 · 私人拼贴、封蜡及跨日拆读
+
+基于 `48f5e9ca`，独立验证目录 `PrivateSeal20` 的 C 轮。第五天接续存档 45 项、中文新稿 125 项、英文新稿 131 项，共 301 项通过。6 个 Godot 4.7.2 图形进程正常退出，运行日志无错误和警告。覆盖引擎模拟输入、保存、进程重启、逐日拆读与画面核查。保留实际验收范围和首次失败记录，见 [私人信件复查](docs/testing/PRIVATE_SEAL_20261220.md)。
+
 ## 2026-12-20 · 封面移除漂流瓶入口
 
 游戏版本 `94cc2cd1`。对比 `ee8d2b14` 的 Windows 包，4,798 项中只有 `scripts/rebuild/final_playable.gd` 内容变化。新 PCK 的 SHA-256 为 `dc2cf0d41ca3fd75d21993d19e5a5b210f249e5a12da2d96cd625c7e5b39d324`，独立目录为 `D:/CodexDeliveries/DearSomewhere-Cover20-94cc2cd1`。

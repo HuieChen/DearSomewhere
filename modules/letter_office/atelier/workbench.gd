@@ -129,18 +129,22 @@ func _draw()->void:
 	Desk.draw_surface(self,is_instance_valid(packing),true)
 	if is_instance_valid(packing):return
 	if is_instance_valid(bottle) or is_instance_valid(coast):return
-	var corner:=sheet_frame.position
-	draw_texture_rect_region(Desk.STOCK,Rect2(corner+Vector2(-5,8),PAGE.size),Desk.STOCK_REGION,Color("331b116e"))
-	for i in range(mini(3,work().get("pages",[]).size()-1),0,-1):
-		Desk.sheet(self,Rect2(corner+Vector2(-4,3)*i,PAGE.size),true)
+	# Until the envelope opens, the pages (including their shadow) stay inside.
+	var sealed:=is_instance_valid(open_mail)
+	if not sealed:
+		var corner:=sheet_frame.position
+		draw_texture_rect_region(Desk.STOCK,Rect2(corner+Vector2(-5,8),PAGE.size),Desk.STOCK_REGION,Color("331b116e"))
+		for i in range(mini(3,work().get("pages",[]).size()-1),0,-1):
+			Desk.sheet(self,Rect2(corner+Vector2(-4,3)*i,PAGE.size),true)
 	if choosing():return
-	if review:Tools.pen(self)
+	if review and not sealed:Tools.pen(self)
 	for id:String in ["beads","spoon","candle","seal"]:
 		var r:Rect2=Tools.AREAS[id]
 		var tilt:float={"seal":-.19,"spoon":-.13,"beads":.07,"candle":0.0}[id]
 		draw_set_transform(r.get_center(),tilt)
 		Tools.paint(self,id,Rect2(-r.size*.5,r.size))
 		draw_set_transform_matrix(Transform2D.IDENTITY)
+	if sealed:return
 	Desk.envelope_face(self,Desk.OUTGOING,work().get("envelope_stock","cream")=="kraft")
 	var stamp:=Rect2(1300,444,48,48)
 	var selected_stamp:String=work().get("postage","")
@@ -932,6 +936,7 @@ func show_seal(entry:Dictionary)->void:
 	ui.hide()
 	open_mail=Control.new();open_mail.size=Desk.SURFACE.size;open_mail.name="ReceivedEnvelope"
 	add_child(open_mail)
+	queue_redraw()
 	var envelope:=Control.new()
 	envelope.size=Vector2(588,322);envelope.position=Vector2(430,216)
 	open_mail.add_child(envelope)
@@ -940,18 +945,25 @@ func show_seal(entry:Dictionary)->void:
 		Supplies.paint_envelope(envelope,Rect2(Vector2.ZERO,envelope.size),entry.work.get("envelope_stock","cream"))
 		Post.paint(envelope,Rect2(472,14,99,98),entry.work.get("postage",""))
 		if sealed:
-			var center:=envelope.size*.5
-			envelope.draw_circle(center,43,Color("8d3e27"))
-			envelope.draw_circle(center-Vector2(2,3),40,Color("b65335"))
-			envelope.draw_arc(center,31,0,TAU,48,Color("803921"),3,true)
-			envelope.draw_line(center+Vector2(-12,15),center+Vector2(10,-18),Color("ef9d65"),4,true)
-			for i in 3:envelope.draw_circle(center+Vector2(i*7-10,6-9*i),5,Color("ed9764")))
+			# Older letters store only the depth. New off-centre impressions
+			# also retain where the wax fell and where the die touched it.
+			var seam:=Packing.Finish.SEAM
+			var pool:=seam
+			var contact:=seam
+			var offsets:Array=entry.meta.get("wax_offsets",[])
+			if offsets.size()==4:
+				pool+=Vector2(offsets[0],offsets[1])
+				contact+=Vector2(offsets[2],offsets[3])
+			var scale_factor:=envelope.size.x/440.0
+			envelope.draw_set_transform(envelope.size*.5-seam*scale_factor,0,Vector2.ONE*scale_factor)
+			Packing.Finish.paint_wax(envelope,pool,contact,float(entry.meta.get("depth",1.0)))
+			envelope.draw_set_transform(Vector2.ZERO))
 	var seal:=button(open_mail,t("拆开","Unseal"),Rect2(577,580,301,58),func():
 		audio.play("PAPER_SLIDE")
 		var tween:=open_mail.create_tween()
 		tween.tween_property(envelope,"position:y",740,.35)
 		tween.tween_callback(func():
-			open_mail.queue_free();open_mail=null;ui.show()))
+			open_mail.queue_free();open_mail=null;ui.show();queue_redraw()))
 	seal.name="Unseal"
 	var touch:=button(envelope,"",Rect2(Vector2.ZERO,envelope.size),seal.pressed.emit,true)
 	touch.accessibility_name=seal.text
@@ -980,6 +992,10 @@ func pack()->void:
 
 func filed_private(mark:String)->void:
 	var details:={"stamp":mark,"wax":"sprig" if packing.working.impression_good else "partial","depth":packing.working.impression_depth}
+	var pool:Vector2=packing.working.pool-Packing.Finish.SEAM
+	var die:Vector2=packing.working.stamp_contact-Packing.Finish.SEAM
+	if pool.length()>.5 or die.length()>.5:
+		details.wax_offsets=[pool.x,pool.y,die.x,die.y]
 	var sealed:Dictionary=packing.snapshot()
 	remove_child(packing);packing.queue_free();packing=null
 	ui.show();approach(ui);queue_redraw()

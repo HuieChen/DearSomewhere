@@ -384,8 +384,22 @@ func run()->void:
             if d.state.get("archive",[]).size()>=2:
                 await press("Read0")
                 await shot("seal")
+                verify(is_instance_valid(d.open_mail) and not d.ui.visible,"letter stays hidden behind the seal")
+                if DisplayServer.get_name()!="headless":
+                    var frame:Image=root.get_texture().get_image()
+                    # Compare adjacent areas of desk just above the unopened envelope.
+                    var row:=int(frame.get_height()*.21)
+                    var wood:=frame.get_pixel(int(frame.get_width()*.34),row)
+                    var above:=frame.get_pixel(int(frame.get_width()*.48),row)
+                    verify(absf(wood.r-above.r)<.09,"unopened letter casts no loose page shadow")
+                    var spare:=frame.get_pixel(int(frame.get_width()*.80),int(frame.get_height()*.54))
+                    verify(absf(spare.r-wood.r)<.14,"no second envelope on the desk")
+                await key(KEY_ESCAPE)
+                verify(is_instance_valid(node("PrivateMailbox")) and not d.reading,"cancel unsealing returns to the mailbox")
+                await press("Read0")
                 await press("Unseal")
                 await settle(.5)
+                verify(d.ui.visible and d.reading and not is_instance_valid(d.open_mail),"unsealing reveals the archived letter")
                 await press("Edit")
                 await press("Mail")
             await press("Read"+str(d.state.archive.size()-1))
