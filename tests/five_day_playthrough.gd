@@ -8,10 +8,24 @@ var evidence:="D:/Codex-build-cache/dear-flow-20261117/evidence/"
 var screenshot_events:Dictionary={}
 var follow_print:bool="--qa-letter-photo" in OS.get_cmdline_user_args()
 
+# A progress print can wait on both the console and the engine log. In timing
+# runs preserve every line, but keep I/O out of input, redraw and save frames.
+var _buffer_trace:bool="--qa-buffer-trace" in OS.get_cmdline_user_args()
+var _route_lines:=PackedStringArray()
+
+func _route_log(line:String)->void:
+    if _buffer_trace:_route_lines.append(line)
+    else:print(line)
+
+func _flush_route_log()->void:
+    if _route_lines.is_empty():return
+    print("\n".join(_route_lines))
+    _route_lines.clear()
+
 func check_print(where:String,expected:String)->void:
     var print_on_desk:=node("BesideLetter")
     verify(is_instance_valid(print_on_desk) and print_on_desk.photo_id==expected,"photograph beside the paper at "+where)
-    print("BESIDE_PAPER ",where," ",print_on_desk.photo_id if is_instance_valid(print_on_desk) else "missing")
+    _route_log(str("BESIDE_PAPER ",where," ",print_on_desk.photo_id if is_instance_valid(print_on_desk) else "missing"))
 
 func _initialize()->void:
     for arg:String in OS.get_cmdline_user_args():
@@ -19,7 +33,10 @@ func _initialize()->void:
     run.call_deferred()
 func verify(value:bool,label:String)->bool:
     checks+=1
-    if not value:errors.append(label);push_error(label)
+    if not value:
+        _flush_route_log()
+        errors.append(label)
+        push_error(label)
     return value
 func node(id:String)->Control:return root.find_child(id,true,false) as Control
 func settle(seconds:float=.25)->void:await create_timer(seconds).timeout
@@ -105,7 +122,8 @@ func wait_ready()->void:
 func shot(label:String)->void:
     if DisplayServer.get_name()=="headless":return
     await RenderingServer.frame_post_draw
-    root.get_texture().get_image().save_png(evidence+label+".png")
+    if "--qa-no-captures" not in OS.get_cmdline_user_args():
+        root.get_texture().get_image().save_png(evidence+label+".png")
 func travel(place:String)->bool:
     await wait_ready()
     if host.campaign.at(place):return true
@@ -154,7 +172,7 @@ func enter_story_shop(place: String) -> bool:
     await wait_ready()
     if host.view!=place:
         await shot("missed-shop-"+place)
-        print("SHOP_ENTRY ",place," foot=",host.walker.foot if is_instance_valid(host.walker) else Vector2.ZERO," anchor=",host.campaign._anchor(place)," view=",host.view," surface=",host.modal.name if is_instance_valid(host.modal) else "none")
+        _route_log(str("SHOP_ENTRY ",place," foot=",host.walker.foot if is_instance_valid(host.walker) else Vector2.ZERO," anchor=",host.campaign._anchor(place)," view=",host.view," surface=",host.modal.name if is_instance_valid(host.modal) else "none"))
     return verify(host.view == place, "entered the open shop " + place)
 
 # Subclasses can operate on a visible insert, before its host letter is opened.
@@ -335,7 +353,7 @@ func read_attic_sheets()->void:
                 await wait_for_sheet(reader.stack)
                 if not verify(reader.page==i+1,"the next physical sheet lands before reading "+id):return
         if not verify("\n\n".join(joined)=="\n\n".join(reader.MANUSCRIPTS.data[id]["en" if reader.english else "zh"]),"complete original "+id):return
-        print("MANUSCRIPT ",id," pages=",total)
+        _route_log(str("MANUSCRIPT ",id," pages=",total))
         if not await click("AtticFinishSheet"):return
         await settle(.25)
 
@@ -511,7 +529,9 @@ func run()->void:
         if arg.begins_with("--qa-out="):evidence=arg.trim_prefix("--qa-out=").trim_suffix("/")+"/"
     if language not in ["zh","en"]:quit(1);return
     if quarrel_choice not in ["edit","contact","hold","intact"]:quit(1);return
-    root.unfocusable=true;root.size=Vector2i(1600,900);root.content_scale_size=Vector2i(1600,900)
+    root.unfocusable=true
+    if "--qa-window-size" not in OS.get_cmdline_user_args():root.size=Vector2i(1600,900)
+    root.content_scale_size=Vector2i(1600,900)
     root.title="Dear Somewhere five-day route QA"
     DirAccess.make_dir_recursive_absolute(evidence)
     host=Host.new();host.allow_display_changes=false;root.add_child(host);host.size=Vector2(1600,900)
@@ -519,7 +539,7 @@ func run()->void:
     host.core.save_path=evidence+"qa/"+stamp+"/legacy.json"
     host.campaign.journey.path=evidence+"qa/"+stamp+"/campaign.json"
     host.preferences.path=evidence+"qa/"+stamp+"/preferences.json"
-    host.preferences.values.text_speed="instant"
+    if "--qa-user-speed" not in OS.get_cmdline_user_args():host.preferences.values.text_speed="instant"
     host.preferences.set_value("language",language)
     host._title()
     await settle(.5)
@@ -567,11 +587,11 @@ func run()->void:
         var prior:String=host.campaign.journey.token()
         var step_ok:bool=await play_one_visit(language,quarrel_choice,check_map,toured)
         if not verify(step_ok,"visit %d should complete at %s"%[rounds,prior]):break
-        print("VISIT_COMMITTED ",rounds," ",prior," -> ",host.campaign.journey.token()," finished=",host.campaign.journey.state.finished)
+        _route_log(str("VISIT_COMMITTED ",rounds," ",prior," -> ",host.campaign.journey.token()," finished=",host.campaign.journey.state.finished))
     if errors.is_empty():
         var chosen_option:String=host.campaign.journey.state.events.old_quarrel.choices.get("2",{}).get("choice","")
         verify(chosen_option==quarrel_choice,"the requested response is still filed at the ending")
-    print("ROUTE_END rounds=",rounds," errors=",errors," current=",host.campaign.journey.token())
+    _route_log(str("ROUTE_END rounds=",rounds," errors=",errors," current=",host.campaign.journey.token()))
     await check_finish()
 
 func play_one_visit(language:String,quarrel_choice:String,check_map:bool,toured:Array[int])->bool:
@@ -580,7 +600,7 @@ func play_one_visit(language:String,quarrel_choice:String,check_map:bool,toured:
     if not screenshot_events.has(day_now):
         await shot("day-%d-start"%day_now)
         screenshot_events[day_now]=true
-        print("ARRIVED_DAY ",day_now," ",journey.token())
+        _route_log(str("ARRIVED_DAY ",day_now," ",journey.token()))
     if check_map and day_now not in toured and (journey.day_complete() or journey.token()=="somewhere:0"):
         if not await walk_round(day_now):return false
         toured.append(day_now)
@@ -644,8 +664,8 @@ func play_one_visit(language:String,quarrel_choice:String,check_map:bool,toured:
         if token=="dog_gift:4":
             verify(journey.state.flags.get("dog_photo","")==("desk" if signup else "garden"),"correct print sent")
             verify(("院子" if signup else "办公桌") in current.turns[0].zh.split("？")[-1],"Cici has the remaining photo")
-    print("ROUTE "+token+" "+str(current.kind)+" "+str(current.place))
-    print("ROUTE_MS ",token," ",Time.get_ticks_msec())
+    _route_log(str("ROUTE "+token+" "+str(current.kind)+" "+str(current.place)))
+    _route_log(str("ROUTE_MS ",token," ",Time.get_ticks_msec()))
     if token=="somewhere:0" or token=="maya_truth:letter":
         verify(not host.campaign.map_letter_note().is_empty() and host.campaign.current_hunch().is_empty(),"the return to the post office has a direction without circling a recipient "+token)
     if token=="solmere:3":
@@ -724,7 +744,7 @@ func play_one_visit(language:String,quarrel_choice:String,check_map:bool,toured:
         var pending:bool=journey.token()==token and host.busy
         while journey.token()==token and host.busy and Time.get_ticks_msec()-waiting_since<10000:
             await process_frame
-        print("LAST_LETTER_ACK pending=",pending," waited_ms=",Time.get_ticks_msec()-waiting_since," finished=",journey.state.finished)
+        _route_log(str("LAST_LETTER_ACK pending=",pending," waited_ms=",Time.get_ticks_msec()-waiting_since," finished=",journey.state.finished))
     if not verify(journey.token()!=token,"input completes "+token):
         await shot("failure_"+token.replace(":","_"));return false
     # Inspect the stored step after every interaction, without changing live state.
@@ -734,7 +754,7 @@ func play_one_visit(language:String,quarrel_choice:String,check_map:bool,toured:
         var recorded:Dictionary=resumed.state.events.old_quarrel.choices.get("2",{})
         verify(recorded.get("choice","")==quarrel_choice,"the requested response survives a fresh read")
         verify(bool(recorded.get("extracted",false))==(quarrel_choice=="edit"),"only editing opens the private envelope")
-        print("QUARREL_SAVED ",recorded.get("choice","")," ",journey.token())
+        _route_log(str("QUARREL_SAVED ",recorded.get("choice","")," ",journey.token()))
     return errors.is_empty()
 
 func check_finish()->void:
@@ -754,6 +774,7 @@ func check_finish()->void:
     if host.campaign.journey.state.finished and errors.is_empty():await finish_unsigned_round()
     var isolated:bool=not FileAccess.file_exists(host.core.save_path)
     verify(isolated,"campaign did not overwrite legacy exploration save")
+    _flush_route_log()
     print("FIVE_DAY_INPUT checks=%d failures=%d"%[checks,errors.size()])
     if errors.is_empty():
         root.propagate_notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
@@ -814,7 +835,7 @@ func operate(journey,current:Dictionary,token:String,language:String,quarrel_cho
                 await settle(.3)
             if has_topic:
                 verify(offered_topic,"the optional question is available "+token)
-                print("DIALOGUE_ROUTE ",token," presses=",attempts," asked=","--qa-ask-residents" in OS.get_cmdline_user_args())
+                _route_log(str("DIALOGUE_ROUTE ",token," presses=",attempts," asked=","--qa-ask-residents" in OS.get_cmdline_user_args()))
                 root.size=window_before
         "manuscript":await read_attic_sheets()
         "read","inspect":
@@ -915,7 +936,7 @@ func operate(journey,current:Dictionary,token:String,language:String,quarrel_cho
                     var until:=Time.get_ticks_msec()+1800
                     while host.modal.answer==before and Time.get_ticks_msec()<until:await process_frame
                     var inventory:Dictionary=host.modal.answer
-                    print("INVENTORY ",slot," ",inventory.cards," held=",inventory.get("held",-1)," gap=",inventory.get("gap",-1))
+                    _route_log(str("INVENTORY ",slot," ",inventory.cards," held=",inventory.get("held",-1)," gap=",inventory.get("gap",-1)))
                     if not verify(inventory!=before,"each tap registers on the inventory slip "+str(slot)):return
                 await click("CampaignFinish")
             elif token=="blank:1":
@@ -956,7 +977,7 @@ func operate(journey,current:Dictionary,token:String,language:String,quarrel_cho
                 var sent:Dictionary=journey.state.events[token.get_slice(":",0)].choices.get(token.get_slice(":",1),{})
                 verify(sent.get("dispatched",false)==true and journey.token()!=token,"the physical outgoing slot commits exactly this item")
                 if sent.get("dispatched",false)==true and journey.token()!=token:
-                    print("DISPATCHED ",token," ",current.outbox_item)
+                    _route_log(str("DISPATCHED ",token," ",current.outbox_item))
         "order":
             await click("PeelStub")
             await click("Register_2")
@@ -1095,7 +1116,7 @@ func walk_round(day:int)->bool:
         await wait_ready()
         if not verify(host.view=="world" and not is_instance_valid(host.modal),"street arrival "+dest):return false
         var neighbour:=preload("res://tests/five_day_map_arrivals.gd").nearest_resident(host)
-        print("STREET ",day," ",dest," ",neighbour.name," gap=",neighbour.gap)
+        _route_log(str("STREET ",day," ",dest," ",neighbour.name," gap=",neighbour.gap))
         if not verify((host.campaign.at(dest) or (dest=="post_office" and host._street_road.entry_ready)) and neighbour.gap>=270.0,"arrival distance "+dest):return false
         if capture_streets:await shot("street-%d-%s"%[day,dest])
     return true
@@ -1121,7 +1142,7 @@ func observe_end()->void:
         if last_frame>0:timing[phase].append(tick-last_frame)
         last_frame=tick
         if film.away and root.unfocusable:
-            print("QA_RETURN_TO_UNFOCUSABLE_WINDOW ",film.phase," ",film.clock)
+            _route_log(str("QA_RETURN_TO_UNFOCUSABLE_WINDOW ",film.phase," ",film.clock))
             film._notification(Node.NOTIFICATION_WM_WINDOW_FOCUS_IN)
         var mark:=""
         match film.phase:
@@ -1181,4 +1202,4 @@ func observe_end()->void:
         if times.is_empty():continue
         times.sort()
         record.append(str("REEL_TIMING ",segment," samples=",times.size()," p95_us=",times[int(.95*times.size())]," max_us=",times[-1]))
-    print("\n".join(record))
+    _route_log(str("\n".join(record)))

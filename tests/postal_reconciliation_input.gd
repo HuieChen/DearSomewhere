@@ -53,6 +53,7 @@ func _date_button(point:Vector2,down:bool,button:MouseButton=MOUSE_BUTTON_LEFT,c
     event.pressed = down
     event.canceled = cancelled
     Input.parse_input_event(event)
+    Input.flush_buffered_events()
     await process_frame
 
 func _date_move(point:Vector2) -> void:
@@ -61,6 +62,7 @@ func _date_move(point:Vector2) -> void:
     motion.global_position = motion.position
     motion.button_mask = MOUSE_BUTTON_MASK_LEFT
     Input.parse_input_event(motion)
+    Input.flush_buffered_events()
     await process_frame
 
 func _date_gestures() -> bool:
@@ -89,6 +91,9 @@ func _date_gestures() -> bool:
         var body := node("ForwardDates")
         await _date_button(start,true)
         await _date_move(stop)
+        # Observe the actual drawn bracket after the input batch, including
+        # the first gesture after focus loss. Keep all cancellation assertions.
+        if DisplayServer.get_name()!="headless":await RenderingServer.frame_post_draw
         if not verify(is_instance_valid(body) and body.dragging and body.first!=body.last,"preview a pencil bracket before "+reason):return false
         if reason=="right":await shot("forward-drag")
         verify(before==FileAccess.get_file_as_bytes(j.path),"the pencil preview is never committed")
