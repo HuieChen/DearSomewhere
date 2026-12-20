@@ -201,7 +201,9 @@ func _turn_sheet(step:int,dragged:Control)->void:
         # stack every frame also dirties the hit order of the page controls.
         if t>.58 and get_child(-1)!=leaves[current]:_stack_in_order()
     travel.call(0.0)
-    var duration:=.18 if scan_layout.is_valid() else (.23 if dragged!=null else .29)
+    # The printed arrows are inactive while the page is airborne. Land
+    # before the next deliberate quarter-second tap, without queuing repeats.
+    var duration:=.18 if scan_layout.is_valid() else (.23 if dragged!=null else .21)
     turn_motion.tween_method(travel,0.0,1.0,duration).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
     turn_motion.tween_callback(_stack_in_order)
     turn_motion.tween_callback(_settled)

@@ -34,6 +34,20 @@ func inspect_pages(place:String)->void:
     await settle(.4)
     var previous:=node(title) as RichTextLabel
     verify(previous!=null and previous.get_parsed_text()==pages_to_check[1],"turn back a page from "+place)
+    # Use the same spot for two deliberate quarter-second clicks. Don't
+    # wait on animation state or take a screenshot between the presses.
+    var back:=node("PagePrevious" if initial else "KeptLetterPrevious")
+    var forward:=node("PageNext" if initial else "KeptLetterNext")
+    if verify(is_instance_valid(back) and is_instance_valid(forward),"both paper arrows "+place):
+        await click_at(back.get_global_rect().get_center())
+        await settle(.2)
+        var target:=forward.get_global_rect().get_center()
+        for i in [1,2]:
+            await click_at(target)
+            var active:=node(title) as RichTextLabel
+            verify(active!=null and active.get_parsed_text()==pages_to_check[i],"one sheet per quick click "+place+" "+str(i))
+        await settle(.2)
+        await shot(language+"-"+place+"-quick")
     await key(KEY_ESCAPE)
     await wait_ready()
 
