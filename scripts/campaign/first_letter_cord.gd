@@ -74,94 +74,101 @@ static func fastened_path(paid:float,back:bool=false)->PackedVector2Array:
 
 static var wrapped_length:=path_length(fastened_path(0.0))
 
-static func resample_grip(path:PackedVector2Array,distal:float)->PackedVector2Array:
-    var held:=maxf(0.0,path_length(path)-distal)
-    var points:=PackedVector2Array([path[0]])
-    var j:=1
-    var before:=0.0
-    var part:=path[0].distance_to(path[1])
-    for i in range(1,SAMPLES+1):
-        var at:=held*i/SAMPLES
-        while j+1<path.size() and before+part<at:
-            before+=part
-            j+=1
-            part=path[j-1].distance_to(path[j])
-        points.append(path[j-1].lerp(path[j],clampf((at-before)/maxf(.0001,part),0.0,1.0)))
-    return points
-
-# The bight has two degrees of freedom: its side on the paper, and its
-# depth. Moving the fingers changes the depth, never the length of twine.
-# Use the previous bight normal when the ends approach or pass each other.
-static func _bight(a:Vector2,b:Vector2,length:float,previous:PackedVector2Array,back:bool)->PackedVector2Array:
-    var chord:=b-a
-    var tight:=chord.length()/maxf(length,.001)
-    var ring:=(1.0-smoothstep(.20,.73,tight))*lerpf(.32,1.0,smoothstep(190.0,550.0,length))
-    var side:=1.0 if back else -1.0
-    var direction:=chord.orthogonal().normalized()*side
-    var at:=a-PIVOT
-    var travel:float
-    if at.y<0.0:travel=-at.angle()*TURN
-    elif at.y>SPAN:travel=TRACK+(PI-(a-LOWER_STUD).angle())*TURN
-    elif at.x<0.0:travel=TRACK-SPAN+at.y
-    else:travel=-at.y
-    var phase:=PI*(travel+.5*SPAN)/TRACK
-    # The straight sides take less rotation than the crowns. Blend the
-    # angular speeds across their junctions so a long loop doesn't whip.
-    var axis:=Vector2.from_angle(-phase+.24*sin(2.0*phase))
-    if direction.is_zero_approx():direction=axis
-    direction=direction.slerp(axis,ring)
-    # On the first pull the strand is already pointing to the right.
-    # Keep the slack on that side until the line has peeled off the rim.
-    var leaving:=maxf(smoothstep(0.0,13.0,a.distance_to(TAIL_START)),smoothstep(245.0,320.0,length))
-    if leaving<1.0:direction=Vector2.from_angle(-.27).slerp(direction,leaving)
-    # A downward pull past the lower cap stays on the unwinding side.
-    if chord.y>0.0 and not back and at.x<0.0:
-        direction=direction.slerp(Vector2.LEFT,smoothstep(100.0,215.0,chord.y)*(1.0-smoothstep(450.0,540.0,length)))
-    var flat:=smoothstep(440.0,980.0,length)
-    var stay:=0.0
-    if previous.size()>=SAMPLES+1:
-        var step:=maxf(previous[0].distance_to(a),previous[SAMPLES].distance_to(b))
-        stay=1.0-smoothstep(0.0,6.0,step)
-        var last:=previous[SAMPLES>>1]-(previous[0]+previous[SAMPLES])*.5
-        # Recover the previous orientation before applying the desk aspect.
-        last.x/=1.0+.20*flat
-        last.y-=.055*flat*last.length()
-        if last.length()>24.0:
-            var turn:=last.angle_to(direction)
-            # A fast sweep can cross a whole crown in a handful of packets.
-            # Bound the lag as well as the angle turned per packet.
-            var limit:=minf(1.2,46.0/last.length())
-            if length>520.0:limit=maxf(limit,absf(turn)-1.02)
-            direction=last.normalized().rotated(clampf(turn,-limit,limit))
-    var tangent:=direction.orthogonal()*side
-    # The two ends must fan out before turning back toward each other.
-    if length<300.0 and tangent.dot(chord)>0.0:tangent*= -1.0
-    var base:=PackedVector2Array()
-    var offset:=PackedVector2Array()
+# While the hand unwinds the envelope it takes up twine between the
+# fingers. Only the piece from the stud to that pinch is under tension.
+# A little camber is enough to keep a cotton thread from looking rigid.
+static func _held(root:Vector2,finger:Vector2,reach:float,back:bool)->PackedVector2Array:
+    var span:=finger-root
+    var d:=span.length()
+    var normal:=span.orthogonal().normalized()*(-1.0 if back else 1.0)
+    var bow:=minf(8.0,d*.06)
+    # Limit the arc by the material actually available on a taut pull.
+    bow=minf(bow,sqrt(maxf(0.0,(reach-d)*d*.36)))
+    var path:=PackedVector2Array()
     for i in SAMPLES+1:
         var t:=float(i)/SAMPLES
-        var arch:=sin(PI*t)
-        var depth:=arch*lerpf(1.0,arch,ring)
-        base.append(a.lerp(b,t))
-        # Lay the longer coil along the desk. Keep a little sag at the grip.
-        var drift:=direction*depth+tangent*(.58*ring*sin(TAU*t))
-        drift.x*=1.0+.20*flat
-        drift.y+=.055*flat*depth
-        if stay>0.0:
-            var old:=previous[i]-previous[0].lerp(previous[SAMPLES],t)
-            drift=drift.lerp(old*(3.0/maxf(length,.001)),stay)
-        offset.append(drift)
-    var points:=base.duplicate()
-    var low:=0.0
-    var high:=length*.55
-    for pass_index in 19:
-        var h:=(low+high)*.5
-        for i in range(1,SAMPLES):points[i]=base[i]+h*offset[i]
-        var error:=path_length(points)-length
-        if absf(error)<.002:break
-        if error>0.0:high=h
-        else:low=h
-    return points
+        path.append(root.lerp(finger,t)+normal*(4.0*bow*t*(1.0-t)))
+    path[SAMPLES]=finger
+    return path
+
+# Keep the lengths of the links in the plane of the hanging thread. Round
+# the turn over the fingers, then let the tail fall. The last direction
+# damps lateral motion instead of spinning the tail once around each stud.
+static func _drop(path:PackedVector2Array,slack:float,previous:PackedVector2Array,back:bool)->void:
+    if slack<=.001:return
+    var finger:=path[SAMPLES]
+    var heading:=(finger-path[SAMPLES-1]).normalized()
+    if heading.is_zero_approx():heading=Vector2.DOWN
+    var side:=clampf((finger.x-PIVOT.x)/145.0,-1.0,1.0)
+    var drift:=side*.67
+    if previous.size()>SAMPLES+14:
+        var old:=(previous[SAMPLES+14]-previous[SAMPLES+13]).normalized()
+        var dx:=finger.x-previous[SAMPLES].x
+        drift=lerpf(old.x,drift,.35)-clampf(dx*.003,-.18,.18)
+    # Near the lower eyelet let the resting tail fall on the same side of
+    # the rivet as the winding, even when the hand crossed it diagonally.
+    var clearance:=1.0-smoothstep(46.0,94.0,finger.distance_to(LOWER_STUD))
+    drift=lerpf(drift,clampf((finger.x-PIVOT.x)/26.0,-1.0,1.0),clearance)
+    var fall:=Vector2(clampf(drift,-1.0,1.0),1.0).normalized()
+    var turn:=heading.angle_to(fall)
+    if absf(turn)>PI-.0001:turn=absf(turn)*(-1.0 if back else 1.0)
+    var passed:=0.0
+    var aim:=heading
+    while passed<slack:
+        var step:=minf(5.0 if passed<75.0 else 18.0,slack-passed)
+        var next:=passed+step
+        var middle:=.5*(passed+next)
+        if passed<75.0:
+            aim=heading.rotated(turn*smoothstep(0.0,64.0,middle))
+        else:
+            aim=fall.rotated((.32*side+.14)*smoothstep(75.0,265.0,middle))
+        path.append(path[-1]+aim*step)
+        passed=next
+
+# The portion hanging over the hand turns out of the picture plane.
+# Integrate the projected length along the tail, never along the taut
+# portion on the envelope. Drawing and pointer picking use this same path.
+static func projected(path:PackedVector2Array)->PackedVector2Array:
+    if path.size()<=SAMPLES+1:return path.duplicate()
+    var shown:=path.slice(0,SAMPLES+1)
+    var distance:=0.0
+    var along:=0.0
+    # When viewed edge-on the bend crossing the finger is foreshortened,
+    # so passing through vertical never swaps a whole loop left to right.
+    var edge:=1.0
+    if path.size()>=SAMPLES+14:
+        var lead:=path[SAMPLES]-path[SAMPLES-1]
+        var tail:=path[SAMPLES+13]-path[SAMPLES+12]
+        var facing:=smoothstep(-1.0,.12,lead.normalized().dot(tail.normalized()))
+        edge=lerpf(1.0,facing,smoothstep(14.0,24.0,path.size()-SAMPLES))
+    for i in range(SAMPLES+1,path.size()):
+        var span:=path[i]-path[i-1]
+        distance+=span.length()
+        var projected_length:=lerpf(17.0*atan(distance/17.0),110.0*atan(distance/110.0),edge)
+        shown.append(shown[-1]+span.normalized()*(projected_length-along))
+        along=projected_length
+    return shown
+
+# When picking a different fibre, retain the entire visible shape at first.
+# Match positions by distance along each side of the new grip. The folds
+# ease out with travel, not on a timer while the mouse is sitting still.
+static func transfer(shown:PackedVector2Array,fold:PackedVector2Array,begin:int,end:int,weight:float)->void:
+    if fold.is_empty() or end<=begin:return
+    var span:=path_length(shown.slice(begin,end+1))
+    var scale:=path_length(fold)/maxf(span,.001)
+    var j:=1
+    var distance:=0.0
+    var last:=shown[begin]
+    var offset:=shown[SAMPLES]-(fold[-1] if end==SAMPLES else fold[0])
+    for i in range(begin,end+1):
+        distance+=last.distance_to(shown[i])*scale
+        last=shown[i]
+        while j<fold.size() and distance>fold[j-1].distance_to(fold[j]):
+            distance-=fold[j-1].distance_to(fold[j])
+            j+=1
+        if i==SAMPLES or i==0:continue
+        var at:=fold[j-1].move_toward(fold[j],distance) if j<fold.size() else fold[-1]
+        shown[i]=last.lerp(at+offset*(1.0 if begin==SAMPLES else float(i)/SAMPLES),weight)
 
 # A real strand starts to roll before it leaves the post. Curve the last
 # part of the taut side into its new tangent. Give back the small difference
@@ -174,21 +181,31 @@ static func _peel(seat:PackedVector2Array,line:PackedVector2Array)->void:
     var reach:=smoothstep(30.0,55.0,axis.length())*30.0
     if reach<1.0:return
     var out:=line[1]-end
-    var angle:=clampf(axis.angle_to(out),-1.35,1.35)
+    var angle:=clampf(axis.angle_to(out),-2.80,2.80)
     if absf(angle)<.04:return
+    # Roll over the end of the straight run. In the reverse direction
+    # the hand can be nearly beside the remaining wrap. A circular return
+    # keeps a small bend radius even at this very shallow approach.
     var heading:=axis.normalized()
+    var lateral:=heading.rotated(PI*.5)
+    var radius:=reach*.17
+    var signed_radius:=radius if angle>0.0 else -radius
+    var centre:=end+heading.rotated(angle+PI*.5)*signed_radius
+    var base:=centre-lateral*signed_radius
     var start:=end-heading*reach
-    var first:=start+heading*(reach*.49)
-    var last:=end-heading.rotated(angle)*(reach*.30)
     seat[-1]=start
     var excess:=-reach
     for i in range(1,11):
-        var pt:=start.bezier_interpolate(first,last,end,i*.1)
+        var pt:=start.bezier_interpolate(start+heading*reach*.38,base-heading*reach*.38,base,i*.1)
+        excess+=pt.distance_to(seat[-1])
+        seat.append(pt)
+    for i in range(1,13):
+        var pt:=centre-lateral.rotated(angle*i/12.0)*signed_radius if i<12 else end
         excess+=pt.distance_to(seat[-1])
         seat.append(pt)
     var half:=.5*PIVOT.distance_to(seat[2])
-    var radius:=PIVOT.distance_to(seat[1])-.5*excess
-    seat[1]=PIVOT+Vector2(half,-sqrt(maxf(0.0,radius*radius-half*half)))
+    var reserve:=PIVOT.distance_to(seat[1])-.5*excess
+    seat[1]=PIVOT+Vector2(half,-sqrt(maxf(0.0,reserve*reserve-half*half)))
 
 static func feed(seat:PackedVector2Array,goal:Vector2,tail:PackedVector2Array,previous:=PackedVector2Array(),back:bool=false)->PackedVector2Array:
     var origin:=seat[-1]
@@ -200,24 +217,9 @@ static func feed(seat:PackedVector2Array,goal:Vector2,tail:PackedVector2Array,pr
     var finger:=origin+(goal-origin).limit_length(reach)
     if absf(budget-free_length)<.002 and extra<.001 and finger.distance_to(TAIL_END)<.03:
         return original.duplicate()
-    var held_before:=previous
-    if tail.size()<2 and previous.size()>SAMPLES+1:
-        held_before=resample_grip(previous,0.0)
-    var path:=_bight(origin,finger,reach,held_before,back)
+    var path:=_held(origin,finger,reach,back)
     _peel(seat,path)
-    # The section on the far side of a pinch has its own material length.
-    # Follow each previous link, without revolving the tail around the grip.
-    var trailing:=previous.size()==SAMPLES+tail.size()
-    var ratio:=minf(1.0,budget/maxf(extra,.001))
-    var heading:=Vector2.ZERO
-    for i in range(1,tail.size()):
-        var link:=tail[i]-tail[i-1]
-        var to:=previous[SAMPLES+i] if trailing else tail[i]
-        if i==1:
-            heading=(previous[SAMPLES+1]-previous[SAMPLES]).normalized() if trailing else link.normalized()
-        var step:=to-path[-1]
-        if step.length_squared()>.001:heading=heading.rotated(clampf(heading.angle_to(step),-.34,.34))
-        path.append(path[-1]+heading*link.length()*ratio)
+    _drop(path,maxf(0.0,budget-path_length(path)),previous,back)
     return path
 
 # The following routines sample the three photographed layers of the seal.
@@ -239,6 +241,9 @@ static func visible_tip(fibres:PackedVector2Array)->PackedVector2Array:
         if ((fibres[0]-stud)/radius).length_squared()>=1.0:continue
         var outer:=1
         while outer<fibres.size() and ((fibres[outer]-stud)/radius).length_squared()<1.0:outer+=1
+        if outer>=SAMPLES and fibres.size()>SAMPLES:
+            # A free end laid on the button still lies above the paper disc.
+            return fibres.slice(SAMPLES-3)
         if outer<fibres.size():
             var inside:=fibres[outer-1]
             var outside:=fibres[outer]

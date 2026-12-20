@@ -27,6 +27,9 @@ func trace_loop(dir:int,radius:float,scale_value:float,shots:bool)->void:
     var peak:=0.0
     var error:=0.0
     var longest:=0.0
+    var bow:=0.0
+    var tail_span:=0.0
+    var paid_after_hand:=0.0
     var old_mid:Vector2=seal.loose_grip_path()[16]
     for i in range(0,97):
         var p:=at_lap(i/48.0,dir,radius)
@@ -37,7 +40,14 @@ func trace_loop(dir:int,radius:float,scale_value:float,shots:bool)->void:
         peak=maxf(peak,line[16].distance_to(old_mid))
         old_mid=line[16]
         error=maxf(error,absf(total-Seal.Cord.free_length-Seal.Cord.wrapped_length))
-        longest=maxf(longest,p.distance_to(line[-1]))
+        longest=maxf(longest,p.distance_to(line[Seal.Cord.SAMPLES]))
+        var shown:PackedVector2Array=seal.display_fibre()
+        var grip:=shown[Seal.Cord.SAMPLES]
+        for j in range(1,Seal.Cord.SAMPLES):
+            var near:=Geometry2D.get_closest_point_to_segment(shown[j],shown[0],grip)
+            bow=maxf(bow,shown[j].distance_to(near))
+        tail_span=maxf(tail_span,Seal.Cord.path_length(shown.slice(Seal.Cord.SAMPLES)))
+        paid_after_hand=maxf(paid_after_hand,Seal.Cord.path_length(line.slice(Seal.Cord.SAMPLES)))
         if shots:
             report.append([dir,i,seal.signed_angle,p.x,p.y,line[16].x,line[16].y,seal.opening])
             if (i%6==0 or i==95) and i<96:
@@ -47,8 +57,11 @@ func trace_loop(dir:int,radius:float,scale_value:float,shots:bool)->void:
         if i==95:check(not seal.opening,"no early release")
     print("PAIR ",dir," r=",radius," angle=",seal.unwound," mid=",peak," length_error=",error," lag=",longest)
     check(seal.opening,"two real circuits release")
+    print("VIDEO direction=",dir," bow=",bow," projected_drop=",tail_span," material_past_grip=",paid_after_hand)
+    check(bow<9.0,"the pulled span is taut from the current contact to the fingers")
+    check(tail_span>55.0 and tail_span<Seal.Cord.SPAN and paid_after_hand>1000.0,"the paid-out tail hangs below the pinch without filling the desk")
     check(peak<85.0,"slack does not jump across the paper")
-    check(longest<.2,"an unimpeded hand stays on the loose end")
+    check(longest<.2,"the pinch follows the hand as the free end slips past")
     check(error<.2,"fixed length")
     await mouse(last_pointer,false)
     await create_timer(.38).timeout
@@ -108,7 +121,7 @@ func backtrack(dir:int)->void:
         var p:=at_lap(i/8.0,dir)
         await move(p)
         var line:PackedVector2Array=seal.loose_grip_path()
-        worst=maxf(worst,p.distance_to(line[-1]))
+        worst=maxf(worst,p.distance_to(line[Seal.Cord.SAMPLES]))
         for j in range(1,line.size()-1):
             bend=maxf(bend,absf(rad_to_deg((line[j]-line[j-1]).angle_to(line[j+1]-line[j]))))
     print("REVERSE ",dir," grip=",worst," bend=",bend," turn diff=",seal.unwound-before)
@@ -121,6 +134,45 @@ func backtrack(dir:int)->void:
     check(seal.opening,"re-gripping after reversals finishes only after both turns")
     await mouse(last_pointer,false)
     await create_timer(.42).timeout
+
+# The reference hand passes close to the caps and changes grip. Work
+# around the actual rims instead of following the wide oval above.
+func close_to_buttons(dir:int)->void:
+    await fresh()
+    await mouse(TAIL,true)
+    await move(around(0.0,80.0))
+    var error:=0.0
+    var bow:=0.0
+    var lag:=0.0
+    var last_turn:=0.0
+    var peak:=0.0
+    for i in range(1,97):
+        var p:=around(dir*TAU*i/48.0,80.0)
+        await move(p)
+        var line:PackedVector2Array=seal.display_fibre()
+        var material:PackedVector2Array=seal.loose_grip_path()
+        var seat:PackedVector2Array=seal.seated
+        var total:=Seal.Cord.path_length(material)+Seal.Cord.path_length(seat)
+        error=maxf(error,absf(total-Seal.Cord.free_length-Seal.Cord.wrapped_length))
+        lag=maxf(lag,p.distance_to(line[Seal.Cord.SAMPLES]))
+        peak=maxf(peak,absf(seal.unwound-last_turn))
+        last_turn=seal.unwound
+        for j in range(1,Seal.Cord.SAMPLES):
+            var near:=Geometry2D.get_closest_point_to_segment(line[j],line[0],line[Seal.Cord.SAMPLES])
+            bow=maxf(bow,line[j].distance_to(near))
+        if i in [14,26,38,48,62,74,86,95]:
+            await shot("close-%d-%03d"%[dir,i])
+        if i in [14,38,62,86]:
+            await mouse(p,false)
+            await create_timer(.17).timeout
+            await mouse(p,true)
+            check(seal.pulling and is_equal_approx(last_turn,seal.unwound),"take up the same strand beside each button")
+        if i==95:check(not seal.opening,"last part still tied")
+    print("CLOSE direction=",dir," lag=",lag," bow=",bow," turn_step=",peak," length_error=",error)
+    check(seal.opening and is_equal_approx(last_turn,2.0*TAU),"close turns unwind both buttons")
+    check(error<.2 and lag<.2 and bow<9 and peak<.14,"quiet close passes track the hand continuously")
+    await mouse(last_pointer,false)
+    await create_timer(.40).timeout
 
 func run()->void:
     root.unfocusable=true
@@ -142,6 +194,7 @@ func run()->void:
     for scale_value in [.70,1.0,1.25]:
         await cross_checks(scale_value)
     for dir in [-1,1]:await backtrack(dir)
+    for dir in [-1,1]:await close_to_buttons(dir)
     print("PAIRED checks=%d failures=%d"%[checks,errors.size()])
     FileAccess.open(out+"/receipt.json",FileAccess.WRITE).store_string(JSON.stringify({"checks":checks,"errors":errors,"frames":report}))
     quit(0 if errors.is_empty() else 1)

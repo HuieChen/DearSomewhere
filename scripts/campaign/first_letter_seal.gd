@@ -70,6 +70,12 @@ var first_turn_felt:=false
 var previous_hand:=Vector2.ZERO
 var grip_offset:=Vector2.ZERO
 var beyond_grip:=PackedVector2Array()
+var pickup_lead:=PackedVector2Array()
+var pickup_tail:=PackedVector2Array()
+var transfer_left:=0.0
+var pending_fibre:=PackedVector2Array()
+var pending_split:=-1
+var pending_pinch:=Vector2.ZERO
 var interrupted:=false
 var start_phase:=0.0
 # A change of grip moves the point of contact, never the amount unwound.
@@ -79,7 +85,8 @@ var moving_strand:=PackedVector2Array()
 var strand:=PackedVector2Array()
 var strand_turn:=-1.0
 var end_point:Vector2:
-    get:return _paid_strand(_attached())[-1]
+    # The contact the player resumes, even after twine has slipped past it.
+    get:return _paid_strand(_attached())[Cord.SAMPLES]
 var armed:bool:
     get:return unwound>=UNWIND_ANGLE and _attached().size()==1
 
@@ -110,8 +117,8 @@ func _lift_tip(amount:float)->void:
     grip_feedback.tween_property(self,"grip_lift",amount,.14)
 
 func _paid_strand(fastened:PackedVector2Array)->PackedVector2Array:
-    # This is both the hit path and the drawn path. Never feed a paid
-    # section back through the solver on the next press.
+    # Retain the material path separately from its screen projection.
+    # A new press never feeds an unwound section back onto the buttons.
     if not moving_strand.is_empty():return moving_strand
     if strand_turn!=unwound:
         strand=Cord.original.duplicate() if is_zero_approx(unwound) else Cord.feed(fastened,
@@ -130,7 +137,7 @@ func _has_point(point:Vector2)->bool:
     var tolerance:=_screen_grip(8.0 if on_cap else 14.0)
     var loose:=loose_grip_path()
     if not on_cap and _near_last_grip(loose,pixel):return true
-    var path:=Cord.visible_tip(loose)
+    var path:=Cord.visible_tip(display_fibre())
     for i in range(1,path.size()):
         var nearest:=Geometry2D.get_closest_point_to_segment(pixel,path[i-1],path[i])
         if nearest.distance_squared_to(pixel)<=tolerance*tolerance:return true
@@ -160,6 +167,14 @@ func _screen_grip(pixels:float)->float:
 func loose_grip_path()->PackedVector2Array:
     return _paid_strand(_attached())
 
+func display_fibre()->PackedVector2Array:
+    var shown:=Cord.projected(loose_grip_path())
+    if transfer_left>0.0:
+        var weight:=smoothstep(0.0,72.0,transfer_left)
+        Cord.transfer(shown,pickup_lead,0,Cord.SAMPLES,weight)
+        Cord.transfer(shown,pickup_tail,Cord.SAMPLES,shown.size()-1,weight)
+    return shown
+
 func _input(event:InputEvent)->void:
     if not pulling or opening:return
     if event is InputEventMouseMotion:
@@ -180,6 +195,7 @@ func _gui_input(event:InputEvent)->void:
         moving_strand.clear()
         seated.clear()
         interrupted=false
+        transfer_left=0.0
         if is_zero_approx(unwound):
             start_phase=_phase(STRING_END)
             grip_phase=0.0
@@ -204,44 +220,35 @@ func _gui_input(event:InputEvent)->void:
         grip_lift=0.0
         var at_rest:=moving_strand.is_empty()
         moving_strand=resting.duplicate()
-        var pinch:=resting[-1]
+        var shown:=display_fibre()
+        var pinch:=shown[Cord.SAMPLES]
         var nearest:=pinch.distance_squared_to(pixel)
-        var after:=resting.size()
-        # A click close to the very end picks up the tip, even where it
-        # curls back beside another segment. Else split the actual segment.
-        var tip_zone:=_screen_grip(11.0)
-        # The held point and the loose end are different after a mid-cord
-        # pinch. Prefer the previous hold close to a crossing, provided it
-        # is still on the visible part of the strand.
-        if resume:
-            pinch=resting[Cord.SAMPLES]
-            after=mini(Cord.SAMPLES+1,resting.size())
-        elif nearest>tip_zone*tip_zone:
-            # The root under a stud cannot steal the grip from a visible
-            # crossing strand. Only the beginning of the path is clipped.
-            var visible_fibre:=Cord.visible_tip(resting)
+        var split:=-1
+        # A fresh pickup can be on the held line or on the draping tail.
+        # The previous contact wins at a crossing. A press alone must not
+        # reshape the thread or reserve the slack that slipped past it.
+        if not resume and nearest>pow(_screen_grip(11.0),2.0):
+            var visible_fibre:=Cord.visible_tip(shown)
             for i in range(1,visible_fibre.size()):
                 var point:=Geometry2D.get_closest_point_to_segment(pixel,visible_fibre[i-1],visible_fibre[i])
                 var distance:=point.distance_squared_to(pixel)
                 if distance<nearest:
                     nearest=distance
                     pinch=point
-                    after=resting.size()-visible_fibre.size()+i
+                    split=i+shown.size()-visible_fibre.size()
+            beyond_grip.clear()
+            if is_zero_approx(unwound):
+                # Keep the original short tip on the far side of a mid-grip.
+                for point in Cord.original:
+                    if point.x>pinch.x:
+                        if beyond_grip.is_empty():beyond_grip.append(pinch)
+                        beyond_grip.append(point)
+        elif at_rest and is_zero_approx(unwound):
+            beyond_grip.clear()
+        pending_split=split
+        pending_fibre=shown
+        pending_pinch=pinch
         grip_offset=pinch-pixel
-        beyond_grip=PackedVector2Array([pinch])
-        if after<resting.size():
-            if resting[after].distance_squared_to(pinch)<.0001:after+=1
-            beyond_grip.append_array(resting.slice(after))
-            # Keep one vertex per grip on repeated pick-ups. Subdivide only
-            # the newly held section, not the long trailing end.
-            if beyond_grip.size()>1:
-                if beyond_grip.size()>Cord.SAMPLES+1:
-                    beyond_grip.reverse()
-                    beyond_grip=Cord.resample_grip(beyond_grip,0.0)
-                    beyond_grip.reverse()
-                moving_strand=Cord.resample_grip(resting,Cord.path_length(beyond_grip))
-                moving_strand[-1]=pinch
-                moving_strand.append_array(beyond_grip.slice(1))
         # Catching the end while it is settling must not reset the bearing.
         if at_rest and is_zero_approx(unwound):
             start_phase=_phase(pinch)
@@ -333,6 +340,14 @@ func _track(point:Vector2)->void:
     previous_hand=hand
     if previous.is_equal_approx(hand):return
     var target:=WINDING_CENTER+hand+grip_offset
+    if pending_split>0:
+        pickup_lead=pending_fibre.slice(0,pending_split)
+        pickup_lead.append(pending_pinch)
+        pickup_tail=pending_fibre.slice(pending_split)
+        pickup_tail.insert(0,pending_pinch)
+        transfer_left=72.0
+        pending_split=-1
+    transfer_left=maxf(0.0,transfer_left-previous.distance_to(hand))
     _trace(WINDING_CENTER+previous+grip_offset,target)
     seated=_attached()
     moving_strand=Cord.feed(seated,target,beyond_grip,moving_strand,signed_angle<0.0)
@@ -357,7 +372,7 @@ func _release_grip()->void:
     pulling=false
     if opening or moving_strand.is_empty():return
     _stop_motion()
-    var tip:=moving_strand[-1]
+    var tip:=moving_strand[Cord.SAMPLES]
     var goal:=STRING_END if is_zero_approx(unwound) else Cord.rest_point(tip)
     if tip.distance_to(goal)<.5:
         _rest()
@@ -366,12 +381,14 @@ func _release_grip()->void:
     motion=create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
     motion.tween_method(func(at:Vector2):
         seated=tied.duplicate()
-        moving_strand=Cord.feed(seated,at,PackedVector2Array(),moving_strand,signed_angle<0.0)
+        moving_strand=Cord.feed(seated,at,beyond_grip,moving_strand,signed_angle<0.0)
         queue_redraw(),tip,goal,.14)
     motion.tween_callback(_rest)
 
 func _rest()->void:
-    if is_zero_approx(unwound):seated.clear()
+    if is_zero_approx(unwound):
+        seated.clear()
+        transfer_left=0.0
     strand=Cord.original.duplicate() if is_zero_approx(unwound) else moving_strand.duplicate()
     strand_turn=unwound
     moving_strand.clear()
@@ -437,7 +454,7 @@ func _draw()->void:
             _button_face(WINDING_CENTER,Vector2(62,58),1.0)
             _button_face(LOWER_BUTTON,Vector2(66,59),1.0)
             # Hover is a contact shadow only. The ink and its hit area stay put.
-            var fibre:=_paid_strand(fastened)
+            var fibre:=display_fibre()
             if pulling and not opening:
                 # The lifted thread casts a soft contact shadow, strongest at
                 # the pinch. Do not paint over the hidden part under the cap.
@@ -460,8 +477,14 @@ func _draw()->void:
                 draw_polyline(trace,Color(.50,.29,.09,.33),8.0,true)
                 draw_polyline(trace,Color(1,.91,.64,.90),4.0,true)
             if slip>0.0 and fastened.size()==1:
-                fibre=Transform2D(0,(fibre[-1]-WINDING_CENTER).normalized()*slip*72.0)*fibre
-            Cord.draw_loose(self,cord_art,fibre,1.0-slip)
+                # The knot stays on the flap. The released end drops first.
+                fibre=fibre.duplicate()
+                for i in range(1,fibre.size()):
+                    fibre[i].y+=slip*slip*45.0*smoothstep(0.0,float(Cord.SAMPLES),float(i))
+            # On the final turn the end is still tied to the top eyelet.
+            # Let the flap carry it out of sight as it turns over.
+            var thread_alpha:=1.0-smoothstep(.05,.65,flap) if fastened.size()==1 else 1.0-slip
+            Cord.draw_loose(self,cord_art,fibre,thread_alpha)
         draw_set_transform(Vector2.ZERO)
     if flap>0.0 and open_art:
         var lip:=(MOUTH_Y-BODY.position.y)*ratio.y

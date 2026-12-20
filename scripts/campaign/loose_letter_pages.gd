@@ -20,6 +20,7 @@ var active_document:StringName
 
 const Ink=preload("res://scripts/campaign/letter_ink.gd")
 var thin_stack:=false
+var tucked_edges:=false
 var resting:=Rect2(REST,PAGE)
 var folios:Array[Label]=[]
 var active_folio:StringName=&"PageNumber"
@@ -44,6 +45,7 @@ func _lift(active:bool)->void:
 func configure(pages:Array,id:String,role:String,english:bool,index:int,document_name:StringName=&"KeptLetterDocument",well:=Rect2(REST,PAGE),period:=0)->void:
     active_document=document_name
     thin_stack=id=="war_letter"
+    tucked_edges=id=="last_letter"
     mouse_filter=MOUSE_FILTER_IGNORE
     var manuscript:=id in ["maya_truth","future_self"]
     var physical_role:="jo_sheet" if role.is_empty() else role
@@ -121,6 +123,11 @@ func _arrange()->void:
         else:
             leaf.position=resting.position+Vector2(step,-step*.19)*depth
             leaf.rotation=deg_to_rad(minf(3.5,1.15*depth))
+        if tucked_edges:
+            # Only the unprinted margins of the other two sheets should show.
+            var edge:=10.0*depth if depth>=0 else -21.0+(depth+1)*5.0
+            leaf.position=resting.position+Vector2(edge,-depth*2.0)
+            leaf.rotation=deg_to_rad(depth*.26)
         if thin_stack:
             leaf.position=resting.position+(Vector2(1.6,.55)*depth if depth>=0 else Vector2(-14+depth*1.1,2))
             leaf.rotation=0

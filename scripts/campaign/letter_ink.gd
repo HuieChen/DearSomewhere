@@ -28,6 +28,12 @@ static func set_writer(body:RichTextLabel,id:String,english:bool)->void:
     # Keep Jo's pen legible against the ochre of the older manuscripts.
     var ink:=Color(str(Hand.profile(author)[2]))
     if id in ["future_self","maya_truth"]:ink=ink.darkened(.38)
+    if id=="last_letter":
+        # Keep her own handwriting. Let a little more ink sink into the
+        # fibrous stock without changing the advance or the line breaks.
+        ink=ink.darkened(.14)
+        body.add_theme_constant_override("outline_size",1)
+        body.add_theme_color_override("font_outline_color",Color(ink,.16))
     body.add_theme_color_override("default_color",ink)
     if not english and id not in WRITERS:_fit_names(body)
 
@@ -81,7 +87,6 @@ static func apply(body:RichTextLabel,leaf:Control,paper:Rect2,id:String,words:St
     var point_size:=roundi(paper.size.y*(25.0 if english else 26.0)/812.0)
     var offset:Vector2i=SIZE_OFFSET[id]
     point_size+=roundi((offset.y if english else offset.x)*paper.size.y/740.0)
-    if id=="last_letter" and english and index==2:point_size-=1
     body.add_theme_font_size_override("normal_font_size",point_size)
     body.add_theme_constant_override("line_separation",0 if id=="visible" else (1 if id=="old_quarrel" else 2))
     if id=="food_application":
@@ -99,6 +104,12 @@ static func apply(body:RichTextLabel,leaf:Control,paper:Rect2,id:String,words:St
             safe="[color=#825644]"+safe+"[/color]"
         paragraphs.append(safe)
     body.text="\n\n".join(paragraphs)
+    if id=="last_letter" and english:
+        # Make room for the closing and signature by tightening only the
+        # leading, never by switching to a smaller hand on the last page.
+        for leading in [1,0,-1]:
+            if body.get_content_height()<=body.size.y:break
+            body.add_theme_constant_override("line_separation",leading)
     if not english:_fit_names(body)
     if id!="last_letter":
         margin_art(leaf,paper,id,index,words)

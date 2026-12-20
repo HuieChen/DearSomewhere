@@ -47,7 +47,7 @@ func measure(scale_value:float,direction:int)->void:
         worst_length=maxf(worst_length,absf(length-Seal.Cord.free_length-Seal.Cord.wrapped_length))
         var reach:=Seal.Cord.free_length+Seal.Cord.wrapped_length-Seal.Cord.path_length(fastened)
         var allowed:Vector2=fastened[-1]+(target-fastened[-1]).limit_length(reach)
-        worst_lag=maxf(worst_lag,screen(allowed).distance_to(screen(free[-1])))
+        worst_lag=maxf(worst_lag,screen(allowed).distance_to(screen(free[Seal.Cord.SAMPLES])))
         poses+=1
         var layers:=0
         for j in range(1,free.size()-1):
@@ -148,12 +148,12 @@ func extra_routes()->void:
         await arc(direction*TAU*1.1,55)
         await mouse(last_pointer,false)
         await create_timer(.24).timeout
-        var before:PackedVector2Array=seal.loose_grip_path()
+        var before:PackedVector2Array=seal.display_fibre()
         var here:=before[18]
         await mouse(here,true)
         var after:=here+Vector2(2,-1)
         await move(after)
-        var held:PackedVector2Array=seal.loose_grip_path()
+        var held:PackedVector2Array=seal.display_fibre()
         var tip_drift:=before[-1].distance_to(held[-1])
         print("PINCH ",direction," drift=",tip_drift," grip=",held[Seal.Cord.SAMPLES].distance_to(after))
         check(seal.pulling and held[Seal.Cord.SAMPLES].distance_to(after)<.2,"continue from a curved mid-strand")

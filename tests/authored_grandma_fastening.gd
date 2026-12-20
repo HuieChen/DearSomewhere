@@ -57,8 +57,8 @@ func run()->void:
         var free:=Seal.Cord.feed(seat,around(angle),PackedVector2Array())
         var total:=length_of(seat)+length_of(free)
         check(absf(total-Seal.Cord.wrapped_length-Seal.Cord.free_length)<.03,"fixed length at degree "+str(degree))
-        check(free[0].is_equal_approx(seat[-1]) and free[-1].distance_to(around(angle))<.1,"continuous through both buttons "+str(degree))
-        check(seal.BODY.has_point(free[-1]),"recoverable tip "+str(degree))
+        check(free[0].is_equal_approx(seat[-1]) and free[Seal.Cord.SAMPLES].distance_to(around(angle))<.1,"continuous through both buttons "+str(degree))
+        check(seal.BODY.has_point(free[Seal.Cord.SAMPLES]),"recoverable pinch "+str(degree))
     await mouse(TAIL,true)
     for radius:float in [400,900,2600,6000]:
         await move(UPPER+(TAIL-UPPER).normalized()*radius)

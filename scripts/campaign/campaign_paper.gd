@@ -658,6 +658,8 @@ func _pages()->void:
         return
     var role:String=step.get("pull_sheet",AuthoredMail.COMMON_SHEET)
     var well:=Rect2(-8,-145,780,740) if event_id in LetterInk.WRITERS else READING_WELL
+    # Match the actual sheet in the bag and loft, including its top margin.
+    if event_id=="last_letter":well=Rect2(-8,LooseSheets.REST.y-area.global_position.y,780,LooseSheets.PAGE.y)
     var paper:=_mount_pages(pages,role,page,well)
     var lens := Desk.new()
     UI.place(lens, area, Rect2(Vector2.ZERO, area.size))
