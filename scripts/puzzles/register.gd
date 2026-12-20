@@ -35,7 +35,7 @@ const LABELS=[Vector2(92,163),Vector2(96,346)]
 const RED=Color("78342a")
 const GREEN=Color("27584d")
 const PENCIL=Color("715740")
-var _mask:ImageTexture
+static var _mask:ImageTexture
 var _moving:=Vector2.INF
 
 static func aperture(i:int,turned:bool)->Vector2:
@@ -70,9 +70,42 @@ func _ready_word()->bool:
 func _hole(i:int)->Vector2:
     return aperture(i,d.get("reverse",false))
 
-func _cut()->void:
-    # Cut the four real holes in the same painted stock as the forwarding stub.
-    var raster:=Art.texture("grandmother_sheet").get_image().get_region(Rect2i(448,235,504,315))
+# Shape the immutable card on a private CPU image, before the player
+# takes the envelope. Never share the selected word, drag or rotation.
+const CROP:=Rect2i(448,235,504,315)
+
+static func prepare_paper()->bool:
+    if not Art.prepare_layer(Art.LETTER_LAYERS.find("grandmother_sheet")):return false
+    if not Bitmap.textures.has(TRAY_ART):
+        if not Bitmap.queued(TRAY_ART):
+            Bitmap.prepare_image(TRAY_ART)
+            return false
+        if Bitmap.preparing(TRAY_ART):return false
+        _tray()
+        return false
+    if _mask==null:
+        var path:=str(Art.get_binding("grandmother_sheet"))
+        if not Bitmap.queued("%s|%s"%[path,CROP]):
+            Bitmap.prepare_image(path,false,CROP,_punch)
+            return false
+        if Bitmap.preparing(path,CROP):return false
+        _cut()
+    return true
+
+static func _tray()->Texture2D:
+    if Bitmap.queued(TRAY_ART):
+        var pixels:=Bitmap.take_image(TRAY_ART)
+        if pixels!=null and not pixels.is_empty() and not Bitmap.textures.has(TRAY_ART):
+            Bitmap.textures[TRAY_ART]=ImageTexture.create_from_image(pixels)
+    return Bitmap.texture(TRAY_ART)
+
+static func _cut()->void:
+    # A direct resume may need to finish the same request on demand.
+    var path:=str(Art.get_binding("grandmother_sheet"))
+    var job:=Bitmap.take_prepared(path,false,CROP,_punch)
+    _mask=ImageTexture.create_from_image(job.pixels)
+
+static func _punch(raster:Image)->Image:
     raster.convert(Image.FORMAT_RGBA8)
     raster.resize(336,210,Image.INTERPOLATE_LANCZOS)
     for center:Vector2 in WINDOWS:
@@ -83,7 +116,7 @@ func _cut()->void:
                 var rim:=Color("ba9049") if y<0 else Color("ffea9f")
                 rim.a=smoothstep(RADIUS-.75,RADIUS+.25,dist)
                 raster.set_pixelv(Vector2i(center)+Vector2i(x,y),rim)
-    _mask=ImageTexture.create_from_image(raster)
+    return raster
 
 func _ledger()->void:
     # Loose runs, crossings and the paler ink of old entries. Every mark, including
@@ -133,7 +166,7 @@ func _wood(wood:Texture2D,src_y:int,src_h:int,y:int,h:int)->void:
     draw_texture_rect_region(wood,Rect2(TRAY_WIDTH-36,y,36,h),Rect2(335,src_y,36,src_h))
 
 func _letter_tray()->void:
-    var wood:=Bitmap.texture(TRAY_ART)
+    var wood:=_tray()
     draw_set_transform(TRAY_ORIGIN)
     draw_texture_rect(wood,Rect2(2,7,TRAY_WIDTH,367),false,Color("361c0c44"))
     _wood(wood,0,140,0,142)
