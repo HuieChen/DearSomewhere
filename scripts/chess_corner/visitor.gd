@@ -1,6 +1,7 @@
 extends Control
 const UI:=preload("res://scripts/ui/paper_ui.gd")
 const Cast:=preload("res://scripts/rebuild/authored_cast.gd")
+const Art:=preload("res://scripts/rebuild/authored_dialogue_art.gd")
 const Table:=preload("res://scripts/chess_corner/table.gd")
 const Words:=preload("res://scripts/chess_corner/words.gd")
 const Dialogue:=preload("res://scripts/rebuild/scene_dialogue.gd")
@@ -42,6 +43,7 @@ func refresh() -> void:
 	var next:String=host.campaign.chess_guest()
 	if next==guest:
 		_update_caption()
+		_sync_bubble()
 		return
 	guest=next
 	if is_instance_valid(figure):remove_child(figure);figure.queue_free()
@@ -53,7 +55,9 @@ func refresh() -> void:
 	figure.z_as_relative=false
 	figure.z_index=1
 	var height:float=200.0 if guest=="南星" else (Cast.CICI_WORLD_HEIGHT if guest=="community" else Cast.NEIGHBOUR_WORLD_HEIGHT)
-	var dims:=figure.texture.get_size()*height/figure.texture.get_height()
+	var dims:=Vector2.ZERO
+	if figure.texture!=null and figure.texture.get_height()>0:
+		dims=figure.texture.get_size()*height/figure.texture.get_height()
 	UI.place(figure,self,Rect2(FOOT-Vector2(dims.x*.5,height),dims))
 	if not is_instance_valid(bubble):
 		bubble=host._new_dialogue_bubble("")
@@ -61,8 +65,21 @@ func refresh() -> void:
 		UI.place(bubble,self,Rect2(0,0,104,69))
 		bubble.pressed.connect(approach)
 	move_child(bubble,-1)
-	bubble.position=FOOT+Vector2(dims.x*.18,-maxf(height,Cast.COURIER_WORLD_HEIGHT)-bubble.size.y-12.0)
 	_update_caption()
+	_sync_bubble()
+
+func _sync_bubble()->void:
+	if host.busy or host.view!="world" or is_instance_valid(host.modal) or not Art.painted(figure):
+		bubble.hide()
+		return
+	var local:=get_global_transform_with_canvas().affine_inverse()
+	var frame:Rect2=local*host.get_global_transform_with_canvas()*Rect2(Vector2.ZERO,host.size)
+	var body:=figure.get_transform()*Rect2(Vector2.ZERO,figure.size)
+	if not body.has_area() or not frame.has_point(body.position+body.size*Vector2(.5,.15)):
+		bubble.hide()
+		return
+	# The street places the cue alongside the other residents after the pan.
+	bubble.show()
 
 func _update_caption() -> void:
 	var title:String=host._tr("和 %s 交谈","Talk to %s")%guest_name()
@@ -73,13 +90,16 @@ func guest_name() -> String:
 	return host._tr(PROFILES[guest][0],PROFILES[guest][1])
 
 func approach() -> void:
-	if host.busy or is_instance_valid(host.modal):return
-	host.walker.walk_to(Vector2(FOOT.x-265,872),invite)
+	if host.busy or is_instance_valid(host.modal) or not bubble.is_visible_in_tree():return
+	_sync_bubble()
+	if not bubble.is_visible_in_tree():return
+	host.walker.walk_to(Vector2(FOOT.x-265,872),invite.bind(guest))
 
-func invite() -> void:
+func invite(expected:String="") -> void:
 	if host.busy or is_instance_valid(host.modal):return
 	refresh()
 	host.campaign._sync_chess_siri()
+	if not bubble.is_visible_in_tree() or (not expected.is_empty() and expected!=guest):return
 	host.get_node("ModalFocus").remember_opener(bubble)
 	if host.campaign.resume_visit(guest):return
 	_dialogue(false)

@@ -4,6 +4,7 @@ extends Control
 const Coast=preload("res://modules/letter_office/atelier/tide.gd")
 const Core = preload("res://scripts/rebuild/final_case_state.gd")
 const PhysicalArt = preload("res://scripts/rebuild/physical_art.gd")
+const SpeechArt = preload("res://scripts/rebuild/authored_dialogue_art.gd")
 const DraftStore = preload("res://scripts/rebuild/resolution_draft_store.gd")
 const PaperMap = preload("res://scripts/rebuild/final_paper_map.gd")
 const UI = preload("res://scripts/ui/paper_ui.gd")
@@ -129,6 +130,9 @@ var _title_action_pending:=false
 var _modal_dismissing_id:=0
 var _modal_input_shield:Control
 var _opening_passage:Control
+var _morning_actor:TextureRect
+var _morning_bubble:TextureButton
+var _morning_hit:TextureButton
 
 func _ready() -> void:
 	get_tree().auto_accept_quit=false
@@ -945,8 +949,8 @@ func _mount_morning_mossner()->void:
 	bubble.focus_mode=Control.FOCUS_ALL
 	bubble.z_index=8
 	bubble.texture_click_mask=preload("res://scripts/rebuild/authored_dialogue_art.gd").bubble_mask
-	var bubble_position:=Vector2(actor.get_rect().end.x+22.0,head_y+70.0)
 	var bubble_size:=Vector2(146,97)
+	var bubble_position:=SpeechArt.speech_position(actor.get_rect(),bubble_size,Rect2(Vector2.ZERO,PostOfficeInterior.DESIGN))
 	UI.place(bubble,room.canvas,Rect2(bubble_position,bubble_size))
 	var shadow:=TextureRect.new()
 	shadow.texture=bubble.texture_normal
@@ -993,10 +997,23 @@ func _mount_morning_mossner()->void:
 	var scene_scale:=Vector2(1600,900)/PostOfficeInterior.DESIGN
 	UI.place(body,stage,Rect2(actor_position*scene_scale,crop.get_size()*actor_scale*scene_scale))
 	body.pressed.connect(_open_mossner_guide)
+	_morning_actor=actor
+	_morning_bubble=bubble
+	_morning_hit=body
 	campaign._show_room_objects(room.room_index)
+
+func _sync_morning_speech()->void:
+	if not is_instance_valid(_morning_bubble) or not _morning_bubble.is_inside_tree():return
+	var room:=stage.get_node_or_null("PostOfficeInterior") as PostOfficeInterior
+	var present:=room!=null and room.room_index==0 and not room.transitioning and not is_instance_valid(modal) and SpeechArt.painted(_morning_actor)
+	var available:bool=present and _morning_bubble.get_meta("pending",false)
+	_morning_bubble.visible=available
+	if is_instance_valid(_morning_hit):_morning_hit.visible=available
 
 func _open_mossner_guide()->void:
 	if busy or is_instance_valid(modal) or not campaign.active() or post_office_room_index!=0:return
+	_sync_morning_speech()
+	if not is_instance_valid(_morning_bubble) or not _morning_bubble.is_visible_in_tree():return
 	if not campaign.counter_conversation_pending():return
 	if campaign._morning_seen():
 		campaign.open_current(false,true)
@@ -1006,67 +1023,78 @@ func _open_mossner_guide()->void:
 func resident_portrait(speaker:String, actor_id:String="")->Control:
 	var indoor:=stage.get_node_or_null("ShopResident") as Control
 	if is_instance_valid(indoor) and indoor.get_meta("speaker","")==speaker and indoor.is_visible_in_tree():return indoor
+	if view=="post_office_room" and speaker in ["Mossner","主管","莫斯纳"]:
+		return stage.find_child("OpeningMossner",true,false) as Control
 	if view!="world" or not is_instance_valid(_street_road):return null
 	if actor_id.is_empty():
 		var known:Variant=campaign.ACTORS.find_key(speaker)
 		if known!=null:actor_id=str(known)
 	for child in _street_road.world.get_children():
 		if not child is Control or not child.is_visible_in_tree():continue
-		if child.get_meta("depicted_speaker","")==speaker:return child
+		if child.name=="ChessVisitor" and not actor_id.is_empty() and child.guest==actor_id:return child.figure
+		if child.name=="RaccoonAtChess" and speaker=="小浣熊":return child
+		if not speaker.is_empty() and child.get_meta("depicted_speaker","")==speaker:return child
 		if actor_id.is_empty() or child.get_meta("campaign_resident","")!=actor_id:continue
 		if child is TextureRect:return child
 		if child.get_script()==preload("res://scripts/rebuild/food_truck_resident.gd"):return child.portrait
 	return null
 
-func offer_dialogue_cue(speaker:String, position:Vector2, accepted:Callable, english_name:String="", actor_id:String="")->void:
+func offer_dialogue_cue(speaker:String, position:Vector2, accepted:Callable, english_name:String="", actor_id:String="")->bool:
 	var actor:=resident_portrait(speaker,actor_id)
 	if not is_instance_valid(actor) and not actor_id.is_empty() and is_instance_valid(actors):
 		actor=actors.get_node_or_null("Resident_"+actor_id) as Control
+	if not SpeechArt.painted(actor):return false
+	if actor.get_parent().has_method("share_story_cue") and actor.get_parent().entering_shop:return false
 	var root:=_overlay(false,0.0,true)
 	root.name="ResidentDialogueCue"
 	var bubble := _new_dialogue_bubble("")
 	UI.place(bubble,root,Rect2(position,Vector2(104,69)))
-	bubble.pressed.connect(accepted,CONNECT_ONE_SHOT)
+	bubble.pressed.connect(func():
+		if modal!=root or _modal_dismissing_id!=0:return
+		_position_resident_cue(root)
+		if modal==root and accepted.is_valid():accepted.call(),CONNECT_ONE_SHOT)
 	var close := UI.paper_close(root,Rect2(position+Vector2(109,2),Vector2(32,32)),_dismiss_modal.bind(true))
 	root.set_meta("dialogue_cue_names",[speaker, english_name if not english_name.is_empty() else speaker])
 	close.name="DismissTalkPrompt"
-	if is_instance_valid(actor) or (view=="world" and is_instance_valid(walker)):
-		# Cache portraits, not their rectangles. Camera pans and walkers
-		# can still change their projection while the prompt is open.
-		var nearby:Array[WeakRef]=[]
-		if view=="world" and is_instance_valid(_street_road):
-			for child in _street_road.world.get_children():
-				if not child.has_meta("campaign_resident") and not child.has_meta("depicted_speaker"):continue
-				var portrait:=child as TextureRect
-				if child.get_script()==preload("res://scripts/rebuild/food_truck_resident.gd"):portrait=child.portrait
-				if is_instance_valid(portrait) and portrait!=actor:nearby.append(weakref(portrait))
-		root.set_meta("cue_bystanders",nearby)
-		root.set_meta("cue_anchor",weakref(actor if is_instance_valid(actor) else walker))
-		root.set_meta("courier_fallback",not is_instance_valid(actor))
-		_position_resident_cue(root)
+	var nearby:Array[WeakRef]=[]
+	if view=="world" and is_instance_valid(_street_road):
+		for child in _street_road.world.get_children():
+			var portrait:=child as TextureRect
+			if child.get_script()==preload("res://scripts/rebuild/food_truck_resident.gd"):portrait=child.portrait
+			elif child.name=="ChessVisitor":portrait=child.figure
+			elif not child.has_meta("scene_cast_id"):continue
+			if is_instance_valid(portrait) and portrait!=actor:nearby.append(weakref(portrait))
+	root.set_meta("cue_bystanders",nearby)
+	root.set_meta("cue_anchor",weakref(actor))
+	_position_resident_cue(root)
+	if modal!=root:return false
 	_refresh_dialogue_cue(root)
 	bubble.grab_focus.call_deferred()
+	return true
 
 func _position_resident_cue(panel:Control)->void:
 	var actor:Control=panel.get_meta("cue_anchor").get_ref()
-	if not is_instance_valid(actor):return
+	if not SpeechArt.painted(actor) or not stage.is_ancestor_of(actor) or (actor.get_parent().has_method("share_story_cue") and actor.get_parent().entering_shop):
+		if panel==modal:_close()
+		return
 	var to_panel:=panel.get_global_transform_with_canvas().affine_inverse()
 	var courier:=Rect2()
 	if view=="world" and is_instance_valid(walker):
 		courier=to_panel*walker.get_global_transform_with_canvas()*walker._actor_rect()
 	var body:=to_panel*actor.get_global_transform_with_canvas()*Rect2(Vector2.ZERO,actor.size)
-	if panel.get_meta("courier_fallback"):
-		body=courier
+	if not body.has_area() or not Rect2(Vector2.ZERO,panel.size).has_point(body.position+body.size*Vector2(.5,.15)):
+		if panel==modal:_close()
+		return
 	var cue:=panel.get_node("TalkPrompt") as Control
 	var close:=panel.get_node("DismissTalkPrompt") as Control
 	var extent:=Vector2(cue.size.x+5+close.size.x,maxf(cue.size.y,close.size.y+2))
 	var others:Array[Rect2]=[]
-	if courier.has_area() and not panel.get_meta("courier_fallback"):others.append(courier)
+	if courier.has_area():others.append(courier)
 	for ref:WeakRef in panel.get_meta("cue_bystanders"):
 		var portrait:=ref.get_ref() as TextureRect
-		if not is_instance_valid(portrait) or not portrait.is_visible_in_tree():continue
+		if not SpeechArt.painted(portrait):continue
 		others.append(to_panel*portrait.get_global_transform_with_canvas()*Rect2(Vector2.ZERO,portrait.size))
-	cue.position=preload("res://scripts/rebuild/authored_dialogue_art.gd").speech_position(body,extent,Rect2(Vector2.ZERO,panel.size),others)
+	cue.position=SpeechArt.speech_position(body,extent,Rect2(Vector2.ZERO,panel.size),others)
 	close.position=cue.position+Vector2(cue.size.x+5,2)
 
 func _refresh_dialogue_cue(panel:Control)->void:
@@ -1078,6 +1106,7 @@ func _new_dialogue_bubble(label:String)->TextureButton:
 	var bubble:=TextureButton.new()
 	bubble.name="TalkPrompt"
 	bubble.texture_normal=preload("res://scripts/rebuild/authored_dialogue_art.gd").texture("cat_bubble.png")
+	bubble.texture_click_mask=SpeechArt.bubble_mask
 	bubble.ignore_texture_size=true
 	bubble.stretch_mode=TextureButton.STRETCH_SCALE
 	bubble.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
@@ -1091,7 +1120,7 @@ func _new_dialogue_bubble(label:String)->TextureButton:
 
 func _begin_briefing() -> void:
 	if view not in ["counter","post_office_room"]:return
-	offer_dialogue_cue("主管",Vector2(1034,268),_show_opening_briefing,"Supervisor")
+	if not offer_dialogue_cue("主管",Vector2(1034,268),_show_opening_briefing,"Supervisor"):_show_opening_briefing()
 
 func _show_opening_briefing()->void:
 	_close()
@@ -1279,6 +1308,7 @@ func _use_chess_bubble()->bool:
 	if view!="world" or busy or is_instance_valid(modal) or not is_instance_valid(_street_road):return false
 	var visitor:Control=_street_road.world.get_node_or_null("ChessVisitor") as Control
 	if not is_instance_valid(visitor) or absf(walker.foot.x-ChessVisitor.FOOT.x)>290:return false
+	if not is_instance_valid(visitor.bubble) or not visitor.bubble.is_visible_in_tree():return false
 	if campaign.active() and campaign.at("chess_stall") and get_viewport().gui_get_focus_owner()!=visitor.bubble:
 		var step:Dictionary=campaign.journey.current_step()
 		if step.get("place")=="chess_stall" and not visitor.appointment():
@@ -1361,13 +1391,8 @@ func _track_conversation_actors(dialogue: SceneDialogue, actor_id: String) -> vo
 	var courier: CanvasItem
 	if view == "world" and is_instance_valid(_street_road):
 		courier = walker
-		var actor: Control = _street_road.world.get_node_or_null("Resident_" + actor_id)
-		if is_instance_valid(actor): resident = actor.portrait
-		# The chess visitor and street resident have separate nodes. When
-		# the speaker is already at the board, blend the visible guest.
-		var visitor = _street_road.world.get_node_or_null("ChessVisitor")
-		if visitor != null and not actor_id.is_empty() and visitor.guest == actor_id and is_instance_valid(visitor.figure) and visitor.figure.is_visible_in_tree():
-			resident = visitor.figure
+		# Fade the same figure the player selected, including temporary visitors.
+		resident = resident_portrait(str(campaign.ACTORS.get(actor_id, "")), actor_id)
 	elif view in SHOP_INTERIORS:
 		resident = stage.get_node_or_null("ShopResident") as TextureRect
 		# Close-ups have no walker to sample once the street is unmounted.
@@ -1445,6 +1470,23 @@ func _process(_delta:float)->void:
 	if is_instance_valid(modal) and modal.has_meta("cue_anchor"):_position_resident_cue(modal)
 	if view=="world" and is_instance_valid(_street_road):
 		_refresh_shop_fronts()
+	elif view in SHOP_INTERIORS and is_instance_valid(stage):
+		_sync_shop_speech()
+	elif view=="post_office_room" and is_instance_valid(stage):
+		_sync_morning_speech()
+
+func _sync_shop_speech()->void:
+	var cue:=stage.get_node_or_null("ShopConversation") as BaseButton
+	if cue==null:return
+	var resident:=stage.get_node_or_null("ShopResident") as Control
+	var can_talk:=not busy and not is_instance_valid(modal) and SpeechArt.painted(resident)
+	if can_talk:
+		var body:=resident.get_transform()*Rect2(Vector2.ZERO,resident.size)
+		can_talk=Rect2(Vector2.ZERO,stage.size).has_point(body.position+body.size*Vector2(.5,.15))
+		if can_talk:cue.position=SpeechArt.speech_position(body,cue.size,Rect2(Vector2.ZERO,stage.size))
+	cue.visible=can_talk and cue.get_meta("available",true)
+	var face:=stage.get_node_or_null("TalkToMaya" if view=="bookstore" else "TalkToShopKeeper") as Control
+	if face!=null:face.visible=can_talk
 
 func _shop_actor(place:String)->String:
 	var current:Dictionary=campaign.journey.current_step()
@@ -1506,8 +1548,9 @@ func _shop_room(place: String) -> void:
 			"guitarist": _tr("与 Theo 交谈", "Talk to Theo")
 		}[actor]
 		var talk := _new_dialogue_bubble(label)
-		UI.place(talk,stage,Rect2(resident.position+Vector2(resident.size.x+6,resident.size.y*.08),Vector2(104,69)))
+		UI.place(talk,stage,Rect2(SpeechArt.speech_position(resident.get_rect(),Vector2(104,69),Rect2(Vector2.ZERO,stage.size)),Vector2(104,69)))
 		talk.pressed.connect(func():
+			if busy or is_instance_valid(modal) or not SpeechArt.painted(resident):return
 			if campaign.resume_visit(actor):return
 			if place=="tarot_shop":
 				if not campaign.offer_tarot_return():ChessVisitor.tarot_invite(self)
@@ -1711,7 +1754,9 @@ func _world(arrival:String="") -> void:
 			UI.place(talk,road.world,Rect2(figure[2]-Vector2(dims.x*.5,dims.y),dims))
 			var destination:Vector2=figure[2]+Vector2(150 if actor_id=="FoodTruckGuest" and not loop_day else -160,0)
 			talk.pressed.connect(func():
-				if road.can_walk.call():walker.walk_to(destination,func():_supplied_conversation(actor_id)))
+				if road.can_interact.call() and SpeechArt.painted(neighbour):
+					walker.walk_to(destination,func():
+						if road.can_interact.call() and SpeechArt.painted(neighbour):_supplied_conversation(actor_id)))
 		var pigment:=ShaderMaterial.new();pigment.shader=preload("res://scripts/rebuild/character_palette.gdshader");neighbour.material=pigment
 	if road.family=="community":
 		campaign.mount_weekday_stall(road)
@@ -1725,8 +1770,9 @@ func _world(arrival:String="") -> void:
 		for state in ["normal","hover","pressed","focus"]:talk.add_theme_stylebox_override(state,StyleBoxEmpty.new())
 		UI.place(talk,road.world,Rect2(beetman.position,beetman.size))
 		talk.pressed.connect(func():
-			if road.can_walk.call():
-				walker.walk_to(Vector2(AuthoredCast.BEETMAN_WORLD_FOOT.x-160,872),func():_supplied_conversation("BEETMAN")))
+			if road.can_interact.call() and SpeechArt.painted(beetman):
+				walker.walk_to(Vector2(AuthoredCast.BEETMAN_WORLD_FOOT.x-160,872),func():
+					if road.can_interact.call() and SpeechArt.painted(beetman):_supplied_conversation("BEETMAN")))
 		_add_supplied_world_chibi(road,"南星","NanxingWorld",AuthoredCast.NANXING_WORLD_FOOT,street_height)
 	# The doorway stays reachable around residents; their visible speech bubbles take the click.
 	_install_shop_doors(road)
@@ -1751,7 +1797,7 @@ func _world(arrival:String="") -> void:
 		actor.foot=resident.foot
 		actor.actor_height=resident.height
 		actor.courier=walker
-		actor.allowed=road.can_walk
+		actor.allowed=road.can_interact
 		actor.locale=func():return preferences.values.language
 		UI.place(actor,road.world,Rect2(Vector2.ZERO,road.world.size))
 		actor.talk_requested.connect(func():
@@ -1767,6 +1813,7 @@ func _world(arrival:String="") -> void:
 	if campaign.active():preload("res://scripts/campaign/heirloom_outings.gd").mount_street(self,road)
 	campaign.mount()
 	if not campaign.active():campaign.refresh_street_residents()
+	preload("res://scripts/rebuild/street_speech.gd").new().install(self,road)
 	if not arrival.is_empty():
 		var reach:=_shop_entry_range(arrival) if arrival in SHOP_INTERIORS and _shop_fronts.has(arrival) else Vector2(-INF,INF)
 		preload("res://scripts/rebuild/street_arrival.gd").make_room(road,reach)
@@ -2407,10 +2454,12 @@ func _close(user_feedback:bool=false) -> void:
 		var camera_ui=reference.get_ref()
 		if is_instance_valid(camera_ui):camera_ui.show()
 	_camera_hidden_ui.clear()
+	var restore_cast:=not _closeup_hidden_residents.is_empty() and view=="world" and is_instance_valid(_street_road)
 	for reference:WeakRef in _closeup_hidden_residents:
 		var resident=reference.get_ref()
-		if is_instance_valid(resident):resident.show()
+		if is_instance_valid(resident) and is_instance_valid(stage) and stage.is_ancestor_of(resident):resident.show()
 	_closeup_hidden_residents.clear()
+	if restore_cast and campaign.active():campaign.refresh_street_residents()
 	if view in SHOP_INTERIORS and campaign.active() and is_instance_valid(stage):campaign.refresh_conversation_cues()
 	var carried_icon:=stage.find_child("CarriedLetter",true,false) if is_instance_valid(stage) else null
 	if is_instance_valid(carried_icon):

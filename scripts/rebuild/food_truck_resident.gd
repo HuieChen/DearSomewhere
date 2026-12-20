@@ -13,7 +13,9 @@ var _story_cue:Button
 var greeting:Label
 var portrait:TextureRect
 var ready_to_talk:=false
+var wants_bubble:=false
 var conversation_requested := false
+var _request_command := -1
 var conversation_kind:="news"
 var entering_shop := false
 var _has_daily_stop := false
@@ -146,18 +148,31 @@ func _walk_to_daily_stop(delta: float) -> void:
 	_place_feet(next, lift)
 	if next == _daily_stop: _walk_distance = 0.0
 
+func available()->bool:
+	return is_instance_valid(courier) and not entering_shop and Art.painted(portrait) and (not allowed.is_valid() or allowed.call())
+
 func _process(delta:float)->void:
-	if not is_instance_valid(courier):return
-	var can_interact: bool = not allowed.is_valid() or allowed.call()
-	var present := is_visible_in_tree() and not entering_shop
+	var present := not entering_shop and Art.painted(portrait)
+	var can_interact: bool = is_instance_valid(courier) and (not allowed.is_valid() or allowed.call())
+	if conversation_requested and (not present or not can_interact or courier._command!=_request_command):
+		conversation_requested=false
 	if present and can_interact and _has_daily_stop and foot != _daily_stop:
 		if character_id == "grocer":
 			_try_change_grocer_stop()
 		else:
 			_walk_to_daily_stop(delta)
 	ready_to_talk=present and can_interact and absf(courier.foot.x-foot.x)<290.0
+	if conversation_requested and not courier.walking and not ready_to_talk:conversation_requested=false
+	var hit:=get_node("TalkToChef") as Button
+	hit.visible=present and can_interact
+	wants_bubble=false
+	if not is_instance_valid(portrait) or not is_instance_valid(courier):
+		bubble.hide()
+		return
+	hit.position=portrait.position
 	# An open shop still needs its invitation after the resident's news is read.
-	bubble.visible = ready_to_talk and not is_instance_valid(_story_cue) and (conversation_requested or has_meta("shop_keeper") or not conversation_kind.is_empty())
+	wants_bubble = ready_to_talk and not is_instance_valid(_story_cue) and (conversation_requested or has_meta("shop_keeper") or not conversation_kind.is_empty())
+	if not wants_bubble:bubble.hide()
 	portrait.modulate=courier.modulate
 	if _contact:_contact.self_modulate.a=portrait.self_modulate.a
 # The escort moved only the painted portrait, never the street anchor.
@@ -173,6 +188,8 @@ func return_to_hatch()->void:
 
 func enter_door(door: Vector2, arrived: Callable) -> void:
 	entering_shop = true
+	conversation_requested=false
+	if is_instance_valid(_story_cue):_story_cue.hide()
 	ready_to_talk = false
 	bubble.hide()
 	get_node("TalkToChef").hide()
@@ -193,13 +210,17 @@ func enter_door(door: Vector2, arrived: Callable) -> void:
 		arrived.call())
 
 func _approach()->void:
-	if entering_shop:return
-	if allowed.is_valid() and not allowed.call():return
+	if not available():return
+	if is_instance_valid(_story_cue) and _story_cue.is_visible_in_tree():
+		courier.cancel()
+		_story_cue.pressed.emit()
+		return
 	conversation_requested = true
 	if not ready_to_talk:
 		courier.walk_to(foot - Vector2(160, 0))
+	_request_command=courier._command
 func _talk()->void:
-	if allowed.is_valid() and not allowed.call():return
+	if not available() or not bubble.is_visible_in_tree():return
 	if absf(courier.foot.x-foot.x)>300:return
 	conversation_requested = false
 	courier.cancel();bubble.hide();talk_requested.emit()

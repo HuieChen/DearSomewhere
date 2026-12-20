@@ -41,7 +41,8 @@ func run()->void:
         var bubble:=node("ShopConversation")
         if not verify(actor!=null and bubble!=null,"present keeper in "+shop):quit(1);return
         verify(actor.size.y>=520 and absf(actor.size.aspect()-actor.texture.get_size().aspect())<.002,"original undistorted, door-height resident in "+shop)
-        verify(bubble.position.x>=actor.get_rect().end.x and bubble.position.y<actor.get_rect().get_center().y,"bubble sits beside the head in "+shop)
+        var gap:=actor.position.y-bubble.get_rect().end.y
+        verify(gap>=10 and gap<=20 and bubble.position.x<actor.get_rect().end.x and bubble.get_rect().end.x>actor.position.x and Rect2(0,0,1600,900).encloses(bubble.get_rect()),"bubble sits just above the head in "+shop)
         await shot(shop)
         var cue_visible:=bubble.visible
         await click("ShopConversation" if cue_visible else ("TalkToMaya" if shop=="bookstore" else "TalkToShopKeeper"))

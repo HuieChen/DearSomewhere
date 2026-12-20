@@ -37,6 +37,17 @@ static func upload_first_conversation(host:Node)->void:
 		if Cast.prepare_one("mossner_portrait"):return
 		await tree.process_frame
 
+static func painted(actor:Control)->bool:
+	if not is_instance_valid(actor) or actor.is_queued_for_deletion() or not actor.is_visible_in_tree():return false
+	if actor is TextureRect and actor.texture==null:return false
+	var opacity:=actor.self_modulate.a
+	var layer:Node=actor
+	while layer is CanvasItem:
+		opacity*=layer.modulate.a
+		if opacity<.1 or layer.is_queued_for_deletion():return false
+		layer=layer.get_parent()
+	return actor.size.x>0 and actor.size.y>0
+
 # Use the whole cue, including its dismiss button, for edge clearance.
 # Measure in the parent canvas so zoom and the courier's camera cancel out.
 static func speech_position(body:Rect2,extent:Vector2,frame:Rect2,others:Array[Rect2]=[])->Vector2:

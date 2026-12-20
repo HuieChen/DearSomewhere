@@ -134,6 +134,16 @@ var task_hud_day:=0
 var task_hud_text:=""
 var task_hud_mark:=""
 var task_hud_checks:Array[String]=[]
+# Keep a single keyboard target for the errand. Only the inked part of
+# its picture catches the pointer, just like the ordinary chat prompt.
+class StreetInvitation extends Button:
+    var outline:BitMap
+    func _has_point(point:Vector2)->bool:
+        if not Rect2(Vector2.ZERO,size).has_point(point):return false
+        if outline==null:return true
+        var pixel:=Vector2i(point/size*Vector2(outline.get_size()))
+        return outline.get_bit(pixel.x,pixel.y)
+
 var target:Button
 var music:AudioStreamPlayer
 const MUSIC_CARD_TRACK := preload("res://assets/audio/story/kaiju_card.wav")
@@ -483,6 +493,7 @@ func resident_cue(id:String)->String:
         var heard:Array=_heard_referrals(journey.token(),journey.work(journey.current_id()))
         if current.get("speaker","")==speaker or (_recognizes_letter(journey.token(),speaker) and speaker not in heard):
             return "news"
+    if id=="community" and journey.token() in ["returned_mayor:2","dog_gift:1","mayor:4"]:return ""
     if _hosts_visit(id,current):return "delivery"
     if id=="lookout" and journey.state.events.rae.done and int(journey.state.flags.get("rae_memories_heard",0))<journey.event("rae").get("revisits",[]).size():return "news"
     if id=="TarotGuest" and host.view=="tarot_shop" and not host.stage.get_meta("tarot_invited",false):return "news"
@@ -501,7 +512,8 @@ func refresh_conversation_cues()->void:
         var cue:=host.stage.get_node_or_null("ShopConversation") as BaseButton
         if cue!=null:
             var kind:=resident_cue(host._shop_actor(host.view))
-            cue.visible=kind!="" and not (host.modal is Dialogue)
+            cue.set_meta("available",not kind.is_empty())
+            host._sync_shop_speech()
             var mark:=cue.get_node_or_null("SpeechMark") as Label
             if mark!=null:mark.text="!" if kind=="delivery" else "…"
 
@@ -538,10 +550,12 @@ func mount_weekday_stall(road:Control)->void:
     talk.accessibility_name=host._tr("和夏透明说话","Talk to Xia Touming")
     talk.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
     UI.place(talk,figure,Rect2(Vector2.ZERO,dims))
+    var still_here:=func()->bool:
+        return is_instance_valid(road) and host._street_road==road and road.can_interact.call() and host.SpeechArt.painted(figure)
     talk.pressed.connect(func():
-        if road.can_walk.call() and figure.is_visible_in_tree():
+        if still_here.call():
             host.walker.walk_to(Vector2(x-105,872),func():
-                if figure.is_visible_in_tree():host._supplied_conversation("TarotGuest",true)))
+                if still_here.call():host._supplied_conversation("TarotGuest",true)))
 
 func street_guest(family:String)->String:
     if family=="postal":return chess_guest()
@@ -951,38 +965,72 @@ func mount(spread_arrival:bool=false)->void:
         _mount_dropped_card(place)
         return
     var label:String=_interaction_label(current)
-    target=UI.button(host._street_road.world,"",Rect2(_anchor(place)-60,670,140,55),func():
-        if host.busy or is_instance_valid(host.modal):return
-        if place=="community_center" and current.get("handoff_item","")!="bone":
-            # From the street, one press is already the invitation to talk.
-            # Leave Anne where she stands if close, or walk up beside Star South.
-            if at(place):open_current(false,true)
-            else:host.walker.walk_to(Vector2(_anchor(place)-160.0,872),open_current.bind(false,true))
-            return
-        var on_arrival := open_current.bind(false,true) if current.get("speaker","")=="周晓六" else open_current
-        host.walker.walk_to(Vector2(_anchor(place),872),on_arrival))
+    var request:=RefCounted.new()
+    var approach:=func():
+        if not _current_invitation(request):return
+        var start:=func():
+            if _current_invitation(request) and at(place):open_current(false,true)
+        if at(place):start.call()
+        else:
+            var x:=_anchor(place)
+            if place=="community_center":x-=160.0
+            host.walker.walk_to(Vector2(x,872),start)
+    var figure_hit:bool=is_instance_valid(supplied_actor) and (SuppliedCast.CHIBIS.has(str(current.get("speaker",""))) or current.get("speaker","") in ["Arthur","小浣熊"] or current.get("handoff_item","")=="bone")
+    var person:=_street_speaker(current)
+    # The child and neighbour are heard from inside the house. Leave the
+    # address actionable without putting a speech bubble over an empty lane.
+    if not figure_hit and not is_instance_valid(person):
+        target=UI.paper_action(host._street_road.world,label,Rect2(_anchor(place)-118,406,236,52),approach)
+        target.set_meta("place_action",true)
+        target.set_meta("invitation",request)
+        target.set_meta("step",journey.token())
+        target.name="CampaignInteract"
+        target.z_index=3
+        target.accessibility_name=label
+        return
+    if figure_hit:
+        target=UI.button(host._street_road.world,"",Rect2(_anchor(place)-60,670,140,55),approach)
+    else:
+        target=StreetInvitation.new()
+        UI.place(target,host._street_road.world,Rect2(Vector2.ZERO,Vector2(104,69)))
+        target.add_child(preload("res://scripts/ui/button_press_feedback.gd").new())
+        target.mouse_entered.connect(host.sound.play.bind("title_hover"))
+        target.pressed.connect(host.sound.play.bind("paper"))
+        target.pressed.connect(approach)
     target.name="CampaignInteract";target.z_index=3
+    target.set_meta("invitation",request)
+    target.set_meta("step",journey.token())
     DailyDesk.bare(target)
     target.accessibility_name=label
     target.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
-    if is_instance_valid(supplied_actor) and (SuppliedCast.CHIBIS.has(str(current.get("speaker",""))) or current.get("speaker","") in ["Arthur","小浣熊"] or current.get("handoff_item","")=="bone"):
+    if figure_hit:
+        if supplied_actor.name!="RaccoonAtChess":target.set_meta("body_owner",weakref(supplied_actor))
         target.position=supplied_actor.position
         target.size=supplied_actor.size
         if supplied_actor.name=="RaccoonAtChess":_sync_chess_siri()
         target.text=""
         if current.get("speaker","")=="周晓六":
             _add_xiaoliu_bubble(target)
-    elif place=="community_center":
-        _mount_community_cue(current)
     else:
-        # This is a location cue without a portrait. Its hit area must travel
-        # with the icon, above the lane where the courier and neighbours walk.
-        var cue:TextureButton=_street_bubble(label)
-        cue.mouse_filter=Control.MOUSE_FILTER_IGNORE
-        cue.focus_mode=Control.FOCUS_NONE
-        target.size=Vector2(104,69)
-        target.position=Vector2(_anchor(place)-target.size.x*.5,850.0-maxf(AuthoredCast.NEIGHBOUR_WORLD_HEIGHT,AuthoredCast.COURIER_WORLD_HEIGHT)-target.size.y-12.0)
-        UI.place(cue,target,Rect2(Vector2.ZERO,target.size))
+        _mount_resident_cue(person,label,place=="community_center")
+
+func _current_invitation(request:RefCounted)->bool:
+    if host.busy or host.view!="world" or is_instance_valid(host.modal):return false
+    if not is_instance_valid(target) or not target.is_visible_in_tree() or not target.has_meta("invitation"):return false
+    if target.get_meta("invitation")!=request or target.get_meta("step")!=journey.token():return false
+    for key in ["street_speaker","body_owner","held_by"]:
+        if not target.has_meta(key):continue
+        var actor:=target.get_meta(key).get_ref() as Control
+        if not host.SpeechArt.painted(actor) or not host._street_road.world.is_ancestor_of(actor):return false
+        if actor.get_parent().has_method("share_story_cue") and actor.get_parent().entering_shop:return false
+    return true
+
+func _street_speaker(current:Dictionary)->Control:
+    if journey.token() in ["returned_mayor:2","dog_gift:1","anonymous:3"]:return supplied_actor
+    var who:String=current.get("speaker","")
+    var id:String=VISIT_HOSTS.get(journey.token(),"")
+    if who.is_empty() and id.is_empty():return null
+    return host.resident_portrait(who if not who.is_empty() else ACTORS[id],id)
 
 func _street_bubble(label:String)->TextureButton:
     var cue:TextureButton=host._new_dialogue_bubble(label)
@@ -994,26 +1042,23 @@ func _street_bubble(label:String)->TextureButton:
     dots.add_theme_font_size_override("font_size",27)
     return cue
 
-func _mount_community_cue(current:Dictionary)->void:
-    var cue:TextureButton=_street_bubble("")
-    cue.name="CommunityConversation"
+func _mount_resident_cue(person:Control,label:String,community:bool)->void:
+    var cue:TextureButton=_street_bubble(label)
+    cue.name="CommunityConversation" if community else "StreetConversation"
+    (target as StreetInvitation).outline=cue.texture_click_mask
+    target.set_meta("street_speaker",weakref(person))
     # The bare campaign button owns both focus and the entire visible cue.
     cue.mouse_filter=Control.MOUSE_FILTER_IGNORE
     cue.focus_mode=Control.FOCUS_NONE
     target.size=Vector2(104,69)
     target.pivot_offset=target.size*.5
     UI.place(cue,target,Rect2(Vector2.ZERO,target.size))
-    var keeper=host._street_road.world.get_node_or_null("Resident_community")
-    # The desk and project register belong to cici. Wednesday's visitor
-    # and the two photo/reply choices have their own scene figures.
-    if (current.get("speaker","")=="cici" or journey.token() in ["mayor:2","visible:1"]) and is_instance_valid(keeper) and keeper.visible:
+    var keeper=person.get_parent()
+    if keeper.has_method("share_story_cue"):
         keeper.share_story_cue(target)
         if keeper.conversation_kind=="delivery":cue.get_node("SpeechMark").text="!"
-        return
-    var foot:=AuthoredCast.NANXING_WORLD_FOOT
-    if is_instance_valid(supplied_actor):
-        foot=supplied_actor.position+supplied_actor.size*Vector2(.5,1)
-    target.position=foot-Vector2(target.size.x*.5,AuthoredCast.NEIGHBOUR_WORLD_HEIGHT+target.size.y+12.0)
+    else:
+        target.position=person.position+Vector2((person.size.x-target.size.x)*.5,-target.size.y-12)
 
 func _mount_dropped_card(place: String) -> void:
     var x:=_anchor(place)
@@ -1109,11 +1154,10 @@ func counter_conversation_pending()->bool:
     return current.get("place")=="post_office" and current.get("kind")=="talk" and current.get("speaker")=="Mossner"
 
 func _morning_prompt(index:int)->void:
-    var speaking:bool=is_instance_valid(host.modal) and host.modal.is_inside_tree() and host.modal.has_meta("morning_closeup")
-    var available:=index==0 and not speaking and counter_conversation_pending()
-    for item_name:String in ["OpeningMossnerBubble","TalkToOpeningMossner"]:
-        var cue:=host.stage.find_child(item_name,true,false) as Control
-        if cue!=null:cue.visible=available
+    var cue:=host.stage.find_child("OpeningMossnerBubble",true,false) as Control
+    if cue!=null:
+        cue.set_meta("pending",index==0 and counter_conversation_pending())
+        host._sync_morning_speech()
 
 # The panorama changes without a new scene or a completed step.
 # Host has already switched the active counter, desk and exit.
@@ -1208,6 +1252,7 @@ func _sync_chess_siri()->void:
     if held:
         var body:Rect2=visitor.figure.get_rect()
         area=Rect2(visitor.position+body.position+body.size*Vector2(.28,.32),body.size*Vector2(.72,.35))
+    target.set_meta("held_by",weakref(visitor.figure if held else floor_siri))
     target.position=area.position
     target.size=area.size
 
@@ -1266,9 +1311,13 @@ func _mount_supplied_actor()->void:
         talk.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
         UI.place(talk,supplied_actor,Rect2(Vector2.ZERO,supplied_actor.size))
         _add_xiaoliu_bubble(talk)
+        var artist:=supplied_actor
+        var still_here:=func()->bool:
+            return is_instance_valid(artist) and artist==supplied_actor and host.SpeechArt.painted(artist) and is_instance_valid(host._street_road) and host._street_road.can_interact.call() and host._street_road.world.is_ancestor_of(artist)
         talk.pressed.connect(func():
-            if host.busy or is_instance_valid(host.modal):return
+            if not still_here.call():return
             host.walker.walk_to(Vector2(_anchor("residential")-105,872),func():
+                if not still_here.call():return
                 var turns := [
                     {"speaker":"周晓六","zh":"帮我按一下这张，好吗？风一吹，刚排好的又乱了。","en":"Would you hold this one down? I just got them in order and the wind’s caught them again."},
                     {"speaker":"Anne","zh":"我按着了。你慢慢排。","en":"I’ve got it. Take your time."}]
@@ -1300,7 +1349,7 @@ func interact_here(approach_card:bool=false)->bool:
             return true
     if host.view in host.SHOP_INTERIORS:
         var bubble:=host.stage.get_node_or_null("ShopConversation") as BaseButton
-        if bubble!=null and not host.stage.has_node("CampaignInteract"):
+        if bubble!=null and bubble.is_visible_in_tree() and not bubble.disabled and not host.stage.has_node("CampaignInteract"):
             bubble.pressed.emit()
             return true
     var current:Dictionary=journey.current_step()
@@ -1312,6 +1361,10 @@ func interact_here(approach_card:bool=false)->bool:
         var card:=target.get_node_or_null("DroppedMusicCard") as MusicPopUp
         if card==null:return false
         _approach_ground_card(card,x)
+        return true
+    if host.view=="world" and is_instance_valid(target) and target.has_meta("invitation"):
+        if not _current_invitation(target.get_meta("invitation")):return false
+        target.pressed.emit()
         return true
     open_current()
     return true
@@ -2176,7 +2229,10 @@ func _talk(current:Dictionary, after_conversation:Callable=Callable(), from_dial
             _start_conversation(current,after_conversation)
         else:
             host._close(true)
-    host.offer_dialogue_cue(str(current.speaker),where,begin,str(EN_SPEAKERS.get(current.speaker,current.speaker)))
+    if not host.offer_dialogue_cue(str(current.speaker),where,begin,str(EN_SPEAKERS.get(current.speaker,current.speaker))):
+        # Required exchanges at a doorway or on paper can have no street sprite.
+        if not current.get("ambient",false):begin.call()
+        elif is_instance_valid(host.walker) and not is_instance_valid(host.modal):host.walker.manual_enabled=true
 
 func _test_arthur_radio(current: Dictionary, after_conversation: Callable) -> void:
     host._close()
@@ -2261,8 +2317,8 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
     if current.speaker=="小浣熊":portrait=""
     if host.view == "world":
         host._hide_courier_for_closeup(true)
-        # Saturday's street figure is supplied by the story, outside the resident registry.
-        if current.speaker=="周晓六" and is_instance_valid(supplied_actor) and supplied_actor.get_meta("depicted_speaker","")==current.speaker:
+        # The campaign also supplies visiting speakers outside the resident registry.
+        if is_instance_valid(supplied_actor) and supplied_actor.get_meta("depicted_speaker","")==current.speaker:
             dialogue.track_scene_actors(host.walker,supplied_actor)
         else:
             host._track_conversation_actors(dialogue, str(ACTORS.find_key(str(current.speaker))))

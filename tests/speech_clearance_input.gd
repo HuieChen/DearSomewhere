@@ -53,6 +53,11 @@ func nearby(speaker: Control) -> void:
 
 func run() -> void:
     var en := "--english" in OS.get_cmdline_user_args()
+    if DisplayServer.get_name() == "headless" or DirAccess.make_dir_recursive_absolute(evidence) != OK:
+        push_error("Speech clearance needs a rendered window and writable --qa-out.")
+        quit(2)
+        return
+    root.unfocusable = true
     root.content_scale_size = Vector2i(1600,900)
     root.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
     root.size = Vector2i(960,540) if en else Vector2i(1600,900)
@@ -65,15 +70,20 @@ func run() -> void:
     var closeup:=Rect2(488,4,300,506)
     var clear:=Rect2(Art.speech_position(closeup,block,frame,[neighbour]),block)
     verify(not clear.intersects(closeup) and not clear.intersects(neighbour) and frame.encloses(clear),"use the free side beside two close-up heads")
+    var folder:="user://qa/clearance-%d/" % Time.get_ticks_usec()
     host=Host.new()
     host.allow_display_changes=false
+    host.preferences_path=folder+"preferences.json"
     root.add_child(host)
     host.size=frame.size
     host.preferences.values.language="en" if en else "zh"
     var j=host.campaign.journey
-    host.core.save_path="user://qa/clearance/world.json"
-    j.path="user://qa/clearance/campaign.json"
-    j.new_journey()
+    host.core.save_path=folder+"world.json"
+    host.core.new_game()
+    j.path=folder+"campaign.json"
+    if not verify(j.new_journey(),"isolated round"):
+        quit(1)
+        return
     j.state.intro_seen=true
     host.core.state.location="community_center"
     host._world("market")
@@ -96,12 +106,14 @@ func run() -> void:
         else:await click("TalkPrompt")
         await settle(.12)
         verify(not is_instance_valid(host.modal) and calls==maxi(0,day-2),"dismiss or accept once on day %d"%day)
+    var accepted_before:=calls
     host.offer_dialogue_cue("访客",Vector2.ZERO,pressed,"Visitor")
     await settle(.2)
-    inspect_prompt(host.walker.get_global_transform()*host.walker._actor_rect())
-    await shot("courier-anchor")
-    await click("DismissTalkPrompt")
-    verify(not is_instance_valid(host.modal) and calls==3,"unidentified resident can be dismissed")
+    verify(node("TalkPrompt")==null and node("DismissTalkPrompt")==null,"no floating prompt or close button over Anne for a missing speaker")
+    verify(not is_instance_valid(host.modal) and host.walker.manual_enabled,"no invisible overlay blocking the street")
+    verify(calls==accepted_before,"absence does not trigger the conversation")
+    await shot("no-visitor")
+    if is_instance_valid(host.modal):host._close()
     host.core.state.location="chess_stall"
     host._world("chess_stall")
     await settle(.5)
@@ -115,6 +127,8 @@ func run() -> void:
             if is_instance_valid(host.modal):break
             await process_frame
         verify(is_instance_valid(host.modal),"relocated chess cue accepts input")
-    host.sound.shutdown()
     print("SPEECH_CLEARANCE ",checks," checks / ",errors.size()," failures")
-    quit(0 if errors.is_empty() else 1)
+    if errors.is_empty():root.propagate_notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+    else:
+        host.sound.shutdown()
+        quit(1)

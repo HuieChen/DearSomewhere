@@ -78,6 +78,9 @@ static func low_shelf(game:Control)->void:
 
 static func open(game:Control,route:String,opener:String)->void:
 	if game.busy or is_instance_valid(game.modal) or game.view not in ["bookstore","bookshop_free"]:return
+	if game.view=="bookshop_free":
+		for paper in game.stage.find_children("GuestPaper","Control",true,false):
+			paper.queue_free()
 	var desk:=Desk.new()
 	desk.name="SolmereBooks"
 	desk.en=game.preferences.values.language=="en"
@@ -104,19 +107,34 @@ static func visit(game:Control)->void:
 		["resident","这一局我是会下的。上次只是没睡好。","I know how to play this one. I just hadn’t slept well last time."]]
 	guests.shuffle()
 	for n in randi_range(0,2):
-		var info:Array=guests[n]
-		var npc:=preload("res://scripts/rebuild/authored_cast.gd").scene_figure(info[0])
-		if npc.texture==null:
-			npc.free()
-			continue
-		var extent:=npc.texture.get_size()*(362.0/npc.texture.get_height())
-		var foot:=Vector2([512,1078][n],774)
-		UI.place(npc,game.stage,Rect2(foot-Vector2(extent.x/2,extent.y),extent))
-		var say:=func():
-			var leaf:=UI.paper_leaf(game.stage,Rect2(foot.x-175,305,350,100))
-			var line:=Print.print_on(leaf,game._tr(info[1],info[2]),Rect2(20,7,310,86),18,UI.INK)
-			line.name="GuestGreeting"
-			leaf.create_tween().tween_callback(leaf.queue_free).set_delay(4)
-		var hit:Button=game._surface_hotspot(game.stage,"Guest"+str(n),info[0],Rect2(foot.x-62,456,124,270),say)
-		hit.accessibility_name=game._tr("打招呼","Say hello")
-		hit.pressed.connect(func():hit.disabled=true)
+		_place_guest(game,n,guests[n])
+
+static func _place_guest(game:Control,n:int,info:Array)->void:
+	var npc:=preload("res://scripts/rebuild/authored_cast.gd").scene_figure(info[0])
+	if npc.texture==null:
+		npc.free()
+		return
+	var extent:=npc.texture.get_size()*(362.0/npc.texture.get_height())
+	var foot:=Vector2([512,1078][n],774)
+	UI.place(npc,game.stage,Rect2(foot-Vector2(extent.x/2,extent.y),extent))
+	# The rear shelf is usable through transparent parts of the visitor.
+	# Both the hit silhouette and the paper follow the actual sprite.
+	var hit:=TextureButton.new()
+	hit.name="Guest"+str(n)
+	hit.texture_normal=npc.texture
+	hit.ignore_texture_size=true
+	hit.stretch_mode=TextureButton.STRETCH_SCALE
+	hit.texture_click_mask=BitMap.new()
+	hit.texture_click_mask.create_from_image_alpha(npc.texture.get_image(),.1)
+	hit.self_modulate.a=0
+	hit.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+	hit.accessibility_name=game._tr("打招呼","Say hello")
+	UI.place(hit,npc,Rect2(Vector2.ZERO,extent))
+	hit.pressed.connect(func():
+		if game.busy or game.view!="bookshop_free" or is_instance_valid(game.modal):return
+		if not preload("res://scripts/rebuild/authored_dialogue_art.gd").painted(npc) or npc.has_node("GuestPaper"):return
+		var leaf:=UI.paper_leaf(npc,Rect2(npc.size.x*.5-175,-112,350,100))
+		leaf.name="GuestPaper"
+		var line:=Print.print_on(leaf,game._tr(info[1],info[2]),Rect2(20,7,310,86),18,UI.INK)
+		line.name="GuestGreeting"
+		leaf.create_tween().tween_callback(leaf.queue_free).set_delay(4))

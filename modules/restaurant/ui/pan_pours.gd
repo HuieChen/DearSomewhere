@@ -75,7 +75,7 @@ func install(flow, water:Button) -> void:
 		add_child(piece)
 	_shade.self_modulate=Color(.17,.11,.055,.16)
 	var enamel_material:=ShaderMaterial.new()
-	enamel_material.shader=preload("res://modules/restaurant/ui/enamel_light.gdshader")
+	enamel_material.shader=load("res://modules/restaurant/ui/enamel_light.gdshader")
 	_enamel.material=enamel_material
 	service = flow
 	game = flow.game
