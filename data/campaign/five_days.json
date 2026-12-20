@@ -1369,8 +1369,8 @@
             {
               "speaker": "Anne",
               "asked_line": true,
-              "zh": "外婆笑得这么开心。那天你们聊什么呢？",
-              "en": "Look at Grandma grinning. What were you talking about that day?"
+              "zh": "外婆笑得这么开心。你们也有吵架的时候吗？",
+              "en": "Look at Grandma grinning. Did you two ever argue?"
             },
             {
               "speaker": "Theo",
@@ -2405,7 +2405,7 @@
             {
               "speaker": "Anne",
               "zh": "你想好了我再送。要不，我先替你放在邮局？",
-              "en": "I can take it to her just as it is. Want me to hang on to it at the post office while you think?"
+              "en": "I’ll wait until you’re sure. Should I keep it at the post office for now?"
             }
           ],
           "title_en": "Naonao"
@@ -3182,8 +3182,8 @@
           "turns": [
             {
               "speaker": "Arthur",
-              "zh": "修好了，店里已经寄回来了。你帮我看看西区 B 架，17 号。",
-              "en": "The shop fixed it and sent it back. Could you look on shelf B in the west section? Number seventeen."
+              "zh": "收音机修好了，店里已经寄回来了。你帮我看看西区 B 架，17 号。",
+              "en": "The shop fixed my radio and sent it back. Could you check shelf B in the west section? Number seventeen."
             },
             {
               "speaker": "Anne",

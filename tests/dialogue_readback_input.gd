@@ -128,7 +128,7 @@ func _counter_days(c,j)->void:
             await shot("day1-return")
             if not await click("OpeningMossnerBubble"):return
             await settle(.3)
-            verify(_page()==0 and not bubble.visible,label+" reopen without a stale page")
+            verify(_page()==0 and not bubble.visible and node("AskResident").disabled and node("SpokenLine").text==opening,label+" reopen at the answer without asking twice")
             await key(KEY_ESCAPE)
             await settle(.16)
         daily.append({"day":day,"briefing":brief,"reply":reply,"failed":errors.size()-initial_errors})

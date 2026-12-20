@@ -110,6 +110,10 @@ func _dialogue(choosing:bool,page:=0) -> void:
 	var likes_gomoku:=guest in ["Naonao","chef"]
 	if choosing and likes_gomoku:ids=["gomoku","chess","go"]
 	var dog_story:=guest=="南星" and not choosing
+	var d:=new_dialogue(host,"ChessInvitation")
+	if dog_story:
+		page=maxi(page,host.campaign.track_exchange(d,"chess_dog","dog_page",3))
+		d.set_meta("dog_page",page)
 	if not dog_story or page==2:
 		for id:String in ids:
 			var words:=_words("favorite" if likes_gomoku and id=="gomoku" else id)
@@ -121,7 +125,6 @@ func _dialogue(choosing:bool,page:=0) -> void:
 					# Older records store moves but no outcome. They can also be finished games.
 					words=host._tr("接着下%s","Continue %s")%label if previous.has("finished") else host._tr("上次的%s","Last game of %s")%label
 			options.append({"id":id,"text":words})
-	var d:=new_dialogue(host,"ChessInvitation")
 	d.track_scene_actors(host.walker, figure)
 	var who:="Anne" if choosing or (dog_story and page==1) else guest_name()
 	var line:=_words("choose") if choosing else _words(guest)
@@ -138,7 +141,12 @@ func _dialogue(choosing:bool,page:=0) -> void:
 func _answer(id:String,dialogue:Control) -> void:
 	match id:
 		"no":dialogue.finish()
-		"yes":_dialogue(true)
+		"yes":
+			if guest=="南星" and not host.campaign.paused_exchange("chess_dog").is_empty():
+				if not host.campaign.journey.save_conversation_stop("exchange/chess_dog",{}):
+					host._show_save_problem(host.campaign.localized_error(host.campaign.journey.last_error))
+					return
+			_dialogue(true)
 		_:_sit(id)
 
 static func new_dialogue(game,id:String) -> Control:

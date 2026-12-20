@@ -390,11 +390,14 @@ func _finish_briefing(asked:bool=false)->bool:
 
 const KEEPER_SHOPS := {"bookseller":"bookstore","TarotGuest":"tarot_shop","record_clerk":"record_store"}
 
+func theo_at_counter()->bool:
+    return active() and journey.token() in ["theo:0","theo:1","theo:2","theo:3"]
+
 func keeper_location(place:String)->String:
     if not shop_open(place):return "away"
     if free_visit() or host._shop_invited(place):return "inside"
     if active() and journey.state.get("keeper_entered",{}).get(place,[])==[int(journey.state.day),int(host.core.state.minute)]:return "inside"
-    if active() and journey.current_step().get("place")==place:return "inside"
+    if active() and (journey.current_step().get("place")==place or paused_delivery_at(place)):return "inside"
     # At 12:30 Maya normally airs books outside. Her appointment still stands
     # if Anne picks up the music application on her way back to the shop.
     if place=="bookstore" and active() and int(journey.state.day)==4:
@@ -456,31 +459,62 @@ func _hosts_visit(id:String,current:Dictionary)->bool:
     if current.get("speaker","")==ACTORS.get(id,"-"):return true
     return VISIT_HOSTS.get(journey.token(),"")==id
 
+func _visit_paused(id:String)->bool:
+    var progress:Dictionary=journey.state.events[id]
+    if progress.done:return false
+    var work:Dictionary=progress.work.get(str(int(progress.step)),{})
+    return work.has("bookmark") and work.bookmark.get("token","")==journey.token(id) and journey.available(id)
+
+# A delayed unsigned letter can still be in conversation when Anne
+# changes envelopes. Only an actual, paused handoff extends the appointment.
+func paused_delivery_at(place:String)->bool:
+    return active() and _visit_paused("anonymous") and journey.step_place("talk","anonymous")==place
+
 func resume_visit(id:String,from_cue:=true)->bool:
     if not active():return false
     var current:Dictionary=journey.current_step()
     if _hosts_visit(id,current) and at(current.place):
         open_current(false,from_cue)
         return true
-    if current.get("place","")!="post_office":return false
+    # Anne can pick up another envelope mid-conversation. Return to the
+    # interrupted appointment only at its own speaker and location.
+    var carried:String=journey.current_id()
+    for item:Dictionary in journey.catalog.events:
+        if item.id==carried:continue
+        if int(item.day)!=int(journey.state.day) and not item.get("optional",false):continue
+        if not _visit_paused(item.id):continue
+        var step:Dictionary=journey.current_step(item.id)
+        if step.get("speaker","")!=ACTORS.get(id,"-") or not at(step.place):continue
+        if journey.select(item.id):open_current(false,from_cue)
+        else:host._show_save_problem(localized_error(journey.last_error))
+        return true
+    var reminder:=_waiting_turn(id,current,carried)
+    if reminder.is_empty():return false
+    _talk({"speaker":ACTORS[id],"ambient":true,"turns":[reminder.duplicate(true)]},Callable(),from_cue)
+    return true
+
+func _waiting_turn(id:String,current:Dictionary,carried:String)->Dictionary:
+    if current.get("place","")!="post_office" and carried!="visible":return {}
     # Between a request and its return, the person is still waiting. Repeat
     # the relevant line without replaying rewards or marking the visit done.
     var reminder:Dictionary={}
-    match journey.token():
+    var waiting:String=journey.token()
+    if carried=="visible":
+        if id=="bookseller" and journey.token("maya_truth")=="maya_truth:letter":waiting="maya_truth:letter"
+        if id=="Naonao" and journey.token("old_quarrel")=="old_quarrel:2":waiting="old_quarrel:2"
+    match waiting:
         "maya_truth:letter":
             if id=="bookseller":reminder=journey.event("maya_truth").steps[0].turns.back()
         "radio:1","radio:2":
             if id=="resident":reminder=journey.event("radio").steps[0].turns.front()
         "old_quarrel:2":
-            if id=="Naonao":reminder=journey.event("old_quarrel").steps[1].turns.back()
+            if id=="Naonao":reminder={"speaker":"闹闹","zh":"先放在邮局吧。让我再想想。","en":"Could you keep it at the post office for now? I need to think."}
         "theo:1","theo:2":
-            if id=="guitarist":reminder=journey.event("theo").steps[0].turns.back()
+            if id=="guitarist":reminder={"speaker":"Theo","zh":"姑妈上周从北岸寄的。信封嘛，应该是浅黄色的。","en":"My aunt sent it from the North Shore last week. A pale yellow envelope, I think."}
         "dog_gift:2","dog_gift:3":
             if id=="community":
                 reminder={"speaker":"cici","zh":"寄好了，记得告诉我寄件号。","en":"When you’ve sent it, could you bring me the tracking number?"}
-    if reminder.is_empty():return false
-    _talk({"speaker":ACTORS[id],"ambient":true,"turns":[reminder.duplicate(true)]},Callable(),from_cue)
-    return true
+    return reminder
 
 func resident_cue(id:String)->String:
     if not active():return ""
@@ -495,8 +529,12 @@ func resident_cue(id:String)->String:
             return "news"
     if id=="community" and journey.token() in ["returned_mayor:2","dog_gift:1","mayor:4"]:return ""
     if _hosts_visit(id,current):return "delivery"
+    if not _waiting_turn(id,current,journey.current_id()).is_empty():return "news"
     if id=="lookout" and journey.state.events.rae.done and int(journey.state.flags.get("rae_memories_heard",0))<journey.event("rae").get("revisits",[]).size():return "news"
-    if id=="TarotGuest" and host.view=="tarot_shop" and not host.stage.get_meta("tarot_invited",false):return "news"
+    if id=="TarotGuest" and host.view=="tarot_shop":
+        if not host.stage.get_meta("tarot_invited",false):return "news"
+        for key:String in ["answer_book","cards","cards_return"]:
+            if not paused_exchange(key).is_empty():return "news"
     if not journey.mail_small_talk(speaker).is_empty():return "news"
     var turns:=_resident_after_work(id)
     var key:=""
@@ -572,6 +610,7 @@ func chess_guest()->String:
     var place:String=current.get("place","")
     var speaker:String=current.get("speaker","")
     var appointment:=speaker=="Arthur" and place=="chess_stall"
+    if day==3 and active() and _visit_paused("war_letter"):appointment=true
     var guest:String=preload("res://scripts/chess_corner/visitor.gd").visitor_for(day,minute,appointment)
     if not active() or appointment:return guest
     # Arthur saves the black stones for Anne after she delivers the list.
@@ -581,7 +620,7 @@ func chess_guest()->String:
     var reserved:bool=speaker==ACTORS.get(guest,"-") or (guest=="南星" and place=="community_center")
     if guest=="community":
         reserved=reserved or place=="community_center" or (day==2 and journey.state.events.cat_letter.done and not journey.state.events.food_application.done)
-    if guest=="chef":reserved=reserved or free_visit() or place=="food_truck" or ShopHours.regular_open("food_truck",day,minute)
+    if guest=="chef":reserved=reserved or shop_open("food_truck")
     if reserved:return "Naonao" if speaker!="闹闹" else "resident"
     return guest
 
@@ -600,13 +639,13 @@ func resident_present(id:String)->bool:
     if id=="resident":return (who=="Arthur" and current.place=="residential") or (day==1 and minute<960)
     if id=="TarotGuest" and _wednesday_stall():
         return host.view=="world" and is_instance_valid(host._street_road) and host._street_road.family == "community"
-    if id=="guitarist" and who=="Theo" and current.get("place")=="record_store":return host.view=="record_store"
+    if id=="guitarist" and theo_at_counter():return host.view=="record_store"
     if _hosts_visit(id,current):return true
     if KEEPER_SHOPS.has(id):return keeper_location(KEEPER_SHOPS[id])!="away"
     match id:
         "lookout":return day>=4 and minute>=930
         "grocer":return minute>=600 and minute<1110
-        "chef":return free_visit() or current.get("place")=="food_truck" or ShopHours.regular_open("food_truck",day,minute)
+        "chef":return shop_open("food_truck")
         "FoodTruckGuest":return minute>=690 and minute<870
         "Siri":return day in [2,3,5] and minute<900
         "Naonao":return day>=2 and minute<1095
@@ -631,7 +670,7 @@ func shop_open(place: String) -> bool:
         var keepsake:=preload("res://scripts/campaign/heirloom_words.gd").read(journey)
         if keepsake.disc or (journey.state.finished and "Hear" not in keepsake.words):return true
     if active() and place=="bookstore" and int(journey.state.day)==5 and journey.state.events.last_letter.done:return true
-    if active() and journey.step_place()==place:
+    if active() and (journey.step_place()==place or paused_delivery_at(place)):
         # A visit written into the story is an appointment with that resident.
         return true
     if place=="tarot_shop" and active() and journey.token()=="anonymous:3":
@@ -2471,32 +2510,41 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
     if not current.get("ambient",false):
         dialogue.set_meta("campaign_event_id",journey.current_id())
         expected=journey.token()
-    # Only an explicitly closed delivery conversation has a bookmark.
-    # It is never an acknowledgement and never writes to the personal letter.
-    if not counter and not expected.is_empty() and current.has("optional_question"):
-        var letter:String=journey.current_id()
-        var bookmark:Dictionary=journey.work(letter).get("bookmark",{})
-        if bookmark.get("token","")==expected:
-            if bookmark.get("asked",false) and is_instance_valid(ask):
-                ask.hide()
-                ask.disabled=true
-                cursor.asked=true
-                switch_section.call(bookmark.get("in_reply",true))
-            for i:int in pages[dialogue.locale].size():
-                var entry:Dictionary=pages[dialogue.locale][i]
-                if entry.line_id==bookmark.get("line","") and entry.part==int(bookmark.get("part",0)):
-                    restore_page.call(i)
-                    break
-        dialogue.closed.connect(func():
-            if journey.token()!=expected:
-                host._close()
-                return
+    # A close is a pause. Keep the speaker group and its part rather than
+    # an absolute page number, which changes with language and window size.
+    var letter:String=journey.current_id() if not expected.is_empty() else ""
+    var slot:String="counter" if counter else "visit/"+str(current.speaker)
+    var tag:String=expected
+    var bookmark:Dictionary={}
+    if not letter.is_empty():
+        bookmark=journey.work(letter).get("bookmark",{})
+    elif active():
+        tag=str(int(journey.state.day))+"/"+str(current.get("revisit",""))+"/"+JSON.stringify(turns).sha256_text().left(16)
+        bookmark=journey.conversation_stop(slot,tag)
+    if not tag.is_empty() and bookmark.get("token","")==tag:
+        if bookmark.get("asked",false) and is_instance_valid(ask):
+            ask.hide()
+            ask.disabled=true
+            cursor.asked=true
+            switch_section.call(bookmark.get("in_reply",true))
+        var matched:=-1
+        for i:int in pages[dialogue.locale].size():
+            var entry:Dictionary=pages[dialogue.locale][i]
+            if not str(bookmark.get("line","")).is_empty():
+                if entry.line_id!=bookmark.line:continue
+            elif entry.group!=int(bookmark.get("group",0)):continue
+            matched=i
+            if entry.part>=int(bookmark.get("part",0)):break
+        if matched>=0:restore_page.call(matched)
+    dialogue.closed.connect(func():
+        if dialogue.get_meta("interrupted",false) and active() and (letter.is_empty() or journey.token()==expected):
             var entry:Dictionary=pages[dialogue.locale][int(dialogue.get_meta("campaign_page"))]
-            if not journey.remember(letter,"bookmark",{"token":expected,"asked":cursor.asked,"in_reply":cursor.in_reply,"line":entry.line_id,"part":entry.part}):
-                host._show_save_problem(localized_error(journey.last_error))
-            host._close())
-    else:
-        dialogue.closed.connect(host._close)
+            var mark:={"token":tag,"asked":cursor.asked,"in_reply":cursor.in_reply,"line":entry.line_id,"group":entry.group,"part":entry.part}
+            if not letter.is_empty():
+                if not journey.remember(letter,"bookmark",mark):host._show_save_problem(localized_error(journey.last_error))
+            elif not bookmark.is_empty() or cursor.asked or entry.group>0 or entry.part>0:
+                if not journey.save_conversation_stop(slot,mark):host._show_save_problem(localized_error(journey.last_error))
+        host._close())
     dialogue.advanced.connect(func():
         var index:int=int(dialogue.get_meta("campaign_page"))+1
         var localized:Array=pages[cursor.language]
@@ -2506,6 +2554,10 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
                 restore_page.call(0)
                 return
             var error:=""
+            # Consume a remembered morning or visit in the same save as its
+            # transcript. A failed save below must keep the old position.
+            var had_stop:bool=letter.is_empty() and not bookmark.is_empty()
+            if had_stop:journey.state.conversation_stops.erase(slot)
             var asked_mossner:bool=counter and cursor.asked
             if current.get("briefing",false):
                 if _finish_briefing(asked_mossner):return
@@ -2548,7 +2600,11 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
             elif after_conversation.is_valid():
                 if after_conversation.call():return
                 error=journey.last_error
-            elif current.get("ambient",false):dialogue.finish();return
+            elif current.get("ambient",false):
+                if not had_stop or journey.save():
+                    dialogue.finish()
+                    return
+                error=journey.last_error
             else:
                 var answer:={"heard":true}
                 if first_handoff and current.get("letter_office_intro",false):
@@ -2557,6 +2613,7 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
                 if not new_details.is_empty():answer["heard_mail"]=new_details
                 error=complete(expected,answer,str(current.place))
                 if error.is_empty():return
+            if had_stop:journey.state.conversation_stops[slot]=bookmark
             # Advancing locks the dialogue until its owner supplies another
             # page. A rejected save is not a completed turn: keep this page
             # readable and re-arm its input for a retry without replaying it.
@@ -3480,9 +3537,37 @@ func _sleep()->void:
         # the previous night as the rollback point until the next action.
         await host._post_office_room(0,true),true)
 
+# Short invitations have their own controls and no mail step. Keep a
+# separate place for each exchange, never a receipt or a choice.
+func paused_exchange(key:String)->Dictionary:
+    if not active():return {}
+    var scope:="cards" if key=="cards" else str(int(journey.state.day))
+    return journey.conversation_stop("exchange/"+key,scope)
+
+func track_exchange(paper:Control,key:String,field:String,count:int)->int:
+    if not active():return 0
+    var stop:=paused_exchange(key)
+    var scope:="cards" if key=="cards" else str(int(journey.state.day))
+    var slot:="exchange/"+key
+    paper.closed.connect(func():
+        if not active():return
+        var mark:Dictionary={}
+        if paper.get_meta("interrupted",false):
+            mark={"token":scope,"page":int(paper.get_meta(field,0))}
+        if not mark.is_empty() or not stop.is_empty():
+            if not journey.save_conversation_stop(slot,mark):
+                host._show_save_problem(localized_error(journey.last_error)))
+    return clampi(int(stop.get("page",0)),0,count-1)
+
 func offer_tarot_return()->bool:
-    if not (host.view=="tarot_shop" and active() and journey.state.events.tarot_damage.done and not journey.state.events.music_home.done and host.stage.has_node("TarotDeck")):return false
-    Invitation.offer(host,"cards_return",_take_up_cards)
+    if host.view!="tarot_shop" or not active() or not host.stage.has_node("TarotDeck"):return false
+    if not paused_exchange("answer_book").is_empty():
+        host._ask_about_answer_book()
+        return true
+    if not journey.state.events.tarot_damage.done:return false
+    var occasion:="cards_return" if paused_exchange("cards").is_empty() else "cards"
+    if journey.state.events.music_home.done and paused_exchange(occasion).is_empty():return false
+    Invitation.offer(host,occasion,_take_up_cards)
     return true
 
 func _take_up_cards()->void:
