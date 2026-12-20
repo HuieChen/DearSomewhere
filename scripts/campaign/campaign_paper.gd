@@ -92,6 +92,8 @@ var address:LineEdit
 var stock_rect:Rect2
 var addressee_buttons:Array[Button]=[]
 var locked:=false
+var table_saving:=false
+var close_after_table:=false
 var unfolded_music_card := true
 var last_save_notice := ""
 var manuscript_page := -1
@@ -1181,12 +1183,14 @@ func _inspection() -> void:
             return
     desk.tool_lifted.connect(func(): sound.play("tool"))
     desk.examined.connect(func():
-        if page in seen:return
+        if table_saving or page in seen:return
         if expected_token=="music_home:1" and not unfolded_music_card:
             notice.text=_tr("先把贺卡打开听一听。","Open the card and listen first.")
             return
         seen.append(page)
-        if not _persist():
+        var saved:bool=(await _persist_table()) if _table_inspection() else _persist()
+        if not is_inside_tree():return
+        if not saved:
             seen.erase(page)
             _build()
             return
@@ -1417,7 +1421,11 @@ func _ease_in_leaf(offset:Vector2,turn:bool)->void:
     landing.tween_property(leaf,"modulate:a",1.0,.15)
     landing.chain().tween_callback(func():turning_page=false)
 
+func _table_inspection()->bool:
+    return not waiting_mail and not kept_letter and expected_token in ["music_found:1","war_letter:0"]
+
 func _page(direction:int,animate:=true)->void:
+    if table_saving:return
     if turn_scan.is_valid():
         turn_scan.call(direction)
         return
@@ -1433,7 +1441,9 @@ func _page(direction:int,animate:=true)->void:
     if expected_token=="grandmother:3" and next not in previous_seen:
         answer.seen=previous_seen+[next]
     answer.page=next
-    if not kept_letter and not _persist():
+    var saved:bool=(await _persist_table()) if _table_inspection() else (kept_letter or _persist())
+    if not is_inside_tree():return
+    if not saved:
         answer.page=previous_page
         if expected_token=="grandmother:3":
             answer.seen=previous_seen
@@ -1824,6 +1834,7 @@ func _reconciliation() -> void:
         notice.add_theme_font_size_override("font_size",19)
         notice.add_theme_color_override("font_color",Reconciliation.PENCIL)
     board.revised.connect(func(changes: Dictionary, cue: String, focus_name: String):
+        if locked:return
         # A lift alone is transient. Keep both hit regions alive for the next
         # tap. Exchanges and changed reports still use the saved draft below.
         if job=="inventory" and changes.size()==1 and changes.has("held") and int(answer.get("gap",-1))<0:
@@ -1835,7 +1846,9 @@ func _reconciliation() -> void:
         var previous := answer.duplicate(true)
         var had_focus := get_viewport().gui_get_focus_owner() != null
         answer.merge(changes,true)
-        if _persist():
+        var confirmed:bool=(await _persist_table()) if job=="inventory" else _persist()
+        if not is_inside_tree():return
+        if confirmed:
             sound.play(cue)
             notice.text = ""
         else:answer = previous
@@ -2919,11 +2932,14 @@ func _cooking() -> void:
 
     if count > 0:
         var reset := UI.paper_action(area,_tr("重新备菜","Prep again"),Rect2(64,TRIAL_ACTION_Y,218,60),func():
+            if locked:return
             var previous := answer.duplicate(true)
             answer.actions=[]
             answer.erase("trial_cuts")
-            if not _persist():answer=previous
-            else:notice.text=""
+            var saved:=await _persist_table()
+            if not is_inside_tree():return
+            if saved:notice.text=""
+            else:answer=previous
             _build())
         reset.name="CookReset"
         UI.fit_action(reset,25)
@@ -2983,6 +2999,7 @@ func _trial_stock(selected: Array, count: int) -> Dictionary:
     return cut_targets
 
 func _mark_trial_cuts(cuts: Array[String]) -> void:
+    if locked:return
     var prepared: Array = answer.get("trial_cuts",[]).duplicate()
     var selected: Array = answer.get("ingredients",[])
     for ingredient in cuts:
@@ -2992,7 +3009,9 @@ func _mark_trial_cuts(cuts: Array[String]) -> void:
         return
     var previous := answer.duplicate(true)
     answer.trial_cuts = prepared
-    if _persist():KitchenPiece.play_action(self,0)
+    var confirmed:=await _persist_table()
+    if not is_inside_tree():return
+    if confirmed:KitchenPiece.play_action(self,0)
     else:answer = previous
     _build()
 
@@ -3023,7 +3042,9 @@ func _advance_cooking(count: int) -> void:
     updated.append(step.actions[count])
     answer.actions = updated
     if count==0:answer.erase("trial_cuts")
-    if not _persist():
+    var confirmed:=await _persist_table()
+    if not is_inside_tree():return
+    if not confirmed:
         answer = previous
         _build()
         return
@@ -3667,6 +3688,27 @@ func _persist()->bool:
     _remember_writing_position()
     _remember_scan_positions()
     var success:bool=controller.journey.remember_exterior(event_id,expected_token,answer) if waiting_mail else controller.journey.remember(event_id,"answer",answer)
+    return _show_draft_result(success)
+
+# Only the active board changes. Keep the old display until the write is
+# confirmed so a failed transfer cannot play a success cue or lose a portion.
+func _persist_table()->bool:
+    locked=true
+    table_saving=true
+    var success:bool=await controller.journey.remember_table(get_tree(),event_id,expected_token,answer)
+    table_saving=false
+    locked=false
+    if not is_inside_tree():return false
+    if close_after_table:
+        close_after_table=false
+        if success:
+            # The close arrived during this exact write. A second synchronous
+            # checkpoint here would block the very frame that releases input.
+            locked=true
+            _close_recorded.call_deferred()
+    return _show_draft_result(success)
+
+func _show_draft_result(success:bool)->bool:
     if not success:
         if expected_token=="somewhere:0":_stop_draft_fade()
         last_save_notice=controller.localized_error(controller.journey.last_error)
@@ -3692,11 +3734,18 @@ func checkpoint_for_quit()->bool:
         if work.finished:answer.exterior_restored=true
     return _persist()
 func request_close()->void:
+    if table_saving:
+        close_after_table=true
+        return
     if is_instance_valid(case_page):
         case_page.put_back()
         return
     if locked:return
     if not checkpoint_for_quit():return
+    _close_recorded()
+
+func _close_recorded()->void:
+    if not is_inside_tree():return
     locked=true
     if is_instance_valid(recording):await recording.silence()
     if controller.host.modal==self:

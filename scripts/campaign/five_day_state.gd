@@ -1038,12 +1038,14 @@ class LetterWrite:
     var slot:String
     var recovered:bool
     var operation:String
+    var event_id:String
+    var step_key:String
     var error:=""
     var saved:=false
     var finished:=false
 
     func write(script:Script)->void:
-        if operation=="arrival":
+        if operation in ["arrival","table"]:
             error=script._store_checked(slot,snapshot,recovered)
             saved=error.is_empty()
             return
@@ -1084,6 +1086,12 @@ func _finish_letter(job:LetterWrite)->void:
     if not job.saved:return
     recovered_backup=false
     match job.operation:
+        "table":
+            # A forced close can join this job before its coroutine resumes.
+            # Only advance this draft, never replace unrelated live progress.
+            var progress:Dictionary=state.events[job.event_id]
+            if str(int(progress.step))==job.step_key and not progress.done:
+                progress.work[job.step_key]=job.snapshot.events[job.event_id].work[job.step_key]
         "draft":
             if token()=="somewhere:0":
                 state.events.somewhere.work=job.snapshot.events.somewhere.work
@@ -1098,14 +1106,30 @@ func _finish_letter(job:LetterWrite)->void:
 func begin_arrival(location:Dictionary)->LetterWrite:
     if _letter_write!=null or not active():return null
     record_location(location)
+    return _begin_snapshot("arrival")
+
+func _begin_snapshot(operation:String,id:String="",answer:Dictionary={})->LetterWrite:
     var job:=LetterWrite.new()
-    job.operation="arrival"
+    job.operation=operation
     job.slot=path
     job.snapshot=state.duplicate(true)
     job.recovered=recovered_backup
+    if operation=="table":
+        job.event_id=id
+        var progress:Dictionary=job.snapshot.events[id]
+        job.step_key=str(int(progress.step))
+        if not progress.work.has(job.step_key):progress.work[job.step_key]={}
+        progress.work[job.step_key].answer=answer.duplicate(true)
     _letter_write=job
-    job.task=WorkerThreadPool.add_task(job.write.bind(get_script()),true,"Post office arrival")
+    job.task=WorkerThreadPool.add_task(job.write.bind(get_script()),true,"Journey "+operation)
     return job
+
+# Wait for a verified draft without blocking the renderer or racing an arrival.
+func remember_table(tree:SceneTree,id:String,expected:String,answer:Dictionary)->bool:
+    while _letter_write!=null:
+        await tree.process_frame
+    if not available(id) or state.events[id].done or token(id)!=expected:return false
+    return await finish_arrival(tree,_begin_snapshot("table",id,answer))
 
 func finish_arrival(tree:SceneTree,job:LetterWrite)->bool:
     while not job.finished and not WorkerThreadPool.is_task_completed(job.task):

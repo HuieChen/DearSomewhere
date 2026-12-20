@@ -3522,15 +3522,15 @@ func _change_scene(build:Callable, overnight:=false, arrival_family:="", interio
 	await build.call()
 	if not is_inside_tree():return
 	fade.move_to_front()
-	var office_save=null
+	var arrival_save=null
 	if save_arrival:
 		# Let the street or room draw before the verified disk write. The passage
 		# keeps input and window-close requests guarded until that write ends.
 		await get_tree().process_frame
 		if not is_inside_tree():return
-		if from_street and view=="post_office_room" and campaign.active():
-			office_save=campaign.journey.begin_arrival(campaign._location_snapshot())
-		if office_save==null:_save()
+		if campaign.active() and (view=="world" or (from_street and view=="post_office_room")):
+			arrival_save=campaign.journey.begin_arrival(campaign._location_snapshot())
+		if arrival_save==null:_save()
 		else:_refresh_time_of_day()
 	if not overnight and (leaving_shop or view in SHOP_INTERIORS or (from_street and view=="post_office_room")):
 		await _reveal_doorway(fade,not leaving_shop)
@@ -3539,10 +3539,10 @@ func _change_scene(build:Callable, overnight:=false, arrival_family:="", interio
 		# contact. A street crossfade has no second sheet of paper.
 		if not arrival_family.is_empty() and view=="world":fade.sound=null
 		await fade.uncover(false,0.0,.72 if from_credits else -1.0)
-	# Let the door open while the saved location is verified. Do not let
+	# Reveal the street or counter while its snapshot is verified. Do not let
 	# another input or a close request overtake an unfinished write.
-	if office_save!=null:
-		var saved:bool=await campaign.journey.finish_arrival(get_tree(),office_save)
+	if arrival_save!=null:
+		var saved:bool=await campaign.journey.finish_arrival(get_tree(),arrival_save)
 		if not is_inside_tree():return
 		if saved:_clear_save_problem()
 		else:_show_save_problem(campaign.localized_error(campaign.journey.last_error))

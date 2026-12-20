@@ -137,9 +137,9 @@ func _check_street_queries() -> void:
                 var full := Time.get_ticks_usec() - begin
                 begin = Time.get_ticks_usec()
                 for trial in 500: j.step_place()
-                print("FLOW_LOOKUP_500_US full=", full, " place=", Time.get_ticks_usec() - begin)
+                _route_log(str("FLOW_LOOKUP_500_US full=", full, " place=", Time.get_ticks_usec() - begin))
     verify(JSON.stringify(j.catalog) == original, "permission, labels and shop hours leave the original catalogue intact")
-    print("FLOW_SLOTS ", counts)
+    _route_log(str("FLOW_SLOTS ", counts))
 
 var _ready_at_fold := false
 
@@ -155,7 +155,7 @@ func _observe_frame() -> void:
         var cue:AudioStreamPlayer = host.sound.emotional_music
         _ready_at_fold = cue.stream != null and not cue.playing
     if token == "grandmother:3" and " grandmother:2 " in _previous_step:
-        print("FIRST_UNFOLD_US ", now - _last_tick, " ready_before=", _ready_at_fold)
+        _route_log(str("FIRST_UNFOLD_US ", now - _last_tick, " ready_before=", _ready_at_fold))
         verify(_ready_at_fold and host.sound.emotional_music.playing, "first score is silent until the sheet opens")
     if _last_tick:
         var elapsed := now - _last_tick
@@ -172,7 +172,7 @@ func _observe_frame() -> void:
             if not host.busy or host.view != "post_office_room":
                 verify(host.view == "post_office_room" and host.stage.has_node("CounterMailPile/CounterMagnifier"),
                     "office input restored only after desk and magnifier are in place from " + _return_route)
-                print("OFFICE_RETURN ", _return_route, " peak_us=", _return_peak, " ready_us=", now - _return_start)
+                _route_log(str("OFFICE_RETURN ", _return_route, " peak_us=", _return_peak, " ready_us=", now - _return_start))
                 _return_route = ""
         for key in ["theo:1","maya_fracture:0","dog_gift:2","future_self:1","cover_letter:0","cover_letter:3"]:
             if key != token and not (" "+key) in _previous_step: continue
@@ -182,21 +182,21 @@ func _observe_frame() -> void:
                 _hotspots[key].peak = elapsed
                 _hotspots[key].where = _previous_step + " -> " + step
         if token=="music_home:0" and "MapInspection" in _previous_step and not "MapInspection" in step:
-            print("LOOKOUT_ARRIVAL_US ",elapsed)
+            _route_log(str("LOOKOUT_ARRIVAL_US ",elapsed))
         if token=="old_quarrel:1" and "ShowCarriedLetter" in _previous_step and "CampaignConversation" in step:
-            print("NAONAO_DIALOGUE_US ",elapsed)
+            _route_log(str("NAONAO_DIALOGUE_US ",elapsed))
         if token=="dog_gift:1" and "CampaignPaper" in step and not "CampaignPaper" in _previous_step:
-            print("GIFT_PHOTOS_US ",elapsed)
+            _route_log(str("GIFT_PHOTOS_US ",elapsed))
         if "DailyMailDesk" in _previous_step and "CampaignPaper" in step:
-            print("COUNTER_TO_PAPER_US ",token," ",elapsed)
+            _route_log(str("COUNTER_TO_PAPER_US ",token," ",elapsed))
         if "KeptPhotoViewer" in step and "KeptPhotoViewer" not in _previous_step:
-            print("PRINT_OPEN_US ",host.modal.photo_id," ",elapsed)
+            _route_log(str("PRINT_OPEN_US ",host.modal.photo_id," ",elapsed))
         if "SaturdayComic" in step and "SaturdayComic" not in _previous_step:
-            print("COMIC_LOAD_US ", elapsed)
+            _route_log(str("COMIC_LOAD_US ", elapsed))
         if "ArthurRadioTuner" in step and "ArthurRadioTuner" not in _previous_step:
-            print("DIAL_OPEN_US ",elapsed)
+            _route_log(str("DIAL_OPEN_US ",elapsed))
         if elapsed >= 50000:
-            print("FLOW_GAP ", elapsed, " ", _previous_step, " -> ", step)
+            _route_log(str("FLOW_GAP ", elapsed, " ", _previous_step, " -> ", step))
     _previous_step = step
     _last_tick = now
 
