@@ -103,6 +103,11 @@ func run()->void:
         await click("ShopConversation")
         await settle(.4)
         verify(node("ResidentInvitation")!=null and host.modal.get_meta("occasion","")=="cards_return","only a completed invitation opens the return exchange")
+        if await answer_invitation("book"):
+            await settle(.55)
+            await check_answer_book()
+    await late_letter(2,"food_truck","Enter_food_truck")
+    await late_letter(3,"tarot_shop","ShopConversation")
     await start_route("offer",0,1)
     await visit("food_truck")
     host._food_truck_offer()
@@ -114,6 +119,7 @@ func run()->void:
     host._food_truck_offer()
     await settle(.5)
     verify(host.modal.get_meta("favour_page",-1)==1 and node("SpokenLine").text==chat,"ordinary kitchen invitation resumes at Anne")
+    await check_chef_chat()
     await swap_language()
     for receipt:String in host.campaign.ROUND_VISITS:await check_followup(receipt)
     print("TALK_DETOURS ",checks," checks / ",errors.size()," failures")
@@ -122,6 +128,62 @@ func run()->void:
     await process_frame
     await process_frame
     quit(0 if errors.is_empty() else 1)
+
+func check_answer_book()->void:
+    if not verify(node("ResidentInvitation")!=null and host.modal.get_meta("occasion","")=="answer_book","ask about the book"):return
+    await click("AdvanceDialogue")
+    await settle(.3)
+    var sentence:String=node("SpokenLine").text
+    await key(KEY_ESCAPE)
+    await settle(.35)
+    verify(journey.load_journey(),"reload after asking about the book")
+    await click("TalkToShopKeeper")
+    await settle(.5)
+    if not verify(node("ResidentInvitation")!=null and host.modal.get_meta("occasion","")=="answer_book" and host.modal.get_meta("turn",0)==1 and node("SpokenLine").text==sentence,"resume Xia's answer instead of offering cards"):return
+    await shot("book-reply")
+    await answer_invitation("accept")
+    await settle(.5)
+    verify(node("AnswerBook")!=null and host.campaign.paused_exchange("answer_book").is_empty(),"reading the book clears the question")
+
+func late_letter(step:int,place:String,button:String)->void:
+    await start_route("anonymous",step,5)
+    journey.state.events.tarot_damage.done=true
+    journey.state.events.mayor.done=true
+    await visit(place)
+    host.campaign.open_current(false,true)
+    if not await show_carried_letter():return
+    await settle(.45)
+    if not verify(node("CampaignConversation")!=null,"late delivery at "+place):return
+    if step==2:await key(KEY_PAGEDOWN)
+    var sentence:String=node("SpokenLine").text
+    await key(KEY_ESCAPE)
+    await settle(.35)
+    verify(journey.select("dog_gift") and journey.load_journey(),"change envelope after late delivery at "+place)
+    await visit(place)
+    if not await click(button):return
+    await settle(.6)
+    if not verify(node("PresentEnvelope")!=null,"late letter before leisure at "+place):return
+    if not await show_carried_letter():return
+    await settle(.45)
+    verify(journey.token()=="anonymous:"+str(step) and node("CampaignConversation")!=null and node("SpokenLine").text==sentence,"return to unsent letter at "+place)
+    verify(not journey.state.events.anonymous.choices.has(str(step)) and not journey.state.events.dog_gift.done,"neither envelope signed on re-entry")
+
+func check_chef_chat()->void:
+    for i in 8:
+        if node("Choice_chat")!=null:break
+        if not await click(host.modal.advance_name):return
+    if not await click("Choice_chat"):return
+    await settle(.7)
+    if not verify(is_instance_valid(host.modal) and host.modal.has_meta("chef_page"),"ask the cook to chat"):return
+    await click(host.modal.advance_name)
+    await settle(.5)
+    var paused:String=node("SpokenLine").text
+    await key(KEY_ESCAPE)
+    await settle(.35)
+    verify(journey.load_journey(),"reload during the cook's story")
+    host._food_truck_offer()
+    await settle(.75)
+    verify(is_instance_valid(host.modal) and host.modal.get_meta("chef_page",-1)==1 and node("SpokenLine").text==paused,"stay in the cook's story instead of asking for help again")
 
 func check_waiting(person:String,token:String,word:String)->void:
     if not verify(node("CampaignConversation")!=null,"waiting at "+token):return

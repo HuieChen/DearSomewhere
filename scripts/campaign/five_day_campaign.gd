@@ -465,7 +465,8 @@ func resume_visit(id:String,from_cue:=true)->bool:
     # interrupted appointment only at its own speaker and location.
     var carried:String=journey.current_id()
     for item:Dictionary in journey.catalog.events:
-        if int(item.day)!=int(journey.state.day) or item.id==carried:continue
+        if item.id==carried:continue
+        if int(item.day)!=int(journey.state.day) and not item.get("optional",false):continue
         if not _visit_paused(item.id):continue
         var step:Dictionary=journey.current_step(item.id)
         if step.get("speaker","")!=ACTORS.get(id,"-") or not at(step.place):continue
@@ -514,7 +515,10 @@ func resident_cue(id:String)->String:
     if _hosts_visit(id,current):return "delivery"
     if not _waiting_turn(id,current,journey.current_id()).is_empty():return "news"
     if id=="lookout" and journey.state.events.rae.done and int(journey.state.flags.get("rae_memories_heard",0))<journey.event("rae").get("revisits",[]).size():return "news"
-    if id=="TarotGuest" and host.view=="tarot_shop" and not host.stage.get_meta("tarot_invited",false):return "news"
+    if id=="TarotGuest" and host.view=="tarot_shop":
+        if not host.stage.get_meta("tarot_invited",false):return "news"
+        for key:String in ["answer_book","cards","cards_return"]:
+            if not paused_exchange(key).is_empty():return "news"
     if not journey.mail_small_talk(speaker).is_empty():return "news"
     var turns:=_resident_after_work(id)
     var key:=""
@@ -3495,8 +3499,13 @@ func track_exchange(paper:Control,key:String,field:String,count:int)->int:
     return clampi(int(stop.get("page",0)),0,count-1)
 
 func offer_tarot_return()->bool:
-    if not (host.view=="tarot_shop" and active() and journey.state.events.tarot_damage.done and not journey.state.events.music_home.done and host.stage.has_node("TarotDeck")):return false
+    if host.view!="tarot_shop" or not active() or not host.stage.has_node("TarotDeck"):return false
+    if not paused_exchange("answer_book").is_empty():
+        host._ask_about_answer_book()
+        return true
+    if not journey.state.events.tarot_damage.done:return false
     var occasion:="cards_return" if paused_exchange("cards").is_empty() else "cards"
+    if journey.state.events.music_home.done and paused_exchange(occasion).is_empty():return false
     Invitation.offer(host,occasion,_take_up_cards)
     return true
 

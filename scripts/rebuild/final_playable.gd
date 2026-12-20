@@ -3814,8 +3814,10 @@ func _supplied_conversation(actor_id:String,via_cue:=false)->bool:
 # Use the same appointment at the window, at the chef and on E. A cancelled
 # conversation or purchase leaves the appointment intact, even after a reload.
 func _truck_visit_due()->bool:
-	if not campaign.active() or campaign.free_visit():return false
+	if not campaign.active():return false
 	var journey=campaign.journey
+	if journey.token("anonymous")=="anonymous:2" and campaign._visit_paused("anonymous"):return true
+	if campaign.free_visit():return false
 	if journey.step_place()=="food_truck":return true
 	match journey.token("mayor"):
 		"mayor:2","mayor:3":return true
@@ -3826,6 +3828,9 @@ func _serve_truck_visit()->void:
 	if busy or not _truck_visit_due() or not campaign.at("food_truck"):return
 	var journey=campaign.journey
 	if journey.step_place()!="food_truck":
+		if journey.token("anonymous")=="anonymous:2" and campaign._visit_paused("anonymous"):
+			campaign.resume_visit("chef")
+			return
 		if journey.token("mayor")!="mayor:3":
 			# Anne may walk here as soon as cici mentions the truck. Keep
 			# the desk check in the story and never issue a bone early.
