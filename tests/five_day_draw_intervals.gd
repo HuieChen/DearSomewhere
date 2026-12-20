@@ -1,9 +1,19 @@
 extends "res://tests/full_flow_responsiveness.gd"
 ## Invoke on a graphical build with an isolated --qa-out= folder and
 ## --qa-buffer-trace --qa-no-captures --qa-window-size --qa-user-speed.
+## Add --qa-normal-text to explicitly wait through each Normal line.
 ## Keep every completed draw. No screenshots or file writes during sampling.
 ## frames.bin contains little-endian int64 microseconds. sections.json maps
 ## zero-based sample offsets to the live view at the END of the interval.
+# Wall-clock markers on both sides of scene processing and drawing. These
+# include OS scheduling and do not purport to measure GPU execution time.
+var process_marks:=PackedInt64Array()
+var predraw_marks:=PackedInt64Array()
+func note_process()->void:
+    process_marks.append(Time.get_ticks_usec())
+func note_draw()->void:
+    predraw_marks.append(Time.get_ticks_usec())
+
 var marks:Array=[]
 var last_label:=""
 var samples:=PackedInt64Array()
@@ -41,6 +51,8 @@ func run()->void:
         root.mode=Window.MODE_WINDOWED
         root.size=Vector2i(width,width*9/16)
     started_us=Time.get_ticks_usec()
+    process_frame.connect(note_process)
+    RenderingServer.frame_pre_draw.connect(note_draw)
     RenderingServer.frame_post_draw.connect(sample)
     await super.run()
 func play_one_visit(language:String,choice:String,check_map:bool,toured:Array[int])->bool:
@@ -77,11 +89,19 @@ func sample()->void:
     samples.append(now)
 func flush_trace()->void:
     RenderingServer.frame_post_draw.disconnect(sample)
+    process_frame.disconnect(note_process)
+    RenderingServer.frame_pre_draw.disconnect(note_draw)
     var file:=FileAccess.open(evidence+"frames.bin",FileAccess.WRITE)
     if file==null:
         push_error("Cannot write draw intervals in the isolated folder")
         return
     file.store_buffer(samples.to_byte_array())
+    file.close()
+    file=FileAccess.open(evidence+"process.bin",FileAccess.WRITE)
+    file.store_buffer(process_marks.to_byte_array())
+    file.close()
+    file=FileAccess.open(evidence+"predraw.bin",FileAccess.WRITE)
+    file.store_buffer(predraw_marks.to_byte_array())
     file.close()
     file=FileAccess.open(evidence+"sections.json",FileAccess.WRITE)
     file.store_string(JSON.stringify(marks))

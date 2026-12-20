@@ -75,6 +75,7 @@ const _KITCHEN_MATERIALS := [
 ]
 const STREET_SCENE_SCRIPT := "res://scripts/rebuild/coastal_road.gd"
 var _street_scene_script:Script
+var _first_atmosphere:ShaderMaterial
 var _street_loading := false
 var _passage_images:Array[String]=[]
 const TRUCK_IMPL := "res://modules/restaurant/restaurant.gd"
@@ -1706,6 +1707,9 @@ func _world(arrival:String="") -> void:
 	_new_stage("world")
 	if _street_scene_script==null:_street_scene_script=load(STREET_SCENE_SCRIPT)
 	var road=_street_scene_script.new()
+	if _first_atmosphere!=null:
+		road.atmosphere_material=_first_atmosphere
+		_first_atmosphere=null
 	_street_road=road
 	road.weather_time=float(Time.get_ticks_msec())/1000.0
 	road.minute=int(core.state.minute)
@@ -2226,6 +2230,11 @@ func _post_office_room(index:int=0, spread_arrival:bool=false, split_counter:boo
 	# Submit the new room before drawing the projected envelopes. Daytime
 	# returns share a single frame boundary, even with several letters left.
 	if spread_arrival or split_counter:
+		# A short passage resumes INSIDE frame_post_draw. Waiting only for
+		# process_frame would still draw room, HUD and all bakes together.
+		if split_counter and not spread_arrival and busy and DisplayServer.get_name()!="headless":
+			await RenderingServer.frame_post_draw
+			if not is_inside_tree():return
 		await get_tree().process_frame
 		if not is_inside_tree() or not is_instance_valid(room) or room.get_parent()!=stage:return
 	await campaign.mount(spread_arrival)
@@ -3512,6 +3521,10 @@ func _change_scene(build:Callable, overnight:=false, arrival_family:="", interio
 	var images:Array[String]=[]
 	if build==_title:
 		prepare_title_return()
+	elif overnight and view=="postal_loft" and campaign.active():
+		var tomorrow:=int(campaign.journey.state.day)+1
+		if campaign.journey.can_sleep() and not campaign.journey.chapter_available(tomorrow):
+			images=preload("res://scripts/campaign/daily_mail_desk.gd").morning_art(tomorrow)
 	elif build==Callable(campaign,"_build_loft"):
 		images=preload("res://scripts/campaign/postal_loft.gd").passage_images(campaign.journey)
 	for path in images:
@@ -3539,7 +3552,14 @@ func _change_scene(build:Callable, overnight:=false, arrival_family:="", interio
 		if not is_inside_tree():return
 	if not arrival_family.is_empty():
 		_street_loading=_street_scene_script==null and ResourceLoader.load_threaded_request(STREET_SCENE_SCRIPT,"Script")==OK
-		if arrival_family=="postal":preload("res://scripts/rebuild/authored_quickbar.gd").queue_entry_sign()
+		if arrival_family=="postal":
+			preload("res://scripts/rebuild/authored_quickbar.gd").queue_entry_sign()
+			preload("res://scripts/ui/field_soundscape.gd").prepare_postal(get_tree())
+		# The first shader assignment builds the atmosphere uniform table.
+		# Do it while the old scene is live, before mounting the street.
+		if _street_scene_script==null and _first_atmosphere==null:
+			_first_atmosphere=ShaderMaterial.new()
+			_first_atmosphere.shader=_STREET_MATERIALS[0]
 		var visiting: String = campaign.street_guest(arrival_family)
 		var cast_jobs := AuthoredCast.queue_street_cast(arrival_family,visiting)
 		await preload("res://scripts/rebuild/street_texture_cache.gd").prepare_arrival(get_tree(),arrival_family)

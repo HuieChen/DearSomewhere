@@ -39,7 +39,9 @@ var _faces_pending := false
 const TRIAL_SKY := 20
 static func prepare_tasting(index:int,minute:=720)->bool:
     if index<9:
-        Cuts.texture(STOCK[floori(index / 3.0)],"slice",index % 3)
+        var ingredient:String=STOCK[floori(index / 3.0)]
+        if not Cuts.prepare_slice(ingredient):return false
+        Cuts.texture(ingredient,"slice",index % 3)
     elif index==9:
         FoodArt.gear(1)
     elif index==10:

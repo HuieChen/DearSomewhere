@@ -6,6 +6,10 @@ var checks:=0
 var errors:Array[String]=[]
 var evidence:="D:/Codex-build-cache/dear-flow-20261117/evidence/"
 var screenshot_events:Dictionary={}
+var normal_lines:=0
+var _last_read_id:=0
+var _last_read_text:=""
+var normal_text:bool="--qa-normal-text" in OS.get_cmdline_user_args()
 var follow_print:bool="--qa-letter-photo" in OS.get_cmdline_user_args()
 
 # A progress print can wait on both the console and the engine log. In timing
@@ -47,7 +51,27 @@ func click_at(point:Vector2)->void:
     await process_frame
     var up:=InputEventMouseButton.new();up.position=window_point;up.global_position=window_point;up.button_index=MOUSE_BUTTON_LEFT;up.pressed=false;Input.parse_input_event(up)
     await settle()
+# The default game preference may be Instant. For a Normal reading pass
+# wait until the last character and its punctuation have been presented.
+func read_spoken_line()->void:
+    if not normal_text:return
+    var line:=node("SpokenLine") as RichTextLabel
+    if not is_instance_valid(line) or not line.is_visible_in_tree():return
+    var until:=Time.get_ticks_msec()+30000
+    while is_instance_valid(line) and line.is_visible_in_tree() and line.visible_characters>=0:
+        if Time.get_ticks_msec()>=until:
+            verify(false,"line failed to finish before input at "+host.campaign.journey.token())
+            return
+        await process_frame
+    if is_instance_valid(line) and line.is_visible_in_tree():
+        if line.get_instance_id()==_last_read_id and line.text==_last_read_text:return
+        _last_read_id=line.get_instance_id()
+        _last_read_text=line.text
+        normal_lines+=1
+        await settle(.20)
+
 func click(id:String)->bool:
+    if id in ["AdvanceDialogue","LastPhotoOfferContinue","AskResident"]:await read_spoken_line()
     if DisplayServer.get_name() != "headless":await RenderingServer.frame_post_draw
     var button:=node(id)
     for attempt in 8:
@@ -105,6 +129,7 @@ func roll_paper(point:Vector2,step:int)->void:
     await process_frame
 
 func key(code:Key)->void:
+    if code==KEY_SPACE:await read_spoken_line()
     var event:=InputEventKey.new();event.keycode=code;event.physical_keycode=code;event.pressed=true;Input.parse_input_event(event)
     await process_frame
     event=InputEventKey.new();event.keycode=code;event.physical_keycode=code;event.pressed=false;Input.parse_input_event(event)
@@ -560,7 +585,11 @@ func run()->void:
     host.core.save_path=evidence+"qa/"+stamp+"/legacy.json"
     host.campaign.journey.path=evidence+"qa/"+stamp+"/campaign.json"
     host.preferences.path=evidence+"qa/"+stamp+"/preferences.json"
-    if "--qa-user-speed" not in OS.get_cmdline_user_args():host.preferences.values.text_speed="instant"
+    if normal_text:
+        host.preferences.set_value("text_speed","normal")
+        verify(is_equal_approx(host.preferences.text_rate(),40.0) and is_equal_approx(Engine.time_scale,1.0),"normal dialogue pacing and real time")
+        _route_log(str("NORMAL_START ",language," ",host.preferences.values.text_speed," ",host.preferences.text_rate()," ",Engine.time_scale))
+    elif "--qa-user-speed" not in OS.get_cmdline_user_args():host.preferences.values.text_speed="instant"
     host.preferences.set_value("language",language)
     host._title()
     await settle(.5)
@@ -797,6 +826,7 @@ func check_finish()->void:
     if host.campaign.journey.state.finished and errors.is_empty():await finish_unsigned_round()
     var isolated:bool=not FileAccess.file_exists(host.core.save_path)
     verify(isolated,"campaign did not overwrite legacy exploration save")
+    if normal_text:_route_log(str("NORMAL_END lines=",normal_lines," ",host.preferences.values.text_speed," ",Engine.time_scale))
     _flush_route_log()
     print("FIVE_DAY_INPUT checks=%d failures=%d"%[checks,errors.size()])
     if errors.is_empty():
@@ -835,6 +865,7 @@ func operate(journey,current:Dictionary,token:String,language:String,quarrel_cho
             while journey.token()==token and attempts<80:
                 attempts+=1
                 if not verify(is_instance_valid(node("AdvanceDialogue")), "dialogue opened for "+token+" (surface "+str(host.modal.name if is_instance_valid(host.modal) else "none")+")"):break
+                if has_topic and not offered_topic:await read_spoken_line()
                 var ask:=node("AskResident") as Button
                 if has_topic and not offered_topic and is_instance_valid(ask) and ask.is_visible_in_tree():
                     offered_topic=true
@@ -845,6 +876,7 @@ func operate(journey,current:Dictionary,token:String,language:String,quarrel_cho
                     if token in ["offer:1","war_letter:2","radio:3"]:await shot("ask-"+token.get_slice(":",0))
                     if "--qa-ask-residents" in OS.get_cmdline_user_args():
                         if token=="war_letter:2":
+                            await read_spoken_line()
                             node("AdvanceDialogue").grab_focus()
                             await key(KEY_TAB)
                             verify(root.gui_get_focus_owner()==ask,"Tab reaches Irene's question")

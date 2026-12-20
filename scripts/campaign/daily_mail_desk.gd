@@ -81,6 +81,19 @@ static func bare(button:Button)->Button:
     button.add_theme_stylebox_override("focus",UI.ink_focus(Color("fff0d72c")))
     return button
 
+# Only the unopened faces. Content, dust, handwriting and hit areas are
+# still composed by the actual desk using the current save and language.
+static func morning_art(day:int)->Array[String]:
+    var paths:Array[String]=[]
+    if day<2 or day>BATCHES.size():return paths
+    for id:String in BATCHES[day-1]:
+        var role:=AuthoredMail.sealed_for(id)
+        if role=="music_folded":continue # Preloaded moving card cover.
+        var entry:Dictionary=AuthoredMail.CATALOG.data[role]
+        var path:=AuthoredMail.ROOT+str(entry.get("cutout",entry.file))
+        if path not in paths:paths.append(path)
+    return paths
+
 func _remaining(batch:Array)->Array[String]:
     var pending:Array[String]=[]
     for id:String in batch:

@@ -76,11 +76,37 @@ static func interior_texture(id: String) -> Texture2D:
 	_cache[key] = result
 	return result
 
+# Only a requested sheet may be in flight. Foreground cuts and shutdown
+# consume the same request, including if Anne leaves during preparation.
+static var _pending_slice := ""
+
+static func finish_slice_load() -> void:
+	if _pending_slice.is_empty(): return
+	var path := _pending_slice
+	var sheet := ResourceLoader.load_threaded_get(path) as Texture2D
+	_pending_slice = ""
+	if sheet != null:
+		var pixels := sheet.get_image()
+		if pixels != null and not pixels.is_empty(): _slice_pixels[path] = pixels
+
+static func prepare_slice(id: String) -> bool:
+	if not ROWS.has(id): return true
+	var source: String = SHEETS[ROWS[id][0]]
+	if _slice_pixels.has(source): return true
+	if not _pending_slice.is_empty():
+		if ResourceLoader.load_threaded_get_status(_pending_slice) == ResourceLoader.THREAD_LOAD_IN_PROGRESS: return false
+		finish_slice_load()
+		return true
+	if ResourceLoader.load_threaded_request(source, "Texture2D") != OK: return true
+	_pending_slice = source
+	return false
+
 static func texture(id: String, style: String, variant: int = 0) -> Texture2D:
 	if not ROWS.has(id): return null
 	var key := "%s_%s_%d" % [id, style, posmod(variant, 3)]
 	if _cache.has(key): return _cache[key]
 	var source: String = SHEETS[ROWS[id][0]]
+	if _pending_slice == source: finish_slice_load()
 	if not _slice_pixels.has(source):
 		var sheet: Texture2D = load(source)
 		if sheet == null: return null

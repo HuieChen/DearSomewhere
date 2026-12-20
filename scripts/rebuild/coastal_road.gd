@@ -88,8 +88,9 @@ func _ready()->void:
  add_child(camera_director)
  art=TextureRect.new()
  art.texture=selected
- atmosphere_material=ShaderMaterial.new()
- atmosphere_material.shader=preload("res://scripts/rebuild/street_atmosphere.gdshader")
+ if atmosphere_material==null:
+  atmosphere_material=ShaderMaterial.new()
+  atmosphere_material.shader=preload("res://scripts/rebuild/street_atmosphere.gdshader")
  atmosphere_material.set_shader_parameter("community",district=="community")
  # The revised noon painting uses warm roof pigment. Recover the roof
  # silhouette from the matching blue morning painting, never from lighting.

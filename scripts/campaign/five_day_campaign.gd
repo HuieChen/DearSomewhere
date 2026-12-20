@@ -919,9 +919,13 @@ var _radio_bank:Dictionary={}
 const TrialPiece=preload("res://scripts/campaign/kitchen_piece.gd")
 var _tasting_art:=0
 var _near_trial:=false
+# The counter is dismantled when walking out or going upstairs. Keep just
+# this morning's immutable cover textures, never the addressed controls.
+var _counter_stock:Array[Texture2D]=[]
 func _queue_portraits()->void:
     var day:=int(journey.state.day)
     if _portrait_day==day:return
+    _counter_stock.clear()
     _portrait_day=day
     _paper_index=0
     _radio_bank.clear()
@@ -973,6 +977,10 @@ func mount(spread_arrival:bool=false)->void:
             UI.place(pile,host.stage,Rect2(0,0,1600,900))
             pile.z_index=2
             await pile.configure(self,true,spread_arrival)
+            if is_instance_valid(pile) and _counter_stock.is_empty():
+                for path in DailyDesk.morning_art(int(journey.state.day)):
+                    var texture:=ResourceLoader.get_cached_ref(path) as Texture2D
+                    if texture!=null:_counter_stock.append(texture)
         var old:Node=host.stage.get_node_or_null("AtticEntry")
         if old!=null:
             host.stage.remove_child(old)
@@ -1717,6 +1725,7 @@ func _hold_paper_texture(holder:Control,path:String,key:StringName)->void:
         holder.set_meta(key,texture)
 
 func _exit_tree()->void:
+    TrialPiece.Cuts.finish_slice_load()
     if not _loading_print.is_empty():
         ResourceLoader.load_threaded_get(_loading_print)
         _loading_print=""
@@ -3662,7 +3671,7 @@ func _process(delta:float)->void:
             if RadioTuner.prepare_audio(_radio_bank):_paper_index+=1
         elif preload("res://scripts/campaign/desk_props.gd").prepare_one(_portrait_day,_paper_index):
             _paper_index+=1
-    elif not _upcoming_portraits.is_empty() and active() and host.view!="title" and host.view!="ending_still":
+    elif not host.busy and not _upcoming_portraits.is_empty() and active() and host.view!="title" and host.view!="ending_still":
         var next_portrait:=_upcoming_portraits[0]
         if next_portrait.begins_with("cast/"):
             if preload("res://scripts/rebuild/authored_dialogue_art.gd").prepare_cast(next_portrait):_upcoming_portraits.pop_front()

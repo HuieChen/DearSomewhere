@@ -56,13 +56,23 @@ func enable_arthur_radio()->void:
 	if road.family!="postal" or sources.any(func(source:Dictionary)->bool:return source.id=="arthur_radio"):return
 	_add("arthur_radio",Vector2(755,663),"res://assets/audio/afternoon.wav",true,-27.0,390.0,0.0)
 
-func _add(id:String,at:Vector2,file:String,loop:bool,db:float,radius:float,delay:float,is_open:Callable=Callable())->void:
+# Decode a single recording per frame while the street paintings load.
+# Keep positional players, loop offsets and effects local to the new street.
+static func prepare_postal(tree:SceneTree)->void:
+	for file:String in ["birds.wav","leaves_soft_cc0.ogg","fountain_flow_cc0.mp3","wood_piece.wav","stamp_1.wav"]:
+		var loop:=file.ends_with(".ogg") or file.ends_with(".mp3")
+		var key:=ROOT+file+("#loop" if loop else "")
+		if _samples.has(key):continue
+		await tree.process_frame
+		_sample(file,loop)
+
+static func _sample(file:String,loop:bool)->AudioStream:
 	var path:=file if file.begins_with("res://") else ROOT+file
 	var sample_key:=path+"#loop" if loop else path
 	var stream:AudioStream=_samples.get(sample_key)
 	if path == Sea.PATH and loop:
 		stream = Sea.recording()
-		if stream == null:return
+		if stream == null:return null
 	elif stream==null:
 		if path.begins_with(KITCHEN):
 			# The restaurant ships imported audio resources in the Windows pack.
@@ -71,13 +81,18 @@ func _add(id:String,at:Vector2,file:String,loop:bool,db:float,radius:float,delay
 		elif path.ends_with(".wav"):stream=AudioStreamWAV.load_from_file(path)
 		elif path.ends_with(".mp3"):stream=AudioStreamMP3.load_from_file(path)
 		else:stream=AudioStreamOggVorbis.load_from_file(path)
-		if stream==null:return
+		if stream==null:return null
 		if loop:
 			if stream is AudioStreamWAV:
 				stream.loop_mode=AudioStreamWAV.LOOP_FORWARD
 				stream.loop_end=int(stream.get_length()*stream.mix_rate)
 			else:stream.set("loop",true)
 		_samples[sample_key]=stream
+	return stream
+
+func _add(id:String,at:Vector2,file:String,loop:bool,db:float,radius:float,delay:float,is_open:Callable=Callable())->void:
+	var stream:=_sample(file,loop)
+	if stream==null:return
 	var bus:="DearField_%s_%s"%[get_instance_id(),sources.size()]
 	AudioServer.add_bus();var index:=AudioServer.bus_count-1;AudioServer.set_bus_name(index,bus);AudioServer.set_bus_send(index,"SolmereAmbience")
 	var pan:=AudioEffectPanner.new();AudioServer.add_bus_effect(index,pan)
