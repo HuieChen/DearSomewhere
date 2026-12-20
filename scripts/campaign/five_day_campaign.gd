@@ -178,6 +178,9 @@ func _morning_seen()->bool:
 func open_desk()->void:
     if not at("post_office"):return
     if not _morning_seen():
+        if host.post_office_room_index==1:
+            _return_to_mossner()
+            return
         if int(journey.state.day)==1:open_current(false,true)
         else:_morning_handoff()
         return
@@ -1205,6 +1208,19 @@ func counter_conversation_pending()->bool:
     var current:Dictionary=journey.current_step()
     return current.get("place")=="post_office" and current.get("kind")=="talk" and current.get("speaker")=="Mossner"
 
+# The sorting tray and the keyboard can both reach Mossner's next line
+# while Anne is still by the window. Bring his counter into view first.
+func _return_to_mossner()->void:
+    var room:Node=host.stage.get_node_or_null("PostOfficeInterior")
+    if room==null or room.transitioning or room.room_index!=1:return
+    var token:String=journey.token()
+    room.show_room(0)
+    if not room.transitioning:return
+    await room.room_changed
+    if not is_instance_valid(room) or not room.is_inside_tree() or room.get_parent()!=host.stage:return
+    if not active() or opening or not at("post_office") or journey.token()!=token:return
+    host._open_mossner_guide()
+
 func _morning_prompt(index:int)->void:
     var cue:=host.stage.find_child("OpeningMossnerBubble",true,false) as Control
     if cue!=null:
@@ -1611,6 +1627,9 @@ func open_current(during_passage:bool=false, from_dialogue_cue := false, open_in
     if is_instance_valid(host.walker):host.walker.cancel();host.walker.manual_enabled=false
     if at("post_office") and _awaiting_pickup() and _morning_seen():
         _show_pile()
+        return
+    if at("post_office") and host.post_office_room_index==1 and current.kind=="talk" and current.get("speaker")=="Mossner":
+        _return_to_mossner()
         return
     # A keyboard or satchel shortcut takes the same seat as a click.
     if writing_reply() and host.post_office_room_index==0:

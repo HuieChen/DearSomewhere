@@ -66,7 +66,9 @@ func click(id:String)->bool:
             await shot("stairs_"+str(day))
     var speaker_panel:=button.get_parent()
     await click_at(button.get_global_rect().get_center())
-    if id=="OfferToResident":
+    if id=="CookAction" or id.begins_with("CardSlot_"):
+        return await wait_for_table_write(id)
+    elif id=="OfferToResident":
         var deadline:=Time.get_ticks_msec()+3000
         while is_instance_valid(button) and button.is_inside_tree() and button.get_parent().get_meta("offering",false) and Time.get_ticks_msec()<deadline:
             await process_frame
@@ -212,6 +214,12 @@ func open_current()->bool:
                 if not await click("ToWorkroom"):return false
                 await settle(.6)
             if not await click("DeskMayaLetter"):return false
+        elif host.view=="post_office_room" and current.kind=="talk" and current.get("speaker")=="Mossner":
+            if host.post_office_room_index==1:
+                if not await click("ToCounter"):return false
+                await settle(.5)
+            if not await click("OpeningMossnerBubble"):return false
+            if not verify(host.post_office_room_index==0 and node("CampaignConversation")!=null,"Mossner answers at his counter"):return false
         elif host.view=="post_office_room" and host.preferences.values.language=="zh":
             if host.post_office_room_index==0:
                 if not await click("ToWorkroom"):return false
@@ -366,6 +374,8 @@ func extract_sheet()->void:
     if not verify(is_instance_valid(pull) and pull.progress<.01,"a short pull settles back into the pocket"):return
     await slide_on_desk(lip,lip+Vector2(5,-123))
     await settle(.4)
+    var until:=Time.get_ticks_msec()+5000
+    while is_instance_valid(pull) and pull.is_inside_tree() and Time.get_ticks_msec()<until:await process_frame
     verify(node("DrawOutLetter")==null,"a full upward pull releases the page")
 func drag_piece(id:String,destination:Vector2)->void:
     var source:Vector2=root.get_final_transform()*node("Pack_"+id).get_global_rect().get_center()
@@ -470,6 +480,15 @@ func sweep_address(work:Control,frame:Transform2D,start:Vector2,end:Vector2)->vo
     Input.parse_input_event(up)
     await settle()
 
+func wait_for_table_write(label:String)->bool:
+    # Fixed-step animation can outrun the real disk worker. Do not repeat
+    # any input or advance the story while waiting for its acknowledgement.
+    var paper:Control=host.modal
+    var deadline:=Time.get_ticks_msec()+5000
+    while is_instance_valid(paper) and paper.table_saving and Time.get_ticks_msec()<deadline:
+        await process_frame
+    return verify(is_instance_valid(paper) and host.modal==paper and not paper.table_saving and not paper.locked,"saved "+label)
+
 func inspect_detail() -> void:
     await solve_address()
     var trace=node("EnvelopeTrace")
@@ -479,6 +498,8 @@ func inspect_detail() -> void:
         await slide_on_desk(start,start+delta)
     await click("LoupeDock")
     await click_at(node("InspectMark").get_global_rect().get_center())
+    if is_instance_valid(host.modal) and host.modal.get("table_saving")==true:
+        await wait_for_table_write("inspection")
 
 func finish_unsigned_round() -> void:
     await key(KEY_ESCAPE)
@@ -560,14 +581,15 @@ func run()->void:
         if watch_opening and Time.get_ticks_msec()>=snap:
             await shot("opening-%03d"%int((snap-before)/1000.0))
             snap+=13700
+    # Skipping also mounts Mossner before the fade has released input.
+    while (node("OpeningCinematic")!=null or host.busy or host.campaign.opening) and Time.get_ticks_msec()<dialogue_deadline:
+        await process_frame
     if watch_opening:
-        # Mossner is mounted under the opaque transition before the film releases input.
-        while node("OpeningCinematic")!=null and Time.get_ticks_msec()<dialogue_deadline:
-            await process_frame
         verify(node("OpeningCinematic")==null and node("TalkToOpeningMossner")!=null,"the complete opening hands over to Mossner")
     if node("TalkToOpeningMossner")!=null:
         await shot("opening-handoff")
         await click("TalkToOpeningMossner")
+        verify(node("CampaignConversation")!=null,"the first press reaches Mossner")
     await wait_ready()
     await shot("arrival")
     verify(host.campaign.journey.active(),"New journey opens in isolated QA storage: "+host.campaign.journey.last_error)
@@ -641,7 +663,8 @@ func play_one_visit(language:String,quarrel_choice:String,check_map:bool,toured:
         if not verify(int(journey.state.day)==day+1,"bed moves to next day"):return false
         if day==4:verify("Rest" in preload("res://scripts/campaign/heirloom_words.gd").read(journey).words,"fourth-night pillow slip persists with sleeping")
         if not verify(node("OpeningMossnerBubble")!=null and node("ReadDialogue")==null,"day %d waits for Mossner at the counter"%(day+1)):return false
-        await click("OpeningMossnerBubble")
+        if not await click("OpeningMossnerBubble"):return false
+        if not verify(node("CampaignConversation")!=null,"the morning starts with one press"):return false
         for speech in 24:
             if node("CampaignConversation")==null:break
             await key(KEY_SPACE)
@@ -868,6 +891,9 @@ func operate(journey,current:Dictionary,token:String,language:String,quarrel_cho
                     if index > 0:
                         await click("PageNext")
                         if kind=="read":await wait_for_sheet(host.modal.get("reading_stack"))
+                        elif token in ["music_found:1","war_letter:0"]:
+                            if not await wait_for_table_write(token):return
+                            if not verify(host.modal.page==index,"the requested side is visible "+token):return
                     if token=="war_letter:1":
                         verify(current.pages.size()==7 and host.modal.page==index,"Irene original sheet "+str(index+1))
                         verify(host.modal.finish_button.disabled==(index<6),"read all seven sheets before filing")

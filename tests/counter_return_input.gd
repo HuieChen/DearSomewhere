@@ -158,10 +158,6 @@ func run()->void:
     await check_receipt("theo","6156")
     await check_receipt("radio",str(preload("res://scripts/campaign/claim_book.gd").CELLS.radio[1][0][0]))
     await check_irene()
-    host.sound.shutdown()
-    await settle(.5)
-    host.queue_free()
-    await process_frame
-    await process_frame
     print("COUNTER_RETURN ",checks," errors ",errors)
-    quit(int(not errors.is_empty()))
+    if errors.is_empty():root.propagate_notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+    else:quit(1)

@@ -27,10 +27,16 @@ func run()->void:
         await test_pull(id)
         if not errors.is_empty():break
     print("EXTRACTION checks=",checks," failures=",errors)
-    host.sound.shutdown()
-    host.queue_free()
-    await process_frame
-    quit(0 if errors.is_empty() else 1)
+    if errors.is_empty():root.propagate_notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+    else:quit(1)
+
+func wait_for_pull(previous:Node,id:String)->bool:
+    # Saving runs on a worker. A fixed number of animation frames can elapse
+    # before the write finishes. Both success and rollback replace the pocket.
+    var deadline:=Time.get_ticks_msec()+5000
+    while is_instance_valid(previous) and previous.is_inside_tree() and Time.get_ticks_msec()<deadline:
+        await process_frame
+    return verify(not is_instance_valid(previous) or not previous.is_inside_tree(),"pocket replaced after save "+id)
 
 func test_pull(id:String)->void:
     var j=host.campaign.journey
@@ -64,14 +70,17 @@ func test_pull(id:String)->void:
     var good:=FileAccess.get_file_as_bytes(path)
     j.path=path.path_join("blocked.json")
     await click_at(pull.get_global_transform()*pull.grip())
-    await settle(.5)
+    var restored:=await wait_for_pull(pull,id)
     j.path=path
+    if not restored:return
+    await settle(.5)
     pull=node("DrawOutLetter")
     if not verify(pull!=null and pull.opened and not pull.finishing,"grip restored on failure "+id):return
     verify(not host.modal.last_save_notice.is_empty() and not host.modal.locked,"failed save can be retried "+id)
     verify(not j.work(id).answer.get("extracted",false) and FileAccess.get_file_as_bytes(path)==good,"old file and state survive "+id)
     await shot(id+"-retry")
     await click_at(pull.get_global_transform()*pull.grip())
+    if not await wait_for_pull(pull,id):return
     await settle(.5)
     if not verify(node("DrawOutLetter")==null and j.work(id).answer.get("extracted",false),"retry opens the sheet "+id):return
     verify(host.modal.last_save_notice.is_empty() and not host.modal.locked,"finished without a stale notice "+id)

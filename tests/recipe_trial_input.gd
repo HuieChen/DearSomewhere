@@ -68,9 +68,11 @@ func run() -> void:
     var live_path: String = journey.path
     journey.path = live_path.path_join("blocked.json")
     await slide_on_desk(center("Ingredient_0"),center("CookAction"))
+    await wait_for_table_write("failed pan transfer rollback")
     verify(action_count()==1 and node("Ingredient_0").get_child(0).visible,"a failed save leaves the chopped portion on the board")
     journey.path = live_path
     await slide_on_desk(center("Ingredient_0"),center("CookAction"))
+    await wait_for_table_write("retry pan transfer")
     if not verify(action_count()==2 and filled_vessel("pan") and not filled_vessel("bowl"),"dragging the pieces into the pan adds the actual serving"):
         await report()
         return
@@ -99,6 +101,7 @@ func run() -> void:
     await test_stir(true)
     verify(action_count()==2,"a cancelled stir does not advance")
     await test_stir(false)
+    await wait_for_table_write("stir")
     verify(action_count()==3 and filled_vessel("pan"),"moving the spoon around the pan stirs the dish")
     if not verify(node("CookLadle")!=null,"the same ladle is available to serve"):
         await report()
@@ -106,6 +109,7 @@ func run() -> void:
     await slide_on_desk(center("CookLadle"),outside)
     verify(action_count()==3 and filled_vessel("pan"),"putting the ladle back keeps the serving in the pan")
     await slide_on_desk(center("CookLadle"),center("CookAction"))
+    await wait_for_table_write("serve")
     verify(action_count()==4 and filled_vessel("bowl") and not filled_vessel("pan"),"moving the ladle from pan to bowl serves the food")
     var button := node("CampaignFinish").get_global_rect()
     verify(not button.intersects(node("TasteBowl").get_global_rect()) and not button.intersects(node("CookReset").get_global_rect()),"the tasting tag leaves the meal uncovered")
@@ -118,15 +122,18 @@ func run() -> void:
     verify(foley == [chop,chop,chop,KitchenPiece.SOUNDS[1],KitchenPiece.SOUNDS[2],KitchenPiece.SOUNDS[3]],
         "each cut sounds once, followed by transfer, stirring and serving")
     await click("CookReset")
+    await wait_for_table_write("reset to tag route")
     verify(is_instance_valid(worktop) and node("TrialTastingSurface")==worktop,"tasting and resetting preserve the same worktop")
     verify(action_count()==0 and host.modal.answer.ingredients.size()==3,"preparing again keeps the selected vegetables")
     for index in range(4):
         var tag := node("CookActionTag") as Button
         verify(tag!=null and not tag.get_global_rect().intersects(node("CookAction").get_global_rect()),"paper action leaves its object clear")
         await click("CookActionTag")
+        await wait_for_table_write("action tag")
         verify(action_count()==index+1,"the paper tag advances just one step")
     verify(node("RecipeClue_0")==null and node("TrialNote")==null,"serving has no ingredient quiz")
     await click("CookReset")
+    await wait_for_table_write("reset to keyboard route")
     for index in range(4):
         var tool := node("CookAction") as Button
         if not verify(is_instance_valid(tool),"keyboard action remains present"):
@@ -135,9 +142,11 @@ func run() -> void:
         tool.grab_focus()
         await key(KEY_SPACE)
         await settle(.22)
+        await wait_for_table_write("keyboard action")
         verify(action_count()==index+1,"keyboard performs stage %d exactly once"%(index+1))
     verify(filled_vessel("bowl"),"the keyboard route reaches the same plated result")
     await click("CookReset")
+    await wait_for_table_write("reset to mouse route")
     for index in range(4):
         await click("CookAction")
         verify(action_count()==index+1,"clicking performs stage %d exactly once"%(index+1))
@@ -188,6 +197,7 @@ func chop_trial(over_food: bool) -> void:
         await motion(position,MOUSE_BUTTON_MASK_LEFT)
     await mouse(pointer*(center_of_cut+Vector2(0,45)+grip_offset),MOUSE_BUTTON_LEFT,false)
     await settle(.25)
+    await wait_for_table_write("knife stroke")
 
 func test_empty_rim_sweep() -> void:
     var stir := node("StirSpoon")

@@ -9,6 +9,30 @@ func chess_reply(answer:String)->bool:
         await key(KEY_SPACE)
     return verify(false,"available chess reply "+answer)
 
+# A trial click starts a worker save. A new tool is installed only after it succeeds.
+# Capture exactly one press per stage. Never retry missing input or advance the draft.
+func check_trial_actions(cook:Dictionary)->bool:
+    var paper:Control=host.modal
+    var worktop:=node("TrialTastingSurface")
+    if not verify(is_instance_valid(worktop) and worktop.is_visible_in_tree(),"trial worktop opens"):return false
+    var progress:Array=[]
+    for action in cook.actions:
+        var tool:=node("CookAction") as Button
+        if not verify(is_instance_valid(tool) and tool.is_visible_in_tree() and not tool.disabled and not paper.locked,"trial input available "+str(action)):return false
+        if not await click("CookAction"):return false
+        var until:=Time.get_ticks_msec()+5000
+        while is_instance_valid(paper) and host.modal==paper and (paper.table_saving or paper.locked) and Time.get_ticks_msec()<until:
+            await process_frame
+        if not verify(is_instance_valid(paper) and host.modal==paper and not paper.table_saving and not paper.locked,"trial write completed "+str(action)):return false
+        progress.append(action)
+        var saved:Array=host.campaign.journey.work("recipe").get("answer",{}).get("actions",[])
+        print("TRIAL_STEP ",progress.size()," expected=",action," live=",paper.answer.get("actions",[])," saved=",saved)
+        if not verify(paper.answer.get("actions",[])==progress and saved==progress and node("TrialTastingSurface")==worktop,"one committed action on the same worktop "+str(action)):
+            await shot("failed-action-"+str(progress.size()))
+            return false
+    var plate:=node("TrialPlate")
+    return verify(is_instance_valid(plate) and plate.filled and node("TasteBowl")!=null,"trial served on the tasting plate")
+
 func run()->void:
     var en:bool="--english" in OS.get_cmdline_user_args()
     root.unfocusable=true
@@ -26,6 +50,7 @@ func run()->void:
     host.preferences.values.text_speed="instant"
     var j=host.campaign.journey
     j.path="user://qa/invitations.json"
+    host.core.save_path="user://qa/resident-round-world.json"
     host.core.new_game()
     j.new_journey()
     j.state.intro_seen=true
@@ -50,8 +75,19 @@ func run()->void:
         if is_instance_valid(host.modal) and (node("ReadDialogue")!=null or node("ResidentInvitation")!=null):
             await settle(.3)
             verify((actor.visible and actor.self_modulate.a>.98)==host.modal._right_art.is_empty() and not bubble.visible,"a single speaker remains in "+shop)
+            var supplied_xanni:bool=shop=="record_store" and host.modal.get_meta("supplied_actor","")=="record_clerk"
             await key(KEY_ESCAPE)
-            verify(actor.visible and bubble.visible==cue_visible,"keeper and speech bubble return to the room")
+            var until:=Time.get_ticks_msec()+4000
+            while is_instance_valid(host.modal) and Time.get_ticks_msec()<until:await process_frame
+            await process_frame
+            if not verify(not is_instance_valid(host.modal),"close conversation in "+shop):quit(1);return
+            # Xanni's first chat starts by touching her portrait. Interrupting
+            # it creates a real invitation to return, even with no prior news.
+            if supplied_xanni:
+                verify(not host.campaign.paused_exchange("ambient/record_clerk").is_empty(),"Xanni remembers this visit")
+            var expected_cue:bool=cue_visible or supplied_xanni
+            print("KEEPER_RETURN ",shop," before=",cue_visible," paused=",supplied_xanni," after=",bubble.visible)
+            verify(actor.is_visible_in_tree() and actor.self_modulate.a>.98 and bubble.is_visible_in_tree()==expected_cue,"keeper and speech bubble return to the room "+shop)
         if is_instance_valid(host.modal):host._close()
     for e:Dictionary in j.catalog.events:
         if e.day<2 or e.id in ["returned_mayor","cat_letter","food_application","theo"]:
@@ -74,15 +110,18 @@ func run()->void:
     if node("ResidentInvitation")==null:await click("ChefCatBubble")
     if not verify(node("ResidentInvitation")!=null,"the prepared trial starts with Xianyu"):quit(1);return
     await shot("chef-and-ingredients")
-    await answer_invitation("later")
+    if not await answer_invitation("later"):quit(1);return
     verify(host.modal==null and j.token()=="recipe:2","declining leaves the same ingredients and task")
     host._chef_conversation(0,true,true)
-    await answer_invitation("accept")
-    verify(node("Ingredient_0")!=null and j.token()=="recipe:2","accepting the chapter offer opens the trial recipe")
+    if not await answer_invitation("accept"):quit(1);return
+    var trial_until:=Time.get_ticks_msec()+5000
+    while node("Ingredient_0")==null and Time.get_ticks_msec()<trial_until:await process_frame
+    await settle(.4)
+    if not verify(node("Ingredient_0")!=null and j.token()=="recipe:2","accepting the chapter offer opens the trial recipe"):quit(1);return
     var cook:Dictionary=j.current_step()
-    for action in cook.actions:await click("CookAction")
-    await click("CampaignFinish")
-    verify(j.token()=="recipe:3","the actual trial dish is finished")
+    if not await check_trial_actions(cook):quit(1);return
+    if not await click("CampaignFinish"):quit(1);return
+    if not verify(j.token()=="recipe:3","the actual trial dish is finished"):quit(1);return
     host.campaign.open_current(false,true)
     for i in 22:
         if node("KeptPhotoViewer")!=null:break
@@ -91,7 +130,9 @@ func run()->void:
         else:await settle(.1)
     if not verify(node("KeptPhotoViewer")!=null,"taste, conversation and the original photograph come first"):quit(1);return
     await click("SheetAction_0")
-    await answer_invitation("accept")
+    if not await answer_invitation("accept"):quit(1);return
+    var entry_until:=Time.get_ticks_msec()+5000
+    while not host.busy and node("FoodTruckKitchen")==null and Time.get_ticks_msec()<entry_until:await process_frame
     # Entry now streams the kitchen. Do not change streets while it owns input.
     await wait_ready()
     if not verify(node("FoodTruckKitchen")!=null and j.state.events.recipe.done,"post-shift invitation opens the migrated kitchen after saving the recipe"):quit(1);return
@@ -102,11 +143,18 @@ func run()->void:
     host._world("chess_stall")
     j.state.minute=720
     host.core.state.minute=720
+    await wait_ready()
     for accept in [false,true]:
-        await click("ChessConversation")
-        for frame in 180:
-            if node("ChessInvitation")!=null:break
+        await shot("chess-arrival-"+str(accept))
+        if not await click("ChessConversation"):quit(1);return
+        var invitation_until:=Time.get_ticks_msec()+6000
+        while node("ChessInvitation")==null and not is_instance_valid(host.modal) and Time.get_ticks_msec()<invitation_until:
             await process_frame
+        if not verify(node("ChessInvitation")!=null,"one press reaches the guest"):
+            await shot("missing-chess")
+            print("CHESS_APPROACH ",host.view," ",host.walker.foot," ",host.modal)
+            quit(1)
+            return
         if not await chess_reply("yes" if accept else "no"):quit(1);return
         if not accept:
             await settle(.35)
@@ -151,7 +199,9 @@ func run()->void:
     if not verify(node("FortuneTitle")!=null and node("YourQuestion")==null,"returning to Xia offers today's fortune"):quit(1);return
     await click("Shuffle")
     await settle(.85)
-    while host.modal.busy:await process_frame
+    var deck_until:=Time.get_ticks_msec()+12000
+    while is_instance_valid(host.modal) and host.modal.busy and Time.get_ticks_msec()<deck_until:await process_frame
+    if not verify(is_instance_valid(host.modal) and not host.modal.busy,"shuffle settles"):quit(1);return
     await click("Fan77")
     await settle(.45)
     var picked:Array=host.modal.session.order.duplicate()
@@ -164,5 +214,5 @@ func run()->void:
     receipt.store_string(JSON.stringify({"checks":checks,"failures":errors}))
     receipt.close()
     print("RESIDENT_ROUND ",checks," / ",errors)
-    if errors.is_empty():host._close_window_after_save()
+    if errors.is_empty():root.propagate_notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
     else:quit(1)

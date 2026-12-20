@@ -94,6 +94,7 @@ var addressee_buttons:Array[Button]=[]
 var locked:=false
 var table_saving:=false
 var close_after_table:=false
+var queued_card_face:=-1
 var unfolded_music_card := true
 var last_save_notice := ""
 var manuscript_page := -1
@@ -1227,12 +1228,17 @@ func _inspection() -> void:
             return
         seen.append(page)
         var saved:bool=(await _persist_table()) if _table_inspection() else _persist()
+        var requested_face:=queued_card_face
+        queued_card_face=-1
         if not is_inside_tree():return
         if not saved:
             seen.erase(page)
             _build()
             return
         sound.play("paper")
+        if requested_face>=0 and not locked and controller.host.modal==self and is_instance_valid(desk) and desk.get_parent()==area:
+            _page(requested_face-page)
+            return
         if page==0 and expected_token in ["tarot_damage:0","rae:0"]:
             preload("res://scripts/campaign/heirloom_words.gd").earn(controller,"Observe","tarot_carton" if expected_token=="tarot_damage:0" else "show_program")
         if step.has("card_match"):_refresh_card_evidence()
@@ -1479,7 +1485,12 @@ func _table_inspection()->bool:
     return not waiting_mail and not kept_letter and expected_token in ["music_found:1","war_letter:0"]
 
 func _page(direction:int,animate:=true)->void:
-    if table_saving:return
+    if table_saving:
+        # The player can fold the card as soon as the lens reveals a clue.
+        # Keep one turn during that write. Never chain turns through a second face.
+        if expected_token=="music_found:1" and not close_after_table and answer.get("page",-1)==page and page+direction in [0,1]:
+            queued_card_face=page+direction
+        return
     if turn_scan.is_valid():
         turn_scan.call(direction)
         return
@@ -1495,6 +1506,12 @@ func _page(direction:int,animate:=true)->void:
     if expected_token=="grandmother:3" and next not in previous_seen:
         answer.seen=previous_seen+[next]
     answer.page=next
+    var folds_card := expected_token=="music_found:1"
+    if folds_card and _table_inspection():
+        # The old face can no longer accept a new observation while its
+        # replacement is being saved. Rebuild either way to restore the lens.
+        var desk:=area.get_node_or_null("EvidenceDesk")
+        if desk!=null:desk.process_mode=Node.PROCESS_MODE_DISABLED
     var saved:bool=(await _persist_table()) if _table_inspection() else (kept_letter or _persist())
     if not is_inside_tree():return
     if not saved:
@@ -1502,8 +1519,9 @@ func _page(direction:int,animate:=true)->void:
         if expected_token=="grandmother:3":
             answer.seen=previous_seen
             _build()
+        elif folds_card:
+            _build()
         return
-    var folds_card := expected_token=="music_found:1"
     sound.play("letter_fold" if folds_card else "flip")
     animate_card_turn=animate and folds_card
     _build()
