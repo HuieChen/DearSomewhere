@@ -731,8 +731,7 @@ func _title() -> void:
 	var options:=_cover_button("setting","OpenSettings",Rect2(Vector2(425,3016)*logical_scale,Vector2(1832,495)*logical_scale),_tr("设置","Settings"),_settings_page)
 	var exit_button:=_cover_button("exit","QuitGame",Rect2(Vector2(6522,3616)*logical_scale,Vector2(680,417)*logical_scale),_tr("退出游戏","Exit"),_request_quit)
 	_refresh_cover_language()
-	var sea:=Coast.badge(stage,Rect2(1346,69,123,124),int(campaign.journey.state.get("day",1)),preferences.values.language=="en",_open_sea_mail)
-	var menu:Array=[start,resume,options,exit_button,sea]
+	var menu:Array=[start,resume,options,exit_button]
 	if Bookshop.Library.unlocked(campaign.journey):
 		var stay:=UI.paper_action(stage,_tr("再待一会儿","Stay a Little Longer"),Rect2(125,796,337,62),Bookshop.visit.bind(self))
 		stay.name="StayALittleLonger"
