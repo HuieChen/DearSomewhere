@@ -58,8 +58,10 @@ func visit(day:int,place:String,minute:int) -> void:
 		await create_timer(.22).timeout
 		var final_dir:Vector2=board._knife_pose().basis_xform(board.EDGE_TIP-board.EDGE_HEEL)
 		verify(direction.normalized().dot(final_dir.normalized())>.97 and board.faces.size()==2,"no reversed handle or phantom hit at 45 degrees")
-		await put_down_knife(view,at)
+		await right_click_at(view,at)
+		if not verify(not board._armed and board.visible and not game.modal.visible,"right click rests the knife without leaving the board"): return
 		await click_at(board.handle_point(),view)
+		if not verify(board._armed,"pick up the rested knife again"): return
 		await create_timer(.23).timeout
 	if day%2==1:
 		turner_pointer(view,aim,"hover")

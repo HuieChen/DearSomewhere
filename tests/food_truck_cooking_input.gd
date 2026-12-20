@@ -26,7 +26,9 @@ func run():
 	host = current_scene
 	check(host is Host,"the production title scene opens before the kitchen")
 	host.allow_display_changes = false
-	host.size = Vector2(1600,900)
+	await process_frame
+	check(host.size==Vector2(1600,900), "root content exact")
+	if "--entry-only" in OS.get_cmdline_user_args():host.preferences.values.language = "en" if "--english" in OS.get_cmdline_user_args() else "zh"
 	host.core.new_game();host.campaign.journey.new_journey();host.campaign.journey.state.intro_seen=true
 	var day_focus := 0
 	for arg in OS.get_cmdline_user_args():
@@ -37,6 +39,7 @@ func run():
 	host.core.state.location="food_truck";host._world("food_truck")
 	await create_timer(.4).timeout
 	if "--entry-only" in OS.get_cmdline_user_args():
+		print("ENTRY_LANG ",host.preferences.values.language," ",root.size)
 		await check_cold_entry()
 		return
 	var state: Dictionary = host.campaign.journey.state.duplicate(true)
@@ -336,10 +339,30 @@ func check_cold_entry() -> void:
 	var view = host.modal
 	if check_entry_view(view):
 		check(not host.busy and not is_instance_valid(view.kitchen.storage_display), "no hidden legacy pantry or input block remains")
-		var door: Button = view.kitchen.truck_room.fridge_entry
-		await click_view_button(view, door)
-		await create_timer(.8).timeout
-		check(view.kitchen.truck_room.station == "fridge", "the painted fridge opens from its actual hot spot")
+		var flow=view.kitchen.service
+		var limit_time:=Time.get_ticks_msec()+5000
+		while flow.phase!="order" and Time.get_ticks_msec()<limit_time:await process_frame
+		check(flow.phase=="order" and not view.kitchen.truck_room.fridge_entry.is_visible_in_tree(),"guest first, no inactive legacy fridge target")
+		await capture_pan("customer-order")
+		for i in 8:
+			if flow.phase!="order":break
+			var script_box=view.kitchen.modal.get_node_or_null("GuestConversation")
+			if not is_instance_valid(script_box):break
+			await press_control(view,script_box.get_node(script_box.advance_name))
+		check(flow.phase=="ready" and flow.start.is_visible_in_tree(),"order unlocks preparation")
+		if flow.phase=="ready":await press_control(view,flow.start)
+		limit_time=Time.get_ticks_msec()+5000
+		while flow.phase!="basket" and Time.get_ticks_msec()<limit_time:await process_frame
+		check(flow.phase=="basket","fresh preparation opens the ingredient basket")
+		if flow.phase=="basket":
+			var stock=flow.basket
+			check(stock.tab==0 and stock.selected.is_empty() and stock.next.disabled,"fridge reachable with an empty basket")
+			await press_control(view,stock.tabs[1])
+			check(stock.tab==1,"cupboard tab")
+			await press_control(view,stock.tabs[0])
+			check(stock.tab==0 and stock.slots.has_node("tomato"),"fridge returns with food")
+			await press_control(view,stock.slots.get_node("tomato"))
+			check(stock.selected.size()==1 and not stock.next.disabled,"one real item from the fridge")
 		await capture_pan("cold-kitchen-entry")
 	print("KITCHEN_ENTRY ", JSON.stringify({"checks":checks,"failures":failures}))
 	if failures.is_empty():host._close_window_after_save.call_deferred()
@@ -347,7 +370,7 @@ func check_cold_entry() -> void:
 
 func wait_for_truck_door() -> void:
 	var deadline := Time.get_ticks_msec() + 6000
-	while not is_instance_valid(host.modal) and Time.get_ticks_msec() < deadline:
+	while (not is_instance_valid(host.modal) or host.busy) and Time.get_ticks_msec() < deadline:
 		await process_frame
 	await process_frame
 

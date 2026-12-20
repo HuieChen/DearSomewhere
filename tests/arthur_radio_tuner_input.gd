@@ -16,11 +16,17 @@ func run() -> void:
     var english := "--english" in OS.get_cmdline_user_args()
     root.content_scale_size=Vector2i(1600,900)
     root.content_scale_mode=Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
-    root.size=Vector2i(1024,768) if english else Vector2i(1280,720)
     root.unfocusable=true
     host=Host.new()
     host.allow_display_changes=false
     root.add_child(host)
+    print("RADIO_INITIAL ",root.size," ",host.size)
+    host.size=Vector2(1600,900)
+    print("RADIO_SIZE ",root.size," ",host.size)
+    root.mode=Window.MODE_WINDOWED
+    root.size=Vector2i(1024,768) if english else Vector2i(1280,720)
+    await process_frame
+    if not verify(root.size==(Vector2i(1024,768) if english else Vector2i(1280,720)),"radio test viewport"):quit(1);return
     host.preferences.values.language="en" if english else "zh"
     var j=host.campaign.journey
     verify(j.new_journey(),"isolated delivery save opens")
