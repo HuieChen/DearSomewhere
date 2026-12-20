@@ -87,9 +87,21 @@ func frame(name_: String) -> void:
 
 func check_town_dialogue(catalog: Dictionary) -> void:
 	var visited := {}
+	# These catalogue entries don't occupy the post office simultaneously.
+	# Mount a visible named speaker for each localization case. The room,
+	# street and offstage paths are exercised by the bubble input tests.
+	var speaker:=Label.new()
+	speaker.name="ShopResident"
+	speaker.position=Vector2(950,430)
+	speaker.size=Vector2(190,95)
+	speaker.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	speaker.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	host.stage.add_child(speaker)
 	for event: Dictionary in catalog.events:
 		for step: Dictionary in event.steps:
 			if step.kind != "talk":continue
+			speaker.text=step.speaker
+			speaker.set_meta("speaker",step.speaker)
 			host.preferences.set_value("language","zh")
 			await process_frame
 			await process_frame
@@ -99,6 +111,7 @@ func check_town_dialogue(catalog: Dictionary) -> void:
 			var prompt=host.modal.get_node_or_null("TalkPrompt")
 			expect(is_instance_valid(prompt),event.id+" has a clickable conversation")
 			if not is_instance_valid(prompt):host._close();continue
+			expect(host.modal.get_meta("cue_anchor").get_ref()==speaker,event.id+" prompt is attached to the current speaker")
 			var zh_label:String=prompt.accessibility_name
 			host.preferences.set_value("language","en")
 			await process_frame
@@ -130,6 +143,7 @@ func check_town_dialogue(catalog: Dictionary) -> void:
 			host._close()
 			await process_frame
 			visited[event.day]=true
+	speaker.queue_free()
 	expect(visited.size()==5,"real conversations checked on five days")
 
 
@@ -250,9 +264,7 @@ func run() -> void:
 	host.campaign.journey.path="user://qa/language-round.json"
 	host.campaign.journey.new_journey()
 	await check_town_dialogue(catalog)
-	host.sound.shutdown()
-	host.queue_free()
-	await process_frame
 	print("LOCALE_COVERAGE days=",days.size()," materials=",supplies.size()," observations=",Observation.PUBLIC_IDS.size()," checks=",checks," failures=",failures)
-	quit(0 if failures==0 else 1)
+	if failures==0:root.propagate_notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+	else:quit(1)
 
