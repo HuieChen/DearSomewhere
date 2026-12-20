@@ -28,23 +28,10 @@ func run()->void:
         host.preferences.values.language=locale
         host._apply_preference("language",locale)
         await settle(.12)
-        var prefix:String="Sea mail" if locale=="en" else "海上来信"
-        verify(node("SeaMail").tooltip_text.begins_with(prefix) and node("SeaMail").get_meta("unread")==1,"cover language change preserves count")
-    verify(node("SeaMail")!=null and node("SeaMail").get_meta("unread")==1,"first arrival badge on cover")
-    await click("SeaMail")
-    await settle(.32)
-    await shot("beach")
-    verify(host.modal.is_processing() and host.modal.clock>0.0,"bottles move when opened from the cover")
-    verify(is_instance_valid(node("Drift0")),"first bottle at title shore")
-    await click("Drift0")
-    await settle(.42)
-    await click("BottleNext")
-    await settle(.52)
-    verify(host.modal.opener.phase==2 and node("SeaMail").get_meta("unread")==1,"uncorking alone is not reading")
-    await click("ShoreClose")
-    verify(is_instance_valid(node("Drift0")),"close tab cancels a half-open letter")
-    await key(KEY_ESCAPE)
-    verify(not is_instance_valid(host.modal) and node("SeaMail").get_meta("unread")==1,"looking at water does not read mail")
+        verify(node("SeaMail")==null,"no sea mail badge on cover after language switch "+locale)
+    verify_clean_cover()
+    await click_at(Vector2(1408,131))
+    verify(host.view=="title" and not is_instance_valid(host.modal),"former bottle site is just cover art")
     for day in 5:
         j.state.day=day+1
         j.state.briefings={str(day+1):true}
@@ -52,7 +39,22 @@ func run()->void:
         host._post_office_room(1)
         await wait_ready()
         await settle(.5)
-        if day==0:await shot("chair")
+        if day==0:
+            await shot("chair")
+            await click("SeaMail")
+            await settle(.32)
+            await shot("beach")
+            verify(host.modal.is_processing() and host.modal.clock>0.0,"bottles move when opened from the postal toolbar")
+            verify(is_instance_valid(node("Drift0")),"first bottle in the office")
+            await click("Drift0")
+            await settle(.42)
+            await click("BottleNext")
+            await settle(.52)
+            verify(host.modal.opener.phase==2 and node("SeaMail").get_meta("unread")==1,"uncorking alone is not reading")
+            await click("ShoreClose")
+            verify(is_instance_valid(node("Drift0")),"close tab cancels a half-open letter")
+            await key(KEY_ESCAPE)
+            verify(not is_instance_valid(host.modal) and node("SeaMail").get_meta("unread")==1,"looking at water does not read mail")
         var arrivals:=[1,2,4,7,10]
         var sea=node("SeaMail")
         var settings=node("OpenSettings")
@@ -531,11 +533,19 @@ func run()->void:
         saved.path=j.path
         verify(saved.load_journey() and saved.state.finished and not saved.state.get("flight_pending",false),"completion survived restart")
         verify(node("SaveFailureNotice")==null and node("EndingReel")==null,"clean title after retry")
+    verify_clean_cover()
     await shot("title")
     print("STATE ",host.view," ",j.token()," ",j.state.finished)
     print("DONE ",checks," ",errors)
     if errors.is_empty():root.propagate_notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
     else:quit(1)
+
+func verify_clean_cover()->void:
+    verify(node("SeaMail")==null and get_nodes_in_group("SeaMailBadges").is_empty(),"cover has no bottle button or unread badge")
+    var start:=node("NewShift")
+    var leave:=node("QuitGame")
+    if not verify(is_instance_valid(start) and is_instance_valid(leave),"original title buttons remain"):return
+    verify(start.get_node(start.focus_previous)==leave and leave.get_node(leave.focus_next)==start,"focus wraps between start and exit")
 
 func open_incoming(outside:bool)->void:
     await settle(.45)
