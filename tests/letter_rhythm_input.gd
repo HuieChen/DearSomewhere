@@ -49,15 +49,21 @@ func check_pages(id:String)->void:
         verify(ink==Stock.INK and contrast>=4.5,"visible count in the same ink as the other paper tabs")
         for tab:String in ["PagePrevious","PageNext"]:
             verify(not counter.get_global_rect().grow(4).intersects(node(tab).get_global_rect()),"space beside "+tab)
-        await frame("before-lower-lines")
-        await click("WarReadOn")
-        verify(original.scroll_vertical>0 and original.scroll_vertical<original.size.y and sheet.page==0,"continue on the same sheet with overlap")
-        await click("WarReadOn")
-        verify(not node("WarReadOn").visible and sheet.page==0,"no empty read-on action at the bottom")
-        await frame("lower-lines")
-        await key(KEY_HOME)
-        await settle(.16)
-        verify(node("WarReadOn").visible,"returning to the top restores the cue")
+        var art:=node("WarFacsimile") as TextureRect
+        verify(original.get_global_rect().encloses(art.get_global_rect()) and not original.get_v_scroll_bar().visible,"whole original shown by default")
+        verify(not original.get_global_rect().intersects(counter.get_global_rect()),"navigation below all the handwriting")
+        await frame("whole-sheet")
+        await key(KEY_L)
+        await settle(.2)
+        await frame("glass-ink")
+        await key(KEY_L)
+        await click("ScanSize")
+        await settle(.18)
+        await key(KEY_END)
+        verify(original.scroll_vertical>0 and sheet.page==0,"opt in to enlargement without a page turn")
+        await click("ScanSize")
+        await settle(.2)
+        verify(original.scroll_vertical==0 and not original.get_v_scroll_bar().visible,"the whole original fits again")
     else:
         verify(not sheet.reading_stack.lifted,"a settled page takes input again")
     await frame(id+"-back")
@@ -150,6 +156,8 @@ func check_card()->void:
     await mouse(table*figure,"up")
     await settle(.16)
     verify(desk.found and desk.lens.visible and 0 in paper.answer.seen,"a drag onto the raised figure reaches the same fold")
+    var print_layer:=node("OriginalUnderGlass")
+    verify(is_instance_valid(print_layer) and print_layer.is_visible_in_tree(),"the glass redraws the original lifted print")
     await frame("raised-print")
 
 func check_attic_footer()->void:
@@ -178,6 +186,11 @@ func check_attic_footer()->void:
         verify(reader.page==total-1 and tab.visible,"resizing without a gesture keeps the last page")
         root.size=window_before
         await settle(.22)
+        var doc:=node("KeptLetterDocument") as RichTextLabel
+        print("FOOTER ",sheet," ",total," ",doc.get_content_height(),"/",doc.size.y)
+        verify(doc.get_content_height()<=doc.size.y,"final lines stay inside the print area")
+        if sheet==1 and english:
+            verify("If you’re reading this" in doc.text and doc.text.ends_with("waiting."),"the last thought and its introduction stay together")
         await frame("attic-footer-"+str(sheet))
         if total>1:
             await key(KEY_PAGEUP)

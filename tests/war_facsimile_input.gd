@@ -69,7 +69,13 @@ func run() -> void:
         if not verify(first != null, "the first original opens directly at %d" % width):
             quit(1)
             return
-        verify(visible_scrollbars(first) == 1, "exactly one scroll bar on opening at %d" % width)
+        verify(visible_scrollbars(first)==0 and first.get_global_rect().encloses(first.get_child(0).get_global_rect()),"the whole original fits on opening at %d"%width)
+        await shot("first-whole-%d"%width)
+        for sheet in host.modal.original_scans:
+            verify(sheet.size.y>=sheet.get_child(0).size.y and sheet.size.x>=sheet.get_child(0).size.x,"each original fits at %d"%width)
+        await click("ScanSize")
+        await settle(.2)
+        verify(visible_scrollbars(first)==1,"one scrollbar only when enlarged at %d"%width)
         var scan := first.get_child(0) as TextureRect
         var bounds := scan.get_global_rect()
         var print_width := minf(bounds.size.x, bounds.size.y * float(scan.texture.get_width()) / scan.texture.get_height())
@@ -141,6 +147,8 @@ func run() -> void:
             return
         mount_letter(step)
         await settle(.35)
+        await click("ScanSize")
+        await settle(.2)
         var reopened := node("WarFacsimileScroll") as ScrollContainer
         verify(reopened!=null and reopened.scroll_vertical==position and not host.modal.finish_button.disabled,
             "reopening restores the line and all seven read pages at %d" % width)
@@ -158,6 +166,8 @@ func run() -> void:
         verify(journey.load_journey() and not journey.recovered_backup, "save a second bookmark on closing at %d" % width)
         mount_letter(step)
         await settle(.35)
+        await click("ScanSize")
+        await settle(.2)
         second = node("WarFacsimileScroll") as ScrollContainer
         verify(second!=null and host.modal.page==1 and second.scroll_vertical==other_line,
             "resume on page two at its own line at %d" % width)

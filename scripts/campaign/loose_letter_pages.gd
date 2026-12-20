@@ -45,7 +45,7 @@ func _lift(active:bool)->void:
 func configure(pages:Array,id:String,role:String,english:bool,index:int,document_name:StringName=&"KeptLetterDocument",well:=Rect2(REST,PAGE),period:=0)->void:
     active_document=document_name
     thin_stack=id=="war_letter"
-    tucked_edges=id=="last_letter"
+    tucked_edges=id in ["last_letter","future_self","maya_truth"]
     mouse_filter=MOUSE_FILTER_IGNORE
     var manuscript:=id in ["maya_truth","future_self"]
     var physical_role:="jo_sheet" if role.is_empty() else role
@@ -349,7 +349,14 @@ static func paginate_stock(parent:Control, paragraphs:Array, id:String, role:Str
     measure.add_theme_font_override("normal_font",Sheet.EN_HAND if en else Sheet.ZH_HAND)
     Ink.set_writer(measure,id,en)
     measure.add_theme_constant_override("line_separation",2)
-    var result:=paginate(measure,paragraphs)
+    # On Jo's last draft the sentence addressed to the reader belongs
+    # with the answer. Keep the two paragraphs intact across page breaks.
+    var source:=paragraphs
+    if id=="future_self" and en and paragraphs.size()>=8 and str(paragraphs[-8]).begins_with("If you’re reading this"):
+        source=paragraphs.duplicate()
+        source[-8]=str(source[-8])+"\n\n"+str(source[-7])
+        source.remove_at(source.size()-7)
+    var result:=paginate(measure,source)
     specimen.free()
     return result
 

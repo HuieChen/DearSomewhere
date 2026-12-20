@@ -47,6 +47,76 @@ class FocusMarks extends Node2D:
             var at:=bearing.angle()
             stroke_arc(radius*.87,at-half_width,at+half_width,Color("87532e"),lerpf(2.0,4.0,proximity))
 
+# The normal glass looks through the scene, including shadows. Where the
+# printed original is available, sample it at lens scale *before* downsampling.
+# This keeps the actual ink and card fold rather than scaling display pixels.
+const POWER:=2.2
+class Aperture extends Control:
+    func _draw()->void:
+        draw_circle(size*.5,minf(size.x,size.y)*.5-1.0,Color.WHITE,true,-1.0,true)
+
+var print_mask:Aperture
+var print_source:Control
+var print_clip:Control
+var print_copy:Control
+var print_plane:Control
+
+func focus_on_print(source:Control,clip:Control=null)->void:
+    if not is_instance_valid(print_mask):
+        print_mask=Aperture.new()
+        print_mask.name="OriginalUnderGlass"
+        print_mask.clip_children=CanvasItem.CLIP_CHILDREN_ONLY
+        print_mask.mouse_filter=MOUSE_FILTER_IGNORE
+        add_child(print_mask)
+        move_child(print_mask,get_node("OpticalAperture").get_index()+1)
+        print_plane=Control.new()
+        print_plane.mouse_filter=MOUSE_FILTER_IGNORE
+        print_mask.add_child(print_plane)
+    if is_instance_valid(print_copy):
+        print_copy.hide()
+        print_copy.queue_free()
+    print_source=source
+    print_clip=clip
+    if source is TextureRect:
+        var ink:=TextureRect.new()
+        ink.texture=source.texture
+        ink.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+        ink.stretch_mode=source.stretch_mode
+        ink.texture_filter=TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+        print_copy=ink
+    else:
+        # The pop-up draws its own perspective mesh. Share its textures and
+        # follow its existing hinge, including a reversal while still moving.
+        print_copy=source.get_script().new()
+    print_copy.mouse_filter=MOUSE_FILTER_IGNORE
+    print_plane.add_child(print_copy)
+    set_process(true)
+    _align_print()
+
+func _align_print()->void:
+    if not is_visible_in_tree():return
+    print_mask.visible=is_instance_valid(print_source) and print_source.is_visible_in_tree()
+    if not print_mask.visible:return
+    print_mask.size=size*OPENING
+    print_mask.position=size*CENTER-print_mask.size*.5
+    var inverse:=get_global_transform().affine_inverse()
+    var centre:=size*CENTER
+    var focus:=print_mask.size*.5
+    var origin:=focus
+    print_plane.clip_contents=is_instance_valid(print_clip)
+    if is_instance_valid(print_clip):
+        var bounds:Rect2=inverse*print_clip.get_global_rect()
+        origin+=(bounds.position-centre)*POWER
+        print_plane.size=bounds.size*POWER
+    print_plane.position=origin
+    var transform:=inverse*print_source.get_global_transform()
+    print_copy.position=focus-origin+(transform.origin-centre)*POWER
+    print_copy.size=print_source.size
+    print_copy.scale=transform.get_scale()*POWER
+    print_copy.rotation=transform.get_rotation()
+    if not print_source is TextureRect and print_copy.opening!=print_source.opening:
+        print_copy.opening=print_source.opening
+
 var focus_marks := FocusMarks.new()
 
 func set_reading_progress(value: float) -> void:
@@ -66,10 +136,12 @@ func confirm_reading()->void:
     set_process(true)
 
 func _process(delta:float)->void:
+    if is_instance_valid(print_mask):_align_print()
+    if focus_marks.impression<=0.0:return
     focus_marks.impression=maxf(0.0,focus_marks.impression-delta)
     if focus_marks.impression<=0.0:
         focus_marks.queue_redraw()
-        set_process(false)
+        set_process(is_instance_valid(print_mask))
 
 func _ready() -> void:
     set_process(false)

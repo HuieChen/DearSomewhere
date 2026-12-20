@@ -424,6 +424,7 @@ func _localized(data:Dictionary,key:String,fallback:String="")->String:
 const LooseSheets=preload("res://scripts/campaign/loose_letter_pages.gd")
 var turn_scan:Callable
 var original_scans:Array[ScrollContainer]=[]
+var scan_detail:=false
 var reading_stack:LooseSheets
 var page_leaf: Control
 var turning_page := false
@@ -782,20 +783,16 @@ func _exit_tree()->void:
 
 # Snapshot only at a rebuild or an existing save point, never on each drag frame.
 func _remember_scan_positions()->void:
-    if original_scans.is_empty():return
+    if original_scans.is_empty() or not scan_detail:return
     var offsets:=[]
     for sheet in original_scans:
         if not is_instance_valid(sheet) or sheet.get_v_scroll_bar().max_value<=sheet.size.y:return
         offsets.append(sheet.scroll_vertical)
     answer.scan_offsets=offsets
 
-func _read_lower_lines()->void:
-    if facsimile_page<0 or facsimile_page>=original_scans.size():return
-    var sheet:=original_scans[facsimile_page]
-    sheet.scroll_vertical+=roundi(sheet.size.y*.85)
-
 func _war_reader(pages: Array, seen: Array) -> void:
     var object := READING_WELL
+    var lens := Desk.new()
     var english: bool = controller.host.preferences.values.language == "en"
     facsimile_page=page
     if not english:
@@ -805,13 +802,20 @@ func _war_reader(pages: Array, seen: Array) -> void:
         var tray:=LooseSheets.new()
         tray.name="OriginalLetterScans"
         UI.place(tray,_new_page_leaf(),Rect2(Vector2.ZERO,area.size))
-        var print_size:=Vector2(698,1037)
-        var box:=Rect2(READING_WELL.position+Vector2(30,0),Vector2(print_size.x+24,READING_WELL.size.y-54))
+        # The desk is wider than the paper. Use its height for the whole original.
+        # Reserve the lower edge for the tabs, never for another line of ink.
+        var sheet_height:=768.0
+        var fitted:=Vector2(roundf(sheet_height*831.0/1235.0),sheet_height)
+        var origin:=Vector2(382,roundf(30-area.global_position.y))
+        var whole:=Rect2(origin-Vector2(floorf(fitted.x*.5),0),fitted)
+        var detail:=Rect2(origin-Vector2(361,0),Vector2(722,sheet_height))
+        var large:=Vector2(698,1037)
+        object=detail
         var scans:Array[ScrollContainer]=[]
         for i in 7:
             var scroll:=ScrollContainer.new()
             scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
-            UI.place(scroll,tray,box)
+            UI.place(scroll,tray,whole)
             var page_art:=TextureRect.new()
             var scan:=AtlasTexture.new()
             scan.atlas=_facsimile(i)
@@ -821,11 +825,11 @@ func _war_reader(pages: Array, seen: Array) -> void:
             AuthoredMail.filter_paper(page_art)
             page_art.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
             page_art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-            page_art.custom_minimum_size=print_size
+            page_art.custom_minimum_size=fitted
             page_art.mouse_filter=Control.MOUSE_FILTER_IGNORE
             scroll.add_child(page_art)
             scans.append(scroll)
-        var nav_y:=READING_WELL.end.y-52.0
+        var nav_y:=whole.end.y+17.0
         var previous:=_action(area,"◀",Rect2(238,nav_y,100,50),func():turn_scan.call(-1))
         previous.name="PagePrevious"
         var next:=_action(area,"▶",Rect2(422,nav_y,100,50),func():turn_scan.call(1))
@@ -838,23 +842,30 @@ func _war_reader(pages: Array, seen: Array) -> void:
         count.name="WarSheetNumber"
         count.add_theme_font_override("font",UI.ACTION_FONT)
         count.add_theme_stylebox_override("normal",UI.label_stock(UI.STOCK_TINT,Vector2(1,2)))
-        # Move down a screen with a little overlap. Page keys and the
-        # horizontal arrows still turn whole sheets, preserving each offset.
-        var lower:=_action(area,"Read on",Rect2(555,nav_y,186,50),_read_lower_lines)
-        lower.name="WarReadOn"
-        lower.accessibility_name="Read the lower lines on this sheet"
-        UI.apply_button_style(lower)
-        UI.fit_action(lower,23)
-        var refresh_lower:=func():
-            if not is_instance_valid(lower) or not is_instance_valid(tray):return
-            if not is_instance_valid(scans[tray.current]):return
-            var bar:=scans[tray.current].get_v_scroll_bar()
-            lower.visible=bar.value+bar.page<bar.max_value-1.0
-        for sheet in scans:
-            sheet.get_v_scroll_bar().value_changed.connect(refresh_lower.unbind(1))
-            sheet.get_v_scroll_bar().changed.connect(refresh_lower)
-        refresh_lower.call_deferred()
+        var zoom:=_action(area,"Enlarge",Rect2(550,nav_y,166,50),func():
+            if tray.lifted or tray.held!=null:return
+            _remember_scan_positions()
+            scan_detail=not scan_detail
+            tray.scan_layout.call(tray.current))
+        zoom.name="ScanSize"
+        UI.apply_button_style(zoom)
+        var fit_print:=func():
+            var box:=detail if scan_detail else whole
+            for i in scans.size():
+                var sheet:=scans[i]
+                var art:=sheet.get_child(0) as TextureRect
+                art.custom_minimum_size=large if scan_detail else fitted
+                sheet.size=box.size
+                if not scan_detail:sheet.scroll_vertical=0
+                var offsets:Variant=answer.get("scan_offsets",[])
+                if scan_detail and offsets is Array and i<offsets.size() and (offsets[i] is int or offsets[i] is float):
+                    sheet.set_deferred("scroll_vertical",clampi(int(offsets[i]),0,int(large.y-detail.size.y)))
+            zoom.text="Full sheet" if scan_detail else "Enlarge"
+            zoom.accessibility_name=zoom.text
+            UI.fit_action(zoom,23)
         var arrange:=func(index:int):
+            var box:=detail if scan_detail else whole
+            if scans[0].size!=box.size or zoom.accessibility_name.is_empty():fit_print.call()
             for i in 7:
                 var sheet:=scans[i]
                 var depth:=i-index
@@ -863,22 +874,17 @@ func _war_reader(pages: Array, seen: Array) -> void:
                 sheet.get_child(0).name="WarFacsimile" if depth==0 else "StoredScan"+str(i)
                 sheet.modulate=Color.WHITE.darkened(minf(.14,absf(depth)*.035))
                 sheet.mouse_filter=MOUSE_FILTER_STOP if depth==0 else MOUSE_FILTER_IGNORE
-                sheet.vertical_scroll_mode=ScrollContainer.SCROLL_MODE_AUTO if depth==0 else ScrollContainer.SCROLL_MODE_SHOW_NEVER
+                sheet.vertical_scroll_mode=ScrollContainer.SCROLL_MODE_AUTO if depth==0 and scan_detail else ScrollContainer.SCROLL_MODE_SHOW_NEVER
             scans[index].name="WarFacsimileScroll"
             for i in index:tray.move_child(scans[i],-1)
             for i in range(6,index-1,-1):tray.move_child(scans[i],-1)
             previous.disabled=index==0
             next.disabled=index==6
             count.text="%d / 7"%(index+1)
-            refresh_lower.call_deferred()
+            if is_instance_valid(lens.lens):
+                lens.lens.focus_on_print(scans[index].get_child(0),scans[index])
         tray.configure_scans(scans,facsimile_page,arrange)
         original_scans=scans
-        var offsets:Variant=answer.get("scan_offsets",[])
-        if offsets is Array:
-            for i in mini(scans.size(),offsets.size()):
-                if offsets[i] is int or offsets[i] is float:
-                    # Wait for the print to set the scroll range before restoring the line.
-                    scans[i].set_deferred("scroll_vertical",clampi(int(offsets[i]),0,int(print_size.y-box.size.y)))
         turn_scan=tray.turn
         tray.changed.connect(func(next_index:int):
             var prior:=answer.duplicate(true)
@@ -894,9 +900,11 @@ func _war_reader(pages: Array, seen: Array) -> void:
             finish_button.disabled=read_pages.size()<pages.size()
             facsimile_page=next_index
             sound.play("sheet_turn",-3.0))
-    var lens := Desk.new()
     UI.place(lens,area,Rect2(Vector2.ZERO,area.size))
     lens.configure_reader(english,object)
+    if english:
+        var active:=original_scans[facsimile_page]
+        lens.lens.focus_on_print(active.get_child(0),active)
     lens.tool_lifted.connect(func():sound.play("tool"))
     finish_button.disabled=seen.size()<pages.size()
 
@@ -2577,7 +2585,7 @@ func _input(input: InputEvent) -> void:
         if input is InputEventMouse:trial_keys=false
         elif input is InputEventKey or input is InputEventJoypadButton:trial_keys=true
         _trial_transfer_release(input)
-    # The seven English facsimiles are scrolling documents. Only loose,
+    # Enlarged facsimiles can scroll within a page. Only loose,
     # fully visible sheets use the wheel to turn the physical page.
     if is_instance_valid(reading_stack) and reading_stack.is_visible_in_tree():
         var step_dir:=UI.paper_step(input,reading_stack.leaves[reading_stack.current])
@@ -2602,6 +2610,12 @@ func _input(input: InputEvent) -> void:
             return
         # Page keys change sheets. Read within a long original without changing its page.
         if not original_scans.is_empty():
+            if not scan_detail and input is InputEventMouseButton and input.pressed and input.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
+                var active:=original_scans[facsimile_page]
+                if active.get_global_rect().has_point(input.position) and not active.get_parent().lifted:
+                    turn_scan.call(1 if input.button_index==MOUSE_BUTTON_WHEEL_DOWN else -1)
+                    get_viewport().set_input_as_handled()
+                return
             if input is InputEventMouseButton and input.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
                 return
             if input is InputEventKey and input.pressed and input.get_modifiers_mask()==0:

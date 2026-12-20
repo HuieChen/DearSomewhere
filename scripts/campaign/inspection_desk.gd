@@ -102,6 +102,8 @@ func configure(record: Dictionary, observed: bool, en: bool) -> void:
     crossed_rows=_row_indices(record.get("pencil_rows",[]),record.get("rows",[]).size())
     _paper(record)
     _add_tool()
+    var card:=find_child("Authored_music_open",true,false) as Control
+    if card!=null and not on_echo_leaf:lens.focus_on_print(card)
     inspecting_evidence=true
     if not reference.is_empty():
         reference_paper = UI.paper_leaf(self,Rect2(-252,47,254,348))
