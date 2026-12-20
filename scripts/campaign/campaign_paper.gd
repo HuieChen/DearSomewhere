@@ -538,7 +538,13 @@ func _build_contents()->void:
             pull.rustled.connect(func():sound.play("paper"))
             pull.extracted.connect(func():
                 answer.extracted=true
-                if not _persist():answer.erase("extracted")
+                var opening:bool=not waiting_mail and not kept_letter and expected_token in ["war_letter:1","last_letter:1"]
+                # The hand has finished pulling. Keep the sheet in this pose
+                # until it is safe to replace the envelope with its pages.
+                pull.finishing=true
+                var saved:bool=(await _persist_table()) if opening else _persist()
+                if not is_inside_tree():return
+                if not saved:answer.erase("extracted")
                 else:sound.play("flip")
                 _build()
                 if answer.get("extracted",false):_ease_in_leaf(Vector2(0,16),false))

@@ -893,6 +893,7 @@ var _paper_index:=0
 var _paper_count:=0
 const RadioTuner=preload("res://scripts/campaign/arthur_radio_tuner.gd")
 var _radio_bank:Dictionary={}
+const TrialPiece=preload("res://scripts/campaign/kitchen_piece.gd")
 var _tasting_art:=0
 var _near_trial:=false
 func _queue_portraits()->void:
@@ -936,6 +937,11 @@ func mount(spread_arrival:bool=false)->void:
         if journey.state.events.radio.done:
             host._street_road.field_sound.enable_arthur_radio()
     if host.view=="post_office_room":
+        if journey.token()=="rae:0" and not host.stage.has_meta("rae_stock"):
+            # The four torn faces share the same scan. Keep only its texture
+            # in this room, without creating a scrap or recording a find.
+            var stock:Dictionary=AuthoredMail.CATALOG.data["rae_closed"]
+            _hold_paper_texture(host.stage,AuthoredMail.ROOT+str(stock.get("cutout",stock.file)),"rae_stock")
         var old_pile:=host.stage.get_node_or_null("CounterMailPile") as DailyDesk
         if spread_arrival or not is_instance_valid(old_pile) or not old_pile.refresh_room_pile():
             if is_instance_valid(old_pile):host.stage.remove_child(old_pile);old_pile.queue_free()
@@ -3559,11 +3565,11 @@ func _process(delta:float)->void:
         if next_portrait.begins_with("cast/"):
             if preload("res://scripts/rebuild/authored_dialogue_art.gd").prepare_cast(next_portrait):_upcoming_portraits.pop_front()
         elif SuppliedCast.prepare_one(next_portrait):_upcoming_portraits.pop_front()
-    elif _near_trial and _tasting_art<18 and not host.busy and host.view not in ["title","ending_still"]:
+    elif _near_trial and _tasting_art<=TrialPiece.TRIAL_SKY and not host.busy and host.view not in ["title","ending_still"]:
         # The recipe begins after the shop visit. Sample the clock here
         # rather than warming the sky for the earlier search in town.
-        if _tasting_art<17 or journey.current_id()=="recipe":
-            if preload("res://scripts/campaign/kitchen_piece.gd").prepare_tasting(_tasting_art,int(host.core.state.minute)):
+        if _tasting_art<TrialPiece.TRIAL_SKY or journey.current_id()=="recipe":
+            if TrialPiece.prepare_tasting(_tasting_art,int(host.core.state.minute)):
                 _tasting_art+=1
     if not is_instance_valid(music):return
     if not active() or host.view!="world" or not is_instance_valid(host.walker) or is_instance_valid(host.modal):
