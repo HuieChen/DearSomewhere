@@ -279,7 +279,10 @@ func set_location(id: String, at_minute: int = 540, inside: bool = false) -> voi
 	var levels: Dictionary = {}
 	if id == "title":
 		levels = {"sea_bed.ogg": -2.0, "wind_bed.ogg": -20.0}
-		if entering_cover and ambience.stream:
+		# The sea is already looping under the credits and the streets.
+		# Fade that recording back up in place. Seeking the MP3 to the
+		# opening swell again stalls the first frame of the returning cover.
+		if entering_cover and ambience.stream and not ambience.playing:
 			ambience.play(minf(COVER_SURF_START, ambience.stream.get_length() * .9))
 	elif id == "ending_still":
 		levels = {}
