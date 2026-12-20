@@ -3933,10 +3933,14 @@ func _open_food_truck_kitchen(invited_after_service:=false)->void:
 	if not is_inside_tree() or entry_id!=_truck_entry_id:
 		if is_instance_valid(fade):fade.queue_free()
 		return
-	_release_truck_door()
 	if _window_close_deferred or view!="world" or is_instance_valid(modal):
 		fade.queue_free()
+		_release_truck_door()
 		return
+	# Keep the doorway in charge of input until the counter is visible.
+	_truck_opening=false
+	fade.guard_input=true
+	fade.mouse_filter=Control.MOUSE_FILTER_STOP
 	_hide_courier_for_closeup()
 	# Consume a single invitation only after loading and the last cancellable frame.
 	_return_apron()
@@ -3946,4 +3950,6 @@ func _open_food_truck_kitchen(invited_after_service:=false)->void:
 	UI.place(kitchen_view,self,Rect2(0,0,1600,900))
 	fade.move_to_front()
 	await _reveal_doorway(fade,true)
-	if is_instance_valid(fade):fade.queue_free()
+	if not is_inside_tree():return
+	if is_instance_valid(fade):remove_child(fade);fade.queue_free()
+	_release_truck_door()

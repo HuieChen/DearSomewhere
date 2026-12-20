@@ -219,10 +219,14 @@ func cover(show_loading: bool = true, paper_gain_offset_db: float = 0.0, duratio
         # the two scenes. This avoids a light-colored flash on every doorway.
         coverage = 0.0
         _snapshot.texture=null
-        await get_tree().process_frame
-        if DisplayServer.get_name() != "headless":
-            # Copy the last drawn scene once on the GPU. Freeze the target
-            # before showing it, so it never captures its own crossfade.
+        if DisplayServer.get_name() == "headless":
+            await get_tree().process_frame
+        else:
+            # A map or sheet can close during input, before process_frame.
+            # First let the parent present that change. Otherwise the child
+            # viewport can still sample the previous page for the whole fade.
+            await RenderingServer.frame_post_draw
+            if not is_inside_tree():return
             _frozen_frame = SubViewport.new()
             _frozen_frame.disable_3d = true
             _frozen_frame.size = Vector2i(get_viewport().get_texture().get_size())

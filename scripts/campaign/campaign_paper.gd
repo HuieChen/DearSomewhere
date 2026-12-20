@@ -1215,10 +1215,14 @@ func _inspection() -> void:
         var action:=_action(area,_tr("打开贺卡","Open the card") if folded else _tr("合上贺卡","Fold the card"),
             Rect2(259,400,230,48),_page.bind(-1 if folded else 1))
         action.name="PagePrevious" if folded else "PageNext"
+        UI.apply_button_style(action)
+        UI.fit_action(action,23)
     elif expected_token=="music_home:1":
         var action:=_action(area,_tr("合上贺卡","Fold the card") if unfolded_music_card else _tr("打开贺卡","Open the card"),
             Rect2(259,400,230,48),_flip_returning_card)
         action.name="DayFiveMusicCardFold"
+        UI.apply_button_style(action)
+        UI.fit_action(action,23)
         if not unfolded_music_card:
             # This cover carries no evidence until the paper opens. Its
             # printed face should operate the same hinge as the small tab.
@@ -1239,10 +1243,17 @@ func _inspection() -> void:
         var prev := _action(area, "◀", Rect2(180,411,100,50),func():_page(-1))
         prev.name = "PagePrevious"
         prev.disabled = page == 0
+        prev.visible = not prev.disabled
         if page > 0:
             _label_source_tab(prev, pages[page-1], true, english)
         var pagination := UI.label(area, "%d / %d" % [page+1,pages.size()], Rect2(295,411,140,50),21)
-        pagination.add_theme_color_override("font_color",MailDesk.INK)
+        # Some sources open over a busy street or the bookshop, without the counter.
+        pagination.name="SourcePage"
+        pagination.add_theme_font_override("font",UI.ACTION_FONT)
+        pagination.add_theme_font_size_override("font_size",21)
+        pagination.add_theme_stylebox_override("normal",UI.label_stock(UI.STOCK_TINT,Vector2(6,2)))
+        pagination.add_theme_color_override("font_color",UI.INK)
+        pagination.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
         pagination.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
         var update_marks:=func():
             if is_instance_valid(pagination):
@@ -1254,6 +1265,7 @@ func _inspection() -> void:
         var next := _action(area, "▶", Rect2(450,411,100,50),func():_page(1))
         next.name = "PageNext"
         next.disabled = page == pages.size()-1
+        next.visible = not next.disabled
         if not next.disabled:
             _label_source_tab(next, pages[page+1], false, english)
     if folio!="comparison" and not folding_card and expected_token!="music_home:1":
@@ -1401,10 +1413,11 @@ func _label_source_tab(button:Button, record:Dictionary, previous:bool, english:
     var sides:Array = record.get("tab",record.get("header",["另一面","Other side"]))
     var caption:String = str(sides[int(english)]) if sides.size()>int(english) else ""
     if caption.strip_edges().is_empty():caption=_tr("另一面","Other side")
-    button.position.x = -5 if previous else 437
-    button.size.x = 285
-    button.add_theme_font_size_override("font_size",19)
-    UI.NavigationMark.caption(button,"◀ "+caption if previous else caption+" ▶")
+    button.position.x = 0 if previous else 450
+    button.size.x = 280
+    UI.apply_button_style(button)
+    UI.NavigationMark.caption(button,"◀ "+caption if previous else caption+" ▶",22)
+    UI.fit_action(button,23)
     button.accessibility_name = caption
     button.accessibility_description = _tr("在纸上滚动滚轮，或按上翻页键、下翻页键。","Scroll over the paper, or use Page Up / Page Down.")
 
