@@ -3719,10 +3719,21 @@ func _show_draft_result(success:bool)->bool:
         if expected_token=="somewhere:0":_stop_draft_fade()
         last_save_notice=controller.localized_error(controller.journey.last_error)
         notice.text=last_save_notice
+        if expected_token in ["war_letter:1","last_letter:1"] and area.has_node("DrawOutLetter"):
+            # Dark red ink disappears on bare wood. Keep the retry slip under
+            # the pocket and clear of the close tab, only while a save failed.
+            notice.position=Vector2(394,694)-surface.position
+            notice.size=Vector2(812,60)
+            notice.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+            notice.add_theme_font_size_override("font_size",25)
+            notice.add_theme_stylebox_override("normal",UI.label_stock(Color("f4e9d4"),Vector2(16,6)))
+            notice.show()
         if step.kind in ["cook","sequence"]:notice.show()
         notice.add_theme_color_override("font_color",Color("843f39") if step.kind=="sequence" else Color("a34c48"))
     elif not last_save_notice.is_empty():
         if notice.text==last_save_notice:notice.text=""
+        if expected_token in ["war_letter:1","last_letter:1"]:
+            notice.remove_theme_stylebox_override("normal")
         last_save_notice=""
     if step.kind=="pack":_packing_note()
     if success and step.kind=="sequence" and not kept_letter:

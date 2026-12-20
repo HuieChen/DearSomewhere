@@ -39,7 +39,9 @@ func test_pull(id:String)->void:
     j.state.intro_seen=true
     j.state.briefings={str(item.day):true}
     j.state.selected=id
-    for required:String in item.get("after",[]):j.state.events[required].done=true
+    for required:String in item.get("after",[]):
+        j.state.events[required].step=j.event(required).steps.size()
+        j.state.events[required].done=true
     j.state.events[id].done=false
     j.state.events[id].step=1
     j.state.events[id].collected=true
