@@ -253,9 +253,11 @@ func _build() -> void:
         var finish:Button
         if not manuscripts.is_empty():
             var more:=sheet_index<manuscripts.size()-1
-            var caption:String=host._tr("展开下一张","Unfold next sheet") if more else host._tr("收好信纸","Gather the pages")
+            var caption:String=host._tr("展开下一张","Next sheet") if more else host._tr("收好信纸","Put away")
             finish=UI.paper_action(area,caption,Rect2(footer+Vector2(112,0),Vector2(177,40)),_finish_sheet)
             finish.name="AtticFinishSheet"
+            UI.fit_action(finish,23)
+            finish.accessibility_name=host._tr("展开下一张","Unfold next sheet") if more else host._tr("收好信纸","Gather the pages")
             stack.page_actions.append(finish)
         var reply:Control
         if letter_id=="solmere":

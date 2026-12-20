@@ -44,6 +44,8 @@ func run() -> void:
     verify(not (node("CookAction") as Button).disabled and node("CookActionTag")!=null,"the knife is ready on arrival")
     verify(node("TrialNote")==null and node("Ingredient_3")==null and not node("CampaignNotice").visible,"no guessing slip or decoy food")
     verify(host.modal.answer.ingredients==journey.current_step().ingredients,"Xianyu has prepared the cutting board")
+    var worktop:=node("TrialTastingSurface")
+    verify(is_instance_valid(worktop) and worktop.is_visible_in_tree(),"the trial opens directly on the working wood")
     await shot("prepared-board")
     await chop_trial(false)
     verify(action_count()==0,"moving the blade across empty counter does not cut")
@@ -59,6 +61,7 @@ func run() -> void:
         return
     var slices := node("Ingredient_0").get_child(0) as KitchenPiece
     verify(slices.chopped,"the selected food shows cut pieces on the board")
+    verify(node("TrialTastingSurface")==worktop,"no background swap after the last cut")
     await shot("cut-on-board")
     await slide_on_desk(center("Ingredient_0"),local_on_counter(Vector2(443,135)))
     verify(action_count()==1 and slices.visible,"dropping outside the pan restores the same pieces")
@@ -113,6 +116,7 @@ func run() -> void:
     verify(foley == [chop,chop,chop,KitchenPiece.SOUNDS[1],KitchenPiece.SOUNDS[2],KitchenPiece.SOUNDS[3]],
         "each cut sounds once, followed by transfer, stirring and serving")
     await click("CookReset")
+    verify(is_instance_valid(worktop) and node("TrialTastingSurface")==worktop,"tasting and resetting preserve the same worktop")
     verify(action_count()==0 and host.modal.answer.ingredients.size()==3,"preparing again keeps the selected vegetables")
     for index in range(4):
         var tag := node("CookActionTag") as Button

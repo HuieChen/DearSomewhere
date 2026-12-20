@@ -709,6 +709,7 @@ func _open_modal(kind: String, title: String, width: float = 800, translate_titl
 			for camera in [board_closeup,pan_closeup]:
 				if not camera.visible: continue
 				camera.stop_gesture()
+				if camera == board_closeup: board_closeup.hint.hide()
 				_paused_camera = camera
 				camera.process_mode = Node.PROCESS_MODE_DISABLED
 				break
@@ -771,6 +772,7 @@ func _open_modal(kind: String, title: String, width: float = 800, translate_titl
 
 func _release_paused_camera() -> bool:
 	if not is_instance_valid(_paused_camera): return false
+	if _paused_camera == board_closeup: board_closeup.hint.show()
 	_paused_camera.process_mode = Node.PROCESS_MODE_INHERIT
 	_paused_camera = null
 	return true

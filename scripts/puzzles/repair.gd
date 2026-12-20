@@ -385,7 +385,7 @@ func act(key:String,at:Vector2,drag:bool)->void:
             return
         if drag and _pressure<.8:
             d.tool="blot"
-            note(tr2("墨还湿着。点一下墨渍就能吸干。","Still wet. Tap the stain to blot it."))
+            note(tr2("墨还没干。再点一下金线上的深色墨点。","Still damp. Tap the dark spot on the gold stripe."))
             return
         d.dry=true
         d.tool=""

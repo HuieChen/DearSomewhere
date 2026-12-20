@@ -37,12 +37,21 @@ func check_pages(id:String)->void:
     verify(sheet.page==0,id+" retains exactly one request to look back")
     if scan:
         verify(sheet.facsimile_page==0,"original page comes back too")
+        var original:=node("WarFacsimileScroll") as ScrollContainer
+        await frame("before-lower-lines")
+        await click("WarReadOn")
+        verify(original.scroll_vertical>0 and original.scroll_vertical<original.size.y and sheet.page==0,"continue on the same sheet with overlap")
+        await click("WarReadOn")
+        verify(not node("WarReadOn").visible and sheet.page==0,"no empty read-on action at the bottom")
+        await frame("lower-lines")
+        await key(KEY_HOME)
+        await settle(.16)
+        verify(node("WarReadOn").visible,"returning to the top restores the cue")
     else:
         verify(not sheet.reading_stack.lifted,"a settled page takes input again")
     await frame(id+"-back")
 
-func card()->Control:
-    var id:="music_found"
+func card(id:="music_found",index:=1)->Control:
     var j=host.campaign.journey
     var item:Dictionary=j.event(id)
     for prior in item.get("after",[]):
@@ -54,7 +63,7 @@ func card()->Control:
     var entry:Dictionary=j.state.events[id]
     entry.done=false
     entry.collected=true
-    entry.step=1
+    entry.step=index
     entry.work[str(entry.step)]={"answer":{"exterior_restored":true}}
     var paper:=Paper.new()
     host.modal=paper
@@ -63,6 +72,22 @@ func card()->Control:
     paper.configure(host.campaign,item.steps[entry.step])
     await settle(.41)
     return paper
+
+func check_page_strip()->void:
+    var paper:=await card("tarot_damage",0)
+    var number:=node("SourcePage") as Label
+    if not verify(is_instance_valid(number),"a label between the two sources"):return
+    var desk:Control=node("EvidenceDesk")
+    await click("MagnifierRestTag")
+    await click_at(desk.get_global_transform_with_canvas()*desk.mark.get_center())
+    await settle(.28)
+    verify(0 in paper.answer.seen and number.text.contains("Seen" if english else "已查"),"the count records only the first finding")
+    verify(number.size.y<=51 and number.get_line_count()==1,"the paper is only one line tall")
+    var face:Font=number.get_theme_font("font")
+    verify(face.get_string_size(number.text,HORIZONTAL_ALIGNMENT_LEFT,-1,number.get_theme_font_size("font_size")).x<=number.size.x-12,"the count and seen mark fit")
+    await frame("source-strip")
+    host._close()
+    await settle(.3)
 
 func check_card()->void:
     var paper:=await card()
@@ -97,6 +122,64 @@ func check_card()->void:
     await settle(.55)
     verify(desk.found and 0 in paper.answer.seen and paper.notice.text==desk.finding,"deliberate steady reading replaces the question with the finding")
     await frame("card-found")
+    host._close()
+    await settle(.3)
+    paper=await card()
+    desk=node("EvidenceDesk")
+    table=desk.get_global_transform_with_canvas()
+    await settle(.42)
+    await grab(table*grip)
+    await mouse(table*Vector2(260,-32),"move")
+    await mouse(table*Vector2(260,-32),"up")
+    verify(not desk.found,"the wood beside the pop-up is not evidence")
+    if desk.lens.visible:await key(KEY_L)
+    var figure:=Vector2(341,-32)
+    await grab(table*grip)
+    await mouse(table*figure,"move")
+    await mouse(table*figure,"up")
+    await settle(.16)
+    verify(desk.found and desk.lens.visible and 0 in paper.answer.seen,"a drag onto the raised figure reaches the same fold")
+    await frame("raised-print")
+
+func check_attic_footer()->void:
+    var done:Array=[]
+    var viewer:=preload("res://scripts/campaign/kept_letter_viewer.gd")
+    viewer.show_manuscript(host,"future_self",["self_first","self_third"],func(read:Array):done.assign(read))
+    var reader=node("AtticLetterObject")
+    await settle(.4)
+    await extract_sheet()
+    for sheet in 2:
+        var folded:=node("FirstLetterSheet")
+        if not verify(folded!=null,"the next folded letter is in hand"):return
+        await click_at(folded.get_global_transform()*folded.FOLDED.get_center())
+        await settle(.42)
+        var total:int=reader.pages.size()
+        for i in range(1,total):
+            if not await click("KeptLetterNext"):return
+            await wait_for_sheet(reader.stack)
+        var tab:=node("AtticFinishSheet") as Button
+        if not verify(is_instance_valid(tab) and tab.is_visible_in_tree(),"the last page offers an action"):return
+        var width:float=tab.get_theme_font("font").get_string_size(tab.text,HORIZONTAL_ALIGNMENT_LEFT,-1,tab.get_theme_font_size("font_size")).x
+        verify(width+tab.get_theme_stylebox("normal").get_minimum_size().x<=tab.size.x,"the entire action fits")
+        var window_before:=root.size
+        root.size=Vector2i(1600,900)
+        await settle(.2)
+        verify(reader.page==total-1 and tab.visible,"resizing without a gesture keeps the last page")
+        root.size=window_before
+        await settle(.22)
+        await frame("attic-footer-"+str(sheet))
+        if total>1:
+            await key(KEY_PAGEUP)
+            await wait_for_sheet(reader.stack)
+            verify(not tab.visible,"returning a page puts the final action away")
+            await key(KEY_PAGEDOWN)
+            await wait_for_sheet(reader.stack)
+            verify(tab.visible and reader.page==total-1,"the last action returns with its page")
+        await click("AtticFinishSheet")
+        await settle(.26)
+    verify(done==["self_first","self_third"],"the two actions gather each letter once")
+    host._close()
+    await settle(.25)
 
 func run()->void:
     var args:=OS.get_cmdline_user_args()
@@ -123,11 +206,13 @@ func run()->void:
     host._post_office_room(0)
     await settle(.4)
     host.sound.cue_played.connect(func(kind:String,_sample:String):actions.append(kind))
+    await check_page_strip()
     for id in ["grandmother","war_letter","music_found"]:
         if id=="music_found":await check_card()
         else:await check_pages(id)
         host._close()
         await settle(.3)
+    await check_attic_footer()
     host.sound.shutdown()
     await settle(.4)
     print("LETTER_RHYTHM ",checks," failures=",errors)

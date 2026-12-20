@@ -322,6 +322,7 @@ func solve_insert(token:String)->bool:
             var mark:Vector2=frame*_leaf._stain_at()
             await slide_on_desk(blot,mark)
             verify(not _leaf.d.get("dry",false) and _leaf.d.get("tool","")=="blot","quick release selects the blotter without drying the ink")
+            verify(("gold stripe" if _lang=="en" else "金线") in _leaf.message(),"a quick lift points back to the stain on the stripe")
             await shot(_prefix+"-quick-release")
             await click_at(mark)
             verify(_leaf.d.get("dry",false),"one tap on the same stain finishes blotting")

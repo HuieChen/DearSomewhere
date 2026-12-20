@@ -154,7 +154,7 @@ func configure(owner_node:Node,data:Dictionary,kept:bool=false,waiting_id:String
             # The close-up keeps the upright shelf's painted grain and proportions.
             UI.place(shelving,self,Rect2(0,0,1600,900))
         elif step.kind=="cook":
-            KitchenPiece.place_counter(self,int(controller.host.core.state.minute))
+            _trial_tasting_surface()
         elif at_post_office_counter and expected_token=="returned_mayor:3":
             # Keep the approved reply and its paw print on the same walnut
             # surface as personal letters without touching the player's draft.
@@ -215,8 +215,8 @@ func configure(owner_node:Node,data:Dictionary,kept:bool=false,waiting_id:String
         finish_label=controller.host._tr("放进发信格","Post the letter")
     finish_button=_action(surface,finish_label,Rect2(bounds.size.x-340,bounds.size.y-72,280,48),_submit,true)
     finish_button.name="CampaignFinish"
-    if str(step.kind)=="inspect":
-        UI.apply_button_style(finish_button,false,true)
+    if str(step.kind) in ["inspect","read"]:
+        UI.apply_button_style(finish_button,false,step.kind=="inspect")
     UI.fit_action(finish_button,23)
     if STORY_PAPER_SIZES.has(expected_token):_configure_story_paper()
     if at_letter_desk:
@@ -788,6 +788,11 @@ func _remember_scan_positions()->void:
         offsets.append(sheet.scroll_vertical)
     answer.scan_offsets=offsets
 
+func _read_lower_lines()->void:
+    if facsimile_page<0 or facsimile_page>=original_scans.size():return
+    var sheet:=original_scans[facsimile_page]
+    sheet.scroll_vertical+=roundi(sheet.size.y*.85)
+
 func _war_reader(pages: Array, seen: Array) -> void:
     var object := READING_WELL
     var english: bool = controller.host.preferences.values.language == "en"
@@ -824,7 +829,28 @@ func _war_reader(pages: Array, seen: Array) -> void:
         previous.name="PagePrevious"
         var next:=_action(area,"▶",Rect2(411,nav_y,100,50),func():turn_scan.call(1))
         next.name="PageNext"
-        var count:=_caption(area,"",Rect2(347,nav_y,64,50),21,MailDesk.INK,true)
+        for tab:Button in [previous,next]:
+            UI.apply_button_style(tab)
+            tab.add_theme_font_override("font",FirstSheet.EN_HAND)
+            tab.add_theme_font_size_override("font_size",31)
+        var count:=_caption(area,"",Rect2(346,nav_y,68,50),21,MailDesk.INK,true)
+        count.add_theme_stylebox_override("normal",UI.label_stock(UI.STOCK_TINT,Vector2(1,2)))
+        # Move down a screen with a little overlap. Page keys and the
+        # horizontal arrows still turn whole sheets, preserving each offset.
+        var lower:=_action(area,"Read on",Rect2(555,nav_y,186,50),_read_lower_lines)
+        lower.name="WarReadOn"
+        lower.accessibility_name="Read the lower lines on this sheet"
+        UI.apply_button_style(lower)
+        UI.fit_action(lower,23)
+        var refresh_lower:=func():
+            if not is_instance_valid(lower) or not is_instance_valid(tray):return
+            if not is_instance_valid(scans[tray.current]):return
+            var bar:=scans[tray.current].get_v_scroll_bar()
+            lower.visible=bar.value+bar.page<bar.max_value-1.0
+        for sheet in scans:
+            sheet.get_v_scroll_bar().value_changed.connect(refresh_lower.unbind(1))
+            sheet.get_v_scroll_bar().changed.connect(refresh_lower)
+        refresh_lower.call_deferred()
         var arrange:=func(index:int):
             for i in 7:
                 var sheet:=scans[i]
@@ -841,6 +867,7 @@ func _war_reader(pages: Array, seen: Array) -> void:
             previous.disabled=index==0
             next.disabled=index==6
             count.text="%d / 7"%(index+1)
+            refresh_lower.call_deferred()
         tray.configure_scans(scans,facsimile_page,arrange)
         original_scans=scans
         var offsets:Variant=answer.get("scan_offsets",[])
@@ -1253,6 +1280,9 @@ func _inspection() -> void:
         pagination.add_theme_font_size_override("font_size",21)
         pagination.add_theme_stylebox_override("normal",UI.label_stock(UI.STOCK_TINT,Vector2(6,2)))
         pagination.add_theme_color_override("font_color",UI.INK)
+        pagination.autowrap_mode=TextServer.AUTOWRAP_OFF
+        pagination.clip_text=true
+        pagination.size=Vector2(140,50)
         pagination.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
         pagination.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
         var update_marks:=func():
@@ -2861,20 +2891,16 @@ const TRIAL_SERVING_PLATE := Rect2(812,158,414,276)
 const TRIAL_TASTING_PLATE := Rect2(214,-157,962,640)
 const TRIAL_ACTION_Y := 500.0
 
-func _trial_tasting_surface(served: bool) -> void:
-    var focus := get_node_or_null("TrialTastingSurface") as TextureRect
-    if focus == null and served:
-        # A separate object shot, using the same authored wood material.
-        # Cover with uniform scale; never stretch the normal room painting.
-        focus = TextureRect.new()
-        focus.name = "TrialTastingSurface"
-        focus.texture = KitchenPiece.TruckArt.texture("worktop")
-        focus.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-        focus.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-        focus.mouse_filter = MOUSE_FILTER_IGNORE
-        UI.place(focus,self,Rect2(0,0,1600,900))
-        move_child(focus,surface.get_index())
-    if focus != null:focus.visible = served
+func _trial_tasting_surface() -> void:
+    # From the first cut through tasting, keep one close view of the wood.
+    # There is no older serving-window scene underneath to uncover on reset.
+    var focus:=TextureRect.new()
+    focus.name="TrialTastingSurface"
+    focus.texture=KitchenPiece.TruckArt.texture("worktop")
+    focus.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+    focus.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
+    focus.mouse_filter=MOUSE_FILTER_IGNORE
+    UI.place(focus,self,Rect2(0,0,1600,900))
 
 func _cooking() -> void:
     # Xianyu has already prepared the board. No guessing or shopping round.
@@ -2882,7 +2908,6 @@ func _cooking() -> void:
     answer.ingredients = selected.duplicate()
     var count: int = answer.get("actions",[]).size()
     var served: bool = count == step.actions.size()
-    _trial_tasting_surface(served)
     notice.visible = not notice.text.is_empty()
 
     var cut_targets: Dictionary = {}
@@ -2948,6 +2973,7 @@ func _cooking() -> void:
             var tag := UI.paper_action(area,tool.accessibility_name,Rect2(tag_x,TRIAL_ACTION_Y,256,60),
                 _advance_cooking.bind(count),true)
             tag.name = "CookActionTag"
+            UI.apply_button_style(tag)
             tag.focus_mode = FOCUS_NONE
             UI.fit_action(tag,26)
 
@@ -2971,7 +2997,7 @@ func _cooking() -> void:
         finish_button.position = area.position+Vector2(bowl.get_rect().get_center().x-128,TRIAL_ACTION_Y)
         finish_button.size = Vector2(256,60)
         finish_button.pivot_offset = finish_button.size*.5
-        UI.apply_button_style(finish_button,false,true)
+        UI.apply_button_style(finish_button)
         var footprint := bowl.plate_surface()
         footprint.position += bowl.position
         var taste := _kitchen_tool(finish_button.text,footprint,_submit)

@@ -1012,6 +1012,8 @@ func _watch_service() -> void:
 		issue="clock left behind"
 	elif mode in ["board","pan"] and game.modal.visible and game._modal_kind=="pause" and (camera.can_process() or game.world.simulation_running):
 		issue="live input under pause"
+	elif mode=="board" and game.modal.visible and game._modal_kind=="pause" and game.board_closeup.hint.is_visible_in_tree() and game.board_closeup.hint.text.is_empty():
+		issue="empty knife hint under pause"
 	var shot_id:=mode+("-pause" if game.modal.visible and game._modal_kind=="pause" else "")
 	if not issue.is_empty() and not _scene_errors.has(shot_id):
 		_scene_errors[shot_id]=issue
