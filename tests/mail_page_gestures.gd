@@ -130,6 +130,10 @@ func sheets(id:String)->void:
         await settle(.4)
         verify(paper.page==0,id+" reverse wheel returns to page one")
     if scan:
+        await click_at(node("ScanSize").get_global_rect().get_center())
+        await settle(.26)
+        center=first.get_global_rect().get_center()
+        home=first.position
         await roll_paper(center,1)
         await settle(.25)
         verify(paper.page==0 and first.scroll_vertical>0,"wheel scrolls the original within page one")
