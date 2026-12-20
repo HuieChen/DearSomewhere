@@ -3824,7 +3824,7 @@ func _supplied_conversation(actor_id:String,via_cue:=false)->bool:
 	dialogue.light_source=walker
 	dialogue.locale=preferences.values.language
 	dialogue.set_meta("supplied_actor",actor_id)
-	var resume_page:int=campaign.track_exchange(dialogue,"ambient/"+actor_id,"supplied_page",lines.size())
+	var resume_page:int=campaign.track_exchange(dialogue,"ambient/"+actor_id,"supplied_page",lines.size(),lines)
 	dialogue.set_meta("supplied_page",resume_page)
 	dialogue.refresh_language=func():
 		var previous:Dictionary=lines[int(dialogue.get_meta("supplied_page"))]
@@ -3891,6 +3891,7 @@ func _serve_truck_visit()->void:
 		if not journey.select("mayor"):
 			_show_save_problem(campaign.localized_error(journey.last_error))
 			return
+		campaign.mount()
 	campaign.open_current(false,true)
 
 func _food_truck_offer()->void:

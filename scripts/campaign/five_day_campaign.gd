@@ -485,7 +485,12 @@ func resume_visit(id:String,from_cue:=true)->bool:
         if not _visit_paused(item.id):continue
         var step:Dictionary=journey.current_step(item.id)
         if step.get("speaker","")!=ACTORS.get(id,"-") or not at(step.place):continue
-        if journey.select(item.id):open_current(false,from_cue)
+        if journey.select(item.id):
+            # Returning through a street door can switch the active envelope.
+            # Rebind the invitation before opening the paper, so cancelling
+            # a second time still leaves the right person available.
+            if host.view=="world":mount()
+            open_current(false,from_cue)
         else:host._show_save_problem(localized_error(journey.last_error))
         return true
     var reminder:=_waiting_turn(id,current,carried)
@@ -529,6 +534,7 @@ func resident_cue(id:String)->String:
             return "news"
     if id=="community" and journey.token() in ["returned_mayor:2","dog_gift:1","mayor:4"]:return ""
     if _hosts_visit(id,current):return "delivery"
+    if not paused_exchange("ambient/"+id).is_empty():return "news"
     if not _waiting_turn(id,current,journey.current_id()).is_empty():return "news"
     if id=="lookout" and journey.state.events.rae.done and int(journey.state.flags.get("rae_memories_heard",0))<journey.event("rae").get("revisits",[]).size():return "news"
     if id=="TarotGuest" and host.view=="tarot_shop":
@@ -3544,7 +3550,7 @@ func paused_exchange(key:String)->Dictionary:
     var scope:="cards" if key=="cards" else str(int(journey.state.day))
     return journey.conversation_stop("exchange/"+key,scope)
 
-func track_exchange(paper:Control,key:String,field:String,count:int)->int:
+func track_exchange(paper:Control,key:String,field:String,count:int,lines:Array=[])->int:
     if not active():return 0
     var stop:=paused_exchange(key)
     var scope:="cards" if key=="cards" else str(int(journey.state.day))
@@ -3554,9 +3560,26 @@ func track_exchange(paper:Control,key:String,field:String,count:int)->int:
         var mark:Dictionary={}
         if paper.get_meta("interrupted",false):
             mark={"token":scope,"page":int(paper.get_meta(field,0))}
+            if not lines.is_empty():
+                var page:=clampi(int(mark.page),0,lines.size()-1)
+                var first:=page
+                while first>0 and lines[first-1].source_turn==lines[page].source_turn:first-=1
+                mark.turn=lines[page].source_turn
+                mark.part=page-first
         if not mark.is_empty() or not stop.is_empty():
             if not journey.save_conversation_stop(slot,mark):
                 host._show_save_problem(localized_error(journey.last_error)))
+    # A translated line can span more pages. Stay with the same speaker
+    # and sentence even if the selected language needs fewer pages.
+    if stop.has("turn") and not lines.is_empty():
+        var part:=maxi(0,int(stop.get("part",0)))
+        var matching:=-1
+        for i:int in lines.size():
+            if lines[i].source_turn!=stop.turn:continue
+            matching=i
+            if part==0:break
+            part-=1
+        if matching>=0:return matching
     return clampi(int(stop.get("page",0)),0,count-1)
 
 func offer_tarot_return()->bool:

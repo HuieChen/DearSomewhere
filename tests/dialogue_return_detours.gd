@@ -122,13 +122,11 @@ func run()->void:
     await check_chef_chat()
     await check_dog_at_chess()
     await swap_language()
+    await switch_record_language()
     for receipt:String in host.campaign.ROUND_VISITS:await check_followup(receipt)
     print("TALK_DETOURS ",checks," checks / ",errors.size()," failures")
-    host.sound.shutdown()
-    host.queue_free()
-    await process_frame
-    await process_frame
-    quit(0 if errors.is_empty() else 1)
+    if errors.is_empty():root.propagate_notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+    else:quit(1)
 
 func check_answer_book()->void:
     if not verify(node("ResidentInvitation")!=null and host.modal.get_meta("occasion","")=="answer_book","ask about the book"):return
@@ -171,6 +169,17 @@ func late_letter(step:int,place:String,button:String)->void:
     await settle(.45)
     verify(journey.token()=="anonymous:"+str(step) and node("CampaignConversation")!=null and node("SpokenLine").text==sentence,"return to unsent letter at "+place)
     verify(not journey.state.events.anonymous.choices.has(str(step)) and not journey.state.events.dog_gift.done,"neither envelope signed on re-entry")
+    if place=="food_truck":
+        await key(KEY_ESCAPE)
+        await settle(.5)
+        var invitation:Control=host.campaign.target
+        if not verify(is_instance_valid(invitation) and invitation.is_visible_in_tree() and invitation.get_meta("step","")==journey.token(),"street action follows the resumed envelope"):return
+        if not verify(invitation.has_meta("street_speaker") and invitation.get_meta("street_speaker").get_ref()==host.resident_portrait("咸鱼"),"chef owns the second handoff"):return
+        await shot("late-truck-again")
+        if not await click("CampaignInteract"):return
+        if not await show_carried_letter():return
+        await settle(.45)
+        if not verify(node("CampaignConversation")!=null and node("SpokenLine").text==sentence,"second return to the same line without leaving the street"):return
     await shot("late-"+place)
     if not await finish_speech():return
     verify(journey.state.events.anonymous.choices.has(str(step)) and not host.campaign.paused_delivery_at(place),"only signing ends the appointment at "+place)
@@ -268,6 +277,35 @@ func check_followup(receipt:String)->void:
             await finish_speech()
             verify(journey.load_journey() and receipt in c.heard_round_visits() and c._round_conversation(actor).is_empty(),"only the last line completes a memory "+receipt)
             verify(not journey.state.get("conversation_stops",{}).has("visit/"+c.ACTORS[actor]),"completed chat clears its bookmark "+receipt)
+
+func switch_record_language()->void:
+    await start_route("cat_letter",0,2)
+    journey.state.minute=630
+    host.core.state.minute=630
+    verify(journey.save(),"keep the record store visit at half past ten")
+    await visit("record_store")
+    if not await click("TalkToShopKeeper"):return
+    await settle(.45)
+    if not verify(is_instance_valid(host.modal) and host.modal.get_meta("supplied_actor","")=="record_clerk","ordinary conversation with Xanni before reading the cat letter"):return
+    var original:="Did she apologize afterward?" if english else "她吵完会道歉吗？"
+    var expected:="她吵完会道歉吗？" if english else "Did she apologize afterward?"
+    for i in 6:
+        if node("SpokenLine")==null or node("SpokenLine").get_parsed_text()==original:break
+        await click(host.modal.advance_name)
+        await settle(.35)
+    if not verify(node("SpokenLine")!=null and node("SpokenLine").get_parsed_text()==original,"reach Anne after a line of different lengths"):return
+    await key(KEY_ESCAPE)
+    await settle(.45)
+    verify(journey.load_journey(),"reload Xanni at the interrupted turn")
+    host.preferences.values.language="zh" if english else "en"
+    await visit("record_store")
+    if await click("ShopConversation"):
+        await settle(.45)
+        verify(node("SpokenLine")!=null and node("SpokenLine").get_parsed_text()==expected and node("Speaker").text=="Anne","after a language switch resume Anne and not a fragment of Xanni")
+        await shot("xanni-return")
+        await key(KEY_ESCAPE)
+        await settle(.4)
+    host.preferences.values.language="en" if english else "zh"
 
 func swap_language()->void:
     await start_route("mayor",1,1)
