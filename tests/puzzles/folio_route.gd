@@ -24,7 +24,7 @@ func inspect_insert(token:String)->bool:
     await shot(_prefix+"-entry")
     if not await solve_insert(token):return false
     inspected[token]=true
-    print("FILED_INSERT ",token," ",_prefix," ",host.campaign.journey.path)
+    _route_log(str("FILED_INSERT ",token," ",_prefix," ",host.campaign.journey.path))
     return true
 
 func check_inserts()->void:

@@ -224,8 +224,12 @@ func _letter(id:String,index:int,total:int)->Button:
         var image_width := atlas.get_width()*h/atlas.get_height()
         FirstSeal.add_address(face,Rect2((w-image_width)*.5,0,image_width,h),english)
     else:
-        if not small:shadow = AuthoredMail.place(btn,role,Rect2(2,4,w,h),false,english)
         var paper:=AuthoredMail.place(face,role,Rect2(0,0,w,h),false,english)
+        if not small:
+            # Reuse the exact cut and material. Do not load and fit a second
+            # envelope or copy dust, inspection marks and handwritten labels.
+            shadow=paper.duplicate(0) as Control
+            UI.place(shadow,btn,Rect2(2,4,w,h))
         if id=="mayor":
             const Dust = preload("res://scripts/campaign/mail_dust.gd")
             Dust.on_carried(paper,controller.journey,id,english)

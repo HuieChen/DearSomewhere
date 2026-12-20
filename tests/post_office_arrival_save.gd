@@ -36,6 +36,12 @@ func run()->void:
     expect(j.save() and second.finished,"direct save joins the arrival")
     expect(await j.finish_arrival(self,second),"late acknowledgement")
     expect(j.load_journey() and j.state.exploration.round==4,"later save wins")
+    var street:={"location":"bookstore","room":0,"view":"world","exploration":{"round":5},"street_checkpoint":{"x":81}}
+    var crossing=j.begin_arrival(street)
+    j.state.street_checkpoint.x=92
+    expect(await j.finish_arrival(self,crossing),"map arrival verified")
+    saved=JSON.parse_string(FileAccess.get_file_as_string(path))
+    expect(saved.street_checkpoint.x==81 and j.state.street_checkpoint.x==92 and saved.view=="world","street checkpoint belongs to the exact landing")
     var good:=FileAccess.get_file_as_bytes(path+".bak")
     var corrupt:=FileAccess.open(path,FileAccess.WRITE)
     corrupt.store_string("{")
@@ -52,5 +58,24 @@ func run()->void:
     expect(FileAccess.get_file_as_bytes(path)==final_slot,"failed save leaves valid slot intact")
     var retry=j.begin_arrival(home)
     expect(await j.finish_arrival(self,retry) and j.last_error.is_empty(),"retry clears save error")
+    j.state.day=2
+    for id:String in ["recipe","tarot_damage"]:
+        for dependency:String in j.event(id).get("after",[]):
+            j.state.events[dependency].done=true
+        j.state.events[id].step=2 if id=="recipe" else 1
+        j.state.events[id].done=false
+        var expected:String=j.token(id)
+        var active:={"actions":["chop"]} if id=="recipe" else {"cards":["m5","c6"]}
+        expect(j.remember(id,"note","retained"),"prime previous draft "+id)
+        expect(await j.remember_table(self,id,expected,active),"confirm input "+id)
+        var work:Dictionary=j.work(id)
+        expect(work.answer==active and work.note=="retained","keep other current work "+id)
+        var before:=FileAccess.get_file_as_bytes(path)
+        expect(not await j.remember_table(self,id,id+":99",{}),"refuse stale step "+id)
+        j.path=path+"/blocked.json"
+        expect(not await j.remember_table(self,id,expected,{}) and j.work(id)==work,"failure preserves work "+id)
+        j.path=path
+        expect(FileAccess.get_file_as_bytes(path)==before,"failure preserves file "+id)
+        expect(await j.remember_table(self,id,expected,active) and j.last_error.is_empty(),"retry "+id)
     print("ARRIVAL_SAVE checks=",checks," failures=",failures)
     quit(int(failures>0))
