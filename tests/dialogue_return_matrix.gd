@@ -37,11 +37,8 @@ func run()->void:
     file.store_string(JSON.stringify(rows,"  "))
     file.close()
     print("DIALOGUE_RETURN ",rows.size()," visits ",checks," checks ",errors.size()," failures")
-    host.sound.shutdown()
-    host.queue_free()
-    await process_frame
-    await process_frame
-    quit(0 if errors.is_empty() else 1)
+    if errors.is_empty():root.propagate_notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+    else:quit(1)
 
 func launch(morning:bool,memory:int)->void:
     if morning:host.campaign.open_desk()
@@ -65,6 +62,9 @@ func check_scene(event:Dictionary,n:int,variant:=false,memory:=-1,morning:=false
         journey.state.briefings.clear()
         label="counter-"+str(int(event.day))
     if token=="food_application:2":journey.remember(id,"stash_recovered",true)
+    if token=="old_quarrel:3":
+        journey.state.events[id].choices["2"]={"choice":"contact"}
+        journey.state.flags.quarrel_route="contact"
     if token=="radio:3":journey.remember(id,"radio_tuned",true)
     if memory>=0:
         journey.state.events.rae.done=true
@@ -73,6 +73,7 @@ func check_scene(event:Dictionary,n:int,variant:=false,memory:=-1,morning:=false
         journey.state.flags.rae_memories_heard=memory
         label="Rae-revisit-"+str(memory)
         token=journey.token()
+        verify(journey.save(),"save the completed photo handoff before visiting Rae")
     var place:String="post_office" if morning else event.steps[n].place
     if place=="lookout":
         journey.state.minute=1020
@@ -119,8 +120,77 @@ func check_scene(event:Dictionary,n:int,variant:=false,memory:=-1,morning:=false
     if asking:verify(node("AskResident")!=null and node("AskResident").disabled,label+" stays in reply")
     if label in ["counter-1","counter-4","mayor:1","offer:1","theo:3","war_letter:2","maya_private:0 variant","rae:2","dog_gift:0","music_home:2"]:
         await shot(label.replace(":","-").replace(" ","-"))
+    if "--repeat-return" in OS.get_cmdline_user_args():
+        await check_round_trip(row,morning,memory,token)
+        host.preferences.values.language=en_locale
     row.errors=errors.size()-initial_errors
     rows.append(row)
     print("RETURN ",label," ",before," ",row.errors)
     host._close()
     await process_frame
+
+# Keep the same exchange open across three closes, two reloads, and both
+# translations. A shorter translation must not consume the original page.
+func check_round_trip(row:Dictionary,morning:bool,memory:int,token:String)->void:
+    var other:="zh" if english else "en"
+    var label:String=row.label
+    var panel=node("CampaignConversation")
+    var skim=panel.get_node("DialogueSkim")
+    var anchor:Dictionary=skim.pages[en_locale][int(row.page)]
+    var translated:Dictionary={}
+    for page:Dictionary in skim.pages[other]:
+        if page.group!=anchor.group:continue
+        translated=page
+        if page.part==anchor.part:break
+    if not verify(not translated.is_empty(),label+" translated turn exists"):return
+    row.group=anchor.group
+    row.part=anchor.part
+    row.translated_part=translated.part
+    var id:String=journey.current_id()
+    var original_choices:Dictionary=journey.state.events[id].choices.duplicate(true)
+    var alternative:String={"war_letter":"cici_forward","cici_forward":"war_letter","maya_truth":"visible","old_quarrel":"visible","maya_private":"visible","visible":"maya_truth"}.get(id,"")
+    if morning:alternative=""
+    for language:String in [other,en_locale]:
+        if language==other:await click("CloseDialogue")
+        else:await key(KEY_ESCAPE)
+        await settle(.35)
+        if not verify(not is_instance_valid(host.modal),label+" closes again"):return
+        if not alternative.is_empty():
+            if not verify(journey.select(alternative),label+" choose other envelope"):return
+            row.swapped=alternative
+        if not verify(journey.load_journey(),label+" reload while away"):return
+        host.preferences.set_value("language",language)
+        if not alternative.is_empty():
+            verify(journey.current_id()==alternative,label+" other envelope survives reload")
+            host.campaign.mount()
+            if language==other:
+                # Re-enter through the waiting person, while a different
+                # envelope is selected. The following return uses the satchel.
+                var actor:String=host.campaign.ACTORS.find_key(journey.current_step(id).speaker)
+                if not verify(host.campaign.resume_visit(actor),label+" resident resumes their own errand"):return
+                if node("PresentEnvelope")!=null:await show_carried_letter()
+                await settle(.45)
+            else:
+                if not verify(journey.select(id),label+" reselect original envelope"):return
+                host.campaign.mount()
+                await launch(morning,memory)
+        else:
+            await launch(morning,memory)
+        if not verify(journey.token()==token,label+" original task is pending"):return
+        panel=node("CampaignConversation")
+        if not verify(panel!=null,label+" returns in "+language):return
+        var expected:Dictionary=translated if language==other else anchor
+        var shown:String=node("SpokenLine").get_parsed_text()
+        var speaker:String=node("Speaker").text
+        var page:int=panel.get_meta("campaign_page")
+        var source:Dictionary=panel.get_node("DialogueSkim").pages[language][page]
+        row["return_"+language]={"speaker":speaker,"text":shown,"part":source.part,"page":page}
+        verify(speaker==expected.speaker and shown==expected.text and source.group==anchor.group and source.part==expected.part,label+" preserves the passage on return to "+language)
+        if row.asked:verify(node("AskResident")!=null and node("AskResident").disabled,label+" does not ask twice")
+        verify(journey.state.events[id].choices==original_choices,label+" no implicit choice")
+        if label in ["counter-4","maya_fracture:1","maya_truth:0","radio:0","dog_gift:0","music_home:0"]:
+            await shot("switch-"+label.replace(":","-")+"-"+language)
+    for language:String in [other,en_locale]:
+        host.preferences.set_value("language",language)
+        await process_frame
+    verify(node("SpokenLine").get_parsed_text()==row.before and node("Speaker").text==row.who and panel.get_meta("campaign_page")==row.page,label+" no drift after live translations")

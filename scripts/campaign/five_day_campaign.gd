@@ -2585,7 +2585,7 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
             var mark:={"token":tag,"asked":cursor.asked,"in_reply":cursor.in_reply,"line":entry.line_id,"group":entry.group,"part":cursor.part}
             if not letter.is_empty():
                 if not journey.remember(letter,"bookmark",mark):host._show_save_problem(localized_error(journey.last_error))
-            elif not bookmark.is_empty() or cursor.asked or entry.group>0 or entry.part>0:
+            elif not bookmark.is_empty() or cursor.asked or entry.group>0 or cursor.part>0:
                 if not journey.save_conversation_stop(slot,mark):host._show_save_problem(localized_error(journey.last_error))
         host._close())
     dialogue.advanced.connect(func():
