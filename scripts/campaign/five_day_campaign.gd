@@ -473,22 +473,30 @@ func _visit_paused(id:String)->bool:
 func paused_delivery_at(place:String)->bool:
     return active() and _visit_paused("anonymous") and journey.step_place("talk","anonymous")==place
 
+# A different envelope may be in hand. The bubble and the click must
+# agree on which unfinished conversation can resume here, without
+# changing the selected letter just because someone came into view.
+func _paused_visit_for(id:String,carried:String)->String:
+    if not ACTORS.has(id):return ""
+    for item:Dictionary in journey.catalog.events:
+        if item.id==carried:continue
+        if int(item.day)!=int(journey.state.day) and not item.get("optional",false):continue
+        if not _visit_paused(item.id):continue
+        var step:Dictionary=journey.current_step(item.id)
+        if step.get("speaker","")!=ACTORS[id] or not at(step.place):continue
+        return item.id
+    return ""
+
 func resume_visit(id:String,from_cue:=true)->bool:
     if not active():return false
     var current:Dictionary=journey.current_step()
     if _hosts_visit(id,current) and at(current.place):
         open_current(false,from_cue)
         return true
-    # Anne can pick up another envelope mid-conversation. Return to the
-    # interrupted appointment only at its own speaker and location.
     var carried:String=journey.current_id()
-    for item:Dictionary in journey.catalog.events:
-        if item.id==carried:continue
-        if int(item.day)!=int(journey.state.day) and not item.get("optional",false):continue
-        if not _visit_paused(item.id):continue
-        var step:Dictionary=journey.current_step(item.id)
-        if step.get("speaker","")!=ACTORS.get(id,"-") or not at(step.place):continue
-        if journey.select(item.id):
+    var paused:=_paused_visit_for(id,carried)
+    if not paused.is_empty():
+        if journey.select(paused):
             # Returning through a street door can switch the active envelope.
             # Rebind the invitation before opening the paper, so cancelling
             # a second time still leaves the right person available.
@@ -537,6 +545,7 @@ func resident_cue(id:String)->String:
             return "news"
     if id=="community" and journey.token() in ["returned_mayor:2","dog_gift:1","mayor:4"]:return ""
     if _hosts_visit(id,current):return "delivery"
+    if not _paused_visit_for(id,journey.current_id()).is_empty():return "news"
     if not paused_exchange("ambient/"+id).is_empty():return "news"
     if not _waiting_turn(id,current,journey.current_id()).is_empty():return "news"
     if id=="lookout" and journey.state.events.rae.done and int(journey.state.flags.get("rae_memories_heard",0))<journey.event("rae").get("revisits",[]).size():return "news"

@@ -222,6 +222,7 @@ func _apply_preference(key:String,_value:Variant) -> void:
 		if is_instance_valid(_observation):_observation.refresh_language(str(_value))
 		if is_instance_valid(_street_road):_street_road.locale=str(_value)
 		if campaign!=null:campaign.refresh_stage_language()
+		if view in SHOP_INTERIORS and is_instance_valid(stage):_refresh_shop_language()
 		_refresh_language_dialogue()
 	if key in ["master","music","sfx","ambience"]:_apply_audio_preferences()
 	elif key=="sensitivity":
@@ -1514,6 +1515,41 @@ func _interior_for(place:String)->Texture2D:
 	_interior_id=place
 	return _interior_texture
 
+const KEEPER_NOTES := {
+	"bookstore":[Vector2(431,538),"在门口晾书。","Airing books outside."],
+	"tarot_shop":[Vector2(718,680),"在门口抖桌布。","Shaking out the cloth outside."],
+	"record_store":[Vector2(955,650),"在门口对光看唱片。","Outside with a record."]
+}
+
+func _shop_talk_label(actor:String)->String:
+	return {
+		"bookseller": _tr("和 Maya 说话","Talk to Maya"),
+		"record_clerk": _tr("与店员交谈", "Speak to the clerk"),
+		"TarotGuest": _tr("与夏透明交谈", "Talk to Xia Touming"),
+		"guitarist": _tr("与 Theo 交谈", "Talk to Theo")
+	}[actor]
+
+func _shop_exit_label(place:String)->String:
+	var street_label:=_tr("回到街上","Leave shop")
+	return street_label+" ▶" if place=="record_store" else "◀ "+street_label
+
+func _write_shop_note(ink:Label,place:String,actor:String)->void:
+	var note:Array=KEEPER_NOTES[place]
+	ink.add_theme_font_override("font",preload("res://scripts/rebuild/character_handwriting.gd").font_for(campaign.ACTORS[actor],preferences.values.language=="en"))
+	ink.text=_tr(note[1],note[2])+"\n"+_tr(campaign.ACTORS[actor],campaign.EN_SPEAKERS.get(campaign.ACTORS[actor],campaign.ACTORS[actor]))
+
+func _refresh_shop_language()->void:
+	# Localize the existing counter in place so a paused visit is undisturbed.
+	var door:=stage.get_node_or_null("LeaveShop") as Button
+	if door!=null:UI.NavigationMark.caption(door,_shop_exit_label(view))
+	var actor:=str(stage.get_meta("shop_actor",""))
+	if actor.is_empty():return
+	var ink:=stage.get_node_or_null("KeeperDoorNote/HandwrittenNote") as Label
+	if ink!=null:_write_shop_note(ink,view,actor)
+	for key:String in ["ShopConversation","TalkToMaya","TalkToShopKeeper"]:
+		var target:=stage.get_node_or_null(key) as BaseButton
+		if target!=null:target.accessibility_name=_shop_talk_label(actor)
+
 func _shop_room(place: String) -> void:
 	if place not in SHOP_INTERIORS:return
 	_new_stage(place)
@@ -1541,12 +1577,7 @@ func _shop_room(place: String) -> void:
 		# The cat sits on the customer side of the counter. The shelf targets
 		# stay behind the resident and her conversation bubble.
 		if place=="bookstore":stage.move_child(stage.get_node("BookshopCat"),-1)
-		var label: String = {
-			"bookseller": _tr("和 Maya 说话","Talk to Maya"),
-			"record_clerk": _tr("与店员交谈", "Speak to the clerk"),
-			"TarotGuest": _tr("与夏透明交谈", "Talk to Xia Touming"),
-			"guitarist": _tr("与 Theo 交谈", "Talk to Theo")
-		}[actor]
+		var label:=_shop_talk_label(actor)
 		var talk := _new_dialogue_bubble(label)
 		UI.place(talk,stage,Rect2(SpeechArt.speech_position(resident.get_rect(),Vector2(104,69),Rect2(Vector2.ZERO,stage.size)),Vector2(104,69)))
 		talk.pressed.connect(func():
@@ -1569,12 +1600,7 @@ func _shop_room(place: String) -> void:
 			face.accessibility_name=label
 			face.focus_mode=Control.FOCUS_NONE
 	elif whereabouts=="doorstep":
-		var notes:Dictionary={
-			"bookstore":[Vector2(431,538),"在门口晾书。","Airing books outside."],
-			"tarot_shop":[Vector2(718,680),"在门口抖桌布。","Shaking out the cloth outside."],
-			"record_store":[Vector2(955,650),"在门口对光看唱片。","Outside with a record."]
-		}
-		var note:Array=notes[place]
+		var note:Array=KEEPER_NOTES[place]
 		var slip:=Control.new()
 		slip.name="KeeperDoorNote"
 		slip.mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -1583,19 +1609,16 @@ func _shop_room(place: String) -> void:
 		stock.scale.y=slip.size.y/288.0
 		var ink:=UI.label(slip,"",Rect2(13,6,202,96),19,Color("473d34"))
 		ink.name="HandwrittenNote"
-		ink.add_theme_font_override("font",preload("res://scripts/rebuild/character_handwriting.gd").font_for(campaign.ACTORS[actor],preferences.values.language=="en"))
 		ink.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 		UI.contain_caption(ink,3)
-		ink.text=_tr(note[1],note[2])+"\n"+_tr(campaign.ACTORS[actor],campaign.EN_SPEAKERS.get(campaign.ACTORS[actor],campaign.ACTORS[actor]))
+		_write_shop_note(ink,place,actor)
 	if place=="tarot_shop":
 		_install_answer_book()
 		if whereabouts=="inside":_install_tarot_deck()
 	if place=="record_store" and campaign.shop_open(place):
 		_record_turntable()
 	var exit_x:=1350 if place=="record_store" else 42
-	var street_label:=_tr("回到街上","Leave shop")
-	var exit_label:=street_label+" ▶" if place=="record_store" else "◀ "+street_label
-	var exit_door:=UI.paper_action(stage,exit_label,Rect2(exit_x,817,208,50),func():_change_scene(_world.bind(place),false,_street_family(str(core.state.location)),"",true))
+	var exit_door:=UI.paper_action(stage,_shop_exit_label(place),Rect2(exit_x,817,208,50),func():_change_scene(_world.bind(place),false,_street_family(str(core.state.location)),"",true))
 	exit_door.name="LeaveShop"
 	sound.set_location(str(core.state.location),int(core.state.minute),true)
 	_hud(place,false)
