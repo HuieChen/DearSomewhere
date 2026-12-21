@@ -1409,13 +1409,13 @@
           "title": "咸鱼",
           "speaker": "咸鱼",
           "lines": [
-            "BEETMAN 给了我一张新配方。正好，你来帮我试试？"
+            "BEETMAN 给了我一张新配方。照着做了两回，总觉得少了点什么。"
           ],
           "turns": [
             {
               "speaker": "咸鱼",
-              "zh": "BEETMAN 给了我一张新配方。正好，你来帮我试试？",
-              "en": "BEETMAN gave me a new recipe. Just in time. Want to try it with me?"
+              "zh": "BEETMAN 给了我一张新配方。照着做了两回，总觉得少了点什么。",
+              "en": "BEETMAN gave me a new recipe. I made it twice, and both times it was missing something."
             }
           ],
           "title_en": "Xianyu"
@@ -1427,32 +1427,10 @@
           "title_en": ""
         },
         {
-          "kind": "cook",
+          "kind": "retired",
           "place": "food_truck",
-          "title": "试做一小份",
-          "ingredients": [
-            "胡萝卜",
-            "蘑菇",
-            "西葫芦"
-          ],
-          "actions": [
-            "切碎",
-            "下锅",
-            "搅拌",
-            "盛出"
-          ],
-          "title_en": "Make a small batch",
-          "actions_en": [
-            "Chop",
-            "Add to the pan",
-            "Stir",
-            "Serve"
-          ],
-          "ingredients_en": [
-            "Carrot",
-            "Mushroom",
-            "Zucchini"
-          ]
+          "title": "",
+          "title_en": ""
         },
         {
           "kind": "talk",
@@ -1460,26 +1438,26 @@
           "title": "咸鱼",
           "speaker": "咸鱼",
           "lines": [
-            "味道对上了。余下的我来，今天菜单上可以添这一项。"
+            "刚才挤了点柠檬，味道就对了。"
           ],
           "turns": [
                 {
                   "speaker": "咸鱼",
-                  "zh": "味道对上了。余下的我来，今天菜单上可以添这一项。",
-                  "en": "That's the taste. I'll take it from here. We can put this on the menu today."
+                  "zh": "刚才挤了点柠檬，味道就对了。",
+                  "en": "Then I squeezed in a little lemon. That was it."
                 },
                 {
                   "speaker": "咸鱼",
-                  "zh": "这张也给你。你外婆做三明治，总要再挤一点柠檬。",
-                  "en": "Here, take this one too. Your grandma always squeezed a little extra lemon on the sandwiches she made."
+                  "zh": "这张照片给你。你外婆做三明治，总要再挤一点柠檬。",
+                  "en": "Here, this photo’s for you. Your grandma always squeezed a little extra lemon on the sandwiches she made."
                 }
               ],
           "title_en": "Xianyu",
           "gives": {
-            "food_truck_photo": "第二天试完配方，咸鱼从餐车里拿给我的照片。"
+            "food_truck_photo": "第二天，咸鱼从餐车里拿给我的照片。"
           },
           "gives_en": {
-            "food_truck_photo": "Xianyu gave me this at the food truck after we tried the recipe on my second day."
+            "food_truck_photo": "Xianyu gave me this photo at the food truck on my second day."
           }
         }
       ],

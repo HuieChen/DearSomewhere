@@ -91,11 +91,11 @@ add(2,'theo','Theo 的生日卡',[
     talk('record_store', 'Theo', '就是这封。我自己拆吧。', '你外婆坚持那首歌该慢一点，我总嫌慢。可我们还会一起听。照片背面有当时的日期。', gives={'theo_photo': 'Theo 的照片：外婆也有与人争论音乐的日子。'})
 ], 'Theo 找到了生日卡。他和外婆的喜好并不总一致。')
 add(2,'recipe','餐车的新配方',[
-    talk('food_truck','咸鱼','BEETMAN 寄来的配方只写了一半：甜根茎、酸味果汁、少量香草。先去菜摊核对。'),
-    inspect('market','今日食材','甜菜：甜味根茎。\n柠檬：酸味果汁。\n罗勒：香草。\n盐：调味品。\n面包：主食。',gives={'ingredients':'配方对应甜菜、柠檬和罗勒。'}),
-    step('cook','food_truck','试做一小份',ingredients=['甜菜','柠檬','罗勒','盐','面包'],correct=['甜菜','柠檬','罗勒'],actions=['切碎','下锅','搅拌','盛出'],requires=['ingredients']),
-    talk('food_truck','咸鱼','味道对上了。余下的我来，今天菜单上可以添这一项。')
-], '菜摊的食材和 BEETMAN 的配方对上了。试做成功。')
+    talk('food_truck','咸鱼','BEETMAN 给了我一张新配方。照着做了两回，总觉得少了点什么。'),
+    step('retired','food_truck',''),
+    step('retired','food_truck',''),
+    talk('food_truck','咸鱼','刚才挤了点柠檬，味道就对了。','这张照片给你。你外婆做三明治，总要再挤一点柠檬。',gives={'food_truck_photo':'第二天，咸鱼从餐车里拿给我的照片。'})
+], '咸鱼说，外婆做三明治总要再挤一点柠檬。')
 add(2,'tarot_damage','塔罗店的破损包裹',[
     inspect('tarot_shop', '当面检查包裹', '外箱一角压凹，封口有两层胶带。', '牌盒折角。夏透明在场同意清点；实物比装箱单少一张。'),
     sort('tarot_shop', '填写损坏情况', [('all', '全部报废'), ('box', '外箱压凹、牌盒折角；清点少一张'), ('none', '未见任何损坏')], 'box'),

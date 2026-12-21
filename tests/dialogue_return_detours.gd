@@ -63,20 +63,36 @@ func run()->void:
         await settle(.5)
         verify(journey.token()=="war_letter:2" and node("CampaignConversation")!=null and node("SpokenLine").text==stopped,"rejoin Arthur instead of playing chess or showing another letter")
         await shot("arthur-after-switch")
-    await start_route("recipe",2,2)
+    await start_route("recipe",3,2)
     await visit("food_truck")
     host.campaign.open_current(false,true)
     await settle(.5)
-    if verify(node("ResidentInvitation")!=null,"trial invitation"):
-        await click(host.modal.advance_name)
-        var paused:String=node("SpokenLine").text
+    if verify(node("CampaignConversation")!=null and node("SpokenLine")!=null,"Xianyu starts the photo handoff"):
+        var photo_line:String=node("SpokenLine").text
         await key(KEY_ESCAPE)
         await settle(.3)
-        verify(journey.load_journey(),"reload at the hatch")
+        verify(journey.load_journey() and journey.token()=="recipe:3" and not journey.state.evidence.has("food_truck_photo"),"leaving before the gift keeps it with Xianyu")
         host.campaign.open_current(false,true)
-        await settle(.55)
-        verify(host.modal.get_meta("turn",-1)==1 and node("SpokenLine").text==paused,"resume the trial invitation before deciding")
-        await shot("trial")
+        await settle(.5)
+        verify(node("CampaignConversation")!=null and node("SpokenLine")!=null and node("SpokenLine").text==photo_line,"return to the same sentence at the hatch")
+        for turn in 12:
+            if node("KeptPhotoViewer")!=null:break
+            if node("CampaignConversation")!=null:await click("AdvanceDialogue")
+            else:await settle(.1)
+        if verify(node("KeptPhotoViewer")!=null and journey.state.evidence.has("food_truck_photo"),"Xianyu hands over the print"):
+            await click("SheetAction_0")
+            await settle(.4)
+            if verify(node("ResidentInvitation")!=null and host.modal.get_meta("occasion","")=="after_trial","the kitchen is optional after the photo"):
+                await click(host.modal.advance_name)
+                await settle(.3)
+                var paused:String=node("SpokenLine").text
+                await key(KEY_ESCAPE)
+                await settle(.3)
+                verify(journey.load_journey() and journey.state.events.recipe.done,"reload after the photo")
+                host._food_truck_offer()
+                await settle(.55)
+                verify(node("ResidentInvitation")!=null and host.modal.get_meta("occasion","")=="after_trial" and host.modal.get_meta("turn",-1)==1 and node("SpokenLine").text==paused,"resume the kitchen invitation before deciding")
+                await shot("kitchen-after-photo")
     await start_route("tarot_damage",2,2)
     await visit("tarot_shop")
     journey.state.events.tarot_damage.done=true

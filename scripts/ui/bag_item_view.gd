@@ -19,7 +19,6 @@ var _music:AudioStreamPlayer
 var _recording:Control
 
 const KEY_ART=preload("res://assets/illustrated_objects_20261206/attic_key.png")
-const Kitchen=preload("res://scripts/campaign/kitchen_piece.gd")
 
 const BAG_ART := Rect2(277,-47,783,824)
 # The feather shader pulls the top of the painted silhouette down towards its clasp.
@@ -64,29 +63,6 @@ static func loft_key(parent:Control,bounds:Rect2)->Control:
 	key.texture=KEY_ART
 	return key
 
-static func ingredient_note(parent:Control,bounds:Rect2,captions:Array=[])->Control:
-	var sheet:=Control.new()
-	sheet.name="IllustratedRecipe"
-	sheet.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	var paper_size:=Vector2(360,226)
-	var fit:=minf(bounds.size.x/paper_size.x,bounds.size.y/paper_size.y)
-	UI.place(sheet,parent,Rect2(bounds.get_center()-paper_size*fit*.5,paper_size))
-	sheet.scale=Vector2.ONE*fit
-	var stock:=Mail.place(sheet,"thanks_sheet",Rect2(0,0,paper_size.y,paper_size.x))
-	stock.rotation=-PI/2
-	stock.position=Vector2(0,paper_size.y)
-	for i in 3:
-		var ingredient:=Kitchen.new()
-		ingredient.role=Kitchen.STOCK[i]
-		ingredient.mouse_filter=Control.MOUSE_FILTER_IGNORE
-		UI.place(ingredient,sheet,Rect2(47+i*88,46 if not captions.is_empty() else 53,88,116))
-		if i<captions.size():
-			var caption:=UI.label(sheet,str(captions[i]),Rect2(42+i*88,157,98,35),17,Color("5d4631"))
-			caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-			UI.contain_caption(caption)
-			caption.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	return sheet
-
 static func photo(parent:Control,key:String,bounds:Rect2)->Control:
 	return preload("res://scripts/ui/kept_photo_view.gd").place(parent,key,bounds)
 
@@ -96,7 +72,7 @@ func configure(owner_node:Control,item:Dictionary):
 	mouse_filter=Control.MOUSE_FILTER_IGNORE
 	var key:=str(entry.id).trim_prefix("campaign:")
 	if entry.get("kind")=="campaign_letter":key="sealed_mail"
-	if key not in ["sealed_mail","bone","mayor_identity","receipt","attic_key","ingredients","music_card","performance","xanni_photo","theo_photo","rae_photo"]:
+	if key not in ["sealed_mail","bone","mayor_identity","receipt","attic_key","music_card","performance","xanni_photo","theo_photo","rae_photo"]:
 		name="BagEvidenceDetail"
 		var sheet:=preload("res://scripts/ui/paper_sheet.gd").new();add_child(sheet)
 		sheet.configure(str(entry.label),str(entry.get("description","")),[],request_close)
@@ -117,10 +93,6 @@ func configure(owner_node:Control,item:Dictionary):
 			var give:=UI.paper_action(lining,host._tr("找南星","Find Star South"),Rect2(548,686,216,46),_visit_nanxing)
 			give.name="FindNanxing"
 		"attic_key":loft_key(lining,Rect2(474,390,365,221))
-		"ingredients":
-			var recipe:Dictionary=host.campaign.journey.event("recipe").steps[2]
-			var labels:Array=recipe.ingredients_en if host.preferences.values.language=="en" else recipe.ingredients
-			ingredient_note(lining,Rect2(453,384,409,262),labels)
 		"mayor_identity":preload("res://scripts/campaign/delivery_receipt.gd").paw_art(lining,Rect2(536,390,245,216))
 		"receipt":preload("res://scripts/campaign/delivery_receipt.gd").inventory_art(lining,Rect2(490,385,335,245))
 		"xanni_photo","theo_photo","rae_photo":photo(lining,key,Rect2(457,384,400,245))
@@ -135,9 +107,6 @@ func configure(owner_node:Control,item:Dictionary):
 	var note:=UI.body(lining,str(entry.get("description","")),Rect2(406,626 if key=="bone" else 645,506,69 if key=="bone" else 87),25)
 	note.add_theme_color_override("default_color",UI.INK)
 	note.name="InspectedItemRecord";note.selection_enabled=false
-	if key=="ingredients":
-		lining.accessibility_description=note.get_parsed_text()
-		note.hide()
 	close.grab_focus()
 
 func _draw_card():

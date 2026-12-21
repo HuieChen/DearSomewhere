@@ -112,25 +112,27 @@ func run()->void:
 	j.state.selected="recipe"
 	for prerequisite in j.event("recipe").get("after",[]):
 		j.state.events[prerequisite].done=true
+		j.state.events[prerequisite].step=j.event(prerequisite).steps.size()
 	j.state.events.recipe.collected=true
-	j.state.events.recipe.step=2
-	await street(int(j.event("recipe").day),780)
+	j.state.events.recipe.step=0
+	await street(int(j.event("recipe").day),int(j.event("recipe").minute))
 	host.walker.foot=Vector2(12600,872)
 	host.walker.cancel()
 	host._refresh_shop_fronts()
-	check(j.token()=="recipe:2" and host._near_shop_front("food_truck") and not host.campaign.at("food_truck"),"right of hatch, still near door")
+	check(j.token()=="recipe:0" and host._near_shop_front("food_truck") and not host.campaign.at("food_truck"),"right of hatch, still near door")
 	press_key(KEY_E)
 	var limit:=Time.get_ticks_msec()+4000
 	while not is_instance_valid(host.modal) and Time.get_ticks_msec()<limit:await process_frame
-	check(is_instance_valid(host.modal) and host.modal.name=="ResidentInvitation" and host.modal.get_meta("occasion","")=="trial","approach the chef instead of opening the satchel")
+	check(is_instance_valid(host.modal) and host.modal.name=="CampaignConversation" and j.token()=="recipe:0","approach Xianyu for the story instead of opening the satchel")
 	await create_timer(.54).timeout
 	var scene_chef=host._street_road.world.get_node("Resident_chef")
 	var task_cue=host._street_road.world.get_node_or_null("CampaignInteract")
-	check(not is_instance_valid(task_cue) or not task_cue.is_visible_in_tree(),"no street task cue over the chef invitation")
+	check(not is_instance_valid(task_cue) or not task_cue.is_visible_in_tree(),"no street task cue over Xianyu’s conversation")
 	check(host.walker.self_modulate.a < .05 and scene_chef.portrait.self_modulate.a < .05,"only the two paper actors remain")
-	await capture_pan("trial-right")
-	if is_instance_valid(host.modal):host._close()
-	await create_timer(.24).timeout
+	await capture_pan("chef-right")
+	if is_instance_valid(host.modal):press_key(KEY_ESCAPE)
+	await create_timer(.6).timeout
+	check(not is_instance_valid(host.modal) and j.token()=="recipe:0" and not j.state.evidence.has("food_truck_photo"),"leaving at the first line gives no photo")
 	check(host.walker.self_modulate.a > .95 and scene_chef.portrait.self_modulate.a > .95,"street actors restored when the player leaves")
 	check(not is_instance_valid(task_cue) or task_cue.is_visible_in_tree(),"the task remains available")
 	j.state=original

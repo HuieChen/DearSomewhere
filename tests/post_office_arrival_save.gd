@@ -58,14 +58,16 @@ func run()->void:
     expect(FileAccess.get_file_as_bytes(path)==final_slot,"failed save leaves valid slot intact")
     var retry=j.begin_arrival(home)
     expect(await j.finish_arrival(self,retry) and j.last_error.is_empty(),"retry clears save error")
-    j.state.day=2
-    for id:String in ["recipe","tarot_damage"]:
+    # Both the inspected music card and Xia’s inventory persist via remember_table.
+    for id:String in ["music_found","tarot_damage"]:
+        j.state.day=int(j.event(id).day)
         for dependency:String in j.event(id).get("after",[]):
             j.state.events[dependency].done=true
-        j.state.events[id].step=2 if id=="recipe" else 1
+            j.state.events[dependency].step=j.event(dependency).steps.size()
+        j.state.events[id].step=1
         j.state.events[id].done=false
         var expected:String=j.token(id)
-        var active:={"actions":["chop"]} if id=="recipe" else {"cards":["m5","c6"]}
+        var active:={"seen":[0]} if id=="music_found" else {"cards":["m5","c6"]}
         expect(j.remember(id,"note","retained"),"prime previous draft "+id)
         expect(await j.remember_table(self,id,expected,active),"confirm input "+id)
         var work:Dictionary=j.work(id)

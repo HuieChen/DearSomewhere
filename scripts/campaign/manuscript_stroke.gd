@@ -104,18 +104,38 @@ class InkPen extends Button:
     var pressing:=false
     var lines:Array=[]
 
-    func lay_on_desk(desk:Control,english:bool)->void:
+    const Bitmap=preload("res://scripts/rebuild/authored_bitmap.gd")
+    const STOCK:=&"manuscript_pen"
+
+    # Preserve the original alpha and the original mip chain. The bitmap
+    # worker touches only pixels. Upload once on the main thread per room.
+    static func _mips(image:Image)->Image:
+        image.generate_mipmaps()
+        return null
+
+    static func prepare(room:Node)->void:
+        if room.has_meta(STOCK) or not FileAccess.file_exists(SOURCE):return
+        var tree:=room.get_tree()
+        Bitmap.prepare_image(SOURCE,false,Rect2i(),_mips)
+        while Bitmap.preparing(SOURCE):await tree.process_frame
+        if not Bitmap.queued(SOURCE):return
+        var raw:=Bitmap.take_image(SOURCE,false)
+        if raw and is_instance_valid(room) and room.is_inside_tree():
+            room.set_meta(STOCK,ImageTexture.create_from_image(raw))
+
+    func lay_on_desk(desk:Control,english:bool,room:Node)->void:
         name="ManuscriptPen"
         accessibility_name="Ink pen" if english else "钢笔"
         accessibility_description="Tap or swipe a sentence. Repeat to undo." if english else "点一下或划过整句。再点一次撤回。"
         mouse_default_cursor_shape=CURSOR_POINTING_HAND
         var ui=preload("res://scripts/ui/paper_ui.gd")
-        var texture:Texture2D
-        if FileAccess.file_exists(SOURCE):
-            var raw:=Image.new()
-            if raw.load_png_from_buffer(FileAccess.get_file_as_bytes(SOURCE))==OK:
-                raw.generate_mipmaps()
+        var texture:Texture2D=room.get_meta(STOCK) if room.has_meta(STOCK) else null
+        # A directly resumed draft may be the first thing in the room.
+        if not texture and FileAccess.file_exists(SOURCE):
+            var raw:=Bitmap.take_prepared(SOURCE,false,Rect2i(),_mips).pixels
+            if raw:
                 texture=ImageTexture.create_from_image(raw)
+                room.set_meta(STOCK,texture)
         if not texture and ResourceLoader.exists(SOURCE):
             texture=load(SOURCE) as Texture2D
         if texture:

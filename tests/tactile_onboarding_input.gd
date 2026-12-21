@@ -1,8 +1,6 @@
 extends "res://tests/five_day_playthrough.gd"
 
 const Paper := preload("res://scripts/campaign/campaign_paper.gd")
-const Stock := preload("res://scripts/campaign/kitchen_piece.gd")
-const Item := preload("res://scripts/ui/bag_item_view.gd")
 
 func run() -> void:
     var english := "--english" in OS.get_cmdline_user_args()
@@ -79,17 +77,34 @@ func run() -> void:
     verify(reader.page==0,"both page directions remain usable")
     await shot("letter-after-turn")
     await key(KEY_ESCAPE)
-    journey.state.events.recipe.step=1
-    journey.state.events.recipe.work["1"]={"answer":{"seen":[0]}}
-    journey.state.events.recipe.work["2"]={"answer":{"ingredients":["甜菜","柠檬","罗勒"],"actions":[]}}
-    journey.state.evidence.ingredients="配方对应甜菜、柠檬和罗勒。"
-    verify(journey.save(),"old recipe fixture can be written")
-    var migrated = load("res://scripts/campaign/five_day_state.gd").new()
-    migrated.path=journey.path
-    verify(migrated.load_journey() and migrated.state.events.recipe.work["2"].answer.ingredients==["胡萝卜","蘑菇","西葫芦"],
-        "existing mid-recipe ingredient selection is retained")
-    verify(migrated.state.events.recipe.step==2 and not migrated.state.events.recipe.work.has("1") and not migrated.state.evidence.has("ingredients"),
-        "an old market save resumes at the cutting board without a shopping list")
+    # Read each old slot independently and leave the active day-one letter intact.
+    for old_step in [1,2]:
+        var fixture=load("res://scripts/campaign/five_day_state.gd").new()
+        fixture.path=channel+"recipe-"+str(old_step)+".json"
+        if not verify(fixture.new_journey(),"create an isolated old slot"):quit(1);return
+        fixture.state.day=2
+        fixture.state.selected="recipe"
+        fixture.state.events.theo.step=fixture.event("theo").steps.size()
+        fixture.state.events.theo.done=true
+        var legacy:Dictionary=fixture.state.events.recipe
+        legacy.step=old_step
+        legacy.work["1"]={"answer":{"seen":[0]}}
+        legacy.work["2"]={"answer":{"ingredients":["甜菜","柠檬","罗勒"],"actions":["切碎"],"trial_cuts":["甜菜"]}}
+        legacy.choices["1"]={"seen":[0]}
+        legacy.choices["2"]={"actions":["切碎"]}
+        fixture.state.evidence.ingredients="配方对应甜菜、柠檬和罗勒。"
+        fixture.state.conversation_stops={"exchange/trial":{"token":"2","page":1},"exchange/chef_chat":{"token":"2","page":1}}
+        verify(fixture.save(),"old recipe fixture can be written "+str(old_step))
+        var migrated = load("res://scripts/campaign/five_day_state.gd").new()
+        migrated.path=fixture.path
+        if not verify(migrated.load_journey() and not migrated.recovered_backup and migrated.token()=="recipe:3","old recipe fixture loads "+str(old_step)):quit(1);return
+        var restored:Dictionary=migrated.state.events.recipe
+        verify(restored.step==3 and not restored.done and not migrated.state.evidence.has("food_truck_photo"),"the gift still needs the photo conversation")
+        for retired in ["1","2"]:
+            verify(not restored.work.has(retired) and not restored.choices.has(retired),"remove obsolete work and choices "+retired)
+        verify(not migrated.state.evidence.has("ingredients") and not migrated.state.get("conversation_stops",{}).has("exchange/trial"),"no stale shopping list or invitation")
+        verify(migrated.conversation_stop("exchange/chef_chat","2").get("page",-1)==1,"preserve unrelated conversation bookmarks")
+        verify(migrated.save() and migrated.load_journey() and migrated.token()=="recipe:3","the migrated slot can be saved again")
     host.core.state.location="post_office"
     host._world("bookstore")
     await settle(.4)

@@ -1,14 +1,14 @@
 extends "res://tests/puzzles/folio_route.gd"
 ## Capture the live paper, the player's action and the in-world response separately.
 const BEFORE_INPUT:=[
-    "DrawOutLetter","SequenceAction","MusicCardFold","DayFiveMusicCardFold","CookAction",
+    "DrawOutLetter","SequenceAction","MusicCardFold","DayFiveMusicCardFold",
     "PackRotate","SheetAction_0","CampaignFinish","PickupBag","MapEnvelope2","DeliveryContinue",
     "BoneHandoffContinue","BuyBones","ReturnDisposition_signed_return","ConfirmRadioStation",
     "AtticFinishSheet","ReadEnclosedLetter","LastPhotoOfferContinue","GiveBone","StashAtTree",
     "TicketBack","PresentEnvelope","OfferToResident",
 ]
 const AFTER_INPUT:=[
-    "PageNext","MusicCardFold","DayFiveMusicCardFold","SequenceAction","CookAction",
+    "PageNext","MusicCardFold","DayFiveMusicCardFold","SequenceAction",
     "ListenToggle","PackRotate","SheetAction_0","PeelStub","Register_2","Boundary_3","Door_2",
     "EchoHole0","EchoHole3","ChooseEnclosure","LedgerMatch2","ReturnDisposition_signed_return",
     "SequenceTarget","Choice_a","Choice_wb17","TurnAddressTicket","Cutout_leaf",
@@ -18,6 +18,7 @@ const DIALOGUES:=[
     "theo:3","radio:3","blank:2","music_home:2","maya_fracture:1","maya_truth:0","offer:1",
     "food_application:1","war_letter:2","visible:2","cici_forward:2","rae:2","xanni:0",
     "dog_gift:4","solmere:5","old_quarrel:7","tarot_damage:2","cat_letter:1","mayor:1",
+    "recipe:0","recipe:3",
 ]
 
 var active_id := ""

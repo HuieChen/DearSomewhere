@@ -492,8 +492,6 @@ func _paper(record: Dictionary) -> void:
             heading.size=Vector2(489,47)
         if record.has("rows"):
             _ledger(sheet, record)
-        elif record.has("display_goods"):
-            _stall_goods(sheet,record.display_goods,side)
         else:
             var width := 330.0 if kind == "portrait" else 550.0
             var ink: String = record.ink[1 if english else 0]
@@ -520,22 +518,6 @@ func _paper(record: Dictionary) -> void:
     detail.name = "InspectMark"
     detail.mouse_filter = MOUSE_FILTER_IGNORE
     UI.place(detail, self, mark)
-
-func _stall_goods(sheet:Control,goods:Array,left:float)->void:
-    for i in goods.size():
-        var x:=left+i*112
-        var entry:Dictionary=goods[i]
-        var item:=preload("res://scripts/campaign/kitchen_piece.gd").new()
-        item.role=entry.role
-        item.name="StallItem_"+item.role
-        item.mouse_filter=MOUSE_FILTER_IGNORE
-        UI.place(item,sheet,Rect2(x,106,100,107))
-        var caption:=UI.label(sheet,entry.label[int(english)],Rect2(x-6,217,112,76),20,INK)
-        caption.name="StallCaption_"+item.role
-        caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-        caption.vertical_alignment=VERTICAL_ALIGNMENT_TOP
-        caption.mouse_filter=MOUSE_FILTER_IGNORE
-    mark=Rect2(OBJECT.position+Vector2(left,106),Vector2(548,187))
 
 func _opened_insert(surface: Control, record: Dictionary) -> void:
     var english_index := int(english)

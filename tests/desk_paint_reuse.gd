@@ -6,7 +6,7 @@ const Mail=preload("res://scripts/campaign/campaign_art.gd")
 const Props=preload("res://scripts/campaign/desk_props.gd")
 const Cards=preload("res://scripts/campaign/postal_reconciliation_rules.gd")
 const Cuts=preload("res://modules/restaurant/assets/cut_state_library.gd")
-const Trial=preload("res://scripts/campaign/kitchen_piece.gd")
+const PRODUCE := ["carrot","mushroom","zucchini","potato","onion"]
 var failures:Array[String]=[]
 var checks:=0
 
@@ -44,8 +44,10 @@ func run()->void:
             var image:=Raw.read(path)
             Bitmap.prepare_mipmaps(image)
             same(path,image,texture)
-    for index:int in 17:Trial.prepare_tasting(index)
-    for id:String in Trial.STOCK:
+    for id:String in PRODUCE:
+        var deadline:=Time.get_ticks_msec()+3000
+        while not Cuts.prepare_slice(id) and Time.get_ticks_msec()<deadline:await process_frame
+        Cuts.finish_slice_load()
         var row:Array=Cuts.ROWS[id]
         var sheet:Texture2D=load(Cuts.SHEETS[row[0]])
         var pixels:=sheet.get_image()

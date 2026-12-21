@@ -78,7 +78,37 @@ func run() -> void:
     for tick in 32:
         if node("PresentEnvelope")!=null:break
         await settle(.2)
+    if not await click("PresentEnvelope"):quit(1);return
+    var original_path:String=journey.path
+    var before:=FileAccess.get_file_as_bytes(original_path)
+    var target_button:=node("OfferToResident")
+    if not verify(is_instance_valid(target_button),"recipient can receive the letter"):quit(1);return
+    var point:=root.get_final_transform()*target_button.get_global_rect().get_center()
+    for pressed in [true,false]:
+        var input:=InputEventMouseButton.new()
+        input.position=point
+        input.global_position=point
+        input.button_index=MOUSE_BUTTON_LEFT
+        input.pressed=pressed
+        Input.parse_input_event(input)
+        await process_frame
+    await settle(.06)
+    verify(is_instance_valid(host.modal) and host.modal.get_meta("offering",false),"cancel inside the handoff")
+    await click("ClosePresentEnvelope")
+    await settle(.15)
+    verify(journey.token()=="blank:1" and not journey.work("blank").has("asked") and FileAccess.get_file_as_bytes(original_path)==before,"taking back the letter cancels both effects")
+    var snapshot:Dictionary=journey.state.duplicate(true)
+    journey.path=original_path.path_join("blocked.json")
+    var failed:String=journey.submit("blank:1",{"choice":"chen"},"bus_stop")
+    journey.path=original_path
+    verify(not failed.is_empty() and not journey.last_error.is_empty() and journey.state==snapshot and FileAccess.get_file_as_bytes(original_path)==before,"failed checkpoint restores the complete previous state")
+    host.campaign.open_current()
     if not await click("PresentEnvelope") or not await click("OfferToResident"):quit(1);return
+    await settle(.25)
+    var retry:=preload("res://scripts/campaign/five_day_state.gd").new()
+    retry.path=original_path
+    verify(retry.load_journey() and not retry.recovered_backup and retry.token()=="blank:2" and retry.state.events.blank.work.get("1",{}).get("asked","")=="尘缘" and retry.state.events.blank.choices.get("1",{}).get("choice","")=="chen","retry and reload preserve the witness and choice together")
+    verify(FileAccess.get_file_as_bytes(original_path+".bak")==before,"one backup still holds the checkpoint from before the handoff")
     verify(journey.token()=="blank:2" and node("AdvanceDialogue")!=null,"guest begins the authored conversation after seeing the envelope")
     verify(journey.delivery_record("blank:2").is_empty(),"receipt waits for the recipient's confirmation")
     await settle(.72)
@@ -95,4 +125,3 @@ func run() -> void:
         root.propagate_notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
     else:
         quit(1)
-

@@ -9,30 +9,6 @@ func chess_reply(answer:String)->bool:
         await key(KEY_SPACE)
     return verify(false,"available chess reply "+answer)
 
-# A trial click starts a worker save. A new tool is installed only after it succeeds.
-# Capture exactly one press per stage. Never retry missing input or advance the draft.
-func check_trial_actions(cook:Dictionary)->bool:
-    var paper:Control=host.modal
-    var worktop:=node("TrialTastingSurface")
-    if not verify(is_instance_valid(worktop) and worktop.is_visible_in_tree(),"trial worktop opens"):return false
-    var progress:Array=[]
-    for action in cook.actions:
-        var tool:=node("CookAction") as Button
-        if not verify(is_instance_valid(tool) and tool.is_visible_in_tree() and not tool.disabled and not paper.locked,"trial input available "+str(action)):return false
-        if not await click("CookAction"):return false
-        var until:=Time.get_ticks_msec()+5000
-        while is_instance_valid(paper) and host.modal==paper and (paper.table_saving or paper.locked) and Time.get_ticks_msec()<until:
-            await process_frame
-        if not verify(is_instance_valid(paper) and host.modal==paper and not paper.table_saving and not paper.locked,"trial write completed "+str(action)):return false
-        progress.append(action)
-        var saved:Array=host.campaign.journey.work("recipe").get("answer",{}).get("actions",[])
-        print("TRIAL_STEP ",progress.size()," expected=",action," live=",paper.answer.get("actions",[])," saved=",saved)
-        if not verify(paper.answer.get("actions",[])==progress and saved==progress and node("TrialTastingSurface")==worktop,"one committed action on the same worktop "+str(action)):
-            await shot("failed-action-"+str(progress.size()))
-            return false
-    var plate:=node("TrialPlate")
-    return verify(is_instance_valid(plate) and plate.filled and node("TasteBowl")!=null,"trial served on the tasting plate")
-
 func run()->void:
     var en:bool="--english" in OS.get_cmdline_user_args()
     root.unfocusable=true
@@ -94,48 +70,45 @@ func run()->void:
             j.state.events[e.id].done=true
             j.state.events[e.id].step=e.steps.size()
     j.state.events.recipe.done=false
-    j.state.events.recipe.step=2
+    j.state.events.recipe.step=0
     j.state.selected="recipe"
     j.state.day=2
     j.state.events.recipe.collected=true
+    j.state.minute=j.progress_minute()
+    host.core.state.minute=j.state.minute
     host.core.state.location="food_truck"
     host._world("food_truck")
-    j.state.minute=780
-    host.core.state.minute=780
+    await wait_ready()
+    var chef=host._street_road.world.get_node("Resident_chef")
+    await click_at(chef.get_node("TalkToChef").get_global_rect().get_center())
+    var greet_until:=Time.get_ticks_msec()+5000
+    while not is_instance_valid(host.modal) and not chef.bubble.is_visible_in_tree() and Time.get_ticks_msec()<greet_until:await process_frame
+    if not is_instance_valid(host.modal) and chef.bubble.is_visible_in_tree():
+        await click_at(chef.bubble.get_global_rect().get_center())
     await settle(.4)
-    await click("TalkToChef")
-    for frame in 240:
-        if node("ResidentInvitation")!=null or node("ChefCatBubble")!=null and node("ChefCatBubble").is_visible_in_tree():break
-        await process_frame
-    if node("ResidentInvitation")==null:await click("ChefCatBubble")
-    if not verify(node("ResidentInvitation")!=null,"the prepared trial starts with Xianyu"):quit(1);return
-    await shot("chef-and-ingredients")
-    if not await answer_invitation("later"):quit(1);return
-    verify(host.modal==null and j.token()=="recipe:2","declining leaves the same ingredients and task")
-    host._chef_conversation(0,true,true)
-    if not await answer_invitation("accept"):quit(1);return
-    var trial_until:=Time.get_ticks_msec()+5000
-    while node("Ingredient_0")==null and Time.get_ticks_msec()<trial_until:await process_frame
+    if not verify(node("CampaignConversation")!=null and j.token()=="recipe:0","Xianyu greets Anne in person"):quit(1);return
+    await shot("chef-at-hatch")
+    for page in 12:
+        if j.token()!="recipe:0":break
+        if not await click("AdvanceDialogue"):quit(1);return
     await settle(.4)
-    if not verify(node("Ingredient_0")!=null and j.token()=="recipe:2","accepting the chapter offer opens the trial recipe"):quit(1);return
-    var cook:Dictionary=j.current_step()
-    if not await check_trial_actions(cook):quit(1);return
-    if not await click("CampaignFinish"):quit(1);return
-    if not verify(j.token()=="recipe:3","the actual trial dish is finished"):quit(1);return
-    host.campaign.open_current(false,true)
-    for i in 22:
+    if not verify(j.token()=="recipe:3" and node("CampaignConversation")!=null,"Xianyu continues straight to Grandma’s photograph"):quit(1);return
+    verify(not j.state.evidence.has("food_truck_photo") and node("ResidentInvitation")==null,"the kitchen invitation waits for the handoff")
+    await shot("chef-photo-talk")
+    for page in 12:
         if node("KeptPhotoViewer")!=null:break
-        if node("TalkPrompt")!=null:await click("TalkPrompt")
-        elif node("AdvanceDialogue")!=null:await key(KEY_SPACE)
-        else:await settle(.1)
-    if not verify(node("KeptPhotoViewer")!=null,"taste, conversation and the original photograph come first"):quit(1);return
-    await click("SheetAction_0")
+        if not await click("AdvanceDialogue"):quit(1);return
+    if not verify(node("KeptPhotoViewer")!=null and host.modal.photo_id=="food_truck_photo" and j.state.events.recipe.done and j.state.evidence.has("food_truck_photo"),"the original photograph is saved before the kitchen opens"):quit(1);return
+    await shot("chef-photo")
+    if not await click("SheetAction_0"):quit(1);return
+    await settle(.4)
+    if not verify(node("ResidentInvitation")!=null and host.modal.get_meta("occasion","")=="after_trial","Xianyu offers the regular kitchen after the print"):quit(1);return
     if not await answer_invitation("accept"):quit(1);return
     var entry_until:=Time.get_ticks_msec()+5000
     while not host.busy and node("FoodTruckKitchen")==null and Time.get_ticks_msec()<entry_until:await process_frame
     # Entry now streams the kitchen. Do not change streets while it owns input.
     await wait_ready()
-    if not verify(node("FoodTruckKitchen")!=null and j.state.events.recipe.done,"post-shift invitation opens the migrated kitchen after saving the recipe"):quit(1);return
+    if not verify(node("FoodTruckKitchen")!=null and j.state.events.recipe.done and j.state.evidence.has("food_truck_photo"),"accepting opens the regular kitchen with the print kept"):quit(1);return
     host._close()
     j.state.minute=720
     host.core.state.minute=720

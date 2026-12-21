@@ -31,7 +31,6 @@ static func solve(step:Dictionary,variant:int=0)->Dictionary:
         "write":return {"recipient":"Somewhere","text":"我还没想好，但想先写一封信。"}
         "sound":return {"found":true,"card_listened":true}
         "listen":return {"elapsed":step.seconds}
-        "cook":return {"ingredients":step.ingredients.duplicate(),"actions":step.actions.duplicate()}
         "pack":
             var positions: Dictionary
             if step.items[0].id == "cv":
@@ -91,8 +90,15 @@ func check_suspended_mail(stamp:String)->void:
     check(game.new_journey(),"create legacy chapter fixture")
     var kitchen:=game._snapshot()
     kitchen.day=2
+    kitchen.selected="recipe"
+    kitchen.events.theo.done=true
+    kitchen.events.theo.step=game.event("theo").steps.size()
     kitchen.events.recipe.step=1
     kitchen.events.recipe.work["1"]={"answer":{"ingredients":["old"]}}
+    kitchen.events.recipe.work["2"]={"answer":{"actions":[]}}
+    kitchen.events.recipe.choices["1"]={"seen":[0]}
+    kitchen.evidence.ingredients="old list"
+    kitchen.conversation_stops={"exchange/trial":{"token":"2","page":1}}
     var street:=game._snapshot()
     street.day=3
     street.events.war_letter.step=2
@@ -101,7 +107,11 @@ func check_suspended_mail(stamp:String)->void:
     street.events.blank.work["1"]={"hypothesis":"food_truck"}
     game.state.chapter_saves={"2":kitchen,"3":street}
     check(game.save() and game.load_journey(),"load the first day with suspended work")
-    check(game.select_chapter(2) and game.token("recipe")=="recipe:2" and not game.state.events.recipe.work.has("1"),"return straight to the cooking trial")
+    check(game.select_chapter(2) and game.token()=="recipe:3" and game.current_step().kind=="talk","old chapter returns to Xianyu’s photo conversation")
+    var restored:Dictionary=game.state.events.recipe
+    check(not restored.work.has("1") and not restored.work.has("2") and not restored.choices.has("1"),"retired drafts are gone")
+    check(not game.state.evidence.has("ingredients") and not game.state.get("conversation_stops",{}).has("exchange/trial"),"no errand or pending tasting in the restored chapter")
+    check(not game.state.evidence.has("food_truck_photo") and not game.available("tarot_damage"),"restoring the kitchen does not complete the visit")
     check(int(game.state.chapter_saves["3"].events.war_letter.step)==2,"leave a dormant slot alone")
     check(game.select_chapter(3) and game.token("war_letter")=="war_letter:1" and game.state.events.war_letter.collected,"unread old letter returns to its envelope")
     check(not game.state.flags.has("war_sealed") and not game.state.evidence.has("war_identity"),"an obsolete lookup cannot deliver Irene’s letter")
@@ -213,6 +223,12 @@ func run()->void:
             check(result.is_empty(),"complete "+expected+": "+result)
             if not result.is_empty():break
             check(int(resumed.state.minute)>=int(before.minute),"the sky advances with story progress "+expected)
+            if expected=="recipe:0":
+                check(resumed.token()=="recipe:3" and resumed.current_step().kind=="talk","one conversation leads straight to the photograph")
+                check(not resumed.state.evidence.has("food_truck_photo") and not resumed.available("tarot_damage"),"wait for Xianyu to hand over the print")
+            if expected=="recipe:3":
+                check(resumed.state.events.recipe.done and resumed.state.evidence.has("food_truck_photo"),"finish the photo handoff")
+                check(resumed.available("tarot_damage") and not resumed.state.evidence.has("ingredients"),"Xia’s parcel follows the photo")
             if expected=="war_letter:1":
                 check(resumed.state.flags.get("war_opened",false),"Irene’s letter has been read before the visit")
             elif answer.get("extracted",false):

@@ -77,7 +77,7 @@ func run()->void:
     for entry:Array in [
         ["mayor",2,"community"],["mayor",4,"community"],["xanni",1,"record_clerk"],
         ["returned_mayor",2,"community"],["tarot_damage",0,"TarotGuest"],["tarot_damage",1,"TarotGuest"],
-        ["recipe",0,"chef"],["recipe",2,"chef"],["recipe",3,"chef"],
+        ["recipe",0,"chef"],["recipe",3,"chef"],
         ["maya_fracture",0,"bookseller"],["war_letter",2,"resident"],
         ["visible",1,"community"],["radio",0,"resident"],["radio",3,"resident"],
         ["maya_truth",1,"bookseller"],["maya_truth",2,"bookseller"],["rae",1,"lookout"],
@@ -142,7 +142,8 @@ func reenter(id:String,step:int,actor:String)->void:
         if current.kind=="talk":
             ok=(node("ReadDialogue")!=null or node("PresentEnvelope")!=null or node("TalkPrompt")!=null) and panel!="ChessInvitation" and not host.modal.has_meta("favour_page")
         if expected=="radio:3":ok=panel=="ArthurRadioTuner"
-        if current.kind=="cook":ok=panel=="ResidentInvitation" and host.modal.get_meta("occasion","")=="trial"
+        if id=="recipe":
+            ok=ok and panel=="CampaignConversation" and not journey.state.evidence.has("food_truck_photo")
         print("RESUME ",expected," ",attempt," ",panel," ",journey.token())
         if attempt==0 and expected in ["tarot_damage:1","war_letter:2","recipe:0","dog_gift:1"]:await shot(id)
         if not verify(ok and journey.token()==expected,"required visit "+expected+" attempt "+str(attempt)+" panel "+panel):return

@@ -5,7 +5,6 @@ const CATALOG = "res://data/campaign/five_days.json"
 const FORMAT = "dear-somewhere-five-days"
 const Photos = preload("res://scripts/campaign/grandma_photos.gd")
 const MAX_BONE_QUANTITY := 9
-const OLD_RECIPE_STOCK := {"甜菜":"胡萝卜","柠檬":"蘑菇","罗勒":"西葫芦","盐":"土豆","面包":"洋葱"}
 # Explicit recipient acknowledgements. Buying/giving supplies and filing a
 # receipt are separate operations and must never imply delivery.
 const DELIVERY_MILESTONES := {
@@ -186,7 +185,7 @@ func available(id:String)->bool:
 # minutes supplied in the five-day manuscript. Optional mail never moves the sun.
 const STEP_MINUTES := {
     "mayor":{4:675,5:705}, "offer":{1:738}, "portfolio":{2:930}, "xanni":{1:1075},
-    "cat_letter":{1:668}, "recipe":{3:990}, "tarot_damage":{1:1090,2:1150},
+    "cat_letter":{1:668}, "recipe":{4:990}, "tarot_damage":{1:1090,2:1150},
     "maya_fracture":{1:1125}, "old_quarrel":{5:738}, "rae":{2:1075},
     "music_home":{1:668}, "last_letter":{2:1010}, "performance":{1:1110}
 }
@@ -616,6 +615,11 @@ func submit(expected_token:String,answer:Dictionary,place:String,location_snapsh
         state=before
         return last_error
     var progress:Dictionary=state.events[id]
+    # The bus-stop handoff is one action. Preserve the same witness field
+    # and roll it back with the location and choice on a failed write.
+    if expected_token=="blank:1":
+        if not progress.work.has("1"):progress.work["1"]={}
+        progress.work["1"].asked=step.speaker
     progress.choices[str(int(progress.step))]=answer.duplicate(true)
     if joint_pickup:
         # Both snapshots travel in a single disk transaction. A failed save
@@ -638,8 +642,8 @@ func submit(expected_token:String,answer:Dictionary,place:String,location_snapsh
     if step.has("flag"):state.flags[step.flag]=answer.get("choice",answer.get("strikes",true))
     progress.step=int(progress.step)+1
     var item:=event(id)
-    # Keep the saved step numbers for the trial and photo. Skip the retired market visit.
-    if expected_token=="recipe:0":progress.step=2
+    # Keep the photo at index 3 for existing saves and chapter snapshots.
+    if expected_token=="recipe:0":progress.step=3
     # v1 encodes the old envelope and farewell as two extra steps. Retain
     # that slot count so old completed chapters and their backups still load.
     if expected_token=="somewhere:0":
@@ -788,8 +792,6 @@ func validate(step:Dictionary,answer:Dictionary)->String:
         "sequence","order":
             if answer.get("actions",[])!=step.actions:return "按物件当前状态继续操作。"
             if step.has("outbox_item") and answer.get("dispatched",false)!=true:return "邮件还在邮局桌上。"
-        "cook":
-            if answer.get("actions",[])!=step.actions:return "这一份还没有完成。"
         "listen":
             if not (step.get("can_keep",false) and answer.get("kept",false)==true):
                 if float(answer.get("elapsed",0))<float(step.seconds):return "录音还在播放。"
@@ -983,23 +985,17 @@ func _restore_active_chapter()->void:
         for checkpoint:Dictionary in progress.work.values():
             if checkpoint.has("answer"):answers.append(checkpoint.answer)
         for answer:Dictionary in answers:
-            if id=="recipe" and answer.get("ingredients") is Array:
-                answer.ingredients=answer.ingredients.map(func(item:Variant):return OLD_RECIPE_STOCK.get(item,item))
             for key:String in ["seen","prepared_pages","trace_marks"]:
                 if answer.has(key):answer[key]=answer[key].map(func(value:Variant):return int(value))
-    # Old saves can be at the produce stall or midway through cooking.
-    # Preserve completed strokes and the cooking stage. The counter now comes stocked.
-    var trial:Dictionary=state.events.recipe
-    if int(trial.step)==1:trial.step=2
-    trial.work.erase("1")
-    trial.choices.erase("1")
+    # Both removed detours rejoin Xianyu before the photo. A completed
+    # conversation remains completed, including when revisiting an old day.
+    var recipe:Dictionary=state.events.recipe
+    if int(recipe.step) in [1,2]:recipe.step=3
+    for old_index:String in ["1","2"]:
+        recipe.work.erase(old_index)
+        recipe.choices.erase(old_index)
     state.evidence.erase("ingredients")
-    var batch:Dictionary=trial.work.get("2",{}).get("answer",{})
-    if not batch.is_empty():
-        var stock:Array=event("recipe").steps[2].ingredients
-        batch.ingredients=stock.duplicate()
-        if batch.has("trial_cuts"):
-            batch.trial_cuts=batch.trial_cuts.filter(func(part:Variant):return part in stock)
+    state.get("conversation_stops",{}).erase("exchange/trial")
     var cloth:Dictionary=state.events.blank
     cloth.choices.get("0",{}).erase("trace_marks")
     var outside:Dictionary=cloth.work.get("0",{}).get("answer",{})

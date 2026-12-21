@@ -8,8 +8,13 @@ func _measure() -> void:
     await settle(.2)
     var before := _pose()
     await shot("chef-cue")
-    verify(chef.bubble.is_visible_in_tree(), "Xianyu at the truck")
-    await click_at(chef.bubble.get_global_rect().get_center())
+    var cue:Control=chef.bubble
+    var shared:Control=road.world.get_node_or_null("CampaignInteract") as Control
+    if is_instance_valid(shared) and shared.is_visible_in_tree():
+        verify(not cue.is_visible_in_tree(), "Xianyu has a single visible cue")
+        cue=shared
+    if not verify(cue.is_visible_in_tree(), "Xianyu at the truck"):return
+    await click_at(cue.get_global_rect().get_center())
     await settle(.45)
     verify(is_instance_valid(node("AdvanceDialogue")), "clicked the chef's bubble")
     await shot("chef-conversation")
@@ -18,7 +23,12 @@ func _measure() -> void:
         await key(KEY_SPACE)
         await settle(.35)
     await wait_ready()
-    verify(journey.token() == "recipe:2", "the chef offers a trial without a trip to market")
+    verify(journey.token() == "recipe:3" and node("CampaignConversation") != null, "Xianyu continues without a second click at the hatch")
+    verify(not journey.state.evidence.has("food_truck_photo"), "the photo is still with Xianyu")
+    await shot("chef-photo-talk")
+    await key(KEY_ESCAPE)
+    await wait_ready()
+    verify(not is_instance_valid(host.modal) and journey.token() == "recipe:3", "Anne can walk away before accepting the print")
     verify(before == _pose(), "no drifting out after the chef's last sentence")
     await shot("chef-after")
     print("TRUCK after conversation ", journey.token()," start=",before[0]," now=",ming.foot)

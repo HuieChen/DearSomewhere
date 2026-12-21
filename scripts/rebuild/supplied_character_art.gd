@@ -26,10 +26,20 @@ static func chibi_texture(speaker:String)->Texture2D:
 	var area:Array=entry.region
 	return world_texture(entry.path,Rect2i(area[0],area[1],area[2],area[3]))
 
+# The three Star South poses share a 1860 x 2220 frame at (200,450).
+# Retain a border for sampling and keep the original 32-pixel mip grid.
+# The stored PNG, local framing and resolution stay unchanged.
+static func _upload_region(key:String,entry:Dictionary)->Rect2i:
+	if entry.has("display_path") or key not in ["nanxing_smile","nanxing_neutral","nanxing_happy"]:return Rect2i()
+	var r:Array=entry.region
+	if Rect2i(r[0],r[1],r[2],r[3])==Rect2i(200,450,1860,2220):
+		return Rect2i(160,416,1952,2304)
+	return Rect2i()
+
 static func prepare_portrait(key:String)->void:
 	var entry:=_asset(key)
 	if not entry.is_empty() and not cache.has(key):
-		preload("res://scripts/rebuild/authored_bitmap.gd").prepare_image(str(entry.get("display_path",entry.path)))
+		preload("res://scripts/rebuild/authored_bitmap.gd").prepare_image(str(entry.get("display_path",entry.path)),true,_upload_region(key,entry))
 
 # Poll only the next pose. The ordinary texture path remains the only
 # uploader, including if a resume needs the portrait before the job finishes.
@@ -39,10 +49,12 @@ static func prepare_one(key:String)->bool:
 	if entry.is_empty():return true
 	var path:=str(entry.get("display_path",entry.path))
 	const Bitmap=preload("res://scripts/rebuild/authored_bitmap.gd")
-	if not Bitmap.queued(path):
+	var area:=_upload_region(key,entry)
+	var job:="%s|%s" % [path,area] if area.has_area() else path
+	if not Bitmap.queued(job):
 		prepare_portrait(key)
 		return false
-	if not Bitmap.ready_to_upload(path):return false
+	if not Bitmap.ready_to_upload(job):return false
 	texture(key)
 	return true
 
@@ -51,10 +63,12 @@ static func texture(key:String)->Texture2D:
 	if cache.has(key):return cache[key]
 	var entry:=_asset(key)
 	if entry.is_empty():return null
-	var pixels:=preload("res://scripts/rebuild/authored_bitmap.gd").take_image(str(entry.get("display_path",entry.path)))
+	var area:=_upload_region(key,entry)
+	var pixels:=preload("res://scripts/rebuild/authored_bitmap.gd").take_image(str(entry.get("display_path",entry.path)),true,area)
 	if pixels==null:return null
 	var r: Array = entry.region
 	var bounds := Rect2i(r[0], r[1], r[2], r[3])
+	bounds.position-=area.position
 	if entry.has("display_path"):
 		bounds = pixels.get_used_rect()
 	var atlas := AtlasTexture.new()

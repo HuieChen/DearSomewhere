@@ -36,8 +36,8 @@ func _check_stop(where: Vector2, label: String) -> void:
 func _measure() -> void:
     var original := _pose()
     await shot("truck-before")
-    _recipe(2)
-    verify(host.campaign.journey.token() == "recipe:2" and host.campaign.resident_foot("grocer") == GROCERY, "the trial lets Mingming return to the grocer")
+    _recipe(3)
+    verify(host.campaign.journey.token() == "recipe:3" and host.campaign.resident_foot("grocer") == GROCERY, "Mingming can head home during the photo conversation")
     var changed := 0
     for frame in 45:
         await process_frame
@@ -62,12 +62,12 @@ func _check_edges() -> void:
     var pose := _pose()
     # Simulate a close-up covering the street. A hidden actor has already spawned.
     ming.hide()
-    _recipe(2)
+    _recipe(3)
     ming.show()
     await settle(.2)
     verify(_pose() == pose, "briefly covering the street cannot move her")
     _recipe(0)
-    _recipe(2)
+    _recipe(3)
     _recipe(0)
     _stand_at(MARKET_X)
     await settle(.1)
@@ -75,7 +75,7 @@ func _check_edges() -> void:
     # Keep the street camera at exact edges. Exercise the actor's regular process loop.
     road.photo_composition_active = true
     road.world.position.x = 8.0 - ming.bubble.get_rect().end.x
-    _recipe(2)
+    _recipe(3)
     await settle(.1)
     verify(_pose() == pose, "old speech cue still at the left edge")
     road.world.position.x = 1592.0 - (ming.portrait.position.x + GROCERY.x - TRUCK.x)
@@ -104,13 +104,13 @@ func _try_conversation() -> void:
     _check_stop(GROCERY, "do not leave the grocery on screen")
     _stand_at(MARKET_X)
     await settle(.1)
-    _check_stop(TRUCK, "cooking")
+    _check_stop(TRUCK, "before the photo")
     _stand_at(TRUCK.x - 255)
     _recipe(3)
     await settle(.15)
     _recipe(4)
     await settle(.3)
-    _check_stop(TRUCK, "after tasting")
+    _check_stop(TRUCK, "after the photo")
     _stand_at(MARKET_X)
     await settle(.1)
     _check_stop(GROCERY, "errand complete")

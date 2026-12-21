@@ -90,7 +90,7 @@ func click(id:String)->bool:
             await shot("stairs_"+str(day))
     var speaker_panel:=button.get_parent()
     await click_at(button.get_global_rect().get_center())
-    if id=="CookAction" or id.begins_with("CardSlot_"):
+    if id.begins_with("CardSlot_"):
         return await wait_for_table_write(id)
     elif id=="OfferToResident":
         var deadline:=Time.get_ticks_msec()+3000
@@ -299,7 +299,7 @@ func open_current()->bool:
         if not verify(prompt!=null and prompt.is_visible_in_tree() and not prompt.disabled,"resident offers a live dialogue cue"):return false
         await click_at(prompt.get_global_rect().get_center())
     if node("ResidentInvitation")!=null:
-        if not await answer_invitation("accept" if current.kind=="cook" else "later"):return false
+        if not await answer_invitation("later"):return false
     if host.campaign.journey.token() in ["offer:0","mayor:0","cat_letter:0","blank:0","rae:0","maya_private:1"]:
         if not verify(node("DrawOutLetter")==null and node("CampaignDocument")==null and node("FirstLetterSeal")==null,"entrusted mail exposes no private manuscript"):return false
     # Pulling the page is itself the edit choice. Let operate() choose
@@ -799,6 +799,8 @@ func play_one_visit(language:String,quarrel_choice:String,check_map:bool,toured:
         _route_log(str("LAST_LETTER_ACK pending=",pending," waited_ms=",Time.get_ticks_msec()-waiting_since," finished=",journey.state.finished))
     if not verify(journey.token()!=token,"input completes "+token):
         await shot("failure_"+token.replace(":","_"));return false
+    if token=="recipe:0":
+        verify(journey.token()=="recipe:3" and node("AdvanceDialogue")!=null and node("TrialBoard")==null,"Xianyu continues to the photograph without a second prompt")
     # Inspect the stored step after every interaction, without changing live state.
     var resumed=load("res://scripts/campaign/five_day_state.gd").new();resumed.path=journey.path
     verify(resumed.load_journey() and resumed.token()==journey.token(),"stored continuation "+token)
@@ -1041,12 +1043,6 @@ func operate(journey,current:Dictionary,token:String,language:String,quarrel_cho
             await click("Register_2")
             await click("Boundary_3")
             await click("Door_2")
-            await click("CampaignFinish")
-        "cook":
-            verify(host.modal.answer.ingredients==current.ingredients and node("TrialNote")==null,"trial starts with a prepared cutting board")
-            await shot("trial-prep")
-            for action in current.actions:await click("CookAction")
-            await shot("trial-ready")
             await click("CampaignFinish")
         "pack":
             var positions := {"cv":[1,0], "portfolio":[3,0], "attachments":[2,3], "process_template":[4,3], "contact_slip":[0,0], "bone":[0,3], "toy":[2,1], "frame":[4,0], "knot":[1,0], "treat":[3,3]}

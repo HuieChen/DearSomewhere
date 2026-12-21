@@ -5,7 +5,7 @@ var mix_capture:AudioEffectCapture
 var mix_peak:=0.0
 var mix_frames:=0
 const VISITS := {
-    2: ["recipe", 1, "market"],
+    2: ["tarot_damage", 1, "tarot_shop"],
     3: ["maya_fracture", 0, "bookstore"],
     4: ["rae", 1, "lookout"],
     5: ["performance", 1, "lookout"],
@@ -42,7 +42,9 @@ func check_visit(day:int,event_id:String,index:int,place:String)->void:
     host._close()
     var journey=host.campaign.journey
     journey.state.day=day
-    for need:String in journey.event(event_id).get("after",[]):journey.state.events[need].done=true
+    for need:String in journey.event(event_id).get("after",[]):
+        journey.state.events[need].done=true
+        journey.state.events[need].step=journey.event(need).steps.size()
     journey.state.events[event_id].done=false
     journey.state.events[event_id].step=index
     journey.state.selected=event_id

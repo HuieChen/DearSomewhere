@@ -3,13 +3,13 @@ extends Control
 const UI=preload("res://scripts/ui/paper_ui.gd")
 const Presentation=preload("res://scripts/ui/paper_presentation.gd")
 const Art=preload("res://scripts/campaign/campaign_art.gd")
-const KitchenPiece = preload("res://scripts/campaign/kitchen_piece.gd")
 const BoneArt = preload("res://scripts/campaign/campaign_bone_trade.gd")
 const Reconciliation = preload("res://scripts/campaign/postal_reconciliation.gd")
 const LetterHandling = preload("res://scripts/campaign/letter_handling.gd")
 const LetterInk=preload("res://scripts/campaign/letter_ink.gd")
 const FirstSheet=preload("res://scripts/campaign/first_letter_sheet.gd")
 const PostcardRack = preload("res://scripts/rebuild/postal_postcard_rack.gd")
+const PORTFOLIO_PRINT := "res://assets/authoring/portfolio/morisot_1875.jpg"
 const LETTER_CUTOUTS := {
     "leaf": ["postcard_10.png","蓝叶","Blue leaf"],
     "star": ["postcard_12.png","星星","Star"]
@@ -51,7 +51,6 @@ var drag_item:=""
 var drag_origin:=Vector2.ZERO
 var keyboard_cell := Vector2i.ZERO
 var keyboard_packing := false
-var trial_keys := false
 var pointer_placement := false
 var packing_drag_start := Vector2.ZERO
 var moving_piece := false
@@ -140,7 +139,7 @@ func configure(owner_node:Node,data:Dictionary,kept:bool=false,waiting_id:String
     elif compact_choice:
         var height:float = 224+step.options.size()*75
         bounds = Rect2(388,(900-height)*0.5,824,height)
-    on_counter=expected_token in ["visible:1","returned_mayor:2","dog_gift:1"] or handled_envelope or at_letter_desk or step.has("desk_work") or expected_token in ["theo:2","radio:2"] or str(step.kind) in ["inspect","read","sequence","pack","strike","cook","write","order"]
+    on_counter=expected_token in ["visible:1","returned_mayor:2","dog_gift:1"] or handled_envelope or at_letter_desk or step.has("desk_work") or expected_token in ["theo:2","radio:2"] or str(step.kind) in ["inspect","read","sequence","pack","strike","write","order"]
     at_post_office_counter=on_counter and str(step.place)=="post_office" and controller.host.view=="post_office_room"
     if on_counter:
         if at_post_office_counter and expected_token=="radio:2":
@@ -154,8 +153,6 @@ func configure(owner_node:Node,data:Dictionary,kept:bool=false,waiting_id:String
             shelving.mouse_filter=MOUSE_FILTER_IGNORE
             # The close-up keeps the upright shelf's painted grain and proportions.
             UI.place(shelving,self,Rect2(0,0,1600,900))
-        elif step.kind=="cook":
-            _trial_tasting_surface()
         elif at_post_office_counter and expected_token=="returned_mayor:3":
             # Keep the approved reply and its paw print on the same walnut
             # surface as personal letters without touching the player's draft.
@@ -244,27 +241,10 @@ func configure(owner_node:Node,data:Dictionary,kept:bool=false,waiting_id:String
         if at_letter_desk:
             title_label.position=Vector2(307,10)
             title_label.visible=expected_token=="grandmother:1"
-    if step.has("desk_work") or str(step.kind) in ["cook","write","order","pack","strike"]:
+    if step.has("desk_work") or str(step.kind) in ["write","order","pack","strike"]:
         close.position=Vector2(bounds.size.x-74,24)
         notice.position=Vector2(35,bounds.size.y-90)
         notice.size=Vector2(bounds.size.x-335,72)
-        if str(step.kind) == "cook":
-            area.position = Vector2(-125,125)
-            area.size = Vector2(1390,565)
-            title_label.hide()
-            UI.apply_button_style(close)
-            close.position = Vector2(1220,144)
-            close.size = Vector2(68,64)
-            close.pivot_offset = close.size*.5
-            close.add_theme_font_size_override("font_size",38)
-            notice.position = Vector2(266,718)
-            notice.size = Vector2(608,60)
-            notice.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-            notice.add_theme_font_size_override("font_size",25)
-            notice.add_theme_stylebox_override("normal",UI.label_stock(Color("f4e9d4"),Vector2(16,6)))
-            notice.hide()
-            notice.mouse_filter = MOUSE_FILTER_IGNORE
-            notice.add_theme_color_override("font_color",KitchenPiece.COUNTER_INK)
     if step.has("desk_work"):
         surface.position = Vector2(155,52)
         area.position = Vector2(15,104)
@@ -430,8 +410,6 @@ var page_leaf: Control
 var turning_page := false
 
 func _clear_area()->void:
-    trial_transfer_start = Vector2.INF
-    trial_transfer_pending = false
     turning_page = false
     _remember_scan_positions()
     original_scans=[]
@@ -458,7 +436,7 @@ func _build()->void:
         case_tab.queue_free()
     case_tab=CaseLeaf.attach(self)
     if finish_button.visible and not finish_button.text.is_empty():
-        UI.fit_action(finish_button,26 if step.kind=="cook" else 23)
+        UI.fit_action(finish_button,23)
     # Only Anne's own correspondence shares the photograph. Never put a
     # private print among a customer's papers, or on an unopened envelope.
     if has_node("BesideLetter") and expected_token=="somewhere:0":
@@ -564,7 +542,6 @@ func _build_contents()->void:
         "choice","sort":_choices()
         "pack":_packing()
         "sequence":_sequence()
-        "cook":_cooking()
         "strike":_strikes()
         "write":_writing()
         "sound":
@@ -2477,7 +2454,7 @@ func _application_document(piece:Control,item:Dictionary,footprint:Vector2,rotat
             var mat:=Rect2(23,56,158,131)
             UI.paper_leaf(leaf,Rect2(mat.position+Vector2(-3,4),mat.size),Color("b98b60"))
             UI.paper_leaf(leaf,mat,Color("fbefd9"))
-            var sample:=UI.texture(leaf,"res://assets/authoring/portfolio/morisot_1875.jpg",mat.grow(-7))
+            var sample:=UI.texture(leaf,PORTFOLIO_PRINT,mat.grow(-7))
             sample.name="PortfolioPrint"
             sample.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
         "attachments":
@@ -2555,8 +2532,6 @@ func _piece_input(input: InputEvent, id: String) -> void:
 
 func _notification(what: int) -> void:
     if what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
-        trial_transfer_start = Vector2.INF
-        trial_transfer_pending = false
         _cancel_packing_drag()
 
 func _cancel_packing_drag() -> void:
@@ -2581,10 +2556,6 @@ func _cancel_packing_drag() -> void:
 func _input(input: InputEvent) -> void:
     if is_instance_valid(case_page):return
     if is_instance_valid(repair_dialogue):return
-    if step.get("kind")=="cook":
-        if input is InputEventMouse:trial_keys=false
-        elif input is InputEventKey or input is InputEventJoypadButton:trial_keys=true
-        _trial_transfer_release(input)
     # Enlarged facsimiles can scroll within a page. Only loose,
     # fully visible sheets use the wheel to turn the physical page.
     if is_instance_valid(reading_stack) and reading_stack.is_visible_in_tree():
@@ -2764,426 +2735,6 @@ func _rotate() -> void:
     var pos: Array = answer.positions.get(selected_item, [-1, -1, false])
     _set_piece([pos[0], pos[1], not bool(pos[2])], int(pos[0]) < 0)
 
-func _kitchen_art(parent: Control, role: String, rect: Rect2) -> KitchenPiece:
-    var art := KitchenPiece.new()
-    art.role = role
-    art.mouse_filter = MOUSE_FILTER_IGNORE
-    UI.place(art,parent,rect)
-    return art
-
-func _kitchen_tool(label_text: String, rect: Rect2, callback: Callable) -> Button:
-    var tool := Button.new()
-    MailDesk.bare(tool)
-    tool.accessibility_name = label_text
-    tool.set_meta("owns_interaction_feedback",true)
-    tool.mouse_default_cursor_shape = CURSOR_POINTING_HAND
-    UI.place(tool,area,rect)
-    if callback.is_valid():tool.pressed.connect(callback)
-    return tool
-
-const CUT_FOOD_DRAG := &"trial_cut_food"
-const COOKED_FOOD_DRAG := &"trial_cooked_food"
-
-class TrialStroke extends Control:
-    var utensil: KitchenPiece
-    var pan: KitchenPiece
-    var pan_mouth: Rect2
-    var cut_targets: Array[Rect2]
-    var cut_ingredients: Array[String]
-    var cut_distance := PackedFloat32Array()
-    var finish_stroke: Callable
-    var finish_cuts: Callable
-    var keyboard_focus := false
-    var held := false
-    var moved := false
-    var start := Vector2.ZERO
-    var contact_offset := Vector2.ZERO
-    var distance := 0.0
-
-    func _ready() -> void:
-        get_parent().focus_entered.connect(queue_redraw)
-        get_parent().focus_exited.connect(queue_redraw)
-
-    func _draw() -> void:
-        if keyboard_focus and not held and get_parent().has_focus():
-            draw_rect(Rect2(Vector2.ZERO,size).grow(-2.0),Color("7555379c"),false,2.0,true)
-
-    func _gui_input(event: InputEvent) -> void:
-        if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
-            if event.pressed:
-                held = true
-                moved = false
-                distance = 0.0
-                cut_distance.resize(cut_targets.size())
-                cut_distance.fill(0.0)
-                start = event.position
-                contact_offset = utensil.spoon_bowl() if pan else utensil.knife_tip()
-                utensil.resting = false
-                utensil.queue_redraw()
-                get_parent().release_focus()
-                accept_event()
-            elif held:
-                _follow(event.position)
-                var stirred := pan != null and moved and distance >= 54.0
-                if stirred:stirred = KitchenPiece.touches_round_surface(pan_mouth,contact_offset+utensil.position)
-                var cuts: Array[String] = []
-                for index in cut_ingredients.size():
-                    if cut_distance[index]>=24.0:cuts.append(cut_ingredients[index])
-                var clicked := not moved and Rect2(Vector2.ZERO, size).has_point(event.position)
-                _put_back()
-                accept_event()
-                if stirred or clicked:finish_stroke.call()
-                elif not cuts.is_empty():finish_cuts.call(cuts)
-        elif held and event is InputEventMouseMotion:
-            _follow(event.position)
-            accept_event()
-
-    func _input(event: InputEvent) -> void:
-        var using_keyboard := keyboard_focus
-        if event is InputEventMouse:using_keyboard = false
-        elif event is InputEventKey or event is InputEventJoypadButton:using_keyboard = true
-        if using_keyboard != keyboard_focus:
-            keyboard_focus = using_keyboard
-            queue_redraw()
-        if not held:return
-        var put_back: bool = event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT and event.pressed
-        if put_back or event.is_action_pressed("ui_cancel"):
-            _put_back()
-            get_viewport().set_input_as_handled()
-
-    func _notification(what: int) -> void:
-        if what == NOTIFICATION_WM_WINDOW_FOCUS_OUT and held: _put_back()
-
-    func _follow(point: Vector2) -> void:
-        moved = moved or start.distance_squared_to(point) > 64.0
-        if not moved:return
-        var shift := (point - start).limit_length(155.0 if pan else 620.0)
-        var from := contact_offset+utensil.position
-        var to := contact_offset+shift
-        if from.is_equal_approx(to):return
-        if pan:
-            var pan_origin: Vector2 = pan.position-get_parent().position
-            distance += pan.push_portions(from-pan_origin,to-pan_origin)
-        else:
-            for index in cut_targets.size():
-                cut_distance[index] += KitchenPiece.elliptic_contact(cut_targets[index],from,to)
-        utensil.position = shift
-
-    func _put_back() -> void:
-        held = false
-        utensil.position = Vector2.ZERO
-        if pan:pan.settle_portions()
-        else:
-            utensil.resting = true
-            utensil.queue_redraw()
-
-var trial_transfer_start := Vector2.INF
-var trial_transfer_pending := false
-var trial_transfer_step := -1
-
-func _trial_transfer_release(input: InputEvent) -> void:
-    if input.is_action_pressed("ui_cancel") or (input is InputEventMouseButton and input.button_index==MOUSE_BUTTON_RIGHT):
-        trial_transfer_start = Vector2.INF
-        trial_transfer_pending = false
-        return
-    var stage: int = answer.get("actions",[]).size()
-    if locked or stage not in [1,3]:return
-    if not input is InputEventMouseButton or input.button_index!=MOUSE_BUTTON_LEFT:return
-    if input.pressed:
-        trial_transfer_start = Vector2.INF
-        for child in area.get_children():
-            var carrying_source: bool = (stage==1 and child is Button and str(child.name).begins_with("Ingredient_")) or (stage==3 and child.name=="CookLadle")
-            if carrying_source and Rect2(Vector2.ZERO,child.size).has_point(child.get_global_transform_with_canvas().affine_inverse()*input.position):
-                trial_transfer_start = input.position
-                break
-        return
-    var origin := trial_transfer_start
-    trial_transfer_start = Vector2.INF
-    if input.canceled or is_inf(origin.x) or origin.distance_to(input.position)<8.0:return
-    var target := area.get_node_or_null("TrialSkillet" if stage==1 else "TrialPlate") as KitchenPiece
-    if target == null:return
-    var footprint := target.pan_opening() if stage==1 else target.plate_surface()
-    if not KitchenPiece.touches_round_surface(footprint,target.get_global_transform_with_canvas().affine_inverse()*input.position):return
-    # Windows may coalesce the whole fast gesture into press/release. Honour
-    # its actual endpoint after the normal GUI drop has had its opportunity;
-    # a successful ordinary drop must never advance a second time.
-    trial_transfer_pending = true
-    trial_transfer_step = stage
-    _finish_trial_transfer.call_deferred()
-
-func _finish_trial_transfer() -> void:
-    var pending := trial_transfer_pending
-    trial_transfer_pending = false
-    var stage := trial_transfer_step
-    trial_transfer_step = -1
-    if pending and is_inside_tree() and not locked and answer.get("actions",[]).size()==stage:
-        _advance_cooking(stage)
-
-const TRIAL_BOARD := Rect2(56,192,656,162)
-const TRIAL_KNIFE := Rect2(474,266,228,144)
-const TRIAL_PANS := [Rect2(726,48,600,300),Rect2(343,56,700,350),Rect2(115,74,660,330)]
-const TRIAL_SERVING_PLATE := Rect2(812,158,414,276)
-const TRIAL_TASTING_PLATE := Rect2(214,-157,962,640)
-const TRIAL_ACTION_Y := 500.0
-
-func _trial_tasting_surface() -> void:
-    # From the first cut through tasting, keep one close view of the wood.
-    # There is no older serving-window scene underneath to uncover on reset.
-    var focus:=TextureRect.new()
-    focus.name="TrialTastingSurface"
-    focus.texture=KitchenPiece.TruckArt.texture("worktop")
-    focus.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
-    focus.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
-    focus.mouse_filter=MOUSE_FILTER_IGNORE
-    UI.place(focus,self,Rect2(0,0,1600,900))
-
-func _cooking() -> void:
-    # Xianyu has already prepared the board. No guessing or shopping round.
-    var selected: Array = step.ingredients
-    answer.ingredients = selected.duplicate()
-    var count: int = answer.get("actions",[]).size()
-    var served: bool = count == step.actions.size()
-    notice.visible = not notice.text.is_empty()
-
-    var cut_targets: Dictionary = {}
-    if count < 2:
-        var board := _kitchen_art(area,"board",TRIAL_BOARD)
-        board.name = "TrialBoard"
-        board.resting = true
-        cut_targets = _trial_stock(selected,count)
-
-    var portions: Array[String] = []
-    for ingredient in selected:
-        var index: int = step.ingredients.find(ingredient)
-        if index >= 0:portions.append(KitchenPiece.STOCK[index])
-    var pan: KitchenPiece
-    var opening := Rect2()
-    if count in [1,2,3]:
-        pan = _trial_pan(TRIAL_PANS[count-1],portions,count)
-        opening = pan.pan_opening()
-        opening.position += pan.position
-    var bowl: KitchenPiece
-    if count >= 3:
-        bowl = _kitchen_art(area,"bowl",TRIAL_TASTING_PLATE if served else TRIAL_SERVING_PLATE)
-        bowl.name = "TrialPlate"
-        bowl.resting = true
-        bowl.filled = served
-        bowl.stirred = served
-        bowl.dish_ingredients = portions
-
-    if not served:
-        var bounds: Rect2 = TRIAL_KNIFE
-        if count == 1:
-            bounds = Rect2(opening.position+opening.size*.15,opening.size*.70)
-        elif count == 2: bounds = _trial_spoon_rest(opening)
-        elif count == 3:
-            var rim := bowl.plate_surface()
-            bounds = Rect2(bowl.position+rim.position+rim.size*.15,rim.size*.70)
-        var tool := _kitchen_tool(str(_labels("actions")[count]),bounds,_advance_cooking.bind(count))
-        tool.name = "CookAction"
-        tool.disabled = selected.is_empty()
-        if tool.disabled and count == 0:
-            var knife := _kitchen_art(tool,"knife",Rect2(Vector2.ZERO,tool.size))
-            knife.resting = true
-        if not tool.disabled:
-            match count:
-                0:
-                    var chop := _trial_stroke(tool,"knife",count)
-                    chop.name = "TrialKnife"
-                    for ingredient: String in cut_targets:
-                        var target: Rect2 = cut_targets[ingredient]
-                        chop.cut_ingredients.append(ingredient)
-                        chop.cut_targets.append(Rect2(target.position-tool.position,target.size))
-                    chop.finish_cuts = _mark_trial_cuts
-                1: _trial_cooking_target(tool,CUT_FOOD_DRAG,count)
-                2:
-                    var stir := _trial_stroke(tool,"spoon",count)
-                    stir.name = "StirSpoon"
-                    stir.pan = pan
-                    stir.pan_mouth = Rect2(opening.position-tool.position,opening.size)
-                3:
-                    _trial_ladle(pan,opening)
-                    _trial_cooking_target(tool,COOKED_FOOD_DRAG,count)
-            var tag_x := tool.get_rect().get_center().x-128.0
-            var tag := UI.paper_action(area,tool.accessibility_name,Rect2(tag_x,TRIAL_ACTION_Y,256,60),
-                _advance_cooking.bind(count),true)
-            tag.name = "CookActionTag"
-            UI.apply_button_style(tag)
-            tag.focus_mode = FOCUS_NONE
-            UI.fit_action(tag,26)
-
-    if count > 0:
-        var reset := UI.paper_action(area,_tr("重新备菜","Prep again"),Rect2(64,TRIAL_ACTION_Y,218,60),func():
-            if locked:return
-            var previous := answer.duplicate(true)
-            answer.actions=[]
-            answer.erase("trial_cuts")
-            var saved:=await _persist_table()
-            if not is_inside_tree():return
-            if saved:notice.text=""
-            else:answer=previous
-            _build())
-        reset.name="CookReset"
-        UI.fit_action(reset,25)
-
-    finish_button.visible = served
-    if served:
-        finish_button.text = _tr("尝一口","Taste it")
-        finish_button.position = area.position+Vector2(bowl.get_rect().get_center().x-128,TRIAL_ACTION_Y)
-        finish_button.size = Vector2(256,60)
-        finish_button.pivot_offset = finish_button.size*.5
-        UI.apply_button_style(finish_button)
-        var footprint := bowl.plate_surface()
-        footprint.position += bowl.position
-        var taste := _kitchen_tool(finish_button.text,footprint,_submit)
-        taste.name = "TasteBowl"
-        taste.focus_mode = FOCUS_NONE
-        taste.add_theme_stylebox_override("hover",StyleBoxEmpty.new())
-
-func _trial_stroke(tool: Button, role: String, count: int) -> TrialStroke:
-    # Keep the focusable target separate from the original utensil drawing.
-    tool.self_modulate.a = 0.0
-    var stroke := TrialStroke.new()
-    stroke.utensil = _kitchen_art(stroke,role,Rect2(Vector2.ZERO,tool.size))
-    stroke.utensil.resting = role == "knife"
-    stroke.finish_stroke = _advance_cooking.bind(count)
-    stroke.keyboard_focus = trial_keys
-    stroke.mouse_default_cursor_shape = CURSOR_POINTING_HAND
-    UI.place(stroke,tool,Rect2(Vector2.ZERO,tool.size))
-    return stroke
-
-func _trial_stock(selected: Array, count: int) -> Dictionary:
-    var cut_targets := {}
-    var prepared: Array = answer.get("trial_cuts",[])
-    var stock_size := [1.30,.76,1.27,.96,.94]
-    for i: int in step.ingredients.size():
-        var ingredient: String = step.ingredients[i]
-        var label_text: String = _labels("ingredients")[i]
-        var x := 88+i*113
-        var rect := Rect2(x,213,106,91) if count == 1 else Rect2(x,176,136,116)
-        var item := _kitchen_tool(label_text,rect,Callable())
-        item.focus_mode = FOCUS_NONE
-        if count == 0:
-            item.mouse_filter = MOUSE_FILTER_IGNORE
-            item.mouse_default_cursor_shape = CURSOR_ARROW
-        item.name = "Ingredient_"+str(i)
-        var food_size: Vector2 = rect.size if count == 1 else rect.size*stock_size[i]
-        var rest := Vector2((rect.size.x-food_size.x)*.5,rect.size.y-food_size.y)
-        var icon := _kitchen_art(item,KitchenPiece.STOCK[i],Rect2(rest,food_size))
-        icon.resting = true
-        icon.chopped = count == 1 or ingredient in prepared
-        if count == 0 and not icon.chopped:
-            var footprint := icon.food_surface()
-            footprint.position += item.position+icon.position
-            cut_targets[ingredient] = footprint
-        if count == 1:
-            item.set_drag_forwarding(func(at: Vector2):return _lift_trial_ingredients(item,at), Callable(), Callable())
-    return cut_targets
-
-func _mark_trial_cuts(cuts: Array[String]) -> void:
-    if locked:return
-    var prepared: Array = answer.get("trial_cuts",[]).duplicate()
-    var selected: Array = answer.get("ingredients",[])
-    for ingredient in cuts:
-        if ingredient in selected and ingredient not in prepared:prepared.append(ingredient)
-    if prepared.size()==selected.size():
-        _advance_cooking(0)
-        return
-    var previous := answer.duplicate(true)
-    answer.trial_cuts = prepared
-    var confirmed:=await _persist_table()
-    if not is_inside_tree():return
-    if confirmed:KitchenPiece.play_action(self,0)
-    else:answer = previous
-    _build()
-
-func _trial_pan(bounds: Rect2, portions: Array[String], count: int) -> KitchenPiece:
-    var ring := bounds.position + bounds.size*Vector2(.365,.745)
-    var burner_width := bounds.size.x*.57
-    var burner_height := burner_width*273.0/470.0
-    var burner := _kitchen_art(area,"burner",Rect2(ring-Vector2(burner_width*.5,burner_height*.39),Vector2(burner_width,burner_height)))
-    burner.name = "TrialBurner"
-    burner.filled = true
-    burner.resting = true
-    var pan := _kitchen_art(area,"pan",bounds)
-    pan.name = "TrialSkillet"
-    pan.filled = count >= 2
-    pan.stirred = count == 3
-    pan.dish_ingredients = portions
-    return pan
-
-func _trial_spoon_rest(opening: Rect2) -> Rect2:
-    return Rect2(opening.get_center()-Vector2(46,49),Vector2(228,98))
-
-func _advance_cooking(count: int) -> void:
-    var actions: Array = answer.get("actions",[])
-    var selected: Array = answer.get("ingredients",[])
-    if locked or selected.is_empty() or count != actions.size() or count >= step.actions.size():return
-    var previous := answer.duplicate(true)
-    var updated := actions.duplicate()
-    updated.append(step.actions[count])
-    answer.actions = updated
-    if count==0:answer.erase("trial_cuts")
-    var confirmed:=await _persist_table()
-    if not is_inside_tree():return
-    if not confirmed:
-        answer = previous
-        _build()
-        return
-    notice.text = ""
-    _build()
-    KitchenPiece.play_action(self,count)
-
-func _trial_cooking_target(tool: Button, payload: StringName, count: int) -> void:
-    tool.set_drag_forwarding(Callable(),func(_at: Vector2, item: Variant):return item == payload,
-        func(_at: Vector2, _item: Variant):_advance_cooking(count))
-
-func _lift_trial_ingredients(source: Control, at: Vector2) -> StringName:
-    var carried := Control.new()
-    var origin := source.position + at
-    var pieces: Array[KitchenPiece] = []
-    for index in step.ingredients.size():
-        var button := area.get_node_or_null("Ingredient_"+str(index))
-        if not button:continue
-        var food := button.get_child(0) as KitchenPiece
-        if food.chopped:pieces.append(food)
-    for piece in pieces:
-        var ghost := _kitchen_art(carried,piece.role,Rect2(piece.get_parent().position-origin,piece.size)) as KitchenPiece
-        ghost.chopped = true
-        piece.hide()
-    carried.tree_exiting.connect(func():
-        for piece in pieces:
-            if is_instance_valid(piece) and piece.is_inside_tree():piece.show())
-    source.set_drag_preview(carried)
-    return CUT_FOOD_DRAG
-
-func _trial_ladle(pan: KitchenPiece, opening: Rect2) -> void:
-    var grip := Control.new()
-    grip.name = "CookLadle"
-    grip.mouse_default_cursor_shape = CURSOR_POINTING_HAND
-    UI.place(grip,area,_trial_spoon_rest(opening))
-    var spoon := _kitchen_art(grip,"spoon",Rect2(Vector2.ZERO,grip.size))
-    grip.set_drag_forwarding(func(at: Vector2):
-        var carried := Control.new()
-        _kitchen_art(carried,"spoon",Rect2(-at,grip.size))
-        var scoop := spoon.spoon_bowl()-at
-        for index in pan.dish_ingredients.size():
-            var portion := _kitchen_art(carried,pan.dish_ingredients[index],
-                Rect2(scoop+Vector2((index-1)*11-12,-10),Vector2(26,22)))
-            portion.chopped = true
-            portion.stirred = true
-        spoon.hide()
-        pan.filled = false
-        pan.queue_redraw()
-        carried.tree_exiting.connect(func():
-            if is_instance_valid(pan) and pan.is_inside_tree():
-                spoon.show()
-                pan.filled = true
-                pan.queue_redraw())
-        grip.set_drag_preview(carried)
-        return COOKED_FOOD_DRAG, Callable(), Callable())
-
-
 var preview_cover:=false
 
 func _toggle_cover()->void:
@@ -3275,7 +2826,7 @@ func _strikes()->void:
     var pen
     if event_id=="old_quarrel":
         pen=Stroke.InkPen.new()
-        pen.lay_on_desk(area,english)
+        pen.lay_on_desk(area,english,controller.host.stage)
         finish_button.disabled=strikes.is_empty()
     var role:String=step.get("pull_sheet",AuthoredMail.COMMON_SHEET)
     var paper:=AuthoredMail.place_reading_sheet(area,role,Rect2(10,-17,960,445),
@@ -3804,7 +3355,7 @@ func _show_draft_result(success:bool)->bool:
             notice.add_theme_font_size_override("font_size",25)
             notice.add_theme_stylebox_override("normal",UI.label_stock(Color("f4e9d4"),Vector2(16,6)))
             notice.show()
-        if step.kind in ["cook","sequence"]:notice.show()
+        if step.kind=="sequence":notice.show()
         notice.add_theme_color_override("font_color",Color("843f39") if step.kind=="sequence" else Color("a34c48"))
     elif not last_save_notice.is_empty():
         if notice.text==last_save_notice:notice.text=""
@@ -3879,7 +3430,7 @@ func _submit()->void:
         error=controller.complete(expected_token,submitted,str(step.place))
     if not error.is_empty():
         if expected_token=="somewhere:0":_stop_draft_fade()
-        if step.kind in ["cook","sequence"]:notice.show()
+        if step.kind=="sequence":notice.show()
         if State.DELIVERY_MILESTONES.has(expected_token) and error==controller.journey.last_error:
             notice.text=controller.host._tr("回执没存好，再试一次。","Couldn’t save the receipt. Try again.")
         else:

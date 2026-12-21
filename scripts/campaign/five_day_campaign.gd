@@ -449,7 +449,7 @@ func _pending_maya_visit()->String:
 # spoke. Re-enter it through the same resident until submission succeeds.
 const VISIT_HOSTS := {
     "mayor:2":"community", "mayor:4":"community", "returned_mayor:2":"community",
-    "xanni:1":"record_clerk", "recipe:2":"chef", "mayor:3":"chef",
+    "xanni:1":"record_clerk", "mayor:3":"chef",
     "tarot_damage:0":"TarotGuest", "tarot_damage:1":"TarotGuest",
     "maya_fracture:0":"bookseller",
     "maya_truth:1":"bookseller", "maya_truth:2":"bookseller",
@@ -916,9 +916,6 @@ var _paper_index:=0
 var _paper_count:=0
 const RadioTuner=preload("res://scripts/campaign/arthur_radio_tuner.gd")
 var _radio_bank:Dictionary={}
-const TrialPiece=preload("res://scripts/campaign/kitchen_piece.gd")
-var _tasting_art:=0
-var _near_trial:=false
 # The counter is dismantled when walking out or going upstairs. Keep just
 # this morning's immutable cover textures, never the addressed controls.
 var _counter_stock:Array[Texture2D]=[]
@@ -950,7 +947,6 @@ func _queue_portraits()->void:
 func mount(spread_arrival:bool=false)->void:
     if not active():return
     _queue_portraits()
-    _near_trial=int(journey.state.day)==2 and journey.current_id() in ["food_application","theo","recipe"]
     _refresh_task_caption()
     if is_instance_valid(target):target.get_parent().remove_child(target);target.queue_free()
     target=null
@@ -965,6 +961,14 @@ func mount(spread_arrival:bool=false)->void:
         if journey.state.events.radio.done:
             host._street_road.field_sound.enable_arthur_radio()
     if host.view=="post_office_room":
+        # Hold only the artwork for this room. The folder still opens on
+        # the player's click and the private letter stays sealed until pulled.
+        if journey.token()=="portfolio:1" and not host.stage.has_meta("portfolio_stock"):
+            _hold_paper_texture(host.stage,Paper.PORTFOLIO_PRINT,"portfolio_stock")
+        if journey.token() in ["old_quarrel:2","old_quarrel:5"] and not host.stage.has_meta("quarrel_stock"):
+            var sheet:Dictionary=AuthoredMail.CATALOG.data[journey.event("old_quarrel").steps[5].pull_sheet]
+            _hold_paper_texture(host.stage,AuthoredMail.ROOT+str(sheet.get("cutout",sheet.file)),"quarrel_stock")
+            preload("res://scripts/campaign/manuscript_stroke.gd").InkPen.prepare(host.stage)
         if journey.token()=="rae:0" and not host.stage.has_meta("rae_stock"):
             # The four torn faces share the same scan. Keep only its texture
             # in this room, without creating a scrap or recording a find.
@@ -1686,9 +1690,6 @@ func open_current(during_passage:bool=false, from_dialogue_cue := false, open_in
     if current.kind=="manuscript":
         _show_manuscript(journey.current_id())
         return
-    if journey.token()=="recipe:2" and journey.work("recipe").get("answer",{}).is_empty():
-        Invitation.offer(host,"trial",_open_paper.bind(current))
-        return
     _open_paper(current)
     if open_insert and host.modal is Paper:host.modal.open_pending_insert()
 
@@ -1725,7 +1726,6 @@ func _hold_paper_texture(holder:Control,path:String,key:StringName)->void:
         holder.set_meta(key,texture)
 
 func _exit_tree()->void:
-    TrialPiece.Cuts.finish_slice_load()
     if not _loading_print.is_empty():
         ResourceLoader.load_threaded_get(_loading_print)
         _loading_print=""
@@ -1983,7 +1983,10 @@ func _present_letter(current:Dictionary,other_person:String="")->void:
         if other_person.is_empty() and presented_token!="blank:1" and not at(str(current.place)):
             put_back.call()
             return
-        if not journey.remember(journey.current_id(),"asked",person):
+        # At the bus stop the matching witness and choice are committed by
+        # submit together. Other questions can end without advancing a step.
+        var confirms_cloth:=presented_token=="blank:1" and other_person.is_empty()
+        if not confirms_cloth and not journey.remember(journey.current_id(),"asked",person):
             put_back.call()
             host._show_save_problem(localized_error(journey.last_error));return
         # Keep the search intact until the actual handoff. If the player
@@ -2217,7 +2220,7 @@ func map_letter_note()->String:
         "mayor:4":return host._tr("把骨头带回社区中心。公函还等着南星签收呢。","Take the bone back to the community centre. Star South still has a letter to sign for.")
         "theo:1","theo:2":return host._tr("回邮局查签收单，找上周北岸寄来的信。","Check the post office log for last week’s North Shore mail.")
         "theo:3":return host._tr("把找着的生日卡带回唱片店，留给 Theo 自己拆。","Take the birthday card back to Theo at the record shop. He can open it himself.")
-        "recipe:2":return host._tr("和咸鱼一起试菜。","Try the new recipe with Xianyu.")
+        "recipe:3":return host._tr("回餐车找咸鱼拿照片。","Get the photo from Xianyu at the food truck.")
         "radio:1","radio:2":return host._tr("回邮局柜台，查西区 B 架 17 号箱。","At the post office counter, check crate 17 on shelf B in the west section.")
         "radio:3":return host._tr("把收音机带给树下棋摊的 Arthur。","Take the radio to Arthur at the chess table.")
         "dog_gift:4":return host._tr("回社区中心，把寄件号报给 cici。","Take the tracking number to the community centre so Cici can write it down for Star South.")
@@ -2760,6 +2763,10 @@ func _after_committed_step(expected:String,world_saved:=false)->void:
         host._save()
     var next:Dictionary=journey.current_step() if journey.current_id()==finished_event else {}
     var delivery:Dictionary=journey.delivery_record(expected)
+    if expected=="recipe:0" and journey.token()=="recipe:3":
+        # Continue in the same conversation, with a resumable photo step.
+        _start_conversation(next)
+        return
     if expected=="offer:1" and not delivery.is_empty():
         # The strip takes the place of the receipt. The signed entry is still in the log.
         # _overlay already retires the conversation. Keep the same street
@@ -2872,7 +2879,6 @@ func _satchel_action(current:Dictionary)->String:
         "pack":return host._tr("装进去","Pack it up")
         "strike":return host._tr("摊开原稿","Open the draft")
         "sound":return host._tr("去看看贺卡","Look at the card")
-        "cook":return host._tr("试做一份","Make a small batch")
         "listen":return host._tr("听录音","Listen to the recording")
         "write":return host._tr("拿张信纸","Take a sheet of paper")
         "purchase":return host._tr("买骨头","Buy bones")
@@ -3242,7 +3248,7 @@ func _short_task(full:String)->String:
         "music_home:1":return host._tr("邮局柜台\n取音乐贺卡","Post office\nGet musical card")
         "cover_letter:3":return host._tr("回邮局寄出\n晓六选的那一稿","Post office\nPost Saturday’s\nchosen draft")
         "recipe:0":return host._tr("餐车找咸鱼","Food truck\nMeet Xianyu")
-        "recipe:2":return host._tr("餐车试菜","Cook with Xianyu")
+        "recipe:3":return host._tr("餐车找咸鱼","Food truck\nMeet Xianyu")
         "mayor:3":return host._tr("餐车窗口买骨头","Food truck\nBuy a bone")
         "mayor:4":return host._tr("带骨头回社区中心","Community center\nBring the bone")
         "theo:0","theo:3":return host._tr("唱片店找 Theo","Record shop\nMeet Theo")
@@ -3672,12 +3678,6 @@ func _process(delta:float)->void:
         if next_portrait.begins_with("cast/"):
             if preload("res://scripts/rebuild/authored_dialogue_art.gd").prepare_cast(next_portrait):_upcoming_portraits.pop_front()
         elif SuppliedCast.prepare_one(next_portrait):_upcoming_portraits.pop_front()
-    elif _near_trial and _tasting_art<=TrialPiece.TRIAL_SKY and not host.busy and host.view not in ["title","ending_still"]:
-        # The recipe begins after the shop visit. Sample the clock here
-        # rather than warming the sky for the earlier search in town.
-        if _tasting_art<TrialPiece.TRIAL_SKY or journey.current_id()=="recipe":
-            if TrialPiece.prepare_tasting(_tasting_art,int(host.core.state.minute)):
-                _tasting_art+=1
     if not is_instance_valid(music):return
     if not active() or host.view!="world" or not is_instance_valid(host.walker) or is_instance_valid(host.modal):
         music.stop()
