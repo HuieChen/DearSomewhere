@@ -51,6 +51,17 @@ func click_at(point:Vector2)->void:
     await process_frame
     var up:=InputEventMouseButton.new();up.position=window_point;up.global_position=window_point;up.button_index=MOUSE_BUTTON_LEFT;up.pressed=false;Input.parse_input_event(up)
     await settle()
+# A translation may share a page with the previous speaker turn. Compare
+# fragments within the requested turn, not pages since the speaker changed.
+func translated_page(pages:Array,source:Dictionary)->int:
+    var matches:Array[int]=[]
+    for i:int in pages.size():
+        var page:Dictionary=pages[i]
+        if page.group==source.group and source.turn>=page.turn and source.turn<=page.last_turn:
+            matches.append(i)
+    if matches.is_empty():return -1
+    return matches[mini(source.fragment,matches.size()-1)]
+
 # The default game preference may be Instant. For a Normal reading pass
 # wait until the last character and its punctuation have been presented.
 func read_spoken_line()->void:

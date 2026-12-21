@@ -223,6 +223,7 @@ func _apply_preference(key:String,_value:Variant) -> void:
 		if is_instance_valid(_street_road):_street_road.locale=str(_value)
 		if campaign!=null:campaign.refresh_stage_language()
 		if view in SHOP_INTERIORS and is_instance_valid(stage):_refresh_shop_language()
+		if view=="bookstore" and is_instance_valid(stage):Bookshop.refresh_language(self)
 		_refresh_language_dialogue()
 	if key in ["master","music","sfx","ambience"]:_apply_audio_preferences()
 	elif key=="sensitivity":

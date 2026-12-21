@@ -48,7 +48,7 @@ func launch(morning:bool,memory:int)->void:
         if node("PresentEnvelope")!=null:await show_carried_letter()
     await settle(.42)
 
-func check_scene(event:Dictionary,n:int,variant:=false,memory:=-1,morning:=false)->void:
+func check_scene(event:Dictionary,n:int,variant:=false,memory:=-1,morning:=false,find_text:="")->void:
     var id:String=event.id
     await start_route(id,n,int(event.day),morning or id=="grandmother")
     var token:String=journey.token()
@@ -89,6 +89,9 @@ func check_scene(event:Dictionary,n:int,variant:=false,memory:=-1,morning:=false
     var opening:Array=skim.pages[en_locale].duplicate(true)
     var asking:bool=node("AskResident")!=null
     var target_page:int=opening.size()-1 if asking else int(opening.size()/2)
+    if not find_text.is_empty():
+        target_page=opening.find_custom(func(p:Dictionary):return find_text in p.text)
+        if not verify(target_page>=0,label+" contains "+find_text):return
     for page:int in target_page:
         await key(KEY_PAGEDOWN)
         await settle(.12)
@@ -120,7 +123,7 @@ func check_scene(event:Dictionary,n:int,variant:=false,memory:=-1,morning:=false
     if asking:verify(node("AskResident")!=null and node("AskResident").disabled,label+" stays in reply")
     if label in ["counter-1","counter-4","mayor:1","offer:1","theo:3","war_letter:2","maya_private:0 variant","rae:2","dog_gift:0","music_home:2"]:
         await shot(label.replace(":","-").replace(" ","-"))
-    if "--repeat-return" in OS.get_cmdline_user_args():
+    if not find_text.is_empty() or "--repeat-return" in OS.get_cmdline_user_args():
         await check_round_trip(row,morning,memory,token)
         host.preferences.values.language=en_locale
     row.errors=errors.size()-initial_errors
@@ -137,12 +140,9 @@ func check_round_trip(row:Dictionary,morning:bool,memory:int,token:String)->void
     var panel=node("CampaignConversation")
     var skim=panel.get_node("DialogueSkim")
     var anchor:Dictionary=skim.pages[en_locale][int(row.page)]
-    var translated:Dictionary={}
-    for page:Dictionary in skim.pages[other]:
-        if page.group!=anchor.group:continue
-        translated=page
-        if page.part==anchor.part:break
-    if not verify(not translated.is_empty(),label+" translated turn exists"):return
+    var target:=translated_page(skim.pages[other],anchor)
+    if not verify(target>=0,label+" translated turn exists"):return
+    var translated:Dictionary=skim.pages[other][target]
     row.group=anchor.group
     row.part=anchor.part
     row.translated_part=translated.part

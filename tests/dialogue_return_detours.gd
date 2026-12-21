@@ -335,11 +335,9 @@ func swap_language()->void:
     var pages:Dictionary=panel.get_node("DialogueSkim").pages
     var before:Dictionary=pages[panel.locale][int(panel.get_meta("campaign_page"))]
     var other:="zh" if english else "en"
-    var expected:Dictionary={}
-    for part:Dictionary in pages[other]:
-        if part.group!=before.group:continue
-        expected=part
-        if part.part>=before.part:break
+    var target:=translated_page(pages[other],before)
+    if not verify(target>=0,"translated cici passage exists"):return
+    var expected:Dictionary=pages[other][target]
     await key(KEY_ESCAPE)
     await settle(.3)
     host.preferences.values.language=other

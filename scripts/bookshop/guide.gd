@@ -9,8 +9,6 @@ static func tent(game:Control,open:Callable)->void:
 	button.name="ShopGuide"
 	button.flat=true
 	button.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
-	button.accessibility_name=game._tr("书店导览","Shop guide")
-	button.tooltip_text=button.accessibility_name
 	# The rear counter is wood between y=540 and y=588. The feet must
 	# stay on that strip, even on hover. Visitors stand left of the free copy.
 	var x:=565 if game.view=="bookshop_free" else 368
@@ -25,15 +23,23 @@ static func tent(game:Control,open:Callable)->void:
 	finish.shader=preload("res://scripts/bookshop/guide_tent.gdshader")
 	paper.material=finish
 	Print.icon(button,"map",Rect2(15,21,26,26),Color("874e34"))
-	var caption:=Print.print_on(button,button.accessibility_name,Rect2(45,12,105,42),19,Color("334735"))
+	var caption:=Print.print_on(button,"",Rect2(45,12,105,42),19,Color("334735"))
+	caption.name="GuideTitle"
 	caption.autowrap_mode=TextServer.AUTOWRAP_OFF
+	refresh_tent(game,button)
+	button.mouse_entered.connect(func():paper.modulate=Color(1.07,1.06,1.03))
+	button.mouse_exited.connect(func():paper.modulate=Color.WHITE)
+	button.pressed.connect(open)
+
+static func refresh_tent(game:Control,button:Button)->void:
+	var caption:=button.get_node("GuideTitle") as Label
+	button.accessibility_name=game._tr("书店导览","Shop guide")
+	button.tooltip_text=button.accessibility_name
+	caption.text=button.accessibility_name
 	var font:=caption.get_theme_font("font")
 	for px in range(19,13,-1):
 		caption.add_theme_font_size_override("font_size",px)
 		if font.get_string_size(caption.text,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x<=caption.size.x:break
-	button.mouse_entered.connect(func():paper.modulate=Color(1.07,1.06,1.03))
-	button.mouse_exited.connect(func():paper.modulate=Color.WHITE)
-	button.pressed.connect(open)
 
 # The first leaf is a map in words. A single click takes the reader to any section.
 const TOPICS:=[

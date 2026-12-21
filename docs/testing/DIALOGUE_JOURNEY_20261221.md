@@ -32,3 +32,14 @@
 ```text
 --script res://tests/dialogue_journey_normal.gd -- --qa-language=zh --qa-normal-text --qa-watch-opening --qa-round-saves --qa-letter-photo --qa-quarrel=edit --qa-ask-residents --qa-v5 --qa-out=<new-directory>
 ```
+
+## 12 月 22 日复核 · 同一个人连续发言时的书签
+
+前次 live-b 的预期页也沿用了说话人组内页码，可能放过退回上一句的情况。83757546 的 live-c 在书店证实这一点。Maya 中文第 3/5 页为「折角那份是我留下来的」，切英文原先回到第 3/9 页的两场演出。第五天装箱期间会话中断，只保留该轮复现记录。
+
+书签现在记住组内原稿发言及该发言的分页位置。合页和较短译文暂时容纳不了原位置时，保留原锚点，直至玩家实际翻页。旧书签仍按原有字段读取。稿件与字号原样保留。切换语言同时更新书店导览、货架和无障碍名称。
+
+- 在 83757546 的隔离工程加本次十个变更脚本测试。turn-c 与 turn-c-small 分别在 1600×900、960×540 下，从双语原稿独立重构 68 段交流、追问、回访、分支和柜台对白。458 和 467 页中分别有 44 和 37 页跨发言，旧算法会定位到其他发言的情形分别为 28、22 处。修复后 2486、2531 项均通过。此为即时显示的分页与存档专项。
+- turn-b 小窗第一次按中间页选取失败。小窗有六页中文，现按原稿短语定位。核图还发现导览保留旧语言，修后两种尺寸均查验标题、工具提示及实际英文第 5/9 页「I kept the copy with the bent corner」。
+- turn-c-probe 在第三天按正常语速退出、切换、重进三次，58 项通过。三例进程均正常退出。目录为 D:/CodexDeliveries/TalkJourney20/ 下同名子目录。新版五日连续回归另外记录。
+- 分页复现使用 tests/dialogue_source_turns.gd，参数 --repeat-return，小窗口另加 --small，使用独立用户目录和 --qa-out。正常五日沿用上方命令。

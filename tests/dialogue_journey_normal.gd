@@ -53,7 +53,7 @@ func read_spoken_line()->void:
     var speaker:String=node("Speaker").text
     checked_pages+=1
     verify(speaker==speaker_name(item.speaker) and text==item.text,"shown speaker and entire text match page "+str(index)+" of "+host.campaign.journey.token())
-    checkpoint("read",{"page":index,"count":pages.size(),"speaker":speaker,"text":text,"group":item.group,"part":item.part})
+    checkpoint("read",{"page":index,"count":pages.size(),"speaker":speaker,"text":text,"group":item.group,"part":item.part,"turn":item.turn,"fragment":item.fragment})
 
 func key(code:Key)->void:
     var panel:Control=node("CampaignConversation") if code==KEY_SPACE else null
@@ -162,6 +162,9 @@ func settings_switch(locale:String)->bool:
         var exit_text:="Leave shop" if locale=="en" else "回到街上"
         var direction:="▶" if host.view=="record_store" else "◀"
         if not verify(is_instance_valid(door) and door.text==exit_text and door.get_meta("navigation_mark","")==direction,"localized store exit keeps its original direction in "+host.view):return false
+        if host.view=="bookstore":
+            var title:="Shop guide" if locale=="en" else "书店导览"
+            if not verify(node("GuideTitle").text==title and node("ShopGuide").tooltip_text==title,"bookshop sign and tooltip follow the conversation"):return false
         var cue:=node("ShopConversation")
         var face:=node("TalkToMaya" if host.view=="bookstore" else "TalkToShopKeeper")
         if not verify(is_instance_valid(cue) and is_instance_valid(face) and cue.accessibility_name==face.accessibility_name and ("Talk" in cue.accessibility_name or "Speak" in cue.accessibility_name)==(locale=="en"),"both ways to talk use "+locale+" in "+host.view):return false
@@ -226,17 +229,14 @@ func return_to_speaker(token:String,language:String)->bool:
         panel=node("CampaignConversation")
         if not verify(is_instance_valid(panel) and j.token()==token and panel.get_meta("campaign_event_id","")==j.current_id(),"rejoin "+token+" on "+surface()):return false
         await read_spoken_line()
-        var expected:=-1
-        for i:int in pages[locale].size():
-            var item:Dictionary=pages[locale][i]
-            if item.group!=original.group:continue
-            expected=i
-            if item.part==original.part:break
+        var expected:=translated_page(pages[locale],original)
         if not verify(expected>=0,"translated turn exists"):return false
         var actual:int=panel.get_meta("campaign_page")
         var page:Dictionary=pages[locale][expected]
         var text:String=node("SpokenLine").get_parsed_text()
         var who:String=node("Speaker").text
+        if token=="maya_fracture:1" and "折角那份" in original.text and locale=="en":
+            if not verify("bent corner" in text,"Maya is still discussing her folded copy, not the earlier performances"):return false
         checkpoint("return",{"n":n+1,"speaker":who,"text":text,"page":actual,"expected":expected,"expected_text":page.text})
         await shot(base+"-return-"+str(n+1))
         if not verify(actual==expected and who==speaker_name(page.speaker) and text==page.text and panel.get_node("DialogueSkim").pages[locale][actual].line_id==original.line_id,"same speaker and passage "+token+" in "+locale):return false

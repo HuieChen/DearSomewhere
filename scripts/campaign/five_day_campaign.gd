@@ -2465,7 +2465,7 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
     # Mossner's English handwriting needs the full two-line height at 960.
     # Use the space below the name tag instead of clipping the last row.
     words.position.y=footer_y-words.size.y-2.0
-    var cursor:Dictionary={"language":dialogue.locale,"group":0,"part":0,"asked":false,"in_reply":false}
+    var cursor:Dictionary={"anchor":_speech_anchor(first),"asked":false,"in_reply":false}
     # Keep the opening pages for Back. The reply and the original exchange
     # have separate group/part numbers, including after a language change.
     var opening_pages:=pages.duplicate()
@@ -2493,8 +2493,7 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
             cursor.asked=true
             switch_section.call(true)
             var first_extra:Dictionary=pages[dialogue.locale][0]
-            cursor.group=first_extra.group
-            cursor.part=first_extra.part
+            cursor.anchor=_speech_anchor(first_extra)
             dialogue.set_meta("campaign_page",0)
             dialogue.direct_page(first_extra,host.sound)
             dialogue.set_line(first_extra.speaker,first_extra.text)
@@ -2539,12 +2538,11 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
         previous_button.accessibility_name=previous_button.tooltip_text
         update_question.call(index)
         dialogue._focus_paper()
-    # A short translation may fit on one page. Remember the requested
-    # fragment until the player actually moves back or forward.
-    var restore_page:=func(index:int,preferred_part:int=-1):
+    # Keep the source position until an actual turn of the page. The other
+    # language may fit several turns on one page, or need several for one.
+    var restore_page:=func(index:int,anchor:Dictionary={}):
         var entry:Dictionary=pages[dialogue.locale][index]
-        cursor.group=entry.group
-        cursor.part=maxi(entry.part,preferred_part)
+        cursor.anchor=_speech_anchor(entry) if anchor.is_empty() else anchor
         dialogue.set_meta("campaign_page",index)
         review.call(index)
         dialogue.direct_page(entry,host.sound,true)
@@ -2562,15 +2560,9 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
         ask.pressed.connect(func():
             if cursor.asked:review.call(0))
     dialogue.refresh_language=func():
-        var localized:Array=pages[dialogue.locale]
-        var index:int=0
-        for i:int in localized.size():
-            if localized[i].group==cursor.group:
-                index=i
-                if localized[i].part>=cursor.part:break
-        cursor.language=dialogue.locale
+        var index:=_speech_index(pages[dialogue.locale],cursor.anchor)
         skim.refresh_hint()
-        restore_page.call(index,cursor.part)
+        if index>=0:restore_page.call(index,cursor.anchor)
     var expected:=""
     if not current.get("ambient",false):
         dialogue.set_meta("campaign_event_id",journey.current_id())
@@ -2592,27 +2584,29 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
             ask.disabled=true
             cursor.asked=true
             switch_section.call(bookmark.get("in_reply",true))
-        var matched:=-1
-        for i:int in pages[dialogue.locale].size():
-            var entry:Dictionary=pages[dialogue.locale][i]
-            if not str(bookmark.get("line","")).is_empty():
-                if entry.line_id!=bookmark.line:continue
-            elif entry.group!=int(bookmark.get("group",0)):continue
-            matched=i
-            if entry.part>=int(bookmark.get("part",0)):break
-        if matched>=0:restore_page.call(matched,int(bookmark.get("part",0)))
+        var matched:=_speech_index(pages[dialogue.locale],bookmark)
+        if matched>=0:
+            var anchor:=_speech_anchor(pages[dialogue.locale][matched])
+            if bookmark.has("turn"):
+                anchor.turn=int(bookmark.turn)
+                anchor.fragment=int(bookmark.get("fragment",0))
+            else:
+                # Older saves know only the page within the speaker group.
+                anchor.fragment+=maxi(0,int(bookmark.get("part",0))-int(anchor.part))
+            anchor.part=int(bookmark.get("part",anchor.part))
+            restore_page.call(matched,anchor)
     dialogue.closed.connect(func():
         if dialogue.get_meta("interrupted",false) and active() and (letter.is_empty() or journey.token()==expected):
-            var entry:Dictionary=pages[dialogue.locale][int(dialogue.get_meta("campaign_page"))]
-            var mark:={"token":tag,"asked":cursor.asked,"in_reply":cursor.in_reply,"line":entry.line_id,"group":entry.group,"part":cursor.part}
+            var mark:Dictionary=cursor.anchor.duplicate()
+            mark.merge({"token":tag,"asked":cursor.asked,"in_reply":cursor.in_reply})
             if not letter.is_empty():
                 if not journey.remember(letter,"bookmark",mark):host._show_save_problem(localized_error(journey.last_error))
-            elif not bookmark.is_empty() or cursor.asked or entry.group>0 or cursor.part>0:
+            elif not bookmark.is_empty() or cursor.asked or mark.group>0 or mark.part>0 or mark.turn>0 or mark.fragment>0:
                 if not journey.save_conversation_stop(slot,mark):host._show_save_problem(localized_error(journey.last_error))
         host._close())
     dialogue.advanced.connect(func():
         var index:int=int(dialogue.get_meta("campaign_page"))+1
-        var localized:Array=pages[cursor.language]
+        var localized:Array=pages[dialogue.locale]
         if index>=localized.size():
             if cursor.asked and not cursor.in_reply:
                 switch_section.call(true)
@@ -2689,11 +2683,34 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
         var next:Dictionary=localized[index]
         review.call(index)
         dialogue.direct_page(next,host.sound)
-        cursor.group=next.group
-        cursor.part=next.part
+        cursor.anchor=_speech_anchor(next)
         dialogue.set_meta("campaign_page",index)
         dialogue.set_line(next.speaker,next.text))
     host.sound.play("paper")
+
+# line/group identify the same speaker block as existing saves. Within it,
+# identify the authored turn and then the fragment of that turn.
+static func _speech_anchor(page:Dictionary)->Dictionary:
+    return {"line":page.line_id,"group":page.group,"part":page.part,"turn":page.turn,"fragment":page.fragment}
+
+static func _speech_index(pages:Array,anchor:Dictionary)->int:
+    var line:=str(anchor.get("line",""))
+    var turn:=int(anchor.get("turn",-1))
+    var remaining:=int(anchor.get("fragment",0))
+    var found:=-1
+    for i:int in pages.size():
+        var page:Dictionary=pages[i]
+        if not line.is_empty():
+            if page.line_id!=line:continue
+        elif page.group!=int(anchor.get("group",0)):continue
+        if turn<0:
+            found=i
+            if page.part>=int(anchor.get("part",0)):break
+        elif page.turn<=turn and turn<=page.last_turn:
+            found=i
+            if remaining<=0:break
+            remaining-=1
+    return found
 
 func _dialogue_pages(turns:Array,language:String)->Array:
     var groups:Array=[]
@@ -2704,8 +2721,9 @@ func _dialogue_pages(turns:Array,language:String)->Array:
         var beat:Array=preload("res://scripts/campaign/conversation_direction.gd").beat(line_id)
         if not groups.is_empty() and groups.back().speaker==speaker and beat[0]=="neutral":
             groups.back().text+="\n"+text
+            groups.back().ends.append(groups.back().text.length())
         else:
-            groups.append({"speaker":speaker,"speaker_en":turn.get("speaker_en",EN_SPEAKERS.get(speaker,speaker)),"text":text,"beat":beat,"line_id":line_id})
+            groups.append({"speaker":speaker,"speaker_en":turn.get("speaker_en",EN_SPEAKERS.get(speaker,speaker)),"text":text,"beat":beat,"line_id":line_id,"ends":[text.length()]})
     var result:Array=[]
     var supply=preload("res://scripts/rebuild/supplied_dialogue.gd")
     var fit:=get_viewport().get_final_transform().get_scale().abs().x if is_inside_tree() else 1.0
@@ -2713,7 +2731,23 @@ func _dialogue_pages(turns:Array,language:String)->Array:
         var entry:Dictionary=groups[group]
         var who:String=entry.speaker_en if language=="en" else entry.speaker
         var parts:Array=supply.paginate([{"speaker":who,"text":entry.text}],language,fit)
+        # Pagination preserves the source string. Locate the first and
+        # last visible characters before trimming page-edge separators.
+        var offset:=0
+        var turn:=0
         for part:int in parts.size():
+            var raw:String=parts[part].text
+            var first:=offset+raw.length()-raw.strip_edges(true,false).length()
+            var end:=offset+raw.strip_edges(false,true).length()
+            offset+=raw.length()
+            while turn+1<entry.ends.size() and first>=entry.ends[turn]:turn+=1
+            parts[part].turn=turn
+            var fragment:=0
+            if part>0 and parts[part-1].last_turn==turn:
+                fragment=1+int(parts[part-1].fragment) if parts[part-1].turn==turn else 1
+            parts[part].fragment=fragment
+            while turn+1<entry.ends.size() and end>entry.ends[turn]+1:turn+=1
+            parts[part].last_turn=turn
             # A separator between consecutive turns can land on a page edge.
             # It must not consume a third line in a two-line dialogue box.
             parts[part].text=str(parts[part].text).strip_edges()

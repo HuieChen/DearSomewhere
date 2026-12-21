@@ -143,12 +143,9 @@ func swap_unsigned_letters()->void:
             if pass_no==0:
                 if pages[home].size()>1:await key(KEY_PAGEDOWN)
                 var current:Dictionary=pages[home][int(panel.get_meta("campaign_page"))]
-                var matching:Dictionary={}
-                for line:Dictionary in pages[other]:
-                    if line.group!=current.group:continue
-                    matching=line
-                    if line.part>=current.part:break
-                if not verify(not matching.is_empty(),"translation for "+token):return
+                var target:=translated_page(pages[other],current)
+                if not verify(target>=0,"translation for "+token):return
+                var matching:Dictionary=pages[other][target]
                 stopped[token]={home:current,other:matching}
             var expected:Dictionary=stopped[token][locale]
             verify(node("SpokenLine").get_parsed_text()==expected.text and node("Speaker").text==expected.speaker,"independent line "+token+" "+locale)

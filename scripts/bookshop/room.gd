@@ -5,6 +5,7 @@ const UI=preload("res://scripts/ui/paper_ui.gd")
 const Library=preload("res://scripts/bookshop/profile.gd")
 const Print=preload("res://scripts/bookshop/print.gd")
 const Desk=preload("res://scripts/bookshop/desk.gd")
+const Guide=preload("res://scripts/bookshop/guide.gd")
 const Cat=preload("res://scripts/bookshop/cat.gd")
 const ZONES=[
 	["Left","左侧书架","Left shelves",Rect2(0,332,181,118),"left"],
@@ -27,7 +28,7 @@ static func install(game:Control,standalone:=false)->void:
 		hit.add_theme_stylebox_override("focus",UI.ink_focus(Color("fff3c239")))
 		hit.set_meta("feedback_light",Rect2(Vector2(8,8),hit.size-Vector2(16,16)))
 	low_shelf(game)
-	preload("res://scripts/bookshop/guide.gd").tent(game,open.bind(game,"guide","ShopGuide"))
+	Guide.tent(game,open.bind(game,"guide","ShopGuide"))
 	if standalone:
 		UI.paper_action(game.stage,game._tr("◀  回主菜单","◀  Main menu"),Rect2(40,812,229,60),game._title).name="ReturnFromBookshop"
 
@@ -65,16 +66,29 @@ static func low_shelf(game:Control)->void:
 	title.name="ShelfTag"
 	title.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	title.autowrap_mode=TextServer.AUTOWRAP_OFF
-	var hint:String=game._tr("抽一本看看","Pick a book")
-	var update:=func():
-		var active:=shelf.is_hovered() or shelf.has_focus()
-		title.text=hint if active else shelf.accessibility_name
-		tag.modulate=Color(1.08,1.08,1.08) if active else Color.WHITE
+	var update:=_label_shelf.bind(game,shelf,title)
 	shelf.mouse_entered.connect(update)
 	shelf.mouse_exited.connect(update)
 	shelf.focus_entered.connect(update)
 	shelf.focus_exited.connect(update)
 	shelf.pressed.connect(open.bind(game,"indie","BookshopPress"))
+
+static func _label_shelf(game:Control,shelf:Button,title:Label)->void:
+	var active:=shelf.is_hovered() or shelf.has_focus()
+	shelf.accessibility_name=game._tr("小镇印本","Local books")
+	title.text=game._tr("抽一本看看","Pick a book") if active else shelf.accessibility_name
+	title.get_parent().modulate=Color(1.08,1.08,1.08) if active else Color.WHITE
+
+static func refresh_language(game:Control)->void:
+	var guide:=game.stage.get_node_or_null("ShopGuide") as Button
+	if guide==null:return
+	Guide.refresh_tent(game,guide)
+	for row:Array in ZONES:
+		var hit:=game.stage.get_node("Bookshop"+row[0]) as Button
+		hit.accessibility_name=game._tr(row[1],row[2])
+		hit.tooltip_text=hit.accessibility_name
+	var shelf:=game.stage.get_node("BookshopPress") as Button
+	_label_shelf(game,shelf,shelf.find_child("ShelfTag",true,false) as Label)
 
 static func open(game:Control,route:String,opener:String)->void:
 	if game.busy or is_instance_valid(game.modal) or game.view not in ["bookstore","bookshop_free"]:return
