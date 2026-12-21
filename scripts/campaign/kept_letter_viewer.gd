@@ -189,6 +189,9 @@ func _build() -> void:
         if letter_id=="future_self":pocket.show_period(_period())
         pocket.rustled.connect(host.sound.play.bind("paper"))
         pocket.unsealed.connect(host.sound.play.bind("letter_fold"))
+        # Measure the first manuscript as the flap lifts. The pull still
+        # creates the folded paper and renders its ink only after extraction.
+        pocket.unsealed.connect(_prepare_manuscript.bind(READING_WELL))
         pocket.extracted.connect(_advance.bind(Phase.FOLDED))
         pocket.grab_focus()
     elif phase == Phase.SEALED and letter_id=="last_letter":
