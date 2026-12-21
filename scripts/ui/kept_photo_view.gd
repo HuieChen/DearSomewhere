@@ -119,6 +119,17 @@ func _build_photo() -> void:
         _pin=UI.ink_action(print_art,"",Rect2(rect.size.x-304,rect.size.y-88,274,54),_pin_photo)
         _pin.name="KeepBesideLetter"
         _pin.add_theme_font_size_override("font_size",23)
+        # Both captions use the same corner and target on every print.
+        # Reserve the original margins as well as the full translated label.
+        _pin.clip_text=false
+        _pin.text_overrun_behavior=TextServer.OVERRUN_NO_TRIMMING
+        var width:=274.0
+        for caption:String in [_clip_caption(false),_clip_caption(true)]:
+            _pin.text=caption
+            width=maxf(width,ceilf(_pin.get_combined_minimum_size().x)+16.0)
+        _pin.size.x=minf(width,rect.size.x-60.0)
+        _pin.position.x=rect.size.x-30.0-_pin.size.x
+        _pin.pivot_offset=_pin.size*.5
     _refresh_clip()
     print_art.pivot_offset=print_art.size*.5
     var turn_caption:String=host._tr("翻回正面","Front") if flipped else host._tr("翻看背面","Turn over")
@@ -154,10 +165,13 @@ static func paper_clip(art:Control,back:bool,ratio:=1.0)->Control:
         wire.draw_polyline(points,Color("d99a4f"),2.5,true))
     return wire
 
+func _clip_caption(clipped:bool)->String:
+    return host._tr("取下回形针","Remove the clip") if clipped else host._tr("写信时放在手边","Keep beside my letter")
+
 func _refresh_clip()->void:
     _clip.visible=_pinned
     if is_instance_valid(_pin):
-        _pin.text=host._tr("取下回形针","Remove the clip") if _pinned else host._tr("写信时放在手边","Keep beside my letter")
+        _pin.text=_clip_caption(_pinned)
         _pin.accessibility_name=_pin.text
 
 func _pin_photo()->void:

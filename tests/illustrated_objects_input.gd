@@ -21,14 +21,16 @@ func run()->void:
     journey.new_journey()
     var story:Dictionary=journey.event("recipe")
     journey.state.day=story.day
-    journey.state.briefings={str(story.day):true}
+    journey.state.briefings={str(int(story.day)):true}
     journey.state.intro_seen=true
     journey.state.selected="recipe"
     journey.state.events.recipe.step=3
     journey.state.events.recipe.collected=true
-    for prerequisite:String in story.get("after",[]):
-        journey.state.events[prerequisite].done=true
-        journey.state.events[prerequisite].step=journey.event(prerequisite).steps.size()
+    host.core.state.day=story.day
+    for earlier:Dictionary in journey.catalog.events:
+        if earlier.id=="recipe":break
+        journey.state.events[earlier.id].done=true
+        journey.state.events[earlier.id].step=earlier.steps.size()
     journey.state.minute=journey.progress_minute()
     host.core.state.minute=journey.state.minute
     journey.state.evidence.attic_key="阁楼钥匙"
@@ -55,12 +57,33 @@ func run()->void:
             await settle(.4)
             var note:=node("PhotoProvenance") as RichTextLabel
             verify(note!=null and note.get_parsed_text()==Photos.text("food_truck_photo","note",english),"the reverse uses the current language")
-            await shot("05-photo-back")
+            var pin:=node("KeepBesideLetter") as Button
+            if verify(pin!=null,"the print can be kept beside the letter"):
+                var target:=pin.get_rect()
+                for clipped:bool in [false,true]:
+                    var ink:=pin.get_theme_font("font").get_string_size(pin.text,HORIZONTAL_ALIGNMENT_LEFT,-1,pin.get_theme_font_size("font"))
+                    var room:=pin.size.x-pin.get_theme_stylebox("normal").get_minimum_size().x
+                    print("PIN_FIT ",pin.text," ",ink.x," / ",room)
+                    verify(ink.x<=room and pin.get_rect()==target and Rect2(Vector2.ZERO,pin.get_parent().size).encloses(target),"both full captions stay on the print with a stable target")
+                    verify((node("LetterPhotoClip") as Control).visible==clipped,"clip follows the photo choice")
+                    await shot("06-clipped" if clipped else "05-photo-back")
+                    if not await click("KeepBesideLetter"):break
+                    await settle(.15)
             await click("SheetAction_0")
             await settle(.4)
             if verify(node("ResidentInvitation")!=null and host.modal.get_meta("occasion","")=="after_trial","the photograph comes before the optional invitation"):
                 await answer_invitation("later")
                 await wait_ready()
+                await settle(1.35)
+                var slip:=node("OpenTasks")
+                var expected:="tarot" if english else "塔罗"
+                print("PHOTO_NEXT ",journey.token()," ",host.campaign.task_hud_text)
+                var displayed:=""
+                if is_instance_valid(slip):
+                    for row:Label in slip.rows:
+                        if row.visible:displayed+=row.text
+                verify(journey.token()=="tarot_damage:0" and expected in displayed.to_lower(),"the completed chef task gives way to the next stop")
+                await shot("07-next-stop")
                 verify(not is_instance_valid(host.modal) and journey.state.evidence.has("food_truck_photo") and journey.available("tarot_damage"),"declining keeps the photograph and lets Anne continue to Xia")
     print("ILLUSTRATED_OBJECTS checks=",checks," errors=",errors)
     host.sound.shutdown()
