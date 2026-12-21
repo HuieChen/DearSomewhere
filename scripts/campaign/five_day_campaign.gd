@@ -1047,7 +1047,12 @@ func mount(spread_arrival:bool=false)->void:
     # The child and neighbour are heard from inside the house. Leave the
     # address actionable without putting a speech bubble over an empty lane.
     if not figure_hit and not is_instance_valid(person):
-        target=UI.paper_action(host._street_road.world,label,Rect2(_anchor(place)-118,406,236,52),approach)
+        var area:=Rect2(_anchor(place)-118,406,236,52)
+        # Both speakers are inside the flats. The child's door is on the
+        # left; the next conversation is one door over, at Doubao's home.
+        if place=="residential" and journey.token() in ["cat_letter:1","cat_letter:5"]:
+            area.position=Vector2(_anchor(place)+(116 if journey.token()=="cat_letter:1" else 432),522)-area.size*.5
+        target=UI.paper_action(host._street_road.world,label,area,approach)
         target.set_meta("place_action",true)
         target.set_meta("invitation",request)
         target.set_meta("step",journey.token())
@@ -1826,6 +1831,11 @@ func _present_letter(current:Dictionary,other_person:String="")->void:
     if journey.token()=="offer:1" and person=="周晓六":
         _prepare_saturday_strip()
     var recipient_anchor:=Vector2(797,488)
+    if journey.token()=="cat_letter:1" and other_person.is_empty() and is_instance_valid(target) and target.get_meta("place_action",false):
+        var doorway:Vector2=root.get_global_transform_with_canvas().affine_inverse()*target.get_global_transform_with_canvas()*(target.size*.5)
+        # ReceiveLabel is 82 units below its anchor. Leave the same door
+        # clickable after picking up the letter, clear of the courier below.
+        if Rect2(166,196,1268,608).has_point(doorway):recipient_anchor=doorway-Vector2(0,82)
     var portrait_area:=Rect2()
     var actor:Control=host.resident_portrait(person)
     # At the chess table the seated guest can replace the street sprite.
