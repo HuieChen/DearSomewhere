@@ -699,7 +699,7 @@ func _mount_pages(pages:Array,role:String,index:int,well:Rect2,enclosure:=false,
                 _build()
                 return
             page=i
-            finish_button.disabled=seen.size()<pages.size()
+            finish_button.disabled=seen.size()<pages.size() or (first_letter and pile.lifted)
         sync.call(i)
         sound.play("sheet_turn",-3.0))
     return paper
@@ -719,6 +719,10 @@ func _letter_loupe(object_bounds:Rect2)->Desk:
 
 func _read_first_letter(pages:Array,seen:Array)->void:
     _mount_pages(pages,"jo_sheet",page,FirstSheet.OPEN)
+    # Keep the page checkpoint on release. The finish action belongs to the
+    # landed page, including when a second turn was queued in reverse.
+    reading_stack.lift_changed.connect(func(raised:bool):
+        finish_button.disabled=raised or answer.get("seen",[]).size()<pages.size())
     _letter_loupe(FirstSheet.OPEN)
     finish_button.disabled=seen.size()<pages.size()
 
@@ -1704,6 +1708,7 @@ func _save_handling(next:String)->void:
 func _handle_first_sheet(handling:String)->void:
     var sheet:=FirstSheet.new()
     sheet.name="FirstLetterSheet"
+    sheet.handling_hint=title_label
     UI.place(sheet,area,Rect2(Vector2.ZERO,Vector2(1036,685)))
     var inside:=handling=="inside"
     sheet.configure(FirstSheet.Phase.INSIDE if inside else FirstSheet.Phase.FOLDED,controller.journey.event("grandmother").steps[3].pages.size())
@@ -3406,6 +3411,7 @@ func _close_recorded()->void:
 
 func _submit()->void:
     if locked:return
+    if expected_token=="grandmother:3" and is_instance_valid(reading_stack) and reading_stack.lifted:return
     if kept_letter or waiting_mail:request_close();return
     if step.has("desk_work") and not _check_work():return
     if expected_token=="returned_mayor:0" and not _check_return_disposition():return

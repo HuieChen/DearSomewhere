@@ -1,6 +1,7 @@
 extends Control
 ## The exposed edge of each sheet remains reachable in the pile.
 signal changed(index:int)
+signal lift_changed(active:bool)
 const UI=preload("res://scripts/ui/paper_ui.gd")
 const Mail=preload("res://scripts/campaign/authored_mail.gd")
 const Sheet=preload("res://scripts/campaign/first_letter_sheet.gd")
@@ -38,6 +39,7 @@ var scroll_travel:=0
 func _lift(active:bool)->void:
     if lifted==active:return
     lifted=active
+    lift_changed.emit(active)
     for action in page_actions:
         action.modulate.a=0.0 if active else 1.0
         action.mouse_filter=MOUSE_FILTER_IGNORE if active else MOUSE_FILTER_STOP

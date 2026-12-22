@@ -21,6 +21,7 @@ var leaf_count:=1
 var phase: Phase
 var envelope: Control
 var progress := 0.0
+var handling_hint:Label
 var rest := 0.0
 var dragging := false
 var completing := false
@@ -96,6 +97,10 @@ func configure(next_phase: Phase, leaves:=1) -> void:
 
 func _pose(value: float) -> void:
     progress = value
+    # Clear the instruction before the envelope crosses it. A short pull
+    # that returns to rest brings the same localized instruction back.
+    if is_instance_valid(handling_hint):
+        handling_hint.modulate.a = 1.0 - smoothstep(.08, .36, value)
     if envelope:
         envelope.position = ENVELOPE.position + Vector2.DOWN * (195.0 * value)
         envelope.modulate.a = 1.0 - smoothstep(.77, 1.0, value)
