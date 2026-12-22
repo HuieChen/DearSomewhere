@@ -305,7 +305,9 @@ func _apply_display_preferences() -> void:
 
 func _notification(what:int) -> void:
 	if what==NOTIFICATION_WM_CLOSE_REQUEST:
-		_close_window_after_save()
+		# Window notifications lock the child list during propagation. Finish
+		# dispatch first so a rejected checkpoint can show the retry notice.
+		_close_window_after_save.call_deferred()
 
 func _close_window_after_save()->void:
 	if _window_close_pending:return

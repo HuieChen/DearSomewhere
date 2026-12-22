@@ -41,6 +41,7 @@ var _left_art := ""
 var _right_art := ""
 var locale := "zh"
 var refresh_language:Callable
+var save_passage:Callable
 var speaker_portraits:Dictionary={}
 var siri_holder:CanvasItem
 var _holder_hidden:=false
@@ -673,6 +674,12 @@ func _advance() -> void:
 func _choose(id:String) -> void:
 	if _locked:return
 	_locked=true;get_viewport().set_input_as_handled();cue.emit("paper");chosen.emit(id)
+# A window close does not wait for the paper's fade and closed signal.
+# A turn already accepted before that fade must stay finished.
+func checkpoint_for_quit()->bool:
+	if not save_passage.is_valid():return true
+	return save_passage.call(not _closing or get_meta("interrupted",false))
+
 func request_close() -> void:
 	if _closing:return
 	set_meta("interrupted",true)

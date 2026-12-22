@@ -113,6 +113,7 @@ func dispute(method:String)->void:
     journey.state.flags.maya_letter_permission=true
     verify(journey.save(),"permission precedes choice")
     var listen:=method in ["hold","edit"]
+    if "--other-maya" in OS.get_cmdline_user_args():listen=not listen
     await decide("listen" if listen else "acknowledge","maya_response")
     if not errors.is_empty():return
     move_to("old_quarrel",2)

@@ -2598,14 +2598,19 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
                 anchor.fragment+=maxi(0,int(bookmark.get("part",0))-int(anchor.part))
             anchor.part=int(bookmark.get("part",anchor.part))
             restore_page.call(matched,anchor)
+    dialogue.save_passage=func(interrupted:bool)->bool:
+        if not interrupted or not active():return true
+        if not letter.is_empty() and journey.token()!=expected:return true
+        var mark:Dictionary=cursor.anchor.duplicate()
+        mark.merge({"token":tag,"asked":cursor.asked,"in_reply":cursor.in_reply})
+        if not letter.is_empty():
+            return journey.remember(letter,"bookmark",mark)
+        if not bookmark.is_empty() or cursor.asked or mark.group>0 or mark.part>0 or mark.turn>0 or mark.fragment>0:
+            return journey.save_conversation_stop(slot,mark)
+        return true
     dialogue.closed.connect(func():
-        if dialogue.get_meta("interrupted",false) and active() and (letter.is_empty() or journey.token()==expected):
-            var mark:Dictionary=cursor.anchor.duplicate()
-            mark.merge({"token":tag,"asked":cursor.asked,"in_reply":cursor.in_reply})
-            if not letter.is_empty():
-                if not journey.remember(letter,"bookmark",mark):host._show_save_problem(localized_error(journey.last_error))
-            elif not bookmark.is_empty() or cursor.asked or mark.group>0 or mark.part>0 or mark.turn>0 or mark.fragment>0:
-                if not journey.save_conversation_stop(slot,mark):host._show_save_problem(localized_error(journey.last_error))
+        if not dialogue.save_passage.call(dialogue.get_meta("interrupted",false)):
+            host._show_save_problem(localized_error(journey.last_error))
         host._close())
     if current.get("ambient",false) and current.speaker=="Rae" and _deferred_photo() and not is_instance_valid(ask):
         var take:=UI.tool_action(dialogue,host._tr("拿回照片","Take the photo"),Rect2(365,footer_y,234,43),func():
@@ -3684,18 +3689,21 @@ func track_exchange(paper:Control,key:String,field:String,count:int,lines:Array=
     var stop:=paused_exchange(key)
     var scope:="cards" if key=="cards" else str(int(journey.state.day))
     var slot:="exchange/"+key
-    paper.closed.connect(func():
-        if not active():return
+    var dialogue:=paper as Dialogue
+    dialogue.save_passage=func(interrupted:bool)->bool:
+        if not active():return true
         var mark:Dictionary={}
-        if paper.get_meta("interrupted",false):
+        if interrupted:
             mark={"token":scope,"page":int(paper.get_meta(field,0))}
             if not lines.is_empty():
                 var page:=clampi(int(mark.page),0,lines.size()-1)
                 mark.turn=lines[page].source_turn
                 mark.part=paper.get_meta("supplied_part",lines[page].source_part)
-        if not mark.is_empty() or not stop.is_empty():
-            if not journey.save_conversation_stop(slot,mark):
-                host._show_save_problem(localized_error(journey.last_error)))
+        if mark.is_empty() and stop.is_empty():return true
+        return journey.save_conversation_stop(slot,mark)
+    paper.closed.connect(func():
+        if not dialogue.save_passage.call(paper.get_meta("interrupted",false)):
+            host._show_save_problem(localized_error(journey.last_error)))
     var index:=clampi(int(stop.get("page",0)),0,count-1)
     if stop.has("turn") and not lines.is_empty():
         var part:=maxi(0,int(stop.get("part",0)))
