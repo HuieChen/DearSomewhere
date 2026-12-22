@@ -92,10 +92,13 @@ func visit(language: String) -> void:
         verify(not journey.state.evidence.has("last_photo"), "talks never force acceptance of a deferred photograph")
         verify(host._supplied_conversation("lookout",true), "the print is still available after the conversations")
         await settle()
-        if not verify(is_instance_valid(host.modal) and host.modal.name=="LastPhotoInvitation", "the deferred print can still be collected"):return
-        await key(KEY_ESCAPE)
-        await settle()
-        verify(journey.decide_last_photo("keep"),"accept after talking")
+        if not verify(node("CampaignConversation")!=null and node("TakeDeferredPhoto")!=null, "ordinary conversation still allows collection"):return
+        await settle(.36)
+        await click("TakeDeferredPhoto")
+        await settle(.5)
+        await click("SheetAction_0")
+        await settle(.4)
+        verify(journey.load_journey() and journey.state.evidence.has("last_photo"),"accept after talking")
     verify(host._supplied_conversation("lookout",true), "after the four memories Rae has her ordinary conversation")
     await settle()
     verify(is_instance_valid(host.modal), "Rae is still around")

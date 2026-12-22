@@ -1577,7 +1577,7 @@ func _handled_envelope_choice()->void:
     var cat:=event_id=="cat_letter"
     # On the undecided private letter only a deliberate extraction commits
     # the route. A flap-only draft from an older version is still reversible.
-    if not cat and not answer.get("extracted",false) and answer.has("flap_open"):
+    if not answer.get("extracted",false) and answer.has("flap_open"):
         answer.erase("flap_open")
         _persist()
     var sheet_index:=3 if cat else 5
@@ -1588,15 +1588,7 @@ func _handled_envelope_choice()->void:
     pull.configure(AuthoredMail.sealed_for(event_id),next_step.pull_sheet,
         controller.host.preferences.values.language=="en",answer.get("flap_open",false),
         AuthoredMail.letter_tint(event_id),pocket)
-    pull.unsealed.connect(func():
-        if not cat:
-            sound.play("letter_fold")
-            return
-        answer.flap_open=true
-        if _persist():sound.play("letter_fold")
-        else:
-            answer.erase("flap_open")
-            _build())
+    pull.unsealed.connect(func():sound.play("letter_fold"))
     pull.rustled.connect(func():sound.play("paper"))
     pull.extracted.connect(func():
         answer.choice="open" if cat else "edit"
@@ -1606,9 +1598,21 @@ func _handled_envelope_choice()->void:
         if not locked:
             answer.erase("choice")
             answer.erase("extracted")
-            if not cat:answer.erase("flap_open")
+            answer.erase("flap_open")
             _build())
-    if not cat:
+    if cat:
+        # Lifting the flap previews the sheet. Only drawing it out commits to reading.
+        var sealed:=_action(area,_tr("原封转交","Deliver sealed"),Rect2(365,470,270,56),func():
+            if locked or pull.dragging or pull.opened or pull.finishing:return
+            answer.choice="outside"
+            _submit()
+            if not locked:answer.erase("choice"))
+        sealed.name="DeliverSealed"
+        sealed.accessibility_name=_localized(step.options[0],"label")
+        pull.unsealed.connect(sealed.hide)
+        pull.focus_neighbor_bottom=pull.get_path_to(sealed)
+        sealed.focus_neighbor_top=sealed.get_path_to(pull)
+    else:
         for i in 3:
             var option:Dictionary=step.options[i]
             var button:=_action(area,_localized(option,"label"),Rect2(18,108+i*82,337,63),func():

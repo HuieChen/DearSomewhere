@@ -2,7 +2,8 @@ extends "res://tests/five_day_playthrough.gd"
 ## One save, normal text, real time. All detours use the same controls as the player.
 const SECOND_MAIL := {"war_letter:2":"cici_forward","old_quarrel:1":"visible"}
 const CHANGE_HAND := {"war_letter:2":"cici_forward","old_quarrel:7":"visible"}
-const STOPS := [
+var ask_every_question:=true
+var stops:=[
     "mayor:1","xanni:0",
     "cat_letter:1","cat_letter:5","food_application:1","theo:0","recipe:0","tarot_damage:2",
     "war_letter:2","blank:2","maya_fracture:1",
@@ -18,8 +19,8 @@ var bag_selects:=0
 var regular_advances:=0
 
 func run()->void:
-    if not normal_text or "--qa-ask-residents" not in OS.get_cmdline_user_args() or "--qa-watch-opening" not in OS.get_cmdline_user_args() or "--fixed-fps" in OS.get_cmdline_args():
-        push_error("Need the full opening, normal speed, real time and follow-up questions")
+    if not normal_text or ("--qa-ask-residents" in OS.get_cmdline_user_args())!=ask_every_question or "--qa-watch-opening" not in OS.get_cmdline_user_args() or "--fixed-fps" in OS.get_cmdline_args():
+        push_error("Need the full opening, normal speed, real time and matching follow-up question mode")
         quit(1)
         return
     await super.run()
@@ -263,7 +264,7 @@ func repeat_purchase()->bool:
     return true
 
 func operate(journey,current:Dictionary,token:String,language:String,quarrel_choice:String)->void:
-    if token in STOPS:
+    if token in stops:
         if not await return_to_speaker(token,language):
             await shot("failed-"+token.replace(":","-"))
             return
@@ -273,12 +274,12 @@ func operate(journey,current:Dictionary,token:String,language:String,quarrel_cho
 
 func check_inserts()->void:
     if not errors.is_empty():return
-    for token:String in STOPS:verify(returned.has(token),"all returns completed for "+token)
-    verify(bag_selects==6 and changes==2*(STOPS.size()+1),"all bag and settings changes")
+    for token:String in stops:verify(returned.has(token),"all returns completed for "+token)
+    verify(bag_selects==6 and changes==2*(stops.size()+1),"all bag and settings changes")
     checkpoint("checks",{"returns":returned.size()*3,"languages":changes,"bag":bag_selects,"advances":regular_advances,"pages":checked_pages})
 
 func finish_unsigned_round()->void:
     await super.finish_unsigned_round()
-    verify(changes==2*(STOPS.size()+2),"the late conversation also toggles both ways")
+    verify(changes==2*(stops.size()+2),"the late conversation also toggles both ways")
     verify(returned.has("anonymous:2"),"the late letter also resumes at the chef before the kitchen")
     checkpoint("complete",{"returns":returned.size()*3,"languages":changes,"bag":bag_selects,"advances":regular_advances,"pages":checked_pages})

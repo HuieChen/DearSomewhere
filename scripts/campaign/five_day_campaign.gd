@@ -1495,10 +1495,9 @@ func intercept_actor(id:String, from_dialogue_cue:=false)->bool:
         var memories: Array = journey.event("rae").get("revisits", [])
         var heard := int(journey.state.flags.get("rae_memories_heard", 0))
         var can_talk:bool=journey.state.events.rae.done and heard>=0 and heard<memories.size()
-        # If Anne left the photo with Rae, let them talk without making
-        # the player accept it first. The print is still there afterwards.
-        var left_with_rae:bool=journey.state.flags.get("last_photo_choice","")=="rae"
-        if journey.last_photo_available() and not journey.state.evidence.has("last_photo") and not (left_with_rae and can_talk):
+        # An unanswered invitation may resume. Once answered, the print is
+        # an optional action on Rae's visits, even after her fourth memory.
+        if journey.last_photo_available() and not journey.state.evidence.has("last_photo") and not _deferred_photo():
             if from_dialogue_cue:offer_last_photo()
             else:host.offer_dialogue_cue("Rae",Vector2(1104,304),offer_last_photo)
             return true
@@ -2562,6 +2561,10 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
     dialogue.refresh_language=func():
         var index:=_speech_index(pages[dialogue.locale],cursor.anchor)
         skim.refresh_hint()
+        var pickup:=dialogue.get_node_or_null("TakeDeferredPhoto") as Button
+        if is_instance_valid(pickup):
+            pickup.text=host._tr("拿回照片","Take the photo")
+            UI.fit_action(pickup,26,21)
         if index>=0:restore_page.call(index,cursor.anchor)
     var expected:=""
     if not current.get("ambient",false):
@@ -2604,6 +2607,17 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
             elif not bookmark.is_empty() or cursor.asked or mark.group>0 or mark.part>0 or mark.turn>0 or mark.fragment>0:
                 if not journey.save_conversation_stop(slot,mark):host._show_save_problem(localized_error(journey.last_error))
         host._close())
+    if current.get("ambient",false) and current.speaker=="Rae" and _deferred_photo() and not is_instance_valid(ask):
+        var take:=UI.tool_action(dialogue,host._tr("拿回照片","Take the photo"),Rect2(365,footer_y,234,43),func():
+            if host.modal!=dialogue or dialogue._closing or not _deferred_photo():return
+            # Use the ordinary interruption path so taking the photo mid-story
+            # neither consumes this memory nor loses Anne's place in it.
+            dialogue.closed.connect(func():
+                if _deferred_photo():
+                    PhotoView.show_photo.call_deferred(host,"last_photo",host._close,func():return journey.decide_last_photo("keep")),CONNECT_ONE_SHOT)
+            dialogue.request_close())
+        take.name="TakeDeferredPhoto"
+        UI.fit_action(take,26,21)
     dialogue.advanced.connect(func():
         var index:int=int(dialogue.get_meta("campaign_page"))+1
         var localized:Array=pages[dialogue.locale]
@@ -2865,6 +2879,9 @@ func _after_step_photo(expected:String,next:Dictionary)->void:
         Invitation.offer(host,"cards",_take_up_cards)
         return
     _show_next_step(next)
+
+func _deferred_photo()->bool:
+    return journey.last_photo_available() and not journey.state.evidence.has("last_photo") and journey.state.flags.get("last_photo_choice","") in ["later","rae"]
 
 func offer_last_photo(done:Callable=Callable())->void:
     if not journey.last_photo_available() or journey.state.evidence.has("last_photo"):return
