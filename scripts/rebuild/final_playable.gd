@@ -169,8 +169,8 @@ func _ready() -> void:
 	campaign=preload("res://scripts/campaign/five_day_campaign.gd").new()
 	add_child(campaign);campaign.setup(self)
 	add_child(preload("res://scripts/ui/interaction_feedback.gd").new())
-	preload("res://scripts/rebuild/authored_dialogue_art.gd").prepare_first_conversation()
 	preload("res://scripts/ui/scene_passage.gd").prepare_frames()
+	_warming_arrival=true
 	_title()
 	_warm_arrival_art()
 	add_child(preload("res://scripts/ui/modal_focus.gd").new())
@@ -179,9 +179,19 @@ func _ready() -> void:
 var _warming_arrival:=false
 
 func _warm_arrival_art()->void:
+	# Submit the cover first. Defer unrelated decoding to successive
+	# frames, keeping the existing early Skip and Resume fence active.
+	await get_tree().process_frame
+	if not is_inside_tree():return
+	await get_tree().process_frame
+	if not is_inside_tree():return
+	preload("res://scripts/rebuild/authored_dialogue_art.gd").prepare_first_conversation()
+	await get_tree().process_frame
+	if not is_inside_tree():return
 	preload("res://scripts/campaign/campaign_art.gd").prepare_first_letter()
 	preload("res://scripts/campaign/task_slip.gd").prepare_clipped()
-	_warming_arrival=true
+	await get_tree().process_frame
+	if not is_inside_tree():return
 	await AuthoredQuickbar.prepare_first_room(self)
 	if not is_inside_tree():return
 	await get_tree().process_frame
@@ -756,9 +766,8 @@ func _title() -> void:
 	_reveal_cover(stage,logo,menu)
 
 func _reveal_cover(page:Control,logo:TextureRect,menu:Array)->void:
-	if DisplayServer.get_name()!="headless" and menu[0].art.material!=null:
-		# On GL the first shader draw can stall a few submissions later.
-		# Keep the backdrop still while it travels through the render queue.
+	if DisplayServer.get_name()!="headless" and (menu[0].art.material!=null or _warming_arrival):
+		# Keep the backdrop still for the first few GL submissions.
 		for frame in 5:
 			await get_tree().process_frame
 			if not is_inside_tree() or not is_instance_valid(page) or page!=stage:return
@@ -2251,8 +2260,7 @@ func _post_office_room(index:int=0, spread_arrival:bool=false, split_counter:boo
 		if not is_inside_tree():return
 	_hud("post_office",false)
 	_footer()
-	# Submit the new room before drawing the projected envelopes. Daytime
-	# returns share a single frame boundary, even with several letters left.
+	# Submit the new room before drawing the projected envelopes.
 	if spread_arrival or split_counter:
 		# A short passage resumes INSIDE frame_post_draw. Waiting only for
 		# process_frame would still draw room, HUD and all bakes together.
@@ -2261,7 +2269,9 @@ func _post_office_room(index:int=0, spread_arrival:bool=false, split_counter:boo
 			if not is_inside_tree():return
 		await get_tree().process_frame
 		if not is_inside_tree() or not is_instance_valid(room) or room.get_parent()!=stage:return
-	await campaign.mount(spread_arrival)
+	# Room transitions hold the outgoing scene. Paint one envelope per
+	# frame so it does not compete with the first desk and ink uploads.
+	await campaign.mount(spread_arrival or (split_counter and busy))
 
 class RollTopWritingTarget extends Button:
 	func _has_point(point:Vector2)->bool:
@@ -3553,6 +3563,10 @@ func _change_scene(build:Callable, overnight:=false, arrival_family:="", interio
 	for path in images:
 		if not path.is_empty() and not ResourceLoader.has_cached(path) and ResourceLoader.load_threaded_request(path,"Texture2D")==OK:
 			_passage_images.append(path)
+			if overnight and path!=images.back():
+				# Stagger tomorrow's envelopes while the loft is still drawn.
+				await get_tree().process_frame
+				if not is_inside_tree():return
 	var prepared:Array[Resource]=[]
 	while not _passage_images.is_empty():
 		var path:String=_passage_images[0]

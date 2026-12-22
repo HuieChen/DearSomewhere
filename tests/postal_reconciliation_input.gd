@@ -65,6 +65,41 @@ func _date_move(point:Vector2) -> void:
     Input.flush_buffered_events()
     await process_frame
 
+func _register_recovery()->void:
+    var j=host.campaign.journey
+    var slot:String=j.path
+    var before:=FileAccess.get_file_as_bytes(slot)
+    var bad:=slot+".unwritable"
+    var blocker:=FileAccess.open(bad,FileAccess.WRITE)
+    if not verify(blocker!=null,"make a file in the isolated slot for the retry case"):return
+    blocker.close()
+    j.path=bad+"/child.json"
+    await click("Register_4")
+    j.path=slot
+    verify(FileAccess.get_file_as_bytes(slot)==before and j.token()=="cici_forward:1","failed mark preserves the verified slot")
+    verify(host.modal.answer.entry==2 and host.modal.answer.boundary==3 and not host.modal.table_saving and not host.modal.locked,"failed write restores both marks and input")
+    verify(not node("CampaignNotice").text.is_empty(),"the failed mark has a retry cue")
+    var sheet:=node("ForwardDates")
+    for key_name in ["Register_1","Boundary_2","Register_2","Boundary_3"]:
+        var p:=node(key_name).get_global_rect().get_center()
+        await _date_button(p,true)
+        await _date_button(p,false)
+    await settle(.4)
+    verify(sheet==node("ForwardDates") and node("CampaignNotice").text.is_empty(),"retry edits the same page and clears the warning")
+    var reload:=Journey.new()
+    reload.path=slot
+    if verify(reload.load_journey(),"reload the verified forwarding draft"):
+        var marks:Dictionary=reload.work("cici_forward").get("answer",{})
+        verify(marks.get("entry",-1)==2 and marks.get("boundary",-1)==3 and marks.get("door",-1)==2,"rapid changes preserve both final dates and the chosen door")
+
+    var verified:=FileAccess.get_file_as_bytes(slot)
+    j.path=bad+"/child.json"
+    await click("CampaignFinish")
+    j.path=slot
+    verify(j.token()=="cici_forward:1" and FileAccess.get_file_as_bytes(slot)==verified,"failed label never advances or replaces the last draft")
+    verify(not host.busy and not host.modal.locked and not node("CampaignNotice").text.is_empty(),"failed label stays editable with a retry cue")
+    await click("Boundary_3")
+
 func _date_gestures() -> bool:
     var j = host.campaign.journey
     var guide := node("ForwardingInstructions") as Label
@@ -126,6 +161,7 @@ func _date_gestures() -> bool:
     await slide_on_desk(_date_point(2),_date_point(3))
     var stored:Dictionary = j.work("cici_forward").get("answer",{})
     verify(stored.get("entry",-1)==2 and stored.get("boundary",-1)==3 and j.token()=="cici_forward:1","connecting dates saves the pair without applying the label")
+    await _register_recovery()
     await shot("forward-pair")
     return true
 

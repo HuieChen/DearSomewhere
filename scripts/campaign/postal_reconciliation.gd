@@ -203,7 +203,7 @@ class ForwardDates extends Control:
         var moved:bool = dragging or event.position.distance_to(origin) > 6.0
         _cancel()
         if row < 0:return
-        # Emit at most once. The owner saves both dates and rebuilds the desk.
+        # Emit at most once. The owner saves both dates as a pair.
         if row != start and moved:marked.emit(start,row)
         elif row == start and not moved:marked.emit(start,-1)
 
@@ -221,6 +221,27 @@ class ForwardDates extends Control:
 
 const POST_PENCIL := Color("653521")
 const POST_INK := Color("35261e")
+
+# Keep the page and its hit areas in place when moving either pencil mark.
+var _date_ticks:Array[Label]=[]
+var _dates:ForwardDates
+var _ordered_rows:Array=[]
+
+func refresh_dates()->void:
+    var entry:=int(draft.get("entry",-1))
+    var boundary:=int(draft.get("boundary",-1))
+    _dates.filed_from=_ordered_rows.find(entry)
+    _dates.filed_until=_ordered_rows.find(boundary)
+    for row in _ordered_rows.size():
+        for col in 2:
+            var field:=_date_ticks[2*row+col]
+            var tick:=row==(_dates.filed_from if col==0 else _dates.filed_until)
+            var mark:=tr2("√","✓") if tick else "·"
+            if field.text==mark:continue
+            field.text=mark
+            field.add_theme_color_override("font_color",Color("164b40") if tick else POST_PENCIL)
+            field.add_theme_font_size_override("font_size",22 if tick else 20)
+    _dates.queue_redraw()
 
 func _forward() -> void:
     var peeled := bool(draft.get("peeled",false))
@@ -267,6 +288,7 @@ func _forward() -> void:
             var tick:bool=col>3 and fields[col]!="·"
             var tint:=Color("164b40") if tick else (POST_PENCIL if col>3 or row[4]=="void" else POST_INK)
             var field:=ink(book,fields[col],cell,22 if tick else 20,tint)
+            if col>=4:_date_ticks.append(field)
             field.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
             if not tick:
                 var points:=20
@@ -280,6 +302,8 @@ func _forward() -> void:
         hit(book,row_name,tr2("选为投递时有效的记录：","Mark in effect at dispatch: ")+words,Rect2(351,y,65,32),func():revised.emit({"entry":i},"paper",row_name))
         hit(book,next_name,tr2("选为接替记录：","Mark the next change: ")+words,Rect2(416,y,65,32),func():revised.emit({"boundary":i},"paper",next_name))
     var dates := ForwardDates.new()
+    _dates=dates
+    _ordered_rows=chronological
     dates.name = "ForwardDates"
     dates.filed_from = chronological.find(entry)
     dates.filed_until = chronological.find(boundary)
@@ -289,9 +313,9 @@ func _forward() -> void:
         if stop >= 0:
             var until_id := int(chronological[stop])
             revised.emit({"entry":from_id,"boundary":until_id},"paper","Boundary_"+str(until_id))
-        elif entry >= 0 and boundary < 0:
-            if from_id != entry:revised.emit({"boundary":from_id},"paper","Boundary_"+str(from_id))
-        elif from_id != entry:
+        elif dates.filed_from >= 0 and dates.filed_until < 0:
+            if start != dates.filed_from:revised.emit({"boundary":from_id},"paper","Boundary_"+str(from_id))
+        elif start != dates.filed_from:
             revised.emit({"entry":from_id},"paper","Register_"+str(from_id)))
     var slip := UI.paper_leaf(self,Rect2(536,334,492,143))
     ink(slip,tr2("河西路门牌图","Hexi Road   ·   entrances"),Rect2(20,5,455,33),21)

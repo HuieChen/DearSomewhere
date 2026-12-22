@@ -1034,6 +1034,7 @@ class LetterWrite:
     var slot:String
     var recovered:bool
     var operation:String
+    var location:Dictionary
     var event_id:String
     var step_key:String
     var error:=""
@@ -1052,6 +1053,9 @@ class LetterWrite:
         match operation:
             "draft":
                 saved=copy.remember("somewhere","answer",message)
+            "forward":
+                error=copy.submit("cici_forward:1",message,"post_office",location)
+                saved=error.is_empty()
             "send":
                 error=copy.submit("somewhere:0",message,"post_office")
                 saved=error.is_empty()
@@ -1091,6 +1095,11 @@ func _finish_letter(job:LetterWrite)->void:
         "draft":
             if token()=="somewhere:0":
                 state.events.somewhere.work=job.snapshot.events.somewhere.work
+        "forward":
+            var key:="step:cici_forward:1"
+            var earned:bool=not key in state.get("task_marks",{}).get(str(int(state.day)),[])
+            state=job.snapshot
+            if earned:task_marked.emit(key)
         "send":
             state=job.snapshot
             task_marked.emit("step:somewhere:0")
@@ -1126,6 +1135,24 @@ func remember_table(tree:SceneTree,id:String,expected:String,answer:Dictionary)-
         await tree.process_frame
     if not available(id) or state.events[id].done or token(id)!=expected:return false
     return await finish_arrival(tree,_begin_snapshot("table",id,answer))
+
+# The label, both dates and the current room are one transaction.
+# Use the normal validation and backup path on a detached journey.
+func file_forward(tree:SceneTree,answer:Dictionary,location:Dictionary)->String:
+    while _letter_write!=null:
+        await tree.process_frame
+    if token()!="cici_forward:1":return "这一步已经变化，请重新查看。"
+    var job:=LetterWrite.new()
+    job.slot=path
+    job.snapshot=state.duplicate(true)
+    job.message=answer.duplicate(true)
+    job.location=location.duplicate(true)
+    job.recovered=recovered_backup
+    job.operation="forward"
+    _letter_write=job
+    job.task=WorkerThreadPool.add_task(job.write.bind(get_script()),true,"Forwarding label")
+    if await finish_arrival(tree,job):return ""
+    return job.error if not job.error.is_empty() else "暂时无法写入旅程记录。"
 
 func finish_arrival(tree:SceneTree,job:LetterWrite)->bool:
     while not job.finished and not WorkerThreadPool.is_task_completed(job.task):

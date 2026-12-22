@@ -1885,6 +1885,9 @@ func revise_letter(hand:LetterHandling)->void:
     sound.play("letter_return")
     controller._show_next_step(controller.journey.current_step())
 
+func _forward_incomplete()->bool:
+    return not answer.get("stub_seen",false) or int(answer.get("entry",-1))<0 or int(answer.get("boundary",-1))<0 or int(answer.get("door",-1))<0
+
 func _reconciliation() -> void:
     var job: String = step.desk_work
     var board := Reconciliation.new()
@@ -1901,6 +1904,9 @@ func _reconciliation() -> void:
         notice.add_theme_color_override("font_color",Reconciliation.PENCIL)
     board.revised.connect(func(changes: Dictionary, cue: String, focus_name: String):
         if locked:return
+        if job=="forward":
+            _mark_register(changes,cue,focus_name)
+            return
         # A lift alone is transient. Keep both hit regions alive for the next
         # tap. Exchanges and changed reports still use the saved draft below.
         if job=="inventory" and changes.size()==1 and changes.has("held") and int(answer.get("gap",-1))<0:
@@ -1912,7 +1918,7 @@ func _reconciliation() -> void:
         var previous := answer.duplicate(true)
         var had_focus := get_viewport().gui_get_focus_owner() != null
         answer.merge(changes,true)
-        var confirmed:bool=(await _persist_table()) if job=="inventory" else _persist()
+        var confirmed:bool=await _persist_table()
         if not is_inside_tree():return
         if confirmed:
             sound.play(cue)
@@ -1923,13 +1929,64 @@ func _reconciliation() -> void:
         if had_focus and target:target.grab_focus())
     if job=="forward":
         finish_button.text = _tr("贴上转寄签","Stick on label")
-        finish_button.disabled = not answer.get("stub_seen",false) or int(answer.get("entry",-1))<0 or int(answer.get("boundary",-1))<0 or int(answer.get("door",-1))<0
+        finish_button.disabled = _forward_incomplete()
     else:
         title_label.hide()
         finish_button.disabled = int(answer.get("gap",-1))<0 or int(answer.get("held",-1))>=0
         finish_button.text=_tr("登记","Record")
         finish_button.accessibility_name=_tr("记下缺的牌","Note missing card")
         board.place_docket_controls(area,notice,finish_button)
+
+# A click draws a provisional pencil mark immediately. The existing
+# single-writer queue verifies a private copy. Further edits coalesce while
+# that copy is on disk. Only the latest confirmed sheet may close or file.
+var _file_after_mark:=false
+
+func _mark_register(changes:Dictionary,cue:String,focus_name:String)->void:
+    if close_after_table or _file_after_mark:return
+    var pending:=table_saving
+    var stable:=answer.duplicate(true)
+    answer.merge(changes,true)
+    var had_focus:=get_viewport().gui_get_focus_owner()!=null
+    table_saving=true
+    _refresh_register(focus_name,had_focus)
+    if pending:return
+    while true:
+        var snapshot:=answer.duplicate(true)
+        var saved:bool=await controller.journey.remember_table(get_tree(),event_id,expected_token,snapshot)
+        if not is_inside_tree():return
+        if not saved:
+            table_saving=false
+            close_after_table=false
+            _file_after_mark=false
+            answer=stable
+            _refresh_register(focus_name,had_focus,true)
+            _show_draft_result(false)
+            return
+        stable=snapshot
+        if snapshot==answer:break
+    table_saving=false
+    _show_draft_result(true)
+    sound.play(cue)
+    if close_after_table:
+        close_after_table=false
+        _file_after_mark=false
+        locked=true
+        _close_recorded.call_deferred()
+    elif _file_after_mark:
+        _file_after_mark=false
+        _submit()
+
+func _refresh_register(focus_name:String,had_focus:bool,rollback:=false)->void:
+    notice.text=""
+    var board:=area.get_node_or_null("Reconciliation") as Reconciliation
+    if not rollback and board and (focus_name.begins_with("Register_") or focus_name.begins_with("Boundary_")) and finish_button.disabled==_forward_incomplete():
+        board.refresh_dates()
+        return
+    _build()
+    if had_focus:
+        var target:=area.find_child(focus_name,true,false) as Control
+        if target:target.grab_focus()
 
 func _check_work() -> bool:
     var job: String = step.desk_work
@@ -3378,6 +3435,10 @@ func _show_draft_result(success:bool)->bool:
         controller._refresh_task_caption()
     return success
 
+func wait_for_pending_save()->void:
+    while expected_token=="cici_forward:1" and table_saving and is_inside_tree():
+        await get_tree().process_frame
+
 func checkpoint_for_quit()->bool:
     if kept_letter:return true
     var work:=find_child("SealedAddressWork",true,false)
@@ -3394,6 +3455,11 @@ func request_close()->void:
         case_page.put_back()
         return
     if locked:return
+    # Pencil marks were already verified. Closing a filed draft must not
+    # perform a second blocking copy of the exact same page.
+    if expected_token=="cici_forward:1" and answer==controller.journey.work(event_id).get("answer",{}):
+        _close_recorded()
+        return
     if not checkpoint_for_quit():return
     _close_recorded()
 
@@ -3412,6 +3478,9 @@ func _close_recorded()->void:
 func _submit()->void:
     if locked:return
     if expected_token=="grandmother:3" and is_instance_valid(reading_stack) and reading_stack.lifted:return
+    if table_saving and step.get("desk_work","")=="forward":
+        if not close_after_table:_file_after_mark=true
+        return
     if kept_letter or waiting_mail:request_close();return
     if step.has("desk_work") and not _check_work():return
     if expected_token=="returned_mayor:0" and not _check_return_disposition():return
@@ -3436,6 +3505,8 @@ func _submit()->void:
     var error:String
     if expected_token=="somewhere:0":
         error=await controller.complete_last_letter(self,submitted,str(step.place))
+    elif expected_token=="cici_forward:1":
+        error=await controller.complete_forward_label(self,submitted)
     else:
         error=controller.complete(expected_token,submitted,str(step.place))
     if not error.is_empty():

@@ -2779,6 +2779,22 @@ func complete(expected:String,answer:Dictionary,place:String)->String:
     _after_committed_step(expected,true)
     return ""
 
+func complete_forward_label(sheet:Control,answer:Dictionary)->String:
+    if not at("post_office"):return "请回到这封信所对应的地点。"
+    var mode:=sheet.process_mode
+    sheet.process_mode=Node.PROCESS_MODE_DISABLED
+    host.busy=true
+    var error:String=await journey.file_forward(get_tree(),answer,_location_snapshot())
+    if not is_inside_tree():return "这一步已经变化，请重新查看。"
+    host.busy=false
+    if is_instance_valid(sheet):sheet.process_mode=mode
+    if not error.is_empty():
+        host._window_close_deferred=false
+        return error
+    _after_committed_step("cici_forward:1",true)
+    if host._window_close_deferred:host._close_window_after_save.call_deferred()
+    return ""
+
 func complete_last_letter(sheet:Control,answer:Dictionary,place:String)->String:
     if not at(place) or place!="post_office":return "请回到这封信所对应的地点。"
     var mode:=sheet.process_mode
