@@ -27,17 +27,17 @@ var dragging:=false
 var yaw:=0.0
 var pitch:=.12
 var distance:=49.0
-const TRAVEL_SPEED:=15.0
-const CRUISE_SPEED:=21.0
-const CLOSE_SPEED:=8.5
-const WHEEL_STEP:=2.25
+const TRAVEL_SPEED:=18.0
+const CRUISE_SPEED:=34.0
+const CLOSE_SPEED:=15.0
+const WHEEL_STEP:=3.1
 var fixed_mount:=false
 var mount_action:Button
 const EXPOSURE_SIZE:=Vector2i(3840,2160)
 var powered_time:=0.0
 var drive_direction:=0
 const EDGE_BRAKING_DISTANCE:=12.0
-const TRAVEL_RESPONSE:=12.0
+const TRAVEL_RESPONSE:=16.0
 var travel:=Vector3.ZERO
 var route_offset:=Vector3.ZERO
 var station:=0.0
@@ -48,6 +48,7 @@ var back_held:=false
 var press_seconds:=0.0
 var pointer_travel:=false
 var drag_span:=0.0
+var pending_pan:=Vector2.ZERO
 var gliding:=false
 var flow_seconds:=0.0
 var since_flow_frame:=0.0
@@ -78,6 +79,32 @@ func _ready()->void:
 	plane.set_meta("owns_interaction_feedback",true)
 	chrome=Control.new();chrome.name="ObservationInterface";chrome.mouse_filter=MOUSE_FILTER_IGNORE
 	UI.place(chrome,self,Rect2(0,0,1600,900))
+	# The eyepiece belongs to the instrument, never to an exposure.
+	var falloff:=GradientTexture2D.new()
+	falloff.fill=GradientTexture2D.FILL_RADIAL
+	falloff.fill_from=Vector2(.5,.5)
+	falloff.fill_to=Vector2(1,1)
+	falloff.gradient=Gradient.new()
+	falloff.gradient.offsets=PackedFloat32Array([0,.44,.76,1.0])
+	falloff.gradient.colors=PackedColorArray([Color("05092000"),Color("05092000"),Color("06092142"),Color("020519cc")])
+	var glass:=TextureRect.new()
+	glass.name="Eyepiece"
+	glass.texture=falloff
+	glass.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	glass.mouse_filter=MOUSE_FILTER_IGNORE
+	UI.place(glass,chrome,Rect2(0,0,1600,900))
+	glass.draw.connect(func():
+		if not fixed_mount:return
+		var center:=Vector2(800,450)
+		var brass:=Color("f1dcb2",.52)
+		for side in 4:
+			var angle:=float(side)*PI*.5
+			glass.draw_arc(center,360,angle-.19,angle+.19,32,Color(brass,.24),1.0,true)
+			for i in range(-4,5):
+				var radial:=Vector2.from_angle(angle+float(i)*.042)
+				glass.draw_line(center+radial*(346 if i==0 else 354),center+radial*360,brass,1.35,true)
+		var ratio:=tan(deg_to_rad(49.0)*.5)/tan(deg_to_rad(distance)*.5)
+		glass.draw_string(glass.get_theme_default_font(),Vector2(755,128),"%.2f ×"%ratio,HORIZONTAL_ALIGNMENT_CENTER,90,17,Color("fff1d9",.85)))
 	mount_action=UI.paper_action(chrome,"",Rect2(1250,600,280,52),toggle_mount)
 	mount_action.name="TrackSky"
 	var hide_ui:=UI.paper_action(chrome,t("隐藏界面","Hide interface"),Rect2(1250,665,280,52),hide_interface)
@@ -167,9 +194,10 @@ func _request_render()->void:
 	render.render_target_update_mode=SubViewport.UPDATE_ONCE
 func _update_title()->void:
 	object_title.text=str(entries[selected]["en" if locale=="en" else "zh"])
+	chrome.get_node("Eyepiece").queue_redraw()
 	mount_action.text=t("恢复穿行","Resume travel") if fixed_mount else t("定点观测","Hold position")
 	if fixed_mount:
-		travel_hint.text=t("位置已固定 · 拖动环顾","Position held · Drag to look around")
+		travel_hint.text=t("定点观测 · 拖动寻星 · 滚轮调节倍率","Mount fixed · Drag to aim · Wheel to zoom")
 	else:
 		travel_hint.text=t("拖动环顾 · 长按前行 · 滚轮或 W / S 往返","Drag to look · Hold to fly · Wheel or W / S to move")
 
@@ -193,10 +221,10 @@ func pan(delta:Vector2)->void:
 	var angle:=delta*radians_per_pixel()
 	yaw=wrapf(yaw-angle.x,-PI,PI);pitch=clampf(pitch+angle.y,-1.48,1.48)
 	dirty=true;view_changed_at=Time.get_ticks_msec();_camera()
-# The field camera has its own optical lens. Travelling through the telescope
-# always moves the observer; only turning the camera lens changes its FOV.
+# Free travel moves the observer. The locked mount changes field of view instead.
 func magnify(amount:float)->void:
 	distance=clampf(distance*exp(-amount*.9),Space.MIN_FOV,Space.MAX_FOV)
+	if fixed_mount:chrome.get_node("Eyepiece").queue_redraw()
 	dirty=true
 	_camera()
 
@@ -244,35 +272,35 @@ func _glide(delta:float)->void:
 	if fixed_mount:return
 	if dragging and drag_span<5.0:
 		press_seconds+=delta
-		pointer_travel=press_seconds>=.32
+		pointer_travel=press_seconds>=.28
 	var axis:=int(forward_held or pointer_travel)-int(back_held)
 	if axis==0 and not gliding:return
 	if drive_direction!=axis:
 		if drive_direction!=0 and absf(station_velocity)>1.0:
 			# Bring the target within a short coast. The initial braking
 			# velocity still equals the incoming velocity, even on reversal.
-			station_goal=maxf(Space.RETREAT,station+station_velocity*.075)
+			station_goal=maxf(Space.RETREAT,station+station_velocity*.045)
 		drive_direction=axis
 		powered_time=0.0
 	# Do not pay back a long frame with a visible jump.
-	var elapsed:=minf(delta,.05)
+	var elapsed:=minf(delta,.034)
 	var steps:=maxi(1,ceili(elapsed*120.0))
 	var dt:=elapsed/steps
 	# Smooth acceleration on a sustained press. A stronger brake preserves
 	# precision after cruising, without jumping the camera on a release.
-	var response:=TRAVEL_RESPONSE if axis!=0 else 16.0
+	var response:=TRAVEL_RESPONSE if axis!=0 else 22.0
 	var decay:=exp(-response*dt)
 	var before:=station
 	for i in steps:
 		if axis!=0:
 			var t:=powered_time+dt*.5
 			powered_time+=dt
-			var pace:=lerpf(TRAVEL_SPEED,CRUISE_SPEED,smoothstep(.6,2.6,t))
+			var pace:=lerpf(TRAVEL_SPEED,CRUISE_SPEED,smoothstep(.45,2.35,t))
 			# Give the enlarged photograph and its transition into the
 			# structure more viewing time, in both directions.
 			var near_subject:=smoothstep(68,148,station)*(1.0-smoothstep(164,244,station))
 			var speed:=lerpf(pace,minf(pace,CLOSE_SPEED),near_subject)
-			_advance_goal(speed*smoothstep(0,.44,t)*axis*dt)
+			_advance_goal(speed*smoothstep(0,.24,t)*axis*dt)
 		var offset:=station-station_goal
 		var slope:=station_velocity+response*offset
 		station=station_goal+(offset+slope*dt)*decay
@@ -307,23 +335,32 @@ func _sky_input(event:InputEvent)->void:
 		if event.button_index==MOUSE_BUTTON_LEFT:
 			dragging=event.pressed
 			pointer_travel=false;press_seconds=0.0;drag_span=0.0
+			pending_pan=Vector2.ZERO
 			if dragging:plane.grab_focus()
 			elif not gliding:persist()
 		elif event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
-			if not fixed_mount:
-				var amount:float=event.factor if event.factor>0 else 1.0
-				var direction:=1.0 if event.button_index==MOUSE_BUTTON_WHEEL_UP else -1.0
-				# A trackpad burst should not leave seconds of queued travel.
+			var amount:float=event.factor if event.factor>0 else 1.0
+			var direction:=1.0 if event.button_index==MOUSE_BUTTON_WHEEL_UP else -1.0
+			if fixed_mount:
+				magnify(direction*minf(amount,3.0)*.115)
+				view_changed_at=Time.get_ticks_msec()
+			else:
+				# Never coast in the old direction when the player reverses the wheel.
+				if (station_goal-station)*direction<0.0:
+					station_goal=station
+					station_velocity=0
 				var pending:=maxf(0.0,(station_goal-station)*direction)
-				var step:=minf(amount*WHEEL_STEP,maxf(0.0,3.0-pending))
+				var step:=minf(amount*WHEEL_STEP,maxf(0.0,6.0-pending))
 				if step>0.0:_advance_goal(direction*step)
 		accept_event()
 	elif event is InputEventMouseMotion and dragging:
 		if not event.button_mask&MOUSE_BUTTON_MASK_LEFT:dragging=false;pointer_travel=false;return
-		drag_span+=event.relative.length()
-		# Starting with a drag only turns the scope. Once a deliberate hold
-		# starts travel, keep it powered while the player looks around.
-		if drag_span>=5:pan(event.relative)
+		pending_pan+=event.relative
+		drag_span=maxf(drag_span,pending_pan.length())
+		if drag_span>=3:
+			drag_span=5
+			pan(pending_pan)
+			pending_pan=Vector2.ZERO
 		accept_event()
 	elif event is InputEventKey and event.pressed and event.keycode in [KEY_LEFT,KEY_RIGHT,KEY_UP,KEY_DOWN]:
 		pan({KEY_LEFT:Vector2(-22,0),KEY_RIGHT:Vector2(22,0),KEY_UP:Vector2(0,-22),KEY_DOWN:Vector2(0,22)}[event.keycode])
@@ -337,6 +374,8 @@ func _process(delta:float)->void:
 		if is_instance_valid(explanation):_fold_explanation()
 	else:
 		_glide(delta)
+		if fixed_mount and dirty and not dragging and view_changed_at>0 and Time.get_ticks_msec()-view_changed_at>=350:
+			persist()
 		if not fixed_mount and is_visible_in_tree() and not is_instance_valid(explanation) and not is_instance_valid(selector):
 			flow_seconds+=delta
 			since_flow_frame+=delta
@@ -348,6 +387,7 @@ func _process(delta:float)->void:
 		render.size=_preview_size()
 		_request_render()
 func persist()->bool:
+	view_changed_at=0
 	if not dirty:return true
 	state.selected=selected
 	state.orbits[str(entries[selected].id)]={"yaw":yaw,"pitch":pitch,"distance":distance,"travel":[travel.x,travel.y,travel.z],"station":station,"route_version":2,"route_offset":[route_offset.x,route_offset.y,route_offset.z]}

@@ -61,15 +61,26 @@ void fragment() {
 		float edge_coverage = min(min(l.a,r.a),min(u.a,d.a));
 		vec3 crisp = clamp(c.rgb + detail * 0.70, min(c.rgb,low), max(c.rgb,high));
 		c.rgb = mix(c.rgb, crisp, edge_coverage);
-		// On very small cutouts, avoid sharpening a dark matte into a black rim.
-		if (min(texel.x, texel.y) > 0.008 && edge_coverage < 0.9) {
-			vec2 inward = vec2(r.a - l.a, d.a - u.a);
-			vec4 edge = textureLod(TEXTURE, uv + texel * inward, 0.0);
-			float delta = dot(edge.rgb - c.rgb, vec3(0.299, 0.587, 0.114));
-			c.rgb = mix(c.rgb, edge.rgb, smoothstep(0.10, 0.32, delta) * edge.a * 0.6);
+		// Replace the light/dark matte of magnified sprites with paint
+		// from just inside the same contour. Never expand the silhouette.
+		vec2 inward = vec2(r.a - l.a, d.a - u.a);
+		// The small potato JPEG has an opaque strip of pale matte one pixel
+		// inside its alpha. Find the silhouette two samples away as well.
+		if (textureSize(TEXTURE,0) == ivec2(140,148)) {
+			float west = textureLod(TEXTURE,uv-2.0*x,0.0).a;
+			float east = textureLod(TEXTURE,uv+2.0*x,0.0).a;
+			float north = textureLod(TEXTURE,uv-2.0*y,0.0).a;
+			float south = textureLod(TEXTURE,uv+2.0*y,0.0).a;
+			inward += vec2(east-west,south-north);
+			edge_coverage = min(edge_coverage,min(min(west,east),min(north,south)));
 		}
-		float mean_alpha = (l.a + r.a + u.a + d.a) * 0.25;
-		c.a = smoothstep(0.14, 0.86, mix(c.a, mean_alpha, 0.20));
+		float slope = length(inward);
+		if (slope > 0.03 && edge_coverage < 0.98) {
+			vec4 interior = textureLod(TEXTURE, uv + texel * inward * (1.95 / slope), 0.0);
+			c.rgb = mix(c.rgb, interior.rgb, (1.0-smoothstep(0.25,0.98,edge_coverage))*interior.a);
+		}
+		float antialias = clamp(footprint * 0.65, 0.11, 0.42);
+		c.a = smoothstep(0.52-antialias, 0.52+antialias, c.a);
 		source = mix(COLOR, c * paint_tint, amount);
 	}
 	float luminance = dot(source.rgb, vec3(0.299, 0.587, 0.114));

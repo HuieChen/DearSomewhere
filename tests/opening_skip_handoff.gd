@@ -1,5 +1,5 @@
 extends "res://tests/five_day_playthrough.gd"
-## Skip at the address, the bookshop page turn or either side of the loft.
+## Skip during the paper dissolve, the bookshop page turn or either side of the loft.
 func run()->void:
     var english:="--english" in OS.get_cmdline_user_args()
     root.unfocusable=true
@@ -30,7 +30,8 @@ func run()->void:
                 break
             continue
         if not shop_turn:
-            if film._envelope.visible and film.modulate.a>.96:break
+            var blank:=node("BeforeFirstWord")
+            if blank and blank.modulate.a<.4 and blank.modulate.a>.01 and film._skip_button.visible:break
             continue
         if film._copy.text!=(film.EN_LINES if english else film.ZH_LINES)[0][0]:continue
         if film._copy.modulate.a>=.99:first=film._copy.text
@@ -39,7 +40,7 @@ func run()->void:
     if entering or leaving:
         verify(film._roll.modulate.a>.94,"skip during a live loft dissolve")
     elif not shop_turn:
-        verify(film._copy.text.is_empty() and film._roll.modulate.a<.01,"skip while only the addressed letter is on the desk")
+        verify(film._copy.text.is_empty() and film._roll.modulate.a<.01,"skip before the first bookshop line")
     else:
         verify(not first.is_empty(),"skip on the bookshop page turn")
     var count:=[0]

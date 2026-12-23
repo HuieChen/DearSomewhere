@@ -67,7 +67,7 @@ func run()->void:
     var loft_start := -1
     var loft_ms := -1
     var blank_seen:=false
-    var counter_blend:=false
+    var bookshop_blend:=false
     var sunset_started := -1
     var sunset_ms := -1
     var sunset_speed := 1.0
@@ -82,13 +82,13 @@ func run()->void:
         if film and blank and film.modulate.a>=.999:
             if not blank_seen and blank.modulate.a>=.999:
                 blank_seen=true
-                verify(blank.texture!=null and not node("SkipOpening").visible and not node("LetterHeldForAnne").visible and node("RestoredScroll").modulate.a==0 and node("OpeningMemoryText").modulate.a==0,"first page has no ink or controls")
+                verify(blank.texture!=null and not node("SkipOpening").visible and node("LetterHeldForAnne")==null and node("RestoredScroll").modulate.a==0 and node("OpeningMemoryText").modulate.a==0,"first page has no ink or controls")
                 await shot("before-first-word")
-            elif not counter_blend and blank.modulate.a>.25 and blank.modulate.a<.75:
-                counter_blend=true
-                var seal:=node("LetterHeldForAnne")
-                verify(seal.visible and seal.modulate.a>=.999,"dissolve over opaque counter")
-                await shot("paper-to-envelope")
+            elif not bookshop_blend and blank.modulate.a>.25 and blank.modulate.a<.75:
+                bookshop_blend=true
+                var footage:=node("SuppliedOpeningVideo") as VideoStreamPlayer
+                verify(node("LetterHeldForAnne")==null and footage.self_modulate.a>=.999 and not footage.paused,"dissolve directly to the bookshop")
+                await shot("paper-to-bookshop")
         if is_instance_valid(film) and is_instance_valid(passage):
             if film.modulate.a > 0.02 and film.modulate.a < 0.98 and not passage.visible:
                 title_blend = host.view == "title" and node("UserCoverArt") != null
@@ -182,7 +182,7 @@ func run()->void:
             elif loft_seen and not resumed and not video.paused and video.stream_position>6.0:resumed=true
         if node("OpeningMossnerBubble")!=null and node("OpeningCinematic")==null:break
         await process_frame
-    verify(blank_seen and counter_blend,"blank opening precedes original letter")
+    verify(blank_seen and bookshop_blend,"blank opening leads straight to the bookshop")
     if capture_mix:
         capture_mix.set_recording_active(false)
         var recording:=capture_mix.get_recording()
@@ -218,6 +218,7 @@ func run()->void:
         quit(1)
         return
     var cue := cues[0] as Label
+    verify(cue.text=="...","opening uses the original ellipsis")
     verify(absf(actor.get_rect().get_center().x-960.0)<.1 and actor.size.y>=675.0,"actor is centered and enlarged on the 1920 room canvas")
     var clipped_row := (actor_layer.size.y-actor.position.y)*actor.texture.get_height()/actor.size.y
     verify(actor_layer.clip_contents and actor_layer.get_index()==counter.get_index()+1 and absf(actor_layer.size.y-759.0)<1.0 and clipped_row>=630.0 and clipped_row<=660.0,"the painted desk conceals the lower half of the legs")

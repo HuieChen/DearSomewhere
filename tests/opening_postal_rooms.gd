@@ -27,7 +27,6 @@ func run()->void:
 	var lens:Dictionary={}
 	var moving:Dictionary={}
 	var page_order:Array[String]=[]
-	var address_on_paper:=true
 	var held_seconds:=0.0
 	var film_seconds:=0.0
 	var previous_source_paused:=false
@@ -39,9 +38,8 @@ func run()->void:
 	var hill_cued:=false
 	var ink_join:=false
 	var hill_wipe:=false
-	var caption_on_letter:=false
-	var letter_seconds:=0.0
-	var letter_transform:=Transform2D.IDENTITY
+	var unexpected_insert:=false
+	var ink_over_blank:=false
 	var frames:=0
 	var music_frames:=0
 	var reading_frames:=0
@@ -73,12 +71,12 @@ func run()->void:
 		if film._reading_music.playing and film._reading_music.volume_linear>.005:reading_frames+=1
 		bus_peak=maxf(bus_peak,AudioServer.get_bus_peak_volume_left_db(0,0))
 		frames+=1
-		for image:Control in [film._envelope,film._video,film._loft_scene,film._desk_hold]:
+		for image:Control in [film._video,film._loft_scene,film._desk_hold]:
 			if not image.get_transform().is_equal_approx(Transform2D.IDENTITY):framing_errors+=1
-		if frames==1:letter_transform=film._letter.get_global_transform()
-		if film._envelope.visible:
-			caption_on_letter=caption_on_letter or not film._copy.text.is_empty() or film._roll.modulate.a>.001
-			if not film._letter.get_global_transform().is_equal_approx(letter_transform):framing_errors+=1
+		unexpected_insert=unexpected_insert or film.get_node_or_null("LetterHeldForAnne")!=null
+		var blank:=film.get_node_or_null("BeforeFirstWord") as TextureRect
+		if blank!=null and blank.modulate.a>.01:
+			ink_over_blank=ink_over_blank or not film._copy.text.is_empty() or film._roll.modulate.a>.001
 		var now:=Time.get_ticks_usec()
 		var wall_seconds:=(now-previous_stamp)/1000000.0
 		film_seconds+=wall_seconds
@@ -101,7 +99,7 @@ func run()->void:
 		if hill_cued and attic_alpha>.01 and attic_alpha<.99:
 			hill_wipe=hill_wipe or seconds>hill_start and not film._video.paused
 			ink_join=ink_join or (film._copy.text==scenes[3][0] and film._copy.modulate.a>.001)
-		if not film._envelope.visible and not film._closing_title and not film._revealed:
+		if blank==null and not film._closing_title and not film._revealed:
 			var rate:float=film._video.speed_scale
 			if last_rate>=0.0:speed_delta=maxf(speed_delta,absf(last_rate-rate))
 			last_rate=rate
@@ -154,16 +152,14 @@ func run()->void:
 		var label:=""
 		if attic_alpha>.36 and attic_alpha<.64:
 			label="loft-exit" if hill_cued else "loft-enter"
-		elif film._envelope.is_visible_in_tree() and film.modulate.a>.98 and film._envelope.modulate.a>.98:
-			var address:=film._envelope.find_child("OutsideAddress",true,false) as Control
-			var collection:=film._envelope.find_child("HoldForCollection",true,false) as Control
-			if is_instance_valid(address) and is_instance_valid(collection) and address.is_visible_in_tree() and collection.is_visible_in_tree():
-				var clear_area:=Rect2(Vector2.ZERO,Vector2(1600,900))
-				address_on_paper=address_on_paper and clear_area.encloses(address.get_global_rect()) and clear_area.encloses(collection.get_global_rect())
-				letter_seconds+=wall_seconds
-				label="annes-envelope"
-		elif clear_text==scenes[0][0] and film._envelope.modulate.a<.05:
-			label="bookshop-after-letter"
+		elif blank!=null and film.modulate.a>.99 and blank.modulate.a>.99:
+			label="blank-paper"
+		elif blank!=null and blank.modulate.a>.35 and blank.modulate.a<.65:
+			if not observed.has("paper-to-bookshop"):
+				verify(film._video.self_modulate.a>.99 and not film._video.paused and seconds<film.SOURCE_SHOTS[0].y,"bookshop moves behind the fading page")
+			label="paper-to-bookshop"
+		elif clear_text==scenes[0][0] and blank==null:
+			label="bookshop"
 		if page>=0 and page<2 and ink>.01:
 			misplaced=misplaced or seconds>=14.0 or film._desk_hold.visible
 			if ink>.95:label="right-room-%d"%(page+1)
@@ -184,26 +180,29 @@ func run()->void:
 	verify(speed_delta<.12 and speed_delta>.0001,"picture ramps in and out of the original wipes")
 	lens["framing_errors"]=framing_errors
 	lens["sampled_frames"]=frames
-	lens["uncaptioned_seconds"]=letter_seconds
-	verify(framing_errors==0 and frames>100,"no added zoom, pan, roll or letter bounce")
-	verify(not caption_on_letter and letter_seconds>1.0,"only the physical envelope during the opening hold")
+	verify(framing_errors==0 and frames>100,"no added zoom, pan or roll")
+	verify(not unexpected_insert and not ink_over_blank,"blank page leads directly to the bookshop before the caption")
 	verify(music_frames>0 and crossfade and reading_frames>0,"source music crosses into the reading track")
 	verify(host.sound.music.playing,"office guitar after normal playback")
 	lens["peak_left_db"]=bus_peak
 	verify(not misplaced,"the first two pages stay on the right and the final page stays at the counter")
-	for label:String in ["annes-envelope","bookshop-after-letter","right-room-1","right-room-2","original-wipe","left-counter-first-ink","left-counter-held","blue-title"]:
+	for label:String in ["blank-paper","paper-to-bookshop","bookshop","right-room-1","right-room-2","original-wipe","left-counter-first-ink","left-counter-held","blue-title"]:
 		verify(observed.has(label),"saw "+label)
 	verify(is_instance_valid(node("OpeningMossnerBubble")),"natural finish reaches Mossner's invitation")
 	if is_instance_valid(node("OpeningMossnerBubble")):
+		var cues:=node("OpeningMossnerBubble").find_children("*","Label",false,false)
+		verify(cues.size()==1 and cues[0].text=="...","Mossner uses the original three dots in both languages")
+		await shot("mossner")
 		await click("OpeningMossnerBubble")
 		verify(is_instance_valid(node("CampaignConversation")),"clicking starts dialogue")
 	for words:String in expected:
 		var units:=words.replace("\n"," ").split(" ",false).size() if english else words.replace("\n","").length()
-		var minimum:=maxf(2.1, units/(3.0 if english else 7.2))
+		# Normal reading holds use the approved bookshop / memory tempos.
+		var tempo:=.80 if words in shop else .87
+		var minimum:=maxf(2.1, tempo*units/(3.0 if english else 7.2))
 		verify(float(exposure.get(words,0.0))+.22>=minimum,"full-contrast reading time: "+words)
 	verify(exposure.size()==expected.size(),"every page belongs to the selected language")
-	verify(page_order==expected,"the addressed letter leads into the memories in the selected language")
-	verify(address_on_paper,"the physical address stays within the window")
+	verify(page_order==expected,"the bookshop leads into the memories in the selected language")
 	for index:int in [0,3,4]:
 		for words:String in scenes[index]:
 			var movement:Dictionary=moving.get(words,{})

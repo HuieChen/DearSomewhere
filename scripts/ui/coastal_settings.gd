@@ -4,6 +4,7 @@ signal closing
 signal return_title_requested
 signal quit_requested
 signal cue(kind:String)
+signal preview_audio(channel:String)
 signal water_audio(point:Vector2,strength:float,body_contact:bool)
 const UI=preload("res://scripts/ui/paper_ui.gd")
 const Art=preload("res://scripts/rebuild/physical_art.gd")
@@ -163,6 +164,15 @@ func _build() -> void:
 	_option("language",_t("界面语言","Language"),Rect2(636,165,217,40),Rect2(864,169,159,40),["zh","en"],[_t("中文","Chinese"),_t("英文","English")])
 	_option("display_mode",_t("显示模式","Display Mode"),Rect2(526,252,297,40),Rect2(864,252,159,40),["windowed","fullscreen","borderless"],[_t("窗口","Windowed"),_t("全屏","Full Screen"),_t("无边框","Borderless")])
 	_option("resolution",_t("画面分辨率","Resolution"),Rect2(526,310,295,40),Rect2(864,310,159,40),["auto","1280x720","1600x900","1920x1080"],[_t("自动","Auto"),"1280 × 720","1600 × 900","1920 × 1080"])
+	var devices:Array=["Default"]
+	var names:Array=[_t("系统默认","System default")]
+	for device in AudioServer.get_output_device_list():
+		if device in devices:continue
+		devices.append(device)
+		names.append(device)
+	if preferences.values.output_device not in devices:preferences.set_value("output_device","Default")
+	_option("output_device",_t("声音输出","Audio output"),Rect2(526,363,220,40),Rect2(757,363,180,40),devices,names)
+	_session_action("ListenOutput",_t("试听","Test"),Rect2(945,357,88,44),func():preview_audio.emit("master"))
 	_slider("master",_t("整体音量","Master Volume"),428,0.0,1.0)
 	_slider("music",_t("音乐音量","Music Volume"),478,0.0,1.0)
 	_slider("sfx",_t("音效音量","SFX Volume"),528,0.0,1.0)
@@ -176,7 +186,7 @@ func _build() -> void:
 	# A short system status uses the existing clear gap above the first divider,
 	# avoiding both headline typography and interactive tracks/postcard art.
 	# It survives rebuilds via the model, and is absent after a successful save.
-	_error=UI.label(self,_preference_error_text(),Rect2(864,357,128,25),16,Color("fff4ba"));_error.name="SettingsSaveError"
+	_error=UI.label(self,_preference_error_text(),Rect2(866,215,128,25),16,Color("fff4ba"));_error.name="SettingsSaveError"
 	_error.autowrap_mode=TextServer.AUTOWRAP_OFF;_error.clip_text=true;_error.size=Vector2(128,25)
 	_save_timer=Timer.new();_save_timer.one_shot=true;_save_timer.wait_time=0.3;add_child(_save_timer);_save_timer.timeout.connect(_save)
 	_update_water()
@@ -206,7 +216,9 @@ func _session_action(id:String,label:String,rect:Rect2,action:Callable)->void:
 	UI.place(button,self,rect);controls[id]=button;_feedback.bind_button(button)
 	button.pressed.connect(func():
 		if _closing:return
-		_release_held_lemon();_save();cue.emit("paper");action.call())
+		_release_held_lemon();_save()
+		if id!="ListenOutput":cue.emit("paper")
+		action.call())
 
 func _focus_loop(items:Array) -> void:
 	for i:int in items.size():
@@ -236,6 +248,10 @@ func _option(key:String,label:String,label_rect:Rect2,rect:Rect2,values:Array,te
 	if preferences.values.language=="zh":caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	var choice:=Button.new();choice.name="Setting_"+key
 	choice.text=str(texts[values.find(preferences.values[key])]);choice.alignment=HORIZONTAL_ALIGNMENT_LEFT
+	if key=="output_device":
+		choice.clip_text=true
+		choice.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+		choice.tooltip_text=choice.text
 	choice.add_theme_font_override("font",_font);choice.add_theme_font_size_override("font_size",25 if preferences.values.language=="zh" else 19)
 	choice.add_theme_color_override("font_color",Color("c7e8ff"))
 	choice.add_theme_color_override("font_hover_color",Color.WHITE)
@@ -276,14 +292,23 @@ func _open_options(key:String,choice:Button,values:Array,texts:Array) -> void:
 		if event is InputEventMouseButton and event.pressed:_close_options();get_viewport().set_input_as_handled())
 	# Native Button metrics settle at 47 px on the shipped font; leave a real
 	# one-pixel gap between rows at every tested scale.
-	var height:=values.size()*48.0+12.0
+	var height:=mini(7,values.size())*48.0+12.0
 	var top:=choice.position.y+choice.size.y+4.0
 	if top+height>785.0:top=choice.position.y-height-4.0
-	var box:=UI.panel(_dropdown,Rect2(choice.position.x,top,maxf(choice.size.x,196.0),height),Color("0059ae"))
+	var box:=UI.panel(_dropdown,Rect2(choice.position.x,top,368.0 if key=="output_device" else maxf(choice.size.x,196.0),height),Color("0059ae"))
 	box.name="SettingsOptionsPanel"
 	box.add_theme_stylebox_override("panel",UI.style(Color("0059ae"),Color.TRANSPARENT,MENU_RADIUS))
 	box.mouse_filter=Control.MOUSE_FILTER_STOP
 	var rows:Array=[]
+	var list:Control=box
+	if values.size()>7:
+		var scroll:=ScrollContainer.new()
+		scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+		scroll.follow_focus=true
+		UI.place(scroll,box,Rect2(Vector2.ZERO,box.size))
+		list=Control.new()
+		list.custom_minimum_size=Vector2(box.size.x-24,values.size()*48+12)
+		scroll.add_child(list)
 	for index:int in values.size():
 		var row:=Button.new();row.name="Option_"+key+"_"+str(index);row.text=str(texts[index])
 		row.add_theme_font_override("font",_font);row.add_theme_font_size_override("font_size",19)
@@ -296,7 +321,11 @@ func _open_options(key:String,choice:Button,values:Array,texts:Array) -> void:
 			if state=="focus":fill=Color.TRANSPARENT
 			var style:=UI.style(fill,border,MENU_RADIUS);style.content_margin_left=5;style.content_margin_right=5;style.content_margin_top=5;style.content_margin_bottom=5
 			row.add_theme_stylebox_override(state,style)
-		UI.place(row,box,Rect2(6,6+index*48,box.size.x-12,44))
+		if key=="output_device":
+			row.clip_text=true
+			row.tooltip_text=row.text
+			row.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+		UI.place(row,list,Rect2(6,6+index*48,box.size.x-(12 if list==box else 36),44))
 		_feedback.bind_button(row)
 		rows.append(row)
 		row.pressed.connect(func():
@@ -358,7 +387,10 @@ func _slider(key:String,text:String,y:float,minimum:float,maximum:float) -> void
 	value_label.name="SettingValue_"+key;value_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 	_feedback.bind_slider(slider,value_label)
 	slider.value_changed.connect(func(value:float):preferences.set_value(key,value);value_label.text=_slider_value_text(key,value);_save_timer.start())
-	slider.drag_ended.connect(func(_changed:bool):_save();cue.emit("snap"))
+	slider.drag_ended.connect(func(_changed:bool):
+		_save()
+		if key=="sensitivity":cue.emit("snap")
+		else:preview_audio.emit(key))
 
 func _slider_value_text(key:String,value:float) -> String:
 	return "%.2f×"%value if key=="sensitivity" else "%d%%"%roundi(value*100.0)
@@ -376,6 +408,7 @@ func _model_changed(key:String,value:Variant) -> void:
 	elif _option_values.has(key):
 		var index:int=_option_values[key].find(value)
 		if index>=0:controls[key].text=str(_option_texts[key][index])
+		if key=="output_device":controls[key].tooltip_text=controls[key].text
 func _save() -> bool:
 	var ok:bool=preferences.save_settings()
 	if is_instance_valid(_error):_error.text=_preference_error_text()

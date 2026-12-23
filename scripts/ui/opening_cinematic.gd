@@ -10,7 +10,6 @@ static func prepare_paper()->void:
 	FirstPageBitmap.prepare_image(BEFORE_INK)
 
 const INK_WIDTH := 1090.0 # Leave both rolled ends and the crease clear at 1600 x 900.
-const LETTER_HOLD := 1.35
 const EN_LINES: Array = [
 	["I’ve loved books since I was a little girl.\nIn a few pages, I could glimpse someone’s whole life.",
 	 "In this vast universe, we’re as small as mayflies.\nAnd yet there’s a whole world in each of us."],
@@ -59,7 +58,7 @@ const LOFT_EXIT := .72
 # The old ink clears at the start of a dissolve. The next page comes up
 # just before the picture settles, with its full reading time still ahead.
 const INK_OVERLAP := .22
-const LETTER_DISSOLVE := .76
+const BOOKSHOP_DISSOLVE := .82
 const FADE_INK := .22
 const APPEAR_INK := .36
 const FADE_SCROLL := .42
@@ -75,9 +74,6 @@ const SCORE_RELEASE := 1.40
 var _skip_requested := false
 var _revealed := false
 var _first_page: TextureRect
-var _envelope: TextureRect
-var _letter: TextureRect
-var _letter_shadow: TextureRect
 var _reading_task: int = -1
 var _bed: AudioStreamWAV
 var _scene_cut: Tween
@@ -163,11 +159,8 @@ func _ready() -> void:
 	_desk_hold.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_desk_hold.hide()
 	UI.place(_desk_hold, self, Rect2(0, 0, 1600, 900))
-	_build_letter_insert()
-	# Only one layer fades over the live cover. Keep the decoder and address
-	# out of that composite until the unmarked page is fully opaque.
+	# The unmarked page fades directly onto the supplied bookshop footage.
 	_video.self_modulate.a = 0.0
-	_envelope.hide()
 	_first_page = TextureRect.new()
 	_first_page.name = "BeforeFirstWord"
 	# Decode and build mipmaps while the paper tag lifts. Only the upload
@@ -224,42 +217,6 @@ func _ready() -> void:
 	grab_focus.call_deferred()
 
 
-func _build_letter_insert() -> void:
-	# Frame the real letter on the wood of the counter where Anne will collect it.
-	var wood := AtlasTexture.new()
-	wood.atlas = preload("res://assets/authoring/postal_sorting_20261208/sorting_counter_closeup.png")
-	wood.region = Rect2(210, 177, 1248, 702)
-	_envelope = TextureRect.new()
-	_envelope.name = "LetterHeldForAnne"
-	_envelope.texture = wood
-	_envelope.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_envelope.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	UI.place(_envelope, self, Rect2(0, 0, 1600, 900))
-	_letter_shadow = TextureRect.new()
-	_letter_shadow.name = "EnvelopeContact"
-	_letter_shadow.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_letter_shadow.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	UI.place(_letter_shadow,_envelope,Rect2(0,0,1500,1500))
-	_letter = TextureRect.new()
-	var face := _letter
-	face.name = "SealedLetter"
-	face.texture = preload("res://scripts/campaign/campaign_art.gd").texture("grandmother_closed")
-	face.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	UI.place(face, _envelope, Rect2(52.5, -459.5, 1500, 1500))
-	face.scale = Vector2.ONE * .71
-	face.pivot_offset=Vector2(750,750)
-	_letter_shadow.pivot_offset=face.pivot_offset
-	_letter_shadow.scale=face.scale
-	_letter_shadow.texture=face.texture
-	face.rotation = -.017
-	_letter_shadow.position = face.position + Vector2(3,6)
-	_letter_shadow.rotation = face.rotation
-	_letter_shadow.modulate = Color(.10,.036,.008,.30)
-	var seal_script = preload("res://scripts/campaign/first_letter_seal.gd")
-	seal_script.add_address(face, seal_script.BODY, locale == "en")
-
-
 func _prepare_bed()->void:
 	_bed=AudioStreamWAV.load_from_file(AudioFeedback.EMOTIONAL_TRACK)
 
@@ -304,23 +261,15 @@ func start_sequence(handoff_cover:Control=null, prepare_arrival:Callable=Callabl
 	_scene_cut.tween_property(self, "modulate:a", 1.0, .82)
 	_scene_cut.tween_callback(_backdrop.show)
 	_video.paused = true
-	# Rest for a beat after the cover has cleared. Dissolve onto an opaque
-	# counter, so there is no dip to black or double fade on the envelope.
+	# Give the paper a beat to settle before the bookshop appears.
 	await _wait_or_skip(1.08)
 	if _skip_requested:
 		await _reveal_and_finish(prepare_arrival)
 		return
-	_envelope.show()
 	_video.self_modulate.a = 1.0
 	_skip_button.modulate.a = 0.0
 	_skip_button.show()
-	_scene_cut = create_tween().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	_scene_cut.tween_property(_first_page, "modulate:a", 0.0, .82)
-	_scene_cut.tween_property(_skip_button, "modulate:a", 1.0, .36).set_delay(.46)
-	_scene_cut.chain().tween_callback(_first_page.queue_free)
-	# The first subtitle still belongs to Grandma at the bookshop.
 	_roll.pivot_offset = _roll.size * .5
-	await _wait_or_skip(LETTER_HOLD)
 	var lines: Array = EN_LINES if locale == "en" else ZH_LINES
 	for scene: int in range(LAST_SCENE):
 		if _skip_requested:
@@ -360,7 +309,7 @@ func _run_to_source(seconds: float) -> void:
 func _pace_source(until: float, duration: float) -> void:
 	_source_limit = until
 	_shot_rate = clampf((until - _video.stream_position) / maxf(duration, .1), .04, 1.0)
-	if _envelope.visible:
+	if is_instance_valid(_first_page):
 		_video.speed_scale = _shot_rate
 	_video.paused = false
 
@@ -377,21 +326,23 @@ func _show_film_memory(scene: int, pages: Array) -> void:
 		_roll.scale = Vector2(.97, .79)
 		_roll.position.y += 40.0
 		_copy.position.y += 40.0
-	var lead := LETTER_DISSOLVE if scene == 0 else (LOFT_EXIT if scene == LOFT_SCENE_INDEX + 1 else 0.0)
+	var lead := BOOKSHOP_DISSOLVE if scene == 0 else (LOFT_EXIT if scene == LOFT_SCENE_INDEX + 1 else 0.0)
 	var tail := FADE_SCROLL if scene == 4 else FADE_INK
 	if scene == LOFT_SCENE_INDEX - 1 or scene == WRITING_SCENE: tail = 0.0
 	var under_loft := scene == LOFT_SCENE_INDEX + 1
 	var overlap := INK_OVERLAP if under_loft else 0.0
 	_pace_source(shot.y, duration + lead - overlap + tail + (.28 if scene == 4 else 0.0))
 	if scene == 0 or under_loft:
-		var outgoing := _envelope if scene == 0 else _loft_scene
+		var outgoing := _first_page if scene == 0 else _loft_scene
 		_scene_cut = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 		_scene_cut.tween_property(outgoing, "modulate:a", 0.0, lead)
-		_scene_cut.tween_callback(outgoing.hide)
 		if under_loft:
+			_scene_cut.tween_callback(outgoing.hide)
 			await _clear_paper(true)
 			await _wait_or_skip(lead - FADE_INK - overlap)
 		else:
+			_scene_cut.parallel().tween_property(_skip_button, "modulate:a", 1.0, .36).set_delay(lead - .36)
+			_scene_cut.tween_callback(_first_page.queue_free)
 			await _wait_for_motion(_scene_cut)
 	elif scene == 4:
 		await _wait_or_skip(.28)

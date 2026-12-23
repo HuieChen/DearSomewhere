@@ -85,9 +85,9 @@ func check_depth()->void:
 	travel_key(KEY_W,true)
 	for i in 120:view._glide(1.0/60)
 	var cruising:float=absf(view.station_velocity)
-	for i in 430:view._glide(1.0/60)
-	verify(cruising>14 and cruising<21.1 and view.station>140,"reaches the enlarged survey without a hard stop")
-	verify(view.station_velocity>8.0 and view.station_velocity<10.0,"eases through the enlarged subject")
+	for i in 275:view._glide(1.0/60)
+	verify(cruising>30 and cruising<34.1 and view.station>148 and view.station<160,"cruise reaches the enlarged survey without a hard stop")
+	verify(view.station_velocity>14.8 and view.station_velocity<15.2,"eases through the enlarged subject")
 	for i in 1800:view._glide(1.0/60)
 	verify(view.station>630 and view.station_velocity>14,"passes a full floating-origin interval")
 	var deep:float=view.station

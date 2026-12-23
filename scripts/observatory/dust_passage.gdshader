@@ -58,7 +58,7 @@ vec4 measured_cloud(vec3 ray,vec3 wind) {
             float edge=smoothstep(.015,.24,shape-shade);
             float fine=texture(grain,curl+vec3(-.17,.16,-.11)).r;
             float fold_light=smoothstep(-.10,.24,folds-fine);
-            vec3 survey_ink=textureLod(survey,vec2(p.x,1.0-p.y),4.5).rgb;
+            vec3 survey_ink=textureLod(survey,vec2(p.x,1.0-p.y),2.0).rgb;
             vec3 color=mix(volume_pigment,max(survey_ink,volume_pigment*.30),.38);
             vec3 bright_edge=mix(volume_pigment,vec3(.61,.79,.93),.48);
             vec3 light=color*(.29+.67*fold_light)+bright_edge*edge*(.62+1.17*fibre);
@@ -127,14 +127,16 @@ void fragment() {
                     *(.50+.82*detail);
                 float ribbon=noise_at(vec3(.027*p.x+.014*p.y+cycle*3.,.028*p.y+coarse*.24,cycle*8.+phase)+wind*.56);
                 float thread=smoothstep(.25,.88,ribbon)*(1.-smoothstep(.12,.31,abs(filament-.52)));
-                float opacity=1.0-exp(-density*stride*(.021+.129*ridges)*(.46+thread));
+                float strand = exp(-abs(filament + detail*.13 - .54)*26.) * (.34+.66*ribbon);
+                float opacity=1.0-exp(-density*stride*(.021+.129*ridges)*(.42+thread+strand));
                 float edge=exp(-abs(bank+1.8)*.24);
                 float lit=clamp(.40+cross_section.x*.022+cross_section.y*.013+.32*coarse,0.0,1.0);
                 vec3 tint=mix(cool_ink,warm_ink,smoothstep(-.72,.8,ridge_angle+.9*(coarse-.5)));
                 vec2 survey_uv=.5+.43*sin(vec2(along,p.z*TAU*4./512.)+cross_section*.045+wind.xy);
-                vec3 sampled=textureLod(survey,survey_uv,4.).rgb;
-                tint=mix(tint,sqrt(max(sampled,vec3(0.0))),.46);
-                vec3 light=tint*(.21+.83*lit+.94*thread)+vec3(.61,.68,.83)*edge*(.2+.8*lit)*thread;
+                vec3 sampled=textureLod(survey,survey_uv,1.8).rgb;
+                tint=mix(tint,sqrt(max(sampled,vec3(0.0))),.39);
+                vec3 rim_light=mix(vec3(.5,.72,1.),vec3(1.,.67,.46),lit);
+                vec3 light=tint*(.16+.82*lit+.85*thread)+rim_light*edge*(.22+.8*lit)*(thread+.85*strand);
                 sum+=transmit*opacity*light;
                 transmit*=1.0-opacity;
                 if (transmit<.025) {break;}

@@ -544,7 +544,7 @@ func resident_cue(id:String)->String:
         var heard:Array=_heard_referrals(journey.token(),journey.work(journey.current_id()))
         if current.get("speaker","")==speaker or (_recognizes_letter(journey.token(),speaker) and speaker not in heard):
             return "news"
-    if id=="community" and journey.token() in ["returned_mayor:2","dog_gift:1","mayor:4"]:return ""
+    if id=="community" and journey.token() in ["returned_mayor:2","dog_gift:1"]:return ""
     if _hosts_visit(id,current):return "delivery"
     if not _paused_visit_for(id,journey.current_id()).is_empty():return "news"
     if not paused_exchange("ambient/"+id).is_empty():return "news"
@@ -584,6 +584,9 @@ func refresh_street_residents()->void:
         if not child.has_meta("campaign_resident") or not child is CanvasItem:continue
         var id:=str(child.get_meta("campaign_resident"))
         if child.has_method("set_daily_stop"):
+            if id=="community":
+                # Anne can stand beside Star South or cici during the same handoff.
+                child.shared_stop_x=_anchor("community_center") if journey.token()=="mayor:4" else INF
             child.set_daily_stop(resident_foot(id) if AuthoredCast.RESIDENTS.has(id) else child.foot,resident_cue(id))
         if child.name=="WednesdayCardReader":
             child.visible=_wednesday_stall() and journey.token()!="anonymous:3"
@@ -1599,6 +1602,8 @@ func _habit_words(id:String)->Array:
             "TarotGuest":return ["等一下，我把牌收好。","Just a second, let me put these away."]
             "record_clerk":return ["还好，是根头发。我以为唱片划了。","Oh, it’s a hair. I thought the record was scratched."]
     match id:
+        "record_clerk":
+            if host.view=="record_store":return ["想把路上录的声音留住吗？去声音手作桌，把录音放上音轨，就能压一张自己的唱片。","Want to keep the sounds you collected? Put a recording on a track at the sound desk and press your own record."]
         "community":
             if int(journey.state.day)==2 and journey.state.events.cat_letter.done and not journey.state.events.food_application.done:
                 return ["给中心买点橘子。南星鼻子可灵了，我得把袋口系好。","I’m getting oranges for the center. Star South can sniff these out. I’d better tie the bag shut."]
@@ -2291,7 +2296,9 @@ func map_letter_note()->String:
             if reading.get("flap_open",false):return host._tr("抽出信纸。","Pull out the letter.")
             return host._tr("拆开艾琳的信。","Open Irene’s letter.")
         "mayor:3":return host._tr("cici 说，可以到餐车窗口买块骨头。南星还在值班台等。","Cici said I could buy a bone at the food truck window. Star South is waiting at the duty desk.")
-        "mayor:4":return host._tr("把骨头带回社区中心。公函还等着南星签收呢。","Take the bone back to the community centre. Star South still has a letter to sign for.")
+        "mayor:4":
+            if journey.bone_given():return host._tr("骨头已经给南星了，找 cici 或南星把签收办完吧。","Star South has the bone. Go back to cici or Star South for the signature.")
+            return host._tr("把骨头带回社区中心。公函还等着南星签收呢。","Take the bone back to the community centre. Star South still has a letter to sign for.")
         "theo:1","theo:2":return host._tr("回邮局查签收单，找上周北岸寄来的信。","Check the post office log for last week’s North Shore mail.")
         "theo:3":return host._tr("把找着的生日卡带回唱片店，留给 Theo 自己拆。","Take the birthday card back to Theo at the record shop. He can open it himself.")
         "recipe:3":return host._tr("回餐车找咸鱼拿照片。","Get the photo from Xianyu at the food truck.")
@@ -3397,7 +3404,9 @@ func _short_task(full:String)->String:
         "recipe:0":return host._tr("餐车找咸鱼","Food truck\nMeet Xianyu")
         "recipe:3":return host._tr("餐车找咸鱼","Food truck\nMeet Xianyu")
         "mayor:3":return host._tr("餐车窗口买骨头","Food truck\nBuy a bone")
-        "mayor:4":return host._tr("带骨头回社区中心","Community center\nBring the bone")
+        "mayor:4":
+            if journey.bone_given():return host._tr("回社区中心签收","Community center\nGet the signature")
+            return host._tr("带骨头回社区中心","Community center\nBring the bone")
         "theo:0","theo:3":return host._tr("唱片店找 Theo","Record shop\nMeet Theo")
         "radio:0","radio:3":return host._tr("去树下的棋摊","Visit the chess table")
         "portfolio:0","cover_letter:0":return host._tr("居民楼找周晓六","Sea Steps flats\nMeet Saturday")

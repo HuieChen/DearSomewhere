@@ -1398,6 +1398,10 @@ func visit(day:int,place:String,minute:int)->void:
 			verify(pan._oil_spots.any(func(p):return p.distance_to(aim)<50),"oil lands at the aimed point")
 		else:
 			await click(flow.rack.get_node("Season_oil"),view)
+			await create_timer(.16).timeout
+			verify(flow.pours._pour_tail>0 and flow.pours._spray>0 and flow.pours._last_spice=="oil" and not flow.pours._powder,"quick tap visibly tips and pours the oil")
+			if w.audio.focused and not w.audio.muted:verify(w.audio.effects.plate_contact.playing,"first oil contact plays a hiss")
+			await snap("oil-flow")
 		await create_timer(.8).timeout
 		verify(game.session.dish.any(func(d):return d.id=="oil"),"oil actually lands")
 		if day==2 and "--press-board" in OS.get_cmdline_user_args():
@@ -1409,6 +1413,13 @@ func visit(day:int,place:String,minute:int)->void:
 	var ignition := Time.get_ticks_msec()
 	await heat(view,3)
 	verify(game.session.heating,"burner on")
+	if day==4:
+		await click(pan.get_node("SeasonFromPan"),view)
+		await click(flow.rack.get_node("Season_cumin"),view)
+		await create_timer(.21).timeout
+		verify(flow.pours._powder and flow.pours._spray>0 and game.session.heating and game.session.dish.any(func(d):return d.id=="cumin"),"powder falls while the stove is on")
+		await snap("cumin-on-heat")
+		await click(pan.get_node("SeasonFromPan"),view)
 	if day==1 and "--smoke" in OS.get_cmdline_user_args():
 		await check_pan_smoke(view,batch[0])
 		return
@@ -1531,6 +1542,7 @@ func visit(day:int,place:String,minute:int)->void:
 		for piece in batch:
 			var plate_point:Vector2=(piece.position-w.plate.center)/game._plating_canvas.PLATE_WORLD_RADII
 			verify(plate_point.length()<=1.0,"plate anchor survived the pan physics tick")
+	if day!=3:verify(game.session.presentation.vessel=="plate","without water the kitchen defaults to a plate")
 	await snap("plate")
 	check_plate_slip(game)
 	if pepper_paint:
@@ -1548,7 +1560,9 @@ func visit(day:int,place:String,minute:int)->void:
 			verify(game._plating_canvas._visuals[part.get_instance_id()].art._skin.texture==onion_paint,"plating keeps the onion painting")
 		await check_quick_dressing(view)
 	if day==3 and "--bowl-retry" in OS.get_cmdline_user_args():
-		var stock:float=w.pan.water_ml
+		var stock:float=w.pan.water_ml+float(game.session.presentation.get("broth_ml",0))
+		verify(game.session.presentation.vessel=="bowl" and game.session.presentation.get("broth_ml",0.0)>0.0,"added water is served in a filled bowl")
+		await snap("auto-soup")
 		var serveware:Dictionary={}
 		for control in game.modal.find_children("*","Button",true,false):
 			for label in ["平盘","汤碗","从锅盛汤（100 ml）","汤倒回锅"]:
@@ -1559,6 +1573,7 @@ func visit(day:int,place:String,minute:int)->void:
 		var bowl:Button=serveware["汤碗"]
 		var ladle:Button=serveware["从锅盛汤（100 ml）"]
 		if flow.english:verify(serveware["汤倒回锅"].text=="Pour broth back","distinguish broth transfer from returning to cook")
+		await click(serveware["汤倒回锅"],view)
 		await click(bowl,view)
 		await create_timer(.15).timeout
 		if not verify(bowl.button_pressed and ladle.is_visible_in_tree(),"bowl opens ladle"):return
@@ -1876,6 +1891,8 @@ func visit(day:int,place:String,minute:int)->void:
 	verify(receipts is Dictionary and receipts.get(shift_id,{}).get("served",-1)==served,"same guest count saved on exit")
 	verify(host.view=="world" and not is_instance_valid(host.modal) and host.walker.manual_enabled,"street control restored")
 	verify(host._street_road==street and host.stage.visible and Engine.physics_ticks_per_second==before,"restore street and physics")
+	if served>0:
+		verify(preload("res://scripts/campaign/chef_favour.gd").has_served(host.core.save_path),"returning to Xianyu uses the existing shift receipt")
 
 func run()->void:
 	change_scene_to_file("res://scenes/final_slice.tscn")

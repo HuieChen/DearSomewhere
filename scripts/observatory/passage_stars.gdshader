@@ -22,14 +22,14 @@ void vertex() {
     vec2 motion = (step_eye.xy + p.xy * step_eye.z / depth) / max(depth - step_eye.z, .4);
     float speed = length(motion);
     vec2 axis = speed > .00001 ? motion / speed : vec2(1.,0.);
-    float tail = min(speed, .012);
+    float tail = min(speed, .037);
     span_ratio = tail / radius;
     vec2 local = vec2(mix(-radius, radius + tail, UV.x), VERTEX.y * 2. * radius);
     stamp = local / radius;
     vec2 offset = mat2(axis, vec2(-axis.y,axis.x)) * local;
     POSITION = PROJECTION_MATRIX * vec4(p + vec3(offset * depth, 0.), 1.);
     prominence = smoothstep(.072, .19, width);
-    visibility = .68 * smoothstep(11., 34., -p.z) * (1. - smoothstep(158., 229., length(p)));
+    visibility = .85 * smoothstep(3.5, 17., -p.z) * (1. - smoothstep(158., 229., length(p)));
 }
 void fragment() {
     float x = clamp(stamp.x, 0., span_ratio);

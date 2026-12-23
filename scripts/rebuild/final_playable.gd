@@ -234,6 +234,9 @@ func _exit_tree()->void:
 func _tr(zh:String,en:String) -> String:
 	return en if is_instance_valid(preferences) and preferences.values.language=="en" else zh
 func _apply_audio_preferences() -> void:
+	var device:String=preferences.values.output_device
+	if device!="Default" and device not in AudioServer.get_output_device_list():device="Default"
+	if AudioServer.output_device!=device:AudioServer.output_device=device
 	var index:=AudioServer.get_bus_index("Master");var master:float=preferences.values.master
 	AudioServer.set_bus_volume_db(index,linear_to_db(maxf(master,0.0001)));AudioServer.set_bus_mute(index,master<=0.0)
 	sound.set_volumes(preferences.values.music,preferences.values.sfx,preferences.values.get("ambience",preferences.values.sfx))
@@ -246,7 +249,7 @@ func _apply_preference(key:String,_value:Variant) -> void:
 		if view in SHOP_INTERIORS and is_instance_valid(stage):_refresh_shop_language()
 		if view=="bookstore" and is_instance_valid(stage):Bookshop.refresh_language(self)
 		_refresh_language_dialogue()
-	if key in ["master","music","sfx","ambience"]:_apply_audio_preferences()
+	if key in ["output_device","master","music","sfx","ambience"]:_apply_audio_preferences()
 	elif key=="sensitivity":
 		if is_instance_valid(modal) and modal.get("interaction_sensitivity") != null:modal.interaction_sensitivity=float(_value)
 	elif key in ["display_mode","resolution"]:
@@ -1002,8 +1005,7 @@ func _mount_morning_mossner()->void:
 	shadow.show_behind_parent=true
 	UI.place(shadow,bubble,Rect2(Vector2(3,4),bubble_size))
 	var cue:=Label.new()
-	var first_shift:bool=campaign.journey.token()=="grandmother:0"
-	cue.text=_tr("交谈","Talk") if first_shift else "..."
+	cue.text="..."
 	cue.add_theme_color_override("font_color",Color("4a3a32"))
 	cue.add_theme_font_size_override("font_size",38)
 	cue.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
@@ -1482,6 +1484,7 @@ func _offer_shop_entry(place: String) -> void:
 	dialogue.cue.connect(sound.play)
 	dialogue.closed.connect(_close)
 	var line := _tr("我先进去，你跟我来。", "I'll open the shop. Come on in.")
+	if place=="record_store":line=_tr("进来吧！声音手作桌上能把录音做成唱片。名字和封面都由你来定。","Come in! You can press your recordings into a record at the sound desk. Pick a title and a cover, too.")
 	dialogue.configure(_tr(speaker, localized), line, [
 		{"id":"enter_shop", "text":_tr("跟你进店", "Follow inside")},
 		{"id":"chat", "text":_tr("聊一会儿", "Stay and chat")},
@@ -3752,6 +3755,25 @@ func _settings_page(return_to_pause:bool=true) -> void:
 	settings.quit_requested.connect(_request_quit)
 	settings.cue.connect(sound.play)
 	settings.water_audio.connect(sound.play_water_touch)
+	settings.preview_audio.connect(func(channel:String):
+		var player:=settings.get_node_or_null("Listen") as AudioStreamPlayer
+		if player==null:
+			player=AudioStreamPlayer.new()
+			player.name="Listen"
+			settings.add_child(player)
+		player.stop()
+		player.bus={"master":"Master","music":sound.MUSIC_BUS,"sfx":sound.SFX_BUS,"ambience":sound.AMBIENT_BUS}.get(channel,"Master")
+		player.stream=sound.music.stream if channel=="music" else (sound.ambience.stream if channel=="ambience" else sound._stream("paper_1.wav"))
+		if player.stream==null:return
+		player.volume_db=-7
+		player.play()
+		var fade:Tween=settings.get_meta("listen_fade") if settings.has_meta("listen_fade") else null
+		if fade!=null and fade.is_valid():fade.kill()
+		fade=settings.create_tween()
+		settings.set_meta("listen_fade",fade)
+		fade.tween_interval(1.2)
+		fade.tween_property(player,"volume_db",-55.0,.35)
+		fade.tween_callback(player.stop))
 	sound.settings_music(true)
 	sound.play("paper")
 	if return_pause:
@@ -4011,7 +4033,11 @@ func _food_truck_offer()->void:
 	dialogue.advanced.connect(func():favour.present(dialogue,int(dialogue.get_meta("favour_page",0))+1))
 	dialogue.closed.connect(func():favour.clear(dialogue))
 	dialogue.tree_exiting.connect(func():favour.clear(dialogue))
-	favour.present(dialogue,campaign.track_exchange(dialogue,"favour","favour_page",favour.LINES.size()))
+	var page:int=campaign.track_exchange(dialogue,"favour","favour_page",favour.LINES.size())
+	if favour.has_served(core.save_path):
+		dialogue.set_meta("truck_return",true)
+		page=favour.LINES.size()-1
+	favour.present(dialogue,page)
 	dialogue.chosen.connect(func(id:String):
 		if id == "cook": _after_shop_conversation(dialogue, _begin_shop_escort.bind("food_truck"))
 		elif id == "chat": _after_shop_conversation(dialogue, _chef_conversation.bind(0, false, true))

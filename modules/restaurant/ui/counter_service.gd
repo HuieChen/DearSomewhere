@@ -343,6 +343,7 @@ func resume() -> void:
 		recipes.show()
 	elif phase == "feedback":
 		phase = "next"
+		pours.added_water=false
 		front.show()
 		w.hide()
 		for child in w._foods.get_children():
@@ -601,7 +602,12 @@ func dish() -> void:
 	phase = "plate"
 	for id:String in ["ketchup","mayonnaise","mustard","chili_sauce","soy_sauce","honey","sesame_oil","vinegar","salt","pepper","cumin","curry"]:
 		_bottle(id)
+	# Serve the actual remaining broth once, before placing the solid portions.
+	# Returning to the stove transfers this same liquid back to the pan.
+	var soup:bool = pours.added_water and game.world.pan.water_ml>.001
+	game.session.presentation["vessel"] = "bowl" if soup else "plate"
 	game._show_plating()
+	if soup: game._transfer_broth_to_bowl(750.0)
 	var all_food: Array = []
 	for b in game.world._foods.get_children():
 		if b.get_meta("enrolled",false) and not b.is_queued_for_deletion():
@@ -774,6 +780,8 @@ func _pour(id:String, at:Vector2, measured:bool) -> bool:
 		game.pan_closeup.note("加不进去了。","No more room.")
 		return false
 	game.pan_closeup.aim_portion(portion,at)
+	if pour_time<=0:
+		w.audio.play_seasoning_contact(id,w.get_dispense_mode(item),true)
 	pour_time = .24
 	pour_cooldown = .32
 	w.audio.ui_dispense_id = id
@@ -838,6 +846,7 @@ func _process(delta:float) -> void:
 			else: _order()
 		return
 	pour_cooldown = maxf(0,pour_cooldown-delta)
+	if phase in ["board","pan"] and game.world.pan.water_ml<=.001: pours.added_water=false
 	if phase=="board" and game.world.pan.rim_water_ml>.0001:
 		# Switching views closes the tap. Only displaced broth drains off the lip.
 		game.world.pan.advance_water(delta)

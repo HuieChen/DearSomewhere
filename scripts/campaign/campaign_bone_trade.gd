@@ -232,6 +232,29 @@ func _change_quantity(delta:int)->void:
     decrease.disabled = quantity<=1
     increase.disabled = quantity>=State.MAX_BONE_QUANTITY
 
+static func purchase_words(count:int,en:bool)->String:
+    if count<2:return ""
+    if count<=3:return "A big customer, eh!" if en else "大客户来了！"
+    return "Well, well! Where’d you strike it rich?" if en else "哟，去哪儿发财了？"
+
+func _purchase_reply(count:int)->void:
+    var words:=purchase_words(count,_tr("zh","en")=="en")
+    if words.is_empty():return
+    # The purchase is already saved. Let Anne move straight on or open the bag.
+    var reply:=_caption(campaign.host.stage,_tr("咸鱼　","Xianyu   ")+words,Rect2(),26)
+    reply.name="BonePurchaseReply"
+    reply.add_theme_font_override("font",UI.ACTION_FONT)
+    reply.add_theme_stylebox_override("normal",UI.Fittings.stock("ticket",UI.STOCK_TINT,Vector2(28,12)))
+    reply.reset_size()
+    reply.position=Vector2(930-reply.size.x*.5,352)
+    reply.z_index=8
+    reply.mouse_filter=Control.MOUSE_FILTER_IGNORE
+    var tween:=reply.create_tween()
+    tween.tween_property(reply,"position:y",336.0,.18).set_trans(Tween.TRANS_SINE)
+    tween.tween_interval(3.0)
+    tween.tween_property(reply,"modulate:a",0.0,.24)
+    tween.tween_callback(reply.queue_free)
+
 func _confirm()->void:
     if locked:
         return
@@ -239,6 +262,7 @@ func _confirm()->void:
     if purchase:
         var error:String = campaign.complete(expected_token,{"quantity":quantity},"food_truck")
         if error.is_empty():
+            _purchase_reply(quantity)
             return
     elif campaign.at("community_center") and campaign.journey.give_bone(expected_token,"community_center"):
         campaign.host.sound.play("paper")

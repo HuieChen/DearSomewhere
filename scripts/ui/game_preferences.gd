@@ -1,7 +1,7 @@
 extends Node
 ## Validated, atomic preferences; independent from campaign and physical mail saves.
 signal changed(key:String,value:Variant)
-const DEFAULTS={"language":"zh","display_mode":"windowed","resolution":"auto","master":1.0,"music":0.75,"sfx":0.85,"ambience":0.85,"sensitivity":1.0,"text_speed":"instant"}
+const DEFAULTS={"output_device":"Default","language":"zh","display_mode":"windowed","resolution":"auto","master":1.0,"music":0.75,"sfx":0.85,"ambience":0.85,"sensitivity":1.0,"text_speed":"instant"}
 const ENUMS={"language":["zh","en"],"display_mode":["windowed","fullscreen","borderless"],"resolution":["auto","1280x720","1600x900","1920x1080"],"text_speed":["slow","normal","fast","instant"]}
 var path:="user://final_v2/preferences_v1.json"
 var values:Dictionary=DEFAULTS.duplicate(true)
@@ -29,6 +29,8 @@ func load_settings() -> bool:
 		dirty=true
 	loaded=true;return true
 func _valid(key:String,value:Variant) -> Variant:
+	if key=="output_device":
+		return str(value) if value is String and value in AudioServer.get_output_device_list() else "Default"
 	if ENUMS.has(key):return value if value is String and value in ENUMS[key] else DEFAULTS[key]
 	if not (value is float or value is int) or not is_finite(float(value)):return DEFAULTS[key]
 	var number:=clampf(float(value),0.5,2.0) if key=="sensitivity" else clampf(float(value),0.0,1.0)

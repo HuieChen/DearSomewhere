@@ -108,7 +108,7 @@ func run()->void:
 		if mark!=MARKS.size():failures.append(name+" incomplete sampled route")
 		if updated and float(differences.get("384",100.0))>4.0:failures.append(name+" sky discontinuity at origin wrap")
 		report[name]={"frame_difference":differences,"max_deg":angle,"top_speed":cap,"at_150_s":at_subject,"near_speed":near_speed,"coast":coast}
-		if updated and (step>=2400 or cap>21.05 or near_speed<8 or near_speed>9 or coast>1.6 or coast<0 or view.gliding):
+		if updated and (step>=2400 or cap<33 or cap>34.05 or near_speed<14.8 or near_speed>15.2 or coast>1.6 or coast<0 or view.gliding):
 			failures.append(name+" speed profile or coast")
 	# Move the same distance through three lenses. Compare the projected
 	# position of a point near the centre with the actual pointer distance.
@@ -132,13 +132,13 @@ func run()->void:
 		for j in 45:mouse(MOUSE_BUTTON_WHEEL_UP,true);mouse(MOUSE_BUTTON_WHEEL_UP,false)
 		for j in 60:view._glide(1.0/60)
 		report.wheel_burst=view.station
-		if view.station>3.01 or view.gliding:failures.append("wheel backlog")
+		if view.station<5.95 or view.station>6.01 or view.gliding:failures.append("wheel backlog")
 		key(KEY_W,true)
 		for j in 180:view._glide(1.0/60)
 		var before:float=view.station
 		view._glide(.25)
 		report.late_step=view.station-before
-		if view.station-before>1.06:failures.append("late frame catch-up")
+		if view.station-before>1.17:failures.append("late frame catch-up")
 		view.toggle_mount()
 		key(KEY_W,false)
 		var locked:Transform3D=view.space.camera.transform
@@ -149,11 +149,13 @@ func run()->void:
 		await create_timer(.68).timeout
 		key(KEY_S,false)
 		mouse(MOUSE_BUTTON_LEFT,false)
+		var previous_lens:float=view.distance
 		mouse(MOUSE_BUTTON_WHEEL_DOWN,true)
 		mouse(MOUSE_BUTTON_WHEEL_DOWN,false)
 		await create_timer(.22).timeout
 		if view.space.camera.transform!=locked or view.flow_seconds!=wind or view.gliding:
 			failures.append("anchored view moved")
+		if view.distance<=previous_lens:failures.append("fixed mount wheel did not widen field")
 		await shot("held-zh")
 		view.refresh_language("en")
 		await shot("held-en")

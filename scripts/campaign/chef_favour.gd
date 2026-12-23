@@ -7,6 +7,13 @@ const LINES := [
 	["咸鱼", "Xianyu", "咳，围裙给你！胡萝卜在冰箱里，柜里有纸卷。来吃饭的都是街坊，做什么先问问他们。", "Apron's yours! Carrots in the fridge; rolls up top. Ask the neighbours what they'd like."],
 	["咸鱼", "Xianyu", "我去肝升级材料，有事喊我！要是他刚好在表白……等他讲完再喊。", "Off to grind his upgrades! Shout if you need me. Unless he's confessing his love. Let him finish first."]
 ]
+static func has_served(save_path:String)->bool:
+	var ledger:=preload("res://modules/restaurant/storage/kitchen_archive.gd").read(save_path.get_basename()+"_kitchen/shifts.json",TYPE_DICTIONARY)
+	if ledger.value is Dictionary:
+		for shift in ledger.value.values():
+			if shift is Dictionary and int(shift.get("served",0))>0:return true
+	return false
+
 
 static func present(dialogue: Control, page: int) -> void:
 	page = clampi(page, 0, LINES.size()-1)
@@ -15,6 +22,8 @@ static func present(dialogue: Control, page: int) -> void:
 	dialogue.set_meta("favour_page",page)
 	var en: bool = dialogue.locale == "en"
 	var line: Array = LINES[page]
+	if dialogue.get_meta("truck_return",false):
+		line=["咸鱼","Xianyu","刚才多亏你啦！围裙还在老地方，要再做一份吗？","Thanks for helping out! Your apron’s right where you left it. Fancy another shift?"]
 	var choices: Array = []
 	if page == LINES.size()-1:
 		choices = [{"id":"cook","text":"I'll cover for you" if en else "我来帮你看餐车"},

@@ -43,6 +43,12 @@ func run()->void:
     quit(0 if errors.is_empty() else 1)
 
 func _run_route(locale:String)->void:
+    var price_lines=preload("res://scripts/campaign/campaign_bone_trade.gd")
+    var english:bool=locale=="en"
+    verify(price_lines.purchase_words(1,english)=="","one bone keeps the original exchange")
+    for n in range(2,10):
+        var word:String=("big customer" if english else "大客户") if n<4 else ("rich" if english else "发财")
+        verify(price_lines.purchase_words(n,english).contains(word),"matching customer reaction for "+str(n))
     host = Host.new()
     host.allow_display_changes = false
     root.add_child(host)
@@ -95,6 +101,10 @@ func _run_route(locale:String)->void:
     await click("BuyBones")
     if not verify(journey.bone_count()==2 and journey.token()=="mayor:4","purchase stores exactly the selected quantity"):
         return
+    var reply:=node("BonePurchaseReply") as Label
+    verify(reply!=null and reply.text.contains("大客户" if locale=="zh" else "big customer"),"two bones get Xianyu’s greeting")
+    await settle(.25)
+    await shot(locale+"_reply")
     var old_save := Journey.new()
     old_save.path = save_base+"/legacy-campaign.json"
     old_save.state = journey.state.duplicate(true)
@@ -189,7 +199,18 @@ func _run_route(locale:String)->void:
     restored.path=journey.path
     verify(restored.load_journey() and restored.bone_given() and restored.bone_count()==1,"handoff consumes exactly one and survives reload")
     verify(not journey.give_bone(journey.token(),"community_center"),"repeat submission rejected")
-    await click("BoneHandoffContinue")
+    if locale=="zh":
+        await click("CloseBoneTrade")
+        await settle(.45)
+        var clerk:=host._street_road.world.get_node("Resident_community") as Control
+        verify(clerk.is_visible_in_tree() and clerk.portrait.is_visible_in_tree() and clerk.bubble.is_visible_in_tree(),"Cici is still available after giving the bone")
+        await shot(locale+"_back_at_cici")
+        await click_at(clerk.bubble.get_global_rect().get_center())
+        var deadline:=Time.get_ticks_msec()+5000
+        while node("CampaignStationery")==null and Time.get_ticks_msec()<deadline:await process_frame
+        verify(journey.bone_count()==1 and node("GiveBone")==null,"return through Cici never repeats the handoff")
+    else:
+        await click("BoneHandoffContinue")
     var receipt := node("CampaignStationery")
     verify(receipt!=null and receipt.size.y<400,"paw-print choice uses a short centered paper slip")
     verify(node("Authored_cici_closed")!=null,"the pink envelope is present when choosing the signer")

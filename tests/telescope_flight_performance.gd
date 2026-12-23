@@ -23,9 +23,9 @@ func aim(z:float,speed:float,heading:float=0.0)->void:
 
 func preview_speed(z:float)->float:
 	if z==0.0:return 0.0
-	return 8.5 if z>=135.0 and z<165.0 else 21.0
+	return Viewer.CLOSE_SPEED if z>=135.0 and z<165.0 else Viewer.CRUISE_SPEED
 
-# Keep the original 52-unit stress pass for an identical workload across versions.
+# Sample the current flight profile. The same station keeps the same dust phase across versions.
 func measure(label:String,z:float,speed:float)->void:
 	var elapsed:Array[float]=[]
 	var start:=Time.get_ticks_usec()
@@ -60,9 +60,9 @@ func run()->void:
 	report.window=str(root.size)
 	report.gpu=RenderingServer.get_video_adapter_name()
 	await measure("turn",0,0)
-	await measure("approach",12,52)
-	await measure("interior",164,52)
-	await measure("cruise",390,52)
+	await measure("approach",12,Viewer.CRUISE_SPEED)
+	await measure("interior",164,Viewer.CLOSE_SPEED)
+	await measure("cruise",390,Viewer.CRUISE_SPEED)
 	for z in [0,56,145,195,284,405,478,535]:
 		await process_frame
 		aim(z,preview_speed(z))
@@ -106,7 +106,7 @@ func run()->void:
 	await RenderingServer.frame_post_draw
 	if str(view.render.size)!=report.preview:failures.append("restore viewport")
 	if view.space.has_method("expose_motion"):
-		if stations.min()<67 or stations.max()>70 or stations.max()-stations.min()>.02:failures.append("gentle cruise distance")
+		if stations.min()<104 or stations.max()>105 or stations.max()-stations.min()>.02:failures.append("gentle cruise distance")
 		view.reset_view()
 		var press:=InputEventMouseButton.new()
 		press.button_index=MOUSE_BUTTON_LEFT
@@ -128,7 +128,7 @@ func run()->void:
 		for i in 150:view._glide(1.0/60)
 		root.push_input(drag)
 		for i in 25:view._glide(1.0/60)
-		if view.station_velocity<18.0 or view.station_velocity>21.1:failures.append("steer during cruise")
+		if view.station_velocity<32.0 or view.station_velocity>34.1:failures.append("steer during cruise")
 		root.push_input(release)
 		for i in 60:view._glide(1.0/60)
 		var path:Vector3=view.space.starfield.material_override.get_shader_parameter("exposure_path")

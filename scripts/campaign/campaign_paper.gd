@@ -1360,6 +1360,9 @@ func _inspection() -> void:
             notice.text=_tr("先把贺卡打开听一听。","Open the card and listen first.")
             return
         notice.text=""
+        if expected_token=="mayor:2" and page not in seen:
+            notice.text=_mayor_lens_hint()
+            return
         # The two marked-up passages already show the comparison on the sheets.
         if folio=="comparison" or expected_token=="old_quarrel:0":return
         if page in seen and not is_instance_valid(desk.ledger_margin):
@@ -1391,6 +1394,10 @@ func _search_question(entry:Dictionary,english:bool)->String:
         "blank:0":return _tr("布面上还能辨出字吗？","Can you make out any lettering on the fabric?")
     return entry.question[int(english)]
 
+func _mayor_lens_hint()->String:
+    if page==0:return _tr("用放大镜看看照片旁的「南星」两个字。","Move the lens over “Star South” beside the photo.")
+    return _tr("用放大镜看看签收单上的「南星」两个字。","Move the lens over “Star South” on the delivery stub.")
+
 func _invite_inspection(desk:Desk)->void:
     if not last_save_notice.is_empty() or not is_instance_valid(desk):return
     if is_instance_valid(desk.trace) and not desk.trace.ready_to_read:
@@ -1400,6 +1407,9 @@ func _invite_inspection(desk:Desk)->void:
     # travelling back to the tool tray. Never centre the lens on the answer.
     var hint:=_tr("把镜片移到纸上的痕迹。","Move the lens over a mark.")
     if not desk.carrying:desk.take_from_tray()
+    if expected_token=="mayor:2":
+        notice.text=_mayor_lens_hint()
+        return
     notice.text=hint
     desk.lens.visibility_changed.connect(func():
         if is_instance_valid(desk) and desk.get_parent()==area and notice.text==hint:

@@ -50,12 +50,17 @@ var _bottle_preview: Sprite2D
 var _bottle_angle := 0.0
 var _pour_side := 1.0
 var _ceramic: Texture2D
+var _surface_light:Node2D
 
 func _ready() -> void :
 	_ceramic = Sprites.gear(1)
 	custom_minimum_size = custom_minimum_size.max(Vector2(680, 360))
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	clip_contents = true
+	_surface_light=Node2D.new()
+	_surface_light.z_index=2
+	add_child(_surface_light)
+	_surface_light.draw.connect(_paint_surface)
 	for underneath in [true, false]:
 		var ink := preload("res://modules/restaurant/world/plate_sauce.gd").new()
 		ink.canvas = self
@@ -569,7 +574,7 @@ func _input(event: InputEvent) -> void :
 				var spice := _seasoning_mode()
 				if not _seasoned_this_press:
 					if _apply_seasoning(.20 if spice == "powder" else .35, spice):
-						game.world.audio.play_plate_contact(game.world.audio._dispense_bank(spice,sauce_id),1.08,-15.0)
+						game.world.audio.play_seasoning_contact(sauce_id,spice,false)
 				else:
 					_finish_drizzle(spice)
 		var moved := false
@@ -853,7 +858,39 @@ func _notification(what: int) -> void :
 	if what == NOTIFICATION_WM_WINDOW_FOCUS_OUT: stop_gesture()
 func _exit_tree() -> void : stop_gesture()
 
+func _paint_surface()->void:
+	var data:=presentation_data()
+	var ml:=float(data.get("broth_ml",0))
+	if ml<=.001 or data.get("vessel","plate")!="bowl":return
+	var fill:=sqrt(clampf(ml/750.0,0,1))
+	var surface:=radius()*lerpf(.82,.975,fill)
+	if surface.x<=0 or surface.y<=0:return
+	var mid:=center()+Vector2(0,_ceramic_rect().size.y*.088*.38)
+	var broth:=preload("res://modules/restaurant/domain/broth_appearance.gd").colour(data.get("broth_appearance",{}),ml)
+	var layer:=_surface_light
+	layer.draw_set_transform(mid,0,surface/200.0)
+	# Coloured light sits above the food but below the spoon and garnish.
+	layer.draw_circle(Vector2.ZERO,199.0,Color(broth,.09+.11*fill),true,-1,true)
+	for bead:Vector3 in [Vector3(-124,62,7),Vector3(-110,74,3),Vector3(121,-72,5),Vector3(136,-68,2),Vector3(130,64,4),Vector3(-69,-137,4)]:
+		var p:=Vector2(bead.x,bead.y)
+		layer.draw_circle(p,bead.z,Color("f8c362",.42),true,-1,true)
+		layer.draw_arc(p,bead.z,-2.96,-.78,10,Color("fff2cd",.82),1.4,true)
+	layer.draw_arc(Vector2.ZERO,174,3.89,4.46,30,Color("fff3cf",.55),3.7,true)
+	layer.draw_arc(Vector2.ZERO,175,4.52,4.65,12,Color("fff3cf",.64),2.7,true)
+	layer.draw_set_transform(Vector2.ZERO)
+	for record in _visuals.values():
+		if not is_instance_valid(record.body) or record.body.has_meta("liquid_state") or (_lifted and selected==record.body):continue
+		var band:=_contact_band(record,_paint_bounds(record))
+		var foot:=band.get_center()
+		var r:=minf(band.size.x*.46,(1-((foot-mid)/surface).length())*surface.y)
+		if r<6:continue
+		layer.draw_set_transform(foot,0,Vector2(1,.36))
+		layer.draw_arc(Vector2.ZERO,r,.14,2.94,18,Color(broth,.6),5,true)
+		layer.draw_arc(Vector2.ZERO,r,.45,1.95,14,Color("fff1b8",.69),2,true)
+		layer.draw_set_transform(Vector2.ZERO)
+
 func _draw() -> void :
+	if is_instance_valid(_surface_light):_surface_light.queue_redraw()
 	if render_only and game._modal_kind != "dish_showcase":
 		draw_texture_rect(preload("res://modules/restaurant/assets/truck_art.gd").texture("worktop"), Rect2(Vector2.ZERO, size), false)
 	var presentation := presentation_data()
@@ -861,10 +898,13 @@ func _draw() -> void :
 		# Match the glazed rim and brush grain of the authored ceramic.
 		# The second, lower rim is the wall of the deep bowl.
 		var rim := _ceramic_rect()
-		var recess := Vector2(0,rim.size.y*.043)
+		var recess := Vector2(0,rim.size.y*.088)
 		var well := radius()
 		if _ceramic:
-			draw_texture_rect(_ceramic,Rect2(rim.position+recess,rim.size),false,Color("a99783"))
+			for i in range(5,0,-1):
+				var depth:=i*.2
+				var wall:=Rect2(rim.position+recess*depth,rim.size).grow_individual(-rim.size.x*.028*depth,0,-rim.size.x*.028*depth,0)
+				draw_texture_rect(_ceramic,wall,false,Color("dac0a1").lerp(Color("997457"),depth))
 			draw_texture_rect(_ceramic,rim,false)
 		_ellipse(center(),well,Color(.43,.29,.15,.23))
 		_ellipse(center()+recess*.32,well*.95,Color(.62,.47,.26,.23))

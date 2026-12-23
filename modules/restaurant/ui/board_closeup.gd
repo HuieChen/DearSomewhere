@@ -49,7 +49,7 @@ var _anchor := GRIP
 var _grip_offset := Vector2.ZERO
 var _rise_start := Vector2.INF
 # A short tap may finish before the knife has crossed from the rail.
-const REACH_TIME := .12
+const REACH_TIME := .095
 var _reach_from := Vector2.INF
 var _reach_elapsed := 0.0
 var _tap_released := false
@@ -101,7 +101,7 @@ var _dwell := 0.0
 var _hits := 0
 var _held_batch := ""
 var _last_contact := Vector2.INF
-const HOLD_TIME := .26
+const HOLD_TIME := .235
 const CUT_SPACING := 48.0
 
 func _ready() -> void:
@@ -478,6 +478,10 @@ func _knife_pose(parked := false, heading := _angle) -> Transform2D:
 	var rock := lerpf(.006,.028,_cut_resistance)*sink
 	var angle := heading + rock + 2.0*(EDGE_TIP-EDGE_HEEL).angle()
 	var at := _blade + Vector2(0,5*sink)
+	# Lift only during the approach. Land on the selected point without
+	# dragging the blade backwards along the cut on mouse release.
+	if _reach_from.is_finite():
+		at.y -= 16.0*sin(PI*clampf(_reach_elapsed/_reach_time,0,1))
 	if _reach_from.is_finite():
 		at = _reach_from.lerp(at+_step_over,smoothstep(0.0,_reach_time,_reach_elapsed))
 	if not _armed and not parked:
@@ -488,7 +492,7 @@ func _knife_pose(parked := false, heading := _angle) -> Transform2D:
 		# Reach the near end, draw through, then lift back to the mouse.
 		# Both endpoints have zero offset, even on an extra-wide vegetable.
 		var phase := 1.0-_bounce/_contact_time
-		var feed := smoothstep(0.0,.48,phase)*(1.0-smoothstep(.48,1.0,phase))
+		var feed := smoothstep(0.0,.32,phase)*(1.0-smoothstep(.55,1.0,phase))
 		var draw := smoothstep(0.0,.24,phase)*(1.0-smoothstep(.76,1.0,phase))
 		at += _step_over*(1.0-smoothstep(0.0,.48,phase))
 		at += feed*_press_shift + draw*_draw_through*(smoothstep(.24,.76,phase)-.5)
@@ -667,7 +671,7 @@ func _begin_cut(p:Vector2, follow := false) -> void:
 	if not _armed or follow:
 		_reach_from = _knife_pose()*EDGE_CENTRE
 		_reach_elapsed = 0.0
-		_reach_time = REACH_TIME if not _armed else clampf(_reach_from.distance_to(p)/5800.0,.066,.112)
+		_reach_time = REACH_TIME if not _armed else clampf(_reach_from.distance_to(p)/6400.0,.05,.095)
 	_step_over = Vector2.ZERO
 	if not _armed:
 		_armed = true

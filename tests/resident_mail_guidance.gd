@@ -52,6 +52,10 @@ func run()->void:
         verify(action.get_theme_stylebox("normal") is StyleBoxTexture and action.get_theme_stylebox("disabled") is StyleBoxTexture,"day %s inspect action has paper in both states"%j.state.day)
         print("INSPECTION ",j.state.day," ",j.token()," paper states verified")
     var stub=paper_at("mayor",2)
+    await settle()
+    var expected_name:="Star South" if en else "南星"
+    verify(stub.notice.is_visible_in_tree() and stub.notice.text.contains(expected_name),"the first hint points to the name on the photo")
+    await shot("nanxing-photo")
     stub.answer.seen=[0]
     stub.answer.page=1
     stub._build()
@@ -60,7 +64,13 @@ func run()->void:
     var hit:=node("InspectMark")
     if verify(print_art!=null and hit!=null,"the paw is printed on the duty stub"):
         verify(hit.get_global_rect().has_point(print_art.get_global_rect().get_center()),"the loupe reads the printed paw")
+        var desk=node("EvidenceDesk")
+        verify(stub.notice.is_visible_in_tree() and stub.notice.text.contains(expected_name) and stub.notice.text.contains("lens" if en else "放大镜"),"the delivery stub tells Anne to magnify the name")
         await shot("nanxing-stub")
+        await click_at(desk.get_global_transform()*desk.raised_print.get_center())
+        await settle(.55)
+        verify(desk.found and not stub.finish_button.disabled and stub.notice.text==desk.finding,"reading the printed name completes the stub")
+        await shot("nanxing-read")
     var pack=paper_at("portfolio",1)
     await settle()
     verify(node("PackingHint")!=null and pack.finish_button.disabled,"packing begins with a visible direction")

@@ -6,10 +6,11 @@ const PAPER=Color("eee8d8")
 const INK=Color("343a39")
 const FINISHED:=Rect2(804,265,500,500)
 const COUNTER:="res://assets/record_craft_20261215/counter.png"
-const SHOP:="res://assets/authoring/coastal_shop_interiors_20261206/record_store.webp"
+const SHELF_ZOOM:=1.42
 const MACHINES:="res://assets/record_craft_20261215/machines.png"
-const RACK:=Rect2(112,293,585,264)
-const SHELF_TAG:=Rect2(623,323,39,204)
+const RACK:=Rect2(65,0,702,310)
+const SHELF_TAG:=Rect2(461,9,37,265)
+const LEAN:=.295
 
 static func fitted(c: CanvasItem, text: String, point: int, width: float) -> String:
 	var font: Font=c.get_theme_default_font()
@@ -19,43 +20,56 @@ static func fitted(c: CanvasItem, text: String, point: int, width: float) -> Str
 		if font.get_string_size(text+"…",HORIZONTAL_ALIGNMENT_LEFT,-1,point).x<=width: return text+"…"
 	return ""
 
-static func shelf_hit_rect() -> Rect2:
-	return SHELF_TAG.grow(9)
+static func shelf_contains(at:Vector2)->bool:
+	return SHELF_TAG.grow(9).has_point(SHELF_TAG.get_center()+(at-SHELF_TAG.get_center()).rotated(-LEAN))
 
 static func _rack(c:Control)->void:
-	shadow(c,RACK,9)
-	c.draw_rect(RACK.grow(13),Color("b87870"))
-	c.draw_texture_rect_region(Bitmap.texture(SHOP),RACK,Rect2(335,219,910,417))
-	c.draw_rect(SHELF_TAG.grow(5),Color("402e44",.82))
+	var t:=smoothstep(0,.44,c.guide_age) if c.step==10 else 1.0
+	var scale:=lerpf(1.0,SHELF_ZOOM,t)
+	c.draw_texture_rect(Bitmap.texture(COUNTER),Rect2(Vector2(-320*t,0),c.size*scale),false)
+	var center:=SHELF_TAG.get_center()
+	c.draw_set_transform(center,LEAN)
+	c.draw_rect(Rect2(-SHELF_TAG.size*.5,SHELF_TAG.size),Color("352437",.58*t))
+	c.draw_set_transform(Vector2.ZERO)
 
 static func _file(c:Control)->void:
 	_rack(c)
 	var progress:float=c.progress if c.locked else 0.0
 	var at:Vector2=c.action_origin if c.locked else (c.drag_position if c.dragging or c.returning else FINISHED.get_center())
-	var t:=smoothstep(0,1,progress)
+	var near:=clampf((495.0-at.y)/238.0,0,1)
+	var approach:=smoothstep(.05,1,near)
+	var t:=lerpf(approach*.32,1.0,smoothstep(0,.88,progress))
 	var height:=lerpf(500,SHELF_TAG.size.y,t)
-	var turn:=smoothstep(.08,.84,progress)*PI*.5
+	var turn:=lerpf(approach*.48,PI*.5,smoothstep(.03,.86,progress))
 	var width:=height*cos(turn)
 	var depth:=SHELF_TAG.size.x*sin(turn)
-	var centre:=at.lerp(SHELF_TAG.get_center(),t)-Vector2(0,38*sin(t*PI))
+	var centre:=at.lerp(SHELF_TAG.get_center(),smoothstep(0,1,progress))+Vector2(0,6*sin(progress*PI))
+	centre.y=maxf(centre.y,height*.5+7)
+	if progress>.8:centre.x+=7*sin((progress-.8)*PI*5)
+	var tilt:=LEAN*smoothstep(.42,.96,progress)
 	if width>1:
-		c.draw_set_transform(centre+Vector2(depth*.5,0),0,Vector2(width/278,height/282))
+		c.draw_set_transform(centre+Vector2(depth*.5,0).rotated(tilt),tilt,Vector2(width/278,height/282))
 		packed(c,Vector2.ZERO,c.texture,c.serial,true)
 		c.draw_set_transform(Vector2.ZERO)
 	if depth>1:
-		var spine:=Rect2(centre-Vector2((width+depth)*.5,height*.5),Vector2(depth,height))
-		c.draw_rect(spine,Color("fff1d7"))
-		if depth>28:_spine_title(c,spine)
+		_spine(c,centre-Vector2(width*.5,0).rotated(tilt),Vector2(depth,height),tilt)
 	var slip:=Rect2(112,588,585,155)
 	shadow(c,slip,5)
 	c.draw_rect(slip,PAPER)
 	c.draw_texture_rect(preload("res://scripts/ui/paper_fibre.gd").MASK,slip,false,Color(1,1,1,.15))
-	words(c,Vector2(144,642),c.room.studio.t("唱片入架","File the record"),29,Color("513f53"))
+	words(c,Vector2(144,642),c.room.studio.t("放进左上方的唱片架","Slide onto the upper left shelf"),26,Color("513f53"))
 	words(c,Vector2(144,701),fitted(c,c.title_input.text,24,475),24)
 
-static func _spine_title(c:Control,tag:Rect2)->void:
-	c.draw_rect(Rect2(tag.position+Vector2(0,12),Vector2(tag.size.x,5)),Color("c56865"))
-	c.draw_set_transform(tag.position+Vector2(13,27),PI/2)
+static func _spine(c:Control,center:Vector2,extent:Vector2,tilt:float)->void:
+	var corner:=center-(extent*.5).rotated(tilt)
+	c.draw_set_transform(corner,tilt)
+	c.draw_rect(Rect2(Vector2(minf(4,extent.x*.14),2),extent),Color("523d52",.72))
+	c.draw_rect(Rect2(Vector2.ZERO,extent),Color("f6ddbb"))
+	c.draw_rect(Rect2(Vector2.ZERO,extent*Vector2(.09,1)),Color("ffeccf"))
+	c.draw_rect(Rect2(Vector2(0,12),Vector2(extent.x,5)),Color("c56865"))
+	c.draw_set_transform(Vector2.ZERO)
+	if extent.x<28:return
+	c.draw_set_transform(corner+Vector2(13,27).rotated(tilt),PI/2+tilt)
 	words(c,Vector2.ZERO,fitted(c,c.title_input.text,18,156),18,Color("533e55"))
 	c.draw_set_transform(Vector2.ZERO)
 
@@ -207,7 +221,7 @@ static func serial_label(c: CanvasItem, center: Vector2, serial: int) -> void:
 	words(c,center+Vector2(-42,4),"LOCAL-%04d"%serial,12)
 
 static func paint(c: Control) -> void:
-	c.draw_texture_rect(Bitmap.texture(COUNTER),Rect2(Vector2.ZERO,c.size),false)
+	if c.step<10:c.draw_texture_rect(Bitmap.texture(COUNTER),Rect2(Vector2.ZERO,c.size),false)
 	if c.step==0:
 		var note:=Rect2(126,370,758,395)
 		shadow(c,note)
@@ -232,67 +246,99 @@ static func paint(c: Control) -> void:
 	if c.step==11:
 		finish(c)
 		return
-	var left:=Vector2(320,505); var right:=Vector2(760,505)
+	var left:=Vector2(385,505); var right:=Vector2(695,505)
 	var moving:Vector2=c.local_object(c.drag_position if c.dragging or c.returning else c.source_rect().get_center())
 	var origin:Vector2=c.local_object(c.action_origin)
 	if c.locked:
 		if c.step in [5,7]:
-			var entry:=right-Vector2(0,clampf(right.y-origin.y,0,154))
-			moving=origin.lerp(entry,smoothstep(0,.4,c.progress)) if c.progress<.4 else entry.lerp(right,smoothstep(.4,1,c.progress))
-		elif c.step==6: moving=origin.lerp(left,c.progress)
+			var entry:=right-Vector2(0,clampf(right.y-origin.y,0,265))
+			if absf(origin.x-right.x)>8:entry.y=right.y-270
+			moving=origin.lerp(entry,smoothstep(0,.33,c.progress)) if c.progress<.33 else entry.lerp(right,smoothstep(.33,1,c.progress))
+		elif c.step==6:
+			var edge:=Vector2(maxf(origin.x,left.x),left.y)
+			if absf(origin.y-left.y)>5:edge.x=maxf(edge.x,left.x+253)
+			moving=origin.lerp(edge,smoothstep(0,.24,c.progress)) if c.progress<.24 else edge.lerp(left,smoothstep(.24,1,c.progress))
 		else: moving=origin.lerp(c._target_rect().get_center(),c.progress)
 	c.draw_set_transform(c.object_offset(),0,Vector2.ONE*c.object_scale())
 	match c.step:
 		2:
 			printer(c)
 			if c.locked:
-				var h: float=228*c.progress
-				c.draw_rect(Rect2(260,432,250,h),PAPER)
-				if c.texture!=null and h>1:
-					c.draw_texture_rect_region(c.texture,Rect2(263,432,244,h),Rect2(0,0,512,512*c.progress))
-			jacket(c,Vector2(803,498),c.texture)
+				var h:float=340*c.progress
+				c.draw_rect(Rect2(385,462,340,h),PAPER)
+				# Bottom edge first. The portion still in the machine stays hidden.
+				var visible_height:=clampf(h-6,0,328)
+				if c.texture!=null and visible_height>0:
+					var tex:Vector2=c.texture.get_size()
+					var fraction:=visible_height/328.0
+					c.draw_texture_rect_region(c.texture,Rect2(391,462+maxf(h-334,0),328,visible_height),Rect2(0,tex.y*(1-fraction),tex.x,tex.y*fraction))
 		3:
-			c.draw_circle(left+Vector2(0,8),67,Color("74576a"))
-			c.draw_circle(left,64,Color("42344b"))
-			c.draw_arc(left,64,0,TAU,90,Color("56625a"),2,true)
-			c.draw_circle(left,4,Color("bfb8a5"))
+			disc(c,left,true,false)
+			c.draw_circle(left,36,Color("706077"))
+			c.draw_arc(left,37,0,TAU,64,Color("e2c2ac"),1,true)
+			c.draw_circle(left,3,Color("f8d6bf"))
+			var sheet:=Rect2(552,437,118,137)
+			shadow(c,sheet,3)
+			c.draw_rect(sheet,PAPER)
+			c.draw_circle(sheet.get_center(),36,Color("d6cebf"))
+			words(c,Vector2(576,561),c.room.studio.t("正面标签","SIDE A"),13)
 			label(c,moving)
-			words(c,Vector2(204,648),c.room.studio.t("B 面已经放好","Side B is in place"),16)
 		4:
-			press_body(c,Rect2(112,180,735,441))
-			var center:=Vector2(478,514)
-			c.draw_set_transform(center+Vector2(0,125),0,Vector2(1,.32))
-			c.draw_circle(Vector2.ZERO,124,Color("83768a"))
-			if c.progress>.70:disc(c,Vector2.ZERO,false)
-			else:
-				c.draw_circle(Vector2.ZERO,64,Color("42344b"))
-				label(c,Vector2.ZERO)
-			c.draw_set_transform(Vector2(0,125))
-			var pressure:float=c.lever_pull/150.0*.19
+			var center:=Vector2(467,650)
+			press_body(c,Rect2(36,261,862,535))
+			# The bed runs from atlas y=503 to 620. Keep all ellipses on this plane.
+			c.draw_set_transform(center,0,Vector2(1.61,.293))
+			c.draw_circle(Vector2(0,15),124,Color("594b64"))
+			c.draw_circle(Vector2.ZERO,124,Color("d9cad3"))
+			disc(c,Vector2.ZERO,false)
+			c.draw_set_transform(Vector2.ZERO)
+			var pressure:float=c.lever_pull/150.0*.32
 			if c.locked:pressure=lerpf(pressure,1.0,smoothstep(0,.43,c.progress))*(1.0-smoothstep(.58,1.0,c.progress))
-			var lid:=320.0+pressure*164.0
-			c.draw_line(Vector2(478,265),Vector2(478,lid+2),Color("80728b"),38)
-			c.draw_line(Vector2(468,265),Vector2(468,lid+2),Color("e0d6da"),9)
-			c.draw_rect(Rect2(330,lid,296,34),Color("766782"))
-			c.draw_rect(Rect2(330,lid,296,10),Color("e5ced3"))
-			var pivot:Vector2=c.LEVER_PIVOT-Vector2(0,125)
-			var knob:Vector2=c.lever_knob()-Vector2(0,125)
-			c.draw_line(pivot,knob,Color("594762"),10,true)
-			c.draw_circle(knob+Vector2(2,5),25,Color("844053"))
-			c.draw_circle(knob,24,Color("d66766"))
-			c.draw_arc(knob,18,-2.8,-1.2,18,Color("ffc2b0"),3,true)
-			if c.holding:c.draw_arc(knob,31,-PI/2,-PI/2+TAU*clampf(c.hold_seconds/.36,0,1),30,Color("fffae5"),4,true)
-			if not c.locked:
-				c.draw_arc(pivot,166,-1.1,.18,32,Color("795265",.49),1.5,true)
-				words(c,Vector2(640,657),c.room.studio.t("拉住把手","Pull and hold"),19,Color("66485c"))
-		5:
-			paper_back(c,right); disc(c,moving); paper_front(c,right)
+			var lid:=lerpf(451,647,pressure)
+			c.draw_line(Vector2(467,372),Vector2(467,lid-14),Color("80728b"),49)
+			c.draw_line(Vector2(455,372),Vector2(455,lid-14),Color("e0d6da"),12)
+			c.draw_set_transform(Vector2(center.x,lid),0,Vector2(1.61,.293))
+			c.draw_circle(Vector2.ZERO,124,Color("61516c"))
+			c.draw_rect(Rect2(-124,-111,248,111),Color("61516c"))
+			c.draw_circle(Vector2(0,-111),124,Color("c8b7ca"))
+			c.draw_arc(Vector2(0,-111),122,.12,PI-.12,64,Color("f4d8d1"),6,true)
+			c.draw_set_transform(Vector2.ZERO)
+			var pivot:Vector2=c.LEVER_PIVOT
+			var knob:Vector2=c.lever_knob()
+			c.draw_line(pivot,knob,Color("594762"),16,true)
+			c.draw_line(pivot-Vector2(2,3),knob-Vector2(2,3),Color("aa91a2"),5,true)
+			c.draw_circle(pivot,17,Color("644963"))
+			c.draw_circle(pivot,10,Color("ead2c4"))
+			c.draw_circle(knob+Vector2(2,5),30,Color("844053"))
+			c.draw_circle(knob,29,Color("d66766"))
+			c.draw_arc(knob,21,-2.8,-1.2,18,Color("ffc2b0"),4,true)
+			if c.holding:c.draw_arc(knob,37,-PI/2,-PI/2+TAU*clampf(c.hold_seconds/.36,0,1),40,Color("fff1d1"),5,true)
+			if not c.locked and not c.holding:
+				var y:=knob.y+54+5*sin(c.guide_age*5)
+				for i in 2:
+					var tip:=Vector2(knob.x,y+i*13)
+					c.draw_polyline(PackedVector2Array([tip+Vector2(-11,-8),tip,tip+Vector2(11,-8)]),Color("874e58",.77-i*.28),3,true)
+		5,7:
+			var bag:bool=c.step==5
+			var inserted:=absf(moving.x-right.x)<(9 if bag else 6) and moving.y<=right.y+1
+			if bag:paper_back(c,right)
+			else:plastic_back(c,right)
+			if not inserted:
+				if bag:paper_front(c,right)
+				else:plastic_front(c,right)
+			if bag:disc(c,moving,not inserted)
+			else:jacket(c,moving,c.texture)
+			if inserted:
+				if bag:paper_front(c,right)
+				else:plastic_front(c,right)
 		6:
-			jacket_back(c,left); paper(c,moving); jacket_front(c,left,c.texture)
-		7:
-			plastic_back(c,right); jacket(c,moving,c.texture); plastic_front(c,right)
+			jacket_back(c,left)
+			var aligned:=absf(moving.y-left.y)<5 and moving.x>=left.x-1
+			if not aligned:jacket_front(c,left,c.texture)
+			paper(c,moving)
+			if aligned:jacket_front(c,left,c.texture)
 		8:
-			var fold: float=c.progress if c.locked else (clampf((moving.y-330)/58,0,1) if c.dragging or c.returning else 0.0)
+			var fold: float=clampf((moving.y-344)/43,0,1) if c.dragging or c.returning or c.locked else 0.0
 			packed(c,right,c.texture,c.serial,false,fold)
 		9:
 			packed(c,right,c.texture,c.serial,false)
@@ -313,11 +359,7 @@ static func finish(c:Control)->void:
 	var studio=c.room.studio
 	var eased:=smoothstep(0,.42,c.guide_age)
 	_rack(c)
-	var tag:=SHELF_TAG
-	tag.position.y-=eased*3
-	c.draw_rect(Rect2(tag.position+Vector2(6,2),tag.size),Color("5b435a"))
-	c.draw_rect(tag,Color("fff1d7"))
-	_spine_title(c,tag)
+	_spine(c,SHELF_TAG.get_center(),SHELF_TAG.size,LEAN)
 	var slip:=Rect2(112,588,585,155)
 	shadow(c,slip,5)
 	c.draw_rect(slip,PAPER)
@@ -327,17 +369,16 @@ static func finish(c:Control)->void:
 	c.draw_dashed_line(Vector2(145,657),Vector2(665,657),Color("b9a599"),1,7)
 	words(c,Vector2(144,704),studio.t("收款  %d","Paid  %d")%int(c.saved_record.get("payment",0)),24)
 	words(c,Vector2(416,704),studio.t("余额  %d","Balance  %d")%c.balance_after_shelving,24)
-	var centre:=FINISHED.get_center()+Vector2(0,18*(1-eased))
+	# Show the receipt proof only after the spine has seated. The master slides out on playback.
+	var centre:=FINISHED.get_center()+Vector2(0,30*(1-eased))
 	var spin:float=studio.player.get_playback_position()*TAU/1.8 if studio.player.playing else 0.0
 	var slide:float=c.record_slide
-	c.draw_set_transform(centre+Vector2(146+slide*39,0),spin,Vector2.ONE*1.96)
-	disc(c,Vector2.ZERO)
-	c.draw_set_transform(Vector2.ZERO)
+	if slide>0:
+		c.draw_set_transform(centre+Vector2(slide*185,0),spin,Vector2.ONE*1.96)
+		disc(c,Vector2.ZERO)
+		c.draw_set_transform(Vector2.ZERO)
 	var sleeve:=Rect2(centre-FINISHED.size*.5,FINISHED.size)
-	shadow(c,sleeve,9)
-	c.draw_rect(Rect2(sleeve.position+Vector2(-6,4),sleeve.size),Color("a07778"))
-	c.draw_texture_rect(c.texture,sleeve,false)
-	c.draw_line(sleeve.position+Vector2(4,0),sleeve.position+Vector2(4,500),Color("ddc5b8"),3)
+	c.draw_texture_rect(c.texture,sleeve,false,Color(1,1,1,eased))
 
 static func press_body(c:CanvasItem,rect:Rect2)->void:
 	var art:=Bitmap.texture(MACHINES)
@@ -348,4 +389,4 @@ static func press_body(c:CanvasItem,rect:Rect2)->void:
 
 static func printer(c:CanvasItem)->void:
 	var art:=Bitmap.texture(MACHINES)
-	c.draw_texture_rect_region(art,Rect2(180,286,475,166),Rect2(12,833,1225,407))
+	c.draw_texture_rect_region(art,Rect2(145,268,820,274),Rect2(12,833,1225,407))

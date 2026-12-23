@@ -13,6 +13,7 @@ var _story_cue:Button
 var greeting:Label
 var portrait:TextureRect
 var ready_to_talk:=false
+var shared_stop_x:=INF
 var wants_bubble:=false
 var conversation_requested := false
 var _request_command := -1
@@ -151,6 +152,9 @@ func _walk_to_daily_stop(delta: float) -> void:
 func available()->bool:
 	return is_instance_valid(courier) and not entering_shop and Art.painted(portrait) and (not allowed.is_valid() or allowed.call())
 
+func _in_talking_range()->bool:
+	return absf(courier.foot.x-foot.x)<290.0 or absf(courier.foot.x-shared_stop_x)<420.0
+
 func _process(delta:float)->void:
 	var present := not entering_shop and Art.painted(portrait)
 	var can_interact: bool = is_instance_valid(courier) and (not allowed.is_valid() or allowed.call())
@@ -161,7 +165,7 @@ func _process(delta:float)->void:
 			_try_change_grocer_stop()
 		else:
 			_walk_to_daily_stop(delta)
-	ready_to_talk=present and can_interact and absf(courier.foot.x-foot.x)<290.0
+	ready_to_talk=present and can_interact and _in_talking_range()
 	if conversation_requested and not courier.walking and not ready_to_talk:conversation_requested=false
 	var hit:=get_node("TalkToChef") as Button
 	hit.visible=present and can_interact
@@ -221,7 +225,7 @@ func _approach()->void:
 	_request_command=courier._command
 func _talk()->void:
 	if not available() or not bubble.is_visible_in_tree():return
-	if absf(courier.foot.x-foot.x)>300:return
+	if not _in_talking_range():return
 	conversation_requested = false
 	courier.cancel();bubble.hide();talk_requested.emit()
 func _unhandled_key_input(event:InputEvent)->void:

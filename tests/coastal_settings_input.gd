@@ -18,11 +18,25 @@ func _run()->void:
 		_check(game.modal.get_script().resource_path.ends_with("coastal_settings.gd"),"title opens current authored Settings surface")
 		_check(game.modal.get_node("CloseSettings").text=="×","compact close affordance is visible")
 		_check(game.modal.get_node("SettingsHeading").text in ["设置","Settings"],"settings heading is localized")
-		for key:String in ["language","display_mode","resolution","text_speed","master","music","sfx","ambience","sensitivity"]:
+		for key:String in ["language","display_mode","resolution","output_device","ListenOutput","text_speed","master","music","sfx","ambience","sensitivity"]:
 			_check(game.modal.controls.has(key),"current settings control exists "+key)
 		var font:Font=game.modal.get_node("SettingsHeading").get_theme_font("font")
 		_check(font!=null and font.has_char("设".unicode_at(0)),"rounded UI font renders core Chinese glyph")
 		await _shot("current_zh_"+str(dims.x))
+		await _option("output_device",0)
+		await _click_named("ListenOutput")
+		var listen:=game.modal.get_node_or_null("Listen") as AudioStreamPlayer
+		_check(listen!=null and listen.playing and listen.bus=="Master","listen button plays a real sample on the selected device")
+		var buses:={"master":"Master","sfx":game.sound.SFX_BUS,"music":game.sound.MUSIC_BUS,"ambience":game.sound.AMBIENT_BUS}
+		for name:String in buses:
+			var channel:=AudioServer.get_bus_index(buses[name])
+			var slider:=game.modal.controls[name] as Slider
+			slider.value=0
+			_check(AudioServer.is_bus_mute(channel),name+" reaches silence")
+			slider.value=.5
+			slider.drag_ended.emit(true)
+			_check(not AudioServer.is_bus_mute(channel) and absf(db_to_linear(AudioServer.get_bus_volume_db(channel))-.5)<.01,name+" gain applied")
+			_check(listen!=null and listen.playing and listen.bus==buses[name],name+" routed preview")
 		var field_before:Dictionary=game.modal.field.snapshot()
 		await _button(Vector2(1380,340),true);await _button(Vector2(1380,340),false);await _step(3)
 		var pulse:Dictionary=game.modal.field.snapshot()

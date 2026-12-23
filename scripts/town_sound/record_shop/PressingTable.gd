@@ -55,8 +55,8 @@ var source_photo_id := ""
 var pointer_over := false
 var guided_step := -1
 var guide_age := 0.0
-const PRINT_BUTTON := Rect2(552,460,70,70)
-const LEVER_PIVOT:=Vector2(746,626)
+const PRINT_BUTTON := Rect2(815,365,82,82)
+const LEVER_PIVOT:=Vector2(853,665)
 const Artwork=preload("res://scripts/town_sound/record_shop/PackagingArtwork.gd")
 
 func _ready() -> void:
@@ -289,10 +289,11 @@ func complete_action() -> void:
 			room.studio.emit_signal("keepsake_action","Make","pressed_record")
 		instructions.text = ""
 		var tween := create_tween()
-		tween.tween_property(self, "progress", 1.0, .82).set_trans(Tween.TRANS_CUBIC)
+		tween.tween_property(self, "progress", 1.0, 1.03).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 		await tween.finished
 	step += 1
 	if step==10:
+		instructions.position.y=405
 		helper.position=Vector2(258,781)
 		next_button.position=Vector2(895,781)
 	locked = false
@@ -313,6 +314,7 @@ func complete_action() -> void:
 		instructions.text = ""
 	else:
 		instructions.text = step_hint()
+		guide_age=0.0
 	queue_redraw()
 
 func _source_data()->Dictionary:
@@ -409,14 +411,19 @@ func _draw_guidance()->void:
 	var light := preload("res://scripts/ui/interaction_feedback.gd")
 	if dragging:
 		if step==10:
-			draw_rect(Artwork.SHELF_TAG.grow(2),Color("fff3cf",.83 if contact else .4))
+			draw_set_transform(Artwork.SHELF_TAG.get_center(),Artwork.LEAN)
+			var spot:=Rect2(-Artwork.SHELF_TAG.size*.5,Artwork.SHELF_TAG.size)
+			draw_rect(spot.grow(2),Color("fff3cf",.83 if contact else .4),false,3,true)
+			draw_set_transform(Vector2.ZERO)
 			return
 		var opening:=target_rect()
 		if step in [5,6,7]:
 			var center:=opening.get_center()
 			var direction:=Vector2.DOWN if step==6 else Vector2.RIGHT
-			var end:=direction*138
-			draw_line(center-end,center+end,Color("fff6df") if contact else Color("ac6061",.78),5 if contact else 3,true)
+			var length:=196.0
+			for side in [-1,1]:
+				var end:Vector2=center+direction*length*side
+				draw_line(end-direction*side*42,end,Color("fff6df",.9 if contact else .55),4,true)
 		else:light.draw_local_light(self,opening,1.0 if contact else .55)
 		return
 	var hover:=(pointer_over and _can_grab(get_local_mouse_position())) or has_focus()
@@ -454,10 +461,13 @@ func play_feedback() -> void:
 	sound.play()
 
 func object_scale()->float:
-	return 1.32 if step in [3,5,6,7,8,9] else 1.0
+	return 1.68 if step in [3,5,6,7,8,9] else 1.0
 
 func object_offset()->Vector2:
-	return Vector2(526,558)-Vector2(540,505)*object_scale() if object_scale()!=1 else Vector2(0,125)
+	var anchor:=Vector2(537,563)
+	if step==3:anchor.x=680
+	if step==8:anchor.x=295
+	return anchor-Vector2(540,505)*object_scale() if object_scale()!=1 else Vector2.ZERO
 
 func local_object(point:Vector2)->Vector2:
 	return (point-object_offset())/object_scale()
@@ -465,28 +475,34 @@ func local_object(point:Vector2)->Vector2:
 func _on_target(point:Vector2)->bool:
 	var offset:=local_object(point)-_target_rect().get_center()
 	match step:
-		3:return offset.length()<=44
-		5,7:return absf(offset.x)<=82 and offset.y>=-84 and offset.y<=151
-		6:return absf(offset.y)<=79 and offset.x>=-135 and offset.x<=92
+		3:return offset.length()<=50
+		5,7:return absf(offset.x)<=85 and offset.y>=-115 and offset.y<=148
+		6:return absf(offset.y)<=76 and offset.x>=-135 and offset.x<=125
 		8:return offset.y>=-21 and absf(offset.x)<140
 		9:return absf(offset.x)<=50 and absf(offset.y)<=36
-		10:return Artwork.RACK.grow(54).has_point(point)
+		10:return Artwork.RACK.grow(68).has_point(point)
 	return false
 
 func _follow(at:Vector2)->Vector2:
 	if step==10:
-		var point:Vector2=(at-drag_offset).clamp(Vector2(240,270),Vector2(1340,635))
-		contact=_on_target(point)
+		var point:Vector2=(at-drag_offset).clamp(Vector2(240,195),Vector2(1340,635))
+		contact=_on_target(point) or Artwork.RACK.has_point(at)
 		return point
 	var extent:=source_rect().size*.5
-	var raw:=(at-drag_offset).clamp(Vector2(16,228)+extent,Vector2(1055,854)-extent)
+	var raw:=(at-drag_offset).clamp(Vector2(14,175)+extent,Vector2(1064,858)-extent)
 	if step==8:raw.x=source_rect().get_center().x
 	var center:=target_rect().get_center()
 	contact=_on_target(raw)
-	if contact:
-		if step in [5,7]:raw.x=lerpf(raw.x,center.x,.46)
-		elif step==6:raw.y=lerpf(raw.y,center.y,.46)
-		elif step in [3,9]:raw=raw.lerp(center,.55)
+	if step in [5,7]:
+		# Approach from above. While crossing sideways the disc stays in the hand.
+		var guide:=1.0-smoothstep(32,205,absf(raw.x-center.x))
+		var lip:=center.y-extent.y
+		raw.y=lerpf(raw.y,minf(raw.y,lip+maxf(0,raw.y-center.y)*1.62),guide)
+		raw.x=lerpf(raw.x,center.x,guide)
+	elif step==6:
+		raw.y=lerpf(raw.y,center.y,1.0-smoothstep(80,160,absf(raw.y-center.y)))
+		raw.x=maxf(raw.x,center.x-132*object_scale())
+	elif contact and step in [3,9]:raw=raw.lerp(center,.55)
 	return raw
 
 func source_rect() -> Rect2:
@@ -496,12 +512,12 @@ func source_rect() -> Rect2:
 
 func _source_rect() -> Rect2:
 	match step:
-		3: return Rect2(724,469,72,72)
-		7: return Rect2(189,374,262,262)
-		6: return Rect2(627,370,266,270)
-		8: return Rect2(625,321,270,34)
-		9: return Rect2(266,488,108,34)
-	return Rect2(207,392,226,226)
+		3: return Rect2(575,469,72,72)
+		7: return Rect2(254,374,262,262)
+		6: return Rect2(572,380,246,250)
+		8: return Rect2(560,327,270,34)
+		9: return Rect2(331,488,108,34)
+	return Rect2(272,392,226,226)
 
 func target_rect() -> Rect2:
 	if step==10:return Artwork.RACK
@@ -510,16 +526,16 @@ func target_rect() -> Rect2:
 
 func _target_rect() -> Rect2:
 	match step:
-		3: return Rect2(296,481,48,48)
-		5,7: return Rect2(714,334,92,86)
-		6: return Rect2(409,463,86,84)
-		8: return Rect2(625,366,270,42)
-		9: return Rect2(808,605,48,30)
+		3: return Rect2(361,481,48,48)
+		5,7: return Rect2(649,337,92,86)
+		6: return Rect2(469,463,86,84)
+		8: return Rect2(560,366,270,42)
+		9: return Rect2(743,603,48,34)
 	return Rect2(620,365,285,275)
 
 func _finished_hit(at:Vector2)->bool:
-	var center:Vector2=Artwork.FINISHED.get_center()+Vector2(146+record_slide*39,0)
-	return Artwork.FINISHED.has_point(at) or Artwork.shelf_hit_rect().has_point(at) or center.distance_to(at)<221
+	var center:Vector2=Artwork.FINISHED.get_center()+Vector2(record_slide*185,0)
+	return Artwork.FINISHED.has_point(at) or Artwork.shelf_contains(at) or center.distance_to(at)<221
 
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion:
@@ -556,9 +572,11 @@ func _gui_input(event: InputEvent) -> void:
 			else:_return_object()
 			queue_redraw(); accept_event()
 	elif event is InputEventMouseMotion and holding and step==4:
-		var angle:float=-1.1+wrapf((event.position-LEVER_PIVOT).angle()-(lever_start-LEVER_PIVOT).angle(),-PI,PI)
-		lever_pull=clampf(inverse_lerp(-1.1,.18,angle)*150,0,150)
-		if lever_pull<100: hold_seconds=0
+		if event.position.y<lever_start.y:hold_seconds=0
+		var downward:=maxf(0.0,event.position.y-lever_start.y)
+		var angle:=wrapf((event.position-LEVER_PIVOT).angle()-(lever_start-LEVER_PIVOT).angle(),-PI,PI)
+		lever_pull=clampf(maxf(angle/1.28*150,downward*1.06),0,150)
+		if lever_pull<100:hold_seconds=0
 		queue_redraw(); accept_event()
 	elif event is InputEventMouseMotion and dragging:
 		drag_position=_follow(event.position); queue_redraw(); accept_event()
@@ -596,7 +614,7 @@ func _unhandled_key_input(event:InputEvent)->void:
 func lever_knob()->Vector2:
 	var amount:=clampf(lever_pull/150.0,0,1)
 	if locked:amount=lerpf(amount,1.0,smoothstep(0,.2,progress))
-	return LEVER_PIVOT+Vector2.from_angle(lerpf(-1.1,.18,amount))*150.0
+	return LEVER_PIVOT+Vector2.from_angle(lerpf(-1.1,.18,amount))*163.0
 
 func _return_lever()->void:
 	if _return_motion:_return_motion.kill()

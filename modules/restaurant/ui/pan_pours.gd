@@ -42,6 +42,10 @@ var _mouth := Vector2.ZERO
 var _returning: TextureRect
 var _return_age := 0.0
 var _pour_tail := 0.0
+var added_water := false
+var _approach := 0.0
+const REACH := .14
+const POUR_TIME := .34
 var _return_offset := Vector2.ZERO
 var _return_scale := Vector2.ONE
 var _return_angle := 0.0
@@ -155,7 +159,7 @@ func attach(button:Button, art:TextureRect, id:String) -> void:
 	button.gui_input.connect(_hand.bind(button,art,id))
 	# Pointer events are accepted below. Default keyboard activation retains
 	# the same quick pour and uses the same inventory as a tap.
-	button.pressed.connect(_quick.bind(id))
+	button.pressed.connect(_quick.bind(id,art))
 
 func _highlight(art:TextureRect, caption:String) -> void:
 	if busy(): return
@@ -175,12 +179,26 @@ func _unhighlight(art:TextureRect) -> void:
 	art.rotation = 0.0
 	art.z_index = 0
 
-func _quick(id:String) -> void:
+func _quick(id:String,art:TextureRect) -> void:
 	if busy() or not lens.visible or game.modal.visible: return
 	_finish_return()
 	lens.stop_gesture()
-	var target:Vector2 = lens.CENTER
-	if service._pour(id,target,false): _splash(id,target)
+	var target:Vector2 = lens.CENTER+lens._float_pan
+	if not service._pour(id,target,false): return
+	# Clicks and keyboard activation commit one dose. Only the painted bottle
+	# travels, so another tool can interrupt the animation without a second dose.
+	_caption.hide()
+	_returning = art
+	art.z_index = 7
+	_point = target
+	_lift = 1.0
+	_tilt = 1.0
+	_dosed = true
+	_start_retraction()
+	_return_age = 0
+	_approach = REACH
+	_pour_tail = POUR_TIME
+	_splash(id,target)
 
 func _hand(event:InputEvent,button:Button,art:TextureRect,id:String) -> void:
 	if game.modal.visible or service.phase!="pan": return
@@ -211,6 +229,10 @@ func _hand(event:InputEvent,button:Button,art:TextureRect,id:String) -> void:
 			_start_scale = art.scale.y
 			_start_angle = art.rotation
 			_caption.hide()
+			art.scale = Vector2.ONE*maxf(1.18,_start_scale)
+			art.rotation = -.13
+			_start_scale = art.scale.y
+			_start_angle = art.rotation
 			button.grab_focus()
 		elif _id==id:
 			_move(button,event.position)
@@ -219,7 +241,7 @@ func _hand(event:InputEvent,button:Button,art:TextureRect,id:String) -> void:
 			var quick := not _drag and button.get_rect().has_point(button.position+event.position)
 			if _drag: _begin_return(flick and _next != INF)
 			cancel()
-			if quick: _quick(id)
+			if quick: _quick(id,art)
 	elif event is InputEventMouseMotion and _id==id:
 		if event.button_mask&MOUSE_BUTTON_MASK_LEFT: _move(button,event.position)
 		else: cancel()
@@ -269,7 +291,7 @@ func _pose(dt:float, art:TextureRect, id:String) -> void:
 		pinch -= lean*.055*smoothstep(0,.19,_spray)
 	extent.x *= pinch
 	var room := maxf(nozzle.x,1.0-nozzle.x)*extent.x
-	var drop := clampf(_point.y-room-6.0,11.0,37.0)
+	var drop := clampf(_point.y-room-6.0,15.0,91.0)
 	# At the far rim, lower the wrist towards horizontal. Let the mouth
 	# move closer to the pot rather than cropping or shrinking the bottle.
 	var rise := clampf((_point.y-drop-room-6.0)/extent.y,-.18,.605)
@@ -294,7 +316,7 @@ func _begin_return(flick:bool) -> void:
 	# A fast release can arrive in the same frame as the first motion.
 	# The dose is already registered. Only the painted wrist finishes
 	# turning, leaving the pointer free to take the next utensil.
-	_pour_tail = (1.0-_tilt)*TIP_TIME+.045 if flick else 0.0
+	_pour_tail = (1.0-_tilt)*TIP_TIME+.23 if flick else 0.0
 	_start_retraction()
 
 func _start_retraction() -> void:
@@ -306,6 +328,7 @@ func _rest(art:TextureRect) -> Vector2:
 	return (art.get_parent().size-art.size)*.5
 
 func _finish_return() -> void:
+	_approach = 0.0
 	_pour_tail = 0.0
 	if is_instance_valid(_returning):
 		_returning.position = _rest(_returning)
@@ -318,6 +341,14 @@ func _settle(dt:float) -> void:
 	if not is_instance_valid(_returning): return
 	if not _returning.is_visible_in_tree():
 		_finish_return()
+		return
+	if _approach>0:
+		_approach = maxf(0.0,_approach-dt)
+		var progress := 1.0-smoothstep(0.0,REACH,_approach)
+		_pose(0,_returning,_last_spice)
+		_returning.position = _return_offset.lerp(_returning.position,progress)
+		_returning.rotation = lerp_angle(_return_angle,_returning.rotation,progress)
+		_returning.scale = _return_scale.lerp(_returning.scale,progress)
 		return
 	if _pour_tail>0:
 		var step := minf(dt,_pour_tail)
@@ -349,7 +380,7 @@ func _splash(id:String, p:Vector2) -> void:
 	_last_spice = id
 	_thick = game.world.get_dispense_mode(item)=="squeeze" or id in ["honey","yogurt"]
 	_drip = p
-	_spray = .23
+	_spray = POUR_TIME
 	queue_redraw()
 
 func busy() -> bool:
@@ -408,6 +439,7 @@ func _flow(volume:float) -> void:
 			var tint:Color = pot.medium.appearance(pot.water_ml)
 			pot.medium.take_fraction(out/pot.water_ml)
 			pot.water_ml -= out
+			if pot.water_ml<=.001: added_water=false
 			pot.runoff.received_ml += out
 			pot.runoff._receive_sink(out,tint)
 		if pot.water_ml<.001 and flood_ml<.001: _stop_water()
@@ -417,6 +449,7 @@ func _flow(volume:float) -> void:
 		if incoming>0:
 			pot.water_heat = (pot.water_heat*pot.water_ml+22*incoming)/(pot.water_ml+incoming)
 			pot.water_ml += incoming
+			added_water=true
 			pot.tap_aeration = .6
 		pot.water_input_ml += incoming+excess
 		# A fixed counter has no reachable sink. Keep this overflow separate
@@ -477,7 +510,7 @@ func advance(dt:float) -> void:
 		_hover.scale = Vector2.ONE*(1.0+raise_by*smoothstep(0,.16,_hover_age))
 		_hover.rotation = -.085*smoothstep(0,.16,_hover_age)
 		if _hover_age>=.18: _caption.show()
-	_spray = maxf(_spray-dt,0)
+	if _approach<=0: _spray = maxf(_spray-dt,0)
 	queue_redraw()
 
 # The jet begins in the oval opening of the painted spout. The pitcher
@@ -556,8 +589,9 @@ func _draw_water() -> void:
 func _draw() -> void:
 	if not is_instance_valid(lens): return
 	if _stream>0: _draw_water()
+	if _approach>0:return
 	if _spray>0:
-		var t := 1.0-_spray/.23
+		var t := 1.0-_spray/POUR_TIME
 		var c := Color(_tint,1.0-t)
 		if _powder:
 			for i in 10:
@@ -587,11 +621,12 @@ func _draw() -> void:
 func _ingredient_stream(id:String,mouth:Vector2,landing:Vector2) -> void:
 	var item:Dictionary = game._definition(id)
 	var tone := Color.from_string(str(item.get("color","dca33a")),Color("dca33a"))
-	var mode := str(item.get("dispense_mode","pour"))
+	var mode:String = game.world.get_dispense_mode(item)
 	if mode=="powder":
-		for i in 13:
-			var u := fposmod(time*3.9+i*.077,1.0)
-			var at := mouth.lerp(landing,u*u)+Vector2((2+u*11)*sin(75*i),0)
+		var scatter := 25.0 if id in ["salt","sugar"] else 17.0
+		for i in 23:
+			var u := fposmod(time*3.5+i/23.0,1.0)
+			var at := mouth.lerp(landing,u*u)+Vector2((2+u*scatter)*sin(75*i),0)
 			Marks.grain(self,id,at,2.8 if id=="cumin" else 2.0,i*.47+u,tone)
 		return
 	var thick := mode=="squeeze"
@@ -601,7 +636,7 @@ func _ingredient_stream(id:String,mouth:Vector2,landing:Vector2) -> void:
 	var right := PackedVector2Array()
 	for i in 14:
 		var u := i/13.0
-		var wobble := sin(PI*u)*sin(u*5-time*14)
+		var wobble := sin(PI*u)*sin(u*5-time*(6.0 if honey else 14.0))
 		var axis := mouth.lerp(landing,u)+Vector2(wobble*(1.0 if thick else 2.1),0)
 		var r := width*(1.0-.45*u+.13*wobble)
 		if thick or honey: r += width*smoothstep(.71,1.0,u)

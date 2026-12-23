@@ -19,7 +19,8 @@ void fragment(){
  if (crest_surface) {
     float cloud=smoothstep(-.04,.20,coverage.r-coverage.b);
     float border=smoothstep(0.,.08,photo_uv.x)*smoothstep(0.,.08,1.-photo_uv.x)*smoothstep(0.,.09,1.-photo_uv.y);
-    ALPHA=approach_alpha*cloud*border*smoothstep(1.8,8.0,eye_depth);
+    float feather=smoothstep(0.,.18,UV2.y)*(1.-smoothstep(30.,72.,eye_depth));
+    ALPHA=approach_alpha*cloud*border*smoothstep(3.,14.,eye_depth)*feather*.55;
  } else {
     ALPHA=approach_alpha*edge*smoothstep(.012,.15,l);
  }

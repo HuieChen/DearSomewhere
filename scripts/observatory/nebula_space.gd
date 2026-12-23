@@ -19,8 +19,8 @@ var structure_materials:Array[ShaderMaterial]=[]
 var structure_source:=""
 var scientific_density:ImageTexture3D
 static var grain:ImageTexture3D
-const LIVE_DUST:=Vector2i(640,360)
-const PHOTO_DUST:=Vector2i(960,540)
+const LIVE_DUST:=Vector2i(896,504)
+const PHOTO_DUST:=Vector2i(1536,864)
 const FIELD_PERIOD:=512.0
 const RETREAT:=-18.0
 const STRUCTURE_START:=101.0
@@ -143,6 +143,7 @@ func build(entry:Dictionary)->void:
 		var rotation:=Basis.from_euler(Vector3(aim.y,-aim.x,0))
 		target_frame=Basis(rotation.x,rotation.y,-rotation.z)
 		dust_ink.set_shader_parameter("survey",texture)
+		dust_screen.material_override.set_shader_parameter("survey",texture)
 		var aspect:=image.get_width()/float(image.get_height())
 		# Reuse a small level of the uploaded photograph for the palette and relief.
 		var level:=maxi(0,image.get_mipmap_count()-8)
@@ -155,8 +156,8 @@ func build(entry:Dictionary)->void:
 			for x in 8:hue+=palette.get_pixel(x,y)
 		var peak:=maxf(.001,maxf(hue.r,maxf(hue.g,hue.b)))
 		var pigment:=Vector3(hue.r,hue.g,hue.b)/peak
-		dust_ink.set_shader_parameter("cool_ink",Vector3(.17,.45,.84).lerp(pigment*.52,.24))
-		dust_ink.set_shader_parameter("warm_ink",Vector3(.98,.51,.22).lerp(pigment*.79,.38))
+		dust_ink.set_shader_parameter("cool_ink",Vector3(.24,.42,.86).lerp(pigment*.72,.32))
+		dust_ink.set_shader_parameter("warm_ink",Vector3(1.0,.49,.38).lerp(pigment*.92,.42))
 		phase=.19+float(i)*.371
 		_make_stars(i)
 		var sheet:=MeshInstance3D.new();var grid:=PlaneMesh.new()
@@ -234,6 +235,7 @@ func _build_cliffs(texture:Texture2D,relief:Image)->void:
 	grid.subdivide_depth=78
 	var data:=grid.surface_get_arrays(0)
 	var uvs:PackedVector2Array=data[Mesh.ARRAY_TEX_UV]
+	data[Mesh.ARRAY_TEX_UV2]=uvs.duplicate()
 	var points:=PackedVector3Array()
 	for i in uvs.size():
 		var p:=uvs[i]
@@ -325,11 +327,11 @@ func _make_stars(index:int)->void:
 	var dot:=QuadMesh.new()
 	dot.size=Vector2.ONE
 	stars.mesh=dot
-	stars.instance_count=5600
+	stars.instance_count=7600
 	for i in stars.instance_count:
 		var z:=random.randf_range(0,FIELD_PERIOD)
 		var theta:=random.randf_range(0.0,TAU)
-		var near_lane:=i%5==0
+		var near_lane:=i%4==0
 		var radius:=random.randf_range(1.8,11.0) if near_lane else random.randf_range(8.0,56.0)
 		var spot:=route_local(z)+Vector3(cos(theta)*radius,sin(theta)*radius*.82,0)
 		var width:=random.randf_range(.018,.069) if near_lane else random.randf_range(.036,.18)
@@ -351,12 +353,12 @@ func _make_stars(index:int)->void:
 func exposure_quality(full:bool)->void:
 	dust_view.size=PHOTO_DUST if full else LIVE_DUST
 	dust_view.get_child(0).size=Vector2(dust_view.size)
-	dust_ink.set_shader_parameter("samples",48 if full else 26)
+	dust_ink.set_shader_parameter("samples",56 if full else 28)
 	dust_view.render_target_update_mode=SubViewport.UPDATE_ONCE
 
 func expose_motion(tangent:Vector3,speed:float)->void:
-	var shutter:=.014*smoothstep(2.0,19.0,absf(speed))
-	starfield.material_override.set_shader_parameter("exposure_path",tangent*clampf(speed,-21,21)*shutter)
+	var shutter:=.027*smoothstep(1.0,27.0,absf(speed))
+	starfield.material_override.set_shader_parameter("exposure_path",tangent*clampf(speed,-34,34)*shutter)
 
 func flow(seconds:float)->void:
 	dust_ink.set_shader_parameter("flow_angle",TAU*fposmod(seconds,180.0)/180.0)
@@ -379,7 +381,7 @@ func pose(yaw:float,pitch:float,zoom:float,station:float,offset:Vector3)->void:
 	# reconstructed structure. Never obscure the approach with the old tunnel.
 	var measured:=reveal*(1.0-smoothstep(205,290,station)) if scientific_density else 0.0
 	dust_ink.set_shader_parameter("measured_gain",measured)
-	var veil:=.04+.11*smoothstep(0,108,station)+.54*reveal
+	var veil:=.04+.11*smoothstep(0,108,station)+.72*reveal
 	if structure:veil*=1.0-.62*reveal*(1.0-smoothstep(221,286,station))
 	dust_screen.material_override.set_shader_parameter("veil",lerpf(veil,1.0,measured))
 	dust_ink.set_shader_parameter("entrance_z",clampf(station,-128,160))
@@ -397,4 +399,9 @@ func pose(yaw:float,pitch:float,zoom:float,station:float,offset:Vector3)->void:
 	dust_ink.set_shader_parameter("view_forward",local*(-camera.basis.z))
 	dust_ink.set_shader_parameter("lens",tan(deg_to_rad(camera.fov)*.5))
 	dust_ink.set_shader_parameter("aspect",float(dust_view.size.x)/dust_view.size.y)
+	var resolve:ShaderMaterial=dust_screen.material_override
+	resolve.set_shader_parameter("look",local*camera.basis)
+	resolve.set_shader_parameter("lens",tan(deg_to_rad(camera.fov)*.5))
+	resolve.set_shader_parameter("inside",smoothstep(109,196,station)*(1.0-.64*measured))
+	resolve.set_shader_parameter("bank_phase",wrapf(station,0.0,FIELD_PERIOD)*TAU/FIELD_PERIOD)
 	dust_view.render_target_update_mode=SubViewport.UPDATE_ONCE

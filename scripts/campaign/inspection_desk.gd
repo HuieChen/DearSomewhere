@@ -473,6 +473,14 @@ func _paper(record: Dictionary) -> void:
         var print_box:=Rect2(482,134,141,120)
         var paw:=preload("res://scripts/campaign/delivery_receipt.gd").paw_art(sheet,print_box)
         paw.name="ForepawSignature"
+        # The recipient's name and paw print both identify the same signer.
+        var name_ink:String="Star South" if english else "南星"
+        var prefix:String=words.text.get_slice("\n",0).get_slice(name_ink,0)
+        var face:=words.get_theme_font("normal_font")
+        var pixels:=words.get_theme_font_size("normal_font_size")
+        var offset:=face.get_string_size(prefix,HORIZONTAL_ALIGNMENT_LEFT,-1,pixels).x
+        var extent:=face.get_string_size(name_ink,HORIZONTAL_ALIGNMENT_LEFT,-1,pixels)
+        raised_print=Rect2(OBJECT.position+words.position+Vector2(offset,0),extent).grow(6)
         mark=Rect2(OBJECT.position+print_box.position-Vector2(11,16),print_box.size+Vector2(22,24))
     else:
         var heading := UI.label(sheet, record.header[1 if english else 0], Rect2(side,40 if kind=="programme" else 52,580,74 if kind=="programme" else 64), 24 if kind=="programme" else 20, Color("71675c"))

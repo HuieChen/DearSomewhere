@@ -363,6 +363,14 @@ func play_stove_detent(level: String) -> void:
 
 # Take just the contact from the original recordings. Never trim or stop
 # the pan / pouring voices when the same sample is used at the plate.
+func play_seasoning_contact(id:String,mode:String,in_pan:bool) -> void:
+	var tone:Vector2 = DISPENSE_TONES.get(id,Vector2.ONE)
+	if in_pan and id in OILS and get_parent().pan.water_ml<1.0:
+		# Catch the initial hiss even when the thermal frying bed has yet to start.
+		play_plate_contact("pan_oil",tone.y,-10.0)
+	else:
+		play_plate_contact(_dispense_bank(mode,id),tone.y,-12.0 if in_pan else -15.0)
+
 func play_plate_contact(bank: String, pitch: float, gain_db: float) -> void:
 	if muted or not focused: return
 	if not truck_mix:
@@ -395,7 +403,7 @@ func play_plate_contact(bank: String, pitch: float, gain_db: float) -> void:
 	voice.volume_db = gain_db
 	voice.play(offset)
 	_plate_tail = voice.create_tween()
-	_plate_tail.tween_interval(.085 / voice.pitch_scale)
+	_plate_tail.tween_interval((.38 if bank=="pan_oil" else .085) / voice.pitch_scale)
 	_plate_tail.tween_property(voice, "volume_db", -58.0, .125)
 	_plate_tail.tween_callback(voice.stop)
 

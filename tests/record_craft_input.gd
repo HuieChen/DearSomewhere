@@ -257,13 +257,14 @@ func run():
             await drag(grip,grip+Vector2(0,130),.75)
         else:
             var source:Vector2=p.source_rect().get_center()
-            if stage==5:source+=Vector2(104,0)
+            if stage==5:source+=Vector2(164,0)
             if stage==3:
                 await drag(source,source+Vector2(45,0))
                 await wait(.35)
                 verify(p.step==3 and not p.dragging and not p.returning,"a missed label placement returns without advancing")
             var allowance:=Vector2(36,83) if stage in [5,7] else (Vector2(-62,30) if stage==6 else Vector2.ZERO)
             await drag(source,p.target_rect().get_center()+(source-p.source_rect().get_center())+allowance)
+            if stage in [5,6,7,10]:await shot("insertion-%02d"%stage)
         deadline=Time.get_ticks_msec()+12000
         while p.step==stage and p.locked and Time.get_ticks_msec()<deadline:await process_frame
         verify(p.step==stage+1,"physical stage "+str(stage)+" completes once")

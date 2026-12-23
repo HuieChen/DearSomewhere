@@ -25,12 +25,19 @@ func _draw() -> void :
 
 func paint(target: Node2D) -> void:
 	if str(world.plate_presentation.get("vessel", "plate")) == "bowl":
-		_ellipse(target, center + Vector2(0, 7), Vector2(124, 44), Color("85785d"))
+		_ellipse(target,center+Vector2(0,46),Vector2(66,18),Color("8c7861"))
+		for level in 12:
+			var y:=float(11-level)/11.0
+			_ellipse(target,center+Vector2(0,y*40+3),Vector2(120-53*y*y,40-21*y),Color("f1dfbf").lerp(Color("ba9775"),y))
+		_ellipse(target,center+Vector2(0,4),Vector2(122,42),Color("ae906c"))
 		_ellipse(target, center, Vector2(120, 40), Color("f6ead1"))
 		_ellipse(target, center, Vector2(99, 27), Color("bdad88"))
 		if float(world.plate_presentation.get("broth_ml", 0.0)) > 0.001:
 			var broth := preload("res://modules/restaurant/domain/broth_appearance.gd").colour(world.plate_presentation.get("broth_appearance", {}), float(world.plate_presentation.broth_ml))
 			_ellipse(target, center + Vector2(0, 2), Vector2(95, 25), broth)
+			_ellipse(target,center+Vector2(-43,-7),Vector2(16,2.8),Color("ffedba",.67))
+			_ellipse(target,center+Vector2(-20,-9),Vector2(4,1.8),Color("fff4d8",.8))
+			_ellipse(target,center+Vector2(37,10),Vector2(7,3),Color("f9bd57",.58))
 		return
 	var tex: = preload("res://modules/restaurant/assets/sprite_library.gd").gear(1)
 	if tex: target.draw_texture_rect(tex, hit_rect(), false)
