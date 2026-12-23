@@ -146,11 +146,19 @@ func configure(owner_node:Node,room_view:bool=false,spread_arrival:bool=false)->
             _address_trail=Dust.saved_trail(controller.journey)
     if small:
         pending.sort_custom(func(a:String,b:String)->bool:return SLOT_DEPTH[batch.find(a)]<SLOT_DEPTH[batch.find(b)])
+    # Allocate only the first target in the otherwise empty mount frame.
+    # The desk owns it even if the transition is cancelled before drawing.
+    var first:SubViewport
+    if small and spread_arrival and not pending.is_empty():
+        var role:=AuthoredMail.sealed_for(pending[0])
+        first=CounterProjection.paper_target(AuthoredMail.envelope_size(role))
+        add_child(first)
     for id:String in pending:
         if spread_arrival:
             # Render the loading sheet between each envelope's texture bake.
             await get_tree().process_frame
-        _letter(id,batch.find(id),batch.size())
+        _letter(id,batch.find(id),batch.size(),first)
+        first=null
     if spread_arrival:
         await get_tree().process_frame
     if small:
@@ -188,7 +196,7 @@ func _input(event:InputEvent)->void:
         if event.is_echo() or Time.get_ticks_msec()<_keyboard_pickup_available_at:
             get_viewport().set_input_as_handled()
 
-func _letter(id:String,index:int,total:int)->Button:
+func _letter(id:String,index:int,total:int,prepared:SubViewport=null)->Button:
     var btn:=DeskLetter.new()
     btn.name="DeskLetter_"+id
     btn.flat=true
@@ -250,7 +258,7 @@ func _letter(id:String,index:int,total:int)->Button:
             var label := UI.label(face,ink,Rect2(83,143,237,48),22,Color("49382b"))
             label.add_theme_font_override("font",preload("res://modules/restaurant/assets/fonts/lxgw_wenkai_lite.ttf"))
     if small:
-        btn.footprint=CounterProjection.mount(btn,face,Vector2(x,y),yaw)
+        btn.footprint=CounterProjection.mount(btn,face,Vector2(x,y),yaw,prepared)
         face=btn.get_node("LetterFace")
         shadow=btn.get_node("ContactShadow")
     else:

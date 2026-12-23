@@ -15,7 +15,24 @@ static func project(point:Vector2, centre:Vector2, yaw:float)->Vector2:
     var divisor := depth_ratio - paper.y * TABLE_PITCH / REFERENCE_DEPTH
     return VANISHING_POINT + (Vector2((centre.x - VANISHING_POINT.x) * depth_ratio, REFERENCE_DEPTH) + Vector2(paper.x,0)) / divisor
 
-static func mount(button:Button, artwork:Control, centre:Vector2, yaw:float)->PackedVector2Array:
+# Prepare the first transparent surface while the room is still covered.
+# Drawing stays off until the real seal and address are attached.
+static func paper_target(dimensions:Vector2)->SubViewport:
+    var viewport := SubViewport.new()
+    # Leave transparent texels beyond the silhouette so its sloping outline
+    # remains antialiased even where the paper meets its original image edge.
+    var baked_size:=dimensions+MARGIN*2.0
+    # Select the transparent 2D target before allocating the full paper.
+    # Changing the backing format at full size can allocate the target twice.
+    viewport.disable_3d = true
+    viewport.gui_disable_input = true
+    viewport.transparent_bg = true
+    viewport.canvas_item_default_texture_filter=Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_LINEAR
+    viewport.size = Vector2i((baked_size*BAKE_SCALE).ceil())
+    viewport.render_target_update_mode=SubViewport.UPDATE_DISABLED
+    return viewport
+
+static func mount(button:Button, artwork:Control, centre:Vector2, yaw:float, prepared:SubViewport=null)->PackedVector2Array:
     var dimensions := artwork.size
     var corners := PackedVector2Array()
     for uv:Vector2 in [Vector2.ZERO,Vector2.RIGHT,Vector2.ONE,Vector2.DOWN]:
@@ -28,16 +45,12 @@ static func mount(button:Button, artwork:Control, centre:Vector2, yaw:float)->Pa
     button.pivot_offset = centre - bounds.position
     # Bake the existing paper, handwriting and stamp together. All subsequent
     # drawing and picking use the same four tabletop corners.
-    var viewport := SubViewport.new()
-    # Leave transparent texels beyond the silhouette so its sloping outline
-    # remains antialiased even where the paper meets its original image edge.
     var baked_size:=dimensions+MARGIN*2.0
-    viewport.size = Vector2i((baked_size*BAKE_SCALE).ceil())
-    viewport.canvas_item_default_texture_filter=Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_LINEAR
-    viewport.transparent_bg = true
-    viewport.disable_3d = true
-    viewport.gui_disable_input = true
-    button.add_child(viewport)
+    var viewport:=prepared if prepared!=null else paper_target(dimensions)
+    if prepared!=null:
+        viewport.reparent(button,false)
+    else:
+        button.add_child(viewport)
     artwork.reparent(viewport,false)
     artwork.position = MARGIN*BAKE_SCALE
     artwork.scale *= BAKE_SCALE

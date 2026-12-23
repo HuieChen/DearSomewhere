@@ -201,6 +201,16 @@ func _warm_arrival_art()->void:
 		preload("res://scripts/rebuild/character_handwriting.gd").font_for("外婆",false)
 	# Resolve one original at a time while the title or movie is on screen.
 	await preload("res://scripts/rebuild/authored_dialogue_art.gd").upload_first_conversation(self)
+	# The film no longer displays the closed envelope. Upload its prepared
+	# bitmap independently of the first counter projection.
+	const FirstMail=preload("res://scripts/campaign/campaign_art.gd")
+	if not is_inside_tree():return
+	await get_tree().process_frame
+	if not is_inside_tree():return
+	while FirstMail.Bitmap.preparing(FirstMail.get_binding("grandmother_closed")):
+		await get_tree().process_frame
+		if not is_inside_tree():return
+	FirstMail.texture("grandmother_closed")
 	_warming_arrival=false
 	if not is_inside_tree():return
 	await get_tree().process_frame
