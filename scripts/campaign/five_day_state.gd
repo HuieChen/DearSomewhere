@@ -95,9 +95,10 @@ func _first_morning()->Dictionary:
     Photos.restore_earned(morning)
     return morning
 
-func new_journey()->bool:
+func new_journey(location:Dictionary={})->bool:
     var previous:=state
     state=_first_morning()
+    record_location(location)
     if save():return true
     state=previous
     return false
@@ -357,7 +358,7 @@ func _restore_mail_decisions()->void:
             if gate.is_empty() or gate.value==decision:break
             progress.step=int(progress.step)+1
 
-func collect_mail(id:String,batch:Array)->bool:
+func collect_mail(id:String,batch:Array,location:Dictionary={})->bool:
     if not active() or id not in batch or not state.events.has(id):return false
     if state.events[id].done:return false
     var before:=state.duplicate(true)
@@ -371,7 +372,7 @@ func collect_mail(id:String,batch:Array)->bool:
     # Taking Anne's addressed envelope and acknowledging that pickup are one
     # transaction. A failed second write used to leave it owned but at step 1.
     if id=="grandmother" and token(id)=="grandmother:1":
-        if submit("grandmother:1",{"addressed_pickup":true},"post_office").is_empty():return true
+        if submit("grandmother:1",{"addressed_pickup":true},"post_office",location).is_empty():return true
         state=before
         return false
     if (save() if before.events[id].get("collected",false) else save_with_mark("pickup:"+id)):return true
@@ -1053,8 +1054,8 @@ class LetterWrite:
         match operation:
             "draft":
                 saved=copy.remember("somewhere","answer",message)
-            "forward":
-                error=copy.submit("cici_forward:1",message,"post_office",location)
+            "forward","unfold":
+                error=copy.submit(step_key,message,"post_office",location)
                 saved=error.is_empty()
             "send":
                 error=copy.submit("somewhere:0",message,"post_office")
@@ -1095,8 +1096,8 @@ func _finish_letter(job:LetterWrite)->void:
         "draft":
             if token()=="somewhere:0":
                 state.events.somewhere.work=job.snapshot.events.somewhere.work
-        "forward":
-            var key:="step:cici_forward:1"
+        "forward","unfold":
+            var key:="step:"+job.step_key
             var earned:bool=not key in state.get("task_marks",{}).get(str(int(state.day)),[])
             state=job.snapshot
             if earned:task_marked.emit(key)
@@ -1136,21 +1137,22 @@ func remember_table(tree:SceneTree,id:String,expected:String,answer:Dictionary)-
     if not available(id) or state.events[id].done or token(id)!=expected:return false
     return await finish_arrival(tree,_begin_snapshot("table",id,answer))
 
-# The label, both dates and the current room are one transaction.
+# The label (or first unfolding) and location form one transaction.
 # Use the normal validation and backup path on a detached journey.
-func file_forward(tree:SceneTree,answer:Dictionary,location:Dictionary)->String:
+func file_counter(tree:SceneTree,expected:String,answer:Dictionary,location:Dictionary)->String:
     while _letter_write!=null:
         await tree.process_frame
-    if token()!="cici_forward:1":return "这一步已经变化，请重新查看。"
+    if expected not in ["cici_forward:1","grandmother:2"] or token()!=expected:return "这一步已经变化，请重新查看。"
     var job:=LetterWrite.new()
     job.slot=path
     job.snapshot=state.duplicate(true)
     job.message=answer.duplicate(true)
     job.location=location.duplicate(true)
     job.recovered=recovered_backup
-    job.operation="forward"
+    job.step_key=expected
+    job.operation="forward" if expected=="cici_forward:1" else "unfold"
     _letter_write=job
-    job.task=WorkerThreadPool.add_task(job.write.bind(get_script()),true,"Forwarding label")
+    job.task=WorkerThreadPool.add_task(job.write.bind(get_script()),true,"Counter "+expected)
     if await finish_arrival(tree,job):return ""
     return job.error if not job.error.is_empty() else "暂时无法写入旅程记录。"
 

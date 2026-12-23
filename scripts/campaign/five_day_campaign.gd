@@ -257,13 +257,14 @@ func pick_desk_letter(id:String)->void:
         return
     var batch:Array=DailyDesk.BATCHES[int(journey.state.day)-1]
     var personal_pickup:bool=id=="grandmother" and journey.token(id)=="grandmother:1"
-    if not journey.collect_mail(id,batch):
+    var location:=_location_snapshot() if personal_pickup else {}
+    if not journey.collect_mail(id,batch,location):
         host._show_save_problem(localized_error(journey.last_error))
         return
     host.sound.play("paper")
     if personal_pickup:
         # The committed step refreshes the counter once the letter is out.
-        _after_committed_step("grandmother:1")
+        _after_committed_step("grandmother:1",true)
         return
     mount()
     if not journey.available(id):
@@ -836,6 +837,10 @@ func mailbag_note(id:String="")->String:
     if not mark.is_empty():notes.append(host._tr("外婆的本子 · 第 %02d 页","Grandma’s notebook · p. %02d") % (int(mark.page)+1))
     return "\n".join(notes)
 
+func start_journey()->bool:
+    # Store exploration and the first morning in one verified snapshot.
+    return journey.new_journey(_location_snapshot())
+
 func persist()->bool:
     if not active():return true
     journey.record_location(_location_snapshot())
@@ -925,13 +930,63 @@ var _paper_index:=0
 var _paper_count:=0
 const RadioTuner=preload("res://scripts/campaign/arthur_radio_tuner.gd")
 var _radio_bank:Dictionary={}
-# The counter is dismantled when walking out or going upstairs. Keep just
-# this morning's immutable cover textures, never the addressed controls.
-var _counter_stock:Array[Texture2D]=[]
+
+# Hold the same immutable scans used by AuthoredMail.place for one postal
+# day. Do not build ink, controls or a player's answer before opening the mail.
+const DESK_PAPERS := {
+    1:["cici_closed","zhou_ad","cici_sheet","thanks_sheet","war_sheet"],
+    2:["cici_open","cici_sheet","thanks_sheet"],
+    3:["war_sheet"],
+    4:["cici_sheet","thanks_open","thanks_closed","thanks_sheet","rae_closed"],
+    5:["zhou_sheet","zhou_note","collage_empty","collage_closed"],
+}
+var _desk_day:=0
+var _desk_papers:Dictionary={}
+var _desk_queue:Array[String]=[]
+var _desk_request:=""
+var _desk_request_wanted:=false
+
+func prepare_desk(day:int)->void:
+    if day==_desk_day:return
+    _desk_day=day
+    _desk_queue.clear()
+    var next:Dictionary={}
+    # Retain tomorrow's covers across the change of date, including a direct
+    # load into the office. Release yesterday's sheets only after this pass.
+    var paths:=DailyDesk.morning_art(day)
+    for role:String in DESK_PAPERS.get(day,[]):
+        paths.append(AuthoredMail.stock_path(role))
+    _desk_request_wanted=_desk_request in paths
+    for path in paths:
+        var texture:=ResourceLoader.get_cached_ref(path)
+        if texture!=null:next[path]=texture
+        elif path!=_desk_request:_desk_queue.append(path)
+    _desk_papers=next
+
+func _warm_mail()->void:
+    if not _desk_request.is_empty():
+        if ResourceLoader.load_threaded_get_status(_desk_request)==ResourceLoader.THREAD_LOAD_IN_PROGRESS:return
+        var texture:=ResourceLoader.load_threaded_get(_desk_request)
+        if _desk_request_wanted and texture!=null:_desk_papers[_desk_request]=texture
+        _desk_request=""
+        return
+    var path:String=_desk_queue.pop_front()
+    var resident:=ResourceLoader.get_cached_ref(path)
+    if resident!=null:_desk_papers[path]=resident
+    elif ResourceLoader.load_threaded_request(path,"Texture2D")==OK:
+        _desk_request=path
+        _desk_request_wanted=true
+
+# An immediate bedtime hands the unstarted requests back to the transition.
+# Let the existing request finish before a second caller can claim its result.
+func take_morning(paths:Array[String])->void:
+    for path in paths:_desk_queue.erase(path)
+    while _desk_request in paths and is_inside_tree():
+        await get_tree().process_frame
+
 func _queue_portraits()->void:
     var day:=int(journey.state.day)
     if _portrait_day==day:return
-    _counter_stock.clear()
     _portrait_day=day
     _paper_index=0
     _radio_bank.clear()
@@ -943,8 +998,9 @@ func _queue_portraits()->void:
         5:_paper_count=1 if not journey.state.events.dog_gift.done else 0
         _:_paper_count=0
     match day:
-        1:_upcoming_portraits.assign(["nanxing_smile","nanxing_neutral","nanxing_happy","zhou_portrait"])
-        2:_upcoming_portraits.assign(["xia_portrait"])
+        1:_upcoming_portraits.assign(["nanxing_smile","nanxing_neutral","nanxing_happy","zhou_portrait",
+            "cast/community_portrait.png","cast/chef_portrait.png","cast/record_clerk_portrait.png"])
+        2:_upcoming_portraits.assign(["xia_portrait","cast/resident_portrait.png","cast/chef_portrait.png"])
         3:_upcoming_portraits.assign(["chenyuan_portrait"])
         4:_upcoming_portraits.assign([SuppliedCast.NAONAO_PORTRAIT])
         5:
@@ -955,6 +1011,7 @@ func _queue_portraits()->void:
 
 func mount(spread_arrival:bool=false)->void:
     if not active():return
+    prepare_desk(int(journey.state.day))
     _queue_portraits()
     _refresh_task_caption()
     if is_instance_valid(target):target.get_parent().remove_child(target);target.queue_free()
@@ -990,10 +1047,6 @@ func mount(spread_arrival:bool=false)->void:
             UI.place(pile,host.stage,Rect2(0,0,1600,900))
             pile.z_index=2
             await pile.configure(self,true,spread_arrival)
-            if is_instance_valid(pile) and _counter_stock.is_empty():
-                for path in DailyDesk.morning_art(int(journey.state.day)):
-                    var texture:=ResourceLoader.get_cached_ref(path) as Texture2D
-                    if texture!=null:_counter_stock.append(texture)
         var old:Node=host.stage.get_node_or_null("AtticEntry")
         if old!=null:
             host.stage.remove_child(old)
@@ -1739,6 +1792,9 @@ func _hold_paper_texture(holder:Control,path:String,key:StringName)->void:
         holder.set_meta(key,texture)
 
 func _exit_tree()->void:
+    if not _desk_request.is_empty():
+        ResourceLoader.load_threaded_get(_desk_request)
+        _desk_request=""
     if not _loading_print.is_empty():
         ResourceLoader.load_threaded_get(_loading_print)
         _loading_print=""
@@ -2784,19 +2840,19 @@ func complete(expected:String,answer:Dictionary,place:String)->String:
     _after_committed_step(expected,true)
     return ""
 
-func complete_forward_label(sheet:Control,answer:Dictionary)->String:
+func complete_counter(sheet:Control,expected:String,answer:Dictionary)->String:
     if not at("post_office"):return "请回到这封信所对应的地点。"
     var mode:=sheet.process_mode
     sheet.process_mode=Node.PROCESS_MODE_DISABLED
     host.busy=true
-    var error:String=await journey.file_forward(get_tree(),answer,_location_snapshot())
+    var error:String=await journey.file_counter(get_tree(),expected,answer,_location_snapshot())
     if not is_inside_tree():return "这一步已经变化，请重新查看。"
     host.busy=false
     if is_instance_valid(sheet):sheet.process_mode=mode
     if not error.is_empty():
         host._window_close_deferred=false
         return error
-    _after_committed_step("cici_forward:1",true)
+    _after_committed_step(expected,true)
     if host._window_close_deferred:host._close_window_after_save.call_deferred()
     return ""
 
@@ -3655,6 +3711,12 @@ func return_from_loft(open_unsigned:bool=false)->void:
 
 func _build_loft()->void:
     host._new_stage("postal_loft")
+    # Reading tonight's pages gives tomorrow's envelopes a head start.
+    # An immediate bedtime still uses the regular scene handoff.
+    prepare_desk(int(journey.state.day))
+    for path:String in DailyDesk.morning_art(_desk_day+1):
+        if path!=_desk_request and not _desk_papers.has(path) and not _desk_queue.has(path):
+            _desk_queue.append(path)
     var loft:=preload("res://scripts/campaign/postal_loft.gd").new()
     UI.place(loft,host.stage,Rect2(0,0,1600,900));loft.configure(self)
     host._hud("postal_loft",false)
@@ -3746,6 +3808,8 @@ func replay_recording()->void:
         host._tr("吉他演奏","Guitar recording"),host._tr("Rae 留给 Anne 的一份","A copy for Anne, from Rae"))
 
 func _process(delta:float)->void:
+    if not _desk_request.is_empty() or not _desk_queue.is_empty():
+        _warm_mail()
     if not _strip_art.is_empty():
         if host.view=="title" or not active() or journey.token()!="offer:1":
             _strip_art.clear()

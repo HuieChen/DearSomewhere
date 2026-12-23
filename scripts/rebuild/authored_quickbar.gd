@@ -32,7 +32,7 @@ const Bitmap = preload("res://scripts/rebuild/authored_bitmap.gd")
 
 # Queue CPU work together so skipping the film cannot leave most of the bar
 # to decode in _ready. Only upload one sheet per frame on the main thread.
-static func prepare_first_room(host:Node)->void:
+static func prepare_first_room(host:Node,hold_uploads:=Callable())->void:
 	var tree:=host.get_tree()
 	var sign:=ART+"nameplate.png"
 	var sheet:=ART+"display_sizes.png"
@@ -44,19 +44,19 @@ static func prepare_first_room(host:Node)->void:
 		if not is_instance_valid(host) or not host.is_inside_tree():return
 		if _icon_textures.has(key):continue
 		var path:=ART+key+".png"
-		while Bitmap.preparing(path):
+		while Bitmap.preparing(path) or (hold_uploads.is_valid() and hold_uploads.call()):
 			await tree.process_frame
 			if not is_instance_valid(host) or not host.is_inside_tree():return
 		_icon_texture(key)
 		await tree.process_frame
 	if not is_instance_valid(host) or not host.is_inside_tree():return
-	while Bitmap.preparing(sign,SIGN_TILE):
+	while Bitmap.preparing(sign,SIGN_TILE) or (hold_uploads.is_valid() and hold_uploads.call()):
 		await tree.process_frame
 		if not is_instance_valid(host) or not host.is_inside_tree():return
 	nameplate_texture()
 	await tree.process_frame
 	if not is_instance_valid(host) or not host.is_inside_tree():return
-	while Bitmap.preparing(sheet):
+	while Bitmap.preparing(sheet) or (hold_uploads.is_valid() and hold_uploads.call()):
 		await tree.process_frame
 		if not is_instance_valid(host) or not host.is_inside_tree():return
 	_prepare_display_sheet()

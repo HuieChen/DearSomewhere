@@ -102,6 +102,19 @@ var _skip_button: Button
 var _handoff_cover: Control
 
 
+var score:AudioStream
+var desk_sheet:Texture2D
+
+static func load_score()->AudioStream:
+	return load("res://assets/authoring/opening_20261204/solmere_opening_embedded_audio.ogg") as AudioStream
+
+static func upload_desk()->Texture2D:
+	var sheet:=FirstPageBitmap.take_image(BEFORE_INK)
+	if sheet!=null and not sheet.is_empty():
+		return ImageTexture.create_from_image(sheet)
+	push_error("Cannot read the opening desk: "+BEFORE_INK)
+	return null
+
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	focus_mode = Control.FOCUS_ALL
@@ -113,7 +126,6 @@ func _ready() -> void:
 	UI.place(_backdrop, self, Rect2(0, 0, 1600, 900))
 	_video = VideoStreamPlayer.new()
 	_video.name = "SuppliedOpeningVideo"
-	_video.stream = load(PLAYBACK_VIDEO) as VideoStream
 	_video.audio_track = -1
 	_video.bus = "SolmereAmbience"
 	_video.volume_db = -60.0
@@ -124,7 +136,7 @@ func _ready() -> void:
 	UI.place(_video, self, Rect2(0, 0, 1600, 900))
 	_music = AudioStreamPlayer.new()
 	_music.name = "OriginalOpeningMusic"
-	_music.stream = load("res://assets/authoring/opening_20261204/solmere_opening_embedded_audio.ogg") as AudioStream
+	_music.stream=score if score!=null else load_score()
 	_music.bus = "SolmereMusic"
 	_music.volume_linear = 0.0
 	add_child(_music)
@@ -160,11 +172,8 @@ func _ready() -> void:
 	_first_page.name = "BeforeFirstWord"
 	# Decode and build mipmaps while the paper tag lifts. Only the upload
 	# needs the main thread. Direct replay uses the same synchronous fallback.
-	var sheet:=FirstPageBitmap.take_image(BEFORE_INK)
-	if sheet!=null and not sheet.is_empty():
-		_first_page.texture=ImageTexture.create_from_image(sheet)
-	else:
-		push_error("Cannot read the opening desk: "+BEFORE_INK)
+	_first_page.texture=desk_sheet if desk_sheet!=null else upload_desk()
+	desk_sheet=null
 	_first_page.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_first_page.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	_first_page.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
@@ -275,6 +284,7 @@ func _input(event:InputEvent) -> void:
 
 func start_sequence(handoff_cover:Control=null, prepare_arrival:Callable=Callable()) -> void:
 	_handoff_cover=handoff_cover
+	_video.stream = load(PLAYBACK_VIDEO) as VideoStream
 	if is_instance_valid(feedback):feedback.set_opening_active(true)
 	if _video.stream == null:
 		push_error("The supplied opening video could not be loaded.")

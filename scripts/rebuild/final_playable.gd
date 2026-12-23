@@ -177,6 +177,7 @@ func _ready() -> void:
 	add_child(preload("res://scripts/ui/background_frame_budget.gd").new())
 
 var _warming_arrival:=false
+var _priming_intro:=false
 
 func _warm_arrival_art()->void:
 	# Submit the cover first. Defer unrelated decoding to successive
@@ -192,7 +193,7 @@ func _warm_arrival_art()->void:
 	preload("res://scripts/campaign/task_slip.gd").prepare_clipped()
 	await get_tree().process_frame
 	if not is_inside_tree():return
-	await AuthoredQuickbar.prepare_first_room(self)
+	await AuthoredQuickbar.prepare_first_room(self,func():return _priming_intro)
 	if not is_inside_tree():return
 	await get_tree().process_frame
 	if not is_inside_tree():return
@@ -729,6 +730,7 @@ func _ending_still() -> void:
 	sound.play_emotional(stage)
 
 func _title() -> void:
+	campaign.prepare_desk(0)
 	_tarot_session.clear()
 	_new_stage("title")
 	sound.set_location("title",540,false)
@@ -886,25 +888,33 @@ func _fresh() -> void:
 		return
 	core.new_game()
 	corner_practice.clear()
-	if not campaign.journey.new_journey():_show_save_problem(campaign.localized_error(campaign.journey.last_error));return
+	if not campaign.start_journey():_show_save_problem(campaign.localized_error(campaign.journey.last_error));return
 	carried=""
 	_tray_opened=false
 	_briefing_pending=true
 	_resolution_drafts.clear()
-	if not campaign.persist():
-		_briefing_pending=false
-		set_meta("last_save_diagnostic",core.last_save_error)
-		_sheet(_tr("暂时无法保存新旅程","Unable to save a new journey"),_tr("原有记录会保留。请检查存储空间或写入权限，再试一次。","Your previous record is preserved. Please check storage space or write access, then try again."),[])
-		return
 	# Keep the live title behind the film until the loading paper fills the viewport.
 	busy=true
 	stage.process_mode=Node.PROCESS_MODE_DISABLED
 	const Intro=preload("res://scripts/ui/opening_cinematic.gd")
 	Intro.prepare_paper()
+	# Keep the pressed tag on screen. The checked save, audio, paper upload
+	# and creation of the film decoder do not need to share a single draw.
+	_priming_intro=true
+	await get_tree().process_frame
+	if not is_inside_tree():return
+	var score:=Intro.load_score()
+	await get_tree().process_frame
+	if not is_inside_tree():return
 	while Intro.FirstPageBitmap.preparing(Intro.BEFORE_INK):
 		await get_tree().process_frame
 		if not is_inside_tree():return
+	var first_sheet:=Intro.upload_desk()
+	await get_tree().process_frame
+	if not is_inside_tree():return
 	var opening:=Intro.new()
+	opening.score=score
+	opening.desk_sheet=first_sheet
 	opening.name="OpeningCinematic"
 	opening.z_index=220
 	opening.locale=preferences.values.language
@@ -916,6 +926,13 @@ func _fresh() -> void:
 	_opening_passage=fade
 	UI.place(opening,self,Rect2(0,0,1600,900))
 	opening.completed.connect(_finish_opening.bind(opening), CONNECT_ONE_SHOT)
+	# Letter ink and the Theora player can both be expensive on a cold start.
+	# Finish the live cover draw before binding the playback stream.
+	await get_tree().process_frame
+	if not is_inside_tree() or not is_instance_valid(opening):return
+	_priming_intro=false
+	campaign.prepare_desk(1)
+	if _window_close_deferred:opening._request_skip()
 	await opening.start_sequence(fade, campaign.begin_arrival.bind(true))
 
 func _finish_opening(opening:Control)->void:
@@ -3560,14 +3577,17 @@ func _change_scene(build:Callable, overnight:=false, arrival_family:="", interio
 		var tomorrow:=int(campaign.journey.state.day)+1
 		if campaign.journey.can_sleep() and not campaign.journey.chapter_available(tomorrow):
 			images=preload("res://scripts/campaign/daily_mail_desk.gd").morning_art(tomorrow)
+			await campaign.take_morning(images)
+			if not is_inside_tree():return
 	elif build==Callable(campaign,"_build_loft"):
 		images=preload("res://scripts/campaign/postal_loft.gd").passage_images(campaign.journey)
 	for path in images:
 		if not path.is_empty() and not ResourceLoader.has_cached(path) and ResourceLoader.load_threaded_request(path,"Texture2D")==OK:
 			_passage_images.append(path)
 			if overnight and path!=images.back():
-				# Stagger tomorrow's envelopes while the loft is still drawn.
-				await get_tree().process_frame
+				# An input can precede this frame's process signal.
+				if DisplayServer.get_name()=="headless":await get_tree().process_frame
+				else:await RenderingServer.frame_post_draw
 				if not is_inside_tree():return
 	var prepared:Array[Resource]=[]
 	while not _passage_images.is_empty():

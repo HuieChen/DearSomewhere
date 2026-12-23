@@ -508,22 +508,30 @@ func _build_contents()->void:
                 number.add_theme_font_size_override("font_size",19)
                 UI.place(number,pull,Rect2(pull.bounds.position+pull.bounds.size*Vector2(.064,.447),Vector2(140,28)))
                 number.rotation=-.031
+            var checkpoint:bool=not waiting_mail and not kept_letter and expected_token in ["war_letter:1","last_letter:1","visible:0"]
             pull.unsealed.connect(func():
                 answer.flap_open=true
-                if not _persist():
+                var saved:bool=(await _persist_table()) if checkpoint else _persist()
+                if not is_inside_tree() or locked:return
+                if not saved:
                     answer.erase("flap_open")
                     _build()
                     return
                 sound.play("letter_fold"))
             pull.rustled.connect(func():sound.play("paper"))
             pull.extracted.connect(func():
+                # A fast pull can land before a slow flap write finishes.
+                # A failed flap replaces this pocket, never reveal its pages.
+                if table_saving:
+                    pull.finishing=true
+                    await wait_for_pending_save()
+                    if locked or not is_instance_valid(pull) or not pull.is_inside_tree():return
                 answer.extracted=true
-                var opening:bool=not waiting_mail and not kept_letter and expected_token in ["war_letter:1","last_letter:1"]
                 # The hand has finished pulling. Keep the sheet in this pose
                 # until it is safe to replace the envelope with its pages.
                 pull.finishing=true
-                var saved:bool=(await _persist_table()) if opening else _persist()
-                if not is_inside_tree():return
+                var saved:bool=(await _persist_table()) if checkpoint else _persist()
+                if not is_inside_tree() or locked:return
                 if not saved:answer.erase("extracted")
                 else:sound.play("flip")
                 _build()
@@ -689,12 +697,20 @@ func _mount_pages(pages:Array,role:String,index:int,well:Rect2,enclosure:=false,
         if original_war:facsimile_page=i
         elif enclosure:manuscript_page=i
         else:
+            # The application has two loose pages. A backwards turn can
+            # arrive while a slow disk is still confirming the first turn.
+            var application:=expected_token=="visible:0" and not waiting_mail and not kept_letter
+            if application and table_saving:
+                await wait_for_pending_save()
+                if locked or not is_instance_valid(pile) or not pile.is_inside_tree():return
             var prior:=answer.duplicate(true)
             var seen:Array=answer.get("seen",[]).duplicate()
             if i not in seen:seen.append(i)
             answer.seen=seen
             answer.page=i
-            if not kept_letter and not _persist():
+            var saved:bool=(await _persist_table()) if application else (kept_letter or _persist())
+            if not is_inside_tree() or (application and locked):return
+            if not saved:
                 answer=prior
                 _build()
                 return
@@ -1697,9 +1713,12 @@ func _first_envelope()->void:
     seal.accessibility_name=tip+" "+_tr("用左方向键也能绕松这两圈。","You can also unwind both turns with the Left arrow.")
 
 func _save_handling(next:String)->void:
+    if locked:return
     var previous:String=answer.get("handling","sealed")
     answer.handling=next
-    if not _persist():
+    var saved:=await _persist_table()
+    if not is_inside_tree() or controller.host.modal!=self or locked:return
+    if not saved:
         answer.handling=previous
     else:
         notice.text=""
@@ -1722,8 +1741,8 @@ func _handle_first_sheet(handling:String)->void:
     else:
         sheet.finished.connect(func():
             answer.choice="anne"
-            _submit()
-            if not locked:_build())
+            await _submit()
+            if is_inside_tree() and not locked:_build())
     var caption:String=controller.host._tr("抽出信纸","Draw out the letter") if inside else controller.host._tr("展开信纸","Unfold the letter")
     _letter_loupe(FirstSheet.ENVELOPE.grow(40) if inside else FirstSheet.FOLDED)
     sheet.focus_mode=Control.FOCUS_ALL
@@ -1853,6 +1872,7 @@ func _sequence() -> void:
                     ink.visible_ratio=0
                     hand.writing_contact=ink
     hand.handled.connect(func():
+        if locked:return
         if count == total:
             if outgoing:answer.dispatched=true
             _submit()
@@ -1869,6 +1889,12 @@ func _sequence() -> void:
             if locked:return
             if hand.pin_paper.has_area():answer.erase("pin_ratio")
             answer.actions = actions
+        elif not last_letter and not kept_letter and not waiting_mail:
+            # A completed gesture leaves the object in its resting pose.
+            # Save that checkpoint before building the next movable piece.
+            var saved:=await _persist_table()
+            if not is_inside_tree() or controller.host.modal!=self or locked:return
+            if not saved:answer.actions=actions
         elif not _persist():
             answer.actions = actions
         _build())
@@ -3412,7 +3438,7 @@ func _show_draft_result(success:bool)->bool:
         if expected_token=="somewhere:0":_stop_draft_fade()
         last_save_notice=controller.localized_error(controller.journey.last_error)
         notice.text=last_save_notice
-        if expected_token in ["war_letter:1","last_letter:1"] and area.has_node("DrawOutLetter"):
+        if expected_token in ["war_letter:1","last_letter:1","visible:0"] and area.has_node("DrawOutLetter"):
             # Dark red ink disappears on bare wood. Keep the retry slip under
             # the pocket and clear of the close tab, only while a save failed.
             notice.position=Vector2(394,694)-surface.position
@@ -3425,7 +3451,7 @@ func _show_draft_result(success:bool)->bool:
         notice.add_theme_color_override("font_color",Color("843f39") if step.kind=="sequence" else Color("a34c48"))
     elif not last_save_notice.is_empty():
         if notice.text==last_save_notice:notice.text=""
-        if expected_token in ["war_letter:1","last_letter:1"]:
+        if expected_token in ["war_letter:1","last_letter:1","visible:0"]:
             notice.remove_theme_stylebox_override("normal")
         last_save_notice=""
     if step.kind=="pack":_packing_note()
@@ -3436,7 +3462,7 @@ func _show_draft_result(success:bool)->bool:
     return success
 
 func wait_for_pending_save()->void:
-    while expected_token=="cici_forward:1" and table_saving and is_inside_tree():
+    while table_saving and is_inside_tree():
         await get_tree().process_frame
 
 func checkpoint_for_quit()->bool:
@@ -3505,8 +3531,8 @@ func _submit()->void:
     var error:String
     if expected_token=="somewhere:0":
         error=await controller.complete_last_letter(self,submitted,str(step.place))
-    elif expected_token=="cici_forward:1":
-        error=await controller.complete_forward_label(self,submitted)
+    elif expected_token in ["cici_forward:1","grandmother:2"]:
+        error=await controller.complete_counter(self,expected_token,submitted)
     else:
         error=controller.complete(expected_token,submitted,str(step.place))
     if not error.is_empty():

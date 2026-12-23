@@ -115,6 +115,9 @@ static func prepare_cast(file:String)->bool:
 
 static func texture(file:String, crop:bool=true)->Texture2D:
 	if file.begins_with("supplied/"):return preload("res://scripts/rebuild/supplied_character_art.gd").texture(file)
+	# The bone handoff and Xianyu's later visit use the same PNG and crop.
+	# Keep the caller's pose key but share the actual pixels across visits.
+	if file=="chef_source.jpg":file="cast/chef_portrait.png"
 	var key:=file+str(crop)
 	if cache.has(key):return cache[key]
 	var path:=_source_path(file)

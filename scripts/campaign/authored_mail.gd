@@ -161,6 +161,12 @@ static func ordinary_on_surface(parent: Control, corners: PackedVector2Array, pe
     parent.add_child(drawing)
     return drawing
 
+# Keep prefetch and actual display on the same original. The printed POST
+# card uses its registered quad instead of an additional cutout.
+static func stock_path(role:String)->String:
+    var entry:Dictionary=CATALOG.data[role]
+    return ROOT+str(entry.file if role=="zhou_ad" else entry.get("cutout",entry.file))
+
 static func place(parent: Control, role: String, box: Rect2, show_rae_ink := false, english := false) -> Control:
     if role=="music_open":
         return place_music_card(parent,true,box)
@@ -187,10 +193,8 @@ static func place(parent: Control, role: String, box: Rect2, show_rae_ink := fal
         filter_paper(sheet_art)
         return sheet
     var entry: Dictionary = CATALOG.data[role]
-    # The printed POST card is a straight cut from the opaque scan. Its
-    # registered quad already describes the edge, so it needs no alpha matte.
     var clean_card := role == "zhou_ad"
-    var source := load(ROOT + str(entry.file if clean_card else entry.get("cutout",entry.file))) as Texture2D
+    var source := load(stock_path(role)) as Texture2D
     var frame := Control.new()
     frame.name = "Authored_" + role
     frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
