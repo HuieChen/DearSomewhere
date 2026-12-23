@@ -51,6 +51,7 @@ var family:="coastal"
 var camera_director:Node2D
 var photo_composition_active:=false
 var field_sound:Node
+var split_sound:=false
 var sky:Node
 func _ready()->void:
  clip_contents=true
@@ -177,9 +178,14 @@ func _ready()->void:
   cat_hotspot.meowed.connect(func():cat_requested.emit())
  UI.button(self,"◀",Rect2(30,28,72,64),func():map_requested.emit()).name="RoadMapReturn"
  set_time_of_day(float(minute))
- field_sound=preload("res://scripts/ui/field_soundscape.gd").new()
- field_sound.road=self;add_child(field_sound)
+ if not split_sound:mount_street_sound()
  var feedback=preload("res://scripts/rebuild/street_walk_feedback.gd").new();feedback.name="WalkTarget";feedback.road=self;world.add_child(feedback)
+
+func mount_street_sound()->void:
+ if field_sound!=null:return
+ field_sound=preload("res://scripts/ui/field_soundscape.gd").new()
+ field_sound.road=self
+ add_child(field_sound)
 
 func enable_sky(audio:Node)->void:
  if sky or not cloud_material:return

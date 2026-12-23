@@ -77,6 +77,7 @@ const STREET_SCENE_SCRIPT := "res://scripts/rebuild/coastal_road.gd"
 var _street_scene_script:Script
 var _first_atmosphere:ShaderMaterial
 var _street_loading := false
+var _first_office_exit:=true
 var _passage_images:Array[String]=[]
 const TRUCK_IMPL := "res://modules/restaurant/restaurant.gd"
 const TRUCK_SCRIPT := "res://scripts/campaign/food_truck_cooking.gd"
@@ -1766,7 +1767,12 @@ func _street_family(location:String)->String:
 	if location in ["residential","lookout","bus_stop"]:return "residential"
 	return "coastal"
 
-func _world(arrival:String="") -> void:
+func _leave_post_office()->void:
+	core.state.location="post_office"
+	await _world("post_office",_first_office_exit)
+	_first_office_exit=false
+
+func _world(arrival:String="",first_office_exit:=false) -> void:
 	_shop_fronts.clear()
 	campaign.sync_time()
 	_new_stage("world")
@@ -1784,6 +1790,7 @@ func _world(arrival:String="") -> void:
 	road.district="coastal" if road.postal else family
 	road.can_walk=func():return view=="world" and not busy and (not is_instance_valid(modal) or (modal.has_method("allows_world_walk") and modal.allows_world_walk()))
 	road.can_interact=func():return view=="world" and not busy and not is_instance_valid(modal)
+	road.split_sound=first_office_exit and DisplayServer.get_name()!="headless"
 	UI.place(road,stage,Rect2(0,0,1600,900))
 	road.enable_sky(sound)
 	walker=road.courier
@@ -1795,6 +1802,12 @@ func _world(arrival:String="") -> void:
 	road.post_office_requested.connect(func():
 		_change_scene(_post_office_room.bind(0,false,true),false,"","",true))
 	road.courier.z_index=2
+	# The passage holds a full snapshot of the room until the street is ready.
+	# Draw the road and water before mounting its audio, residents and HUD.
+	if road.split_sound:
+		await RenderingServer.frame_post_draw
+		if not is_inside_tree() or not is_instance_valid(road) or _street_road!=road:return
+		road.mount_street_sound()
 	var street_height:float = AuthoredCast.NEIGHBOUR_WORLD_HEIGHT
 	# Supplied street figures retain their original transparent pixels. They are
 	# ambient neighbours; no invented dialogue or false interaction affordance.
@@ -2235,7 +2248,7 @@ func _post_office_room(index:int=0, spread_arrival:bool=false, split_counter:boo
 	exit.activated.connect(func():
 		if busy or is_instance_valid(modal) or room.transitioning:return
 		sound.play("door_close")
-		_change_scene(func():core.state.location="post_office";_world("post_office"),false,"postal","",true))
+		_change_scene(_leave_post_office,false,"postal","",true))
 	var reference:=_surface_hotspot(stage,"CounterReferenceBook","",Rect2(Vector2(430,730)*source_scale,Vector2(420,240)*source_scale),func():
 		if busy or is_instance_valid(modal) or room.transitioning:return
 		_book())
