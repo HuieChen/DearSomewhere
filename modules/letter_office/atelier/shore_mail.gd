@@ -161,7 +161,7 @@ func add_float(id:int,center:Vector2,i:int)->void:
 	b.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 	b.accessibility_name=("Open bottle %d" if en else "打开第 %d 只漂流瓶")%(id+1)
 	var origin:=center-Vector2(157,102)
-	UI.place(b,content,Rect2(origin,Vector2(314,204)))
+	UI.place(b,content,Rect2(origin,Vector2(314,216)))
 	positions.append(origin)
 	afloat.append(b)
 	var hull:=Coast.afloat(b,water,id,-1.0 if i==1 else 1.0)
@@ -171,9 +171,9 @@ func add_float(id:int,center:Vector2,i:int)->void:
 		var pick:=b.is_hovered() or b.has_focus(true)
 		var title:="Open" if en else "拆开"
 		if pick:
-			var band:=Rect2(96,163,122,40)
+			var band:=Rect2(96,175,122,40)
 			b.draw_style_box(UI.Fittings.stock("paper",UI.STOCK_TINT,Vector2.ZERO),band)
-			b.draw_string(UI.ACTION_FONT,Vector2(96,191),title,HORIZONTAL_ALIGNMENT_CENTER,122,22,Coast.INK))
+			b.draw_string(UI.ACTION_FONT,Vector2(96,203),title,HORIZONTAL_ALIGNMENT_CENTER,122,22,Coast.INK))
 	b.pressed.connect(show_letter.bind(id,i))
 
 func show_letter(id:int,slot:int)->void:

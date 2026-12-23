@@ -29,11 +29,15 @@ func run()->void:
     await settle(.5)
     process_frame.connect(frame_time)
     phase="chair"
+    if "--qa-clippings" in OS.get_cmdline_user_args():await shot("street")
     await click("WindowWritingChair")
     await settle(.4)
     var d=host.modal.desk
-    await bench(d)
-    report()
+    if "--qa-clippings" in OS.get_cmdline_user_args():
+        await all_cutouts(d)
+    else:
+        await bench(d)
+        report()
     host.modal.request_close()
     await settle(.4)
     host.sound.shutdown()
@@ -180,9 +184,15 @@ func check_tiles(book,page:int)->void:
 
 func check_cutouts(book)->void:
     var total:=0
+    var inserts:Dictionary={}
     for id:String in book.catalogue:
         var info:Dictionary=book.catalogue[id]
         if not info.has("mask") or not book.eligible(id):continue
+        if info.mask=="alpha":
+            verify(info.path==book.Post.CLIPPINGS and info.is_public_domain and info.source.begins_with("https://"),"credit "+id)
+            verify(not inserts.has(info.sha256) and id in book.SETS[4],"unique clipping "+id)
+            inserts[info.sha256]=id
+            continue
         total+=1
         var original:=Image.new()
         if not verify(original.load_jpg_from_buffer(FileAccess.get_file_as_bytes(info.path))==OK,"original "+id):continue
@@ -200,7 +210,13 @@ func check_cutouts(book)->void:
             file.store_32(expected.get_height())
             file.store_buffer(expected.get_data().compress(FileAccess.COMPRESSION_ZSTD))
             file.close()
-    verify(total==5,"five cutouts")
+    verify(total==5,"five original museum cutouts")
+    verify(inserts.size()>=200 and inserts.size()==book.SETS[4].size(),"complete public-domain cutout set")
+    var roll:Array=book.cutout_index().duplicate()
+    var ordered:Array=book.SETS[4].duplicate()
+    roll.sort()
+    ordered.sort()
+    verify(roll==ordered,"cutout shuffle retains every clipping once")
 
 func stress(d)->void:
     var book=d.folio
@@ -291,3 +307,120 @@ func text_checks(d,words:String)->void:
     verify(d.editor.get_line(d.editor.get_caret_line()).left(d.editor.get_caret_column()).ends_with("Word"),"caret stays at the insertion")
     d.page_change(1,true)
     verify(d.answer().text.count("\n")==3 and d.answer().text.replace("\n","")=="first"+middle+"last","one break for a manual page")
+
+func check_print_tiles(book)->void:
+    var stop:=Time.get_ticks_msec()+4000
+    while book.tiles.size()!=book.visible_ids.size() and Time.get_ticks_msec()<stop:
+        await RenderingServer.frame_post_draw
+    verify(book.tiles.size()==book.visible_ids.size() and not book.tiles.is_empty(),"page loaded "+str(book.spread))
+
+func solid_sample(book,tile:Dictionary,paint:bool)->Vector2:
+    for y in range(2,100,3):
+        for x in range(2,100,3):
+            var uv:=Vector2(x,y)/100.0
+            var cell:=Vector2i(uv*Vector2(tile.bits.get_size()))
+            if tile.bits.get_bitv(cell)!=paint:continue
+            uv=(Vector2(cell)+Vector2(.5,.5))/Vector2(tile.bits.get_size())
+            var local:Vector2=tile.pose*(tile.area.position+tile.area.size*uv)
+            if not verify(book.hit(local)==(tile.id if paint else ""),"alpha hit "+tile.id):return Vector2.INF
+            return local
+    return Vector2.INF
+
+func all_cutouts(d)->void:
+    var book=d.folio
+    await settle(.3)
+    await shot("mail")
+    var badge=node("DeskSeaMail")
+    var unread:int=badge.get_meta("unread")
+    badge.set_meta("unread",0)
+    badge.queue_redraw()
+    await shot("mail-read")
+    badge.hide()
+    await shot("mail-base")
+    badge.set_meta("unread",unread)
+    badge.show()
+    badge.queue_redraw()
+    await press("DeskSeaMail")
+    await settle(.3)
+    node("Drift11").grab_focus()
+    await shot("waves")
+    await key(KEY_ESCAPE)
+    await settle(.3)
+    await tap(Vector2(268,355))
+    await settle(.33)
+    await tap(Vector2(388,196))
+    if not verify(book.section==book.CUTOUTS and not book.query.visible,"cutouts header"):return
+    check_cutouts(book)
+    var sequence:Array=book.index.duplicate()
+    var seen:Dictionary={}
+    var samples:Dictionary={}
+    for page in book.page_count:
+        if page:book.turn(1)
+        await check_print_tiles(book)
+        if not verify(book.tiles.size()==6,"six pieces in "+str(page)):return
+        for tile:Dictionary in book.tiles:
+            var id:String=tile.id
+            verify(not seen.has(id) and tile.bits!=null and tile.tex!=null,"independent clipping "+id)
+            seen[id]=true
+            verify(solid_sample(book,tile,true)!=Vector2.INF,"painted shape "+id)
+            verify(solid_sample(book,tile,false)!=Vector2.INF,"see-through edge "+id)
+            var visible:Rect2=tile.pose*tile.area
+            verify(Rect2(12,53,445,362).encloses(visible),"bound "+id)
+            if id in ["cut_augustus","cut_flowers","cut_lady","cut_lace_o318371"] and page not in samples:
+                samples[page]=id
+        verify(book.cache.size()<=36,"bounded print cache")
+        if samples.has(page):
+            await settle(.26)
+            await shot(samples[page])
+    verify(seen.size()>=200 and seen.size()==book.SETS[4].size(),"all unique clippings visited")
+    await tap(Vector2(165,606))
+    await settle(.27)
+    var shuffled:=int(book.spread)
+    await tap(Vector2(451,606))
+    await tap(Vector2(53,606))
+    await check_print_tiles(book)
+    verify(book.spread==shuffled and book.index==sequence,"stable return after shuffle")
+    book.turn(-int(book.spread))
+    await check_print_tiles(book)
+    await settle(.28)
+    var trim:Dictionary=book.tiles[5]
+    var grab_trim:Vector2=solid_sample(book,trim,true)
+    if not verify(grab_trim!=Vector2.INF,"take trim"):return
+    await drag(book.get_global_transform()*grab_trim,Vector2(774,548))
+    if not verify(d.front.item().get("id","")==trim.id,"paste the trim"):return
+    verify(is_equal_approx(float(d.front.item().dims[0]),290.0),"trim spans the sheet")
+    await tap(Vector2(315,193))
+    if not verify(book.query.visible,"open clipping search"):return
+    for term in ["蕾丝","lace","竖琴","sculpture","portrait"]:
+        book.query.text=term
+        book.query.text_changed.emit(term)
+        await check_print_tiles(book)
+        verify(book.visible_ids.all(func(id):return book.catalogue[id].get("mask","")=="alpha"),"clipping search "+term)
+    book.query.text="Augustus Bevilacqua"
+    book.query.text_changed.emit(book.query.text)
+    await check_print_tiles(book)
+    if not verify("cut_augustus" in book.visible_ids,"Augustus by name"):return
+    var bust:Dictionary=book.tiles[book.visible_ids.find("cut_augustus")]
+    var center:Vector2=book.get_global_transform()*bust.pose.origin
+    await drag(center,Vector2(742,392))
+    if not verify(d.front.item().get("id","")=="cut_augustus","drop transparent bust on paper"):return
+    await key(KEY_ESCAPE)
+    await settle(.2)
+    await shot("pasted")
+    verify(d.save_game(),"save clipping")
+    var exported:String=preload("res://modules/letter_office/atelier/export.gd").write(d.work(),[d.sheet.get_texture().get_image()],book.catalogue)
+    var reader:=ZIPReader.new()
+    if verify(exported!="" and reader.open(exported+"/project.zip")==OK,"export source backup"):
+        var asset:=reader.read_file("assets/cut_augustus.webp")
+        var im:=Image.new()
+        verify(not asset.is_empty() and im.load_webp_from_buffer(asset)==OK and im.detect_alpha()!=Image.ALPHA_NONE,"export keeps alpha")
+        verify(reader.read_file("sources.txt").get_string_from_utf8().contains("Bevilacqua"),"export credits")
+        reader.close()
+    host.modal.request_close()
+    await settle(.55)
+    await click("WindowWritingChair")
+    await settle(.65)
+    var again=host.modal.desk
+    verify(again.leaf().layers.any(func(layer):return layer.get("id","")=="cut_augustus"),"reopen transparent bust")
+    verify(again.leaf().layers.any(func(layer):return layer.get("id","")==trim.id),"reopen the trim")
+    await shot("reopen")

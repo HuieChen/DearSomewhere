@@ -26,13 +26,20 @@ static var cache:Dictionary={}
 # Seeking inside a compressed resource can decompress the prefix each
 # time. Share the single immutable 20.7 MiB print roll with the sea mail.
 const PRINTS="res://modules/letter_office/atelier/art/prints.bin"
+const CLIPPINGS="res://modules/letter_office/atelier/art/clippings.bin"
+static var clippings:=PackedByteArray()
 static var roll:=PackedByteArray()
 static var roll_lock:=Mutex.new()
 
-static func print_roll()->PackedByteArray:
+static func print_roll(path:=PRINTS)->PackedByteArray:
 	roll_lock.lock()
-	if roll.is_empty():roll=FileAccess.get_file_as_bytes(PRINTS)
-	var data:=roll
+	var data:PackedByteArray
+	if path==CLIPPINGS:
+		if clippings.is_empty():clippings=FileAccess.get_file_as_bytes(CLIPPINGS)
+		data=clippings
+	else:
+		if roll.is_empty():roll=FileAccess.get_file_as_bytes(PRINTS)
+		data=roll
 	roll_lock.unlock()
 	return data
 
@@ -40,9 +47,9 @@ const TINT=["f2c1ae","c6dfd7","f3db9c","c6d8e7","d6c9df","efd7be"]
 
 static func bytes(info:Dictionary)->PackedByteArray:
 	if not info.has("offset"):return FileAccess.get_file_as_bytes(info.path)
-	if info.path==PRINTS:
+	if info.path==PRINTS or info.path==CLIPPINGS:
 		var start:=int(info.offset)
-		return print_roll().slice(start,start+int(info.length))
+		return print_roll(info.path).slice(start,start+int(info.length))
 	var f:=FileAccess.open(info.path,FileAccess.READ)
 	if not f:return PackedByteArray()
 	f.seek(int(info.offset))

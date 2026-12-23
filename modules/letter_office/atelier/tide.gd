@@ -177,8 +177,9 @@ const PaperButton=preload("res://scripts/ui/hand_paper_button.gd")
 
 static func _hud_bottle(b:Button,center:Vector2)->void:
 	var count:=int(b.get_meta("unread",0))
-	glass(b,center-Vector2(6 if count else 0,0),.55,-1.12)
-	if count>0:_pin(b,center+Vector2(23,-14),count)
+	# Lift moves the whole paper button. Leave room above the label at y=66.
+	glass(b,center-Vector2(10 if count else 0,4),.455,-1.12)
+	if count>0:_pin(b,center+Vector2(24,-14),count)
 
 static func _pin(b:Button,pin:Vector2,n:int)->void:
 	b.draw_circle(pin,19.0,Color("fff3ce"),true,-1,true)
@@ -206,13 +207,16 @@ static func badge(parent:Control,area:Rect2,day:int,english:bool,action:Callable
 		var caption:="Bottles" if b.get_meta("mail_en") else "漂流瓶"
 		if b.name=="DeskSeaMail":caption="Sea mail" if b.get_meta("mail_en") else "海上来信"
 		var n:=int(b.get_meta("unread",0))
-		var pos:=Vector2(b.size.x*(.38 if n>0 else .5),b.size.y*.37)
-		if b.is_hovered():pos.y-=3
-		var scale_factor:=b.size.y/108.0
-		glass(b,pos,.64*scale_factor,-1.12)
 		var desk:=b.name=="DeskSeaMail"
 		var band_height:=35 if desk else 29
 		var band:=Rect2(3,b.size.y-band_height-1,b.size.x-6,band_height)
+		# Reserve the caption and a clear strip before fitting the angled glass.
+		# Including the cork, its projected height is about 120 units at scale 1.
+		var top:=4.0
+		var space:=band.position.y-12.0-top
+		var pos:=Vector2(b.size.x*(.41 if n>0 else .5),top+space*.5)
+		if b.is_hovered():pos.y-=3
+		glass(b,pos,space/120.0,-1.12)
 		b.draw_style_box(UI.Fittings.stock("paper",UI.STOCK_TINT,Vector2.ZERO),band)
 		b.draw_string(UI.ACTION_FONT,band.position+Vector2(0,25 if desk else 21),caption,HORIZONTAL_ALIGNMENT_CENTER,band.size.x,22 if desk else 18,INK)
 		if n>0:_pin(b,Vector2(b.size.x-18,19),n))

@@ -381,6 +381,7 @@ func insert(id:String,at:Vector2)->void:
 	if not tex:return
 	record()
 	var long_side:=230 if id in folio.SETS[1] else 175
+	if folio.catalogue[id].get("strip",false):long_side=290
 	var dims:=tex.get_size()*long_side/maxf(tex.get_width(),tex.get_height())
 	at=at.clamp(dims*.5,PAGE.size-dims*.5)
 	leaf().layers.append({"id":id,"at":[at.x,at.y],"dims":[dims.x,dims.y],"zoom":1.0,"angle":0.0,"masks":[]})

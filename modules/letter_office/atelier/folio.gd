@@ -6,6 +6,8 @@ const Post=preload("postage.gd")
 const TAGS=["a2c8be","d6a6a0","abc1cb","dfc897","b6acc4","b4bba5"]
 const INK:=Color("274e4e")
 const PRINTS_PER_SPREAD:=6
+const CUTOUTS:=6
+var cut_pages:Array=[]
 var jacket:Texture2D
 var binding:Texture2D
 var turning:Tween
@@ -289,7 +291,7 @@ func _ready()->void:
 	layout()
 	# The four tabs always return to their first spread. Keep those 24
 	# prints in the existing 36-entry budget, leaving two spreads for turns.
-	for group in SETS:
+	for group in SETS.slice(0,4):
 		var cover:Array=group.slice(0,PRINTS_PER_SPREAD)
 		for id:String in cover:tab_covers[id]=true
 		request_prints(cover)
@@ -300,7 +302,38 @@ func is_scrapbook()->bool:
 func picture_spreads()->int:
 	return floori(SETS[3].size()/float(PRINTS_PER_SPREAD))
 
+# Keep each curated pair of pages intact. Shuffle the spreads just once
+# per desk, independently of the campaign RNG, so going back is predictable.
+func cutout_index()->Array:
+	if cut_pages.is_empty():
+		var rng:=RandomNumberGenerator.new()
+		var order:=range(floori(SETS[4].size()/float(PRINTS_PER_SPREAD)))
+		# Leave the bust and harp at the front as landmarks.
+		for i in range(order.size()-1,1,-1):
+			var j:=rng.randi_range(1,i)
+			var previous:int=order[i]
+			order[i]=order[j]
+			order[j]=previous
+		for page:int in order:
+			var start:=page*PRINTS_PER_SPREAD
+			cut_pages.append_array(SETS[4].slice(start,start+PRINTS_PER_SPREAD))
+	return cut_pages
+
+func cutout_slots()->Array:
+	var out:=[]
+	if visible_ids.size()!=PRINTS_PER_SPREAD:return out
+	for side in 2:
+		var x:=30+237*side
+		var tilt:=1 if side else -1
+		# One tall subject, then two small objects or two fine horizontal trims.
+		if catalogue[visible_ids[side*3+1]].get("strip",false):
+			out.append_array([[x,65,178,187,tilt],[x,264,178,68,0],[x,342,178,60,0]])
+		else:
+			out.append_array([[x,65,178,208,tilt],[x,287,84,115,-tilt],[x+94,287,84,115,tilt]])
+	return out
+
 func slots()->Array:
+	if not query.visible and section==CUTOUTS:return cutout_slots()
 	if not query.visible and section<4 and (section!=3 or spread<picture_spreads()):
 		# The same crop and transform drive both drawing and hit testing.
 		if spread%3==1:
@@ -326,7 +359,8 @@ func layout()->void:
 			if not search_labels.has(id):
 				var search:String=info.title+" "+info.creator+" "+info.get("excerpt","")+" "+info.get("tags","")
 				search_labels[id]=search.to_lower()
-			if term in search_labels[id]:index.append(id)
+			if term in search_labels[id] and (section!=CUTOUTS or info.get("mask","")=="alpha"):index.append(id)
+	elif section==CUTOUTS:index=cutout_index()
 	elif section==3:index=SETS[3]+extracts
 	elif section<4:index=SETS[section]
 	else:
@@ -342,15 +376,19 @@ func layout()->void:
 		per_page=8
 	waiting.clear()
 	visible_ids.clear()
+	if closed:texture_filter=TEXTURE_FILTER_PARENT_NODE
 	tooltip_text=office.t("打开素材夹","Open the folio") if closed else ""
 	if not closed:
 		# A search or a second turn supersedes any still queued tiles.
 		# Use the same visible IDs for texture placement and hit testing.
 		upcoming.clear()
 		visible_ids=index.slice(start,start+per_page)
+		# Fine engravings need area sampling when reduced to page thumbnails.
+		var fine_lines:=visible_ids.any(func(id):return catalogue[id].get("mask","")=="alpha")
+		texture_filter=TEXTURE_FILTER_LINEAR_WITH_MIPMAPS if fine_lines else TEXTURE_FILTER_PARENT_NODE
 		request_prints(visible_ids,true)
 		show_prints()
-		if not query.visible and section<4:
+		if not query.visible and (section<4 or section==CUTOUTS):
 			var next:=start+per_page
 			request_prints(index.slice(next,next+per_page))
 	queue_redraw()
@@ -389,7 +427,7 @@ func _draw()->void:
 	if closed:
 		covers()
 		return
-	var labels:=[office.t("音乐","Mix"),office.t("杂志","Zine"),office.t("图版","Art"),office.t("纸片","Bits"),office.t("收藏","Stars"),office.t("最近","Last")]
+	var labels:=[office.t("音乐","Mix"),office.t("杂志","Zine"),office.t("图版","Art"),office.t("纸片","Bits"),office.t("收藏","Stars"),office.t("最近","Last"),office.t("剪贴","Cuts")]
 	Ink.shadow(self,Rect2(8,7,460,451),2)
 	for i in 6:
 		var y:=52+i*66
@@ -403,7 +441,13 @@ func _draw()->void:
 	draw_texture_rect_region(binding,Rect2(0,0,477,543),Rect2(9,25,1245,1202))
 	if not query.visible:
 		word(labels[section]+"   %02d – %02d  /  %d"%[spread*2+1,spread*2+2,page_count*2],Rect2(14,12,207,38),INK,16)
-		word(office.t("索引","Find"),Rect2(264,12,92,38),INK)
+		word(office.t("索引","Find"),Rect2(247,12,78,38),INK)
+		var tab:=Rect2(327,14,75,33)
+		var marker:=StyleBoxFlat.new()
+		marker.bg_color=Color("b8d5ca") if section==CUTOUTS else Color("e5ede5")
+		marker.set_corner_radius_all(6)
+		draw_style_box(marker,tab)
+		word(labels[CUTOUTS],tab,INK)
 	word("×",Rect2(410,11,44,39),INK,25)
 	if is_scrapbook():
 		draw_rect(Rect2(24,59,184,296),Color(["bfd5cb","d2ddeb","d9cbba","c3bed4"][spread%4]))
@@ -564,12 +608,20 @@ func _gui_input(e:InputEvent)->void:
 		return
 	if mouse.x>469:
 		var i:=floori((mouse.y-52)/66)
-		if i>=0 and i<6 and fposmod(mouse.y-52,66)<50:section=i;query.hide();spread=0;turn(0)
+		if i>=0 and i<6 and fposmod(mouse.y-52,66)<50:
+			if section==CUTOUTS:query.clear()
+			section=i;query.hide();spread=0;turn(0)
 	elif mouse.y<53:
 		if mouse.x>399:
 			if query.visible:query.hide()
 			else:closed=true
-		elif mouse.x>240:query.show();query.grab_focus()
+		elif mouse.x>=326 and not query.visible:
+			section=CUTOUTS
+			query.clear()
+		elif mouse.x>240:
+			query.placeholder_text=office.t("图名、作者、蕾丝、雕像…","Title, artist, lace, bust…")
+			query.show()
+			query.grab_focus()
 		spread=0;layout()
 	elif mouse.y>417 and mouse.y<471:
 		if mouse.x<70 or mouse.x>390:

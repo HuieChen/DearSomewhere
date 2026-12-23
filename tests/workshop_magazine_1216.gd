@@ -34,8 +34,13 @@ func run()->void:
         if not verify(is_instance_valid(host.modal),"active"):quit(1);return
         var d=host.modal.desk
         verify(d.folio.closed,"entry")
+        verify(d.sea_button.is_visible_in_tree(),"desk sea mail day "+str(day+1))
+        await shot("mail-day-"+str(day+1))
         await tap(Vector2(246,336))
         await settle(.33)
+        await tap(Vector2(388,196))
+        await settle(.5)
+        verify(d.folio.section==d.folio.CUTOUTS and d.folio.tiles.size()==6 and d.folio.visible_ids[0]=="cut_augustus","clipping tab day "+str(day+1))
         await tap(Vector2(506,312))
         if day==0:
             await drag(Vector2(132,333),Vector2(775,420))
@@ -70,5 +75,8 @@ func run()->void:
             await press("Edit")
         host.modal.request_close()
         await settle(.5)
+    host.sound.shutdown()
+    host.queue_free()
+    await process_frame
     print("DONE ",checks," ",errors)
     quit(errors.size())
