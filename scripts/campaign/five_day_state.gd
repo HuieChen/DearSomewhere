@@ -1054,7 +1054,7 @@ class LetterWrite:
         match operation:
             "draft":
                 saved=copy.remember("somewhere","answer",message)
-            "forward","unfold":
+            "forward","unfold","handoff","seal":
                 error=copy.submit(step_key,message,"post_office",location)
                 saved=error.is_empty()
             "send":
@@ -1096,7 +1096,7 @@ func _finish_letter(job:LetterWrite)->void:
         "draft":
             if token()=="somewhere:0":
                 state.events.somewhere.work=job.snapshot.events.somewhere.work
-        "forward","unfold":
+        "forward","unfold","handoff","seal":
             var key:="step:"+job.step_key
             var earned:bool=not key in state.get("task_marks",{}).get(str(int(state.day)),[])
             state=job.snapshot
@@ -1137,12 +1137,15 @@ func remember_table(tree:SceneTree,id:String,expected:String,answer:Dictionary)-
     if not available(id) or state.events[id].done or token(id)!=expected:return false
     return await finish_arrival(tree,_begin_snapshot("table",id,answer))
 
-# The label (or first unfolding) and location form one transaction.
+# The handoff, label, unfolding and resealing each commit with the location.
 # Use the normal validation and backup path on a detached journey.
+const COUNTER_WRITES:={"grandmother:0":"handoff","grandmother:2":"unfold",
+    "cici_forward:1":"forward","old_quarrel:6":"seal"}
+
 func file_counter(tree:SceneTree,expected:String,answer:Dictionary,location:Dictionary)->String:
     while _letter_write!=null:
         await tree.process_frame
-    if expected not in ["cici_forward:1","grandmother:2"] or token()!=expected:return "这一步已经变化，请重新查看。"
+    if not COUNTER_WRITES.has(expected) or token()!=expected:return "这一步已经变化，请重新查看。"
     var job:=LetterWrite.new()
     job.slot=path
     job.snapshot=state.duplicate(true)
@@ -1150,7 +1153,7 @@ func file_counter(tree:SceneTree,expected:String,answer:Dictionary,location:Dict
     job.location=location.duplicate(true)
     job.recovered=recovered_backup
     job.step_key=expected
-    job.operation="forward" if expected=="cici_forward:1" else "unfold"
+    job.operation=COUNTER_WRITES[expected]
     _letter_write=job
     job.task=WorkerThreadPool.add_task(job.write.bind(get_script()),true,"Counter "+expected)
     if await finish_arrival(tree,job):return ""

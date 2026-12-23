@@ -940,7 +940,7 @@ const DESK_PAPERS := {
     1:["cici_closed","zhou_ad","cici_sheet","thanks_sheet","war_sheet"],
     2:["cici_open","cici_sheet","thanks_sheet"],
     3:["war_sheet"],
-    4:["cici_sheet","thanks_open","thanks_closed","thanks_sheet","rae_closed"],
+    4:["cici_sheet","ordinary_closed","thanks_open","thanks_closed","thanks_sheet","rae_closed"],
     5:["zhou_sheet","zhou_note","collage_empty","collage_closed"],
 }
 var _desk_day:=0
@@ -2752,7 +2752,10 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
                     answer["heard_letter_office"]=true
                 if asked_mossner:answer["asked_mossner"]=true
                 if not new_details.is_empty():answer["heard_mail"]=new_details
-                error=complete(expected,answer,str(current.place))
+                if first_handoff:
+                    error=await complete_counter(dialogue,expected,answer)
+                else:
+                    error=complete(expected,answer,str(current.place))
                 if error.is_empty():return
             if had_stop:journey.state.conversation_stops[slot]=bookmark
             # Advancing locks the dialogue until its owner supplies another

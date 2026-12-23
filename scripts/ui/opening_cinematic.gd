@@ -82,6 +82,7 @@ var _shot_rate := 1.0
 var _roll: TextureRect
 var _copy: Label
 var _loft_scene: TextureRect
+var _portrait_index := 0
 var _desk_hold: TextureRect
 var _end_title: TextureRect
 var _page_ink: Tween
@@ -436,6 +437,13 @@ func _read_page(copy: String, new_scene: bool, bookshop:=false) -> void:
 		var readable := _copy.text == copy and _copy.modulate.a * _copy.self_modulate.a * modulate.a >= 0.95
 		if was_readable and readable:
 			remaining -= minf(get_process_delta_time(), 0.10)
+			# Use the still loft, never the scene dissolve or the moving film.
+			# A skip leaves unfinished poses to the normal counter queue.
+			if not _skip_requested and remaining > 0.45 and _video.paused and _loft_scene.visible and _loft_scene.modulate.a >= 0.999:
+				const Cast = preload("res://scripts/rebuild/supplied_character_art.gd")
+				const POSES := ["nanxing_smile", "nanxing_neutral", "nanxing_happy"]
+				if _portrait_index < POSES.size() and Cast.prepare_one(POSES[_portrait_index]):
+					_portrait_index += 1
 		was_readable = readable
 
 

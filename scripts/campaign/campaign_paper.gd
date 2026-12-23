@@ -1895,7 +1895,10 @@ func _sequence() -> void:
         answer.actions = updated
         if hand.pin_paper.has_area():answer["pin_ratio"]=hand.pin_ratio
         if updated.size() == total and not last_letter and outbox_item.is_empty():
-            _submit()
+            # The final flap stays held until the save has been verified.
+            # Rebuild the previous gesture on failure, never on a retired sheet.
+            await _submit()
+            if not is_inside_tree() or controller.host.modal!=self:return
             if locked:return
             if hand.pin_paper.has_area():answer.erase("pin_ratio")
             answer.actions = actions
@@ -3541,7 +3544,7 @@ func _submit()->void:
     var error:String
     if expected_token=="somewhere:0":
         error=await controller.complete_last_letter(self,submitted,str(step.place))
-    elif expected_token in ["cici_forward:1","grandmother:2"]:
+    elif State.COUNTER_WRITES.has(expected_token):
         error=await controller.complete_counter(self,expected_token,submitted)
     else:
         error=controller.complete(expected_token,submitted,str(step.place))
