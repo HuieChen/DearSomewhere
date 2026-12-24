@@ -380,7 +380,7 @@ func insert(id:String,at:Vector2)->void:
 	var tex:Texture2D=folio.texture(id)
 	if not tex:return
 	record()
-	var long_side:=230 if id in folio.SETS[1] else 175
+	var long_side:=230 if id in folio.SETS[1] and folio.catalogue[id].get("mask","")!="alpha" else 175
 	if folio.catalogue[id].get("strip",false):long_side=290
 	var dims:=tex.get_size()*long_side/maxf(tex.get_width(),tex.get_height())
 	at=at.clamp(dims*.5,PAGE.size-dims*.5)

@@ -179,7 +179,9 @@ func check_tiles(book,page:int)->void:
     var correct:bool=book.tiles.size()==6 and book.spread==page
     for i in book.tiles.size():
         var tile:Dictionary=book.tiles[i]
-        if tile.id!=book.index[page*6+i] or book.hit(tile.pose.origin)!=tile.id:correct=false
+        # The geometric centre of a lace frame is often a hole.
+        var point:Vector2=tile.pose.origin if tile.bits==null else solid_sample(book,tile,true)
+        if tile.id!=book.index[page*6+i] or point==Vector2.INF or book.hit(point)!=tile.id:correct=false
     verify(correct,"page contents and hit testing agree after multiple turns")
 
 func check_cutouts(book)->void:

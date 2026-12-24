@@ -332,15 +332,44 @@ func cutout_slots()->Array:
 			out.append_array([[x,65,178,208,tilt],[x,287,84,115,-tilt],[x+94,287,84,115,tilt]])
 	return out
 
+# Printed leaf numbers, indexed in the same order as the four picture tabs.
+# Mount tall pairs diagonally rather than cutting each poster into a strip.
+const TALL_PAIRS:=[[20],[3,8,11,18,22,27,34,42,51,53,66,83],[15,58],[5,28,36,41,51]]
+const PANORAMAS:=[[],[],[36,48,60,72,84,120,125,156],[48]]
+
+# A spread is two independent three-piece leaves. The cut sits on top so
+# transparent pixels still pass the pointer through to the print below.
+func mixed_slots()->Array:
+	var boxes:=[]
+	for side in 2:
+		var first:=side*3
+		var x:=30+237*side
+		var accent:Dictionary=catalogue[visible_ids[first+2]]
+		var flip_side:bool=(side+spread)%2==1
+		var tilt:=1 if flip_side else -1
+		var left:=x+94 if flip_side else x
+		var right:=x if flip_side else x+94
+		var leaf_number:=spread*2+side+1
+		if leaf_number in TALL_PAIRS[section]:
+			boxes.append_array([[x,68,129,170,-3],[x+57,165,119,177,3],[x,354,178,48,0]])
+		elif accent.get("strip",false):
+			# Reserve the full page width for fine lace and book ornaments.
+			boxes.append_array([[x,68,178,137,tilt],[x+4,211,172,132,-2*tilt],[x,354,178,48,0]])
+		elif accent.get("mask","")=="alpha":
+			# An upright clipping can rise a little over the edge of the mat.
+			boxes.append_array([[x+2,68,174,194,tilt],[left,266,86,133,3*tilt],[right-8,242,101,161,-tilt]])
+		elif spread%3==1:
+			boxes.append_array([[x,66,178,141,tilt],[left,213,85,184,-2*tilt],[right,212,85,184,2*tilt]])
+		elif leaf_number in PANORAMAS[section]:
+			boxes.append_array([[x,67,178,119,-tilt],[x,189,178,111,tilt],[x,304,178,96,-tilt]])
+		else:
+			boxes.append_array([[x+2,69,174,202,2*tilt],[x-2,271,95,128,3*tilt],[x+96,279,84,121,-3*tilt]])
+	return boxes
+
 func slots()->Array:
 	if not query.visible and section==CUTOUTS:return cutout_slots()
-	if not query.visible and section<4 and (section!=3 or spread<picture_spreads()):
-		# The same crop and transform drive both drawing and hit testing.
-		if spread%3==1:
-			return [[30,66,180,133,-1],[32,212,83,184,2],[125,210,85,188,-2],[268,67,85,164,-2],[365,66,80,165,2],[267,244,180,156,-1]]
-		if spread%3==2:
-			return [[28,67,181,100,-2],[29,177,181,121,1],[29,307,180,94,-1],[270,68,173,199,2],[264,274,94,124,-3],[366,274,84,126,3]]
-		return [[33,71,172,204,-2],[27,273,97,125,-4],[127,281,84,119,4],[274,69,166,197,2],[262,275,90,124,3],[360,268,90,132,-3]]
+	if not query.visible and section<4 and visible_ids.size()==PRINTS_PER_SPREAD and (section!=3 or spread<picture_spreads()):
+		return mixed_slots()
 	var out:=[]
 	if section==3 and spread>=picture_spreads() and not query.visible:
 		for j in 8:out.append([31+237*floori(j/4.0),58+(j%4)*90,175,79,[-1,1,0,-1][j%4]])
@@ -355,7 +384,7 @@ func layout()->void:
 		var term:=query.text.strip_edges().to_lower()
 		for id:String in catalogue:
 			var info:Dictionary=catalogue[id]
-			if info.get("legacy",false):continue
+			if info.get("legacy",false) or info.get("saved_only",false):continue
 			if not search_labels.has(id):
 				var search:String=info.title+" "+info.creator+" "+info.get("excerpt","")+" "+info.get("tags","")
 				search_labels[id]=search.to_lower()
@@ -408,7 +437,9 @@ func show_prints()->void:
 		var bounds:=Rect2(-dims*.5,dims)
 		var crop:=tex.get_size()
 		if trim:crop=dims*minf(crop.x/dims.x,crop.y/dims.y)
-		tiles.append({"id":id,"tex":tex,"bits":coverage.get(id),"pose":Transform2D(deg_to_rad(b[4]),r.get_center()),"area":bounds,"source":Rect2((tex.get_size()-crop)*.5,crop)})
+		var start:=(tex.get_size()-crop)*.5
+		if trim and tex.get_height()>tex.get_width()*1.13:start.y*=.56
+		tiles.append({"id":id,"tex":tex,"bits":coverage.get(id),"pose":Transform2D(deg_to_rad(b[4]),r.get_center()),"area":bounds,"source":Rect2(start,crop)})
 	queue_redraw()
 
 func word(caption:String,r:Rect2,tint:Color,point:=18)->void:
@@ -455,7 +486,7 @@ func _draw()->void:
 			draw_line(Vector2(267,y),Vector2(448,y),Color("9fb7b766"),1)
 	if not query.visible and section==2 and spread in [0,2]:
 		draw_rect(Rect2(28,65,178,298),Color("b6c3bb"))
-		draw_rect(Rect2(272,185,171,214),Color("2d4649"))
+		draw_rect(Rect2(271,64,171,253),Color("cec1ac"))
 	if section==3 and spread==0 and not query.visible:draw_rect(Rect2(24,62,193,345),Color("899f98"))
 	for i in tiles.size():
 		var tile:Dictionary=tiles[i]
@@ -463,21 +494,28 @@ func _draw()->void:
 		draw_set_transform_matrix(tile.pose)
 		var r:Rect2=tile.area
 		var die_cut:bool=catalogue[id].has("mask")
+		if id in ["aic_13160","aic_148997","aic_31322"]:
+			# These three legacy lace scans contain white thread on clear pixels.
+			# Back the thread on the album only. The pasted piece stays transparent.
+			var mat:=r.grow(6)
+			if not query.visible and section==3:
+				mat=Rect2(-90,-68,180,136) if id=="aic_13160" else r.grow(7)
+			draw_rect(mat,Color("687c74") if id=="aic_13160" else Color("8d7263"))
 		if not die_cut:
 			if query.visible or section!=3 or spread not in [2,3]:
 				Ink.shadow(self,r.grow(3),1.1)
 				draw_rect(r.grow(4),Color("fffdf5"))
 				if section in [0,1] and id==visible_ids[0]:draw_rect(Rect2(r.position.x-4,r.end.y,r.size.x+8,13),Color("fffdf5"))
 		draw_texture_rect_region(tile.tex,r,tile.source)
-		if id==visible_ids[0] and not query.visible and section in [0,1]:
+		if not die_cut and id==visible_ids[0] and not query.visible and section in [0,1]:
 			draw_rect(Rect2(-30,r.position.y-10,60,17),Color("e8dbadbc"))
 		if id in office.state.get("stars",[]):draw_circle(r.position,6,Ink.RED)
 	draw_set_transform_matrix(Transform2D.IDENTITY)
 	if is_scrapbook() or (section==3 and spread<2 and not query.visible):
 		for x in [23,259]:
-			draw_rect(Rect2(x,353,194,60),Color("d6e5e549"))
-			draw_line(Vector2(x,353),Vector2(x+194,353),Color("abc4be"),1)
-			draw_line(Vector2(x,355),Vector2(x+194,355),Color("fffdf5d1"),2)
+			draw_rect(Rect2(x,353,194,60),Color("d6e5e530"))
+			draw_line(Vector2(x,353),Vector2(x+194,353),Color("abc4be99"),1)
+			draw_line(Vector2(x,355),Vector2(x+194,355),Color("fffdf580"),1)
 			draw_dashed_line(Vector2(x,410),Vector2(x+193,410),Color("658d88"),1,5)
 	if tiles.is_empty() and waiting.is_empty():word(office.t("空白页","Empty"),Rect2(23,194,167,52),Ink.SEA)
 	for x in [22,259]:draw_line(Vector2(x,420),Vector2(x+194,420),Color("c3ccc1"),1)
