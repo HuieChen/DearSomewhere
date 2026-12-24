@@ -101,4 +101,94 @@ func all_cutouts(d)->void:
     var again=host.modal.desk
     for id:String in [featured,trim.id]:
         verify(again.leaf().layers.any(func(layer):return layer.get("id","")==id),"reopen mixed collage "+id)
+    await check_pasted_prints(again)
     print("ALBUM openings=%d unique=%d plates=%d cutouts=%d pass_through=%d"%[openings,seen.size(),plates,cuts,pass_through])
+
+# Compare what the SubViewport actually presents. Keeping a Tile or a Texture
+# in this test would inadvertently protect it against album eviction.
+func check_pasted_prints(d)->void:
+    var book=d.folio
+    d.leaf().layers.clear()
+    var art:=["aic_13852","k_yellow_red_blue","met_437853","cut_photograph_jug_02","cut_w_6136596","cma_325429"]
+    var positions:=[Vector2(78,142),Vector2(109,323),Vector2(151,164),Vector2(254,342),Vector2(294,127),Vector2(183,71)]
+    for i in art.size():
+        d.insert(art[i],positions[i])
+    d.leaf().layers[0].back=true
+    d.bind_page()
+    book.closed=false
+    book.section=2
+    book.spread=10
+    book.turn(0)
+    await check_print_tiles(book)
+    await settle(.32)
+    await shot("held-21")
+    var printed:PackedByteArray=d.sheet.get_texture().get_image().get_data()
+    for i in 12:
+        book.turn(1)
+        await check_print_tiles(book)
+        await RenderingServer.frame_post_draw
+        verify(d.sheet.get_texture().get_image().get_data()==printed,"untouched letter survives spread "+str(book.spread))
+        if i in [0,11]:
+            await settle(.24)
+            await shot("held-"+str(2*book.spread+1))
+    verify(book.cache.size()<=36 and not book.cache.has("cut_photograph_jug_02"),"jug evicted from the folio while still printed")
+    d.front.queue_redraw()
+    d.back.queue_redraw()
+    await settle(.2)
+    verify(d.sheet.get_texture().get_image().get_data()==printed,"redrawing both sides preserves the six pieces")
+    verify(d.save_game(),"save after eviction")
+    var reopened=await reopen_desk()
+    verify(reopened.sheet.get_texture().get_image().get_data()==printed,"six pictures restored after leaving the chair")
+    await shot("held-reopened")
+    await crowded_sheet(reopened)
+
+func reopen_desk():
+    host.modal.request_close()
+    await settle(.5)
+    await click("WindowWritingChair")
+    await settle(.65)
+    return host.modal.desk
+
+func crowded_sheet(d)->void:
+    # More than either LRU, on one visible sheet, with a mix of front and
+    # behind-text placement. Keep the cut pieces on the same canvas.
+    var book=d.folio
+    d.leaf().layers.clear()
+    for i in 76:
+        var id:String=book.SETS[2][i]
+        var mask:=[{"path":[[-19,-19],[19,-19],[19,15],[5,19],[-19,19]],"outside":false}] if i>=42 else []
+        d.leaf().layers.append({"id":id,"masks":mask,"zoom":1.0,"angle":0.0,"back":i<6,
+            "dims":[40,40],"at":[25+50*(i%8),28+55*(i/8)]})
+    d.bind_page()
+    d.edited()
+    await settle(.5)
+    var printed:PackedByteArray=d.sheet.get_texture().get_image().get_data()
+    await shot("stress-before")
+    book.closed=false
+    book.section=2
+    book.spread=25
+    for i in 11:
+        book.turn(1)
+        await check_print_tiles(book)
+    await settle(.3)
+    verify(book.cache.size()<=36 and d.front.cache.size()<=32,"album and mask caches stay bounded")
+    verify(d.sheet.get_texture().get_image().get_data()==printed,"42 originals and 34 cut layers remain after eviction")
+    verify(d.save_game(),"save dense sheet")
+    var again=await reopen_desk()
+    verify(again.sheet.get_texture().get_image().get_data()==printed,"dense sheet pixels restored on reopen")
+    await shot("stress-reopened")
+    again.page_change(1,true)
+    await settle(.2)
+    verify(again.front.displayed.is_empty() and again.back.displayed.is_empty(),"new page releases the old draw lists")
+    again.page_change(-1)
+    await settle(.4)
+    # A fresh sheet gives the text editor keyboard focus. Never compare
+    # the blinking insertion caret with the unfocused reference photograph.
+    var was_typing:bool=again.editor.has_focus()
+    again.editor.release_focus()
+    await settle(.2)
+    var restored:PackedByteArray=again.sheet.get_texture().get_image().get_data()
+    print("PASTE visible=",again.front.displayed.size()+again.back.displayed.size()," had_caret=",was_typing," identical=",restored==printed)
+    verify(restored==printed,"previous page is still intact")
+    await shot("stress-return")
+
