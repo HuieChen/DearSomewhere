@@ -33,14 +33,17 @@ func click(id: String) -> bool:
 
 func enter_story_shop(place: String) -> bool:
     if not host.campaign.has_mail_to_present() and host.campaign.at(place):
-        var door: String = host._tr("到门口进店。","Go in through the shop door.")
-        verify(host.campaign._task_summary() == door and host.campaign.task_hud_text == door,
-            "arrival names the next gesture at " + host.campaign.journey.token())
+        var purpose: String = host.campaign.map_letter_note()
+        var summary: String = host.campaign._task_summary()
+        var preview: String = host.campaign._short_task(summary)
+        var slip = node("OpenTasks")
+        if not verify(slip != null and slip.is_visible_in_tree(), "task slip is visible at " + place): return false
+        verify(not purpose.is_empty() and summary == purpose and slip.get_meta("current_task") == purpose,
+            "the doorway retains the errand at " + host.campaign.journey.token())
+        verify(host.campaign.task_hud_text == preview, "short form matches the errand at " + place)
         if host.campaign.journey.token() in ["xanni:0", "tarot_damage:0", "maya_fracture:0", "maya_truth:1"]:
             # The preceding visit may still be getting its tick. A correct
             # queued string alone does not prove the player can read it.
-            var slip = node("OpenTasks")
-            if not verify(slip != null and slip.is_visible_in_tree(), "task slip is visible at " + place): return false
             for frame in 90:
                 if not slip.transition: break
                 await process_frame
@@ -48,8 +51,8 @@ func enter_story_shop(place: String) -> bool:
             for row: Label in slip.rows:
                 if row.is_visible_in_tree() and row.modulate.a > 0.9:
                     printed += row.text
-            verify(not slip.tick.visible and printed.replace(" ", "").replace("\n", "") == door.replace(" ", ""),
-                "after the check mark, the printed slip shows the whole gesture at " + place)
+            verify(not slip.tick.visible and printed.replace(" ", "").replace("\n", "") == preview.replace(" ", "").replace("\n", ""),
+                "after the check mark, the printed slip shows the complete visit at " + place)
             await shot("door-" + host.campaign.journey.token().replace(":", "-"))
     return await super.enter_story_shop(place)
 

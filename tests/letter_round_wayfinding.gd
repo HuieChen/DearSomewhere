@@ -392,11 +392,14 @@ func run()->void:
     var pager:=node("TurnMapTestimony") as Button
     if not verify(pager!=null and flyer_note!=null and ("Xianyu" if english else "咸鱼") in flyer_note.text,"the map opens at the latest source"):quit(1);return
     verify(not ("Saturday" in flyer_note.text or "Xiaoliu" in flyer_note.text or "晓六" in flyer_note.text),"the witness describes the sketch without naming the recipient")
-    verify(("sketches" if english else "画我的餐车") in flyer_note.text,"the testimony connects the neighbourhood to a habit")
+    var testimony:String=host.campaign.LETTER_REFERRALS["offer:1"]["咸鱼"][int(english)]
+    verify(testimony in flyer_note.text,"the map quotes the complete line heard from Xianyu")
+    verify(("sketches" if english else "画画") in testimony and ("Sea Steps" if english else "海阶居民楼") in testimony,
+        "the witness connects the neighbourhood to a habit")
     var lead_box:Rect2=flyer_note.get_global_rect()
     print("NOTE_BOUNDS ",lead_box," on ",node("MapSourcePaper").get_global_rect()," tab ",pager.get_global_rect())
     verify(node("MapSourcePaper").get_global_rect().encloses(lead_box) and not lead_box.intersects(pager.get_global_rect()),"the two-line note stays separate from the tab")
-    if english:verify(flyer_note.size.x<1130 and flyer_note.get_line_count()==2,"the English sandwich is not stranded on the last line")
+    if english:verify(flyer_note.size.x<1130 and flyer_note.get_line_count() in [1,2],"the full English account fits the two-line strip")
     await shot("flyer-two-sources")
     await click("TurnMapTestimony")
     verify("Maya" in flyer_note.text and "2 / 2" in pager.text,"the earlier witness can be reread on the map")

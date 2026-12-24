@@ -109,6 +109,32 @@ func wednesday()->void:
     await settle(.36)
     await shot("wednesday")
 
+    # Leave the same unsigned letter in the bag until the owner is back.
+    var j=c.journey
+    j.state.day=5
+    host.core.state.day=5
+    j.state.briefings["5"]=true
+    verify(j.token()=="anonymous:3" and j.step_place()=="tarot_shop","late visit follows the actual table")
+    var hint:String=c.route_suggestion()
+    verify(host._tr("塔罗店","tarot shop") in hint and host._tr("便条","note") not in hint,"old notice cannot hide the new stop")
+    progress.work["3"].erase("read_shop_note")
+    verify(c.route_suggestion()==hint,"no phantom note even when Wednesday was skipped")
+    progress.work["3"].heard_referrals=["cici"]
+    verify(host._tr("塔罗店","Tarot shop") in check_ink("other days") and c.route_suggestion().is_empty(),"use the other half of cici’s testimony")
+    await settle(.36)
+    await shot("later")
+
+func remembered_card()->void:
+    checkpoint("music_home:2")
+    var c=host.campaign
+    verify(not c.route_suggestion().is_empty() and host._tr("棋摊","chess") not in c._task_summary(),"no invented plan for an old save")
+    c.journey.state.events.music_home.choices["0"]={"heard":true}
+    var ink:=check_ink("lookout plan")
+    verify(host._tr("贺卡","card") in ink and host._tr("棋摊","chess") in ink,"keep Anne’s plan after listening")
+    verify(c.route_suggestion().is_empty(),"no second hint for a known stop")
+    await settle(.36)
+    await shot("plan")
+
 func open_from_row(token:String,row_name:String)->void:
     checkpoint(token)
     var j=host.campaign.journey
@@ -183,16 +209,18 @@ func run()->void:
     witness_cases()
     await offer_detour()
     await wednesday()
+    await remembered_card()
     checkpoint("xanni:1")
     check_ink("back to the counter")
     await settle(.36)
     await shot("photo")
     await return_to_mail()
-    await settle(1.2)
-    host.sound.shutdown()
-    await settle(.44)
-    host.queue_free()
-    await process_frame
-    await process_frame
     print("ROUND NOTES ",checks," errors ",errors)
-    quit(0 if errors.is_empty() else 1)
+    if errors.is_empty():
+        # As in letter_round_wayfinding, let the game retire its own room
+        # loads and save worker instead of freeing the host mid-callback.
+        var deadline:=Time.get_ticks_msec()+5000
+        root.propagate_notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+        while Time.get_ticks_msec()<deadline:await process_frame
+        push_error("Closing the task paper did not finish")
+    quit(1)
