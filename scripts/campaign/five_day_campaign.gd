@@ -3073,6 +3073,8 @@ func _after_committed_step(expected:String,world_saved:=false)->void:
         UI.place(receipt,root,Rect2(0,0,1600,900))
         receipt.configure(host,delivery)
         receipt.acknowledged.connect(func():_after_step_photo(expected,next))
+        var preview:=host.stage.find_child("OpenTasks",true,false) as TaskSlip.TaskPreview
+        if preview!=null:receipt.acknowledged.connect(preview.receipt_kept)
     elif expected=="grandmother:0":
         host._close()
         mount()

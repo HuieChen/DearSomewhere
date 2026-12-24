@@ -34,6 +34,64 @@ static func prepare_clipped()->void:
         Bitmap.prepare_image(STOCK+"clipped.png",false,Rect2i(REGIONS.clipped))
 
 
+# A line on the same stationery as the receipt. Its landing point is the
+# actual task row. It has no input region and never takes keyboard focus.
+class HomewardNote extends Control:
+    var on_counter:=false
+
+    func write(words:String,at_counter:bool)->void:
+        on_counter=at_counter
+        name="HomewardNote"
+        mouse_behavior_recursive=Control.MOUSE_BEHAVIOR_DISABLED
+        var points:=30
+        var font:Font=UI.ACTION_FONT
+        while points>22 and font.get_string_size(words,HORIZONTAL_ALIGNMENT_LEFT,-1,points).x>580:
+            points-=1
+        var width:=ceilf(font.get_string_size(words,HORIZONTAL_ALIGNMENT_LEFT,-1,points).x)+124
+        # On the first visit Mossner stands in the centre. Set the note
+        # on the empty wood between the parcels and the magnifying glass.
+        var wrap:=at_counter and width>550
+        size=Vector2(550,126) if wrap else Vector2(width,82)
+        pivot_offset=size*.5
+        UI.paper_shadow(self,size,.33)
+        UI.painted_stock(self)
+        # Assign the text only after setting the line width. A zero-width
+        # label would retain a tall minimum height.
+        var ink:=UI.label(self,"",Rect2(94,0,size.x-110,size.y),points,HUD_ACTION)
+        ink.add_theme_font_override("font",font)
+        ink.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+        ink.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART if wrap else TextServer.AUTOWRAP_OFF
+        ink.text=words
+        ink.draw.connect(_postmark.bind(ink))
+
+    func _postmark(ink:Label)->void:
+        var center:=Vector2(-50,size.y*.5)
+        var blue:=Color("455a72")
+        ink.draw_arc(center,23,0,TAU,48,blue,2.0,true)
+        # The inside of the crescent cuts back along the same two tips.
+        var moon:=PackedVector2Array()
+        for i in 25:moon.append(center+Vector2.from_angle(deg_to_rad(-108-i*9))*14)
+        for i in range(1,18):moon.append(center+Vector2(7,-5)+Vector2.from_angle(deg_to_rad(72+i*8))*14)
+        ink.draw_colored_polygon(moon,blue)
+        ink.draw_circle(center+Vector2(9,-7),2.2,blue,true,-1,true)
+        for y in [-6,0,6]:
+            var wave:=PackedVector2Array()
+            for x in 25:wave.append(center+Vector2(15+x,y+1.5*sin(x*TAU/24.0)))
+            ink.draw_polyline(wave,blue,1.6,true)
+
+    func float_to_row(t:float,slot:Vector2)->void:
+        var start:=(Vector2(760,722) if on_counter else Vector2(800,360))-get_parent_control().global_position
+        var travel:=smoothstep(0,1,t)
+        var lift:=4.0*travel*(1.0-travel)
+        var rise:=smoothstep(-1,0,t)
+        var arc:=32.0 if on_counter else -89.0
+        var at:=start.lerp(slot,travel)+Vector2(0,18*(1.0-rise)+arc*lift)
+        position=at-pivot_offset
+        rotation=deg_to_rad(-2.4*(1.0-rise)-5.0*lift)
+        scale=Vector2.ONE*lerpf(.97+.03*rise,minf(.50,175/size.x),travel)
+        modulate.a=rise*(1.0-smoothstep(.76,1,t))
+
+
 class TaskPreview extends TextureButton:
     var home_route := false
     # Hand-set the narrow Chinese slip at phrase boundaries. These are only
@@ -86,6 +144,8 @@ class TaskPreview extends TextureButton:
     var checked:=false
     var shown_task:=""
     var cue_key:=""
+    var home_note:HomewardNote
+    var home_text:=""
 
     # One objective gets one band, even when it wraps. Retain the supplied
     # clip and bottom edge, and leave the street below the paper clickable.
@@ -119,6 +179,7 @@ class TaskPreview extends TextureButton:
 
     func stop_transition()->void:
         if transition:transition.kill()
+        _put_away_note()
         transition=null
         arriving=false
         set_process(false)
@@ -138,13 +199,58 @@ class TaskPreview extends TextureButton:
             return
         _print(campaign.task_hud_checks.front(),true)
         _trace(0.0)
+        var last:=_last_dispatch()
         transition=create_tween()
+        # Returning a photo or declining a shop invitation already rustles
+        # the paper. Let that sound settle before starting the pencil.
+        if not last.is_empty() and campaign.journey.delivery_record(last).is_empty():
+            transition.tween_interval(.36)
         transition.tween_callback(_pencil)
         transition.tween_method(_trace,0.0,1.0,.29).set_trans(Tween.TRANS_SINE)
-        transition.tween_interval(.40)
-        transition.tween_method(_ink_opacity,1.0,0.0,.15)
+        if not last.is_empty():
+            home_text=accessibility_description
+            transition.tween_callback(_unfold_route)
+            transition.tween_method(_move_route,-1.0,0.0,.26)
+            transition.tween_interval(1.46 if campaign.host.preferences.values.language=="en" else 1.04)
+            transition.tween_callback(func():campaign.host.sound.play("task_arrive",-2.0))
+            transition.tween_method(_move_route,0.0,1.0,.66)
+            transition.parallel().tween_method(_ink_opacity,1.0,0.0,.16).set_delay(.44)
+            transition.tween_callback(_put_away_note)
+        else:
+            transition.tween_interval(.40)
+            transition.tween_method(_ink_opacity,1.0,0.0,.15)
         transition.tween_callback(_finish_check)
         _watch()
+
+    func _last_dispatch()->String:
+        # Only a newly committed, required step can send Anne home. Never
+        # replay on load, optional errands, opening a receipt or changing rooms.
+        if not home_route or not campaign.task_pencil_pending:return ""
+        var marks:Array=campaign.journey.state.get("task_marks",{}).get(str(day),[])
+        if marks.is_empty() or not str(marks.back()).begins_with("step:"):return ""
+        var token:=str(marks.back()).trim_prefix("step:")
+        return "" if campaign.journey.event(token.get_slice(":",0)).get("optional",false) else token
+
+    func _unfold_route()->void:
+        home_note=HomewardNote.new()
+        add_child(home_note)
+        home_note.write(home_text,campaign.host.view=="post_office_room" and campaign.host.post_office_room_index==0)
+        _move_route(-1.0)
+
+    func _move_route(t:float)->void:
+        home_note.float_to_row(t,Vector2(size.x*.5,tick.get_rect().get_center().y))
+
+    func _put_away_note()->void:
+        home_text=""
+        if not is_instance_valid(home_note):return
+        home_note.hide()
+        home_note.queue_free()
+        home_note=null
+
+    func receipt_kept()->void:
+        # Own the release frame so the generic button rustle gives way to
+        # the pencil. The next tween callback will see it has already played.
+        if not home_text.is_empty() and not is_instance_valid(campaign.host.modal):_pencil()
 
     func _pencil()->void:
         if campaign.task_pencil_pending:
@@ -191,6 +297,16 @@ class TaskPreview extends TextureButton:
         if not transition:return
         # A close-up can cover the slip immediately after the save.
         var can_see_slip:bool=is_visible_in_tree() and not is_instance_valid(campaign.host.modal) and not campaign.host.busy
+        # Once the player acts, a half-read reminder must not reappear in
+        # front of their next conversation or fly in from the wrong room.
+        if not home_text.is_empty():
+            var modal:Control=campaign.host.modal
+            var already_read:=is_instance_valid(modal) and modal.name in [&"CampaignTasks",&"MapInspection"]
+            if already_read or home_text!=accessibility_description or (not can_see_slip and not campaign.task_pencil_pending):
+                stop_transition()
+                campaign.task_pencil_pending=false
+                _finish_check()
+                return
         if can_see_slip and not transition.is_running():
             transition.play()
         elif not can_see_slip and transition.is_running():
