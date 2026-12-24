@@ -1,0 +1,6554 @@
+{
+  "22": {
+    "image": [
+      "云里伸出一只手，握着刚冒新叶的木杖。",
+      "A hand reaches out of a cloud with a sprouting branch."
+    ],
+    "upright": {
+      "core": [
+        "有件新鲜事勾得人手痒，想立刻试一试。",
+        "Something new is just begging to be tried."
+      ],
+      "shadow": [
+        "光顾开头的新鲜劲，容易低估往后的工夫。",
+        "The thrill of starting can hide how much work comes later."
+      ],
+      "misread": [
+        "刚冒出来的念头还得试过才知道合不合适。",
+        "An idea still needs a trial run to see if it suits you."
+      ],
+      "domains": {
+        "general": [
+          [
+            "一个新点子让平常的日子有了盼头。",
+            "趁手边有材料，正好能做出个雏形。",
+            "先给这个点子留一个下午。"
+          ],
+          [
+            "A fresh idea gives an ordinary day a lift.",
+            "What’s on hand might be enough for a rough version.",
+            "Give the idea an afternoon."
+          ]
+        ],
+        "love": [
+          [
+            "有了想约人一起做的事。",
+            "聊起两个人都感兴趣的玩意儿，开口就容易些。",
+            "把邀约说具体，给人留点考虑的余地。"
+          ],
+          [
+            "There’s something you’d love to do together.",
+            "A shared interest makes it easier to break the ice.",
+            "Suggest a particular outing and leave room for an answer."
+          ]
+        ],
+        "study": [
+          [
+            "有个问题让人想一直翻书找下去。",
+            "这股好奇心正好够开个小课题。",
+            "把最好奇的那一点写在笔记第一页。"
+          ],
+          [
+            "One question could keep you turning pages.",
+            "That curiosity could start a small research project.",
+            "Put the question that intrigues you most on the first page."
+          ]
+        ],
+        "career": [
+          [
+            "手里的活儿冒出一种新做法。",
+            "一个能用的样品比空讲半天更容易找到搭档。",
+            "挑最费事的那一步试做给人看。"
+          ],
+          [
+            "There’s a fresh way to do a familiar job.",
+            "A working sample can win someone over faster than a long pitch.",
+            "Demonstrate it on the trickiest step."
+          ]
+        ],
+        "money": [
+          [
+            "一门新手艺勾起了添置工具的兴致。",
+            "借来的工具也够试出这爱好有多合心意。",
+            "先借一套做完头一件再算花销。"
+          ],
+          [
+            "A new hobby makes a set of tools tempting.",
+            "Borrowed tools can tell you how much you enjoy the craft.",
+            "Try making one piece before you price a set."
+          ]
+        ],
+        "friendship": [
+          [
+            "有个主意想拉朋友一起玩。",
+            "一个小小的提议就能让好久没见的人聚起来。",
+            "问问谁愿意一起试个新去处。"
+          ],
+          [
+            "There’s a plan you’d like to share with friends.",
+            "A simple suggestion could bring old friends back together.",
+            "See who’s up for trying a new spot."
+          ]
+        ],
+        "choice": [
+          [
+            "一想到要亲手试试，就有些等不及了。",
+            "先试一下能分清真兴趣和一时兴起。",
+            "挑一件随时能停的小事做做看。"
+          ],
+          [
+            "The thought of trying it yourself is exciting.",
+            "A trial can tell lasting interest from a passing fancy.",
+            "Start with something you can easily put down."
+          ]
+        ]
+      },
+      "thread": [
+        "刚冒头的灵感",
+        "the first spark of an idea"
+      ],
+      "reply": [
+        "趁着手痒，先花一刻钟试试。",
+        "Give it fifteen minutes while you’re keen."
+      ],
+      "voice": [
+        "一根砍下来的木头，握在手里居然还冒了芽。瞧这股想长大的劲儿。",
+        "A cut stick, and it’s sprouting right there in that hand. Look at it go."
+      ]
+    },
+    "reversed": {
+      "core": [
+        "想法有了，动手的兴致还没跟上。",
+        "The idea is there but the urge to start is missing."
+      ],
+      "shadow": [
+        "一味等灵感回来，空出来的时间也会溜走。",
+        "Waiting for inspiration can use up a free afternoon."
+      ],
+      "misread": [
+        "一时提不起劲，未必就选错了方向。",
+        "A slow start says little about the direction itself."
+      ],
+      "alternative": [
+        "兴致也许还很足，只是少了开工的条件。",
+        "The enthusiasm may be there while something practical is missing."
+      ],
+      "domains": {
+        "general": [
+          [
+            "计划写了几行就搁在桌上。",
+            "想到得一次做完就更难开头。",
+            "不妨先把用得上的东西摆出来。"
+          ],
+          [
+            "A plan stalls a few lines in.",
+            "Doing it all in one go sounds daunting.",
+            "Try laying out just what you’ll need."
+          ]
+        ],
+        "love": [
+          [
+            "想见面的念头时有时无。",
+            "勉强约好又取消，彼此都难安排。",
+            "等有空也有心情时再定日子。"
+          ],
+          [
+            "The urge to meet comes and goes.",
+            "A reluctant yes followed by a cancellation leaves both of you juggling dates.",
+            "Pick a day when you have the time and the inclination."
+          ]
+        ],
+        "study": [
+          [
+            "课本摊开半天还在第一页。",
+            "开头的难题容易耗尽兴致。",
+            "先从一道能看懂题意的例题读起。"
+          ],
+          [
+            "The book sits open at page one.",
+            "A tough opening problem can sap your interest.",
+            "Begin with a worked example you can follow."
+          ]
+        ],
+        "career": [
+          [
+            "提案还停在想法上。",
+            "开工所需的人手或材料可能还没凑齐。",
+            "问清最早能动工的是哪一部分。"
+          ],
+          [
+            "A proposal hasn’t left the drawing board.",
+            "People or materials may still be missing.",
+            "Find out which part could start soonest."
+          ]
+        ],
+        "money": [
+          [
+            "想办的事还缺一笔起步用的钱。",
+            "过早买齐用品容易挤掉日常开支。",
+            "列出开头真正用得到的几样东西。"
+          ],
+          [
+            "A plan still needs money to get started.",
+            "Buying every supply at once could squeeze everyday expenses.",
+            "List the few things you’d actually use at first."
+          ]
+        ],
+        "friendship": [
+          [
+            "约着要做的事一直没人张罗。",
+            "大家感兴趣的程度未必一样。",
+            "先约一两个真想来的人。"
+          ],
+          [
+            "An outing keeps getting mentioned without anyone organising it.",
+            "Interest may vary across the group.",
+            "Ask one or two people who are keen."
+          ]
+        ],
+        "choice": [
+          [
+            "开头这一步总提不起劲。",
+            "为了赶快定下来，容易把省事当成喜欢。",
+            "想想哪道坎迈过去就肯动手。"
+          ],
+          [
+            "It’s hard to work up the urge to begin.",
+            "In a rush to decide, convenience can look like preference.",
+            "Name the obstacle you’d most like to clear before starting."
+          ]
+        ]
+      },
+      "thread": [
+        "开了头又搁下的事",
+        "a start that’s lost steam"
+      ],
+      "reply": [
+        "把最有意思的那一步挪到前头试试。",
+        "Try bringing the fun part forward."
+      ],
+      "voice": [
+        "云里这只手倒早早伸出来了。那根发芽的木杖，往哪儿栽还没个准呢。",
+        "The hand’s reached out of the cloud with a sprouting wand. Where to plant it is still a question."
+      ]
+    }
+  },
+  "23": {
+    "image": [
+      "城墙上的人托着地球仪，望向海岸和远山。",
+      "A figure on the battlements holds a globe and looks out to sea."
+    ],
+    "upright": {
+      "core": [
+        "站稳脚跟以后，眼光开始往远处放。",
+        "With a secure footing you can look further afield."
+      ],
+      "shadow": [
+        "远处的风景容易让人忘了算路程。",
+        "A fine view can distract you from the length of the journey."
+      ],
+      "misread": [
+        "想走得远些，未必得放弃手里的东西。",
+        "Looking further needn’t mean giving up what you have."
+      ],
+      "domains": {
+        "general": [
+          [
+            "熟悉的日子之外还有种过法让人惦记。",
+            "手里的安排能给新尝试留点余地。",
+            "摊开日程看看能腾出哪几天。"
+          ],
+          [
+            "A different routine is beginning to appeal.",
+            "The current one may have room for an experiment.",
+            "See which days you could free up."
+          ]
+        ],
+        "love": [
+          [
+            "开始琢磨往后怎么相处。",
+            "对住处和时间的打算会影响见面的机会。",
+            "聊聊各自想在哪儿过周末。"
+          ],
+          [
+            "Thoughts turn to how you might spend time together.",
+            "Where you live and when you’re free can shape the chances of meeting.",
+            "Talk about where you’d each like to spend a weekend."
+          ]
+        ],
+        "study": [
+          [
+            "下一步学什么有了几个方向。",
+            "翻翻后面的课表能看出各条路要打的底子。",
+            "找份进阶作业看看自己想不想做。"
+          ],
+          [
+            "A few subjects are in the running.",
+            "A look ahead at the syllabus reveals the groundwork each requires.",
+            "See whether an advanced assignment catches your interest."
+          ]
+        ],
+        "career": [
+          [
+            "有机会在熟悉的岗位之外试身手。",
+            "现有的本领换个地方也许派得上用场。",
+            "拿意向岗位的要求对一遍手里的作品。"
+          ],
+          [
+            "There’s scope to try your skills in a new role.",
+            "Experience from here may travel well.",
+            "Compare your work samples with the job description."
+          ]
+        ],
+        "money": [
+          [
+            "有一笔结余可以为往后的打算留着。",
+            "长期计划容易漏算每月的固定开销。",
+            "把未来的费用和每月要付的账并排写下。"
+          ],
+          [
+            "A little surplus could go towards future plans.",
+            "Looking ahead can make regular bills easy to overlook.",
+            "Set future costs beside monthly commitments."
+          ]
+        ],
+        "friendship": [
+          [
+            "熟人圈外有个地方挺想去看看。",
+            "老朋友也许肯陪你去认认人。",
+            "挑个开放日约个伴。"
+          ],
+          [
+            "Somewhere beyond your usual circle looks inviting.",
+            "A friend might come along to help break the ice.",
+            "Invite someone to an open day."
+          ]
+        ],
+        "choice": [
+          [
+            "开头几步心里有数，往远了看还有些地方得打听。",
+            "起步顺不顺，还看不出这条路能走多远。",
+            "设想走上半年，平常一天会怎么过。"
+          ],
+          [
+            "The first steps look familiar but the way ahead needs exploring.",
+            "An easy start says little about how far you might go.",
+            "Picture an ordinary day six months down this road."
+          ]
+        ]
+      },
+      "thread": [
+        "还在盘算的远景",
+        "a plan taking shape on the horizon"
+      ],
+      "reply": [
+        "往远处想，也记着给回头留点余地。",
+        "As you look ahead, leave yourself a way back."
+      ],
+      "voice": [
+        "一手握着木杖，一手托着整个世界。站得稳了，才有闲心往海那头想。",
+        "A staff in one hand, the whole world in the other. Those walls make a fine perch for dreaming of distant shores."
+      ]
+    },
+    "reversed": {
+      "core": [
+        "想来想去，还是舍不得眼前的安稳。",
+        "It’s hard to give up a familiar footing."
+      ],
+      "shadow": [
+        "只拿熟悉程度衡量，选择会越看越少。",
+        "Judging by familiarity alone narrows the field."
+      ],
+      "misread": [
+        "留下也可以是认真考虑过的决定。",
+        "Staying can be a considered choice too."
+      ],
+      "alternative": [
+        "也有可能心已经飞远了，行程却还没排好。",
+        "Or your heart may be miles ahead of the actual plans."
+      ],
+      "domains": {
+        "general": [
+          [
+            "换个过法的念头一到门口就打住。",
+            "没去看过的地方容易越想越难去。",
+            "先走到附近熟悉一下路。"
+          ],
+          [
+            "Plans for a change stall at the doorstep.",
+            "Unvisited places can grow daunting in the imagination.",
+            "Take a short walk to get your bearings."
+          ]
+        ],
+        "love": [
+          [
+            "想谈以后，又怕打乱原来的相处。",
+            "两个人可能各自在猜对方肯走多远。",
+            "从下次想不想再见聊起。"
+          ],
+          [
+            "It feels risky to bring up the future.",
+            "Both of you could be guessing how far the other wants to go.",
+            "Start with whether you’d like to meet again."
+          ]
+        ],
+        "study": [
+          [
+            "选课总绕回自己熟悉的内容。",
+            "怕跟不上容易错过合适的入门班。",
+            "问问老师头一堂课需要什么基础。"
+          ],
+          [
+            "Course choices keep circling back to familiar ground.",
+            "Worry about keeping up can hide a suitable beginners’ class.",
+            "Ask what you’d need for the first lesson."
+          ]
+        ],
+        "career": [
+          [
+            "想换个方向，打听到的却只有职位名称。",
+            "工作的日常可能和想象差得远。",
+            "找做这行的人问问最忙的一天怎么过。"
+          ],
+          [
+            "A new field appeals but little is clear beyond the job title.",
+            "The daily work might be quite a surprise.",
+            "Ask someone in the field about their busiest day."
+          ]
+        ],
+        "money": [
+          [
+            "想攒的钱一直没算出期限。",
+            "目标太远会让每笔小钱都显得没用。",
+            "按每月能存下的数算算要多久。"
+          ],
+          [
+            "A savings goal has no timeframe yet.",
+            "A distant target can make small amounts feel pointless.",
+            "Work out how long it would take at that monthly rate."
+          ]
+        ],
+        "friendship": [
+          [
+            "每次想认识人，最后都坐回熟人旁边。",
+            "生面孔很难有机会搭话。",
+            "请老朋友帮忙引见一位新面孔。"
+          ],
+          [
+            "You mean to meet people and end up beside old friends.",
+            "There’s little chance for newcomers to strike up a conversation.",
+            "Ask a friend for one introduction."
+          ]
+        ],
+        "choice": [
+          [
+            "走出熟悉的地方，总有个顾虑绕不过去。",
+            "没弄清的条件容易被当成坏处。",
+            "把最担心的那一点单独问清。"
+          ],
+          [
+            "One worry keeps you close to familiar ground.",
+            "An unknown can easily count against an option.",
+            "Get a straight answer on your biggest worry."
+          ]
+        ]
+      },
+      "thread": [
+        "临动身前的迟疑",
+        "a last-minute hesitation"
+      ],
+      "reply": [
+        "说不准是舍不得走，还是没想好去哪儿。",
+        "It could be hard to leave or just hard to pick a direction."
+      ],
+      "voice": [
+        "地球仪小，捧在手里转一转就到了。真要走出这道城墙，倒有点舍不得。",
+        "A turn of that little globe gets you anywhere. Leaving the safety of the wall takes a bit more doing."
+      ]
+    }
+  },
+  "24": {
+    "image": [
+      "三根木杖立在高处，有人望着海上的船。",
+      "Among three staves a figure watches ships at sea."
+    ],
+    "upright": {
+      "core": [
+        "先前迈出去的一步，有望把路带得更远。",
+        "An earlier step has opened up a longer journey."
+      ],
+      "shadow": [
+        "只顾往远处看，容易忽略身边接应的人。",
+        "Looking far ahead can obscure the people helping nearby."
+      ],
+      "misread": [
+        "等回音的时候也有事可做。",
+        "There’s plenty to do while you wait for word."
+      ],
+      "domains": {
+        "general": [
+          [
+            "事情已经起了头，下一步就等外头的消息。",
+            "有人接手就能多走一段。",
+            "把下一程要用的东西备好。"
+          ],
+          [
+            "The next step in a plan depends on word from elsewhere.",
+            "A helping hand could extend the reach of your plans.",
+            "Prepare for the next leg."
+          ]
+        ],
+        "love": [
+          [
+            "一场邀约之后还有再见的念头。",
+            "两个人肯轮流走远一点，相处的机会就多些。",
+            "试着找个双方都方便的去处。"
+          ],
+          [
+            "One outing leaves room for another.",
+            "Taking turns travelling could make meeting easier.",
+            "Look for a spot within reach of both of you."
+          ]
+        ],
+        "study": [
+          [
+            "学会的东西有机会拿到课堂外去用。",
+            "外行人的问题也能问出盲点。",
+            "找个没学过的人听你讲一遍。"
+          ],
+          [
+            "There’s a chance to use a lesson outside class.",
+            "A beginner’s question can expose a gap.",
+            "Explain it to someone new to the subject."
+          ]
+        ],
+        "career": [
+          [
+            "交出去的样品在等反馈。",
+            "外地的合作者可能带来新的用途。",
+            "回信时问一句对方会拿它做什么。"
+          ],
+          [
+            "A sample is out for review.",
+            "Partners further afield may see a different use for it.",
+            "Ask what they’d use it for when you write back."
+          ]
+        ],
+        "money": [
+          [
+            "一笔费用能让手艺传得更远。",
+            "寄送和途中损耗也得算进去。",
+            "先算出送到人家手里一件要花多少。"
+          ],
+          [
+            "Spending a little could bring your craft to a wider audience.",
+            "Delivery and breakage count too.",
+            "Price the journey of one item all the way to the door."
+          ]
+        ],
+        "friendship": [
+          [
+            "捎出去的口信把两拨人牵到了一起。",
+            "朋友的朋友也有一起做事的机会。",
+            "约个大家都能搭把手的小活动。"
+          ],
+          [
+            "A message connects two circles of friends.",
+            "Friends of friends might like to pitch in.",
+            "Arrange something small everyone can help with."
+          ]
+        ],
+        "choice": [
+          [
+            "往外多走一段，有机会碰到新搭档。",
+            "路上有人接应，原先的计划还能往远处做。",
+            "打听下一站找谁接洽。"
+          ],
+          [
+            "Going a little further could bring you into contact with new partners.",
+            "Support along the way could extend your original plans.",
+            "Find out who you could contact at the next stop."
+          ]
+        ]
+      },
+      "thread": [
+        "向外拓展的机会",
+        "a chance to venture further"
+      ],
+      "reply": [
+        "往远处多打听一句，也许就找到搭档了。",
+        "Asking further afield could turn up a partner."
+      ],
+      "voice": [
+        "那几条小船已经在海上了。岸上这位扶着木杖，眼睛还跟着船往远处走呢。",
+        "Those little ships are well out to sea. The fellow leaning on the staff is following them with his eyes."
+      ]
+    },
+    "reversed": {
+      "core": [
+        "送出去的消息迟迟没有回音。",
+        "Word is slow to come back."
+      ],
+      "shadow": [
+        "照原计划铺开可能会忙不过来。",
+        "The original scale may be hard to sustain."
+      ],
+      "misread": [
+        "回信慢有许多缘故，先别当成拒绝。",
+        "A late reply needn’t be a refusal."
+      ],
+      "alternative": [
+        "也许是把摊子收小一点，眼前的事就有了进展。",
+        "A narrower scope might finally get things moving."
+      ],
+      "domains": {
+        "general": [
+          [
+            "下一步还得等人点头。",
+            "把日子排满就没法应付延误。",
+            "空出一段可以挪动的时间。"
+          ],
+          [
+            "The next step hinges on a reply.",
+            "A packed calendar leaves no room for delays.",
+            "Leave some time you can move around."
+          ]
+        ],
+        "love": [
+          [
+            "见面的计划被路程拖住。",
+            "等日子定下来再联系，间隔也许太久。",
+            "先商量个方便通话的时候。"
+          ],
+          [
+            "Distance complicates plans to meet.",
+            "Waiting for firm dates could mean a long silence.",
+            "Arrange a call that suits you both."
+          ]
+        ],
+        "study": [
+          [
+            "想学的范围越列越宽。",
+            "借来的资料到期前恐怕看不完。",
+            "先留下和课题有关的几本。"
+          ],
+          [
+            "The reading list keeps growing.",
+            "Those books may be due back before you reach them.",
+            "Keep the ones that bear on the question at hand."
+          ]
+        ],
+        "career": [
+          [
+            "对外合作的进度比预想慢。",
+            "后面的活儿可能都在等同一个答复。",
+            "把不用等回信的部分分出来。"
+          ],
+          [
+            "A collaboration is taking longer than expected.",
+            "Several tasks may hinge on a single answer.",
+            "Separate the work you can do without it."
+          ]
+        ],
+        "money": [
+          [
+            "钱已经垫出去，回款时间还不清楚。",
+            "继续垫付会挤占周转的钱。",
+            "再接活之前问清结算日期。"
+          ],
+          [
+            "An expense is paid but reimbursement is uncertain.",
+            "More advances could tie up available cash.",
+            "Check payment dates before taking on more."
+          ]
+        ],
+        "friendship": [
+          [
+            "远处的朋友难得凑到一起。",
+            "等全员到齐可能一拖再拖。",
+            "先和有空的人碰个面。"
+          ],
+          [
+            "Faraway friends are hard to gather.",
+            "Waiting for everyone could take ages.",
+            "Meet whoever is free first."
+          ]
+        ],
+        "choice": [
+          [
+            "走到半途，下一程还不知怎么接上。",
+            "后面的好处要等这个缺口补上才算数。",
+            "打听有没有绕过去的办法。"
+          ],
+          [
+            "Partway along, the next connection is still uncertain.",
+            "Later advantages depend on bridging it.",
+            "Ask about a possible detour."
+          ]
+        ]
+      },
+      "thread": [
+        "迟迟等不到的回音",
+        "a reply that’s taking its time"
+      ],
+      "reply": [
+        "空等容易心急，给自己定个等到几时的准数。",
+        "Decide how long to wait before making other plans."
+      ],
+      "voice": [
+        "你站在这三根木杖中间，船倒是看得见。至于什么时候靠岸，隔这么远可难说。",
+        "Between those three staves you can just make out the ships. Hard to judge when they’ll dock from here."
+      ]
+    }
+  },
+  "25": {
+    "image": [
+      "四根木杖间挂着花环，后面有两个人举起花束。",
+      "A garland hangs between four poles as two figures raise bouquets behind it."
+    ],
+    "upright": {
+      "core": [
+        "忙完一阵，终于有个能坐下来庆贺的地方。",
+        "After a busy spell there’s room to celebrate together."
+      ],
+      "shadow": [
+        "为了场面周全，主人也许连饭都吃不上。",
+        "A meticulous host might miss the meal."
+      ],
+      "misread": [
+        "一处安稳的落脚点也值得庆贺。",
+        "A comfortable landing is reason enough for a toast."
+      ],
+      "domains": {
+        "general": [
+          [
+            "手头的事到了可以歇一歇的地方。",
+            "有人一起庆贺更能尝出其中的甜头。",
+            "给这点进展留顿好饭。"
+          ],
+          [
+            "The work has reached a resting point.",
+            "Progress can taste sweeter in good company.",
+            "Mark the occasion with a proper meal."
+          ]
+        ],
+        "love": [
+          [
+            "有机会走进彼此熟悉的生活圈。",
+            "一起招呼客人能看出两人的默契。",
+            "商量一下愿意请谁来坐坐。"
+          ],
+          [
+            "There’s room to meet the people in each other’s lives.",
+            "Hosting together can reveal how well you work as a pair.",
+            "Discuss who you’d like to invite over."
+          ]
+        ],
+        "study": [
+          [
+            "一段功课快告一段落。",
+            "把做成的东西摆出来能看清进步。",
+            "留一份自己满意的作业作纪念。"
+          ],
+          [
+            "A stretch of study is drawing to a close.",
+            "Laying out the work can make progress visible.",
+            "Keep a piece you’re proud of."
+          ]
+        ],
+        "career": [
+          [
+            "一伙人忙到了可以交差的时候。",
+            "好好收尾能让下次搭档更顺手。",
+            "把出过力的人都请来看看成品。"
+          ],
+          [
+            "A team is nearing a handover.",
+            "A good finish could ease the next collaboration.",
+            "Invite everyone who helped to see the result."
+          ]
+        ],
+        "money": [
+          [
+            "每月花多少钱，心里渐渐有了底。",
+            "留点余地能办一场舒服的小聚。",
+            "按手里宽裕的数来定菜单。"
+          ],
+          [
+            "Everyday costs are settling into a pattern.",
+            "A little spare cash could cover a pleasant gathering.",
+            "Plan the menu around what you can comfortably spare."
+          ]
+        ],
+        "friendship": [
+          [
+            "老地方留着给熟人坐的位子。",
+            "常来常往能养出归属感。",
+            "下回聚会给新朋友也留把椅子。"
+          ],
+          [
+            "There’s a familiar seat at the usual table.",
+            "Regular visits can make a place feel like home.",
+            "Save a chair for a newcomer next time."
+          ]
+        ],
+        "choice": [
+          [
+            "起步就有个可以安顿下来的地方。",
+            "歇得下来才有心思往后想。",
+            "看看日常起居能不能安排得舒服。"
+          ],
+          [
+            "There’s a place to settle early in the journey.",
+            "Some stability could free you to think ahead.",
+            "Check how comfortably your daily routine would fit."
+          ]
+        ]
+      },
+      "thread": [
+        "值得围坐庆贺的小事",
+        "a little milestone worth celebrating"
+      ],
+      "reply": [
+        "停一停，让出了力的人也尝尝甜头。",
+        "Pause so everyone who helped can enjoy the moment."
+      ],
+      "voice": [
+        "四根木杖搭个花架就能摆酒啦。后头两个人，连手里的花都举得高高的。",
+        "Four poles and a garland make a fine party. Even the bouquets are up in the air."
+      ]
+    },
+    "reversed": {
+      "core": [
+        "原本盼着的热闹，真要张罗起来却有些不自在。",
+        "The thought of arranging a long-awaited gathering feels a little awkward."
+      ],
+      "shadow": [
+        "忙着照顾场面，心里的别扭反倒说不出口。",
+        "Keeping up appearances leaves little room to voice discomfort."
+      ],
+      "misread": [
+        "没办庆典也无损这一步的分量。",
+        "A milestone counts even without a party."
+      ],
+      "alternative": [
+        "有些高兴事留给亲近的人庆祝更合心意。",
+        "Some joys are sweeter with just a few close friends."
+      ],
+      "domains": {
+        "general": [
+          [
+            "想庆祝的事和大家的空档碰不上。",
+            "拖得太久容易把高兴劲儿耗掉。",
+            "给自己留个小小的庆祝也好。"
+          ],
+          [
+            "A happy occasion clashes with everyone’s schedules.",
+            "The delight can fade with a long wait.",
+            "Treat yourself to a private celebration."
+          ]
+        ],
+        "love": [
+          [
+            "公开相处和私下相处的自在程度有差别。",
+            "太早让别人参与容易添压力。",
+            "一起定下哪些事暂时留给两个人。"
+          ],
+          [
+            "Time together feels different in company.",
+            "Bringing others in too soon could add pressure.",
+            "Agree on what to keep private at first."
+          ]
+        ],
+        "study": [
+          [
+            "阶段成果还没到能公开展示的时候。",
+            "等展出的日子会让人忽略已有的进步。",
+            "先把新旧两份作业放在一起看看。"
+          ],
+          [
+            "The work isn’t ready to show yet.",
+            "Waiting for a showcase can obscure progress.",
+            "Compare an early piece with a recent one."
+          ]
+        ],
+        "career": [
+          [
+            "庆功的日子到了，交接还有些零碎。",
+            "漏掉的帮手容易觉得自己成了外人。",
+            "单独向收尾的人道声谢。"
+          ],
+          [
+            "Celebrations overlap with loose ends at work.",
+            "Overlooked helpers can feel left out.",
+            "Thank the people wrapping things up personally."
+          ]
+        ],
+        "money": [
+          [
+            "凑一桌饭的钱比预计多。",
+            "撑场面容易把人情变成负担。",
+            "把聚餐改成各带一道菜试试。"
+          ],
+          [
+            "Dinner for everyone costs more than expected.",
+            "Putting on a show can make hospitality a burden.",
+            "Try asking everyone to bring a dish."
+          ]
+        ],
+        "friendship": [
+          [
+            "坐在一桌却插不上几句话。",
+            "熟人之间的玩笑容易把新人晾在一旁。",
+            "找个安静的角落和一位朋友聊聊。"
+          ],
+          [
+            "It’s hard to get a word in at the table.",
+            "Inside jokes can leave newcomers on the sidelines.",
+            "Try a quiet corner with one friend."
+          ]
+        ],
+        "choice": [
+          [
+            "初来时挺热闹，住久了怎样还不清楚。",
+            "头一回的热情接待还看不出往后的日常。",
+            "挑个平常日子再去看看。"
+          ],
+          [
+            "The welcome is lively but everyday life there is unclear.",
+            "A warm welcome says little about the daily routine.",
+            "Visit again on an ordinary weekday."
+          ]
+        ]
+      },
+      "thread": [
+        "热闹里的那点不自在",
+        "a hint of unease about a gathering"
+      ],
+      "reply": [
+        "想庆祝的话，两三个人也够热闹。",
+        "A few close friends can be plenty for a celebration."
+      ],
+      "voice": [
+        "花架搭得挺气派，我倒喜欢后头那两小束花。有人陪着高兴就够了。",
+        "Quite a grand arch. I like those two little bouquets behind it. A small celebration suits some joys."
+      ]
+    }
+  },
+  "26": {
+    "image": [
+      "五个人挥舞木杖，杖头交错在半空。",
+      "Five people raise their staves in a lively tangle."
+    ],
+    "upright": {
+      "core": [
+        "几种主张撞到了一起，各有各的道理。",
+        "Several good ideas are competing for room."
+      ],
+      "shadow": [
+        "争着抢先，反倒容易误了正事。",
+        "A scramble to lead can stall the work."
+      ],
+      "misread": [
+        "一场争论也可以是磨合的开头。",
+        "An argument can be the start of learning to work together."
+      ],
+      "domains": {
+        "general": [
+          [
+            "好几件事同时来争你的时间。",
+            "挤在一起做，样样都容易差一截。",
+            "先挑出期限最紧的那件。"
+          ],
+          [
+            "Several demands compete for your time.",
+            "Cramming them together could shortchange each one.",
+            "Pick out the task with the tightest deadline."
+          ]
+        ],
+        "love": [
+          [
+            "两个人都想按自己的办法来。",
+            "小小的分歧能让彼此的喜好更清楚。",
+            "各说一件最不想让步的事。"
+          ],
+          [
+            "You each have your own way of doing things.",
+            "A small disagreement could clarify what each likes.",
+            "Name one thing apiece you’d hate to give up."
+          ]
+        ],
+        "study": [
+          [
+            "同一道题有好几种解法。",
+            "互相挑错正好能看出哪一步站不住脚。",
+            "试着替另一种解法讲讲道理。"
+          ],
+          [
+            "One problem has several possible solutions.",
+            "A friendly challenge could expose a weak step.",
+            "Try making the case for another method."
+          ]
+        ],
+        "career": [
+          [
+            "会上好几个方案争着用同一拨人。",
+            "各做一小段更容易看出差别。",
+            "先约好拿什么来比。"
+          ],
+          [
+            "Several proposals call for the same team.",
+            "Small trials could reveal the differences.",
+            "Agree on the test before you start."
+          ]
+        ],
+        "money": [
+          [
+            "几样开销都赶着要付。",
+            "各有各的急处，晚付的代价却不同。",
+            "照日期把账单摊开看看。"
+          ],
+          [
+            "Several bills need attention at once.",
+            "The cost of waiting varies.",
+            "Lay the bills out by due date."
+          ]
+        ],
+        "friendship": [
+          [
+            "大家对去哪儿玩都有主意。",
+            "争上几句倒能发现平常不说的偏好。",
+            "不妨轮流做东。"
+          ],
+          [
+            "Everyone has a different outing in mind.",
+            "A bit of debate could reveal hidden preferences.",
+            "Take turns hosting."
+          ]
+        ],
+        "choice": [
+          [
+            "这主意一提出来，各种意见就碰到了一起。",
+            "嗓门大的容易占上风。",
+            "请大家拿件实在的事举例。"
+          ],
+          [
+            "The proposal brings out competing views.",
+            "The loudest voice can skew a decision.",
+            "Ask for a concrete example from everyone involved."
+          ]
+        ]
+      },
+      "thread": [
+        "抢着冒出来的不同主意",
+        "ideas jostling for attention"
+      ],
+      "reply": [
+        "最响亮的那一个，放到最后听也不迟。",
+        "The loudest voice can afford to go last."
+      ],
+      "voice": [
+        "五个人，五根木杖，你往左我往右。还得比划一阵，才知道谁和谁合拍。",
+        "Five people, five sticks, all at different angles. It might take a few rounds to find a rhythm together."
+      ]
+    },
+    "reversed": {
+      "core": [
+        "怕争起来，有些分歧还没摆到桌面上。",
+        "Some differences stay unspoken to keep the peace."
+      ],
+      "shadow": [
+        "一句“随便”容易把难题留到最后。",
+        "Saying “anything’s fine” can leave the hard part until last."
+      ],
+      "misread": [
+        "声音小了不代表已经谈妥。",
+        "Quiet alone doesn’t mean agreement."
+      ],
+      "alternative": [
+        "也许大家终于肯听听彼此的办法了。",
+        "People may finally be ready to hear each other out."
+      ],
+      "domains": {
+        "general": [
+          [
+            "怕麻烦就把几件事都应了下来。",
+            "时间撞车时反而更难开口。",
+            "趁早说出哪件事要另约。"
+          ],
+          [
+            "Saying yes to everything seems easier.",
+            "A timetable clash makes speaking up harder.",
+            "Say early what needs another date."
+          ]
+        ],
+        "love": [
+          [
+            "一聊到不合拍的地方就换话题。",
+            "处处迁就容易攒下委屈。",
+            "挑一件不太敏感的小事谈谈。"
+          ],
+          [
+            "The subject changes when a sore point comes up.",
+            "Constant concessions can build resentment.",
+            "Start with a smaller disagreement."
+          ]
+        ],
+        "study": [
+          [
+            "小组里没人愿意质疑现成的答案。",
+            "错处很容易跟着誊进定稿。",
+            "各自算完一遍再碰答案。"
+          ],
+          [
+            "The group is reluctant to question an answer.",
+            "A mistake could slip into the final copy.",
+            "Work it out separately before comparing notes."
+          ]
+        ],
+        "career": [
+          [
+            "表面上分好工，私下还在争先后。",
+            "重复劳动可能挤掉真正要紧的活儿。",
+            "把各自做到哪儿写在一处。"
+          ],
+          [
+            "Tasks look settled but priorities still compete.",
+            "Duplicate work could crowd out essentials.",
+            "Keep a shared note of where each job stands."
+          ]
+        ],
+        "money": [
+          [
+            "谈分摊的时候谁都不好意思计较。",
+            "一笔零头积久了也会伤和气。",
+            "提前商量哪些费用各付各的。"
+          ],
+          [
+            "Splitting costs feels awkward.",
+            "Small differences can sour things over time.",
+            "Agree in advance on expenses to pay separately."
+          ]
+        ],
+        "friendship": [
+          [
+            "争执渐渐平息，话还没完全说开。",
+            "急着和好容易漏听一句道歉。",
+            "给双方各留一会儿把话说完。"
+          ],
+          [
+            "Tempers are cooling but a few things remain unsaid.",
+            "A rush to make up could bury an apology.",
+            "Give each person a turn to finish."
+          ]
+        ],
+        "choice": [
+          [
+            "这么安排，头一阵少了不少口角。",
+            "绕过去的分歧可能换天又碰上。",
+            "想想选定后还得和谁商量。"
+          ],
+          [
+            "The arrangement could ease friction for a while.",
+            "Avoided differences can resurface later.",
+            "Consider who you’d still need to consult."
+          ]
+        ]
+      },
+      "thread": [
+        "怕伤和气咽下的话",
+        "words held back to keep the peace"
+      ],
+      "reply": [
+        "不妨把那句没说完的“可是”接下去。",
+        "Give that unfinished “but” the rest of its sentence."
+      ],
+      "voice": [
+        "瞧这交错的五根木杖。谁先肯松点力气，谁就有空听听别人争的是什么。",
+        "Look at that tangle of five staves. Ease your grip a little and you might hear what the fuss is about."
+      ]
+    }
+  },
+  "27": {
+    "image": [
+      "戴花冠的人骑马经过人群，杖上也挂着花环。",
+      "A rider crowned with laurel carries a wreath above the crowd."
+    ],
+    "upright": {
+      "core": [
+        "一段工夫有了旁人也看得见的成果。",
+        "A stretch of work is showing results others can see."
+      ],
+      "shadow": [
+        "看掌声行事，容易丢了自己的尺度。",
+        "Applause can drown out your own judgement."
+      ],
+      "misread": [
+        "一次出彩不等于往后每回都顺利。",
+        "One fine showing doesn’t settle the next."
+      ],
+      "domains": {
+        "general": [
+          [
+            "做得顺手的事开始有人留意。",
+            "一句具体的夸奖能点出长处。",
+            "记下别人特地提到的那一点。"
+          ],
+          [
+            "A familiar skill is drawing notice.",
+            "A specific compliment can reveal a strength.",
+            "Remember the detail someone singled out."
+          ]
+        ],
+        "love": [
+          [
+            "把欣赏说出口的机会多了。",
+            "当面肯定比在人前夸耀更容易打动人。",
+            "说说对方哪件小事让你高兴。"
+          ],
+          [
+            "There’s an opening to show appreciation.",
+            "A private compliment can mean more than public praise.",
+            "Mention a small thing they did that delighted you."
+          ]
+        ],
+        "study": [
+          [
+            "练熟的本领有了展示机会。",
+            "讲给别人听还能加深印象。",
+            "选最拿手的一题演示给同学看。"
+          ],
+          [
+            "A practised skill is ready to show.",
+            "Explaining it can help it stick.",
+            "Walk a classmate through your best example."
+          ]
+        ],
+        "career": [
+          [
+            "有人开始留意你交出的成果。",
+            "说清自己做过什么能争取到相近的工作。",
+            "留一份能看清分工的样本。"
+          ],
+          [
+            "Your work is getting noticed.",
+            "A clear account of your part could attract similar work.",
+            "Keep a sample that shows who did what."
+          ]
+        ],
+        "money": [
+          [
+            "为一件事攒的钱有了看得见的进展。",
+            "小小庆祝能让节省这件事更持久。",
+            "划出一笔花得起的奖励。"
+          ],
+          [
+            "Savings for a particular goal are adding up.",
+            "A modest treat might keep you going.",
+            "Set aside a reward you can afford."
+          ]
+        ],
+        "friendship": [
+          [
+            "一件值得高兴的事引来朋友道贺。",
+            "一起出过力的人也值得听见掌声。",
+            "把帮过忙的朋友一块儿叫上。"
+          ],
+          [
+            "Friends have something to celebrate with you.",
+            "Those who helped deserve some cheers too.",
+            "Invite them along."
+          ]
+        ],
+        "choice": [
+          [
+            "做出来的东西容易让人看见。",
+            "被认可会带来更多类似的邀约。",
+            "想想自己还愿不愿意再做一回。"
+          ],
+          [
+            "Your work stands a good chance of being seen.",
+            "Recognition could bring more of the same kind of invitation.",
+            "Consider whether you’d enjoy doing it again."
+          ]
+        ]
+      },
+      "thread": [
+        "别人看得见的进步",
+        "progress that’s getting noticed"
+      ],
+      "reply": [
+        "有人特地来道贺，别忙着说没什么。",
+        "When someone offers congratulations, let the compliment land."
+      ],
+      "voice": [
+        "白马背上这位，头戴花冠，杖上还挂一个。走到这一步，大家都看见了。",
+        "One wreath on the rider’s head and another on the staff. Quite a crowd to see how far they’ve come."
+      ]
+    },
+    "reversed": {
+      "core": [
+        "费了工夫，等来的回应却有些冷清。",
+        "A lot of effort meets a quiet reception."
+      ],
+      "shadow": [
+        "把旁人的反应当成绩单，容易低估自己的进步。",
+        "Other people’s reactions can make a poor measure of progress."
+      ],
+      "misread": [
+        "没人提起也不能抹掉已经做成的事。",
+        "Silence can’t undo an accomplishment."
+      ],
+      "alternative": [
+        "也许这回最让人得意的进步只有自己知道。",
+        "This might be a private victory only you can appreciate."
+      ],
+      "domains": {
+        "general": [
+          [
+            "做成的事没引起多少注意。",
+            "越盼人夸越难享受成果。",
+            "找张旧照片看看变化。"
+          ],
+          [
+            "An accomplishment has drawn little attention.",
+            "Waiting for praise can spoil the pleasure.",
+            "Find an old photo and look for the difference."
+          ]
+        ],
+        "love": [
+          [
+            "费心安排的惊喜没等到预想的反应。",
+            "只看当时的表情容易会错意。",
+            "找机会问问哪部分最合心意。"
+          ],
+          [
+            "A surprise gets a quieter response than expected.",
+            "One expression is easy to misread.",
+            "Ask what part they liked best."
+          ]
+        ],
+        "study": [
+          [
+            "分数没显出练习中的进步。",
+            "拿名次比较容易漏掉少犯的错。",
+            "翻翻上次总做错的那类题。"
+          ],
+          [
+            "A mark misses some progress in practice.",
+            "Rankings can hide mistakes you’ve stopped making.",
+            "Revisit a type of question that used to trip you up."
+          ]
+        ],
+        "career": [
+          [
+            "幕后做的事没在汇报里提到。",
+            "贡献不清楚会影响以后的分工。",
+            "补上一句具体的工作记录。"
+          ],
+          [
+            "Behind-the-scenes work is missing from a report.",
+            "Unclear credit can affect future assignments.",
+            "Add a brief record of what you did."
+          ]
+        ],
+        "money": [
+          [
+            "面子上的开销开始让人吃力。",
+            "给人看的一顿饭也许要省好几天。",
+            "换个不用咬牙买单的地方。"
+          ],
+          [
+            "Keeping up appearances is getting expensive.",
+            "One impressive dinner might mean days of cutting back.",
+            "Pick a place where the bill feels comfortable."
+          ]
+        ],
+        "friendship": [
+          [
+            "帮了不少忙，却没听见一声谢。",
+            "闷着不说容易把委屈带到下次见面。",
+            "跟熟悉的朋友说说你在意什么。"
+          ],
+          [
+            "Help seems to have gone unacknowledged.",
+            "Hurt can spill into the next meeting.",
+            "Tell a trusted friend what mattered to you."
+          ]
+        ],
+        "choice": [
+          [
+            "这份打算还没得到多少亲友的支持。",
+            "急着证明自己，也会让人选偏。",
+            "想想没人在旁边评说，你还想不想做。"
+          ],
+          [
+            "The plan has little backing from friends or family.",
+            "An urge to prove yourself can distort the choice.",
+            "Consider how keen you’d be without an audience."
+          ]
+        ]
+      },
+      "thread": [
+        "少有人看见的成绩",
+        "a quiet achievement"
+      ],
+      "reply": [
+        "没人鼓掌，自己也可以得意一会儿。",
+        "Enjoy a little private pride even without applause."
+      ],
+      "voice": [
+        "我在看花环底下那匹白马。一路出了这么多力，喝彩的时候倒容易忘了它。",
+        "I’m looking at the white horse under those wreaths. Easy to forget who did the legwork when the cheering starts."
+      ]
+    }
+  },
+  "28": {
+    "image": [
+      "高处的人斜举一根木杖，下方伸上来另外六根。",
+      "A figure on a ridge holds a staff at an angle as six more rise from below."
+    ],
+    "upright": {
+      "core": [
+        "有人提出异议，更显出哪些事值得守住。",
+        "A challenge brings what’s worth defending into focus."
+      ],
+      "shadow": [
+        "逢人就挡，帮手也近不了身。",
+        "Keeping everyone at bay shuts out help too."
+      ],
+      "misread": [
+        "坚持立场也可以听人把话说完。",
+        "You can hear someone out and still hold your ground."
+      ],
+      "domains": {
+        "general": [
+          [
+            "好不容易腾出的空档又有人来借用。",
+            "保住一点自己的时间能把正事做完。",
+            "替那段时间谢绝一桩邀约。"
+          ],
+          [
+            "Someone wants a share of your hard-won free time.",
+            "Protecting it could let you finish something important.",
+            "Turn down one invitation that would eat into it."
+          ]
+        ],
+        "love": [
+          [
+            "旁人对两个人的相处有不少意见。",
+            "一起定下界限，外面的声音就轻些。",
+            "先问彼此哪些话愿意往外讲。"
+          ],
+          [
+            "Other people have plenty to say about the two of you.",
+            "Shared boundaries could quiet that noise.",
+            "Agree on what you’re comfortable sharing."
+          ]
+        ],
+        "study": [
+          [
+            "自己的解法遇到质疑。",
+            "讲清来由正好能检验理解有多深。",
+            "把最受质疑的那一步单独演算出来。"
+          ],
+          [
+            "Your method faces questions.",
+            "Explaining the reasoning can test your grasp of it.",
+            "Show the working for the disputed step."
+          ]
+        ],
+        "career": [
+          [
+            "手里的项目不断有人要求加东西。",
+            "守住原定范围有助于按时交工。",
+            "把新要求另列一张单。"
+          ],
+          [
+            "Requests keep getting added to a project.",
+            "Holding to the agreed scope could protect the deadline.",
+            "Keep a separate list of new requests."
+          ]
+        ],
+        "money": [
+          [
+            "一笔专门留好的钱又有别的用处来争。",
+            "划清用途能保住原先的打算。",
+            "把不能动的部分分开放。"
+          ],
+          [
+            "New demands compete for money set aside.",
+            "A clear purpose can protect the original plan.",
+            "Keep the part you need untouched in a separate place."
+          ]
+        ],
+        "friendship": [
+          [
+            "众人的意见和你有点出入。",
+            "说清顾虑也许有人愿意搭腔。",
+            "讲一个你亲身遇到的例子。"
+          ],
+          [
+            "Your view differs from the group’s.",
+            "Voicing a concern could give someone else an opening.",
+            "Share an example from your experience."
+          ]
+        ],
+        "choice": [
+          [
+            "要走下去，得顶住几声反对。",
+            "说明理由的工夫也得算进代价里。",
+            "问清哪一点真的不能改。"
+          ],
+          [
+            "Carrying on may mean standing up to objections.",
+            "Time spent defending it is part of the cost.",
+            "Identify the point you genuinely can’t concede."
+          ]
+        ]
+      },
+      "thread": [
+        "需要据理力争的立场",
+        "a stand that takes some defending"
+      ],
+      "reply": [
+        "先讲清楚缘由，免得嗓门越抬越高。",
+        "Give your reasons before voices start rising."
+      ],
+      "voice": [
+        "高处就他一人，底下伸上来六根木杖。脚下这小块地方，他是挺想守住的。",
+        "One fellow on the ridge and six staves coming up at him. He looks pretty set on keeping his patch of ground."
+      ]
+    },
+    "reversed": {
+      "core": [
+        "处处要为自己解释，已经有些累了。",
+        "Constantly explaining yourself wears you down."
+      ],
+      "shadow": [
+        "把每句问话都当成责难，很耗心力。",
+        "Treating every question as criticism takes a toll."
+      ],
+      "misread": [
+        "结束一场争论未必是认输。",
+        "Ending an argument needn’t mean conceding."
+      ],
+      "alternative": [
+        "有时放下戒心，反倒能听出一句有用的提醒。",
+        "Lowering your guard might let a useful warning through."
+      ],
+      "domains": {
+        "general": [
+          [
+            "被好几件急事围着，连轻重都难分。",
+            "什么都顾全就没空照料自己。",
+            "留一件要紧的，其余晚些再答复。"
+          ],
+          [
+            "Several urgent requests make it hard to see priorities.",
+            "Covering everything leaves little time for yourself.",
+            "Keep one priority and answer the others later."
+          ]
+        ],
+        "love": [
+          [
+            "一句普通的询问也让人急着解释。",
+            "话还没说完就反驳容易把人推远。",
+            "先确认对方究竟在问什么。"
+          ],
+          [
+            "Even an ordinary question can put you on the defensive.",
+            "A quick rebuttal could push someone away.",
+            "Check what they’re actually asking."
+          ]
+        ],
+        "study": [
+          [
+            "作业上密密的批注看得人泄气。",
+            "急着替每处辩解很难看出规律。",
+            "先找两处反复出现的意见。"
+          ],
+          [
+            "A page full of comments is dispiriting.",
+            "Defending every line can hide a pattern.",
+            "Look for two comments that keep coming up."
+          ]
+        ],
+        "career": [
+          [
+            "一个人挡下太多临时要求。",
+            "疲于应付时连合理的建议也听不进去。",
+            "请同事分担一部分答复。"
+          ],
+          [
+            "One person is fielding too many requests.",
+            "Exhaustion can make good suggestions hard to hear.",
+            "Ask a colleague to share the replies."
+          ]
+        ],
+        "money": [
+          [
+            "为每笔个人花销解释已经很累。",
+            "共同开销和私人用钱混在一起容易起争执。",
+            "商量好各自可以自由支配的数额。"
+          ],
+          [
+            "Explaining every personal expense is tiring.",
+            "Shared and private costs can get tangled.",
+            "Agree on what each person may spend freely."
+          ]
+        ],
+        "friendship": [
+          [
+            "聚会时总得维护自己的说法。",
+            "有些争论散了场也没个头。",
+            "这次可以让一句闲话过去。"
+          ],
+          [
+            "You keep having to defend your views at gatherings.",
+            "Some debates outlast the party.",
+            "Consider letting one passing remark go."
+          ]
+        ],
+        "choice": [
+          [
+            "反对声太多，路都显得难走了。",
+            "连番争辩会让人忘了原本的偏好。",
+            "等安静下来再掂量这件事有多难。"
+          ],
+          [
+            "A chorus of objections makes the road look harder.",
+            "Repeated arguments can bury your original preference.",
+            "Reassess the difficulty in a quieter moment."
+          ]
+        ]
+      },
+      "thread": [
+        "反复替自己解释的疲惫",
+        "the strain of defending yourself"
+      ],
+      "reply": [
+        "同一个问题，答过一回就可以先放下。",
+        "You can let a question rest once you’ve answered it."
+      ],
+      "voice": [
+        "底下六根木杖齐刷刷伸上来，光举着胳膊就够累了。哪一根真得挡呢？",
+        "Six staves coming at you. Just holding your arms up looks tiring. Which one actually needs fending off?"
+      ]
+    }
+  },
+  "29": {
+    "image": [
+      "八根木杖一齐飞过河谷。",
+      "Eight staves fly together over a river valley."
+    ],
+    "upright": {
+      "core": [
+        "几件事接上了头，进展快起来了。",
+        "Things are falling into place quickly."
+      ],
+      "shadow": [
+        "消息来得太密，容易漏掉一句要紧的话。",
+        "A flurry of news can hide an important detail."
+      ],
+      "misread": [
+        "动得快和已经办妥还有段距离。",
+        "Quick movement still leaves ground to cover."
+      ],
+      "domains": {
+        "general": [
+          [
+            "消息一条接一条，原先等着的事能往前走了。",
+            "及时答复就能赶上下一程。",
+            "先回那封有期限的信。"
+          ],
+          [
+            "A burst of news gets things moving.",
+            "A prompt reply could catch the next departure.",
+            "Answer the letter with a deadline first."
+          ]
+        ],
+        "love": [
+          [
+            "来往比平时密了些。",
+            "趁话题还热，见面就容易约成。",
+            "发出一个有时间地点的邀请。"
+          ],
+          [
+            "Messages are coming more often.",
+            "A lively exchange can make arranging a date easier.",
+            "Suggest a time and place."
+          ]
+        ],
+        "study": [
+          [
+            "先前分散的知识点串了起来。",
+            "趁思路清楚能连着解好几道题。",
+            "合上书把推导过程走一遍。"
+          ],
+          [
+            "Scattered facts are suddenly fitting together.",
+            "One insight could carry you through several problems.",
+            "Close the book and retrace the reasoning."
+          ]
+        ],
+        "career": [
+          [
+            "几处等着的答复赶在一起到了。",
+            "交接及时能省下好几轮来回。",
+            "把最新进展一次发给相关的人。"
+          ],
+          [
+            "Several replies arrive close together.",
+            "A timely handover could save rounds of correspondence.",
+            "Send everyone involved one clear update."
+          ]
+        ],
+        "money": [
+          [
+            "几笔款项进出得很近。",
+            "及时对账容易发现漏记的小钱。",
+            "对着收据把漏下的数补齐。"
+          ],
+          [
+            "Money comes in and goes out in quick succession.",
+            "A quick check could reveal small omissions.",
+            "Use the receipts to fill in recent gaps."
+          ]
+        ],
+        "friendship": [
+          [
+            "临时起意的聚会很快有了回应。",
+            "趁大家都在线，地点容易定下来。",
+            "把最后定好的地址发一遍。"
+          ],
+          [
+            "A spontaneous plan draws quick replies.",
+            "It’s easier to settle on a venue while everyone’s around.",
+            "Send out the final address."
+          ]
+        ],
+        "choice": [
+          [
+            "从听见消息到拿主意，中间没多少空档。",
+            "关键消息来得及时就赶得上。",
+            "先问清最迟何时答复。"
+          ],
+          [
+            "There’s little time to think once word arrives.",
+            "Timely information could make it workable.",
+            "Check the latest time you can reply."
+          ]
+        ]
+      },
+      "thread": [
+        "接踵而来的消息",
+        "news arriving in quick succession"
+      ],
+      "reply": [
+        "几桩事挨得近，顺手就能一并办了。",
+        "A few things falling together could save you a trip."
+      ],
+      "voice": [
+        "这八根木杖飞得真齐，眼看就到河那边了。前后几件事，总算赶到了一块儿。",
+        "Look how neatly those eight staves fly over the river. A few things are finally moving in step."
+      ]
+    },
+    "reversed": {
+      "core": [
+        "消息和行动没有赶上同一个节拍。",
+        "Messages and actions are out of step."
+      ],
+      "shadow": [
+        "前一个说法没撤，新的又来了，容易弄混。",
+        "Conflicting updates can be hard to untangle."
+      ],
+      "misread": [
+        "迟迟没动静也可能是中间一道手续耽搁。",
+        "A quiet spell might be down to one delayed step."
+      ],
+      "alternative": [
+        "也有时候来得太快，反而需要缓一缓。",
+        "Things may also be moving too fast to keep up."
+      ],
+      "domains": {
+        "general": [
+          [
+            "临时变动赶在出门前后。",
+            "照旧安排走可能白跑一趟。",
+            "动身前再核对一次时间。"
+          ],
+          [
+            "Plans shift around departure time.",
+            "An old arrangement could cost you a wasted trip.",
+            "Confirm the time before setting out."
+          ]
+        ],
+        "love": [
+          [
+            "两边回话的快慢差得有点远。",
+            "连着追问容易把闲聊变成压力。",
+            "留点空档，等有空再聊。"
+          ],
+          [
+            "Replies come at very different speeds.",
+            "Repeated follow-ups can make a chat feel like pressure.",
+            "Leave a gap and talk when there’s time."
+          ]
+        ],
+        "study": [
+          [
+            "几项作业的通知前后不一。",
+            "照着旧要求赶工可能要重做。",
+            "找出老师最后发的那一版。"
+          ],
+          [
+            "Assignment notices disagree.",
+            "Working from old instructions could mean a second attempt.",
+            "Find the teacher’s latest version."
+          ]
+        ],
+        "career": [
+          [
+            "反馈没跟上进度，手里的活儿在等。",
+            "贸然往下赶可能得拆了重来。",
+            "先核实哪一步已经获准继续。"
+          ],
+          [
+            "Feedback lags behind the work.",
+            "Rushing on could mean undoing it later.",
+            "Confirm which step has the go-ahead."
+          ]
+        ],
+        "money": [
+          [
+            "付款和到账的时间对不上。",
+            "重复操作可能把同一笔算两遍。",
+            "查清上一笔的状态再处理。"
+          ],
+          [
+            "Payment and receipt dates don’t line up.",
+            "A second attempt could count the same payment twice.",
+            "Check the first transaction before trying again."
+          ]
+        ],
+        "friendship": [
+          [
+            "几个人转述同一个约定却说法不同。",
+            "改过的安排可能漏通知了谁。",
+            "让最初发起的人再确认一遍。"
+          ],
+          [
+            "Friends pass on different versions of one arrangement.",
+            "Someone might have missed a change.",
+            "Ask the organiser to confirm it."
+          ]
+        ],
+        "choice": [
+          [
+            "答复催得急，细节却还没说清。",
+            "赶时间会把暂定的事当成定论。",
+            "问问能否多留一晚考虑。"
+          ],
+          [
+            "There’s pressure to reply while details are still missing.",
+            "Haste can turn a tentative detail into an assumption.",
+            "Ask for another night to think."
+          ]
+        ]
+      },
+      "thread": [
+        "消息与行动的时间差",
+        "a lag between word and action"
+      ],
+      "reply": [
+        "再催一次以前，先问问卡在哪一步。",
+        "Find out where things stalled before sending another reminder."
+      ],
+      "voice": [
+        "八根木杖追着飞，底下那条河可还在拐弯呢。捎信的赶上了，人未必赶得上。",
+        "Eight staves flying straight and a river winding below. A message might make it there long before the traveller."
+      ]
+    }
+  },
+  "30": {
+    "image": [
+      "额头缠着绷带的人拄杖回望，身后立着八根木杖。",
+      "A bandaged figure leans on a staff beside a fence of eight more."
+    ],
+    "upright": {
+      "core": [
+        "吃过一点苦头，守到最后也更有经验了。",
+        "A hard lesson can help you see things through."
+      ],
+      "shadow": [
+        "老盯着上次出错的地方，容易错过别的变化。",
+        "Watching the old trouble spot can hide new developments."
+      ],
+      "misread": [
+        "咱们备把伞，也有不下雨的时候。",
+        "Plenty of umbrellas go out on dry days."
+      ],
+      "domains": {
+        "general": [
+          [
+            "最后一段路比想象中费劲。",
+            "走过相似的路，知道哪儿能歇脚。",
+            "在最难的那一步前留点体力。"
+          ],
+          [
+            "The last stretch takes more effort than expected.",
+            "Experience tells you where to rest.",
+            "Save some strength for the hardest step."
+          ]
+        ],
+        "love": [
+          [
+            "有过失望，靠近时就多了点谨慎。",
+            "说到做到的小事能一点点积起信任。",
+            "先约一件双方都能办到的事。"
+          ],
+          [
+            "Disappointment can make closeness feel risky.",
+            "Small kept promises can build trust.",
+            "Agree on something within reach of both of you."
+          ]
+        ],
+        "study": [
+          [
+            "临近交卷还在检查老毛病。",
+            "熟悉自己容易错在哪儿很有用。",
+            "留几分钟专门核对那一项。"
+          ],
+          [
+            "An old mistake is on your mind near the finish.",
+            "Knowing your weak spot can save time.",
+            "Reserve a few minutes to check it."
+          ]
+        ],
+        "career": [
+          [
+            "收尾前还要守住一道质量关。",
+            "先前返过工的地方值得再看一眼。",
+            "照上次的记录逐项核对。"
+          ],
+          [
+            "One quality check remains before handover.",
+            "A past repair merits another look.",
+            "Work through the notes from last time."
+          ]
+        ],
+        "money": [
+          [
+            "为意外开销留的钱派得上用场。",
+            "有点余地，日常安排就经得起变动。",
+            "核对一下备用的钱能撑多久。"
+          ],
+          [
+            "A reserve has a purpose here.",
+            "A little slack can keep daily plans intact.",
+            "Check how long the buffer would last."
+          ]
+        ],
+        "friendship": [
+          [
+            "上回的不愉快让这次见面多了点顾虑。",
+            "有个熟人在场也许更自在。",
+            "跟信得过的朋友结伴去。"
+          ],
+          [
+            "An awkward memory colours the next gathering.",
+            "A familiar face could make it easier.",
+            "Go with someone you trust."
+          ]
+        ],
+        "choice": [
+          [
+            "这道坎和从前走过的那段难路很像。",
+            "现成的经验能省去摸索的工夫。",
+            "想想上次靠什么撑过了最后一段。"
+          ],
+          [
+            "The challenge resembles a difficult stretch you’ve faced before.",
+            "Experience may spare you some trial and error.",
+            "Recall what got you through the final stretch."
+          ]
+        ]
+      },
+      "thread": [
+        "收尾前的一道关",
+        "a final hurdle in sight"
+      ],
+      "reply": [
+        "前面吃过的亏，到这儿倒能帮上忙。",
+        "An earlier stumble could teach you where to tread carefully."
+      ],
+      "voice": [
+        "头上还缠着绷带，他已经拄着木杖守在前头了。这一回，倒知道该防哪边了。",
+        "Still in bandages and already back on watch, leaning on his staff. He’s learnt which way to look."
+      ]
+    },
+    "reversed": {
+      "core": [
+        "提防了太久，真要使劲时反倒乏了。",
+        "A long watch has left little energy for action."
+      ],
+      "shadow": [
+        "事事亲自守着，休息也不踏实。",
+        "Keeping an eye on everything makes rest difficult."
+      ],
+      "misread": [
+        "歇一阵不会抹掉已经走过的路。",
+        "A pause won’t undo the distance covered."
+      ],
+      "alternative": [
+        "也许最难的部分已过，可以试着卸下防备。",
+        "The worst may be past and it could be safe to relax a little."
+      ],
+      "domains": {
+        "general": [
+          [
+            "明明空下来，还惦记着会不会出岔子。",
+            "不停查看把休息时间切得零碎。",
+            "定个稍后再看的钟点。"
+          ],
+          [
+            "Even a free hour fills with worries about loose ends.",
+            "Constant checking breaks up your rest.",
+            "Set a later time to look again."
+          ]
+        ],
+        "love": [
+          [
+            "相处中有些小事总让人想起旧伤。",
+            "事先认定会失望，很难听清眼前的回应。",
+            "把这回真正发生的事单独拿出来看。"
+          ],
+          [
+            "Small moments bring an old hurt to mind.",
+            "Expecting disappointment can drown out a present response.",
+            "Consider this encounter on its own."
+          ]
+        ],
+        "study": [
+          [
+            "同一页读了几遍还是记不住。",
+            "强撑着复习，容易连熟题都弄错。",
+            "歇够了再回来做一道熟题。"
+          ],
+          [
+            "The same page won’t stick after several readings.",
+            "Pushing on could lead to slips on familiar material.",
+            "Rest before trying a familiar problem."
+          ]
+        ],
+        "career": [
+          [
+            "每次值守都少不了同一个人。",
+            "太累时连明显的差错也可能漏过。",
+            "安排一位能接班的人一起过一遍流程。"
+          ],
+          [
+            "Every shift depends on one person.",
+            "Fatigue can hide even an obvious error.",
+            "Show a relief worker the full routine."
+          ]
+        ],
+        "money": [
+          [
+            "为了防一笔未必会来的开销，日常省得太紧。",
+            "该修的小毛病拖久了更花钱。",
+            "重新估算眼前必需的费用。"
+          ],
+          [
+            "Preparing for a possible expense leaves little for daily needs.",
+            "Putting off small repairs can cost more.",
+            "Revisit the cost of essentials."
+          ]
+        ],
+        "friendship": [
+          [
+            "总在琢磨朋友哪句话另有意思。",
+            "太过戒备会让轻松的闲聊也变累。",
+            "拿最让你在意的那句问个明白。"
+          ],
+          [
+            "You keep looking for a second meaning in a friend’s words.",
+            "Being on guard can make small talk exhausting.",
+            "Ask about the remark that bothers you most."
+          ]
+        ],
+        "choice": [
+          [
+            "才想到还要再撑一段，就觉得累了。",
+            "疲倦时很难分清难度和厌倦。",
+            "歇一阵再看看还剩多少力气。"
+          ],
+          [
+            "The thought of another long stretch is tiring.",
+            "Weariness makes difficulty hard to judge.",
+            "Rest before judging how much strength you have left."
+          ]
+        ]
+      },
+      "thread": [
+        "守得太久的倦意",
+        "weariness after a long watch"
+      ],
+      "reply": [
+        "哪怕只松快一小会儿，也好过一直紧绷着。",
+        "Even a short breather can ease the strain."
+      ],
+      "voice": [
+        "身后那八根木杖立得像道墙，他还得拄着一根。守得太久，人也要找个支撑。",
+        "Eight staves stand like a wall behind him and he leans on one more. Even the sentry needs support after a long watch."
+      ]
+    }
+  },
+  "31": {
+    "image": [
+      "一个人抱着十根木杖走向镇子，几乎看不见前路。",
+      "A bundle of ten staves blocks the carrier’s view of the town ahead."
+    ],
+    "upright": {
+      "core": [
+        "接在手上的事越来越多，快把路都挡住了。",
+        "Commitments are piling up and obscuring the way ahead."
+      ],
+      "shadow": [
+        "越是能干，越容易把别人的活儿也接过来。",
+        "Capable hands often end up doing other people’s jobs too."
+      ],
+      "misread": [
+        "肯担责任也有个分量。",
+        "Even willing shoulders have limits."
+      ],
+      "domains": {
+        "general": [
+          [
+            "零碎差事凑成了满满一天。",
+            "样样一趟办完反而走得慢。",
+            "把顺路的放一起，其余另跑一趟。"
+          ],
+          [
+            "Little errands fill an entire day.",
+            "One overloaded trip could slow you down.",
+            "Group nearby stops and save the rest for later."
+          ]
+        ],
+        "love": [
+          [
+            "从安排见面到照顾心情都压在一边。",
+            "一直由一个人张罗，喜欢也会累。",
+            "下次让另一位挑时间和地方。"
+          ],
+          [
+            "Planning dates and tending feelings fall to one side.",
+            "Affection can tire under that much organising.",
+            "Let the other person choose the next time and place."
+          ]
+        ],
+        "study": [
+          [
+            "笔记习题越攒越多，快没空消化了。",
+            "每门都加量，最弱的地方反倒顾不上。",
+            "划掉几道重复练习。"
+          ],
+          [
+            "Notes and exercises leave little time to take things in.",
+            "Extra work in every subject can crowd out the weakest one.",
+            "Cross out a few duplicate exercises."
+          ]
+        ],
+        "career": [
+          [
+            "手里的职责早就超过了原来的分工。",
+            "再接一件，原定的交期就有些悬。",
+            "把已经接下的活儿摊给负责人看。"
+          ],
+          [
+            "The workload has grown beyond the original role.",
+            "One more job could put a deadline at risk.",
+            "Show the person in charge your current list."
+          ]
+        ],
+        "money": [
+          [
+            "好几笔固定支出叠到了一起。",
+            "每笔看着不多，合起来却挤掉了余钱。",
+            "把每月自动扣的款加一遍。"
+          ],
+          [
+            "Recurring expenses have piled up.",
+            "Small charges together can swallow the spare cash.",
+            "Add up the monthly deductions."
+          ]
+        ],
+        "friendship": [
+          [
+            "替一群人张罗，自己都顾不上玩。",
+            "别人未必知道还有多少事要收拾。",
+            "请来得早的朋友帮忙摆桌。"
+          ],
+          [
+            "Hosting leaves you little time to enjoy the party.",
+            "Others may have no idea how much work is involved.",
+            "Ask early arrivals to set the table."
+          ]
+        ],
+        "choice": [
+          [
+            "随这件事来的还有一长串责任。",
+            "答应其中一件也许就得管到最后。",
+            "问清交付后还有哪些事归你。"
+          ],
+          [
+            "The commitment comes with a long list of duties.",
+            "One yes could keep you involved well past the finish.",
+            "Find out what remains yours after handover."
+          ]
+        ]
+      },
+      "thread": [
+        "越揽越多的差事",
+        "a growing load of obligations"
+      ],
+      "reply": [
+        "再点头以前，先数数还欠多少件。",
+        "Count your outstanding promises before you say yes again."
+      ],
+      "voice": [
+        "镇子就在前头，你看他抱的那一大捆木杖。再添一根，怕是连路也看不见了。",
+        "The town’s just ahead. One more stick in that armful and I doubt he’d see the road."
+      ]
+    },
+    "reversed": {
+      "core": [
+        "担子开始有人分，手里总算能松一松。",
+        "The load may be starting to lift."
+      ],
+      "shadow": [
+        "好不容易卸下的一点分量，一不留神又会背回去。",
+        "It’s easy to pick up the weight you’ve just put down."
+      ],
+      "misread": [
+        "少做一件也可以是负责任的安排。",
+        "Doing less can be a responsible choice."
+      ],
+      "alternative": [
+        "也有可能想撒手，却还找不到能接的人。",
+        "You may want to let go but still lack anyone to take over."
+      ],
+      "domains": {
+        "general": [
+          [
+            "几件积着的差事有了取舍。",
+            "少跑一趟就能腾出一段完整的时间。",
+            "把可有可无的那件从单子上划掉。"
+          ],
+          [
+            "The backlog is starting to thin.",
+            "One fewer trip could free a whole afternoon.",
+            "Strike out the optional errand."
+          ]
+        ],
+        "love": [
+          [
+            "两个人有机会重分一直由一边操心的事。",
+            "只帮一次还很难改变习惯。",
+            "下回约见面，让对方也来挑个时间和地方。"
+          ],
+          [
+            "There’s a chance to share an old burden.",
+            "A single favour rarely changes a habit.",
+            "Let them suggest a time and place for your next meeting, too."
+          ]
+        ],
+        "study": [
+          [
+            "复习计划到了该减量的时候。",
+            "放下几本参考书才有空看懂错题。",
+            "挑一本用得顺的留下。"
+          ],
+          [
+            "The revision plan needs trimming.",
+            "Fewer books could leave time to understand mistakes.",
+            "Keep the one you find most useful."
+          ]
+        ],
+        "career": [
+          [
+            "手头终于有些活儿能交给别人。",
+            "交接不清楚容易被反复叫回去。",
+            "写下做到哪儿和谁来收尾。"
+          ],
+          [
+            "Some work can finally change hands.",
+            "A vague handover could keep pulling you back.",
+            "Note where things stand and who will finish."
+          ]
+        ],
+        "money": [
+          [
+            "一项长期负担有了减轻的余地。",
+            "省下来的钱很容易又被新开销填满。",
+            "等下一张账单到了再安排结余。"
+          ],
+          [
+            "A regular burden may be easing.",
+            "Fresh expenses could quickly absorb the savings.",
+            "Wait for the next bill before allocating the difference."
+          ]
+        ],
+        "friendship": [
+          [
+            "总负责收拾残局的人想换换班。",
+            "说清哪里要帮忙，朋友才好接手。",
+            "这回请别人负责散场后的事。"
+          ],
+          [
+            "The usual organiser could use a break.",
+            "Specific requests make helping easier.",
+            "Ask someone else to take care of the cleanup."
+          ]
+        ],
+        "choice": [
+          [
+            "原先揽下的活儿有机会交出去一些。",
+            "轻松多少取决于有没有人真正接手。",
+            "决定前确认交接的日期。"
+          ],
+          [
+            "There’s a chance to hand over some of the work.",
+            "The relief depends on someone taking them over.",
+            "Confirm a handover date before deciding."
+          ]
+        ]
+      },
+      "thread": [
+        "渐渐卸下的担子",
+        "a burden beginning to lift"
+      ],
+      "reply": [
+        "好不容易空出来的手，别忙着再接一捧。",
+        "Give your hands a rest before you fill them again."
+      ],
+      "voice": [
+        "这十根木杖又没绑死。有人肯接过去几根，他就能腾出手来擦把汗了。",
+        "Those ten staves aren’t tied together. If someone took a few he’d have a hand free to wipe his brow."
+      ]
+    }
+  },
+  "32": {
+    "image": [
+      "侍从站在沙地上，仰头细看木杖顶端的新叶。",
+      "In the desert a young figure studies the leaves at the tip of a staff."
+    ],
+    "upright": {
+      "core": [
+        "刚接触的东西让人连细节都想弄个明白。",
+        "A new interest makes every detail worth examining."
+      ],
+      "shadow": [
+        "忙着试新鲜，容易把基本功丢在一边。",
+        "Novelty can push the basics aside."
+      ],
+      "misread": [
+        "没经验的时候也能问出好问题。",
+        "A beginner can ask an excellent question."
+      ],
+      "domains": {
+        "general": [
+          [
+            "路过时看见的新鲜事让人想停下脚步。",
+            "跟着看一会儿也许就有了新爱好。",
+            "问一句能不能让你也试试。"
+          ],
+          [
+            "Something along the way invites a closer look.",
+            "A few minutes watching could spark a hobby.",
+            "Ask if you can have a turn."
+          ]
+        ],
+        "love": [
+          [
+            "一件小趣事给了彼此搭话的由头。",
+            "好奇对方的兴趣，话就容易接下去。",
+            "请对方教你一个拿手的小窍门。"
+          ],
+          [
+            "A small curiosity offers a way to talk.",
+            "Interest in a hobby can keep the conversation going.",
+            "Ask them to teach you a favourite trick."
+          ]
+        ],
+        "study": [
+          [
+            "刚摸到一门学问的门边。",
+            "连最简单的疑问都可能带出新发现。",
+            "留一页专记听不懂的词。"
+          ],
+          [
+            "A new subject is opening up.",
+            "Even simple questions could lead to discoveries.",
+            "Keep a page for unfamiliar words."
+          ]
+        ],
+        "career": [
+          [
+            "新接触的工种有不少门道。",
+            "跟着熟手看一回能少走些弯路。",
+            "争取旁听一次交接。"
+          ],
+          [
+            "There’s plenty to learn about an unfamiliar job.",
+            "Watching an old hand could save wasted effort.",
+            "Ask to sit in on a handover."
+          ]
+        ],
+        "money": [
+          [
+            "一件没用过的工具让人想掏钱。",
+            "先试用能看清哪些功能用得上。",
+            "问问店里能不能演示一遍。"
+          ],
+          [
+            "An unfamiliar tool is tempting.",
+            "A trial can reveal which features matter.",
+            "Ask the shop for a demonstration."
+          ]
+        ],
+        "friendship": [
+          [
+            "陌生的圈子里恰好有人聊起你爱听的事。",
+            "认真发问比硬找话题轻松。",
+            "顺着那人的话多问一句。"
+          ],
+          [
+            "A new group is discussing something you enjoy.",
+            "Curiosity makes easier company than prepared small talk.",
+            "Follow up on one detail you heard."
+          ]
+        ],
+        "choice": [
+          [
+            "这里最叫人心动的是能学点新东西。",
+            "当新手的日子也有试错的余地。",
+            "打听头一次上手能做什么。"
+          ],
+          [
+            "The chance to learn something new is the real attraction.",
+            "Being new can leave room for mistakes.",
+            "Find out what a beginner gets to try."
+          ]
+        ]
+      },
+      "thread": [
+        "让人想凑近看的新鲜事",
+        "something new that invites a closer look"
+      ],
+      "reply": [
+        "头一回试，问得细些也很自然。",
+        "A first try is a fine excuse to ask all sorts of questions."
+      ],
+      "voice": [
+        "这侍从仰着头，连远处的小山都顾不上看。杖顶那几片嫩叶多招人好奇呀。",
+        "The page has eyes only for those little leaves at the tip of the staff. Even the distant hills can wait."
+      ]
+    },
+    "reversed": {
+      "core": [
+        "兴趣来得快，碰到头个难处又想换一样。",
+        "Enthusiasm wavers at the first difficulty."
+      ],
+      "shadow": [
+        "东试西试很难尝到熟练后的乐趣。",
+        "Constant switching hides the pleasure of getting good at something."
+      ],
+      "misread": [
+        "第一回笨手笨脚看不出往后能学到哪儿。",
+        "A clumsy first try says little about your potential."
+      ],
+      "alternative": [
+        "也许只差点启发，零散的念头就能成形。",
+        "A hint might be all those scattered ideas need to take shape."
+      ],
+      "domains": {
+        "general": [
+          [
+            "新买的用品拆了封就搁着。",
+            "开头的步骤比看起来繁琐。",
+            "请人示范最让你摸不着头脑的那一步。"
+          ],
+          [
+            "New supplies sit barely unpacked.",
+            "Getting started is fiddlier than it looked.",
+            "Ask someone to demonstrate the puzzling step."
+          ]
+        ],
+        "love": [
+          [
+            "想搭话却把好几个开头都删掉了。",
+            "写得太花反而让人不知怎么接。",
+            "从一句真想问的话开始。"
+          ],
+          [
+            "Several opening lines have been written and erased.",
+            "A fancy opener can be hard to answer.",
+            "Lead with something you genuinely want to ask."
+          ]
+        ],
+        "study": [
+          [
+            "刚开了几本新书，又惦记下一本。",
+            "零碎的新知识还串不起来。",
+            "选一章读完，试着讲给人听。"
+          ],
+          [
+            "Several books lie open and another one beckons.",
+            "New facts haven’t quite connected yet.",
+            "Finish one chapter and try explaining it."
+          ]
+        ],
+        "career": [
+          [
+            "刚接活儿还有不少地方摸不准。",
+            "不好意思开口，反而容易把小错留下。",
+            "请人先过目第一件成品。"
+          ],
+          [
+            "A new task still feels uncertain.",
+            "Reluctance to ask can leave small errors in place.",
+            "Have someone check the first finished piece."
+          ]
+        ],
+        "money": [
+          [
+            "尝鲜的小钱零零碎碎花了不少。",
+            "一堆入门用品可能都只用了一回。",
+            "添新的以前先用完一份试用装。"
+          ],
+          [
+            "Small experiments are adding up.",
+            "Several starter kits may have seen just one use.",
+            "Finish one sample before buying another."
+          ]
+        ],
+        "friendship": [
+          [
+            "每次刚混熟些就想换个圈子。",
+            "没见过第二面，交情很难往下长。",
+            "给上回聊得来的人捎个信。"
+          ],
+          [
+            "A new crowd appeals just as the last grows familiar.",
+            "A friendship needs a second meeting.",
+            "Drop a note to someone you enjoyed talking to."
+          ]
+        ],
+        "choice": [
+          [
+            "点子挺新鲜，实际怎么做还没琢磨好。",
+            "兴头一过，零碎的准备就显得格外烦琐。",
+            "挑最基础的一步试试手。"
+          ],
+          [
+            "The idea is fresh but the details are sketchy.",
+            "Once the novelty fades the little preparations may feel tedious.",
+            "Try your hand at the simplest step."
+          ]
+        ]
+      },
+      "thread": [
+        "消退得太快的热情",
+        "enthusiasm fading at the first setback"
+      ],
+      "reply": [
+        "再试一回，看看哪一步顺手些了。",
+        "See what comes a little easier on your second try."
+      ],
+      "voice": [
+        "侍从望着木杖顶上的嫩叶，脚还停在沙地上呢。新鲜劲儿能带他走多远呀？",
+        "The page studies those fresh leaves, feet still planted in the sand. How far will that first burst of interest carry?"
+      ]
+    }
+  },
+  "33": {
+    "image": [
+      "骑士举杖催马，马的前蹄腾空。",
+      "A knight holds a wand on a horse rearing up on its hind legs."
+    ],
+    "upright": {
+      "core": [
+        "拿定了主意，脚步就跟着快起来。",
+        "Once the mind is made up the pace quickens."
+      ],
+      "shadow": [
+        "冲在前头容易把同行的人落下。",
+        "Rushing ahead can leave companions behind."
+      ],
+      "misread": [
+        "敢闯和能走得久要分开看。",
+        "Boldness and staying power deserve separate looks."
+      ],
+      "domains": {
+        "general": [
+          [
+            "一个临时的机会催人动身。",
+            "趁劲头足，搁了许久的事也能办起来。",
+            "出门前把返程的路也查好。"
+          ],
+          [
+            "A sudden opening invites action.",
+            "Fresh momentum could shift a long-delayed errand.",
+            "Check the way home before leaving."
+          ]
+        ],
+        "love": [
+          [
+            "有股热乎劲，巴不得立刻见一面。",
+            "直接邀约很痛快，也要给彼此留余地。",
+            "先问一句这时候方不方便。"
+          ],
+          [
+            "The urge to meet feels strong.",
+            "A bold invitation can be welcome with room to decline.",
+            "Ask if the timing suits them."
+          ]
+        ],
+        "study": [
+          [
+            "遇到难题有了迎上去试试的胆量。",
+            "一口气做下来最能看出卡在哪儿。",
+            "限时试做一回再核对步骤。"
+          ],
+          [
+            "A hard problem feels worth tackling.",
+            "A full attempt could reveal the sticking point.",
+            "Try a timed run and check the steps afterwards."
+          ]
+        ],
+        "career": [
+          [
+            "一件急活需要有人先动起来。",
+            "肯跑第一趟的人能带出有用的消息。",
+            "接活前说好何时回来碰头。"
+          ],
+          [
+            "An urgent job needs someone to make the first move.",
+            "A first visit could yield useful news.",
+            "Agree on a time to report back."
+          ]
+        ],
+        "money": [
+          [
+            "说走就走的念头带来一笔临时花销。",
+            "玩得尽兴也得留够回程的钱。",
+            "出发前分开车费和零用钱。"
+          ],
+          [
+            "A spontaneous trip brings an unexpected cost.",
+            "The fare home needs to last through the fun.",
+            "Separate travel money from pocket money."
+          ]
+        ],
+        "friendship": [
+          [
+            "朋友间有个一呼百应的主意。",
+            "趁兴出发很痛快，迟到的人却可能找不到路。",
+            "给晚来的人留个碰头地点。"
+          ],
+          [
+            "Friends are rallying around an idea.",
+            "Setting off in high spirits can leave latecomers lost.",
+            "Leave a meeting point for those who follow."
+          ]
+        ],
+        "choice": [
+          [
+            "行装一收拾，随时就能出发。",
+            "抢在前面能占先，也少了些准备时间。",
+            "查清途中最难补上的东西带了没有。"
+          ],
+          [
+            "You could pack up and set off at a moment’s notice.",
+            "A head start leaves less time to prepare.",
+            "Check for anything hard to replace on the road."
+          ]
+        ]
+      },
+      "thread": [
+        "说走就走的劲头",
+        "the urge to set off on the spot"
+      ],
+      "reply": [
+        "趁这股劲儿在，先办最需要胆量的那件。",
+        "Use the momentum for the part that takes nerve."
+      ],
+      "voice": [
+        "马的前蹄都离地了，骑士还把木杖举得老高。看样子，他可等不及要出发了。",
+        "Both front hooves off the ground and the knight’s wand held high. Someone’s itching to get going."
+      ]
+    },
+    "reversed": {
+      "core": [
+        "走得太急，连转弯的地方都快错过了。",
+        "The pace risks carrying you past a turning."
+      ],
+      "shadow": [
+        "一时冲动答应的事很难全兑现。",
+        "Promises made on impulse can be hard to keep."
+      ],
+      "misread": [
+        "慢下来还可以赶到想去的地方。",
+        "A slower pace can still get you there."
+      ],
+      "alternative": [
+        "也许劲头还在，只是行程被迫中断。",
+        "An interruption may have stopped you in full stride."
+      ],
+      "domains": {
+        "general": [
+          [
+            "临时起意打乱了原有行程。",
+            "赶两头容易哪边都迟到。",
+            "取消绕路的那一站试试。"
+          ],
+          [
+            "An impulse disrupts the day’s route.",
+            "Rushing between places risks being late for both.",
+            "Consider skipping the detour."
+          ]
+        ],
+        "love": [
+          [
+            "一时兴起把往后几次见面都约了。",
+            "热度过后，太满的安排会显出压力。",
+            "先敲定最近的一次就好。"
+          ],
+          [
+            "A burst of enthusiasm fills the calendar with dates.",
+            "That schedule could feel heavy once the excitement fades.",
+            "Confirm just the next meeting."
+          ]
+        ],
+        "study": [
+          [
+            "急着挑战难题，把题意看漏了半句。",
+            "推得越快，错得也越远。",
+            "圈出题里所有限制再下笔。"
+          ],
+          [
+            "A rush to tackle a tough problem skips a condition.",
+            "Speed can carry an error a long way.",
+            "Circle every constraint before starting."
+          ]
+        ],
+        "career": [
+          [
+            "刚开工又有人催着改方向。",
+            "频繁掉头会把开头的工夫都耗掉。",
+            "等负责人确认范围再改下一版。"
+          ],
+          [
+            "An early change of course is already being urged.",
+            "Repeated turns can waste the work so far.",
+            "Get the scope confirmed before another revision."
+          ]
+        ],
+        "money": [
+          [
+            "限时的招牌让人想马上付钱。",
+            "赶着成交容易漏看退换条件。",
+            "缓一缓，把小字读完。"
+          ],
+          [
+            "A limited offer makes payment feel urgent.",
+            "Haste can hide the terms for returns.",
+            "Take time to read the small print."
+          ]
+        ],
+        "friendship": [
+          [
+            "兴头上约了朋友，时间却撞在一起。",
+            "临时爽约容易让人白等。",
+            "尽早告诉大家哪一场赶不上。"
+          ],
+          [
+            "Plans made in high spirits overlap.",
+            "A late cancellation could leave someone waiting.",
+            "Say early which gathering you’ll miss."
+          ]
+        ],
+        "choice": [
+          [
+            "想尽快甩掉麻烦，脚步就有些急了。",
+            "匆忙换路可能碰上同样的问题。",
+            "查查新路是否也绕不开那道坎。"
+          ],
+          [
+            "The urge to escape a difficulty could set a hasty pace.",
+            "Hasty changes could lead to the same problem.",
+            "Check whether that obstacle lies on the new route too."
+          ]
+        ]
+      },
+      "thread": [
+        "赶得太急漏掉的步骤",
+        "a step skipped in the rush"
+      ],
+      "reply": [
+        "慢下来补这一小步，兴许比从头来快。",
+        "Going back one step could save starting over."
+      ],
+      "voice": [
+        "你瞧这马，往上蹿得这么高，往前倒没走几步。赶得太急，工夫也会白费。",
+        "Look at that horse. A great deal of up and very little forward. Haste can cost you ground."
+      ]
+    }
+  },
+  "34": {
+    "image": [
+      "王后手里拿着向日葵，脚边坐着一只黑猫。",
+      "The queen holds a sunflower with a black cat at her feet."
+    ],
+    "upright": {
+      "core": [
+        "自在做喜欢的事，旁人也愿意靠近。",
+        "Ease in doing what you love draws people close."
+      ],
+      "shadow": [
+        "总得撑起热闹，自己的兴致反倒退到后头。",
+        "Keeping everyone entertained can crowd out your own delight."
+      ],
+      "misread": [
+        "能招呼人也可以有自己的独处时间。",
+        "Good hosts can enjoy time alone too."
+      ],
+      "domains": {
+        "general": [
+          [
+            "熟悉的本领让人放得开手脚。",
+            "把自己的乐趣摆出来也能感染旁人。",
+            "挑件最喜欢的作品给人看看。"
+          ],
+          [
+            "A familiar skill brings confidence.",
+            "Sharing your delight could draw others in.",
+            "Show someone a favourite piece."
+          ]
+        ],
+        "love": [
+          [
+            "各有各的生活，相处时反倒有话聊。",
+            "坦然说出喜欢什么很有吸引力。",
+            "带对方去看看你常去的地方。"
+          ],
+          [
+            "Separate interests give you plenty to talk about.",
+            "Open enthusiasm has its own charm.",
+            "Share a place you love to visit."
+          ]
+        ],
+        "study": [
+          [
+            "熟悉的题目让人敢上台讲解。",
+            "你的热情可能让同学也想试试。",
+            "留一道有意思的题请大家一起解。"
+          ],
+          [
+            "A familiar topic makes speaking up easier.",
+            "Your enthusiasm might get classmates involved.",
+            "Save one intriguing problem for everyone to solve."
+          ]
+        ],
+        "career": [
+          [
+            "擅长的事有机会由你做主。",
+            "亲自露一手比光分派工作更能带动人。",
+            "先演示最有趣的部分。"
+          ],
+          [
+            "There’s room to lead work you know well.",
+            "A demonstration could inspire more interest than a list of tasks.",
+            "Show the most engaging part first."
+          ]
+        ],
+        "money": [
+          [
+            "手里的钱够支持一项真心喜欢的爱好。",
+            "清楚自己的喜好就少花些跟风的钱。",
+            "给常用的材料留笔固定开销。"
+          ],
+          [
+            "There’s room to support a favourite pastime.",
+            "Knowing your taste can curb spending on trends.",
+            "Allow for supplies you use regularly."
+          ]
+        ],
+        "friendship": [
+          [
+            "在熟悉的场合，你很容易把人聚起来。",
+            "一句热络的招呼能让新面孔自在不少。",
+            "把独自站着的人介绍给大家。"
+          ],
+          [
+            "It’s easy to gather people on familiar ground.",
+            "A warm welcome can put a newcomer at ease.",
+            "Introduce someone standing alone."
+          ]
+        ],
+        "choice": [
+          [
+            "做起事来有余地照自己的性子发挥。",
+            "做得自在，旁人也更容易看见你的本事。",
+            "问清有多少时间可以自己支配。"
+          ],
+          [
+            "There’s room to work in your own style.",
+            "Working at ease could bring your strengths into view.",
+            "Ask how much of the schedule you’d control."
+          ]
+        ]
+      },
+      "thread": [
+        "做拿手事时的那份自在",
+        "the ease of playing to your strengths"
+      ],
+      "reply": [
+        "用自己顺手的办法，旁人看着也想试试。",
+        "Doing things your way could make others want a turn."
+      ],
+      "voice": [
+        "王后手里向日葵开得正好，脚边的黑猫也坐得大方。跟这样的人搭话倒容易。",
+        "A sunflower in full bloom and a black cat sitting quite at ease. I’d feel comfortable saying hello to this queen."
+      ]
+    },
+    "reversed": {
+      "core": [
+        "别人的一句评价比平常更容易动摇信心。",
+        "A passing comment can shake confidence more than usual."
+      ],
+      "shadow": [
+        "越想让人人满意，越难说清自己喜欢什么。",
+        "Pleasing everyone makes it hard to name your own tastes."
+      ],
+      "misread": [
+        "想安静一阵，也不妨碍往后再出头。",
+        "A quiet day leaves room to step forward later."
+      ],
+      "alternative": [
+        "也许正在把照顾别人的精力慢慢收回来。",
+        "You might be reclaiming energy usually spent on others."
+      ],
+      "domains": {
+        "general": [
+          [
+            "忙着看旁人的脸色，自己的兴致淡了。",
+            "等人点头的工夫够做完一件喜欢的事。",
+            "留一段不必给谁交代的空闲。"
+          ],
+          [
+            "Watching for reactions dampens enjoyment.",
+            "The wait for approval could fit a favourite activity.",
+            "Keep a little time entirely your own."
+          ]
+        ],
+        "love": [
+          [
+            "不自觉地拿自己跟别人比较。",
+            "越想讨人喜欢，见面时越难放松。",
+            "挑个让自己穿得舒服的去处。"
+          ],
+          [
+            "Comparisons creep into the picture.",
+            "Trying to impress can make a meeting tense.",
+            "Pick somewhere you can dress comfortably."
+          ]
+        ],
+        "study": [
+          [
+            "明明有想法，上课却迟疑着没举手。",
+            "等到十足把握，讨论可能早就结束了。",
+            "先把疑问写下来课后请教。"
+          ],
+          [
+            "You have an idea but hesitate to raise a hand.",
+            "Discussion might end before certainty comes.",
+            "Write the question down to ask after class."
+          ]
+        ],
+        "career": [
+          [
+            "怕别人挑毛病，拿手的部分反而藏起来了。",
+            "一直待在幕后容易错过合适的分工。",
+            "先给熟悉的同事看看样稿。"
+          ],
+          [
+            "Fear of criticism keeps your best work hidden.",
+            "Staying backstage could cost you a fitting role.",
+            "Show a draft to a trusted colleague."
+          ]
+        ],
+        "money": [
+          [
+            "在意别人怎么看，添了几样不太用的东西。",
+            "撑门面的开销会挤掉真正喜欢的那件。",
+            "想想没客人来时还会买什么。"
+          ],
+          [
+            "Concern over appearances leads to little-used purchases.",
+            "Impressing others can squeeze out genuine favourites.",
+            "Consider what you’d buy with no guests expected."
+          ]
+        ],
+        "friendship": [
+          [
+            "每次聚会都得你来活跃气氛，难免有些倦。",
+            "安静一会儿也给了别人开口的机会。",
+            "下回坐到你想听的人身边。"
+          ],
+          [
+            "Always keeping a party lively gets tiring.",
+            "A quiet spell gives others room to speak.",
+            "Next time sit beside someone you’d like to hear."
+          ]
+        ],
+        "choice": [
+          [
+            "这番打算说出去，旁人听着很像样。",
+            "得到夸奖和做得开心未必同步。",
+            "想想要是没人知道，你还愿不愿意去做。"
+          ],
+          [
+            "The plan sounds impressive to others.",
+            "Praise and enjoyment don’t always coincide.",
+            "Consider whether you’d enjoy doing it in private."
+          ]
+        ]
+      },
+      "thread": [
+        "受了打击的信心",
+        "confidence shaken by a passing remark"
+      ],
+      "reply": [
+        "听完旁人的话，别忘了自己原先喜欢哪一点。",
+        "Remember what you liked before anyone weighed in."
+      ],
+      "voice": [
+        "王后有向日葵，黑猫守着她脚下那块地儿。不用招呼谁，也挺自在。",
+        "The queen has her sunflower and the black cat has a spot at her feet. Looks quite content without any fuss."
+      ]
+    }
+  },
+  "35": {
+    "image": [
+      "国王握着长出新叶的木杖，宝座旁伏着一只蝾螈。",
+      "The king holds a sprouting staff, a salamander at the foot of his throne."
+    ],
+    "upright": {
+      "core": [
+        "看准往哪儿走，就能招呼人一起动身。",
+        "A clear direction can bring others along."
+      ],
+      "shadow": [
+        "只看远处的大事，容易漏掉脚下的一步。",
+        "Distant goals can obscure the very next step."
+      ],
+      "misread": [
+        "带路的人也需要听熟悉地形的人说话。",
+        "A leader still needs local knowledge."
+      ],
+      "domains": {
+        "general": [
+          [
+            "一桩大打算终于有了眉目。",
+            "说清想做成什么就容易找到帮手。",
+            "约大家先把头一件事办起来。"
+          ],
+          [
+            "An ambitious plan is taking shape.",
+            "A clear purpose could attract help.",
+            "Gather people around the first task."
+          ]
+        ],
+        "love": [
+          [
+            "对往后的生活有了挺明确的打算。",
+            "愿意先开口，彼此才有机会商量。",
+            "说完自己的愿望也听听另一份设想。"
+          ],
+          [
+            "A clear picture of the future is forming.",
+            "Speaking first could open a genuine discussion.",
+            "Share your hopes and hear another version."
+          ]
+        ],
+        "study": [
+          [
+            "想学的东西有了长远的用途。",
+            "带着同学一起练能让这条路走得久些。",
+            "发起一场有明确题目的讨论。"
+          ],
+          [
+            "A longer-term use for your studies comes into view.",
+            "Practising with classmates could sustain the effort.",
+            "Start a discussion around one clear question."
+          ]
+        ],
+        "career": [
+          [
+            "一项长远计划需要有人定方向。",
+            "把目标说清，伙伴才好各展所长。",
+            "交代清楚成品该是什么样子。"
+          ],
+          [
+            "A long project needs direction.",
+            "A clear aim gives each person room to use their skills.",
+            "Describe how the finished work should look."
+          ]
+        ],
+        "money": [
+          [
+            "手里的资源有望办成一件惦记很久的事。",
+            "先定用途就能分清哪些钱值得花。",
+            "把最重要的那部分排在前头。"
+          ],
+          [
+            "Available resources could serve a long-held aim.",
+            "A clear purpose helps sort worthwhile expenses.",
+            "Put the essential part first."
+          ]
+        ],
+        "friendship": [
+          [
+            "大家愿意跟着一个有意思的提议出发。",
+            "有人牵头，散了许久的朋友也能再聚。",
+            "先定个大伙儿都找得到的碰头处。"
+          ],
+          [
+            "An appealing plan draws a crowd.",
+            "A little leadership could reunite scattered friends.",
+            "Choose an easy meeting point first."
+          ]
+        ],
+        "choice": [
+          [
+            "往哪儿走，轮到你来拿主意了。",
+            "拿主意也得为同行的人留余地。",
+            "看看怎么把伙伴的长处用起来。"
+          ],
+          [
+            "You get to set the direction.",
+            "Setting direction also means making room for companions.",
+            "Consider how your companions’ strengths could help."
+          ]
+        ]
+      },
+      "thread": [
+        "能把人聚到一起的打算",
+        "a plan people can rally around"
+      ],
+      "reply": [
+        "带头的人先做一段，后面就容易接上。",
+        "Show how to start and others can pick it up."
+      ],
+      "voice": [
+        "国王坐得稳，脸早朝旁边转过去了。木杖才冒几片叶子，他倒像看见一片林子了。",
+        "The king’s eyes are already on the distance. A few leaves on his wand and I can almost see him picturing a forest."
+      ]
+    },
+    "reversed": {
+      "core": [
+        "急着把事情做成，旁人的意见还没听全。",
+        "Eagerness to finish can cut short other voices."
+      ],
+      "shadow": [
+        "一路催促，愿意出主意的人就少了。",
+        "Constant pressure discourages suggestions."
+      ],
+      "misread": [
+        "声音大并不更有把握。",
+        "Volume is a poor guide to certainty."
+      ],
+      "alternative": [
+        "也可能大家都等着别人带头，方向迟迟定不下来。",
+        "Or everyone may be waiting for someone else to lead."
+      ],
+      "domains": {
+        "general": [
+          [
+            "计划定得很满，身边人却难跟上。",
+            "只照自己的速度走，队伍容易散。",
+            "停下来问问谁需要多一点时间。"
+          ],
+          [
+            "A full schedule is hard for others to follow.",
+            "One person’s pace could split the group.",
+            "Pause to ask who needs longer."
+          ]
+        ],
+        "love": [
+          [
+            "一方把日子都安排好了，另一方没多少选择。",
+            "好意也可能让人感到受束缚。",
+            "把下次的安排留给对方决定。"
+          ],
+          [
+            "One person’s plans leave the other little choice.",
+            "Good intentions can still feel restrictive.",
+            "Leave the next plan to the other person."
+          ]
+        ],
+        "study": [
+          [
+            "小组里有个人把思路全定了。",
+            "其他人就少了自己摸索的机会。",
+            "让每人单独提一种做法。"
+          ],
+          [
+            "One person has mapped out the group’s approach.",
+            "Others get less practice finding their way.",
+            "Ask everyone for an independent idea."
+          ]
+        ],
+        "career": [
+          [
+            "方向变得快，催进度的声音也大。",
+            "光催交工会让人不敢提实际困难。",
+            "先听负责动手的人报个工期。"
+          ],
+          [
+            "Directions shift amid calls for speed.",
+            "Pressure can silence practical concerns.",
+            "Ask the people doing the work for a timetable."
+          ]
+        ],
+        "money": [
+          [
+            "大计划还没算细，钱已经许了出去。",
+            "一人拍板容易漏算别人的需要。",
+            "动用共同的钱之前把数目给大家过目。"
+          ],
+          [
+            "Money is promised before the details add up.",
+            "One person’s decision could overlook others’ needs.",
+            "Share the figures before using common funds."
+          ]
+        ],
+        "friendship": [
+          [
+            "张罗的人说得多，其他人慢慢不接话了。",
+            "一个人定下的热闹未必合大家心意。",
+            "留个空档让最安静的人挑一回。"
+          ],
+          [
+            "The organiser talks as others fall quiet.",
+            "One person’s idea of fun may leave others cold.",
+            "Let the quietest person choose for once."
+          ]
+        ],
+        "choice": [
+          [
+            "有人急着替你拿主意。",
+            "顺着催促走容易漏掉自己的条件。",
+            "把决定权和承担后果的人对一对。"
+          ],
+          [
+            "Someone is eager to decide for you.",
+            "Urgency could obscure your own needs.",
+            "Check who gets to choose and who carries the cost."
+          ]
+        ]
+      },
+      "thread": [
+        "让人插不上话的催促声",
+        "a rush that leaves no time for questions"
+      ],
+      "reply": [
+        "慢半拍，听听有没有人还差点什么。",
+        "Pause and hear what’s holding people up."
+      ],
+      "voice": [
+        "国王的木杖这么长，脚边的蝾螈却只有小短腿。领路的人也得等等它呀。",
+        "That king has a tall wand and a salamander with very short legs. The one in charge may have to wait a little."
+      ]
+    }
+  },
+  "36": {
+    "image": [
+      "云中伸出的手托起杯子，几道水流落进池塘。",
+      "A hand reaches from a cloud holding a cup spilling streams into a pond."
+    ],
+    "upright": {
+      "core": [
+        "心里新添了一份柔软，想分一点给别人。",
+        "A little tenderness is looking for a way out."
+      ],
+      "shadow": [
+        "感动来得太满，容易来不及问自己愿意付出多少。",
+        "Strong feelings can outrun what you’re ready to give."
+      ],
+      "misread": [
+        "一份好感可以慢慢长，先别急着替它取名字。",
+        "Fondness can grow for a while before it needs a name."
+      ],
+      "domains": {
+        "general": [
+          [
+            "平常的小事也容易让心头一暖。",
+            "趁还记得细节，谢意最容易说得真切。",
+            "告诉那个人哪一刻打动了你。"
+          ],
+          [
+            "An ordinary kindness feels especially warm.",
+            "Gratitude comes easily while the details are fresh.",
+            "Mention the moment that touched you."
+          ]
+        ],
+        "love": [
+          [
+            "有了想让人再靠近一点的心情。",
+            "轻轻露出一点好感，彼此就有余地回应。",
+            "说说上回见面哪一段最舍不得结束。"
+          ],
+          [
+            "There’s a wish for a little more closeness.",
+            "A gentle sign of interest leaves room for a response.",
+            "Mention a moment together you wished had lasted longer."
+          ]
+        ],
+        "study": [
+          [
+            "一段文字或一首曲子碰到了心里的事。",
+            "从有感触的地方往下读，学起来更有滋味。",
+            "把打动你的那一小段抄下来。"
+          ],
+          [
+            "A passage or a tune strikes a chord.",
+            "Following that feeling could bring study to life.",
+            "Copy out the part that moved you."
+          ]
+        ],
+        "career": [
+          [
+            "工作里有一小部分让人发自内心地喜欢。",
+            "沿着这点兴趣找，可能碰到更合心意的差事。",
+            "留意下次什么时候还会做这件事。"
+          ],
+          [
+            "One small part of the job brings real pleasure.",
+            "Following that interest could lead to more satisfying work.",
+            "Notice when the next chance to do it comes up."
+          ]
+        ],
+        "money": [
+          [
+            "一笔小钱有了想花在谁身上的理由。",
+            "心意合适，花得少也让人开心。",
+            "挑件对方曾经随口提过的小东西。"
+          ],
+          [
+            "There’s someone you’d like to spend a little on.",
+            "A thoughtful choice can delight at little cost.",
+            "Pick something they once mentioned in passing."
+          ]
+        ],
+        "friendship": [
+          [
+            "一回体贴的照应让人想再多聊几句。",
+            "真心道谢就能给交情开个头。",
+            "把这份谢意当面送到。"
+          ],
+          [
+            "A considerate gesture invites a longer conversation.",
+            "Sincere thanks could start a friendship.",
+            "Tell them in person what it meant."
+          ]
+        ],
+        "choice": [
+          [
+            "这主意里有个细节让人心头一暖。",
+            "心动的理由也许藏着一直想要的东西。",
+            "想想为什么偏偏是它让你心动。"
+          ],
+          [
+            "Something in the idea brings a rush of warmth.",
+            "That feeling could reveal a long-held wish.",
+            "Think about why that detail moves you."
+          ]
+        ]
+      },
+      "thread": [
+        "刚涌上心头的一点感动",
+        "a first stir of feeling"
+      ],
+      "reply": [
+        "趁这份心意还热乎，做点体贴的小事吧。",
+        "Put that warmth into a small kindness."
+      ],
+      "voice": [
+        "这只杯子装得真满，水珠一路落到睡莲上。心里有了欢喜，连旁边都沾一点。",
+        "That cup’s so full the drops reach the water lilies. A little of that joy could splash over onto someone else."
+      ]
+    },
+    "reversed": {
+      "core": [
+        "有些感受还说不出口，得先留给自己。",
+        "Some feelings need private space before they find words."
+      ],
+      "shadow": [
+        "勉强拿出热情，容易把自己弄得更空。",
+        "Forced enthusiasm can leave you drained."
+      ],
+      "misread": [
+        "一时安静也可以有很深的感受。",
+        "Quiet can hold deep feelings too."
+      ],
+      "alternative": [
+        "也许正腾出一点心思，好好照料自己的需要。",
+        "You may be making room to tend to your own needs."
+      ],
+      "domains": {
+        "general": [
+          [
+            "别人来诉苦时，自己也装了一肚子心事。",
+            "再接一桩烦恼就没空喘口气了。",
+            "给自己倒杯热的，晚点再回话。"
+          ],
+          [
+            "Other people’s worries meet a full heart.",
+            "One more trouble could leave little breathing room.",
+            "Pour yourself something warm and reply later."
+          ]
+        ],
+        "love": [
+          [
+            "心里有好感，见了面却不知怎么说。",
+            "硬逼自己表态容易说重了。",
+            "从一句相处时的真实感受说起。"
+          ],
+          [
+            "Fondness can be hard to put into words.",
+            "Pressure to declare it may lead to overstatement.",
+            "Start with how it feels to spend time together."
+          ]
+        ],
+        "study": [
+          [
+            "满腹心事挤掉了读书的兴致。",
+            "盯着书页太久也难留下印象。",
+            "写下惦记的事再读一小段。"
+          ],
+          [
+            "Private worries crowd out interest in a book.",
+            "Staring at a page may leave little impression.",
+            "Jot down what’s on your mind before a short reading."
+          ]
+        ],
+        "career": [
+          [
+            "常要体谅别人的工作让人有点空落。",
+            "没有空档就很难一直耐心听下去。",
+            "两次接待之间给自己留几分钟。"
+          ],
+          [
+            "Work that calls for constant empathy can feel draining.",
+            "Listening patiently is harder without a break.",
+            "Leave yourself a few minutes between visitors."
+          ]
+        ],
+        "money": [
+          [
+            "心里难受时容易靠买点东西哄自己。",
+            "过一会儿，买回来的东西还得想地方放。",
+            "把想买的留到心情平稳时再看。"
+          ],
+          [
+            "Shopping looks comforting on a hard day.",
+            "The purchase still needs a home once the comfort wears off.",
+            "Revisit the purchase when you feel settled."
+          ]
+        ],
+        "friendship": [
+          [
+            "想独自待会儿，又怕冷落了朋友。",
+            "勉强赴约也很难专心听人说话。",
+            "告诉朋友你想歇一晚再聊。"
+          ],
+          [
+            "You need solitude but worry about neglecting a friend.",
+            "Forcing a visit could make listening hard.",
+            "Let them know you’d like a quiet evening first."
+          ]
+        ],
+        "choice": [
+          [
+            "心绪太满，一时说不准自己愿不愿意。",
+            "匆匆点头也许只是图个心里好受。",
+            "留一段不受打扰的时间再想。"
+          ],
+          [
+            "Strong feelings make it hard to tell how keen you are.",
+            "Saying yes may bring only brief relief.",
+            "Take some uninterrupted time to reconsider."
+          ]
+        ]
+      },
+      "thread": [
+        "还说不出口的感受",
+        "a feeling still waiting for words"
+      ],
+      "reply": [
+        "一时说不清，就先别急着给它起名字。",
+        "Give it a little time before you put a name to it."
+      ],
+      "voice": [
+        "杯口那只白鸽你看见没？我想起有些话，已经到了嘴边，还得先在心里放一放。",
+        "See the dove just above the rim? Some feelings get as far as your lips and need a little more time."
+      ]
+    }
+  },
+  "37": {
+    "image": [
+      "两个人相对举杯，双蛇杖上方是带翅的狮头。",
+      "Two people raise cups beneath a winged lion’s head and entwined snakes."
+    ],
+    "upright": {
+      "core": [
+        "递出去的善意有机会得到回应。",
+        "A kind gesture has room to be returned."
+      ],
+      "shadow": [
+        "太想合拍，有分歧的地方就容易一带而过。",
+        "Eagerness to agree can gloss over differences."
+      ],
+      "misread": [
+        "彼此投缘还得看往后怎样相处。",
+        "Rapport still needs time to develop."
+      ],
+      "domains": {
+        "general": [
+          [
+            "有件事两个人搭手格外顺。",
+            "一人补上一点，难处就小了。",
+            "问问对方愿意接哪一头。"
+          ],
+          [
+            "A job lends itself to working in pairs.",
+            "Each contribution could lighten the other’s load.",
+            "Ask which end they’d like to take."
+          ]
+        ],
+        "love": [
+          [
+            "来往中能看出彼此回应的分量。",
+            "主动约见和认真赴约都算一种表示。",
+            "说说还想怎样一起度过下一次见面。"
+          ],
+          [
+            "The give and take is worth noticing.",
+            "Extending an invitation and showing up both count.",
+            "Discuss what you’d enjoy doing next time."
+          ]
+        ],
+        "study": [
+          [
+            "有位同伴刚好擅长你犯难的部分。",
+            "互相讲题能让两个人都学得扎实。",
+            "各带一道题来交换解法。"
+          ],
+          [
+            "A study partner has a knack for a difficult topic.",
+            "Teaching each other could deepen both people’s grasp.",
+            "Bring one problem each and swap methods."
+          ]
+        ],
+        "career": [
+          [
+            "有人愿意和你一起把事情做好。",
+            "各自的本领能在交接处派上用场。",
+            "拿一份小活儿试试配合。"
+          ],
+          [
+            "There’s an opening for a working partnership.",
+            "Complementary skills can meet at the handover.",
+            "Test the fit on a small assignment."
+          ]
+        ],
+        "money": [
+          [
+            "两个人愿意商量一笔共同开销。",
+            "摊得公平要看各自负担得起多少。",
+            "把双方舒服的数目先摆出来。"
+          ],
+          [
+            "A shared expense is open to discussion.",
+            "A fair split takes each person’s means into account.",
+            "Start with an amount each can comfortably manage."
+          ]
+        ],
+        "friendship": [
+          [
+            "一句问候有了来往，话也接得住。",
+            "轮流谈自己的事让交情更近。",
+            "记得问问朋友上次提起的那件事。"
+          ],
+          [
+            "A greeting grows into an easy exchange.",
+            "Taking turns sharing stories can deepen a friendship.",
+            "Ask how that thing your friend mentioned went."
+          ]
+        ],
+        "choice": [
+          [
+            "想办成这件事，得找个合得来的搭档。",
+            "互相补位能办成独自难做的事。",
+            "跟搭档谈妥能分担多少。"
+          ],
+          [
+            "The plan calls for a compatible partner.",
+            "Sharing the effort could bring a hard task within reach.",
+            "Agree with your partner on how to share the work."
+          ]
+        ]
+      },
+      "thread": [
+        "有来有往的默契",
+        "an easy give and take"
+      ],
+      "reply": [
+        "一个人开了头，给另一个人留个接话的空儿。",
+        "Leave a little room for a reply."
+      ],
+      "voice": [
+        "两只杯子还差一点才碰上。一个人把杯子举过来，另一个人也举起来了。",
+        "The rims haven’t quite touched. One person raises a cup and the other lifts theirs to meet it."
+      ]
+    },
+    "reversed": {
+      "core": [
+        "两边给出的和想收到的有些错位。",
+        "What’s offered and what’s wanted don’t quite match."
+      ],
+      "shadow": [
+        "只凭自己的习惯付出，很难看出对方缺什么。",
+        "Giving out of habit can obscure what’s needed."
+      ],
+      "misread": [
+        "一时没接上话，不能就此判定一段关系的去留。",
+        "One missed connection can’t settle a relationship’s future."
+      ],
+      "alternative": [
+        "也可能正借着一次不合拍，重新商量相处的分寸。",
+        "This mismatch might open a discussion about how to relate."
+      ],
+      "domains": {
+        "general": [
+          [
+            "原本约好一起做的事，快慢没对上。",
+            "按自己的步子往前走容易让另一位白等。",
+            "重新约个碰头的时间。"
+          ],
+          [
+            "A joint plan is running at two different speeds.",
+            "One person could be left waiting.",
+            "Set a fresh time to meet."
+          ]
+        ],
+        "love": [
+          [
+            "一方在意陪伴，另一方表达关心的方式可能不同。",
+            "只数谁先联系容易漏掉别的回应。",
+            "各自说说哪件小事最能让自己感到被在乎。"
+          ],
+          [
+            "Time together may matter more to one person than the other.",
+            "Counting first messages can miss other signs of care.",
+            "Trade examples of things that make you feel cared for."
+          ]
+        ],
+        "study": [
+          [
+            "结伴复习却总是一个人讲到底。",
+            "另一位少了自己组织答案的机会。",
+            "下一题交换讲解和提问的位置。"
+          ],
+          [
+            "One study partner does all the talking.",
+            "The other gets little practice forming answers.",
+            "Switch teacher and questioner for the next problem."
+          ]
+        ],
+        "career": [
+          [
+            "两个人都以为交接的事已经说清。",
+            "职责重叠的地方反倒容易没人管。",
+            "写明由谁把成品送出去。"
+          ],
+          [
+            "Both people think the handover is clear.",
+            "Overlapping duties can slip through the cracks.",
+            "Put down who will send the finished work."
+          ]
+        ],
+        "money": [
+          [
+            "一笔共同费用在两边的账上数目不同。",
+            "越晚核对越难记清谁先付过。",
+            "把两边的收据合起来看。"
+          ],
+          [
+            "A shared cost differs between two records.",
+            "Delay makes it harder to recall who paid first.",
+            "Compare both sets of receipts."
+          ]
+        ],
+        "friendship": [
+          [
+            "近来的邀约总由同一边发起。",
+            "勉强维持次数容易积下不平。",
+            "跟朋友商量下回由谁张罗。"
+          ],
+          [
+            "Invitations have been coming from one side.",
+            "Keeping up a quota can breed resentment.",
+            "Agree together on who will plan the next outing."
+          ]
+        ],
+        "choice": [
+          [
+            "走下去得靠一桩还没谈妥的合作。",
+            "把口头兴趣当成答应，往后就难办了。",
+            "跟搭档确认愿意一起做哪一段。"
+          ],
+          [
+            "Moving forward depends on an unsettled partnership.",
+            "Interest could be mistaken for agreement.",
+            "Check with your partner what you’re ready to do together."
+          ]
+        ]
+      },
+      "thread": [
+        "没对上拍的好意",
+        "a kind gesture that misses the mark"
+      ],
+      "reply": [
+        "问一句缺什么，总比多猜几回省事。",
+        "One question about what would help could save a lot of guessing."
+      ],
+      "voice": [
+        "你看，两只杯子中间还隔着一小段。都肯伸手，有时候还是对不准。",
+        "There’s a little gap between the cups. Even two willing hands can miss each other."
+      ]
+    }
+  },
+  "38": {
+    "image": [
+      "三个人高举酒杯围成一圈，脚边堆着果实。",
+      "Three people toast in a circle among the fruits of the harvest."
+    ],
+    "upright": {
+      "core": [
+        "好消息有人分享，连辛苦也能说笑着讲出来。",
+        "Good company turns even hard work into a story to laugh over."
+      ],
+      "shadow": [
+        "圈里越热闹，越容易忘了落单的那位。",
+        "A lively circle can forget the person standing alone."
+      ],
+      "misread": [
+        "多人相聚的画面说的是交情，别拿人数猜私事。",
+        "The gathering speaks of fellowship and says little about private lives."
+      ],
+      "domains": {
+        "general": [
+          [
+            "一件喜事有机会和熟人一块儿过。",
+            "见面能听到平常错过的消息。",
+            "把好久没聚的人叫来喝杯茶。"
+          ],
+          [
+            "There’s a happy occasion to share.",
+            "Catching up could bring news you’ve missed.",
+            "Invite old companions for tea."
+          ]
+        ],
+        "love": [
+          [
+            "朋友间的活动给了人自然相识的机会。",
+            "一块儿说笑时更能看见彼此自在的样子。",
+            "挑个大家都能参与的去处。"
+          ],
+          [
+            "A gathering offers an easy way to meet.",
+            "Shared laughter can show how you each act at ease.",
+            "Choose something everyone can join in."
+          ]
+        ],
+        "study": [
+          [
+            "同学们各有一门拿手的功课。",
+            "把笔记凑在一起能补上听漏的部分。",
+            "约一回每人讲一小节的复习。"
+          ],
+          [
+            "Classmates have different strengths.",
+            "Pooling notes could fill gaps in a lesson.",
+            "Arrange a review where each person takes one section."
+          ]
+        ],
+        "career": [
+          [
+            "几个同事合力把事情办到了收尾。",
+            "一块儿庆贺时也能聊出下次合作的主意。",
+            "给帮过忙的人捎份点心。"
+          ],
+          [
+            "You and your colleagues are putting the finishing touches on a job.",
+            "Celebrating could spark ideas for working together again.",
+            "Bring a treat for those who helped."
+          ]
+        ],
+        "money": [
+          [
+            "凑份子能让大伙儿一起享受点好东西。",
+            "分摊以后也得照顾手头紧的人。",
+            "先问清大家能接受的人均花费。"
+          ],
+          [
+            "Pooling money could cover a shared treat.",
+            "Even a split bill can strain a tight budget.",
+            "Check what everyone can spend comfortably."
+          ]
+        ],
+        "friendship": [
+          [
+            "几位朋友碰在一起格外投缘。",
+            "各自带来的新面孔也容易打成一片。",
+            "让每人带一样想分享的东西。"
+          ],
+          [
+            "Friends find an easy rhythm together.",
+            "New faces could soon feel included.",
+            "Ask everyone to bring something to share."
+          ]
+        ],
+        "choice": [
+          [
+            "沿路有一群能互相照应的人。",
+            "有人一起庆祝会让沿途的小进展更有意思。",
+            "去看看这群人平时怎么相处。"
+          ],
+          [
+            "There’s a circle of support along the way.",
+            "Shared celebrations could make small milestones sweeter.",
+            "See how the group gets along on ordinary days."
+          ]
+        ]
+      },
+      "thread": [
+        "一群人凑在一起的乐趣",
+        "the pleasure of good company"
+      ],
+      "reply": [
+        "高兴事多找几个人讲，就能多乐好几回。",
+        "Good news can be a pleasure to tell more than once."
+      ],
+      "voice": [
+        "三只杯子举在一块儿，脚底下还有一地的果子。好收成就得找人一块儿乐。",
+        "Three cups in the air and fruit all over the ground. A good harvest calls for company."
+      ]
+    },
+    "reversed": {
+      "core": [
+        "接连的热闹让人想找个清静地方坐坐。",
+        "A string of gatherings leaves a longing for quiet."
+      ],
+      "shadow": [
+        "怕扫兴就次次赴约，很难留出自己的时间。",
+        "Accepting every invitation leaves little time alone."
+      ],
+      "misread": [
+        "多出来那只杯子，可没说谁变了心。",
+        "An extra cup tells us nothing about anyone’s loyalty."
+      ],
+      "alternative": [
+        "也许在意的恰好是那次聚会没有人来叫你。",
+        "The sore point might be an invitation that never came."
+      ],
+      "domains": {
+        "general": [
+          [
+            "邀约排得比空闲还多。",
+            "原本盼着的聚会也快成差事了。",
+            "空出一晚不赶场。"
+          ],
+          [
+            "Invitations outnumber free evenings.",
+            "Even a favourite gathering can start to feel like work.",
+            "Keep one evening free."
+          ]
+        ],
+        "love": [
+          [
+            "熟人都想给这段关系出主意。",
+            "人多的时候很难听清彼此的想法。",
+            "留一段只有两个人的时间。"
+          ],
+          [
+            "Friends have plenty of advice about the relationship.",
+            "A crowd can drown out your own views.",
+            "Save some time for the two of you."
+          ]
+        ],
+        "study": [
+          [
+            "一起温书又聊到了别处。",
+            "最需要安静琢磨的部分还没碰。",
+            "先独自看完难点再参加讨论。"
+          ],
+          [
+            "Study sessions drift into chatter.",
+            "The part that needs quiet thought is still waiting.",
+            "Read the tricky section alone before joining in."
+          ]
+        ],
+        "career": [
+          [
+            "消息都在小圈子里传。",
+            "没赶上聚餐的人容易错过正经安排。",
+            "把决定另发给全组。"
+          ],
+          [
+            "News circulates in a small circle.",
+            "People missing dinner could miss work plans too.",
+            "Share the decisions with the whole team."
+          ]
+        ],
+        "money": [
+          [
+            "接连几场聚会让零用钱吃紧。",
+            "每回只多花一点，月底就看得出来。",
+            "下次约朋友去散步吧。"
+          ],
+          [
+            "A run of gatherings strains spending money.",
+            "Small extras add up by month’s end.",
+            "Suggest a walk with friends next time."
+          ]
+        ],
+        "friendship": [
+          [
+            "人坐在大伙儿中间，心里有点落单。",
+            "熟人越多越难说起自己的烦心事。",
+            "单独约一个能听你说完的人。"
+          ],
+          [
+            "A crowded table can still feel lonely.",
+            "Private worries are hard to share in a group.",
+            "Meet one friend who’ll hear you out."
+          ]
+        ],
+        "choice": [
+          [
+            "大伙儿都说要去，听着格外有意思。",
+            "等人散了，真正吸引你的部分未必多。",
+            "想想独自去还会不会选它。"
+          ],
+          [
+            "The crowd’s enthusiasm makes the idea sound exciting.",
+            "The appeal might fade when the crowd disperses.",
+            "Consider whether you’d still choose it alone."
+          ]
+        ]
+      },
+      "thread": [
+        "赶完一场又一场的倦意",
+        "the strain of a crowded social calendar"
+      ],
+      "reply": [
+        "想早点回去，打声招呼就好。",
+        "A friendly goodbye is enough if you want an early night."
+      ],
+      "voice": [
+        "这三个人围得真紧。要是想安静坐一会儿，怕是得到圈子外头找个地方。",
+        "That’s a tight little circle under those three cups. You might have to step outside it for a quiet moment."
+      ]
+    }
+  },
+  "39": {
+    "image": [
+      "树下的人抱着双臂，云中一只手正递来第四只杯子。",
+      "A figure sits under a tree with folded arms as a hand offers a fourth cup."
+    ],
+    "upright": {
+      "core": [
+        "摆在面前的几样东西都不太提得起兴致。",
+        "Nothing on offer quite appeals."
+      ],
+      "shadow": [
+        "只顾低头想，容易错过刚递来的邀请。",
+        "Looking inward can hide a fresh invitation."
+      ],
+      "misread": [
+        "暂时没点头，兴许是在认真挑选。",
+        "Taking time to answer can be a sign of care."
+      ],
+      "domains": {
+        "general": [
+          [
+            "日子过得相似，新安排也懒得看了。",
+            "这回变动的细节也许正合心意。",
+            "先听听跟上回有什么不同。"
+          ],
+          [
+            "Similar days make a new plan easy to ignore.",
+            "A small change could make it appealing.",
+            "Hear what’s different this time."
+          ]
+        ],
+        "love": [
+          [
+            "有机会相处，却还没生出想靠近的念头。",
+            "为了不冷场勉强答应，见面也难投入。",
+            "留点时间想清自己愿不愿意。"
+          ],
+          [
+            "There’s a chance to meet but little urge to get closer.",
+            "A polite yes can make for a distracted date.",
+            "Take time to decide if you’d enjoy it."
+          ]
+        ],
+        "study": [
+          [
+            "眼前的课总像在重复旧内容。",
+            "熟悉的开头也许藏着没见过的变化。",
+            "跳到后面的例子看一眼。"
+          ],
+          [
+            "The lesson feels like familiar ground.",
+            "An old opening could lead to a fresh twist.",
+            "Look ahead to a later example."
+          ]
+        ],
+        "career": [
+          [
+            "例行工作做得有些腻了。",
+            "顺手推掉的新差事也许能换换口味。",
+            "问清这回能自己拿主意的部分。"
+          ],
+          [
+            "Routine work is wearing thin.",
+            "A task you nearly dismissed could offer variety.",
+            "Ask where you’d have a say this time."
+          ]
+        ],
+        "money": [
+          [
+            "看了好几样东西还是觉得不值得花钱。",
+            "提不起兴致，倒省得买回家闲着。",
+            "先把钱留下，等真有用处再说。"
+          ],
+          [
+            "Nothing on display feels worth the money.",
+            "Lack of interest could spare a wasted purchase.",
+            "Keep the money until a real need arises."
+          ]
+        ],
+        "friendship": [
+          [
+            "熟悉的邀约看起来又是老一套。",
+            "朋友也许愿意换个见面方式。",
+            "说个你真有兴致去的地方。"
+          ],
+          [
+            "A familiar invitation feels predictable.",
+            "Friends might welcome a different way to meet.",
+            "Suggest somewhere you’d genuinely enjoy."
+          ]
+        ],
+        "choice": [
+          [
+            "这份安排摆在面前，兴致却不高。",
+            "倦了的时候，新机会也像旧麻烦。",
+            "看看有哪项条件跟从前不同。"
+          ],
+          [
+            "The offer is there but it’s hard to feel excited.",
+            "Weariness can make new openings look like old troubles.",
+            "Look for one condition that has changed."
+          ]
+        ]
+      },
+      "thread": [
+        "让人提不起劲的机会",
+        "an offer that leaves you cold"
+      ],
+      "reply": [
+        "等歇够了，再看还有没有一点好奇。",
+        "See if any curiosity remains after a good rest."
+      ],
+      "voice": [
+        "树下这人盯着草地上的三个杯子。第四个都递到跟前了，他还抱着胳膊呢。",
+        "Three cups on the grass, a fourth just within reach, and there he sits under the tree with his arms folded."
+      ]
+    },
+    "reversed": {
+      "core": [
+        "原来提不起兴趣的事又有点想试了。",
+        "An old offer looks interesting again."
+      ],
+      "shadow": [
+        "错过的机会再来，容易一口气接太多。",
+        "Renewed interest could lead to taking on too much."
+      ],
+      "misread": [
+        "愿意抬头看看，还可以慢慢选。",
+        "Looking up still leaves time to choose."
+      ],
+      "alternative": [
+        "也许那份倦意还没过去，得再给自己一点清静。",
+        "You may still need quiet before the weariness lifts."
+      ],
+      "domains": {
+        "general": [
+          [
+            "搁在一旁的邀请又想起来了。",
+            "回头问一句也许还来得及。",
+            "挑最惦记的那件打听一下。"
+          ],
+          [
+            "A set-aside invitation comes to mind.",
+            "There might still be time to enquire.",
+            "Follow up on the one you remember most."
+          ]
+        ],
+        "love": [
+          [
+            "重新有了和人相处的兴致。",
+            "慢慢聊几次能分清期待和真实的好感。",
+            "先约一次时间不长的散步。"
+          ],
+          [
+            "Spending time with someone sounds appealing again.",
+            "A few chats can separate anticipation from real fondness.",
+            "Start with a short walk."
+          ]
+        ],
+        "study": [
+          [
+            "有个例子让枯燥的章节又有了意思。",
+            "趁兴回头看，旧难题也许好懂些。",
+            "带着这个例子重读定义。"
+          ],
+          [
+            "An example brings a dull chapter back to life.",
+            "A familiar puzzle could start to make sense.",
+            "Reread the definition with that example in mind."
+          ]
+        ],
+        "career": [
+          [
+            "从前推掉的活儿又有了些吸引力。",
+            "职责可能已经有变动。",
+            "重新问问这回具体做什么。"
+          ],
+          [
+            "An assignment you passed up begins to look interesting again.",
+            "The duties may have changed.",
+            "Ask what the job involves this time."
+          ]
+        ],
+        "money": [
+          [
+            "闲置的东西找到了新用处。",
+            "有机会省掉重复添置的钱。",
+            "先试试家里那件还好不好使。"
+          ],
+          [
+            "Something unused has a new purpose.",
+            "It could save the cost of buying another.",
+            "Test what you have at home first."
+          ]
+        ],
+        "friendship": [
+          [
+            "推掉几次邀约后，又开始想念朋友了。",
+            "你先开口，朋友也好安排。",
+            "主动报一个方便见面的日子。"
+          ],
+          [
+            "After declining several invitations you miss the company.",
+            "An opening from you could make planning easier.",
+            "Suggest a day you can meet."
+          ]
+        ],
+        "choice": [
+          [
+            "原本不考虑的主意又有了吸引力。",
+            "重新比较能看出自己在意的地方变了没有。",
+            "对照上次放弃它的理由再看。"
+          ],
+          [
+            "A discarded idea has fresh appeal.",
+            "A second look could reveal a change in priorities.",
+            "Revisit the reason you dropped it."
+          ]
+        ]
+      },
+      "thread": [
+        "又勾起兴趣的旧提议",
+        "an old offer with fresh appeal"
+      ],
+      "reply": [
+        "上回没问的那一句，这回倒可以问问。",
+        "Try asking the question you let pass last time."
+      ],
+      "voice": [
+        "树旁那只手还端着第四个杯子呢。隔一会儿再看，没准儿又想尝尝了。",
+        "That fourth cup is still on offer under the tree. Give it a little time and you might fancy a sip."
+      ]
+    }
+  },
+  "40": {
+    "image": [
+      "披斗篷的人看着倒下的三只杯子，背后还立着两只。",
+      "A cloaked figure faces three spilled cups with two still upright behind."
+    ],
+    "upright": {
+      "core": [
+        "没能如愿的那部分最让人挂心。",
+        "What went awry takes up most of the view."
+      ],
+      "shadow": [
+        "一直看着洒掉的，身后剩下多少就看不清了。",
+        "Loss can obscure what’s still within reach."
+      ],
+      "misread": [
+        "还有东西留下，也不必急着高兴起来。",
+        "What remains needn’t cheer you up straight away."
+      ],
+      "domains": {
+        "general": [
+          [
+            "有件盼了许久的事没按心意走。",
+            "光想着原来的打算，容易忘了还有别的安排。",
+            "看看手里哪张票还能用。"
+          ],
+          [
+            "Something long anticipated has veered off course.",
+            "The old plan can overshadow other arrangements.",
+            "Check which tickets are still good."
+          ]
+        ],
+        "love": [
+          [
+            "一句没等到的回应让人有些失望。",
+            "只惦记落空的那一句，别的心意就难看见。",
+            "把没说清的期待好好讲一遍。"
+          ],
+          [
+            "A hoped-for response is missing.",
+            "Disappointment can obscure other signs of affection.",
+            "Explain the hope you hadn’t quite put into words."
+          ]
+        ],
+        "study": [
+          [
+            "一道失手的题在心里反复打转。",
+            "懊恼太久，做对的那部分也用不上了。",
+            "把能沿用的解题步骤单独圈出来。"
+          ],
+          [
+            "One missed problem keeps coming to mind.",
+            "Regret can hide useful parts of your work.",
+            "Circle the steps worth keeping."
+          ]
+        ],
+        "career": [
+          [
+            "没做成的部分比交出的成果更抢眼。",
+            "忙着追究失误容易错过能补救的地方。",
+            "问问哪一部分还能重交。"
+          ],
+          [
+            "A setback looms larger than the finished work.",
+            "Dwelling on mistakes could hide a chance to repair them.",
+            "Ask which part can be resubmitted."
+          ]
+        ],
+        "money": [
+          [
+            "一笔花得不称心的钱让人耿耿于怀。",
+            "急着补回损失容易再添一笔开销。",
+            "先查这笔还能退回多少。"
+          ],
+          [
+            "An unsatisfying purchase weighs on you.",
+            "Rushing to make up for it could cost more.",
+            "Check how much is still refundable."
+          ]
+        ],
+        "friendship": [
+          [
+            "一次失约让人想起好些旧委屈。",
+            "把几回不快混着讲就难谈清这一次。",
+            "说说当时最失望的一点。"
+          ],
+          [
+            "A missed meeting brings back old hurts.",
+            "Several grievances together can muddy this one.",
+            "Name what disappointed you most that day."
+          ]
+        ],
+        "choice": [
+          [
+            "往前走，有件舍不得的东西得留下。",
+            "只算失去的，容易看漏还能留下的。",
+            "写下做了决定以后仍能保留的东西。"
+          ],
+          [
+            "Going ahead would mean leaving something dear behind.",
+            "Counting losses alone hides what you can keep.",
+            "List what you’d still have after deciding."
+          ]
+        ]
+      },
+      "thread": [
+        "总让人惦记的一点遗憾",
+        "a lingering disappointment"
+      ],
+      "reply": [
+        "难过的时候，不必急着找件好事来抵。",
+        "A disappointment can hurt without a silver lining."
+      ],
+      "voice": [
+        "洒在地上的那三杯有多可惜，看这人低着头就知道。身后的两杯，等会儿再说吧。",
+        "That bowed head says plenty about the three spilled cups. The two still standing can wait a little."
+      ]
+    },
+    "reversed": {
+      "core": [
+        "渐渐有余力看看身后还剩下什么了。",
+        "There’s room to notice what remains."
+      ],
+      "shadow": [
+        "急着证明已经放下，反倒难开口说遗憾。",
+        "Pressure to move on can silence regret."
+      ],
+      "misread": [
+        "能往前走也可以偶尔想起旧事。",
+        "Old memories can coexist with a fresh start."
+      ],
+      "alternative": [
+        "若那件事还常常回到心头，接受它也许得再慢些。",
+        "If the hurt keeps returning, acceptance may take longer."
+      ],
+      "domains": {
+        "general": [
+          [
+            "先前落空的安排有一部分还能接着做。",
+            "一点小进展能把心思带回眼前。",
+            "从不用重来的那部分接手。"
+          ],
+          [
+            "Part of a lost plan can still go ahead.",
+            "A small gain could draw attention back to the present.",
+            "Pick up where the work is still usable."
+          ]
+        ],
+        "love": [
+          [
+            "对往事的遗憾开始有了松动。",
+            "说清那次的感受有助于决定还想不想联系。",
+            "写封暂时不寄的信试试。"
+          ],
+          [
+            "An old regret is easing.",
+            "Naming the feeling could clarify whether you want contact.",
+            "Try writing a letter you can leave unsent."
+          ]
+        ],
+        "study": [
+          [
+            "终于愿意翻开上次没考好的卷子。",
+            "分清粗心和没弄懂，复习就有了方向。",
+            "先补一道有把握改对的题。"
+          ],
+          [
+            "An old disappointing paper feels easier to open.",
+            "Sorting slips from gaps in understanding can guide revision.",
+            "Start with a question you feel ready to correct."
+          ]
+        ],
+        "career": [
+          [
+            "没被采用的方案有些地方还用得上。",
+            "换个用途就能省掉从头做的工夫。",
+            "把可用的图稿另存一份。"
+          ],
+          [
+            "A rejected proposal has parts worth keeping.",
+            "A different use could save a fresh start.",
+            "Save a copy of the usable sketches."
+          ]
+        ],
+        "money": [
+          [
+            "一笔不合算的开销终于能平心静气地算了。",
+            "弄清损失后才好安排余下的钱。",
+            "用实际剩下的数重列预算。"
+          ],
+          [
+            "A costly choice feels easier to examine.",
+            "Knowing the loss helps you plan what remains.",
+            "Revise the budget with the actual balance."
+          ]
+        ],
+        "friendship": [
+          [
+            "愿意再听听朋友怎么说了。",
+            "一回平静的交谈可能松开旧日的结。",
+            "先挑一件双方都记得的事谈。"
+          ],
+          [
+            "There’s room to hear a friend again.",
+            "A quiet talk could ease an old hurt.",
+            "Start with an incident you both remember."
+          ]
+        ],
+        "choice": [
+          [
+            "再想起从前的决定，遗憾淡了一些。",
+            "这回能看得清手头真正有些什么。",
+            "试着放下那股想补偿过去的劲头。"
+          ],
+          [
+            "Regret over an old decision is easing.",
+            "It may be easier to see what’s actually available.",
+            "Try setting aside the urge to make up for the past."
+          ]
+        ]
+      },
+      "thread": [
+        "慢慢松动的心结",
+        "an old hurt beginning to ease"
+      ],
+      "reply": [
+        "能想起一件好事，就先让它好好待一会儿。",
+        "When a good memory comes along, let it linger."
+      ],
+      "voice": [
+        "要看见剩下那两只杯子，披斗篷的人只消转个身。难的偏偏是转身这一下。",
+        "One turn and that cloaked figure could see the two cups still standing. Sometimes the turning is the hard part."
+      ]
+    }
+  },
+  "41": {
+    "image": [
+      "庭院里，一个孩子把盛着白花的杯子递给另一个孩子。",
+      "In a courtyard one child offers another a cup of white flowers."
+    ],
+    "upright": {
+      "core": [
+        "熟悉的人和事让心里安稳了些。",
+        "Familiar things bring comfort."
+      ],
+      "shadow": [
+        "太想找回从前，眼前的人就容易被看成旧模样。",
+        "Longing for the past can hide how much someone has changed."
+      ],
+      "misread": [
+        "怀念某段日子未必是想回到原处。",
+        "Fond memories needn’t mean wanting to return."
+      ],
+      "domains": {
+        "general": [
+          [
+            "看到一件旧物，心里就暖和起来。",
+            "以前喜欢做的事也许还合心意。",
+            "找个空闲再做一回。"
+          ],
+          [
+            "An old object brings back a warm memory.",
+            "A former pastime might still suit you.",
+            "Give it another afternoon."
+          ]
+        ],
+        "love": [
+          [
+            "一份熟悉感让相处变得亲切。",
+            "聊起各自长大的地方容易发现共同喜好。",
+            "交换一段小时候惦记的小事。"
+          ],
+          [
+            "Familiarity lends warmth to an encounter.",
+            "Childhood places could reveal shared tastes.",
+            "Trade stories about little things you loved growing up."
+          ]
+        ],
+        "study": [
+          [
+            "从前学过的东西又派上了用场。",
+            "熟悉的例子能帮你跨过新概念的门槛。",
+            "找出旧笔记里最像的一题。"
+          ],
+          [
+            "Earlier learning comes in handy.",
+            "A familiar example could ease you into a new concept.",
+            "Find the closest problem in your old notes."
+          ]
+        ],
+        "career": [
+          [
+            "旧同事或老办法给了新工作一点启发。",
+            "熟悉来龙去脉的人能省去不少解释。",
+            "向做过类似事情的人讨个经验。"
+          ],
+          [
+            "A former colleague or method offers a lead.",
+            "Familiarity with the history could save lengthy explanations.",
+            "Ask someone who’s done similar work for a tip."
+          ]
+        ],
+        "money": [
+          [
+            "手边有一件用惯的东西舍不得换。",
+            "修一修也许还能用很久。",
+            "打听修理的价钱再决定。"
+          ],
+          [
+            "A familiar possession is hard to replace.",
+            "A repair could give it years of use.",
+            "Ask what mending it would cost before deciding."
+          ]
+        ],
+        "friendship": [
+          [
+            "旧日的笑话一下子拉近了距离。",
+            "共同记忆能帮失联的朋友重新搭上话。",
+            "把那张老照片捎给也在场的人。"
+          ],
+          [
+            "An old joke brings people closer.",
+            "A shared memory could reopen a quiet friendship.",
+            "Send an old photo to someone who was there."
+          ]
+        ],
+        "choice": [
+          [
+            "一路上的人和事都叫人觉得亲切。",
+            "以前绕过的弯路，这回兴许能避开。",
+            "想想哪份旧经验还合用。"
+          ],
+          [
+            "There’s something comforting about the familiar faces along the way.",
+            "Experience could spare you an old detour.",
+            "Consider which lessons still apply."
+          ]
+        ]
+      },
+      "thread": [
+        "旧日里留存的一点温暖",
+        "a warm reminder of the past"
+      ],
+      "reply": [
+        "那时的小习惯，有哪一样还想捡回来？",
+        "Which little custom from back then might be worth reviving?"
+      ],
+      "voice": [
+        "瞧这两个孩子，摘了白花，连杯子一块儿送。小时候的好意就这么直截了当。",
+        "See those children? White flowers, cup and all, passed from one to the other. Kindness was so simple then."
+      ]
+    },
+    "reversed": {
+      "core": [
+        "记忆里好看的地方越来越亮，难处却淡了。",
+        "The good parts of a memory shine as the hard parts fade."
+      ],
+      "shadow": [
+        "照着旧印象拿主意，容易漏看这些年的变化。",
+        "An old impression can hide years of change."
+      ],
+      "misread": [
+        "偶尔怀旧也能过好眼前的日子。",
+        "Fond memories leave room for new pleasures."
+      ],
+      "alternative": [
+        "也许正在从旧习惯里走出来，愿意试试自己的办法。",
+        "You may be outgrowing old habits and finding your own way."
+      ],
+      "domains": {
+        "general": [
+          [
+            "回到老地方才发现和记得的不一样。",
+            "拿往日作标准，眼前的新鲜处就难入眼。",
+            "绕到从前没去过的那条街看看。"
+          ],
+          [
+            "A familiar place differs from memory.",
+            "The past can overshadow what’s new.",
+            "Try a street you never explored before."
+          ]
+        ],
+        "love": [
+          [
+            "一想到从前就只记得温柔的片段。",
+            "重逢的期待容易跑在现实前头。",
+            "先看看再见面时相处起来是否仍然自在。"
+          ],
+          [
+            "Tender moments dominate the memories.",
+            "Hopes for a reunion can outrun reality.",
+            "Notice whether meeting again still feels easy."
+          ]
+        ],
+        "study": [
+          [
+            "过去管用的学习办法有点使不上劲。",
+            "题型变了，老口诀可能跟不上。",
+            "拿新题试试旧办法卡在哪一步。"
+          ],
+          [
+            "An old study trick has lost its edge.",
+            "New questions may outgrow an old shortcut.",
+            "Test where the method stalls on a recent example."
+          ]
+        ],
+        "career": [
+          [
+            "旧流程又被搬出来用了。",
+            "沿着老路走可能漏掉新要求。",
+            "对照新标准删掉过时步骤。"
+          ],
+          [
+            "An old routine is back in use.",
+            "Familiar steps could miss new requirements.",
+            "Check current standards and retire outdated steps."
+          ]
+        ],
+        "money": [
+          [
+            "旧价格还留在脑子里。",
+            "按老印象备钱容易少算一截。",
+            "用最近一回的收据重算。"
+          ],
+          [
+            "An old price sticks in your mind.",
+            "Budgeting from memory could leave a shortfall.",
+            "Recalculate from the latest receipt."
+          ]
+        ],
+        "friendship": [
+          [
+            "老朋友见面还在拿以前的绰号打趣。",
+            "过去觉得亲切的玩笑也许已经不合时宜。",
+            "问问朋友喜欢别人怎么称呼。"
+          ],
+          [
+            "Old nicknames resurface among friends.",
+            "A once affectionate joke might no longer fit.",
+            "Ask what they like to be called."
+          ]
+        ],
+        "choice": [
+          [
+            "以前这么做过，心里就觉得稳妥。",
+            "旧条件换了，熟悉也未必省心。",
+            "重新算算得搭进去多少时间。"
+          ],
+          [
+            "Having done this before makes it feel safe.",
+            "Changed conditions can make familiar ground demanding.",
+            "Work out the time it would take under these conditions."
+          ]
+        ]
+      },
+      "thread": [
+        "被回忆美化的旧日子",
+        "a rosy picture of the past"
+      ],
+      "reply": [
+        "那时嫌麻烦的地方，过久了也容易忘。",
+        "The awkward bits tend to fade with time."
+      ],
+      "voice": [
+        "满院子的杯子都开着白花。人一怀旧，倒真容易只记得花开得好的时候。",
+        "Every cup in the courtyard is full of white flowers. Memory has a way of keeping things in bloom."
+      ]
+    }
+  },
+  "42": {
+    "image": [
+      "云上浮着七只杯子，里面有城堡、珠宝和奇异的生物。",
+      "Seven cups float on a cloud holding a castle, jewels and strange creatures."
+    ],
+    "upright": {
+      "core": [
+        "好几种诱人的可能同时摆到了眼前。",
+        "Several enticing possibilities appear at once."
+      ],
+      "shadow": [
+        "想象里最动人的一幕容易盖过日常的难处。",
+        "A vivid scene can hide everyday difficulties."
+      ],
+      "misread": [
+        "会做梦也能帮人找到想试的方向。",
+        "Daydreams can point to things worth trying."
+      ],
+      "domains": {
+        "general": [
+          [
+            "想去的地方多得连行程都排不下。",
+            "最漂亮的介绍未必说了要走多远。",
+            "选一处查查实际路程。"
+          ],
+          [
+            "The wish list is longer than the itinerary.",
+            "A beautiful description may leave out the journey.",
+            "Check the travel time to one place."
+          ]
+        ],
+        "love": [
+          [
+            "还没见几面，心里已经演过好几场戏了。",
+            "少数几次碰面还填不满那些细节。",
+            "分清哪些话亲耳听过，哪些是自己的猜想。"
+          ],
+          [
+            "There are several versions of this romance in your imagination.",
+            "A few meetings leave plenty of blanks.",
+            "Separate what you heard from what you imagined."
+          ]
+        ],
+        "study": [
+          [
+            "好几门课的介绍都很吸引人。",
+            "课程名称看不出每天要练什么。",
+            "各找一份实际作业看看。"
+          ],
+          [
+            "Several course descriptions sound inviting.",
+            "Titles reveal little about daily practice.",
+            "Look at a real assignment from each."
+          ]
+        ],
+        "career": [
+          [
+            "职业的选择越看越多。",
+            "光彩的头衔后面也有一长串杂务。",
+            "请人讲讲这行最平常的一个上午。"
+          ],
+          [
+            "The list of possible careers keeps growing.",
+            "An impressive title can come with plenty of chores.",
+            "Ask about an ordinary morning on the job."
+          ]
+        ],
+        "money": [
+          [
+            "好几种优惠都让人觉得划算。",
+            "附带条件可能把省下的钱又花回去。",
+            "只比最后实付的总数。"
+          ],
+          [
+            "Several offers look like bargains.",
+            "Conditions could eat up the savings.",
+            "Compare the final totals you’d actually pay."
+          ]
+        ],
+        "friendship": [
+          [
+            "不少圈子看起来都很有意思。",
+            "看聚会照片很难知道自己能不能融进去。",
+            "挑一个去坐坐再说。"
+          ],
+          [
+            "Several groups look like good company.",
+            "Photos reveal little about how you’d fit in.",
+            "Visit one gathering before deciding."
+          ]
+        ],
+        "choice": [
+          [
+            "一想起往后的日子，脑子里尽是精彩的画面。",
+            "把最动人的一幕当日常，期待就容易落空。",
+            "想象一下在这里怎么过一个普通的星期三。"
+          ],
+          [
+            "The prospect brings up all sorts of glorious scenes.",
+            "Treating the best moments as routine invites disappointment.",
+            "Picture an ordinary Wednesday here."
+          ]
+        ]
+      },
+      "thread": [
+        "看着样样都好的选择",
+        "an array of tempting possibilities"
+      ],
+      "reply": [
+        "真要挑一样，先问问平常用不用得上。",
+        "Before you settle on one, picture how it fits an ordinary day."
+      ],
+      "voice": [
+        "这边一杯珠宝，那边一座城堡。挑花眼之前，瞧瞧底下托着它们的那朵云。",
+        "Jewels in one cup, a castle in another. Before you reach for either, look what’s holding them up. A cloud."
+      ]
+    },
+    "reversed": {
+      "core": [
+        "热闹的念头慢慢散开，真正想要的清楚了些。",
+        "As the excitement settles a preference comes into view."
+      ],
+      "shadow": [
+        "选项少了，仍有条件值得问清。",
+        "A shorter list still leaves details to check."
+      ],
+      "misread": [
+        "缩短清单还可以保留疑问。",
+        "A shortlist can leave questions open."
+      ],
+      "alternative": [
+        "也有可能越挑越乱，只想躲进想象里歇一会儿。",
+        "Or too many options may make daydreaming feel easier than choosing."
+      ],
+      "domains": {
+        "general": [
+          [
+            "原来什么都想试，渐渐有了一件最惦记的事。",
+            "集中精神才有空动手。",
+            "替它定下头一次动手的日子。"
+          ],
+          [
+            "One idea stands out from a crowded list.",
+            "Focus could free up time to begin.",
+            "Set a date for a first attempt."
+          ]
+        ],
+        "love": [
+          [
+            "对相处的期待慢慢落到了实处。",
+            "见面时的感受比猜想更能帮你判断。",
+            "留意分别后还想不想再见。"
+          ],
+          [
+            "Romantic hopes are getting more specific.",
+            "An actual meeting offers better evidence than guesswork.",
+            "After you part, do you find yourself hoping for another date?"
+          ]
+        ],
+        "study": [
+          [
+            "资料删繁就简，总算找到了要读的几篇。",
+            "只留顺眼的文章又可能漏掉不同看法。",
+            "加读一篇意见相左的。"
+          ],
+          [
+            "The reading list is finally manageable.",
+            "Keeping only appealing arguments could hide disagreement.",
+            "Include a piece that takes another view."
+          ]
+        ],
+        "career": [
+          [
+            "散开的工作设想收拢成一个能试的方案。",
+            "定下范围以后才好估算人手。",
+            "先列出做样品需要谁。"
+          ],
+          [
+            "Loose ideas are settling into a workable proposal.",
+            "A defined scope makes staffing easier.",
+            "Identify who would be needed for a sample."
+          ]
+        ],
+        "money": [
+          [
+            "摊开账单，哪些是额外花费就清楚了。",
+            "有些看着划算的东西根本用不上。",
+            "去掉不需要的附加项再算一遍。"
+          ],
+          [
+            "The bill reveals the extras.",
+            "Some tempting deals cover things you won’t use.",
+            "Remove the unwanted extras and recalculate."
+          ]
+        ],
+        "friendship": [
+          [
+            "接触几次以后，合得来的人渐渐分明。",
+            "少赶几场热闹能留出深聊的时间。",
+            "约那个你还想听下去的人。"
+          ],
+          [
+            "A few meetings reveal whose company you enjoy.",
+            "Fewer social rounds could leave time for deeper talk.",
+            "Invite someone whose story you’d like to hear."
+          ]
+        ],
+        "choice": [
+          [
+            "把好看的想象放到一旁，实际能做的就清楚了。",
+            "一项不能让步的条件就能说明这件事合不合适。",
+            "看看最不能放弃的需要能不能满足。"
+          ],
+          [
+            "With the fantasy set aside a practical picture emerges.",
+            "A single firm requirement could reveal whether it fits.",
+            "Check whether your most important need would be met."
+          ]
+        ]
+      },
+      "thread": [
+        "几番取舍后留下的心愿",
+        "a wish that survives a second look"
+      ],
+      "reply": [
+        "划掉几样也不心疼，余下的就看得更清楚了。",
+        "Cross off what you won’t miss and see what stands out."
+      ],
+      "voice": [
+        "七只杯子，细看还有蛇和怪兽。看得清楚点，兴许就没那么难挑了。",
+        "Look closely at those seven cups. There’s a snake and a dragon in there too. That might narrow the field."
+      ]
+    }
+  },
+  "43": {
+    "image": [
+      "月光下，有人背对八只杯子，拄杖走向山里。",
+      "In moonlight a traveller leaves eight cups behind and heads into the hills."
+    ],
+    "upright": {
+      "core": [
+        "曾经很看重的东西渐渐少了点滋味，想去别处找找。",
+        "Something once treasured feels less satisfying and the search turns elsewhere."
+      ],
+      "shadow": [
+        "只顾走远，可能还没想清究竟缺了什么。",
+        "Distance alone may leave the missing piece unclear."
+      ],
+      "misread": [
+        "想离开一会儿也可以给自己留条回来的路。",
+        "A little time away can leave a way back."
+      ],
+      "domains": {
+        "general": [
+          [
+            "照例做完一件事，心里却觉得空落。",
+            "停一回才能看出自己还想不想继续。",
+            "腾出那个时段去个新地方。"
+          ],
+          [
+            "A familiar activity leaves an empty feeling.",
+            "A break could reveal whether you miss it.",
+            "Use that time to explore somewhere new."
+          ]
+        ],
+        "love": [
+          [
+            "有些需要在原有的相处方式里得不到回应。",
+            "拉开一点距离也许能听清自己的感受。",
+            "说清想独处多久再约个说话的时候。"
+          ],
+          [
+            "An old pattern leaves some needs unmet.",
+            "A little space could clarify how you feel.",
+            "Agree on time apart and when to talk again."
+          ]
+        ],
+        "study": [
+          [
+            "课程已经读了一段，真正关心的问题还没碰到。",
+            "换个方向也许更接近想学的内容。",
+            "对照自己的问题找一堂试听课。"
+          ],
+          [
+            "A course has yet to touch the question that matters.",
+            "A different direction might come closer.",
+            "Try a sample class that covers your question."
+          ]
+        ],
+        "career": [
+          [
+            "做熟的工作渐渐少了成就感。",
+            "过去积累的本事在别处也用得上。",
+            "打听哪种职责更接近你的兴趣。"
+          ],
+          [
+            "Familiar work is losing its satisfaction.",
+            "Skills built here might travel well.",
+            "Ask which duties come closer to your interests."
+          ]
+        ],
+        "money": [
+          [
+            "长期付费的东西已经很少用了。",
+            "停掉一项就能给别的打算让出钱来。",
+            "翻翻最近的使用记录。"
+          ],
+          [
+            "Something you pay for regularly is getting little use.",
+            "Dropping one charge could free money for another plan.",
+            "Look through recent usage."
+          ]
+        ],
+        "friendship": [
+          [
+            "常去的聚会慢慢失去了吸引力。",
+            "少参加几次，才知道自己想念的是谁。",
+            "单独约仍想见面的朋友。"
+          ],
+          [
+            "A regular gathering is losing its appeal.",
+            "Skipping a few could reveal whose company you miss.",
+            "Meet those friends individually."
+          ]
+        ],
+        "choice": [
+          [
+            "得离开一处自己花过不少心思的地方。",
+            "舍不得过去的付出会让人看不清往后的需要。",
+            "说清往前走还想找到什么。"
+          ],
+          [
+            "This would mean leaving something you’ve worked hard on.",
+            "Attachment to that effort can obscure future needs.",
+            "Name what you hope to find further along."
+          ]
+        ]
+      },
+      "thread": [
+        "想换个去处的念头",
+        "a longing to move on"
+      ],
+      "reply": [
+        "真要走，也值得把留下的东西安顿好。",
+        "If you do move on, take care of what you leave behind."
+      ],
+      "voice": [
+        "八只杯子还摆得好好的，人已经拄杖往山里走了。有时候，光是齐全还不够。",
+        "Eight cups still standing and the traveller’s heading into the hills. Even with so much, something can feel missing."
+      ]
+    },
+    "reversed": {
+      "core": [
+        "脚步迈出去了，心里还有一件事放不下。",
+        "One concern keeps drawing you back."
+      ],
+      "shadow": [
+        "来回试探很费力，又容易错过新的生活。",
+        "Going back and forth can crowd out a new life."
+      ],
+      "misread": [
+        "回头看看也能帮人把话说完。",
+        "A return might allow an unfinished conversation."
+      ],
+      "alternative": [
+        "也许留下的理由比从前更清楚，值得换种方式再试。",
+        "There may be clearer reasons to stay and try a different way."
+      ],
+      "domains": {
+        "general": [
+          [
+            "一件说好不再做的事又排回了日程。",
+            "熟悉的安排填得快，新打算就没了地方。",
+            "先留出原本想腾开的那段时间。"
+          ],
+          [
+            "An old commitment has slipped back into the calendar.",
+            "Familiar plans can crowd out new ones.",
+            "Protect the time you meant to free."
+          ]
+        ],
+        "love": [
+          [
+            "想到离开舍不得，想到照旧又犹豫。",
+            "单靠怀念很难解决当初的难处。",
+            "谈谈若再试一次会有什么不同。"
+          ],
+          [
+            "Leaving hurts and staying as before gives pause.",
+            "Fond memories alone can’t settle the old difficulty.",
+            "Discuss what another try would change."
+          ]
+        ],
+        "study": [
+          [
+            "在换课和留下之间来回犹豫。",
+            "以为白学了的部分也许能带到新课里。",
+            "问问哪些学分或作业还能算数。"
+          ],
+          [
+            "You’re wavering over changing courses.",
+            "Past work might count towards the new course.",
+            "Check which credits or assignments carry over."
+          ]
+        ],
+        "career": [
+          [
+            "反复想换工作，又舍不得熟悉的环境。",
+            "老问题若能调整，留下也多一个理由。",
+            "询问现有职责有没有商量的余地。"
+          ],
+          [
+            "A familiar workplace makes changing jobs hard.",
+            "An adjustment could give you a reason to stay.",
+            "Ask what room there is to change your duties."
+          ]
+        ],
+        "money": [
+          [
+            "因为已经付了不少，停下来总觉着可惜。",
+            "继续付的钱也得单独掂量。",
+            "单算往后还要花多少钱。"
+          ],
+          [
+            "Past payments make stopping feel wasteful.",
+            "Future costs deserve their own consideration.",
+            "Count only the payments still to come."
+          ]
+        ],
+        "friendship": [
+          [
+            "疏远一阵后又想回到原来的圈子。",
+            "从前不自在的地方也许还在。",
+            "先跟一位老朋友聊聊近况。"
+          ],
+          [
+            "An old circle appeals again after time away.",
+            "Some discomfort may remain.",
+            "Catch up with one old friend first."
+          ]
+        ],
+        "choice": [
+          [
+            "往前走时，心里还在惦记能不能回头。",
+            "有退路会安心，也容易拖延。",
+            "查清最晚什么时候还能改主意。"
+          ],
+          [
+            "Even as you set out you’re wondering about a return.",
+            "A way back can soothe doubts and prolong indecision.",
+            "Check how late you could change your mind."
+          ]
+        ]
+      },
+      "thread": [
+        "走了几步又回头的牵挂",
+        "a lingering pull to turn back"
+      ],
+      "reply": [
+        "舍不得的是那件事，还是花进去的心思？",
+        "Would you miss the thing itself or regret the effort spent?"
+      ],
+      "voice": [
+        "红披风离那八只杯子还不远。再走一段，还是回去看看？这一步真难拿主意。",
+        "That red cloak is still close to the eight cups. Press on or go back for another look? It’s a hard step to take."
+      ]
+    }
+  },
+  "44": {
+    "image": [
+      "一个人抱臂坐着，身后九只杯子摆得整整齐齐。",
+      "A figure sits with folded arms and nine cups arranged in a row behind."
+    ],
+    "upright": {
+      "core": [
+        "有件事挺合自己的心意，可以慢慢享受了。",
+        "Something feels just right and deserves to be enjoyed."
+      ],
+      "shadow": [
+        "光顾自己满意，容易忘了问同桌的人。",
+        "Contentment can distract you from others at the table."
+      ],
+      "misread": [
+        "这回如了愿，下一桩还得另看。",
+        "One wish coming true tells us little about the next."
+      ],
+      "domains": {
+        "general": [
+          [
+            "惦记了很久的小享受有了空档。",
+            "自己挑时间能过得格外惬意。",
+            "留一顿饭专吃爱吃的东西。"
+          ],
+          [
+            "There’s time for a long-awaited treat.",
+            "Choosing your own moment could make it sweeter.",
+            "Plan a meal of your favourites."
+          ]
+        ],
+        "love": [
+          [
+            "越来越清楚什么样的相处让自己开心。",
+            "说得具体，对方才知道这份快乐从哪儿来。",
+            "提一件还想一起做的事。"
+          ],
+          [
+            "You’re getting a feel for what makes you happy together.",
+            "Specifics can help someone understand your pleasure.",
+            "Mention one thing you’d enjoy doing again."
+          ]
+        ],
+        "study": [
+          [
+            "练到能独自做出喜欢的作品了。",
+            "自己看得顺眼也是很实在的鼓励。",
+            "把最得意的一页留在手边。"
+          ],
+          [
+            "Practice is beginning to show in work you enjoy.",
+            "Your own satisfaction can be powerful encouragement.",
+            "Keep a favourite page nearby."
+          ]
+        ],
+        "career": [
+          [
+            "有一部分工作做得特别称心。",
+            "找到其中的乐趣能帮你挑下一份差事。",
+            "记下最愿意再做的那一步。"
+          ],
+          [
+            "One part of the job feels especially satisfying.",
+            "The pleasure in it could guide the next assignment.",
+            "Note the step you’d most enjoy repeating."
+          ]
+        ],
+        "money": [
+          [
+            "攒下的钱终于够一件想要的东西。",
+            "预算留有余地，花起来也就更自在。",
+            "付完日常账单再好好挑一件。"
+          ],
+          [
+            "Savings have reached the price of a treat.",
+            "A little margin makes spending more comfortable.",
+            "Cover the bills first and enjoy choosing."
+          ]
+        ],
+        "friendship": [
+          [
+            "和合得来的人待着，不必时时找话说。",
+            "舒服的沉默也是交情的一部分。",
+            "约朋友一起做件都喜欢的闲事。"
+          ],
+          [
+            "With good company there’s no need to fill every silence.",
+            "Comfortable quiet can deepen a friendship.",
+            "Invite a friend to share a favourite pastime."
+          ]
+        ],
+        "choice": [
+          [
+            "按自己的口味挑，这份安排很讨人喜欢。",
+            "由自己衡量快不快乐，答案就清楚些。",
+            "挑出最让自己期待的那一刻。"
+          ],
+          [
+            "The arrangement suits your personal taste.",
+            "Your own measure of enjoyment could clarify the choice.",
+            "Pick the moment you’d most look forward to."
+          ]
+        ]
+      },
+      "thread": [
+        "如愿以后的那份满足",
+        "the pleasure of having your wish"
+      ],
+      "reply": [
+        "多享受一会儿，下一个愿望晚点许也好。",
+        "Enjoy this one for a while before making another wish."
+      ],
+      "voice": [
+        "九只杯子整整齐齐摆在身后。瞧他抱着胳膊坐在当中，多称心呀。",
+        "Nine cups lined up behind him. Look at the way he sits there with folded arms, pleased as punch."
+      ]
+    },
+    "reversed": {
+      "core": [
+        "盼了半天，到手的高兴却很短。",
+        "The pleasure of a long-awaited treat fades quickly."
+      ],
+      "shadow": [
+        "急着再添一样，很难弄清先前差在哪儿。",
+        "Chasing the next one can obscure what was missing."
+      ],
+      "misread": [
+        "觉得少了点什么也不必责怪自己。",
+        "A sense of disappointment deserves no blame."
+      ],
+      "alternative": [
+        "也许真正让人满足的事很简单，没必要摆出来给别人看。",
+        "Real contentment might be simpler and more private than expected."
+      ],
+      "domains": {
+        "general": [
+          [
+            "日程排满了喜欢的事，玩起来却有点赶。",
+            "忙着奔下一场，眼前的滋味就淡了。",
+            "挑一件慢慢享受吧。"
+          ],
+          [
+            "A calendar full of pleasures feels hurried.",
+            "Looking ahead can dull the moment.",
+            "Pick one thing to savour."
+          ]
+        ],
+        "love": [
+          [
+            "约会照着想象安排了，感受却有差别。",
+            "一心想把约会安排好，容易忘了问彼此过得开不开心。",
+            "聊聊哪一刻最自在。"
+          ],
+          [
+            "A date looks as planned yet feels different.",
+            "A polished occasion can hide how each person feels.",
+            "Talk about the moment you felt most at ease."
+          ]
+        ],
+        "study": [
+          [
+            "拿到想要的分数，兴奋却没维持多久。",
+            "只盯着成绩很难知道还想学什么。",
+            "找回一道曾让你忘了时间的题。"
+          ],
+          [
+            "A hoped-for mark brings brief delight.",
+            "Marks alone give little guidance on what to learn next.",
+            "Revisit a problem that made you lose track of time."
+          ]
+        ],
+        "career": [
+          [
+            "做成了盼着的事却没多少满足感。",
+            "名头合心意，日常工作未必合拍。",
+            "分清你喜欢成果还是也喜欢过程。"
+          ],
+          [
+            "A long-awaited accomplishment feels oddly flat.",
+            "A title may suit you better than the daily duties.",
+            "Consider how much you enjoyed getting there."
+          ]
+        ],
+        "money": [
+          [
+            "买来时很高兴，没几天就闲置了。",
+            "接着买相似的东西可能又只新鲜一阵。",
+            "下回先想好一周会用几次。"
+          ],
+          [
+            "A delightful purchase soon sits idle.",
+            "Another similar item could lose its appeal just as fast.",
+            "Estimate weekly use before buying again."
+          ]
+        ],
+        "friendship": [
+          [
+            "聚会处处合自己的意，朋友却没怎么参与。",
+            "同一种乐趣未必人人都爱。",
+            "下次让别人挑一回去处。"
+          ],
+          [
+            "A favourite gathering involves little input from friends.",
+            "Tastes may vary across the group.",
+            "Let someone else choose the next outing."
+          ]
+        ],
+        "choice": [
+          [
+            "最叫人兴奋的那一段也许过得很快。",
+            "最初的兴奋很难代表往后的日子。",
+            "看看头一周过后还有什么让人期待。"
+          ],
+          [
+            "The most exciting part could be over quickly.",
+            "Early excitement can be a poor guide to daily life.",
+            "See what you’d look forward to after the first week."
+          ]
+        ]
+      },
+      "thread": [
+        "比预想短暂的欢喜",
+        "a fleeting pleasure"
+      ],
+      "reply": [
+        "东西已经到手，想要的那份感觉也来了吗？",
+        "Once you have it, does it feel the way you hoped?"
+      ],
+      "voice": [
+        "九只金杯摆得够漂亮了。我倒想问问，真挑一杯来喝，他最喜欢哪一杯？",
+        "Nine handsome cups make quite a display. I wonder which one he’d actually enjoy drinking from."
+      ]
+    }
+  },
+  "45": {
+    "image": [
+      "彩虹上排着十只杯子，下面有人举起双手，孩子们在跳舞。",
+      "Ten cups arc across a rainbow above raised hands and dancing children."
+    ],
+    "upright": {
+      "core": [
+        "大家盼着的日子有了相似的轮廓。",
+        "A shared picture of a good life is emerging."
+      ],
+      "shadow": [
+        "一心想和和美美，小小的不满就难说出口。",
+        "A wish for harmony can silence small concerns."
+      ],
+      "misread": [
+        "同样的归属感可以有许多种过法。",
+        "Belonging can take many forms."
+      ],
+      "domains": {
+        "general": [
+          [
+            "平常一顿饭也能尝到团聚的滋味。",
+            "有人一起照应，忙完就有个安心的去处。",
+            "给惦记的人留个座。"
+          ],
+          [
+            "An ordinary meal can feel like a homecoming.",
+            "Mutual care makes a welcoming place after a busy day.",
+            "Save a seat for someone you miss."
+          ]
+        ],
+        "love": [
+          [
+            "对日常生活的期盼有了交集。",
+            "一起做件琐事能看出理想和现实合不合拍。",
+            "聊聊彼此想怎样过一个普通晚上。"
+          ],
+          [
+            "Your hopes for everyday life overlap.",
+            "A shared chore can test how well the picture fits.",
+            "Talk about an ordinary evening you’d each enjoy."
+          ]
+        ],
+        "study": [
+          [
+            "有人乐意陪你走完一段学业。",
+            "身边人知道怎样帮忙，读书就安心些。",
+            "告诉他们什么时候最需要安静。"
+          ],
+          [
+            "Someone is ready to see you through a stretch of study.",
+            "Knowing how to help makes it easier for others to give you space.",
+            "Tell them when you most need quiet."
+          ]
+        ],
+        "career": [
+          [
+            "一群人想做成同一件有意义的事。",
+            "知道成品能帮到谁，分工就有了共同的方向。",
+            "把用过成品的人的回话念给大家听。"
+          ],
+          [
+            "The team cares about a shared purpose.",
+            "Knowing who benefits could guide the work.",
+            "Read a user’s response aloud to the group."
+          ]
+        ],
+        "money": [
+          [
+            "共同生活的人有了想一起攒钱办的事。",
+            "说清想要的日子就容易排出花钱的先后。",
+            "让每个人选一项最想保留的开销。"
+          ],
+          [
+            "A shared household has a goal to save for.",
+            "Knowing what daily life you want can help you decide what to pay for first.",
+            "Let each person name an expense they’d keep."
+          ]
+        ],
+        "friendship": [
+          [
+            "几个朋友慢慢成了可以互相照应的一家人。",
+            "连平淡日子也有人作伴。",
+            "定个常常能聚在一起的小习惯。"
+          ],
+          [
+            "Friends are becoming family to one another.",
+            "Even uneventful days could come with company.",
+            "Start a small tradition of getting together."
+          ]
+        ],
+        "choice": [
+          [
+            "照这份打算，在乎的人也有地方安顿。",
+            "大家都愿意参与才撑得起这幅图景。",
+            "问问每个人最盼的是什么。"
+          ],
+          [
+            "The plan has room for people you care about.",
+            "That picture depends on willing participation.",
+            "Ask what each person looks forward to."
+          ]
+        ]
+      },
+      "thread": [
+        "大家都盼着过的日子",
+        "a shared picture of a good life"
+      ],
+      "reply": [
+        "平平常常的一顿饭，也能看出谁把谁放在心上。",
+        "An ordinary meal can show how people look after each other."
+      ],
+      "voice": [
+        "大人仰头望着彩虹里的十只杯子。孩子们可等不及，已经拉着手跳起舞了。",
+        "The grown-ups look up at ten cups in a rainbow. The children are already dancing hand in hand."
+      ]
+    },
+    "reversed": {
+      "core": [
+        "嘴上说着同一个愿望，心里想的日子却有出入。",
+        "One shared wish can hide very different ideas of daily life."
+      ],
+      "shadow": [
+        "硬凑成一幅和气的样子，反而难谈真正的需要。",
+        "Keeping up a happy picture makes real needs harder to discuss."
+      ],
+      "misread": [
+        "各有打算也能继续互相照应。",
+        "Different aims can coexist with mutual care."
+      ],
+      "alternative": [
+        "也许大家正放下旧规矩，另找舒服的团聚方式。",
+        "You may be finding a more comfortable way to be together."
+      ],
+      "domains": {
+        "general": [
+          [
+            "盼着团聚的人对怎么过这一天各有想法。",
+            "把所有人都安排在一起反倒让谁也歇不好。",
+            "留一段各自活动的时间。"
+          ],
+          [
+            "Everyone pictures the reunion differently.",
+            "A full group schedule can leave everyone tired.",
+            "Allow some time apart."
+          ]
+        ],
+        "love": [
+          [
+            "说起以后都很向往，细问起来却有些差别。",
+            "住哪儿和怎样相处还得慢慢磨合。",
+            "从最常一起做的事谈起。"
+          ],
+          [
+            "A shared future sounds lovely until the details emerge.",
+            "Where and how to spend time may need discussion.",
+            "Start with what you do together most often."
+          ]
+        ],
+        "study": [
+          [
+            "身边人盼着的方向和自己想学的有距离。",
+            "一味报喜，真正的困难就没人知道。",
+            "拿一份自己在做的功课给他们看。"
+          ],
+          [
+            "Others’ hopes differ from what you’d like to study.",
+            "Sharing only good news can hide real difficulties.",
+            "Show them a piece of work you’re doing."
+          ]
+        ],
+        "career": [
+          [
+            "嘴上都说目标一致，交出来的东西却差得远。",
+            "为了不伤和气，分歧容易拖到最后。",
+            "让大家各画一下心里的成品。"
+          ],
+          [
+            "The team shares a goal but delivers very different work.",
+            "Politeness can postpone disagreement until the finish.",
+            "Ask each person to sketch the intended result."
+          ]
+        ],
+        "money": [
+          [
+            "共同预算里藏着不同的生活习惯。",
+            "一笔看似多余的开销也许是另一个人的日常需要。",
+            "听听每项开销背后的用处。"
+          ],
+          [
+            "A shared budget hides different habits.",
+            "One person’s extra may be another’s everyday need.",
+            "Ask what each expense actually covers."
+          ]
+        ],
+        "friendship": [
+          [
+            "朋友们还想照旧常聚，生活安排却都变了。",
+            "硬守旧约定容易让缺席的人内疚。",
+            "找个更松快的见面频率。"
+          ],
+          [
+            "Friends want the old gatherings despite changing schedules.",
+            "A rigid tradition can make absentees feel guilty.",
+            "Try a gentler rhythm of visits."
+          ]
+        ],
+        "choice": [
+          [
+            "亲近的人挺满意，自己却有些勉强。",
+            "照单全收容易把私下的不情愿留到以后。",
+            "挑一项能商量的条件先谈。"
+          ],
+          [
+            "People close to you are keen but you have reservations.",
+            "Going along quietly could leave regrets for later.",
+            "Start with one negotiable condition."
+          ]
+        ]
+      },
+      "thread": [
+        "说到往后才显出的分歧",
+        "differences that surface in plans for the future"
+      ],
+      "reply": [
+        "把各自盼着的日子说得细些，才知道哪里合得来。",
+        "A few everyday details could reveal where your hopes overlap."
+      ],
+      "voice": [
+        "同一弯彩虹底下，有人仰头看，有人顾着跳舞。说到好日子，想的未必一样。",
+        "Under one rainbow some look up and others dance. A happy life can look different to each of them."
+      ]
+    }
+  },
+  "46": {
+    "image": [
+      "侍从盯着杯口，一条鱼探出头来。",
+      "A young figure watches a fish pop its head out of a cup."
+    ],
+    "upright": {
+      "core": [
+        "一句意想不到的话让心里的小念头冒了头。",
+        "An unexpected remark brings a tender thought to the surface."
+      ],
+      "shadow": [
+        "只在心里想，那点新鲜劲儿很快就溜走了。",
+        "A fresh idea can slip away if it stays in your head."
+      ],
+      "misread": [
+        "小小的表示也可以很真诚。",
+        "A small gesture can be quite sincere."
+      ],
+      "domains": {
+        "general": [
+          [
+            "寻常事里冒出个好玩的念头。",
+            "顺手记下来，说不定能画成一张小画。",
+            "趁还没忘在纸角勾两笔。"
+          ],
+          [
+            "An ordinary moment sparks a playful thought.",
+            "It could grow into a little picture.",
+            "Sketch it in a corner before it slips away."
+          ]
+        ],
+        "love": [
+          [
+            "有点喜欢，又有点不好意思说。",
+            "一句轻巧的问候能试出交谈是否自在。",
+            "捎去一句只有你们听得懂的玩笑。"
+          ],
+          [
+            "A little fondness comes with a touch of shyness.",
+            "A light greeting could test how easy conversation feels.",
+            "Send a joke the two of you share."
+          ]
+        ],
+        "study": [
+          [
+            "一个听起来古怪的问题引出了兴趣。",
+            "顺着好奇心也许能找到新题目。",
+            "把那句疑问拿去请教老师。"
+          ],
+          [
+            "An odd question stirs curiosity.",
+            "Following it could uncover a fresh topic.",
+            "Take that question to a teacher."
+          ]
+        ],
+        "career": [
+          [
+            "闲谈中有人冒出一个别出心裁的点子。",
+            "留点玩心，常见的差事也能换个做法。",
+            "画一张粗略的草图给同伴看。"
+          ],
+          [
+            "A casual chat brings out a surprising idea.",
+            "A little play could freshen up a routine job.",
+            "Show a rough sketch to a colleague."
+          ]
+        ],
+        "money": [
+          [
+            "想花点小钱表达心意。",
+            "亲手做的小物件也许更合收礼人的趣味。",
+            "看看手边的材料够做什么。"
+          ],
+          [
+            "There’s an urge to spend a little on a kind gesture.",
+            "A handmade gift might suit the recipient better.",
+            "See what you could make from what’s nearby."
+          ]
+        ],
+        "friendship": [
+          [
+            "一条有趣的消息给新交情开了头。",
+            "愿意陪对方聊些古怪的小爱好，话就多了。",
+            "问问这份爱好是怎么来的。"
+          ],
+          [
+            "An amusing message opens a friendship.",
+            "An unusual hobby could give you plenty to discuss.",
+            "Ask how it began."
+          ]
+        ],
+        "choice": [
+          [
+            "乍听有点异想天开，仔细一想却让人心动。",
+            "稍微试试就知道乐趣能维持多久。",
+            "给它一次小规模试做的机会。"
+          ],
+          [
+            "An idea that sounds fanciful at first has real appeal.",
+            "A brief trial could reveal how long the fun lasts.",
+            "Give it a small rehearsal."
+          ]
+        ]
+      },
+      "thread": [
+        "意外冒头的灵感",
+        "an unexpected flash of inspiration"
+      ],
+      "reply": [
+        "这点子来得有趣，先别嫌它古怪。",
+        "Give that odd little idea a chance."
+      ],
+      "voice": [
+        "侍从捧起杯子，倒有条鱼探头来看他。好点子有时候就这么不打招呼地来了。",
+        "The page looks into the cup and a fish looks back. Some ideas turn up without knocking."
+      ]
+    },
+    "reversed": {
+      "core": [
+        "真心话到了嘴边，却变成了一句玩笑。",
+        "A sincere thought comes out as a joke."
+      ],
+      "shadow": [
+        "藏得太好，等回音的人也不知道该怎么接。",
+        "A well-hidden feeling can leave someone unsure how to respond."
+      ],
+      "misread": [
+        "有点害羞还可以慢慢表达。",
+        "Shyness leaves room for a gradual approach."
+      ],
+      "alternative": [
+        "有时是想得很美，手上还做不出那份感觉。",
+        "Or the idea may be lovelier than you can quite capture yet."
+      ],
+      "domains": {
+        "general": [
+          [
+            "想把一件小事做得漂亮，动手却不太顺。",
+            "怕人笑话容易半途收起来。",
+            "先留一份只给自己看的草稿。"
+          ],
+          [
+            "A lovely idea proves fiddly to make.",
+            "Embarrassment could cut the attempt short.",
+            "Keep a private first draft."
+          ]
+        ],
+        "love": [
+          [
+            "想试探对方的反应，又怕人当真。",
+            "忽近忽远的玩笑容易把诚意也藏起来。",
+            "挑一句不必事后收回的话说。"
+          ],
+          [
+            "Curiosity about a response comes with fear of being taken seriously.",
+            "Mixed signals can disguise affection.",
+            "Say one thing you won’t need to take back."
+          ]
+        ],
+        "study": [
+          [
+            "脑子里有画面，下笔就走了样。",
+            "跟完成的范例比容易泄气。",
+            "拆出一个细节单独练。"
+          ],
+          [
+            "The picture in your head won’t quite reach the page.",
+            "Finished examples can be discouraging.",
+            "Practise one detail on its own."
+          ]
+        ],
+        "career": [
+          [
+            "有个新想法，开会时却没好意思提。",
+            "憋到定稿以后才说就很难试了。",
+            "先私下拿给一位同事听听。"
+          ],
+          [
+            "An idea goes unspoken at a meeting.",
+            "It may be hard to try after sign-off.",
+            "Sound out one colleague in private."
+          ]
+        ],
+        "money": [
+          [
+            "本想随手送个小礼，越挑越超出预算。",
+            "怕显得不够用心，容易多花冤枉钱。",
+            "用一句亲手写的话补上心意。"
+          ],
+          [
+            "A small gift keeps growing in price.",
+            "Worry about seeming careless can lead to overspending.",
+            "Add a handwritten thought instead."
+          ]
+        ],
+        "friendship": [
+          [
+            "想和朋友说件在意的事，又怕被打趣。",
+            "绕着说容易让人跟着开玩笑。",
+            "开头就请朋友认真听一会儿。"
+          ],
+          [
+            "A personal matter feels risky to share for fear of teasing.",
+            "Hinting might invite more jokes.",
+            "Ask for a serious ear at the outset."
+          ]
+        ],
+        "choice": [
+          [
+            "想法还很嫩，几句质疑就容易让人没了底气。",
+            "害怕被笑会让人过早放弃。",
+            "先把它画完整再给人看。"
+          ],
+          [
+            "A few doubts could shake confidence in this young idea.",
+            "Fear of ridicule could rule it out too soon.",
+            "Finish the sketch before showing anyone."
+          ]
+        ]
+      },
+      "thread": [
+        "怕出丑的那点犹豫",
+        "the fear of looking foolish"
+      ],
+      "reply": [
+        "不妨先找个肯认真听的人试着讲讲。",
+        "Try it out with someone who’ll give you a fair hearing."
+      ],
+      "voice": [
+        "鱼都探出杯口了，侍从还在瞧它。心里的小念头真要说给人听，倒有点害羞。",
+        "A fish peeks out of the cup. That’s about as far as a shy little thought sometimes gets."
+      ]
+    }
+  },
+  "47": {
+    "image": [
+      "骑士托杯骑着白马，缓缓靠近一条溪流。",
+      "A knight carries a cup on a white horse approaching a stream."
+    ],
+    "upright": {
+      "core": [
+        "一份心意正要化成邀请，想走近真正喜欢的事。",
+        "A feeling is turning into an invitation to pursue something dear."
+      ],
+      "shadow": [
+        "话说得漂亮，也得看看往后拿什么兑现。",
+        "Fine words need a way to be kept."
+      ],
+      "misread": [
+        "真诚地发出邀请仍要等对方答复。",
+        "A heartfelt invitation still awaits an answer."
+      ],
+      "domains": {
+        "general": [
+          [
+            "一件期待已久的事值得专程去一趟。",
+            "认真安排的小细节会让路上也有乐趣。",
+            "给这次出门挑条自己喜欢的路。"
+          ],
+          [
+            "Something long anticipated merits a special trip.",
+            "Thoughtful details could make the journey a pleasure.",
+            "Choose a route you love."
+          ]
+        ],
+        "love": [
+          [
+            "想认真约对方度过一段特别的时间。",
+            "记得对方的小喜好比讲排场更动人。",
+            "按彼此的兴趣定一次约会。"
+          ],
+          [
+            "There’s a wish to make time together special.",
+            "Remembering a preference could mean more than a grand gesture.",
+            "Plan a date around shared interests."
+          ]
+        ],
+        "study": [
+          [
+            "有个题目和你在意的事连到了一起。",
+            "真心想知道答案，读资料就有了耐心。",
+            "写封信向熟悉这门学问的人请教。"
+          ],
+          [
+            "A topic touches something you care about.",
+            "Genuine interest can sustain patient reading.",
+            "Write to someone who knows the subject."
+          ]
+        ],
+        "career": [
+          [
+            "想争取的工作和自己的志趣很合。",
+            "说清为什么在乎这件事能让申请更动人。",
+            "附上一件能说明这份心意的作品。"
+          ],
+          [
+            "A role appeals to your values.",
+            "Explaining why it matters could strengthen an application.",
+            "Include a work sample that shows that commitment."
+          ]
+        ],
+        "money": [
+          [
+            "想为一次有意义的经历专门留笔钱。",
+            "安排得早就有余地照顾细节。",
+            "把最惦记的那项费用先查清。"
+          ],
+          [
+            "A meaningful experience feels worth saving for.",
+            "Planning early leaves room for special touches.",
+            "Check the cost of the part you care about most."
+          ]
+        ],
+        "friendship": [
+          [
+            "一份用心的邀请能接上中断的来往。",
+            "提到从前聊过的小事，开口会自然些。",
+            "约朋友去那个说过要一起去的地方。"
+          ],
+          [
+            "A thoughtful invitation could renew contact.",
+            "A detail from an old conversation makes an easy opening.",
+            "Visit the place you once discussed going together."
+          ]
+        ],
+        "choice": [
+          [
+            "有机会把自己相信的事做出来。",
+            "心里的认同能支撑一些额外的辛苦。",
+            "看清每天做的事和初衷有多近。"
+          ],
+          [
+            "There’s a chance to act on a belief.",
+            "Conviction could sustain some extra effort.",
+            "Check how closely daily tasks match that aim."
+          ]
+        ]
+      },
+      "thread": [
+        "一份花了心思的邀请",
+        "a thoughtful invitation"
+      ],
+      "reply": [
+        "愿意为一件事特地腾出空，也是种诚意。",
+        "Making time is one way to show you mean it."
+      ],
+      "voice": [
+        "白马抬脚抬得这么轻，骑士手里还端着杯子。带着一份心意赶路，得稳当些。",
+        "That white horse steps so gently. When you’re carrying a cup for someone, it pays to ride with care."
+      ]
+    },
+    "reversed": {
+      "core": [
+        "心里描绘得太美，答应的事有些难办到。",
+        "A lovely picture has led to difficult promises."
+      ],
+      "shadow": [
+        "跟着一时的感受走，安排就容易反复。",
+        "Plans can shift with each passing feeling."
+      ],
+      "misread": [
+        "一句好听的话还要靠往后的行动来印证。",
+        "Time and action will tell how a promise holds up."
+      ],
+      "alternative": [
+        "也许原本真想赴约，临到出发又有些退缩。",
+        "A sincere wish to go may also meet last-minute hesitation."
+      ],
+      "domains": {
+        "general": [
+          [
+            "兴头上许下的安排和手里的时间对不上。",
+            "改了又改，原先的期待也会磨掉。",
+            "只留下确实能办到的那一项。"
+          ],
+          [
+            "Enthusiastic plans outstrip available time.",
+            "Repeated changes can wear down anticipation.",
+            "Keep the one thing you can deliver."
+          ]
+        ],
+        "love": [
+          [
+            "想象中的浪漫和实际见面的安排差了些。",
+            "好听的约定也许还没有落实到日子。",
+            "留意双方是否真的腾出了时间。"
+          ],
+          [
+            "Romantic hopes and actual plans differ.",
+            "A lovely promise may still lack a date.",
+            "Notice whether both of you make time."
+          ]
+        ],
+        "study": [
+          [
+            "喜欢这门课的想象多过每天的练习。",
+            "只挑动人的部分看，基础就有些空。",
+            "给最普通的一项练习留点工夫。"
+          ],
+          [
+            "The idea of a subject appeals more than the daily practice.",
+            "Favourite passages alone leave gaps in the basics.",
+            "Allow time for one ordinary exercise."
+          ]
+        ],
+        "career": [
+          [
+            "一份邀请听着动人，具体职责却不清楚。",
+            "只凭谈得投机就答应，往后容易为难。",
+            "请对方写清每天要做的事。"
+          ],
+          [
+            "An appealing offer is vague about duties.",
+            "Good rapport alone can lead to an awkward commitment.",
+            "Ask for the daily tasks in writing."
+          ]
+        ],
+        "money": [
+          [
+            "想把一次纪念办得尽善尽美。",
+            "为了气氛添的花费很容易没了头。",
+            "定下最多肯花的数再挑地方。"
+          ],
+          [
+            "A special occasion feels worth perfecting.",
+            "Spending on atmosphere can grow quickly.",
+            "Set a limit before choosing a venue."
+          ]
+        ],
+        "friendship": [
+          [
+            "热情约了好几回，见面的日子却总在变。",
+            "再动听的邀请也经不起次次落空。",
+            "下一次等时间确定再开口。"
+          ],
+          [
+            "Warm invitations keep changing dates.",
+            "Repeated cancellations can dull even a lovely offer.",
+            "Wait for a firm date before inviting again."
+          ]
+        ],
+        "choice": [
+          [
+            "关于这条路，有个很动人的说法。",
+            "想得太远就忘了问头一步怎么走。",
+            "问清那些好听的约定要怎么落实。"
+          ],
+          [
+            "There’s a lovely story about where this road leads.",
+            "Looking too far ahead can obscure the first step.",
+            "Ask how those lovely promises would be kept."
+          ]
+        ]
+      },
+      "thread": [
+        "迟迟没落实的漂亮约定",
+        "a lovely promise still waiting for action"
+      ],
+      "reply": [
+        "说得再动听，也得有人腾出手来办。",
+        "Even the sweetest promise needs someone to follow through."
+      ],
+      "voice": [
+        "骑士手里的杯子端得真好看。要把这份心意送过去，前头还有条溪得过呢。",
+        "The knight makes a fine sight holding that cup. There’s still a stream to cross before the offer reaches anyone."
+      ]
+    }
+  },
+  "48": {
+    "image": [
+      "王后坐在水边，凝视手中带盖的雕花杯。",
+      "A queen sits by the water gazing at an ornate lidded cup."
+    ],
+    "upright": {
+      "core": [
+        "话音里一点轻微的变化也能听得出来。",
+        "Even a slight change of tone stands out."
+      ],
+      "shadow": [
+        "太顾着体会别人的心情，容易忘了自己的感受。",
+        "Close attention to others can eclipse your own feelings."
+      ],
+      "misread": [
+        "听出一点情绪，仍要等当事人说清来由。",
+        "Only the speaker can explain what lies behind a change of tone."
+      ],
+      "domains": {
+        "general": [
+          [
+            "有人话说到一半就停住了。",
+            "安静陪一会儿，比赶着接话更能让人自在。",
+            "把手里的事放下听听。"
+          ],
+          [
+            "Someone pauses in the middle of a thought.",
+            "A little quiet company could put them at ease.",
+            "Put down what you’re doing and listen."
+          ]
+        ],
+        "love": [
+          [
+            "相处时对细微的情绪变化格外敏锐。",
+            "愿意听完一段难说的话能让彼此更亲近。",
+            "轻声问问对方愿不愿意多说些。"
+          ],
+          [
+            "Subtle shifts of feeling stand out when you’re together.",
+            "Listening through a difficult thought could bring you closer.",
+            "Ask gently whether they’d like to say more."
+          ]
+        ],
+        "study": [
+          [
+            "读到人物没说完的话，心里有了自己的体会。",
+            "顺着这份感受能读出文字的细微差别。",
+            "找几处原文看看是什么打动了你。"
+          ],
+          [
+            "A character’s unfinished thought stays with you.",
+            "That feeling could reveal shades of meaning.",
+            "Find the lines that moved you."
+          ]
+        ],
+        "career": [
+          [
+            "经手的事需要仔细听人讲难处。",
+            "没写进要求的小细节可能很有用。",
+            "用自己的话复述一遍请人确认。"
+          ],
+          [
+            "The work calls for careful listening.",
+            "Small details missing from the brief could matter.",
+            "Check your understanding by saying it back in your own words."
+          ]
+        ],
+        "money": [
+          [
+            "想拿出一点钱照顾身边的人。",
+            "问清真正缺什么，心意才送得到地方。",
+            "让对方自己挑最需要的一样。"
+          ],
+          [
+            "You’d like to put some money towards someone’s care.",
+            "Knowing the actual need can make it count.",
+            "Let them choose what would help most."
+          ]
+        ],
+        "friendship": [
+          [
+            "朋友找你聊一件很私人的事。",
+            "肯替人保留一点安静，信任就有了着落。",
+            "先问朋友想听主意还是只想说说。"
+          ],
+          [
+            "A friend has something personal to discuss.",
+            "A quiet space can give trust room to grow.",
+            "Ask whether they want ideas or simply a listening ear."
+          ]
+        ],
+        "choice": [
+          [
+            "乍看挺合意，心里却有处说不清的别扭。",
+            "细微的不自在也许指向没谈妥的条件。",
+            "顺着那点不安问一句缘由。"
+          ],
+          [
+            "The plan appeals at first glance yet something feels a little off.",
+            "A trace of unease could point to an unsettled condition.",
+            "Explore what brought that feeling on."
+          ]
+        ]
+      },
+      "thread": [
+        "话音里细小的变化",
+        "a slight change of tone"
+      ],
+      "reply": [
+        "一句话说到一半，不妨等等后半句。",
+        "Give a half-finished thought time to come out."
+      ],
+      "voice": [
+        "这只杯子有盖，里头什么样咱们看不见。王后倒肯坐在水边，慢慢瞧个仔细。",
+        "We can’t see inside that lidded cup. The queen seems happy to sit by the water and give it her full attention."
+      ]
+    },
+    "reversed": {
+      "core": [
+        "别人的心事听得多，自己的那一份反倒难辨认。",
+        "Other people’s concerns can blur your own."
+      ],
+      "shadow": [
+        "处处替人设想，容易连答案也替人填上。",
+        "Trying to anticipate everything can mean answering for someone else."
+      ],
+      "misread": [
+        "关心一个人也可以把决定留给对方。",
+        "Care can leave a decision in the other person’s hands."
+      ],
+      "alternative": [
+        "也许自己的感受太深，一时还找不到合适的话。",
+        "Your own feelings may also run deeper than words can reach yet."
+      ],
+      "domains": {
+        "general": [
+          [
+            "听人诉完苦，回家还在替人发愁。",
+            "心思一直搁在别人那里就顾不上休息。",
+            "出去走一走再决定还能帮多少。"
+          ],
+          [
+            "Someone else’s troubles follow you home.",
+            "Carrying them leaves little room for rest.",
+            "Take a walk before deciding how much more to offer."
+          ]
+        ],
+        "love": [
+          [
+            "对方一沉默就容易往自己身上想。",
+            "反复猜心思会把两个人都弄累。",
+            "把听见的话和自己的担忧分开说。"
+          ],
+          [
+            "Silence feels easy to take personally.",
+            "Constant guessing can exhaust both of you.",
+            "Separate what you heard from what you fear."
+          ]
+        ],
+        "study": [
+          [
+            "老师一句评语让人难受了很久。",
+            "只记得语气就容易漏掉能改的地方。",
+            "请老师举个具体的修改例子。"
+          ],
+          [
+            "A teacher’s comment lingers painfully.",
+            "The tone could obscure a useful correction.",
+            "Ask for an example of a revision."
+          ]
+        ],
+        "career": [
+          [
+            "别人的急事一来，自己的活儿就得往后放。",
+            "次次接下求助很难守住交期。",
+            "约定一个专门答疑的时段。"
+          ],
+          [
+            "Other people’s emergencies keep displacing your work.",
+            "Always being available can threaten deadlines.",
+            "Set aside a regular time for questions."
+          ]
+        ],
+        "money": [
+          [
+            "一听到别人的难处就想替人付钱。",
+            "心软时容易忘记自己也有账要结。",
+            "看看付完必要开销还剩多少再答应。"
+          ],
+          [
+            "Hearing someone’s difficulty makes you want to pay.",
+            "Generosity can obscure your own bills.",
+            "Check what remains after essentials before promising help."
+          ]
+        ],
+        "friendship": [
+          [
+            "在朋友的争执里两边都想照顾。",
+            "替双方传话很容易夹在中间。",
+            "让朋友直接把话说给彼此听。"
+          ],
+          [
+            "You feel for both friends in a dispute.",
+            "Carrying messages can trap you in the middle.",
+            "Encourage them to speak directly."
+          ]
+        ],
+        "choice": [
+          [
+            "替别人考虑了一圈，唯独漏了自己。",
+            "处处替人着想，出力最多的也许是你。",
+            "把自己的需要也写进条件里。"
+          ],
+          [
+            "You’ve considered everyone except yourself.",
+            "Accommodating everyone could leave you most of the work.",
+            "Include your own needs among the requirements."
+          ]
+        ]
+      },
+      "thread": [
+        "替别人操心的疲惫",
+        "the weariness of carrying other people’s worries"
+      ],
+      "reply": [
+        "把自己的难处也说一说，别让人以为你从来不累。",
+        "Say what’s hard for you too, so people know you need a rest."
+      ],
+      "voice": [
+        "王后光顾着端详手里的杯子，海水都快碰着脚尖啦。也该低头看看自己了。",
+        "The queen’s absorbed in that cup, with the waves nearly touching her toes. How about a glance at her own feet?"
+      ]
+    }
+  },
+  "49": {
+    "image": [
+      "国王稳坐在海上的石座上，一手持杯，一手握权杖。",
+      "A king sits on a stone throne at sea holding a cup and a sceptre."
+    ],
+    "upright": {
+      "core": [
+        "心里有波澜，说话办事仍能拿得稳。",
+        "Even with strong feelings there’s room for a measured response."
+      ],
+      "shadow": [
+        "习惯了稳住场面，别人就难看见你也需要照顾。",
+        "Always steadying others can hide your need for care."
+      ],
+      "misread": [
+        "能稳住情绪的人也有很深的感受。",
+        "A calm manner can hold deep feelings."
+      ],
+      "domains": {
+        "general": [
+          [
+            "碰上令人心烦的事，仍有余地慢慢答话。",
+            "语气稳一点能给彼此留个台阶。",
+            "等最急的那阵过去再回信。"
+          ],
+          [
+            "An irritating moment leaves room for a measured reply.",
+            "A steady tone could ease the way for both sides.",
+            "Let the first rush pass before replying."
+          ]
+        ],
+        "love": [
+          [
+            "在乎对方，也愿意把难听的话听完。",
+            "分歧中还肯好好说话能让人安心。",
+            "先讲自己的感受，再商量怎么办。"
+          ],
+          [
+            "Caring includes hearing something difficult.",
+            "Kindness during disagreement can feel reassuring.",
+            "Share how you feel before discussing what to do."
+          ]
+        ],
+        "study": [
+          [
+            "临场紧张的时候仍记得平时练过的步骤。",
+            "先稳住熟悉的部分有助于找回思路。",
+            "从最有把握的一题起笔。"
+          ],
+          [
+            "Familiar steps are still there under pressure.",
+            "Settling into one of them could bring the train of thought back.",
+            "Begin with a question you know well."
+          ]
+        ],
+        "career": [
+          [
+            "意见相左的时候需要有人稳住场面。",
+            "听清两边的苦处才好安排下一步。",
+            "让双方各说一件最需要解决的事。"
+          ],
+          [
+            "A disagreement calls for a steady voice.",
+            "Hearing both difficulties could clarify the next move.",
+            "Ask each side for its most pressing concern."
+          ]
+        ],
+        "money": [
+          [
+            "谈钱时有人情也有实际限度。",
+            "把两样都说清楚，往后相处更自在。",
+            "平静说明自己能承担的数目。"
+          ],
+          [
+            "A money discussion involves both care and practical limits.",
+            "Being clear about both could ease future contact.",
+            "Explain calmly what you can afford."
+          ]
+        ],
+        "friendship": [
+          [
+            "朋友遇到难处，你能陪着慢慢理清。",
+            "有人坐得住，难开口的话才说得下去。",
+            "听完再问对方需要哪种帮忙。"
+          ],
+          [
+            "You can sit with a friend through a difficult moment.",
+            "Patient company can make a hard story easier to tell.",
+            "Ask what help they’d like after hearing them out."
+          ]
+        ],
+        "choice": [
+          [
+            "心里已经动了念，也还听得进不同的意见。",
+            "等心情平稳些，更容易看出这份责任担不担得起。",
+            "留一晚想想这件事。"
+          ],
+          [
+            "You’re keen yet open to a different view.",
+            "A calm moment can help you judge whether you can carry the responsibility.",
+            "Sleep on the decision."
+          ]
+        ]
+      },
+      "thread": [
+        "难处面前的那份沉着",
+        "a steady hand in a difficult moment"
+      ],
+      "reply": [
+        "肯听完最不中听的那句，往往就知道该怎么回了。",
+        "Hearing out the hardest part can help you find a reply."
+      ],
+      "voice": [
+        "海上有浪，国王手里的杯子倒端得很稳。心里起点波澜，话也能慢慢说。",
+        "There’s quite a swell around the throne. See how steadily the king holds his cup? You can feel a lot and still speak gently."
+      ]
+    },
+    "reversed": {
+      "core": [
+        "表面上把事情稳住了，心里的话却越积越多。",
+        "Things look settled while feelings pile up inside."
+      ],
+      "shadow": [
+        "总说没事，旁人就不知道该在哪儿帮忙。",
+        "Constant reassurance leaves others unsure where to help."
+      ],
+      "misread": [
+        "一时说不出来也可以慢慢整理。",
+        "Words can take time to come."
+      ],
+      "alternative": [
+        "也可能近来情绪起伏大，连自己都难预料下一次反应。",
+        "Or feelings may be shifting so quickly that even your own reactions surprise you."
+      ],
+      "domains": {
+        "general": [
+          [
+            "答应时语气平静，心里却还有些介意。",
+            "小小不满攒久了容易在别处冒出来。",
+            "找个合适的时候补说一句真心话。"
+          ],
+          [
+            "A calm yes conceals some reservations.",
+            "Small irritations can surface elsewhere later.",
+            "Find a moment to add what you really feel."
+          ]
+        ],
+        "love": [
+          [
+            "为了不争执，一些感受被咽了回去。",
+            "对方很难从一句没事听出你真正的需要。",
+            "从最容易讲的那一点说起。"
+          ],
+          [
+            "Some feelings stay unspoken to avoid an argument.",
+            "Reassuring words can hide a real need.",
+            "Start with the easiest part to say aloud."
+          ]
+        ],
+        "study": [
+          [
+            "看起来还跟得上，私下却有点慌。",
+            "拖到最后才求助就少了练习时间。",
+            "挑最没把握的一处去问老师。"
+          ],
+          [
+            "Keeping up appearances can hide private worries.",
+            "Late requests for help leave little practice time.",
+            "Ask a teacher about the least familiar part."
+          ]
+        ],
+        "career": [
+          [
+            "负责安抚大家的人也快没耐心了。",
+            "积攒的火气容易落到无关的人身上。",
+            "把下一场难谈的会交给同伴主持。"
+          ],
+          [
+            "The usual peacemaker is running low on patience.",
+            "Frustration could spill onto someone uninvolved.",
+            "Ask a colleague to chair the next difficult meeting."
+          ]
+        ],
+        "money": [
+          [
+            "碍着情面没说出自己能负担的限度。",
+            "一笔勉强答应的开销会让人惦记很久。",
+            "付款前再谈一次分担的数目。"
+          ],
+          [
+            "Courtesy has kept a spending limit unspoken.",
+            "An uncomfortable commitment can weigh on you.",
+            "Revisit the split before anyone pays."
+          ]
+        ],
+        "friendship": [
+          [
+            "习惯当听众的人这回也有话想说。",
+            "一直装作从容，朋友未必知道你想被听见。",
+            "请朋友也留一会儿听你说。"
+          ],
+          [
+            "The usual listener has a story this time.",
+            "Composure can hide a wish to be heard.",
+            "Ask a friend to save a moment for your side."
+          ]
+        ],
+        "choice": [
+          [
+            "嘴上说着没意见，心里却还存着顾虑。",
+            "装得太公平，连自己的顾虑也容易漏掉。",
+            "私下写下最不想承受的后果。"
+          ],
+          [
+            "A polite answer hides some reservations.",
+            "Trying to sound impartial can obscure your concerns.",
+            "Write down privately which outcome you’d least like to face."
+          ]
+        ]
+      },
+      "thread": [
+        "藏在笑脸底下的委屈",
+        "hurt hidden behind a polite smile"
+      ],
+      "reply": [
+        "不必等到忍不住才让人知道你介意。",
+        "You can speak up well before you reach your limit."
+      ],
+      "voice": [
+        "国王坐得端端正正，宝座旁边的浪可没停。光看他坐得稳，哪知道心里动静有多大。",
+        "The king sits quite still while the sea churns beside his throne. A steady pose can hide a lot of turmoil."
+      ]
+    }
+  }
+}

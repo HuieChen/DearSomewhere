@@ -11,10 +11,10 @@ const TALKS := {
         ["咸鱼","那你来掌勺？围裙就挂在门边。","Want to take the pan? There’s an apron by the door."]],
     "cards":[
         ["Anne","这副也要数吗？","Shall I count this deck too?"],
-        ["夏透明","这副是我的。坐会儿？挑一张你看着顺眼的。","That one’s mine. Got a minute? Pick whichever card catches your eye."]],
+        ["夏透明","这副是我自己用的。坐会儿？你想问什么，我就照着摆。","That’s the deck I use. Have a seat. We’ll choose a spread once you’ve picked a question."]],
     "cards_return":[
-        ["Anne","上回你说可以挑一张。","You said I could pick a card."],
-        ["夏透明","当然。来，你挑。","Of course. Go on."]],
+        ["Anne","上回你说，要给我看牌。","You offered me a reading last time."],
+        ["夏透明","椅子还给你留着呢。坐下来慢慢想。","I’ve saved you a chair. Take your time."]],
     "answer_book":[
         ["Anne","我得把问题说出来吗？","Do I have to say my question out loud?"],
         ["夏透明","不用。上回我问的也没告诉你呀。","No. I kept mine to myself last time."]],
@@ -24,8 +24,8 @@ const TALKS := {
 }
 const ACCEPT := {
     "answer_book":["让我翻翻。","Let me try."],"kitchen":["我来掌勺。","I’ll take the pan."],
-    "after_trial":["好，我来。","Sure, I’m in."],"cards":["帮我看看今天吧。","What’s in the cards for me today?"],
-    "cards_return":["那我来挑。看看今天怎么样。","My pick, then. Let’s see how today looks."],"board":["我陪你下一盘。","I’ll play."]}
+    "after_trial":["好，我来。","Sure, I’m in."],"cards":["好啊，我想想问什么。","All right. Let me think of a question."],
+    "cards_return":["那我坐这儿了。","I’ll take that chair, then."],"board":["我陪你下一盘。","I’ll play."]}
 
 static func offer(host:Control, occasion:String, accepted:Callable, chat:=Callable())->void:
     var previous_portrait := ""
@@ -39,6 +39,10 @@ static func offer(host:Control, occasion:String, accepted:Callable, chat:=Callab
     paper.locale=host.preferences.values.language
     paper.set_meta("occasion",occasion)
     var turns:Array=TALKS[occasion]
+    var continuing:bool=occasion in ["cards","cards_return"] and host._tarot_session.get("phase","ready") in ["drawing","turning","result"]
+    if continuing:
+        turns=[["Anne","刚才那副牌还在吗？","Is our deck still out?"],
+            ["夏透明","在呢，一张也没动。","Right where you left it. I haven’t moved a card."]]
     var resident:String=turns.back()[0]
     var bindings:Dictionary=preload("res://scripts/campaign/campaign_art.gd").get_binding("portraits",{})
     var portrait:String=bindings.get(resident,SuppliedCast.portrait_key(resident))
@@ -62,7 +66,8 @@ static func offer(host:Control, occasion:String, accepted:Callable, chat:=Callab
         var english:bool=paper.locale=="en"
         var options:Array=[]
         if i==turns.size()-1:
-            options.append({"id":"accept","text":ACCEPT[occasion][int(english)]})
+            var reply:String=host._tr("那咱们接着看。","Let’s pick up where we left off.") if continuing else ACCEPT[occasion][int(english)]
+            options.append({"id":"accept","text":reply})
             if occasion in ["cards","cards_return"]:options.append({"id":"book","text":host._tr("我能翻翻旁边那本书吗？","May I look at the book beside you?")})
             if chat.is_valid():options.append({"id":"chat","text":host._tr("我想跟你聊一会儿。","I’d like to stay and talk.")})
             var errands:bool=host.campaign.active() and not host.campaign.journey.day_complete()

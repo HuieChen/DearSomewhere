@@ -24,7 +24,7 @@ var edge := StyleBoxFlat.new()
 static func print_texture(index:int)->Texture2D:
 	if not prints.has(index):
 		if sheet == null:
-			sheet = preload("res://scripts/rebuild/raw_art.gd").read(ART+"faces.webp")
+			sheet = Bitmap.take_image(ART+"faces.webp",false)
 		var cell := sheet.get_size() / Vector2i(13,6)
 		var area := Rect2i(Vector2i(index % 13, floori(index / 13.0)) * cell, cell)
 		var picture := sheet.get_region(area)

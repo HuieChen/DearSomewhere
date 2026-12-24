@@ -206,7 +206,7 @@ func run()->void:
 			while node("Shuffle")==null and Time.get_ticks_msec()<until: await process_frame
 			var title:=node("FortuneTitle") as Label
 			var shuffle:=node("Shuffle") as Button
-			check(is_instance_valid(title) and title.text==("Today’s Fortune" if locale=="en" else "今日运势"),"the invitation opens today's fortune")
+			check(is_instance_valid(title) and title.text==("What’s on your mind?" if locale=="en" else "想问点什么？") and node("Questions")!=null,"Xia leaves the question open until the table")
 			check(node("YourQuestion")==null and node("PlayingBoard")==null,"no obsolete question or board owns the next input")
 			var ready:bool=is_instance_valid(host.modal) and host.modal.name=="TarotTable" and host.modal.session.phase=="ready"
 			check(ready and is_instance_valid(shuffle) and not shuffle.disabled,"shuffle is ready after leaving the chess table")

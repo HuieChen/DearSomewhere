@@ -3636,3 +3636,7 @@ Godot 4.7.2，Windows OpenGL / WASAPI，独立工程和独立存档。以下为 
 ## 2026-12-24 · Album and final memories
 
 [Album checks, image sources, editor readiness and render timing](docs/testing/ENDING_FOLIO_20261224.md). D5 desk, all 177 mixed spreads and placement, Chinese and English 5,567 checks each. An initial edge sampling failure was corrected and rerun. The ending recovery test failed against the old 100 ms jump and passed after the clock change. Each language passed 10 ordinary and 10 delayed-render checks. Full integration verification is separate.
+
+## 2026-12-24 · 夏透明的牌桌
+
+[双语窗口、牌面、语义和重入复核](docs/testing/TAROT_SPREADS_20261224.md)及[牌序与出处](docs/tarot-references.md)。第 1、3 天休店，第 2、4、5 天验入口。两语各 2,968 项，20 个多牌问题的两种语言都保留 36 号同字重标题。连续 50 局 1,431 项，一万局解读 202,508 项，均无失败。早期快跑棋摊采样未通过，原速中英复跑各 72 项通过。连翻途中计数曾滞留，修后 359 次逐张核对一致。240 局多轮 AI 评读与结构检查不能替代独立人工评读。专门断网和阻断 DNS、最终冷导入及整包连续五日待验。

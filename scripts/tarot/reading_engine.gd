@@ -1,56 +1,390 @@
 extends RefCounted
 
-const VERSION := "solmere-reading-2"
-const POSITIONS := ["带来的背景", "眼下的处境", "可探索的方向"]
-const CATEGORY_WORDS := {
-	"PERCEPTION":["怎么看我","看待我","觉得我","印象","看见我的","理解我","别人眼","评价我"],
-	"LOVE":["喜欢我","恋爱","爱情","复合","对象","暧昧","伴侣","分手"],
-	"FRIENDSHIP":["朋友","友谊","友情"],"FAMILY":["家人","父母","母亲","父亲","家庭","孩子"],
-	"CREATION":["作品","创作","设计","画画","写作","灵感","画得","游戏开发"],
-	"CAREER":["工作","同事","老板","求职","职业","升职","事业","辞职"],
-	"STUDY":["学习","考试","考研","上学","课程","成绩","复习"],
-	"MONEY":["金钱","赚钱","钱","投资","收入","财务","花销"],
-	"BELONGING":["归属","融入","被接纳","孤独","不属于"],
-	"CONFLICT":["吵架","矛盾","冲突","争执","分歧"],
-	"CHANGE":["变化","改变","转变","搬家","重新开始"],
-	"CHOICE":["选择","选哪个","要不要","该不该","决定"],
-	"FUTURE":["以后","未来","接下来","明年","将来"],
-	"SELF":["自己","我是谁","自信","我的性格","认识我"],
-	"RELATIONSHIP":["关系","相处","对方","沟通"]
-}
-const TENSIONS := [["行动","停顿"],["连接","束缚"],["清晰","不确定"],["平衡","过度"],["结构","变化"],["独立","合作"],["希望","失落"]]
-const SPECIAL := [
-	["16","17","结构受到冲击之后，星星把目光转向仍可修复的部分；这不承诺风波已经过去，而是在寻找重建的余地。"],
-	["18","2","月亮与女祭司都提醒我不要急着填补未知：直觉可以指出值得留意的地方，却不能代替真实的信息。"],
-	["6","37","恋人与圣杯二让选择和彼此回应同时出现：想靠近与能否配合，是需要分别确认的两件事。"],
-	["15","14","恶魔与节制放在一起，让限制与调节形成对照：可以先检查交换条件，再谈怎样找到合适的比例。"],
-	["66","1","星币三与魔术师把个人能力和共同完成联系起来：能做好一件事，也需要让别人知道如何参与。"]
-]
-var source: Dictionary={}
-var cards: Dictionary={}
-var data: Dictionary={}
+# Stable card IDs are also print atlas indices. Both languages share every
+# decision, including the direction of the edge and the chosen reversal.
+const ROOT := "res://data/tarot_table/"
+const VERSION := "rws-24.1"
+const DAILY := "daily"
+const DAILY_QUESTION := {"spread":"G","horizon":"today","domain":"general","group":"general","focus":"daily",
+	"title":["今日运势","Today’s Fortune"],"lens":["今天这三张，一起看更清楚。","Let’s read today’s three cards together."]}
+var source: Dictionary = {}
+var cards: Dictionary = {}
+var catalog: Dictionary
+var meanings: Dictionary = {}
+var combinations: Dictionary = {}
+var lang := 0
 
 func _init() -> void:
-	data=JSON.parse_string(FileAccess.get_file_as_string("res://data/tarot_table/cards_solmere.json"))
-	for card in data.cards: cards[card.id]=card
-	for card in JSON.parse_string(FileAccess.get_file_as_string("res://data/tarot_table/cards_source.json")).cards: source[card.id]=card
+	catalog = _data("questions")
+	for card in _data("cards_solmere").cards: cards[card.id] = card
+	for card in _data("cards_source").cards: source[card.id] = card
+	for file in ["major","wands_cups","swords_coins"]: meanings.merge(_data(file))
+	for rule in _data("combinations"):
+		_index(rule.a,rule.b,rule)
+		if not rule.ordered: _index(rule.b,rule.a,rule)
 
-func classify(question: String,override: String="AUTO") -> Dictionary:
-	var scores: Dictionary={}
-	for category in CATEGORY_WORDS:
-		var score:=0
-		for word in CATEGORY_WORDS[category]:
-			if question.contains(word): score+=mini(str(word).length(),5)
-		scores[category]=score
-	var selected: String="GENERAL"
-	var high:=0
-	for key in scores:
-		if scores[key]>high: high=scores[key]; selected=key
-	var candidates: Array=[]
-	for key in scores:
-		if scores[key]>0 and scores[key]>=high-1: candidates.append(key)
-	if override in data.contexts: selected=override
-	return {"category":selected,"label":data.contexts[selected][0],"scores":scores,"candidates":candidates,"ambiguous":candidates.size()>1 or high==0,"overridden":override in data.contexts}
+func _data(file:String) -> Variant:
+	return JSON.parse_string(FileAccess.get_file_as_string(ROOT+file+".json"))
+
+func _index(a:String,b:String,rule:Dictionary) -> void:
+	var key := a+"/"+b
+	if not combinations.has(key): combinations[key]=[]
+	combinations[key].append(rule)
+
+func question(id:String) -> Dictionary:
+	return DAILY_QUESTION if id==DAILY else catalog.questions[id]
+
+func spread(id:String) -> Dictionary:
+	return catalog.spreads[question(id).spread]
+
+func label(role:String) -> String:
+	return catalog.roles[role][lang]
+
+func _words(zh:String,en:String) -> String:
+	return zh if lang==0 else en
+
+func _join(parts:Array) -> String:
+	return _words(""," ").join(parts)
+
+func _reading(info:Dictionary) -> String:
+	var scene:String=info.scene
+	var stake:String=info.stake
+	var action:String=info.action
+	var role:String=info.role
+	# Keep the antecedent beside the observation. Some of the actions refer
+	# to things on that very card, e.g. an unsent message, a bill or a date.
+	match role:
+		"challenge","obstacle":
+			if info.layout=="G":return _join([scene,stake if info.domain=="money" and info.signature=="31r" else info.shadow])
+			return _join([scene,stake,_words("这里面，哪一步最容易出岔子？","Where might that go wrong?")])
+		"advice":
+			# Keep the scene and its concrete action in the overview. Here
+			# the player can ask what the card would change in this question.
+			var follow:=_words("这让你想起了最近的哪件事？","Does that remind you of anything that happened lately?")
+			match info.domain:
+				"career":follow=_words("照这个想法，明天开工时你会先做什么？","With that in mind, what would you do first at work tomorrow?")
+				"study":follow=_words("哪一门功课让你想起了这件事？","Does that remind you of a particular class?")
+				"love":follow=_words("下次两个人坐下来，你想怎么开口？","How would you begin the next time the two of you sit down together?")
+				"friendship":follow=_words("下回碰面，有没有一句话想当面说？","Is there something you’d like to tell them in person next time?")
+				"money":follow=_words("要试算一遍，你想先翻出哪一笔账？","Which entry in your books would you check first?")
+			return _join([info.core,follow])
+		"past":
+			return _join([_words("这张往回看，哪一点还影响着你？","Looking back, what part of this still affects you?"),scene,stake])
+		"above":
+			return _join([scene,_words("这里面，你最想改变的是哪一件事？","What would you most like to change about that?"),action])
+		"below":
+			return _join([_words("有件事可能比表面上看起来更要紧。","One detail may matter more than it seems."),scene,stake])
+		"external","factor":
+			return _join([_words("也看看周围的情形吧。","Look at the circumstances, too."),scene,stake])
+		"hopes":
+			return _join([scene,stake,_words("想到这里，你是松了口气，还是有点放不下？","Does the thought bring relief, or does it make you uneasy?")])
+		"other":
+			return _join([_words("只看你们来往时能看见的事。","I’d go by what you can see in your exchanges."),scene,action])
+		"self","view":
+			return _join([scene,stake,action])
+		"bond","relation":
+			return _join([scene,stake])
+		"near":
+			return _join([_words("接下来，先看有没有这个变化。","Here’s one change to watch for next."),scene,stake])
+		"end_a","end_b":
+			return _join([scene,stake])
+		"outcome","trend","future":
+			return _join([_words("照眼下的走法，有这样一种可能。","If things continue as they are, here’s one possibility."),scene,stake])
+		"prep":
+			return _join([scene,action])
+		"chance":
+			return _join([scene,stake,action])
+		"path_a","path_b","pivot":
+			return _join([scene,stake,action])
+		"theme":
+			var when:=_words("明天要是碰上这样的情形，","If that comes up tomorrow, here’s what I’d try. ") if info.horizon=="tomorrow" else _words("今天可以这么试试，","Here’s what I’d try today. ")
+			return _join([info.voice,scene,when+action])
+		"present":
+			return _join([scene,stake])
+		_:
+			return _join([scene,stake,action])
+
+# Alternate senses only gain priority from a relevant neighbour or role.
+# Indices in this module are zero-based; the table prints them from one.
+func _resolve(i:int,ctx:Dictionary) -> Dictionary:
+	var id:String=ctx.order[i]
+	var role:String=ctx.slots[i]
+	var state:String=ctx.orient[id]
+	var reverse:=state=="reversed"
+	var entry:Dictionary=meanings[id][state]
+	var tags:Array=cards[id][state].semantic_tags
+	var domain:Array=entry.domains[ctx.domain][lang]
+	var why := "print"
+	var other := false
+	var support:=[i]
+	if reverse:
+		why="primary"
+		for j in ctx.neighbours[i]:
+			var beside:String=ctx.order[j]
+			var sign:String=beside+("r" if ctx.orient[beside]=="reversed" else "")
+			if id=="18":
+				if sign in ["19","50","51r","42"]:
+					other=sign in ["51r","42"]
+					why="moon/"+sign
+				else:continue
+			elif id=="70":
+				if sign not in ["71r","29"]:continue
+				other=sign=="29"
+				why="harvest/"+sign
+			elif id=="4":
+				if sign not in ["0","0r","31","63","5","7r"]:continue
+				other=sign in ["0r","7r","31"] or role=="advice"
+				why="structure/"+sign
+			elif id=="6" and sign=="11":
+				why="agreement"
+			elif id=="0" and sign=="4":
+				other=role!="obstacle" and role!="challenge"
+				why="freedom"
+			else:continue
+			support.append(j)
+			break
+		# Position alone never turns a reversal into its opposite.
+	var core:String=entry.core[lang]
+	var alternative:String=entry.alternative[lang] if reverse else entry.misread[lang]
+	var card:={"id":id,"role":role,"orientation":state,"signature":id+("r" if reverse else ""),
+		"name":cards[id].name_cn if lang==0 else source[id].name,"tags":tags,"support":support,
+		"rule":ctx.domain+"/"+id+"/"+state+"/"+role+"/"+why,
+		"core":core,"alternative":alternative,"shadow":entry.shadow[lang],"misread":entry.misread[lang],
+		"voice":entry.voice[lang],"thread":entry.thread[lang],"reply":entry.reply[lang],"horizon":ctx.q.horizon,"layout":ctx.q.spread,"domain":ctx.domain,
+		"scene":domain[0],"stake":domain[1],"action":domain[2]}
+	# The same branch must carry through from the close-up to the group reading.
+	if id=="1" and not reverse and ctx.domain in ["love","friendship"]:
+		card.thread=_words("一个能表明心意的小举动","a small gesture that shows you care")
+	if other and id=="18":
+		card.scene=_words("说法还对不上，暂时很难分清哪一种可信。","The accounts still disagree. It’s hard to tell which one to trust.")
+		card.stake=_words("猜得越细，越容易把想象当成亲眼所见。","A vivid guess can start to feel like a memory.")
+		card.action=_words("把亲眼见过的那部分单独挑出来。","Start with what you saw for yourself.")
+	elif why in ["moon/19","moon/50"]:
+		card.thread=_words("一条能查证的线索","a clue you can check")
+	if other and id=="4":
+		card.scene=_words("几件事搁在那儿，谁都在等别人拿主意。","Several matters are on hold while everyone waits for someone else to decide.")
+		card.stake=_words("没人知道遇到例外该找谁。","Nobody knows who can make an exception.")
+		card.action=_words("把能拿主意的人找出来。","Find out who can give the go-ahead.")
+		card.shadow=_words("一直等着上头发话，连手边能做的也搁下了。","Waiting for approval can hold up even the work that needs none.")
+		card.voice=_words("这把石椅子倒是结实。要是坐在上头的人迟迟不点头，底下的人该听谁的？","That stone throne looks solid. If the person on it never makes a decision, where does that leave everyone else?")
+		card.thread=_words("一件没人拍板的事","a decision that no one will make")
+	if other and id=="0":
+		card.scene=_words("准备了好几回，第一步却还没迈出去。","Everything’s been checked several times, but the first step is still waiting.")
+		card.stake=_words("也许是太怕走错了。","Perhaps a wrong turn feels too costly.")
+		card.action=_words("先试一个走错了也能回头的办法。","Try a step you can take back.")
+		card.shadow=_words("小心过了头，眼前的路也没机会试一试。","Too much caution can keep even an easy route untried.")
+		card.thread=_words("出发前的犹豫","a moment of hesitation before setting off")
+		card.voice=_words("他这只脚还没落地呢。怕踩空的时候，试试从身边的平路开始。","That foot hasn’t landed yet. If you’re worried about the drop, start on level ground.")
+	if why=="harvest/29":
+		card.thread=_words("想早些见到成效的心情","the urge to see results right away")
+		card.scene=_words("进展和回音，未必来得一样快。","Progress and feedback can come at different speeds.")
+		card.stake=_words("盯着第一点动静，很容易低估已经做好的部分。","Waiting for an early sign can hide how far you’ve come.")
+		card.action=_words("先问清什么时候能看出成效。","Find out when a result could reasonably show.")
+	if why=="agreement":
+		card.action=_words("把答应过的事各说一遍，看看两边听到的是否一样。","Say what you each agreed to. Do the two accounts match?")
+	if other:card.core=alternative
+	card.text=_reading(card)
+	if ctx.slots.size()==3 and not ((i==0 and ctx.q.spread in ["E","G"]) or (i==1 and ctx.q.spread=="A")):
+		card.text=_join([card.voice,card.text])
+	if reverse and why=="primary" and id in ["4","18","70"]:
+		card.text=_join([card.text,alternative])
+	elif reverse and why=="primary" and role in ["below","hopes","past"]:
+		# Without supporting evidence an alternative is a possibility, not
+		# a second conclusion. It stays on the card it belongs to.
+		card.text=_join([card.text,alternative])
+	return card
+
+# Tags carry lexical evidence, never a positive or negative score.
+# Only compare slots joined in the chosen spread. “t” has a direction.
+const LINKS := [
+	["不确定","清晰","t lift aid span effect","想不通的地方，后来有一件事可以核实。先看那一件。","There’s a chance to check one of the unknowns. Start with that."],
+	["清晰","不确定","t span test","原先有把握的地方又多了疑问，留点时间重看一遍。","A new doubt may unsettle an earlier answer. Allow time for a second look."],
+	["负担","合作","aid lift t effect","一个人扛着费劲，这份担子也许能分给别人一点。","Some of that load could be shared."],
+	["疲惫","停顿","aid t span","歇一歇也算进安排里，才知道手里的活究竟接不接得下。","Allow for rest before deciding how much really fits."],
+	["独立","连接","t bond span","从自己作主到和人商量，别忘了留一份自己的时间。","As a solo decision becomes a shared one, keep some time to yourself."],
+	["结构","开始","test aid root aim","定好的办法和新念头撞在一起了。有没有一小处能让出来试试？","A settled method meets a fresh idea. Is there room for a small trial?"],
+	["束缚","释放","t aid span","原来不好推开的事，开始有了商量的余地。","There may be a little give in a restriction that used to feel fixed."],
+	["希望","资源","root test context goal_check","心里想做的，得和手里真能拿出来的东西对一对。","Measure the hope against the resources actually available."],
+	["资源","行动","lift t aid effect","手边已经有些条件，下一步就看哪一样能先用上。","Some of the means are there. Which could you put to use first?"],
+	["行动","停顿","t test span","前面走得快，到这里放慢了。先看看是在等谁的回音。","The pace drops. Is there a reply you’re waiting for?"],
+	["停顿","行动","t aid span","等了一阵，接下来可以用一件小事试试时机。","After a wait, a small attempt could test the timing."],
+	["选择","分歧","test bond context","要选的事情里，有个分歧值得先说开。","Before choosing, bring one difference of opinion into the open."],
+	["练习","认可","t span lift","这阵子反复做的功夫，有机会让旁人也看见。","There’s a chance for someone else to notice the work you’ve been putting in."],
+	["过度","平衡","aid t effect","与其再添一件，不如把原先占得太满的那一项挪开一点。","Make room by easing the biggest demand before adding anything else."],
+	["失落","希望","t span","遗憾还在，也开始有了值得等一等的事。","Alongside the disappointment, something worth looking forward to may emerge."]]
+
+func _connect(a:Dictionary,b:Dictionary,edge:Array,domain:String) -> Dictionary:
+	var key:String=a.signature+"/"+b.signature
+	var kind:String=edge[2]
+	var best:={}
+	var temporal:=kind in ["t","span"]
+	for rule in combinations.get(key,[]):
+		if rule.domain!="*" and rule.domain!=domain:continue
+		if rule.edge=="t" and not temporal:continue
+		if rule.edge not in ["*","t",kind]:continue
+		if rule.edge=="aid" and a.role not in ["challenge","obstacle"]:continue
+		if rule.edge=="*" and kind not in ["t","lift","test","context","bond","root","aid","span","effect","choice","want"]:continue
+		if rule.edge=="*" and kind=="aid" and a.id in ["0","4"] and b.id in ["0","4"]:continue
+		var score:=5+int(rule.edge!="*")*3+int(rule.domain!="*")*4
+		if score>best.get("score",0):
+			best={"rule":"pair/"+key+"/"+rule.edge+"/"+rule.domain,"score":score,"text":rule.text[lang]}
+	if best.is_empty():
+		for link in LINKS:
+			if link[0] in a.tags and link[1] in b.tags and kind in link[2].split(" "):
+				if link[0]=="独立" and domain not in ["friendship","love","career","general"]:continue
+				best={"rule":"tag/"+str(LINKS.find(link)),"score":2,"text":link[3+lang]}
+				break
+	if not best.is_empty():
+		best.focus=[int(edge[0]),int(edge[1])]
+		best.kind=kind
+	return best
+
+func _part(rule:String,focus:Array,text:String,ctx:Dictionary) -> Dictionary:
+	var ids:=[]
+	var roles:=[]
+	for index in focus:
+		ids.append(ctx.order[index])
+		roles.append(ctx.slots[index])
+	return {"rule":rule,"focus":focus,"ids":ids,"roles":roles,"text":text}
+
+func _pattern(ctx:Dictionary) -> Dictionary:
+	if ctx.order.size()<5:return {}
+	var suits:={}
+	var ranks:={}
+	var courts:=[]
+	for i in ctx.order.size():
+		var card:Dictionary=source[ctx.order[i]]
+		if not suits.has(card.suit):suits[card.suit]=[]
+		suits[card.suit].append(i)
+		if card.arcana=="Major":continue
+		if card.court:courts.append(i)
+		if not ranks.has(card.rank):ranks[card.rank]=[]
+		ranks[card.rank].append(i)
+	var theme:={
+		"Major":["几张大牌落在一处。先把长久要做的决定和眼前的琐事分开。","Several major cards stand out. Separate lasting decisions from immediate errands."],
+		"Wands":["权杖占得多，留意最初的兴头能撑到哪一步。","With so many Wands, watch how far the first burst of effort carries."],
+		"Cups":["圣杯不少。几处转折，和相处时的感受有关。","Cups run through this spread. Notice how the mood shifts between people."],
+		"Swords":["好几处都有宝剑，听清楚和说清楚一样要紧。","Swords keep returning. Listening closely matters as much as speaking clearly."],
+		"Pentacles":["星币反复出现。算算手里的时间和用得上的东西吧。","Pentacles recur. Take stock of time and the things you can put to use."]}
+	for key in suits:
+		if suits[key].size()<3 or not theme.has(key):continue
+		var lead:=true
+		for other in suits:
+			if key!=other and suits[other].size()+2>suits[key].size():lead=false
+		if lead:return _part("suit/"+key,suits[key],theme[key][lang],ctx)
+	if courts.size()>=3:
+		return _part("court",courts,_words("几张人物牌，我会当成几种做事的方式。哪一种现在最合用？","I’d read these court cards as ways of acting. Which fits just now?"),ctx)
+	for rank in ranks:
+		if ranks[rank].size()>=3:
+			return _part("rank/"+str(rank),ranks[rank],_words("同一个数字在好几个花色里出现。把这几张放在一块，看看哪件事换了个样子又来了。","The same number turns up in different suits. Where does the same issue come back in another guise?"),ctx)
+	return {}
+
+func _chapters(ctx:Dictionary,c:Array,links:Array) -> Array:
+	var q:Dictionary=ctx.q
+	var lead:String=q.lens[lang]
+	var n:=c.size()
+	var result:=[]
+	var lines:=[]
+	# Use a separate vocabulary for the conversation between cards. A stake
+	# or action in a domain triple can refer back to its scene. Never lift
+	# such a sentence out of context and put it next to a different card.
+	match q.spread:
+		"D":return []
+		"C":
+			var across:=_words("横过来的%s，让我留意到%s。","The crossing card, %s, points to %s.")
+			match q.domain:
+				"career":across=_words("问工作的事，横过来的%s让我想到%s。","At work, the crossing card, %s, draws my eye to %s.")
+				"study":across=_words("再看%s。读书时，留心%s。","Now look at %s. In your studies, watch for %s.")
+				"love":across=_words("再看%s。两个人相处时，留心%s。","And %s? Have you noticed %s when you’re together?")
+			lines=[lead,c[0].voice,across%[c[1].name,c[1].thread],c[1].shadow]
+			result.append(_part("centre/"+q.focus,[0,1],_join(lines),ctx))
+			lines=[_words("左边让我想起%s。眼下，我看到的是%s。再往前一步，留意%s。","On the left I see %s. In the centre I see %s. For the next step, watch for %s.")%[c[2].thread,c[0].thread,c[3].thread]]
+			result.append(_part("from_then_to_now",[2,0,3],_join(lines),ctx))
+			lines=[_words("上面这张让我想到%s。底下这张讲的是%s。","The card above brings %s to mind. Underneath I see %s.")%[c[4].thread,c[5].thread],_words("说到%s，最让你挂心的是什么？","When you think of %s, what stays with you?")%[c[8].thread]]
+			result.append(_part("roots_and_aims",[4,5,8],_join(lines),ctx))
+			lines=[_words("第七张，%s。","The seventh card is %s.")%c[6].name,c[6].scene,c[6].action,_words("身边还有件事值得留意，那就是%s。要是第四张说的变化真的出现了，往后可能会碰到%s。","Take %s into account, too. If the change in the fourth card comes about, you may eventually see %s.")%[c[7].thread,c[9].thread]]
+			result.append(_part("conditions",[6,7,3,9],_join(lines),ctx))
+		"B":
+			lines=[lead,_words("你在掂量的，可能是%s。走甲，留意%s。走乙，就得看看%s。","At the fork I see %s. On A, consider %s. On B, consider %s.")%[c[0].thread,c[1].thread,c[3].thread]]
+			result.append(_part("fork",[0,1,3],_join(lines),ctx))
+			for i in [1,3]:
+				var path:=_words("走甲这边，头一件要考虑的是这个。","Here’s what stands out about A.") if i==1 else _words("要是选乙呢？","And if you went with B?")
+				lines=[path,c[i].voice,_words("再往后，%s让我想到%s。","Further on, %s suggests %s.")%[c[i+1].name,c[i+1].thread]]
+				result.append(_part("first_path" if i==1 else "second_path",[i,i+1],_join(lines),ctx))
+		"F":
+			lines=[lead,_words("你这边，我会留意%s。轮到对方，这张让我想到%s。","On your side I see %s. In the way they respond, look for %s.")%[c[0].thread,c[1].thread],c[2].voice]
+			result.append(_part("two_views/"+q.focus,[0,1,2],_join(lines),ctx))
+			lines=[_words("第四张是%s。你们相处时，我会留心这一点。","The fourth card is %s. Here’s what I’d watch for between you.")%c[3].name,c[3].shadow,_words("下一张让我想到%s。","The next card suggests %s.")%[c[4].thread]]
+			result.append(_part("where_it_leads",[3,4],_join(lines),ctx))
+		"W","H","Y","M","T":
+			if n==3:
+				var turn:=_words("往回看，我想到%s。眼下要留意%s。再往前一步，我想到%s。","Looking back, I see %s. Today I see %s. Later, you might notice %s.") if q.spread=="T" else _words("头一个月是%s。到了第二个月，留心%s。第三个月，我会回头看看%s。","In the first month, I see %s. In the second month, watch for %s. By the third you may begin to see %s.")
+				lines=[lead,turn%[c[0].thread,c[1].thread,c[2].thread]]
+				result.append(_part("time/"+q.horizon,[0,1,2],_join(lines),ctx))
+			else:
+				lines=[lead,_words("一开始是%s。到了%s，留意%s。","We start with %s. By %s, see if you notice %s.")%[c[0].thread,label(c[-1].role).to_lower(),c[-1].thread]]
+				result.append(_part("time/"+q.horizon,[0,n-1],_join(lines),ctx))
+				# The seventh day gets its own bridge to the end of the week.
+				for i in range(0,n-1,3):
+					var end:=mini(n-1,i+2)
+					var line:=_words("到了%s，留心%s。","Around %s, keep an eye out for %s.")
+					if i==3:line=_words("再看看%s。那张牌讲的是%s。","Look again at %s. That card speaks of %s.")
+					if i==6:line=_words("这三张里，%s的%s最值得回头看。","Of these three, look again at %s. It suggests %s.")
+					if i==9:line=_words("快到年尾，%s还要看一看%s。","As the year winds down, check back in %s for %s.")
+					lines=[_words("%s是%s。","For %s I drew %s.")%[label(c[i].role),c[i].name],c[i].voice,line%[label(c[i+1].role).to_lower(),c[i+1].thread],_words("再翻到%s，我想到的是%s。","Looking ahead to %s, I see %s.")%[label(c[end].role).to_lower(),c[end].thread]]
+					result.append(_part("period/"+str(i),range(i,end+1),_join(lines),ctx))
+				if n==7:result.append(_part("weekend",[5,6],_join([_words("第六天说过的%s，到最后一天还有影响吗？","Does %s on day six still matter on day seven?")%[c[5].thread],c[6].voice]),ctx))
+		"A":
+			lines=[lead,c[1].voice,c[1].shadow,_words("眼下说到%s，%s倒让我想到一个办法。","As for %s, %s gives me an idea.")%[c[0].thread,c[2].name],c[2].scene,c[2].action]
+			result.append(_part("difficulty/"+q.focus,[0,1,2],_join(lines),ctx))
+		"E":
+			lines=[lead,c[0].voice,_words("还要把%s算进去。往后，留意%s。","Allow for %s as well. Further along, watch for %s.")%[c[1].thread,c[2].thread]]
+			result.append(_part("potential/"+q.focus,[0,1,2],_join(lines),ctx))
+		"R":
+			lines=[lead,_words("你注意到的也许是%s。两个人相处时，留意%s。","You may be noticing %s. When you’re together, look for %s.")%[c[0].thread,c[1].thread],_words("至于往后，%s让我想到%s。","A little further ahead, %s suggests %s.")%[c[2].name,c[2].thread]]
+			result.append(_part("relationship/"+q.focus,[0,1,2],_join(lines),ctx))
+		"G":
+			lines=[lead,c[0].voice,_words("第二张让我想到%s。只是，别忽略了%s。","The second card brings %s to mind. Keep an eye out for %s, too.")%[c[1].thread,c[2].thread]]
+			result.append(_part("opening/"+q.focus,[0,1,2],_join(lines),ctx))
+	var pattern:=_pattern(ctx)
+	if not pattern.is_empty():result.append(pattern)
+	var used:={}
+	var added:=0
+	for link in links:
+		if used.has(link.rule):continue
+		used[link.rule]=true
+		result.insert(1+added,_part(link.rule,link.focus,link.text,ctx))
+		added+=1
+		if added>=(3 if n>=5 else 1):break
+	return result
+
+func plan(qid:String,order:Array,orient:Dictionary,locale:String) -> Dictionary:
+	if qid!=DAILY and not catalog.questions.has(qid):return {}
+	var q:=question(qid)
+	var spec:=spread(qid)
+	if order.size()!=spec.slots.size():return {}
+	var neighbours:=[]
+	var seen:={}
+	for id in order:
+		if not meanings.has(id) or seen.has(id) or orient.get(id,"") not in ["upright","reversed"]:return {}
+		seen[id]=true
+		neighbours.append([])
+	for edge in spec.edges:
+		neighbours[int(edge[0])].append(int(edge[1]))
+		neighbours[int(edge[1])].append(int(edge[0]))
+	lang=int(locale=="en")
+	var ctx:={"q":q,"slots":spec.slots,"domain":q.domain,"order":order,"orient":orient,"neighbours":neighbours}
+	var resolved:=[]
+	var links:=[]
+	for i in order.size():resolved.append(_resolve(i,ctx))
+	for edge in spec.edges:
+		var found:=_connect(resolved[int(edge[0])],resolved[int(edge[1])],edge,q.domain)
+		if found.is_empty():continue
+		var at:=0
+		while at<links.size() and links[at].score>=found.score:at+=1
+		links.insert(at,found)
+	return {"version":VERSION,"question":qid,"spread":q.spread,"domain":q.domain,"horizon":q.horizon,
+		"cards":resolved,"links":links,"chapters":_chapters(ctx,resolved,links)}
 
 ## Each physical slot and its orientation are fixed before the fan opens.
 func shuffle_pack(reversals: bool) -> Dictionary:
@@ -80,156 +414,3 @@ func shuffle_pack(reversals: bool) -> Dictionary:
 		var flipped := (int(bits[i >> 3]) & (1 << (i % 8))) != 0
 		orient[deck[i]] = "reversed" if reversals and flipped else "upright"
 	return {"deck":deck,"orient":orient,"language_seed":int(bits.decode_u32(12))}
-
-func generate(question: String,spread: Array,category: String="AUTO",language_seed: int=0) -> Dictionary:
-	if spread.size()!=3 or question.strip_edges().is_empty(): return {"valid":false,"error":"需要一个问题和三张牌。"}
-	var ids: Array=[]
-	for item in spread:
-		if not item is Dictionary or not cards.has(str(item.get("id",""))) or item.get("orientation","") not in ["upright","reversed"]: return {"valid":false,"error":"牌或方向无效。"}
-		if ids.has(str(item.id)): return {"valid":false,"error":"同一牌阵不能出现重复的牌。"}
-		ids.append(str(item.id))
-	var classification:=classify(question,category)
-	var context: Array=data.contexts[classification.category]
-	var counts: Dictionary={}
-	for item in spread:
-		for tag in cards[str(item.id)][item.orientation].semantic_tags: counts[tag]=counts.get(tag,0)+1
-	var graph: Array=[]
-	for i in range(2): graph.append(relationship(spread[i],spread[i+1],i,i+1))
-	var patterns:=detect_patterns(spread)
-	var used: Dictionary={}
-	var selected: Array=[]
-	for i in range(3):
-		var item: Dictionary=spread[i]
-		var state: Dictionary=cards[str(item.id)][item.orientation]
-		var candidates: Array=[]
-		for tag in state.semantic_tags:
-			var terms: Array=data.concepts[tag]
-			var factors: Dictionary={"semantic":5,"context":5 if terms[2].contains(classification.category) else 0,"position":4 if (i==0 and tag in ["回顾","内省","回忆","结构"]) or (i==1 and tag in ["观察","分歧","错位","平衡"]) or (i==2 and tag in ["行动","希望","选择","变化"]) else 1,"orientation":4 if item.orientation=="reversed" else 2,"repeat":3 if counts[tag]>1 else 0,"major":2 if source[str(item.id)].arcana=="Major" else 0,"continuity":0,"contradiction":0,"special":0,"suit":0,"element":0,"rank":0,"anti_repeat":-7*int(used.get(tag,0))}
-			for edge in graph:
-				if i in [edge.from,edge.to] and edge.tags.has(tag):
-					factors.continuity=4
-					if edge.kind=="CONTRADICTION": factors.contradiction=3
-			for pattern in patterns:
-				if pattern.focus.has(i):
-					if pattern.kind=="SPECIAL": factors.special=5
-					elif pattern.kind=="SUIT": factors.suit=2
-					elif pattern.kind=="ELEMENT": factors.element=1
-					elif pattern.kind=="RANK": factors.rank=1
-			var score:=0
-			for value in factors.values(): score+=int(value)
-			candidates.append({"tag":tag,"score":score,"factors":factors})
-		candidates.sort_custom(func(a,b): return a.score>b.score if a.score!=b.score else str(a.tag)<str(b.tag))
-		var primary: Array=candidates.slice(0,2)
-		for concept in primary: used[concept.tag]=used.get(concept.tag,0)+1
-		selected.append({"id":str(item.id),"orientation":item.orientation,"position":POSITIONS[i],"primary":primary,"supporting":candidates.slice(2,3),"rejected":candidates.slice(3),"candidates":candidates,"mechanisms":state.mechanisms})
-	var themes: Array=[]
-	for tag in counts:
-		var score: int=counts[tag]*3
-		for entry in selected:
-			for concept in entry.primary:
-				if concept.tag==tag: score+=concept.score
-		themes.append({"tag":tag,"score":score})
-	themes.sort_custom(func(a,b): return a.score>b.score if a.score!=b.score else str(a.tag)<str(b.tag))
-	var result: Dictionary={"valid":true,"version":VERSION,"question":question,"classification":classification,"spread":spread.duplicate(true),"selected":selected,"graph":graph,"patterns":patterns,"dominant_theme":themes[0].tag,"secondary_theme":themes[1].tag,"language_seed":language_seed}
-	result.segments=compose(result,context,language_seed)
-	result.text="\n\n".join(result.segments.map(func(s): return s.text))
-	return result
-
-func relationship(a: Dictionary,b: Dictionary,from: int,to: int) -> Dictionary:
-	var at: Array=cards[str(a.id)][a.orientation].semantic_tags
-	var bt: Array=cards[str(b.id)][b.orientation].semantic_tags
-	var shared: Array=[]
-	for tag in at:
-		if bt.has(tag): shared.append(tag)
-	var result: Dictionary={"from":from,"to":to,"focus":[from,to],"kind":"SHIFT","tags":[at[0],bt[0]],"text":"从「%s」走到「%s」，关注点由%s转向%s。先看前一张留下了什么，再看后一张改变了哪一种观察方式。" % [cards[str(a.id)].name_cn,cards[str(b.id)].name_cn,at[0],bt[0]]}
-	if not shared.is_empty():
-		result.kind="REINFORCEMENT"; result.tags=shared
-		result.text="「%s」和「%s」都碰到了%s。不过前一张先铺背景，后一张把它带到新的位置；同一个主题出现两次，不代表事情已经被证明。" % [cards[str(a.id)].name_cn,cards[str(b.id)].name_cn,shared[0]]
-	for pair in TENSIONS:
-		if (at.has(pair[0]) and bt.has(pair[1])) or (at.has(pair[1]) and bt.has(pair[0])):
-			result.kind="CONTRADICTION"; result.tags=pair
-			result.text="但「%s」并不完全顺着「%s」往下说：%s与%s需要同时照顾。这里更像两种需要的拉扯，不是谁把谁判错了。" % [cards[str(b.id)].name_cn,cards[str(a.id)].name_cn,pair[0],pair[1]]
-			break
-	if b.orientation=="reversed" and cards[str(b.id)].reversed.mechanisms.has("INTERNALIZED"):
-		result.kind="INTERNALIZATION"
-		result.text="走到逆位的「%s」，我会把目光从外在表现往内心挪一点。前一张提到的%s，未必已经被表达；没有看见变化，也不能断定变化不存在。" % [cards[str(b.id)].name_cn,at[0]]
-	elif to==2 and bt.has("释放"):
-		result.kind="RESOLUTION"
-		result.text="最后的「%s」给前面的%s留了一个松动的出口。它没有抹掉困难，但我们可以试着少维持一条限制，而不只是继续用力。" % [cards[str(b.id)].name_cn,at[0]]
-	elif to==2 and bt.has("过度"):
-		result.kind="ESCALATION"
-		result.text="最后的「%s」让我多停一会儿：前面的%s如果继续加码，可能反而形成负担。这是一种值得检查的倾向，不是对结果的预言。" % [cards[str(b.id)].name_cn,at[0]]
-	return result
-
-func detect_patterns(spread: Array) -> Array:
-	var result: Array=[]
-	for kind in ["suit","element","rank"]:
-		var groups: Dictionary={}
-		for i in range(3):
-			var c: Dictionary=source[str(spread[i].id)]
-			if kind in ["suit","rank"] and c.arcana=="Major": continue
-			var key: String=str(c.get(kind,""))
-			if not groups.has(key): groups[key]=[]
-			groups[key].append(i)
-		for value in groups:
-			if groups[value].size()<2: continue
-			var text: String=""
-			if kind=="suit":
-				var themes: Dictionary={"Cups":"感受与回应","Wands":"意愿与行动","Swords":"表达与判断","Pentacles":"资源与落实"}
-				text="这里有不止一张同花色的牌，%s反复出现。它让这个主题更值得留意，而不是把其他需要全部排除。" % themes[value]
-			elif kind=="element":
-				var elements: Dictionary={"Fire":"火的行动感","Water":"水的感受性","Air":"风的思考与表达","Earth":"土的具体与稳定"}
-				text="这组牌里，%s被再次强调。可以把它当作共同的阅读气质，不必据此给任何人贴性格标签。" % elements.get(value,value)
-			else: text="相同位阶反复出现，让我想比较这些牌面对同一阶段时的不同方式。牌序会决定先看到哪一面，不是把数字当成必然规律。"
-			result.append({"kind":kind.to_upper(),"value":value,"score":2 if kind=="suit" else 1,"focus":groups[value],"text":text})
-	var courts: Array=[]
-	for i in range(3):
-		if source[str(spread[i].id)].court: courts.append(i)
-	if courts.size()>1: result.append({"kind":"COURT","score":2,"focus":courts,"text":"宫廷牌不止一张，我更愿意把它们看作不同的处事角色：探索、推进、照料或统筹。它们不必对应具体某个人，也不能据此判断性别或年龄。"})
-	for i in range(2):
-		var a: String=source[str(spread[i].id)].element
-		var b: String=source[str(spread[i+1].id)].element
-		if (a=="Fire" and b=="Water") or (a=="Water" and b=="Fire") or (a=="Air" and b=="Earth") or (a=="Earth" and b=="Air"):
-			result.append({"kind":"ELEMENT","score":2,"focus":[i,i+1],"text":"相邻两张的元素给出了不同节奏：行动与感受、或想法与落实之间，需要留出翻译的空间。差异可以成为补充，也可能需要磨合。"})
-	var ids: Array=spread.map(func(c): return str(c.id))
-	for combo in SPECIAL:
-		if ids.has(combo[0]) and ids.has(combo[1]):
-			result.append({"kind":"SPECIAL","score":5,"focus":[ids.find(combo[0]),ids.find(combo[1])],"text":combo[2]+("其中有逆位，这层联系要连同刚才的受阻、调整或释放一起读，不能照搬正位的结论。" if spread[ids.find(combo[0])].orientation=="reversed" or spread[ids.find(combo[1])].orientation=="reversed" else "")})
-	result.sort_custom(func(a,b): return a.score>b.score)
-	return result
-
-func compose(reading: Dictionary,context: Array,seed_value: int) -> Array:
-	var segments: Array=[]
-	var openings: Array=["先把你的问题放在这里", "我先记住你问的这句话", "我们就从这个问题慢慢看"]
-	segments.append({"focus":[],"kind":"opening","text":"%s：「%s」。\n我会从%s来看：先是你带来的背景，再看眼下的处境，最后找一个可探索的方向。牌给我们角度，不替你决定，也无法替另一个人说出真实想法。" % [openings[posmod(seed_value,3)],reading.question,context[1]]})
-	for i in range(3):
-		var chosen: Dictionary=reading.selected[i]
-		var cn: String=cards[chosen.id].name_cn
-		var p: String=chosen.primary[0].tag
-		var q: String=chosen.primary[1].tag
-		var orientation: String="正位" if chosen.orientation=="upright" else "逆位"
-		var framing: Array=["作为背景，它更像一个值得回看的出发点，不是对你过去的定论。", "放在眼下的位置，它让我想核对目前的感受、行动和现实条件是否一致。", "落在最后的位置，我会把它当作可以探索的方向，而不是某件事必然发生的保证。"]
-		var text: String="第%s张是%s的「%s」，在‘%s’的位置。我先注意%s，再看%s：%s，也%s。%s" % [["一","二","三"][i],orientation,cn,POSITIONS[i],p,q,data.concepts[p][0],data.concepts[q][0],framing[i]]
-		if chosen.orientation=="reversed":
-			text+="这里的逆位不是一个‘坏’字：%s。" % data.mechanisms[chosen.mechanisms[0]]
-		else: text+="正位强调这种主题如何展开，但仍需与你实际的经历对照。"
-		segments.append({"focus":[i],"kind":"card","text":text})
-		if i>0: segments.append({"focus":[i-1,i],"kind":"transition","text":reading.graph[i-1].text})
-	if not reading.patterns.is_empty():
-		var pattern: Dictionary=reading.patterns[0]
-		segments.append({"focus":pattern.focus,"kind":"pattern","text":pattern.text})
-	var movement: Array=[]
-	for item in reading.selected: movement.append(item.primary[0].tag)
-	segments.append({"focus":[0,1,2],"kind":"synthesis","text":"放在一起，这三张更像一段从%s，经过%s，再走向%s的阅读路线。%s是这组牌最突出的主题，%s则在旁边提醒我们保留另一面。牌序给出了观看的次序，不代表现实一定按这个顺序发展，更不能据此认定心理上的因果。" % [movement[0],movement[1],movement[2],reading.dominant_theme,reading.secondary_theme]})
-	var last: Dictionary=reading.selected[2]
-	var advice: String=data.concepts[last.primary[0].tag][1]
-	segments.append({"focus":[2],"kind":"return_to_question","text":"再回到你问的「%s」。我不会把它回答成一个武断的会或不会。沿着最后这张牌，可以先%s；同时，%s。下一次我们就能用真实发生的反馈，看看哪部分解读贴合你，哪部分需要放下。" % [reading.question,advice,context[3]]})
-	return segments
-
-func reroll_language(snapshot: Dictionary,seed_value: int) -> Dictionary:
-	if not snapshot.get("valid",false): return snapshot
-	var result: Dictionary=snapshot.duplicate(true)
-	result.language_seed=seed_value
-	result.segments=compose(result,data.contexts[result.classification.category],seed_value)
-	result.text="\n\n".join(result.segments.map(func(s): return s.text))
-	return result

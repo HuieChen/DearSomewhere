@@ -443,7 +443,10 @@ func play_cross()->void:
 		check(table.session.page==i and node("SelectedCard").face_index==int(id) and node("CrossPosition").text==table.Words.POSITIONS[i][int(locale=="en")],"turn to the position, print and reading "+str(i))
 		var caption:Label=node("CrossContext")
 		var ink:RichTextLabel=node("ReadingText")
-		check(caption.get_line_count()<=caption.get_visible_line_count() and ink.get_content_height()<=ink.size.y and not ink.get_global_rect().intersects(node("CloseReading").get_global_rect()),"the spoken lines and the selected position fit "+str(i))
+		check(caption.get_line_count()<=caption.get_visible_line_count() and (ink.get_content_height()<=ink.size.y or (ink.scroll_active and ink.get_v_scroll_bar().visible)) and not ink.get_global_rect().intersects(node("CloseReading").get_global_rect()),"the spoken lines and the selected position fit "+str(i))
+		if ink.get_content_height()>ink.size.y:
+			await key(KEY_PAGEDOWN)
+			check(ink.get_v_scroll_bar().value>0,"read the rest of a long passage")
 		if i==1:await snap("cross-challenge")
 	await snap("cross-outcome")
 	await click(node("Gather"))
@@ -486,9 +489,12 @@ func run()->void:
 	check_keeper_portrait("street invitation")
 	check(host.walker.foot==anne_at,"Anne stays put while the resident speaks")
 	await answer("enter_shop")
-	await create_timer(1.35).timeout
+	var door_deadline:=Time.get_ticks_msec()+12000
+	while not host._shop_invited("tarot_shop") and Time.get_ticks_msec()<door_deadline:await process_frame
+	check(host._shop_invited("tarot_shop"),"Xia reached the door before Anne entered")
 	await key(KEY_E)
-	await create_timer(.9).timeout
+	while (host.view=="world" or host.busy) and Time.get_ticks_msec()<door_deadline:await process_frame
+	await create_timer(.3).timeout
 	check(host.view=="tarot_shop","coastal street E enters the authored shop")
 	if host.view!="tarot_shop":quit(4);return
 	check(host.stage.has_node("ShopConversation"),"resident conversation is still available")
@@ -524,6 +530,7 @@ func run()->void:
 		if kind.begins_with("tarot_"):heard.append([kind,file]))
 	await click(node("Shuffle"))
 	await create_timer(.85).timeout
+	await snap("shuffle")
 	var peak:=0.0
 	for frame:Vector2 in capture.get_buffer(capture.get_frames_available()):
 		peak=maxf(peak,maxf(absf(frame.x),absf(frame.y)))
@@ -682,6 +689,7 @@ func run()->void:
 	while host.view!="world" and host.busy and Time.get_ticks_msec()<deadline:
 		await process_frame
 	check(host.view=="world","door returns to the coastal street")
+	await snap("exit")
 	print("TAROT_RESULT ",locale," checks=",checks," failures=",failures)
 	finished=true
 	if failures.is_empty():

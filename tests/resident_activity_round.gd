@@ -169,7 +169,7 @@ func run()->void:
     host._shop_room("tarot_shop")
     await settle(.3)
     if not await click("ShopConversation") or not await answer_invitation("accept"):quit(1);return
-    if not verify(node("FortuneTitle")!=null and node("YourQuestion")==null,"returning to Xia offers today's fortune"):quit(1);return
+    if not verify(node("FortuneTitle")!=null and node("Questions")!=null and node("YourQuestion")==null,"returning to Xia offers a choice of questions"):quit(1);return
     await click("Shuffle")
     await settle(.85)
     var deck_until:=Time.get_ticks_msec()+12000

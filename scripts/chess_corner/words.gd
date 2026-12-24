@@ -15,8 +15,8 @@ const LINES:={
 	"chess":["下国际象棋吧。","Let’s play chess."],
 	"go":["来盘围棋？","How about Go?"],
 	"gomoku":["五子棋怎么样？","Fancy a game of gomoku?"],
-	"tarot":["坐会儿？这回你来洗牌。","Got a minute? You can shuffle."],
-	"tarot_yes":["好呀，帮我看看今天吧。","Sure. What’s in the cards for me today?"],
+	"tarot":["坐会儿？想问什么，咱们就摆什么牌阵。","Pull up a chair. We’ll pick a spread to suit your question."],
+	"tarot_yes":["好啊，让我想想先问哪件事。","All right. Let me think what to ask first."],
 
 
 

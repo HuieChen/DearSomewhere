@@ -1,0 +1,1651 @@
+{
+  "version": "rws-24.1",
+  "groups": {
+    "general": [
+      "综合运势",
+      "General"
+    ],
+    "love": [
+      "爱情",
+      "Love"
+    ],
+    "study": [
+      "学业",
+      "Studies"
+    ],
+    "career": [
+      "事业",
+      "Work"
+    ],
+    "money": [
+      "财运",
+      "Money"
+    ],
+    "friendship": [
+      "人际",
+      "Friendships"
+    ],
+    "deep": [
+      "深度占卜",
+      "A closer look"
+    ]
+  },
+  "questions": {
+    "general_today": {
+      "group": "general",
+      "domain": "general",
+      "spread": "D",
+      "horizon": "today",
+      "focus": "day",
+      "title": [
+        "今日运势",
+        "Today"
+      ],
+      "lens": [
+        "今天就看这一张。",
+        "One card for today."
+      ]
+    },
+    "general_tomorrow": {
+      "group": "general",
+      "domain": "general",
+      "spread": "D",
+      "horizon": "tomorrow",
+      "focus": "outlook",
+      "title": [
+        "明日运势",
+        "Tomorrow"
+      ],
+      "lens": [
+        "如果明天只腾得出一点空，我会留给这件事。",
+        "If there’s only a little room in tomorrow’s plans, I’d save it for this."
+      ]
+    },
+    "general_week": {
+      "group": "general",
+      "domain": "general",
+      "spread": "G",
+      "horizon": "7d",
+      "focus": "rhythm",
+      "title": [
+        "本周运势",
+        "The week ahead"
+      ],
+      "lens": [
+        "从今天往后数七天，看看哪儿有转圜的余地。",
+        "Let’s take the week from today and see where there’s room to move."
+      ]
+    },
+    "general_seven_days": {
+      "group": "general",
+      "domain": "general",
+      "spread": "W",
+      "horizon": "7d",
+      "focus": "changes",
+      "title": [
+        "未来七天",
+        "Seven days, day by day"
+      ],
+      "lens": [
+        "先把第一天和最后一天挨着看。",
+        "I’d lay the first and last days side by side."
+      ]
+    },
+    "general_month": {
+      "group": "general",
+      "domain": "general",
+      "spread": "G",
+      "horizon": "1m",
+      "focus": "window",
+      "title": [
+        "未来一个月",
+        "The month ahead"
+      ],
+      "lens": [
+        "有一个月的工夫，什么值得早一点动手？",
+        "Given a month, what would it pay to start early?"
+      ]
+    },
+    "general_quarter": {
+      "group": "general",
+      "domain": "general",
+      "spread": "M",
+      "horizon": "3m",
+      "focus": "pace",
+      "title": [
+        "未来三个月",
+        "The next three months"
+      ],
+      "lens": [
+        "三个月里，中间这张很要紧。",
+        "The middle card is the hinge between these three months."
+      ]
+    },
+    "general_half_year": {
+      "group": "general",
+      "domain": "general",
+      "spread": "H",
+      "horizon": "6m",
+      "focus": "review",
+      "title": [
+        "未来半年",
+        "The next six months"
+      ],
+      "lens": [
+        "过了头三个月，再看一眼原来的打算。",
+        "Halfway through these six months, take another look at the plan."
+      ]
+    },
+    "general_year": {
+      "group": "general",
+      "domain": "general",
+      "spread": "Y",
+      "horizon": "12m",
+      "focus": "seasons",
+      "title": [
+        "未来一年",
+        "A year in twelve cards"
+      ],
+      "lens": [
+        "一整年，先挑几处变化大的看。",
+        "Across a whole year, a few turns are worth a closer look."
+      ]
+    },
+    "general_luck": {
+      "group": "general",
+      "domain": "general",
+      "spread": "G",
+      "horizon": "soon",
+      "focus": "opportunity",
+      "title": [
+        "最近有什么好运？",
+        "Where might I get a lucky break?"
+      ],
+      "lens": [
+        "有些好机会，得自己伸手接一下。",
+        "Some openings need a little nudge."
+      ]
+    },
+    "general_caution": {
+      "group": "general",
+      "domain": "general",
+      "spread": "A",
+      "horizon": "soon",
+      "focus": "risk",
+      "title": [
+        "最近需要注意什么？",
+        "What should I watch for?"
+      ],
+      "lens": [
+        "我会从中间这张看，哪一步最容易绊脚。",
+        "The middle card is where I’d look for a snag."
+      ]
+    },
+    "general_turn": {
+      "group": "general",
+      "domain": "general",
+      "spread": "E",
+      "horizon": "soon",
+      "focus": "opening",
+      "title": [
+        "近期是否有转机？",
+        "Might things turn around soon?"
+      ],
+      "lens": [
+        "要看有没有转机，先看哪件事已经有了准备。",
+        "What’s already in place for a change of luck?"
+      ]
+    },
+    "love_outlook": {
+      "group": "love",
+      "domain": "love",
+      "spread": "G",
+      "horizon": "soon",
+      "focus": "attraction",
+      "title": [
+        "近期爱情运势",
+        "My love life lately"
+      ],
+      "lens": [
+        "最近的感情，先看两个人有没有机会多待一会儿。",
+        "For now, I’d look at where there’s room to spend time together."
+      ]
+    },
+    "love_quarter": {
+      "group": "love",
+      "domain": "love",
+      "spread": "M",
+      "horizon": "3m",
+      "focus": "closeness",
+      "title": [
+        "未来三个月爱情运势",
+        "Three months in love"
+      ],
+      "lens": [
+        "三个月里，留心彼此靠近的步子。",
+        "Watch how the distance between you changes over these three months."
+      ]
+    },
+    "love_meet": {
+      "group": "love",
+      "domain": "love",
+      "spread": "E",
+      "horizon": "soon",
+      "focus": "meeting",
+      "title": [
+        "近期有机会认识喜欢的人吗？",
+        "Might I meet someone I like soon?"
+      ],
+      "lens": [
+        "碰见一个人和有机会再见，是两回事。",
+        "Meeting someone is one thing. Having a reason to meet again is another."
+      ]
+    },
+    "love_next": {
+      "group": "love",
+      "domain": "love",
+      "spread": "G",
+      "horizon": "next",
+      "focus": "compatibility",
+      "title": [
+        "下一段感情可能是什么样？",
+        "What might my next relationship be like?"
+      ],
+      "lens": [
+        "先看看将来相处起来，哪件小事会很要紧。",
+        "I’d look at what could matter in the ordinary hours together."
+      ]
+    },
+    "love_closer": {
+      "group": "love",
+      "domain": "love",
+      "spread": "F",
+      "horizon": "soon",
+      "focus": "reciprocity",
+      "title": [
+        "我和喜欢的人能再近一点吗？",
+        "Could we grow closer?"
+      ],
+      "lens": [
+        "留意你往前走一步以后，下一步是谁走的。",
+        "When you take a step closer, who takes the next one?"
+      ]
+    },
+    "love_impression": {
+      "group": "love",
+      "domain": "love",
+      "spread": "F",
+      "horizon": "now",
+      "focus": "perception",
+      "title": [
+        "对方可能怎么看我？",
+        "How might I come across to them?"
+      ],
+      "lens": [
+        "我只能从你们的来往里看出一点端倪。",
+        "I can only go by the exchanges between you."
+      ]
+    },
+    "love_expect": {
+      "group": "love",
+      "domain": "love",
+      "spread": "F",
+      "horizon": "now",
+      "focus": "needs",
+      "title": [
+        "对方可能有什么期待？",
+        "What might they be hoping for?"
+      ],
+      "lens": [
+        "把这当作一个可以当面问的问题吧。",
+        "I’d keep this as a question to ask them in person."
+      ]
+    },
+    "love_now": {
+      "group": "love",
+      "domain": "love",
+      "spread": "R",
+      "horizon": "now",
+      "focus": "bond",
+      "title": [
+        "目前的关系怎么样？",
+        "Where do we stand?"
+      ],
+      "lens": [
+        "你感到的亲近，和两个人一起过的日子，合得上吗？",
+        "Does the closeness you feel match the time you actually share?"
+      ]
+    },
+    "love_barrier": {
+      "group": "love",
+      "domain": "love",
+      "spread": "A",
+      "horizon": "now",
+      "focus": "friction",
+      "title": [
+        "关系中的阻碍",
+        "What’s getting in our way?"
+      ],
+      "lens": [
+        "哪件事总得说第二遍？我会从那儿看起。",
+        "What keeps coming up twice? I’d start there."
+      ]
+    },
+    "love_future": {
+      "group": "love",
+      "domain": "love",
+      "spread": "F",
+      "horizon": "ahead",
+      "focus": "path",
+      "title": [
+        "关系以后会怎么发展？",
+        "Where might this be heading?"
+      ],
+      "lens": [
+        "照现在的相处方式走下去，末张才有参照。",
+        "The last card assumes you carry on much as you do now."
+      ]
+    },
+    "love_reconnect": {
+      "group": "love",
+      "domain": "love",
+      "spread": "F",
+      "horizon": "soon",
+      "focus": "contact",
+      "title": [
+        "和前任重新联系的可能",
+        "Could we get back in touch?"
+      ],
+      "lens": [
+        "重新说上话，和重新在一起，可以分开看。",
+        "Getting back in touch needn’t mean getting back together."
+      ]
+    },
+    "love_invest": {
+      "group": "love",
+      "domain": "love",
+      "spread": "F",
+      "horizon": "ahead",
+      "focus": "effort",
+      "title": [
+        "这段感情值得继续投入吗？",
+        "Is this worth more of my time?"
+      ],
+      "lens": [
+        "先看看你花的心力，哪些得到了回应。",
+        "Look at which of your efforts have been met halfway."
+      ]
+    },
+    "love_caution": {
+      "group": "love",
+      "domain": "love",
+      "spread": "A",
+      "horizon": "soon",
+      "focus": "boundaries",
+      "title": [
+        "近期感情需要注意什么？",
+        "What should I be careful of in love?"
+      ],
+      "lens": [
+        "话说出口前，也给自己留一点想清楚的时间。",
+        "Give yourself a little time before you say it out loud."
+      ]
+    },
+    "study_outlook": {
+      "group": "study",
+      "domain": "study",
+      "spread": "G",
+      "horizon": "soon",
+      "focus": "progress",
+      "title": [
+        "近期学业运势",
+        "How are my studies going?"
+      ],
+      "lens": [
+        "最近学的东西，哪一样已经能自己用上了？",
+        "What can you use on your own now?"
+      ]
+    },
+    "study_quarter": {
+      "group": "study",
+      "domain": "study",
+      "spread": "M",
+      "horizon": "3m",
+      "focus": "practice",
+      "title": [
+        "未来三个月学业运势",
+        "Three months of study"
+      ],
+      "lens": [
+        "这三个月，看看练习到什么时候该换个法子。",
+        "Over these three months, watch for a time to change how you practise."
+      ]
+    },
+    "study_exam": {
+      "group": "study",
+      "domain": "study",
+      "spread": "E",
+      "horizon": "next",
+      "focus": "exam",
+      "title": [
+        "考试运势",
+        "My next exam"
+      ],
+      "lens": [
+        "我看的是准备得怎么样，分数得等交卷以后。",
+        "I can read the preparation. The mark will have to wait."
+      ]
+    },
+    "study_admission": {
+      "group": "study",
+      "domain": "study",
+      "spread": "E",
+      "horizon": "next",
+      "focus": "application",
+      "title": [
+        "升学运势",
+        "Applying for further study"
+      ],
+      "lens": [
+        "材料里有什么能让人看出你做过的功夫？",
+        "What in your application shows the work you’ve put in?"
+      ]
+    },
+    "study_effort": {
+      "group": "study",
+      "domain": "study",
+      "spread": "E",
+      "horizon": "ahead",
+      "focus": "feedback",
+      "title": [
+        "努力可能带来怎样的结果？",
+        "What could come of my effort?"
+      ],
+      "lens": [
+        "把花掉的时间和独自能做出的东西分开看。",
+        "Hours spent and work you can now do unaided are different measures."
+      ]
+    },
+    "study_influence": {
+      "group": "study",
+      "domain": "study",
+      "spread": "A",
+      "horizon": "now",
+      "focus": "conditions",
+      "title": [
+        "影响学业的主要因素",
+        "What affects my studies most?"
+      ],
+      "lens": [
+        "先找那件最常打断你思路的事。",
+        "What breaks your train of thought most often?"
+      ]
+    },
+    "study_direction": {
+      "group": "study",
+      "domain": "study",
+      "spread": "A",
+      "horizon": "now",
+      "focus": "direction",
+      "title": [
+        "目前学习方向",
+        "Am I studying the right things?"
+      ],
+      "lens": [
+        "想学会的和每天在练的，隔了多远？",
+        "How close is your daily practice to what you want to learn?"
+      ]
+    },
+    "career_outlook": {
+      "group": "career",
+      "domain": "career",
+      "spread": "G",
+      "horizon": "soon",
+      "focus": "work",
+      "title": [
+        "近期事业运势",
+        "Work in the near future"
+      ],
+      "lens": [
+        "眼下手里的事，哪一件最有往前走的余地？",
+        "Which piece of work has room to move just now?"
+      ]
+    },
+    "career_quarter": {
+      "group": "career",
+      "domain": "career",
+      "spread": "M",
+      "horizon": "3m",
+      "focus": "direction",
+      "title": [
+        "未来三个月事业运势",
+        "Three months at work"
+      ],
+      "lens": [
+        "三个月里，分工和进度要放在一起看。",
+        "Over three months, who does what matters as much as the pace."
+      ]
+    },
+    "career_opening": {
+      "group": "career",
+      "domain": "career",
+      "spread": "E",
+      "horizon": "soon",
+      "focus": "opening",
+      "title": [
+        "新的工作机会",
+        "A new opening at work"
+      ],
+      "lens": [
+        "一个机会值不值得接，要看接下来具体做什么。",
+        "An opening looks different once you know the day-to-day work."
+      ]
+    },
+    "career_search": {
+      "group": "career",
+      "domain": "career",
+      "spread": "E",
+      "horizon": "soon",
+      "focus": "search",
+      "title": [
+        "求职运势",
+        "How might my job search go?"
+      ],
+      "lens": [
+        "哪件做过的事，面谈时最能讲得明白？",
+        "Which piece of work could you explain best in an interview?"
+      ]
+    },
+    "career_barrier": {
+      "group": "career",
+      "domain": "career",
+      "spread": "A",
+      "horizon": "now",
+      "focus": "obstacle",
+      "title": [
+        "事业阻碍",
+        "What’s holding me back at work?"
+      ],
+      "lens": [
+        "我想把做不来和暂时做不了分开。",
+        "I’d separate a gap in skill from a delay you can’t control."
+      ]
+    },
+    "career_project": {
+      "group": "career",
+      "domain": "career",
+      "spread": "T",
+      "horizon": "ahead",
+      "focus": "delivery",
+      "title": [
+        "项目发展",
+        "How might the project unfold?"
+      ],
+      "lens": [
+        "先看当初的安排，现在还剩多少管用。",
+        "How much of the original plan still holds?"
+      ]
+    },
+    "career_direction": {
+      "group": "career",
+      "domain": "career",
+      "spread": "A",
+      "horizon": "ahead",
+      "focus": "change",
+      "title": [
+        "新的发展方向",
+        "A change of direction at work"
+      ],
+      "lens": [
+        "真换个方向，手上的本事有哪些带得走？",
+        "If you changed course, which skills could come with you?"
+      ]
+    },
+    "career_long": {
+      "group": "career",
+      "domain": "career",
+      "spread": "C",
+      "horizon": "long",
+      "focus": "endurance",
+      "title": [
+        "长期事业趋势",
+        "My longer-term prospects at work"
+      ],
+      "lens": [
+        "做得长久，得看看忙完这一阵还剩下什么。",
+        "For the longer term, what will last beyond this busy spell?"
+      ]
+    },
+    "money_today": {
+      "group": "money",
+      "domain": "money",
+      "spread": "D",
+      "horizon": "today",
+      "focus": "cash",
+      "title": [
+        "今日财运",
+        "Money today"
+      ],
+      "lens": [
+        "今天这张，落在手边的一笔小钱上。",
+        "Think of one small sum you’ll handle today."
+      ]
+    },
+    "money_outlook": {
+      "group": "money",
+      "domain": "money",
+      "spread": "G",
+      "horizon": "soon",
+      "focus": "resources",
+      "title": [
+        "近期财运",
+        "Money in the near future"
+      ],
+      "lens": [
+        "先算能调动的那部分，已经答应出去的另放。",
+        "Set commitments aside and look at what’s free to use."
+      ]
+    },
+    "money_month": {
+      "group": "money",
+      "domain": "money",
+      "spread": "G",
+      "horizon": "1m",
+      "focus": "budget",
+      "title": [
+        "未来一个月财运",
+        "The coming month’s budget"
+      ],
+      "lens": [
+        "这个月里，别把还没到账的钱算上两遍。",
+        "For the month ahead, keep money due separate from cash in hand."
+      ]
+    },
+    "money_quarter": {
+      "group": "money",
+      "domain": "money",
+      "spread": "M",
+      "horizon": "3m",
+      "focus": "balance",
+      "title": [
+        "未来三个月财运",
+        "Three months of finances"
+      ],
+      "lens": [
+        "把三个月里要反复付的几笔钱连起来看。",
+        "Follow the recurring costs through all three months."
+      ]
+    },
+    "money_chance": {
+      "group": "money",
+      "domain": "money",
+      "spread": "G",
+      "horizon": "soon",
+      "focus": "opportunity",
+      "title": [
+        "潜在的财富机会",
+        "Where could I find extra resources?"
+      ],
+      "lens": [
+        "有什么现成的东西，一直没派上用场？",
+        "Is there anything you already have that’s sitting idle?"
+      ]
+    },
+    "money_caution": {
+      "group": "money",
+      "domain": "money",
+      "spread": "A",
+      "horizon": "now",
+      "focus": "cost",
+      "title": [
+        "金钱方面需要注意什么？",
+        "What costs might I be missing?"
+      ],
+      "lens": [
+        "头一笔以外，往后还要付什么？",
+        "After the first payment, what else comes due?"
+      ]
+    },
+    "friendship_outlook": {
+      "group": "friendship",
+      "domain": "friendship",
+      "spread": "G",
+      "horizon": "soon",
+      "focus": "company",
+      "title": [
+        "近期人际运势",
+        "Getting along with people"
+      ],
+      "lens": [
+        "最近在一起的时候，哪些来往让你觉得自在？",
+        "Which encounters have felt easy lately?"
+      ]
+    },
+    "friendship_meet": {
+      "group": "friendship",
+      "domain": "friendship",
+      "spread": "E",
+      "horizon": "soon",
+      "focus": "introduction",
+      "title": [
+        "认识新朋友的机会",
+        "A chance to meet new friends"
+      ],
+      "lens": [
+        "我会看第一次打招呼之后，有没有下回。",
+        "I’d look for a reason to meet again after that first hello."
+      ]
+    },
+    "friendship_bond": {
+      "group": "friendship",
+      "domain": "friendship",
+      "spread": "R",
+      "horizon": "now",
+      "focus": "bond",
+      "title": [
+        "与某个人的关系",
+        "How do we get along?"
+      ],
+      "lens": [
+        "把你对这人的印象，跟你们一起做的事对一对。",
+        "Compare your impression of them with what you do together."
+      ]
+    },
+    "friendship_impression": {
+      "group": "friendship",
+      "domain": "friendship",
+      "spread": "F",
+      "horizon": "now",
+      "focus": "perception",
+      "title": [
+        "对方可能怎么看这段友谊？",
+        "How might they see our friendship?"
+      ],
+      "lens": [
+        "这张说的是相处时流露出来的东西，心里话还得问本人。",
+        "We can look at the give and take. Only they can tell you how it feels."
+      ]
+    },
+    "friendship_future": {
+      "group": "friendship",
+      "domain": "friendship",
+      "spread": "F",
+      "horizon": "ahead",
+      "focus": "path",
+      "title": [
+        "这段友谊会怎么发展？",
+        "Where might this friendship go?"
+      ],
+      "lens": [
+        "下回要约着见面，谁有空，谁愿意开口？",
+        "For the next get-together, who has time and who might ask?"
+      ]
+    },
+    "friendship_conflict": {
+      "group": "friendship",
+      "domain": "friendship",
+      "spread": "A",
+      "horizon": "now",
+      "focus": "friction",
+      "title": [
+        "矛盾可能来自哪里？",
+        "Where might the friction come from?"
+      ],
+      "lens": [
+        "同一件事，你们各自在等什么？",
+        "What is each of you waiting for from the same exchange?"
+      ]
+    },
+    "friendship_caution": {
+      "group": "friendship",
+      "domain": "friendship",
+      "spread": "A",
+      "horizon": "soon",
+      "focus": "tact",
+      "title": [
+        "和人来往要留意什么？",
+        "What should I keep in mind with friends?"
+      ],
+      "lens": [
+        "留心那些你以为已经说好了的事。",
+        "Take a second look at what you think you’ve agreed on."
+      ]
+    },
+    "deep_life": {
+      "group": "deep",
+      "domain": "general",
+      "spread": "C",
+      "horizon": "now",
+      "focus": "identity",
+      "title": [
+        "当前的人生阶段",
+        "This stretch of my life"
+      ],
+      "lens": [
+        "你现在站的地方，和原本想去的地方，放在一起看。",
+        "Let’s put where you are alongside where you meant to go."
+      ]
+    },
+    "deep_outlook": {
+      "group": "deep",
+      "domain": "general",
+      "spread": "C",
+      "horizon": "soon",
+      "focus": "direction",
+      "title": [
+        "近期整体发展",
+        "Where things are heading"
+      ],
+      "lens": [
+        "先分清眼下能动的，和还得等别人答复的。",
+        "What can move now, and what still needs somebody else’s reply?"
+      ]
+    },
+    "deep_quarter": {
+      "group": "deep",
+      "domain": "general",
+      "spread": "C",
+      "horizon": "3m",
+      "focus": "conditions",
+      "title": [
+        "未来三个月整体运势",
+        "The next three months in depth"
+      ],
+      "lens": [
+        "这十张合看接下来的三个月，近处和末尾要分开。",
+        "All ten cover the next three months. The near future and the outcome are separate."
+      ]
+    },
+    "deep_love": {
+      "group": "deep",
+      "domain": "love",
+      "spread": "C",
+      "horizon": "ahead",
+      "focus": "attachment",
+      "title": [
+        "感情发展",
+        "My love life in depth"
+      ],
+      "lens": [
+        "想要怎样的关系，和眼下能一起做的事，离得远吗？",
+        "How far is the relationship you want from the things you can share now?"
+      ]
+    },
+    "deep_study": {
+      "group": "deep",
+      "domain": "study",
+      "spread": "C",
+      "horizon": "ahead",
+      "focus": "priorities",
+      "title": [
+        "学业发展",
+        "My studies in depth"
+      ],
+      "lens": [
+        "这次看看，长远想学的东西和眼前要交的功课怎么安排。",
+        "Let’s weigh what you want to learn against the work that’s due."
+      ]
+    },
+    "deep_career": {
+      "group": "deep",
+      "domain": "career",
+      "spread": "C",
+      "horizon": "ahead",
+      "focus": "scope",
+      "title": [
+        "事业发展",
+        "My work in depth"
+      ],
+      "lens": [
+        "先看看这份工作里，哪一部分是你能做主的。",
+        "Which parts of the work are yours to decide?"
+      ]
+    },
+    "deep_difficulty": {
+      "group": "deep",
+      "domain": "general",
+      "spread": "C",
+      "horizon": "ahead",
+      "focus": "knot",
+      "title": [
+        "目前的困境会怎么发展？",
+        "How might this difficulty play out?"
+      ],
+      "lens": [
+        "最让人发愁的，和眼下真正卡住的，未必是同一处。",
+        "The biggest worry and the actual sticking point can be quite different."
+      ]
+    },
+    "deep_paths": {
+      "group": "deep",
+      "domain": "choice",
+      "spread": "B",
+      "horizon": "ahead",
+      "focus": "tradeoff",
+      "title": [
+        "两个选择分别可能带来什么？",
+        "What could each choice lead to?"
+      ],
+      "lens": [
+        "把两条路各自要付的代价，跟你想换来的东西放在一块儿看。",
+        "Weigh what each path asks of you against what you hope to gain."
+      ]
+    }
+  },
+  "roles": {
+    "theme": [
+      "主题",
+      "Theme"
+    ],
+    "past": [
+      "过去",
+      "Past"
+    ],
+    "present": [
+      "现状",
+      "Present"
+    ],
+    "future": [
+      "未来",
+      "Future"
+    ],
+    "chance": [
+      "机会",
+      "Opportunity"
+    ],
+    "challenge": [
+      "挑战",
+      "Challenge"
+    ],
+    "obstacle": [
+      "阻碍",
+      "Obstacle"
+    ],
+    "advice": [
+      "建议",
+      "Advice"
+    ],
+    "prep": [
+      "准备",
+      "Preparation"
+    ],
+    "factor": [
+      "影响因素",
+      "Influences"
+    ],
+    "outcome": [
+      "可能结果",
+      "Outcome"
+    ],
+    "self": [
+      "自己",
+      "You"
+    ],
+    "other": [
+      "对方的表现",
+      "Their part"
+    ],
+    "bond": [
+      "共同互动",
+      "Together"
+    ],
+    "trend": [
+      "走向",
+      "Direction"
+    ],
+    "view": [
+      "自身视角",
+      "Your view"
+    ],
+    "relation": [
+      "关系现状",
+      "The bond"
+    ],
+    "near": [
+      "近期",
+      "Near future"
+    ],
+    "above": [
+      "目标",
+      "Aim"
+    ],
+    "below": [
+      "根源",
+      "Roots"
+    ],
+    "external": [
+      "外界影响",
+      "Outside"
+    ],
+    "hopes": [
+      "希望与顾虑",
+      "Hopes & fears"
+    ],
+    "pivot": [
+      "选择的关键",
+      "The decision"
+    ],
+    "path_a": [
+      "甲 · 过程",
+      "A · Path"
+    ],
+    "end_a": [
+      "甲 · 走向",
+      "A · Outlook"
+    ],
+    "path_b": [
+      "乙 · 过程",
+      "B · Path"
+    ],
+    "end_b": [
+      "乙 · 走向",
+      "B · Outlook"
+    ],
+    "day1": [
+      "第 1 天",
+      "Day 1"
+    ],
+    "day2": [
+      "第 2 天",
+      "Day 2"
+    ],
+    "day3": [
+      "第 3 天",
+      "Day 3"
+    ],
+    "day4": [
+      "第 4 天",
+      "Day 4"
+    ],
+    "day5": [
+      "第 5 天",
+      "Day 5"
+    ],
+    "day6": [
+      "第 6 天",
+      "Day 6"
+    ],
+    "day7": [
+      "第 7 天",
+      "Day 7"
+    ],
+    "month1": [
+      "第 1 个月",
+      "Month 1"
+    ],
+    "month2": [
+      "第 2 个月",
+      "Month 2"
+    ],
+    "month3": [
+      "第 3 个月",
+      "Month 3"
+    ],
+    "month4": [
+      "第 4 个月",
+      "Month 4"
+    ],
+    "month5": [
+      "第 5 个月",
+      "Month 5"
+    ],
+    "month6": [
+      "第 6 个月",
+      "Month 6"
+    ],
+    "month7": [
+      "第 7 个月",
+      "Month 7"
+    ],
+    "month8": [
+      "第 8 个月",
+      "Month 8"
+    ],
+    "month9": [
+      "第 9 个月",
+      "Month 9"
+    ],
+    "month10": [
+      "第 10 个月",
+      "Month 10"
+    ],
+    "month11": [
+      "第 11 个月",
+      "Month 11"
+    ],
+    "month12": [
+      "第 12 个月",
+      "Month 12"
+    ]
+  },
+  "spreads": {
+    "D": {
+      "title": [
+        "单牌",
+        "One card"
+      ],
+      "slots": [
+        "theme"
+      ],
+      "edges": []
+    },
+    "T": {
+      "title": [
+        "时间",
+        "Through time"
+      ],
+      "slots": [
+        "past",
+        "present",
+        "future"
+      ],
+      "edges": [
+        [
+          0,
+          1,
+          "t"
+        ],
+        [
+          1,
+          2,
+          "t"
+        ],
+        [
+          0,
+          2,
+          "span"
+        ]
+      ]
+    },
+    "G": {
+      "title": [
+        "运势",
+        "Openings"
+      ],
+      "slots": [
+        "present",
+        "chance",
+        "challenge"
+      ],
+      "edges": [
+        [
+          0,
+          1,
+          "lift"
+        ],
+        [
+          1,
+          2,
+          "test"
+        ],
+        [
+          0,
+          2,
+          "test"
+        ]
+      ]
+    },
+    "A": {
+      "title": [
+        "行动",
+        "Finding a way"
+      ],
+      "slots": [
+        "present",
+        "obstacle",
+        "advice"
+      ],
+      "edges": [
+        [
+          0,
+          1,
+          "test"
+        ],
+        [
+          1,
+          2,
+          "aid"
+        ],
+        [
+          0,
+          2,
+          "aid"
+        ]
+      ]
+    },
+    "E": {
+      "title": [
+        "准备与结果",
+        "Looking ahead"
+      ],
+      "slots": [
+        "prep",
+        "factor",
+        "outcome"
+      ],
+      "edges": [
+        [
+          0,
+          1,
+          "context"
+        ],
+        [
+          1,
+          2,
+          "t"
+        ],
+        [
+          0,
+          2,
+          "span"
+        ]
+      ]
+    },
+    "R": {
+      "title": [
+        "关系",
+        "A relationship"
+      ],
+      "slots": [
+        "view",
+        "relation",
+        "trend"
+      ],
+      "edges": [
+        [
+          0,
+          1,
+          "bond"
+        ],
+        [
+          1,
+          2,
+          "t"
+        ],
+        [
+          0,
+          2,
+          "span"
+        ]
+      ]
+    },
+    "F": {
+      "title": [
+        "两人的关系",
+        "Two people"
+      ],
+      "slots": [
+        "self",
+        "other",
+        "bond",
+        "obstacle",
+        "trend"
+      ],
+      "edges": [
+        [
+          0,
+          1,
+          "bond"
+        ],
+        [
+          2,
+          3,
+          "test"
+        ],
+        [
+          3,
+          4,
+          "t"
+        ],
+        [
+          0,
+          2,
+          "bond"
+        ],
+        [
+          1,
+          2,
+          "bond"
+        ]
+      ]
+    },
+    "B": {
+      "title": [
+        "二择一",
+        "Two paths"
+      ],
+      "slots": [
+        "pivot",
+        "path_a",
+        "end_a",
+        "path_b",
+        "end_b"
+      ],
+      "edges": [
+        [
+          1,
+          2,
+          "t"
+        ],
+        [
+          3,
+          4,
+          "t"
+        ],
+        [
+          1,
+          3,
+          "cost"
+        ],
+        [
+          2,
+          4,
+          "compare"
+        ],
+        [
+          0,
+          1,
+          "choice"
+        ],
+        [
+          0,
+          3,
+          "choice"
+        ]
+      ]
+    },
+    "C": {
+      "title": [
+        "凯尔特十字",
+        "Celtic Cross"
+      ],
+      "slots": [
+        "present",
+        "challenge",
+        "past",
+        "near",
+        "above",
+        "below",
+        "advice",
+        "external",
+        "hopes",
+        "outcome"
+      ],
+      "edges": [
+        [
+          0,
+          1,
+          "test"
+        ],
+        [
+          2,
+          0,
+          "t"
+        ],
+        [
+          0,
+          3,
+          "t"
+        ],
+        [
+          4,
+          5,
+          "root"
+        ],
+        [
+          5,
+          8,
+          "want"
+        ],
+        [
+          6,
+          7,
+          "context"
+        ],
+        [
+          3,
+          9,
+          "t"
+        ],
+        [
+          6,
+          9,
+          "effect"
+        ],
+        [
+          7,
+          4,
+          "aim"
+        ],
+        [
+          4,
+          9,
+          "goal_check"
+        ],
+        [
+          1,
+          6,
+          "aid"
+        ],
+        [
+          0,
+          6,
+          "aid"
+        ],
+        [
+          7,
+          9,
+          "context"
+        ]
+      ]
+    },
+    "M": {
+      "title": [
+        "三个月",
+        "Three months"
+      ],
+      "slots": [
+        "month1",
+        "month2",
+        "month3"
+      ],
+      "edges": [
+        [
+          0,
+          1,
+          "t"
+        ],
+        [
+          1,
+          2,
+          "t"
+        ],
+        [
+          0,
+          2,
+          "span"
+        ]
+      ]
+    },
+    "W": {
+      "title": [
+        "七日",
+        "Seven days"
+      ],
+      "slots": [
+        "day1",
+        "day2",
+        "day3",
+        "day4",
+        "day5",
+        "day6",
+        "day7"
+      ],
+      "edges": [
+        [
+          0,
+          1,
+          "t"
+        ],
+        [
+          1,
+          2,
+          "t"
+        ],
+        [
+          2,
+          3,
+          "t"
+        ],
+        [
+          3,
+          4,
+          "t"
+        ],
+        [
+          4,
+          5,
+          "t"
+        ],
+        [
+          5,
+          6,
+          "t"
+        ],
+        [
+          0,
+          6,
+          "span"
+        ]
+      ]
+    },
+    "H": {
+      "title": [
+        "半年",
+        "Six months"
+      ],
+      "slots": [
+        "month1",
+        "month2",
+        "month3",
+        "month4",
+        "month5",
+        "month6"
+      ],
+      "edges": [
+        [
+          0,
+          1,
+          "t"
+        ],
+        [
+          1,
+          2,
+          "t"
+        ],
+        [
+          2,
+          3,
+          "t"
+        ],
+        [
+          3,
+          4,
+          "t"
+        ],
+        [
+          4,
+          5,
+          "t"
+        ],
+        [
+          0,
+          5,
+          "span"
+        ]
+      ]
+    },
+    "Y": {
+      "title": [
+        "全年",
+        "Twelve months"
+      ],
+      "slots": [
+        "month1",
+        "month2",
+        "month3",
+        "month4",
+        "month5",
+        "month6",
+        "month7",
+        "month8",
+        "month9",
+        "month10",
+        "month11",
+        "month12"
+      ],
+      "edges": [
+        [
+          0,
+          1,
+          "t"
+        ],
+        [
+          1,
+          2,
+          "t"
+        ],
+        [
+          2,
+          3,
+          "t"
+        ],
+        [
+          3,
+          4,
+          "t"
+        ],
+        [
+          4,
+          5,
+          "t"
+        ],
+        [
+          5,
+          6,
+          "t"
+        ],
+        [
+          6,
+          7,
+          "t"
+        ],
+        [
+          7,
+          8,
+          "t"
+        ],
+        [
+          8,
+          9,
+          "t"
+        ],
+        [
+          9,
+          10,
+          "t"
+        ],
+        [
+          10,
+          11,
+          "t"
+        ],
+        [
+          0,
+          11,
+          "span"
+        ]
+      ]
+    }
+  }
+}

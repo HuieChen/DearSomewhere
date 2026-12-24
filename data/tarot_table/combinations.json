@@ -1,0 +1,1608 @@
+[
+ {
+  "a": "0",
+  "b": "21",
+  "ordered": true,
+  "edge": "t",
+  "domain": "*",
+  "text": [
+   "当初只想试试的事，如今有了收尾的机会。翻翻头一页，看看还有哪件小事没做完。",
+   "What began as an experiment could come full circle. Look back at the first page for any loose ends."
+  ]
+ },
+ {
+  "a": "21",
+  "b": "0",
+  "ordered": true,
+  "edge": "t",
+  "domain": "*",
+  "text": [
+   "上一段有了交代，下一步倒可以轻装试走一小段。",
+   "Once the earlier work is put to bed, you can afford a small experiment."
+  ]
+ },
+ {
+  "a": "16",
+  "b": "17",
+  "ordered": true,
+  "edge": "t",
+  "domain": "*",
+  "text": [
+   "先得改动原有的安排，才看得出什么还值得修补。信心可能从那件小事上慢慢回来。",
+   "When a plan gives way, look for the part worth mending. Confidence can grow from that first small repair."
+  ]
+ },
+ {
+  "a": "17",
+  "b": "16",
+  "ordered": true,
+  "edge": "t",
+  "domain": "*",
+  "text": [
+   "开头想得挺好，后来却得检查支撑这个念头的条件。趁还好改，看看哪儿最不牢靠。",
+   "The hope comes first. Later the plan supporting it may need a rethink. Test its weakest point while changes are still easy."
+  ]
+ },
+ {
+  "a": "13",
+  "b": "0",
+  "ordered": true,
+  "edge": "t",
+  "domain": "*",
+  "text": [
+   "给已经结束的事好好收个尾，手上才有地方试一样新的。",
+   "A proper ending leaves your hands free to try something new."
+  ]
+ },
+ {
+  "a": "18",
+  "b": "19",
+  "ordered": true,
+  "edge": "t",
+  "domain": "*",
+  "text": [
+   "前段还得靠猜的事，往后有机会拿出来明说。等看清了再作决定也来得及。",
+   "A guess could give way to an open conversation. There’s time to decide once the facts come into view."
+  ]
+ },
+ {
+  "a": "19",
+  "b": "18",
+  "ordered": true,
+  "edge": "t",
+  "domain": "*",
+  "text": [
+   "一开始明明白白，往后却多了几处说不准的地方。旧答案最好再核实一次。",
+   "A clear start gives way to a few unknowns. An earlier answer deserves a second look."
+  ]
+ },
+ {
+  "a": "2",
+  "b": "1",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "留心观察得来的线索，刚好能用手边的东西试一试。试过才知道猜得准不准。",
+   "You have the makings of a little experiment. Try out the hunch with something already at hand."
+  ]
+ },
+ {
+  "a": "4",
+  "b": "0",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "一边想把规矩定好，一边想保留临时改主意的自由。先说定哪条线不能越，余下的留活。",
+   "There’s a tug between firm rules and room to improvise. Agree on one limit and leave the rest open."
+  ]
+ },
+ {
+  "a": "4",
+  "b": "3",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "把该谁照看的事说清楚，照料才不至于全凭一个人记性好。",
+   "A little organisation helps care continue even when the most attentive person is busy."
+  ]
+ },
+ {
+  "a": "5",
+  "b": "0",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "有现成的路可走，你也想自己试。先弄清规矩保护了什么，再挑一处改。",
+   "A well-worn route meets an urge to wander. Find out what the rules protect before bending one."
+  ]
+ },
+ {
+  "a": "5",
+  "b": "6",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "大家默认的做法，和自己真心认同的未必一样。答应以前，最好各自说一遍。",
+   "A convention may not match a freely chosen commitment. Put it in your own words before you agree."
+  ]
+ },
+ {
+  "a": "7",
+  "b": "8",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "方向有了，力气得用巧些。碰到阻力，稍微松一松手也能把路走稳。",
+   "You have a direction. A lighter touch when something resists could help you hold the course."
+  ]
+ },
+ {
+  "a": "7",
+  "b": "29",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "决定一下，几件事就可能接连动起来。先排好次序，免得消息比人走得快。",
+   "Once you decide, several things may move at once. Set an order before the messages get ahead of you."
+  ]
+ },
+ {
+  "a": "7",
+  "b": "12",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "想尽快过去的地方，偏偏得停下来换个角度看。先找出真正挡路的那一处。",
+   "The faster you want to move, the more useful a pause could be. Take a different look at the obstruction."
+  ]
+ },
+ {
+  "a": "9",
+  "b": "53",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "一个想独自想明白，一个想好好歇歇。真要歇，就把难题也暂时放下。",
+   "Time alone and time off are different. If you need rest, give yourself a break from the puzzle too."
+  ]
+ },
+ {
+  "a": "9",
+  "b": "17",
+  "ordered": true,
+  "edge": "t",
+  "domain": "*",
+  "text": [
+   "安静下来以后，才容易分辨哪件事还让你有些期待。那点期待足够指个方向。",
+   "A quiet spell can bring a small, lasting hope into view. That may be enough to steer by."
+  ]
+ },
+ {
+  "a": "10",
+  "b": "11",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "时机归时机，该谁负责还是得有个说法。别把碰巧的顺利全算成自己的功劳。",
+   "Timing plays a part. Keep a fair account of who did what, with a little credit for good luck."
+  ]
+ },
+ {
+  "a": "10",
+  "b": "65",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "外面的节奏一变，手边几样事就得重排。能挪动的一项，正好替另一项腾出空。",
+   "A change in timing calls for a reshuffle. One flexible commitment can make space for another."
+  ]
+ },
+ {
+  "a": "11",
+  "b": "50",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "有一条明白的标准，争论就好办多了。先找出双方都认的那条依据。",
+   "A clear standard could settle a disagreement. Start with evidence both sides accept."
+  ]
+ },
+ {
+  "a": "11",
+  "b": "69",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "帮了多少和公平不公平，是两笔账。看看接受帮助的人还有多少选择。",
+   "Generosity and fairness need separate reckonings. How much say does the person receiving help still have?"
+  ]
+ },
+ {
+  "a": "12",
+  "b": "70",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "等一等也能有用，得知道在等什么。定个回头看的日子，到时拿实际变化作准。",
+   "Waiting helps when you know what you’re waiting for. Pick a day to look for a real change."
+  ]
+ },
+ {
+  "a": "13",
+  "b": "14",
+  "ordered": true,
+  "edge": "t",
+  "domain": "*",
+  "text": [
+   "旧的做法告一段落，往后还得有段磨合的日子。新节奏可以一点点调。",
+   "After the old way ends, leave room for adjustment. A new rhythm takes a few tries."
+  ]
+ },
+ {
+  "a": "13",
+  "b": "41",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "结束一段日子，并不妨碍你保留里面喜欢的部分。挑一件想带走的就好。",
+   "You can keep a fond part of a chapter that’s closing. Choose one thing to carry forward."
+  ]
+ },
+ {
+  "a": "15",
+  "b": "6",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "很想要的东西，会让选择看起来特别窄。想想自己还有没有说不的余地。",
+   "A strong pull can narrow the choices you see. Is there still room to say no?"
+  ]
+ },
+ {
+  "a": "15",
+  "b": "37",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "靠得近的时候，更要看彼此是不是都能自在地退开半步。",
+   "Closeness matters here, and so does each person’s freedom to take a step back."
+  ]
+ },
+ {
+  "a": "15",
+  "b": "67",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "攥紧一点才安心，可攥得太紧，手边的东西也就用不上了。",
+   "Holding on can feel safe. Too tight a grip can put what you have out of use."
+  ]
+ },
+ {
+  "a": "16",
+  "b": "4",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "原先的安排经不起这一变。重排的时候，只留真正管用的几条规矩。",
+   "A shift exposes a weakness in the arrangement. Keep the rules that still do useful work."
+  ]
+ },
+ {
+  "a": "16",
+  "b": "59",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "有件事照老办法已经很难再做下去。先划出到此为止的部分，别把旁的事也算进去。",
+   "An old way of doing things may have run its course. Mark exactly where it ends without writing everything else off."
+  ]
+ },
+ {
+  "a": "17",
+  "b": "52",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "心里还疼，也可以对往后有盼头。先照顾那处失望，不用急着让一切恢复原样。",
+   "There’s room for hope alongside hurt. Tend to the disappointment without rushing to put everything back as it was."
+  ]
+ },
+ {
+  "a": "18",
+  "b": "56",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "话只听到一半，很容易自己补上另一半。找个能核实的细节再下判断。",
+   "It’s tempting to fill in half a story. Check one detail before drawing conclusions about anyone’s motives."
+  ]
+ },
+ {
+  "a": "18",
+  "b": "42",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "好几种可能都说得通，差的恰是证据。每种想法各找一件能查明的事。",
+   "Several stories fit. What’s missing is evidence. Find one thing you could check for each."
+  ]
+ },
+ {
+  "a": "19",
+  "b": "27",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "做出来的东西看得清，别人也比较容易看见你的功夫。挑个合适的时机拿出来吧。",
+   "The work is clear enough for others to see what went into it. Choose a good moment to share it."
+  ]
+ },
+ {
+  "a": "20",
+  "b": "21",
+  "ordered": true,
+  "edge": "t",
+  "domain": "*",
+  "text": [
+   "回头看清哪件事已经交代妥当，这一段才容易真正收住。",
+   "Taking stock of what’s been settled can help bring this chapter to a close."
+  ]
+ },
+ {
+  "a": "22",
+  "b": "64",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "刚冒出来的想法，手边正有点材料可以试。先做个小样看看。",
+   "A spark of interest meets something useful at hand. Try making a small sample."
+  ]
+ },
+ {
+  "a": "23",
+  "b": "24",
+  "ordered": true,
+  "edge": "t",
+  "domain": "*",
+  "text": [
+   "纸上的打算到了可以往外试的时候。发出去以后，留点时间等第一声回音。",
+   "A plan on paper is ready for an outside trial. Allow time for the first reply."
+  ]
+ },
+ {
+  "a": "24",
+  "b": "66",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "想把事情往外推，得先凑齐几种手艺。问问还缺谁的那一手。",
+   "Reaching further calls for a mix of skills. Whose particular touch is missing?"
+  ]
+ },
+ {
+  "a": "26",
+  "b": "54",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "原本各有想法，争着争着就容易只想赢。想想这场争论要解决哪件事。",
+   "A lively difference can turn into a contest. What was the argument meant to settle?"
+  ]
+ },
+ {
+  "a": "28",
+  "b": "62",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "要守住立场，理由说短一点反倒容易听明白。先说清哪件事没得商量。",
+   "A short explanation can hold a boundary well. Say which part isn’t up for negotiation."
+  ]
+ },
+ {
+  "a": "30",
+  "b": "31",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "咬咬牙能撑一阵，可后来添上来的活也得有人接。趁还有力气就分一分。",
+   "Endurance can buy time, but the extra work still needs a home. Share it while you have the strength to ask."
+  ]
+ },
+ {
+  "a": "31",
+  "b": "39",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "手里的活太满，连喜欢的事递到眼前也顾不上了。先空出一小段时间。",
+   "A full load can leave little appetite even for a welcome offer. Clear a little time first."
+  ]
+ },
+ {
+  "a": "36",
+  "b": "37",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "愿意把感受说出来，才听得见另一边有没有回应。给对方留个接话的空隙。",
+   "An honest first word makes a reply possible. Leave a pause for the other person to come in."
+  ]
+ },
+ {
+  "a": "37",
+  "b": "66",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "彼此说得来，再一起做件小事，分工时就知道有多合拍了。",
+   "Easy conversation is a start. Sharing a small job shows how well you work together."
+  ]
+ },
+ {
+  "a": "38",
+  "b": "39",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "热闹过后也许只想自己待会儿。可以喜欢这群人，也可以早一点告辞。",
+   "You can enjoy the company and still be ready for a quiet hour. It’s fine to leave a little early."
+  ]
+ },
+ {
+  "a": "40",
+  "b": "41",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "想起过去的时候，遗憾和好日子都在。别让其中一件替整段时光作证。",
+   "A familiar memory carries warmth as well as regret. Neither tells the whole story."
+  ]
+ },
+ {
+  "a": "41",
+  "b": "43",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "舍不得的是往日的好，眼下还要不要继续，得看今天的感受。",
+   "Fondness for the past can coexist with a wish to leave. How does it feel to stay today?"
+  ]
+ },
+ {
+  "a": "42",
+  "b": "50",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "看得眼花的时候，只用一个明确的条件去筛一遍，留下来的就好比了。",
+   "When the choices blur, try one clear test. The remaining options will be easier to compare."
+  ]
+ },
+ {
+  "a": "43",
+  "b": "55",
+  "ordered": true,
+  "edge": "t",
+  "domain": "*",
+  "text": [
+   "决定少投入一点，和真的适应新的日子，中间还隔着一段路。慢慢过渡就好。",
+   "Withdrawing your effort and feeling at home in a new routine take different amounts of time."
+  ]
+ },
+ {
+  "a": "44",
+  "b": "45",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "自己盼着的好日子，别人想过的也是这样吗？两边各说一件最想保留的事。",
+   "Does a good day look the same to everyone involved? Each of you could name one thing to keep."
+  ]
+ },
+ {
+  "a": "47",
+  "b": "75",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "动听的邀请，接下来要靠一件件小事兑现。先约定一件办得到的。",
+   "A lovely invitation needs steady follow-through. Agree on one thing that can actually happen."
+  ]
+ },
+ {
+  "a": "48",
+  "b": "62",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "听得懂别人的难处，也得说得清自己能帮到哪儿。两件事放在一块儿正好。",
+   "You can hear someone out and be clear about how far your help extends. Both are useful here."
+  ]
+ },
+ {
+  "a": "51",
+  "b": "57",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "迟迟选不了，也许是把还没试过的路当作走不通。先查一条限制是不是真的。",
+   "A choice can stall when an untested route looks closed. Check one apparent limit."
+  ]
+ },
+ {
+  "a": "52",
+  "b": "53",
+  "ordered": true,
+  "edge": "t",
+  "domain": "*",
+  "text": [
+   "难过以后，先留一阵安静的工夫。等话能慢慢说了，再回头谈。",
+   "After a painful moment, allow some quiet. Revisit it when there’s time to speak gently."
+  ]
+ },
+ {
+  "a": "54",
+  "b": "14",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "谁都想占上风，得先有人愿意把条件往中间挪一点。",
+   "If everyone wants the upper hand, someone has to make the first small concession."
+  ]
+ },
+ {
+  "a": "58",
+  "b": "65",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "心里来回盘算的事太多，挑出今天真得兼顾的两件，余下的先放好。",
+   "When worries crowd in, separate the two jobs that genuinely overlap today."
+  ]
+ },
+ {
+  "a": "59",
+  "b": "64",
+  "ordered": true,
+  "edge": "t",
+  "domain": "*",
+  "text": [
+   "旧办法走到头，新的着手处可能很小。一点时间、一件工具，就够试一回。",
+   "As an old approach runs out, a modest opening can matter. A little time and a tool may be enough for a trial."
+  ]
+ },
+ {
+  "a": "60",
+  "b": "63",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "问得仔细，还得有把尺来判断答案。把消息的出处也一并记下来。",
+   "Good questions need a standard for judging the replies. Keep track of where the information came from."
+  ]
+ },
+ {
+  "a": "65",
+  "b": "67",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "要给临时的变化留余地，就得分清哪一份能挪，哪一份要守住。",
+   "Flexibility depends on knowing which reserve can move and which must stay put."
+  ]
+ },
+ {
+  "a": "66",
+  "b": "71",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "让人看看你刚做完的那一遍。照着具体意见再练，比闷头重做好几次有用。",
+   "Let someone look at the latest attempt. One specific correction could do more than a dozen blind repetitions."
+  ]
+ },
+ {
+  "a": "68",
+  "b": "69",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "手头紧的时候，可以先说清缺的到底是什么。帮忙的方式也得两边都合适。",
+   "When things are tight, name the exact shortfall. Any arrangement for help should suit both sides."
+  ]
+ },
+ {
+  "a": "70",
+  "b": "71",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "先看前几次做出来的差别，再决定下一遍练哪儿。只看花了多久，容易看漏进步。",
+   "Compare the last few attempts before choosing the next exercise. Hours alone can hide improvement."
+  ]
+ },
+ {
+  "a": "70",
+  "b": "75",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "稳稳当当地做下去，也得偶尔停下来量一量。记下这回的样子，下回就有得比。",
+   "Steady effort needs a measure now and then. Keep a sample from this round for comparison."
+  ]
+ },
+ {
+  "a": "72",
+  "b": "73",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "自己攒下来的和大家一起用的，哪些该分开，最好趁早商量。",
+   "Talk early about what stays yours and what belongs in the common pot."
+  ]
+ },
+ {
+  "a": "35",
+  "b": "77",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "一个把路看得远，一个算得清要带多少东西。计划里两种眼光都得有。",
+   "A long view and a careful reckoning of supplies belong in the same plan."
+  ]
+ },
+ {
+  "a": "6",
+  "b": "37",
+  "ordered": false,
+  "edge": "*",
+  "domain": "love",
+  "text": [
+   "要不要更近一步，得两个人都有份。留意你发出邀请以后，对方会不会也来约你。",
+   "Being drawn together is only half of it. When you suggest a date, is there room for an invitation back?"
+  ]
+ },
+ {
+  "a": "6",
+  "b": "37",
+  "ordered": false,
+  "edge": "*",
+  "domain": "career",
+  "text": [
+   "合得来的搭档也得商量清楚，哪几件事要两个人点头才算数。",
+   "Even a promising partnership needs agreement on which decisions take two signatures."
+  ]
+ },
+ {
+  "a": "6",
+  "b": "37",
+  "ordered": false,
+  "edge": "*",
+  "domain": "friendship",
+  "text": [
+   "相处舒服的朋友也会有不同的偏好。下回让两个人轮流选去处吧。",
+   "Good friends can like different things. Try taking turns choosing where to meet."
+  ]
+ },
+ {
+  "a": "4",
+  "b": "0",
+  "ordered": true,
+  "edge": "aid",
+  "domain": "*",
+  "text": [
+   "规矩定得太满，连试一次的空当都没了。只挑一小件，破个例看看。",
+   "The rules leave no room for a first attempt. Make one small exception and see how it goes."
+  ]
+ },
+ {
+  "a": "0",
+  "b": "4",
+  "ordered": true,
+  "edge": "aid",
+  "domain": "*",
+  "text": [
+   "兴头上容易漏掉条件。出发前先定好最多能花多少时间，什么时候回头。",
+   "Enthusiasm can skip the practicalities. Set a time limit and a point to turn back before setting out."
+  ]
+ },
+ {
+  "a": "4",
+  "b": "0",
+  "ordered": true,
+  "edge": "aim",
+  "domain": "*",
+  "text": [
+   "你盼着可以从头试一次，眼下却有现成规矩要顾。两边都得放在桌面上看。",
+   "Starting afresh may appeal, while existing rules still matter. Hold both in view."
+  ]
+ },
+ {
+  "a": "16",
+  "b": "17r",
+  "ordered": true,
+  "edge": "t",
+  "domain": "*",
+  "text": [
+   "变动过后，一时还看不出往哪儿走。能把眼前这一件安顿好，就不算白费工夫。",
+   "After an upheaval, a direction may still be hard to see. Putting one small thing in order counts."
+  ]
+ },
+ {
+  "a": "13r",
+  "b": "0",
+  "ordered": true,
+  "edge": "t",
+  "domain": "*",
+  "text": [
+   "旧习惯还牵着手，新路就很难走快。不妨先停掉一件已经用不着的小事。",
+   "An old habit can snag a new start. Try retiring one small routine that no longer helps."
+  ]
+ },
+ {
+  "a": "18r",
+  "b": "19",
+  "ordered": true,
+  "edge": "t",
+  "domain": "*",
+  "text": [
+   "先前含混的地方有了线索，等它摆到明处，才好判断原先猜得准不准。",
+   "A clue may surface before the picture clears. Check that earlier guess when the facts are out."
+  ]
+ },
+ {
+  "a": "7",
+  "b": "29r",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "想把进度提起来，偏偏消息还没对齐。动手前问清大家拿到的是不是同一版。",
+   "You’re keen to get going, but messages may be out of step. Check that everyone has the same version."
+  ]
+ },
+ {
+  "a": "9r",
+  "b": "53r",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "一个人待久了，想回到人群里又静不下心。先找个能随时告辞的短聚吧。",
+   "Restlessness can sit alongside a wish for company. A brief visit with an easy exit might suit both."
+  ]
+ },
+ {
+  "a": "9",
+  "b": "17r",
+  "ordered": true,
+  "edge": "t",
+  "domain": "*",
+  "text": [
+   "想清楚一件事，不等于马上有信心去做。先给自己留点重新试手的时间。",
+   "A clear thought may come before the confidence to use it. Leave time for a trial run."
+  ]
+ },
+ {
+  "a": "11",
+  "b": "50r",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "标准本身未必有错，现有的说法却不够清楚。先把依据补齐。",
+   "The standard may be sound while the account is still muddled. Gather the missing evidence first."
+  ]
+ },
+ {
+  "a": "11",
+  "b": "69r",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "账面看着平，做决定的权力却未必对等。让双方都能说出不合适的地方。",
+   "The sums may balance while the power to decide does not. Give each side room to object."
+  ]
+ },
+ {
+  "a": "15r",
+  "b": "37",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "一件原来非答应不可的事，或许可以重新商量。彼此都能选，来往才轻松。",
+   "An old obligation may be open to negotiation. A little choice on both sides could ease the exchange."
+  ]
+ },
+ {
+  "a": "19",
+  "b": "27r",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "成果已经看得见，等来的掌声却未必一样多。把原先要做的事拿来对照吧。",
+   "A visible result may draw less notice than you hoped. Compare it with what you set out to do."
+  ]
+ },
+ {
+  "a": "22",
+  "b": "64r",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "想法有了，落地要用的东西还没凑齐。先借一点现成的做个试样。",
+   "The idea is there, but the supplies may be short. Borrow enough to test a sample first."
+  ]
+ },
+ {
+  "a": "42",
+  "b": "50r",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "选项多，筛选的标准也还拿不准。今天先删掉一个肯定不合适的就够了。",
+   "Too many options and a test you don’t quite trust. Start by ruling out one clear mismatch."
+  ]
+ },
+ {
+  "a": "51",
+  "b": "57r",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "原先卡住的地方有松动，再看看手里的两个选择，是不是多出了一条走法？",
+   "One constraint may be easing. Does that open another way through the two options?"
+  ]
+ },
+ {
+  "a": "70r",
+  "b": "71r",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "一遍遍重做，改的却可能总是同一处。换个人看一遍，比再加一小时有用。",
+   "You may be repeating the same fix. A fresh pair of eyes could do more than another hour."
+  ]
+ },
+ {
+  "a": "70r",
+  "b": "29",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "催得太急，就容易把还没回音当作没用。先问清正常要等多久。",
+   "A rush for news can make a delay look like wasted work. Find out how long replies usually take."
+  ]
+ },
+ {
+  "a": "6r",
+  "b": "11",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "彼此想要的有出入，回到说好过的条件上，看看哪一条需要重新谈。",
+   "Different priorities call for another look at the agreement. Which term needs discussing again?"
+  ]
+ },
+ {
+  "a": "18r",
+  "b": "50",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "原本模糊的地方，有一句说得清楚的话就能照亮。把那句话和事实对一对。",
+   "One clear statement could lift some of the fog. Check it against the facts."
+  ]
+ },
+ {
+  "a": "18r",
+  "b": "51r",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "迟疑还在，急着选容易把猜测当答案。先说清缺的是哪条消息。",
+   "Doubt lingers. A hurried choice could turn a guess into an answer. Name the missing fact."
+  ]
+ },
+ {
+  "a": "18r",
+  "b": "42",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "眼前还是有好几个说得通的版本。两个想法再像真的，也不能互相当证据。",
+   "Several accounts still sound plausible. Two convincing guesses can’t vouch for each other."
+  ]
+ },
+ {
+  "a": "4r",
+  "b": "0",
+  "ordered": true,
+  "edge": "aid",
+  "domain": "*",
+  "text": [
+   "管得太细，试一试的兴致都磨掉了。留一件小事，让做的人自己拿主意。",
+   "Too much supervision can wear curiosity away. Leave one small decision to the person trying it."
+  ]
+ },
+ {
+  "a": "0",
+  "b": "4r",
+  "ordered": true,
+  "edge": "aid",
+  "domain": "*",
+  "text": [
+   "一时兴起走得快，回头却找不到可依靠的安排。先约好最基本的一条就行。",
+   "A quick start can leave you without a fallback. Agree on one basic safeguard."
+  ]
+ },
+ {
+  "a": "1",
+  "b": "71",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "手边的材料够用了。把最难的那一下单独拿出来练，手就知道该怎么使劲了。",
+   "You have enough to work with. Practise the tricky movement on its own until your hands know it."
+  ]
+ },
+ {
+  "a": "1",
+  "b": "60",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "脑子里的疑问可以亲手验证。做两个只有一处不同的小样，比一比。",
+   "Test that question with your own hands. Make two samples that differ in just one detail."
+  ]
+ },
+ {
+  "a": "2",
+  "b": "18",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "隐约有感觉，眼下却还难把它和猜测分开。先听完，再决定信哪一部分。",
+   "A hunch and a guess can feel alike in poor light. Hear the rest before you decide what to trust."
+  ]
+ },
+ {
+  "a": "2",
+  "b": "62",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "看明白了再开口，也可以只问一句很准的话。",
+   "A quiet look first may leave you with one precise question to ask."
+  ]
+ },
+ {
+  "a": "3",
+  "b": "64",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "有一样东西刚起头，日常花在它身上的工夫，会比头一次的大手笔更要紧。",
+   "Something small has taken root. Regular care may matter more than a lavish start."
+  ]
+ },
+ {
+  "a": "3",
+  "b": "76",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "照顾人可以从手边的小事做起。问清楚缺什么，别忙着全都包办。",
+   "Care can be practical. Ask what’s missing before taking over the whole job."
+  ]
+ },
+ {
+  "a": "4",
+  "b": "63",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "规矩写得清楚还不够，用起来也得一视同仁。",
+   "A clear rule is only as useful as the consistency with which it’s applied."
+  ]
+ },
+ {
+  "a": "4",
+  "b": "31",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "样样都要自己过目，担子当然越来越重。交出去一件，也把决定权一起交出去。",
+   "Checking every detail can make a load grow. Hand over one responsibility along with the right to decide."
+  ]
+ },
+ {
+  "a": "5",
+  "b": "66",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "有人教门道，有人能帮着试一遍。把学到的办法放进一次合作里。",
+   "Instruction and teamwork fit together here. Try out a lesson on a shared job."
+  ]
+ },
+ {
+  "a": "5",
+  "b": "74",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "刚学一门手艺，照着一个可靠的例子做完一遍，比同时找十个老师管用。",
+   "For a new skill, follow one sound example all the way through before collecting more advice."
+  ]
+ },
+ {
+  "a": "6",
+  "b": "23",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "两条路都吸引人，先说说各自要放弃哪件看重的东西。",
+   "Both routes have appeal. What would you be sorry to give up on each?"
+  ]
+ },
+ {
+  "a": "6",
+  "b": "51",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "两头都舍不得，难免停在中间。先区分自己喜欢的和觉得该喜欢的。",
+   "An impasse can come from two loyalties. Separate a preference from a sense of duty."
+  ]
+ },
+ {
+  "a": "7",
+  "b": "75",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "目的地清楚，沿途倒可以走得稳一点。把长路分成每天走得完的一段。",
+   "With the destination clear, settle on a distance you can manage each day."
+  ]
+ },
+ {
+  "a": "8",
+  "b": "30",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "能撑住是一种本事，知道什么时候放松警惕也一样。",
+   "Staying power is useful. So is knowing when it’s safe to lower your guard."
+  ]
+ },
+ {
+  "a": "8",
+  "b": "48",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "有耐心听完，比急着劝服更能稳住场面。",
+   "The patience to hear someone out may steady things more than a persuasive speech."
+  ]
+ },
+ {
+  "a": "9",
+  "b": "70",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "把别人的评价先放一边，独自看看自己的功夫究竟长在哪儿。",
+   "Set other people’s verdicts aside long enough to see where your own work has grown."
+  ]
+ },
+ {
+  "a": "10",
+  "b": "24",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "等回音的时候，外面的条件也在变。多留一条联系的路。",
+   "Conditions can shift while you wait for word. Keep a second line of contact open."
+  ]
+ },
+ {
+  "a": "10",
+  "b": "67",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "想把一切都留在原处，变动起来反而费力。只守住最不能少的那份。",
+   "Trying to keep everything fixed makes a turn harder. Protect the part you really need."
+  ]
+ },
+ {
+  "a": "11",
+  "b": "54",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "争一口气以前，先看看即使赢了，会不会也有人吃了不该吃的亏。",
+   "Before pressing for a win, consider who might pay an unfair price for it."
+  ]
+ },
+ {
+  "a": "12",
+  "b": "39",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "停下来的这段时间，正好分辨是真的不喜欢，还是看得太久没了兴致。",
+   "A pause can help distinguish a real lack of interest from being tired of looking."
+  ]
+ },
+ {
+  "a": "12",
+  "b": "57",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "换个角度看看，哪条绳子是真绑着，哪条只是还没解过？",
+   "A change of angle could show which knot is tight and which you simply haven’t tried to undo."
+  ]
+ },
+ {
+  "a": "13",
+  "b": "59",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "两张都在说收尾。先找出已经做完的那部分，不必让每一件事同时停下。",
+   "Both point to an ending. Find the part that’s finished without closing everything at once."
+  ]
+ },
+ {
+  "a": "14",
+  "b": "65",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "两件事一起顾，未必要各占一半。忙的时候轮流多分一点。",
+   "A balance needn’t mean equal halves. Let each take a longer turn when it needs one."
+  ]
+ },
+ {
+  "a": "14",
+  "b": "49",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "把自己的感受放稳，再谈双方都能接受的分寸。",
+   "Let feelings settle before negotiating a pace that suits both sides."
+  ]
+ },
+ {
+  "a": "15",
+  "b": "31",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "有些担子背久了，就忘了当初也能商量。挑出一件重新谈。",
+   "A long-held burden can begin to feel compulsory. Pick one term to negotiate again."
+  ]
+ },
+ {
+  "a": "16",
+  "b": "65",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "临时的改动打乱了排好的次序。先保住最有时限的那一件。",
+   "A sudden adjustment could upset a careful balance. Protect the tightest deadline first."
+  ]
+ },
+ {
+  "a": "17",
+  "b": "36",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "愿意再期待一点的时候，一句很轻的问候也能成为开头。",
+   "When hope starts to return, a quiet greeting can be enough of a beginning."
+  ]
+ },
+ {
+  "a": "18",
+  "b": "58",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "没弄清的地方，夜里越想越大。明天能查的事，先写在纸上吧。",
+   "Unknowns can grow at night. Put tomorrow’s questions on paper for now."
+  ]
+ },
+ {
+  "a": "19",
+  "b": "25",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "有件做成的事值得一起高兴。叫上帮过忙的人，别漏了谁。",
+   "A visible milestone is worth sharing. Remember the people who helped it along."
+  ]
+ },
+ {
+  "a": "20",
+  "b": "40",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "回看遗憾的事，可以多问一句，当时还有什么没被你留意到？",
+   "Looking back at a disappointment, what else was there that you missed at the time?"
+  ]
+ },
+ {
+  "a": "21",
+  "b": "73",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "收尾的时候，留一份旁人也接得过手的东西，这份成果才能用得久。",
+   "As you finish, leave something others can take up. It gives the work a longer life."
+  ]
+ },
+ {
+  "a": "32",
+  "b": "46",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "一句好奇的问话，正好给有点害羞的心意找个开头。",
+   "A curious question can make an opening for a tentative feeling."
+  ]
+ },
+ {
+  "a": "33",
+  "b": "61",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "两边都想抢先，脚步快，话也说得快。停一下，把去处对准。",
+   "Fast feet and faster words can race ahead together. Stop long enough to agree on the destination."
+  ]
+ },
+ {
+  "a": "34",
+  "b": "38",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "热心招呼大家的时候，给话少的人也留一个开口的空当。",
+   "A warm host can leave a gap for a quieter voice to join in."
+  ]
+ },
+ {
+  "a": "35",
+  "b": "66",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "把远一点的打算交给一起动手的人看看，听听他们最先问什么。",
+   "Show the bigger plan to the people who’ll make it. Listen to their first questions."
+  ]
+ },
+ {
+  "a": "36",
+  "b": "46",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "刚冒出来的感受还不太会说。写成一句短短的问候，也够了。",
+   "A new feeling can be shy of words. One short line of greeting may be enough."
+  ]
+ },
+ {
+  "a": "37",
+  "b": "69",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "一来一往，未必每次都一样多。要紧的是两边都能开口说需要。",
+   "Give and take won’t be equal every time. What matters is whether both can ask."
+  ]
+ },
+ {
+  "a": "38",
+  "b": "66",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "熟人一起做事，最好也把各人接哪一份说在前头。",
+   "Even among friends, agree who’s doing what before a shared job begins."
+  ]
+ },
+ {
+  "a": "39",
+  "b": "46",
+  "ordered": true,
+  "edge": "t",
+  "domain": "*",
+  "text": [
+   "兴趣淡下去以后，一件很小的新鲜事可能又让你想问个究竟。",
+   "After a lull in interest, a small surprise may stir your curiosity again."
+  ]
+ },
+ {
+  "a": "40",
+  "b": "43",
+  "ordered": true,
+  "edge": "t",
+  "domain": "*",
+  "text": [
+   "遗憾还没完全散，也可以慢慢把力气从旧事上收回来。",
+   "Regret can linger even as you begin to spend less of yourself on what’s passed."
+  ]
+ },
+ {
+  "a": "41",
+  "b": "45",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "记忆里的好日子，可以拿来问问大家，现在哪一部分还想一起过。",
+   "A cherished memory can start a conversation about which traditions still suit everyone."
+  ]
+ },
+ {
+  "a": "42",
+  "b": "65",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "每样都想试，时间就不够分了。先把真能排进日程的两件挑出来。",
+   "Too many possibilities can crowd a calendar. Which two could you actually fit in?"
+  ]
+ },
+ {
+  "a": "44",
+  "b": "72",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "自己挣来的一点自在，值得留一小段时间慢慢享用。",
+   "A little independence you worked for deserves an unhurried moment of enjoyment."
+  ]
+ },
+ {
+  "a": "47",
+  "b": "48",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "心意送到对方面前，再停一停，听听人家的感受。",
+   "Once you’ve made the offer, pause long enough to hear how it lands."
+  ]
+ },
+ {
+  "a": "50",
+  "b": "60",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "刚想到的解释很利落，找个反例试一下，看看还站不站得住。",
+   "A neat explanation deserves a test. Look for a counterexample and see if it holds."
+  ]
+ },
+ {
+  "a": "51",
+  "b": "62",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "难选的时候，先说清一条自己绝不接受的条件。",
+   "When the choice is close, name one term you wouldn’t accept."
+  ]
+ },
+ {
+  "a": "53",
+  "b": "58",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "想歇下来，脑子里却还在忙。把担心的事和明天能办的事分成两行写。",
+   "Your thoughts may keep working after you stop. Write down the worry and tomorrow’s task on separate lines."
+  ]
+ },
+ {
+  "a": "55",
+  "b": "75",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "换一种过法要走一段路。保留一个熟悉的小习惯，沿路会踏实些。",
+   "A transition takes time. Keeping one familiar routine could steady the crossing."
+  ]
+ },
+ {
+  "a": "56",
+  "b": "60",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "想绕道办成的事，先打听清楚有什么限制，别靠猜。",
+   "If you’re considering a shortcut, ask about the limits before relying on it."
+  ]
+ },
+ {
+  "a": "57",
+  "b": "58",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "心里添出来的难处和眼前的限制，最好分别列一遍。",
+   "List the obstacles you can see separately from the ones you fear."
+  ]
+ },
+ {
+  "a": "61",
+  "b": "63",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "话到嘴边，先问一句根据在哪儿。判断再快也得有依据。",
+   "Before speaking up, ask what backs the claim. A quick judgement still needs evidence."
+  ]
+ },
+ {
+  "a": "64",
+  "b": "74",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "新到手的一点材料，正够拿来学一件一直想学的小本事。",
+   "A modest resource could cover the first lesson in something you’ve wanted to learn."
+  ]
+ },
+ {
+  "a": "67",
+  "b": "72",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "留有余地让人安心，也别忘了留一份自己能用的。",
+   "A reserve can bring peace of mind. Keep some of it available for your own use."
+  ]
+ },
+ {
+  "a": "71",
+  "b": "74",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "新学的东西，趁还记得手感再自己做一遍。",
+   "Repeat the new skill on your own while the movement still feels familiar."
+  ]
+ },
+ {
+  "a": "76",
+  "b": "77",
+  "ordered": false,
+  "edge": "*",
+  "domain": "*",
+  "text": [
+   "一边顾眼前的日用，一边留够往后的储备。这两笔钱可以分开放。",
+   "Day-to-day care and a longer reserve both need room. Keep the two amounts apart."
+  ]
+ }
+]

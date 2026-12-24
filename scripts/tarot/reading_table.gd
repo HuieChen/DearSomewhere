@@ -10,7 +10,6 @@ const Dialogue = preload("res://scripts/rebuild/scene_dialogue.gd")
 const EngineScript = preload("res://scripts/tarot/reading_engine.gd")
 const Words = preload("res://scripts/tarot/table_words.gd")
 const CARD_RATIO := 65.0 / 111.0
-const DAILY_COUNT := 3
 const CREAM:=Color("#fff2d7")
 const INK:=UI.INK
 var locale := "zh"
@@ -23,6 +22,8 @@ var prompt:Label
 var busy:=false
 var quitting:=false
 var pages:Array=[]
+var reading:Dictionary={}
+var turning_rest:=false
 var held := -1
 var press_at := Vector2.ZERO
 var grip_local := Vector2.ZERO
@@ -56,6 +57,8 @@ func _ready()->void:
 		_reset()
 	if session.get("phase") == "question": session.phase = "ready"
 	session.erase("question")
+	if not session.has("scroll"):session.scroll={}
+	reading_engine.lang=int(locale=="en")
 	if session.phase == "result": session.page = clampi(session.page, 0, _count() - 1)
 	_render()
 
@@ -73,7 +76,19 @@ func _input(event:InputEvent)->void:
 		else:
 			request_close()
 		return
-	if busy or session.phase!="drawing":return
+	if busy:return
+	if session.phase=="result" and event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode in [KEY_LEFT,KEY_RIGHT]:
+			get_viewport().set_input_as_handled()
+			_page(-1 if event.keycode==KEY_LEFT else 1)
+			return
+		if event.keycode in [KEY_UP,KEY_DOWN,KEY_PAGEUP,KEY_PAGEDOWN]:
+			var body:=layer.get_node("ReadingText") as RichTextLabel
+			var bar:=body.get_v_scroll_bar()
+			bar.value+=body.size.y*.8*(-1 if event.keycode in [KEY_UP,KEY_PAGEUP] else 1)
+			get_viewport().set_input_as_handled()
+			return
+	if session.phase!="drawing":return
 	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
 		var point:Vector2=layer.get_global_transform_with_canvas().affine_inverse()*event.position
 		if event.canceled:
@@ -127,7 +142,15 @@ func _track_pull(point: Vector2) -> void:
 	card.rotation=lerp_angle(original_angle,0.0,travel*.72)
 	card.position+=point-card.get_transform()*grip_local
 	var was_ready:=ready_to_place
-	ready_to_place = travel >= 1.0
+	ready_to_place = travel >= 1.0 and Rect2(0,0,1600,900).has_point(point)
+	# A short pull still deals to the next position. Deliberately aiming
+	# at another footprint should put the card back in its exact gap.
+	var current:int=session.order.size()
+	if ready_to_place and not _footprint(current).grow(25).has_point(point):
+		for i in _count():
+			if i!=current and _footprint(i).has_point(point):
+				ready_to_place=false
+				break
 	drop_mark.modulate.a = lerpf(.30, 1.0, travel)
 	if just_lifted or was_ready!=ready_to_place:
 		drop_mark.queue_redraw()
@@ -157,6 +180,10 @@ func _reset()->void:
 	session.clear()
 	session.merge({"phase":"ready","order":[],"used":[],"deck":[],"orient":{},"page":0,"reversals":true,"revealed":[]})
 	pages.clear()
+	session.scroll={}
+	session.version=EngineScript.VERSION
+	reading.clear()
+	turning_rest=false
 
 func _message(text:String,rect:Rect2,font_size:int=30,colour:Color=CREAM)->Label:
 	var label:=Label.new()
@@ -207,27 +234,113 @@ func _name_for(id:String)->String:
 func _is_cross() -> bool:
 	return session.get("cross",false)
 
+func _qid() -> String:
+	return session.get("qid","deep_life" if _is_cross() else EngineScript.DAILY)
+
+func _question() -> Dictionary:
+	return reading_engine.question(_qid())
+
+func _spec() -> Dictionary:
+	return reading_engine.spread(_qid())
+
 func _count() -> int:
-	return Words.POSITIONS.size() if _is_cross() else DAILY_COUNT
+	return _spec().slots.size()
 
 func _change_spread() -> void:
 	if busy or session.phase!="ready": return
-	session.cross=not _is_cross()
-	_render()
+	_choose(EngineScript.DAILY if _qid()!=EngineScript.DAILY else "deep_life")
 	layer.get_node("ChangeSpread").grab_focus()
 
+func _browse(view:String) -> void:
+	if busy or session.phase!="ready":return
+	session.menu=view
+	_render()
+
+func _category(group:String) -> void:
+	if group!=session.get("group","general"):
+		session.list_page=0
+	session.group=group
+	_browse("questions")
+
+func _choose(id:String) -> void:
+	session.qid=id
+	session.cross=reading_engine.question(id).spread=="C"
+	_browse("")
+
+func _change_list(delta:int) -> void:
+	session.list_page=session.get("list_page",0)+delta
+	_render()
+
+func _caption(pair:Array) -> String:
+	return pair[int(locale=="en")]
+
+func _category_paper() -> void:
+	var groups:Dictionary=reading_engine.catalog.groups
+	var current:String=session.get("group",_question().group)
+	var list_mode:bool=session.menu=="questions"
+	var head:=_caption(groups[current]) if list_mode else words("选个话题","Choose a topic")
+	UI.paper_leaf(layer,Rect2(308,91,984,718)).name="QuestionPaper"
+	var title:=UI.paper_heading(layer,head,Rect2(560,134,480,66),32)
+	title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	var back:=_browse.bind("groups" if list_mode else "")
+	UI.ink_action(layer,words("◀ 返回","◀ Back"),Rect2(364,136,160,60),back).name="MenuBack"
+	var focus:Button
+	if not list_mode:
+		var i:=0
+		for key in groups:
+			var item:=UI.ink_action(layer,_caption(groups[key]),Rect2(547,223+i*71,506,62),_category.bind(key))
+			item.name="Group_"+key
+			item.add_theme_font_size_override("font_size",27)
+			if key==current:focus=item
+			i+=1
+	else:
+		var filtered:=[]
+		for key in reading_engine.catalog.questions:
+			if reading_engine.catalog.questions[key].group==current:filtered.append(key)
+		var count:=ceili(filtered.size()/6.0)
+		var page:=clampi(session.get("list_page",0),0,count-1)
+		session.list_page=page
+		for i in mini(6,filtered.size()-page*6):
+			var id:String=filtered[page*6+i]
+			var q:Dictionary=reading_engine.question(id)
+			var spec:Dictionary=reading_engine.spread(id)
+			var description:=_caption(spec.title)+words(" · %d 张"," · %d")%spec.slots.size()
+			var rect:=Rect2(387,217+i*74,826,66)
+			var item:=UI.ink_action(layer,_caption(q.title),rect,_choose.bind(id))
+			item.name="Ask_"+id
+			item.alignment=HORIZONTAL_ALIGNMENT_LEFT
+			item.accessibility_description=description
+			item.add_theme_font_size_override("font_size",24)
+			var tag:=_message(description,Rect2(rect.position+Vector2(545,0),Vector2(265,66)),20,UI.ACTION_INK)
+			tag.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+			if focus==null or _qid()==id:focus=item
+		if count>1:
+			_message("%d / %d"%[page+1,count],Rect2(710,682,180,60),21,INK)
+			if page>0:UI.ink_action(layer,words("◀ 上一页","◀ Previous"),Rect2(393,682,234,60),_change_list.bind(-1)).name="EarlierQuestions"
+			if page+1<count:UI.ink_action(layer,words("下一页 ▶","Next ▶"),Rect2(973,682,234,60),_change_list.bind(1)).name="MoreQuestions"
+	if focus:focus.grab_focus()
+
 func _daily_fortune()->void:
+	if session.get("menu","")!="":
+		_category_paper()
+		return
 	UI.paper_leaf(layer,Rect2(356,188,888,524)).name="FortunePaper"
-	var mode:=words("凯尔特十字","Celtic Cross") if _is_cross() else words("今日运势","Today’s Fortune")
-	var heading:=UI.paper_heading(layer,mode,Rect2(451,253,698,72),34)
+	var q:=_question()
+	var welcome:=_qid()==EngineScript.DAILY
+	var mode:=words("想问点什么？","What’s on your mind?") if welcome else _caption(q.title)
+	var heading:=UI.paper_heading(layer,mode,Rect2(404,248,792,72),32)
 	heading.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	heading.name="FortuneTitle"
-	var invitation:=words("洗好牌，挑三张顺眼的。","Shuffle, then pick three cards that catch your eye.")
-	if _is_cross():invitation=words("心里想着那件事，洗好牌，慢慢挑十张。","Keep one question in mind. Shuffle and choose ten cards.")
-	prompt=_message(invitation,Rect2(406,344,788,76),25,INK)
-	var change:=words("换成今日运势  ·  三张牌","Today’s Fortune  ·  3 cards") if _is_cross() else words("换成凯尔特十字  ·  十张牌","Celtic Cross  ·  10 cards")
-	UI.ink_action(layer,change,Rect2(562,573,476,62),_change_spread).name="ChangeSpread"
-	var reverse:=UI.ink_action(layer,words("也看逆位","Read reversals"),Rect2(489,457,272,62),_toggle_reversals)
+	var invitation:=_caption(_spec().title)+words("  ·  %d 张牌","  ·  %d cards")%_count()
+	if _count()==1:invitation=words("洗好牌，挑一张顺眼的。","Shuffle and pick one that catches your eye.")
+	if welcome:invitation=words("选一件惦记的事，或是抽三张看看今天。","Pick a question, or draw three cards for today.")
+	if q.spread=="B":invitation=words("心里想好甲、乙两条路，再挑五张牌。","Keep both paths in mind, A and B. Pick five cards.")
+	prompt=_message(invitation,Rect2(406,337,788,76),25,INK)
+	var change:=words("今日三张","Today’s three cards") if _qid()!=EngineScript.DAILY else words("凯尔特十字  ·  十张","Celtic Cross  ·  10 cards")
+	UI.ink_action(layer,change,Rect2(479,564,356,66),_change_spread).name="ChangeSpread"
+	var ask:=UI.paper_action(layer,words("挑个问题","Pick a question"),Rect2(494,441,292,66),_browse.bind("groups"),true) if welcome else UI.ink_action(layer,words("换个问题","Other questions"),Rect2(848,564,287,66),_browse.bind("groups"))
+	ask.name="Questions"
+	var reverse:=UI.ink_action(layer,words("也看逆位","Read reversals"),Rect2(860,564,272,66) if welcome else Rect2(489,457,272,62),_toggle_reversals)
 	reverse.name="Reversals"
 	reverse.toggle_mode=true
 	reverse.button_pressed=session.reversals
@@ -235,9 +348,10 @@ func _daily_fortune()->void:
 		var center:=Vector2(27,reverse.size.y*.5)
 		reverse.draw_arc(center,11,0,TAU,40,UI.ACTION_INK,1.8,true)
 		if reverse.button_pressed:UI.draw_check(reverse,center))
-	var deal:=UI.paper_action(layer,words("洗牌","Shuffle"),Rect2(839,457,272,62),_begin_draw,true)
+	var deal:=UI.paper_action(layer,words("今日三张","Three for today") if welcome else words("洗牌","Shuffle"),Rect2(814,441,292,66) if welcome else Rect2(839,457,272,62),_begin_draw,not welcome)
 	deal.name="Shuffle"
-	deal.grab_focus()
+	if welcome:ask.grab_focus()
+	else:deal.grab_focus()
 
 func _toggle_reversals()->void:
 	session.reversals=layer.get_node("Reversals").button_pressed
@@ -249,6 +363,12 @@ func _begin_draw()->void:
 		prompt.text = words("请再洗一次牌。","Please shuffle again.")
 		push_warning("System randomness unavailable for the tarot deck.")
 		return
+	# Decode the sheet off the main thread while the backs are being shuffled.
+	# Mipmaps are still made on individual prints to prevent atlas bleeding.
+	if Card.sheet==null:Bitmap.prepare_image(Card.ART+"faces.webp",false)
+	# Usually warmed by Xia’s greeting. A direct entry can miss that cache.
+	if not Dialogue.Authored.cache.has("paper_dialogue.png"+str(false)):
+		Bitmap.prepare_image(Dialogue.Authored.DIALOGUE_PAPER_FILE)
 	session.merge(pack,true)
 	session.phase="drawing"
 	busy=true
@@ -296,21 +416,119 @@ func _spread(piles:Array,poses:Array[Vector2],angles:Array[float])->void:
 	_focus_available()
 
 func _cross_slot(index:int, reading:bool) -> Rect2:
-	# Waite order. Cards 1 and 2 share a centre. Read the staff upwards.
-	var centre:=Vector2(335,445) if reading else Vector2(718,351)
-	var height:=150.0 if reading else 132.0
-	var gap:=177.0 if reading else 175.0
+	# The staff stays to the right of the fan even while the deck is out.
+	# Once the last card lands the cross can occupy the full cloth.
+	var open:bool=not reading and session.phase=="turning"
+	var centre:=Vector2(332,424) if reading else Vector2(798,432 if open else 364)
+	var height:=146.0 if reading else (154.0 if open else 150.0)
+	var gap:=225.0 if reading else (263.0 if open else 209.0)
 	var p:=centre
 	match index:
-		2: p.y-=gap
-		3: p.y+=gap
-		4: p.x-=gap*.8
-		5: p.x+=gap*.8
+		2: p.x-=135 if reading else 219
+		3: p.x+=135 if reading else 219
+		4: p.y-=gap
+		5: p.y+=gap
 		6,7,8,9:
-			p.x+=263 if reading else 360
-			p.y+=(7.5-index)*(height+23)
+			p.x=600 if reading else 1306
+			p.y=(424.0 if reading else 437.0)+(7.5-index)*(height+(39 if reading else 32))
+	return _at(p,height)
+
+func _at(centre:Vector2,height:float) -> Rect2:
 	var dimensions:=Vector2(height*CARD_RATIO,height)
-	return Rect2(p-dimensions*.5,dimensions)
+	return Rect2(centre-dimensions*.5,dimensions)
+
+func _large() -> bool:
+	return _count()>3
+
+func _counter_rect() -> Rect2:
+	if not _large():return Rect2(270,87,1060,96)
+	return Rect2(162,365 if session.phase=="turning" else 323,303,80)
+
+func _slot(index:int,reading:=false)->Rect2:
+	if _is_cross():return _cross_slot(index,reading)
+	var n:=_count()
+	if n<=3:
+		var height:=304.0 if reading else (308.0 if n==1 else 281.0)
+		return _at(Vector2(800+(index-(n-1)*.5)*224,240 if reading else 339),height)
+	var open:bool=not reading and session.phase=="turning"
+	var centre:=Vector2(411,416) if reading else Vector2(929,432 if open else 361)
+	if n==5:
+		var col:=169.0 if reading else 250.0
+		var row:=192.0 if reading else (212.0 if open else 169.0)
+		var coords:=[Vector2(-1,-1),Vector2(1,-1),Vector2.ZERO,Vector2(-1,1),Vector2(1,1)]
+		if _question().spread=="B":
+			coords=[Vector2.ZERO,Vector2(-1,-1),Vector2(-1,1),Vector2(1,-1),Vector2(1,1)]
+		return _at(centre+coords[index]*Vector2(col,row),194 if reading else (251 if open else 210))
+	var cols:=3 if n==6 else 4
+	var column:float=index%cols-(cols-1)*.5
+	if n==7 and index>=4:column+=.5
+	var rows:=ceili(float(n)/cols)
+	var row:float=floorf(float(index)/cols)-(rows-1)*.5
+	var height:=176.0 if n==12 else 190.0
+	var spacing:=height+58.0
+	if not reading:
+		height=(202.0 if open else 158.0) if n==12 else (271.0 if open else 232.0)
+		spacing=height+(46 if open else 42)
+	return _at(centre+Vector2(column*(120 if reading else 222),row*spacing),height)
+
+func _slot_name(i:int,short:=false)->String:
+	var role:String=_spec().slots[i]
+	if short and _question().spread in ["Y","M","H","W"]:
+		return (words("第 %d 天","Day %d") if role.begins_with("day") else words("第 %d 月","Month %d"))%(i+1)
+	return reading_engine.label(role)
+
+func _marks(reading:=false)->void:
+	if _qid()==EngineScript.DAILY or _count()==1:return
+	for i in _count():
+		var rect:=_slot(i,reading)
+		var time_slot:bool=_question().spread in ["Y","M","H","W"]
+		var caption:=_slot_name(i,true)
+		if not time_slot:caption="%d  %s"%[i+1,caption]
+		var y:=rect.end.y+1
+		if _is_cross() and i==0:
+			y=rect.position.y-(30 if session.phase=="drawing" else 37)
+		var region:=Rect2(rect.get_center().x-85,y,170,30 if _is_cross() and not reading else 36)
+		var size:=(19 if reading or _is_cross() else 22) if _large() else 23
+		var mark:=_message(caption,region,size)
+		mark.name="Slot"+str(i)
+		if session.phase=="drawing":
+			mark.modulate.a=.52 if i>session.order.size() else 1.0
+		if session.phase=="turning" and i in session.revealed:mark.modulate.a=.65
+
+# Two lines of equal weight, separated by the small gilt motif on the cloth.
+func _cloth_heading(text:String,at:Rect2,points:int)->Label:
+	var item:=_message(text,at,points)
+	item.add_theme_color_override("font_outline_color",CREAM)
+	item.add_theme_constant_override("outline_size",1)
+	return item
+
+func _gilt(at:Vector2,half_width:float)->void:
+	var band:=Control.new()
+	band.name="GiltRule"
+	band.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	UI.place(band,layer,Rect2(at-Vector2(half_width,11),Vector2(half_width*2,22)))
+	band.draw.connect(func():
+		var gold:=Color("#dca570")
+		var centre:=band.size*.5
+		for side in [-1,1]:
+			band.draw_line(centre+Vector2(side*20,0),centre+Vector2(side*half_width,0),gold,1.7,true)
+			band.draw_circle(centre+Vector2(side*13,0),2.0,gold,true,-1,true)
+		band.draw_colored_polygon(PackedVector2Array([centre+Vector2(-6,0),centre+Vector2(0,-8),centre+Vector2(6,0),centre+Vector2(0,8)]),gold))
+
+func _guide()->void:
+	if not _large():return
+	var offset:=42 if session.phase=="turning" else 0
+	_cloth_heading(_caption(_spec().title),Rect2(156,226+offset,315,66),32).name="SpreadName"
+	_gilt(Vector2(313,305+offset),94)
+	var action:=words("向上抽牌","Pull a card up") if session.phase=="drawing" else words("点牌翻面","Turn a card")
+	_message(action,Rect2(159,403+offset,309,48),25).name="Gesture"
+
+func _footprint(index:int)->Rect2:
+	var rect:=_slot(index)
+	if _is_cross() and index==1:
+		var size:=Vector2(rect.size.y,rect.size.x)
+		return Rect2(rect.get_center()-size*.5,size)
+	return rect
 
 func _lay(card:Control, index:int) -> void:
 	if _is_cross() and index==1:
@@ -319,16 +537,9 @@ func _lay(card:Control, index:int) -> void:
 		card.mouse_filter=Control.MOUSE_FILTER_STOP
 	laid.append(card)
 
-func _counter_rect() -> Rect2:
-	return Rect2(190,277,246,90) if _is_cross() else Rect2(270,87,1060,96)
-
-func _slot(index:int)->Rect2:
-	if _is_cross(): return _cross_slot(index,false)
-	var width:=263.0*CARD_RATIO
-	var step:=216.0
-	return Rect2(800-(_count()-1)*step*.5-width*.5+index*step,199,width,263)
-
 func _draw_layout()->void:
+	_marks()
+	_guide()
 	drop_mark=Control.new()
 	drop_mark.name="TarotLandingMark"
 	drop_mark.mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -359,6 +570,12 @@ func _draw_prompt()->void:
 		instruction=words("松手放下这张牌","Release to place the card") if ready_to_place else words("再往上抽一点","Pull a little farther up")
 	prompt.accessibility_description=instruction
 	prompt.text="%d / %d"%[session.order.size(),_count()]
+	for i in _count():
+		var mark:=layer.get_node_or_null("Slot"+str(i)) as Label
+		if mark:mark.modulate.a=.55 if i>session.order.size() else 1.0
+	if _large():
+		var detail:=layer.get_node("Gesture") as Label
+		detail.text=_slot_name(mini(session.order.size(),_count()-1)) if not sliding else (words("松手放下","Release") if ready_to_place else words("往上抽","Pull up"))
 
 func _focus_available()->void:
 	if busy:return
@@ -375,6 +592,7 @@ func _pick(index:int,already_sliding:=false)->void:
 	source.hide()
 	session.used.append(index)
 	session.order.append(id)
+	var target:=_slot(session.order.size()-1)
 	if session.order.size()==_count():
 		session.phase="turning"
 		session.revealed=[]
@@ -382,7 +600,6 @@ func _pick(index:int,already_sliding:=false)->void:
 	# An older in-progress fan stored only the orientations already drawn.
 	if not session.orient.has(id):
 		session.orient[id] = "reversed" if session.reversals and (randi() & 1) != 0 else "upright"
-	var target:=_slot(session.order.size()-1)
 	var print_origin:=source.position+Vector2(0,-float(source.get("lift"))).rotated(source.rotation)
 	var card:=_card("",Rect2(print_origin,source.size),Callable(),"Laid"+str(laid.size()),"")
 	laid.append(card)
@@ -400,11 +617,34 @@ func _pick(index:int,already_sliding:=false)->void:
 		busy=false
 		_focus_available()
 		return
+	if _large():
+		# Retire the fan before the lower row moves through its old position.
+		var clear:=create_tween().set_parallel(true)
+		for extra in fan:
+			if extra.visible:clear.tween_property(extra,"modulate:a",0.0,.12)
+		for child in layer.get_children():
+			if not child is Button or (child not in laid and child not in fan):clear.tween_property(child,"modulate:a",0.0,.12)
+		await clear.finished
+		if quitting:return
+		var fan_out:=create_tween().set_parallel(true)
+		fan_out.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		for i in laid.size():
+			var to:=_slot(i)
+			fan_out.tween_property(laid[i],"position",to.position,.24)
+			fan_out.tween_property(laid[i],"size",to.size,.24)
+		await fan_out.finished
+		if quitting:return
 	busy=false
 	_render()
 
 func _turn_layout()->void:
-	_message("%d / %d"%[session.revealed.size(),_count()],_counter_rect(),32)
+	_marks()
+	_guide()
+	if _count()-session.revealed.size()>1:
+		var at:=Rect2(188,527,251,61) if _large() else Rect2(674,578,252,60)
+		UI.paper_action(layer,words("翻开余下的牌","Turn the rest"),at,_reveal_rest).name="TurnRest"
+	prompt=_message("%d / %d"%[session.revealed.size(),_count()],_counter_rect(),32)
+	prompt.name="TurnCount"
 	var next_card:Button
 	for i in session.order.size():
 		var shown:bool=session.revealed.has(i)
@@ -415,65 +655,133 @@ func _turn_layout()->void:
 		if not shown and next_card==null:next_card=card
 	if next_card:next_card.grab_focus()
 
+func _reveal_rest()->void:
+	if busy or quitting or session.phase!="turning":return
+	for i in _count():
+		if i not in session.revealed:
+			if not turning_rest:
+				turning_rest=true
+				# The flip sequence owns the deal until the last face lands.
+				# Leave the exit available while retiring the manual controls.
+				for key in ["TurnRest","Gesture"]:
+					var item:=layer.get_node_or_null(key) as Control
+					if not item:continue
+					if item is Button:item.disabled=true
+					create_tween().tween_property(item,"modulate:a",0.0,.12)
+			_turn(i)
+			return
+
 func _turn(index:int)->void:
 	if busy or session.phase!="turning" or session.revealed.has(index):return
 	busy=true
 	var card:=laid[index]
 	var show_face:=func():
+		if quitting:return
 		session.revealed.append(index)
+		prompt.text="%d / %d"%[session.revealed.size(),_count()]
+		var label:=layer.get_node_or_null("Slot"+str(index)) as Label
+		if label:label.modulate.a=.65
 		var face:String=session.order[index]
 		card.set("face_index",int(face))
 		card.set("caption",_name_for(face))
 		card.set("reversed",session.orient[face]=="reversed")
 		card.queue_redraw()
-		if session.revealed.size()==_count():session.phase="result"
+		if session.revealed.size()==_count():
+			session.phase="result"
+			session.overview=_qid()!=EngineScript.DAILY and _count()>1
 	Motion.flip(self,card,show_face,cue.emit).tween_callback(_finish_turn)
 
 func _finish_turn()->void:
 	if quitting:return
 	busy=false
+	if turning_rest and session.phase=="turning":
+		_reveal_rest()
+		return
+	turning_rest=false
 	_render()
 
 func _compose()->Array:
-	var result:Array=[]
-	for slot in session.order.size():
-		var id:String=session.order[slot]
-		result.append(Words.daily_page(slot,int(id),_name_for(id),session.orient[id]=="reversed",locale))
+	reading=reading_engine.plan(_qid(),session.order,session.orient,locale)
+	var result:=[]
+	for i in _count():
+		var mark:Dictionary=reading.cards[i]
+		if _qid()==EngineScript.DAILY:
+			result.append(Words.daily_page(i,int(mark.id),mark.name,mark.orientation=="reversed",locale))
+		else:
+			var way:=words("逆位","reversed") if mark.orientation=="reversed" else words("正位","upright")
+			result.append("%s · %s\n%s"%[mark.name,way,mark.text])
 	return result
+
+func _chapter_title(entry:Dictionary)->String:
+	var slots:=[]
+	for i in entry.focus:slots.append(str(i+1))
+	return " · ".join(slots)
 
 func _result()->void:
 	if pages.is_empty():pages=_compose()
 	var page:int=clampi(session.page,0,pages.size()-1)
-	var cross_mode:=_is_cross()
-	for i in range(session.order.size()):
+	var wide:=_large()
+	var all:Array=reading.chapters
+	var overview:bool=session.get("overview",false) and not all.is_empty()
+	var line:int=clampi(session.get("line",0),0,maxi(0,all.size()-1))
+	var highlighted:Array=all[line].focus if overview else [page]
+	_marks(true)
+	for i in session.order.size():
 		var id:String=session.order[i]
-		var rect:=_cross_slot(i,true) if cross_mode else _slot(i)
-		if not cross_mode:
-			rect.position.y=88
-			rect.position.x=rect.get_center().x-152*CARD_RATIO
-			rect.size=Vector2(304*CARD_RATIO,304)
-		var face:=_card(id,rect,_reread_card.bind(i),"Face"+str(i),_name_for(id))
+		var face:=_card(id,_slot(i,true),_reread_card.bind(i),"Face"+str(i),_name_for(id))
 		_lay(face,i)
-		if i==page:
+		if i in highlighted:
 			face.draw.connect(func():face.draw_rect(Rect2(Vector2(0,-face.get("lift")),face.size).grow(4),Color("#edc790"),false,3,true))
-	if cross_mode:
-		var key:String=session.order[page]
-		_card(key,Rect2(1050,95,290*CARD_RATIO,290),Callable(),"SelectedCard",_name_for(key))
-		var slot:String=Words.POSITIONS[page][int(locale=="en")]
-		var where:=_message(slot,Rect2(660,147,338,68),27)
+	var text:=str(pages[page])
+	if overview:
+		var part:Dictionary=all[line]
+		var heading:=words("一起看","Reading together")+"   "+_chapter_title(part)
+		text=heading+"\n"+part.text
+	if wide:
+		var selected:int=highlighted[0] if overview else page
+		var key:String=session.order[selected]
+		_card(key,Rect2(1164,83,283*CARD_RATIO,283),Callable(),"SelectedCard",_name_for(key))
+		var pos:=_slot_name(page) if not overview else _caption(_spec().title)
+		var where:=_cloth_heading(pos,Rect2(678,112,457,74),36 if overview else 32)
+		_gilt(Vector2(906,204 if overview else 188),116)
 		where.name="CrossPosition"
-		var phrase:=Words.cross_context(page,session.order,session.orient,locale)
-		var context:=_message(phrase,Rect2(665,209,324,194),22)
+		var phrase:String=_caption(_question().title) if overview else reading.cards[page].voice
+		if not overview and page==0 and _is_cross():phrase=reading_engine.meanings[key].image[int(locale=="en")]
+		var context:=_cloth_heading(phrase,Rect2(682,214,449,129),36) if overview else _message(phrase,Rect2(689,201,436,160),23)
 		context.name="CrossContext"
 		context.max_lines_visible=-1
 		context.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 		context.text_overrun_behavior=TextServer.OVERRUN_NO_TRIMMING
-		context.vertical_alignment=VERTICAL_ALIGNMENT_TOP
+		context.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+		var type_size:=context.get_theme_font_size("font_size")
+		var typeface:=context.get_theme_font("font")
+		while type_size>18 and typeface.get_multiline_string_size(phrase,HORIZONTAL_ALIGNMENT_CENTER,context.size.x-4,type_size).y>context.size.y:
+			type_size-=1
+		context.add_theme_font_size_override("font_size",type_size)
+		if overview:where.add_theme_font_size_override("font_size",type_size)
+	elif not overview and _qid()!=EngineScript.DAILY and _count()>1:
+		text=_slot_name(page)+"   ·   "+text
 	var paper:=Dialogue.paper_art(layer)
 	paper.name="SpokenPaper"
-	paper.position=Vector2(669,414) if cross_mode else Vector2(224,424)
-	paper.size=Dialogue.PAPER_SOURCE_SIZE*((842.0 if cross_mode else 1152.0)/Dialogue.PAPER_SOURCE_SIZE.x)
+	paper.position=Vector2(677,378) if wide else Vector2(213,433)
+	paper.size=Dialogue.PAPER_SOURCE_SIZE*((892.0 if wide else 1174.0)/Dialogue.PAPER_SOURCE_SIZE.x)
 	var bounds:=paper.get_rect()
+	# Extend only blank paper between the handwritten name and the arrow.
+	# The torn edges and printed close mark retain their original aspect.
+	var insert:=65.0 if wide else 0.0
+	if wide:
+		var art:=paper.texture as AtlasTexture
+		var stretch:=NinePatchRect.new()
+		stretch.texture=art.atlas
+		stretch.region_rect=art.region
+		stretch.patch_margin_top=221
+		stretch.patch_margin_bottom=218
+		stretch.scale=Vector2.ONE*paper.size.x/art.region.size.x
+		stretch.size=art.region.size+Vector2(0,insert/stretch.scale.y)
+		stretch.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		paper.texture=null
+		paper.size.y+=insert
+		paper.add_child(stretch)
 	var speaker:=words("夏透明","Xia Touming")
 	var name_at:=Dialogue.paper_point(bounds,Dialogue.SPEAKER_CENTER)
 	var tag:=_message(speaker,Rect2(name_at-Vector2(96,25),Vector2(192,50)),23,INK)
@@ -482,43 +790,81 @@ func _result()->void:
 	close.name="CloseReading"
 	close.add_theme_font_size_override("font_size",48)
 	close.accessibility_name=$CloseTable.accessibility_name
-	var text:=str(pages[page])
-	var start:=Dialogue.paper_point(bounds,Vector2(250,188) if cross_mode else Vector2(268,213))
-	var span:=651 if cross_mode else 896
-	var title:=UI.paper_heading(layer,text.get_slice("\n",0),Rect2(start,Vector2(span,38)),22)
+	var start:=Dialogue.paper_point(bounds,Vector2(249,170) if wide else Vector2(268,178))
+	var span:=708 if wide else 914
+	var title:=UI.paper_heading(layer,text.get_slice("\n",0),Rect2(start,Vector2(span,33)),22)
 	UI.contain_caption(title)
 	title.name="ReadingTitle"
 	title.add_theme_color_override("font_color",UI.ACTION_INK)
-	var body:=UI.body(layer,"",Rect2(start+Vector2(0,43),Vector2(span,112)),26 if cross_mode else 28)
+	var body:=UI.body(layer,"",Rect2(start+Vector2(0,33),Vector2(span,100+insert if wide else 133)),27)
 	body.name="ReadingText"
 	Dialogue.Handwriting.apply(body,tag,speaker,text.get_slice("\n",1),locale)
-	if cross_mode:
-		body.add_theme_font_size_override("normal_font_size",27)
-		body.add_theme_constant_override("line_separation",5)
-		body.size.y=93
-	_message("%d / %d"%[page+1,pages.size()],Rect2(1002,696,160,56) if cross_mode else Rect2(720,766,160,56),21)
-	if page>0:
-		UI.paper_action(layer,words("◀ 上一张","◀ Previous"),Rect2(691,696,226,56) if cross_mode else Rect2(332,766,248,56),_page.bind(-1)).name="Previous"
+	body.add_theme_font_size_override("normal_font_size",25 if wide else 27)
+	body.add_theme_constant_override("line_separation",3)
+	# A scrollable page should not begin with the tops of letters from the
+	# next line peeking through. Keep enough of the sheet for the arrow.
+	if body.get_line_count()>1:
+		var step:float=body.get_line_offset(1)-body.get_line_offset(0)
+		if step>0 and body.get_content_height()>body.size.y:
+			body.size.y=ceilf(step*floorf((body.size.y+2)/step))
+	body.scroll_active=true
+	body.focus_mode=Control.FOCUS_ALL
+	var scroll_key:=("summary" if overview else "card")+str(line if overview else page)
+	var bar:=body.get_v_scroll_bar()
+	var positions:Dictionary=session.scroll
+	bar.value_changed.connect(func(value:float):positions[scroll_key]=value)
+	if positions.has(scroll_key):bar.set_deferred("value",positions[scroll_key])
+	var total:=all.size() if overview else pages.size()
+	var current:=line if overview else page
+	var cx:=1100 if wide else 800
+	var y:=697 if wide else 757
+	var row:=208 if wide else 231
+	var prev:=words("◀ 上一段","◀ Previous") if overview else words("◀ 上一张","◀ Previous")
+	var more:=words("下一段 ▶","Next ▶") if overview else words("下一张 ▶","Next ▶")
+	if current>0:
+		UI.paper_action(layer,prev,Rect2(cx-318,y,row,55),_page.bind(-1)).name="Previous"
+	if total>1:_message("%d / %d"%[current+1,total],Rect2(cx-78,y,156,55),21)
 	var next:Button
-	if page+1<pages.size():
-		next=UI.paper_action(layer,words("下一张 ▶","Next ▶"),Rect2(1220,696,226,56) if cross_mode else Rect2(1020,766,248,56),_page.bind(1))
+	if current+1<total:
+		next=UI.paper_action(layer,more,Rect2(cx+318-row,y,row,55),_page.bind(1))
 		next.name="ContinueReading"
+		var put_away:=Rect2(1351,85,154,58) if wide else Rect2(1278,89,184,58)
+		UI.paper_action(layer,words("收牌","Gather"),put_away,_gather).name="GatherNow"
 	else:
-		next=UI.paper_action(layer,words("收牌","Gather cards"),Rect2(1220,696,226,56) if cross_mode else Rect2(1020,766,248,56),_gather)
+		next=UI.paper_action(layer,words("收牌","Gather cards"),Rect2(cx+318-row,y,row,55),_gather)
 		next.name="Gather"
-	var advance:=Dialogue.paper_point(bounds,Dialogue.CONTINUE_CENTER)
-	var arrow:=UI.ink_action(layer,"",Rect2(advance-Vector2(44,22),Vector2(88,44)),next.pressed.emit)
+	var advance:=Dialogue.paper_point(bounds,Dialogue.CONTINUE_CENTER)+Vector2(0,insert)
+	var arrow:=UI.ink_action(layer,"",Rect2(advance-Vector2(44,11),Vector2(88,26)),_advance_ink.bind(bar,next))
 	arrow.accessibility_name=next.text
 	arrow.focus_mode=Control.FOCUS_NONE
+	if not all.is_empty():
+		var toggle:=words("逐张看","By card") if overview else words("一起看","Read together")
+		var toggle_at:=Rect2(cx-125,761,250,54) if wide else Rect2(1139,y,229,55)
+		UI.paper_action(layer,toggle,toggle_at,_overview).name="ReadingMode"
 	next.grab_focus()
+
+func _advance_ink(bar:VScrollBar,next:Button)->void:
+	if bar.visible and bar.value+bar.page<bar.max_value-1:
+		bar.value+=bar.page
+		return
+	next.pressed.emit()
+
+func _overview()->void:
+	if busy or session.phase!="result":return
+	session.overview=not session.get("overview",false)
+	_render()
 
 func _page(delta:int)->void:
 	if busy or session.phase!="result":return
-	session.page=clampi(session.page+delta,0,pages.size()-1)
+	if session.get("overview",false):
+		session.line=clampi(session.get("line",0)+delta,0,reading.chapters.size()-1)
+	else:
+		session.page=clampi(session.page+delta,0,pages.size()-1)
 	_render()
 
 func _reread_card(index:int)->void:
 	if busy or session.phase!="result":return
+	session.overview=false
 	session.page=index
 	_render()
 

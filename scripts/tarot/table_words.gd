@@ -165,34 +165,15 @@ const THEMES := [
 	["积累与安稳","security","控制欲","a need for control"],
 ]
 
+# Three and four follow time. Seven is the advice at the foot of the staff.
 const POSITIONS := [
-	["当下","Present"], ["阻碍","Challenge"], ["心愿","Aim"], ["根由","Roots"],
-	["过去","Past"], ["眼前的变化","Near future"], ["自己","Self"],
-	["周围的人","Surroundings"], ["盼望与担心","Hopes and fears"], ["可能的结果","Possible outcome"]
+	["现状","Present"], ["挑战","Challenge"], ["过去","Past"], ["近期","Near future"],
+	["目标","Aim"], ["根源","Roots"], ["建议","Advice"], ["外界影响","Outside"],
+	["希望与顾虑","Hopes & fears"], ["可能结果","Outcome"]
 ]
 
 static func theme(id:int, reversed:bool, locale:String) -> String:
 	return THEMES[id][2*int(reversed)+int(locale=="en")]
-
-# Read the crossing pair together. The lower and upper arms are roots and
-# aspirations, the lateral arms are time. In the staff, distinguish what the
-# querent hopes for from what might happen if the present pattern continues.
-static func cross_context(slot:int, order:Array, orient:Dictionary, locale:String) -> String:
-	var subjects := PackedStringArray()
-	for key in order:
-		subjects.append(theme(int(key),orient[key]=="reversed",locale))
-	var en := locale=="en"
-	match slot:
-		0: return ("You asked about one thing. Does “%s” get close?" if en else "你刚才想的那件事，跟「%s」沾边吗？") % subjects[0]
-		1: return ("See how it lies across the first card? Where does “%s” get in the way?" if en else "这张正好横在头一张上。你说，卡住你的会不会是「%s」？") % subjects[1]
-		2: return ("Up here is what you’re reaching for. What would “%s” look like for you?" if en else "最上面这张，说的是你想要的。说起「%s」，你想到谁了？") % subjects[2]
-		3: return ("Look beneath that wish. Could “%s” be where it all began?" if en else "你看，心愿底下还压着「%s」。事情是从这儿开始的吗？") % subjects[3]
-		4: return ("You’ve already passed this part. What do you remember about “%s”?" if en else "左手边这张已经过去了。「%s」那阵子，你还记得吗？") % subjects[4]
-		5: return ("From “%s” to “%s”. I’d watch for the first sign of that change." if en else "从「%s」到「%s」……这几天，兴许就能看出点苗头。") % [subjects[4],subjects[5]]
-		6: return ("This one’s yours. Does “%s” sound like you lately?" if en else "这张才轮到你自己。「%s」像不像你这阵子的样子？") % subjects[6]
-		7: return ("Now think of the people around you. Who comes to mind when I say “%s”?" if en else "先把自己搁在一边。提到「%s」，你身边有谁让你想起这件事？") % subjects[7]
-		8: return ("“%s”. Would you be relieved if it happened, or a little scared?" if en else "「%s」。真叫你碰上了，你会松一口气，还是心里一紧？") % subjects[8]
-		_: return ("You started with “%s”. One way this could turn out is “%s”. How does that sit with you?" if en else "咱们从「%s」说起。照眼下的走法，可能会走到「%s」。跟你盼的一样吗？") % [subjects[0],subjects[9]]
 
 static func daily_page(_slot: int, id: int, card_name: String, reversed: bool, locale: String) -> String:
 	var language := int(locale == "en")
