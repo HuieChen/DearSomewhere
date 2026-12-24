@@ -20,8 +20,8 @@ const LABEL_REGION := Rect2(550,387,820,306)
 const NOTEBOOK_PAPER := preload("res://assets/authoring/dialogue_20261105/paper_dialogue_weak_v3.png")
 const NOTEBOOK_GRAIN := Rect2(456,410,1970,364)
 const ACTION_INSET := Vector2(14,6)
-const RECEIPT_INK := Color("563226")
-const RECEIPT_RIM := Color("8c5036")
+# The face of nameplate_control.png is ivory. Cancel its tint for the green seal.
+const LABEL_FACE := Color("fff4e9")
 
 static func place(node: Control, parent: Node, rect: Rect2) -> Control:
 	parent.add_child(node)
@@ -165,25 +165,30 @@ static func apply_stationery_action(action:BaseButton,primary:bool)->void:
 	if action is Button and action.text=="×":
 		Fittings.surface(action,"corner",Color("ffedcd"),Vector2(3,2))
 		return
-	# Use the same cut as the receipt index. ButtonPressFeedback already
-	# follows the paper edge on keyboard focus, so leave the face unlined.
-	if primary or action.get_meta("paper_rim",Color.TRANSPARENT)==RECEIPT_RIM:
-		if primary:action.set_meta("paper_rim",RECEIPT_RIM)
-		else:action.remove_meta("paper_rim")
-		for key:String in ["font_color","font_hover_color","font_pressed_color","font_hover_pressed_color","font_focus_color"]:
-			action.add_theme_color_override(key,RECEIPT_INK if primary else ACTION_INK)
-		action.add_theme_color_override("font_disabled_color",Color("806755") if primary else Color("747f74"))
+	if primary:
+		# Keep the original seal colours on the plain paper cut. Keyboard
+		# focus is outlined once by ButtonPressFeedback.
+		var green:=Color("cee1cf")
+		for state:String in ["normal","hover","pressed","hover_pressed","disabled"]:
+			var shade:=green
+			match state:
+				"hover":shade=green.lightened(.46)
+				"pressed","hover_pressed":shade=green.darkened(.13)
+				"disabled":shade=Color(green,.68)
+			action.add_theme_stylebox_override(state,label_stock(shade/LABEL_FACE,ACTION_INSET))
+		action.add_theme_stylebox_override("focus",label_stock(Color("487e7359")/LABEL_FACE,Vector2.ZERO))
+		return
 	for state:String in ["normal","hover","pressed","hover_pressed","disabled"]:
-		var tint:=Color("f0bd98") if primary else Color("f0e4cd")
+		var tint:=Color("f0e4cd")
 		if state == "hover":
-			tint = Color("ffdaae") if primary else Color("fff2db")
+			tint = Color("fff2db")
 		elif state in ["pressed","hover_pressed"]:
-			tint = Color("e3aa80") if primary else Color("e0ccae")
+			tint = Color("e0ccae")
 		elif state == "disabled":
-			tint = Color("f3dfc4db") if primary else Color(0.90,0.87,0.80,0.55)
+			tint = Color(0.90,0.87,0.80,0.55)
 		action.add_theme_stylebox_override(state,label_stock(tint,ACTION_INSET))
-	var focus:=Color("94401e1a") if primary else Color("406c622b")
-	action.add_theme_stylebox_override("focus",label_stock(focus,Vector2.ZERO))
+	# Follow the painted edge of the label, including on keyboard focus.
+	action.add_theme_stylebox_override("focus",label_stock(Color("406c622b"),Vector2.ZERO))
 
 static func draw_check(canvas:Control,center:Vector2,factor:float=1.0,progress:float=1.0)->void:
 	if progress<=0.0:return
@@ -357,7 +362,7 @@ static func apply_button_style(button:BaseButton, embedded:bool=false, primary:b
 	else:
 		apply_stationery_action(button,primary)
 	button.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
-	for state:String in ["icon_normal_color","icon_hover_color","icon_pressed_color","icon_focus_color"]:button.add_theme_color_override(state,button.get_theme_color("font_color"))
+	for state:String in ["icon_normal_color","icon_hover_color","icon_pressed_color","icon_focus_color"]:button.add_theme_color_override(state,ACTION_INK)
 	if button is OptionButton:
 		button.add_theme_icon_override("arrow",NavigationMark.texture("▼",16))
 		button.add_theme_constant_override("modulate_arrow",1)

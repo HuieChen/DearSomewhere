@@ -151,7 +151,7 @@ func _route()->void:
     var keep:=node("DeliveryContinue") as Button
     var paper_ui:=preload("res://scripts/ui/paper_ui.gd")
     var face:=keep.get_theme_stylebox("normal") as StyleBoxTexture
-    verify(face!=null and face.texture==paper_ui.CONTROL_PAPER and keep.get_theme_color("font_color")==paper_ui.RECEIPT_INK,"keep receipt uses the shared warm paper")
+    verify(face!=null and face.texture==paper_ui.CONTROL_PAPER and (face.modulate_color*paper_ui.LABEL_FACE).is_equal_approx(Color("cee1cf")) and keep.get_theme_color("font_color")==paper_ui.ACTION_INK,"keep receipt uses original green on the plain cut")
     verify(keep.size==Vector2(213,54) and keep.has_focus(),"same receipt target and keyboard focus")
     verify(node("HomewardNote")==null,"no guidance over a signature")
     var target:=keep.get_global_rect()
@@ -322,7 +322,7 @@ func _private_paper()->void:
     var keep:=node("KeepPrivateSheet") as Button
     if not verify(words!=null and keep!=null,"Anne's paper is available"):return
     var face:=keep.get_theme_stylebox("normal") as StyleBoxTexture
-    verify(face!=null and face.texture==preload("res://scripts/ui/paper_ui.gd").CONTROL_PAPER,"personal stationery uses the same cut")
+    verify(face!=null and face.texture==preload("res://scripts/ui/paper_ui.gd").CONTROL_PAPER and (face.modulate_color*Color("fff4e9")).is_equal_approx(Color("cee1cf")),"personal stationery uses the same green cut")
     words.insert_text_at_caret("A".repeat(2001))
     await settle()
     verify(keep.disabled,"overlong letter remains disabled")
