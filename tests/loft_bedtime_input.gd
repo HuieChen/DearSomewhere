@@ -10,8 +10,8 @@ var fresh: Dictionary
 func _record() -> void:
     if sequence.size()>=600:return
     var stamp:=Time.get_ticks_msec()-started
-    var tag:=root.find_child("BedtimeLabel",true,false) as Node2D
-    var alpha:=tag.modulate.a if tag!=null and tag.is_visible_in_tree() else 0.0
+    var light:=root.find_child("PillowLight",true,false) as Node2D
+    var alpha:=light.modulate.a if light!=null and light.is_visible_in_tree() else 0.0
     var image:=root.get_texture().get_image()
     var path:="frame-%04d.jpg"%sequence.size()
     if image.save_jpg(evidence+path,.96)!=OK:
@@ -20,7 +20,7 @@ func _record() -> void:
     sequence.append({"path":path,"ms":stamp,"phase":phase,"alpha":alpha,
         "day":host.campaign.journey.state.day,"view":host.view,"busy":host.busy})
 
-func _checkpoint(day:int,evening:bool)->void:
+func _day_state(day:int,evening:bool)->void:
     var journey=host.campaign.journey
     journey.state=fresh.duplicate(true)
     journey.state.day=day
@@ -38,6 +38,9 @@ func _checkpoint(day:int,evening:bool)->void:
     if evening and day<5:journey.state.attic[str(day)]=[0]
     journey.state.minute=journey.progress_minute()
     host.campaign.sync_time()
+
+func _checkpoint(day:int,evening:bool)->void:
+    _day_state(day,evening)
     host.campaign._build_loft()
     await settle(1.2)
 
@@ -59,13 +62,13 @@ func _night(day:int)->void:
     var journey=host.campaign.journey
     await _checkpoint(day,true)
     var bed:=node("CampaignSleep")
-    var tag:=bed.get_node("BedtimeLabel") as Node2D
+    var light:=bed.get_node("PillowLight") as Node2D
     verify(journey.state.minute>=1200 and journey.next_evening_object()==1 and not journey.can_sleep(),"evening with one observation still pending")
-    verify(not tag.is_visible_in_tree(),"no premature invitation")
+    verify(not light.is_visible_in_tree(),"no premature invitation")
     if day==1:
         await shot("waiting")
         await click("CampaignSleep")
-        verify(node("ReadDialogue")!=null and not tag.is_visible_in_tree(),"early click explains remaining work")
+        verify(node("ReadDialogue")!=null and not light.is_visible_in_tree(),"early click explains remaining work")
         await key(KEY_ESCAPE)
         await settle(.3)
         verify(node("AtticObject_1").has_focus(),"early click directs focus to the note")
@@ -78,15 +81,15 @@ func _night(day:int)->void:
     phase="reading"
     await click("AtticObject_1")
     await settle(.8 if capture else .35)
-    if not verify(node("AtticReflection")!=null and not tag.is_visible_in_tree(),"reading is uninterrupted"):return
+    if not verify(node("AtticReflection")!=null and not light.is_visible_in_tree(),"reading is uninterrupted"):return
     phase="return"
     await click("ReturnAtticObject")
     await settle(1.45)
     phase="ready"
     verify(journey.can_sleep() and day==int(journey.state.day),"no automatic day change")
-    verify(tag.is_visible_in_tree() and tag.modulate.a>.99 and bed.has_focus(),"settled bed label and keyboard focus")
-    verify(bed.accessibility_name==("Sleep until morning" if english else "睡到明早"),"label and accessible action agree")
-    verify(host.campaign.task_hud_text==("Select the bed" if english else "点床休息"),"task slip explains the action")
+    verify(light.is_visible_in_tree() and light.modulate.a>.10 and light.modulate.a<.30 and bed.has_focus(),"settled pillow light and keyboard focus")
+    verify(bed.accessibility_name==("Select the bed to sleep until morning." if english else "点床铺，睡到明早。"),"bed names its result")
+    verify(host.campaign.task_hud_text==("Select the bed\nto sleep until\nmorning" if english else "点床铺\n睡到明早"),"task slip explains the action")
     await shot("night-%d"%day)
     if capture:await settle(.30)
     if day==4:
@@ -95,24 +98,25 @@ func _night(day:int)->void:
     if day==2:
         host.campaign.show_tasks()
         await settle(.2)
-        verify(not tag.is_visible_in_tree(),"task sheet suspends the invitation")
+        verify(not light.is_visible_in_tree(),"task sheet suspends the invitation")
         await key(KEY_ESCAPE)
         await settle(1.2)
-        verify(tag.is_visible_in_tree(),"returning to the room restores the label")
-    var point:=tag.global_position
-    for offset in [Vector2(-150,0),Vector2.ZERO,Vector2(150,0)]:
-        verify(bed._has_point(tag.position+offset),"the label stays on the active duvet")
+        verify(light.is_visible_in_tree(),"returning to the room restores the light")
+    var idle:=light.modulate.a
+    var point:=light.global_position
+    for offset in [Vector2(-100,0),Vector2.ZERO,Vector2(100,0)]:
+        verify(bed._has_point(light.position+offset),"the light stays on the active duvet")
     if day==3:
         await key(KEY_ENTER)
     else:
         phase="hover"
         _motion(point)
         await settle(.45)
-        verify(root.gui_get_hovered_control()==bed and tag.global_position.y<point.y,"the quilt acknowledges the pointer")
+        verify(root.gui_get_hovered_control()==bed and light.modulate.a>idle+.06,"the quilt acknowledges the pointer")
         phase="pressed"
         _button(point,true)
         await settle(.18)
-        verify(tag.global_position.y>point.y,"press moves the label into the quilt")
+        verify(light.modulate.a<idle,"press softens the pillow light")
         verify(day==int(journey.state.day) and not host.busy,"press alone doesn't advance the day")
         phase="fade"
         _button(point,false)
@@ -151,7 +155,7 @@ func run()->void:
     await _checkpoint(3,false)
     await click("CampaignSleep")
     verify(journey.state.minute<1200 and not journey.can_sleep() and node("ReadDialogue")!=null,"daytime sleep is blocked")
-    verify(not node("CampaignSleep").cue.is_visible_in_tree(),"no label on daytime hover or click")
+    verify(not node("CampaignSleep").cue.is_visible_in_tree(),"no light on daytime hover or click")
     await shot("daytime")
     await key(KEY_ESCAPE)
     await settle(.35)

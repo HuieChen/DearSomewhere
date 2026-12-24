@@ -267,9 +267,13 @@ func _process(_delta:float)->void:
  if not photo_composition_active:world.position.x=-camera_director.advance(_delta,allowed)
 
  if is_instance_valid(entry_hint):
-  entry_ready=not _entering and allowed and (not can_interact.is_valid() or can_interact.call()) and absf(courier.foot.x-world.size.x*0.376)<220
+  entry_ready=not _entering and allowed and (not can_interact.is_valid() or can_interact.call()) and at_post_office_door()
   entry_hint.visible=entry_ready or _entering
   entry_hint.position=courier.foot+Vector2(74,-courier.actor_height*0.68-entry_hint.size.y*0.5)
+# Opening a map or task sheet hides the prompt without moving the courier.
+func at_post_office_door()->bool:
+ return is_instance_valid(entry_hint) and is_instance_valid(courier) and absf(courier.foot.x-world.size.x*0.376)<220
+
 # One piece of painted stationery and one press response for all street doors.
 func make_entry_hint(id:String,action:Callable)->Button:
  var hint:=preload("res://scripts/ui/hand_paper_button.gd").new()
