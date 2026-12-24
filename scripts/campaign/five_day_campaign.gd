@@ -2522,7 +2522,7 @@ func _start_conversation(current:Dictionary, after_conversation:Callable=Callabl
     dialogue.set_text_rate(host.preferences.text_rate())
     dialogue.cue.connect(func(kind:String):
         if kind=="flip" and dialogue.get_meta("emotion","") in ["thoughtful","reserved","hesitant","disappointed"]:return
-        host.sound.play(kind))
+        host.sound.dialogue_feedback(kind))
     if birthday:
         var card_sound:=AudioStreamPlayer.new()
         card_sound.stream=MUSIC_CARD_TRACK
@@ -3007,7 +3007,7 @@ func offer_last_photo(done:Callable=Callable())->void:
         {"id":"rae","text":host._tr("先放你这里。","Leave it with you for now.")}]
     dialogue.configure("Rae",host._tr("这张照片，也交给你。你想晚点再看也可以。","This photograph is for you, too. You can look at it later, if you like."),choices,"courier_source.jpg",str(portraits.get("Rae",SuppliedCast.portrait_key("Rae"))))
     dialogue.set_text_rate(host.preferences.text_rate())
-    dialogue.cue.connect(host.sound.play)
+    dialogue.cue.connect(host.sound.dialogue_feedback)
     dialogue.closed.connect(func():leave.call_deferred())
     dialogue.chosen.connect(func(choice:String):
         if choice=="keep":
@@ -3325,7 +3325,28 @@ func go_to_task_room()->void:
 
 # On the clipped three-line slip lead with the place, person or object.
 # Its opened sheet and accessible description retain the complete instruction.
+# Keep Anne’s full thought on the open slip. On the small one, make the
+# direction visible before the last word would fall off the third line.
+const EVENING_DIRECTIONS:=[
+    [["右边书桌\n看旧照片","Right desk\nOld photo"],["右墙\n周四的字条","Right wall\nThursday note"]],
+    [["左边\n外婆的照片","Left side\nGrandma’s photo"],["右墙\n被划掉的日期","Right wall\nCrossed dates"]],
+    [["书桌右边\n折好的信纸","Desk on right\nFolded letters"],["右墙\n节目单","Right wall\nProgramme"]],
+    [["桌沿\n和 Rae 的合照","Desk edge\nPhoto with Rae"],["合照右边\n桌上的空处","Desk space\nright of photo"]]
+]
+
 func _short_task(full:String)->String:
+    var night:int=int(journey.state.day)
+    if night>=1 and night<=EVENING_DIRECTIONS.size() and journey.current_id().is_empty() and journey.day_complete():
+        if host.view=="postal_loft":
+            var next_item:int=journey.next_evening_object()
+            if next_item>=0 and next_item<EVENING_DIRECTIONS[night-1].size():
+                var direction:Array=EVENING_DIRECTIONS[night-1][next_item]
+                return host._tr(direction[0],direction[1])
+            return full
+        if host.view=="post_office_room":
+            if host.post_office_room_index==0:return host._tr("去右间\n楼梯在书桌旁","Right room\nStairs by desk")
+            return host._tr("从书桌旁上楼","Go upstairs\nby the desk")
+        return host._tr("回邮局\n上楼休息","Post office\nUpstairs to rest")
     if journey.state.get("finished",false) and journey.current_id().is_empty():
         return host._tr("最后一封写好了","Letter written")
     var token:String=journey.token()

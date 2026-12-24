@@ -1493,7 +1493,7 @@ func _offer_shop_entry(place: String) -> void:
 	modal = dialogue
 	UI.place(dialogue, self, Rect2(0, 0, 1600, 900))
 	dialogue.set_text_rate(preferences.text_rate())
-	dialogue.cue.connect(sound.play)
+	dialogue.cue.connect(sound.dialogue_feedback)
 	dialogue.closed.connect(_close)
 	var line := _tr("我先进去，你跟我来。", "I'll open the shop. Come on in.")
 	if place=="record_store":line=_tr("进来吧！声音手作桌上能把录音做成唱片。名字和封面都由你来定。","Come in! You can press your recordings into a record at the sound desk. Pick a title and a cover, too.")
@@ -1996,7 +1996,7 @@ func _hud(_id:String, show_carried:bool=true) -> void:
 	bar.available=func():return not busy and not is_instance_valid(modal) and (not is_instance_valid(_observation) or not _observation.ui_hidden)
 	bar.visible=bar.available.call()
 	stage.add_child(bar)
-	bar.cue.connect(sound.play)
+	bar.cue.connect(sound.control_feedback)
 	preferences.changed.connect(bar.preference_changed)
 	bar.z_index=3
 	bar.set_action_enabled("camera",true)
@@ -3174,7 +3174,7 @@ func _dialogue(id:String, line:String) -> void:
 	choices.append({"id":"leave","text":_tr("结束交谈 ▶","Say goodbye ▶")})
 	_conversation_person=id
 	dialogue.configure(_case_speaker(core.known_person_label(id),dialogue.locale=="en"),line,choices,"CHAR_courier",str(PERSON_ART.get(id,"")))
-	dialogue.cue.connect(sound.play)
+	dialogue.cue.connect(sound.dialogue_feedback)
 	dialogue.set_text_rate(preferences.text_rate())
 	dialogue.closed.connect(_close)
 	dialogue.chosen.connect(func(choice:String):_choose_dialogue(id,choice))
@@ -3215,7 +3215,7 @@ func _spoken_question(line:String, reply:Callable) -> void:
 	modal=dialogue
 	UI.place(dialogue,self,Rect2(0,0,1600,900))
 	dialogue.configure(_tr("你","You"),line,[],"CHAR_courier",str(PERSON_ART.get(_conversation_person,"")))
-	dialogue.cue.connect(sound.play)
+	dialogue.cue.connect(sound.dialogue_feedback)
 	dialogue.set_text_rate(preferences.text_rate())
 	dialogue.closed.connect(_close)
 	dialogue.advanced.connect(reply)
@@ -3949,7 +3949,7 @@ func _chef_conversation(index:int,offer_cooking:bool=true,via_cue:=false)->void:
 	dialogue.refresh_language=func():dialogue.configure_managed_chef(int(dialogue.get_meta("chef_page",index)))
 	UI.place(dialogue,self,Rect2(0,0,1600,900))
 	dialogue.locale=preferences.values.language
-	dialogue.cue.connect(sound.play)
+	dialogue.cue.connect(sound.dialogue_feedback)
 	sound.play("paper")
 	dialogue.set_text_rate(preferences.text_rate())
 	dialogue.closed.connect(_close)
@@ -3998,7 +3998,7 @@ func _supplied_conversation(actor_id:String,via_cue:=false)->bool:
 	dialogue.configure(str(lines[resume_page].speaker),str(lines[resume_page].text),[],"courier_source.jpg",portrait)
 	# A chibi is not substituted for a missing full portrait.
 	dialogue.set_text_rate(preferences.text_rate())
-	dialogue.cue.connect(sound.play)
+	dialogue.cue.connect(sound.dialogue_feedback)
 	dialogue.closed.connect(_close)
 	dialogue.advanced.connect(func():
 		var page:=int(dialogue.get_meta("supplied_page"))+1
@@ -4066,7 +4066,7 @@ func _food_truck_offer()->void:
 	dialogue.set_text_rate(preferences.text_rate())
 	modal=dialogue
 	UI.place(dialogue,self,Rect2(0,0,1600,900))
-	dialogue.cue.connect(sound.play)
+	dialogue.cue.connect(sound.dialogue_feedback)
 	dialogue.closed.connect(_close)
 	var favour = preload("res://scripts/campaign/chef_favour.gd")
 	dialogue.refresh_language=func():favour.present(dialogue,int(dialogue.get_meta("favour_page",0)))

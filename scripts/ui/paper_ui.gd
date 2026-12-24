@@ -393,7 +393,10 @@ static func _play_sound(node: Node, kind: String) -> void:
 	while current != null:
 		var candidate: Variant = current.get("sound")
 		if candidate is Node and candidate.has_method("play"):
-			candidate.play(kind)
+			if candidate.has_method("control_feedback"):
+				candidate.control_feedback(kind,node as BaseButton)
+			else:
+				candidate.play(kind)
 			return
 		current = current.get_parent()
 

@@ -4,6 +4,13 @@ extends "res://tests/round_guidance_input.gd"
 func open_route(tag:String,expected:String)->bool:
     if not await click("OpenTasks"):return false
     await settle(.32)
+    var j=host.campaign.journey
+    if j.current_id().is_empty() and int(j.state.day)<5 and j.day_complete():
+        var preview=node("OpenTasks")
+        var ink:=""
+        for line:Label in preview.rows:ink+=line.text
+        verify(not ink.strip_edges().is_empty() and "…" not in ink,"complete short evening direction "+tag)
+        verify(preview.accessibility_description==host.campaign._task_summary(),"keep the full evening thought "+tag)
     var button:=node(expected) as Button
     var choices:Array[String]=[]
     for id in ["TasksToMap","TasksToBag","TasksToRoom","TasksUpstairs","TasksDownstairs","TasksToInspect"]:
@@ -54,6 +61,22 @@ func enter_floor(tag:String,up:bool,cancel:bool=false)->void:
     verify(j.state.events==before and j.state.evidence==clues and j.token()==token,tag+" stairs never complete a step or inspect a letter")
     await shot(tag+"-arrival")
 
+func follow_object(tag:String)->void:
+    var j=host.campaign.journey
+    var token:String=j.token()
+    var entry:Button=node("FollowTask") as Button
+    if entry==null:entry=node("FindMail_"+j.current_id()) as Button
+    if not verify(entry!=null and not entry.disabled,"active row reaches "+tag):
+        host._close()
+        return
+    await click(str(entry.name))
+    await settle(.55)
+    verify(is_instance_valid(host.modal) and host.modal.name not in ["CampaignTasks","CampaignSatchel","MapInspection"],"same room opens the physical object "+tag)
+    verify(j.token()==token,"no silent step "+tag)
+    await shot(tag)
+    host._close()
+    await settle(.28)
+
 func run()->void:
     root.unfocusable=true
     root.size=Vector2i(960,540) if not "--wide" in OS.get_cmdline_user_args() else Vector2i(1920,1080)
@@ -64,6 +87,7 @@ func run()->void:
     root.add_child(host)
     host.preferences.values.language="en" if "--english" in OS.get_cmdline_user_args() else "zh"
     host.preferences.values.text_speed="instant"
+    host.core.new_game()
     var c=host.campaign
     var j=c.journey
     j.path="user://qa/stairs.json"
@@ -71,6 +95,9 @@ func run()->void:
     j.state.intro_seen=true
     j.state.evidence.attic_key="阁楼钥匙"
     fresh=j.state.duplicate(true)
+    host._post_office_room(0)
+    await wait_ready()
+    if await open_route("morning-at-counter","TasksToBag"):await follow_object("speak-to-mossner")
     setup_step("future_self",0)
     host._post_office_room(0)
     await wait_ready()
@@ -81,7 +108,7 @@ func run()->void:
     await enter_floor("future-letter",true,true)
     if host.view=="postal_loft":
         verify(is_instance_valid(node("AtticSelfLetters")),"the future letter is still on the desk")
-        if await open_route("letter-on-desk","TasksToBag"):await key(KEY_ESCAPE)
+        if await open_route("letter-on-desk","TasksToBag"):await follow_object("future-on-desk")
     setup_step("blank",0,false)
     c._build_loft()
     await wait_ready()
@@ -100,16 +127,41 @@ func run()->void:
                 j.state.events[item.id].done=true
                 j.state.events[item.id].step=item.steps.size()
         verify(j.day_complete(),"end of route %d"%day)
+        host.core.state.location="chess_stall"
+        host._world("chess_stall")
+        await wait_ready()
+        await settle(1.2)
+        await shot("return-%d"%day)
+        if await open_route("walk-home-%d"%day,"TasksToMap"):
+            var before:Dictionary=j.state.events.duplicate(true)
+            verify(root.gui_get_focus_owner()==node("FollowTask"),"active errand before optional suitcase hint")
+            if day%2==0:await key(KEY_ENTER)
+            else:await click("FollowTask")
+            await settle(.34)
+            verify(node("Map_post_office")!=null and host.view=="world","map, never automatic travel at close of day %d"%day)
+            await key(KEY_ESCAPE)
+            await settle(.38)
+            verify(node("TasksToMap")!=null and j.state.events==before,"back to the same slip and unchanged letters on day %d"%day)
+            host._close()
         host._post_office_room(1)
         await wait_ready()
         await enter_floor("evening-%d"%day,true)
         if host.view=="postal_loft":
-            if await open_route("in-loft-%d"%day,"TasksToBag"):await key(KEY_ESCAPE)
+            if await open_route("in-loft-%d"%day,"TasksToBag"):
+                if j.next_evening_object()>=0:await follow_object("keepsake-%d"%day)
+                else:
+                    verify(node("FollowTask")==null,"no shortcut into sleep")
+                    await key(KEY_ESCAPE)
             verify(j.state.day==day,"opening tasks did not sleep")
+    setup_step("maya_truth",1)
+    j.state.flags.maya_letter_read=false
+    host._post_office_room(1)
+    await wait_ready()
+    if await open_route("jo-letter","TasksToBag"):await follow_object("jo-on-desk")
     setup_step("somewhere",0)
     host._post_office_room(1)
     await wait_ready()
-    if await open_route("last-letter-at-desk","TasksToBag"):await key(KEY_ESCAPE)
+    if await open_route("last-letter-at-desk","TasksToBag"):await follow_object("last-letter")
     setup_step("music_home",0,false)
     host._post_office_room(1)
     await wait_ready()

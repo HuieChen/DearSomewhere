@@ -3401,7 +3401,7 @@ func _show_repair_reaction()->void:
     UI.place(dialogue,self,Rect2(0,0,1600,900))
     dialogue.configure("Anne",lines[0][dialogue.locale],[],"courier_source.jpg")
     dialogue.set_text_rate(controller.host.preferences.text_rate())
-    dialogue.cue.connect(sound.play)
+    dialogue.cue.connect(sound.dialogue_feedback)
     dialogue.refresh_language=func():dialogue.set_line_immediately("Anne",lines[index.page][dialogue.locale])
     dialogue.advanced.connect(func():
         if index.page+1==lines.size():

@@ -21,6 +21,7 @@ const POOLS := {
 	"journal_clasp": ["tool_metal.wav"],
 	"journal_cover": ["paper_1.wav"],
 	"journal_turn": ["paper_1.wav", "paper_2.wav"],
+	"dialogue_turn": ["stationery/touch_1.wav", "stationery/touch_2.wav"],
 	"task_check": ["stationery/check_1.wav", "stationery/check_2.wav", "stationery/check_3.wav"],
 	"note_write": ["stationery/check_3.wav", "stationery/check_1.wav"],
 	"task_arrive": ["stationery/slip.wav", "stationery/slip_2.wav"],
@@ -356,6 +357,33 @@ func set_volumes(music_level: float, effects_level: float, ambient_level: float 
 		_clean_shots()
 
 
+# A real action (open the map, release a latch, move a sheet) owns its
+# sound. A plain paper control gets one light contact only if the action
+# did not provide one. Both slots can be connected to the same press.
+var _last_action_frame:=-1
+var _hover_target:WeakRef
+var _hover_at:=0.0
+
+func control_feedback(kind:String,button:BaseButton=null)->void:
+	if muted or _shutdown_complete or _sfx_volume<=0.0:return
+	if kind=="title_hover" and is_instance_valid(button):
+		_hover_target=weakref(button)
+		_hover_at=_elapsed+.14
+		return
+	_hover_target=null
+	if kind!="paper" or _settings_feedback_mode:
+		play(kind)
+		return
+	_button_fallback.call_deferred(Engine.get_process_frames())
+
+func _button_fallback(frame:int)->void:
+	if _last_action_frame<frame and is_inside_tree():play("paper",-6.0)
+
+func dialogue_feedback(kind:String)->void:
+	if kind=="flip":play("dialogue_turn")
+	elif kind=="paper":play("paper",-6.0)
+	else:play(kind)
+
 func play(kind: String = "paper", gain_offset_db:float=0.0) -> void:
 	if muted or _shutdown_complete or _sfx_volume<=0.0 or AudioServer.is_bus_mute(0):return
 	var settings_cue:bool=_settings_feedback_mode and kind in ["paper","snap"]
@@ -365,7 +393,8 @@ func play(kind: String = "paper", gain_offset_db:float=0.0) -> void:
 	if kind in ["bell", "tram"]: cooldown = 2.0
 	if kind=="cat":cooldown=1.2
 	if kind=="dog":cooldown=1.6
-	if kind=="title_hover":cooldown=.18
+	if kind=="title_hover":cooldown=.28
+	if kind=="dialogue_turn":cooldown=.30
 	if kind=="paper_stop":cooldown=.72
 	if kind=="paper_touch":cooldown=.23
 	if kind=="brush_pass":cooldown=.42
@@ -403,9 +432,16 @@ func play(kind: String = "paper", gain_offset_db:float=0.0) -> void:
 	elif kind == "journal_clasp": gain = -19.0
 	elif kind == "journal_cover": gain = -16.5
 	elif kind == "journal_turn": gain = -16.0
-	elif kind=="task_arrive":gain=-14.5 if index==0 else -17.0
-	elif kind=="task_check":gain=-14.0
-	elif kind=="note_write":gain=-19.0
+	elif kind=="dialogue_turn":gain=-26.0 if index==0 else -27.5
+	elif kind=="map":gain=-17.0
+	elif kind=="task_arrive":gain=-17.0 if index==0 else -20.5
+	elif kind in ["task_check","note_write"]:
+		# Similar peaks, different pencil pressure. Match the energy of
+		# the stroke, with the handwritten map note one step quieter.
+		gain=-18.0
+		if variants[index]=="stationery/check_2.wav":gain-=2.5
+		elif variants[index]=="stationery/check_3.wav":gain-=2.0
+		if kind=="note_write":gain-=2.0
 	elif kind=="paper_stop":gain=-17.0 if index==0 else -20.0
 	elif kind=="paper_touch":gain=-23.0
 	elif kind=="brush_pass":gain=-20.0
@@ -537,7 +573,7 @@ func _spawn(kind: String, file: String, gain: float, bus: String, pitch: float =
 	var shot := AudioStreamPlayer.new()
 	# Several different actions can share the same paper take on one frame.
 	# Keep the first touch crisp, attenuate just the overlapping attacks.
-	if bus==SFX_BUS and (file.begins_with("paper_") or file.begins_with("tarot/")):
+	if bus==SFX_BUS and (file.begins_with("paper_") or file.begins_with("tarot/") or file.begins_with("stationery/")):
 		var family := "cards" if file.begins_with("tarot/") else "paper"
 		var overlap := 0.0
 		for previous in _shots:
@@ -557,6 +593,9 @@ func _spawn(kind: String, file: String, gain: float, bus: String, pitch: float =
 	_shots.append(shot)
 	shot.finished.connect(shot.queue_free)
 	shot.play()
+	if bus==SFX_BUS and kind not in ["step","title_hover"]:
+		_last_action_frame=Engine.get_process_frames()
+		_hover_target=null
 	cue_played.emit(kind, file)
 
 func _voice_priority(kind: String, bus: String) -> int:
@@ -707,6 +746,11 @@ func _process(delta: float) -> void:
 	story_listening = story_listening or radio_open
 	var bed_level := .5 if card_playing else (.71 if focused else 1.0)
 	_elapsed += delta
+	if _hover_target and _elapsed>=_hover_at:
+		var target:=_hover_target.get_ref() as BaseButton
+		_hover_target=null
+		if is_instance_valid(target) and target.is_visible_in_tree() and target.is_hovered() and not target.disabled and not target.button_pressed:
+			play("title_hover")
 	for file: String in _beds:
 		var current: float = float(_bed_gains[file])
 		var destination: float = float(_targets.get(file, 0.0))

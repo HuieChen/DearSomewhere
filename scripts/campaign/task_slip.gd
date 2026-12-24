@@ -426,6 +426,41 @@ static func open(campaign:Node,bookmark:Dictionary={})->void:
             if bookmark[key]:root.set_meta(key,true)
     _show_page(campaign,root,page)
 
+# A direction that ends on a real object should put the player back
+# at that object. Use the room's own button (and its permission checks).
+# Never include the bed, a choice, or a delivery confirmation here.
+static func _nearby(campaign:Node)->BaseButton:
+    var host:Control=campaign.host
+    var j=campaign.journey
+    var target:BaseButton
+    if host.view=="postal_loft":
+        var room:=host.stage.get_node_or_null("PostalSecondFloor") as Control
+        if room==null:return null
+        if j.token() in ["future_self:0","future_self:1"]:
+            target=room.get_node_or_null("AtticSelfLetters") as BaseButton
+        elif int(j.state.day)<5 and j.current_id().is_empty() and j.day_complete():
+            var index:int=j.next_evening_object()
+            if index>=0:target=room.evening_items.get(index)
+    elif host.view=="post_office_room":
+        var interior:=host.stage.get_node_or_null("PostOfficeInterior") as Control
+        if interior==null or interior.transitioning:return null
+        if host.post_office_room_index==1:
+            if j.token()=="maya_truth:letter":target=host.stage.get_node_or_null("DeskMayaLetter") as BaseButton
+            elif j.token()=="somewhere:0":target=host.stage.get_node_or_null("OpenPostalDesk") as BaseButton
+        elif campaign.counter_conversation_pending():
+            # The conversation bubble is temporarily hidden by this sheet.
+            # Its own callback rechecks the visible speaker after dismissal.
+            target=host.stage.find_child("OpeningMossnerBubble",true,false) as BaseButton
+            if target and not target.disabled and target.get_meta("pending",false):return target
+    if not is_instance_valid(target) or target.disabled or not target.is_visible_in_tree():return null
+    return target
+
+static func _follow_nearby(campaign:Node,root:Control,target:BaseButton)->void:
+    var host:Control=campaign.host
+    if host.busy or host.modal!=root or not is_instance_valid(target) or target!=_nearby(campaign):return
+    host._close()
+    target.pressed.emit()
+
 static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=true)->void:
     var host:Control=campaign.host
     var journey=campaign.journey
@@ -434,6 +469,7 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
     var active_id:String = journey.current_id()
     var counter_label:String=campaign.counter_work_label()
     var action_row:Button
+    var nearby:=_nearby(campaign)
     var current_slot:=-1
     var mail_ids:Array[String]=[active_id if active_id not in campaign.State.PERSONAL_LETTERS and campaign.has_current_bag_item() else ""]
     var suggestion:String=campaign.route_suggestion()
@@ -539,7 +575,7 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
             var label_text:String = host._bag_mail_label(mail_ids[entry],journey.event(mail_ids[entry]))
             var pick:=_link_row(paper,i,"FindMail_"+mail_ids[entry],rows[entry])
             pick.accessibility_name = host._tr("在背包里看%s","Find %s in the bag") % label_text
-            if entry==0 and (not counter_label.is_empty() or journey.token()=="music_found:0"):
+            if entry==0 and (nearby!=null or not counter_label.is_empty() or journey.token()=="music_found:0" or campaign.task_room()>=0 or not campaign.task_stairs().is_empty()):
                 action_row=pick
             else:
                 pick.pressed.connect(host._bag.bind(mail_ids[entry],true,true))
@@ -566,6 +602,11 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
     close.accessibility_name=host._tr("合上任务单","Put the task slip away")
     var current:Dictionary=journey.current_step()
     var away:bool=not current.is_empty() and not campaign.at(str(current.place))
+    # At shift end there is no current delivery. The way back to the
+    # post office still matters, including after a detour without the mail.
+    var shift_over:bool=active_id.is_empty() and int(journey.state.day)<5 and journey.day_complete()
+    if host.view not in ["post_office_room","postal_loft"] and (shift_over or campaign._awaiting_pickup()):
+        away=true
     var resume:=open.bind(campaign,{"token":journey.token(),"day":journey.state.day,"page":page_index,
         "asked_route":root.get_meta("asked_route",false),"asked_suitcase":root.get_meta("asked_suitcase",false)})
     var next_action:Callable=campaign.satchel
@@ -624,14 +665,20 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
         var at_counter:bool=host.view=="post_office_room" and host.post_office_room_index==0
         var pickup:bool=at_counter and campaign._morning_seen() and campaign._awaiting_pickup()
         var letter:bool=at_counter and journey.token() in ["grandmother:2","grandmother:3"]
-        if action_name!="TasksToBag" or pickup or letter:
+        if action_name!="TasksToBag" or pickup or letter or nearby!=null:
             action_row=_link_row(paper,current_slot,"FollowTask",rows[0])
             if action_name=="TasksToBag":
                 next_action=campaign.open_current
                 caption_text=rows[0]
     if action_row!=null:
+        if nearby!=null:
+            next_action=_follow_nearby.bind(campaign,root,nearby)
+            caption_text=rows[0]
         action_row.accessibility_name=caption_text
         action_row.pressed.connect(next_action)
+        # The optional suitcase hint can be constructed before the link.
+        # Enter should follow the visible errand when the slip first opens.
+        if previous==null:action_row.grab_focus()
     root.set_meta("resume_task_sheet",resume)
     var notes:=UI.tool_action(paper,host._tr("随信手记","Notes"),Rect2(Vector2(1046,729-paper.fold)-region.position,Vector2(160,52)),campaign.show_mail_records.bind(0.0,false,0.0,resume))
     notes.name="OpenMailRecords"
