@@ -49,7 +49,8 @@ var bedtime := false
 var _falling_asleep := false
 var _sleep_progress := 0.0
 var _night_edges: GradientTexture2D
-const SLEEP_SECONDS := 1.85
+const DIM_SECONDS := 1.24
+const SLEEP_SECONDS := DIM_SECONDS + 1.86
 var loading_enabled := true:
     set(value):
         loading_enabled = bool(value)
@@ -208,33 +209,34 @@ func set_loading_enabled(enabled: bool) -> void:
 func _draw()->void:
     if not blackout:return
     var screen:=Rect2(Vector2.ZERO,size)
-    if _falling_asleep:
-        # Cool the edges first. Keep the last light near the pillows.
-        draw_texture_rect(_night_edges,screen,false,Color(1,1,1,smoothstep(0,.52,_sleep_progress)))
+    # The bed is empty in the painted room. Shut out the entire room
+    # before the first letter, and leave the field black until all three go.
+    if _falling_asleep and coverage<1.0:
+        draw_texture_rect(_night_edges,screen,false,Color(1,1,1,smoothstep(0,.32,_sleep_progress)))
     draw_rect(screen,Color(0,0,0,coverage))
-    if _falling_asleep:
-        for i in 3:_draw_sleep_letter(i)
+    if _falling_asleep and coverage>=1.0:
+        var seconds:=_sleep_progress*SLEEP_SECONDS-DIM_SECONDS
+        for i in 3:_draw_sleep_letter(i,seconds)
 
-func _draw_sleep_letter(index:int)->void:
-    # A single rising phrase. Silhouettes dissolve before the save is made.
-    var age:=_sleep_progress-.075-index*.127
-    var opacity:=smoothstep(0,.145,age)*(1.0-smoothstep(.69+index*.052,.86+index*.052,_sleep_progress))
+func _draw_sleep_letter(index:int,seconds:float)->void:
+    var age:=seconds-.10-index*.24
+    var opacity:=smoothstep(0,.26,age)*(1.0-smoothstep(1.18+index*.105,1.59+index*.105,seconds))
     if opacity<=0.0:return
-    var drift:=smoothstep(0,.90,age)
-    var at:=Vector2(695+index*47+19*drift,339-index*44-58*drift)
-    var points:=36+index*13
+    var drift:=smoothstep(0,1.55,age)
+    var unit:=minf(size.x/1600.0,size.y/900.0)
+    var at:=size*.5+Vector2(-144+index*118+29*drift,129-index*96-78*drift)*unit
+    var points:=94+index*32
     var face:Font=Paper.ACTION_FONT
     var width:=face.get_string_size("Z",HORIZONTAL_ALIGNMENT_LEFT,-1,points).x
     var origin:=Vector2(-width*.5,face.get_ascent(points)-face.get_height(points)*.5)
-    var tilt:=deg_to_rad(-12.0+index*8.0+4.0*drift)
-    draw_set_transform(at,tilt,Vector2.ONE*lerpf(.76,1.0,smoothstep(0,.21,age)))
-    draw_string(face,origin+Vector2(1,3),"Z",HORIZONTAL_ALIGNMENT_LEFT,-1,points,Color(.12,.08,.18,opacity*.65))
+    var tilt:=deg_to_rad(-13.0+index*9.0+4.0*drift)
+    draw_set_transform(at,tilt,Vector2.ONE*unit*lerpf(.82,1.0,smoothstep(0,.36,age)))
     draw_string(face,origin,"Z",HORIZONTAL_ALIGNMENT_LEFT,-1,points,Color(1,.92,.74,opacity))
     draw_set_transform(Vector2.ZERO)
 
 func _dim_loft(value:float)->void:
     _sleep_progress=value
-    coverage=.92*smoothstep(0,.75,value)+.08*smoothstep(.75,1.0,value)
+    coverage=smoothstep(0,DIM_SECONDS,value*SLEEP_SECONDS)
 
 func _sleep_cover()->void:
     var paint:=Gradient.new()

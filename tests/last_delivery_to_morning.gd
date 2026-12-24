@@ -4,6 +4,48 @@ extends "res://tests/loft_bedtime_input.gd"
 var recording := false
 var night_seen := false
 var black_seen := false
+var dim_seen := false
+var room_hidden := true
+var filing_audio:=AudioEffectCapture.new()
+var filing_cues:Array[String]=[]
+var filing_start:=0
+var filing_bus:=-1
+var last_paper_ms:=-10000
+
+func _hear_filing(kind:String,file:String)->void:
+    var now:=Time.get_ticks_msec()
+    if kind=="paper":last_paper_ms=now
+    if kind=="task_check":verify(now-last_paper_ms>260,"do not stack the pencil on the closing sound")
+    print("FILING ",now-filing_start," ",kind," ",file)
+    if kind in ["task_check","task_arrive"] or (filing_bus>=0 and kind=="paper"):filing_cues.append(kind)
+
+func _listen()->void:
+    filing_bus=AudioServer.get_bus_index("SolmereFoley")
+    filing_audio.buffer_length=5
+    AudioServer.add_bus_effect(filing_bus,filing_audio)
+    host.sound.cue_played.connect(_hear_filing)
+    filing_start=Time.get_ticks_msec()
+    print("FILING_START ",filing_start-started)
+
+func _heard()->void:
+    host.sound.cue_played.disconnect(_hear_filing)
+    var frames:=filing_audio.get_buffer(filing_audio.get_frames_available())
+    AudioServer.remove_bus_effect(filing_bus,AudioServer.get_bus_effect_count(filing_bus)-1)
+    verify(filing_cues==["task_check","task_arrive"],"one pencil then one paper movement")
+    var pcm:=PackedByteArray()
+    pcm.resize(frames.size()*2)
+    var peak:=0.0
+    for i in frames.size():
+        var value:float=(frames[i].x+frames[i].y)*.5
+        peak=maxf(absf(value),peak)
+        pcm.encode_s16(2*i,roundi(clampf(value,-1,1)*32767))
+    verify(peak>.001 and peak<.98,"audible effects without clipping")
+    print("FILING_PEAK ",peak," rate=",AudioServer.get_mix_rate()," samples=",frames.size())
+    var sound:=AudioStreamWAV.new()
+    sound.format=AudioStreamWAV.FORMAT_16_BITS
+    sound.mix_rate=int(AudioServer.get_mix_rate())
+    sound.data=pcm
+    verify(sound.save_to_wav(evidence+"filing.wav")==OK,"capture only the game's effects bus")
 
 func _record() -> void:
     if sequence.size()>=2200:return
@@ -14,13 +56,20 @@ func _record() -> void:
         progress=surface._sleep_progress
     var light:=root.find_child("PillowLight",true,false) as Node2D
     var image:=root.get_texture().get_image()
-    var path:="frame-%04d.jpg"%sequence.size()
-    if image.save_jpg(evidence+path,.94)!=OK:
+    var on_black:=progress>=.4
+    var path:=("frame-%04d"%sequence.size())+(".png" if on_black else ".jpg")
+    if (image.save_png(evidence+path) if on_black else image.save_jpg(evidence+path,.94))!=OK:
         push_error("Cannot write "+path)
         return
-    if progress>.53 and progress<.69:night_seen=true
-    if progress>=.999 and image.get_pixel(10,10).v<.02 and image.get_pixel(800,450).v<.02:black_seen=true
+    var note:=node("HomewardNote")
+    var note_center:=note.get_global_transform()*note.pivot_offset if note!=null else Vector2.ZERO
+    if on_black:
+        room_hidden=room_hidden and surface.coverage==1.0 and image.get_pixel(690,374).v==0.0 and image.get_pixel(50,128).v==0.0
+        if progress<.432 and image.get_pixel(800,450).v==0:dim_seen=true
+        if progress>.69 and progress<.76:night_seen=true
+        if progress>=.999 and image.get_pixel(800,450).v==0:black_seen=true
     sequence.append({"path":path,"ms":stamp,"phase":phase,"sleep":progress,
+        "paper_x":note_center.x,"paper_y":note_center.y,"paper_alpha":note.modulate.a if note!=null else 0.0,
         "day":host.campaign.journey.state.day,"view":host.view,"busy":host.busy,
         "surface":str(host.modal.name) if is_instance_valid(host.modal) else "",
         "light":light.modulate.a if light!=null and light.is_visible_in_tree() else 0.0})
@@ -32,7 +81,7 @@ func _stop_frames()->void:
     var out:=FileAccess.open(evidence+"frames.json",FileAccess.WRITE)
     out.store_string(JSON.stringify(sequence))
     out.close()
-    verify(night_seen and black_seen,"sleep animation and a completely dark frame")
+    verify(dim_seen and night_seen and black_seen and room_hidden,"black before, during and after the letters")
     verify(not sequence.is_empty() and sequence.back().phase=="morning","capture through dawn")
 
 func _visit(label:String,interval:=.65)->void:
@@ -79,9 +128,25 @@ func _route()->void:
     while node("DeliveryContinue")==null and Time.get_ticks_msec()<until:await process_frame
     if not verify(j.day_complete() and not j.delivery_record("radio:3").is_empty() and node("DeliveryContinue")!=null,"a saved, signed receipt ends work"):return
     await _visit("signed",.95)
+    verify(node("HomewardNote")==null,"no guidance over a signature")
     phase="file"
+    _listen()
     await click("DeliveryContinue")
-    await _visit("home",1.8)
+    await _visit("message",.52)
+    var paper:=node("HomewardNote")
+    if verify(is_instance_valid(paper),"evening route in the player's line of sight"):
+        verify(paper.get_global_rect().get_center().distance_to(Vector2(800,360))<2,"route appears where the receipt was")
+        verify(paper.mouse_behavior_recursive==Control.MOUSE_BEHAVIOR_DISABLED and not host.busy and not is_instance_valid(host.modal),"no modal and no interception")
+        var caption:=paper.find_children("*","Label",false,false)[0] as Label
+        verify(caption.text==host.campaign._task_summary() and caption.get_line_count()==1 and Rect2(Vector2.ZERO,paper.size).encloses(caption.get_rect()),"route matches HUD and fits the paper in both axes")
+    phase="filing"
+    await settle(1.52 if english else 1.10)
+    if verify(is_instance_valid(paper),"paper is in flight"):
+        var x:=paper.get_global_rect().get_center().x
+        verify(x<800 and x>150 and not filing_cues.is_empty() and filing_cues.back()=="task_arrive","paper sound accompanies the trip to the task row")
+    await _visit("home",1.03)
+    _heard()
+    verify(node("HomewardNote")==null and not node("OpenTasks").checked and node("OpenTasks").transition==null,"the new direction remains on the slip")
     if not verify(host.campaign.task_hud_text==host._tr("回邮局\n上阁楼休息","Post office\nRest upstairs"),"the slip points home after filing"):return
     await click("OpenTasks")
     await _visit("slip")
@@ -93,6 +158,7 @@ func _route()->void:
     await click("Map_post_office")
     await wait_ready()
     await _visit("door")
+    verify(node("HomewardNote")==null,"no replay at the door")
     verify(host.campaign.task_hud_text==host._tr("进邮局\n上阁楼休息","Enter the\npost office"),"the slip changes at the entrance")
     if not verify(host.campaign.at("post_office_door") and node("PostOfficeEntryHint").is_visible_in_tree(),"painted door and sign match"):return
     if english:
@@ -143,6 +209,65 @@ func _route()->void:
     verify(int(j.state.day)==5 and host.view=="post_office_room" and int(host.core.state.minute)==540,"day five at the post office")
     verify(node("OpeningMossnerBubble")!=null and not is_instance_valid(host.modal),"morning belongs to the player")
 
+# Each shift ends in a different place. Start each fixture one
+# conversation before clocking off and leave the real handovers intact.
+func _earlier_night(day:int,id:String)->void:
+    _day_state(day,true)
+    var j=host.campaign.journey
+    var entry:Dictionary=j.event(id)
+    var stage:Dictionary=j.state.events[id]
+    stage.step=entry.steps.size()-1
+    stage.done=false
+    stage.collected=true
+    j.state.selected=id
+    j.state.attic.erase(str(day))
+    if day==1:j.state.evidence.erase("attic_key")
+    j.state.minute=j.progress_minute()
+    host.campaign.sync_time()
+    host.core.state.location="post_office"
+    await host._post_office_room(0)
+    await wait_ready()
+    var token:String=j.token()
+    if not verify(token.begins_with(id+":") and not j.day_complete(),"last conversation on day %d"%day):return
+    if not await open_current():return
+    var muted:=english and day==2
+    host.sound.set_muted(muted)
+    filing_cues.clear()
+    filing_start=Time.get_ticks_msec()
+    host.sound.cue_played.connect(_hear_filing)
+    for page in 24:
+        if j.token()!=token:break
+        if not await click("AdvanceDialogue"):return
+    if not verify(j.day_complete() and node("HomewardNote")==null,"no paper on top of the last conversation"):return
+    if day==2:
+        if not await answer_invitation("later"):return
+    else:
+        if not await click("SheetAction_0"):return
+    await settle(.84)
+    var guide:=node("HomewardNote")
+    if not verify(guide!=null and guide.is_visible_in_tree(),"direction on day %d"%day):return
+    var text:=guide.find_children("*","Label",false,false)[0] as Label
+    verify(text.text==host.campaign._task_summary() and text.get_rect().end.x<guide.size.x and text.get_rect().end.y<=guide.size.y and text.get_line_count()==text.get_visible_line_count(),"paper has room for the whole instruction")
+    verify(("workroom" in text.text or "工作间" in text.text) if day==1 else ("post office" in text.text or "邮局" in text.text),"appropriate direction inside and outside")
+    await shot("day-%d-route"%day)
+    if day==1:
+        verify(Rect2(470,635,580,188).encloses(guide.get_global_rect()),"the first note clears Mossner, parcels and glass")
+        if english:await settle(2.1)
+        await key(KEY_T)
+        verify(node("CampaignTasks")!=null and node("HomewardNote")==null,"the player can act immediately")
+        await key(KEY_ESCAPE)
+    await settle(2.6)
+    verify(node("HomewardNote")==null and not node("OpenTasks").checked,"the slip settles once")
+    var expected:=[] if muted else (["task_check"] if day==1 and not english else ["task_check","task_arrive"])
+    verify(filing_cues==expected,"no extra sound on dismissal or mute")
+    host.sound.cue_played.disconnect(_hear_filing)
+    host.sound.set_muted(false)
+    print("DAY_END ",day," ",host.view," ",host.campaign.task_hud_text.replace("\n"," / ")," ",filing_cues)
+    if day==3:
+        verify(j.save_with_mark("step:anonymous:3"),"save an optional impression")
+        await settle(.59)
+        verify(node("HomewardNote")==null,"optional work does not send Anne home again")
+
 func run()->void:
     english="--english" in OS.get_cmdline_user_args()
     root.unfocusable=true
@@ -162,7 +287,12 @@ func run()->void:
     host.preferences.values.language="en" if english else "zh"
     verify(j.new_journey(),"private delivery checkpoint")
     fresh=j.state.duplicate(true)
-    await _route()
+    if "--other-nights" in OS.get_cmdline_user_args():
+        for id:String in ["music_found","tarot_damage","maya_fracture"]:
+            await _earlier_night(int(j.event(id).day),id)
+            if not errors.is_empty():break
+    else:
+        await _route()
     _stop_frames()
     if not errors.is_empty():await shot("failure")
     print("LAST_DELIVERY checks=%d frames=%d failures=%d "%[checks,sequence.size(),errors.size()],errors)
