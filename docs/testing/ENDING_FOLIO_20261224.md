@@ -21,3 +21,17 @@ The old film clock then advanced by as much as 100 ms on the first recovered fra
 - D5, the shared writing desk. The Chinese 1280 × 720 and English 960 × 540 runs of `tests/workshop_mixed_1224.gd` exercised 177 openings apiece, found all 1,062 distinct entries, and checked 340 transparent hit positions in each run. 5,567 checks passed per language. This includes placement, save and reopen, earlier identifiers and exported credit records. All three art rolls also passed the static check. The first pass over exact one-pixel edges had 22 failures per language. The test now probes pixel centres to avoid rounding onto the opposite edge of a rotated thumbnail. After reviewing the first captures we offset poster pairs and put light accents on contrasting mounts. The second run supplied 53 selected screenshots. The same album code serves D1–4, which were not separately captured in this focused run.
 - D5 ending. The uninjected 90-frame window in the two new runs peaked at 18.853 ms Chinese and 19.091 ms English. The largest steps of the film clock were 17.159 and 16.724 ms. Each run passed ten checks. The two fault-injected runs also passed ten each. No ending occurs on D1–4.
 - The desk input, art selection and motion changes were reviewed separately. Music, ambient assets, voice and the authored text were left intact. The graphics test does not certify audio output. Final integration, full-length bilingual runs and the recipient build are recorded separately by the release team.
+
+## A separate check on the closing walk
+
+On de54431d the normal-speed English direct journey had one 175.394 ms frame, 16.020 seconds after the start of the rolling credits. It was at frame 76958 and was separate from the bookshop dissolve. The interval was 15.932 ms before processing, 0.398 ms processing and 159.064 ms between the rendering notifications. In the same half-second of the other three journeys the longest intervals were 18.090–22.286 ms. The extra plugged-in control peaked at 19.000 ms in that half-second. The prefetch for returning to the menu starts later, at 23.2 seconds. There is no evidence of a repeatable asset load or an exact driver-level cause.
+
+The earlier recovery limit covered memories and the title. It missed the walk, where the same clock drives the street, Anne, the plane, the names and the fade. The optional `--qa-roll-stall` in `tests/ending_frame_pacing.gd` waits for a real walk, restores 1× speed before second 15, then holds rendering for 159 ms at second 16.02. These runs also use `--qa-stall` at the desk dissolve. The measurements below are the largest per-frame changes in the following 15 rendered frames. Motion is in scene units. The delay is injected to test recovery, so these are separate from the full-length playthroughs.
+
+| Game | Language | Clock (ms) | Names (px) | Anne (px) | Failed out of 16 |
+| --- | --- | ---: | ---: | ---: | ---: |
+| base | en | 100.000 | 8.605 | 11.191 | 3 |
+| fixed | en | 33.333 | 2.868 | 3.730 | 0 |
+| fixed | zh | 33.333 | 2.868 | 3.730 | 0 |
+
+The fixed test also finishes by pausing, skipping and checking the return to the main menu. The fix only limits how far motion jumps when rendering resumes. It cannot make a blocked renderer display frames during the wait.
