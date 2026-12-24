@@ -295,6 +295,7 @@ func current_step(id:String="")->Dictionary:
     return current
 
 func token(id:String="")->String:
+    if not active():return id+":-1"
     if id.is_empty():id=current_id()
     if id=="maya_truth" and int(state.events[id].step)==1:
         if not state.flags.get("maya_letter_permission",false):return "maya_truth:permission"
@@ -348,10 +349,23 @@ func _restore_mail_decisions()->void:
         var steps:Array=event(id).steps
         if progress.done or int(progress.step)<=2:continue
         var flag:String=steps[2].flag
-        var decision:String=progress.choices.get("2",{}).get("choice",state.flags.get(flag,""))
-        if decision.is_empty():
-            if steps[int(progress.step)].has("when"):progress.step=2
-            continue
+        var decision:String=progress.choices.get("2",{}).get("choice","")
+        # The committed answer wins. Old saves can have just the flag. An
+        # unknown ID must never skip every gated step and go to delivery.
+        var options:Array=[]
+        for option:Dictionary in steps[2].options:options.append(option.id)
+        if decision not in options:
+            var saved:Variant=state.flags.get(flag,"")
+            if saved in options:
+                decision=saved
+                if not progress.choices.has("2"):progress.choices["2"]={}
+                progress.choices["2"].choice=decision
+            else:
+                if not decision.is_empty() or state.flags.has(flag) or steps[int(progress.step)].has("when"):
+                    progress.step=2
+                    progress.choices.erase("2")
+                    state.flags.erase(flag)
+                continue
         state.flags[flag]=decision
         while int(progress.step)<steps.size():
             var gate:Dictionary=steps[int(progress.step)].get("when",{})
@@ -915,13 +929,27 @@ static func _readable_answer(data:Variant)->bool:
     if not data.get("actions",[]) is Array:return false
     return true
 
+# Page cursors are optional. A damaged cursor must not roll the player
+# back to yesterday's backup or erase other people’s answers.
+static func _readable_stop(mark:Variant)->bool:
+    if not mark is Dictionary or not mark.get("token") is String:return false
+    if not mark.get("line","") is String:return false
+    if not mark.get("asked",false) is bool or not mark.get("in_reply",true) is bool:return false
+    for field in ["page","turn","group","fragment","part"]:
+        if mark.has(field) and not _index(mark[field]):return false
+    return true
+
 func _valid_save(parsed:Variant)->bool:
     if not parsed is Dictionary or parsed.get("format")!=FORMAT or parsed.get("version")!=1:return false
     if not _index(parsed.get("day")) or parsed.day<1 or parsed.day>5:return false
     if not _index(parsed.get("room",0)) or not parsed.get("finished",false) is bool:return false
     if not parsed.get("flight_pending",false) is bool:return false
+    if not _index(parsed.get("intro_turn",0)) or not parsed.get("intro_seen",false) is bool:return false
+    if not parsed.get("private_sheet","") is String:return false
     for key in ["task_marks","heard_town_news","briefings","exploration"]:
         if not parsed.get(key,{}) is Dictionary:return false
+    for completed in parsed.get("briefings",{}).values():
+        if not completed is bool:return false
     for marks in parsed.get("task_marks",{}).values():
         if not marks is Array:return false
     if not parsed.get("events") is Dictionary or not parsed.get("flags") is Dictionary or not parsed.get("evidence") is Dictionary:return false
@@ -929,6 +957,7 @@ func _valid_save(parsed:Variant)->bool:
         var progress:Variant=parsed.events.get(item.id)
         if not progress is Dictionary or not progress.get("work") is Dictionary or not progress.get("choices") is Dictionary:return false
         if not _index(progress.get("step")) or progress.step>item.steps.size():return false
+        if not progress.get("collected",false) is bool:return false
         if not progress.get("done") is bool or progress.done!=(int(progress.step)==item.steps.size()):return false
         if item.id in ["cat_letter","old_quarrel"] and not progress.done and progress.step>2:
             var decision:Variant=progress.choices.get("2",{})
@@ -984,6 +1013,7 @@ func _restore_active_chapter()->void:
         # JSON stores numeric indices as floats. Desk and resident code use integer membership.
         var answers:Array=progress.choices.values()
         for checkpoint:Dictionary in progress.work.values():
+            if checkpoint.has("bookmark") and not _readable_stop(checkpoint.bookmark):checkpoint.erase("bookmark")
             if checkpoint.has("answer"):answers.append(checkpoint.answer)
         for answer:Dictionary in answers:
             for key:String in ["seen","prepared_pages","trace_marks"]:
@@ -996,7 +1026,10 @@ func _restore_active_chapter()->void:
         recipe.work.erase(old_index)
         recipe.choices.erase(old_index)
     state.evidence.erase("ingredients")
-    state.get("conversation_stops",{}).erase("exchange/trial")
+    if not state.get("conversation_stops",{}) is Dictionary:state.erase("conversation_stops")
+    var stops:Dictionary=state.get("conversation_stops",{})
+    for slot in stops.keys():
+        if slot=="exchange/trial" or not _readable_stop(stops[slot]):stops.erase(slot)
     var cloth:Dictionary=state.events.blank
     cloth.choices.get("0",{}).erase("trace_marks")
     var outside:Dictionary=cloth.work.get("0",{}).get("answer",{})

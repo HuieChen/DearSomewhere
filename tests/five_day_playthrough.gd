@@ -935,7 +935,18 @@ func operate(journey,current:Dictionary,token:String,language:String,quarrel_cho
                 for index in current.pages.size():
                     if index > 0:
                         await click("PageNext")
-                        if kind=="read":await wait_for_sheet(host.modal.get("reading_stack"))
+                        if kind=="read":
+                            await wait_for_sheet(host.modal.get("reading_stack"))
+                            if token=="visible:0":
+                                # The application saves off-thread. A completed turn does
+                                # not guarantee that filing is enabled on this frame.
+                                var pending:bool=host.modal.table_saving
+                                var blocked:bool=host.modal.finish_button.disabled
+                                var start_ms:=Time.get_ticks_msec()
+                                if not await wait_for_table_write(token):return
+                                _route_log(str("APPLICATION_PAGE pending=",pending," disabled=",blocked," waited_ms=",Time.get_ticks_msec()-start_ms))
+                                if not verify(host.modal.page==index and index in host.modal.answer.get("seen",[]),"application page committed"):return
+                                if index==current.pages.size()-1 and not verify(not host.modal.finish_button.disabled,"application ready to file"):return
                         elif token in ["music_found:1","war_letter:0"]:
                             if not await wait_for_table_write(token):return
                             if not verify(host.modal.page==index,"the requested side is visible "+token):return
@@ -990,12 +1001,14 @@ func operate(journey,current:Dictionary,token:String,language:String,quarrel_cho
                 var seal:=node("FirstLetterSeal")
                 await unwind_cord(seal)
                 await settle(.65)
+                if not await wait_for_table_write(token+" unseal"):return
                 verify(("Pull Grandma’s letter out" if language=="en" else "抽出") in host.modal.title_label.text,"the opened envelope cues drawing out the pages")
                 var sheet:=node("FirstLetterSheet")
                 if not verify(is_instance_valid(sheet),"opening the cord exposes the paper"):return
                 var tip:Vector2=sheet.get_global_transform()*Vector2(518,124)
                 await slide_on_desk(tip,tip+Vector2(0,-115))
                 await settle(.65)
+                if not await wait_for_table_write(token+" draw out"):return
                 verify(("Unfold" if language=="en" else "展开") in host.modal.title_label.text,"the loose folded sheet cues unfolding")
                 var fold:Vector2=node("FirstLetterSheet").get_global_transform()*Vector2(518,135)
                 await click_at(fold)

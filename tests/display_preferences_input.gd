@@ -6,8 +6,12 @@ const RESOLUTIONS:=["auto","1280x720","1600x900","1920x1080"]
 class DisplayProbe:
 	extends Host
 	var display_apply_count:=0
+	var explicit_window_size:=Vector2i(1280,720)
 	func _apply_display_preferences()->void:
 		display_apply_count+=1
+		# For a pointer-only window Auto keeps the client size
+		# from before the change. Borderless Auto uses the working area.
+		explicit_window_size=get_window().size
 		super._apply_display_preferences()
 var game:Control
 var checks:=0
@@ -98,8 +102,11 @@ func _finish_fixture()->void:
 	if is_instance_valid(game):game.queue_free()
 	await process_frame;await process_frame
 	RenderingServer.frame_post_draw.disconnect(_record_render_boundary)
-	var diagnostic_path:="res://test-results/display-diagnostics_20261017/run-"+str(Time.get_ticks_usec())+".json"
-	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://test-results/display-diagnostics_20261017"))
+	var folder:="user://qa/display-diagnostics"
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--qa-out="):folder=arg.trim_prefix("--qa-out=")
+	var diagnostic_path:=folder.path_join("run-")+str(Time.get_ticks_usec())+".json"
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(folder))
 	var diagnostic_file:=FileAccess.open(diagnostic_path,FileAccess.WRITE)
 	diagnostic_file.store_string(JSON.stringify({"scope":"One-shot input in an explicitly pointer-only GPU fixture; startup and transitions require the actual native unfocused state within the original 30-frame bound. No click retries, OS input injection or production focus changes. Viewport mouse capture is private, so observed_button_capture_id is inferred solely from actual button_down/up signals, never asserted as native capture.","startup_method":"Owned temporary QA override.cfg sets display/window/size/no_focus before native root Window creation; production project.godot is unchanged.","startup_no_focus_setting":ProjectSettings.get_setting("display/window/size/no_focus",false),"checks":checks,"failures":failures,"clicks":input_diagnostics,"window_events":window_diagnostics,"settles":settle_diagnostics,"pending_render_observations":_pending_render_diagnostics.size()}));diagnostic_file.close()
 	print("DISPLAY_INPUT_DIAGNOSTICS saved ",diagnostic_path)
@@ -217,8 +224,14 @@ func _geometry_matches(state:Dictionary)->bool:
 	var expected_render:Vector2
 	var expected_scale:Vector2
 	if resolution=="auto":
-		var width:int=mini(1280,maxi(960,area.x-40));expected_window=Vector2i(width,int(width*9.0/16.0))
-		expected_canvas=Vector2i(1600,900);expected_render=Vector2(expected_window);expected_scale=Vector2.ONE
+		expected_window=area if mode=="borderless" else game.explicit_window_size
+		expected_canvas=Vector2i(1600,900);expected_scale=Vector2.ONE
+		# Auto keeps the authored 16:9 aspect ratio. The bars belong to the
+		# native window and are not part of the decoded render texture.
+		var fit:=minf(float(expected_window.x)/1600.0,float(expected_window.y)/900.0)
+		expected_render=(Vector2(expected_canvas)*fit).round()
+		var offset:=(Vector2(expected_window)-expected_render)*0.5
+		if root.get_final_transform().origin.distance_to(offset)>1.0:return false
 		if state.canvas_mode!=Window.CONTENT_SCALE_MODE_CANVAS_ITEMS:return false
 	else:
 		var parts:PackedStringArray=resolution.split("x");expected_canvas=Vector2i(int(parts[0]),int(parts[1]))

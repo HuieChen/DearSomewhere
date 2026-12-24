@@ -3,7 +3,7 @@ extends SceneTree
 ## guards are invoked directly; this fixture does not simulate an OS window close.
 const Host=preload("res://scripts/rebuild/final_playable.gd")
 const Core=preload("res://scripts/rebuild/final_case_state.gd")
-const OUT="res://test-results/settings-save-failure_20261017/"
+var output_dir:="user://qa/settings-save-failure/"
 var game:Control
 var checks:=0
 var failures:Array[String]=[]
@@ -11,6 +11,8 @@ var images:Array[String]=[]
 var sentinel_path:=""
 var sentinel_bytes:PackedByteArray
 func _initialize()->void:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--qa-out="):output_dir=arg.trim_prefix("--qa-out=").path_join("failure/")
 	create_timer(45).timeout.connect(func():push_error("Settings save regression timed out");quit(1))
 	_run.call_deferred()
 func _run()->void:
@@ -117,7 +119,7 @@ func _run()->void:
 	game.core.save_path=future_path
 	_check(not game._prepare_quit(),"actual unknown campaign-save format still blocks unsafe overwrite/quit")
 	var save_notice:Label=game.get_node_or_null("SaveFailureNotice")
-	_check(save_notice!=null and save_notice.text.begins_with("Progress has not been saved."),"campaign save failure is localized in English")
+	_check(save_notice!=null and save_notice.text=="Couldn’t save your progress. The game will stay open.","campaign save failure is localized in English")
 	_check(save_notice!=null and not save_notice.text.contains(".json") and not save_notice.text.contains("/"),"technical save diagnostics stay out of player-facing text")
 	_check(FileAccess.get_file_as_bytes(future_path)==future_bytes,"failed campaign quit preserves the original future-format bytes")
 	game.core.save_path=valid_story_path
@@ -130,7 +132,7 @@ func _run()->void:
 	game.core.save_path=blocked_notes_slot
 	_check(not game._prepare_quit(),"unsupported notes sidecar prevents unsafe quit")
 	var notes_notice:Label=game.get_node_or_null("SaveFailureNotice")
-	_check(notes_notice!=null and notes_notice.text.begins_with("Your notes have not been saved."),"notes failure uses friendly English text")
+	_check(notes_notice!=null and notes_notice.text=="Couldn’t save your notes. You can stay here and try again.","notes failure uses friendly English text")
 	_check(game.get_meta("last_save_diagnostic","")=="草稿槽使用未知版本，已保留原文件。","original diagnostic remains available outside player text")
 	_check(FileAccess.get_file_as_bytes(notes_path)==notes_bytes,"unsupported notes bytes remain intact")
 	game.core.save_path=valid_story_path
@@ -153,8 +155,8 @@ func _run()->void:
 	_check(is_instance_valid(game.modal) and not game.modal.has_node("SettingsWater"),"campaign Settings returns to its existing pause mode")
 	_check(game.get_node_or_null("PreferencesSaveNotice")==null,"recovery clears only the preference failure notice")
 	_check(game._prepare_quit(),"recovered preferences and campaign can both safely prepare quit")
-	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT))
-	var report:=FileAccess.open(OUT+"result.json",FileAccess.WRITE)
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(output_dir))
+	var report:=FileAccess.open(output_dir+"result.json",FileAccess.WRITE)
 	report.store_string(JSON.stringify({"checks":checks,"failures":failures,"images":images,
 		"scope":"Actual Host/root.push_input sliders, language selectors, return, Esc, nested dropdown and reentry. Genuine isolated parent-sentinel filesystem failure. Direct host quit-readiness and real Core negative campaign/paper guards; no actual OS close or user-data permissions changed."},"\t"));report.close()
 	game.queue_free();await process_frame;await process_frame
@@ -206,10 +208,18 @@ func _key(code:Key)->void:
 	for down:bool in [true,false]:
 		var event:=InputEventKey.new();event.keycode=code;event.physical_keycode=code;event.pressed=down;root.push_input(event,true);await process_frame
 func _shot(label:String)->void:
+	var device:=game.modal.find_child("Setting_output_device",true,false) as Button
+	var listen:=game.modal.find_child("ListenOutput",true,false) as Button
+	_check(device!=null and listen!=null,label+" audio controls")
+	if device and listen:
+		var width:=device.get_theme_font("font").get_string_size(device.text,HORIZONTAL_ALIGNMENT_LEFT,-1,device.get_theme_font_size("font_size")).x
+		var padding:=device.get_theme_stylebox("normal").get_minimum_size().x
+		_check(width+padding<=device.size.x,label+" complete default output without clipping")
+		_check(device.get_global_rect().end.x+6<=listen.get_global_rect().position.x,label+" separate preview target")
 	await process_frame;RenderingServer.force_draw(false)
 	var image:Image=root.get_texture().get_image();_check(image.get_size()==Vector2i(1920,1080),"full original-resolution failed-save capture "+label)
-	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT))
-	var path:=OUT+label+".png";_check(image.save_png(path)==OK,"save actual failed-save capture "+label);images.append(path)
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(output_dir))
+	var path:=output_dir+label+".png";_check(image.save_png(path)==OK,"save actual failed-save capture "+label);images.append(path)
 func _check(ok:bool,label:String)->void:
 	checks+=1
 	if not ok:failures.append(label);push_error(label)

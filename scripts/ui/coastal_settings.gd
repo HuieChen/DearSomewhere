@@ -171,7 +171,10 @@ func _build() -> void:
 		devices.append(device)
 		names.append(device)
 	if preferences.values.output_device not in devices:preferences.set_value("output_device","Default")
-	_option("output_device",_t("声音输出","Audio output"),Rect2(526,363,220,40),Rect2(757,363,180,40),devices,names)
+	# Leave space for the complete English default and the dropdown arrow.
+	# Keep the right edge beside Test and retain the Chinese layout.
+	var output_left:=757 if preferences.values.language=="zh" else 732
+	_option("output_device",_t("声音输出","Audio output"),Rect2(526,363,output_left-537,40),Rect2(output_left,363,937-output_left,40),devices,names)
 	_session_action("ListenOutput",_t("试听","Test"),Rect2(945,357,88,44),func():preview_audio.emit("master"))
 	_slider("master",_t("整体音量","Master Volume"),428,0.0,1.0)
 	_slider("music",_t("音乐音量","Music Volume"),478,0.0,1.0)

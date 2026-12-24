@@ -28,7 +28,11 @@ static func restore_earned(state: Dictionary) -> void:
         if item.event in ["start", "attic", "performance"]: continue
         var progress: Dictionary = state.events.get(item.event, {})
         if int(progress.get("step", 0)) > int(item.step):
-            state.evidence[id] = item.note
+            # A handoff can record where the print came from. Only rebuild
+            # missing evidence. The album still reads translated captions.
+            var original: Variant = state.evidence.get(id)
+            if not original is String or original.is_empty():
+                state.evidence[id] = item.note
     if 0 in state.attic.get("2", []):
         state.evidence.departure_photo = info("departure_photo").note
 

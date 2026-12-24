@@ -299,11 +299,13 @@ func _apply_display_preferences() -> void:
 		# A launcher may choose a smaller render area for this session.
 		# Keep the player's saved Auto setting intact for normal launches.
 		var args:=OS.get_cmdline_args()
-		if mode=="windowed" and not keep_maximized and not (args.has("--windowed") and args.has("--resolution")):
+		# Windows can activate a no-focus window when it is maximized.
+		# Auto should keep that window's client size and leave focus alone.
+		if mode=="windowed" and not window.unfocusable and not keep_maximized and not (args.has("--windowed") and args.has("--resolution")):
 			window.mode=Window.MODE_MAXIMIZED
 		elif mode=="borderless":
 			var area:=DisplayServer.screen_get_usable_rect(window.current_screen)
-			window.position=area.position
+			if not window.unfocusable:window.position=area.position
 			window.size=area.size
 	else:
 		var parts:=resolution.split("x");var pixels:=Vector2i(int(parts[0]),int(parts[1]))

@@ -137,6 +137,15 @@ func exercise_counter(slot:String)->void:
     leaves.turn(-1)
     await settle(.9)
     verify(restored.load_journey() and paper.page==0 and int(restored.work("visible").answer.page)==0 and restored.work("visible").answer.seen.size()==2,"reverse turn preserves both read pages and restores the right position")
-    await click("PageNext")
-    await settle(.25)
+    if not verify(not paper.finish_button.disabled,"both sides ready to file"):return
+    leaves.turn(1)
+    verify(paper.table_saving and paper.locked and paper.finish_button.disabled,"reread cannot offer an unresponsive filing button")
+    if not await wait_for_table_write("application reread"):return
+    await wait_for_sheet(leaves)
+    verify(not paper.finish_button.disabled,"filing returns after the exact page is stored")
     verify(restored.load_journey() and int(restored.work("visible").answer.page)==1 and paper.page==1,"retry keeps the last page")
+    await click("PagePrevious")
+    if not await wait_for_table_write("application back"):return
+    await click("PageNext")
+    if not await wait_for_table_write("application next"):return
+    verify(restored.load_journey() and int(restored.work("visible").answer.page)==1 and paper.page==1,"the printed arrows still work on reread")

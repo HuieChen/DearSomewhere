@@ -708,6 +708,9 @@ func _mount_pages(pages:Array,role:String,index:int,well:Rect2,enclosure:=false,
             if i not in seen:seen.append(i)
             answer.seen=seen
             answer.page=i
+            # On reread both pages are already seen. Filing still has to wait
+            # for the exact page to be saved, just as on the first turn.
+            if application:finish_button.disabled=true
             var saved:bool=(await _persist_table()) if application else (kept_letter or _persist())
             if not is_inside_tree() or (application and locked):return
             if not saved:
