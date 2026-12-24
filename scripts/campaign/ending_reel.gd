@@ -654,8 +654,15 @@ func accept_input(e:InputEvent)->bool:
         return true
     return not paused
 
+# The engine can report a long draw as a large process delta, then several
+# very short catch-up frames. Keep the camera, paper and captions on one
+# clock. Don't advance a whole tenth of a second on the first frame back.
 func _dt()->float:
-    return 0.0 if paused or away else minf(get_process_delta_time(),.1)
+    if paused or away:return 0.0
+    var step:=get_process_delta_time()
+    if phase in ["memories","title"] and step>Engine.time_scale/15.0:
+        return minf(step,Engine.time_scale/30.0)
+    return minf(step,.1)
 
 func reading_delta()->float:
     return _dt()*(.75 if slow else 1.0)

@@ -3620,3 +3620,7 @@ Godot 4.7.2，Windows OpenGL / WASAPI，独立工程和独立存档。以下为 
 - [分天和授权记录](docs/testing/FOLIO_SEA_20261224.md)。追加 210 件现成透明素材，原始文件与显示版逐件校验。35 对开页、每页 3 件。全部通过透明点击和显示检查。首轮发现细花边缩小时出现锯齿，启用剪贴页专用多级采样后复看。
 - 中英图形专项各 1,830 项、五天杂志和裁剪存档各 42 项通过。瓶底到文字纸签的空白中文 1280 宽为 11 px，英文 960 宽为 8 px，保留未读徽标。上一轮餐车回访另用实际营业账本验证中英各 9 项通过。
 - 20371acb 的四轮只作对照。新增素材与间距以合入后的单一提交重新导入和四轮正常语速、正常时钟全程为准。
+
+## 2026-12-24 · Album and final memories
+
+[Album checks, image sources, editor readiness and render timing](docs/testing/ENDING_FOLIO_20261224.md). D5 desk, all 177 mixed spreads and placement, Chinese and English 5,567 checks each. An initial edge sampling failure was corrected and rerun. The ending recovery test failed against the old 100 ms jump and passed after the clock change. Each language passed 10 ordinary and 10 delayed-render checks. Full integration verification is separate.
