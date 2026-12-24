@@ -35,6 +35,38 @@ static func prepare_clipped()->void:
 
 
 class TaskPreview extends TextureButton:
+    # Hand-set the narrow Chinese slip at phrase boundaries. These are only
+    # soft breaks for the preview, never part of an objective or a save key.
+    static var zh_folds:Dictionary[String,String]=_zh_folds()
+
+    static func _zh_folds()->Dictionary[String,String]:
+        var result:Dictionary[String,String]={}
+        for line:String in [
+            "回左边的\n分信柜台",
+            "去左边柜台\n找 Mossner",
+            "回左边柜台\n看艾琳的信",
+            "在窗口\n买根骨头。",
+            "带骨头回\n社区中心",
+            "回邮局，\n把晓六的\n求职材料装好。",
+            "在柜台\n装求职材料",
+            "今天的走访\n还剩唱片店。",
+            "谁认得\n这角菜单？",
+            "地上的\n红色薯条盒",
+            "展开纸角，\n抚平折痕",
+            "谁陪南星\n按过爪印？",
+            "拆开\n书桌右侧的信",
+            "读书桌上\n Jo 的信。",
+            "用放大镜\n对照两份访谈",
+            "注明可核实\n内容的申请",
+            "去哪儿报\n音乐交流？",
+            "全镇的信\n先交给谁？",
+            "谁听过\n周四那场演出？",
+            "帮南星\n装好礼盒。",
+            "Siri\n 跑哪儿去了？",
+        ]:
+            result[line.replace("\n","")]=line
+        return result
+
     var campaign:Node
     var rows:Array[Label]=[]
     var tick:Control
@@ -181,6 +213,14 @@ class TaskPreview extends TextureButton:
         var locale:String=campaign.host.preferences.values.language
         var layout:=TextParagraph.new()
         layout.width=sample.size.x-2.0
+        if locale=="zh":
+            task=zh_folds.get(task,task)
+            # Once the destination and action need separate rows the
+            # break itself serves as the separator.
+            if " · " in task and face.get_string_size(task,HORIZONTAL_ALIGNMENT_LEFT,-1,HUD_MIN_INK).x>layout.width:
+                var action:=task.get_slice(" · ",1)
+                if face.get_string_size(action,HORIZONTAL_ALIGNMENT_LEFT,-1,HUD_MIN_INK).x<=layout.width:
+                    task=task.replace(" · ","\n")
         layout.break_flags=TextServer.BREAK_MANDATORY|TextServer.BREAK_WORD_BOUND|TextServer.BREAK_ADAPTIVE
         # DynaPuff has a drawn width axis. Use it only when it saves a row.
         # A deliberate break (place / action) is never collapsed.
@@ -206,7 +246,12 @@ class TaskPreview extends TextureButton:
         _shape(layout,task,points,face,locale)
         # Balance an unbroken instruction without shrinking its type or
         # changing an authored line break. A short tail is not a new task.
-        if locale=="en" and goal==1 and fewest>1 and fewest<=rows.size():
+        var balance:=locale=="en" and goal==1
+        if locale=="zh" and fewest>goal:
+            var last:=layout.get_line_range(fewest-1)
+            var tail:=task.substr(last.x,last.y-last.x).strip_edges().rstrip("。？！…")
+            balance=tail.length()<=1
+        if balance and fewest>1 and fewest<=rows.size():
             var available:=layout.width
             for ratio in [.66,.75,.84,.92,1.0]:
                 layout.width=available*ratio

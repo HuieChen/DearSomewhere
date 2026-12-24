@@ -1,5 +1,6 @@
 extends SceneTree
 const Host = preload("res://scripts/rebuild/final_playable.gd")
+const Slip = preload("res://scripts/campaign/task_slip.gd")
 var host
 var out := ""
 var english := false
@@ -43,6 +44,31 @@ func click(button: Control) -> void:
         await process_frame
     await wait(.25)
 
+func check_ink(hud:Slip.TaskPreview)->void:
+    var original:=hud.shown_task
+    var checked:=hud.checked
+    var description:=hud.accessibility_description
+    for text:String in Slip.TaskPreview.zh_folds:
+        var lines:=Slip.TaskPreview.zh_folds[text].split("\n")
+        hud._print(text,false)
+        var fits:=hud.line_count==lines.size() and hud.shown_task==text
+        for i in hud.line_count:
+            var label:=hud.rows[i]
+            var width:=label.get_theme_font("font").get_string_size(label.text,HORIZONTAL_ALIGNMENT_LEFT,-1,label.get_theme_font_size("font_size")).x
+            fits=fits and i<lines.size() and label.text==lines[i].strip_edges() and width<=label.size.x and label.get_rect().end.x<=hud.tick.position.x
+        check(fits,"Chinese instruction stays in phrases: "+text)
+        if text=="在窗口买根骨头。":await shot("ink-bone")
+        if text=="回邮局，把晓六的求职材料装好。":await shot("ink-saturday")
+        if text=="带骨头回社区中心":await shot("ink-place")
+    var route:="回邮局 · 如何处理旧信"
+    hud._print(route,false)
+    check(hud.rows[0].text=="回邮局" and hud.rows[1].text=="如何处理旧信" and hud.shown_task==route,"a separator between lines never cuts an action")
+    hud._print("怎么核对收件人？",true)
+    check(hud.rows[0].text=="怎么核对" and hud.rows[1].text=="收件人？" and hud.tick.visible,"short tail stays with its noun on a checked line")
+    await shot("ink-recipient")
+    hud._print(original,checked)
+    check(hud.accessibility_description==description,"preview breaks leave the accessible description intact")
+
 func run() -> void:
     if out.is_empty() or not OS.get_user_data_dir().contains("task-slip-qa"):quit(2);return
     DirAccess.make_dir_recursive_absolute(out)
@@ -72,6 +98,7 @@ func run() -> void:
     var original_text:String=hud.get_node("TaskPreview0").text
     if not english:
         check(hud.get_node("TaskPreview1").text.is_empty(),"short Chinese assignment stays in one box")
+        await check_ink(hud as Slip.TaskPreview)
     var confirmed:=[]
     journey.task_marked.connect(func(_key:String):
         var tick:Control=hud.get_node("TaskHudCompletionTick")
