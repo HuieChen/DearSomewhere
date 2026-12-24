@@ -237,7 +237,7 @@ func stress(d)->void:
         var hover:=InputEventMouseMotion.new()
         hover.position=book.tiles[0].pose.origin
         book._gui_input(hover)
-        verify("TESTSCRAP" in book.tooltip_text,"undated clipping has a valid tooltip")
+        verify("TESTSCRAP" in book.credit.text and book.tooltip_text.is_empty(),"undated clipping shows its source inside the folio")
     book.query.hide()
     book.layout()
     var piece:=d.front.item() as Dictionary

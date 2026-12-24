@@ -1,5 +1,6 @@
 extends Control
 signal cut(region:Dictionary,index:int)
+signal pickup(index:int,at:Vector2,grip:Vector2)
 signal sound(event:String)
 const Text=preload("res://extensions/collage_letter/scripts/v3/chinese.gd")
 const Paper=preload("res://extensions/collage_letter/scripts/letter_paper.gd")
@@ -12,6 +13,7 @@ var inline_folio:=false
 var paper_background:Node2D
 var data:Dictionary={}
 var removed:Array=[]
+var in_transit:=-1
 var browsing:=-1
 var paper_face:SubViewport
 func _ready()->void:
@@ -225,7 +227,7 @@ func _draw_clippings()->void:
   var r=region_rect(i)
   var selected:bool=browsing==i or (active==i and tracing)
   if selected and not _book_page():draw_rect(r,Color("bf8a4320"))
-  if removed.has(i):
+  if removed.has(i) or i==in_transit:
    if _book_page():
     var trace:=_paper_rect(i)
     draw_rect(trace,Color("a27e5010"))
@@ -303,7 +305,11 @@ func _gui_input(e:InputEvent) -> void:
     if not removed.has(i) and e.position.distance_to(path(i)[0])<(14 if _book_page() else 26):
      active=i;node_index=0;tracing=true;blade=path(i)[0];sounded=blade;sound.emit("TOOL_PICK");queue_redraw();accept_event();return
     elif not removed.has(i) and _hit(i,e.position):
-     take_region(i);accept_event();return
+     if pickup.has_connections() and not e.canceled:
+      var area:=_paper_rect(i) if _book_page() else region_rect(i)
+      pickup.emit(i,get_global_transform_with_canvas()*e.position,((e.position-area.position)/area.size).clamp(Vector2.ZERO,Vector2.ONE))
+     elif not e.canceled:take_region(i)
+     accept_event();return
   else:tracing=false;active=-1;queue_redraw()
  elif e is InputEventMouseMotion and tracing and active>=0:
   var points=path(active)

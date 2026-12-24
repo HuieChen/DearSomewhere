@@ -32,6 +32,11 @@ var pressed_scrap := -1
 var scrap_press := Vector2.ZERO
 var scrap_offset := Vector2.ZERO
 var covered_stock: Array[CanvasItem] = []
+var pressed_stock:CutSheet
+var stock_cut:=-1
+var stock_press:=Vector2.ZERO
+var stock_grip:=Vector2.ZERO
+var stock_preview:Control
 var busy:=false
 var delay:Timer
 var preview:Texture2D
@@ -246,6 +251,7 @@ func surface_tools()->void:
 	ui.add_child(printed)
 	printed.sound.connect(func(event):audio.play(event))
 	printed.cut.connect(func(region:Dictionary,index:int):take_cut(printed,region,index))
+	printed.pickup.connect(_press_stock.bind(printed))
 	printed.gui_input.connect(_folio_key.bind(printed))
 	_show_stock(0)
 
@@ -535,8 +541,60 @@ func _scrap_press_input(event: InputEvent, index: int, pick: Control, sample: Co
 		pick.accept_event()
 
 func _notification(what:int)->void:
-	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT,NOTIFICATION_WM_WINDOW_FOCUS_OUT] and pressed_scrap>=0:
-		_reset_drawer_drag()
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT,NOTIFICATION_WM_WINDOW_FOCUS_OUT]:
+		if pressed_scrap>=0:_reset_drawer_drag()
+		if stock_cut>=0:_reset_stock()
+
+func _press_stock(index:int,at:Vector2,grip:Vector2,sheet:CutSheet)->void:
+	pressed_stock=sheet
+	stock_cut=index
+	stock_press=at
+	stock_grip=grip
+
+func _reset_stock()->void:
+	if is_instance_valid(stock_preview):
+		stock_preview.hide()
+		stock_preview.queue_free()
+	stock_preview=null
+	if is_instance_valid(pressed_stock):
+		pressed_stock.in_transit=-1
+		pressed_stock.queue_redraw()
+	pressed_stock=null
+	stock_cut=-1
+
+func _handle_stock(event:InputEvent)->void:
+	if not is_instance_valid(pressed_stock) or not pressed_stock.is_visible_in_tree() or not is_instance_valid(composer):
+		_reset_stock()
+		return
+	if (event is InputEventKey and event.pressed and event.keycode==KEY_ESCAPE
+			or event is InputEventMouseButton and (event.canceled or event.pressed)
+			or event is InputEventMouseMotion and not (event.button_mask & MOUSE_BUTTON_MASK_LEFT)):
+		_reset_stock()
+		return
+	if not event is InputEventMouse:return
+	var at:Vector2=composer.get_global_transform_with_canvas().affine_inverse()*event.position
+	var over_page:=Composer.PAGE.has_point(at)
+	if stock_preview==null and event.position.distance_to(stock_press)>7.0:
+		# The temporary piece is never part of the autosaved composition.
+		var data:Dictionary=pressed_stock.data.cuts[stock_cut].duplicate(true)
+		data.id=pressed_stock.data.id+"_"+str(stock_cut)
+		data.source=pressed_stock.data.id
+		data.fragment=true
+		var preview:=Composer.Piece.new()
+		preview.setup(data,Vector2.ZERO,Composer.fragment_dimensions(data))
+		preview.movable=false
+		preview.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		preview.z_index=4
+		composer.add_child(preview)
+		stock_preview=preview
+		pressed_stock.in_transit=stock_cut
+		pressed_stock.queue_redraw()
+	if stock_preview!=null:
+		var pos:=at-stock_grip*stock_preview.size
+		stock_preview.position=pos.clamp(Composer.PAGE.position,Composer.PAGE.end-stock_preview.size) if over_page else pos
+	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and not event.pressed:
+		if stock_preview==null or over_page:pressed_stock.take_region(stock_cut)
+		_reset_stock()
 
 func _scrap_center(page_at:Vector2)->Vector2:
 	var center:=page_at-scrap_offset
@@ -546,6 +604,10 @@ func _scrap_center(page_at:Vector2)->Vector2:
 	return center
 
 func _input(event: InputEvent) -> void:
+	if stock_cut>=0:
+		_handle_stock(event)
+		get_viewport().set_input_as_handled()
+		return
 	if pressed_scrap<0 or not is_instance_valid(modal): return
 	if (event is InputEventKey and event.pressed and event.keycode==KEY_ESCAPE
 			or event is InputEventMouseButton and (event.canceled or (event.pressed and event.button_index==MOUSE_BUTTON_RIGHT))
@@ -632,7 +694,8 @@ func take_cut(sheet,region:Dictionary,index:int)->void:
 	data.merge({"id":id+"_"+str(index),"source":id,"cut_index":index,"fragment":true})
 	var slot:int=composer.fragments.size()%8
 	var offset:=Vector2(46+175*(slot%2),96+94*floori(slot/2.0))
-	var piece=composer.add_fragment(data,Composer.PAGE.position+offset)
+	var at:=stock_preview.position if is_instance_valid(stock_preview) else Composer.PAGE.position+offset
+	var piece=composer.add_fragment(data,at)
 	composer.selected=piece
 	save_game()
 
@@ -766,6 +829,9 @@ func close_modal()->void:
 
 func step_back()->bool:
 	if busy:return true
+	if stock_cut>=0:
+		_reset_stock()
+		return true
 	if pressed_scrap>=0:
 		_reset_drawer_drag()
 		return true

@@ -70,6 +70,21 @@ func shot(name:String)->void:
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png(out.path_join(name+".png"))
 
+func _open_commission(desk:Node,key:String)->void:
+	# The default view is a personal letter. PrintedStock belongs to commissions.
+	if desk.is_story_job():return
+	var button:=desk.find_child("ResidentLetters",true,false) as Button
+	check(is_instance_valid(button) and button.is_visible_in_tree(),key+" resident entry")
+	if not is_instance_valid(button):return
+	await click(button.get_global_rect().get_center())
+	await create_timer(.24).timeout
+	if not desk.is_story_job():
+		button=desk.find_child("TakeLetter",true,false) as Button
+		check(is_instance_valid(button) and button.is_visible_in_tree(),key+" take the commission")
+		if not is_instance_valid(button):return
+		await click(button.get_global_rect().get_center())
+	check(desk.is_story_job(),key+" writing for a resident")
+
 func run()->void:
 	root.unfocusable=true
 	root.content_scale_size=Vector2i(1600,900)
@@ -85,8 +100,17 @@ func run()->void:
 			await create_timer(.24).timeout
 			var key:=locale+"-"+str(day)
 			check(desk.day==day and desk.find_child("UseTypewriter",true,false)==null,key+" no typewriter")
+			await _open_commission(desk,key)
 			var folio:Control=desk.ui.get_node_or_null("PrintedStock")
 			if folio==null:quit(3);return
+			# The commission's own pieces come before the shared literature.
+			for attempt:int in desk.stocks.size()*2:
+				if folio.data.cuts[0].get("book_print",false):break
+				await click(desk.ui.get_node("NextMaterial").get_global_rect().get_center())
+			if not folio.data.cuts[0].get("book_print",false):
+				check(false,key+" reach the printed pages")
+				quit(3)
+				return
 			var paper:Rect2=desk.composer.get_transform()*desk.composer.PAGE
 			var folio_bounds := folio.get_transform() * Rect2(Vector2.ZERO, folio.size)
 			check(is_equal_approx(folio_bounds.size.x,Desk.SCRAPS.size.x*0.96) and folio_bounds.size.x/1440.0>=1.0/3.0 and folio_bounds.end.x<paper.position.x,key+" slightly smaller folio leaves room around the letter")
@@ -199,10 +223,25 @@ func run()->void:
 			check(desk.composer.fragments.size()==(2 if day==1 else 1),key+" replacing the supplies keeps the composition")
 			await shot(key)
 			if day==1:
+				# A print and an ornament alone do not answer Mara's request.
+				await click(desk.ui.get_node("DeskSeal").get_global_rect().get_center())
+				await create_timer(.34).timeout
+				var review:=desk.find_child("TakeLetter",true,false) as Button
+				check(not is_instance_valid(desk.packing) and is_instance_valid(review),key+" missing shared memory returns to the commission")
+				if not is_instance_valid(review):quit(4);return
+				await click(review.get_global_rect().get_center())
+				await create_timer(.24).timeout
+				for attempt:int in desk.stocks.size()*2:
+					if folio.data.id=="receipt":break
+					await click(desk.ui.get_node("NextMaterial").get_global_rect().get_center())
+				check(folio.data.id=="receipt" and folio.data.cuts[0].word=="JUNE 17",key+" find the shared date")
+				await click(folio.get_global_transform()*folio.region_rect(0).get_center())
+				check(desk.composer.fragments.size()==3 and desk.composer.fragments[-1].data.source=="receipt",key+" shared date beside the print and ornament")
 				await click(desk.ui.get_node("DeskSeal").get_global_rect().get_center())
 				await create_timer(.34).timeout
 				check(is_instance_valid(desk.packing) and desk.packing.get_node("FoldingCue").visible,key+" visible folding cue")
 				await shot(key+"-fold")
+			await desk.shutdown_audio_for_quit()
 			host.queue_free()
 			await process_frame
 			await process_frame
@@ -212,8 +251,10 @@ func run()->void:
 				host.size=Vector2(1600,900)
 				host.open("seated",locale,day)
 				await create_timer(.24).timeout
+				await _open_commission(host.desk,key)
 				var restored=host.desk.composer.fragments
 				check(restored.size()==1 and restored[0].data.get("print_variant",-1)==print_stock,key+" ink survives a restart")
+				await host.desk.shutdown_audio_for_quit()
 				host.queue_free()
 				await process_frame
 				await process_frame

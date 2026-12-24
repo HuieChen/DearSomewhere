@@ -32,6 +32,9 @@ var press_on_desk:=Vector2.ZERO
 var mouse:=Vector2.ZERO
 var origin:=Vector2.ZERO
 var query:LineEdit
+var credit:Label
+var credit_delay:Timer
+var credited:=""
 var index:Array=[]
 var search_labels:Dictionary={}
 var extracts:Array=[]
@@ -269,6 +272,29 @@ func _ready()->void:
 	size=Vector2(544,553)
 	position=Vector2(23,166)
 	tooltip_text=office.t("打开素材夹","Open the folio")
+	# The strip below the folio leaves the paper and address visible.
+	credit=Label.new()
+	credit.name="MaterialCredit"
+	# Leave the two pale ribbon tails of the binding unobstructed.
+	credit.position=Vector2(57,478)
+	credit.size=Vector2(483,78)
+	credit.clip_text=true
+	credit.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	credit.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	credit.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	credit.add_theme_font_override("font",preload("res://assets/fonts/DearRounded.tres"))
+	credit.add_theme_color_override("font_color",Color("fff1d4"))
+	credit.add_theme_color_override("font_shadow_color",Color("352314b0"))
+	credit.add_theme_constant_override("shadow_offset_y",1)
+	credit.add_theme_constant_override("line_spacing",-2)
+	credit.hide()
+	add_child(credit)
+	credit_delay=Timer.new()
+	credit_delay.one_shot=true
+	credit_delay.wait_time=.32
+	add_child(credit_delay)
+	credit_delay.timeout.connect(credit.show)
+	mouse_exited.connect(_credit.bind(""))
 	focus_mode=FOCUS_ALL
 	jacket=furniture("mixtape")
 	binding=furniture("rings")
@@ -381,6 +407,7 @@ func slots()->Array:
 	return out
 
 func layout()->void:
+	_credit("")
 	index=[]
 	tiles.clear()
 	if query.visible:
@@ -545,6 +572,7 @@ func page_center(point:Vector2,dims:Vector2)->Vector2:
 # A thumbnail can be tilted and cropped. Keep the same point on the original
 # print under the hand, even as the folio finishes its opening animation.
 func start_clip(at:Vector2)->void:
+	_credit("")
 	held=hit(at)
 	if held.is_empty():return
 	press_on_desk=get_transform()*at
@@ -609,6 +637,7 @@ func turn(delta:int)->void:
 	layout()
 
 func cancel()->void:
+	_credit("")
 	if turning:turning.kill()
 	if is_instance_valid(lifted):
 		lifted.hide()
@@ -618,6 +647,21 @@ func cancel()->void:
 	corner=0;flip=0
 	z_index=0
 	queue_redraw()
+
+func _credit(key:String)->void:
+	if credited==key:return
+	credited=key
+	credit.hide()
+	credit_delay.stop()
+	if key.is_empty():return
+	var info:Dictionary=catalogue[key]
+	var date:String=info.get("date","")
+	credit.text=info.title+" · "+info.creator+(" · "+date if date!="" else "")+"  ·  "+info.license+"  ·  "+office.t("右键收藏","Right click to star")
+	# Include fallback glyph heights, wrapping and theme line spacing.
+	for point:int in range(18,10,-1):
+		credit.add_theme_font_size_override("font_size",point)
+		if credit.get_line_count()<=credit.get_visible_line_count():break
+	credit_delay.start()
 
 func _gui_input(e:InputEvent)->void:
 	if office.review:return
@@ -642,16 +686,10 @@ func _gui_input(e:InputEvent)->void:
 		if corner!=0:
 			show_edge(corner*clampf(corner*(grab-mouse.x)/220.0,0,1))
 		elif held!="":move_clip(get_transform()*mouse)
-		else:
-			var key:=hit(mouse)
-			if closed:tooltip_text=office.t("打开素材夹","Open the folio")
-			elif key=="":tooltip_text=""
-			else:
-				var info:Dictionary=catalogue[key]
-				var date:String=info.get("date","")
-				tooltip_text=info.title+" · "+info.creator+(" · "+date if date!="" else "")+"\n"+info.license+"   "+office.t("右键收藏","Right click to star")
+		elif not closed:_credit(hit(mouse))
 		return
 	if not e is InputEventMouseButton:return
+	if e.pressed:_credit("")
 	if e.canceled or (e.pressed and e.button_index==MOUSE_BUTTON_RIGHT and (held!="" or corner!=0)):
 		cancel()
 		accept_event()
