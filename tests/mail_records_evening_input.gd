@@ -58,7 +58,7 @@ func run()->void:
     await key(KEY_ENTER)
     verify(node("AtticReflection")!=null and node("AtticReflection").get_parsed_text()==wording,"read the original reflection in the room")
     await click("SheetAction_0")
-    verify(campaign._task_summary()==("Turn in for the night." if english else "去床边休息。"),"putting both objects back changes the evening direction")
+    verify(campaign._task_summary()==("Select the bed to sleep until morning." if english else "点床铺，睡到明早。"),"putting both objects back changes the evening direction")
     await settle(1.0)
     verify(node("CampaignSleep").hint>.2 and node("AtticObject_0").hint==0 and node("AtticObject_1").hint==0,"putting both keepsakes back moves the room cue to the bed")
     await shot("ready-to-rest")

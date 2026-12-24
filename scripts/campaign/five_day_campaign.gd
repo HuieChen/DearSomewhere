@@ -895,6 +895,8 @@ func _anchor(place:String)->float:
     return 12100.0 if place=="food_truck" else float(Arrival.SOURCE_X.get(place,0))*1.5-180.0
 
 func at(place:String)->bool:
+    if place=="post_office_door":
+        return host.view=="world" and is_instance_valid(host._street_road) and host._street_road.at_post_office_door()
     if host.view in host.SHOP_INTERIORS:return place==host.view
     if place=="postal_loft":return host.view=="postal_loft"
     if place=="post_office":return host.view=="post_office_room"
@@ -935,6 +937,9 @@ func _refresh_task_caption()->void:
         if journey.token() in ["music_found:0","food_application:2","mayor:1","mayor:2","mayor:3"] or (place in host.SHOP_INTERIORS and not has_mail_to_present()):
             _slip_stop=place
             _slip_near=at(place)
+        elif int(journey.state.day)<5 and journey.current_id().is_empty() and journey.day_complete():
+            _slip_stop="post_office_door"
+            _slip_near=at(_slip_stop)
 
 # Keep a single full-resolution portrait in preparation at a time. The
 # supplied art includes several 2480 x 3508 poses for the mayor. Decoding
@@ -3185,7 +3190,10 @@ func evening_lead(english:bool)->String:
     if index>=0:
         var object:Dictionary=journey.catalog.nights[int(journey.state.day)-1].objects[index]
         return str(object.room_hint_en if english else object.room_hint)
-    return "Turn in for the night." if english else "去床边休息。"
+    var tomorrow:=int(journey.state.day)+1
+    if journey.chapter_available(tomorrow):
+        return ("Select the bed to return to Day %d." if english else "点床铺，回到第 %d 天。") % tomorrow
+    return "Select the bed to sleep until morning." if english else "点床铺，睡到明早。"
 
 func can_inspect_here()->bool:
     var step:Dictionary=journey.current_step()
@@ -3306,6 +3314,18 @@ func task_stairs()->String:
     if int(journey.state.day)<5 and journey.current_id().is_empty() and journey.day_complete():return "up"
     return ""
 
+func enter_office_from_slip()->void:
+    if host.busy or not at("post_office_door"):return
+    var road=host._street_road
+    host._close()
+    # The street re-enables the real door on the first frame without a sheet.
+    for frame in 3:
+        await get_tree().process_frame
+        if not is_instance_valid(road) or host.busy or is_instance_valid(host.modal) or host._street_road!=road:return
+        if road.entry_ready and at("post_office_door"):
+            road.entry_hint.pressed.emit()
+            return
+
 func follow_task_stairs(direction:String)->void:
     if host.busy or direction.is_empty() or task_stairs()!=direction:return
     if direction=="up":
@@ -3342,12 +3362,16 @@ func _short_task(full:String)->String:
             if next_item>=0 and next_item<EVENING_DIRECTIONS[night-1].size():
                 var direction:Array=EVENING_DIRECTIONS[night-1][next_item]
                 return host._tr(direction[0],direction[1])
-            if journey.can_sleep():return host._tr("点床休息","Select the bed")
+            if journey.can_sleep():
+                if journey.chapter_available(night+1):
+                    return host._tr("点床铺\n回到第 %d 天","Select the bed\nReturn to Day %d") % (night+1)
+                return host._tr("点床铺\n睡到明早","Select the bed\nto sleep until\nmorning")
             return full
         if host.view=="post_office_room":
-            if host.post_office_room_index==0:return host._tr("去右间\n楼梯在书桌旁","Right room\nStairs by desk")
-            return host._tr("从书桌旁上楼","Go upstairs\nby the desk")
-        return host._tr("回邮局\n上楼休息","Post office\nUpstairs to rest")
+            if host.post_office_room_index==0:return host._tr("往右走\n去书桌那间","Go right to\nthe workroom")
+            return host._tr("右上角\n点「二楼」","Top right\nSelect Upstairs")
+        if at("post_office_door"):return host._tr("进邮局\n上阁楼休息","Enter the\npost office")
+        return host._tr("回邮局\n上阁楼休息","Post office\nRest upstairs")
     if journey.state.get("finished",false) and journey.current_id().is_empty():
         return host._tr("最后一封写好了","Letter written")
     var token:String=journey.token()
@@ -3468,9 +3492,10 @@ func _task_summary()->String:
         if host.view=="postal_loft":
             return evening_lead(host.preferences.values.language=="en")
         if host.view=="post_office_room":
-            if host.post_office_room_index==0:return host._tr("楼梯在右边那间，书桌旁。","The stairs are by the desk in the room to the right.")
-            return host._tr("从书桌旁上楼。","Go upstairs by the writing desk.")
-        return host._tr("回邮局，上楼歇歇。","Head back to the post office for the night.")
+            if host.post_office_room_index==0:return host._tr("去右边的工作间，从那里上阁楼。","Go right to the workroom for the attic stairs.")
+            return host._tr("点右上角的「二楼」，上阁楼。","Select Upstairs at the top right to reach the attic.")
+        if at("post_office_door"):return host._tr("进邮局，去右边的工作间上楼。","Go inside, then head right for the stairs.")
+        return host._tr("回邮局，上阁楼休息。","Head back to the post office to rest upstairs.")
     if journey.token()=="maya_truth:letter":
         if at("post_office") and host.post_office_room_index==1:
             return host._tr("读书桌上 Jo 的信。","Read Jo’s letter on the desk.")

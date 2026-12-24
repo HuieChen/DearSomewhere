@@ -51,47 +51,39 @@ class PillowNote extends TextureButton:
     func _has_point(point:Vector2)->bool:
         return Rect2(Vector2.ZERO,size).grow(14).has_point(point)
 
-# A fabric label on the dark fold of the quilt. Its parent remains the
-# only hit area, including over the label itself.
-class BedTag extends Node2D:
-    const ANCHOR := Vector2(700,654)-BED.position
-    const POINTS := 26
-    var caption: String
-    var lift := 0.0
+# A little of the bedside lamp falls across the actual pillow. The light
+# has no text, outline or hit area. The whole painted bed remains usable.
+class PillowLight extends Node2D:
+    var warmth := 0.0
+    var shade := GradientTexture2D.new()
 
-    func present(button: BaseButton, amount: float, delta: float) -> void:
-        # Focus returns automatically on put-back. Leave enough travel for
-        # the pointer arriving over an already focused quilt.
-        var height := .25 if button.has_focus(true) else 0.0
-        if button.is_hovered():height=1.0
-        if button.get_draw_mode()==BaseButton.DRAW_PRESSED:height=-.5
-        lift = move_toward(lift,height,delta*10.0)
-        position = ANCHOR + Vector2(0,roundf(5.0*(1.0-amount)-4.0*lift))
-        modulate = Color("f4dfc6").lerp(Color.WHITE,maxf(lift,0.0))
-        modulate.a = amount
+    func _ready() -> void:
+        var falloff := Gradient.new()
+        falloff.offsets=PackedFloat32Array([0,.34,1])
+        falloff.colors=PackedColorArray([Color("ffcd83"),Color("ffaf545e"),Color("ff963100")])
+        shade.gradient=falloff
+        shade.width=256
+        shade.height=128
+        shade.fill=GradientTexture2D.FILL_RADIAL
+        shade.fill_from=Vector2(.5,.5)
+        shade.fill_to=Vector2(1,.5)
+        var light:=CanvasItemMaterial.new()
+        light.blend_mode=CanvasItemMaterial.BLEND_MODE_ADD
+        material=light
+        position=Vector2(704,363)-BED.position
+
+    func present(button: BaseButton, amount: float, elapsed: float, delta: float) -> void:
+        # One soft brightening as the night task arrives, then settle.
+        var strength := .15+.12*(1.0-smoothstep(1.15,1.85,elapsed))
+        if button.has_focus(true):strength+=.025
+        if button.is_hovered():strength=.34
+        if button.get_draw_mode()==BaseButton.DRAW_PRESSED:strength=.09
+        warmth=move_toward(warmth,strength,delta*1.65)
+        modulate.a=amount*warmth
 
     func _draw() -> void:
-        var font:Font = UI.ACTION_FONT
-        var width := font.get_string_size(caption,HORIZONTAL_ALIGNMENT_LEFT,-1,POINTS).x
-        var side := ceilf(width*.5)+37.0
-        var edge := PackedVector2Array([
-            Vector2(-side+7,-25),Vector2(side-7,-25),Vector2(side,-18),Vector2(side,18),
-            Vector2(side-7,25),Vector2(-side+7,25),Vector2(-side,18),Vector2(-side,-18)])
-        var linen := Color("fff3d5")
-        draw_set_transform(Vector2(0,4))
-        draw_colored_polygon(edge,Color("36172b88"))
-        draw_set_transform(Vector2.ZERO)
-        draw_colored_polygon(edge,linen)
-        edge.append(edge[0])
-        draw_polyline(edge,Color("734433"),2.0,true)
-        for y in [-19,19]:
-            draw_dashed_line(Vector2(-side+10,y),Vector2(side-10,y),Color("c38969"),1.5,5.0)
-        var moon := Vector2(24-side,0)
-        draw_circle(moon,12,Color("a35a2e"),true,-1,true)
-        draw_circle(moon+Vector2(5,-4),10,linen,true,-1,true)
-        draw_circle(moon+Vector2(10,-7),2.5,Color("ba6931"),true,-1,true)
-        var baseline := roundf(font.get_ascent(POINTS)-font.get_height(POINTS)*.5)
-        draw_string(font,Vector2(47-side,baseline-2),caption,HORIZONTAL_ALIGNMENT_LEFT,-1,POINTS,Color("542f32"))
+        draw_texture_rect(shade,Rect2(-216,-119,432,238),false)
+        draw_texture_rect(shade,Rect2(-260,-43,476,283),false,Color(1,1,1,.47))
 
 class RoomTarget extends Button:
     var cue: CanvasItem
@@ -104,8 +96,8 @@ class RoomTarget extends Button:
             refresh_cue()
 
     func refresh_cue() -> void:
-        if cue is BedTag:
-            # Hover and the automatic return of focus must not unlock the tag.
+        if cue is PillowLight:
+            # Hover and the automatic return of focus must not reveal the light early.
             cue.visible = hint > 0.0
         elif is_instance_valid(cue):
             cue.modulate.a = 1.0 if is_hovered() or has_focus() else hint
@@ -350,10 +342,10 @@ func _pending_manuscript() -> bool:
 
 func _process(delta: float) -> void:
     if controller==null:return
-    # Let the pressed label recede with the room, even on a quick click.
-    if controller.host.busy and is_instance_valid(hinted_target) and hinted_target.cue is BedTag:
+    # Let the pillow light recede with the room, even on a quick click.
+    if controller.host.busy and is_instance_valid(hinted_target) and hinted_target.cue is PillowLight:
         hinted_target.hint=move_toward(hinted_target.hint,0.0,delta*5.0)
-        hinted_target.cue.modulate.a=hinted_target.hint
+        hinted_target.cue.modulate.a=hinted_target.hint*(hinted_target.cue as PillowLight).warmth
         if hinted_target.hint>0.0:return
     var candidate: RoomTarget
     if not is_instance_valid(controller.host.modal) and not lifting_photo and not controller.host.busy:
@@ -369,16 +361,16 @@ func _process(delta: float) -> void:
     if candidate!=hinted_target:
         if is_instance_valid(hinted_target):hinted_target.hint=0.0
         hinted_target=candidate
-        if candidate!=null and candidate.cue is BedTag:
-            candidate.accessibility_name=(candidate.cue as BedTag).caption
+        if candidate!=null and candidate.cue is PillowLight:
+            candidate.accessibility_name=controller.evening_lead(controller.host.preferences.values.language=="en")
         hint_time=0.0
     if not is_instance_valid(hinted_target):return
     hint_time+=delta
-    # Let the previous task tick first. Once settled the label stays still.
-    if hinted_target.cue is BedTag:
-        var tag := hinted_target.cue as BedTag
+    # Let the previous task tick first. The lamp then steadies.
+    if hinted_target.cue is PillowLight:
+        var light := hinted_target.cue as PillowLight
         hinted_target.hint = smoothstep(.69,1.14,hint_time)
-        tag.present(hinted_target,hinted_target.hint,delta)
+        light.present(hinted_target,hinted_target.hint,hint_time,delta)
         return
     # One quiet return point on the next keepsake.
     var fade:=clampf((hint_time-.55)/.35,0.0,1.0)
@@ -406,15 +398,10 @@ func _hotspot(id: String, title: String, bounds: Rect2, action: Callable, art: P
         art.add_child(edge)
         button.cue = edge
     elif id == "CampaignSleep":
-        var tag := BedTag.new()
-        tag.name = "BedtimeLabel"
-        tag.caption = controller.host._tr("睡到明早","Sleep until morning")
-        # Revisiting a finished chapter may restore a later checkpoint.
-        var tomorrow := int(controller.journey.state.day)+1
-        if controller.journey.chapter_available(tomorrow):
-            tag.caption = controller.host._tr("回到第 %d 天","Return to Day %d") % tomorrow
-        button.add_child(tag)
-        button.cue = tag
+        var light := PillowLight.new()
+        light.name = "PillowLight"
+        button.add_child(light)
+        button.cue = light
     else:
         var glint := Glint.new()
         glint.name = "ObjectGlint"

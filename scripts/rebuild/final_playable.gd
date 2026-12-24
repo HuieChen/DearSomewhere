@@ -3651,6 +3651,7 @@ func _change_scene(build:Callable, overnight:=false, arrival_family:="", interio
 	if is_instance_valid(walker):walker.cancel();walker.manual_enabled=false
 	var fade:=_make_scene_passage(false)
 	fade.blackout=overnight
+	fade.bedtime=overnight and view=="postal_loft"
 	# Prepare the originals while the outgoing room is still drawn. The
 	# loose prints are only requested for the evenings already accessible.
 	var images:Array[String]=[]

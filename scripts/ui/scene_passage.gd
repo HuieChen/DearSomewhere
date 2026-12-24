@@ -45,6 +45,11 @@ var locale := "en":
         _refresh_caption()
 
 var blackout := false
+var bedtime := false
+var _falling_asleep := false
+var _sleep_progress := 0.0
+var _night_edges: GradientTexture2D
+const SLEEP_SECONDS := 1.85
 var loading_enabled := true:
     set(value):
         loading_enabled = bool(value)
@@ -201,13 +206,62 @@ func set_loading_enabled(enabled: bool) -> void:
     _sync_visibility()
 
 func _draw()->void:
-    if blackout:draw_rect(Rect2(Vector2.ZERO,size),Color(0,0,0,coverage))
+    if not blackout:return
+    var screen:=Rect2(Vector2.ZERO,size)
+    if _falling_asleep:
+        # Cool the edges first. Keep the last light near the pillows.
+        draw_texture_rect(_night_edges,screen,false,Color(1,1,1,smoothstep(0,.52,_sleep_progress)))
+    draw_rect(screen,Color(0,0,0,coverage))
+    if _falling_asleep:
+        for i in 3:_draw_sleep_letter(i)
+
+func _draw_sleep_letter(index:int)->void:
+    # A single rising phrase. Silhouettes dissolve before the save is made.
+    var age:=_sleep_progress-.075-index*.127
+    var opacity:=smoothstep(0,.145,age)*(1.0-smoothstep(.69+index*.052,.86+index*.052,_sleep_progress))
+    if opacity<=0.0:return
+    var drift:=smoothstep(0,.90,age)
+    var at:=Vector2(695+index*47+19*drift,339-index*44-58*drift)
+    var points:=36+index*13
+    var face:Font=Paper.ACTION_FONT
+    var width:=face.get_string_size("Z",HORIZONTAL_ALIGNMENT_LEFT,-1,points).x
+    var origin:=Vector2(-width*.5,face.get_ascent(points)-face.get_height(points)*.5)
+    var tilt:=deg_to_rad(-12.0+index*8.0+4.0*drift)
+    draw_set_transform(at,tilt,Vector2.ONE*lerpf(.76,1.0,smoothstep(0,.21,age)))
+    draw_string(face,origin+Vector2(1,3),"Z",HORIZONTAL_ALIGNMENT_LEFT,-1,points,Color(.12,.08,.18,opacity*.65))
+    draw_string(face,origin,"Z",HORIZONTAL_ALIGNMENT_LEFT,-1,points,Color(1,.92,.74,opacity))
+    draw_set_transform(Vector2.ZERO)
+
+func _dim_loft(value:float)->void:
+    _sleep_progress=value
+    coverage=.92*smoothstep(0,.75,value)+.08*smoothstep(.75,1.0,value)
+
+func _sleep_cover()->void:
+    var paint:=Gradient.new()
+    paint.colors=PackedColorArray([Color("14142b00"),Color("11122dd9")])
+    _night_edges=GradientTexture2D.new()
+    _night_edges.gradient=paint
+    _night_edges.width=256
+    _night_edges.height=144
+    _night_edges.fill=GradientTexture2D.FILL_RADIAL
+    _night_edges.fill_from=Vector2(.44,.40)
+    _night_edges.fill_to=Vector2(.96,.40)
+    _falling_asleep=true
+    var dusk:=create_tween()
+    dusk.tween_method(_dim_loft,0.0,1.0,SLEEP_SECONDS)
+    dusk.tween_interval(.20)
+    await dusk.finished
+    _falling_asleep=false
+    queue_redraw()
 
 func set_progress(value: float) -> void:
     progress = value
 
 func cover(show_loading: bool = true, paper_gain_offset_db: float = 0.0, duration: float = 0.38) -> void:
     set_loading_enabled(show_loading)
+    if bedtime:
+        await _sleep_cover()
+        return
     if blackout:
         var night:=create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
         night.tween_property(self,"coverage",1.0,.42)
@@ -268,6 +322,7 @@ func uncover(show_loading: bool = true, paper_gain_offset_db: float = 0.0, durat
     if is_instance_valid(sound) and not blackout:
         sound.play("flip", paper_gain_offset_db)
     var motion := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+    if bedtime and duration<0:duration=.72
     motion.tween_property(self, "coverage", 0.0, duration if duration >= 0.0 else (0.42 if show_loading else 0.32))
     await motion.finished
     _snapshot.texture=null

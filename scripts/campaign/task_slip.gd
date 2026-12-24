@@ -35,6 +35,7 @@ static func prepare_clipped()->void:
 
 
 class TaskPreview extends TextureButton:
+    var home_route := false
     # Hand-set the narrow Chinese slip at phrase boundaries. These are only
     # soft breaks for the preview, never part of an objective or a save key.
     static var zh_folds:Dictionary[String,String]=_zh_folds()
@@ -95,7 +96,7 @@ class TaskPreview extends TextureButton:
         # save writes a check. The idle arrow opens details, never completes.
         draw_texture_rect_region(sheet,Rect2(451*HUD_SCALE,98,29*HUD_SCALE,height),Rect2(402,210,29,82))
         draw_texture_rect_region(sheet,Rect2(0,98+height,w,37),Rect2(0,548,558,88))
-        if not checked and not campaign.task_hud_mark.is_empty():
+        if not checked and (home_route or not campaign.task_hud_mark.is_empty()):
             var at:=tick.get_rect().get_center()
             var active:=is_hovered() or has_focus(true)
             var ink:=Color("854128") if active else Color("74492e")
@@ -399,6 +400,8 @@ static func refresh(button:TaskPreview,campaign:Node)->void:
         campaign.task_announced.clear()
     campaign.task_hud_text=campaign._short_task(task) if campaign.active() else ""
     campaign.task_hud_mark=campaign._task_hud_expected_mark() if campaign.active() else ""
+    # The route is still clickable once there is no delivery left to mark.
+    button.home_route=campaign.active() and day<5 and campaign.host.view!="postal_loft" and campaign.journey.current_id().is_empty() and campaign.journey.day_complete()
     button.show_current(day)
 
 class MailLine extends Button:
@@ -676,6 +679,10 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
         caption_text=host._tr("上楼","Upstairs") if stairs=="up" else host._tr("下楼","Downstairs")
         next_action=campaign.follow_task_stairs.bind(stairs)
         action_name="TasksUpstairs" if stairs=="up" else "TasksDownstairs"
+    elif shift_over and campaign.at("post_office_door"):
+        action_name="TasksEnterOffice"
+        caption_text=host._tr("进邮局","Enter")
+        next_action=campaign.enter_office_from_slip
     elif away and host.view!="postal_loft":
         action_name="TasksToMap"
         caption_text=host._tr("地图","Map")
