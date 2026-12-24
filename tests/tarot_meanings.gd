@@ -59,12 +59,32 @@ func _run()->void:
 	check(example("general_quarter",[23,4]).is_empty(),"reject missing slot")
 	for locale in ["zh","en"]:
 		var luck:=example("general_luck",[-13,-30,63],locale)
-		check(luck.chapters[0].text.begins_with(engine.question("general_luck").lens[engine.lang]+(" " if locale=="en" else "")+luck.cards[0].voice),"luck opens on the first print")
+		check(luck.chapters[0].text.begins_with(luck.cards[0].picture) and luck.chapters[0].text.contains(luck.cards[1].action),"luck opens on the first print and gives the second card's opportunity")
+		var meetup:=example("love_meet",[-64,-76,-56],locale)
+		var together:String=meetup.chapters[0].text
+		for token in (["星币","改天见","张罗","宝剑七逆位","周六"] if locale=="zh" else ["Pentacles","sometime","busy","Seven of Swords","Saturday"]):
+			check(together.contains(token),"first meeting stays about arranging the date "+token)
+		check(not together.contains("家务") and not together.contains("housework") and not together.contains("还要把"),"no established couple or dangling topic")
+		var fish:=example("love_meet",[46,38,47],locale)
+		var offer:=example("love_meet",[47,38,46],locale)
+		check(fish.chapters[0].text!=offer.chapters[0].text and fish.chapters[0].text.contains("鱼" if locale=="zh" else "fish"),"moving towards an invitation and moving back to curiosity differ")
+		for subject in ["general_today","study_outlook","career_outlook","friendship_outlook","love_outlook"]:
+			var scope:=[46] if subject=="general_today" else [46,12,25]
+			var court:=example(subject,scope,locale)
+			check(court.cards[0].text.contains("鱼" if locale=="zh" else "fish"),"Page looks at an actual fish in "+subject)
+		for n in 78:
+			for suffix in ["","r"]:
+				var demo:=example("love_meet",[str(n)+suffix,(n+1)%78,(n+2)%78],locale)
+				check(demo.chapters[0].text.begins_with(demo.cards[0].picture if n>=36 and n<=49 else demo.cards[0].scene) and demo.chapters[0].text.contains(demo.cards[0].scene) and demo.cards[0].text.contains(demo.cards[0].picture),"every first meeting has a print and a new-person reading")
+		print("FIRST_MEETING ",locale," ",together)
 		check(not engine.question("general_luck").lens[engine.lang].contains("second") and not engine.question("general_luck").lens[engine.lang].contains("第二张"),"no false pointer to a second print")
 		var work:=example("deep_career",[66,49,57,73,26,-76,72,24,68,-7],locale)
 		var last:Dictionary=work.chapters.filter(func(p):return p.rule=="conditions").front()
 		check(last.focus==[6,7,3,9] and last.text.contains(work.cards[6].action),"outcome uses the career advice, setting and near future")
 		check(work.cards[4].text.begins_with(work.cards[4].scene) and work.cards[4].text.contains("?" if locale=="en" else "？"),"goal is a question, not an assumption")
+		var ask:=example("love_closer",[46,38,66,49,2],locale)
+		var reply:=example("love_closer",[38,46,66,49,2],locale)
+		check(ask.cards[0].text.contains("鱼" if locale=="zh" else "fish") and ask.cards[0].text!=reply.cards[1].text and ask.chapters[0].text.contains("做顿饭" if locale=="zh" else "meal together"),"cups describe the correct person before joint work")
 		var closer:=example("love_closer",[22,7,38,49,2],locale)
 		check(closer.chapters.any(func(p):return p.focus==[3,4] and p.text.contains(closer.cards[3].shadow)),"a helpful quality can still be overdone")
 		var team:=example("career_barrier",[7,38,6],locale)

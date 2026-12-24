@@ -11,6 +11,7 @@ var buttons:Dictionary={}
 var keepsakes:Node
 var carries_notebook:Callable
 var _has_notebook:=false
+var _notes:PaperButton
 var available:Callable
 var locale:="zh"
 var _last_locale:=""
@@ -151,6 +152,21 @@ func _ready()->void:
 		button.focus_mode=Control.FOCUS_ALL;button.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		add_child(button);buttons[id]=button
 		button.pressed.connect(func():_activate(id))
+	# Keep the satchel and camera in the same place when the first letter
+	# changes what Anne can carry. J remains reserved for the real notebook.
+	if carries_notebook.is_valid():
+		_has_notebook=carries_notebook.call()
+		var notes:=PaperButton.new()
+		notes.name="OpenFieldNotes"
+		notes.texture_normal=artwork("book",2)
+		notes.nameplate_texture=nameplate_texture()
+		notes.source_content_size=REGIONS[1].size
+		notes.display_icon=small_art.bind(1,notes.source_content_size,notes.texture_normal)
+		notes.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		notes.size=buttons.book.size
+		add_child(notes)
+		_notes=notes
+		notes.pressed.connect(func():_activate("field_notes"))
 	resized.connect(_layout)
 	_layout();_localize();_link_focus()
 func add_heirloom(controller:Node)->void:
@@ -193,8 +209,9 @@ func _layout()->void:
 	if buttons.has("heirloom"):buttons.heirloom.position=Vector2(size.x-(288 if sea else 200),24)
 	for i in range(IDS.size()):
 		if not buttons.has(IDS[i]):continue
-		var slot:=i-1 if i>1 and carries_notebook.is_valid() and not _has_notebook else i
-		buttons[IDS[i]].position=Vector2(size.x-112,24) if IDS[i]=="settings" else Vector2(32+slot*88+(20 if i>=3 else 0),24)
+		buttons[IDS[i]].position=Vector2(size.x-112,24) if IDS[i]=="settings" else Vector2(32+i*88+(20 if i>=3 else 0),24)
+	if _notes:_notes.position=buttons.book.position
+
 func _localize()->void:
 	_last_locale=locale
 	for id:String in buttons:
@@ -205,6 +222,14 @@ func _localize()->void:
 	var book=buttons.book
 	book.visible=not carries_notebook.is_valid() or _has_notebook
 	book.focus_mode=Control.FOCUS_ALL if book.visible else Control.FOCUS_NONE
+	if _notes:
+		_notes.visible=not book.visible
+		_notes.focus_mode=Control.FOCUS_ALL if _notes.visible else Control.FOCUS_NONE
+		_notes.caption="Notes" if locale=="en" else "随信手记"
+		_notes.caption_size=16
+		_notes.tooltip_text="Field notes" if locale=="en" else "随信手记"
+		_notes.accessibility_name=_notes.tooltip_text
+		_notes.queue_redraw()
 	if _has_notebook:
 		book.texture_normal=preload("res://assets/authoring/grandma_notebook_20261205/closed.png")
 		book.source_content_size=book.texture_normal.get_size()
@@ -380,6 +405,7 @@ func _activate(id:String)->void:
 func _link_focus()->void:
 	var active:Array=[]
 	for id:String in ["map","book","bag","camera","recorder","heirloom","settings"]:
+		if id=="book" and _notes and _notes.visible:active.append(_notes)
 		if id=="settings" and has_node("SeaMail"):active.append(get_node("SeaMail"))
 		if buttons.has(id) and buttons[id].visible and not buttons[id].disabled:active.append(buttons[id])
 	var tasks:=get_node_or_null("OpenTasks")

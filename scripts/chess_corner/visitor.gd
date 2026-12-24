@@ -96,7 +96,9 @@ func approach() -> void:
 	host.walker.walk_to(Vector2(FOOT.x-265,872),invite.bind(guest))
 
 func invite(expected:String="") -> void:
-	if host.busy or is_instance_valid(host.modal):return
+	if host.busy or host.view!="world" or is_instance_valid(host.modal):return
+	if not is_inside_tree() or not host.stage.is_ancestor_of(self) or not Art.painted(figure):return
+	if not expected.is_empty() and (expected!=guest or not bubble.is_visible_in_tree()):return
 	refresh()
 	host.campaign._sync_chess_siri()
 	if not bubble.is_visible_in_tree() or (not expected.is_empty() and expected!=guest):return

@@ -3,11 +3,12 @@ extends Control
 signal closed
 signal cue(kind: String)
 const UI = preload("res://scripts/ui/paper_ui.gd")
+const Ink = preload("res://scripts/tarot/shop_ink.gd")
 const Bitmap = preload("res://scripts/rebuild/authored_bitmap.gd")
 const WORDS = "res://data/tarot_table/answer_book.json"
 # Front edge of the closed volume. Each horizontal layer is one depth,
 # with the cover at the top and the final sheet at the bottom.
-const FORE_EDGE := Rect2(510,552,580,149)
+const FORE_EDGE := Rect2(510,586,580,115)
 const FIBRE = preload("res://scripts/ui/paper_fibre.gd")
 var contact_x := 800.0
 var edge_hover := false
@@ -22,7 +23,7 @@ const INK := Color("#423035")
 var boards: SubViewport
 const GOLD := JACKET.GOLD
 const PAPER := Color("#fcf0d7")
-const LINEN := Color("#735265")
+const LINEN := Color("#592e49")
 const SPINE := 800.0
 const ROWS := 6
 const COLS := 20
@@ -63,6 +64,8 @@ var last_sample_ms := 0
 var inward_speed := 0.0
 var hover_corner := Vector2.ZERO
 var last_rustle := 0
+var shown_turn := 0.0
+var shown_lift := 0.0
 
 func words(zh: String, en: String) -> String:
 	return en if locale == "en" else zh
@@ -97,14 +100,14 @@ func _ready() -> void:
 		hover_corner = Vector2.ZERO
 		edge_hover = false
 		queue_redraw())
-	guide = UI.label(self,"",Rect2(200,750,1200,60),23,UI.INK)
+	guide = UI.label(self,"",Rect2(200,750,1200,60),23,Ink.INK)
 	guide.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	guide.add_theme_font_override("font",UI.ACTION_FONT)
 	guide.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	guide.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	close_cover = UI.paper_action(self,words("合上书","Close book"),Rect2(665,781,270,62),_shut)
+	close_cover = Ink.paper_action(self,words("合上书","Close book"),Rect2(665,781,270,62),_shut)
 	close_cover.name = "CloseCover"
-	var leave := UI.paper_action(self,"×",Rect2(1462,57,74,62),request_close)
+	var leave := Ink.paper_action(self,"×",Rect2(1462,57,74,62),request_close)
 	leave.name = "PutBookDown"
 	leave.add_theme_font_size_override("font_size",44)
 	leave.accessibility_name = words("放回桌上","Put the book down")
@@ -120,7 +123,7 @@ func _refresh() -> void:
 	guide.text = words("想好要问的事。摸摸书边，停在哪儿就翻哪页。","Think of your question. Tap or slide along the page edges to open the book.")
 	guide.visible = page < 0 and not opening
 	accessibility_name = words("答案之书","Book of Answers")
-	var controls := words("沿书边拖动选页。拖页角或按左右键翻一页，按翻页键跳二十页。","Slide along the edge to pick a page. Drag a corner or use the arrows for one page. Page Up and Page Down skip twenty.")
+	var controls := words("沿书边拖动选页。拖左右页边或按左右键翻一页，按翻页键跳二十页。","Slide along the edge to pick a page. Drag either outer edge or use the arrows for one page. Page Up and Page Down skip twenty.")
 	accessibility_description = (answer.text + " " + controls) if page >= 0 else guide.text + " " + words("方向键选页，回车翻开。","Choose with the arrows and press Enter to open.")
 	queue_redraw()
 	turning_leaf.queue_redraw()
@@ -267,7 +270,11 @@ func _page_corner_at(at: Vector2) -> Vector2:
 	if not OPEN.has_point(at): return Vector2.ZERO
 	var corner := Vector2(OPEN.position.x if at.x < SPINE else OPEN.end.x,
 			OPEN.position.y if at.y < OPEN.get_center().y else OPEN.end.y)
-	return corner if at.distance_to(corner) <= 85 else Vector2.ZERO
+	if at.distance_to(corner) <= 85: return corner
+	# The foot of the book is a separate stack selector. Keep it accessible.
+	if absf(at.x-corner.x) <= 56.0 and not PAGE_EDGES.has_point(at):
+		return Vector2(corner.x,at.y)
+	return Vector2.ZERO
 
 # The fore-edge is cut at a slight slant. At small window sizes a horizontal
 # movement can still find the leaves between two neighbouring screen rows.
@@ -324,6 +331,8 @@ func _start_turn(side: int, at := Vector2.ZERO, destination := -1) -> bool:
 	drag_origin = at if at != Vector2.ZERO else Vector2(SPINE+side*525,650)
 	grabbed_depth = clampf(absf(drag_origin.x-SPINE)/532.0,.05,1.0)
 	grabbed_height = clampf((drag_origin.y-134)/564.0,0,1)
+	shown_turn = 0.0
+	shown_lift = 0.0
 	last_sample = drag_origin
 	last_sample_ms = Time.get_ticks_msec()
 	inward_speed = 0
@@ -360,6 +369,11 @@ func _paint_turn(value: float) -> void:
 	turning_leaf.queue_redraw()
 
 func _settle(commit: bool) -> void:
+	# A short flick can begin and end between two rendered frames. Decide the
+	# destination from the full gesture, then show the trip from the last frame.
+	if not opening and absf(turn-shown_turn) > .12:
+		turn = move_toward(shown_turn,turn,.08)
+		lift_y = move_toward(shown_lift,lift_y,16.0)
 	var start_lift := lift_y
 	if commit and not opening: _rustle()
 	motion = create_tween()
@@ -436,36 +450,16 @@ func _imprint(c:Control) -> void:
 	var rect := Rect2(0,0,560,700)
 	if cover: c.draw_texture_rect(cover,rect,false)
 	else: c.draw_rect(rect,LINEN)
-	c.draw_texture_rect(FIBRE.MASK,rect,false,Color(1,1,1,.16))
-	var cream := JACKET.IVORY
 	var title:=words("答案之书","Book of Answers")
-	var points:=68 if locale=="zh" else 46
-	while JACKET.SERIF.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,points).x>426: points-=1
-	c.draw_line(Vector2(48,12),Vector2(48,688),Color(GOLD,.43),1.6,true)
-	for y in [68,630]:
-		c.draw_line(Vector2(79,y),Vector2(516,y),Color(GOLD,.87),1.9,true)
-	c.draw_set_transform(Vector2(0,-46),0,Vector2(1,1.23))
-	c.draw_string(JACKET.SERIF,Vector2(80,228),title,HORIZONTAL_ALIGNMENT_CENTER,434,points,cream)
-	if cover_only:
-		# Keep the gold title readable even where the room projects it to 50 px.
-		c.draw_string_outline(JACKET.SERIF,Vector2(80,228),title,HORIZONTAL_ALIGNMENT_CENTER,434,points,2,cream)
-	c.draw_set_transform(Vector2(0,-81.6),0,Vector2(1,1.2))
-	# Foil plate of the tide below the shop's four-point star.
-	var mid:=Vector2(297,408)
-	c.draw_arc(mid,116,PI*.86,PI*2.14,96,GOLD,2.3,true)
-	c.draw_arc(mid,109,PI*1.06,PI*1.94,80,Color(GOLD,.58),1.35,true)
-	c.draw_circle(mid-Vector2(0,21),42,cream,true,-1,true)
-	for i in 5:
-		var right:=116.0-i*12.0
-		var wave:=PackedVector2Array()
-		for j in 49:
-			var x := lerpf(-right,right,j/48.0)
-			wave.append(mid+Vector2(x,34+i*12+sin(x*.044+i*.6)*4))
-		c.draw_polyline(wave,GOLD,2.8-i*.24,true)
-	for p in [Vector2(-65,-46),Vector2(55,-66),Vector2(78,-10),Vector2(-82,7)]:
-		_draw_star(c,mid+p,8 if p.y < -30 else 5,cream)
-	c.draw_set_transform(Vector2(0,-116),0,Vector2(1,1.2))
-	c.draw_string(JACKET.SERIF,Vector2(80,580),"SOLMERE    ·    EDITIONS",HORIZONTAL_ALIGNMENT_CENTER,434,19,cream)
+	var points:=72 if locale=="zh" else 49
+	while JACKET.SERIF.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,points).x>433: points-=1
+	# The same plate appears on the table, on the shelf and on the turning cover.
+	# Keep the moon and the gold star clear of both language editions.
+	var at:=Vector2(77,223)
+	c.draw_string(JACKET.SERIF,at+Vector2(0,2),title,HORIZONTAL_ALIGNMENT_CENTER,444,points,Color("3f1d38"))
+	c.draw_string(JACKET.SERIF,at,title,HORIZONTAL_ALIGNMENT_CENTER,444,points,JACKET.IVORY)
+	if not cover_only:
+		c.draw_string(JACKET.SERIF,Vector2(77,275),"S O L M E R E",HORIZONTAL_ALIGNMENT_CENTER,444,17,GOLD)
 
 func _binding(canvas: CanvasItem, rect: Rect2) -> void:
 	canvas.draw_texture_rect(boards.get_texture(),rect,false)
@@ -490,50 +484,85 @@ func _draw() -> void:
 
 func _closed_art() -> void:
 	var tilt := tilting if opening else 0.0
-	var fraction := edge_fraction if edge_hover and not thumbing and not choosing_by_key else float(marked)/maxi(1,entries.size()-1)
-	var lift := (16.0 if thumbing or opening else 6.0) if thumbing or opening or choosing_by_key or edge_hover else 0.0
 	var thickness := lerpf(FORE_EDGE.size.y,12.0,tilt)
 	var near := lerpf(FORE_EDGE.position.y,698.0,tilt)
 	var half := lerpf(FORE_EDGE.size.x*.5,262.0,tilt)
-	var base_y := near + thickness
-	_round_box(Rect2(800-half-17,base_y-18,half*2+48,58),Color("#180e2969"),17)
-	_round_box(Rect2(800-half-23,base_y-25,half*2+46,45),Color("#46293e"),12)
-	_round_box(Rect2(800-half-23,base_y-29,half*2+46,40),LINEN,11)
-	draw_rect(Rect2(800-half,near-13,half*2,thickness+13),Color("#cda979"))
-	var skew:=(1.0-tilt)*_slope(800+half)
-	var edge_transform:=Transform2D(Vector2(1.0,skew/half),Vector2.DOWN,Vector2(0,-800*skew/half))
-	draw_set_transform_matrix(edge_transform)
-	var layers := 72
-	var cut := clampi(roundi(fraction * layers),0,layers)
-	var level := near + cut * thickness/layers
-	var pressure := lift*(1-tilt)
-	# Both halves keep their order. Only the leaves over the finger rise.
-	for i in range(layers-1,-1,-1):
-		var amt := float(i)/layers
-		var inset := sin(amt*PI)*9 + sin(i*1.37)*1.6
+	var base := near+thickness
+	var left := 800-half
+	var width := 2.0*half
+	var margin := lerpf(23.0,5.0,tilt)
+	var outer := left-margin
+	var span := width+2*margin
+	# A continuous case wraps around the page block. The end of the rounded
+	# spine overlaps both boards, including the frame before the cover rises.
+	for i in 5:
+		var r := 4.0*i
+		_round_box(Rect2(outer+9-r,near-38,span+r*2,base-near+65+r),Color("1b0d221f"),14+i)
+	_round_box(Rect2(outer,base-15,span,35),Color("351b33"),10)
+	_round_box(Rect2(outer+1,base-17,span-2,29),LINEN,9)
+	draw_line(Vector2(left,base+9),Vector2(800+half+margin-8,base+9),Color("83516a"),2,true)
+	_round_box(Rect2(outer,near-21,margin+24,thickness+40),Color("40203a"),11)
+	_round_box(Rect2(outer+4,near-18,margin+18,thickness+30),LINEN,9)
+	draw_line(Vector2(outer+6,near-5),Vector2(outer+6,base+6),Color("96647a"),2,true)
+	# The end of the page block is solid. Rubbed edges are denser at the
+	# boards. No per-strip X jitter or open gaps between adjacent sheets.
+	draw_rect(Rect2(left-1,near-9,width+2,thickness+10),Color("e8cea0"))
+	for i in 12:
+		var value := float(i)/11.0
+		var tint := Color("c3a374").lerp(Color("f9e8c5"),sin(PI*value)*.80+.16)
+		draw_rect(Rect2(left,near+thickness*i/12.0,width,thickness/12.0+1),tint)
+	var binding := clampf(margin*.73,3.0,16.0)
+	for i in 23:
+		var amt := (float(i)+.45+.2*sin(i*2.8))/23.0
 		var y := near+amt*thickness
-		if i < cut: y -= pressure
-		var shade := .055*sin(i*2.15)+.027*sin(i*.34)+.12*amt
-		var strip := Rect2(800-half+inset,y,2*(half-inset),thickness/layers+1.0)
-		draw_rect(strip,Color("#f8e8c7").darkened(shade))
-		if i%3==0:draw_line(strip.position,Vector2(strip.end.x,y),Color("#89623e52"),1.0)
-	if pressure>0:
-		var at:=clampf(contact_x,800-half+43,800+half-43)
-		draw_rect(Rect2(800-half+5,level-pressure,half*2-10,pressure+1),Color("#805540"))
-		draw_polyline(PackedVector2Array([Vector2(800-half+7,level-pressure),Vector2(at-35,level-pressure),Vector2(at,level-pressure*1.34),Vector2(at+35,level-pressure),Vector2(800+half-7,level-pressure)]),Color("#fff4d6"),3,true)
-	draw_texture_rect(FIBRE.MASK,Rect2(800-half,near,half*2,thickness),false,Color(1,1,1,.16))
-	draw_set_transform(Vector2.ZERO)
-	var front_y := near-pressure
-	_round_box(Rect2(800-half-23,front_y-27,half*2+46,30),Color("#43293c"),10)
-	var far_y := lerpf(83.0,134.0,tilt)
-	var far_width := lerpf(529.0,532.0,tilt)*.5
-	var near_width := half+lerpf(23.0,4.0,tilt)
-	var shape:=PackedVector2Array([Vector2(800-far_width,far_y),Vector2(800+far_width,far_y),Vector2(800+near_width,front_y-7),Vector2(800-near_width,front_y-7)])
-	if cover:draw_polygon(shape,PackedColorArray([Color.WHITE]),PackedVector2Array([Vector2.ZERO,Vector2.RIGHT,Vector2.ONE,Vector2.DOWN]),boards.get_texture())
+		var start := left+binding+minf(width*.44,absf(sin(i*4.7))*(21 if i%3==0 else 192))
+		var end := left+width-absf(cos(i*3.7))*(12 if i%3==0 else 109)
+		var color := Color("89623e3f") if i%3==0 else Color("fff9df99")
+		draw_line(Vector2(start,y),Vector2(end,y+.55*sin(i)),color,1.1,true)
+	draw_texture_rect(FIBRE.MASK,Rect2(left,near,width,thickness),false,Color(1,1,1,.67))
+	for i in 8:
+		var shade := Color("643853").lerp(Color("caab82"),float(i)/8.0)
+		draw_rect(Rect2(left-2+binding*i/8,near-1,binding/8+1,thickness+2),shade)
+	# Pressing parts a few leaves at the fingertip. The binding never opens
+	# and the full width of the book never moves with a passing mouse.
+	if (edge_hover or choosing_by_key or thumbing or opening) and tilt < .94:
+		var fraction := edge_fraction if edge_hover and not thumbing and not choosing_by_key else float(marked)/maxi(1,entries.size()-1)
+		var at := clampf(contact_x,left+binding+18,800+half-14)
+		var level := clampf(near+thickness*fraction+_slope(at),near+6,base-3)
+		var rise := (6.3 if thumbing or opening else 3.1)*(1.0-tilt)
+		var arc := PackedVector2Array()
+		var shade := PackedVector2Array()
+		for i in 25:
+			var t := (float(i)-12)/12.0
+			var x := at+t*minf(85.0,at-left-binding if t<0 else 800+half-at)
+			var y := level-rise*pow(1.0-t*t,2)
+			arc.append(Vector2(x,y))
+			shade.append(Vector2(x,lerpf(y,level,.65)))
+		draw_polyline(shade,Color("875c4090"),maxf(1.0,rise*.56),true)
+		draw_polyline(arc,Color("fff2cf"),1.7,true)
+	# Project the cloth in narrow bands to avoid a diagonal warp through
+	# the spine and the printed title on a single skewed textured quad.
+	_round_box(Rect2(outer,near-26,span,29),Color("391d35"),9)
+	var far_y := lerpf(66.0,134.0,tilt)
+	var far_width := lerpf(267.0,266.0,tilt)
+	var board := boards.get_texture()
+	var steps := 30
+	for i in steps:
+		var a := float(i)/steps
+		var b := float(i+1)/steps
+		var w0 := lerpf(far_width,half+margin,a)
+		var w1 := lerpf(far_width,half+margin,b)
+		var y0 := lerpf(far_y,near-7,a)
+		var y1 := lerpf(far_y,near-7,b)
+		var strip := PackedVector2Array([Vector2(800-w0,y0),Vector2(800+w0,y0),Vector2(800+w1,y1),Vector2(800-w1,y1)])
+		draw_polygon(strip,PackedColorArray([Color.WHITE]),PackedVector2Array([Vector2(0,a),Vector2(1,a),Vector2(1,b),Vector2(0,b)]),board)
+	for side in [-1,1]:
+		draw_line(Vector2(800+side*far_width,far_y),Vector2(800+side*(half+margin),near-7),Color("47213a"),1.6,true)
+	draw_line(Vector2(outer+3,near-6),Vector2(outer+span-3,near-6),Color("85546a"),1.6,true)
 	if not opening:
 		var strip:=Rect2(330,750,940,60)
-		_round_box(strip,Color("#efdfbe"),10)
-		draw_texture_rect(FIBRE.MASK,strip,false,Color(1,1,1,.14))
+		_round_box(strip,Ink.PALE,10)
+		draw_texture_rect(FIBRE.MASK,strip,false,Color(1,1,1,.34))
 
 func _open_art() -> void:
 	_round_box(Rect2(252,144,1104,596),Color("#362a34"),13)
@@ -545,7 +574,7 @@ func _open_art() -> void:
 		_round_box(Rect2(800,140+i,532+i*(18.0-thickness)/12.0,561),c,8)
 	_round_box(Rect2(268,134,534,564),Color("#f4e6ca"),9)
 	_round_box(Rect2(800,134,532,564),PAPER,9)
-	for x in [268,800]:draw_texture_rect(FIBRE.MASK,Rect2(x,134,532,564),false,Color(1,1,1,.13))
+	for x in [268,800]:draw_texture_rect(FIBRE.MASK,Rect2(x,134,532,564),false,Color(1,1,1,.68))
 	for i in 26:
 		var alpha := .19 * pow(1.0-i/26.0,2)
 		draw_rect(Rect2(800+i,137,1,556),Color(.30,.20,.16,alpha))
@@ -559,8 +588,11 @@ func _open_art() -> void:
 	draw_colored_polygon(PackedVector2Array([Vector2(793,692),Vector2(810,692),Vector2(808,737),Vector2(799,730),Vector2(791,737)]),Color("#9a5561"))
 	if hover_corner != Vector2.ZERO and drag_side == 0:
 		var dx := signf(SPINE-hover_corner.x)*23.0
-		var dy := 19.0 if hover_corner.y < 416 else -19.0
-		draw_colored_polygon(PackedVector2Array([hover_corner+Vector2(dx,0),hover_corner+Vector2(0,dy),hover_corner+Vector2(dx*.65,dy*.66)]),Color("#dbc6a8"))
+		if hover_corner.y in [OPEN.position.y,OPEN.end.y]:
+			var dy := 19.0 if hover_corner.y < 416 else -19.0
+			draw_colored_polygon(PackedVector2Array([hover_corner+Vector2(dx,0),hover_corner+Vector2(0,dy),hover_corner+Vector2(dx*.65,dy*.66)]),Color("#dbc6a8"))
+		else:
+			draw_polyline(PackedVector2Array([hover_corner+Vector2(0,-29),hover_corner+Vector2(dx*.21,-5),hover_corner+Vector2(0,28)]),Color("b5987169"),2.5,true)
 
 	if thumbing:
 		var x := PAGE_EDGES.position.x + PAGE_EDGES.size.x * marked / float(maxi(1,entries.size()-1))
@@ -570,10 +602,29 @@ func _open_art() -> void:
 
 func _endpaper(c:CanvasItem, origin:Vector2) -> void:
 	var gold:=Color("#ae875f",.65)
+	# A tipped-in oval plate from the same coast on the case. Both the loose
+	# back and fixed endpaper call this so no ornament pops at the spine.
+	var centre:=origin+Vector2(266,275)
 	for y in [58,506]:
 		c.draw_line(origin+Vector2(62,y),origin+Vector2(470,y),gold,1.4,true)
-	_draw_star(c,origin+Vector2(266,271),18,gold)
-	c.draw_arc(origin+Vector2(266,271),37,0,TAU,64,gold,1.3,true)
+	if cover:
+		var rim:=PackedVector2Array()
+		var uv:=PackedVector2Array()
+		for i in 72:
+			var unit:=Vector2.from_angle(i*TAU/72)
+			rim.append(centre+unit*Vector2(139,99))
+			uv.append(Vector2(.536,.684)+unit*Vector2(.432,.244))
+		c.draw_polygon(rim,PackedColorArray([Color("f4e0ccdc")]),uv,cover)
+		rim.append(rim[0])
+		c.draw_polyline(rim,Color("a57b56"),2.6,true)
+		for i in rim.size():rim[i]=centre+(rim[i]-centre)*1.055
+		c.draw_polyline(rim,gold,1.4,true)
+	for sign_y in [-1,1]:
+		var mid:=centre+Vector2(0,sign_y*132)
+		_draw_star(c,mid,9,gold)
+		for sign_x in [-1,1]:
+			var start:=mid+Vector2(sign_x*15,0)
+			c.draw_line(start,mid+Vector2(sign_x*43,0),gold,1.25,true)
 
 func _build_sheet() -> void:
 	vertices.resize(FACE_POINTS*2)
@@ -612,50 +663,58 @@ func _prepare_sheet(ink_page: int) -> void:
 
 func _draw_sheet_faces() -> void:
 	sheet_print.draw_rect(Rect2(0,0,532,564),Color("#f4e6ca"))
-	sheet_print.draw_texture_rect(FIBRE.MASK,Rect2(0,0,532,564),false,Color(1,1,1,.13))
+	sheet_print.draw_texture_rect(FIBRE.MASK,Rect2(0,0,532,564),false,Color(1,1,1,.68))
 	_endpaper(sheet_print,Vector2.ZERO)
 	if opening:
 		_binding(sheet_print,Rect2(532,0,532,564))
 		return
 	sheet_print.draw_rect(Rect2(532,0,532,564),PAPER)
-	sheet_print.draw_texture_rect(FIBRE.MASK,Rect2(532,0,532,564),false,Color(1,1,1,.13))
+	sheet_print.draw_texture_rect(FIBRE.MASK,Rect2(532,0,532,564),false,Color(1,1,1,.68))
 	_draw_star(sheet_print,Vector2(798,125),8,Color("#b39167"))
 	var ink_page := page if drag_side > 0 else target
 	sheet_print.draw_string(UI.ACTION_FONT,Vector2(543,518),str(ink_page+1),HORIZONTAL_ALIGNMENT_CENTER,510,21,Color("#8e7665"))
 
 func _sheet_point(depth: float, height: float) -> Vector2:
 	var distance_from_finger := absf(height-grabbed_height)
-	var progress := turn - .22*sin(PI*turn)*distance_from_finger
-	var bend := sin(PI*progress)
+	# All points along a vertical ruling turn together. The old surface
+	# inverted halfway through a quad, swapping the front/back UVs in triangles.
+	var bend := sin(PI*turn)
 	var curl := sin(PI*depth) - depth*sin(PI*grabbed_depth)/grabbed_depth
-	var offset_x := 532.0*depth*(1.0-2.0*progress) + 58.0*bend*curl
+	var offset_x := 532.0*depth*(1.0-2.0*turn) + (0.0 if opening else 64.0)*bend*curl
 	var follow := minf(depth/grabbed_depth,1.0)*(1.0-distance_from_finger)
 	var hinge := SPINE - (260.0*(1.0-turn) if opening else 0.0)
-	return Vector2(hinge+drag_side*offset_x,134+564*height + lift_y*follow - 35*bend*sin(PI*depth)*distance_from_finger)
+	return Vector2(hinge+drag_side*offset_x,134+564*height + lift_y*follow - (0.0 if opening else 37.0)*bend*sin(PI*depth)*distance_from_finger)
 
 func _leaf_art() -> void:
 	if drag_side == 0 or (opening and tilting < 1.0): return
+	shown_turn = turn
+	shown_lift = lift_y
 	var bend := sin(PI*turn)
 	var top := _sheet_point(1,0)
 	var bottom := _sheet_point(1,1)
 	if bend > .01:
-		var shift := Vector2(12*drag_side,8)*bend
-		turning_leaf.draw_colored_polygon(PackedVector2Array([top,bottom,bottom+shift,top+shift]),Color(.23,.16,.15,.20*bend))
+		# The cast shadow spreads and softens as the loose leaf rises.
+		for layer in 6:
+			var shift := Vector2((4.0+layer*4.5)*drag_side,3.0+layer*1.25)*bend
+			turning_leaf.draw_colored_polygon(PackedVector2Array([top,bottom,bottom+shift,top+shift]),Color(.23,.16,.15,.045*bend))
 	for row in ROWS+1:
 		for col in COLS+1:
 			var i := row*(COLS+1)+col
 			var depth := float(col)/COLS
 			var point := _sheet_point(depth,float(row)/ROWS)
-			var shade := 1.0-bend*(.045+.105*sin(PI*depth))
+			var shade := 1.0-bend*(.025+.13*sin(PI*depth)+.08*pow(1.0-depth,4))
 			vertices[i] = point
 			vertices[i+FACE_POINTS] = point
 			tones[i] = Color(shade,shade,shade)
 			tones[i+FACE_POINTS] = tones[i]
-	for row in ROWS:
-		for col in COLS:
+	# At the crest two parts of the leaf project onto the same pixels. Paint
+	# a complete column before coming closer to the finger. Row-major order
+	# lets the next row of distant ink cut through a nearer turned margin.
+	for col in COLS:
+		for row in ROWS:
 			var a := row*(COLS+1)+col
 			var d := a+COLS+1
-			var index := (row*COLS+col)*6
+			var index := (col*ROWS+row)*6
 			_face(index,a,a+1,d+1)
 			_face(index+3,a,d+1,d)
 	RenderingServer.canvas_item_add_triangle_array(turning_leaf.get_canvas_item(),faces,vertices,tones,texcoords,PackedInt32Array(),PackedFloat32Array(),sheet_atlas.get_texture().get_rid())

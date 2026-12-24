@@ -61,6 +61,8 @@ func _process(_delta:float)->void:
 		hit.visible=active and Art.painted(person)
 		if hit.visible:hit.position=person.position
 	if not active:
+		for keeper in keepers:
+			if is_instance_valid(keeper) and is_instance_valid(keeper.bubble):keeper.bubble.hide()
 		if saturday:saturday.hide()
 		if task and task.has_meta("street_speaker"):task.hide()
 		return
@@ -101,7 +103,7 @@ func _process(_delta:float)->void:
 			_place(keeper.bubble,keeper.portrait)
 
 func _place(cue:Control,person:Control)->void:
-	if not Art.painted(person) or (person.get_parent().get_script()==Keeper and person.get_parent().entering_shop):
+	if not Art.painted(person) or not world.is_ancestor_of(person) or (person.get_parent().get_script()==Keeper and person.get_parent().entering_shop):
 		cue.hide()
 		return
 	var body:=_bounds(person)
@@ -110,31 +112,31 @@ func _place(cue:Control,person:Control)->void:
 		return
 	# Keep the paper tail above the head. Try the other shoulder before
 	# giving way to a conversation with higher priority.
-	var gap:=13.0
+	var gap:=Art.HEAD_GAP
 	var center:=body.get_center().x
-	var shoulder:=minf(38.0,body.size.x*.18)
-	var first:=center+shoulder-17.0
-	if person.name=="FoodTruckChef":first=center-28.0
-	for x:float in [first,center-cue.size.x-shoulder+17.0,center-cue.size.x*.5]:
+	var first:=Art.cue_left(body,cue.size)
+	var best:=INF
+	var winner:=Rect2()
+	for x:float in [first,center-cue.size.x*.5,center-cue.size.x+16.0,center-16.0]:
 		x=clampf(x,_frame.position.x+gap,_frame.end.x-cue.size.x-gap)
+		if x>=body.end.x or x+cue.size.x<=body.position.x:continue
 		var top:=body.position.y-cue.size.y-gap
 		var y:=top
 		for other in _heads:
 			if other.position.y>=body.position.y:continue
-			var overlap:=minf(x+cue.size.x+gap-other.position.x,other.end.x+gap-x)
-			var weight:=smoothstep(-48.0,0.0,overlap)
-			y=minf(y,top-weight*(body.position.y-other.position.y))
-		if top-y>86.0 or y<_frame.position.y+gap:continue
+			if other.end.x+gap<=x or x+cue.size.x+gap<=other.position.x:continue
+			y=minf(y,other.position.y-cue.size.y-gap)
+		if top-y>Art.MAX_HEAD_GAP-gap or y<_frame.position.y+gap:continue
 		var area:=Rect2(Vector2(x,y),cue.size)
-		var fits:=true
-		for occupied in _taken:
-			if occupied.grow(8.0).intersects(area):
-				fits=false
-				break
-		if not fits:continue
-		_taken.append(area)
+		if not Art._unoccupied(area,_taken):continue
+		if top-y<best:
+			best=top-y
+			winner=area
+			if best<.01:break
+	if winner.has_area():
+		_taken.append(winner)
 		var parent:Control=cue.get_parent()
-		cue.position=area.position if parent==world else parent.get_global_transform_with_canvas().affine_inverse()*world.get_global_transform_with_canvas()*area.position
+		cue.position=winner.position if parent==world else parent.get_global_transform_with_canvas().affine_inverse()*world.get_global_transform_with_canvas()*winner.position
 		cue.show()
 		return
 	cue.hide()

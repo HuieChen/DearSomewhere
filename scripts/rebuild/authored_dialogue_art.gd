@@ -1,4 +1,6 @@
 extends RefCounted
+const HEAD_GAP := 13.0
+const MAX_HEAD_GAP := 27.0
 const BASE="res://assets/authoring/dialogue_20261104/"
 const CAST_BASE="res://assets/authoring/cast_20261105/"
 const DIALOGUE_PAPER_FILE := "res://assets/authoring/dialogue_20261105/paper_dialogue_weak_v2.png"
@@ -48,50 +50,40 @@ static func painted(actor:Control)->bool:
 		layer=layer.get_parent()
 	return actor.size.x>0 and actor.size.y>0
 
+# The little paper tail sits just inside the left edge. Its position should
+# not drift away from the speaker when the costume extends past the face.
+static func cue_left(body:Rect2,extent:Vector2)->float:
+	return body.get_center().x-minf(30.0,extent.x*.29)
+
 # Use the whole cue, including its dismiss button, for edge clearance.
 # Measure in the parent canvas so zoom and the courier's camera cancel out.
 static func speech_position(body:Rect2,extent:Vector2,frame:Rect2,others:Array[Rect2]=[])->Vector2:
-	var gap:=12.0
-	var low:=frame.position+Vector2.ONE*gap
-	var high:=(frame.end-extent-Vector2.ONE*gap).max(low)
-	var x:=clampf(body.position.x+body.size.x*.64-16.0,low.x,high.x)
-	var top:=minf(high.y,body.position.y-extent.y-gap)
-	var y:=top
-	# Start lifting while a taller neighbour is still approaching. Waiting
-	# until the rectangles touch makes the close button jump under the mouse.
+	var low:=frame.position+Vector2.ONE*HEAD_GAP
+	var high:=(frame.end-extent-Vector2.ONE*HEAD_GAP).max(low)
+	var x:=clampf(cue_left(body,extent),low.x,high.x)
+	var top:=body.position.y-extent.y-HEAD_GAP
+	# Try the other shoulder before lifting the paper. Include the close
+	# target in clearance, but keep the tail over this person's silhouette.
+	var centre:=body.get_center().x
+	for gap in [HEAD_GAP,MAX_HEAD_GAP]:
+		var y:float=body.position.y-extent.y-gap
+		if y<low.y or y>high.y:continue
+		for at:float in [x,centre-extent.x*.5,centre-extent.x+16.0]:
+			var rect:=Rect2(clampf(at,low.x,high.x),y,extent.x,extent.y)
+			if rect.end.x<body.position.x or rect.position.x>body.end.x:continue
+			if _unoccupied(rect,others):return rect.position
+	var side_y:=clampf(body.position.y+.06*body.size.y,low.y,high.y)
+	for side:float in [body.end.x+HEAD_GAP,body.position.x-extent.x-HEAD_GAP]:
+		if side<low.x or side>high.x:continue
+		if _unoccupied(Rect2(Vector2(side,side_y),extent),others):return Vector2(side,side_y)
+	# A mandatory prompt with no free space has a keyboard route. Keep it
+	# adjacent rather than sending it below the feet or across the scene.
+	return Vector2(x,clampf(top,low.y,high.y))
+
+static func _unoccupied(rect:Rect2,others:Array[Rect2])->bool:
 	for other in others:
-		if other.end.y<=frame.position.y or other.position.y>=body.position.y:continue
-		var reach:=minf(x+extent.x+gap-other.position.x,other.end.x+gap-x)
-		var weight:=smoothstep(-maxf(48.0,body.position.y-other.position.y),0.0,reach)
-		y=minf(y,lerpf(top,other.position.y-extent.y-gap,weight))
-	if y>=low.y:return Vector2(x,y)
-	# At the top of the screen prefer the closest clear side, including
-	# the full width of the dismiss control. A passer-by can block one side.
-	var side_y:=clampf(body.position.y+.08*body.size.y,low.y,high.y)
-	var options:Array[Vector2]=[]
-	if top>=low.y:
-		for other in others:
-			options.append(Vector2(other.position.x-extent.x-gap,top))
-			options.append(Vector2(other.end.x+gap,top))
-	for side_x:float in [body.end.x+gap,body.position.x-extent.x-gap]:
-		options.append(Vector2(side_x,side_y))
-		for other in others:options.append(Vector2(side_x,maxf(side_y,other.end.y+gap)))
-	options.append(Vector2(x,body.end.y+gap))
-	var result:=Vector2(x,clampf(body.end.y+gap,low.y,high.y))
-	var best:=INF
-	for pos in options:
-		if pos.x<low.x or pos.x>high.x or pos.y<low.y or pos.y>high.y:continue
-		var area:=Rect2(pos,extent)
-		var clear:=true
-		for other in others:
-			if area.intersects(other.grow(gap-.01)):
-				clear=false
-				break
-		var distance:=pos.distance_squared_to(Vector2(x,maxf(top,low.y)))
-		if clear and distance<best:
-			best=distance
-			result=pos
-	return result
+		if rect.intersects(other.grow(HEAD_GAP-.01)):return false
+	return true
 
 static func is_character(file:String)->bool:
 	return REPLACEMENTS.has(file) or file.begins_with("cast/") or file.begins_with("supplied/")

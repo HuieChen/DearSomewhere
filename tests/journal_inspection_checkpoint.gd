@@ -46,6 +46,20 @@ func run() -> void:
     verify(book_icon!=null and not book_icon.is_visible_in_tree(), "unearned notebook has no toolbar icon")
     await key(KEY_J)
     verify(not is_instance_valid(host.modal), "J cannot open an unearned book")
+    var slot:=node("OpenFieldNotes")
+    if verify(slot!=null and slot.is_visible_in_tree(),"field notes hold the notebook's place"):
+        var bag_x:float=node("OpenBag").position.x
+        var slot_x:float=slot.position.x
+        await click("OpenFieldNotes")
+        await settle(.35)
+        verify(is_instance_valid(host.modal) and host.modal.name=="MailRecords","the placeholder is a real notes entry")
+        await click("CloseMailRecords")
+        await settle(.4)
+        journey.state.evidence.notebook="earned"
+        await settle(.15)
+        verify(not slot.visible and book_icon.is_visible_in_tree() and book_icon.position.x==slot_x and node("OpenBag").position.x==bag_x,"same slot, no shift on receiving the notebook")
+        journey.state.evidence.erase("notebook")
+        await settle(.15)
     await click("OpenTasks")
     var line:=node("CurrentTask") as Label
     if verify(line!=null,"the first assignment occupies the first printed row"):

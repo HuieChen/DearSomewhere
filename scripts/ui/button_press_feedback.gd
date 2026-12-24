@@ -86,7 +86,7 @@ func _draw()->void:
 	if _focused:
 		if not _rim:
 			_rim=_paper_stock.duplicate() as StyleBoxTexture
-			_rim.modulate_color=Color("295f56")
+			_rim.modulate_color=_button.get_meta("paper_rim",Color("295f56"))
 		_rim.draw(get_canvas_item(),bounds.grow(2.2))
 
 func _press()->void:
