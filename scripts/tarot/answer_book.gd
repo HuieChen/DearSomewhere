@@ -739,16 +739,38 @@ func _build_sheet() -> void:
 func _set_print(label:Label,index:int)->void:
 	var text:=str(entries[index][1 if locale=="en" else 0])
 	if label.text==text:return
-	label.text=text
-	# Keep short replies together; for longer ink balance the lines instead
-	# of leaving a single character with its punctuation on the next line.
-	var width:=386.0
-	if locale!="en":
-		var span:=JACKET.PEN.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,38).x
-		if span>width:
-			width=clampf(ceilf(span/ceilf(span/width))+42,245,386)
+	# One 532 px leaf. Keep at least 34 px clear of both the fold and the edge.
+	const COLUMN:=464.0
+	var width:=COLUMN
+	var points:=38
+	var pen:Font=JACKET.PEN
+	var span:=pen.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,points).x
+	if span>COLUMN-4.0 and (locale!="en" or text.count(" ")<4):
+		# Keep compact replies together. Measure each size since glyph
+		# advances round independently, especially in the smaller window.
+		while points>30 and span>COLUMN-4.0:
+			points-=1
+			span=pen.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,points).x
+	if span>COLUMN-4.0 and locale=="en":
+		# Prefer a slightly longer first line. Break on an actual space so
+		# the printed copy and the text read aloud stay identical.
+		var best:=INF
+		var gap:=text.find(" ")
+		while gap>0:
+			var left:=pen.get_string_size(text.left(gap),HORIZONTAL_ALIGNMENT_LEFT,-1,points).x
+			var right:=pen.get_string_size(text.substr(gap+1),HORIZONTAL_ALIGNMENT_LEFT,-1,points).x
+			var needed:=ceilf(maxf(left,right))+8.0
+			var cost:=absf(left-right-28.0)
+			if text.find(" ",gap+1)<0:cost+=COLUMN
+			if needed<=COLUMN and cost<best:
+				width=needed
+				best=cost
+			if left>=right+28.0:break
+			gap=text.find(" ",gap+1)
+	label.add_theme_font_size_override("font_size",points)
 	label.size.x=width
 	label.position.x=(266.0+532.0 if label==sheet_words else 1066.0)-width*.5
+	label.text=text
 
 func _prepare_sheet(ink_page: int) -> void:
 	_set_print(sheet_words,ink_page)
