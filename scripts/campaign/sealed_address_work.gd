@@ -39,6 +39,23 @@ var pointer:=Vector2.ZERO
 var grabbed:=false
 var selected:=0
 var brush:=BRUSH_HOME
+var brush_lift:=0.0:
+    set(value):
+        brush_lift=value
+        stamp.queue_redraw()
+var brush_motion:Tween
+var sweep_credit:=0.0
+var mask_aligned:=false
+
+func _lift_brush(amount:float)->void:
+    if brush_motion:brush_motion.kill()
+    brush_motion=create_tween().set_trans(Tween.TRANS_SINE)
+    brush_motion.tween_property(self,"brush_lift",amount,.16)
+
+func _invite_brush()->void:
+    if grabbed or over_handle or finished or not progress.done.is_empty() or brush_motion:return
+    _lift_brush(1.0)
+    brush_motion.tween_property(self,"brush_lift",0.0,.32)
 var mask_at:=MASK_HOME
 var mask_from:=MASK_HOME
 var over_handle:=false
@@ -116,7 +133,10 @@ func configure(token:String,saved:Dictionary,english:bool)->void:
     pointer=home()
     accessibility_name=cue.text
     grab_focus()
-    if mode=="dust" and dust_amount.max()<=0.0:complete.call_deferred()
+    if mode=="dust":
+        mouse_exited.connect(func():hover_at(Vector2(-500,-500)))
+        if dust_amount.max()<=0.0:complete.call_deferred()
+        else:create_tween().tween_interval(.76).finished.connect(_invite_brush)
 
 func home()->Vector2:
     match mode:
@@ -161,6 +181,7 @@ func hover_at(pos:Vector2)->void:
                 if i not in progress.done and torn_mail.holds_point(i,pos):hot=true
     if hot==over_handle:return
     over_handle=hot
+    if mode=="dust" and not grabbed:_lift_brush(.7 if hot else 0.0)
     mouse_default_cursor_shape=(CURSOR_POINTING_HAND if mode=="letters" else CURSOR_DRAG) if hot else CURSOR_ARROW
     stamp.queue_redraw()
 
@@ -253,10 +274,11 @@ func place_fragments()->void:
         torn_mail.move_scrap(i,pieces[i],i in progress.done,grabbed and selected==i)
 
 func paint_brush()->void:
-    stamp.draw_set_transform(brush,deg_to_rad(-39),Vector2.ONE)
+    var lift:=0.0 if grabbed else brush_lift
+    stamp.draw_set_transform(brush+Vector2(0,-5.0*lift),deg_to_rad(-39-5*lift),Vector2.ONE)
     var shadow:=PackedVector2Array()
     for i in 28:
-        shadow.append(Vector2(23,8)+Vector2.from_angle(float(i)*TAU/28.0)*Vector2(44,12))
+        shadow.append(Vector2(23,8+6*lift)+Vector2.from_angle(float(i)*TAU/28.0)*Vector2(44,12))
     stamp.draw_colored_polygon(shadow,Color(.25,.14,.08,.14))
     stamp.draw_colored_polygon(PackedVector2Array([Vector2(-20,-16),Vector2(12,-11),Vector2(24,-7),Vector2(24,7),Vector2(12,11),Vector2(-20,16),Vector2(-24,9),Vector2(-24,-9)]),Color("c6a171"))
     stamp.draw_line(Vector2(23,0),Vector2(64,0),Color("975f3c"),14.0,true)
@@ -373,6 +395,14 @@ func take(pos:Vector2)->void:
             var contact:Vector2=(pos-brush).rotated(deg_to_rad(39))
             grabbed=Rect2(-26,-19,100,38).has_point(contact)
             offset=brush-pos
+            if grabbed:
+                fragment_contact.emit("paper_touch")
+                sweep_credit=.7
+                _lift_brush(0.0)
+            else:
+                fragment_contact.emit("paper_stop")
+                _lift_brush(1.35)
+                brush_motion.tween_property(self,"brush_lift",0.0,.34)
         "letters":
             var idx:int=progress.letters
             if idx>=7 or progress.back!=(idx>=3):return
@@ -385,13 +415,17 @@ func take(pos:Vector2)->void:
             grabbed=Rect2(mask_at,PLATE).has_point(pos)
             mask_from=mask_at
             offset=mask_at-pos
+            mask_aligned=mask_at.is_equal_approx(ORIGIN)
+            fragment_contact.emit("letter_lift" if grabbed else "paper_stop")
         "flap":
             grabbed=folds.begin(pos)
             if grabbed:
                 start_grip=pos
                 pulled_corner=false
                 paper_moved.emit()
-            elif using_keyboard:pointer=home()
+            else:
+                fragment_contact.emit("paper_stop")
+                if using_keyboard:pointer=home()
         "pieces":
             for i in range(pieces.size()-1,-1,-1):
                 if i not in progress.done and torn_mail.holds_point(i,pos):
@@ -405,6 +439,7 @@ func take(pos:Vector2)->void:
                     pieces[i]=pos+offset
                     fragment_contact.emit("letter_lift")
                     break
+            if not grabbed:fragment_contact.emit("paper_stop")
 
 func move_to(pos:Vector2)->void:
     pointer=pos
@@ -417,6 +452,9 @@ func move_to(pos:Vector2)->void:
             "mask":
                 var next:=confine_mask(pos+offset)
                 mask_at=ORIGIN if next.distance_to(ORIGIN)<=SNAP else next
+                var aligned:=mask_at.is_equal_approx(ORIGIN)
+                if aligned and not mask_aligned:fragment_contact.emit("paper_touch")
+                mask_aligned=aligned
             "flap":
                 folds.follow(pos)
             "pieces":
@@ -438,8 +476,13 @@ func _sweep(from:Vector2,to:Vector2)->void:
         for sample in samples:
             var at:=from.lerp(to,(float(sample)+.5)/samples)
             cleared+=(1.0-smoothstep(5.0,34.0,at.distance_to(dust_at(i))))*distance/samples
+        sweep_credit+=minf(dust_amount[i],cleared/72.0)
         dust_amount[i]=maxf(0.0,dust_amount[i]-cleared/72.0)
         if dust_amount[i]<=0.0 and i not in progress.done:progress.done.append(i)
+    # No sound when the bristles are in the air or retracing clean paper.
+    if sweep_credit>=.95:
+        fragment_contact.emit("brush_pass")
+        sweep_credit=0.0
     progress.dust=dust_amount.duplicate()
     if is_instance_valid(dust_layer):
         dust_layer.sweep(from-Vector2(18,0),to-Vector2(18,0))
@@ -454,7 +497,9 @@ func drop()->void:
     match mode:
         "dust":
             brush=BRUSH_HOME
+            over_handle=false
             pointer=home()
+            if not using_keyboard:hover_at(get_local_mouse_position())
             if dust_amount.max()<=0.0:
                 save_progress()
                 complete()

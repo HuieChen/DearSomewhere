@@ -13,6 +13,11 @@ func run()->void:
 	root.add_child(host)
 	host.size=Vector2(1600,900)
 	host.preferences.values.language="en" if english else "zh"
+	var heard:Array[String]=[]
+	var arrivals:Array[String]=[]
+	host.sound.cue_played.connect(func(kind:String,file:String):
+		if kind=="task_arrive":arrivals.append(file)
+		if kind=="task_check":heard.append(file))
 	var campaign=host.campaign
 	var j=campaign.journey
 	j.path="user://qa/changes.json"
@@ -23,6 +28,15 @@ func run()->void:
 	var hud:=node("OpenTasks")
 	var tick:=node("TaskHudCompletionTick")
 	if not verify(hud!=null and tick!=null,"actual HUD mounted"):quit(1);return
+	var original:String=campaign.task_hud_mark
+	var prior:int=arrivals.size()
+	campaign.task_hud_mark="pickup:offer"
+	hud.show_current(1)
+	await settle(.35)
+	campaign.task_hud_mark=original
+	hud.show_current(1)
+	await settle(.35)
+	verify(prior==1 and arrivals.size()==prior+1,"swapping back to a familiar assignment is quiet")
 	for day in range(1,6):
 		j.state.day=day
 		campaign._refresh_task_caption()
@@ -38,6 +52,8 @@ func run()->void:
 		var extent:=first.get_theme_font("font").get_string_size(first.text,HORIZONTAL_ALIGNMENT_LEFT,-1,first.get_theme_font_size("font_size"))
 		verify(extent.x<=first.size.x and first.get_rect().end.x+3.0<=tick.position.x,"text and tick have separate columns, day %d"%day)
 		verify(node("TaskCaption").get_rect().end.y+1.0<=first.position.y,"heading clears current action, day %d"%day)
+		verify(heard.size()==day,"one audible check for the day %d save"%day)
+		if day>1 and heard.size()==day:verify(heard[-1]!=heard[-2],"alternate graphite takes")
 		if day==1:await shot("ink")
 		verify(j.save_with_mark(mark) and campaign.task_hud_checks.size()==1,"no repeat for same action on day %d"%day)
 		await settle(.88)
@@ -70,6 +86,7 @@ func run()->void:
 	await shot("signature-full")
 	await settle(.75)
 	verify(campaign.task_hud_checks.size()==1 and tick.visible,"unseen check is paused behind receipt")
+	verify(heard.size()==5,"no pencil through the receipt")
 	host._close()
 	await settle(.45)
 	verify(tick.visible and tick.get_meta("ink_fraction")==1.0,"check plays when visible")
@@ -93,6 +110,7 @@ func run()->void:
 	host._close()
 	await settle(.38)
 	verify(tick.visible and node("TaskPreview0").text==newest and node("TaskPreview1").text.is_empty(),"tick only the latest clue, never the help control")
+	verify(heard.size()==7,"the covered burst resolves once, after the receipt and language change")
 	await shot("burst-latest")
 	await settle(.85)
 	verify(not tick.visible and campaign.task_hud_checks.is_empty(),"the new direction appears after one tick")
@@ -121,5 +139,13 @@ func run()->void:
 		await shot("receipt-"+token.get_slice(":",0))
 		host._close()
 		await process_frame
+	host.sound.shutdown()
+	var deadline:=Time.get_ticks_msec()+1500
+	while host.sound.has_pending_playbacks() and Time.get_ticks_msec()<deadline:
+		await process_frame
+	verify(not host.sound.has_pending_playbacks(),"task audio retired before teardown")
+	host.queue_free()
+	await process_frame
+	await process_frame
 	print("LASTING_FEEDBACK checks=%d failures=%d"%[checks,errors.size()])
 	quit(0 if errors.is_empty() else 1)

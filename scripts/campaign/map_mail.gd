@@ -234,7 +234,26 @@ func _on_caption(point:Vector2,data:Variant)->void:
 
 func _drop(point:Vector2,data:Variant,place:String)->void:
     if not _accept(point,data) or not map.DESTINATION_NAMES.has(place):return
-    _choose(int(data.get_meta("number")),place)
+    var index:=int(data.get_meta("number"))
+    if token=="anonymous:"+str(index):
+        # Revising the same letter should not close the map, lose the
+        # witness page, or rebuild the room under the player's pointer.
+        if _guess(data)==place:
+            host.sound.play("paper_touch")
+        else:
+            _revise(data,place)
+        return
+    _choose(index,place)
+
+func _revise(item:Button,destination:String)->void:
+    if not host.campaign.remember_map_guess(destination):return
+    var sheet:Control=item.get_node("Face").get_child(0)
+    _pencil(sheet,item,destination)
+    var note:=sheet.get_node_or_null("PlaceInPencil") as Label
+    if note:
+        note.visible_ratio=0.0
+        note.create_tween().tween_property(note,"visible_ratio",1.0,.18)
+    host.sound.play("letter_return" if destination.is_empty() else "note_write")
 
 func _choose(index:int,place:String)->void:
     if not _live():return
@@ -327,9 +346,7 @@ func before_travel(place:String)->bool:
         var item:=lifted
         _put_down()
         var next:="" if _guess(item)==place else place
-        if host.campaign.remember_map_guess(next):
-            _pencil(item.get_node("Face").get_child(0),item,next)
-            host.sound.play("paper")
+        _revise(item,next)
         return false
     if token=="anonymous:0" or host.campaign.current_hunch()==place:return true
     # The destination on the envelope, never the solution, decides which piece comes along.

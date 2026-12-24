@@ -21,6 +21,12 @@ const POOLS := {
 	"journal_clasp": ["tool_metal.wav"],
 	"journal_cover": ["paper_1.wav"],
 	"journal_turn": ["paper_1.wav", "paper_2.wav"],
+	"task_check": ["stationery/check_1.wav", "stationery/check_2.wav", "stationery/check_3.wav"],
+	"note_write": ["stationery/check_3.wav", "stationery/check_1.wav"],
+	"task_arrive": ["stationery/slip.wav", "stationery/slip_2.wav"],
+	"paper_stop": ["stationery/stop_1.wav", "stationery/stop_2.wav"],
+	"paper_touch": ["stationery/touch_1.wav", "stationery/touch_2.wav"],
+	"brush_pass": ["stationery/brush_1.wav", "stationery/brush_2.wav", "stationery/brush_3.wav"],
 	"cord_friction": ["cord_friction.wav"],
 	"cord_release": ["cord_release.wav"],
 	"title_hover": ["paper_1.wav", "paper_2.wav"],
@@ -360,6 +366,12 @@ func play(kind: String = "paper", gain_offset_db:float=0.0) -> void:
 	if kind=="cat":cooldown=1.2
 	if kind=="dog":cooldown=1.6
 	if kind=="title_hover":cooldown=.18
+	if kind=="paper_stop":cooldown=.72
+	if kind=="paper_touch":cooldown=.23
+	if kind=="brush_pass":cooldown=.42
+	# The slip coalesces covered steps itself. A second visible save may
+	# legitimately follow after a quick close or a change of language.
+	if kind in ["task_arrive","task_check"]:cooldown=.24
 	if settings_cue:cooldown=0.28
 	if _elapsed - float(_last_played.get(feedback_key, -100.0)) < cooldown: return
 	_last_played[feedback_key] = _elapsed
@@ -391,6 +403,12 @@ func play(kind: String = "paper", gain_offset_db:float=0.0) -> void:
 	elif kind == "journal_clasp": gain = -19.0
 	elif kind == "journal_cover": gain = -16.5
 	elif kind == "journal_turn": gain = -16.0
+	elif kind=="task_arrive":gain=-14.5 if index==0 else -17.0
+	elif kind=="task_check":gain=-14.0
+	elif kind=="note_write":gain=-19.0
+	elif kind=="paper_stop":gain=-17.0 if index==0 else -20.0
+	elif kind=="paper_touch":gain=-23.0
+	elif kind=="brush_pass":gain=-20.0
 	elif kind == "cord_friction": gain = -15.0
 	elif kind == "cord_release": gain = -16.0
 	elif kind == "stamp": gain = -14.0
@@ -500,7 +518,7 @@ func _stream(file: String) -> AudioStream:
 			_streams[file]=AudioStreamWAV.load_from_file(ROOT+file)
 		elif file=="sea_bed.ogg" and FileAccess.file_exists(ROOT+"gentle_ocean_cc0.mp3"):
 			_streams[file]=AudioStreamMP3.load_from_file(ROOT+"gentle_ocean_cc0.mp3")
-		elif file.begins_with("soft_step_") or file.begins_with("tarot/"):
+		elif file.begins_with("soft_step_") or file.begins_with("tarot/") or file.begins_with("stationery/"):
 			_streams[file]=AudioStreamWAV.load_from_file(ROOT+file)
 		elif file=="cat_meow_cc0.mp3":
 			_streams[file]=AudioStreamMP3.load_from_file(ROOT+file)
@@ -543,7 +561,7 @@ func _spawn(kind: String, file: String, gain: float, bus: String, pitch: float =
 
 func _voice_priority(kind: String, bus: String) -> int:
 	if bus==AMBIENT_BUS or kind in ["step","title_hover"]:return 0
-	if kind.begins_with("letter_") or kind in ["sheet_turn","stamp","deliver","camera","recorder_start","recorder_stop","cord_friction","cord_release"]:return 2
+	if kind.begins_with("letter_") or kind in ["task_check","task_arrive","sheet_turn","stamp","deliver","camera","recorder_start","recorder_stop","cord_friction","cord_release"]:return 2
 	return 1
 
 func _make_voice_room(incoming: int) -> bool:

@@ -20,7 +20,7 @@
   },
   "closing_still": {
     "file": "desk_last_frame.webp",
-    "source": "Lossless RGB extraction of frame 517 (zero-based), the last lit frame of solmere_opening.ogv before the cut to black at frame 518."
+    "source": "Lossless WebP of frame 517 (zero-based), the last lit frame of the native interactive video. Before the first word, only the blank writing area comes from desk_before_ink.png."
   },
   "runtime_audio": {
     "file": "solmere_opening_embedded_audio.ogg",
@@ -34,12 +34,12 @@
   },
   "interactive_video": {
     "file": "solmere_opening_playback.ogv",
-    "sha256": "88623d37ba3cabdb4b8f5bbd61faf8944993843a0a0ff1cef430829108676f91",
-    "bytes": 50830855,
-    "dimensions_px": [1600, 900],
+    "sha256": "1899689ab4e38e48c38e16558b26c94ffd55bbc3a23c0e00daecc4504ed406d9",
+    "bytes": 46270156,
+    "dimensions_px": [1280, 720],
     "frame_rate_fps": 30,
     "frame_count": 626,
-    "transform": "Lanczos downscale of the preserved 4K runtime master. Each source frame is encoded independently as Theora, so playback retains all 626 original frame times. Frame 269 uses the preceding night frame in place of a single stray sunset exposure. All other video packets and presentation times are unchanged. The separate original soundtrack is unchanged."
+    "transform": "Direct encode of the supplied film's 626 native 720p frames. No enhancement or rescaling. Theora q9, g1, 30 fps. Preserve the night correction by holding frame 268 for frame 269. The separate original score and archival 4K master are unchanged. Ending shop, shop_light and desk reuse frames 36, 141 and 369."
   },
   "opening_sequence": {
     "order": [

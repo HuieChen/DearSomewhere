@@ -23,7 +23,7 @@ func run()->void:
     var hud:=node("OpenTasks")
     var artwork:=preload("res://scripts/campaign/task_slip.gd").texture("clipped")
     print("TASK_STOCK ",hud.position," ",hud.size," stock ",artwork.get_size())
-    verify(hud.position.is_equal_approx(Vector2(10,132)) and hud.size.is_equal_approx(artwork.get_size()*.420),"counter task paper keeps the street door clear at the enlarged size")
+    verify(hud.position.is_equal_approx(Vector2(10,132)) and is_equal_approx(hud.size.x,artwork.get_width()*.420) and hud.size.y<artwork.get_height()*.420 and hud.sheet==artwork,"counter task paper keeps the street door clear at the enlarged size")
     verify(hud.material==null,"HUD shows the original untextured stock")
     var preview:=hud.get_node("TaskPreview0") as Label
     verify(hud.get_meta("current_task")==host.campaign._task_summary() and not preview.text.is_empty(),"current task is visible without opening the sheet")
@@ -36,7 +36,8 @@ func run()->void:
     verify(node("CurrentTask")!=null and node("NextTaskPage")==null,"one task needs no pagination")
     var page_bounds:=node("TaskSlip").get_global_rect()
     var footer:=node("TasksToBag").get_global_rect()
-    verify(node("TaskSlip").texture==artwork and node("TaskSlip").material==null,"single-row page uses the untextured source artwork")
+    verify(node("TaskSlip").stock_sheet==artwork and node("TaskSlip").material==null and node("TaskSlip").fold==224,"single-row page folds the unused paper without a shader")
+    verify(page_bounds.encloses(footer) and node("CurrentTask").get_global_rect().end.y+12<footer.position.y,"folded footer stays below the current task")
     var field_notes := node("OpenMailRecords") as Button
     var ink_width:=field_notes.get_theme_font("font").get_string_size(field_notes.text,HORIZONTAL_ALIGNMENT_LEFT,-1,field_notes.get_theme_font_size("font_size")).x
     verify(ink_width+field_notes.get_theme_stylebox("normal").get_minimum_size().x<=field_notes.size.x,"field note label fits between the paper margins")
@@ -57,6 +58,10 @@ func run()->void:
     verify(node("TaskPageNumber").text=="1 / 3" and node("PreviousTaskPage").disabled,"first page and start boundary")
     await click_at(node("PreviousTaskPage").get_global_rect().get_center())
     verify(node("TaskPageNumber").text=="1 / 3","a click past the start does not close or turn the page")
+    var folded_center:=page_bounds.get_center()
+    page_bounds=node("TaskSlip").get_global_rect()
+    footer=node("TasksToBag").get_global_rect()
+    verify(page_bounds.get_center().distance_to(folded_center)<1,"opening the full task list keeps the same centre")
     var middle:=page_bounds.get_center()
     await roll_paper(middle,-1)
     await roll_paper(Vector2(1440,370),1)
@@ -90,7 +95,7 @@ func run()->void:
         elif index==1:
             await key(KEY_PAGEDOWN)
     verify(node("TaskPageNumber").text=="3 / 3" and node("NextTaskPage").disabled,"last page and end boundary")
-    verify(node("LastTaskMark")!=null,"latest completion stays available after the pending mail")
+    verify(node("LastTaskMark")==null and node("DailyTaskMarks")!=null,"completed mail leaves the pending list and counts towards the tally")
     for id in ids:verify(seen.count(id)==1,"listed once "+id)
     await shot("tasks-last-"+locale)
     await roll_paper(middle,1)
@@ -101,7 +106,7 @@ func run()->void:
     await click("ClosePaperMap")
     await wait_ready()
     await click("BackToTasks")
-    verify(node("TaskPageNumber").text=="3 / 3" and node("LastTaskMark")!=null,"notes and map return to the same last task")
+    verify(node("TaskPageNumber").text=="3 / 3" and node("LastTaskMark")==null and node("DailyTaskMarks")!=null,"notes and map return to the same pending mail, with history separate")
     await shot("returned-"+locale)
     await key(KEY_PAGEUP)
     verify(node("TaskPageNumber").text=="2 / 3","keyboard goes back one page")
@@ -131,7 +136,7 @@ func run()->void:
         for continuation in node("TaskSlip").find_children("TaskContinuation*","Label",false,false):
             pieces.append(continuation.text)
             verify(continuation.size.y<=72 and continuation.get_line_count()==continuation.get_visible_line_count(),"continued ink fits its printed row")
-        verify(node("TaskSlip").texture==artwork and node("TaskSlip").get_global_rect()==page_bounds and node("TasksToBag").get_global_rect()==footer,"long copy preserves the paper, clip, and footer position")
+        verify(node("TaskSlip").stock_sheet==artwork and node("TaskSlip").get_global_rect().get_center().distance_to(folded_center)<1.0 and node("TaskSlip").get_global_rect().encloses(node("TasksToBag").get_global_rect()),"long copy preserves the clip, centre and footer")
         var next:=node("NextTaskPage")
         if next==null or next.disabled:break
         await key(KEY_PAGEDOWN)
@@ -154,16 +159,14 @@ func run()->void:
         verify(hud.get_node("TaskCaption").text.contains(str(day)),"day %d HUD heading follows the actual day"%day)
         for row in range(3):
             var ink:=hud.get_node("TaskPreview%d"%row) as Label
-            var shaded:=Rect2(769,[394,518,650][row],405,78)
-            var scale:=hud.size.x/artwork.get_width()
-            var source_rect:=Rect2(ink.position/scale+Vector2(688,181),ink.size/scale)
-            if day==1:print("INK ",row," area ",shaded," control ",source_rect," font height ",ink.get_line_height())
-            verify(shaded.encloses(source_rect) and ink.get_line_count()==ink.get_visible_line_count(),"day %d ink stays in shaded slot %d"%[day,row+1])
+            if ink.text.is_empty():continue
+            verify(ink.get_line_count()==ink.get_visible_line_count() and ink.get_rect().end.x+3.0<=node("TaskHudCompletionTick").position.x,"day %d ink stays left of the check %d"%[day,row+1])
+            verify(ink.position.y>=102 and ink.get_rect().end.y<=hud.size.y-37,"day %d line %d fits one continuous action band"%[day,row+1])
         await key(KEY_T)
         var sheet:=node("TaskSlip")
         if not verify(sheet!=null,"open task slip on day %d"%day):quit(1);return
         var next_action:=node("TasksToMap") if node("TasksToMap")!=null else node("TasksToBag")
-        verify(sheet.texture==artwork and sheet.get_global_rect()==page_bounds and next_action!=null and next_action.get_global_rect()==footer,"day %d keeps the original geometry"%day)
+        verify(sheet.stock_sheet==artwork and sheet.get_global_rect().get_center().distance_to(folded_center)<1.0 and next_action!=null and sheet.get_global_rect().encloses(next_action.get_global_rect()),"day %d keeps the original paper and footer alignment"%day)
         await settle(.32)
         await shot("before-handoff-%d-%s"%[day,locale])
         verify(node("CurrentTask").text.contains("Mossner"),"before handoff the slip names the person to talk to on day %d"%day)

@@ -77,6 +77,12 @@ var pending_fibre:=PackedVector2Array()
 var pending_split:=-1
 var pending_pinch:=Vector2.ZERO
 var interrupted:=false
+var resistance_felt:=false
+var pinch_at:=Vector2.ZERO
+var guide_phase:=0.0:
+    set(value):
+        guide_phase=value
+        queue_redraw()
 var start_phase:=0.0
 # A change of grip moves the point of contact, never the amount unwound.
 var grip_phase:=0.0
@@ -102,7 +108,7 @@ func invite_grip(reader:Control)->void:
     # Never advance the knot for the player. Move only the unfastened tail,
     # once, and leave it alone if the player has already started exploring.
     var invitation:=create_tween()
-    invitation.tween_interval(1.65)
+    invitation.tween_interval(.86)
     invitation.tween_callback(func():
         if not is_visible_in_tree() or pulling or opening or rubbed or grip_feedback:return
         if not is_instance_valid(reader) or reader.lifted_once or reader.lift_preview>0.0:return
@@ -262,6 +268,13 @@ func _gui_input(event:InputEvent)->void:
             var offset:=wrapf(_phase(pinch)-start_phase-signed_angle,-PI,PI)
             if absf(offset)<=.42:grip_phase=offset
         pulling=true
+        resistance_felt=false
+        pinch_at=pixel
+        cue.emit("paper_touch")
+        # Suggest the perimeter on first contact without feeding a single
+        # pixel of twine or deciding which way the player will turn.
+        if not rubbed and guide_phase==0.0:
+            create_tween().tween_property(self,"guide_phase",1.0,.85)
         queue_redraw()
         accept_event()
 
@@ -349,6 +362,9 @@ func _track(point:Vector2)->void:
         pending_split=-1
     transfer_left=maxf(0.0,transfer_left-previous.distance_to(hand))
     _trace(WINDING_CENTER+previous+grip_offset,target)
+    if interrupted and not resistance_felt and (WINDING_CENTER+hand).distance_to(pinch_at)>36:
+        resistance_felt=true
+        cue.emit("paper_stop")
     seated=_attached()
     moving_strand=Cord.feed(seated,target,beyond_grip,moving_strand,signed_angle<0.0)
     queue_redraw()
@@ -468,6 +484,15 @@ func _draw()->void:
             elif grip_lift>.01 and not opening:
                 var shade:=Transform2D(0,Vector2(1,2.5*grip_lift))*fibre.slice(16)
                 draw_polyline(shade,Color(.25,.15,.07,.13*grip_lift),4,true)
+            if pulling and not opening and not interrupted and guide_phase<1.0 and unwound<.35:
+                # Two short glints travel around the real paper fasteners.
+                var alpha:=sin(guide_phase*PI)*(1.0-smoothstep(.05,.35,unwound))
+                for side in [-1,1]:
+                    var arc:=PackedVector2Array()
+                    for i in 13:
+                        arc.append(_rim(start_phase+side*(guide_phase*PI-i*.035),94.0))
+                    draw_polyline(arc,Color(.38,.22,.09,.30*alpha),8.0,true)
+                    draw_polyline(arc,Color(1,.91,.64,.90*alpha),4.0,true)
             # A short, quiet highlight shows where an invalid shortcut left
             # the winding. It disappears on contact. No extra button or panel.
             if interrupted and pulling and not opening:

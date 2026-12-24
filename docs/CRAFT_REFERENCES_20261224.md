@@ -45,9 +45,19 @@
 | 作品 | 参考的细节 | 本作的检查 |
 | --- | --- | --- |
 | [Pentiment](https://pentiment.obsidian.net/) | 手稿字体和易读字体可选 | 手写是默认。大字版按段落换算阅读位置，两种字显示同一份原文。 |
-| [Ghost of Tsushima](https://www.playstation.com/en-us/editorial/ghost-of-tsushima-beginners-guide/) | 召唤风时环境给出方向 | 手指移到任务行才显出箭头，离开后纸面安静下来。 |
+| [Ghost of Tsushima](https://www.playstation.com/en-us/editorial/ghost-of-tsushima-beginners-guide/) | 召唤风时环境给出方向 | 有去处的行留一道小箭头，指向时才伸出箭杆。 |
 | [Hades](https://www.supergiantgames.com/blog/hades-updates/) | 上线后仍逐项修订菜单导航 | 复核翻到边界、换手操作、快速返回，检查焦点和视觉位置。 |
 | [God of War Ragnarök](https://www.playstation.com/en-us/games/god-of-war-ragnarok/accessibility/) | 交互提示、可读性和输入选项协同 | 不能翻页时取消可点击手势和悬停声音。 |
 | [The Last of Us Part II](https://www.naughtydog.com/blog/the_last_of_us_part_ii_accessibility_features_detailed) | 重复按键和长按可换成更轻松的操作 | 翻找物品可以按页、滚轮或点击，保留现有键盘路径。 |
 
 另以 [Xbox 界面导航指南](https://learn.microsoft.com/en-us/xbox/accessibility/xbox-accessibility-guidelines/112) 检查控件顺序、返回目标和焦点所在。验收时分别记录同版实机、夹具构造的场景、人工观察和仍待核实的范围。
+
+## 任务、动作与拟音的第二轮对照
+
+| 参考 | 观察 | 本作的取舍 |
+| --- | --- | --- |
+| [Destiny 2 更新 3.0.0.1](https://www.bungie.net/7/en/News/article/49819) | 接到、推进和完成任务都有屏幕内反馈。 | 新目标滑入纸夹，自动画勾后让位给下一件事。对话、收据和转场期间不叠通知。 |
+| [Final Fantasy XIV 游戏手册](https://na.finalfantasyxiv.com/game_manual/view/) · [7.1 更新](https://na.finalfantasyxiv.com/lodestone/topics/detail/9b42b2425f3a680caea3281ccd65c99677cb00e2) | 选任务和选目标可以通往不同操作，日志和地图保留当前目标。 | 点纸夹看详情，按纸上的箭头回到对应的柜台、楼梯、地图或物件。保留原有手记和键盘路径。 |
+| [Bethesda 的任务标记设置](https://help.bethesda.net/app/answers/detail/a_id/63116/~/how-do-i-make-it-so-that-i-can-see-only-one-mission-marker-on-my-map%3F) | 可以只显示当前目标。 | 关着的纸夹只写一个行动，其他信和可选线索放在展开的纸上。 |
+| [Unpacking 拟音分享](https://www.gdcvault.com/play/1027728/-Unpacking-The-Fun-Behind) · [声音制作采访](https://www.gamedeveloper.com/marketing/auditory-tales-from-the-making-of-zen-puzzler-unpacking) | 物件、接触面和同一动作的多种声音共同塑造手感。 | 拿起、受阻、扫掉灰尘、纸张到位和落笔各用不同声音。相邻两次落笔避免用同一条。 |
+| [God of War Ragnarök 交互音](https://sms.playstation.com/stories/god-of-war-ragnarok-accessibility-features) · [The Last of Us Part II 可访问性](https://www.playstation.com/en-us/games/the-last-of-us-part-ii/accessibility/) | 操作状态和已得物件的提示各有触发条件。 | 停在原地、刷过干净的纸面、读档或换语言不反复提示。关闭音效后仍能看见纸边、绳头和落笔。 |

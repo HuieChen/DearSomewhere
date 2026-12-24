@@ -166,7 +166,13 @@ func _ready() -> void:
 	_first_page.name = "BeforeFirstWord"
 	# Decode and build mipmaps while the paper tag lifts. Only the upload
 	# needs the main thread. Direct replay uses the same synchronous fallback.
-	_first_page.texture=desk_sheet if desk_sheet!=null else upload_desk()
+	# Keep the exact original counter, hands and telephone on both sides
+	# of the story. Only the small writing area needs the unmarked plate.
+	_first_page.texture=DESK_FRAME
+	var paper:=ShaderMaterial.new()
+	paper.shader=preload("res://scripts/ui/before_first_word.gdshader")
+	paper.set_shader_parameter("blank_page",desk_sheet if desk_sheet!=null else upload_desk())
+	_first_page.material=paper
 	desk_sheet=null
 	_first_page.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_first_page.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED

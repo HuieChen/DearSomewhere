@@ -68,7 +68,7 @@ func _long_task(fixture:LongTask,tag:String)->void:
 	await settle(.3)
 	var paper:=node("TaskSlip") as TextureRect
 	var label:=node("CurrentTask") as Label
-	verify(paper.texture==Tasks.texture("clipped") and paper.size==Tasks.REGIONS.clipped.size,tag+" the printed sheet keeps its original size")
+	verify(paper.get("stock_sheet")==Tasks.texture("clipped") and paper.size+Vector2(0,paper.get("fold"))==Tasks.REGIONS.clipped.size,tag+" a fold uses the same printed sheet at its original scale")
 	verify(label.get_rect().end.y+18.0<node("TasksToBag").get_rect().position.y,tag+" the task leaves space above the bag action")
 	_verify_action(node("TasksToBag") as Button,tag+" task")
 	if tag.ends_with("1280"):await shot("task-"+tag)

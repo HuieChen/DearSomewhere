@@ -32,6 +32,23 @@ var motion: Tween
 var ink_view:SubViewport
 var ink_ready:=false
 var queued_open:=false
+var blocked:=false
+var edge_motion:Tween
+var lift:=0.0:
+    set(value):
+        lift=value
+        queue_redraw()
+
+func _edge(amount:float)->void:
+    if completing or phase==Phase.READING:return
+    if edge_motion:edge_motion.kill()
+    edge_motion=create_tween().set_trans(Tween.TRANS_SINE)
+    edge_motion.tween_property(self,"lift",amount,.14)
+
+func _show_edge()->void:
+    if dragging or completing or lift>0 or max_travel>0:return
+    _edge(1.0)
+    edge_motion.tween_property(self,"lift",0.0,.36)
 
 func write_page(text:String,english:bool,writer:String="grandmother")->void:
     if phase!=Phase.FOLDED:return
@@ -93,6 +110,10 @@ func configure(next_phase: Phase, leaves:=1) -> void:
         envelope.size = ENVELOPE.size
     mouse_filter = MOUSE_FILTER_IGNORE if phase == Phase.READING else MOUSE_FILTER_STOP
     mouse_default_cursor_shape = CURSOR_DRAG
+    if phase!=Phase.READING and not mouse_entered.is_connected(_edge):
+        mouse_entered.connect(_edge.bind(.78))
+        mouse_exited.connect(_edge.bind(0.0))
+        create_tween().tween_interval(.68).finished.connect(_show_edge)
     _pose(0.0)
 
 func _pose(value: float) -> void:
@@ -113,6 +134,7 @@ func _land(value: float) -> void:
 func _insert_rect() -> Rect2:
     var rect := FOLDED
     rect.position.y = lerpf(lerpf(116.0, -24.0, progress), FOLDED.position.y, rest)
+    rect.position.y -= lift*6.0*(1.0-smoothstep(.0,.32,progress))
     return rect
 
 func _visible_insert(index := 0) -> Rect2:
@@ -138,6 +160,9 @@ func _gui_input(event: InputEvent) -> void:
         if event.pressed:
             _stop_motion()
             dragging = true
+            blocked = false
+            _edge(1.0)
+            cue.emit("paper_touch")
             origin = event.position
             grip_progress = progress
             max_travel = 0.0
@@ -157,6 +182,11 @@ func _track(point: Vector2) -> void:
     max_travel = maxf(max_travel, point.distance_to(origin))
     var dy := point.y - origin.y
     var delta := -dy / 140.0 if phase == Phase.INSIDE else dy / 155.0
+    if not blocked and max_travel>22.0 and delta<-.06 and grip_progress+delta<=0.0:
+        blocked=true
+        cue.emit("paper_stop")
+        _edge(1.45)
+        edge_motion.tween_property(self,"lift",.78,.20)
     _pose(clampf(grip_progress + delta, 0.0, 1.0))
 
 func _notification(what: int) -> void:
@@ -171,6 +201,7 @@ func _stop_motion() -> void:
 func _return_to_rest() -> void:
     _stop_motion()
     motion = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+    _edge(0.0)
     motion.tween_method(_pose, progress, 0.0, .16)
 
 func advance() -> void:
@@ -217,7 +248,7 @@ func _draw() -> void:
     # The two leaves used to coincide exactly, making a closed fold look
     # like one blank sheet. Leave a narrow lip of the same stock showing.
     # Keep the writing covered until the player actually starts unfolding.
-    var lip:=10.0*(1.0-smoothstep(0.0,.32,t))
+    var lip:=(10.0+lift*7.0)*(1.0-smoothstep(0.0,.32,t))
     if lip>.1:
         var edge:=Rect2(x,upper.position.y,width,lip+1.0)
         var sample:=Rect2(FRONT.position,Vector2(FRONT.size.x,FRONT.size.y*edge.size.y/half_height))

@@ -12,17 +12,15 @@ const ROW_CHECK_Y := [431.0,559.0,685.0]
 const ROW_CHECK_X := 1153.5
 const ROW_TOP := [397.0,523.0,653.0]
 const HUD_SCALE := .420
-const HUD_INK := 21
-const HUD_MIN_INK := 19
-const HUD_HEADING := 21
-# A 21-point line needs 32 logical pixels. Centre it inside the
-# original 78-pixel ruling, including the rows that hold a check.
-const HUD_ROW_HEIGHT := 77.0
-const HUD_ROW_CENTERS := [433.0,557.0,689.0]
-# Insets in the supplied 1920px art. Keep a clear channel between ink and tick.
-const HUD_TEXT_LEFT := 783.0
-const HUD_TEXT_RIGHT := 1130.0
-const COMPLETION_INK := Color("396557")
+const HUD_INK := 23
+const HUD_MIN_INK := 20
+const HUD_HEADING := 19
+const HUD_X := 37.0
+const HUD_Y := 102.0
+const HUD_WIDTH := 147.0
+const HUD_LINE := 34.0
+const HUD_ACTION := Color("38271e")
+const COMPLETION_INK := Color("21523e")
 const CHECKLIST_INK := 22
 const ROW_LABEL_WIDTH := 335.0
 const ROW_TEXT_HEIGHT := 72.0
@@ -44,13 +42,54 @@ class TaskPreview extends TextureButton:
     var day:=0
     var condensed:FontVariation
 
+    var sheet:Texture2D
+    var mask:BitMap
+    var line_count:=1
+    var arriving:=false
+    var checked:=false
+    var shown_task:=""
+    var cue_key:=""
+
+    # One objective gets one band, even when it wraps. Retain the supplied
+    # clip and bottom edge, and leave the street below the paper clickable.
+    func _draw()->void:
+        if sheet==null:return
+        var height:=line_count*HUD_LINE+8.0
+        var w:=size.x
+        draw_texture_rect_region(sheet,Rect2(0,0,w,76),Rect2(0,0,558,181))
+        draw_texture_rect_region(sheet,Rect2(0,76,w,22),Rect2(0,181,558,29))
+        draw_texture_rect_region(sheet,Rect2(0,98,w,height),Rect2(0,210,558,82))
+        # Continue the tint across the printed circle. Only a successful
+        # save writes a check. The idle arrow opens details, never completes.
+        draw_texture_rect_region(sheet,Rect2(451*HUD_SCALE,98,29*HUD_SCALE,height),Rect2(402,210,29,82))
+        draw_texture_rect_region(sheet,Rect2(0,98+height,w,37),Rect2(0,548,558,88))
+        if not checked and not campaign.task_hud_mark.is_empty():
+            var at:=tick.get_rect().get_center()
+            var active:=is_hovered() or has_focus(true)
+            var ink:=Color("854128") if active else Color("74492e")
+            ink.a=rows[0].modulate.a
+            at.x+=2.0 if active else 0.0
+            draw_polyline(PackedVector2Array([at+Vector2(-3,-5),at+Vector2(2,0),at+Vector2(-3,5)]),ink,2.5,true)
+
+    func _has_point(point:Vector2)->bool:
+        if not Rect2(Vector2.ZERO,size).has_point(point):return false
+        var pixel:=point/HUD_SCALE
+        if point.y>=size.y-37.0:
+            pixel.y=548.0+(point.y-size.y+37.0)*88.0/37.0
+        elif point.y>=76.0:
+            pixel.y=190.0 if point.y<98.0 else 249.0
+        return mask.get_bitv(Vector2i(pixel).clamp(Vector2i.ZERO,mask.get_size()-Vector2i.ONE))
+
+    func stop_transition()->void:
+        if transition:transition.kill()
+        transition=null
+        arriving=false
+        set_process(false)
+        _ink_opacity(1.0)
+
     func show_current(current_day:int)->void:
-        # Several actions can save behind the same dialogue or receipt.
-        # Check the latest one once. All marks remain in the day's history.
-        if day!=current_day or campaign.task_hud_checks.size()>1:
-            if transition:transition.kill()
-            transition=null
-            set_process(false)
+        if day!=current_day or campaign.task_hud_checks.size()>1 or (arriving and not campaign.task_hud_checks.is_empty()):
+            stop_transition()
             day=current_day
             if campaign.task_hud_checks.size()>1:
                 var latest:String=campaign.task_hud_checks.back()
@@ -58,31 +97,63 @@ class TaskPreview extends TextureButton:
                 campaign.task_hud_checks.append(latest)
         if transition:return
         if campaign.task_hud_checks.is_empty():
-            _print(campaign.task_hud_text,false)
+            _present()
             return
         _print(campaign.task_hud_checks.front(),true)
+        _trace(0.0)
         transition=create_tween()
-        # Write the two strokes on the printed circle only after a saved action.
-        _trace(.0)
-        transition.tween_method(_trace,0.0,1.0,.23).set_trans(Tween.TRANS_SINE)
-        transition.tween_interval(.49)
-        transition.tween_method(_ink_opacity,1.0,0.0,.16)
-        transition.tween_callback(func():
-            campaign.task_hud_checks.pop_front()
-            _print(campaign.task_hud_text,false)
-            _ink_opacity(0.0))
-        transition.tween_method(_ink_opacity,0.0,1.0,.20)
+        transition.tween_callback(_pencil)
+        transition.tween_method(_trace,0.0,1.0,.29).set_trans(Tween.TRANS_SINE)
+        transition.tween_interval(.40)
+        transition.tween_method(_ink_opacity,1.0,0.0,.15)
+        transition.tween_callback(_finish_check)
+        _watch()
+
+    func _pencil()->void:
+        if campaign.task_pencil_pending:
+            campaign.task_pencil_pending=false
+            campaign.host.sound.play("task_check")
+
+    func _finish_check()->void:
+        campaign.task_hud_checks.pop_front()
+        transition=null
+        set_process(false)
+        _present(true)
+
+    func _present(after_check:=false)->void:
+        var current:String=campaign.task_hud_text
+        if checked or current!=shown_task:_print(current,false)
+        var key:String=campaign.task_hud_mark
+        # A reworded direction at the door, a remounted bar or a translation
+        # of the same step is not another new assignment.
+        var fresh:bool=not key.is_empty() and not campaign.task_announced.has(key)
+        if not after_check and not fresh:return
+        arriving=true
+        cue_key=key
+        _ink_opacity(.0)
+        transition=create_tween()
+        if fresh:transition.tween_callback(_rustle)
+        transition.tween_method(_ink_opacity,0.0,1.0,.24).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
         transition.finished.connect(func():
+            arriving=false
             transition=null
             set_process(false)
             show_current(day))
+        _watch()
+
+    func _rustle()->void:
+        if cue_key!=campaign.task_hud_mark or campaign.task_announced.has(cue_key):return
+        campaign.task_announced[cue_key]=true
+        campaign.host.sound.play("task_arrive")
+
+    func _watch()->void:
         set_process(true)
         _process(0.0)
 
     func _process(_delta:float)->void:
         if not transition:return
         # A close-up can cover the slip immediately after the save.
-        var can_see_slip:=is_visible_in_tree() and not is_instance_valid(campaign.host.modal)
+        var can_see_slip:bool=is_visible_in_tree() and not is_instance_valid(campaign.host.modal) and not campaign.host.busy
         if can_see_slip and not transition.is_running():
             transition.play()
         elif not can_see_slip and transition.is_running():
@@ -93,10 +164,15 @@ class TaskPreview extends TextureButton:
         tick.queue_redraw()
 
     func _ink_opacity(opacity:float)->void:
-        for label:Label in rows:label.modulate.a=opacity
+        for label:Label in rows:
+            label.modulate.a=opacity
+            label.position.x=HUD_X-(1.0-opacity)*(4.0 if arriving else 0.0)
+        queue_redraw()
         tick.modulate.a=opacity
 
     func _print(task:String,checked:bool)->void:
+        shown_task=task
+        self.checked=checked
         tick.visible=checked
         _ink_opacity(1.0)
         var sample:=rows[0]
@@ -128,25 +204,33 @@ class TaskPreview extends TextureButton:
                 if fewest<=goal:break
             if fewest<=goal:break
         _shape(layout,task,points,face,locale)
-        sample.add_theme_font_override("font",face)
-        sample.add_theme_font_size_override("font_size",points)
-        var lines_per_row:=2 if 2.0*sample.get_line_height()<=sample.size.y else 1
-        var capacity:=rows.size()*lines_per_row
+        # Balance an unbroken instruction without shrinking its type or
+        # changing an authored line break. A short tail is not a new task.
+        if locale=="en" and goal==1 and fewest>1 and fewest<=rows.size():
+            var available:=layout.width
+            for ratio in [.66,.75,.84,.92,1.0]:
+                layout.width=available*ratio
+                if layout.get_line_count()==fewest:break
+        line_count=clampi(layout.get_line_count(),1,rows.size())
+        size.y=143.0+line_count*HUD_LINE
+        tick.position=Vector2(196,HUD_Y+line_count*HUD_LINE*.5)-tick.size*.5
+        queue_redraw()
+        var capacity:=rows.size()
         for i in rows.size():
             var label:=rows[i]
             label.add_theme_font_override("font",face)
             label.add_theme_font_size_override("font_size",points)
-            label.add_theme_color_override("font_color",COMPLETION_INK if checked else Color("604838"))
-            var lines:=PackedStringArray()
-            for index in range(i*lines_per_row,mini((i+1)*lines_per_row,layout.get_line_count())):
-                var span:=layout.get_line_range(index)
-                var line:=task.substr(span.x,span.y-span.x).strip_edges()
-                if index==capacity-1 and layout.get_line_count()>capacity:
-                    while not line.is_empty() and face.get_string_size(line+"…",HORIZONTAL_ALIGNMENT_LEFT,-1,points).x>layout.width:
-                        line=line.left(line.length()-1).strip_edges()
-                    line+="…"
-                lines.append(line)
-            label.text="\n".join(lines)
+            label.add_theme_color_override("font_color",COMPLETION_INK if checked else HUD_ACTION)
+            if i>=layout.get_line_count():
+                label.text=""
+                continue
+            var span:=layout.get_line_range(i)
+            var line:=task.substr(span.x,span.y-span.x).strip_edges()
+            if i==capacity-1 and layout.get_line_count()>capacity:
+                while not line.is_empty() and face.get_string_size(line+"…",HORIZONTAL_ALIGNMENT_LEFT,-1,points).x>layout.width:
+                    line=line.left(line.length()-1).strip_edges()
+                line+="…"
+            label.text=line
 
     func _shape(layout:TextParagraph,task:String,points:int,face:Font,locale:String)->void:
         layout.clear()
@@ -197,22 +281,24 @@ static func mount(bar:Control,campaign:Node)->void:
     button.set_process(false)
     button.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
     var art:=texture("clipped")
-    button.texture_normal=art
+    button.sheet=art
+    button.mask=clipped_mask
     button.ignore_texture_size=true
     button.stretch_mode=TextureButton.STRETCH_KEEP_ASPECT_CENTERED
-    button.texture_click_mask=clipped_mask
+    button.focus_mode=Control.FOCUS_ALL
     # Both counter rooms share this bar. Leave the centre of the street
     # door (250, 377.5) and the route back to the counter clear.
     var left:=10 if campaign.host.view=="post_office_room" else 33
     UI.place(button,bar,Rect2(Vector2(left,132),art.get_size()*HUD_SCALE))
-    var row:=Rect2((Vector2(808,322)-REGIONS.clipped.position)*HUD_SCALE,Vector2(353,54)*HUD_SCALE)
+    var row:=Rect2(HUD_X,65,168,32)
     var caption:=UI.paper_heading(button,"",row,HUD_HEADING)
     caption.name="TaskCaption"
     UI.contain_caption(caption)
     caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+    caption.add_theme_color_override("font_color",Color("754327"))
     for i in ROW_CHECK_Y.size():
-        var box:=Rect2(HUD_TEXT_LEFT,HUD_ROW_CENTERS[i]-HUD_ROW_HEIGHT*.5,HUD_TEXT_RIGHT-HUD_TEXT_LEFT,HUD_ROW_HEIGHT)
-        var line:=UI.label(button,"",Rect2((box.position-REGIONS.clipped.position)*HUD_SCALE,box.size*HUD_SCALE),HUD_INK,Color("604838"))
+        var box:=Rect2(HUD_X,HUD_Y+i*HUD_LINE,HUD_WIDTH,HUD_LINE)
+        var line:=UI.label(button,"",box,HUD_INK,HUD_ACTION)
         line.name="TaskPreview%d"%i
         line.mouse_filter=Control.MOUSE_FILTER_IGNORE
         line.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
@@ -220,11 +306,19 @@ static func mount(bar:Control,campaign:Node)->void:
         line.add_theme_font_override("font",UI.ACTION_FONT)
         line.add_theme_constant_override("line_spacing",0)
         line.clip_text=true
+        line.add_theme_constant_override("outline_size",0)
         button.rows.append(line)
-    button.tick=_check_mark(button,0,HUD_SCALE,"TaskHudCompletionTick")
+    var tick:=Control.new()
+    tick.name="TaskHudCompletionTick"
+    tick.mouse_filter=Control.MOUSE_FILTER_IGNORE
+    UI.place(tick,button,Rect2(0,0,16,16))
+    tick.draw.connect(func():UI.draw_check(tick,tick.size*.5,1.0,float(tick.get_meta("ink_fraction",1.0))))
+    button.tick=tick
     button.tick.hide()
+    button.size.y=143.0+HUD_LINE
     button.pressed.connect(campaign.host._quickbar_action.bind("tasks"))
     var shade := func():
+        button.queue_redraw()
         var active := button.has_focus() or button.is_hovered()
         button.modulate = Color(.83,.79,.70) if button.button_pressed else (Color(1.08,1.06,1) if active else Color.WHITE)
     for change: Signal in [button.mouse_entered,button.mouse_exited,button.focus_entered,button.focus_exited,button.button_down,button.button_up]:
@@ -236,9 +330,9 @@ static func refresh(button:TaskPreview,campaign:Node)->void:
     var locale:String=campaign.host.preferences.values.language
     if campaign.get_meta("task_preview_language",locale)!=locale:
         campaign.task_hud_checks.clear()
-        if button.transition:button.transition.kill()
-        button.transition=null
-        button.set_process(false)
+        button.stop_transition()
+        button.shown_task=""
+        campaign.task_pencil_pending=false
     campaign.set_meta("task_preview_language",locale)
     var title:String=campaign.host._tr("任务单","Task slip")
     var task:String=campaign._task_summary() if campaign.active() else ""
@@ -250,42 +344,65 @@ static func refresh(button:TaskPreview,campaign:Node)->void:
     var heading:=button.get_node("TaskCaption") as Label
     var day:=int(campaign.journey.state.get("day",0))
     heading.text=campaign.host._tr("第 %d 天 · 任务","Day %d · Tasks")%day if campaign.active() else title
-    # Reserve the entire first shaded row, including the font's descenders.
+    # Keep the day above the entire action, including descenders.
     var title_height:=maxf(heading.size.y,heading.get_combined_minimum_size().y)
-    heading.position.y=button.rows[0].position.y-title_height-2.0
+    heading.position.y=82.0-title_height*.5
     if campaign.task_hud_day!=day:
         campaign.task_hud_checks.clear()
         campaign.task_hud_day=day
+        campaign.task_pencil_pending=false
+        campaign.task_announced.clear()
     campaign.task_hud_text=campaign._short_task(task) if campaign.active() else ""
     campaign.task_hud_mark=campaign._task_hud_expected_mark() if campaign.active() else ""
     button.show_current(day)
 
-static func _check_mark(parent:Control,row:int,scale:float,mark_name:String)->Control:
-    var tick:=Control.new()
-    tick.name=mark_name
-    tick.mouse_filter=Control.MOUSE_FILTER_IGNORE
-    var center:=(Vector2(ROW_CHECK_X,ROW_CHECK_Y[row])-REGIONS.clipped.position)*scale
-    var extent:=Vector2(26,26)*scale
-    UI.place(tick,parent,Rect2(center-extent*.5,extent))
-    if mark_name=="TaskHudCompletionTick":
-        tick.draw.connect(func():UI.draw_check(tick,tick.size*.5,scale*1.65,float(tick.get_meta("ink_fraction",1.0))))
-    else:
-        tick.draw.connect(func():UI.draw_check(tick,tick.size*.5,scale))
-    return tick
-
 class MailLine extends Button:
-    # Follow the original right-hand circle. Keep it empty for a pending task
-    # until the player points to the row, so a link never reads as a check.
+    # An arrow has a destination. Checks are reserved for saved actions.
     var circle:Vector2
 
     func _draw()->void:
-        if disabled or not (is_hovered() or has_focus(true)):return
-        var ink:=Color("385f54")
+        if disabled:return
+        var active:=is_hovered() or has_focus(true)
+        var ink:=Color("21523e") if active else Color("74492e")
         var tip:=circle+Vector2(2 if get_draw_mode()==DRAW_PRESSED else 0,0)
-        draw_line(tip+Vector2(-7,0),tip+Vector2(6,0),ink,2.6,true)
+        if active:draw_line(tip+Vector2(-7,0),tip+Vector2(6,0),ink,2.6,true)
         draw_polyline(PackedVector2Array([tip+Vector2(0,-6),tip+Vector2(6,0),tip+Vector2(0,6)]),ink,2.6,true)
 
 class TaskSheet extends TextureRect:
+    var used_rows:=0
+    var links:Array[int]=[]
+    var stock_sheet:Texture2D
+    var fold:=0
+
+    func fit_sheet(original:Texture2D,slots:int)->void:
+        stock_sheet=original
+        # Fold only wholly unused rulings. All pages of a longer list
+        # keep the same footprint, navigation and reading position.
+        fold=224 if slots==1 else 96 if slots==2 else 0
+        expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+        stretch_mode=TextureRect.STRETCH_KEEP
+        if fold:
+            var top:=AtlasTexture.new()
+            top.atlas=original
+            top.region=Rect2(0,0,558,548-fold)
+            texture=top
+        else:texture=original
+        size=original.get_size()-Vector2(0,fold)
+        position=REGIONS.clipped.position+Vector2(800,456+fold*.5)-FRONT.get_center()
+
+    func _draw()->void:
+        # Empty circles look like work the player must check manually.
+        # Continue the supplied paper or ruling behind non-interactive rows.
+        if fold:
+            draw_texture_rect_region(stock_sheet,Rect2(0,548-fold,558,88),Rect2(0,548,558,88))
+        for i in (used_rows if fold else ROW_CHECK_Y.size()):
+            if i in links:continue
+            var y:float=ROW_CHECK_Y[i]-REGIONS.clipped.position.y
+            if i>=used_rows:
+                draw_texture_rect_region(stock_sheet,Rect2(74,y-46,420,92),Rect2(74,303,420,21))
+            else:
+                draw_texture_rect_region(stock_sheet,Rect2(451,y-16,29,32),Rect2(411,y-16,29,32))
+
     func _input(event:InputEvent)->void:
         if not event is InputEventMouseButton:return
         var direction:=UI.paper_step(event,self)
@@ -317,6 +434,7 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
     var active_id:String = journey.current_id()
     var counter_label:String=campaign.counter_work_label()
     var action_row:Button
+    var current_slot:=-1
     var mail_ids:Array[String]=[active_id if active_id not in campaign.State.PERSONAL_LETTERS and campaign.has_current_bag_item() else ""]
     var suggestion:String=campaign.route_suggestion()
     var ask_row:=-1
@@ -364,10 +482,7 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
             rows.append(box_clue)
         mail_ids.append("")
     var marks: Array = journey.state.get("task_marks",{}).get(str(int(journey.state.day)),[])
-    var last_mark_row := -1
-    if not marks.is_empty():
-        last_mark_row=rows.size()
-        rows.append(Marks.describe(campaign,str(marks.back())))
+    # Saved work belongs to the daily tally, never the pending queue.
     var slots:Array[Dictionary]=[]
     for entry in rows.size():
         var text:=rows[entry]
@@ -385,13 +500,10 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
     var visible_rows:=mini(page_size, slots.size()-first)
     var paper:=TaskSheet.new()
     paper.name="TaskSlip"
+    paper.used_rows=visible_rows
     paper.mouse_filter=Control.MOUSE_FILTER_IGNORE
     root.add_child(paper)
-    paper.texture=texture("clipped")
-    paper.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
-    paper.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-    paper.position=region.position+Vector2(800,456)-FRONT.get_center()
-    paper.size=region.size
+    paper.fit_sheet(texture("clipped"),slots.size())
     UI.reading_scale(paper,1.22)
     var captions:Array[Label]=[]
     for i in visible_rows:
@@ -399,6 +511,7 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
         var entry:int=slot.entry
         var center_y:float=ROW_CHECK_Y[i]-region.position.y
         var caption:=UI.label(paper,"",Rect2(794-region.position.x,center_y-ROW_TEXT_HEIGHT*.5,ROW_LABEL_WIDTH,ROW_TEXT_HEIGHT),CHECKLIST_INK)
+        caption.add_theme_color_override("font_color",HUD_ACTION)
         caption.name="CurrentTask" if entry==0 else "PendingTask%d"%entry
         if not slot.first:caption.name="TaskContinuation%d"%(first+i)
         caption.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
@@ -421,29 +534,12 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
                 caption.size.x=roundf(ROW_LABEL_WIDTH*ratio)
                 if caption.get_line_count()==2:break
         captions.append(caption)
-        if entry==last_mark_row:
-            caption.add_theme_color_override("font_color",Color("396557"))
-        if entry==last_mark_row and slot.first:
-            caption.name="LastTaskMark"
-            _check_mark(paper,i,1.0,"TaskCompletionTick")
+        if slot.first and entry==0:current_slot=i
         if slot.first and entry<mail_ids.size() and not mail_ids[entry].is_empty():
             var label_text:String = host._bag_mail_label(mail_ids[entry],journey.event(mail_ids[entry]))
-            var pick := MailLine.new()
-            preload("res://scripts/campaign/daily_mail_desk.gd").bare(pick)
-            pick.name = "FindMail_" + mail_ids[entry]
+            var pick:=_link_row(paper,i,"FindMail_"+mail_ids[entry],rows[entry])
             pick.accessibility_name = host._tr("在背包里看%s","Find %s in the bag") % label_text
-            pick.accessibility_description=rows[entry]
-            pick.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-            # Follow the painted row, leaving equal paper insets at either
-            # end. The first character stays clear of the hover tint's edge.
-            var target:=Rect2(Vector2(775,ROW_TOP[i])-region.position,Vector2(393,72))
-            UI.place(pick,paper,target)
-            pick.circle=Vector2(ROW_CHECK_X-region.position.x,center_y)-pick.position
-            pick.add_theme_stylebox_override("pressed",UI.ink_focus(Color("42675434")))
-            pick.add_theme_stylebox_override("focus",UI.ink_focus(Color("8d68412b")))
-            pick.add_theme_stylebox_override("hover",UI.ink_focus(Color("8d684119")))
             if entry==0 and (not counter_label.is_empty() or journey.token()=="music_found:0"):
-                # Before finding the card there is nothing to find in the bag.
                 action_row=pick
             else:
                 pick.pressed.connect(host._bag.bind(mail_ids[entry],true,true))
@@ -455,9 +551,10 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
     UI.contain_caption(title)
     title.text=host._tr("第 %d 天 · 任务","Day %d · Tasks")%int(journey.state.day)
     if not marks.is_empty():
-        var tally_pos:=Vector2(728,738)
+        var tally_pos:=Vector2(728,738-paper.fold)
         var tally:=UI.label(paper,"",Rect2(tally_pos-region.position,Vector2(137,36)),20,Color("396557"))
         tally.name="DailyTaskMarks"
+        tally.accessibility_description=Marks.describe(campaign,str(marks.back()))
         tally.add_theme_font_override("font",UI.ACTION_FONT)
         tally.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
         UI.contain_caption(tally)
@@ -515,16 +612,28 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
         action_name="TasksToInspect"
         caption_text=host._tr("到柜台查看","Inspect mail")
         next_action=campaign.open_current
-    var bag:=UI.tool_action(paper,caption_text,Rect2(Vector2(874,729)-region.position,Vector2(159,52)),next_action)
+    var bag:=UI.tool_action(paper,caption_text,Rect2(Vector2(874,729-paper.fold)-region.position,Vector2(159,52)),next_action)
     UI.fit_action(bag,24)
     if resume_reading:
         bag.accessibility_name=host._tr("继续读艾琳的信","Resume reading Irene’s letter")
     bag.name=action_name
+    # Let a click on the direction do what its footer already offers.
+    # At the counter, resume the actual paper without adding private mail
+    # to bag listings, and keep the separate bag shortcut available.
+    if current_slot>=0 and mail_ids[0].is_empty():
+        var at_counter:bool=host.view=="post_office_room" and host.post_office_room_index==0
+        var pickup:bool=at_counter and campaign._morning_seen() and campaign._awaiting_pickup()
+        var letter:bool=at_counter and journey.token() in ["grandmother:2","grandmother:3"]
+        if action_name!="TasksToBag" or pickup or letter:
+            action_row=_link_row(paper,current_slot,"FollowTask",rows[0])
+            if action_name=="TasksToBag":
+                next_action=campaign.open_current
+                caption_text=rows[0]
     if action_row!=null:
         action_row.accessibility_name=caption_text
         action_row.pressed.connect(next_action)
     root.set_meta("resume_task_sheet",resume)
-    var notes:=UI.tool_action(paper,host._tr("随信手记","Notes"),Rect2(Vector2(1046,729)-region.position,Vector2(160,52)),campaign.show_mail_records.bind(0.0,false,0.0,resume))
+    var notes:=UI.tool_action(paper,host._tr("随信手记","Notes"),Rect2(Vector2(1046,729-paper.fold)-region.position,Vector2(160,52)),campaign.show_mail_records.bind(0.0,false,0.0,resume))
     notes.name="OpenMailRecords"
     notes.accessibility_name=host._tr("随信手记","Field notes")
     if page_count>1:
@@ -556,6 +665,22 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
         for caption:Label in captions:
             caption.modulate.a=.60
             ink.tween_property(caption,"modulate:a",1.0,.13)
+
+static func _link_row(paper:TaskSheet,i:int,id:String,description:String)->MailLine:
+    var pick:=MailLine.new()
+    preload("res://scripts/campaign/daily_mail_desk.gd").bare(pick)
+    pick.name=id
+    pick.accessibility_description=description
+    pick.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+    var region:Rect2=REGIONS.clipped
+    var target:=Rect2(Vector2(775,ROW_TOP[i])-region.position,Vector2(393,72))
+    UI.place(pick,paper,target)
+    paper.links.append(i)
+    pick.circle=Vector2(ROW_CHECK_X,ROW_CHECK_Y[i])-region.position-pick.position
+    pick.add_theme_stylebox_override("pressed",UI.ink_focus(Color("42675434")))
+    pick.add_theme_stylebox_override("focus",UI.ink_focus(Color("8d68412b")))
+    pick.add_theme_stylebox_override("hover",UI.ink_focus(Color("8d684119")))
+    return pick
 
 static func _page_shortcut(button:Button,key:Key)->void:
     var press:=InputEventKey.new()

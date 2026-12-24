@@ -241,6 +241,11 @@ func _map_trial()->void:
     await click("MapEnvelope1")
     await key(KEY_ESCAPE)
     if not verify(node("MapEnvelope1")!=null and node("WorkingMail").lifted==null,"cancel only the held envelope"):return
+    var chart:=node("WorkingMail")
+    var before_page:int=chart.map._source_index
+    var writing:Array[String]=[]
+    host.sound.cue_played.connect(func(kind:String,_file:String):
+        if kind=="note_write":writing.append(kind))
     await _hold(_mid("MapEnvelope1"),_mid("Map_lookout"))
     _check_grip(_mid("Map_lookout"))
     await shot("preview-lookout")
@@ -255,4 +260,10 @@ func _map_trial()->void:
     await _mouse(sign,false)
     await settle(.5)
     verify(host.campaign.current_hunch()=="lookout" and j.load_journey() and j.work("anonymous").hypothesis=="lookout","only the last drop survives reload")
+    verify(chart==node("WorkingMail") and chart.map._source_index==before_page,"same active envelope keeps the map and witness page")
+    verify(writing.size()==1,"one stroke for a revised guess")
+    var saved:=FileAccess.get_file_as_bytes(j.path)
+    await slide_on_desk(_mid("MapEnvelope1"),_mid("Map_lookout"))
+    await settle(.36)
+    verify(chart==node("WorkingMail") and writing.size()==1 and FileAccess.get_file_as_bytes(j.path)==saved,"same roof again does not rebuild, rewrite or repeat")
     await shot("saved-lookout")

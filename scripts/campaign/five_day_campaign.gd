@@ -134,6 +134,8 @@ var task_hud_day:=0
 var task_hud_text:=""
 var task_hud_mark:=""
 var task_hud_checks:Array[String]=[]
+var task_announced:Dictionary={}
+var task_pencil_pending:=false
 # Keep a single keyboard target for the errand. Only the inked part of
 # its picture catches the pointer, just like the ordinary chat prompt.
 class StreetInvitation extends Button:
@@ -712,6 +714,8 @@ func sync_time()->void:
 
 func begin_arrival(spread_arrival:bool=false)->void:
     task_hud_checks.clear()
+    task_announced.clear()
+    task_pencil_pending=false
     if journey.state.get("intro_seen",false):
         await host._post_office_room(int(journey.state.get("room",0)),spread_arrival)
         return
@@ -862,6 +866,10 @@ func _location_snapshot()->Dictionary:
 func resume()->bool:
     if not journey.load_journey():host._show_save_problem(localized_error(journey.last_error));return false
     task_hud_checks.clear()
+    task_pencil_pending=false
+    task_hud_day=int(journey.state.day)
+    task_announced.clear()
+    task_announced[_task_hud_expected_mark()]=true
     host.core.new_game()
     if journey.state.get("exploration") is Dictionary:host.core.state=journey.state.exploration.duplicate(true)
     sync_time()
@@ -896,7 +904,9 @@ func at(place:String)->bool:
 func _task_hud_completed(key:String)->void:
     if key=="step:somewhere:0":return
     var completed:=task_hud_text if key==task_hud_mark else TaskSlip.Marks.describe(self,key)
-    if not completed.is_empty():task_hud_checks.append(completed)
+    if not completed.is_empty() and not key.begins_with("memory:") and key!="bone":
+        task_hud_checks.append(completed)
+        task_pencil_pending=true
     _refresh_task_caption()
 
 func _task_hud_expected_mark()->String:
@@ -3324,6 +3334,8 @@ func _short_task(full:String)->String:
         if at("post_office") and host.post_office_room_index==0:
             return host._tr("找 Mossner","Meet Mossner")
         return host._tr("邮局柜台找 Mossner","Meet Mossner at the counter")
+    if token=="war_letter:1" and not at("post_office") and full==map_letter_note():
+        return host._tr("回邮局\n读艾琳的信。","Read Irene’s letter at the post office.")
     if token=="war_letter:1" and at("post_office"):
         var letter:Dictionary=journey.work("war_letter").get("answer",{})
         if not letter.get("extracted",false) and not letter.get("flap_open",false):
@@ -3374,7 +3386,7 @@ func _short_task(full:String)->String:
         match str(journey.work("grandmother").get("answer",{}).get("handling","sealed")):
             "inside":return host._tr("捏住纸边抽信","Pull out the letter")
             "folded":return host._tr("展开信纸","Unfold the letter")
-        return host._tr("绕开上方纸扣","Unwind the top button")
+        return host._tr("沿两颗纸扣\n同向绕两圈","Circle both\nbuttons twice")
     if can_inspect_here():
         var work:Dictionary=journey.work(journey.current_id()).get("answer",{})
         var insert:=Paper.CaseLeaf.pending_title(token,work,host.preferences.values.language=="en")
@@ -3448,7 +3460,7 @@ func _task_summary()->String:
         match str(journey.work("grandmother").get("answer",{}).get("handling","sealed")):
             "inside":return host._tr("捏住纸边，抽出外婆的信。","Pull Grandma’s letter out by the edge.")
             "folded":return host._tr("展开外婆折好的信纸。","Unfold Grandma’s letter.")
-        return host._tr("捏住绳头，把上面纸扣的绳圈绕松。","Unwind the cord from the top button.")
+        return host._tr("捏住绳头，绕着两颗纸扣朝同一方向转两圈。","Loop the cord twice around both buttons.")
     if not _morning_seen():
         if host.view=="post_office_room" and host.post_office_room_index==0:
             return host._tr("找 Mossner 取今天的信。","Ask Mossner for today’s mail.")
