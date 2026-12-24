@@ -34,62 +34,36 @@ static func prepare_clipped()->void:
         Bitmap.prepare_image(STOCK+"clipped.png",false,Rect2i(REGIONS.clipped))
 
 
-# A line on the same stationery as the receipt. Its landing point is the
-# actual task row. It has no input region and never takes keyboard focus.
-class HomewardNote extends Control:
-    var on_counter:=false
+# A curl on the ruled part of the existing sheet. The clip, heading and
+# actual button stay put. The right edge lifts just before the left edge.
+class PaperCurl extends Control:
+    var progress:=0.0
 
-    func write(words:String,at_counter:bool)->void:
-        on_counter=at_counter
-        name="HomewardNote"
-        mouse_behavior_recursive=Control.MOUSE_BEHAVIOR_DISABLED
-        var points:=30
-        var font:Font=UI.ACTION_FONT
-        while points>22 and font.get_string_size(words,HORIZONTAL_ALIGNMENT_LEFT,-1,points).x>580:
-            points-=1
-        var width:=ceilf(font.get_string_size(words,HORIZONTAL_ALIGNMENT_LEFT,-1,points).x)+124
-        # On the first visit Mossner stands in the centre. Set the note
-        # on the empty wood between the parcels and the magnifying glass.
-        var wrap:=at_counter and width>550
-        size=Vector2(550,126) if wrap else Vector2(width,82)
-        pivot_offset=size*.5
-        UI.paper_shadow(self,size,.33)
-        UI.painted_stock(self)
-        # Assign the text only after setting the line width. A zero-width
-        # label would retain a tall minimum height.
-        var ink:=UI.label(self,"",Rect2(94,0,size.x-110,size.y),points,HUD_ACTION)
-        ink.add_theme_font_override("font",font)
-        ink.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-        ink.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART if wrap else TextServer.AUTOWRAP_OFF
-        ink.text=words
-        ink.draw.connect(_postmark.bind(ink))
-
-    func _postmark(ink:Label)->void:
-        var center:=Vector2(-50,size.y*.5)
-        var blue:=Color("455a72")
-        ink.draw_arc(center,23,0,TAU,48,blue,2.0,true)
-        # The inside of the crescent cuts back along the same two tips.
-        var moon:=PackedVector2Array()
-        for i in 25:moon.append(center+Vector2.from_angle(deg_to_rad(-108-i*9))*14)
-        for i in range(1,18):moon.append(center+Vector2(7,-5)+Vector2.from_angle(deg_to_rad(72+i*8))*14)
-        ink.draw_colored_polygon(moon,blue)
-        ink.draw_circle(center+Vector2(9,-7),2.2,blue,true,-1,true)
-        for y in [-6,0,6]:
-            var wave:=PackedVector2Array()
-            for x in 25:wave.append(center+Vector2(15+x,y+1.5*sin(x*TAU/24.0)))
-            ink.draw_polyline(wave,blue,1.6,true)
-
-    func float_to_row(t:float,slot:Vector2)->void:
-        var start:=(Vector2(760,722) if on_counter else Vector2(800,360))-get_parent_control().global_position
-        var travel:=smoothstep(0,1,t)
-        var lift:=4.0*travel*(1.0-travel)
-        var rise:=smoothstep(-1,0,t)
-        var arc:=32.0 if on_counter else -89.0
-        var at:=start.lerp(slot,travel)+Vector2(0,18*(1.0-rise)+arc*lift)
-        position=at-pivot_offset
-        rotation=deg_to_rad(-2.4*(1.0-rise)-5.0*lift)
-        scale=Vector2.ONE*lerpf(.97+.03*rise,minf(.50,175/size.x),travel)
-        modulate.a=rise*(1.0-smoothstep(.76,1,t))
+    func _draw()->void:
+        var p:=progress
+        if p<=0.0 or p>=1.0:return
+        var width:=size.x
+        var from_x:=width*(1.0-smoothstep(.0,.48,p))
+        var left:=size.y*(1.0-smoothstep(.32,1.0,p))
+        var right:=size.y*(1.0-smoothstep(.0,.91,p))
+        var bend:=sin(PI*p)
+        var rim:=PackedVector2Array()
+        var back:=PackedVector2Array()
+        for i in 17:
+            var t:=i/16.0
+            var x:=lerpf(from_x,width,t)
+            var y:=lerpf(left,right,t)+4.0*bend*sin(t*PI)
+            var depth:=minf(y,32.0*bend*(.72+.28*t)*(1.0-(1.0-t)*(1.0-smoothstep(.30,.61,p))))
+            rim.append(Vector2(x,y))
+            if depth>.001:back.append(Vector2(x,y-depth))
+        # The soft shadow follows the free edge, not the entire button.
+        draw_polyline(rim,Color(.38,.21,.09,.21*bend),5.0,true)
+        back.reverse()
+        var face:=rim+back
+        var colors:=PackedColorArray()
+        for i in face.size():colors.append(Color("e0ab67") if i<rim.size() else Color("fff5d7"))
+        draw_polygon(face,colors)
+        draw_polyline(back,Color(1.0,.98,.86,bend),1.6,true)
 
 
 class TaskPreview extends TextureButton:
@@ -144,14 +118,18 @@ class TaskPreview extends TextureButton:
     var checked:=false
     var shown_task:=""
     var cue_key:=""
-    var home_note:HomewardNote
+    const TURN_DURATION:=1.30
+    var curl:PaperCurl
+    var old_height:=0.0
+    var turn_seconds:=0.0
+    var moon_space:=0.0
     var home_text:=""
 
     # One objective gets one band, even when it wraps. Retain the supplied
     # clip and bottom edge, and leave the street below the paper clickable.
     func _draw()->void:
         if sheet==null:return
-        var height:=line_count*HUD_LINE+8.0
+        var height:=size.y-135.0
         var w:=size.x
         draw_texture_rect_region(sheet,Rect2(0,0,w,76),Rect2(0,0,558,181))
         draw_texture_rect_region(sheet,Rect2(0,76,w,22),Rect2(0,181,558,29))
@@ -160,6 +138,7 @@ class TaskPreview extends TextureButton:
         # save writes a check. The idle arrow opens details, never completes.
         draw_texture_rect_region(sheet,Rect2(451*HUD_SCALE,98,29*HUD_SCALE,height),Rect2(402,210,29,82))
         draw_texture_rect_region(sheet,Rect2(0,98+height,w,37),Rect2(0,548,558,88))
+        if home_route and not checked:_draw_moon()
         if not checked and (home_route or not campaign.task_hud_mark.is_empty()):
             var at:=tick.get_rect().get_center()
             var active:=is_hovered() or has_focus(true)
@@ -167,6 +146,43 @@ class TaskPreview extends TextureButton:
             ink.a=rows[0].modulate.a
             at.x+=2.0 if active else 0.0
             draw_polyline(PackedVector2Array([at+Vector2(-3,-5),at+Vector2(2,0),at+Vector2(-3,5)]),ink,2.5,true)
+
+    # The sleepy moon is part of the day's heading, never a second target.
+    func _draw_moon()->void:
+        var t:=turn_seconds if not home_text.is_empty() else TURN_DURATION
+        if t<=.48:return
+        var drop:=smoothstep(.48,.78,t)
+        var land:=smoothstep(.72,.80,t)-smoothstep(.80,.94,t)
+        var hop:=smoothstep(.80,.96,t)-smoothstep(.96,1.16,t)
+        var center:=Vector2(193,79-16*(1.0-drop)+2*land-3*hop)
+        var stretch:=Vector2(1+.12*land-.04*hop,1-.14*land+.06*hop)
+        var angle:=deg_to_rad(-22.0+15.0*drop+6.0*land-3.0*hop)
+        draw_set_transform(center,angle,stretch*(.60+.4*drop))
+        var ink:=Color("3b526e")
+        ink.a=smoothstep(.48,.62,t)
+        draw_circle(Vector2.ZERO,17,ink,false,1.8,true)
+        draw_circle(Vector2.ZERO,14,ink,true,-1,true)
+        var moon:=PackedVector2Array()
+        for i in 25:moon.append(Vector2.from_angle(deg_to_rad(-108-i*9))*10.8)
+        for i in range(1,18):moon.append(Vector2(5.4,-3.9)+Vector2.from_angle(deg_to_rad(72+i*8))*10.8)
+        draw_colored_polygon(moon,Color(1.0,.85,.49,ink.a))
+        draw_arc(Vector2(-6,0),2.2,.12*PI,.88*PI,10,ink,1.45,true)
+        draw_circle(Vector2(-6.5,4),1.5,Color(.95,.54,.38,ink.a),true,-1,true)
+        _star(Vector2(6,-4),3.9,Color(1,.94,.69,ink.a))
+        draw_set_transform(Vector2.ZERO)
+        # A pair of short, staggered twinkles, then a quiet mark for the route.
+        for i in 2:
+            var age:=t-.76-.11*i
+            var flash:=smoothstep(0,.12,age)*(1.0-smoothstep(.12,.40,age))
+            if flash>.01:
+                var at:=Vector2(169 if i==0 else 215,70-9*smoothstep(0,.40,age))
+                _star(at,flash*(6-i),Color("c4782d"))
+
+    func _star(at:Vector2,r:float,ink:Color)->void:
+        var points:=PackedVector2Array()
+        for k in 8:
+            points.append(at+Vector2.from_angle(k*PI*.25)*r*(1.0 if k%2==0 else .36))
+        draw_colored_polygon(points,ink)
 
     func _has_point(point:Vector2)->bool:
         if not Rect2(Vector2.ZERO,size).has_point(point):return false
@@ -179,7 +195,7 @@ class TaskPreview extends TextureButton:
 
     func stop_transition()->void:
         if transition:transition.kill()
-        _put_away_note()
+        _clear_turn()
         transition=null
         arriving=false
         set_process(false)
@@ -209,13 +225,9 @@ class TaskPreview extends TextureButton:
         transition.tween_method(_trace,0.0,1.0,.29).set_trans(Tween.TRANS_SINE)
         if not last.is_empty():
             home_text=accessibility_description
-            transition.tween_callback(_unfold_route)
-            transition.tween_method(_move_route,-1.0,0.0,.26)
-            transition.tween_interval(1.46 if campaign.host.preferences.values.language=="en" else 1.04)
-            transition.tween_callback(func():campaign.host.sound.play("task_arrive",-2.0))
-            transition.tween_method(_move_route,0.0,1.0,.66)
-            transition.parallel().tween_method(_ink_opacity,1.0,0.0,.16).set_delay(.44)
-            transition.tween_callback(_put_away_note)
+            old_height=size.y
+            transition.tween_method(_turn_sheet,0.0,TURN_DURATION,TURN_DURATION)
+            transition.parallel().tween_callback(func():campaign.host.sound.play("task_arrive",-2.0)).set_delay(.25)
         else:
             transition.tween_interval(.40)
             transition.tween_method(_ink_opacity,1.0,0.0,.15)
@@ -231,21 +243,54 @@ class TaskPreview extends TextureButton:
         var token:=str(marks.back()).trim_prefix("step:")
         return "" if campaign.journey.event(token.get_slice(":",0)).get("optional",false) else token
 
-    func _unfold_route()->void:
-        home_note=HomewardNote.new()
-        add_child(home_note)
-        home_note.write(home_text,campaign.host.view=="post_office_room" and campaign.host.post_office_room_index==0)
-        _move_route(-1.0)
+    func _turn_sheet(t:float)->void:
+        turn_seconds=t
+        if t>=.38 and checked:
+            _print(campaign.task_hud_text,false)
+        var grow:=smoothstep(.38,.80,t)
+        size.y=lerpf(old_height,143.0+line_count*HUD_LINE,grow)
+        var ink:=1.0-smoothstep(.15,.38,t) if checked else smoothstep(.47,.79,t)
+        _ink_opacity(ink)
+        for i in rows.size():
+            var y:=HUD_Y+i*HUD_LINE
+            if checked:
+                rows[i].position.y=y-6.0*(1.0-ink)
+                continue
+            # Let the second line follow the lower edge as the row grows.
+            # Keep its baseline inside the ruling even on a slow frame.
+            var appear:=smoothstep(.47+.16*i,.79+.115*i,t)
+            rows[i].position.y=minf(y+4.0*(1.0-appear),size.y-37.0-HUD_LINE)
+            rows[i].modulate.a=appear
+        $TaskCaption.position.x=HUD_X-moon_space*smoothstep(.30,.70,t)
+        var p:=smoothstep(.06,.77,t)
+        if p>.02 and p<.98:
+            if curl==null:
+                curl=PaperCurl.new()
+                curl.name="TaskPaperCurl"
+                curl.mouse_behavior_recursive=Control.MOUSE_BEHAVIOR_DISABLED
+                add_child(curl)
+                curl.position=Vector2(34,99)
+            curl.size=Vector2(170,size.y-137)
+            curl.progress=p
+            curl.queue_redraw()
+        elif curl!=null:
+            _remove_curl()
 
-    func _move_route(t:float)->void:
-        home_note.float_to_row(t,Vector2(size.x*.5,tick.get_rect().get_center().y))
+    func _remove_curl()->void:
+        if curl==null:return
+        curl.hide()
+        curl.queue_free()
+        curl=null
 
-    func _put_away_note()->void:
+    func _clear_turn()->void:
+        if home_text.is_empty():return
+        _remove_curl()
         home_text=""
-        if not is_instance_valid(home_note):return
-        home_note.hide()
-        home_note.queue_free()
-        home_note=null
+        turn_seconds=0.0
+        $TaskCaption.position.x=HUD_X-(moon_space if home_route else 0.0)
+        size.y=143.0+line_count*HUD_LINE
+        for i in rows.size():rows[i].position.y=HUD_Y+i*HUD_LINE
+        _ink_opacity(1.0)
 
     func receipt_kept()->void:
         # Own the release frame so the generic button rustle gives way to
@@ -261,7 +306,11 @@ class TaskPreview extends TextureButton:
         campaign.task_hud_checks.pop_front()
         transition=null
         set_process(false)
-        _present(true)
+        # A turned sheet has already revealed the new ink. Starting the
+        # usual arrival fade here would make it blink off for a second time.
+        var turned:=not home_text.is_empty()
+        _clear_turn()
+        _present(not turned)
 
     func _present(after_check:=false)->void:
         var current:String=campaign.task_hud_text
@@ -297,13 +346,12 @@ class TaskPreview extends TextureButton:
         if not transition:return
         # A close-up can cover the slip immediately after the save.
         var can_see_slip:bool=is_visible_in_tree() and not is_instance_valid(campaign.host.modal) and not campaign.host.busy
-        # Once the player acts, a half-read reminder must not reappear in
-        # front of their next conversation or fly in from the wrong room.
+        # Acting on the route settles the page without replaying the turn.
         if not home_text.is_empty():
             var modal:Control=campaign.host.modal
             var already_read:=is_instance_valid(modal) and modal.name in [&"CampaignTasks",&"MapInspection"]
             if already_read or home_text!=accessibility_description or (not can_see_slip and not campaign.task_pencil_pending):
-                stop_transition()
+                transition.kill()
                 campaign.task_pencil_pending=false
                 _finish_check()
                 return
@@ -326,6 +374,7 @@ class TaskPreview extends TextureButton:
     func _print(task:String,checked:bool)->void:
         shown_task=task
         self.checked=checked
+        $TaskCaption.position.x=HUD_X-(moon_space if home_route and not checked else 0.0)
         tick.visible=checked
         _ink_opacity(1.0)
         var sample:=rows[0]
@@ -528,6 +577,9 @@ static func refresh(button:TaskPreview,campaign:Node)->void:
     campaign.task_hud_mark=campaign._task_hud_expected_mark() if campaign.active() else ""
     # The route is still clickable once there is no delivery left to mark.
     button.home_route=campaign.active() and day<5 and campaign.host.view!="postal_loft" and campaign.journey.current_id().is_empty() and campaign.journey.day_complete()
+    button.moon_space=20.0 if locale=="en" else 12.0
+    if button.home_text.is_empty():
+        heading.position.x=HUD_X-(button.moon_space if button.home_route and not button.checked else 0.0)
     button.show_current(day)
 
 class MailLine extends Button:

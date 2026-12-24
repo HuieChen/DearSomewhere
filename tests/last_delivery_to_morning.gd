@@ -3,6 +3,8 @@ extends "res://tests/loft_bedtime_input.gd"
 ## the next counter, every action uses the game's actual controls.
 var recording := false
 var night_seen := false
+var curl_seen := false
+var in_task_slip := true
 var black_seen := false
 var dim_seen := false
 var room_hidden := true
@@ -61,15 +63,30 @@ func _record() -> void:
     if (image.save_png(evidence+path) if on_black else image.save_jpg(evidence+path,.94))!=OK:
         push_error("Cannot write "+path)
         return
-    var note:=node("HomewardNote")
-    var note_center:=note.get_global_transform()*note.pivot_offset if note!=null else Vector2.ZERO
+    var slip:=node("OpenTasks")
+    var curl:=node("TaskPaperCurl")
+    var elapsed:=0.0
+    var height:=0.0
+    var ink:=0.0
+    if slip!=null:
+        elapsed=slip.turn_seconds
+        height=slip.size.y
+        ink=slip.rows[0].modulate.a
+        if elapsed>0 and not slip.checked:
+            for line:Label in slip.rows:
+                if not line.text.is_empty() and line.modulate.a>.001:
+                    in_task_slip=in_task_slip and line.get_rect().end.y<=height-37.0+.01
+    if curl!=null:
+        curl_seen=true
+        in_task_slip=in_task_slip and curl.get_parent()==slip and slip.get_global_rect().encloses(curl.get_global_rect()) and curl.mouse_behavior_recursive==Control.MOUSE_BEHAVIOR_DISABLED
+    in_task_slip=in_task_slip and node("HomewardNote")==null
     if on_black:
         room_hidden=room_hidden and surface.coverage==1.0 and image.get_pixel(690,374).v==0.0 and image.get_pixel(50,128).v==0.0
         if progress<.432 and image.get_pixel(800,450).v==0:dim_seen=true
         if progress>.69 and progress<.76:night_seen=true
         if progress>=.999 and image.get_pixel(800,450).v==0:black_seen=true
     sequence.append({"path":path,"ms":stamp,"phase":phase,"sleep":progress,
-        "paper_x":note_center.x,"paper_y":note_center.y,"paper_alpha":note.modulate.a if note!=null else 0.0,
+        "turn":elapsed,"height":height,"ink":ink,"curl":curl!=null,
         "day":host.campaign.journey.state.day,"view":host.view,"busy":host.busy,
         "surface":str(host.modal.name) if is_instance_valid(host.modal) else "",
         "light":light.modulate.a if light!=null and light.is_visible_in_tree() else 0.0})
@@ -81,6 +98,7 @@ func _stop_frames()->void:
     var out:=FileAccess.open(evidence+"frames.json",FileAccess.WRITE)
     out.store_string(JSON.stringify(sequence))
     out.close()
+    verify(curl_seen and in_task_slip,"all paper motion stays inside OpenTasks")
     verify(dim_seen and night_seen and black_seen and room_hidden,"black before, during and after the letters")
     verify(not sequence.is_empty() and sequence.back().phase=="morning","capture through dawn")
 
@@ -132,19 +150,14 @@ func _route()->void:
     phase="file"
     _listen()
     await click("DeliveryContinue")
-    await _visit("message",.52)
-    var paper:=node("HomewardNote")
-    if verify(is_instance_valid(paper),"evening route in the player's line of sight"):
-        verify(paper.get_global_rect().get_center().distance_to(Vector2(800,360))<2,"route appears where the receipt was")
-        verify(paper.mouse_behavior_recursive==Control.MOUSE_BEHAVIOR_DISABLED and not host.busy and not is_instance_valid(host.modal),"no modal and no interception")
-        var caption:=paper.find_children("*","Label",false,false)[0] as Label
-        verify(caption.text==host.campaign._task_summary() and caption.get_line_count()==1 and Rect2(Vector2.ZERO,paper.size).encloses(caption.get_rect()),"route matches HUD and fits the paper in both axes")
-    phase="filing"
-    await settle(1.52 if english else 1.10)
-    if verify(is_instance_valid(paper),"paper is in flight"):
-        var x:=paper.get_global_rect().get_center().x
-        verify(x<800 and x>150 and not filing_cues.is_empty() and filing_cues.back()=="task_arrive","paper sound accompanies the trip to the task row")
-    await _visit("home",1.03)
+    await _visit("message",.51)
+    var slip:=node("OpenTasks")
+    if not verify(slip!=null and not slip.home_text.is_empty(),"the slip owns the evening direction"):return
+    verify(slip.home_text==host.campaign._task_summary() and slip.home_route,"next route is accessible throughout")
+    verify(not host.busy and not is_instance_valid(host.modal) and node("HomewardNote")==null,"no central overlay or wait")
+    await _visit("filing",.69)
+    _check_route(slip)
+    await _visit("home",1.53)
     _heard()
     verify(node("HomewardNote")==null and not node("OpenTasks").checked and node("OpenTasks").transition==null,"the new direction remains on the slip")
     if not verify(host.campaign.task_hud_text==host._tr("回邮局\n上阁楼休息","Post office\nRest upstairs"),"the slip points home after filing"):return
@@ -158,7 +171,7 @@ func _route()->void:
     await click("Map_post_office")
     await wait_ready()
     await _visit("door")
-    verify(node("HomewardNote")==null,"no replay at the door")
+    verify(node("HomewardNote")==null and node("TaskPaperCurl")==null and node("OpenTasks").home_text.is_empty(),"no replay at the door")
     verify(host.campaign.task_hud_text==host._tr("进邮局\n上阁楼休息","Enter the\npost office"),"the slip changes at the entrance")
     if not verify(host.campaign.at("post_office_door") and node("PostOfficeEntryHint").is_visible_in_tree(),"painted door and sign match"):return
     if english:
@@ -209,6 +222,22 @@ func _route()->void:
     verify(int(j.state.day)==5 and host.view=="post_office_room" and int(host.core.state.minute)==540,"day five at the post office")
     verify(node("OpeningMossnerBubble")!=null and not is_instance_valid(host.modal),"morning belongs to the player")
 
+func _check_route(slip:Control)->void:
+    verify(not slip.checked and slip.home_route and slip.shown_task==host.campaign.task_hud_text,"the live direction replaces the completed job")
+    verify(slip.accessibility_description==host.campaign._task_summary(),"the full instruction is available on this same button")
+    verify(node("HomewardNote")==null and node("TaskPaperCurl")==null,"no floating banner or lingering curl")
+    var actual:=""
+    for line:Label in slip.rows:
+        if line.text.is_empty():continue
+        actual+=line.text
+        verify(line.modulate.a>.98 and line.get_rect().end.y<=slip.size.y and line.get_rect().end.x<slip.tick.position.x,"readable ink clear of the arrow")
+    verify(actual.replace(" ","")==slip.shown_task.replace("\n","").replace(" ",""),"no truncated instruction")
+    var heading:=slip.get_node("TaskCaption") as Label
+    var width:=heading.get_theme_font("font").get_string_size(heading.text,HORIZONTAL_ALIGNMENT_LEFT,-1,heading.get_theme_font_size("font")).x
+    var end:=heading.get_rect().get_center().x+width*.5
+    print("MOON title end ",end," at ",heading.position," font width ",width)
+    verify(end<175,"day title clears the moon")
+
 # Each shift ends in a different place. Start each fixture one
 # conversation before clocking off and leave the real handovers intact.
 func _earlier_night(day:int,id:String)->void:
@@ -243,20 +272,24 @@ func _earlier_night(day:int,id:String)->void:
         if not await answer_invitation("later"):return
     else:
         if not await click("SheetAction_0"):return
-    await settle(.84)
-    var guide:=node("HomewardNote")
-    if not verify(guide!=null and guide.is_visible_in_tree(),"direction on day %d"%day):return
-    var text:=guide.find_children("*","Label",false,false)[0] as Label
-    verify(text.text==host.campaign._task_summary() and text.get_rect().end.x<guide.size.x and text.get_rect().end.y<=guide.size.y and text.get_line_count()==text.get_visible_line_count(),"paper has room for the whole instruction")
-    verify(("workroom" in text.text or "工作间" in text.text) if day==1 else ("post office" in text.text or "邮局" in text.text),"appropriate direction inside and outside")
-    await shot("day-%d-route"%day)
-    if day==1:
-        verify(Rect2(470,635,580,188).encloses(guide.get_global_rect()),"the first note clears Mossner, parcels and glass")
-        if english:await settle(2.1)
+    var slip:=node("OpenTasks")
+    if not verify(slip!=null and slip.home_route and not slip.home_text.is_empty(),"direction on day %d"%day):return
+    verify(("workroom" in slip.home_text or "工作间" in slip.home_text) if day==1 else ("post office" in slip.home_text or "邮局" in slip.home_text),"appropriate direction inside and outside")
+    if day==1 and not english:
+        var until:=Time.get_ticks_msec()+1600
+        while slip.turn_seconds<.10 and Time.get_ticks_msec()<until:await process_frame
+        verify(filing_cues==["task_check"],"interrupt after the check and before the curl sound")
         await key(KEY_T)
-        verify(node("CampaignTasks")!=null and node("HomewardNote")==null,"the player can act immediately")
+        verify(node("CampaignTasks")!=null and node("TaskPaperCurl")==null,"the player can act during the turn")
         await key(KEY_ESCAPE)
-    await settle(2.6)
+    await settle(2.1)
+    _check_route(slip)
+    await shot("day-%d-route"%day)
+    if day==1 and english:
+        await key(KEY_T)
+        verify(node("CampaignTasks")!=null,"enter from the completed slip")
+        await key(KEY_ESCAPE)
+    await settle(.56)
     verify(node("HomewardNote")==null and not node("OpenTasks").checked,"the slip settles once")
     var expected:=[] if muted else (["task_check"] if day==1 and not english else ["task_check","task_arrive"])
     verify(filing_cues==expected,"no extra sound on dismissal or mute")
@@ -266,7 +299,7 @@ func _earlier_night(day:int,id:String)->void:
     if day==3:
         verify(j.save_with_mark("step:anonymous:3"),"save an optional impression")
         await settle(.59)
-        verify(node("HomewardNote")==null,"optional work does not send Anne home again")
+        verify(node("TaskPaperCurl")==null and slip.home_text.is_empty(),"optional work does not send Anne home again")
 
 func run()->void:
     english="--english" in OS.get_cmdline_user_args()
