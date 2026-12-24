@@ -621,7 +621,10 @@ func _sync_spoken_input(spoken:RichTextLabel,progress:=0.0) -> void:
 	reading_area.visible=not spoken.scroll_active
 	spoken.mouse_filter=Control.MOUSE_FILTER_STOP if spoken.scroll_active else Control.MOUSE_FILTER_IGNORE
 func _text_button(text:String,rect:Rect2) -> Button:
-	return paper_button(self,text,rect)
+	var action:=paper_button(self,text,rect)
+	if name=="TarotInvitation" or get_meta("occasion","") in ["cards","cards_return","answer_book"]:
+		preload("res://scripts/tarot/shop_ink.gd").letter(action)
+	return action
 
 static func paper_button(parent:Control,text:String,rect:Rect2) -> Button:
 	var button:=Button.new();button.text=text;button.flat=true

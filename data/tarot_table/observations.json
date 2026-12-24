@@ -1,0 +1,982 @@
+{
+ "detail": {
+  "8": [
+   "她只轻轻扶着狮子的嘴。",
+   "Notice how gently she holds the lion’s jaws."
+  ],
+  "31": [
+   "你看，十根木杖都堆在他怀里，路都快看不见了。",
+   "See how his armful of wands blocks his view of the road?"
+  ],
+  "36": [
+   "你看，圣杯里的水满得淌出来了。",
+   "See the water spilling from the cup?"
+  ],
+  "37": [
+   "你看这两个人，各举了一只杯子，都在等对方碰杯。",
+   "They’ve each raised a cup. It takes both to make a toast."
+  ],
+  "38": [
+   "这三个人把杯子举到一起，围成了一个小圈子。",
+   "Three friends raise their cups in a tight circle."
+  ],
+  "39": [
+   "你看，第四只杯子递过来了，他的胳膊还抱在胸前。",
+   "Someone’s offering a fourth cup. His arms are still folded."
+  ],
+  "40": [
+   "他看着翻倒的三只杯子，背后那两只还好好的。",
+   "He’s looking at the three spills. Two cups still stand behind him."
+  ],
+  "41": [
+   "这孩子把花插在杯子里，递给了小一点的那个。",
+   "One child offers the other a cup of flowers."
+  ],
+  "42": [
+   "你看这七只杯子，都浮在云里，一只也没落到手上。",
+   "All seven cups are in the clouds. He has none in his hands yet."
+  ],
+  "43": [
+   "这人把八只杯子留在身后，自己往山里走了。",
+   "He’s left all eight cups behind to walk into the hills."
+  ],
+  "44": [
+   "九只杯子摆在身后，他就坐在正中间，挺得意的。",
+   "He looks pleased with himself in front of those nine cups."
+  ],
+  "45": [
+   "你看，大人抬头看彩虹，两个小孩已经跳起舞了。",
+   "The grown-ups look up at the rainbow. The children are dancing."
+  ],
+  "46": [
+   "你看，侍从手里端着一只圣杯。杯里那条鱼也在看他呢。",
+   "Look at the page holding that cup. There’s a fish looking right back at him."
+  ],
+  "47": [
+   "你看，骑士把圣杯托在身前，骑着白马慢慢往前走。",
+   "See how slowly the knight rides forward, holding the cup out in front of him?"
+  ],
+  "48": [
+   "王后端着一只有盖的圣杯。她看得那么仔细，咱们却看不见里面。",
+   "The queen studies a cup with a lid. We can’t see what’s inside."
+  ],
+  "49": [
+   "你看国王手里的杯子，端得多稳。再看看他身后的浪。",
+   "See how steady the king holds his cup? Now look at the waves behind him."
+  ],
+  "56": [
+   "这个人抱走五把剑，还回头看那两把。",
+   "He’s carrying five swords away and looking back at the other two."
+  ],
+  "57": [
+   "你看她脚边，剑和剑之间还留着空。",
+   "Look down at her feet. There’s a gap between those swords."
+  ],
+  "64": [
+   "你看这只手，星币已经递出来了。",
+   "Look at that hand offering a coin."
+  ],
+  "70": [
+   "他停下手里的活，在看枝头结了多少果子。",
+   "He’s paused to see how much has grown."
+  ],
+  "76": [
+   "王后两手捧着星币，正低头看。",
+   "The queen’s attention is on the coin in her lap."
+  ]
+ },
+ "meeting": {
+  "0": [
+   [
+    "一时兴起去个新地方，倒容易跟人搭上话。",
+    "A spontaneous outing could start a conversation."
+   ],
+   [
+    "一时心动就答应见面，你可能还没问清对方是谁。",
+    "You may say yes before you know who you’re meeting."
+   ]
+  ],
+  "1": [
+   [
+    "你挺会找话头，聊起来不难。",
+    "You’re good at getting a conversation going."
+   ],
+   [
+    "开场白想得太周全，听着倒像是背的。",
+    "A rehearsed opener can sound a little stiff."
+   ]
+  ],
+  "2": [
+   [
+    "有个人让你有点好奇，你还在观察。",
+    "Someone intrigues you. You’re still watching."
+   ],
+   [
+    "光凭旁人几句话，很容易猜错人家的意思。",
+    "Secondhand remarks can give the wrong impression."
+   ]
+  ],
+  "3": [
+   [
+    "你做自己喜欢的事时，最容易引人注意。",
+    "People notice you doing what you love."
+   ],
+   [
+    "为了讨人喜欢，总挑对方爱聊的，自己反倒没说几句。",
+    "Trying to please leaves little room for your own interests."
+   ]
+  ],
+  "4": [
+   [
+    "有人愿意把见面的时间地点都安排好。",
+    "Someone may take the lead in making plans."
+   ],
+   [
+    "还没问对方哪天有空，行程倒全排好了。",
+    "One person may be setting the whole agenda."
+   ]
+  ],
+  "5": [
+   [
+    "朋友介绍或常去的社团里，有机会遇到合拍的人。",
+    "A mutual friend or a regular group could bring you together."
+   ],
+   [
+    "按别人列的条件挑人，你可能会错过聊得来的那个。",
+    "Someone outside your usual criteria may suit you."
+   ]
+  ],
+  "6": [
+   [
+    "遇到彼此都来电的人，有这个可能。",
+    "There’s a chance of mutual attraction."
+   ],
+   [
+    "哪怕有点心动，你们想要的关系也可能不一样。",
+    "There may be a spark, but different expectations."
+   ]
+  ],
+  "7": [
+   [
+    "主动出门赴约，比等介绍有戏。",
+    "Making the trip yourself could help."
+   ],
+   [
+    "约来约去，总有一个人赶不上。",
+    "You may keep missing each other."
+   ]
+  ],
+  "8": [
+   [
+    "即使有点紧张，你也能慢慢和人聊熟。",
+    "You can ease into a conversation despite your nerves."
+   ],
+   [
+    "怕一开口就出丑，可能连招呼都没打成。",
+    "Nerves could get in the way of a simple hello."
+   ]
+  ],
+  "9": [
+   [
+    "比起聚会，你大概更想找个人安静地说说话。",
+    "A quiet chat may suit you better than a party."
+   ],
+   [
+    "总推掉聚会，认识人的机会也少了。",
+    "Turning down every outing limits your chances."
+   ]
+  ],
+  "10": [
+   [
+    "一次临时改道，也许刚好碰上聊得来的人。",
+    "A change of plan might put you in good company."
+   ],
+   [
+    "每回碰上有意思的人都赶时间，挺可惜的。",
+    "You may find the timing awkward again."
+   ]
+  ],
+  "11": [
+   [
+    "你挺清楚哪些条件是自己真在意的。",
+    "You know what matters to you in a date."
+   ],
+   [
+    "只凭第一眼就下结论，容易看走眼。",
+    "A first impression might be misleading."
+   ]
+  ],
+  "12": [
+   [
+    "你还没急着约人，多相处一阵也好。",
+    "You might prefer to get acquainted slowly."
+   ],
+   [
+    "两边都等对方先开口，容易没了下文。",
+    "You might each be waiting on the other."
+   ]
+  ],
+  "13": [
+   [
+    "告别一段旧关系以后，你才有心情认识新人。",
+    "Closing an old chapter can make room for someone new."
+   ],
+   [
+    "上一段还有话没说完，见新人时也容易分神。",
+    "Unfinished business could distract you on a date."
+   ]
+  ],
+  "14": [
+   [
+    "慢慢聊，可能越聊越合拍。",
+    "You may grow closer with each conversation."
+   ],
+   [
+    "一个想赶紧见面，一个还想再聊几天。",
+    "One of you may want to meet much sooner."
+   ]
+  ],
+  "15": [
+   [
+    "可能有人让你一下子就心动了，吸引力挺强。",
+    "There could be an instant attraction."
+   ],
+   [
+    "这回你可能看得出，哪种吸引让自己不舒服。",
+    "You may catch an uncomfortable pattern sooner."
+   ]
+  ],
+  "16": [
+   [
+    "一次意外的碰面，可能彻底改变你对某个人的看法。",
+    "A surprise encounter could change your impression of someone."
+   ],
+   [
+    "怕场面尴尬，你可能避开了本来挺想认识的人。",
+    "You may avoid someone you like for fear of awkwardness."
+   ]
+  ],
+  "17": [
+   [
+    "你又有点期待认识新人了，这份好奇很容易被看见。",
+    "A renewed interest in meeting people could show."
+   ],
+   [
+    "你有点泄气，连真心的邀请也可能当成客套。",
+    "Discouragement could make a real invitation sound polite."
+   ]
+  ],
+  "18": [
+   [
+    "有个人挺吸引你，可你对他知道得还很少。",
+    "Someone intriguing may still be a stranger to you."
+   ],
+   [
+    "再多聊两次，先前猜错的地方就容易弄清了。",
+    "A second conversation may clear up a misunderstanding."
+   ]
+  ],
+  "19": [
+   [
+    "很可能有一次聊得尽兴的碰面。",
+    "There’s a good chance of a lively meeting."
+   ],
+   [
+    "见面挺高兴，双方的期待可能差一点。",
+    "An enjoyable meeting may fall short of high hopes."
+   ]
+  ],
+  "20": [
+   [
+    "旧相识再次碰面，也许会有点新意思。",
+    "You may see an old acquaintance differently."
+   ],
+   [
+    "太在意别人怎么评价，反倒听不见自己的喜欢。",
+    "Other people’s opinions may drown out your own interest."
+   ]
+  ],
+  "21": [
+   [
+    "换个圈子或出趟远门，认识新人的机会不错。",
+    "A new circle or a trip could bring an introduction."
+   ],
+   [
+    "老在熟悉的几个人中打转，遇到新面孔的机会不多。",
+    "The same small circle may offer few introductions."
+   ]
+  ],
+  "22": [
+   [
+    "这回你可能一见面就想跟人再多聊两句。",
+    "You might want to keep talking from the moment you meet."
+   ],
+   [
+    "开头有点兴致，未必接得上第二句。",
+    "The initial spark may fizzle out."
+   ]
+  ],
+  "23": [
+   [
+    "有两个聚会可选，你更惦记其中一个人。",
+    "Who would you most like to see on your next outing?"
+   ],
+   [
+    "老想着再等等，可能就错过报名的日子。",
+    "Waiting too long could cost you a place."
+   ]
+  ],
+  "24": [
+   [
+    "跨出平常的圈子，倒可能遇到有意思的人。",
+    "You could meet someone outside your usual circle."
+   ],
+   [
+    "你等的那次碰面可能要往后推。",
+    "A meeting you’re waiting for may be delayed."
+   ]
+  ],
+  "25": [
+   [
+    "朋友办的聚会挺值得去。",
+    "A friend’s celebration looks promising."
+   ],
+   [
+    "想见的人可能临时来不了。",
+    "The person you hope to meet may miss the party."
+   ]
+  ],
+  "26": [
+   [
+    "一起玩场游戏，你很快就知道和谁合拍了。",
+    "A game could show you who you click with."
+   ],
+   [
+    "人多时你可能懒得抢着说话。",
+    "You may hang back in a noisy crowd."
+   ]
+  ],
+  "27": [
+   [
+    "你擅长的事容易引来搭话的人。",
+    "Someone may strike up a chat about what you do well."
+   ],
+   [
+    "你有点怕自己在一群人里不显眼。",
+    "You might worry about going unnoticed."
+   ]
+  ],
+  "28": [
+   [
+    "你愿意认识人，也挺清楚自己不喜欢什么。",
+    "You’re open to meeting people on your terms."
+   ],
+   [
+    "一圈人围过来，你反而想走。",
+    "Too much attention may put you off."
+   ]
+  ],
+  "29": [
+   [
+    "消息来得快，可能很快就能约上。",
+    "A quick exchange might lead to a date."
+   ],
+   [
+    "有条回音来得慢，先别替对方下结论。",
+    "One slow reply might leave you guessing."
+   ]
+  ],
+  "30": [
+   [
+    "你对新面孔有点戒心，要来往几次才放心。",
+    "It may take a few meetings to feel at ease."
+   ],
+   [
+    "一直提防旧事重演，新人也不太敢靠近。",
+    "Expecting history to repeat can keep people at a distance."
+   ]
+  ],
+  "31": [
+   [
+    "最近事情多，认识了人也未必抽得出空。",
+    "A full schedule may leave little time for a date."
+   ],
+   [
+    "手头的事情少一点，你就有空赴约了。",
+    "A lighter load could free up an evening."
+   ]
+  ],
+  "32": [
+   [
+    "有人可能从问你一个小爱好开始搭话。",
+    "Someone may ask about a hobby of yours."
+   ],
+   [
+    "你想搭话，开头却在心里改了好几遍。",
+    "You may keep rewriting your first hello."
+   ]
+  ],
+  "33": [
+   [
+    "来得很热络的人，可能当天就约你出门。",
+    "A lively stranger might ask you out that very day."
+   ],
+   [
+    "约得快，改口也快。",
+    "Plans made in a rush may change just as fast."
+   ]
+  ],
+  "34": [
+   [
+    "跟熟人在一起放得开，旁人也愿意凑过来。",
+    "Your ease with friends may draw someone in."
+   ],
+   [
+    "越跟旁人比，越放不开。",
+    "Comparing yourself to others may make you shy."
+   ]
+  ],
+  "35": [
+   [
+    "一起办一件事，可能有人先来找你搭档。",
+    "Someone may ask to team up with you."
+   ],
+   [
+    "有人一上来就替你做主，你未必喜欢。",
+    "Someone keen to take charge may be too pushy."
+   ]
+  ],
+  "36": [
+   [
+    "也许只是头一回说话，你就有点喜欢了。",
+    "A first conversation might stir something."
+   ],
+   [
+    "有点喜欢，你却还不想让人看出来。",
+    "You may want to keep a crush to yourself for now."
+   ]
+  ],
+  "37": [
+   [
+    "你问一句，对方也想多问你一句。这样的开头，我挺看好。",
+    "It looks promising when you’re both asking questions."
+   ],
+   [
+    "你觉得聊得来，得再看看对方会不会也主动找你。",
+    "See if they come back to talk of their own accord."
+   ]
+  ],
+  "38": [
+   [
+    "朋友要是约你小聚，去吧。说不定谁还带了个你没见过的人。",
+    "A friend bringing a friend along looks promising."
+   ],
+   [
+    "熟人们聊得热闹，你和新人反倒没机会单独说话。",
+    "You may get little time together in a group."
+   ]
+  ],
+  "39": [
+   [
+    "最近就算有人主动找你，你也未必有心情。",
+    "An invitation may come when you’re not in the mood."
+   ],
+   [
+    "上回没想去的聚会，这次倒有点兴趣了。",
+    "You may be ready to take up an invitation you declined."
+   ]
+  ],
+  "40": [
+   [
+    "你心里还有些遗憾，不一定留意得到身边的新面孔。",
+    "An old disappointment may distract you from someone new."
+   ],
+   [
+    "你大概又愿意给人一次认识你的机会了。",
+    "You may feel ready to let someone get to know you."
+   ]
+  ],
+  "41": [
+   [
+    "也许是老朋友牵的线，头一回见就觉得亲切。",
+    "Someone an old friend introduces may feel familiar at once."
+   ],
+   [
+    "总拿眼前的人和过去那位比，就不容易发现新鲜处。",
+    "Comparisons with an old flame may get in the way."
+   ]
+  ],
+  "42": [
+   [
+    "让你感兴趣的人可能不止一个，但还没真正聊过。",
+    "Several people may interest you from a distance."
+   ],
+   [
+    "你心里渐渐清楚最想见的是谁了。",
+    "You may know who you’d most like to meet."
+   ]
+  ],
+  "43": [
+   [
+    "离开一个待得不太开心的圈子，才有空认识新朋友。",
+    "Leaving an unhappy circle may make room for new company."
+   ],
+   [
+    "你还在犹豫要不要回去找以前的人。",
+    "Part of you may still want to go back."
+   ]
+  ],
+  "44": [
+   [
+    "你挺享受眼下的日子，碰到喜欢的人也能自在地聊。",
+    "Being happy on your own can make introductions easier."
+   ],
+   [
+    "碰到条件全合适的，也没准儿就是不来电。",
+    "Someone who fits the bill may leave you cold."
+   ]
+  ],
+  "45": [
+   [
+    "熟人家里的一顿饭，可能就多认识了一个人。",
+    "A meal with friends or family could bring an introduction."
+   ],
+   [
+    "家里人觉得合适的，你未必喜欢。",
+    "A family introduction may suit them better than you."
+   ]
+  ],
+  "46": [
+   [
+    "对方也许只是发来一句挺逗的话，你却想接着聊。",
+    "A funny little message may get you talking."
+   ],
+   [
+    "两个人都有点害羞，话到嘴边又说成玩笑。",
+    "Shyness might turn a sincere question into a joke."
+   ]
+  ],
+  "47": [
+   [
+    "留意那个不只和你聊天，还会问你哪天有空的人。",
+    "Notice who goes from chatting to asking when you’re free."
+   ],
+   [
+    "说要见面听着很动人，哪天见还没说准。",
+    "A lovely invitation may still lack a date."
+   ]
+  ],
+  "48": [
+   [
+    "你们可能从一件平时很少跟人说的事聊起。",
+    "You might connect over something quite personal."
+   ],
+   [
+    "别人愿意跟你诉苦，你未必也喜欢他。",
+    "Being a good listener doesn’t mean you owe anyone a date."
+   ]
+  ],
+  "49": [
+   [
+    "有个人也许话不多，却愿意把你的话听完。",
+    "Someone quiet may take a real interest in what you say."
+   ],
+   [
+    "你对一个人有点好感，可相处时总得猜他的心情。",
+    "A changeable mood could make the attraction hard to read."
+   ]
+  ],
+  "50": [
+   [
+    "一句直截了当的自我介绍，可能就聊开了。",
+    "A direct introduction could break the ice."
+   ],
+   [
+    "话传了几个人，连谁约谁都说不准了。",
+    "An invitation might get muddled going through friends."
+   ]
+  ],
+  "51": [
+   [
+    "两个人都在观望，暂时不容易有下文。",
+    "If both of you wait, little is likely to happen."
+   ],
+   [
+    "你会渐渐拿定主意，想不想跟这个人见一面。",
+    "You may soon know whether you want to meet."
+   ]
+  ],
+  "52": [
+   [
+    "上一次碰了钉子，你对新邀约可能提不起劲。",
+    "A recent hurt may take the shine off a new invitation."
+   ],
+   [
+    "上回的失落淡了些，你开始愿意跟新人聊天了。",
+    "As the hurt fades, you may feel like meeting someone."
+   ]
+  ],
+  "53": [
+   [
+    "你现在大概更想一个人清静几天。",
+    "You may prefer a few quiet days to yourself."
+   ],
+   [
+    "歇过一阵，你又有点想出去见人了。",
+    "After some time alone, you might want company."
+   ]
+  ],
+  "54": [
+   [
+    "要是聊天变成争输赢，再有好感也会扫兴。",
+    "An argument can spoil even a promising start."
+   ],
+   [
+    "上回聊得不太愉快的人也许想重新打个招呼。",
+    "A rough introduction might get a second chance."
+   ]
+  ],
+  "55": [
+   [
+    "换条常走的路，或换个地方住，容易遇见新面孔。",
+    "A new route or a move could bring fresh faces."
+   ],
+   [
+    "总惦记以前的事，到了新地方也很难跟人聊起来。",
+    "Old worries may travel with you into a new setting."
+   ]
+  ],
+  "56": [
+   [
+    "你对人有好感，可能会先托朋友打听。",
+    "You might ask a friend about someone you like."
+   ],
+   [
+    "若是看中了谁，直接问一句“周六一起喝茶吗？”听听对方怎么答。",
+    "If someone catches your eye, try “Tea on Saturday?” and see what they say."
+   ]
+  ],
+  "57": [
+   [
+    "还没开口就怕被回绝，容易错过认识人的机会。",
+    "Fear of rejection might stop you saying hello."
+   ],
+   [
+    "以前不敢搭的话，这次你也许说得出口。",
+    "You may find the nerve to start a conversation."
+   ]
+  ],
+  "58": [
+   [
+    "一句话在心里演了好几遍，人家还不一定听出你紧张。",
+    "You may be far more nervous than you look."
+   ],
+   [
+    "没那么怕冷场了，和新人聊天也就自然多了。",
+    "Less worry about awkward pauses makes it easier to talk."
+   ]
+  ],
+  "59": [
+   [
+    "一段不愉快的来往才结束，你可能暂时没心思。",
+    "You might need some time after a painful ending."
+   ],
+   [
+    "终于缓过来一点，可以慢慢认识人了。",
+    "You may feel ready to start meeting people slowly."
+   ]
+  ],
+  "60": [
+   [
+    "你们也许会为同一个问题争两句，反倒聊熟了。",
+    "A lively disagreement could get you talking."
+   ],
+   [
+    "光看别人怎么说，很容易误会一个还没见过的人。",
+    "Hearsay may colour a first impression."
+   ]
+  ],
+  "61": [
+   [
+    "聊得投机，很快就有人提出要见一面。",
+    "An animated chat may turn into a date quite quickly."
+   ],
+   [
+    "一口气问得太急，对方还没来得及接话。",
+    "A rush of questions can leave little room to answer."
+   ]
+  ],
+  "62": [
+   [
+    "你喜欢有话直说的人，头回见就能听出几分。",
+    "A frank conversation could be attractive to you."
+   ],
+   [
+    "一句无心的话可能被当成了拒绝。",
+    "An offhand remark might sound like a rejection."
+   ]
+  ],
+  "63": [
+   [
+    "一起讨论正经事的时候，你也许会欣赏上某个人。",
+    "You may take a liking to someone over a serious discussion."
+   ],
+   [
+    "一开口就教人该怎么做，再好看也会扫兴。",
+    "A lecture can put you off an otherwise appealing person."
+   ]
+  ],
+  "64": [
+   [
+    "有时机会来得很实在。比如有人正好有两张票，问你去不去。",
+    "There’s a chance. Someone with a spare ticket might ask you along."
+   ],
+   [
+    "有机会认识人，难的是把“改天见”定在哪一天。",
+    "You could meet someone. The tricky part is getting beyond “sometime.”"
+   ]
+  ],
+  "65": [
+   [
+    "你有两边的事要忙，约见面得挑个空当。",
+    "Fitting a date around two commitments may take planning."
+   ],
+   [
+    "事情撞在一起，很可能临时改约。",
+    "Clashing plans may force a change of date."
+   ]
+  ],
+  "66": [
+   [
+    "一起学点东西，或者搭把手干活，很容易聊起来。",
+    "A class or a shared task could start a conversation."
+   ],
+   [
+    "明明在做同一件事，分头忙着却没说上话。",
+    "Working separately could leave little chance to talk."
+   ]
+  ],
+  "67": [
+   [
+    "你对新人有些保留，得多见几回。",
+    "You may need a few meetings to open up."
+   ],
+   [
+    "你可能愿意把平时留给自己的时间分一点给别人。",
+    "You might make room in your routine for someone."
+   ]
+  ],
+  "68": [
+   [
+    "你最近不太想凑热闹，倒容易留意到同样落单的人。",
+    "You might notice someone else on the edge of a gathering."
+   ],
+   [
+    "有人愿意带你进一个不熟的圈子。",
+    "Someone may introduce you to a new group."
+   ]
+  ],
+  "69": [
+   [
+    "一次顺手帮忙，就有机会认识人。",
+    "A small favour might lead to an introduction."
+   ],
+   [
+    "对方欠你一个人情，跟喜欢你是两回事。",
+    "Someone may feel obliged to you. That alone says little about attraction."
+   ]
+  ],
+  "70": [
+   [
+    "你们可能在常去的地方一次次碰见，慢慢熟起来。",
+    "Repeated encounters at a familiar spot may grow into something."
+   ],
+   [
+    "才聊两句就急着知道有没有戏，反而不自在。",
+    "It might be too soon to tell after one chat."
+   ]
+  ],
+  "71": [
+   [
+    "常去练习的地方，也许有个跟你一样认真的人。",
+    "You could meet a fellow regular where you practise."
+   ],
+   [
+    "日程排得太紧，遇上喜欢的人也难有下回。",
+    "A packed schedule could keep you from a second meeting."
+   ]
+  ],
+  "72": [
+   [
+    "自己一个人去做喜欢的事，也能碰上同好。",
+    "Going out alone might introduce you to someone with the same interest."
+   ],
+   [
+    "为了一次见面花太多心思打扮，自己反而紧张了。",
+    "Too much pressure to impress may take the fun out of it."
+   ]
+  ],
+  "73": [
+   [
+    "亲友凑在一起的时候，可能有个你没见过的人。",
+    "A family gathering may bring a new face."
+   ],
+   [
+    "亲友使劲撮合，倒让你俩都不自在。",
+    "An eager matchmaker might make both of you uncomfortable."
+   ]
+  ],
+  "74": [
+   [
+    "新学一门东西时，很容易有个自然的开场。",
+    "Learning something new gives you a natural opening."
+   ],
+   [
+    "光顾着看报名消息，还没真正去见人。",
+    "Browsing events won’t introduce you to anyone until you turn up."
+   ]
+  ],
+  "75": [
+   [
+    "常在同一个时间出现的人，也许会渐渐跟你熟起来。",
+    "Seeing the same person regularly can build familiarity."
+   ],
+   [
+    "碰过好多次面，还是停在点头打招呼。",
+    "Repeated meetings might go no further than a nod."
+   ]
+  ],
+  "76": [
+   [
+    "一起张罗吃的、布置场地，挺容易跟人熟起来。",
+    "Setting a table together can be a lovely way to meet."
+   ],
+   [
+    "你可能光顾着替大伙儿张罗，连坐下聊一会儿的空都没有。",
+    "You may be so busy looking after everyone that you hardly get to sit and talk."
+   ]
+  ],
+  "77": [
+   [
+    "可能有人认真约你见面，连地方都提前订好了。",
+    "Someone may care enough to book a place in advance."
+   ],
+   [
+    "对方花了多少钱，很难说明你们合不合拍。",
+    "The cost of a date says little about how well you get along."
+   ]
+  ]
+ },
+ "examples": {
+  "general/46": [
+   [
+    "他自己都没料到杯里会冒出一条鱼。今天一句玩笑，也许正好能解开你琢磨了半天的事。",
+    "That fish caught him by surprise. An offhand joke might be just the idea you’ve been looking for."
+   ],
+   [
+    "侍从盯着杯里的鱼，像是怕一说出来别人会笑。今天那个有点怪的主意，私下试一回也好。",
+    "He’s staring at the fish in his cup. If an idea sounds too odd to tell anyone yet, try it in private."
+   ]
+  ],
+  "love/46": [
+   [
+    "侍从跟杯里的鱼看对眼了。像不像想找人说话，又没想好开场？发给对方一件你今天碰到的趣事吧。",
+    "The page and the fish catch each other’s eye. Looking for an excuse to talk? Tell them something funny about your day."
+   ],
+   [
+    "这侍从一脸惊讶地看着杯里的鱼。逆位时，我会问你，那句“开玩笑的”，有几分是怕人家当真？",
+    "The fish in the cup catches the page off guard. Reversed, I wonder how much of “just kidding” is fear they’ll take you seriously."
+   ]
+  ],
+  "study/46": [
+   [
+    "你看侍从，眼里只剩杯子里那条鱼。上课时让你走神的那个问题，也许就够你写篇报告了。",
+    "That fish has the page’s full attention. The question that distracted you in class might make a good paper."
+   ],
+   [
+    "他拿着杯子，愣愣地看着那条鱼。担心自己的问题太奇怪？下课单独问问老师。",
+    "The page stares at the fish in his cup. If your question feels too odd to ask in class, try after the lesson."
+   ]
+  ],
+  "career/46": [
+   [
+    "杯里冒出一条鱼，侍从没把它倒掉，倒凑近了看。开会时那句玩笑，有没有可能真做个小样？",
+    "The page stops to study the fish in his cup. Could that joke at the meeting work as a rough prototype?"
+   ],
+   [
+    "侍从看着杯里的鱼。逆位我想到提了个新点子，见大家没笑就赶紧收回。要不要先给一个同事看看？",
+    "The page peers into his cup. Reversed, I think of dropping an idea at the first blank look. Try it on one colleague first."
+   ]
+  ],
+  "friendship/46": [
+   [
+    "你看，杯里探出条鱼，他倒看得津津有味。跟新朋友聊起一个冷门爱好，可能一直聊到忘了时间。",
+    "Look how curious he is about that fish in the cup. A shared obscure hobby could keep you talking for hours."
+   ],
+   [
+    "侍从光顾着看杯里的鱼。逆位时容易一个人说得高兴，忘了问一句“那你呢？”",
+    "The page is absorbed in the fish in his cup. Reversed, it’s easy to forget to ask a friend “How about you?”"
+   ]
+  ],
+  "general/47": [
+   [
+    "骑士端着杯子往前走，马走得很慢。你期待的那趟出门，值得专门留出半天。",
+    "The knight rides slowly with the cup in hand. Give that outing you’ve been looking forward to a whole afternoon."
+   ],
+   [
+    "他端着杯子还没过河呢。答应的事也许比实际能做的多，先看看哪一件赶得上。",
+    "He’s holding the cup, still short of the crossing. You may have promised more than you can fit in."
+   ]
+  ],
+  "love/47": [
+   [
+    "骑士把圣杯往前递，马也在往前走。我会把它读成一次主动的邀约。你想见对方的话，哪天有空？",
+    "The knight holds out his cup and rides forward. I’d read this as an invitation. When could you actually meet?"
+   ],
+   [
+    "他端着圣杯，马却还在河这边。说过要一起去的地方，到今天定下日子了吗？",
+    "He holds out his cup, but the horse is still on this bank. Have you set a date for that trip you talked about?"
+   ]
+  ],
+  "career/47": [
+   [
+    "骑士端着杯子亲自过来，像有人特地找你谈合作。对方喜欢你做的哪一部分？这句值得问清。",
+    "He brings the cup in person. Someone might approach you about working together. Ask which part of your work drew them in."
+   ],
+   [
+    "骑士把杯子举得挺漂亮，马还没过河。对方说欢迎你来，具体哪天上班、谁带你，说了吗？",
+    "A lovely offer, but the knight has yet to cross the stream. Did anyone give you a start date or a person to report to?"
+   ]
+  ],
+  "love/48": [
+   [
+    "王后捧着的圣杯有盖子。她看得再仔细，我们也瞧不见里面。对方愿意说多少，慢慢听就好。",
+    "The queen’s cup has a lid. Even up close, we can’t see inside. Let them tell you what they’re ready to share."
+   ],
+   [
+    "王后一心看着手里的杯子。你这么留心对方的感受，那你呢？上回见面，你开心吗？",
+    "All her attention is on that cup. You’ve thought a lot about how they feel. Did you enjoy your last date?"
+   ]
+  ],
+  "love/49": [
+   [
+    "你看，身后的浪都起来了，国王手里的杯子还端得稳。两个人意见不合时，谁能先听对方把话说完？",
+    "Waves rise behind the king, yet his cup stays steady. When you disagree, can you let each other finish?"
+   ],
+   [
+    "国王坐在浪里，脸上看不出什么。逆位我会留意，嘴上说着没事，后来却一直躲着不谈。",
+    "The king sits among waves and gives little away. Reversed, I’d notice an “I’m fine” followed by days of avoiding the subject."
+   ]
+  ],
+  "career/36": [
+   [
+    "杯子里的水流进了池子。问工作，我会想到做的事终于有人看见了。要谈升职，可以从对方点名夸过的那件事说起。",
+    "Water runs from the cup into the pool. Someone at work may have noticed your contribution. What did they actually praise?"
+   ],
+   [
+    "杯子倒过来，水也留不住了。你原来挺喜欢这份活，最近是哪一件事把兴致磨掉了？",
+    "Turn the cup over and the water drains out. Which part of a job you once enjoyed has worn you down lately?"
+   ]
+  ]
+ }
+}

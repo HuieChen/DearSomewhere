@@ -3,6 +3,7 @@ extends Control
 signal closed
 signal cue(kind:String)
 const UI = preload("res://scripts/ui/paper_ui.gd")
+const Ink = preload("res://scripts/tarot/shop_ink.gd")
 const Card = preload("res://scripts/tarot/printed_card.gd")
 const Motion = preload("res://scripts/tarot/deck_motion.gd")
 const Bitmap = preload("res://scripts/rebuild/authored_bitmap.gd")
@@ -11,7 +12,7 @@ const EngineScript = preload("res://scripts/tarot/reading_engine.gd")
 const Words = preload("res://scripts/tarot/table_words.gd")
 const CARD_RATIO := 65.0 / 111.0
 const CREAM:=Color("#fff2d7")
-const INK:=UI.INK
+const INK:=Ink.TEXT
 var locale := "zh"
 var session:Dictionary
 var reading_engine
@@ -49,7 +50,7 @@ func _ready()->void:
 	layer=Control.new()
 	layer.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	UI.place(layer,self,Rect2(0,0,1600,900))
-	var exit:=UI.paper_action(self,"×",Rect2(1462,57,74,62),request_close)
+	var exit:=Ink.paper_action(self,"×",Rect2(1462,57,74,62),request_close)
 	exit.name="CloseTable"
 	exit.add_theme_font_size_override("font_size",44)
 	exit.accessibility_name=words("离开牌桌","Leave the table")
@@ -280,15 +281,15 @@ func _category_paper() -> void:
 	var list_mode:bool=session.menu=="questions"
 	var head:=_caption(groups[current]) if list_mode else words("选个话题","Choose a topic")
 	UI.paper_leaf(layer,Rect2(308,91,984,718)).name="QuestionPaper"
-	var title:=UI.paper_heading(layer,head,Rect2(560,134,480,66),32)
+	var title:=Ink.paper_heading(layer,head,Rect2(560,134,480,66),32)
 	title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	var back:=_browse.bind("groups" if list_mode else "")
-	UI.ink_action(layer,words("◀ 返回","◀ Back"),Rect2(364,136,160,60),back).name="MenuBack"
+	Ink.ink_action(layer,words("◀ 返回","◀ Back"),Rect2(364,136,160,60),back).name="MenuBack"
 	var focus:Button
 	if not list_mode:
 		var i:=0
 		for key in groups:
-			var item:=UI.ink_action(layer,_caption(groups[key]),Rect2(547,223+i*71,506,62),_category.bind(key))
+			var item:=Ink.ink_action(layer,_caption(groups[key]),Rect2(547,223+i*71,506,62),_category.bind(key))
 			item.name="Group_"+key
 			item.add_theme_font_size_override("font_size",27)
 			if key==current:focus=item
@@ -306,18 +307,18 @@ func _category_paper() -> void:
 			var spec:Dictionary=reading_engine.spread(id)
 			var description:=_caption(spec.title)+words(" · %d 张"," · %d")%spec.slots.size()
 			var rect:=Rect2(387,217+i*74,826,66)
-			var item:=UI.ink_action(layer,_caption(q.title),rect,_choose.bind(id))
+			var item:=Ink.ink_action(layer,_caption(q.title),rect,_choose.bind(id))
 			item.name="Ask_"+id
 			item.alignment=HORIZONTAL_ALIGNMENT_LEFT
 			item.accessibility_description=description
 			item.add_theme_font_size_override("font_size",24)
-			var tag:=_message(description,Rect2(rect.position+Vector2(545,0),Vector2(265,66)),20,UI.ACTION_INK)
+			var tag:=_message(description,Rect2(rect.position+Vector2(545,0),Vector2(265,66)),20,Ink.INK)
 			tag.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 			if focus==null or _qid()==id:focus=item
 		if count>1:
 			_message("%d / %d"%[page+1,count],Rect2(710,682,180,60),21,INK)
-			if page>0:UI.ink_action(layer,words("◀ 上一页","◀ Previous"),Rect2(393,682,234,60),_change_list.bind(-1)).name="EarlierQuestions"
-			if page+1<count:UI.ink_action(layer,words("下一页 ▶","Next ▶"),Rect2(973,682,234,60),_change_list.bind(1)).name="MoreQuestions"
+			if page>0:Ink.ink_action(layer,words("◀ 上一页","◀ Previous"),Rect2(393,682,234,60),_change_list.bind(-1)).name="EarlierQuestions"
+			if page+1<count:Ink.ink_action(layer,words("下一页 ▶","Next ▶"),Rect2(973,682,234,60),_change_list.bind(1)).name="MoreQuestions"
 	if focus:focus.grab_focus()
 
 func _daily_fortune()->void:
@@ -328,7 +329,7 @@ func _daily_fortune()->void:
 	var q:=_question()
 	var welcome:=_qid()==EngineScript.DAILY
 	var mode:=words("想问点什么？","What’s on your mind?") if welcome else _caption(q.title)
-	var heading:=UI.paper_heading(layer,mode,Rect2(404,248,792,72),32)
+	var heading:=Ink.paper_heading(layer,mode,Rect2(404,248,792,72),32)
 	heading.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	heading.name="FortuneTitle"
 	var invitation:=_caption(_spec().title)+words("  ·  %d 张牌","  ·  %d cards")%_count()
@@ -337,18 +338,18 @@ func _daily_fortune()->void:
 	if q.spread=="B":invitation=words("心里想好甲、乙两条路，再挑五张牌。","Keep both paths in mind, A and B. Pick five cards.")
 	prompt=_message(invitation,Rect2(406,337,788,76),25,INK)
 	var change:=words("今日三张","Today’s three cards") if _qid()!=EngineScript.DAILY else words("凯尔特十字  ·  十张","Celtic Cross  ·  10 cards")
-	UI.ink_action(layer,change,Rect2(479,564,356,66),_change_spread).name="ChangeSpread"
-	var ask:=UI.paper_action(layer,words("挑个问题","Pick a question"),Rect2(494,441,292,66),_browse.bind("groups"),true) if welcome else UI.ink_action(layer,words("换个问题","Other questions"),Rect2(848,564,287,66),_browse.bind("groups"))
+	Ink.ink_action(layer,change,Rect2(479,564,356,66),_change_spread).name="ChangeSpread"
+	var ask:=Ink.paper_action(layer,words("挑个问题","Pick a question"),Rect2(494,441,292,66),_browse.bind("groups"),true) if welcome else Ink.ink_action(layer,words("换个问题","Other questions"),Rect2(848,564,287,66),_browse.bind("groups"))
 	ask.name="Questions"
-	var reverse:=UI.ink_action(layer,words("也看逆位","Read reversals"),Rect2(860,564,272,66) if welcome else Rect2(489,457,272,62),_toggle_reversals)
+	var reverse:=Ink.ink_action(layer,words("也看逆位","Read reversals"),Rect2(860,564,272,66) if welcome else Rect2(489,457,272,62),_toggle_reversals)
 	reverse.name="Reversals"
 	reverse.toggle_mode=true
 	reverse.button_pressed=session.reversals
 	reverse.draw.connect(func():
 		var center:=Vector2(27,reverse.size.y*.5)
-		reverse.draw_arc(center,11,0,TAU,40,UI.ACTION_INK,1.8,true)
-		if reverse.button_pressed:UI.draw_check(reverse,center))
-	var deal:=UI.paper_action(layer,words("今日三张","Three for today") if welcome else words("洗牌","Shuffle"),Rect2(814,441,292,66) if welcome else Rect2(839,457,272,62),_begin_draw,not welcome)
+		reverse.draw_arc(center,11,0,TAU,40,Ink.INK,1.8,true)
+		if reverse.button_pressed:Ink.check(reverse,center))
+	var deal:=Ink.paper_action(layer,words("今日三张","Three for today") if welcome else words("洗牌","Shuffle"),Rect2(814,441,292,66) if welcome else Rect2(839,457,272,62),_begin_draw,not welcome)
 	deal.name="Shuffle"
 	if welcome:ask.grab_focus()
 	else:deal.grab_focus()
@@ -642,7 +643,7 @@ func _turn_layout()->void:
 	_guide()
 	if _count()-session.revealed.size()>1:
 		var at:=Rect2(188,527,251,61) if _large() else Rect2(674,578,252,60)
-		UI.paper_action(layer,words("翻开余下的牌","Turn the rest"),at,_reveal_rest).name="TurnRest"
+		Ink.paper_action(layer,words("翻开余下的牌","Turn the rest"),at,_reveal_rest).name="TurnRest"
 	prompt=_message("%d / %d"%[session.revealed.size(),_count()],_counter_rect(),32)
 	prompt.name="TurnCount"
 	var next_card:Button
@@ -745,8 +746,7 @@ func _result()->void:
 		var where:=_cloth_heading(pos,Rect2(678,112,457,74),36 if overview else 32)
 		_gilt(Vector2(906,204 if overview else 188),116)
 		where.name="CrossPosition"
-		var phrase:String=_caption(_question().title) if overview else reading.cards[page].voice
-		if not overview and page==0 and _is_cross():phrase=reading_engine.meanings[key].image[int(locale=="en")]
+		var phrase:String=_caption(_question().title) if overview else reading.cards[page].picture
 		var context:=_cloth_heading(phrase,Rect2(682,214,449,129),36) if overview else _message(phrase,Rect2(689,201,436,160),23)
 		context.name="CrossContext"
 		context.max_lines_visible=-1
@@ -786,16 +786,16 @@ func _result()->void:
 	var name_at:=Dialogue.paper_point(bounds,Dialogue.SPEAKER_CENTER)
 	var tag:=_message(speaker,Rect2(name_at-Vector2(96,25),Vector2(192,50)),23,INK)
 	var close_at:=Dialogue.paper_point(bounds,Dialogue.CLOSE_CENTER)
-	var close:=UI.ink_action(layer,"×",Rect2(close_at-Vector2(36,36),Vector2(72,72)),request_close)
+	var close:=Ink.ink_action(layer,"×",Rect2(close_at-Vector2(36,36),Vector2(72,72)),request_close)
 	close.name="CloseReading"
 	close.add_theme_font_size_override("font_size",48)
 	close.accessibility_name=$CloseTable.accessibility_name
 	var start:=Dialogue.paper_point(bounds,Vector2(249,170) if wide else Vector2(268,178))
 	var span:=708 if wide else 914
-	var title:=UI.paper_heading(layer,text.get_slice("\n",0),Rect2(start,Vector2(span,33)),22)
+	var title:=Ink.paper_heading(layer,text.get_slice("\n",0),Rect2(start,Vector2(span,33)),22)
 	UI.contain_caption(title)
 	title.name="ReadingTitle"
-	title.add_theme_color_override("font_color",UI.ACTION_INK)
+	title.add_theme_color_override("font_color",Ink.INK)
 	var body:=UI.body(layer,"",Rect2(start+Vector2(0,33),Vector2(span,100+insert if wide else 133)),27)
 	body.name="ReadingText"
 	Dialogue.Handwriting.apply(body,tag,speaker,text.get_slice("\n",1),locale)
@@ -811,6 +811,7 @@ func _result()->void:
 	body.focus_mode=Control.FOCUS_ALL
 	var scroll_key:=("summary" if overview else "card")+str(line if overview else page)
 	var bar:=body.get_v_scroll_bar()
+	Ink.scrollbar(bar)
 	var positions:Dictionary=session.scroll
 	bar.value_changed.connect(func(value:float):positions[scroll_key]=value)
 	if positions.has(scroll_key):bar.set_deferred("value",positions[scroll_key])
@@ -822,25 +823,25 @@ func _result()->void:
 	var prev:=words("◀ 上一段","◀ Previous") if overview else words("◀ 上一张","◀ Previous")
 	var more:=words("下一段 ▶","Next ▶") if overview else words("下一张 ▶","Next ▶")
 	if current>0:
-		UI.paper_action(layer,prev,Rect2(cx-318,y,row,55),_page.bind(-1)).name="Previous"
+		Ink.paper_action(layer,prev,Rect2(cx-318,y,row,55),_page.bind(-1)).name="Previous"
 	if total>1:_message("%d / %d"%[current+1,total],Rect2(cx-78,y,156,55),21)
 	var next:Button
 	if current+1<total:
-		next=UI.paper_action(layer,more,Rect2(cx+318-row,y,row,55),_page.bind(1))
+		next=Ink.paper_action(layer,more,Rect2(cx+318-row,y,row,55),_page.bind(1))
 		next.name="ContinueReading"
 		var put_away:=Rect2(1351,85,154,58) if wide else Rect2(1278,89,184,58)
-		UI.paper_action(layer,words("收牌","Gather"),put_away,_gather).name="GatherNow"
+		Ink.paper_action(layer,words("收牌","Gather"),put_away,_gather).name="GatherNow"
 	else:
-		next=UI.paper_action(layer,words("收牌","Gather cards"),Rect2(cx+318-row,y,row,55),_gather)
+		next=Ink.paper_action(layer,words("收牌","Gather cards"),Rect2(cx+318-row,y,row,55),_gather)
 		next.name="Gather"
 	var advance:=Dialogue.paper_point(bounds,Dialogue.CONTINUE_CENTER)+Vector2(0,insert)
-	var arrow:=UI.ink_action(layer,"",Rect2(advance-Vector2(44,11),Vector2(88,26)),_advance_ink.bind(bar,next))
+	var arrow:=Ink.ink_action(layer,"",Rect2(advance-Vector2(44,11),Vector2(88,26)),_advance_ink.bind(bar,next))
 	arrow.accessibility_name=next.text
 	arrow.focus_mode=Control.FOCUS_NONE
 	if not all.is_empty():
 		var toggle:=words("逐张看","By card") if overview else words("一起看","Read together")
 		var toggle_at:=Rect2(cx-125,761,250,54) if wide else Rect2(1139,y,229,55)
-		UI.paper_action(layer,toggle,toggle_at,_overview).name="ReadingMode"
+		Ink.paper_action(layer,toggle,toggle_at,_overview).name="ReadingMode"
 	next.grab_focus()
 
 func _advance_ink(bar:VScrollBar,next:Button)->void:

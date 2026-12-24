@@ -51,6 +51,7 @@ func _chess(j:RefCounted)->void:
         print("CHESS_VISITOR ",day," ",visitor.guest," gap=",gap," actor=",body," cue=",r)
         verify(actor.is_visible_in_tree() and bubble.is_visible_in_tree(),"guest and cue D%d"%day)
         verify(gap>=5 and gap<=30 and body.position.x<r.end.x and body.end.x>r.position.x,"cue is by this guest D%d"%day)
+        verify(absf(r.get_center().x-body.get_center().x)<=24,"uncrowded cue stays by the guest’s head D%d"%day)
         verify(bubble.accessibility_name.contains(visitor.guest_name()),"current guest name D%d"%day)
         await _check_mask(bubble)
         await shot(lang+"-chess-%d"%day)
@@ -60,6 +61,8 @@ func _chess(j:RefCounted)->void:
             actor.hide()
             await settle(.06)
             verify(not bubble.visible,"no floating prompt on hidden speaker")
+            visitor.invite(first)
+            verify(not is_instance_valid(host.modal) and not bubble.visible,"a delayed walk cannot start a conversation after the guest has left")
             actor.show()
             actor.self_modulate.a=0
             await settle(.06)
@@ -68,6 +71,8 @@ func _chess(j:RefCounted)->void:
             await _stand(814)
             var courier:Rect2=host.walker.get_global_transform()*host.walker._actor_rect()
             verify(not bubble.visible or not bubble.get_global_rect().intersects(courier),"passing Anne is clear")
+            if bubble.visible:
+                verify(actor.get_global_rect().position.y-bubble.get_global_rect().end.y<=30,"a passer-by never lifts the bubble over another head")
             await _stand(530)
         elif day==2:
             verify(first!=visitor.guest,"scheduled guest changed")

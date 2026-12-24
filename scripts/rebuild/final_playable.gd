@@ -490,7 +490,7 @@ func _input(event:InputEvent)->void:
 			get_viewport().set_input_as_handled()
 
 func _remember_tool_opener(action:String)->void:
-	var names:={"bag":"OpenBag","map":"OpenMap","book":"OpenBook","tasks":"OpenTasks","camera":"OpenCamera","recorder":"OpenRecorder","heirloom":"OpenHeirloom","settings":"OpenSettings","sea":"SeaMail"}
+	var names:={"bag":"OpenBag","map":"OpenMap","book":"OpenBook","field_notes":"OpenFieldNotes","tasks":"OpenTasks","camera":"OpenCamera","recorder":"OpenRecorder","heirloom":"OpenHeirloom","settings":"OpenSettings","sea":"SeaMail"}
 	var focus:=get_node_or_null("ModalFocus")
 	if focus!=null and is_instance_valid(stage) and names.has(action):
 		focus.remember_opener(stage.find_child(names[action],true,false))
@@ -1061,7 +1061,7 @@ func _sync_morning_speech()->void:
 	if not is_instance_valid(_morning_bubble) or not _morning_bubble.is_inside_tree():return
 	var room:=stage.get_node_or_null("PostOfficeInterior") as PostOfficeInterior
 	var present:=room!=null and room.room_index==0 and not room.transitioning and not is_instance_valid(modal) and SpeechArt.painted(_morning_actor)
-	var available:bool=present and _morning_bubble.get_meta("pending",false)
+	var available:bool=present and not busy and stage.is_ancestor_of(_morning_actor) and _morning_bubble.get_meta("pending",false) and campaign.active() and campaign.counter_conversation_pending()
 	_morning_bubble.visible=available
 	if is_instance_valid(_morning_hit):_morning_hit.visible=available
 
@@ -1535,7 +1535,7 @@ func _sync_shop_speech()->void:
 	var cue:=stage.get_node_or_null("ShopConversation") as BaseButton
 	if cue==null:return
 	var resident:=stage.get_node_or_null("ShopResident") as Control
-	var can_talk:=not busy and not is_instance_valid(modal) and SpeechArt.painted(resident)
+	var can_talk:=view in SHOP_INTERIORS and not busy and _modal_dismissing_id==0 and not is_instance_valid(modal) and SpeechArt.painted(resident)
 	if can_talk:
 		var body:=resident.get_transform()*Rect2(Vector2.ZERO,resident.size)
 		can_talk=Rect2(Vector2.ZERO,stage.size).has_point(body.position+body.size*Vector2(.5,.15))
@@ -1635,7 +1635,8 @@ func _shop_room(place: String) -> void:
 		var talk := _new_dialogue_bubble(label)
 		UI.place(talk,stage,Rect2(SpeechArt.speech_position(resident.get_rect(),Vector2(104,69),Rect2(Vector2.ZERO,stage.size)),Vector2(104,69)))
 		talk.pressed.connect(func():
-			if busy or is_instance_valid(modal) or not SpeechArt.painted(resident):return
+			if busy or view!=place or _modal_dismissing_id!=0 or is_instance_valid(modal) or not SpeechArt.painted(resident):return
+			if resident.get_parent()!=stage or stage.get_meta("shop_actor","")!=actor:return
 			if campaign.resume_visit(actor):return
 			if place=="tarot_shop":
 				if not campaign.offer_tarot_return():ChessVisitor.tarot_invite(self)
@@ -1674,6 +1675,7 @@ func _shop_room(place: String) -> void:
 	var exit_x:=1350 if place=="record_store" else 42
 	var exit_door:=UI.paper_action(stage,_shop_exit_label(place),Rect2(exit_x,817,208,50),func():_change_scene(_world.bind(place),false,_street_family(str(core.state.location)),"",true))
 	exit_door.name="LeaveShop"
+	if place=="tarot_shop":preload("res://scripts/tarot/shop_ink.gd").dress(exit_door)
 	sound.set_location(str(core.state.location),int(core.state.minute),true)
 	_hud(place,false)
 	campaign.mount()
@@ -2035,6 +2037,9 @@ func _quickbar_action(action:String) -> void:
 		"map":_map()
 		"book":_book()
 		"tasks":campaign.show_tasks()
+		"field_notes":
+			if campaign.active() and not campaign.journey.state.evidence.has("notebook"):
+				campaign.show_mail_records()
 		"bag":_bag()
 		"camera":_camera()
 		"recorder":_recorder()

@@ -10,12 +10,16 @@ const DAILY_QUESTION := {"spread":"G","horizon":"today","domain":"general","grou
 var source: Dictionary = {}
 var cards: Dictionary = {}
 var catalog: Dictionary
+var delivery: Dictionary
+var observations: Dictionary
 var meanings: Dictionary = {}
 var combinations: Dictionary = {}
 var lang := 0
 
 func _init() -> void:
 	catalog = _data("questions")
+	delivery = _data("delivery")
+	observations = _data("observations")
 	for card in _data("cards_solmere").cards: cards[card.id] = card
 	for card in _data("cards_source").cards: source[card.id] = card
 	for file in ["major","wands_cups","swords_coins"]: meanings.merge(_data(file))
@@ -46,63 +50,64 @@ func _words(zh:String,en:String) -> String:
 func _join(parts:Array) -> String:
 	return _words(""," ").join(parts)
 
+# Keep the picture, the inference and what a person can actually do separate.
+# Cross / large spreads already print the picture beside the selected card.
 func _reading(info:Dictionary) -> String:
 	var scene:String=info.scene
-	var stake:String=info.stake
-	var action:String=info.action
-	var role:String=info.role
-	# Keep the antecedent beside the observation. Some of the actions refer
-	# to things on that very card, e.g. an unsent message, a bill or a date.
-	match role:
-		"challenge","obstacle":
-			if info.layout=="G":return _join([scene,stake if info.domain=="money" and info.signature=="31r" else info.shadow])
-			return _join([scene,stake,_words("这里面，哪一步最容易出岔子？","Where might that go wrong?")])
-		"advice":
-			# Keep the scene and its concrete action in the overview. Here
-			# the player can ask what the card would change in this question.
-			var follow:=_words("这让你想起了最近的哪件事？","Does that remind you of anything that happened lately?")
-			match info.domain:
-				"career":follow=_words("照这个想法，明天开工时你会先做什么？","With that in mind, what would you do first at work tomorrow?")
-				"study":follow=_words("哪一门功课让你想起了这件事？","Does that remind you of a particular class?")
-				"love":follow=_words("下次两个人坐下来，你想怎么开口？","How would you begin the next time the two of you sit down together?")
-				"friendship":follow=_words("下回碰面，有没有一句话想当面说？","Is there something you’d like to tell them in person next time?")
-				"money":follow=_words("要试算一遍，你想先翻出哪一笔账？","Which entry in your books would you check first?")
-			return _join([info.core,follow])
-		"past":
-			return _join([_words("这张往回看，哪一点还影响着你？","Looking back, what part of this still affects you?"),scene,stake])
-		"above":
-			return _join([scene,_words("这里面，你最想改变的是哪一件事？","What would you most like to change about that?"),action])
-		"below":
-			return _join([_words("有件事可能比表面上看起来更要紧。","One detail may matter more than it seems."),scene,stake])
-		"external","factor":
-			return _join([_words("也看看周围的情形吧。","Look at the circumstances, too."),scene,stake])
-		"hopes":
-			return _join([scene,stake,_words("想到这里，你是松了口气，还是有点放不下？","Does the thought bring relief, or does it make you uneasy?")])
-		"other":
-			return _join([_words("只看你们来往时能看见的事。","I’d go by what you can see in your exchanges."),scene,action])
-		"self","view":
-			return _join([scene,stake,action])
-		"bond","relation":
-			return _join([scene,stake])
-		"near":
-			return _join([_words("接下来，先看有没有这个变化。","Here’s one change to watch for next."),scene,stake])
-		"end_a","end_b":
-			return _join([scene,stake])
-		"outcome","trend","future":
-			return _join([_words("照眼下的走法，有这样一种可能。","If things continue as they are, here’s one possibility."),scene,stake])
-		"prep":
-			return _join([scene,action])
-		"chance":
-			return _join([scene,stake,action])
-		"path_a","path_b","pivot":
-			return _join([scene,stake,action])
-		"theme":
-			var when:=_words("明天要是碰上这样的情形，","If that comes up tomorrow, here’s what I’d try. ") if info.horizon=="tomorrow" else _words("今天可以这么试试，","Here’s what I’d try today. ")
-			return _join([info.voice,scene,when+action])
-		"present":
-			return _join([scene,stake])
+	if info.meeting:return _join([info.picture,scene])
+	var example:String=info.domain+"/"+info.id
+	if info.role not in ["challenge","obstacle","advice","outcome"] and info.layout in ["D","G","E","T","R","A","M"] and info.horizon!="tomorrow" and observations.examples.has(example):
+		return observations.examples[example][int(info.orientation=="reversed")][lang]
+	if info.role=="above":
+		return _join([scene,_words("要是这事由你来定，你最希望哪一点能变？","If this were up to you, what would you most like to change?")])
+	var body:=[scene]
+	match str(delivery.get(info.role,"scene")):
+		"risk":body.append(info.stake)
+		"action":body.append(info.action)
 		_:
-			return _join([scene,stake,action])
+			match info.role:
+				"challenge","other","end_a","end_b","trend","future":body.append(info.stake)
+				"theme","prep","chance","path_a","path_b","pivot":body.append(info.action)
+	if info.role=="theme":
+		body[0]=(_words("说到明天，","For tomorrow, here’s what I see. ") if info.horizon=="tomorrow" else _words("放在今天看，","For today, here’s what I see. "))+scene
+	if info.layout in ["D","G","E","T","R","A","M"]:
+		body.insert(0,info.picture)
+	return _join(body)
+
+func _named(card:Dictionary)->String:
+	var printed:String=card.name
+	if lang==1 and int(card.id)>=22:printed="the "+printed
+	elif lang==1 and printed.begins_with("The "):printed="the "+printed.substr(4)
+	return printed+(_words("逆位"," reversed") if card.orientation=="reversed" else "")
+
+# The question is about a first introduction. Even the last card cannot
+# assume the two have dated, moved in or already share responsibilities.
+func _introduction(c:Array)->String:
+	var first:Dictionary=c[0]
+	var middle:Dictionary=c[1]
+	var last:Dictionary=c[2]
+	var lines:=[first.scene]
+	if first.signature=="46" and last.signature=="47":
+		return _join([_words("你看这两只杯子。侍从光顾着瞧杯里的鱼，骑士倒是端着杯子朝人走过来了。","Look at those cups. The page is curious about the fish. The knight actually brings his cup over."),middle.scene,_words("从聊得有趣到真约出门，我看有戏。","I’d say that first funny exchange could turn into an actual date.")])
+	if first.signature=="47" and last.signature=="46":
+		return _join([_words("骑士把杯子递出来，像是有人主动约你。","The knight holds out a cup. That looks like an invitation."),middle.scene,_words("可最后是侍从，正好奇地看着杯里的鱼。我看你们还在互相打听喜好，先见一面聊聊吧。","But the page is still curious about that fish in the cup. You’re getting to know each other. See how one date goes.")])
+	var shared:bool=source[first.id].suit==source[middle.id].suit
+	var starts_with_cup:bool=source[first.id].suit=="Cups"
+	if starts_with_cup:lines.push_front(first.picture)
+	if shared and source[first.id].suit=="Pentacles":
+		var pair:=_words("前两张都是星币","Both of the first two cards are Pentacles")
+		if first.orientation=="reversed" and middle.orientation=="reversed":
+			pair=_words("两张星币都倒过来了","Both Pentacles came out reversed")
+		lines.append(pair+_words("，我会先看你有没有空。"," — do you have time to meet?"))
+	elif not starts_with_cup:
+		lines.append(middle.picture)
+	lines.append(middle.scene)
+	if last.signature=="56r":
+		lines.append(_words("最后这张宝剑七逆位，我会读成把话挑明。","I’d take the reversed Seven of Swords as a cue to be direct."))
+	else:
+		lines.append(_words("再看%s。","Then there’s %s.")%_named(last))
+	lines.append(last.scene)
+	return _join(lines)
 
 # Alternate senses only gain priority from a relevant neighbour or role.
 # Indices in this module are zero-based; the table prints them from one.
@@ -147,6 +152,7 @@ func _resolve(i:int,ctx:Dictionary) -> Dictionary:
 	var core:String=entry.core[lang]
 	var alternative:String=entry.alternative[lang] if reverse else entry.misread[lang]
 	var card:={"id":id,"role":role,"orientation":state,"signature":id+("r" if reverse else ""),
+		"picture":observations.detail.get(id,meanings[id].image)[lang],"meeting":ctx.q.focus=="meeting",
 		"name":cards[id].name_cn if lang==0 else source[id].name,"tags":tags,"support":support,
 		"rule":ctx.domain+"/"+id+"/"+state+"/"+role+"/"+why,
 		"core":core,"alternative":alternative,"shadow":entry.shadow[lang],"misread":entry.misread[lang],
@@ -183,9 +189,17 @@ func _resolve(i:int,ctx:Dictionary) -> Dictionary:
 	if why=="agreement":
 		card.action=_words("把答应过的事各说一遍，看看两边听到的是否一样。","Say what you each agreed to. Do the two accounts match?")
 	if other:card.core=alternative
+	if ctx.q.spread=="F" and id=="46" and role in ["self","other"]:
+		if role=="self":
+			card.scene=_words("你看，杯里居然探出一条鱼来。你也有过这种时候吧，聊着聊着，忽然发现自己动心了。", "A fish pops out of the cup. Have you ever realised halfway through a chat that you’re falling for someone?") if not reverse else _words("侍从盯着杯里的鱼。逆位放在你这边，我会问，玩笑开到一半，你是不是有点想说真话？","See the page watching the fish? Reversed on your side, I wonder if there’s something you meant to say when you joked.")
+		else:
+			card.scene=_words("侍从好奇地瞧着杯里的鱼。对方会主动来找你，接着聊上次没说完的事吗？","The page is curious about that fish. Do they come back to pick up a conversation you left unfinished?") if not reverse else _words("这张侍从是倒着的。那句玩笑到底算不算表白，我也拿不准。看对方后来怎么做。","The page is upside down. I can’t tell if that joke was a confession. What did they do afterwards?")
+	if ctx.q.spread=="F" and id=="66" and role=="bond" and not reverse:
+		card.scene=_words("星币三上这几个人在一起干活。下次一起做顿饭，看看你俩合不合拍。","The three people on this card are working together. How about cooking a meal together and seeing how you get along?")
+	if card.meeting:
+		card.scene=observations.meeting[id][int(reverse)][lang]
 	card.text=_reading(card)
-	if ctx.slots.size()==3 and not ((i==0 and ctx.q.spread in ["E","G"]) or (i==1 and ctx.q.spread=="A")):
-		card.text=_join([card.voice,card.text])
+	if card.meeting:return card
 	if reverse and why=="primary" and id in ["4","18","70"]:
 		card.text=_join([card.text,alternative])
 	elif reverse and why=="primary" and role in ["below","hopes","past"]:
@@ -279,73 +293,82 @@ func _pattern(ctx:Dictionary) -> Dictionary:
 			return _part("rank/"+str(rank),ranks[rank],_words("同一个数字在好几个花色里出现。把这几张放在一块，看看哪件事换了个样子又来了。","The same number turns up in different suits. Where does the same issue come back in another guise?"),ctx)
 	return {}
 
+func _period(card:Dictionary)->String:
+	return _words("%s抽到%s。","%s brings %s.")%[label(card.role),_named(card)]+_words(""," ")+card.scene
+
 func _chapters(ctx:Dictionary,c:Array,links:Array) -> Array:
 	var q:Dictionary=ctx.q
 	var lead:String=q.lens[lang]
 	var n:=c.size()
 	var result:=[]
 	var lines:=[]
-	# Use a separate vocabulary for the conversation between cards. A stake
-	# or action in a domain triple can refer back to its scene. Never lift
-	# such a sentence out of context and put it next to a different card.
+	# Never scatter unrelated keywords across a paragraph. Use each print's
+	# observation or its scene, and keep advice beside the scene it refers to.
 	match q.spread:
 		"D":return []
 		"C":
-			var across:=_words("横过来的%s，让我留意到%s。","The crossing card, %s, points to %s.")
-			match q.domain:
-				"career":across=_words("问工作的事，横过来的%s让我想到%s。","At work, the crossing card, %s, draws my eye to %s.")
-				"study":across=_words("再看%s。读书时，留心%s。","Now look at %s. In your studies, watch for %s.")
-				"love":across=_words("再看%s。两个人相处时，留心%s。","And %s? Have you noticed %s when you’re together?")
-			lines=[lead,c[0].voice,across%[c[1].name,c[1].thread],c[1].shadow]
+			lines=[c[0].picture,c[0].scene,_words("横在上面的是%s。","Crossing it is %s.")%_named(c[1]),c[1].scene,c[1].stake]
 			result.append(_part("centre/"+q.focus,[0,1],_join(lines),ctx))
-			lines=[_words("左边让我想起%s。眼下，我看到的是%s。再往前一步，留意%s。","On the left I see %s. In the centre I see %s. For the next step, watch for %s.")%[c[2].thread,c[0].thread,c[3].thread]]
+			lines=[_words("往前找原因，我会看%s。","I’d look back at %s.")%_named(c[2]),c[2].scene,_words("眼下，","Right now? ")+c[0].scene,_words("接下来，","Next, I’d watch for this. ")+c[3].scene]
 			result.append(_part("from_then_to_now",[2,0,3],_join(lines),ctx))
-			lines=[_words("上面这张让我想到%s。底下这张讲的是%s。","The card above brings %s to mind. Underneath I see %s.")%[c[4].thread,c[5].thread],_words("说到%s，最让你挂心的是什么？","When you think of %s, what stays with you?")%[c[8].thread]]
+			lines=[c[4].picture,c[4].scene,_words("你心里也有这层顾虑吗？","Is this part of what’s on your mind?"),c[5].scene,c[8].scene]
 			result.append(_part("roots_and_aims",[4,5,8],_join(lines),ctx))
-			lines=[_words("第七张，%s。","The seventh card is %s.")%c[6].name,c[6].scene,c[6].action,_words("身边还有件事值得留意，那就是%s。要是第四张说的变化真的出现了，往后可能会碰到%s。","Take %s into account, too. If the change in the fourth card comes about, you may eventually see %s.")%[c[7].thread,c[9].thread]]
+			lines=[c[6].scene,c[6].action,_words("还有件事要看周围的人。","Other people have a part in this, too."),c[7].scene,_words("近期，","In the short term, I’d watch for this. ")+c[3].scene,_words("时间再长一点，","Further ahead? ")+c[9].scene]
 			result.append(_part("conditions",[6,7,3,9],_join(lines),ctx))
 		"B":
-			lines=[lead,_words("你在掂量的，可能是%s。走甲，留意%s。走乙，就得看看%s。","At the fork I see %s. On A, consider %s. On B, consider %s.")%[c[0].thread,c[1].thread,c[3].thread]]
+			lines=[c[0].picture,c[0].scene,_words("选甲，","With A, here’s what stands out. ")+c[1].scene,_words("选乙呢？","And with B? ")+c[3].scene]
 			result.append(_part("fork",[0,1,3],_join(lines),ctx))
 			for i in [1,3]:
-				var path:=_words("走甲这边，头一件要考虑的是这个。","Here’s what stands out about A.") if i==1 else _words("要是选乙呢？","And if you went with B?")
-				lines=[path,c[i].voice,_words("再往后，%s让我想到%s。","Further on, %s suggests %s.")%[c[i+1].name,c[i+1].thread]]
+				var path:=_words("要是选甲，","For A, look at the first card. ") if i==1 else _words("要是选乙，","For B, look at the first card. ")
+				lines=[path+c[i].picture,c[i].scene,c[i].action,_words("往后呢？","And later? "),c[i+1].scene,c[i+1].stake]
 				result.append(_part("first_path" if i==1 else "second_path",[i,i+1],_join(lines),ctx))
 		"F":
-			lines=[lead,_words("你这边，我会留意%s。轮到对方，这张让我想到%s。","On your side I see %s. In the way they respond, look for %s.")%[c[0].thread,c[1].thread],c[2].voice]
+			lines=[c[0].scene]
+			if c[1].id!="46":
+				lines.append(_words("%s落在对方这边。","On their side I see %s.")%_named(c[1]))
+			lines.append(c[1].scene)
+			lines.append(c[2].scene)
+			if q.focus in ["reciprocity","impression","expectation"]:lines.append(lead)
 			result.append(_part("two_views/"+q.focus,[0,1,2],_join(lines),ctx))
-			lines=[_words("第四张是%s。你们相处时，我会留心这一点。","The fourth card is %s. Here’s what I’d watch for between you.")%c[3].name,c[3].shadow,_words("下一张让我想到%s。","The next card suggests %s.")%[c[4].thread]]
+			lines=[c[3].picture,c[3].shadow,_words("下一张是%s。","Next is %s.")%_named(c[4]),c[4].scene,c[4].stake]
 			result.append(_part("where_it_leads",[3,4],_join(lines),ctx))
 		"W","H","Y","M","T":
 			if n==3:
-				var turn:=_words("往回看，我想到%s。眼下要留意%s。再往前一步，我想到%s。","Looking back, I see %s. Today I see %s. Later, you might notice %s.") if q.spread=="T" else _words("头一个月是%s。到了第二个月，留心%s。第三个月，我会回头看看%s。","In the first month, I see %s. In the second month, watch for %s. By the third you may begin to see %s.")
-				lines=[lead,turn%[c[0].thread,c[1].thread,c[2].thread]]
+				lines=[_period(c[0]),_period(c[1]),_period(c[2])]
 				result.append(_part("time/"+q.horizon,[0,1,2],_join(lines),ctx))
 			else:
-				lines=[lead,_words("一开始是%s。到了%s，留意%s。","We start with %s. By %s, see if you notice %s.")%[c[0].thread,label(c[-1].role).to_lower(),c[-1].thread]]
+				lines=[lead,_period(c[0]),_period(c[-1])]
 				result.append(_part("time/"+q.horizon,[0,n-1],_join(lines),ctx))
-				# The seventh day gets its own bridge to the end of the week.
 				for i in range(0,n-1,3):
 					var end:=mini(n-1,i+2)
-					var line:=_words("到了%s，留心%s。","Around %s, keep an eye out for %s.")
-					if i==3:line=_words("再看看%s。那张牌讲的是%s。","Look again at %s. That card speaks of %s.")
-					if i==6:line=_words("这三张里，%s的%s最值得回头看。","Of these three, look again at %s. It suggests %s.")
-					if i==9:line=_words("快到年尾，%s还要看一看%s。","As the year winds down, check back in %s for %s.")
-					lines=[_words("%s是%s。","For %s I drew %s.")%[label(c[i].role),c[i].name],c[i].voice,line%[label(c[i+1].role).to_lower(),c[i+1].thread],_words("再翻到%s，我想到的是%s。","Looking ahead to %s, I see %s.")%[label(c[end].role).to_lower(),c[end].thread]]
+					lines=[]
+					for j in range(i,end+1):lines.append(_period(c[j]))
 					result.append(_part("period/"+str(i),range(i,end+1),_join(lines),ctx))
-				if n==7:result.append(_part("weekend",[5,6],_join([_words("第六天说过的%s，到最后一天还有影响吗？","Does %s on day six still matter on day seven?")%[c[5].thread],c[6].voice]),ctx))
+				if n==7:result.append(_part("weekend",[5,6],_join([_period(c[5]),_period(c[6]),c[6].action]),ctx))
 		"A":
-			lines=[lead,c[1].voice,c[1].shadow,_words("眼下说到%s，%s倒让我想到一个办法。","As for %s, %s gives me an idea.")%[c[0].thread,c[2].name],c[2].scene,c[2].action]
+			lines=[c[0].scene,_words("我会多看一眼这张%s。","I’d take another look at %s.")%_named(c[1]),c[1].picture,c[1].shadow,_words("要是我，先试试%s的办法。","I’d take my cue from %s.")%_named(c[2]),c[2].action]
 			result.append(_part("difficulty/"+q.focus,[0,1,2],_join(lines),ctx))
 		"E":
-			lines=[lead,c[0].voice,_words("还要把%s算进去。往后，留意%s。","Allow for %s as well. Further along, watch for %s.")%[c[1].thread,c[2].thread]]
-			result.append(_part("potential/"+q.focus,[0,1,2],_join(lines),ctx))
+			lines=[c[0].picture,c[0].scene,_words("能不能成，我会看中间的%s。","What might make the difference? Look at %s in the middle.")%_named(c[1]),c[1].scene,c[2].scene,c[2].action]
+			if q.focus=="exam":lines.insert(2,lead)
+			result.append(_part("potential/"+q.focus,[0,1,2],_introduction(c) if q.focus=="meeting" else _join(lines),ctx))
 		"R":
-			lines=[lead,_words("你注意到的也许是%s。两个人相处时，留意%s。","You may be noticing %s. When you’re together, look for %s.")%[c[0].thread,c[1].thread],_words("至于往后，%s让我想到%s。","A little further ahead, %s suggests %s.")%[c[2].name,c[2].thread]]
+			lines=[c[0].scene,c[1].picture,c[1].scene,_words("往后看，","Looking ahead, I’d watch for this. ")+c[2].scene,c[2].action]
 			result.append(_part("relationship/"+q.focus,[0,1,2],_join(lines),ctx))
 		"G":
-			lines=[lead,c[0].voice,_words("第二张让我想到%s。只是，别忽略了%s。","The second card brings %s to mind. Keep an eye out for %s, too.")%[c[1].thread,c[2].thread]]
+			# Read the difficulty against the opportunity and finish on one move.
+			# The individual card readings still give all three interpretations.
+			var opening:=_words("那机会在哪儿呢？","Where’s the opportunity, then?")
+			match q.domain:
+				"love":opening=_words("那要怎么走近一点呢？","What might bring you closer?")
+				"study":opening=_words("接下来学什么，我会看这张%s。","For your next study session, look at %s.")%_named(c[1])
+				"career":opening=_words("工作上倒有个地方值得试试。","Here’s what I’d try at work.")
+				"friendship":opening=_words("你倒可以先做一件事。","You could make the first move.")
+				"money":opening=_words("钱的事，中间这张提醒得挺具体。","That middle card suggests something practical.")
+			lines=[c[0].picture,c[0].scene,_words("有点麻烦的是%s。","The catch is %s.")%_named(c[2]),c[2].scene,opening,c[1].scene,c[1].action]
 			result.append(_part("opening/"+q.focus,[0,1,2],_join(lines),ctx))
+	# Any extra relationship link must make sense before a first date.
+	if q.focus=="meeting":return result
 	var pattern:=_pattern(ctx)
 	if not pattern.is_empty():result.append(pattern)
 	var used:={}

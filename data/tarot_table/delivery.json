@@ -1,0 +1,17 @@
+{
+  "above": "scene",
+  "advice": "action",
+  "below": "risk",
+  "challenge": "scene",
+  "chance": "scene",
+  "external": "scene",
+  "near": "scene",
+  "obstacle": "risk",
+  "other": "scene",
+  "outcome": "risk",
+  "past": "scene",
+  "present": "scene",
+  "relation": "scene",
+  "self": "scene",
+  "theme": "scene"
+}

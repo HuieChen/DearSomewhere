@@ -175,7 +175,7 @@ func book_and_portrait() -> void:
 	var offered:=node("OfferedAnswerBook")
 	check(offered!=null and offered.cover_only and offered.mouse_filter==Control.MOUSE_FILTER_IGNORE and offered.boards.gui_disable_input and offered.find_children("*","BaseButton").is_empty(),"the painted book appears beside the choices without an interactive overlay")
 	var accept:=node("Choice_accept") as Button
-	check(accept!=null and accept.get_theme_color("font_focus_color")==Color("9a4d24") and accept.get_theme_color("font_hover_color")==Color("9a4d24") and accept.get_theme_color("font_pressed_color")==Color("9a4d24"),"dialogue highlights use orange-brown across input states")
+	check(accept!=null and accept.get_theme_color("font_focus_color")==Color("622d72") and accept.get_theme_color("font_hover_color")==Color("622d72") and accept.get_theme_color("font_pressed_color")==Color("371f46"),"tarot invitation uses plum focus, hover and deeper pressed ink")
 	await snap("book-dialogue")
 	await answer("accept")
 	await create_timer(.25).timeout
@@ -215,6 +215,39 @@ func book_and_portrait() -> void:
 	await click(book.answer)
 	await create_timer(.50).timeout
 	check(book.page==chosen and book.answer.text==same, "a tap on the printed answer keeps the same page open for reading")
+	# The middle third of the page used to ignore the same pull as a corner.
+	var page_transform:Transform2D=root.get_final_transform()*book.get_global_transform_with_canvas()
+	down.position=page_transform*Vector2(1300,382)
+	down.global_position=down.position
+	Input.parse_input_event(down)
+	await process_frame
+	var fingertip:=Vector2(810,395)
+	move.position=page_transform*fingertip
+	move.global_position=move.position
+	Input.parse_input_event(move)
+	await process_frame
+	check(book.drag_side==1 and book._sheet_point(book.grabbed_depth,book.grabbed_height).distance_to(fingertip)<2,"pull at middle edge keeps the index finger on the moving page")
+	var continuous:=true
+	for col in book.COLS:
+		var first:float=book._sheet_point(float(col)/book.COLS,0).x
+		var last:float=book._sheet_point(float(col)/book.COLS,1).x
+		if absf(first-last)>.01:continuous=false
+	check(continuous,"vertical fold rulings stay on one side of the face switch")
+	await snap("book-middle")
+	var overpaint:=false
+	for col in book.COLS:
+		for row in book.ROWS:
+			var index:int=(col*book.ROWS+row)*6
+			if (int(book.faces[index]) % book.FACE_POINTS) % (book.COLS+1) != col:overpaint=true
+	check(not overpaint,"the back of a raised leaf covers the front across every row")
+	release.position=move.position
+	release.global_position=move.position
+	Input.parse_input_event(release)
+	await wait_for_leaf(book)
+	check(book.page==chosen+1,"a real middle-edge drag changes exactly one leaf")
+	await key(KEY_LEFT)
+	await wait_for_leaf(book)
+	check(book.page==chosen and book.answer.text==same,"the middle-edge turn is reversible")
 	var fold_from:Vector2=root.get_final_transform()*book.get_global_transform_with_canvas()*Vector2(1290,665)
 	var held_at := Vector2(920,610)
 	var fold_to:Vector2=root.get_final_transform()*book.get_global_transform_with_canvas()*held_at
@@ -692,10 +725,6 @@ func run()->void:
 	await snap("exit")
 	print("TAROT_RESULT ",locale," checks=",checks," failures=",failures)
 	finished=true
-	if failures.is_empty():
-		host._close_window_after_save()
-	else:
-		host.queue_free()
-		await process_frame
-		await process_frame
-		quit(1)
+	# Use the normal mixer and street-audio retirement on both paths.
+	await host._close_window_after_save()
+	if not failures.is_empty():quit(1)
