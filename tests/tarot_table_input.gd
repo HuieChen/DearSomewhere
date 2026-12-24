@@ -231,8 +231,10 @@ func book_and_portrait() -> void:
 	for col in book.COLS:
 		var first:float=book._sheet_point(float(col)/book.COLS,0).x
 		var last:float=book._sheet_point(float(col)/book.COLS,1).x
-		if absf(first-last)>.01:continuous=false
-	check(continuous,"vertical fold rulings stay on one side of the face switch")
+		var next_top:float=book._sheet_point(float(col+1)/book.COLS,0).x
+		var next_foot:float=book._sheet_point(float(col+1)/book.COLS,1).x
+		if (first-next_top)*(last-next_foot)<0.0:continuous=false
+	check(continuous,"perspective does not reverse the moving face between top and bottom")
 	await snap("book-middle")
 	var overpaint:=false
 	for col in book.COLS:
@@ -339,6 +341,9 @@ func book_and_portrait() -> void:
 	await create_timer(.52).timeout
 	check(book.page==new_mark+20,"keyboard can move through a bundle of leaves")
 	await click(node("CloseCover"))
+	await wait_for_leaf(book)
+	check(book.page==-1 and not book.opening and not book.closing and not book.answer.visible,"closing the boards hides the answer and returns the fore-edge")
+	await snap("book-shut")
 	for depth in [.04,.45,.78]:
 		var aim:Vector2=book.FORE_EDGE.position+book.FORE_EDGE.size*Vector2(.55,depth)
 		down.position=root.get_final_transform()*book.get_global_transform_with_canvas()*aim
@@ -354,6 +359,9 @@ func book_and_portrait() -> void:
 		await wait_for_leaf(book)
 		check(book.page==stop and book.answer.text==book.entries[stop][int(locale=="en")],"a tap opens that exact leaf")
 		await click(node("CloseCover"))
+		if depth==.45:
+			await create_timer(.14).timeout
+			await snap("book-close-motion")
 	book.grab_focus()
 	await key(KEY_END)
 	await key(KEY_ENTER)

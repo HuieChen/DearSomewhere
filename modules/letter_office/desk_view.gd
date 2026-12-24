@@ -4,17 +4,17 @@ const Art = preload("res://modules/letter_office/seaside_art.gd")
 const Bitmap = preload("res://scripts/rebuild/authored_bitmap.gd")
 const ART := "res://modules/letter_office/"
 const SURFACE := Rect2(0, 0, 1440, 810)
-const SCRAPS := Rect2(40, 180, 555, 506)
-const FOLIO := Rect2(24, 153, 638, 570)
-const FOLIO_SCALE := 0.96
-const LETTERS := Rect2(1165, 604, 174, 43)
-const DRAWER_PULL := Rect2(600, 749, 240, 60)
+const PAGE := Rect2(578,143,400,562)
+const LETTERS := Rect2(1229,653,148,45)
+const DRAWER_PULL := Rect2(403,735,118,45)
 const OUTGOING := Rect2(1096, 434, 267, 143)
 const OLD_LETTER_POSE := Transform2D(-.035, Vector2(1,.789), 0, Vector2(-109,123))
-const LETTER_POSE := Transform2D(-.017, Vector2.ONE*.89, 0, Vector2(130,60))
+const PRE_ATELIER_POSE := Transform2D(-.017, Vector2.ONE*.89, 0, Vector2(130,60))
 
-static func folio_point(point: Vector2) -> Vector2:
-	return FOLIO.get_center().lerp(point, FOLIO_SCALE)
+# Preserve the coordinate system used for cuts inside a saved letter.
+static func page_pose(source:Rect2) -> Transform2D:
+	var factor:=minf(PAGE.size.x/source.size.x,PAGE.size.y/source.size.y)
+	return Transform2D(0,Vector2.ONE*factor,0,PAGE.get_center()-source.get_center()*factor)
 
 # The letter counter and the roll-top use the same artist-painted walnut.
 # The seated crop ends below the window, parcels and telephone.

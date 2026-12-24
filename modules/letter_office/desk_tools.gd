@@ -15,8 +15,8 @@ const AREAS := {
 	"spoon": Rect2(1181,338,197,59.71),
 	"candle": Rect2(1247,126,118,185.08),
 	"seal": Rect2(1096,167,77,143),
-	"tape": Rect2(1038,610,98,52.06),
-	"knife": Rect2(1172,675,185,27.75)
+	"tape": Rect2(1062,590,98,52.06),
+	"knife": Rect2(1182,599,185,27.75)
 }
 const WICK_SOURCE:=Vector2(59,70)
 const CANDLE=preload("res://modules/letter_office/tarot_candle.png")

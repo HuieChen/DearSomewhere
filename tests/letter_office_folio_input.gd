@@ -39,7 +39,8 @@ func check_book_pages(folio,stocks:Array,key:String)->void:
 				var point:int=folio._word_size(i,typeface,word)
 				var width:=typeface.get_string_size(word,HORIZONTAL_ALIGNMENT_LEFT,-1,point).x
 				safe=safe and width+8<=piece.size.x and folio._hit(i,piece.get_center())
-				safe=safe and Rect2(50,110,474,334).encloses(piece.grow(6))
+				var leaf:=Rect2(15 if i%2==0 else 255,93,207,325)
+				safe=safe and leaf.encloses(piece.grow(6))
 				for other:Rect2 in hits:safe=safe and not other.intersects(piece.grow(6))
 				hits.append(piece.grow(6))
 			check(safe and hits.size()==8,key+" isolated paper and legible type "+book.id+" "+str(page))
@@ -103,6 +104,9 @@ func run()->void:
 			await _open_commission(desk,key)
 			var folio:Control=desk.ui.get_node_or_null("PrintedStock")
 			if folio==null:quit(3);return
+			if day in [1,5]:await shot(key+"-request")
+			check(not desk.has_method("open_studio") and not desk.has_node("CollageSurface"),key+" retired editor cannot be opened")
+			check(not desk.ui.get_node("DeskKnife").get_rect().intersects(desk.ui.get_node("ResidentLetters").get_rect()),key+" blade clears the letter switch")
 			# The commission's own pieces come before the shared literature.
 			for attempt:int in desk.stocks.size()*2:
 				if folio.data.cuts[0].get("book_print",false):break
@@ -113,10 +117,11 @@ func run()->void:
 				return
 			var paper:Rect2=desk.composer.get_transform()*desk.composer.PAGE
 			var folio_bounds := folio.get_transform() * Rect2(Vector2.ZERO, folio.size)
-			check(is_equal_approx(folio_bounds.size.x,Desk.SCRAPS.size.x*0.96) and folio_bounds.size.x/1440.0>=1.0/3.0 and folio_bounds.end.x<paper.position.x,key+" slightly smaller folio leaves room around the letter")
+			check(folio_bounds==Rect2(desk.Folio.ORIGIN,desk.Folio.OPEN_SIZE) and folio.binding==desk.Folio.furniture("rings") and folio_bounds.end.x<paper.position.x,key+" same two open leaves, position and rings as personal writing")
+			check(paper.get_center().distance_to(Desk.PAGE.get_center())<.1 and paper.size.distance_to(Desk.PAGE.size)<3,key+" commission uses the personal letter footprint")
 			check(Desk.OUTGOING.position.x>paper.end.x,key+" envelope stays on the right")
 			var pull:Rect2=desk.ui.get_node("StationeryDrawer").get_rect()
-			check(absf(pull.get_center().x-720)<2 and pull.position.y>=749 and pull.end.y<=810,key+" replacement control sits on the drawer pull")
+			check(pull==Desk.DRAWER_PULL and pull.end.y<=810,key+" stationery stays on the shared writing toolbar")
 			check(desk.status.text.is_empty(),key+" glue instructions stay hidden before touching the tape")
 			var tab:Button=desk.ui.get_node("SavedScraps")
 			check(tab.get_transform().origin.x>=folio_bounds.end.x-4 and (tab.get_transform()*Rect2(Vector2.ZERO,tab.size)).end.x<paper.position.x,key+" saved tab sits outside page and letter")
@@ -194,7 +199,9 @@ func run()->void:
 					if desk.stock_index<0:continue
 					desk._show_stock(0)
 					check(folio.visible_indices().size()==6 and folio.region_rect(5).size.y>74,key+" pictures keep three generous rows")
-					check(folio.region_rect(0).position.x>60 and folio.region_rect(5).end.x<=516,key+" pictures stay inside the original leaf")
+					for index:int in folio.visible_indices():
+						var bounds:=Rect2(15 if index%2==0 else 255,93,207,325)
+						check(bounds.encloses(folio.region_rect(index)),key+" picture stays inside its own leaf, clear of rings "+str(index))
 					check(folio.data.cuts.all(func(cut):return Art.texture(cut)!=null),key+" "+name+" loads")
 					await shot(key+"-"+name)
 					if name=="current_town_views" and day==1:
@@ -246,12 +253,29 @@ func run()->void:
 			await process_frame
 			await process_frame
 			if day==5:
+				# Replay a pre-unification save with both a private letter and a
+				# half-used tape still reaching the commission. Only this QA profile.
+				var file_name:="user://postal_writing_desk.json"
+				var old:Dictionary=JSON.parse_string(FileAccess.get_file_as_string(file_name))
+				var own:Dictionary=old.shelved.own.duplicate(true)
+				old.draft.erase("atelier_page")
+				var tip:=Desk.PRE_ATELIER_POSE*Vector2(721,307)
+				old.draft.loose_tape=[[1047,644],[tip.x,tip.y]]
+				var save:=FileAccess.open(file_name,FileAccess.WRITE)
+				save.store_string(JSON.stringify(old))
+				save.close()
 				host=Host.new()
 				root.add_child(host)
 				host.size=Vector2(1600,900)
 				host.open("seated",locale,day)
 				await create_timer(.24).timeout
 				await _open_commission(host.desk,key)
+				var migrated:Dictionary=host.desk.draft()
+				var end:Array=migrated.loose_tape[-1]
+				var expected:Vector2=host.desk.composer.get_transform()*Vector2(721,307)
+				check(migrated.get("atelier_page",false) and Vector2(end[0],end[1]).distance_to(expected)<.1,key+" loose tape migrates with the same paper point")
+				check(host.desk.state.shelved.own==own,key+" migration leaves the private draft untouched")
+				check(host.desk.ui.get_node("PrintedStock").binding!=null,key+" old draft opens in the current binder")
 				var restored=host.desk.composer.fragments
 				check(restored.size()==1 and restored[0].data.get("print_variant",-1)==print_stock,key+" ink survives a restart")
 				await host.desk.shutdown_audio_for_quit()

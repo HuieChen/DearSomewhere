@@ -1,4 +1,8 @@
 extends Control
+const ORIGIN:=Vector2(23,166)
+const OPEN_SIZE:=Vector2(477,477)
+const BINDING:=Rect2(0,0,477,543)
+const RINGS_REGION:=Rect2(9,25,1245,1202)
 const Ink=preload("../desk_ink.gd")
 const Swatch=preload("../studio/asset_texture.gd")
 static var SETS:Array=JSON.parse_string(FileAccess.get_file_as_string("res://modules/letter_office/atelier/spreads.json"))
@@ -270,7 +274,7 @@ func texture(id:String)->Texture2D:
 func _ready()->void:
 	set_process(false)
 	size=Vector2(544,553)
-	position=Vector2(23,166)
+	position=ORIGIN
 	tooltip_text=office.t("打开素材夹","Open the folio")
 	# The strip below the folio leaves the paper and address visible.
 	credit=Label.new()
@@ -484,6 +488,16 @@ func covers()->void:
 	draw_texture_rect_region(jacket,cover,Rect2(125,94,774,1404),Color("fff7e7"))
 	draw_set_transform_matrix(Transform2D.IDENTITY)
 
+static func draw_binding(canvas:CanvasItem,texture:Texture2D)->void:
+	canvas.draw_texture_rect_region(texture,BINDING,RINGS_REGION)
+
+static func tab_style(index:int)->StyleBoxFlat:
+	var tag:=StyleBoxFlat.new()
+	tag.bg_color=Color(TAGS[index])
+	tag.corner_radius_top_right=7
+	tag.corner_radius_bottom_right=7
+	return tag
+
 func _draw()->void:
 	if closed:
 		covers()
@@ -493,13 +507,9 @@ func _draw()->void:
 	for i in 6:
 		var y:=52+i*66
 		var w:=68 if section==i and not query.visible else 58
-		var tag:=StyleBoxFlat.new()
-		tag.bg_color=Color(TAGS[i])
-		tag.corner_radius_top_right=7
-		tag.corner_radius_bottom_right=7
-		draw_style_box(tag,Rect2(455,y,17+w,49))
+		draw_style_box(tab_style(i),Rect2(455,y,17+w,49))
 		word(labels[i],Rect2(473,y,w,48),INK,16)
-	draw_texture_rect_region(binding,Rect2(0,0,477,543),Rect2(9,25,1245,1202))
+	draw_binding(self,binding)
 	if not query.visible:
 		word(labels[section]+"   %02d – %02d  /  %d"%[spread*2+1,spread*2+2,page_count*2],Rect2(14,12,207,38),INK,16)
 		word(office.t("索引","Find"),Rect2(247,12,78,38),INK)
