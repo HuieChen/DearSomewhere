@@ -31,7 +31,10 @@ func _clip(key:String)->AudioStream:
 			"cork_close":file="cork-close.wav"
 			_:
 				if key.begins_with("typewriter"):file=key+".wav"
-		bank[key]=load(ROOT+file)
+		var path:="res://art/town_sound_cc0/fire.wav" if key=="wick" else ROOT+file
+		var sample:=load(path) as AudioStream if ResourceLoader.exists(path) else null
+		if not sample:return null
+		bank[key]=sample
 	return bank[key]
 
 func _process(delta: float) -> void:
@@ -73,16 +76,18 @@ func play(event: String, strength: float = 1.0) -> void:
 		"PAPER_PRESS":clip="paper";offset=.51;duration=.18
 		"STAMP_PRESS", "STAMP_RELEASE", "TAPE_STICK": clip="stamp";duration=0.22
 		"MATCH_STRIKE": clip="match";duration=0.48
-		"FIRE_LOOP": return # This pack contains no candle loop recording.
+		# The wick catches once. A candle should not keep crackling like a stove.
+		"FIRE_LOOP": clip="wick";offset=.13;duration=.49;strength*=.56
 		"WAX_PELLETS", "DIALOGUE_ADVANCE", "MAIL_DROP": clip="click"+str(rng.randi_range(1,5));duration=0.3
 		"WAX_POUR": clip="rustle";duration=0.24
 		_: offset=rng.randf_range(0.1,2.0)
 	var voice := pool[cursor]
 	cursor=(cursor+1)%pool.size()
 	voice.stop();voice.stream=_clip(clip)
+	if not voice.stream:return
 	var physical:=event!="DIALOGUE_ADVANCE"
 	voice.bus=_effects_bus(physical)
-	if physical and has_node("/root/WorldSound"): get_node("/root/WorldSound").note_sound("fire" if event=="MATCH_STRIKE" else "paper")
+	if physical and has_node("/root/WorldSound"): get_node("/root/WorldSound").note_sound("fire" if event in ["MATCH_STRIKE","FIRE_LOOP"] else "paper")
 	voice.pitch_scale=rng.randf_range(0.96,1.04)
 	last_clip=clip
 	# The hosted desk shares the game's effects slider and transient compressor.
@@ -135,6 +140,7 @@ func play_pen(kind: String, volume: float) -> void:
 	elif kind=="paper_move":clip="rustle"
 	elif kind=="pen_tap":clip="click2"
 	var voice:=pool[cursor];cursor=(cursor+1)%pool.size();voice.stop();voice.stream=_clip(clip)
+	if not voice.stream:return
 	voice.bus=_effects_bus()
 	voice.pitch_scale=rng.randf_range(0.94,1.06);voice.volume_db=linear_to_db(volume)+rng.randf_range(-3,0)
 	if voice.bus=="SolmereFoley":voice.volume_db-=6.0

@@ -110,6 +110,7 @@ var _conversation_person := ""
 var preferences:Node
 var preferences_path := "user://final_v2/preferences_v1.json"
 var _window_close_pending := false
+var _next_output_check := 0
 var _window_close_deferred := false
 var allow_display_changes := true
 var _display_apply_queued:=false
@@ -234,10 +235,17 @@ func _exit_tree()->void:
 
 func _tr(zh:String,en:String) -> String:
 	return en if is_instance_valid(preferences) and preferences.values.language=="en" else zh
-func _apply_audio_preferences() -> void:
+func _refresh_audio_output() -> void:
+	if not is_instance_valid(preferences) or _window_close_pending or not is_inside_tree():return
+	# Follow Windows for Default. Recheck a specific device after reconnecting
+	# without changing the system mixer or a volume slider.
+	_next_output_check=Time.get_ticks_msec()+4000
 	var device:String=preferences.values.output_device
 	if device!="Default" and device not in AudioServer.get_output_device_list():device="Default"
 	if AudioServer.output_device!=device:AudioServer.output_device=device
+
+func _apply_audio_preferences(refresh_output:=true) -> void:
+	if refresh_output:_refresh_audio_output()
 	var index:=AudioServer.get_bus_index("Master");var master:float=preferences.values.master
 	AudioServer.set_bus_volume_db(index,linear_to_db(maxf(master,0.0001)));AudioServer.set_bus_mute(index,master<=0.0)
 	sound.set_volumes(preferences.values.music,preferences.values.sfx,preferences.values.get("ambience",preferences.values.sfx))
@@ -250,7 +258,7 @@ func _apply_preference(key:String,_value:Variant) -> void:
 		if view in SHOP_INTERIORS and is_instance_valid(stage):_refresh_shop_language()
 		if view=="bookstore" and is_instance_valid(stage):Bookshop.refresh_language(self)
 		_refresh_language_dialogue()
-	if key in ["output_device","master","music","sfx","ambience"]:_apply_audio_preferences()
+	if key in ["output_device","master","music","sfx","ambience"]:_apply_audio_preferences(key=="output_device")
 	elif key=="sensitivity":
 		if is_instance_valid(modal) and modal.get("interaction_sensitivity") != null:modal.interaction_sensitivity=float(_value)
 	elif key in ["display_mode","resolution"]:
@@ -321,6 +329,8 @@ func _apply_display_preferences() -> void:
 
 
 func _notification(what:int) -> void:
+	if what in [NOTIFICATION_APPLICATION_FOCUS_IN,NOTIFICATION_APPLICATION_RESUMED]:
+		_refresh_audio_output.call_deferred()
 	if what==NOTIFICATION_WM_CLOSE_REQUEST:
 		# Window notifications lock the child list during propagation. Finish
 		# dispatch first so a rejected checkpoint can show the retry notice.
@@ -1523,6 +1533,12 @@ func _enter_shop(place:String)->void:
 		_change_scene(_shop_room.bind(place),false,"",place,true)
 
 func _process(_delta:float)->void:
+	# The driver tracks system defaults. Only probe a named device again
+	# if it fell back to Default, or the mixer has stopped responding.
+	if preferences.values.output_device!="Default" and Time.get_ticks_msec()>=_next_output_check:
+		_next_output_check=Time.get_ticks_msec()+4000
+		if AudioServer.output_device!=preferences.values.output_device or AudioServer.get_time_since_last_mix()>.5:
+			_refresh_audio_output()
 	if is_instance_valid(modal) and modal.has_meta("cue_anchor"):_position_resident_cue(modal)
 	if view=="world" and is_instance_valid(_street_road):
 		_refresh_shop_fronts()
@@ -3796,6 +3812,7 @@ func _settings_page(return_to_pause:bool=true) -> void:
 	settings.cue.connect(sound.play)
 	settings.water_audio.connect(sound.play_water_touch)
 	settings.preview_audio.connect(func(channel:String):
+		if channel=="master":_refresh_audio_output()
 		var player:=settings.get_node_or_null("Listen") as AudioStreamPlayer
 		if player==null:
 			player=AudioStreamPlayer.new()
@@ -3805,8 +3822,10 @@ func _settings_page(return_to_pause:bool=true) -> void:
 		player.bus={"master":"Master","music":sound.MUSIC_BUS,"sfx":sound.SFX_BUS,"ambience":sound.AMBIENT_BUS}.get(channel,"Master")
 		player.stream=sound.music.stream if channel=="music" else (sound.ambience.stream if channel=="ambience" else sound._stream("paper_1.wav"))
 		if player.stream==null:return
+		if AudioServer.is_bus_mute(0) or AudioServer.is_bus_mute(AudioServer.get_bus_index(player.bus)):return
 		player.volume_db=-7
-		player.play()
+		var start:=minf(Sound.COVER_SURF_START,player.stream.get_length()*.9) if channel=="ambience" else 0.0
+		player.play(start)
 		var fade:Tween=settings.get_meta("listen_fade") if settings.has_meta("listen_fade") else null
 		if fade!=null and fade.is_valid():fade.kill()
 		fade=settings.create_tween()

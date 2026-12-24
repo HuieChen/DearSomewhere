@@ -10,10 +10,15 @@ var capture: AudioEffectCapture
 var sound: AudioFeedback
 var last_sample := ""
 var all_pcm := PackedByteArray()
-const DESK_EVENTS := ["SEA_WAVE","PAGE_TURN","GLUE_BRUSH","TOOL_PICK","TYPE_KEY","CORK_OPEN","CORK_CLOSE","CORK_DROP","KNIFE_SLICE","PAPER_CUT","TAPE_TEAR","TAPE_PULL","BRUSH_DRAW","PENCIL_DRAW","WRITE_INK","STAMP_PRESS","STAMP_RELEASE","PAPER_PRESS","TAPE_STICK","MATCH_STRIKE","WAX_PELLETS","DIALOGUE_ADVANCE","MAIL_DROP","WAX_POUR","PAPER_PICK","PAPER_MOVE","PAPER_SLIDE","PAPER_FOLD"]
+var levels_only := false
+class Stock extends RigidBody2D:
+	var response := {"family":"wood"}
+
+const DESK_EVENTS := ["FIRE_LOOP","FOLD_LIFT","PAPER_PRESS","ENVELOPE_INSERT","ENVELOPE_CLOSE","PHOTO_DROP","SEA_WAVE","PAGE_TURN","GLUE_BRUSH","TOOL_PICK","TYPE_KEY","CORK_OPEN","CORK_CLOSE","CORK_DROP","KNIFE_SLICE","PAPER_CUT","TAPE_TEAR","TAPE_PULL","BRUSH_DRAW","PENCIL_DRAW","WRITE_INK","STAMP_PRESS","STAMP_RELEASE","TAPE_STICK","MATCH_STRIKE","WAX_PELLETS","DIALOGUE_ADVANCE","MAIL_DROP","WAX_POUR","PAPER_PICK","PAPER_MOVE","PAPER_SLIDE","PAPER_FOLD"]
 
 func _initialize() -> void:
 	for arg in OS.get_cmdline_user_args():
+		if arg=="--levels-only":levels_only=true
 		if arg.begins_with("--qa-out="):out=arg.trim_prefix("--qa-out=")
 	if out.is_empty():quit(2);return
 	run.call_deferred()
@@ -25,24 +30,32 @@ func check(ok: bool, label: String) -> void:
 func excerpt(label: String, action: Callable, seconds: float, sample: Callable) -> void:
 	await create_timer(.08).timeout
 	capture.clear_buffer()
-	var at: float=float(all_pcm.size())/4.0/AudioServer.get_mix_rate()
+	var at: float=-1.0 if levels_only else float(all_pcm.size())/4.0/AudioServer.get_mix_rate()
 	action.call()
 	var selected: String=str(sample.call())
-	await create_timer(seconds).timeout
+	await create_timer(minf(seconds, .42) if levels_only else seconds).timeout
 	var frames := capture.get_buffer(capture.get_frames_available())
 	var peak := 0.0
 	var energy := 0.0
-	var pcm := PackedByteArray();pcm.resize(frames.size()*4)
+	var attack := 0.0
+	var pcm := PackedByteArray()
+	if not levels_only:pcm.resize(frames.size()*4)
+	var attack_frames:=int(AudioServer.get_mix_rate()*.18)
 	for i in frames.size():
 		var value:Vector2=frames[i]
 		peak=maxf(peak,maxf(absf(value.x),absf(value.y)));energy+=value.length_squared()
+		if i < attack_frames:attack=peak
+		if levels_only:continue
 		pcm.encode_s16(i*4,clampi(roundi(value.x*32767),-32768,32767));pcm.encode_s16(i*4+2,clampi(roundi(value.y*32767),-32768,32767))
-	all_pcm.append_array(pcm)
-	var gap:=PackedByteArray();gap.resize(int(AudioServer.get_mix_rate()*.18)*4);all_pcm.append_array(gap)
+	if not levels_only:
+		all_pcm.append_array(pcm)
+		var gap:=PackedByteArray();gap.resize(int(AudioServer.get_mix_rate()*.18)*4);all_pcm.append_array(gap)
 	check(frames.size()>5000,label+" rendered actual frames")
 	check(peak>.000001,label+" produced sound")
 	check(peak<.98,label+" has sample peak headroom")
-	readings.append({"cue":label,"at_s":at,"seconds":float(frames.size())/AudioServer.get_mix_rate(),"source":selected,"peak":peak,"rms":sqrt(energy/maxi(1,frames.size()*2))})
+	if label in ["kitchen/tap","kitchen/bell","kitchen/stir_metal","kitchen/stir_metal_other"]:
+		check(attack>.001,label+" makes contact within 180 ms")
+	readings.append({"cue":label,"at_s":at,"seconds":float(frames.size())/AudioServer.get_mix_rate(),"source":selected,"attack":attack,"peak":peak,"rms":sqrt(energy/maxi(1,frames.size()*2))})
 	print("CUE "+label)
 
 func stop_contacts() -> void:
@@ -60,6 +73,17 @@ func select_take(kind: String, index: int, count: int) -> void:
 			sound._last_variant[kind]=-1
 			return
 	check(false,"seed for "+kind+" take "+str(index))
+
+func kitchen_contact(kitchen:Node, id:String, stock:RigidBody2D) -> void:
+	match id:
+		"stock_lift": kitchen.play_stock_lift(stock)
+		"stove_detent": kitchen.play_stove_detent("medium")
+		"plate_contact": kitchen.play_plate_contact("drop", 1.0, -12.0)
+		"basket_contact": kitchen.play_basket({"id":"carrot"},true)
+		"pan_contact": kitchen._contact(id,"root",-16.0,1.0,80)
+		"pan_heat": kitchen._contact(id,"heat",-16.0,1.0,80)
+		"ignite": kitchen.play_burner_ignition("medium")
+		_: kitchen.play_effect(id)
 
 func run() -> void:
 	DirAccess.make_dir_recursive_absolute(out)
@@ -91,15 +115,24 @@ func run() -> void:
 	var kitchen=Kitchen.new();kitchen.truck_mix=true;root.add_child(kitchen)
 	# Exactly the bus routing used by Restaurant._route_audio.
 	for player in kitchen.effects.values()+kitchen.loops.values():player.bus=Sound.SFX_BUS
+	var stock := Stock.new()
 	for id in kitchen.effects:
-		if id=="stock_lift":continue # This contact needs a material body; separate kitchen coverage.
 		kitchen.stop_all()
-		await excerpt("kitchen/"+id,func():kitchen.play_effect(id),.8,func():return kitchen.effects[id].stream.resource_path if kitchen.effects[id].stream else "")
-	kitchen.stop_all();kitchen.queue_free();sound.shutdown();sound.queue_free()
+		await excerpt("kitchen/"+id,func():kitchen_contact(kitchen,id,stock),.8,func():return kitchen.effects[id].stream.resource_path if kitchen.effects[id].stream else "")
+	kitchen.stop_all()
+	await excerpt("kitchen/stir_metal_other",func():kitchen.play_effect("stir_metal"),.8,func():return kitchen.effects.stir_metal.stream.resource_path)
+	stock.free()
+	kitchen.shutdown()
+	sound.shutdown()
+	var deadline:=Time.get_ticks_msec()+1500
+	while (kitchen.has_pending_playbacks() or sound.has_pending_playbacks()) and Time.get_ticks_msec()<deadline:await process_frame
+	check(not kitchen.has_pending_playbacks() and not sound.has_pending_playbacks(),"voices released")
+	kitchen.queue_free();sound.queue_free()
 	await process_frame;await process_frame
 	AudioServer.remove_bus_effect(0,AudioServer.get_bus_effect_count(0)-1)
-	var wav:=AudioStreamWAV.new();wav.mix_rate=int(AudioServer.get_mix_rate());wav.format=AudioStreamWAV.FORMAT_16_BITS;wav.stereo=true;wav.data=all_pcm
-	check(wav.save_to_wav(out.path_join("runtime-cue-excerpts.wav"))==OK,"indexed excerpt reel saved")
-	var result:={"checks":checks,"failures":failures,"readings":readings,"method":"Isolated real engine cue excerpts at game effects gain .85. Excerpts may omit tails; not a full gameplay playthrough.","subjective_listening":"pending; no audio input available"}
+	if not levels_only:
+		var wav:=AudioStreamWAV.new();wav.mix_rate=int(AudioServer.get_mix_rate());wav.format=AudioStreamWAV.FORMAT_16_BITS;wav.stereo=true;wav.data=all_pcm
+		check(wav.save_to_wav(out.path_join("runtime-cue-excerpts.wav"))==OK,"indexed excerpt reel saved")
+	var result:={"levels_only":levels_only,"checks":checks,"failures":failures,"readings":readings,"method":"Isolated real engine cue excerpts at game effects gain .85. Excerpts may omit tails; not a full gameplay playthrough.","subjective_listening":"pending; no audio input available"}
 	FileAccess.open(out.path_join("verified.json"),FileAccess.WRITE).store_string(JSON.stringify(result,"  "))
 	print("AUDIO_CUE_SWEEP checks=%d failures=%d"%[checks,failures.size()]);quit(0 if failures.is_empty() else 1)

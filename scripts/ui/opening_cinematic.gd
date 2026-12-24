@@ -225,7 +225,11 @@ func _ready() -> void:
 
 
 func _prepare_bed()->void:
-	_bed=AudioStreamWAV.load_from_file(AudioFeedback.EMOTIONAL_TRACK)
+	if FileAccess.file_exists(AudioFeedback.EMOTIONAL_TRACK):
+		_bed=AudioStreamWAV.load_from_file(AudioFeedback.EMOTIONAL_TRACK)
+	if not _bed and ResourceLoader.exists(AudioFeedback.EMOTIONAL_TRACK):
+		var imported:=load(AudioFeedback.EMOTIONAL_TRACK) as AudioStreamWAV
+		if imported:_bed=imported.duplicate() as AudioStreamWAV
 
 func _attach_bed()->void:
 	if _reading_task<0:return

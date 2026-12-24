@@ -21,7 +21,7 @@ const TRUCK_EFFECT_TRIM := {"drop_water": -8.0, "serve": -7.0, "bell": -3.0, "ig
 # Skip the quiet lead-in so contact sounds coincide with the hands-on action.
 const TRUCK_CUE_START := {
 	"shelf_open": .075, "serve": .065, "chop_hard": .065, "chop_soft": .025,
-	"drop": .075, "stir_wet": .155
+	"drop": .075, "stir_wet": .155, "tap": .215, "bell": .24
 }
 # First component is the pour / shake, second is the impact. They use
 # separate recordings; coarse powders, oil and sauces keep their own banks.
@@ -333,7 +333,12 @@ func play_effect(id: String, strength: float = 1.0, pitch: float = 1.0) -> void:
 		level += float(TRUCK_EFFECT_TRIM.get(id, material_trim))
 		if CUT_OVER_STOVE_DB.has(id): level += _cut_trim_db(id)
 	player.volume_db = level + linear_to_db(clampf(strength, 0.05 if LID_LEVELS.has(id) else 0.2, 1.0))
-	player.play(float(TRUCK_CUE_START.get(id, 0.0)) if truck_mix else 0.0)
+	player.play(_contact_start(id) if truck_mix else 0.0)
+
+func _contact_start(id: String) -> float:
+	# Only the second metal take has a long lead-in. The first starts on contact.
+	if id == "stir_metal" and _last_variant.get(id, -1) == 1: return .60
+	return float(TRUCK_CUE_START.get(id, 0.0))
 
 func play_burner_ignition(level: String) -> void:
 	if not truck_mix:
@@ -420,7 +425,7 @@ func play_stock_lift(body: RigidBody2D) -> void:
 	player.stream = _stream(group)
 	player.pitch_scale = lerpf(1.10, .92, clampf(body.mass / .7, 0.0, 1.0))
 	player.volume_db = lerpf(-28.0, -23.0, clampf(body.mass / .5, 0.0, 1.0))
-	player.play()
+	player.play(_contact_start(group))
 
 func stir_profile(definition: Dictionary) -> String:
 	var id := str(definition.get("id", ""))

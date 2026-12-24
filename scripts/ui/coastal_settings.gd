@@ -164,18 +164,15 @@ func _build() -> void:
 	_option("language",_t("界面语言","Language"),Rect2(636,165,217,40),Rect2(864,169,159,40),["zh","en"],[_t("中文","Chinese"),_t("英文","English")])
 	_option("display_mode",_t("显示模式","Display Mode"),Rect2(526,252,297,40),Rect2(864,252,159,40),["windowed","fullscreen","borderless"],[_t("窗口","Windowed"),_t("全屏","Full Screen"),_t("无边框","Borderless")])
 	_option("resolution",_t("画面分辨率","Resolution"),Rect2(526,310,295,40),Rect2(864,310,159,40),["auto","1280x720","1600x900","1920x1080"],[_t("自动","Auto"),"1280 × 720","1600 × 900","1920 × 1080"])
-	var devices:Array=["Default"]
-	var names:Array=[_t("系统默认","System default")]
-	for device in AudioServer.get_output_device_list():
-		if device in devices:continue
-		devices.append(device)
-		names.append(device)
-	if preferences.values.output_device not in devices:preferences.set_value("output_device","Default")
+	var devices:Array=[]
+	var names:Array=[]
+	_output_choices(devices,names)
 	# Leave space for the complete English default and the dropdown arrow.
 	# Keep the right edge beside Test and retain the Chinese layout.
 	var output_left:=757 if preferences.values.language=="zh" else 732
 	_option("output_device",_t("声音输出","Audio output"),Rect2(526,363,output_left-537,40),Rect2(output_left,363,937-output_left,40),devices,names)
 	_session_action("ListenOutput",_t("试听","Test"),Rect2(945,357,88,44),func():preview_audio.emit("master"))
+	controls.ListenOutput.tooltip_text=_listen_hint()
 	_slider("master",_t("整体音量","Master Volume"),428,0.0,1.0)
 	_slider("music",_t("音乐音量","Music Volume"),478,0.0,1.0)
 	_slider("sfx",_t("音效音量","SFX Volume"),528,0.0,1.0)
@@ -250,7 +247,7 @@ func _option(key:String,label:String,label_rect:Rect2,rect:Rect2,values:Array,te
 	var caption:=_label(label,label_rect,40 if preferences.values.language=="zh" else 29);caption.name="SettingLabel_"+key
 	if preferences.values.language=="zh":caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	var choice:=Button.new();choice.name="Setting_"+key
-	choice.text=str(texts[values.find(preferences.values[key])]);choice.alignment=HORIZONTAL_ALIGNMENT_LEFT
+	choice.text=str(texts[maxi(0,values.find(preferences.values[key]))]);choice.alignment=HORIZONTAL_ALIGNMENT_LEFT
 	if key=="output_device":
 		choice.clip_text=true
 		choice.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -280,8 +277,29 @@ func _option(key:String,label:String,label_rect:Rect2,rect:Rect2,values:Array,te
 		if _closing:return
 		_open_options(key,choice,values,texts))
 
+func _listen_hint() -> String:
+	if preferences.values.master<=0.0:return _t("先把整体音量调高一点。","Turn up Master Volume to hear the test.")
+	if "--debug-mute-audio" in OS.get_cmdline_args():return _t("Godot 已静音。请在编辑器里关闭静音再运行。","Unmute audio in Godot and run again.")
+	if AudioServer.get_driver_name()=="Dummy":return _t("声音输出未连接。接好耳机或音箱后，请重新打开游戏。","Connect headphones or speakers and restart the game.")
+	return _t("听不到翻纸声？看看电脑有没有静音，或换一个声音输出。","No paper sound? Check system volume or try another output.")
+
+func _output_choices(devices:Array,names:Array) -> void:
+	devices.assign(["Default"])
+	names.assign([_t("系统默认","System default")])
+	for device in AudioServer.get_output_device_list():
+		if device in devices:continue
+		devices.append(device)
+		names.append(device)
+
+
 func _open_options(key:String,choice:Button,values:Array,texts:Array) -> void:
 	_close_options()
+	if key=="output_device":
+		_output_choices(values,texts)
+		_option_values[key]=values.duplicate()
+		_option_texts[key]=texts.duplicate()
+		choice.text=str(texts[maxi(0,values.find(preferences.values[key]))])
+		choice.tooltip_text=choice.text
 	# A nested selector owns keyboard navigation as well as pointer input.
 	# Spatial arrow navigation must not reach settings behind its scrim.
 	for id:String in controls:
@@ -334,7 +352,7 @@ func _open_options(key:String,choice:Button,values:Array,texts:Array) -> void:
 		row.pressed.connect(func():
 			_close_options()
 			preferences.set_value(key,values[index]);cue.emit("paper");_save())
-		if values[index]==preferences.values[key]:row.grab_focus()
+		if index==maxi(0,values.find(preferences.values[key])):row.grab_focus()
 	# The visible cross remains usable in one click even while a dropdown is open.
 	move_child(get_node("CloseSettings"),get_child_count()-1)
 	# Arrow keys stay in the open menu instead of Godot's spatial search finding
@@ -404,6 +422,7 @@ func _model_changed(key:String,value:Variant) -> void:
 		_build.call_deferred()
 		return
 	if not controls.has(key):return
+	if key=="master":controls.ListenOutput.tooltip_text=_listen_hint()
 	if controls[key] is Slider:
 		controls[key].set_value_no_signal(float(value))
 		var value_label:=get_node_or_null("SettingValue_"+key) as Label

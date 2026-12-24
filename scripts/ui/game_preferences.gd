@@ -30,7 +30,9 @@ func load_settings() -> bool:
 	loaded=true;return true
 func _valid(key:String,value:Variant) -> Variant:
 	if key=="output_device":
-		return str(value) if value is String and value in AudioServer.get_output_device_list() else "Default"
+		# Store the chosen name even when a headset is temporarily absent.
+		# The host checks availability before applying it to the audio driver.
+		return str(value) if value is String and value.length()<=512 and not value.strip_edges().is_empty() else "Default"
 	if ENUMS.has(key):return value if value is String and value in ENUMS[key] else DEFAULTS[key]
 	if not (value is float or value is int) or not is_finite(float(value)):return DEFAULTS[key]
 	var number:=clampf(float(value),0.5,2.0) if key=="sensitivity" else clampf(float(value),0.0,1.0)

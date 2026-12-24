@@ -1,7 +1,6 @@
 class_name AudioFeedback
 extends Node
-## Licensed recordings/foley live in assets/audio/foley. The older quiet musical
-## motif is procedural; it is not described as a field recording.
+## Shared music, environment and action players for the five-day campaign.
 signal cue_played(kind: String, sample: String)
 
 const ROOT := "res://assets/audio/foley/"
@@ -128,6 +127,11 @@ var _menu_gain:=0.0
 var _shutdown_complete:=false
 var _retiring_playbacks:Array[WeakRef]=[]
 const TOWN_SCORE_RATE := .94
+const TOWN_GUITAR := "res://assets/audio/user_guitar_loop.wav"
+const LEAVES := "leaves_soft_cc0.ogg"
+var _loop_check := 0.6
+var _last_position: Dictionary = {}
+var _retry_at: Dictionary = {}
 
 
 func _ready() -> void:
@@ -151,24 +155,17 @@ func _ready() -> void:
 	music.bus = MUSIC_BUS
 	music.pitch_scale = TOWN_SCORE_RATE
 	add_child(music)
-	if FileAccess.file_exists("res://assets/audio/user_guitar_loop.wav"):
-		var motif: AudioStreamWAV = AudioStreamWAV.load_from_file("res://assets/audio/user_guitar_loop.wav")
-		motif.loop_mode = AudioStreamWAV.LOOP_FORWARD
-		motif.loop_end = int(motif.get_length() * motif.mix_rate)
-		music.stream = motif
-		music.volume_db = -80
+	music.volume_db = -80
+	_assign_loop(music, TOWN_GUITAR)
 	for file: String in BEDS:
 		var bed := AudioStreamPlayer.new()
 		bed.bus = AMBIENT_BUS
+		bed.volume_db = -80
 		add_child(bed)
-		var stream: AudioStream = _stream(file).duplicate()
-		if stream:
-			stream.loop = true
-			bed.stream = stream
-			bed.volume_db = -80
-			var start := _rng.randf_range(0.0, maxf(0.0, stream.get_length() - 1.0))
+		if _assign_loop(bed, file):
+			var start := _rng.randf_range(0.0, maxf(0.0, bed.stream.get_length() - 1.0))
 			if file == "sea_bed.ogg" and location_id == "title":
-				start = minf(COVER_SURF_START, stream.get_length() * .9)
+				start = minf(COVER_SURF_START, bed.stream.get_length() * .9)
 			bed.play(start)
 		_beds[file] = bed
 		_bed_gains[file] = 0.0
@@ -181,12 +178,64 @@ func _ready() -> void:
 		for index:int in range(1,4):
 			_stream(("step_grass_%d.wav"%index) if surface=="grass" else ("soft_step_%s_%d.wav"%[surface,index]))
 	menu_music=AudioStreamPlayer.new();menu_music.bus=MUSIC_BUS;add_child(menu_music)
-	var menu_track:=load("res://assets/audio/settings_vaporware.ogg") as AudioStreamOggVorbis
-	menu_track=menu_track.duplicate();menu_track.loop=true;menu_music.stream=menu_track;menu_music.volume_db=-80
-	if FileAccess.file_exists(ROOT+"leaves_soft_cc0.ogg"):
-		leaf_player=AudioStreamPlayer.new();leaf_player.bus=AMBIENT_BUS;add_child(leaf_player)
-		var leaves:=AudioStreamOggVorbis.load_from_file(ROOT+"leaves_soft_cc0.ogg")
-		leaves.loop=true;leaf_player.stream=leaves;leaf_player.volume_db=-80;leaf_player.play()
+	menu_music.volume_db = -80
+	_assign_loop(menu_music, "res://assets/audio/settings_vaporware.ogg")
+	leaf_player = AudioStreamPlayer.new()
+	leaf_player.bus = AMBIENT_BUS
+	leaf_player.volume_db = -80
+	add_child(leaf_player)
+	if _assign_loop(leaf_player, LEAVES): leaf_player.play()
+
+
+# A missing layer must never abort the other players' initialization.
+# Only duplicate valid streams. Imported resources can also be used as one-shots.
+func _assign_loop(player: AudioStreamPlayer, file: String) -> bool:
+	if _elapsed < float(_retry_at.get(file, 0.0)): return false
+	var source := _recording(file, file == TOWN_GUITAR) if file.begins_with("res://") else _stream(file)
+	if source == null:
+		if not _retry_at.has(file): push_warning("Unavailable audio layer: " + file)
+		_retry_at[file] = _elapsed + 3.0
+		return false
+	_retry_at.erase(file)
+	var loop := source.duplicate() as AudioStream
+	if loop is AudioStreamWAV:
+		loop.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		loop.loop_end = roundi(loop.get_length() * loop.mix_rate)
+	else:
+		loop.loop = true
+	player.stream = loop
+	return true
+
+
+func _resume_loop(player: AudioStreamPlayer, file: String) -> void:
+	if player.stream_paused: return
+	if player.playing:
+		_last_position[file] = player.get_playback_position()
+		return
+	if not player.stream and not _assign_loop(player, file): return
+	var start := COVER_SURF_START if file == "sea_bed.ogg" and location_id == "title" else 0.0
+	var pos := float(_last_position.get(file, start))
+	if pos >= player.stream.get_length(): pos = 0.0
+	player.volume_db = -80
+	if player == music: _music_gain = 0.0
+	elif file in _bed_gains: _bed_gains[file] = 0.0
+	player.play(maxf(0.0, pos))
+
+
+func _check_loops() -> void:
+	# Never replay a cue, film, a resident's recording or a story score.
+	if _shutdown_complete or muted or AudioServer.is_bus_mute(0): return
+	if _ambience_volume > 0.0:
+		for file: String in _beds:
+			_resume_loop(_beds[file], file)
+		if not _opening_active: _resume_loop(leaf_player, LEAVES)
+	if _music_volume > 0.0 and not _opening_active and location_id != "title" and not recorder_focus and not _closing_paused:
+		_resume_loop(music, TOWN_GUITAR)
+
+
+func _notification(what: int) -> void:
+	if what in [NOTIFICATION_APPLICATION_FOCUS_IN, NOTIFICATION_APPLICATION_RESUMED]:
+		_loop_check = 0.0
 
 # Distant beds are the same gain-smoothed players used throughout Solmere.
 var _closing_guitar:=0.0
@@ -235,7 +284,7 @@ func play_emotional(owner: Node) -> void:
 	if _shutdown_complete or _opening_active or not is_instance_valid(owner):return
 	if _emotional_owner and _emotional_owner.get_ref() == owner:return
 	if emotional_music.stream == null:
-		emotional_music.stream = AudioStreamWAV.load_from_file(EMOTIONAL_TRACK)
+		emotional_music.stream = _recording(EMOTIONAL_TRACK, true)
 		if emotional_music.stream == null:return
 	_emotional_owner = weakref(owner)
 	if not emotional_music.playing:
@@ -256,7 +305,7 @@ func _mix_emotional(delta: float, listening: bool) -> float:
 	var remaining:=emotional_music.stream.get_length()-playing_at
 	var weight := smoothstep(0.0, 1.0, _emotional_mix) * smoothstep(0.0, 3.0, remaining)
 	if _closing_score_active():weight*=smoothstep(0.0,1.1,playing_at)
-	var duck := 0.0 if recorder_focus or recorder_playback else (0.06 if listening else 1.0)
+	var duck := 0.0 if recorder_focus or (recorder_playback and _channel_open(SFX_BUS)) else (0.06 if listening else 1.0)
 	_emotional_duck = lerpf(_emotional_duck, duck, 1.0 - exp(-delta * 7.0))
 	emotional_music.volume_db = linear_to_db(maxf(0.0001, db_to_linear(-13.0) * weight * _emotional_duck * float(owner.get_meta("score_gain",1.0) if is_instance_valid(owner) else 1.0)))
 	if not active and is_zero_approx(_emotional_mix):emotional_music.stop()
@@ -548,19 +597,30 @@ static func _safe_volume(value: Variant, fallback: float) -> float:
 	return clampf(number, 0.0, 1.0) if is_finite(number) else fallback
 
 
+func _recording(path: String, raw_first := false) -> AudioStream:
+	# Some builds keep the source recording, others have only an import.
+	var stream: AudioStream
+	if raw_first and FileAccess.file_exists(path):
+		match path.get_extension():
+			"wav": stream = AudioStreamWAV.load_from_file(path)
+			"mp3": stream = AudioStreamMP3.load_from_file(path)
+			"ogg": stream = AudioStreamOggVorbis.load_from_file(path)
+	if (not stream or stream.get_length() <= 0.0) and ResourceLoader.exists(path):
+		stream = load(path) as AudioStream
+	return stream if stream and stream.get_length() > 0.0 else null
+
+
 func _stream(file: String) -> AudioStream:
-	if not _streams.has(file):
-		if file in ["chess_stone.wav","chess_gather.wav","camera_shutter_soft.wav","door_open_soft.wav","door_close_soft.wav","puppy_bark_cc0.wav"]:
-			_streams[file]=AudioStreamWAV.load_from_file(ROOT+file)
-		elif file=="sea_bed.ogg" and FileAccess.file_exists(ROOT+"gentle_ocean_cc0.mp3"):
-			_streams[file]=AudioStreamMP3.load_from_file(ROOT+"gentle_ocean_cc0.mp3")
-		elif file.begins_with("soft_step_") or file.begins_with("tarot/") or file.begins_with("stationery/"):
-			_streams[file]=AudioStreamWAV.load_from_file(ROOT+file)
-		elif file=="cat_meow_cc0.mp3":
-			_streams[file]=AudioStreamMP3.load_from_file(ROOT+file)
-		else:
-			_streams[file] = load(ROOT + file) if ResourceLoader.exists(ROOT + file) else null
-	return _streams[file] as AudioStream
+	if _streams.has(file): return _streams[file]
+	var stream: AudioStream
+	if file == "sea_bed.ogg":
+		stream = _recording(ROOT + "gentle_ocean_cc0.mp3", true)
+	if not stream:
+		var raw := file in [LEAVES, "chess_stone.wav", "chess_gather.wav", "camera_shutter_soft.wav", "door_open_soft.wav", "door_close_soft.wav", "puppy_bark_cc0.wav", "cat_meow_cc0.mp3"]
+		raw = raw or file.begins_with("soft_step_") or file.begins_with("tarot/") or file.begins_with("stationery/")
+		stream = _recording(ROOT + file, raw)
+	if stream: _streams[file] = stream
+	return stream
 
 
 func _spawn(kind: String, file: String, gain: float, bus: String, pitch: float = 1.0) -> void:
@@ -729,15 +789,24 @@ func _clean_shots() -> void:
 func focus_story_recording(player: AudioStreamPlayer) -> void:
 	_story_recording = weakref(player)
 
+func _channel_open(bus: StringName) -> bool:
+	var index := AudioServer.get_bus_index(bus)
+	return index >= 0 and not AudioServer.is_bus_mute(index)
+
+
 func _process(delta: float) -> void:
 	if _shutdown_complete:return
+	_loop_check -= delta
+	if _loop_check <= 0.0:
+		_loop_check = 0.6
+		_check_loops()
 	var recording := (_story_recording.get_ref() as AudioStreamPlayer) if _story_recording else null
 	var story_listening := is_instance_valid(recording) and recording.is_inside_tree() and recording.playing and not recording.stream_paused
 	var focused := _working_at_table()
 	# The greeting card and the room share the ambience slider. Lower only
 	# the background sources while the card is open, never its own output.
 	if story_listening:
-		story_listening = _ambience_volume > 0.0 if recording.bus == AMBIENT_BUS else _music_volume > 0.0
+		story_listening = _channel_open(recording.bus)
 	# A second guitar makes the six-note comparison hard to hear. Use the
 	# music card mix while tuning, leaving the radio's own bus untouched.
 	var surface := _surface.get_ref() as Control if focused else null
@@ -780,8 +849,9 @@ func _process(delta: float) -> void:
 	if story_listening:target_music*=0.06
 	if recorder_focus:target_music=0.0
 	var ambient_index:=AudioServer.get_bus_index(AMBIENT_BUS)
-	var ambient_focus := .05 if recorder_playback else (.50 if story_listening and not card_playing else 1.0)
-	_playback_duck=lerpf(_playback_duck,ambient_focus,1.0-exp(-delta*(6.0 if story_listening or recorder_playback else 3.5)))
+	var audible_replay := recorder_playback and _channel_open(SFX_BUS)
+	var ambient_focus := .05 if audible_replay else (.50 if story_listening and not card_playing else 1.0)
+	_playback_duck=lerpf(_playback_duck,ambient_focus,1.0-exp(-delta*(6.0 if story_listening or audible_replay else 3.5)))
 	if ambient_index>=0:AudioServer.set_bus_volume_db(ambient_index,linear_to_db(maxf(.0001,_ambience_volume*_playback_duck)))
 	_music_gain = move_toward(_music_gain,0.0,delta*db_to_linear(-12.0)/.35) if recorder_focus else lerpf(_music_gain, target_music, 1.0 - exp(-delta * (8.0 if story_listening else 1.3)))
 	if music:
