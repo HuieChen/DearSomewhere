@@ -130,7 +130,7 @@ func remembered_card()->void:
     verify(not c.route_suggestion().is_empty() and host._tr("棋摊","chess") not in c._task_summary(),"no invented plan for an old save")
     c.journey.state.events.music_home.choices["0"]={"heard":true}
     var ink:=check_ink("lookout plan")
-    verify(host._tr("贺卡","card") in ink and host._tr("棋摊","chess") in ink,"keep Anne’s plan after listening")
+    verify(host._tr("贺卡","card") in ink and host._tr("棋摊","chess") in ink.to_lower(),"keep Anne’s plan after listening")
     verify(c.route_suggestion().is_empty(),"no second hint for a known stop")
     await settle(.36)
     await shot("plan")

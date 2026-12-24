@@ -399,7 +399,12 @@ func run()->void:
     var lead_box:Rect2=flyer_note.get_global_rect()
     print("NOTE_BOUNDS ",lead_box," on ",node("MapSourcePaper").get_global_rect()," tab ",pager.get_global_rect())
     verify(node("MapSourcePaper").get_global_rect().encloses(lead_box) and not lead_box.intersects(pager.get_global_rect()),"the two-line note stays separate from the tab")
-    if english:verify(flyer_note.size.x<1130 and flyer_note.get_line_count() in [1,2],"the full English account fits the two-line strip")
+    if english:
+        var font:Font=flyer_note.get_theme_font("font")
+        var points:int=flyer_note.get_theme_font_size("font_size")
+        var width:=font.get_string_size(flyer_note.text,HORIZONTAL_ALIGNMENT_LEFT,-1,points).x
+        verify(flyer_note.get_line_count()==1 and width<=flyer_note.size.x and pager.get_global_rect().position.x-lead_box.end.x>=20.0,
+            "the complete English clue fits on one line with space before the page tab")
     await shot("flyer-two-sources")
     await click("TurnMapTestimony")
     verify("Maya" in flyer_note.text and "2 / 2" in pager.text,"the earlier witness can be reread on the map")
