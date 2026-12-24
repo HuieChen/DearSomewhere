@@ -208,6 +208,11 @@ func book_and_portrait() -> void:
 	release.global_position=to
 	release.button_index=MOUSE_BUTTON_LEFT
 	Input.parse_input_event(release)
+	var expire:=Time.get_ticks_msec()+2000
+	while (not book.opening or book.turn<.53) and Time.get_ticks_msec()<expire:
+		await process_frame
+	check(book.opening and book._fan_time(book._fan_count(),book._fan_count())<book.turn-.075,"selected bundle follows the board with separate paper edges")
+	await snap("book-fan")
 	await wait_for_leaf(book)
 	check(book.page==chosen and book.answer.text==book.entries[chosen][1 if locale=="en" else 0],"release opens the printed answer at the selected depth")
 	await snap("book-open")
@@ -264,6 +269,11 @@ func book_and_portrait() -> void:
 	check(book.drag_side==1 and book.turn>.25 and book.page==chosen,"a held page corner bends with the pointer")
 	check(book._sheet_point(book.grabbed_depth,book.grabbed_height).distance_to(held_at)<2,"the paper stays under the fingertip on both axes")
 	check(book.sheet_words.text==same and book.sheet_atlas.get_texture()!=null,"the moving paper carries the printed answer")
+	var flat:Vector2=book._sheet_point(.20,.40)
+	check(absf(flat.x-906.4)<.2 and absf(flat.y-359.6)<.2,"paper still lying on the desk does not slide or stretch")
+	var corner:Vector2=book._sheet_point(1,1)
+	var top:Vector2=book._sheet_point(1,0)
+	check(absf(corner.x-top.x)>36,"a lower-corner pull leaves the upper corner trailing")
 	await snap("book-turn")
 	await key(KEY_ESCAPE)
 	release.position=fold_to
