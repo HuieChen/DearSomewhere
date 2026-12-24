@@ -18,15 +18,18 @@ var host: Control
 var paper: Control
 var mark: TextureRect
 var paw: TextureRect
+var reviewing := false
 var accepted := false
 var stamped := false
 
-func configure(value: Control, record: Dictionary) -> void:
+func configure(value: Control, record: Dictionary, review_day := 0) -> void:
+    reviewing = review_day > 0
     host = value
-    name = "DeliveryReceipt"
+    name = "KeptReceipt" if reviewing else "DeliveryReceipt"
     set_meta("delivery_token", record.token)
     var shade := ColorRect.new()
-    shade.color = Color(.115, .082, .07, .20)
+    shade.color = Color(.115, .082, .07, .29)
+    shade.material = preload("res://scripts/ui/paper_presentation.gd").shade_material()
     UI.place(shade, self, Rect2(0, 0, 1600, 900))
 
     paper = Control.new()
@@ -34,13 +37,28 @@ func configure(value: Control, record: Dictionary) -> void:
     UI.place(paper, self, CARD)
     UI.reading_scale(paper, 1.18)
     _receipt_stock(paper, CARD.size)
+    var rules := Control.new()
+    rules.mouse_filter = MOUSE_FILTER_IGNORE
+    UI.place(rules, paper, Rect2(Vector2.ZERO, CARD.size))
+    rules.draw.connect(func():
+        rules.draw_line(Vector2(42, 85), Vector2(686, 85), Color("98533c75"), 1.7, true)
+        rules.draw_line(Vector2(42, 90), Vector2(686, 90), Color("98533c45"), 1.0, true)
+        rules.draw_dashed_line(Vector2(290, 104), Vector2(290, 273), Color("905a434c"), 1.6, 6.0)
+        rules.draw_line(Vector2(311, 191), Vector2(680, 191), Color("905a433d"), 1.3, true))
+    if reviewing:
+        var date := _ink(_tr("第 %d 天", "Day %d") % review_day, Rect2(432, 24, 178, 50), 27, RED)
+        date.name = "ReceiptDay"
+        date.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
     var title := UI.paper_heading(paper,_tr("已签收", "Delivered"), Rect2(115, 20, 493, 56), 34)
     title.name = "DeliveryHeading"
 
     var event := str(record.token).get_slice(":", 0)
-    var parcel := event in ["radio", "dog_gift"]
     var item := _local(record, "item")
-    if parcel:
+    if event=="radio":
+        _radio_print()
+        var caption := _ink(item, Rect2(43, 244, 231, 31), 24, PENCIL)
+        caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    elif event=="dog_gift":
         var kind := _ink(_tr("包裹", "Parcel"), Rect2(45, 139, 227, 34), 24, PENCIL)
         kind.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
         var parcel_name := _ink(item, Rect2(45, 182, 227, 52), 32, INK)
@@ -91,7 +109,7 @@ func configure(value: Control, record: Dictionary) -> void:
         paw.name = "NanxingPawPrint"
         paw.modulate.a = 0
     var next := _local(record, "next")
-    if not next.is_empty():
+    if not reviewing and not next.is_empty():
         var next_line := _ink(next, Rect2(47, 296, 399, 51), 21, PENCIL, 2)
         next_line.name = "DeliveryFilingHint"
     mark = _cutout(paper, CHECK, Rect2(812, 411, 246, 198), Rect2(45, 23, 55, 44))
@@ -104,6 +122,11 @@ func configure(value: Control, record: Dictionary) -> void:
     var close := _action("×", Rect2(634, 22, 54, 53))
     close.name = "CloseDeliveryReceipt"
     close.accessibility_name = _tr("关闭回执", "Close receipt")
+    if reviewing:
+        # Reading the kept paper is passive. No new stamp, delivery or filing.
+        mark.modulate.a = 1.0
+        if paw: paw.modulate.a = 1.0
+        return
     var put_away := _action(_tr("收好回执", "Keep receipt"), Rect2(468, 289, 213, 54), true)
     put_away.name = "DeliveryContinue"
     put_away.grab_focus()
@@ -117,6 +140,20 @@ func configure(value: Control, record: Dictionary) -> void:
         recipient.visible_ratio=0.0
         arrival.parallel().tween_property(recipient,"visible_ratio",1.0,.17).set_trans(Tween.TRANS_LINEAR)
     arrival.tween_callback(_stamp)
+
+func _radio_print() -> void:
+    # Show the same cabinet Arthur received. A cold review from an old save
+    # may need the counter sheet decoded. Never delay the next page for it.
+    const Props = preload("res://scripts/campaign/desk_props.gd")
+    while not Props.prepare_one(4,0):
+        await get_tree().process_frame
+        if not is_inside_tree():return
+    var radio := UI.texture(paper,"",Rect2(53,105,210,134))
+    radio.texture = Props.radio()
+    radio.name = "DeliveredRadio"
+    radio.texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+    radio.pivot_offset = radio.size*.5
+    radio.rotation = -.028
 
 func _stamp() -> void:
     if stamped:
@@ -146,6 +183,8 @@ static func inventory_art(parent: Control, box: Rect2) -> Control:
 static func _receipt_stock(parent: Control, dimensions: Vector2) -> void:
     # Keep the small cut corners in proportion to a receipt instead of a label.
     var edge_scale := .56
+    if parent.name == "DeliveryReceiptPaper":
+        UI.paper_shadow(parent, dimensions, edge_scale)
     var stock := UI.stationery(parent,Rect2(Vector2.ZERO,dimensions/edge_scale))
     stock.name = "ReceiptStock"
     stock.scale = Vector2.ONE*edge_scale
@@ -217,6 +256,6 @@ func _acknowledge() -> void:
     if accepted:
         return
     accepted = true
-    _stamp()
+    if not reviewing: _stamp()
     acknowledged.emit()
 

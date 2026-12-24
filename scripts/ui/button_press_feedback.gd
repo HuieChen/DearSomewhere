@@ -1,9 +1,17 @@
-extends Node
+extends Node2D
 ## One cancellable motion per button; interrupted input always releases the paper.
 var _button:BaseButton
 var _motion:Tween
 var _rest_ink:=Color.WHITE
 var _pressing:=false
+var _depth:=2.0
+var _paper_motion:Tween
+var _paper_stock:StyleBoxTexture
+var _shadow:StyleBoxTexture
+var _rim:StyleBoxTexture
+var _last_mode:=-1
+var _focused:=false
+var _restore_hand:=false
 
 func _ready()->void:
 	_button=get_parent() as BaseButton
@@ -11,6 +19,11 @@ func _ready()->void:
 		set_process(false)
 		return
 	_rest_ink=_button.self_modulate
+	# A stationary hit area carries one painted silhouette. Only its paper edge
+	# and cast shadow move, never the text or the neighbouring click targets.
+	show_behind_parent=true
+	_button.draw.connect(_sync_paper)
+	_button.resized.connect(queue_redraw)
 	_button.button_down.connect(_press)
 	_button.button_up.connect(_release)
 	_button.focus_exited.connect(_reset)
@@ -20,6 +33,61 @@ func _ready()->void:
 	# A method on this child automatically disconnects when the button is freed.
 	get_window().focus_exited.connect(_reset)
 	set_process(false)
+
+func _sync_paper()->void:
+	if _button.disabled and _button.mouse_default_cursor_shape==Control.CURSOR_POINTING_HAND:
+		_restore_hand=true
+		_button.mouse_default_cursor_shape=Control.CURSOR_ARROW
+	elif not _button.disabled and _restore_hand:
+		_restore_hand=false
+		if _button.mouse_default_cursor_shape==Control.CURSOR_ARROW:
+			_button.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+	var stock:=_button.get_theme_stylebox("normal") as StyleBoxTexture
+	if not stock or _button.get_meta("owns_interaction_feedback",false):
+		if _paper_stock:
+			_paper_stock=null
+			queue_redraw()
+		return
+	var changed:=_paper_stock!=stock
+	if changed:
+		_paper_stock=stock
+		_shadow=stock.duplicate() as StyleBoxTexture
+		_shadow.modulate_color=Color("482c1c35")
+		_rim=null
+	var mode:=int(_button.get_draw_mode())
+	var focus:=_button.has_focus(true) and not _button.disabled
+	if not changed and mode==_last_mode and _focused==focus:return
+	_last_mode=mode
+	_focused=focus
+	var target:=2.0
+	if _button.disabled:target=0.0
+	elif mode in [BaseButton.DRAW_PRESSED,BaseButton.DRAW_HOVER_PRESSED]:target=.5
+	elif mode==BaseButton.DRAW_HOVER or focus:target=4.0
+	_stop_edge()
+	if changed or _button.disabled:
+		_depth=target
+	elif not is_equal_approx(_depth,target):
+		_paper_motion=create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		_paper_motion.tween_method(_set_depth,_depth,target,.055 if target<1.0 else .12)
+	queue_redraw()
+
+func _stop_edge()->void:
+	if _paper_motion and _paper_motion.is_valid():_paper_motion.kill()
+	_paper_motion=null
+
+func _set_depth(value:float)->void:
+	_depth=value
+	queue_redraw()
+
+func _draw()->void:
+	if not _paper_stock or _button.disabled:return
+	var bounds:=Rect2(Vector2.ZERO,_button.size)
+	_shadow.draw(get_canvas_item(),Rect2(Vector2(0,_depth),bounds.size))
+	if _focused:
+		if not _rim:
+			_rim=_paper_stock.duplicate() as StyleBoxTexture
+			_rim.modulate_color=Color("295f56")
+		_rim.draw(get_canvas_item(),bounds.grow(2.2))
 
 func _press()->void:
 	if _button.disabled or not _button.is_visible_in_tree():return
@@ -57,6 +125,10 @@ func _cancel_motion()->void:
 	_motion=null
 
 func _reset()->void:
+	_stop_edge()
+	_last_mode=-1
+	_focused=false
+	_set_depth(2.0)
 	var was_active := _pressing or _motion != null
 	_cancel_motion()
 	_pressing=false

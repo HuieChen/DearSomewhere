@@ -259,8 +259,10 @@ func pick_desk_letter(id:String)->void:
     var personal_pickup:bool=id=="grandmother" and journey.token(id)=="grandmother:1"
     var location:=_location_snapshot() if personal_pickup else {}
     if not journey.collect_mail(id,batch,location):
-        host._show_save_problem(localized_error(journey.last_error))
+        var retry:String=host._tr("没能保存。信件还在桌上，请重新拿取。","Couldn’t save. Your mail is still on the desk. Pick it up again.")
+        host._show_save_problem(retry,journey.last_error)
         return
+    host._clear_save_problem()
     host.sound.play("paper")
     if personal_pickup:
         # The committed step refreshes the counter once the letter is out.
@@ -3319,6 +3321,8 @@ func _short_task(full:String)->String:
     var token:String=journey.token()
     if not _counter_direction().is_empty():return full
     if not _morning_seen() and not full.is_empty():
+        if at("post_office") and host.post_office_room_index==0:
+            return host._tr("找 Mossner","Meet Mossner")
         return host._tr("邮局柜台找 Mossner","Meet Mossner at the counter")
     if token=="war_letter:1" and at("post_office"):
         var letter:Dictionary=journey.work("war_letter").get("answer",{})
@@ -3363,6 +3367,8 @@ func _short_task(full:String)->String:
         var seen:Array=journey.work("maya_truth").get("answer",{}).get("seen",[])
         if seen.is_empty():return host._tr("用放大镜对照两份访谈","Compare copies\nwith the lens")
     if token=="grandmother:1" and _awaiting_pickup():
+        if at("post_office") and host.post_office_room_index==0:
+            return host._tr("取 Anne 的信","Take Anne’s mail")
         return host._tr("拿起 Anne 的绳扣信","Pick up Anne’s envelope")
     if token=="grandmother:2" and at("post_office"):
         match str(journey.work("grandmother").get("answer",{}).get("handling","sealed")):
@@ -3442,7 +3448,7 @@ func _task_summary()->String:
         match str(journey.work("grandmother").get("answer",{}).get("handling","sealed")):
             "inside":return host._tr("捏住纸边，抽出外婆的信。","Pull Grandma’s letter out by the edge.")
             "folded":return host._tr("展开外婆折好的信纸。","Unfold Grandma’s letter.")
-        return host._tr("捏住绳头，把上面纸扣的绳圈绕松。","Take the loose end and unwind it from the top button.")
+        return host._tr("捏住绳头，把上面纸扣的绳圈绕松。","Unwind the cord from the top button.")
     if not _morning_seen():
         if host.view=="post_office_room" and host.post_office_room_index==0:
             return host._tr("找 Mossner 取今天的信。","Ask Mossner for today’s mail.")
@@ -3543,7 +3549,7 @@ func show_tasks()->void:
 
 # Rebuild the notebook from committed play, grouping each observation,
 # conversation and receipt with its own piece of mail. No new diary save.
-func _letter_history(english:bool,marks:Dictionary={})->String:
+func _letter_history(english:bool,marks:Dictionary={},receipts:Dictionary={})->String:
     var selected:String=journey.current_id()
     var sections:Dictionary={}
     for id:String in journey.state.events:
@@ -3581,6 +3587,9 @@ func _letter_history(english:bool,marks:Dictionary={})->String:
         if receipt.is_empty():continue
         var id:=token.get_slice(":",0)
         if id in State.PERSONAL_LETTERS:continue
+        var day:=int(journey.event(id).day)
+        if day>int(journey.state.day):continue
+        receipts[id]={"record":receipt,"day":day}
         if not sections.has(id):sections[id]=[]
         sections[id].append(host._tr("投递回执 · %s\n%s","Delivered · %s\n%s")%[receipt.recipient_en if english else receipt.recipient,receipt.proof_en if english else receipt.proof])
     var text:=""
@@ -3588,7 +3597,8 @@ func _letter_history(english:bool,marks:Dictionary={})->String:
         var receipt_in_hand:bool=selected=="mayor" and not journey.delivery_record("mayor:4").is_empty()
         marks[-2 if receipt_in_hand else 0]=0
         var heading:String=host._tr("待归档","To file") if receipt_in_hand else host._tr("手上这封信","The letter in hand")
-        text=heading+" · "+host._bag_mail_label(selected,journey.event(selected))+"\n"+"\n\n".join(sections[selected])+"\n\n"
+        text=heading+" · "+host._bag_mail_label(selected,journey.event(selected))+"\n"
+        text=_append_mail_details(text,selected,sections,receipts)
         sections.erase(selected)
     for index in range(journey.state.journal.size()-1,-1,-1):
         var entry:Dictionary=journey.state.journal[index]
@@ -3600,22 +3610,35 @@ func _letter_history(english:bool,marks:Dictionary={})->String:
         if not marks.has(int(entry.day)):marks[int(entry.day)]=text.count("\n")
         text+=host._tr("第 %d 天 · %s\n%s\n\n","Day %d · %s\n%s\n\n")%[int(entry.day),title,note]
         if sections.has(id):
-            text+="\n\n".join(sections[id])+"\n\n"
+            text=_append_mail_details(text,id,sections,receipts)
             sections.erase(id)
     for id:String in sections:
-        text+=host._bag_mail_label(id,journey.event(id))+"\n"+"\n\n".join(sections[id])+"\n\n"
+        text+=host._bag_mail_label(id,journey.event(id))+"\n"
+        text=_append_mail_details(text,id,sections,receipts)
+    return text
+
+# The signed entry is the final paragraph group of its letter. Anchor its
+# margin button at composition time, independent of language or line wrap.
+func _append_mail_details(prefix:String,id:String,sections:Dictionary,receipts:Dictionary)->String:
+    var parts:Array=sections[id]
+    var text:=prefix+"\n\n".join(parts)+"\n\n"
+    if receipts.has(id):
+        receipts[id].paragraph=text.count("\n")-2-str(parts.back()).count("\n")
     return text
 
 func show_mail_records(scroll_position:=0.0,reading_chat:=false,chat_position:=0.0,back_to_tasks:Callable=Callable())->void:
     var root:Control=host._overlay(false,.20,true);root.name="MailRecords"
     var paper:=UI.stationery(root,Rect2(490,135,620,630))
     paper.name="DeliveryRecordsPaper"
+    UI.paper_shadow(paper, paper.size)
+    paper.move_child(paper.get_node("PaperStock"), -1)
     UI.reading_scale(paper,1.24)
     UI.paper_heading(paper,host._tr("随信手记","Field notes"),Rect2(65,41,449,47)).name="MailRecordsHeading"
     UI.tool_close(paper,Vector2(530,22),host._dismiss_modal.bind(true)).name="CloseMailRecords"
     var english:bool=host.preferences.values.language=="en"
     var marks:Dictionary={}
-    var text:=_letter_history(english,marks)
+    var receipts:Dictionary={}
+    var text:=_letter_history(english,marks,receipts)
     var translated:Dictionary={}
     if english:
         for item:Dictionary in journey.catalog.events:
@@ -3645,10 +3668,11 @@ func show_mail_records(scroll_position:=0.0,reading_chat:=false,chat_position:=0
     var chat_marks:Dictionary={}
     var transcript:=_morning_transcript(english,chat_marks)
     var index:=preload("res://scripts/ui/mail_record_index.gd").new()
-    index.mount(paper,body,marks,transcript,chat_marks,english,scroll_position,reading_chat,chat_position)
+    index.mount(host,paper,body,marks,transcript,chat_marks,english,scroll_position,reading_chat,chat_position)
     var has_map:bool=host.view in host.SHOP_INTERIORS or host.view in ["world","counter","post_office_room"]
     var has_book:=can_excerpt()
     var reopen:=show_mail_records.bind(back_to_tasks)
+    index.add_receipts(receipts,journey.state.journal,reopen)
     var two_actions:=has_map!=has_book
     if has_map:
         var open_map:=UI.tool_action(paper,host._tr("地图","Map"),Rect2(83,550,222 if two_actions else 124,54),func():

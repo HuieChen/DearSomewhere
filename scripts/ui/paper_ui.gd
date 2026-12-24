@@ -80,6 +80,15 @@ static func painted_stock(parent:Control,offset:Vector2=Vector2.ZERO)->NinePatch
 
 # Use the same paper cut as the game's hand-drawn HUD labels. On large
 # sheets, keep the corners at their original proportions.
+static func paper_shadow(parent:Control,dimensions:Vector2,edge_scale:=1.0)->void:
+	# Use exactly the cut corners of the painted sheet, including at compact scale.
+	for offset:Vector2 in [Vector2(3,10),Vector2(1,4)]:
+		var shade:=stationery(parent,Rect2(offset,dimensions/edge_scale))
+		shade.name="PaperShade"
+		shade.scale=Vector2.ONE*edge_scale
+		shade.modulate=Color(.20,.13,.10,.13 if offset.y>5 else .21)
+		shade.mouse_filter=Control.MOUSE_FILTER_IGNORE
+
 static func stationery(parent:Node,rect:Rect2)->Control:
 	var sheet := Control.new()
 	place(sheet,parent,rect)
@@ -379,6 +388,7 @@ static func button(parent: Node, text: String, rect: Rect2, callback: Callable, 
 	return b
 
 static func _play_sound(node: Node, kind: String) -> void:
+	if kind=="title_hover" and node is BaseButton and node.disabled:return
 	var current: Node = node
 	while current != null:
 		var candidate: Variant = current.get("sound")

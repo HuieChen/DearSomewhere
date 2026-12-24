@@ -89,6 +89,8 @@ func run() -> void:
     await shot("02-after-handoff")
     await wait(1.12)
     check(not hud.get_node("TaskHudCompletionTick").visible and hud.get_node("TaskPreview0").text!=original_text,"the next task replaces the checked item without opening the sheet")
+    if not english:
+        check(hud.get_node("TaskPreview0").text.contains("Anne") and hud.get_node("TaskPreview1").text.is_empty(),"pickup stays in one printed box with Anne's name")
     await shot("02b-next-task")
     if is_instance_valid(host.modal):await key(KEY_ESCAPE)
     await key(KEY_T)

@@ -155,6 +155,42 @@ func run():
 	game._bag_photos_visible=false;game._bag()
 	await create_timer(.3).timeout
 	check(game._bag_slots.size()==23,"every carried photo has one object hit area")
+	check(game._bag_entries[0].label.ends_with("01") and game._bag_entries[22].label.ends_with("23"),"untitled prints can be told apart")
+	var number:Label=game.modal.find_child("BagRowNumber",true,false)
+	var prev:Button=game.modal.find_child("PreviousBagRow",true,false)
+	var following:Button=game.modal.find_child("NextBagRow",true,false)
+	check(number.text=="1 / 8" and prev.disabled and not following.disabled,"first row has no false previous action")
+	await key(KEY_PAGEDOWN)
+	await create_timer(.18).timeout
+	check(game._bag_selected_index==3 and number.text=="2 / 8","PageDown moves focus by one row")
+	var wheel:=InputEventMouseButton.new()
+	wheel.position=Vector2(3,4)
+	wheel.global_position=wheel.position
+	wheel.pressed=true
+	wheel.button_index=MOUSE_BUTTON_WHEEL_DOWN
+	root.push_input(wheel,true)
+	await process_frame
+	wheel.pressed=false
+	root.push_input(wheel,true)
+	check(number.text=="2 / 8","outside wheel cannot select a different item")
+	wheel.position=game._bag_slots[4].get_global_rect().get_center()
+	wheel.global_position=wheel.position
+	wheel.pressed=true
+	root.push_input(wheel,true)
+	await process_frame
+	wheel.pressed=false
+	root.push_input(wheel,true)
+	await create_timer(.16).timeout
+	check(game._bag_selected_index==6 and number.text=="3 / 8","wheel advances one row without splitting the artwork")
+	var pressed_arrows:=[0]
+	prev.pressed.connect(func():pressed_arrows[0]+=1)
+	await click(prev)
+	await create_timer(.2).timeout
+	check(pressed_arrows[0]==1,"one click reaches the paper arrow")
+	check(number.text=="2 / 8","paper arrow restores the previous row, got "+number.text)
+	await key(KEY_PAGEUP)
+	await create_timer(.18).timeout
+	check(game._bag_slots[0].has_focus() and prev.disabled,"return to the first object")
 	var first:Button=game._bag_slots[1]
 	check(not first.has_node("InteractionAccent"),"a bag object never gets the shared corner frame")
 	var art:Control=first.artwork
@@ -169,7 +205,15 @@ func run():
 	move=InputEventMouseMotion.new();move.position=Vector2(5,5);move.global_position=move.position
 	Input.parse_input_event(move);await create_timer(.30).timeout
 	check(art.position.is_equal_approx(rest) and art.scale.is_equal_approx(Vector2.ONE),"the illustration settles when the pointer leaves")
-	var last:Button=game._bag_slots.back();last.grab_focus()
+	var last:Button=game._bag_slots.back()
+	var third:Button=game._bag_slots[20]
+	third.grab_focus()
+	await process_frame
+	await key(KEY_PAGEDOWN)
+	check(last.has_focus(),"short last row selects its nearest photo")
+	await key(KEY_PAGEUP)
+	check(third.has_focus(),"paging back past a short row restores the original column")
+	last.grab_focus()
 	await create_timer(.3).timeout
 	var scroll:ScrollContainer=game.modal.find_child("BagItemScroll",true,false)
 	# Compare the actual screen edges: a scaled, scrolled grid can accumulate
@@ -179,7 +223,12 @@ func run():
 	var clip_pixels:=Rect2(visible_area.position.round(),Vector2.ZERO).expand(visible_area.end.round())
 	var item_pixels:=Rect2(final_item.position.round(),Vector2.ZERO).expand(final_item.end.round())
 	check(scroll.scroll_vertical>0 and clip_pixels.encloses(item_pixels),"keyboard reaches the final row without clipping")
+	var tail:Rect2=game._bag_slots[21].get_global_rect().merge(last.get_global_rect())
+	check(absf(tail.get_center().x-scroll.get_global_rect().get_center().x)<2,"two prints share the middle of the bag")
 	check(game._bag_selected_index==22,"focus selects the actual final object")
+	check(number.text=="8 / 8" and following.disabled and not prev.disabled,"partial final row is reachable")
+	await key(KEY_PAGEDOWN)
+	check(game._bag_slots[22].has_focus(),"last page never wraps or loses the selected photo")
 	await RenderingServer.frame_post_draw;root.get_texture().get_image().save_png(out.path_join("many_scrolled.png"))
 	await key(KEY_ENTER);await create_timer(.3).timeout
 	check(game.modal.get("gallery_only")==true,"one Enter opens the focused physical photo")

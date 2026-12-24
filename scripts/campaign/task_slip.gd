@@ -176,11 +176,17 @@ static func _row_text(text:String,language:String)->Array[String]:
     layout.break_flags=TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE
     layout.add_string(text,UI.ACTION_FONT,CHECKLIST_INK,language)
     var pieces:Array[String]=[]
-    for line in range(0,layout.get_line_count(),LINES_PER_ROW):
+    var line:=0
+    while line<layout.get_line_count():
         var start:=layout.get_line_range(line).x
         var next:=line+LINES_PER_ROW
+        # A short final line belongs with the line before it, never in a
+        # separate checklist row of its own. Keep the shaped word boundaries.
+        if layout.get_line_count()==next+1 and layout.get_line_width(next)<ROW_LABEL_WIDTH*.44:
+            next-=1
         var end:=layout.get_line_range(next).x if next<layout.get_line_count() else text.length()
         pieces.append(text.substr(start,end-start).strip_edges())
+        line=next
     if pieces.is_empty():pieces.append(text)
     return pieces
 
@@ -266,6 +272,18 @@ static func _check_mark(parent:Control,row:int,scale:float,mark_name:String)->Co
     else:
         tick.draw.connect(func():UI.draw_check(tick,tick.size*.5,scale))
     return tick
+
+class MailLine extends Button:
+    # Follow the original right-hand circle. Keep it empty for a pending task
+    # until the player points to the row, so a link never reads as a check.
+    var circle:Vector2
+
+    func _draw()->void:
+        if disabled or not (is_hovered() or has_focus(true)):return
+        var ink:=Color("385f54")
+        var tip:=circle+Vector2(2 if get_draw_mode()==DRAW_PRESSED else 0,0)
+        draw_line(tip+Vector2(-7,0),tip+Vector2(6,0),ink,2.6,true)
+        draw_polyline(PackedVector2Array([tip+Vector2(0,-6),tip+Vector2(6,0),tip+Vector2(0,6)]),ink,2.6,true)
 
 class TaskSheet extends TextureRect:
     func _input(event:InputEvent)->void:
@@ -375,6 +393,7 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
     paper.position=region.position+Vector2(800,456)-FRONT.get_center()
     paper.size=region.size
     UI.reading_scale(paper,1.22)
+    var captions:Array[Label]=[]
     for i in visible_rows:
         var slot:=slots[first+i]
         var entry:int=slot.entry
@@ -395,6 +414,13 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
                 _show_page(campaign,root,page_index))
             ask.name="AskForDirection" if is_route else "AskForSuitcase"
             continue
+        # Balance two lines using the actual face and wrapping rules. Keep
+        # all characters intact, including player names and authored breaks.
+        if caption.get_line_count()==2 and not caption.text.contains("\n"):
+            for ratio in [.72,.84,.93,1.0]:
+                caption.size.x=roundf(ROW_LABEL_WIDTH*ratio)
+                if caption.get_line_count()==2:break
+        captions.append(caption)
         if entry==last_mark_row:
             caption.add_theme_color_override("font_color",Color("396557"))
         if entry==last_mark_row and slot.first:
@@ -402,13 +428,18 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
             _check_mark(paper,i,1.0,"TaskCompletionTick")
         if slot.first and entry<mail_ids.size() and not mail_ids[entry].is_empty():
             var label_text:String = host._bag_mail_label(mail_ids[entry],journey.event(mail_ids[entry]))
-            var pick := Button.new()
+            var pick := MailLine.new()
             preload("res://scripts/campaign/daily_mail_desk.gd").bare(pick)
             pick.name = "FindMail_" + mail_ids[entry]
             pick.accessibility_name = host._tr("在背包里看%s","Find %s in the bag") % label_text
-            pick.tooltip_text = rows[entry] + "\n" + pick.accessibility_name
+            pick.accessibility_description=rows[entry]
             pick.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-            UI.place(pick,paper,caption.get_rect())
+            # Follow the painted row, leaving equal paper insets at either
+            # end. The first character stays clear of the hover tint's edge.
+            var target:=Rect2(Vector2(775,ROW_TOP[i])-region.position,Vector2(393,72))
+            UI.place(pick,paper,target)
+            pick.circle=Vector2(ROW_CHECK_X-region.position.x,center_y)-pick.position
+            pick.add_theme_stylebox_override("pressed",UI.ink_focus(Color("42675434")))
             pick.add_theme_stylebox_override("focus",UI.ink_focus(Color("8d68412b")))
             pick.add_theme_stylebox_override("hover",UI.ink_focus(Color("8d684119")))
             if entry==0 and (not counter_label.is_empty() or journey.token()=="music_found:0"):
@@ -491,7 +522,6 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
     bag.name=action_name
     if action_row!=null:
         action_row.accessibility_name=caption_text
-        action_row.tooltip_text=caption_text
         action_row.pressed.connect(next_action)
     root.set_meta("resume_task_sheet",resume)
     var notes:=UI.tool_action(paper,host._tr("随信手记","Notes"),Rect2(Vector2(1046,729)-region.position,Vector2(160,52)),campaign.show_mail_records.bind(0.0,false,0.0,resume))
@@ -520,6 +550,12 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
             (prev if next.disabled or (not forward and not prev.disabled) else next).grab_focus()
     if previous==null:
         preload("res://scripts/ui/paper_presentation.gd").fade_in(paper)
+    else:
+        # Keep the clip, footer and hit targets fixed during fast paging.
+        var ink:=paper.create_tween().set_parallel().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+        for caption:Label in captions:
+            caption.modulate.a=.60
+            ink.tween_property(caption,"modulate:a",1.0,.13)
 
 static func _page_shortcut(button:Button,key:Key)->void:
     var press:=InputEventKey.new()

@@ -25,6 +25,21 @@ func _run()->void:
 	_check(not feedback.is_processing(),"idle feedback does not poll")
 	var rest:=button.self_modulate
 	var hitbox:=button.get_global_rect()
+	if DisplayServer.get_name()!="headless":
+		# A disabled piece of stationery must neither invite a click nor make
+		# the sound of an available action. Drive an actual drawn frame.
+		button.disabled=true
+		await RenderingServer.frame_post_draw
+		var sounds_before:int=host.sound.calls.size()
+		button.mouse_entered.emit()
+		_check(host.sound.calls.size()==sounds_before,"disabled paper is silent")
+		_check(button.mouse_default_cursor_shape==Control.CURSOR_ARROW,"disabled paper uses a neutral pointer")
+		button.disabled=false
+		await RenderingServer.frame_post_draw
+		_check(button.mouse_default_cursor_shape==Control.CURSOR_POINTING_HAND,"re-enabled paper accepts interaction again")
+		_check(feedback.get("_paper_stock")==button.get_theme_stylebox("normal"),"the shadow uses the button's actual cut")
+		_check(button.get_global_rect()==hitbox and not feedback.is_processing(),"the painted edge never moves the hit area or polls")
+		host.sound.calls.clear()
 	button.button_down.emit();button.button_up.emit()
 	_check(button.self_modulate.r<rest.r and button.get_global_rect()==hitbox,"same-frame tap leaves contact ink without shrinking the hit area")
 	await create_timer(.18).timeout

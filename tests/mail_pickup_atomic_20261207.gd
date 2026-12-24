@@ -42,6 +42,7 @@ func run()->void:
         verify(is_instance_valid(host.modal) and host.modal.name=="DailyMailDesk","real desk opens before pickup fault")
         journey.attempts=0;journey.fail_on=fail_index
         var letter:=host.modal.get_node("DeskLetter_grandmother") as Control
+        var slot:=letter.get_transform()
         await click_at(letter.get_global_transform()*Vector2(69,120));await settle(.5)
         var raw:Dictionary=JSON.parse_string(FileAccess.get_file_as_string(journey.path))
         var committed:Dictionary=raw.events.grandmother
@@ -55,15 +56,30 @@ func run()->void:
         await shot("pickup-failure-%d"%fail_index)
         if fail_index==1:
             verify(is_instance_valid(host.modal) and host.modal.name=="DailyMailDesk" and node("DeskLetter_grandmother")!=null,"first write failure keeps the envelope within reach")
+            verify(letter.get_transform().is_equal_approx(slot) and letter.z_index==0 and not letter.get("picked_up"),"failed lift restores the actual slot and hover state")
+            var issue:=node("SaveFailureNotice") as Label
+            verify(issue and ("desk" if english else "桌上") in issue.text and issue.mouse_filter==Control.MOUSE_FILTER_IGNORE,"the desk tells the player what can be retried without blocking the mail")
+            verify(issue and issue.get_line_count()==issue.get_visible_line_count() and not issue.get_global_rect().intersects(letter.get_global_rect()),"readable warning clears the envelope")
+            verify(issue and issue.get_global_rect().end.y<200,"the retry slip clears the entire row of mail and the loupe")
+            journey.fail_on=journey.attempts+1
+            await click_at(letter.get_global_transform()*Vector2(69,120))
+            await settle(.25)
+            verify(letter.get_transform().is_equal_approx(slot) and not letter.get("picked_up"),"retry cannot drift up the counter")
             journey.fail_on=0
             letter=host.modal.get_node("DeskLetter_grandmother") as Control
             await click_at(letter.get_global_transform()*Vector2(69,120));await settle(.5)
             verify(journey.token()=="grandmother:2" and journey.state.events.grandmother.get("collected",false),"same envelope can retry and proceed to the opening")
+        verify(node("SaveFailureNotice")==null,"a successful pickup clears the retry note")
         var owned_progress:Dictionary=journey.state.events.grandmother.duplicate(true)
         var owned_evidence:Dictionary=journey.state.evidence.duplicate(true)
+        # A successful atomic pickup needs only one write. If the interrupted
+        # second write is still armed, the duplicate must fail and roll back.
+        if fail_index==2 and journey.attempts==1:
+            verify(not journey.collect_mail("grandmother",["grandmother","mayor","offer"]),"blocked duplicate reports the failed save")
+            verify(journey.state.events.grandmother==owned_progress and journey.state.evidence==owned_evidence,"failed duplicate rolls back without opening the envelope")
+        journey.fail_on=0
         verify(journey.collect_mail("grandmother",["grandmother","mayor","offer"]),"duplicate stale pickup remains recoverable")
         verify(journey.state.events.grandmother==owned_progress and journey.state.evidence==owned_evidence,"duplicate pickup cannot unwrap or read the letter")
-        journey.fail_on=0
         await key(KEY_ESCAPE)
         await key(KEY_ESCAPE);await click("SheetAction_2");await wait_ready()
         await resume_from_cover();await wait_ready()

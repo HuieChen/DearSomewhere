@@ -395,12 +395,21 @@ func _clear_save_problem() -> void:
 func _show_save_problem(message:String,diagnostic:String="") -> void:
 	if not diagnostic.is_empty():set_meta("last_save_diagnostic",diagnostic)
 	_clear_save_problem()
-	var notice:=UI.label(self,message,Rect2(240,108,1120,108),23,Color("fff3df"))
+	# Let the note fit the message. It stays legible over both the dark desk
+	# and the sky, and never takes the focus or the click needed for retry.
+	var width:=minf(1120,ceilf(UI.ACTION_FONT.get_string_size(message,HORIZONTAL_ALIGNMENT_LEFT,-1,24).x)+64)
+	var notice:=UI.label(self,"",Rect2(800-width*.5,108,width,58),24,Color("793b2b"))
 	notice.name="SaveFailureNotice"
 	notice.z_index=300
-	notice.add_theme_color_override("font_outline_color",Color("4a241b"))
-	notice.add_theme_constant_override("outline_size",5)
+	notice.add_theme_font_override("font",UI.ACTION_FONT)
+	notice.add_theme_stylebox_override("normal",UI.label_stock(Color("ffe7bf"),Vector2(24,12)))
+	notice.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	notice.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	notice.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	# Setting wrapped text before the first width assignment can leave the
+	# label as tall as one character per line, long after the text has reflowed.
+	notice.text=message
+	notice.size.y=maxf(58.0,notice.get_combined_minimum_size().y)
 
 func _update_preference_save_notice()->void:
 	var previous:=get_node_or_null("PreferencesSaveNotice")
@@ -2672,7 +2681,7 @@ func _bag(focus_letter:String="",feedback:bool=true,campaign_mode:bool=false) ->
 	_bag_slots.clear()
 
 	preload("res://scripts/ui/bag_item_view.gd").close_tab(contents,_dismiss_modal.bind(true)).name="CloseBag"
-	var scroll:=ScrollContainer.new();scroll.name="BagItemScroll"
+	var scroll:=preload("res://scripts/ui/bag_object_item.gd").Rows.new();scroll.name="BagItemScroll"
 	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.vertical_scroll_mode=ScrollContainer.SCROLL_MODE_AUTO
 	scroll.follow_focus=false;scroll.mouse_filter=Control.MOUSE_FILTER_STOP
@@ -2683,6 +2692,7 @@ func _bag(focus_letter:String="",feedback:bool=true,campaign_mode:bool=false) ->
 		thumb.set_corner_radius_all(3);thumb.content_margin_left=3;thumb.content_margin_right=3
 		rail.add_theme_stylebox_override(state,thumb)
 	var count:=_bag_entries.size()
+	if count>3:scroll.vertical_scroll_mode=ScrollContainer.SCROLL_MODE_SHOW_NEVER
 	var list_height:=216 if count<3 else 190
 	UI.place(scroll,contents,Rect2(399,571-list_height,510,list_height))
 	var center:=CenterContainer.new();center.name="BagObjectsCenter";center.size_flags_horizontal=Control.SIZE_EXPAND_FILL
@@ -2726,6 +2736,7 @@ func _bag(focus_letter:String="",feedback:bool=true,campaign_mode:bool=false) ->
 		_bag_place_entry_art(art,entry,Rect2(Vector2.ZERO,bounds.size),count>2)
 		slot.attach_art(art)
 		var caption:=Label.new();caption.text=str(entry.get("label",""))
+		caption.name="ObjectCaption"
 		UI.contain_caption(caption,2)
 		caption.add_theme_constant_override("line_spacing",-3)
 		caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER;caption.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
@@ -2733,7 +2744,8 @@ func _bag(focus_letter:String="",feedback:bool=true,campaign_mode:bool=false) ->
 		caption.add_theme_color_override("font_color",Color("624c37"));caption.mouse_filter=Control.MOUSE_FILTER_IGNORE
 		caption.visible=count>1
 		UI.place(caption,slot,Rect2(4,item_size.y-62,item_size.x-8,62))
-		slot.tooltip_text=str(entry.get("label",""));slot.set_meta("bag_index",index)
+		slot.set_meta("bag_index",index)
+		slot.accessibility_description=str(entry.get("description",""))
 		slot.pressed.connect(func():_bag_select_entry(index,false);_bag_open_selected())
 		slot.focus_entered.connect(_bag_select_entry.bind(index,false))
 		slot.focus_entered.connect(_reveal_bag_slot.bind(scroll,slot),CONNECT_DEFERRED)
@@ -2749,6 +2761,7 @@ func _bag(focus_letter:String="",feedback:bool=true,campaign_mode:bool=false) ->
 	_bag_note_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	_bag_note_label.add_theme_constant_override("line_spacing",-3)
 	_bag_note_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	if count>3:scroll.bind_rows(self,grid)
 	if not _bag_entries.is_empty():
 		var focus_index:=0
 		if not focus_letter.is_empty():
@@ -2857,12 +2870,15 @@ func _collect_bag_entries()->Array[Dictionary]:
 	for observation:Dictionary in core.dossier_view(preferences.values.language).get("observations",[]):
 		var id:String=str(observation.get("id",""));if id.is_empty():continue
 		entries.append({"kind":"evidence","id":id,"label":str(observation.get("title",_tr("现场记录","Field note"))),"description":str(observation.get("text",_tr("已经记下的现场观察。","An observation recorded in the field.")))})
-	for path:String in FieldCamera.photo_paths(_photo_directory()):
+	var prints:=FieldCamera.photo_paths(_photo_directory())
+	for index:int in prints.size():
+		var path:=prints[index]
 		var data:Dictionary=FieldCamera.photo_metadata(path)
 		var label:String=str(data.get("caption","")).strip_edges()
-		if label.is_empty():label=_tr("照片","Photo")
+		if label.is_empty():
+			label=_tr("照片 %02d","Photo %02d")%(index+1) if prints.size()>1 else _tr("照片","Photo")
 		var place:String=FieldCamera.Metadata.location_label(data,preferences.values.language).strip_edges()
-		entries.append({"kind":"photo","id":path,"path":path,"label":label,"description":label if place.is_empty() else label+" · "+place})
+		entries.append({"kind":"photo","id":path,"path":path,"label":label,"description":place})
 	var record_directory:String=_recording_directory()
 	if not DirAccess.dir_exists_absolute(record_directory):return entries
 	var recorded_paths:=preload("res://scripts/ui/field_recorder.gd").saved_paths(record_directory)
@@ -2982,12 +2998,18 @@ func _bag_select_entry(index:int,feedback:bool=true)->void:
 	(_bag_note_label.get_parent() as ScrollContainer).scroll_vertical=0
 	var slot:Button=_bag_slots[index]
 	for item:Button in _bag_slots:
-		var item_index:=int(item.get_meta("bag_index",-1))
-		if item_index>=0 and item_index<_bag_entries.size():
-			item.tooltip_text="" if item==slot else str(_bag_entries[item_index].get("label",""))
+		item.mark_selected(item==slot)
 		var icon:=item.find_child("SelectedItemArtwork",false,false)
 		if icon!=null:icon.name="ItemIcon"
 	slot.get_node("ItemIcon").name="SelectedItemArtwork"
+	# A short caption already printed beneath the selected illustration needs
+	# no second title. Keep the full line for a single item and long names.
+	var repeat_caption:bool=slot.caption_fits()
+	_bag_title_label.visible=not repeat_caption
+	_bag_title_label.position.y=535 if repeat_caption else 575
+	var note_scroll:=_bag_note_label.get_parent() as ScrollContainer
+	note_scroll.position.y=584 if repeat_caption else 616
+	note_scroll.size.y=124 if repeat_caption else 92
 	for item:Button in _bag_slots:
 		item.set_raised(item==slot)
 	if feedback:sound.play("paper")

@@ -48,15 +48,32 @@ class DeskLetter extends Button:
         if footprint.is_empty():return Rect2(Vector2.ZERO,size).has_point(point)
         return Geometry2D.is_point_in_polygon(point,footprint)
 
+    func track_contact(front:Control,cast:Control)->void:
+        face=front
+        shadow=cast
+        for change:Signal in [mouse_entered,mouse_exited,focus_entered,focus_exited,button_down,button_up]:
+            change.connect(rest_pose)
+        get_window().focus_exited.connect(_put_down)
+
+    func _put_down()->void:
+        if picked_up:return
+        if hover_motion:hover_motion.kill()
+        face.position.y=0.0
+        shadow.position=Vector2(2,4)
+        shadow.modulate.a=.31
+
     func rest_pose()->void:
         if picked_up:return
         if hover_motion: hover_motion.kill()
-        var raised:=has_focus() or is_hovered()
-        var offset := -2.0 if button_pressed else (-8.0 if raised else 0.0)
-        hover_motion=create_tween().set_parallel().set_trans(Tween.TRANS_SINE)
-        hover_motion.tween_property(face,"position:y",offset,.12)
-        hover_motion.tween_property(shadow,"position",Vector2(4,9) if raised else Vector2(1,3),.12)
-        hover_motion.tween_property(shadow,"modulate:a",.21 if raised else .30,.12)
+        var pressed_now:=get_draw_mode() in [DRAW_PRESSED,DRAW_HOVER_PRESSED]
+        var raised:=(has_focus(true) or is_hovered()) and not pressed_now and not disabled
+        var offset:=-8.0 if raised else (1.0 if pressed_now else 0.0)
+        var depth:=Vector2(4,9) if raised else (Vector2(1,2) if pressed_now else Vector2(2,4))
+        var duration:=.065 if pressed_now else .13
+        hover_motion=create_tween().set_parallel().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+        hover_motion.tween_property(face,"position:y",offset,duration)
+        hover_motion.tween_property(shadow,"position",depth,duration)
+        hover_motion.tween_property(shadow,"modulate:a",.21 if raised else .31,duration)
 
 static func counter(parent:Control)->void:
     var wood := TextureRect.new()
@@ -171,6 +188,7 @@ func configure(owner_node:Node,room_view:bool=false,spread_arrival:bool=false)->
         tool.accessibility_name=controller.host._tr("拿起放大镜","Pick up the magnifier")
         var centre:=Vector2(1126,708)
         CounterProjection.mount_loupe(tool,controller,Loupe.FRAME,Loupe.DESK_SIZE,centre)
+        tool.track_contact(tool.get_node("LetterFace"),tool.get_node("ContactShadow"))
         var tool_face:=tool.get_node("LetterFace") as CanvasItem
         tool.focus_entered.connect(func():tool_face.modulate=Color(1.12,1.10,1.02))
         tool.focus_exited.connect(func():tool_face.modulate=Color.WHITE)
@@ -262,14 +280,7 @@ func _letter(id:String,index:int,total:int,prepared:SubViewport=null)->Button:
         shadow.modulate=Color(.16,.09,.04,.31)
     # Keep focus on the paper itself in both pointer and keyboard navigation.
     btn.add_theme_stylebox_override("focus",StyleBoxEmpty.new())
-    btn.face=face
-    btn.shadow=shadow
-    btn.mouse_entered.connect(btn.rest_pose)
-    btn.mouse_exited.connect(btn.rest_pose)
-    btn.focus_entered.connect(btn.rest_pose)
-    btn.focus_exited.connect(btn.rest_pose)
-    btn.button_down.connect(btn.rest_pose)
-    btn.button_up.connect(btn.rest_pose)
+    btn.track_contact(face,shadow)
     btn.pressed.connect(func():
         if lifting or controller.host.busy:return
         if small:
@@ -280,6 +291,8 @@ func _letter(id:String,index:int,total:int,prepared:SubViewport=null)->Button:
             return
         lifting=true
         if id=="war_letter":controller.prepare_irene_stock(btn)
+        var home:=btn.position
+        var angle:=btn.rotation
         btn.picked_up=true
         if btn.hover_motion:btn.hover_motion.kill()
         btn.z_index=1
@@ -289,7 +302,16 @@ func _letter(id:String,index:int,total:int,prepared:SubViewport=null)->Button:
         lift.tween_property(shadow,"position",Vector2(7,15),.16)
         await lift.finished
         lifting=false
-        if is_inside_tree() and controller.host.modal==self:controller.pick_desk_letter(id))
+        if not is_inside_tree() or controller.host.modal!=self:return
+        controller.pick_desk_letter(id)
+        # A rejected write leaves this very same desk on screen. Restore its
+        # original slot immediately so repeated attempts cannot drift upwards.
+        if is_inside_tree() and controller.host.modal==self and is_instance_valid(btn):
+            btn.position=home
+            btn.rotation=angle
+            btn.z_index=0
+            btn.picked_up=false
+            btn.rest_pose())
     if small:btn.focus_mode=Control.FOCUS_NONE
     return btn
 
