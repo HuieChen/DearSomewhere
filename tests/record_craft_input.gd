@@ -34,6 +34,118 @@ func drag(a:Vector2,b:Vector2,hold:=0.0):
     e=InputEventMouseButton.new();e.position=b;e.global_position=e.position;e.button_index=MOUSE_BUTTON_LEFT;e.pressed=false
     root.push_input(e,true);await process_frame
     await wait()
+func pointer_button(at:Vector2,down:bool,button:=MOUSE_BUTTON_LEFT):
+    var event:=InputEventMouseButton.new()
+    event.position=at;event.global_position=at
+    event.button_index=button;event.pressed=down
+    root.push_input(event,true)
+
+func overlapping_tapes():
+    var timeline=studio.timeline
+    var transform:Transform2D=timeline.get_global_transform()
+    var lower:Rect2=timeline.clip_rect(studio.model.clips[0])
+    var upper:Rect2=timeline.clip_rect(studio.model.clips[1])
+    var grab:Vector2=transform*lower.get_center()
+    var delta:=Vector2(0,66)
+    var initial:Dictionary=studio._snapshot()
+    var revision:int=studio._revision
+    await move(grab,false)
+    # No mouse motion or process frame between the press and release.
+    pointer_button(grab,true)
+    pointer_button(grab+delta,false)
+    await process_frame
+    verify(studio.model.clips[0].track==1 and studio._revision==revision+1,"release-only drag moves the strip and saves once")
+    var overlap:Vector2=transform*Rect2(lower.position+delta,lower.size).intersection(upper).get_center()
+    await move(overlap,false)
+    verify(timeline.hovered_clip==0 and timeline.selected==0,"the selected older tape remains on top of a later overlapping tape")
+    await shot("02-overlap")
+    await click(overlap)
+    verify(timeline.selected==0 and studio._revision==revision+1,"a click on the overlap picks the visible strip without writing")
+    var handle:Vector2=transform*(lower.position+delta+Vector2(2,27))
+    await move(handle,false)
+    verify(timeline.hovered_clip==0 and timeline.mouse_default_cursor_shape==Control.CURSOR_HSIZE,"the visible handle owns the trim cursor")
+    var before:Dictionary=studio._snapshot()
+    pointer_button(handle,true)
+    await move(handle+Vector2(24,0),true)
+    verify(timeline.drag_mode=="left" and studio.model.clips[0].start>0,"drag trims the selected tape above the overlap")
+    pointer_button(handle,true,MOUSE_BUTTON_RIGHT)
+    pointer_button(handle,false,MOUSE_BUTTON_RIGHT)
+    pointer_button(handle+Vector2(24,0),false)
+    await process_frame
+    verify(timeline.drag_mode.is_empty() and before==studio._snapshot() and studio._revision==revision+1,"cancel restores the original strip and ignores the stale release")
+    studio.undo_edit()
+    verify(initial==studio._snapshot() and not studio.redo_stack.is_empty(),"one undo reverses the whole fast drag and keeps redo after a cancelled trim")
+
+func pixel_at(frame:Image,at:Vector2)->Color:
+    var point:=Vector2i(at*Vector2(frame.get_size())/Vector2(1600,900))
+    return frame.get_pixelv(point)
+
+func insert_sleeve(p,stage:int,source:Vector2,allowance:Vector2):
+    var start:Vector2=p.source_rect().get_center()
+    var grip:=source-start
+    var lip:Vector2=p.target_rect().get_center()
+    var entry:Vector2=p.object_offset()+p.entry_point()*p.object_scale()
+    var bounds:=Rect2(entry-p.source_rect().size*.5,p.source_rect().size)
+    verify(Rect2(0,0,1600,900).encloses(bounds),"entire item fits outside the opening at step "+str(stage))
+    var outside:float=bounds.position.x-lip.x if stage==6 else lip.y-bounds.end.y
+    verify(outside>0 and outside<5 and p._on_target(entry),"the leading edge can be released at the real mouth "+str(stage))
+    if stage==6:
+        var paper:Image=root.get_texture().get_image()
+        var label_ink:=pixel_at(paper,start+Vector2(22,0)*p.object_scale())
+        var face:=pixel_at(paper,start+Vector2(67,0)*p.object_scale())
+        verify(label_ink.r>label_ink.g+.12 and face.g>label_ink.g+.20,"the paper covers the grooves and the die cut exposes the centre label")
+    var miss:Vector2=lip+Vector2(0,-168) if stage==6 else Vector2(lip.x,start.y)
+    await move(source,false)
+    pointer_button(source,true)
+    await move(miss+grip,true)
+    verify(p.dragging and not p.contact and not p.behind_lip(),"crossing a closed side stays in front "+str(stage))
+    pointer_button(miss+grip,false)
+    await wait(.32)
+    verify(p.step==stage and not p.dragging and not p.returning,"a closed seam rejects the drop "+str(stage))
+    var release:=lip+allowance+grip
+    await move(source,false)
+    pointer_button(source,true)
+    await move(release,true)
+    verify(p.dragging and p.contact and not p.behind_lip() and p.drag_position.distance_to(release-grip)<.5,"hovering over the opening never snaps or hides the held item "+str(stage))
+    await shot("held-%02d"%stage)
+    if stage==5:
+        pointer_button(release,true,MOUSE_BUTTON_RIGHT)
+        pointer_button(release,false,MOUSE_BUTTON_RIGHT)
+        pointer_button(release,false)
+        await wait(.32)
+        verify(p.step==5 and not p.locked and not p.contact and not p.dragging and not p.returning,"cancelling at a valid lip returns the disc")
+        await move(source,false)
+        pointer_button(source,true)
+        await move(release,true)
+        await move(release,false)
+        pointer_button(release,false)
+        await wait(.32)
+        verify(not p.dragging and not p.locked and p.step==5 and not p.returning,"missing the release at the mouth does not insert a disc")
+        await move(source,false)
+        pointer_button(source,true)
+    pointer_button(release,false)
+    verify(p.locked and p.action_origin.distance_to(release-grip)<.5 and not p.behind_lip(),"alignment starts from the exact release even without motion "+str(stage))
+    var lining:Image
+    var midway:Image
+    var last_depth:=-1.0
+    var continuous:=true
+    var until:=Time.get_ticks_msec()+3500
+    while p.locked and p.step==stage and Time.get_ticks_msec()<until:
+        await RenderingServer.frame_post_draw
+        if p.step!=stage:break
+        if not p.behind_lip():
+            if lining==null and p.progress>p.align_until*.35:lining=root.get_texture().get_image()
+            continue
+        var point:Vector2=p.packing_position()
+        var depth:float=p.entry_point().x-point.x if stage==6 else point.y-p.entry_point().y
+        var cross:float=absf(point.y-505) if stage==6 else absf(point.x-695)
+        continuous=continuous and cross<.1 and depth>=last_depth-.01
+        last_depth=depth
+        if midway==null and depth>=84 and depth<205:midway=root.get_texture().get_image()
+    verify(lining!=null and midway!=null and continuous,"alignment precedes a straight, progressive insertion "+str(stage))
+    if lining!=null:lining.save_png(out+"/align-%02d.png"%stage)
+    if midway!=null:midway.save_png(out+"/insertion-%02d.png"%stage)
+
 func shortcut(code:Key):
     for pressed:bool in [true,false]:
         var event:=InputEventKey.new()
@@ -63,7 +175,7 @@ func shot(name:String):
     root.get_texture().get_image().save_png(out+"/"+name+".png")
 func run():
     DirAccess.make_dir_recursive_absolute(out)
-    root.unfocusable=true;root.size=Vector2i(1280,720);root.content_scale_size=Vector2i(1600,900);root.content_scale_mode=Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+    root.unfocusable=true;root.size=Vector2i(960,540) if locale=="en" else Vector2i(1280,720);root.content_scale_size=Vector2i(1600,900);root.content_scale_mode=Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
     if not OS.get_user_data_dir().contains("workshop-qa"):
         push_error("Use isolated workshop-qa userdata");quit(2);return
     studio=Studio.new();studio.locale=locale;root.add_child(studio)
@@ -103,6 +215,7 @@ func run():
     verify(studio.model.clips[1].track==0 and studio.model.clips[1].start>0,"strip drag moves both time and tape")
     studio.undo_edit()
     verify(studio.model.clips[1].track==1 and studio.model.clips[1].start==0,"undo restores a dragged strip")
+    await overlapping_tapes()
     studio.timeline.selected=1;studio._sync_actions()
     studio.remove_clip();verify(studio.model.clips.size()==1,"selected strip can be removed")
     studio.undo_edit();verify(studio.model.clips.size()==2,"deleted strip can be restored")
@@ -257,14 +370,19 @@ func run():
             await drag(grip,grip+Vector2(0,130),.75)
         else:
             var source:Vector2=p.source_rect().get_center()
-            if stage==5:source+=Vector2(164,0)
+            if stage==5:source+=Vector2(140,0)
+            if stage==6:source+=Vector2(54,-74)
+            if stage==7:source+=Vector2(-68,60)
             if stage==3:
                 await drag(source,source+Vector2(45,0))
                 await wait(.35)
                 verify(p.step==3 and not p.dragging and not p.returning,"a missed label placement returns without advancing")
             var allowance:=Vector2(36,83) if stage in [5,7] else (Vector2(-62,30) if stage==6 else Vector2.ZERO)
-            await drag(source,p.target_rect().get_center()+(source-p.source_rect().get_center())+allowance)
-            if stage in [5,6,7,10]:await shot("insertion-%02d"%stage)
+            if stage in [5,6,7]:
+                await insert_sleeve(p,stage,source,allowance)
+            else:
+                await drag(source,p.target_rect().get_center()+(source-p.source_rect().get_center())+allowance)
+                if stage==10:await shot("insertion-10")
         deadline=Time.get_ticks_msec()+12000
         while p.step==stage and p.locked and Time.get_ticks_msec()<deadline:await process_frame
         verify(p.step==stage+1,"physical stage "+str(stage)+" completes once")

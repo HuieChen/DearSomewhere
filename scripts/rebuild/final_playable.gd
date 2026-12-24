@@ -1678,11 +1678,14 @@ func _install_answer_book() -> void:
 	var hit := _surface_hotspot(stage,"ShopAnswerBook",title,Rect2(1068,538,208,84),_open_answer_book)
 	hit.accessibility_name = title
 	hit.tooltip_text = title
-	var foil := UI.label(hit,title,Rect2(19,13,165,32),19,Color("#f1cd91"))
-	foil.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	foil.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	foil.rotation = .12
-	foil.scale.y = .75
+	# Only reprint the top board. The authored spine, page block and books
+	# underneath stay in the shop painting.
+	var foil := preload("res://scripts/tarot/answer_book.gd").new()
+	foil.name = "ShopBookJacket"
+	foil.cover_only = true
+	foil.on_pile = true
+	foil.locale = preferences.values.language
+	UI.place(foil,hit,Rect2(-1,-3,211,102))
 	hit.set_meta("feedback_light",Rect2(17,8,174,65))
 
 func _ask_about_answer_book() -> void:

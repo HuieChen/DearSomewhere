@@ -30,6 +30,7 @@ var drawer_page := 0
 var lifted_scrap: Control
 var pressed_scrap := -1
 var scrap_press := Vector2.ZERO
+var scrap_offset := Vector2.ZERO
 var covered_stock: Array[CanvasItem] = []
 var busy:=false
 var delay:Timer
@@ -410,6 +411,7 @@ func open_saved_scraps()->void:
 	if busy or is_instance_valid(modal) or is_instance_valid(packing):return
 	modal=Control.new()
 	modal.name="SavedScrapPocket"
+	modal.z_index=4
 	modal.size=Desk.SURFACE.size
 	add_child(modal)
 	show_kept_scraps()
@@ -484,12 +486,15 @@ func show_kept_scraps() -> void:
 		if floori(float(cell)/4)!=drawer_page: continue
 		var pos := Vector2(18+(cell%2)*171,16+floori(float(cell%4)/2)*86)
 		var pick := button(tray,"",Rect2(pos,Vector2(154,76)),_activate_kept_scrap.bind(index),true)
+		# The pointer is handled below, not by BaseButton. A release after
+		# cancelling must never activate the pocket. Keep keyboard activation.
+		pick.button_mask=0
 		pick.name = "KeptScrap%d" % index
 		pick.accessibility_name = t("取回纸片","Take scrap") + " · " + Text.show(str(record.data.get("word","")))
 		var dims := Composer.fragment_dimensions(record.data)
 		var sample = Composer.Piece.new()
 		sample.setup(record.data,Vector2.ZERO,dims)
-		pick.gui_input.connect(_scrap_press_input.bind(index,pick))
+		pick.gui_input.connect(_scrap_press_input.bind(index,pick,sample))
 		pick.tooltip_text=t("拖到另一格，或放回信纸。","Move to another pocket or back to the letter.")
 		sample.mouse_filter=Control.MOUSE_FILTER_IGNORE
 		sample.movable=false
@@ -508,7 +513,8 @@ func show_kept_scraps() -> void:
 func _activate_kept_scrap(index: int) -> void:
 	if pressed_scrap<0: retrieve_scrap(index)
 
-func _scrap_press_input(event: InputEvent, index: int, pick: Control) -> void:
+func _scrap_press_input(event: InputEvent, index: int, pick: Control, sample: Control) -> void:
+	if pressed_scrap>=0:return
 	if event is InputEventKey and event.pressed and event.shift_pressed:
 		var delta: int = {KEY_LEFT:-1,KEY_RIGHT:1,KEY_UP:-2,KEY_DOWN:2}.get(event.keycode,0)
 		if delta:
@@ -518,34 +524,56 @@ func _scrap_press_input(event: InputEvent, index: int, pick: Control) -> void:
 				_move_kept(index,to_cell)
 			get_viewport().set_input_as_handled()
 			return
-	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.pressed:
+	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.pressed and not event.canceled:
 		pressed_scrap = index
 		scrap_press = modal.get_global_transform().affine_inverse() * pick.get_global_transform() * event.position
+		# Undo the thumbnail fit before applying the saved size and angle.
+		var local:Vector2=sample.get_transform().affine_inverse()*event.position
+		var record:Dictionary=_kept_scraps()[index]
+		var stored:=Vector2(record.scale[0],record.scale[1])
+		scrap_offset=((local.clamp(Vector2.ZERO,sample.size)-sample.pivot_offset)*stored).rotated(record.rotation)
+		pick.accept_event()
+
+func _notification(what:int)->void:
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT,NOTIFICATION_WM_WINDOW_FOCUS_OUT] and pressed_scrap>=0:
+		_reset_drawer_drag()
+
+func _scrap_center(page_at:Vector2)->Vector2:
+	var center:=page_at-scrap_offset
+	if Composer.PAGE.has_point(page_at):
+		var valid:=Composer.PAGE.grow(-1.0)
+		center=center.clamp(valid.position,valid.end)
+	return center
 
 func _input(event: InputEvent) -> void:
 	if pressed_scrap<0 or not is_instance_valid(modal): return
-	if event is InputEventKey and event.pressed and event.keycode==KEY_ESCAPE and is_instance_valid(lifted_scrap):
+	if (event is InputEventKey and event.pressed and event.keycode==KEY_ESCAPE
+			or event is InputEventMouseButton and (event.canceled or (event.pressed and event.button_index==MOUSE_BUTTON_RIGHT))
+			or event is InputEventMouseMotion and not (event.button_mask & MOUSE_BUTTON_MASK_LEFT)):
 		_reset_drawer_drag()
 		get_viewport().set_input_as_handled()
 		return
 	if not event is InputEventMouse: return
 	var point: Vector2 = modal.get_global_transform_with_canvas().affine_inverse()*event.position
+	var page_at:Vector2=composer.get_transform().affine_inverse()*point
+	var center:=_scrap_center(page_at)
+	var dragging:=is_instance_valid(lifted_scrap) or point.distance_to(scrap_press)>7
 	if event is InputEventMouseMotion:
-		if not is_instance_valid(lifted_scrap) and point.distance_to(scrap_press)>7:
+		if dragging and not is_instance_valid(lifted_scrap):
 			_lift_kept_scrap(pressed_scrap)
 		if is_instance_valid(lifted_scrap):
-			lifted_scrap.position = point-lifted_scrap.size*.5
+			lifted_scrap.position = composer.get_transform()*center-lifted_scrap.pivot_offset
 			get_viewport().set_input_as_handled()
 	elif event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and not event.pressed:
 		var index := pressed_scrap
-		var dragging := is_instance_valid(lifted_scrap)
 		_reset_drawer_drag()
-		if dragging:
-			var page_at: Vector2 = composer.get_transform().affine_inverse()*point
-			if Composer.PAGE.has_point(page_at): retrieve_scrap(index,page_at)
-			else: _move_kept(index,_cell_at(point))
-		elif point.distance_to(scrap_press)<=7:
+		if not dragging:
 			retrieve_scrap(index)
+		elif SCRAP_TRAY.has_point(point):
+			# The tray covers the right edge of the letter.
+			_move_kept(index,_cell_at(point))
+		elif Composer.PAGE.has_point(page_at):
+			retrieve_scrap(index,center,true)
 		get_viewport().set_input_as_handled()
 
 func _lift_kept_scrap(index: int) -> void:
@@ -566,8 +594,8 @@ func _lift_kept_scrap(index: int) -> void:
 	piece.setup(record.data,Vector2.ZERO,Composer.fragment_dimensions(record.data))
 	piece.movable = false
 	piece.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	piece.rotation = record.rotation
-	piece.scale = Vector2(record.scale[0],record.scale[1])
+	piece.rotation = record.rotation+composer.rotation
+	piece.scale = Vector2(record.scale[0],record.scale[1])*composer.scale
 	modal.add_child(piece)
 	lifted_scrap = piece
 	composer.show()
@@ -579,11 +607,12 @@ func _reset_drawer_drag() -> void:
 		if is_instance_valid(child): child.show()
 	covered_stock.clear()
 	if is_instance_valid(lifted_scrap):
+		lifted_scrap.hide()
 		lifted_scrap.queue_free()
 		if is_instance_valid(modal) and modal.name=="CuttingDesk":composer.hide()
 		lifted_scrap = null
 
-func retrieve_scrap(index: int, center := Composer.PAGE.position + Vector2(106,140)) -> void:
+func retrieve_scrap(index: int, center := Composer.PAGE.position + Vector2(106,140), dragged:=false) -> void:
 	var kept := _kept_scraps()
 	if index<0 or index>=kept.size(): return
 	var record: Dictionary = kept.pop_at(index)
@@ -592,7 +621,7 @@ func retrieve_scrap(index: int, center := Composer.PAGE.position + Vector2(106,1
 	piece.scale = Vector2(record.scale[0],record.scale[1])
 	composer.selected = piece
 	close_modal()
-	audio.play("PAPER_PICK")
+	audio.play("PAPER_SLIDE" if dragged else "PAPER_PICK")
 	save_game()
 
 func take_cut(sheet,region:Dictionary,index:int)->void:
@@ -737,6 +766,10 @@ func close_modal()->void:
 
 func step_back()->bool:
 	if busy:return true
+	if pressed_scrap>=0:
+		_reset_drawer_drag()
+		return true
+	if is_instance_valid(composer) and is_instance_valid(composer.selected) and composer.selected.cancel_drag():return true
 	if not is_instance_valid(modal) and not is_instance_valid(packing) and tape_work.cancel():return true
 	if is_instance_valid(modal):
 		var editor=modal.find_child("MaterialWorkbench",true,false)

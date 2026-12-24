@@ -34,6 +34,12 @@ static func _rack(c:Control)->void:
 
 static func _file(c:Control)->void:
 	_rack(c)
+	var slip:=Rect2(112,588,585,155)
+	shadow(c,slip,5)
+	c.draw_rect(slip,PAPER)
+	c.draw_texture_rect(preload("res://scripts/ui/paper_fibre.gd").MASK,slip,false,Color(1,1,1,.15))
+	words(c,Vector2(144,642),c.room.studio.t("放进左上方的唱片架","Slide onto the upper left shelf"),26,Color("513f53"))
+	words(c,Vector2(144,701),fitted(c,c.title_input.text,24,475),24)
 	var progress:float=c.progress if c.locked else 0.0
 	var at:Vector2=c.action_origin if c.locked else (c.drag_position if c.dragging or c.returning else FINISHED.get_center())
 	var near:=clampf((495.0-at.y)/238.0,0,1)
@@ -53,12 +59,6 @@ static func _file(c:Control)->void:
 		c.draw_set_transform(Vector2.ZERO)
 	if depth>1:
 		_spine(c,centre-Vector2(width*.5,0).rotated(tilt),Vector2(depth,height),tilt)
-	var slip:=Rect2(112,588,585,155)
-	shadow(c,slip,5)
-	c.draw_rect(slip,PAPER)
-	c.draw_texture_rect(preload("res://scripts/ui/paper_fibre.gd").MASK,slip,false,Color(1,1,1,.15))
-	words(c,Vector2(144,642),c.room.studio.t("放进左上方的唱片架","Slide onto the upper left shelf"),26,Color("513f53"))
-	words(c,Vector2(144,701),fitted(c,c.title_input.text,24,475),24)
 
 static func _spine(c:Control,center:Vector2,extent:Vector2,tilt:float)->void:
 	var corner:=center-(extent*.5).rotated(tilt)
@@ -140,16 +140,36 @@ static func paper_back(c: CanvasItem, center: Vector2) -> void:
 	c.draw_rect(r,Color("c6c1b4"))
 	c.draw_rect(Rect2(r.position+Vector2(4,0),Vector2(238,12)),Color("716c61"))
 
+# The die cut stays open at every position. Build the ring once, with
+# explicit vertices at each paper corner, instead of triangulating 128
+# polygons on every drag and playback frame.
+static var _sleeve_mesh:ArrayMesh
+
+static func _paper_mesh()->ArrayMesh:
+	if _sleeve_mesh!=null:return _sleeve_mesh
+	var vertices:=PackedVector2Array()
+	var indices:=PackedInt32Array()
+	var corners:=[Vector2(123,121),Vector2(-123,121),Vector2(-123,-121),Vector2(123,-121)]
+	for side in 4:
+		var a:Vector2=corners[side]
+		var b:Vector2=corners[(side+1)%4]
+		for i in 32:
+			var outer:=a.lerp(b,i/32.0)
+			var index:=vertices.size()
+			var next:=(index+2)%(4*32*2)
+			vertices.append(outer.normalized()*43)
+			vertices.append(outer)
+			indices.append_array(PackedInt32Array([index,index+1,next+1,index,next+1,next]))
+	var arrays:Array=[]
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX]=vertices
+	arrays[Mesh.ARRAY_INDEX]=indices
+	_sleeve_mesh=ArrayMesh.new()
+	_sleeve_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays,[],{},Mesh.ARRAY_FLAG_USE_2D_VERTICES)
+	return _sleeve_mesh
+
 static func paper_front(c: CanvasItem, center: Vector2) -> void:
-	# A real transparent die-cut hole: the record remains visible ONLY through it.
-	# Each quad joins the circular hole to the rectangular paper boundary.
-	for i in 128:
-		var a:=TAU*float(i)/128
-		var b:=TAU*float(i+1)/128
-		var u:=Vector2(cos(a),sin(a)); var v:=Vector2(cos(b),sin(b))
-		var ru:=minf(123/maxf(absf(u.x),.0001),121/maxf(absf(u.y),.0001))
-		var rv:=minf(123/maxf(absf(v.x),.0001),121/maxf(absf(v.y),.0001))
-		c.draw_colored_polygon(PackedVector2Array([center+u*43,center+u*ru,center+v*rv,center+v*43]),PAPER)
+	c.draw_mesh(_paper_mesh(),null,Transform2D(0.0,center),PAPER)
 	c.draw_arc(center,43,0,TAU,96,Color("b6b0a1"),1,true)
 	for side in [-1,1]:
 		c.draw_line(center+Vector2(side*116,-111),center+Vector2(side*116,115),Color("d0c9b9"),1)
@@ -220,6 +240,16 @@ static func serial_label(c: CanvasItem, center: Vector2, serial: int) -> void:
 	shadow(c,r,1); c.draw_rect(r,Color("f6efdb"))
 	words(c,center+Vector2(-42,4),"LOCAL-%04d"%serial,12)
 
+static func _mouth(c:Control)->void:
+	if not c.dragging:return
+	var lip:Vector2=c._target_rect().get_center()
+	var direction:=Vector2.DOWN if c.step==6 else Vector2.RIGHT
+	var width:=139.0 if c.step==7 else (126.0 if c.step==6 else 123.0)
+	var ink:=Color("fff6df",.98 if c.contact else .55)
+	for side in [-1,1]:
+		var tip:Vector2=lip+direction*side*width
+		c.draw_line(tip-direction*side*27,tip,ink,3,true)
+
 static func paint(c: Control) -> void:
 	if c.step<10:c.draw_texture_rect(Bitmap.texture(COUNTER),Rect2(Vector2.ZERO,c.size),false)
 	if c.step==0:
@@ -250,15 +280,8 @@ static func paint(c: Control) -> void:
 	var moving:Vector2=c.local_object(c.drag_position if c.dragging or c.returning else c.source_rect().get_center())
 	var origin:Vector2=c.local_object(c.action_origin)
 	if c.locked:
-		if c.step in [5,7]:
-			var entry:=right-Vector2(0,clampf(right.y-origin.y,0,265))
-			if absf(origin.x-right.x)>8:entry.y=right.y-270
-			moving=origin.lerp(entry,smoothstep(0,.33,c.progress)) if c.progress<.33 else entry.lerp(right,smoothstep(.33,1,c.progress))
-		elif c.step==6:
-			var edge:=Vector2(maxf(origin.x,left.x),left.y)
-			if absf(origin.y-left.y)>5:edge.x=maxf(edge.x,left.x+253)
-			moving=origin.lerp(edge,smoothstep(0,.24,c.progress)) if c.progress<.24 else edge.lerp(left,smoothstep(.24,1,c.progress))
-		else: moving=origin.lerp(c._target_rect().get_center(),c.progress)
+		if c.step in [5,6,7]:moving=c.packing_position()
+		else:moving=origin.lerp(c._target_rect().get_center(),c.progress)
 	c.draw_set_transform(c.object_offset(),0,Vector2.ONE*c.object_scale())
 	match c.step:
 		2:
@@ -320,12 +343,13 @@ static func paint(c: Control) -> void:
 					c.draw_polyline(PackedVector2Array([tip+Vector2(-11,-8),tip,tip+Vector2(11,-8)]),Color("874e58",.77-i*.28),3,true)
 		5,7:
 			var bag:bool=c.step==5
-			var inserted:=absf(moving.x-right.x)<(9 if bag else 6) and moving.y<=right.y+1
+			var inserted:bool=c.behind_lip()
 			if bag:paper_back(c,right)
 			else:plastic_back(c,right)
 			if not inserted:
 				if bag:paper_front(c,right)
 				else:plastic_front(c,right)
+				_mouth(c)
 			if bag:disc(c,moving,not inserted)
 			else:jacket(c,moving,c.texture)
 			if inserted:
@@ -333,8 +357,10 @@ static func paint(c: Control) -> void:
 				else:plastic_front(c,right)
 		6:
 			jacket_back(c,left)
-			var aligned:=absf(moving.y-left.y)<5 and moving.x>=left.x-1
-			if not aligned:jacket_front(c,left,c.texture)
+			var aligned:bool=c.behind_lip()
+			if not aligned:
+				jacket_front(c,left,c.texture)
+				_mouth(c)
 			paper(c,moving)
 			if aligned:jacket_front(c,left,c.texture)
 		8:

@@ -210,11 +210,26 @@ func grouped(d:Dictionary)->bool:
 	return is_same(d,item()) or (d.get("group",0)!=0 and d.get("group",0)==item().get("group",0))
 
 func _draw()->void:
-	for i in layers().size():
+	# While the hand is moving, draw its contents once, above the writing.
+	# The saved layer order and the player's behind-text choices stay intact.
+	var order:=range(layers().size())
+	if active and tool=="move":
+		var carried:Array=[]
+		var over_text:Array=[]
+		var resting:Array=[]
+		for i in order:
+			var layer:Dictionary=layers()[i]
+			if grouped(layer) and not layer.get("locked",false):
+				if layer.get("back",false):carried.append(i)
+				else:over_text.append(i)
+			else:resting.append(i)
+		order=resting if before_text else resting+carried+over_text
+	for i in order:
 		var d:Dictionary=layers()[i]
-		if d.get("back",false)!=before_text:continue
+		var moving:bool=active and tool=="move" and grouped(d) and not d.get("locked",false)
+		if not moving and d.get("back",false)!=before_text:continue
 		var tr:=pose(d)
-		if active and tool=="move" and grouped(d) and not d.get("locked",false):tr.origin+=travel
+		if moving:tr.origin+=travel
 		draw_set_transform_matrix(tr)
 		if is_tape(d):
 			var path:=centerline(d)
@@ -260,8 +275,15 @@ func _draw()->void:
 		else:draw_polyline(stroke,Color(color) if tool=="ink" else Color("aa493d"),width if tool=="ink" else 2,true)
 
 func pick(at:Vector2)->int:
+	# The two paint passes straddle the text editor. A later back layer
+	# cannot intercept a click on an opaque print above it.
+	var top:=pick_plane(at,false)
+	return top if top>=0 else pick_plane(at,true)
+
+func pick_plane(at:Vector2,behind:bool)->int:
 	for i in range(layers().size()-1,-1,-1):
 		var d:Dictionary=layers()[i]
+		if d.get("back",false)!=behind:continue
 		var p:=pose(d).affine_inverse()*at
 		var r:=rect(d)
 		if not r.grow(7 if is_tape(d) else 0).has_point(p):continue
@@ -502,7 +524,14 @@ func track(at:Vector2)->void:
 	if tool=="tape":
 		track_tape(at)
 		return
-	if tool=="move":travel=at-origin
+	if tool=="move":
+		travel=at-origin
+		# Use one displacement for all members, both in hand and at release.
+		# Include edge positions from older drafts without snapping them.
+		for layer:Dictionary in layers():
+			if not grouped(layer) or layer.get("locked",false):continue
+			var pivot:=vec(layer.at)
+			travel=travel.clamp((Vector2.ONE-pivot).min(Vector2.ZERO),(size-Vector2.ONE-pivot).max(Vector2.ZERO))
 	elif tool in ["box","line","tear"]:stroke=PackedVector2Array([origin,at])
 	elif stroke[-1].distance_to(at)>2.8:
 		if tool=="free" and stroke.size()>=1600:
@@ -517,7 +546,14 @@ func track(at:Vector2)->void:
 
 func _gui_input(e:InputEvent)->void:
 	if office.review or tool=="type" or not pending.is_empty():return
+	if active and e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_RIGHT and e.pressed:
+		release_hand()
+		accept_event()
+		return
 	if e is InputEventMouseMotion and active:
+		if not (e.button_mask & MOUSE_BUTTON_MASK_LEFT):
+			release_hand()
+			return
 		track(e.position)
 	if not e is InputEventMouseButton or e.button_index!=MOUSE_BUTTON_LEFT:return
 	if e.canceled:
@@ -535,6 +571,8 @@ func _gui_input(e:InputEvent)->void:
 				# A move changes the transform. Keep the quill, controls and focus.
 				office.back.active=active
 				office.back.travel=Vector2.ZERO
+				office.back.queue_redraw()
+				queue_redraw()
 		elif tool=="tape":
 			samples.clear();track_tape(origin);active=true
 		else:
@@ -545,7 +583,7 @@ func _gui_input(e:InputEvent)->void:
 		if tool=="move" and travel.length()>1:
 			office.record()
 			for d in layers():
-				if grouped(d) and not d.get("locked",false):d.at=pair((vec(d.at)+travel).clamp(Vector2.ONE,size-Vector2.ONE))
+				if grouped(d) and not d.get("locked",false):d.at=pair(vec(d.at)+travel)
 			office.edited()
 		elif tool=="tape":place_strip()
 		elif tool=="ink":

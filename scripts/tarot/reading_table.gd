@@ -10,7 +10,7 @@ const Dialogue = preload("res://scripts/rebuild/scene_dialogue.gd")
 const EngineScript = preload("res://scripts/tarot/reading_engine.gd")
 const Words = preload("res://scripts/tarot/table_words.gd")
 const CARD_RATIO := 65.0 / 111.0
-const SPREAD_SIZE := 3
+const DAILY_COUNT := 3
 const CREAM:=Color("#fff2d7")
 const INK:=UI.INK
 var locale := "zh"
@@ -56,7 +56,7 @@ func _ready()->void:
 		_reset()
 	if session.get("phase") == "question": session.phase = "ready"
 	session.erase("question")
-	if session.phase == "result": session.page = clampi(session.page, 0, SPREAD_SIZE - 1)
+	if session.phase == "result": session.page = clampi(session.page, 0, _count() - 1)
 	_render()
 
 func request_close()->void:
@@ -76,6 +76,9 @@ func _input(event:InputEvent)->void:
 	if busy or session.phase!="drawing":return
 	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
 		var point:Vector2=layer.get_global_transform_with_canvas().affine_inverse()*event.position
+		if event.canceled:
+			_cancel_hold()
+			return
 		if event.pressed and held<0:
 			for i in range(fan.size()-1,-1,-1):
 				var card := fan[i]
@@ -116,6 +119,8 @@ func _track_pull(point: Vector2) -> void:
 		sliding = true
 		card.z_index = 5
 		drop_mark.position = _slot(session.order.size()).position
+		drop_mark.pivot_offset=drop_mark.size*.5
+		drop_mark.rotation=PI*.5 if _is_cross() and session.order.size()==1 else 0.0
 		drop_mark.show()
 		cue.emit("tarot_slide")
 	var travel := clampf(-delta.y / (card.size.y * .45), 0, 1)
@@ -199,13 +204,30 @@ func _card(id:String,rect:Rect2,action:Callable,object_name:String,label:String)
 func _name_for(id:String)->String:
 	return reading_engine.cards[id].name_cn if locale=="zh" else reading_engine.source[id].name
 
+func _is_cross() -> bool:
+	return session.get("cross",false)
+
+func _count() -> int:
+	return Words.POSITIONS.size() if _is_cross() else DAILY_COUNT
+
+func _change_spread() -> void:
+	if busy or session.phase!="ready": return
+	session.cross=not _is_cross()
+	_render()
+	layer.get_node("ChangeSpread").grab_focus()
+
 func _daily_fortune()->void:
-	UI.paper_leaf(layer,Rect2(356,225,888,440)).name="FortunePaper"
-	var heading:=UI.paper_heading(layer,words("今日运势","Today’s Fortune"),Rect2(451,278,698,72),34)
+	UI.paper_leaf(layer,Rect2(356,188,888,524)).name="FortunePaper"
+	var mode:=words("凯尔特十字","Celtic Cross") if _is_cross() else words("今日运势","Today’s Fortune")
+	var heading:=UI.paper_heading(layer,mode,Rect2(451,253,698,72),34)
 	heading.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	heading.name="FortuneTitle"
-	prompt=_message(words("洗好牌，挑三张顺眼的。","Shuffle, then pick three cards that catch your eye."),Rect2(418,368,764,96),25,INK)
-	var reverse:=UI.ink_action(layer,words("也看逆位","Read reversals"),Rect2(489,502,272,62),_toggle_reversals)
+	var invitation:=words("洗好牌，挑三张顺眼的。","Shuffle, then pick three cards that catch your eye.")
+	if _is_cross():invitation=words("心里想着那件事，洗好牌，慢慢挑十张。","Keep one question in mind. Shuffle and choose ten cards.")
+	prompt=_message(invitation,Rect2(406,344,788,76),25,INK)
+	var change:=words("换成今日运势  ·  三张牌","Today’s Fortune  ·  3 cards") if _is_cross() else words("换成凯尔特十字  ·  十张牌","Celtic Cross  ·  10 cards")
+	UI.ink_action(layer,change,Rect2(562,573,476,62),_change_spread).name="ChangeSpread"
+	var reverse:=UI.ink_action(layer,words("也看逆位","Read reversals"),Rect2(489,457,272,62),_toggle_reversals)
 	reverse.name="Reversals"
 	reverse.toggle_mode=true
 	reverse.button_pressed=session.reversals
@@ -213,7 +235,7 @@ func _daily_fortune()->void:
 		var center:=Vector2(27,reverse.size.y*.5)
 		reverse.draw_arc(center,11,0,TAU,40,UI.ACTION_INK,1.8,true)
 		if reverse.button_pressed:UI.draw_check(reverse,center))
-	var deal:=UI.paper_action(layer,words("洗牌","Shuffle"),Rect2(839,502,272,62),_begin_draw,true)
+	var deal:=UI.paper_action(layer,words("洗牌","Shuffle"),Rect2(839,457,272,62),_begin_draw,true)
 	deal.name="Shuffle"
 	deal.grab_focus()
 
@@ -273,10 +295,38 @@ func _spread(piles:Array,poses:Array[Vector2],angles:Array[float])->void:
 	busy=false
 	_focus_available()
 
+func _cross_slot(index:int, reading:bool) -> Rect2:
+	# Waite order. Cards 1 and 2 share a centre. Read the staff upwards.
+	var centre:=Vector2(335,445) if reading else Vector2(718,351)
+	var height:=150.0 if reading else 132.0
+	var gap:=177.0 if reading else 175.0
+	var p:=centre
+	match index:
+		2: p.y-=gap
+		3: p.y+=gap
+		4: p.x-=gap*.8
+		5: p.x+=gap*.8
+		6,7,8,9:
+			p.x+=263 if reading else 360
+			p.y+=(7.5-index)*(height+23)
+	var dimensions:=Vector2(height*CARD_RATIO,height)
+	return Rect2(p-dimensions*.5,dimensions)
+
+func _lay(card:Control, index:int) -> void:
+	if _is_cross() and index==1:
+		card.rotation=PI*.5
+		# A turned crossing card still blocks the part of the centre it covers.
+		card.mouse_filter=Control.MOUSE_FILTER_STOP
+	laid.append(card)
+
+func _counter_rect() -> Rect2:
+	return Rect2(190,277,246,90) if _is_cross() else Rect2(270,87,1060,96)
+
 func _slot(index:int)->Rect2:
+	if _is_cross(): return _cross_slot(index,false)
 	var width:=263.0*CARD_RATIO
 	var step:=216.0
-	return Rect2(800-(SPREAD_SIZE-1)*step*.5-width*.5+index*step,199,width,263)
+	return Rect2(800-(_count()-1)*step*.5-width*.5+index*step,199,width,263)
 
 func _draw_layout()->void:
 	drop_mark=Control.new()
@@ -285,10 +335,10 @@ func _draw_layout()->void:
 	UI.place(drop_mark,layer,_slot(session.order.size()))
 	drop_mark.draw.connect(_draw_landing_mark)
 	drop_mark.hide()
-	prompt=_message("",Rect2(270,87,1060,96),32)
+	prompt=_message("",_counter_rect(),32)
 	_draw_prompt()
 	for i in range(session.order.size()):
-		laid.append(_card("",_slot(i),Callable(),"Laid"+str(i),words("已抽的牌","Drawn card")))
+		_lay(_card("",_slot(i),Callable(),"Laid"+str(i),words("已抽的牌","Drawn card")),i)
 	for i in range(session.deck.size()):
 		# The original reader fans from the right along a shallow circular arc.
 		var dimensions:=Vector2(111*CARD_RATIO,111)
@@ -308,7 +358,7 @@ func _draw_prompt()->void:
 	if sliding:
 		instruction=words("松手放下这张牌","Release to place the card") if ready_to_place else words("再往上抽一点","Pull a little farther up")
 	prompt.accessibility_description=instruction
-	prompt.text="%d / %d"%[session.order.size(),SPREAD_SIZE]
+	prompt.text="%d / %d"%[session.order.size(),_count()]
 
 func _focus_available()->void:
 	if busy:return
@@ -325,7 +375,7 @@ func _pick(index:int,already_sliding:=false)->void:
 	source.hide()
 	session.used.append(index)
 	session.order.append(id)
-	if session.order.size()==SPREAD_SIZE:
+	if session.order.size()==_count():
 		session.phase="turning"
 		session.revealed=[]
 		session.page=0
@@ -343,10 +393,10 @@ func _pick(index:int,already_sliding:=false)->void:
 	travel.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	travel.tween_property(card,"position",target.position,.32)
 	travel.tween_property(card,"size",target.size,.32)
-	travel.tween_property(card,"rotation",0,.32)
+	travel.tween_property(card,"rotation",PI*.5 if _is_cross() and session.order.size()==2 else 0.0,.32)
 	await travel.finished
 	cue.emit("tarot_place")
-	if session.order.size()<SPREAD_SIZE:
+	if session.order.size()<_count():
 		busy=false
 		_focus_available()
 		return
@@ -354,14 +404,14 @@ func _pick(index:int,already_sliding:=false)->void:
 	_render()
 
 func _turn_layout()->void:
-	_message("%d / %d"%[session.revealed.size(),SPREAD_SIZE],Rect2(270,87,1060,96),32)
+	_message("%d / %d"%[session.revealed.size(),_count()],_counter_rect(),32)
 	var next_card:Button
 	for i in session.order.size():
 		var shown:bool=session.revealed.has(i)
 		var face:String=session.order[i] if shown else ""
 		var turn:=Callable() if shown else _turn.bind(i)
 		var card:=_card(face,_slot(i),turn,"Laid"+str(i),words("翻第 %d 张牌","Turn card %d")%(i+1))
-		laid.append(card)
+		_lay(card,i)
 		if not shown and next_card==null:next_card=card
 	if next_card:next_card.grab_focus()
 
@@ -376,7 +426,7 @@ func _turn(index:int)->void:
 		card.set("caption",_name_for(face))
 		card.set("reversed",session.orient[face]=="reversed")
 		card.queue_redraw()
-		if session.revealed.size()==SPREAD_SIZE:session.phase="result"
+		if session.revealed.size()==_count():session.phase="result"
 	Motion.flip(self,card,show_face,cue.emit).tween_callback(_finish_turn)
 
 func _finish_turn()->void:
@@ -394,17 +444,35 @@ func _compose()->Array:
 func _result()->void:
 	if pages.is_empty():pages=_compose()
 	var page:int=clampi(session.page,0,pages.size()-1)
+	var cross_mode:=_is_cross()
 	for i in range(session.order.size()):
 		var id:String=session.order[i]
-		var rect:=_slot(i)
-		rect.position.y=88
-		rect.position.x=rect.get_center().x-152*CARD_RATIO
-		rect.size=Vector2(304*CARD_RATIO,304)
-		laid.append(_card(id,rect,_reread_card.bind(i),"Face"+str(i),_name_for(id)))
+		var rect:=_cross_slot(i,true) if cross_mode else _slot(i)
+		if not cross_mode:
+			rect.position.y=88
+			rect.position.x=rect.get_center().x-152*CARD_RATIO
+			rect.size=Vector2(304*CARD_RATIO,304)
+		var face:=_card(id,rect,_reread_card.bind(i),"Face"+str(i),_name_for(id))
+		_lay(face,i)
+		if i==page:
+			face.draw.connect(func():face.draw_rect(Rect2(Vector2(0,-face.get("lift")),face.size).grow(4),Color("#edc790"),false,3,true))
+	if cross_mode:
+		var key:String=session.order[page]
+		_card(key,Rect2(1050,95,290*CARD_RATIO,290),Callable(),"SelectedCard",_name_for(key))
+		var slot:String=Words.POSITIONS[page][int(locale=="en")]
+		var where:=_message(slot,Rect2(660,147,338,68),27)
+		where.name="CrossPosition"
+		var phrase:=Words.cross_context(page,session.order,session.orient,locale)
+		var context:=_message(phrase,Rect2(665,209,324,194),22)
+		context.name="CrossContext"
+		context.max_lines_visible=-1
+		context.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		context.text_overrun_behavior=TextServer.OVERRUN_NO_TRIMMING
+		context.vertical_alignment=VERTICAL_ALIGNMENT_TOP
 	var paper:=Dialogue.paper_art(layer)
 	paper.name="SpokenPaper"
-	paper.position=Vector2(224,424)
-	paper.size=Dialogue.PAPER_SOURCE_SIZE*(1152.0/Dialogue.PAPER_SOURCE_SIZE.x)
+	paper.position=Vector2(669,414) if cross_mode else Vector2(224,424)
+	paper.size=Dialogue.PAPER_SOURCE_SIZE*((842.0 if cross_mode else 1152.0)/Dialogue.PAPER_SOURCE_SIZE.x)
 	var bounds:=paper.get_rect()
 	var speaker:=words("夏透明","Xia Touming")
 	var name_at:=Dialogue.paper_point(bounds,Dialogue.SPEAKER_CENTER)
@@ -415,23 +483,28 @@ func _result()->void:
 	close.add_theme_font_size_override("font_size",48)
 	close.accessibility_name=$CloseTable.accessibility_name
 	var text:=str(pages[page])
-	var start:=Dialogue.paper_point(bounds,Vector2(268,213))
-	var title:=UI.paper_heading(layer,text.get_slice("\n",0),Rect2(start,Vector2(896,38)),22)
+	var start:=Dialogue.paper_point(bounds,Vector2(250,188) if cross_mode else Vector2(268,213))
+	var span:=651 if cross_mode else 896
+	var title:=UI.paper_heading(layer,text.get_slice("\n",0),Rect2(start,Vector2(span,38)),22)
 	UI.contain_caption(title)
 	title.name="ReadingTitle"
 	title.add_theme_color_override("font_color",UI.ACTION_INK)
-	var body:=UI.body(layer,"",Rect2(start+Vector2(0,43),Vector2(896,112)),28)
+	var body:=UI.body(layer,"",Rect2(start+Vector2(0,43),Vector2(span,112)),26 if cross_mode else 28)
 	body.name="ReadingText"
 	Dialogue.Handwriting.apply(body,tag,speaker,text.get_slice("\n",1),locale)
-	_message("%d / %d"%[page+1,pages.size()],Rect2(720,766,160,56),21)
+	if cross_mode:
+		body.add_theme_font_size_override("normal_font_size",27)
+		body.add_theme_constant_override("line_separation",5)
+		body.size.y=93
+	_message("%d / %d"%[page+1,pages.size()],Rect2(1002,696,160,56) if cross_mode else Rect2(720,766,160,56),21)
 	if page>0:
-		UI.paper_action(layer,words("◀ 上一张","◀ Previous"),Rect2(332,766,248,56),_page.bind(-1)).name="Previous"
+		UI.paper_action(layer,words("◀ 上一张","◀ Previous"),Rect2(691,696,226,56) if cross_mode else Rect2(332,766,248,56),_page.bind(-1)).name="Previous"
 	var next:Button
 	if page+1<pages.size():
-		next=UI.paper_action(layer,words("下一张 ▶","Next ▶"),Rect2(1020,766,248,56),_page.bind(1))
+		next=UI.paper_action(layer,words("下一张 ▶","Next ▶"),Rect2(1220,696,226,56) if cross_mode else Rect2(1020,766,248,56),_page.bind(1))
 		next.name="ContinueReading"
 	else:
-		next=UI.paper_action(layer,words("收牌","Gather cards"),Rect2(1020,766,248,56),_gather)
+		next=UI.paper_action(layer,words("收牌","Gather cards"),Rect2(1220,696,226,56) if cross_mode else Rect2(1020,766,248,56),_gather)
 		next.name="Gather"
 	var advance:=Dialogue.paper_point(bounds,Dialogue.CONTINUE_CENTER)
 	var arrow:=UI.ink_action(layer,"",Rect2(advance-Vector2(44,22),Vector2(88,44)),next.pressed.emit)
@@ -440,7 +513,7 @@ func _result()->void:
 	next.grab_focus()
 
 func _page(delta:int)->void:
-	if session.phase!="result":return
+	if busy or session.phase!="result":return
 	session.page=clampi(session.page+delta,0,pages.size()-1)
 	_render()
 

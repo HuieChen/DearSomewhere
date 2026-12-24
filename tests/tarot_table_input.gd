@@ -23,7 +23,7 @@ func _initialize()->void:
 	watchdog.call_deferred()
 
 func watchdog()->void:
-	await create_timer(120).timeout
+	await create_timer(143).timeout
 	if not finished:push_error("Tarot QA timed out");quit(8)
 
 func check(ok:bool,description:String)->void:
@@ -40,8 +40,8 @@ func key(code:Key)->void:
 		Input.parse_input_event(event)
 		await process_frame
 
-func click(button:Control)->void:
-	var pos:=root.get_final_transform()*(button.get_global_transform_with_canvas()*(button.size*.5))
+func click(button:Control, at:=Vector2(.5,.5))->void:
+	var pos:=root.get_final_transform()*(button.get_global_transform_with_canvas()*(button.size*at))
 	var move:=InputEventMouseMotion.new()
 	move.position=pos
 	move.global_position=pos
@@ -173,7 +173,7 @@ func book_and_portrait() -> void:
 		await key(KEY_SPACE)
 		await create_timer(.17).timeout
 	var offered:=node("OfferedAnswerBook")
-	check(offered!=null and offered.cover_only and offered.get_child_count()==0,"the painted book appears beside the choices without an interactive overlay")
+	check(offered!=null and offered.cover_only and offered.mouse_filter==Control.MOUSE_FILTER_IGNORE and offered.boards.gui_disable_input and offered.find_children("*","BaseButton").is_empty(),"the painted book appears beside the choices without an interactive overlay")
 	var accept:=node("Choice_accept") as Button
 	check(accept!=null and accept.get_theme_color("font_focus_color")==Color("9a4d24") and accept.get_theme_color("font_hover_color")==Color("9a4d24") and accept.get_theme_color("font_pressed_color")==Color("9a4d24"),"dialogue highlights use orange-brown across input states")
 	await snap("book-dialogue")
@@ -201,6 +201,7 @@ func book_and_portrait() -> void:
 	Input.parse_input_event(move)
 	await process_frame
 	var chosen:int=book.marked
+	await snap("book-edge")
 	check(book.thumbing and chosen>280 and book.page==-1,"sliding the page edges picks a depth without revealing the answer")
 	var release:=InputEventMouseButton.new()
 	release.position=to
@@ -305,6 +306,21 @@ func book_and_portrait() -> void:
 	await create_timer(.52).timeout
 	check(book.page==new_mark+20,"keyboard can move through a bundle of leaves")
 	await click(node("CloseCover"))
+	for depth in [.04,.45,.78]:
+		var aim:Vector2=book.FORE_EDGE.position+book.FORE_EDGE.size*Vector2(.55,depth)
+		down.position=root.get_final_transform()*book.get_global_transform_with_canvas()*aim
+		down.global_position=down.position
+		Input.parse_input_event(down)
+		await process_frame
+		var stop:int=book.marked
+		check(book.thumbing and book.page==-1 and absi(stop-roundi(399*depth))<=3,"touch finds a depth before seeing its words")
+		if depth==.45:await snap("book-touch")
+		release.position=down.position
+		release.global_position=down.position
+		Input.parse_input_event(release)
+		await wait_for_leaf(book)
+		check(book.page==stop and book.answer.text==book.entries[stop][int(locale=="en")],"a tap opens that exact leaf")
+		await click(node("CloseCover"))
 	book.grab_focus()
 	await key(KEY_END)
 	await key(KEY_ENTER)
@@ -361,6 +377,66 @@ func pick_exposed_card()->void:
 			await click(card)
 			break
 	while host.modal.busy:await process_frame
+
+func play_cross()->void:
+	await click(node("ChangeSpread"))
+	var table=host.modal
+	check(table._count()==10 and node("ChangeSpread")!=null,"the ready paper offers an independent ten-card spread")
+	await snap("cross-invite")
+	await click(node("Reversals"))
+	await click(node("Shuffle"))
+	for i in 10:
+		await pick_exposed_card()
+		if table.session.order.size()!=i+1:
+			check(false,"the draw reached slot "+str(i))
+			return
+	var seen:={}
+	for id in table.session.order:seen[id]=true
+	check(seen.size()==10 and table.session.phase=="turning","ten different cards from the same shuffled deck")
+	check(is_equal_approx(node("Laid1").rotation,PI*.5) and node("Laid0").position==node("Laid1").position,"the physical cross lies over the centre")
+	await click(node("Laid1"))
+	while table.busy:await process_frame
+	await click(node("Laid1"))
+	check(table.session.revealed==[1],"a second press on the obstacle never turns the card below")
+	await click(node("Laid0"),Vector2(.5,.88))
+	while table.busy:await process_frame
+	check(table.session.revealed.has(0),"the lower card can be turned at the exposed edge")
+	for i in range(2,10):
+		if i==9:await snap("cross-turn")
+		await click(node("Laid"+str(i)))
+		while table.busy:await process_frame
+	if table.session.phase!="result":
+		check(false,"ten flips finish the cross")
+		return
+	check(table.pages.size()==10 and not node("Face1").reversed,"laying a card across never reverses its meaning")
+	var backing:=node("SpokenPaper").get_global_rect()
+	for idx in range(6,10):
+		check(not node("Face"+str(idx)).get_global_rect().grow(12).intersects(backing),"the staff is clear of the dialogue paper "+str(idx))
+	var sheet:=node("ReadingText") as RichTextLabel
+	var font:=sheet.get_theme_font("normal_font")
+	var points:=sheet.get_theme_font_size("normal_font_size")
+	var fits:=true
+	for index in 78:
+		for flipped in [false,true]:
+			var line:String=table.Words.DAILY[index][int(flipped)][int(locale=="en")]
+			var size_here:=font.get_multiline_string_size(line,HORIZONTAL_ALIGNMENT_LEFT,sheet.size.x-8,points)
+			if size_here.y+sheet.get_theme_constant("line_separation")>sheet.size.y:
+				fits=false
+				print("CROSS OVERFLOW ",index," ",line," ",size_here)
+	check(fits,"all 156 readings fit on the cross paper")
+	await snap("cross-reading")
+	for i in 10:
+		await click(node("Face"+str(i)),Vector2(.5,.88) if i==0 else Vector2(.5,.5))
+		var id:String=table.session.order[i]
+		check(table.session.page==i and node("SelectedCard").face_index==int(id) and node("CrossPosition").text==table.Words.POSITIONS[i][int(locale=="en")],"turn to the position, print and reading "+str(i))
+		var caption:Label=node("CrossContext")
+		var ink:RichTextLabel=node("ReadingText")
+		check(caption.get_line_count()<=caption.get_visible_line_count() and ink.get_content_height()<=ink.size.y and not ink.get_global_rect().intersects(node("CloseReading").get_global_rect()),"the spoken lines and the selected position fit "+str(i))
+		if i==1:await snap("cross-challenge")
+	await snap("cross-outcome")
+	await click(node("Gather"))
+	while table.busy:await process_frame
+	check(table.session.order.is_empty() and table._count()==3,"a fresh daily reading never inherits the cross")
 
 func run()->void:
 	change_scene_to_file("res://scenes/final_slice.tscn")
@@ -555,6 +631,7 @@ func run()->void:
 		await snap("gather")
 	while host.modal.busy:await process_frame
 	check(node("FortuneTitle")!=null and gather_cues==["tarot_slide","tarot_settle"],"the pack settles once before the next daily reading")
+	await play_cross()
 	await click(node("CloseTable"))
 	check(not is_instance_valid(host.modal),"visible close returns to the room")
 	host.campaign.journey.state.events.tarot_damage.done=true
@@ -597,4 +674,8 @@ func run()->void:
 	finished=true
 	if failures.is_empty():
 		host._close_window_after_save()
-	else:quit(1)
+	else:
+		host.queue_free()
+		await process_frame
+		await process_frame
+		quit(1)

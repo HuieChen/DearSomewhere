@@ -26,6 +26,9 @@ var section:=0
 var spread:=0
 var closed:=true
 var held:=""
+var lifted:TextureRect
+var grab_offset:=Vector2.ZERO
+var press_on_desk:=Vector2.ZERO
 var mouse:=Vector2.ZERO
 var origin:=Vector2.ZERO
 var query:LineEdit
@@ -491,6 +494,7 @@ func _draw()->void:
 	for i in tiles.size():
 		var tile:Dictionary=tiles[i]
 		var id:String=tile.id
+		if id==held and is_instance_valid(lifted):continue
 		draw_set_transform_matrix(tile.pose)
 		var r:Rect2=tile.area
 		var die_cut:bool=catalogue[id].has("mask")
@@ -530,11 +534,51 @@ func _draw()->void:
 		var at:=x-side*reach
 		draw_colored_polygon(PackedVector2Array([Vector2(x,456),Vector2(at,456),Vector2(at,52),Vector2(x,76)]),Color("f7f1e5"))
 		draw_line(Vector2(at,52),Vector2(at,456),Color("a9b9ae"),2)
-	if held!="":
-		var tex:=texture(held)
-		var dims:=tex.get_size()*145.0/maxf(tex.get_width(),tex.get_height())
-		draw_texture_rect(tex,Rect2(mouse-dims*.5,dims),false,Color(1,1,1,.89))
+func clipping_size(id:String,tex:Texture2D)->Vector2:
+	var long_side:=230 if id in SETS[1] and catalogue[id].get("mask","")!="alpha" else 175
+	if catalogue[id].get("strip",false):long_side=290
+	return tex.get_size()*long_side/maxf(tex.get_width(),tex.get_height())
 
+func page_center(point:Vector2,dims:Vector2)->Vector2:
+	return point.clamp(dims*.5,office.PAGE.size-dims*.5)
+
+# A thumbnail can be tilted and cropped. Keep the same point on the original
+# print under the hand, even as the folio finishes its opening animation.
+func start_clip(at:Vector2)->void:
+	held=hit(at)
+	if held.is_empty():return
+	press_on_desk=get_transform()*at
+	tooltip_text=""
+	for tile:Dictionary in tiles:
+		if tile.id!=held:continue
+		var spot:Vector2=tile.pose.affine_inverse()*at
+		var uv:Vector2=(spot-tile.area.position)/tile.area.size
+		var pixel:Vector2=tile.source.position+uv*tile.source.size
+		grab_offset=(pixel/tile.tex.get_size()-Vector2(.5,.5))*clipping_size(held,tile.tex)
+		break
+	office.audio.play("PAPER_PICK")
+
+func move_clip(at:Vector2)->void:
+	if not is_instance_valid(lifted):
+		if at.distance_to(press_on_desk)<7:return
+		var tex:=texture(held)
+		if not tex:
+			cancel()
+			return
+		lifted=TextureRect.new()
+		lifted.name="HeldClipping"
+		lifted.texture=tex
+		lifted.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+		lifted.size=clipping_size(held,tex)
+		lifted.mouse_filter=MOUSE_FILTER_IGNORE
+		lifted.texture_filter=texture_filter
+		lifted.z_index=5
+		office.ui.add_child(lifted)
+		queue_redraw()
+	var center:=at-grab_offset
+	if office.PAGE.has_point(at):
+		center=office.PAGE.position+page_center(center-office.PAGE.position,lifted.size)
+	lifted.position=center-lifted.size*.5
 
 func hit(at:Vector2)->String:
 	for i in range(tiles.size()-1,-1,-1):
@@ -566,6 +610,10 @@ func turn(delta:int)->void:
 
 func cancel()->void:
 	if turning:turning.kill()
+	if is_instance_valid(lifted):
+		lifted.hide()
+		lifted.queue_free()
+		lifted=null
 	held=""
 	corner=0;flip=0
 	z_index=0
@@ -588,9 +636,12 @@ func _gui_input(e:InputEvent)->void:
 	if not e is InputEventMouse:return
 	mouse=e.position
 	if e is InputEventMouseMotion:
+		if (held!="" or corner!=0) and not (e.button_mask & MOUSE_BUTTON_MASK_LEFT):
+			cancel()
+			return
 		if corner!=0:
 			show_edge(corner*clampf(corner*(grab-mouse.x)/220.0,0,1))
-		elif held!="":queue_redraw()
+		elif held!="":move_clip(get_transform()*mouse)
 		else:
 			var key:=hit(mouse)
 			if closed:tooltip_text=office.t("打开素材夹","Open the folio")
@@ -601,8 +652,9 @@ func _gui_input(e:InputEvent)->void:
 				tooltip_text=info.title+" · "+info.creator+(" · "+date if date!="" else "")+"\n"+info.license+"   "+office.t("右键收藏","Right click to star")
 		return
 	if not e is InputEventMouseButton:return
-	if e.canceled:
+	if e.canceled or (e.pressed and e.button_index==MOUSE_BUTTON_RIGHT and (held!="" or corner!=0)):
 		cancel()
+		accept_event()
 		return
 	if e.pressed and (corner!=0 or held!=""):
 		accept_event()
@@ -632,9 +684,11 @@ func _gui_input(e:InputEvent)->void:
 				turning.tween_method(show_edge,flip,0.0,.14)
 			return
 		if held!="":
-			var point:Vector2=mouse+position-office.PAGE.position
-			if mouse.distance_to(origin)<7:point=office.PAGE.size*.5
-			if Rect2(Vector2.ZERO,office.PAGE.size).has_point(point):office.insert(held,point)
+			var at:=get_transform()*mouse
+			if not is_instance_valid(lifted) and at.distance_to(press_on_desk)<7:
+				office.insert(held,office.PAGE.size*.5)
+			elif office.PAGE.has_point(at):
+				office.insert(held,at-grab_offset-office.PAGE.position)
 			cancel()
 		return
 	if closed:
@@ -669,6 +723,4 @@ func _gui_input(e:InputEvent)->void:
 		elif mouse.x<221:turn(randi_range(1,maxi(1,page_count-1)))
 		elif mouse.x>250:closed=true;turn(0)
 	else:
-		held=hit(mouse)
-		origin=mouse
-		if held!="":z_index=5;office.audio.play("PAPER_PICK")
+		start_clip(mouse)

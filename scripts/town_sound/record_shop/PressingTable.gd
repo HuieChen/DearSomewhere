@@ -49,6 +49,9 @@ var lever_start := Vector2.ZERO
 var lever_pull := 0.0
 var record_slide:=0.0
 var contact:=false
+# Fraction of the released motion spent aligning the leading edge outside
+# the mouth. Nothing changes layer during a grab, miss or cancellation.
+var align_until:=0.0
 var pending_photo: Image
 var cover_source := "visual"
 var source_photo_id := ""
@@ -243,7 +246,7 @@ func advance() -> void:
 	queue_redraw()
 
 func complete_action() -> void:
-	if locked or returning or step<2 or step>10:return
+	if locked or returning or dragging or holding or step<2 or step>10:return
 	change_button.hide()
 	locked = true
 	action_origin=drag_position if dropped else source_rect().get_center()
@@ -253,9 +256,16 @@ func complete_action() -> void:
 	play_feedback()
 	next_button.disabled = true
 	if step < 10:
-		var duration := 1.75 if step == 4 else (.95 if step==2 else (.49 if step in [5,6,7] else .31))
+		var duration := 1.75 if step == 4 else (.95 if step==2 else .31)
 		var motion := create_tween()
-		motion.tween_property(self, "progress", 1.0, duration).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		if step in [5,6,7]:
+			var distance:=local_object(action_origin).distance_to(entry_point())
+			var approach:=clampf(distance/830.0,.06,.36)
+			duration=.38+approach
+			align_until=approach/duration
+			motion.tween_property(self,"progress",1.0,duration).set_trans(Tween.TRANS_LINEAR)
+		else:
+			motion.tween_property(self, "progress", 1.0, duration).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 		await motion.finished
 	if step == 10:
 		var payment := randi_range(80, 120)
@@ -292,7 +302,14 @@ func complete_action() -> void:
 		tween.tween_property(self, "progress", 1.0, 1.03).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 		await tween.finished
 	step += 1
-	if step==10:
+	contact=false
+	if step==5:
+		# Leave the approach to the open sleeve clear even with help enabled.
+		instructions.position=Vector2(1090,558)
+		instructions.size=Vector2(420,80)
+	elif step==10:
+		instructions.position.x=74
+		instructions.size=Vector2(730,57)
 		instructions.position.y=405
 		helper.position=Vector2(258,781)
 		next_button.position=Vector2(895,781)
@@ -407,7 +424,7 @@ func _can_grab(at:Vector2)->bool:
 	return radius<=37.0 or (radius>=76.0 and radius<=114.0)
 
 func _draw_guidance()->void:
-	if locked or step in [0,1,11] or (step==10 and not dragging):return
+	if locked or returning or step in [0,1,11] or (step==10 and not dragging):return
 	var light := preload("res://scripts/ui/interaction_feedback.gd")
 	if dragging:
 		if step==10:
@@ -416,15 +433,8 @@ func _draw_guidance()->void:
 			draw_rect(spot.grow(2),Color("fff3cf",.83 if contact else .4),false,3,true)
 			draw_set_transform(Vector2.ZERO)
 			return
-		var opening:=target_rect()
-		if step in [5,6,7]:
-			var center:=opening.get_center()
-			var direction:=Vector2.DOWN if step==6 else Vector2.RIGHT
-			var length:=196.0
-			for side in [-1,1]:
-				var end:Vector2=center+direction*length*side
-				draw_line(end-direction*side*42,end,Color("fff6df",.9 if contact else .55),4,true)
-		else:light.draw_local_light(self,opening,1.0 if contact else .55)
+		# The mouth indicators are painted below the held item by Artwork.
+		if step not in [5,6,7]:light.draw_local_light(self,target_rect(),1.0 if contact else .55)
 		return
 	var hover:=(pointer_over and _can_grab(get_local_mouse_position())) or has_focus()
 	var strength:=1.0 if hover or holding else .85*(1.0-smoothstep(.42,1.65,guide_age))
@@ -461,23 +471,43 @@ func play_feedback() -> void:
 	sound.play()
 
 func object_scale()->float:
-	return 1.68 if step in [3,5,6,7,8,9] else 1.0
+	if step in [5,6,7,8,9]:return 1.46
+	return 1.68 if step==3 else 1.0
 
 func object_offset()->Vector2:
 	var anchor:=Vector2(537,563)
 	if step==3:anchor.x=680
-	if step==8:anchor.x=295
+	# At full extension the 262-unit cover and 282-unit bag both fit,
+	# including the clear flap. Keep this framing through sealing.
+	if step in [5,6,7,8,9]:anchor.y=651
 	return anchor-Vector2(540,505)*object_scale() if object_scale()!=1 else Vector2.ZERO
 
 func local_object(point:Vector2)->Vector2:
 	return (point-object_offset())/object_scale()
 
+func entry_point()->Vector2:
+	var lip:=_target_rect().get_center()
+	var half:=_source_rect().size*.5
+	return lip+Vector2(half.x+2,0) if step==6 else lip-Vector2(0,half.y+2)
+
+func behind_lip()->bool:
+	return locked and step in [5,6,7] and progress>=align_until
+
+func packing_position()->Vector2:
+	var entry:=entry_point()
+	if not behind_lip():
+		return local_object(action_origin).lerp(entry,smoothstep(0,align_until,progress))
+	var seat:=Vector2(385,505) if step==6 else Vector2(695,505)
+	return entry.lerp(seat,smoothstep(align_until,1,progress))
+
 func _on_target(point:Vector2)->bool:
 	var offset:=local_object(point)-_target_rect().get_center()
 	match step:
 		3:return offset.length()<=50
-		5,7:return absf(offset.x)<=85 and offset.y>=-115 and offset.y<=148
-		6:return absf(offset.y)<=76 and offset.x>=-135 and offset.x<=125
+		# Accept the leading rim or the middle over the opening. Crossing a
+		# closed side, or dropping on the bottom seam, must not insert.
+		5,7:return absf(offset.x)<=74 and offset.y>=-_source_rect().size.y*.5-26 and offset.y<=79
+		6:return absf(offset.y)<=74 and offset.x>=-79 and offset.x<=_source_rect().size.x*.5+26
 		8:return offset.y>=-21 and absf(offset.x)<140
 		9:return absf(offset.x)<=50 and absf(offset.y)<=36
 		10:return Artwork.RACK.grow(68).has_point(point)
@@ -489,20 +519,12 @@ func _follow(at:Vector2)->Vector2:
 		contact=_on_target(point) or Artwork.RACK.has_point(at)
 		return point
 	var extent:=source_rect().size*.5
-	var raw:=(at-drag_offset).clamp(Vector2(14,175)+extent,Vector2(1064,858)-extent)
+	var top:=54.0 if step in [5,6,7] else 175.0
+	var bottom:=size.y-14.0 if step in [5,6,7] else 858.0
+	var raw:=(at-drag_offset).clamp(Vector2(14,top)+extent,Vector2(1064,bottom)-extent)
 	if step==8:raw.x=source_rect().get_center().x
-	var center:=target_rect().get_center()
 	contact=_on_target(raw)
-	if step in [5,7]:
-		# Approach from above. While crossing sideways the disc stays in the hand.
-		var guide:=1.0-smoothstep(32,205,absf(raw.x-center.x))
-		var lip:=center.y-extent.y
-		raw.y=lerpf(raw.y,minf(raw.y,lip+maxf(0,raw.y-center.y)*1.62),guide)
-		raw.x=lerpf(raw.x,center.x,guide)
-	elif step==6:
-		raw.y=lerpf(raw.y,center.y,1.0-smoothstep(80,160,absf(raw.y-center.y)))
-		raw.x=maxf(raw.x,center.x-132*object_scale())
-	elif contact and step in [3,9]:raw=raw.lerp(center,.55)
+	if contact and step in [3,9]:raw=raw.lerp(target_rect().get_center(),.55)
 	return raw
 
 func source_rect() -> Rect2:
@@ -527,8 +549,9 @@ func target_rect() -> Rect2:
 func _target_rect() -> Rect2:
 	match step:
 		3: return Rect2(361,481,48,48)
-		5,7: return Rect2(649,337,92,86)
-		6: return Rect2(469,463,86,84)
+		5: return Rect2(649,341,92,86)
+		6: return Rect2(467,463,86,84)
+		7: return Rect2(649,321,92,86)
 		8: return Rect2(560,366,270,42)
 		9: return Rect2(743,603,48,34)
 	return Rect2(620,365,285,275)
@@ -538,6 +561,10 @@ func _finished_hit(at:Vector2)->bool:
 	return Artwork.FINISHED.has_point(at) or Artwork.shelf_contains(at) or center.distance_to(at)<221
 
 func _gui_input(event: InputEvent) -> void:
+	if (dragging or holding) and ((event is InputEventMouseButton and event.canceled) or (event is InputEventMouseMotion and not (event.button_mask & MOUSE_BUTTON_MASK_LEFT))):
+		cancel_gesture()
+		accept_event()
+		return
 	if event is InputEventMouseMotion:
 		mouse_default_cursor_shape=CURSOR_POINTING_HAND if _can_grab(event.position) else CURSOR_ARROW
 		queue_redraw()
@@ -546,6 +573,10 @@ func _gui_input(event: InputEvent) -> void:
 		if _finished_hit(event.position):
 			_replay();accept_event();return
 	if locked or returning or step<2 or step>10: return
+	if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_RIGHT and (dragging or holding):
+		cancel_gesture()
+		accept_event()
+		return
 	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
 		if step==2 and event.pressed and PRINT_BUTTON.has_point(event.position):
 			complete_action(); accept_event(); return
@@ -557,11 +588,12 @@ func _gui_input(event: InputEvent) -> void:
 			hold_seconds=0
 			if not event.pressed:_return_lever()
 			queue_redraw();accept_event();return
-		if event.pressed and source_rect().has_point(event.position):
+		if event.pressed and not dragging and source_rect().has_point(event.position):
 			# Keep the exact grab offset; grabbing the rim never snaps the disc center to the cursor.
 			if not _can_grab(event.position):
 				instructions.text=step_hint()
 				return
+			grab_focus()
 			dragging=true; drag_offset=event.position-source_rect().get_center()
 			contact=false;drag_position=source_rect().get_center();queue_redraw();accept_event()
 		elif not event.pressed and dragging:
@@ -595,6 +627,7 @@ func _return_object()->void:
 
 func cancel_gesture()->void:
 	picker.cancel_drag()
+	contact=false
 	if dragging:
 		dragging=false
 		_return_object()

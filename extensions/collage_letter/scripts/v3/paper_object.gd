@@ -13,7 +13,6 @@ const CutStyle=preload("res://extensions/collage_letter/scripts/v3/cutout_style.
 var data:Dictionary={}
 var state=State.FLAT
 var reverse=false
-var offset=Vector2.ZERO
 var start=Vector2.ZERO
 var source_ids:Array=[]
 var movable=true
@@ -21,6 +20,9 @@ var resizable=false
 var resizing=false
 var lift=0.0
 var held_scale=Vector2.ONE
+var held_position:=Vector2.ZERO
+var held_rotation:=0.0
+var held_depth:=0
 var cut_indices:Array=[]
 var turn=0.0
 var artwork:Texture2D
@@ -37,7 +39,7 @@ func setup(d:Dictionary,at:Vector2,dimensions:Vector2=Vector2(162,128)) -> void:
  mouse_filter=Control.MOUSE_FILTER_STOP
 func _ready() -> void:
  mouse_entered.connect(func():
-  if state==State.FLAT:state=State.HOVERED;lift=3;queue_redraw())
+  if state==State.FLAT:state=State.HOVERED;lift=0 if data.get("fragment",false) else 3;queue_redraw())
  mouse_exited.connect(func():
   if state==State.HOVERED:state=State.FLAT;lift=0;queue_redraw())
 func _gui_input(e:InputEvent) -> void:
@@ -45,28 +47,56 @@ func _gui_input(e:InputEvent) -> void:
   if e.button_index==MOUSE_BUTTON_LEFT and e.pressed:
    if e.double_click:examined.emit(self);accept_event();return
    if not movable:return
-   state=State.HELD;start=get_global_transform()*e.position;offset=start-global_position;held_scale=scale
+   if e.canceled:return
+   state=State.HELD;start=get_global_transform()*e.position;held_scale=scale
+   held_position=position;held_rotation=rotation;held_depth=z_index
    resizing=data.get("kind","")!="tape" and resizable and e.position.x>size.x-minf(14,size.x*0.25) and e.position.y>size.y-minf(14,size.y*0.25)
-   lift=8;move_to_front();picked.emit(self);queue_redraw();accept_event()
+   lift=0 if data.get("fragment",false) else 8
+   z_index=maxi(held_depth,3);picked.emit(self);queue_redraw();accept_event()
   elif e.button_index==MOUSE_BUTTON_RIGHT and e.pressed and not data.get("fragment",false):
    flip();accept_event()
   elif e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
    if movable:rotation_degrees+=2 if e.button_index==MOUSE_BUTTON_WHEEL_UP else -2;changed.emit(self);queue_redraw()
    accept_event()
-func _input(e:InputEvent) -> void:
- if state not in [State.HELD,State.DRAGGING]:return
- if e is InputEventMouseMotion:
-  state=State.DRAGGING
-  if resizing:
-   var delta=get_parent().get_global_transform().basis_xform_inv(e.position-start)
-   scale=Vector2(clampf(held_scale.x+delta.x/size.x,0.35,2.2),clampf(held_scale.y+delta.y/size.y,0.35,2.2))
-  else:global_position=e.position-offset
-  queue_redraw();get_viewport().set_input_as_handled()
- elif e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_LEFT and not e.pressed:
-  state=State.FLAT;resizing=false
-  var tw=create_tween();tw.tween_property(self,"lift",0.0,0.12);tw.parallel().tween_method(func(_v):queue_redraw(),0.0,1.0,0.12)
+func in_hand()->bool:
+ return state in [State.HELD,State.DRAGGING]
+func cancel_drag()->bool:
+ if not in_hand():return false
+ state=State.FLAT;resizing=false;lift=0;z_index=held_depth
+ position=held_position;rotation=held_rotation;scale=held_scale
+ queue_redraw()
+ return true
+func _notification(what:int)->void:
+ if what in [NOTIFICATION_WM_WINDOW_FOCUS_OUT,NOTIFICATION_APPLICATION_FOCUS_OUT]:cancel_drag()
+func _track(at:Vector2)->void:
+ var inv:Transform2D=get_parent().get_global_transform().affine_inverse()
+ var delta:Vector2=inv.basis_xform(at-start)
+ if resizing:
+  delta=delta.rotated(-rotation)
+  scale=(held_scale+delta/size).clamp(Vector2.ONE*.35,Vector2.ONE*2.2)
+ else:
+  position=held_position+delta
   position.x=clampf(position.x,-size.x*0.25,1400-size.x*0.35);position.y=clampf(position.y,133,790-size.y*0.3)
-  dropped.emit(self,e.position);changed.emit(self);queue_redraw();get_viewport().set_input_as_handled()
+ queue_redraw()
+func _input(e:InputEvent) -> void:
+ if not in_hand():return
+ if (e is InputEventKey and e.pressed and e.keycode==KEY_ESCAPE
+   or e is InputEventMouseButton and (e.canceled or (e.pressed and e.button_index==MOUSE_BUTTON_RIGHT))
+   or e is InputEventMouseMotion and not (e.button_mask & MOUSE_BUTTON_MASK_LEFT)):
+  cancel_drag()
+ elif e is InputEventMouseMotion:
+  state=State.DRAGGING
+  _track(e.position)
+ elif e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_LEFT and not e.pressed:
+  var moved:bool=state==State.DRAGGING or start.distance_to(e.position)>1.0
+  if moved:_track(e.position)
+  var can_store:bool=moved and not resizing
+  state=State.FLAT;resizing=false;lift=0;z_index=held_depth
+  move_to_front()
+  if can_store:dropped.emit(self,e.position)
+  changed.emit(self);queue_redraw()
+ else:return
+ get_viewport().set_input_as_handled()
 func flip() -> void:
  if turn>0:return
  turn=1;var tw=create_tween();var original=scale.x

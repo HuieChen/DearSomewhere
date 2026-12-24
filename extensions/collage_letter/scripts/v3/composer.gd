@@ -81,7 +81,11 @@ func serialize() -> Array:
  var out=[]
  for p in get_children():
   if not p in fragments or not is_instance_valid(p):continue
-  out.append({"data":p.data.duplicate(true),"position":[p.position.x,p.position.y],"rotation":p.rotation,"scale":[p.scale.x,p.scale.y]})
+  # An autosave may run between press and release. Save only committed poses.
+  var at:Vector2=p.held_position if p.in_hand() else p.position
+  var angle:float=p.held_rotation if p.in_hand() else p.rotation
+  var zoom:Vector2=p.held_scale if p.in_hand() else p.scale
+  out.append({"data":p.data.duplicate(true),"position":[at.x,at.y],"rotation":angle,"scale":[zoom.x,zoom.y]})
  return out
 func restore(saved:Array) -> void:
  for p in fragments:if is_instance_valid(p):p.queue_free()
@@ -90,7 +94,7 @@ func restore(saved:Array) -> void:
   var p=add_fragment(d.data,Vector2(d.position[0],d.position[1]));p.rotation=float(d.rotation);p.scale=Vector2(d.scale[0],d.scale[1])
 func remove_selected() -> void:
  if not is_instance_valid(selected):return
- fragments.erase(selected);selected.queue_free();selected=null;changed.emit()
+ fragments.erase(selected);selected.hide();selected.queue_free();selected=null;changed.emit()
 func lower_selected() -> void:
  if is_instance_valid(selected):move_child(selected,0);changed.emit()
 
