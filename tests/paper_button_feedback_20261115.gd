@@ -25,6 +25,16 @@ func _run()->void:
 	_check(not feedback.is_processing(),"idle feedback does not poll")
 	var rest:=button.self_modulate
 	var hitbox:=button.get_global_rect()
+	var padding:=button.get_theme_stylebox("normal").get_minimum_size()
+	UI.apply_button_style(button,false,true)
+	for state:String in ["normal","hover","pressed","hover_pressed","disabled","focus"]:
+		var stock:=button.get_theme_stylebox(state) as StyleBoxTexture
+		_check(stock!=null and stock.texture==UI.CONTROL_PAPER,"same unlined cut on "+state)
+		if state!="focus":_check(stock.get_minimum_size()==padding,"unchanged text inset on "+state)
+	_check(button.get_theme_color("font_focus_color")==UI.RECEIPT_INK and button.get_meta("paper_rim")==UI.RECEIPT_RIM,"warm focus and legible type")
+	UI.apply_button_style(button)
+	_check(not button.has_meta("paper_rim") and button.get_theme_color("font_color")==UI.ACTION_INK,"ordinary paper recovers its own ink")
+	UI.apply_button_style(button,false,true)
 	if DisplayServer.get_name()!="headless":
 		# A disabled piece of stationery must neither invite a click nor make
 		# the sound of an available action. Drive an actual drawn frame.

@@ -122,7 +122,6 @@ class TaskPreview extends TextureButton:
     var curl:PaperCurl
     var old_height:=0.0
     var turn_seconds:=0.0
-    var moon_space:=0.0
     var home_text:=""
 
     # One objective gets one band, even when it wraps. Retain the supplied
@@ -138,7 +137,6 @@ class TaskPreview extends TextureButton:
         # save writes a check. The idle arrow opens details, never completes.
         draw_texture_rect_region(sheet,Rect2(451*HUD_SCALE,98,29*HUD_SCALE,height),Rect2(402,210,29,82))
         draw_texture_rect_region(sheet,Rect2(0,98+height,w,37),Rect2(0,548,558,88))
-        if home_route and not checked:_draw_moon()
         if not checked and (home_route or not campaign.task_hud_mark.is_empty()):
             var at:=tick.get_rect().get_center()
             var active:=is_hovered() or has_focus(true)
@@ -146,43 +144,6 @@ class TaskPreview extends TextureButton:
             ink.a=rows[0].modulate.a
             at.x+=2.0 if active else 0.0
             draw_polyline(PackedVector2Array([at+Vector2(-3,-5),at+Vector2(2,0),at+Vector2(-3,5)]),ink,2.5,true)
-
-    # The sleepy moon is part of the day's heading, never a second target.
-    func _draw_moon()->void:
-        var t:=turn_seconds if not home_text.is_empty() else TURN_DURATION
-        if t<=.48:return
-        var drop:=smoothstep(.48,.78,t)
-        var land:=smoothstep(.72,.80,t)-smoothstep(.80,.94,t)
-        var hop:=smoothstep(.80,.96,t)-smoothstep(.96,1.16,t)
-        var center:=Vector2(193,79-16*(1.0-drop)+2*land-3*hop)
-        var stretch:=Vector2(1+.12*land-.04*hop,1-.14*land+.06*hop)
-        var angle:=deg_to_rad(-22.0+15.0*drop+6.0*land-3.0*hop)
-        draw_set_transform(center,angle,stretch*(.60+.4*drop))
-        var ink:=Color("3b526e")
-        ink.a=smoothstep(.48,.62,t)
-        draw_circle(Vector2.ZERO,17,ink,false,1.8,true)
-        draw_circle(Vector2.ZERO,14,ink,true,-1,true)
-        var moon:=PackedVector2Array()
-        for i in 25:moon.append(Vector2.from_angle(deg_to_rad(-108-i*9))*10.8)
-        for i in range(1,18):moon.append(Vector2(5.4,-3.9)+Vector2.from_angle(deg_to_rad(72+i*8))*10.8)
-        draw_colored_polygon(moon,Color(1.0,.85,.49,ink.a))
-        draw_arc(Vector2(-6,0),2.2,.12*PI,.88*PI,10,ink,1.45,true)
-        draw_circle(Vector2(-6.5,4),1.5,Color(.95,.54,.38,ink.a),true,-1,true)
-        _star(Vector2(6,-4),3.9,Color(1,.94,.69,ink.a))
-        draw_set_transform(Vector2.ZERO)
-        # A pair of short, staggered twinkles, then a quiet mark for the route.
-        for i in 2:
-            var age:=t-.76-.11*i
-            var flash:=smoothstep(0,.12,age)*(1.0-smoothstep(.12,.40,age))
-            if flash>.01:
-                var at:=Vector2(169 if i==0 else 215,70-9*smoothstep(0,.40,age))
-                _star(at,flash*(6-i),Color("c4782d"))
-
-    func _star(at:Vector2,r:float,ink:Color)->void:
-        var points:=PackedVector2Array()
-        for k in 8:
-            points.append(at+Vector2.from_angle(k*PI*.25)*r*(1.0 if k%2==0 else .36))
-        draw_colored_polygon(points,ink)
 
     func _has_point(point:Vector2)->bool:
         if not Rect2(Vector2.ZERO,size).has_point(point):return false
@@ -261,7 +222,6 @@ class TaskPreview extends TextureButton:
             var appear:=smoothstep(.47+.16*i,.79+.115*i,t)
             rows[i].position.y=minf(y+4.0*(1.0-appear),size.y-37.0-HUD_LINE)
             rows[i].modulate.a=appear
-        $TaskCaption.position.x=HUD_X-moon_space*smoothstep(.30,.70,t)
         var p:=smoothstep(.06,.77,t)
         if p>.02 and p<.98:
             if curl==null:
@@ -287,7 +247,6 @@ class TaskPreview extends TextureButton:
         _remove_curl()
         home_text=""
         turn_seconds=0.0
-        $TaskCaption.position.x=HUD_X-(moon_space if home_route else 0.0)
         size.y=143.0+line_count*HUD_LINE
         for i in rows.size():rows[i].position.y=HUD_Y+i*HUD_LINE
         _ink_opacity(1.0)
@@ -374,7 +333,6 @@ class TaskPreview extends TextureButton:
     func _print(task:String,checked:bool)->void:
         shown_task=task
         self.checked=checked
-        $TaskCaption.position.x=HUD_X-(moon_space if home_route and not checked else 0.0)
         tick.visible=checked
         _ink_opacity(1.0)
         var sample:=rows[0]
@@ -577,9 +535,6 @@ static func refresh(button:TaskPreview,campaign:Node)->void:
     campaign.task_hud_mark=campaign._task_hud_expected_mark() if campaign.active() else ""
     # The route is still clickable once there is no delivery left to mark.
     button.home_route=campaign.active() and day<5 and campaign.host.view!="postal_loft" and campaign.journey.current_id().is_empty() and campaign.journey.day_complete()
-    button.moon_space=20.0 if locale=="en" else 12.0
-    if button.home_text.is_empty():
-        heading.position.x=HUD_X-(button.moon_space if button.home_route and not button.checked else 0.0)
     button.show_current(day)
 
 class MailLine extends Button:

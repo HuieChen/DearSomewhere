@@ -102,7 +102,7 @@ func _run() -> void:
 	await _click_painted_corner(Vector2(135,759))
 	_check(book.page == 0, "previous corner returns to first leaf")
 	await _select_id("helena_rota")
-	_check((_find("EvidenceText") as RichTextLabel).text == "Helena Voss — Desk B.", "source text shown verbatim, no synthesized conclusion")
+	_check((_find("EvidenceText") as RichTextLabel).text == "Helena Voss · 乙号工位", "source text shown verbatim, no synthesized conclusion")
 	_check(_all_text(book).contains("旧值班表") and _all_text(book).contains("邮局"), "source origin and location visible beside quote")
 	await _click("IncludeSource")
 	_check("helena_rota" in book.selected_sources and game.state.archive_draft.is_empty(), "source insertion remains editable until write")
@@ -163,7 +163,7 @@ func _run() -> void:
 	_check(_find("RecordDraft") == null, "confirmed final record is read-only and cannot pretend to write into ended shift")
 	await _shot("field_book_confirmed")
 	# Exercise public, mixed-script records at each real rendering size. Quotes
-	# stay untouched when interface headings change language.
+	# match the authored source for each language. Player drafts stay untouched.
 	for dimensions: Vector2i in [Vector2i(1280,720),Vector2i(1920,1080),Vector2i(2560,1440)]:
 		root.content_scale_size = Vector2i(1600,900)
 		root.size = dimensions
@@ -180,7 +180,7 @@ func _run() -> void:
 			await _shot("field_book_person_%s_%d" % [language, dimensions.x])
 			await _click("Tab1")
 			await _select_id("helena_rota")
-			_check((_find("EvidenceText") as RichTextLabel).text == "Helena Voss — Desk B.", "source quote is verbatim after locale switch")
+			_check((_find("EvidenceText") as RichTextLabel).text == ("Helena Voss — Desk B." if language == "en" else "Helena Voss · 乙号工位"), "source quote is verbatim after locale switch")
 			_assert_layout()
 			await _shot("field_book_source_%s_%d" % [language, dimensions.x])
 			await _click("Tab3")

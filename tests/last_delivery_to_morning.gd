@@ -72,6 +72,8 @@ func _record() -> void:
         elapsed=slip.turn_seconds
         height=slip.size.y
         ink=slip.rows[0].modulate.a
+        if elapsed>0:
+            in_task_slip=in_task_slip and slip.get_node("TaskCaption").position.x==37.0
         if elapsed>0 and not slip.checked:
             for line:Label in slip.rows:
                 if not line.text.is_empty() and line.modulate.a>.001:
@@ -146,10 +148,24 @@ func _route()->void:
     while node("DeliveryContinue")==null and Time.get_ticks_msec()<until:await process_frame
     if not verify(j.day_complete() and not j.delivery_record("radio:3").is_empty() and node("DeliveryContinue")!=null,"a saved, signed receipt ends work"):return
     await _visit("signed",.95)
+    var keep:=node("DeliveryContinue") as Button
+    var paper_ui:=preload("res://scripts/ui/paper_ui.gd")
+    var face:=keep.get_theme_stylebox("normal") as StyleBoxTexture
+    verify(face!=null and face.texture==paper_ui.CONTROL_PAPER and keep.get_theme_color("font_color")==paper_ui.RECEIPT_INK,"keep receipt uses the shared warm paper")
+    verify(keep.size==Vector2(213,54) and keep.has_focus(),"same receipt target and keyboard focus")
     verify(node("HomewardNote")==null,"no guidance over a signature")
+    var target:=keep.get_global_rect()
+    _motion(target.get_center())
+    await settle(.22)
+    await shot("receipt-hover")
+    _button(target.get_center(),true)
+    await settle(.12)
+    await shot("receipt-held")
+    verify(keep.get_global_rect()==target and keep.button_pressed,"holding does not move the paper target")
     phase="file"
     _listen()
-    await click("DeliveryContinue")
+    _button(target.get_center(),false)
+    await settle(.25)
     await _visit("message",.51)
     var slip:=node("OpenTasks")
     if not verify(slip!=null and not slip.home_text.is_empty(),"the slip owns the evening direction"):return
@@ -233,10 +249,7 @@ func _check_route(slip:Control)->void:
         verify(line.modulate.a>.98 and line.get_rect().end.y<=slip.size.y and line.get_rect().end.x<slip.tick.position.x,"readable ink clear of the arrow")
     verify(actual.replace(" ","")==slip.shown_task.replace("\n","").replace(" ",""),"no truncated instruction")
     var heading:=slip.get_node("TaskCaption") as Label
-    var width:=heading.get_theme_font("font").get_string_size(heading.text,HORIZONTAL_ALIGNMENT_LEFT,-1,heading.get_theme_font_size("font")).x
-    var end:=heading.get_rect().get_center().x+width*.5
-    print("MOON title end ",end," at ",heading.position," font width ",width)
-    verify(end<175,"day title clears the moon")
+    verify(heading.position.x==37.0 and heading.horizontal_alignment==HORIZONTAL_ALIGNMENT_CENTER,"original centered title above the direction")
 
 # Each shift ends in a different place. Start each fixture one
 # conversation before clocking off and leave the real handovers intact.
@@ -301,6 +314,24 @@ func _earlier_night(day:int,id:String)->void:
         await settle(.59)
         verify(node("TaskPaperCurl")==null and slip.home_text.is_empty(),"optional work does not send Anne home again")
 
+func _private_paper()->void:
+    host.campaign._build_loft()
+    await settle(.6)
+    if not await click("PersonalStationery"):return
+    var words:=node("PrivateWords") as TextEdit
+    var keep:=node("KeepPrivateSheet") as Button
+    if not verify(words!=null and keep!=null,"Anne's paper is available"):return
+    var face:=keep.get_theme_stylebox("normal") as StyleBoxTexture
+    verify(face!=null and face.texture==preload("res://scripts/ui/paper_ui.gd").CONTROL_PAPER,"personal stationery uses the same cut")
+    words.insert_text_at_caret("A".repeat(2001))
+    await settle()
+    verify(keep.disabled,"overlong letter remains disabled")
+    words.select_all()
+    await key(KEY_BACKSPACE)
+    verify(words.text.is_empty() and not keep.disabled,"the paper is usable again after deleting the selection")
+    await shot("private-paper")
+    await click("CancelPrivateSheet")
+
 func run()->void:
     english="--english" in OS.get_cmdline_user_args()
     root.unfocusable=true
@@ -324,6 +355,7 @@ func run()->void:
         for id:String in ["music_found","tarot_damage","maya_fracture"]:
             await _earlier_night(int(j.event(id).day),id)
             if not errors.is_empty():break
+        if errors.is_empty():await _private_paper()
     else:
         await _route()
     _stop_frames()
