@@ -34,6 +34,38 @@ static func paper_target(dimensions:Vector2)->SubViewport:
 
 static func mount(button:Button, artwork:Control, centre:Vector2, yaw:float, prepared:SubViewport=null)->PackedVector2Array:
     var dimensions := artwork.size
+    var viewport:=prepared if prepared!=null else paper_target(dimensions)
+    if prepared!=null:
+        viewport.reparent(button,false)
+    else:
+        button.add_child(viewport)
+    artwork.reparent(viewport,false)
+    artwork.position = MARGIN*BAKE_SCALE
+    artwork.scale *= BAKE_SCALE
+    viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+    return _mount_print(button,viewport,dimensions,centre,yaw)
+
+# The room magnifier has no variable handwriting, seal or dust. Its single
+# transparent print can serve every visit. Buttons, shadows and hits still
+# belong to the current desk, and the campaign owns the print's lifetime.
+static func mount_loupe(button:Button,owner_node:Node,frame:Texture2D,dimensions:Vector2,centre:Vector2)->void:
+    var viewport:=owner_node.get_node_or_null("CounterLoupePrint") as SubViewport
+    if viewport==null:
+        viewport=paper_target(dimensions)
+        viewport.name="CounterLoupePrint"
+        owner_node.add_child(viewport)
+        var glass:=TextureRect.new()
+        glass.texture=frame
+        glass.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+        glass.mouse_filter=Control.MOUSE_FILTER_IGNORE
+        glass.size=dimensions
+        glass.position=MARGIN*BAKE_SCALE
+        glass.scale=Vector2.ONE*BAKE_SCALE
+        viewport.add_child(glass)
+        viewport.render_target_update_mode=SubViewport.UPDATE_ONCE
+    _mount_print(button,viewport,dimensions,centre,0.0)
+
+static func _mount_print(button:Button,viewport:SubViewport,dimensions:Vector2,centre:Vector2,yaw:float)->PackedVector2Array:
     var corners := PackedVector2Array()
     for uv:Vector2 in [Vector2.ZERO,Vector2.RIGHT,Vector2.ONE,Vector2.DOWN]:
         corners.append(project((uv - Vector2(.5,.5)) * dimensions,centre,yaw))
@@ -43,17 +75,7 @@ static func mount(button:Button, artwork:Control, centre:Vector2, yaw:float, pre
     button.position = bounds.position
     button.size = bounds.size
     button.pivot_offset = centre - bounds.position
-    # Bake the existing paper, handwriting and stamp together. All subsequent
-    # drawing and picking use the same four tabletop corners.
     var baked_size:=dimensions+MARGIN*2.0
-    var viewport:=prepared if prepared!=null else paper_target(dimensions)
-    if prepared!=null:
-        viewport.reparent(button,false)
-    else:
-        button.add_child(viewport)
-    artwork.reparent(viewport,false)
-    artwork.position = MARGIN*BAKE_SCALE
-    artwork.scale *= BAKE_SCALE
     var mesh := _paper_mesh(baked_size,centre,yaw,bounds.position)
     var material:=ShaderMaterial.new()
     material.shader=PAPER_FILTER
@@ -71,7 +93,6 @@ static func mount(button:Button, artwork:Control, centre:Vector2, yaw:float, pre
         if layer_name == "ContactShadow":
             layer.position = Vector2(2,4)
             layer.modulate = Color(.16,.09,.04,.31)
-    viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
     return corners
 
 static func _paper_mesh(dimensions:Vector2, centre:Vector2, yaw:float, origin:Vector2)->ArrayMesh:

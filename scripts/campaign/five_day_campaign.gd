@@ -1884,12 +1884,15 @@ func _show_manuscript(id:String)->void:
             host.modal.tree_exited.connect(envelope.show,CONNECT_ONE_SHOT)
 
 var _strip_art: Dictionary = {}
+var _strip_started_frame:=-1
 
 func _prepare_saturday_strip() -> void:
     # Start as soon as the flyer is picked up. Keep the same warm-up for
     # players resuming with it already in hand. The comic is still shown
     # only after Saturday has signed and the delivery is committed.
     if _strip_art.has("pending"):return
+    # Keep the first texture upload out of the frame that retires the flyer.
+    _strip_started_frame=Engine.get_frames_drawn()
     SaturdayComic.prepare(_strip_art)
     _strip_art["pending"]=true
 
@@ -3825,7 +3828,7 @@ func _process(delta:float)->void:
     if not _strip_art.is_empty():
         if host.view=="title" or not active() or journey.token()!="offer:1":
             _strip_art.clear()
-        elif _strip_art.get("pending",false):
+        elif _strip_art.get("pending",false) and (DisplayServer.get_name()=="headless" or Engine.get_frames_drawn()!=_strip_started_frame):
             SaturdayComic.warm_next(_strip_art)
     # Walking to a stop never remounts the HUD. Only reprint on crossing
     # the same arrival boundary used by interaction, not on every footstep.

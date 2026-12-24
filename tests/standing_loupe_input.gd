@@ -25,6 +25,8 @@ func run()->void:
     var room_tool:=node("CounterMagnifier")
     if not verify(room_tool!=null and room_tool.is_visible_in_tree(),"glass is on the wood before the first conversation"):
         quit(1);return
+    var first_print:Texture2D=room_tool.get_node("LetterFace").get_child(0).texture
+    var first_shape:PackedVector2Array=room_tool.footprint.duplicate()
     verify(int(j.state.events.grandmother.step)==0 and not j.state.events.grandmother.get("collected",false),"the mail on the counter has not been handed over")
     verify(room_tool.get_theme_stylebox("focus") is StyleBoxEmpty,"focused magnifier has no underline or backing")
     room_tool.grab_focus()
@@ -84,6 +86,23 @@ func run()->void:
     if verify(node("FirstLetterSeal")!=null and node("LoupeDock")!=null,"the sealed letter and glass share the counter"):
         verify(node("LoupeDock").get_global_rect().is_equal_approx(rest),"the tool stays put while moving the letter")
         if DisplayServer.get_name()!="headless":await shot("sealed-mail-and-glass")
+    host._close()
+    for day in range(2,6):
+        j.new_journey()
+        j.state.day=day
+        j.state.intro_seen=true
+        j.state.briefings={str(day):true}
+        await host._post_office_room(0,true)
+        await wait_ready()
+        var next:=node("CounterMagnifier")
+        if not verify(next!=null and next.is_visible_in_tree(),"room magnifier on day "+str(day)):break
+        verify(next.get_node("LetterFace").get_child(0).texture==first_print,"same print after the room is rebuilt")
+        verify(next.footprint==first_shape and not next._has_point(next.size*Vector2(.93,.08)),"same handle and empty corner")
+        await shot("counter-day-"+str(day))
+        await click("CounterMagnifier")
+        var lens:=node("InspectionLoupe")
+        verify(is_instance_valid(lens) and lens.visible,"glass can still be lifted on day "+str(day))
+        host._close()
     print("STANDING_LOUPE checks=%d failures=%d"%[checks,errors.size()])
     quit(1 if not errors.is_empty() else 0)
 

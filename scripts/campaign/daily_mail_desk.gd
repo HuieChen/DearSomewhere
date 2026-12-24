@@ -169,13 +169,8 @@ func configure(owner_node:Node,room_view:bool=false,spread_arrival:bool=false)->
         add_child(tool)
         tool.mouse_default_cursor_shape=CURSOR_POINTING_HAND
         tool.accessibility_name=controller.host._tr("拿起放大镜","Pick up the magnifier")
-        var glass:=TextureRect.new()
-        glass.texture=Loupe.FRAME
-        glass.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
-        glass.mouse_filter=MOUSE_FILTER_IGNORE
-        UI.place(glass,tool,Rect2(Vector2.ZERO,Loupe.DESK_SIZE))
         var centre:=Vector2(1126,708)
-        CounterProjection.mount(tool,glass,centre,0.0)
+        CounterProjection.mount_loupe(tool,controller,Loupe.FRAME,Loupe.DESK_SIZE,centre)
         var tool_face:=tool.get_node("LetterFace") as CanvasItem
         tool.focus_entered.connect(func():tool_face.modulate=Color(1.12,1.10,1.02))
         tool.focus_exited.connect(func():tool_face.modulate=Color.WHITE)

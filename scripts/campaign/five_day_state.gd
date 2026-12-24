@@ -1054,7 +1054,7 @@ class LetterWrite:
         match operation:
             "draft":
                 saved=copy.remember("somewhere","answer",message)
-            "forward","unfold","handoff","seal":
+            "forward","unfold","handoff","seal","flyer":
                 error=copy.submit(step_key,message,"post_office",location)
                 saved=error.is_empty()
             "send":
@@ -1096,7 +1096,7 @@ func _finish_letter(job:LetterWrite)->void:
         "draft":
             if token()=="somewhere:0":
                 state.events.somewhere.work=job.snapshot.events.somewhere.work
-        "forward","unfold","handoff","seal":
+        "forward","unfold","handoff","seal","flyer":
             var key:="step:"+job.step_key
             var earned:bool=not key in state.get("task_marks",{}).get(str(int(state.day)),[])
             state=job.snapshot
@@ -1143,7 +1143,7 @@ func remember_table(tree:SceneTree,id:String,expected:String,answer:Dictionary,e
 # The handoff, label, unfolding and resealing each commit with the location.
 # Use the normal validation and backup path on a detached journey.
 const COUNTER_WRITES:={"grandmother:0":"handoff","grandmother:2":"unfold",
-    "cici_forward:1":"forward","old_quarrel:6":"seal"}
+    "offer:0":"flyer","cici_forward:1":"forward","old_quarrel:6":"seal"}
 
 func file_counter(tree:SceneTree,expected:String,answer:Dictionary,location:Dictionary)->String:
     while _letter_write!=null:
