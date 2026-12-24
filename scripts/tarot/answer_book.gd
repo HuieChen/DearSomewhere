@@ -124,7 +124,7 @@ func _refresh() -> void:
 	close_cover.visible = page >= 0
 	if page >= 0:
 		_set_print(answer,page)
-	guide.text = words("想好要问的事。摸摸书边，停在哪儿就翻哪页。","Think of your question. Tap or slide along the page edges to open the book.")
+	guide.text = words("心里问一句“要不要……”或“会不会……”，沿书口挑一页。","Think of a yes or no question. Pick a spot along the page edges.")
 	guide.visible = page < 0 and not opening
 	accessibility_name = words("答案之书","Book of Answers")
 	var controls := words("沿书边拖动选页。拖左右页边或按左右键翻一页，按翻页键跳二十页。","Slide along the edge to pick a page. Drag either outer edge or use the arrows for one page. Page Up and Page Down skip twenty.")
