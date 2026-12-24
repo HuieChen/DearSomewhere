@@ -390,6 +390,18 @@ func play_cross()->void:
 		if table.session.order.size()!=i+1:
 			check(false,"the draw reached slot "+str(i))
 			return
+	var small_width:float=table._cross_slot(0,false).size.x
+	var available:float=small_width*.926-4
+	var all_fit:=true
+	for n in 78:
+		var full_name:String=table._name_for(str(n))
+		var lines:PackedStringArray=table.Card.caption_lines(full_name,available,10)
+		if " ".join(lines)!=full_name or lines.size()>2:all_fit=false
+		for line in lines:
+			if table.Card.FONT.get_string_size(line,HORIZONTAL_ALIGNMENT_LEFT,-1,9).x>available:
+				print("CAPTION OVERFLOW ",full_name)
+				all_fit=false
+	check(all_fit,"all 78 names fit the smallest ten-card spread without losing any words")
 	var seen:={}
 	for id in table.session.order:seen[id]=true
 	check(seen.size()==10 and table.session.phase=="turning","ten different cards from the same shuffled deck")

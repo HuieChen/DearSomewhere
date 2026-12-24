@@ -35,8 +35,17 @@ func personal(d,key:String,detail:bool)->void:
 	while book.tiles.is_empty() and Time.get_ticks_msec()<end:await process_frame
 	check(not book.closed and not book.tiles.is_empty(),key+" material folio opens")
 	if book.tiles.is_empty():return
-	var tile:Dictionary=book.tiles[0]
+	var tile:Dictionary={}
 	var uv:=Vector2(.69,.43)
+	# Use a solid print for this grip test. Cutouts may be transparent at
+	# both the intended grab and the centre used for the next layer move.
+	for candidate in book.tiles:
+		if book.catalogue[candidate.id].has("mask"):continue
+		if book.hit(candidate.pose*(candidate.area.position+uv*candidate.area.size))==candidate.id:
+			tile=candidate
+			break
+	check(not tile.is_empty(),key+" printed paper visible at the intended grip")
+	if tile.is_empty():return
 	var grab:Vector2=book.get_transform()*tile.pose*(tile.area.position+uv*tile.area.size)
 	var target:Vector2=d.PAGE.get_center()+Vector2(12,8)
 	var image_uv:Vector2=(tile.source.position+uv*tile.source.size)/tile.tex.get_size()

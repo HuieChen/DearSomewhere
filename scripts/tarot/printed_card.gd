@@ -70,6 +70,12 @@ func _has_point(point:Vector2)->bool:
 	# The resting footprint is the input region for the entire lift.
 	return Rect2(Vector2.ZERO,size).has_point(point)
 
+# Keep the full rank and suit on the small cards as well as in the enlarged reading.
+static func caption_lines(text:String, width:float, points:int)->PackedStringArray:
+	if text.contains(" ") and FONT.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,points).x>width:
+		return text.rsplit(" ",true,1)
+	return PackedStringArray([text])
+
 func _draw()->void:
 	var page:=Rect2(Vector2(0,-lift),size)
 	if stack:
@@ -82,7 +88,14 @@ func _draw()->void:
 	else:
 		var print_face := print_texture(face_index)
 		var illustration:=inner
-		var caption_height := maxf(20.0, size.y * .10)
+		var available:=inner.size.x-4
+		var lines:=caption_lines(caption,available,10)
+		var font_size:=clampi(roundi(size.x*.12),12,26)
+		for line in lines:
+			while font_size>9 and FONT.get_string_size(line,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size).x>available:
+				font_size-=1
+		var line_step:=ceilf(FONT.get_height(font_size))
+		var caption_height:=maxf(20.0,size.y*.10)+(lines.size()-1)*line_step
 		illustration.size.y -= caption_height
 		var dimensions := print_face.get_size()
 		var print_size := dimensions * minf(illustration.size.x / dimensions.x, illustration.size.y / dimensions.y)
@@ -91,7 +104,6 @@ func _draw()->void:
 			draw_set_transform(illustration.get_center()*2,PI)
 		draw_texture_rect(print_face,illustration,false)
 		draw_set_transform(Vector2.ZERO)
-		var font_size:=clampi(roundi(size.x*.12),12,26)
-		while font_size>10 and FONT.get_string_size(caption,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size).x>inner.size.x-4:
-			font_size-=1
-		draw_string(FONT,Vector2(inner.position.x,inner.end.y-size.y*.03),caption,HORIZONTAL_ALIGNMENT_CENTER,inner.size.x,font_size,Color("#3c3044"))
+		for i in lines.size():
+			var y:=inner.end.y-size.y*.03-float(lines.size()-1-i)*line_step
+			draw_string(FONT,Vector2(inner.position.x,y),lines[i],HORIZONTAL_ALIGNMENT_CENTER,inner.size.x,font_size,Color("#3c3044"))
