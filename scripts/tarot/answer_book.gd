@@ -756,10 +756,13 @@ func _set_print(label:Label,index:int)->void:
 		# the printed copy and the text read aloud stay identical.
 		var best:=INF
 		var gap:=text.find(" ")
+		# Word wrapping reserves the separator even when the ink ends
+		# before it. A tight width can otherwise push a word to line three.
+		var separator:=pen.get_string_size(" ",HORIZONTAL_ALIGNMENT_LEFT,-1,points).x
 		while gap>0:
 			var left:=pen.get_string_size(text.left(gap),HORIZONTAL_ALIGNMENT_LEFT,-1,points).x
 			var right:=pen.get_string_size(text.substr(gap+1),HORIZONTAL_ALIGNMENT_LEFT,-1,points).x
-			var needed:=ceilf(maxf(left,right))+8.0
+			var needed:=ceilf(maxf(left+separator,right))+8.0
 			var cost:=absf(left-right-28.0)
 			if text.find(" ",gap+1)<0:cost+=COLUMN
 			if needed<=COLUMN and cost<best:
@@ -769,8 +772,12 @@ func _set_print(label:Label,index:int)->void:
 			gap=text.find(" ",gap+1)
 	label.add_theme_font_size_override("font_size",points)
 	label.size.x=width
-	label.position.x=(266.0+532.0 if label==sheet_words else 1066.0)-width*.5
 	label.text=text
+	# Check the shaped text once on a new page. A scaled window can round
+	# advances differently from the offscreen turning sheet.
+	if width<COLUMN and label.get_line_count()>2:
+		label.size.x=COLUMN
+	label.position.x=(266.0+532.0 if label==sheet_words else 1066.0)-label.size.x*.5
 
 func _prepare_sheet(ink_page: int) -> void:
 	_set_print(sheet_words,ink_page)

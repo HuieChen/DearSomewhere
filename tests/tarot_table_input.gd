@@ -154,6 +154,34 @@ func wait_for_leaf(book: Control) -> void:
 	while book.get("drag_side") != 0 and Time.get_ticks_msec()<deadline:
 		await process_frame
 
+func measure_book(book) -> Array[Dictionary]:
+	# Use the same label, face and wrapping rules as the actual page.
+	var measure:=book.answer.duplicate() as Label
+	measure.hide()
+	book.add_child(measure)
+	var metrics:Array[Dictionary]=[]
+	var line_counts:={}
+	var missed:=[]
+	var distinct:={}
+	for i in book.entries.size():
+		book._set_print(measure,i)
+		var lines:=measure.get_line_count()
+		var pts:=measure.get_theme_font_size("font_size")
+		metrics.append({"width":measure.size.x,"points":pts,"lines":lines})
+		line_counts[lines]=line_counts.get(lines,0)+1
+		distinct[measure.text]=true
+		var fits:bool=lines>=1 and lines<=(2 if locale=="en" else 1) and measure.get_minimum_size().y<=242
+		if measure.text!=book.entries[i][int(locale=="en")] or not fits or measure.size.x>464 or pts<30 or pts>38:
+			missed.append(i+1)
+	print("BOOK_METRICS ",locale," lines ",line_counts," failed pages ",missed)
+	check(missed.is_empty() and distinct.size()==400,"all replies fit the printed area")
+	measure.queue_free()
+	return metrics
+
+func same_typesetting(label:Label, layout:Dictionary) -> bool:
+	# A sliding Control stores floating-point offsets, even for an integral column.
+	return absf(label.size.x-layout.width)<.001 and label.get_theme_font_size("font_size")==layout.points and label.get_line_count()==layout.lines
+
 func book_and_portrait() -> void:
 	var seated := host.stage.get_node("ShopResident") as Control
 	var chair_at := seated.global_position
@@ -184,6 +212,8 @@ func book_and_portrait() -> void:
 	var printed := {}
 	for line in book.entries:printed[line[0]]=line[1]
 	check(printed.size()==400 and not printed.values().has(""),"all four hundred leaves have distinct Chinese answers and English text")
+	var metrics:=measure_book(book)
+	check(book.guide.get_line_count()==1,"the cover prompt fits a single line")
 	await snap("book-cover")
 	var edge:Vector2 = root.get_final_transform()*book.get_global_transform_with_canvas()*Vector2(913,690)
 	var down:=InputEventMouseButton.new()
@@ -354,8 +384,9 @@ func book_and_portrait() -> void:
 	await wait_for_leaf(book)
 	check(book.page==-1 and not book.opening and not book.closing and not book.answer.visible,"closing the boards hides the answer and returns the fore-edge")
 	await snap("book-shut")
-	for depth in [.04,.45,.78]:
-		var aim:Vector2=book.FORE_EDGE.position+book.FORE_EDGE.size*Vector2(.55,depth)
+	for depth in [.04,.45,.78,185.0/399.0,261.0/399.0]:
+		var wanted:=roundi(399*depth)+1
+		var aim:Vector2=book.FORE_EDGE.position+book.FORE_EDGE.size*Vector2(.5 if wanted in [186,262] else .55,depth)
 		down.position=root.get_final_transform()*book.get_global_transform_with_canvas()*aim
 		down.global_position=down.position
 		Input.parse_input_event(down)
@@ -368,6 +399,22 @@ func book_and_portrait() -> void:
 		Input.parse_input_event(release)
 		await wait_for_leaf(book)
 		check(book.page==stop and book.answer.text==book.entries[stop][int(locale=="en")],"a tap opens that exact leaf")
+		if wanted in [186,262]:
+			var layout:Dictionary=metrics[wanted-1]
+			var original:String=book.entries[wanted-1][int(locale=="en")]
+			check(stop+1==wanted and book.page+1==wanted and book.answer.is_visible_in_tree(),"exact fore-edge depth "+str(wanted))
+			print("PAPER_WIDTH ",wanted," actual %.9f measured %.9f" % [book.answer.size.x,layout.width]," lines ",book.answer.get_line_count())
+			check(book.answer.get_line_count()==(2 if wanted==262 and locale=="en" else 1),"line count on open leaf "+str(wanted))
+			check(same_typesetting(book.answer,layout),"width and font on open leaf "+str(wanted))
+			await snap("fore-"+str(wanted))
+			await key(KEY_RIGHT)
+			await wait_for_leaf(book)
+			var sheet:Label=book.sheet_words
+			check(sheet.text==original and same_typesetting(sheet,layout),"same print on the turning sheet "+str(wanted))
+			check(book.page==wanted and book.answer.text==book.entries[wanted][int(locale=="en")],"read next page after "+str(wanted))
+			await key(KEY_LEFT)
+			await wait_for_leaf(book)
+			check(book.page+1==wanted and book.answer.text==original,"same line after returning to "+str(wanted))
 		await click(node("CloseCover"))
 		if depth==.45:
 			await create_timer(.14).timeout
