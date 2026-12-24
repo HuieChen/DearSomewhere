@@ -52,6 +52,10 @@ func excerpt(label: String, action: Callable, seconds: float, sample: Callable) 
 		var gap:=PackedByteArray();gap.resize(int(AudioServer.get_mix_rate()*.18)*4);all_pcm.append_array(gap)
 	check(frames.size()>5000,label+" rendered actual frames")
 	check(peak>.000001,label+" produced sound")
+	# Room tone also produces non-zero frames. Check for an actual attack
+	# at the hand movement, before another drag can trigger the next clip.
+	if label in ["workbench/PAGE_TURN","workbench/FOLD_LIFT","workbench/PAPER_PRESS","workbench/KNIFE_SLICE"]:
+		check(attack>.005,label+" contact rises above room tone within 180 ms")
 	check(peak<.98,label+" has sample peak headroom")
 	if label in ["kitchen/tap","kitchen/bell","kitchen/stir_metal","kitchen/stir_metal_other"]:
 		check(attack>.001,label+" makes contact within 180 ms")

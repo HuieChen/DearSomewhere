@@ -56,7 +56,9 @@ func play(event: String, strength: float = 1.0) -> void:
 	var offset := 0.0
 	match event:
 		"SEA_WAVE":clip="ocean";duration=4.0
-		"PAGE_TURN": clip="paper";offset=0.36;duration=0.85
+		# The long recording starts with room tone. Pick the full page sweep
+		# here and two separate, lighter contacts for lift and press below.
+		"PAGE_TURN": clip="paper";offset=5.63;duration=.85;strength*=.52
 		"GLUE_BRUSH":clip="strokes";offset=rng.randf_range(.42,.69);duration=.16
 		"TOOL_PICK":clip="click2";duration=0.18
 		"TYPE_KEY": clip="typewriter"+str([2,4][rng.randi_range(0,1)]);duration=0.32;offset=0.025
@@ -64,16 +66,16 @@ func play(event: String, strength: float = 1.0) -> void:
 		"CORK_CLOSE": clip="cork_close";duration=0.49
 		"CORK_DROP": clip="cork_close";duration=0.22;offset=0.1
 		"KNIFE_SLICE":
-			clip="scissors";offset=rng.randf_range(.09,.15);duration=.17
+			clip="scissors";offset=rng.randf_range(1.27,1.30);duration=.17
 		"PAPER_CUT": clip="tear";duration=0.21;offset=0.2
 		"TAPE_TEAR": clip="tape";offset=2.1;duration=0.65
 		"TAPE_PULL": clip="tape";offset=0.25;duration=0.8
 		"BRUSH_DRAW": clip="strokes";offset=rng.randf_range(0.1,0.5);duration=0.32
 		"PENCIL_DRAW": clip="pencil";offset=rng.randf_range(0.1,0.7);duration=0.3
 		"WRITE_INK": clip="pencil";offset=rng.randf_range(0.12,0.72);duration=0.24
-		"FOLD_LIFT":clip="paper";offset=.36;duration=.21
+		"FOLD_LIFT":clip="paper";offset=11.80;duration=.23;strength*=.68
 		"PAPER_FOLD":clip="rustle";offset=.22;duration=.33
-		"PAPER_PRESS":clip="paper";offset=.51;duration=.18
+		"PAPER_PRESS":clip="paper";offset=9.065;duration=.18;strength*=.55
 		"STAMP_PRESS", "STAMP_RELEASE", "TAPE_STICK": clip="stamp";duration=0.22
 		"MATCH_STRIKE": clip="match";duration=0.48
 		# The wick catches once. A candle should not keep crackling like a stove.
