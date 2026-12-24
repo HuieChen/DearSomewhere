@@ -253,8 +253,14 @@ class TaskPreview extends TextureButton:
             balance=tail.length()<=1
         if balance and fewest>1 and fewest<=rows.size():
             var available:=layout.width
+            # Do not balance "Thursday’s concert" by splitting off the
+            # final s. Preserve the space needed for each English word.
+            var minimum:=0.0
+            if locale=="en":
+                for word:String in task.split(" ",false):
+                    minimum=maxf(minimum,face.get_string_size(word,HORIZONTAL_ALIGNMENT_LEFT,-1,points).x+1.0)
             for ratio in [.66,.75,.84,.92,1.0]:
-                layout.width=available*ratio
+                layout.width=minf(available,maxf(minimum,available*ratio))
                 if layout.get_line_count()==fewest:break
         line_count=clampi(layout.get_line_count(),1,rows.size())
         size.y=143.0+line_count*HUD_LINE
