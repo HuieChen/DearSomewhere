@@ -1568,9 +1568,18 @@ func _shop_actor(place:String)->String:
 # without changing the painting behind it. Decode the next one on the walk.
 var _interior_id:=""
 var _interior_texture:Texture2D
+const TAROT_COUNTER_ART:Array[String]=[
+	"res://assets/authoring/tarot_table/answer_book_cover.png",
+	"res://assets/authoring/tarot_table/back.webp"
+]
 func _queue_interior(place:String)->void:
+	const Bitmap=preload("res://scripts/rebuild/authored_bitmap.gd")
 	if place!=_interior_id:
-		preload("res://scripts/rebuild/authored_bitmap.gd").prepare_image(SHOP_ART+place+".webp",true,Rect2i(),Bookshop.Cat.clear_floor if place=="bookstore" else Callable())
+		Bitmap.prepare_image(SHOP_ART+place+".webp",true,Rect2i(),Bookshop.Cat.clear_floor if place=="bookstore" else Callable())
+	if place=="tarot_shop":
+		# Decode the two prints alongside the interior, before the shop mounts.
+		for art in TAROT_COUNTER_ART:
+			if not Bitmap.textures.has(art):Bitmap.prepare_image(art)
 
 func _interior_for(place:String)->Texture2D:
 	if place==_interior_id:return _interior_texture
@@ -3683,6 +3692,18 @@ func _change_scene(build:Callable, overnight:=false, arrival_family:="", interio
 		# Submit the large texture before capturing the outgoing scene.
 		await get_tree().process_frame
 		if not is_inside_tree():return
+	if interior=="tarot_shop":
+		const Bitmap=preload("res://scripts/rebuild/authored_bitmap.gd")
+		for art in TAROT_COUNTER_ART:
+			# A direct map drop can beat the walk. Keep rendering while the
+			# worker finishes. Only the main thread uploads to the shared cache.
+			while Bitmap.preparing(art):
+				await get_tree().process_frame
+				if not is_inside_tree():return
+			if not Bitmap.queued(art):continue
+			var pixels:=Bitmap.take_image(art)
+			if pixels!=null and not Bitmap.textures.has(art):
+				Bitmap.textures[art]=ImageTexture.create_from_image(pixels)
 	if not arrival_family.is_empty():
 		_street_loading=_street_scene_script==null and ResourceLoader.load_threaded_request(STREET_SCENE_SCRIPT,"Script")==OK
 		if arrival_family=="postal":
