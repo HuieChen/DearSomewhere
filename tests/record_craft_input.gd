@@ -458,6 +458,35 @@ func run():
     verify(FileAccess.get_sha256(reload[0].final_audio_path)==master_hash,"replacing a sleeve leaves the audio byte-identical")
     verify(reload[0].title==renamed and reload[0].spine_title==renamed,"switching from museum print to photo does not overwrite the name")
     await shot("07-replaced")
+    # Real library entries, only inside workshop-qa. Preserve the original jacket.
+    studio.close_drawer()
+    var shelf_root:String=studio.library.root_path
+    studio.library.root_path="user://qa/shelf-pair"
+    var names:=[chosen,renamed,"天刚亮的时候，最后一班船才回到堤岸" if locale=="zh" else "The Last Boat Came Back Just Before Dawn"]
+    for i in names.size():
+        var dir:String=studio.library.root_path.path_join(str(i))
+        DirAccess.make_dir_recursive_absolute(dir)
+        var copy:Dictionary=reload[0].duplicate()
+        copy.title=names[i]
+        copy.record_id=str(i)
+        copy.cover_file="cover.png"
+        copy.created_by="test"
+        var sleeve_bytes:PackedByteArray=FileAccess.get_file_as_bytes(records[0].cover_path if i==0 else copy.cover_path)
+        FileAccess.open(dir+"/cover.png",FileAccess.WRITE).store_buffer(sleeve_bytes)
+        FileAccess.open(dir+"/record.json",FileAccess.WRITE).store_string(JSON.stringify(copy))
+        if i==0:continue
+        studio.open_shelf()
+        await wait(.4)
+        var tags:Array=studio.drawer.find_children("SleeveTitle","Label",true,false)
+        verify(tags.size()==i+1,"one live title per jacket")
+        for tag:Label in tags:
+            var cell=tag.get_parent().get_parent()
+            var change_button=cell.get_node("ReviseSleeve")
+            verify(tag.text in names and tag.get_theme_font_size("font_size")>=26 and tag.has_theme_stylebox_override("normal"),"title on its own light stock")
+            verify(not tag.get_global_rect().intersects(change_button.get_global_rect()) and tag.get_global_rect().end.y<712,"name clears the edit action and the player")
+        await shot("08-shelf-"+str(i+1))
+        studio.close_drawer()
+    studio.library.root_path=shelf_root
     studio.close_drawer()
     FileAccess.open(out+"/result.json",FileAccess.WRITE).store_string(JSON.stringify({"checks":checks,"errors":errors,"language":locale},"  "))
     print("RECORD_CRAFT checks=",checks," errors=",errors)

@@ -10,6 +10,10 @@ var active:=false
 var pending:Dictionary={}
 var preview_sheet:ImageTexture
 var cache:Dictionary={}
+# CanvasItem keeps the texture RID in its drawing commands, not the resource.
+# The album can evict its thumbnails while this page is still on screen.
+# Each side retains just its last draw list until Godot replaces those commands.
+var displayed:Dictionary={}
 var hit_masks:Dictionary={}
 var used_bounds:Dictionary={}
 var color:="364556"
@@ -128,9 +132,14 @@ func rect(d:Dictionary)->Rect2:
 func cut_key(d:Dictionary)->String:
 	return d.id+str(d.dims)+JSON.stringify(d.masks)
 
+func picture_key(d:Dictionary)->String:
+	return d.id if d.masks.is_empty() else cut_key(d)
+
 func texture(d:Dictionary)->Texture2D:
+	if not office.folio.eligible(d.id):return null
+	var key:=picture_key(d)
+	if displayed.has(key):return displayed[key]
 	if d.masks.is_empty():return office.folio.texture(d.id)
-	var key:=cut_key(d)
 	if cache.has(key):return cache[key]
 	var im:=cut_source(d)
 	if im==null:return null
@@ -212,6 +221,7 @@ func grouped(d:Dictionary)->bool:
 func _draw()->void:
 	# While the hand is moving, draw its contents once, above the writing.
 	# The saved layer order and the player's behind-text choices stay intact.
+	var next_display:Dictionary={}
 	var order:=range(layers().size())
 	if active and tool=="move":
 		var carried:Array=[]
@@ -242,12 +252,15 @@ func _draw()->void:
 			for p in path:draw_circle(p,d.width*.5,tint,true,-1,true)
 		else:
 			var tex:=texture(d)
-			if tex:draw_texture_rect(tex,rect(d),false,Color(1,1,1,d.get("opacity",1)))
+			if tex:
+				next_display[picture_key(d)]=tex
+				draw_texture_rect(tex,rect(d),false,Color(1,1,1,d.get("opacity",1)))
 		if i==selected and not office.review and pending.is_empty():
 			var edge:=(rect(d) if d.get("masks",[]).is_empty() else paper_bounds(d)).grow(3)
 			var hue:=Color("ae5637") if d.get("locked",false) else Color("45766a")
 			draw_rect(edge,Color(hue,.55),false,1.4,true)
 			for p in [edge.position,edge.end]:draw_circle(p,4,hue)
+	displayed=next_display
 	draw_set_transform_matrix(Transform2D.IDENTITY)
 	if before_text:return
 	if not pending.is_empty() and preview_sheet:

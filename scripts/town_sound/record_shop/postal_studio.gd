@@ -30,6 +30,7 @@ var track := OptionButton.new()
 var mixing := false
 var shelf_status:Label
 var shelf_track:=""
+var playing_caption:=""
 var undo_stack:Array[Dictionary]=[]
 var redo_stack:Array[Dictionary]=[]
 var undo_button:Button
@@ -60,7 +61,7 @@ func _ready() -> void:
 	if is_instance_valid(sound_feedback) and sound_feedback.has_method("focus_story_recording"):sound_feedback.call("focus_story_recording",player)
 	player.finished.connect(func():
 		shelf_track=""
-		if is_instance_valid(shelf_status):shelf_status.text="")
+		if is_instance_valid(shelf_status):_shelf_note(""))
 	var room_art:=TextureRect.new()
 	room_art.texture=load("res://scripts/rebuild/authored_bitmap.gd").texture("res://assets/authoring/coastal_shop_interiors_20261206/record_store.webp")
 	room_art.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
@@ -472,7 +473,7 @@ func choose_photo(callback:Callable) -> void:
 func edit_sleeve(record:Dictionary)->void:
 	var master:=AudioStreamWAV.load_from_file(record.final_audio_path)
 	if master==null:
-		if is_instance_valid(shelf_status):shelf_status.text=t("唱片暂时读不到。","Record unavailable.")
+		_shelf_note(t("唱片暂时读不到。","Record unavailable."))
 		return
 	close_drawer()
 	if is_instance_valid(press):return_to_mixer()
@@ -492,6 +493,48 @@ func edit_sleeve(record:Dictionary)->void:
 	mixer.hide()
 	add_child(press)
 
+# Keep player text live, even when the printed jacket is viewed at thumbnail size.
+func _sleeve_caption(sleeve:Button,caption:String,side:float)->Label:
+	var tag:=label(caption,32,true)
+	tag.name="SleeveTitle"
+	tag.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	tag.add_theme_color_override("font_color",Color("392535"))
+	tag.add_theme_stylebox_override("normal",Paper.label_stock(Color("fff1d1"),Vector2(10,2)))
+	var face:=tag.get_theme_font("font")
+	var wide:=side-26
+	var point:=32
+	while point>27 and face.get_string_size(caption,HORIZONTAL_ALIGNMENT_LEFT,-1,point).x>wide:point-=1
+	var wraps:=face.get_string_size(caption,HORIZONTAL_ALIGNMENT_LEFT,-1,point).x>wide
+	if wraps:
+		point=26
+		Paper.contain_caption(tag,2)
+		tag.add_theme_constant_override("line_spacing",-1)
+	tag.add_theme_font_size_override("font_size",point)
+	var height:=76 if wraps else 57
+	Paper.place(tag,sleeve,Rect2(9,side+18,side-4,height))
+	sleeve.custom_minimum_size.y=side+height+22
+	if wraps and face.get_multiline_string_size(caption,HORIZONTAL_ALIGNMENT_CENTER,wide,point).y>height-4:
+		sleeve.focus_entered.connect(_read_long_title.bind(sleeve,caption))
+		sleeve.mouse_entered.connect(_read_long_title.bind(sleeve,caption))
+		sleeve.focus_exited.connect(_restore_shelf_note.bind(sleeve))
+		sleeve.mouse_exited.connect(_restore_shelf_note.bind(sleeve))
+	return tag
+
+func _read_long_title(_sleeve:Button,caption:String)->void:
+	if not is_instance_valid(shelf_status):return
+	shelf_status.text=caption
+	shelf_status.show()
+
+func _restore_shelf_note(sleeve:Button)->void:
+	if not is_instance_valid(shelf_status) or sleeve.is_hovered() or sleeve.has_focus():return
+	_shelf_note(playing_caption)
+
+func _shelf_note(text:String)->void:
+	if not is_instance_valid(shelf_status):return
+	playing_caption=text
+	shelf_status.text=text
+	shelf_status.visible=not text.is_empty()
+
 func open_shelf() -> void:
 	close_drawer()
 	mixer.hide()
@@ -506,31 +549,31 @@ func open_shelf() -> void:
 	Paper.place(shade,drawer,Rect2(Vector2.ZERO,size))
 	var title:=label(t("我的唱片","My records"),34)
 	title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_color_override("font_color",Color("fff6df"))
-	title.add_theme_color_override("font_outline_color",Color("544254"))
-	title.add_theme_constant_override("outline_size",4)
-	Paper.place(title,drawer,Rect2(565,113,470,64))
+	title.add_theme_color_override("font_color",Color("392535"))
+	title.add_theme_stylebox_override("normal",Paper.label_stock(Color("f5dfbd"),Vector2(12,3)))
+	Paper.place(title,drawer,Rect2(642,96,316,60))
 	var back:=Paper.paper_action(drawer,t("放回","Put back"),Rect2(686,792,228,52),close_drawer)
 	back.grab_focus()
-	shelf_status=label("",21)
+	shelf_status=label("",26,true)
 	shelf_status.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	shelf_status.add_theme_color_override("font_color",Color("fff6df"))
-	shelf_status.add_theme_color_override("font_outline_color",Color("544254"))
-	shelf_status.add_theme_constant_override("outline_size",3)
-	Paper.place(shelf_status,drawer,Rect2(480,724,640,44))
+	shelf_status.add_theme_color_override("font_color",Color("392535"))
+	shelf_status.add_theme_stylebox_override("normal",Paper.label_stock(Color("ffedcb"),Vector2(10,1)))
+	Paper.contain_caption(shelf_status,2)
+	Paper.place(shelf_status,drawer,Rect2(220,712,1160,74))
+	_shelf_note("")
 	var records:Array=library.list_records()
 	if records.is_empty():
-		shelf_status.text=t("做好的唱片会放在这里。","Finished records will go here.")
+		_shelf_note(t("做好的唱片会放在这里。","Finished records will go here."))
 		return
 	var columns:=mini(3,records.size())
-	var side:=376.0 if columns==1 else 302.0
+	var side:=376.0 if columns==1 else 332.0
 	var pitch:=side+35.0
 	var width:=pitch*columns+22.0
 	var browsable:=ScrollContainer.new()
 	browsable.name="BrowseSleeves"
 	browsable.follow_focus=true
 	browsable.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
-	Paper.place(browsable,drawer,Rect2((size.x-width)*.5,200,width,514))
+	Paper.place(browsable,drawer,Rect2((size.x-width)*.5,164,width,544))
 	var grid:=GridContainer.new()
 	grid.columns=columns
 	grid.add_theme_constant_override("h_separation",21)
@@ -557,18 +600,13 @@ func open_shelf() -> void:
 		var cover:=Image.load_from_file(record.cover_path)
 		if cover!=null:cover_art.texture=ImageTexture.create_from_image(cover)
 		sleeve.attach_art(cover_art)
-		var tag:=label(str(record.title),21,true)
-		tag.name="SleeveTitle"
-		tag.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-		tag.add_theme_color_override("font_color",Color("fff6df"))
-		tag.add_theme_color_override("font_outline_color",Color("544254"))
-		tag.add_theme_constant_override("outline_size",4)
-		Paper.place(tag,sleeve,Rect2(9,side+20,side-4,38))
+		_sleeve_caption(sleeve,str(record.title),side)
 		sleeve.mouse_entered.connect(sleeve.set_raised.bind(true))
 		sleeve.pressed.connect(_listen_to_record.bind(record))
 		var revise:=button(t("改名或换封面","Edit title or cover"),edit_sleeve.bind(record))
 		revise.name="ReviseSleeve"
-		revise.custom_minimum_size=Vector2(230,48)
+		revise.add_theme_font_size_override("font_size",24)
+		revise.custom_minimum_size=Vector2(258,50)
 		revise.size_flags_horizontal=SIZE_SHRINK_CENTER
 		cell.add_child(revise)
 
@@ -577,16 +615,16 @@ func _listen_to_record(record:Dictionary)->void:
 	if player.playing and shelf_track==path:
 		player.stop()
 		shelf_track=""
-		shelf_status.text=""
+		_shelf_note("")
 		return
 	var audio:=AudioStreamWAV.load_from_file(path)
 	if audio==null:
-		shelf_status.text=t("这张唱片暂时读不到。","This record is unavailable.")
+		_shelf_note(t("这张唱片暂时读不到。","This record is unavailable."))
 		return
 	shelf_track=path
 	player.stream=audio
 	player.play()
-	shelf_status.text=t("正在试听 · ","Playing · ")+str(record.title)
+	_shelf_note(t("正在试听 · ","Playing · ")+str(record.title))
 
 func close_drawer() -> void:
 	if is_instance_valid(drawer):

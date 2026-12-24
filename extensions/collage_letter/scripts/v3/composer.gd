@@ -4,6 +4,7 @@ signal fragment_released(piece,release_at:Vector2)
 signal picked
 const Piece=preload("res://extensions/collage_letter/scripts/v3/paper_object.gd")
 const Paper=preload("res://extensions/collage_letter/scripts/letter_paper.gd")
+const Desk=preload("res://modules/letter_office/desk_view.gd")
 const PAGE=Rect2(568,154,414,585)
 var fragments:Array=[]
 var mode="HELP"
@@ -22,6 +23,7 @@ func _ready() -> void:
  texture_filter=TEXTURE_FILTER_LINEAR
 func _draw() -> void:
  if custom_stock>=0:preload("res://modules/letter_office/studio/letter_paper.gd").paint(self,PAGE,custom_stock,true)
+ elif paper_style in [1,3]:Desk.sheet(self,PAGE,paper_style==3)
  else:Paper.sheet(self,PAGE,paper_style)
  preload("res://modules/letter_office/type_slugs.gd").paint_mixed(self,typed_body,typed_styles,PAGE.position+Vector2(20,32),Vector2(15,24))
 

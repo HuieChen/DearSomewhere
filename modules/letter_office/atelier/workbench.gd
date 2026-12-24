@@ -2,7 +2,7 @@ extends "../postal_desk.gd"
 const Coast=preload("tide.gd")
 const Folio=preload("folio.gd")
 const Leaves=preload("leaves.gd")
-const PAGE=Rect2(578,143,400,562)
+const PAGE=Desk.PAGE
 const Post=preload("postage.gd")
 const StockUI=preload("res://scripts/ui/paper_ui.gd")
 const FACES=[preload("res://assets/fonts/grandma_20261205/Xiaolai-Regular.ttf"),preload("res://assets/fonts/handwriting/LXGWWenKaiTC-Regular.ttf"),preload("res://assets/fonts/handwriting/MaShanZheng-Regular.ttf"),preload("res://assets/fonts/ChillRoundF.ttf"),preload("res://assets/fonts/NotoSansSC.ttf")]
@@ -37,16 +37,15 @@ var open_mail:Control
 # Changing the printed UI face never changes the player's handwriting.
 func button(parent:Node,caption:String,r:Rect2,action:Callable,quiet:=false)->Button:
 	var b:=super.button(parent,caption,r,action,quiet)
-	if caption!="" and not is_story_job():
+	if caption!="":
 		StockUI.apply_button_style(b,quiet)
 		b.add_theme_font_size_override("font_size",20)
 	return b
 
 func label(parent:Node,caption:String,r:Rect2,point:=20,color:=Color("473b31"))->Label:
 	var l:=super.label(parent,caption,r,point,color)
-	if not is_story_job():
-		l.add_theme_font_override("font",StockUI.ACTION_FONT)
-		l.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	l.add_theme_font_override("font",StockUI.ACTION_FONT)
+	l.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	return l
 
 func _ready()->void:
@@ -75,8 +74,9 @@ func load_page()->void:
 		state.draft=state.shelved.get("own",{})
 		state.shelved.erase("own")
 		state.active_letter="own"
-	# The resident commissions still need their own compositor. Never
-	# construct it underneath a personal sheet or a bookshop draft.
+	# Commission and personal saves keep distinct document models on one desk.
+	_reset_stock()
+	_reset_drawer_drag()
 	for old in [composer,tape_work]:
 		if is_instance_valid(old):
 			remove_child(old)
@@ -86,8 +86,8 @@ func load_page()->void:
 	set_process_input(is_story_job())
 	if is_story_job():
 		front=null;editor=null;quill=null;folio=null;controls=null
-		super.load_page()
-	else:surface_tools()
+		prepare_commission()
+	surface_tools()
 	queue_redraw()
 
 func is_story_job()->bool:return Source.CASES.has(active_letter())
@@ -125,9 +125,9 @@ func attach_mark()->void:
 	edited()
 
 func _draw()->void:
-	if is_story_job():super._draw();return
 	Desk.draw_surface(self,is_instance_valid(packing),true)
 	if is_instance_valid(packing):return
+	if is_story_job():draw_commission();return
 	if is_instance_valid(bottle) or is_instance_valid(coast):return
 	# Until the envelope opens, the pages (including their shadow) stay inside.
 	var sealed:=is_instance_valid(open_mail)
@@ -138,12 +138,7 @@ func _draw()->void:
 			Desk.sheet(self,Rect2(corner+Vector2(-4,3)*i,PAGE.size),true)
 	if choosing():return
 	if review and not sealed:Tools.pen(self)
-	for id:String in ["beads","spoon","candle","seal"]:
-		var r:Rect2=Tools.AREAS[id]
-		var tilt:float={"seal":-.19,"spoon":-.13,"beads":.07,"candle":0.0}[id]
-		draw_set_transform(r.get_center(),tilt)
-		Tools.paint(self,id,Rect2(-r.size*.5,r.size))
-		draw_set_transform_matrix(Transform2D.IDENTITY)
+	desk_tools()
 	if sealed:return
 	Desk.envelope_face(self,Desk.OUTGOING,work().get("envelope_stock","cream")=="kraft")
 	var stamp:=Rect2(1300,444,48,48)
@@ -156,18 +151,22 @@ func _draw()->void:
 			draw_polyline(PackedVector2Array([start+point*Vector2(0,10),start,start+point*Vector2(10,0)]),Color("94735596"),1.35,true)
 
 func surface_tools()->void:
-	if is_story_job():
-		super.surface_tools()
-		if not is_instance_valid(packing):
-			var personal:=button(ui,t("写自己的信","My letter"),Rect2(1165,738,174,46),switch_letter.bind("own"),true)
-			personal.name="PersonalLetter"
-			Desk.Art.label(personal,"label")
-		return
 	if is_instance_valid(ui):remove_child(ui);ui.queue_free()
 	controls=null
 	ui=Control.new();ui.size=Desk.SURFACE.size;ui.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	add_child(ui)
 	if is_instance_valid(packing):return
+	if is_story_job():
+		controls=ui
+		strip(Rect2(41,729,488,57))
+		strip(Rect2(1073,647,312,59))
+		commission_tools()
+		action("PersonalLetter",t("写自己的信","My letter"),Rect2(1081,653,148,45),switch_letter.bind("own"),false)
+		action("CampaignFinish",t("折信封缄","Fold and seal"),Rect2(1087,729,284,58),begin_packaging)
+		var nameplate:=label(ui,Text.show(Source.CASES[active_letter()].recipient),Rect2(1120,479,218,49),20)
+		nameplate.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		initialize_job_actions()
+		return
 	initialize()
 	folio=Folio.new();folio.name="MaterialFolio";folio.office=self;ui.add_child(folio)
 	# Restore the selected word from pre-atelier replies without instantiating an old desk.
@@ -233,6 +232,16 @@ func surface_tools()->void:
 	status.add_theme_stylebox_override("normal",StockUI.Fittings.stock("paper",StockUI.STOCK_TINT,Vector2(9,4)))
 	bind_page()
 	paginate.call_deferred()
+
+func initialize_job_actions()->void:
+	action("SaveDraft",t("保存","Save"),Rect2(285,735,118,45),func():
+		if save_game():message(t("草稿已保存","Draft saved")),false)
+	action("ReturnPiece",t("放回原处","Put back"),Rect2(49,735,118,45),return_cut,false)
+	action("KeepPiece",t("留存","Keep"),Rect2(167,735,118,45),func():
+		if is_instance_valid(composer.selected):store_scrap(composer.selected)
+		else:open_saved_scraps(),false)
+	for id:String in ["spoon","candle","beads"]:
+		action("Wax_"+id,"",Tools.AREAS[id],begin_packaging).accessibility_name=t("折信封缄","Fold and seal")
 
 func bind_page()->void:
 	menu="main"
@@ -441,7 +450,7 @@ func row(items:Array,y:float,x:float,w:float,backing_height:=57)->void:
 
 func tray_panel(title:String,bounds:Rect2)->void:
 	if is_instance_valid(modal):close_modal()
-	editor.release_focus()
+	if is_instance_valid(editor):editor.release_focus()
 	modal=Control.new();modal.size=Desk.SURFACE.size;add_child(modal)
 	modal.draw.connect(func():
 		modal.draw_rect(Desk.SURFACE,Color("40211777"))
@@ -612,8 +621,8 @@ func refresh()->void:
 
 
 func open_stationery()->void:
-	if is_story_job():super.open_stationery();return
 	tray_panel(t("选择信封或信纸","Choose stationery"),Rect2(353,227,734,340))
+	modal.name="EnvelopeDrawer"
 	var options:=["cream","kraft","ivory_sheet","warm_sheet"]
 	var names:=[t("暖白信封","Cream"),t("牛皮信封","Kraft"),t("象牙白信纸","Ivory"),t("淡杏信纸","Apricot")]
 	for i in 4:

@@ -2,6 +2,7 @@ extends Node2D
 signal keepsake_action(word:String, source:String)
 
 const Text=preload("res://extensions/collage_letter/scripts/v3/chinese.gd")
+const Binder=preload("atelier/folio.gd")
 const Composer=preload("res://extensions/collage_letter/scripts/v3/composer.gd")
 const CutSheet=preload("res://extensions/collage_letter/scripts/v3/cut_sheet.gd")
 const Packing=preload("res://modules/letter_office/folding_table.gd")
@@ -109,7 +110,7 @@ func _align_postmarks(sheet:Dictionary)->void:
 	if not replacements.is_empty():
 		cuts[sheet.id]=cuts[sheet.id].map(func(index):return replacements.get(index,index))
 
-func load_page()->void:
+func prepare_commission()->void:
 	# JSON reopens numeric indices as floats. Keep hit tests and return_cut()
 	# on the same integer slots, including when a shelved draft is restored.
 	var used:Dictionary=draft().get("cuts",{})
@@ -137,9 +138,9 @@ func load_page()->void:
 	composer.typed_styles=str(draft().get("typed_styles",""))
 	composer.paper_style=int(draft().get("paper_style",1))
 	add_child(composer)
-	composer.position=Desk.LETTER_POSE.origin
-	composer.rotation=Desk.LETTER_POSE.get_rotation()
-	composer.scale=Desk.LETTER_POSE.get_scale()
+	var pose:=Desk.page_pose(Composer.PAGE)
+	composer.position=pose.origin
+	composer.scale=pose.get_scale()
 	if not draft().get("seated_coordinates",false):
 		var old:=Transform2D(-.055,Vector2(1,.48),0,Vector2(-125,318))
 		var converted:Array=[]
@@ -168,10 +169,18 @@ func load_page()->void:
 	if not draft().get("single_surface_v1",false):
 		var moved_tape:Array=[]
 		for coord:Array in draft().get("loose_tape",[]):
-			var point:Vector2=Desk.LETTER_POSE*(Desk.OLD_LETTER_POSE.affine_inverse()*Vector2(coord[0],coord[1]))
+			var point:Vector2=Desk.PRE_ATELIER_POSE*(Desk.OLD_LETTER_POSE.affine_inverse()*Vector2(coord[0],coord[1]))
 			moved_tape.append([point.x,point.y])
 		draft().loose_tape=moved_tape
 		draft().single_surface_v1=true
+	if not draft().get("atelier_page",false):
+		var rebase:=pose*Desk.PRE_ATELIER_POSE.affine_inverse()
+		var strip:Array=[]
+		for xy:Array in draft().get("loose_tape",[]):
+			var p:Vector2=rebase*Vector2(xy[0],xy[1])
+			strip.append([p.x,p.y])
+		draft().loose_tape=strip
+		draft().atelier_page=true
 	composer.custom_stock=int(draft().get("custom_stock",-1))
 	composer.install_studio(str(draft().get("studio_png","")))
 	composer.restore(draft().get("pieces",[]))
@@ -180,21 +189,30 @@ func load_page()->void:
 	composer.picked.connect(func():audio.play("PAPER_PICK"))
 	tape_work=preload("res://modules/letter_office/tape_work.gd").new()
 	add_child(tape_work)
+
+func load_page()->void:
+	prepare_commission()
 	surface_tools()
 
+func desk_tools()->void:
+	for id:String in ["beads","spoon","candle","seal"]:
+		var r:Rect2=Tools.AREAS[id]
+		var tilt:float={"seal":-.19,"spoon":-.13,"beads":.07,"candle":0.0}[id]
+		draw_set_transform(r.get_center(),tilt)
+		Tools.paint(self,id,Rect2(-r.size*.5,r.size))
+		draw_set_transform_matrix(Transform2D.IDENTITY)
+
 func _draw()->void:
-	var cleared := is_instance_valid(packing)
-	Desk.draw_surface(self,cleared)
-	if cleared:return
-	var cover := Desk.Art.get_art("folio")
-	if cover:
-		var footprint := Rect2(Desk.folio_point(Desk.FOLIO.position), Desk.FOLIO.size * Desk.FOLIO_SCALE)
-		Desk.Art.place(self,"folio",footprint,5.0)
-	for offset in [Vector2(3,5),Vector2.ZERO]:
-		Supplies.paint_envelope(self,Rect2(Desk.OUTGOING.position+offset,Desk.OUTGOING.size),str(draft().get("envelope_stock","cream")))
-	for id:String in Tools.AREAS:
-		if id=="knife" and is_instance_valid(tape_work) and tape_work.holding=="knife":continue
-		Tools.paint(self,id,Tools.AREAS[id])
+	Desk.draw_surface(self,is_instance_valid(packing))
+	if not is_instance_valid(packing):draw_commission()
+
+func draw_commission()->void:
+	draw_texture_rect_region(Desk.STOCK,Rect2(Desk.PAGE.position+Vector2(-5,8),Desk.PAGE.size),Desk.STOCK_REGION,Color("331b116e"))
+	desk_tools()
+	Desk.envelope_face(self,Desk.OUTGOING,draft().get("envelope_stock","cream")=="kraft")
+	Tools.paint(self,"tape",Tools.AREAS.tape)
+	if is_instance_valid(tape_work) and tape_work.holding!="knife":
+		Tools.paint(self,"knife",Tools.AREAS.knife)
 
 func label(parent:Node,caption:String,r:Rect2,point:=20,color:=Color("473b31"))->Label:
 	var l:=Label.new()
@@ -222,29 +240,22 @@ func button(parent:Node,caption:String,r:Rect2,action:Callable,quiet:=false)->Bu
 	theme_rules.NavigationMark.caption(b,b.text)
 	b.pressed.connect(action);parent.add_child(b);return b
 
-func _wood_caption(b:Button)->void:
-	# Use the existing desk as the backing for labels on the wood.
-	for key in ["font_color","font_focus_color","font_pressed_color","font_hover_color","font_hover_pressed_color"]:
-		b.add_theme_color_override(key,Color("fff1d6") if key=="font_color" else Color("fffdf6"))
-	b.add_theme_color_override("font_shadow_color",Color("39210f9c"))
-	b.add_theme_constant_override("shadow_offset_y",1)
-	b.add_theme_constant_override("shadow_offset_x",0)
-
 func surface_tools()->void:
 	if is_instance_valid(ui):remove_child(ui);ui.queue_free()
-	ui=Control.new()
-	ui.size=Desk.SURFACE.size
-	ui.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	ui=Control.new();ui.size=Desk.SURFACE.size;ui.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	add_child(ui)
-	if packing!=null:return
+	if not is_instance_valid(packing):commission_tools()
 
+func commission_tools()->void:
 	var printed:=CutSheet.new()
 	for sheet:Dictionary in stocks:
 		for clip:Dictionary in sheet.cuts:
 			if clip.get("book_print",false):clip.reader_leaf=true
 	printed.name="PrintedStock"
-	printed.size=Desk.SCRAPS.size
-	printed.position=Desk.SCRAPS.position
+	printed.size=Binder.OPEN_SIZE
+	printed.position=Binder.ORIGIN
+	var binding:=Binder.furniture("rings")
+	printed.binding=binding
 	printed.inline_folio=true
 	printed.scissors=true
 	printed.focus_mode=Control.FOCUS_ALL
@@ -255,49 +266,66 @@ func surface_tools()->void:
 	printed.gui_input.connect(_folio_key.bind(printed))
 	_show_stock(0)
 
-	var previous:=button(ui,"◀",Rect2(101,637,54,37),func():_turn_folio(-1),true)
+	var previous:=button(ui,"‹",Rect2(40,588,52,44),func():_turn_folio(-1),true)
 	previous.name="PreviousMaterial"
 	previous.accessibility_name=t("上一页素材","Previous material page")
-	var next:=button(ui,"▶",Rect2(503,637,54,37),func():_turn_folio(1),true)
+	var next:=button(ui,"›",Rect2(426,588,52,44),func():_turn_folio(1),true)
 	next.name="NextMaterial"
 	next.accessibility_name=t("下一页素材","Next material page")
-	var random:=button(ui,t("随机换页","Shuffle"),Rect2(248,631,162,48),_random_material,true)
+	var random:=button(ui,t("换一页","Shuffle"),Rect2(115,588,116,44),_random_material,true)
 	random.name="RandomMaterial"
-	# The tab on the open cover is also the drop target for saved pieces.
-	var stored:=button(ui,t("留存","Saved"),Rect2(592,398,52,55),open_saved_scraps,true)
+	var count:=label(ui,"",Rect2(277,588,135,44),17,Color("274e4e"))
+	count.name="SourcePage"
+	count.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	count.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	_update_stock_number()
+	for arrow in [previous,next]:arrow.add_theme_font_size_override("font_size",28)
+	var material:=button(ui,t("委托","Job"),Rect2(497,218,65,49),_first_source.bind(false),true)
+	material.name="JobMaterials"
+	var books:=button(ui,t("选文","Texts"),Rect2(497,284,65,49),_first_source.bind(true),true)
+	books.name="Literature"
+	var stored:=button(ui,t("留存","Saved"),Rect2(497,350,65,49),open_saved_scraps,true)
 	stored.name="SavedScraps"
-	stored.add_theme_font_size_override("font_size",16 if Text.locale=="zh" else 14)
-	_wood_caption(stored)
-	for control: Control in [printed, previous, next, random, stored]:
-		control.position = Desk.folio_point(control.position)
-		control.scale = Vector2.ONE * Desk.FOLIO_SCALE
+	for tab:Button in [material,books,stored]:
+		tab.add_theme_font_size_override("font_size",16)
+		var style:=Binder.tab_style([material,books,stored].find(tab))
+		for mode in ["normal","hover","pressed","hover_pressed"]:tab.add_theme_stylebox_override(mode,style)
 	var pending:=_pending_reply()
 	var requests:=button(ui,t("看回信","Read reply") if pending>=0 else t("代写委托","Help write"),Desk.LETTERS,_read_incoming,true)
-	Desk.Art.label(requests,"label")
 	requests.name="ResidentLetters"
 	if pending>=0:requests.add_theme_color_override("font_color",Color("873c2a"))
 	for tool in [["knife","DeskKnife",t("拿起刻刀","Pick up the craft knife"),tape_work.take_knife],["tape","DeskTape",t("拉出胶带","Unroll the tape"),tape_work.start_strip],["seal","DeskSeal",t("火漆章 · 折信封缄","Wax seal · Fold and seal"),begin_packaging]]:
 		var hit:=button(ui,"",Tools.AREAS[tool[0]],tool[3],true)
 		hit.name=tool[1]
 		hit.accessibility_name=tool[2]
-	var pull:=button(ui,t("换信纸 / 信封","Stationery"),Desk.DRAWER_PULL,open_stationery,true)
+	var pull:=button(ui,t("换纸","Stationery"),Desk.DRAWER_PULL,open_stationery,true)
 	pull.name="StationeryDrawer"
-	_wood_caption(pull)
-	# Keep the brass pull clickable and set its caption just below it.
-	for style:String in ["normal","hover","pressed","hover_pressed","disabled"]:
-		pull.get_theme_stylebox(style).content_margin_top=19.0
 	pull.accessibility_name=t("换信纸 / 信封","Change paper or envelope")
-	status=label(ui,"",Rect2(604,114,749,39),20,Ink.IVORY)
+	status=label(ui,"",Rect2(511,54,800,42),20,Ink.IVORY)
 	status.add_theme_color_override("font_outline_color",Color("643c28"))
 	status.add_theme_constant_override("outline_size",4)
 	status.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 	ui.accessibility_description=t("从左侧素材夹剪下纸片，贴到中间的信纸上。","Cut from the folio and arrange the pieces on the letter.")
+
+func _first_source(literature:bool)->void:
+	for i in stocks.size():
+		var cuts:Array=stocks[i].cuts
+		if not cuts.is_empty() and bool(cuts[0].get("book_print",false))==literature:
+			stock_index=i
+			_show_stock(0)
+			audio.play("PAGE_TURN")
+			return
 
 func _show_stock(page:int)->void:
 	var printed:=ui.get_node_or_null("PrintedStock") as CutSheet
 	if printed==null or stocks.is_empty():return
 	printed.show_stock(stocks[stock_index],draft().get("cuts",{}).get(stocks[stock_index].id,[]),page)
 	printed.accessibility_name=t("素材夹 · 剪下素材","Material folio · Cut a piece")
+	_update_stock_number()
+
+func _update_stock_number()->void:
+	var count:=ui.get_node_or_null("SourcePage") as Label
+	if count:count.text="%02d  /  %02d"%[stock_index+1,stocks.size()]
 
 func _turn_folio(direction:int)->void:
 	var printed:=ui.get_node("PrintedStock") as CutSheet
@@ -343,7 +371,7 @@ func open_stationery()->void:
 	audio.play("PAPER_SLIDE")
 
 func take_supply(kind:String)->void:
-	if not is_instance_valid(modal) or not modal is Supplies:return
+	if not is_instance_valid(modal) or modal.name!="EnvelopeDrawer":return
 	var previous:=draft().duplicate(true)
 	var is_paper:bool=Supplies.PAPER_STYLES.has(kind)
 	if is_paper:
@@ -363,51 +391,6 @@ func take_supply(kind:String)->void:
 		audio.play("PAPER_PICK")
 	close_modal()
 	ui.get_node("StationeryDrawer").grab_focus()
-
-func open_studio(with_tools:bool)->void:
-	if busy or is_instance_valid(modal):return
-	if not save_game():return
-	audio.play("PAPER_MOVE" if with_tools else "PAGE_TURN")
-	ui.hide()
-	composer.hide()
-	tape_work.hide()
-	modal=Control.new();modal.name="CollageSurface";modal.size=Desk.SURFACE.size
-	add_child(modal)
-	var surface:=SubViewportContainer.new()
-	surface.size=Vector2(1600,900)
-	surface.scale=Vector2(.9,.9)
-	modal.add_child(surface)
-	var view:=SubViewport.new()
-	view.disable_3d=true
-	view.size=Vector2i(1600,900)
-	view.render_target_update_mode=SubViewport.UPDATE_ALWAYS
-	surface.add_child(view)
-	var editor=preload("res://modules/letter_office/studio/editor.gd").new()
-	editor.name="MaterialWorkbench";editor.office=self
-	editor.shelf_open=not with_tools;editor.tools_open=with_tools
-	view.add_child(editor)
-
-func close_studio(editor)->void:
-	if busy:return
-	busy=true
-	if editor.paint.active:editor.paint.end()
-	if editor.doodle_drawing:editor.finish_doodle()
-	if editor.dragging or editor.glue_drawing:
-		editor.dragging=false
-		editor.glue_drawing=false
-		editor.changed()
-	editor.select(null)
-	await editor.flush()
-	while editor.updating:await get_tree().process_frame
-	if save_game():
-		# The close button may still be dispatching into the editor's viewport.
-		finish_studio_close.call_deferred(editor)
-	else:busy=false
-
-func finish_studio_close(editor)->void:
-	if is_instance_valid(editor) and is_instance_valid(modal) and modal.is_ancestor_of(editor):
-		close_modal()
-	busy=false
 
 func open_stock()->void:
 	if busy or is_instance_valid(modal) or is_instance_valid(packing):return
@@ -838,10 +821,6 @@ func step_back()->bool:
 	if is_instance_valid(composer) and is_instance_valid(composer.selected) and composer.selected.cancel_drag():return true
 	if not is_instance_valid(modal) and not is_instance_valid(packing) and tape_work.cancel():return true
 	if is_instance_valid(modal):
-		var editor=modal.find_child("MaterialWorkbench",true,false)
-		if editor:
-			close_studio(editor)
-			return true
 		close_modal()
 		return true
 	if is_instance_valid(packing):

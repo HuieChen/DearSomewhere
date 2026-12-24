@@ -9,6 +9,8 @@ const CutStyle=preload("res://extensions/collage_letter/scripts/v3/cutout_style.
 const Picture=preload("res://extensions/collage_letter/scripts/v3/folio_picture.gd")
 const TEXT_SLOTS:=8
 const PICTURE_SLOTS:=6
+const Binder=preload("res://modules/letter_office/atelier/folio.gd")
+var binding:Texture2D
 var inline_folio:=false
 var paper_background:Node2D
 var data:Dictionary={}
@@ -19,6 +21,7 @@ var paper_face:SubViewport
 func _ready()->void:
  mouse_exited.connect(_browse.bind(-1))
  focus_exited.connect(_browse.bind(-1))
+ if inline_folio:return
  paper_face=SubViewport.new()
  paper_face.size=Vector2i(size)
  paper_face.disable_3d=true
@@ -53,16 +56,14 @@ static func last_page(entry:Dictionary)->int:
 
 func region_rect(index:int) -> Rect2:
  var local:int=index%slots_per_page
- if _book_page():
-  if _short_lines():
-   # Three narrow words on either side of a longer pair. The inside
-   # margin follows the stitched spine of open_folio.webp.
-   if local in [3,4]:return Rect2(89+(local-3)*210,226,192,82)
-   var col:int=local if local<3 else local-5
-   return Rect2(66+col*150,121 if local<3 else 332,138,82)
-  return Rect2(62+(local%2)*227,126+(local/2)*78,218,72)
- if slots_per_page==TEXT_SLOTS:return Rect2(63+(local%2)*226,106+(local/2)*84,220,74)
- if inline_folio:return Rect2(63+(local%2)*226,112+(local/2)*111,220,96)
+ if inline_folio:
+  # Each leaf has its own usable print area. No word can cross the rings.
+  var rows:=4 if slots_per_page==TEXT_SLOTS else 3
+  var stride:=79 if rows==4 else 105
+  var top:=99
+  if data.cuts.size()<=4:top+=60
+  if data.cuts.size()<=2:top+=40
+  return Rect2(18+(local%2)*240,top+(local/2)*stride,201,stride-6)
  return Rect2(30+(local%2)*254,198+(local/2)*86,241,62)
 func visible_indices() -> Array:
  var first:int=page*slots_per_page
@@ -110,9 +111,6 @@ func path(index:int) -> Array:
 func _book_page()->bool:
  return inline_folio and slots_per_page==TEXT_SLOTS and data.get("cuts",[]).size()>=8 and data.cuts[0].get("book_print",false)
 
-func _short_lines()->bool:
- return Text.locale=="zh" and data.id in ["hometown","rush_days","common","neighbor","thanks","coast"]
-
 func _word_size(index:int,face:Font,word:String)->int:
  var limit:=region_rect(index).size.x-28
  var point:int=[32,29,31,32,30,29,32,30][index%8]
@@ -137,23 +135,6 @@ func _hit(index:int,at:Vector2)->bool:
  if _book_page():return _paper_rect(index).grow(6).has_point(at)
  return region_rect(index).has_point(at)
 
-func _reader_title(title:String)->void:
- var cn:=Text.locale=="zh"
- var face:Font=CutStyle.BRUSH if cn else CutStyle.PEN
- var point:=40
- if data.has("source_url"):title=title.get_slice(" · ",0)
- while point>22 and face.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,point).x>347:point-=1
- draw_string(face,Vector2(68,56),title,HORIZONTAL_ALIGNMENT_LEFT,347,point,Color("254d47"))
- var note:=description().replace("\n","  ")
- var note_size:=18
- var end:=70+face.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,point).x
- var beside:=end+CutStyle.READER.get_string_size(note,HORIZONTAL_ALIGNMENT_LEFT,-1,note_size).x<407
- var note_pos:=Vector2(end+16,54) if beside else Vector2(70,80)
- while note_size>13 and CutStyle.READER.get_string_size(note,HORIZONTAL_ALIGNMENT_LEFT,-1,note_size).x>421:note_size-=1
- draw_string(CutStyle.READER,note_pos,note,HORIZONTAL_ALIGNMENT_LEFT,421,note_size,Color("77583f"))
- draw_string(FONT,Vector2(420,51),str(page+1)+" / "+str(page_count()),HORIZONTAL_ALIGNMENT_RIGHT,79,18,Color("84674f"))
- draw_line(Vector2(68,96),Vector2(501,96),Color("966b4366"),1,true)
-
 func _caption_lines(note:String,point:int)->PackedStringArray:
  var fields:=note.split("\n",false)
  if fields.size()<2:return fields
@@ -168,33 +149,37 @@ func _caption_lines(note:String,point:int)->PackedStringArray:
    best=PackedStringArray([left,right])
  return best
 
+func _compact_note(lines:PackedStringArray)->String:
+ # Keep the sender and recipient on their own lines. Join only the final phrase.
+ return "\n".join(lines.slice(0,3))+"\n"+" ".join(lines.slice(3))
+
 func _folio_heading(title:String)->void:
  if data.has("source_url"):title=title.get_slice(" · ",0)
  var heading:Font=CutStyle.BRUSH if Text.locale=="zh" else CutStyle.PEN
- var point:=34
- var space:=344 if page_count()>1 else 430
- while point>18 and heading.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,point).x>space:point-=1
- draw_string(heading,Vector2(68,47),title,HORIZONTAL_ALIGNMENT_LEFT,space,point,Color("254d47"))
+ var point:=29
+ while point>14 and heading.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,point).x>201:point-=1
+ draw_string(heading,Vector2(18,51),title,HORIZONTAL_ALIGNMENT_CENTER,201,point,Binder.INK)
  if page_count()>1:
-  draw_string(FONT,Vector2(420,47),str(page+1)+" / "+str(page_count()),HORIZONTAL_ALIGNMENT_RIGHT,79,18,Color("84674f"))
- var source:=description()
- var note:="  ·  ".join(source.split("\n",false))
- var small:=19
- while small>16 and FONT.get_string_size(note,HORIZONTAL_ALIGNMENT_LEFT,-1,small).x>416:small-=1
- if source.contains("\n") and FONT.get_string_size(note,HORIZONTAL_ALIGNMENT_LEFT,-1,small).x>416:
-  var lines:=_caption_lines(source,small)
-  for i in lines.size():
-   draw_string(FONT,Vector2(68,67+20*i),lines[i],HORIZONTAL_ALIGNMENT_LEFT,416,small,Color("6c513e"))
- elif FONT.get_string_size(note,HORIZONTAL_ALIGNMENT_LEFT,-1,small).x>416:
-  draw_multiline_string(FONT,Vector2(68,67),note,HORIZONTAL_ALIGNMENT_LEFT,416,small,TextServer.BREAK_MANDATORY|TextServer.BREAK_WORD_BOUND,Color("6c513e"),2)
- else:draw_string(FONT,Vector2(68,77),note,HORIZONTAL_ALIGNMENT_LEFT,416,small,Color("6c513e"))
- draw_line(Vector2(68,96),Vector2(501,96),Color("966b4366"),1,true)
+  draw_string(FONT,Vector2(18,77),str(page+1)+" / "+str(page_count()),HORIZONTAL_ALIGNMENT_CENTER,201,17,Binder.INK)
+ var lines:=description().split("\n",false)
+ var note:="\n".join(lines) if lines.size()<=4 else _compact_note(lines)
+ var small:=18
+ var flags:=TextServer.BREAK_MANDATORY|TextServer.BREAK_WORD_BOUND|TextServer.BREAK_ADAPTIVE
+ while small>12 and FONT.get_multiline_string_size(note,HORIZONTAL_ALIGNMENT_LEFT,200,small,-1,flags).y>72:small-=1
+ var offset:=maxf(14,(92-FONT.get_multiline_string_size(note,HORIZONTAL_ALIGNMENT_LEFT,200,small,-1,flags).y)*.5)
+ draw_multiline_string(FONT,Vector2(258,offset+FONT.get_ascent(small)),note,HORIZONTAL_ALIGNMENT_LEFT,200,small,4,Color("655340"),flags)
+ for x in [18,258]:
+  if data.cuts.size()<=4:
+   for y in range(131,398,37):
+    draw_line(Vector2(x+5,y),Vector2(x+196,y),Color("9caeab40"),1)
+  for y in [92,418]:draw_line(Vector2(x,y),Vector2(x+201,y),Color("809e956f"),1.25,true)
 
 func _draw() -> void:
- # Paint only the remaining strips: cut-outs really reveal the desk below.
- # Draw a perforated sheet as strips around each cut, leaving genuine holes.
- if not paper_face:return
- if not inline_folio:_remaining_sheet()
+ if inline_folio:
+  if binding:
+   preload("res://modules/letter_office/desk_ink.gd").shadow(self,Rect2(8,7,460,451),2)
+   Binder.draw_binding(self,binding)
+ elif paper_face:_remaining_sheet()
  _draw_clippings()
 
 func _remaining_sheet()->void:
@@ -215,8 +200,7 @@ func _remaining_sheet()->void:
 
 func _draw_clippings()->void:
  var title:=str(data.get("title_en",data.title)) if Text.locale=="en" else Text.show(str(data.title))
- if _book_page():_reader_title(title)
- elif inline_folio:_folio_heading(title)
+ if inline_folio:_folio_heading(title)
  else:
   draw_string(FONT,Vector2(33,44),title,HORIZONTAL_ALIGNMENT_LEFT,size.x-66,24,Color("455c56"))
   draw_multiline_string(FONT,Vector2(34,76),description(),HORIZONTAL_ALIGNMENT_LEFT,size.x-70,18,3,Color("6a6657"),2)
