@@ -539,6 +539,12 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
     # Don't describe a hidden page or ask an already settled question.
     # Irene's envelope must stay closed during the address check.
     var step:Dictionary=journey.current_step()
+    # Reading belongs to the paper on the counter. The bag stays a
+    # separate action, including for Anne's private mail.
+    var counter_letter:bool=host.view=="post_office_room" and host.post_office_room_index==0 \
+        and (journey.token()=="grandmother:2" or (step.get("kind")=="read" and step.get("place")=="post_office")) \
+        and campaign._morning_seen() and not campaign._awaiting_pickup() \
+        and (not step.has("pull_sheet") or journey.may_extract(journey.token()))
     var here:bool=campaign.can_inspect_here() or (host.view in host.SHOP_INTERIORS and host.view==step.get("place",""))
     if here and not investigation.is_empty() and not campaign._awaiting_pickup() and journey.token()!="war_letter:0":
         var seen:Array=journey.work(active_id).get("answer",{}).get("seen",[])
@@ -629,7 +635,7 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
             var label_text:String = host._bag_mail_label(mail_ids[entry],journey.event(mail_ids[entry]))
             var pick:=_link_row(paper,i,"FindMail_"+mail_ids[entry],rows[entry])
             pick.accessibility_name = host._tr("在背包里看%s","Find %s in the bag") % label_text
-            if entry==0 and (nearby!=null or not counter_label.is_empty() or journey.token()=="music_found:0" or campaign.task_room()>=0 or not campaign.task_stairs().is_empty()):
+            if entry==0 and (counter_letter or nearby!=null or not counter_label.is_empty() or journey.token()=="music_found:0" or campaign.task_room()>=0 or not campaign.task_stairs().is_empty()):
                 action_row=pick
             else:
                 pick.pressed.connect(host._bag.bind(mail_ids[entry],true,true))
@@ -722,13 +728,12 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
     if current_slot>=0 and mail_ids[0].is_empty():
         var at_counter:bool=host.view=="post_office_room" and host.post_office_room_index==0
         var pickup:bool=at_counter and campaign._morning_seen() and campaign._awaiting_pickup()
-        var letter:bool=at_counter and journey.token() in ["grandmother:2","grandmother:3"]
-        if action_name!="TasksToBag" or pickup or letter or nearby!=null:
+        if action_name!="TasksToBag" or pickup or counter_letter or nearby!=null:
             action_row=_link_row(paper,current_slot,"FollowTask",rows[0])
-            if action_name=="TasksToBag":
-                next_action=campaign.open_current
-                caption_text=rows[0]
     if action_row!=null:
+        if action_name=="TasksToBag":
+            next_action=campaign.open_current
+            caption_text=rows[0]
         if nearby!=null:
             next_action=_follow_nearby.bind(campaign,root,nearby)
             caption_text=rows[0]

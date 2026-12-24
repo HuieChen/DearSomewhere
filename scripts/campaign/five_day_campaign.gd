@@ -2202,11 +2202,11 @@ func _referral_words(token:String,person:String)->Array:
 const WITNESS_NOTES := {
     "mayor:1":{
         "咸鱼":["社区中心的\n圆戳","Community\ncenter stamp"],
-        "Maya":["社区中心寄的\n借书单上有爪印","Paw print on a\ncommunity\ncenter slip"]},
+        "Maya":["社区中心寄的\n借书单上有爪印","Loan slip from\nthe community\ncenter"]},
     "offer:1":{
         "Maya":["试笔纸上的\n一排小鸭子","A row of ducks\non scrap paper"],
-        "咸鱼":["常在海阶楼下\n画画的姑娘","Sketching at\nSea Steps"],
-        "cici":["海阶楼下的\n小黄鸭鞋","Duck shoes at\nSea Steps"]},
+        "咸鱼":["海阶居民楼前\n画画的姑娘","Sketching at\nSea Steps"],
+        "cici":["海阶居民楼下的\n小黄鸭鞋","Duck shoes at\nSea Steps"]},
     "returned_mayor:1":{"咸鱼":["昨天那根骨头\n是给谁的？","Who got\nyesterday’s\nbone?"]},
     "cat_letter:1":{
         "咸鱼":["海阶的两家人\n都摆了猫碗","Two cat bowls\nat Sea Steps"],
@@ -2250,7 +2250,7 @@ func _witness_task(token:String,work:Dictionary,brief:bool)->String:
     if token=="anonymous:3":
         if work.get("read_shop_note",false) and journey.current_step().place=="community_center":
             speaker="塔罗店便条" if not en else "Shop note"
-            note=["周三下午在\n社区中心摆桌","Wed afternoon\nCommunity\ncenter"]
+            note=["周三下午在\n社区中心摆桌","Community\ncenter on\nWed afternoon"]
         elif speaker.is_empty() and not _cook_memory(en==1).is_empty():
             speaker="咸鱼"
             note=["夏透明用蓝布\n包着一副牌","Xia Touming’s\nblue cloth"]
@@ -3386,6 +3386,8 @@ func _counter_direction()->String:
     if _awaiting_pickup():return host._tr("到左边柜台取信","Collect mail at the left counter")
     var step:Dictionary=journey.current_step()
     if token=="war_letter:1":return host._tr("回左边柜台看艾琳的信","Irene’s letter at the left counter")
+    if token=="grandmother:2" or (step.get("place","")=="post_office" and step.get("kind","")=="read"):
+        return host._tr("回左边柜台看信","Read at the left counter")
     if not counter_work_label().is_empty() or (step.get("place","")=="post_office" and step.get("kind","")=="inspect"):
         return host._tr("回左边的分信柜台","Return to the left counter")
     return ""
@@ -3634,6 +3636,18 @@ func _task_summary()->String:
     var item:Dictionary=journey.event(id)
     var current:Dictionary=journey.current_step()
     var place:=str(current.get("place",""))
+    if journey.token() in ["grandmother:3","visible:0","last_letter:1"]:
+        if not at("post_office"):
+            return host._tr("回邮局柜台看信","Post office counter")
+        var reading:Dictionary=journey.work(id).get("answer",{})
+        if not reading.get("seen",[]).is_empty():return host._tr("接着读上次那页","Continue reading")
+        if journey.token()=="grandmother:3":return host._tr("读外婆的信","Read Grandma’s letter")
+        if journey.may_extract(journey.token()):
+            if reading.get("extracted",false):return host._tr("读申请资料","Read the form") if id=="visible" else host._tr("读写给 Anne 的信","Read Anne’s mail")
+            if reading.get("flap_open",false):return host._tr("捏住纸边抽出来","Pull out the paper")
+            return host._tr("拆开申请资料","Open the application") if id=="visible" else host._tr("拆开「Anne 亲启」","Open Anne’s mail")
+    if journey.token()=="old_quarrel:4" and at("post_office"):
+        return host._tr("取回暂存的旧信","Pick up the held letter")
     if journey.token()=="returned_mayor:3" and not host.modal is Paper:
         if not at(place) or host.post_office_room_index==0 or journey.work(id).get("answer",{}).get("actions",[]).is_empty():
             return map_letter_note()

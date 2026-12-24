@@ -348,7 +348,17 @@ func run()->void:
         for page in 10:
             if node("ReadDialogue")==null:break
             await click(host.modal.advance_name)
+        var slip_note:String=host.campaign._short_task(host.campaign._task_summary())
+        var witness_fact:String=host._tr("小鸭子","ducks") if witness=="Maya" else host._tr("海阶","Sea Steps")
+        verify(witness_fact in slip_note and host._tr("晓六","Saturday") not in slip_note,"show only the lead heard from "+witness)
+        verify(host.campaign.route_suggestion().is_empty()==(witness=="咸鱼"),"keep help until the address is known")
+        await settle(.42)
+        var shown_note:=""
+        for row:Label in node("OpenTasks").rows:shown_note+=row.text
+        verify(witness_fact.replace(" ","") in shown_note.replace(" ","") and "…" not in shown_note,"the live slip updates without opening a menu "+witness)
+        await shot("heard-maya" if witness=="Maya" else "heard-xianyu")
     verify(j.load_journey() and j.work("offer").get("heard_referrals",[])==["Maya","咸鱼"],"the two heard sources survive reload in order")
+    verify(host._tr("海阶","Sea Steps") in host.campaign._task_summary(),"the useful location survives a reload")
     var sources:Array=host.campaign.map_letter_notes()
     if not await travel("record_store"):quit(1);return
     if not await enter_story_shop("record_store"):quit(1);return

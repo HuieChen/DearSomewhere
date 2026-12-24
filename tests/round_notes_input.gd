@@ -1,0 +1,198 @@
+extends "res://tests/round_guidance_input.gd"
+## Exercise the actual task paper at the counter with isolated campaign
+## checkpoints. letter_round_wayfinding also earns referrals through play.
+
+func checkpoint(token:String,heard:Array=[])->void:
+    var id:=token.get_slice(":",0)
+    var index:=token.get_slice(":",1)
+    setup_step(id,int(index))
+    var c=host.campaign
+    var record:Dictionary=c.journey.state.events[id]
+    if token=="cici_forward:2":
+        record.choices["1"]={"entry":2,"boundary":3,"door":2,"peeled":true}
+    var field:="heard_directions" if token in c.NEW_ANONYMOUS_WITNESSES else "heard_referrals"
+    record.work[index]={field:heard}
+
+func check_ink(label:String)->String:
+    var c=host.campaign
+    var slip=node("OpenTasks")
+    c._refresh_task_caption()
+    slip.stop_transition()
+    slip._print(c.task_hud_text,false)
+    var shown:PackedStringArray=[]
+    for row:Label in slip.rows:
+        if row.text.is_empty():continue
+        shown.append(row.text)
+        var width:=row.get_theme_font("font").get_string_size(row.text,HORIZONTAL_ALIGNMENT_LEFT,-1,row.get_theme_font_size("font_size")).x
+        verify(width<=row.size.x,"ink inside "+label+" "+row.text)
+    var text:="/".join(shown)
+    print("INK ",label," ",text)
+    verify(not text.is_empty() and "…" not in text,"complete note "+label)
+    return text.replace("/"," ")
+
+# A deliberately away-from-home rendering of each active step. This
+# catches long names and the destination text used after leaving a scene.
+func counter_sweep()->void:
+    for event:Dictionary in host.campaign.journey.catalog.events:
+        for index:int in event.steps.size():
+            if event.steps[index].kind=="retired":continue
+            var token:=str(event.id)+":"+str(index)
+            checkpoint(token)
+            check_ink(token+" counter")
+
+func witness_cases()->void:
+    var c=host.campaign
+    var en:=int(host.preferences.values.language=="en")
+    var days:Dictionary={}
+    for token:String in c.LETTER_REFERRALS:
+        for person:String in c.LETTER_REFERRALS[token]:
+            var tag:=token+" "+person
+            checkpoint(token,[person])
+            var before:Dictionary=c.journey.state.duplicate(true)
+            var ink:=check_ink(tag)
+            days[before.day]=true
+            var quote:String=c.LETTER_REFERRALS[token][person][en]
+            verify(quote in " ".join(c.map_letter_notes()),"keep original testimony "+tag)
+            verify(quote not in ink,"no long speech on the folded slip "+tag)
+            verify(c.route_suggestion().is_empty()==(person!=c.OPEN_LEADS.get(token,"")),"help only while direction unresolved "+tag)
+            verify(c.journey.state==before,"reading does not add evidence "+tag)
+    verify(days.size()==5,"witnesses on all five days")
+    for token:String in c.RETURN_VISITS:
+        checkpoint(token)
+        var brief:=check_ink(token)
+        var name:String=preload("res://scripts/rebuild/final_paper_map.gd").DESTINATION_NAMES[c.journey.current_step().place][en]
+        verify(name.replace(" ","") in brief.replace(" ",""),"known stop "+token)
+        verify(c.RETURN_VISITS[token][en] in c._task_summary(),"unfinished action "+token)
+    for token:String in ["returned_mayor:1","rae:1"]:
+        checkpoint(token)
+        var brief:=check_ink(token)
+        if en:verify("’ s" not in brief,"keep possessives together "+token)
+
+func offer_detour()->void:
+    var c=host.campaign
+    checkpoint("offer:1",["Maya"])
+    var before:Dictionary=c.journey.state.duplicate(true)
+    var ink:=check_ink("Maya first")
+    verify(host._tr("鸭","duck") in ink and host._tr("海阶","Sea Steps") not in ink,"Maya knows the sketch, not the address")
+    await settle(.55)
+    await shot("ducklings")
+    if await click("OpenTasks"):
+        await settle(.4)
+        await shot("optional")
+        if await click("AskForDirection"):
+            await settle(.36)
+            verify(host.modal.get_meta("asked_route",false),"request a second opinion")
+            await shot("ask")
+        await key(KEY_ESCAPE)
+        await settle(.26)
+        verify(before==c.journey.state,"requesting a lead changes no work")
+    for order in [["Maya","咸鱼"],["咸鱼","Maya"]]:
+        checkpoint("offer:1",order)
+        ink=check_ink(str(order))
+        verify(host._tr("海阶","Sea Steps") in ink and host._tr("晓六","Saturday") not in ink,"remember an address without solving the delivery")
+        verify(c.route_suggestion().is_empty() and c.map_letter_notes().size()==2,"both accounts survive, no circular hint")
+    await settle(.36)
+    await shot("address")
+
+func wednesday()->void:
+    var c=host.campaign
+    checkpoint("anonymous:3")
+    var progress:Dictionary=c.journey.state.events.anonymous
+    progress.choices["0"]={"first":1}
+    verify(host._tr("夏透明","Xia Touming") not in c._task_summary(),"no unheard name")
+    progress.choices["2"]={"heard":true}
+    verify(host._tr("夏透明","Xia Touming") in check_ink("kitchen"),"heard at the truck")
+    verify(not c.route_suggestion().is_empty(),"cooking story does not say where to go")
+    progress.work["3"].read_shop_note=true
+    verify(host._tr("周三","Wed") in check_ink("Wednesday"),"read notice replaces older account")
+    verify(c.route_suggestion().is_empty() and c.map_letter_notes().size()==2,"shop lead and food story both retained")
+    await settle(.36)
+    await shot("wednesday")
+
+func open_from_row(token:String,row_name:String)->void:
+    checkpoint(token)
+    var j=host.campaign.journey
+    check_ink(token+" closed")
+    if not await click("OpenTasks"):return
+    await settle(.32)
+    verify(node("TasksToBag")!=null,"the separate bag shortcut stays available "+token)
+    if not await click(row_name):return
+    await settle(.55)
+    var envelope=node("DrawOutLetter")
+    if verify(envelope!=null and not envelope.opened,"the row finds the sealed envelope "+token):
+        verify(not j.work(j.current_id()).get("answer",{}).get("extracted",false),"no automatic extraction "+token)
+        await shot("counter-"+j.current_id())
+        await click_at(envelope.get_global_transform()*envelope.grip())
+        await settle(.35)
+    await key(KEY_ESCAPE)
+    await wait_ready()
+    verify(j.token()==token,"putting down a letter never delivers it "+token)
+    verify(host._tr("抽","Pull") in host.campaign._task_summary(),"the flap position is remembered "+token)
+
+func return_to_mail()->void:
+    var c=host.campaign
+    await switch_room(true)
+    for token:String in ["grandmother:2","grandmother:3","war_letter:1","visible:0","last_letter:1"]:
+        checkpoint(token)
+        var ink:=check_ink(token+" right")
+        verify(host._tr("左","left") in ink and c.task_room()==0,"return to the physical counter "+token)
+    await settle(.36)
+    await shot("mail-on-left")
+    var before:Dictionary=c.journey.state.duplicate(true)
+    if await click("OpenTasks"):
+        await settle(.3)
+        if await click("TasksToRoom"):
+            await settle(1.0)
+            verify(host.post_office_room_index==0 and c.journey.state==before,"return to counter without opening Anne’s mail")
+    await open_from_row("visible:0","FindMail_visible")
+    await open_from_row("last_letter:1","FollowTask")
+    for token:String in ["visible:0","last_letter:1"]:
+        checkpoint(token)
+        var work:Dictionary=c.journey.state.events[token.get_slice(":",0)].work[token.get_slice(":",1)]
+        verify(host._tr("拆","Open") in check_ink(token),"start sealed "+token)
+        work.answer={"flap_open":true}
+        verify(host._tr("抽","Pull") in check_ink(token),"return with open flap "+token)
+        work.answer.extracted=true
+        verify(host._tr("读","Read") in check_ink(token),"return to pulled sheet "+token)
+        work.answer={"seen":[0]}
+        verify(host._tr("接着读","Continue") in check_ink(token),"resume legacy read page "+token)
+    await settle(.36)
+    await shot("reading")
+
+func run()->void:
+    root.mode=Window.MODE_WINDOWED
+    root.unfocusable=true
+    root.size=Vector2i(960,540)
+    root.content_scale_size=Vector2i(1600,900)
+    root.content_scale_mode=Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+    host=Host.new()
+    host.allow_display_changes=false
+    root.add_child(host)
+    host.preferences.values.language="en" if "--english" in OS.get_cmdline_user_args() else "zh"
+    host.preferences.values.text_speed="instant"
+    host.core.new_game()
+    var j=host.campaign.journey
+    j.path="user://qa/round-notes.json"
+    j.new_journey()
+    j.state.intro_seen=true
+    fresh=j.state.duplicate(true)
+    setup_step("offer",1)
+    host._post_office_room(0)
+    await wait_ready()
+    counter_sweep()
+    witness_cases()
+    await offer_detour()
+    await wednesday()
+    checkpoint("xanni:1")
+    check_ink("back to the counter")
+    await settle(.36)
+    await shot("photo")
+    await return_to_mail()
+    await settle(1.2)
+    host.sound.shutdown()
+    await settle(.44)
+    host.queue_free()
+    await process_frame
+    await process_frame
+    print("ROUND NOTES ",checks," errors ",errors)
+    quit(0 if errors.is_empty() else 1)
