@@ -3479,6 +3479,14 @@ func wait_for_pending_save()->void:
         await get_tree().process_frame
 
 func checkpoint_for_quit()->bool:
+    if is_instance_valid(case_page) and case_page.repair_failed:
+        # A close queued during a rejected repair must leave the retry visible.
+        case_page.repair_failed=false
+        return false
+    # The insert already verified this exact position. Preserve any new
+    # observations through the regular checkpoint path.
+    if expected_token=="offer:0" and answer.has("leaf") and answer==controller.journey.work(event_id).get("answer",{}):
+        return true
     if kept_letter:return true
     var work:=find_child("SealedAddressWork",true,false)
     if is_instance_valid(work):
@@ -3515,7 +3523,7 @@ func _close_recorded()->void:
         if waiting_mail and return_to_bag:controller.host._bag(event_id,false,true)
 
 func _submit()->void:
-    if locked:return
+    if locked or (table_saving and is_instance_valid(case_page)):return
     if expected_token=="grandmother:3" and is_instance_valid(reading_stack) and reading_stack.lifted:return
     if table_saving and step.get("desk_work","")=="forward":
         if not close_after_table:_file_after_mark=true

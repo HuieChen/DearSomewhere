@@ -22,6 +22,8 @@ var zoom:Button
 var panning:=false
 var item:Array
 var idle:Timer
+var _pending_move:Dictionary={}
+var repair_failed:=false
 const SCENES={
     "repair":preload("res://scripts/puzzles/repair.gd"),
     "register":preload("res://scripts/puzzles/register.gd"),
@@ -144,15 +146,23 @@ func localize()->void:
     refresh()
 
 func play(cue:String)->void:
+    if cue=="stamp" and not _pending_move.is_empty():return
     if cue!="":paper.sound.play(cue,-5.0 if cue!="stamp" else -2.0)
 
 func refresh()->void:
-    detail.text=leaf.message()
+    # changed fires after the leaf updates its undo stack. Associate it with
+    # this exact move, including a reset or undo made during the last write.
+    if not _pending_move.is_empty() and not _pending_move.has("history"):
+        _pending_move.history=leaf._past.duplicate()
+        _pending_move.stage=leaf._stage
+    var confirming:bool=_pending_move.get("complete",false)
+    detail.text="" if confirming else leaf.message()
     if is_instance_valid(note_paper):note_paper.visible=not detail.text.is_empty()
     detail.add_theme_font_size_override("font_size",21 if detail.text.length()>(115 if leaf.english else 62) else 24)
     guide.text=paper._tr("帮我一步","Help me") if leaf._stage>=3 else paper._tr("提示","Hint")+("  %d/3"%leaf._stage if leaf._stage else "")
-    undo.disabled=leaf._past.is_empty()
-    reset.disabled=leaf.d.is_empty()
+    undo.disabled=confirming or leaf._past.is_empty()
+    reset.disabled=confirming or leaf.d.is_empty()
+    guide.disabled=confirming
     for b in [guide,undo,reset]:UI.fit_action(b,23)
     idle.start(35)
 
@@ -168,11 +178,60 @@ func checkpoint(data:Dictionary,complete:bool)->bool:
         if item[0]=="H1":paper.answer.exterior_restored=true
         if item[0] in ["A2","R1"] and 0 not in paper.answer.seen:
             paper.answer.seen.append(0)
+    if item[0]=="A2" and not paper.kept_letter:
+        var running:=not _pending_move.is_empty()
+        _pending_move={"answer":paper.answer.duplicate(true),"complete":complete}
+        if not running:_save_moves(old)
+        return true
     if paper._persist():return true
     paper.answer=old
     return false
 
+# Like the register, preserve the last verified position while the player
+# handles the next piece. Only one worker owns the journey file at a time.
+func _save_moves(stable:Dictionary)->void:
+    var history:=leaf._past.duplicate()
+    var stage:=leaf._stage
+    repair_failed=false
+    paper.table_saving=true
+    # Leaf.run updates the undo stack after its checkpoint callback returns.
+    await get_tree().process_frame
+    while is_inside_tree():
+        var move:=_pending_move
+        var saved:bool=await paper.controller.journey.remember_table(get_tree(),paper.event_id,paper.expected_token,move.answer,paper.waiting_mail)
+        if not is_inside_tree():return
+        if not saved:
+            _pending_move={}
+            paper.table_saving=false
+            paper.close_after_table=false
+            repair_failed=true
+            paper.answer=stable
+            leaf.cancel_hand()
+            leaf.reset_transient()
+            leaf.d=stable.get("leaf",{}).duplicate(true)
+            leaf._result=""
+            leaf._past=history
+            leaf._stage=stage
+            leaf.note(paper._tr("保存失败，请重试。","Couldn’t save. Try again."),"")
+            refresh()
+            return
+        stable=move.answer
+        history=move.history
+        stage=move.stage
+        if not is_same(move,_pending_move):continue
+        _pending_move={}
+        paper.table_saving=false
+        if move.complete:
+            play("stamp")
+            refresh()
+            filed()
+        if paper.close_after_table:
+            paper.close_after_table=false
+            put_back()
+        return
+
 func filed()->void:
+    if not _pending_move.is_empty():return
     idle.stop()
     for control in [undo,guide,reset]:control.hide()
     var done:=UI.paper_action(self,_done_label(),Rect2(1196,752,286,64),_return_record,true)
@@ -191,6 +250,9 @@ func _return_record()->void:
 func put_back()->void:
     if not is_instance_valid(paper) or paper.case_page!=self:return
     leaf.cancel_hand()
+    if not _pending_move.is_empty():
+        paper.close_after_table=true
+        return
     paper.case_page=null
     paper.surface.process_mode=Node.PROCESS_MODE_INHERIT
     paper.surface.show()

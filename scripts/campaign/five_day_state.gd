@@ -1131,10 +1131,13 @@ func _begin_snapshot(operation:String,id:String="",answer:Dictionary={})->Letter
     return job
 
 # Wait for a verified draft without blocking the renderer or racing an arrival.
-func remember_table(tree:SceneTree,id:String,expected:String,answer:Dictionary)->bool:
+func remember_table(tree:SceneTree,id:String,expected:String,answer:Dictionary,exterior:=false)->bool:
     while _letter_write!=null:
         await tree.process_frame
-    if not available(id) or state.events[id].done or token(id)!=expected:return false
+    if token(id)!=expected:return false
+    if exterior:
+        if waiting_exterior(id).is_empty():return false
+    elif not available(id) or state.events[id].done:return false
     return await finish_arrival(tree,_begin_snapshot("table",id,answer))
 
 # The handoff, label, unfolding and resealing each commit with the location.
