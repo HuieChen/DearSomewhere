@@ -3342,6 +3342,7 @@ func _short_task(full:String)->String:
             if next_item>=0 and next_item<EVENING_DIRECTIONS[night-1].size():
                 var direction:Array=EVENING_DIRECTIONS[night-1][next_item]
                 return host._tr(direction[0],direction[1])
+            if journey.can_sleep():return host._tr("点床休息","Select the bed")
             return full
         if host.view=="post_office_room":
             if host.post_office_room_index==0:return host._tr("去右间\n楼梯在书桌旁","Right room\nStairs by desk")
