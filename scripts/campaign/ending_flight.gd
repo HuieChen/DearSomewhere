@@ -66,6 +66,8 @@ var crease_ink:=1.0
 var promenade:=0.0
 var journal_pass:=Vector2(121.0,136.0)
 var portrait_passes:Array[Vector2]=[]
+var profile_passes:Array[Vector2]=[]
+var shoulder_pass:=Vector2(INF,INF)
 var sea_at:=10000.0
 var title_at:=10024.0
 
@@ -87,51 +89,76 @@ func advance(dt:float)->void:
     air_seconds+=dt
     queue_redraw()
 
-# A low-frequency change of wind alters the length of each turn.
-# A delayed sample leads the scenery, not the paper's actual hinges.
+func frame_memories(plan:Array)->void:
+    # Cue clearance from the actual cut list: the English narration lasts
+    # longer. Begin turning before the incoming portrait is visible.
+    var start:=air_seconds
+    journal_pass=Vector2(start+plan[17][0],start+plan[19][0]+1.4)
+    portrait_passes.clear()
+    profile_passes.clear()
+    for pair:Vector2i in [Vector2i(1,4),Vector2i(5,6),Vector2i(9,12)]:
+        var linger:=3.7 if pair.x==5 else 1.4
+        portrait_passes.append(Vector2(start+plan[pair.x][0],start+plan[pair.y][0]+linger))
+    for pair:Vector2i in [Vector2i(2,4),Vector2i(9,10)]:
+        profile_passes.append(Vector2(start+plan[pair.x][0],start+plan[pair.y][0]+1.4))
+    shoulder_pass=Vector2(start+plan[26][0],start+plan[27][0]+1.4)
+
+# The camera trails a glider that first dives for speed and then climbs.
+# Keep the two axes a quarter turn apart, including over portraits.
+static func _phase(t:float)->float:
+    return .71*t+.55*sin(.303*t)+.33*sin(.174*t)
+
 static func breeze(t:float)->Vector2:
-    var p:=t+.89*sin(.243*t)+.44*sin(.094*t)
-    return Vector2(48.0*sin(.331*p)+28.0*sin(.167*t),47.0*sin(.725*p)+32.0*sin(.278*t)+14.0*sin(1.13*t))
+    var p:=_phase(t)
+    return Vector2((107.0+18.0*sin(.247*t))*sin(p)+31.0*sin(.159*t),
+        -(69.0+10.0*sin(.223*t))*cos(p)+19.0*sin(.283*t))
 
 func _coast(t:float)->Transform2D:
-    var u:=smoothstep(.0,3.7,t)
+    var u:=smoothstep(.0,2.55,t)
     var arc:=breeze(t)
     var long_toss:=smoothstep(sea_at,sea_at+8.7,t)*(1.0-smoothstep(title_at-10.0,title_at-1.0,t))
     var letters:=smoothstep(title_at-5.6,title_at+1.0,t)
     var landing:=smoothstep(16.0,27.6,promenade)
     var w:=sin(.342*t+.42*sin(.654*t))
-    var height:=219.0+30.0*w+arc.y
-    var drift:=Vector2(1063.0+arc.x,height)
+    var drift:=Vector2(1057.0+arc.x,228.0+arc.y)
     # The journal and the two close-up profiles fill most of the frame.
     # Let the page pass the right edge of the print, lifting early and
     # taking the following street to come gently back alongside.
-    var inset:=smoothstep(journal_pass.x-10.0,journal_pass.x,t)*(1.0-smoothstep(journal_pass.y,journal_pass.y+20.0,t))
-    drift.x=lerpf(drift.x,1462.0+.28*arc.x,inset)
-    drift.y=lerpf(drift.y,412.0+.56*arc.y,inset)
+    var inset:=smoothstep(journal_pass.x-8.0,journal_pass.x,t)*(1.0-smoothstep(journal_pass.y,journal_pass.y+20.0,t))
+    drift.x=lerpf(drift.x,1413.0+.57*arc.x,inset)
+    drift.y=lerpf(drift.y,407.0+.94*arc.y,inset)
     for band:Vector2 in portrait_passes:
-        var clear:=smoothstep(band.x-3.9,band.x,t)*(1.0-smoothstep(band.y,band.y+4.5,t))
-        drift.y=lerpf(drift.y,127.0+.43*arc.y,clear)
+        var clear:=smoothstep(band.x-3.9,band.x,t)*(1.0-smoothstep(band.y,band.y+7.2,t))
+        drift.y=lerpf(drift.y,147.0+.64*arc.y,clear)
+    for band:Vector2 in profile_passes:
+        var pass_by:=smoothstep(band.x-4.0,band.x,t)*(1.0-smoothstep(band.y,band.y+7.5,t))
+        drift.x=lerpf(drift.x,1334.0+.82*arc.x,pass_by)
+    # Both faces reach the top edge in Maya's close-up. Glide below them.
+    if t>shoulder_pass.x-5.8:
+        var dip:=smoothstep(shoulder_pass.x-5.8,shoulder_pass.x,t)*(1.0-smoothstep(shoulder_pass.y,shoulder_pass.y+6.8,t))
+        drift=drift.lerp(Vector2(1288.0+.89*arc.x,503.0+.85*arc.y),dip)
     drift+=Vector2(96.0,125.0)*long_toss
-    drift=drift.lerp(Vector2(1070.0+arc.x,219.0+arc.y*.49),letters)
-    drift.x+=365.0*smoothstep(14.1,31.2,promenade)-arc.x*landing
-    drift.y-=29.0*landing
+    drift=drift.lerp(Vector2(1070.0+arc.x,224.0+arc.y*.62),letters)
+    drift.x+=385.0*smoothstep(14.1,31.2,promenade)-.94*arc.x*landing
+    drift.y-=26.0*landing
     # The nose carries through the turn. The framing catches up gradually.
-    var headstart:=(1.0-exp(-2.65*t))
-    var at:=(Vector2(1118,128)+Vector2(82,25)*headstart).lerp(drift,u)
-    var natural:=sin(.684*t+.66*sin(.286*t))
-    heading=lerpf(.297,.015+.171*cos(.725*(t+.89*sin(.243*t)+.44*sin(.094*t)))+.097*cos(.278*t)+.046*cos(1.13*t)-.1*landing,u)
-    bank=lerpf(.28,.12+.46*natural+.196*sin(.347*t),u)
+    var headstart:=1.0-exp(-2.0*t)
+    var at:=(Vector2(1118,128)+Vector2(109,33)*headstart).lerp(drift,u)
+    var turn:=_phase(t)
+    heading=lerpf(.297,.013+.217*sin(turn+.18)+.045*cos(.283*t)-.1*landing,u)
+    bank=lerpf(.28,.12+.46*cos(turn-.36)+.196*sin(.347*t),u)
     yaw=lerpf(.15,.36+.13*w+.10*sin(.611*t)+.17*landing,u)
     spine=PI*.5
     unfold=1.422
     cast=0.0
     # One projected mesh throughout. The near bank over the water opens
     # towards the viewer. Only the last light lets the plane dwindle away.
-    var length:=lerpf(width*.235,122.0+18.0*sin(.414*t)+12.0*w,u)
+    var recede:=smoothstep(.0,3.7,t)
+    var length:=lerpf(width*.235,122.0+18.0*sin(.414*t)+12.0*w,recede)
     length+=76.0*long_toss-16.0*inset
     length=lerpf(length,99.0+11.0*w,letters)
     length=lerpf(length,51.0,landing)
-    length*=1.0+.07*u
+    length*=1.0+.07*recede
     crease_ink=0.0
     return Transform2D(heading,Vector2.ONE*length/width,0.0,at)
 

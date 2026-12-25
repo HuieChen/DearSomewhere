@@ -15,6 +15,9 @@ const OFFICE:=ROOT+"post_office_20261120/post_office_base_no_clock.png"
 const PAGE:=ROOT+"opening_20261204/desk_last_frame.webp"
 const MORNING:=STREET+"residential_morning.png"
 const NOON:=STREET+"community_noon.png"
+const STORES:=ROOT+"coastal_shop_interiors_20261206/"
+const TRUCK:=ROOT+"food_truck_20261206/"
+const DAWN:=TRUCK+"room.webp"
 const PRINTS:=ROOT+"grandma_photos_20261206/"
 const SKY=preload("res://scripts/rebuild/street_clouds.gdshader")
 const Birds=preload("res://scripts/rebuild/street_bird_motion.gd")
@@ -177,7 +180,7 @@ func _cut(n:int,offset:float,file:String,x:float,z:float,end:float,print_id:="")
     var prop:=""
     var key:=print_id+"_photo"
     if key in game.campaign.journey.state.evidence:
-        if print_id=="theo":prop=PRINTS+key+".png"
+        if print_id in ["theo","last"]:prop=PRINTS+key+".png"
         else:
             file=PRINTS+key+".png"
             # Fit the actual print, holding enough air above the hairline.
@@ -204,34 +207,37 @@ func _edit()->void:
         first_length[row[0]]=float(row[2])-float(row[1])
     _cut(1,-starts[1],LOFT,.58,1.19,1.04)
     _cut(2,-.25,SLEEP,.46,1.04,1.10,"childhood")
-    _cut(3,-.76,LOFT,.7,1.48,1.34,"departure")
+    _cut(3,-.76,STREET+"residential_noon.png",.61,1.12,1.04,"departure")
     _cut(3,7.0,FILM+"desk.webp",.45,1.02,1.08)
     _cut(4,-.75,FILM+"shop.webp",.40,1.11,1.04)
     _cut(5,-1.0,FILM+"dusk.webp",.52,1.03,1.09)
-    _cut(5,6.4,FILM+"night.webp",.52,1.09,1.12)
-    _cut(5,11.05,Closing.NIGHT,.609,1.33,1.33)
+    # In English the destination has its own line. Arrive at the house
+    # as Anne starts to imagine an ordinary morning in either language.
+    _cut(5,3.35,STREET+"community_sunset.png",.054,1.09,1.14)
+    _cut(5,8.32 if locale=="en" else 6.72,MORNING,.307,1.13,1.07)
     _cut(6,-1.45,SLEEP,.45,1.0,1.04)
-    _cut(7,-.68,LOFT,.34,1.3,1.14,"young")
+    _cut(7,-.68,NOON,.06,1.18,1.09,"young")
     _cut(7,6.0,PAGE,.49,1.05,1.18)
-    _cut(7,12.7,Closing.NIGHT,.609,1.22,1.31)
+    _cut(7,15.9 if locale=="en" else 13.0,FILM+"night.webp",.52,1.05,1.10)
     _cut(8,-.83,FILM+"shop_light.webp",.39,1.34,1.28)
     _cut(9,-.8,OFFICE,.25,1.14,1.02)
-    _cut(9,5.3,MORNING,.865,1.15,1.05)
-    _cut(10,-1.0,FILM+"desk.webp",.52,1.16,1.29)
-    _cut(11,-.9,PAGE,.48,1.24,1.04)
+    _cut(9,5.3,STREET+"residential_noon.png",.865,1.15,1.05)
+    _cut(10,-1.0,STORES+"tarot_shop.webp",.52,1.08,1.18)
+    _cut(11,-.9,OFFICE,.76,1.24,1.04,"last")
     _cut(12,-1.1,LOFT,.68,1.56,1.51,"notebook")
     # Rae is Grandma's partner. This memory belongs to the film even on
     # chapter replay, where the player's photo collection can be empty.
     _cut(13,-1.25,PRINTS+"rae_photo.png",.46,1.24,1.20)
-    _cut(13,first_length[13],LOFT,.64,1.49,1.35,"theo")
-    _cut(14,-1.2,OFFICE,.753,1.04,1.12)
-    _cut(14,5.1,NOON,.89,1.24,1.03)
-    _cut(15,-.9,MORNING,.306,1.18,1.05)
+    _cut(13,first_length[13],STREET+"community_sunset.png",.465,1.14,1.06,"theo")
+    _cut(14,-1.2,STORES+"record_store.webp",.36,1.04,1.12)
+    _cut(14,4.2,STREET+"community_night.png",.89,1.17,1.03)
+    _cut(15,-.9,STREET+"community_morning.png",.243,1.18,1.05)
     _cut(16,-1.0,NOON,.46,1.1,1.18)
-    _cut(16,5.0,NOON,.891,1.12,1.23,"food_truck")
-    _cut(16,11.3,FILM+"shop.webp",.38,1.22,1.05)
-    _cut(17,-1.2,FILM+"shop_light.webp",.41,1.05,1.09,"maya")
-    _cut(17,first_length[17],FILM+"dusk.webp",.53,1.12,1.18)
+    _cut(16,5.0,STREET+"community_morning.png",.69,1.12,1.23,"food_truck")
+    _cut(16,11.1,DAWN,.48,1.18,1.06)
+    plan.back()[5]=TRUCK+"window_morning.webp"
+    _cut(17,-1.2,STORES+"bookstore.webp",.41,1.05,1.09,"maya")
+    _cut(17,first_length[17],Closing.NIGHT,.31,1.12,1.18)
     _cut(18,-1.42,Closing.DUSK,.609,1.28,1.0)
 
 func _prepare(i:int)->void:
@@ -242,7 +248,7 @@ func _prepare(i:int)->void:
         # Windows updates contain the artist's original WebPs without
         # import metadata. Decode them off-thread before each cut, with
         # the same bounded lookahead used for imported textures.
-        if file.begins_with(FILM) and file.ends_with(".webp") and FileAccess.file_exists(file):
+        if file.ends_with(".webp") and FileAccess.file_exists(file):
             if not pending_stills.has(file):
                 Bitmap.prepare_image(file,true,Rect2i(),_still_pixels)
                 pending_stills[file]=true
@@ -394,7 +400,11 @@ func _change(i:int)->void:
         sky.material=breezes[row[1]]
     if row[1]==TABLE:photo.self_modulate=Color(.92,.87,.79)
     var prop:Texture2D=prepared.get(row[5])
-    if row[5]==BOOK and book:
+    if row[1]==DAWN and prop:
+        var morning:=Closing.photo(photo,prop,Rect2(Vector2.ZERO,photo.size))
+        morning.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
+        morning.show_behind_parent=true
+    elif row[5]==BOOK and book:
         book.reparent(current,false)
         book.show()
     elif prop:
@@ -442,7 +452,7 @@ func _pan(item:Control,i:int,t:float)->void:
     # Keep the original focal point while reserving lateral travel through
     # the shot. The two paintings in a dissolve advance in the same direction.
     var width_factor:=frame.size.x/1600.0
-    var distance:=(end-float(row[0]))*(30.0 if print_view else 45.0)
+    var distance:=(end-start)*(30.0 if print_view else 48.0)
     # The photographed prints have different white borders. Pan inside
     # their image areas, without exposing a moving strip of white paper.
     var trim:=Vector2.ZERO
@@ -456,7 +466,7 @@ func _pan(item:Control,i:int,t:float)->void:
             "food_truck_photo.png":trim=Vector2(.147,.111)
         distance=minf(distance,132.0)
     var safe:=1.0-trim.x-trim.y
-    var need:=(1.0+minf(distance/1600.0,.139))/safe
+    var need:=(1.0+minf(distance/1600.0,.16))/safe
     var start_zoom:=maxf(float(row[3]),need/width_factor)
     var end_zoom:=maxf(float(row[4]),need/width_factor)
     var zoom:=lerpf(start_zoom,end_zoom,u)
@@ -478,7 +488,7 @@ func _pan(item:Control,i:int,t:float)->void:
     var x:=lerpf(first+pan*.5,last-pan*.5,u)
     var y:=(900.0-extent.y)*height_bias
     # Let the wind settle as the available overscan runs out.
-    x-=lag.x*.22*smoothstep(0.0,34.0,minf(x-left,right-x))
+    x-=lag.x*.23*smoothstep(0.0,62.0,minf(x-left,right-x))
     y-=lag.y*.27*smoothstep(0.0,52.0,minf(y+extent.y-900.0,-y))
     frame.position=Vector2(clampf(x,left,right),clampf(y,900.0-extent.y,0.0))
     if frame.has_node("Tide"):frame.get_node("Tide").material.set_shader_parameter("weather_time",t)
@@ -508,8 +518,7 @@ func _image(t:float)->void:
         waiting_for_view=false
         _change(index+1)
     if index+1<plan.size() and t>=plan[index+1][0]-5.0:_prepare(index+1)
-    # The last painted dusk is shorter than our loading window. Start the
-    # wide coast while the shop is steady, outside the next dissolve.
+    # Start preparing the last panorama before the short night shot.
     if index==plan.size()-3 and t>=plan[index+1][0]-2.0:
         _prepare(index+2)
     if index+1<plan.size():
@@ -521,8 +530,7 @@ func _image(t:float)->void:
         var age:float=t-dissolve_from
         var span:=1.15
         var old:String=plan[index-1][1]
-        if (old==FILM+"night.webp" and plan[index][1]==Closing.NIGHT) or (old==FILM+"shop.webp" and plan[index][1]==FILM+"shop_light.webp"):
-            span=1.39
+        if plan[index][1] in [MORNING,DAWN,Closing.DUSK]:span=1.39
         elif plan[index][1]==TABLE:span=.8
         elif old==TABLE:span=.91
         current.modulate.a=smoothstep(0,span,age)
@@ -660,7 +668,7 @@ func accept_input(e:InputEvent)->bool:
 func _dt()->float:
     if paused or away:return 0.0
     var step:=get_process_delta_time()
-    if phase in ["memories","title","credits"] and step>Engine.time_scale/15.0:
+    if phase in ["lift","memories","title","credits"] and step>Engine.time_scale/15.0:
         return minf(step,Engine.time_scale/30.0)
     return minf(step,.1)
 
@@ -776,10 +784,7 @@ func play(owner_node,letter:Control)->void:
             await get_tree().process_frame
     if not skipped:
         flight.depart(replay,duration,starts[18]-.65)
-        var start:=flight.air_seconds
-        flight.journal_pass=Vector2(start+plan[17][0],start+plan[19][0]+1.4)
-        for pair:Vector2i in [Vector2i(1,3),Vector2i(5,7),Vector2i(9,12),Vector2i(26,28)]:
-            flight.portrait_passes.append(Vector2(start+plan[pair.x][0],start+plan[pair.y][0]+1.4))
+        flight.frame_memories(plan)
         if index<0:_image(0)
         fade.modulate.a=1
         scenery.show()

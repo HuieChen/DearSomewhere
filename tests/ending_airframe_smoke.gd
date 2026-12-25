@@ -2,6 +2,7 @@ extends SceneTree
 ## Sample the production pose at 60 Hz including the two crease boundaries.
 ## Pixel checks and real-clock hitch tests run separately from this test.
 const Flight=preload("res://scripts/campaign/ending_flight.gd")
+const Reel=preload("res://scripts/campaign/ending_reel.gd")
 var errors:=0
 var count:=0
 
@@ -87,13 +88,32 @@ func _initialize()->void:
     page.depart(false,219.0,195.4)
     expect(join.is_equal_approx(page.projection()),"jump from takeoff to the first room")
     for english in [false,true]:
-        var duration:=228.5 if english else 219.0
-        replay.depart(true,duration,205.4 if english else 195.4)
+        var film:=Reel.new()
+        var locale:="en" if english else "zh"
+        var album:=["notebook","childhood_photo","departure_photo","young_photo","last_photo","theo_photo","food_truck_photo","maya_photo"]
+        film.game={"preferences":{"values":{"language":locale}},"campaign":{"journey":{"state":{"evidence":album}}}}
+        film._edit()
+        var unique:={}
+        for shot:Array in film.plan:unique[[shot[1],shot[5]]]=true
+        expect(film.plan.size()==29 and unique.size()==29,"distinct shots with the complete album")
+        expect(film.plan[18][1].ends_with("/rae_photo.png"),"Grandma's partner accompanies the line about love")
+        var duration:=film.duration
+        replay.depart(true,duration,film.starts[18]-.65)
+        replay.frame_memories(film.plan)
+        film.free()
         var last_tip:=Vector2.ZERO
+        var previous_center:=Vector2.ZERO
+        var distances:=PackedFloat64Array()
+        var least_travel:=INF
         for i in range(int(60*(duration+36.0))):
             if i>0:replay.advance(1.0/60)
             replay.promenade=maxf(i/60.0-duration-6.88,0.0)
             var xf:=replay.projection()
+            var distance:=0.0 if i==0 else distances[i-1]+xf.origin.distance_to(previous_center)
+            distances.append(distance)
+            previous_center=xf.origin
+            if i>=60 and replay.promenade<=29.0:
+                least_travel=minf(least_travel,distance-distances[i-60])
             var tip:=xf*replay._project(nose,1)
             var tail:=xf*replay._project(Vector2(replay.width,0),1,false)
             var far:=xf*replay._project(Vector2(replay.width,replay.depth),-1)
@@ -109,6 +129,8 @@ func _initialize()->void:
             for pt:Vector2 in [tip,tail,near,far]:
                 expect(Rect2(0,0,1600,680).has_point(pt),"flight intrudes into subtitles or leaves screen")
                 if i/60.0>=duration:expect(pt.y<355.0 and pt.y>106.0 and pt.x>700.0,"flight through title or names")
+        print("GLIDE ",locale," least one-second travel ",least_travel)
+        expect(least_travel>12.0,"hovering for a second at "+locale)
     page.free()
     replay.free()
     print("PROJECTION min fold span ",narrowest," max corner step ",sweep," coast ratio ",minimum," - ",maximum)
