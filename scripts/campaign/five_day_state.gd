@@ -243,8 +243,8 @@ func _waiting_for_mail(current:Dictionary,id:String)->void:
     if reply not in ["ask","decline"]:return
     if id=="cici_forward":
         var first:Dictionary=current.turns.front()
-        first.zh="给我的呀？我还当是南星的回信呢。你最后用的哪个地址？"
-        first.en="For me? I thought it was the reply for Star South. Which address did you end up using?"
+        first.zh="给我的呀？我还当是南星的回信呢。你怎么认出来的？"
+        first.en="For me? I thought it was the reply for Star South. How did you know?"
         if not current.get("lines",[]).is_empty():current.lines[0]=first.zh
         return
     for turn:Dictionary in current.turns:
@@ -344,6 +344,14 @@ func _restore_entrusted_mail()->void:
     if int(letter.step)==1 and not letter.done:letter.collected=true
 
 func _restore_mail_decisions()->void:
+    # The former register was between inspecting the envelope and delivery.
+    # Preserve the original delivery index and any past completed deliveries.
+    var forwarded:Dictionary=state.events.cici_forward
+    if not forwarded.done and int(forwarded.step)==1:
+        forwarded.step=2
+        forwarded.collected=true
+        forwarded.work.erase("1")
+        state.get("task_marks",{}).get("3",[]).erase("step:cici_forward:1")
     # Naonao opens the envelope herself. An old undecided visit needs her
     # permission first. Resume an actual read or a finished one in place.
     var cat:Dictionary=state.events.cat_letter
@@ -681,6 +689,7 @@ func submit(expected_token:String,answer:Dictionary,place:String,location_snapsh
     var item:=event(id)
     # Keep the photo at index 3 for existing saves and chapter snapshots.
     if expected_token=="recipe:0":progress.step=3
+    if expected_token=="cici_forward:0":progress.step=2
     # Keep the two retired slots in v1 saves. Only the addressee opens it.
     if expected_token in ["cat_letter:1","cat_letter:3"]:
         state.flags.cat_open="naonao"
@@ -1142,7 +1151,7 @@ class LetterWrite:
         match operation:
             "draft":
                 saved=copy.remember("somewhere","answer",message)
-            "forward","unfold","handoff","seal","flyer":
+            "unfold","handoff","seal","flyer":
                 error=copy.submit(step_key,message,"post_office",location)
                 saved=error.is_empty()
             "send":
@@ -1184,7 +1193,7 @@ func _finish_letter(job:LetterWrite)->void:
         "draft":
             if token()=="somewhere:0":
                 state.events.somewhere.work=job.snapshot.events.somewhere.work
-        "forward","unfold","handoff","seal","flyer":
+        "unfold","handoff","seal","flyer":
             var key:="step:"+job.step_key
             var earned:bool=not key in state.get("task_marks",{}).get(str(int(state.day)),[])
             state=job.snapshot
@@ -1228,10 +1237,10 @@ func remember_table(tree:SceneTree,id:String,expected:String,answer:Dictionary,e
     elif not available(id) or state.events[id].done:return false
     return await finish_arrival(tree,_begin_snapshot("table",id,answer))
 
-# The handoff, label, unfolding and resealing each commit with the location.
+# The handoff, flyer, unfolding and resealing each commit with the location.
 # Use the normal validation and backup path on a detached journey.
 const COUNTER_WRITES:={"grandmother:0":"handoff","grandmother:2":"unfold",
-    "offer:0":"flyer","cici_forward:1":"forward","old_quarrel:6":"seal"}
+    "offer:0":"flyer","old_quarrel:6":"seal"}
 
 func file_counter(tree:SceneTree,expected:String,answer:Dictionary,location:Dictionary)->String:
     while _letter_write!=null:

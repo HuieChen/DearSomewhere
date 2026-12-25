@@ -9,7 +9,7 @@ const BEFORE_INPUT:=[
 ]
 const AFTER_INPUT:=[
     "PageNext","MusicCardFold","DayFiveMusicCardFold","SequenceAction",
-    "ListenToggle","PackRotate","SheetAction_0","PeelStub","Register_2","Boundary_3","Door_2",
+    "ListenToggle","PackRotate","SheetAction_0",
     "EchoHole0","EchoHole3","ChooseEnclosure","LedgerMatch2","ReturnDisposition_signed_return",
     "SequenceTarget","Choice_a","Choice_wb17","TurnAddressTicket","Cutout_leaf",
 ]

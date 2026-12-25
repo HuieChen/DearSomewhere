@@ -14,7 +14,6 @@ static func solve(step:Dictionary,variant:int=0)->Dictionary:
         "Parcel shelf index":return {"seen":[0],"ties":["eb17","wa17","wb17","ea17"],"claim_piece":"wb17"}
     if step.has("card_match"):return {"seen":range(step.pages.size()),"card_listened":true,"card_match":step.card_match}
     if step.get("desk_work","")=="inventory":return {"cards":["c4","","c6","c7","m4","m5","m6","m7"],"gap":1,"choice":"box"}
-    if step.get("desk_work","")=="forward":return {"entry":2,"boundary":3,"door":2,"stub_seen":true,"actions":step.actions.duplicate()}
     if step.get("pull_sheet","")=="war_sheet":return {"seen":range(step.pages.size()),"extracted":true}
     match str(step.kind):
         "talk":return {"heard":true}
@@ -49,9 +48,9 @@ func alternate_round(state:State,variant:int)->void:
                 check(state.collect_mail("cici_forward",["war_letter","cici_forward","blank"]),"take forwarding first")
             elif not events.war_letter.get("collected",false):
                 check(state.collect_mail("war_letter",["war_letter","cici_forward","blank"]),"take Arthur's letter next")
-        "cici_forward:1":
+        "cici_forward:2":
             if variant>=2 and not events.war_letter.get("collected",false):
-                check(state.collect_mail("war_letter",["war_letter","cici_forward","blank"]),"put down the forwarding slip to check the old address")
+                check(state.collect_mail("war_letter",["war_letter","cici_forward","blank"]),"switch letters after checking the exterior")
         "maya_truth:0":
             if variant<2 and not events.visible.get("collected",false):
                 check(state.collect_mail("visible",["old_quarrel","visible","solmere"]),"take Visible before the bookshop")
@@ -304,6 +303,17 @@ func run()->void:
             check(result.is_empty(),"complete "+expected+": "+result)
             if not result.is_empty():break
             check(int(resumed.state.minute)>=int(before.minute),"the sky advances with story progress "+expected)
+            if expected=="cici_forward:0":
+                check(resumed.token()=="cici_forward:2" and resumed.current_step().place=="community_center","inspection leads straight to cici")
+                check(not resumed.state.events.cici_forward.choices.has("1") and not resumed.state.events.cici_forward.done,"no invented label or early delivery")
+                var legacy=State.new()
+                legacy.state=resumed.state.duplicate(true)
+                legacy.path=resumed.path+".register"
+                legacy.state.events.cici_forward.step=1
+                legacy.state.events.cici_forward.work["1"]={"answer":{"entry":2,"boundary":3,"door":-1}}
+                check(legacy.save() and legacy.load_journey() and legacy.token()=="cici_forward:2","resume an old unfinished register at delivery")
+                check(legacy.state.events.cici_forward.collected and not legacy.state.events.cici_forward.work.has("1") and not legacy.state.events.cici_forward.done,"keep the envelope, discard only the obsolete draft")
+                check(legacy.save() and legacy.load_journey() and legacy.token()=="cici_forward:2","second reload keeps the same recipient")
             if expected=="recipe:0":
                 check(resumed.token()=="recipe:3" and resumed.current_step().kind=="talk","one conversation leads straight to the photograph")
                 check(not resumed.state.evidence.has("food_truck_photo") and not resumed.available("tarot_damage"),"wait for Xianyu to hand over the print")

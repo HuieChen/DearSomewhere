@@ -28,8 +28,6 @@ func run()->void:
         j.state.events[event.id].collected=true
         for i:int in event.steps.size():
             j.state.events[event.id].step=i
-            if event.id=="cici_forward" and i==2:
-                j.state.events[event.id].choices["1"]={"entry":2,"boundary":3,"door":2,"peeled":true}
             if not host.campaign.has_mail_to_present():continue
             var token:String=j.token()
             if token=="cici_forward:2":
@@ -95,7 +93,7 @@ func run()->void:
                 verify(saved==j.state,"opening help twice does not change progress "+token)
             host._close()
             await process_frame
-    verify(days.size()==5,"one interactive hint per day, including the forwarding label on day three")
+    verify(days.size()==5,"one interactive hint per day, including the sealed letter on day three")
     await check_resume_cues(fresh)
     host._close()
     await wait_ready()
@@ -120,26 +118,6 @@ func check_resume_cues(fresh:Dictionary)->void:
             var wrong:={"seen":[0,1],"return_disposition":slip}
             var correction:String=c._resume_inspection("returned_mayor:0",wrong,brief)
             verify(host._tr("爪印","paw print") in correction,"mistaken filing sends the player back to the print")
-    j.state=fresh.duplicate(true)
-    j.state.day=3
-    j.state.briefings={"3":true}
-    j.state.selected="cici_forward"
-    j.state.events.cici_forward.step=1
-    j.state.events.cici_forward.collected=true
-    for dependency:String in j.event("cici_forward").get("after",[]):
-        j.state.events[dependency].done=true
-    if not verify(j.token()=="cici_forward:1","forwarding register is current"):return
-    c._open_paper(j.current_step())
-    await settle(.5)
-    if not await click("PeelStub"):return
-    var instruction:=node("ForwardingInstructions") as Label
-    if not verify(is_instance_valid(instruction),"forwarding instruction on the paper"):return
-    for line:String in instruction.text.split("\n"):
-        var width:=instruction.get_theme_font("font").get_string_size(line,HORIZONTAL_ALIGNMENT_LEFT,-1,instruction.get_theme_font_size("font_size")).x
-        verify(width<=instruction.size.x,"docket ink fits the paper")
-    await shot("forward-peel")
-    await key(KEY_ESCAPE)
-    await wait_ready()
     j.state=fresh.duplicate(true)
     j.state.day=5
     j.state.selected="somewhere"

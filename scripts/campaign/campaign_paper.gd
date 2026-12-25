@@ -255,11 +255,6 @@ func configure(owner_node:Node,data:Dictionary,kept:bool=false,waiting_id:String
         notice.size = Vector2(900,73)
         # Keep the tab clear of the phone and above both registers.
         _desk_tab(close,Vector2(1338,56))
-        if step.desk_work=="forward":
-            UI.apply_button_style(finish_button,false,true)
-            finish_button.size = Vector2(266,64)
-            finish_button.position = Vector2(974,692)
-            finish_button.pivot_offset = finish_button.size*.5
     if str(step.kind) == "sequence":
         title_label.hide()
         area.position += Vector2(-86,-38)
@@ -459,7 +454,6 @@ func _build()->void:
         elif step.kind=="inspect":
             _desk_tab(back,Vector2(1458,finish_button.position.y+surface.position.y-8))
     if area.has_node("SealedAddressWork") or area.has_node("ReturnRaeEnclosure") or is_instance_valid(repair_dialogue):return
-    if step.get("desk_work","")=="forward":return
     if not at_post_office_counter or expected_token=="radio:2":return
     if expected_token in ["somewhere:0","returned_mayor:3"]:return # No counter glass over the writing desk.
     # Anne uses the tool already lying on the counter, not a second glass.
@@ -1921,28 +1915,14 @@ func revise_letter(hand:LetterHandling)->void:
     sound.play("letter_return")
     controller._show_next_step(controller.journey.current_step())
 
-func _forward_incomplete()->bool:
-    return not answer.get("stub_seen",false) or int(answer.get("entry",-1))<0 or int(answer.get("boundary",-1))<0 or int(answer.get("door",-1))<0
-
 func _reconciliation() -> void:
     var job: String = step.desk_work
     var board := Reconciliation.new()
     board.name = "Reconciliation"
     UI.place(board,area,Rect2(Vector2.ZERO,area.size))
     board.configure(job,answer,controller.host.preferences.values.language=="en")
-    if job=="forward":
-        title_label.hide()
-        board.forwarding_docket(_localized(step,"title"))
-        board.forwarding_label_applied.connect(_submit)
-        notice.position = area.position + Vector2(45,440)*area.scale
-        notice.size = Vector2(550,33)
-        notice.add_theme_font_size_override("font_size",19)
-        notice.add_theme_color_override("font_color",Reconciliation.PENCIL)
     board.revised.connect(func(changes: Dictionary, cue: String, focus_name: String):
         if locked:return
-        if job=="forward":
-            _mark_register(changes,cue,focus_name)
-            return
         # A lift alone is transient. Keep both hit regions alive for the next
         # tap. Exchanges and changed reports still use the saved draft below.
         if job=="inventory" and changes.size()==1 and changes.has("held") and int(answer.get("gap",-1))<0:
@@ -1963,80 +1943,16 @@ func _reconciliation() -> void:
         _build()
         var target := area.find_child(focus_name,true,false) as Control
         if had_focus and target:target.grab_focus())
-    if job=="forward":
-        finish_button.text = _tr("贴上转寄签","Stick on label")
-        finish_button.disabled = _forward_incomplete()
-    else:
-        title_label.hide()
-        finish_button.disabled = int(answer.get("gap",-1))<0 or int(answer.get("held",-1))>=0
-        finish_button.text=_tr("登记","Record")
-        finish_button.accessibility_name=_tr("记下缺的牌","Note missing card")
-        board.place_docket_controls(area,notice,finish_button)
-
-# A click draws a provisional pencil mark immediately. The existing
-# single-writer queue verifies a private copy. Further edits coalesce while
-# that copy is on disk. Only the latest confirmed sheet may close or file.
-var _file_after_mark:=false
-
-func _mark_register(changes:Dictionary,cue:String,focus_name:String)->void:
-    if close_after_table or _file_after_mark:return
-    var pending:=table_saving
-    var stable:=answer.duplicate(true)
-    answer.merge(changes,true)
-    var had_focus:=get_viewport().gui_get_focus_owner()!=null
-    table_saving=true
-    _refresh_register(focus_name,had_focus)
-    if pending:return
-    while true:
-        var snapshot:=answer.duplicate(true)
-        var saved:bool=await controller.journey.remember_table(get_tree(),event_id,expected_token,snapshot)
-        if not is_inside_tree():return
-        if not saved:
-            table_saving=false
-            close_after_table=false
-            _file_after_mark=false
-            answer=stable
-            _refresh_register(focus_name,had_focus,true)
-            _show_draft_result(false)
-            return
-        stable=snapshot
-        if snapshot==answer:break
-    table_saving=false
-    _show_draft_result(true)
-    sound.play(cue)
-    if close_after_table:
-        close_after_table=false
-        _file_after_mark=false
-        locked=true
-        _close_recorded.call_deferred()
-    elif _file_after_mark:
-        _file_after_mark=false
-        _submit()
-
-func _refresh_register(focus_name:String,had_focus:bool,rollback:=false)->void:
-    notice.text=""
-    var board:=area.get_node_or_null("Reconciliation") as Reconciliation
-    if not rollback and board and (focus_name.begins_with("Register_") or focus_name.begins_with("Boundary_")) and finish_button.disabled==_forward_incomplete():
-        board.refresh_dates()
-        return
-    _build()
-    if had_focus:
-        var target:=area.find_child(focus_name,true,false) as Control
-        if target:target.grab_focus()
+    title_label.hide()
+    finish_button.disabled = int(answer.get("gap",-1))<0 or int(answer.get("held",-1))>=0
+    finish_button.text=_tr("登记","Record")
+    finish_button.accessibility_name=_tr("记下缺的牌","Note missing card")
+    board.place_docket_controls(area,notice,finish_button)
 
 func _check_work() -> bool:
     var job: String = step.desk_work
     var reason := Reconciliation.Rules.discrepancy(job,answer)
     match reason:
-        "unread_stub":notice.text=_tr("退件签背面还没看。","Turn the return label over.")
-        "parcel":notice.text=_tr("这条只转包裹。","That order is for parcels only.")
-        "void":notice.text=_tr("这次申请已撤销。","That request was cancelled.")
-        "other_route":notice.text=_tr("这两行的凭号不一样。","Those two reference numbers differ.")
-        "date_pair":notice.text=_tr("再找找这个凭号下一次变更的日子。","Find the very next change for this number.")
-        "stub":notice.text=_tr("凭号对不上，再看看退件签。","Check the number on the return label.")
-        "early":notice.text=_tr("重投当天，这条还没生效。","They hadn’t moved here on the redelivery date.")
-        "expired":notice.text=_tr("重投前，又改过一次地址。","They’d already moved by the redelivery date.")
-        "door":notice.text=_tr("这扇门和登记簿上写的对不上。","That door doesn’t match the register.")
         "sort":
             notice.text=_tr("对照上方的点数。","Check the numbers above.")
             for index in answer.cards.size():
@@ -2046,8 +1962,7 @@ func _check_work() -> bool:
                     break
         "gap":notice.text=_tr("哪一格空着？再数一遍。","Count again. Which space is empty?")
     if not reason.is_empty():return false
-    if job=="forward":answer.actions=step.actions.duplicate()
-    else:answer.choice="box"
+    answer.choice="box"
     return true
 
 func _packed_carton(parent: Control) -> void:
@@ -3499,11 +3414,6 @@ func request_close()->void:
         case_page.put_back()
         return
     if locked:return
-    # Pencil marks were already verified. Closing a filed draft must not
-    # perform a second blocking copy of the exact same page.
-    if expected_token=="cici_forward:1" and answer==controller.journey.work(event_id).get("answer",{}):
-        _close_recorded()
-        return
     if not checkpoint_for_quit():return
     _close_recorded()
 
@@ -3522,9 +3432,6 @@ func _close_recorded()->void:
 func _submit()->void:
     if locked or (table_saving and is_instance_valid(case_page)):return
     if expected_token=="grandmother:3" and is_instance_valid(reading_stack) and reading_stack.lifted:return
-    if table_saving and step.get("desk_work","")=="forward":
-        if not close_after_table:_file_after_mark=true
-        return
     if kept_letter or waiting_mail:request_close();return
     if step.has("desk_work") and not _check_work():return
     if expected_token=="returned_mayor:0" and not _check_return_disposition():return

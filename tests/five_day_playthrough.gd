@@ -1073,12 +1073,6 @@ func operate(journey,current:Dictionary,token:String,language:String,quarrel_cho
                 verify(sent.get("dispatched",false)==true and journey.token()!=token,"the physical outgoing slot commits exactly this item")
                 if sent.get("dispatched",false)==true and journey.token()!=token:
                     _route_log(str("DISPATCHED ",token," ",current.outbox_item))
-        "order":
-            await click("PeelStub")
-            await click("Register_2")
-            await click("Boundary_3")
-            await click("Door_2")
-            await click("CampaignFinish")
         "pack":
             var positions := {"cv":[1,0], "portfolio":[3,0], "attachments":[2,3], "process_template":[4,3], "contact_slip":[0,0], "bone":[0,3], "toy":[2,1], "frame":[4,0], "knot":[1,0], "treat":[3,3]}
             var spacing: float=host.modal.cell_size*host.modal.area.scale.x

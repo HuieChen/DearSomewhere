@@ -43,7 +43,7 @@ const LETTER_REFERRALS := {
         "cici":["周三她在我们社区中心铺蓝布，平时在塔罗店。我值班还得绕开那张桌子。","On Wednesdays she lays it out here at the community center. Other days she’s at the tarot shop. I have to squeeze past her table on duty."]
     },
     "cici_forward:2": {
-        "咸鱼":["河西路？我倒是常往那儿送午饭。值班台旁边有只小狗，一听见纸袋响就抬头。","Hexi Road? I take lunch over there. There’s a dog by the duty desk who looks up every time my paper bag rustles."]
+        "咸鱼":["找 cici？我常给她送午饭。她在社区中心值班，旁边那只小狗一听见纸袋响就抬头。","Looking for cici? I take lunch to her at the community centre. The dog by her desk looks up whenever my paper bag rustles."]
     },
     "returned_mayor:1": {
         "咸鱼":["爪子签的？昨天你不是为了那张回执，特地来我这儿拿骨头么？","A paw signature? You came to my truck for a bone for that receipt yesterday, remember?"]
@@ -164,7 +164,7 @@ func has_mail_to_present(id:String="")->bool:
     if index<1 or index>=item.steps.size():return false
     if item.id == "anonymous": return item.steps[index].kind == "talk"
     if item.id == "cici_forward" and index == 2:
-        return not journey.state.events[item.id].choices.get("1",{}).is_empty()
+        return true
     return item.steps[index].kind in ["talk","sort"] and item.steps[index].place!="post_office" and item.steps[index-1].kind in ["inspect","read"] and item.steps[index-1].place=="post_office"
 
 func remember_map_guess(destination:String)->bool:
@@ -206,7 +206,6 @@ func counter_work_label()->String:
         "theo:1","radio:1":return host._tr("查取件簿","Claim ledger")
         "rae:0":return host._tr("取节目单","Programme")
         "theo:2","radio:2":return host._tr("核对取件","Check claim")
-        "cici_forward:1":return host._tr("核对地址","Address")
         "old_quarrel:2","old_quarrel:4","old_quarrel:5","old_quarrel:6":return host._tr("取旧信","Old letter")
         "maya_private:1":return host._tr("取信封","Envelope")
         "solmere:6":return host._tr("取公开信","Open letter")
@@ -661,9 +660,11 @@ func resident_present(id:String)->bool:
     if not active():return true
     var current:Dictionary=journey.current_step()
     var day:=int(journey.state.day)
-    # The saved handoff also owns the market hit area on re-entry. A
-    # cancelled conversation or a failed save leaves Siri available.
-    if id=="Siri" and day==2 and int(journey.state.events.food_application.step)>=2:return false
+    # The market sprite, its hit area and delayed talk prompts share this
+    # schedule. At the chess corner Arthur may be holding Siri instead.
+    if id=="Siri":
+        if day==2 and int(journey.state.events.food_application.step)>=2:return false
+        if day==5 and int(journey.state.events.music_home.step)>=2:return false
     var minute:=int(journey.state.get("minute",540))
     var who:String=str(current.get("speaker",""))
     var chess_id:="南星" if id=="NanxingWorld" else id
@@ -1738,6 +1739,14 @@ func open_current(during_passage:bool=false, from_dialogue_cue := false, open_in
         host._enter_shop(str(current.place))
         return
     host._close()
+    # A shortcut can bypass the street bubble. Never drop a handoff in the
+    # middle of an empty street while Siri or Arthur's drawing is absent.
+    if host.view=="world" and journey.token() in ["food_application:1","music_home:2"]:
+        var receiver:Control=host.resident_portrait("Siri")
+        if journey.token()=="music_home:2":
+            if not is_instance_valid(target) or not target.has_meta("held_by"):return
+            receiver=target.get_meta("held_by").get_ref() as Control
+        if not host.SpeechArt.painted(receiver) or not host._street_road.world.is_ancestor_of(receiver):return
     if is_instance_valid(host.walker):host.walker.cancel();host.walker.manual_enabled=false
     if at("post_office") and _awaiting_pickup() and _morning_seen():
         _show_pile()
@@ -2171,7 +2180,7 @@ const SECOND_LOOK := {
     "returned_mayor:1":["名字涂掉了，爪印倒清楚。","The name’s gone, but the paw print is clear."],
     "cat_letter:1":["封蜡里粘了根毛。","There’s a hair in the wax."],
     "food_application:1":["像是从菜单上撕下来的。","It looks like a scrap of a menu."],
-    "cici_forward:2":["这张门牌号是后来贴的。","This address label was added later."],
+    "cici_forward:2":["旧标签底下是 cici 的名字。","That’s cici’s name under the labels."],
     "war_letter:2":["找 Arthur？他在树下摆棋呢。","Arthur? He’s setting up his chessboard under the tree."],
     "blank:1":["环镇线","Town Loop"],
     "anonymous:1":["傍晚看云？得找个屋顶挡不住的地方。","Watching clouds at dusk? Somewhere above the rooftops."],
@@ -2226,7 +2235,7 @@ const WITNESS_NOTES := {
         "咸鱼":["海阶居民楼前\n找闹闹","Sea Steps\nFind Naonao"],
         "冥冥":["海阶居民楼前\n找闹闹","Sea Steps\nFind Naonao"]},
     "food_application:1":{"咸鱼":["送菜的空筐里\n伸出一只爪子","A paw in a\nproduce crate"]},
-    "cici_forward:2":{"咸鱼":["河西路值班台\n旁边有只狗","A dog at the\nHexi Road desk"]},
+    "cici_forward:2":{"咸鱼":["社区中心\n找 cici","Find cici at the\ncommunity centre"]},
     "war_letter:2":{"cici":["树下的 Arthur\n记得旧门牌","Arthur knows\nthe old address"]},
     "anonymous:1":{"咸鱼":["观景台上\n有人架望远镜","A telescope\nat the lookout"]},
     "anonymous:2":{"冥冥":["餐车柜台下\n留着一盒饭","A meal under\nthe food truck\ncounter"]},

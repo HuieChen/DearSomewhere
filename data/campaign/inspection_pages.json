@@ -427,7 +427,7 @@
     ]
   },
   "cici_forward:0": {
-    "question": ["哪张签条是最新的？看看旧地址被哪一层盖住。", "Which label came last? See which one covers the old address."],
+    "question": ["旧标签下面，还能看清谁的名字？", "Can you make out a name under the old labels?"],
     "title": [
       "转递标签",
       "Forwarding labels"
@@ -440,12 +440,12 @@
           "Return label · Moved"
         ],
         "ink": [
-          "门牌后补   /   旧址迁出",
-          "Number added   /   Moved away"
+          "收件人 cici   /   旧址迁出",
+          "To cici   /   Moved away"
         ],
         "note": [
-          "几层签都还在。最上面一张压住了迁址凭条。",
-          "The old labels are intact. The top one covers the forwarding stub."
+          "旧标签底下露出了收件人的名字，cici。",
+          "Under the old labels, I can make out the name cici."
         ]
       }
     ]

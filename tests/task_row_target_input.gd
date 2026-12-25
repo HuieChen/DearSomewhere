@@ -17,7 +17,7 @@ func run()->void:
     verify(j.new_journey(),"isolated task slip")
     j.state.intro_seen=true
     fresh=j.state.duplicate(true)
-    for pair:Array in [["portfolio",1],["theo",1],["cici_forward",1],["rae",0],["music_home",1]]:
+    for pair:Array in [["portfolio",1],["theo",1],["rae",0],["music_home",1]]:
         setup_step(pair[0],pair[1])
         var day:int=j.state.day
         var width:int=[960,1280,1920,2560,960][day-1]

@@ -57,9 +57,6 @@ func run()->void:
         j.state.events[event.id].collected=true
         for i:int in event.steps.size():
             j.state.events[event.id].step=i
-            if event.id=="cici_forward" and i==2:
-                verify(not host.campaign.has_mail_to_present(),"no new address until the forwarding label is attached")
-                j.state.events[event.id].choices["1"]={"entry":2,"boundary":3,"door":2,"peeled":true}
             if not host.campaign.has_mail_to_present():continue
             if j.token()=="cici_forward:2":
                 verify(("paw print" if english else "爪印") in host.campaign.round_question() and not ("community centre" if english else "社区中心") in host.campaign.round_question(),"the forwarding label recalls the first delivery rather than printing the destination")
@@ -71,7 +68,7 @@ func run()->void:
                 var card:=node("MapObservedMarks") as Label
                 verify(slip!=null and slip.position.y>=195 and slip.get_rect().end.y<704 and node("MapHunch")==null,"full envelope and proof fit between the upper edge and actions: "+j.token())
                 verify(card!=null and card.get_line_count()==card.get_visible_line_count(),"all proof lines stay visible: "+j.token())
-                if event.id=="cici_forward":verify(node("FiledForwardingLabel")!=null,"the physical address travels with the dated record")
+                if event.id=="cici_forward":verify(node("FiledForwardingLabel")==null,"no invented address label on the map")
                 await shot("proof-"+str(event.id))
                 host._close()
                 await process_frame
@@ -605,15 +602,39 @@ func chess_handoff(english:bool)->void:
     j.state.day=5
     j.state.selected="music_home"
     j.state.events.dog_gift.done=true
+    j.state.events.dog_gift.step=j.event("dog_gift").steps.size()
+    var detour:bool="--chess-handoff-only" in OS.get_cmdline_user_args()
+    if detour:
+        j.state.minute=660
+        j.state.briefings={"5":true}
+        j.state.events.music_home.step=1
+        j.state.events.music_home.choices["0"]={"heard":true}
+        verify(host.campaign.resident_present("Siri"),"normal market hours before the card is ready")
+        if not verify(j.submit("music_home:1",{"seen":[0],"card_listened":true,"card_match":"roars_with_pauses"},"post_office").is_empty(),"pick up the birthday card"):return
+        verify(j.token()=="music_home:2" and j.save() and j.load_journey(),"ready card survives reload")
     j.state.events.music_home.collected=true
     j.state.events.music_home.step=2
     # The same letter can be offered before or during Arthur's visit. Test
     # the live street, not the post-office layout fixture above.
-    for minute:int in [600,860]:
+    for minute:int in [660,860]:
         var with_arthur:=minute==860
         var view:="-arthur" if with_arthur else ""
         host.core.state.minute=minute
         j.state.minute=minute
+        if detour:
+            host.core.state.location="community_center"
+            host._world("community_center")
+            await wait_ready()
+            host.walker.foot.x=host.campaign._anchor("market")
+            await settle(.65)
+            var actor:=node("Siri")
+            var hit:=node("Talk_Supplied_Siri")
+            if not verify(is_instance_valid(actor) and is_instance_valid(hit),"market on the community street"):return
+            verify(not actor.is_visible_in_tree() and not hit.is_visible_in_tree(),"no duplicate Siri or hit while carrying the card")
+            host._supplied_conversation("Siri",true)
+            await settle(.25)
+            verify(not is_instance_valid(host.modal) and j.token()=="music_home:2","a stale market cue cannot reject Siri’s own card")
+            await shot("market-before-chess"+view)
         host.core.state.location="chess_stall"
         host._world("chess_stall")
         host.walker.foot.x=host.campaign._anchor("chess_stall")
@@ -628,6 +649,13 @@ func chess_handoff(english:bool)->void:
         if not verify(is_instance_valid(target),"Siri has a live hit area"):return
         var contact:=target.get_global_transform_with_canvas()*(target.size*.5)
         await shot("chess-arrival"+view)
+        if detour:
+            var owner:Control=visitor.figure if with_arthur else on_ground
+            var pigment:=owner.self_modulate
+            owner.self_modulate.a=0
+            host.campaign.open_current()
+            owner.self_modulate=pigment
+            if not verify(not is_instance_valid(host.modal) and host.walker.manual_enabled and j.token()=="music_home:2","a missing portrait cannot receive a card or lock movement"):return
         host.campaign.open_current()
         await settle(.4)
         var cover:=node("Authored_music_folded")
@@ -650,3 +678,18 @@ func chess_handoff(english:bool)->void:
         await key(KEY_ESCAPE)
         verify(not is_instance_valid(host.modal) and j.token()=="music_home:2","putting the card away cannot sign for the raccoon")
         verify(on_ground.is_visible_in_tree()!=with_arthur and visitor.figure.is_visible_in_tree(),"original actor restored after cancellation")
+    if detour:
+        host.campaign.open_current()
+        await settle(.45)
+        if not await click("PresentEnvelope"):return
+        if not await click("OfferToResident"):return
+        await settle(.4)
+        if node("TalkPrompt")!=null:await click("TalkPrompt")
+        if not verify(node("AdvanceDialogue")!=null,"Siri accepts the card at chess after the detour"):return
+        for turn in 20:
+            if j.token()!="music_home:2":break
+            await key(KEY_SPACE)
+            await settle(.15)
+        verify(j.delivery_record("music_home:2").get("recipient")=="小浣熊" and j.state.events.music_home.done,"Siri signs at chess")
+        verify(not host.campaign.resident_present("Siri"),"no immediate return to the market")
+        await shot("chess-signed")

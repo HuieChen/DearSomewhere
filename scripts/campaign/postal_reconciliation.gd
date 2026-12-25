@@ -1,5 +1,5 @@
 extends Control
-## The forwarding stub and the inventory slip stay on the table
+## The inventory and the parcel stay on the table
 ## so that a player can check a decision against the evidence before filing it.
 const UI = preload("res://scripts/ui/paper_ui.gd")
 const Mail = preload("res://scripts/campaign/authored_mail.gd")
@@ -12,7 +12,6 @@ const PENCIL := Color("885645")
 const Transfer = preload("res://scripts/campaign/postal_object_transfer.gd")
 const Rules = preload("res://scripts/campaign/postal_reconciliation_rules.gd")
 signal revised(changes: Dictionary, cue: String, focus_name: String)
-signal forwarding_label_applied
 var en: bool
 var draft: Dictionary
 
@@ -22,8 +21,7 @@ func tr2(zh: String, english: String) -> String:
 func configure(job: String, state: Dictionary, english: bool) -> void:
     draft = state
     en = english
-    if job == "forward":_forward()
-    else:_inventory()
+    if job == "inventory":_inventory()
 
 static func ink(parent: Control, words: String, box: Rect2, px := 21, tint := INK) -> Label:
     var line := Label.new()
@@ -125,252 +123,6 @@ func exchange_application(letter:Dictionary,step:Dictionary,english:bool,accept:
     UI.place(face,source,Rect2(-rect.position,Vector2(484,716)))
     show_page.call(1)
 
-
-# The two check columns remain independent buttons. Only the printed part of
-# each row accepts a pencil stroke. Its row numbers are display positions,
-# not the stable register IDs used in saves.
-class ForwardDates extends Control:
-    signal marked(first: int, last: int)
-    const STEP := 33
-    const HEIGHT := 32
-    var first := -1
-    var last := -1
-    var origin := Vector2.ZERO
-    var dragging := false
-    var hover := -1
-    var filed_from := -1
-    var filed_until := -1
-
-    func _ready() -> void:
-        mouse_default_cursor_shape = CURSOR_POINTING_HAND
-        mouse_exited.connect(func():
-            hover = -1
-            queue_redraw())
-        set_process_input(false)
-
-    func _row(pos: Vector2) -> int:
-        if not Rect2(Vector2.ZERO,size).has_point(pos) or fmod(pos.y,STEP) >= HEIGHT:
-            return -1
-        return floori(pos.y / STEP)
-
-    func _cancel() -> void:
-        first = -1
-        last = -1
-        dragging = false
-        hover = -1
-        set_process_input(false)
-        queue_redraw()
-
-    func _notification(what: int) -> void:
-        if first >= 0 and what in [NOTIFICATION_WM_WINDOW_FOCUS_OUT,NOTIFICATION_WM_MOUSE_EXIT]:
-            _cancel()
-
-    func _input(event: InputEvent) -> void:
-        if first < 0:return
-        if event.is_action_pressed("ui_cancel") or (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT and event.pressed):
-            _cancel()
-            get_viewport().set_input_as_handled()
-
-    func _gui_input(event: InputEvent) -> void:
-        if event is InputEventMouseMotion:
-            hover = _row(event.position)
-            if first >= 0:
-                # Crossing a thin ruled line is fine. Leaving the register is
-                # a cancellation, even if the pointer comes back before release.
-                if not Rect2(Vector2.ZERO,size).has_point(event.position):
-                    _cancel()
-                    return
-                dragging = dragging or event.position.distance_to(origin) > 6.0
-                last = hover
-            queue_redraw()
-            return
-        if not event is InputEventMouseButton or event.button_index != MOUSE_BUTTON_LEFT:return
-        accept_event()
-        if event.canceled:
-            _cancel()
-            return
-        var row := _row(event.position)
-        if event.pressed:
-            _cancel()
-            if row < 0:return
-            first = row
-            last = row
-            origin = event.position
-            set_process_input(true)
-            return
-        if first < 0:return
-        var start := first
-        var moved:bool = dragging or event.position.distance_to(origin) > 6.0
-        _cancel()
-        if row < 0:return
-        # Emit at most once. The owner saves both dates as a pair.
-        if row != start and moved:marked.emit(start,row)
-        elif row == start and not moved:marked.emit(start,-1)
-
-    func _draw() -> void:
-        var begin := first if first >= 0 else filed_from
-        var end := last if first >= 0 else filed_until
-        if hover >= 0:
-            draw_rect(Rect2(0,hover*STEP,size.x,HEIGHT),Color("87573016"))
-        if begin < 0 or end < 0 or begin == end:return
-        var y1 := float(begin*STEP)+HEIGHT*.5
-        var y2 := float(end*STEP)+HEIGHT*.5
-        var pencil := Color("195647") if first >= 0 else Color("255749")
-        draw_polyline(PackedVector2Array([Vector2(11,y1),Vector2(2,y1),Vector2(1,y2),Vector2(11,y2)]),pencil,2.5,true)
-        draw_circle(Vector2(11,y1),2.0,pencil)
-
-const POST_PENCIL := Color("653521")
-const POST_INK := Color("35261e")
-
-# Keep the page and its hit areas in place when moving either pencil mark.
-var _date_ticks:Array[Label]=[]
-var _dates:ForwardDates
-var _ordered_rows:Array=[]
-
-func refresh_dates()->void:
-    var entry:=int(draft.get("entry",-1))
-    var boundary:=int(draft.get("boundary",-1))
-    _dates.filed_from=_ordered_rows.find(entry)
-    _dates.filed_until=_ordered_rows.find(boundary)
-    for row in _ordered_rows.size():
-        for col in 2:
-            var field:=_date_ticks[2*row+col]
-            var tick:=row==(_dates.filed_from if col==0 else _dates.filed_until)
-            var mark:=tr2("√","✓") if tick else "·"
-            if field.text==mark:continue
-            field.text=mark
-            field.add_theme_color_override("font_color",Color("164b40") if tick else POST_PENCIL)
-            field.add_theme_font_size_override("font_size",22 if tick else 20)
-    _dates.queue_redraw()
-
-func _forward() -> void:
-    var peeled := bool(draft.get("peeled",false))
-    var entry := int(draft.get("entry",-1))
-    var door := int(draft.get("door",-1))
-    var boundary := int(draft.get("boundary",-1))
-    Mail.place(self,"ordinary_closed",Rect2(-16,27,550,330))
-    var under := sheet(self,Rect2(60,182,323,134),Color("e2cbbd"),true)
-    under.rotation = .026
-    ink(under,tr2("地址欠详   /   门牌后补","Number missing   /   Number added"),Rect2(10,95,310,30),17)
-    var stub := sheet(self,Rect2(61,165 if not peeled else 141,308,123),Color.WHITE,true)
-    stub.rotation = -.082 if peeled else -.035
-    rule(stub,[Vector2(285,1),Vector2(285,21),Vector2(306,21)],POST_PENCIL)
-    ink(stub,tr2("平信   6 月 12 日重投","LETTER   ·   12 JUNE"),Rect2(17,7,276,35),19)
-    ink(stub,tr2("迁址凭号   47","Move notice   ·   Ref. 47") if peeled else tr2("退回   住户迁出","RETURNED   ·   MOVED"),Rect2(17,45,270,30),22)
-    ink(stub,tr2("折回标签角 ↶","Fold corner back ↶") if peeled else tr2("揭起退件签的一角 ↗","Lift the return label ↗"),Rect2(17,80,270,30),17,POST_PENCIL)
-    hit(stub,"PeelStub",tr2("翻看标签背面","Turn the label"),Rect2(0,0,302,121),func():revised.emit({"peeled":not peeled,"stub_seen":true},"flip","PeelStub"))
-    var book := UI.paper_leaf(self,Rect2(536,2,492,325))
-    ink(book,tr2("迁址簿   ·   六月","Forwarding register   ·   June"),Rect2(24,10,444,36),25)
-    var columns := [Rect2(10,49,55,30),Rect2(65,49,54,30),Rect2(119,49,91,30),Rect2(210,49,141,30),Rect2(351,49,65,30),Rect2(416,49,65,30)]
-    var headings := [tr2("日期","Day"),tr2("凭号","Ref."),tr2("类别","Class"),tr2("河西路","Hexi Rd"),tr2("生效","From"),tr2("接替","Until")]
-    for col in columns.size():
-        ink(book,headings[col],columns[col],19,POST_PENCIL).horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-    rule(book,[Vector2(15,83),Vector2(477,83)],Color("ad927c99"))
-    var chronological := range(Rules.REGISTER.size())
-    chronological.sort_custom(func(a:int,b:int):return Rules.REGISTER[a][0]<Rules.REGISTER[b][0])
-    for index in chronological.size():
-        var i:int = chronological[index]
-        var row: Array = Rules.REGISTER[i]
-        var note := tr2("临河门","riverside") if row[3] == "river" else tr2("临巷门","lane side")
-        var y := 84 + ForwardDates.STEP*index
-        var scope := tr2("信函","Letters")
-        if row[4]=="parcel":scope=tr2("包裹","Parcels")
-        elif row[4]=="void":scope=tr2("已撤销","Void")
-        var fields := ["%02d"%row[0],"%02d"%row[1],scope,"%d · %s"%[row[2],note]]
-        var words := "  ".join(fields)
-        var mark := tr2("√","✓")
-        fields.append(mark if i==entry else "·")
-        fields.append(mark if i==boundary else "·")
-        for col in columns.size():
-            var cell:Rect2=columns[col]
-            cell.position.y=y
-            cell.size.y=32
-            var tick:bool=col>3 and fields[col]!="·"
-            var tint:=Color("164b40") if tick else (POST_PENCIL if col>3 or row[4]=="void" else POST_INK)
-            var field:=ink(book,fields[col],cell,22 if tick else 20,tint)
-            if col>=4:_date_ticks.append(field)
-            field.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-            if not tick:
-                var points:=20
-                while points>17 and HAND.get_string_size(fields[col],HORIZONTAL_ALIGNMENT_LEFT,-1,points).x>cell.size.x-4:
-                    points-=1
-                field.add_theme_font_size_override("font_size",points)
-        if index<chronological.size()-1:
-            rule(book,[Vector2(15,y+32),Vector2(477,y+32)],Color("ad927c55"),1)
-        var row_name := "Register_"+str(i)
-        var next_name := "Boundary_"+str(i)
-        hit(book,row_name,tr2("选为投递时有效的记录：","Mark in effect at dispatch: ")+words,Rect2(351,y,65,32),func():revised.emit({"entry":i},"paper",row_name))
-        hit(book,next_name,tr2("选为接替记录：","Mark the next change: ")+words,Rect2(416,y,65,32),func():revised.emit({"boundary":i},"paper",next_name))
-    var dates := ForwardDates.new()
-    _dates=dates
-    _ordered_rows=chronological
-    dates.name = "ForwardDates"
-    dates.filed_from = chronological.find(entry)
-    dates.filed_until = chronological.find(boundary)
-    UI.place(dates,book,Rect2(9,84,342,chronological.size()*ForwardDates.STEP-1))
-    dates.marked.connect(func(start:int,stop:int):
-        var from_id := int(chronological[start])
-        if stop >= 0:
-            var until_id := int(chronological[stop])
-            revised.emit({"entry":from_id,"boundary":until_id},"paper","Boundary_"+str(until_id))
-        elif dates.filed_from >= 0 and dates.filed_until < 0:
-            if start != dates.filed_from:revised.emit({"boundary":from_id},"paper","Boundary_"+str(from_id))
-        elif start != dates.filed_from:
-            revised.emit({"entry":from_id},"paper","Register_"+str(from_id)))
-    var slip := UI.paper_leaf(self,Rect2(536,334,492,143))
-    ink(slip,tr2("河西路门牌图","Hexi Road   ·   entrances"),Rect2(20,5,455,33),21)
-    ink(slip,tr2("窄巷","Lane"),Rect2(18,56,66,43),17,POST_PENCIL)
-    ink(slip,tr2("河岸","River"),Rect2(413,55,73,43),17,POST_PENCIL)
-    for i in 2:
-        var unit := i+1
-        var x := 95 + 155*i
-        rule(slip,[Vector2(x,104),Vector2(x,51),Vector2(x+111,51),Vector2(x+111,104)],POST_INK,2)
-        var words := tr2("%d 单元","Unit %d") % unit
-        if unit == door:
-            var selected:=Panel.new()
-            selected.mouse_filter=MOUSE_FILTER_IGNORE
-            selected.add_theme_stylebox_override("panel",UI.ink_focus(Color("ad835033")))
-            UI.place(selected,slip,Rect2(x+2,52,108,48))
-        ink(slip,words,Rect2(x+18,58,98,42),20)
-        var id := "Door_"+str(unit)
-        hit(slip,id,words,Rect2(x-4,42,124,72),func():revised.emit({"door":unit},"paper",id))
-    if draft.get("stub_seen",false) and entry >= 0 and boundary >= 0 and door in [1,2]:
-        _label_transfer(slip)
-
-func _label_transfer(slip: Control) -> void:
-    var label := Transfer.Source.new()
-    label.name = "ForwardingLabel"
-    label.station = self
-    label.flat = true
-    label.accessibility_name = tr2("拿起拟贴的转寄签","Pick up the forwarding label")
-    label.mouse_default_cursor_shape = Control.CURSOR_DRAG
-    UI.place(label,slip,Rect2(141,105,220,33))
-    var face := sheet(label,Rect2(Vector2.ZERO,label.size),Color("f0d8ac"),true)
-    face.name = "Face"
-    ink(face,tr2("转寄签","Forwarding label"),Rect2(14,0,184,32),17,PENCIL)
-    var place := Transfer.Destination.new()
-    place.name = "ForwardingLabelSeat"
-    place.station = self
-    place.focus_mode = Control.FOCUS_NONE
-    place.flat = true
-    place.mouse_filter = MOUSE_FILTER_PASS
-    UI.place(place,self,Rect2(370,136,132,119))
-    place.received.connect(func(_item:Transfer.Source):forwarding_label_applied.emit())
-    place.draw.connect(func():
-        if not place.get_viewport().gui_is_dragging():return
-        var alpha := .83 if place.is_hovered() else .5
-        place.draw_dashed_line(Vector2(6,108),Vector2(126,108),Color(1,.88,.65,alpha),2.0,9.0))
-    label.picked.connect(place.queue_redraw)
-    label.returned.connect(place.queue_redraw)
-    place.mouse_entered.connect(place.queue_redraw)
-    place.mouse_exited.connect(place.queue_redraw)
-
-func forwarding_docket(title: String) -> void:
-    var docket := UI.paper_leaf(self,Rect2(21,322,484,152),Color("ffedce"))
-    ink(docket,title,Rect2(21,10,446,32),23)
-    var instructions:=tr2("同号信函，从重投时生效的那行拖到下一条。\n也可分两次点选，再按门牌图选单元。","For the same ref., drag from the active letter\nentry to the next, or tap both. Pick a unit.")
-    ink(docket,instructions,Rect2(21,47,450,64),19,Color("492f25")).name="ForwardingInstructions"
-    rule(docket,[Vector2(21,114),Vector2(462,114)],Color("af8c6f62"))
 
 static func carry_forwarding_label(face:Control,offset:Vector2,native_size:Vector2,ratio:float,decision:Dictionary,english:bool)->void:
     # Old submitted answers can precede the reconciliation board.

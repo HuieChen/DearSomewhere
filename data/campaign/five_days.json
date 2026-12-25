@@ -1896,31 +1896,18 @@
           "place": "post_office",
           "title": "转递标签",
           "pages": [
-            "最早的标签说门牌没填，后来补过一次。迁出登记压在最上面的退件签下。"
+            "这封信退回来好几次。旧标签下面还能看见 cici 的名字。"
           ],
           "title_en": "Forwarding labels",
           "pages_en": [
-            "The first label lacked a house number. Someone added it later. The move notice lies under the return label."
+            "This letter has been returned several times. I can still see cici’s name under the old labels."
           ]
         },
         {
-          "kind": "order",
+          "kind": "retired",
           "place": "post_office",
-          "title": "这封信该往哪扇门送？",
-          "actions": [
-            "地址不详",
-            "补填旧住所",
-            "收件人搬离",
-            "粘贴最新地址"
-          ],
-          "title_en": "Which entrance takes this letter?",
-          "actions_en": [
-            "Address unknown",
-            "Add the old address",
-            "Recipient moved",
-            "Attach the current address"
-          ],
-          "desk_work": "forward"
+          "title": "",
+          "title_en": ""
         },
         {
           "kind": "talk",
@@ -1928,25 +1915,25 @@
           "title": "cici",
           "speaker": "cici",
           "lines": [
-            "绕了这么一大圈，原来是给我的。你最后用的哪个地址？",
-            "上面这张。你看看，门牌号对吗？",
-            "嗯，这回对了。谢谢你跑一趟。"
+            "绕了这么一大圈，原来是给我的。你怎么认出来的？",
+            "旧标签底下露出了一点名字。我记得你陪南星来按过爪印。",
+            "还好你记得！我都以为这封信寄丢了。"
           ],
           "turns": [
             {
               "speaker": "cici",
-              "zh": "绕了这么一大圈，原来是给我的。你最后用的哪个地址？",
-              "en": "All that way round, and it was for me. Which address did you end up using?"
+              "zh": "绕了这么一大圈，原来是给我的。你怎么认出来的？",
+              "en": "All that way round, and it was for me. How did you know?"
             },
             {
               "speaker": "Anne",
-              "zh": "上面这张。你看看，门牌号对吗？",
-              "en": "The one on top. Have I got the house number right?"
+              "zh": "旧标签底下露出了一点名字。我记得你陪南星来按过爪印。",
+              "en": "I could just make out your name under the old labels. I remember you helping Star South leave his paw print."
             },
             {
               "speaker": "cici",
-              "zh": "嗯，这回对了。谢谢你跑一趟。",
-              "en": "Yep, that’s me. Thanks for bringing it round."
+              "zh": "还好你记得！我都以为这封信寄丢了。",
+              "en": "Good thing you remembered! I thought this letter was lost."
             },
             {
               "speaker": "cici",
@@ -1957,11 +1944,11 @@
           "title_en": "cici"
         }
       ],
-      "memory": "同一个凭号，前后换过门牌。还好信封上有寄出的日子。",
+      "memory": "信封上叠了好几层退件签。还好，我认出了 cici 的名字。",
       "after": [],
       "minute": 660,
       "title_en": "A letter returned more than once",
-      "memory_en": "One reference number, two addresses. Good thing the posting date was still on the envelope."
+      "memory_en": "Return labels covered the envelope. I could still make out cici’s name."
     },
     {
       "id": "future_self",

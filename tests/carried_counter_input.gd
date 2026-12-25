@@ -17,7 +17,7 @@ func run()->void:
     j.new_journey()
     j.state.intro_seen=true
     fresh=j.state.duplicate(true)
-    for pair:Array in [["portfolio",1],["music_found",1],["theo",1],["theo",2],["war_letter",1],["cici_forward",1],["old_quarrel",2],["old_quarrel",4],["old_quarrel",6],["maya_private",1],["solmere",6],["rae",0],["radio",1],["radio",2],["music_home",1],["dog_gift",2],["cover_letter",3]]:
+    for pair:Array in [["portfolio",1],["music_found",1],["theo",1],["theo",2],["war_letter",1],["old_quarrel",2],["old_quarrel",4],["old_quarrel",6],["maya_private",1],["solmere",6],["rae",0],["radio",1],["radio",2],["music_home",1],["dog_gift",2],["cover_letter",3]]:
         setup_step(pair[0],pair[1])
         host._post_office_room(0)
         await wait_ready()
@@ -55,7 +55,7 @@ func run()->void:
         await settle(.3)
         if is_instance_valid(host.modal):host._close()
         verify(j.token()==tag and j.state.events[pair[0]].step==progress[pair[0]].step,"routing cannot pack, inspect or file "+tag)
-        if tag in ["theo:1","theo:2","cici_forward:1","old_quarrel:2","maya_private:1","solmere:6","cover_letter:3"]:
+        if tag in ["theo:1","theo:2","old_quarrel:2","maya_private:1","solmere:6","cover_letter:3"]:
             var table:=node("ApproachSortingTable")
             # The left-hand edge sometimes has a different pending envelope
             # lying across it. Use the exposed wood between the mail and glass.
