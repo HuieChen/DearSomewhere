@@ -206,6 +206,12 @@ func _configure_field(image:Image,aspect:float)->void:
 			if score>best:
 				best=score
 				b=ink
+	# The Hubble Ring has a cyan cavity, a gold-white rim and a red outer
+	# shock. A brightest-pixel search favours a single foreground star here.
+	if loaded_id=="ring":
+		a=Vector3(.98,.35,.28)
+		b=Vector3(.11,.78,.98)
+	dust_ink.set_shader_parameter("m57",loaded_id=="ring")
 	dust_ink.set_shader_parameter("family",FAMILIES.find(profile[0]))
 	dust_ink.set_shader_parameter("axis",Vector2.from_angle(angle))
 	dust_ink.set_shader_parameter("anchor",anchor)
@@ -353,7 +359,13 @@ func _make_stars(index:int,image:Image)->void:
 	var seeds:Array[Vector2]=[]
 	var colors:Array[Color]=[]
 	var profile:Array=profiles[loaded_id]
-	var cluster_count:=18 if profile[0]=="cluster" else 7
+	var depths:Array[float]=[]
+	var knot_sizes:Array[float]=[]
+	var cluster_count:=18 if profile[0]=="cluster" else 3+int(profile[5])
+	var on_rim:bool=profile[0] in ["ring","bubble","shell"]
+	var direction:=Vector2.from_angle(deg_to_rad(float(profile[1])))
+	var across:=direction.orthogonal()
+	var first_z:=random.randf_range(0.,FIELD_PERIOD)
 	var knots:=image.duplicate() as Image
 	knots.resize(80,80,Image.INTERPOLATE_LANCZOS)
 	# Spread the stars around luminous knots lifted from this chart. Pick
@@ -364,12 +376,21 @@ func _make_stars(index:int,image:Image)->void:
 		for k in 20:
 			var candidate:=Vector2i(random.randi_range(9,70),random.randi_range(9,70))
 			var value:=knots.get_pixelv(candidate).get_luminance()
+			var displacement:=(Vector2(candidate)/79.-Vector2(profile[2],profile[3]))*Vector2(153,-153)
+			for prior in seeds:
+				value*=smoothstep(3.,20.,prior.distance_to(displacement))
 			if value>best:
 				point=candidate
 				best=value
 		var source:=knots.get_pixelv(point)
 		var uv:=Vector2(point)/79.0-Vector2(profile[2],profile[3])
-		seeds.append(uv*Vector2(153,-153))
+		var projected:=uv*Vector2(153,-153)
+		if on_rim:
+			var theta:=atan2(projected.dot(across)/float(profile[4]),projected.dot(direction))
+			projected=(direction*cos(theta)+across*sin(theta)*float(profile[4]))*random.randf_range(34.,71.)
+		seeds.append(projected)
+		depths.append(fposmod(first_z+(float(j)+random.randf_range(-.32,.32))*FIELD_PERIOD/cluster_count,FIELD_PERIOD))
+		knot_sizes.append(random.randf_range(3.5,15.0))
 		colors.append(source.lightened(.48))
 	starfield=MultiMeshInstance3D.new()
 	starfield.name="DustLights"
@@ -383,17 +404,18 @@ func _make_stars(index:int,image:Image)->void:
 	for i in stars.instance_count:
 		var z:=random.randf_range(0,FIELD_PERIOD)
 		var theta:=random.randf_range(0.0,TAU)
-		var near_lane:=i%5==0
-		var radius:=random.randf_range(3.0,22.0) if near_lane else sqrt(random.randf())*148.0
-		var spot:=route_local(z)+Vector3(cos(theta)*radius,sin(theta)*radius*.82,0)
-		var width:=random.randf_range(.025,.086) if near_lane else random.randf_range(.036,.20)
+		# Uniform area density around the entire chart. A tube attached to
+		# the flight path would put the same white knot in every vanishing point.
+		var radius:=sqrt(random.randf())*148.0
+		var spot:=Vector3(cos(theta)*radius,sin(theta)*radius,z)
+		var width:=random.randf_range(.032,.18)
 		var tone:=Color("99c8ff").lerp(Color("ffce9b"),random.randf())
-		if i<cluster_count*54:
+		if i<cluster_count*(62 if profile[0]=="cluster" else 28):
 			var k:=i%cluster_count
 			var core:=seeds[k]
-			var depth:=fposmod(170.+k*137.65,FIELD_PERIOD)
-			var spread:=random.randf_range(1.6,12.0)
-			spot=Vector3(core.x,core.y,depth)+Vector3(random.randfn(),random.randfn(),random.randfn())*spread
+			var spread:=knot_sizes[k]
+			var scatter:=direction*random.randfn()+across*random.randfn()*float(profile[4])
+			spot=Vector3(core.x+scatter.x*spread,core.y+scatter.y*spread,depths[k]+random.randfn()*spread)
 			tone=colors[k].lerp(tone,.46)
 			width=random.randf_range(.31,.56) if i<cluster_count else random.randf_range(.019,.116)
 		stars.set_instance_transform(i,Transform3D(Basis.IDENTITY.scaled(Vector3.ONE*width),target_frame*spot))
@@ -413,7 +435,7 @@ func _make_stars(index:int,image:Image)->void:
 func exposure_quality(full:bool)->void:
 	dust_view.size=PHOTO_DUST if full else LIVE_DUST
 	dust_view.get_child(0).size=Vector2(dust_view.size)
-	dust_ink.set_shader_parameter("samples",88 if full else 40)
+	dust_ink.set_shader_parameter("samples",108 if full else 64)
 	dust_view.render_target_update_mode=SubViewport.UPDATE_ONCE
 
 func expose_motion(tangent:Vector3,speed:float)->void:

@@ -28,6 +28,17 @@ func press(code:Key,down:bool)->void:
 func move(frames:int)->void:
 	for j in frames:view._glide(1.0/60)
 
+func check_axis(id:String)->void:
+	# A short tube of dense stars projects onto the same central patch at
+	# every station. Test the physical distribution, not JPEG brightness.
+	var stars:MultiMesh=view.space.starfield.multimesh
+	var axis:Vector3=view.space.target_frame.z
+	var inner:=0
+	for n in stars.instance_count:
+		var point:=stars.get_instance_transform(n).origin
+		if point.slide(axis).length_squared()<22.*22.:inner+=1
+	verify(inner<stars.instance_count*.105,id+" no shared central star tube")
+
 func render_at(z:float,label:String="")->Image:
 	view.station=z
 	view.station_goal=z
@@ -114,6 +125,7 @@ func run()->void:
 		if i not in SUBJECTS and not sweep:continue
 		view.select_target(i)
 		view.reset_view()
+		check_axis(id)
 		if i in SUBJECTS:
 			for z in WAYPOINTS:await render_at(z,id+"-"+str(z))
 		var reference:=await render_at(528,id+"-528" if i not in SUBJECTS else "")

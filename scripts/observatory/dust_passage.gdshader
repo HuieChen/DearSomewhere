@@ -6,7 +6,7 @@ render_mode unshaded, blend_disabled;
 uniform sampler3D grain : filter_linear, repeat_enable;
 uniform vec3 eye;
 uniform float flow_angle;
-uniform int samples = 40;
+uniform int samples = 64;
 uniform sampler2D survey : source_color, filter_linear_mipmap, repeat_disable;
 uniform vec3 view_right;
 uniform vec3 view_up;
@@ -19,6 +19,7 @@ uniform float volume_width;
 uniform vec3 volume_pigment;
 uniform float measured_gain = 0.0;
 uniform bool filament_core = false;
+uniform bool m57 = false;
 
 float noise_at(vec3 p) {
     return texture(grain, p).r;
@@ -161,7 +162,7 @@ vec4 formation(vec3 q, float curl, float knot, float warp) {
         float inner=length(vec2(r-.48,plane*.87-.25+.16*y))-.098;
         d=min(outer,inner+.045);
         w=.16;
-        colour=1.-smoothstep(.57,.84,r);
+        colour=1.-smoothstep(.55,.88,r);
         scale=.87+.18*sin((plane-r)*s*4.);
     } else if(family==7 || family==10) {
         // Opposed lobes pinch at a waist. Reflection fans open on one side.
@@ -192,12 +193,18 @@ vec4 formation(vec3 q, float curl, float knot, float warp) {
 vec4 drift_cloud(vec3 ray,vec3 wind,vec2 pixel) {
     float reach=396.;
     float spacing=201.+32.*sin(phase+flattening*3.)+features*3.;
-    float offset=fract(52.982 * fract(dot(pixel,vec2(.06711056,.00583715))));
+    // Use a spatially scrambled, time-independent sequence. Adjacent rays
+    // take complementary samples in each 2x2 quad without a diagonal lattice.
+    vec3 hash=fract(floor(pixel.xyx*.5)*vec3(.1031,.1030,.0973));
+    hash+=dot(hash,hash.yzx+33.33);
+    float shift=fract((hash.x+hash.y)*hash.z);
+    vec2 parity=mod(floor(pixel),2.);
+    float offset=fract(shift+.5*abs(parity.x-parity.y)+.25*parity.y);
     vec3 sum=vec3(0.);
     float transmit=1.;
     vec3 seed=vec3(phase*.43,phase*.13,.73);
     for(int i=0; i<samples; i++){
-        float t=(float(i)+.5+(offset-.5)*.81)/float(samples);
+        float t=(float(i)+.5+(offset-.5)*.92)/float(samples);
         float depth=8.+reach*t*(.36+.64*t);
         float step_size=reach*(.36+1.28*t)/float(samples);
         vec3 p=eye+ray*depth;
@@ -252,6 +259,14 @@ vec4 drift_cloud(vec3 ray,vec3 wind,vec2 pixel) {
         float vein=band(grit+.48*knot+.28*coarse-.60,.078);
         vec3 light=tint*(.10+key*.29+.56*value)
             +mix(tint,vec3(1.),.25)*(.16+key)*(mass.g*.95+lace*.42+vein*.21);
+        if(m57) {
+            // Follow the local torus, not screen radius. On the return pass
+            // the gold knots stay between the cyan interior and red skirt.
+            float rim=length(vec2(q.x,q.y/flattening))+.075*curl;
+            vec3 shell=mix(ion,vec3(1.,.84,.42),smoothstep(.49,.71,rim));
+            shell=mix(shell,mineral,smoothstep(.71,.88,rim));
+            light=mix(light,shell*(.35+.49*value+.27*key+.36*vein+.47*mass.g),.77);
+        }
         // A narrow lit edge is easier to distinguish against the cool,
         // more distant strata than another uniformly luminous fog bank.
         light+=mix(mineral,ion,smoothstep(.28,.72,1.-mass.b))*(.06+.38*vein)*mass.g;
