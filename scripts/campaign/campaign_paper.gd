@@ -700,32 +700,35 @@ func _mount_pages(pages:Array,role:String,index:int,well:Rect2,enclosure:=false,
         if original_war:facsimile_page=i
         elif enclosure:manuscript_page=i
         else:
-            # The application has two loose pages. A backwards turn can
-            # arrive while a slow disk is still confirming the first turn.
-            var application:=expected_token=="visible:0" and not waiting_mail and not kept_letter
-            if application and table_saving:
-                await wait_for_pending_save()
-                if locked or not is_instance_valid(pile) or not pile.is_inside_tree():return
-            var prior:=answer.duplicate(true)
-            var seen:Array=answer.get("seen",[]).duplicate()
-            if i not in seen:seen.append(i)
-            answer.seen=seen
-            answer.page=i
-            # On reread both pages are already seen. Filing still has to wait
-            # for the exact page to be saved, just as on the first turn.
-            if application:finish_button.disabled=true
-            var saved:bool=(await _persist_table()) if application else (kept_letter or _persist())
-            if not is_inside_tree() or (application and locked):return
-            if not saved:
-                answer=prior
-                _build()
-                return
-            page=i
+            if not await _record_page(pile,i):return
+            var seen:Array=answer.seen
             finish_button.disabled=seen.size()<pages.size() or (first_letter and pile.lifted)
             if step.has("open_sheet"):finish_button.visible=not finish_button.disabled
         sync.call(i)
         sound.play("sheet_turn",-3.0))
     return paper
+
+# Ordinary pages and the seven original scans use the same ordered bookmark.
+# A quick reverse may arrive while the first page is still being verified.
+func _record_page(pile:Control,index:int)->bool:
+    var checkpoint:=not waiting_mail and not kept_letter and expected_token in ["visible:0","war_letter:1"]
+    if checkpoint and table_saving:
+        if not await wait_for_pending_save():return false
+        if locked or not is_instance_valid(pile) or not pile.is_inside_tree():return false
+    var prior:=answer.duplicate(true)
+    var seen:Array=answer.get("seen",[]).duplicate()
+    if index not in seen:seen.append(index)
+    answer.seen=seen
+    answer.page=index
+    if checkpoint:finish_button.disabled=true
+    var saved:bool=(await _persist_table()) if checkpoint else (kept_letter or _persist())
+    if not is_inside_tree() or (checkpoint and locked):return false
+    if not saved:
+        answer=prior
+        _build()
+        return false
+    page=index
+    return true
 
 func pick_up_loupe()->void:
     for object:Node in area.get_children():
@@ -891,17 +894,8 @@ func _war_reader(pages: Array, seen: Array) -> void:
         original_scans=scans
         turn_scan=tray.turn
         tray.changed.connect(func(next_index:int):
-            var prior:=answer.duplicate(true)
-            var read_pages:Array=answer.get("seen",[]).duplicate()
-            if next_index not in read_pages:read_pages.append(next_index)
-            answer.seen=read_pages
-            answer.page=next_index
-            if not kept_letter and not _persist():
-                answer=prior
-                _build()
-                return
-            page=next_index
-            finish_button.disabled=read_pages.size()<pages.size()
+            if not await _record_page(tray,next_index):return
+            finish_button.disabled=answer.seen.size()<pages.size()
             facsimile_page=next_index
             sound.play("sheet_turn",-3.0))
     UI.place(lens,area,Rect2(Vector2.ZERO,area.size))
@@ -1503,7 +1497,7 @@ func _ease_in_leaf(offset:Vector2,turn:bool)->void:
     landing.chain().tween_callback(func():turning_page=false)
 
 func _table_inspection()->bool:
-    return not waiting_mail and not kept_letter and expected_token in ["mayor:0","food_application:0","music_found:1","war_letter:0"]
+    return not waiting_mail and not kept_letter and expected_token in ["mayor:0","food_application:0","solmere:0","music_found:1","war_letter:0"]
 
 func _page(direction:int,animate:=true)->void:
     if table_saving:

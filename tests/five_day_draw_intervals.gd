@@ -15,9 +15,10 @@ var predraw_marks:=PackedInt64Array()
 var observe_jobs:=false
 var last_task:=-1
 func note_process()->void:
-    process_marks.append(Time.get_ticks_usec())
-    if observe_jobs:note_job()
-func note_job()->void:
+    var now:=Time.get_ticks_usec()
+    process_marks.append(now)
+    if observe_jobs:note_job(now)
+func note_job(now:int)->void:
     if not is_instance_valid(host) or not is_instance_valid(host.campaign):return
     if not is_instance_valid(host.campaign.journey):return
     var job=host.campaign.journey._letter_write
@@ -29,7 +30,7 @@ func note_job()->void:
         if board!=null:key="exit" if board.finished else str(board.history.size())
     elif job.operation=="table":key=job.event_id+":"+key
     elif job.operation=="arrival":key=host.view
-    actions.append([Time.get_ticks_usec(),segment,"checkpoint",job.operation,key,samples.size()])
+    actions.append([now,segment,"checkpoint",job.operation,key,samples.size()])
 func note_draw()->void:
     predraw_marks.append(Time.get_ticks_usec())
 
@@ -81,7 +82,7 @@ func play_one_visit(language:String,choice:String,check_map:bool,toured:Array[in
     return await super.play_one_visit(language,choice,check_map,toured)
 func sample()->void:
     var now:=Time.get_ticks_usec()
-    if observe_jobs:note_job()
+    if observe_jobs:note_job(now)
     if root.size!=previous_size:
         previous_size=root.size
         actions.append([now,segment,"window",str(previous_size)])
