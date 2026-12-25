@@ -69,71 +69,67 @@ func run()->void:
     commit_characters("水")
     await process_frame
     verify(editor.text=="水","committed text replaces selection")
-    editor.clear()
+    editor.select_all()
+    await key(KEY_BACKSPACE)
+    verify(editor.text.is_empty() and not host.modal.office.desk.has_content(),"clear via real key")
+    var desk=host.modal.office.desk
+    verify(desk.folio.visible and desk.session.context=="farewell","final sheet inside writing office")
     await click("ForMyself")
-    verify(editor.has_focus(),"myself moves directly to writing")
-    verify(node("ForSomeone").text==("Somewhere" if en else "写给其他人"),"last recipient choice")
+    verify(desk.draft().myself and editor.has_focus(),"self and caret")
+    await click("ForGrandma")
+    verify(desk.address.text==("Grandma" if en else "外婆"),"Grandma")
+    await click("ForSomewhere")
+    verify(desk.address.text=="Somewhere","Somewhere")
+    await click("FinishWriting")
+    verify(not desk.review and not j.state.finished,"blank sheet stays editable")
     await click("ForSomeone")
-    var address:=node("LetterAddressee") as LineEdit
+    var address:LineEdit=desk.address
     var message:="The sea was calm this morning.\nI came home the long way.\n\nAnne" if en else "今早的海面很平静。\n回来的时候，我绕了远路。\n\n安妮"
     var blank_letter:bool="--empty" in OS.get_cmdline_user_args()
-    if not blank_letter:
-        commit_characters("木".repeat(81))
-        await settle(.11)
-        verify(address.text.length()==81 and node("CampaignFinish").disabled,"overlong address remains editable")
-        await key(KEY_BACKSPACE)
-        verify(address.text.length()==80 and not node("CampaignFinish").disabled,"boundary at eighty characters")
-        address.select_all()
-        commit_characters("Dear Lin," if en else "小林，")
-        await settle(.12)
-        verify(address.text==("Dear Lin," if en else "小林，"),"new addressee after overwrite")
-        await key(KEY_ENTER)
-        editor.insert_text_at_caret("木".repeat(2001))
-        await settle(.2)
-        verify(node("CampaignFinish").disabled and editor.text.length()==2001,"no silent truncation")
-        editor.set_caret_column(2001)
-        editor.backspace()
-        await settle(.1)
-        verify(not node("CampaignFinish").disabled and editor.text.length()==2000,"deleting one character allows 2000")
-        editor.clear()
+    commit_characters("木".repeat(81))
+    await settle(.14)
+    verify(address.text.length()==81,"overlong address remains editable")
+    await click("FinishWriting")
+    verify(not desk.review,"long address stays on desk")
+    verify(address.has_focus(),"return to the overlong address")
+    address.select_all()
+    commit_characters("Dear Lin," if en else "小林，")
+    await settle(.12)
+    verify(address.text==("Dear Lin," if en else "小林，"),"new addressee after overwrite")
+    if blank_letter:
+        desk.insert("aic_25825",Vector2(130,235))
+    else:
+        await click_at((desk.sheet_frame.position+Vector2(75,58))*(1600.0/1440))
         editor.insert_text_at_caret(message)
-        # The 800 ms timer starts an asynchronous write. Wait for this exact
-        # draft to be acknowledged before opening a second reader on the slot.
-        var deadline:=Time.get_ticks_msec()+4000
-        while j.work("somewhere").get("answer",{}).get("text","")!=message and Time.get_ticks_msec()<deadline:
-            await process_frame
-        verify(j.work("somewhere").get("answer",{}).get("text","")==message,"latest draft checkpoint acknowledged")
-        print("DRAFT_ACK_MS ",Time.get_ticks_msec()-(deadline-4000))
-        verify(saved.load_journey() and saved.work("somewhere").get("answer",{}).get("text","")==message,"local draft reload")
-        await click("ForMyself")
-        await click("ForSomeone")
-        var old_address:=address.text
-        for language in (["zh","en"] if en else ["en","zh"]):
-            host.preferences.values.language=language
-            host.modal.refresh_language()
-            await settle(.16)
-            editor=node("LetterText") as TextEdit
-            address=node("LetterAddressee") as LineEdit
-            verify(editor.text==message and address.text==old_address and node("CampaignFinish").text==("写好了" if language=="zh" else "Finish writing"),"live language change preserves the draft")
-        verify(not address.text.is_empty() and editor.text==message,"recipient change does not erase writing")
-    await settle(.3)
+    await settle(1.05)
+    verify(saved.load_journey() and saved.work("somewhere").get("answer",{}).get("text","@")==("" if blank_letter else message),"local draft reload")
+    await click("ForMyself")
+    await click("ForSomeone")
+    for language in (["zh","en"] if en else ["en","zh"]):
+        host.preferences.values.language=language
+        host.modal.refresh_language()
+        await settle(.45)
+        desk=host.modal.office.desk
+        editor=desk.editor
+        address=desk.address
+        verify(editor.text==("" if blank_letter else message) and address.text==("Dear Lin," if en else "小林，") and node("FinishWriting").text==("写好了" if language=="zh" else "Finish writing"),"live language change preserves the draft")
     if "--myself" in OS.get_cmdline_user_args():await click("ForMyself")
     var ready=node("ReadyToFold")
-    if not verify(ready!=null and ready.prepared.has(ready.LOFT) and ready.prepared.has(ready.PRINTS+"childhood_photo.png"),"both first views ready while editing"):
+    if not verify(ready!=null and ready.prepared.has(ready.LOFT) and ready.prepared.has(ready.PRINTS+"childhood_photo.png"),"first views ready while editing"):
         quit(1)
         return
     var rapid_cutouts:bool="--qa-rapid-cutouts" in OS.get_cmdline_user_args()
     if rapid_cutouts:
-        await click("Cutout_leaf")
-        # Switch twice before either write has a chance to return.
-        node("Cutout_leaf").emit_signal("pressed")
-        node("Cutout_star").emit_signal("pressed")
-        var until_saved:=Time.get_ticks_msec()+4000
-        while j.work("somewhere").get("answer",{}).get("cutout","")!="star" and Time.get_ticks_msec()<until_saved:
-            await process_frame
-        verify(saved.load_journey() and saved.work("somewhere").get("answer",{}).get("cutout","")=="star","the last decoration wins on disk")
-        verify(editor.text==message and saved.work("somewhere").get("answer",{}).get("text","")==message,"changing the decoration preserves the letter")
+        for x in [100,275]:desk.insert("aic_25825",Vector2(x,278))
+        await click("SaveDraft")
+        verify(saved.load_journey() and saved.work("somewhere").answer.workbench.pages[0].layers.size()>=2,"both clippings saved")
     await shot("writing")
+    await click("FinishWriting")
+    await settle(.45)
+    await shot("proof")
+    if not verify(desk.review and node("BesideLetter")!=null,"proof and keepsake before folding"):
+        quit(1)
+        return
     var selected:Texture2D=node("BesideLetter").art.texture
     var recording:AudioEffectRecord
     var tap:=AudioServer.get_bus_effect_count(0)
@@ -143,7 +139,7 @@ func run()->void:
         AudioServer.add_bus_effect(0,recording)
         recording.set_recording_active(true)
     var finish_point:=node("CampaignFinish").get_global_rect().get_center()
-    if rapid_cutouts:node("Cutout_leaf").emit_signal("pressed")
+    finish_point*=1600.0/1440
     await click("CampaignFinish")
     if "--skip" in OS.get_cmdline_user_args():
         await click_at(finish_point)
@@ -325,12 +321,12 @@ func run()->void:
     if not skip:verify(saw_origins,"production note before the final fade")
     if not skip:verify(seen.has("title") and seen.size()==(39 if en else 34) and cuts.size()==29 and final_line and air and open_book,"all subtitle cards and title")
     var filed:Dictionary=saved.state.events.somewhere.choices["0"]
-    if rapid_cutouts:verify(filed.get("cutout","")=="leaf","send keeps the new decoration rather than the earlier draft")
+    if rapid_cutouts:verify(filed.workbench.pages[0].layers.size()>=2,"send keeps the new decoration rather than the earlier draft")
     verify(filed.get("text","@")==("" if blank_letter else message),"exact body on disk")
     if "--myself" in OS.get_cmdline_user_args():
         verify(filed.get("self_addressed",false) and filed.get("address","@")=="","private alternate address not retained")
     else:
-        verify(filed.get("recipient","@")==("" if blank_letter else ("Dear Lin," if en else "小林，")),"address exactly as written")
+        verify(filed.get("recipient","@")==("Dear Lin," if en else "小林，"),"address exactly as written")
     if skip:
         var preserved:Dictionary=saved.state.events.somewhere.choices.duplicate(true)
         await key(KEY_ESCAPE)

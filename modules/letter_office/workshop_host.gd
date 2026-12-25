@@ -6,6 +6,10 @@ var context:="personal_compose"
 var book_data:Dictionary={}
 var bookmarks:Dictionary={}
 var save_parcel:Callable
+var personal_mail:Callable
+var finish_letter:Callable
+var show_proof:Callable
+var loft_draft:=""
 func checkpoint_for_quit()->bool:
 	return desk.save_game() if is_instance_valid(desk) and desk.has_method("save_game") and context!="records" else true
 
@@ -16,7 +20,7 @@ var exit_button: Button
 
 func open(kind: String, locale: String, day: int, round_complete := false, postmarks:Array=[], heard_visits:Array=[]) -> void:
 	set_meta("owns_viewport_focus",true)
-	var letters := kind in ["seated","bookshop"]
+	var letters := kind in ["seated","bookshop","farewell"]
 	context="personal_compose" if kind=="seated" else kind
 	var dimensions := Vector2i(1440,810) if letters else Vector2i(1600,900)
 	surface = SubViewportContainer.new()

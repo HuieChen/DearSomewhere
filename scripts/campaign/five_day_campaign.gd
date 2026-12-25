@@ -2519,9 +2519,9 @@ func map_letter_note()->String:
             return host._tr("Maya 同意了。去邮局右边的工作间读 Jo 的信。","Maya said yes. Read Jo’s letter in the room on the right at the post office.")
         "somewhere:0":
             if at("post_office") and host.post_office_room_index==1:
-                return host._tr("点窗下的分信格，写自己的信。","Click the sorting tray under the window to write your letter.")
-            if at("post_office"):return host._tr("去右边工作间，找窗下的分信格。","The tray is in the room on the right.")
-            return host._tr("回邮局右间，点窗下的分信格写信。","Write at the tray under the window in the right room of the post office.")
+                return host._tr("在书信事务所坐下来，写一封信。","Take a seat at the Letter Office to write your letter.")
+            if at("post_office"):return host._tr("去邮局右间的书信事务所。","The Letter Office is in the room on the right.")
+            return host._tr("回邮局右间的书信事务所写信。","Write at the Letter Office in the right room of the post office.")
         "music_home:1":
             return host._tr("回邮局柜台，取那张会响的贺卡。","Pick up the musical card at the post office counter.")
         "last_letter:0":
@@ -3630,8 +3630,8 @@ func _short_task(full:String)->String:
         if journey.work("returned_mayor").get("answer",{}).get("actions",[]).is_empty():
             return host._tr("坐下替南星回信","Take a seat\nWrite for\nStar South")
     if token=="somewhere:0":
-        if at("post_office") and host.post_office_room_index==1:return host._tr("窗下分信格 · 写信","Write at the tray")
-        return host._tr("邮局右间 · 分信格","Post office · Right room")
+        if at("post_office") and host.post_office_room_index==1:return host._tr("书信事务所 · 写信","Letter Office · Write")
+        return host._tr("邮局右间 · 书信事务所","Post office · Right room")
     if token=="food_application:2" and _needs_food_stash():
         return host._tr("地上掉了什么？","What fell here?") if at("chess_stall") else host._tr("跟 Siri 去棋摊","Follow Siri to the chess stall")
     if token=="music_found:0":

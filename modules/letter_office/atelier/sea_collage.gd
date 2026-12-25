@@ -34,27 +34,6 @@ const EDITIONS:=[
 const STRIPS:=["cma_517624","cma_152809","aic_8496","cma_122875",
 	"cma_517624","cma_106526","aic_18642","cma_132853",
 	"cma_517624","cma_127079","cma_114509","cma_152809"]
-# Centre lines for cuts that read together on a single row, in reading order.
-const GROUPS:={
-	1:[[151,200],[308,202],[171,306],[345,319],[233,429]],
-	3:[[152,158],[259,241],[154,329],[326,329],[216,437]],
-	6:[[147,173],[231,257],[321,333],[155,405],[297,476]],
-	8:[[552,177],[652,263],[530,350],[696,350],[632,449]],
-	10:[[612,188],[521,273],[690,279],[580,400],[723,406]]}
-const TRANSLATIONS:=[
-	"我总是在一个地方成为家之前，就先离开了。",
-	"今天，我给自己留了一盏灯。",
-	"最后一班渡船，特意多等了一分钟。",
-	"我在学着，轻声说不。",
-	"有些日子，有海就够了。",
-	"爸爸把我的画藏在他的工作服里。",
-	"我想念那个还不知情的自己。",
-	"清晨六点，面包店的人都认识我。",
-	"我的旧收音机，还是能找到一首歌。",
-	"我们就那么坐着，什么也没去解决。",
-	"花园有它自己的时节。我也可以慢慢来。",
-	"我给明天留了一个座位。"]
-
 var data:Dictionary
 var en:=false
 var page:=Control.new()
@@ -200,14 +179,20 @@ func paint(id:int)->void:
 		page.draw_polyline(wave,seal,1.9,true)
 	page.draw_set_transform(Vector2.ZERO)
 	page.draw_line(Vector2(54,532),Vector2(796,532),Color("9b775a78"),1.5)
-	var caption:String=TRANSLATIONS[id]
+	var caption:String=data.zh
 	if en:
 		var words:=PackedStringArray()
 		for part in data.fragment_list:words.append(part.word)
 		caption=" ".join(words).to_lower()
 		caption=caption.left(1).to_upper()+caption.substr(1).replace(" i "," I ")+"."
-		if id==10:caption=caption.replace("time so can i.","time. So can I.")
-	page.draw_string(Hand if en else Pen,Vector2(43,583),caption,HORIZONTAL_ALIGNMENT_CENTER,764,32 if en else 27,Color("533f32"))
+		if id==1:caption=caption.replace("still on the","still on. The")
+		if id==3:caption=caption.replace("no the","no. The")
+		if id==4:caption=caption.replace("tide a","tide. A")
+		if id==10:caption=caption.replace("button today","button. Today")
+	var face:Font=Hand if en else Pen
+	var pts:=32 if en else 27
+	while pts>18 and face.get_string_size(caption,HORIZONTAL_ALIGNMENT_LEFT,-1,pts).x>757:pts-=1
+	page.draw_string(face,Vector2(43,583),caption,HORIZONTAL_ALIGNMENT_CENTER,764,pts,Color("533f32"))
 
 func build_words(id:int)->void:
 	var edition:Array=EDITIONS[id]
@@ -225,17 +210,12 @@ func build_words(id:int)->void:
 		var font:Font=Bold if hit else (Hand if script else (Type if i%2==0 else UI.ACTION_FONT))
 		var point:=51 if hit else (48 if script else (35 if i%2==0 else 34))
 		var max_width:=325.0 if hit else 311.0
-		if id==1 and i==2:max_width=196
-		if id==10 and i==2:max_width=131
 		while font.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,point).x>max_width:point-=1
 		var w:=ceilf(font.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,point).x)+35
 		var h:=60.0 if hit else (58.0 if script else 49.0)
 		var shift:float=[-42,24,-12,32,-30,38][i]
 		shift=clampf(shift,-182+w*.5,182-w*.5)
 		var pos:=Vector2(center+shift,top+spacing*i)
-		if GROUPS.has(id) and GROUPS[id].size()==bits.size():
-			var xy:Array=GROUPS[id][i]
-			pos=Vector2(xy[0],xy[1])
 		var tilt:float=([-3,2,-4,1,-2,3][i] if id%2==0 else [1,-3,3,-2,1,-4][i])
 		var fill:=ink if hit else (spice.lightened(.48) if i%3==0 and not script else CREAM)
 		var pen:=CREAM if hit else (ink if script else Color("353432"))

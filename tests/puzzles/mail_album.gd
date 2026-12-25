@@ -11,7 +11,7 @@ const AFTER_INPUT:=[
     "PageNext","MusicCardFold","DayFiveMusicCardFold","SequenceAction",
     "ListenToggle","PackRotate","SheetAction_0",
     "EchoHole0","EchoHole3","ChooseEnclosure","LedgerMatch2","ReturnDisposition_signed_return",
-    "SequenceTarget","Choice_a","Choice_wb17","TurnAddressTicket","Cutout_leaf",
+    "SequenceTarget","Choice_a","Choice_wb17","TurnAddressTicket","FinishWriting",
 ]
 const DIALOGUES:=[
     "blank:1","old_quarrel:1","maya_truth:1","solmere:1","solmere:2","solmere:3","solmere:4",

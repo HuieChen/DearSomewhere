@@ -7,6 +7,7 @@ const Letter=preload("sea_collage.gd")
 const Bottle=preload("bottle.gd")
 signal scrap_taken(key:String,word:String)
 signal letter_read
+signal compose_requested(source:String)
 
 class ShoreSounds extends Audio:
 	func _ready()->void:
@@ -111,6 +112,8 @@ func list_bottles()->void:
 	Coast.paper(content,heading,Rect2(453,48,534,74),32)
 	var switch_to:=("New bottles (%d)" if en else "新到的瓶子  %d")%unread_count if opened else ("Letters kept (%d)" if en else "已收下  %d")%kept
 	UI.paper_action(content,switch_to,Rect2(49,52,262,66),toggle_list).name="ToggleSeaArchive"
+	if compose_requested.has_connections():
+		UI.paper_action(content,"Send a bottle" if en else "写一封瓶信",Rect2(1090,52,234,66),compose_requested.emit.bind("")).name="WriteSeaBottle"
 	var hint:="Choose a bottle to open it." if en else "点一只随浪漂来的瓶子，展开里面的信。"
 	if opened:hint="Choose a letter to read it again." if en else "点一封信，重读海浪带来的话。"
 	if ids.is_empty():
@@ -324,6 +327,9 @@ func return_tab()->Button:
 
 func offer_scraps()->void:
 	letter_read.emit()
+	if compose_requested.has_connections():
+		var reply:=UI.paper_action(content,"Write back" if en else "回信",Rect2(1125,706,232,58),compose_requested.emit.bind(card.data.letter_id))
+		reply.name="ReplySeaBottle"
 	if keepable.is_valid():
 		card.enable_scraps(scrap_taken.emit,keepable.call(card.data.letter_id))
 

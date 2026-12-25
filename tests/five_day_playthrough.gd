@@ -100,7 +100,10 @@ func click(id:String)->bool:
             screenshot_events["stairs_"+str(day)]=true
             await shot("stairs_"+str(day))
     var speaker_panel:=button.get_parent()
-    await click_at(button.get_global_rect().get_center())
+    var target:=button.get_global_rect().get_center()
+    if button.get_viewport()!=root and host.modal and host.modal.has_node("FinalLetterOffice"):
+        target*=1600.0/1440.0
+    await click_at(target)
     if id.begins_with("CardSlot_"):
         return await wait_for_table_write(id)
     elif id=="OfferToResident":
@@ -745,7 +748,6 @@ func play_one_visit(language:String,quarrel_choice:String,check_map:bool,toured:
     if not await open_current():return false
     if follow_print:
         if token=="grandmother:3":check_print(token,"childhood_photo")
-        if token=="somewhere:0":check_print(token,"departure_photo")
         if token=="war_letter:1":verify(node("BesideLetter")==null,"private photographs stay away from other people's letters")
     if token=="somewhere:0":
         verify(node("LoupeDock")==null and node("LetterText")!=null,"the player can address their own letter on an unobstructed desk")
@@ -836,7 +838,7 @@ func check_finish()->void:
         var filed:Dictionary=host.campaign.journey.state.events.somewhere.choices["0"]
         var changed:bool="--qa-revise-letter" in OS.get_cmdline_user_args()
         verify(filed.text==("Dear Somewhere, I will keep walking!" if changed else "Dear Somewhere, I will keep walking."),"final keystroke persisted")
-        verify(filed.cutout=="leaf" and filed.paper_flight and bool(filed.get("self_addressed",false))==changed,"personal choice and keepsake persisted")
+        verify(filed.has("workbench") and filed.workbench.pages.size()>0 and filed.paper_flight and bool(filed.get("self_addressed",false))==changed,"personal choice and keepsake persisted")
         verify(host.campaign.journey.state.task_marks["5"].count("step:somewhere:0")==1,"one personal completion")
     await wait_ready()
     check_inserts()
@@ -1134,15 +1136,10 @@ func operate(journey,current:Dictionary,token:String,language:String,quarrel_cho
             while journey.token()==token and Time.get_ticks_msec()<fade_deadline:
                 await process_frame
         "write":
-            await click("Cutout_leaf")
-            verify(node("LetterCutout")!=null and host.modal.answer.get("cutout","")=="leaf","the cutout appears before the background checkpoint")
-            # The editor responds without blocking on disk. A fixed-fps run
-            # can finish a click in less time than a single checkpoint.
-            var saved_by:=Time.get_ticks_msec()+5000
-            while journey._letter_write!=null and Time.get_ticks_msec()<saved_by:
-                await process_frame
-            verify(str(journey.work(journey.current_id()).get("answer",{}).get("cutout","")) == "leaf", "letter cutout saved before sealing")
-            await click_at(node("LetterText").get_global_rect().get_center())
+            await click("ForSomewhere")
+            var office=host.modal.office.desk
+            verify(office.folio.visible and office.session.context=="farewell","actual stationery desk")
+            await click_at((office.sheet_frame.position+Vector2(75,58))*(1600.0/1440.0))
             for character:String in "Dear Somewhere, I will keep walking.":
                 var event:=InputEventKey.new();event.pressed=true;event.unicode=character.unicode_at(0);Input.parse_input_event(event)
                 await process_frame
@@ -1155,6 +1152,10 @@ func operate(journey,current:Dictionary,token:String,language:String,quarrel_cho
                 final_sheet.insert_text_at_caret("!")
                 verify(final_sheet.text=="Dear Somewhere, I will keep walking!","revise on the writing desk")
             await shot("final-letter-written")
+            await click("FinishWriting")
+            if follow_print:check_print(token,"departure_photo")
+            verify(host.modal.office.desk.review,"proof before folding")
+            await settle(.35)
             await click("CampaignFinish")
             if "--qa-watch-opening" in OS.get_cmdline_user_args():observe_end()
 

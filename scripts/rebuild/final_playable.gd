@@ -2094,6 +2094,10 @@ func _open_sea_mail()->void:
 	_remember_tool_opener("sea")
 	var overlay:=_overlay(false,0)
 	overlay.set_script(preload("res://modules/letter_office/atelier/shore_mail.gd"))
+	overlay.compose_requested.connect(func(key:String):
+		if modal!=overlay:return
+		_open_workshop("seated")
+		modal.desk.compose_sea(key))
 	overlay.letter_read.connect(func():preload("res://scripts/campaign/heirloom_words.gd").earn(campaign,"Exchange","opened_bottle"))
 	overlay.open(preferences.values.language,int(campaign.journey.state.get("day",1)),_close.bind(true))
 
@@ -2347,8 +2351,7 @@ func _post_office_room(index:int=0, spread_arrival:bool=false, split_counter:boo
 		_counter())
 	desk.accessibility_name=_tr("分信格","Mail sorting tray")
 	if campaign.active() and campaign.journey.token()=="somewhere:0":
-		# Keep the private stationery at the front of the desk usable. The
-		# last outgoing letter belongs to the compartments by the window.
+		# A returning player may still use the old tray shortcut.
 		desk.accessibility_name=_tr("在窗下的分信格写信","Write at the tray under the window")
 		var slip:=UI.label(desk,_tr("写信","Write"),Rect2(155,9,124,39),24,Color("493225"))
 		slip.name="OutgoingLetterTab"
@@ -2440,8 +2443,8 @@ func _open_workshop(kind:String)->void:
 	overlay.name="CreativeWorkshop"
 	overlay.set_script(preload("res://modules/letter_office/workshop_host.gd"))
 	overlay.closed.connect(_close.bind(true))
-	overlay.open(kind,preferences.values.language,int(campaign.journey.state.day),campaign.free_visit(),
-		campaign.round_postmarks() if kind=="seated" else [],campaign.heard_round_visits() if kind=="seated" else [])
+	overlay.open(kind,preferences.values.language,int(campaign.journey.state.get("day",1)),campaign.free_visit() if campaign.active() else false,
+		campaign.round_postmarks() if kind=="seated" and campaign.active() else [],campaign.heard_round_visits() if kind=="seated" and campaign.active() else [])
 	if kind=="records":
 		RoomLight.attach(overlay.desk.room_art,"record_store",int(core.state.minute))
 	overlay.desk.keepsake_action.connect(func(word:String,source:String):preload("res://scripts/campaign/heirloom_words.gd").earn(campaign,word,source))
@@ -2450,7 +2453,7 @@ func _workshop_target(id:String,caption:String,bounds:Rect2,kind:String) -> Butt
 	var action:=func():
 		var interior:=stage.get_node_or_null("PostOfficeInterior")
 		if busy or is_instance_valid(modal) or (interior and interior.transitioning):return
-		if kind=="seated" and campaign.writing_reply():
+		if kind=="seated" and (campaign.writing_reply() or (campaign.active() and campaign.journey.token()=="somewhere:0")):
 			campaign.open_current()
 			return
 		_open_workshop(kind)

@@ -76,7 +76,7 @@ def verify(before, after, choice, inserts):
     quarrel = answer("old_quarrel:2")
     check(quarrel["choice"] == choice and bool(quarrel.get("extracted")) == (choice == "edit"), "seal decision")
     check(answer("rae:0").get("enclosure_returned"), "missing enclosure")
-    check(answer("somewhere:0")["paper_flight"] and answer("somewhere:0")["text"].strip(), "outgoing letter")
+    check(answer("somewhere:0")["paper_flight"] and answer("somewhere:0")["text"].strip() and answer("somewhere:0")["workbench"]["pages"], "outgoing letter")
     check(answer("anonymous:0")["first"] == 2 and all(answer(f"anonymous:{i}")["heard"] for i in (1, 2, 3)),
           "post-credits deliveries")
     return f"{len(ids)} events, {len(inspections)} inspections, {pages} pages, {choice}, inserts={inserts}"

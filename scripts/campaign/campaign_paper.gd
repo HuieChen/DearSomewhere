@@ -124,6 +124,9 @@ func configure(owner_node:Node,data:Dictionary,kept:bool=false,waiting_id:String
     if step.has("desk_work"):
         answer = Reconciliation.Rules.initial(step.desk_work,answer,step)
     name="CampaignPaper"
+    if expected_token=="somewhere:0":
+        _open_farewell()
+        return
     var with_star_south:=expected_token in ["returned_mayor:2","dog_gift:1"]
     var handled_envelope:=expected_token=="old_quarrel:2"
     var compact_choice:bool = str(step.kind) in ["choice","sort"] and expected_token!="grandmother:2" and not handled_envelope
@@ -379,6 +382,14 @@ func _selected_labels(key:String,selected:Array)->String:
     return " → ".join(shown)
 
 func refresh_language()->void:
+    if is_instance_valid(office):
+        if not locked and office.desk.save_game():
+            if has_node("BesideLetter"):$BesideLetter.visible=false
+            for part in [office,surface]:
+                remove_child(part)
+                part.queue_free()
+            _open_farewell()
+        return
     if is_instance_valid(case_page):
         case_page.localize()
         return
@@ -2595,6 +2606,7 @@ func _cancel_packing_drag() -> void:
         hint.text=_application_hint()
 
 func _input(input: InputEvent) -> void:
+    if is_instance_valid(office):return
     if is_instance_valid(case_page):return
     if is_instance_valid(repair_dialogue):return
     # Enlarged facsimiles can scroll within a page. Only loose,
@@ -3030,7 +3042,7 @@ func _cutout_texture(id: String) -> Texture2D:
     var filename: String = LETTER_CUTOUTS[id][0]
     return PostcardRack.texture("res://assets/authoring/post_office_20261116/postcards/" + filename)
 
-func _draw_cutout(parent: Control, rect: Rect2, id: String) -> TextureRect:
+func _draw_cutout(parent: Node, rect: Rect2, id: String) -> TextureRect:
     var image := TextureRect.new()
     image.name = "LetterCutout"
     image.texture = _cutout_texture(id)
@@ -3485,6 +3497,7 @@ func wait_for_pending_save()->bool:
     return not waited or last_save_notice.is_empty()
 
 func checkpoint_for_quit()->bool:
+    if is_instance_valid(office):return locked or office.desk.save_game()
     if is_instance_valid(case_page) and case_page.repair_failed:
         # A close queued during a rejected repair must leave the retry visible.
         case_page.repair_failed=false
@@ -3501,6 +3514,9 @@ func checkpoint_for_quit()->bool:
         if work.finished:answer.exterior_restored=true
     return _persist()
 func request_close()->void:
+    if is_instance_valid(office):
+        if not locked:office.request_close()
+        return
     if table_saving:
         close_after_table=true
         return
@@ -3563,3 +3579,103 @@ func _submit()->void:
             notice.text = _localized(step,"retry",controller.localized_error(error)) if error==step.get("retry","") else controller.localized_error(error)
         if step.kind=="pack":_packing_note()
         locked = false
+
+# The campaign owns this draft. Personal and commission mail never share its slot.
+var office
+func _open_farewell()->void:
+    at_letter_desk=true
+    set_meta("owns_viewport_focus",true)
+    office=preload("res://modules/letter_office/workshop_host.gd").new()
+    office.name="FinalLetterOffice"
+    office.book_data=answer.duplicate(true)
+    office.loft_draft=controller.journey.state.get("private_sheet","")
+    office.save_parcel=_keep_farewell
+    office.personal_mail=func():
+        if locked or not office.desk.save_game():return
+        locked=true
+        if is_instance_valid(recording):await recording.silence()
+        if is_inside_tree() and controller.host.modal==self:
+            _return_to_personal.call_deferred()
+    office.finish_letter=_post_farewell
+    office.closed.connect(_close_recorded)
+    UI.place(office,self,Rect2(0,0,1600,900))
+    office.open("farewell",controller.host.preferences.values.language,5,false,controller.round_postmarks(),controller.heard_round_visits())
+    var desk=office.desk
+    office.show_proof=_proof_visible
+    editor=desk.editor
+    address=desk.address
+    surface=Control.new()
+    surface.mouse_filter=Control.MOUSE_FILTER_IGNORE
+    UI.place(surface,self,Rect2(0,0,1600,900))
+    area=surface
+    office.exit_button.reparent(surface,false)
+    office.exit_button.name="CampaignClose"
+    var tools:=Control.new()
+    tools.name="WritingTools"
+    tools.mouse_filter=Control.MOUSE_FILTER_IGNORE
+    UI.place(tools,surface,Rect2(0,0,1600,900))
+    if not has_node("ReadyToFold"):
+        var reel:=preload("res://scripts/campaign/ending_reel.gd").new()
+        reel.name="ReadyToFold"
+        add_child(reel)
+        reel.prepare_at_desk(controller.journey.state,controller.host.sound)
+    notice=desk.status
+    if controller.journey.state.evidence.has("performance"):
+        _add_recording(Rect2(37,14,302,55))
+        recording.reparent(tools,false)
+    else:
+        title_label=UI.label(tools,_tr("给远方的一封信","A letter to somewhere"),Rect2(45,14,415,49),24)
+        title_label.add_theme_color_override("font_color",Color("ffefd1"))
+
+func _return_to_personal()->void:
+    # Finish routing the desk's click before retiring its SubViewport.
+    if is_inside_tree() and controller.host.modal==self:
+        controller.host._open_workshop("seated")
+
+func _proof_visible(shown:bool)->void:
+    if shown and not has_node("BesideLetter"):
+        DeskPhoto.put_down(self,controller.host,editor)
+    if has_node("BesideLetter"):
+        $BesideLetter.editor=editor
+        $BesideLetter.visible=shown
+        move_child($BesideLetter,-1)
+    if shown:finish_button=office.desk.controls.get_node_or_null("CampaignFinish")
+
+func _keep_farewell(message:Dictionary)->bool:
+    if locked:return false
+    if message==answer:return true
+    if not controller.journey.remember("somewhere","answer",message):return false
+    answer=message
+    return true
+
+func _post_farewell()->void:
+    var desk=office.desk
+    if locked or not desk.review or not desk.has_content() or not desk.save_game():return
+    locked=true
+    finish_button=desk.controls.get_node("CampaignFinish")
+    var sent:=answer.duplicate(true)
+    sent.paper_flight=true
+    if sent.self_addressed:sent.address=""
+    sent.workbench.erase("custom_name")
+    # Preserve the actual decorated sheet until the reel takes its viewport crop.
+    stock_rect=Rect2(desk.sheet_frame.position,desk.sheet_frame.size)
+    stock_rect=Rect2(stock_rect.position*(1600.0/1440),stock_rect.size*(1600.0/1440))
+    var print_view:=TextureRect.new()
+    print_view.name="DraftWritingPaper"
+    print_view.texture=desk.sheet.get_texture()
+    print_view.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+    print_view.mouse_filter=Control.MOUSE_FILTER_IGNORE
+    UI.place(print_view,surface,stock_rect)
+    desk.sheet.render_target_update_mode=SubViewport.UPDATE_ONCE
+    desk.sheet_frame.hide()
+    desk.folio.hide()
+    desk.controls.hide()
+    var error:String=await controller.complete_last_letter(self,sent,str(step.place))
+    if not error.is_empty() and is_inside_tree():
+        locked=false
+        print_view.queue_free()
+        desk.sheet.render_target_update_mode=SubViewport.UPDATE_WHEN_VISIBLE
+        desk.sheet_frame.show()
+        desk.controls.show()
+        desk.back_to_edit()
+        desk.message(controller.localized_error(error))

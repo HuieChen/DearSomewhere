@@ -49,10 +49,10 @@ func label(parent:Node,caption:String,r:Rect2,point:=20,color:=Color("473b31"))-
 	return l
 
 func _ready()->void:
-	if session.context=="bookshop":
+	if session.context in ["bookshop","farewell"]:
 		original=session.book_data.duplicate(true)
 		state.draft=original.get("workbench",{}).duplicate(true)
-		original.text=original.get("body","")
+		original.text=original.get("body",original.get("text",""))
 		Text.locale=str(get_meta("workshop_locale","zh"))
 		audio=preload("res://extensions/collage_letter/scripts/audio_manager.gd").new()
 		add_child(audio)
@@ -105,6 +105,13 @@ func initialize()->void:
 	draft().current=0
 	draft().recipient=original.get("address",original.get("recipient",""))
 	draft().myself=original.get("self_addressed",false)
+	if session.context=="farewell":
+		if original.get("cutout","") in ["leaf","star"]:draft().pages[0].legacy_piece=original.cutout
+		var target:=str(draft().recipient)
+		draft().to_kind="self" if draft().myself else ("grandma" if target in ["外婆","Grandma"] else ("somewhere" if target=="Somewhere" else "other"))
+		if target=="" and not draft().myself and not original.get("picked",false):
+			draft().to_kind="somewhere"
+			draft().recipient="Somewhere"
 	draft().format_version=2
 	if session.bookmarks.has(original.get("attachment","")):
 		draft().attachment=original.attachment
@@ -131,7 +138,7 @@ func _draw()->void:
 	if is_instance_valid(bottle) or is_instance_valid(coast):return
 	# Until the envelope opens, the pages (including their shadow) stay inside.
 	var sealed:=is_instance_valid(open_mail)
-	if not sealed:
+	if not sealed and sheet_frame.visible:
 		var corner:=sheet_frame.position
 		draw_texture_rect_region(Desk.STOCK,Rect2(corner+Vector2(-5,8),PAGE.size),Desk.STOCK_REGION,Color("331b116e"))
 		for i in range(mini(3,work().get("pages",[]).size()-1),0,-1):
@@ -228,7 +235,7 @@ func surface_tools()->void:
 		if not reading:
 			draft().recipient=value
 			edited())
-	if session.context!="bookshop":
+	if session.context=="personal_compose":
 		sea_button=Coast.badge(ui,Rect2(1174,9,128,116),day,Text.locale=="en",open_coast)
 		sea_button.name="DeskSeaMail"
 	status=label(ui,"",Rect2(606,58,548,56),19,Color("4d3827"))
@@ -260,6 +267,7 @@ func bind_page()->void:
 	editor.set_caret_column(editor.get_line(editor.get_caret_line()).length())
 	if session.context=="bookshop" and draft().has("bookmark"):
 		message(t("已附书签 · ","Bookmark · ")+str(draft().bookmark.get("title","")).left(22))
+	if session.context=="farewell" and work().get("to_kind","")=="grandma":work().recipient=t("外婆","Grandma")
 	address.text=t("自己","Myself") if work().myself else work().recipient
 	paper.self_modulate=Desk.stock_color(int(leaf().paper)==3)
 	paper.queue_redraw()
@@ -361,6 +369,9 @@ func shift_page(delta:int)->void:
 	bind_page();edited()
 
 func edited(redraw:=true)->void:
+	if session.context=="farewell" and is_instance_valid(controls):
+		var bring:=controls.get_node_or_null("UsePrivateSheet")
+		if bring:bring.visible=not has_content()
 	draft().erase("folding")
 	changed_since_save=true
 	defer_save()
@@ -373,6 +384,7 @@ func answer()->Dictionary:
 	a.address=draft().recipient
 	a.recipient="Myself" if a.self_addressed else a.address
 	a.workbench=draft().duplicate(true)
+	if a.has("cutout"):a.erase("cutout")
 	a.picked=a.self_addressed or not a.address.is_empty()
 	return a
 
@@ -382,7 +394,9 @@ func save_game()->bool:
 	if busy_save:return false
 	delay.stop()
 	var ok:bool
-	if session.context=="bookshop":
+	if session.context=="farewell":
+		ok=session.save_parcel.call(answer())
+	elif session.context=="bookshop":
 		var parcel:=original.duplicate(true)
 		parcel.body=answer().text
 		parcel.workbench=draft().duplicate(true)
@@ -571,16 +585,23 @@ func pick_tool(id:String)->void:
 
 func refresh()->void:
 	if not is_instance_valid(front) or not is_instance_valid(ui):return
+	if session.context=="farewell":
+		var old:=sheet.get_node_or_null("LetterCutout")
+		if old:
+			sheet.remove_child(old)
+			old.queue_free()
+		if leaf().get("legacy_piece","") in ["leaf","star"]:
+			session.get_parent()._draw_cutout(sheet,Rect2(PAGE.size-Vector2(94,98),Vector2(70,74)),leaf().legacy_piece)
 	back.selected=front.selected;back.travel=front.travel;back.active=front.active;back.tool=front.tool
 	front.queue_redraw();back.queue_redraw()
 	var typing:bool=front.tool=="type" and not review
 	editor.editable=typing;editor.mouse_filter=Control.MOUSE_FILTER_STOP if typing else Control.MOUSE_FILTER_IGNORE
 	if not typing:editor.release_focus()
 	front.mouse_filter=Control.MOUSE_FILTER_IGNORE if review else Control.MOUSE_FILTER_STOP
-	address.editable=not review and not work().myself
+	address.editable=not review and not work().myself and (session.context!="farewell" or draft().get("to_kind","other")=="other")
 	sheet_frame.position=Vector2(223,111) if choosing() else PAGE.position
 	address.visible=not choosing()
-	folio.visible=not choosing()
+	folio.visible=not choosing() and not (review and session.context=="farewell")
 	if is_instance_valid(sea_button):sea_button.visible=not review
 	status.position=Vector2(149,30) if choosing() else Vector2(606,58)
 	queue_redraw()
@@ -613,21 +634,28 @@ func refresh()->void:
 		Tools.pen(quill,quill.offset,quill.lift))
 	controls.add_child(quill)
 	action("PlacePostage","",Rect2(1298,441,56,51),stamps).accessibility_name=t("贴邮票","Add a stamp")
-	row([["ForSelf","写给别人" if draft().myself else "写给自己","Someone" if draft().myself else "To myself",func():
-		record();draft().myself=not draft().myself;bind_page();edited()],["Stamps","邮票","Stamps",stamps]],599,1081,148,57 if session.context=="bookshop" else 113)
+	if session.context=="farewell":
+		recipient_tags()
+	else:
+		row([["ForSelf","写给别人" if draft().myself else "写给自己","Someone" if draft().myself else "To myself",func():
+			record();draft().myself=not draft().myself;bind_page();edited()],["Stamps","邮票","Stamps",stamps]],599,1081,148,57 if session.context=="bookshop" else 113)
 	if session.context=="bookshop":
 		action("Bookmark",t("附上书签","Add bookmark"),Rect2(1075,659,310,51),attach_mark)
-	else:
+	elif session.context=="personal_compose":
 		var incoming:=t("看回信","Read reply") if _pending_reply()>=0 else t("代写委托","Help write")
 		row([["Mail","私人信箱","My mail",archive],["ResidentLetters",incoming,incoming,_read_incoming]],653,1081,148,0)
 		if active_letter()!="own":
 			action("PersonalLetter",t("写自己的信","My letter"),Rect2(1000,13,164,45),switch_letter.bind("own"))
-	if session.context!="bookshop":
+	if session.context=="personal_compose":
 		for tool in ["seal","spoon","candle","beads"]:
 			action("DeskSeal" if tool=="seal" else "Wax_"+tool,"",Tools.AREAS[tool],start_seal).accessibility_name=t("折信并盖火漆","Fold and seal")
 	row([["Undo","撤销","Undo",undo],["Redo","重做","Redo",undo.bind(true)],["SaveDraft","保存","Save",func():
 		if not unfinished_cut() and save_game():message(t("草稿已保存","Draft saved"))],["StationeryDrawer","换纸","Stationery",open_stationery]],735,49,118)
-	if session.context=="bookshop":action("CampaignFinish",t("完成","Done"),Rect2(1128,731,202,54),preview_work)
+	if session.context=="farewell":
+		action("FinishWriting",t("写好了","Finish writing"),Rect2(1087,729,284,58),preview_work)
+	elif draft().has("sea_source"):
+		action("CampaignFinish",t("装进漂流瓶","Put in bottle"),Rect2(1087,729,284,58),preview_work)
+	elif session.context=="bookshop":action("CampaignFinish",t("完成","Done"),Rect2(1128,731,202,54),preview_work)
 	else:action("CampaignFinish",t("写好了，选去向","Choose how to send"),Rect2(1087,729,284,58),preview_work)
 	if not front.pending.is_empty():
 		row([["Inside","剪下","Keep",front.confirm.bind(false,false)],["Outside","挖空","Hole",front.confirm.bind(true,false)],["Both","两片","Both",front.confirm.bind(false,true)],["Redraw","重画","Redraw",front.use.bind(front.tool)],["Cancel","取消","Cancel",pick_tool.bind("move")]],66,35,108)
@@ -769,25 +797,75 @@ func unfinished_cut()->bool:
 	message(t("先剪下画片，或取消裁剪。","Finish or cancel the cut first."))
 	return true
 
+func recipient_tags()->void:
+	if leaf().has("legacy_piece"):
+		action("LiftCutout",t("取下旧贴纸","Lift sticker"),Rect2(608,7,200,44),func():
+			record()
+			leaf().erase("legacy_piece")
+			edited()
+			refresh())
+	action("PersonalLetter",t("私人信件","Personal mail"),Rect2(820,7,206,44),session.personal_mail)
+	var names:=[["ForMyself","自己","Myself","self"],["ForSomewhere","Somewhere","Somewhere","somewhere"],["ForGrandma","外婆","Grandma","grandma"],["ForSomeone","其他人","Someone","other"]]
+	var kind:String=draft().get("to_kind","self" if draft().myself else "other")
+	for i in names.size():
+		var row_data:Array=names[i]
+		var tag:=action(row_data[0],t(row_data[1],row_data[2]),Rect2(1067+165*(i%2),597+57*(i/2),159,50),choose_recipient.bind(row_data[3]))
+		if kind==row_data[3]:tag.add_theme_color_override("font_color",Color("a44834"))
+	if not session.loft_draft.is_empty() and not has_content():
+		action("UsePrivateSheet",t("带入阁楼草稿","Use loft draft"),Rect2(1048,7,258,44),func():
+			record()
+			leaf().text=session.loft_draft
+			bind_page()
+			edited())
+
+func choose_recipient(kind:String)->void:
+	if editor.has_ime_text() or address.has_ime_text():return
+	record()
+	if not draft().myself and draft().get("to_kind","other")=="other":
+		draft().custom_name=draft().recipient
+	draft().to_kind=kind
+	draft().myself=kind=="self"
+	draft().recipient={"self":"","somewhere":"Somewhere","grandma":t("外婆","Grandma"),"other":draft().get("custom_name","")}[kind]
+	bind_page()
+	edited()
+	if kind=="other":
+		address.grab_focus()
+		address.caret_column=address.text.length()
+	else:focus_writer()
+
 func preview_work()->void:
 	if editor.has_ime_text() or address.has_ime_text() or review or unfinished_cut():return
+	if session.context=="farewell" and (answer().text.length()>2000 or draft().recipient.length()>80):
+		message(t("正文最多两千字，称呼最多八十字。","Limit the letter to 2,000 characters and the name to 80."))
+		if draft().recipient.length()>80:address.grab_focus()
+		else:focus_writer()
+		return
+	if session.context=="farewell" and not draft().myself and draft().recipient.strip_edges().is_empty():
+		message(t("在信封上写下收信人的名字。","Write a name on the envelope."))
+		address.grab_focus()
+		return
 	if session.context!="bookshop" and not ready_to_pack():return
 	if not save_game():return
+	if draft().has("sea_source"):
+		open_bottle()
+		return
 	status.hide()
 	review=true;menu="main"
 	editor.release_focus();address.release_focus()
 	editor.deselect();address.deselect()
 	folio.closed=true;folio.query.hide();folio.layout()
 	pick_tool("type")
+	if session.context=="farewell":session.show_proof.call(true)
 	audio.play("PAPER_SLIDE")
 
 func back_to_edit()->void:
+	if session.context=="farewell":session.show_proof.call(false)
 	reading=false;review=false
 	folio.closed=false;folio.layout()
 	bind_page()
 
 func choosing()->bool:
-	return review and not reading and session.context!="bookshop"
+	return review and not reading and session.context=="personal_compose"
 
 func route_card(id:String,title:String,detail:String,y:float,callback:Callable)->void:
 	var b:=action(id,"",Rect2(742,y,534,128),callback,false)
@@ -838,11 +916,36 @@ func open_coast()->void:
 	coast.size=Desk.SURFACE.size
 	add_child(coast)
 	if not is_instance_valid(bottle) and session.context=="personal_compose":
+		coast.compose_requested.connect(compose_sea)
 		coast.scrap_taken.connect(_reply_from_sea)
 		coast.keepable=_available_scraps
 	coast.letter_read.connect(func():keepsake_action.emit("Exchange","opened_bottle"))
 	coast.open(Text.locale,day,close_coast,true,audio)
 	queue_redraw()
+
+func compose_sea(source:String)->void:
+	if is_instance_valid(coast):close_coast()
+	if not save_game():return
+	_take_sea_sheet(source)
+	pick_tool("type")
+	if save_game():message(t("写一封漂流信","A letter to sea") if source.is_empty() else t("回信给第 %s 只瓶子","Reply to bottle %s")%source.right(2))
+
+func _take_sea_sheet(source:String)->void:
+	# A clipping and the reply button both resume the original letter ID.
+	# Older saves already keep their borrowed word and artwork in that slot.
+	select_draft("sea_personal" if source.is_empty() else source)
+	for entry in state.get("archive",[]):
+		if entry.kind=="bottle" and entry.work==draft():
+			state.draft={}
+			initialize()
+			history.clear()
+			future.clear()
+			break
+	if not draft().has("sea_source"):
+		draft().sea_source=source
+		if not source.is_empty() and draft().recipient.is_empty() and not draft().myself:
+			draft().recipient=t("海那边的你","Across the sea")
+	bind_page()
 
 func _available_scraps(key:String)->String:
 	if not filed(key).is_empty():return ""
@@ -854,12 +957,20 @@ func _reply_from_sea(key:String,word:String)->void:
 	# The current letter was saved before entering the shore. Save the new
 	# draft and its paper clipping together, without writing intermediate states.
 	close_coast()
-	select_draft(key)
+	_take_sea_sheet(key)
 	var is_new:=not draft().has("shared_word")
 	if is_new:
 		draft().shared_word=word
 		draft().word_attached=true
-		insert(folio.received_word(word),Vector2(118,114))
+		var material:String=folio.received_word(word)
+		var dims:Vector2=folio.clipping_size(material,folio.texture(material))
+		var rows:=0
+		for line in editor.get_line_count():rows+=1+editor.get_line_wrap_count(line)
+		var top:float=editor.position.y+editor.get_line_height()*rows+22
+		if top+dims.y>PAGE.size.y-18:
+			page_change(1,true)
+			top=editor.position.y+22
+		insert(material,Vector2(118,maxf(114,top+dims.y*.5)))
 	if save_game() and is_new:keepsake_action.emit("Exchange","sea_scrap")
 	pick_tool("type")
 
@@ -887,13 +998,15 @@ func review_controls()->void:
 	if reading:
 		action("Reply",t("回信","Reply"),Rect2(1110,740,248,57),reply)
 		action("Export",t("导出","Export"),Rect2(215,746,155,52),export_work)
+	elif session.context=="farewell":
+		action("CampaignFinish",t("折成纸飞机","Fold into a plane"),Rect2(1045,733,305,59),session.finish_letter)
 	elif session.context=="bookshop":
 		action("SaveParcel",t("收回书店草稿箱","Keep in bookshop"),Rect2(1032,739,331,59),session.leave)
 
 
 func has_content()->bool:
 	for p in work().pages:
-		if not p.text.strip_edges().is_empty():return true
+		if p.has("legacy_piece") or not p.text.strip_edges().is_empty():return true
 		for layer in p.layers:
 			if not layer.has("id") or folio.eligible(layer.id):return true
 	return false
