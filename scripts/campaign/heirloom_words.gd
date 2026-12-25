@@ -3,16 +3,18 @@ extends RefCounted
 # Discovery order doubles as the initial order of the slips on the lid.
 const WORDS := ["Wander","Eat","Hear","Observe","Make","Exchange","Sit","Rest","Exhale"]
 const DAYS := [1,1,2,2,3,3,4,4,5]
+# One optional ruling on the task slip. The closed label already names
+# the suitcase. Do not displace another task or spill the clue onto a new page.
 const HINTS := [
-    ["读完外婆的第一封信，再去街上走走。","Walk through town after reading Grandma’s first letter."],
-    ["餐车窗口旁立着三明治餐牌。换过午餐券，再翻看票根。","Try the sandwich board by the food truck window. Look at the ticket after lunch."],
-    ["唱片店的唱机旁有张旧唱片。把它放到转盘上，再落针。","There’s an old sleeve by the record player. Set the disc on the platter and lower the needle."],
-    ["用放大镜看看外婆盒盖上的印记。","Look closely at the mark on Grandma’s box with the lens."],
-    ["邮局窗边的椅子可以坐。亲手写信、封口；也可以去唱片店压好一张自己的唱片。","Sit at the post office window to write and seal a letter, or press and shelve a record at the shop."],
-    ["坐到邮局窗边，翻翻回信或漂流信。里面夹了什么能取下来？","Sit by the post office window. Is there anything tucked into a reply or a sea letter that you can lift out?"],
-    ["观景台有张长椅。坐下来，在那里待一会儿。","There’s a bench at the lookout. Sit for a little while."],
-    ["阁楼的枕头边露着一角纸，伸手就能取。","A corner of paper sticks out from beneath the loft pillow."],
-    ["海边的浅水里有一圈涟漪。在那里停下，跟潮水一起呼吸。","Look for the shallows at the shore. Stop there and breathe with the tide."]
+    ["读完外婆的信，去镇上走走。","After Grandma’s letter, walk into town."],
+    ["餐车的三明治票根上有什么？","Look at the food truck’s sandwich ticket."],
+    ["唱片店那张旧唱片，还能放吗？","Can you play the shop’s old record?"],
+    ["拿放大镜看看箱盖上的印记。","Try the lens on the suitcase lid."],
+    ["封一封信，或把自己做的唱片上架。","Seal a letter or file a record you made."],
+    ["回信和漂流信里，夹了什么能取下来？","What’s tucked into replies or sea mail?"],
+    ["去观景台的长椅上坐坐。","Try the bench at the lookout."],
+    ["阁楼的枕头底下露出了一角纸。","Paper peeks out under the loft pillow."],
+    ["在浅滩上，跟着潮水的起落呼吸。","Breathe with the tide in the shallows."]
 ]
 const PASSWORD := "SOMEWHERE"
 # Only a completed action supplies a provenance. Old slips keep their original blank back.
@@ -46,16 +48,16 @@ static func back_of(data:Dictionary,word:String,english:bool)->PackedStringArray
 static func trail(journey, english:bool)->String:
     if not journey.state.evidence.has("attic_key") and not collected(journey):return ""
     if not collected(journey):
-        return "Upstairs, beside the desk: Grandma’s suitcase." if english else "上楼时看看书桌右手边，那里放着外婆的手提箱。"
+        return "Grandma’s suitcase is by the loft desk." if english else "上楼时看看书桌右手边，那里放着外婆的手提箱。"
     var data:=read(journey)
     if data.open:return ""
     for night in range(int(journey.state.day),0,-1):
         for i in WORDS.size():
             if DAYS[i]==night and WORDS[i] not in data.words:
-                return ("Suitcase · " if english else "遗物箱 · ")+HINTS[i][int(english)]
+                return HINTS[i][int(english)]
     if data.words.size()==WORDS.size():
-        return "Nine strips. Compare the luggage tag with the latch." if english else "九张磁条齐了。把箱签和锁扣上的字对着看看。"
-    return "Look for more strips in the days ahead." if english else "余下的磁条，要在往后几天的镇上找。"
+        return "Nine slips. Compare the tag and latch." if english else "九张磁条齐了。把箱签和锁扣上的字对着看看。"
+    return "More slips will turn up in a few days." if english else "余下的磁条，要在往后几天的镇上找。"
 
 static func collected(journey) -> bool:
     var saved:Variant = journey.state.get("heirloom",{})

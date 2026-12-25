@@ -75,6 +75,41 @@ func check_pointer(recipient:Control,point:Vector2)->void:
     await process_frame
     verify(root.gui_get_hovered_control()==recipient,"pointer reaches "+str(recipient.name)+" at "+str(point))
 
+func check_theo_return()->void:
+    # Stage the interruption at the shop. Commit the photograph through
+    # the normal save path, then come back to the street with that save.
+    setup_step("theo",4)
+    # A disk save requires finished prerequisites to be past the last step.
+    for dependency:String in host.campaign.journey.event("theo").get("after",[]):
+        host.campaign.journey.state.events[dependency].step=host.campaign.journey.event(dependency).steps.size()
+    var c=host.campaign
+    var j=c.journey
+    var photo:String=host._tr("照片","photo")
+    verify(photo in c.map_letter_note() and not j.state.evidence.has("theo_photo"),"the original photo invitation")
+    var error:String=j.submit("theo:4",{"heard":true},"record_store")
+    if not verify(error.is_empty() and j.load_journey() and j.token()=="theo:5" and j.state.evidence.has("theo_photo"),"return after taking the photo "+error):return
+    host.core.state.location="chess_stall"
+    host._world("chess_stall")
+    await wait_ready()
+    await settle(.45)
+    var task:String=c.map_letter_note()
+    verify("Theo" in task and host._tr("唱片店","record shop") in task and photo not in task,"stop asking for a photo already in the bag")
+    await check_slip("after-theo","唱片店","record shop")
+    if await click("OpenTasks"):
+        await settle(.33)
+        var row:=node("CurrentTask") as Label
+        verify(row!=null and row.text==task,"task paper points back to Theo")
+        await shot("theo-return-slip")
+        if await click("TasksToMap"):
+            await settle(.55)
+            var lead:=node("MapLetterLead") as Label
+            verify(lead!=null and lead.text==task,"the same errand on the map")
+            await shot("theo-return-map")
+            await key(KEY_ESCAPE)
+        if is_instance_valid(host.modal):await key(KEY_ESCAPE)
+        await wait_ready()
+    verify(j.token()=="theo:5" and j.state.evidence.has("theo_photo"),"asking never repeats the handoff")
+
 func check_short_routes()->void:
     var preview=node("OpenTasks")
     var campaign=host.campaign
@@ -128,9 +163,10 @@ func run()->void:
     host.core.state.location="chess_stall"
     host._world("chess_stall")
     await wait_ready()
-    await check_slip("uncollected","取信","mail")
+    await check_slip("uncollected","取下一封信","next letter")
     verify(host._tr("右下角","bottom right") not in host.campaign.map_letter_note(),"no coordinates for an uncollected flyer")
     await cross_fountain()
+    await check_theo_return()
     setup_step("food_application",2)
     host.core.state.location="chess_stall"
     host._world("chess_stall")

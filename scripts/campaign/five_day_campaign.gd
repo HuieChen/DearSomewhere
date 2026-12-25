@@ -2477,7 +2477,8 @@ func map_letter_note()->String:
             return host._tr("把骨头带回社区中心。公函还等着南星签收呢。","Take the bone back to the community centre. Star South still has a letter to sign for.")
         "theo:1","theo:2":return host._tr("回邮局查签收单，找上周北岸寄来的信。","Check the post office log for last week’s North Shore mail.")
         "theo:3":return host._tr("把生日卡交给柜台前的 Theo。","Give Theo his card at the counter.")
-        "theo:4","theo:5":return host._tr("跟 Theo 去唱片店看看外婆的照片。","Join Theo at the record shop.")
+        "theo:4":return host._tr("跟 Theo 去唱片店看看外婆的照片。","Meet Theo at the record shop for Grandma’s photo.")
+        "theo:5":return host._tr("找唱片店的 Theo 聊聊怎么做唱片。","Ask Theo at the record shop how to make a record.")
         "recipe:3":return host._tr("回餐车找咸鱼拿照片。","Get the photo from Xianyu at the food truck.")
         "radio:1","radio:2":return host._tr("回邮局柜台，查西区 B 架 17 号箱。","At the post office counter, check crate 17 on shelf B in the west section.")
         "radio:3":return host._tr("把收音机带给树下棋摊的 Arthur。","Take the radio to Arthur at the chess table.")
@@ -3687,7 +3688,7 @@ func _short_task(full:String)->String:
         "theo:3":return host._tr("邮局柜台\n给 Theo 生日卡","Post office\nTheo’s card")
         "theo:0":return host._tr("邮局柜台找 Theo","Post office\nMeet Theo")
         "theo:4":return host._tr("跟 Theo 去唱片店","Record shop\nMeet Theo")
-        "theo:5":return host._tr("听 Theo 介绍唱片","Talk to Theo")
+        "theo:5":return host._tr("唱片店\n找 Theo 聊聊","Record shop\nTalk to Theo")
         "radio:3":return host._tr("带收音机回棋摊","Chess table\nBring the radio")
         "radio:0":return host._tr("去树下的棋摊","Visit the chess table")
         "portfolio:0","cover_letter:0":return host._tr("居民楼找周晓六","Sea Steps flats\nMeet Saturday")
@@ -3771,7 +3772,7 @@ func _task_summary()->String:
             return host._tr("回邮局阁楼，把信纸按原样收好。","Go back to the post office loft to put the letters away.")
         if at("post_office") and host.post_office_room_index==1:return host._tr("从书桌旁上楼。","Go upstairs by the writing desk.")
         if at(place):return host._tr("拆开书桌右边那封「给将来的我」。","Open “For my future self” on the right of the desk.")
-        return host._tr("从邮局右边的工作间上楼。","Go upstairs from the room on the right at the post office.")
+        return host._tr("从邮局右边的工作间上楼。","Post office · Stairs in the right room")
     if journey.token()=="cat_letter:1" and at("residential"):
         return host._tr("把信交给闹闹。","Give Naonao the letter.")
     if journey.token()=="mayor:1" and at(place) and journey.work(id).get("asked","")=="cici":

@@ -552,8 +552,14 @@ class MailLine extends Button:
 class TaskSheet extends TextureRect:
     var used_rows:=0
     var links:Array[int]=[]
+    var revealed_rows:Array[int]=[]
     var stock_sheet:Texture2D
     var fold:=0
+
+    # The three strips in clipped.png have slightly irregular spacing.
+    static func ruling(i:int)->Rect2:
+        var origin:=Vector2(770 if i==0 else 769,[395,520,651][i])
+        return Rect2(origin-REGIONS.clipped.position,Vector2(404,76))
 
     func fit_sheet(original:Texture2D,slots:int)->void:
         stock_sheet=original
@@ -583,6 +589,12 @@ class TaskSheet extends TextureRect:
                 draw_texture_rect_region(stock_sheet,Rect2(74,y-46,420,92),Rect2(74,303,420,21))
             else:
                 draw_texture_rect_region(stock_sheet,Rect2(451,y-16,29,32),Rect2(411,y-16,29,32))
+        # Tint the original paper all the way to its painted edges.
+        if not revealed_rows.is_empty():
+            var wash:=UI.ink_focus(Color("42735d2e"))
+            wash.set_corner_radius_all(11)
+            for i in revealed_rows:
+                draw_style_box(wash,ruling(i))
 
     func _input(event:InputEvent)->void:
         if not event is InputEventMouseButton:return
@@ -655,8 +667,10 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
     var mail_ids:Array[String]=[active_id if active_id not in campaign.State.PERSONAL_LETTERS and campaign.has_current_bag_item() else ""]
     var suggestion:String=campaign.route_suggestion()
     var ask_row:=-1
+    var revealed:Array[int]=[]
     if not suggestion.is_empty():
         if root.get_meta("asked_route",false):
+            revealed.append(rows.size())
             rows.append(suggestion)
         else:
             ask_row=rows.size()
@@ -696,13 +710,14 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
     var words:=preload("res://scripts/campaign/heirloom_words.gd")
     var box_clue:String=words.trail(journey,host.preferences.values.language=="en")
     if not box_clue.is_empty():
-        if not root.get_meta("asked_suitcase",false):
+        if host.view=="postal_loft" and not words.collected(journey):
+            box_clue=host._tr("外婆的手提箱在书桌右边。","Grandma’s suitcase is to the right of the desk.")
+        if root.get_meta("asked_suitcase",false):
+            revealed.append(rows.size())
+            rows.append(box_clue)
+        else:
             box_row=rows.size()
             rows.append(host._tr("遗物箱线索","Suitcase hint"))
-        elif host.view=="postal_loft" and not words.collected(journey):
-            rows.append(host._tr("外婆的手提箱在书桌右边。","Grandma’s suitcase is to the right of the desk."))
-        else:
-            rows.append(box_clue)
         mail_ids.append("")
     var marks: Array = journey.state.get("task_marks",{}).get(str(int(journey.state.day)),[])
     # Saved work belongs to the daily tally, never the pending queue.
@@ -743,12 +758,19 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
         caption.clip_text=true
         caption.text=slot.text
         if entry==ask_row or entry==box_row:
-            caption.hide()
+            # The same paper, type and baseline as neighbouring actions.
             var is_route:=entry==ask_row
-            var ask:=UI.tool_action(paper,slot.text,Rect2(caption.position+Vector2(0,5),Vector2(ROW_LABEL_WIDTH,ROW_TEXT_HEIGHT-10)),func():
+            var ask:=_link_row(paper,i,"AskForDirection" if is_route else "AskForSuitcase",slot.text)
+            ask.accessibility_name=slot.text
+            caption.add_theme_color_override("font_color",UI.ACTION_INK)
+            ask.pressed.connect(func():
                 root.set_meta("asked_route" if is_route else "asked_suitcase",true)
                 _show_page(campaign,root,page_index))
-            ask.name="AskForDirection" if is_route else "AskForSuitcase"
+            continue
+        if entry in revealed:
+            paper.revealed_rows.append(i)
+            caption.add_theme_color_override("font_color",COMPLETION_INK)
+            captions.append(caption)
             continue
         # Balance two lines using the actual face and wrapping rules. Keep
         # all characters intact, including player names and authored breaks.
@@ -910,7 +932,7 @@ static func _link_row(paper:TaskSheet,i:int,id:String,description:String)->MailL
     pick.accessibility_description=description
     pick.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
     var region:Rect2=REGIONS.clipped
-    var target:=Rect2(Vector2(775,ROW_TOP[i])-region.position,Vector2(393,72))
+    var target:=TaskSheet.ruling(i)
     UI.place(pick,paper,target)
     paper.links.append(i)
     pick.circle=Vector2(ROW_CHECK_X,ROW_CHECK_Y[i])-region.position-pick.position
