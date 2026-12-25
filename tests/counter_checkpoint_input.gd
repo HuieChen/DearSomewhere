@@ -93,23 +93,19 @@ func exercise_counter(slot:String)->void:
     journey.state.events.grandmother.done=true
     journey.state.events.grandmother.step=journey.event("grandmother").steps.size()
     journey.state.events.mayor.collected=true
-    journey.state.events.mayor.step=5
+    journey.state.events.mayor.step=4
+    journey.state.evidence.mayor_identity=true
+    journey.state.evidence.bone=true
+    journey.state.flags.mayor_bone_given=true
     journey.state.briefings={"1":true}
-    host.campaign.open_current()
-    await settle(.3)
-    if not verify(node("LetterHandling")!=null,"receipt ready"):return
-    paper=host.modal
     before=FileAccess.get_sha256(slot)
     journey.path=blocked
-    node("LetterHandling").handled.emit()
-    await paper.wait_for_pending_save()
-    await process_frame
-    verify(not paper.locked and not paper.last_save_notice.is_empty() and paper.answer.get("actions",[]).is_empty() and FileAccess.get_sha256(slot)==before,"failed receipt step returns to its starting pose")
+    var pending:Dictionary=journey.state.duplicate(true)
+    verify(not journey.submit("mayor:4",{"choice":"paw"},"community_center").is_empty(),"reject a signature if the receipt cannot be saved")
+    verify(journey.state==pending and FileAccess.get_sha256(slot)==before,"failed signature leaves no receipt, journal entry or completion mark")
     journey.path=slot
-    node("LetterHandling").handled.emit()
-    paper.request_close()
-    await settle(.5)
-    verify(not is_instance_valid(host.modal) and restored.load_journey() and restored.work("mayor").answer.actions.size()==1,"receipt retry and immediate close record one gesture")
+    verify(journey.submit("mayor:4",{"choice":"paw"},"community_center").is_empty(),"retry saves signature and receipt together")
+    verify(restored.load_journey() and restored.token()=="offer:0" and restored.state.evidence.has("receipt"),"retry goes straight to the next letter")
     journey.state.day=4
     host.core.state.day=4
     journey.state.briefings={"4":true}

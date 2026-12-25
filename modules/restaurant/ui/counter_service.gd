@@ -761,25 +761,22 @@ func _pour(id:String, at:Vector2, measured:bool) -> bool:
 	var bottle := _bottle(id)
 	if not bottle: return false
 	var item:Dictionary = bottle.get_meta("definition")
-	var remaining := float(bottle.get_meta("remaining_ml",item.get("container_ml",240.0)))
-	if remaining<=.001:
-		game.pan_closeup.note("这瓶用完了。","This bottle is empty.")
-		return false
-	var dose := minf(float(item.get("dispense_mass",.012))*1000.0,12.0)
-	if measured: dose *= .4
-	var spare:float = game.prep.space_after_draining()
-	if spare<=.001:
-		if w.pan_free_ml()>.001:
-			game.pan_closeup.note("得给案板上的菜留点地方。","Leave room for the food on the board.")
-		else:
-			game.pan_closeup.note("加不进去了。","No more room.")
-		return false
-	dose = minf(dose,spare)
-	var portion:RigidBody2D = w._dispense_seasoning(dose,bottle)
-	if not is_instance_valid(portion):
-		game.pan_closeup.note("加不进去了。","No more room.")
-		return false
-	game.pan_closeup.aim_portion(portion,at)
+	if w.lid.covered or not w.get_meta("closeup_live",false) or not w.pan.on_stove() or not w.simulation_running:return false
+	var dose:=minf(float(item.get("dispense_mass",.012))*1000.0,12.0)
+	if measured:dose*=.4
+	# A refillable rack. Only the part that fits reaches the dish. Leave
+	# displacement for cuts already queued on the board or in flight.
+	var admitted:=clampf(minf(w.pan_free_ml(),game.prep.space_after_draining()),0.0,dose)
+	if admitted>.001:
+		var remaining:=float(bottle.get_meta("remaining_ml",0.0))
+		if remaining<admitted:
+			bottle.set_meta("remaining_ml",maxf(admitted,float(item.get("container_ml",240.0))))
+		var portion:RigidBody2D=w._dispense_seasoning(admitted,bottle)
+		if is_instance_valid(portion):game.pan_closeup.aim_portion(portion,at)
+		else:admitted=0.0
+	if dose-admitted>.001:
+		var tint:=Color.from_string(str(item.get("color","dca33a")),Color("dca33a"))
+		game.pan_closeup._spill.add_seasoning(dose-admitted,tint)
 	if pour_time<=0:
 		w.audio.play_seasoning_contact(id,w.get_dispense_mode(item),true)
 	pour_time = .24

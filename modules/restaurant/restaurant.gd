@@ -972,7 +972,10 @@ func _show_notes() -> void:
 	if achievements.has_charred_truck():
 		var earned:=_text("已解锁：碳烤餐车",20,Color("80533b"))
 		earned.name="CharredTruckNotebookRecord"
-	elif achievements.pending:
+	for key in ["flooded_kitchen","charred_kitchen"]:
+		if achievements.earned(key):
+			_text("已解锁："+str(achievements.TITLES[key]),20,Color("80533b")).name=key+"Record"
+	if achievements.pending:
 		_button(modal_body,"重试保存餐车成就",func():
 			if _persist_achievements():_show_notes())
 
@@ -2484,24 +2487,26 @@ func _request_exit(skip_recipe := false) -> void :
 	Input.mouse_mode = _saved_mouse_mode
 	exit_requested.emit()
 
-func _persist_achievements(unlock := false) -> bool:
-	if achievements==null or (not unlock and not achievements.pending): return true
-	var saved: int = achievements.unlock_charred_truck()
-	if saved<0:
-		_notify("成就还没存上。退出时会再试一次。")
-		return false
-	if saved == 1:
-		_show_charred_truck_achievement()
-	return true
+func _persist_achievements(unlock := false,award:="") -> bool:
+	if achievements==null:return true
+	if unlock:award="charred_truck"
+	var keys:Array=achievements.waiting.keys() if award.is_empty() else [award]
+	var ok:=true
+	for key:String in keys:
+		var saved:int=achievements.unlock(key)
+		if saved<0:ok=false
+		elif saved==1:_show_kitchen_achievement(key)
+	if not ok:_notify("成就还没存上。退出时会再试一次。")
+	return ok
 
-func _show_charred_truck_achievement() -> void:
+func _show_kitchen_achievement(key:String) -> void:
 	if is_instance_valid(_achievement_toast):
 		_achievement_toast.queue_free()
 
 	# The charred-truck shader owns the room colour. Keep the achievement note
 	# in front of the smoke and let stove and tool input pass through it.
 	var overlay := CanvasLayer.new()
-	overlay.name = "CharredTruckAchievement"
+	overlay.name = "CharredTruckAchievement" if key=="charred_truck" else key+"Achievement"
 	overlay.layer = 5
 	add_child(overlay)
 
@@ -2509,6 +2514,10 @@ func _show_charred_truck_achievement() -> void:
 	paper.name = "AchievementPaper"
 	paper.size = Vector2(900 if context.get("locale", "zh") == "en" else 790, 230)
 	paper.position = Vector2(800, 473) - paper.size * .5
+	var compact:=key!="charred_truck"
+	if compact:
+		paper.size=Vector2(480 if context.get("locale","zh")=="en" else 370,118)
+		paper.position=Vector2(800-paper.size.x*.5,12)
 	paper.pivot_offset = paper.size * .5
 	paper.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var stock := PaperPanel.new()
@@ -2538,9 +2547,16 @@ func _show_charred_truck_achievement() -> void:
 	tag.add_theme_stylebox_override("panel", UI.label_stock(Color("d7aa69"), Vector2(19, 6)))
 	body.add_child(tag)
 	var heading := _label(tag, "成就解锁", Vector2.ZERO, 24, Color("69472c"))
-	var title := _label(body, "碳烤餐车", Vector2(0, 54), 62, Color("493b2c"))
+	var title := _label(body, achievements.TITLES[key], Vector2(0, 54), 62, Color("493b2c"))
 	title.size = Vector2(paper.size.x - 68, 102)
 	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	if compact:
+		tag.position=Vector2(0,0)
+		tag.size=Vector2(244 if context.get("locale","zh")=="en" else 158,32)
+		heading.add_theme_font_size_override("font_size",18)
+		title.add_theme_font_size_override("font_size",32)
+		title.position=Vector2(0,32)
+		title.size=Vector2(paper.size.x-68,44)
 	for line: Label in [heading, title]:
 		line.add_theme_font_override("font", PaperInk.font())
 		line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -2553,7 +2569,7 @@ func _show_charred_truck_achievement() -> void:
 	arrival.tween_property(paper, "modulate:a", 1.0, .22)
 	arrival.tween_property(paper, "scale", Vector2.ONE, .22)
 	var hold := overlay.create_tween()
-	hold.tween_interval(4.36)
+	hold.tween_interval(2.55 if compact else 4.36)
 	hold.tween_callback(PaperPresentation.leave.bind(paper, overlay.queue_free))
 
 

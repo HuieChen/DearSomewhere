@@ -22,8 +22,8 @@ func run() -> void:
         journey.state.events[dep].done = true
     if not verify(journey.sort_unsigned(1),"choose the lookout first"):return
     if not verify(journey.submit("anonymous:1",{"heard":true},"lookout").is_empty(),"first receipt is in the same save"):return
-    verify(journey.event("cat_letter").steps[5].speaker == "邻居", "Doubao’s household accepts the complaint")
-    verify(journey.event("cat_letter").steps[3].pages[0].contains("致豆包家"), "private and intact routes have the same addressee")
+    verify(journey.event("cat_letter").steps[5].speaker == "闹闹", "Doubao’s household accepts the complaint")
+    verify(journey.event("cat_letter").steps[3].pages[0].begins_with("豆包一家"), "Naonao shares the complaint addressed to her household")
     verify(not journey.DELIVERY_MILESTONES.has("dog_gift:4"), "posting a gift never signs it for the sender")
     host._post_office_room(1)
     await settle(.5)

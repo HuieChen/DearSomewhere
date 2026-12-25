@@ -1,9 +1,9 @@
 extends RefCounted
 const PLAYER_NAME:="Anne"
 const COURIER_WORLD_HEIGHT:=295.0
-const CICI_WORLD_HEIGHT:=258.0
+const CICI_WORLD_HEIGHT:=COURIER_WORLD_HEIGHT
 const NEIGHBOUR_WORLD_HEIGHT:=312.0
-const CHEF_WORLD_HEIGHT:=325.0
+const CHEF_WORLD_HEIGHT:=NEIGHBOUR_WORLD_HEIGHT
 const NANXING_WORLD_FOOT:=Vector2(3225,850)
 const BEETMAN_WORLD_FOOT:=Vector2(9685,850)
 const SIRI_WORLD_FOOT:=Vector2(9850,850)
@@ -24,6 +24,12 @@ const RESIDENTS = {
 	"guitarist":{"family":"coastal","foot":Vector2(3370,850),"height":NEIGHBOUR_WORLD_HEIGHT,"zh":"吉他手","en":"Guitarist"},
 	"record_clerk":{"family":"coastal","foot":Vector2(3730,850),"height":NEIGHBOUR_WORLD_HEIGHT,"zh":"Xanni","en":"Xanni"}
 }
+
+# Use the same standing height when a neighbour visits a different street.
+static func street_height(id:String)->float:
+	if id=="Siri":return SIRI_WORLD_HEIGHT
+	if RESIDENTS.has(id):return RESIDENTS[id].height
+	return NEIGHBOUR_WORLD_HEIGHT
 
 ## Scene art is a separate lookup from the dialogue portrait bindings.
 const NEIGHBOUR_ART := {

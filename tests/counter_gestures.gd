@@ -35,13 +35,13 @@ func run()->void:
     verify(j.new_journey(),"isolated journey")
     j.state.intro_seen=true
     for i in 60:
-        if j.token()=="mayor:5":break
+        if j.token()=="offer:0":break
         var step:Dictionary=j.current_step()
         if step.get("handoff_item","")=="bone":j.give_bone(j.token(),step.place)
         if not verify(j.submit(j.token(),Solutions.solve(step),step.place).is_empty(),"prepare receipt %d"%i):
             quit(1)
             return
-    verify(j.token()=="mayor:5","signed, awaiting filing")
+    verify(j.token()=="offer:0" and j.state.events.mayor.done and j.state.evidence.has("receipt"),"signed and filed in one gesture")
     host._post_office_room(0)
     await wait_ready()
     # Miss and then repeat a compressed one-frame delivery over the actual
@@ -75,53 +75,19 @@ func run()->void:
     await key(KEY_ESCAPE)
     host._close()
     await settle(.2)
-    var lead:String=office._task_summary()
-    verify(lead.contains("counter" if english else "柜台"),"the task locates the physical receipt")
-    office.show_tasks()
-    await settle(.35)
-    await shot("receipt-task")
-    if not await click("TasksToInspect"):
+    verify(office._task_summary().contains("next letter" if english else "下一封信"),"the task moves on to the next piece of mail")
+    var table:=node("ApproachSortingTable") as Button
+    if not verify(table!=null and table.size==Vector2(498,160),"the wood keeps its whole hit area"):
         quit(1)
         return
-    await settle(.22)
-    var hand:=node("LetterHandling")
-    if not verify(hand!=null and hand.unfolding,"the task opens the existing receipt without filing it"):
-        quit(1)
-        return
-    var a:=node("SequenceAction").get_global_rect()
-    var b:=node("SequenceTarget").get_global_rect()
-    await shot("receipt-folded")
-    var start:=a.get_center()
-    var finish:=Vector2(start.x,b.position.y-90)
-    verify(hand.fold_clip.scale.y<0.0 and hand.fold_clip.scale.y> -1.0,"the edge exposes the sheet underneath")
-    await slide_on_desk(start,start+Vector2(0,40))
-    verify(hand==node("LetterHandling") and not hand.held,"pulling the free edge down returns it")
-    verify(is_instance_valid(hand.lifted_ink) and not hand.lifted_ink.is_visible_in_tree(),"no mirror-image print on the back of the receipt")
-    await quick_stroke(start,finish,true)
-    verify(hand==node("LetterHandling") and not hand.committing,"cancellation does not file the receipt")
-    await slide_on_desk(start,Vector2(65,finish.y))
-    verify(hand==node("LetterHandling") and not hand.held,"dropping beside the paper cancels")
-    if english:await quick_stroke(start,finish)
-    else:await slide_on_desk(start,finish)
-    await settle(.45)
-    await shot("receipt-lens")
-    if not verify(j.token()=="mayor:5" and host.modal.answer.get("actions",[]).size()==1 and node("ReceiptLens")!=null,"an upward release beyond the paper opens it once"):
-        quit(1)
-        return
-    var print_node:=node("DogImpression")
-    var print_target:=node("SequenceTarget").get_global_rect().get_center()
-    verify(print_node!=null and print_target.distance_to(print_node.get_global_transform()*(print_node.size*.5))<1.0,"the lens and the paw share the same center")
-    await key(KEY_ESCAPE)
+    table.grab_focus()
     await settle(.2)
-    var table:=node("ApproachSortingTable")
-    await click_at(table.get_global_transform()*Vector2(14,139))
-    await settle(.5)
-    verify(node("ReceiptLens")!=null,"resume at the print, without re-unfolding")
-    for i in 2:
-        await click("SequenceAction")
-        await click("SequenceTarget")
-        await settle(.85)
-    verify(j.state.events.mayor.done,"lens then file still required")
+    verify(table.has_focus() and table.get_theme_stylebox("focus") is StyleBoxEmpty,"focus does not paint over the counter")
+    await shot("counter-focused")
+    await key(KEY_ENTER)
+    await settle(.4)
+    verify(node("DailyMailDesk")!=null and node("LetterHandling")==null and node("ReceiptLens")==null,"the counter offers fresh mail instead of a filing step")
+    await shot("next-mail")
     host._close()
     for i in 60:
         if j.day_complete():break
@@ -129,6 +95,27 @@ func run()->void:
         if not verify(j.submit(j.token(),Solutions.solve(step),step.place).is_empty(),"prepare attic %d"%i):
             quit(1)
             return
+    office.mount()
+    await settle(.4)
+    var empty_table:=node("ApproachSortingTable") as Button
+    empty_table.release_focus()
+    await settle(.25)
+    await shot("counter-rest")
+    empty_table.grab_focus()
+    await settle(.25)
+    await shot("counter-clear")
+    verify(empty_table.has_focus() and node("CounterMagnifier")!=null,"the empty desk keeps focus and its magnifier")
+    verify(j.state.evidence.has("young_photo"),"Mossner has given Anne the photograph")
+    preload("res://scripts/ui/kept_photo_view.gd").show_photo(host,"young_photo")
+    await settle(.4)
+    await shot("young-front")
+    await click("PhotoTurn")
+    await settle(.5)
+    var words:=node("PhotoProvenance") as RichTextLabel
+    verify(words!=null and words.get_parsed_text().begins_with("I used to" if english else "我年轻") and words.get_content_height()<=words.size.y,"Grandma speaks in her own voice within the reverse of the print")
+    await shot("young-back")
+    await key(KEY_ESCAPE)
+    await settle(.3)
     office._build_loft()
     await settle(.5)
     await click("PersonalStationery")

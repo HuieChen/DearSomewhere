@@ -118,9 +118,88 @@ func check_suspended_mail(stamp:String)->void:
     check(not game.state.events.blank.work["1"].has("hypothesis"),"old truck hypothesis does not redirect the bus trip")
     check(game.select_chapter(1) and game.load_journey() and game.select_chapter(3) and game.token("war_letter")=="war_letter:1","the new step survives another chapter change")
 
+func check_paw_receipt(stamp:String)->void:
+    var game:=State.new()
+    game.path="user://qa/five-day-state/paw-"+stamp+".json"
+    check(game.new_journey(),"fresh receipt test")
+    for i in 15:
+        if game.token()=="mayor:4":break
+        var step:=game.current_step()
+        check(game.submit(game.token(),solve(step),step.place).is_empty(),"reach signature")
+    check(game.give_bone("mayor:4","community_center"),"give the bone only once")
+    var unsigned:=game.state.duplicate(true)
+    check(not game.submit("mayor:4",{"choice":"cici"},"community_center").is_empty() and game.state==unsigned,"no filing for an invalid signer")
+    check(game.submit("mayor:4",{"choice":"paw"},"community_center").is_empty(),"paw signature commits")
+    var signed:=game.state.duplicate(true)
+    # Saves decode JSON numbers as floats. Compare both journals after
+    # the same round-trip, including every entry, note, day and order.
+    var saved_journal:Array=JSON.parse_string(JSON.stringify(signed.journal))
+    check(game.token()=="offer:0" and signed.events.mayor.done and signed.evidence.has("receipt"),"one save completes the delivery")
+    check(not game.submit("mayor:5",{},"post_office").is_empty() and game.state==signed,"a stale filing click cannot advance the new letter")
+    game.state=unsigned.duplicate(true)
+    game.state.events.mayor.step=5
+    game.state.events.mayor.choices["4"]={"choice":"cici"}
+    check(game.save() and game.load_journey() and game.token()=="mayor:4" and not game.state.evidence.has("receipt"),"a missing paw signature cannot be filed by loading")
+    for count in 3:
+        var pending:=unsigned.duplicate(true)
+        pending.events.mayor.step=5
+        pending.events.mayor.choices["4"]={"choice":"paw"}
+        pending.events.mayor.work["5"]={"answer":{"actions":["unfold","inspect"].slice(0,count)}}
+        pending.selected="mayor"
+        pending.location="post_office" if count else "community_center"
+        pending.events.offer.collected=count==2
+        game.state=pending.duplicate(true)
+        check(game.save() and game.load_journey() and not game.recovered_backup,"resume v1 filing stage "+str(count))
+        check(game.token()=="offer:0" and game.state.location==pending.location and game.state.events.offer.collected==pending.events.offer.collected,"preserve location and other mail")
+        check(game.state.events.mayor.done and not game.state.events.mayor.work.has("5") and game.state.evidence.receipt==signed.evidence.receipt,"restore the original proof once")
+        check(JSON.parse_string(JSON.stringify(game.state.journal))==saved_journal and game.bone_count()==1,"one journal entry with no extra expense")
+        check(game.save() and game.load_journey() and JSON.parse_string(JSON.stringify(game.state.journal))==saved_journal,"reload is idempotent")
+        if count==1:
+            var old:=signed.duplicate(true)
+            old.day=2
+            old.events.mayor.step=6
+            old.events.mayor.choices["5"]={"actions":["unfold","inspect","file"]}
+            old.task_marks["1"].append("step:mayor:5")
+            old.chapter_saves={"1":pending}
+            game.state=old
+            check(game.save() and game.load_journey() and not game.recovered_backup and game.state.day==2,"completed old day remains readable")
+            check(JSON.parse_string(JSON.stringify(game.state.journal))==saved_journal and game.state.events.mayor.step==5 and "step:mayor:5" not in game.state.task_marks["1"],"no invalid historic task index")
+            check(game.select_chapter(1) and game.token()=="offer:0" and JSON.parse_string(JSON.stringify(game.state.journal))==saved_journal,"rejoin from a suspended chapter")
+            check(game.select_chapter(2) and game.token()=="returned_mayor:0" and game.state.evidence.has("receipt"),"day two still has the signed return")
+        if count==2:
+            game.state=pending
+            check(game.save() and game.save(),"stage a v1 backup")
+            var broken:=FileAccess.open(game.path,FileAccess.WRITE)
+            broken.store_string("{broken")
+            broken.close()
+            check(game.load_journey() and game.recovered_backup and game.token()=="offer:0" and JSON.parse_string(JSON.stringify(game.state.journal))==saved_journal,"restore pending signature from backup")
+
+func check_naonao(stamp:String)->void:
+    var game=State.new()
+    game.path="user://qa/five-day-state/"+stamp+"-naonao.json"
+    for old_step in [2,3,4,5]:
+        check(game.new_journey(),"prepare a v1 delivery")
+        game.state.day=2
+        game.state.selected="cat_letter"
+        var old:Dictionary=game.state.events.cat_letter
+        old.step=old_step
+        old.work["2"]={"answer":{"flap_open":true}}
+        if old_step in [3,4]:
+            game.state.flags.cat_open="open"
+            old.choices["2"]={"choice":"open"}
+            old.work["3"]={"answer":{"page":1,"seen":[0,1],"extracted":true}}
+        check(game.save() and game.load_journey() and not game.recovered_backup,"load old checkpoint "+str(old_step))
+        var restored:Dictionary=game.state.events.cat_letter
+        var target:int={2:1,3:3,4:5,5:1}[old_step]
+        check(restored.step==target and not restored.work.has("2") and not restored.choices.has("2"),"resume without old seal operation")
+        if old_step==3:check(restored.work["3"].answer.page==1 and not restored.work["3"].answer.has("extracted"),"same open page")
+        check(game.save() and game.load_journey() and game.state.events.cat_letter.step==target,"stable on a second load")
+
 func run()->void:
     var alternate_post:bool="--qa-alternate-post" in OS.get_cmdline_user_args()
     var stamp:=str(Time.get_ticks_usec())
+    check_paw_receipt(stamp)
+    check_naonao(stamp)
     check_suspended_mail(stamp)
     for variant in 4:
         var state=State.new();state.path="user://qa/five-day-state/"+stamp+"-"+str(variant)+".json"
@@ -145,7 +224,9 @@ func run()->void:
             var answer:=solve(current,variant)
             if expected=="returned_mayor:0":answer.return_disposition="signed_return"
             var before:Dictionary=state.state.duplicate(true)
-            if expected in ["cat_letter:2","old_quarrel:2"] and answer.get("choice") in ["open","edit"]:
+            if expected.begins_with("cat_letter:"):
+                check(expected not in ["cat_letter:2","cat_letter:4"] and not state.may_extract(expected),"only the owner opens the complaint")
+            if expected=="old_quarrel:2" and answer.get("choice")=="edit":
                 answer["extracted"]=true
             if expected.begins_with("rae:") or expected.begins_with("maya_private:"):
                 check(not state.may_extract(expected),"private correspondence grants no extraction")

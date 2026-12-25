@@ -93,23 +93,21 @@ func run()->void:
         if not await click("AdvanceDialogue"):quit(1);return
     await settle(.4)
     if not verify(j.token()=="recipe:3" and node("CampaignConversation")!=null,"Xianyu continues straight to Grandma’s photograph"):quit(1);return
-    verify(not j.state.evidence.has("food_truck_photo") and node("ResidentInvitation")==null,"the kitchen invitation waits for the handoff")
+    verify(not j.state.evidence.has("food_truck_photo") and node("ResidentInvitation")==null,"no kitchen invitation during the handoff")
     await shot("chef-photo-talk")
     for page in 12:
         if node("KeptPhotoViewer")!=null:break
         if not await click("AdvanceDialogue"):quit(1);return
-    if not verify(node("KeptPhotoViewer")!=null and host.modal.photo_id=="food_truck_photo" and j.state.events.recipe.done and j.state.evidence.has("food_truck_photo"),"the original photograph is saved before the kitchen opens"):quit(1);return
+    if not verify(node("KeptPhotoViewer")!=null and host.modal.photo_id=="food_truck_photo" and j.state.events.recipe.done and j.state.evidence.has("food_truck_photo"),"the original photograph is saved"):quit(1);return
     await shot("chef-photo")
     if not await click("SheetAction_0"):quit(1);return
     await settle(.4)
-    if not verify(node("ResidentInvitation")!=null and host.modal.get_meta("occasion","")=="after_trial","Xianyu offers the regular kitchen after the print"):quit(1);return
-    if not await answer_invitation("accept"):quit(1);return
-    var entry_until:=Time.get_ticks_msec()+5000
-    while not host.busy and node("FoodTruckKitchen")==null and Time.get_ticks_msec()<entry_until:await process_frame
-    # Entry now streams the kitchen. Do not change streets while it owns input.
-    await wait_ready()
-    if not verify(node("FoodTruckKitchen")!=null and j.state.events.recipe.done and j.state.evidence.has("food_truck_photo"),"accepting opens the regular kitchen with the print kept"):quit(1);return
-    host._close()
+    if not verify(not is_instance_valid(host.modal) and j.state.events.recipe.done and j.state.evidence.has("food_truck_photo"),"putting the photo away returns to the street"):quit(1);return
+    host._food_truck_offer()
+    await settle(.4)
+    if not verify(node("SpokenLine")!=null and ("card" in node("SpokenLine").get_parsed_text() or "男主" in node("SpokenLine").get_parsed_text()),"only the later otome conversation asks for help"):quit(1);return
+    await key(KEY_ESCAPE)
+    await settle(.4)
     j.state.minute=720
     host.core.state.minute=720
     host.core.state.location="chess_stall"

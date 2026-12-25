@@ -391,7 +391,7 @@ func check_pan_smoke(view:Control, bite:RigidBody2D) -> void:
 	var pan = game.pan_closeup
 	var detector = pan.get_node("PanSmoke")
 	var audio = game.world.audio
-	var saved:bool = game.achievements.has_charred_truck()
+	var saved:bool = game.achievements.earned("charred_kitchen")
 	var initial_id := bite.get_instance_id()
 	var alarm_before:int = audio._last_effect.get("bell",-1)
 	for i in 2:
@@ -410,7 +410,7 @@ func check_pan_smoke(view:Control, bite:RigidBody2D) -> void:
 	if not verify(seen and detector.alarm_count==1 and not game.session.heating,"unturned hot oily food smokes before automatic shutoff"):return
 	await create_timer(1.12).timeout
 	await snap("smoke-alarm")
-	verify(detector.get_node("SmokedKitchen").visible and game.achievements.has_charred_truck(),"same soot treatment and saved achievement")
+	verify(detector.get_node("SmokedKitchen").visible and game.achievements.earned("charred_kitchen"),"same soot treatment and saved achievement")
 	if not saved: verify(is_instance_valid(game._achievement_toast),"achievement paper only follows a successful save")
 	verify(int(audio._last_effect.get("bell",-1))>alarm_before,"kitchen bell reached the effects player")
 	if "--smoke-audio" in OS.get_cmdline_user_args(): listen(tag+"-alarm")
@@ -1316,6 +1316,7 @@ func visit(day:int,place:String,minute:int)->void:
 		if "--flood" in OS.get_cmdline_user_args():
 			turner_pointer(view,inlet_point,"down")
 			await create_timer(6.65).timeout
+			verify(game.achievements.earned("flooded_kitchen"),"the flooded counter earns a separate achievement")
 			verify(flow.pours.flood_ml>1200 and pan._float_tool.length()>1 and not pan.knob.enabled,"spill reaches kitchen and lifts tools, wet burner locked")
 			await snap("kitchen-flood")
 			turner_pointer(view,inlet_point,"up")
@@ -1385,8 +1386,8 @@ func visit(day:int,place:String,minute:int)->void:
 			empty.set_meta("remaining_ml",0.0)
 			await click(flow.rack.get_node("Season_cumin"),view)
 			await create_timer(.28).timeout
-			verify(pan.hint.text==("This bottle is empty." if flow.english else "这瓶用完了。") and not game.session.dish.any(func(d):return d.id=="cumin") and empty.get_meta("remaining_ml")==0.0,"empty spice jar is distinct from a full pan")
-			await snap("empty-jar")
+			verify(float(empty.get_meta("remaining_ml"))>0.0,"the rack replenishes an empty spice jar")
+			await snap("refilled-jar")
 			empty.set_meta("remaining_ml",amount)
 			var oil:Control=flow.rack.get_node("Season_oil")
 			var start_oil:Vector2=oil.get_global_transform_with_canvas()*(oil.size*.5)

@@ -85,7 +85,7 @@ func run()->void:
                     verify(doc.get_theme_font("italics_font")==writing.font_for("海鸥",lang=="en"),"gull's interjection "+tag)
                 verify(doc.get_parsed_text()==pages[index],"all words on page "+tag)
                 verify(doc.get_content_height()<=doc.size.y+1,"ink fits page "+tag+" "+str(doc.get_content_height())+"/"+str(doc.size.y))
-                var stock:=doc.get_parent().get_node("Authored_"+str(step.pull_sheet)) as Control
+                var stock:=doc.get_parent().get_node("Authored_"+str(step.get("open_sheet",step.get("pull_sheet","")))) as Control
                 var sheet_height:=Paper.AuthoredMail.stock_bounds(stock).size.y
                 var fill:=doc.get_content_height()/sheet_height
                 verify(fill>=.55 and fill<=.865,"page density "+tag+" "+str(fill))

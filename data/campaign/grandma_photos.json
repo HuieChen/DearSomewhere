@@ -15,8 +15,8 @@
     "path": "res://assets/authoring/grandma_photos_20261206/young_photo.png",
     "title": "年轻时的外婆",
     "title_en": "Grandma, years ago",
-    "note": "年轻时的外婆。",
-    "note_en": "Grandma, years ago.",
+    "note": "我年轻那会儿，爱扎两条辫子，耳边还要别朵花。",
+    "note_en": "I used to wear two braids and a flower behind my ear.",
     "era": "年轻的时候",
     "era_en": "Her younger years",
     "age": 0.72,
@@ -63,13 +63,13 @@
     "path": "res://assets/authoring/grandma_photos_20261206/theo_photo.png",
     "title": "外婆的演出照",
     "title_en": "Grandma on stage",
-    "note": "Theo 给我的。背面有日期。",
-    "note_en": "From Theo. The date is on the back.",
+    "note": "Theo 给我的。",
+    "note_en": "From Theo.",
     "era": "演出的日子",
     "era_en": "The performing years",
     "age": 0.38,
     "event": "theo",
-    "step": 3
+    "step": 4
   },
   "departure_photo": {
     "path": "res://assets/authoring/grandma_photos_20261206/departure_photo.png",

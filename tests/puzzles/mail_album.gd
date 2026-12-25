@@ -98,7 +98,7 @@ func slide_on_desk(from:Vector2,to:Vector2)->void:
     if stash_steps>=0:
         stash_steps+=1
         await record("slide-%02d"%stash_steps)
-    elif active_id in ["returned_mayor:0","rae:0","grandmother:2","old_quarrel:5","cover_letter:1","blank:0","cat_letter:2","war_letter:1"]:
+    elif active_id in ["returned_mayor:0","rae:0","grandmother:2","old_quarrel:5","cover_letter:1","blank:0","cat_letter:3","war_letter:1"]:
         await record("touch")
 
 func operate(journey,current:Dictionary,token:String,language:String,quarrel_choice:String)->void:

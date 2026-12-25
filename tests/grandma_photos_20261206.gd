@@ -68,7 +68,7 @@ func state_checks():
         var id:String=journey.current_id();var token:String=journey.token();var step:Dictionary=journey.current_step()
         if token=="food_application:2":
             check(journey.remember(id,"stash_recovered",true),"the state fixture recovers the bread bag before Arthur can accept the handoff")
-        if token in ["music_found:2","recipe:3","maya_fracture:1","theo:3","rae:2"]:
+        if token in ["music_found:2","recipe:3","maya_fracture:1","theo:4","rae:2"]:
             for photo:String in step.gives:
                 if Photos.has(photo):check(not journey.state.evidence.has(photo),"not awarded before conversation "+photo)
         if step.get("handoff_item","")=="bone":journey.give_bone(token,step.place)

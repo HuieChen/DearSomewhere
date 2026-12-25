@@ -22,7 +22,7 @@ const BATCHES := [
 const LABELS := {
     "grandmother":["Anne","Anne"], "mayor":["回执附后","Receipt enclosed"],
     "offer":["红色广告单","Red flyer"], "returned_mayor":["退回件","Returned"],
-    "cat_letter":["",""], "food_application":["食物申请","Food request"],
+    "cat_letter":["豆包家收","For Doubao’s family"], "food_application":["食物申请","Food request"],
     "war_letter":["艾琳寄","From Irene"], "cici_forward":["再次转递","Forward again"],
     "blank":["",""],
     "old_quarrel":["旧退件","Undelivered"], "visible":["Visible","Visible"],
@@ -34,6 +34,7 @@ var lifting:=false
 var _keyboard_pickup_available_at:=0
 var _room_day:=0
 var _room_language:=""
+var _working_token:=""
 var _address_dust:Array[float]=[]
 var _address_trail:=""
 
@@ -119,11 +120,21 @@ func _remaining(batch:Array)->Array[String]:
             pending.append(id)
     return pending
 
+# An underway item can be examined by touching the wood. Show that very
+# item on both views without putting a second collectible into the batch.
+func _work_on_counter()->String:
+    if not controller._morning_seen() or controller._awaiting_pickup():return ""
+    var step:Dictionary=controller.journey.current_step()
+    if step.get("place")!="post_office":return ""
+    if step.get("kind") in ["read","inspect"] or not controller.counter_work_label().is_empty():
+        return controller.journey.token()
+    return ""
+
 # The far view uses fixed batch slots. Keep the projected paper and glass
 # where they are. Rebuild on a different batch, a restored item or new ink.
 func refresh_room_pile()->bool:
     if not small or not has_node("CounterMagnifier") or _room_day!=controller.journey.state.day:return false
-    if _room_language!=controller.host.preferences.values.language:return false
+    if _room_language!=controller.host.preferences.values.language or _working_token!=_work_on_counter():return false
     var batch:Array=BATCHES[_room_day-1]
     var pending:=_remaining(batch)
     if "mayor" in pending:
@@ -147,6 +158,8 @@ func configure(owner_node:Node,room_view:bool=false,spread_arrival:bool=false)->
     if small:
         var table:=bare(Button.new())
         table.name="ApproachSortingTable"
+        # This hit area covers the painted wood, not a paper label.
+        table.add_theme_stylebox_override("focus",StyleBoxEmpty.new())
         table.mouse_default_cursor_shape=CURSOR_POINTING_HAND
         table.accessibility_name=controller.host._tr("走近分信柜台","Approach the sorting counter")
         UI.place(table,self,Rect2(712,641,498,160))
@@ -154,6 +167,15 @@ func configure(owner_node:Node,room_view:bool=false,spread_arrival:bool=false)->
     var day:int=controller.journey.state.day
     var batch:Array=BATCHES[day-1]
     var pending:=_remaining(batch)
+    _working_token=_work_on_counter()
+    var working_id:=_working_token.get_slice(":",0)
+    var slots:=batch.duplicate()
+    if not working_id.is_empty():
+        if not slots.has(working_id):
+            var free:=slots.find_custom(func(id:String)->bool:return not pending.has(id))
+            if free<0:slots.append(working_id)
+            else:slots[free]=working_id
+        if not pending.has(working_id):pending.append(working_id)
     if small:
         _room_day=day
         _room_language=controller.host.preferences.values.language
@@ -162,7 +184,7 @@ func configure(owner_node:Node,room_view:bool=false,spread_arrival:bool=false)->
             _address_dust=Dust.saved_coverage(controller.journey,"mayor")
             _address_trail=Dust.saved_trail(controller.journey)
     if small:
-        pending.sort_custom(func(a:String,b:String)->bool:return SLOT_DEPTH[batch.find(a)]<SLOT_DEPTH[batch.find(b)])
+        pending.sort_custom(func(a:String,b:String)->bool:return SLOT_DEPTH[slots.find(a)]<SLOT_DEPTH[slots.find(b)])
     # Allocate only the first target in the otherwise empty mount frame.
     # The desk owns it even if the transition is cancelled before drawing.
     var first:SubViewport
@@ -174,7 +196,7 @@ func configure(owner_node:Node,room_view:bool=false,spread_arrival:bool=false)->
         if spread_arrival:
             # Render the loading sheet between each envelope's texture bake.
             await get_tree().process_frame
-        _letter(id,batch.find(id),batch.size(),first)
+        _letter(id,slots.find(id),slots.size(),first,id==working_id)
         first=null
     if spread_arrival:
         await get_tree().process_frame
@@ -209,22 +231,29 @@ func _input(event:InputEvent)->void:
         if event.is_echo() or Time.get_ticks_msec()<_keyboard_pickup_available_at:
             get_viewport().set_input_as_handled()
 
-func _letter(id:String,index:int,total:int,prepared:SubViewport=null)->Button:
+func _letter(id:String,index:int,total:int,prepared:SubViewport=null,working:=false)->Button:
     var btn:=DeskLetter.new()
-    btn.name="DeskLetter_"+id
+    btn.name=("CounterWork_" if working else "DeskLetter_")+id
     btn.flat=true
     bare(btn)
     btn.add_theme_stylebox_override("focus",StyleBoxEmpty.new())
     btn.mouse_default_cursor_shape=CURSOR_POINTING_HAND
     var english:bool=controller.host.preferences.values.language=="en"
-    var ink:String=LABELS[id][1 if english else 0]
+    var ink:String=LABELS.get(id,["",""])[1 if english else 0]
     btn.accessibility_name=ink if not ink.is_empty() else controller.host._tr("未署名的信","Unmarked envelope")
-    var spacing:=minf(160,355.0/maxi(total-1,1)) if small else 451.0
+    var spacing:=minf(160,355.0/maxi(total-1,1)) if small else minf(451.0,1050.0/maxi(total-1,1))
     var x:=(726.0 if small else 800.0)+(index-(total-1)*.5)*spacing
     var role := AuthoredMail.sealed_for(id)
     if role == "cloth_closed":
         btn.accessibility_name=controller.host._tr("布面信封","Cloth envelope")
-    var physical_size := AuthoredMail.envelope_size(role)
+    var parcel:=working and id in ["dog_gift","portfolio","cover_letter"]
+    var ledger:=working and id in ["theo","radio"]
+    if working:
+        var caption:String=controller.counter_work_label()
+        if not caption.is_empty():btn.accessibility_name=caption
+        if ledger:role=AuthoredMail.COMMON_SHEET
+        elif id=="maya_private":role="thanks_closed"
+    var physical_size := Vector2(362,268) if parcel else AuthoredMail.envelope_size(role)
     var w:=physical_size.x
     var h:=physical_size.y
     var y:float=SLOT_DEPTH[index%4] if small else 476.0+[0,36,93,32][index%4]
@@ -238,7 +267,10 @@ func _letter(id:String,index:int,total:int,prepared:SubViewport=null)->Button:
     UI.place(face,btn,Rect2(0,0,w,h))
     btn.set_meta("owns_interaction_feedback",true)
     var shadow:Control
-    if id == "grandmother":
+    if parcel:
+        var carton:=preload("res://scripts/campaign/gift_parcel.gd").place(face,Rect2(0,0,w,h),1)
+        if not small:shadow=carton.duplicate() as Control
+    elif id == "grandmother":
         btn.accessibility_name=controller.host._tr("写给 Anne 的信封","Envelope addressed to Anne")
         var atlas := AtlasTexture.new()
         atlas.atlas = Art.texture("grandmother_closed")
@@ -264,6 +296,11 @@ func _letter(id:String,index:int,total:int,prepared:SubViewport=null)->Button:
             # envelope or copy dust, inspection marks and handwritten labels.
             shadow=paper.duplicate(0) as Control
             UI.place(shadow,btn,Rect2(2,4,w,h))
+        if ledger:
+            var title:Array=preload("res://scripts/campaign/claim_book.gd").TITLE[id]
+            var heading:=UI.label(face,controller.host._tr(title[0],title[1]),Rect2(0,78,w,66),17,Color("49382b"))
+            heading.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+            heading.mouse_filter=Control.MOUSE_FILTER_IGNORE
         if id=="mayor":
             const Dust = preload("res://scripts/campaign/mail_dust.gd")
             Dust.on_carried(paper,controller.journey,id,english)
@@ -283,6 +320,11 @@ func _letter(id:String,index:int,total:int,prepared:SubViewport=null)->Button:
     btn.track_contact(face,shadow)
     btn.pressed.connect(func():
         if lifting or controller.host.busy:return
+        if working:
+            if _work_on_counter()!=_working_token:return
+            if small:controller.approach_sorting_counter()
+            else:controller.open_current()
+            return
         if small:
             if not is_instance_valid(controller.host.modal):controller.approach_sorting_counter(id)
             return

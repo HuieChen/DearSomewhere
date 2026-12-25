@@ -343,6 +343,9 @@ func _process(dt:float) -> void:
 			faces[id] = {"art":art,"body":body,"shadow":shadow}
 		var face:Node2D = faces[id].art
 		var projection := _projection_for(body)
+		# Keep the last actual size on each cut even if the board closes
+		# before the player adds the batch from the pan view.
+		if body.get_meta("prep_zoom",0.0)!=projection.x.x:body.set_meta("prep_zoom",projection.x.x)
 		var pose := projection*Transform2D(body.rotation,body.position)
 		face.transform = pose*source.transform
 		faces[id].shadow.transform = face.transform

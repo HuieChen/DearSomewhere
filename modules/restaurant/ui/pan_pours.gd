@@ -457,7 +457,11 @@ func _flow(volume:float) -> void:
 		if excess>0:
 			if game.session.heating: game._change_heat("off")
 			pot.overflow_water_ml += excess
+			var afloat_at:=FLOOD_ML*.84
+			var was_below:=flood_ml<afloat_at
 			flood_ml += excess
+			if was_below and flood_ml>=afloat_at:
+				game._persist_achievements(false,"flooded_kitchen")
 			# A trickle over the lip must not open the spice tray and
 			# consume the next pause. Only bring it into view when afloat.
 			if flood_ml>FLOOD_ML*.30 and not service.rack.visible: service.rack.show()

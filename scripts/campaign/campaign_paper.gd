@@ -122,7 +122,7 @@ func configure(owner_node:Node,data:Dictionary,kept:bool=false,waiting_id:String
         answer = Reconciliation.Rules.initial(step.desk_work,answer,step)
     name="CampaignPaper"
     var with_star_south:=expected_token in ["returned_mayor:2","dog_gift:1"]
-    var handled_envelope:=expected_token in ["cat_letter:2","old_quarrel:2"]
+    var handled_envelope:=expected_token=="old_quarrel:2"
     var compact_choice:bool = str(step.kind) in ["choice","sort"] and expected_token!="grandmother:2" and not handled_envelope
     var roadside_card: bool = step.kind == "sound"
     var bounds := Rect2(230,90,1140,720)
@@ -287,7 +287,7 @@ func configure(owner_node:Node,data:Dictionary,kept:bool=false,waiting_id:String
         finish_button.position = area.position + Vector2(597,439)*area.scale
         finish_button.size = Vector2(203,54)*area.scale
         finish_button.pivot_offset = finish_button.size*.5
-    if with_star_south or expected_token in ["cover_letter:1","cat_letter:4"]:
+    if with_star_south or expected_token=="cover_letter:1":
         UI.apply_button_style(close)
         close.size=Vector2(74,66)
         close.position=Vector2(1458,54)-surface.position
@@ -299,7 +299,7 @@ func configure(owner_node:Node,data:Dictionary,kept:bool=false,waiting_id:String
         _layout_roadside_card(close)
     if has_meta("mounting_letter"):await get_tree().process_frame
     await _build()
-    if not on_counter or with_star_south or expected_token in ["cover_letter:1","cat_letter:4"]:
+    if not on_counter or with_star_south or expected_token=="cover_letter:1":
         Presentation.enter(surface)
 
 func _configure_story_paper()->void:
@@ -461,7 +461,7 @@ func _build()->void:
     if area.has_node("SealedAddressWork") or area.has_node("ReturnRaeEnclosure") or is_instance_valid(repair_dialogue):return
     if step.get("desk_work","")=="forward":return
     if not at_post_office_counter or expected_token=="radio:2":return
-    if expected_token=="somewhere:0":return
+    if expected_token in ["somewhere:0","returned_mayor:3"]:return # No counter glass over the writing desk.
     # Anne uses the tool already lying on the counter, not a second glass.
     var hand:=area.get_node_or_null("LetterHandling") as LetterHandling
     if hand!=null and is_instance_valid(hand.receipt_lens):
@@ -651,10 +651,19 @@ func _pages()->void:
     if expected_token=="war_letter:1":
         _war_reader(pages,seen)
         return
-    var role:String=step.get("pull_sheet",AuthoredMail.COMMON_SHEET)
+    var role:String=step.get("open_sheet",step.get("pull_sheet",AuthoredMail.COMMON_SHEET))
     var well:=Rect2(-8,-145,780,740) if event_id in LetterInk.WRITERS else READING_WELL
     # Match the actual sheet in the bag and loft, including its top margin.
     if event_id=="last_letter":well=Rect2(-8,LooseSheets.REST.y-area.global_position.y,780,LooseSheets.PAGE.y)
+    if step.has("open_sheet"):
+        # Naonao has already opened it. Bring up just the two sheets.
+        well.position.x=area.size.x*.5-well.size.x*.5
+        _mount_pages(pages,role,page,well)
+        finish_button.visible=seen.size()==pages.size()
+        finish_button.disabled=not finish_button.visible
+        finish_button.position=area.position+Vector2(823,464)
+        finish_button.size=Vector2(169,58)
+        return
     var paper:=_mount_pages(pages,role,page,well)
     var lens := Desk.new()
     UI.place(lens, area, Rect2(Vector2.ZERO, area.size))
@@ -719,6 +728,7 @@ func _mount_pages(pages:Array,role:String,index:int,well:Rect2,enclosure:=false,
                 return
             page=i
             finish_button.disabled=seen.size()<pages.size() or (first_letter and pile.lifted)
+            if step.has("open_sheet"):finish_button.visible=not finish_button.disabled
         sync.call(i)
         sound.play("sheet_turn",-3.0))
     return paper
@@ -1587,7 +1597,7 @@ func _choices()->void:
     if expected_token=="mayor:4":
         _signature_choices()
         return
-    if expected_token in ["cat_letter:2","old_quarrel:2"]:
+    if expected_token=="old_quarrel:2":
         _handled_envelope_choice()
         return
     var with_envelope := expected_token in ["rae:1", "blank:1"]
@@ -1606,15 +1616,13 @@ func _choices()->void:
 
 func _handled_envelope_choice()->void:
     title_label.hide()
-    var cat:=event_id=="cat_letter"
     # On the undecided private letter only a deliberate extraction commits
     # the route. A flap-only draft from an older version is still reversible.
     if not answer.get("extracted",false) and answer.has("flap_open"):
         answer.erase("flap_open")
         _persist()
-    var sheet_index:=3 if cat else 5
-    var next_step:Dictionary=controller.journey.event(event_id).steps[sheet_index]
-    var pocket:=Rect2(190,130,620,320) if cat else Rect2(388,130,620,320)
+    var next_step:Dictionary=controller.journey.event(event_id).steps[5]
+    var pocket:=Rect2(388,130,620,320)
     var pull:=preload("res://scripts/campaign/letter_pull.gd").new()
     UI.place(pull,area,Rect2(Vector2.ZERO,area.size))
     pull.configure(AuthoredMail.sealed_for(event_id),next_step.pull_sheet,
@@ -1623,7 +1631,7 @@ func _handled_envelope_choice()->void:
     pull.unsealed.connect(func():sound.play("letter_fold"))
     pull.rustled.connect(func():sound.play("paper"))
     pull.extracted.connect(func():
-        answer.choice="open" if cat else "edit"
+        answer.choice="edit"
         answer.flap_open=true
         answer.extracted=true
         _submit()
@@ -1632,25 +1640,12 @@ func _handled_envelope_choice()->void:
             answer.erase("extracted")
             answer.erase("flap_open")
             _build())
-    if cat:
-        # Lifting the flap previews the sheet. Only drawing it out commits to reading.
-        var sealed:=_action(area,_tr("原封转交","Deliver sealed"),Rect2(365,470,270,56),func():
-            if locked or pull.dragging or pull.opened or pull.finishing:return
-            answer.choice="outside"
-            _submit()
-            if not locked:answer.erase("choice"))
-        sealed.name="DeliverSealed"
-        sealed.accessibility_name=_localized(step.options[0],"label")
-        pull.unsealed.connect(sealed.hide)
-        pull.focus_neighbor_bottom=pull.get_path_to(sealed)
-        sealed.focus_neighbor_top=sealed.get_path_to(pull)
-    else:
-        for i in 3:
-            var option:Dictionary=step.options[i]
-            var button:=_action(area,_localized(option,"label"),Rect2(18,108+i*82,337,63),func():
-                answer.choice=option.id
-                _submit())
-            button.name="Choice_"+str(option.id)
+    for i in 3:
+        var option:Dictionary=step.options[i]
+        var button:=_action(area,_localized(option,"label"),Rect2(18,108+i*82,337,63),func():
+            answer.choice=option.id
+            _submit())
+        button.name="Choice_"+str(option.id)
     pull.grab_focus()
 
 func _signature_choices()->void:

@@ -55,7 +55,7 @@ func _emphasis(button:Button,on:bool)->void:
     button.scale=Vector2.ONE*(1.035 if on or button.has_focus() else 1.0)
 
 func _drafts()->void:
-    _caption(page._tr("替南星选一封回信，按上爪印。","Pick a reply for Star South’s paw print."),Rect2(358,26,684,64))
+    _caption(page._tr("邻镇的相亲邀请，南星想怎么回？","How should Star South reply to the invitation?"),Rect2(358,26,684,64))
     for i in page.step.options.size():
         var option:Dictionary=page.step.options[i]
         var paper:=Mail.place(self,"cici_sheet",Rect2(0,0,426,374))

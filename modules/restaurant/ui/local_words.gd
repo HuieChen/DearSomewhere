@@ -568,6 +568,11 @@ const COOKING := {
 	"里面还没熟":"Still uncooked inside", "熟了，先关火":"Ready; turn off the heat"
 }
 static func english(text:String)->String:
+	match text:
+		"水淹厨房":return "Flooded Kitchen"
+		"碳烧厨房":return "Charred Kitchen"
+		"已解锁：水淹厨房":return "Unlocked: Flooded Kitchen"
+		"已解锁：碳烧厨房":return "Unlocked: Charred Kitchen"
 	if EXTRA.has(text): return str(EXTRA[text])
 	const AT_PAN := "调料已拿到锅边。"
 	if text.begins_with(AT_PAN):

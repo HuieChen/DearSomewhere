@@ -19,8 +19,7 @@ func run()->void:
     journey.path="user://qa/return/journey.json"
     for n:int in [1,2]:
         await start_route("theo",n,2)
-        await visit("record_store")
-        await click("ShopConversation")
+        await click("TheoCounterBubble")
         await settle(.5)
         await check_waiting("Theo","theo:"+str(n),"North Shore" if english else "北岸")
     await start_route("old_quarrel",2,4)
@@ -82,17 +81,8 @@ func run()->void:
         if verify(node("KeptPhotoViewer")!=null and journey.state.evidence.has("food_truck_photo"),"Xianyu hands over the print"):
             await click("SheetAction_0")
             await settle(.4)
-            if verify(node("ResidentInvitation")!=null and host.modal.get_meta("occasion","")=="after_trial","the kitchen is optional after the photo"):
-                await click(host.modal.advance_name)
-                await settle(.3)
-                var paused:String=node("SpokenLine").text
-                await key(KEY_ESCAPE)
-                await settle(.3)
-                verify(journey.load_journey() and journey.state.events.recipe.done,"reload after the photo")
-                host._food_truck_offer()
-                await settle(.55)
-                verify(node("ResidentInvitation")!=null and host.modal.get_meta("occasion","")=="after_trial" and host.modal.get_meta("turn",-1)==1 and node("SpokenLine").text==paused,"resume the kitchen invitation before deciding")
-                await shot("kitchen-after-photo")
+            verify(not is_instance_valid(host.modal) and journey.load_journey() and journey.state.events.recipe.done,"reload after the photo without an early kitchen invitation")
+            await shot("street-after-photo")
     await start_route("tarot_damage",2,2)
     await visit("tarot_shop")
     journey.state.events.tarot_damage.done=true

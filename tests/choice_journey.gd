@@ -1,10 +1,10 @@
 extends "res://tests/dialogue_journey_normal.gd"
 ## Alternate real-time route. No checkpoint writes or progress overrides.
-const DECISIONS:={"returned_mayor:2":["mayor_reply","ask"],"cat_letter:2":["cat_open","outside"],
+const DECISIONS:={"returned_mayor:2":["mayor_reply","ask"],
     "maya_truth:2":["maya_response","acknowledge"],"old_quarrel:2":["quarrel_route","contact"],
     "dog_gift:1":["dog_photo","desk"],"last_letter:2":["last_letter_place","attic"],
     "performance:0":["last_photo_choice","later"]}
-const REPLIES:={"cat_letter:5":["玩具","toy"],"maya_private:0":["Anne","Anne"],
+const REPLIES:={"cat_letter:5":["投诉信","complain"],"maya_private:0":["Anne","Anne"],
     "old_quarrel:3":["给她吧","give it to her"],"old_quarrel:7":["和好了","made up"],
     "dog_gift:0":["报名","sign up"],"dog_gift:4":["院子里这张","garden photo"]}
 
@@ -19,9 +19,6 @@ func run()->void:
     stops.append_array(["old_quarrel:3","maya_private:0","dog_gift:4"])
     await super.run()
 
-func before_extract()->bool:
-    return host.campaign.journey.token()=="cat_letter:2"
-
 func click(id:String)->bool:
     if id=="Choice_keep" and node("LastPhotoInvitation")!=null:
         return await super.click("Choice_later")
@@ -35,7 +32,6 @@ func operate(journey,current:Dictionary,token:String,language:String,quarrel_cho
             for part:Dictionary in pages[locale]:lines.append(part.text)
             verify(REPLIES[token][int(locale=="en")] in " ".join(lines),"reply belongs to the actual decision "+token+" "+locale)
     match token:
-        "cat_letter:2":await click("DeliverSealed")
         "maya_truth:2":await click("Choice_acknowledge")
         "cover_letter:1":
             await click("CampaignFinish")

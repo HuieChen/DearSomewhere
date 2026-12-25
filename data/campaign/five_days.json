@@ -279,24 +279,6 @@
           "requires": [
             "mayor_identity",
             "bone"
-          ]
-        },
-        {
-          "kind": "sequence",
-          "place": "post_office",
-          "title": "归档回执",
-          "title_en": "File the receipt",
-          "finish": "归档",
-          "finish_en": "File it",
-          "actions": [
-            "展开回执",
-            "核对爪印",
-            "放入今日夹页"
-          ],
-          "actions_en": [
-            "Unfold the receipt",
-            "Check the paw print",
-            "Slip it into today's folder"
           ],
           "gives": {
             "receipt": "第一日公函：已由南星本人爪印签收。"
@@ -812,27 +794,40 @@
           "title": "cici",
           "speaker": "cici",
           "lines": [
-            "昨天刚按完爪印，今天又把信叼回来了。邻镇想给它找个伴。",
-            "南星，你不想参加吗？",
-            "我来替它写回信吧。南星，选好了就按个爪印，我带回书信事务所去写。"
+            "南星，昨天刚签收的信，今天怎么又叼回邮局了？",
+            "汪！（邻镇请我去相亲，可请帖上只写了「镇长先生」。）",
+            "汪汪！（他们知道我是狗吗？我想先回封信呀。）",
+            "那咱们先不报名。要不问问狗能不能去？也可以谢过他们，问问还有什么别的活动。",
+            "南星，喜欢哪封就在哪封上按个爪印吧。我帮你寄。"
           ],
           "turns": [
             {
               "speaker": "cici",
-              "zh": "昨天刚按完爪印，今天又把信叼回来了。邻镇想给它找个伴。",
-              "en": "He signed it with his paw yesterday. Today he brought it right back. The next town wants to find him a match.",
+              "zh": "南星，昨天刚签收的信，今天怎么又叼回邮局了？",
+              "en": "Star South, you signed for this yesterday. Why did you carry it back to the post office?",
               "speaker_en": "cici"
             },
             {
-              "speaker": "cici",
-              "zh": "南星，你不想参加吗？",
-              "en": "Don’t you want to take part, Star South?",
-              "speaker_en": "cici"
+              "speaker": "南星",
+              "zh": "汪！（邻镇请我去相亲，可请帖上只写了「镇长先生」。）",
+              "en": "Woof! (The next town invited me to a matchmaking party, but it just says “Dear Mr Mayor.”)",
+              "speaker_en": "Star South"
+            },
+            {
+              "speaker": "南星",
+              "zh": "汪汪！（他们知道我是狗吗？我想先回封信呀。）",
+              "en": "Woof, woof! (Do they know I’m a dog? I want to write back first.)",
+              "speaker_en": "Star South"
             },
             {
               "speaker": "Anne",
-              "zh": "我来替它写回信吧。南星，选好了就按个爪印，我带回书信事务所去写。",
-              "en": "I’ll write back for him. Put your paw on the one you like, Star South. I’ll write it out at the Letter Office."
+              "zh": "那咱们先不报名。要不问问狗能不能去？也可以谢过他们，问问还有什么别的活动。",
+              "en": "Let’s hold off, then. We could ask if dogs can go. Or we could say thanks and ask what else is on."
+            },
+            {
+              "speaker": "Anne",
+              "zh": "南星，喜欢哪封就在哪封上按个爪印吧。我帮你寄。",
+              "en": "Put a paw on the one you like, Star South. I’ll post it for you."
             }
           ],
           "title_en": "cici"
@@ -893,75 +888,66 @@
         {
           "kind": "inspect",
           "place": "post_office",
-          "title": "没有名字的信",
+          "title": "猫爪封蜡",
           "pages": [
-            "信封粘着浅色毛，封蜡有一枚猫爪印。没有清楚的收件人名字。"
+            "信封上写着「海阶居民楼，豆包家收」。封蜡上有枚猫爪印。"
           ],
-          "title_en": "A letter with no name",
+          "title_en": "A paw in the wax",
           "pages_en": [
-            "Pale hairs cling to the envelope. There's a cat's paw print in the wax, but no clear name."
+            "The envelope says “Doubao’s family, Sea Steps.” A cat’s paw print marks the seal."
           ]
         },
         {
           "kind": "talk",
           "place": "residential",
-          "title": "小孩",
-          "speaker": "小孩",
+          "title": "闹闹",
+          "speaker": "闹闹",
           "lines": [
-            "是年糕按的。我替它写的，给隔壁豆包家。",
-            "豆包每天下午三点都来吃她的饭。你看她，她还没吃完呢。"
+            "闹闹，这封信写着「豆包家收」。",
+            "那就是给我的呀。豆包是我家的狗。来，我拆开看看。",
+            "咦？才吃了两口……谁吃了谁的饭？Anne，我没看明白。你帮我读读？"
           ],
           "turns": [
             {
-              "speaker": "小孩",
-              "zh": "是年糕按的。我替它写的，给隔壁豆包家。",
-              "en": "Niangao put her paw on it. I wrote it for her. It’s for Doubao’s family next door."
+              "speaker": "Anne",
+              "zh": "闹闹，这封信写着「豆包家收」。",
+              "en": "Naonao, I’ve got a letter for “Doubao’s family.”",
+              "speaker_en": "Anne"
             },
             {
-              "speaker": "小孩",
-              "zh": "豆包每天下午三点都来吃她的饭。你看她，她还没吃完呢。",
-              "en": "Doubao comes over at three and eats her lunch. Look, she hasn’t even finished."
+              "speaker": "闹闹",
+              "zh": "那就是给我的呀。豆包是我家的狗。来，我拆开看看。",
+              "en": "That’s me. Doubao’s my dog. Let me open it.",
+              "speaker_en": "Naonao"
+            },
+            {
+              "speaker": "闹闹",
+              "zh": "咦？才吃了两口……谁吃了谁的饭？Anne，我没看明白。你帮我读读？",
+              "en": "Wait. Two bites… Who ate whose dinner? Anne, I’m lost. Would you read this for me?",
+              "speaker_en": "Naonao"
             }
           ],
-          "title_en": "Child"
+          "title_en": "Naonao"
         },
         {
-          "kind": "choice",
+          "kind": "retired",
           "place": "residential",
-          "title": "如何确认",
-          "options": [
-            {
-              "id": "outside",
-              "label": "凭爪印和主人核对，不拆信",
-              "label_en": "Check the paw print with the owner"
-            },
-            {
-              "id": "open",
-              "label": "私下打开，再重新封好",
-              "label_en": "Open it in private and reseal it"
-            }
-          ],
-          "flag": "cat_open",
-          "title_en": "Check who it's for"
+          "title": "",
+          "title_en": ""
         },
         {
           "kind": "read",
           "place": "residential",
-          "title": "折在里面的纸",
+          "title": "年糕的信",
           "pages": [
             "豆包一家：\n\n你们好！\n\n我是年糕。最近有一件事情让我非常生气，所以决定请人帮我写这封信。\n\n你们家的狗最近总是跑到我的饭盆旁边偷吃东西。刚开始我还以为它只是路过，后来发现它每天都来，而且每次都吃得比我多。\n\n上次我刚吃了两口，它就把整个脑袋伸进了我的饭盆。我在旁边叫了好几声，它居然还假装没听见！",
             "我知道它可能只是贪吃，但也不能天天这样吧？\n\n请你们好好管管它。我的饭就是我的饭，不能因为它跑得快，就什么都归它。\n\n如果它实在饿，可以自己去找吃的。不要再来抢我的了。\n\n还有，我最近已经开始留意它什么时候过来了。下次再被我抓到，可就没有这么客气了。\n\n年糕"
           ],
-          "when": {
-            "key": "cat_open",
-            "value": "open"
-          },
-          "title_en": "The folded note",
+          "title_en": "Niangao’s letter",
           "pages_en": [
             "Dear Doubao’s family,\n\nHello. It’s Niangao. I’m mad enough that I got someone to write this for me.\n\nYour dog keeps helping himself to my dinner. The first time he came by, I thought he was just passing. Now he’s at my bowl every day. He eats more of it than I do.\n\nLast time I’d had two bites. Two! Then he stuck his whole head in my bowl. I meowed right in his ear and he pretended he couldn’t hear me.",
             "He likes his food. Fine. Does he have to take mine every day?\n\nPlease do something about him. It’s my dinner even if he gets to it first.\n\nIf he’s hungry, he can go and find something to eat. Leave mine alone.\n\nI know what time he comes over now. Next time I catch him, I won’t be this polite.\n\nNiangao"
           ],
-          "pull_sheet": "thanks_sheet",
           "prior_page_paragraphs": {
             "zh": [
               3,
@@ -975,79 +961,57 @@
               2,
               2
             ]
-          }
+          },
+          "finish": "继续",
+          "finish_en": "Continue",
+          "open_sheet": "thanks_sheet"
         },
         {
-          "kind": "sequence",
+          "kind": "retired",
           "place": "residential",
-          "title": "恢复封口",
-          "actions": [
-            "折回原样",
-            "放回信封",
-            "重新封口"
-          ],
-          "when": {
-            "key": "cat_open",
-            "value": "open"
-          },
-          "title_en": "Reseal the envelope",
-          "actions_en": [
-            "Fold the note as it was",
-            "Put it back in the envelope",
-            "Reseal it"
-          ]
+          "title": "",
+          "title_en": ""
         },
         {
           "kind": "talk",
           "place": "residential",
-          "title": "邻居",
-          "speaker": "邻居",
+          "title": "闹闹",
+          "speaker": "闹闹",
           "lines": [
-            "给我吧。豆包三点是去找玩具的。你翻翻年糕的窝，那只布球准在里面。",
-            "至于它顺嘴吃的那两口……我回去说它。"
+            "落款是年糕。你看，封蜡上还有个猫爪印。",
+            "这是隔壁那只猫写给你的投诉信。它才吃了两口，你家豆包就把头伸进人家的饭盆里了。",
+            "难怪豆包每回从隔壁回来，都不肯吃晚饭。今晚我可得跟它好好谈谈。"
           ],
-          "variants": {
-            "flag": "cat_open",
-            "value": "open",
-            "lines": [
-              "封口翘起来了。下回留给我自己拆吧。",
-              "信我收下。豆包，先把人家的饭放下。"
-            ],
-            "turns": [
-              {
-                "speaker": "邻居",
-                "zh": "封口翘起来了。下回留给我自己拆吧。",
-                "en": "The seal’s come loose. Let me open it myself next time."
-              },
-              {
-                "speaker": "邻居",
-                "zh": "信我收下。豆包，先把人家的饭放下。",
-                "en": "I’ll take the letter. Doubao, leave her lunch alone."
-              }
-            ]
-          },
           "turns": [
             {
-              "speaker": "邻居",
-              "zh": "给我吧。豆包三点是去找玩具的。你翻翻年糕的窝，那只布球准在里面。",
-              "en": "I’ll take it. Doubao goes over at three to fetch his toy. Look in Niangao’s bed. I bet you’ll find his ball."
+              "speaker": "Anne",
+              "zh": "落款是年糕。你看，封蜡上还有个猫爪印。",
+              "en": "It’s signed Niangao. See the cat’s paw print in the wax?",
+              "speaker_en": "Anne"
             },
             {
-              "speaker": "邻居",
-              "zh": "至于它顺嘴吃的那两口……我回去说它。",
-              "en": "As for the little snack he takes on the way… I’ll have a word."
+              "speaker": "Anne",
+              "zh": "这是隔壁那只猫写给你的投诉信。它才吃了两口，你家豆包就把头伸进人家的饭盆里了。",
+              "en": "The cat next door is writing to you to complain about Doubao. She’d barely had two bites when he stuck his head in her bowl.",
+              "speaker_en": "Anne"
+            },
+            {
+              "speaker": "闹闹",
+              "zh": "难怪豆包每回从隔壁回来，都不肯吃晚饭。今晚我可得跟它好好谈谈。",
+              "en": "So that’s why Doubao won’t touch his dinner after he’s been next door. He and I are having a little chat tonight.",
+              "speaker_en": "Naonao"
             }
           ],
-          "title_en": "Neighbour"
+          "title_en": "Naonao"
         }
       ],
-      "memory": "年糕的信送到隔壁了。豆包家说，下午三点它是去找布球的。",
+      "memory": "闹闹拆开信，请我帮忙读。隔壁的猫年糕来投诉她家的狗豆包抢饭。",
       "after": [
         "returned_mayor"
       ],
       "minute": 630,
       "title_en": "The paw-print seal",
-      "memory_en": "Niangao’s letter went next door. Doubao’s family say the three o’clock visits are about a cloth ball."
+      "memory_en": "Naonao opened the letter and asked me to read it. Niangao, the cat next door, was complaining about her dog Doubao stealing dinner."
     },
     {
       "id": "food_application",
@@ -1068,11 +1032,11 @@
           "pull_sheet": "thanks_sheet",
           "letter_pages": [
             "南星：\n\n我们决定给你写这封信，因为有一件很重要的事情需要你处理。\n\n最近我们的食物实在不太够了。\n\n我是小浣熊，我觉得这件事情应该优先解决。每天出去找吃的实在太麻烦了，而且有时候找了一大圈，最后也没找到什么好东西。\n\n所以，我们希望你能给我们安排一份固定的食物。\n\n我比较喜欢坚果、水果，还有小鱼干。每天都要有，不能今天有，明天没有。",
-            "海鸥也有话要说。\n\n我也要！不过我不要坚果，我要鱼！最好是新鲜的鱼，还有面包。面包不能太少，上次那点根本不够吃。\n\n好了，我已经替它说完了。\n\n总之，以后我们的食物就交给你安排了。记得准备两份，我的那份要多一点，毕竟我是老大。\n\n还有，千万不要把我们的食物分给其他动物。我会知道的。\n\n小浣熊"
+            "海鸥也有话要说。\n\n我也要！不过我不要坚果，我想吃的是薯条！要刚炸好的，长长的那种。上次那几根，我还没数完就吃光了。\n\n好了，我已经替它说完了。\n\n总之，以后我们的食物就交给你安排了。记得准备两份，我的那份要多一点，毕竟我是老大。\n\n还有，千万不要把我们的食物分给其他动物。我会知道的。\n\n小浣熊"
           ],
           "letter_pages_en": [
             "Dear Star South,\n\nWe’ve got a problem for you. There hasn’t been enough food to go around lately.\n\nRaccoon here. I think you should see to this first. I spend ages looking for food every day and sometimes there’s nothing worth eating.\n\nWe’d like regular meals. Nuts, fruit and little dried fish for me. Every day, mind. No good feeding us today if there’s nothing for us tomorrow.",
-            "The gull wants a word.\n\nMe too! Not the nuts. Fish for me! Fresh if you’ve got it. And bread. More than last time, please. That was nowhere near enough.\n\nRight, that’s the gull done.\n\nWe’ll leave it to you, then. Two helpings. Mine should be a bit bigger since I’m in charge.\n\nAnd don’t give any of ours to the other animals. I’ll know.\n\nRaccoon"
+            "The gull wants a word.\n\nMe too! No nuts for me. I want fries! Long ones, fresh out of the fryer. Last time I ate them all before I could finish counting.\n\nRight, that’s the gull done.\n\nWe’ll leave it to you, then. Two helpings. Mine should be a bit bigger since I’m in charge.\n\nAnd don’t give any of ours to the other animals. I’ll know.\n\nRaccoon"
           ]
         },
         {
@@ -1245,13 +1209,13 @@
           "title": "咸鱼",
           "speaker": "咸鱼",
           "lines": [
-            "给南星的？我替你捎给他。让我瞧瞧……上回面包给少了，海鸥还记着呢。"
+            "给南星的？我替你捎给他。让我瞧瞧……上回薯条给少了，海鸥还记着呢。"
           ],
           "turns": [
             {
               "speaker": "咸鱼",
-              "zh": "给南星的？我替你捎给他。让我瞧瞧……上回面包给少了，海鸥还记着呢。",
-              "en": "For Star South? I’ll pass it on. Let’s see… The gull still remembers how little bread it got last time."
+              "zh": "给南星的？我替你捎给他。让我瞧瞧……上回薯条给少了，海鸥还记着呢。",
+              "en": "For Star South? I’ll pass it on. Let’s see… The gull still remembers how few fries it got last time."
             }
           ],
           "title_en": "Xianyu"
@@ -1272,17 +1236,23 @@
       "steps": [
         {
           "kind": "talk",
-          "place": "record_store",
+          "place": "post_office",
           "title": "Theo",
           "speaker": "Theo",
           "lines": [
-            "生日已经过了三天。姑妈上周从北岸寄的。浅黄色吧？她喜欢买那种看起来很旧的新信封。"
+            "安妮，能帮我查一封信吗？我都过完生日三天了，姑妈的卡片还没到。",
+            "她说上周就从北岸寄出来了。浅黄色的信封，她最喜欢那种看起来很旧的新信封。"
           ],
           "turns": [
             {
               "speaker": "Theo",
-              "zh": "生日已经过了三天。姑妈上周从北岸寄的。浅黄色吧？她喜欢买那种看起来很旧的新信封。",
-              "en": "My birthday was three days ago. My aunt sent it from North Shore last week. Pale yellow, maybe? She likes new envelopes that look old."
+              "zh": "安妮，能帮我查一封信吗？我都过完生日三天了，姑妈的卡片还没到。",
+              "en": "Anne, could you check on a letter for me? My birthday was three days ago and my aunt’s card still hasn’t come."
+            },
+            {
+              "speaker": "Theo",
+              "zh": "她说上周就从北岸寄出来了。浅黄色的信封，她最喜欢那种看起来很旧的新信封。",
+              "en": "She posted it from the North Shore last week. Pale yellow, I think. She loves new envelopes that look old."
             },
             {
               "speaker": "Anne",
@@ -1292,8 +1262,8 @@
             },
             {
               "speaker": "Anne",
-              "zh": "我回邮局翻翻积压件。",
-              "en": "I’ll check the backlog at the post office."
+              "zh": "你稍等，我查一下签收单。",
+              "en": "Give me a moment. I’ll check the log."
             }
           ],
           "title_en": "Theo"
@@ -1336,34 +1306,45 @@
         },
         {
           "kind": "talk",
+          "place": "post_office",
+          "title": "Theo",
+          "speaker": "Theo",
+          "lines": [
+            "就是它！谢谢你，安妮。",
+            "哎，我突然想起来了！我那儿还有一张你外婆的照片。走，我带你去唱片店拿。"
+          ],
+          "turns": [
+            {
+              "speaker": "Anne",
+              "zh": "北岸寄来的，浅黄色的信封。Theo，是这封吗？",
+              "en": "Pale yellow, from the North Shore. Is this the one, Theo?"
+            },
+            {
+              "speaker": "Theo",
+              "zh": "就是它！谢谢你，安妮。",
+              "en": "That’s it! Thanks, Anne."
+            },
+            {
+              "speaker": "Theo",
+              "zh": "哎，我突然想起来了！我那儿还有一张你外婆的照片。走，我带你去唱片店拿。",
+              "en": "Oh, I just remembered! I’ve got another photo of your grandma. Come with me to the record shop. I’ll get it for you."
+            }
+          ],
+          "title_en": "Theo"
+        },
+        {
+          "kind": "talk",
           "place": "record_store",
           "title": "Theo",
           "speaker": "Theo",
           "lines": [
-            "就是这封。我自己拆吧。",
-            "这张是你外婆演出时的照片。背面有日期。"
+            "找到了！这是你外婆上台演出那天拍的。给你。"
           ],
-          "gives": {
-            "theo_photo": "第二天送到生日卡后，Theo 交给我的演出照片。"
-          },
           "turns": [
             {
               "speaker": "Theo",
-              "zh": "就是这封。我自己拆吧。",
-              "en": "That’s the one. I’ll open it.",
-              "round_line": true
-            },
-            {
-              "speaker": "Theo",
-              "zh": "她写了“祝你生日快乐”，然后画了一只猫。\n我姑妈一直觉得任何卡片加一只猫都会更好。",
-              "en": "She wrote “Happy Birthday” and drew a cat. My aunt thinks a cat makes any card better.",
-              "source_id": "c10_0141",
-              "round_line": true
-            },
-            {
-              "speaker": "Theo",
-              "zh": "这张是你外婆演出时的照片。背面有日期。",
-              "en": "Here’s a photo of your grandma on stage. The date’s on the back.",
+              "zh": "找到了！这是你外婆上台演出那天拍的。给你。",
+              "en": "Here it is! A photo of your grandma on stage. It’s yours.",
               "round_line": true
             },
             {
@@ -1381,22 +1362,59 @@
             }
           ],
           "title_en": "Theo",
+          "gives": {
+            "theo_photo": "Theo 在唱片店给我的外婆演出照。"
+          },
           "gives_en": {
-            "theo_photo": "Theo gave me this performance photo after I delivered the birthday card on my second day."
+            "theo_photo": "A photo of Grandma on stage that Theo gave me at the record shop."
           },
           "optional_question": [
             "照片里笑什么？",
             "What was so funny?"
           ]
+        },
+        {
+          "kind": "talk",
+          "place": "record_store",
+          "title": "Theo",
+          "speaker": "Theo",
+          "lines": [
+            "瞧，左边那张桌子就能做唱片。",
+            "当然。你在路上录到什么声音，都可以带到这儿来。挑几段放到音轨上，听着喜欢，就压成一张唱片。",
+            "下回再录到好玩的，随时来做下一张。"
+          ],
+          "turns": [
+            {
+              "speaker": "Theo",
+              "zh": "瞧，左边那张桌子就能做唱片。",
+              "en": "See that table on the left? You can make records there."
+            },
+            {
+              "speaker": "Anne",
+              "zh": "那我要是录下海浪声，也能放进去吗？",
+              "en": "If I recorded the waves, could I use those too?"
+            },
+            {
+              "speaker": "Theo",
+              "zh": "当然。你在路上录到什么声音，都可以带到这儿来。挑几段放到音轨上，听着喜欢，就压成一张唱片。",
+              "en": "Of course. Bring in any sounds you record around town. Pick a few clips, put them on the tracks and have a listen. When you like how it sounds, press your record."
+            },
+            {
+              "speaker": "Theo",
+              "zh": "下回再录到好玩的，随时来做下一张。",
+              "en": "When you find another sound you like, come back and make another one."
+            }
+          ],
+          "title_en": "Theo"
         }
       ],
-      "memory": "Theo 的姑妈在生日卡上画了只猫。他给了我一张外婆演出时的照片，日期写在背面。",
+      "memory": "Theo 来邮局取走了姑妈的生日卡，又带我去唱片店，给了我一张外婆演出时的照片。",
       "after": [
         "food_application"
       ],
       "minute": 825,
       "title_en": "Theo's birthday card",
-      "memory_en": "Theo’s aunt drew a cat on his birthday card. He gave me a photo of Grandma on stage. The date’s on the back."
+      "memory_en": "Theo collected his aunt’s birthday card at the post office. He took me to the record shop and gave me a photo of Grandma on stage."
     },
     {
       "id": "recipe",

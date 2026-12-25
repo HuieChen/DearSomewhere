@@ -22,7 +22,7 @@ func run()->void:
     verify("海阶居民楼" in lead[0] and "Sea Steps" in lead[1] and not "餐车" in lead[0] and not "truck" in lead[1],"Cici recognises the pen only when shown the flyer")
     # The restored photograph conversation follows the handoff. The anecdote
     # belongs only to the optional reply, never to the instructions or notes.
-    var photo:Dictionary=j.event("theo").steps[3]
+    var photo:Dictionary=j.event("theo").steps[4]
     var main_lines:Array=photo.turns.filter(func(turn:Dictionary):return turn.get("round_line",false))
     var follow_up:Array=photo.turns.filter(func(turn:Dictionary):return turn.get("asked_line",false))
     verify(photo.get("optional_question",[])==["照片里笑什么？","What was so funny?"],"only the photo question is offered to Theo")

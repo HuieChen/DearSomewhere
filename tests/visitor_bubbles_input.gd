@@ -45,6 +45,8 @@ func _chess(j:RefCounted)->void:
         host.campaign.refresh_street_residents()
         await settle(.1)
         var actor:TextureRect=visitor.figure
+        var height:=preload("res://scripts/rebuild/authored_cast.gd").street_height(visitor.guest)
+        verify(is_equal_approx(actor.size.y,height) and is_equal_approx(actor.get_rect().end.y,832.0),"same size and foot at the board D%d"%day)
         var body:=actor.get_global_rect()
         var r:=bubble.get_global_rect()
         var gap:=body.position.y-r.end.y
@@ -57,7 +59,7 @@ func _chess(j:RefCounted)->void:
         await shot(lang+"-chess-%d"%day)
         if day==1:
             first=visitor.guest
-            verify(actor.size.y<220,"short guest regression")
+            verify(visitor.guest=="南星" and is_equal_approx(actor.size.y,312.0),"the mayor keeps his community center height")
             actor.hide()
             await settle(.06)
             verify(not bubble.visible,"no floating prompt on hidden speaker")

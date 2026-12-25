@@ -32,7 +32,15 @@ static func visitor_for(day:int,minute:int,appointment:bool) -> String:
 
 func _ready() -> void:
 	mouse_filter=Control.MOUSE_FILTER_IGNORE
-	refresh()
+	# A street invitation borrows the speaker. Only the stall mounts a guest.
+	if not is_instance_valid(figure):refresh()
+
+func invite_neighbour(game,actor:TextureRect) -> void:
+	host=game
+	guest=str(actor.get_meta("scene_cast_id"))
+	figure=actor
+	if not is_inside_tree():actor.add_child(self)
+	_dialogue(false)
 
 func appointment() -> bool:
 	var task:Dictionary=host.campaign.journey.current_step() if host.campaign.active() else {}
@@ -54,7 +62,7 @@ func refresh() -> void:
 	# foreground control when the two silhouettes overlap.
 	figure.z_as_relative=false
 	figure.z_index=1
-	var height:float=200.0 if guest=="南星" else (Cast.CICI_WORLD_HEIGHT if guest=="community" else Cast.NEIGHBOUR_WORLD_HEIGHT)
+	var height:=Cast.street_height(guest)
 	var dims:=Vector2.ZERO
 	if figure.texture!=null and figure.texture.get_height()>0:
 		dims=figure.texture.get_size()*height/figure.texture.get_height()
@@ -134,6 +142,8 @@ func _dialogue(choosing:bool,page:=0) -> void:
 		line=host._tr("收音机一报时就得落子。刚才那声？那是试播。来一盘？","You have to move when the radio chimes. That last one? Sound check. Fancy a game?")
 	if not choosing and guest=="community" and not host.campaign.journey.delivery_record("music_home:2").is_empty():
 		line=host._tr("刚才那两声，第一声是贺卡，第二声是我！小浣熊笑得棋子都掉了。换你来一盘？","First roar was the card. Second one was me! Raccoon laughed so hard he dropped a stone. Your turn?")
+	if guest=="Naonao" and not choosing and get_parent()==figure:
+		line=host._tr("棋摊那边还有空位。安妮，陪我下一盘吗？","There’s a seat free at the chess stall. Fancy a game, Anne?")
 	if dog_story:line=_words(["南星","bone_reply","bone_invite"][page])
 	d.configure(who,line,options,"courier_source.jpg",PROFILES[guest][3])
 	if dog_story and page<2:

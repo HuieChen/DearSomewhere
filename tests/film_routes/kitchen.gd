@@ -1,6 +1,6 @@
 extends RefCounted
 ## PlayerFilm route. Start in town with the map available during truck hours
-## (10:00–18:30, closing time exclusive), or at the recipe:3 after_trial invitation.
+## (10:00–18:30, closing time exclusive).
 ## Use an isolated save with an unearned charred_truck achievement.
 ## Returns to the community street through the normal shift settlement.
 
@@ -20,7 +20,7 @@ func run(d) -> bool:
 		return false
 	kitchen = host.modal.kitchen
 	w = kitchen.world
-	if not verify(not kitchen.achievements.has_charred_truck(), "use a save that has yet to earn the truck achievement"):
+	if not verify(not kitchen.achievements.earned("charred_kitchen"), "use a save that has yet to earn the truck achievement"):
 		return false
 	if not await meal() or not await collect_achievement():
 		return false
@@ -47,36 +47,32 @@ func leave_shift() -> bool:
 func enter() -> bool:
 	if is_instance_valid(host.modal) and host.modal.name == "FoodTruckKitchen":
 		return true
-	if is_instance_valid(host.modal) and host.modal.get_meta("occasion", "") == "after_trial":
-		if not await answer("Choice_accept"):
+	if not await driver.travel("food_truck"):
+		return false
+	if not verify(host._shop_fronts.has("food_truck") and host.campaign.can_enter_shop("food_truck"), "truck is open"):
+		return false
+	var front: Dictionary = host._shop_fronts["food_truck"]
+	if front.admission == "waiting":
+		var chef = host._street_road.world.get_node_or_null("Resident_chef")
+		if not verify(is_instance_valid(chef), "chef is on the street"):
 			return false
-	else:
-		if not await driver.travel("food_truck"):
+		var bubble: Control = chef.get_node("ChefCatBubble")
+		if not bubble.is_visible_in_tree():
+			await click(chef.get_node("TalkToChef"))
+			var approach_until := Time.get_ticks_msec() + 9000
+			while not bubble.is_visible_in_tree() and Time.get_ticks_msec() < approach_until:
+				await wait_s(.12)
+		if not verify(bubble.is_visible_in_tree(), "chef's conversation bubble is available"):
 			return false
-		if not verify(host._shop_fronts.has("food_truck") and host.campaign.can_enter_shop("food_truck"), "truck is open"):
+		await click(bubble)
+		if not await answer("Choice_cook"):
 			return false
-		var front: Dictionary = host._shop_fronts["food_truck"]
-		if front.admission == "waiting":
-			var chef = host._street_road.world.get_node_or_null("Resident_chef")
-			if not verify(is_instance_valid(chef), "chef is on the street"):
-				return false
-			var bubble: Control = chef.get_node("ChefCatBubble")
-			if not bubble.is_visible_in_tree():
-				await click(chef.get_node("TalkToChef"))
-				var approach_until := Time.get_ticks_msec() + 9000
-				while not bubble.is_visible_in_tree() and Time.get_ticks_msec() < approach_until:
-					await wait_s(.12)
-			if not verify(bubble.is_visible_in_tree(), "chef's conversation bubble is available"):
-				return false
-			await click(bubble)
-			if not await answer("Choice_cook"):
-				return false
-		var until := Time.get_ticks_msec() + 15000
-		while front.admission != "ready" and Time.get_ticks_msec() < until:
-			await wait_s(.12)
-		if not verify(front.admission == "ready", "chef reached the door"):
-			return false
-		await click(front.door)
+	var until := Time.get_ticks_msec() + 15000
+	while front.admission != "ready" and Time.get_ticks_msec() < until:
+		await wait_s(.12)
+	if not verify(front.admission == "ready", "chef reached the door"):
+		return false
+	await click(front.door)
 	var timeout := Time.get_ticks_msec() + 12000
 	while not is_instance_valid(driver.node("FoodTruckKitchen")) and Time.get_ticks_msec() < timeout:
 		await wait_s(.12)
@@ -479,9 +475,9 @@ func collect_achievement() -> bool:
 	while not is_instance_valid(kitchen._achievement_toast) and Time.get_ticks_msec() < until:
 		await driver.process_frame
 	await mouse(mark, false)
-	if not verify(is_instance_valid(kitchen._achievement_toast) and kitchen.achievements.has_charred_truck(), "new achievement saved and banner visible"):
+	if not verify(is_instance_valid(kitchen._achievement_toast) and kitchen.achievements.earned("charred_kitchen"), "new achievement saved and banner visible"):
 		return false
-	var title: String = kitchen._word("碳烤餐车")
+	var title: String = kitchen._word("碳烧厨房")
 	await wait_s(.52)
 	var label_visible := false
 	if is_instance_valid(kitchen._achievement_toast):

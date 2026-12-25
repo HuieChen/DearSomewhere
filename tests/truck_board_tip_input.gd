@@ -47,7 +47,9 @@ func visit(day:int,place:String,minute:int) -> void:
 	var cuts := []
 	for f in board.faces.values(): cuts.append(f.body)
 	verify(cuts.size()>=(12 if day==3 else 4),"dense cuts from real knife contacts")
-	await snap("prepared")
+	var zooms:Dictionary={}
+	for part in cuts:zooms[part.get_instance_id()]=board._projection_for(part).x.length()
+	if DisplayServer.get_name()!="headless":await snap("prepared")
 	var start := Time.get_ticks_msec()
 	await click(board.get_node("AddPrep"),view)
 	if not verify(flow.phase=="pan","one click changes to skillet"): return
@@ -68,6 +70,10 @@ func visit(day:int,place:String,minute:int) -> void:
 			break
 		await process_frame
 	print("BOARD_TIP ",tag," pieces=",cuts.size()," simultaneous=",peak," last_release_ms=",released," first_contact_ms=",first," last_contact_ms=",landed)
+	if "--kitchen-flow" in OS.get_cmdline_user_args():
+		await create_timer(.48).timeout
+		await continuous_pour(view,game,zooms)
+		return
 	verify(peak>=2 and released>=0 and released<550 and landed>=0 and landed<1050,"single continuous tip with overlapping falls")
 	await create_timer(.42).timeout
 	var mass := 0.0
@@ -245,3 +251,45 @@ func held_motion(view:Control,p:Vector2) -> void:
 	event.position = view.container.get_global_transform_with_canvas()*view.viewport.get_final_transform()*p
 	event.global_position = event.position
 	root.push_input(event,true)
+
+func continuous_pour(view:Control,game,zooms:Dictionary)->void:
+	var pan=game.pan_closeup
+	var flow=game.service
+	var meter=flow.pours
+	var detector=pan.get_node("PanSmoke")
+	for key in zooms:
+		if not verify(pan.pieces.has(key),"same piece reached the skillet"):return
+		var piece:Dictionary=pan.pieces[key]
+		verify(piece.art.scale.is_equal_approx(piece.body.get_node("FoodArt").scale*zooms[key]),"cut retains board scale")
+	if DisplayServer.get_name()!="headless":await snap("same-scale")
+	game._change_heat("high")
+	var clock:=create_timer(78.0)
+	var smoked:=false
+	while detector.alarm_count==0 and clock.time_left>0:
+		if detector.strength>.14:smoked=true
+		await process_frame
+	print("DRY_SMOKE ",detector.alarm_count," oil ",detector.oil_ml," heat ",game.world.reactions.pan_c," exposure ",detector.exposure)
+	verify(smoked and detector.alarm_count==1 and not game.session.heating and game.achievements.earned("charred_kitchen"),"high heat, no oil, smoke and one saved award")
+	if DisplayServer.get_name()!="headless":await snap("charred")
+	game._change_heat("off")
+	for spice in ["oil","ketchup","cumin"]:
+		var bottle=flow._bottle(spice)
+		bottle.set_meta("remaining_ml",0.0)
+		verify(flow._pour(spice,pan.CENTER,true) and float(bottle.get_meta("remaining_ml"))>0.0,"refill "+spice)
+		await create_timer(.3).timeout
+	meter._flow(game.world.pan_free_ml()+20.0)
+	verify(not game.achievements.earned("flooded_kitchen"),"splash is not a flood")
+	var count_before:int=game.world._foods.get_child_count()
+	for spice in ["oil","ketchup","cumin"]:
+		for i in 100:
+			if not verify(flow._pour(spice,pan.CENTER,true),"keep pouring "+spice):return
+		verify(pan._spill.seasoning_ml>0 and game.world._foods.get_child_count()==count_before,"excess over the lip without extra bodies")
+		await create_timer(.35).timeout
+		if DisplayServer.get_name()!="headless":await snap("overflow-"+spice)
+	meter._flow(meter.FLOOD_ML+game.world.pan_free_ml())
+	var reopened=load("res://modules/restaurant/storage/kitchen_achievements.gd").new(game.achievements.path)
+	verify(reopened.earned("flooded_kitchen") and reopened.earned("charred_kitchen") and reopened.unlock("flooded_kitchen")==0,"both awards survive and stay unique")
+	await create_timer(.35).timeout
+	if DisplayServer.get_name()!="headless":await snap("flooded")
+	host._close()
+	await settle()

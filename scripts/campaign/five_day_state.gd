@@ -5,10 +5,9 @@ const CATALOG = "res://data/campaign/five_days.json"
 const FORMAT = "dear-somewhere-five-days"
 const Photos = preload("res://scripts/campaign/grandma_photos.gd")
 const MAX_BONE_QUANTITY := 9
-# Explicit recipient acknowledgements. Buying/giving supplies and filing a
-# receipt are separate operations and must never imply delivery.
+# Only an acknowledged delivery earns a receipt. Handing over the bone alone does not.
 const DELIVERY_MILESTONES := {
-    "mayor:4":{"recipient":"南星","recipient_en":"Star South","item":"粉色公函","item_en":"Official letter","proof":"南星把右前爪按在了回执上。","proof_en":"Star South pressed his right forepaw onto the receipt.","next":"回邮局归档回执。","next_en":"Return to the post office to file the receipt."},
+    "mayor:4":{"recipient":"南星","recipient_en":"Star South","item":"粉色公函","item_en":"Official letter","proof":"南星把右前爪按在了回执上。","proof_en":"Star South pressed his right forepaw onto the receipt."},
     "offer:1":{"recipient":"周晓六","recipient_en":"Saturday","item":"红色广告单","item_en":"Red flyer","proof":"晓六收下了红色广告单。","proof_en":"Saturday took the red flyer."},
     "theo:3":{"recipient":"Theo","recipient_en":"Theo","item":"生日卡","item_en":"Birthday card","proof":"Theo 收下了生日卡，想留着自己拆。","proof_en":"Theo took the birthday card to open himself."},
     "blank:2":{"recipient":"尘缘","recipient_en":"Chenyuan","item":"空白信","item_en":"Blank letter","proof":"尘缘收下了。没什么可写的时候，他们也会寄信。","proof_en":"Chenyuan took the letter. They write even when there’s nothing to say."},
@@ -163,6 +162,7 @@ func journal_note(id:String,english:bool,fallback:String="")->String:
                 "decline":line=["替南星谢过了好意，又问了问邻镇还有什么活动。","I sent Star South’s thanks and asked what else was on in the next town."]
         "cat_letter":
             match flags.get("cat_open",""):
+                "naonao":line=[item.memory,item.memory_en]
                 "outside":line=["孩子认出了年糕的爪印。信送到豆包家时，封蜡还是好好的。","The child recognised Niangao’s paw print. The seal was intact when I handed it to Doubao’s family."]
                 "open":line=["我拆了年糕的信，又把它封了回去。邻居看见封口翘起来了。","I opened Niangao’s letter and sealed it again. The neighbour noticed the loose seal."]
         "old_quarrel":
@@ -185,7 +185,7 @@ func available(id:String)->bool:
 # Keys are the next step after the committed interaction. Event starts use the
 # minutes supplied in the five-day manuscript. Optional mail never moves the sun.
 const STEP_MINUTES := {
-    "mayor":{4:675,5:705}, "offer":{1:738}, "portfolio":{2:930}, "xanni":{1:1075},
+    "mayor":{4:675}, "offer":{1:738}, "portfolio":{2:930}, "xanni":{1:1075},
     "cat_letter":{1:668}, "recipe":{4:990}, "tarot_damage":{1:1090,2:1150},
     "maya_fracture":{1:1125}, "old_quarrel":{5:738}, "rae":{2:1075},
     "music_home":{1:668}, "last_letter":{2:1010}, "performance":{1:1110}
@@ -344,7 +344,28 @@ func _restore_entrusted_mail()->void:
     if int(letter.step)==1 and not letter.done:letter.collected=true
 
 func _restore_mail_decisions()->void:
-    for id:String in ["cat_letter","old_quarrel"]:
+    # Naonao opens the envelope herself. An old undecided visit needs her
+    # permission first. Resume an actual read or a finished one in place.
+    var cat:Dictionary=state.events.cat_letter
+    if not cat.done and int(cat.step) in [1,2,3,4,5] and state.flags.get("cat_open","")!="naonao":
+        var before:int=int(cat.step)
+        var was_read:bool=before==4 or (before==5 and cat.choices.has("3"))
+        cat.step=5 if was_read else (3 if before==3 else 1)
+        for key:String in ["1","5"]:
+            var visit:Dictionary=cat.work.get(key,{})
+            if visit.get("bookmark",{}).get("reader","")!="Naonao":visit.erase("bookmark")
+        if cat.step==1:cat.choices.erase("1")
+        for key:String in ["1","2","4"]:
+            if key!="1" or cat.step==1:state.get("task_marks",{}).get("2",[]).erase("step:cat_letter:"+key)
+        for key:String in ["2","4"]:
+            cat.work.erase(key)
+            cat.choices.erase(key)
+        var page:Dictionary=cat.work.get("3",{}).get("answer",{})
+        page.erase("flap_open")
+        page.erase("extracted")
+        if cat.step>1:state.flags.cat_open="naonao"
+        else:state.flags.erase("cat_open")
+    for id:String in ["old_quarrel"]:
         var progress:Dictionary=state.events[id]
         var steps:Array=event(id).steps
         if progress.done or int(progress.step)<=2:continue
@@ -589,6 +610,7 @@ func submit(expected_token:String,answer:Dictionary,place:String,location_snapsh
     var id:=current_id()
     if id.is_empty() or token(id)!=expected_token:return "这一步已经变化，请重新查看。"
     var step:=current_step(id)
+    if step.kind=="retired":return "这一步已经变化，请重新查看。"
     if step.has("pull_sheet") and not may_extract(expected_token):return "这一步已经变化，请重新查看。"
     if str(step.get("place","post_office"))!=place:return "先到信件所指的地点，再完成这一步。"
     for clue:String in step.get("requires",[]):
@@ -659,6 +681,10 @@ func submit(expected_token:String,answer:Dictionary,place:String,location_snapsh
     var item:=event(id)
     # Keep the photo at index 3 for existing saves and chapter snapshots.
     if expected_token=="recipe:0":progress.step=3
+    # Keep the two retired slots in v1 saves. Only the addressee opens it.
+    if expected_token in ["cat_letter:1","cat_letter:3"]:
+        state.flags.cat_open="naonao"
+        progress.step=3 if expected_token=="cat_letter:1" else 5
     # v1 encodes the old envelope and farewell as two extra steps. Retain
     # that slot count so old completed chapters and their backups still load.
     if expected_token=="somewhere:0":
@@ -675,7 +701,7 @@ func submit(expected_token:String,answer:Dictionary,place:String,location_snapsh
         progress.step=int(progress.step)+1
     # A sheet drawn out by hand stays out when the reading surface replaces
     # the envelope. The route and the exposed sheet share one save.
-    if expected_token in ["cat_letter:2","old_quarrel:2"] and answer.get("extracted",false):
+    if expected_token=="old_quarrel:2" and answer.get("extracted",false):
         progress.work[str(int(progress.step))]={"answer":{"extracted":true,"flap_open":true}}
     if int(progress.step)>=item.steps.size():
         progress.done=true
@@ -956,10 +982,13 @@ func _valid_save(parsed:Variant)->bool:
     for item:Dictionary in catalog.events:
         var progress:Variant=parsed.events.get(item.id)
         if not progress is Dictionary or not progress.get("work") is Dictionary or not progress.get("choices") is Dictionary:return false
-        if not _index(progress.get("step")) or progress.step>item.steps.size():return false
+        if not _index(progress.get("step")) or not progress.get("done") is bool:return false
         if not progress.get("collected",false) is bool:return false
-        if not progress.get("done") is bool or progress.done!=(int(progress.step)==item.steps.size()):return false
-        if item.id in ["cat_letter","old_quarrel"] and not progress.done and progress.step>2:
+        # v1 originally had one more counter visit after the paw signature.
+        var old_receipt:bool=item.id=="mayor" and ((progress.step==5 and not progress.done) or (progress.step==6 and progress.done))
+        var old_photo:bool=item.id=="theo" and progress.step==4 and progress.done
+        if not old_receipt and not old_photo and (progress.step>item.steps.size() or progress.done!=(int(progress.step)==item.steps.size())):return false
+        if item.id=="old_quarrel" and not progress.done and progress.step>2:
             var decision:Variant=progress.choices.get("2",{})
             if not decision is Dictionary or not decision.get("choice",parsed.flags.get(item.steps[2].flag,"")) is String:return false
         for choice in progress.choices.values():
@@ -984,11 +1013,37 @@ func _restore_last_draft()->void:
     progress.work["0"]=work_page
     progress.step=0
 
+# Upgrade only the loaded chapter, including backups and chapter replays.
+# Never replay a delivery cue or count a bone as a signature.
+func _restore_mayor_receipt()->void:
+    var mail:Dictionary=state.events.mayor
+    if int(mail.step)<5 or (int(mail.step)==5 and mail.done):return
+    var item:=event("mayor")
+    mail.work.erase("5")
+    mail.choices.erase("5")
+    state.get("task_marks",{}).get("1",[]).erase("step:mayor:5")
+    if mail.done:
+        mail.step=item.steps.size()
+        return
+    if mail.choices.get("4",{}).get("choice","")!="paw":
+        mail.step=4
+        mail.choices.erase("4")
+        return
+    mail.step=item.steps.size()
+    mail.done=true
+    state.evidence.receipt=item.steps.back().gives.receipt
+    if state.selected=="mayor":state.selected=""
+    if not state.journal.any(func(note:Dictionary)->bool:return note.get("id")=="mayor"):
+        state.journal.append({"id":"mayor","day":item.day,"title":item.title,"text":journal_note("mayor",false,item.title)})
+
 # Restored chapter slots may have been written before the current route,
 # even when the top-level save has previously been migrated. The snapshot
 # is a private deep copy. Do not touch any other suspended day.
 func _restore_active_chapter()->void:
     state.day=int(state.day)
+    _restore_mayor_receipt()
+    if state.events.theo.done and int(state.events.theo.step)==4:
+        state.events.theo.step=event("theo").steps.size()
     # Recover the older two-write pickup interruption without opening the
     # letter, granting its contents, or changing any uncollected envelope.
     var personal:Dictionary=state.events.grandmother

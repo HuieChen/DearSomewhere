@@ -37,7 +37,7 @@ func prepare_choice(id:String,index:int)->void:
     var room:String=place if place in host.SHOP_INTERIORS else "world"
     j.state.location=place
     j.state.view=room
-    if id=="cat_letter" and index>=3:j.state.flags.cat_open="open"
+    if id=="cat_letter" and index>=3:j.state.flags.cat_open="naonao"
     # The second bookstore visit follows permission and the separate desk reading.
     if id=="maya_truth" and index==1:
         j.state.flags.maya_letter_permission=true
@@ -234,7 +234,7 @@ func run()->void:
             await shot("packing-"+photo)
             check_pair(node("GlazedPhotograph"),photo=="garden",true)
     var visits:=[
-        ["mayor",2],["xanni",1],["cat_letter",2],["cat_letter",3],["cat_letter",4],["tarot_damage",0],
+        ["mayor",2],["xanni",1],["cat_letter",3],["tarot_damage",0],
         ["tarot_damage",1],["maya_fracture",0],["visible",1],["maya_truth",1],["cover_letter",1],
     ]
     for visit:Array in visits:

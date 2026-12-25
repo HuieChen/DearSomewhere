@@ -143,8 +143,8 @@ func _run_route(locale:String)->void:
         return
     var neighbour := node("NanxingWorld")
     var cici := node("community")
-    verify(neighbour!=null and neighbour.size.y>host.walker.actor_height and cici!=null and cici.size.y<host.walker.actor_height,"street heights place Anne between Cici and Nanxing")
-    verify(cici.global_position.y>host.walker.foot.y-host.walker.actor_height,"Cici appears shorter after floor placement")
+    verify(neighbour!=null and cici!=null and is_equal_approx(cici.size.y,host.walker.actor_height),"Cici and Anne share their standing height")
+    verify(is_equal_approx(neighbour.size.y,312.0) and is_equal_approx(cici.get_rect().end.y,850.0),"mayor at full size and Cici on the floor")
     verify(Rect2(0,0,1600,900).encloses(neighbour.get_global_rect()),"the arrival camera shows the entire mayor")
     await shot(locale+"_community_cast")
     await key(KEY_E)
@@ -224,8 +224,8 @@ func _run_route(locale:String)->void:
     verify(stamp_cues.is_empty(),"invalid signer and failed save produce no delivery stamp")
     journey.path=valid_path
     await click("Choice_paw")
-    verify(journey.token()=="mayor:5" and journey.bone_count()==1,"paw print continues to archive")
-    verify(node("DeliveryReceipt")!=null and node("DeliveryCheck")!=null and not journey.state.events.mayor.done,"saved signature shows delivery feedback before filing completes")
+    verify(journey.token()=="offer:0" and journey.bone_count()==1,"paw print unlocks the next letter")
+    verify(node("DeliveryReceipt")!=null and node("DeliveryCheck")!=null and journey.state.events.mayor.done,"only show the receipt once filing has committed")
     verify(node("DeliveryRecipient").text.contains("Star South" if locale=="en" else "南星"),"receipt names the actual recipient")
     verify(node("DeliveredEnvelope").get_meta("authored_role")=="cici_closed","Nanxing receives the original pink envelope")
     verify(node("DeliveryHeading").text==("Delivered" if locale=="en" else "已签收") and node("NanxingPawPrint")!=null,"the dedicated receipt shows the completed delivery and the actual paw print")
@@ -247,32 +247,11 @@ func _run_route(locale:String)->void:
     else:
         await click("CloseDeliveryReceipt")
     await key(KEY_B)
-    var mayor_slot:Button
-    for index in host._bag_entries.size():
-        if str(host._bag_entries[index].id)=="mayor":
-            mayor_slot=host._bag_slots[index]
-    if not verify(mayor_slot!=null,"the signed mayor letter is in the bag"):return
-    var hover:=InputEventMouseMotion.new()
-    hover.position=root.get_final_transform()*mayor_slot.get_global_rect().get_center()
-    Input.parse_input_event(hover)
-    await settle(.1)
-    verify(str(node("BagItemDescription").text).contains("Awaiting filing" if locale=="en" else "待归档") and not journey.delivery_record("mayor:4").is_empty(),"mailbag distinguishes signed delivery from pending filing")
+    verify(not host._bag_entries.any(func(e:Dictionary)->bool:return e.id=="mayor"),"signed letter no longer needs to be filed")
+    verify(journey.state.evidence.has("receipt") and not journey.delivery_record("mayor:4").is_empty(),"receipt remains available for the next morning")
     await key(KEY_ESCAPE);await settle(.3)
-    if not await open_current():
-        return
-    for i in 3:
-        var previous_hand:=node("LetterHandling")
-        await click("SequenceAction")
-        await click("SequenceTarget")
-        # A receipt is recorded on contact, after the paper finishes moving.
-        for frame in 160:
-            if not is_instance_valid(previous_hand) or not previous_hand.is_inside_tree():break
-            await process_frame
-        var archive:=node("CampaignPaper")
-        if i < 2:verify(archive!=null and archive.expected_token=="mayor:5" and archive.answer.get("actions",[]).size()==i+1,"filing action records "+str(i+1)+" in "+locale)
-        if not errors.is_empty():await shot(locale+"_archive_failure")
-    verify(journey.state.events.mayor.done and journey.state.evidence.has("receipt"),"file signed receipt and finish mayor letter")
-    verify(node("DeliveryReceipt")==null,"filing never repeats the delivery celebration")
+    verify(journey.token()=="offer:0" and node("DeliveryReceipt")==null and node("ReceiptLens")==null,"no filing desk or second celebration")
+    await shot(locale+"_next_letter")
     host.sound.shutdown()
     host.queue_free()
     await process_frame

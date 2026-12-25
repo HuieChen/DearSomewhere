@@ -39,17 +39,17 @@ func run()->void:
             verify(j.delivery_record(token).is_empty(),"no unsigned receipt for "+token)
             progress.choices[step]=Solutions.solve(event.steps[int(step)])
             expected.push_front(token)
+            progress.step=event.steps.size()
+            progress.done=true
+            j.state.journal.append({"id":id,"day":day,"title":event.title,"text":""})
             if id=="mayor":
                 host.campaign.show_mail_records()
                 await settle()
                 if not await click("ReviewReceipts"):quit(1);return
-                verify(node("NanxingPawPrint") and not node("NextReceipt") and not node("DeliveryFilingHint"),"one unfiled paw print, no repeat directions")
+                verify(node("NanxingPawPrint") and not node("NextReceipt") and not node("DeliveryFilingHint"),"one filed paw print, no repeat directions")
                 await key(KEY_ESCAPE)
-                verify(node("MailRecords") and not progress.done,"Esc returns without filing")
+                verify(node("MailRecords") and progress.done,"Esc returns without changing the completed delivery")
                 await key(KEY_ESCAPE)
-            progress.step=event.steps.size()
-            progress.done=true
-            j.state.journal.append({"id":id,"day":day,"title":event.title,"text":""})
         for event:Dictionary in j.catalog.events:
             if int(event.day)!=day or event.id in j.PERSONAL_LETTERS:continue
             if not j.state.events[event.id].done:

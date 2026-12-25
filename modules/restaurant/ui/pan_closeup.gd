@@ -503,7 +503,8 @@ func _process(dt: float) -> void:
 			# Carry the twist into the silhouette, hit polygon and shadow together.
 			face.rotation += body.pan_yaw
 		# A landed drip has a foreshortened side view on the counter.
-		face.scale = (Vector2.ONE if liquid else source.scale)*MAGNIFICATION
+		var food_zoom:=float(body.get_meta("prep_zoom",MAGNIFICATION))
+		face.scale = Vector2.ONE*MAGNIFICATION if liquid else source.scale*food_zoom
 		var at := Vector2(pos.x*Pan.ART_SCALE.x*MAGNIFICATION,(pos.y+8.0)*1.6)
 		if liquid and body.has_meta("pan_aim"):
 			var aim:Vector2 = body.get_meta("pan_aim")

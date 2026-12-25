@@ -6,9 +6,6 @@ const TALKS := {
         ["咸鱼","等一下，盘子边上还烫。你拿这块布垫着。","Mind the rim. It’s still hot. Here, take it with this cloth."],
         ["Anne","盘子我帮你端？","Want me to take the plates?"],
         ["咸鱼","盘子给我。你来试试这锅？","Here, I’ll take those. Want a turn at the stove?"]],
-    "after_trial":[
-        ["Anne","照片我收好了。你这儿还忙得过来吗？","I’ve put the photo away. Need a hand?"],
-        ["咸鱼","那你来掌勺？围裙就挂在门边。","Want to take the pan? There’s an apron by the door."]],
     "cards":[
         ["Anne","这副也要数吗？","Shall I count this deck too?"],
         ["夏透明","这副是我自己用的。坐会儿？你想问什么，我就照着摆。","That’s the deck I use. Have a seat. We’ll choose a spread once you’ve picked a question."]],
@@ -24,7 +21,7 @@ const TALKS := {
 }
 const ACCEPT := {
     "answer_book":["让我翻翻。","Let me try."],"kitchen":["我来掌勺。","I’ll take the pan."],
-    "after_trial":["好，我来。","Sure, I’m in."],"cards":["好啊，我想想问什么。","All right. Let me think of a question."],
+"cards":["好啊，我想想问什么。","All right. Let me think of a question."],
     "cards_return":["那我坐这儿了。","I’ll take that chair, then."],"board":["我陪你下一盘。","I’ll play."]}
 
 static func offer(host:Control, occasion:String, accepted:Callable, chat:=Callable())->void:
@@ -50,7 +47,7 @@ static func offer(host:Control, occasion:String, accepted:Callable, chat:=Callab
     paper._presented = not portrait.is_empty() and previous_portrait == portrait
     # The invitation takes place at the hatch, outside the shop interior.
     # Let the paper portraits take over from the same two street actors.
-    if host.view=="world" and occasion in ["kitchen","after_trial"]:
+    if host.view=="world" and occasion=="kitchen":
         host._hide_courier_for_closeup(true)
         host._track_conversation_actors(paper,"chef")
     else:

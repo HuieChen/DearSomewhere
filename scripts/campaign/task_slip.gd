@@ -631,7 +631,7 @@ static func _nearby(campaign:Node)->BaseButton:
         elif campaign.counter_conversation_pending():
             # The conversation bubble is temporarily hidden by this sheet.
             # Its own callback rechecks the visible speaker after dismissal.
-            target=host.stage.find_child("OpeningMossnerBubble",true,false) as BaseButton
+            target=host.stage.find_child("TheoCounterBubble" if host.campaign.theo_at_counter() else "OpeningMossnerBubble",true,false) as BaseButton
             if target and not target.disabled and target.get_meta("pending",false):return target
     if not is_instance_valid(target) or target.disabled or not target.is_visible_in_tree():return null
     return target
@@ -762,7 +762,7 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
             var label_text:String = host._bag_mail_label(mail_ids[entry],journey.event(mail_ids[entry]))
             var pick:=_link_row(paper,i,"FindMail_"+mail_ids[entry],rows[entry])
             pick.accessibility_name = host._tr("在背包里看%s","Find %s in the bag") % label_text
-            if entry==0 and (counter_letter or nearby!=null or not counter_label.is_empty() or journey.token()=="music_found:0" or campaign.task_room()>=0 or not campaign.task_stairs().is_empty()):
+            if entry==0 and (counter_letter or campaign.carried_inspection() or nearby!=null or not counter_label.is_empty() or journey.token()=="music_found:0" or campaign.task_room()>=0 or not campaign.task_stairs().is_empty()):
                 action_row=pick
             else:
                 pick.pressed.connect(host._bag.bind(mail_ids[entry],true,true))
@@ -842,7 +842,7 @@ static func _show_page(campaign:Node,root:Control,page_index:int,forward:bool=tr
         next_action=campaign.open_current
     elif campaign.can_inspect_here():
         action_name="TasksToInspect"
-        caption_text=host._tr("到柜台查看","Inspect mail")
+        caption_text=host._tr("查看信件","Inspect mail") if campaign.carried_inspection() else host._tr("到柜台查看","Inspect mail")
         next_action=campaign.open_current
     var bag:=UI.tool_action(paper,caption_text,Rect2(Vector2(874,729-paper.fold)-region.position,Vector2(159,52)),next_action)
     UI.fit_action(bag,24)

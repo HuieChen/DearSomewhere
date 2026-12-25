@@ -204,10 +204,9 @@ func cat_route()->void:
     if not await show_carried_letter() or not await finish_speech():return
     await map_says("海阶居民楼","seaside residences")
     if not await travel("residential") or not await speak_here("cat_letter:1"):return
-    if not await open_current():return
-    verify(node("DrawOutLetter")!=null and node("Choice_outside")==null and node("Choice_open")==null,"the paw-print envelope has a grip instead of a reading decision")
+    verify(journey.token()=="cat_letter:3" and node("LetterSheetStack")!=null and node("DrawOutLetter")==null,"the owner has opened the mail")
     if is_instance_valid(host.modal):await key(KEY_ESCAPE)
-    verify(journey.token()=="cat_letter:2" and not journey.state.events.cat_letter.choices.has("2"),"leaving the envelope untouched preserves the pending investigation")
+    verify(journey.token()=="cat_letter:3" and not journey.state.events.cat_letter.choices.has("2"),"leaving does not expose a private-mail decision")
 
 func card_route()->void:
     await start_route("anonymous",1,3)

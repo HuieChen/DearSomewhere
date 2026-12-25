@@ -77,6 +77,10 @@ func run()->void:
     Input.parse_input_event(wheel)
     await settle(.4)
     verify(first.page==0 and node("EvidenceDesk").lens.visible and node("MagnifierRestTag").text==in_hand,"wheel and keyboard agree")
+    j.state.events.mayor.step=j.event("mayor").steps.size()
+    j.state.events.mayor.done=true
+    j.state.events.mayor.choices["4"]={"choice":"paw"}
+    j.state.evidence.receipt=j.event("mayor").steps.back().gives.receipt
     var returned=await on_desk("returned_mayor",0)
     host.campaign._refresh_task_caption()
     verify(host.campaign.task_hud_text==("Smooth the folds" if en else "展开纸角，抚平折痕"),"begin with the fold before consulting the register")
@@ -91,11 +95,20 @@ func run()->void:
         return
     returned=host.modal
     await click("PageNext")
+    var ledger=node("EvidenceDesk")
+    if not await click("LedgerPencil"):return
+    await click("PencilRow0")
+    verify(0 in ledger.crossed_rows and not ledger.found,"cross out a candidate without choosing it")
+    await click("PencilRow0")
+    verify(ledger.crossed_rows.is_empty(),"erase the exclusion")
+    await click("LedgerPencil")
     await click("RegisterEntry1")
     verify(("filing slip" in host.campaign._task_summary() if en else "归档签" in host.campaign._task_summary()),"the two findings leave a decision for the player")
     var docket=node("ReturnDocket")
     if verify(is_instance_valid(docket),"a filing choice remains after checking both documents"):
-        for name in ["MagnifierRestTag","ComparisonSlip","LedgerPencil","LoupeDock","PageNext","CampaignClose"]:
+        for removed in ["ComparisonSlip","OpenReferenceSlip"]:
+            verify(node(removed)==null,"no redundant return control "+removed)
+        for name in ["MagnifierRestTag","LedgerPencil","LoupeDock","PageNext","CampaignClose"]:
             var tool=node(name)
             verify(is_instance_valid(tool) and not docket.get_global_rect().intersects(tool.get_global_rect()),"filing choices clear "+name)
         verify(not docket.get_global_rect().intersects(returned.finish_button.get_global_rect()),"finish button clears the filing choices")
@@ -106,7 +119,6 @@ func run()->void:
         var last_row:=node("LedgerInk2")
         print("Ledger layout ",last_row.get_rect()," ",margin.get_rect()," text lines ",margin.get_line_count()," height ",margin.get_line_height())
         verify(margin.position.y>=last_row.get_rect().end.y and margin.get_rect().end.y<=340,"the final note clears the last row and the bottom edge")
-        await click("ComparisonSlip")
         await shot("return-filing")
         await click("ReturnDisposition_signed_return")
         verify(not returned.finish_button.disabled,"file after comparing the receipt")

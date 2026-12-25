@@ -981,23 +981,33 @@ func _finish_opening(opening:Control)->void:
 	if _window_close_deferred:_close_window_after_save.call_deferred()
 
 func _mount_morning_mossner()->void:
-	if not campaign.active() or not campaign.counter_conversation_pending() or not campaign.journey.state.get("intro_seen",false):return
+	if not campaign.active() or not campaign.journey.state.get("intro_seen",false):return
 	var room:=stage.get_node_or_null("PostOfficeInterior") as PostOfficeInterior
 	if not is_instance_valid(room) or not is_instance_valid(room.canvas):return
-	if room.canvas.get_node_or_null("OpeningMossnerLayer")!=null:return
-	var actor:=AuthoredCast.scene_figure("Mossner")
-	actor.name="OpeningMossner"
+	var theo:bool=campaign.theo_at_counter()
+	var layer_name:="TheoCounterLayer" if theo else "OpeningMossnerLayer"
+	var existing:=room.canvas.get_node_or_null("OpeningMossnerLayer" if theo else "TheoCounterLayer")
+	if existing!=null:
+		for old in [existing,_morning_bubble,_morning_hit]:
+			if is_instance_valid(old):
+				old.get_parent().remove_child(old)
+				old.queue_free()
+	if not theo and not campaign.counter_conversation_pending():return
+	if room.canvas.get_node_or_null(layer_name)!=null:return
+	var actor:=AuthoredCast.scene_figure("guitarist" if theo else "Mossner")
+	actor.name="TheoCounter" if theo else "OpeningMossner"
 	if actor.texture==null:
 		actor.queue_free()
 		return
 	var head_y:=PostOfficeInterior.DOOR_RECT.position.y+18.0
 	var tabletop_y:=PostOfficeInterior.COUNTER_TOP_Y
 	# Row 645 of the 819-pixel cutout crosses the middle of the trouser legs.
-	var actor_scale:=(tabletop_y-head_y)/645.0
+	var visible_rows:=roundf(actor.texture.get_height()*645.0/819.0) if theo else 645.0
+	var actor_scale:=(tabletop_y-head_y)/visible_rows
 	var actor_size:=actor.texture.get_size()*actor_scale
 	var actor_position:=Vector2((PostOfficeInterior.DESIGN.x-actor_size.x)*.5,head_y)
 	var actor_layer:=Control.new()
-	actor_layer.name="OpeningMossnerLayer"
+	actor_layer.name=layer_name
 	actor_layer.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	actor_layer.clip_contents=true
 	# The foreground atlas includes a strip of wall above the painted wood.
@@ -1006,8 +1016,8 @@ func _mount_morning_mossner()->void:
 	room.canvas.move_child(actor_layer,room.counter_foreground.get_index()+1)
 	UI.place(actor,actor_layer,Rect2(actor_position,actor_size))
 	var bubble:=TextureButton.new()
-	bubble.name="OpeningMossnerBubble"
-	bubble.accessibility_name=_tr("和 Mossner 说话","Talk to Mossner")
+	bubble.name="TheoCounterBubble" if theo else "OpeningMossnerBubble"
+	bubble.accessibility_name=_tr("和 Theo 说话","Talk to Theo") if theo else _tr("和 Mossner 说话","Talk to Mossner")
 	bubble.texture_normal=preload("res://scripts/rebuild/authored_dialogue_art.gd").texture("cat_bubble.png")
 	bubble.ignore_texture_size=true
 	bubble.stretch_mode=TextureButton.STRETCH_SCALE
@@ -1046,10 +1056,10 @@ func _mount_morning_mossner()->void:
 	# The painted door is a sibling above the panorama. Match only the visible
 	# pixels of Mossner on that same input layer, leaving the doorway reachable.
 	var body:=TextureButton.new()
-	body.name="TalkToOpeningMossner"
+	body.name="TalkToTheoCounter" if theo else "TalkToOpeningMossner"
 	var crop:=AtlasTexture.new()
 	crop.atlas=actor.texture
-	crop.region=Rect2(0,0,actor.texture.get_width(),645)
+	crop.region=Rect2(0,0,actor.texture.get_width(),visible_rows)
 	body.texture_normal=crop
 	body.ignore_texture_size=true
 	body.stretch_mode=TextureButton.STRETCH_SCALE
@@ -1071,7 +1081,7 @@ func _sync_morning_speech()->void:
 	if not is_instance_valid(_morning_bubble) or not _morning_bubble.is_inside_tree():return
 	var room:=stage.get_node_or_null("PostOfficeInterior") as PostOfficeInterior
 	var present:=room!=null and room.room_index==0 and not room.transitioning and not is_instance_valid(modal) and SpeechArt.painted(_morning_actor)
-	var available:bool=present and not busy and stage.is_ancestor_of(_morning_actor) and _morning_bubble.get_meta("pending",false) and campaign.active() and campaign.counter_conversation_pending()
+	var available:bool=present and not busy and stage.is_ancestor_of(_morning_actor) and _morning_bubble.get_meta("pending",false) and campaign.active() and (campaign.counter_conversation_pending() or campaign.theo_at_counter())
 	_morning_bubble.visible=available
 	if is_instance_valid(_morning_hit):_morning_hit.visible=available
 
@@ -1079,6 +1089,9 @@ func _open_mossner_guide()->void:
 	if busy or is_instance_valid(modal) or not campaign.active() or post_office_room_index!=0:return
 	_sync_morning_speech()
 	if not is_instance_valid(_morning_bubble) or not _morning_bubble.is_visible_in_tree():return
+	if campaign.theo_at_counter() and campaign.journey.token() in ["theo:1","theo:2"]:
+		campaign.resume_visit("guitarist",true)
+		return
 	if not campaign.counter_conversation_pending():return
 	if campaign._morning_seen():
 		campaign.open_current(false,true)
@@ -1088,6 +1101,7 @@ func _open_mossner_guide()->void:
 func resident_portrait(speaker:String, actor_id:String="")->Control:
 	var indoor:=stage.get_node_or_null("ShopResident") as Control
 	if is_instance_valid(indoor) and indoor.get_meta("speaker","")==speaker and indoor.is_visible_in_tree():return indoor
+	if view=="post_office_room" and speaker=="Theo":return stage.find_child("TheoCounter",true,false) as Control
 	if view=="post_office_room" and speaker in ["Mossner","主管","莫斯纳"]:
 		return stage.find_child("OpeningMossner",true,false) as Control
 	if view!="world" or not is_instance_valid(_street_road):return null
@@ -1506,7 +1520,7 @@ func _offer_shop_entry(place: String) -> void:
 	dialogue.cue.connect(sound.dialogue_feedback)
 	dialogue.closed.connect(_close)
 	var line := _tr("我先进去，你跟我来。", "I'll open the shop. Come on in.")
-	if place=="record_store":line=_tr("进来吧！声音手作桌上能把录音做成唱片。名字和封面都由你来定。","Come in! You can press your recordings into a record at the sound desk. Pick a title and a cover, too.")
+	if place=="record_store":line=_tr("进来坐坐？我把窗边的位子留给你了。","Come in for a bit? I saved you a seat by the window.")
 	dialogue.configure(_tr(speaker, localized), line, [
 		{"id":"enter_shop", "text":_tr("跟你进店", "Follow inside")},
 		{"id":"chat", "text":_tr("聊一会儿", "Stay and chat")},
@@ -1561,7 +1575,7 @@ func _sync_shop_speech()->void:
 	if face!=null:face.visible=can_talk
 
 func _shop_actor(place:String)->String:
-	if place=="record_store" and campaign.theo_at_counter():return "guitarist"
+	if place=="record_store" and campaign.theo_in_shop():return "guitarist"
 	return {"bookstore":"bookseller","record_store":"record_clerk","tarot_shop":"TarotGuest"}[place]
 
 # Keep only the last shop. A change of speaker can rebuild the counter
@@ -1849,12 +1863,14 @@ func _world(arrival:String="",first_office_exit:=false) -> void:
 		await RenderingServer.frame_post_draw
 		if not is_inside_tree() or not is_instance_valid(road) or _street_road!=road:return
 		road.mount_street_sound()
-	var street_height:float = AuthoredCast.NEIGHBOUR_WORLD_HEIGHT
 	# Supplied street figures retain their original transparent pixels. They are
 	# ambient neighbours; no invented dialogue or false interaction affordance.
 	var loop_day:bool=campaign.active() and int(campaign.journey.state.day)==3
-	var guest_place:=[ "residential","FoodTruckGuest",Vector2(9750,850),street_height ] if loop_day else [ "community","FoodTruckGuest",Vector2(11730,850),street_height ]
-	for figure:Array in [["postal","Naonao",Vector2(1060,850),street_height],guest_place,["community","Siri",AuthoredCast.SIRI_WORLD_FOOT,AuthoredCast.SIRI_WORLD_HEIGHT]]:
+	var guest_place:=[ "residential","FoodTruckGuest",Vector2(9750,850) ] if loop_day else [ "community","FoodTruckGuest",Vector2(11730,850) ]
+	var naonao_place:=["postal","Naonao",Vector2(1060,850)]
+	if campaign.active() and int(campaign.journey.state.day)==2:
+		naonao_place=["residential","Naonao",Vector2(campaign._anchor("residential")+224,850)]
+	for figure:Array in [naonao_place,guest_place,["community","Siri",AuthoredCast.SIRI_WORLD_FOOT]]:
 		if road.family!=figure[0]:continue
 		var neighbour := AuthoredCast.scene_figure(figure[1])
 		neighbour.name=figure[1]
@@ -1863,7 +1879,7 @@ func _world(arrival:String="",first_office_exit:=false) -> void:
 		if subject == null:
 			neighbour.free()
 			continue
-		var dims: Vector2 = subject.get_size() * float(figure[3]) / subject.get_height()
+		var dims: Vector2 = subject.get_size() * AuthoredCast.street_height(figure[1]) / subject.get_height()
 		UI.place(neighbour, road.world, Rect2(figure[2] - Vector2(dims.x * .5, dims.y), dims))
 		neighbour.modulate=walker.modulate
 		road.ambient_figures.append(neighbour)
@@ -1882,7 +1898,7 @@ func _world(arrival:String="",first_office_exit:=false) -> void:
 		var pigment:=ShaderMaterial.new();pigment.shader=preload("res://scripts/rebuild/character_palette.gdshader");neighbour.material=pigment
 	if road.family=="community":
 		campaign.mount_weekday_stall(road)
-		var beetman:=_add_supplied_world_chibi(road,"BEETMAN","BEETMAN",AuthoredCast.BEETMAN_WORLD_FOOT,street_height)
+		var beetman:=_add_supplied_world_chibi(road,"BEETMAN","BEETMAN",AuthoredCast.BEETMAN_WORLD_FOOT)
 		var talk:=Button.new()
 		talk.name="Talk_Supplied_BEETMAN"
 		talk.flat=true
@@ -1895,7 +1911,7 @@ func _world(arrival:String="",first_office_exit:=false) -> void:
 			if road.can_interact.call() and SpeechArt.painted(beetman):
 				walker.walk_to(Vector2(AuthoredCast.BEETMAN_WORLD_FOOT.x-160,872),func():
 					if road.can_interact.call() and SpeechArt.painted(beetman):_supplied_conversation("BEETMAN")))
-		_add_supplied_world_chibi(road,"南星","NanxingWorld",AuthoredCast.NANXING_WORLD_FOOT,street_height)
+		_add_supplied_world_chibi(road,"南星","NanxingWorld",AuthoredCast.NANXING_WORLD_FOOT)
 	# The doorway stays reachable around residents; their visible speech bubbles take the click.
 	_install_shop_doors(road)
 	if road.family=="postal":
@@ -1906,7 +1922,7 @@ func _world(arrival:String="",first_office_exit:=false) -> void:
 		road.world.add_child(visitor)
 	var cast:Dictionary=AuthoredCast.RESIDENTS.duplicate()
 	if road.family == "coastal":
-		cast["TarotGuest"] = {"family":"coastal", "foot":Vector2(1170, 850), "height":street_height}
+		cast["TarotGuest"] = {"family":"coastal", "foot":Vector2(1170, 850)}
 	for character_id:String in cast:
 		var resident:Dictionary=cast[character_id]
 		if resident.family!=road.family:continue
@@ -1917,7 +1933,7 @@ func _world(arrival:String="",first_office_exit:=false) -> void:
 		if SHOP_KEEPERS.has(shop):actor.set_meta("shop_keeper", shop)
 		actor.character_id=character_id
 		actor.foot=resident.foot
-		actor.actor_height=resident.height
+		actor.actor_height=AuthoredCast.street_height(character_id)
 		actor.courier=walker
 		actor.allowed=road.can_interact
 		actor.locale=func():return preferences.values.language
@@ -1992,7 +2008,8 @@ func _leave_telescope()->void:
 		telescope.hint.show();telescope.hint.focus_mode=Control.FOCUS_ALL
 		telescope.hint.grab_focus.call_deferred()
 
-func _add_supplied_world_chibi(road:Control,speaker:String,actor_name:String,foot:Vector2,height:float)->TextureRect:
+func _add_supplied_world_chibi(road:Control,speaker:String,actor_name:String,foot:Vector2)->TextureRect:
+	var height:=AuthoredCast.street_height(speaker)
 	var actor := AuthoredCast.scene_figure(speaker)
 	actor.name=actor_name
 	actor.set_meta("campaign_resident",actor_name)
@@ -2861,8 +2878,6 @@ func _collect_bag_entries()->Array[Dictionary]:
 			checking_card=current_id in ["music_found","music_home"] and current.kind=="inspect" and campaign.at("post_office")
 			var event:Dictionary=campaign.journey.event(current_id)
 			var description:String=campaign.mailbag_note()
-			if current_id=="mayor" and not campaign.journey.delivery_record("mayor:4").is_empty():
-				description=_tr("已签收 · 待归档","Signed · Awaiting filing")
 			entries.append({"kind":"campaign","id":current_id,"label":_bag_mail_label(current_id,event),"description":description,"event":event,"step":current})
 		for id:Variant in campaign.journey.state.get("events",{}):
 			var progress:Dictionary=campaign.journey.state.events[id]
@@ -4095,9 +4110,6 @@ func _serve_truck_visit()->void:
 func _food_truck_offer()->void:
 	if _truck_visit_due() and view=="world" and _shop_fronts.has("food_truck"):
 		_approach_shop_door("food_truck")
-		return
-	if not campaign.paused_exchange("after_trial").is_empty():
-		campaign.Invitation.offer(self,"after_trial",_open_food_truck_kitchen.bind(true))
 		return
 	if not campaign.paused_exchange("chef_chat").is_empty():
 		_chef_conversation(0,false,true)

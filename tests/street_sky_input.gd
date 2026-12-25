@@ -10,11 +10,11 @@ func click(id: String) -> bool:
         verify(not is_instance_valid(node("FoldoutPocket")), "no souvenir in receipt")
         var j = host.campaign.journey
         verify(not j.state.has("scenic_foldouts"),"no new puzzle metadata")
-        if j.token()=="mayor:5":
+        if j.token()=="offer:0":
             var en: bool = host.preferences.values.language == "en"
             var marks := {}
             var text: String = host.campaign._letter_history(en,marks)
-            verify(marks.has(-2) and text.begins_with("To file" if en else "待归档"),"signed paw slip has its own heading")
+            verify(not marks.has(-2) and marks.has(1) and text.contains("Star South" if en else "南星"),"paw signature is in the first day’s completed mail")
             print("RECEIPT_HEADING ",text.get_slice("\n",0))
         if _receipts == 1: await super.shot("receipt")
     return await super.click(id)

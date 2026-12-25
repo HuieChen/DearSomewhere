@@ -82,27 +82,17 @@ func exercise(j)->void:
         if node("KeptPhotoViewer")!=null:break
         if node("AdvanceDialogue")!=null:await click("AdvanceDialogue")
         else:await settle(.1)
-    if not verify(node("KeptPhotoViewer")!=null and j.state.events.recipe.done,"received print before the invitation"):return
+    if not verify(node("KeptPhotoViewer")!=null and j.state.events.recipe.done,"received the print"):return
     await shot("03-photo")
     var disk=Journey.new()
     disk.path=j.path
     verify(disk.load_journey() and disk.token()!="recipe:3" and Prints.owned(disk.state).count("food_truck_photo")==1,"reload keeps exactly one print")
     verify(disk.available("tarot_damage"),"the next delivery is available")
     if not await click("SheetAction_0"):return
-    await shot("04-optional")
-    if not await answer_invitation("accept" if choose_kitchen() else "later"):return
-    if choose_kitchen():
-        var limit:=Time.get_ticks_msec()+15000
-        while node("FoodTruckKitchen")==null and Time.get_ticks_msec()<limit:await process_frame
-        await wait_ready()
-        verify(node("FoodTruckKitchen")!=null,"voluntary visit uses the official kitchen")
-        await shot("05-kitchen")
-        host._close()
-        await settle(.3)
-    else:
-        await wait_ready()
-        verify(node("FoodTruckKitchen")==null and host.view=="world" and not is_instance_valid(host.modal),"later leaves the player on the street")
-        await shot("05-street")
+    await wait_ready()
+    await settle(.4)
+    verify(node("FoodTruckKitchen")==null and host.view=="world" and not is_instance_valid(host.modal),"the photograph returns to the street without a kitchen invitation")
+    await shot("04-street")
     verify(disk.load_journey() and disk.state.events.recipe.done and Prints.owned(disk.state).count("food_truck_photo")==1 and disk.available("tarot_damage"),"no second print or required cook after a reload")
 
 

@@ -58,7 +58,7 @@ func _initialize()->void:
             j.state.chapter_saves={str(day-1):slot}
             check(j.select_chapter(day-1) and j.state.conversation_stops.size()==2,"previous day %d"%day)
             check(j.select_chapter(day) and j.state.flags.mayor_reply=="decline","return day %d"%day)
-    for id:String in ["old_quarrel","cat_letter"]:
+    for id:String in ["old_quarrel"]:
         var flag:String=j.event(id).steps[2].flag
         for option in j.event(id).steps[2].options:
             var s:Dictionary=j._first_morning()

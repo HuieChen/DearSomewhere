@@ -81,30 +81,30 @@ func run_locale(locale:String)->void:
         await settle(.35)
         verify(cues.size()==1,"exactly one acknowledgement stamp after "+locale+" "+method)
         verify(node("DeliveryReceipt")==null,"receipt put away through "+method)
-        verify(journey.token()=="mayor:5" and not journey.state.events.mayor.done and journey.bone_count()==1,"putting away keeps signed-but-unfiled state "+method)
+        verify(journey.token()=="offer:0" and journey.state.events.mayor.done and journey.bone_count()==1,"signing unlocks the next letter without another visit "+method)
         var restored=load("res://scripts/campaign/five_day_state.gd").new()
         restored.path=journey.path
-        verify(restored.load_journey() and not restored.delivery_record("mayor:4").is_empty() and restored.token()=="mayor:5","closed receipt survives fresh load "+method)
+        verify(restored.load_journey() and not restored.delivery_record("mayor:4").is_empty() and restored.token()=="offer:0" and restored.state.evidence.has("receipt"),"closed receipt survives fresh load "+method)
         verify(is_instance_valid(host.walker) and host.walker.manual_enabled,"walking resumes after "+method)
     await host._save_to_title()
     await settle(.2)
     await resume_from_cover()
     await wait_ready()
-    verify(journey.token()=="mayor:5" and node("DeliveryReceipt")==null,"Continue restores pending filing without replaying delivery")
+    verify(journey.token()=="offer:0" and node("DeliveryReceipt")==null,"Continue resumes the next letter without replaying delivery")
+    var receipts:Dictionary={}
+    var marks:Dictionary={}
+    var history:String=host.campaign._letter_history(locale=="en",marks,receipts)
+    verify(receipts.has("mayor") and not marks.has(-2) and history.contains("Star South" if locale=="en" else "南星"),"paw print is filed among completed deliveries")
     await key(KEY_B)
-    verify(str(node("BagItemDescription").text)==("Signed · Awaiting filing" if locale=="en" else "已签收 · 待归档"),"reloaded bag keeps the signed receipt")
+    verify(not host._bag_entries.any(func(entry:Dictionary)->bool:return entry.id=="mayor"),"no pending receipt in the bag")
     await key(KEY_ESCAPE)
+    await settle(1.6)
+    verify(host.campaign._task_summary().contains("next letter" if locale=="en" else "下一封信"),"the slip directs Anne to fresh mail")
+    await shot("after-paw-"+locale)
     if await open_current():
-        for i in 3:
-            var hand:=node("LetterHandling")
-            await click("SequenceAction")
-            await click("SequenceTarget")
-            for frame in 160:
-                if not is_instance_valid(hand) or not hand.is_inside_tree():break
-                await process_frame
-        await wait_ready()
-        verify(journey.state.events.mayor.done and journey.state.evidence.has("receipt"),"file the signed receipt after a real title/Continue round trip")
-        verify(cues.size()==1 and node("DeliveryReceipt")==null,"filing after restart does not repeat delivery feedback")
+        verify(node("LetterHandling")==null and node("ReceiptLens")==null and journey.token()=="offer:0" and journey.state.events.offer.collected,"the next item is the red flyer, not the signed receipt")
+        verify(cues.size()==1 and node("DeliveryReceipt")==null,"no repeat celebration")
+        await shot("next-flyer-"+locale)
     host.sound.shutdown()
     host.queue_free()
     await process_frame

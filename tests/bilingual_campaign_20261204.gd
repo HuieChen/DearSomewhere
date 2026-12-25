@@ -94,7 +94,7 @@ func check_complete_story(language:String)->bool:
                 language+" the conversation waits for the missing bag")
             check(journey.remember_fields("food_application",{"stash_recovered":true,"stash_undo":[]}),
                 language+" record the bag recovered at the chess stall")
-        if token in ["cat_letter:2","old_quarrel:2"] and answer.get("choice") in ["open","edit"]:
+        if token=="old_quarrel:2" and answer.get("choice")=="edit":
             answer.extracted=true
         if step.kind=="write":
             answer.text=host._tr("我想再走一段。","I think I'll walk a little farther.")

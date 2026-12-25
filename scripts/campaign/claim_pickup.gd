@@ -88,14 +88,21 @@ func configure(owner_paper:Control,ledger:Control=null)->void:
     bag.name="PickupBag"
     bag.station=self
     _object_button(bag)
-    bag.accessibility_name=paper._tr("装进邮袋","Put in the mailbag")
+    bag.accessibility_name=paper._tr("交给 Theo","Give to Theo") if envelopes else paper._tr("装进邮袋","Put in the mailbag")
     var slot:=Rect2(1240,588,200,191)
     if register==null:slot=Rect2(1080,531,208,220) if envelopes else Rect2(763,597,205,216)
+    if envelopes:slot.size.y=76.0
     UI.place(bag,self,slot)
-    var art:=UI.texture(bag,"",Rect2(Vector2.ZERO,bag.size))
-    art.texture=OpenBag
+    var art:Control
+    if envelopes:
+        art=UI.paper_leaf(bag,Rect2(Vector2.ZERO,bag.size))
+    else:
+        var pouch:=UI.texture(bag,"",Rect2(Vector2.ZERO,bag.size))
+        pouch.texture=OpenBag
+        art=pouch
     art.mouse_filter=MOUSE_FILTER_IGNORE
-    var label:=_ink(art,paper._tr("装袋","Pack"),Rect2(0,bag.size.y*.54,bag.size.x*.89,39),24)
+    var label_box:=Rect2(0,(bag.size.y-39)*.5,bag.size.x,39) if envelopes else Rect2(0,bag.size.y*.54,bag.size.x*.89,39)
+    var label:=_ink(art,bag.accessibility_name if envelopes else paper._tr("装袋","Pack"),label_box,24)
     label.name="BagAction"
     label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
     bag.focus_entered.connect(func():art.position.y=-6)
@@ -340,11 +347,11 @@ func _refresh()->void:
     elif chosen!=null:
         var id:String=chosen.get_meta("claim")
         var detail:String=Book.LINES[paper.event_id][Book.RETURNED[id]][locale]
-        caption.text=detail if not envelopes else paper._tr("点「装袋」，或把信拖进邮袋。","Click Pack or drag the letter into the bag.")
+        caption.text=detail if not envelopes else paper._tr("把这封信交给 Theo。","Hand this letter to Theo.")
     elif active_tag>=0:
         caption.text=paper._tr("找同件号的信封。","Find the envelope with that number.") if envelopes else paper._tr("核对寄件方，找同件号的包裹。","Check the sender and match the parcel number.")
     elif envelopes:
-        caption.text=paper._tr("把姑妈的信装进邮袋。","Pack the letter from Theo’s aunt.")
+        caption.text=paper._tr("找出姑妈寄给 Theo 的信。","Find the letter from Theo’s aunt.")
     else:
         caption.text=paper._tr("核对寄件方，找出 Arthur 的包裹。","Check the sender to find Arthur’s parcel.")
 

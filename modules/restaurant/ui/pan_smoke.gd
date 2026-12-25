@@ -93,8 +93,12 @@ func _physics_process(delta:float) -> void:
 		var oil_risk := smoothstep(15,32,oil_ml)
 		var dwell := smoothstep(2.0,5.0,contact.seconds)
 		var hot_metal := smoothstep(165,205,w.reactions.pan_c)
-		if unattended and oil_risk>0 and contact.seconds>2:
-			contact.dose += dt*oil_risk*dwell*(.45+.55*hot_metal)
+		# With no oil, wait for a genuinely charred contact face. Heat
+		# alone, steam, or a flipped piece should never earn this.
+		var dry_burn:bool = game.session.heat_level=="high" and float(state.char[side])>preload("res://modules/restaurant/domain/food_thermal.gd").SCORCH_AT
+		var risk:=1.0 if dry_burn else oil_risk
+		if unattended and risk>0 and contact.seconds>2:
+			contact.dose += dt*risk*dwell*(.45+.55*hot_metal)
 		else:
 			contact.dose = maxf(0,contact.dose-dt*1.8)
 		_faces[key] = contact
@@ -138,7 +142,7 @@ func _trip() -> void:
 	game.world.audio.play_effect("hot_drop",.65)
 	# Same archive, guarded write, pending retry and bilingual achievement
 	# as the free kitchen. No unavailable "clear counter" action here.
-	if game._persist_achievements(true):
+	if game._persist_achievements(false,"charred_kitchen"):
 		lens.note("烟太大，已关火","Smoke! Heat off.")
 	else:
 		lens.note("成就待保存","Save pending")
@@ -160,7 +164,7 @@ func _draw() -> void:
 				var wave := _clock*1.7-rise*7.2+seed
 				var drift := Vector2(sin(wave)*(6.0+18*rise)+12*cos(.86*_clock-rise*4.7)+7*layer,-rise*(189+21*layer))
 				var radius := (6.0+rise*36.0)*(1+.18*sin(wave*1.63))
-				var alpha := sin(PI*rise)*density*.058
+				var alpha := sin(PI*rise)*density*lerpf(.058,.098,density)
 				draw_circle(point+drift,radius*1.4,Color(.21,.18,.15,alpha*.52),true,-1,true)
-				draw_circle(point+drift,radius,Color(.15,.13,.12,alpha),true,-1,true)
-				draw_circle(point+drift-Vector2(radius*.32,3),radius*.68,Color(.55,.53,.51,alpha*.56),true,-1,true)
+				draw_circle(point+drift,radius,Color(.065,.056,.052,alpha),true,-1,true)
+				draw_circle(point+drift-Vector2(radius*.32,3),radius*.68,Color(.55,.53,.51,alpha*(.56-.44*density)),true,-1,true)

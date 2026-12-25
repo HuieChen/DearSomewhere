@@ -150,11 +150,14 @@ func run() -> void:
                     await click("LoupeDock")
                     await click_at(desk.get_global_transform() * margin)
                     verify(not desk.found and not page_index in paper.answer.seen, "blank margin next to register entry")
-                    if not desk.showing_reference:await click("ComparisonSlip")
-                    verify(desk.showing_reference and desk.reference_paper.visible and not desk.reference_paper.get_global_rect().intersects(node("InspectMark").get_global_rect()), "claim slip opens beside the register")
+                    if desk.reserve_docket:
+                        verify(node("LedgerPencil")!=null and node("ComparisonSlip")==null and node("RegisterEntry1")!=null,"pencil and printed rows without a duplicate slip")
+                    else:
+                        if not desk.showing_reference:await click("ComparisonSlip")
+                        verify(desk.showing_reference and desk.reference_paper.visible and not desk.reference_paper.get_global_rect().intersects(node("InspectMark").get_global_rect()), "claim slip opens beside the register")
                     await click("LoupeDock")
                     await click_at(desk.get_global_transform() * desk.other_rows[0].rect.get_center())
-                    verify(not desk.found and desk.reference_paper.visible and desk.dock.accessibility_description.ends_with(desk.other_rows[0].note), "a nonmatching row and the original slip remain readable together")
+                    verify(not desk.found and (desk.reserve_docket or desk.reference_paper.visible) and desk.dock.accessibility_description.ends_with(desk.other_rows[0].note), "a nonmatching row and the original slip remain readable together")
                     if desk.pickup_rows.is_empty():
                         verify(desk.ledger_margin.is_visible_in_tree() and desk.ledger_margin.text==desk.other_rows[0].note,"the handwritten comparison is visible on the ledger")
                     else:

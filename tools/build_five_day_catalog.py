@@ -42,8 +42,7 @@ add(1,'mayor','镇长的签收',[
     talk('community_center','cici','事务一般由我处理。不过这封的收件人是南星。','他在院子里。对，就是那只金毛。照片和回执上的爪印都是他的。'),
     inspect('community_center','值班台','镇长照片：一只金毛，名牌写着「南星」。','签收存根：南星；签记为右前爪印。',gives={'mayor_identity':'南星是金毛；cici 办理社区事务，南星用爪印签收。'}),
     talk('food_truck','咸鱼','是给南星送信？带这根骨头去吧。等他坐好再摊开回执。',gives={'bone':'咸鱼给南星的骨头。'}),
-    sort('community_center','交付公函',[('cici','请 cici 代签镇长名字'),('paw','让南星留下爪印')],'paw',requires=['mayor_identity','bone']),
-    sequence('归档回执','展开回执','核对爪印','放入今日夹页',gives={'receipt':'第一日公函：已由南星本人爪印签收。'})
+    sort('community_center','交付公函',[('cici','请 cici 代签镇长名字'),('paw','让南星留下爪印')],'paw',requires=['mayor_identity','bone'],gives={'receipt':'第一日公函：已由南星本人爪印签收。'})
 ], '南星是镇长。回执上的签记是爪印。')
 add(1,'offer','Congratulations',[
     inspect('post_office','一封 Offer','红色广告单的右下角印着一支笔。'),
@@ -66,18 +65,18 @@ add(1,'music_found','回家路上的声音',[
 
 add(2,'returned_mayor','退回的镇长评估信',[
     inspect('post_office','退回件','同一封公函回来了。已有南星爪印；收件人一栏被涂黑。','昨日回执：本人签收。不能再按「无人签收」处理。',requires=['receipt']),
-    talk('community_center','cici','他签了，又把信带回来了。里面是配对评估的要求。','南星，你是不想参加这个，还是不想再收到这种安排？'),
+    talk('community_center','cici','南星，昨天刚签收的信，今天怎么又叼回邮局了？','汪！（邻镇请我去相亲，可请帖上只写了「镇长先生」。）','汪汪！（他们知道我是狗吗？我想先回封信呀。）','那咱们先不报名。要不问问狗能不能去？也可以谢过他们，问问还有什么别的活动。','南星，喜欢哪封就在哪封上按个爪印吧。我帮你寄。',turns=[{'speaker': 'cici', 'zh': '南星，昨天刚签收的信，今天怎么又叼回邮局了？', 'en': 'Star South, you signed for this yesterday. Why did you carry it back to the post office?', 'speaker_en': 'cici'}, {'speaker': '南星', 'zh': '汪！（邻镇请我去相亲，可请帖上只写了「镇长先生」。）', 'en': 'Woof! (The next town invited me to a matchmaking party, but it just says “Dear Mr Mayor.”)', 'speaker_en': 'Star South'}, {'speaker': '南星', 'zh': '汪汪！（他们知道我是狗吗？我想先回封信呀。）', 'en': 'Woof, woof! (Do they know I’m a dog? I want to write back first.)', 'speaker_en': 'Star South'}, {'speaker': 'Anne', 'zh': '那咱们先不报名。要不问问狗能不能去？也可以谢过他们，问问还有什么别的活动。', 'en': 'Let’s hold off, then. We could ask if dogs can go. Or we could say thanks and ask what else is on.'}, {'speaker': 'Anne', 'zh': '南星，喜欢哪封就在哪封上按个爪印吧。我帮你寄。', 'en': 'Put a paw on the one you like, Star South. I’ll post it for you.'}]),
     choice('community_center','替南星写回函',[('decline','谢绝配对安排，询问能否参加普通活动'),('ask','说明意愿，先询问活动是否接纳狗')],flag='mayor_reply'),
     sequence('寄出回函','将回函装入','封口','贴邮票')
 ], '退信也是表达意愿。我们问了活动是否欢迎狗。')
 add(2,'cat_letter','猫爪封蜡',[
-    inspect('post_office', '没有名字的信', '信封粘着浅色毛，封蜡有一枚猫爪印。没有清楚的收件人名字。'),
-    talk('residential', '小孩', '是年糕按的。我替它写的，给隔壁豆包家。', '豆包每天下午三点都来吃她的饭。你看她，她还没吃完呢。'),
-    choice('residential','如何确认',[('outside','凭爪印和主人核对，不拆信'),('open','私下打开，再重新封好')],flag='cat_open'),
-    read('residential', '折在里面的纸', '致豆包家：\n你们的狗每天下午三点来抢我的饭。\n我不是吃不完。我只是吃得很慢。\n请让它不要再来。\n——年糕（由本人代笔）', when={'key': 'cat_open', 'value': 'open'}),
-    step('sequence','residential','恢复封口',actions=['折回原样','放回信封','重新封口'],when={'key':'cat_open','value':'open'}),
-    talk('residential', '邻居', '给我吧。豆包三点是去找玩具的。你翻翻年糕的窝，那只布球准在里面。', '至于它顺嘴吃的那两口……我回去说它。', variants={'flag': 'cat_open', 'value': 'open', 'lines': ['封口翘起来了。下回留给我自己拆吧。', '信我收下。豆包，先把人家的饭放下。']}),
-], '孩子替年糕写的投诉信送到了隔壁豆包家。')
+    inspect('post_office','猫爪封蜡','信封上写着「海阶居民楼，豆包家收」。封蜡上有枚猫爪印。'),
+    talk('residential', '闹闹', '闹闹，这封信写着「豆包家收」。', '那就是给我的呀。豆包是我家的狗。来，我拆开看看。', '咦？才吃了两口……谁吃了谁的饭？Anne，我没看明白。你帮我读读？', turns=[{'speaker': 'Anne', 'zh': '闹闹，这封信写着「豆包家收」。', 'en': 'Naonao, I’ve got a letter for “Doubao’s family.”', 'speaker_en': 'Anne'}, {'speaker': '闹闹', 'zh': '那就是给我的呀。豆包是我家的狗。来，我拆开看看。', 'en': 'That’s me. Doubao’s my dog. Let me open it.', 'speaker_en': 'Naonao'}, {'speaker': '闹闹', 'zh': '咦？才吃了两口……谁吃了谁的饭？Anne，我没看明白。你帮我读读？', 'en': 'Wait. Two bites… Who ate whose dinner? Anne, I’m lost. Would you read this for me?', 'speaker_en': 'Naonao'}]),
+    step('retired','residential',''),
+    read('residential', '年糕的信', '豆包一家：\n\n你们好！\n\n我是年糕。最近有一件事情让我非常生气，所以决定请人帮我写这封信。\n\n你们家的狗最近总是跑到我的饭盆旁边偷吃东西。刚开始我还以为它只是路过，后来发现它每天都来，而且每次都吃得比我多。\n\n上次我刚吃了两口，它就把整个脑袋伸进了我的饭盆。我在旁边叫了好几声，它居然还假装没听见！', '我知道它可能只是贪吃，但也不能天天这样吧？\n\n请你们好好管管它。我的饭就是我的饭，不能因为它跑得快，就什么都归它。\n\n如果它实在饿，可以自己去找吃的。不要再来抢我的了。\n\n还有，我最近已经开始留意它什么时候过来了。下次再被我抓到，可就没有这么客气了。\n\n年糕', open_sheet='thanks_sheet', finish='继续'),
+    step('retired','residential',''),
+    talk('residential', '闹闹', '落款是年糕。你看，封蜡上还有个猫爪印。', '这是隔壁那只猫写给你的投诉信。它才吃了两口，你家豆包就把头伸进人家的饭盆里了。', '难怪豆包每回从隔壁回来，都不肯吃晚饭。今晚我可得跟它好好谈谈。', turns=[{'speaker': 'Anne', 'zh': '落款是年糕。你看，封蜡上还有个猫爪印。', 'en': 'It’s signed Niangao. See the cat’s paw print in the wax?', 'speaker_en': 'Anne'}, {'speaker': 'Anne', 'zh': '这是隔壁那只猫写给你的投诉信。它才吃了两口，你家豆包就把头伸进人家的饭盆里了。', 'en': 'The cat next door is writing to you to complain about Doubao. She’d barely had two bites when he stuck his head in her bowl.', 'speaker_en': 'Anne'}, {'speaker': '闹闹', 'zh': '难怪豆包每回从隔壁回来，都不肯吃晚饭。今晚我可得跟它好好谈谈。', 'en': 'So that’s why Doubao won’t touch his dinner after he’s been next door. He and I are having a little chat tonight.', 'speaker_en': 'Naonao'}]),
+], '闹闹拆开信，请我帮忙读。隔壁的猫年糕来投诉她家的狗豆包抢饭。')
 add(2,'food_application','动物们的食物申请',[
     inspect('post_office','申请袋','袋里有一张食物清单和餐车菜单的碎片；尾页缺了收件地址。'),
     talk('market','Siri','Siri 把菜单碎片推过来，转身跑向树下棋摊。'),
@@ -85,11 +84,13 @@ add(2,'food_application','动物们的食物申请',[
     talk('food_truck','咸鱼','这张清单是它们的。海鸥那份也在里面。菜单背面是我写的，不是收件地址。')
 ], '食物申请交给餐车。周四的约定还不能凭 Arthur 猜定。')
 add(2,'theo','Theo 的生日卡',[
-    talk('record_store', 'Theo', '生日已经过了三天。姑妈上周从北岸寄的。浅黄色吧？她喜欢买那种看起来很旧的新信封。'),
+    talk('post_office', 'Theo', '安妮，能帮我查一封信吗？我都过完生日三天了，姑妈的卡片还没到。', '她说上周就从北岸寄出来了。浅黄色的信封，她最喜欢那种看起来很旧的新信封。'),
     inspect('post_office', '积压件索引', 'A：北岸，上周，浅黄色，Theo。\nB：北岸，本月初，灰色，退件。\nC：南港，上周，浅黄，Théo 商店。'),
     sort('post_office', '领取哪一件？', [('a', 'A · 北岸 / 上周 / Theo'), ('b', 'B · 北岸 / 本月初'), ('c', 'C · 南港 / Théo 商店')], 'a'),
-    talk('record_store', 'Theo', '就是这封。我自己拆吧。', '你外婆坚持那首歌该慢一点，我总嫌慢。可我们还会一起听。照片背面有当时的日期。', gives={'theo_photo': 'Theo 的照片：外婆也有与人争论音乐的日子。'})
-], 'Theo 找到了生日卡。他和外婆的喜好并不总一致。')
+    talk('post_office', 'Theo', '就是它！谢谢你，安妮。', '哎，我突然想起来了！我那儿还有一张你外婆的照片。走，我带你去唱片店拿。'),
+    talk('record_store', 'Theo', '找到了！这是你外婆上台演出那天拍的。给你。', gives={'theo_photo': 'Theo 在唱片店给我的外婆演出照。'}),
+    talk('record_store', 'Theo', '瞧，左边那张桌子就能做唱片。', '当然。你在路上录到什么声音，都可以带到这儿来。挑几段放到音轨上，听着喜欢，就压成一张唱片。', '下回再录到好玩的，随时来做下一张。')
+], 'Theo 来邮局取走了姑妈的生日卡，又带我去唱片店，给了我一张外婆演出时的照片。')
 add(2,'recipe','餐车的新配方',[
     talk('food_truck','咸鱼','BEETMAN 给了我一张新配方。照着做了两回，总觉得少了点什么。'),
     step('retired','food_truck',''),

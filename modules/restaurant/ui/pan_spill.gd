@@ -5,6 +5,11 @@ const TRAVEL := .40
 const LIP := Vector2(314,223)
 const LAND := Vector2(382,313)
 
+# The food truck can keep pouring after the pan fills. Use one bounded
+# stream, separate from the water meter, even during a very long hold.
+var seasoning_ml:=0.0
+var _seasoning_tint:=Color.WHITE
+var _seasoning_time:=0.0
 var _previous := 0.0
 var _epoch := -1
 var _head := 0.0
@@ -16,6 +21,8 @@ var _spread := 0.0
 var _tint := Color.WHITE
 
 func reset(pot,standing := 0.0) -> void:
+	seasoning_ml=0.0
+	_seasoning_time=0.0
 	_spread = standing
 	_epoch = pot.runoff.ledger_epoch
 	_previous = pot.overflow_water_ml
@@ -25,6 +32,13 @@ func reset(pot,standing := 0.0) -> void:
 	_settle = 0.0
 	_landed = 0.0
 
+func add_seasoning(ml:float,tint:Color)->void:
+	if ml<=0.0:return
+	_seasoning_tint=_seasoning_tint.lerp(tint,ml/(seasoning_ml+ml))
+	_seasoning_tint.a=1.0
+	seasoning_ml+=ml
+	_seasoning_time=.23
+
 func advance(pot, dt:float,full_flow := false) -> void:
 	if _epoch != pot.runoff.ledger_epoch or pot.overflow_water_ml < _previous:
 		reset(pot)
@@ -32,13 +46,16 @@ func advance(pot, dt:float,full_flow := false) -> void:
 	_previous = pot.overflow_water_ml
 	# Ignore the exponential drain's tiny numerical tail. A long frame
 	# must still show the crest inside the rim before any drop lands.
-	if amount > dt*.65 or full_flow:
+	var sauce:=minf(seasoning_ml,dt*maxf(90.0,seasoning_ml*8.0))
+	seasoning_ml-=sauce
+	_seasoning_time=maxf(0.0,_seasoning_time-dt)
+	if amount > dt*.65 or full_flow or sauce>0 or _seasoning_time>0:
 		if _tail >= TRAVEL:
 			_head = 0.0
 			_volume = 0.0
 			_landed = 0.0
-		_tint = pot.rim_tint
-		_volume += amount
+		_tint = _seasoning_tint if sauce>0 or _seasoning_time>0 else pot.rim_tint
+		_volume = minf(96.0,_volume+amount+sauce)
 		_tail = 0.0
 		_settle = 0.0
 	elif _volume>0.0:

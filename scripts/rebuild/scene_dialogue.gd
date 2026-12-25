@@ -44,6 +44,8 @@ var refresh_language:Callable
 var save_passage:Callable
 var speaker_portraits:Dictionary={}
 var siri_holder:CanvasItem
+var siri_leaves:=false
+var _siri_exit:Tween
 var _holder_hidden:=false
 
 var advance_name := "AdvanceDialogue"
@@ -320,6 +322,20 @@ func _portrait_for(speaker:String)->String:
 
 func _sync_supplied_portrait()->void:
 	var key:=_portrait_for(_speaker)
+	if siri_leaves and _right_art=="chess_raccoon" and is_instance_valid(_right_portrait):
+		# Only the market visit sends Siri off. Page Back restores the same
+		# portrait without bringing a second raccoon into the street.
+		if _speaker==Cast.PLAYER_NAME:
+			if not is_instance_valid(_siri_exit):
+				_siri_exit=_right_portrait.create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+				_siri_exit.tween_property(_right_portrait,"position:x",size.x+20.0,.34)
+				_siri_exit.tween_callback(_right_portrait.hide)
+			return
+		if _siri_exit:
+			_siri_exit.kill()
+			_siri_exit=null
+			_right_portrait.position=resident_bounds(_right_art).position
+			_right_portrait.show()
 	if _right_art=="chess_raccoon" and _speaker in ["海鸥","Gull"]:
 		# An off-screen call shouldn't inherit Siri's speaking portrait.
 		if is_instance_valid(_right_portrait):_right_portrait.hide()

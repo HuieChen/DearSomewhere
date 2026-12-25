@@ -454,43 +454,22 @@ func _interrupted_visit(fresh:Dictionary, table:bool) -> void:
     verify(not is_instance_valid(host.modal) and not _painted(hit), tag + " no stale talk after exit")
     actor.show()
 
-func _door_pair(fresh: Dictionary) -> void:
-    var first_door:=0.0
-    for idx in [1,5]:
-        _select_event("cat_letter",idx,fresh)
-        host.core.state.location="residential"
-        host._world("residential")
-        await wait_ready()
-        await settle(.2)
-        var hit:=node("CampaignInteract") as Button
-        if not verify(_painted(hit),"address displayed"):return
-        var area:=_bounds(hit)
-        var anchor:float=host.campaign._anchor("residential")
-        if idx==1:first_door=hit.position.x
-        else:verify(hit.position.x>=first_door+hit.size.x,"next-door family has a separate door")
-        print("DOORPAIR ",idx," ",hit.text," rect=",area," anchor=",anchor," world=",hit.position)
-        verify(hit.get_meta("place_action",false) and hit.find_child("SpeechMark",true,false)==null,"hear voice indoors")
-        verify(hit.position.x+hit.size.x*.5>anchor+70 and hit.position.y+hit.size.y<570,"entry above the door clears Anne")
-        verify(FRAME.encloses(area) and await _hover(area.get_center())==hit,"resident address is clickable")
-        await _snap("address-"+str(idx))
-        verify(await _hover(host._street_road.world.get_global_transform_with_canvas()*Vector2(anchor,432))!=hit,"old hotspot is gone")
-        await click_at(area.get_center())
-        await settle(.27)
-        if not verify(is_instance_valid(host.modal) and not _painted(hit),"one click switches to the resident"):return
-        if idx==1:
-            await click("PresentEnvelope")
-            var destination:=node("OfferToResident")
-            if verify(_painted(destination),"hand letter at the door"):
-                verify(_bounds(destination).has_point(area.get_center()),"drop target remains at the child's door")
-                var caption:=node("ReceiveLabel")
-                if verify(_painted(caption),"address label visible"):
-                    verify(_bounds(caption).get_center().distance_to(area.get_center())<1.0,"the invitation stays in place and clears Anne")
-        else:
-            verify(_painted(node("SpokenLine")),"speech on second visit")
-        await _snap("address-"+str(idx)+"-opened")
-        await _close_if_needed()
-        verify(host.campaign.journey.token()=="cat_letter:"+str(idx),"dismissal cannot finish the conversation")
-
+func _naonao_visit(fresh: Dictionary) -> void:
+    _select_event("cat_letter",1,fresh)
+    host.core.state.location="residential"
+    host._world("residential")
+    await wait_ready()
+    await settle(.3)
+    var person:=host.resident_portrait("闹闹","Naonao") as Control
+    var hit:=node("CampaignInteract")
+    if not verify(_painted(person) and _painted(hit),"Naonao is visible beside the flats"):return
+    _anchored(hit,person,"Naonao’s actual figure")
+    await _snap("naonao-flats")
+    await click_at(_bounds(hit).get_center())
+    await settle(.4)
+    verify(_painted(node("SpokenLine")) and node("PresentEnvelope")==null,"direct conversation, no empty street handoff")
+    await _snap("naonao-letter")
+    await _close_if_needed()
 
 func run() -> void:
     if DisplayServer.get_name() == "headless" or DirAccess.make_dir_recursive_absolute(evidence) != OK:
@@ -540,8 +519,7 @@ func run() -> void:
             await _snap("reply-choice")
             _chef = null
             await _delivery("food_application", "Siri", fresh)
-            await _delivery("cat_letter", "", fresh)
-            await _door_pair(fresh)
+            await _naonao_visit(fresh)
             await _delivery("blank", "FoodTruckGuest", fresh)
             await _delivery("old_quarrel", "Naonao", fresh)
             await _interrupted_visit(fresh, true)

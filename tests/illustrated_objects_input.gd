@@ -71,8 +71,7 @@ func run()->void:
                     await settle(.15)
             await click("SheetAction_0")
             await settle(.4)
-            if verify(node("ResidentInvitation")!=null and host.modal.get_meta("occasion","")=="after_trial","the photograph comes before the optional invitation"):
-                await answer_invitation("later")
+            if verify(not is_instance_valid(host.modal),"the photo returns to town, not a shift"):
                 await wait_ready()
                 await settle(1.35)
                 var slip:=node("OpenTasks")
@@ -84,7 +83,7 @@ func run()->void:
                         if row.visible:displayed+=row.text
                 verify(journey.token()=="tarot_damage:0" and expected in displayed.to_lower(),"the completed chef task gives way to the next stop")
                 await shot("07-next-stop")
-                verify(not is_instance_valid(host.modal) and journey.state.evidence.has("food_truck_photo") and journey.available("tarot_damage"),"declining keeps the photograph and lets Anne continue to Xia")
+                verify(not is_instance_valid(host.modal) and journey.state.evidence.has("food_truck_photo") and journey.available("tarot_damage"),"closing keeps the photograph and lets Anne continue to Xia")
     print("ILLUSTRATED_OBJECTS checks=",checks," errors=",errors)
     host.sound.shutdown()
     quit(0 if errors.is_empty() else 1)

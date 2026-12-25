@@ -6,10 +6,8 @@ const UI = preload("res://scripts/ui/paper_ui.gd")
 const LetterPocket = preload("res://scripts/campaign/letter_pull.gd")
 const WORK := {
     "rae":[["rae_folded","rae_closed"]],
-    "mayor":[["folded","unfold"],["loupe","receipt"],["receipt","file"]],
     "portfolio":[["carton_lid","packed_carton"],["stamp","application_parcel"]],
     "returned_mayor":[["cici_sheet","cici_open"],["flap","cici_open"],["stamp","cici_closed"]],
-    "cat_letter":[["thanks_sheet","fold"],["folded","cat_closed"],["flap","cat_closed"]],
     "future_self":[["jo_sheet","fold"],["folded","jo_sheet"],["folded","ordinary_closed"]],
     "old_quarrel":[["cici_sheet","fold"],["folded","ordinary_closed"],["flap","ordinary_closed"]],
     "maya_private":[["private_verso","fold"],["folded","thanks_open"],["flap","thanks_open"],["stamp","thanks_closed"]],
@@ -96,8 +94,7 @@ func configure(event_id: String, index: int, words: String, tr_text: Callable, s
     paper_tint = Mail.letter_tint(event_id,1 if event_id=="future_self" and index==2 else 0)
     var first: Array = WORK[event_id][0]
     folded_stock = str(first[0])
-    if event_id == "mayor": folded_stock = "receipt"
-    elif event_id == "solmere": folded_stock = "thanks_sheet"
+    if event_id == "solmere": folded_stock = "thanks_sheet"
     elif event_id == "future_self" and index == 2: folded_stock = "jo_sheet"
     dispatching = not outbox_item.is_empty()
     var parcel := outbox_item in ["parcel","application_parcel"]

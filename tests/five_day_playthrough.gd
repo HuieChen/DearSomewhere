@@ -250,12 +250,12 @@ func open_current()->bool:
                 if not await click("ToWorkroom"):return false
                 await settle(.6)
             if not await click("DeskMayaLetter"):return false
-        elif host.view=="post_office_room" and current.kind=="talk" and current.get("speaker")=="Mossner":
+        elif host.view=="post_office_room" and current.kind=="talk" and current.get("speaker") in ["Mossner","Theo"]:
             if host.post_office_room_index==1:
                 if not await click("ToCounter"):return false
                 await settle(.5)
-            if not await click("OpeningMossnerBubble"):return false
-            if not verify(host.post_office_room_index==0 and node("CampaignConversation")!=null,"Mossner answers at his counter"):return false
+            if not await click("TheoCounterBubble" if current.speaker=="Theo" else "OpeningMossnerBubble"):return false
+            if not verify(host.post_office_room_index==0 and node("CampaignConversation")!=null,"the visitor answers at the counter"):return false
         elif host.view=="post_office_room" and host.preferences.values.language=="zh":
             if host.post_office_room_index==0:
                 if not await click("ToWorkroom"):return false
@@ -297,6 +297,10 @@ func open_current()->bool:
         if not verify(node("ChessInvitation")==null,"Arthur handles the appointment before offering a game"):return false
     if node("StashBoard")!=null:
         if not await solve_food_stash(host.preferences.values.language=="zh"):return false
+    if host.campaign.journey.token() in ["cat_letter:1","cat_letter:5"]:
+        verify(node("PresentEnvelope")==null and node("CampaignConversation")!=null,"Naonao speaks directly")
+    if host.campaign.journey.token()=="cat_letter:3":
+        verify(node("DrawOutLetter")==null and node("LetterSheetStack")!=null,"the owner hands over open sheets")
     if node("PresentEnvelope")!=null:
         await click("PresentEnvelope")
         if not await click("OfferToResident"):return false
@@ -777,6 +781,8 @@ func play_one_visit(language:String,quarrel_choice:String,check_map:bool,toured:
     await settle(.4)
     if node("DeliveryContinue")!=null:
         verify(not journey.delivery_record(token).is_empty(),"delivery feedback follows committed recipient acknowledgement "+token)
+        if token=="mayor:4":
+            verify(journey.state.events.mayor.done and journey.state.evidence.has("receipt") and journey.token()=="offer:0","paw signature files the receipt and unlocks the flyer immediately")
         if token in host.campaign.ROUND_POSTMARKS:
             verify(token in host.campaign.round_postmarks(),"this receipt opens its own piece "+token)
             if "--qa-round-saves" in OS.get_cmdline_user_args():
@@ -798,7 +804,9 @@ func play_one_visit(language:String,quarrel_choice:String,check_map:bool,toured:
             await shot("xanni-supplied-print")
         await click("SheetAction_0")
         await settle()
-    if node("ResidentInvitation")!=null and token in ["tarot_damage:2","recipe:3"]:
+    if token=="recipe:3":verify(node("ResidentInvitation")==null and node("FoodTruckKitchen")==null,"no cooking shift after collecting the photograph")
+    if token=="theo:3":await wait_ready()
+    if node("ResidentInvitation")!=null and token=="tarot_damage:2":
         await answer_invitation("later")
     # A fixed-rate run can advance .4 simulated seconds before the worker
     # acknowledges the final checkpoint. Wait only for the in-flight send.
@@ -1025,7 +1033,7 @@ func operate(journey,current:Dictionary,token:String,language:String,quarrel_cho
                 await click("CampaignFinish")
             elif token=="blank:1":
                 verify(journey.token()=="blank:2" and is_instance_valid(node("AdvanceDialogue")),"showing the sealed cloth envelope starts Chenyuan's own reply")
-            elif token=="cat_letter:2" or (token=="old_quarrel:2" and chosen=="edit"):
+            elif token=="old_quarrel:2" and chosen=="edit":
                 verify(node("Choice_open")==null and node("Choice_edit")==null and node("Choice_outside")==null,"opening comes from the flap")
                 await extract_sheet()
             else:
@@ -1034,6 +1042,9 @@ func operate(journey,current:Dictionary,token:String,language:String,quarrel_cho
         "sequence":
             var first_action:int=host.modal.answer.get("actions",[]).size()
             for index in range(first_action,current.actions.size()):
+                if token=="returned_mayor:3":
+                    verify(node("LoupeDock")==null and node("InspectionLoupe")==null,"the writing desk is clear of the counter tool")
+                    if index==2:await shot("stamp-without-loupe")
                 var previous_hand:=node("LetterHandling")
                 await click("SequenceTarget")
                 verify(journey.token()==token,"touching the destination alone leaves the work on the desk")

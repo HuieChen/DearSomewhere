@@ -238,12 +238,6 @@
           "昨日签收簿",
           "Yesterday’s delivery book"
         ],
-        "reference": [
-          "退回的粉信",
-          "Returned envelope",
-          "外封 07，名字被划去，旁边有爪印。",
-          "Envelope 07. Name crossed out. A paw print beside it."
-        ],
         "rows": [
           [
             "06　社区中心　包裹待取",
@@ -273,32 +267,17 @@
     ]
   },
   "cat_letter:0": {
-    "question": ["不拆信的话，封蜡上还留着什么？", "What has caught in the wax? Leave the seal intact for a closer look."],
-    "title": [
-      "无名的信",
-      "No name on the envelope"
-    ],
+    "question": ["这封信要送到哪一家？", "Which household is this for?"],
+    "title": ["猫爪封蜡", "A paw in the wax"],
     "pages": [
       {
         "material": "envelope",
         "detail": "paw_seal",
-        "header": [
-          "收件人　________",
-          "For __________"
-        ],
-        "ink": [
-          "蜡面压了爪纹，边缘夹着浅色短毛。",
-          "A paw in the wax, with pale hairs caught at the rim."
-        ],
-        "note": [
-          "蜡印旁边粘了三根浅色短毛。",
-          "Three pale hairs are stuck in the wax by a paw print."
-        ],
+        "header": ["海阶居民楼　豆包家收", "Doubao’s family, Sea Steps"],
+        "ink": ["豆包家收。封蜡上有一枚猫爪印。", "For Doubao’s family. A cat’s paw print marks the seal."],
+        "note": ["海阶居民楼，豆包家收。", "Doubao’s family, Sea Steps."],
         "trace": "fur",
-        "hint": [
-          "把镜片贴近封蜡边缘。",
-          "Rest the lens at the edge of the wax."
-        ]
+        "hint": ["把镜片贴近封蜡边缘。", "Rest the lens at the edge of the wax."]
       }
     ]
   },
