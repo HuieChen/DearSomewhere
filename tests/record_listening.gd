@@ -1,0 +1,107 @@
+extends "res://tests/creative_workshops.gd"
+
+func run()->void:
+	if not OS.get_user_data_dir().contains("workshop-qa"):
+		quit(2)
+		return
+	if not out.is_empty():DirAccess.make_dir_recursive_absolute(out)
+	root.content_scale_size=Vector2i(1600,900)
+	root.content_scale_mode=Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+	root.size=Vector2i(960,540) if english else Vector2i(1280,720)
+	host=Host.new()
+	host.allow_display_changes=false
+	root.add_child(host)
+	host.preferences.values.language="en" if english else "zh"
+	var journey=host.campaign.journey
+	journey.new_journey()
+	journey.state.intro_seen=true
+	for day in [3,1,2,4,5]:
+		journey.state.day=day
+		host.core.state.minute=780
+		journey.state.minute=780
+		host._shop_room("record_store")
+		await wait_for(.6)
+		if day==3:await shot("room")
+		check(host.stage.has_node("RecordWorktable"),"maker remains on day %d"%day)
+		check(host.stage.has_node("PlayOldRecording")== (day>=2),"story record gate day %d"%day)
+		await click_at(Vector2(189,799) if day%2 else Vector2(175,702))
+		var desk=host.modal
+		if not check(is_instance_valid(desk) and desk.name=="ShopListeningDesk","open player day %d"%day):
+			finish()
+			return
+		if day==3:
+			await shot("desk")
+			check(desk.guide.get_line_count()==1,"intro fits above time")
+			await exercise_deck(desk)
+		else:
+			await click_at(Vector2(204,848))
+			await wait_for(.6)
+			check(desk.player.playing,"play day %d"%day)
+		if day%2:await key(KEY_ESCAPE)
+		else:await click_at(Vector2(1525,72))
+		await wait_for(.3)
+		check(not is_instance_valid(host.modal) and not is_instance_valid(desk),"closed day %d"%day)
+	finish()
+
+func exercise_deck(desk)->void:
+	check(desk.catalogue.size()==100,"full catalogue")
+	for n in desk.catalogue.size():
+		desk.deck.serial=n+1
+		if check(desk._load_track(),"load %d"%n):
+			check(absf(desk.catalogue[n].seconds-desk.player.stream.get_length())<.15,"duration %d"%n)
+	desk._select(0)
+	var music:=AudioServer.get_bus_index("SolmereMusic")
+	check(music>0 and host.sound._story_recording.get_ref()==desk.player,"music focus")
+	await click_at(Vector2(488,484))
+	await wait_for(1.2)
+	await shot("playing")
+	check(host.sound._music_gain<.001,"background score faded out")
+	check(desk.player.playing and desk.player.get_playback_position()>.3,"actual stream advances")
+	check(desk.deck.angle<1.5 and desk.deck.rotation_phase>0,"needle drops and label rotates")
+	check(AudioServer.get_bus_peak_volume_left_db(music,0)>-65,"music bus signal")
+	await key(KEY_SPACE)
+	var stopped:float=desk.cue_time
+	await wait_for(.45)
+	check(desk.paused and desk.deck.angle>1.55 and not desk.deck.spinning,"paused and raised")
+	await click_at(Vector2(195,846))
+	await wait_for(.65)
+	check(desk.player.get_playback_position()>stopped,"resume")
+	await drag_at(Vector2(294,590),Vector2(374,478))
+	await wait_for(.5)
+	check(desk.player.get_playback_position()>desk.player.stream.get_length()*.6,"drag needle")
+	await click_at(Vector2(1340,823))
+	check(desk.selected==1 and not desk.player.playing,"change safely")
+	await drag_at(Vector2(1174,472),Vector2(899,674))
+	check(desk.table.visible and not desk.player.playing and desk.cover.position==desk.JACKET.position,"missed drop returns sleeve")
+	await click_at(Vector2(1174,472))
+	if not check(desk.rack.visible,"open sleeve browser"):return
+	await shot("shelf")
+	for i in 5:
+		await key(KEY_RIGHT)
+		check(desk.page==(i+1)%5,"browse jazz page %d"%i)
+	await key(KEY_LEFT)
+	check(desk.page==4,"last page")
+	for i in range(1,8):
+		await click_at(Vector2(180+i*176,151))
+		check(desk.genre==desk.GENRES.keys()[i],"category %d"%i)
+	await shot("experiments")
+	check(desk.genre=="sonic" and desk.group.size()==6,"experimental selection")
+	await click_at(Vector2(196,329))
+	check(desk.deck.serial==95 and desk.table.visible,"select sound experiment")
+	await drag_at(Vector2(1188,439),Vector2(477,479))
+	await wait_for(.8)
+	await shot("sonic")
+	check(desk.player.playing,"sleeve to platter")
+	await click_at(Vector2(741,850))
+	await click_at(Vector2(160,150))
+	await key(KEY_ESCAPE)
+	check(desk.table.visible and desk.genre=="sonic" and desk.player.playing,"return without replacing")
+	desk._cue(1.0)
+	await wait_for(2)
+	check(not desk.player.playing and desk.deck.angle>1.55 and not desk.deck.spinning,"natural runout")
+	for width in [1920,2560]:
+		root.size=Vector2i(width,width*9/16)
+		await wait_for(.35)
+		await shot("wide%d"%width)
+	root.size=Vector2i(960,540) if english else Vector2i(1280,720)
+	await wait_for(.3)

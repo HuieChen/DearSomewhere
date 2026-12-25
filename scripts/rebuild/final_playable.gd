@@ -1727,8 +1727,29 @@ func _shop_room(place: String) -> void:
 
 func _record_turntable()->void:
 	preload("res://scripts/campaign/heirloom_outings.gd").record_sleeves(self)
-	var turntable:=_workshop_target("RecordWorktable",_tr("唱片制作台","Record-making table"),Rect2(78,750,228,98),"records")
-	turntable.set_meta("feedback_light",Rect2(8,18,210,68))
+	var make:=_tr("制作唱片","Make a record")
+	var workbench:=_workshop_target("RecordWorktable",make,Rect2(0,398,170,76),"records")
+	workbench.tooltip_text=make
+	UI.paper_action(stage,make,Rect2(22,480,191,52),workbench.pressed.emit).rotation=-.035
+	var listen:=_tr("听唱片 · 100 首完整录音","Listen · 100 full tracks")
+	var deck:=_surface_hotspot(stage,"RecordPlayer",listen,Rect2(0,741,357,142),_listen_in_shop)
+	deck.accessibility_name=listen
+	deck.tooltip_text=listen
+	deck.set_meta("feedback_light",Rect2(84,20,212,82))
+	var tag:=UI.paper_action(stage,listen,Rect2(36,675,314,56),_listen_in_shop)
+	tag.name="ListenInShop"
+	tag.rotation=-.045
+
+func _listen_in_shop()->void:
+	if busy or view!="record_store" or is_instance_valid(modal) or not campaign.shop_open(view):return
+	var desk:=preload("res://scripts/town_sound/record_shop/ListeningDesk.gd").new()
+	desk.locale=preferences.values.language
+	desk.sound=sound
+	desk.closed.connect(_close.bind(true))
+	get_node("ModalFocus").remember_opener(stage.get_node("ListenInShop"))
+	modal=desk
+	UI.place(desk,self,Rect2(0,0,1600,900))
+	sound.play("paper")
 
 func _install_answer_book() -> void:
 	# The plum hardback is already painted on the pile beside the candle.

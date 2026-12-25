@@ -200,7 +200,7 @@ func _draw()->void:
 func _full_by_default(i:int)->bool:
 	return i>=0 and KANDINSKY_FILES.has(PRINTS[i][0])
 
-func _pixels(i:int)->Image:
+static func _pixels(i:int)->Image:
 	var id:int=PRINTS[i][0]
 	var file:="aic_%d.jpg"%(-id) if id<0 else "met_%d.jpg"%id
 	if KANDINSKY_FILES.has(id):file=KANDINSKY_FILES[id]

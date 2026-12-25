@@ -8,6 +8,8 @@ var picture: Texture2D
 var album_title := ""
 var artist := ""
 var serial := 1
+var imprint := ""
+var stock := PAPER
 var print_font: Font
 
 static func bake(host: Control, source: Image, title: String, by: String, number: int) -> Image:
@@ -24,7 +26,7 @@ static func bake(host: Control, source: Image, title: String, by: String, number
 	return result
 
 func _draw() -> void:
-	draw_rect(Rect2(0,0,512,512),PAPER)
+	draw_rect(Rect2(0,0,512,512),stock)
 	var font:Font=print_font if print_font!=null else get_theme_default_font()
 	if picture!=null:
 		var region:=crop if crop.has_area() else Rect2(Vector2.ZERO,picture.get_size())
@@ -37,7 +39,7 @@ func _draw() -> void:
 	var point:=title_size(font,album_title)
 	draw_string(font,Vector2(20,456),_fit(font,album_title,point,470),HORIZONTAL_ALIGNMENT_LEFT,470,point,BLUE)
 	draw_string(font,Vector2(21,489),_fit(font,artist,18,296),HORIZONTAL_ALIGNMENT_LEFT,296,18,BLUE)
-	draw_string(font,Vector2(318,488),"33⅓ RPM   /   %04d"%serial,HORIZONTAL_ALIGNMENT_RIGHT,174,15,BLUE)
+	draw_string(font,Vector2(318,488),imprint if not imprint.is_empty() else "33⅓ RPM   /   %04d"%serial,HORIZONTAL_ALIGNMENT_RIGHT,174,15,BLUE)
 
 static func title_size(font:Font,value:String)->int:
 	var point:=30

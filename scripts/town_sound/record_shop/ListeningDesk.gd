@@ -1,0 +1,306 @@
+extends Control
+signal closed
+const UI=preload("res://scripts/ui/paper_ui.gd")
+const Art=preload("res://scripts/town_sound/record_shop/PackagingArtwork.gd")
+const Picker=preload("res://scripts/town_sound/record_shop/SleevePicker.gd")
+const Album=preload("res://scripts/town_sound/record_shop/AlbumCover.gd")
+const Deck=preload("res://scripts/town_sound/record_shop/ShopDeck.gd")
+const ROOT:="res://assets/record_library/"
+const GENRES:={
+	"jazz":["爵士","Jazz","cc7671"],"blues":["蓝调","Blues","65889b"],
+	"rag":["拉格泰姆","Ragtime","b88454"],"dance":["圆舞曲","Waltzes","9882a6"],
+	"folk":["民谣","Folk","789482"],"classical":["古典","Classical","a2696f"],
+	"opera":["歌剧","Opera","925570"],"sonic":["声音实验","Sound lab","578e8d"]}
+const JACKET:=Rect2(924,230,528,528)
+const PAGE_SIZE:=10
+var locale:="zh"
+var sound:Node
+var player:=AudioStreamPlayer.new()
+var deck:=Deck.new()
+var table:=Control.new()
+var rack:=Control.new()
+var tabs:Array[Button]=[]
+var jackets:Dictionary={}
+var catalogue:Array=[]
+var group:Array[int]=[]
+var selected:=0
+var page:=0
+var genre:="jazz"
+var cover:=Album.new()
+var guide:Label
+var clock_label:Label
+var count:Label
+var switch:Button
+var dropping:=false
+var paused:=false
+var cue_time:=0.0
+var _dragging:=false
+var _grip:=Vector2.ZERO
+
+func t(zh:String,en:String)->String:
+	return en if locale=="en" else zh
+
+func _ready()->void:
+	name="ShopListeningDesk"
+	var data=JSON.parse_string(FileAccess.get_file_as_string(ROOT+"records.json"))
+	if data is Array:catalogue=data
+	var top:=TextureRect.new()
+	top.texture=Art.Bitmap.texture(Art.COUNTER)
+	top.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	top.mouse_filter=MOUSE_FILTER_IGNORE
+	UI.place(top,self,Rect2(0,0,1600,900))
+	UI.tool_close(self,Vector2(1491,40),request_close).name="CloseListening"
+	player.bus="SolmereMusic"
+	player.set_meta("solo_record",true)
+	if catalogue.is_empty():
+		UI.paper_action(self,t("唱片目录缺失，返回店里","Catalogue unavailable · Back to shop"),Rect2(490,450,620,60),request_close)
+		set_process(false)
+		set_process_input(false)
+		return
+	player.volume_db=-4
+	add_child(player)
+	player.finished.connect(_finished)
+	sound.focus_story_recording(player)
+	for key:String in GENRES:
+		var tab:=UI.paper_action(self,GENRES[key][int(locale=="en")],Rect2(98+tabs.size()*176,132,164,54),_section.bind(key))
+		tab.name="Genre_"+key
+		tabs.append(tab)
+	UI.place(table,self,Rect2(0,0,1600,900))
+	table.mouse_filter=MOUSE_FILTER_IGNORE
+	table.draw.connect(func():Art.shadow(table,JACKET,10))
+	UI.place(deck,table,Rect2(102,223,752,540))
+	deck.name="Turntable"
+	deck.toggle_requested.connect(_toggle)
+	deck.cue_requested.connect(_cue)
+	UI.place(cover,table,Rect2(JACKET.position,Vector2(512,512)))
+	cover.name="Jacket"
+	cover.scale=Vector2.ONE*JACKET.size.x/512
+	cover.mouse_default_cursor_shape=CURSOR_DRAG
+	cover.gui_input.connect(_cover_input)
+	get_window().focus_exited.connect(_put_back)
+	guide=UI.label(table,"",Rect2(105,774,750,45),22,Album.BLUE)
+	guide.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	guide.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	switch=UI.paper_action(table,"",Rect2(104,822,196,54),_toggle,true)
+	switch.name="Needle"
+	clock_label=UI.label(table,"",Rect2(321,823,220,49),23,Album.BLUE)
+	clock_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	UI.paper_action(table,t("翻唱片架","Browse sleeves"),Rect2(590,822,260,54),_browse).name="Browse"
+	UI.paper_action(table,t("上一张","Previous"),Rect2(924,794,165,56),_step.bind(-1)).name="Previous"
+	count=UI.label(table,"",Rect2(1098,795,178,52),24,Album.BLUE)
+	count.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	UI.paper_action(table,t("下一张","Next"),Rect2(1287,794,165,56),_step.bind(1)).name="Next"
+	UI.place(rack,self,Rect2(0,203,1600,697))
+	rack.hide()
+	_section(genre)
+	switch.grab_focus()
+
+func _cover_input(event:InputEvent)->void:
+	if not event is InputEventMouse:return
+	var at:Vector2=cover.get_transform()*event.position
+	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
+		if event.pressed:
+			_dragging=true
+			_grip=at-cover.position
+		elif _dragging:
+			var tap:=at.distance_to(JACKET.position+_grip)<9
+			_put_back()
+			if tap:_browse()
+			elif deck.get_rect().has_point(at):_cue(0)
+	elif event is InputEventMouseMotion and _dragging:
+		cover.position=at-_grip
+
+func _put_back()->void:
+	_dragging=false
+	cover.position=JACKET.position
+
+func _section(key:String)->void:
+	if key==genre and not group.is_empty():return
+	_put_back()
+	genre=key
+	group.clear()
+	for i in catalogue.size():
+		if catalogue[i].genre==key:group.append(i)
+	for i in tabs.size():
+		var active:bool=GENRES.keys()[i]==key
+		tabs[i].position.y=151 if active else 132
+		tabs[i].add_theme_color_override("font_color",Color("a74949") if active else UI.ACTION_INK)
+	if rack.visible:
+		page=0
+		_fill_rack()
+	else:
+		_select(0)
+
+func _print(jacket:Control,index:int)->void:
+	var row:Dictionary=catalogue[index]
+	var art:=int(row.art)
+	if not jackets.has(art):
+		jackets[art]=ImageTexture.create_from_image(Picker._pixels(art))
+	jacket.picture=jackets[art]
+	jacket.stock=[Album.PAPER,Color("e9e5ef"),Color("e3ece5"),Color("f6e1d7")][index/25]
+	jacket.album_title=row.title
+	jacket.artist=row.artist
+	jacket.imprint="%s   /   %03d"%[str(row.date).left(4),index+1]
+	jacket.queue_redraw()
+
+func _select(index:int)->void:
+	_put_back()
+	rack.hide()
+	table.show()
+	player.stop()
+	player.stream=null
+	player.stream_paused=false
+	paused=false
+	dropping=false
+	cue_time=0
+	selected=wrapi(index,0,group.size())
+	var number:=group[selected]
+	var row:Dictionary=catalogue[number]
+	_print(cover,number)
+	deck.spinning=false
+	deck.serial=number+1
+	deck.tint=Color(GENRES[genre][2])
+	deck.fraction=0
+	deck.rotation_phase=0
+	deck.queue_redraw()
+	count.text="%02d  /  %02d"%[selected+1,group.size()]
+	cover.tooltip_text=row.title+"\n"+row.artist+"\n"+t("点击翻唱片架，拖到转盘播放","Click to browse or drag to play")
+	_status()
+	switch.grab_focus()
+
+func _step(amount:int)->void:
+	_select(selected+amount)
+
+func _browse()->void:
+	_put_back()
+	table.hide()
+	rack.show()
+	page=selected/PAGE_SIZE
+	_fill_rack()
+
+func _fill_rack()->void:
+	for node in rack.get_children():
+		rack.remove_child(node)
+		node.queue_free()
+	var pages:=ceili(float(group.size())/PAGE_SIZE)
+	page=wrapi(page,0,pages)
+	for i in mini(PAGE_SIZE,group.size()-page*PAGE_SIZE):
+		var n:=page*PAGE_SIZE+i
+		var jacket:=Album.new()
+		jacket.mouse_filter=MOUSE_FILTER_IGNORE
+		_print(jacket,group[n])
+		var tile:=UI.ink_action(rack,"",Rect2(83+i%5*292,10+i/5*289,265,273),_select.bind(n))
+		tile.name="Sleeve%d"%n
+		tile.tooltip_text=jacket.album_title+"\n"+jacket.artist
+		tile.accessibility_name=tile.tooltip_text
+		UI.place(jacket,tile,Rect2(14,1,512,512))
+		jacket.scale=Vector2.ONE*236/512
+		var title:=UI.label(tile,Art.fitted(self,jacket.album_title,21,252),Rect2(2,238,261,35),21,Album.BLUE)
+		title.add_theme_font_size_override("font_size",21)
+		title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		title.mouse_filter=MOUSE_FILTER_IGNORE
+		tile.mouse_entered.connect(func():jacket.position.y=-6)
+		tile.mouse_exited.connect(func():jacket.position.y=1)
+		if i==0:tile.grab_focus()
+	if pages>1:
+		UI.paper_action(rack,t("上一页","Back"),Rect2(230,598,180,58),_turn.bind(-1))
+		UI.paper_action(rack,t("下一页","More"),Rect2(1190,598,180,58),_turn.bind(1))
+	UI.paper_action(rack,t("回到唱片机","Back to player")+"   ·   %d / %d"%[page+1,pages],Rect2(617,598,366,58),_return_to_deck)
+
+func _turn(direction:int)->void:
+	page+=direction
+	_fill_rack()
+
+func _return_to_deck()->void:
+	var current_genre:String=catalogue[deck.serial-1].genre
+	if genre!=current_genre:_section(current_genre)
+	rack.hide()
+	table.show()
+	switch.grab_focus()
+
+func _load_track()->bool:
+	var row:Dictionary=catalogue[deck.serial-1]
+	var bank:=FileAccess.open(ROOT+row.genre+".bank",FileAccess.READ)
+	if bank==null:return false
+	bank.seek(int(row.offset))
+	var bytes:=bank.get_buffer(int(row.length))
+	if bytes.size()!=int(row.length):return false
+	player.stream=AudioStreamOggVorbis.load_from_buffer(bytes)
+	return player.stream!=null
+
+func _cue(fraction:float)->void:
+	if player.stream==null and not _load_track():
+		guide.text=t("这张唱片读不出来，请换一张。","This record won’t play. Try another sleeve.")
+		return
+	player.stop()
+	player.stream_paused=false
+	cue_time=minf(fraction*player.stream.get_length(),player.stream.get_length()-.5)
+	deck.fraction=fraction
+	deck.spinning=true
+	dropping=true
+	paused=false
+	_status()
+
+func _toggle()->void:
+	if dropping or (player.playing and not paused):
+		if not dropping:
+			cue_time=player.get_playback_position()
+			player.stream_paused=true
+		paused=true
+		dropping=false
+		deck.spinning=false
+		_status()
+	else:
+		_cue(cue_time/player.stream.get_length() if paused and player.stream else 0.0)
+
+func _finished()->void:
+	paused=false
+	deck.spinning=false
+	deck.fraction=0
+	cue_time=0
+	_status()
+	guide.text=t("这一面听完了。再听一遍，或换一张。","End of this side. Play again or pick another record.")
+
+func _status()->void:
+	switch.text=t("抬针暂停","Lift needle") if deck.spinning else (t("继续播放","Resume") if paused else t("落针播放","Lower needle"))
+	deck.accessibility_name=switch.text
+	guide.text=t("点转盘听完整录音，也可以把封套拖到转盘上。","Tap the platter or drag a sleeve onto it to listen.")
+	if deck.spinning:guide.text=t("拖动唱针选段，越靠近圆心越接近结尾。","Drag the needle to seek. The centre is the end.")
+	elif paused:guide.text=t("唱针已抬起。再落针，从刚才的地方接着听。","Lower the needle to continue where you left off.")
+
+func _time(seconds:float)->String:
+	return "%d:%02d"%[int(seconds)/60,int(seconds)%60]
+
+func _process(_delta:float)->void:
+	if dropping and not deck.arm_held and is_equal_approx(deck.angle,deck.groove(deck.fraction)):
+		dropping=false
+		sound.play("snap",-6)
+		player.play(cue_time)
+	var total:float=catalogue[deck.serial-1].seconds
+	var now:=player.get_playback_position() if player.playing and not paused else cue_time
+	if not dropping:deck.fraction=clampf(now/total,0,1)
+	clock_label.text=_time(now)+"   /   "+_time(total)
+
+func _input(event:InputEvent)->void:
+	if not event is InputEventKey or not event.pressed or event.echo:return
+	if _dragging:_put_back()
+	match event.keycode:
+		KEY_LEFT,KEY_RIGHT:
+			var delta:=1 if event.keycode==KEY_RIGHT else -1
+			if rack.visible:_turn(delta)
+			else:_step(delta)
+		KEY_SPACE:
+			if rack.visible:return
+			_toggle()
+		KEY_ESCAPE:
+			get_viewport().set_input_as_handled()
+			request_close()
+			return
+		_:return
+	get_viewport().set_input_as_handled()
+
+func request_close()->void:
+	if rack.is_inside_tree() and rack.visible:_return_to_deck()
+	else:
+		if player.is_inside_tree():player.stop()
+		closed.emit()

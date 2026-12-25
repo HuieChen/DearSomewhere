@@ -846,7 +846,7 @@ func _process(delta: float) -> void:
 	target_music *= 1.0 - _mix_emotional(delta, story_listening)
 	if location_id=="ending_still":target_music=db_to_linear(-16.0)*_closing_guitar
 	if _opening_active or location_id=="title":target_music=0.0
-	if story_listening:target_music*=0.06
+	if story_listening:target_music*=0.0 if recording.get_meta("solo_record",false) else 0.06
 	if recorder_focus:target_music=0.0
 	var ambient_index:=AudioServer.get_bus_index(AMBIENT_BUS)
 	var audible_replay := recorder_playback and _channel_open(SFX_BUS)
