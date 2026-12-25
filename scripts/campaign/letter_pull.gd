@@ -3,13 +3,16 @@ extends Control
 signal extracted
 signal rustled
 signal unsealed
+signal paper_contact(cue:String)
 const Mail = preload("res://scripts/campaign/authored_mail.gd")
-const POCKET := Rect2(170,160,520,240)
+const POCKET := Rect2(156,146,548,302)
 var face: Control
 var sheet: Control
 var lining: Polygon2D
 var flap: Polygon2D
 var flap_inside: Polygon2D
+var outside_uv: PackedVector2Array
+var inside_uv: PackedVector2Array
 var front: Polygon2D
 var bounds: Rect2
 var down_at: Vector2
@@ -93,6 +96,13 @@ func configure(envelope_role: String, sheet_role: String, en: bool, already_open
         lining.modulate = Color.WHITE
         _inner_stock(lining, Color("c5aa90"))
         flap_inside = _inner_stock(flap, Color("e2cbb3"))
+    else:
+        # Keep the cut of the original flap. When the hinge passes upright,
+        # show unprinted stock from below the seal, never the mirrored wax.
+        outside_uv = flap.uv
+        for point in tongue:
+            var paper := Vector2(lerpf(.1,.9,point.x),.68+point.y*.43)
+            inside_uv.append(region.position+region.size*paper)
     var paper_size := bounds.size*Vector2(.88,.85)
     if not sheet_role.is_empty():
         sheet = Mail.place(self,sheet_role,Rect2(Vector2.ZERO,paper_size))
@@ -231,6 +241,8 @@ func _stroke_distance()->float:
     return maxf(1.0,sheet.size.y-30) if is_instance_valid(sheet) else 144.0
 
 func _pose(value: float) -> void:
+    if not inside_uv.is_empty() and (fold_position >= .5) != (value >= .5):
+        flap.uv = inside_uv if value >= .5 else outside_uv
     fold_position = value
     var hinge := clampf(value,0.0,1.0)
     progress = maxf(value-1.0,0.0)
@@ -277,9 +289,14 @@ func _gui_input(event: InputEvent) -> void:
             var take_out: bool = opened if tap else rise>=92
             var lift: bool = take_out or tap or rise>=48
             _settle(lift and not event.canceled,take_out and not event.canceled)
+            if not lift and not event.canceled and furthest >= 9 and absf(fold_position-float(opened)) > .04:
+                motion.tween_callback(func():paper_contact.emit("paper_stop"))
         accept_event()
     elif event is InputEventMouseMotion and dragging:
-        furthest = maxf(furthest,down_at.distance_to(event.position))
+        var travel := down_at.distance_to(event.position)
+        if furthest < 9.0 and travel >= 9.0 and (progress > 0 or down_at.y > event.position.y):
+            paper_contact.emit("paper_touch")
+        furthest = maxf(furthest,travel)
         var rise := maxf(grip_rise+down_at.y-event.position.y,0)
         var value := 1.0+rise/_stroke_distance() if opened else minf(rise/62.0,1.0)+maxf(rise-62.0,0)/110.0
         _pose(clampf(value,0.0,2.0))

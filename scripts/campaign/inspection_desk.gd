@@ -529,20 +529,25 @@ func _paper(record: Dictionary) -> void:
 
 func _opened_insert(surface: Control, record: Dictionary) -> void:
     var english_index := int(english)
-    var paper:=AuthoredMail.place_reading_sheet(surface,record.inside_sheet,Rect2(4,-23,714,410),
+    var paper:=AuthoredMail.place_reading_sheet(surface,record.inside_sheet,Rect2(4,-82,714,469),
         record.get("inside_tint",Color.WHITE),true)
     preload("res://scripts/campaign/letter_ink.gd").margin_art(surface,paper,record.get("inside_writer",""),0)
     var heading_box:=Rect2(paper.position+Vector2(45,30),Vector2(paper.size.x-90,50))
-    var title := UI.label(surface,record.header[english_index],heading_box,25,INK)
+    var title := UI.label(surface,record.header[english_index],heading_box,28,INK)
     title.name = "OpenedLetterHeading"
     var body_box:=paper.grow_individual(-45,-94,-45,-30)
-    var words := UI.body(surface,record.ink[english_index],body_box,24)
+    var words := UI.body(surface,record.ink[english_index],body_box,26)
     words.name = "DocumentInk"
     words.add_theme_constant_override("line_separation",3)
     words.add_theme_font_override("normal_font",preload("res://assets/fonts/Caveat.ttf") if english else preload("res://modules/restaurant/assets/fonts/lxgw_wenkai_lite.ttf"))
     words.add_theme_color_override("default_color",INK)
     words.scroll_active = false
     words.mouse_filter = MOUSE_FILTER_IGNORE
+    # The same stock bounds drive the text, glass and keyboard reach.
+    var printed:=Rect2(OBJECT.position+paper.position,paper.size)
+    inspect_rect=inspect_rect.merge(printed)
+    key_rect=key_rect.merge(printed)
+    move_rect=move_rect.merge(printed)
     mark = Rect2(OBJECT.position+body_box.position,body_box.size)
     var target := Control.new()
     target.name = "InspectMark"
@@ -611,18 +616,23 @@ func _authored_paper(sheet: Control, record: Dictionary, role: String) -> void:
         return
     if role in ["music_open","music_folded"]:
         var opened := role=="music_open"
-        var card := AuthoredMail.place_music_card(sheet,opened,Rect2(-13,-58,741,451))
+        # Grow upwards, preserving the clearance above the hinge tab.
+        var card := AuthoredMail.place_music_card(sheet,opened,Rect2(-15,-109,744,494))
+        var origin:=OBJECT.position+card.position
+        var unit:float=card.closed_bounds().size.x
         card.accessibility_description=record.header[int(english)]+" "+ink
         card.set_meta("observed_surface",true)
         if record.get("animate_hinge",false):
             card.opening=0.0 if opened else 1.0
             card.set_open(opened,true)
         # Examine the lifted figures or the painted cover with the same loupe.
-        mark=Rect2(OBJECT.position+Vector2(254,103),Vector2(232,151))
+        var centre:=origin+card.size*Vector2(.515,.524)
+        var extent:=Vector2(.88,.58)*unit
+        mark=Rect2(centre-extent*.5,extent)
         # The stage rises above the paper. Keep a narrow second target so
         # that bare wood on either side of the performers stays unmarked.
         if opened and not record.get("echo_pattern",false):
-            raised_print=Rect2(OBJECT.position+card.position+Vector2(283,-20),Vector2(144,183))
+            raised_print=Rect2(origin+Vector2(card.size.x*.5-unit*.34,-unit*.076),Vector2(.55,.70)*unit)
             inspect_rect=inspect_rect.merge(raised_print)
             key_rect=key_rect.merge(raised_print)
             move_rect=move_rect.merge(raised_print)
@@ -1006,7 +1016,8 @@ func _observe_at(point: Vector2) -> void:
         _refresh_note()
         examined.emit()
 
-func _return_lens() -> void:
+func _return_lens(audible:=true) -> void:
+    if audible and lens.visible:handling_sound.emit("loupe_rest")
     tap_detail=-1
     grip_offset=Vector2.ZERO
     carrying = false
@@ -1025,7 +1036,7 @@ func _notification(what: int) -> void:
         if pencilling:
             pencilling=false
             _pencil_state()
-        _return_lens()
+        _return_lens(false)
 
 func _over_note(point:Vector2)->bool:
     var echo:=find_child("CardEcho",true,false)

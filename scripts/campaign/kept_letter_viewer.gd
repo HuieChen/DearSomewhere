@@ -189,6 +189,7 @@ func _build() -> void:
         UI.place(pocket,area,Rect2(78,0,860,520))
         pocket.configure("ordinary_closed","jo_sheet",english,false,Mail.letter_tint(letter_id,_period()))
         if letter_id=="future_self":pocket.show_period(_period())
+        pocket.paper_contact.connect(host.sound.play)
         pocket.rustled.connect(host.sound.play.bind("paper"))
         pocket.unsealed.connect(host.sound.play.bind("letter_fold"))
         # Measure the first manuscript as the flap lifts. The pull still
@@ -200,6 +201,7 @@ func _build() -> void:
         var pocket:=preload("res://scripts/campaign/letter_pull.gd").new()
         UI.place(pocket,area,Rect2(88,0,860,520))
         pocket.configure(Mail.sealed_for(letter_id),original.pull_sheet,english,false,Mail.letter_tint(letter_id))
+        pocket.paper_contact.connect(host.sound.play)
         pocket.rustled.connect(host.sound.play.bind("paper"))
         pocket.unsealed.connect(host.sound.play.bind("letter_fold"))
         pocket.extracted.connect(func():host.sound.play("flip");_advance(Phase.READING))
@@ -249,6 +251,7 @@ func _build() -> void:
         previous.accessibility_name=host._tr("上一页","Previous page")
         var next:=UI.paper_action(area,"▶",Rect2(footer+Vector2(50,0),Vector2(60,42)),_turn.bind(1))
         next.name="KeptLetterNext"
+        stack.paper_contact.connect(host.sound.play)
         stack.page_actions.assign([previous,next])
         next.accessibility_name=host._tr("下一页","Next page")
         for arrow in [previous,next]:

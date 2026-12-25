@@ -91,6 +91,10 @@ func run() -> void:
     for station in [3,4]:
         await click_at(scale.position+scale.size*Vector2(board.STATIONS[station],.5))
         await settle(.48)
+        # This is a dial with its own audio, not a story recording. The
+        # dialogue can start with no recording owner on a fresh day four.
+        verify(host.sound._music_gain>0.0 and host.sound._music_gain<.035,
+            "tuner lowers the room guitar without needing a live recording")
         verify(not board._sample.playing and board._receiving and board._station==station,"tuning cuts off the example and brings in another guitarist")
         var other:AudioStreamWAV=board._audio[station].stream
         verify(other!=null and board._audio[station].playing and other.data!=sample.data,"alternate guitar can actually be heard")

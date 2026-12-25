@@ -24,7 +24,7 @@ const STORY_PAPER_SIZES:={
     "somewhere:0":Vector2(1056,637)
 }
 const MailDesk=preload("res://scripts/campaign/daily_mail_desk.gd")
-const READING_WELL:=Rect2(-8,-78,780,610)
+const READING_WELL:=Rect2(-28,-117,820,688)
 const CARD_RECORDING_ID := "monster_battle_sounds"
 var on_counter:=false
 var at_post_office_counter:=false
@@ -418,11 +418,18 @@ var turn_scan:Callable
 var original_scans:Array[ScrollContainer]=[]
 var scan_detail:=false
 var reading_stack:LooseSheets
+var active_sheets:LooseSheets
 var page_leaf: Control
 var turning_page := false
 
 func _clear_area()->void:
     turning_page = false
+    # The finish action lives outside the disposable leaf. A language change
+    # or a return to the desk may remove the stack during its spring-back.
+    if is_instance_valid(active_sheets) and active_sheets.lifted and is_instance_valid(finish_button):
+        finish_button.modulate.a=1.0
+        finish_button.mouse_filter=MOUSE_FILTER_STOP
+    active_sheets=null
     _remember_scan_positions()
     original_scans=[]
     turn_scan=Callable()
@@ -500,7 +507,7 @@ func _build_contents()->void:
             UI.place(pull,area,Rect2(Vector2.ZERO,area.size))
             pull.configure(AuthoredMail.sealed_for(event_id),step.pull_sheet,controller.host.preferences.values.language=="en",
                 answer.get("flap_open",false),AuthoredMail.letter_tint(event_id),
-                Rect2((area.size.x-450)*.5,120,450,255) if expected_token=="war_letter:1" else pull.POCKET)
+                Rect2((area.size.x-512)*.5,144,512,290) if expected_token=="war_letter:1" else pull.POCKET)
             pull.mark_sheet(event_id)
             if event_id in ["visible","last_letter"]:title_label.hide()
             if event_id=="visible":pull.mark_cover(["申请资料","Application papers"])
@@ -529,6 +536,7 @@ func _build_contents()->void:
                     _build()
                     return
                 sound.play("letter_fold"))
+            pull.paper_contact.connect(sound.play)
             pull.rustled.connect(func():sound.play("paper"))
             pull.extracted.connect(func():
                 # A fast pull can land before a slow flap write finishes.
@@ -680,7 +688,13 @@ func _pages()->void:
     UI.place(lens, area, Rect2(Vector2.ZERO, area.size))
     lens.configure_reader(controller.host.preferences.values.language == "en",paper)
     lens.tool_lifted.connect(func():sound.play("tool"))
+    lens.handling_sound.connect(sound.play)
     finish_button.disabled=seen.size()<pages.size()
+
+func _bind_sheet_actions(stack:LooseSheets)->void:
+    active_sheets=stack
+    stack.page_actions.append(finish_button)
+    stack.paper_contact.connect(sound.play)
 
 func _mount_pages(pages:Array,role:String,index:int,well:Rect2,enclosure:=false,original_war:=false)->Rect2:
     var pile:=LooseSheets.new()
@@ -700,6 +714,7 @@ func _mount_pages(pages:Array,role:String,index:int,well:Rect2,enclosure:=false,
     var corner:=MailDesk.bare(Button.new())
     corner.name="LetterCorner"
     pile.page_actions.assign([prev,next,corner])
+    _bind_sheet_actions(pile)
     corner.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
     UI.place(corner,area,Rect2(paper.end-Vector2(65,65),Vector2(65,65)))
     var first_letter:=expected_token=="grandmother:3"
@@ -758,6 +773,7 @@ func _letter_loupe(object_bounds:Rect2)->Desk:
     UI.place(lens,area,Rect2(Vector2.ZERO,area.size))
     lens.configure_reader(controller.host.preferences.values.language=="en",object_bounds,Rect2(Vector2(974,0),Desk.TRAY.size))
     lens.tool_lifted.connect(func():sound.play("tool"))
+    lens.handling_sound.connect(sound.play)
     return lens
 
 func _read_first_letter(pages:Array,seen:Array)->void:
@@ -908,6 +924,7 @@ func _war_reader(pages: Array, seen: Array) -> void:
             if is_instance_valid(lens.lens):
                 lens.lens.focus_on_print(scans[index].get_child(0),scans[index])
         tray.configure_scans(scans,facsimile_page,arrange)
+        _bind_sheet_actions(tray)
         original_scans=scans
         turn_scan=tray.turn
         tray.changed.connect(func(next_index:int):
@@ -921,6 +938,7 @@ func _war_reader(pages: Array, seen: Array) -> void:
         var active:=original_scans[facsimile_page]
         lens.lens.focus_on_print(active.get_child(0),active)
     lens.tool_lifted.connect(func():sound.play("tool"))
+    lens.handling_sound.connect(sound.play)
     finish_button.disabled=seen.size()<pages.size()
 
 func _layout_roadside_card(close: Button) -> void:
@@ -936,7 +954,7 @@ func _layout_roadside_card(close: Button) -> void:
     notice.add_theme_color_override("font_outline_color", Color("3c2020"))
     notice.add_theme_constant_override("outline_size", 5)
     MailDesk.bare(close)
-    close.position=Vector2(846,63)
+    close.position=Vector2(944,63)
     close.accessibility_name = _tr("放下贺卡", "Set the card down")
     UI.apply_stationery_action(finish_button, true)
     finish_button.position = Vector2(430, 624)
@@ -945,7 +963,7 @@ func _music_card() -> void:
     var button := MailDesk.bare(Button.new())
     button.name = "MusicCardFold"
     button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-    var art_box := Rect2(228,0,680,466)
+    var art_box := Rect2(196,-44,744,510)
     UI.place(button,area,Rect2(art_box.position,art_box.size))
     var card := AuthoredMail.place_music_card(button,unfolded_music_card,Rect2(Vector2.ZERO,art_box.size))
     if unfolded_music_card:
@@ -3541,7 +3559,7 @@ func _close_recorded()->void:
 
 func _submit()->void:
     if locked or (table_saving and is_instance_valid(case_page)):return
-    if expected_token=="grandmother:3" and is_instance_valid(reading_stack) and reading_stack.lifted:return
+    if is_instance_valid(active_sheets) and active_sheets.lifted:return
     if kept_letter or waiting_mail:request_close();return
     if step.has("desk_work") and not _check_work():return
     if expected_token=="returned_mayor:0" and not _check_return_disposition():return

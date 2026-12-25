@@ -82,6 +82,8 @@ func pocket()->void:
     if compare:return
     if not verify(is_instance_valid(pull) and not paper.answer.get("extracted",false),"draw back cancels extraction"):return
     verify("paper" not in actions and "flip" not in actions,"no paper confirmation on cancellation")
+    verify(actions.count("paper_touch")==1 and actions.count("paper_stop")==1,"partial pull has one touch and one landing")
+    verify(pull.bounds.size.y>=285 and pull.flap.uv==pull.inside_uv and pull.inside_uv!=pull.outside_uv,"the lifted flap shows the inside of the enlarged pocket")
     await frame("02-rest")
     var up:=point-Vector2(0,64)
     await grab(point)
@@ -241,12 +243,15 @@ func sheets(id:String)->void:
     center=second.get_global_rect().get_center()
     await grab(center)
     await mouse(center+page_step,"move")
-    if not compare:await frame(id+"-return")
+    if not compare:
+        verify(paper.finish_button.modulate.a==0 and paper.finish_button.mouse_filter==Control.MOUSE_FILTER_IGNORE,id+" no finish label or hit over moving ink")
+        await frame(id+"-return")
     await mouse(center+page_step,"up")
     await settle(.35)
     observations[id+"_reverse"]=paper.page
     if compare:return
     verify(paper.page==0 and actions.count("sheet_turn")==2,id+" same page can be dragged right")
+    verify(paper.finish_button.modulate.a==1 and paper.finish_button.mouse_filter==Control.MOUSE_FILTER_STOP,id+" finish action restored on landing")
     verify(first.position.is_equal_approx(home) and first.scale==Vector2.ONE,id+" returns to same registration")
     verify(0 in paper.answer.seen and 1 in paper.answer.seen,id+" reading progress retained")
     var tab:=node("CampaignClose") as Button
@@ -285,6 +290,12 @@ func sheets(id:String)->void:
         await settle(.20)
         verify(paper.page==1 and actions.count("sheet_turn")==7,"day five returns to the middle sheet")
         await frame("05-middle")
+        actions.clear()
+        await key(KEY_L)
+        await settle(.30)
+        await key(KEY_L)
+        await settle(.35)
+        verify(actions.count("tool")==1 and actions.count("loupe_rest")==1,"lift and return give distinct feedback once")
 
 func run()->void:
     var args:=OS.get_cmdline_user_args()

@@ -80,7 +80,7 @@ func run() -> void:
         quit(1)
         return
     await shot("maya_ready")
-    await _drag_to(node("SequenceTarget").get_global_rect().get_center())
+    await _drag_to(node("SequenceTarget").get_global_rect().get_center(),ready)
     var deadline:=Time.get_ticks_msec()+2200
     while not state.state.events.maya_private.done and Time.get_ticks_msec()<deadline:
         await process_frame
@@ -218,7 +218,7 @@ func _wait_for_step(expected:int)->void:
         await process_frame
     verify(false,"new handle ready for step "+str(expected))
 
-func _drag_to(destination: Vector2) -> void:
+func _drag_to(destination: Vector2, posting:Control=null) -> void:
     var source: Vector2 = root.get_final_transform()*node("SequenceAction").get_global_rect().get_center()
     var end := root.get_final_transform()*destination
     var press := InputEventMouseButton.new()
@@ -239,4 +239,14 @@ func _drag_to(destination: Vector2) -> void:
     release.global_position = end
     release.button_index = MOUSE_BUTTON_LEFT
     Input.parse_input_event(release)
+    if posting!=null:
+        var until:=Time.get_ticks_msec()+650
+        while is_instance_valid(posting) and not posting.from_piece.clip_contents and Time.get_ticks_msec()<until:
+            await process_frame
+        if verify(is_instance_valid(posting) and posting.from_piece.clip_contents,"the wooden lip hides the insert"):
+            var art:Control=posting.moving_art
+            verify(is_equal_approx(posting.from_piece.get_rect().end.y,posting.mail_slot.get_center().y),"clipping starts inside slit")
+            verify(art.scale==Vector2.ONE and art.size.x<posting.mail_slot.size.x,"stamp and envelope enter without stretching")
+            await settle(.09)
+            await shot("maya_slot")
     await settle(.50)

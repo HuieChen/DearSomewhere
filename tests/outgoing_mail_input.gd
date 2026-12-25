@@ -32,9 +32,14 @@ func run()->void:
             if step.kind=="sequence":
                 verify(journey.validate(step,{"actions":step.actions}).is_empty(),"restoring a personal letter does not dispatch it")
     check_saved_actions(english)
-    for item: Array in CASES:
-        await replay(str(item[0]),int(item[1]))
-    await check_loft_resume(english)
+    if "--reply-only" in OS.get_cmdline_user_args():
+        await check_town_sheet()
+        for choice: Dictionary in journey.event("returned_mayor").steps[2].options:
+            await replay("returned_mayor",3,choice.id)
+    else:
+        for item: Array in CASES:
+            await replay(str(item[0]),int(item[1]))
+        await check_loft_resume(english)
     host.sound.shutdown()
     var deadline:=Time.get_ticks_msec()+1300
     while host.sound.has_pending_playbacks() and Time.get_ticks_msec()<deadline:
@@ -57,6 +62,9 @@ func check_saved_actions(english:bool)->void:
             if page.kind!="sequence":continue
             select_case(event.id,index,false)
             host.view="postal_loft" if page.place=="postal_loft" else "post_office_room"
+            # A desk action belongs to its own room. The opposite room
+            # intentionally shows the way back instead of this operation.
+            host.post_office_room_index=1 if event.id in ["returned_mayor","somewhere"] else 0
             var token:String=journey.token()
             var labels:Array=page.actions_en if english else page.get("actions_zh",page.actions)
             if not verify(labels.size()==page.actions.size(),"each gesture has words "+token):continue
@@ -107,7 +115,7 @@ func select_case(id:String,index:int,show_desk:=true)->void:
         journey.state.flags.mayor_reply=chapter.steps[2].options[0].id
     host.core.state.minute=chapter.minute
     host.core.state.location="post_office"
-    if show_desk:host._post_office_room(1)
+    if show_desk:host._post_office_room(1 if id in ["returned_mayor","somewhere"] else 0)
 
 func check_loft_resume(english:bool)->void:
     # Pre-manuscript saves with no read_sheets intentionally reopen at the
@@ -144,8 +152,36 @@ func check_slip(expected:String,where:String)->void:
     var printed:="".join(lines).replace("\n","").replace(" ","")
     verify(printed==expected.replace(" ",""),"legible and complete on the slip "+where)
 
-func replay(id:String,index:int)->void:
+func check_town_sheet()->void:
+    select_case("solmere",6)
+    host.campaign._open_paper(journey.current_step())
+    await settle(.48)
+    var before:=node("LetterHandling")
+    if not verify(is_instance_valid(before) and before.unfolding,"start with the folded letter"):return
+    var stock:Control=before.fold_art.get_child(0)
+    var mail=preload("res://scripts/campaign/authored_mail.gd")
+    var page:Rect2=stock.get_global_transform()*mail.stock_bounds(stock)
+    await click("SequenceAction")
+    await click("SequenceTarget")
+    await settle(.68)
+    var hand:=node("LetterHandling")
+    if not verify(is_instance_valid(hand) and hand.pin_paper.has_area(),"unfold before pinning"):return
+    var final_page:Rect2=hand.get_global_transform()*hand.pin_paper
+    verify(page.is_equal_approx(final_page),"no jump in stock size or location at pin pickup")
+    var ink:=node("PublicLetterSignoff") as Label
+    if not verify(is_instance_valid(ink),"signoff stays on the sheet"):return
+    verify(ink.get_line_count()==ink.get_visible_line_count(),"the entire closing is visible")
+    await shot("pinned-position")
+    await click("SequenceAction")
+    await click("SequenceTarget")
+    await settle(.88)
+    verify(journey.token()!="solmere:6","mount the letter on the board")
+    if is_instance_valid(host.modal):host._close()
+    await settle(.30)
+
+func replay(id:String,index:int,reply:="")->void:
     select_case(id,index)
+    if not reply.is_empty():journey.state.flags.mayor_reply=reply
     var token := "%s:%d"%[id,index]
     var step:Dictionary=journey.current_step()
     if not verify(journey.token()==token and step.has("outbox_item"),"assigned outgoing work "+token):return
@@ -156,6 +192,15 @@ func replay(id:String,index:int)->void:
         if not await click("WindowWritingChair"):return
         verify(node("LetterOfficeTable")!=null,"reply uses the seated surface")
         await shot("star-south-quill")
+        if not reply.is_empty():
+            await settle(1.55)
+            var ink:=node("PublicLetterSignoff") as Label
+            if not verify(is_instance_valid(ink),"the author’s reply remains on the insert"):return
+            var hand:=node("LetterHandling")
+            verify(ink.get_line_count()==ink.get_visible_line_count(),"all lines above the paw "+reply)
+            verify(hand.insert_bounds.size.y>=245 and hand.insert_bounds.size.y<hand.envelope_bounds.end.y-hand.envelope_mouth.y,"the taller sheet fits below the lip "+reply)
+            verify(ink.get_global_rect().end.y<=ink.get_parent().get_global_rect().end.y,"reply ink stays on the stock "+reply)
+            await shot("reply-"+reply)
     else:host.campaign._open_paper(step)
     await settle(.45)
     if id=="dog_gift":
@@ -173,6 +218,11 @@ func replay(id:String,index:int)->void:
                 verify(target.has_point(corner),"each printed corner is inside the stamp drop area")
             await shot("maya-stamp-guide")
         if not await click("SequenceAction"):return
+        var desk_hand:=node("LetterHandling")
+        if desk_hand.boxing:
+            var wall:=desk_hand.find_child("BoxFrontWall",true,false)
+            verify(wall!=null and desk_hand.from_piece.z_index>wall.z_index,"the lifted sheet clears the front of the application box")
+            await shot("application-"+str(desk_hand.packing_step))
         if not await click("SequenceTarget"):return
         await settle(.57)
         if id=="portfolio" and action=="封口":
@@ -185,8 +235,15 @@ func replay(id:String,index:int)->void:
             await settle(.45)
     if not verify(journey.token()==token and node("SequenceAction")!=null,"prepared mail stays on desk "+token):return
     var frame:=node("DispatchFrame").get_global_rect()
-    verify(frame.end.x+14<=node("LoupeDock").get_global_rect().position.x,"the outgoing rim leaves room for the magnifier "+token)
+    if id=="returned_mayor":
+        verify(node("LoupeDock")==null,"the commission desk has no sorting-counter loupe")
+    else:
+        verify(frame.end.x+14<=node("LoupeDock").get_global_rect().position.x,"the outgoing rim leaves room for the magnifier "+token)
     verify(frame.encloses(node("SequenceTarget").get_global_rect()),"the drop target stays on the receiver "+token)
+    if id in ["portfolio","cover_letter","dog_gift"]:
+        var recess:=node("SequenceTarget").get_global_rect().size
+        var carton:=node("SequenceAction").get_global_rect().size
+        verify(recess.x>=carton.x and recess.y>=carton.y,"the parcel fits the tray at its actual size "+token)
     verify(node("CampaignClose").get_global_rect().size.x>=72,"return tab is easy to reach "+token)
     var inscription:=node("DispatchInk") as Label
     var plaque:=node("DispatchPlaque").get_global_rect()

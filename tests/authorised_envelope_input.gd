@@ -92,6 +92,9 @@ func run()->void:
                     verify(("asked ahead" if en else "它们提前申请了") in words.text,"scribe's note is on the sheet")
                     verify(words.get_content_height()<=words.size.y+2,"body fits in "+str(root.size))
                     await shot("03-open-request")
+                else:
+                    verify(words.get_content_height()<=words.size.y+2,"thanks text stays on the larger paper")
+                    await shot("04-thanks")
             await inspect_detail()
             verify(not node("CampaignFinish").disabled,"observed the opened insert")
         await key(KEY_ESCAPE)

@@ -1,6 +1,7 @@
 extends Control
 ## The exposed edge of each sheet remains reachable in the pile.
 signal changed(index:int)
+signal paper_contact(cue:String)
 signal lift_changed(active:bool)
 const UI=preload("res://scripts/ui/paper_ui.gd")
 const Mail=preload("res://scripts/campaign/authored_mail.gd")
@@ -47,7 +48,7 @@ func _lift(active:bool)->void:
 func configure(pages:Array,id:String,role:String,english:bool,index:int,document_name:StringName=&"KeptLetterDocument",well:=Rect2(REST,PAGE),period:=0)->void:
     active_document=document_name
     thin_stack=id=="war_letter"
-    tucked_edges=id in ["last_letter","future_self","maya_truth"]
+    tucked_edges=id in ["grandmother","last_letter","future_self","maya_truth","visible"]
     mouse_filter=MOUSE_FILTER_IGNORE
     var manuscript:=id in ["maya_truth","future_self"]
     var physical_role:="jo_sheet" if role.is_empty() else role
@@ -226,6 +227,7 @@ func _pull_direction(index:int,delta:Vector2)->int:
     return 0
 
 func _preview(index:int,delta:Vector2)->void:
+    if not lifted:paper_contact.emit("paper_touch")
     var side:=_pull_direction(index,delta)
     if not lifted or direction!=side:
         direction=side
@@ -245,7 +247,8 @@ func _spring_back(card:Control)->void:
     motion.tween_callback(func():
         returning=null
         _stack_in_order()
-        _lift(false))
+        _lift(false)
+        paper_contact.emit("paper_stop"))
 
 # Lock on the first deliberate movement, even when catching a returning sheet.
 func _scroll_scan(delta:Vector2,canceled:=false)->bool:

@@ -53,6 +53,7 @@ const POOLS := {
 	"stamp": ["stamp_1.wav", "stamp_2.wav"],
 	"deliver": ["paper_3.wav", "paper_1.wav"],
 	"tool": ["tool_metal.wav", "paper_slide.wav"],
+	"loupe_rest": ["wood_piece.wav"],
 	"bell": ["bell.wav"],
 	"door": ["door_open_soft.wav"],
 	"door_close": ["door_close_soft.wav"],
@@ -444,6 +445,7 @@ func play(kind: String = "paper", gain_offset_db:float=0.0) -> void:
 	if kind=="dog":cooldown=1.6
 	if kind=="title_hover":cooldown=.28
 	if kind=="dialogue_turn":cooldown=.30
+	if kind=="loupe_rest":cooldown=.35
 	if kind=="paper_stop":cooldown=.72
 	if kind=="paper_touch":cooldown=.23
 	if kind=="brush_pass":cooldown=.42
@@ -493,6 +495,8 @@ func play(kind: String = "paper", gain_offset_db:float=0.0) -> void:
 		if kind=="note_write":gain-=2.0
 	elif kind=="paper_stop":gain=-17.0 if index==0 else -20.0
 	elif kind=="paper_touch":gain=-23.0
+	# The wood take peaks 12 dB below the paper takes. Keep its tap just behind the paper.
+	elif kind=="loupe_rest":gain=-15.0
 	elif kind=="brush_pass":gain=-20.0
 	elif kind == "cord_friction": gain = -15.0
 	elif kind == "cord_release": gain = -16.0
@@ -811,6 +815,9 @@ func _process(delta: float) -> void:
 	# music card mix while tuning, leaving the radio's own bus untouched.
 	var surface := _surface.get_ref() as Control if focused else null
 	var radio_open := is_instance_valid(surface) and surface.name==&"ArthurRadioTuner" and _ambience_volume>0.0
+	# The tuner ducks the music even when no story player exists.
+	# Only the playing recording can request complete silence.
+	var solo_record := story_listening and bool(recording.get_meta("solo_record",false))
 	var card_playing := radio_open or (story_listening and recording.bus == AMBIENT_BUS)
 	story_listening = story_listening or radio_open
 	var bed_level := .5 if card_playing else (.71 if focused else 1.0)
@@ -846,7 +853,7 @@ func _process(delta: float) -> void:
 	target_music *= 1.0 - _mix_emotional(delta, story_listening)
 	if location_id=="ending_still":target_music=db_to_linear(-16.0)*_closing_guitar
 	if _opening_active or location_id=="title":target_music=0.0
-	if story_listening:target_music*=0.0 if recording.get_meta("solo_record",false) else 0.06
+	if story_listening:target_music*=0.0 if solo_record else 0.06
 	if recorder_focus:target_music=0.0
 	var ambient_index:=AudioServer.get_bus_index(AMBIENT_BUS)
 	var audible_replay := recorder_playback and _channel_open(SFX_BUS)

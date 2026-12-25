@@ -18,11 +18,17 @@ const WORK := {
 }
 const SOURCE := Rect2(70, 72, 335, 260)
 const DEST := Rect2(454, 44, 520, 311)
+const OUTGOING_ENVELOPE := Vector2(402,278)
+const SLOT_SIZE := Vector2(OUTGOING_ENVELOPE.x+14,34)
 const PACKED_SOURCE := Rect2(52, 92, 366, 244)
 const PACKED_DEST := Rect2(482, 92, 366, 244)
 const CENTRE := Rect2(169, 0, 698, 400)
 const INSERT_SHEET := Rect2(36, 84, 414, 288)
 const INSERT_ENVELOPE := Rect2(490, 31, 382, 391)
+# On the writing desk the tall reply and its pocket can move closer together.
+# Keep the pocket at this scale until the flap has been folded over.
+const REPLY_ENVELOPE := Rect2(457,-3,448,459)
+const TOWN_SHEET := Rect2(168,-18,700,436)
 const GiftCarton = preload("res://scripts/campaign/gift_parcel.gd")
 const Marks=preload("res://scripts/campaign/postal_marks.gd")
 const ReceiptLens=preload("res://scripts/ui/inspection_loupe.gd")
@@ -69,6 +75,7 @@ var boxing := false
 var fold_line := 0.0
 var envelope_mouth := Vector2.ZERO
 var inside_mouth:=false
+var mail_slot:=Rect2()
 var insert_bounds:=Rect2()
 var envelope_bounds := Rect2()
 var envelope_face: Control
@@ -110,15 +117,27 @@ func configure(event_id: String, index: int, words: String, tr_text: Callable, s
     closing_carton = source=="carton_lid"
     var source_rect := INSERT_SHEET if inserting else SOURCE
     var target_rect := INSERT_ENVELOPE if inserting else DEST
+    if inserting and destination=="cici_open":target_rect=REPLY_ENVELOPE
     if event_id=="somewhere" and source=="pencil":
         target_rect.position.x-=112 # Leave the loupe on its usual patch of wood.
     if closing_carton:
         source_rect = PACKED_SOURCE
         target_rect = PACKED_DEST
-    if source=="pin":source_rect=Rect2(SOURCE.get_center()-Vector2(31,32),Vector2(62,64))
+    if source=="pin":
+        source_rect=Rect2(SOURCE.get_center()-Vector2(31,32),Vector2(62,64))
+        target_rect=TOWN_SHEET
     if source=="loupe":source_rect=Rect2(SOURCE.get_center()-LENS_SIZE*.5,LENS_SIZE)
     if dispatching and parcel:
         target_rect.position.x -= 68
+    # The stamp and its hit area follow the envelope. Leave the upper
+    # corner clear of the resting magnifier, including its handle.
+    if postage or source in ["band","lid"] or boxing:
+        target_rect.position.x -= 88
+    if dispatching and not parcel:
+        # Align the right edge with the parcel tray. Move the envelope
+        # with it to keep the crane clear of both the slot and the lens.
+        source_rect=Rect2(SOURCE.get_center()-Vector2(68,0)-OUTGOING_ENVELOPE*.5,OUTGOING_ENVELOPE)
+        target_rect.position.x-=92
     if postage:
         var extent:=Vector2(110,68) if source=="tag" else Vector2(86,86)
         source_rect=Rect2(SOURCE.get_center()-extent*.5,extent)
@@ -137,8 +156,9 @@ func configure(event_id: String, index: int, words: String, tr_text: Callable, s
         fold_line=height
     elif crease:
         var paper_rect := CENTRE
-        if source=="folded":paper_rect=Rect2(196,12,644,373)
-        if source=="flap":paper_rect=INSERT_ENVELOPE
+        if source=="private_verso":paper_rect=Rect2(146,-30,744,460)
+        if source=="folded":paper_rect=TOWN_SHEET
+        if source=="flap":paper_rect=REPLY_ENVELOPE if destination=="cici_open" else INSERT_ENVELOPE
         var paper_role := destination if source == "flap" else source
         # Use both halves of the actual sheet. Inserting a folded letter
         # elsewhere still uses the cropped stock.
@@ -169,8 +189,8 @@ func configure(event_id: String, index: int, words: String, tr_text: Callable, s
             # Aim at the print itself while leaving enough room to grip the handle.
             target_rect=Rect2(target_rect.position+target_rect.size*PAW_CENTER-Vector2(84,84),Vector2(168,168))
         if dispatching:
-            var drop_size := Vector2(376,176) if parcel else Vector2(248,58)
-            target_rect = Rect2(target_rect.get_center()-drop_size*.5,drop_size)
+            var drop_size := Vector2(368,264) if parcel else SLOT_SIZE+Vector2(0,24)
+            target_rect = Rect2((target_rect.get_center()+Vector2(0,15) if parcel else mail_slot.get_center())-drop_size*.5,drop_size)
         if boxing:
             envelope_bounds=Rect2(target_rect.position+Vector2(49,74),target_rect.size-Vector2(98,146))
             target_rect=envelope_bounds
@@ -209,8 +229,9 @@ func configure(event_id: String, index: int, words: String, tr_text: Callable, s
         motion.tween_method(_pose_fold,.18,0.0,.32)
         from_piece.mouse_entered.connect(_lift_edge)
         from_piece.mouse_exited.connect(_lift_edge)
-    if inserting or boxing: from_piece.z_index = 1 # The piece is lifted over the lip.
-    if closing_carton:
+    if inserting: from_piece.z_index = 1
+    # The carton wall draws at 3. Loose papers clear it until they land.
+    if closing_carton or boxing:
         from_piece.z_index = 4
     if not crease:
         moving_art = _render(from_piece, source, Rect2(Vector2.ZERO, source_rect.size))
@@ -239,7 +260,8 @@ func configure(event_id: String, index: int, words: String, tr_text: Callable, s
             var frame:=moving_art.get_transform().affine_inverse()*_insert_paper_bounds()
             UI.place(label,moving_art,Rect2(frame.get_center()-Vector2(frame.size.x*.5,21),Vector2(frame.size.x,42)))
     if boxing:
-        moving_art.scale*=minf(1.0,minf(envelope_bounds.size.x/moving_art.size.x,envelope_bounds.size.y/moving_art.size.y))
+        moving_art.scale*=_box_sheet_fit(envelope_bounds.size)
+        moving_art.pivot_offset=moving_art.size*.5
         GiftCarton.packing_front(receiver.get_node("ApplicationBoxFloor"))
     if crease:
         _focus_art(from_piece,fold_art)
@@ -546,14 +568,16 @@ func _place() -> void:
         motion.chain().tween_property(from_piece,"position",Vector2(above.x,envelope_mouth.y-paper.position.y+depth),.24 if writer=="rae" else .13)
 
     elif boxing:
-        var target:=envelope_bounds.get_center()-moving_art.size*moving_art.scale*.5
-        if writer=="cover_letter" and packing_step==1:target.y+=34
+        var target:=envelope_bounds.position+_box_sheet_center(envelope_bounds.size,packing_step)-moving_art.size*.5
         motion.tween_property(from_piece,"position",target,.28)
         motion.tween_property(moving_art,"rotation",0.0,.20)
         motion.tween_property(moving_art,"position",Vector2.ZERO,.20)
         motion.chain().tween_callback(func():from_piece.z_index=0)
     else:
         var target := to_piece.position + (to_piece.size - from_piece.size) * .5
+        if dispatching and mail_slot.has_area():
+            # Land the bottom edge on the actual slit in the wood.
+            target=mail_slot.get_center()-from_piece.size*Vector2(.5,1.0)
         if pin_paper.has_area():
             # Pin the unused margin, never the children's words or signature.
             moving_art.queue_redraw()
@@ -572,13 +596,17 @@ func _place() -> void:
             motion.chain().tween_property(moving_art,"modulate",tint*Color(.90,.85,.75),.055)
             motion.chain().tween_property(moving_art,"modulate",tint,.10)
         elif dispatching:
-            var parcel := placement_cue == "letter_wood"
-            moving_art.pivot_offset=moving_art.size*.5
-            motion.tween_property(moving_art,"scale",Vector2.ONE*(.83 if parcel else .63),.16)
-            motion.chain().tween_callback(_contact)
-            if not parcel:
-                motion.chain().tween_property(moving_art,"scale:y",.08,.13)
-                motion.parallel().tween_property(moving_art,"modulate:a",.0,.13)
+            if mail_slot.has_area():
+                # Envelope and stamp move as a single piece. Only clip after
+                # contact, so the raised corner can pass over the wooden rim.
+                motion.tween_property(moving_art,"position",Vector2.ZERO,.16)
+                motion.chain().tween_callback(func():
+                    from_piece.clip_contents=true
+                    _contact())
+                motion.chain().tween_property(moving_art,"position:y",moving_art.size.y+2.0,.21).set_ease(Tween.EASE_IN_OUT)
+            else:
+                motion.tween_property(moving_art,"position",Vector2.ZERO,.16)
+                motion.chain().tween_callback(_contact)
         elif not closing_carton and not is_instance_valid(receipt_lens) and not pin_paper.has_area():
             motion.tween_property(moving_art,"modulate:a",.18 if placement_cue in ["letter_slide","letter_slot"] else .83,.16)
     if inserting and reusable_envelope and (writer=="rae" or (writer=="future_self" and packing_step==2)):
@@ -609,7 +637,7 @@ func _return_piece(play_feedback: bool = true) -> void:
     tracking = false
     moving = false
     var withdrawing:=inserting and from_piece.z_index==0
-    if boxing:from_piece.z_index=1
+    if boxing:from_piece.z_index=4
     set_process_input(false)
     if motion != null and motion.is_valid(): motion.kill()
     motion = create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
@@ -711,6 +739,13 @@ func _input(event: InputEvent) -> void:
         else:
             _return_piece()
 
+func _box_sheet_fit(floor_size:Vector2)->float:
+    var room:=floor_size-Vector2(16,16)
+    return minf(1.0,minf(room.x*.66/SOURCE.size.x,room.y/SOURCE.size.y))
+
+func _box_sheet_center(floor_size:Vector2,index:int)->Vector2:
+    return floor_size*Vector2(.34 if index==0 else .66,.5)
+
 func _render(parent: Control, role: String, frame: Rect2) -> Control:
     var art := Control.new()
     art.name = "WorkArt"
@@ -726,7 +761,10 @@ func _render(parent: Control, role: String, frame: Rect2) -> Control:
             UI.place(floor,art,Rect2(49,74,box.size.x-98,box.size.y-146))
             GiftCarton.packing_tray(floor,true)
             if writer=="cover_letter" and packing_step==1:
-                Mail.place(floor,"zhou_sheet",Rect2(floor.size*.10,floor.size*Vector2(.64,.77)))
+                # Match the first sheet's landing instead of relaying it
+                # at an unrelated size when the second slip is picked up.
+                var fitted:=SOURCE.size*_box_sheet_fit(floor.size)
+                Mail.place(floor,"zhou_sheet",Rect2(_box_sheet_center(floor.size,0)-fitted*.5,fitted))
         "application_parcel":
             GiftCarton.place(art,box,1 if writer=="portfolio" else 2)
         "carton_lid":
@@ -766,8 +804,8 @@ func _render(parent: Control, role: String, frame: Rect2) -> Control:
             GiftCarton.place(art,box,mini(2,packing_step) if writer=="dog_gift" else 0,role=="lid")
         "outbox","dispatch_tray":
             var parcel := role=="dispatch_tray"
-            var outside := Vector2(408,230) if parcel else Vector2(272,108)
-            var inside := Vector2(368,151) if parcel else Vector2(224,28)
+            var outside := Vector2(408,334) if parcel else SLOT_SIZE+Vector2(40,96)
+            var inside := Vector2(368,264) if parcel else SLOT_SIZE
             var tray := UI.panel(art,Rect2(mid-outside*.5,outside),Color("8f6041"))
             tray.name="DispatchFrame"
             var rim := UI.style(Color("8f6041"),Color("614534"),6)
@@ -776,7 +814,8 @@ func _render(parent: Control, role: String, frame: Rect2) -> Control:
             rim.shadow_offset = Vector2(0,5)
             tray.add_theme_stylebox_override("panel",rim)
             tray.mouse_filter = MOUSE_FILTER_IGNORE
-            var opening := mid-inside*.5+Vector2(0,9)
+            var opening := mid-inside*.5+Vector2(0,15 if parcel else 9)
+            if not parcel:mail_slot=Rect2(frame.position+opening,inside)
             var recess := Color("634631") if parcel else Color("352823")
             var slit := UI.panel(art,Rect2(opening,inside),recess)
             slit.add_theme_stylebox_override("panel",UI.style(recess,Color("634731"),4))
@@ -846,10 +885,17 @@ func _render(parent: Control, role: String, frame: Rect2) -> Control:
                 ink.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
                 ink.clip_text=true
                 ink.add_theme_color_override("font_color",Color("4e433a"))
-                ink.add_theme_font_size_override("font_size",16)
+                ink.add_theme_font_size_override("font_size",18 if writer=="returned_mayor" else 21)
                 # Give the empty label its real width before measuring the handwriting.
                 UI.place(ink,stock,Rect2(page.position+page.size*Vector2(.12,.18),page.size*Vector2(.76,.67)))
+                if writer=="returned_mayor":
+                    # Reserve the lower quarter for the paw print. Longer
+                    # replies use the blank left and right margins first.
+                    ink.position=page.position+page.size*Vector2(.08,.105)
+                    ink.size=page.size*Vector2(.84,.625)
                 ink.text=public_signoff
+                if writer=="returned_mayor" and ink.get_line_count()>ink.get_visible_line_count():
+                    ink.add_theme_font_size_override("font_size",16)
             if role in ["cici_sheet","thanks_sheet"]:
                 var edges:=Mail.stock_bounds(stock)
                 if writer=="returned_mayor" and role=="cici_sheet":
