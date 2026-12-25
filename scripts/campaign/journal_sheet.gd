@@ -20,6 +20,11 @@ var flat: Control
 func setup(previous: Control, incoming: Control, direction: int, rest: Control) -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
 	texture_filter = TEXTURE_FILTER_LINEAR
+	# The reader grows about its centre at small window sizes, putting
+	# the origin outside the viewport. The mesh is submitted directly to
+	# the renderer, so give it stable bounds even on the first held frame.
+	size = Vector2(1600., 900.)
+	RenderingServer.canvas_item_set_custom_rect(get_canvas_item(), true, Rect2(Vector2.ZERO, size))
 	side = direction
 	flat = rest
 	recto = _print_side(previous, side)

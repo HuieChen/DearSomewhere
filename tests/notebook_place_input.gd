@@ -32,6 +32,36 @@ func current()->int:
     var book=node("GrandmaNotebookReader")
     return book._page if book else -1
 
+# Compare the held leaf with the same stationary spread. Just finding a
+# turn node cannot tell us whether the renderer culled its mesh.
+func check_held_leaf() -> void:
+    if DisplayServer.get_name()=="headless":return
+    var reader=node("GrandmaNotebookReader")
+    if not verify(reader!=null and is_instance_valid(reader._sheet),"drag has a physical leaf"):return
+    var leaf:Control=reader._sheet
+    await RenderingServer.frame_post_draw
+    var first:=root.get_texture().get_image()
+    first.save_png(evidence+"pull.png")
+    await RenderingServer.frame_post_draw
+    await RenderingServer.frame_post_draw
+    var held:=root.get_texture().get_image()
+    held.save_png(evidence+"held.png")
+    leaf.hide()
+    await RenderingServer.frame_post_draw
+    var empty:=root.get_texture().get_image()
+    leaf.show()
+    var early:=0
+    var later:=0
+    var count:=0
+    for y in range(held.get_height()/6,held.get_height()*5/6,4):
+        for x in range(held.get_width()/2,held.get_width()*3/4,4):
+            var under:=empty.get_pixel(x,y).get_luminance()
+            if absf(first.get_pixel(x,y).get_luminance()-under)>.05:early+=1
+            if absf(held.get_pixel(x,y).get_luminance()-under)>.05:later+=1
+            count+=1
+    print("HELD_LEAF ",early," ",later," ",count," angle ",reader._pulled," origin ",leaf.get_global_transform_with_canvas().origin)
+    verify(early>count*.045 and later>count*.045,"visible curl on initial and held frames at reading scale")
+
 func open_again()->bool:
     await key(KEY_J)
     if not verify(is_instance_valid(node("JournalCoverEdge")),"J opens owned notebook"):return false
@@ -63,7 +93,7 @@ func check_day(day:int)->bool:
     await pointer(start,MOUSE_BUTTON_LEFT,true)
     await move_to(start-Vector2(285,5))
     verify(current()==first and node("JournalTurningPaper")!=null,label+"page follows finger before release")
-    if day==5:await shot("pull")
+    if day==5:await check_held_leaf()
     await move_to(start-Vector2(19,0))
     await pointer(start-Vector2(19,0),MOUSE_BUTTON_LEFT,false)
     await settle(.3)
@@ -203,7 +233,7 @@ func run()->void:
     j.state.evidence.notebook="外婆的本子"
     host.sound.cue_played.connect(func(kind:String,_sample:String):
         if kind=="journal_turn":turns+=1)
-    for day in range(1,6):
+    for day in range(5 if "--last-leaf" in OS.get_cmdline_user_args() else 1,6):
         if not await check_day(day):break
         if "--baseline" in OS.get_cmdline_user_args():break
     if journal_rows.size()==5:
