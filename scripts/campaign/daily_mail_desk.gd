@@ -64,9 +64,15 @@ class DeskLetter extends Button:
     # The wood leads to a physical object. Let that object respond to
     # pointer and keyboard focus instead of tinting the entire hit area.
     func follow_counter(table:Button)->void:
+        if counter==table:return
+        if is_instance_valid(counter):
+            for change:Signal in _table_signals(counter):change.disconnect(rest_pose)
         counter=table
-        for change:Signal in [table.mouse_entered,table.mouse_exited,table.focus_entered,table.focus_exited,table.button_down,table.button_up]:
-            change.connect(rest_pose)
+        if is_instance_valid(counter):
+            for change:Signal in _table_signals(counter):change.connect(rest_pose)
+
+    func _table_signals(table:Button)->Array:
+        return [table.mouse_entered,table.mouse_exited,table.focus_entered,table.focus_exited,table.button_down,table.button_up]
 
     func _put_down()->void:
         if picked_up:return
@@ -217,7 +223,7 @@ func _show_insert_edge()->void:
 # where they are. Rebuild on a different batch, a restored item or new ink.
 func refresh_room_pile()->bool:
     if not small or not has_node("CounterMagnifier") or _room_day!=controller.journey.state.day:return false
-    if _room_language!=controller.host.preferences.values.language or _working_token!=_work_on_counter():return false
+    if _room_language!=controller.host.preferences.values.language:return false
     var batch:Array=BATCHES[_room_day-1]
     var pending:=_remaining(batch)
     if "mayor" in pending:
@@ -226,6 +232,50 @@ func refresh_room_pile()->bool:
         if _address_trail!=Dust.saved_trail(controller.journey):return false
     for id:String in pending:
         if not has_node("DeskLetter_"+id):return false
+    # A newly collected, unchanged envelope still lies in its painted slot.
+    # Transfer the wood's focus and click route instead of baking the entire
+    # pile into new viewports in the frame which opens the full-size sheet.
+    var next:=_work_on_counter()
+    if _working_token=="grandmother:2" and next=="grandmother:3" and is_instance_valid(_anne_cut):
+        # The paper already has a live surface for the opening flap.
+        # Its ink and hit shape update together as the folded sheet appears.
+        _working_token=next
+        refresh_anne_letter()
+    elif _working_token!=next and _working_token.begins_with("old_quarrel:") and next.begins_with("old_quarrel:"):
+        # Pulling out the letter and striking words change the open desk only.
+        var letter:=get_node_or_null("CounterWork_old_quarrel") as DeskLetter
+        if letter==null:return false
+        var caption:String=controller.counter_work_label()
+        letter.accessibility_name=caption if not caption.is_empty() else LABELS.old_quarrel[int(_room_language=="en")]
+        _working_token=next
+    elif next.is_empty() and not _working_token.is_empty():
+        var id:=_working_token.get_slice(":",0)
+        if id not in batch or id in pending:return false
+        var letter:=get_node_or_null("CounterWork_"+id) as DeskLetter
+        if letter==null:return false
+        letter.follow_counter(null)
+        remove_child(letter)
+        letter.queue_free()
+        _working_token=""
+        var glass:DeskLetter=$CounterMagnifier
+        glass.follow_counter($ApproachSortingTable)
+        glass.rest_pose()
+    elif _working_token!=next:
+        var id:=next.get_slice(":",0)
+        if not _working_token.is_empty() or id not in batch or id in pending:return false
+        # Anne's flap and the dusty address use different visible stock.
+        if id in ["grandmother","mayor"]:return false
+        var letter:=get_node_or_null("DeskLetter_"+id) as DeskLetter
+        if letter==null:return false
+        var caption:String=controller.counter_work_label()
+        if not caption.is_empty():letter.accessibility_name=caption
+        _working_token=next
+        letter.name="CounterWork_"+id
+        var glass:DeskLetter=$CounterMagnifier
+        glass.follow_counter(null)
+        letter.follow_counter($ApproachSortingTable)
+        glass.rest_pose()
+        letter.rest_pose()
     for id:String in batch:
         if id in pending:continue
         var old:=get_node_or_null("DeskLetter_"+id)
@@ -416,7 +466,7 @@ func _letter(id:String,index:int,total:int,prepared:SubViewport=null,working:=fa
     if working and id=="grandmother":refresh_anne_letter()
     btn.pressed.connect(func():
         if lifting or controller.host.busy:return
-        if working:
+        if working or (small and _working_token.get_slice(":",0)==id):
             if _work_on_counter()!=_working_token:return
             if small:controller.approach_sorting_counter()
             else:controller.open_current()

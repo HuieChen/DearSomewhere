@@ -1154,7 +1154,7 @@ class LetterWrite:
                 saved=copy.remember("somewhere","answer",message)
             "pickup":
                 saved=copy.collect_mail(event_id,message.batch,location)
-            "unfold","handoff","seal","flyer","conversation":
+            "unfold","handoff","seal","flyer","conversation","filing":
                 error=copy.submit(step_key,message,place,location)
                 saved=error.is_empty()
             "send":
@@ -1196,7 +1196,7 @@ func _finish_letter(job:LetterWrite)->void:
         "draft":
             if token()=="somewhere:0":
                 state.events.somewhere.work=job.snapshot.events.somewhere.work
-        "unfold","handoff","seal","flyer","conversation","pickup":
+        "unfold","handoff","seal","flyer","conversation","filing","pickup":
             var key:="step:"+job.step_key
             if job.operation=="pickup" and job.step_key!="grandmother:1":
                 key="pickup:"+job.event_id
@@ -1268,10 +1268,11 @@ func file_pickup(tree:SceneTree,id:String,batch:Array,location:Dictionary)->bool
     job.message={"batch":batch.duplicate()}
     return await _file_step(tree,job,location)
 
-# The handoff, flyer, unfolding and resealing each commit with the location.
+# Each counter action commits together with its location.
 # Use the normal validation and backup path on a detached journey.
 const COUNTER_WRITES:={"grandmother:0":"handoff","grandmother:2":"unfold",
-    "offer:0":"flyer","old_quarrel:6":"seal"}
+    "offer:0":"flyer","returned_mayor:0":"filing",
+    "old_quarrel:2":"filing","old_quarrel:5":"filing","old_quarrel:6":"seal"}
 
 func file_step(tree:SceneTree,expected:String,answer:Dictionary,location:Dictionary,place:String)->String:
     while _letter_write!=null:

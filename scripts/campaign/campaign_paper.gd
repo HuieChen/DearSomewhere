@@ -1622,17 +1622,20 @@ func _handled_envelope_choice()->void:
         answer.choice="edit"
         answer.flap_open=true
         answer.extracted=true
-        _submit()
-        if not locked:
+        await _submit()
+        if is_inside_tree() and controller.host.modal==self and not locked:
             answer.erase("choice")
             answer.erase("extracted")
             answer.erase("flap_open")
-            _build())
+            var retry:=notice.text
+            _build()
+            notice.text=retry)
     for i in 3:
         var option:Dictionary=step.options[i]
         var button:=_action(area,_localized(option,"label"),Rect2(18,108+i*82,337,63),func():
             answer.choice=option.id
-            _submit())
+            await _submit()
+            if is_inside_tree() and controller.host.modal==self and not locked:answer.erase("choice"))
         button.name="Choice_"+str(option.id)
     pull.grab_focus()
 
