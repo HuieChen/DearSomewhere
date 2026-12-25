@@ -57,6 +57,29 @@ func run():
     echo.echo=true
     root.push_input(echo,true)
     check(b._page==0,"holding the key keeps the place")
+    var crease:Vector2=b._next.get_global_rect().get_center()
+    var tap:=InputEventMouseButton.new()
+    tap.position=crease
+    tap.button_index=MOUSE_BUTTON_LEFT
+    tap.pressed=true
+    root.push_input(tap,true)
+    var pull:=InputEventMouseMotion.new()
+    pull.button_mask=MOUSE_BUTTON_MASK_LEFT
+    pull.position=crease-Vector2(54,33)
+    root.push_input(pull,true)
+    tap=tap.duplicate()
+    tap.position=pull.position
+    tap.pressed=false
+    root.push_input(tap,true)
+    check(b._returning and b._page==0 and flips==0,"short diagonal pull returns without changing the bookmark")
+    page_key=page_key.duplicate()
+    page_key.keycode=KEY_PAGEDOWN
+    root.push_input(page_key,true)
+    var first_ink=b._sheet.flat.find_child("JournalLeafContent",true,false)
+    check(b._page==1 and first_ink.get_meta("entry_id")==Book.entry_at(0).id and flips==1,"interrupting a returning corner still starts on the original page")
+    b._turn(-1)
+    await create_timer(.45).timeout
+    flips=0
     var recording:=AudioEffectRecord.new()
     var bus:=AudioServer.get_bus_index("SolmereFoley")
     var slot:=AudioServer.get_bus_effect_count(bus)

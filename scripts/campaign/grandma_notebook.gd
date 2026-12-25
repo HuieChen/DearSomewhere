@@ -65,6 +65,7 @@ var _start := Vector2.ZERO
 var _travel := 0.0
 var _pulled := 0.0
 var _sheet: Sheet
+var _returning := false
 var _letter_token := ""
 var _excerpt: Dictionary = {}
 
@@ -249,6 +250,7 @@ func _turn(delta: int) -> void:
 	_open_page(_page + delta)
 
 func _clear_turn() -> void:
+	_returning = false
 	_sheet = null
 	if is_instance_valid(_turn_motion):
 		_turn_motion.kill()
@@ -291,7 +293,10 @@ func _open_page(index: int) -> bool:
 func _prepare_turn(index: int) -> void:
 	var previous := _page
 	var forward := index > previous
-	var old_spread := _inside.duplicate(0) as Control
+	# A key or day tab can interrupt the return of a short pull. The live
+	# spread is still a preview then. Keep the last committed ink on top.
+	var source := _sheet.flat.get_child(0) if _returning else _inside
+	var old_spread := source.duplicate(0) as Control
 	_page = index
 	_render_page()
 	_page = previous
@@ -339,6 +344,7 @@ func _release_corner(at: Vector2) -> void:
 		if -step * (at.x - _start.x) >= PULL_COMMIT:
 			_commit_turn(_page + step, _pulled)
 		else:
+			_returning = true
 			_turn_motion = create_tween().set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_SINE)
 			_turn_motion.tween_method(_sheet.bend, _pulled, 0.0, .12 + .2 * _pulled)
 			_turn_motion.finished.connect(_render_page)

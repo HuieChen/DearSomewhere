@@ -130,8 +130,11 @@ func _draw() -> void:
 			var b := a + COLS + 1
 			# A bend can expose both sides at once. Split at the silhouette
 			# so the handwriting on the reverse becomes readable as it lands.
-			var first := front if (points[a+1].x - points[a].x) * side >= 0 else back
-			var second := front if (points[b+1].x - points[b].x) * side >= 0 else back
+			# A diagonal pull tilts the rows too. Classify the projected
+			# triangles by winding, including that vertical displacement.
+			var diagonal := points[b] - points[a+1]
+			var first := front if (points[a+1] - points[a]).cross(diagonal) * side >= 0 else back
+			var second := front if (points[b+1] - points[b]).cross(diagonal) * side >= 0 else back
 			first.append(a)
 			first.append(a+1)
 			first.append(b)
