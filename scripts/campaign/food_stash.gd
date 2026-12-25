@@ -231,15 +231,17 @@ func _gui_input(event:InputEvent) -> void:
         else:_deselect()
 
 func _leave() -> void:
-    if finished:return
+    if finished or close_pending:return
+    # Esc and the corner cross share one fence, including the paper's
+    # fade-out. A second input must not start a job on a departing tray.
+    close_pending = true
     if writing:
-        close_pending = true
         _cancel_grip()
     else:
         campaign.host._dismiss_modal(true)
 
 func _input(event:InputEvent) -> void:
-    if writing and event.is_action_pressed("ui_cancel") and held < 0 and pending_target == Vector2i.ZERO:
+    if event.is_action_pressed("ui_cancel") and held < 0 and pending_target == Vector2i.ZERO:
         _leave()
         get_viewport().set_input_as_handled()
         return
@@ -323,7 +325,7 @@ func _travel(index:int,dir:Vector2i,requested:int) -> int:
     return requested
 
 func _move(index:int,dir:Vector2i,requested:int) -> void:
-    if finished or campaign.journey.token()!=TOKEN:return
+    if finished or close_pending or campaign.journey.token()!=TOKEN:return
     _settle_art()
     var amount := _travel(index,dir,requested)
     if amount == 0:

@@ -188,11 +188,20 @@ func play_stash()->void:
     await slide_on_desk(center,vacancy)
     verify(board.positions[6]==12 and board.goal.text==board.goal_text,"same move retries after save failure")
     await click("StashClose")
+    await quick_key(KEY_Z,true)
     await settle(.22)
+    if not verify(not host.busy and host.modal==null and journey._letter_write==null,"cross ignores undo while the tray fades"):return
     if not verify(journey.load_journey(),"reopen the saved puzzle"):return
     if not await open_stash_carton():return
     board=node("StashBoard")
     if not verify(board.positions[6]==12 and not board.undo.disabled,"undo survives a real reload"):return
+    await quick_key(KEY_ESCAPE)
+    await quick_key(KEY_Z,true)
+    await settle(.22)
+    if not verify(not host.busy and host.modal==null and journey._letter_write==null,"Escape ignores undo while the tray fades"):return
+    if not await open_stash_carton():return
+    board=node("StashBoard")
+    if not verify(board.positions[6]==12 and not board.undo.disabled,"input during dismissal leaves the saved layout intact"):return
     await click("StashUndo")
     verify(board.positions==board.START and board.undo.disabled,"undo after reload restores the exact layout")
     var keyboard_piece:=node("StashPiece6")
