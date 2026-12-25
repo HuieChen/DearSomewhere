@@ -64,7 +64,9 @@ func exercise_counter(slot:String)->void:
     journey.path=blocked
     paper._save_handling("inside")
     paper.request_close()
-    await paper.wait_for_pending_save()
+    var permitted:bool=await paper.wait_for_pending_save()
+    verify(not permitted,"a pending window close cannot acknowledge a rejected checkpoint")
+    verify(await paper.wait_for_pending_save(),"a later close can make a fresh attempt")
     await process_frame
     if not verify(host.modal==paper and node("FirstLetterSeal")!=null and not paper.locked and not paper.last_save_notice.is_empty(),"failed untie with close retains the sealed letter and offers retry"):return
     verify(FileAccess.get_sha256(slot)==before,"failed draft leaves the last good save intact")

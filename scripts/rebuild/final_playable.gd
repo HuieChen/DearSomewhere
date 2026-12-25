@@ -341,8 +341,11 @@ func _close_window_after_save()->void:
 	# A photo print needs its final GPU frame before the window can retire.
 	# Wait before reporting checkpoint failures, then honor the same close click.
 	if is_instance_valid(modal) and modal.has_method("wait_for_pending_save"):
-		await modal.wait_for_pending_save()
+		var verified:Variant=await modal.wait_for_pending_save()
 		if not is_inside_tree() or _window_close_pending:return
+		if verified is bool and not verified:
+			_window_close_deferred=false
+			return
 	if busy and (view!="ending_still" or campaign.journey.landing_in_progress()):
 		_window_close_deferred=true
 		# A window-close request during the opening follows Escape's short

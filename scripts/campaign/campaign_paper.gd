@@ -3386,9 +3386,13 @@ func _show_draft_result(success:bool)->bool:
         controller._refresh_task_caption()
     return success
 
-func wait_for_pending_save()->void:
+func wait_for_pending_save()->bool:
+    var waited:=table_saving
     while table_saving and is_inside_tree():
         await get_tree().process_frame
+    # A failed observation restores the previous page. A pending close must
+    # not checkpoint that rollback as though the new observation succeeded.
+    return not waited or last_save_notice.is_empty()
 
 func checkpoint_for_quit()->bool:
     if is_instance_valid(case_page) and case_page.repair_failed:
