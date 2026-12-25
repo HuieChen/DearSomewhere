@@ -68,12 +68,39 @@ func run():
         b._turn_motion.pause()
         b._turn_motion.custom_step(.13)
     await snap("02-turn")
+    var sheet=b._sheet
+    check(sheet!=null and sheet.side==1 and sheet.recto!=sheet.verso,"two separate printed faces")
+    if sheet:
+        var hold:float=sheet.angle
+        var upper:Vector2=sheet._offset(sheet._arc(PI*.5,0.),1.)
+        var lower:Vector2=sheet._offset(sheet._arc(PI*.5,1.),1.)
+        var centre:Vector2=sheet._offset(sheet._arc(PI*.5,.5),.5)
+        check(upper.x-lower.x>80. and centre.x>60. and lower.y>300.,"corner leads while a bowed surface stays visible at the spine")
+        for t in [.0,.15,.33,.5,.68,.87,1.]:
+            var arc:Vector2=sheet._arc(PI*t,.8)
+            var length:=0.
+            var point:=Vector2.ZERO
+            for i in sheet.COLS:
+                var next:Vector2=sheet._offset(arc,float(i+1)/sheet.COLS)
+                length+=point.distance_to(next)
+                point=next
+            check(absf(length-sheet.WIDTH)<.5,"material length at "+str(t))
+            if "--leaf-frames" in OS.get_cmdline_user_args():
+                sheet.bend(t)
+                await snap("front-%03d"%roundi(100*t))
+        sheet.bend(hold/PI)
     await create_timer(.85).timeout
     recording.set_recording_active(false)
     var audio:=recording.get_recording()
     check(audio!=null and audio.save_to_wav(out.path_join("page-turn.wav"))==OK,"capture the actual paper cue on the foley bus")
     AudioServer.remove_bus_effect(bus,slot)
     b._turn(-1)
+    check(b._sheet!=null and b._sheet.side==-1,"the opposite edge lifts on reversal")
+    if "--leaf-frames" in OS.get_cmdline_user_args():
+        b._turn_motion.pause()
+        for t in [.14,.39,.52,.74,.88]:
+            b._sheet.bend(t)
+            await snap("return-%03d"%roundi(100*t))
     b._turn(1)
     await create_timer(.45).timeout
     await snap("03-rest")

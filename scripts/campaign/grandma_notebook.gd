@@ -4,6 +4,7 @@ const UI = preload("res://scripts/ui/paper_ui.gd")
 const Letter = preload("res://scripts/campaign/first_letter_sheet.gd")
 const PaperMap = preload("res://scripts/rebuild/final_paper_map.gd")
 const Binding = preload("res://scripts/campaign/journal_binding.gd")
+const Sheet = preload("res://scripts/campaign/journal_sheet.gd")
 const CLOSED = Binding.CLOSED
 const OPEN = preload("res://assets/authoring/grandma_notebook_20261205/open.png")
 const DAY_PAPERS := [OPEN,
@@ -63,7 +64,7 @@ var _corner := 0 # -1 for the left edge, +1 for the right, zero between gestures
 var _start := Vector2.ZERO
 var _travel := 0.0
 var _pulled := 0.0
-var _fold := Callable()
+var _sheet: Sheet
 var _letter_token := ""
 var _excerpt: Dictionary = {}
 
@@ -248,7 +249,7 @@ func _turn(delta: int) -> void:
 	_open_page(_page + delta)
 
 func _clear_turn() -> void:
-	_fold = Callable()
+	_sheet = null
 	if is_instance_valid(_turn_motion):
 		_turn_motion.kill()
 		_turn_motion = null
@@ -259,14 +260,13 @@ func _clear_turn() -> void:
 
 # Clip only the paper and its pasted contents. The covers, tabs and book
 # shadow stay on the table while the two faces rotate about the same spine.
-func _turn_face(spread: Control, right: bool) -> Control:
+func _stationary_page(spread: Control, right: bool) -> Control:
 	var half := PAPER_AREA.size * Vector2(.5, 1)
 	var origin := PAPER_AREA.position + (Vector2(half.x, 0) if right else Vector2.ZERO)
 	var face := Control.new()
 	face.mouse_filter = MOUSE_FILTER_IGNORE
 	face.clip_contents = true
 	UI.place(face, _turn_layer, Rect2(origin, half))
-	face.pivot_offset.x = 0.0 if right else half.x
 	# Printed copies never steal a click or focus from the live spread.
 	for target in spread.find_children("*", "BaseButton", true, false):
 		target.mouse_filter = MOUSE_FILTER_IGNORE
@@ -300,54 +300,47 @@ func _prepare_turn(index: int) -> void:
 	_turn_layer.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(_turn_layer)
 	move_child(_turn_layer, _window.get_index() + 1)
-	_turn_face(old_spread.duplicate(0) as Control, not forward)
-	var front := _turn_face(old_spread, forward)
-	var back := _turn_face(_inside.duplicate(0) as Control, not forward)
-	_fold = func(progress: float):
-		var width := cos(PI * progress)
-		var moving: Control = front if width > 0 else back
-		front.visible = width > 0
-		back.visible = width <= 0
-		moving.scale.x = maxf(.001, absf(width))
-		var light := 1.0 - .17 * sin(PI * progress)
-		moving.modulate = Color(light, light, light)
-	_fold.call(0.0)
+	var rest := _stationary_page(old_spread.duplicate(0) as Control, not forward)
+	_sheet = Sheet.new()
+	_turn_layer.add_child(_sheet)
+	_sheet.setup(old_spread, _inside.duplicate(0) as Control, 1 if forward else -1, rest)
 
 func _commit_turn(index: int, start: float) -> void:
 	_page = index
 	_remember_page()
 	_refresh_navigation(_count)
-	_turn_motion = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	_turn_motion.tween_method(_fold, start, 1.0, .32 * (1.0 - start))
+	_turn_motion = create_tween().set_trans(Tween.TRANS_SINE)
+	_turn_motion.set_ease(Tween.EASE_IN_OUT if start < .08 else Tween.EASE_OUT)
+	_turn_motion.tween_method(_sheet.bend, start, 1.0, .08 + .32 * (1.0 - start))
 	_turn_motion.finished.connect(_clear_turn)
 	_host.sound.play("journal_turn")
 
 func _cancel_pull() -> void:
 	if _corner == 0: return
 	_corner = 0
-	if _fold.is_valid(): _render_page()
+	if is_instance_valid(_sheet): _render_page()
 
 func _pull_to(at: Vector2) -> void:
 	var offset := at - _start
 	_travel = maxf(_travel, offset.length())
 	var inward := -offset.x * _corner
-	if not _fold.is_valid():
+	if not is_instance_valid(_sheet):
 		if inward < PULL_SLOP or inward <= absf(offset.y): return
 		_prepare_turn(_page + _corner)
 	# The outside edge follows the pointer around the spine.
-	_pulled = acos(clampf(1.0 - inward / (PAPER_AREA.size.x * .5), -.998, 1.0)) / PI
-	_fold.call(_pulled)
+	_pulled = _sheet.follow(_start, offset)
+	_sheet.bend(_pulled)
 
 func _release_corner(at: Vector2) -> void:
 	_pull_to(at)
 	var step := _corner
 	_corner = 0
-	if _fold.is_valid():
+	if is_instance_valid(_sheet):
 		if -step * (at.x - _start.x) >= PULL_COMMIT:
 			_commit_turn(_page + step, _pulled)
 		else:
 			_turn_motion = create_tween().set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_SINE)
-			_turn_motion.tween_method(_fold, _pulled, 0.0, .14)
+			_turn_motion.tween_method(_sheet.bend, _pulled, 0.0, .12 + .2 * _pulled)
 			_turn_motion.finished.connect(_render_page)
 	elif _travel < PULL_SLOP:
 		_turn(step)
@@ -365,13 +358,13 @@ func _paper_input(event: InputEventMouse) -> bool:
 	if not event is InputEventMouseButton or not event.pressed or event.canceled: return false
 	if event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 		if not PAPER_AREA.has_point(at) or event.ctrl_pressed or event.meta_pressed: return false
-		if not _fold.is_valid(): _turn(1 if event.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1)
+		if not is_instance_valid(_sheet): _turn(1 if event.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1)
 		return true
 	if event.button_index != MOUSE_BUTTON_LEFT: return false
 	for step in [-1, 1]:
 		var button := _previous if step < 0 else _next
 		if button.disabled or not button.get_rect().has_point(at): continue
-		if _fold.is_valid(): _render_page()
+		if is_instance_valid(_sheet): _render_page()
 		_corner = step
 		_start = at
 		_travel = 0.0
