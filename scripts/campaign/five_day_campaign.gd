@@ -4026,7 +4026,7 @@ func localized_error(message:String)->String:
 func open_attic()->void:
     if host.busy:return
     if host.view!="post_office_room" or not journey.state.evidence.has("attic_key"):return
-    host._change_scene(_build_loft.bind(false),false,"","",true)
+    host._change_scene(_render_loft,false,"","",true)
 
 func go_downstairs()->void:
     if host.busy or host.view!="postal_loft":return
@@ -4039,7 +4039,12 @@ func return_from_loft(open_unsigned:bool=false)->void:
     if not is_inside_tree():return
     if persist() and open_unsigned:open_current(true)
 
-func _build_loft(save_here:=true)->void:
+# Direct restores have no scene passage to own the checkpoint.
+func _build_loft()->void:
+    _render_loft()
+    persist()
+
+func _render_loft()->void:
     host._new_stage("postal_loft")
     # Reading tonight's pages gives tomorrow's envelopes a head start.
     # An immediate bedtime still uses the regular scene handoff.
@@ -4051,7 +4056,6 @@ func _build_loft(save_here:=true)->void:
     UI.place(loft,host.stage,Rect2(0,0,1600,900));loft.configure(self)
     host._hud("postal_loft",false)
     host.sound.set_location("post_office",int(host.core.state.minute),true)
-    if save_here:persist()
 
 func _sleep()->void:
     if host.busy or host.view!="postal_loft" or is_instance_valid(host.modal) or not journey.can_sleep():return
