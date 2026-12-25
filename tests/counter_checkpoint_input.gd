@@ -51,7 +51,9 @@ func exercise_counter(slot:String)->void:
     verify(FileAccess.get_sha256(slot)==before,"failed pickup did not alter the original slot")
     journey.path=slot
     host.campaign._show_pile()
-    host.campaign.pick_desk_letter("grandmother")
+    var reading_session:Dictionary=journey.state.flags
+    await host.campaign.pick_desk_letter("grandmother")
+    verify(is_same(reading_session,journey.state.flags),"the verified pickup keeps the notebook reading session")
     await settle(.45)
     if not verify(node("FirstLetterSeal")!=null and restored.load_journey() and restored.token()=="grandmother:2","retry delivers one envelope"):return
     verify(restored.state.view=="post_office_room" and int(restored.state.room)==0 and restored.state.events.grandmother.collected,"room and opened counter restore together")

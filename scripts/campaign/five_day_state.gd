@@ -1202,6 +1202,10 @@ func _finish_letter(job:LetterWrite)->void:
                 key="pickup:"+job.event_id
             var day:=str(int(state.day))
             var earned:bool=key in job.snapshot.get("task_marks",{}).get(day,[]) and not key in state.get("task_marks",{}).get(day,[])
+            # A verified transaction continues the same reading session.
+            # Only starting or loading a journey should reset the book's place.
+            state.flags.assign(job.snapshot.flags)
+            job.snapshot.flags=state.flags
             state=job.snapshot
             if earned:task_marked.emit(key)
         "send":
